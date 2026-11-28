@@ -639,7 +639,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     'enemy_veil_dance',
     'Veil Dance',
     SELF,
-    [{ kind: 'buff', name: 'Veil Dance', turns: 2, positive: true, bonus: { modifiers: [{ target: 'dodge', kind: 'flat', value: 20 }] } }, { kind: 'status', status: 'riposte', duration: 2, potency: 70 }],
+    [{ kind: 'buff', name: 'Veil Dance', turns: 2, positive: true, bonus: { modifiers: [{ target: 'dodge', kind: 'flat', value: 20 }] } }, { kind: 'status', status: 'riposte', duration: 2, potency: 45 }],
     { cd: 4, anim: 'buff', sfx: 'buff', log: ['{actor} turns, and turns, and is not where she was.', 'Red silk fills the air; the Bride is somewhere inside it.'] },
   ),
   dread('enemy_bride_mesmerize', 'Vow', 7, 10, {

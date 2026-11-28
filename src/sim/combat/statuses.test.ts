@@ -379,13 +379,17 @@ describe('stress and the mind', () => {
     expect(eventsOf(t.f.out, 'gauge')).toHaveLength(0);
     expect(cultist.gauge).toBe(900);
     expect(cultist.stress).toBe(0);
-    // And the dead take the shovel worse.
+    // The shovel itself hits the living and the dead alike (the dread is all the dead get on top).
     const dmg = (c: Combatant): number => eventsOf(t.f.out, 'damage').filter((e) => e.target === c.id)[0]!.amount;
     t.f.out.length = 0;
-    for (const c of t.enemies) for (const p of c.parts) p.armor = 0;
-    runAction(t.f, t.heroC, { ...bury, calledShot: { parts: ['torso'], weight: 1e6 } }, [skeleton], 'skill', { damage: [10, 10], damageType: 'blunt', riders: [] });
-    runAction(t.f, t.heroC, { ...bury, calledShot: { parts: ['torso'], weight: 1e6 } }, [cultist], 'skill', { damage: [10, 10], damageType: 'blunt', riders: [] });
-    expect(dmg(skeleton)).toBeGreaterThan(dmg(cultist) * 1.05);
+    for (const c of t.enemies) {
+      c.statuses = [];
+      for (const p of c.parts) p.armor = 0;
+    }
+    const torso = { ...bury, critBonus: -1000, calledShot: { parts: ['torso'], weight: 1e6 } } as typeof bury;
+    runAction(t.f, t.heroC, torso, [skeleton], 'skill', { damage: [10, 10], damageType: 'blunt', riders: [] });
+    runAction(t.f, t.heroC, torso, [cultist], 'skill', { damage: [10, 10], damageType: 'blunt', riders: [] });
+    expect(dmg(skeleton)).toBe(dmg(cultist));
   });
 });
 

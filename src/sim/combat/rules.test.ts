@@ -356,7 +356,7 @@ describe('balance pass 2: quick actions, where summons stand, the shovel', () =>
     expect(eventsOf(events, 'skillUsed')[0]).toMatchObject({ skillId: 'dig_in' });
     expect(eventsOf(events, 'gauge')).toEqual([{ type: 'gauge', target: 'hero', delta: 500, gauge: 500, actor: 'hero' }]);
     expect(t.heroC.gauge).toBe(500);
-    expect(t.heroC.statuses.map((s) => [s.status, s.duration, s.potency])).toEqual(expect.arrayContaining([['guard', 2, 60], ['regen', 2, 5]]));
+    expect(t.heroC.statuses.map((s) => [s.status, s.duration, s.potency])).toEqual(expect.arrayContaining([['guard', 2, 70], ['regen', 2, 7]]));
     // An ordinary action leaves nothing behind.
     actNext(t, t.heroC);
     expect(eventsOf(t.step(), 'skillUsed')[0]).toMatchObject({ skillId: 'bury' });
@@ -387,9 +387,9 @@ describe('balance pass 2: quick actions, where summons stand, the shovel', () =>
     cultist.gauge = soldier.gauge = archer.gauge = 900;
     runAction(t.f, t.heroC, bury, [cultist], 'skill', { damage: [8, 8], damageType: 'blunt', riders: [] });
     expect(cultist.statuses.find((s) => s.status === 'marked')).toMatchObject({ duration: 3 });
-    expect(cultist.gauge).toBe(700); // the knees: −200, no dread
+    expect(cultist.gauge).toBe(650); // the knees: −250, no dread
     runAction(t.f, t.heroC, bury, [soldier], 'skill', { damage: [8, 8], damageType: 'blunt', riders: [] });
-    expect(soldier.gauge).toBeLessThan(700); // the knees and the grave
+    expect(soldier.gauge).toBeLessThan(650); // the knees and the grave
     expect(archer.gauge).toBe(900);
     // The second blow lands on a Marked target: a quarter more.
     const fresh = startFight('gravedigger', ['blood_cultist'], { seed: 4 });
@@ -519,5 +519,21 @@ describe('balance pass 2: quick actions, where summons stand, the shovel', () =>
     expect(eventsOf(b.f.out, 'heal').some((e) => e.target === bride.id && e.source === 'trigger')).toBe(true);
     expect(limb.hp).toBeGreaterThan(1);
     expect(eventsOf(b.f.out, 'partDamaged').filter((e) => e.target === bride.id && e.part === limb.id).pop()).toMatchObject({ hp: limb.hp });
+  });
+
+  it('a boss holds its ground: a point-blank shot does not throw it behind its servants', () => {
+    const { runAction, skillAction } = await_effects;
+    const shot = { ...skillAction(getSkill('point_blank')), accuracy: 1000, effects: getSkill('point_blank').effects.map((e) => (e.kind === 'move' ? { ...e, chance: 1 } : e)) };
+    const t = startFight('hunter', ['red_bride', 'vampire_thrall'], { context: { canFlee: false } });
+    const [bride, thrall] = t.enemies as [Combatant, Combatant];
+    for (const c of t.enemies) for (const p of c.parts) p.hp = p.maxHp = 1000;
+    runAction(t.f, t.heroC, shot, [bride], 'skill', { damage: [1, 1], damageType: 'pierce', riders: [] });
+    expect([bride.rank, thrall.rank]).toEqual([1, 2]);
+    expect(eventsOf(t.f.out, 'move')).toEqual([]);
+    // Anything else still flies.
+    const k = startFight('hunter', ['grave_knight', 'skeleton_soldier']);
+    for (const c of k.enemies) for (const p of c.parts) p.hp = p.maxHp = 1000;
+    runAction(k.f, k.heroC, shot, [k.enemies[0]!], 'skill', { damage: [1, 1], damageType: 'pierce', riders: [] });
+    expect(k.enemies.map((c) => c.rank)).toEqual([2, 1]);
   });
 });

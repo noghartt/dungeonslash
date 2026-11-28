@@ -5,12 +5,12 @@
  * is about even at level 4 with supplies, fights have the right length, every origin is viable, and tactics and
  * builds change the numbers.
  */
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { ORIGINS } from '../../data/ids';
 import type { OriginId } from '../../data/ids';
 import { defaultTactics } from '../../data/skills';
-import { TIER_ROWS, TIER_TARGETS, challenger, deepTable, encounterPicker, measure, starter, tablePicker } from './balance';
-import type { FightStats } from './balance';
+import { KNOWN_MISSES, TIER_FIGHTS, TIER_ROWS, challenger, deepTable, encounterPicker, measure, starter, tablePicker, tierMisses } from './balance';
+import type { BalanceRow, FightStats } from './balance';
 
 const FIGHTS = 300;
 const cell = (origin: OriginId, kind: 'fresh' | 'row' | 'elite' | 'boss', fights = FIGHTS): FightStats => {
@@ -68,31 +68,33 @@ describe('balance targets (Ossuary, level 1)', () => {
   }, 60_000);
 });
 
-describe('every level of both dungeons at its intended tier (balance pass 2)', () => {
-  it('standard ≈ 85–95%, elite ≈ 60–75%, boss ≈ 45–65% (the Cathedral\'s third level 20 points lower), and no origin is left behind', () => {
-    const rows = deepTable(120);
-    const scenarios = [...new Set(rows.map((r) => r.scenario))];
-    expect(scenarios).toHaveLength(TIER_ROWS.reduce((n, r) => n + r.kinds.length, 0));
-    for (const scenario of scenarios) {
+describe('every level of both dungeons at its intended tier (balance pass 2, #338)', () => {
+  // One reference run for both tests: the same rows the doc table and the bench print.
+  let rows: BalanceRow[] = [];
+  beforeAll(() => {
+    rows = deepTable(TIER_FIGHTS);
+  }, 180_000);
+
+  it('the strict targets: every miss is a documented one, and every documented miss still misses', () => {
+    // Means in band (standard 85–95%, elite 60–75%, boss 45–65%; 20 points lower one tier under-levelled), no
+    // cell never lost or never won, standard fights 8–20 actions, bosses ≤ 35, every origin within 15 points of
+    // its cell's mean. Nothing is rounded away: `tierMisses` lists what misses, `KNOWN_MISSES` what is known and
+    // explained in docs/systems/combat.md §9. A new miss fails here; so does a fixed one still on the list.
+    expect([...new Set(rows.map((r) => r.scenario))]).toHaveLength(TIER_ROWS.reduce((n, r) => n + r.kinds.length, 0));
+    const misses = tierMisses(rows);
+    expect(misses.map((m) => m.key).sort(), misses.map((m) => `${m.key} = ${m.value} (target ${m.target})`).join('; ')).toEqual([...KNOWN_MISSES].sort());
+  });
+
+  it('smoke: nobody is shut out and nothing stalls, whatever the next tuning step does to the bands', () => {
+    for (const scenario of [...new Set(rows.map((r) => r.scenario))]) {
       const cells = rows.filter((r) => r.scenario === scenario);
-      const kind = (['combat', 'elite', 'boss'] as const).find((k) => scenario.includes(` ${k},`))!;
-      const under = scenario.includes('one tier under') ? 20 : 0;
       const mean = (cells.reduce((n, c) => n + c.stats.win, 0) / cells.length) * 100;
-      // The targets with room for sampling error at 120 fights a cell and for the next tuning step.
-      const slack = kind === 'combat' ? 6 : 10;
-      expect(mean, `${scenario} mean`).toBeGreaterThan(TIER_TARGETS[kind][0] - under - slack);
-      expect(mean, `${scenario} mean`).toBeLessThan(Math.min(100.01, TIER_TARGETS[kind][1] - under + slack));
       for (const c of cells) {
-        // Nobody is shut out, nobody walks through: within 30 points of the mean (the aim is 15; see the doc).
-        expect(c.stats.win * 100, `${scenario} ${c.origin}`).toBeGreaterThan(mean - 32);
-        expect(c.stats.win * 100, `${scenario} ${c.origin}`).toBeLessThan(mean + 32);
+        expect(c.stats.win * 100, `${scenario} ${c.origin}`).toBeGreaterThan(Math.min(10, mean - 25));
         expect(c.stats.stalemates, `${scenario} ${c.origin} stalemates`).toBe(0);
       }
-      const turns = cells.reduce((n, c) => n + c.stats.turns, 0) / cells.length;
-      if (kind === 'combat') expect(turns, `${scenario} actions`).toBeLessThan(30);
-      if (kind === 'boss') expect(turns, `${scenario} actions`).toBeLessThan(45);
     }
-  }, 120_000);
+  });
 });
 
 describe('choices matter', () => {

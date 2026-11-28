@@ -350,8 +350,8 @@ export const WEAPON_SKILL_DEFS: readonly SkillDef[] = [
     target: SELF,
     cost: { cooldown: 3 },
     effects: [
-      { kind: 'status', status: 'guard', duration: 2, potency: 60, to: 'self' },
-      { kind: 'status', status: 'regen', duration: 2, potency: 5, to: 'self' },
+      { kind: 'status', status: 'guard', duration: 2, potency: 70, to: 'self' },
+      { kind: 'status', status: 'regen', duration: 2, potency: 7, to: 'self' },
       { kind: 'stress', amount: -2, to: 'self' },
       // A quick action: half the gauge is back when the turn ends (engine: `Fight.tempo`).
       { kind: 'gauge', amount: 500, to: 'self' },
@@ -364,17 +364,18 @@ export const WEAPON_SKILL_DEFS: readonly SkillDef[] = [
   {
     id: 'bury',
     name: 'Bury',
-    description: 'The flat of the blade, the way graves are closed, and a measuring look: the target is Marked (takes more from everything) for three turns. The dead remember it: more damage to undead, and they falter.',
+    description: 'The flat of the blade, the way graves are closed, and a measuring look: the target is Marked (takes more from everything) for three turns. It goes for the knees (the target often loses a quarter of a turn), and the dead, who remember what a shovel is for, falter besides.',
     source: 'weapon',
     weaponTypes: ['shovel'],
     // A long haft: the shovel reaches the second rank, like a spear.
     target: single([1, 2]),
     accuracy: 87,
     effects: [
-      { kind: 'damage', damageType: 'blunt', amount: wpn(1.4), armorPierce: 0.2, versus: { undead: 1.1 } },
-      { kind: 'damage', damageType: 'stress', amount: { min: 5, max: 8, scale: 'none' }, versus: { undead: 1 }, canCrit: false },
+      { kind: 'damage', damageType: 'blunt', amount: wpn(1.4), armorPierce: 0.2 },
+      // The dead remember what a shovel is for: they falter (stress on a creature is lost gauge).
+      { kind: 'damage', damageType: 'stress', amount: { min: 4, max: 6, scale: 'none' }, versus: { undead: 1 }, canCrit: false },
       // The living do not fear the grave, but a shovel across the knees slows anything.
-      { kind: 'gauge', amount: -200, chance: 0.5 },
+      { kind: 'gauge', amount: -250, chance: 0.75 },
       // Measured for the grave: every later blow (the next Bury included) lands on a Marked target.
       { kind: 'status', status: 'marked', duration: 3 },
     ],
@@ -414,7 +415,7 @@ export const WEAPON_SKILL_DEFS: readonly SkillDef[] = [
     accuracy: 95,
     cost: { ammo: { baseId: 'quicksilver_bullets', count: 1 }, cooldown: 3 },
     effects: [
-      { kind: 'damage', damageType: 'weapon', amount: wpn(1.5), armorPierce: 0.3 },
+      { kind: 'damage', damageType: 'weapon', amount: wpn(1.4), armorPierce: 0.3 },
       { kind: 'move', ranks: 1, chance: 0.6 },
       { kind: 'cleanse', statuses: ['guard', 'riposte'] },
     ],

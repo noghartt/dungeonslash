@@ -604,7 +604,11 @@ export function applyEffect(f: Fight, ctx: EffectCtx): void {
         const kept = clamp(f.tempo + e.amount, 0, ATB_GAUGE_MAX - 1);
         const gained = Math.round(kept - f.tempo);
         f.tempo = kept;
-        if (gained !== 0) emit(f, { type: 'gauge', target: receiver.id, delta: gained, gauge: Math.round(kept), actor: receiver.id });
+        if (gained !== 0) {
+          const ev: CombatEventOf<'gauge'> = { type: 'gauge', target: receiver.id, delta: gained, gauge: Math.round(kept) };
+          if (actor) ev.actor = actor.id;
+          emit(f, ev);
+        }
         return;
       }
       const before = receiver.gauge;
@@ -688,6 +692,7 @@ export interface ActionResult {
 export function runAction(f: Fight, actor: Combatant, action: ActionDef, targets: readonly Combatant[], source: 'skill' | 'spell' | 'item', weapon?: WeaponCtx, noRiposte = false): ActionResult {
   let hits = 0;
   let attacks = 0;
+  const riposted = new Set<Combatant>();
   const selfTargeted = action.target.side === 'self';
   for (const target of targets) {
     if (!actor.alive && !selfTargeted) break;
@@ -709,7 +714,7 @@ export function runAction(f: Fight, actor: Combatant, action: ActionDef, targets
           emit(f, { type: 'miss', actor: actor.id, target: target.id });
           say(f, 'miss', isHero(actor) ? P.MISS.hero : P.MISS.foe, { actor, target });
         }
-        if (!noRiposte) tryRiposte(f, target, actor, action);
+        if (!noRiposte) tryRiposte(f, target, actor, action, riposted);
         continue;
       }
     }
@@ -723,7 +728,7 @@ export function runAction(f: Fight, actor: Combatant, action: ActionDef, targets
       applyEffect(f, ctx);
       if (ctx.noCorpse) break;
     }
-    if (hostile && !noRiposte) tryRiposte(f, target, actor, action);
+    if (hostile && !noRiposte) tryRiposte(f, target, actor, action, riposted);
   }
   if (!selfTargeted && actor.alive && !(attacks > 0 && hits === 0)) {
     for (const e of action.effects) {
@@ -736,13 +741,19 @@ export function runAction(f: Fight, actor: Combatant, action: ActionDef, targets
   return { hits, attacks };
 }
 
-/** A bearer of `riposte` strikes back at a melee attacker, hit or miss, at `potency` % of its basic attack. */
-function tryRiposte(f: Fight, bearer: Combatant, attacker: Combatant, action: ActionDef): void {
+/**
+ * A bearer of `riposte` strikes back at a melee attacker, hit or miss, at `potency` % of its basic attack: once
+ * per attack (a flurry that lands three times on the bearer is answered once).
+ */
+function tryRiposte(f: Fight, bearer: Combatant, attacker: Combatant, action: ActionDef, riposted: Set<Combatant>): void {
   if (!action.melee || !bearer.alive || !attacker.alive || bearer.side === attacker.side) return;
+  // One answer per attack, however many times a flurry lands on the bearer.
+  if (riposted.has(bearer)) return;
   const status = bearer.statuses.find((s) => s.status === 'riposte');
   if (!status) return;
   const counter = riposteAction(f, bearer);
   if (!counter) return;
+  riposted.add(bearer);
   emit(f, { type: 'riposte', actor: attacker.id, target: bearer.id });
   say(f, 'hit', isHero(bearer) ? P.RIPOSTE.hero : P.RIPOSTE.foe, { actor: bearer, target: attacker });
   runAction(f, bearer, { ...counter.action, damageMult: clamp(status.potency, 10, 200) / 100 }, [attacker], 'skill', counter.weapon, true);

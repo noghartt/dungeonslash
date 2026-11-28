@@ -48,19 +48,19 @@ export const ENCOUNTERS: readonly EncounterDef[] = [
   enc('oss_patrol', O, 'combat', [1, 2], 5, ['skeleton_soldier', 'skeleton_soldier', 'skeleton_archer']),
   // --- Ossuary: level 2 ----------------------------------------------------------------------------------------
   enc('oss_ghoul_pack', O, 'combat', [2, 2], 8, ['ghoul', 'ghoul', 'bone_rat_swarm', 'bone_rat_swarm']),
-  enc('oss_firing_line', O, 'combat', [2, 2], 8, ['skeleton_soldier', 'skeleton_soldier', 'skeleton_archer', 'skeleton_archer']),
+  enc('oss_firing_line', O, 'combat', [2, 2], 8, ['skeleton_soldier', 'skeleton_archer', 'skeleton_archer']),
   enc('oss_tended_dead', O, 'combat', [2, 2], 8, ['skeleton_soldier', 'ghoul', 'crypt_acolyte']),
   enc('oss_gravediggers', O, 'combat', [2, 2], 6, ['ghoul', 'ghoul', 'crypt_acolyte']),
   // --- Ossuary: level 3 and the endless depths -----------------------------------------------------------------
-  enc('oss_levy', O, 'combat', [3], 8, ['skeleton_soldier', 'skeleton_soldier', 'skeleton_archer', 'crypt_acolyte']),
+  enc('oss_levy', O, 'combat', [3], 8, ['skeleton_soldier', 'skeleton_archer', 'crypt_acolyte']),
   enc('oss_feeding', O, 'combat', [3], 8, ['ghoul', 'ghoul', 'bone_rat_swarm', 'bone_rat_swarm']),
   enc('oss_deep_choir', O, 'combat', [3], 7, ['skeleton_soldier', 'ghoul', 'skeleton_archer', 'crypt_acolyte']),
-  enc('oss_necropolis', O, 'combat', [3], 6, ['ghoul', 'skeleton_soldier', 'crypt_acolyte', 'crypt_acolyte']),
+  enc('oss_necropolis', O, 'combat', [3], 6, ['ghoul', 'skeleton_soldier', 'crypt_acolyte']),
   enc('oss_plague_run', O, 'combat', [3], 5, ['bone_rat_swarm', 'bone_rat_swarm', 'ghoul', 'skeleton_archer']),
   // --- Ossuary: elites -----------------------------------------------------------------------------------------
   enc('oss_grave_knight', O, 'elite', [1, 1], 10, ['grave_knight']),
-  enc('oss_knight_and_squire', O, 'elite', [2, 2], 6, ['grave_knight', 'skeleton_archer']),
-  enc('oss_knight_retinue', O, 'elite', [2, 2], 10, ['grave_knight', 'skeleton_soldier', 'skeleton_archer']),
+  enc('oss_knight_and_squire', O, 'elite', [2, 2], 9, ['grave_knight', 'skeleton_archer']),
+  enc('oss_knight_retinue', O, 'elite', [2, 2], 8, ['grave_knight', 'skeleton_soldier', 'skeleton_archer']),
   enc('oss_knight_vigil', O, 'elite', [3], 10, ['grave_knight', 'skeleton_soldier', 'crypt_acolyte']),
   enc('oss_twin_knights', O, 'elite', [4], 4, ['grave_knight', 'grave_knight']),
   // --- Ossuary: bosses -----------------------------------------------------------------------------------------
@@ -75,16 +75,16 @@ export const ENCOUNTERS: readonly EncounterDef[] = [
   enc('cat_kennel', C, 'combat', [1, 1], 6, ['beast_hound', 'beast_hound', 'beast_hound']),
   enc('cat_lone_thrall', C, 'combat', [1, 1], 4, ['vampire_thrall', 'blood_cultist']),
   enc('cat_cultist_priest', C, 'combat', [1, 1], 6, ['blood_cultist', 'blood_cultist', 'crimson_priest']),
-  enc('cat_congregation', C, 'combat', [2, 2], 8, ['blood_cultist', 'blood_cultist', 'flagellant_zealot', 'crimson_priest']),
+  enc('cat_congregation', C, 'combat', [2, 2], 8, ['blood_cultist', 'blood_cultist', 'crimson_priest']),
   // --- Crimson Cathedral: level 2 ------------------------------------------------------------------------------
   enc('cat_procession', C, 'combat', [2, 2], 8, ['flagellant_zealot', 'flagellant_zealot', 'crimson_priest']),
-  enc('cat_hunt', C, 'combat', [2, 2], 8, ['beast_hound', 'beast_hound', 'blood_cultist', 'blood_cultist']),
+  enc('cat_hunt', C, 'combat', [2, 2], 8, ['beast_hound', 'beast_hound', 'blood_cultist']),
   enc('cat_thrall_and_keepers', C, 'combat', [2, 2], 8, ['vampire_thrall', 'blood_cultist', 'crimson_priest']),
   enc('cat_two_thralls', C, 'combat', [2, 2], 5, ['vampire_thrall', 'vampire_thrall', 'blood_cultist']),
   // --- Crimson Cathedral: level 3 and the endless depths -------------------------------------------------------
-  enc('cat_high_mass', C, 'combat', [3], 8, ['flagellant_zealot', 'blood_cultist', 'blood_cultist', 'crimson_priest']),
+  enc('cat_high_mass', C, 'combat', [3], 8, ['flagellant_zealot', 'blood_cultist', 'crimson_priest']),
   enc('cat_wedding_party', C, 'combat', [3], 8, ['vampire_thrall', 'vampire_thrall', 'crimson_priest']),
-  enc('cat_blood_hunt', C, 'combat', [3], 7, ['beast_hound', 'beast_hound', 'flagellant_zealot', 'blood_cultist']),
+  enc('cat_blood_hunt', C, 'combat', [3], 7, ['beast_hound', 'beast_hound', 'flagellant_zealot']),
   enc('cat_vigil', C, 'combat', [3], 6, ['vampire_thrall', 'flagellant_zealot', 'crimson_priest']),
   enc('cat_penitents', C, 'combat', [3], 5, ['flagellant_zealot', 'flagellant_zealot', 'beast_hound']),
   // --- Crimson Cathedral: elites -------------------------------------------------------------------------------
@@ -96,7 +96,7 @@ export const ENCOUNTERS: readonly EncounterDef[] = [
   // --- Crimson Cathedral: bosses -------------------------------------------------------------------------------
   enc('boss_vicar_sanguis', C, 'boss', [1, 1], 1, ['vicar_sanguis']),
   enc('boss_bleeding_saint', C, 'boss', [2, 2], 1, ['blood_cultist', 'bleeding_saint']),
-  enc('boss_red_bride', C, 'boss', [3, 3], 1, ['red_bride', 'vampire_thrall']),
+  enc('boss_red_bride', C, 'boss', [3, 3], 1, ['red_bride']),
 
   // --- Specials (events, chests) -------------------------------------------------------------------------------
   enc('mimic', O, 'special', [1], 1, ['mimic']),

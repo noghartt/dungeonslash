@@ -315,6 +315,76 @@ export function deepTable(fights: number, seed = 3): BalanceRow[] {
   return rows;
 }
 
+/** Fights per origin and cell of the reference run (doc table, bench and the strict test use the same run). */
+export const TIER_FIGHTS = 240;
+/** #338: every origin within this many points of its cell's mean. */
+export const ORIGIN_SPREAD = 15;
+/** #338: mean actions (all sides) of a standard fight, and the most a boss fight may take. */
+export const ACTION_TARGETS = { combat: [8, 20], boss: [0, 35] } as const;
+
+export interface TierMiss {
+  /** `<scenario>: <what>`, the key the documented exceptions are listed by. */
+  key: string;
+  scenario: string;
+  what: 'mean' | 'actions' | 'never lost' | 'never won' | OriginId;
+  value: number;
+  target: string;
+}
+
+/**
+ * The #338 targets checked strictly on a `deepTable`: the cell mean against its band (20 points lower in an
+ * under-levelled row), no cell that is never lost or never won, mean actions, and every origin within
+ * `ORIGIN_SPREAD` points of the mean. Nothing is rounded away: whatever misses is listed.
+ */
+export function tierMisses(rows: readonly BalanceRow[]): TierMiss[] {
+  const out: TierMiss[] = [];
+  for (const scenario of [...new Set(rows.map((r) => r.scenario))]) {
+    const cells = rows.filter((r) => r.scenario === scenario);
+    const kind = (['combat', 'elite', 'boss'] as const).find((k) => scenario.includes(` ${k},`));
+    if (!kind) continue;
+    const under = scenario.includes('one tier under') ? 20 : 0;
+    const [lo, hi] = [TIER_TARGETS[kind][0] - under, TIER_TARGETS[kind][1] - under];
+    const mean = (cells.reduce((n, c) => n + c.stats.win, 0) / cells.length) * 100;
+    const turns = cells.reduce((n, c) => n + c.stats.turns, 0) / cells.length;
+    const add = (what: TierMiss['what'], value: number, target: string): void => {
+      out.push({ key: `${scenario}: ${what}`, scenario, what, value: Math.round(value * 10) / 10, target });
+    };
+    if (cells.every((c) => c.stats.win >= 1)) add('never lost', 100, 'no cell at 100%');
+    else if (cells.every((c) => c.stats.win <= 0)) add('never won', 0, 'no cell at 0%');
+    if (mean < lo || mean > hi) add('mean', mean, `${lo}–${hi}%`);
+    const range = kind === 'elite' ? undefined : ACTION_TARGETS[kind];
+    if (range && (turns < range[0] || turns > range[1])) add('actions', turns, kind === 'boss' ? `≤ ${range[1]}` : `${range[0]}–${range[1]}`);
+    for (const c of cells) {
+      const win = c.stats.win * 100;
+      if (Math.abs(win - mean) > ORIGIN_SPREAD) add(c.origin, win, `${Math.round(mean - ORIGIN_SPREAD)}–${Math.round(mean + ORIGIN_SPREAD)}% (mean ± ${ORIGIN_SPREAD})`);
+    }
+  }
+  return out;
+}
+
+/**
+ * The misses of the reference run (`tierMisses(deepTable(TIER_FIGHTS))`) that are known and written down in
+ * docs/systems/combat.md §9 with their reason; `balance.test.ts` fails on any miss that is not listed here and on
+ * any entry that no longer misses. Shrinking this list is the open work of the balance pass.
+ */
+export const KNOWN_MISSES: readonly string[] = [
+  // A fresh starter never loses a standard room of the first level: asked for by the expedition targets (#357),
+  // against the 85–95% of #338. Attrition is the third fight in a row (97%) and the expedition bench.
+  'ossuary L1 combat, starter: mean',
+  // One big slow target is what a pistol is for (1 and 3 points over the spread).
+  'ossuary L2 boss, l8: hunter',
+  'crimson_cathedral L1 elite, l8: hunter',
+  // The Cathedral's third level is fought one tier under-levelled: the longest standard rooms, and the
+  // tribunal (executioner + priest) splits the hunter, who shoots the priest, from the templar, who cannot.
+  'crimson_cathedral L3 combat, l12 (one tier under): actions',
+  'crimson_cathedral L3 elite, l12 (one tier under): templar',
+  'crimson_cathedral L3 elite, l12 (one tier under): hunter',
+];
+
+export function formatMisses(misses: readonly TierMiss[]): string {
+  return ['| cell | what | measured | target |', '|---|---|---|---|', ...misses.map((m) => `| ${m.scenario} | ${m.what} | ${m.what === 'actions' ? m.value.toFixed(1) : `${Math.round(m.value)}%`} | ${m.target} |`)].join('\n');
+}
+
 /** One line per scenario, a win-rate column per origin. */
 export function formatWinGrid(rows: readonly BalanceRow[]): string {
   const scenarios = [...new Set(rows.map((r) => r.scenario))];
