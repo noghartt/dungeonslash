@@ -632,6 +632,15 @@ export interface ItemInstance {
   contents?: Grid;
   /** Picked up during the current expedition (extraction summary, "found this run"). Cleared in the village. */
   foundThisRun?: boolean;
+  /**
+   * contract-8 (ruling R4b of #709, the BURIAL KIT): left by the Gravedigger so a dead-broke hero is never
+   * stranded. An ordinary item in every respect (equippable, usable, lost on death like any other) except its
+   * worth: shops pay at most 1 gold per unit for it (`sellPrice`) and `itemValue` reports 1 per unit, so the
+   * kit cannot be farmed. Charity units stack only with charity units (`canStack` requires equal `!!charity`,
+   * like `foundThisRun`), and the flag stays with the item for good. Missing = false. The UI marks such items
+   * ("the Gravedigger's charity") in the tooltip.
+   */
+  charity?: boolean;
 }
 
 /** Equipment paper doll: one item or null per slot (GDD §7.2). */
