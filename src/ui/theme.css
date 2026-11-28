@@ -359,6 +359,19 @@ body {
 .ds-btn--primary:active:not(:disabled) {
   background: var(--ds-blood-800);
 }
+.ds-btn--danger {
+  background: var(--ds-blood-800);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-blood-700),
+    inset 0 -2px 0 0 var(--ds-blood-900);
+}
+.ds-btn--danger:hover:not(:disabled),
+.ds-btn--danger:focus-visible:not(:disabled) {
+  background: var(--ds-blood-700);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-blood-bright),
+    inset 0 -2px 0 0 var(--ds-blood-800);
+}
 .ds-btn--ghost {
   background: transparent;
   border-color: transparent;
@@ -572,12 +585,28 @@ body {
   max-width: 180px;
   background: var(--ds-ink);
   border: 1px solid var(--ds-void);
+  --tooltip-rim: var(--ds-gold-dim);
   box-shadow:
-    inset 0 0 0 1px var(--ds-gold-dim),
+    inset 0 0 0 1px var(--tooltip-rim),
     2px 2px 0 rgb(0 0 0 / 70%);
   padding: 4px 5px;
   color: var(--ds-bone);
   white-space: pre-line;
+}
+.ds-tooltip--common {
+  --tooltip-rim: var(--ds-rarity-common);
+}
+.ds-tooltip--magic {
+  --tooltip-rim: var(--ds-rarity-magic);
+}
+.ds-tooltip--rare {
+  --tooltip-rim: var(--ds-rarity-rare);
+}
+.ds-tooltip--cursed {
+  --tooltip-rim: var(--ds-rarity-cursed);
+}
+.ds-tooltip--relic {
+  --tooltip-rim: var(--ds-rarity-relic);
 }
 .ds-tooltip__title {
   font-family: var(--ds-font-heading);
@@ -771,4 +800,323 @@ body {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   flex: none;
+}
+
+/* ===============================================================================================================
+ * SKIN — the pixel-art frames of src/ui/art (art-ui). `installSkin()` sets the `--ds-skin-*` / `--ds-cursor-*`
+ * variables at boot and bootstrap then marks `<html data-skin>`; everything below only applies from that moment,
+ * so without the skin (tests, a failed install) the flat look above stays.
+ *
+ * RULE: the skin never changes the box model. Every skinned element keeps the border, padding and size it has in
+ * the flat theme, so screens laid out to the pixel do not move. A frame is a `border-image` whose bands (their
+ * width comes with the variable) are painted over the element's own border + padding and, where they are wider
+ * than that, a few pixels OUTSIDE the box (`border-image-outset`): panel 3 px, modal 7 px, button 1 px, bar 2 px,
+ * header 2 px below. Leave that much room around them (the usual 4 px gap is enough).
+ * =============================================================================================================== */
+
+/* cursors need no switch: the variables carry a native fallback */
+.ds-stage__ui {
+  cursor: var(--ds-cursor-default, default);
+}
+.ds-btn,
+.ds-tab,
+.ds-range {
+  cursor: var(--ds-cursor-pointer, pointer);
+}
+.ds-btn:disabled,
+.ds-tab:disabled {
+  cursor: var(--ds-cursor-default, default);
+}
+.ds-input {
+  cursor: var(--ds-cursor-text, text);
+}
+
+:root[data-skin] .ds-panel,
+:root[data-skin] .ds-btn,
+:root[data-skin] .ds-tab,
+:root[data-skin] .ds-tooltip,
+:root[data-skin] .ds-input,
+:root[data-skin] .ds-bar,
+:root[data-skin] .ds-bar__fill,
+:root[data-skin] .ds-bar__back,
+:root[data-skin] .ds-divider::after,
+:root[data-skin] .ds-panel__title {
+  image-rendering: pixelated;
+}
+
+/* --- panels: flat chrome is 1 px border + 4 px padding = 5 px; the 8 px frame hangs 3 px outside --- */
+:root[data-skin] .ds-panel {
+  background: none;
+  border-color: transparent;
+  border-image: var(--ds-skin-panel, none);
+  border-image-outset: 3px;
+  box-shadow: none;
+}
+:root[data-skin] .ds-panel::before,
+:root[data-skin] .ds-panel::after {
+  display: none;
+}
+:root[data-skin] .ds-panel--dark {
+  border-image: var(--ds-skin-panel-dark, none);
+  border-image-outset: 0;
+}
+:root[data-skin] .ds-panel--blood {
+  border-image: var(--ds-skin-panel-blood, none);
+  border-image-outset: 3px;
+}
+:root[data-skin] .ds-panel--plain {
+  border-image: var(--ds-skin-panel-plain, none);
+  border-image-outset: 0;
+}
+:root[data-skin] .ds-modal__window > .ds-panel {
+  border-image: var(--ds-skin-modal, none);
+  border-image-outset: 7px;
+}
+/* title bar: a tracery band under the heading (drawn over the bottom padding, the rule and 2 px of the margin) */
+:root[data-skin] .ds-panel__title {
+  border-bottom-color: transparent;
+  border-image: var(--ds-skin-header, none);
+  border-image-outset: 0 0 2px;
+  box-shadow: none;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+/* --- buttons: the 4 px frame covers border + padding and hangs 1 px outside --- */
+:root[data-skin] .ds-btn:not(.ds-btn--ghost) {
+  background: none;
+  border-color: transparent;
+  border-image: var(--ds-skin-btn, none);
+  border-image-outset: 1px;
+  box-shadow: none;
+}
+:root[data-skin] .ds-btn:not(.ds-btn--ghost):hover:not(:disabled),
+:root[data-skin] .ds-btn:not(.ds-btn--ghost):focus-visible:not(:disabled) {
+  background: none;
+  box-shadow: none;
+  border-image: var(--ds-skin-btn-hover, none);
+  border-image-outset: 1px;
+}
+:root[data-skin] .ds-btn:not(.ds-btn--ghost):active:not(:disabled) {
+  background: none;
+  box-shadow: none;
+  border-image: var(--ds-skin-btn-pressed, none);
+  border-image-outset: 1px;
+}
+:root[data-skin] .ds-btn:not(.ds-btn--ghost):disabled {
+  background: none;
+  box-shadow: none;
+  border-image: var(--ds-skin-btn-disabled, none);
+  border-image-outset: 1px;
+}
+:root[data-skin] .ds-btn--primary:not(:disabled) {
+  border-image: var(--ds-skin-btn-primary, none);
+  border-image-outset: 1px;
+}
+:root[data-skin] .ds-btn--primary:hover:not(:disabled),
+:root[data-skin] .ds-btn--primary:focus-visible:not(:disabled) {
+  border-image: var(--ds-skin-btn-primary-hover, none);
+  border-image-outset: 1px;
+}
+:root[data-skin] .ds-btn--primary:active:not(:disabled) {
+  border-image: var(--ds-skin-btn-primary-pressed, none);
+  border-image-outset: 1px;
+}
+:root[data-skin] .ds-btn--danger:not(:disabled) {
+  border-image: var(--ds-skin-btn-danger, none);
+  border-image-outset: 1px;
+}
+:root[data-skin] .ds-btn--danger:hover:not(:disabled),
+:root[data-skin] .ds-btn--danger:focus-visible:not(:disabled),
+:root[data-skin] .ds-btn--danger:active:not(:disabled) {
+  border-image: var(--ds-skin-btn-danger-hover, none);
+  border-image-outset: 1px;
+}
+:root[data-skin] .ds-btn--selected:not(:disabled),
+:root[data-skin] .ds-btn--selected:hover:not(:disabled),
+:root[data-skin] .ds-btn--selected:focus-visible:not(:disabled) {
+  border-image: var(--ds-skin-btn-selected, none);
+  border-image-outset: 1px;
+}
+
+/* --- tabs: open at the bottom, sitting on the strip --- */
+:root[data-skin] .ds-tab {
+  background: none;
+  border-color: transparent;
+  border-image: var(--ds-skin-tab, none);
+  box-shadow: none;
+}
+:root[data-skin] .ds-tab:hover,
+:root[data-skin] .ds-tab:focus-visible {
+  box-shadow: none;
+  border-image: var(--ds-skin-tab-hover, none);
+}
+:root[data-skin] .ds-tab--active,
+:root[data-skin] .ds-tab--active:hover,
+:root[data-skin] .ds-tab--active:focus-visible {
+  background: none;
+  box-shadow: none;
+  border-image: var(--ds-skin-tab-active, none);
+}
+
+/* --- tooltip (rarity frames: `showTooltip(..., { rarity })`, `<Tooltip rarity>`) --- */
+:root[data-skin] .ds-tooltip {
+  background: none;
+  border-color: transparent;
+  border-image: var(--ds-skin-tooltip, none);
+  box-shadow: none;
+}
+:root[data-skin] .ds-tooltip--common {
+  border-image: var(--ds-skin-tooltip-common, none);
+}
+:root[data-skin] .ds-tooltip--magic {
+  border-image: var(--ds-skin-tooltip-magic, none);
+}
+:root[data-skin] .ds-tooltip--rare {
+  border-image: var(--ds-skin-tooltip-rare, none);
+}
+:root[data-skin] .ds-tooltip--cursed {
+  border-image: var(--ds-skin-tooltip-cursed, none);
+}
+:root[data-skin] .ds-tooltip--relic {
+  border-image: var(--ds-skin-tooltip-relic, none);
+}
+
+/* --- input --- */
+:root[data-skin] .ds-input {
+  background: none;
+  border-color: transparent;
+  border-image: var(--ds-skin-input, none);
+  box-shadow: none;
+}
+:root[data-skin] .ds-input:focus {
+  box-shadow: none;
+}
+
+/* --- bars: the strips fill the whole box (7 / 9 / 4 px), the 2 px frame hangs outside it --- */
+:root[data-skin] .ds-bar {
+  background: none;
+  border: 0 solid transparent;
+  border-image: var(--ds-skin-bar, none);
+  border-image-outset: 2px;
+  box-shadow: none;
+  overflow: visible;
+}
+:root[data-skin] .ds-bar__back {
+  background:
+    var(--bar-back-img, none) 0 0 repeat-x,
+    var(--bar-back);
+}
+:root[data-skin] .ds-bar__fill {
+  background:
+    var(--bar-fill-img, none) 0 0 repeat-x,
+    var(--bar-fill);
+  box-shadow: none;
+}
+/* a caller-chosen colour (body part states) stays flat */
+:root[data-skin] .ds-bar--flat .ds-bar__fill {
+  background: var(--bar-fill);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), inset 0 -1px 0 rgb(0 0 0 / 30%);
+}
+:root[data-skin] .ds-bar__marker {
+  width: 3px;
+  margin-left: -1px;
+  top: -1px;
+  bottom: -1px;
+  background: var(--ds-skin-bar-notch, none) center / 3px 100% no-repeat;
+  box-shadow: none;
+}
+:root[data-skin] .ds-bar--hp {
+  --bar-fill-img: var(--ds-skin-bar-hp-fill, none);
+  --bar-back-img: var(--ds-skin-bar-hp-back, none);
+}
+:root[data-skin] .ds-bar--hp.ds-bar--tall {
+  --bar-fill-img: var(--ds-skin-bar-hp-fill-tall, none);
+  --bar-back-img: var(--ds-skin-bar-hp-back-tall, none);
+}
+:root[data-skin] .ds-bar--hp.ds-bar--thin {
+  --bar-fill-img: var(--ds-skin-bar-hp-fill-thin, none);
+  --bar-back-img: var(--ds-skin-bar-hp-back-thin, none);
+}
+:root[data-skin] .ds-bar--essence {
+  --bar-fill-img: var(--ds-skin-bar-essence-fill, none);
+  --bar-back-img: var(--ds-skin-bar-essence-back, none);
+}
+:root[data-skin] .ds-bar--essence.ds-bar--tall {
+  --bar-fill-img: var(--ds-skin-bar-essence-fill-tall, none);
+  --bar-back-img: var(--ds-skin-bar-essence-back-tall, none);
+}
+:root[data-skin] .ds-bar--essence.ds-bar--thin {
+  --bar-fill-img: var(--ds-skin-bar-essence-fill-thin, none);
+  --bar-back-img: var(--ds-skin-bar-essence-back-thin, none);
+}
+:root[data-skin] .ds-bar--stress {
+  --bar-fill-img: var(--ds-skin-bar-stress-fill, none);
+  --bar-back-img: var(--ds-skin-bar-stress-back, none);
+}
+:root[data-skin] .ds-bar--stress.ds-bar--tall {
+  --bar-fill-img: var(--ds-skin-bar-stress-fill-tall, none);
+  --bar-back-img: var(--ds-skin-bar-stress-back-tall, none);
+}
+:root[data-skin] .ds-bar--stress.ds-bar--thin {
+  --bar-fill-img: var(--ds-skin-bar-stress-fill-thin, none);
+  --bar-back-img: var(--ds-skin-bar-stress-back-thin, none);
+}
+:root[data-skin] .ds-bar--xp {
+  --bar-fill-img: var(--ds-skin-bar-xp-fill, none);
+  --bar-back-img: var(--ds-skin-bar-xp-back, none);
+}
+:root[data-skin] .ds-bar--xp.ds-bar--tall {
+  --bar-fill-img: var(--ds-skin-bar-xp-fill-tall, none);
+  --bar-back-img: var(--ds-skin-bar-xp-back-tall, none);
+}
+:root[data-skin] .ds-bar--xp.ds-bar--thin {
+  --bar-fill-img: var(--ds-skin-bar-xp-fill-thin, none);
+  --bar-back-img: var(--ds-skin-bar-xp-back-thin, none);
+}
+:root[data-skin] .ds-bar--light {
+  --bar-fill-img: var(--ds-skin-bar-light-fill, none);
+  --bar-back-img: var(--ds-skin-bar-light-back, none);
+}
+:root[data-skin] .ds-bar--light.ds-bar--tall {
+  --bar-fill-img: var(--ds-skin-bar-light-fill-tall, none);
+  --bar-back-img: var(--ds-skin-bar-light-back-tall, none);
+}
+:root[data-skin] .ds-bar--light.ds-bar--thin {
+  --bar-fill-img: var(--ds-skin-bar-light-fill-thin, none);
+  --bar-back-img: var(--ds-skin-bar-light-back-thin, none);
+}
+:root[data-skin] .ds-bar--atb {
+  --bar-fill-img: var(--ds-skin-bar-atb-fill, none);
+  --bar-back-img: var(--ds-skin-bar-atb-back, none);
+}
+:root[data-skin] .ds-bar--atb.ds-bar--tall {
+  --bar-fill-img: var(--ds-skin-bar-atb-fill-tall, none);
+  --bar-back-img: var(--ds-skin-bar-atb-back-tall, none);
+}
+:root[data-skin] .ds-bar--atb.ds-bar--thin {
+  --bar-fill-img: var(--ds-skin-bar-atb-fill-thin, none);
+  --bar-back-img: var(--ds-skin-bar-atb-back-thin, none);
+}
+
+/* --- dividers and scrollbars --- */
+:root[data-skin] .ds-divider {
+  position: relative;
+  background: none;
+  box-shadow: none;
+}
+:root[data-skin] .ds-divider::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -2px;
+  height: 5px;
+  background: var(--ds-skin-divider, none) center repeat-x;
+}
+:root[data-skin] .ds-scroll::-webkit-scrollbar-track {
+  background: var(--ds-skin-scroll-track, none) repeat-y;
+}
+:root[data-skin] .ds-scroll::-webkit-scrollbar-thumb {
+  background: var(--ds-skin-scroll-thumb, none) repeat-y;
 }
