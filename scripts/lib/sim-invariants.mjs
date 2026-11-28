@@ -195,7 +195,8 @@ export function checkGrids(state, env) {
       // (the scrolls past it are sealed) but never fall short; outside a fight only TRAILING empty slots beyond the stat are trimmed:
       // length === stat, or length > stat with an occupied last slot (empty holes before a sealed scroll are fine)
       const len = hero.inventory.scrolls?.length ?? 0;
-      const inFight = state.run?.room?.phase === 'combat';
+      const room = state.run?.room;
+      const inFight = room?.phase === 'combat' || Boolean(room?.combat && !room.combat.outcome); // a LIVE fight: the prepared list is frozen
       if (isInt(want)) {
         if (len < want) out.push(`inventory: ${len} scroll slots but the scrollSlots stat is ${want} (the array must grow to the stat)`);
         else if (!inFight && len > want && hero.inventory.scrolls[len - 1] == null) out.push(`inventory: ${len} scroll slots for a scrollSlots stat of ${want} and the last one is empty (only trailing empty slots beyond the stat are trimmed; sealed slots hold a scroll)`);

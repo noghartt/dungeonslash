@@ -111,6 +111,9 @@ await check('sim invariants: a healthy state is clean, every corruption is repor
       must(withSlots([null], 1).length === 0, 'equal length is fine');
       must(withSlots([null, null, sc()], 1).length === 0, 'holes before a sealed scroll are fine (#477)');
       must(withSlots([sc(), null], 1).length === 1, 'a trailing empty slot beyond the stat must be flagged outside fights');
+      must(withSlots([sc(), null, null], 1).length === 1, '[C,null,null]@1 outside a fight is rejected (#592)');
+      must(withSlots([sc(), null, null], 1, 'combat').length === 0, '[C,null,null]@1 during a live fight is accepted (frozen list)');
+      must(withSlots([null, null, sc()], 1).length === 0, '[null,null,C]@1 (interior gap, occupied last) is accepted');
       must(withSlots([sc(), null], 1, 'combat').length === 0, 'the list is frozen in a fight: length >= stat is enough');
       must(withSlots([null], 2, 'combat').length === 1, 'too few slots in a fight is still flagged');
     }
