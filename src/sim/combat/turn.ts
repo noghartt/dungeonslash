@@ -18,7 +18,7 @@ import { nameOf, say } from './prose';
 import { effStat, hasRule, resistOf, speedOf } from './stats';
 import { RESIST_STAT } from '../../data/ids';
 import type { CreatureId } from '../../data/ids';
-import { DARKNESS_STRESS, LIGHT_BURN_EVERY, STRESS, STUN_IMMUNITY_KEY, STUN_IMMUNITY_TURNS, XP_PER_LEVEL } from './tuning';
+import { DARKNESS_STRESS, LIGHT_BURN_EVERY, STRESS, STUN_IMMUNITY_KEY, STUN_IMMUNITY_TURNS, XP_MULT, XP_PER_LEVEL } from './tuning';
 
 // --- ATB --------------------------------------------------------------------------------------------------------
 
@@ -318,7 +318,7 @@ function finish(f: Fight, outcome: CombatOutcome): void {
     kills.push(e.defId);
     const def = defOf(e);
     if (!def) continue;
-    xp += def.xp * (1 + XP_PER_LEVEL * (e.level - 1));
+    xp += def.xp * XP_MULT * (1 + XP_PER_LEVEL * (e.level - 1));
     if (outcome === 'victory' && def.loot) {
       for (const item of lootOf(def.loot, f.gen, {
         depth: state.context.depth,
@@ -333,6 +333,9 @@ function finish(f: Fight, outcome: CombatOutcome): void {
     }
   }
   xp = Math.max(0, Math.round(xp * Math.max(0, 1 + (c.stats.xpGain ?? 0) / 100)));
+  // contract-6: a hero who slips past a fight earns nothing from it, whatever fell before he ran; a dead one
+  // keeps the tally for the summary (the run decides what a death is worth).
+  if (outcome === 'fled') xp = 0;
 
   // Fight-long things end with the fight: summons fall, the weapon's coating wears by one fight.
   for (const s of state.combatants) {
@@ -365,10 +368,8 @@ function finish(f: Fight, outcome: CombatOutcome): void {
     say(f, 'info', P.END.victory);
     if (xp > 0) emit(f, { type: 'xp', amount: xp });
     if (loot.length > 0) emit(f, { type: 'loot', items: structuredClone(loot) });
-  } else if (outcome === 'fled') {
-    say(f, 'info', P.END.fled);
-    if (xp > 0) emit(f, { type: 'xp', amount: xp });
-  } else say(f, 'death', P.END.defeat);
+  } else if (outcome === 'fled') say(f, 'info', P.END.fled);
+  else say(f, 'death', P.END.defeat);
   emit(f, { type: 'combatEnd', outcome, result: structuredClone(result) });
 }
 

@@ -198,8 +198,9 @@ A rule's `who: 'target'` conditions pick the target of an action aimed at an ene
 a tree skill a weapon also grants) is used through a usable source.
 
 `validateTactics(hero, rules)`: unknown ids, malformed conditions, duplicate rule ids → `error`; a skill no
-equipped weapon grants, a spell that is not prepared, an item that is not on the belt → `warning` (the rule is
-skipped at runtime). `setTactics(hero, rules)` refuses lists with errors.
+equipped weapon grants, a hand that cannot use it, a sealed scroll slot → `warning`; a spell that is not
+prepared, an item that is not on the belt → `info` ("Waits until you carry Fire Bomb on the belt."): the rule
+only waits, as the default lists do on purpose. Warnings and infos are skipped at runtime. `setTactics(hero, rules)` refuses lists with errors.
 
 **Default tactics** (`defaultTactics(origin)` in `src/data/skills/tactics.ts`): first the survival block —
 on Death's Door: greater vial, vial, `rite_of_mending`, a bandage when none of those is left; greater vial < 30% HP; vial < 35%; tourniquet when
@@ -254,8 +255,15 @@ re-announced, so the plates stay honest. A flurry (`random` scope) announces its
   (`corpse_explosion`, `bone_thrall`, the acolyte's `raise_dead`; a `consumeCorpse` that finds none stops the
   rest of its effect list). `ghoul_hunger` is the tree's `kill` trigger: it devours the corpse of what was just
   killed (and only that one) and heals 8% of max HP.
-* **XP**: Σ `xp × (1 + 0.3 × (level − 1))` of the slain × `xpGain` (also on a flight or a defeat). Creatures
+* **XP**: Σ `xp × XP_MULT × (1 + 0.3 × (level − 1))` of the slain × `xpGain` (also on a defeat; a flight pays nothing). Creatures
   summoned during a fight give neither XP nor loot.
+
+**Descriptions for tooltips** (`describe.ts`, exported from sim/combat): `describeSpell(spellId, form, hero?)`
+and `describeSkill(skillId, hero?)` return `{ name, summary, lines }`, each line `{ kind: 'effect' | 'target' |
+'accuracy' | 'cost' | 'requirement', text, met? }` in reading order. Without a hero the amounts are formulas
+("2–4 + 0.1× Intellect fire damage", "1.25× weapon pierce damage"); with one they are his numbers (attributes,
+spell power or physical damage, the weapon that grants the skill) and every requirement and payable cost carries
+`met`, judged as `checkSpellRequirements` does outside a fight.
 
 ## 9. Balance
 
@@ -345,6 +353,9 @@ result: a new miss fails the test, and so does a listed one that no longer misse
 
 | cell | what | measured | target |
 |---|---|---|---|
+| ossuary L1 combat, starter | templar never lost | 100% | no cell at 100% |
+| ossuary L1 combat, starter | hunter never lost | 100% | no cell at 100% |
+| ossuary L1 combat, starter | gravedigger never lost | 100% | no cell at 100% |
 | ossuary L1 combat, starter | mean | 100% | 85–95% |
 | ossuary L2 boss, l8 | hunter | 78% | 47–77% (mean ± 15) |
 | crimson_cathedral L1 elite, l8 | hunter | 90% | 57–87% (mean ± 15) |
@@ -352,10 +363,10 @@ result: a new miss fails the test, and so does a listed one that no longer misse
 | crimson_cathedral L3 elite, l12 (one tier under) | templar | 30% | 33–63% (mean ± 15) |
 | crimson_cathedral L3 elite, l12 (one tier under) | hunter | 63% | 33–63% (mean ± 15) |
 
-* **The fresh standard fight of the first level is never lost** (target 85–95%, "no cell at 100%"). Deliberate,
-  and it needs the coordinator's waiver: the expedition targets (#357) ask that a healthy hero does not die in a
-  standard room, and what kills on the first level is the sum of the rooms (97% as the third fight in a row,
-  the limb attrition below). Making this cell 90% would mean one healthy starter in ten dies in his first room.
+* **The fresh standard fight of the first level is never lost** (four entries: the mean and three origins at
+  100%). WAIVED by the coordinator (#801): a healthy new hero should not die in room one, so this cell may read
+  97–100%; "no cell at 100%" applies from the third fight of a run on, where attrition shows (96–98% as the third
+  in a row, asserted below 99.5% for every origin in `balance.test.ts`).
 * **Hunter** 1 and 3 points over the spread at the Rat Mother and the lone executioner: one big slow target is
   what a pistol is for (`point_blank` went from 1.7× to 1.4× in this pass).
 * **The Cathedral's third level** (one tier under-levelled): standard rooms run 22 actions; the tribunal
@@ -389,8 +400,9 @@ bosses 25–35), and 68 of 72 origin cells.
 | crimson_cathedral L3 boss @ l12 (one tier under) | **0%** (0 / 0 / 0 / 0), 32 | **40%** (59 / 23 / 34 / 43), 33 |
 
 "Before" is main at the start of the pass (`2d76d30`, before the leg ruling and the occultist's tome), "after"
-this branch; the block below holds the strict targets, so `sim:balance` warns on what it measures outside them
-(now: the fresh first-level standard fight at 100%; the Ossuary's third-level rooms a fraction over 95%; the
+this branch; the block below holds the strict targets (and the waived first room at 97–100%), so `sim:balance`
+warns on what it measures outside them
+(now: the Ossuary's third-level rooms a fraction over 95%; the
 Cathedral's third-level rooms 20.7 actions; and, by its own outlier rule on a cell that is not an intended
 tier, the level-4 templar at the Cathedral's executioner, 17%). `sim:balance` builds one hero per origin and tier, so its per-origin numbers carry that hero's gear roll
 (its level-12 templar is a strong one: 80% at the Choir where six rolls average 51%); the reference table above
@@ -486,7 +498,7 @@ The strict targets for `pnpm sim:balance` (out-of-band cells are its warnings; `
 
 ```balance-targets
 [
-  {"tier": "starter", "dungeon": "ossuary", "depth": 1, "kind": "combat", "win": [0.85, 0.95], "turns": [8, 20], "note": "#338 target at the intended tier"},
+  {"tier": "starter", "dungeon": "ossuary", "depth": 1, "kind": "combat", "win": [0.97, 1], "turns": [8, 20], "note": "waiver #801: a fresh starter's first standard room may read 97-100%; the 85-95% of #338 applies from the third fight of a run"},
   {"tier": "starter", "dungeon": "ossuary", "depth": 1, "kind": "elite", "win": [0.6, 0.75], "note": "#338 target at the intended tier"},
   {"tier": "l4", "dungeon": "ossuary", "depth": 1, "kind": "boss", "win": [0.45, 0.65], "turns": [8, 35], "note": "#338 target at the intended tier"},
   {"tier": "l8", "dungeon": "ossuary", "depth": 2, "kind": "combat", "win": [0.85, 0.95], "turns": [8, 20], "note": "#338 target at the intended tier"},
@@ -507,6 +519,15 @@ The strict targets for `pnpm sim:balance` (out-of-band cells are its warnings; `
 ]
 ```
 
+### Experience (ruling #801)
+
+`XP_MULT` 4: a creature is worth four times its `EnemyDef.xp` (+30% per level beyond the first, then the hero's
+`xpGain`). A road through the Ossuary's first level holds about three standard fights (1–8; elites can be walked
+around) of ≈ 25 base XP each, so a new hero reaches level 3 (323 XP) by the boss room, and the Bone Warden
+(150 base) makes level 4. At level 3 with three vials and three bandages the Warden is won 59% (templar 59,
+hunter 59, occultist 49, gravedigger 67); at level 2, 52%; at level 4, 64%. A fight that ends in flight pays
+nothing (contract-6): no `xp` event, `CombatResult.xp` 0, whatever fell before the hero ran.
+
 ### Global knobs (`tuning.ts`)
 
 `ENEMY_HP_MULT` 1 / 1 / 1.25 / 1 and `ENEMY_DAMAGE_MULT` 1.15 / 1.25 / 1.45 / 1.55 (minion / normal / elite /
@@ -516,7 +537,7 @@ boss) multiply every creature of a tier; `EnemyDef.scaling` adds HP and damage p
 
 ### Open balance questions
 
-* The six misses above; the first needs a ruling, the others are within 3 points.
+* The five unwaived misses above, all within 3 points.
 * The yardstick keeps kit bases at every tier. Real runs find better bases, so real heroes at level 8–12 are
   stronger than these; expect to raise the later levels once `sim:expeditions` shows what gear a run brings.
   The shovel has a single base (7–12, the starter): a gravedigger who wants his own skills cannot upgrade it

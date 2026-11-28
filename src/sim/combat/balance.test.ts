@@ -39,7 +39,8 @@ describe('balance targets (Ossuary, level 1)', () => {
       expect(fresh.stalemates).toBe(0);
       const row = cell(origin, 'row');
       expect(row.win, `${origin} in a row`).toBeGreaterThan(0.8);
-      expect(row.win, `${origin} in a row`).toBeLessThan(0.99);
+      // The waiver for room one (#801) ends here: from the third fight on, no origin is at 100%.
+      expect(row.win, `${origin} in a row`).toBeLessThan(0.995);
       expect(row.wounds, `${origin} wounds`).toBeGreaterThan(0.08);
       expect(row.itemsUsed, `${origin} consumables`).toBeGreaterThan(0.02);
     }
@@ -83,6 +84,23 @@ describe('every level of both dungeons at its intended tier (balance pass 2, #33
     expect([...new Set(rows.map((r) => r.scenario))]).toHaveLength(TIER_ROWS.reduce((n, r) => n + r.kinds.length, 0));
     const misses = tierMisses(rows);
     expect(misses.map((m) => m.key).sort(), misses.map((m) => `${m.key} = ${m.value} (target ${m.target})`).join('; ')).toEqual([...KNOWN_MISSES].sort());
+  });
+
+  it('tierMisses lists a hero who never loses or never wins by name, even inside the mean and the spread', () => {
+    const cell = (scenario: string, wins: number[], turns = 12): BalanceRow[] =>
+      ORIGINS.map((origin, i) => ({ scenario, origin, stats: { fights: 100, win: (wins[i] as number) / 100, defeat: 0, fled: 0, turns, turnsInBand: 1, hpLostPct: 0, stress: 0, wounds: 0, severed: 0, itemsUsed: 0, deathsDoor: 0, stalemates: 0, deathCauses: {} } }));
+    // 100 / 94 / 92 / 94: mean 95, everyone within 15 — only the perfect templar is a miss.
+    expect(tierMisses(cell('ossuary L2 combat, l8', [100, 94, 92, 94])).map((m) => m.key)).toEqual(['ossuary L2 combat, l8: templar never lost']);
+    // A shut-out origin inside a low under-levelled cell: 0 / 30 / 28 / 26 is a mean of 21 (below 25–45).
+    expect(tierMisses(cell('crimson_cathedral L3 boss, l12 (one tier under)', [0, 30, 28, 26], 30)).map((m) => m.key)).toEqual([
+      'crimson_cathedral L3 boss, l12 (one tier under): templar never won',
+      'crimson_cathedral L3 boss, l12 (one tier under): mean',
+      'crimson_cathedral L3 boss, l12 (one tier under): templar',
+    ]);
+    // Everyone at 100: four names and the mean; nothing when all is in band.
+    expect(tierMisses(cell('ossuary L1 combat, starter', [100, 100, 100, 100])).map((m) => m.what)).toEqual(['templar never lost', 'hunter never lost', 'occultist never lost', 'gravedigger never lost', 'mean']);
+    expect(tierMisses(cell('ossuary L2 boss, l8', [55, 60, 50, 52], 30))).toEqual([]);
+    expect(tierMisses(cell('ossuary L2 boss, l8', [55, 60, 50, 52], 36)).map((m) => m.what)).toEqual(['actions']);
   });
 
   it('smoke: nobody is shut out and nothing stalls, whatever the next tuning step does to the bands', () => {

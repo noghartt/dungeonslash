@@ -43,7 +43,7 @@ import type {
 import { buildCombat } from './create';
 import { chooseIntent } from './enemy-ai';
 import { heroOf, living, makeFight } from './fight';
-import { beltPlacements, heroCanRun, heroIsBlind, heroStats, itemBase } from './peers';
+import { beltPlacements, heroCanRun, heroIsBlind, heroStats, itemBase, itemBaseName } from './peers';
 import { SEALED_SLOT_REQUIREMENT, casterView, decide, fleeChance as fleeChanceNow, isSealedSlot, planToAction, requirementCheck, skillSources } from './tactics';
 import type { CasterView, SkillSource } from './tactics';
 import { hasRule } from './stats';
@@ -351,14 +351,14 @@ export function validateTactics(hero: Hero, tactics: readonly TacticRule[]): Tac
         if (!(SPELLS as readonly string[]).includes(action.spellId)) add('error', `unknown spell "${String(action.spellId)}"`);
         else {
           const held = hero.inventory.scrolls.map((s, i) => (s && (s.baseId === `scroll_${action.spellId}` || s.baseId === `tome_${action.spellId}`) ? i : -1)).filter((i) => i >= 0);
-          if (held.length === 0) add('warning', `${getSpell(action.spellId).name}: not prepared`);
+          if (held.length === 0) add('info', `Waits until ${getSpell(action.spellId).name} is prepared (scroll or tome).`);
           else if (held.every((i) => isSealedSlot(i, scrollSlots()))) add('warning', `${getSpell(action.spellId).name}: its scroll slot is sealed`);
         }
         break;
       }
       case 'item': {
         if (!isItemBaseId(action.baseId)) add('error', `unknown item "${String(action.baseId)}"`);
-        else if (!beltPlacements(hero).some((p) => p.item.baseId === action.baseId)) add('warning', `${action.baseId}: not on the belt`);
+        else if (!beltPlacements(hero).some((p) => p.item.baseId === action.baseId)) add('info', `Waits until you carry ${itemBaseName(action.baseId)} on the belt.`);
         break;
       }
       case 'defend':
@@ -390,3 +390,7 @@ export function fleeChance(state: CombatState, hero: Hero): number {
   return fleeChanceNow(state, hero);
 }
 
+// --- descriptions for tooltips ----------------------------------------------------------------------------------
+
+export { describeSkill, describeSpell } from './describe';
+export type { ActionDescription, DescriptionLine } from './describe';
