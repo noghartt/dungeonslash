@@ -53,15 +53,18 @@ phases and ownership.
 
 - [x] [ui-inventory] drag-and-drop grids, rotation, container modals, equipment paper doll, stash, shops
 - [x] [ui-character] skill tree view (pan/zoom/search/path preview), character sheet, body diagram, tactics editor
-- [~] [ui-battle] battle scene playing CombatEvents, battle HUD, combat log, speed/pause/flee
+- [x] [ui-battle] battle scene playing CombatEvents, battle HUD, combat log, speed/pause/flee
 - [x] [ui-flow] title/new game, village hub, dungeon select, level map, room scene + event/loot panels,
       boss aftermath, death and extraction screens, settings, save/load
 
 ## Phase 4 — Playtest and polish
 
 - [ ] Browser playtests (headless Chrome + Cua Driver), bug bash
-- [~] Balance pass 2: per-fight bands for all depths/tiers, expedition-level targets, limb attrition, gravedigger/occultist viability [sim-combat, sim-world, sim-character]
-- [~] Sealed scroll slots, death debt (contract-4/5) [sim-world integrating]
+- [x] Balance pass 2 landed: per-fight bands for all depths/tiers (`sim:balance`), expedition targets in band (`sim:expeditions`: first 56/63/27 survive/reach/kill, veteran boss kill 47 %, 14 % extract from depth 2), limb/kit/tome rulings
+- [~] Balance pass 2b: stalemate escalation (R5), one-leg flight, per-enemy stress cap, vital-part default tactics (≤ 8 rules) [sim-combat, sim-character]
+- [x] Sealed scroll slots, death debt, flee slips past, trap rooms, never-stranded shops + burial kit, map variety (contracts 4–9)
+- [x] Playtests: play-opus (templar + occultist journeys), play-astra (stress programme, 10-expedition soak); findings routed and fixed
+- [~] tools-final: burial-kit fuzz allowance (keeps `verify --full` fuzz red), `playthrough` e2e, driver handle leak [tools]
 - [x] Cross-family code reviews of every landed branch (rev-astra, rev-sim, rev-render, rev-fable, rev-art)
 - [ ] Performance pass (boot-time sprite generation, particles)
 
