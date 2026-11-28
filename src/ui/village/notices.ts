@@ -48,10 +48,10 @@ export function buildVillageNotices(state: GameState): VillageNotice[] {
     }
   }
 
-  // 2. Shops restocked after an expedition
+  // 2. Shops restocked after an expedition (only when an actual shop record matches the current expedition)
   if (state.meta.expeditions > 0) {
     const restocked = Object.values(state.village.shops).some((shop) => shop && shop.restockedAt === state.meta.expeditions);
-    if (restocked || last !== null) {
+    if (restocked) {
       notices.push({
         id: 'restocked',
         tone: 'info',

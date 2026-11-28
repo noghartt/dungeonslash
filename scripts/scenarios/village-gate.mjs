@@ -1,12 +1,14 @@
-// Gravedigger's Gate (dungeon select): dungeon cards (locked/unlocked/sealed, enemy families, deepest depth),
-// loadout check warnings with fix shortcuts (Vault, Market, Character), severe warning confirm modal, and entering.
-export const description = 'dungeon select gate: cards, depth/lock state, loadout warnings + fix shortcuts, severe confirm modal';
+// Gravedigger's Gate (dungeon select) against the real sim: dungeon cards (locked/unlocked/sealed, enemy families,
+// deepest depth), real `loadoutWarnings(state)` with fix shortcuts (Vault, Market, Character), severe warning
+// confirmation modal, and real `enterDungeon` creating an Ossuary Depth 1 run.
+export const description = 'dungeon select gate: cards, depth/lock state, real loadoutWarnings + fix shortcuts, severe confirm modal & enter';
 export const timeoutMs = 60000;
 
 export async function run(t) {
-  t.step('open Gravedigger’s Gate from Gravenhold');
-  await t.goto('/?fresh=1&seed=3&new=1&origin=hunter&name=Vesna');
+  t.step('open Gravedigger’s Gate with a fresh Templar (equipped with rations & torch)');
+  await t.goto('/?fresh=1&seed=3&new=1&origin=templar&name=Aldric');
   await t.waitForScreen('village');
+  await t.assert(await t.eval(() => window.__ds.simReady()), 'real sim should be active');
   await t.click('village-building-gate');
   await t.waitForScreen('dungeon_select');
   await t.waitForTestId('dungeon_select-cards');
@@ -41,11 +43,12 @@ export async function run(t) {
   await t.click('shop-back');
   await t.waitForScreen('village');
 
-  t.step('inject progressed state with severe warnings (untreated wound + affliction) & unlocked Cathedral');
+  t.step('inject progressed state with severe warnings (mangled wound + affliction) & unlocked Cathedral');
   const s = await t.state();
   s.village.unlockedDungeons = ['ossuary', 'crimson_cathedral'];
   s.village.progress = { ossuary: 2 };
   s.hero.skillPoints = 1;
+  s.hero.body.parts.armL = { hp: 0, condition: 'mangled' };
   s.hero.body.wounds = [{ id: 'w1', type: 'mangled', part: 'armL', roomsUntreated: 2, treated: false }];
   s.hero.mind = { stress: 140, affliction: 'hopeless', virtue: null, traumas: ['hemophobia'] };
   await t.loadState(s);
@@ -58,11 +61,13 @@ export async function run(t) {
   const catUnlocked = await t.eval(() => document.querySelector('[data-testid="dungeon_select-state-crimson_cathedral"]')?.getAttribute('data-unlocked'));
   await t.assert(catUnlocked === 'true', 'crimson_cathedral should now be unlocked');
 
+  await t.assert(await t.exists('dungeon_select-warning-wounded'), 'real `wounded` warning shown');
+  await t.assert(await t.exists('dungeon_select-warning-afflicted'), 'real `afflicted` warning shown');
   const severeCount = await t.eval(() => document.querySelectorAll('[data-severe="true"]').length);
   await t.assert(severeCount >= 2, `expected severe warnings in loadout check (got ${severeCount})`);
   await t.screenshot('gate-severe-warnings');
 
-  t.step('entering with severe warnings requires confirmation');
+  t.step('entering with severe warnings requires confirmation, then creates real Ossuary run');
   await t.click('dungeon_select-enter-ossuary');
   await t.waitForTestId('dungeon_select-confirm');
   await t.screenshot('gate-confirm');
@@ -77,6 +82,7 @@ export async function run(t) {
   await t.waitForTestId('dungeon_select-confirm');
   await t.click('dungeon_select-confirm-enter');
   await t.waitForPhase('map');
+  await t.assertState('real ossuary depth 1 run started', (st) => st.run?.dungeon === 'ossuary' && st.run?.depth === 1 && st.run?.status === 'map');
 
   const errors = await t.eval(() => window.__ds.errors.slice());
   t.assert(errors.length === 0, `__ds.errors not empty: ${JSON.stringify(errors)}`);

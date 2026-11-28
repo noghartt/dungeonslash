@@ -11,9 +11,9 @@ import { uiSound } from '../../app/ui-sound';
 import { clamp } from '../../core/math';
 import { VIEW_H, VIEW_W } from '../../data/ids';
 import type { BuildingId } from '../../data/ids';
-import { getVillageArt, registerVillageScene, villageHovered } from '../../render/scenes/village';
+import { getVillageArt } from '../../render/scenes/village';
 import { Button } from '../base';
-import { BUILDING_META, HeroSummary, STREET_ORDER, buildingAlert, buildVillageNotices, openBuilding } from '../village';
+import { BUILDING_META, HeroSummary, STREET_ORDER, buildingAlert, buildVillageNotices, openBuilding, registerVillageScene, villageHovered } from '../village';
 import '../village/village.css';
 
 // Register the Gravenhold canvas scene as soon as this screen module loads (before boot's pickScene runs).

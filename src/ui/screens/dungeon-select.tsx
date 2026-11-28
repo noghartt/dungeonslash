@@ -11,7 +11,7 @@ import { uiSound } from '../../app/ui-sound';
 import type { DungeonId } from '../../data/ids';
 import { uiIcon } from '../../render/icons';
 import { Button, Icon, Modal, Panel } from '../base';
-import { dungeonName, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot } from '../village';
+import { LOCKED_HINT, SEALED_HINT, dungeonName, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot } from '../village';
 import type { WarningFix } from '../village';
 import '../village/village.css';
 
@@ -136,13 +136,15 @@ export function DungeonSelectScreen(_props: ScreenProps) {
 
                 <div class="ds-dungeon-card__section">
                   <span class="ds-label">Enemy families</span>
-                  <div class="ds-dungeon-card__tags" data-testid={`dungeon_select-enemies-${d.id}`}>
-                    {d.enemyFamilies.map((fam) => (
-                      <span key={fam} class="ds-dungeon-card__tag">
-                        {fam}
-                      </span>
-                    ))}
-                  </div>
+                  {d.enemyFamilies.length > 0 && (
+                    <div class="ds-dungeon-card__tags" data-testid={`dungeon_select-enemies-${d.id}`}>
+                      {d.enemyFamilies.map((fam) => (
+                        <span key={fam} class="ds-dungeon-card__tag">
+                          {fam}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   {d.enemyNames.length > 0 && <div class="ds-dungeon-card__foes">{d.enemyNames.join(' · ')}</div>}
                   {d.firstBossName && <div class="ds-dungeon-card__boss">Depth 1 Boss: {d.firstBossName}</div>}
                 </div>
@@ -160,7 +162,7 @@ export function DungeonSelectScreen(_props: ScreenProps) {
                   </div>
                 )}
 
-                {!enterable && <div class="ds-dungeon-card__locknote">{d.unlockHint}</div>}
+                {!enterable && <div class="ds-dungeon-card__locknote">{d.available ? LOCKED_HINT : SEALED_HINT}</div>}
 
                 <div class="ds-dungeon-card__foot">
                   <Button
