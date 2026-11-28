@@ -222,7 +222,7 @@ export class Stage {
     if (torch) {
       const p = this.shift(x, y, o.flipX ? -torch.right : torch.right, o.lightOut ?? 0);
       const l = fireLight('torch', p.x, p.y, z + torch.up, { tMs: this.tMs, seed, level: torchLevel }) as FpLightEx;
-      const out: FpLightEx = { ...l, radius: l.radius * 0.8 * (o.reach ?? 1), intensity: (l.intensity ?? 1) * 1.2 * (o.power ?? 1), falloff: 1.8 };
+      const out: FpLightEx = { ...l, radius: l.radius * 0.8 * (o.reach ?? 1), intensity: (l.intensity ?? 1) * 1.6 * (o.power ?? 1), falloff: 1.8 };
       this.lights.push(out);
     } else {
       const k = Math.min(1.5, 0.5 + lit * 0.17);

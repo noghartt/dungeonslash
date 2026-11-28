@@ -169,7 +169,7 @@ function restCampfire(tMs: number): ComposedScene {
   st.hero(LIGHT.lantern, { power: 0.3 });
   const fx = ALCOVE_CAMERA.x + 2.0;
   const fy = 2.36;
-  st.flame('campfire', fx, fy, 0, { seed: 5, pot: true, power: 1.3, reach: 0.8 });
+  st.flame('campfire', fx, fy, 0, { seed: 5, pot: true, power: 2.1, reach: 0.8 });
   // the camp: bedroll and pack by the wall, rations on a cloth by the fire
   st.prop('bedroll', fx + 0.55, fy + 0.98);
   st.prop('ration', fx + 0.05, fy + 0.62);
