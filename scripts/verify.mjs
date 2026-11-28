@@ -1,0 +1,69 @@
+#!/usr/bin/env node
+// The merge gate: typecheck + test + check:boundaries + build + smoke (3 pages) + e2e boot, with a compact summary.
+// Each step's full output goes to artifacts/verify/<step>.log; a failing step prints its last lines.
+//
+// Usage: pnpm verify [--full] [--only a,b] [--skip a,b] [--bail]
+//   --full   also run art:check and audio:check (need the real gallery/jukebox)
+//   --only   run just these steps          --skip  leave these out          --bail  stop at the first failure
+// Steps: typecheck, test, boundaries, build, smoke, e2e, art, audio  (smoke/e2e/art/audio are skipped if build failed)
+import { spawn } from 'node:child_process';
+import { createWriteStream, mkdirSync } from 'node:fs';
+import { parseCli } from './lib/args.mjs';
+import { c, table } from './lib/report.mjs';
+
+const { values } = parseCli({
+  full: { type: 'boolean', description: 'also run art:check and audio:check' },
+  only: { type: 'string', description: 'comma-separated steps to run' },
+  skip: { type: 'string', description: 'comma-separated steps to skip' },
+  bail: { type: 'boolean', description: 'stop at the first failure' },
+}, process.argv.slice(2), 'Usage: verify.mjs [--full] [--only a,b] [--skip a,b] [--bail]');
+
+const STEPS = [
+  { name: 'typecheck', cmd: ['pnpm', 'typecheck'] },
+  { name: 'test', cmd: ['pnpm', 'test'] },
+  { name: 'boundaries', cmd: ['pnpm', 'check:boundaries'] },
+  { name: 'build', cmd: ['pnpm', 'build'] },
+  { name: 'smoke', cmd: ['pnpm', 'smoke', '/', '/gallery.html', '/jukebox.html'], needs: 'build' },
+  { name: 'e2e', cmd: ['pnpm', 'e2e', 'boot'], needs: 'build' },
+  { name: 'art', cmd: ['pnpm', 'art:check'], needs: 'build', full: true },
+  { name: 'audio', cmd: ['pnpm', 'audio:check'], needs: 'build', full: true },
+];
+const only = values.only?.split(',');
+const skip = values.skip?.split(',') ?? [];
+const steps = STEPS.filter((s) => (only ? only.includes(s.name) : s.full ? values.full : true) && !skip.includes(s.name));
+for (const n of [...(only ?? []), ...skip]) if (!STEPS.some((s) => s.name === n)) { console.error(`verify: unknown step "${n}"`); process.exit(2); }
+
+mkdirSync('artifacts/verify', { recursive: true });
+const run = (step) => new Promise((resolve) => {
+  const log = createWriteStream(`artifacts/verify/${step.name}.log`);
+  const tail = [];
+  const t0 = Date.now();
+  const child = spawn(step.cmd[0], step.cmd.slice(1), { env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' } });
+  const onData = (d) => { log.write(d); for (const l of d.toString().split('\n')) { if (l.trim()) tail.push(l); } if (tail.length > 60) tail.splice(0, tail.length - 60); };
+  child.stdout.on('data', onData);
+  child.stderr.on('data', onData);
+  child.on('error', (e) => { onData(`spawn failed: ${e.message}\n`); log.end(); resolve({ code: 127, ms: Date.now() - t0, tail }); });
+  child.on('close', (code) => { log.end(); resolve({ code, ms: Date.now() - t0, tail }); });
+});
+
+const results = [];
+for (const step of steps) {
+  const dep = step.needs && results.find((r) => r.name === step.needs);
+  if (dep && !dep.ok) { results.push({ name: step.name, ok: false, skipped: true, ms: 0, note: `skipped (${step.needs} failed)` }); continue; }
+  process.stdout.write(`${c.dim('...')} ${step.name} `);
+  const r = await run(step);
+  const ok = r.code === 0;
+  console.log(`${ok ? c.green('ok') : c.red('FAIL')} (${(r.ms / 1000).toFixed(1)} s)`);
+  results.push({ name: step.name, ok, ms: r.ms, tail: r.tail, cmd: step.cmd.join(' ') });
+  if (!ok) {
+    console.log(c.dim(r.tail.slice(-25).map((l) => '    | ' + l).join('\n')));
+    console.log(c.dim(`    full log: artifacts/verify/${step.name}.log`));
+    if (values.bail) break;
+  }
+}
+
+console.log('');
+table(['step', 'result', 'time'], results.map((r) => [r.name, r.skipped ? c.yellow('skip') : r.ok ? c.green('pass') : c.red('FAIL'), `${(r.ms / 1000).toFixed(1)} s`]));
+const failed = results.filter((r) => !r.ok);
+console.log(failed.length ? c.red(`\nverify: FAILED (${failed.map((f) => f.name).join(', ')})`) : c.green('\nverify: all green'));
+process.exit(failed.length ? 1 : 0);

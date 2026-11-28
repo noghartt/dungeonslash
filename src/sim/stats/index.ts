@@ -93,7 +93,11 @@ export function canRefund(hero: Hero, nodeId: TreeNodeId): Result {
   return todo('canRefund');
 }
 
-/** Refund one node and give the point back (`lethe_water`; the caller spends the item). */
+/**
+ * Refund one node and give the point back. Pure tree rule: it does not know about items. The `lethe_water` cost
+ * is applied by `useItem(state, itemId, { nodeId })` in sim/run, which calls this (contract-2); the UI never
+ * calls `refundNode` directly.
+ */
 export function refundNode(hero: Hero, nodeId: TreeNodeId): Result {
   return todo('refundNode');
 }

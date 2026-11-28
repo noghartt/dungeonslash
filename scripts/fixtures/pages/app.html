@@ -1,0 +1,67 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="icon" href="data:,"><title>fixture app</title>
+<style>
+body{margin:0;background:#0b0a0c;color:#c9b79c;font-family:monospace}
+button,input{font:inherit;margin:6px}
+.slot{display:inline-block;width:80px;height:80px;border:2px dashed #7a1f1f;margin:10px;vertical-align:top}
+.item{width:60px;height:60px;background:#c9b79c;color:#000;position:absolute;cursor:grab;user-select:none;touch-action:none}
+</style></head>
+<body><div id="app"></div>
+<script>
+// Fixture game implementing the foundation contract: window.__ds, data-testid hooks, ?seed=, ?fresh=1.
+const q = new URLSearchParams(location.search);
+const spacer = q.get('variant') === 'scroll' ? 700 : q.get('variant') === 'scrollfar' ? 3000 : 0;
+const ds = { ready: false, errors: [], _screen: 'title', _state: null };
+window.__ds = ds;
+const initial = () => ({ screen: 'title', seed: Number(q.get('seed') ?? 1), hero: null, gold: 0, equipped: {} });
+ds._state = initial();
+const app = document.getElementById('app');
+const h = (html) => { app.innerHTML = html; };
+function render() {
+  const s = ds._state;
+  ds._screen = s.screen;
+  if (s.screen === 'title') {
+    h(`<h1 data-testid="title">DUNGEONSLASH</h1><canvas data-testid="canvas" width="320" height="180" style="width:640px;height:360px"></canvas><br>
+       <input data-testid="name-input" placeholder="name"><button data-testid="start-btn">Begin</button>`);
+    const c = app.querySelector('canvas').getContext('2d');
+    c.fillStyle = '#0b0a0c'; c.fillRect(0, 0, 320, 180);
+    for (let i = 0; i < 40; i++) { c.fillStyle = ['#7a1f1f', '#c9b79c', '#3a2f2a'][i % 3]; c.fillRect((i * 37) % 300, (i * 53) % 160, 12, 12); }
+    app.querySelector('[data-testid=start-btn]').onclick = () => {
+      const name = app.querySelector('[data-testid=name-input]').value || 'Nameless';
+      ds.newGame({ name });
+    };
+  } else if (s.screen === 'village') {
+    h(`<h2 data-testid="village-title">Village of ${s.hero.name}</h2>
+       ${spacer ? `<div style="height:${spacer}px"></div>` : ''}<div class="slot" data-testid="slot-weapon">weapon: ${s.equipped.weapon ?? 'empty'}</div>
+       <div class="slot" data-testid="slot-stash">stash</div>
+       ${s.equipped.weapon ? '' : '<div class="item" data-testid="item-sword" style="left:40px;top:200px">sword</div>'}
+       <br><br><br><br><br><button data-testid="gate-btn">Gate</button>`);
+    app.querySelector('[data-testid=gate-btn]').onclick = () => ds.navigate('dungeon');
+    const it = app.querySelector('[data-testid=item-sword]');
+    if (it) {
+      let drag = null;
+      it.onpointerdown = (e) => { drag = { dx: e.clientX - it.offsetLeft, dy: e.clientY - it.offsetTop }; it.setPointerCapture(e.pointerId); };
+      it.onpointermove = (e) => { if (drag) { it.style.left = e.clientX - drag.dx + 'px'; it.style.top = e.clientY - drag.dy + 'px'; } };
+      it.onpointerup = (e) => {
+        drag = null;
+        const r = app.querySelector('[data-testid=slot-weapon]').getBoundingClientRect();
+        if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { ds._state.equipped.weapon = 'sword'; render(); }
+      };
+    }
+  } else {
+    h(`<h2 data-testid="dungeon-title">Dungeon</h2><button data-testid="back-btn">Back</button>`);
+    app.querySelector('[data-testid=back-btn]').onclick = () => ds.navigate('village');
+  }
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ds._state.screen === 'dungeon') ds.navigate('village'); });
+ds.screen = () => ds._screen;
+ds.state = () => JSON.parse(JSON.stringify(ds._state));
+ds.navigate = (screen) => { ds._state.screen = screen; render(); };
+ds.newGame = ({ name = 'Nameless', seed } = {}) => { ds._state = { ...initial(), seed: seed ?? ds._state.seed, hero: { name }, screen: 'village' }; render(); };
+ds.loadState = (st) => { ds._state = st; render(); };
+const variant = q.get('variant');
+render();
+if (variant === 'crash') setTimeout(() => { throw new Error('fixture app exploded'); }, 100);
+if (variant === 'consoleerror') setTimeout(() => console.error('fixture console error'), 100);
+if (variant !== 'hang') setTimeout(() => { ds.ready = true; }, 50);
+</script></body></html>
