@@ -1,8 +1,8 @@
 /**
  * Adapter contract between the village canvas scene / UI hotspots and the village environment art.
  *
- * Until the environment artist's Gravenhold scene lands in `src/render/env/`, `placeholder.ts` implements this
- * interface. Swapping in the final art is a one-line change in `src/render/scenes/village/index.ts`.
+ * `gravenholdArt()` from `src/render/env/` implements this interface structurally; `setVillageArt(...)`
+ * allows swapping the active adapter (e.g. in tests).
  */
 import type { BuildingId } from '../../../data/ids';
 import type { PixelBuffer } from '../../pixel';
