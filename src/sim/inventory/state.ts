@@ -25,7 +25,7 @@ import type {
 } from '../types';
 import { autoPlaceTx, checkGrid, markMergedFound, placementOf, spreadTx, rotateInGrid, splitOff, stackCap, stackRoom } from './grid';
 import type { MintId } from './grid';
-import { canEquip, isTwoHanded, stowTx } from './hero';
+import { canEquip, isScrollSlotSealed, isTwoHanded, scrollSlotsFor, stowTx } from './hero';
 import { Tx } from './tx';
 
 type Root = 'hero' | 'scrolls' | 'stash' | 'loot';
@@ -209,7 +209,8 @@ function relocate(state: GameState, hero: Hero, item: ItemInstance, preferred: I
       return ok(undefined);
     }
   } else if (preferred?.kind === 'scroll') {
-    if (isSpellItem(item) && preferred.index < hero.inventory.scrolls.length && !hero.inventory.scrolls[preferred.index]) {
+    const stat = computeStats(hero, state.run ? { light: state.run.light, buffs: state.run.buffs } : {}).stats.scrollSlots;
+    if (isSpellItem(item) && preferred.index < hero.inventory.scrolls.length && !hero.inventory.scrolls[preferred.index] && !isScrollSlotSealed(preferred.index, stat)) {
       tx.set(hero.inventory.scrolls, preferred.index, item);
       return ok(undefined);
     }
@@ -364,6 +365,10 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
   if (!Number.isInteger(index) || index < 0 || index >= hero.inventory.scrolls.length) {
     return { ok: false, reason: 'out_of_bounds', check: { ok: false, reason: 'out_of_bounds', cells: [] } };
   }
+  const stat = computeStats(hero, state.run ? { light: state.run.light, buffs: state.run.buffs } : {}).stats.scrollSlots;
+  if (isScrollSlotSealed(index, stat)) {
+    return { ok: false, reason: 'unavailable', message: 'that scroll slot is sealed', check: { ok: false, reason: 'unavailable', cells: [] } };
+  }
   if (src.location.kind === 'scroll' && src.location.index === index) return ok({ merged: false, check: empty });
   detach(state, hero, src, tx);
   const occupant = hero.inventory.scrolls[index] ?? null;
@@ -378,28 +383,23 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
   return ok({ merged: false, check, ...(occupant ? { swapped: occupant.id } : {}) });
 }
 
-const equipSnapshot = (hero: Hero | null): (ItemInstance | null)[] => (hero ? EQUIP_SLOTS.map((slot) => hero.inventory.equipment[slot]) : []);
+/** Equipped items and prepared scrolls, by reference: when any of them changes, the hero is reconciled. */
+const equipSnapshot = (hero: Hero | null): (ItemInstance | null)[] =>
+  hero ? [...EQUIP_SLOTS.map((slot) => hero.inventory.equipment[slot]), ...hero.inventory.scrolls] : [];
+const changed = (a: readonly (ItemInstance | null)[], b: readonly (ItemInstance | null)[]): boolean => a.length !== b.length || a.some((x, i) => x !== b[i]);
 
 /**
- * After the equipment changed: fold the new maxima into the hero with the run's stat context. Current HP per part
- * and essence are CAPPED at the new maxima but never raised (swapping gear never heals), prepared scroll slots grow
- * with empty slots or shrink by dropping empty ones (`no_space` when more scrolls are prepared than the new count:
- * unprepare first).
+ * After the equipment or the prepared scrolls changed: fold the new maxima into the hero with the run's stat
+ * context. Current HP per part and essence are CAPPED at the new maxima but never raised (swapping gear never
+ * heals); prepared scroll slots follow `scrollSlotsFor` (grow, trim empty excess, seal occupied excess — never
+ * displaced, coordinator #476).
  */
 function reconcileTx(state: GameState, hero: Hero, tx: Tx): Result {
   const run = state.run;
   const stats = computeStats(hero, run ? { light: run.light, buffs: run.buffs } : {}).stats;
-  const slots = Math.max(0, Math.floor(stats.scrollSlots));
   const scrolls = hero.inventory.scrolls;
-  if (scrolls.filter((x) => x !== null).length > slots) {
-    return no('no_space', 'unprepare a scroll first: the change removes a prepared scroll slot');
-  }
-  if (scrolls.length !== slots) {
-    const next = scrolls.slice();
-    while (next.length < slots) next.push(null);
-    for (let i = next.length - 1; next.length > slots && i >= 0; i--) if (next[i] === null) next.splice(i, 1);
-    tx.set(hero.inventory, 'scrolls', next);
-  }
+  const next = scrollSlotsFor(scrolls, stats.scrollSlots);
+  if (next.length !== scrolls.length || next.some((x, i) => x !== scrolls[i])) tx.set(hero.inventory, 'scrolls', next);
   for (const part of BODY_PARTS) {
     const max = partMaxHp(stats.maxHp, part);
     const p = hero.body.parts[part];
@@ -417,7 +417,7 @@ function run<T>(state: GameState, fn: (tx: Tx) => Result<T>): Result<T> {
   let res: Result<T>;
   try {
     res = fn(tx);
-    if (res.ok && state.hero && equipSnapshot(state.hero).some((item, i) => item !== before[i])) {
+    if (res.ok && state.hero && changed(equipSnapshot(state.hero), before)) {
       const fixed = reconcileTx(state, state.hero, tx);
       if (!fixed.ok) res = fixed;
     }
@@ -440,7 +440,7 @@ export function canPlace(state: GameState, itemId: InstanceId, target: ItemTarge
   let res: MoveResult;
   try {
     res = doMove(state, itemId, target, undefined, tx);
-    if (res.ok && state.hero && equipSnapshot(state.hero).some((item, i) => item !== before[i])) {
+    if (res.ok && state.hero && changed(equipSnapshot(state.hero), before)) {
       const fixed = reconcileTx(state, state.hero, tx);
       if (!fixed.ok) res = { ok: false, reason: fixed.reason, check: { ...res.value.check, ok: false, reason: fixed.reason } };
     }

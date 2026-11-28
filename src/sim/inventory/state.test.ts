@@ -15,6 +15,7 @@ import {
   findGrid,
   findItem,
   findSpace,
+  isScrollSlotSealed,
   heroGrids,
   moveItem,
   placeInGrid,
@@ -494,7 +495,8 @@ describe('inventory fuzz', () => {
         if (k.state.run) expect(JSON.stringify(k.state.village.stash)).toBe(stashBefore);
         const run = k.state.run;
         const now = computeStats(k.hero, run ? { light: run.light, buffs: run.buffs } : {}).stats;
-        expect(k.hero.inventory.scrolls.length, `seed ${seed} step ${step}: scroll slots`).toBe(now.scrollSlots);
+        const sc = k.hero.inventory.scrolls;
+        expect(sc.length === now.scrollSlots || (sc.length > now.scrollSlots && sc[sc.length - 1] != null), `seed ${seed} step ${step}: scroll slots ${sc.length} vs ${now.scrollSlots}`).toBe(true);
         expect(k.hero.essence).toBeLessThanOrEqual(now.maxEssence);
         for (const p of BODY_PARTS) expect(k.hero.body.parts[p].hp).toBeLessThanOrEqual(partMaxHp(now.maxHp, p));
         expect(k.hero.inventory.equipment.pouch?.baseId).toBe('reliquary_pouch');
@@ -540,7 +542,7 @@ describe('stats follow equipment changes (rev-sim #131)', () => {
     expect(JSON.stringify(k.hero.body)).toBe(hpAfter);
   });
 
-  it('scroll slots follow INT from gear; losing a filled slot is refused (also by canPlace)', () => {
+  it('scroll slots follow INT from gear; a filled slot that is lost is sealed, not emptied (#476)', () => {
     const k = villageKit(1, { attributes: 12 });
     const slots0 = computeStats(k.hero).stats.scrollSlots;
     k.hero.inventory.scrolls = Array.from({ length: slots0 }, () => null);
@@ -549,18 +551,38 @@ describe('stats follow equipment changes (rev-sim #131)', () => {
     const slots1 = computeStats(k.hero).stats.scrollSlots;
     expect(slots1).toBe(slots0 + 1);
     expect(k.hero.inventory.scrolls).toHaveLength(slots1);
+    const prepared: ItemInstance[] = [];
     for (let i = 0; i < slots1; i++) {
       const s = k.put(k.state.village.stash, k.make('scroll_pyre'), i, 5);
       expect(prepareScroll(k.state, s.id, i)).toMatchObject({ ok: true });
+      prepared.push(s);
     }
-    const before = snap(k.state);
-    expect(canPlace(k.state, crown.id, { kind: 'grid', gridId: 'stash', x: 0, y: 0 })).toMatchObject({ ok: false, reason: 'no_space' });
-    expect(unequip(k.state, 'head')).toMatchObject({ ok: false, reason: 'no_space' });
-    expect(discard(k.state, crown.id)).toMatchObject({ ok: false, reason: 'no_space' });
-    expect(snap(k.state)).toBe(before);
-    expect(unprepareScroll(k.state, slots1 - 1)).toMatchObject({ ok: true });
+    expect(canPlace(k.state, crown.id, { kind: 'grid', gridId: 'stash', x: 0, y: 0 })).toMatchObject({ ok: true });
     expect(unequip(k.state, 'head')).toMatchObject({ ok: true });
+    // the last scroll stays where it was, sealed
+    expect(k.hero.inventory.scrolls).toEqual(prepared);
+    expect(isScrollSlotSealed(slots1 - 1, computeStats(k.hero).stats.scrollSlots)).toBe(true);
+    // nothing new goes into a sealed slot
+    const spare = k.put(k.state.village.stash, k.make('scroll_rime_shard'), 0, 7);
+    expect(prepareScroll(k.state, spare.id, slots1 - 1)).toMatchObject({ ok: false, reason: 'unavailable' });
+    // unpreparing it trims the empty sealed slot
+    expect(unprepareScroll(k.state, slots1 - 1)).toMatchObject({ ok: true });
     expect(k.hero.inventory.scrolls).toHaveLength(slots0);
+    // the stat recovers: the slot comes back empty
+    expect(equip(k.state, crown.id)).toMatchObject({ ok: true });
+    expect(k.hero.inventory.scrolls).toHaveLength(slots1);
+    expect(k.hero.inventory.scrolls[slots1 - 1]).toBeNull();
+  });
+
+  it('unpreparing a sealed scroll in front of another sealed one leaves a hole (#483)', () => {
+    const k = villageKit(1, { attributes: 10 });
+    const stat = computeStats(k.hero).stats.scrollSlots;
+    const [a, b] = [k.make('scroll_pyre'), k.make('scroll_rime_shard')];
+    k.hero.inventory.scrolls = [...Array.from({ length: stat }, () => null), a, b];
+    expect(unprepareScroll(k.state, stat)).toMatchObject({ ok: true });
+    expect(k.hero.inventory.scrolls).toEqual([...Array.from({ length: stat }, () => null), null, b]);
+    expect(unprepareScroll(k.state, stat + 1)).toMatchObject({ ok: true });
+    expect(k.hero.inventory.scrolls).toHaveLength(stat);
   });
 
   it('equip of an already equipped item still honours the access table', () => {
