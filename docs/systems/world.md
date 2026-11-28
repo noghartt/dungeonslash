@@ -1,0 +1,207 @@
+# World systems — dungeons, rooms, runs, village
+
+Owner: sim-world. Code: `src/sim/dungeon/`, `src/sim/run/`, `src/sim/village/`; data: `src/data/dungeons/`,
+`src/data/shops/` (text events: `src/data/events/`, content-events). GDD §2, §9, §10; ADR 0004, 0007.
+
+Every number below is a named constant or a table in code; this page says where.
+
+## 1. Level generation (`sim/dungeon/level.ts`)
+
+A level is a seeded layered DAG: `generateLevel(dungeon, depth, seed)`; the seed of level `d` of a run is
+`hashSeed(run.seed, 'level', dungeon, d)`, so maps never depend on what happened before.
+
+| Step | Rule |
+|---|---|
+| Rows | `rng.int(def.rows)` + ⌊(depth − 1) / 3⌋, clamped to [rows.min, 12]. Ossuary 9–12, Cathedral 10–12. |
+| Width | Rows 0 … rows − 2: 2–4 nodes (`def.nodesPerRow`), +1 with 25% from depth 3 (max 4). Last row: the boss alone. |
+| Edges | Between two rows a monotone "staircase" walk: start at both left nodes, then step right in the upper row (30%), the lower row (30%) or both (40%), linking the current pair each time. Every node has ≥ 1 edge in and out, branches and merges appear naturally, **edges never cross**. |
+| Camp row | Row `rows − 2` is all `rest`, except column 1 of a row of ≥ 3 nodes which is a `merchant` (unless its parent is one). |
+| Boss | Row `rows − 1`, id `bossId`. |
+| Reveal | Rows 0–2 and the boss are revealed at start; entering a room reveals everything up to 2 rows below it; `reveal: map` effects reveal all. |
+| Jitter | `jx` ∈ ±0.35, `jy` ∈ ±0.3 (hand-drawn look). |
+
+Room types of rows 1 … rows − 3 are rolled from `DungeonDef.roomWeights`, filtered by placement rules:
+
+| Type | Ossuary w | Cathedral w | Placement rules |
+|---|---|---|---|
+| combat | 40 | 42 | row 0 is always combat |
+| elite | 8 | 9 | from row ⌊0.35 · rows⌋; never below an elite; ≤ 2 + ⌊depth/2⌋ per level; **at least one per level** (forced on a mid-level combat node when none was rolled) |
+| treasure | 9 | 9 | from row 1; never below a treasure; ≤ 1 per row |
+| curio | 14 | 10 | from row 1 |
+| trap | 8 | 7 | from row 1 |
+| shrine | 5 | 7 | from row 2; ≤ 1 per row |
+| rest | 6 | 6 | from row 3; never below a rest; not in the row before the camp row |
+| merchant | 4 | 4 | from row 2; never below a merchant ("no two merchants in a row"); ≤ 2 per level, ≤ 1 per row |
+| event | 9 | 11 | from row 1 |
+| exit | 2 | 2 | from the middle row; ≤ 1 per level; not in the two rows before the camp (rare: ≈ 15–25% of maps) |
+
+`validateLevel(map)` returns problems: duplicate ids, rows out of range / empty / > 4 nodes, columns not 0..n−1, boss
+missing / not alone in the last row / with exits, edges skipping rows or to unknown nodes, duplicate edges, dead
+ends, **crossing edges**, nodes unreachable from row 0, nodes that cannot reach the boss, jitter out of range.
+The tests generate thousands of maps (2 dungeons × depths 1–8 × 60 seeds) and assert an empty list.
+
+## 2. Light, hunger, darkness (`sim/dungeon/light.ts`, `sim/run/flow.ts`)
+
+Light starts at 100 and loses `LIGHT_DECAY_PER_ROOM` = 6 per room entered (and whatever the fight burns: the
+combat engine reports `CombatState.light`). Band checks use the **effective light** = run light + the hero's
+`lightBonus` (lantern, torch, tree), clamped 0..100.
+
+| Band (effective light) | Stress per room | Ambush base % | Extra enemy chance | Enemy levels |
+|---|---|---|---|---|
+| radiant ≥ 76 | 0 | 3 | 0 | +0 |
+| dim ≥ 51 | 1 | 8 | 5% | +0 |
+| shadowy ≥ 26 | 3 | 15 | 15% | +0 |
+| dark ≥ 1 | 6 | 25 | 30% | +1 |
+| pitch black 0 | 10 | 40 | 50% | +2 |
+
+Better loot in the dark is applied by `sim/items.rollLoot` from the light value (rarity, +1 roll at dark /
+pitch black). `ignore_darkness_stress` skips the darkness stress.
+
+**Ambush** (combat and elite rooms only): `clamp(base − 1.5 × (PER − 10) + ambushChance stat, 0, 75)` %;
+`cannot_be_surprised` → 0. Otherwise the hero surprises the enemies with
+`clamp(4 + 2 × (PER − 10) + (light ≥ 76 ? 6 : light ≥ 51 ? 3 : 0), 0, 40)` %. Bosses never ambush.
+
+**Per room entered**, in order: light −6 → run buffs with `roomsLeft` tick → hunger → wounds tick (`tickWounds`:
+infection, sepsis, timed wounds) → persistent statuses tick (bleed, blight) → carried curses
+(`carriedStressPerRoom`, e.g. `cursed_idol`) → darkness stress. Death from any of these ends the run (cause
+`starvation`, `bleed`, `blight`, `heartAttack`).
+
+**Hunger**: a meal is due every `nextMealAt` ∈ 5–7 rooms (rolled again after each meal). A ration is eaten
+automatically; without one the hero is **starving**: each room 5% max HP to the torso (`STARVATION_HP_PCT`) and
++8 stress (`STARVATION_STRESS`) until fed (`ration` used or a rest).
+
+**Heart attack outside combat** (stress reaches 200): the torso's remaining HP is dealt (Death's Door), stress
+−50; already on Death's Door → death (`heartAttack`).
+
+## 3. Encounters (`sim/dungeon/encounter.ts`)
+
+`rollEncounter(dungeon, depth, kind, light, rng)`: weighted pick among sim-combat's `ENCOUNTERS` of that dungeon and
+kind usable at the depth (endless depths reuse the deepest tables); fallback when no table fits: 2–3 enemies at
+depth 1, 2–4 at depth 2, 3–4 deeper (elite rooms: the dungeon's elite + 1–2), ordered by preferred rank. Level =
+depth + the band's enemy levels (bosses: depth). Darkness may add one more enemy in the next free rank. Bosses:
+`DUNGEON_BOSSES[dungeon][(depth − 1) % 3]`, encounter id `boss_<bossId>`.
+
+## 4. Rooms (`sim/dungeon/rooms.ts`, `sim/run/rooms.ts`)
+
+`generateRoom(state, nodeId)` is seeded by `hashSeed(run.seed, 'room', dungeon, depth, nodeId)`; `roomPrompt`
+turns the room into a `RoomPrompt` with `RoomChoice`s (enabled / disabled reason / check chance / hint), and
+`resolveRoom(state, choiceId)` applies one. Every room can be left with `leaveRoom` unless a fight is running or
+the boss has not been fought. Choice ids already taken are kept in `RoomState.used` (greyed out).
+
+### 4.1 Checks
+
+`score` = Σ listed attributes (mode `sum`, default) or the best one (mode `best`) + `stat / 5`;
+**chance % = clamp(50 + 5 × (score − difficulty), 5, 95)**. Difficulties: one attribute 10 easy / 13 medium /
+16 hard; two summed 20 / 26 / 32. The chance shown on the choice is the chance rolled.
+
+### 4.2 Requirements and prices (contract-2, contract-3)
+
+`item` (carried; `consumesItem` spends one), `gold` (a PRICE in carried coins, taken on choosing unless
+`consumesGold: false`), `hp` (a PRICE: torso first, then legs, arms and head, each kept at ≥ 1 HP while possible;
+disabled when total HP ≤ price), `attributes`, `flag` / `notFlag`, `trauma`, `origin`, `lightBands`,
+`stressMin` / `stressMax`. Events can also be gated at spawn time with `requiresFlag` / `excludesFlag`; `once`
+events appear at most once per expedition.
+
+### 4.3 Room table
+
+| Room | Generated | Choices and rules |
+|---|---|---|
+| combat / elite | encounter + ambush roll | the fight starts on entry |
+| boss | boss encounter | prompt "Face it" (time to use items), then the fight; cannot flee |
+| treasure | chest event; locked 25% (+3%/depth, max 45%); unlocked chests are a **mimic** 10% (+2%/depth, max 25%) | `inspect` (PER + searchPower vs 12, once): reveals a mimic. Unlocked: `open`. Locked: `unlock` (spends a `crypt_key`) or `force` (STR check; failure hurts and the lock holds). Opening a hidden mimic → fight, hero surprised; a revealed mimic can be fought with the advantage (`fight`, enemies surprised) or left. Loot: `<dungeon>_treasure`, locked chests `<dungeon>_treasure_locked`. |
+| curio | curio event (coffin, altar ×2, bookshelf, corpse pile, reliquary, skull niche) | `search` (PER + LCK + searchPower/5) for `curio_<curio>` loot, risk of wounds / blight / bleed / stress; an alternative (rite, pray, burn, drink, study); `leave` |
+| trap | trap event; **detected** with PER + trapSense/5 vs 11 + ⌊depth/2⌋ (+1 shadowy, +2 dark, +4 pitch black) | detected: `disarm` (two attributes, small reward) or `edge` (one attribute, milder failure). Undetected: it springs on entry (`_sprung`, an AGI reflex save). Failures: damage, heavy bleed, blight, fractures. |
+| shrine | shrine event | `pray` (WIL + LCK gamble: boon / light / stress / curse), `offer_blood` (an HP price for a 3–4 fight boon), `desecrate` (STR (+WIL): valuables, or a trauma) |
+| rest | rest event | `rest` (spends a ration: feeds, heals 35% max HP, −20 stress, stops light bleeding), `vigil` (no ration: WIL check, −15 stress and 10% HP or +8 stress); scroll slots can be prepared while in the room |
+| merchant | peddler stock (`stockShop('peddler')`) | trade with `buy` / `sell` (carried coins); `leave` |
+| event | text event of `data/events` (fallbacks in `data/dungeons/rooms.ts`) | 2–3 choices, checks, outcomes; `next` chains continue in the same room |
+| exit | rope ladder | `climb` (extract, method `exit`), `stay` |
+
+Flat `damage` of room events scales with depth: × (1 + 0.25 × (depth − 1)) (`depthDamageScale`).
+
+### 4.4 Effects outside combat (`sim/run/effects.ts`)
+
+damage (rolled part, elemental resists apply; `stress` damage goes to the stress bar) · heal (`pctMaxHp`,
+`healingReceived`) · essence · stress (stress resist, resolve test, heart attack) · status (only `bleed` /
+`blight` persist; resisted by resistBleed / resistBlight) · cleanse · wound (`part`: id, `arm`, `leg`, random;
+`eye` for eye wounds) · treatWound · light · feed · coatWeapon · extract · reveal · buff (run buff with `rooms` /
+`fights`) · gold (`gold_coins` × (1 + goldFind%)) · xp (× xpGain) · item · loot (`rollLoot` with depth, effective light,
+magicFind, goldFind) · removeItem · trauma · combat (an ENCOUNTERS id or a CreatureId → that lone creature at the
+current depth) · flag. Items, coins and loot go to the room's **loot pile** (grid `loot`, 8 wide, 4–24 rows).
+
+## 5. Run flow (`sim/run/flow.ts`, `fight.ts`)
+
+`enterDungeon` → run seed `hashSeed(state.seed, 'run', meta.expeditions)`, light 100, hunger 5–7 →
+[`moveTo` → `resolveRoom`* / `advanceCombat`* → loot → `leaveRoom`]* → boss → **aftermath**: `descend` (next level,
+new map, keep everything) or `extract(state, 'boss')`.
+
+* **Fights**: seed `hashSeed(run.seed, depth, nodeId, 'fight', attempt)` (contract-2 F1); `advanceCombat` resolves one
+  action and, on the call that ends the fight, applies it:
+  * victory → XP (`CombatResult.xp`, already scaled), enemy loot + the room table (`<dungeon>_combat` / `_elite` /
+    `_boss`, or `_treasure` after a mimic) into the loot pile; boss → `bossDefeated`, `progress[dungeon]`, next MVP
+    dungeon unlocked, +40 × depth XP; run buffs with `fightsLeft` and weapon oils tick.
+  * defeat → `die` (cause and killer from the combat's `death` event).
+  * fled → back to the previous node, the room is not visited, re-entering restarts the fight (attempt + 1).
+* **Room XP**: 3 × depth per room left (`ROOM_XP_PER_DEPTH`).
+* **useItem** outside combat (map, rooms, village where allowed): meds need something to treat, `torch_bundle` adds
+  light, `ration` feeds, oils coat the main hand, `return_bell` extracts, `lethe_water` refunds `target.nodeId`
+  (checked with `canRefund`, then spent).
+* **Extraction** (`canExtract` / `extract`): `boss` in the aftermath, `exit` inside an exit room, `return_bell`
+  anywhere outside a fight (spends the bell). Carried coins are deposited; the summary lists items found this run.
+* **Death** (ADR 0007): `loseCarried` (everything but the pouch), carried coins lost, a random negative trauma, the
+  hero is patched up (statuses cleared, 25% HP to the torso, some to the head, 25% spread) — level, XP and tree kept.
+* **returnToVillage**: deposit coins (pouch coins after a death), clear `foundThisRun`, full HP (mangled limbs stay
+  at 0 until treated), statuses and the Death's Door recovery cleared, the virtue fades, `meta.expeditions` + 1,
+  shops restocked.
+
+## 6. Economy (`src/data/shops`, `sim/village`)
+
+Prices come from `itemValue` (sim-items): **buy** = ⌈value(1 unit) × buyPct⌉ × (1 + priceMod%), **sell** =
+⌊value(stack) × sellPct⌋ (≥ 1), 0 when the shop does not buy that kind. Sold items become **buyback** offers at the
+price paid for them until the next restock (last 12). Village shops use banked gold and only work in the village;
+the peddler trades in carried `gold_coins` inside its room.
+
+| Shop | buy % | sell % | Buys | Staples (unlimited) | Random stock per restock |
+|---|---|---|---|---|---|
+| market (Pale Market) | 100 | 35 | everything | ration, torch_bundle, bandage, torch, rope_belt, satchel, basic armour | 1–2 armour, 0–1 jewellery, 1–2 of coin_purse / crypt_key / lantern |
+| smithy (Iron & Ichor) | 110 | 45 | weapon, offhand, armour, jewellery, rune | rusted_shortsword, hatchet, mace, spear, wooden_buckler, leather_jerkin, leather_greaves | 3–5 weapons, 1–2 off-hands, 3–4 armour (common 60 / magic 32 / rare 8), 0–1 rune |
+| apothecary | 110 | 45 | consumable, ammo, oil | bandage, tourniquet, splint, antiseptic, smelling_salts, blood_vial, antidote, ration, torch_bundle, quicksilver_bullets | 2–4 of greater_blood_vial / laudanum / field_surgery_kit / fire_bomb / throwing_knives / return_bell, 1–3 oils, 0–1 apothecary_box |
+| scriptorium | 115 | 45 | scroll, tome | scroll_case | 3–5 scrolls, 0–1 tome |
+| vault | 110 | 40 | container, belt, backpack | containers, leather_belt, rucksack | 0–2 of bandolier / gravedigger_pack / pilgrim_reliquary |
+| chapel (Chapel of Ash) | 100 | 40 | valuable | lethe_water | 1–2 holy_water |
+| surgeon | 100 | 40 | prosthetic | hook_hand, peg_leg, glass_eye, splint, field_surgery_kit | 0–2 of clockwork_arm / iron_leg / eldritch_eye |
+| peddler (dungeon) | **175** | **25** | everything | ration, torch_bundle, bandage | 2–3 meds / return_bell / crypt_key, 0–1 scroll, 1–2 gear (common 30 / magic 50 / rare 20) |
+
+**Scaling**: stock tier = 1 + deepest boss killed in any dungeon (max 10) (`villageTier`); item level = tier;
+magic weight × (1 + 0.15 (tier − 1)), rare × (1 + 0.3 (tier − 1)); from tier 3 every entry rolls one more item.
+Stackable stock comes in 2–4 units per roll. Shops restock after every expedition (`restockShops`, seeded by the save
+seed and `meta.expeditions`). Starting gold: 250 (`STARTING_GOLD`).
+
+### 6.1 Services
+
+| Building | Service | Price |
+|---|---|---|
+| vault | `vault_expand`: +4 stash rows (12 → 40) | 250, 500, 900, 1400, 2100, 3000, 4200 (`VAULT_UPGRADE_COSTS`) |
+| vault | `pouch_upgrade`: secure pouch 2×2 → 3×3 (`VillageState.pouchLevel` owns the size) | 600 |
+| smithy | `socket_rune` (spends the rune item) | 75 |
+| smithy | `unsocket_rune` (the rune comes back as an item) | 120 |
+| chapel | `stress_relief`: stress → 0 | 40 + stress |
+| chapel | `cure_affliction` | 250 |
+| chapel | `cure_trauma` (negative traumas) | `TraumaDef.cureCost` (fallback 300) |
+| surgeon | `heal_wounds`: every wound the Surgeon can heal + full HP | Σ `WoundDef.surgeonCost` (fallback 120 each) |
+| surgeon | `treat_wound`: one wound | its `surgeonCost` (severed limbs need a prosthetic) |
+| surgeon | `fit_prosthetic` (severed limb) / `eye_transplant` (lost eye): spends the prosthetic item | `ProstheticProps.fitCost` (fallback 200) |
+
+`depositCoins` moves carried coins into banked gold (automatic on return); `withdrawCoins` turns banked gold into
+`gold_coins` for the peddler. Every multi-step village action runs on a copy and commits only on success
+(`transact`), so a failed action leaves the state untouched.
+
+## 7. Bot and invariants (`sim/run/bot.ts`, `sim/run/invariants.ts`)
+
+`createBot(seed, policy?)`, `botStep(state, bot)` (exactly one public-API action), `playExpedition(state, bot)`;
+`checkInvariants(state)`: JSON safety + round trip, `validateBody`, `validateLevel`, grid bounds / overlap, unique
+item ids across hero, stash, loot and shops, gold / HP / stress / light / hunger ranges, room phase ⇔ fight, run
+status ⇔ room. The integration test (`sim/run/expedition.test.ts`) plays many seeded expeditions and asserts the
+invariants after every step; the statistics are below.
+
+<!-- bot statistics: filled in once character, items and combat have landed -->
