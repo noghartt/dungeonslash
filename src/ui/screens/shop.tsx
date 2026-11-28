@@ -15,7 +15,7 @@ export function ShopScreen({ params }: ScreenProps) {
   const h = hero.value;
   return (
     <div class="ds-screen shop-screen" data-building={building}>
-      <ShopPanel shopId={shopId} building={building} class="shop-screen__counter" />
+      <ShopPanel key={shopId} shopId={shopId} building={building} class="shop-screen__counter" />
       <InventoryPanel
         class="stash-inv"
         title={h ? h.name : 'Hero'}

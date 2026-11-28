@@ -12,18 +12,13 @@ import { inv } from './actions';
 import { armDrag, drag } from './drag';
 import type { DragSource } from './drag';
 import { hoveredItem } from './feedback';
+import { fitScale } from './geometry';
 import { CELL, itemArt } from './icon-source';
 import { openMenu } from './menu';
 import { ItemTooltip } from './tooltip';
 import type { ItemTooltipProps } from './tooltip';
 
-const SCALES = [1, 0.75, 0.5, 0.375, 0.25];
-
-/** Largest pixel-friendly scale at which a w×h picture fits a box (1 when it fits as is). */
-export function fitScale(w: number, h: number, boxW: number, boxH: number): number {
-  for (const s of SCALES) if (w * s <= boxW && h * s <= boxH) return s;
-  return SCALES[SCALES.length - 1] ?? 0.25;
-}
+export { fitScale };
 
 export interface ItemArtProps {
   item: Pick<ItemInstance, 'baseId' | 'rarity'>;
@@ -145,7 +140,7 @@ export function ItemTile({ item, source, w, h, slot = false, dim = false, mark =
       }}
     >
       <ItemArt item={item} rotated={rotated} scale={scale} />
-      {base.maxStack > 1 && <span class="inv-item__stack">{item.stack}</span>}
+      {base.maxStack > 1 && item.stack > 1 && <span class="inv-item__stack">{item.stack}</span>}
       {base.spell?.form === 'scroll' && item.charges !== undefined && <span class="inv-item__charges">{item.charges}</span>}
       {children}
     </div>

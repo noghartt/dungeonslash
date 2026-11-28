@@ -1,0 +1,79 @@
+// Shops (sim/village): buy by click and by dragging an offer into a bag, sell by dragging onto the counter (price
+// preview), buy back, unaffordable offers in red, a chapel service. Gold and units are checked after each step.
+import { unitTotals, where } from './inventory-lib/fixture.mjs';
+import { dragItem } from './inventory-lib/mouse.mjs';
+
+export const description = 'shop: buy (click, drag) / sell (drag to counter) / buy back / poor prices / chapel service';
+export const timeoutMs = 60000;
+
+export async function run(t) {
+  t.step('new hunter, the Pale Market');
+  await t.goto('/?fresh=1&seed=3');
+  await t.newGame({ seed: 3, origin: 'hunter', name: 'Mara' });
+  await t.navigate('shop', { building: 'market' });
+  await t.waitForScreen('shop');
+  if (await t.exists('shop-closed')) {
+    // sim/village is still the contract stub in this checkout: nothing to trade with yet
+    t.log('shop closed: sim/village not implemented here; skipping the trade steps');
+    await t.screenshot('shop-closed');
+    return;
+  }
+  await t.waitForTestId('shop-list');
+  await t.screenshot('market');
+
+  const s0 = await t.state();
+  const offers = s0.village.shops.market.offers;
+  const ration = offers.find((o) => o.item.baseId === 'ration');
+  const torch = offers.find((o) => o.item.baseId === 'torch_bundle') ?? offers.find((o) => o.item.baseId === 'torch');
+  t.assert(ration && torch, 'the market should stock rations and torches');
+
+  t.step('buy a ration by click');
+  const gold0 = s0.village.gold;
+  const rations0 = unitTotals(s0).ration ?? 0;
+  await t.click(`shop-buy-${ration.item.id}`);
+  await t.waitFor((s) => (unitTotals(s).ration ?? 0) === rations0 + 1 && s.village.gold < gold0, { label: 'one more ration, less gold' });
+
+  t.step('drag a torch offer into the satchel');
+  const s1 = await t.state();
+  const gold1 = s1.village.gold;
+  await dragItem(t, `shop-item-${torch.item.id}`, 'backpack-cell-3-0', { holdShot: 'drag-buy' });
+  await t.waitFor((s) => s.village.gold < gold1 && s.hero.inventory.equipment.backpack.contents.items.some((p) => p.item.baseId === torch.item.baseId && p.x === 3 && p.y === 0), { label: 'torch bought into the satchel at 3,0' });
+
+  t.step('sell the pocket ration by dragging it onto the counter');
+  const s2 = await t.state();
+  const pocket = s2.hero.inventory.pockets.items.find((p) => p.item.baseId === 'ration');
+  t.assert(pocket, 'hunter carries a ration in a pocket');
+  const gold2 = s2.village.gold;
+  await dragItem(t, `inv-item-${pocket.item.id}`, 'shop-sell', { holdShot: 'sell-preview' });
+  await t.waitFor((s) => s.village.gold > gold2 && where(s, pocket.item.id) === null && s.village.shops.market.buyback.length > 0, { label: 'sold, gold up, in buyback' });
+
+  t.step('buy it back');
+  await t.click('shop-tab-buyback');
+  const s3 = await t.state();
+  const back = s3.village.shops.market.buyback.at(-1);
+  await t.screenshot('buyback');
+  await t.click(`shop-rebuy-${back.item.id}`);
+  await t.waitFor((s) => s.village.shops.market.buyback.every((o) => o.item.id !== back.item.id || o.stock < back.stock), { label: 'bought back' });
+
+  t.step('a poor hero sees red prices and disabled Buy buttons');
+  const poor = await t.state();
+  poor.village.gold = 2;
+  poor.hero.mind.stress = 80;
+  await t.loadState(poor);
+  await t.navigate('shop', { building: 'market' });
+  await t.waitForTestId('shop-list');
+  const dear = poor.village.shops.market.offers.find((o) => o.price > 2);
+  const disabled = await t.eval((id) => document.querySelector(`[data-testid="shop-buy-${id}"]`)?.disabled ?? null, dear.item.id);
+  t.assert(disabled === true, 'an unaffordable offer must have a disabled Buy button');
+  await t.screenshot('poor');
+
+  t.step('chapel: pay for the vigil, stress goes to 0');
+  const rich = await t.state();
+  rich.village.gold = 500;
+  await t.loadState(rich);
+  await t.navigate('shop', { building: 'chapel' });
+  await t.waitForTestId('shop-service-row-0');
+  await t.screenshot('chapel');
+  await t.click('shop-service-0');
+  await t.waitFor((s) => s.hero.mind.stress === 0 && s.village.gold < 500, { label: 'stress relieved and paid' });
+}

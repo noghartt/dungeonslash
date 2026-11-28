@@ -139,7 +139,8 @@ export function ShopPanel({ shopId, building, actions, class: cls }: ShopPanelPr
   if (shop && (shop.offers.length || !services.length)) tabs.push({ id: 'stock', label: 'Wares' });
   if (shop && shop.buyback.length) tabs.push({ id: 'buyback', label: `Buy back ${shop.buyback.length}` });
   if (services.length) tabs.push({ id: 'services', label: 'Services' });
-  const [tab, setTab] = useState<ShopTab>(services.length && !shop?.offers.length ? 'services' : 'stock');
+  const serviceFirst = services.length > 0 && (building === 'chapel' || building === 'surgeon' || !shop?.offers.length);
+  const [tab, setTab] = useState<ShopTab>(serviceFirst ? 'services' : 'stock');
   const active = tabs.find((x) => x.id === tab)?.id ?? tabs[0]?.id ?? 'stock';
   const zoneId = `sell:${shopId}`;
   useEffect(() => registerDropZone(zoneId, sellZone(shopId)), [zoneId]);

@@ -21,6 +21,7 @@ import { buy } from '../../sim/village';
 import type { FailReason, GameState, GridId, InstanceId, ItemInstance, ItemTarget } from '../../sim/types';
 import { hideTooltip } from '../base';
 import { inv, perform } from './actions';
+import { dropCell, rotateGrab } from './geometry';
 import { CELL } from './icon-source';
 import { flash, pointerView, stageScale, toView } from './feedback';
 import { reasonText } from './labels';
@@ -129,12 +130,7 @@ export function hitTest(clientX: number, clientY: number, d: DragState): DropTar
   if (kind === 'zone' && el.dataset['zone']) return { kind: 'zone', zone: el.dataset['zone'] };
   if (kind === 'grid' && el.dataset['grid']) {
     const r = el.getBoundingClientRect();
-    const cell = CELL * stageScale();
-    const cx = Math.floor((clientX - r.left) / cell);
-    const cy = Math.floor((clientY - r.top) / cell);
-    const slots = el.dataset['mode'] === 'slots';
-    const x = slots ? cx : cx - d.grab.x;
-    const y = slots ? cy : cy - d.grab.y;
+    const { x, y } = dropCell(clientX - r.left, clientY - r.top, CELL * stageScale(), d.grab, el.dataset['mode'] === 'slots');
     return { kind: 'grid', gridId: el.dataset['grid'] as GridId, x, y };
   }
   return null;
@@ -336,8 +332,7 @@ export function rotateDrag(): void {
   const s = baseOf(d.item).size;
   if (s.w === s.h) return;
   const rotated = !d.rotated;
-  const f = footprint(d.item, rotated);
-  const grab = { x: Math.min(d.grab.y, f.w - 1), y: Math.min(d.grab.x, f.h - 1) };
+  const grab = rotateGrab(d.grab, footprint(d.item, rotated));
   drag.value = { ...d, rotated, grab, target: null, check: null };
   uiSound('rotate');
   refresh(lastClient.x, lastClient.y);
