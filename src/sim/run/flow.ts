@@ -22,7 +22,7 @@ import { damageHero, genCtx, heroOf, heroStress, statsOf, totalHp, xpHero } from
 import { startFight } from './fight';
 import { springTrap } from './rooms';
 
-/** XP for every room left (except fled fights): 3 × depth. */
+/** XP for every room left: 3 × depth. */
 export const ROOM_XP_PER_DEPTH = 3;
 /** Bonus XP when a boss dies: 40 × depth. */
 export const BOSS_XP_PER_DEPTH = 40;
@@ -168,6 +168,7 @@ export function moveTo(state: GameState, roomId: RoomId): Result<RunEvent[]> {
   const node = getNode(run.map, roomId);
   node.visited = true;
   node.revealed = true;
+  run.previous = run.position;
   run.position = roomId;
   run.counters.roomsEntered += 1;
   revealAhead(run.map, node.row);
@@ -205,12 +206,9 @@ export function leaveRoom(state: GameState): Result<RunEvent[]> {
   if (room.phase === 'combat') return fail('in_combat');
   if (room.type === 'boss' && room.phase === 'prompt') return fail('invalid', 'the boss bars the way');
   const events: RunEvent[] = [];
-  const fled = (room.log ?? []).some((l) => l.text === FLED_MARK);
-  if (!fled) {
-    run.counters.roomsCleared += 1;
-    events.push({ type: 'roomCleared', nodeId: room.nodeId });
-    xpHero(state, ROOM_XP_PER_DEPTH * run.depth, events);
-  }
+  run.counters.roomsCleared += 1;
+  events.push({ type: 'roomCleared', nodeId: room.nodeId });
+  xpHero(state, ROOM_XP_PER_DEPTH * run.depth, events);
   const lootLeft = room.loot ? room.loot.items.length : 0;
   if (lootLeft > 0) events.push({ type: 'log', text: `You leave ${lootLeft} thing${lootLeft === 1 ? '' : 's'} behind for the dark.`, tone: 'loot' });
   const bossDown = room.type === 'boss' && room.phase !== 'prompt';
@@ -219,8 +217,6 @@ export function leaveRoom(state: GameState): Result<RunEvent[]> {
   return ok(events);
 }
 
-/** Log line that marks a room whose fight was fled (no clear, no XP). */
-export const FLED_MARK = 'You fled.';
 
 // --- extraction -------------------------------------------------------------------------------------------------
 
@@ -370,6 +366,8 @@ export function descend(state: GameState): Result<RunEvent[]> {
   run.counters.deepest = Math.max(run.counters.deepest, run.depth);
   run.map = generateLevel(run.dungeon, run.depth, levelSeed(run, run.depth));
   run.position = null;
+  run.previous = null;
+  run.attempts = {};
   run.room = null;
   run.status = 'map';
   return ok([{ type: 'descended', depth: run.depth }]);

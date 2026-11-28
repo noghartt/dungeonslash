@@ -30,17 +30,33 @@ function pickOutcome(state: GameState, outcomes: readonly EventOutcomeDef[] | un
   return rngFrom(genCtx(state).rng).weighted(outcomes, (o) => o.weight ?? 1);
 }
 
-/** Pay a choice's costs (item, gold, HP). Assumes `requirementProblem` passed. */
+/** Pay a choice's prices (item, gold, HP: contract-3). Assumes `requirementProblem` passed. */
 function payRequirements(state: GameState, choice: EventChoiceDef, events: RunEvent[]): void {
   const req = choice.requires;
   if (!req) return;
   const hero = heroOf(state);
   if (req.item && req.consumesItem && consumeItems(hero, req.item, 1).ok) events.push({ type: 'itemLost', baseId: req.item, count: 1, reason: 'cost' });
-  if (req.gold && consumeItems(hero, 'gold_coins', req.gold).ok) events.push({ type: 'gold', delta: -req.gold, reason: 'spent' });
+  if (req.gold && req.consumesGold !== false && consumeItems(hero, 'gold_coins', req.gold).ok) events.push({ type: 'gold', delta: -req.gold, reason: 'spent' });
   if (req.hp) {
+    // torso first, then the other parts, each kept at 1 HP; only what is left hits the torso for real
     const stats = statsOf(state);
-    const r = applyDamageToPart(hero.body, 'torso', req.hp, { maxHp: stats.stats.maxHp, damageType: 'slash', injuryResist: 100, deathblowResist: 100 }, genCtx(state));
-    events.push({ type: 'damage', part: 'torso', amount: r.dealt, damageType: 'slash', hp: hero.body.parts.torso.hp });
+    let left = req.hp;
+    const order = ['torso', 'legL', 'legR', 'armL', 'armR', 'head'] as const;
+    const take: Partial<Record<(typeof order)[number], number>> = {};
+    for (const part of order) {
+      if (left <= 0) break;
+      const n = Math.min(left, Math.max(0, hero.body.parts[part].hp - 1));
+      if (n > 0) take[part] = n;
+      left -= n;
+    }
+    if (left > 0) take.torso = (take.torso ?? 0) + left;
+    for (const part of order) {
+      const n = take[part];
+      if (!n) continue;
+      const r = applyDamageToPart(hero.body, part, n, { maxHp: stats.stats.maxHp, damageType: 'slash', injuryResist: 100, deathblowResist: 100, cannotBeSevered: true }, genCtx(state));
+      events.push({ type: 'damage', part, amount: r.dealt, damageType: 'slash', hp: hero.body.parts[part].hp });
+      if (r.enteredDeathsDoor) events.push({ type: 'deathsDoor', entered: true });
+    }
   }
 }
 

@@ -4,7 +4,7 @@
  */
 import type { DungeonId } from '../../data/ids';
 import { FALLBACK_EVENTS, ROOM_EVENTS } from '../../data/dungeons';
-import type { EventDef, EventId } from '../types';
+import type { EventDef, EventId, GameState } from '../types';
 import type { Rng } from '../../core/rng';
 import { TEXT_EVENTS } from './text-events';
 
@@ -30,16 +30,22 @@ export function lookupEvent(id: EventId): EventDef {
 }
 
 /** Every event of a kind that may appear here. */
-export function eventCandidates(kind: EventDef['kind'], dungeon: DungeonId, depth: number, seen: readonly EventId[] = []): EventDef[] {
+export function eventCandidates(kind: EventDef['kind'], dungeon: DungeonId, depth: number, seen: readonly EventId[] = [], flags: GameState['flags'] = {}): EventDef[] {
   const fits = (e: EventDef): boolean =>
-    e.kind === kind && e.weight > 0 && (!e.dungeons || e.dungeons.includes(dungeon)) && (e.minDepth ?? 1) <= depth && !(e.once && seen.includes(e.id));
+    e.kind === kind &&
+    e.weight > 0 &&
+    (!e.dungeons || e.dungeons.includes(dungeon)) &&
+    (e.minDepth ?? 1) <= depth &&
+    !(e.once && seen.includes(e.id)) &&
+    (!e.requiresFlag || !!flags[e.requiresFlag]) &&
+    (!e.excludesFlag || !flags[e.excludesFlag]);
   const pool = kind === 'event' ? TEXT_EVENTS.filter(fits) : ROOM_EVENTS.filter((e) => fits(e) && !FALLBACK_EVENTS.includes(e));
   if (pool.length > 0) return pool;
   return kind === 'event' ? FALLBACK_EVENTS.filter(fits).concat(FALLBACK_EVENTS.filter((e) => e.kind === 'event' && !fits(e))) : [];
 }
 
 /** Weighted pick; null when nothing fits. */
-export function pickEvent(kind: EventDef['kind'], dungeon: DungeonId, depth: number, rng: Rng, seen: readonly EventId[] = []): EventDef | null {
-  const pool = eventCandidates(kind, dungeon, depth, seen);
+export function pickEvent(kind: EventDef['kind'], dungeon: DungeonId, depth: number, rng: Rng, seen: readonly EventId[] = [], flags: GameState['flags'] = {}): EventDef | null {
+  const pool = eventCandidates(kind, dungeon, depth, seen, flags);
   return pool.length > 0 ? rng.weighted(pool, (e) => e.weight) : null;
 }

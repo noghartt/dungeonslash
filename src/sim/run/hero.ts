@@ -115,11 +115,11 @@ export function healHero(state: GameState, amount: number, events: RunEvent[], p
 }
 
 /** A persistent wound, its chance reduced by `injuryResist` for injuries. */
-export function woundHero(state: GameState, wound: WoundId, events: RunEvent[], selector?: PartSelector): void {
+export function woundHero(state: GameState, wound: WoundId, events: RunEvent[], selector?: PartSelector, eye?: 'eyeL' | 'eyeR'): void {
   const hero = heroOf(state);
   const ctx = genCtx(state);
   if (wound === 'eyeInjured' || wound === 'eyeLost') {
-    const w = damageEye(hero.body, ctx);
+    const w = damageEye(hero.body, ctx, eye);
     if (w && wound === 'eyeLost' && w.type === 'eyeInjured') {
       const w2 = damageEye(hero.body, ctx, w.eye);
       if (w2) pushWound(events, w2.type, undefined, w2.eye);

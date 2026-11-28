@@ -2,7 +2,7 @@
  * Fights inside rooms: start (ambush, flee rules), advance one action at a time through sim/combat, and apply the
  * result to the run (XP, loot pile, boss aftermath, death).
  */
-import { hashSeed } from '../../core/rng';
+import { hashSeed, seedRng } from '../../core/rng';
 import { createCombat, command, isOver, next } from '../combat';
 import { HERO_COMBATANT_ID } from '../types';
 import type { AmbushKind, CombatCommand, CombatEvent, CombatState, DeathCause, EncounterInstance, GameState, ItemInstance, RunEvent, RunState } from '../types';
@@ -11,19 +11,26 @@ import { effectiveLight } from '../dungeon/checks';
 import { creatureName } from '../dungeon/enemy-data';
 import { genCtx, heroOf, statsOf, xpHero } from './hero';
 import { addToRoomLoot, safeRollLoot } from './loot';
-import { die, FLED_MARK, recordBossKill } from './flow';
+import { die, recordBossKill } from './flow';
+
+/** Seed of a room's fight: `hashSeed(run.seed, depth, nodeId, 'fight', attempt)` (contract-2). */
+export const fightSeed = (run: RunState, nodeId: string, attempt: number): number => hashSeed(run.seed, run.depth, nodeId, 'fight', attempt);
 
 export function startFight(state: GameState, encounter: EncounterInstance, ambush: AmbushKind, canFlee: boolean): RunEvent[] {
   const run = state.run as RunState;
   const room = run.room;
   if (!room) return [];
   const hero = heroOf(state);
-  const seed = hashSeed(run.seed, 'fight', run.depth, room.nodeId, run.counters.fights);
+  // contract-2 F1: the fight's only randomness is its seed (room + attempt), never run.rng
+  const attempts = (run.attempts ??= {});
+  const attempt = attempts[room.nodeId] ?? 0;
+  attempts[room.nodeId] = attempt + 1;
+  const seed = fightSeed(run, room.nodeId, attempt);
   room.combat = createCombat(
     hero,
     encounter,
     { seed, light: run.light, dungeon: run.dungeon, depth: run.depth, roomType: room.type, ambush, canFlee: canFlee && room.type !== 'boss', buffs: run.buffs },
-    { rng: run.rng, ids: state.ids },
+    { rng: seedRng(seed), ids: state.ids },
   );
   room.phase = 'combat';
   room.prompt = null;
@@ -86,8 +93,13 @@ export function finishFight(state: GameState, events: readonly CombatEvent[]): R
     return out;
   }
   if (outcome === 'fled') {
-    room.phase = 'done';
-    room.log.push({ text: FLED_MARK, tone: 'info' });
+    // contract-2 G7: back out the way you came; the room can be entered again (fight restarts, attempt + 1)
+    const node = run.map.nodes.find((n) => n.id === room.nodeId);
+    if (node) node.visited = false;
+    run.position = run.previous ?? null;
+    run.room = null;
+    run.status = 'map';
+    out.push({ type: 'log', text: 'You flee back the way you came.', tone: 'info' });
     return out;
   }
 
@@ -126,7 +138,7 @@ export function advanceCombat(state: GameState): { events: CombatEvent[]; runEve
   const run = state.run;
   const combat = run?.room?.combat;
   if (!run || !combat || !state.hero || run.room?.phase !== 'combat') return { events: [], runEvents: [] };
-  const events = isOver(combat) ? [] : next(combat, state.hero, { rng: combat.rng, ids: state.ids });
+  const events = isOver(combat) ? [] : next(combat, state.hero, { rng: seedRng(combat.context.seed), ids: state.ids });
   run.light = Math.max(0, Math.min(100, Math.round(combat.light)));
   if (!isOver(combat)) return { events, runEvents: [] };
   return { events, runEvents: finishFight(state, events) };

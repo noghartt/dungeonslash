@@ -1,7 +1,8 @@
 /** Consumables used outside combat: on the map, in a room, or in the village (GDD §4.2, §9.1). */
 import { baseOf } from '../items';
 import { canAccess, discard, findItem } from '../inventory';
-import type { CombatantId, Effect, GameState, Hero, InstanceId, Result, RunEvent } from '../types';
+import type { Effect, GameState, Hero, InstanceId, Result, RunEvent, UseItemTarget } from '../types';
+import { canRefund, refundNode } from '../stats';
 import { applyEffects, newEnv } from './effects';
 import { heroOf } from './hero';
 import { addToRoomLoot, stowOrDrop } from './loot';
@@ -20,7 +21,7 @@ function useful(hero: Hero, e: Effect, woundId?: InstanceId): boolean {
   }
 }
 
-export function useItem(state: GameState, itemId: InstanceId, target?: { woundId?: InstanceId; weaponId?: InstanceId; combatantId?: CombatantId }): Result<RunEvent[]> {
+export function useItem(state: GameState, itemId: InstanceId, target?: UseItemTarget): Result<RunEvent[]> {
   if (!state.hero) return fail('invalid', 'no hero');
   const run = state.run;
   if (run) {
@@ -36,7 +37,13 @@ export function useItem(state: GameState, itemId: InstanceId, target?: { woundId
   const cons = base.consumable;
   if (!cons) return fail('invalid', 'not usable');
   if (!cons.usableIn.includes(run ? 'dungeon' : 'village')) return fail('unavailable', run ? 'not here' : 'only in a dungeon');
-  if (cons.effects.some((e) => e.kind === 'respec')) return fail('unavailable', 'drink it at the skill tree');
+  // lethe_water (contract-2 G4): refund `target.nodeId`, then spend the item
+  const respec = cons.effects.some((e) => e.kind === 'respec');
+  if (respec) {
+    if (!target?.nodeId) return fail('invalid', 'choose a node to forget');
+    const can = canRefund(state.hero, target.nodeId);
+    if (!can.ok) return can as Result<never>;
+  }
   const extracting = cons.effects.some((e) => e.kind === 'extract');
   if (extracting && (!run || !extractionMethods(state).includes('return_bell'))) return fail('unavailable');
   const hero = heroOf(state);
@@ -53,6 +60,10 @@ export function useItem(state: GameState, itemId: InstanceId, target?: { woundId
     if (!r.ok) return r as Result<never>;
   }
   env.events.push({ type: 'itemLost', baseId: item.baseId, count: 1, reason: 'used' });
+  if (respec && target?.nodeId) {
+    refundNode(hero, target.nodeId);
+    env.events.push({ type: 'log', text: 'The water tastes of nothing. A road you walked is gone from you.', tone: 'info' });
+  }
   applyEffects(state, cons.effects.filter((e) => e.kind !== 'extract'), env);
   if (env.dead) {
     env.events.push(...die(state, env.dead));

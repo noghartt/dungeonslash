@@ -55,7 +55,7 @@ export function generateRoom(state: GameState, nodeId: RoomId): RoomState {
   const rng = createRng(seed);
   const variant = rng.int(0, 7);
   const pick = (kind: EventDef['kind']): EventDef => {
-    const def = pickEvent(kind, run.dungeon, run.depth, rng, run.seenEvents);
+    const def = pickEvent(kind, run.dungeon, run.depth, rng, run.seenEvents, state.flags);
     if (!def) throw new Error(`no ${kind} event for ${run.dungeon}`);
     return def;
   };
@@ -131,11 +131,21 @@ export function requirementProblem(state: GameState, stats: ComputedStats | null
   if (!hero) return 'invalid';
   if (req.item && countItems(hero, req.item) < 1) return req.item === 'ration' ? 'no_ration' : req.item === 'crypt_key' ? 'locked' : 'unavailable';
   if (req.gold && countItems(hero, 'gold_coins') < req.gold) return 'not_enough_gold';
-  if (req.hp && hero.body.parts.torso.hp <= req.hp) return 'unavailable';
+  if (req.hp) {
+    let total = 0;
+    for (const p of Object.values(hero.body.parts)) total += p.hp;
+    if (total <= req.hp) return 'unavailable';
+  }
   if (req.attributes && stats) {
     for (const [attr, min] of Object.entries(req.attributes)) if ((stats.attributes[attr as keyof typeof stats.attributes] ?? 0) < (min ?? 0)) return 'requirements';
   }
   if (req.flag && !state.flags[req.flag]) return 'unavailable';
+  if (req.notFlag && state.flags[req.notFlag]) return 'unavailable';
+  if (req.trauma && !hero.mind.traumas.includes(req.trauma)) return 'unavailable';
+  if (req.origin && hero.origin !== req.origin) return 'unavailable';
+  if (req.lightBands && !req.lightBands.includes(lightBand(effectiveLight(state, stats)))) return 'unavailable';
+  if (req.stressMin !== undefined && hero.mind.stress < req.stressMin) return 'unavailable';
+  if (req.stressMax !== undefined && hero.mind.stress > req.stressMax) return 'unavailable';
   return null;
 }
 
@@ -143,7 +153,7 @@ function requirementHint(req: ChoiceRequirement | undefined): string | undefined
   if (!req) return undefined;
   const parts: string[] = [];
   if (req.item) parts.push(`${req.consumesItem ? 'Uses' : 'Needs'} ${itemLabel(req.item)}`);
-  if (req.gold) parts.push(`Costs ${req.gold} gold`);
+  if (req.gold) parts.push(req.consumesGold === false ? `Needs ${req.gold} gold` : `Costs ${req.gold} gold`);
   if (req.hp) parts.push(`Costs ${req.hp} HP`);
   if (req.attributes) parts.push(`Needs ${Object.entries(req.attributes).map(([a, v]) => `${a} ${v}`).join(', ')}`);
   return parts.length > 0 ? parts.join(' · ') : undefined;

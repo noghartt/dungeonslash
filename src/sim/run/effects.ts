@@ -6,7 +6,7 @@
 import { rngFrom } from '../../core/rng';
 import { nextId } from '../../core/ids';
 import { clamp } from '../../core/math';
-import { TREATMENT_ITEMS, type ItemBaseId, type StatusId } from '../../data/ids';
+import { TREATMENT_ITEMS, isCreatureId, type ItemBaseId, type StatusId } from '../../data/ids';
 import { createItem, generateItem } from '../items';
 import { consumeItems, countItems } from '../inventory';
 import { treatWoundWithItem } from '../body';
@@ -124,7 +124,7 @@ export function applyEffect(state: GameState, effect: Effect, env: EffectEnv): v
       return;
     }
     case 'wound':
-      woundHero(state, effect.wound, ev, effect.part);
+      woundHero(state, effect.wound, ev, effect.part, effect.eye);
       return;
     case 'treatWound': {
       const w = hero.body.wounds.find((x) => x.type === effect.wound && (env.target?.woundId === undefined || x.id === env.target.woundId) && !x.treated);
@@ -209,15 +209,16 @@ export function applyEffect(state: GameState, effect: Effect, env: EffectEnv): v
     case 'combat': {
       if (!run) return;
       const def = findEncounterDef(effect.encounterId);
-      env.combat = def
-        ? { encounterId: def.id, enemies: def.enemies.map((e) => ({ id: e.id, rank: e.rank, level: run.depth })) }
-        : rollEncounter(run.dungeon, run.depth, 'combat', effectiveLight(state), ctx.rng);
+      if (def) env.combat = { encounterId: def.id, enemies: def.enemies.map((e) => ({ id: e.id, rank: e.rank, level: run.depth })) };
+      else if (isCreatureId(effect.encounterId)) env.combat = { enemies: [{ id: effect.encounterId, rank: 1, level: run.depth }] };
+      else env.combat = rollEncounter(run.dungeon, run.depth, 'combat', effectiveLight(state), ctx.rng);
       return;
     }
     case 'flag':
       state.flags[effect.key] = effect.value;
       return;
     case 'respec':
+    case 'gauge':
     case 'move':
     case 'summon':
     case 'consumeCorpse':
