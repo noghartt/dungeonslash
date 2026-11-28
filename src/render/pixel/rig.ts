@@ -142,6 +142,8 @@ export interface RigContext {
   light: readonly [number, number];
   /** player gore setting: 'off' dresses stumps (no blood, no bone), 'reduced' keeps them dry (no drip) */
   gore: GoreLevel;
+  /** where the rig origin (the floor point between the feet at rest) is in the buffer: things dropped on the floor */
+  origin: readonly [number, number];
 }
 
 export interface PartSprite {
@@ -222,7 +224,7 @@ export function drawRig(target: PixelBuffer, rig: RigDef, pose: Pose, o: RenderR
   const severed = o.severed ?? new Set<string>();
   const xf = solve(sk, pose, o.origin[0], o.origin[1]);
   const light: readonly [number, number] = o.flipX ? [Math.SQRT1_2, -Math.SQRT1_2] : [-Math.SQRT1_2, -Math.SQRT1_2];
-  const ctx: RigContext = { xf, t: o.t ?? 0, severed, state: o.state ?? {}, light, gore: o.gore ?? 'full' };
+  const ctx: RigContext = { xf, t: o.t ?? 0, severed, state: o.state ?? {}, light, gore: o.gore ?? 'full', origin: o.origin };
   const hidden = hiddenBones(sk, severed);
   const g = new PixelBuffer(target.w, target.h);
 
@@ -379,7 +381,8 @@ export function clipProgress(clip: Clip, tMs: number): number {
   if (!clip.loop && tMs >= d) return 1;
   const local = clip.loop ? ((tMs % d) + d) % d : Math.max(0, tMs);
   const frameMs = 1000 / fps;
-  const stepped = fps > 0 ? Math.floor(local / frameMs) * frameMs : local;
+  // (epsilon: a time that is a whole number of frames in exact arithmetic must not floor one frame short)
+  const stepped = fps > 0 ? Math.floor(local / frameMs + 1e-6) * frameMs : local;
   return Math.min(1, stepped / d);
 }
 

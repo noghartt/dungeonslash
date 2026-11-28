@@ -213,7 +213,8 @@ export interface ActorSprite {
   readonly anim: ActorAnim;
   readonly time: number;
   /** advance time; fires impact/release/done callbacks that fall inside the step; one-shots end on their last pose
-   * and then return to `idle` (except `death`, which ends on `dead`) */
+   * and then return to `idle` (except `death`, which ends on `dead`, and a one-shot `dead` such as the hero dragged
+   * away, which rests on its last pose) */
   update(dtMs: number): void;
   /** timing of an animation without playing it (the scene plans turns with it) */
   timing(anim: ActorAnim): AnimTiming;
