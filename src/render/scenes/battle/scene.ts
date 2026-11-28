@@ -347,7 +347,7 @@ export class BattleScene implements Scene, Stage {
       c.kind === 'hero' && this.hero
         ? createHeroActor(heroLook(this.hero))
         : c.defId
-          ? createEnemyActor(c.defId, { seed: hashString(c.id), elite: c.tier === 'elite', phase: form, ...(c.side === 'hero' ? { facing: 'right' as const } : {}) })
+          ? createEnemyActor(c.defId, { seed: hashString(c.id), elite: c.tier === 'elite', phase: form, facing: c.side === 'hero' ? 'right' : 'left' })
           : createEnemyActor('skeleton_soldier', { seed: hashString(c.id) });
     const a: StageActor = {
       id: c.id,
