@@ -80,6 +80,25 @@ export function actionChoices(h: Hero): ActionChoices & { skillsVerified: boolea
   return { skills, spells, items, skillsVerified };
 }
 
+/** A problem as shown: severity 'info' for rules that only wait for a belt item the hero does not carry. */
+export interface ShownProblem {
+  index: number;
+  severity: 'error' | 'warning' | 'info';
+  message: string;
+}
+
+function shownProblem(p: TacticProblem, rules: readonly TacticRule[], h: Hero): ShownProblem {
+  const sev = p.severity as string;
+  const rule = rules[p.index];
+  if (sev === 'info') return { index: p.index, severity: 'info', message: p.message };
+  if (p.severity === 'warning' && rule?.do.kind === 'item') {
+    const base = rule.do.baseId;
+    const onBelt = (heroGrids(h).belt?.items ?? []).some((pl) => pl.item.baseId === base);
+    if (!onBelt) return { index: p.index, severity: 'info', message: `Waits until you carry ${itemLabel(base)} on the belt.` };
+  }
+  return { index: p.index, severity: p.severity, message: p.message };
+}
+
 function tryValidate(h: Hero, rules: TacticRule[]): TacticProblem[] | null {
   try {
     return validateTactics(h, rules);
@@ -110,8 +129,9 @@ export function TacticsTab() {
   }, [savedKey]);
 
   const choices = useMemo(() => (h ? actionChoices(h) : { skills: [], spells: [], items: [], skillsVerified: false }), [h]);
-  // severity 'info' = the rule only waits (item not on the belt, spell not prepared): shown muted, never counted
-  const problems = useMemo(() => (h ? tryValidate(h, draft) : null), [h, draft]);
+  const raw = useMemo(() => (h ? tryValidate(h, draft) : null), [h, draft]);
+  // a rule waiting for an item the hero does not carry is information, not a fault (play-opus #651)
+  const problems = useMemo(() => (raw && h ? raw.map((p) => shownProblem(p, draft, h)) : raw), [raw, draft, h]);
   if (!h) return <div class="ds-char-empty">No hero.</div>;
 
   const update = (i: number, fn: (r: TacticRule) => TacticRule): void => setDraft((d) => d.map((r, k) => (k === i ? fn(r) : r)));
