@@ -11,6 +11,9 @@
  *  - An update is atomic. If `fn` throws, or returns a failed `Result` (`{ ok: false }`), the draft is thrown away
  *    and the state does not change.
  *  - Nested `update` calls join the outer draft; subscribers are notified once, when the outermost one commits.
+ *    A transaction is all-or-nothing: if ANY nested update throws or returns a failed Result, the whole outer
+ *    transaction is discarded when it ends, even if the outer function caught the error and returned success.
+ *    (To try an action and fall back to another, use two separate top-level updates.)
  *
  * Read with `store.signal.value` inside components (subscribes them), with `store.get()` elsewhere.
  */
@@ -50,6 +53,8 @@ export function createStore<T>(initial: T, options: StoreOptions<T> = {}): Store
   let listeners: ((state: T, previous: T) => void)[] = [];
   let draft: T | null = null;
   let depth = 0;
+  /** A nested update failed: the transaction in progress must not commit. */
+  let poisoned = false;
 
   const commit = (next: T): void => {
     const previous = current.peek();
@@ -70,10 +75,15 @@ export function createStore<T>(initial: T, options: StoreOptions<T> = {}): Store
     },
     update<R>(fn: (draft: T) => R): R {
       if (depth > 0) {
-        // join the transaction in progress
+        // join the transaction in progress; any failure in here poisons the whole of it
         depth++;
         try {
-          return fn(draft as T);
+          const nested = fn(draft as T);
+          if (isFailedResult(nested)) poisoned = true;
+          return nested;
+        } catch (error) {
+          poisoned = true;
+          throw error;
         } finally {
           depth--;
         }
@@ -81,14 +91,18 @@ export function createStore<T>(initial: T, options: StoreOptions<T> = {}): Store
       const working = clone(current.peek());
       draft = working;
       depth = 1;
+      poisoned = false;
       let result: R;
+      let failed: boolean;
       try {
         result = fn(working);
       } finally {
+        failed = poisoned;
         depth = 0;
         draft = null;
+        poisoned = false;
       }
-      if (!isFailedResult(result)) commit(working);
+      if (!failed && !isFailedResult(result)) commit(working);
       return result;
     },
     select: (selector) => computed(() => selector(current.value)),

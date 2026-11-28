@@ -1,0 +1,89 @@
+# The app shell — how UI and scene code plugs in
+
+Owner: `foundation` (Phase 1). Read this before writing a screen, a HUD or a scene.
+
+```
+index.html → src/main.tsx → app/bootstrap.ts boot()
+   settings (ds.settings) → stage (render/stage.ts) → saved game (ds.save) → URL params → first screen
+   <App/> (app/app.tsx) is rendered into stage.overlay: the current screen + the tooltip layer
+```
+
+| File | What it is |
+|---|---|
+| `store.ts` | `gameStore` + signals `state`, `hero`, `run`, `village`, `combat`; save manager |
+| `game.ts` | the controller: `game.*` actions, `navigate`, `back`, `syncScreen`, `appEvents`, `phase`, `simReady` |
+| `flow.ts` | pure flow machine: phases, transitions, screen guards (`screenAllowed`), `phaseOfState` |
+| `router.ts` | `route` signal, hash format `#/shop?building=market`, `ScreenProps` |
+| `screens.tsx` | `ScreenId → component` table (one file per screen in `src/ui/screens/`) |
+| `scenes/` | `registerScene(screen, factory)`; placeholder backdrops until real scenes exist |
+| `settings.ts` | `settings` signal, `updateSettings(patch)` (persisted, pushes volumes to audio) |
+| `audio-port.ts` | `audio.sfx(...)`, `audio.playMusic(...)`: the only way app/UI code makes sound |
+| `debug.ts` | `window.__ds` (tests, tools, playtests) and the URL parameters |
+
+## Rules
+
+1. **Read state from signals, never write it.** `hero.value`, `run.value`, `state.value` inside components.
+   Every commit replaces the whole object graph (`core/store.ts`): keep **ids**, not object references, in
+   component state (drag state, selections).
+2. **Change state only through sim actions inside a transaction:**
+   `const r = game.act((s) => moveItem(s, itemId, target));` — atomic; a failed `Result` or a throw changes
+   nothing, plays `ui_error` and emits `appEvents 'rejected'`. Never reimplement a rule in the UI: ask the sim
+   (`canPlace`, `canAllocate`, `listServices`, `roomPrompt` …).
+3. **Flow actions move the screen for you:** `game.newGame`, `continueGame`, `openGate`, `enterDungeon`, `moveTo`,
+   `resolveRoom`, `leaveRoom`, `descend`, `extract`, `returnToVillage`, `quitToTitle`. After them the screen is
+   whatever `phaseOfState(state)` says. A battle is different: call `game.advanceCombat()` per action, animate the
+   returned events, and call `game.finishBattle()` only when the `combatEnd` animation is done.
+4. **Open side screens with `navigate`**, close with `back()`:
+   `navigate('shop', { building: 'smithy' })`, `navigate('character', { tab: 'tactics' })`, `navigate('stash')`,
+   `navigate('tree')`, `navigate('settings')`. Guards (`flow.ts`) send illegal requests back to the current screen.
+5. **Every interactive element has a stable `data-testid`**: `<screen>-<element>[-<id>]`
+   (`village-building-market`, `stash-cell-3-4`, `tree-node-blood_magic`, `battle-flee`). `Button`, `Tabs` and
+   `Modal` require a `testid` prop. The screen host carries `data-testid="screen-<id>"`. The e2e runner
+   (`docs/TESTING.md`) clicks by test id.
+6. **Layout is in 640×360 virtual pixels** (the overlay is scaled by the stage). Integer sizes only; use the
+   `--ds-*` variables and classes of `src/ui/theme.css`; fonts only at the sizes listed there. Mouse → view
+   coordinates: `stage.toView(clientX, clientY)` or `viewRect(element)` from `ui/base`.
+7. **Sound** goes through `audio` from `app/audio-port.ts` (`Button` already clicks and hovers).
+
+## Writing a screen
+
+Replace the placeholder file in `src/ui/screens/<screen>.tsx`, keeping the export name and props:
+
+```tsx
+import type { ScreenProps } from '../../app/router';
+import { game, navigate } from '../../app/game';
+import { hero } from '../../app/store';
+import { Button, Panel } from '../base';
+
+export function VillageScreen({ params }: ScreenProps) {
+  const h = hero.value; // re-renders when the state changes
+  return (
+    <div class="ds-screen">{/* fills the overlay; empty areas let the canvas show through */}
+      <Panel title="Gravenhold" testid="village-panel">…</Panel>
+      <Button testid="village-gate" variant="primary" onClick={() => game.openGate()}>Descend</Button>
+    </div>
+  );
+}
+```
+
+`src/ui/screens/skeleton.tsx` and the `skeletonOnly` buttons exist only while the sim is stubbed
+(`simReady.value === false`); delete them with the last placeholder.
+
+## Writing a scene
+
+Implement `Scene` (`render/stage.ts`: `enter(ctx)`, fixed-step `update(dtMs)`, `render(g)` drawing the full
+640×360 frame, `exit()`) and register it: `registerScene('battle', () => new BattleScene())` (call it from the
+module that owns the scene, imported by `bootstrap.ts`). Scenes read `gameStore.get()` / `settings.value`, listen to
+`appEvents` (`combat`, `run`) and never mutate state.
+
+## Debug hook and URL parameters
+
+`window.__ds`: `ready`, `screen()`, `params()`, `phase()`, `state()`, `settings()`, `navigate(screen, params?)`,
+`back()`, `newGame({ name?, origin?, seed? })`, `loadState(state)`, `save()`, `clearSave()`, `simReady()`,
+`audio()`, `stage.{scale(),frame(),timeMs(),advance(ms)}`, `game` (the controller), `errors: string[]`.
+
+URL: `?seed=N` (seed of new games) · `?fresh=1` (ignore the saved game at boot) · `?new=1[&name=…&origin=…]`
+(create a game at boot) · hash `#/<screen>?k=v` (deep link, guarded). Example:
+`/?fresh=1&seed=1&new=1#/shop?building=market`.
+
+Storage keys: `ds.save` (game, versioned + migrations in `store.ts`), `ds.settings`.

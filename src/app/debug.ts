@@ -1,0 +1,133 @@
+/**
+ * The debug / test hook, always installed as `window.__ds` (also in production builds: the e2e runner, the smoke
+ * test and agents doing playtests drive the game through it).
+ *
+ *   await page.waitForFunction(() => window.__ds?.ready);
+ *   __ds.newGame({ name: 'Ysolde', origin: 'hunter', seed: 7 });   // → village
+ *   __ds.navigate('shop', { building: 'market' });                  // returns the screen actually shown
+ *   __ds.state().village.gold                                       // the live GameState (read-only!)
+ *   __ds.loadState(fixture);                                        // replace the state, resume its screen
+ *   __ds.errors                                                     // every error of the session
+ *
+ * URL parameters (read once at boot, see src/app/bootstrap.ts):
+ *   ?seed=N     seed of new games (deterministic runs)
+ *   ?fresh=1    ignore the saved game at boot (the save is still written afterwards)
+ *   ?new=1      create a game at boot (&name=…&origin=templar|hunter|occultist|gravedigger), e.g. to deep-link:
+ *               /?fresh=1&seed=1&new=1#/shop?building=market
+ */
+import { isScreenId } from '../data/ids';
+import type { ScreenId } from '../data/ids';
+import type { Stage } from '../render/stage';
+import type { GameState, NewGameOptions, Settings } from '../sim/types';
+import { audioState } from './audio-port';
+import type { FlowPhase } from './flow';
+import { back, errors, game, navigate, phase, reportError, simReady } from './game';
+import type { Game } from './game';
+import { route } from './router';
+import type { RouteParams } from './router';
+import { settings } from './settings';
+import { gameStore } from './store';
+
+export interface DebugHook {
+  /** True once the app has booted, fonts are loaded and the first frame is drawn. */
+  ready: boolean;
+  /** Current screen id (GDD §11, `SCREENS` in src/data/ids.ts). */
+  screen(): ScreenId;
+  /** Params of the current screen. */
+  params(): RouteParams;
+  /** The live game state. Read it, never write it. */
+  state(): GameState;
+  /** Open a screen (guarded by the flow); returns the screen actually shown. Unknown ids are an error. */
+  navigate(screen: string, params?: RouteParams): ScreenId;
+  /** Create a game and go to the village. `seed` defaults to `?seed=N`. */
+  newGame(opts?: NewGameOptions): GameState;
+  /** Replace the whole game state and show the screen it resumes in (returned). */
+  loadState(state: GameState): ScreenId;
+  /** Every uncaught error, rejected promise, scene / render error of the session, oldest first. */
+  errors: string[];
+
+  // --- extras beyond the minimum contract ---
+  /** Flow phase: title | village | gate | map | room | battle | aftermath | death | extraction. */
+  phase(): FlowPhase;
+  /** Close a side screen (character, stash, shop, tree, settings). */
+  back(): ScreenId;
+  settings(): Settings;
+  /** False while sim stubs are in use (Phase 1 skeleton). */
+  simReady(): boolean;
+  /** Write the save now (autosave is debounced). False when storage refused or there is no hero. */
+  save(): boolean;
+  /** Delete the saved game from storage (the running state is kept). */
+  clearSave(): void;
+  /** What the app asked of the audio engine. */
+  audio(): ReturnType<typeof audioState>;
+  /** Stage facts and manual stepping: `advance(ms)` runs fixed steps and renders once. */
+  stage: { scale(): number; frame(): number; timeMs(): number; advance(ms: number): void };
+  /** The whole game controller, for ad-hoc scripting (`__ds.game.enterDungeon('ossuary')`). */
+  game: Game;
+}
+
+declare global {
+  interface Window {
+    __ds?: DebugHook;
+  }
+}
+
+export interface DebugDeps {
+  stage: Stage;
+  save: () => boolean;
+  clearSave: () => void;
+}
+
+export function installDebug(target: Window, deps: DebugDeps): DebugHook {
+  const guarded = <T>(fallback: () => T, fn: () => T): T => {
+    try {
+      return fn();
+    } catch (error) {
+      reportError(error);
+      return fallback();
+    }
+  };
+  const hook: DebugHook = {
+    ready: false,
+    screen: () => route.peek().screen,
+    params: () => ({ ...route.peek().params }),
+    state: () => gameStore.get(),
+    navigate(screen, params) {
+      if (!isScreenId(screen)) {
+        reportError(new Error(`__ds.navigate: unknown screen "${screen}"`));
+        return route.peek().screen;
+      }
+      return guarded(
+        () => route.peek().screen,
+        () => navigate(screen, params ?? {}),
+      );
+    },
+    newGame: (opts) =>
+      guarded(
+        () => gameStore.get(),
+        () => game.newGame(opts ?? {}),
+      ),
+    loadState: (next) =>
+      guarded(
+        () => route.peek().screen,
+        () => game.loadState(next),
+      ),
+    errors,
+    phase: () => phase.peek(),
+    back: () => back(),
+    settings: () => settings.peek(),
+    simReady: () => simReady.peek(),
+    save: deps.save,
+    clearSave: deps.clearSave,
+    audio: audioState,
+    stage: {
+      scale: () => deps.stage.scale,
+      frame: () => deps.stage.frame,
+      timeMs: () => deps.stage.timeMs,
+      advance: (ms) => deps.stage.advance(ms),
+    },
+    game,
+  };
+  target.__ds = hook;
+  return hook;
+}
