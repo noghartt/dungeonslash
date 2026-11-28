@@ -123,7 +123,8 @@ export function measure(hero: () => Hero, pick: (i: number, rng: ReturnType<type
 
 /**
  * What a careful player does with the belt between two fights: a bandage on a light bleed or on a part below half,
- * a vial when on Death's Door, below 65% HP or with a part still below 40%. Same item numbers, through sim/body.
+ * a vial when on Death's Door, below 65% HP, with a part still below 40% or with the head or torso below 60%.
+ * Same item numbers, through sim/body.
  */
 export function fieldCare(hero: Hero): void {
   const ctx = { rng: { a: 9, b: 9, c: 9, d: 9 }, ids: { next: 900_000_000 } };
@@ -151,8 +152,11 @@ export function fieldCare(hero: Hero): void {
     hero.statuses = hero.statuses.filter((x) => !(x.status === 'bleed' && x.severity !== 'heavy'));
     healBody(hero.body, 4, maxHp(), ctx);
   }
+  // The vital parts first (ruling #709): a head or a torso below 60% is mended before the next room, whatever
+  // the total says.
+  const vitalPct = (): number => Math.min(...(['head', 'torso'] as const).map((part) => (hero.body.parts[part].hp / Math.max(1, partMaxHp(maxHp(), part))) * 100));
   for (let i = 0; i < 4; i++) {
-    if (!(hero.body.deathsDoor || bodyHpPct(hero.body, maxHp()) < 65 || worstPct() < 40) || !take('blood_vial')) break;
+    if (!(hero.body.deathsDoor || bodyHpPct(hero.body, maxHp()) < 65 || worstPct() < 40 || vitalPct() < 60) || !take('blood_vial')) break;
     healBody(hero.body, 18, maxHp(), ctx);
   }
 }
@@ -379,14 +383,15 @@ export const KNOWN_MISSES: readonly string[] = [
   'ossuary L1 combat, starter: templar never lost',
   'ossuary L1 combat, starter: hunter never lost',
   'ossuary L1 combat, starter: gravedigger never lost',
-  // One big slow target is what a pistol is for (1 and 3 points over the spread).
-  'ossuary L2 boss, l8: hunter',
-  'crimson_cathedral L1 elite, l8: hunter',
-  // The Cathedral's third level is fought one tier under-levelled: the longest standard rooms, and the
-  // tribunal (executioner + priest) splits the hunter, who shoots the priest, from the templar, who cannot.
+  // The Cathedral's third level is fought one tier under-levelled by the best hero the yardstick has: its rooms
+  // run a little long, and the spread opens — the occultist's Volley and Rite carry her above the rest, the
+  // templar cannot reach the tribunal's priest, the gravedigger works one target at a time.
   'crimson_cathedral L3 combat, l12 (one tier under): actions',
+  'crimson_cathedral L3 combat, l12 (one tier under): gravedigger',
   'crimson_cathedral L3 elite, l12 (one tier under): templar',
-  'crimson_cathedral L3 elite, l12 (one tier under): hunter',
+  'crimson_cathedral L3 elite, l12 (one tier under): occultist',
+  'crimson_cathedral L3 boss, l12 (one tier under): occultist',
+  'crimson_cathedral L3 boss, l12 (one tier under): gravedigger',
 ];
 
 export function formatMisses(misses: readonly TierMiss[]): string {

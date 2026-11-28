@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { ORIGINS } from '../../data/ids';
 import { getOrigin } from '../../data/origins';
-import { DEFAULT_TACTICS, defaultTactics } from '../../data/skills';
+import { DEFAULT_TACTICS, MAX_DEFAULT_RULES, VITAL_PCT, defaultTactics } from '../../data/skills';
 import type { Combatant, TacticAction, TacticCondition, TacticRule } from '../types';
 import { availableSkills, command, evaluateTactics, setTactics, validateTactics } from './index';
 import { conditionHolds, decide, preferTarget } from './tactics';
@@ -294,6 +294,51 @@ describe('the tactics API', () => {
 });
 
 describe('default tactics per origin', () => {
+  it('ruling #709: at most 8 readable rules, nothing a fresh hero does not carry, and the vital parts are what they watch', () => {
+    for (const origin of ORIGINS) {
+      const rules = defaultTactics(origin);
+      expect(rules.length, origin).toBeLessThanOrEqual(MAX_DEFAULT_RULES);
+      expect(rules.length, origin).toBeGreaterThanOrEqual(6);
+      // A fresh hero of the origin has no error, no warning and no "waits until…" on his own list.
+      expect(validateTactics(makeHero(origin), rules), origin).toEqual([]);
+      // Healing is keyed to Death's Door and to the head and torso, never to the total.
+      const heals = rules.filter((r) => (r.do.kind === 'item' && (r.do.baseId === 'blood_vial' || r.do.baseId === 'bandage')) || (r.do.kind === 'spell' && r.do.spellId === 'rite_of_mending'));
+      expect(heals.length, origin).toBeGreaterThanOrEqual(4);
+      for (const r of heals) {
+        expect(r.when.every((c) => c.kind === 'selfDeathsDoor' || (c.kind === 'selfPartHpPct' && (c.part === 'head' || c.part === 'torso') && c.value === VITAL_PCT)), `${origin} ${JSON.stringify(r.when)}`).toBe(true);
+      }
+      expect(rules.some((r) => r.when.some((c) => c.kind === 'selfPartHpPct' && c.part === 'torso'))).toBe(true);
+      expect(rules.some((r) => r.when.some((c) => c.kind === 'selfPartHpPct' && c.part === 'head'))).toBe(true);
+      expect(rules.some((r) => r.when.some((c) => c.kind === 'selfHpPct'))).toBe(false);
+    }
+  });
+
+  it('a torso below the mark with the total still high is answered: the vial goes to the torso', () => {
+    const hero = makeHero('templar');
+    const t = startFight(hero, ['skeleton_soldier']);
+    for (const p of t.enemies[0]!.parts) p.hp = p.maxHp = 1000;
+    const torso = t.heroC.parts.find((p) => p.id === 'torso')!;
+    const cut = torso.hp - Math.floor(torso.maxHp * 0.3);
+    t.hero.body.parts.torso.hp -= cut;
+    torso.hp -= cut;
+    t.heroC.hp -= cut;
+    expect(t.heroC.hp / t.heroC.maxHp).toBeGreaterThan(0.7); // the total would not have tripped anything
+    actNext(t, t.heroC);
+    const events = t.step();
+    expect(eventsOf(events, 'itemUsed')[0]).toMatchObject({ baseId: 'blood_vial' });
+    expect(t.hero.body.parts.torso.hp).toBeGreaterThan(torso.maxHp * 0.3);
+  });
+
+  it('the occultist spends essence: her default rules cast the tome, and the essence comes back', () => {
+    const t = startFight('occultist', ['skeleton_soldier', 'skeleton_soldier']);
+    for (const c of t.enemies) for (const p of c.parts) p.hp = p.maxHp = 1000;
+    const full = t.heroC.essence;
+    actNext(t, t.heroC);
+    const events = t.step();
+    expect(eventsOf(events, 'spellCast')[0]).toMatchObject({ spellId: 'ember_volley', form: 'tome' });
+    expect(t.heroC.essence).toBeLessThan(full);
+  });
+
   it('validate without errors against the starting kits, and every origin gets to use its own toys', () => {
     for (const origin of ORIGINS) {
       const hero = makeHero(origin);
