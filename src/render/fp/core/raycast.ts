@@ -9,7 +9,7 @@
 // forward axis (`columnDir`) and `dist` is the distance PERPENDICULAR to the camera plane — the fisheye-free depth
 // the projection needs (a flat wall ahead has the same depth in every column).
 
-import { FP_FOCAL, FP_W, TEX, type WallSide } from '../types';
+import { TEX, type WallSide } from '../types';
 import { viewOf, type FpCamera, type FpView } from './camera';
 import { compileFpMap, type FpCompiledMap, type FpMap, type FpThinWall } from './map';
 
@@ -226,8 +226,3 @@ export function castColumn(map: FpMap, camera: FpCamera, sx: number): FpHit[] {
   const { dx, dy } = columnDir(view, sx);
   return castRayHits(map, camera.x, camera.y, dx, dy);
 }
-
-/** Screen column whose ray points along the camera axis (the view centre lies between FP_W/2 − 1 and FP_W/2). */
-export const CENTER_COLUMN = FP_W / 2;
-/** Lateral world offset per screen pixel at depth 1. */
-export const PX_AT_1 = 1 / FP_FOCAL;
