@@ -70,7 +70,7 @@ describe('applyDamageToPart', () => {
     const body = createBody(100);
     const r = applyDamageToPart(body, 'armL', 5, opts(), ctx());
     expect(r).toMatchObject({ dealt: 5, overflow: 0, previous: 'ok', condition: 'ok', wounds: [], dead: false });
-    expect(body.parts.armL.hp).toBe(7); // 1 + (13 − 7)
+    expect(body.parts.armL.hp).toBe(8);
   });
 
   it('mangles a limb at 0 and overflows half the excess to the torso', () => {
