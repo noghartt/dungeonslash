@@ -54,7 +54,10 @@ export type { SkillSource } from './tactics';
 /** Commands waiting for the hero's turn are capped: the HUD queues one or two, never a script. */
 const MAX_QUEUE = 8;
 
-/** Set up a fight: hero combatant from `computeStats`, enemies from their defs scaled by level, ambush, gauges. */
+/**
+ * Set up a fight: hero combatant from `computeStats`, enemies from their defs scaled by level, ambush, gauges,
+ * first intents. The hero is only normalised (part HP and essence clamped to their maxima through sim/body).
+ */
 export function createCombat(hero: Hero, encounter: EncounterInstance, context: CombatContext, ctx: GenContext): CombatState {
   const state = buildCombat(hero, encounter, context, ctx);
   // Every enemy has an intent from the start (the plates show it before the first action); the `intent` events

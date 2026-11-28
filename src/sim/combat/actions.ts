@@ -25,6 +25,7 @@ import {
   planSkill,
   planSpell,
   preferTarget,
+  spellCooldownKey,
   skillSources,
   spellCost,
   weaponFor,
@@ -144,7 +145,7 @@ function castSpell(f: Fight, actor: Combatant, plan: Extract<Plan, { kind: 'spel
   emit(f, ev);
   if (cost.essence) payEssence(f, actor, cost.essence);
   if (cost.hp) payBlood(f, actor, cost.hp);
-  if (form === 'tome') setCooldown(actor, spell.id, cost.cooldown);
+  if (form === 'tome') setCooldown(actor, spellCooldownKey(spell.id), cost.cooldown);
   const action: ActionDef = {
     name: spell.name,
     target: spell.target,

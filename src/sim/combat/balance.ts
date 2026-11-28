@@ -8,7 +8,7 @@ import { BODY_PARTS, ORIGINS } from '../../data/ids';
 import type { CreatureId, DungeonId, ItemBaseId, OriginId } from '../../data/ids';
 import { encountersFor, getEncounter, instantiateEncounter } from '../../data/enemies';
 import { bodyHpPct, healBody, partMaxHp } from '../body';
-import { heroGrids } from '../inventory';
+import { heroGrids, removeFromGrid } from '../inventory';
 import { computeStats } from '../stats';
 import type { CombatContext, DeathCause, EncounterDef, EncounterInstance, Hero } from '../types';
 import { simulateFight } from './index';
@@ -132,7 +132,7 @@ export function fieldCare(hero: Hero): void {
     const p = belt?.items.find((x) => x.item.baseId === baseId);
     if (!belt || !p) return false;
     p.item.stack -= 1;
-    if (p.item.stack <= 0) belt.items.splice(belt.items.indexOf(p), 1);
+    if (p.item.stack <= 0) removeFromGrid(belt, p.item.id);
     return true;
   };
   const worstPct = (): number => {
@@ -194,8 +194,8 @@ export const BOSS_SUPPLIES: Record<OriginId, Partial<Record<ItemBaseId, number>>
 export function challenger(origin: OriginId, extra: HeroOptions = {}): () => Hero {
   const base = makeHero(origin, { level: 4, ...extra });
   // Rations are not for fighting: free their quick slot, then stock up.
-  const belt = base.inventory.equipment.belt?.contents;
-  if (belt) belt.items = belt.items.filter((p) => p.item.baseId !== 'ration');
+  const belt = heroGrids(base).belt;
+  for (const p of belt?.items.slice() ?? []) if (belt && p.item.baseId === 'ration') removeFromGrid(belt, p.item.id);
   const withSupplies = makeSupplies(base, BOSS_SUPPLIES[origin]);
   restore(withSupplies);
   return () => structuredClone(withSupplies);

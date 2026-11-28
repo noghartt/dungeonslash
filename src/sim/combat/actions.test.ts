@@ -277,7 +277,7 @@ describe('scrolls and tomes', () => {
     expect(eventsOf(events, 'spellCast')[0]?.chargesLeft).toBeUndefined();
     expect(eventsOf(events, 'essence')[0]).toMatchObject({ delta: -cost.essence! });
     expect(t.heroC.essence).toBe(essence - cost.essence!);
-    expect(t.heroC.cooldowns.rime_shard).toBeGreaterThan(0);
+    expect(t.heroC.cooldowns['spell:rime_shard']).toBeGreaterThan(0);
     expect(t.hero.inventory.scrolls[0]).not.toBeNull();
     // On cooldown: the command is rejected when its turn comes.
     command(t.state, t.hero, { kind: 'castScroll', slot: 0 });

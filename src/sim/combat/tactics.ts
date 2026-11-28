@@ -205,6 +205,9 @@ export function weaponFor(hero: Hero, src: SkillSource): WeaponCtx | undefined {
 
 // --- spell requirements -----------------------------------------------------------------------------------------
 
+/** Key of a tome's cooldown in `Combatant.cooldowns` (skill ids and spell ids are separate namespaces). */
+export const spellCooldownKey = (spell: SpellId): string => `spell:${spell}`;
+
 /** What a cast costs in this form, with `blood_magic` turning essence into blood. */
 export function spellCost(spell: SpellDef, form: SpellForm, bloodMagic: boolean): ActionCost {
   const base: ActionCost = form === 'tome' ? spell.tomeCost : (spell.scrollCost ?? {});
@@ -465,7 +468,7 @@ export function planSpell(
     const spell = getSpell(spellId);
     if (form === 'scroll' && (item.charges ?? 0) <= 0) continue;
     const cost = spellCost(spell, form, view.rules.includes('blood_magic'));
-    if (form === 'tome' && (self.cooldowns[spell.id] ?? 0) > 0) continue;
+    if (form === 'tome' && (self.cooldowns[spellCooldownKey(spell.id)] ?? 0) > 0) continue;
     if (cost.essence && self.essence < cost.essence) continue;
     const check = requirementCheck(hero, spell, form, view);
     if (!check.ok) {
