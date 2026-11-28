@@ -19,8 +19,8 @@ import type {
   Result,
   RoomId,
   RunEvent,
-  CombatantId,
   DeathCause,
+  UseItemTarget,
 } from '../types';
 
 const todo = (fn: string): never => notImplemented(`sim/run.${fn}`);
@@ -58,7 +58,9 @@ export function resolveRoom(state: GameState, choiceId: string): Result<RunEvent
 
 /**
  * Resolve the next action of the room's fight (sim/combat.next on `run.room.combat`). When the fight ends this
- * also applies the result: XP and level-ups, loot grid, room phase, boss aftermath, or death.
+ * also applies the result: XP and level-ups, loot grid, room phase, boss aftermath, death (it calls `die`
+ * itself) or the retreat of a fled fight — the exact state after each outcome is specified on `AfterFight` in
+ * types.ts (contract-2).
  * `runEvents` is non-empty only on the call that ends the fight.
  */
 export function advanceCombat(state: GameState): { events: CombatEvent[]; runEvents: RunEvent[] } {
@@ -70,8 +72,11 @@ export function commandCombat(state: GameState, cmd: CombatCommand): CombatEvent
   return todo('commandCombat');
 }
 
-/** Use a consumable outside combat (bandage a wound, eat, light a torch bundle, ring the return bell…). */
-export function useItem(state: GameState, itemId: InstanceId, target?: { woundId?: InstanceId; weaponId?: InstanceId; combatantId?: CombatantId }): Result<RunEvent[]> {
+/**
+ * Use a consumable outside combat (bandage a wound, eat, light a torch bundle, ring the return bell, drink
+ * lethe water to refund `target.nodeId`…). See `UseItemTarget` (contract-2: same shape as before plus `nodeId`).
+ */
+export function useItem(state: GameState, itemId: InstanceId, target?: UseItemTarget): Result<RunEvent[]> {
   return todo('useItem');
 }
 
