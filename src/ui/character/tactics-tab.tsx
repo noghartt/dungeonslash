@@ -439,7 +439,12 @@ function NumField({ testid, min, max, value, onCommit }: { testid: string; min: 
       onBlur={(e) => commit((e.currentTarget as HTMLInputElement).value)}
       onKeyDown={(e) => {
         if (e.key === 'Enter') commit((e.currentTarget as HTMLInputElement).value);
-        else if (e.key === 'Escape') setText(null);
+        else if (e.key === 'Escape') {
+          // revert this field only: the app's Escape would close the whole screen and drop the draft
+          e.stopPropagation();
+          e.preventDefault();
+          setText(null);
+        }
       }}
       // a 'change' (native commit; also what scripts dispatch) commits too
       ref={(el) => {

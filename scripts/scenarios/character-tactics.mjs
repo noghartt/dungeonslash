@@ -62,6 +62,20 @@ export async function run(t) {
   const typed = await t.text('tactics-rule-0-summary');
   await t.assert(/below 45%/.test(typed), `committed on blur as typed (got "${typed}")`);
 
+  t.step('Escape in a number field reverts that field only (the screen and the other unsaved edits stay)');
+  await t.eval(() => {
+    const el = document.querySelector('[data-testid="tactics-rule-0-cond-0-value"]');
+    el.focus();
+    el.select();
+  });
+  await t.press('7');
+  await t.press('Escape');
+  await t.assert((await t.screen()) === 'character' && (await t.exists('character-tactics')), 'still on the tactics tab');
+  const kept = await t.eval(() => document.querySelector('[data-testid="tactics-rule-0-cond-0-value"]').value);
+  await t.assert(kept === '45', `field back to its committed value (got ${kept})`);
+  await t.assert(/below 45%/.test(await t.text('tactics-rule-0-summary')), 'the earlier unsaved edit (45) is intact');
+  await t.assert((await t.eval(() => document.querySelector('[data-testid="tactics-dirty"]').getAttribute('data-dirty'))) === 'true', 'draft still unsaved');
+
   t.step('add a rule and edit it');
   await t.click('tactics-add');
   const n = start.length;
