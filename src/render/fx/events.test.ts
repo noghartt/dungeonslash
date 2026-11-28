@@ -97,6 +97,8 @@ it('separates primary strikes, passive damage, spell resolution and accounting',
 it('resolves opaque target ids to the creature rather than assuming red blood', () => {
   expect(fluidFor('skeleton_soldier')).toBe('undead');
   expect(fluidFor('ghoul')).toBe('undead');
+  expect(fluidFor('bone_rat_swarm')).toBe('fresh');
+  expect(fluidFor('rat_mother')).toBe('bile');
   expect(fluidFor('mimic')).toBe('void');
   expect(fluidFor('blood_cultist')).toBe('fresh');
   expect(fluidFor(['beast', 'blight'])).toBe('bile');

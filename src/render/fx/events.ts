@@ -29,13 +29,15 @@ export function fluidFor(input: CreatureLook | readonly string[] | string): Flui
     ].includes(id ?? '')
   )
     return 'undead';
-  if (t.includes('blight') || id === 'rat_mother' || id === 'bone_rat_swarm') return 'bile';
+  if (t.includes('blight') || id === 'rat_mother') return 'bile';
   return 'fresh';
 }
 export interface EventLook {
   /** Supply the room's combatants so opaque instance ids resolve to their creature/tag identity. */
   combatants?: readonly Pick<Combatant, 'id' | 'defId' | 'tags'>[];
   fluid?(id: CombatantId): Fluid;
+  /** Art-only anatomy override: sim's `undead` tag includes both fleshy ghouls and skeletons. */
+  skeletal?(id: CombatantId): boolean;
   isSummon?(id: CombatantId): boolean;
   isHero?(id: CombatantId): boolean;
 }
@@ -117,7 +119,8 @@ export function fxForCombatEvent(e: CombatEvent, ctx: EventLook = {}): Descripto
       return [
         at({ op: 'gore', kind: e.kind, intensity: e.intensity, fluid: fluid() }),
         ...(e.kind === 'spray' &&
-        ['skeleton_soldier', 'skeleton_archer', 'bone_warden', 'summoned_bone_thrall'].includes(id)
+        (ctx.skeletal?.(e.target) ??
+          ['skeleton_soldier', 'skeleton_archer', 'bone_warden', 'summoned_bone_thrall'].includes(id))
           ? [at({ op: 'shatter' })]
           : []),
       ];
