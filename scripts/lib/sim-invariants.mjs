@@ -242,6 +242,7 @@ export function checkVillage(state) {
   if (!v) return ['village: missing'];
   if (!isInt(v.gold) || v.gold < 0) out.push(`village: gold = ${v.gold}`);
   if (!isInt(v.vaultLevel) || v.vaultLevel < 0 || v.vaultLevel > 7) out.push(`village: vaultLevel = ${v.vaultLevel}`);
+  if (v.debt !== undefined && (!isInt(v.debt) || v.debt < 0)) out.push(`village: debt = ${v.debt} (must be a non-negative integer or missing)`);
   if (!isInt(v.pouchLevel) || v.pouchLevel < 0 || v.pouchLevel > 1) out.push(`village: pouchLevel = ${v.pouchLevel}`);
   if (v.stash) {
     const rows = Math.min(LIMITS.stashMaxRows, LIMITS.stashBaseRows + LIMITS.stashRowsPerUpgrade * (v.vaultLevel ?? 0));

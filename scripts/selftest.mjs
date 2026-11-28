@@ -143,6 +143,18 @@ for (const [variant, why] of [['poor', 'legitimate rejected purchases (not_enoug
     if (variant === 'poor') must(/not_enough_gold/.test(r.out), 'the bot should have tried (and been refused) at least one purchase');
   });
 }
+for (const variant of ['debt', 'debt_broke']) {
+  await check(`sim:fuzz accepts the death debt as the events describe it (${variant}: fee from the bank, unpaid rest becomes village.debt, sales repay first)`, async () => {
+    const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '16'], { env: { MINI_BUG: variant } });
+    must(r.code === 0 && /sim:fuzz ok/.test(r.out), r.out);
+  });
+}
+for (const [bug, needle] of [['debt_silent', 'no deathFee event'], ['debt_wrong', 'account for a fee of 10'], ['debt_sell_bug', 'debt to repay first']]) {
+  await check(`sim:fuzz catches banked-gold / debt changes the events do not explain (${bug})`, async () => {
+    const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '16'], { env: { MINI_BUG: bug } });
+    must(r.code === 1 && r.out.includes(needle), r.out);
+  });
+}
 await check('sim:fuzz does not hang when a replay gets stuck (flaky sim)', async () => {
   const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '2', '--max-steps', '400'], { env: { MINI_BUG: 'flaky_stuck' } });
   must(r.code === 1 && /non-deterministic/.test(r.out), r.out);

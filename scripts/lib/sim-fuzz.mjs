@@ -60,7 +60,7 @@ export function playSeed(api, env, seed, opts = {}) {
   let state = null;
   let lastHash = null, sameHash = 0;
   let prevIds = 0;
-  let runFrozen = null; // { stash, shops, gold } while a run is active
+  let runFrozen = null; // { stash, shops, gold, debt } while a run is active
   const fightEvents = [];
   let fightActions = 0;
 
@@ -118,8 +118,23 @@ export function playSeed(api, env, seed, opts = {}) {
       if (runFrozen && state.run) {
         if (dump(state.village.stash) !== runFrozen.stash) fail('invariant', [`the stash changed during the expedition (${label})`], before);
         if (dump(state.village.shops) !== runFrozen.shops) fail('invariant', [`village shops changed during the expedition (${label})`], before);
-        if (state.village.gold < runFrozen.gold) fail('invariant', [`banked gold fell from ${runFrozen.gold} to ${state.village.gold} during the expedition (${label})`], before);
-        runFrozen.gold = state.village.gold;
+        // Banked gold and the Gravedigger's debt (contract-4 death debt) change during an expedition only as the run events say:
+        // a death takes the fee from banked gold (`gold` event reason deathFee, delta < 0) and adds the unpaid rest to
+        // `village.debt` (reason debtAdded); only extraction / return pay the debt down (debtRepaid) and raise the bank.
+        const ev = runEventsOf(res);
+        const sumOf = (reason) => ev.filter((e) => e.type === 'gold' && e.reason === reason).reduce((a, e) => a + (reason === 'deathFee' ? -e.delta : e.delta), 0);
+        const fee = sumOf('deathFee'), added = sumOf('debtAdded'), repaid = sumOf('debtRepaid');
+        const gold = state.village.gold, debt = state.village.debt ?? 0;
+        if (runFrozen.gold - gold !== fee && (gold < runFrozen.gold || fee > 0)) fail('invariant', [`banked gold went ${runFrozen.gold} → ${gold} during the expedition (${label}) but the events account for a fee of ${fee}${fee ? '' : ' (no deathFee event)'}`], before);
+        if (debt - runFrozen.debt !== added && (debt > runFrozen.debt || added > 0)) fail('invariant', [`village.debt went ${runFrozen.debt} → ${debt} (${label}) but the events add ${added} (debtAdded)`], before);
+        if (debt < runFrozen.debt && ev.length && repaid !== runFrozen.debt - debt) fail('invariant', [`village.debt fell ${runFrozen.debt} → ${debt} (${label}) but the events repay ${repaid}`], before);
+        if (res && res.ok !== false && state.run?.status === 'dead' && beforeStatus !== 'dead' && state.lastRun) {
+          const lr = state.lastRun;
+          if (lr.deathFee !== undefined && lr.deathFee !== (lr.feePaid ?? 0) + (lr.debtAdded ?? 0)) fail('invariant', [`lastRun: deathFee ${lr.deathFee} ≠ feePaid ${lr.feePaid} + debtAdded ${lr.debtAdded}`], before);
+          if (lr.debt !== undefined && lr.debt !== debt) fail('invariant', [`lastRun.debt ${lr.debt} ≠ village.debt ${debt}`], before);
+        }
+        runFrozen.gold = gold;
+        runFrozen.debt = debt;
       }
       if (beforeStatus !== 'dead' && state.run?.status === 'dead') {
         const errs2 = checkDeath(JSON.parse(before), state);
@@ -207,7 +222,14 @@ export function playSeed(api, env, seed, opts = {}) {
       const gold = state.village.gold;
       const res = act(`sell(${it.baseId}×${n})`, () => api.village.sell(state, 'market', it.id, n), {
         ledgerRule: (diff) => (diff[it.baseId] === -n && Object.keys(diff).length === 1 ? null : `selling ${n}× ${it.baseId} must remove exactly that`),
-        post: (r) => (state.village.gold !== gold + r.value.gained ? `gold ${gold} → ${state.village.gold} but gained ${r.value.gained}` : r.value.gained < 0 ? 'negative sale price' : null),
+        // sale proceeds pay the Gravedigger's debt first (contract-4): the bank gains only the rest
+        post: (r, b) => {
+          const d0 = b.village.debt ?? 0, repaid = Math.min(d0, Math.max(0, r.value.gained));
+          if (r.value.gained < 0) return 'negative sale price';
+          if (state.village.gold !== gold + r.value.gained - repaid) return `gold ${gold} → ${state.village.gold} but gained ${r.value.gained} with ${d0} debt to repay first`;
+          if ((state.village.debt ?? 0) !== d0 - repaid) return `debt ${d0} → ${state.village.debt ?? 0}, expected ${d0 - repaid}`;
+          return null;
+        },
       });
       if (res.ok) stats.sold += n;
     }
@@ -395,7 +417,7 @@ export function playSeed(api, env, seed, opts = {}) {
         refusedInRow = r.ok === false ? refusedInRow + 1 : 0;
         if (refusedInRow >= 40) fail('stuck', [`the bot was refused ${refusedInRow} times in a row (last: ${actions.slice(-3).join(', ')} → ${r.reason ?? '?'})`], dump(state));
         if (r.ok !== false && r.action === 'enterDungeon') {
-          runFrozen = { stash: dump(state.village.stash), shops: dump(state.village.shops), gold: state.village.gold };
+          runFrozen = { stash: dump(state.village.stash), shops: dump(state.village.shops), gold: state.village.gold, debt: state.village.debt ?? 0 };
           stats.expeditions++;
           stats.maxDepth = Math.max(stats.maxDepth, 1);
         }
@@ -425,7 +447,7 @@ export function playSeed(api, env, seed, opts = {}) {
       const dungeon = rng.pick(state.village.unlockedDungeons);
       const enter = act(`enterDungeon(${dungeon})`, () => api.run.enterDungeon(state, dungeon));
       if (!enter.ok) fail('stuck', [`enterDungeon(${dungeon}) failed (${enter.reason}${enter.message ? ': ' + enter.message : ''}) although it is unlocked`], dump(state));
-      runFrozen = { stash: dump(state.village.stash), shops: dump(state.village.shops), gold: state.village.gold };
+      runFrozen = { stash: dump(state.village.stash), shops: dump(state.village.shops), gold: state.village.gold, debt: state.village.debt ?? 0 };
       stats.expeditions++;
       stats.maxDepth = Math.max(stats.maxDepth, 1);
       // ---- expedition
@@ -452,6 +474,13 @@ export function playSeed(api, env, seed, opts = {}) {
     if (isNotImplemented(e)) throw new AreaNotImplemented(String(e.message).replace(/^not implemented:\s*/, ''));
     fail('exception', [`${e?.name ?? 'Error'}: ${e?.message ?? e}`, ...(e?.stack ? [String(e.stack).split('\n').slice(1, 6).join('\n')] : [])], null);
   }
+}
+
+/** RunEvents carried by a sim result: botStep / advanceCombat `.runEvents`, or a Result<RunEvent[]>'s value. */
+function runEventsOf(res) {
+  if (res && Array.isArray(res.runEvents)) return res.runEvents;
+  if (res && res.ok === true && Array.isArray(res.value)) return res.value;
+  return [];
 }
 
 /** Build the invariant `env` from loaded sim modules (missing optional helpers are simply skipped). */

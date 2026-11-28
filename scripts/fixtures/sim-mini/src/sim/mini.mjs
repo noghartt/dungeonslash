@@ -78,7 +78,8 @@ export function newGame(opts = {}) {
   if (BUG === 'not_implemented') { const e = new Error('not implemented: sim/stats.createHero'); e.name = 'NotImplementedError'; throw e; }
   state.rngA = (state.seed >>> 0) || 1; // RNG state is plain serialized data: a save resumes the same stream
   state.hero = createHero({ name: opts.name, origin: opts.origin }, { ids: state.ids });
-  state.village = { gold: BUG === 'poor' ? 5 : 250, stash: grid('stash', 10, 12, null), vaultLevel: 0, pouchLevel: 0, shops: {}, unlockedDungeons: ['ossuary', 'crimson_cathedral'], progress: {} };
+  state.village = { gold: BUG === 'poor' || BUG === 'debt_broke' ? 5 : 250, stash: grid('stash', 10, 12, null), vaultLevel: 0, pouchLevel: 0, shops: {}, unlockedDungeons: ['ossuary', 'crimson_cathedral'], progress: {} };
+  if (BUG.startsWith('debt')) state.village.debt = 30;
   restock(state);
   return state;
 }
@@ -110,7 +111,9 @@ export function sell(state, shopId, itemId, count = 1) {
   const gained = Math.floor(baseOf(f.p.item).value * n * 0.4);
   f.p.item.stack -= n;
   if (f.p.item.stack === 0) f.g.items.splice(f.g.items.indexOf(f.p), 1);
-  state.village.gold += gained;
+  const repay = Math.min(state.village.debt ?? 0, gained);
+  if (repay) state.village.debt -= repay;
+  state.village.gold += gained - (BUG === 'debt_sell_bug' ? 0 : repay);
   return { ok: true, value: { gained } };
 }
 export function quickMove(state, itemId) {
@@ -241,7 +244,7 @@ function finishFight(state, room, cs, events, outcome) {
   cs.result = { outcome, turns: cs.turn, xp: 60, loot: [], kills: ['ghoul'], woundsTaken: [], stressGained: 0 };
   events.push({ type: 'combatEnd', outcome, result: cs.result });
   state.run.counters.fights++;
-  if (outcome === 'defeat') { die(state, 'damage'); return { events, runEvents: [{ type: 'died', cause: 'damage' }] }; }
+  if (outcome === 'defeat') { const dieEvents = die(state, 'damage'); if (state.run.deathFee) { state.lastRun.deathFee = state.run.deathFee.fee; state.lastRun.feePaid = state.run.deathFee.paid; state.lastRun.debtAdded = state.run.deathFee.added; state.lastRun.debt = state.village.debt; } return { events, runEvents: [...dieEvents, { type: 'died', cause: 'damage' }] }; }
   state.run.counters.kills++;
   state.hero.xp += cs.result.xp;
   while (state.hero.xp >= xpToNext(state.hero.level) && !bug('no_xp_levelup')) { state.hero.xp -= xpToNext(state.hero.level); state.hero.level++; state.hero.skillPoints++; }
@@ -272,7 +275,9 @@ export function extract(state, method) {
   if (!run || run.status !== 'aftermath') return { ok: false, reason: 'invalid' };
   let gold = 0;
   for (const { g, p } of allHeroItems(state.hero)) if (p.item.baseId === 'gold_coins') { gold += p.item.stack; g.items.splice(g.items.indexOf(p), 1); }
-  state.village.gold += gold;
+  const repayX = Math.min(state.village.debt ?? 0, gold);
+  if (repayX) state.village.debt -= repayX;
+  state.village.gold += gold - repayX;
   state.meta.extractions++;
   run.status = 'extracted'; run.ended = { outcome: 'extracted', method };
   state.lastRun = summary(state, 'extracted', gold);
@@ -285,6 +290,13 @@ export function die(state, cause) {
   hero.inventory.pockets.items = [];
   hero.inventory.scrolls = [];
   if (hero.inventory.equipment.pouch) hero.inventory.equipment.pouch.contents.items = bug('death_keeps') ? hero.inventory.equipment.pouch.contents.items : hero.inventory.equipment.pouch.contents.items;
+  let events = [];
+  if (BUG.startsWith('debt') && BUG !== 'debt_sell_bug') {
+    const fee = 25, paid = Math.min(state.village.gold, fee), added = fee - paid;
+    state.village.gold -= paid; state.village.debt = (state.village.debt ?? 0) + added;
+    if (BUG !== 'debt_silent') events = [{ type: 'gold', delta: BUG === 'debt_wrong' ? -10 : -paid, reason: 'deathFee', debt: state.village.debt }, ...(added ? [{ type: 'gold', delta: added, reason: 'debtAdded', debt: state.village.debt }] : [])];
+    run.deathFee = { fee, paid, added };
+  }
   for (const p of PARTS) hero.body.parts[p].hp = 3;
   hero.mind.stress = 0;
   run.status = 'dead'; run.ended = { outcome: 'dead', cause };
@@ -296,7 +308,7 @@ export function die(state, cause) {
   if (BUG === 'hidden_fn') Object.defineProperty(state, 'rngf', { value: () => 1, enumerable: false });
   if (BUG === 'undefined_prop') state.lastRun.note = undefined;
   if (bug('stash_change')) state.village.stash.items.push({ x: 0, y: 0, item: item(state, 'ruby') });
-  return [];
+  return events;
 }
 export function returnToVillage(state) {
   if (!state.run || (state.run.status !== 'dead' && state.run.status !== 'extracted')) return { ok: false, reason: 'invalid' };
