@@ -21,8 +21,8 @@ Tree starts: templar north, hunter east, occultist south, gravedigger west.
 
 Starting-kit placement (`createHero`): (1) items with equipment slots go into the first free slot `canEquip`
 accepts, in kit order; (2) scrolls/tomes into free prepared-scroll slots; (3) the rest is `stow`ed (belt first for
-belt items, then pockets, backpack). The gravedigger's `lantern` is packed, not held: the two-handed shovel blocks
-the off hand (GDD §3.2 lists both; flagged as an open question). A new hero has full HP, full essence, stress 0,
+belt items, then pockets, backpack). The gravedigger's `lantern` cannot be held next to the two-handed shovel; `stow` hangs it in a
+belt quick slot, where it still gives its light and search bonus (GDD §5.1 ruling). A new hero has full HP, full essence, stress 0,
 the start node allocated, 0 skill points and the origin's tactics with fresh rule ids.
 
 ## 2. Modifier layers (GDD §3.3)
