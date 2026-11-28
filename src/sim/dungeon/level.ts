@@ -211,7 +211,7 @@ function buildLevel(dungeon: DungeonId, depth: number, seed: number, attempt: nu
   ensureInterestingRoads(grid, rng);
 
   const nodes = grid.flat();
-  for (const n of nodes) n.revealed = n.row <= 2 || n.type === 'boss';
+  for (const n of nodes) n.revealed = n.row <= 2 || n.type === 'boss' || (n.type === 'elite' && n.row <= ELITE_REVEAL_AHEAD);
   const boss = grid[rows - 1]?.[0] as MapNode;
   return { dungeon, depth, seed: seed >>> 0, rows, nodes, bossId: boss.id };
 }
@@ -374,6 +374,12 @@ export function varietyProblems(map: LevelMap): string[] {
   }
   const dp = fewestInteresting(map.nodes);
   for (const n of map.nodes.filter((x) => x.row === 0)) if ((dp.get(n.id)?.n ?? 0) === 0) problems.push(`${n.id}: a road to the boss with no elite, shrine or event`);
+  // on depth 1 an elite is never the only way on (#709): from every room that is not an elite, some road avoids them
+  if (map.depth <= 1) {
+    const avoid = new Map<RoomId, boolean>();
+    for (const n of [...map.nodes].sort((a, b) => b.row - a.row)) avoid.set(n.id, n.type !== 'elite' && (n.next.length === 0 || n.next.some((id) => avoid.get(id))));
+    for (const n of map.nodes) if (n.type !== 'elite' && !avoid.get(n.id)) problems.push(`${n.id}: every road from here runs through an elite`);
+  }
   return problems;
 }
 
@@ -394,8 +400,13 @@ export function availableMoves(map: LevelMap, position: RoomId | null): RoomId[]
 }
 
 /** Reveal room types up to `ahead` rows below `row` (and the boss). */
+/** Elites (and the boss) show from this many rows ahead, one more than other rooms (#709). */
+export const ELITE_REVEAL_AHEAD = 3;
+
 export function revealAhead(map: LevelMap, row: number, ahead = 2): void {
-  for (const n of map.nodes) if (n.row <= row + ahead || n.type === 'boss') n.revealed = true;
+  for (const n of map.nodes) {
+    if (n.row <= row + ahead || n.type === 'boss' || (n.type === 'elite' && n.row <= row + Math.max(ahead, ELITE_REVEAL_AHEAD))) n.revealed = true;
+  }
 }
 
 /** Structural problems plus, unless `variety: false`, the generation-time variety rules (`varietyProblems`). */
