@@ -72,5 +72,27 @@ describe('theme.css', () => {
       expect(body, selector).not.toMatch(/(^|[;\s])(border-width|border|padding|margin|width|height|min-height)\s*:/);
     }
   });
+
+  it('keeps blackletter away from anything that must be read (playtest #651: "Vemplar", "YON DIED")', () => {
+    const font = (name: string): string => new RegExp(`${name}:\\s*([^;]+);`).exec(css)?.[1] ?? '';
+    for (const readable of ['--ds-font-heading', '--ds-font-body', '--ds-font-caps', '--ds-font-prose', '--ds-font-big']) {
+      expect(font(readable), readable).not.toBe('');
+      expect(font(readable), readable).not.toMatch(/Jacquard/);
+    }
+    for (const ceremonial of ['--ds-font-logo', '--ds-font-display', '--ds-font-script', '--ds-font-ornament']) {
+      expect(font(ceremonial), ceremonial).toMatch(/Jacquard/);
+    }
+    // faces are only named in the variable block: rules use the variables
+    const afterRoot = css.slice(css.indexOf('*,\n*::before'));
+    expect(afterRoot).not.toMatch(/font-family:\s*['"]/);
+    // every stylesheet of the UI follows the same rule
+    for (const file of ['battle/battle.css', 'character/character.css', 'inventory/inventory.css', 'run/run.css', 'tree/tree.css', 'village/village.css']) {
+      const sheet = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
+      expect(sheet, file).not.toMatch(/Jacquard/);
+    }
+    // headings are crisp: VT323 at its design size
+    expect(font('--ds-font-heading')).toMatch(/^'VT323'/);
+    expect(/--ds-text-heading:\s*16px/.test(css)).toBe(true);
+  });
 });
 

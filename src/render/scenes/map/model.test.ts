@@ -84,5 +84,9 @@ describe('level map chart', () => {
     expect(nodeState(n, null, [n.id])).toBe('reachable');
     expect(nodeState(n, null, [])).toBe('visited');
     expect(nodeState({ ...n, visited: false, revealed: false }, null, [])).toBe('unknown');
+    // contract-6: a fight slipped past is 'fled' (passed, not won); standing on it, it is still the current room
+    const fled = { ...n, visited: true, fled: true } as typeof n;
+    expect(nodeState(fled, null, [])).toBe('fled');
+    expect(nodeState(fled, fled.id, [])).toBe('current');
   });
 });
