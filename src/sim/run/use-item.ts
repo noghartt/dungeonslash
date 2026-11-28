@@ -42,7 +42,7 @@ export function useItem(state: GameState, itemId: InstanceId, target?: UseItemTa
   const respec = cons.effects.some((e) => e.kind === 'respec');
   if (respec) {
     if (!target?.nodeId) return fail('invalid', 'choose a node to forget');
-    const can = canRefund(state.hero, target.nodeId);
+    const can = canRefund(state.hero, target.nodeId, run ? { light: run.light, buffs: run.buffs } : undefined);
     if (!can.ok) return can as Result<never>;
   }
   const extracting = cons.effects.some((e) => e.kind === 'extract');
@@ -62,7 +62,7 @@ export function useItem(state: GameState, itemId: InstanceId, target?: UseItemTa
   }
   env.events.push({ type: 'itemLost', baseId: item.baseId, count: 1, reason: 'used' });
   if (respec && target?.nodeId) {
-    refundNode(hero, target.nodeId);
+    refundNode(hero, target.nodeId, run ? { light: run.light, buffs: run.buffs } : undefined);
     env.events.push({ type: 'log', text: 'The water tastes of nothing. A road you walked is gone from you.', tone: 'info' });
   }
   applyEffects(state, cons.effects.filter((e) => e.kind !== 'extract'), env);
