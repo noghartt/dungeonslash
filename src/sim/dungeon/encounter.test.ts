@@ -69,3 +69,11 @@ describe('rollEncounter', () => {
     expect(darkLevels).toBeGreaterThan(brightLevels);
   });
 });
+
+describe('bossOf', () => {
+  it('finds the boss among its escort', async () => {
+    const { bossOf } = await import('./enemy-data');
+    expect(bossOf({ enemies: [{ id: 'blood_cultist' }, { id: 'bleeding_saint' }] })).toBe('bleeding_saint');
+    expect(bossOf({ enemies: [{ id: 'ghoul' }] })).toBe('ghoul');
+  });
+});

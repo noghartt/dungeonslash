@@ -6,7 +6,9 @@
 import { rngFrom } from '../../core/rng';
 import { nextId } from '../../core/ids';
 import { clamp } from '../../core/math';
-import { TREATMENT_ITEMS, isCreatureId, type ItemBaseId, type StatusId } from '../../data/ids';
+import { RESIST_STAT, TREATMENT_ITEMS, isCreatureId, type ItemBaseId, type StatusId, type WoundId } from '../../data/ids';
+import { BLEED_POTENCY, STATUS_DEFAULT_POTENCY, getStatusDef } from '../../data/skills';
+import { injuryChance } from '../body';
 import { createItem, generateItem } from '../items';
 import { consumeItems, countItems } from '../inventory';
 import { treatWoundWithItem } from '../body';
@@ -45,6 +47,8 @@ export function newEnv(cause: DeathCause, damageScale = 1): EffectEnv {
 export const depthDamageScale = (depth: number): number => 1 + 0.25 * Math.max(0, depth - 1);
 
 const PERSISTENT: readonly StatusId[] = ['bleed', 'blight'];
+/** Wounds whose chance `injuryResist` reduces. */
+const INJURIES: readonly WoundId[] = ['fracture', 'mangled', 'severed', 'concussion', 'eyeInjured', 'eyeLost'];
 
 export function applyEffects(state: GameState, effects: readonly Effect[], env: EffectEnv): void {
   for (const effect of effects) {
@@ -58,7 +62,10 @@ export function applyEffect(state: GameState, effect: Effect, env: EffectEnv): v
   const run = state.run;
   const ctx = genCtx(state);
   const rng = rngFrom(ctx.rng);
-  if (effect.chance !== undefined && !rng.chance(effect.chance)) return;
+  // injuries: the chance is reduced by injuryResist in percent points (sim/body injuryChance), like in a fight
+  if (effect.kind === 'wound' && INJURIES.includes(effect.wound)) {
+    if (!rng.chance(injuryChance(effect.chance ?? 1, statsOf(state).stats.injuryResist ?? 0))) return;
+  } else if (effect.chance !== undefined && !rng.chance(effect.chance)) return;
   const ev = env.events;
   switch (effect.kind) {
     case 'damage': {
@@ -93,21 +100,28 @@ export function applyEffect(state: GameState, effect: Effect, env: EffectEnv): v
       if (heroStress(state, effect.amount, effect.amount < 0 ? 'relief' : env.cause === 'trap' ? 'trap' : 'event', ev)) env.dead = 'heartAttack';
       return;
     case 'status': {
+      // same semantics as the combat engine (sim/combat applyStatus) for the persistent statuses on the hero:
+      // resisted by the status's resist; a light bleed refreshes and never stacks; others stack to maxStacks;
+      // one instance per bleed severity
       if (!PERSISTENT.includes(effect.status)) return;
-      const resist = effect.status === 'bleed' ? statsOf(state).stats.resistBleed : statsOf(state).stats.resistBlight;
-      if (rng.chance(clamp(resist ?? 0, 0, 90) / 100)) return;
-      const existing = hero.statuses.find((s) => s.status === effect.status);
+      const def = getStatusDef(effect.status);
+      const resist = def.resist ? (statsOf(state).stats[RESIST_STAT[def.resist]] ?? 0) : 0;
+      if (!rng.chance(1 - clamp(resist, 0, 100) / 100)) return;
+      const severity = effect.status === 'bleed' ? (effect.severity ?? 'light') : undefined;
+      const potency = effect.potency ?? (severity ? BLEED_POTENCY[severity] : STATUS_DEFAULT_POTENCY[effect.status]);
+      const stacks = Math.max(1, effect.stacks ?? 1);
+      const existing = hero.statuses.find((x) => x.status === effect.status && x.severity === severity);
       if (existing) {
-        existing.stacks = Math.min(existing.stacks + (effect.stacks ?? 1), 5);
-        existing.potency = Math.max(existing.potency, effect.potency ?? 1);
-        if (effect.severity === 'heavy') existing.severity = 'heavy';
+        if (def.stacking === 'stack' && severity !== 'light') existing.stacks = Math.min(def.maxStacks, existing.stacks + stacks);
+        existing.potency = Math.max(existing.potency, potency);
+        if (existing.duration !== -1) existing.duration = effect.duration === -1 ? -1 : Math.max(existing.duration, effect.duration);
       } else {
-        const s: StatusInstance = { status: effect.status, duration: -1, stacks: effect.stacks ?? 1, potency: effect.potency ?? 1 };
-        if (effect.status === 'bleed') s.severity = effect.severity ?? 'light';
-        hero.statuses.push(s);
+        const inst: StatusInstance = { status: effect.status, duration: effect.duration, stacks: Math.min(def.maxStacks, stacks), potency };
+        if (severity) inst.severity = severity;
+        hero.statuses.push(inst);
       }
       const e: RunEvent = { type: 'statusApplied', status: effect.status };
-      if (effect.status === 'bleed') e.severity = effect.severity ?? 'light';
+      if (severity) e.severity = severity;
       ev.push(e);
       return;
     }

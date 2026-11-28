@@ -20,6 +20,8 @@ import { bankCarriedCoins, restockShops } from '../village';
 import { fail, gridItems, ok } from '../village/util';
 import { damageHero, genCtx, heroOf, heroStress, statsOf, totalHp, xpHero } from './hero';
 import { startFight } from './fight';
+import { applyEffects, newEnv } from './effects';
+import { stowOrDrop } from './loot';
 import { springTrap } from './rooms';
 
 /** XP for every room left: 3 × depth. */
@@ -84,9 +86,10 @@ function enterRoomTicks(state: GameState, events: RunEvent[]): DeathCause | null
   const ctx = genCtx(state);
   const rng = rngFrom(run.rng);
 
-  // light
+  // light (`lantern_bearer`: half as fast)
   const before = run.light;
-  run.light = Math.max(0, run.light - LIGHT_DECAY_PER_ROOM);
+  const decay = statsOf(state).rules.includes('lantern_bearer') ? Math.ceil(LIGHT_DECAY_PER_ROOM / 2) : LIGHT_DECAY_PER_ROOM;
+  run.light = Math.max(0, run.light - decay);
   events.push({ type: 'light', delta: run.light - before, light: run.light, band: lightBand(run.light) });
 
   // run buffs counted in rooms
@@ -142,7 +145,21 @@ function enterRoomTicks(state: GameState, events: RunEvent[]): DeathCause | null
     events.push({ type: 'damage', part: 'torso', amount: Math.min(tick.damage, hpBefore), damageType: type, hp: hero.body.parts.torso.hp });
   }
   for (const s of tick.expired) events.push({ type: 'statusExpired', status: s });
-  if (hero.body.deathsDoor && hero.body.parts.torso.hp <= 0 && hero.body.parts.head.hp <= 0) return statusesBefore.includes('bleed') ? 'bleed' : 'blight';
+  // (damage over time never rolls the deathblow: it wears the hero down to Death's Door, only blows kill)
+
+  // generic `roomEntered` triggers of the build (grave_pact: +3 stress …)
+  const roomTriggers = statsOf(state).triggers.filter((t) => t.on === 'roomEntered' && t.when?.inCombat !== true);
+  if (roomTriggers.length > 0) {
+    const env = newEnv('event');
+    for (const t of roomTriggers) {
+      if (t.chance !== undefined && !rng.chance(t.chance)) continue;
+      applyEffects(state, t.effects, env);
+      if (env.dead) break;
+    }
+    events.push(...env.events);
+    if (env.dead) return env.dead;
+    if (env.pending.length > 0) stowOrDrop(state, env.pending, events);
+  }
 
   // carried curses (cursed_idol) and darkness
   let carriedStress = 0;

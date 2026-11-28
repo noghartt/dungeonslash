@@ -61,10 +61,11 @@ pitch black). `ignore_darkness_stress` skips the darkness stress.
 `cannot_be_surprised` → 0. Otherwise the hero surprises the enemies with
 `clamp(4 + 2 × (PER − 10) + (light ≥ 76 ? 6 : light ≥ 51 ? 3 : 0), 0, 40)` %. Bosses never ambush.
 
-**Per room entered**, in order: light −6 → run buffs with `roomsLeft` tick → hunger → wounds tick (`tickWounds`:
+**Per room entered**, in order: light −6 (−3 with `lantern_bearer`) → run buffs with `roomsLeft` tick → hunger → wounds tick (`tickWounds`:
 infection, sepsis, timed wounds) → persistent statuses tick (bleed, blight) → carried curses
-(`carriedStressPerRoom`, e.g. `cursed_idol`) → darkness stress. Death from any of these ends the run (cause
-`starvation`, `bleed`, `blight`, `heartAttack`).
+(`carriedStressPerRoom`, e.g. `cursed_idol`) → the build's `roomEntered` triggers (`grave_pact`: +3 stress) →
+darkness stress. Damage over time never rolls the deathblow (it wears the hero down to Death's Door); starvation hits
+and heart attacks can kill (cause `starvation`, `heartAttack`).
 
 **Hunger**: a meal is due every `nextMealAt` ∈ 5–7 rooms (rolled again after each meal). A ration is eaten
 automatically; without one the hero is **starving**: each room 5% max HP to the torso (`STARVATION_HP_PCT`) and
@@ -123,8 +124,9 @@ Flat `damage` of room events scales with depth: × (1 + 0.25 × (depth − 1)) (
 
 damage (rolled part, elemental resists apply; `stress` damage goes to the stress bar) · heal (`pctMaxHp`,
 `healingReceived`) · essence · stress (stress resist, resolve test, heart attack) · status (only `bleed` /
-`blight` persist; resisted by resistBleed / resistBlight) · cleanse · wound (`part`: id, `arm`, `leg`, random;
-`eye` for eye wounds) · treatWound · light · feed · coatWeapon · extract · reveal · buff (run buff with `rooms` /
+`blight` persist; same rules as the engine: resisted by resistBleed / resistBlight, a light bleed refreshes, heavy bleed
+stacks to 2, blight to 5, the effect's duration kept) · cleanse · wound (`part`: id, `arm`, `leg`, random;
+`eye` for eye wounds; injury chances − injuryResist percent points, sim/body `injuryChance`) · treatWound · light · feed · coatWeapon · extract · reveal · buff (run buff with `rooms` /
 `fights`) · gold (`gold_coins` × (1 + goldFind%)) · xp (× xpGain) · item · loot (`rollLoot` with depth, effective light,
 magicFind, goldFind) · removeItem · trauma · combat (an ENCOUNTERS id or a CreatureId → that lone creature at the
 current depth) · flag. Items, coins and loot go to the room's **loot pile** (grid `loot`, 8 wide, 4–24 rows).
@@ -141,7 +143,8 @@ new map, keep everything) or `extract(state, 'boss')`.
     `_elite` / `_boss`, or `_treasure` after a mimic) into the loot pile; boss → `bossDefeated`, `progress[dungeon]`,
     next MVP dungeon unlocked, +40 × depth XP; run buffs with `fightsLeft` tick (weapon oils are worn by the engine).
   * defeat → `die` (cause and killer from the combat's `death` event).
-  * fled → back to the previous node, the room is not visited, re-entering restarts the fight (attempt + 1).
+  * fled → the fight's XP so far is kept; back to the previous node, the room is not visited, re-entering restarts the
+    fight (attempt + 1).
 * **Room XP**: 3 × depth per room left (`ROOM_XP_PER_DEPTH`).
 * **useItem** outside combat (map, rooms, village where allowed): meds need something to treat, `torch_bundle` adds
   light, `ration` feeds, oils coat the main hand, `return_bell` extracts, `lethe_water` refunds `target.nodeId`

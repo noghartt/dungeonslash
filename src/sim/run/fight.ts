@@ -8,7 +8,7 @@ import { HERO_COMBATANT_ID } from '../types';
 import type { AmbushKind, CombatCommand, CombatEvent, CombatState, DeathCause, EncounterInstance, GameState, ItemInstance, RunEvent, RunState } from '../types';
 import { getDungeon } from '../../data/dungeons';
 import { effectiveLight } from '../dungeon/checks';
-import { creatureName } from '../dungeon/enemy-data';
+import { bossOf, creatureName } from '../dungeon/enemy-data';
 import { genCtx, heroOf, statsOf, xpHero } from './hero';
 import { addToRoomLoot, safeRollLoot } from './loot';
 import { die, recordBossKill } from './flow';
@@ -87,6 +87,8 @@ export function finishFight(state: GameState, events: readonly CombatEvent[]): R
     return out;
   }
   if (outcome === 'fled') {
+    // what was earned before running stays earned (the engine already announced the xp)
+    if (result && result.xp > 0) xpHero(state, result.xp, out, true);
     // contract-2 G7: back out the way you came; the room can be entered again (fight restarts, attempt + 1)
     const node = run.map.nodes.find((n) => n.id === room.nodeId);
     if (node) node.visited = false;
@@ -117,7 +119,7 @@ export function finishFight(state: GameState, events: readonly CombatEvent[]): R
     if (table) loot.push(...safeRollLoot(table, ctx, opts));
   }
   if (d.type === 'boss') {
-    const boss = d.encounter.enemies[0]?.id;
+    const boss = bossOf(d.encounter);
     if (boss) out.push({ type: 'bossDefeated', boss });
     recordBossKill(state, out);
   }

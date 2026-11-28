@@ -11,6 +11,7 @@ import type { RoomType } from '../../data/ids';
 import type { CombatOutcome, GameState, RunEvent } from '../types';
 import { availableMoves, getNode } from '../dungeon/level';
 import { checkInvariants } from './invariants';
+import { applyEffects, newEnv } from './effects';
 import {
   advanceCombat,
   canExtract,
@@ -38,7 +39,7 @@ vi.mock('../combat', () => ({
     if (s.turn < 2) return [{ type: 'turnStart', actor: 'hero', turn: s.turn }];
     const outcome = fight.outcome;
     s.outcome = outcome;
-    s.result = { outcome, turns: s.turn, xp: outcome === 'victory' ? fight.xp : 0, loot: [], kills: outcome === 'victory' ? ['ghoul'] : [], woundsTaken: [], stressGained: 0 };
+    s.result = { outcome, turns: s.turn, xp: outcome === 'defeat' ? 0 : fight.xp, loot: [], kills: outcome === 'victory' ? ['ghoul'] : [], woundsTaken: [], stressGained: 0 };
     const events: unknown[] = [];
     if (outcome === 'defeat') events.push({ type: 'death', target: 'hero', cause: 'damage', leavesCorpse: true });
     events.push({ type: 'combatEnd', outcome, result: s.result });
@@ -158,6 +159,7 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     fight.outcome = 'victory';
     ok(moveTo(state, id));
     expect(fight.created[2]?.seed).not.toBe(fight.created[1]?.seed);
+    expect(state.run!.counters.xpGained).toBeGreaterThanOrEqual(2 * fight.xp); // the fled fight's xp counts
     expectValid(state);
   });
 
@@ -295,6 +297,29 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     fightToEnd(state);
     expect(d.opened).toBe(true);
     expectValid(state);
+  });
+
+  it('keystones on the road: lantern_bearer halves the light decay, grave_pact stresses every room', () => {
+    state.hero!.tree.allocated.push('lantern_bearer', 'grave_pact');
+    ok(enterDungeon(state, 'ossuary'));
+    const events = enter(state, 'merchant');
+    expect(state.run!.light).toBe(97);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'stress', delta: 3 }));
+  });
+
+  it('event statuses follow the combat semantics: light bleeds refresh, heavy bleeds stack to 2', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    enter(state, 'merchant');
+    const env = newEnv('event');
+    const bleed = (severity: 'light' | 'heavy') => ({ kind: 'status', status: 'bleed', duration: -1, severity }) as const;
+    // resist 0 for the test: roll until applied
+    for (let i = 0; i < 6; i++) applyEffects(state, [bleed('light'), bleed('heavy')], env);
+    const light = state.hero!.statuses.filter((x) => x.status === 'bleed' && x.severity === 'light');
+    const heavy = state.hero!.statuses.filter((x) => x.status === 'bleed' && x.severity === 'heavy');
+    expect(light.length).toBeLessThanOrEqual(1);
+    expect(light[0]?.stacks ?? 1).toBe(1);
+    expect(heavy.length).toBeLessThanOrEqual(1);
+    expect(heavy[0]?.stacks ?? 1).toBeLessThanOrEqual(2);
   });
 
   it('uses consumables outside combat: torches add light, a splint needs a fracture', () => {

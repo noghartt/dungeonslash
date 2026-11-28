@@ -31,3 +31,8 @@ export function creatureName(id: CreatureId): string {
       .join(' ')
   );
 }
+
+/** The boss of an encounter (tier 'boss'), whatever its escort; falls back to the first enemy. */
+export function bossOf(encounter: { enemies: readonly { id: CreatureId }[] }): CreatureId | undefined {
+  return encounter.enemies.find((e) => findEnemy(e.id)?.tier === 'boss')?.id ?? encounter.enemies[0]?.id;
+}

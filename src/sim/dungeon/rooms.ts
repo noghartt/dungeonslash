@@ -27,7 +27,7 @@ import { ambushChance, rollEncounter, surpriseChance } from './encounter';
 import { lightBand } from './light';
 import { checkChance, effectiveLight, heroStats } from './checks';
 import { lookupEvent, pickEvent } from './events';
-import { creatureName } from './enemy-data';
+import { bossOf, creatureName } from './enemy-data';
 
 /** Choice ids starting with `_` are triggered by the run, never shown. */
 export const isInternalChoice = (id: string): boolean => id.startsWith('_');
@@ -195,7 +195,7 @@ export function roomPrompt(state: GameState, room: RoomState): RoomPrompt | null
       return null;
     case 'boss': {
       const run = state.run;
-      const boss = d.encounter.enemies[0]?.id ?? (run ? bossForDepth(run.dungeon, run.depth) : 'bone_warden');
+      const boss = bossOf(d.encounter) ?? (run ? bossForDepth(run.dungeon, run.depth) : 'bone_warden');
       return {
         title: creatureName(boss),
         text: 'The air thickens. Whatever rules this level knows you are here, and it is not afraid. Bind your wounds, trim your torch: there is no way past but through.',
