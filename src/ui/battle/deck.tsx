@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { navigate } from '../../app/game';
 import { settings, updateSettings } from '../../app/settings';
 import { uiSound } from '../../app/ui-sound';
+import * as ids from '../../data/ids';
 import { BODY_PARTS, COMBAT_SPEEDS } from '../../data/ids';
 import type { BodyPartId, CombatSpeed } from '../../data/ids';
 import { findItemBase } from '../../data/items';
@@ -348,8 +349,9 @@ function CombatLog() {
 }
 
 /** What flight is (coordinator's ruling R1): a way past the fight, paid for, with nothing to show for the room. */
+const FLEE_STRESS = (ids as { FLEE_STRESS?: number }).FLEE_STRESS ?? 10; // contract-6's constant, once main has it
 const FLEE_NOTE =
-  'Slip past: your next turn is spent running. Succeed and the room is behind you — no spoils, no experience, and it costs your nerve (+10 stress). Fail and you lose the turn and take a fright (+8 stress); each failure makes the next try easier.';
+  `Slip past: your next turn is spent running. Succeed and the room is behind you — no spoils, no experience, and it costs your nerve (+${FLEE_STRESS} stress). Fail and you lose the turn and take a fright (+8 stress); each failure makes the next try easier.`;
 
 // ---- controls -------------------------------------------------------------------------------------------------------
 
