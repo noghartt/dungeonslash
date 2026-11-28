@@ -11,6 +11,7 @@ import {
 } from './kit';
 import { bladeV, flame, gem, grip, knob, skull5 } from './parts';
 import { SCHOOL_LOOK, SIGILS, schoolOf } from './sigils';
+import { findSkill } from '../../../data/skills';
 
 export const SKILL_PX = 24;
 
@@ -259,6 +260,29 @@ function jaws(g: PixelBuffer): void {
   }
 }
 
+const ANIM_PICS: Record<string, (g: PixelBuffer, h: number) => void> = {
+  swing_light: (g) => { arc(g, 7, 17, 13, -1.45, 0.1, 2.5, () => bn(7)); sword(g, 6, 18, 17, 6); },
+  swing_heavy: (g) => { arc(g, 12, 18, 11, -2.9, -0.2, 3, () => bn(7)); sword(g, 12, 19, 21, 9, { width: 1.8, guard: 4, grip: 5 }); },
+  thrust: (g) => { rod(g, 2, 13, 14, 13, 1, 1, M.wood); polyX(g, [[14, 11], [21, 13], [14, 15]], M.steel, 0.4); },
+  stab: (g) => { sword(g, 7, 18, 17, 6, { width: 1, guard: 2, grip: 3 }); drops(g, [[17, 9], [19, 12]]); },
+  shoot: (g) => { rod(g, 3, 20, 18, 5, 0.6, 0.6, M.wood); polyX(g, [[17, 3], [21, 3], [21, 7]], M.steel, 0.5); },
+  throw: (g) => { rod(g, 4, 18, 15, 8, 1, 1, M.darkSteel); orb(g, 17, 6, 3, 3, M.iron); for (let i = 0; i < 3; i++) px(g, 4 + i * 3, 20 - i, bn(4)); },
+  cast: (g, h) => { const r: RampName = h % 2 ? 'violet' : 'blood'; orb(g, 15, 9, 4, 4, { ramp: r, base: 4, shadow: 2, light: 2 }); for (let i = 0; i < 4; i++) line(g, 4 + i, 18 - i, 10 + i, 12 - i, ramp(r, 3 + (i % 2))); },
+  guard: (g) => { shieldShape(g, 5, 4, 14, 17, M.iron); },
+  bite: (g) => { jaws(g); },
+  claw: (g) => { for (let i = 0; i < 3; i++) { line(g, 6 + i * 4, 4, 10 + i * 4, 19, bl(6)); line(g, 7 + i * 4, 4, 11 + i * 4, 19, bl(4)); } },
+  slam: (g) => { burst(g, 12, 16, 7, bn(5), bn(7), 7); fist(g, 7, 2); },
+  breath: (g) => { for (const [x, y, r] of [[8, 13, 4], [14, 10, 5], [16, 16, 4]] as const) orb(g, x, y, r, r, M.sick); },
+  shriek: (g) => { orb(g, 7, 12, 4, 5, M.oldBone); g.fillEllipse(5, 11, 4, 5, INK); soundWaves(g, 10, 12, vi(6)); },
+  buff: (g) => { for (const x of [6, 12, 18]) { polyX(g, [[x - 3, 12], [x, 6], [x + 3, 12]], M.gold, 0.3); rect(g, x - 1, 12, 3, 7, go(4)); } },
+  use_item: (g) => { orb(g, 12, 15, 6, 6, M.blood); rect(g, 10, 4, 4, 5, sl(4)); },
+  flee: (g) => { polyX(g, [[4, 11], [16, 11], [16, 7], [21, 12], [16, 17], [16, 13], [4, 13]], M.parchment); },
+};
+
+const DAMAGE_ACCENT: Record<string, Accent> = {
+  slash: 'phys', pierce: 'phys', blunt: 'bone', fire: 'fire', frost: 'frost', shock: 'shock', blight: 'blight', holy: 'holy', occult: 'occult', stress: 'stress',
+};
+
 // ---- public -----------------------------------------------------------------------------------------------------
 
 export function skillArt(id: string): PixelBuffer {
@@ -270,10 +294,28 @@ export function skillArt(id: string): PixelBuffer {
   }
   const enemy = id.startsWith('enemy_');
   const key = id.replace(/^(enemy|tree)_/, '');
-  const entry = KEYWORDS.find(([re]) => re.test(key)) ?? KEYWORDS[KEYWORDS.length - 1]!;
+  const def = findSkill(id);
+  // a named keyword first (bite, howl, sermon…), else the skill's animation, else a generic strike
+  const named = KEYWORDS.slice(0, -1).find(([re]) => re.test(key));
   const p = pic();
-  entry[2](p, hashId(id));
-  const accent = /blood|crimson|sanguine|hemorrhage/.test(key) ? 'blood' : /dark|void|whisper/.test(key) ? 'occult' : /bone|marrow|warden/.test(key) ? 'bone' : entry[1];
+  const h = hashId(id);
+  let accent: Accent;
+  if (named) {
+    named[2](p, h);
+    accent = named[1];
+  } else if (def && ANIM_PICS[def.anim]) {
+    ANIM_PICS[def.anim]!(p, h);
+    accent = 'phys';
+  } else {
+    KEYWORDS[KEYWORDS.length - 1]![2](p, h);
+    accent = 'phys';
+  }
+  const dmg = def?.effects.find((e): e is Extract<typeof e, { kind: 'damage' }> => e.kind === 'damage');
+  const dt = dmg && 'damageType' in dmg ? String(dmg.damageType) : '';
+  if (/blood|crimson|sanguine|hemorrhage/.test(key)) accent = 'blood';
+  else if (DAMAGE_ACCENT[dt] && DAMAGE_ACCENT[dt] !== 'phys') accent = DAMAGE_ACCENT[dt]!;
+  else if (/dark|void|whisper/.test(key)) accent = 'occult';
+  else if (/bone|marrow|warden/.test(key)) accent = 'bone';
   return onPlate(plate(accent, enemy), p);
 }
 
