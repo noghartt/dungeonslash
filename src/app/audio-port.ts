@@ -52,7 +52,10 @@ export function connectAudio(next: AudioPort | null): void {
   safely(() => {
     for (const [bus, value] of Object.entries(desired.volumes)) next.setVolume(bus as AudioBus, value);
     if (desired.intensity !== null) next.setIntensity(desired.intensity);
-    if (desired.initialised) void next.init();
+    if (desired.initialised) {
+      const pending = next.init();
+      if (pending) pending.catch((error: unknown) => console.warn('[audio]', error));
+    }
     if (desired.track) next.playMusic(desired.track);
   });
 }

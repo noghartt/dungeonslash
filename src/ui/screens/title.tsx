@@ -45,7 +45,7 @@ export function TitleScreen(_props: ScreenProps) {
       </div>
       {existing && (
         <p class="ds-dim" data-testid="title-save-info">
-          {existing.name}, level {existing.level} {ORIGIN_BLURB[existing.origin].name}
+          {existing.name}, level {existing.level} {ORIGIN_BLURB[existing.origin]?.name ?? existing.origin}
         </p>
       )}
       <p class="ds-title-screen__foot">v0.0.1 · every pixel and every note is generated in code</p>

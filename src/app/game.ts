@@ -32,7 +32,7 @@ import { PHASE_SCREEN, isSideScreen, phaseOfScreen, phaseOfState, screenAllowed,
 import type { FlowEvent, FlowPhase } from './flow';
 import { route, setRoute } from './router';
 import type { Route, RouteParams } from './router';
-import { gameStore } from './store';
+import { gameStore, validateGameState } from './store';
 
 /** App-level notifications for presentation code (audio cues, toasts, scenes). */
 export interface AppEvents extends Record<string, unknown> {
@@ -224,8 +224,13 @@ export const game = {
     return next;
   },
 
-  /** Replace the whole state (Continue, debug hook, import) and show the screen it resumes in. */
+  /**
+   * Replace the whole state (debug hook, import) and show the screen it resumes in. The state is validated first
+   * (`validateGameState`): a malformed one is refused with an error and nothing changes.
+   */
   loadState(next: GameState): ScreenId {
+    const problems = validateGameState(next);
+    if (problems.length) throw new Error(`loadState: invalid game state: ${problems.join('; ')}`);
     gameStore.set(structuredClone(next));
     appEvents.emit('loaded', { hero: next.hero?.name ?? null });
     const target = phaseOfState(gameStore.get());

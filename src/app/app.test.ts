@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { seedRng } from '../core/rng';
 import { createMemoryStorage } from '../core/save';
-import { blankHero, defaultSettings, emptyGameState } from '../sim/defaults';
+import { blankHero, defaultSettings, emptyGameState, emptyGrid, emptyRunCounters, freshHunger } from '../sim/defaults';
 import { GAME_STATE_VERSION } from '../sim/types';
-import type { Result } from '../sim/types';
+import type { CombatEvent, GameState, NewGameOptions, Result, RunEvent, RunState } from '../sim/types';
 import { audio, audioState, connectAudio } from './audio-port';
 import type { AudioPort } from './audio-port';
 import { appEvents, back, defaultSeed, errors, game, navigate, phase, probeSim, resetGameForTests, simReady, syncScreen } from './game';
@@ -10,7 +11,87 @@ import { formatRoute, parseRoute, route, setRoute } from './router';
 import { SETTINGS_KEY, loadSettings, resetSettings, sanitizeSettings, settings, updateSettings } from './settings';
 import { createGameSave, gameStore, hero, validateGameState } from './store';
 
+/**
+ * sim/run is replaced by a switchboard: a function listed in `sim.impl` is "implemented", every other one throws
+ * NotImplementedError like the Phase 1 stubs. So these tests do not depend on how far the real sim has come.
+ */
+const sim = vi.hoisted(() => ({ impl: {} as Record<string, (...args: never[]) => unknown> }));
+vi.mock('../sim/run', async () => {
+  const { NotImplementedError } = await import('../core/errors');
+  const names = ['newGame', 'loadoutWarnings', 'enterDungeon', 'moveTo', 'resolveRoom', 'advanceCombat', 'commandCombat', 'useItem', 'leaveRoom', 'canExtract', 'descend', 'extract', 'die', 'returnToVillage'];
+  return Object.fromEntries(
+    names.map((name) => [
+      name,
+      (...args: unknown[]) => {
+        const fn = sim.impl[name] as ((...a: unknown[]) => unknown) | undefined;
+        if (!fn) throw new NotImplementedError(`sim/run.${name}`);
+        return fn(...args);
+      },
+    ]),
+  );
+});
+
+function fakeRun(status: RunState['status']): RunState {
+  return {
+    id: 'r1', seed: 1, rng: seedRng(1), dungeon: 'ossuary', depth: 1, status,
+    map: { dungeon: 'ossuary', depth: 1, seed: 1, rows: 1, nodes: [], bossId: 'b' },
+    position: null, room: null, light: 100, hunger: freshHunger(), buffs: [], counters: emptyRunCounters(), seenEvents: [],
+  };
+}
+
+/** A tiny but contract-conforming sim/run, enough to drive the controller down the real path. */
+function implementSim(): void {
+  const ok = (events: RunEvent[]): Result<RunEvent[]> => ({ ok: true, value: events });
+  sim.impl = {
+    newGame: (opts: NewGameOptions = {}) => {
+      const state = emptyGameState(opts.seed ?? 1);
+      state.hero = blankHero({ name: opts.name ?? 'Nameless', ...(opts.origin ? { origin: opts.origin } : {}) });
+      return state;
+    },
+    enterDungeon: (s: GameState) => {
+      if (s.run) return { ok: false, reason: 'not_in_village' } satisfies Result;
+      s.run = fakeRun('map');
+      return ok([{ type: 'runStarted', dungeon: 'ossuary', depth: 1 }]);
+    },
+    moveTo: (s: GameState, roomId: string) => {
+      const run = s.run as RunState;
+      run.status = 'room';
+      run.position = roomId;
+      run.room = {
+        nodeId: roomId, type: 'combat', seed: 1, variant: 0, phase: 'combat',
+        detail: { type: 'combat', encounter: { enemies: [] }, ambush: 'none' },
+        prompt: null, combat: {} as never, loot: null, log: [],
+      };
+      return ok([{ type: 'roomEntered', nodeId: roomId, roomType: 'combat' }]);
+    },
+    advanceCombat: (s: GameState) => {
+      const room = (s.run as RunState).room;
+      if (!room) throw new Error('no room');
+      room.phase = 'loot';
+      room.combat = null;
+      room.loot = emptyGrid('loot', 4, 4);
+      const events: CombatEvent[] = [{ type: 'log', text: 'It dies.', tone: 'death' }];
+      return { events, runEvents: [{ type: 'combatEnded', outcome: 'victory' }] satisfies RunEvent[] };
+    },
+    leaveRoom: (s: GameState) => {
+      const run = s.run as RunState;
+      run.status = 'map';
+      run.room = null;
+      return ok([{ type: 'roomCleared', nodeId: 'n1' }]);
+    },
+    extract: (s: GameState) => {
+      (s.run as RunState).status = 'extracted';
+      return ok([]);
+    },
+    returnToVillage: (s: GameState) => {
+      s.run = null;
+      return { ok: true, value: undefined } satisfies Result;
+    },
+  };
+}
+
 beforeEach(() => {
+  sim.impl = {};
   resetGameForTests();
   appEvents.clear();
 });
@@ -115,7 +196,7 @@ describe('audio port', () => {
   });
 });
 
-describe('game controller (sim stubbed: skeleton mode)', () => {
+describe('game controller, sim not implemented (skeleton mode)', () => {
   it('starts on the title with no hero and guards hero screens', () => {
     expect(route.value.screen).toBe('title');
     expect(navigate('village')).toBe('title');
@@ -197,6 +278,17 @@ describe('game controller (sim stubbed: skeleton mode)', () => {
     expect(game.loadState(emptyGameState())).toBe('title');
   });
 
+  it('loadState refuses a malformed state and changes nothing', () => {
+    game.newGame({ seed: 1, name: 'Kept' });
+    const before = gameStore.get();
+    const bad = structuredClone(before) as unknown as { hero: { origin: string } };
+    bad.hero.origin = 'paladin';
+    expect(() => game.loadState(bad as unknown as GameState)).toThrow(/hero\.origin/);
+    expect(() => game.loadState({} as GameState)).toThrow(/invalid game state/);
+    expect(gameStore.get()).toBe(before);
+    expect(route.value.screen).toBe('village');
+  });
+
   it('act is atomic, reports rejections and unexpected errors', () => {
     game.newGame({ seed: 1 });
     const rejected = vi.fn();
@@ -227,6 +319,100 @@ describe('game controller (sim stubbed: skeleton mode)', () => {
   });
 });
 
+describe('game controller, sim implemented (the real path)', () => {
+  beforeEach(implementSim);
+
+  it('uses the sim and lets the screen follow the state', () => {
+    const runEvents: string[] = [];
+    appEvents.on('run', (events) => void runEvents.push(...events.map((e) => e.type)));
+    expect(probeSim()).toBe(true);
+    game.newGame({ name: 'Real', origin: 'occultist', seed: 3 });
+    expect(hero.value).toMatchObject({ name: 'Real', origin: 'occultist' });
+    expect(simReady.value).toBe(true);
+
+    // guards are strict now: no dungeon screens without a run, no skeleton stepping needed
+    expect(navigate('battle')).toBe('village');
+    expect(navigate('level_map')).toBe('village');
+    game.openGate();
+    expect(game.enterDungeon('ossuary')).toMatchObject({ ok: true });
+    expect([route.value.screen, phase.value]).toEqual(['level_map', 'map']);
+    expect(navigate('village')).toBe('level_map'); // the state says we are in a dungeon
+    expect(navigate('stash')).toBe('level_map');
+
+    game.moveTo('n1');
+    expect([route.value.screen, phase.value]).toEqual(['battle', 'battle']); // the room started a fight
+
+    // the fight ends in the state, but the screen waits for the scene to finish its animation
+    const combatEvents = vi.fn();
+    appEvents.on('combat', combatEvents);
+    const out = game.advanceCombat();
+    expect(out.events).toHaveLength(1);
+    expect(combatEvents).toHaveBeenCalledTimes(1);
+    expect(gameStore.get().run?.room?.phase).toBe('loot');
+    expect(route.value.screen).toBe('battle');
+    expect(game.finishBattle()).toBe('room');
+
+    game.leaveRoom();
+    expect(route.value.screen).toBe('level_map');
+    game.extract('exit');
+    expect([route.value.screen, phase.value]).toEqual(['extraction', 'extraction']);
+    game.returnToVillage();
+    expect([route.value.screen, phase.value]).toEqual(['village', 'village']);
+    expect(gameStore.get().run).toBeNull();
+    expect(runEvents).toEqual(['runStarted', 'roomEntered', 'combatEnded', 'roomCleared']);
+    expect(simReady.value).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  it('a rejected action changes neither the state nor the screen', () => {
+    const rejected = vi.fn();
+    appEvents.on('rejected', rejected);
+    game.newGame({ seed: 1 });
+    game.openGate();
+    game.enterDungeon('ossuary');
+    const before = gameStore.get();
+    expect(game.enterDungeon('ossuary')).toMatchObject({ ok: false, reason: 'not_in_village' });
+    expect(gameStore.get()).toBe(before);
+    expect(route.value.screen).toBe('level_map');
+    expect(rejected).toHaveBeenCalledWith({ action: 'enterDungeon', reason: 'not_in_village' });
+  });
+
+  it('a side screen stays open across an action when the new phase still allows it', () => {
+    game.newGame({ seed: 1 });
+    game.openGate();
+    game.enterDungeon('ossuary');
+    navigate('character', { tab: 'tactics' });
+    game.moveTo('n1'); // ambushed while the sheet is open
+    expect([route.value.screen, phase.value]).toEqual(['character', 'battle']);
+    expect(back()).toBe('battle');
+  });
+
+  it('falls back per action when only part of the sim exists', () => {
+    game.newGame({ seed: 1 });
+    expect(simReady.value).toBe(true);
+    game.openGate();
+    game.enterDungeon('ossuary');
+    delete sim.impl['moveTo'];
+    game.moveTo('n1'); // stub: the flow machine moves alone
+    expect(simReady.value).toBe(false);
+    expect([route.value.screen, phase.value]).toEqual(['room', 'room']);
+    expect(gameStore.get().run?.status).toBe('map'); // the state was not touched
+    expect(errors).toEqual([]);
+  });
+
+  it('an unexpected error in a sim action is reported and rethrown, state intact', () => {
+    game.newGame({ seed: 1 });
+    sim.impl['enterDungeon'] = () => {
+      throw new TypeError('bug');
+    };
+    expect(() => game.enterDungeon('ossuary')).toThrow('bug');
+    expect(errors.at(-1)).toContain('bug');
+    expect(simReady.value).toBe(true);
+    expect(route.value.screen).toBe('village');
+    expect(gameStore.get().run).toBeNull();
+  });
+});
+
 describe('game save', () => {
   it('round-trips a game and rejects malformed saves', () => {
     const storage = createMemoryStorage();
@@ -239,9 +425,44 @@ describe('game save', () => {
     expect(validateGameState(null)).not.toEqual([]);
     expect(validateGameState({ ...state, version: 99 })[0]).toContain('version');
     expect(validateGameState({ ...state, village: { gold: 'lots' } }).length).toBeGreaterThan(0);
-    expect(validateGameState({ ...state, hero: { name: 5 } })).toContain('hero malformed');
+    expect(validateGameState({ ...state, hero: { name: 5 } }).join()).toContain('hero.name missing');
     storage.setItem(saves.key, JSON.stringify({ app: 'dungeonslash', version: GAME_STATE_VERSION, savedAt: 0, data: { version: GAME_STATE_VERSION } }));
     expect(saves.load()).toMatchObject({ ok: false, reason: 'invalid' });
+    expect(storage.getItem(`${saves.key}.corrupt`)).not.toBeNull();
+  });
+
+  it('refuses saves the shell could not draw: unknown ids, missing structures', () => {
+    const good = emptyGameState(5);
+    good.hero = blankHero();
+    good.run = fakeRun('map');
+    expect(validateGameState(good)).toEqual([]);
+    const broken = (mutate: (s: Record<string, any>) => void): string => {
+      const copy = structuredClone(good) as Record<string, any>;
+      mutate(copy);
+      return validateGameState(copy).join('; ');
+    };
+    expect(broken((s) => (s.hero.origin = 'paladin'))).toContain('hero.origin');
+    expect(broken((s) => delete s.hero.origin)).toContain('hero.origin');
+    expect(broken((s) => delete s.hero.body.parts.legL)).toContain('parts.legL');
+    expect(broken((s) => delete s.hero.inventory.pockets)).toContain('hero.inventory');
+    expect(broken((s) => (s.hero.mind = null))).toContain('hero.mind');
+    expect(broken((s) => (s.run.status = 'lost'))).toContain('run.status');
+    expect(broken((s) => (s.run.dungeon = 'sewers'))).toContain('run.dungeon');
+    expect(broken((s) => (s.run.status = 'room'))).toContain('without a room');
+    expect(broken((s) => (s.run.room = { phase: 'combat', type: 'combat', combat: null }))).toContain('without a fight');
+    expect(broken((s) => (s.run.room = { phase: 'dancing', type: 'combat' }))).toContain('run.room malformed');
+    expect(broken((s) => (s.hero = null))).toContain('run without a hero');
+    expect(broken((s) => (s.village.stash = { w: 10 }))).toContain('village.stash');
+    expect(broken((s) => (s.lastRun = 7))).toContain('lastRun');
+
+    // a damaged save is quarantined at load, so the title screen never sees it
+    const storage = createMemoryStorage();
+    const saves = createGameSave(storage);
+    const bad = structuredClone(good) as Record<string, any>;
+    bad.hero.origin = 'paladin';
+    storage.setItem(saves.key, JSON.stringify({ app: 'dungeonslash', version: GAME_STATE_VERSION, savedAt: 0, data: bad }));
+    expect(saves.load()).toMatchObject({ ok: false, reason: 'invalid', message: expect.stringContaining('hero.origin') });
+    expect(storage.getItem(saves.key)).toBeNull();
     expect(storage.getItem(`${saves.key}.corrupt`)).not.toBeNull();
   });
 });
@@ -261,6 +482,8 @@ describe('scene selection', () => {
     // character sheet over the battle keeps the battle scene running
     expect(pickScene('character', 'battle', 'battle')).toBeNull();
     expect(pickScene('battle', 'battle', 'battle')).toBeNull();
+    // the battle ends while the settings are open: the scene follows the flow underneath
+    expect(pickScene('settings', 'room', 'battle')?.key).toBe('room');
     // deep link straight into a side screen: start the flow screen's scene
     expect(pickScene('stash', 'village', null)?.key).toBe('village');
     // a registered side scene takes over, and the flow scene restarts afterwards

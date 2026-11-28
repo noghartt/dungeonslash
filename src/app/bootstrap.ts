@@ -101,7 +101,8 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   effect(() => {
     const current = route.value;
     hideTooltip();
-    const next = pickScene(current.screen, PHASE_SCREEN[phase.peek()], sceneKey);
+    // reads `phase.value` too: the scene under a side screen follows the flow when it moves on
+    const next = pickScene(current.screen, PHASE_SCREEN[phase.value], sceneKey);
     if (next) {
       sceneKey = next.key;
       stage.setScene(next.scene);

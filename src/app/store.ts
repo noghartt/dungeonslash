@@ -8,9 +8,10 @@
 import { createSaveManager } from '../core/save';
 import type { KeyValueStorage, SaveManager } from '../core/save';
 import { createStore } from '../core/store';
+import { BODY_PARTS, isDungeonId, isOriginId } from '../data/ids';
 import { emptyGameState } from '../sim/defaults';
 import { GAME_STATE_VERSION } from '../sim/types';
-import type { GameState } from '../sim/types';
+import type { GameState, RoomPhase, RunState } from '../sim/types';
 
 export const gameStore = createStore<GameState>(emptyGameState());
 
@@ -26,23 +27,79 @@ export const combat = gameStore.select((s) => s.run?.room?.combat ?? null);
 
 export const GAME_SAVE_KEY = 'ds.save';
 
-/** Cheap structural check of a loaded save; deep validation is the sim's business. */
+const RUN_STATUSES = ['map', 'room', 'aftermath', 'dead', 'extracted'] as const satisfies readonly RunState['status'][];
+const ROOM_PHASES = ['prompt', 'combat', 'loot', 'done'] as const satisfies readonly RoomPhase[];
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const isGrid = (value: unknown): boolean => isObject(value) && isCount(value['w']) && isCount(value['h']) && Array.isArray(value['items']);
+
+/**
+ * Structural check of a state coming from outside (a save, `__ds.loadState`, an import): everything the SHELL
+ * dereferences to pick and draw a screen must be there and canonical (ids from src/data/ids.ts), so a damaged
+ * save is refused and quarantined instead of crashing a screen on every render. Rule-level validation (grids
+ * without overlap, body invariants…) is the sim's business.
+ */
 export function validateGameState(data: unknown): string[] {
+  if (!isObject(data)) return ['save is not an object'];
   const problems: string[] = [];
-  if (typeof data !== 'object' || data === null) return ['save is not an object'];
-  const s = data as Partial<GameState>;
-  if (s.version !== GAME_STATE_VERSION) problems.push(`version is ${String(s.version)}, expected ${GAME_STATE_VERSION}`);
-  if (typeof s.seed !== 'number') problems.push('seed missing');
-  if (typeof s.ids !== 'object' || s.ids === null || typeof s.ids.next !== 'number') problems.push('ids missing');
-  if (typeof s.village !== 'object' || s.village === null) problems.push('village missing');
+  const s = data;
+  if (s['version'] !== GAME_STATE_VERSION) problems.push(`version is ${String(s['version'])}, expected ${GAME_STATE_VERSION}`);
+  if (!isCount(s['seed'])) problems.push('seed missing');
+  if (!isObject(s['ids']) || !isCount(s['ids']['next'])) problems.push('ids missing');
+  if (!isObject(s['meta'])) problems.push('meta missing');
+  if (!isObject(s['flags'])) problems.push('flags missing');
+  if (s['lastRun'] !== null && !isObject(s['lastRun'])) problems.push('lastRun malformed');
+
+  const v = s['village'];
+  if (!isObject(v)) problems.push('village missing');
   else {
-    if (typeof s.village.gold !== 'number') problems.push('village.gold missing');
-    if (typeof s.village.stash !== 'object' || s.village.stash === null || !Array.isArray(s.village.stash.items)) problems.push('village.stash missing');
+    if (!isCount(v['gold'])) problems.push('village.gold missing');
+    if (!isGrid(v['stash'])) problems.push('village.stash missing');
+    if (!isObject(v['shops'])) problems.push('village.shops missing');
   }
-  if (s.hero !== null && (typeof s.hero !== 'object' || typeof s.hero.name !== 'string' || typeof s.hero.body !== 'object')) problems.push('hero malformed');
-  if (s.run !== null && (typeof s.run !== 'object' || typeof s.run.status !== 'string')) problems.push('run malformed');
-  if (typeof s.meta !== 'object' || s.meta === null) problems.push('meta missing');
-  if (typeof s.flags !== 'object' || s.flags === null) problems.push('flags missing');
+
+  const h = s['hero'];
+  if (h !== null) {
+    if (!isObject(h)) problems.push('hero malformed');
+    else {
+      if (typeof h['name'] !== 'string') problems.push('hero.name missing');
+      if (typeof h['origin'] !== 'string' || !isOriginId(h['origin'])) problems.push(`hero.origin "${String(h['origin'])}" is not an origin`);
+      if (!isCount(h['level']) || !isCount(h['xp']) || !isCount(h['skillPoints'])) problems.push('hero level / xp / skillPoints missing');
+      if (!isObject(h['tree']) || !Array.isArray(h['tree']['allocated'])) problems.push('hero.tree missing');
+      const body = h['body'];
+      if (!isObject(body) || !isObject(body['parts']) || !isObject(body['eyes']) || !Array.isArray(body['wounds'])) problems.push('hero.body malformed');
+      else {
+        for (const part of BODY_PARTS) {
+          const p = body['parts'][part];
+          if (!isObject(p) || !isCount(p['hp'])) problems.push(`hero.body.parts.${part} missing`);
+        }
+      }
+      const mind = h['mind'];
+      if (!isObject(mind) || !isCount(mind['stress']) || !Array.isArray(mind['traumas'])) problems.push('hero.mind malformed');
+      const inv = h['inventory'];
+      if (!isObject(inv) || !isObject(inv['equipment']) || !isGrid(inv['pockets']) || !Array.isArray(inv['scrolls'])) problems.push('hero.inventory malformed');
+      if (!Array.isArray(h['tactics']) || !Array.isArray(h['statuses'])) problems.push('hero.tactics / statuses missing');
+    }
+  }
+
+  const r = s['run'];
+  if (r !== null) {
+    if (!isObject(r)) problems.push('run malformed');
+    else {
+      if (h === null) problems.push('run without a hero');
+      if (!(RUN_STATUSES as readonly unknown[]).includes(r['status'])) problems.push(`run.status "${String(r['status'])}" is not a run status`);
+      if (typeof r['dungeon'] !== 'string' || !isDungeonId(r['dungeon'])) problems.push(`run.dungeon "${String(r['dungeon'])}" is not a dungeon`);
+      if (!isCount(r['depth']) || !isCount(r['light'])) problems.push('run.depth / light missing');
+      if (!isObject(r['map']) || !Array.isArray(r['map']['nodes'])) problems.push('run.map malformed');
+      const room = r['room'];
+      if (room !== null) {
+        if (!isObject(room) || !(ROOM_PHASES as readonly unknown[]).includes(room['phase']) || typeof room['type'] !== 'string') problems.push('run.room malformed');
+        else if (room['phase'] === 'combat' && !isObject(room['combat'])) problems.push('run.room is in combat without a fight');
+      }
+      if (r['status'] === 'room' && room === null) problems.push('run.status is "room" without a room');
+    }
+  }
   return problems;
 }
 
