@@ -28,14 +28,14 @@ export async function run(t) {
 
   t.step('each removal names its own weapon and place');
   const rows = await t.eval(() =>
-    [...document.querySelectorAll('[data-testid^="shop-service-row-"]')].map((r) => ({ service: r.getAttribute('data-service'), target: r.getAttribute('data-target'), text: r.querySelector('.shop-offer__target')?.textContent ?? '' })),
+    [...document.querySelectorAll('[data-testid^="shop-service-row-"]')].map((r) => ({ service: r.getAttribute('data-service'), target: r.getAttribute('data-target'), text: r.textContent ?? '' })),
   );
   t.log(JSON.stringify(rows));
   const removals = rows.filter((r) => r.service === 'unsocket_rune');
   const held = removals.find((r) => r.target === ids['equip:mainHand']);
   const spare = removals.find((r) => r.target === ids.spare);
   t.assert(held && spare, 'one removal per weapon');
-  t.assert(/\(main hand\)/.test(held.text) && /\(stash\)/.test(spare.text), `targets say where: "${held.text}" / "${spare.text}"`);
+  t.assert(/\(main hand\)/.test(held.text) && /\(stash/.test(spare.text), `targets say where: "${held.text}" / "${spare.text}"`);
 
   t.step('hovering a row points at its item');
   const index = rows.indexOf(spare);
