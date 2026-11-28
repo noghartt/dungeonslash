@@ -77,8 +77,8 @@ it('choreography is independent of render or update cadence; early and late mark
   for (const f of [a, b]) spellFx(f, 'ember_volley', aim);
   a.update(1200);
   for (let j = 0; j < 75; j++) b.update(16);
-  expect(a.decals.count).toBe(3);
-  expect(b.decals.count).toBe(3);
+  expect(a.decals.count).toBe(5);
+  expect(b.decals.count).toBe(5);
   expect(hash(image(a))).toBe(hash(image(b)));
 });
 it('gore-off never leaves a sanguine streak, camera-off cancels boss shake, dissolution is actor-local', () => {

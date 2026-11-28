@@ -36,7 +36,7 @@ export interface SignatureOrigin extends Aim {
   targets?: readonly Aim[];
   actorImage?: PartImage;
   /** Current target pose + stage anchor; used only during a brief boss-body flash. */
-  subjectPose?:()=>({part:PartImage;x:number;feet:number}|undefined);
+  subjectPose?: () => { part: PartImage; x: number; feet: number } | undefined;
   fluid?: Fluid;
   /** False on a missed weapon strike: keep the swing, suppress on-body blood/debris. */
   contact?: boolean;

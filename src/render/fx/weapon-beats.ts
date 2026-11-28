@@ -254,6 +254,31 @@ export function weaponGlow(g: PixelBuffer, id: SignatureSkill, s: Sequence) {
           R('gold', 7),
         );
       }
+      if (!heavy && u < 0.72) {
+        const p = clamp((u - 0.13) * 4.4);
+        g.line(
+          mix(sx, x, Math.max(0, p - 0.32)),
+          mix(sy, y, Math.max(0, p - 0.32)),
+          mix(sx, x, p),
+          mix(sy, y, p),
+          R('bone', 7),
+        );
+        if (u > 0.36 && s.contact !== false) {
+          for (let j = 0; j < 5; j++) {
+            const a = j * 1.25,
+              rr = (u - 0.36) * 42;
+            g.line(x + cos(a) * rr, y + sin(a) * rr, x + cos(a) * (rr + 5), y + sin(a) * (rr + 5), R('gold', 6));
+          }
+        }
+      }
+      if (heavy && s.contact !== false && u > 0.27 && u < 0.69) {
+        const p = clamp((u - 0.27) * 3.3);
+        for (let j = -2; j <= 2; j++) {
+          const ex = x + d * (6 + p * 34),
+            ey = y + j * (3 + p * 8);
+          g.line(x + d * 3, y + j * 2, ex, ey, R(j % 2 ? 'steel' : rampBlood, j % 2 ? 5 : 4));
+        }
+      }
       for (let i = 0; i < (heavy ? 7 : 1); i++) {
         const q = clamp((u - 0.15) * 3.4),
           xx = mix(sx, x, q),
@@ -280,20 +305,63 @@ export function weaponGlow(g: PixelBuffer, id: SignatureSkill, s: Sequence) {
       }
       break;
     }
-    case 'burn':
+    case 'burn': {
+      const p = clamp((u - 0.08) * 2.6),
+        xx = mix(sx, x, p),
+        yy = mix(sy, y + 10, p) - sin(p * Math.PI) * 15;
+      if (u < 0.62) {
+        g.line(xx - d * 9, yy + 11, xx, yy, R('rust', 5));
+        g.fillEllipse(xx - 3, yy - 2, 7, 5, R('rust', 3));
+        tongue(g, xx, yy, 6, 28 * k, tick(s));
+      }
+      for (let j = 0; j < 5; j++) {
+        const a = p - j * 0.065;
+        if (a < 0 || u > 0.68) continue;
+        const tx = mix(sx, x, a),
+          ty = mix(sy, y + 10, a) - sin(a * Math.PI) * 15;
+        tongue(g, tx, ty, 3, 10 + j * 2, tick(s) + j);
+      }
+      if (s.contact !== false && u > 0.38)
+        for (let j = 0; j < 3; j++)
+          tongue(g, x + d * (j * 4 - 4), y + 13 - j * 3, 3.6, (12 + j * 4) * k, tick(s) + j);
+      break;
+    }
     case 'ember_strike': {
-      const torch = id === 'burn';
-      swing(g, s, u, torch ? 26 : 42, torch ? 23 : 17, -0.3 * d, 'gold', torch ? 3 : 2);
-      for (let j = 0; j < (torch ? 5 : 8); j++) {
-        const v = j / (torch ? 4 : 7),
-          xx = mix(sx, x, v),
-          yy = mix(sy, y, v) + sin(v * Math.PI) * 9;
-        tongue(g, xx, yy, (torch ? 3 : 2) * k, (torch ? 21 : 12) * k * (0.5 + v), tick(s) + j);
+      const cx = (sx + x) / 2,
+        w = Math.max(20, Math.abs(x - sx) * 0.59),
+        a = d > 0 ? Math.PI : 0,
+        p = clamp((u - 0.08) * 2.8),
+        end = a + d * Math.PI * p;
+      blade(g, cx, y + 5, w, 28, a + d * clamp((u - 0.53) * 2) * Math.PI, end, 'gold', 5, -0.2 * d);
+      arc(g, cx, y + 4, w * 0.96, 26, a + d * 0.2, end, R('bone', 6));
+      if (s.contact !== false && u > 0.37) {
+        const dist = 5 + (u - 0.37) * 59;
+        for (let j = 0; j < 16; j++) {
+          const a = j * 0.58 - 2.2,
+            dx = d * cos(a) * (j % 2 ? 0.7 : 1),
+            dy = sin(a) - 0.4;
+          const xx = x + dx * dist,
+            yy = y + dy * dist + dist * dist * 0.008;
+          g.line(xx - dx * 4, yy - dy * 3, xx, yy, R('gold', (j % 4) + 3));
+        }
       }
       break;
     }
     case 'rime_cut': {
-      swing(g, s, u, 37, 21, 0.25 * d, 'teal', 4);
+      const cx = (x + sx) / 2,
+        rx = Math.abs(x - sx) * 0.57;
+      blade(
+        g,
+        cx,
+        y + 3,
+        rx,
+        22,
+        d > 0 ? Math.PI : 0,
+        d > 0 ? Math.PI * (1 - clamp(u * 2.8)) : Math.PI * clamp(u * 2.8),
+        'teal',
+        4,
+        -0.18 * d,
+      );
       for (let i = 0; i < 7; i++) {
         let xx = x - 17 * d + d * i * 6,
           yy = y + 14 - i * 3;
@@ -309,7 +377,10 @@ export function weaponGlow(g: PixelBuffer, id: SignatureSkill, s: Sequence) {
       break;
     }
     case 'arc_lash': {
-      lightning(g, sx, sy, x + d * 13, y - 8, s.seed + Math.floor(u * 7), 'teal', 1);
+      const bend = mix(sx, x, 0.57),
+        yy = mix(sy, y, 0.57) - 27 * k;
+      lightning(g, sx, sy, bend, yy, s.seed + Math.floor(u * 7), 'steel', 2);
+      lightning(g, bend, yy, x + d * 13, y - 8, s.seed + 17 + Math.floor(u * 7), 'teal', 2);
       blade(g, x - 9 * d, y, 31, 18, -1.7, 0.7, 'steel', 3);
       break;
     }

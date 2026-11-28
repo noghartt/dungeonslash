@@ -87,8 +87,10 @@ const best: Partial<Record<SignatureId, number>> = {
   bone_thrall: 1000,
   corpse_explosion: 460,
   umbral_step: 430,
-  shoot: 141,
-  point_blank: 145,
+  shoot: 223,
+  point_blank: 201,
+  burn: 262,
+  ember_strike: 215,
   boss_death: 810,
   vicar_transform: 525,
 };
@@ -96,7 +98,7 @@ export function signatureCards(): GalleryEntry[] {
   return [...SPELLS, ...signatureSkills, ...bosses].map((id) => {
     const spell = isSpellSignature(id),
       boss = bosses.some((v) => v === id),
-      home = spell || id === 'shoot' || id === 'point_blank' ? 189 : boss ? 211 : 263;
+      home = spell || id === 'shoot' ? 189 : id === 'point_blank' ? 265 : boss ? 211 : 263;
     let fx: FxSystem | undefined,
       bossActor: ActorSprite | undefined,
       last = -1,
@@ -144,6 +146,11 @@ export function signatureCards(): GalleryEntry[] {
             dir: 1,
             fluid: boss ? 'fresh' : 'undead',
             targets: aims,
+            subjectPose: () => {
+              if (!bossActor) return;
+              const { buf, anchor } = bossActor.frame();
+              return { x: 368, feet: 270, part: { buf, pivot: anchor } };
+            },
             actorImage: { buf: hero, pivot: [62, 122] },
             summonX: home + 47,
           });

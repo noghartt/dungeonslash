@@ -217,9 +217,9 @@ export function liturgyGlow(g: PixelBuffer, id: SpellId, s: Sequence) {
   }
   switch (id) {
     case 'ember_volley':
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 5; i++) {
         const v = target(s, i),
-          p = clamp((u - 0.09 - i * 0.085) / 0.48);
+          p = clamp((u - 0.05 - i * 0.078) / 0.46);
         if (!p) continue;
         if (p < 1) {
           let px = sx,
@@ -228,15 +228,32 @@ export function liturgyGlow(g: PixelBuffer, id: SpellId, s: Sequence) {
             const vj = Math.max(0, p - (8 - j) * 0.019),
               xx = mix(sx, v.x, vj),
               yy = mix(sy, v.y, vj) - sin(vj * Math.PI) * (36 + i * 8);
-            if (j) g.line(px, py, xx, yy, R('gold', 2 + j * 0.5));
+            if (j) {
+              g.line(px, py + 1, xx, yy + 1, R('rust', 2 + j * 0.46));
+              g.line(px, py, xx, yy, R('gold', 2 + j * 0.5));
+              if (j > 4) g.line(px, py - 1, xx, yy - 1, R('gold', 4 + j * 0.22));
+            }
             if (j % 3 === 0) g.set(xx - i, yy - 2, R('rust', 6));
             px = xx;
             py = yy;
           }
-          g.fillEllipse(px - 3, py - 2, 7, 5, R('gold', 5));
-          g.hline(px - 2, px + 2, py, R('gold', 7));
+          // Bright almond core squeezed out of a charred shard, with two wind-torn fins.
+          g.fillPolygon(
+            [
+              [px + dir * 6, py],
+              [px + dir, py - 5],
+              [px - dir * 8, py - 2],
+              [px - dir * 12, py - 5],
+              [px - dir * 8, py + 2],
+              [px - dir * 2, py + 4],
+            ],
+            R('rust', 5),
+          );
+          g.fillEllipse(px - 5, py - 4, 10, 8, R('gold', 5));
+          g.fillEllipse(px - 3, py - 2, 6, 4, R('gold', 7));
+          g.set(px + dir * 4, py - 1, R('bone', 7));
         } else {
-          const heat = 1 - clamp((u - 0.57 - i * 0.085) / 0.36);
+          const heat = 1 - clamp((u - 0.51 - i * 0.078) / 0.36);
           for (let j = 0; j < 6; j++) {
             let a = j * 2.4;
             g.set(
@@ -330,7 +347,7 @@ export function liturgyGlow(g: PixelBuffer, id: SpellId, s: Sequence) {
           const a = i / 15,
             cx = mix(sx, end.x + 18 * dir, a * reach),
             cy = feet + 4 - 4 * sin(a * 11 + t * 0.2);
-          wisp(g, cx, cy, 19 + 6 * sin(i * 3), 4 + 2 * sin(i), 'teal', k * 0.39, i + 5);
+          wisp(g, cx, cy, 22 + 7 * sin(i * 3), 6 + 3 * sin(i), 'teal', k * 0.53, i + 5);
           if (i % 2 === 0) wisp(g, cx + 4, cy - 3, 12, 2.7, 'bone', k * 0.19, i);
         }
       }

@@ -59,8 +59,8 @@ export class Signatures {
         angle = d > 0 ? -0.34 : Math.PI + 0.34;
       switch (s.id) {
         case 'ember_volley':
-          for (let j = 0; j < 3; j++)
-            if (at(0.57 + j * 0.085)) {
+          for (let j = 0; j < 5; j++)
+            if (at(0.51 + j * 0.078)) {
               const q = target(s, j);
               scorch(f, q.x, q.feet, 17, j + s.seed);
               f.tick('fire', q.x, q.y);
@@ -126,8 +126,27 @@ export class Signatures {
             if (s.contact !== false && at(0.2 + j * 0.16))
               f.spray(x, y + (j % 2) * 3, angle + j * 0.18, s.fluid, 0.55);
           break;
+        case 'shoot':
+          if (s.contact !== false && at(0.36)) {
+            for (let j = 0; j < 3; j++) f.tick('fire', x + j * d, y + j);
+            f.dustBurst(x, y, angle, 7);
+          }
+          break;
         case 'point_blank':
-          if (at(0.12)) f.jolt(0.64);
+          if (at(0.12)) {
+            f.jolt(0.84);
+            f.dustBurst(s.sx, s.sy, angle, 14);
+          }
+          if (s.contact !== false && at(0.31)) {
+            for (let j = -1; j < 2; j++) f.spray(x + d * 8, y + j * 5, angle + j * 0.32, s.fluid, 0.72);
+            f.mark('splat', x + d * 27, feet, s.fluid, angle);
+          }
+          break;
+        case 'burn':
+          if (s.contact !== false && (at(0.42) || at(0.57) || at(0.69))) f.tick('fire', x, y);
+          break;
+        case 'ember_strike':
+          if (s.contact !== false && at(0.43)) for (let j = 0; j < 5; j++) f.tick('fire', x + d * j * 3, y - 3 * j);
           break;
         case 'phase_change':
         case 'vicar_transform':
@@ -138,6 +157,12 @@ export class Signatures {
           break;
         case 'boss_death':
           for (let j = 0; j < 3; j++) if (at(0.15 + j * 0.2)) f.jolt(0.84 - j * 0.17);
+          if (at(0.28)) for (let j = 0; j < 5; j++) f.spray(x + (j - 2) * 4, y, -2.8 + j * 0.63, s.fluid, 1.25);
+          if (at(0.58)) {
+            f.dustBurst(x - 12, feet - 4, -2.6, 30);
+            f.dustBurst(x + 12, feet - 4, -0.6, 30);
+            f.mark('splat', x, feet, s.fluid);
+          }
           if (at(0.67)) f.mark('pool', x, feet, s.fluid);
           break;
       }
@@ -168,10 +193,12 @@ export class Signatures {
           x: s.x,
           y: s.y - 24,
           radius: id === 'pyre' ? 370 : 490,
-          color: id === 'pyre' ? LIGHT.torch : LIGHT.moon,
-          intensity: env * (id === 'pyre' ? 0.81 : 0.76),
+          color: id === 'pyre' ? [0.93, 0.91, 0.87] : LIGHT.moon,
+          intensity: env * (id === 'pyre' ? 0.46 : 0.76),
           falloff: 1.15,
         });
+        if (id === 'pyre')
+          out.push({ x: s.x, y: s.feet - 32, color: LIGHT.torch, radius: 70, intensity: 0.64 * env });
         continue;
       }
       if (id === 'storm_litany') {
@@ -203,10 +230,11 @@ export class Signatures {
       } else if (id === 'vicar_transform' || id === 'boss_death' || id === 'phase_change')
         out.push({
           x: s.x,
-          y: s.y,
-          color: id === 'vicar_transform' ? LIGHT.blood : LIGHT.eldritch,
-          radius: 120,
-          intensity: env * 0.55,
+          y: s.feet + 3,
+          color: [0.94, 0.9, 0.97],
+          squash: 0.22,
+          radius: 98,
+          intensity: env * 0.29,
         });
     }
   }
@@ -214,7 +242,10 @@ export class Signatures {
     for (const s of this.active) {
       if (isSpellSignature(s.id)) liturgyBack(g, s.id, s);
       else if (isSignatureSkill(s.id)) weaponBack(g, s.id, s);
-      else bossBack(g, s.id, s);
+      else {
+        bossVignette(g, s);
+        bossBack(g, s.id, s);
+      }
     }
   }
   glow(g: PixelBuffer) {
@@ -222,8 +253,7 @@ export class Signatures {
       flash = 0;
     for (const s of this.active) {
       const u = s.age / s.duration;
-      if (['eldritch_gaze', 'phase_change', 'vicar_transform', 'boss_death'].includes(s.id))
-        dark = Math.max(dark, Math.sin(Math.PI * u) * (s.id === 'eldritch_gaze' ? 1 : 0.78));
+      if (s.id === 'eldritch_gaze') dark = Math.max(dark, Math.sin(Math.PI * u));
       // A single short exposure, not a strobe. Shake-off also disables the flash.
       if (s.id === 'storm_litany' && u >= 0.215 && u < 0.255) flash = Math.max(flash, s.flashGain);
     }
@@ -231,11 +261,47 @@ export class Signatures {
     for (const s of this.active) {
       if (isSpellSignature(s.id)) liturgyGlow(g, s.id, s);
       else if (isSignatureSkill(s.id)) weaponGlow(g, s.id, s);
-      else bossGlow(g, s.id, s);
+      else {
+        bossGlow(g, s.id, s);
+        const u = s.age / s.duration;
+        if (s.id === 'boss_death' && u > 0.7 && u < 0.79 && s.subjectPose) {
+          const pose = s.subjectPose();
+          if (pose)
+            g.blitDithered(
+              pose.part.buf,
+              pose.x - pose.part.pivot[0],
+              pose.feet - pose.part.pivot[1],
+              Math.sin((Math.PI * (u - 0.7)) / 0.09) * 0.77 * s.flashGain,
+              { map: () => ramp('bone', 7) },
+            );
+        }
+      }
     }
   }
 }
 const dim = new Map<number, number>();
+/** Radial falloff on the ROOM only, in the pre-actor pass: absolutely no colour wash on
+ * animated boss faces or their occlusion masks. Also leaves an intact pool at the subject. */
+function bossVignette(g: PixelBuffer, s: Sequence) {
+  const power = Math.sin((Math.PI * s.age) / s.duration) * 0.77,
+    xx = s.x,
+    yy = s.y;
+  for (let y = 16; y < Math.min(290, g.h); y++)
+    for (let x = 0; x < g.w; x++) {
+      const q = ((x - xx) / 220) ** 2 + ((y - yy) / 140) ** 2,
+        attenuation = power * clamp(q - 0.12);
+      if (bayer4(x, y) > attenuation) continue;
+      const i = y * g.w + x,
+        c = g.data[i]!;
+      if (!c) continue;
+      let d = dim.get(c);
+      if (d === undefined) {
+        d = shiftColor(c, -2);
+        dim.set(c, d);
+      }
+      g.data[i] = d;
+    }
+}
 function veil(g: PixelBuffer, dark: number, flash: number) {
   for (let y = 16; y < Math.min(290, g.h); y++)
     for (let x = 0; x < g.w; x++) {
