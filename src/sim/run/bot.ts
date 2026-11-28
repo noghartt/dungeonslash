@@ -38,7 +38,7 @@ export const DEFAULT_POLICY: BotPolicy = {
   maxDepth: 3,
   extractBelowHpPct: 30,
   greed: 0.5,
-  supplies: { ration: 3, torch_bundle: 2, bandage: 2, blood_vial: 1 },
+  supplies: { ration: 2, blood_vial: 4, bandage: 2, torch_bundle: 1, return_bell: 1 },
   reserveGold: 40,
 };
 
@@ -169,7 +169,7 @@ function maintenance(state: GameState, bot: Bot): BotStep | null {
     const r = tryUse(item, `wound:${w.id}`, { woundId: w.id });
     if (r) return r;
   }
-  if (hpPct(state) < 55) {
+  if (hpPct(state) < 70) {
     const r = tryUse('greater_blood_vial', 'hp') ?? tryUse('blood_vial', 'hp');
     if (r) return r;
   }
@@ -195,13 +195,13 @@ function chooseRoom(state: GameState, bot: Bot): string | null {
     const t = getNode(run.map, id).type;
     switch (t) {
       case 'rest':
-        return hp < 60 ? 6 : 1;
+        return hp < 70 ? 6 : 1;
       case 'elite':
         return hp > 70 ? 1 + 2 * g : 0.2;
       case 'treasure':
         return 2 + 2 * g;
       case 'combat':
-        return hp > 50 ? 2 : 0.7;
+        return hp > 60 ? 2 : 0.4;
       case 'exit':
         return hp < bot.policy.extractBelowHpPct + 20 ? 8 : 1;
       case 'merchant':
