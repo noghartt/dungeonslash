@@ -125,7 +125,8 @@ export function checkInvariants(state: GameState): string[] {
   const run = state.run;
   if (run) {
     if (!hero) out.push('run without hero');
-    for (const p of validateLevel(run.map)) out.push(`map: ${p}`);
+    // structure after every step; the variety rules are a generation-time property (validateLevel's default)
+    for (const p of validateLevel(run.map, { variety: false })) out.push(`map: ${p}`);
     if (!Number.isInteger(run.light) || run.light < 0 || run.light > 100) out.push(`light ${run.light}`);
     if (run.position !== null && !run.map.nodes.some((n) => n.id === run.position)) out.push(`position ${run.position} not on the map`);
     if (run.status === 'room' && !run.room) out.push('status room without a room');

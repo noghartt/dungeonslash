@@ -122,13 +122,14 @@ export function generateLevel(dungeon: DungeonId, depth: number, seed: number): 
   let valid = 0;
   for (let attempt = 0; attempt < LEVEL_ATTEMPTS && valid < LEVEL_CANDIDATES; attempt++) {
     const map = buildLevel(dungeon, depth, seed, attempt);
-    if (varietyProblems(map).length > 0) continue;
+    if (varietyProblems(map).length > 0 || !map.nodes.some((n) => n.type === 'elite')) continue;
     valid++;
     const c = crossingCount(map);
     if (c < bestCross) {
       best = map;
       bestCross = c;
     }
+    if (c === 0) break;
   }
   if (best) return best;
   // no valid candidate (never seen in tests): give every room before the camp a second exit — always valid
@@ -249,8 +250,8 @@ function enrichRows(upper: MapNode[], lower: MapNode[], rng: Rng, allowCrossing 
  * second exit one at a time until the rules hold, so a map has only the crossings it needs.
  */
 function forceChoices(grid: MapNode[][], rows: number, rng: Rng): void {
-  const map = (): LevelMap => ({ dungeon: 'ossuary', depth: 1, seed: 0, rows, nodes: grid.flat(), bossId: grid[rows - 1]?.[0]?.id ?? '' });
-  const structural = (): boolean => varietyProblems(map()).some((p) => !p.includes('road'));
+  const nodes = grid.flat();
+  const structural = (): boolean => !choicesOk(nodes, rows);
   for (let guard = 0; guard < 96 && structural(); guard++) {
     // the cheapest fix first: the single-exit room whose second exit crosses the fewest edges (random tie-break)
     const options: { n: MapNode; k: number; cost: number }[] = [];
@@ -321,6 +322,20 @@ function ensureInterestingRoads(grid: MapNode[][], rng: Rng): void {
 /** Share of a road's steps (rooms before the camp row) that must offer a choice. */
 export const MIN_CHOICE_SHARE = 0.7;
 
+/** Fast structural check used while building: every road's choice minimum and no forced chains. */
+function choicesOk(nodes: readonly MapNode[], rows: number): boolean {
+  const need = Math.ceil(MIN_CHOICE_SHARE * (rows - 2));
+  const fewest = fewestChoices(nodes, rows);
+  for (const n of nodes) if (n.row === 0 && (fewest.get(n.id) ?? 0) < need) return false;
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  for (const n of nodes) {
+    if (n.row > rows - 3 || n.next.length !== 1) continue;
+    const child = byId.get(n.next[0] as RoomId);
+    if (child && child.row <= rows - 3 && child.next.length === 1) return false;
+  }
+  return true;
+}
+
 /** Fewest choice rooms (≥ 2 exits) on any road from each node down to the camp row. */
 function fewestChoices(nodes: readonly MapNode[], rows: number): Map<RoomId, number> {
   const out = new Map<RoomId, number>();
@@ -383,7 +398,8 @@ export function revealAhead(map: LevelMap, row: number, ahead = 2): void {
   for (const n of map.nodes) if (n.row <= row + ahead || n.type === 'boss') n.revealed = true;
 }
 
-export function validateLevel(map: LevelMap): string[] {
+/** Structural problems plus, unless `variety: false`, the generation-time variety rules (`varietyProblems`). */
+export function validateLevel(map: LevelMap, opts: { variety?: boolean } = {}): string[] {
   const problems: string[] = [];
   const byId = new Map<RoomId, MapNode>();
   for (const n of map.nodes) {
@@ -443,6 +459,6 @@ export function validateLevel(map: LevelMap): string[] {
     if (!reach.has(n.id)) problems.push(`${n.id}: unreachable`);
     if (!reachesBoss.has(n.id)) problems.push(`${n.id}: cannot reach the boss`);
   }
-  problems.push(...varietyProblems(map));
+  if (opts.variety !== false) problems.push(...varietyProblems(map));
   return [...new Set(problems)];
 }
