@@ -170,6 +170,23 @@ await check('sim:fuzz validates its arguments and turns a stub thrown by an env 
   const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '2'], { env: { MINI_BUG: 'ni_validate' } });
   must(r.code === 3 && r.out.includes('area not implemented: sim/body.validateBody'), r.out);
 });
+await check('sim:expeditions reports the funnel, reads ```expedition-targets, and fails --strict / on a stuck bot / without a bot', async () => {
+  const r = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '12', '--tiers', 'fresh,l4']);
+  must(r.code === 0 && /survive/.test(r.out) && /deaths by class/.test(r.out) && /sim:expeditions ok/.test(r.out), r.out);
+  const j = json(`${OUT}/sim/expeditions.json`);
+  must(j.summary.length === 2 && j.summary[0].n === 48 && j.summary[0].perOrigin.templar.n === 12 && j.runs.length === 96, 'expeditions.json shape');
+  must(j.summary[0].reachBoss > 0 && j.summary[0].killBoss > 0, 'the mini bot reaches and kills the boss');
+  const f = `${OUT}/world.md`;
+  writeFileSync(f, '```expedition-targets\n[{"tier":"fresh","survive":[0,0.1],"note":"custom bad band"}]\n```\n');
+  const t = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--tiers', 'fresh', '--targets', f, '--strict']);
+  must(t.code === 1 && /survive HIGH/.test(t.out) && /custom bad band/.test(t.out), t.out);
+  const stuck = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '2', '--tiers', 'fresh', '--max-steps', '5']);
+  must(stuck.code === 1 && /exceeded 5 bot actions/.test(stuck.out), stuck.out);
+  must((await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '2'], { env: { MINI_BUG: 'no_bot' } })).code === 2, 'no bot → usage error');
+  for (const bad of [['--runs', '0'], ['--tiers', 'god'], ['--origins', 'bard'], ['--policy', '[1]'], ['--policy', '{bad']]) must((await sh(['scripts/sim-expeditions.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
+  const inv = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '6', '--tiers', 'fresh', '--check'], { env: { MINI_BUG: 'nan' } });
+  must(inv.code === 1 && /NaN/.test(inv.out), '--check must surface invariant violations:\n' + inv.out);
+});
 await check('sim:balance validates numeric axes and demands events when keepEvents is set', async () => {
   for (const bad of [['--fights', '0'], ['--depths', ''], ['--kinds', 'combat,fun'], ['--light', '500'], ['--tiers', '']]) must((await sh(['scripts/sim-balance.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
   const r = await sh(['scripts/sim-balance.mjs', ...MINI, '--fights', '3', '--depths', '1', '--tiers', 'starter'], { env: { MINI_BUG: 'no_events' } });
