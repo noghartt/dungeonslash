@@ -93,6 +93,22 @@ export function clampBody(body: Body, maxHp: number): void {
   syncDeathsDoor(body);
 }
 
+/**
+ * The hero's max HP changed (build change): every `ok` part with HP moves by the change of its own maximum, capped
+ * at the new maximum and never below 1 (a build change cannot put the hero on Death's Door); parts at 0 (mangled,
+ * severed, Death's Door) are left alone.
+ */
+export function adjustBodyMax(body: Body, oldMaxHp: number, newMaxHp: number): void {
+  if (oldMaxHp === newMaxHp) return;
+  for (const p of BODY_PARTS) {
+    const part = body.parts[p];
+    if (part.condition !== 'ok' || part.hp <= 0) continue;
+    const max = partMaxHp(newMaxHp, p);
+    const delta = max - partMaxHp(oldMaxHp, p);
+    if (delta !== 0) part.hp = Math.max(1, Math.min(max, part.hp + delta));
+  }
+}
+
 /** Head or torso at 0 ⇒ Death's Door (entering only; leaving goes through healing). */
 function syncDeathsDoor(body: Body): boolean {
   if (!body.deathsDoor && (body.parts.head.hp <= 0 || body.parts.torso.hp <= 0)) {

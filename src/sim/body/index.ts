@@ -8,6 +8,7 @@
 export {
   applyDamageToPart,
   addWound,
+  adjustBodyMax,
   bodyHpPct,
   canFlee,
   clampBody,

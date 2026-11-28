@@ -182,6 +182,21 @@ describe('tree changes with prepared scrolls', () => {
   });
 });
 
+describe('tree changes during a run', () => {
+  it('a buffed scroll slot does not block unrelated allocations when the run context is passed', () => {
+    const boon = { buffs: [{ id: 'b', name: 'Boon', positive: true, bonus: { modifiers: [{ target: 'scrollSlots' as const, kind: 'flat' as const, value: 1 }] } }] };
+    const h = blankHero({ origin: 'templar' });
+    h.skillPoints = 3;
+    h.inventory.scrolls = [item('scroll_pyre', 's1'), item('scroll_pyre', 's2')];
+    const before = structuredClone(h);
+    expect(allocateNode(h, 'ring_0')).toMatchObject({ ok: false, reason: 'no_space' }); // village stats: 1 slot
+    expect(h).toEqual(before);
+    expect(allocateNode(h, 'ring_0', boon).ok).toBe(true);
+    expect(h.inventory.scrolls.map((x) => x?.id)).toEqual(['s1', 's2']);
+    expect(canRefund(h, 'ring_0', boon).ok).toBe(true);
+  });
+});
+
 describe('createHero', () => {
   it('creates a full level-1 hero for every origin', () => {
     for (const origin of ORIGINS) {

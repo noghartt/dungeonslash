@@ -155,11 +155,13 @@ over links, ties broken by allocation order then link order (stable preview); it
 `allocatePath` allocates a whole preview path atomically.
 
 **Resources after a build change** (`reconcileStatChange(hero, before, after)`, run by allocate / refund /
-allocatePath, exported for other actions that change maxHp / maxEssence / scrollSlots): every `ok` part with HP
-moves by the change of its own maximum (never below 1, so no Death's Door; parts at 0 untouched); essence moves by
+allocatePath, exported for other actions that change maxHp / maxEssence / scrollSlots): `adjustBodyMax` (sim/body)
+moves every `ok` part with HP by the change of its own maximum, capped at the new maximum (never below 1, so no Death's Door; parts at 0 untouched); essence moves by
 the change of maxEssence, clamped 0..max; prepared scroll slots grow with empty slots at the end or shrink by
 dropping empty slots from the end. A change that would leave more prepared scrolls than slots is refused with
-`no_space` (`canRefund` reports it too) and the hero is left untouched.
+`no_space` (`canRefund` reports it too) and the hero is left untouched. During an expedition pass the run
+context: `allocateNode / refundNode / allocatePath / canRefund(hero, nodeId, { light, buffs })`, so buffed
+maxima and buffed scroll slots count (sim/run's `lethe_water` must do this).
 
 | sector | attributes | cluster A | cluster B | keystones |
 |---|---|---|---|---|

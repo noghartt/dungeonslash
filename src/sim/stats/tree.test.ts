@@ -116,6 +116,23 @@ describe('resources after a tree change', () => {
     expect(validateBody(h.body)).toEqual([]);
   });
 
+  it('respects run buffs when given the run context', () => {
+    const boon = { buffs: [{ id: 'b', name: 'Boon', positive: true, bonus: { modifiers: [{ target: 'maxHp' as const, kind: 'increased' as const, value: 50 }] } }] };
+    const h = blankHero({ origin: 'templar' });
+    h.skillPoints = 5;
+    h.body = createBody(computeStats(h, boon).stats.maxHp); // 150, above the village max of 100
+    const next = allocatableNodes(h).find((id) => id.startsWith('ring_')) as string;
+    expect(allocateNode(h, next, boon).ok).toBe(true); // +2 STR or VIT: buffed max moves by the delta only
+    const max = computeStats(h, boon).stats.maxHp;
+    let total = 0;
+    for (const p of BODY_PARTS) total += h.body.parts[p].hp;
+    expect(total).toBe(max);
+    expect(refundNode(h, next, boon).ok).toBe(true);
+    total = 0;
+    for (const p of BODY_PARTS) total += h.body.parts[p].hp;
+    expect(total).toBe(150);
+  });
+
   it('a wounded part keeps at least 1 HP and parts at 0 stay at 0', () => {
     const h = blankHero({ origin: 'hunter' });
     path(h, 'e_predator_0');

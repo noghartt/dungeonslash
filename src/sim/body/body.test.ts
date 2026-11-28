@@ -7,6 +7,7 @@ import { blankHero, partHpSplit } from '../defaults';
 import type { Body, GenContext } from '../types';
 import {
   addWound,
+  adjustBodyMax,
   applyDamageToPart,
   bodyModifiers,
   canFlee,
@@ -69,7 +70,7 @@ describe('applyDamageToPart', () => {
     const body = createBody(100);
     const r = applyDamageToPart(body, 'armL', 5, opts(), ctx());
     expect(r).toMatchObject({ dealt: 5, overflow: 0, previous: 'ok', condition: 'ok', wounds: [], dead: false });
-    expect(body.parts.armL.hp).toBe(8);
+    expect(body.parts.armL.hp).toBe(7); // 1 + (13 − 7)
   });
 
   it('mangles a limb at 0 and overflows half the excess to the torso', () => {
@@ -271,6 +272,22 @@ describe('healing', () => {
     expect(body.deathsDoor).toBe(true);
     expect(validateBody(body)).toEqual([]);
     expect(heartAttack(body).dead).toBe(true);
+  });
+});
+
+describe('adjustBodyMax', () => {
+  it('moves ok parts by the change of their maximum, never below 1, leaves parts at 0', () => {
+    const body = createBody(100);
+    body.parts.armL.hp = 2;
+    addWound(body, 'mangled', ctx(), { part: 'legL' });
+    adjustBodyMax(body, 100, 50);
+    expect(body.parts.torso.hp).toBe(partMaxHp(50, 'torso'));
+    expect(body.parts.armL.hp).toBe(1);
+    expect(body.parts.legL.hp).toBe(0);
+    adjustBodyMax(body, 50, 100);
+    expect(body.parts.head.hp).toBe(12);
+    expect(body.parts.armL.hp).toBe(7); // 1 + (13 − 7)
+    expect(validateBody(body)).toEqual([]);
   });
 });
 
