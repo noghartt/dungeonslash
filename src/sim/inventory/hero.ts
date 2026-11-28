@@ -2,7 +2,6 @@
  * Hero level: helpers over everything a hero carries. Used by other sim areas (combat consumes belt items, the
  * run eats rations). No access checks here.
  */
-import { isNotImplemented } from '../../core/errors';
 import { ATTRIBUTES, EQUIP_SLOTS } from '../../data/ids';
 import type { EquipSlot, ItemBaseId } from '../../data/ids';
 import { usableHands } from '../body';
@@ -104,24 +103,14 @@ export function consumeItems(hero: Hero, baseId: ItemBaseId, count: number): Res
 
 // --- equipment rules -------------------------------------------------------------------------------------------
 
-/** Final attributes of the hero (sim/stats), or the base attributes until sim/stats is implemented. */
+/** Final attributes of the hero (sim/stats `computeStats`), for equipment requirements. */
 export function heroAttributes(hero: Hero): Attributes {
-  try {
-    return computeStats(hero).attributes;
-  } catch (error) {
-    if (!isNotImplemented(error)) throw error;
-    return hero.baseAttributes;
-  }
+  return computeStats(hero).attributes;
 }
 
-/** Usable hands (sim/body), or all usable until sim/body is implemented. */
+/** Usable hands (sim/body). */
 export function heroHands(hero: Hero): { mainHand: boolean; offHand: boolean; twoHanded: boolean } {
-  try {
-    return usableHands(hero.body);
-  } catch (error) {
-    if (!isNotImplemented(error)) throw error;
-    return { mainHand: true, offHand: true, twoHanded: true };
-  }
+  return usableHands(hero.body);
 }
 
 export function isTwoHanded(item: ItemInstance | null | undefined): boolean {

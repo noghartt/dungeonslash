@@ -1,40 +1,31 @@
 /**
- * Equipment vs a broken body: sim/body's `usableHands` is mocked here so the rule can be tested before (and
- * independently of) sim-character's implementation.
+ * Equipment vs a broken body, through the real sim/body (`usableHands`): mangled / severed arms.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const hands = { mainHand: true, offHand: true, twoHanded: true };
-vi.mock('../body', () => ({ usableHands: () => ({ ...hands }) }));
-
-const { canEquip, equip } = await import('.');
-const { villageKit } = await import('./testkit');
+import { describe, expect, it } from 'vitest';
+import { addWound, fitProsthetic, severLimb } from '../body';
+import type { Grid } from '../types';
+import { canEquip, equip } from '.';
+import { villageKit } from './testkit';
 
 describe('usable hands', () => {
-  beforeEach(() => {
-    hands.mainHand = true;
-    hands.offHand = true;
-    hands.twoHanded = true;
-  });
-
-  it('a mangled right arm blocks the main hand; a two-hander needs both arms', () => {
+  it('a mangled right arm blocks the main hand and two-handers, not the off hand', () => {
     const k = villageKit();
-    hands.mainHand = false;
-    hands.twoHanded = false;
+    addWound(k.hero.body, 'mangled', k.ctx, { part: 'armR' });
     expect(canEquip(k.hero, k.make('longsword'), 'mainHand')).toMatchObject({ ok: false, reason: 'hand_unusable' });
-    expect(canEquip(k.hero, k.make('lantern'), 'offHand')).toMatchObject({ ok: true });
-    hands.mainHand = true;
-    expect(canEquip(k.hero, k.make('longsword'), 'mainHand')).toMatchObject({ ok: true });
     expect(canEquip(k.hero, k.make('zweihander'), 'mainHand')).toMatchObject({ ok: false, reason: 'hand_unusable' });
+    expect(canEquip(k.hero, k.make('lantern'), 'offHand')).toMatchObject({ ok: true });
   });
 
-  it('a severed left arm blocks the off hand, also through equip()', () => {
-    const k = villageKit();
-    hands.offHand = false;
-    const lantern = k.make('lantern');
-    k.put(k.hero.inventory.equipment.backpack?.contents as never, lantern, 0, 0);
+  it('a severed left arm blocks the off hand (also through equip) and two-handers; a hook gives a grip back', () => {
+    const k = villageKit(1, { attributes: 18 });
+    severLimb(k.hero.body, 'armL', k.ctx);
+    const lantern = k.put(k.hero.inventory.equipment.backpack?.contents as Grid, k.make('lantern'), 0, 0);
     const before = JSON.stringify(k.state);
     expect(equip(k.state, lantern.id)).toMatchObject({ ok: false, reason: 'hand_unusable' });
     expect(JSON.stringify(k.state)).toBe(before);
+    expect(canEquip(k.hero, k.make('zweihander'), 'mainHand')).toMatchObject({ ok: false, reason: 'hand_unusable' });
+    expect(canEquip(k.hero, k.make('longsword'), 'mainHand')).toMatchObject({ ok: true });
+    expect(fitProsthetic(k.hero.body, 'armL', 'hook_hand').ok).toBe(true);
+    expect(canEquip(k.hero, k.make('lantern'), 'offHand')).toMatchObject({ ok: true });
   });
 });
