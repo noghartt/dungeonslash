@@ -4,7 +4,7 @@
 // contents survive, a negative trauma is gained, level and tree are kept. "Wake in Gravenhold" banks the pouch coins.
 import { fightOutcome, roomFixture } from './run-lib/fixture.mjs';
 
-export const description = 'run-death: a doomed fight, YOU DIED with cause/lost/pouch/trauma, only the pouch survives, back to the village';
+export const description = 'run-death: a doomed fight, YOU DIED with cause/lost/pouch/trauma and the Gravedigger\'s fee/debt, only the pouch survives, back to the village';
 export const timeoutMs = 120000;
 
 function setup({ state, sim }) {
@@ -22,6 +22,8 @@ function setup({ state, sim }) {
   // half dead already: the torso and the head hang by a thread
   hero.body.parts.torso.hp = 2;
   hero.body.parts.head.hp = 1;
+  // nearly broke at home: the Gravedigger's fee cannot be paid in full, the rest becomes debt (contract-4)
+  state.village.gold = 10;
 }
 
 export async function run(t) {
@@ -70,7 +72,18 @@ export async function run(t) {
   t.assert(lostUnits === dead.lastRun.items.length, `lost rows shown ${lostUnits} / ${dead.lastRun.items.length}`);
   t.assert(await t.exists('death-pouch-item-ruby'), 'the ruby is shown as kept');
   t.assert(await t.exists(`death-trauma-${dead.lastRun.traumasGained[0]}`), 'the trauma is shown');
-  if (dead.lastRun.deathFee) t.assert(await t.exists('death-fee'), 'the Gravedigger\'s fee is shown');
+  t.step('the Gravedigger bills the patching (death debt, contract-4)');
+  const L = dead.lastRun;
+  t.assert((L.deathFee ?? 0) >= 25, `a death costs a fee of at least 25 gold (DEATH_FEE_MIN), got ${L.deathFee}`);
+  t.assert((L.feePaid ?? 0) + (L.debtAdded ?? 0) === L.deathFee, `fee = paid + debt (${L.feePaid} + ${L.debtAdded} vs ${L.deathFee})`);
+  t.assert(L.feePaid === Math.min(goldBefore, L.deathFee), `the Vault pays what it holds (${goldBefore} banked → paid ${L.feePaid})`);
+  t.assert((L.debtAdded ?? 0) > 0 && dead.village.debt === L.debt, `the rest is owed: debt ${dead.village.debt} = summary ${L.debt}`);
+  const fee = await t.eval(() => {
+    const e = document.querySelector('[data-testid="death-fee"]');
+    return e ? { fee: Number(e.getAttribute('data-fee')), paid: Number(e.getAttribute('data-paid')), debt: Number(e.getAttribute('data-debt')), text: e.textContent } : null;
+  });
+  t.assert(fee && fee.fee === L.deathFee && fee.paid === L.feePaid && fee.debt === L.debt, `the death screen shows fee, paid and debt: ${JSON.stringify(fee)}`);
+  t.assert(/owed/i.test(fee.text) && /\+10%/.test(fee.text), `the debt line says what is owed and what it costs: "${fee.text}"`);
   await t.sleep(4500); // the slow reveal
   await t.screenshot('you-died');
 
@@ -79,9 +92,10 @@ export async function run(t) {
   await t.waitForScreen('village');
   // the Gravedigger's fee (contract-4) comes out of the bank, the rest is debt that the pouch coins repay first:
   // bank − debt moves by exactly +40 coins − fee
-  const fee = dead.lastRun.deathFee ?? 0;
-  await t.assertState('home: run gone, pouch coins banked (minus the fee), the ruby still in the pouch', (s) => {
+  const owed = L.debt ?? 0;
+  await t.assertState('home: the pouch coins pay the debt first, the rest is banked; the ruby still in the pouch', (s) => {
     const pouch = s.hero.inventory.equipment.pouch.contents.items;
-    return s.run === null && s.village.gold - (s.village.debt ?? 0) === goldBefore - fee + 40 && pouch.some((p) => p.item.baseId === 'ruby') && s.meta.deaths === 1;
+    const repay = Math.min(40, owed);
+    return s.run === null && (s.village.debt ?? 0) === owed - repay && s.village.gold === goldBefore - L.feePaid + 40 - repay && pouch.some((p) => p.item.baseId === 'ruby') && s.meta.deaths === 1;
   });
 }
