@@ -445,7 +445,11 @@ export const MAIN_HAND_BASES = [
 ] as const;
 export type MainHandBaseId = (typeof MAIN_HAND_BASES)[number];
 
-/** Marked "(2H)" in GDD §7.5: occupy `mainHand` and block `offHand`. */
+/**
+ * Marked "(2H)" in GDD §7.5: occupy `mainHand` and block `offHand`.
+ * This list is the GDD's statement; the RULES read `WeaponProps.hands` of the item base (src/data/items), which is
+ * authoritative. A data test in sim-items asserts that the two agree (`hands === 2` ⇔ listed here).
+ */
 export const TWO_HANDED_BASES = [
   'bastard_sword',
   'zweihander',
@@ -1071,8 +1075,9 @@ export const EXTRA_RULE_FLAGS = [
   'cannot_be_surprised',
   'ignore_darkness_stress',
   'stress_while_carried', // cursed_idol
-  // --- sim-combat addition ---
-  'extended_reach', // GDD §5.1 `trick_shift` "+reach": melee skills reach one rank further
+  // contract-2: "+reach" of `trick_shift` (GDD §5.1). While a combatant has this flag (usually from an in-fight
+  // buff), every single-target enemy skill it uses reaches one rank further than its `TargetSpec.ranks`.
+  'extended_reach',
 ] as const;
 export type ExtraRuleFlagId = (typeof EXTRA_RULE_FLAGS)[number];
 export const RULE_FLAGS = [...KEYSTONES, ...EXTRA_RULE_FLAGS] as const;

@@ -13,7 +13,14 @@ nix develop -c pnpm typecheck      # tsc --noEmit (TypeScript 7)
 nix develop -c pnpm test           # vitest (src/**/*.test.ts)
 nix develop -c pnpm build          # typecheck + vite build (multi-page: index, gallery, jukebox)
 nix develop -c pnpm smoke '/' '/gallery.html#ossuary'   # headless Chrome: screenshots/ + fail on page errors
+nix develop -c pnpm verify [--full]  # merge gate: typecheck, test, boundaries, build, smoke, e2e (--full: art + audio)
+nix develop -c pnpm e2e [scenario]   # browser scenarios (scripts/scenarios/), artifacts/e2e/
+nix develop -c pnpm art:check        # gallery lint + contact sheets, artifacts/art/
+nix develop -c pnpm audio:check      # offline render + measurements + spectrograms, artifacts/audio/
+nix develop -c pnpm check:boundaries # sim/data layer rules
 ```
+
+Verification tooling is described in `docs/TESTING.md` (ADR 0010).
 
 `pnpm smoke` needs a build first. Screenshots land in `screenshots/` (git-ignored); look at them with an image-capable
 read tool to verify visuals.
@@ -71,14 +78,16 @@ so the coordinator can reconcile merges. Never rename or delete shared types or 
 
 | Area | Owner (phase) |
 |---|---|
-| scaffold, docs, `scripts/`, `vite.config.ts`, `package.json` | coordinator |
-| `core/`, `sim/types.ts`, `data/ids.ts`, `app/`, `render/stage.ts`, `ui/theme.css` (base) | foundation (P1) |
+| scaffold, docs, `vite.config.ts`, `package.json` (dependencies) | coordinator |
+| `scripts/`, `package.json` scripts, `docs/TESTING.md`, `src/dev/harness/` | tools (P1+) |
+| `core/`, `sim/types.ts`, `sim/defaults.ts`, `data/ids.ts`, `app/`, `render/stage.ts`, `ui/theme.css` (base) | foundation (P1) |
 | `render/pixel/`, `docs/ART_DIRECTION.md`, `dev/gallery.ts` (framework) | art-toolkit (P1) |
 | `audio/`, `dev/jukebox.ts` | audio (P1) |
-| `sim/stats/`, `sim/body/`, `data/tree/`, `data/origins*` | sim-character (P2) |
-| `sim/items/`, `sim/inventory/`, `data/items/`, `data/affixes/`, `data/sets*` | sim-items (P2) |
-| `sim/combat/`, `data/enemies/`, `data/skills/`, `data/spells/` | sim-combat (P2) |
-| `sim/dungeon/`, `sim/run/`, `sim/village/`, `data/dungeons/`, `data/events/`, `data/shops/` | sim-world (P2) |
+| `sim/stats/`, `sim/body/`, `data/tree/`, `data/origins/`, `data/body/`, `docs/systems/character.md` | sim-character (P2) |
+| `sim/items/`, `sim/inventory/`, `data/items/`, `data/affixes/`, `data/sets/`, `docs/systems/items.md` | sim-items (P2) |
+| `sim/combat/`, `data/enemies/`, `data/skills/`, `data/spells/`, `docs/systems/combat.md` | sim-combat (P2) |
+| `sim/dungeon/`, `sim/run/`, `sim/village/`, `data/dungeons/`, `data/shops/`, `docs/systems/world.md` | sim-world (P2) |
+| `data/events/` | content-events (P2) |
 | `render/sprites/` | art-actors (P2) |
 | `render/env/`, `render/fx/` | art-world (P2) |
 | `render/icons/`, `ui/art/` | art-ui (P2) |
