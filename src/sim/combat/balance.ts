@@ -122,7 +122,8 @@ export function measure(hero: () => Hero, pick: (i: number, rng: ReturnType<type
 }
 
 /**
- * What a careful player does with the belt between two fights: a bandage on a light bleed or on a part below half,
+ * What a careful player does with the belt between two fights: a tourniquet on a heavy bleed and an antidote on
+ * blight when he carries them, a bandage on a light bleed or on a part below half,
  * a vial when on Death's Door, below 65% HP, with a part still below 40% or with the head or torso below 60%.
  * Same item numbers, through sim/body.
  */
@@ -146,6 +147,10 @@ export function fieldCare(hero: Hero): void {
     }
     return worst;
   };
+  // What keeps draining between rooms goes first (ruling #709): a heavy bleed is tied off, rot is purged, when
+  // the belt has the means. (A light bleed is the bandage's, below.)
+  if (hero.statuses.some((x) => x.status === 'bleed' && x.severity === 'heavy') && take('tourniquet')) hero.statuses = hero.statuses.filter((x) => x.status !== 'bleed');
+  if (hero.statuses.some((x) => x.status === 'blight') && take('antidote')) hero.statuses = hero.statuses.filter((x) => x.status !== 'blight');
   for (let i = 0; i < 4; i++) {
     const lightBleed = hero.statuses.some((x) => x.status === 'bleed' && x.severity !== 'heavy');
     if (!(lightBleed || worstPct() < 50) || !take('bandage')) break;
