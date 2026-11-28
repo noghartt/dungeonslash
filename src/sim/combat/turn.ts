@@ -10,7 +10,7 @@ import { mirrorHeroOut, refreshHero, syncHeroBody } from './create';
 import { heal, inflict, kill, stressHeroBy } from './damage';
 import { fireTriggers } from './effects';
 import { chooseIntent, refreshIntents } from './enemy-ai';
-import { defOf, effectiveLight, emit, heroOf, isHero, lightBandOf, living, makeFight, partOf, roll, trunkOf } from './fight';
+import { defOf, effectiveLight, emit, emitExpired, heroOf, isHero, lightBandOf, living, makeFight, partOf, roll, trunkOf } from './fight';
 import type { Fight } from './fight';
 import { afflictionDef, lootOf } from './peers';
 import * as P from './prose';
@@ -182,7 +182,7 @@ function expire(f: Fight, c: Combatant, statuses: readonly StatusInstance[], buf
     if (statuses.includes(s) && s.duration !== -1) {
       s.duration -= 1;
       if (s.duration <= 0) {
-        emit(f, { type: 'statusExpired', target: c.id, status: s.status, by: 'time' });
+        emitExpired(f, c, s, 'time');
         if (s.status === 'stun') c.cooldowns[STUN_IMMUNITY_KEY] = STUN_IMMUNITY_TURNS;
         continue;
       }
@@ -247,6 +247,8 @@ function burnLight(f: Fight): void {
 
 function takeTurn(f: Fight, c: Combatant): void {
   const { state } = f;
+  f.acting = c;
+  f.tempo = 0;
   emit(f, { type: 'turnStart', actor: c.id, turn: state.turn });
   for (const key of Object.keys(c.cooldowns)) {
     const left = (c.cooldowns[key] ?? 0) - 1;
@@ -281,7 +283,8 @@ function takeTurn(f: Fight, c: Combatant): void {
   if (c.alive) {
     expire(f, c, statuses, buffs);
     c.turns += 1;
-    c.gauge = 0;
+    // A turn empties the gauge, except for what a quick action of its own put back (`Fight.tempo`).
+    c.gauge = Math.max(0, Math.min(ATB_GAUGE_MAX - 1, Math.round(f.tempo)));
     if (c.turnsLeft !== undefined) {
       c.turnsLeft -= 1;
       if (c.turnsLeft <= 0) kill(f, c, { cause: 'expired' });
@@ -385,7 +388,9 @@ export function step(state: CombatState, hero: Hero, ids: IdSource): CombatEvent
     }
     outcome = outcomeNow(state);
   }
-  if (f.heroDirty && heroOf(state).alive) refreshHero(f);
+  // Also for a hero who died this turn: the wound that killed him may have lowered his max HP, and the body
+  // he leaves must not hold more HP in a part than that (the run reads it for the death screen and patch-up).
+  if (f.heroDirty) refreshHero(f);
   if (outcome) finish(f, outcome);
   else mirrorHeroOut(f);
   return f.out;

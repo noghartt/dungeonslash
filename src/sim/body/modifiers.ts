@@ -51,9 +51,12 @@ export function bodyBonuses(hero: Hero): { source: ModSource; bonus: Bonus }[] {
     let modifiers = def.bonus.modifiers ?? [];
     if ((w.type === 'fracture' || w.type === 'mangled' || w.type === 'severed') && w.part && isLimb(w.part)) {
       const fitted = w.type === 'severed' ? body.prosthetics[w.part as ProstheticSocket] : undefined;
-      if (!fitted) {
+      const fn = fitted ? Math.min(1, Math.max(0, PROSTHETIC_EFFECTS[fitted]?.function ?? 0)) : 0;
+      if (fn < 1) {
         const role = w.part === 'armL' || w.part === 'armR' ? 'arm' : 'leg';
-        modifiers = [...modifiers, ...LIMB_WOUND_EFFECTS[w.type][role]];
+        const penalty = LIMB_WOUND_EFFECTS[w.type][role];
+        // A prosthetic gives back `function` of the lost limb: the penalty is scaled by (1 − function).
+        modifiers = [...modifiers, ...(fn > 0 ? penalty.map((m) => ({ ...m, value: Math.round(m.value * (1 - fn) * 100) / 100 })) : penalty)];
       }
     }
     if (modifiers.length > 0 || def.bonus.rules || def.bonus.triggers) {

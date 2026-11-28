@@ -118,19 +118,24 @@ const WOUND_LIST: WoundDef[] = [
   },
 ];
 
-/** Part-dependent effects of limb wounds, applied per wound instance on top of `WoundDef.bonus`. */
+/**
+ * Part-dependent effects of limb wounds, applied per wound instance on top of `WoundDef.bonus`. With a prosthetic
+ * fitted on a severed limb, the severed penalty is scaled by (1 − prosthetic function): peg leg half, iron leg and
+ * clockwork arm none, hook hand half (sim/body `bodyBonuses`).
+ */
 export const LIMB_WOUND_EFFECTS: Record<'fracture' | 'mangled' | 'severed', Record<'arm' | 'leg', Modifier[]>> = {
   fracture: {
     arm: [flat('physDamage', -15), flat('accuracy', -8)],
     leg: [inc('speed', -10), flat('dodge', -8), flat('fleeChance', -15)],
   },
+  // GDD §4.1 (ruling #502): a mangled leg is −50% dodge, −25% speed (and no fleeing); a severed one −35% speed.
   mangled: {
     arm: [flat('physDamage', -10), flat('accuracy', -10)],
-    leg: [more('dodge', -50), more('speed', -50)],
+    leg: [more('dodge', -50), more('speed', -25)],
   },
   severed: {
     arm: [flat('physDamage', -10), flat('accuracy', -10)],
-    leg: [more('dodge', -50), more('speed', -50)],
+    leg: [more('dodge', -50), more('speed', -35)],
   },
 };
 
@@ -158,7 +163,7 @@ export interface ProstheticEffect {
   walks?: boolean;
   /** Eyes: the eye counts as `intact`. */
   sees?: boolean;
-  /** Replace the severed-limb penalty with these. */
+  /** Extra modifiers of the prosthetic itself (the severed penalty is scaled by 1 − function separately). */
   modifiers: Modifier[];
   description: string;
 }
@@ -170,8 +175,8 @@ const PROSTHETIC_LIST: ProstheticEffect[] = [
     sockets: ['armL', 'armR'],
     function: 0.5,
     grip: 'oneHanded',
-    modifiers: [flat('accuracy', -5), flat('resistBleed', 5)],
-    description: 'Holds one-handed items. −5 accuracy.',
+    modifiers: [flat('resistBleed', 5)],
+    description: 'Holds one-handed items. Half the lost-arm penalty remains.',
   },
   {
     id: 'clockwork_arm',
@@ -180,7 +185,7 @@ const PROSTHETIC_LIST: ProstheticEffect[] = [
     function: 1,
     grip: 'any',
     modifiers: [flat('STR', 2), inc('speed', -3)],
-    description: 'A full arm of brass and gut-string. +2 STR, 3% reduced speed.',
+    description: 'A full arm of brass and gut-string: no lost-arm penalty. +2 STR, 3% reduced speed.',
   },
   {
     id: 'peg_leg',
@@ -188,8 +193,8 @@ const PROSTHETIC_LIST: ProstheticEffect[] = [
     sockets: ['legL', 'legR'],
     function: 0.5,
     walks: true,
-    modifiers: [more('dodge', -20), more('speed', -15), flat('fleeChance', -15)],
-    description: 'You can walk and flee again, badly. 20% less dodge, 15% less speed.',
+    modifiers: [flat('fleeChance', -15)],
+    description: 'You can walk and flee again, badly: half the lost-leg penalty remains, −15 flee chance.',
   },
   {
     id: 'iron_leg',
@@ -197,8 +202,8 @@ const PROSTHETIC_LIST: ProstheticEffect[] = [
     sockets: ['legL', 'legR'],
     function: 1,
     walks: true,
-    modifiers: [more('dodge', -10), inc('speed', -5), flat('injuryResist', 5)],
-    description: 'Heavy and sure. 10% less dodge, 5% reduced speed, +5 injury resist.',
+    modifiers: [flat('injuryResist', 5)],
+    description: 'Heavy and sure: no lost-leg penalty. +5 injury resist.',
   },
   {
     id: 'glass_eye',

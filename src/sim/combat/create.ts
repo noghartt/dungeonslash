@@ -340,9 +340,20 @@ export function refreshHero(f: Fight): void {
   const c = heroOf(f.state);
   const cs = heroStats(f.hero, f.state.light, f.state.context.buffs);
   bonusSkillCache.set(f.state, cs.bonusSkills);
+  const essenceBefore = c.essence;
+  const before = c.parts.map((p) => ({ maxHp: p.maxHp, hp: p.hp, condition: p.condition }));
   applyComputed(f.state, c, f.hero, cs);
   clampHeroBody(f.hero, cs.stats.maxHp);
   syncHeroBody(f);
+  // What a recompute changes on the plates is told too: essence clamped to a lower maximum, and a part whose
+  // maximum moved while its HP did not (syncHeroBody reports the ones whose HP or condition changed).
+  if (c.essence !== essenceBefore) emit(f, { type: 'essence', target: c.id, delta: c.essence - essenceBefore, essence: c.essence });
+  c.parts.forEach((p, i) => {
+    const was = before[i];
+    if (was && p.maxHp !== was.maxHp && p.hp === was.hp && p.condition === was.condition) {
+      emit(f, { type: 'partDamaged', target: c.id, part: p.id, hp: p.hp, maxHp: p.maxHp, condition: p.condition, previous: p.condition });
+    }
+  });
 }
 
 /** Mirror what lives on the combatant back into the hero: stress is written by sim/body, the rest here. */

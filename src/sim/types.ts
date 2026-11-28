@@ -1668,7 +1668,11 @@ export type CombatEvent =
   | { type: 'statusResisted'; actor?: CombatantId; target: CombatantId; status: StatusId }
   /** A status did its per-turn work; its damage / heal comes as separate `damage` / `heal` events after it. */
   | { type: 'statusTicked'; target: CombatantId; status: StatusId; stacks: number; durationLeft: number }
-  | { type: 'statusExpired'; target: CombatantId; status: StatusId; by: 'time' | 'cleanse' | 'death' | 'replaced' }
+  /**
+   * sim-combat addition (additive): `severity` is set for `bleed`, so a view holding a light and a heavy bleed
+   * side by side knows which one ended.
+   */
+  | { type: 'statusExpired'; target: CombatantId; status: StatusId; by: 'time' | 'cleanse' | 'death' | 'replaced'; severity?: BleedSeverity }
   | { type: 'buffApplied'; target: CombatantId; name: string; turns: number; positive: boolean }
   | { type: 'buffExpired'; target: CombatantId; name: string }
   | { type: 'stress'; target: CombatantId; delta: number; stress: number; reason: StressReason }
