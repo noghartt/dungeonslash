@@ -5,7 +5,7 @@
 import { rngFrom } from '../../core/rng';
 import { clamp } from '../../core/math';
 import { BODY_PARTS, HIT_LOCATION_WEIGHT, type BodyPartId, type DamageType, type TraumaId, type WoundId } from '../../data/ids';
-import { addStress, addTrauma, addWound, applyDamageToPart, damageEye, healBody, removeTrauma, virtueChance } from '../body';
+import { addStress, addTrauma, addWound, applyDamageToPart, damageEye, healBody, heartAttack, heroVirtueChance, removeTrauma } from '../body';
 import { computeStats, grantXp } from '../stats';
 import type { ComputedStats, GameState, GenContext, Hero, PartSelector, RunEvent, StressReason } from '../types';
 import { villageCtx } from '../village/util';
@@ -38,7 +38,7 @@ export function heroStress(state: GameState, amount: number, reason: StressReaso
   const hero = heroOf(state);
   const stats = statsOf(state);
   const ctx = genCtx(state);
-  const r = addStress(hero.mind, Math.round(amount), { stressResist: stats.stats.stressResist ?? 0, virtueChance: virtueChance(stats.attributes.WIL ?? 10), reason }, ctx.rng);
+  const r = addStress(hero.mind, Math.round(amount), { stressResist: stats.stats.stressResist ?? 0, virtueChance: heroVirtueChance(stats), reason }, ctx.rng);
   if (r.delta !== 0) events.push({ type: 'stress', delta: r.delta, stress: r.stress, reason });
   if (r.resolve) {
     events.push({ type: 'resolveTest', virtueChance: r.resolve.virtueChance });
@@ -46,14 +46,11 @@ export function heroStress(state: GameState, amount: number, reason: StressReaso
     if (r.resolve.virtue) events.push({ type: 'virtue', virtue: r.resolve.virtue });
   }
   if (r.heartAttack) {
+    // sim/body: addStress already set stress to 150; the heart gives out (Death's Door, or death when already there)
     events.push({ type: 'log', text: 'Your heart seizes. The world narrows to a red pinhole.', tone: 'stress' });
-    if (hero.body.deathsDoor) return true;
-    const torso = hero.body.parts.torso.hp;
-    const res = applyDamageToPart(hero.body, 'torso', Math.max(1, torso), { maxHp: stats.stats.maxHp, damageType: 'stress', injuryResist: 100, deathblowResist: stats.stats.deathblowResist ?? 60 }, ctx);
-    events.push({ type: 'damage', part: 'torso', amount: res.dealt, damageType: 'stress', hp: hero.body.parts.torso.hp });
-    if (res.enteredDeathsDoor) events.push({ type: 'deathsDoor', entered: true });
-    addStress(hero.mind, -50, { stressResist: 0, virtueChance: 0, reason: 'relief' }, ctx.rng);
-    return res.dead;
+    const h = heartAttack(hero.body);
+    if (h.enteredDeathsDoor) events.push({ type: 'deathsDoor', entered: true });
+    return h.dead;
   }
   return false;
 }

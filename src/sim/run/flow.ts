@@ -8,7 +8,7 @@ import { LIGHT_DECAY_PER_ROOM, LIGHT_MAX, MVP_DUNGEONS, type DungeonId, type Tra
 import { findDungeon } from '../../data/dungeons';
 import { baseOf, itemValue } from '../items';
 import { carriedItems, consumeItems, countItems, loseCarried } from '../inventory';
-import { addTrauma, healBody, healWound, tickPersistentStatuses, tickWounds } from '../body';
+import { addTrauma, clearVirtue, healBody, healWound, tickPersistentStatuses, tickWounds } from '../body';
 import { emptyRunCounters, freshHunger } from '../defaults';
 import type { DeathCause, ExtractionMethod, GameState, ItemInstance, Result, RoomId, RunEvent, RunState, RunSummary } from '../types';
 import { availableMoves, generateLevel, getNode, revealAhead } from '../dungeon/level';
@@ -393,7 +393,7 @@ export function returnToVillage(state: GameState): Result {
   hero.statuses = [];
   for (const w of [...hero.body.wounds]) if (w.type === 'deathsDoorRecovery') healWound(hero.body, w.id);
   healBody(hero.body, maxHp * 2, maxHp, { rng: seedRng(hashSeed(state.seed, 'rest', state.meta.expeditions)), ids: state.ids });
-  hero.mind.virtue = null;
+  clearVirtue(hero.mind);
   state.run = null;
   state.meta.expeditions += 1;
   restockShops(state);
