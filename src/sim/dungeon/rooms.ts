@@ -99,6 +99,8 @@ export function generateRoom(state: GameState, nodeId: RoomId): RoomState {
         const chance = checkChance(heroStats(state), trapDetectCheck(run, effectiveLight(state)));
         detected = rng.int(0, 99) < chance;
       }
+      // contract-9 (#830): a trap the hero has detected stays detected — light may worsen the checks, never the knowledge
+      if (node.trapDetected) detected = true;
       detail = { type: 'trap', eventId: def.id, detected, sprung: false };
       break;
     }
