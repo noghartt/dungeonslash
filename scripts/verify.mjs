@@ -5,7 +5,7 @@
 // Usage: pnpm verify [--full] [--only a,b] [--skip a,b] [--bail]
 //   --full   also run art:check, audio:check and a short sim:fuzz (need the real gallery/jukebox/sim)
 //   --only   run just these steps          --skip  leave these out          --bail  stop at the first failure
-//   --require-sim  a sim step that exits 3 ("area not implemented", stubs) FAILS instead of being skipped
+//   --require-all  a step that exits 3 ("not implemented yet": sim stubs, placeholder gallery) FAILS instead of being skipped (alias --require-sim)
 // Steps: typecheck, test, boundaries, build, smoke, e2e, art, audio, fuzz  (smoke/e2e/art/audio are skipped if build failed)
 import { spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync } from 'node:fs';
@@ -17,7 +17,8 @@ const { values } = parseCli({
   only: { type: 'string', description: 'comma-separated steps to run' },
   skip: { type: 'string', description: 'comma-separated steps to skip' },
   bail: { type: 'boolean', description: 'stop at the first failure' },
-  'require-sim': { type: 'boolean', description: 'exit 3 of a sim step (not implemented) fails' },
+  'require-all': { type: 'boolean', description: 'a step that exits 3 (area / gallery not implemented yet) fails instead of being skipped' },
+  'require-sim': { type: 'boolean', description: 'alias of --require-all' },
 }, process.argv.slice(2), 'Usage: verify.mjs [--full] [--only a,b] [--skip a,b] [--bail]');
 
 const STEPS = [
@@ -26,8 +27,8 @@ const STEPS = [
   { name: 'boundaries', cmd: ['pnpm', 'check:boundaries'] },
   { name: 'build', cmd: ['pnpm', 'build'] },
   { name: 'smoke', cmd: ['pnpm', 'smoke', '/', '/gallery.html', '/jukebox.html'], needs: 'build' },
-  { name: 'e2e', cmd: ['pnpm', 'e2e', 'boot'], needs: 'build' },
-  { name: 'art', cmd: ['pnpm', 'art:check'], needs: 'build', full: true },
+  { name: 'e2e', cmd: ['pnpm', 'e2e', 'boot', 'shell-walk'], needs: 'build' },
+  { name: 'art', cmd: ['pnpm', 'art:check'], needs: 'build', full: true, skipCode: 3 },
   { name: 'audio', cmd: ['pnpm', 'audio:check'], needs: 'build', full: true },
   { name: 'fuzz', cmd: ['pnpm', 'sim:fuzz', '--seeds', '5'], full: true, skipCode: 3 },
 ];
@@ -55,7 +56,7 @@ for (const step of steps) {
   if (dep && !dep.ok && !dep.skipped) { results.push({ name: step.name, ok: false, skipped: true, ms: 0, note: `skipped (${step.needs} failed)` }); continue; }
   process.stdout.write(`${c.dim('...')} ${step.name} `);
   const r = await run(step);
-  if (step.skipCode !== undefined && r.code === step.skipCode && !values['require-sim']) {
+  if (step.skipCode !== undefined && r.code === step.skipCode && !(values['require-all'] || values['require-sim'])) {
     console.log(`${c.yellow('skip')} (${(r.ms / 1000).toFixed(1)} s): ${r.tail.find((l) => /not implemented/.test(l))?.trim() ?? 'area not implemented'}`);
     results.push({ name: step.name, ok: true, skipped: true, ms: r.ms });
     continue;

@@ -12,7 +12,7 @@
 //        --allow code:glob   downgrade a flag for matching assets (repeatable), e.g. --allow single-colour:ui/*
 //                            also read from scripts/art-check.config.json  {"allow":[{"code","asset","reason"}]}
 //        --strict            warnings fail the run too          --all   print every asset, not only flagged ones
-// Exit: 1 on hard failures (blank, size mismatch, missing asset, page errors, non-determinism), or warnings with --strict.
+// Exit: 3 when the page has no window.__gallery at all (gallery not landed yet); 1 on hard failures (blank, size mismatch, missing asset, page errors, non-determinism), or warnings with --strict.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -54,11 +54,18 @@ const pageUrl = (base, hash) => {
   return u.href;
 };
 
+/** The page does not define window.__gallery at all: the gallery has not landed yet (exit 3), unlike a broken one (exit 1). */
+class GalleryMissing extends Error {}
+
 /** Open the gallery for one group (fresh tab so the hash is honoured), return page + data. */
 async function openGroup(browser, base, group, sinkErrors) {
   const page = await browser.newPage();
   const sink = watchPage(page);
   await page.goto(pageUrl(base, group), { waitUntil: 'load' });
+  if (!group) {
+    await page.waitForFunction(() => window.__gallery, { timeout: 4000 }).catch(() => {});
+    if (!(await page.evaluate(() => '__gallery' in window))) { await page.close(); throw new GalleryMissing(); }
+  }
   await waitForReady(page, '__gallery', 20000);
   await page.waitForNetworkIdle?.({ idleTime: 150, timeout: 5000 }).catch(() => {});
   const items = await page.evaluate((g) => [...document.querySelectorAll('canvas[data-asset]')]
@@ -249,6 +256,10 @@ try {
     report.groups.push({ group, assets: results.length, errors: results.filter((r) => r.flags.some((f) => f.level === 'error')).length, warnings: results.filter((r) => r.flags.some((f) => f.level === 'warn') && !r.flags.some((f) => f.level === 'error')).length });
   }
 } catch (e) {
+  if (e instanceof GalleryMissing) {
+    console.log(c.yellow(`art:check: gallery not implemented: window.__gallery is not defined on ${values.page} (placeholder page?); nothing to check (exit 3)`));
+    process.exit(3);
+  }
   console.error(c.red(`art-check: ${e.message}`));
   report.fatal = e.message;
   hardFail = true;

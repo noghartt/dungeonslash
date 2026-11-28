@@ -15,7 +15,7 @@ spectrograms). Rationale and design: `docs/adr/0010-verification-tooling.md`. Ev
 | `pnpm audio:check [id…]` | every track/SFX renders, is audible, not clipping, loops cleanly | `build` |
 | `pnpm sim:fuzz [--seeds N] [--seed S]` | a bot plays whole expeditions through `src/sim/run`; every call is checked against the sim invariants; seeded and deterministic | – |
 | `pnpm sim:balance [--fights N]` | hero archetypes × encounters through `simulateFight`: win rate, fight length, damage, deaths by cause vs target bands | – |
-| `pnpm verify` | **the merge gate**: typecheck + test + boundaries + build + smoke ×3 + e2e boot | – |
+| `pnpm verify` | **the merge gate**: typecheck + test + boundaries + build + smoke ×3 + e2e boot + shell-walk | – |
 | `pnpm tools:selftest` | the tools themselves still pass good input and catch bad input | – |
 
 `build` first, always: the browser tools serve `dist/` with `vite preview`. To test a running dev server instead, pass
@@ -80,7 +80,7 @@ moment of failure — grep it for the `data-testid` you expected). Flags: `--url
 
 Rule for UI workers: **ship one scenario per feature** with your feature, add `data-testid` to every interactive
 element, keep scenarios seeded (`?seed=N`, `t.newGame({seed})`, `t.loadState(state)` to jump into a situation).
-`pnpm verify` runs only `boot`; run your own scenarios by name.
+`pnpm verify` runs `boot` and `shell-walk` (new game → village → settings → gate → dungeon, the placeholder flow while the sim is stubbed, save + reload + Continue); run your own scenarios by name. Driver helpers for the shell: `t.phase()`, `t.waitForPhase(name)`, `t.reload()`.
 
 ## `pnpm art:check [group…]`
 
@@ -173,7 +173,7 @@ reproduce (`pnpm sim:fuzz --seed S -v`; the bot is deterministic, so the seed is
 `artifacts/sim/fuzz/<seed>.json` (all actions, the state before and after the failing action, hash trace, recent
 events). Exit codes: **0** clean · **1** invariant failed · **2** setup/usage error · **3** a sim area is not implemented
 yet (the contract stubs throw): it prints `area not implemented: sim/<area>.<fn>`. `pnpm verify --full` runs
-`sim:fuzz --seeds 5` and **skips** it on exit 3; add `--require-sim` once all areas have landed so that it fails instead.
+`sim:fuzz --seeds 5` and **skips** it on exit 3; add `--require-all` once all areas have landed so that it fails instead.
 
 ## `pnpm sim:balance [--fights N]`
 
@@ -205,8 +205,8 @@ them): balance is a judgement, not a gate. Exit 3 = area not implemented, as for
 
 ## `pnpm verify`
 
-Runs typecheck, test, boundaries, build, smoke (`/`, `/gallery.html`, `/jukebox.html`) and `e2e boot`; prints one line
-per step and a final table; failing steps show their last 25 log lines. `--full` adds `art:check`, `audio:check` and a short `sim:fuzz` (skipped while the sim stubs throw; `--require-sim` makes that a failure);
+Runs typecheck, test, boundaries, build, smoke (`/`, `/gallery.html`, `/jukebox.html`) and `e2e boot shell-walk`; prints one line
+per step and a final table; failing steps show their last 25 log lines. `--full` adds `art:check`, `audio:check` and a short `sim:fuzz` (a step that exits 3 = "not implemented yet": sim stubs throw, or `/gallery.html` still has no `window.__gallery`, is *skipped*; `--require-all` turns the skip into a failure — use it once everything has landed);
 `--only a,b`, `--skip a,b`, `--bail` are available. smoke/e2e/art/audio are skipped when the build failed. This is the
 gate before every merge.
 

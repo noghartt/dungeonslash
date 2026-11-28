@@ -55,6 +55,31 @@ export class Driver {
   }
 
   async screen() { return this.page.evaluate(() => window.__ds.screen()); }
+  /** Flow phase from `__ds.phase()` (title, village, gate, map, room, battle, aftermath, death, extraction). */
+  async phase() { return this.page.evaluate(() => window.__ds.phase()); }
+
+  async waitForPhase(name, timeout = this.actionTimeout) {
+    this.log(`waitForPhase ${name}`);
+    const end = Date.now() + timeout;
+    let last;
+    while (Date.now() < end) {
+      await this.checkErrors();
+      last = await this.phase().catch(() => undefined);
+      if (last === name) return;
+      await sleep(50);
+    }
+    this.fail(`phase "${name}" not reached within ${timeout} ms (current: ${JSON.stringify(last)})`);
+  }
+
+  /** Reload the page (same URL unless `path` is given) and wait for `__ds.ready`. Storage (the save) is kept. */
+  async reload(path) {
+    this.log(`reload ${path ?? ''}`);
+    if (path) return this.goto(path);
+    await this.page.reload({ waitUntil: 'load' });
+    await waitForReady(this.page, '__ds', 15000).catch((e) => this.fail(e.message));
+    await this.checkErrors();
+  }
+
   async state() { return this.page.evaluate(() => JSON.parse(JSON.stringify(window.__ds.state()))); }
 
   async waitForScreen(name, timeout = this.actionTimeout) {

@@ -249,6 +249,10 @@ try {
     const r = await sh(['scripts/art-check.mjs', '--url', U, '--out', `${OUT}/art-nogroup`, 'nope']);
     must(r.code === 1 && r.out.includes('unknown group'), 'unknown group selection must fail');
   });
+  await check('art:check exits 3 (not 1) for a placeholder gallery without window.__gallery', async () => {
+    const r = await sh(['scripts/art-check.mjs', '--url', U, '--page', '/gallery.html?variant=placeholder', '--out', `${OUT}/art-placeholder`]);
+    must(r.code === 3 && r.out.includes('gallery not implemented'), r.out);
+  });
   await check('art:check fails on __gallery.errors (draws that threw)', async () => {
     const r = await sh(['scripts/art-check.mjs', '--url', U, '--page', '/gallery.html?variant=draw_error', '--out', `${OUT}/art-draw`]);
     must(r.code === 1 && r.out.includes('__gallery.errors: good_a/thing_0: draw threw'), r.out);
