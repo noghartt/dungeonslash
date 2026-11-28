@@ -1,10 +1,11 @@
 import { PixelBuffer } from '../../../pixel/buffer';
 import { ramp, shiftColor } from '../../../pixel/palette';
-import { outline, flash, rim } from '../../../pixel/post';
+import { outline, rim } from '../../../pixel/post';
 import { FP_FOCAL, RANK_PX_PER_UNIT, type FpSprite } from '../../types';
 import * as human from './human';
 import * as wolf from './beast';
 import { Paint } from './paint';
+import * as wounds from './wounds';
 
 export const enemyHeights = {blood_cultist:.85,executioner:1,vicar_sanguis:1,vicar_sanguis_beast:1.5} as const;
 export type EnemyId=keyof typeof enemyHeights;
@@ -24,10 +25,12 @@ function finish(buf:PixelBuffer,ox:number,oy:number,pxPerUnit:number):FpSprite{
 function paint(id:EnemyId,rank:Rank,state:EnemyState,frame:number,only?:'head'|'arm'){
   const ppu=density(id,rank),k=ppu*enemyHeights[id]/100;
   const w=Math.ceil(k*132)+8,h=Math.ceil(k*108)+8,ox=w>>1,oy=h-3;
-  const buf=new PixelBuffer(w,h),dead=state==='dead',beast=id==='vicar_sanguis_beast';
+  const dead=state==='dead',beast=id==='vicar_sanguis_beast';
+  // A prone body covers most of its puddle: allow the near lip to extend in front of the floor pivot.
+  const buf=new PixelBuffer(w,h+(dead?Math.ceil(5*k):0));
   const root=new Paint(buf,k,(x,y)=>[ox+x*k,oy+(y-100)*k]);
   const breath=Math.sin(frame*Math.PI/6)*1.35;
-  const p=root.local((x,y)=>[x+(state==='hit'?6*(1-y/100):0),y+(state==='idle'?breath*(1-y/100):0)]);
+  const p=root.local((x,y)=>[x+(state==='hit'?(frame===0?8:4)*(1-y/100):0),y+(state==='idle'?breath*(1-y/100):0)]);
   // Fallen pose is re-articulated at hip, shoulder and neck instead of scaling a standing frame.
   const torso=dead?root.local((x,y)=>[(y-53)*.78+x*.18,86+x*.69-(55-y)*.09]):p;
   const legs=dead?root.local((x,y)=>[(y-56)*.79+x*.38,86+x*.47+(y-56)*.15]):p;
@@ -35,12 +38,15 @@ function paint(id:EnemyId,rank:Rank,state:EnemyState,frame:number,only?:'head'|'
     id==='blood_cultist'?p.local((x,y)=>[1.12*x+(y-22)*.11,y+.65]):
     id==='executioner'?p.local((x,y)=>[1.08*x+(y-22)*.065,y]):p;
   const cut=state==='severed_arm',decap=state==='decapitated';
+  const shoulderX=beast?18:id==='executioner'?15:10;
   if(!only){
+    if(dead)wounds.pool(root,-5,98,beast?48:45,6.2);
+    if(cut)wounds.pool(root,shoulderX,98,beast?11:9,2.4);
     if(beast){wolf.legs(legs);wolf.body(torso);}else{human.legs(legs,id);human.body(torso,id);}
   }
   if(only!=='head')for(const s of [-1,1]){
     if(only==='arm'&&s<0)continue;
-    if(cut&&s>0){torso.cut(beast?18:id==='executioner'?15:10,beast?23:24,beast?5:3);continue;}
+    if(cut&&s>0){wounds.shoulder(torso,shoulderX,beast?23:24,beast?1.25:1);continue;}
     const arm=dead?root.local((x,y)=>[-23+(y-24)*.69+s*5,87+(Math.abs(x)-14)*.37+s*4]):
       !beast&&s<0?torso.local((x,y)=>[x-2*Math.sin(Math.max(0,Math.min(1,(y-24)/22))*Math.PI),y-Math.max(0,Math.min(1,(y-25)/16))*(id==='blood_cultist'?4:2)]):torso;
     if(beast)wolf.arm(arm,s);else human.arm(arm,id,s,!only&&!dead,decap);
@@ -48,15 +54,18 @@ function paint(id:EnemyId,rank:Rank,state:EnemyState,frame:number,only?:'head'|'
   if(only!=='arm'){
     if(decap){
       // Trim the mane/collar flush with the open neck before painting the vertebra.
-      const neck=beast?19:18;buf.data.fill(0,0,Math.floor(p.xy(0,neck)[1])*w);p.cut(0,neck,beast?7:3.6);
+      const neck=beast?19:18;buf.data.fill(0,0,Math.floor(p.xy(0,neck)[1])*w);wounds.neck(p,neck,beast?6:4.2);
     }else if(beast)wolf.head(head,state==='eye_gouged');else human.head(head,id,state==='eye_gouged');
   }
+  if(state==='eye_gouged'){
+    const vicar=id==='vicar_sanguis';wounds.socket(head,beast?-4.5:vicar?-2.7:-2.5,beast?14:vicar?12.4:10.5,beast?18:vicar?13:16,beast);
+  }
   if(only==='arm')torso.cut(beast?18:id==='executioner'?15:10,24,beast?4:2.5);
-  if(state==='hit')flash(buf,ramp('bone',7),.36);
+  if(state==='hit')wounds.strike(buf,k,frame===0);
   return finish(buf,ox,oy,ppu);
 }
 export function renderFpEnemy(id:EnemyId,{rank,state,tMs,seed=0}:EnemyOptions):FpSprite{
-  const frame=state==='idle'?((Math.floor(tMs/100)+(seed|0))%12+12)%12:0,key=`${id}:${rank}:${state}:${frame}`;
+  const frame=state==='idle'?((Math.floor(tMs/100)+(seed|0))%12+12)%12:state==='hit'?Math.floor(tMs/100)&1:0,key=`${id}:${rank}:${state}:${frame}`;
   let sprite=frames.get(key);if(!sprite){sprite=paint(id,rank,state,frame);frames.set(key,sprite);}return sprite;
 }
 export function renderFpGib(id:EnemyId,part:'head'|'arm',rank:Rank,rot:number):FpSprite{

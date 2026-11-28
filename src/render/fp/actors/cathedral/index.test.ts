@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FP_FOCAL, RANK_PX_PER_UNIT } from '../../types';
-import { isOnPalette } from '../../../pixel/palette';
+import { isOnPalette, PAL } from '../../../pixel/palette';
 import { enemyIds, enemyStates, renderFpEnemy, renderFpGib, type Rank } from './index';
 
 describe.each(enemyIds)('%s cathedral cast', id=>{
@@ -21,6 +21,12 @@ describe.each(enemyIds)('%s cathedral cast', id=>{
       expect(poses.size).toBe(6);
       expect(renderFpEnemy(id,{rank,state:'idle',tMs:1290})).toBe(idle);
     }
+  });
+  it('steps from a strong impact rim to its weaker recoil frame',()=>{
+    const hit=(tMs:number)=>renderFpEnemy(id,{rank:0,state:'hit',tMs});
+    const bright=(tMs:number)=>hit(tMs).buf.data.filter(c=>c===PAL.bone[7]).length;
+    expect(hit(99)).toBe(hit(0));expect(hit(100)).not.toBe(hit(0));expect(hit(200)).toBe(hit(0));
+    expect(bright(0)).toBeGreaterThan(bright(100));
   });
   it('supplies detached heads and hands through a whole revolution',()=>{
     for(const part of ['head','arm'] as const){
