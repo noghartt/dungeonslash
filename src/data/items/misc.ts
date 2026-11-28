@@ -1,8 +1,10 @@
 /**
  * Keys, valuables (sell for gold; `gold_coins` is the currency) and prosthetics (Surgeon) — GDD §7.5.
+ * Prosthetic EFFECTS (grip, function, modifiers) are sim-character's (src/data/body `PROSTHETIC_EFFECTS`): a fitted
+ * prosthetic is body, not an item, so `ProstheticProps.bonus` stays undefined here.
  */
 import type { ItemBaseDef } from '../../sim/types';
-import { base, flat, mods } from './build';
+import { base, flat } from './build';
 
 export const KEY_DEFS: ItemBaseDef[] = [
   base({
@@ -164,7 +166,7 @@ export const PROSTHETIC_DEFS: ItemBaseDef[] = [
     description: 'Brass gears and catgut tendons, wound each morning with a key. Its grip never tires.',
     kind: 'prosthetic',
     size: { w: 2, h: 3 },
-    prosthetic: { sockets: ['armL', 'armR'], function: 0.9, fitCost: 400, bonus: mods(flat('STR', 1)) },
+    prosthetic: { sockets: ['armL', 'armR'], function: 1, fitCost: 400 },
     tags: ['iron'],
     value: 350,
     dropWeight: 0,
@@ -175,7 +177,7 @@ export const PROSTHETIC_DEFS: ItemBaseDef[] = [
     description: 'A turned oak post with a leather socket. You will walk again. You will not run.',
     kind: 'prosthetic',
     size: { w: 1, h: 3 },
-    prosthetic: { sockets: ['legL', 'legR'], function: 0.5, fitCost: 100, bonus: mods(flat('dodge', -5)) },
+    prosthetic: { sockets: ['legL', 'legR'], function: 0.5, fitCost: 100 },
     value: 60,
     dropWeight: 0,
   }),
@@ -185,7 +187,7 @@ export const PROSTHETIC_DEFS: ItemBaseDef[] = [
     description: 'A jointed iron limb with a sprung ankle. It clanks on stone and never breaks.',
     kind: 'prosthetic',
     size: { w: 1, h: 3 },
-    prosthetic: { sockets: ['legL', 'legR'], function: 0.85, fitCost: 350, bonus: mods(flat('injuryResist', 5)) },
+    prosthetic: { sockets: ['legL', 'legR'], function: 1, fitCost: 350 },
     tags: ['iron'],
     value: 300,
     dropWeight: 0,
@@ -196,7 +198,7 @@ export const PROSTHETIC_DEFS: ItemBaseDef[] = [
     description: 'A painted glass ball. It sees nothing, but people stop staring at the hole.',
     kind: 'prosthetic',
     size: { w: 1, h: 1 },
-    prosthetic: { sockets: ['eyeL', 'eyeR'], function: 0, fitCost: 60, bonus: mods(flat('stressResist', 5)) },
+    prosthetic: { sockets: ['eyeL', 'eyeR'], function: 0, fitCost: 60 },
     value: 40,
     dropWeight: 0,
   }),
@@ -206,12 +208,7 @@ export const PROSTHETIC_DEFS: ItemBaseDef[] = [
     description: 'A living eye from something that was never human, kept in brine. It wants to be used.',
     kind: 'prosthetic',
     size: { w: 1, h: 1 },
-    prosthetic: {
-      sockets: ['eyeL', 'eyeR'],
-      function: 1,
-      fitCost: 600,
-      bonus: mods(flat('PER', 2), flat('searchPower', 10), flat('stressResist', -10)),
-    },
+    prosthetic: { sockets: ['eyeL', 'eyeR'], function: 1, fitCost: 600 },
     tags: ['void'],
     value: 500,
     minIlvl: 3,

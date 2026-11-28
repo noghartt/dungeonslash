@@ -5,6 +5,7 @@ import { getAffix } from '../../data/affixes';
 import { TAGS } from '../../data/ids';
 import type { ItemBaseId, TagId } from '../../data/ids';
 import { getItemBase, getRelic, SPELL_ITEM_INFO } from '../../data/items';
+import { getSet } from '../../data/sets';
 import type { Bonus, ItemBaseDef, ItemInstance, ItemView, Modifier, ModSource, Size } from '../types';
 import { formatModifier } from './format';
 
@@ -276,6 +277,6 @@ export function describeItem(item: ItemInstance): ItemView {
     const req = Object.entries(base.requirements).map(([k, v]) => `${k} ${v}`);
     if (req.length) lines.push(`Requires ${req.join(', ')}`);
   }
-  if (base.set) lines.push(`Set piece: ${base.set.replace(/_/g, ' ')}`);
+  if (base.set) lines.push(`Set: ${getSet(base.set).name}`);
   return { name: itemName(item), base, rarity: item.rarity, size: itemSize(item), tags: itemTags(item), lines, value: itemValue(item) };
 }

@@ -21,7 +21,8 @@ import type {
   PlacementCheck,
   Result,
 } from '../types';
-import { autoPlaceTx, checkGrid, placementOf, rotateInGrid, stackRoom } from './grid';
+import { autoPlaceTx, checkGrid, placementOf, rotateInGrid, splitOff, stackCap, stackRoom } from './grid';
+import type { MintId } from './grid';
 import { canEquip, isTwoHanded, stowTx } from './hero';
 import { Tx } from './tx';
 
@@ -162,6 +163,20 @@ const isSpellItem = (item: ItemInstance): boolean => {
   return kind === 'scroll' || kind === 'tome';
 };
 
+/** New instance ids from `GameState.ids`, undone with the transaction. */
+function minter(state: GameState, tx: Tx): MintId {
+  return () => {
+    const before = state.ids.next;
+    const id = nextId(state.ids, 'i');
+    const after = state.ids.next;
+    state.ids.next = before;
+    tx.set(state.ids, 'next', after);
+    return id;
+  };
+}
+
+const POUCH_LOCKED = 'the secure pouch stays in its slot';
+
 /** Remove an item from where it is. */
 function detach(state: GameState, hero: Hero, found: Located, tx: Tx): void {
   const loc = found.location;
@@ -197,11 +212,11 @@ function relocate(state: GameState, hero: Hero, item: ItemInstance, preferred: I
       return ok(undefined);
     }
   }
-  if (stowTx(hero, item, tx).ok) return ok(undefined);
+  if (stowTx(hero, item, tx, minter(state, tx)).ok) return ok(undefined);
   if (!state.run) {
-    if (autoPlaceTx(state.village.stash, item, tx).ok) return ok(undefined);
+    if (autoPlaceTx(state.village.stash, item, tx, minter(state, tx)).ok) return ok(undefined);
   } else if (state.run.room?.loot) {
-    if (autoPlaceTx(state.run.room.loot, item, tx).ok) return ok(undefined);
+    if (autoPlaceTx(state.run.room.loot, item, tx, minter(state, tx)).ok) return ok(undefined);
   }
   return no('no_space');
 }
@@ -215,14 +230,6 @@ interface MoveOutcome {
 
 type MoveResult = { ok: true; value: MoveOutcome } | { ok: false; reason: FailReason; message?: string; check?: PlacementCheck };
 
-function cloneForSplit(item: ItemInstance, id: InstanceId, stack: number): ItemInstance {
-  const copy = JSON.parse(JSON.stringify(item)) as ItemInstance;
-  copy.id = id;
-  copy.stack = stack;
-  delete copy.contents;
-  return copy;
-}
-
 function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count: number | undefined, tx: Tx): MoveResult {
   const hero = state.hero;
   if (!hero) return no('invalid');
@@ -233,12 +240,12 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
   if (!accSrc.ok) return accSrc;
   const accDst = canAccess(state, dest);
   if (!accDst.ok) return accDst;
-  if (state.run && (isPouch(src.location) || isPouch(dest))) return no('not_in_village', 'the secure pouch is changed in the village');
+  if (isPouch(src.location) || isPouch(dest)) return no('slot_blocked', POUCH_LOCKED);
 
   const item = src.item;
-  const units = count ?? item.stack;
+  let units = count ?? item.stack;
   if (!Number.isInteger(units) || units < 1 || units > item.stack) return no('invalid');
-  const partial = units < item.stack;
+  let partial = units < item.stack;
   const srcRoot = rootOfLocation(state, src.location);
   const dstRoot = rootOfLocation(state, dest);
   const markFound = (it: ItemInstance): void => {
@@ -249,6 +256,12 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
     const grid = findGrid(state, target.gridId);
     if (!grid) return no('not_found');
     const rotated = grid.mode === 'slots' ? false : (target.rotated ?? item.rotated);
+    // A stack larger than this grid allows (out of a coin purse) moves at most what fits.
+    const cap = stackCap(grid, item);
+    if (units > cap) {
+      units = cap;
+      partial = true;
+    }
 
     if (partial) {
       const phantom: ItemInstance = { ...item, id: '\u0000split', stack: units };
@@ -257,18 +270,14 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
         if (check.mergeInto === item.id) return { ok: false, reason: 'invalid', check };
         const into = placementOf(grid, check.mergeInto)?.item;
         if (!into) return no('not_found');
-        const moved = Math.min(units, stackRoom(into));
+        const moved = Math.min(units, stackRoom(into, grid));
         tx.set(into, 'stack', into.stack + moved);
         tx.set(item, 'stack', item.stack - moved);
         return ok({ merged: true, newItemId: into.id, check });
       }
       if (!check.ok) return { ok: false, reason: check.reason ?? 'invalid', check };
-      const before = state.ids.next;
-      const id = nextId(state.ids, 'i');
-      const after = state.ids.next;
-      state.ids.next = before;
-      tx.set(state.ids, 'next', after);
-      const piece = cloneForSplit(item, id, units);
+      const id = minter(state, tx)();
+      const piece = splitOff(item, id, units);
       piece.rotated = rotated;
       tx.set(item, 'stack', item.stack - units);
       tx.add(grid, { x: target.x, y: target.y, item: piece });
@@ -280,7 +289,7 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
     if (check.ok && check.mergeInto) {
       const into = placementOf(grid, check.mergeInto)?.item;
       if (!into) return no('not_found');
-      const moved = Math.min(item.stack, stackRoom(into));
+      const moved = Math.min(item.stack, stackRoom(into, grid));
       tx.set(into, 'stack', into.stack + moved);
       if (moved === item.stack) detach(state, hero, src, tx);
       else tx.set(item, 'stack', item.stack - moved);
@@ -405,7 +414,8 @@ export function canPlace(state: GameState, itemId: InstanceId, target: ItemTarge
  * Move an item (or `count` units of a stack) to a target: grid cell (with rotation; dropping onto a stack of the
  * same base merges, onto an occupied slot swaps), equipment slot (the occupant goes where the item came from,
  * else is stowed; a two-hander pushes the off-hand item out) or prepared scroll slot (village / Rest room only).
- * The secure pouch slot only changes in the village. Moving units out of the loot pile marks them found this run.
+ * The secure pouch never moves (`slot_blocked`). A stack larger than the target grid allows (coin purse →
+ * elsewhere) moves only what fits. Moving units out of the loot pile marks them found this run.
  */
 export function moveItem(state: GameState, itemId: InstanceId, target: ItemTarget, count?: number): Result<{ swapped?: InstanceId; merged: boolean }> {
   return run((tx) => {
@@ -448,11 +458,11 @@ export function unequip(state: GameState, slot: EquipSlot, target?: ItemTarget):
   }
   const acc = canAccess(state, { kind: 'equip', slot });
   if (!acc.ok) return acc;
-  if (state.run && slot === 'pouch') return no('not_in_village');
+  if (slot === 'pouch') return no('slot_blocked', POUCH_LOCKED);
   return run((tx) => {
     tx.set(hero.inventory.equipment, slot, null);
-    if (stowTx(hero, item, tx).ok) return ok(undefined);
-    if (!state.run && autoPlaceTx(state.village.stash, item, tx).ok) return ok(undefined);
+    if (stowTx(hero, item, tx, minter(state, tx)).ok) return ok(undefined);
+    if (!state.run && autoPlaceTx(state.village.stash, item, tx, minter(state, tx)).ok) return ok(undefined);
     return no('no_space');
   });
 }
@@ -488,14 +498,14 @@ export function quickMove(state: GameState, itemId: InstanceId): Result<ItemLoca
   const acc = canAccess(state, found.location);
   if (!acc.ok) return acc;
   const root = rootOfLocation(state, found.location);
-  if (state.run && isPouch(found.location)) return no('not_in_village');
+  if (isPouch(found.location)) return no('slot_blocked', POUCH_LOCKED);
   if (root === 'loot' || root === 'stash') {
     const accHero = canAccess(state, 'pockets');
     if (!accHero.ok) return accHero;
     return run((tx) => {
       detach(state, hero, found, tx);
       if (state.run && root === 'loot' && !found.item.foundThisRun) tx.set(found.item, 'foundThisRun', true);
-      return stowTx(hero, found.item, tx);
+      return stowTx(hero, found.item, tx, minter(state, tx));
     });
   }
   const dest: GridId | null = state.run ? (state.run.room?.loot ? 'loot' : null) : 'stash';
@@ -506,7 +516,7 @@ export function quickMove(state: GameState, itemId: InstanceId): Result<ItemLoca
   if (!grid) return no('not_found');
   return run((tx) => {
     detach(state, hero, found, tx);
-    const placed = autoPlaceTx(grid, found.item, tx);
+    const placed = autoPlaceTx(grid, found.item, tx, minter(state, tx));
     if (!placed.ok) return placed;
     return ok<ItemLocation>({ kind: 'grid', gridId: dest, x: placed.value.x, y: placed.value.y });
   });
@@ -520,7 +530,7 @@ export function discard(state: GameState, itemId: InstanceId): Result {
   if (!found) return no('not_found');
   const acc = canAccess(state, found.location);
   if (!acc.ok) return acc;
-  if (state.run && isPouch(found.location)) return no('not_in_village');
+  if (isPouch(found.location)) return no('slot_blocked', POUCH_LOCKED);
   detach(state, hero, found, new Tx());
   return ok(undefined);
 }
@@ -541,8 +551,8 @@ export function unprepareScroll(state: GameState, index: number): Result {
   if (!acc.ok) return acc;
   return run((tx) => {
     tx.set(hero.inventory.scrolls, index, null);
-    if (stowTx(hero, item, tx).ok) return ok(undefined);
-    if (!state.run && autoPlaceTx(state.village.stash, item, tx).ok) return ok(undefined);
+    if (stowTx(hero, item, tx, minter(state, tx)).ok) return ok(undefined);
+    if (!state.run && autoPlaceTx(state.village.stash, item, tx, minter(state, tx)).ok) return ok(undefined);
     return no('no_space');
   });
 }

@@ -301,7 +301,7 @@ export const CONTAINER_DEFS: ItemBaseDef[] = [
     description: 'A drawstring bag of greasy leather. It holds far more coin than it has any right to.',
     kind: 'container',
     size: { w: 1, h: 1 },
-    container: { w: 5, h: 2, mode: 'slots', filter: { baseIds: ['gold_coins', 'ancient_coin'] } },
+    container: { w: 2, h: 1, mode: 'slots', filter: { baseIds: ['gold_coins', 'ancient_coin'] }, stackLimit: 1000 },
     value: 30,
     dropWeight: 5,
   }),

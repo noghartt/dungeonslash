@@ -9,7 +9,8 @@ import { usableHands } from '../body';
 import { baseOf } from '../items/query';
 import { computeStats } from '../stats';
 import type { Attributes, Grid, Hero, ItemInstance, ItemLocation, Result } from '../types';
-import { acceptsItem, filterTargets, findSpace, mergeIntoGridTx, mergeTargets, placeTx, stackRoom } from './grid';
+import { acceptsItem, filterTargets, mergeTargets, spreadTx, stackRoom } from './grid';
+import type { MintId } from './grid';
 import { Tx } from './tx';
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -130,13 +131,16 @@ export function isTwoHanded(item: ItemInstance | null | undefined): boolean {
 /**
  * Can the item go into this equipment slot? Slot type (`wrong_slot`), usable hands (`hand_unusable`: mainHand
  * needs the right arm, offHand the left, two-handers both), the off hand blocked by a two-hander in the main hand
- * (`two_handed`), attribute requirements (`requirements`). The current occupant of `slot` is ignored (equipping
+ * (`two_handed`), attribute requirements (`requirements`), the secure pouch (`slot_blocked` once a pouch is in the
+ * slot: contract-2, the pouch is equipped for good). The current occupant of any other slot is ignored (equipping
  * swaps it out), and a two-hander may go into the main hand while the off hand is occupied (`equip` / `moveItem`
  * stow the off-hand item).
  */
 export function canEquip(hero: Hero, item: ItemInstance, slot: EquipSlot): Result {
   const base = baseOf(item);
   if (!base.slots?.includes(slot)) return { ok: false, reason: 'wrong_slot' };
+  const pouch = hero.inventory.equipment.pouch;
+  if (slot === 'pouch' && pouch && pouch.id !== item.id) return { ok: false, reason: 'slot_blocked' };
   if (slot === 'mainHand' || slot === 'offHand') {
     const hands = heroHands(hero);
     if (slot === 'mainHand' && (!hands.mainHand || (isTwoHanded(item) && !hands.twoHanded))) return { ok: false, reason: 'hand_unusable' };
@@ -187,25 +191,10 @@ export function stowTargets(hero: Hero, item: ItemInstance): Grid[] {
 }
 
 /** stow within a transaction (may leave partial merges on failure: the caller rolls back). */
-export function stowTx(hero: Hero, item: ItemInstance, tx: Tx): Result<ItemLocation> {
-  const targets = stowTargets(hero, item);
-  let last: ItemLocation | null = null;
-  // 1. top up existing stacks everywhere, in order
-  for (const grid of targets) {
-    if (item.stack <= 0) break;
-    if (!mergeTargets(grid, item).length) continue;
-    const at = mergeIntoGridTx(grid, item, tx);
-    if (at) last = { kind: 'grid', gridId: grid.id, ...at };
-  }
-  if (item.stack <= 0 && last) return ok(last);
-  // 2. the rest goes to the first grid with space
-  for (const grid of targets) {
-    const spot = findSpace(grid, item);
-    if (!spot) continue;
-    const placed = placeTx(grid, item, spot.x, spot.y, spot.rotated, tx);
-    if (placed.ok) return ok({ kind: 'grid', gridId: grid.id, x: spot.x, y: spot.y });
-  }
-  return { ok: false, reason: 'no_space' };
+export function stowTx(hero: Hero, item: ItemInstance, tx: Tx, mint?: MintId): Result<ItemLocation> {
+  const res = spreadTx(stowTargets(hero, item), item, tx, mint);
+  if (!res.ok) return res;
+  return ok({ kind: 'grid', gridId: res.value.grid.id, x: res.value.x, y: res.value.y });
 }
 
 /**
@@ -223,7 +212,7 @@ export function stow(hero: Hero, item: ItemInstance): Result<ItemLocation> {
 /** Room for more units of a base in existing stacks of the hero's grids (for UI hints). */
 export function stackRoomFor(hero: Hero, item: ItemInstance): number {
   let room = 0;
-  for (const grid of stowTargets(hero, item)) for (const t of mergeTargets(grid, item)) room += stackRoom(t);
+  for (const grid of stowTargets(hero, item)) for (const t of mergeTargets(grid, item)) room += stackRoom(t, grid);
   return room;
 }
 

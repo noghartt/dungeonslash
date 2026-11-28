@@ -50,7 +50,7 @@ function stacksOf(baseId: ItemBaseId, count: number, ctx: GenContext, ilvl: numb
 
 /**
  * Roll a loot table: `rolls` entries (+1 in dark / pitch black) chosen by weight among those with
- * `minDepth ≤ depth`; kind entries pick a base by drop weight among bases with `minIlvl ≤ depth`; item level =
+ * `minDepth ≤ depth` (and, for base entries, the base's `minIlvl ≤ depth`); kind entries pick a base by drop weight among bases with `minIlvl ≤ depth`; item level =
  * depth; magic find = `magicFind` + darkness bonus (LIGHT_LOOT). Gold: `gold` range × (1 + 0.25 × (depth − 1)) ×
  * (1 + goldFind / 100) as `gold_coins` stacks. Advances `ctx.rng` and `ctx.ids`.
  */
@@ -64,7 +64,7 @@ export function rollLoot(
   const depth = Math.max(1, Math.floor(opts.depth));
   const band = bandOfLight(opts.light);
   const magicFind = opts.magicFind + LIGHT_LOOT[band].magicFind;
-  const entries = def.entries.filter((e) => (e.minDepth ?? 1) <= depth);
+  const entries = def.entries.filter((e) => (e.minDepth ?? 1) <= depth && (!e.baseId || (getItemBase(e.baseId).minIlvl ?? 1) <= depth));
   const out: ItemInstance[] = [];
   const rolls = rng.int(def.rolls[0], def.rolls[1]) + (def.rolls[1] > 0 ? LIGHT_LOOT[band].extraRolls : 0);
   for (let i = 0; i < rolls && entries.length; i++) {

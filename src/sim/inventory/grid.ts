@@ -2,8 +2,9 @@
  * Grid level (ADR 0005): placement rules on one grid — bounds, overlap, filter, container nesting, stash-only,
  * stack merges and slot swaps. Queries are pure; actions mutate the grid and leave it untouched on failure.
  */
+import { getItemBase } from '../../data/items';
 import { emptyGrid } from '../defaults';
-import { baseOf, canStack, isContainer, itemSize, outerArea } from '../items/query';
+import { baseOf, isContainer, itemSize, outerArea } from '../items/query';
 import type { FailReason, Grid, GridId, GridMode, InstanceId, ItemFilter, ItemInstance, Placement, PlacementCheck, Result } from '../types';
 import { Tx } from './tx';
 
@@ -52,9 +53,25 @@ export function occupancy(grid: Grid): (InstanceId | null)[][] {
   return rows;
 }
 
-/** Free units a stack can still take. */
-export function stackRoom(item: ItemInstance): number {
-  return Math.max(0, baseOf(item).maxStack - item.stack);
+/**
+ * Largest stack of this item allowed in this grid: the base's `maxStack`, or the owning container's
+ * `stackLimit` when that is larger (contract-2: `coin_purse`, "coins only, huge stack").
+ */
+export function stackCap(grid: Grid | null, item: ItemInstance): number {
+  const max = baseOf(item).maxStack;
+  if (max <= 1 || !grid?.owner) return max;
+  const limit = getItemBase(grid.owner.baseId).container?.stackLimit;
+  return limit !== undefined && limit > max ? limit : max;
+}
+
+/** Free units a stack can still take (in `grid`, which may raise the cap; null = the base's `maxStack`). */
+export function stackRoom(item: ItemInstance, grid: Grid | null = null): number {
+  return Math.max(0, stackCap(grid, item) - item.stack);
+}
+
+/** Two different instances of the same stackable base (they could merge given room). */
+export function sameStackable(a: ItemInstance, b: ItemInstance): boolean {
+  return a.id !== b.id && a.baseId === b.baseId && baseOf(a).maxStack > 1;
 }
 
 function covers(grid: Grid, p: Placement, x: number, y: number): boolean {
@@ -70,7 +87,7 @@ function fail(reason: FailReason, cells: { x: number; y: number }[], extra: Part
 /**
  * Placement check with a set of item ids to ignore (items that are about to leave). The public
  * `canPlaceInGrid` ignores the item itself. Order: merge onto a stack at (x, y), bounds, filter, nesting,
- * stash-only, overlap / slot swap.
+ * stash-only, stack cap (`stack_full`: the stack is larger than this grid allows), overlap / slot swap.
  */
 export function checkGrid(grid: Grid, item: ItemInstance, x: number, y: number, rotated: boolean, ignore: ReadonlySet<InstanceId>): PlacementCheck {
   const slots = grid.mode === 'slots';
@@ -92,7 +109,7 @@ export function checkGrid(grid: Grid, item: ItemInstance, x: number, y: number, 
 
   // Dropping onto a stack of the same base merges into it (whatever the footprint).
   const at = grid.items.find((p) => !ignore.has(p.item.id) && covers(grid, p, x, y));
-  if (at && at.item.id !== item.id && canStack(at.item, item) && stackRoom(at.item) > 0) {
+  if (at && sameStackable(at.item, item) && stackRoom(at.item, grid) > 0) {
     return { ok: true, cells: placementCells(grid, at), mergeInto: at.item.id };
   }
 
@@ -103,6 +120,7 @@ export function checkGrid(grid: Grid, item: ItemInstance, x: number, y: number, 
     if (isContainer(item) && outerArea(item.baseId) >= outerArea(grid.owner.baseId)) return fail('container_rule', cells);
   }
   if (base.container?.stashOnly && grid.id !== 'stash') return fail('stash_only', cells);
+  if (item.stack > stackCap(grid, item)) return fail('stack_full', cells);
 
   const hits = grid.items.filter((p) => !ignore.has(p.item.id) && p.item.id !== item.id && cells.some((c) => covers(grid, p, c.x, c.y)));
   if (hits.length === 0) return { ok: true, cells };
@@ -139,7 +157,7 @@ export function placeTx(grid: Grid, item: ItemInstance, x: number, y: number, ro
   if (check.mergeInto) {
     const target = grid.items.find((p) => p.item.id === check.mergeInto)?.item;
     if (!target) return { ok: false, reason: 'not_found' };
-    const moved = Math.min(item.stack, stackRoom(target));
+    const moved = Math.min(item.stack, stackRoom(target, grid));
     tx.set(target, 'stack', target.stack + moved);
     tx.set(item, 'stack', item.stack - moved);
     if (item.stack === 0 && own) tx.remove(grid, item.id);
@@ -164,7 +182,7 @@ export function findSpace(grid: Grid, item: ItemInstance): { x: number; y: numbe
       for (let x = 0; x < grid.w; x++) {
         const check = checkGrid(grid, item, x, y, rotated, ignore);
         if (check.ok && !check.mergeInto) return { x, y, rotated };
-        if (check.reason === 'filter' || check.reason === 'container_rule' || check.reason === 'stash_only') return null;
+        if (check.reason === 'filter' || check.reason === 'container_rule' || check.reason === 'stash_only' || check.reason === 'stack_full') return null;
       }
     }
   }
@@ -173,8 +191,8 @@ export function findSpace(grid: Grid, item: ItemInstance): { x: number; y: numbe
 
 /** Stacks in this grid (direct children) that the item could merge into, in placement order. */
 export function mergeTargets(grid: Grid, item: ItemInstance): ItemInstance[] {
-  if (baseOf(item).maxStack <= 1) return [];
-  return grid.items.map((p) => p.item).filter((o) => o.id !== item.id && canStack(o, item) && stackRoom(o) > 0);
+  if (baseOf(item).maxStack <= 1 || !acceptsItem(grid.filter, item)) return [];
+  return grid.items.map((p) => p.item).filter((o) => sameStackable(o, item) && stackRoom(o, grid) > 0);
 }
 
 /** Merge as many units as possible into existing stacks of the grid; returns the last stack touched. */
@@ -182,7 +200,7 @@ export function mergeIntoGridTx(grid: Grid, item: ItemInstance, tx: Tx): { x: nu
   let last: { x: number; y: number } | null = null;
   for (const target of mergeTargets(grid, item)) {
     if (item.stack <= 0) break;
-    const moved = Math.min(item.stack, stackRoom(target));
+    const moved = Math.min(item.stack, stackRoom(target, grid));
     if (moved <= 0) continue;
     tx.set(target, 'stack', target.stack + moved);
     tx.set(item, 'stack', item.stack - moved);
@@ -192,15 +210,64 @@ export function mergeIntoGridTx(grid: Grid, item: ItemInstance, tx: Tx): { x: nu
   return last;
 }
 
+/** Makes a new instance id (state level passes one backed by `GameState.ids`). */
+export type MintId = () => InstanceId;
+
+/** A copy of a stack with a new id and `stack` units (no contents: stackables are never containers). */
+export function splitOff(item: ItemInstance, id: InstanceId, stack: number): ItemInstance {
+  const copy = JSON.parse(JSON.stringify(item)) as ItemInstance;
+  copy.id = id;
+  copy.stack = stack;
+  delete copy.contents;
+  return copy;
+}
+
+/**
+ * Put an item into the first of `grids` that takes it, within a transaction (may leave partial changes on
+ * failure: the caller rolls back): 1. top up existing stacks in every grid, in order; 2. place the rest in the
+ * first free spot, in order. A stack larger than a grid's cap is split into cap-sized pieces when `mint` is given
+ * (else that grid is skipped). A full merge leaves `item.stack` at 0. Returns where the last units went.
+ */
+export function spreadTx(grids: readonly Grid[], item: ItemInstance, tx: Tx, mint?: MintId): Result<{ grid: Grid; x: number; y: number; merged: boolean }> {
+  let last: { grid: Grid; x: number; y: number } | null = null;
+  let merged = false;
+  for (const grid of grids) {
+    if (item.stack <= 0) break;
+    const at = mergeIntoGridTx(grid, item, tx);
+    if (at) {
+      last = { grid, ...at };
+      merged = true;
+    }
+  }
+  while (item.stack > 0) {
+    let placed = false;
+    for (const grid of grids) {
+      const cap = stackCap(grid, item);
+      const units = Math.min(item.stack, cap);
+      if (units < item.stack && !mint) continue;
+      const probe = units < item.stack ? { ...item, stack: units } : item;
+      const spot = findSpace(grid, probe);
+      if (!spot) continue;
+      const piece = units < item.stack && mint ? splitOff(item, mint(), units) : item;
+      if (piece !== item) tx.set(item, 'stack', item.stack - units);
+      const res = placeTx(grid, piece, spot.x, spot.y, spot.rotated, tx);
+      if (!res.ok) continue;
+      last = { grid, x: spot.x, y: spot.y };
+      placed = true;
+      if (piece === item) return { ok: true, value: { ...last, merged } };
+      break;
+    }
+    if (!placed) return { ok: false, reason: 'no_space' };
+  }
+  if (!last) return { ok: false, reason: 'no_space' };
+  return { ok: true, value: { ...last, merged } };
+}
+
 /** autoPlace within a transaction (may leave partial merges on failure: the caller rolls back). */
-export function autoPlaceTx(grid: Grid, item: ItemInstance, tx: Tx): Result<{ x: number; y: number; merged: boolean }> {
-  const last = mergeIntoGridTx(grid, item, tx);
-  if (item.stack <= 0 && last) return { ok: true, value: { ...last, merged: true } };
-  const spot = findSpace(grid, item);
-  if (!spot) return { ok: false, reason: 'no_space' };
-  const placed = placeTx(grid, item, spot.x, spot.y, spot.rotated, tx);
-  if (!placed.ok) return placed;
-  return { ok: true, value: { x: spot.x, y: spot.y, merged: last !== null } };
+export function autoPlaceTx(grid: Grid, item: ItemInstance, tx: Tx, mint?: MintId): Result<{ x: number; y: number; merged: boolean }> {
+  const res = spreadTx([grid], item, tx, mint);
+  if (!res.ok) return res;
+  return { ok: true, value: { x: res.value.x, y: res.value.y, merged: res.value.merged } };
 }
 
 // --- public grid actions -----------------------------------------------------------------------------------------
@@ -227,7 +294,9 @@ export function removeFromGrid(grid: Grid, itemId: InstanceId): ItemInstance | n
 
 /**
  * Merge into existing stacks first, then place the rest in the first free spot. `no_space` leaves the grid and
- * the item as they were. A full merge leaves `item.stack` at 0 and returns the position of the last stack.
+ * the item as they were (also when the stack is larger than the grid allows and merging cannot absorb the excess:
+ * splitting needs new ids, see `moveItem` / `quickMove`). A full merge leaves `item.stack` at 0 and returns the
+ * position of the last stack.
  */
 export function autoPlace(grid: Grid, item: ItemInstance): Result<{ x: number; y: number; merged: boolean }> {
   const tx = new Tx();
