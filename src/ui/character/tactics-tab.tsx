@@ -6,17 +6,18 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { isNotImplemented } from '../../core/errors';
 import { nextId, uiId } from '../../core/ids';
-import { game } from '../../app/game';
-import { hero as heroSignal } from '../../app/store';
+import { appEvents, game } from '../../app/game';
+import { hero as heroSignal, state as stateSignal } from '../../app/store';
 import { uiSound } from '../../app/ui-sound';
 import { BASIC_SKILLS, WEAPON_TYPE_SKILLS } from '../../data/ids';
 import type { ItemBaseId } from '../../data/ids';
 import { getOrigin } from '../../data/origins';
 import { availableSkills, setTactics, validateTactics } from '../../sim/combat';
 import { heroGrids } from '../../sim/inventory';
+import { commandCombat } from '../../sim/run';
 import { baseOf } from '../../sim/items';
 import { computeStats } from '../../sim/stats';
-import type { Hero, TacticAction, TacticCondition, TacticProblem, TacticRule } from '../../sim/types';
+import type { CombatEvent, GameState, Hero, Result, TacticAction, TacticCondition, TacticProblem, TacticRule } from '../../sim/types';
 import { Button } from '../base';
 import {
   ACTION_KINDS,
@@ -39,6 +40,14 @@ import {
 import type { ActionChoices, ConditionField } from './tactics-model';
 
 const DRAFT = 'draft-';
+/** Shown while sim/combat (or sim/run for in-fight changes) is a stub; scenarios match it exactly. */
+export const SAVE_UNAVAILABLE = 'Saving needs the combat rules (sim/combat), which are not in place yet.';
+
+/** A fight is running in the current room (its tactics live in the combat state too). */
+function fightInProgress(s: GameState): boolean {
+  const room = s.run?.room;
+  return !!room && room.phase === 'combat' && !!room.combat && room.combat.outcome === null;
+}
 
 /** Skills, prepared spells and belt items the pickers offer. Skills come from sim/combat when it is in place. */
 export function actionChoices(h: Hero): ActionChoices & { skillsVerified: boolean } {
@@ -65,7 +74,8 @@ export function actionChoices(h: Hero): ActionChoices & { skillsVerified: boolea
   }
   const items: ItemBaseId[] = [];
   for (const p of heroGrids(h).belt?.items ?? []) {
-    if (baseOf(p.item).consumable && !items.includes(p.item.baseId)) items.push(p.item.baseId);
+    // only what can be used in a fight (no Lethe Water or Return Bell)
+    if (baseOf(p.item).consumable?.usableIn.includes('combat') && !items.includes(p.item.baseId)) items.push(p.item.baseId);
   }
   return { skills, spells, items, skillsVerified };
 }
@@ -111,21 +121,37 @@ export function TacticsTab() {
   };
 
   const save = (): void => {
+    const done = (): void => {
+      uiSound('equip');
+      const now = heroSignal.peek()?.tactics ?? [];
+      setDraft(clone(now));
+      setBaseKey(JSON.stringify(now));
+    };
+    // draft rules get their save ids inside the same transaction as the change, so a refusal costs nothing
+    const withIds = (s: GameState): TacticRule[] => draft.map((r) => (r.id.startsWith(DRAFT) ? { ...r, id: nextId(s.ids, 't') } : r));
     try {
-      const res = game.act((s) => {
-        if (!s.hero) return { ok: false as const, reason: 'invalid' as const };
-        const rules = draft.map((r) => (r.id.startsWith(DRAFT) ? { ...r, id: nextId(s.ids, 't') } : r));
-        return setTactics(s.hero, rules);
-      }, 'setTactics');
+      if (fightInProgress(stateSignal.peek())) {
+        // in a fight the engine's copy must change too: the setTactics command replaces both (sim/combat)
+        const res = game.act((s): Result<CombatEvent[]> & { events?: CombatEvent[] } => {
+          const events = commandCombat(s, { kind: 'setTactics', tactics: withIds(s) });
+          const rejected = events.find((e) => e.type === 'commandRejected');
+          return rejected && rejected.type === 'commandRejected' ? { ok: false, reason: rejected.reason, events } : { ok: true, value: events };
+        }, 'commandCombat');
+        const events = res.ok ? res.value : (res.events ?? []);
+        if (events.length) appEvents.emit('combat', events);
+        if (res.ok) {
+          done();
+          setMessage({ text: 'Tactics sworn: they take hold from your next turn.', ok: true });
+        } else setMessage({ text: `The fight refuses the change: ${res.reason.replace(/_/g, ' ')}.`, ok: false });
+        return;
+      }
+      const res = game.act((s) => (s.hero ? setTactics(s.hero, withIds(s)) : { ok: false as const, reason: 'invalid' as const }), 'setTactics');
       if (res.ok) {
-        uiSound('equip');
-        const now = heroSignal.peek()?.tactics ?? [];
-        setDraft(clone(now));
-        setBaseKey(JSON.stringify(now));
+        done();
         setMessage({ text: 'Tactics sworn.', ok: true });
       } else setMessage({ text: res.message ?? 'These tactics cannot work: fix the errors first.', ok: false });
     } catch (error) {
-      setMessage({ text: isNotImplemented(error) ? 'Saving needs the combat rules (sim/combat), which are not in place yet.' : 'Something went wrong.', ok: false });
+      setMessage({ text: isNotImplemented(error) ? SAVE_UNAVAILABLE : 'Something went wrong.', ok: false });
     }
   };
 
@@ -158,7 +184,7 @@ export function TacticsTab() {
   };
 
   return (
-    <div class="ds-tactics" data-testid="character-tactics">
+    <div class="ds-tactics" data-testid="character-tactics" data-validation={problems === null ? 'unavailable' : 'available'}>
       <div class="ds-tactics__head">
         <span class="ds-dim">Read top to bottom; the first rule whose conditions hold and whose action is possible is taken. Otherwise the best weapon skill.</span>
         <span class="ds-grow" />

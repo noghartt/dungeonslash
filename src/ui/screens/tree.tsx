@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isNotImplemented } from '../../core/errors';
-import { back, game, navigate } from '../../app/game';
+import { appEvents, back, game, navigate } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
 import { hero as heroSignal, run as runSignal } from '../../app/store';
 import { uiSound } from '../../app/ui-sound';
@@ -187,6 +187,7 @@ export function TreeScreen({ params }: ScreenProps) {
     try {
       const res = game.act((s) => useItem(s, c.itemId, { nodeId: c.target }), 'useItem');
       if (res.ok) {
+        if (res.value.length) appEvents.emit('run', res.value);
         uiSound('drop');
         say(`${findTreeNode(c.target)?.name ?? c.target} is forgotten.`, true);
       } else fail(res);

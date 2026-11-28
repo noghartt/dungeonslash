@@ -77,18 +77,30 @@ export async function run(t) {
   t.step('save');
   await t.click('tactics-add');
   await select(t, 'tactics-rule-3-action-kind', 'flee');
+  // probe sim/combat independently of the save: the editor says so when validateTactics is still a stub
+  const stubbed = (await t.eval(() => document.querySelector('[data-testid="character-tactics"]').getAttribute('data-validation'))) === 'unavailable';
+  t.log(`sim/combat validateTactics ${stubbed ? 'stubbed' : 'implemented'}`);
+  const draft = await t.eval(() => [...document.querySelectorAll('[data-rule-index]')].map((e) => e.getAttribute('data-rule-index')).length);
+  const prev = await t.state();
   await t.click('tactics-save');
-  const combatReady = await t.eval(async () => {
-    const st = window.__ds.state();
-    return st.hero.tactics.length === 4;
-  });
-  if (combatReady) {
-    await t.assertState('saved 4 rules, the last one flees', (st) => st.hero.tactics.length === 4 && st.hero.tactics[3].do.kind === 'flee' && st.hero.tactics.every((r) => !r.id.startsWith('draft-')));
-    await t.assert((await t.eval(() => document.querySelector('[data-testid="tactics-dirty"]').getAttribute('data-dirty'))) === 'false', 'saved state shown');
-  } else {
+  if (stubbed) {
     const status = await t.text('tactics-status');
-    t.log(`save not available yet: ${status}`);
-    await t.assert(/combat rules|cannot work|errors/.test(status), `save explains why (got "${status}")`);
+    await t.assert(status.trim() === 'Saving needs the combat rules (sim/combat), which are not in place yet.', `stub save explains itself (got "${status}")`);
+    await t.assertState('stub: tactics unchanged', (st) => JSON.stringify(st.hero.tactics) === JSON.stringify(prev.hero.tactics));
+  } else {
+    await t.waitFor((st) => st.hero.tactics.length === draft, { label: 'tactics saved' });
+    await t.assertState('saved exactly the draft: 4 rules, origin defaults then flee, fresh ids', (st) => {
+      const r = st.hero.tactics;
+      return (
+        r.length === 4 &&
+        r[3].do.kind === 'flee' &&
+        r[3].when.length === 1 &&
+        r[3].when[0].kind === 'always' &&
+        r.every((x) => typeof x.id === 'string' && !x.id.startsWith('draft-')) &&
+        new Set(r.map((x) => x.id)).size === 4
+      );
+    });
+    await t.assert((await t.eval(() => document.querySelector('[data-testid="tactics-dirty"]').getAttribute('data-dirty'))) === 'false', 'saved state shown');
   }
   await t.screenshot('saved');
 }

@@ -5,7 +5,7 @@
  */
 import { useState } from 'preact/hooks';
 import { isNotImplemented } from '../../core/errors';
-import { game } from '../../app/game';
+import { appEvents, game } from '../../app/game';
 import { hero as heroSignal, run as runSignal } from '../../app/store';
 import { uiSound } from '../../app/ui-sound';
 import { BODY_PARTS, EYES, STRESS_MAX, STRESS_RESOLVE_THRESHOLD } from '../../data/ids';
@@ -74,6 +74,7 @@ export function BodyTab() {
     try {
       const res = game.act((s) => useItem(s, item.id, woundId ? { woundId } : undefined), 'useItem');
       if (res.ok) {
+        if (res.value.length) appEvents.emit('run', res.value);
         uiSound('equip');
         setMessage({ text: `${itemLabel(item.baseId)} applied.`, ok: true });
       } else setMessage({ text: res.message ?? `Cannot use it: ${res.reason.replace(/_/g, ' ')}.`, ok: false });
