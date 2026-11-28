@@ -1,0 +1,2123 @@
+/**
+ * DungeonSlash domain contract: every shape shared between sim, data, render, ui and app.
+ *
+ * SHARED CONTRACT, owned by `foundation`. Other owners: additive changes only (new optional field, new union
+ * member, new type) in a clearly separate block at the end of the relevant section; never rename or delete.
+ *
+ * Rules of this file
+ * ------------------
+ * 1. STATE types (`GameState` and everything reachable from it: Hero, Grid, ItemInstance, RunState, CombatState…)
+ *    are plain JSON: no classes, functions, Maps, Sets, Dates, `undefined` inside arrays, NaN or Infinity.
+ *    `JSON.parse(JSON.stringify(state))` must be a perfect copy.
+ * 2. DEFINITION types (`…Def`) describe content. They live in registries under `src/data/<area>/index.ts`
+ *    (see the map at the bottom of this file) and are referenced from state BY ID, never embedded.
+ * 3. EVENTS (`CombatEvent`, `RunEvent`) are what the sim tells the presentation layer. They are plain JSON too.
+ * 4. Sim ACTIONS (functions in `src/sim/<area>`) take the state they act on as their first argument, MUTATE IT IN
+ *    PLACE and return a `Result` and/or events. Sim QUERIES (`canPlace`, `computeStats`, previews) are pure.
+ *    The app calls actions inside `store.update(...)`, which owns change notification; tests may
+ *    `structuredClone` first. An action that returns `{ ok: false }` must leave the state untouched.
+ * 5. Units: percentages are PERCENT POINTS everywhere (25 means 25%), probabilities inside definitions that are
+ *    named `chance` are 0..1. HP, essence, stress, light, gold are integers.
+ *
+ * Section order follows the GDD: §3 hero and stats · §4 body and mind · §7 items and inventory · effects ·
+ * §5 skills, §6 spells · enemies · tactics · combat · §8 tree · §9 dungeons and runs · §10 village ·
+ * settings · GameState · registry map.
+ */
+
+import type { RngState } from '../core/rng';
+import type {
+  AffixType,
+  AfflictionId,
+  AttributeId,
+  BleedSeverity,
+  BodyPartId,
+  BodyPlanId,
+  BossId,
+  BuildingId,
+  CombatSpeed,
+  CreatureId,
+  CreaturePartId,
+  CreatureTag,
+  CurioId,
+  DamageType,
+  DungeonId,
+  EnemyTier,
+  EquipSlot,
+  EyeId,
+  EyeState,
+  GoreLevel,
+  ItemBaseId,
+  ItemKind,
+  KeystoneId,
+  LightBand,
+  MusicTrackId,
+  OilId,
+  OriginId,
+  PartRole,
+  ProstheticId,
+  ProstheticSocket,
+  Rank,
+  Rarity,
+  ResistType,
+  RoomType,
+  RuleFlagId,
+  RuneId,
+  ServiceId,
+  SetId,
+  SfxId,
+  ShopId,
+  ShrineAction,
+  SkillId,
+  SpellForm,
+  SpellId,
+  SpellRequirementKind,
+  StatKey,
+  StatusId,
+  TagId,
+  TraumaId,
+  TreeNodeKind,
+  VirtueId,
+  WeaponType,
+  WoundId,
+} from '../data/ids';
+
+export type { RngState } from '../core/rng';
+
+// ===============================================================================================================
+// Primitives
+// ===============================================================================================================
+
+/** Outcome of a sim action. On `ok: false` the state was not changed. */
+export type Result<T = void> = { ok: true; value: T } | { ok: false; reason: FailReason; message?: string };
+
+/** Machine-readable reasons the UI can map to a message / `ui_error` sound. Extend at the end. */
+export type FailReason =
+  | 'not_implemented'
+  | 'invalid' // malformed request (unknown id, wrong phase)
+  | 'not_found'
+  | 'out_of_bounds'
+  | 'overlap'
+  | 'filter' // grid filter rejects the item
+  | 'container_rule' // container inside an equal or smaller container
+  | 'stash_only'
+  | 'wrong_slot'
+  | 'requirements' // attribute requirements not met
+  | 'two_handed' // off hand blocked by a two-hander / main hand holds one
+  | 'hand_unusable' // arm mangled or severed
+  | 'slot_blocked'
+  | 'no_space'
+  | 'stack_full'
+  | 'not_enough_gold'
+  | 'not_enough_points'
+  | 'not_adjacent' // tree node not connected to an allocated node
+  | 'disconnects_tree' // refund would split the tree
+  | 'max_level'
+  | 'locked'
+  | 'no_ration'
+  | 'cannot_flee'
+  | 'not_in_village'
+  | 'not_in_run'
+  | 'in_combat'
+  | 'blind'
+  | 'afflicted' // affliction refuses the action
+  | 'unavailable';
+
+/** Unique instance id (items, wounds, combatants, runs). Made by `nextId` in src/core/ids.ts from `GameState.ids`. */
+export type InstanceId = string;
+
+/** Deterministic id counter kept in the save. Pass it to anything that creates instances. */
+export interface IdSource {
+  next: number;
+}
+
+/** What random generators need. `rng` is advanced in place. */
+export interface GenContext {
+  rng: RngState;
+  ids: IdSource;
+}
+
+export interface Size {
+  w: number;
+  h: number;
+}
+
+export type Comparison = 'lt' | 'lte' | 'eq' | 'gte' | 'gt';
+
+/** Inclusive integer range [min, max]. */
+export type IntRange = readonly [min: number, max: number];
+
+// ===============================================================================================================
+// §3 Attributes, stats, modifiers
+// ===============================================================================================================
+
+export type Attributes = Record<AttributeId, number>;
+
+/**
+ * Derived stats (GDD §3.3), one number per `StatKey`. Units:
+ *
+ * | key | unit / meaning |
+ * |---|---|
+ * | maxHp | HP points, split over body parts by BODY_PART_HP_SHARE |
+ * | maxEssence, essenceRegen | essence points; regen is per own turn in combat |
+ * | speed | ATB fill per tick; 100 is the baseline hero. A combatant acts when its gauge reaches ATB_GAUGE_MAX |
+ * | dodge, accuracy | percent points. Hit chance = skill accuracy + attacker accuracy − defender dodge, clamped 5..95 |
+ * | critChance | percent points |
+ * | critMult | percent (150 = crits deal ×1.5) |
+ * | physDamage | % bonus to slash/pierce/blunt damage dealt (0 = none) |
+ * | spellPower | % bonus to spell damage and healing (0 = none) |
+ * | armor | armour points added to EVERY body part; per-part totals are `ComputedStats.armorByPart` |
+ * | resistX | percent points, clamped −100..90: less damage of that type; bleed/blight also lower the status chance |
+ * | stressResist | % less stress gained |
+ * | injuryResist | percent points off the chance of fracture / sever / eye wounds |
+ * | deathblowResist | percent points; base 60 (GDD §4.1) |
+ * | searchPower, trapSense | points compared to a room's difficulty |
+ * | fleeChance | percent points |
+ * | lightBonus | light points added to the run's light for band checks and the renderer radius |
+ * | magicFind, goldFind, xpGain | % increase (0 = none) |
+ * | scrollSlots | count: 1 + ⌊(INT − 10) / 4⌋ + tree (GDD §6) |
+ * | damage, damageTaken, lifesteal, healingReceived, stressDealt, statusChance, ambushChance, priceMod | see EXTRA_STAT_KEYS in ids.ts |
+ */
+export type StatBlock = Record<StatKey, number>;
+
+/** ATB: gauge value at which a combatant acts (GDD §5). */
+export const ATB_GAUGE_MAX = 1000;
+
+/** PoE layers (GDD §3.3). `final = (base + Σflat) × (1 + Σincreased / 100) × Π(1 + more / 100)`. */
+export type ModKind = 'flat' | 'increased' | 'more';
+
+export type ModTarget = AttributeId | StatKey;
+
+/**
+ * One line of a build. `value` is absolute for `flat`, percent points for `increased` / `more`
+ * (negative = reduced / less). Attribute modifiers are applied before stats are derived from attributes.
+ * A modifier with `when` is CONDITIONAL: `computeStats` does not fold it into `stats`, it passes it on in
+ * `ComputedStats.conditional` and the system that knows the context (combat, run) applies it.
+ */
+export interface Modifier {
+  target: ModTarget;
+  kind: ModKind;
+  value: number;
+  when?: ModCondition;
+}
+
+/** All given fields must hold (AND). Lists inside a field are alternatives (OR). */
+export interface ModCondition {
+  /** Applies to damage of these types (for `damage`, `damageTaken`, `critChance`…). */
+  damageTypes?: DamageType[];
+  /** The other combatant (target when dealing, attacker when taking) has one of these tags. */
+  versusTags?: CreatureTag[];
+  versusTiers?: EnemyTier[];
+  /** The other combatant has this status (e.g. damage vs `marked`). */
+  versusStatus?: StatusId;
+  /** The acting skill was granted by one of these weapon types. */
+  weaponTypes?: WeaponType[];
+  /** The acting skill / spell carries one of these tags. */
+  skillTags?: TagId[];
+  lightBands?: LightBand[];
+  selfStatus?: StatusId;
+  /** Own total HP at or below this percentage. */
+  selfHpBelowPct?: number;
+  selfHpAbovePct?: number;
+  selfStressAtLeast?: number;
+  selfOnDeathsDoor?: boolean;
+  /** Only in / only outside combat. */
+  inCombat?: boolean;
+}
+
+export type ModSourceKind =
+  | 'base'
+  | 'origin'
+  | 'level'
+  | 'attribute'
+  | 'tree'
+  | 'item'
+  | 'affix'
+  | 'rune'
+  | 'set'
+  | 'synergy'
+  | 'prosthetic'
+  | 'wound'
+  | 'eye'
+  | 'trauma'
+  | 'affliction'
+  | 'virtue'
+  | 'status'
+  | 'light'
+  | 'buff'
+  | 'carried';
+
+/** Where a modifier came from, for stat tooltips. `id` is the id in the source's own namespace. */
+export interface ModSource {
+  kind: ModSourceKind;
+  id: string;
+  /** Display name ("Longsword", "Iron Flesh"). */
+  label: string;
+}
+
+export interface SourcedModifier extends Modifier {
+  source: ModSource;
+}
+
+export type TriggerEvent =
+  | 'combatStart'
+  | 'turnStart'
+  | 'hit' // own attack hits
+  | 'crit'
+  | 'kill'
+  | 'hitTaken'
+  | 'critTaken'
+  | 'dodge'
+  | 'block'
+  | 'spellCast'
+  | 'corpseCreated'
+  | 'roomEntered'
+  | 'deathsDoor';
+
+/** "On X, (chance) do effects". Effects default to the trigger's natural target (see `Effect.to`). */
+export interface TriggeredEffect {
+  on: TriggerEvent;
+  /** 0..1, default 1. */
+  chance?: number;
+  when?: ModCondition;
+  effects: Effect[];
+}
+
+/**
+ * What any build source grants: tree nodes, item bases, affixes, runes, set and synergy thresholds, traumas,
+ * afflictions, virtues, wounds, statuses, prosthetics, temporary buffs.
+ */
+export interface Bonus {
+  modifiers?: Modifier[];
+  /** Rule flags (keystones and friends) the sim checks by id. */
+  rules?: RuleFlagId[];
+  triggers?: TriggeredEffect[];
+  /** Skills made available regardless of weapon. */
+  skills?: SkillId[];
+}
+
+/**
+ * Result of `computeStats(hero, ctx)` (sim/stats). Never stored in the save: recompute when the hero changes.
+ */
+export interface ComputedStats {
+  /** Final attributes after modifiers. */
+  attributes: Attributes;
+  /** Final stats from unconditional modifiers. */
+  stats: StatBlock;
+  /** Armour per body part: covering equipment (GDD §4.1 coverage) + `stats.armor`. */
+  armorByPart: Record<BodyPartId, number>;
+  /** Conditional modifiers, to be applied by the system that knows the context. */
+  conditional: SourcedModifier[];
+  rules: RuleFlagId[];
+  triggers: TriggeredEffect[];
+  /** Skills from `Bonus.skills` (tree, relics). Weapon and rune skills come from `availableSkills` (sim/combat). */
+  bonusSkills: SkillId[];
+  /** Count of each tag over equipped items (GDD §7.4). */
+  tagCounts: Record<TagId, number>;
+  /** Equipped pieces per set. */
+  setCounts: Record<SetId, number>;
+  /** Every unconditional modifier that went into `attributes` / `stats`, for tooltips. */
+  breakdown: SourcedModifier[];
+}
+
+/** Context that changes stats without being part of the hero. All optional. */
+export interface StatContext {
+  /** Current run light (0–100); omitted in the village. */
+  light?: number;
+  /** Temporary bonuses of the run (shrine boons…). */
+  buffs?: TimedBonus[];
+}
+
+/** A bonus with a lifetime, stored on the run. */
+export interface TimedBonus {
+  id: InstanceId;
+  /** Display name ("Blessing of Ash"). */
+  name: string;
+  description?: string;
+  bonus: Bonus;
+  /** Rooms left (decremented when a room is entered); omitted = until the expedition ends. */
+  roomsLeft?: number;
+  /** Fights left (decremented when a fight ends). */
+  fightsLeft?: number;
+  /** Shown as a boon (true) or a curse (false). */
+  positive: boolean;
+}
+
+/** Origin content (GDD §3.2). Registry: src/data/origins (sim-character). */
+export interface OriginDef {
+  id: OriginId;
+  name: string;
+  description: string;
+  /** Added to the base 10 of each attribute. */
+  attributes: Partial<Attributes>;
+  /** Starting kit. Equippable items are equipped, the rest goes to belt / pockets / backpack. */
+  kit: { baseId: ItemBaseId; count?: number }[];
+  /** Tree start node (TREE_START_NODES). */
+  treeStart: TreeNodeId;
+  /** Default tactics of a new hero. */
+  tactics: TacticRule[];
+}
+
+// ===============================================================================================================
+// §4 Body and mind
+// ===============================================================================================================
+
+/** `mangled`: at 0 HP, unusable. `severed`: gone until a prosthetic is fitted (GDD §4.1). Head/torso stay `ok`. */
+export type PartCondition = 'ok' | 'mangled' | 'severed';
+
+export interface BodyPart {
+  /** Current HP. The maximum is `partMaxHp(stats.maxHp, part)` (sim/body): it changes with the build. */
+  hp: number;
+  condition: PartCondition;
+}
+
+/**
+ * A persistent wound (GDD §4.2). Survives combat; needs an item or the Surgeon.
+ * `mangled` / `severed` always name a limb in `part`; `eyeInjured` / `eyeLost` name an `eye`;
+ * `fracture` names a limb; `concussion` has part `head`; `infection`, `sepsis`, `deathsDoorRecovery` have none.
+ */
+export interface Wound {
+  id: InstanceId;
+  type: WoundId;
+  part?: BodyPartId;
+  eye?: EyeId;
+  /** Rooms entered since the wound was inflicted without treatment (infection after 3, GDD §4.2). */
+  roomsUntreated: number;
+  /** Field-treated (splinted, disinfected): no longer festers, but only the Surgeon removes it. */
+  treated: boolean;
+  /** For timed wounds (`deathsDoorRecovery`: 3 rooms). Removed at 0. */
+  roomsLeft?: number;
+}
+
+/**
+ * The hero's body (ADR 0006).
+ *
+ * INVARIANT kept by sim/body (all body mutation goes through its functions; never write these fields elsewhere):
+ * `parts[limb].condition` and `eyes` are the fast-read mirror of the structural wounds in `wounds`:
+ *   condition 'mangled' ⇔ a `mangled` wound on that limb · 'severed' ⇔ a `severed` wound ·
+ *   eyes[e] 'injured' ⇔ an `eyeInjured` wound with that eye · 'lost' ⇔ an `eyeLost` wound.
+ * A fitted prosthetic does not change the condition: the limb stays `severed`, the prosthetic gives the function
+ * back (as defined by its `ProstheticProps`).
+ */
+export interface Body {
+  parts: Record<BodyPartId, BodyPart>;
+  eyes: Record<EyeId, EyeState>;
+  wounds: Wound[];
+  /** Fitted by the Surgeon; part of the body, not an item any more (not lost on death). */
+  prosthetics: Partial<Record<ProstheticSocket, ProstheticId>>;
+  /** Head or torso at 0 HP, or a heart attack (GDD §4.1, §4.3). */
+  deathsDoor: boolean;
+}
+
+/**
+ * Stress and its consequences (GDD §4.3). At most one of `affliction` / `virtue` is set.
+ * Choice: a resolve test happens once when stress first reaches 100; the result lasts until stress is brought
+ * back to 0, the Chapel cures it, or (virtue) the expedition ends. No second test while one is active.
+ */
+export interface Mind {
+  /** 0..200. */
+  stress: number;
+  affliction: AfflictionId | null;
+  virtue: VirtueId | null;
+  /** Persistent quirks, unique ids. Cured at the Chapel. */
+  traumas: TraumaId[];
+}
+
+/** A status on a combatant (GDD §4.2). `bleed` and `blight` on the hero persist between rooms until treated. */
+export interface StatusInstance {
+  status: StatusId;
+  /** Own turns left; −1 = until the fight ends (or until treated, for persistent ones). */
+  duration: number;
+  /** Stacks (bleed/blight/burn intensify). */
+  stacks: number;
+  /** Damage or heal per tick, or strength of the effect, as the StatusDef defines. */
+  potency: number;
+  /** Only for `bleed`. */
+  severity?: BleedSeverity;
+  /** The bleeding / burning part, when the status sits on one. */
+  part?: CreaturePartId;
+  /** Combatant that applied it (kill credit), when still relevant. */
+  source?: CombatantId;
+}
+
+// --- definitions (registry: src/data/body, sim-character; statuses: src/data/skills, sim-combat) -------------
+
+export interface WoundDef {
+  id: WoundId;
+  name: string;
+  description: string;
+  /** Applied while the hero has the wound (per wound instance). */
+  bonus: Bonus;
+  /** Field items that treat it (GDD §4.2), e.g. fracture → splint. Empty = Surgeon only. */
+  treatedBy: ItemBaseId[];
+  /** What a field treatment turns it into (field_surgery_kit: mangled → fracture); omitted = marks `treated`. */
+  treatedInto?: WoundId;
+  /** Rooms untreated before it adds an `infection` (0 = never). */
+  infectsAfterRooms: number;
+  /** Base Surgeon price in gold; omitted = cannot be healed there (severed → prosthetic). */
+  surgeonCost?: number;
+}
+
+export interface TraumaDef {
+  id: TraumaId;
+  name: string;
+  description: string;
+  positive: boolean;
+  bonus: Bonus;
+  /** Chapel price to remove it. */
+  cureCost: number;
+}
+
+export interface AfflictionDef {
+  id: AfflictionId;
+  name: string;
+  description: string;
+  bonus: Bonus;
+  /** Chance per own turn (0..1) to act on its own instead of following tactics (GDD §4.3). */
+  actOutChance: number;
+  /** What acting out can be; the sim picks one at random. */
+  actOut: ('skipTurn' | 'randomSkill' | 'attackSelf' | 'flee' | 'refuseHeal' | 'refuseItem')[];
+  /** Stress added per own turn. */
+  stressPerTurn: number;
+  /** Lines for the combat log when acting out. */
+  barks: string[];
+}
+
+export interface VirtueDef {
+  id: VirtueId;
+  name: string;
+  description: string;
+  bonus: Bonus;
+  /** Stress removed when it triggers. */
+  stressHeal: number;
+  barks: string[];
+}
+
+export interface StatusDef {
+  id: StatusId;
+  name: string;
+  description: string;
+  /** Shown as a buff (true) or a debuff. */
+  positive: boolean;
+  /** How a second application combines. */
+  stacking: 'refresh' | 'stack' | 'max';
+  maxStacks: number;
+  /** Resist that lowers the application chance and tick damage. */
+  resist?: ResistType;
+  /** Damage per tick at the start of the bearer's turn = potency × stacks, of this type. */
+  tickDamage?: DamageType;
+  /** Heal per tick = potency × stacks. */
+  tickHeal?: boolean;
+  /** Bonus while active (per stack when `stacking` is 'stack'). */
+  bonus?: Bonus;
+  /** Bearer loses its turn (`stun`). */
+  skipsTurn?: boolean;
+  /** Stays on the hero after the fight until treated (`bleed`, `blight`). */
+  persistent?: boolean;
+}
+
+// ===============================================================================================================
+// §7 Items, grids, equipment (ADR 0005)
+// ===============================================================================================================
+
+export type AffixId = string;
+export type RelicId = string;
+export type LootTableId = string;
+
+/**
+ * Which items a grid accepts. An item passes when
+ *   (no `kinds` and no `baseIds` given, OR its kind is in `kinds`, OR its base is in `baseIds`)
+ *   AND its kind is not in `excludeKinds` AND its unrotated size fits `maxW` × `maxH` (when given).
+ */
+export interface ItemFilter {
+  kinds?: ItemKind[];
+  baseIds?: ItemBaseId[];
+  excludeKinds?: ItemKind[];
+  maxW?: number;
+  maxH?: number;
+}
+
+/**
+ * Grid ids. `pockets` (hero), `stash` (village), `loot` (the current room's loot pile),
+ * `item:<itemInstanceId>` (the inner grid of a container item, which includes the equipped belt, backpack and
+ * pouch). Resolve with `findGrid(state, gridId)` (sim/inventory).
+ */
+export type GridId = 'pockets' | 'stash' | 'loot' | `item:${string}`;
+
+/**
+ * `cells`: classic RE4/Tarkov grid, an item covers w×h cells (h×w when rotated).
+ * `slots`: every cell is one slot that holds one item (or stack) whatever its size, subject to the filter.
+ *          Used by pockets (4 × 1×1: filter maxW/maxH 1) and belt quick slots (ADR 0005: "1×1-or-larger slots").
+ */
+export type GridMode = 'cells' | 'slots';
+
+export interface Grid {
+  id: GridId;
+  w: number;
+  h: number;
+  mode: GridMode;
+  filter?: ItemFilter;
+  /**
+   * Set on the inner grid of a container item (id `item:<itemId>`), absent on pockets / stash / loot. It lets
+   * grid-level checks apply the nesting rule without a lookup: a container item may go into this grid only when
+   * its outer AREA (w × h cells of its base) is strictly smaller than the outer area of `owner.baseId`
+   * (GDD §7.1 "cannot hold a container with an equal or larger outer size"; choice: sizes compare by area, which
+   * also makes cycles impossible). Written by `createItem` (sim/items), never changed afterwards.
+   */
+  owner?: { itemId: InstanceId; baseId: ItemBaseId };
+  items: Placement[];
+}
+
+/** Top-left cell of an item in a grid. The footprint is the item's size, swapped when `item.rotated`. */
+export interface Placement {
+  x: number;
+  y: number;
+  item: ItemInstance;
+}
+
+export interface AffixInstance {
+  affixId: AffixId;
+  /** 1 = weakest tier. */
+  tier: number;
+  /** Rolled value per modifier of the tier, same order as `AffixTier.mods`. */
+  values: number[];
+}
+
+export interface WeaponCoating {
+  oil: OilId;
+  fightsLeft: number;
+}
+
+/**
+ * One item (or one stack). It lives in exactly ONE place: a `Placement` of a grid, an equipment slot, a prepared
+ * scroll slot, or a shop's stock. Moving it means removing it there and adding it elsewhere (sim/inventory).
+ */
+export interface ItemInstance {
+  id: InstanceId;
+  baseId: ItemBaseId;
+  /** Item level = depth tier it dropped at (GDD §7.3); 1 for shop basics. */
+  ilvl: number;
+  rarity: Rarity;
+  affixes: AffixInstance[];
+  /** 1 for non-stackables; ≤ base `maxStack`. */
+  stack: number;
+  /** Rotated 90° in its grid (ADR 0005). Always false outside `cells` grids. */
+  rotated: boolean;
+  /** Generated name of rare / cursed items ("Grave-Kissed Longsword of the Leech"). */
+  name?: string;
+  /** For `relic` rarity: the fixed unique it is. */
+  relicId?: RelicId;
+  /** Scrolls: casts left; crumbles at 0 (GDD §6). */
+  charges?: number;
+  /** Weapons: rune sockets, null = empty. The rune item is consumed into the socket. */
+  sockets?: (RuneId | null)[];
+  /** Weapons: oil applied (GDD §5.1). */
+  coating?: WeaponCoating;
+  /** Containers, belts, backpacks, pouches: the inner grid, id `item:<this.id>`. Travels with the item. */
+  contents?: Grid;
+  /** Picked up during the current expedition (extraction summary, "found this run"). Cleared in the village. */
+  foundThisRun?: boolean;
+}
+
+/** Equipment paper doll: one item or null per slot (GDD §7.2). */
+export type Equipment = Record<EquipSlot, ItemInstance | null>;
+
+/**
+ * Everything the hero carries (GDD §7.1).
+ *  - Belt quick slots, backpack grid and secure pouch grid are the `contents` of the items in the `belt`,
+ *    `backpack` and `pouch` equipment slots (no backpack equipped = no backpack grid). `heroGrids(hero)`
+ *    (sim/inventory) lists them.
+ *  - `scrolls` are the prepared scroll slots: the scroll / tome item is MOVED here from a grid when prepared
+ *    (village or Rest room only) and is the only place spells can be cast from. Length = `scrollSlots` stat;
+ *    `syncScrollSlots` (sim/inventory) resizes it and returns overflow to the inventory.
+ *  - Hands: `mainHand` is held by `armR`, `offHand` by `armL` (choice; GDD §4.1 "items in that hand unusable").
+ */
+export interface HeroInventory {
+  equipment: Equipment;
+  pockets: Grid;
+  scrolls: (ItemInstance | null)[];
+}
+
+/**
+ * Where a PLAYER-OWNED item is or should go: a grid cell (hero grids, stash, room loot, any nested container), an
+ * equipment slot or a prepared scroll slot. Shop stock and buyback are NOT locations: goods change hands only
+ * through `buy` / `sell` (sim/village), never through inventory moves.
+ */
+export type ItemLocation =
+  | { kind: 'grid'; gridId: GridId; x: number; y: number }
+  | { kind: 'equip'; slot: EquipSlot }
+  | { kind: 'scroll'; index: number };
+
+/** A drop target for `canPlace` / `moveItem`: a location plus the rotation to use in `cells` grids. */
+export type ItemTarget = ItemLocation & { rotated?: boolean };
+
+/**
+ * Which places inventory actions may touch right now. Every state-level action of sim/inventory checks BOTH the
+ * source and the target with `canAccess` and fails with the given reason; the UI greys out the rest.
+ *
+ * | situation                                   | hero grids, equipment | scroll slots | stash (and containers in it) | room loot |
+ * |---------------------------------------------|-----------------------|--------------|------------------------------|-----------|
+ * | village (`run` null)                        | yes                   | yes          | yes                          | —         |
+ * | run, on the map / in a room, no fight       | yes                   | Rest room only (`unavailable`) | no (`not_in_village`) | when `room.loot` exists |
+ * | run, fight in progress (`room.phase` 'combat') | no (`in_combat`)   | no           | no                           | no        |
+ * | run finished (`dead` / `extracted`)         | no (`not_in_run`)     | no           | no                           | no        |
+ *
+ * In a fight the inventory changes only through the combat engine (belt items, scroll charges, ammo).
+ */
+export type InventoryAccess = Result;
+
+/** Answer of `canPlace` for drag-and-drop feedback (ADR 0005: green / red cells). */
+export interface PlacementCheck {
+  ok: boolean;
+  reason?: FailReason;
+  /** Cells the item would cover (to tint them), also when not ok. */
+  cells: { x: number; y: number }[];
+  /** Dropping here merges into this stack instead of occupying cells. */
+  mergeInto?: InstanceId;
+  /** Dropping here swaps with this item (equipment slots, slot grids). */
+  swapWith?: InstanceId;
+}
+
+// --- item definitions (registry: src/data/items, sim-items) --------------------------------------------------
+
+export interface WeaponProps {
+  type: WeaponType;
+  /** 1 or 2 hands. Two-handers go in `mainHand` and block `offHand`; axes/maces/spears exist in both forms. */
+  hands: 1 | 2;
+  /** Base damage roll. 0–0 for non-damaging off-hands (catalyst, lantern). */
+  damage: IntRange;
+  damageType: DamageType;
+  /** Percent points added while wielded. */
+  accuracy?: number;
+  critChance?: number;
+  /** Rune sockets (0–2). */
+  sockets: number;
+  /** Firearms: base id of the ammo a shot spends, drawn from the belt (only belt items are usable in combat). */
+  ammo?: ItemBaseId;
+}
+
+export interface ArmorProps {
+  armor: number;
+  /**
+   * Coverage factor per body part, 1 = full, 0.5 = half (GDD §4.1: helmet → head; chest → torso 1, arms 0.5;
+   * gloves → arms; legs → legs; boots → legs 0.5). A part's armour = Σ armor × factor.
+   */
+  covers: Partial<Record<BodyPartId, number>>;
+}
+
+export interface ContainerProps {
+  /** Inner grid. Belts: w = quick slots, h = 1, mode 'slots'. */
+  w: number;
+  h: number;
+  mode: GridMode;
+  filter?: ItemFilter;
+  /** Can only be placed in the stash (`relic_case`). */
+  stashOnly?: boolean;
+}
+
+export type UseContext = 'combat' | 'dungeon' | 'village';
+
+export interface ConsumableProps {
+  /** Where it can be used. In combat only from a belt slot. */
+  usableIn: UseContext[];
+  target: 'self' | 'enemy' | 'allEnemies' | 'weapon' | 'none';
+  effects: Effect[];
+  /** Uses per unit before it is consumed; default 1. */
+  uses?: number;
+  sfx?: SfxId;
+}
+
+export interface SpellItemProps {
+  spellId: SpellId;
+  form: SpellForm;
+}
+
+export interface RuneProps {
+  /** Element added to the weapon's hits. */
+  element: DamageType;
+  /** Skill added to the weapon (RUNE_SKILL). */
+  skill: SkillId;
+  bonus?: Bonus;
+}
+
+export interface ProstheticProps {
+  sockets: ProstheticSocket[];
+  /**
+   * How much of the missing part's function returns, 0..1 (hook_hand: holds one-handed items; eldritch_eye: sight
+   * restored). The exact rules are sim/body's.
+   */
+  function: number;
+  bonus?: Bonus;
+  /** Surgeon's fee to fit it. */
+  fitCost: number;
+}
+
+export interface LightSourceProps {
+  /** `lightBonus` while equipped. */
+  lightBonus: number;
+}
+
+/**
+ * Static definition of an item base (GDD §7.5). Optional blocks say what the item can do; `kind` is its
+ * category. Scroll / tome bases are generated from the spell list (`scroll_<spellId>`).
+ */
+export interface ItemBaseDef {
+  id: ItemBaseId;
+  name: string;
+  /** Flavour / tooltip text. */
+  description: string;
+  kind: ItemKind;
+  /** Cells, unrotated. */
+  size: Size;
+  /** > 1 = stackable. Stackables are always `common` with no affixes. */
+  maxStack: number;
+  /** Equipment slots it fits (rings: ['ring1', 'ring2']); empty / omitted = not equippable. */
+  slots?: EquipSlot[];
+  /** Attribute minimums to equip. */
+  requirements?: Partial<Attributes>;
+  weapon?: WeaponProps;
+  armor?: ArmorProps;
+  container?: ContainerProps;
+  consumable?: ConsumableProps;
+  spell?: SpellItemProps;
+  rune?: RuneProps;
+  prosthetic?: ProstheticProps;
+  light?: LightSourceProps;
+  /** Granted while equipped (implicit modifiers, skills). */
+  bonus?: Bonus;
+  /** Granted while merely carried anywhere on the hero (`cursed_idol`: stress). */
+  carriedBonus?: Bonus;
+  /** Stress gained per room while carried. */
+  carriedStressPerRoom?: number;
+  tags: TagId[];
+  set?: SetId;
+  /** Gold value of one unit at `common` rarity. */
+  value: number;
+  /** Lowest depth tier it drops at; omitted = 1. */
+  minIlvl?: number;
+  /** Relative drop weight within its kind; 0 = never drops (shop / quest only). */
+  dropWeight: number;
+  /** Can roll magic / rare / cursed (equipment only). */
+  canHaveAffixes: boolean;
+}
+
+export interface AffixMod {
+  target: ModTarget;
+  kind: ModKind;
+  /** Rolled inclusive range (integers). */
+  min: number;
+  max: number;
+  when?: ModCondition;
+}
+
+export interface AffixTier {
+  tier: number;
+  /** Lowest item level that can roll this tier. */
+  minIlvl: number;
+  mods: AffixMod[];
+}
+
+export interface AffixDef {
+  id: AffixId;
+  /** Name fragment: "Grave-Kissed" (prefix), "of the Leech" (suffix), "of Rot" (curse). */
+  name: string;
+  type: AffixType;
+  /** Only one affix per group on an item. */
+  group: string;
+  tiers: AffixTier[];
+  /** Item kinds / slots it can roll on; omitted = any equippable. */
+  kinds?: ItemKind[];
+  slots?: EquipSlot[];
+  weaponTypes?: WeaponType[];
+  /** Tag the affix adds to the item (counts for synergies). */
+  addsTag?: TagId;
+  weight: number;
+}
+
+export interface RelicDef {
+  id: RelicId;
+  baseId: ItemBaseId;
+  name: string;
+  description: string;
+  bonus: Bonus;
+  extraTags?: TagId[];
+  minIlvl: number;
+}
+
+/** Tag synergy (GDD §7.4): thresholds on the count of one tag over equipped items. */
+export interface SynergyDef {
+  tag: TagId;
+  name: string;
+  thresholds: { count: number; description: string; bonus: Bonus }[];
+}
+
+export interface SetDef {
+  id: SetId;
+  name: string;
+  pieces: ItemBaseId[];
+  /** 2 / 3 / 4-piece bonuses, cumulative. */
+  bonuses: { pieces: number; description: string; bonus: Bonus }[];
+}
+
+export interface LootEntry {
+  /** A specific base, or any base of a kind (rolled by drop weight and depth). */
+  baseId?: ItemBaseId;
+  kind?: ItemKind;
+  weight: number;
+  count?: IntRange;
+  minDepth?: number;
+}
+
+export interface LootTableDef {
+  id: LootTableId;
+  /** How many entries are rolled. */
+  rolls: IntRange;
+  entries: LootEntry[];
+  /** `gold_coins` added on top. */
+  gold?: IntRange;
+}
+
+/** Options of `generateItem` (sim/items). */
+export interface ItemGenOptions {
+  ilvl: number;
+  /** Force a rarity; otherwise rolled from depth, light and magic find. */
+  rarity?: Rarity;
+  /** % magic find of the finder. */
+  magicFind?: number;
+  count?: number;
+}
+
+/** Item ready for a tooltip: `describeItem(item)` (sim/items). */
+export interface ItemView {
+  name: string;
+  base: ItemBaseDef;
+  rarity: Rarity;
+  size: Size;
+  tags: TagId[];
+  /** Human-readable modifier lines, implicit first. */
+  lines: string[];
+  value: number;
+}
+
+// ===============================================================================================================
+// Effects — the verbs shared by skills, spells, consumables, events, shrines, traps and triggers
+// ===============================================================================================================
+
+/**
+ * A rolled amount. `final = (roll(min..max) + weapon × weaponRoll + Σ attr × attribute + pctMaxHp% of max HP)`,
+ * then scaled by `physDamage` (scale 'phys'), `spellPower` ('spell') or nothing ('none').
+ * Default scale: 'phys' for skills, 'spell' for spells, 'none' for consumables and events.
+ */
+export interface Amount {
+  min: number;
+  max: number;
+  /** Fraction of the wielded weapon's damage roll added (1 = 100%). */
+  weapon?: number;
+  /** Added per point of the attribute. */
+  attr?: Partial<Attributes>;
+  /** Percent of the receiver's max HP added. */
+  pctMaxHp?: number;
+  scale?: 'phys' | 'spell' | 'none';
+}
+
+/** Which part an effect goes for. `called`: the skill's called shot; `random`: normal hit-location roll. */
+export type PartSelector = 'random' | 'called' | 'worst' | 'all' | CreaturePartId | PartRole;
+
+interface EffectBase {
+  /** Who receives it: the action's target (default) or the acting combatant. */
+  to?: 'target' | 'self';
+  /** 0..1, default 1. Rolled per receiver. */
+  chance?: number;
+}
+
+export type Effect = EffectBase &
+  (
+    | {
+        kind: 'damage';
+        /** `weapon` = the damage type of the wielded weapon (plus rune / oil element). */
+        damageType: DamageType | 'weapon';
+        amount: Amount;
+        /** 0..1 of the part's armour ignored (`impale`). */
+        armorPierce?: number;
+        /** Default true for skills, false otherwise. */
+        canCrit?: boolean;
+        /** Kills outright when the target's HP% is at or below this (`harvest`: 25). */
+        executeBelowPct?: number;
+        /** Added sever chance (0..1) against a mangled limb (`rend_limb`). */
+        severChance?: number;
+        /** Damage multiplier per creature tag (`bury` vs undead). */
+        versus?: Partial<Record<CreatureTag, number>>;
+      }
+    | { kind: 'heal'; amount: Amount; part?: PartSelector }
+    | { kind: 'essence'; amount: number }
+    /** Positive adds stress, negative relieves it. Goes through `stressResist` when positive. */
+    | { kind: 'stress'; amount: number }
+    | {
+        kind: 'status';
+        status: StatusId;
+        /** Turns; −1 = until the fight ends. */
+        duration: number;
+        potency?: number;
+        stacks?: number;
+        severity?: BleedSeverity;
+      }
+    /** Remove statuses. For `bleed`, `maxSeverity` 'light' leaves heavy bleeds (bandage vs tourniquet). */
+    | { kind: 'cleanse'; statuses: StatusId[] | 'negative'; maxSeverity?: BleedSeverity }
+    /** Inflict a persistent wound, reduced by `injuryResist`. */
+    | { kind: 'wound'; wound: WoundId; part?: PartSelector }
+    /** Field-treat one wound of this type (see `WoundDef.treatedBy` / `treatedInto`). */
+    | { kind: 'treatWound'; wound: WoundId }
+    /** Push (positive) or pull (negative) the receiver by ranks; on `self`, step back / forward. */
+    | { kind: 'move'; ranks: number }
+    | { kind: 'summon'; creature: CreatureId; side: CombatSide; turns?: number }
+    /** Uses up one corpse on the field (`corpse_explosion`, `ghoul_hunger`). */
+    | { kind: 'consumeCorpse' }
+    | { kind: 'light'; amount: number }
+    /** Eat: resets the hunger counter. */
+    | { kind: 'feed' }
+    | { kind: 'coatWeapon'; oil: OilId; element: DamageType; fights: number }
+    /** Leave the dungeon alive (`return_bell`). Not usable in combat. */
+    | { kind: 'extract' }
+    /** Refund tree nodes (`lethe_water`): the player then picks which. */
+    | { kind: 'respec'; points: number }
+    | { kind: 'reveal'; what: 'map' | 'mimic' | 'intents' | 'hiddenLoot' }
+    /** Temporary bonus: in combat for `turns`, on the run for `rooms` / `fights`. */
+    | { kind: 'buff'; name: string; bonus: Bonus; turns?: number; rooms?: number; fights?: number; positive?: boolean }
+    | { kind: 'gold'; amount: IntRange }
+    | { kind: 'xp'; amount: number }
+    | { kind: 'item'; baseId: ItemBaseId; count?: number; rarity?: Rarity }
+    | { kind: 'loot'; table: LootTableId }
+    | { kind: 'removeItem'; baseId: ItemBaseId; count?: number }
+    | { kind: 'trauma'; trauma: TraumaId | 'randomNegative' | 'randomPositive'; remove?: boolean }
+    /** Starts a fight (events, mimics, ambush curios). */
+    | { kind: 'combat'; encounterId: EncounterId }
+    /** Sets a story flag in `GameState.flags`. */
+    | { kind: 'flag'; key: string; value: boolean | number | string }
+  );
+
+export type EffectKind = Effect['kind'];
+
+// ===============================================================================================================
+// §5 Skills and §6 spells (registries: src/data/skills, src/data/spells — sim-combat)
+// ===============================================================================================================
+
+export type CombatSide = 'hero' | 'enemy';
+
+/** Who an action can be aimed at. Ranks are those of the TARGET's side (1 = front). */
+export interface TargetSpec {
+  side: 'enemy' | 'self' | 'ally';
+  /** Reachable target ranks; ignored for `self`. */
+  ranks: Rank[];
+  /** `single`: one target chosen by AI / tactics; `all`: everyone in `ranks`; `random`: `count` random ones. */
+  scope: 'single' | 'all' | 'random';
+  count?: number;
+}
+
+/** Animation families the battle scene knows how to play. */
+export type SkillAnim =
+  | 'swing_light'
+  | 'swing_heavy'
+  | 'thrust'
+  | 'stab'
+  | 'shoot'
+  | 'throw'
+  | 'cast'
+  | 'guard'
+  | 'bite'
+  | 'claw'
+  | 'slam'
+  | 'breath'
+  | 'shriek'
+  | 'buff'
+  | 'use_item'
+  | 'flee';
+
+export interface ActionCost {
+  essence?: number;
+  /** HP taken from the torso (blood cost). */
+  hp?: number;
+  /** Ammo spent from the belt. */
+  ammo?: { baseId: ItemBaseId; count: number };
+  /** Own turns before it can be used again. */
+  cooldown?: number;
+}
+
+export interface SkillDef {
+  id: SkillId;
+  name: string;
+  description: string;
+  source: 'weapon' | 'rune' | 'tree' | 'basic' | 'enemy';
+  /** Weapon types that grant it (weapon skills). */
+  weaponTypes?: WeaponType[];
+  target: TargetSpec;
+  /** Ranks the USER may stand in (enemies; heroes are always rank 1). Omitted = any. */
+  userRanks?: Rank[];
+  /** Base hit chance in percent points before accuracy / dodge; omitted = cannot miss (self skills). */
+  accuracy?: number;
+  /** Percent points added to crit chance (`stab`). */
+  critBonus?: number;
+  /** Called shot (GDD §4.1): multiplies the hit-location weight of parts with these roles / ids. */
+  calledShot?: { parts: (PartRole | CreaturePartId)[]; weight: number };
+  cost?: ActionCost;
+  effects: Effect[];
+  tags?: TagId[];
+  anim: SkillAnim;
+  sfx?: SfxId;
+  /** Combat-log templates; `{actor}`, `{target}`, `{part}` are replaced. */
+  log?: string[];
+  /** How good the fallback AI thinks it is as a default attack; higher = preferred ("best weapon skill"). */
+  priority?: number;
+}
+
+/** GDD §6 requirements; every given field must hold. */
+export interface SpellRequirements {
+  attributes?: Partial<Attributes>;
+  /** Needs sight: fails when Blind (both eyes lost or `blind` status) unless a rule says otherwise. */
+  sight?: boolean;
+  /** A free hand: at least one usable arm whose hand slot (mainHand / offHand) holds nothing. */
+  freeHand?: boolean;
+  /** Both arms usable (neither mangled nor severed without a prosthetic), whatever they hold. */
+  bothArms?: boolean;
+  /** Catalyst in the off hand (and the arm holding it usable). */
+  catalyst?: boolean;
+  /** Stress window, inclusive (eldritch spells: min 100). */
+  stressMin?: number;
+  stressMax?: number;
+  /** A corpse on the field. */
+  corpse?: boolean;
+}
+
+export interface SpellDef {
+  id: SpellId;
+  name: string;
+  description: string;
+  /** School, as item tags (flame, frost, storm, holy, blood, void, bone). */
+  tags: TagId[];
+  requirements: SpellRequirements;
+  target: TargetSpec;
+  accuracy?: number;
+  effects: Effect[];
+  /** Scroll form (1×2): charges when found; each cast costs `scrollCost` (usually nothing). */
+  scrollCharges: number;
+  scrollCost?: ActionCost;
+  /** Tome form (2×2): unlimited casts with this cost and cooldown, and extra requirements. */
+  tomeCost: ActionCost;
+  tomeRequirements?: SpellRequirements;
+  anim: SkillAnim;
+  sfx?: SfxId;
+  log?: string[];
+}
+
+/** Answer of `checkSpellRequirements` (sim/combat), for greyed-out scrolls and tooltips. */
+export interface RequirementCheck {
+  ok: boolean;
+  failed: SpellRequirementKind[];
+}
+
+// ===============================================================================================================
+// Enemies and encounters (registry: src/data/enemies — sim-combat)
+// ===============================================================================================================
+
+export type EncounterId = string;
+
+export interface EnemyPartDef {
+  id: CreaturePartId;
+  role: PartRole;
+  /** Display name in logs ("left claw", "third maw"). */
+  name: string;
+  /** Percent of max HP; parts sum to 100. */
+  hpShare: number;
+  hitWeight: number;
+  armor: number;
+  /** At 0 HP the creature dies (head, torso, core…). */
+  vital: boolean;
+  severable: boolean;
+  /** Applied once the part is mangled or severed (arm lost → weaker). */
+  lostBonus?: Bonus;
+  /** Skills that need this part. */
+  disablesSkills?: SkillId[];
+}
+
+export interface EnemySkillUse {
+  skillId: SkillId;
+  /** Relative weight in the AI's choice. */
+  weight: number;
+  /** Extra conditions (same language as hero tactics, evaluated from the enemy's point of view). */
+  when?: TacticCondition[];
+}
+
+export interface BossPhaseDef {
+  /** Entered when total HP% drops to this or below. */
+  atHpPct: number;
+  /** Visual form key for the renderer (`vicar_sanguis`: 'beast'). */
+  form: string;
+  name?: string;
+  /** Log line of the transformation. */
+  text: string;
+  bonus?: Bonus;
+  /** Replaces the skill list. */
+  skills?: EnemySkillUse[];
+  /** HP restored on transformation, percent of max. */
+  healPct?: number;
+}
+
+export interface EnemyDef {
+  id: CreatureId;
+  name: string;
+  description: string;
+  tier: EnemyTier;
+  bodyPlan: BodyPlanId;
+  tags: CreatureTag[];
+  /** Ranks it occupies (large bosses: 2). */
+  size: 1 | 2;
+  /** Base stats at depth 1; missing keys are 0 (critMult 150, speed 100). */
+  stats: Partial<StatBlock>;
+  /** Per depth beyond 1: % more HP and damage. */
+  scaling: { hpPct: number; damagePct: number };
+  /** Parts; for non-boss plans the ids must be BODY_PLAN_PARTS[bodyPlan]. */
+  parts: EnemyPartDef[];
+  skills: EnemySkillUse[];
+  preferredRanks: Rank[];
+  /** Stress the hero gains when it appears (horrors). */
+  stressOnSight?: number;
+  /** Leaves a corpse (false: collapses to dust, swarms). */
+  leavesCorpse: boolean;
+  xp: number;
+  loot?: LootTableId;
+  phases?: BossPhaseDef[];
+  music?: MusicTrackId;
+}
+
+export interface EncounterDef {
+  id: EncounterId;
+  dungeon: DungeonId;
+  kind: 'combat' | 'elite' | 'boss' | 'special';
+  minDepth: number;
+  maxDepth?: number;
+  weight: number;
+  enemies: { id: CreatureId; rank: Rank }[];
+}
+
+/** A concrete fight to start: who stands where at which level. */
+export interface EncounterInstance {
+  encounterId?: EncounterId;
+  enemies: { id: CreatureId; rank: Rank; level: number }[];
+}
+
+// ===============================================================================================================
+// §5 Tactics (gambits)
+// ===============================================================================================================
+
+/**
+ * `when <conditions> do <action>` (GDD §5). All conditions of a rule must hold. Rules are evaluated top-down;
+ * the first enabled rule whose conditions hold AND whose action is currently possible wins; with no match the
+ * hero uses the best usable weapon skill (`SkillDef.priority`), else `unarmed_strike`.
+ */
+export interface TacticRule {
+  id: InstanceId;
+  enabled: boolean;
+  when: TacticCondition[];
+  do: TacticAction;
+}
+
+export type TacticCondition =
+  | { kind: 'always' }
+  | { kind: 'selfHpPct'; op: Comparison; value: number }
+  | { kind: 'selfPartHpPct'; part: BodyPartId; op: Comparison; value: number }
+  | { kind: 'selfPartCondition'; part: BodyPartId; condition: PartCondition }
+  | { kind: 'selfStatus'; status: StatusId; present: boolean }
+  | { kind: 'selfDeathsDoor'; present: boolean }
+  | { kind: 'selfEssencePct'; op: Comparison; value: number }
+  | { kind: 'stress'; op: Comparison; value: number }
+  | { kind: 'enemyCount'; op: Comparison; value: number }
+  | { kind: 'enemyTag'; tag: CreatureTag; present: boolean }
+  | { kind: 'enemyTier'; tier: EnemyTier; present: boolean }
+  /** A specific creature is (not) among the living enemies. */
+  | { kind: 'enemyIs'; id: CreatureId; present: boolean }
+  | { kind: 'enemyAtRank'; rank: Rank; present: boolean }
+  /** `any`: some enemy matches · `all`: every enemy · `target`: the enemy the action would hit. */
+  | { kind: 'enemyHpPct'; who: 'any' | 'all' | 'target'; op: Comparison; value: number }
+  | { kind: 'enemyStatus'; who: 'any' | 'all' | 'target'; status: StatusId; present: boolean }
+  | { kind: 'corpsePresent'; present: boolean }
+  | { kind: 'light'; op: Comparison; value: number }
+  | { kind: 'turn'; op: Comparison; value: number };
+
+export type TacticConditionKind = TacticCondition['kind'];
+
+/** How a single-target action picks its target among the reachable ones. */
+export type TargetPreference =
+  | 'front'
+  | 'back'
+  | 'lowestHp'
+  | 'highestHp'
+  | 'lowestHpPct'
+  | 'marked'
+  | 'elite'
+  | 'caster'
+  | 'random';
+
+export type TacticAction =
+  | { kind: 'skill'; skillId: SkillId; prefer?: TargetPreference }
+  /** Cast the prepared scroll / tome of this spell (first slot that has it and passes requirements). */
+  | { kind: 'spell'; spellId: SpellId; prefer?: TargetPreference }
+  /** Use the first belt item of this base. */
+  | { kind: 'item'; baseId: ItemBaseId; prefer?: TargetPreference }
+  | { kind: 'defend' }
+  | { kind: 'flee' };
+
+export type TacticActionKind = TacticAction['kind'];
+
+// ===============================================================================================================
+// §5 Combat state, commands and events (ADR 0004)
+// ===============================================================================================================
+
+export type CombatantId = InstanceId;
+
+/** Fixed id of the hero's combatant in every fight. */
+export const HERO_COMBATANT_ID: CombatantId = 'hero';
+
+export interface CombatantPart {
+  id: CreaturePartId;
+  role: PartRole;
+  name: string;
+  hp: number;
+  maxHp: number;
+  armor: number;
+  hitWeight: number;
+  condition: PartCondition;
+  vital: boolean;
+  severable: boolean;
+}
+
+/** What an enemy will do on its next turn, shown on its plate (GDD §11 "intent"). */
+export interface Intent {
+  skillId: SkillId;
+  targets: CombatantId[];
+  /** Coarse category for the icon. */
+  kind: 'attack' | 'heavy' | 'debuff' | 'stress' | 'buff' | 'heal' | 'summon' | 'guard' | 'unknown';
+}
+
+/**
+ * One fighter. Heroes, enemies and summons share the shape (ADR 0006).
+ * For the hero (`id === HERO_COMBATANT_ID`) the parts are exactly BODY_PARTS, and the combat engine MIRRORS
+ * `parts`, `eyes`, `stress`, `essence`, `deathsDoor` and persistent statuses / new wounds back into the `Hero`
+ * after every `next()`, so `hero.body` and `hero.mind` are always current (also for a save in mid-fight).
+ */
+export interface Combatant {
+  id: CombatantId;
+  side: CombatSide;
+  kind: 'hero' | 'enemy' | 'summon';
+  /** The creature definition; omitted for the hero. */
+  defId?: CreatureId;
+  name: string;
+  level: number;
+  tier: EnemyTier;
+  tags: CreatureTag[];
+  /** Front rank it stands in; a size-2 creature also fills `rank + 1`. The hero is always rank 1. */
+  rank: Rank;
+  size: 1 | 2;
+  parts: CombatantPart[];
+  /** Hero only. */
+  eyes?: Record<EyeId, EyeState>;
+  /** Σ parts hp / maxHp, kept by the engine for bars. */
+  hp: number;
+  maxHp: number;
+  essence: number;
+  maxEssence: number;
+  /** Hero only (enemies ignore stress damage unless a skill says otherwise); 0 for others. */
+  stress: number;
+  /** Stats at fight start plus fight-long changes; statuses and conditionals are applied on top when used. */
+  stats: StatBlock;
+  conditional: Modifier[];
+  rules: RuleFlagId[];
+  triggers: TriggeredEffect[];
+  statuses: StatusInstance[];
+  /** In-fight buffs from `buff` effects. */
+  buffs: { name: string; bonus: Bonus; turnsLeft: number; positive: boolean }[];
+  /** ATB gauge 0..ATB_GAUGE_MAX. */
+  gauge: number;
+  /** Own turns taken. */
+  turns: number;
+  /** Turns until usable, per skill / spell id. */
+  cooldowns: Record<string, number>;
+  alive: boolean;
+  deathsDoor: boolean;
+  /** Dead and still lying on the field (spell fuel). */
+  corpse: boolean;
+  /** Enemies: telegraphed next action. */
+  intent?: Intent;
+  /** Bosses: index into `EnemyDef.phases` (−1 = base form) and the form key. */
+  phase?: number;
+  form?: string;
+  /** Summons: own turns left. */
+  turnsLeft?: number;
+}
+
+/** Who was surprised at the start (GDD §9.1: lower light → more ambushes). */
+export type AmbushKind = 'none' | 'heroSurprised' | 'enemySurprised';
+
+export type CombatOutcome = 'victory' | 'defeat' | 'fled';
+
+/** Inputs of `createCombat`. */
+export interface CombatContext {
+  seed: number;
+  /** Run light 0–100 at fight start. */
+  light: number;
+  dungeon: DungeonId;
+  depth: number;
+  roomType: RoomType;
+  ambush: AmbushKind;
+  /** Bosses and some events forbid fleeing. */
+  canFlee: boolean;
+  /** Run buffs that apply to the hero. */
+  buffs?: TimedBonus[];
+}
+
+/**
+ * A fight (ADR 0004). Stored in `RunState.room.combat` while it lasts, so a save in mid-fight resumes exactly.
+ * Same initial state + same commands ⇒ same events.
+ */
+export interface CombatState {
+  id: InstanceId;
+  rng: RngState;
+  context: CombatContext;
+  /** Actions resolved so far (all sides). */
+  turn: number;
+  /** Hero first, then enemies and summons in creation order. Dead ones stay (corpses, gore). */
+  combatants: Combatant[];
+  /** Player commands not yet consumed, oldest first. */
+  queue: CombatCommand[];
+  /** Current light (the torch burns in combat). */
+  light: number;
+  /** Tactics in force (a copy; `setTactics` replaces it and the hero's). */
+  tactics: TacticRule[];
+  outcome: CombatOutcome | null;
+  /** Filled when the fight ends. */
+  result: CombatResult | null;
+  /** `combatStart` already emitted. */
+  started: boolean;
+}
+
+export interface CombatResult {
+  outcome: CombatOutcome;
+  turns: number;
+  xp: number;
+  /** Dropped items, not yet in any grid (the run puts them into the room's loot grid). */
+  loot: ItemInstance[];
+  kills: CreatureId[];
+  /** Persistent wounds the hero received during the fight. */
+  woundsTaken: Wound[];
+  stressGained: number;
+}
+
+/**
+ * Player interventions (GDD §5). Queued with `command()`, consumed deterministically at the hero's next turn
+ * (or immediately for `setTactics` / `cancel`). Pause and speed are presentation only: the scene just stops or
+ * hurries its calls to `next()`.
+ */
+export type CombatCommand =
+  /** Try to flee as the hero's next action (AGI check; failure costs the turn and stress). */
+  | { kind: 'flee' }
+  /** Use the item in this belt slot as the hero's next action. */
+  | { kind: 'useBeltItem'; slot: number; target?: CombatantId }
+  /** Cast the prepared scroll in this slot as the hero's next action. */
+  | { kind: 'castScroll'; slot: number; target?: CombatantId }
+  /** Replace the tactics from the next hero turn on (battle HUD tactics shortcut). */
+  | { kind: 'setTactics'; tactics: TacticRule[] }
+  /** Drop all queued commands. */
+  | { kind: 'cancel' };
+
+export type CombatCommandKind = CombatCommand['kind'];
+
+/** Object form of the engine (ADR 0004 `engine.next()` / `engine.command()`); see `createEngine` in sim/combat. */
+export interface CombatEngine {
+  readonly state: CombatState;
+  /** Resolve exactly one action (or one status tick) and return what happened, in order. Empty when over. */
+  next(): CombatEvent[];
+  command(cmd: CombatCommand): CombatEvent[];
+  isOver(): boolean;
+}
+
+export type StressReason =
+  | 'attack'
+  | 'critTaken'
+  | 'darkness'
+  | 'horror'
+  | 'gore'
+  | 'trap'
+  | 'curio'
+  | 'hunger'
+  | 'fleeFailed'
+  | 'affliction'
+  | 'wound'
+  | 'item'
+  | 'event'
+  | 'relief'
+  | 'virtue'
+  | 'kill';
+
+export type DeathCause =
+  | 'damage'
+  | 'deathblow'
+  | 'decapitated'
+  | 'bleed'
+  | 'blight'
+  | 'burn'
+  | 'heartAttack'
+  | 'executed'
+  | 'starvation'
+  | 'trap'
+  | 'event'
+  | 'expired'; // summon ran out
+
+export type LogTone = 'info' | 'hit' | 'crit' | 'miss' | 'gore' | 'wound' | 'status' | 'stress' | 'heal' | 'death' | 'loot' | 'boss';
+
+/** How much mess a gore event makes, before the gore setting scales it. 1 = splash, 2 = spray, 3 = gibs. */
+export type GoreIntensity = 1 | 2 | 3;
+
+/**
+ * Everything the battle scene, HUD, audio and log need, in the order it happened (ADR 0004). The sim resolves
+ * one action per `next()` and returns its events; presentation never decides outcomes.
+ *
+ * Conventions: `actor` does, `target` receives; `part` is the hit part of the target; amounts are positive
+ * integers; fields ending in `Left` / named `hp`, `stress`, `essence` are the value AFTER the event. Every
+ * state change visible in the HUD has an event, so a client could rebuild the fight from events alone.
+ */
+export type CombatEvent =
+  | { type: 'combatStart'; combatants: CombatantId[]; ambush: AmbushKind; light: number }
+  | { type: 'turnStart'; actor: CombatantId; turn: number }
+  /** The actor loses its turn. */
+  | { type: 'turnSkipped'; actor: CombatantId; reason: 'stun' | 'surprised' | 'affliction' | 'fleeFailed' | 'noAction' }
+  /** Which tactic rule decided the hero's action (index in `CombatState.tactics`; −1 = fallback). */
+  | { type: 'tacticMatched'; ruleId: InstanceId | null; index: number }
+  | {
+      type: 'skillUsed';
+      actor: CombatantId;
+      skillId: SkillId;
+      targets: CombatantId[];
+      anim: SkillAnim;
+      sfx?: SfxId;
+      /** Why this action: tactics, fallback, a queued command, enemy AI, or an affliction acting out. */
+      source: 'tactic' | 'fallback' | 'command' | 'ai' | 'affliction' | 'riposte' | 'trigger';
+    }
+  | {
+      type: 'spellCast';
+      actor: CombatantId;
+      spellId: SpellId;
+      form: SpellForm;
+      itemId: InstanceId;
+      slot: number;
+      targets: CombatantId[];
+      anim: SkillAnim;
+      sfx?: SfxId;
+      /** Scrolls: charges after the cast. */
+      chargesLeft?: number;
+    }
+  | { type: 'spellFailed'; actor: CombatantId; spellId: SpellId; failed: SpellRequirementKind[] }
+  | { type: 'itemUsed'; actor: CombatantId; itemId: InstanceId; baseId: ItemBaseId; slot: number; targets: CombatantId[]; sfx?: SfxId }
+  /** A stack shrank or an item was destroyed (used up, scroll crumbled to ash, ammo spent). */
+  | { type: 'itemConsumed'; itemId: InstanceId; baseId: ItemBaseId; reason: 'used' | 'crumbled' | 'ammo'; stackLeft: number }
+  | { type: 'hit'; actor: CombatantId; target: CombatantId; part: CreaturePartId; crit: boolean }
+  | { type: 'miss'; actor: CombatantId; target: CombatantId }
+  | { type: 'dodge'; actor: CombatantId; target: CombatantId }
+  /** `guard` soaked (part of) a hit. */
+  | { type: 'block'; actor: CombatantId; target: CombatantId; absorbed: number }
+  /** `target` strikes back at `actor`'s attacker out of turn; the counter's own hit/damage events follow. */
+  | { type: 'riposte'; actor: CombatantId; target: CombatantId }
+  | {
+      type: 'damage';
+      /** Omitted for status ticks and costs. */
+      actor?: CombatantId;
+      target: CombatantId;
+      /** Omitted for damage that is not located (blood cost goes to torso and names it). */
+      part?: CreaturePartId;
+      amount: number;
+      /** Removed by armour / resist. */
+      mitigated: number;
+      damageType: DamageType;
+      crit: boolean;
+      /** Total HP of the target after it. */
+      hp: number;
+      source: 'skill' | 'spell' | 'item' | 'status' | 'cost' | 'overflow' | 'trigger';
+    }
+  /** A part's HP or condition changed (also by healing). Drives the body diagram. */
+  | { type: 'partDamaged'; target: CombatantId; part: CreaturePartId; hp: number; maxHp: number; condition: PartCondition; previous: PartCondition }
+  /** A persistent wound was inflicted (hero) or its enemy equivalent (fracture, eye…). */
+  | { type: 'wound'; target: CombatantId; wound: WoundId; part?: CreaturePartId; eye?: EyeId }
+  /**
+   * A part was cut off or destroyed: `sever` (limb), `decapitate` (head), `gib` (the part or the whole body is
+   * blown apart). The renderer stops drawing the part and spawns it as a physics gib.
+   */
+  | { type: 'dismember'; actor?: CombatantId; target: CombatantId; part: CreaturePartId; role: PartRole; kind: 'sever' | 'decapitate' | 'gib'; intensity: GoreIntensity }
+  /** Blood without dismemberment: spray on a hit, pool under a bleeder, mist on a crit. */
+  | { type: 'gore'; target: CombatantId; part?: CreaturePartId; kind: 'spray' | 'pool' | 'mist' | 'gibs'; intensity: GoreIntensity }
+  | { type: 'heal'; actor?: CombatantId; target: CombatantId; part?: CreaturePartId; amount: number; hp: number; source: 'skill' | 'spell' | 'item' | 'status' | 'lifesteal' | 'trigger' }
+  | { type: 'essence'; target: CombatantId; delta: number; essence: number }
+  | { type: 'statusApplied'; actor?: CombatantId; target: CombatantId; status: StatusId; severity?: BleedSeverity; duration: number; stacks: number }
+  | { type: 'statusResisted'; actor?: CombatantId; target: CombatantId; status: StatusId }
+  /** A status did its per-turn work; its damage / heal comes as separate `damage` / `heal` events after it. */
+  | { type: 'statusTicked'; target: CombatantId; status: StatusId; stacks: number; durationLeft: number }
+  | { type: 'statusExpired'; target: CombatantId; status: StatusId; by: 'time' | 'cleanse' | 'death' | 'replaced' }
+  | { type: 'buffApplied'; target: CombatantId; name: string; turns: number; positive: boolean }
+  | { type: 'buffExpired'; target: CombatantId; name: string }
+  | { type: 'stress'; target: CombatantId; delta: number; stress: number; reason: StressReason }
+  /** Stress reached 100: the resolve test result follows as `affliction` or `virtue`. */
+  | { type: 'resolveTest'; target: CombatantId; virtueChance: number }
+  | { type: 'affliction'; target: CombatantId; affliction: AfflictionId; bark?: string }
+  | { type: 'virtue'; target: CombatantId; virtue: VirtueId; bark?: string }
+  /** Stress reached 200. */
+  | { type: 'heartAttack'; target: CombatantId }
+  | { type: 'deathsDoor'; target: CombatantId; entered: boolean }
+  | { type: 'deathblowResisted'; target: CombatantId; chance: number }
+  | { type: 'death'; target: CombatantId; killer?: CombatantId; cause: DeathCause; leavesCorpse: boolean }
+  | { type: 'corpseConsumed'; target: CombatantId; by: CombatantId }
+  | { type: 'move'; target: CombatantId; from: Rank; to: Rank }
+  | { type: 'summon'; actor?: CombatantId; combatant: Combatant }
+  /** A boss changes form (`vicar_sanguis` → beast). */
+  | { type: 'phaseChange'; target: CombatantId; phase: number; form: string; text: string }
+  | { type: 'intent'; actor: CombatantId; intent: Intent }
+  | { type: 'fleeAttempt'; actor: CombatantId; chance: number; success: boolean }
+  | { type: 'commandQueued'; command: CombatCommand }
+  | { type: 'commandRejected'; command: CombatCommand; reason: FailReason }
+  | { type: 'light'; delta: number; light: number }
+  | { type: 'xp'; amount: number }
+  | { type: 'loot'; items: ItemInstance[] }
+  | { type: 'combatEnd'; outcome: CombatOutcome; result: CombatResult }
+  /** Gory prose for the combat log ("The ghoul's claws open your left eye."). */
+  | { type: 'log'; text: string; tone: LogTone };
+
+export type CombatEventType = CombatEvent['type'];
+export type CombatEventOf<T extends CombatEventType> = Extract<CombatEvent, { type: T }>;
+
+/** Result of the headless `simulateFight` (ADR 0004), for tests and balance tools. */
+export interface FightResult {
+  outcome: CombatOutcome;
+  turns: number;
+  /** The hero after the fight (a copy; the input hero is not modified). */
+  hero: Hero;
+  result: CombatResult;
+  /** All events, when asked for. */
+  events?: CombatEvent[];
+}
+
+// ===============================================================================================================
+// §8 Passive tree (registry: src/data/tree — sim-character)
+// ===============================================================================================================
+
+/** Node ids are content. The four start nodes are TREE_START_NODES; keystone nodes use their KeystoneId. */
+export type TreeNodeId = string;
+
+export interface TreeNodeDef {
+  id: TreeNodeId;
+  kind: TreeNodeKind;
+  /** Small nodes may share a generic name ("Strength"). */
+  name: string;
+  description: string;
+  /** Layout position in tree units (origin = centre, +x east, +y south); the view pans / zooms over it. */
+  x: number;
+  y: number;
+  /** Adjacent nodes. Links are undirected and listed on BOTH ends. */
+  links: TreeNodeId[];
+  bonus: Bonus;
+  /** Start nodes: whose start it is. */
+  origin?: OriginId;
+  /** Keystone nodes: the rule (also present in `bonus.rules`). */
+  keystone?: KeystoneId;
+  /** Cluster key for grouping, search and art ("blood", "bulwark"). */
+  cluster?: string;
+  /** Icon key for render/icons; omitted = derived from the first modifier. */
+  icon?: string;
+}
+
+/** The hero's allocation. The origin's start node is always allocated and cannot be refunded. */
+export interface TreeState {
+  allocated: TreeNodeId[];
+}
+
+// ===============================================================================================================
+// §9 Dungeons, level maps, rooms, runs
+// ===============================================================================================================
+
+export type RoomId = string;
+export type EventId = string;
+
+/** Registry: src/data/dungeons (sim-world). */
+export interface DungeonDef {
+  id: DungeonId;
+  name: string;
+  /** "catacombs of bone". */
+  subtitle: string;
+  description: string;
+  /** Post-MVP biomes are listed but not enterable. */
+  available: boolean;
+  enemies: CreatureId[];
+  elites: CreatureId[];
+  /** Boss per depth (index depth − 1); deeper levels cycle with scaling. */
+  bosses: BossId[];
+  /** Relative frequency of each room type in generated maps (boss is placed, not rolled). */
+  roomWeights: Partial<Record<RoomType, number>>;
+  rows: IntRange;
+  nodesPerRow: IntRange;
+  music: MusicTrackId;
+  /** Loot table per room type. */
+  loot: Partial<Record<RoomType, LootTableId>>;
+  /** Item tags that drop more often here. */
+  favouredTags: TagId[];
+}
+
+/**
+ * One node of the level DAG (GDD §9.1). Rows go 0 (entrance side) … rows − 1 (the boss, alone in its row).
+ * Edges only go from a row to the next one.
+ */
+export interface MapNode {
+  id: RoomId;
+  row: number;
+  /** Column within the row, 0-based, left to right. */
+  col: number;
+  type: RoomType;
+  /** Rooms reachable from here (ids in row + 1). */
+  next: RoomId[];
+  /** The type is shown on the map; false = "?" until adjacent / revealed. */
+  revealed: boolean;
+  visited: boolean;
+  /** Layout jitter in −0.5..0.5 cells so the map looks hand-drawn. */
+  jx: number;
+  jy: number;
+}
+
+export interface LevelMap {
+  dungeon: DungeonId;
+  depth: number;
+  seed: number;
+  rows: number;
+  nodes: MapNode[];
+  /** Id of the boss node. */
+  bossId: RoomId;
+}
+
+/** A stat check shown to the player before choosing and rolled by the sim. */
+export interface StatCheck {
+  /** Attributes whose sum (or the best, per `mode`) is tested. */
+  attributes: AttributeId[];
+  mode?: 'sum' | 'best';
+  /** A stat added to the roll (searchPower, trapSense). */
+  stat?: StatKey;
+  difficulty: number;
+}
+
+/** A requirement to pick a choice. */
+export interface ChoiceRequirement {
+  item?: ItemBaseId;
+  /** The item is spent when chosen. */
+  consumesItem?: boolean;
+  gold?: number;
+  hp?: number;
+  attributes?: Partial<Attributes>;
+  flag?: string;
+}
+
+export interface EventOutcomeDef {
+  text: string;
+  effects: Effect[];
+  /** Continue with another event (chains). */
+  next?: EventId;
+  weight?: number;
+}
+
+export interface EventChoiceDef {
+  id: string;
+  label: string;
+  requires?: ChoiceRequirement;
+  check?: StatCheck;
+  /** Outcomes on success (or without a check); one is picked by weight. */
+  success: EventOutcomeDef[];
+  failure?: EventOutcomeDef[];
+  /** Shrines: which canonical action this is. */
+  shrineAction?: ShrineAction;
+}
+
+/**
+ * A text interaction with 2–3 choices (GDD §9.3). The same shape drives events, curios, traps, shrines, rest
+ * sites, treasure chests and exits, so the room screen needs one panel. Registry: src/data/events (sim-world).
+ */
+export interface EventDef {
+  id: EventId;
+  kind: 'event' | 'curio' | 'trap' | 'shrine' | 'rest' | 'treasure' | 'exit';
+  curio?: CurioId;
+  title: string;
+  text: string;
+  /** Art key for the room diorama prop / illustration. */
+  art?: string;
+  dungeons?: DungeonId[];
+  minDepth?: number;
+  weight: number;
+  /** At most once per expedition. */
+  once?: boolean;
+  choices: EventChoiceDef[];
+}
+
+/** A choice as presented right now. */
+export interface RoomChoice {
+  id: string;
+  label: string;
+  /** Tooltip: cost, risk. */
+  hint?: string;
+  /** Success chance in percent when the choice has a check and the hero may see it. */
+  chance?: number;
+  enabled: boolean;
+  /** Why it is disabled. */
+  disabledReason?: FailReason;
+}
+
+/** What the room panel shows: text and the choices available now. Null prompt = nothing to decide. */
+export interface RoomPrompt {
+  title: string;
+  text: string;
+  art?: string;
+  choices: RoomChoice[];
+}
+
+/** Type-specific facts of the current room. */
+export type RoomDetail =
+  | { type: 'combat' | 'elite' | 'boss'; encounter: EncounterInstance; ambush: AmbushKind }
+  | { type: 'treasure'; eventId: EventId; locked: boolean; mimic: boolean; mimicRevealed: boolean; opened: boolean }
+  | { type: 'curio'; eventId: EventId; curio: CurioId; searched: boolean }
+  | { type: 'trap'; eventId: EventId; detected: boolean; sprung: boolean }
+  | { type: 'shrine'; eventId: EventId; used: ShrineAction | null }
+  | { type: 'rest'; eventId: EventId; rested: boolean }
+  | { type: 'merchant'; shop: ShopState }
+  | { type: 'event'; eventId: EventId }
+  | { type: 'exit'; eventId: EventId };
+
+/**
+ * `prompt`: waiting for `resolveRoom(choice)` · `combat`: a fight is running (`combat` set) ·
+ * `loot`: the loot grid is open · `done`: nothing left, the player may move on.
+ */
+export type RoomPhase = 'prompt' | 'combat' | 'loot' | 'done';
+
+/** The room the hero is in. Generated on entry from the node's seed. */
+export interface RoomState {
+  nodeId: RoomId;
+  type: RoomType;
+  seed: number;
+  /** Diorama variant index for the renderer (stable per room). */
+  variant: number;
+  phase: RoomPhase;
+  detail: RoomDetail;
+  prompt: RoomPrompt | null;
+  combat: CombatState | null;
+  /** Loot pile (grid id `loot`): the player drags what fits; the rest is left behind. */
+  loot: Grid | null;
+  /** Narrative lines so far (event outcomes, check results), oldest first. */
+  log: { text: string; tone: LogTone }[];
+}
+
+export interface HungerState {
+  /** Rooms entered since the last meal. */
+  roomsSinceMeal: number;
+  /** The next meal is due when `roomsSinceMeal` reaches this (rolled 5–7, GDD §9.1). */
+  nextMealAt: number;
+  /** A meal was due and there was no ration: −HP and stress each room until fed. */
+  starving: boolean;
+}
+
+/**
+ * `map`: choosing the next room · `room`: inside a room (see `room.phase`) · `aftermath`: boss dead, choose
+ * Descend / Return · `dead` / `extracted`: finished, summary pending; the run is removed when the player
+ * continues to the village.
+ */
+export type RunStatus = 'map' | 'room' | 'aftermath' | 'dead' | 'extracted';
+
+export type ExtractionMethod = 'boss' | 'exit' | 'return_bell';
+
+export interface RunCounters {
+  roomsEntered: number;
+  roomsCleared: number;
+  fights: number;
+  kills: number;
+  bossesKilled: number;
+  xpGained: number;
+  /** Deepest level reached. */
+  deepest: number;
+}
+
+/**
+ * An expedition (GDD §9).
+ *
+ * Gold (choice, GDD §7.5 / §9.1): banked gold is the number `VillageState.gold` and is never at risk. Gold found
+ * in a dungeon is `gold_coins` ITEMS that take grid space (a `coin_purse` helps); the peddler trades in carried
+ * coins. On returning to the village carried coins are deposited automatically; on death they are lost with
+ * everything else outside the pouch.
+ */
+export interface RunState {
+  id: InstanceId;
+  seed: number;
+  /** Stream for run-level rolls. Map, rooms and fights fork from `seed` by label so they are order-independent. */
+  rng: RngState;
+  dungeon: DungeonId;
+  /** Level, 1-based. */
+  depth: number;
+  status: RunStatus;
+  map: LevelMap;
+  /** Node the hero is in / last visited; null before the first room of a level. */
+  position: RoomId | null;
+  room: RoomState | null;
+  /** 0–100 (GDD §9.1). */
+  light: number;
+  hunger: HungerState;
+  buffs: TimedBonus[];
+  counters: RunCounters;
+  /** Events flagged `once` already seen this expedition. */
+  seenEvents: EventId[];
+  /** How the run ended, once it has. */
+  ended?: { outcome: 'extracted'; method: ExtractionMethod } | { outcome: 'dead'; cause: DeathCause; killer?: CreatureId };
+}
+
+/**
+ * What exploration tells the presentation layer (the `CombatEvent` of the dungeon). Returned by sim/run actions.
+ */
+export type RunEvent =
+  | { type: 'runStarted'; dungeon: DungeonId; depth: number }
+  | { type: 'roomEntered'; nodeId: RoomId; roomType: RoomType }
+  | { type: 'light'; delta: number; light: number; band: LightBand }
+  | { type: 'hunger'; ate: boolean; starving: boolean; rationsLeft: number }
+  | { type: 'stress'; delta: number; stress: number; reason: StressReason }
+  | { type: 'resolveTest'; virtueChance: number }
+  | { type: 'affliction'; affliction: AfflictionId }
+  | { type: 'virtue'; virtue: VirtueId }
+  | { type: 'damage'; part: BodyPartId; amount: number; damageType: DamageType; hp: number }
+  | { type: 'heal'; part?: BodyPartId; amount: number; hp: number }
+  | { type: 'wound'; wound: WoundId; part?: BodyPartId; eye?: EyeId }
+  | { type: 'woundTreated'; wound: WoundId; part?: BodyPartId; removed: boolean }
+  | { type: 'statusApplied'; status: StatusId; severity?: BleedSeverity }
+  | { type: 'statusExpired'; status: StatusId }
+  | { type: 'deathsDoor'; entered: boolean }
+  | { type: 'check'; check: StatCheck; chance: number; success: boolean }
+  | { type: 'ambush'; kind: AmbushKind }
+  | { type: 'combatStarted'; encounter: EncounterInstance }
+  | { type: 'combatEnded'; outcome: CombatOutcome }
+  | { type: 'trapSprung'; detected: boolean; avoided: boolean }
+  | { type: 'mimicRevealed' }
+  | { type: 'loot'; items: InstanceId[] }
+  | { type: 'itemGained'; itemId: InstanceId; baseId: ItemBaseId; count: number }
+  | { type: 'itemLost'; baseId: ItemBaseId; count: number; reason: 'used' | 'cost' | 'stolen' | 'noSpace' | 'death' }
+  | { type: 'gold'; delta: number; reason: 'found' | 'spent' | 'deposited' | 'lost' }
+  | { type: 'xp'; amount: number }
+  | { type: 'levelUp'; level: number; skillPoints: number }
+  | { type: 'trauma'; trauma: TraumaId; gained: boolean }
+  | { type: 'buff'; buff: TimedBonus; gained: boolean }
+  | { type: 'reveal'; what: 'map' | 'mimic' | 'intents' | 'hiddenLoot' }
+  | { type: 'roomCleared'; nodeId: RoomId }
+  | { type: 'bossDefeated'; boss: CreatureId }
+  | { type: 'descended'; depth: number }
+  | { type: 'extracted'; method: ExtractionMethod; summary: RunSummary }
+  | { type: 'died'; cause: DeathCause; summary: RunSummary }
+  | { type: 'log'; text: string; tone: LogTone };
+
+export type RunEventType = RunEvent['type'];
+
+/** Shown on the death and extraction screens; kept as `GameState.lastRun`. */
+export interface RunSummary {
+  outcome: 'extracted' | 'dead';
+  method?: ExtractionMethod;
+  cause?: DeathCause;
+  /** Name of what killed the hero. */
+  killer?: string;
+  dungeon: DungeonId;
+  depth: number;
+  counters: RunCounters;
+  /** Coins deposited (extraction) or lost (death). */
+  gold: number;
+  /** Items brought home / lost, as base ids with counts for the list. */
+  items: { baseId: ItemBaseId; rarity: Rarity; count: number }[];
+  /** Sell value of `items`. */
+  itemsValue: number;
+  levelsGained: number;
+  traumasGained: TraumaId[];
+  /** Persistent wounds the hero came back with. */
+  wounds: WoundId[];
+}
+
+// ===============================================================================================================
+// §10 Village
+// ===============================================================================================================
+
+/** Registry: src/data/shops (sim-world). */
+export interface ShopDef {
+  id: ShopId;
+  /** The building it is in; omitted for the dungeon peddler. */
+  building?: BuildingId;
+  name: string;
+  keeper: string;
+  /** Greeting lines. */
+  barks: string[];
+  /** Always in stock, unlimited. */
+  staples: ItemBaseId[];
+  /** Random stock rolled at each restock. */
+  stock: { kinds?: ItemKind[]; baseIds?: ItemBaseId[]; count: IntRange; rarities?: Partial<Record<Rarity, number>> }[];
+  /** Price multipliers in percent of item value: buying from the shop, selling to it. */
+  buyPct: number;
+  sellPct: number;
+  /** Kinds it buys; omitted = nothing, the market buys everything (GDD §10 "sell anything"). */
+  buys?: ItemKind[] | 'all';
+  services: ServiceId[];
+}
+
+/** One offer. `stock` −1 = unlimited (staples). */
+export interface ShopOffer {
+  item: ItemInstance;
+  price: number;
+  stock: number;
+}
+
+export interface ShopState {
+  id: ShopId;
+  offers: ShopOffer[];
+  /** Items the player sold here this visit cycle, available to buy back at the sale price until restock. */
+  buyback: ShopOffer[];
+  /** `GameState.meta.expeditions` at the last restock. */
+  restockedAt: number;
+}
+
+/** What a service applies to. */
+export type ServiceTarget =
+  | { kind: 'none' }
+  | { kind: 'wound'; woundId: InstanceId }
+  | { kind: 'trauma'; trauma: TraumaId }
+  | { kind: 'item'; itemId: InstanceId; runeItemId?: InstanceId; socket?: number }
+  | { kind: 'prosthetic'; itemId: InstanceId; socket: ProstheticSocket };
+
+/** A service as offered right now: `listServices(state, building)` (sim/village). */
+export interface ServiceOffer {
+  service: ServiceId;
+  target: ServiceTarget;
+  label: string;
+  description: string;
+  price: number;
+  enabled: boolean;
+  disabledReason?: FailReason;
+}
+
+export interface VillageState {
+  /** Banked gold (GDD §10: starts at 250). */
+  gold: number;
+  /** 10 wide; rows = 12 + 4 × vaultLevel, up to 40 (GDD §7.1). */
+  stash: Grid;
+  /** Vault upgrades bought (0–7). */
+  vaultLevel: number;
+  /** Secure pouch upgrades bought (0 = 2×2, 1 = 3×3). */
+  pouchLevel: number;
+  shops: Partial<Record<ShopId, ShopState>>;
+  unlockedDungeons: DungeonId[];
+  /** Deepest level whose boss was killed, per dungeon. */
+  progress: Partial<Record<DungeonId, number>>;
+}
+
+// ===============================================================================================================
+// The hero
+// ===============================================================================================================
+
+export interface Hero {
+  id: InstanceId;
+  name: string;
+  origin: OriginId;
+  /** 1..MAX_LEVEL. */
+  level: number;
+  /** XP into the current level: 0 ≤ xp < xpToNext(level) (GDD §3.4). Never lost. */
+  xp: number;
+  /** Unspent passive points (1 per level gained). */
+  skillPoints: number;
+  /** Base 10 + origin spread; everything else comes from modifiers. */
+  baseAttributes: Attributes;
+  tree: TreeState;
+  body: Body;
+  mind: Mind;
+  /** Current essence (max from stats). */
+  essence: number;
+  /** Persistent statuses carried between rooms (`bleed`, `blight`); fight-only statuses live on the combatant. */
+  statuses: StatusInstance[];
+  inventory: HeroInventory;
+  tactics: TacticRule[];
+}
+
+/** Options of a new game (title screen, `__ds.newGame`). */
+export interface NewGameOptions {
+  name?: string;
+  origin?: OriginId;
+  seed?: number;
+}
+
+// ===============================================================================================================
+// Settings (persisted separately from the save, key `ds.settings`)
+// ===============================================================================================================
+
+export interface Settings {
+  version: number;
+  /** 0..1 per bus. */
+  volume: { master: number; music: number; sfx: number };
+  gore: GoreLevel;
+  /** Screen shake scale 0..1 (0 = off). */
+  screenShake: number;
+  /** Default speed when a fight starts. */
+  combatSpeed: CombatSpeed;
+}
+
+// ===============================================================================================================
+// GameState — the save
+// ===============================================================================================================
+
+/** Bump when the save shape changes and add a migration in src/core/save.ts. */
+export const GAME_STATE_VERSION = 1;
+
+export interface GameMeta {
+  /** Expeditions started (drives shop restock). */
+  expeditions: number;
+  deaths: number;
+  extractions: number;
+  kills: number;
+  bossesKilled: number;
+}
+
+/**
+ * The single serializable game state (ARCHITECTURE "Rules between layers").
+ *  - `hero` is null until a game is created on the title screen.
+ *  - `run` is null in the village; while it is set the hero is in a dungeon.
+ *  - The screen is NOT saved: the app derives where to resume from `hero` / `run.status` / `run.room.phase`.
+ */
+export interface GameState {
+  version: number;
+  /** Master seed of this save; run seeds derive from it and `meta.expeditions`. */
+  seed: number;
+  ids: IdSource;
+  hero: Hero | null;
+  village: VillageState;
+  run: RunState | null;
+  /** Summary of the last finished run, for the death / extraction screens. */
+  lastRun: RunSummary | null;
+  meta: GameMeta;
+  /** Story flags set by events. */
+  flags: Record<string, boolean | number | string>;
+}
+
+// ===============================================================================================================
+// Registry map — where content lives (each `index.ts` exports the list, a `getX(id)` that throws on unknown ids,
+// and where useful a `findX(id): X | undefined`)
+// ===============================================================================================================
+//
+// | registry (owner)                    | exports                                                              |
+// |-------------------------------------|----------------------------------------------------------------------|
+// | src/data/origins/   (sim-character) | ORIGIN_DEFS, getOrigin(id): OriginDef                                |
+// | src/data/tree/      (sim-character) | TREE_NODES, getTreeNode(id): TreeNodeDef                             |
+// | src/data/body/      (sim-character) | getWoundDef, getTraumaDef, getAfflictionDef, getVirtueDef            |
+// | src/data/items/     (sim-items)     | ITEM_BASE_DEFS, getItemBase(id): ItemBaseDef, RELICS, getRelic,      |
+// |                                     | LOOT_TABLES, getLootTable                                            |
+// | src/data/affixes/   (sim-items)     | AFFIXES, getAffix(id): AffixDef                                      |
+// | src/data/sets/      (sim-items)     | SET_DEFS, getSet(id): SetDef, SYNERGIES, getSynergy(tag): SynergyDef |
+// | src/data/skills/    (sim-combat)    | SKILLS, getSkill(id): SkillDef, STATUS_DEFS, getStatusDef(id)        |
+// | src/data/spells/    (sim-combat)    | SPELL_DEFS, getSpell(id): SpellDef                                   |
+// | src/data/enemies/   (sim-combat)    | ENEMY_DEFS, getEnemy(id): EnemyDef, ENCOUNTERS, getEncounter(id)     |
+// | src/data/dungeons/  (sim-world)     | DUNGEON_DEFS, getDungeon(id): DungeonDef                             |
+// | src/data/events/    (sim-world)     | EVENTS, getEvent(id): EventDef                                       |
+// | src/data/shops/     (sim-world)     | SHOP_DEFS, getShop(id): ShopDef                                      |
+//
+// `src/data` may import `src/sim/types.ts` (types only) and `src/data/ids.ts`; `src/sim/<area>` imports the
+// registries it needs. Neither imports render, ui, audio or app.
