@@ -122,18 +122,23 @@ export function bufferDataUrl(buf: PixelBuffer): string {
   return c.toDataURL('image/png');
 }
 
-/** Data URLs of cursors per `id@scale` (a handful: six cursors × the scales actually used). */
-const cursorUrls = new Map<string, string>();
+/** Cursor images per encoder and `id@scale` (a handful: six cursors × the scales actually used). */
+const cursorUrls = new WeakMap<Encode, Map<string, { url: string; hot: readonly [number, number] }>>();
 
 function cursorUrl(id: (typeof CURSOR_IDS)[number], k: number, encode: Encode): { url: string; hot: readonly [number, number] } {
-  const key = `${id}@${k}`;
-  const c = cursor(id, k);
-  let url = cursorUrls.get(key);
-  if (!url) {
-    url = encode(c.buf);
-    cursorUrls.set(key, url);
+  let byKey = cursorUrls.get(encode);
+  if (!byKey) {
+    byKey = new Map();
+    cursorUrls.set(encode, byKey);
   }
-  return { url, hot: c.hot };
+  const key = `${id}@${k}`;
+  let hit = byKey.get(key);
+  if (!hit) {
+    const c = cursor(id, k);
+    hit = { url: encode(c.buf), hot: c.hot };
+    byKey.set(key, hit);
+  }
+  return hit;
 }
 
 /** The live install per root: a newer install owns the variables; an older dispose leaves them alone. */
