@@ -4,11 +4,16 @@
 import { PixelBuffer } from '../pixel/buffer';
 import { FxSystem } from './system';
 import { bloodbathPlate } from './bloodbath';
-export function benchmarkBattle(frames = 240) {
+import { signatureDuration, type SignatureId } from './sequence-types';
+export function benchmarkBattle(frames = 240, signature?: SignatureId) {
   const { fx, render } = bloodbathPlate(),
     samples: number[] = [];
   for (let i = 0; i < frames + 30; i++) {
     const start = performance.now();
+    if (signature && i % Math.ceil(signatureDuration(signature) / (1000 / 60)) === 0) {
+      const targets = [332, 412, 492, 572].map((x) => ({ x, y: 215, feet: 270 }));
+      fx.signature(signature, { ...targets[0]!, sx: 225, sy: 217, dir: 1, targets });
+    }
     fx.spray(229 + (i % 4) * 80, 205, -1.2, 'undead', 2);
     fx.update(1000 / 60);
     render((i * 1000) / 60);
