@@ -5,16 +5,15 @@
 import type { ItemBaseId, TraumaId, WoundId } from '../../data/ids';
 import { DEFAULT_TRAUMA_CURE_COST } from '../../data/shops';
 import { TRAUMA_DEFS, WOUND_DEFS } from '../../data/body';
+import { ITEM_BASE_DEFS, findItemBase as findBase } from '../../data/items';
 import type { ItemBaseDef } from '../types';
 
-const BASES: readonly ItemBaseDef[] = [];
-
 export function itemBaseList(): readonly ItemBaseDef[] {
-  return BASES;
+  return ITEM_BASE_DEFS;
 }
 
 export function findItemBase(id: ItemBaseId): ItemBaseDef | undefined {
-  return BASES.find((b) => b.id === id);
+  return findBase(id);
 }
 
 export function traumaCureCost(id: TraumaId): number {
