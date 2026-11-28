@@ -482,9 +482,11 @@
   flex: 1 1 0;
   min-width: 0;
 }
-/* on a half-width bar a full-height mark would cut through the label: two ticks, above and below the text */
+/* on a half-width bar a mark would cut through the label ("STRE$S"): two ticks on the frame, outside the bar */
 .bt-hero__pair .bt-meter__mark,
 :root[data-skin] .bt-hero__pair .bt-meter__mark {
+  top: -2px;
+  bottom: -2px;
   width: 1px;
   margin-left: 0;
   background: linear-gradient(to bottom, var(--ds-bone-bright) 0 2px, transparent 2px calc(100% - 2px), var(--ds-bone-bright) calc(100% - 2px));
