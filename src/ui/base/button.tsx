@@ -1,6 +1,6 @@
 import type { CSSProperties, ComponentChildren } from 'preact';
-import { audio } from '../../app/audio-port';
-import type { SfxId } from '../../data/ids';
+import { uiSound } from '../../app/ui-sound';
+import type { UiSound } from '../../app/ui-sound';
 
 export interface ButtonProps {
   /** Stable id for tests and tools (`data-testid`). Required: every interactive element has one. */
@@ -15,8 +15,8 @@ export interface ButtonProps {
   selected?: boolean;
   /** Native tooltip; for rich ones wrap the button in `<Tooltip>`. */
   title?: string;
-  /** Sound on click (default `ui_click`); null = silent. */
-  sfx?: SfxId | null;
+  /** Sound on click (default 'click'; 'close' for back / cancel, 'purchase', 'sell'…); null = silent. */
+  sound?: UiSound | null;
   type?: 'button' | 'submit';
   class?: string;
   style?: CSSProperties;
@@ -32,7 +32,7 @@ export function Button({
   block = false,
   selected = false,
   title,
-  sfx = 'ui_click',
+  sound = 'click',
   type = 'button',
   class: cls,
   style,
@@ -58,11 +58,11 @@ export function Button({
       aria-pressed={selected ? 'true' : undefined}
       data-testid={testid}
       onClick={(event) => {
-        if (sfx) audio.sfx(sfx);
+        if (sound) uiSound(sound);
         onClick?.(event);
       }}
       onPointerEnter={() => {
-        if (!disabled) audio.sfx('ui_hover', { volume: 0.5 });
+        if (!disabled) uiSound('hover');
       }}
     >
       {children}

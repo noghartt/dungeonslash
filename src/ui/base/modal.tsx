@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import { audio } from '../../app/audio-port';
+import { uiSound } from '../../app/ui-sound';
 import { Button } from './button';
 import { Panel } from './panel';
 
@@ -28,12 +28,12 @@ export function Modal({ open, title, onClose, footer, testid, width, variant = '
 
   useEffect(() => {
     if (!open) return;
-    audio.sfx('ui_open');
+    uiSound('open');
     const onKey = (event: KeyboardEvent): void => {
       const close = onCloseRef.current;
       if (event.key === 'Escape' && close) {
         event.stopPropagation();
-        audio.sfx('ui_close');
+        uiSound('close');
         close();
       }
     };
@@ -54,7 +54,7 @@ export function Modal({ open, title, onClose, footer, testid, width, variant = '
       data-testid={`${testid}-backdrop`}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget && onClose) {
-          audio.sfx('ui_close');
+          uiSound('close');
           onClose();
         }
       }}
@@ -66,7 +66,7 @@ export function Modal({ open, title, onClose, footer, testid, width, variant = '
           testid={testid}
           actions={
             onClose ? (
-              <Button testid={`${testid}-close`} size="small" variant="ghost" sfx="ui_close" onClick={onClose} title="Close (Esc)">
+              <Button testid={`${testid}-close`} size="small" variant="ghost" sound="close" onClick={onClose} title="Close (Esc)">
                 x
               </Button>
             ) : undefined
