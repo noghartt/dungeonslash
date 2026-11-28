@@ -96,8 +96,8 @@ export function StashScreen(_props: ScreenProps) {
         </div>
         <GridView gridId="stash" testid="stash" rows={11} match={match} />
         <div class="stash-foot">
-          <span class="ds-label" data-testid="stash-rows">
-            {stash.h}/{STASH_MAX_ROWS} rows
+          <span class="ds-label" data-testid="stash-rows" title="Stash rows (max 40)">
+            {stash.h}/{STASH_MAX_ROWS}
           </span>
           <Button
             testid="stash-upgrade"
@@ -117,12 +117,12 @@ export function StashScreen(_props: ScreenProps) {
             class={pouchOffer && !pouchBig && pouchOffer.price > v.gold ? 'stash-poor' : ''}
             onClick={() => perform('upgradePouch', (s) => upgradePouch(s), 'purchase', true)}
           >
-            {pouchBig ? 'Pouch max' : `Pouch 3×3${pouchOffer ? ` ${pouchOffer.price}g` : ''}`}
+            {pouchBig ? 'Pouch max' : `Pouch${pouchOffer ? ` ${pouchOffer.price}g` : ''}`}
           </Button>
           <Button
             testid="stash-deposit"
             size="small"
-            title="Bank every carried gold coin"
+            title="Bank coins: every gold coin you carry goes into the Vault"
             onClick={() => {
               // a stub must not reach game.act (it would switch the app to skeleton mode): try a copy first
               try {
@@ -135,7 +135,7 @@ export function StashScreen(_props: ScreenProps) {
               flash(n ? `Banked ${n} gold` : 'No coins to bank', n ? 'ok' : 'bad');
             }}
           >
-            Bank coins
+            Bank
           </Button>
         </div>
       </Panel>
