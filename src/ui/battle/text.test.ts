@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { SPELL_REQUIREMENT_KINDS, STATUSES } from '../../data/ids';
 import { defaultTactics, getSkill, getStatusDef } from '../../data/skills';
 import type { ViewPart } from '../../render/scenes/battle';
-import type { Intent } from '../../sim/types';
+import type { Intent, TacticRule } from '../../sim/types';
 import {
   INTENT_WORD,
   LIGHT_BAND_LABEL,
   REQUIREMENT_TEXT,
   commandLine,
+  escalationTag,
   intentLine,
   lightBandOf,
   mindLine,
@@ -75,14 +76,17 @@ describe('battle HUD words', () => {
   });
 
   it('spells out the tactic rule that fired', () => {
-    const tactics = defaultTactics('templar');
+    // its own rules: what the default lists hold is sim-combat's to change
+    const tactics: TacticRule[] = [
+      { id: 'r1', enabled: true, when: [{ kind: 'always' }], do: { kind: 'defend' } },
+      { id: 'r2', enabled: true, when: [{ kind: 'selfHpPct', op: 'lt', value: 35 }], do: { kind: 'item', baseId: 'blood_vial' } },
+    ];
     expect(ruleLine(null, tactics)).toBeNull();
     expect(ruleLine({ index: -1, ruleId: null, turn: 3 }, tactics)).toEqual({ label: 'Fallback', text: 'no rule matched: best weapon skill' });
-    const vial = tactics.findIndex((r) => r.do.kind === 'item' && r.do.baseId === 'blood_vial' && r.when.some((c) => c.kind === 'selfHpPct'));
-    expect(vial).toBeGreaterThanOrEqual(0);
-    const line = ruleLine({ index: vial, ruleId: tactics[vial]!.id, turn: 3 }, tactics);
-    expect(line?.label).toBe(`Rule ${vial + 1}`);
+    const line = ruleLine({ index: 1, ruleId: 'r2', turn: 3 }, tactics);
+    expect(line?.label).toBe('Rule 2');
     expect(line?.text).toMatch(/^when .*HP.*35.* → use Blood Vial from the belt$/);
+    expect(ruleLine({ index: 0, ruleId: 'r1', turn: 3 }, tactics)?.text).toMatch(/^always → \w/);
     // every default rule of every origin reads as a sentence
     for (const origin of ['templar', 'hunter', 'occultist', 'gravedigger'] as const) {
       defaultTactics(origin).forEach((rule, index) => {
@@ -91,6 +95,19 @@ describe('battle HUD words', () => {
         expect(text).not.toMatch(/undefined|\[object/);
       });
     }
+  });
+
+  it('tags the escalation: a countdown in the hero\'s turns, then the bonus', () => {
+    const at = (heroTurn: number, bonus = 0) => ({ active: bonus > 0, damageBonus: bonus, startsAtTurn: 20, heroTurn, regenStopped: bonus > 0 });
+    expect(escalationTag(null)).toBeNull();
+    expect(escalationTag(at(1))).toBeNull();
+    expect(escalationTag(at(16))).toBeNull();
+    expect(escalationTag(at(17))).toMatchObject({ state: 'soon', label: 'in 3' });
+    expect(escalationTag(at(19))?.note).toMatch(/^In 1 of your turns \(your 20th\)/);
+    expect(escalationTag(at(20, 0.1))).toMatchObject({ state: 'active', label: '+10%', title: 'The dark loses patience' });
+    expect(escalationTag(at(23, 0.4))?.label).toBe('+40%');
+    expect(escalationTag(at(23, 0.4))?.note).toMatch(/40% harder.*Nothing regenerates/);
+    expect(escalationTag(at(22, 0.30000000000000004))?.label).toBe('+30%');
   });
 
   it('gives the reason a prepared spell cannot be cast', () => {

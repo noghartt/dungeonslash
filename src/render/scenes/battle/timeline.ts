@@ -23,7 +23,7 @@ import type { ActorAnim, AnimTiming } from '../../sprites/types';
 /** Where an actor is sent: its slot, in front of a target, off the stage (flight), or onto it (a summon). */
 export type MoveTo = 'home' | 'strike' | 'flee';
 
-export type BannerTone = 'ambush' | 'affliction' | 'virtue' | 'door' | 'boss' | 'victory' | 'defeat' | 'fled' | 'resolve';
+export type BannerTone = 'ambush' | 'affliction' | 'virtue' | 'door' | 'boss' | 'victory' | 'defeat' | 'fled' | 'resolve' | 'dark';
 
 export type Op =
   /** whose turn it is (null: nobody) */

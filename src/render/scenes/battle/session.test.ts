@@ -7,7 +7,7 @@ import type { CreatureId, OriginId } from '../../../data/ids';
 import { createCombat, isOver, next } from '../../../sim/combat';
 import { genContext, makeHero } from '../../../sim/combat/testkit';
 import { emptyGameState, emptyRunCounters, freshHunger } from '../../../sim/defaults';
-import type { CombatCommand, CombatEvent, CombatEventType, GameState, RunState } from '../../../sim/types';
+import type { CombatCommand, CombatEvent, CombatEventType, CombatState, GameState, RunState } from '../../../sim/types';
 import { battle } from './session';
 import type { Stage } from './session';
 import type { Op } from './timeline';
@@ -119,6 +119,7 @@ function headless(state: GameState): CombatEvent[] {
 }
 
 const STEP = 1000 / 60;
+const original = battle.readEscalation;
 
 function enter(state: GameState): FakeStage {
   game.loadState(state);
@@ -252,6 +253,50 @@ describe('battle session', () => {
     expect(battle.update(10)).toEqual({ action: 40, fx: 40 });
     stage.scale = 0;
     expect(battle.update(10)).toEqual({ action: 0, fx: 40 });
+  });
+
+  it('reports the escalation at rest and says once when the dark loses patience', () => {
+    // the rule is sim-combat's (R5); the session only reads it: here from the hero's own turns, early
+    const read = (combat: CombatState) => {
+      const turns = combat.combatants[0]?.turns ?? 0;
+      const steps = Math.max(0, turns - 1);
+      return { active: steps > 0, damageBonus: steps / 10, startsAtTurn: 3, heroTurn: turns + 1, regenStopped: steps > 0 };
+    };
+    battle.readEscalation = read;
+    try {
+      const stage = enter(fightState('templar', ['grave_knight'], 6));
+      battle.setSpeed(4);
+      expect(battle.escalation.peek()).toEqual({ active: false, damageBonus: 0, startsAtTurn: 3, heroTurn: 1, regenStopped: false });
+      const banners = new Set<number>();
+      let last = 0;
+      play(stage, {
+        max: 60000,
+        each: () => {
+          const b = battle.banner.peek();
+          if (b?.tone === 'dark') banners.add(b.id);
+          const e = battle.escalation.peek();
+          // it only ever grows, and it is what the sim says of the state shown
+          if (e) {
+            expect(e.damageBonus).toBeGreaterThanOrEqual(last);
+            last = e.damageBonus;
+          }
+          const snap = battle.snapshot.peek();
+          if (snap && e && !snap.combat.outcome) expect(e).toEqual(read(snap.combat));
+        },
+      });
+      expect(last).toBeGreaterThan(0);
+      expect(banners.size).toBe(1);
+
+      // a fight picked up when it already runs: the tag is there, the announcement is not repeated
+      battle.detach();
+      resetGameForTests();
+      battle.readEscalation = () => ({ active: true, damageBonus: 0.4, startsAtTurn: 20, heroTurn: 23, regenStopped: true });
+      enter(fightState('templar', ['skeleton_soldier'], 2));
+      expect(battle.escalation.peek()?.damageBonus).toBe(0.4);
+      expect(battle.banner.peek()).toBeNull();
+    } finally {
+      battle.readEscalation = original;
+    }
   });
 
   it('waits while another screen covers the battle', () => {
