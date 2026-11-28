@@ -1,3 +1,4 @@
+import { cyclicHz, hz } from './loop';
 import type { Note } from './score';
 export function random(seed: number) {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -62,16 +63,25 @@ function nave(c: BaseAudioContext) {
   impulses.set(c, ir);
   return ir;
 }
-const sends = new WeakMap<AudioNode, { room: ConvolverNode; inputs: Map<string, GainNode> }>();
-function desk(c: BaseAudioContext, destination: AudioNode, patch: Note['patch']) {
-  let desk = sends.get(destination);
-  if (!desk) {
-    const room = c.createConvolver();
-    room.buffer = nave(c);
-    room.connect(destination);
-    desk = { room, inputs: new Map() };
-    sends.set(destination, desk);
+const rooms = new WeakMap<BaseAudioContext, { node: ConvolverNode; return: GainNode }>();
+const sends = new WeakMap<AudioNode, { wet: GainNode; inputs: Map<string, GainNode> }>();
+export function strip(c: BaseAudioContext, music: GainNode, level: number) {
+  let room = rooms.get(c);
+  if (!room) {
+    const node = c.createConvolver(),
+      ret = gain(c, 1, music);
+    node.buffer = nave(c);
+    node.connect(ret);
+    room = { node, return: ret };
+    rooms.set(c, room);
   }
+  const dry = gain(c, level, music),
+    wet = gain(c, level, room.node);
+  sends.set(dry, { wet, inputs: new Map() });
+  return { dry, wet, room: room.return };
+}
+export function desk(c: BaseAudioContext, destination: AudioNode, patch: Note['patch']) {
+  const desk = sends.get(destination)!;
   let input = desk.inputs.get(patch);
   if (!input) {
     input = gain(c, 1, destination);
@@ -89,7 +99,7 @@ function desk(c: BaseAudioContext, destination: AudioNode, patch: Note['patch'])
       whisper: 0.58,
       chain: 0.51,
     };
-    input.connect(gain(c, levels[patch], desk.room));
+    input.connect(gain(c, levels[patch], desk.wet));
     desk.inputs.set(patch, input);
   }
   return input;
@@ -147,11 +157,18 @@ export function grit(c: BaseAudioContext, d: AudioNode) {
   w.connect(d);
   return w;
 }
-export function voice(c: BaseAudioContext, d: AudioNode, t: number, len: number, n: Note) {
-  const f = 440 * 2 ** ((n.key - 69) / 12),
+export function patchVoice(
+  c: BaseAudioContext,
+  d: AudioNode,
+  t: number,
+  len: number,
+  n: Note,
+  cyclic = false,
+) {
+  const tune = cyclic ? cyclicHz : (h: number) => h;
+  const f = tune(hz(n.key)),
     v = n.velocity,
     patch = n.patch;
-  d = desk(c, d, patch);
   const breath = (hz: number, length: number, strength: number, q = 0.85) =>
     hiss(
       c,
@@ -163,7 +180,7 @@ export function voice(c: BaseAudioContext, d: AudioNode, t: number, len: number,
   const shake = (param: AudioParam, speed: number, depth: number, delay: number) => {
     const o = c.createOscillator(),
       g = c.createGain();
-    o.frequency.value = speed;
+    o.frequency.value = tune(speed);
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(depth, t + Math.min(len * 0.65, delay));
     o.connect(g);
@@ -183,11 +200,11 @@ export function voice(c: BaseAudioContext, d: AudioNode, t: number, len: number,
   ) =>
     tone(
       c,
-      env(c, out, t, len, amp * v, attack, sustain, release),
+      env(c, out, t, len, amp * v, attack, cyclic ? 1 : sustain, release),
       t,
       len + release,
-      f * ratio,
-      f * end,
+      tune(f * ratio),
+      tune(f * end),
       wave,
     );
   switch (patch) {
@@ -203,13 +220,13 @@ export function voice(c: BaseAudioContext, d: AudioNode, t: number, len: number,
       partial(4.006, 0.023, 'triangle', 0.025, 0.7, 0.14);
       break;
     case 'choir': {
-      const a = env(c, d, t, len, 0.095 * v, 0.28, 0.89, 0.36),
+      const a = env(c, d, t, len, 0.095 * v, 0.28, cyclic ? 1 : 0.89, 0.36),
         o = c.createOscillator();
       o.type = 'sawtooth';
       o.frequency.value = f;
       const twin = c.createOscillator();
       twin.type = 'sawtooth';
-      twin.frequency.value = f * 0.9965;
+      twin.frequency.value = tune(f * 0.9965);
       const unison = c.createGain();
       unison.gain.value = 0.55;
       twin.connect(unison);
@@ -224,7 +241,7 @@ export function voice(c: BaseAudioContext, d: AudioNode, t: number, len: number,
       ]) {
         const band = filter(c, gain(c, mix!, a), 'bandpass', hz!, q!);
         band.frequency.setValueAtTime(hz!, t);
-        band.frequency.exponentialRampToValueAtTime(to!, t + len * 0.68);
+        band.frequency.exponentialRampToValueAtTime(to!, t + (cyclic ? 0.73 : len * 0.68));
         o.connect(band);
         unison.connect(band);
       }
@@ -264,7 +281,7 @@ export function voice(c: BaseAudioContext, d: AudioNode, t: number, len: number,
         filter(c, d, 'lowpass', bright ? 1950 : 930),
       );
       const vibr = c.createOscillator();
-      vibr.frequency.value = bright ? 5.3 : 4.6;
+      vibr.frequency.value = tune(bright ? 5.3 : 4.6);
       const depth = c.createGain();
       breath(bright ? 2300 : 1380, Math.min(len, 0.16), 0.072);
       depth.gain.setValueAtTime(0, t);
