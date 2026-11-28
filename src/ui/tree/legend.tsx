@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { getTreeNode } from '../../data/tree';
 import type { TreeNodeDef } from '../../sim/types';
+import { Panel } from '../base';
 import { drawNode, pixelLine, readPalette } from './draw';
 import { ICON_ZOOM } from './model';
 import type { NodeState } from './model';
@@ -47,14 +48,16 @@ const ROWS: { kind: TreeNodeDef['kind']; state: NodeState; label: string; path?:
 
 export function TreeLegend({ refund }: { refund: boolean }) {
   return (
-    <aside class="ds-tree-legend" data-testid="tree-legend">
+    <Panel variant="dark" class="ds-tree-legend" testid="tree-legend">
+      <div class="ds-tree-legend__grid">
       {ROWS.map((r) => (
         <div class="ds-tree-legend__row" key={r.label}>
           <Glyph kind={r.kind} state={r.state} path={r.path} />
           <span>{r.label}</span>
         </div>
       ))}
+      </div>
       <div class="ds-tree-legend__hint">{refund ? 'Click an allocated node to forget it.' : 'Drag to pan · wheel to zoom'}</div>
-    </aside>
+    </Panel>
   );
 }

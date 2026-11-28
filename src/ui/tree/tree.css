@@ -114,21 +114,17 @@
 
 /* ---------------------------------------------------------------- legend, messages */
 
-.ds-tree-legend {
+.ds-screen > .ds-tree-legend {
   position: absolute;
   left: 4px;
   bottom: 4px;
+  pointer-events: none;
+}
+.ds-tree-legend__grid {
   display: grid;
   grid-template-columns: 92px 92px;
   align-items: center;
   column-gap: 2px;
-  padding: 4px 5px 4px 3px;
-  background: rgb(5 4 8 / 86%);
-  border: 1px solid #000;
-  box-shadow:
-    inset 0 0 0 1px var(--ds-stone-600),
-    2px 2px 0 rgb(0 0 0 / 60%);
-  pointer-events: none;
 }
 .ds-tree-legend__row {
   display: flex;
@@ -142,33 +138,19 @@
   flex: none;
 }
 .ds-tree-legend__hint {
-  grid-column: 1 / span 2;
   color: var(--ds-bone-dark);
   margin-top: 3px;
 }
 
-.ds-tree-message {
+.ds-screen > .ds-tree-message {
   position: absolute;
   left: 50%;
   bottom: 10px;
   transform: translateX(-50%);
   max-width: 300px;
-  padding: 4px 8px 4px;
-  background: var(--ds-ink);
-  color: var(--ds-bone-bright);
-  border: 1px solid #000;
-  box-shadow:
-    inset 0 0 0 1px var(--ds-gold-dim),
-    2px 2px 0 rgb(0 0 0 / 70%);
   text-align: center;
+  color: var(--ds-bone-bright);
   pointer-events: none;
-}
-.ds-tree-message--bad {
-  color: var(--ds-bone);
-  background: var(--ds-blood-900);
-  box-shadow:
-    inset 0 0 0 1px var(--ds-blood),
-    2px 2px 0 rgb(0 0 0 / 70%);
 }
 .ds-tree-empty {
   margin: auto;

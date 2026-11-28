@@ -14,7 +14,7 @@ import { carriedItems } from '../../sim/inventory';
 import { useItem } from '../../sim/run';
 import { allocateNode, allocatePath, canAllocate, canRefund, pathToNode } from '../../sim/stats';
 import type { FailReason, Hero, Result, StatContext, TreeNodeId } from '../../sim/types';
-import { Button, Modal, hideTooltip, showTooltip, viewRect } from '../base';
+import { Button, Modal, Panel, hideTooltip, showTooltip, viewRect } from '../base';
 import { DEFAULT_ZOOM, NodeTooltip, TreeLegend, TreeView, ZOOMS, conditionalLines, nodeStates, reasonText, searchNodes, treeDelta } from '../tree';
 import type { TreeViewControl } from '../tree';
 import '../tree/tree.css';
@@ -43,7 +43,7 @@ export function TreeScreen({ params }: ScreenProps) {
   const [matchIndex, setMatchIndex] = useState(-1);
   const [hover, setHover] = useState<{ id: TreeNodeId; anchor: Element } | null>(null);
   const [refund, setRefund] = useState(false);
-  const [legend, setLegend] = useState(true);
+  const [legend, setLegend] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean; n: number } | null>(null);
 
@@ -257,7 +257,7 @@ export function TreeScreen({ params }: ScreenProps) {
           onKeyDown={onSearchKey}
         />
         <span class="ds-label ds-tree-bar__matches" data-testid="tree-search-count" data-count={matches.length}>
-          {query ? `${matches.length} found` : ''}
+          {query ? `${matches.length} found${matches.length > 1 ? ' · ⏎ next' : ''}` : ''}
         </span>
         <Button testid="tree-refund" size="small" selected={refund} onClick={() => setRefund(!refund)} title="Forget allocated nodes with Lethe Water">
           Forget ×{letheCount}
@@ -285,9 +285,9 @@ export function TreeScreen({ params }: ScreenProps) {
       <div ref={tipRight} class="ds-tree-tipanchor ds-tree-tipanchor--right" />
       {legend && <TreeLegend refund={refund} />}
       {message && (
-        <div class={`ds-tree-message ${message.ok ? '' : 'ds-tree-message--bad'}`} data-testid="tree-message" key={message.n}>
+        <Panel variant={message.ok ? 'dark' : 'blood'} class="ds-tree-message" testid="tree-message" key={message.n}>
           {message.text}
-        </div>
+        </Panel>
       )}
       <Modal
         open={confirm !== null}

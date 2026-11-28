@@ -6,7 +6,7 @@ import { back, navigate } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
 import { hero } from '../../app/store';
 import { getOrigin } from '../../data/origins';
-import { Button, Tabs } from '../base';
+import { Button, Panel, Tabs } from '../base';
 import { collectTabs, resolveTab } from '../character/tabs';
 import type { CharacterTabModule } from '../character/tabs';
 import '../character/character.css';
@@ -44,9 +44,9 @@ export function CharacterScreen({ params }: ScreenProps) {
         active={active?.id ?? ''}
         onChange={(id) => navigate('character', { ...params, tab: id })}
       />
-      <div class="ds-char-body" data-testid={`character-content-${active?.id ?? 'none'}`}>
+      <Panel variant="plain" class="ds-char-body" testid={`character-content-${active?.id ?? 'none'}`}>
         {Content ? <Content /> : <div class="ds-char-empty">Nothing to show.</div>}
-      </div>
+      </Panel>
     </div>
   );
 }

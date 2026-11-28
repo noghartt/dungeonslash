@@ -54,6 +54,35 @@ function clampOffset(off: { x: number; y: number }, zoom: number): { x: number; 
   };
 }
 
+/**
+ * Cluster names on the chart: at the wheel's centre, or on the plate's rim below / above it when a node would sit
+ * under the text; hidden when every spot is taken (and at the overview zoom).
+ */
+function placeLabels(zoom: number): { key: string; name: string; x: number; y: number }[] {
+  if (zoom < 1) return [];
+  const s = ZOOMS[zoom] as number;
+  const boxes = TREE_NODES.map((n) => {
+    const p = layerPos(n, zoom);
+    const r = nodeRadius(n.kind, zoom) + 1;
+    return { x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r };
+  });
+  const out: { key: string; name: string; x: number; y: number }[] = [];
+  for (const l of CLUSTER_LABELS) {
+    const c = layerPos(l, zoom);
+    const halfW = Math.ceil((l.name.length * 6) / 2) + 1;
+    const rim = Math.round(80 * s) - 6;
+    for (const dy of [0, rim, -rim]) {
+      const y = c.y + dy;
+      const hit = boxes.some((b) => b.x1 >= c.x - halfW && b.x0 <= c.x + halfW && b.y1 >= y - 5 && b.y0 <= y + 5);
+      if (!hit) {
+        out.push({ key: l.key, name: l.name, x: c.x, y });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 export function TreeView(props: TreeViewProps) {
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [off, setOff] = useState(() => centredOffset(props.initialFocus, DEFAULT_ZOOM));
@@ -97,7 +126,11 @@ export function TreeView(props: TreeViewProps) {
       const h1 = (layerSize(to) - 1) / 2;
       const wx = (anchor.x - offRef.current.x - h0) / s0;
       const wy = (anchor.y - offRef.current.y - h0) / s0;
-      const next = clampOffset({ x: Math.round(anchor.x - (wx * s1 + h1)), y: Math.round(anchor.y - (wy * s1 + h1)) }, to);
+      // the overview fits the whole constellation, centred below the top bar
+      const next =
+        to === 0
+          ? { x: Math.round(W / 2 - h1), y: Math.round((H + propsRef.current.insetTop) / 2 - h1) }
+          : clampOffset({ x: Math.round(anchor.x - (wx * s1 + h1)), y: Math.round(anchor.y - (wy * s1 + h1)) }, to);
       setZoom(to);
       setOff(next);
       propsRef.current.onZoomChange?.(to);
@@ -205,7 +238,7 @@ export function TreeView(props: TreeViewProps) {
     if (x - r < 0 || y - r < props.insetTop || x + r >= W || y + r >= H) return [];
     return [{ node, lp, r }];
   });
-  const labels = zoom >= 1 ? CLUSTER_LABELS : [];
+  const labels = useMemo(() => placeLabels(zoom), [zoom]);
 
   return (
     <div
@@ -224,14 +257,11 @@ export function TreeView(props: TreeViewProps) {
     >
       <canvas ref={canvasRef} class="ds-tree__canvas" width={W} height={H} data-testid="tree-canvas" />
       <div ref={hitsRef} class="ds-tree__hits" style={{ transform: `translate(${off.x}px, ${off.y}px)` }}>
-        {labels.map((l) => {
-          const lp = layerPos(l, zoom);
-          return (
-            <span key={l.key} class="ds-tree__label" style={{ left: `${lp.x - 40}px`, top: `${lp.y - 4}px` }}>
-              {l.name}
-            </span>
-          );
-        })}
+        {labels.map((l) => (
+          <span key={l.key} class="ds-tree__label" style={{ left: `${l.x - 40}px`, top: `${l.y - 4}px` }}>
+            {l.name}
+          </span>
+        ))}
         {visible.map(({ node, lp, r }) => (
           <button
             key={node.id}

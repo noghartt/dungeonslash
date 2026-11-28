@@ -12,7 +12,7 @@ import { BODY_PARTS, EYES, STRESS_MAX, STRESS_RESOLVE_THRESHOLD } from '../../da
 import type { BodyPartId, ItemBaseId, StatusId } from '../../data/ids';
 import { SEPSIS_AFTER_ROOMS, getAfflictionDef, getTraumaDef, getVirtueDef, getWoundDef, isPositiveTrauma } from '../../data/body';
 import { findItemBase } from '../../data/items';
-import { formatBonus } from '../../data/tree';
+import { BonusLines } from './bonus-lines';
 import { partMaxHp } from '../../sim/body';
 import { carriedItems } from '../../sim/inventory';
 import { useItem } from '../../sim/run';
@@ -103,7 +103,7 @@ export function BodyTab() {
           return (
             <div key={p} class={`ds-body-hp ${selected === p ? 'ds-body-hp--selected' : ''}`} data-testid={`body-hp-${p}`} data-hp={part.hp} data-condition={part.condition}>
               <span class="ds-body-hp__label">{titleCase(PART_LABEL[p])}</span>
-              <Bar kind="hp" value={part.hp} max={max} label={part.condition === 'ok' ? true : part.condition} width={70} color={part.condition === 'severed' ? 'var(--ds-part-severed)' : undefined} />
+              <Bar kind="hp" value={Math.min(part.hp, max)} max={max} label={part.condition === 'ok' ? true : part.condition} width={70} color={part.condition === 'severed' ? 'var(--ds-part-severed)' : undefined} />
               <span class="ds-body-hp__armor" title="Armour">
                 ⛨{computed.armorByPart[p]}
               </span>
@@ -221,15 +221,10 @@ function countOf(items: ItemInstance[], base: ItemBaseId): number {
 
 function WoundTip({ w }: { w: Wound }) {
   const def = getWoundDef(w.type);
-  const lines = formatBonus(def.bonus);
   return (
     <div class="ds-col" style={{ gap: '2px' }}>
       <span class="ds-dim">{def.description}</span>
-      {lines.map((l) => (
-        <span key={l} class="ds-breakdown__neg">
-          {l}
-        </span>
-      ))}
+      <BonusLines bonus={def.bonus} />
       {def.treatedBy.length > 0 && <span>Field treatment: {def.treatedBy.map(itemLabel).join(', ')}</span>}
       {def.surgeonCost !== undefined && <span class="ds-gold">Surgeon: {def.surgeonCost} gold</span>}
     </div>
@@ -267,11 +262,7 @@ function MindPanel({ hero: h }: { hero: Hero }) {
             <span class="ds-mind-state__name">{aff.name}</span>
           </span>
           <span class="ds-dim">{aff.description}</span>
-          {formatBonus(aff.bonus).map((l) => (
-            <span key={l} class="ds-breakdown__neg">
-              {l}
-            </span>
-          ))}
+          <BonusLines bonus={aff.bonus} />
           <span class="ds-dim">Acts on its own {Math.round(aff.actOutChance * 100)}% of turns.</span>
         </div>
       )}
@@ -282,11 +273,7 @@ function MindPanel({ hero: h }: { hero: Hero }) {
             <span class="ds-mind-state__name">{vir.name}</span>
           </span>
           <span class="ds-dim">{vir.description}</span>
-          {formatBonus(vir.bonus).map((l) => (
-            <span key={l} class="ds-breakdown__pos">
-              {l}
-            </span>
-          ))}
+          <BonusLines bonus={vir.bonus} />
         </div>
       )}
       {!aff && !vir && <div class="ds-dim ds-mind-calm">{m.stress >= STRESS_RESOLVE_THRESHOLD ? 'Resolve holds.' : `Resolve is tested at ${STRESS_RESOLVE_THRESHOLD}.`}</div>}
@@ -302,11 +289,7 @@ function MindPanel({ hero: h }: { hero: Hero }) {
                   <Icon source={mindIcon(t)} />
                   <span class="ds-trauma__name">{def.name}</span>
                 </span>
-                {formatBonus(def.bonus).map((l) => (
-                  <span key={l} class="ds-trauma__line">
-                    {l}
-                  </span>
-                ))}
+                <BonusLines bonus={def.bonus} />
               </div>
             </Tooltip>
           );

@@ -35,14 +35,26 @@ export const PART_RECT: Record<BodyPartId, { x: number; y: number; w: number; h:
   }),
 ) as Record<BodyPartId, { x: number; y: number; w: number; h: number }>;
 
-export type PartTone = 'healthy' | 'hurt' | 'critical' | 'mangled' | 'severed' | 'zero';
+/**
+ * Body part alarm scale, least to most alarming (shared with the battle HUD; art-ui's `bodyPartLook` should match):
+ *
+ * | tone       | when                                         | colour (theme)                       |
+ * |------------|----------------------------------------------|--------------------------------------|
+ * | healthy    | HP > 66 % of the part's max                  | --ds-part-healthy                    |
+ * | hurt       | 25 % < HP ≤ 66 %                             | --ds-part-hurt                       |
+ * | critical   | 0 < HP ≤ 25 %                                | --ds-part-critical                   |
+ * | mangled    | limb at 0 HP, `mangled`                      | --ds-part-mangled                    |
+ * | severed    | limb cut off (prosthetic: its own look)      | --ds-part-severed, empty outline     |
+ * | deathsdoor | head or torso at 0 HP (Death's Door)         | --ds-blood-bright, pulsing           |
+ */
+export type PartTone = 'healthy' | 'hurt' | 'critical' | 'mangled' | 'severed' | 'deathsdoor';
 
-export function partTone(hp: number, max: number, condition: string): PartTone {
+export function partTone(hp: number, max: number, condition: string, vital = false): PartTone {
   if (condition === 'severed') return 'severed';
   if (condition === 'mangled') return 'mangled';
-  if (hp <= 0) return 'zero';
-  const pct = max > 0 ? hp / max : 0;
-  return pct > 0.66 ? 'healthy' : pct > 0.33 ? 'hurt' : 'critical';
+  if (hp <= 0) return vital ? 'deathsdoor' : 'mangled';
+  const pct = max > 0 ? Math.min(1, hp / max) : 0;
+  return pct > 0.66 ? 'healthy' : pct > 0.25 ? 'hurt' : 'critical';
 }
 
 /** The seam's diagram, then this screen's overlays: selection frame, wound marks, Death's Door skull. */
@@ -101,15 +113,16 @@ export function BodyDiagram({ hero, maxHp, selected, onSelect }: { hero: Hero; m
         const rect = PART_RECT[p];
         const part = hero.body.parts[p];
         const max = partMaxHp(maxHp, p);
+        const tone = partTone(part.hp, max, part.condition, p === 'head' || p === 'torso');
         return (
           <button
             key={p}
             type="button"
-            class={`ds-diagram__part ${selected === p ? 'ds-diagram__part--selected' : ''}`}
+            class={`ds-diagram__part ds-diagram__part--${tone} ${selected === p ? 'ds-diagram__part--selected' : ''}`}
             data-testid={`body-part-${p}`}
-            data-tone={partTone(part.hp, max, part.condition)}
+            data-tone={tone}
             data-hp={part.hp}
-            title={`${titleCase(PART_LABEL[p])}: ${part.hp}/${max}${part.condition !== 'ok' ? ` (${part.condition})` : ''}`}
+            title={`${titleCase(PART_LABEL[p])}: ${Math.min(part.hp, max)}/${max}${part.condition !== 'ok' ? ` (${part.condition})` : ''}`}
             style={{ left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` }}
             onClick={() => onSelect(p)}
           />
