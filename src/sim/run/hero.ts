@@ -143,11 +143,11 @@ export function traumaHero(state: GameState, trauma: TraumaId | 'randomNegative'
   if (t) events.push({ type: 'trauma', trauma: t, gained: true });
 }
 
-/** Grant XP scaled by `xpGain`; emits xp and levelUp. */
-export function xpHero(state: GameState, amount: number, events: RunEvent[]): void {
+/** Grant XP scaled by `xpGain` (unless already scaled); emits xp and levelUp. */
+export function xpHero(state: GameState, amount: number, events: RunEvent[], alreadyScaled = false): void {
   if (amount <= 0) return;
   const hero = heroOf(state);
-  const scaled = Math.round(amount * (1 + (statsOf(state).stats.xpGain ?? 0) / 100));
+  const scaled = alreadyScaled ? Math.round(amount) : Math.round(amount * (1 + (statsOf(state).stats.xpGain ?? 0) / 100));
   if (scaled <= 0) return;
   const r = grantXp(hero, scaled);
   events.push({ type: 'xp', amount: scaled });

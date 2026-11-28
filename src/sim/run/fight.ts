@@ -73,13 +73,7 @@ export function finishFight(state: GameState, events: readonly CombatEvent[]): R
       out.push({ type: 'buff', buff: b, gained: false });
     }
   }
-  // oils wear off per fight
-  for (const w of [heroOf(state).inventory.equipment.mainHand, heroOf(state).inventory.equipment.offHand]) {
-    if (w?.coating) {
-      w.coating.fightsLeft -= 1;
-      if (w.coating.fightsLeft <= 0) delete w.coating;
-    }
-  }
+  // weapon oils are worn down by the combat engine itself (sim-combat #57.6)
 
   const kills = result?.kills ?? [];
   run.counters.kills += kills.length;
@@ -104,7 +98,7 @@ export function finishFight(state: GameState, events: readonly CombatEvent[]): R
   }
 
   // victory
-  if (result && result.xp > 0) xpHero(state, result.xp, out);
+  if (result && result.xp > 0) xpHero(state, result.xp, out, true); // already scaled by xpGain (#57.7)
   const stats = statsOf(state);
   const ctx = genCtx(state);
   const opts = { depth: run.depth, light: effectiveLight(state, stats), magicFind: stats.stats.magicFind ?? 0, goldFind: stats.stats.goldFind ?? 0 };
