@@ -93,6 +93,7 @@ await check('sim invariants: a healthy state is clean, every corruption is repor
       'function': (st) => { st.flags.f = () => 1; },
       'is a Date': (st) => { st.flags.d = new Date(0); },
       'stress': (st) => { st.hero.mind.stress = 250; },
+      'is not a node of the map': (st) => { mini.enterDungeon(st, 'ossuary'); st.run.previous = 'ghost'; },
     };
     for (const [needle, corrupt] of Object.entries(cases)) {
       const st = fresh();

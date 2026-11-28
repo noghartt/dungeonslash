@@ -257,6 +257,8 @@ export function checkRun(state, env) {
     if (!errs) { errs = env.validateLevel(map); levelCache.set(key, errs); if (levelCache.size > 200) levelCache.clear(); }
     for (const m of errs) out.push(`map: ${m}`);
   }
+  if (run.previous != null && !byId.has(run.previous)) out.push(`run: previous ${run.previous} is not a node of the map`);
+  for (const [node, n] of Object.entries(run.attempts ?? {})) { if (!byId.has(node)) out.push(`run: attempts for unknown node ${node}`); num(n, `attempts.${node}`, 0, undefined, true); }
   if (run.position !== null && !byId.has(run.position)) out.push(`run: position ${run.position} is not a node of the map`);
   const room = run.room;
   const status = run.status;

@@ -1,0 +1,6 @@
+{
+  "allow": [
+    { "code": "off-palette", "asset": "*_lightmap", "reason": "debug canvas of the raw light map (art-kit: intentionally off-palette)" },
+    { "code": "off-palette", "asset": "*/*_lightmap", "reason": "same, group-qualified" }
+  ]
+}
