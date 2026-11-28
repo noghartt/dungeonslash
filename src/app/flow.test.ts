@@ -4,8 +4,8 @@ import { blankHero, emptyGameState, emptyGrid, emptyRunCounters, freshHunger } f
 import { seedRng } from '../core/rng';
 import type { GameState, RunState } from '../sim/types';
 import {
-  FLOW, FLOW_EVENTS, FLOW_PHASES, PHASE_SCREEN, SIDE_SCREENS, canOpenSide, isSideScreen, phaseOfScreen, phaseOfState,
-  screenAllowed, transition,
+  FLOW, FLOW_EVENTS, FLOW_PHASES, PHASE_SCREEN, SIDE_SCREENS, VILLAGE_SHOPS, canOpenSide, isSideScreen, phaseOfScreen,
+  phaseOfState, routeParams, screenAllowed, transition,
 } from './flow';
 import type { FlowEvent, FlowPhase } from './flow';
 
@@ -144,4 +144,28 @@ describe('flow machine', () => {
     expect(canOpenSide('shop', 'village', village)).toBe(true);
     expect(canOpenSide('character', 'death')).toBe(false);
   });
+
+  it('corrects shop params to what the state allows (play-astra bug 5)', () => {
+    const village = emptyGameState();
+    village.hero = blankHero();
+    expect(VILLAGE_SHOPS).not.toContain('peddler');
+    expect(VILLAGE_SHOPS).toEqual(expect.arrayContaining(['market', 'smithy', 'apothecary', 'scriptorium', 'chapel', 'surgeon', 'vault']));
+    // in the village: village shops only
+    expect(routeParams('shop', { building: 'chapel' }, village)).toEqual({ building: 'chapel' });
+    expect(routeParams('shop', { building: 'peddler' }, village)).toEqual({ building: 'market' });
+    expect(routeParams('shop', { building: 'gate' }, village)).toEqual({ building: 'market' });
+    expect(routeParams('shop', {}, village)).toEqual({ building: 'market' });
+    expect(routeParams('shop', { building: 'smithy', tab: 'sell' }, village)).toEqual({ building: 'smithy', tab: 'sell' });
+    // in a run: the peddler and nothing else, whatever the link says
+    const merchant = withRun('room', 'prompt');
+    merchant.run!.room!.type = 'merchant';
+    expect(routeParams('shop', { building: 'market' }, merchant)).toEqual({ building: 'peddler' });
+    expect(routeParams('shop', { building: 'chapel', side: 'vault' }, merchant)).toEqual({ building: 'peddler' });
+    expect(routeParams('shop', {}, merchant)).toEqual({ building: 'peddler' });
+    // other screens keep their params (a copy)
+    const params = { tab: 'tactics' };
+    expect(routeParams('character', params, village)).toEqual(params);
+    expect(routeParams('character', params, village)).not.toBe(params);
+  });
 });
+

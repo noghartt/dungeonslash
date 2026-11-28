@@ -8,7 +8,8 @@
  * Pure functions, no DOM: which phase follows which event, which screen shows a phase, which phase a saved
  * `GameState` resumes in, and which screens may be opened on top of a phase. src/app/game.ts drives it.
  */
-import type { ScreenId } from '../data/ids';
+import { SHOPS } from '../data/ids';
+import type { ScreenId, ShopId } from '../data/ids';
 import type { GameState } from '../sim/types';
 
 export const FLOW_PHASES = ['title', 'village', 'gate', 'map', 'room', 'battle', 'aftermath', 'death', 'extraction'] as const;
@@ -148,4 +149,23 @@ export function screenAllowed(screen: ScreenId, state: GameState, phase: FlowPha
     default:
       return phaseOfScreen(screen) === resume;
   }
+}
+
+/** Shops with a counter in Gravenhold: every shop except the dungeon peddler. */
+export const VILLAGE_SHOPS = SHOPS.filter((id): id is Exclude<ShopId, 'peddler'> => id !== 'peddler');
+
+/**
+ * The params a screen is actually shown with. Links, the debug hook and typed URLs can ask for anything; what
+ * the state does not allow is corrected here, so no screen has to defend itself against a foreign route:
+ *  - `shop`: inside a run there is exactly one shop, the peddler of the merchant room (`building=peddler`,
+ *    whatever was asked); in the village `building` must be a village shop (anything else, including `peddler`,
+ *    becomes the market).
+ * Other screens keep their params.
+ */
+export function routeParams(screen: ScreenId, params: Readonly<Record<string, string>>, state: GameState): Record<string, string> {
+  if (screen !== 'shop') return { ...params };
+  if (state.run) return { building: 'peddler' };
+  const asked = params['building'] ?? '';
+  const building = (VILLAGE_SHOPS as readonly string[]).includes(asked) ? asked : 'market';
+  return { ...params, building };
 }
