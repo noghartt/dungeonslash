@@ -6,7 +6,7 @@ import { seedRng } from '../../core/rng';
 import type { CreatureId, ItemBaseId, OriginId, StatKey } from '../../data/ids';
 import { defaultTactics } from '../../data/skills';
 import { clampBody, createBody } from '../body';
-import { heroGrids, stow, syncScrollSlots } from '../inventory';
+import { heroGrids, placeInGrid, removeFromGrid, stow, syncScrollSlots } from '../inventory';
 import { createItem } from '../items';
 import { allocatableNodes, allocateNode, computeStats, createHero, grantXp, totalXpForLevel } from '../stats';
 import { ATB_GAUGE_MAX } from '../types';
@@ -27,8 +27,13 @@ export interface HeroOptions {
   tactics?: 'combat' | 'origin' | TacticRule[];
   /** Extra belt items (stowed; anything that does not fit the belt goes to pockets / backpack). */
   belt?: Partial<Record<ItemBaseId, number>>;
-  /** Take these bases off the belt first (the kit's ration holds a quick slot a test may need). */
+  /** Take these bases off the belt first (a hunter without bullets, a gravedigger without the lantern). */
   unbelt?: ItemBaseId[];
+  /**
+   * Items a test needs IN A BELT QUICK SLOT, whatever the kit's belt looks like (auto-placement and kits change):
+   * each goes into the first free slot; with none free, the last slot is emptied for it.
+   */
+  quick?: Partial<Record<ItemBaseId, number>>;
   /** Scrolls / tomes to prepare (base ids), replacing the kit's when given. */
   scrolls?: ItemBaseId[];
   /** Replace an equipment slot with a fresh common item of this base. */
@@ -61,6 +66,7 @@ export function makeHero(origin: OriginId, opts: HeroOptions = {}): Hero {
   const belt = hero.inventory.equipment.belt?.contents;
   if (belt && opts.unbelt) belt.items = belt.items.filter((p) => !opts.unbelt?.includes(p.item.baseId));
   for (const [baseId, count] of Object.entries(opts.belt ?? {})) give(hero, baseId as ItemBaseId, count ?? 1, ctx);
+  for (const [baseId, count] of Object.entries(opts.quick ?? {})) putOnBelt(hero, baseId as ItemBaseId, count ?? 1, ctx);
   if (opts.tactics === undefined || opts.tactics === 'combat') hero.tactics = defaultTactics(origin);
   else if (opts.tactics !== 'origin') hero.tactics = opts.tactics;
   restore(hero);
@@ -84,6 +90,29 @@ export function restore(hero: Hero): void {
 export function give(hero: Hero, baseId: ItemBaseId, count: number, ctx: GenContext): ItemInstance {
   const item = createItem(baseId, ctx, { count });
   stow(hero, item);
+  return item;
+}
+
+/**
+ * Put a fresh stack into a belt quick slot by position, never by what the kit happens to hold there: the first
+ * free slot, else the belt's last slot is emptied for it.
+ */
+export function putOnBelt(hero: Hero, baseId: ItemBaseId, count: number, ctx: GenContext): ItemInstance {
+  const belt = heroGrids(hero).belt;
+  if (!belt) throw new Error('putOnBelt: the hero wears no belt');
+  const item = createItem(baseId, ctx, { count });
+  const free = (): number => {
+    for (let x = 0; x < belt.w; x++) if (!belt.items.some((p) => p.x === x)) return x;
+    return -1;
+  };
+  let x = free();
+  if (x < 0) {
+    const last = belt.items.reduce((a, p) => (p.x > a.x ? p : a));
+    removeFromGrid(belt, last.item.id);
+    x = free();
+  }
+  const res = placeInGrid(belt, item, x, 0);
+  if (!res.ok) throw new Error(`putOnBelt: ${baseId} does not go into quick slot ${x} (${res.reason})`);
   return item;
 }
 
