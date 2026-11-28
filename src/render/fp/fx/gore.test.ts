@@ -134,6 +134,19 @@ describe('GoreWorld', () => {
     expect(foot).toBeGreaterThan(0);
   });
 
+  it('a pool stops at the foot of a wall (the floor under solid cells stays dry)', () => {
+    const w = new GoreWorld({ w: 3, h: 3 }, (_cx, cy) => cy === 0, 1, 3);
+    w.addDecal(0, { surface: 'floor', x: 1.5, y: 1.08, material: 'blood', amount: 1500, durationMs: 2000 });
+    w.at(6000);
+    let under = 0;
+    let open = 0;
+    for (let y = 0; y < 3 * TEX; y++) for (let x = 0; x < 3 * TEX; x++) {
+      if (w.floor.volume(x, y) > 0) y < TEX ? under++ : open++;
+    }
+    expect(under).toBe(0);
+    expect(open).toBeGreaterThan(200);
+  });
+
   it('gore off leaves no blood on any decal', () => {
     const w = make('off');
     const f = w.at(4000);

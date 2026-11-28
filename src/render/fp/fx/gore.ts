@@ -305,6 +305,8 @@ export class GoreWorld {
       mode: 'floor',
       seed: this.seed,
       mortar: o.floorMortar,
+      // pools stop at the foot of the walls instead of creeping under them into the next room
+      solid: (tx, ty) => this.isSolid(Math.floor(tx / TEX), Math.floor(ty / TEX)),
       slope: o.floorSlope,
       drain: o.drain ? { x: o.drain.x * TEX, y: o.drain.y * TEX, radius: (o.drain.radius ?? 0.4) * TEX } : undefined,
     });

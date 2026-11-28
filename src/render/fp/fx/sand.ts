@@ -70,6 +70,9 @@ export interface SandOptions {
   seed?: number;
   /** mortar joints / grooves of the texture under the decal (w·h bytes or a predicate): blood follows and soaks */
   mortar?: Uint8Array | MaskFn;
+  /** cells that are solid from the start (floor: the footprint of the map's walls, so pools stop at them);
+   * evaluated per 16 x 16 chunk the first time it wakes, like `mortar` */
+  solid?: MaskFn;
   /** floor: downhill direction (liquid creeps this way); length ~1 = a gentle fall */
   slope?: readonly [number, number];
   /** floor: a drain that attracts and swallows liquid */
@@ -491,7 +494,7 @@ export class SandGrid {
     this.ready[c] = 1;
     const cx = c % this.cw;
     const cy = (c / this.cw) | 0;
-    const { mortar, slope, drain } = this.opts;
+    const { mortar, slope, drain, solid } = this.opts;
     const x1 = Math.min(this.w, cx * CH + CH);
     const y1 = Math.min(this.h, cy * CH + CH);
     for (let y = cy * CH; y < y1; y++) {
@@ -499,6 +502,11 @@ export class SandGrid {
         const i = y * this.w + x;
         const g = mortar ? (typeof mortar === 'function' ? (mortar(x, y) ? 1 : 0) : mortar[i]! ? 1 : 0) : 0;
         this.groove[i] = g;
+        if (solid && solid(x, y)) {
+          this.mat[i] = SAND.wall;
+          this.aux[i] = 0;
+          this.stain[i] = 0;
+        }
         if (this.terr) {
           this.field[i] = g ? 2 : 2 + Math.floor(fbm2(x / 7, y / 7, this.seed + 7, 2) * 3.7);
           let t = (fbm2(x / 11, y / 11, this.seed + 3, 2) - 0.5) * 3.2 - g * 2.5;
