@@ -326,17 +326,32 @@ export function skillArt(id: string): PixelBuffer {
 
 const SPELL_PICS: Record<SpellId, (g: PixelBuffer) => void> = {
   ember_volley: (g) => { for (const [x, y] of [[7, 15], [12, 10], [17, 14]] as const) { orb(g, x, y, 2, 2, M.gold); for (let i = 1; i < 4; i++) px(g, x - i, y + i, go(4 - (i > 2 ? 1 : 0))); px(g, x, y, go(7)); } },
-  pyre: (g) => { for (let i = 0; i < 3; i++) rod(g, 5, 19 - i, 19, 17 + i, 1.1, 1.1, M.darkWood); flame(g, 12, 16, 11, 4, 1); },
+  pyre: (g) => { flame(g, 12, 17, 15, 5.5, 1); flame(g, 7, 17, 8, 2.4, 3); flame(g, 17, 17, 9, 2.6, 5); rod(g, 4, 20, 20, 16, 1.2, 1.2, M.darkWood); rod(g, 4, 16, 20, 20, 1.2, 1.2, M.wood); },
   rime_shard: (g) => { polyX(g, [[12, 3], [16, 10], [13, 21], [9, 12]], M.teal, 0.3); line(g, 12, 4, 11, 19, te(7)); crystals(g, [[6, 16], [18, 15]]); },
   grave_chill: (g) => { skullIcon(g, 5, 7); for (let i = 0; i < 4; i++) line(g, 14, 12 + i, 21, 9 + i * 3, te(6 - (i % 2))); crystals(g, [[19, 6]]); },
   storm_litany: (g) => { for (const [x, y, r] of [[8, 6, 4], [14, 5, 5], [18, 7, 3]] as const) orb(g, x, y, r, 3, M.darkCloth); lightning(g, [[13, 9], [10, 14], [14, 15], [10, 21]]); },
   lux_benedicta: (g) => { for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; line(g, 12, 12, Math.round(12 + Math.cos(a) * 9), Math.round(12 + Math.sin(a) * 9), go(5)); } orb(g, 12, 12, 4, 4, M.gold); px(g, 11, 11, go(7)); },
-  rite_of_mending: (g) => { rod(g, 4, 15, 20, 15, 3, 3, M.flesh); for (let x = 6; x < 20; x += 3) { line(g, x, 13, x + 1, 17, bn(6)); } line(g, 5, 15, 19, 15, bl(4)); rod(g, 17, 4, 21, 10, 0.5, 0.5, M.silver); line(g, 17, 4, 12, 13, bn(5)); },
+  rite_of_mending: (g) => {
+    // a heart sewn shut under a halo
+    g.fillEllipse(6, 3, 12, 4, 0);
+    g.strokeEllipse(7, 3, 10, 4, go(7));
+    for (const cx of [9, 15]) orb(g, cx, 11, 4, 4, M.blood);
+    g.fillPolygon([[5, 12], [19, 12], [12, 21]], (x, y) => (x < 11 ? bl(5) : x < 15 ? bl(4) : bl(3)));
+    px(g, 8, 9, bl(7));
+    for (let y = 9; y < 19; y += 2) { px(g, 11, y, bn(7)); px(g, 13, y + 1, bn(7)); px(g, 12, y, bn(5)); }
+  },
   consecrate: (g) => { g.strokeEllipse(3, 14, 18, 7, go(6)); g.strokeEllipse(5, 15, 14, 5, go(4)); rect(g, 11, 4, 2, 13, go(6)); rect(g, 8, 7, 8, 2, go(6)); px(g, 11, 4, go(7)); },
   sanguine_lance: (g) => { rod(g, 4, 20, 17, 7, 1.4, 1.2, { ramp: 'blood', base: 6, shadow: 2, light: 1 }); polyX(g, [[15, 5], [21, 3], [19, 9]], { ramp: 'blood', base: 6, shadow: 2, light: 1 }, 0.6); line(g, 5, 19, 16, 8, bl(7)); drops(g, [[6, 14], [9, 20]]); },
   hemoplague: (g) => { for (const [x, y] of [[7, 7], [16, 8], [11, 15]] as const) { polyX(g, [[x, y - 4], [x + 3, y + 1], [x, y + 4], [x - 3, y + 1]], M.blood, 0.3); px(g, x - 1, y, bl(7)); } pts(g, [[4, 19], [19, 18], [20, 14]], sk(6)); },
   blood_pact: (g) => { polyX(g, [[5, 6], [12, 4], [19, 6], [19, 17], [5, 17]], M.parchment); for (let y = 8; y < 15; y += 2) line(g, 7, y, 16, y, bn(3)); drops(g, [[14, 14], [12, 18], [13, 20]]); orb(g, 15, 15, 2, 2, M.blood); },
-  whispers_of_the_void: (g) => { g.fillEllipse(4, 9, 9, 6, vi(3)); line(g, 5, 12, 11, 12, INK); for (let i = 0; i < 3; i++) { arc(g, 11, 12, 4 + i * 3, -0.8, 0.8, 0.5, () => vi(6 - i)); } },
+  whispers_of_the_void: (g) => {
+    // a pale ear and the voice curling into it
+    mask(g, ['..####..', '.#....#.', '#..##..#', '#.#..#.#', '#.#...#.', '#..#....', '.#..#...', '..##....', '....#...', '...#....'], 11, 5, bn(6));
+    mask(g, ['..####..', '.#....#.', '#..##..#', '#.#..#.#'], 12, 6, bn(4));
+    for (let i = 0; i < 3; i++) arc(g, 12, 11, 4 + i * 3, 2.3, 3.9, 0.5, () => vi(6 - i));
+    px(g, 3, 9, vi(6));
+    px(g, 4, 15, vi(5));
+  },
   eldritch_gaze: (g) => { eye(g, 12, 12, sk(6), 7); for (const [x, y, x2, y2] of [[4, 8, 1, 4], [20, 8, 23, 4], [4, 16, 1, 20], [20, 16, 23, 20]] as const) line(g, x, y, x2, y2, vi(5)); },
   corpse_explosion: (g) => { burst(g, 12, 12, 9, bl(5), go(6), 9); skullIcon(g, 8, 8); drops(g, [[3, 4], [21, 5], [2, 20]]); },
   bone_thrall: (g) => { skullIcon(g, 8, 3); rod(g, 12, 13, 12, 20, 1, 1, M.bone); for (const y of [15, 17, 19]) line(g, 9, y, 15, y, bn(5)); rod(g, 8, 14, 4, 19, 0.8, 0.8, M.bone); rod(g, 16, 14, 20, 19, 0.8, 0.8, M.bone); },
