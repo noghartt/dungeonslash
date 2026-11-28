@@ -7,7 +7,8 @@ import { isNotImplemented } from '../../core/errors';
 import { countItems, carriedItems, heroGrids } from '../inventory';
 import { createItem } from '../items';
 import { stow } from '../inventory';
-import type { CombatOutcome, GameState, RoomType, RunEvent } from '../types';
+import type { RoomType } from '../../data/ids';
+import type { CombatOutcome, GameState, RunEvent } from '../types';
 import { availableMoves, getNode } from '../dungeon/level';
 import { checkInvariants } from './invariants';
 import {
