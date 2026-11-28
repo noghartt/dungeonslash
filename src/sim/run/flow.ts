@@ -144,8 +144,14 @@ function enterRoomTicks(state: GameState, events: RunEvent[]): DeathCause | null
   const hpBefore = totalHp(hero);
   const tick = tickPersistentStatuses(hero, statsOf(state).stats.maxHp, ctx);
   if (tick.damage > 0) {
-    const type = statusesBefore.includes('bleed') ? 'slash' : 'blight';
-    events.push({ type: 'damage', part: 'torso', amount: Math.min(tick.damage, hpBefore), damageType: type, hp: hero.body.parts.torso.hp });
+    const bleeding = statusesBefore.includes('bleed');
+    const rotting = statusesBefore.includes('blight');
+    const type = bleeding ? 'slash' : 'blight';
+    const amount = Math.min(tick.damage, hpBefore);
+    events.push({ type: 'damage', part: 'torso', amount, damageType: type, hp: hero.body.parts.torso.hp });
+    // name the source (play-opus #677): the HP lost between rooms is not a mystery
+    const what = bleeding && rotting ? 'Bleeding and blight cost' : bleeding ? 'Your bleeding costs' : 'The blight in your blood costs';
+    events.push({ type: 'log', text: `${what} you ${amount} HP on the way (torso ${hero.body.parts.torso.hp}).`, tone: 'wound' });
   }
   for (const s of tick.expired) events.push({ type: 'statusExpired', status: s });
   // (damage over time never rolls the deathblow: it wears the hero down to Death's Door, only blows kill)

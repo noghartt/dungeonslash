@@ -196,10 +196,10 @@ the peddler trades in carried `gold_coins` inside its room.
 
 | Shop | buy % | sell % | Buys | Staples (unlimited) | Random stock per restock |
 |---|---|---|---|---|---|
-| market (Pale Market) | 100 | 35 | everything | ration, torch_bundle, bandage, torch, rope_belt, satchel, basic armour | 1–2 armour, 0–1 jewellery, 1–2 of coin_purse / crypt_key / lantern |
-| smithy (Iron & Ichor) | 110 | 45 | weapon, offhand, armour, jewellery, rune | rusted_shortsword, hatchet, mace, spear, wooden_buckler, leather_jerkin, leather_greaves | 3–5 weapons, 1–2 off-hands, 3–4 armour (common 60 / magic 32 / rare 8), 0–1 rune |
+| market (Pale Market) | 100 | 35 | everything | ration, torch_bundle, bandage, torch, lantern, rope_belt, satchel, the cheapest weapon and armour of each class (rusted_shortsword, hatchet, wooden_buckler, tattered_robe, hood, trousers, boots, gloves) | 1–2 armour, 0–1 jewellery, 1–2 of coin_purse / crypt_key / lantern |
+| smithy (Iron & Ichor) | 110 | 45 | weapon, offhand, armour, jewellery, rune | every origin kit (R4: longsword, kite_shield, chainmail, serrated_cleaver, flintlock_pistol, hunter_coat, ritual_dagger, grimoire_catalyst, gravedigger_shovel, lantern) + rusted_shortsword, hatchet, mace, spear, wooden_buckler, leather_jerkin, leather_greaves | 3–5 weapons, 1–2 off-hands, 3–4 armour (common 60 / magic 32 / rare 8), 0–1 rune |
 | apothecary | 110 | 45 | consumable, ammo, oil | bandage, tourniquet, splint, antiseptic, smelling_salts, blood_vial, antidote, ration, torch_bundle, quicksilver_bullets, **return_bell** (the one sure way out, always for sale) | 2–4 of greater_blood_vial / laudanum / field_surgery_kit / fire_bomb / throwing_knives, 1–3 oils, 0–1 apothecary_box |
-| scriptorium | 115 | 45 | scroll, tome | scroll_case | 3–5 scrolls, 0–1 tome |
+| scriptorium | 115 | 45 | scroll, tome | scroll_case, grimoire_catalyst, ritual_dagger, occult_vestments | 3–5 scrolls, 0–1 tome |
 | vault | 110 | 40 | container, belt, backpack | containers, leather_belt, rucksack | 0–2 of bandolier / gravedigger_pack / pilgrim_reliquary |
 | chapel (Chapel of Ash) | 100 | 40 | valuable | lethe_water | 1–2 holy_water |
 | surgeon | 100 | 40 | prosthetic | hook_hand, peg_leg, glass_eye, splint, field_surgery_kit | 0–2 of clockwork_arm / iron_leg / eldritch_eye |
