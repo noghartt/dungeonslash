@@ -368,6 +368,9 @@ export interface OriginDef {
   treeStart: TreeNodeId;
   /** Default tactics of a new hero. */
   tactics: TacticRule[];
+  // --- additions (sim-character) ---
+  /** Small permanent origin bonus (source kind 'origin' in stat breakdowns). */
+  bonus?: Bonus;
 }
 
 // ===============================================================================================================
@@ -1788,15 +1791,30 @@ export interface StatCheck {
 
 /** A requirement to pick a choice. */
 export interface ChoiceRequirement {
+  /** The hero carries at least one of this item (kept unless `consumesItem`). */
   item?: ItemBaseId;
   /** The item is spent when chosen. */
   consumesItem?: boolean;
+  /**
+   * A PRICE in carried `gold_coins`: the choice is enabled only when the hero carries that many, and they are
+   * taken when the choice is picked (before any check is rolled). Outcomes therefore never repeat the cost as a
+   * negative `gold` effect (`gold` effects only ever give coins).
+   */
   gold?: number;
+  /**
+   * A PRICE in HP, paid when the choice is picked (from the torso first; it can put the hero on Death's Door but
+   * the choice is disabled when total HP ≤ the price). Outcomes never repeat it as a `damage` effect.
+   */
   hp?: number;
   attributes?: Partial<Attributes>;
+  /** The story flag must be set (truthy). */
   flag?: string;
   // --- contract-2 (all optional; every given field must hold) ---
-  /** `gold` is a minimum of carried coins; with this flag the amount is also spent when the choice is taken. */
+  /**
+   * contract-3 (settles #51 / #62 / #64): `gold` is paid by default, like `hp`. Set this to `false` for the rare
+   * choice that only wants to SEE the purse (a minimum that is not spent); `true` is the default and may be
+   * written out for clarity.
+   */
   consumesGold?: boolean;
   /** The story flag must be unset / falsy. */
   notFlag?: string;

@@ -85,6 +85,43 @@ describe('store', () => {
     expect(listener.mock.calls[0]?.[1].gold).toBe(250);
   });
 
+  it('a failure in a nested update discards the whole transaction, even when the outer one carries on', () => {
+    const store = createStore(initial());
+    const listener = vi.fn();
+    store.subscribe(listener);
+    // nested throw, caught by the outer function, which then reports success
+    const a = store.update((s) => {
+      s.gold = 1;
+      try {
+        store.update((inner) => {
+          inner.items.push({ id: 'half-done' });
+          throw new Error('nested bug');
+        });
+      } catch {
+        // swallowed
+      }
+      return { ok: true as const, value: undefined };
+    });
+    expect(a.ok).toBe(true);
+    expect(store.get()).toEqual(initial());
+    // nested failed Result, ignored by the outer function
+    store.update((s) => {
+      s.gold = 2;
+      store.update((inner) => {
+        inner.hero = null;
+        return { ok: false as const, reason: 'no_space' };
+      });
+      s.items = [];
+    });
+    expect(store.get()).toEqual(initial());
+    expect(listener).not.toHaveBeenCalled();
+    expect(store.revision.value).toBe(0);
+    // the poison does not leak into the next transaction
+    store.update((s) => void (s.gold = 3));
+    expect(store.get().gold).toBe(3);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
   it('set replaces the state; subscribe can be cancelled', () => {
     const store = createStore(initial());
     const listener = vi.fn();

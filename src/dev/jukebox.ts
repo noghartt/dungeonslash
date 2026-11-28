@@ -1,4 +1,5 @@
 import { audio, meter, MUSIC_TRACKS, SFX_IDS, renderTrack, renderSfx } from '../audio';
+import { audition } from './jukebox/audition';
 import { scores } from '../audio/score';
 const times = (intro: boolean) =>
   Object.fromEntries(
@@ -25,7 +26,40 @@ const pick = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
 const status = pick('#status'),
   volume = pick<HTMLInputElement>('#volume'),
   intensity = pick<HTMLInputElement>('#intensity');
-let intent = 0;
+let intent = 0,
+  cancelDemo: (() => void) | undefined;
+function endDemo() {
+  if (cancelDemo) {
+    cancelDemo();
+    cancelDemo = undefined;
+    audio.stopMusic();
+    pick('#trace').textContent = 'Rehearsal stopped';
+  }
+}
+pick('#audition').onclick = async () => {
+  endDemo();
+  const token = ++intent;
+  try {
+    await audio.init();
+    if (token !== intent) return;
+    levels();
+    selected(pick('[data-testid="track-boss"]'));
+    markers('boss');
+    status.textContent = 'Director';
+    cancelDemo = audition(
+      (s) => (pick('#trace').textContent = s),
+      () => {
+        cancelDemo = undefined;
+        markers('victory');
+        selected(pick('[data-testid="track-victory"]'));
+        status.textContent = 'Victory';
+      },
+    );
+  } catch (err) {
+    status.textContent = 'Audio unavailable';
+    console.error(err);
+  }
+};
 const levels = () => {
   audio.setVolume('master', volume.valueAsNumber / 100);
   audio.setIntensity(intensity.valueAsNumber / 100);
@@ -41,6 +75,7 @@ function plate(id: string, i: number, section: string, prefix: string, play: () 
   b.innerHTML = `<span class="number">${String(i + 1).padStart(2, '0')}</span>${name}`;
   if (prefix === 'track') b.setAttribute('aria-pressed', 'false');
   b.onclick = async () => {
+    endDemo();
     const token = ++intent;
     status.textContent = 'Opening bellows…';
     try {
@@ -72,6 +107,7 @@ MUSIC_TRACKS.forEach((id, i) =>
 );
 SFX_IDS.forEach((id, i) => plate(id, i, '#effects', 'sfx', () => audio.sfx(id)));
 pick('#stop').onclick = () => {
+  endDemo();
   intent++;
   audio.stopMusic();
   selected();
@@ -96,7 +132,7 @@ function draw() {
   wave.beginPath();
   if (m) m.getByteTimeDomainData(a);
   for (let x = 0; x < 490; x++) {
-    const y = m ? 45 + (a[x * 2]! - 128) * 0.9 : 45;
+    const y = m ? 45 + (a[x * 2]! - 128) * 0.34 : 45;
     if (x) wave.lineTo(x, y);
     else wave.moveTo(x, y);
   }

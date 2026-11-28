@@ -1,7 +1,7 @@
-import { render } from 'preact';
+import './ui/fonts';
+import './ui/theme.css';
+import { boot } from './app/bootstrap';
 
-function App() {
-  return <div style={{ color: '#c9b79c', background: '#0b0a0c', height: '100vh', display: 'grid', placeItems: 'center', fontFamily: 'monospace' }}>DungeonSlash</div>;
-}
-
-render(<App />, document.getElementById('app')!);
+const parent = document.getElementById('app');
+if (!parent) throw new Error('#app is missing from index.html');
+void boot(parent);
