@@ -246,3 +246,21 @@
 .ds-tree-tipanchor--right {
   left: 639px;
 }
+
+.ds-tree-bar__locked {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-bone-bright);
+  padding: 3px 5px 2px;
+  background: var(--ds-blood-800);
+  box-shadow: inset 0 0 0 1px var(--ds-blood);
+}
+.ds-tree-bar > * {
+  white-space: nowrap;
+  flex: none;
+}
+.ds-tree-bar > .ds-grow {
+  flex: 1;
+}
