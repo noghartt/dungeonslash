@@ -55,6 +55,10 @@ export interface RigActorState {
   phase: number;
   /** current clip time in ms (for procedural details) */
   t: number;
+  /** the animation being played (after fallbacks), e.g. to swap a held item while drinking */
+  anim: ActorAnim;
+  /** `PlayOptions.variant` of the current play() (e.g. 'dragged' for the hero's dead pose) */
+  playVariant?: string;
 }
 
 export interface RigActorDef {
@@ -112,7 +116,7 @@ export class RigActor implements ActorSprite {
     this.placeholder = def.placeholder;
     this.anims = ACTOR_ANIMS.filter((a) => def.clips[a]);
     if (!def.clips.idle) throw new Error(`actor ${def.id}: an idle clip is required`);
-    this.st = { parts: {}, statuses: [], condition: {}, seed: opts.seed ?? 0, variant: opts.variant, elite: !!opts.elite, phase: opts.phase ?? 0, t: 0 };
+    this.st = { parts: {}, statuses: [], condition: {}, seed: opts.seed ?? 0, variant: opts.variant, elite: !!opts.elite, phase: opts.phase ?? 0, t: 0, anim: 'idle' };
     this.play('idle');
   }
 
@@ -151,7 +155,7 @@ export class RigActor implements ActorSprite {
     this.speed = opts.speed ?? 1;
     this.loopOverride = opts.loop;
     this.once = opts.onEvent;
-    this.st = { ...this.st, variant: opts.variant ?? this.st.variant };
+    this.st = { ...this.st, anim: this.resolved, playVariant: opts.variant };
   }
 
   onEvent(fn: (e: ActorEvent) => void): () => void {

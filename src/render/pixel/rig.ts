@@ -468,3 +468,44 @@ function ditherThreshold(x: number, y: number): number {
   const m = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   return (m[((y & 3) << 2) | (x & 3)]! + 0.5) / 16;
 }
+
+// ---- inverse kinematics --------------------------------------------------------------------------------------
+
+/**
+ * Two-bone IK: returns `pose` with `upper` and `lower` (a chain: lower's parent is upper) re-angled so the end of
+ * `lower` reaches `target` (rig space, same origin as solve(sk, pose, 0, 0)), or points at it when out of reach.
+ * `bend` picks the elbow/knee side (+1 / -1). Used for two-handed grips, hands on wounds, reaching for a vial.
+ */
+export function solveTwoBoneIK(
+  sk: Skeleton,
+  pose: Pose,
+  upper: string,
+  lower: string,
+  target: readonly [number, number],
+  bend: 1 | -1 = 1,
+): Pose {
+  const xf = solve(sk, pose, 0, 0);
+  const u = xf[upper];
+  const l = xf[lower];
+  const ub = sk.byName.get(upper);
+  const lb = sk.byName.get(lower);
+  if (!u || !l || !ub || !lb || lb.parent !== upper) return pose;
+  const L1 = u.len;
+  const L2 = l.len;
+  const dx = target[0] - u.x0;
+  const dy = target[1] - u.y0;
+  const d = Math.max(Math.abs(L1 - L2) + 0.01, Math.min(L1 + L2 - 0.01, Math.hypot(dx, dy)));
+  const toTarget = Math.atan2(dx, dy); // dir(a) = (sin a, cos a)
+  const cosA = (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d);
+  const A = Math.acos(Math.max(-1, Math.min(1, cosA)));
+  const upperWorld = toTarget + bend * A;
+  const ex = u.x0 + Math.sin(upperWorld) * L1;
+  const ey = u.y0 + Math.cos(upperWorld) * L1;
+  const lowerWorld = Math.atan2(target[0] - ex, target[1] - ey);
+  const parentDelta = ub.parent ? xf[ub.parent]!.delta : 0;
+  const signOf = (angle: number) => (Math.cos(angle) < -0.5 ? -1 : 1);
+  const upperDelta = upperWorld - ub.angle;
+  const ownUpper = upperDelta - parentDelta;
+  const ownLower = lowerWorld - lb.angle - upperDelta;
+  return { ...pose, angles: { ...(pose.angles ?? {}), [upper]: ownUpper * signOf(ub.angle), [lower]: ownLower * signOf(lb.angle) } };
+}

@@ -103,6 +103,7 @@ describe('actor contract', () => {
     expect(look.eyes.eyeR).toBe('lost');
     expect(look.condition.mind).toBe('steady');
     const actor = createHeroActor(look);
-    expect(actor.attach('offhand')).toBeDefined();
+    expect(actor.attach('head')).toBeDefined();
+    expect(actor.attach('offhand')).toBeUndefined(); // the left arm is gone
   });
 });
