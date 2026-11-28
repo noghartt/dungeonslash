@@ -60,16 +60,17 @@ describe('lightWorld', () => {
     const { rgb, used } = light([L]);
     expect(used).toBe(1);
     const seen = new Set<number>();
+    let bad = 0; // counted with plain arithmetic: 130 k pixels of expect() calls are slow under a loaded runner
     for (let i = 0; i < FP_W * FP_H; i++) {
       const band = ((rgb[i * 3]! - AMB[0]) / (1 * 1.2)) * 6;
-      expect(Math.abs(band - Math.round(band))).toBeLessThan(1e-4);
-      expect(Math.round(band)).toBeGreaterThanOrEqual(0);
-      expect(Math.round(band)).toBeLessThanOrEqual(6);
-      seen.add(Math.round(band));
+      const k = Math.round(band);
+      seen.add(k);
+      if (Math.abs(band - k) > 1e-4 || k < 0 || k > 6) bad++;
       // the three channels carry the same band
-      expect(rgb[i * 3 + 1]! - AMB[1]).toBeCloseTo((Math.round(band) * 0.9 * 1.2) / 6, 4);
-      expect(rgb[i * 3 + 2]! - AMB[2]).toBeCloseTo((Math.round(band) * 0.8 * 1.2) / 6, 4);
+      if (Math.abs(rgb[i * 3 + 1]! - AMB[1] - (k * 0.9 * 1.2) / 6) > 1e-4) bad++;
+      if (Math.abs(rgb[i * 3 + 2]! - AMB[2] - (k * 0.8 * 1.2) / 6) > 1e-4) bad++;
     }
+    expect(bad).toBe(0);
     expect(seen.size).toBeGreaterThanOrEqual(5); // 0 and at least four lit bands on screen
   });
 
