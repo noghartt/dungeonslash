@@ -134,7 +134,7 @@ describe('actor contract', () => {
 
   it('passes the share of HP left to clips and parts (setHealth, clamped; a change re-renders)', () => {
     const def = synthDef();
-    const a = new RigActor({ ...def, clips: { ...def.clips, idle: { pose: (_t, st) => ({ root: [40 * st.health, 0] }), timing: { duration: 400, loop: true } } } });
+    const a = new RigActor({ ...def, clips: { ...def.clips, idle: { pose: (_t, st) => ({ root: [40 * (st.health ?? 1), 0] }), timing: { duration: 400, loop: true } } } });
     expect(rootX(a)).toBeCloseTo(40);
     const f = a.frame();
     a.setHealth(0.25);
