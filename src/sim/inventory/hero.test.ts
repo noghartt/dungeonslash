@@ -58,7 +58,7 @@ describe('consumeItems', () => {
 });
 
 describe('stow', () => {
-  it('belt items go to the belt, scrolls to a scroll case, coins to the purse, small things to pockets', () => {
+  it('combat items go to the belt, scrolls to a scroll case, coins to the purse, the rest to the pack', () => {
     const k = villageKit();
     const g = heroGrids(k.hero);
     const scase = k.put(g.backpack as Grid, k.make('scroll_case'), 0, 0);
@@ -66,8 +66,26 @@ describe('stow', () => {
     expect(stow(k.hero, k.make('bandage', 2))).toMatchObject({ ok: true, value: { gridId: g.belt?.id } });
     expect(stow(k.hero, k.make('scroll_pyre'))).toMatchObject({ ok: true, value: { gridId: scase.contents?.id } });
     expect(stow(k.hero, k.make('gold_coins', 80))).toMatchObject({ ok: true, value: { gridId: purse.contents?.id } });
-    expect(stow(k.hero, k.make('ruby'))).toMatchObject({ ok: true, value: { gridId: 'pockets', x: 0 } });
+    expect(stow(k.hero, k.make('ruby'))).toMatchObject({ ok: true, value: { gridId: g.backpack?.id } });
     expect(stow(k.hero, k.make('longsword'))).toMatchObject({ ok: true, value: { gridId: g.backpack?.id } });
+  });
+
+  it('the belt only takes combat-usable items (and the lantern); the pouch is filled only by hand (#661)', () => {
+    const k = villageKit();
+    const g = heroGrids(k.hero);
+    expect(stow(k.hero, k.make('ration'))).toMatchObject({ ok: true, value: { gridId: g.backpack?.id } });
+    expect(stow(k.hero, k.make('crypt_key'))).toMatchObject({ ok: true, value: { gridId: g.backpack?.id } });
+    expect(stow(k.hero, k.make('quicksilver_bullets', 6))).toMatchObject({ ok: true, value: { gridId: g.belt?.id } });
+    expect(stow(k.hero, k.make('lantern'))).toMatchObject({ ok: true, value: { gridId: g.belt?.id } });
+    expect(stow(k.hero, k.make('torch'))).toMatchObject({ ok: true, value: { gridId: g.backpack?.id } });
+    // fill pack, then pockets: the pouch stays empty and stow fails rather than use it
+    for (let i = 0; i < 40; i++) if (!stow(k.hero, k.make('saint_finger_bone')).ok) break;
+    expect(g.pouch?.items).toHaveLength(0);
+    expect(g.pockets.items.length).toBe(4);
+    // a stack in the pouch is not topped up automatically either
+    const kept = k.put(g.pouch as Grid, k.make('blood_vial', 1), 0, 0);
+    stow(k.hero, k.make('blood_vial', 1));
+    expect(kept.stack).toBe(1);
   });
 
   it('tops up existing stacks first, spreading over grids', () => {
@@ -103,7 +121,7 @@ describe('stow', () => {
     expect(stow(k.hero, scroll)).toMatchObject({ ok: false, reason: 'invalid' });
     expect(JSON.stringify(k.hero)).toBe(before);
     const gem = k.put(heroGrids(k.hero).backpack as Grid, k.make('ruby'), 3, 2);
-    expect(stow(k.hero, gem)).toMatchObject({ ok: true, value: { gridId: 'pockets' } });
+    expect(stow(k.hero, gem)).toMatchObject({ ok: true, value: { gridId: heroGrids(k.hero).backpack?.id, x: 0, y: 0 } });
     expect(carriedItems(k.hero).filter((i) => i.id === gem.id)).toHaveLength(1);
   });
 
