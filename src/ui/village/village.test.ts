@@ -14,15 +14,27 @@ describe('ui/village helpers', () => {
     }
   });
 
-  it('lists every dungeon with enemy families and boss info', () => {
+  it('lists every dungeon with canonical CreatureTag families, all enemies incl. elites, and in-world copy', () => {
     const list = listDungeons();
     expect(list.map((d) => d.id)).toEqual([...DUNGEONS]);
+    const validFamilies = new Set(['Undead', 'Beast', 'Human', 'Cultist', 'Vampire', 'Eldritch', 'Swarm', 'Aquatic']);
+    for (const d of list) {
+      expect(d.description.toLowerCase()).not.toContain('mvp');
+      expect(d.unlockHint.toLowerCase()).not.toContain('mvp');
+      for (const fam of d.enemyFamilies) expect(validFamilies.has(fam), `unexpected family ${fam}`).toBe(true);
+    }
     const ossuary = list.find((d) => d.id === 'ossuary')!;
     expect(ossuary.available).toBe(true);
-    expect(ossuary.enemyFamilies.length).toBeGreaterThan(0);
+    expect(ossuary.description.toLowerCase()).not.toContain('flooded');
+    expect(ossuary.enemyNames).toContain('Crypt Acolyte');
+    expect(ossuary.enemyNames).toContain('Grave Knight (Elite)');
     expect(ossuary.firstBossName).toContain('Bone Warden');
+    const cathedral = list.find((d) => d.id === 'crimson_cathedral')!;
+    expect(cathedral.enemyNames).toContain('Vampire Thrall');
+    expect(cathedral.enemyNames).toContain('Executioner (Elite)');
     const abbey = list.find((d) => d.id === 'drowned_abbey')!;
     expect(abbey.available).toBe(false);
+    expect(abbey.enemyFamilies).toEqual(['Aquatic', 'Eldritch']);
   });
 
   it('builds notices and alerts for last run, restock, untreated wounds and affliction', () => {

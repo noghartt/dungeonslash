@@ -73,7 +73,7 @@ const FALLBACK_DUNGEONS: Readonly<
       description: string;
       available: boolean;
       unlockHint: string;
-      families: readonly string[];
+      fallbackTags: readonly CreatureTag[];
       favouredTags: readonly TagId[];
     }
   >
@@ -81,10 +81,10 @@ const FALLBACK_DUNGEONS: Readonly<
   ossuary: {
     name: 'The Ossuary',
     subtitle: 'Catacombs of Bone',
-    description: 'Flooded vaults lined with stacked femurs and hollow prayers. Risen dead and bone-gnawing rats guard old relics.',
+    description: 'Catacombs of bone lined with stacked femurs and hollow prayers. Risen dead and bone-gnawing rats guard old relics.',
     available: true,
     unlockHint: 'Open from the start',
-    families: ['Undead', 'Beasts', 'Crypt Cult'],
+    fallbackTags: ['undead', 'beast', 'swarm', 'human', 'cultist'],
     favouredTags: ['bone', 'silver', 'iron'],
   },
   crimson_cathedral: {
@@ -93,7 +93,7 @@ const FALLBACK_DUNGEONS: Readonly<
     description: 'Stained glass weeping red wax over slick marble aisles. Flagellants, hounds and thralls bleed for a fallen vicar.',
     available: true,
     unlockHint: 'Slay the Depth 1 Ossuary boss',
-    families: ['Blood Cult', 'Beasts', 'Vampiric'],
+    fallbackTags: ['human', 'cultist', 'beast', 'vampire', 'undead'],
     favouredTags: ['blood', 'holy', 'flame'],
   },
   drowned_abbey: {
@@ -101,21 +101,21 @@ const FALLBACK_DUNGEONS: Readonly<
     subtitle: 'The Sunken Cloister',
     description: 'Salt-choked vaults beneath the cliffside tide. The iron seal has not yielded since the abbey sank.',
     available: false,
-    unlockHint: 'Sealed — post-MVP chapter',
-    families: ['Drowned', 'Abyssal'],
+    unlockHint: 'The tide has not withdrawn. The seal holds.',
+    fallbackTags: ['aquatic', 'eldritch'],
     favouredTags: ['frost', 'storm', 'void'],
   },
 };
 
-const TAG_FAMILY_LABEL: Partial<Record<CreatureTag, string>> = {
+const CREATURE_TAG_LABEL: Readonly<Record<CreatureTag, string>> = {
   undead: 'Undead',
-  beast: 'Beasts',
-  cultist: 'Cultists',
+  beast: 'Beast',
+  human: 'Human',
+  cultist: 'Cultist',
+  vampire: 'Vampire',
   eldritch: 'Eldritch',
-  human: 'Zealots',
-  vampire: 'Vampiric',
-  swarm: 'Swarms',
-  aquatic: 'Drowned',
+  swarm: 'Swarm',
+  aquatic: 'Aquatic',
 };
 
 function titleWords(id: string): string {
@@ -125,29 +125,33 @@ function titleWords(id: string): string {
     .join(' ');
 }
 
-function deriveFamilies(enemyIds: readonly string[], fallback: readonly string[]): string[] {
-  const seen = new Set<string>();
+function deriveFamilies(enemyIds: readonly string[], fallbackTags: readonly CreatureTag[]): string[] {
+  const seen = new Set<CreatureTag>();
   for (const id of enemyIds) {
     const def = findEnemy(id);
     if (!def) continue;
-    for (const tag of def.tags) {
-      const label = TAG_FAMILY_LABEL[tag];
-      if (label) seen.add(label);
-    }
+    for (const tag of def.tags) seen.add(tag);
   }
-  return seen.size > 0 ? [...seen] : [...fallback];
+  const tags = seen.size > 0 ? [...seen] : [...fallbackTags];
+  return tags.map((tag) => CREATURE_TAG_LABEL[tag]);
 }
 
-function deriveEnemyNames(enemyIds: readonly string[]): string[] {
-  return enemyIds.map((id) => findEnemy(id)?.name ?? titleWords(id));
+function deriveEnemyNames(enemyIds: readonly string[], eliteIds: readonly string[]): string[] {
+  const eliteSet = new Set<string>(eliteIds);
+  return enemyIds.map((id) => {
+    const def = findEnemy(id);
+    const name = def?.name ?? titleWords(id);
+    const isElite = def ? def.tier === 'elite' : eliteSet.has(id);
+    return isElite ? `${name} (Elite)` : name;
+  });
 }
 
 export function listDungeons(): DungeonCardInfo[] {
   return DUNGEONS.map((id) => {
     const def = loadDataDungeon(id);
     const fb = FALLBACK_DUNGEONS[id];
-    const enemyIds = def ? [...def.enemies, ...def.elites] : DUNGEON_ENEMIES[id];
-    const regularIds = def ? def.enemies : DUNGEON_ENEMIES[id].filter((e) => !(ELITES as readonly string[]).includes(e));
+    const enemyIds = def ? [...def.enemies, ...def.elites] : [...DUNGEON_ENEMIES[id]];
+    const eliteIds = def ? [...def.elites] : [...ELITES];
     const bosses = def ? def.bosses : DUNGEON_BOSSES[id];
     const firstBossId = bosses[0];
     const firstBossName = firstBossId ? (findEnemy(firstBossId)?.name ?? titleWords(firstBossId)) : null;
@@ -158,8 +162,8 @@ export function listDungeons(): DungeonCardInfo[] {
       description: def?.description ?? fb.description,
       available: def ? def.available : fb.available && (MVP_DUNGEONS as readonly DungeonId[]).includes(id),
       unlockHint: fb.unlockHint,
-      enemyFamilies: deriveFamilies(enemyIds, fb.families),
-      enemyNames: deriveEnemyNames(regularIds.slice(0, 4)),
+      enemyFamilies: deriveFamilies(enemyIds, fb.fallbackTags),
+      enemyNames: deriveEnemyNames(enemyIds, eliteIds),
       firstBossName,
       favouredTags: def?.favouredTags ?? fb.favouredTags,
     };

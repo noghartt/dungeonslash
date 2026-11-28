@@ -168,9 +168,10 @@ export function DungeonSelectScreen(_props: ScreenProps) {
                     variant={enterable ? 'primary' : 'default'}
                     block
                     disabled={!enterable}
+                    class={enterable && severeWarnings.length > 0 ? 'ds-dungeon-card__enter--warn' : ''}
                     onClick={() => attemptEnter(d.id)}
                   >
-                    {enterable ? (severeWarnings.length > 0 ? 'Enter (!)' : 'Enter') : d.available ? 'Locked' : 'Sealed'}
+                    {enterable ? (severeWarnings.length > 0 ? `Enter · ${severeWarnings.length} severe` : 'Enter') : d.available ? 'Locked' : 'Sealed'}
                   </Button>
                 </div>
               </Panel>
@@ -212,13 +213,13 @@ export function DungeonSelectScreen(_props: ScreenProps) {
               <span class={snap.rations === 0 ? 'ds-gold' : ''}>{snap.rations}</span>
             </span>
             <span class="ds-gate__snap-item">
-              <span class="ds-dim">Light</span>
+              <span class="ds-dim">Torches</span>
               <span class={snap.torches === 0 ? 'ds-gold' : ''}>{snap.torches}</span>
             </span>
             <span class="ds-gate__snap-item">
               <span class="ds-dim">Belt</span>
               <span class={snap.beltUsed === 0 ? 'ds-gold' : ''}>
-                {snap.beltUsed}/{snap.beltMax}
+                {snap.beltMax === 0 ? 'no belt' : `${snap.beltUsed}/${snap.beltMax}`}
               </span>
             </span>
             <span class="ds-gate__snap-item">

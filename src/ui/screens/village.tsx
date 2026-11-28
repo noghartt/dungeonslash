@@ -98,6 +98,7 @@ export function VillageScreen(_props: ScreenProps) {
         {STREET_ORDER.map((b) => {
           const rect = art.rects[b];
           const meta = BUILDING_META[b];
+          const alert = buildingAlert(s, b);
           return (
             <button
               key={b}
@@ -120,34 +121,63 @@ export function VillageScreen(_props: ScreenProps) {
                 uiSound('click');
                 openBuilding(b);
               }}
-            />
+            >
+              {alert && (
+                <span
+                  class={`ds-village__building-pip ${alert.kind !== 'danger' ? `ds-village__building-pip--${alert.kind}` : ''}`}
+                  data-testid={`village-hotspot-alert-${b}`}
+                  aria-hidden="true"
+                />
+              )}
+            </button>
           );
         })}
       </div>
 
-      {/* Floating building nameplate on hover */}
-      {hoveredMeta && hoveredRect && (
-        <div
-          class="ds-village__plate"
-          data-testid="village-plate"
-          data-building={hoveredMeta.id}
-          style={{
-            left: `${clamp(hoveredRect.labelX, 96, VIEW_W - 96)}px`,
-            top: `${clamp(hoveredRect.labelY, 82, 240)}px`,
-          }}
-        >
-          <div class="ds-village__plate-head">
-            <span class="ds-heading ds-village__plate-name">{hoveredMeta.name}</span>
-            {hoveredAlert && (
-              <span class={`ds-village__plate-alert ${hoveredAlert.kind !== 'danger' ? `ds-village__plate-alert--${hoveredAlert.kind}` : ''}`}>
-                {hoveredAlert.text}
-              </span>
-            )}
-          </div>
-          <div class="ds-village__plate-desc">{hoveredMeta.service}</div>
-          <div class="ds-label ds-village__plate-hint">{hoveredMeta.actionHint}</div>
-        </div>
-      )}
+      {/* Floating building nameplate anchored consistently above the hovered / focused building */}
+      {hoveredMeta && hoveredRect && (() => {
+        const plateW = 176;
+        const centerX = hoveredRect.x + Math.floor(hoveredRect.w / 2);
+        const plateLeft = clamp(centerX - Math.floor(plateW / 2), 6, VIEW_W - plateW - 6);
+        const plateTop = clamp(hoveredRect.y - 6, 80, 232);
+        const caretX = clamp(centerX - plateLeft, 10, plateW - 10);
+        return (
+          <>
+            <div
+              class="ds-village__plate"
+              data-testid="village-plate"
+              data-building={hoveredMeta.id}
+              style={{
+                left: `${plateLeft}px`,
+                top: `${plateTop}px`,
+                width: `${plateW}px`,
+              }}
+            >
+              <div class="ds-village__plate-head">
+                <span class="ds-heading ds-village__plate-name">{hoveredMeta.name}</span>
+                {hoveredAlert && (
+                  <span class={`ds-village__plate-alert ${hoveredAlert.kind !== 'danger' ? `ds-village__plate-alert--${hoveredAlert.kind}` : ''}`}>
+                    {hoveredAlert.text}
+                  </span>
+                )}
+              </div>
+              <div class="ds-village__plate-desc">{hoveredMeta.service}</div>
+              <div class="ds-label ds-village__plate-hint">{hoveredMeta.actionHint}</div>
+              <span class="ds-village__plate-caret" style={{ left: `${caretX}px` }} aria-hidden="true" />
+            </div>
+            <div
+              class="ds-village__ground-label"
+              data-testid="village-ground-label"
+              style={{
+                left: `${clamp(centerX, 46, VIEW_W - 46)}px`,
+                top: `${hoveredRect.y + hoveredRect.h + 4}px`,
+              }}
+            >
+              {hoveredMeta.name}
+            </div>
+          </>
+        );
+      })()}
 
       {/* HUD overlay */}
       <div class="ds-village__hud">
