@@ -28,35 +28,11 @@ Cursors: `default`, `pointer`, `grab`, `grabbing`, `forbidden`, `text`.
 
 ## How it is wired
 
-foundation calls `installSkin()` at boot and sets `<html data-skin>`; theme.css paints the frames with
-`border-image` over the existing border/padding and `border-image-outset`, so the box model of every screen stays
-as it was (the `-w` / `-pad` variables are available but not needed). ui-inventory skins cells, plates and ghosts
-the same way.
-
-## Reference rules (an alternative that gives the frames their own border width; checked in the real app)
-
-```css
-:root[data-skin] .ds-panel { border: var(--ds-skin-panel-w) solid transparent; border-image: var(--ds-skin-panel);
-  box-shadow: none; background: none; padding: var(--ds-skin-panel-pad); image-rendering: pixelated; }
-:root[data-skin] .ds-panel::before, :root[data-skin] .ds-panel::after { display: none; }
-:root[data-skin] .ds-panel--dark { border-width: var(--ds-skin-panel-dark-w); border-image: var(--ds-skin-panel-dark); }
-:root[data-skin] .ds-panel__title { border-style: solid; border-color: transparent; border-width: var(--ds-skin-header-w);
-  border-image: var(--ds-skin-header); box-shadow: none; image-rendering: pixelated; }
-:root[data-skin] .ds-btn { border: var(--ds-skin-btn-w) solid transparent; border-image: var(--ds-skin-btn);
-  background: none; box-shadow: none; padding: 0 4px 1px; image-rendering: pixelated; }
-:root[data-skin] .ds-btn:hover:not(:disabled) { border-image: var(--ds-skin-btn-hover); }
-:root[data-skin] .ds-btn:active:not(:disabled) { border-image: var(--ds-skin-btn-pressed); padding: 1px 4px 0; }
-:root[data-skin] .ds-btn:disabled { border-image: var(--ds-skin-btn-disabled); }
-:root[data-skin] .ds-tab { border-style: solid; border-color: transparent; border-width: var(--ds-skin-tab-w);
-  border-image: var(--ds-skin-tab); background: none; box-shadow: none; }
-:root[data-skin] .ds-tab--active { border-image: var(--ds-skin-tab-active); }
-:root[data-skin] .ds-tooltip { border: var(--ds-skin-tooltip-w) solid transparent; border-image: var(--ds-skin-tooltip);
-  background: none; box-shadow: none; padding: 1px 2px; }
-:root[data-skin] .ds-bar { border: var(--ds-skin-bar-w) solid transparent; border-image: var(--ds-skin-bar); background: none; }
-:root[data-skin] .ds-bar--hp .ds-bar__back { background: var(--ds-skin-bar-hp-back) repeat-x; }
-:root[data-skin] .ds-bar--hp .ds-bar__fill { background: var(--ds-skin-bar-hp-fill) repeat-x; box-shadow: none; }
-:root[data-skin] .ds-stage__ui { cursor: var(--ds-cursor-default); }
-:root[data-skin] .ds-btn, :root[data-skin] .ds-tab { cursor: var(--ds-cursor-pointer); }
-```
+foundation calls `installSkin()` at boot (src/app/bootstrap.ts) and sets `<html data-skin>`. The rules live in the
+SKIN section of src/ui/theme.css: they paint the frames with `border-image` plus `border-image-outset` over the
+existing border and padding, so **the skin never changes the box model** (src/ui/theme.test.ts enforces it).
+Copy those rules, not your own border widths, when skinning an existing component. `-w` / `-pad` are only for NEW
+layouts that want the frame's band to be their border and padding. ui-inventory skins cells, plates and ghosts the
+same way (src/ui/inventory/inventory.css, `:root[data-skin]`).
 
 Colour roles as master-palette hex: `SKIN_PALETTE` (src/ui/art/palette.ts).
