@@ -162,3 +162,26 @@ export function setHeroStat(t: TestFight, key: StatKey, value: number): void {
 export function actNext(t: TestFight, c: Combatant): void {
   for (const x of t.state.combatants) x.gauge = x === c ? ATB_GAUGE_MAX - 1 : Math.min(x.gauge, 1);
 }
+
+/**
+ * Objects reachable twice inside `value` ("$.a.b: shared with $.c"). A save is a JSON round trip: it turns one
+ * shared object into two copies, so a state that relied on the sharing would behave differently after a reload.
+ * Nothing in a `CombatState`, or between it and the `Hero`, may be shared.
+ */
+export function sharedReferences(value: unknown, limit = 10): string[] {
+  const seen = new Map<object, string>();
+  const out: string[] = [];
+  const walk = (v: unknown, path: string): void => {
+    if (out.length >= limit || v === null || typeof v !== 'object') return;
+    const first = seen.get(v);
+    if (first !== undefined) {
+      out.push(`${path}: shared with ${first}`);
+      return;
+    }
+    seen.set(v, path);
+    if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${path}[${i}]`));
+    else for (const [k, x] of Object.entries(v)) walk(x, `${path}.${k}`);
+  };
+  walk(value, '$');
+  return out;
+}
