@@ -15,6 +15,7 @@ import { runAction, skillAction } from './effects';
 import { partOf } from './fight';
 import { checkSpellRequirements, command, fleeChance, isOver, scrollSlotsNow, simulateFight, validateTactics } from './index';
 import { reachable, weaponFor, skillSources } from './tactics';
+import { XP_MULT } from './tuning';
 import { actNext, beltCount, encounterOf, eventsOf, genContext, give, makeHero, setHeroStat, startFight } from './testkit';
 
 const part = (c: Combatant, id: string): CombatantPart => partOf(c, id as never) as CombatantPart;
@@ -106,6 +107,16 @@ describe('fleeing', () => {
     expect(eventsOf(events, 'fleeAttempt')[0]).toMatchObject({ actor: 'hero', success: true });
     expect(t.state.outcome).toBe('fled');
     expect(events[events.length - 1]).toMatchObject({ type: 'combatEnd', outcome: 'fled' });
+    // contract-6: slipping past pays nothing, even for what fell before the hero ran.
+    const ran = startFight('hunter', ['bone_rat_swarm', 'grave_knight'], { seed: 5 });
+    inflict(ran.f, { actor: ran.heroC, target: ran.enemies[0]!, amount: 9999, damageType: 'pierce', part: ran.enemies[0]!.parts.find((p) => p.vital)!, crit: false, source: 'skill', raw: true });
+    setHeroStat(ran, 'fleeChance', 1000);
+    command(ran.state, ran.hero, { kind: 'flee' });
+    actNext(ran, ran.heroC);
+    const out = ran.step();
+    expect(ran.state.outcome).toBe('fled');
+    expect(eventsOf(out, 'xp')).toEqual([]);
+    expect(eventsOf(out, 'combatEnd')[0]!.result).toMatchObject({ outcome: 'fled', xp: 0, loot: [], kills: ['bone_rat_swarm'] });
     expect(t.state.result?.loot).toEqual([]);
   });
 
@@ -579,7 +590,7 @@ describe('corpses and summons', () => {
     const end = t.step();
     const result = eventsOf(end, 'combatEnd')[0]!.result;
     expect(result.kills.sort()).toEqual(['crypt_acolyte', 'skeleton_soldier']);
-    expect(result.xp).toBe(12 + 15);
+    expect(result.xp).toBe((12 + 15) * XP_MULT);
 
     const boss = startFight('templar', ['bone_warden'], { seed: 1, context: { canFlee: false } });
     tough(boss);
@@ -636,9 +647,9 @@ describe('XP and loot', () => {
   it('victory pays XP scaled by level and xpGain, and rolls the loot tables of the slain', () => {
     const base = simulateFight(makeHero('templar', { level: 8 }), encounterOf(['bone_rat_swarm']), 3);
     expect(base.outcome).toBe('victory');
-    expect(base.result.xp).toBe(8);
+    expect(base.result.xp).toBe(8 * XP_MULT);
     const deep = simulateFight(makeHero('templar', { level: 12 }), encounterOf(['bone_rat_swarm'], 3), 3);
-    expect(deep.result.xp).toBe(Math.round(8 * 1.6));
+    expect(deep.result.xp).toBe(Math.round(8 * XP_MULT * 1.6));
     let items = 0;
     let withEvent = 0;
     for (let seed = 1; seed <= 20; seed++) {

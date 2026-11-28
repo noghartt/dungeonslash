@@ -326,7 +326,7 @@ export interface TierMiss {
   /** `<scenario>: <what>`, the key the documented exceptions are listed by. */
   key: string;
   scenario: string;
-  what: 'mean' | 'actions' | 'never lost' | 'never won' | OriginId;
+  what: 'mean' | 'actions' | OriginId | `${OriginId} never lost` | `${OriginId} never won`;
   value: number;
   target: string;
 }
@@ -349,8 +349,12 @@ export function tierMisses(rows: readonly BalanceRow[]): TierMiss[] {
     const add = (what: TierMiss['what'], value: number, target: string): void => {
       out.push({ key: `${scenario}: ${what}`, scenario, what, value: Math.round(value * 10) / 10, target });
     };
-    if (cells.every((c) => c.stats.win >= 1)) add('never lost', 100, 'no cell at 100%');
-    else if (cells.every((c) => c.stats.win <= 0)) add('never won', 0, 'no cell at 0%');
+    // Per origin: a hero who never loses, or never wins, a cell is listed by name even when the mean and the
+    // spread hide it (100 / 94 / 92 / 94 is a mean of 95 with everyone "inside").
+    for (const c of cells) {
+      if (c.stats.fights > 0 && c.stats.win >= 1) add(`${c.origin} never lost`, 100, 'no cell at 100%');
+      else if (c.stats.fights > 0 && c.stats.win <= 0) add(`${c.origin} never won`, 0, 'no cell at 0%');
+    }
     if (mean < lo || mean > hi) add('mean', mean, `${lo}–${hi}%`);
     const range = kind === 'elite' ? undefined : ACTION_TARGETS[kind];
     if (range && (turns < range[0] || turns > range[1])) add('actions', turns, kind === 'boss' ? `≤ ${range[1]}` : `${range[0]}–${range[1]}`);
@@ -368,9 +372,13 @@ export function tierMisses(rows: readonly BalanceRow[]): TierMiss[] {
  * any entry that no longer misses. Shrinking this list is the open work of the balance pass.
  */
 export const KNOWN_MISSES: readonly string[] = [
-  // A fresh starter never loses a standard room of the first level: asked for by the expedition targets (#357),
-  // against the 85–95% of #338. Attrition is the third fight in a row (97%) and the expedition bench.
+  // WAIVED (coordinator, #801): a fresh starter's first standard room of the Ossuary may read 97–100% — a
+  // healthy new hero should not die in room one. "No cell at 100%" applies from the third fight of a run on
+  // (`balance.test.ts` checks the third in a row: below 99.5% for every origin).
   'ossuary L1 combat, starter: mean',
+  'ossuary L1 combat, starter: templar never lost',
+  'ossuary L1 combat, starter: hunter never lost',
+  'ossuary L1 combat, starter: gravedigger never lost',
   // One big slow target is what a pistol is for (1 and 3 points over the spread).
   'ossuary L2 boss, l8: hunter',
   'crimson_cathedral L1 elite, l8: hunter',
