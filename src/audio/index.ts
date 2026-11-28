@@ -15,9 +15,11 @@ interface Transport {
   strip: GainNode;
   origin: number;
   cursor: number;
+  retireAt?: number;
   timer: ReturnType<typeof setInterval>;
 }
 let active: Transport | undefined;
+const transports = new Set<Transport>();
 function schedule(
   c: BaseAudioContext,
   strip: GainNode,
@@ -30,14 +32,16 @@ function schedule(
   for (const e of events(id, from, to, level)) voice(c, strip, origin + e.time, e.duration, e.note);
 }
 function release(seconds: number) {
-  if (!active || !live) return;
-  const { strip, timer } = active;
-  clearInterval(timer);
-  active = undefined;
+  if (!live) return;
   const t = live.currentTime;
-  strip.gain.cancelAndHoldAtTime(t);
-  strip.gain.linearRampToValueAtTime(0, t + seconds);
-  setTimeout(() => strip.disconnect(), (seconds + 0.05) * 1000);
+  // Keep outgoing scores running throughout a crossfade; a Stop also shortens older fades.
+  for (const tr of transports) {
+    if ((tr.retireAt ?? Infinity) <= t + seconds) continue;
+    tr.retireAt = t + seconds;
+    tr.strip.gain.cancelAndHoldAtTime(t);
+    tr.strip.gain.linearRampToValueAtTime(0, tr.retireAt);
+  }
+  active = undefined;
 }
 function strike(
   c: BaseAudioContext,
@@ -80,10 +84,18 @@ export const audio = {
     strip.gain.setValueAtTime(0, t);
     strip.gain.linearRampToValueAtTime(1, t + fade);
     const tr: Transport = { id, strip, origin: t + 0.016, cursor: 0, timer: setInterval(tick, 35) };
+    transports.add(tr);
     active = tr;
     function tick() {
+      const horizon = tr.retireAt ?? Infinity;
+      if (c.currentTime >= horizon) {
+        clearInterval(tr.timer);
+        strip.disconnect();
+        transports.delete(tr);
+        return;
+      }
       const now = c.currentTime - tr.origin,
-        end = now + 0.15;
+        end = Math.min(now + 0.15, horizon - tr.origin);
       schedule(c, strip, id, Math.max(tr.cursor, now), end, tr.origin, intensity);
       tr.cursor = end;
     }
