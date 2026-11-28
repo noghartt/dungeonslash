@@ -760,17 +760,11 @@
   display: flex;
   gap: 10px;
   width: 560px;
-  height: 136px;
   animation: death-in 1.2s 2.6s both;
-}
-.death-body .run-haul {
-  max-height: 84px;
-  overflow: hidden;
 }
 .death-col {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -861,6 +855,12 @@
   margin-top: 6px;
 }
 
-[data-testid='map-return-bell'] {
-  margin-top: 5px;
+.map-bell {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+}
+.run-confirm {
+  margin: 0;
+  max-width: 240px;
 }

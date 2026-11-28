@@ -72,6 +72,13 @@ export async function run(t) {
   t.assert(lostUnits === dead.lastRun.items.length, `lost rows shown ${lostUnits} / ${dead.lastRun.items.length}`);
   t.assert(await t.exists('death-pouch-item-ruby'), 'the ruby is shown as kept');
   t.assert(await t.exists(`death-trauma-${dead.lastRun.traumasGained[0]}`), 'the trauma is shown');
+  if (dead.lastRun.wounds.includes('deathsDoorRecovery') || (dead.lastRun.conditions ?? []).length) {
+    const cond = await t.text('death-conditions');
+    t.assert(/Death's Door Recovery/i.test(cond) || (dead.lastRun.conditions ?? []).length > 0, `Death's Door Recovery is a passing condition, not a wound: "${cond}"`);
+    const wounds = (await t.exists('death-wounds')) ? await t.text('death-wounds') : '';
+    t.assert(!/Death's Door Recovery/i.test(wounds), 'it is not listed among the wounds');
+  }
+  if (dead.hero.mind.affliction) t.assert(await t.exists('death-affliction'), 'a lasting affliction is called out (the Gravedigger does not cure the mind)');
   t.step('the Gravedigger bills the patching (death debt, contract-4)');
   const L = dead.lastRun;
   t.assert((L.deathFee ?? 0) >= 25, `a death costs a fee of at least 25 gold (DEATH_FEE_MIN), got ${L.deathFee}`);
