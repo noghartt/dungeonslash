@@ -382,7 +382,7 @@ export const graveKnight: CreatureModel = {
     ...stockAnims(KNIGHT, {
       walk: { period: 1040, stride: 0.36, lean: 0.04, armSwing: 0.05 },
       recoil: 0.45,
-      death: { duration: 1200, arms: { armF: -1.2, foreF: -1.75, weaponF: -1.5, armB: -1.9, foreB: -1.3, weaponB: -FWD }, lie: 6 },
+      death: { duration: 1200, arms: { armF: -1.2, foreF: -1.75, weaponF: -1.5, armB: -1.9, foreB: -1.3 }, lie: 6 },
     }),
     swing_heavy: cleaveAnim(KNIGHT),
     guard: guardAnim(KNIGHT),

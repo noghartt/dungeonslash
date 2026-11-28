@@ -297,7 +297,7 @@ export const cryptAcolyte: CreatureModel = {
   severable: ['head', 'armL', 'armR', 'legL', 'legR'],
   anims: finishAnims(ACOLYTE, {
     idle: idleAnim(ACOLYTE, (t) => ({ head: 0.04 * Math.sin(t / 900), foreB: 0.03 * Math.sin(t / 500) }), 0.7),
-    ...stockAnims(ACOLYTE, { walk: { period: 820, stride: 0.34, lean: 0.05, armSwing: 0.05 }, death: { arms: { armF: -1.9, foreF: -1.2, armB: -1.2, foreB: -1.9, weaponB: -FWD } } }),
+    ...stockAnims(ACOLYTE, { walk: { period: 820, stride: 0.34, lean: 0.05, armSwing: 0.05 }, death: { arms: { armF: -1.9, foreF: -1.2, armB: -1.2, foreB: -1.9 } } }),
     cast: castAnim(ACOLYTE),
   }),
   emissive: [G[5]!, G[6]!, G[7]!, V[5]!, V[6]!],
