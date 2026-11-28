@@ -12,7 +12,7 @@ import { getOrigin } from '../../data/origins';
 import { findTreeNode } from '../../data/tree';
 import { BLIND_SOURCE, bodyBonuses, usableHands } from '../body';
 import { carriedItems } from '../inventory';
-import { baseOf, equipmentBonuses, equipmentSynergies } from '../items';
+import { baseOf, equipmentBonuses, equipmentSynergies, itemArmor } from '../items';
 import type {
   Attributes,
   Bonus,
@@ -115,7 +115,17 @@ export function collectBonuses(
     if (node) out.push({ source: { kind: 'tree', id, label: node.name }, bonus: node.bonus });
   }
   if (hasEquipment(equipment)) {
-    for (const b of equipmentBonuses(equipment)) out.push(b);
+    // Relics that grant a keystone add the keystone node's bonus as a part with source id `keystone:<id>`
+    // (sim-items). It must not stack with the allocated node, nor with a second relic of the same keystone.
+    const keystones = new Set<string>();
+    for (const b of equipmentBonuses(equipment)) {
+      if (b.source.id.startsWith('keystone:')) {
+        const k = b.source.id.slice('keystone:'.length);
+        if (hero.tree.allocated.includes(k) || keystones.has(k)) continue;
+        keystones.add(k);
+      }
+      out.push(b);
+    }
     for (const a of synergies?.active ?? []) out.push({ source: a.source, bonus: a.bonus });
   }
   if (hasCarried(hero)) {
@@ -265,7 +275,7 @@ export function computeStats(hero: Hero, ctx?: StatContext): ComputedStats {
   const stats = {} as StatBlock;
   for (const k of STAT_KEYS) stats[k] = finishStat(k, derived.get(k) ?? 0, layers.get(k));
 
-  // Per-part armour: coverage of equipped armour, then the `armor` stat's layers on top.
+  // Per-part armour: coverage of equipped armour (itemArmor × covers), then the `armor` stat's layers on top.
   const coverage = {} as Record<BodyPartId, number>;
   for (const p of BODY_PARTS) coverage[p] = 0;
   for (const slot of EQUIP_SLOTS) {
@@ -273,7 +283,9 @@ export function computeStats(hero: Hero, ctx?: StatContext): ComputedStats {
     if (!item) continue;
     const armor = baseOf(item).armor;
     if (!armor) continue;
-    for (const p of BODY_PARTS) coverage[p] += armor.armor * (armor.covers[p] ?? 0);
+    // itemArmor includes the piece's LOCAL armour affixes (sim-items rule); global `armor` mods come below.
+    const value = itemArmor(item);
+    for (const p of BODY_PARTS) coverage[p] += value * (armor.covers[p] ?? 0);
   }
   const armorLayer = layers.get('armor') ?? zeroLayer();
   const armorByPart = {} as Record<BodyPartId, number>;

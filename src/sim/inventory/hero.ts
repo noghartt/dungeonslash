@@ -187,11 +187,18 @@ export function stowTx(hero: Hero, item: ItemInstance, tx: Tx, mint?: MintId): R
 }
 
 /**
- * Auto-stow into the hero's grids (order: `stowTargets`). Existing stacks are topped up first. On failure
+ * Auto-stow into the hero's grids (order: `stowTargets`). The item must be loose (just created / taken out) or
+ * already in one of the hero's grids (it is then re-placed); equipped items and prepared scrolls are refused
+ * (`invalid`). Existing stacks are topped up first. On failure
  * (`no_space`) nothing changes. A full merge leaves `item.stack` at 0 (the instance is used up) and returns the
  * location of the last stack it went into.
  */
 export function stow(hero: Hero, item: ItemInstance): Result<ItemLocation> {
+  // Equipped items and prepared scrolls must be taken off first (state level: `unequip` / `unprepareScroll`).
+  const eq = hero.inventory.equipment;
+  if (EQUIP_SLOTS.some((slot) => eq[slot]?.id === item.id) || hero.inventory.scrolls.some((s) => s?.id === item.id)) {
+    return { ok: false, reason: 'invalid', message: 'take the item off first' };
+  }
   const tx = new Tx();
   const res = stowTx(hero, item, tx);
   if (!res.ok) tx.rollback();

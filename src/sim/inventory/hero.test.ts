@@ -93,6 +93,20 @@ describe('stow', () => {
     expect(stow(k.hero, painting)).toMatchObject({ ok: true }); // 3×2 rotated into the 4×3 satchel
   });
 
+  it('refuses equipped items and prepared scrolls; re-places an item already in the bags (rev-sim #136)', () => {
+    const k = villageKit();
+    const pouchItem = k.hero.inventory.equipment.pouch as NonNullable<typeof k.hero.inventory.equipment.pouch>;
+    const scroll = k.make('scroll_pyre');
+    k.hero.inventory.scrolls[0] = scroll;
+    const before = JSON.stringify(k.hero);
+    expect(stow(k.hero, pouchItem)).toMatchObject({ ok: false, reason: 'invalid' });
+    expect(stow(k.hero, scroll)).toMatchObject({ ok: false, reason: 'invalid' });
+    expect(JSON.stringify(k.hero)).toBe(before);
+    const gem = k.put(heroGrids(k.hero).backpack as Grid, k.make('ruby'), 3, 2);
+    expect(stow(k.hero, gem)).toMatchObject({ ok: true, value: { gridId: 'pockets' } });
+    expect(carriedItems(k.hero).filter((i) => i.id === gem.id)).toHaveLength(1);
+  });
+
   it('never targets the grid of the item being stowed', () => {
     const k = villageKit();
     const satchel = k.hero.inventory.equipment.backpack;

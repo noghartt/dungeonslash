@@ -520,6 +520,13 @@ describe('stats follow equipment changes (rev-sim #131)', () => {
     // re-equipping does not refill
     expect(equip(k.state, vest.id)).toMatchObject({ ok: true });
     expect(k.hero.essence).toBe(bare.maxEssence);
+    // rev-sim #137: empty essence stays empty across off/on cycles
+    k.hero.essence = 0;
+    for (let i = 0; i < 3; i++) {
+      expect(unequip(k.state, 'chest')).toMatchObject({ ok: true });
+      expect(equip(k.state, vest.id)).toMatchObject({ ok: true });
+      expect(k.hero.essence).toBe(0);
+    }
     const ring = k.put(k.state.village.stash, k.make('iron_band'), 5, 5);
     expect(equip(k.state, ring.id)).toMatchObject({ ok: true });
     const withRing = computeStats(k.hero).stats.maxHp;

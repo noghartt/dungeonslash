@@ -6,6 +6,7 @@ import { TAGS } from '../../data/ids';
 import type { ItemBaseId, TagId } from '../../data/ids';
 import { getItemBase, getRelic, SPELL_ITEM_INFO } from '../../data/items';
 import { getSet } from '../../data/sets';
+import { findTreeNode } from '../../data/tree';
 import type { Bonus, ItemBaseDef, ItemInstance, ItemView, Modifier, ModSource, Size } from '../types';
 import { formatModifier } from './format';
 
@@ -111,6 +112,23 @@ function isEmpty(bonus: Bonus): boolean {
 }
 
 /**
+ * A relic that grants a keystone's rule flag grants the WHOLE keystone (its modifiers and triggers: the downsides
+ * of `glass_cannon`, the corpse trigger of `ghoul_hunger`…), read from the keystone node of the passive tree. Source
+ * `{ kind: 'item', id: 'keystone:<id>' }` so sim/stats can skip it when the same keystone is also allocated.
+ */
+export function relicKeystones(rules: readonly string[]): { source: ModSource; bonus: Bonus }[] {
+  const out: { source: ModSource; bonus: Bonus }[] = [];
+  for (const rule of rules) {
+    const node = findTreeNode(rule);
+    if (!node || node.kind !== 'keystone') continue;
+    const bonus: Bonus = {};
+    mergeBonus(bonus, node.bonus);
+    if (!isEmpty(bonus)) out.push({ source: { kind: 'item', id: `keystone:${node.id}`, label: node.name }, bonus });
+  }
+  return out;
+}
+
+/**
  * What an equipped item grants, split by source for stat tooltips: the base implicit (`item`), each affix
  * (`affix`), each socketed rune (`rune`) and the relic (`item`, relic id). Empty parts are left out.
  * Not included: armour coverage (`itemArmor`, per body part) and rune / weapon skills (sim/combat
@@ -150,6 +168,7 @@ export function itemBonusParts(item: ItemInstance): { source: ModSource; bonus: 
     const bonus: Bonus = {};
     mergeBonus(bonus, relic.bonus);
     if (!isEmpty(bonus)) out.push({ source: { kind: 'item', id: relic.id, label: relic.name }, bonus });
+    out.push(...relicKeystones(relic.bonus.rules ?? []));
   }
   return out;
 }

@@ -41,6 +41,9 @@ The tables at the end are generated from the registries (regenerate them when th
   weapon `accuracy` / `critChance` as flat modifiers conditional on `weaponTypes: [type]`, `light.lightBonus`), each
   affix (`{kind:'affix'}`), each socketed rune's `rune.bonus` (`{kind:'rune'}`) and the relic (`{kind:'item', id:
   relicId}`). Weapon and rune skills are NOT in `Bonus.skills` (sim/combat `availableSkills`); relic skills are.
+  A relic whose rules include a keystone flag also grants that keystone node's whole bonus (modifiers, triggers:
+  e.g. Glass Psalter → `glass_cannon`'s damage taken and less max HP) as a part with source id
+  `keystone:<id>`; sim/stats skips it when the hero has allocated the same keystone (no double stacking).
 * **Local armour**: on items with an `armor` block (armour and shields), affix modifiers targeting `armor` raise the
   piece's own armour and are not in the bonus. `itemArmor(item) = round((armor + Σ local flat) × (1 + Σ local
   increased / 100))`; per part: `itemArmor × covers[part]`. `armor` affixes on jewellery / belts are global.
@@ -91,7 +94,7 @@ Table ids (agreed with sim-world and sim-combat):
   `quickMove` / `stow` at state level split it into capped stacks with fresh ids.
 * **Merges** move units out of the incoming item: a full merge leaves the incoming instance at `stack` 0 (used up);
   a partial one leaves the rest where it was.
-* **Hero**: pockets (4 slots, 1×1 only), belt (`slots`, consumables / ammo / oils / `torch`), backpack, pouch;
+* **Hero**: pockets (4 slots, 1×1 only), belt (`slots`, consumables / ammo / oils / `torch` / `lantern`), backpack, pouch;
   belt/backpack/pouch grids are the `contents` of the equipped items. `stow` order: belt (belt items) → nested
   containers whose filter names the item (scroll case, apothecary box, coin purse) → pockets → backpack → other
   nested containers → pouch and its containers; existing stacks are topped up first everywhere.
@@ -103,6 +106,12 @@ Table ids (agreed with sim-world and sim-combat):
   (`requirements`); the pouch slot is `slot_blocked` once a pouch is in it. Equipping swaps the occupant back to
   where the new item came from (else it is stowed, else the stash in the village / the loot pile in a run); a
   two-hander pushes the off-hand item into the bags (or fails with `two_handed`).
+* **Belt-hung lantern** (GDD §5.1): a `lantern` in a belt quick slot still gives its light and search: only its
+  `lightBonus` / `searchPower` modifiers (implicit, affixes, relic) go into `equipmentBonuses`
+  (`beltLanternBonuses`); no other stats, rules, keystones, tags or set pieces. Only the first one in the belt
+  counts, and only while no lantern is held in the off hand. In pockets / backpack it gives nothing.
+  It is not a combat action (no `consumable` block); torches must be held. This is how the gravedigger carries the
+  kit lantern next to the two-handed shovel (`stow` puts a lantern on the belt first when there is a free slot).
 * **The secure pouch** (contract-2): one per save, equipped by `createHero` and never moved, unequipped, stowed,
   quick-moved or discarded (`slot_blocked`); `loseCarried` keeps it and its contents; `upgradePouch` (sim/village)
   resizes its grid.
@@ -220,9 +229,9 @@ Table ids (agreed with sim-world and sim-combat):
 
 | id | name | outer | inner | mode | filter | notes | value |
 |---|---|---|---|---|---|---|---|
-| rope_belt | Rope Belt | 2×1 | 2×1 | slots | consumable, ammo, oil, torch |  | 5 |
-| leather_belt | Leather Belt | 2×1 | 3×1 | slots | consumable, ammo, oil, torch |  | 25 |
-| bandolier | Bandolier | 3×1 | 5×1 | slots | consumable, ammo, oil, torch |  | 70 |
+| rope_belt | Rope Belt | 2×1 | 2×1 | slots | consumable, ammo, oil, torch, lantern |  | 5 |
+| leather_belt | Leather Belt | 2×1 | 3×1 | slots | consumable, ammo, oil, torch, lantern |  | 25 |
+| bandolier | Bandolier | 3×1 | 5×1 | slots | consumable, ammo, oil, torch, lantern |  | 70 |
 | satchel | Satchel | 2×3 | 4×3 | cells | any |  | 20 |
 | rucksack | Rucksack | 3×3 | 5×4 | cells | any |  | 60 |
 | gravedigger_pack | Gravedigger’s Pack | 3×4 | 6×5 | cells | any | −2 speed | 120 |

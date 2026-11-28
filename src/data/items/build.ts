@@ -39,5 +39,8 @@ export function armorFor(slot: keyof typeof COVER, armor: number): ArmorProps {
   return { armor, covers: { ...COVER[slot] } };
 }
 
-/** Kinds a belt quick slot accepts (ADR 0005), plus the `torch` base. */
-export const BELT_FILTER: ItemFilter = { kinds: ['consumable', 'ammo', 'oil'], baseIds: ['torch'] };
+/**
+ * Kinds a belt quick slot accepts (ADR 0005), plus the `torch` base and the `lantern` (GDD §5.1: a lantern may hang
+ * on the belt and still give its light; see `beltLantern` in sim/items).
+ */
+export const BELT_FILTER: ItemFilter = { kinds: ['consumable', 'ammo', 'oil'], baseIds: ['torch', 'lantern'] };

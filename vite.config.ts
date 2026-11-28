@@ -13,7 +13,7 @@ export default defineConfig({
     sourcemap: true,
     rollupOptions: {
       // index.html is the game; the others are dev pages for art and audio review.
-      input: { main: r('./index.html'), gallery: r('./gallery.html'), jukebox: r('./jukebox.html') },
+      input: { main: r('./index.html'), gallery: r('./gallery.html'), jukebox: r('./jukebox.html'), catalog: r('./catalog.html') },
     },
   },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },

@@ -21,8 +21,8 @@ Tree starts: templar north, hunter east, occultist south, gravedigger west.
 
 Starting-kit placement (`createHero`): (1) items with equipment slots go into the first free slot `canEquip`
 accepts, in kit order; (2) scrolls/tomes into free prepared-scroll slots; (3) the rest is `stow`ed (belt first for
-belt items, then pockets, backpack). The gravedigger's `lantern` is packed, not held: the two-handed shovel blocks
-the off hand (GDD §3.2 lists both; flagged as an open question). A new hero has full HP, full essence, stress 0,
+belt items, then pockets, backpack). The gravedigger's `lantern` cannot be held next to the two-handed shovel; `stow` hangs it in a
+belt quick slot, where it still gives its light and search bonus (GDD §5.1 ruling). A new hero has full HP, full essence, stress 0,
 the start node allocated, 0 skill points and the origin's tactics with fresh rule ids.
 
 ## 2. Modifier layers (GDD §3.3)
@@ -39,6 +39,7 @@ Sources, in collection order (`collectModifiers`, each with a `ModSource` for to
 | `level` | per level above 1: +3 maxHp, +1 maxEssence |
 | `tree` | every allocated node's `bonus` |
 | `item`, `affix`, `rune`, `set`, `synergy` | `equipmentBonuses(eq)` + `equipmentSynergies(eq).active` (sim/items). Items in an unusable hand are skipped (mangled/severed arm without prosthetic; a two-hander needs both hands with a full grip) |
+| `item` (`keystone:<id>`) | a relic granting a keystone: skipped when that keystone node is allocated or another relic already gives it |
 | `carried` | `baseOf(item).carriedBonus` of every carried item (`cursed_idol`) |
 | `wound`, `prosthetic`, `eye`, `trauma`, `affliction`, `virtue` | `bodyBonuses(hero)` (sim/body, §5–6) |
 | `buff` | `StatContext.buffs` (run buffs) |
@@ -109,11 +110,13 @@ vs a beast: (100 + 20) × 1.4 − 100 = 68. Without extra modifiers it equals `c
 
 ## 4. Armour per body part
 
-`armorByPart[p] = round(layers_armor(Σ_equipped baseOf(item).armor.armor × covers[p]))`: the coverage of each
+`armorByPart[p] = round(layers_armor(Σ_equipped itemArmor(item) × covers[p]))`: the coverage of each
 equipped armour piece (GDD §4.1: helmet → head; chest → torso 1, arms 0.5; gloves → arms; legs → legs;
 boots → legs 0.5) is the per-part base, and the `armor` stat's flat / increased / more modifiers are applied on
-top of every part (so "+3 armour" adds 3 to each part and "20% increased armour" scales coverage too). Items
-must NOT put their base armour into `itemBonus` as an `armor` modifier.
+top of every part (so "+3 armour" adds 3 to each part and "20% increased armour" scales coverage too).
+`itemArmor(item)` (sim/items) is the piece's armour INCLUDING its local armour affixes (`iron_bound`,
+`reinforced`: they raise only that piece, spread over the parts it covers); those are not in `itemBonus`.
+Global `armor` modifiers (jewellery / belt affixes, tree, buffs) are the `armor` stat.
 
 ## 5. Levels and XP (GDD §3.4)
 
@@ -155,11 +158,11 @@ over links, ties broken by allocation order then link order (stable preview); it
 `allocatePath` allocates a whole preview path atomically.
 
 **Resources after a build change** (`reconcileStatChange(hero, before, after)`, run by allocate / refund /
-allocatePath, exported for other actions that change maxHp / maxEssence / scrollSlots): `adjustBodyMax` (sim/body)
-moves every `ok` part with HP by the change of its own maximum, capped at the new maximum (never below 1, so no Death's Door; parts at 0 untouched); essence moves by
-the change of maxEssence, clamped 0..max; prepared scroll slots grow with empty slots at the end or shrink by
-dropping empty slots from the end. A change that would leave more prepared scrolls than slots is refused with
-`no_space` (`canRefund` reports it too) and the hero is left untouched. During an expedition pass the run
+allocatePath, exported for other actions that change maxHp / maxEssence / scrollSlots, e.g. equipment): parts above
+their new maximum drop to it (`clampBody`) and essence is clamped to the new maxEssence; a HIGHER maximum refills
+nothing, so swapping +HP / +essence gear or nodes back and forth can never farm resources. Prepared scroll slots
+grow with empty slots at the end or shrink by dropping empty slots from the end. A change that would leave more
+prepared scrolls than slots is refused with `no_space` (`canRefund` reports it too) and the hero is left untouched. During an expedition pass the run
 context: `allocateNode / refundNode / allocatePath / canRefund(hero, nodeId, { light, buffs })`, so buffed
 maxima and buffed scroll slots count (sim/run's `lethe_water` must do this).
 
