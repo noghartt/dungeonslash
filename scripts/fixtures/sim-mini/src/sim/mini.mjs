@@ -172,7 +172,7 @@ export function moveTo(state, roomId) {
     const hp = node.type === 'boss' ? 40 : 12;
     room.combat = { id: nid(state, 'c'), rng: 0, context: {}, turn: 0, combatants: [
       { id: 'hero', side: 'hero', kind: 'hero', name: 'Hero', parts: PARTS.map((id) => ({ id, hp: state.hero.body.parts[id].hp, maxHp: 30 })), hp: 0, maxHp: 180, essence: 0, maxEssence: 0, stress: state.hero.mind.stress, gauge: 0, cooldowns: {}, statuses: [], alive: true, deathsDoor: false },
-      { id: 'e1', side: 'enemy', kind: 'enemy', name: 'Ghoul', parts: BUG === 'decap' ? [{ id: 'head', hp, maxHp: hp }, { id: 'torso', hp: 20, maxHp: 20 }] : [{ id: 'torso', hp, maxHp: hp }], hp: BUG === 'decap' ? hp + 20 : hp, maxHp: hp, essence: 0, maxEssence: 0, stress: 0, gauge: 0, cooldowns: {}, statuses: [], alive: true, deathsDoor: false },
+      { id: 'e1', side: 'enemy', kind: 'enemy', name: 'Ghoul', parts: BUG === 'decap' ? [{ id: 'head', hp, maxHp: hp }, { id: 'torso', hp: 20, maxHp: 20 }] : [{ id: 'torso', hp, maxHp: hp }], hp: BUG === 'decap' ? hp + 20 : hp, maxHp: BUG === 'decap' ? hp + 20 : hp, essence: 0, maxEssence: 0, stress: 0, gauge: 0, cooldowns: {}, statuses: [], alive: true, deathsDoor: false },
     ], queue: [], light: run.light, tactics: [], outcome: null, result: null, started: false };
     room.combat.combatants[0].hp = room.combat.combatants[0].parts.reduce((a, p) => a + p.hp, 0);
   } else if (node.type === 'treasure') {
