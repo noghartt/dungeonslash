@@ -26,6 +26,8 @@ export function choiceReason(c: RoomChoice, room: RoomState): string {
   if (c.enabled) return '';
   if (room.used?.includes(c.id)) return 'Already tried';
   if (c.disabledReason && REASONS[c.disabledReason]) return REASONS[c.disabledReason]!;
+  // an item requirement the hero does not meet comes back as plain `unavailable`: say what is missing
+  if (c.disabledReason === 'unavailable' && c.hint && /^(Needs|Uses) [a-z]/.test(c.hint)) return 'You do not carry it';
   return reasonText(c.disabledReason ?? 'unavailable');
 }
 
