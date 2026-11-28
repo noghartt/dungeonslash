@@ -4,10 +4,10 @@
  * back on failure, so `{ ok: false }` leaves the state untouched; `canPlace` is a dry run of `moveItem`.
  */
 import { nextId } from '../../core/ids';
-import { BODY_PARTS, EQUIP_SLOTS } from '../../data/ids';
+import { BODY_PARTS, EQUIP_SLOTS, ITEM_KINDS, RARITIES } from '../../data/ids';
 import type { EquipSlot } from '../../data/ids';
 import { partMaxHp } from '../body';
-import { baseOf } from '../items/query';
+import { baseOf, itemName, itemValue } from '../items/query';
 import { computeStats } from '../stats';
 import type {
   FailReason,
@@ -23,7 +23,7 @@ import type {
   PlacementCheck,
   Result,
 } from '../types';
-import { autoPlaceTx, checkGrid, markMergedFound, placementOf, rotateInGrid, splitOff, stackCap, stackRoom } from './grid';
+import { autoPlaceTx, checkGrid, markMergedFound, placementOf, spreadTx, rotateInGrid, splitOff, stackCap, stackRoom } from './grid';
 import type { MintId } from './grid';
 import { canEquip, isTwoHanded, stowTx } from './hero';
 import { Tx } from './tx';
@@ -609,4 +609,60 @@ export function unprepareScroll(state: GameState, index: number): Result {
     if (!state.run && autoPlaceTx(state.village.stash, item, tx, minter(state, tx)).ok) return ok(undefined);
     return no('no_space');
   });
+}
+
+// --- sorting ------------------------------------------------------------------------------------------------------
+
+export type SortKey = 'kind' | 'size' | 'name' | 'value';
+
+const area = (item: ItemInstance): number => baseOf(item).size.w * baseOf(item).size.h;
+/** Locale-independent string order (code units), so sorting is the same on every machine. */
+const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+function sortOrder(by: SortKey): (a: ItemInstance, b: ItemInstance) => number {
+  const kind = (i: ItemInstance): number => ITEM_KINDS.indexOf(baseOf(i).kind);
+  const rarity = (i: ItemInstance): number => RARITIES.indexOf(i.rarity);
+  const tie = (a: ItemInstance, b: ItemInstance): number =>
+    area(b) - area(a) || baseOf(b).size.h - baseOf(a).size.h || cmp(itemName(a), itemName(b)) || cmp(a.baseId, b.baseId) || rarity(b) - rarity(a) || b.stack - a.stack || cmp(a.id, b.id);
+  switch (by) {
+    case 'kind':
+      return (a, b) => kind(a) - kind(b) || tie(a, b);
+    case 'size':
+      return tie;
+    case 'name':
+      return (a, b) => cmp(itemName(a), itemName(b)) || tie(a, b);
+    case 'value':
+      return (a, b) => itemValue(b) - itemValue(a) || tie(a, b);
+  }
+}
+
+/**
+ * Re-pack every item of a `cells` grid (stash, backpack, any container) in a deterministic order: by `kind`
+ * (default: kind, then larger footprint first, then name, then rarity), `size`, `name` or `value` (highest first).
+ * Same-base stacks merge up to their cap; items may rotate to pack (first fit, rows top to bottom). When the
+ * requested order does not fit, a largest-first order is tried; `no_space` (nothing changed) when neither fits.
+ * Access-checked like `moveItem`. A no-op on `slots` grids (pockets, belt, scroll case, coin purse).
+ */
+export function sortGrid(state: GameState, gridId: GridId, by: SortKey = 'kind'): Result {
+  if (!state.hero) return no('invalid');
+  const acc = canAccess(state, gridId);
+  if (!acc.ok) return acc;
+  const grid = findGrid(state, gridId);
+  if (!grid) return no('not_found');
+  if (grid.mode === 'slots') return ok(undefined);
+  const orders: SortKey[] = by === 'size' ? ['size'] : [by, 'size'];
+  for (const key of orders) {
+    const res = run(state, (tx) => {
+      const items = grid.items.map((p) => p.item).sort(sortOrder(key));
+      for (const item of items) tx.remove(grid, item.id);
+      for (const item of items) {
+        if (item.rotated) tx.set(item, 'rotated', false);
+        const placed = spreadTx([grid], item, tx);
+        if (!placed.ok) return no('no_space');
+      }
+      return ok(undefined);
+    });
+    if (res.ok) return res;
+  }
+  return no('no_space');
 }

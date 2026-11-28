@@ -128,6 +128,10 @@ Table ids (agreed with sim-world and sim-combat):
   run's context (light, buffs): HP per part and essence are capped at the new maxima but never raised (swapping
   gear never heals), prepared scroll slots grow with empty slots or shrink by dropping empty ones; an action that
   would leave more prepared scrolls than slots fails with `no_space` (unprepare first). `canPlace` reports the same.
+* **Sorting** (`sortGrid(state, gridId, by = 'kind')`): re-packs a `cells` grid first-fit in a deterministic order
+  (`kind`: kind, larger footprint first, name, rarity; `size`; `name`; `value` highest first), merging same-base
+  stacks up to their cap and rotating where that packs; falls back to largest-first, `no_space` (unchanged) when
+  neither fits; access-checked; a no-op on `slots` grids.
 * **foundThisRun**: set on items taken out of the loot pile into the hero's places during a run. Policy for merged
   stacks: a stack that receives found units becomes found as a whole (the summary may over-count, never under-count).
 * `autoPlace` / `stow` of an item that already sits in one of the target grids re-place it (no duplicate, no
@@ -143,7 +147,7 @@ Table ids (agreed with sim-world and sim-combat):
   `rollLoot`, `generateItem`.
 * sim/run, sim/village: `rollLoot`, `roomLootTable`, `enemyLootTable`, `findGrid`, `findItem`, `quickMove`, `stow`,
   `consumeItems`, `countItems`, `loseCarried`, `itemValue`, `createGrid` (loot grids).
-* UI: `canPlace` (drag feedback), `moveItem`, `equip`, `unequip`, `rotate`, `splitStack`, `quickMove`, `discard`,
+* UI: `canPlace` (drag feedback), `moveItem`, `sortGrid`, `equip`, `unequip`, `rotate`, `splitStack`, `quickMove`, `discard`,
   `prepareScroll`, `unprepareScroll`, `describeItem`, `itemName`, `occupancy`.
 * Tests and fixtures: `src/sim/inventory/testkit.ts` (`villageKit`, `enterRoom`, `inventoryProblems`, `unitTotals`).
 
