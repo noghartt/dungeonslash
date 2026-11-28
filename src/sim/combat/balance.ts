@@ -3,13 +3,14 @@
  * numbers the targets in docs/systems/combat.md are written in. Used by balance.test.ts (bands as assertions),
  * by the bench that prints the table of the doc, and reusable by tools (`sim:balance`).
  */
-import { createRng } from '../../core/rng';
-import { BODY_PARTS, ORIGINS } from '../../data/ids';
+import { createRng, hashSeed } from '../../core/rng';
+import { BODY_PARTS, EQUIP_SLOTS, ORIGINS, RULE_FLAGS } from '../../data/ids';
 import type { CreatureId, DungeonId, ItemBaseId, OriginId } from '../../data/ids';
 import { encountersFor, getEncounter, instantiateEncounter } from '../../data/enemies';
 import { bodyHpPct, healBody, partMaxHp } from '../body';
 import { heroGrids, removeFromGrid } from '../inventory';
-import { computeStats } from '../stats';
+import { generateItem } from '../items';
+import { allocatableNodes, allocateNode, computeStats, grantXp, xpToNext } from '../stats';
 import type { CombatContext, DeathCause, EncounterDef, EncounterInstance, Hero } from '../types';
 import { simulateFight } from './index';
 import { beltCount, give as giveTo, makeHero, restore } from './testkit';
@@ -201,6 +202,44 @@ export function challenger(origin: OriginId, extra: HeroOptions = {}): () => Her
   return () => structuredClone(withSupplies);
 }
 
+/** Later tiers, as `pnpm sim:balance` builds them: a challenger levelled up, with the kit's gear re-rolled better. */
+export const VETERAN_TIERS = {
+  l8: { level: 8, ilvl: 4, rarity: 'magic' },
+  l12: { level: 12, ilvl: 6, rarity: 'rare' },
+} as const;
+
+/**
+ * A veteran: the challenger raised to the tier's level (points on seeded allocatable nodes that are not
+ * keystones) wearing the same kit bases regenerated at the tier's item level and rarity. `variants` differently
+ * rolled heroes are built once and handed out in turn, so one lucky ring does not decide a cell.
+ */
+export function veteran(origin: OriginId, tier: keyof typeof VETERAN_TIERS, variants = 6, seed = 1): () => Hero {
+  const spec = VETERAN_TIERS[tier];
+  const keystones: readonly string[] = RULE_FLAGS;
+  const pool: Hero[] = [];
+  for (let v = 0; v < variants; v++) {
+    const hero = challenger(origin)();
+    const rng = createRng(hashSeed(seed, origin, tier, v));
+    const ctx = { rng: rng.state, ids: { next: 600_000 + v * 1000 } };
+    while (hero.level < spec.level) grantXp(hero, Math.max(1, xpToNext(hero.level) - hero.xp));
+    for (let guard = 0; hero.skillPoints > 0 && guard < 200; guard++) {
+      const nodes = allocatableNodes(hero);
+      const plain = nodes.filter((id) => !keystones.includes(id));
+      const options = plain.length > 0 ? plain : nodes;
+      if (options.length === 0 || !allocateNode(hero, rng.pick(options)).ok) break;
+    }
+    for (const slot of EQUIP_SLOTS) {
+      const item = hero.inventory.equipment[slot];
+      if (!item || slot === 'belt' || slot === 'backpack' || slot === 'pouch') continue;
+      hero.inventory.equipment[slot] = generateItem(item.baseId, ctx, { ilvl: spec.ilvl, rarity: spec.rarity });
+    }
+    restore(hero);
+    pool.push(hero);
+  }
+  let next = 0;
+  return () => structuredClone(pool[next++ % pool.length] as Hero);
+}
+
 function makeSupplies(hero: Hero, supplies: Partial<Record<ItemBaseId, number>>): Hero {
   // Re-use makeHero's stowing through a throwaway hero would lose the level; stow directly instead.
   const ctx = { rng: { a: 1, b: 2, c: 3, d: 4 }, ids: { next: 500_000 } };
@@ -226,8 +265,144 @@ export function balanceTable(fights: number, seed = 2024): BalanceRow[] {
     add('ossuary L1 combat, 3 in a row', origin, measure(starter(origin), tablePicker('ossuary', 1, 'combat'), { fights, seed: seed + 1, gauntlet: 3 }));
     add('ossuary L1 elite, fresh starter', origin, measure(starter(origin), tablePicker('ossuary', 1, 'elite'), { fights, seed: seed + 2 }));
     add('bone_warden, level 4 + supplies', origin, measure(challenger(origin), tablePicker('ossuary', 1, 'boss'), { fights, seed: seed + 3, context: { roomType: 'boss', canFlee: false } }));
+    add('bone_warden, level 2 + 3 vials, 3 bandages', origin, measure(starter(origin, { level: 2, belt: { blood_vial: 3, bandage: 3 } }), tablePicker('ossuary', 1, 'boss'), { fights, seed: seed + 4, context: { roomType: 'boss', canFlee: false } }));
   }
   return rows;
+}
+
+/**
+ * The intended tier of every level (coordinator's ruling for balance pass 2): Ossuary depth 1 ≈ levels 1–4,
+ * depth 2 ≈ level 8, depth 3 ≈ level 12; the Crimson Cathedral one tier later at equal depth, so its depth 3 is
+ * fought one tier under-levelled by the best hero the yardstick has (`under`: targets 20 points lower).
+ */
+export const TIER_ROWS: readonly { dungeon: DungeonId; depth: number; tier: 'starter' | 'l4' | keyof typeof VETERAN_TIERS; kinds: readonly ('combat' | 'elite' | 'boss')[]; under?: boolean }[] = [
+  { dungeon: 'ossuary', depth: 1, tier: 'starter', kinds: ['combat', 'elite'] },
+  { dungeon: 'ossuary', depth: 1, tier: 'l4', kinds: ['boss'] },
+  { dungeon: 'ossuary', depth: 2, tier: 'l8', kinds: ['combat', 'elite', 'boss'] },
+  { dungeon: 'ossuary', depth: 3, tier: 'l12', kinds: ['combat', 'elite', 'boss'] },
+  { dungeon: 'crimson_cathedral', depth: 1, tier: 'l8', kinds: ['combat', 'elite', 'boss'] },
+  { dungeon: 'crimson_cathedral', depth: 2, tier: 'l12', kinds: ['combat', 'elite', 'boss'] },
+  { dungeon: 'crimson_cathedral', depth: 3, tier: 'l12', kinds: ['combat', 'elite', 'boss'], under: true },
+];
+
+/** Win-rate targets at the intended tier, in percent (`under` rows: 20 points lower). */
+export const TIER_TARGETS = { combat: [85, 95], elite: [60, 75], boss: [45, 65] } as const;
+
+/** The hero of a tier: the starter, the challenger (level 4) or a veteran. */
+export function tierHero(origin: OriginId, tier: 'starter' | 'l4' | keyof typeof VETERAN_TIERS): () => Hero {
+  return tier === 'starter' ? starter(origin) : tier === 'l4' ? challenger(origin) : veteran(origin, tier);
+}
+
+/** Every level of both dungeons at its intended tier: one row per (level, kind, origin). */
+export function deepTable(fights: number, seed = 3): BalanceRow[] {
+  const rows: BalanceRow[] = [];
+  const heroes = new Map<string, () => Hero>();
+  const heroOf = (origin: OriginId, tier: (typeof TIER_ROWS)[number]['tier']): (() => Hero) => {
+    const key = `${origin}/${tier}`;
+    let mk = heroes.get(key);
+    if (!mk) heroes.set(key, (mk = tierHero(origin, tier)));
+    return mk;
+  };
+  for (const row of TIER_ROWS) {
+    for (const kind of row.kinds) {
+      for (const origin of ORIGINS) {
+        const context = { dungeon: row.dungeon, depth: row.depth, canFlee: kind !== 'boss', light: 80 };
+        const stats = measure(heroOf(origin, row.tier), tablePicker(row.dungeon, row.depth, kind), { fights, seed, context });
+        rows.push({ scenario: `${row.dungeon} L${row.depth} ${kind}, ${row.tier}${row.under ? ' (one tier under)' : ''}`, origin, stats });
+      }
+    }
+  }
+  return rows;
+}
+
+/** Fights per origin and cell of the reference run (doc table, bench and the strict test use the same run). */
+export const TIER_FIGHTS = 240;
+/** #338: every origin within this many points of its cell's mean. */
+export const ORIGIN_SPREAD = 15;
+/** #338: mean actions (all sides) of a standard fight, and the most a boss fight may take. */
+export const ACTION_TARGETS = { combat: [8, 20], boss: [0, 35] } as const;
+
+export interface TierMiss {
+  /** `<scenario>: <what>`, the key the documented exceptions are listed by. */
+  key: string;
+  scenario: string;
+  what: 'mean' | 'actions' | OriginId | `${OriginId} never lost` | `${OriginId} never won`;
+  value: number;
+  target: string;
+}
+
+/**
+ * The #338 targets checked strictly on a `deepTable`: the cell mean against its band (20 points lower in an
+ * under-levelled row), no cell that is never lost or never won, mean actions, and every origin within
+ * `ORIGIN_SPREAD` points of the mean. Nothing is rounded away: whatever misses is listed.
+ */
+export function tierMisses(rows: readonly BalanceRow[]): TierMiss[] {
+  const out: TierMiss[] = [];
+  for (const scenario of [...new Set(rows.map((r) => r.scenario))]) {
+    const cells = rows.filter((r) => r.scenario === scenario);
+    const kind = (['combat', 'elite', 'boss'] as const).find((k) => scenario.includes(` ${k},`));
+    if (!kind) continue;
+    const under = scenario.includes('one tier under') ? 20 : 0;
+    const [lo, hi] = [TIER_TARGETS[kind][0] - under, TIER_TARGETS[kind][1] - under];
+    const mean = (cells.reduce((n, c) => n + c.stats.win, 0) / cells.length) * 100;
+    const turns = cells.reduce((n, c) => n + c.stats.turns, 0) / cells.length;
+    const add = (what: TierMiss['what'], value: number, target: string): void => {
+      out.push({ key: `${scenario}: ${what}`, scenario, what, value: Math.round(value * 10) / 10, target });
+    };
+    // Per origin: a hero who never loses, or never wins, a cell is listed by name even when the mean and the
+    // spread hide it (100 / 94 / 92 / 94 is a mean of 95 with everyone "inside").
+    for (const c of cells) {
+      if (c.stats.fights > 0 && c.stats.win >= 1) add(`${c.origin} never lost`, 100, 'no cell at 100%');
+      else if (c.stats.fights > 0 && c.stats.win <= 0) add(`${c.origin} never won`, 0, 'no cell at 0%');
+    }
+    if (mean < lo || mean > hi) add('mean', mean, `${lo}–${hi}%`);
+    const range = kind === 'elite' ? undefined : ACTION_TARGETS[kind];
+    if (range && (turns < range[0] || turns > range[1])) add('actions', turns, kind === 'boss' ? `≤ ${range[1]}` : `${range[0]}–${range[1]}`);
+    for (const c of cells) {
+      const win = c.stats.win * 100;
+      if (Math.abs(win - mean) > ORIGIN_SPREAD) add(c.origin, win, `${Math.round(mean - ORIGIN_SPREAD)}–${Math.round(mean + ORIGIN_SPREAD)}% (mean ± ${ORIGIN_SPREAD})`);
+    }
+  }
+  return out;
+}
+
+/**
+ * The misses of the reference run (`tierMisses(deepTable(TIER_FIGHTS))`) that are known and written down in
+ * docs/systems/combat.md §9 with their reason; `balance.test.ts` fails on any miss that is not listed here and on
+ * any entry that no longer misses. Shrinking this list is the open work of the balance pass.
+ */
+export const KNOWN_MISSES: readonly string[] = [
+  // WAIVED (coordinator, #801): a fresh starter's first standard room of the Ossuary may read 97–100% — a
+  // healthy new hero should not die in room one. "No cell at 100%" applies from the third fight of a run on
+  // (`balance.test.ts` checks the third in a row: below 99.5% for every origin).
+  'ossuary L1 combat, starter: mean',
+  'ossuary L1 combat, starter: templar never lost',
+  'ossuary L1 combat, starter: hunter never lost',
+  'ossuary L1 combat, starter: gravedigger never lost',
+  // One big slow target is what a pistol is for (1 and 3 points over the spread).
+  'ossuary L2 boss, l8: hunter',
+  'crimson_cathedral L1 elite, l8: hunter',
+  // The Cathedral's third level is fought one tier under-levelled: the longest standard rooms, and the
+  // tribunal (executioner + priest) splits the hunter, who shoots the priest, from the templar, who cannot.
+  'crimson_cathedral L3 combat, l12 (one tier under): actions',
+  'crimson_cathedral L3 elite, l12 (one tier under): templar',
+  'crimson_cathedral L3 elite, l12 (one tier under): hunter',
+];
+
+export function formatMisses(misses: readonly TierMiss[]): string {
+  return ['| cell | what | measured | target |', '|---|---|---|---|', ...misses.map((m) => `| ${m.scenario} | ${m.what} | ${m.what === 'actions' ? m.value.toFixed(1) : `${Math.round(m.value)}%`} | ${m.target} |`)].join('\n');
+}
+
+/** One line per scenario, a win-rate column per origin. */
+export function formatWinGrid(rows: readonly BalanceRow[]): string {
+  const scenarios = [...new Set(rows.map((r) => r.scenario))];
+  const lines = scenarios.map((sc) => {
+    const cells = ORIGINS.map((o) => rows.find((r) => r.scenario === sc && r.origin === o)?.stats);
+    const mean = cells.reduce((n, c) => n + (c?.win ?? 0), 0) / cells.length;
+    const turns = cells.reduce((n, c) => n + (c?.turns ?? 0), 0) / cells.length;
+    return `| ${sc} | ${cells.map((c) => (c ? pct(c.win) : '')).join(' | ')} | ${pct(mean)} | ${num(turns, 0)} |`;
+  });
+  return [`| scenario | ${ORIGINS.join(' | ')} | mean | actions |`, `|---|${ORIGINS.map(() => '---').join('|')}|---|---|`, ...lines].join('\n');
 }
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;

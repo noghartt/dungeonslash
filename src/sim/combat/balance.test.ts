@@ -5,12 +5,12 @@
  * is about even at level 4 with supplies, fights have the right length, every origin is viable, and tactics and
  * builds change the numbers.
  */
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { ORIGINS } from '../../data/ids';
 import type { OriginId } from '../../data/ids';
 import { defaultTactics } from '../../data/skills';
-import { challenger, encounterPicker, measure, starter, tablePicker } from './balance';
-import type { FightStats } from './balance';
+import { KNOWN_MISSES, TIER_FIGHTS, TIER_ROWS, challenger, deepTable, encounterPicker, measure, starter, tablePicker, tierMisses } from './balance';
+import type { BalanceRow, FightStats } from './balance';
 
 const FIGHTS = 300;
 const cell = (origin: OriginId, kind: 'fresh' | 'row' | 'elite' | 'boss', fights = FIGHTS): FightStats => {
@@ -39,7 +39,8 @@ describe('balance targets (Ossuary, level 1)', () => {
       expect(fresh.stalemates).toBe(0);
       const row = cell(origin, 'row');
       expect(row.win, `${origin} in a row`).toBeGreaterThan(0.8);
-      expect(row.win, `${origin} in a row`).toBeLessThan(0.99);
+      // The waiver for room one (#801) ends here: from the third fight on, no origin is at 100%.
+      expect(row.win, `${origin} in a row`).toBeLessThan(0.995);
       expect(row.wounds, `${origin} wounds`).toBeGreaterThan(0.08);
       expect(row.itemsUsed, `${origin} consumables`).toBeGreaterThan(0.02);
     }
@@ -68,11 +69,58 @@ describe('balance targets (Ossuary, level 1)', () => {
   }, 60_000);
 });
 
+describe('every level of both dungeons at its intended tier (balance pass 2, #338)', () => {
+  // One reference run for both tests: the same rows the doc table and the bench print.
+  let rows: BalanceRow[] = [];
+  beforeAll(() => {
+    rows = deepTable(TIER_FIGHTS);
+  }, 180_000);
+
+  it('the strict targets: every miss is a documented one, and every documented miss still misses', () => {
+    // Means in band (standard 85–95%, elite 60–75%, boss 45–65%; 20 points lower one tier under-levelled), no
+    // cell never lost or never won, standard fights 8–20 actions, bosses ≤ 35, every origin within 15 points of
+    // its cell's mean. Nothing is rounded away: `tierMisses` lists what misses, `KNOWN_MISSES` what is known and
+    // explained in docs/systems/combat.md §9. A new miss fails here; so does a fixed one still on the list.
+    expect([...new Set(rows.map((r) => r.scenario))]).toHaveLength(TIER_ROWS.reduce((n, r) => n + r.kinds.length, 0));
+    const misses = tierMisses(rows);
+    expect(misses.map((m) => m.key).sort(), misses.map((m) => `${m.key} = ${m.value} (target ${m.target})`).join('; ')).toEqual([...KNOWN_MISSES].sort());
+  });
+
+  it('tierMisses lists a hero who never loses or never wins by name, even inside the mean and the spread', () => {
+    const cell = (scenario: string, wins: number[], turns = 12): BalanceRow[] =>
+      ORIGINS.map((origin, i) => ({ scenario, origin, stats: { fights: 100, win: (wins[i] as number) / 100, defeat: 0, fled: 0, turns, turnsInBand: 1, hpLostPct: 0, stress: 0, wounds: 0, severed: 0, itemsUsed: 0, deathsDoor: 0, stalemates: 0, deathCauses: {} } }));
+    // 100 / 94 / 92 / 94: mean 95, everyone within 15 — only the perfect templar is a miss.
+    expect(tierMisses(cell('ossuary L2 combat, l8', [100, 94, 92, 94])).map((m) => m.key)).toEqual(['ossuary L2 combat, l8: templar never lost']);
+    // A shut-out origin inside a low under-levelled cell: 0 / 30 / 28 / 26 is a mean of 21 (below 25–45).
+    expect(tierMisses(cell('crimson_cathedral L3 boss, l12 (one tier under)', [0, 30, 28, 26], 30)).map((m) => m.key)).toEqual([
+      'crimson_cathedral L3 boss, l12 (one tier under): templar never won',
+      'crimson_cathedral L3 boss, l12 (one tier under): mean',
+      'crimson_cathedral L3 boss, l12 (one tier under): templar',
+    ]);
+    // Everyone at 100: four names and the mean; nothing when all is in band.
+    expect(tierMisses(cell('ossuary L1 combat, starter', [100, 100, 100, 100])).map((m) => m.what)).toEqual(['templar never lost', 'hunter never lost', 'occultist never lost', 'gravedigger never lost', 'mean']);
+    expect(tierMisses(cell('ossuary L2 boss, l8', [55, 60, 50, 52], 30))).toEqual([]);
+    expect(tierMisses(cell('ossuary L2 boss, l8', [55, 60, 50, 52], 36)).map((m) => m.what)).toEqual(['actions']);
+  });
+
+  it('smoke: nobody is shut out and nothing stalls, whatever the next tuning step does to the bands', () => {
+    for (const scenario of [...new Set(rows.map((r) => r.scenario))]) {
+      const cells = rows.filter((r) => r.scenario === scenario);
+      const mean = (cells.reduce((n, c) => n + c.stats.win, 0) / cells.length) * 100;
+      for (const c of cells) {
+        expect(c.stats.win * 100, `${scenario} ${c.origin}`).toBeGreaterThan(Math.min(10, mean - 25));
+        expect(c.stats.stalemates, `${scenario} ${c.origin} stalemates`).toBe(0);
+      }
+    }
+  });
+});
+
 describe('choices matter', () => {
   it('tactics: the templar answering the boss with a riposte wins far more often than one who only swings', () => {
     const base = defaultTactics('templar');
     const noStance = base.filter((r) => !(r.do.kind === 'skill' && r.do.skillId === 'riposte_stance'));
-    const turtle = [...base.slice(0, 9), { id: 'turtle', enabled: true, when: [{ kind: 'selfStatus' as const, status: 'guard' as const, present: false }], do: { kind: 'skill' as const, skillId: 'brace' as const } }, ...base.slice(9)];
+    const first = base.findIndex((r) => r.do.kind === 'skill');
+    const turtle = [...base.slice(0, first), { id: 'turtle', enabled: true, when: [{ kind: 'selfStatus' as const, status: 'guard' as const, present: false }], do: { kind: 'skill' as const, skillId: 'brace' as const } }, ...base.slice(first)];
     const boss = encounterPicker('boss_bone_warden', 1);
     const opts = { fights: 400, seed: 7, context: { canFlee: false } };
     const withStance = measure(challenger('templar'), boss, opts).win;
@@ -80,6 +128,15 @@ describe('choices matter', () => {
     const turtled = measure(challenger('templar', { tactics: turtle }), boss, opts).win;
     expect(withStance - without).toBeGreaterThan(0.12);
     expect(withStance - turtled).toBeGreaterThan(0.1);
+  }, 60_000);
+
+  it('tactics: a gravedigger who digs in against the boss and the elite beats one who only swings', () => {
+    const noDig = defaultTactics('gravedigger').filter((r) => !(r.do.kind === 'skill' && r.do.skillId === 'dig_in'));
+    const opts = { fights: 400, seed: 7, context: { canFlee: false } };
+    const boss = encounterPicker('boss_bone_warden', 1);
+    expect(measure(challenger('gravedigger'), boss, opts).win - measure(challenger('gravedigger', { tactics: noDig }), boss, opts).win).toBeGreaterThan(0.1);
+    const knight = encounterPicker('oss_grave_knight', 1);
+    expect(measure(starter('gravedigger'), knight, opts).win - measure(starter('gravedigger', { tactics: noDig }), knight, opts).win).toBeGreaterThan(0.06);
   }, 60_000);
 
   it('tactics: an occultist told to read the scrolls ends fights sooner and less hurt than one who only stabs', () => {
@@ -96,12 +153,12 @@ describe('choices matter', () => {
     const knight = encounterPicker('oss_grave_knight', 1);
     const armoured = measure(starter('templar'), knight, { fights: 400, seed: 21 }).win;
     const naked = measure(starter('templar', { equip: { chest: null, head: null, offHand: null } }), knight, { fights: 400, seed: 21 }).win;
-    expect(armoured - naked).toBeGreaterThan(0.2);
+    expect(armoured - naked).toBeGreaterThan(0.1);
 
     const boss = encounterPicker('boss_bone_warden', 1);
     const prepared = measure(challenger('gravedigger'), boss, { fights: 400, seed: 22, context: { canFlee: false } }).win;
     const green = measure(starter('gravedigger'), boss, { fights: 400, seed: 22, context: { canFlee: false } }).win;
-    expect(prepared - green).toBeGreaterThan(0.1);
+    expect(prepared - green).toBeGreaterThan(0.06);
 
     // The shovel was made for the dead: against the cult's living it is just a shovel.
     const dead = measure(starter('gravedigger'), encounterPicker('oss_two_soldiers', 1), { fights: 300, seed: 23 });

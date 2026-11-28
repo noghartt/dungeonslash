@@ -27,8 +27,8 @@ import { applyEffects, newEnv } from './effects';
 import { stowOrDrop } from './loot';
 import { springTrap } from './rooms';
 
-/** XP for every room left: 3 × depth. */
-export const ROOM_XP_PER_DEPTH = 3;
+/** XP for every room left: 18 × depth (with sim-combat's XP_MULT 4 on fights) — a depth-1 clear brings a new hero to about level 3 by the boss (ruling #801). */
+export const ROOM_XP_PER_DEPTH = 18;
 /** Bonus XP when a boss dies: 40 × depth. */
 export const BOSS_XP_PER_DEPTH = 40;
 /** Starvation each room while starving: 5% of max HP to the torso and 8 stress. */

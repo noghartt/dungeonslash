@@ -1668,7 +1668,11 @@ export type CombatEvent =
   | { type: 'statusResisted'; actor?: CombatantId; target: CombatantId; status: StatusId }
   /** A status did its per-turn work; its damage / heal comes as separate `damage` / `heal` events after it. */
   | { type: 'statusTicked'; target: CombatantId; status: StatusId; stacks: number; durationLeft: number }
-  | { type: 'statusExpired'; target: CombatantId; status: StatusId; by: 'time' | 'cleanse' | 'death' | 'replaced' }
+  /**
+   * sim-combat addition (additive): `severity` is set for `bleed`, so a view holding a light and a heavy bleed
+   * side by side knows which one ended.
+   */
+  | { type: 'statusExpired'; target: CombatantId; status: StatusId; by: 'time' | 'cleanse' | 'death' | 'replaced'; severity?: BleedSeverity }
   | { type: 'buffApplied'; target: CombatantId; name: string; turns: number; positive: boolean }
   | { type: 'buffExpired'; target: CombatantId; name: string }
   | { type: 'stress'; target: CombatantId; delta: number; stress: number; reason: StressReason }
@@ -2301,8 +2305,13 @@ export interface TacticProblem {
   /** Index of the rule in the list. */
   index: number;
   ruleId: InstanceId;
-  /** `error`: the rule can never work (unknown id, malformed); `warning`: not usable with the current loadout. */
-  severity: 'error' | 'warning';
+  /**
+   * `error`: the rule can never work (unknown id, malformed); `warning`: not usable with the current loadout (no
+   * weapon grants the skill, the hand is gone, the scroll slot is sealed); `info` (sim-combat addition, additive):
+   * the rule only WAITS for something the hero does not carry yet — an item that is not on the belt, a spell
+   * that is not prepared. Default rule lists name such things on purpose; show them muted, not as a fault.
+   */
+  severity: 'error' | 'warning' | 'info';
   message: string;
 }
 

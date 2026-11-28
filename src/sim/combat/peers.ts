@@ -130,6 +130,8 @@ export const virtueDef = (id: VirtueId): VirtueDef => getVirtueDef(id);
 // --- items and inventory ----------------------------------------------------------------------------------------
 
 export const itemBase = (item: ItemInstance): ItemBaseDef => baseOf(item);
+/** A base's display name by id (the id itself for an unknown one). */
+export const itemBaseName = (baseId: string): string => findItemBase(baseId)?.name ?? baseId;
 
 /** Element a socketed rune adds to its weapon's hits. */
 export const runeElement = (rune: RuneId): DamageType | undefined => findItemBase(rune)?.rune?.element;
