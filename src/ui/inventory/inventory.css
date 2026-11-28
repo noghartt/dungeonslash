@@ -1179,3 +1179,33 @@
   background: color-mix(in srgb, var(--ds-void) 78%, transparent);
   text-shadow: 1px 1px 0 var(--ds-void);
 }
+.shop-list-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.shop-list-wrap .shop-list {
+  overflow-y: scroll;
+}
+.shop-more {
+  appearance: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
+  bottom: 2px;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-gold);
+  background: var(--ds-ink);
+  border: 1px solid var(--ds-void);
+  box-shadow: inset 0 0 0 1px var(--ds-gold-dim);
+  padding: 2px 5px 3px;
+  cursor: pointer;
+  border-radius: 0;
+}

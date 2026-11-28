@@ -8,6 +8,7 @@
  * `shop-item-<itemId>` (the draggable offer), `shop-buy-<itemId>`, `shop-buyback-<itemId>`, `shop-rebuy-<itemId>`,
  * `shop-sell` (the sell counter), `shop-service-<i>`, `shop-closed`.
  */
+import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { INTERIOR_H, INTERIOR_W, renderInterior } from '../../render/env';
@@ -15,13 +16,14 @@ import { putBuffer } from '../../render/pixel/canvas';
 import { state } from '../../app/store';
 import type { BuildingId, ShopId } from '../../data/ids';
 import { getShop } from '../../data/shops';
-import { countItems } from '../../sim/inventory';
-import { baseOf, itemName } from '../../sim/items';
+import { countItems, findItem } from '../../sim/inventory';
+import { baseOf, itemName, itemValue } from '../../sim/items';
 import { buy, buyPrice, getShopState, listServices, sell, sellPrice, treat } from '../../sim/village';
 import type { GameState, ItemInstance, ServiceOffer, ShopOffer, ShopState } from '../../sim/types';
-import { Button, Panel, Tabs } from '../base';
+import { Button, Modal, Panel, Tabs } from '../base';
 import { ask, perform } from './actions';
 import { drag, registerDropZone } from './drag';
+import { activeShop } from './feedback';
 import type { DragSource } from './drag';
 import { CELL } from './icon-source';
 import { ItemTile } from './item-tile';
@@ -35,6 +37,63 @@ export function shopPurse(s: GameState, shopId: ShopId): number {
   return s.village.gold;
 }
 
+/** Peddler sales at or above this many gold ask for confirmation (playtest: it pays a fraction of the value). */
+export const CONFIRM_ABOVE = 50;
+
+interface SaleConfirm {
+  shopId: ShopId;
+  itemId: string;
+  count: number | undefined;
+  gained: number;
+  value: number;
+}
+const saleConfirm = signal<SaleConfirm | null>(null);
+
+function SaleConfirmModal() {
+  const c = saleConfirm.value;
+  if (!c) return null;
+  const found = findItem(state.value, c.itemId);
+  const close = (): void => {
+    saleConfirm.value = null;
+  };
+  if (!found) return null;
+  return (
+    <Modal
+      open
+      testid="shop-confirm-sale"
+      title="Sell it here?"
+      width={210}
+      onClose={close}
+      footer={
+        <>
+          <Button testid="shop-confirm-sale-no" size="small" sound="close" onClick={close}>
+            Keep it
+          </Button>
+          <Button
+            testid="shop-confirm-sale-yes"
+            size="small"
+            variant="primary"
+            onClick={() => {
+              close();
+              perform('sell', (s) => sell(s, c.shopId, c.itemId, c.count), 'sell', true);
+            }}
+          >
+            Sell for {c.gained}g
+          </Button>
+        </>
+      }
+    >
+      <p class="inv-confirm">
+        <span class={`inv-rarity--${found.item.rarity}`}>{itemName(found.item)}</span> is worth {c.value} gold; the peddler offers {c.gained}.
+      </p>
+    </Modal>
+  );
+}
+
+/** Body part ids in service texts, in words. */
+const partWords = (text: string): string =>
+  text.replace(/\b(armL|armR|legL|legR|eyeL|eyeR)\b/g, (m) => ({ armL: 'left arm', armR: 'right arm', legL: 'left leg', legR: 'right leg', eyeL: 'left eye', eyeR: 'right eye' })[m] ?? m);
+
 function sellZone(shopId: ShopId) {
   return {
     check(source: DragSource, item: ItemInstance, count: number | undefined) {
@@ -47,8 +106,17 @@ function sellZone(shopId: ShopId) {
       if (!res.ok) return { ok: false, reason: res.reason, cells: [], ...(res.message ? { message: res.message } : {}) };
       return { ok: true, cells: [], label: `Sell for ${res.value.gained} gold` };
     },
-    drop(source: DragSource, _item: ItemInstance, count: number | undefined) {
+    drop(source: DragSource, item: ItemInstance, count: number | undefined) {
       if (source.kind !== 'item') return;
+      // the peddler pays little: a sale of CONFIRM_ABOVE gold or more asks first
+      if (shopId === 'peddler') {
+        const copy = structuredClone(state.peek());
+        const res = sell(copy, shopId, source.itemId, count);
+        if (res.ok && res.value.gained >= CONFIRM_ABOVE) {
+          saleConfirm.value = { shopId, itemId: source.itemId, count, gained: res.value.gained, value: itemValue(item) };
+          return;
+        }
+      }
       perform('sell', (s) => sell(s, shopId, source.itemId, count), 'sell', true);
     },
   };
@@ -99,8 +167,8 @@ function ServiceRow({ offer, index, purse }: { offer: ServiceOffer; index: numbe
   return (
     <div class={`shop-service ${offer.enabled ? '' : 'shop-service--off'}`} data-testid={`shop-service-row-${index}`} data-service={offer.service}>
       <div class="shop-offer__text">
-        <div class="shop-offer__name">{offer.label}</div>
-        <div class="shop-offer__sub">{offer.enabled ? offer.description : reasonText(offer.disabledReason ?? 'unavailable')}</div>
+        <div class="shop-offer__name">{partWords(offer.label)}</div>
+        <div class="shop-offer__sub">{offer.enabled ? partWords(offer.description) : offer.disabledReason === 'unavailable' || !offer.disabledReason ? 'Nothing to mend' : reasonText(offer.disabledReason)}</div>
       </div>
       <span class={`shop-offer__price ${poor ? 'inv-unmet' : 'inv-gold'}`}>{offer.price}g</span>
       <Button testid={`shop-service-${index}`} size="small" disabled={!offer.enabled || poor} sound={null} onClick={() => perform('treat', (s) => treat(s, offer.service, offer.target), 'purchase', true)}>
@@ -147,6 +215,43 @@ function ShopVignette({ building, bark }: { building: BuildingId; bark: Componen
   );
 }
 
+/** The shop's list: an always-visible scrollbar and a "N more below" cue while rows are hidden under the fold. */
+function ScrollList({ children }: { children: ComponentChildren }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [below, setBelow] = useState(0);
+  const last = useRef(0);
+  const measure = (): void => {
+    const el = ref.current;
+    if (!el) return;
+    const bottom = el.scrollTop + el.clientHeight;
+    let n = 0;
+    for (const child of Array.from(el.children) as HTMLElement[]) if (child.offsetTop + child.offsetHeight / 2 > bottom) n += 1;
+    if (n !== last.current) {
+      last.current = n;
+      setBelow(n);
+    }
+  };
+  useEffect(measure);
+  return (
+    <div class="shop-list-wrap">
+      <div ref={ref} class="shop-list ds-scroll" data-testid="shop-list" onScroll={measure}>
+        {children}
+      </div>
+      {below > 0 && (
+        <button
+          type="button"
+          class="shop-more"
+          data-testid="shop-more"
+          onClick={() => ref.current?.scrollBy({ top: ref.current.clientHeight - 30 })}
+          title="Scroll for more"
+        >
+          {below} more below
+        </button>
+      )}
+    </div>
+  );
+}
+
 export interface ShopPanelProps {
   shopId: ShopId;
   /** The building for services (village shops; default = the shop id). */
@@ -167,15 +272,24 @@ export function ShopPanel({ shopId, building, actions, class: cls }: ShopPanelPr
   const services = building ? ask<ServiceOffer[]>(() => listServices(s, building), []) : [];
   const purse = shopPurse(s, shopId);
   const hasStock = !!shop && (shop.offers.length > 0 || shop.buyback.length > 0);
-  const tabs: { id: ShopTab; label: string }[] = [];
-  if (shop && (shop.offers.length || !services.length)) tabs.push({ id: 'stock', label: 'Wares' });
-  if (shop && shop.buyback.length) tabs.push({ id: 'buyback', label: `Buy back ${shop.buyback.length}` });
+  // the tab row is always there and always the same tabs, so selling (buyback appears) never moves the layout
+  const tabs: { id: ShopTab; label: string; disabled?: boolean }[] = [];
+  if (shop) {
+    tabs.push({ id: 'stock', label: 'Wares' });
+    tabs.push({ id: 'buyback', label: `Buy back ${shop.buyback.length}`, disabled: shop.buyback.length === 0 });
+  }
   if (services.length) tabs.push({ id: 'services', label: 'Services' });
   const serviceFirst = services.length > 0 && (building === 'chapel' || building === 'surgeon' || !shop?.offers.length);
   const [tab, setTab] = useState<ShopTab>(serviceFirst ? 'services' : 'stock');
-  const active = tabs.find((x) => x.id === tab)?.id ?? tabs[0]?.id ?? 'stock';
+  const active = tabs.find((x) => x.id === tab && !x.disabled)?.id ?? tabs[0]?.id ?? 'stock';
   const zoneId = `sell:${shopId}`;
   useEffect(() => registerDropZone(zoneId, sellZone(shopId)), [zoneId]);
+  useEffect(() => {
+    activeShop.value = shopId;
+    return () => {
+      if (activeShop.peek() === shopId) activeShop.value = null;
+    };
+  }, [shopId]);
   const d = drag.value;
   const selling = d?.source.kind === 'item';
   const over = d?.target?.kind === 'zone' && d.target.zone === zoneId ? d.check : null;
@@ -218,14 +332,14 @@ export function ShopPanel({ shopId, building, actions, class: cls }: ShopPanelPr
               </div>
             )
           )}
-          {tabs.length > 1 && <Tabs testid="shop-tab" tabs={tabs} active={active} onChange={(id) => setTab(id)} />}
-          <div class="shop-list ds-scroll" data-testid="shop-list">
+          {tabs.length > 0 && <Tabs testid="shop-tab" tabs={tabs} active={active} onChange={(id) => setTab(id)} />}
+          <ScrollList key={active}>
             {active === 'stock' && shop && shop.offers.map((o) => <OfferRow key={o.item.id} shopId={shopId} offer={o} buyback={false} purse={purse} />)}
             {active === 'stock' && shop && !shop.offers.length && <div class="inv-none">Sold out until the next expedition.</div>}
             {active === 'buyback' && shop && shop.buyback.map((o) => <OfferRow key={o.item.id} shopId={shopId} offer={o} buyback purse={purse} />)}
             {active === 'services' && services.map((o, i) => <ServiceRow key={`${o.service}-${i}`} offer={o} index={i} purse={purse} />)}
             {!hasStock && !services.length && <div class="inv-none">Nothing for sale.</div>}
-          </div>
+          </ScrollList>
           {shop !== undefined && shop !== null && (
             <div
               class={`shop-sell ${selling ? 'shop-sell--armed' : ''} ${over ? (over.ok ? 'shop-sell--ok' : 'shop-sell--bad') : ''}`}
@@ -238,6 +352,7 @@ export function ShopPanel({ shopId, building, actions, class: cls }: ShopPanelPr
           )}
         </>
       )}
+      <SaleConfirmModal />
       {layer}
     </Panel>
   );
