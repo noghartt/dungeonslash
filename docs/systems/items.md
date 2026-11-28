@@ -58,7 +58,8 @@ The tables at the end are generated from the registries (regenerate them when th
 
 `itemValue(item) = round((base.value × RARITY_VALUE × (1 + 0.12 × Σ tiers of non-curse affixes) × chargeFactor +
 Σ socketed rune values) × stack)`, at least 1. `RARITY_VALUE`: common 1, magic 1.75, rare 3, cursed 2, relic 10.
-Scroll `chargeFactor = 0.4 + 0.6 × charges / fresh charges`. Container contents are not included. Shops apply their
+Scroll `chargeFactor = 0.4 + 0.6 × charges / fresh charges`. Charity items (contract-8, the Gravedigger's burial kit)
+are worth 1 gold a unit and stack only with charity units. Container contents are not included. Shops apply their
 `buyPct` / `sellPct` on top (sim/village).
 
 ### Loot
