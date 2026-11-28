@@ -35,11 +35,9 @@ function roomKey(s: GameState): string | null {
   return `${r.id}|${r.depth}|${r.room.nodeId}`;
 }
 
+/** The paper doll is rebuilt only when what it draws changes (gear, rarity, limbs, eyes, prostheses, condition). */
 function heroKey(s: GameState): string {
-  const h = s.hero;
-  if (!h) return '';
-  const eq = h.inventory.equipment;
-  return `${h.origin}|${Object.values(eq).map((i) => i?.baseId ?? '-').join(',')}|${Object.values(h.body.parts).map((p) => p.condition).join(',')}`;
+  return s.hero ? JSON.stringify(heroLook(s.hero)) : '';
 }
 
 function propKey(room: RoomState): string {
