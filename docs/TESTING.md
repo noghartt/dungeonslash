@@ -154,7 +154,7 @@ rations/torches/bandages with `village.buy`, `sell`, services, vault/pouch upgra
 
 | check | meaning |
 |---|---|
-| JSON | state is plain data: no NaN/Infinity, functions, class instances, `undefined` array holes, and no object shared by two places (a save would split it) |
+| JSON | state is plain data a save can restore: no NaN/Infinity, functions, symbols, BigInt, class instances, accessors, **non-enumerable properties**, `undefined` values (a save drops them), cycles, and no object shared by two places (a save would split it). Checked first: a non-serializable state is reported alone, as a seed artifact, before any structural walk |
 | grids | every grid (pockets, equipped belt/backpack/pouch, stash, loot, nested containers): positive integer size, ids and `owner` consistent, items in bounds, no overlap (rotation aware), slot grids one item per slot, filters, stack ≤ `maxStack`, container nesting rule (strictly smaller area), `stashOnly`, equipment slot fit, two-hander blocks the off hand, scroll slot count |
 | ids / duplicates | every item instance id appears once in the whole state, shop stock included |
 | hero | level 1..60, `0 ≤ xp < xpToNext`, points ≥ 0, stress 0..200, one of affliction/virtue, `validateBody` empty, part HP within `[0, partMaxHp]`, severed ⇒ 0 HP |

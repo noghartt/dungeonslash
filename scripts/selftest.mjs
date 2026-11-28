@@ -75,12 +75,13 @@ await check('sim invariants: a healthy state is clean, every corruption is repor
   try {
     const mini = await loader.load('src/sim/mini');
     const env = { itemSize: mini.itemSize, baseOf: mini.baseOf, acceptsItem: mini.acceptsItem, validateBody: mini.validateBody, validateLevel: mini.validateLevel, xpToNext: mini.xpToNext, partMaxHp: mini.partMaxHp, maxHp: () => 60 };
+    const cp = (x) => JSON.parse(JSON.stringify(x));
     const fresh = () => { const st = mini.newGame({ seed: 3 }); mini.buy(st, 'market', st.village.shops.market.offers[0].item.id, 2); return st; };
     must(checkState(fresh(), env).length === 0, `fresh state flagged: ${checkState(fresh(), env)}`);
     const cases = {
-      'overlap': (st) => { const g = st.hero.inventory.equipment.backpack.contents; g.items.push({ x: 0, y: 0, item: { ...g.items[0]?.item ?? st.hero.inventory.pockets.items[0].item, id: 'zz1' } }, { x: 0, y: 0, item: { ...st.hero.inventory.pockets.items[0].item, id: 'zz2' } }); },
+      'overlap': (st) => { const g = st.hero.inventory.equipment.backpack.contents; g.items.push({ x: 0, y: 0, item: { ...cp(st.hero.inventory.pockets.items[0].item), id: 'zz1' } }, { x: 0, y: 0, item: { ...cp(st.hero.inventory.pockets.items[0].item), id: 'zz2' } }); },
       'sticks out': (st) => { st.village.stash.items.push({ x: 9, y: 11, item: mini.generateItem('sword', { ids: st.ids }, { ilvl: 1 }) }); },
-      'appears twice': (st) => { const it = st.hero.inventory.pockets.items[0].item; st.village.stash.items.push({ x: 0, y: 0, item: { ...it } }); },
+      'appears twice': (st) => { const it = st.hero.inventory.pockets.items[0].item; st.village.stash.items.push({ x: 0, y: 0, item: cp(it) }); },
       'shared reference': (st) => { st.village.stash.items.push({ x: 0, y: 0, item: st.hero.inventory.pockets.items[0].item }); },
       'NaN': (st) => { st.hero.body.parts.head.hp = NaN; },
       'gold = -5': (st) => { st.village.gold = -5; },
@@ -120,9 +121,9 @@ await check('sim:fuzz passes the correct miniature sim (and is deterministic)', 
 });
 for (const [bug, kind, needle] of [
   ['nondeterministic', 'non-deterministic', 'different state'], ['overlap', 'invariant', 'holds both'], ['nan', 'invariant', 'NaN'], ['throw', 'exception', 'boom in resolveRoom'],
-  ['mutate_on_fail', 'failed-action-changed-state', 'changed the state'], ['dup_item', 'invariant', 'duplicated item'], ['death_keeps', 'death-rule', 'secure pouch'],
+  ['mutate_on_fail', 'failed-action-changed-state', 'changed the state'], ['dup_item', 'invariant', 'shared reference'], ['death_keeps', 'death-rule', 'secure pouch'],
   ['endless_fight', 'step-budget', 'did not trigger'], ['negative_gold', 'invariant', 'gold ='], ['stuck_map', 'stuck', 'availableMoves is empty'],
-  ['no_xp_levelup', 'invariant', 'level-up lost'], ['map_corrupt', 'invariant', 'has no exits'], ['shared_ref', 'invariant', 'shared reference'], ['stash_change', 'invariant', 'stash changed'], ['bad_event', 'combat-events', 'NaN'],
+  ['no_xp_levelup', 'invariant', 'level-up lost'], ['cycle', 'invariant', 'shared reference or cycle'], ['bigint', 'invariant', 'is a bigint'], ['hidden_fn', 'invariant', 'non-enumerable'], ['undefined_prop', 'invariant', 'is undefined'], ['query_throws', 'exception', 'cannot read properties'], ['map_corrupt', 'invariant', 'has no exits'], ['shared_ref', 'invariant', 'shared reference'], ['stash_change', 'invariant', 'stash changed'], ['bad_event', 'combat-events', 'NaN'],
 ]) {
   await check(`sim:fuzz catches ${bug}`, async () => {
     const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '14'], { env: { MINI_BUG: bug } });
@@ -131,7 +132,7 @@ for (const [bug, kind, needle] of [
     const seed = /FAIL seed (\d+)/.exec(r.out)?.[1];
     must(seed && r.out.includes(`pnpm sim:fuzz --seed ${seed}`), 'repro command missing');
     const art = json(`${OUT}/sim/fuzz/${seed}.json`);
-    must(art.kind === kind && art.step > 0 && art.recentActions.length > 0 && (art.stateAfter || kind === 'non-deterministic'), `artifact incomplete: kind ${art.kind}, expected ${kind}`);
+    must(art.kind === kind && art.step > 0 && art.recentActions.length > 0 && (art.stateAfter || kind === 'non-deterministic' || ['cycle', 'bigint'].includes(bug)), `artifact incomplete: kind ${art.kind}, expected ${kind}`);
   });
 }
 for (const [variant, why] of [['poor', 'legitimate rejected purchases (not_enough_gold)'], ['decap', 'a vital-part death with HP left on other parts']]) {
@@ -144,6 +145,16 @@ for (const [variant, why] of [['poor', 'legitimate rejected purchases (not_enoug
 await check('sim:fuzz does not hang when a replay gets stuck (flaky sim)', async () => {
   const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '2', '--max-steps', '400'], { env: { MINI_BUG: 'flaky_stuck' } });
   must(r.code === 1 && /non-deterministic/.test(r.out), r.out);
+});
+await check('sim:fuzz validates its arguments and turns a stub thrown by an env check into "not implemented" (exit 3)', async () => {
+  for (const bad of [['--seeds', '0'], ['--seeds', 'abc'], ['--expeditions', '0']]) must((await sh(['scripts/sim-fuzz.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
+  const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '2'], { env: { MINI_BUG: 'ni_validate' } });
+  must(r.code === 3 && r.out.includes('area not implemented: sim/body.validateBody'), r.out);
+});
+await check('sim:balance validates numeric axes and demands events when keepEvents is set', async () => {
+  for (const bad of [['--fights', '0'], ['--depths', ''], ['--kinds', 'combat,fun'], ['--light', '500'], ['--tiers', '']]) must((await sh(['scripts/sim-balance.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
+  const r = await sh(['scripts/sim-balance.mjs', ...MINI, '--fights', '3', '--depths', '1', '--tiers', 'starter'], { env: { MINI_BUG: 'no_events' } });
+  must(r.code === 1 && r.out.includes('no events although keepEvents'), r.out);
 });
 await check('sim:fuzz --seed replays one seed verbosely; unimplemented areas exit 3 cleanly', async () => {
   const v = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seed', '4', '-v']);

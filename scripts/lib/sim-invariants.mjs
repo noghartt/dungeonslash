@@ -7,8 +7,8 @@
 //   baseOf(item): ItemBaseDef  (sim/items.baseOf)
 //   acceptsItem?(filter, item) (sim/inventory.acceptsItem)
 //   validateBody?(body): string[]       validateLevel?(map): string[]
-//   xpToNext?(level): number            maxHp?(hero): number   (sim/stats.computeStats(hero).stats.maxHp)
-//   partMaxHp?(maxHp, part): number     scrollSlots?(hero): number
+//   xpToNext?(level): number            maxHp?(hero, state): number   (sim/stats.computeStats(hero, {light, buffs}).stats.maxHp)
+//   partMaxHp?(maxHp, part): number     scrollSlots?(hero, state): number
 // }
 const LIMITS = { maxLevel: 60, stressMax: 200, lightMax: 100, stashWidth: 10, stashBaseRows: 12, stashRowsPerUpgrade: 4, stashMaxRows: 40, gaugeMax: 1000 };
 
@@ -24,11 +24,11 @@ export function checkJson(state, { limit = 12 } = {}) {
   const walk = (v, path) => {
     if (out.length >= limit) return;
     const t = typeof v;
-    if (v === undefined) return; // dropped by JSON, harmless in objects
     if (v === null || t === 'string' || t === 'boolean') return;
+    if (t === 'undefined') { add(`json: ${path} is undefined (a save drops it: the property vanishes on load)`); return; }
     if (t === 'number') { if (!Number.isFinite(v)) add(`json: ${path} is ${v} (becomes null in a save)`); return; }
     if (t === 'function' || t === 'symbol' || t === 'bigint') { add(`json: ${path} is a ${t}`); return; }
-    if (seen.has(v)) { add(`json: ${path} is the same object as ${seen.get(v)} (shared reference; a save splits it)`); return; }
+    if (seen.has(v)) { add(`json: ${path} is the same object as ${seen.get(v)} (shared reference or cycle; a save splits or cannot write it)`); return; }
     seen.set(v, path);
     if (Array.isArray(v)) {
       for (let i = 0; i < v.length; i++) {
@@ -39,7 +39,13 @@ export function checkJson(state, { limit = 12 } = {}) {
     }
     const proto = Object.getPrototypeOf(v);
     if (proto !== Object.prototype && proto !== null) { add(`json: ${path} is a ${v.constructor?.name ?? 'class instance'} (not plain data)`); return; }
-    for (const k of Object.keys(v)) walk(v[k], `${path}.${k}`);
+    for (const k of Reflect.ownKeys(v)) {
+      const d = Object.getOwnPropertyDescriptor(v, k);
+      if (typeof k === 'symbol') { add(`json: ${path} has a symbol key (not saved)`); continue; }
+      if (!d.enumerable) { add(`json: ${path}.${k} is a non-enumerable property (not saved: the game cannot resume from a save)`); continue; }
+      if (d.get || d.set) { add(`json: ${path}.${k} is an accessor (not plain data)`); continue; }
+      walk(d.value, `${path}.${k}`);
+    }
   };
   walk(state, 'state');
   return out;
@@ -176,7 +182,7 @@ export function checkGrids(state, env) {
       try { if (!env.baseOf(item).spell) out.push(`inventory: ${item.baseId}#${item.id} in scroll slot ${i} is not a spell item`); } catch { /* reported elsewhere */ }
     });
     if (env.scrollSlots) {
-      const want = env.scrollSlots(hero);
+      const want = env.scrollSlots(hero, state);
       if (isInt(want) && (hero.inventory.scrolls?.length ?? 0) !== want) out.push(`inventory: ${hero.inventory.scrolls?.length} scroll slots but the scrollSlots stat is ${want}`);
     }
   }
@@ -213,7 +219,7 @@ export function checkHero(state, env) {
   if (mind.affliction && mind.virtue) out.push(`hero: both affliction ${mind.affliction} and virtue ${mind.virtue}`);
   if (new Set(mind.traumas ?? []).size !== (mind.traumas ?? []).length) out.push(`hero: duplicate traumas ${JSON.stringify(mind.traumas)}`);
   if (env.validateBody) for (const m of env.validateBody(hero.body)) out.push(`body: ${m}`);
-  const maxHp = env.maxHp?.(hero);
+  const maxHp = env.maxHp?.(hero, state);
   for (const [part, bp] of Object.entries(hero.body?.parts ?? {})) {
     if (!Number.isFinite(bp.hp) || bp.hp < 0) out.push(`body: ${part} hp ${bp.hp}`);
     if (maxHp !== undefined && env.partMaxHp && bp.hp > env.partMaxHp(maxHp, part)) out.push(`body: ${part} hp ${bp.hp} > max ${env.partMaxHp(maxHp, part)}`);
@@ -346,7 +352,10 @@ export function checkEvents(events) {
 
 /** All state invariants in one call. */
 export function checkState(state, env) {
-  return [...checkJson(state), ...checkGrids(state, env), ...checkHero(state, env), ...checkVillage(state), ...checkRun(state, env)];
+  // a non-serializable state (cycles, shared objects, non-data) can make the structural walks below loop or lie: report it alone
+  const json = checkJson(state);
+  if (json.length) return json;
+  return [...checkGrids(state, env), ...checkHero(state, env), ...checkVillage(state), ...checkRun(state, env)];
 }
 
 /** After `die`: only the secure pouch (and its contents) may remain of the carried and equipped items. */

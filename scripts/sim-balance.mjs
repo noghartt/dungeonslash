@@ -54,7 +54,14 @@ const cfg = {
 };
 for (const t of cfg.tiers) if (!TIERS[t]) { console.error(`sim:balance: unknown tier "${t}" (${Object.keys(TIERS).join(', ')})`); process.exit(2); }
 for (const o of cfg.origins) if (!ORIGINS.includes(o)) { console.error(`sim:balance: unknown origin "${o}" (${ORIGINS.join(', ')})`); process.exit(2); }
-if (cfg.depths.some((d) => !Number.isInteger(d) || d < 1) || !(cfg.fights > 0)) { console.error('sim:balance: bad --depths / --fights'); process.exit(2); }
+const bad = (m) => { console.error(`sim:balance: ${m}`); process.exit(2); };
+if (!cfg.depths.length || cfg.depths.some((d) => !Number.isInteger(d) || d < 1)) bad('--depths must be a non-empty list of positive integers');
+for (const k of ['fights', 'encounters', 'maxTurns']) if (!Number.isInteger(cfg[k]) || cfg[k] < 1) bad(`--${k === 'maxTurns' ? 'max-turns' : k} must be a positive integer`);
+if (!Number.isInteger(cfg.seed) || cfg.seed < 0) bad('--seed must be a non-negative integer');
+if (!Number.isFinite(cfg.light) || cfg.light < 0 || cfg.light > 100) bad('--light must be 0..100');
+if (!Number.isInteger(cfg.detEvery) || cfg.detEvery < 0) bad('--determinism-every must be a non-negative integer');
+for (const k of ['tiers', 'origins', 'kinds', 'dungeons']) if (!cfg[k].length) bad(`--${k} must not be empty`);
+for (const k of cfg.kinds) if (!['combat', 'elite', 'boss'].includes(k)) bad(`unknown kind "${k}" (combat, elite, boss)`);
 
 const hpOf = (hero) => Object.values(hero.body.parts).reduce((a, p) => a + p.hp, 0);
 const sha = (s) => createHash('sha1').update(s).digest('hex').slice(0, 12);
@@ -71,7 +78,7 @@ try {
   const need = (p) => { if (!loader.exists(p)) { console.error(c.red(`sim:balance: ${p} not found under ${loader.root}`)); process.exit(2); } return loader.load(p); };
   const api = { stats: await need('src/sim/stats/index'), items: await need('src/sim/items/index'), combat: await need('src/sim/combat/index'), dungeon: await need('src/sim/dungeon/index'), rngMod: await need('src/core/rng') };
   const body = loader.exists('src/sim/body/index') ? await loader.load('src/sim/body/index') : null;
-  const env = { validateBody: body?.validateBody, partMaxHp: body?.partMaxHp, xpToNext: api.stats.xpToNext, maxHp: (h) => api.stats.computeStats?.(h)?.stats?.maxHp, baseOf: () => ({}), itemSize: () => ({ w: 1, h: 1 }) };
+  const env = { validateBody: body?.validateBody, partMaxHp: body?.partMaxHp, xpToNext: api.stats.xpToNext, maxHp: (h) => api.stats.computeStats?.(h, { light: cfg.light })?.stats?.maxHp, baseOf: () => ({}), itemSize: () => ({ w: 1, h: 1 }) };
   const { targets, source } = loadTargets(values.targets);
   ensureOutDir(values.out);
 
@@ -113,8 +120,8 @@ try {
         if (f === 0 && JSON.stringify(hero) !== hero0) errors.push(`${where}: simulateFight modified its input hero (it must work on a copy)`);
         cell.n++;
         cell.encounters[enc.encounterId ?? enc.enemies.map((e) => e.id).join('+')] = (cell.encounters[enc.encounterId ?? enc.enemies.map((e) => e.id).join('+')] ?? 0) + 1;
-        const ev = fr.events ?? [];
-        const evErrs = ev.length ? checkEvents(ev) : [];
+        const ev = Array.isArray(fr.events) ? fr.events : [];
+        const evErrs = ev.length ? checkEvents(ev) : ['simulateFight returned no events although keepEvents:true was passed'];
         if (evErrs.length) errors.push(`${where}: ${evErrs.slice(0, 3).join('; ')}`);
         const heroErrs = [...checkHero({ hero: fr.hero }, env), ...(fightNo % 10 === 0 ? checkJson(fr.hero) : [])];
         if (heroErrs.length) errors.push(`${where}: hero after the fight: ${heroErrs.slice(0, 3).join('; ')}`);
@@ -134,7 +141,7 @@ try {
         }
         if (cfg.detEvery > 0 && fightNo % cfg.detEvery === 0) {
           const again = api.combat.simulateFight(hero, enc, seed, opts);
-          if (sha(JSON.stringify(again.events)) !== sha(JSON.stringify(ev)) || again.turns !== fr.turns) errors.push(`${where}: not deterministic (same hero, encounter and seed gave different events)`);
+          if (sha(JSON.stringify(again.events ?? [])) !== sha(JSON.stringify(ev)) || again.turns !== fr.turns) errors.push(`${where}: not deterministic (same hero, encounter and seed gave different events)`);
         }
       }
       cells.push(cell);

@@ -4,7 +4,7 @@
 // re-running its seed. See docs/TESTING.md "sim:fuzz".
 import { createHash } from 'node:crypto';
 import { isNotImplemented } from './not-implemented.mjs';
-import { checkCombat, checkDeath, checkEvents, checkState, collectItems, diffLedger, ledger } from './sim-invariants.mjs';
+import { checkCombat, checkDeath, checkJson, checkEvents, checkState, collectItems, diffLedger, ledger } from './sim-invariants.mjs';
 
 export const ORIGINS = ['templar', 'hunter', 'occultist', 'gravedigger'];
 const PERSONAS = ['cautious', 'greedy', 'diver'];
@@ -38,7 +38,8 @@ export class FuzzFailure extends Error {
 }
 
 const sha = (s) => createHash('sha1').update(s).digest('hex').slice(0, 12);
-const clone = (v) => JSON.parse(JSON.stringify(v));
+const dump = (v) => { try { return JSON.stringify(v); } catch { return null; } };
+const clone = (v) => { const d = dump(v); return d === null ? null : JSON.parse(d); };
 const short = (v, n = 90) => { const s = typeof v === 'string' ? v : JSON.stringify(v); return s && s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
 /**
@@ -66,10 +67,18 @@ export function playSeed(api, env, seed, opts = {}) {
     throw new FuzzFailure(kind, messages, { seed, step, expedition, persona, recent: actions.slice(-14), actions: actions.slice(), stateBefore: before ? JSON.parse(before) : null, stateAfter: state ? clone(state) : null, hashes: hashes.slice(), ...extra });
   };
 
+  /** JSON of the state; a state that cannot be serialized (cycle, BigInt, …) is an invariant failure with the JSON walk's explanation. */
+  const serialize = (before) => {
+    try { return JSON.stringify(state); } catch (e) {
+      const msgs = checkJson(state);
+      fail('invariant', msgs.length ? msgs : [`state is not serializable: ${e.message}`], before ?? null);
+    }
+  };
+
   /** Run one sim call with checks. `kind`: 'result' (returns Result), 'other'. `expect`: optional extra validation. */
   const act = (label, fn, { ledgerRule, post, progress = false } = {}) => {
     step++;
-    const before = JSON.stringify(state);
+    const before = serialize(null);
     const ledgerBefore = o.check && ledgerRule ? ledger(state) : null;
     const beforeStatus = state.run?.status ?? null;
     actions.push(label);
@@ -81,7 +90,7 @@ export function playSeed(api, env, seed, opts = {}) {
       if (isNotImplemented(e)) throw new AreaNotImplemented(String(e.message).replace(/^not implemented:\s*/, ''));
       fail('exception', [`${label} threw ${e?.name ?? 'Error'}: ${e?.message ?? e}`, ...(e?.stack ? [String(e.stack).split('\n').slice(1, 6).join('\n')] : [])], before);
     }
-    const afterStr = JSON.stringify(state);
+    const afterStr = serialize(before);
     const ok = !(res && typeof res === 'object' && res.ok === false);
     if (!ok) {
       stats.rejected[`${label.replace(/\(.*$/, '')}:${res.reason}`] = (stats.rejected[`${label.replace(/\(.*$/, '')}:${res.reason}`] ?? 0) + 1;
@@ -100,8 +109,8 @@ export function playSeed(api, env, seed, opts = {}) {
         if (bad) fail('item-conservation', [`${label}: ${bad}; ledger change ${JSON.stringify(diff)}`], before);
       }
       if (runFrozen && state.run) {
-        if (JSON.stringify(state.village.stash) !== runFrozen.stash) fail('invariant', [`the stash changed during the expedition (${label})`], before);
-        if (JSON.stringify(state.village.shops) !== runFrozen.shops) fail('invariant', [`village shops changed during the expedition (${label})`], before);
+        if (dump(state.village.stash) !== runFrozen.stash) fail('invariant', [`the stash changed during the expedition (${label})`], before);
+        if (dump(state.village.shops) !== runFrozen.shops) fail('invariant', [`village shops changed during the expedition (${label})`], before);
         if (state.village.gold < runFrozen.gold) fail('invariant', [`banked gold fell from ${runFrozen.gold} to ${state.village.gold} during the expedition (${label})`], before);
         runFrozen.gold = state.village.gold;
       }
@@ -269,7 +278,7 @@ export function playSeed(api, env, seed, opts = {}) {
   const mapStep = () => {
     const run = state.run;
     const moves = api.dungeon.availableMoves(run.map, run.position);
-    if (!moves.length) fail('stuck', [`status 'map' at ${run.position} but availableMoves is empty (depth ${run.depth}, row ${run.map.nodes.find((n) => n.id === run.position)?.row}/${run.map.rows - 1})`], JSON.stringify(state));
+    if (!moves.length) fail('stuck', [`status 'map' at ${run.position} but availableMoves is empty (depth ${run.depth}, row ${run.map.nodes.find((n) => n.id === run.position)?.row}/${run.map.rows - 1})`], dump(state));
     useSupplies();
     if (state.run.status !== 'map') return;
     const byId = new Map(run.map.nodes.map((n) => [n.id, n]));
@@ -294,7 +303,7 @@ export function playSeed(api, env, seed, opts = {}) {
     if (state.run.status !== 'room' || state.run.room?.phase !== 'prompt') return;
     if (!enabled.length) {
       const r = act('leaveRoom', () => api.run.leaveRoom(state), { progress: true });
-      if (!r.ok) fail('stuck', [`room ${room.type} (${room.nodeId}) has no enabled choice and leaveRoom fails (${r.reason}): the hero cannot continue`], JSON.stringify(state));
+      if (!r.ok) fail('stuck', [`room ${room.type} (${room.nodeId}) has no enabled choice and leaveRoom fails (${r.reason}): the hero cannot continue`], dump(state));
       return;
     }
     const c = rng.pick(enabled);
@@ -311,61 +320,66 @@ export function playSeed(api, env, seed, opts = {}) {
     }
     const m = method ?? 'boss';
     const r = act(`extract(${m})`, () => api.run.extract(state, m));
-    if (!r.ok) fail('stuck', [`aftermath: neither descend nor extract(${m}) is possible (${r.reason})`], JSON.stringify(state));
+    if (!r.ok) fail('stuck', [`aftermath: neither descend nor extract(${m}) is possible (${r.reason})`], dump(state));
   };
 
-  // ---------------------------------------------------------------- the game
-  const t0 = JSON.stringify(null);
-  state = (() => {
-    try { return api.run.newGame({ seed, origin: ORIGINS[seed % ORIGINS.length], name: 'Fuzz' }); }
-    catch (e) { if (isNotImplemented(e)) throw new AreaNotImplemented(String(e.message).replace(/^not implemented:\s*/, '')); throw e; }
-  })();
-  actions.push(`newGame(seed ${seed}, ${ORIGINS[seed % ORIGINS.length]})`);
-  step++;
-  if (o.check) { const errs = checkState(state, env); if (errs.length) fail('invariant', errs.slice(0, 12), t0); }
-  hashes.push(sha(JSON.stringify(state)));
-  prevIds = state.ids.next;
+  // everything below runs inside one boundary: stubs become AreaNotImplemented, any other throw outside `act` (a query such as
+  // availableMoves, an env helper) becomes a FuzzFailure with the seed and recent actions instead of crashing the tool
+  try {
+    // ---------------------------------------------------------------- the game
+    state = api.run.newGame({ seed, origin: ORIGINS[seed % ORIGINS.length], name: 'Fuzz' });
+    actions.push(`newGame(seed ${seed}, ${ORIGINS[seed % ORIGINS.length]})`);
+    step++;
+    if (o.check) { const errs = checkState(state, env); if (errs.length) fail('invariant', errs.slice(0, 12), null); }
+    hashes.push(sha(serialize(null)));
+    prevIds = state.ids.next;
 
-  for (expedition = 0; expedition < o.expeditions; expedition++) {
-    // ---- village
-    spendPoints();
-    if (hasFn('run', 'loadoutWarnings')) {
-      act('loadoutWarnings', () => api.run.loadoutWarnings(state), { post: (w) => (Array.isArray(w) && w.every((x) => x && typeof x.text === 'string') ? null : 'loadoutWarnings must return {id,text,severe}[]') });
-    }
-    for (let i = 0; i < 2 + rng.int(3); i++) { if (rng.chance(0.5)) shopping(); else selling(); }
-    services();
-    for (let i = 0; i < rng.int(4); i++) monkeyInventory();
-    const dungeon = rng.pick(state.village.unlockedDungeons);
-    const enter = act(`enterDungeon(${dungeon})`, () => api.run.enterDungeon(state, dungeon));
-    if (!enter.ok) fail('stuck', [`enterDungeon(${dungeon}) failed (${enter.reason}${enter.message ? ': ' + enter.message : ''}) although it is unlocked`], JSON.stringify(state));
-    runFrozen = { stash: JSON.stringify(state.village.stash), shops: JSON.stringify(state.village.shops), gold: state.village.gold };
-    stats.expeditions++;
-    stats.maxDepth = Math.max(stats.maxDepth, 1);
-    // ---- expedition
-    while (state.run && state.run.status !== 'dead' && state.run.status !== 'extracted') {
-      switch (state.run.status) {
-        case 'map': mapStep(); break;
-        case 'room': roomStep(); break;
-        case 'aftermath': aftermath(); break;
-        default: fail('invariant', [`unknown run status ${state.run.status}`], JSON.stringify(state));
+    for (expedition = 0; expedition < o.expeditions; expedition++) {
+      // ---- village
+      spendPoints();
+      if (hasFn('run', 'loadoutWarnings')) {
+        act('loadoutWarnings', () => api.run.loadoutWarnings(state), { post: (w) => (Array.isArray(w) && w.every((x) => x && typeof x.text === 'string') ? null : 'loadoutWarnings must return {id,text,severe}[]') });
       }
+      for (let i = 0; i < 2 + rng.int(3); i++) { if (rng.chance(0.5)) shopping(); else selling(); }
+      services();
+      for (let i = 0; i < rng.int(4); i++) monkeyInventory();
+      const dungeon = rng.pick(state.village.unlockedDungeons);
+      const enter = act(`enterDungeon(${dungeon})`, () => api.run.enterDungeon(state, dungeon));
+      if (!enter.ok) fail('stuck', [`enterDungeon(${dungeon}) failed (${enter.reason}${enter.message ? ': ' + enter.message : ''}) although it is unlocked`], dump(state));
+      runFrozen = { stash: dump(state.village.stash), shops: dump(state.village.shops), gold: state.village.gold };
+      stats.expeditions++;
+      stats.maxDepth = Math.max(stats.maxDepth, 1);
+      // ---- expedition
+      while (state.run && state.run.status !== 'dead' && state.run.status !== 'extracted') {
+        switch (state.run.status) {
+          case 'map': mapStep(); break;
+          case 'room': roomStep(); break;
+          case 'aftermath': aftermath(); break;
+          default: fail('invariant', [`unknown run status ${state.run.status}`], dump(state));
+        }
+      }
+      const ended = state.run.status;
+      if (ended === 'dead') stats.deaths++; else stats.extractions++;
+      stats.bossesKilled = Math.max(stats.bossesKilled, state.meta.bossesKilled ?? 0);
+      act('returnToVillage', () => api.run.returnToVillage(state), {
+        post: () => (state.run !== null ? 'run is still set after returnToVillage' : !state.lastRun ? 'lastRun missing' : null),
+      });
+      runFrozen = null;
+      if (!state.hero) fail('invariant', ['hero vanished'], null);
     }
-    const ended = state.run.status;
-    if (ended === 'dead') stats.deaths++; else stats.extractions++;
-    stats.bossesKilled = Math.max(stats.bossesKilled, state.meta.bossesKilled ?? 0);
-    act('returnToVillage', () => api.run.returnToVillage(state), {
-      post: () => (state.run !== null ? 'run is still set after returnToVillage' : !state.lastRun ? 'lastRun missing' : null),
-    });
-    runFrozen = null;
-    if (!state.hero) fail('invariant', ['hero vanished'], null);
+    return { seed, steps: step, hashes, actions, finalHash: sha(serialize(null)), stats };
+  } catch (e) {
+    if (e instanceof FuzzFailure || e instanceof AreaNotImplemented) throw e;
+    if (isNotImplemented(e)) throw new AreaNotImplemented(String(e.message).replace(/^not implemented:\s*/, ''));
+    fail('exception', [`${e?.name ?? 'Error'}: ${e?.message ?? e}`, ...(e?.stack ? [String(e.stack).split('\n').slice(1, 6).join('\n')] : [])], null);
   }
-  return { seed, steps: step, hashes, actions, finalHash: sha(JSON.stringify(state)), stats };
 }
 
 /** Build the invariant `env` from loaded sim modules (missing optional helpers are simply skipped). */
 export function makeEnv(api) {
   const f = (mod, name) => (typeof api[mod]?.[name] === 'function' ? api[mod][name].bind(api[mod]) : undefined);
-  const stats = (hero) => f('stats', 'computeStats')?.(hero);
+  // stats as the game computes them in a run: light and active run buffs (boons/curses) change maxHp / scrollSlots
+  const stats = (hero, state) => f('stats', 'computeStats')?.(hero, state?.run ? { light: state.run.light, buffs: state.run.buffs } : undefined);
   return {
     itemSize: f('items', 'itemSize'),
     baseOf: f('items', 'baseOf'),
@@ -374,8 +388,8 @@ export function makeEnv(api) {
     validateLevel: f('dungeon', 'validateLevel'),
     xpToNext: f('stats', 'xpToNext'),
     partMaxHp: f('body', 'partMaxHp'),
-    maxHp: (hero) => stats(hero)?.stats?.maxHp,
-    scrollSlots: (hero) => stats(hero)?.stats?.scrollSlots,
+    maxHp: (hero, state) => stats(hero, state)?.stats?.maxHp,
+    scrollSlots: (hero, state) => stats(hero, state)?.stats?.scrollSlots,
   };
 }
 

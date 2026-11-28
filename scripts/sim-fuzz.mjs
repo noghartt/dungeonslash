@@ -32,7 +32,8 @@ const { values } = parseCli({
 }, process.argv.slice(2), 'Usage: sim-fuzz.mjs [--seeds N] [--seed S]');
 
 const seeds = values.seed !== undefined ? [Number(values.seed)] : Array.from({ length: Number(values.seeds) }, (_, i) => Number(values.from) + i);
-if (seeds.some((s) => !Number.isInteger(s) || s < 0)) { console.error('sim:fuzz: seeds must be non-negative integers'); process.exit(2); }
+if (seeds.length === 0 || seeds.some((s) => !Number.isInteger(s) || s < 0)) { console.error('sim:fuzz: --seeds / --seed / --from must give at least one non-negative integer seed'); process.exit(2); }
+for (const k of ['expeditions', 'max-depth', 'max-steps']) if (!Number.isInteger(Number(values[k])) || Number(values[k]) < 1) { console.error(`sim:fuzz: --${k} must be a positive integer`); process.exit(2); }
 const opts = { expeditions: Number(values.expeditions), maxDepth: Number(values['max-depth']), maxSteps: Number(values['max-steps']), verbose: values.v, log: (m) => console.log(m) };
 
 const AREAS = { run: 'src/sim/run/index', village: 'src/sim/village/index', inventory: 'src/sim/inventory/index', body: 'src/sim/body/index', dungeon: 'src/sim/dungeon/index', items: 'src/sim/items/index', stats: 'src/sim/stats/index' };

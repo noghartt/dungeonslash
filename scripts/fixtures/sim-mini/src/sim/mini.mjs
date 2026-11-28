@@ -1,7 +1,8 @@
 // A miniature, deliberately simple implementation of the sim API subset that sim:fuzz drives. Used by the tools'
 // selftest to prove the fuzzer passes a correct sim and catches broken ones: set MINI_BUG=<name> to inject a bug.
 // Bugs: nondeterministic, overlap, nan, throw, mutate_on_fail, dup_item, death_keeps, endless_fight, negative_gold,
-//       stuck_map, no_xp_levelup, shared_ref, stash_change, bad_event, not_implemented.
+//       stuck_map, no_xp_levelup, shared_ref, stash_change, bad_event, not_implemented, cycle, bigint, hidden_fn,
+//       undefined_prop, query_throws, ni_validate, no_events; variants that must pass: poor, decap; flaky_stuck, map_corrupt.
 let games = 0;
 const BUG = (typeof process !== 'undefined' && process.env.MINI_BUG) || '';
 const bug = (n) => BUG === n;
@@ -22,13 +23,17 @@ export const baseOf = (item) => { const b = BASES[item.baseId]; if (!b) throw ne
 export const itemSize = (item) => { const s = baseOf(item).size; return item.rotated ? { w: s.h, h: s.w } : s; };
 export const acceptsItem = () => true;
 export const xpToNext = (level) => Math.round(80 * level ** 1.6);
-export const validateBody = (body) => PARTS.filter((p) => !(body.parts[p].hp >= 0)).map((p) => `${p} hp ${body.parts[p].hp}`);
+export const validateBody = (body) => { if (BUG === 'ni_validate') { const e = new Error('not implemented: sim/body.validateBody'); e.name = 'NotImplementedError'; throw e; } return validateBody0(body); };
+const validateBody0 = (body) => PARTS.filter((p) => !(body.parts[p].hp >= 0)).map((p) => `${p} hp ${body.parts[p].hp}`);
 export const partMaxHp = (max, part) => (part === 'head' || part === 'torso' ? max : Math.ceil(max / 2));
 export const computeStats = () => ({ stats: { maxHp: 60, scrollSlots: 0 } });
 
 const nid = (state, prefix) => { const n = state.ids.next++; return prefix + n.toString(36); };
 const mkRng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-const rnd = (state) => (bug('nondeterministic') ? Math.random() : state.rngf());
+const rnd = (state) => {
+  if (bug('nondeterministic')) return Math.random();
+  state.rngA = (state.rngA + 0x6d2b79f5) >>> 0; let t = state.rngA; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
 
 function grid(id, w, h, owner) { const g = { id, w, h, mode: 'cells', items: [] }; if (owner) g.owner = owner; return g; }
 function item(state, baseId, stack = 1) {
@@ -69,7 +74,7 @@ export function newGame(opts = {}) {
   games++;
   const state = { version: 1, seed: opts.seed ?? 1, ids: { next: 1 }, hero: null, village: null, run: null, lastRun: null, meta: { expeditions: 0, deaths: 0, extractions: 0, kills: 0, bossesKilled: 0 }, flags: {} };
   if (BUG === 'not_implemented') { const e = new Error('not implemented: sim/stats.createHero'); e.name = 'NotImplementedError'; throw e; }
-  Object.defineProperty(state, 'rngf', { value: mkRng(state.seed), enumerable: false });
+  state.rngA = (state.seed >>> 0) || 1; // RNG state is plain serialized data: a save resumes the same stream
   state.hero = createHero({ name: opts.name, origin: opts.origin }, { ids: state.ids });
   state.village = { gold: BUG === 'poor' ? 5 : 250, stash: grid('stash', 10, 12, null), vaultLevel: 0, pouchLevel: 0, shops: {}, unlockedDungeons: ['ossuary', 'crimson_cathedral'], progress: {} };
   restock(state);
@@ -139,7 +144,8 @@ export function validateLevel(map) {
   for (const n of map.nodes) { if (!reach.has(n.id)) out.push(`node ${n.id} unreachable`); if (n.row < map.rows - 1 && !n.next.length) out.push(`node ${n.id} has no exits`); }
   return out;
 }
-export const availableMoves = (map, pos) => (BUG === 'stuck_map' && pos === 'r1c0' ? [] : pos === null ? map.nodes.filter((n) => n.row === 0).map((n) => n.id) : map.nodes.find((n) => n.id === pos).next.filter((id) => true));
+export const availableMoves = (map, pos) => { if (BUG === 'query_throws' && pos) throw new TypeError('cannot read properties of undefined (reading next)'); return availableMoves0(map, pos); };
+const availableMoves0 = (map, pos) => (BUG === 'stuck_map' && pos === 'r1c0' ? [] : pos === null ? map.nodes.filter((n) => n.row === 0).map((n) => n.id) : map.nodes.find((n) => n.id === pos).next.filter((id) => true));
 
 // ---- run -------------------------------------------------------------------------------------------------------
 export function enterDungeon(state, dungeon) {
@@ -283,6 +289,10 @@ export function die(state, cause) {
   run.room = null;
   state.meta.deaths++;
   state.lastRun = summary(state, 'dead', 0);
+  if (BUG === 'cycle') state.lastRun.self = state.lastRun;
+  if (BUG === 'bigint') state.lastRun.big = 10n;
+  if (BUG === 'hidden_fn') Object.defineProperty(state, 'rngf', { value: () => 1, enumerable: false });
+  if (BUG === 'undefined_prop') state.lastRun.note = undefined;
   if (bug('stash_change')) state.village.stash.items.push({ x: 0, y: 0, item: item(state, 'ruby') });
   return [];
 }
@@ -358,5 +368,5 @@ export function simulateFight(hero0, enc, seed, opts = {}) {
   for (const p of PARTS) hero.body.parts[p].hp = BUG === 'nan_hp' ? NaN : Math.round(hero.body.parts[p].hp * scale);
   const result = { outcome, turns, xp: victory ? 30 : 0, loot: [], kills: [], woundsTaken: Array.from({ length: severed }, () => ({ id: 'w', type: 'severed', roomsUntreated: 0, treated: false })), stressGained: stress };
   events.push({ type: 'combatEnd', outcome, result });
-  return { outcome, turns, hero, result, events: opts.keepEvents ? events : undefined };
+  return { outcome, turns, hero, result, events: opts.keepEvents && BUG !== 'no_events' ? events : undefined };
 }
