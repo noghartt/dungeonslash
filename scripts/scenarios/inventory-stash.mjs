@@ -78,11 +78,11 @@ export async function run(t) {
   await t.click('inv-menu-split');
   await t.type('inv-split-amount', '1');
   await t.click('inv-split-confirm');
-  const cell = await pointIn(t, 'stash-cell-9-10');
+  const cell = await pointIn(t, 'stash-cell-8-8');
   await t.page.mouse.move(cell.x, cell.y, { steps: 6 });
   await t.sleep(60);
   await t.page.mouse.click(cell.x, cell.y);
-  await t.waitFor((s) => where(s, ids.bandB)?.item.stack === 3 && s.village.stash.items.some((p) => p.item.baseId === 'bandage' && p.item.stack === 1 && p.x === 9 && p.y === 10), { label: 'bandage 3 + 1 at 9,10' });
+  await t.waitFor((s) => where(s, ids.bandB)?.item.stack === 3 && s.village.stash.items.some((p) => p.item.baseId === 'bandage' && p.item.stack === 1 && p.x === 8 && p.y === 8), { label: 'bandage 3 + 1 at 8,8' });
 
   t.step('a refused drop changes nothing');
   const before = JSON.stringify((await t.state()).village);
