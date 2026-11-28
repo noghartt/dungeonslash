@@ -137,18 +137,29 @@ describe('fleeing', () => {
     expect(t.state.tally!.fleeAttempts).toBeGreaterThan(0);
   });
 
-  it('is impossible where the room forbids it or a leg is ruined', () => {
+  it('is impossible where the room forbids it or both legs are ruined; on one leg it is a crawl at a third of the chance (R5)', () => {
     const boss = startFight('templar', ['bone_warden'], { context: { canFlee: false } });
     expect(fleeChance(boss.state, boss.hero)).toBe(0);
     expect(command(boss.state, boss.hero, { kind: 'flee' })[0]).toMatchObject({ type: 'commandRejected', reason: 'cannot_flee' });
+    const whole = startFight(makeHero('templar'), ['skeleton_soldier']);
+    const full = fleeChance(whole.state, whole.hero);
     const hero = makeHero('templar');
     hero.body.parts.legL = { hp: 0, condition: 'mangled' };
     hero.body.wounds.push({ id: 'w1', type: 'mangled', part: 'legL', roomsUntreated: 0, treated: false });
     const lame = startFight(hero, ['skeleton_soldier']);
-    expect(fleeChance(lame.state, lame.hero)).toBe(0);
-    expect(command(lame.state, lame.hero, { kind: 'flee' })[0]).toMatchObject({ reason: 'cannot_flee' });
-    lame.state.tactics = only({ when: [{ kind: 'always' }], do: { kind: 'flee' } });
-    expect(eventsOf(heroTurn(lame), 'fleeAttempt')).toHaveLength(0);
+    expect(fleeChance(lame.state, lame.hero)).toBe(Math.max(1, Math.round(full / 3)));
+    expect(fleeChance(lame.state, lame.hero)).toBeGreaterThan(0);
+    expect(command(lame.state, lame.hero, { kind: 'flee' })[0]).toMatchObject({ type: 'commandQueued' });
+    expect(eventsOf(heroTurn(lame), 'fleeAttempt')).toHaveLength(1);
+    const none = makeHero('templar');
+    none.body.parts.legL = { hp: 0, condition: 'mangled' };
+    none.body.parts.legR = { hp: 0, condition: 'mangled' };
+    none.body.wounds.push({ id: 'w1', type: 'mangled', part: 'legL', roomsUntreated: 0, treated: false }, { id: 'w2', type: 'mangled', part: 'legR', roomsUntreated: 0, treated: false });
+    const legless = startFight(none, ['skeleton_soldier']);
+    expect(fleeChance(legless.state, legless.hero)).toBe(0);
+    expect(command(legless.state, legless.hero, { kind: 'flee' })[0]).toMatchObject({ reason: 'cannot_flee' });
+    legless.state.tactics = only({ when: [{ kind: 'always' }], do: { kind: 'flee' } });
+    expect(eventsOf(heroTurn(legless), 'fleeAttempt')).toHaveLength(0);
   });
 });
 

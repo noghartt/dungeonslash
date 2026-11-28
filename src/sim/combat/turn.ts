@@ -10,7 +10,7 @@ import { mirrorHeroOut, refreshHero, syncHeroBody } from './create';
 import { heal, inflict, kill, stressHeroBy } from './damage';
 import { fireTriggers } from './effects';
 import { chooseIntent, refreshIntents } from './enemy-ai';
-import { defOf, effectiveLight, emit, emitExpired, heroOf, isHero, lightBandOf, living, makeFight, partOf, roll, trunkOf } from './fight';
+import { defOf, effectiveLight, emit, emitExpired, escalationOf, heroOf, isHero, lightBandOf, living, makeFight, partOf, roll, trunkOf } from './fight';
 import type { Fight } from './fight';
 import { afflictionDef, lootOf } from './peers';
 import * as P from './prose';
@@ -160,7 +160,8 @@ function tickStatuses(f: Fight, c: Combatant, present: readonly StatusInstance[]
       }
     } else if (def.tickHeal && amount > 0) {
       emit(f, { type: 'statusTicked', target: c.id, status: s.status, stacks: s.stacks, durationLeft: s.duration });
-      heal(f, c, amount, 'status');
+      // R5: nothing regenerates once the dark has lost patience.
+      if (!escalationOf(f.state).active) heal(f, c, amount, 'status');
     } else if (s.status === 'shocked') {
       if (roll(f, Math.max(0, Math.min(100, s.potency)) / 100)) {
         emit(f, { type: 'statusTicked', target: c.id, status: s.status, stacks: s.stacks, durationLeft: s.duration });
@@ -283,6 +284,15 @@ function takeTurn(f: Fight, c: Combatant): void {
   if (c.alive) {
     expire(f, c, statuses, buffs);
     c.turns += 1;
+    if (isHero(c) && escalationOf(state).steps === 1 && !state.outcome) {
+      say(f, 'info', P.ESCALATION.begin);
+      // Regeneration stops: what was knitting ends here, visibly (and none takes hold from now on).
+      for (const x of state.combatants) {
+        if (!x.alive) continue;
+        for (const st of x.statuses) if (st.status === 'regen') emitExpired(f, x, st, 'time');
+        x.statuses = x.statuses.filter((st) => st.status !== 'regen');
+      }
+    }
     // A turn empties the gauge, except for what a quick action of its own put back (`Fight.tempo`).
     c.gauge = Math.max(0, Math.min(ATB_GAUGE_MAX - 1, Math.round(f.tempo)));
     if (c.turnsLeft !== undefined) {

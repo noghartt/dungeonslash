@@ -3,14 +3,14 @@
  * the hero, dismemberment, death, boss phases, stress and healing. Rules: docs/systems/combat.md.
  */
 import { clamp } from '../../core/math';
-import { DAMAGE_RESIST, PHYSICAL_DAMAGE_TYPES, RESIST_STAT } from '../../data/ids';
+import { DAMAGE_RESIST, PHYSICAL_DAMAGE_TYPES, RESIST_STAT, STRESS_MAX } from '../../data/ids';
 import type { BodyPartId, CreaturePartId, DamageType, ElementalDamageType, PartRole, StatKey } from '../../data/ids';
 import { ATB_GAUGE_MAX } from '../types';
 import type { Attributes, CombatEventOf, Combatant, CombatantPart, DeathCause, GoreIntensity, SkillDef, StressReason, Wound } from '../types';
 import { closeRanks, refreshHero, syncHeroBody } from './create';
-import { defOf, emit, emitExpired, hpPct, isHero, living, partOf, roll, sumHp, trunkOf } from './fight';
+import { defOf, emit, emitExpired, escalationOf, hpPct, isHero, living, partOf, roll, sumHp, trunkOf } from './fight';
 import type { Fight } from './fight';
-import { afflictionDef, damageHeroPart, healHero, heroHeartAttack, stressHero, virtueDef } from './peers';
+import { afflictionDef, damageHeroPart, healHero, heroHeartAttack, stressAfterHeroResist, stressHero, virtueDef } from './peers';
 import * as P from './prose';
 import { say, sayRaw } from './prose';
 import { effStat, hasRule, resistOf } from './stats';
@@ -26,6 +26,7 @@ import {
   PER_HEAD_WEIGHT,
   SEVER,
   STRESS,
+  STRESS_CAP_PER_ENEMY,
 } from './tuning';
 
 const isPhysical = (t: DamageType): boolean => (PHYSICAL_DAMAGE_TYPES as readonly string[]).includes(t);
@@ -102,18 +103,25 @@ function mitigate(f: Fight, spec: DamageSpec): { amount: number; mitigated: numb
   const cond: StatCond = { damageType };
   if (actor) cond.other = actor;
   dmg *= Math.max(MIN_DAMAGE_MULT, 1 + effStat(f.state, target, 'damageTaken', cond) / 100);
+  // What gets through armour, resistance and `damageTaken` at all (a full resistance lets nothing through).
+  const through = dmg > 0;
   let absorbed = 0;
   if (actor && actor.side !== target.side) {
     let guard = 0;
     for (const s of target.statuses) if (s.status === 'guard') guard = Math.max(guard, s.potency);
     if (guard > 0) {
-      absorbed = Math.round(dmg * (clamp(guard, 0, 90) / 100));
-      dmg -= absorbed;
+      const soaked = dmg * (clamp(guard, 0, 90) / 100);
+      dmg -= soaked;
+      absorbed = Math.round(soaked);
     }
   }
+  // A blow that lands always does at least 1 (ruling #709): armour and a raised guard blunt it, they never
+  // make a creature untouchable for a weak weapon.
   let amount = Math.round(dmg);
-  if (amount < 1 && before >= 1 && dmg > 0) amount = 1;
-  return { amount: Math.max(0, amount), mitigated: Math.max(0, Math.round(before) - amount - absorbed), absorbed };
+  if (amount < 1 && before >= 1 && through) amount = 1;
+  amount = Math.max(0, amount);
+  absorbed = Math.max(0, Math.min(absorbed, Math.round(before) - amount));
+  return { amount, mitigated: Math.max(0, Math.round(before) - amount - absorbed), absorbed };
 }
 
 // --- the blow ---------------------------------------------------------------------------------------------------
@@ -125,9 +133,13 @@ export interface DamageOutcome {
 }
 
 /** Apply one packet of HP damage to a part with every consequence and event. */
-export function inflict(f: Fight, spec: DamageSpec): DamageOutcome {
-  const { target } = spec;
+export function inflict(f: Fight, given: DamageSpec): DamageOutcome {
+  const { target } = given;
   if (!target.alive) return { dealt: 0, killed: false };
+  // R5: once the dark has lost patience every blow, tick and burn bites harder, whoever deals it (a price paid
+  // in one's own blood stays what it is).
+  const escalation = given.source === 'cost' ? 0 : escalationOf(f.state).damageBonus;
+  const spec = escalation > 0 ? { ...given, amount: given.amount * (1 + escalation) } : given;
   const m = mitigate(f, spec);
   if (m.absorbed > 0 && spec.actor) {
     emit(f, { type: 'block', actor: spec.actor.id, target: target.id, absorbed: m.absorbed });
@@ -531,9 +543,24 @@ export function stressHeroBy(f: Fight, amount: number, reason: StressReason, act
   let value = amount;
   if (value > 0 && actor) value *= Math.max(0, 1 + effStat(f.state, actor, 'stressDealt') / 100);
   const mind = f.hero.mind;
+  let resist = effStat(f.state, c, 'stressResist');
+  // One enemy can frighten only so much in one fight (`STRESS_CAP_PER_ENEMY`): the rest of its dread is spent.
+  // The measure is the stress that actually LANDS — after the hero's resistance (a vulnerable mind fills the
+  // measure sooner, it does not overflow it) and before what the landing sets off (a virtue's relief or a heart
+  // attack's reset lower the mind, not the enemy's count).
+  const capped = value > 0 && actor && actor.side !== c.side && f.state.tally ? actor : undefined;
+  if (capped && f.state.tally) {
+    const dealt = f.state.tally.stressBy?.[capped.id] ?? 0;
+    const landing = Math.min(stressAfterHeroResist(value, resist), Math.max(0, STRESS_CAP_PER_ENEMY[capped.tier] - dealt));
+    if (landing <= 0) return;
+    (f.state.tally.stressBy ??= {})[capped.id] = dealt + Math.min(landing, Math.max(0, STRESS_MAX - mind.stress));
+    // Already resisted: hand sim/body the final amount.
+    value = landing;
+    resist = 0;
+  }
   const hadAffliction = mind.affliction;
   const hadVirtue = mind.virtue;
-  const res = stressHero(f.hero, value, { attributes: c.attributes ?? defaultAttributes(), rules: c.rules }, effStat(f.state, c, 'stressResist'), reason, f.state.rng);
+  const res = stressHero(f.hero, value, { attributes: c.attributes ?? defaultAttributes(), rules: c.rules }, resist, reason, f.state.rng);
   c.stress = mind.stress;
   if (res.delta !== 0) emit(f, { type: 'stress', target: c.id, delta: res.delta, stress: res.stress, reason });
   if (res.resolve) {
@@ -598,6 +625,8 @@ export function heal(
   part?: CreaturePartId,
 ): number {
   if (!target.alive || amount <= 0) return 0;
+  // R5: creatures stop mending once the dark has lost patience (the hero's vials and prayers still work).
+  if (!isHero(target) && escalationOf(f.state).active) return 0;
   let healed = 0;
   if (isHero(target)) {
     const scaled = amount * Math.max(0, 1 + effStat(f.state, target, 'healingReceived') / 100);

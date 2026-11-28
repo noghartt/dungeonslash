@@ -364,7 +364,7 @@ export const WEAPON_SKILL_DEFS: readonly SkillDef[] = [
   {
     id: 'bury',
     name: 'Bury',
-    description: 'The flat of the blade, the way graves are closed, and a measuring look: the target is Marked (takes more from everything) for three turns. It goes for the knees (the target often loses a quarter of a turn), and the dead, who remember what a shovel is for, falter besides.',
+    description: 'The flat of the blade, the way graves are closed, and a measuring look: the target is Marked (takes more from everything) for three turns. It goes for the knees (the target loses a quarter of a turn), and the dead, who remember what a shovel is for, falter besides.',
     source: 'weapon',
     weaponTypes: ['shovel'],
     // A long haft: the shovel reaches the second rank, like a spear.
@@ -375,7 +375,7 @@ export const WEAPON_SKILL_DEFS: readonly SkillDef[] = [
       // The dead remember what a shovel is for: they falter (stress on a creature is lost gauge).
       { kind: 'damage', damageType: 'stress', amount: { min: 4, max: 6, scale: 'none' }, versus: { undead: 1 }, canCrit: false },
       // The living do not fear the grave, but a shovel across the knees slows anything.
-      { kind: 'gauge', amount: -250, chance: 0.75 },
+      { kind: 'gauge', amount: -250 },
       // Measured for the grave: every later blow (the next Bury included) lands on a Marked target.
       { kind: 'status', status: 'marked', duration: 3 },
     ],

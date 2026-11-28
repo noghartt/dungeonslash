@@ -12,7 +12,7 @@ import { HERO_SKILL_DEFS } from './hero';
 
 export { BASIC_SKILL_DEFS, HERO_SKILL_DEFS, RUNE_SKILL_DEFS, WEAPON_SKILL_DEFS } from './hero';
 export { BLEED_POTENCY, NEGATIVE_STATUSES, STATUS_DEFAULT_POTENCY, STATUS_DEFS, getStatusDef } from './statuses';
-export { DEFAULT_TACTICS, defaultTactics } from './tactics';
+export { DEFAULT_TACTICS, MAX_DEFAULT_RULES, VITAL_PCT, defaultTactics } from './tactics';
 
 export const SKILLS: SkillDef[] = [...HERO_SKILL_DEFS, ...ENEMY_SKILL_DEFS];
 

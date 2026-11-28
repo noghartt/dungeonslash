@@ -21,7 +21,7 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'boss',
     tags: ['undead'],
     size: 2,
-    stats: { maxHp: 112, speed: 90, dodge: 0, critChance: 6, accuracy: 4, physDamage: 6, resistBleed: 100, resistBlight: 100, resistHoly: -25, resistOccult: 25, resistFrost: 25 },
+    stats: { maxHp: 112, speed: 90, dodge: 0, critChance: 6, accuracy: 4, physDamage: 12, resistBleed: 100, resistBlight: 100, resistHoly: -25, resistOccult: 25, resistFrost: 25 },
     scaling: { hpPct: 10, damagePct: 10 },
     parts: [
       bossPart('head', 'head', 'crown of skulls', 12, 8, 3, { vital: true, severable: true, disablesSkills: ['enemy_rattling_roar'] }),
@@ -129,7 +129,7 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'boss',
     tags: ['eldritch', 'undead'],
     size: 2,
-    stats: { maxHp: 98, speed: 98, dodge: 0, critChance: 8, accuracy: 6, resistBleed: 100, resistBlight: 60, resistOccult: 40, resistHoly: -25, resistShock: -15 },
+    stats: { maxHp: 94, speed: 98, dodge: 0, critChance: 8, accuracy: 6, resistBleed: 100, resistBlight: 60, resistOccult: 40, resistHoly: -25, resistShock: -15 },
     scaling: { hpPct: 10, damagePct: 10 },
     parts: [
       bossPart('core', 'special', 'conductor', 34, 26, 4, { vital: true }),
@@ -192,7 +192,7 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'boss',
     tags: ['human', 'cultist'],
     size: 1,
-    stats: { maxHp: 132, speed: 98, dodge: 6, critChance: 8, accuracy: 4, resistOccult: 30, resistBleed: 30 },
+    stats: { maxHp: 132, speed: 98, dodge: 6, critChance: 8, accuracy: 4, physDamage: 10, resistOccult: 30, resistBleed: 30 },
     scaling: { hpPct: 10, damagePct: 10 },
     parts: [
       bossPart('head', 'head', 'mitred head', 14, 8, 1, { vital: true, severable: true, disablesSkills: ['enemy_blood_sermon'] }),
@@ -247,7 +247,7 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'boss',
     tags: ['eldritch', 'cultist'],
     size: 2,
-    stats: { maxHp: 88, speed: 92, dodge: 0, critChance: 6, accuracy: 6, physDamage: 46, resistBleed: 100, resistOccult: 40, resistHoly: 30, resistFire: 30 },
+    stats: { maxHp: 85, speed: 92, dodge: 0, critChance: 6, accuracy: 6, physDamage: 61, resistBleed: 100, resistOccult: 40, resistHoly: 30, resistFire: 30 },
     scaling: { hpPct: 10, damagePct: 10 },
     parts: [
       bossPart('head', 'head', 'haloed head', 14, 9, 2, { vital: true, disablesSkills: ['enemy_saint_tears'] }),
@@ -301,7 +301,7 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'boss',
     tags: ['vampire', 'undead'],
     size: 1,
-    stats: { maxHp: 118, speed: 106, physDamage: 23, dodge: 10, critChance: 10, accuracy: 8, resistBleed: 70, resistOccult: 30, resistHoly: -30, resistFire: -20, resistFrost: 20 },
+    stats: { maxHp: 118, speed: 106, physDamage: 32, dodge: 10, critChance: 10, accuracy: 8, resistBleed: 70, resistOccult: 30, resistHoly: -30, resistFire: -20, resistFrost: 20 },
     scaling: { hpPct: 10, damagePct: 10 },
     parts: [
       bossPart('head', 'head', 'veiled face', 13, 8, 0, { vital: true, severable: true, disablesSkills: ['enemy_bridal_kiss', 'enemy_wedding_feast', 'enemy_bride_shriek'] }),
