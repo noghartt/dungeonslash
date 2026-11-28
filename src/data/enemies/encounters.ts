@@ -1,0 +1,149 @@
+/**
+ * Encounter tables per dungeon, depth and kind (GDD §9.1–9.2). Owner: sim-combat.
+ *
+ * sim/dungeon `rollEncounter` owns the weighted pick (and may raise levels in darkness); this file owns WHO can
+ * stand together. `encountersFor` returns the candidates for a depth — tables marked "deep" have no `maxDepth`
+ * and serve every level from their `minDepth` on, which is what makes the endless depths work: beyond level 3
+ * the same groups return with higher levels (`EnemyDef.scaling`).
+ *
+ * Ranks are 1 (front) … 4; a size-2 creature also fills the next rank. The engine closes gaps, so tables only
+ * need the ORDER right.
+ */
+import type { BossId, CreatureId, DungeonId, Rank } from '../ids';
+import { DUNGEON_BOSSES } from '../ids';
+import type { EncounterDef, EncounterId, EncounterInstance } from '../../sim/types';
+
+type Kind = EncounterDef['kind'];
+
+function enc(
+  id: EncounterId,
+  dungeon: DungeonId,
+  kind: Kind,
+  depths: readonly [min: number, max?: number],
+  weight: number,
+  creatures: readonly CreatureId[],
+): EncounterDef {
+  const enemies: EncounterDef['enemies'] = [];
+  let rank = 1;
+  for (const c of creatures) {
+    enemies.push({ id: c, rank: Math.min(4, rank) as Rank });
+    rank += 1;
+  }
+  const def: EncounterDef = { id, dungeon, kind, minDepth: depths[0], weight, enemies };
+  if (depths[1] !== undefined) def.maxDepth = depths[1];
+  return def;
+}
+
+const O = 'ossuary' as const;
+const C = 'crimson_cathedral' as const;
+
+export const ENCOUNTERS: readonly EncounterDef[] = [
+  // --- Ossuary: level 1 ----------------------------------------------------------------------------------------
+  enc('oss_two_soldiers', O, 'combat', [1, 1], 10, ['skeleton_soldier', 'skeleton_soldier']),
+  enc('oss_soldier_archer', O, 'combat', [1, 1], 10, ['skeleton_soldier', 'skeleton_archer']),
+  enc('oss_ghoul_rats', O, 'combat', [1, 1], 8, ['ghoul', 'bone_rat_swarm']),
+  enc('oss_rat_tide', O, 'combat', [1, 1], 6, ['bone_rat_swarm', 'bone_rat_swarm', 'bone_rat_swarm']),
+  enc('oss_soldier_acolyte', O, 'combat', [1, 1], 7, ['skeleton_soldier', 'crypt_acolyte']),
+  enc('oss_lone_ghoul', O, 'combat', [1, 1], 4, ['ghoul']),
+  enc('oss_patrol', O, 'combat', [1, 2], 5, ['skeleton_soldier', 'skeleton_soldier', 'skeleton_archer']),
+  // --- Ossuary: level 2 ----------------------------------------------------------------------------------------
+  enc('oss_ghoul_pack', O, 'combat', [2, 2], 8, ['ghoul', 'ghoul', 'bone_rat_swarm']),
+  enc('oss_firing_line', O, 'combat', [2, 2], 8, ['skeleton_soldier', 'skeleton_archer', 'skeleton_archer']),
+  enc('oss_tended_dead', O, 'combat', [2, 2], 8, ['skeleton_soldier', 'ghoul', 'crypt_acolyte']),
+  enc('oss_gravediggers', O, 'combat', [2, 2], 6, ['ghoul', 'crypt_acolyte', 'crypt_acolyte']),
+  // --- Ossuary: level 3 and the endless depths -----------------------------------------------------------------
+  enc('oss_levy', O, 'combat', [3], 8, ['skeleton_soldier', 'skeleton_soldier', 'skeleton_archer', 'crypt_acolyte']),
+  enc('oss_feeding', O, 'combat', [3], 8, ['ghoul', 'ghoul', 'bone_rat_swarm', 'bone_rat_swarm']),
+  enc('oss_deep_choir', O, 'combat', [3], 7, ['skeleton_soldier', 'ghoul', 'skeleton_archer', 'crypt_acolyte']),
+  enc('oss_necropolis', O, 'combat', [3], 6, ['ghoul', 'skeleton_soldier', 'crypt_acolyte', 'crypt_acolyte']),
+  enc('oss_plague_run', O, 'combat', [3], 5, ['bone_rat_swarm', 'bone_rat_swarm', 'ghoul', 'skeleton_archer']),
+  // --- Ossuary: elites -----------------------------------------------------------------------------------------
+  enc('oss_grave_knight', O, 'elite', [1, 1], 10, ['grave_knight']),
+  enc('oss_knight_and_squire', O, 'elite', [2, 2], 6, ['grave_knight', 'skeleton_archer']),
+  enc('oss_knight_retinue', O, 'elite', [2, 2], 10, ['grave_knight', 'skeleton_soldier', 'crypt_acolyte']),
+  enc('oss_knight_vigil', O, 'elite', [3], 10, ['grave_knight', 'skeleton_soldier', 'skeleton_archer', 'crypt_acolyte']),
+  enc('oss_twin_knights', O, 'elite', [3], 6, ['grave_knight', 'grave_knight', 'crypt_acolyte']),
+  // --- Ossuary: bosses -----------------------------------------------------------------------------------------
+  enc('boss_bone_warden', O, 'boss', [1, 1], 1, ['bone_warden']),
+  enc('boss_rat_mother', O, 'boss', [2, 2], 1, ['rat_mother', 'bone_rat_swarm']),
+  enc('boss_choir_of_teeth', O, 'boss', [3, 3], 1, ['choir_of_teeth']),
+
+  // --- Crimson Cathedral: level 1 ------------------------------------------------------------------------------
+  enc('cat_two_cultists', C, 'combat', [1, 1], 10, ['blood_cultist', 'blood_cultist']),
+  enc('cat_cultist_hound', C, 'combat', [1, 1], 9, ['blood_cultist', 'beast_hound']),
+  enc('cat_zealot_priest', C, 'combat', [1, 1], 8, ['flagellant_zealot', 'crimson_priest']),
+  enc('cat_kennel', C, 'combat', [1, 1], 6, ['beast_hound', 'beast_hound']),
+  enc('cat_lone_thrall', C, 'combat', [1, 1], 4, ['vampire_thrall']),
+  enc('cat_cultist_priest', C, 'combat', [1, 1], 6, ['blood_cultist', 'crimson_priest']),
+  enc('cat_congregation', C, 'combat', [2, 2], 8, ['blood_cultist', 'blood_cultist', 'crimson_priest']),
+  // --- Crimson Cathedral: level 2 ------------------------------------------------------------------------------
+  enc('cat_procession', C, 'combat', [2, 2], 8, ['flagellant_zealot', 'flagellant_zealot', 'crimson_priest']),
+  enc('cat_hunt', C, 'combat', [2, 2], 8, ['beast_hound', 'beast_hound', 'blood_cultist']),
+  enc('cat_thrall_and_keepers', C, 'combat', [2, 2], 8, ['vampire_thrall', 'blood_cultist', 'crimson_priest']),
+  enc('cat_two_thralls', C, 'combat', [2, 2], 5, ['vampire_thrall', 'vampire_thrall']),
+  // --- Crimson Cathedral: level 3 and the endless depths -------------------------------------------------------
+  enc('cat_high_mass', C, 'combat', [3], 8, ['flagellant_zealot', 'blood_cultist', 'crimson_priest', 'crimson_priest']),
+  enc('cat_wedding_party', C, 'combat', [3], 8, ['vampire_thrall', 'vampire_thrall', 'crimson_priest']),
+  enc('cat_blood_hunt', C, 'combat', [3], 7, ['beast_hound', 'beast_hound', 'flagellant_zealot', 'crimson_priest']),
+  enc('cat_vigil', C, 'combat', [3], 6, ['vampire_thrall', 'flagellant_zealot', 'blood_cultist', 'crimson_priest']),
+  enc('cat_penitents', C, 'combat', [3], 5, ['flagellant_zealot', 'flagellant_zealot', 'beast_hound', 'blood_cultist']),
+  // --- Crimson Cathedral: elites -------------------------------------------------------------------------------
+  enc('cat_executioner', C, 'elite', [1, 1], 10, ['executioner']),
+  enc('cat_executioner_and_hound', C, 'elite', [2, 2], 6, ['executioner', 'beast_hound']),
+  enc('cat_public_execution', C, 'elite', [2, 2], 10, ['executioner', 'blood_cultist', 'crimson_priest']),
+  enc('cat_tribunal', C, 'elite', [3], 10, ['executioner', 'flagellant_zealot', 'vampire_thrall', 'crimson_priest']),
+  enc('cat_two_headsmen', C, 'elite', [3], 6, ['executioner', 'executioner', 'crimson_priest']),
+  // --- Crimson Cathedral: bosses -------------------------------------------------------------------------------
+  enc('boss_vicar_sanguis', C, 'boss', [1, 1], 1, ['vicar_sanguis']),
+  enc('boss_bleeding_saint', C, 'boss', [2, 2], 1, ['blood_cultist', 'bleeding_saint']),
+  enc('boss_red_bride', C, 'boss', [3, 3], 1, ['red_bride', 'vampire_thrall']),
+
+  // --- Specials (events, chests) -------------------------------------------------------------------------------
+  enc('mimic', O, 'special', [1], 1, ['mimic']),
+  enc('special_mimic', O, 'special', [1], 1, ['mimic']),
+  enc('mimic_cathedral', C, 'special', [1], 1, ['mimic']),
+  enc('ambush_grave_robbers', O, 'special', [1], 1, ['ghoul', 'ghoul']),
+  enc('ambush_cult_cell', C, 'special', [1], 1, ['blood_cultist', 'blood_cultist', 'flagellant_zealot']),
+];
+
+const ENCOUNTER_BY_ID = new Map<string, EncounterDef>(ENCOUNTERS.map((e) => [e.id, e]));
+
+export function getEncounter(id: EncounterId): EncounterDef {
+  const def = ENCOUNTER_BY_ID.get(id);
+  if (!def) throw new Error(`unknown encounter: ${id}`);
+  return def;
+}
+
+export function findEncounter(id: EncounterId): EncounterDef | undefined {
+  return ENCOUNTER_BY_ID.get(id);
+}
+
+/** The boss of a level: index (depth − 1) of DUNGEON_BOSSES, cycling in the endless depths. */
+export function bossOfDepth(dungeon: DungeonId, depth: number): BossId {
+  const bosses = DUNGEON_BOSSES[dungeon];
+  return bosses[(Math.max(1, Math.floor(depth)) - 1) % bosses.length] as BossId;
+}
+
+/** Encounter id of a boss fight: `boss_<bossId>`. */
+export function bossEncounterId(boss: BossId): EncounterId {
+  return `boss_${boss}`;
+}
+
+/**
+ * Candidate encounters for a room. `combat` / `elite`: every table whose depth window holds `depth`. `boss`: the
+ * one boss fight of that level (cycling beyond level 3). `special` is never rolled: events name those by id.
+ */
+export function encountersFor(dungeon: DungeonId, depth: number, kind: 'combat' | 'elite' | 'boss'): EncounterDef[] {
+  const d = Math.max(1, Math.floor(depth));
+  if (kind === 'boss') {
+    const def = ENCOUNTER_BY_ID.get(bossEncounterId(bossOfDepth(dungeon, d)));
+    return def ? [def] : [];
+  }
+  return ENCOUNTERS.filter((e) => e.dungeon === dungeon && e.kind === kind && e.minDepth <= d && (e.maxDepth === undefined || d <= e.maxDepth));
+}
+
+/** A concrete fight from a table entry: every creature at `level` (= dungeon depth, raised by `levelBonus`). */
+export function instantiateEncounter(def: EncounterDef, depth: number, levelBonus = 0): EncounterInstance {
+  const level = Math.max(1, Math.floor(depth) + Math.max(0, Math.floor(levelBonus)));
+  return { encounterId: def.id, enemies: def.enemies.map((e) => ({ id: e.id, rank: e.rank, level })) };
+}

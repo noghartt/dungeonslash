@@ -12,6 +12,7 @@ import { prepareOutDir } from './lib/outdir.mjs';
 import { Canvas, imageStats, scaleNearest } from './lib/image.mjs';
 import { checkDeath, checkEvents, checkState, collectItems, diffLedger, ledger } from './lib/sim-invariants.mjs';
 import { createSimLoader } from './lib/sim-loader.mjs';
+import { ORIGINS, TIERS, archetypeProblems, buildHero } from './lib/sim-archetypes.mjs';
 import { decodePng, encodePng } from './lib/png.mjs';
 import { c, table } from './lib/report.mjs';
 import { startStatic } from './lib/server.mjs';
@@ -168,14 +169,37 @@ await check('sim:balance prints the matrix, bands and writes balance.json', asyn
   const r = await sh(['scripts/sim-balance.mjs', ...MINI, '--fights', '40', '--depths', '1,3', '--tiers', 'starter,l4']);
   must(r.code === 0 && /win HIGH/.test(r.out) && /deaths by cause/.test(r.out), r.out);
   const j = json(`${OUT}/sim/balance.json`);
-  must(j.summary.length === 12 && j.cells.length === 96 && j.summary[0].perOrigin.templar !== undefined, 'balance.json shape');
+  must(j.summary.length === 24 && j.cells.length === 96 && j.summary[0].dungeon === 'ossuary' && j.summary[0].perOrigin.templar !== undefined, 'balance.json shape');
   must(j.summary.some((x) => x.deaths.damage > 0), 'no deaths recorded');
+  // encounter weights are respected (mini: a 80% / b 15% / c 5%), not flattened to one fight per distinct encounter
+  const cell = j.cells.find((x) => x.tier === 'starter' && x.origin === 'templar' && x.dungeon === 'ossuary' && x.depth === 1 && x.kind === 'combat');
+  const tot = Object.values(cell.encounters).reduce((a, b) => a + b, 0);
+  const share = (k) => (cell.encounters[`ossuary_combat_${k}`] ?? 0) / tot;
+  must(share('a') > 0.6 && share('a') < 0.95 && share('c') < 0.15 && share('b') > 0.03, `encounter shares not weighted: ${JSON.stringify(cell.encounters)}`);
+});
+await check('sim:balance refuses archetypes that carry their level-1 health into a higher tier', async () => {
+  const r = await sh(['scripts/sim-balance.mjs', ...MINI, '--fights', '3', '--depths', '1', '--tiers', 'l4'], { env: { MINI_BUG: 'hurt_archetype' } });
+  must(r.code === 0, `restoreHero should heal the archetype, got ${r.code}:\n${r.out}`);
+});
+await check('sim:balance archetypes are at full health for every real tier and origin', async () => {
+  const loader = await createSimLoader({ root: process.cwd() });
+  try {
+    const api = { rngMod: await loader.load('src/core/rng'), stats: await loader.load('src/sim/stats/index'), items: await loader.load('src/sim/items/index'), body: await loader.load('src/sim/body/index'), inventory: await loader.load('src/sim/inventory/index') };
+    api.balance = loader.exists('src/sim/combat/balance') ? await loader.load('src/sim/combat/balance') : null;
+    for (const tier of Object.keys(TIERS)) for (const origin of ORIGINS) {
+      const hero = buildHero(api, origin, tier, 1);
+      const bad = archetypeProblems(api, hero);
+      must(bad.length === 0, `${tier}/${origin}: ${bad.join(', ')}`);
+    }
+  } catch (e) {
+    if (!/not implemented/.test(e.message)) throw e; // sim areas still stubbed: nothing to check yet
+  } finally { await loader.close(); }
 });
 await check('sim:balance reads target bands from a ```balance-targets block and --strict fails on out-of-band cells', async () => {
   const f = `${OUT}/targets.md`;
-  writeFileSync(f, 'text\n```balance-targets\n[{"tier":"starter","depth":1,"kind":"boss","win":[0.3,0.4],"turns":[1,2],"note":"custom"}]\n```\n');
+  writeFileSync(f, 'text\n```balance-targets\n[{"tier":"starter","dungeon":"ossuary","depth":1,"kind":"boss","win":[0.3,0.4],"turns":[1,2],"note":"custom"}]\n```\n');
   const r = await sh(['scripts/sim-balance.mjs', ...MINI, '--fights', '40', '--depths', '1', '--tiers', 'starter', '--targets', f, '--strict']);
-  must(r.code === 1 && /starter d1 boss: win HIGH, turns HIGH/.test(r.out) && /custom/.test(r.out) && !/starter d1 combat:/.test(r.out), r.out);
+  must(r.code === 1 && /starter ossuary d1 boss: win HIGH, turns HIGH/.test(r.out) && /custom/.test(r.out) && !/starter ossuary d1 combat:/.test(r.out) && !/crimson_cathedral d1 boss:/.test(r.out), r.out);
 });
 for (const [bug, needle] of [['stalemate', 'stalemate'], ['nan_hp', 'NaN']]) {
   await check(`sim:balance catches ${bug}`, async () => {

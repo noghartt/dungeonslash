@@ -108,8 +108,12 @@ export function phaseOfState(state: GameState): FlowPhase {
   }
 }
 
-/** May a side screen be opened while the flow is in `phase`? (GDD §10, §11.) */
-export function canOpenSide(screen: SideScreen, phase: FlowPhase): boolean {
+/**
+ * May a side screen be opened while the flow is in `phase`? (GDD §10, §11.) `state` narrows it where the phase
+ * alone is not enough: the shop opens in the village, and in a dungeon only inside a MERCHANT room (the peddler).
+ * Without `state` (skeleton mode, where no real room exists) every room counts as a possible merchant.
+ */
+export function canOpenSide(screen: SideScreen, phase: FlowPhase, state?: GameState): boolean {
   switch (screen) {
     case 'settings':
       return true;
@@ -120,8 +124,9 @@ export function canOpenSide(screen: SideScreen, phase: FlowPhase): boolean {
     case 'stash':
       return phase === 'village' || phase === 'gate';
     case 'shop':
-      // village buildings, and the peddler of a merchant room
-      return phase === 'village' || phase === 'room';
+      if (phase === 'village') return true;
+      if (phase !== 'room') return false;
+      return state ? state.run?.room?.type === 'merchant' : true;
   }
 }
 
@@ -133,7 +138,7 @@ export function canOpenSide(screen: SideScreen, phase: FlowPhase): boolean {
 export function screenAllowed(screen: ScreenId, state: GameState, phase: FlowPhase, simReady: boolean): boolean {
   if (screen === 'title' || screen === 'settings') return true;
   if (!state.hero) return false;
-  if (isSideScreen(screen)) return canOpenSide(screen, phase);
+  if (isSideScreen(screen)) return canOpenSide(screen, phase, simReady ? state : undefined);
   if (!simReady) return true;
   const resume = phaseOfState(state);
   switch (screen) {

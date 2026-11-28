@@ -1,0 +1,346 @@
+// RigActor: the reusable ActorSprite implementation on top of the toolkit's paper-doll rig (src/render/pixel/rig.ts).
+// A creature supplies a RigDef, one clip per animation it implements, how sim part ids map to bones, attach points
+// and its emissive colours; RigActor does timing, events, fallbacks, caching, flipping, severing, gibs and masks.
+//
+//   export const actors = { ghoul: (opts) => new RigActor(GHOUL_DEF, opts) };
+
+import { PixelBuffer } from '../pixel/buffer';
+import type { Light } from '../pixel/light';
+import { renderRig, solve, subtree, type BoneXf, type Pose, type RigDef } from '../pixel/rig';
+import type { CreatureId, CreaturePartId, StatusId } from '../../data/ids';
+import {
+  ACTOR_ANIMS,
+  ANIM_FALLBACK,
+  type ActorAnim,
+  type ActorCondition,
+  type ActorEvent,
+  type ActorFrame,
+  type ActorOptions,
+  type ActorSprite,
+  type AnimTiming,
+  type AttachPoint,
+  type BloodKind,
+  type DrawOptions,
+  type GibSprite,
+  type PartVisual,
+  type PlayOptions,
+} from './types';
+
+/** One animation of a rig actor. */
+export interface RigClip {
+  /** pose at clip time t (ms since play); use sampleClip(clip, t) or a procedural function of t */
+  pose: (tMs: number, actor: RigActorState) => Pose;
+  timing: AnimTiming;
+  /** dithered hit-flash amount at t (0..1) */
+  flash?: (tMs: number) => number;
+  /** draw extras into the (unflipped) frame after the rig: smears, muzzle smoke. origin = anchor in buf */
+  overlay?: (buf: PixelBuffer, tMs: number, origin: readonly [number, number], actor: RigActorState) => void;
+}
+
+/** Where an attach point sits: on a bone, `along` px from its joint (negative = back from its end; absent = the end), `side` px across (+ = the bone's forward side). */
+export interface BoneAnchor {
+  bone: string;
+  along?: number;
+  side?: number;
+}
+
+/** What RigActor passes to parts through RigContext.state (and to clips). */
+export interface RigActorState {
+  parts: Readonly<Partial<Record<CreaturePartId, PartVisual>>>;
+  statuses: readonly StatusId[];
+  condition: Readonly<ActorCondition>;
+  seed: number;
+  variant?: string;
+  elite: boolean;
+  phase: number;
+  /** current clip time in ms (for procedural details) */
+  t: number;
+}
+
+export interface RigActorDef {
+  id: CreatureId | 'hero';
+  rig: RigDef;
+  /** frame buffer size and the anchor (feet) inside it, unflipped */
+  size: { w: number; h: number; origin: readonly [number, number] };
+  height: number;
+  ranks: 1 | 2;
+  /** authored facing of the art (rigs are drawn facing right); enemies set 'left' */
+  facing: 'left' | 'right';
+  clips: Partial<Record<ActorAnim, RigClip>>;
+  /** sim part id -> the bone whose subtree is that part (severing hides it; detach renders it) */
+  partBones: Partial<Record<CreaturePartId, string>>;
+  attach: Partial<Record<AttachPoint, BoneAnchor>>;
+  emissive: readonly number[];
+  blood: BloodKind;
+  /** lights carried (lantern, eyes), given attach() for placement */
+  lights?: (attach: (p: AttachPoint) => readonly [number, number] | undefined, actor: RigActorState) => Light[];
+  placeholder?: boolean;
+}
+
+const FRAME_SLICE = 1000 / 24;
+
+export class RigActor implements ActorSprite {
+  readonly id: CreatureId | 'hero';
+  readonly size: { w: number; h: number };
+  readonly height: number;
+  readonly ranks: 1 | 2;
+  readonly facing: 'left' | 'right';
+  readonly placeholder?: boolean;
+  readonly anims: readonly ActorAnim[];
+
+  private def: RigActorDef;
+  private current: ActorAnim = 'idle';
+  private resolved: ActorAnim = 'idle';
+  private t = 0;
+  private speed = 1;
+  private loopOverride: boolean | undefined;
+  private once: ((e: ActorEvent) => void) | undefined;
+  private listeners = new Set<(e: ActorEvent) => void>();
+  private st: RigActorState;
+  private severed = new Set<string>();
+  private version = 0;
+  private cache: { key: string; frame: ActorFrame } | undefined;
+  private playToken = 0;
+
+  constructor(def: RigActorDef, opts: ActorOptions = {}) {
+    this.def = def;
+    this.id = def.id;
+    this.size = { w: def.size.w, h: def.size.h };
+    this.height = def.height;
+    this.ranks = def.ranks;
+    this.facing = opts.facing ?? def.facing;
+    this.placeholder = def.placeholder;
+    this.anims = ACTOR_ANIMS.filter((a) => def.clips[a]);
+    if (!def.clips.idle) throw new Error(`actor ${def.id}: an idle clip is required`);
+    this.st = { parts: {}, statuses: [], condition: {}, seed: opts.seed ?? 0, variant: opts.variant, elite: !!opts.elite, phase: opts.phase ?? 0, t: 0 };
+    this.play('idle');
+  }
+
+  get anim(): ActorAnim {
+    return this.current;
+  }
+
+  get time(): number {
+    return this.t;
+  }
+
+  /** the anim actually played after fallbacks */
+  get playing(): ActorAnim {
+    return this.resolved;
+  }
+
+  private resolve(anim: ActorAnim): ActorAnim {
+    if (this.def.clips[anim]) return anim;
+    for (const a of ANIM_FALLBACK[anim]) if (this.def.clips[a]) return a;
+    return 'idle';
+  }
+
+  private clip(): RigClip {
+    return this.def.clips[this.resolved]!;
+  }
+
+  timing(anim: ActorAnim): AnimTiming {
+    return this.def.clips[this.resolve(anim)]!.timing;
+  }
+
+  play(anim: ActorAnim, opts: PlayOptions = {}): void {
+    this.playToken++;
+    this.current = anim;
+    this.resolved = this.resolve(anim);
+    this.t = 0;
+    this.speed = opts.speed ?? 1;
+    this.loopOverride = opts.loop;
+    this.once = opts.onEvent;
+    this.st = { ...this.st, variant: opts.variant ?? this.st.variant };
+  }
+
+  onEvent(fn: (e: ActorEvent) => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  private emit(type: ActorEvent['type']): void {
+    const e: ActorEvent = { type, anim: this.current, t: this.t };
+    this.once?.(e);
+    for (const fn of this.listeners) fn(e);
+  }
+
+  update(dtMs: number): void {
+    if (dtMs <= 0) return;
+    const tm = this.clip().timing;
+    const loop = this.loopOverride ?? tm.loop;
+    const before = this.t;
+    const after = before + dtMs * this.speed;
+    if (loop) {
+      // events of a looping clip fire every cycle
+      const cycles = Math.floor(after / tm.duration) - Math.floor(before / tm.duration);
+      for (let c = 0; c <= cycles; c++) {
+        const base = (Math.floor(before / tm.duration) + c) * tm.duration;
+        for (const type of ['release', 'impact'] as const) {
+          const at = tm[type];
+          if (at === undefined) continue;
+          const tt = base + at * tm.duration;
+          if (tt > before && tt <= after) this.emit(type);
+        }
+      }
+      this.t = after;
+      return;
+    }
+    const end = tm.duration;
+    for (const type of ['release', 'impact'] as const) {
+      const at = tm[type];
+      if (at === undefined) continue;
+      const tt = at * end;
+      if (tt > before && tt <= Math.min(after, end)) this.emit(type);
+    }
+    if (after >= end) {
+      this.t = end;
+      const token = this.playToken;
+      const wasDeath = this.current === 'death';
+      this.emit('done');
+      // unless a listener already chained another anim: one-shots return to idle, death rests on its dead pose
+      if (token === this.playToken) this.play(wasDeath ? 'dead' : 'idle');
+      return;
+    }
+    this.t = after;
+  }
+
+  private pose(): Pose {
+    return this.clip().pose(this.t, { ...this.st, t: this.t });
+  }
+
+  private flipFor(opts?: { flip?: boolean }): boolean {
+    return opts?.flip ?? this.facing === 'left';
+  }
+
+  frame(opts?: { flip?: boolean }): ActorFrame {
+    const flip = this.flipFor(opts);
+    const step = Math.floor(this.t / FRAME_SLICE);
+    const key = `${this.resolved}|${step}|${this.version}|${flip}`;
+    if (this.cache?.key === key) return this.cache.frame;
+    const { w, h, origin } = this.def.size;
+    const clip = this.clip();
+    const state = { ...this.st, t: this.t };
+    const buf = renderRig(this.def.rig, clip.pose(this.t, state), {
+      w,
+      h,
+      origin,
+      t: this.t,
+      severed: this.severed,
+      state: state as unknown as Record<string, unknown>,
+      flash: clip.flash?.(this.t),
+    });
+    if (clip.overlay) {
+      // overlays are authored unflipped: draw into an unflipped copy, then mirror
+      const raw = flip ? new PixelBuffer(w, h).blit(buf, 0, 0, { flipX: true }) : buf;
+      clip.overlay(raw, this.t, origin, state);
+      if (flip) buf.clear().blit(raw, 0, 0, { flipX: true });
+    }
+    const out = flip ? new PixelBuffer(w, h).blit(buf, 0, 0, { flipX: true }) : buf;
+    const frame: ActorFrame = { buf: out, anchor: flip ? [w - 1 - origin[0], origin[1]] : origin, emissive: this.def.emissive };
+    this.cache = { key, frame };
+    return frame;
+  }
+
+  draw(target: PixelBuffer, x: number, y: number, opts: DrawOptions = {}): void {
+    const f = this.frame({ flip: opts.flip });
+    const ox = Math.round(x - f.anchor[0]);
+    const oy = Math.round(y - f.anchor[1]);
+    const glow = new Set(f.emissive);
+    const { buf } = f;
+    for (let j = 0; j < buf.h; j++) {
+      const ty = oy + j;
+      if (ty < 0 || ty >= target.h) continue;
+      for (let i = 0; i < buf.w; i++) {
+        const tx = ox + i;
+        if (tx < 0 || tx >= target.w) continue;
+        const c = buf.data[j * buf.w + i]!;
+        if (c >>> 24 === 0) continue;
+        const k = ty * target.w + tx;
+        target.data[k] = c;
+        if (opts.emissive) opts.emissive[k] = glow.has(c) ? 1 : 0;
+        if (opts.occlusion) opts.occlusion[k] = 1;
+      }
+    }
+  }
+
+  private xf(): Record<string, BoneXf> {
+    return solve(this.def.rig.skeleton, this.pose(), 0, 0);
+  }
+
+  attach(point: AttachPoint, opts?: { flip?: boolean }): readonly [number, number] | undefined {
+    if (point === 'anchor') return [0, 0];
+    const partBone = this.def.partBones[point as CreaturePartId];
+    const a = this.def.attach[point] ?? (partBone ? { bone: partBone } : undefined);
+    if (!a) return undefined;
+    if (this.hidden().has(a.bone)) return undefined;
+    const b = this.xf()[a.bone];
+    if (!b) return undefined;
+    // along: px from the joint; negative: px back from the end; absent: the middle of a part bone / the bone's end
+    const dist = a.along === undefined ? (this.def.attach[point] ? b.len : b.len / 2) : a.along < 0 ? b.len + a.along : a.along;
+    const ux = (b.x1 - b.x0) / (b.len || 1);
+    const uy = (b.y1 - b.y0) / (b.len || 1);
+    const side = a.side ?? 0;
+    const x = b.x0 + ux * dist + uy * side;
+    const y = b.y0 + uy * dist - ux * side;
+    return this.flipFor(opts) ? [-x, y] : [x, y];
+  }
+
+  lights(x: number, y: number, opts?: { flip?: boolean }): Light[] {
+    if (!this.def.lights) return [];
+    return this.def.lights((p) => {
+      const at = this.attach(p, opts);
+      return at ? [x + at[0], y + at[1]] : undefined;
+    }, { ...this.st, t: this.t });
+  }
+
+  private hidden(): Set<string> {
+    const out = new Set<string>();
+    for (const s of this.severed) for (const n of subtree(this.def.rig.skeleton, s)) out.add(n);
+    return out;
+  }
+
+  setParts(parts: Partial<Record<CreaturePartId, PartVisual>>): void {
+    const next = { ...this.st.parts, ...parts };
+    this.st = { ...this.st, parts: next };
+    this.severed = new Set();
+    for (const [part, v] of Object.entries(next) as [CreaturePartId, PartVisual][]) {
+      const bone = this.def.partBones[part];
+      if (bone && v === 'severed') this.severed.add(bone);
+    }
+    this.version++;
+  }
+
+  detach(part: CreaturePartId): GibSprite | undefined {
+    const bone = this.def.partBones[part];
+    if (!bone || this.hidden().has(bone)) return undefined;
+    const pose = this.pose();
+    const xf = solve(this.def.rig.skeleton, pose, 0, 0);
+    const j = xf[bone]!;
+    const S = 2 * Math.max(this.def.size.w, this.def.size.h);
+    const origin: [number, number] = [S / 2 - j.x0, S / 2 - j.y0];
+    const flip = this.flipFor();
+    const raw = renderRig(this.def.rig, pose, { w: S, h: S, origin, t: this.t, only: subtree(this.def.rig.skeleton, bone), state: { ...this.st, t: this.t } as unknown as Record<string, unknown>, flipX: flip });
+    const bounds = raw.bounds();
+    this.setParts({ [part]: 'severed' } as Partial<Record<CreaturePartId, PartVisual>>);
+    const px = flip ? S - 1 - S / 2 : S / 2;
+    if (!bounds) return { buf: new PixelBuffer(1, 1), pivot: [0, 0], from: [flip ? -j.x0 : j.x0, j.y0], blood: this.def.blood, part };
+    return {
+      buf: raw.crop(bounds.x, bounds.y, bounds.w, bounds.h),
+      pivot: [px - bounds.x, S / 2 - bounds.y],
+      from: [flip ? -j.x0 : j.x0, j.y0],
+      blood: this.def.blood,
+      part,
+    };
+  }
+
+  setStatuses(statuses: readonly StatusId[]): void {
+    this.st = { ...this.st, statuses: [...statuses] };
+    this.version++;
+  }
+
+  setCondition(condition: ActorCondition): void {
+    this.st = { ...this.st, condition: { ...this.st.condition, ...condition } };
+    this.version++;
+  }
+}
