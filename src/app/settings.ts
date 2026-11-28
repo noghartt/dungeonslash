@@ -1,0 +1,87 @@
+/**
+ * Player settings (GDD §11): volumes, gore level, screen shake, default combat speed. Kept in their own
+ * storage key, independent of the save, so a new game or `?fresh=1` does not reset them.
+ *
+ * Read `settings.value` (a signal); change with `updateSettings(patch)`, which sanitises, persists and pushes
+ * the volumes to the audio port. Renderers read `settings.value.gore` / `.screenShake` each time they spawn FX.
+ */
+import { signal } from '@preact/signals';
+import { clamp01 } from '../core/math';
+import { createSaveManager } from '../core/save';
+import type { KeyValueStorage, SaveManager } from '../core/save';
+import { COMBAT_SPEEDS, GORE_LEVELS } from '../data/ids';
+import type { CombatSpeed, GoreLevel } from '../data/ids';
+import { SETTINGS_VERSION, defaultSettings } from '../sim/defaults';
+import type { Settings } from '../sim/types';
+import { audio } from './audio-port';
+
+export const SETTINGS_KEY = 'ds.settings';
+
+export const settings = signal<Settings>(defaultSettings());
+
+const num = (value: unknown, fallback: number): number => (typeof value === 'number' && Number.isFinite(value) ? clamp01(value) : fallback);
+
+/** Any input → valid settings; unknown or broken fields fall back to the defaults. */
+export function sanitizeSettings(raw: unknown): Settings {
+  const d = defaultSettings();
+  if (typeof raw !== 'object' || raw === null) return d;
+  const r = raw as { volume?: Record<string, unknown>; gore?: unknown; screenShake?: unknown; combatSpeed?: unknown };
+  const volume = typeof r.volume === 'object' && r.volume !== null ? r.volume : {};
+  return {
+    version: SETTINGS_VERSION,
+    volume: {
+      master: num(volume['master'], d.volume.master),
+      music: num(volume['music'], d.volume.music),
+      sfx: num(volume['sfx'], d.volume.sfx),
+    },
+    gore: (GORE_LEVELS as readonly unknown[]).includes(r.gore) ? (r.gore as GoreLevel) : d.gore,
+    screenShake: num(r.screenShake, d.screenShake),
+    combatSpeed: (COMBAT_SPEEDS as readonly unknown[]).includes(r.combatSpeed) ? (r.combatSpeed as CombatSpeed) : d.combatSpeed,
+  };
+}
+
+let manager: SaveManager<Settings> | null = null;
+
+function saver(storage?: KeyValueStorage): SaveManager<Settings> {
+  if (!manager || storage) {
+    manager = createSaveManager<Settings>({
+      key: SETTINGS_KEY,
+      version: SETTINGS_VERSION,
+      ...(storage ? { storage } : {}),
+    });
+  }
+  return manager;
+}
+
+/** Push the settings that have an effect outside the UI (audio volumes). */
+export function applySettings(s: Settings = settings.value): void {
+  audio.setVolume('master', s.volume.master);
+  audio.setVolume('music', s.volume.music);
+  audio.setVolume('sfx', s.volume.sfx);
+}
+
+/** Load from storage (defaults when absent or unreadable) and apply. Pass a storage in tests. */
+export function loadSettings(storage?: KeyValueStorage): Settings {
+  const loaded = saver(storage).load();
+  settings.value = sanitizeSettings(loaded.ok ? loaded.data : null);
+  applySettings();
+  return settings.value;
+}
+
+export type SettingsPatch = Partial<Omit<Settings, 'volume' | 'version'>> & { volume?: Partial<Settings['volume']> };
+
+/** Merge a patch, sanitise, persist, apply. */
+export function updateSettings(patch: SettingsPatch): Settings {
+  const current = settings.value;
+  settings.value = sanitizeSettings({ ...current, ...patch, volume: { ...current.volume, ...patch.volume } });
+  saver().save(settings.value);
+  applySettings();
+  return settings.value;
+}
+
+export function resetSettings(): Settings {
+  settings.value = defaultSettings();
+  saver().save(settings.value);
+  applySettings();
+  return settings.value;
+}

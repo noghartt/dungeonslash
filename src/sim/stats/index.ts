@@ -2,6 +2,9 @@
  * sim/stats — attributes, derived stats, leveling, passive tree (GDD §3, §8). Owner: sim-character.
  * Formulas and tables: docs/systems/character.md.
  *
+ * `refundNode` is a pure tree rule: it does not know about items. The `lethe_water` cost is applied by
+ * `useItem(state, itemId, { nodeId })` in sim/run, which calls it (contract-2); the UI never calls it directly.
+ *
  * Content: src/data/origins (getOrigin), src/data/tree (getTreeNode).
  * Queries are pure; actions mutate their first argument and return a Result (see src/sim/types.ts, rule 4).
  */
