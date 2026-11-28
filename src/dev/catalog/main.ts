@@ -159,8 +159,10 @@ function renderNav(): void {
   );
 }
 
-function card(item: CatalogItem): HTMLElement {
-  const { canvas, live: l } = assetCanvas(item, scaleOf(item.entry));
+/** `thumb` cards fit a 160 px box (the overview strips); others use the zoom. */
+function card(item: CatalogItem, thumb = false): HTMLElement {
+  const scale = thumb ? Math.min(scaleOf(item.entry), 160 / Math.max(item.entry.w, item.entry.h)) : scaleOf(item.entry);
+  const { canvas, live: l } = assetCanvas(item, scale);
   const el = h('button', { type: 'button', class: 'card', 'data-key': item.key }) as HTMLButtonElement & { live?: Live };
   el.live = l;
   live.add(l);
@@ -189,7 +191,7 @@ function overview(): HTMLElement[] {
     ].map(([n, label]) => h('div', { class: 'stat' }, h('b', {}, n!), h('span', { class: 'muted' }, label!))),
   );
   const areaRows = catalog.areas.map((a) => {
-    const thumbs = h('div', { class: 'strip' }, ...a.keys.slice(0, 8).map((key) => card(catalog.items.get(key)!)));
+    const thumbs = h('div', { class: 'strip' }, ...a.keys.slice(0, 12).map((key) => card(catalog.items.get(key)!, true)));
     const row = h(
       'section',
       { class: `area${a.keys.length === 0 ? ' empty' : ''}` },
