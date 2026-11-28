@@ -1938,7 +1938,26 @@ export interface RoomChoice {
   enabled: boolean;
   /** Why it is disabled. */
   disabledReason?: FailReason;
+  /**
+   * contract-10 (#907): the missing requirement in the player's words ("Needs the dying hunter's tin",
+   * "Needs 40 coins", "Only in the dark"). Set by the sim whenever `enabled` is false; the UI prints it as is and
+   * never falls back to a generic "Not here".
+   */
+  disabledText?: string;
+  /**
+   * contract-10 (ruling R8 of #907), RISK IS TELEGRAPHED: what picking this choice CAN cost, derived by
+   * `roomPrompt` from every outcome the choice can reach (success, failure and chained events), so the player
+   * knows before clicking. Kinds: `fight` (a `combat` effect), `wound` (damage, a wound, bleed / blight),
+   * `stress` (positive stress), `loss` (items or gold taken beyond the stated price), `curse` (a negative trauma
+   * or a negative buff). Omitted or empty = no such outcome. `risksOnFailureOnly` says the listed risks only
+   * come from failing the check ("On failure: a fight") rather than from any outcome.
+   */
+  risks?: ChoiceRisk[];
+  risksOnFailureOnly?: boolean;
 }
+
+/** contract-10: see `RoomChoice.risks`. */
+export type ChoiceRisk = 'fight' | 'wound' | 'stress' | 'loss' | 'curse';
 
 /** What the room panel shows: text and the choices available now. Null prompt = nothing to decide. */
 export interface RoomPrompt {
@@ -2258,6 +2277,14 @@ export interface VillageState {
    *    proceeds of sales in village shops); only the rest reaches `gold`;
    *  - village shop buy prices are DEBT_PRICE_PCT % higher (`buyPrice`; the peddler is not affected).
    * Only sim/run (`die`) raises it and only sim/village lowers it.
+   *
+   * contract-10 (ruling R7 of #907) SOFTENS the three amounts above; where they differ, this paragraph rules:
+   *  - on death the Gravedigger takes at most DEATH_FEE_BANK_SHARE_PCT % of the banked gold toward his fee
+   *    (`paid = min(fee, floor(gold × share / 100))`); the rest of the fee becomes debt;
+   *  - the debt never exceeds DEBT_CAP: what would go beyond it is written off (not owed, not recorded);
+   *  - a gain of banked gold pays the debt with DEBT_REPAY_SHARE_PCT % of it (`toDebt = min(debt,
+   *    ceil(gain × share / 100))`), the other part reaches `gold` — income is shared, not confiscated.
+   * `RunSummary.deathFee` is the fee actually charged (`feePaid + debtAdded`, i.e. after the write-off).
    */
   debt?: number;
 }

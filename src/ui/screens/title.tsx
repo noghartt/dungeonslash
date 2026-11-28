@@ -98,7 +98,7 @@ export function TitleScreen(_props: ScreenProps) {
         open={creating}
         title="Who goes down?"
         testid="newgame"
-        width={280}
+        width={290}
         onClose={() => setCreating(false)}
         footer={
           <>
