@@ -230,6 +230,7 @@ export class OssuaryActor implements ActorSprite {
       variant: this.variant,
       hp: this.hp,
       facing: flip ? 'left' : 'right',
+      gore: this.condition.gore ?? 'full',
     };
   }
 
@@ -238,7 +239,7 @@ export class OssuaryActor implements ActorSprite {
   }
 
   private look(): LookState {
-    return { parts: this.partState, statuses: this.statuses, bloodied: this.condition.bloodied ?? 0, elite: this.elite, clock: this.clock, seed: this.seed };
+    return { parts: this.partState, statuses: this.statuses, bloodied: this.condition.bloodied ?? 0, elite: this.elite, clock: this.clock, seed: this.seed, gore: this.condition.gore ?? 'full' };
   }
 
   frame(opts?: { flip?: boolean }): ActorFrame {
@@ -349,6 +350,12 @@ export class OssuaryActor implements ActorSprite {
     if (next === this.phase) return;
     this.phase = next;
     this.version++;
+  }
+
+  /** boss form by the sim's key (`phaseChange.form`: 'unbound', 'ravenous', 'chorus', 'crescendo'; '' = the first) */
+  setForm(form: string): void {
+    const i = (this.model.forms ?? ['']).indexOf(form);
+    if (i >= 0) this.setPhase(i);
   }
 
   /** 0..1 share of HP left: swarms thin out, bosses show their damage */

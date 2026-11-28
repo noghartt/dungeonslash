@@ -18,6 +18,7 @@ export interface LookState {
   elite: boolean;
   clock: number;
   seed: number;
+  gore: 'off' | 'reduced' | 'full';
 }
 
 const BL = PAL.blood;
@@ -72,7 +73,8 @@ export function applyLook(buf: PixelBuffer, m: CreatureModel, s: FrameState, loo
           // clustered, not salt-and-pepper: a smooth field picks the wet patches, a hash breaks their edges
           const field = valueNoise2((flip ? w - x : x) / 2.5, y / 2.5, look.seed * 7 + pi * 13 + 1);
           const n = hash3(flip ? w - x : x, y, look.seed + pi) % 100;
-          if (field * 100 + n * 0.25 < share + 28) data[i] = tones[n % 3 === 0 ? 2 : n % 3 === 1 ? 1 : 0]!;
+          // gore off: the damage still shows (it is game information), as bruised, cracked dark instead of wet
+          if (field * 100 + n * 0.25 < share + 28) data[i] = look.gore === 'off' ? shiftColor(c, -2) : tones[n % 3 === 0 ? 2 : n % 3 === 1 ? 1 : 0]!;
           else if (mangled && bayer4(x, y) < 0.5) data[i] = shiftColor(c, -1);
         }
       }
@@ -80,7 +82,8 @@ export function applyLook(buf: PixelBuffer, m: CreatureModel, s: FrameState, loo
   }
 
   // ---- bloodied: spatter climbing the body as the fight goes on
-  if (look.bloodied > 0.02) {
+  const soak = look.gore === 'off' ? 0 : look.gore === 'reduced' ? look.bloodied * 0.5 : look.bloodied;
+  if (soak > 0.02) {
     const b = buf.bounds();
     if (b) {
       for (let y = b.y; y < b.y + b.h; y++) {
@@ -91,7 +94,7 @@ export function applyLook(buf: PixelBuffer, m: CreatureModel, s: FrameState, loo
           if (keep(c)) continue;
           const sx = flip ? w - x : x;
           const field = valueNoise2(sx / 3, y / 3, look.seed * 5 + 3);
-          if (field > 1 - look.bloodied * (0.25 + low * 0.3)) data[i] = tones[1 + (hash3(sx, y, 5) % 3)]!;
+          if (field > 1 - soak * (0.25 + low * 0.3)) data[i] = tones[1 + (hash3(sx, y, 5) % 3)]!;
         }
       }
     }

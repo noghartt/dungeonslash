@@ -610,7 +610,8 @@ export const boneWarden: CreatureModel = {
     if (s.anim === 'dead') return [];
     const [x, y] = pt(xf.torso!, 8, -24);
     const hot = s.form === 'unbound';
-    return [{ x, y, radius: hot ? 110 : 80, color: LIGHT.ghost, intensity: hot ? 0.9 : 0.6, flicker: 0.12, seed: 17 }];
+    // kept low: a strong ghost light would repaint the bone around it teal (the light model's tint hop)
+    return [{ x, y, radius: hot ? 84 : 60, color: LIGHT.ghost, intensity: hot ? 0.42 : 0.3, flicker: 0.12, seed: 17 }];
   },
   gibPose: key(WARDEN, { abs: true, limbs: { foreF: 0.15, weaponF: 0.3, foreB: 0.2, footF: FWD, footB: FWD } }),
   sheetStep: 190,

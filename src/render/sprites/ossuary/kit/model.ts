@@ -27,6 +27,8 @@ export interface FrameState {
   facing: 'left' | 'right';
   /** 0..1 dithered hit flash on top of the animation's own */
   flash?: number;
+  /** the player's gore setting: 'off' dresses stumps dry, 'reduced' stops their drips (default 'full') */
+  gore?: 'off' | 'reduced' | 'full';
 }
 
 export interface AnimContext extends FrameState {
@@ -146,7 +148,7 @@ export function renderFrame(m: CreatureModel, s: FrameState): PixelBuffer {
   const { pose, ctx, severed, anim, t } = poseOf(m, s);
   const flipX = s.facing === 'left';
   for (const h of anim.hide?.(t, ctx) ?? []) severed.add(h);
-  const state = { ...(m.state?.(ctx) ?? {}), ...(anim.state?.(t, ctx) ?? {}), lost: s.lost, form: s.form, variant: s.variant, hp: s.hp, anim: s.anim, animT: t, hidden: severed };
+  const state = { ...(m.state?.(ctx) ?? {}), ...(anim.state?.(t, ctx) ?? {}), lost: s.lost, form: s.form, variant: s.variant, hp: s.hp, anim: s.anim, animT: t, hidden: severed, gore: s.gore ?? 'full' };
   const g = new PixelBuffer(m.w, m.h);
   drawRig(g, m.rig, pose, {
     w: m.w,

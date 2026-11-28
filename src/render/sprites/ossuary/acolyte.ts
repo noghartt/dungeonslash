@@ -20,8 +20,9 @@ import type { CreatureModel } from './kit/model';
 
 const SKEL = humanoidSkeleton({ ...HERO_PROPORTIONS, weaponLen: 8, weaponAngle: FWD });
 
-const ROBE: Material = { ramp: 'stone', base: 5, shadow: 2, light: 1, soft: true };
-const SLEEVE: Material = { ramp: 'stone', base: 5, shadow: 2, light: 1 };
+// violet-black wool: it stays cloth under firelight (grey `stone` cloth would take the limestone hop of lit masonry)
+const ROBE: Material = { ramp: 'violet', base: 1, shadow: 1, light: 1, soft: true };
+const SLEEVE: Material = { ramp: 'violet', base: 1, shadow: 1, light: 1 };
 const SKIN: Material = { ramp: 'flesh', base: 3, shadow: 1, light: 1 };
 
 // Deep cowl facing right: the face is a hole with a chin in it. Pivot = the neck joint.
@@ -42,7 +43,7 @@ const HOOD = parseSprite(
   ..ddhhHHHHhhhk.....
   ...ddhhhhhhhd......
   `,
-  { H: S[5]!, h: S[4]!, L: S[6]!, d: S[3]!, k: S[2]!, x: INK, e: B[6]!, f: F[3]!, F: F[4]!, m: F[1]! },
+  { H: V[1]!, h: V[1]!, L: V[2]!, d: V[0]!, k: V[0]!, x: INK, e: B[6]!, f: F[3]!, F: F[4]!, m: F[1]! },
 );
 const HOOD_PIVOT: [number, number] = [8, 13];
 
@@ -79,10 +80,10 @@ function skirt(g: PixelBuffer, ctx: RigContext): void {
     // a hem dragged through grave dirt: ragged, and darker toward the floor
     if (y > maxY - 3 && hash3(x - ox, 2, 31) % 3 === 0) return 0;
     const fold = (((x - ox) * lit + 49 + Math.floor((y - minY) / 9)) % 7 + 7) % 7;
-    if (fold === 0 && v > 0.1) return S[2]!;
-    if (fold === 1 && v > 0.15) return S[3]!;
-    if (fold === 4 && v > 0.25 && v < 0.9) return S[6]!;
-    if (v > 0.86) return hash3(x, y, 3) % 2 ? R[1]! : S[3]!;
+    if (fold === 0 && v > 0.1) return V[0]!;
+    if (fold === 1 && v > 0.15) return V[1]!;
+    if (fold === 4 && v > 0.25 && v < 0.9) return V[2]!;
+    if (v > 0.86) return hash3(x, y, 3) % 2 ? R[1]! : V[0]!;
     return tone(ROBE, 0.25 - v * 0.8, x, y);
   });
   // the stole: a crimson band down the front, bone stitches
@@ -108,7 +109,7 @@ function robeTorso(g: PixelBuffer, ctx: RigContext): void {
   g.fillPolygon(body, (x, y) => {
     const [lx, ly] = local(b, x, y);
     // lit across the chest from the upper front, a hard fold under the arm
-    if (lx < -6 && ly > -18) return S[3]!;
+    if (lx < -6 && ly > -18) return V[0]!;
     return tone(ROBE, 0.2 + (ly < -14 ? 0.35 : 0) - (lx < -2 ? 0.5 : 0) + (lx > 4 ? 0.15 : 0), x, y);
   });
   // stole over the chest
@@ -244,7 +245,7 @@ const parts: Part[] = [
     id: 'cuff', bone: 'foreF', z: 31.5, draw: (g, b) => {
       // the dark mouth of the sleeve
       const [x, y] = rd(along(b, b.len + 1, 0));
-      g.fillEllipse(x - 2, y - 2, 5, 5, S[2]!);
+      g.fillEllipse(x - 2, y - 2, 5, 5, V[0]!);
     },
   },
   { id: 'handF', bone: 'handF', z: 32, draw: hand(0) },
