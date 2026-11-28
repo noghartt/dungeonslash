@@ -1,0 +1,37 @@
+// Prepared scroll slots beyond the hero's `scrollSlots` stat are SEALED (coordinator #476): the scroll stays, the
+// slot shows the seal and says why; the hero can still unprepare it by hand.
+import { buildState, where } from './inventory-lib/fixture.mjs';
+import { rightClick } from './inventory-lib/mouse.mjs';
+
+export const description = 'scroll slots: a slot past the scrollSlots stat is sealed with its reason, and can be unprepared';
+export const timeoutMs = 45000;
+
+export async function run(t) {
+  t.step('occultist (2 slots) with a third scroll still prepared in slot 3');
+  const { state, ids } = await buildState({
+    origin: 'occultist',
+    edit: ({ hero, items, ctx, ids }) => {
+      const extra = items.createItem('scroll_rime_shard', ctx);
+      hero.inventory.scrolls.push(extra);
+      ids.extra = extra.id;
+    },
+  });
+  await t.goto('/?fresh=1&seed=1');
+  await t.loadState(state);
+  await t.navigate('stash');
+  await t.waitForTestId('scroll-slot-2');
+  const states = await t.eval(() => [0, 1, 2].map((i) => document.querySelector(`[data-testid="scroll-slot-${i}"]`)?.getAttribute('data-state')));
+  t.assert(states[0] !== 'sealed' && states[1] !== 'sealed' && states[2] === 'sealed', `slots 0,1 open and 2 sealed, got ${states.join(',')}`);
+
+  t.step('the tooltip names the seal');
+  await t.hover(`inv-item-${ids.extra}`);
+  await t.waitForTestId('item-tooltip-warning');
+  const text = await t.text('item-tooltip-warning');
+  t.assert(/Sealed/.test(text) && /2 scroll slots/.test(text), `seal reason, got "${text}"`);
+  await t.screenshot('sealed-slot');
+
+  t.step('unprepare it by hand: the scroll goes back to the bags, nothing is lost');
+  await rightClick(t, `inv-item-${ids.extra}`);
+  await t.click('inv-menu-unprepare');
+  await t.waitFor((s) => where(s, ids.extra)?.grid !== undefined && !s.hero.inventory.scrolls.some((x) => x?.id === ids.extra), { label: 'scroll unprepared into a grid' });
+}

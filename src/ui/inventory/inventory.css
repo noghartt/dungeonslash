@@ -1142,3 +1142,21 @@
 .shop-keeper__name {
   color: var(--ds-bone-dim);
 }
+
+/* a prepared scroll slot beyond the scrollSlots stat: the scroll stays, sealed (cannot be cast) */
+.inv-slot--sealed {
+  background: repeating-linear-gradient(135deg, var(--ds-blood-900) 0 2px, var(--ds-ink) 2px 4px);
+}
+.inv-slot--sealed .inv-item {
+  opacity: 0.55;
+}
+.inv-slot__seal {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+.inv-tip__warning {
+  color: var(--ds-bad);
+  margin: 1px 0 2px;
+}

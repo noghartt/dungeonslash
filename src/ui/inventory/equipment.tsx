@@ -7,12 +7,13 @@
  */
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { hero as heroSignal } from '../../app/store';
+import { hero as heroSignal, run as runSignal } from '../../app/store';
 import { PROSTHETIC_SOCKETS } from '../../data/ids';
 import type { EquipSlot, ProstheticSocket } from '../../data/ids';
 import { usableHands } from '../../sim/body';
 import { carriedItems } from '../../sim/inventory';
 import { baseOf, itemName } from '../../sim/items';
+import { computeStats, statBreakdown } from '../../sim/stats';
 import type { Hero, ItemInstance } from '../../sim/types';
 import { hideTooltip, showTooltip } from '../base';
 import { drag } from './drag';
@@ -210,20 +211,44 @@ export function EquipmentDoll({ noSockets = false, class: cls }: EquipmentDollPr
   );
 }
 
+/**
+ * Why prepared scroll slots are sealed right now: slots at an index ≥ the hero's `scrollSlots` stat keep their
+ * scroll but cannot cast it (coordinator rule #476). Names what lowers the stat (wounds, curses, an expired boon).
+ */
+export function sealInfo(hero: Hero, ctx: Parameters<typeof computeStats>[1]): { slots: number; reason: string } {
+  const computed = computeStats(hero, ctx);
+  const slots = Math.max(0, Math.floor(computed.stats.scrollSlots));
+  const lowering = statBreakdown(computed, 'scrollSlots')
+    .filter((m) => m.value < 0)
+    .map((m) => m.source.label ?? m.source.id);
+  const why = lowering.length ? lowering.join(', ') : `Intellect ${computed.attributes.INT}`;
+  return { slots, reason: `Sealed: only ${slots} scroll slot${slots === 1 ? '' : 's'} now (${why}). The scroll stays but cannot be cast; unprepare it, or it unseals when the stat recovers.` };
+}
+
 /** The prepared scroll slots (GDD §6): only scrolls and tomes; village or Rest room only (the sim says so). */
 export function ScrollSlots({ class: cls }: { class?: string }) {
   const layer = useInventoryLayer();
   const h = heroSignal.value;
+  const r = runSignal.value;
   if (!h) return layer;
   const d = drag.value;
   const scrolls = h.inventory.scrolls;
   const isSpell = d ? ['scroll', 'tome'].includes(baseOf(d.item).kind) : false;
   if (!scrolls.length) return <div class="inv-none">No scroll slots (Intellect){layer}</div>;
+  const seal = sealInfo(h, r ? { light: r.light, buffs: r.buffs } : {});
   return (
-    <div class={`inv-scrolls ${cls ?? ''}`} data-testid="scroll-slots">
+    <div class={`inv-scrolls ${cls ?? ''}`} data-testid="scroll-slots" data-stat={seal.slots}>
       {scrolls.map((it: ItemInstance | null, i) => {
+        const sealed = i >= seal.slots;
         const over = d?.target?.kind === 'scroll' && d.target.index === i ? d.check : null;
-        const classes = ['inv-slot', 'inv-slot--scroll', it ? 'inv-slot--full' : 'inv-slot--empty', isSpell ? 'inv-slot--can' : '', over ? (over.ok ? 'inv-slot--over-ok' : 'inv-slot--over-bad') : '']
+        const classes = [
+          'inv-slot',
+          'inv-slot--scroll',
+          it ? 'inv-slot--full' : 'inv-slot--empty',
+          sealed ? 'inv-slot--sealed' : '',
+          isSpell && !sealed ? 'inv-slot--can' : '',
+          over ? (over.ok ? 'inv-slot--over-ok' : 'inv-slot--over-bad') : '',
+        ]
           .filter(Boolean)
           .join(' ');
         return (
@@ -234,12 +259,15 @@ export function ScrollSlots({ class: cls }: { class?: string }) {
             data-index={i}
             data-testid={`scroll-slot-${i}`}
             data-item={it?.id}
+            data-state={sealed ? 'sealed' : it ? 'full' : 'empty'}
             onPointerEnter={(e) => {
-              if (!it && !d) hint(e.currentTarget, `Scroll slot ${i + 1}`, 'Drop a scroll or tome here to prepare it (village or a Rest room).');
+              if (d) return;
+              if (!it) hint(e.currentTarget, `Scroll slot ${i + 1}`, sealed ? seal.reason : 'Drop a scroll or tome here to prepare it (village or a Rest room).');
             }}
             onPointerLeave={(e) => hideTooltip(e.currentTarget)}
           >
-            {it ? <ItemTile item={it} slot w={26} h={26} /> : <Blit source={silhouette('scroll')} class="inv-slot__sil" />}
+            {it ? <ItemTile item={it} slot w={26} h={26} {...(sealed ? { tip: { warning: seal.reason } } : {})} /> : <Blit source={silhouette('scroll')} class="inv-slot__sil" />}
+            {sealed && <Blit source={silhouette('lock', '#5c0c14', '#a11b1f')} class="inv-slot__seal" />}
           </div>
         );
       })}
