@@ -7,7 +7,7 @@
 import { DUNGEON_DEFS, getDungeon } from '../../data/dungeons';
 import { findEnemy } from '../../data/enemies';
 import type { BuildingId, CreatureTag, DungeonId, TagId } from '../../data/ids';
-import { totalHp } from '../../sim/body';
+import { partMaxHp, totalHp } from '../../sim/body';
 import { countItems, heroGrids } from '../../sim/inventory';
 import { loadoutWarnings } from '../../sim/run';
 import type { LoadoutWarning } from '../../sim/run';
@@ -22,7 +22,7 @@ export type { LoadoutWarning };
  */
 export interface DungeonTierFields {
   readonly recommendedLevel?: number | IntRange;
-  readonly dangerTier?: 1 | 2 | 3 | 4 | 5 | string;
+  readonly dangerTier?: 1 | 2 | 3 | 4 | 5;
 }
 
 export interface DungeonCardInfo {
@@ -88,10 +88,6 @@ function deriveEnemyNames(enemyIds: readonly string[], eliteIds: readonly string
 }
 
 function formatDangerTier(tier: DungeonTierFields['dangerTier']): string | null {
-  if (typeof tier === 'string') {
-    const trimmed = tier.trim();
-    return trimmed.length > 0 ? trimmed : null;
-  }
   if (typeof tier === 'number' && Number.isFinite(tier) && tier >= 1) {
     const n = Math.floor(tier);
     const roman = ROMAN_TIERS[n - 1];
@@ -183,10 +179,21 @@ export function fixForWarning(warning: LoadoutWarning): WarningFix {
   return WARNING_FIX_BY_ID[warning.id] ?? DEFAULT_FIX;
 }
 
-/** Quick supply counts shown in the Gate loadout summary strip (`countItems` includes equipment once). */
+export interface VitalPartSummary {
+  readonly part: 'head' | 'torso';
+  readonly label: 'Head' | 'Torso';
+  readonly hp: number;
+  readonly max: number;
+  readonly pct: number;
+}
+
+/** Quick supply & vital-part counts shown in the Gate loadout summary strip (`countItems` includes equipment once). */
 export function loadoutSnapshot(state: GameState): {
   hp: number;
   maxHp: number;
+  head: { hp: number; max: number };
+  torso: { hp: number; max: number };
+  weakestVital: VitalPartSummary;
   stress: number;
   rations: number;
   torches: number;
@@ -194,14 +201,42 @@ export function loadoutSnapshot(state: GameState): {
   beltMax: number;
 } {
   const h = state.hero;
-  if (!h) return { hp: 0, maxHp: 1, stress: 0, rations: 0, torches: 0, beltUsed: 0, beltMax: 0 };
+  if (!h) {
+    const fallback: VitalPartSummary = { part: 'torso', label: 'Torso', hp: 0, max: 1, pct: 0 };
+    return {
+      hp: 0,
+      maxHp: 1,
+      head: { hp: 0, max: 1 },
+      torso: { hp: 0, max: 1 },
+      weakestVital: fallback,
+      stress: 0,
+      rations: 0,
+      torches: 0,
+      beltUsed: 0,
+      beltMax: 0,
+    };
+  }
   const stats = computeStats(h);
+  const maxHp = Math.max(1, stats.stats.maxHp);
+  const headMax = Math.max(1, partMaxHp(maxHp, 'head'));
+  const torsoMax = Math.max(1, partMaxHp(maxHp, 'torso'));
+  const headHp = Math.max(0, h.body.parts.head.hp);
+  const torsoHp = Math.max(0, h.body.parts.torso.hp);
+  const headPct = headHp / headMax;
+  const torsoPct = torsoHp / torsoMax;
+  const weakestVital: VitalPartSummary =
+    torsoPct <= headPct
+      ? { part: 'torso', label: 'Torso', hp: torsoHp, max: torsoMax, pct: torsoPct }
+      : { part: 'head', label: 'Head', hp: headHp, max: headMax, pct: headPct };
   const rations = countItems(h, 'ration');
   const torches = countItems(h, 'torch_bundle') + countItems(h, 'torch') + countItems(h, 'lantern');
   const belt = heroGrids(h).belt;
   return {
     hp: totalHp(h.body),
-    maxHp: Math.max(1, stats.stats.maxHp),
+    maxHp,
+    head: { hp: headHp, max: headMax },
+    torso: { hp: torsoHp, max: torsoMax },
+    weakestVital,
     stress: h.mind.stress,
     rations,
     torches,

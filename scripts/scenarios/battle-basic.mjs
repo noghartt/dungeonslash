@@ -45,6 +45,12 @@ export async function run(t) {
     const want = simNumbers(state);
     const hud = await hudNumbers(t);
     t.assert(JSON.stringify(hud) === JSON.stringify(want), `pause ${pauses + 1} (turn ${paused.turn}): HUD ${JSON.stringify(hud)} = sim ${JSON.stringify(want)}`);
+    // the life bars: head and torso, each warning under 35% of its own maximum
+    const bars = await t.eval(() => ['head', 'torso'].map((part) => ({ ...document.querySelector(`[data-testid="battle-hero-${part}"]`)?.dataset })));
+    for (const [i, part] of ['head', 'torso'].entries()) {
+      const max = Number(bars[i].max);
+      t.assert(max > 0 && bars[i].low === String(Number(bars[i].value) / max < 0.35), `${part} bar ${bars[i].value}/${bars[i].max}, low=${bars[i].low}`);
+    }
     // paused means paused: time passes, nothing happens
     await t.eval(() => window.__ds.stage.advance(1500));
     const still = await t.eval(() => window.__dsBattle.state());
