@@ -313,7 +313,7 @@ describe('default tactics per origin', () => {
     for (const s of ['saw', 'shoot', 'point_blank']) expect(hunter.has(s), `hunter ${s}`).toBe(true);
     const occultist = used('occultist', ['ghoul', 'ghoul', 'bone_rat_swarm']);
     for (const s of ['stab', 'ember_volley', 'rite_of_mending']) expect(occultist.has(s), `occultist ${s}`).toBe(true);
-    const digger = used('gravedigger', ['ghoul', 'ghoul', 'skeleton_soldier']);
+    const digger = used('gravedigger', ['ghoul', 'ghoul', 'skeleton_soldier', 'skeleton_archer'], 24);
     for (const s of ['bury', 'dig_in']) expect(digger.has(s), `gravedigger ${s}`).toBe(true);
   });
 });

@@ -258,7 +258,7 @@ half, a vial on Death's Door, below 65% HP or with a part below 40%); the number
 |---|---|---|---|---|---|---|---|---|---|---|
 | ossuary L1 combat, fresh starter | templar | 99% | 0% | 9.9 | 54% | 19% | 3.8 | 0.10 | 0.04 | 0% |
 | ossuary L1 combat, 3 in a row | templar | 94% | 0% | 11.2 | 53% | 19% | 4.4 | 0.16 | 0.11 | 1% |
-| ossuary L1 elite, fresh starter | templar | 66% | 0% | 26.7 | 28% | 49% | 35.0 | 1.08 | 0.96 | 11% |
+| ossuary L1 elite, fresh starter | templar | 68% | 0% | 26.6 | 29% | 48% | 34.2 | 1.00 | 0.95 | 10% |
 | bone_warden, level 4 + supplies | templar | 49% | 0% | 40.3 | 8% | 54% | 35.1 | 1.00 | 1.68 | 5% |
 | ossuary L1 combat, fresh starter | hunter | 99% | 0% | 9.0 | 51% | 19% | 3.8 | 0.26 | 0.05 | 0% |
 | ossuary L1 combat, 3 in a row | hunter | 95% | 0% | 10.1 | 53% | 19% | 4.9 | 0.30 | 0.13 | 1% |
@@ -268,21 +268,21 @@ half, a vial on Death's Door, below 65% HP or with a part below 40%); the number
 | ossuary L1 combat, 3 in a row | occultist | 93% | 0% | 11.5 | 37% | 14% | 4.9 | 0.28 | 0.06 | 1% |
 | ossuary L1 elite, fresh starter | occultist | 62% | 0% | 22.5 | 28% | 32% | 30.3 | 1.10 | 0.42 | 5% |
 | bone_warden, level 4 + supplies | occultist | 58% | 0% | 27.2 | 27% | 31% | 22.8 | 1.00 | 0.48 | 1% |
-| ossuary L1 combat, fresh starter | gravedigger | 98% | 0% | 8.8 | 39% | 20% | 4.6 | 0.26 | 0.06 | 0% |
-| ossuary L1 combat, 3 in a row | gravedigger | 88% | 0% | 9.8 | 42% | 19% | 4.9 | 0.27 | 0.08 | 2% |
-| ossuary L1 elite, fresh starter | gravedigger | 68% | 0% | 15.3 | 49% | 27% | 16.3 | 0.54 | 0.26 | 7% |
-| bone_warden, level 4 + supplies | gravedigger | 47% | 0% | 29.2 | 37% | 40% | 20.8 | 0.64 | 0.62 | 1% |
+| ossuary L1 combat, fresh starter | gravedigger | 99% | 0% | 7.7 | 37% | 18% | 3.9 | 0.23 | 0.04 | 0% |
+| ossuary L1 combat, 3 in a row | gravedigger | 91% | 0% | 8.9 | 39% | 18% | 4.7 | 0.26 | 0.07 | 2% |
+| ossuary L1 elite, fresh starter | gravedigger | 75% | 0% | 13.2 | 43% | 23% | 13.6 | 0.47 | 0.20 | 5% |
+| bone_warden, level 4 + supplies | gravedigger | 55% | 0% | 25.8 | 47% | 37% | 17.7 | 0.56 | 0.49 | 1% |
 
 Reading it against the targets of the brief:
 
-* **Standard fight ≈ 90% with attrition**: a fresh hero wins 98–100% of single depth-1 fights, the third fight in
-  a row 88–95%; each won fight costs about a fifth of max HP, 3–5 stress, a persistent wound every 4–10 fights and
+* **Standard fight ≈ 90% with attrition**: a fresh hero wins 99–100% of single depth-1 fights, the third fight in
+  a row 91–95%; each won fight costs about a fifth of max HP, 3–5 stress, a persistent wound every 4–10 fights and
   some of the belt. Fights are decided by attrition across rooms, not by a coin flip in the first one.
 * **Elite ≈ 65–75%**: 62–79% (the lone grave knight; the knight-and-squire and retinue start at level 2).
-* **First boss ≈ 50–60% at level 4 with supplies**: 47–72%, mean 57%. The hunter is the outlier: a full
+* **First boss ≈ 50–60% at level 4 with supplies**: 49–72%, mean 58%. The hunter is the outlier: a full
   bandolier of quicksilver is exactly the tool for one big target (and is spent afterwards).
-* **Length**: standard fights 7–11 actions on average (all sides), elites 15–27, the first boss 23–40.
-* **Speed**: ≈ 1900 simulated fights per second with events kept (one core).
+* **Length**: standard fights 7–11 actions on average (all sides), elites 13–27, the first boss 23–40.
+* **Speed**: ≈ 2000 simulated fights per second with events kept (one core).
 
 **Tactics matter** (1500 fights each):
 
@@ -305,26 +305,62 @@ Reading it against the targets of the brief:
 | | without mail, helm and shield | 48% |
 | hunter (starter) vs grave knight | 12 bullets on the belt | 80% |
 | | no bullets | 21% |
-| gravedigger vs Bone Warden | level 4 + supplies | 47% |
-| | level 1 kit | 32% |
+| gravedigger vs Bone Warden | level 4 + supplies | 54% |
+| | level 1 kit | 41% |
 | templar (starter), L1 standard | light 100 | 99%, −21% HP, 4.6 stress |
 | | light 0 (pitch black) | 74%, −32% HP, 27.5 stress |
 
-**Beyond the first level** (600 fights per cell; win and mean actions). These heroes are *under-equipped on
-purpose* — same kits, no found gear — so the numbers only show that depth and the second dungeon bite; tuning
-them needs gear tiers (`pnpm sim:balance` has them) and is Phase 4 work:
+**Beyond the first level** (500 fights per cell; win per origin, mean, mean actions). *Veterans* (`veteran(origin,
+tier)` in `balance.ts`, the same recipe as the `l8` / `l12` tiers of `pnpm sim:balance`): the challenger raised to
+level 8 or 12, its points spent on seeded non-keystone nodes, **the kit's own bases** re-rolled as ilvl-4 magic or
+ilvl-6 rare items, six differently rolled heroes per cell. A real run finds better bases than a longsword and a
+shovel by then, so read these as a floor:
 
-| table, hero | templar | hunter | occultist | gravedigger |
-|---|---|---|---|---|
-| ossuary L2 combat, challenger | 82% (26) | 93% (17) | 96% (13) | 79% (23) |
-| ossuary L2 elite, challenger | 9% (42) | 50% (29) | 12% (40) | 8% (31) |
-| ossuary L3 combat, challenger | 10% (42) | 36% (35) | 53% (30) | 10% (34) |
-| crimson_cathedral L1 combat, starter | 97% (10) | 98% (8) | 99% (8) | 93% (10) |
-| crimson_cathedral L1 elite, starter | 48% (24) | 90% (10) | 79% (13) | 18% (22) |
-| crimson_cathedral L1 boss (Vicar), challenger | 9% (40) | 45% (25) | 15% (31) | 2% (35) |
+| scenario | templar | hunter | occultist | gravedigger | mean | actions |
+|---|---|---|---|---|---|---|
+| ossuary L2 combat, l8 | 97% | 99% | 100% | 95% | 98% | 14 |
+| ossuary L2 elite, l8 | 83% | 86% | 67% | 64% | 75% | 27 |
+| ossuary L2 boss, l8 | 71% | 55% | 23% | 3% | 38% | 35 |
+| ossuary L3 combat, l12 | 80% | 95% | 98% | 64% | 84% | 26 |
+| ossuary L3 elite, l12 | 39% | 69% | 45% | 19% | 43% | 39 |
+| ossuary L3 boss, l12 | 35% | 31% | 19% | 2% | 22% | 26 |
+| crimson_cathedral L1 combat, l8 | 100% | 100% | 100% | 99% | 100% | 7 |
+| crimson_cathedral L1 elite, l8 | 94% | 99% | 98% | 69% | 90% | 12 |
+| crimson_cathedral L1 boss, l8 | 52% | 72% | 44% | 18% | 47% | 30 |
+| crimson_cathedral L2 combat, l12 | 99% | 99% | 100% | 94% | 98% | 12 |
+| crimson_cathedral L2 elite, l12 | 93% | 95% | 92% | 30% | 77% | 19 |
+| crimson_cathedral L2 boss, l12 | 22% | 73% | 62% | 20% | 44% | 45 |
+| crimson_cathedral L3 combat, l12 | 73% | 82% | 95% | 37% | 72% | 27 |
+| crimson_cathedral L3 elite, l12 | 23% | 61% | 44% | 8% | 34% | 31 |
+| crimson_cathedral L3 boss, l12 | 19% | 18% | 13% | 0% | 13% | 38 |
+
+What the second pass (after the first `sim:balance` run) changed to get here — before it every depth-2 and depth-3
+boss stood at 0–2% for every origin and tier:
+
+* Level scaling 18% HP / 12% damage → **15% / 10%** per level (bosses 22% / 14% → **18% / 12%**).
+* The four later bosses lost the HP a party would need (Rat Mother 210 → 105, Choir of Teeth 290 → 115, Bleeding
+  Saint 200 → 110, Red Bride 250 → 110; each still has to be killed through all its phases), a little speed, and a
+  step off their heals, summon cooldowns, stress cries and stacked heavy bleeds.
+* Elite groups: the level-2 retinue and public execution lost their healer, the level-3 vigil and tribunal one
+  body, the twin elites fight without a third and are rarer.
+* `bury` 1.05× → **1.25× weapon** with 20% armour pierce (undead ×1.45 → ×1.35): a two-handed swing that was
+  hitting like a one-handed slash.
+
+Still open after it (all in the table):
+
+* **The gravedigger does not scale.** PER and LCK buy accuracy, crit and loot, the shovel is a 7–12 two-hander
+  with no off hand, and its tree neighbourhood has no physical damage: at level 12 it has +0% physical damage
+  (templar +30%), dodge 7 (hunter 26) and no heal (occultist). It holds at depth 1 (75% elite, 55% first boss) and
+  falls to 0–25% on every later boss; the executioner, who takes arms, takes the two-hander with them (GDD §4).
+  No number in sim/combat fixes that without breaking depth 1 (tried: `bury` up to 1.5×, reach, a three-turn
+  `dig_in` with a rule for it). It needs a combat stat behind PER/LCK or the tree (sim/stats, data/passives) or a
+  stronger shovel line (data/items).
+* Depth-3 elites (34–43%) and bosses (13–22%) are still steep for kit bases; they are meant to be the wall, but
+  check again with found gear.
+* The templar against the Bleeding Saint (22%): riposte and bleed do little to something that bleeds on purpose.
 
 The Crimson Cathedral is tuned as the second dungeon: its rank and file are about as dangerous as the Ossuary's,
-its executioner and its Vicar expect a hero who has cleared the Ossuary.
+its executioner and its Vicar expect a hero who has cleared the Ossuary (starters: elite ≈ 60%, Vicar ≈ 8%).
 
 Bands for `pnpm sim:balance` (its tiers: `starter` = `createHero`, `l4` = level 4 with ilvl-2 magic gear, which is
 stronger than the challenger above):
@@ -343,20 +379,19 @@ stronger than the challenger above):
 ### Global knobs (`tuning.ts`)
 
 `ENEMY_HP_MULT` 1 / 1 / 1 / 1 and `ENEMY_DAMAGE_MULT` 1.1 / 1.2 / 1.3 / 1.45 (minion / normal / elite / boss)
-multiply every creature of a tier; `EnemyDef.scaling` adds 18% HP and 12% damage per level beyond the first
-(bosses 22% / 14%), stress attacks half the damage rate. Level = dungeon depth (+ what `rollEncounter` adds in
+multiply every creature of a tier; `EnemyDef.scaling` adds 15% HP and 10% damage per level beyond the first
+(bosses 18% / 12%), stress attacks half the damage rate. Level = dungeon depth (+ what `rollEncounter` adds in
 darkness).
 
 ### Open balance questions
 
-* Depths 2–3, the endless depths and the Cathedral bosses are only sanity-checked (table above): they need heroes
-  with found gear. Expect to lower `scaling` or the level-3 group sizes once `sim:balance` has run its `l8` /
-  `l12` tiers.
+* Depths 2–3 and the Cathedral are tuned against kit-based veterans only (table above); the endless depths are
+  untested. Re-run `BALANCE=2000 … balance.bench.test.ts` (it prints that table) once runs produce real gear.
 * Limb attrition is the real killer on long expeditions (a mangled weapon arm disarms, a mangled leg halves speed
   and dodge). That is the design (GDD §4), but it makes vials used *between* fights worth more than vials drunk in
   them; the bot of sim/run and the UI's loadout warnings should reflect it.
 * The hunter is the strongest single-target origin while bullets last (boss 72%, elite 79%); the gravedigger the
-  weakest against the living (the shovel's bonus is for the dead).
+  weakest once the first level is behind it (see "Still open" above).
 * Scroll charges (2–3) make the occultist a three-fight nuke: 100% on fresh fights, 93% as the third in a row.
 
 ## 10. Contract additions and decisions
@@ -435,7 +470,7 @@ condition.
 | `saw` | cleaver | one enemy, rank 1 | 88 | – | 0.95× weapon weapon; heavy bleed 40%; light bleed 3t 30% | 10 |
 | `trick_shift` | cleaver | self | – | – | buff "Trick Stance" (fight): damage +15% inc, speed -8% more [extended_reach] (self) | 0 |
 | `dig_in` | shovel | self | – | cd 2 | guard 1t (50) (self); regen 2t (2) (self); stress -2 (self) | 0 |
-| `bury` | shovel | one enemy, rank 1 | 87 | – | 1.05× weapon blunt (vs undead ×1.45); 10–16 stress (vs undead ×1) | 10 |
+| `bury` | shovel | one enemy, rank 1 | 87 | – | 1.25× weapon blunt (pierce 20%; vs undead ×1.35); 10–16 stress (vs undead ×1) | 10 |
 | `shoot` | firearm | one enemy, any rank | 86 (crit +5) | 1 bullet, cd 1 | 1× weapon weapon (pierce 30%); cleanse guard/riposte; gauge -250 50% | 0 |
 | `point_blank` | firearm | one enemy, rank 1 | 95 | 1 bullet, cd 3 | 1.7× weapon weapon (pierce 30%); push 1 60%; cleanse guard/riposte | 0 |
 | `shield_bash` | shield | one enemy, rank 1 | 88 | cd 3 | 2–4 + 1× weapon blunt; stun 1t 35% | 6 |
@@ -491,11 +526,11 @@ condition.
 | `vampire_thrall` | normal | humanoid | vampire, undead | 28 | 114 | 14 | 0 | bleed 60, holy -35, fire -20, occult 20 | draining_bite, claw_flurry, mesmerize | 18 | enemy_normal |
 | `executioner` | elite | humanoid | human | 92 | 82 | 2 | 1–2–3 | – | executioner_chop, headsman_swing, chain_drag, condemn* | 50 | enemy_elite |
 | `bone_warden` | boss | boss (2 ranks) | undead | 100 | 90 | 0 | 2–3–4 | bleed 100, blight 100, holy -25, occult 25, frost 25 | warden_glaive, warden_sweep, bone_cage*, rattling_roar, call_the_interred* | 150 | boss_bone_warden |
-| `rat_mother` | boss | boss (2 ranks) | beast, swarm | 210 | 96 | 2 | 0–1–2 | blight 80, fire -20 | mother_gnaw, tail_lash, birth_brood, plague_breath, mother_squeal | 260 | boss_rat_mother |
-| `choir_of_teeth` | boss | boss (2 ranks) | eldritch, undead | 290 | 100 | 0 | 0–1–2–3–4 | bleed 100, blight 60, occult 40, holy -25, shock -15 | gnashing, tentacle_lash, choir_dirge, swallow, discord | 400 | boss_choir_of_teeth |
+| `rat_mother` | boss | boss (2 ranks) | beast, swarm | 105 | 94 | 2 | 0–1–2 | blight 80, fire -20 | mother_gnaw, tail_lash, birth_brood, plague_breath, mother_squeal | 260 | boss_rat_mother |
+| `choir_of_teeth` | boss | boss (2 ranks) | eldritch, undead | 115 | 98 | 0 | 0–1–2–3–4 | bleed 100, blight 60, occult 40, holy -25, shock -15 | gnashing, tentacle_lash, choir_dirge, swallow, discord | 400 | boss_choir_of_teeth |
 | `vicar_sanguis` | boss | boss | human, cultist | 110 | 98 | 6 | 1–2 | occult 30, bleed 30 | censer_swing, crimson_bolt, blood_sermon, sanguine_blessing* | 160 | boss_vicar_sanguis |
-| `bleeding_saint` | boss | boss (2 ranks) | eldritch, cultist | 200 | 94 | 0 | 1–2–3–5 | bleed 100, occult 40, holy 30 | stigmata, martyr_embrace, saint_tears, call_pilgrims, false_miracle* | 280 | boss_bleeding_saint |
-| `red_bride` | boss | boss | vampire, undead | 250 | 116 | 14 | 0–2 | bleed 70, occult 30, holy -30, fire -20, frost 20 | talon_waltz, bridal_kiss, veil_dance, bride_mesmerize, call_groom* | 420 | boss_red_bride |
+| `bleeding_saint` | boss | boss (2 ranks) | eldritch, cultist | 110 | 92 | 0 | 1–2–3–5 | bleed 100, occult 40, holy 30 | stigmata, martyr_embrace, saint_tears, call_pilgrims, false_miracle* | 280 | boss_bleeding_saint |
+| `red_bride` | boss | boss | vampire, undead | 110 | 106 | 10 | 0–2 | bleed 70, occult 30, holy -30, fire -20, frost 20 | talon_waltz, bridal_kiss, veil_dance, bride_mesmerize, call_groom* | 420 | boss_red_bride |
 | `mimic` | elite | amorphous | eldritch, beast | 55 | 96 | 0 | 3–4 | blight 60 | mimic_chomp, mimic_tongue, mimic_spit | 40 | mimic |
 | `summoned_bone_thrall` | minion | humanoid | undead | 26 | 100 | 5 | 1 | bleed 100, blight 100, holy -30, occult 25 | thrall_strike, thrall_shove | 0 | – |
 
@@ -560,17 +595,17 @@ condition.
 | `enemy_rattling_roar` | all enemies, any rank | – | 4 | 10–14 stress |
 | `enemy_call_the_interred` | self | – | 6 | summon skeleton_soldier |
 | `enemy_marrow_storm` | 4 random hits, any rank | 84 | 3 | 3–5 pierce; light bleed 3t 25% |
-| `enemy_mother_gnaw` | one enemy, rank 1 | 85 | – | 9–13 pierce; blight 3t ×1 50% |
+| `enemy_mother_gnaw` | one enemy, rank 1 | 85 | – | 8–11 pierce; blight 3t ×1 40% |
 | `enemy_tail_lash` | all enemies, any rank | 85 | 3 | 6–9 blunt; stun 1t 25% |
-| `enemy_birth_brood` | self | – | 4 | summon bone_rat_swarm |
-| `enemy_plague_breath` | all enemies, any rank | 92 | 4 | 5–8 blight; blight 3t ×2 80% |
-| `enemy_mother_squeal` | all enemies, any rank | – | 4 | 9–12 stress |
+| `enemy_birth_brood` | self | – | 6 | summon bone_rat_swarm |
+| `enemy_plague_breath` | all enemies, any rank | 92 | 4 | 4–6 blight; blight 3t ×1 70% |
+| `enemy_mother_squeal` | all enemies, any rank | – | 4 | 7–10 stress |
 | `enemy_gnashing` | 3 random hits, rank 1 | 85 | – | 4–6 pierce; light bleed 3t 30% |
-| `enemy_tentacle_lash` | one enemy, rank 1–2 | 85 | – | 8–12 slash; light bleed 3t 30% |
-| `enemy_choir_dirge` | all enemies, any rank | – | 3 | 11–15 stress |
-| `enemy_swallow` | one enemy, rank 1 | 78 | 4 | 13–18 blunt; stun 1t 35%; stress +6 |
+| `enemy_tentacle_lash` | one enemy, rank 1–2 | 85 | – | 7–10 slash; light bleed 3t 30% |
+| `enemy_choir_dirge` | all enemies, any rank | – | 4 | 8–11 stress |
+| `enemy_swallow` | one enemy, rank 1 | 78 | 4 | 11–15 blunt; stun 1t 30%; stress +4 |
 | `enemy_discord` | one enemy, any rank | – | 4 | shocked 2t 70%; blind 2t 50%; stress +5 |
-| `enemy_crescendo` | all enemies, any rank | 95 | 4 | 10–14 occult; stress +8 |
+| `enemy_crescendo` | all enemies, any rank | 95 | 4 | 8–11 occult; stress +5 |
 | `enemy_censer_swing` | one enemy, rank 1 | 85 | – | 8–12 blunt; burn 2t 40% |
 | `enemy_crimson_bolt` | one enemy, any rank | 90 | – | 8–11 occult; light bleed 3t 40% |
 | `enemy_blood_sermon` | all enemies, any rank | – | 3 | 7–10 stress |
@@ -579,19 +614,19 @@ condition.
 | `enemy_vicar_pounce` | one enemy, rank 1 | 80 | 3 | 10–14 blunt; stun 1t 35%; heavy bleed 30% |
 | `enemy_vicar_gorge` | one enemy, rank 1 | 82 | 3 | 9–13 pierce; heal 10–14 (self); light bleed 3t 50% |
 | `enemy_blood_howl` | all enemies, any rank | – | 4 | 8–11 stress; frenzy 3t (self) |
-| `enemy_stigmata` | one enemy, any rank | – | – | 5–8 occult; heavy bleed 70% |
-| `enemy_martyr_embrace` | one enemy, rank 1 | 82 | 3 | 11–15 pierce; light bleed 3t 50%; heal 6–9 (self) |
-| `enemy_saint_tears` | all enemies, any rank | – | 3 | 10–14 stress |
+| `enemy_stigmata` | one enemy, any rank | – | – | 4–7 occult; heavy bleed 35% |
+| `enemy_martyr_embrace` | one enemy, rank 1 | 82 | 3 | 9–13 pierce; light bleed 3t 50%; heal 6–9 (self) |
+| `enemy_saint_tears` | all enemies, any rank | – | 3 | 7–10 stress |
 | `enemy_call_pilgrims` | self | – | 5 | summon blood_cultist |
-| `enemy_false_miracle` | all allies, any rank | – | 5 | heal 12–16; frenzy 2t |
-| `enemy_rain_of_blood` | all enemies, any rank | 95 | 3 | 6–9 occult; light bleed 3t 40%; stress +5 |
-| `enemy_talon_waltz` | 3 random hits, rank 1 | 86 | 2 | 5–8 slash; light bleed 3t 30% |
-| `enemy_bridal_kiss` | one enemy, rank 1 | 85 | – | called head/torso ×2; 9–13 pierce; heal 8–12 (self); light bleed 3t 40% |
-| `enemy_veil_dance` | self | – | 4 | buff "Veil Dance" 2t: dodge +30; riposte 2t (80) |
-| `enemy_bride_mesmerize` | one enemy, any rank | – | 4 | 9–12 stress; stun 1t 40% |
-| `enemy_call_groom` | self | – | 6 | summon vampire_thrall |
-| `enemy_bride_shriek` | all enemies, any rank | – | 4 | 11–15 stress; shocked 2t 40% |
-| `enemy_wedding_feast` | one enemy, rank 1 | 82 | 4 | 14–19 pierce; heal 14–18 (self); heavy bleed 60%; stress +6 |
+| `enemy_false_miracle` | all allies, any rank | – | 5 | heal 8–11; frenzy 2t |
+| `enemy_rain_of_blood` | all enemies, any rank | 95 | 3 | 5–8 occult; light bleed 3t 40%; stress +3 |
+| `enemy_talon_waltz` | 3 random hits, rank 1 | 86 | 2 | 4–7 slash; light bleed 3t 30% |
+| `enemy_bridal_kiss` | one enemy, rank 1 | 85 | – | called head/torso ×2; 8–11 pierce; heal 3–5 (self); light bleed 3t 35% |
+| `enemy_veil_dance` | self | – | 4 | buff "Veil Dance" 2t: dodge +20; riposte 2t (70) |
+| `enemy_bride_mesmerize` | one enemy, any rank | – | 4 | 7–10 stress; stun 1t 35% |
+| `enemy_call_groom` | self | – | 7 | summon vampire_thrall |
+| `enemy_bride_shriek` | all enemies, any rank | – | 4 | 8–11 stress; shocked 2t 40% |
+| `enemy_wedding_feast` | one enemy, rank 1 | 82 | 4 | 12–16 pierce; heal 8–12 (self); heavy bleed 40%; stress +5 |
 | `enemy_mimic_chomp` | one enemy, rank 1 | 85 | – | called arm ×4; 9–13 pierce (sever +20%); light bleed 3t 40% |
 | `enemy_mimic_tongue` | one enemy, rank 1–2 | 85 | 3 | 5–8 blunt; stun 1t 35% |
 | `enemy_mimic_spit` | one enemy, any rank | 88 | 3 | 5–8 blight; blight 3t ×2 60% |
@@ -620,9 +655,9 @@ condition.
 | `oss_plague_run` | ossuary | combat | 3+ | 5 | bone_rat_swarm, bone_rat_swarm, ghoul, skeleton_archer |
 | `oss_grave_knight` | ossuary | elite | 1 | 10 | grave_knight |
 | `oss_knight_and_squire` | ossuary | elite | 2 | 6 | grave_knight, skeleton_archer |
-| `oss_knight_retinue` | ossuary | elite | 2 | 10 | grave_knight, skeleton_soldier, crypt_acolyte |
-| `oss_knight_vigil` | ossuary | elite | 3+ | 10 | grave_knight, skeleton_soldier, skeleton_archer, crypt_acolyte |
-| `oss_twin_knights` | ossuary | elite | 3+ | 6 | grave_knight, grave_knight, crypt_acolyte |
+| `oss_knight_retinue` | ossuary | elite | 2 | 10 | grave_knight, skeleton_soldier |
+| `oss_knight_vigil` | ossuary | elite | 3+ | 10 | grave_knight, skeleton_soldier, crypt_acolyte |
+| `oss_twin_knights` | ossuary | elite | 3+ | 4 | grave_knight, grave_knight |
 | `boss_bone_warden` | ossuary | boss | 1 | 1 | bone_warden |
 | `boss_rat_mother` | ossuary | boss | 2 | 1 | rat_mother, bone_rat_swarm |
 | `boss_choir_of_teeth` | ossuary | boss | 3 | 1 | choir_of_teeth |
@@ -644,9 +679,9 @@ condition.
 | `cat_penitents` | crimson_cathedral | combat | 3+ | 5 | flagellant_zealot, flagellant_zealot, beast_hound, blood_cultist |
 | `cat_executioner` | crimson_cathedral | elite | 1 | 10 | executioner |
 | `cat_executioner_and_hound` | crimson_cathedral | elite | 2 | 6 | executioner, beast_hound |
-| `cat_public_execution` | crimson_cathedral | elite | 2 | 10 | executioner, blood_cultist, crimson_priest |
-| `cat_tribunal` | crimson_cathedral | elite | 3+ | 10 | executioner, flagellant_zealot, vampire_thrall, crimson_priest |
-| `cat_two_headsmen` | crimson_cathedral | elite | 3+ | 6 | executioner, executioner, crimson_priest |
+| `cat_public_execution` | crimson_cathedral | elite | 2 | 10 | executioner, blood_cultist |
+| `cat_tribunal` | crimson_cathedral | elite | 3+ | 10 | executioner, flagellant_zealot, crimson_priest |
+| `cat_two_headsmen` | crimson_cathedral | elite | 3+ | 4 | executioner, executioner |
 | `boss_vicar_sanguis` | crimson_cathedral | boss | 1 | 1 | vicar_sanguis |
 | `boss_bleeding_saint` | crimson_cathedral | boss | 2 | 1 | blood_cultist, bleeding_saint |
 | `boss_red_bride` | crimson_cathedral | boss | 3 | 1 | red_bride, vampire_thrall |
@@ -655,11 +690,3 @@ condition.
 | `mimic_cathedral` | crimson_cathedral | special | 1+ | 1 | mimic |
 | `ambush_grave_robbers` | ossuary | special | 1+ | 1 | ghoul, ghoul |
 | `ambush_cult_cell` | crimson_cathedral | special | 1+ | 1 | blood_cultist, blood_cultist, flagellant_zealot |
-
-
- [32m✓[39m src/sim/combat/docgen.bench.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 3[2mms[22m[39m
-
-[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
-[2m      Tests [22m [1m[32m1 passed[39m[22m[90m (1)[39m
-[2m   Start at [22m 17:37:35
-[2m   Duration [22m 102ms[2m (transform 44%, import 41%, tests 9%, worker 6%)[22m

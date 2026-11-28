@@ -22,7 +22,7 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
     tags: ['undead'],
     size: 2,
     stats: { maxHp: 100, speed: 90, dodge: 0, critChance: 6, accuracy: 4, resistBleed: 100, resistBlight: 100, resistHoly: -25, resistOccult: 25, resistFrost: 25 },
-    scaling: { hpPct: 22, damagePct: 14 },
+    scaling: { hpPct: 18, damagePct: 12 },
     parts: [
       bossPart('head', 'head', 'crown of skulls', 12, 8, 3, { vital: true, severable: true, disablesSkills: ['enemy_rattling_roar'] }),
       bossPart('torso', 'torso', 'marrow lantern', 48, 40, 4, { vital: true }),
@@ -76,8 +76,8 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'boss',
     tags: ['beast', 'swarm'],
     size: 2,
-    stats: { maxHp: 210, speed: 96, dodge: 2, critChance: 6, accuracy: 4, resistBlight: 80, resistFire: -20 },
-    scaling: { hpPct: 22, damagePct: 14 },
+    stats: { maxHp: 105, speed: 94, dodge: 2, critChance: 6, accuracy: 4, resistBlight: 80, resistFire: -20 },
+    scaling: { hpPct: 18, damagePct: 12 },
     parts: [
       bossPart('head', 'head', 'blind head', 14, 10, 1, { vital: true, severable: true, disablesSkills: ['enemy_plague_breath', 'enemy_mother_squeal'] }),
       bossPart('torso', 'torso', 'heaving flank', 36, 34, 2, { vital: true }),
@@ -129,8 +129,8 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'boss',
     tags: ['eldritch', 'undead'],
     size: 2,
-    stats: { maxHp: 290, speed: 100, dodge: 0, critChance: 8, accuracy: 6, resistBleed: 100, resistBlight: 60, resistOccult: 40, resistHoly: -25, resistShock: -15 },
-    scaling: { hpPct: 22, damagePct: 14 },
+    stats: { maxHp: 115, speed: 98, dodge: 0, critChance: 8, accuracy: 6, resistBleed: 100, resistBlight: 60, resistOccult: 40, resistHoly: -25, resistShock: -15 },
+    scaling: { hpPct: 18, damagePct: 12 },
     parts: [
       bossPart('core', 'special', 'conductor', 34, 26, 4, { vital: true }),
       bossPart('maw', 'head', 'great maw', 18, 18, 2, { disablesSkills: ['enemy_swallow'] }),
@@ -193,7 +193,7 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
     tags: ['human', 'cultist'],
     size: 1,
     stats: { maxHp: 110, speed: 98, dodge: 6, critChance: 8, accuracy: 4, resistOccult: 30, resistBleed: 30 },
-    scaling: { hpPct: 22, damagePct: 14 },
+    scaling: { hpPct: 18, damagePct: 12 },
     parts: [
       bossPart('head', 'head', 'mitred head', 14, 8, 1, { vital: true, severable: true, disablesSkills: ['enemy_blood_sermon'] }),
       bossPart('torso', 'torso', 'vestments', 40, 40, 2, { vital: true }),
@@ -247,8 +247,8 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'boss',
     tags: ['eldritch', 'cultist'],
     size: 2,
-    stats: { maxHp: 200, speed: 94, dodge: 0, critChance: 6, accuracy: 6, resistBleed: 100, resistOccult: 40, resistHoly: 30 },
-    scaling: { hpPct: 22, damagePct: 14 },
+    stats: { maxHp: 110, speed: 92, dodge: 0, critChance: 6, accuracy: 6, resistBleed: 100, resistOccult: 40, resistHoly: 30 },
+    scaling: { hpPct: 18, damagePct: 12 },
     parts: [
       bossPart('head', 'head', 'haloed head', 14, 9, 2, { vital: true, disablesSkills: ['enemy_saint_tears'] }),
       bossPart('torso', 'torso', 'pierced heart', 38, 36, 3, { vital: true }),
@@ -301,8 +301,8 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'boss',
     tags: ['vampire', 'undead'],
     size: 1,
-    stats: { maxHp: 250, speed: 116, dodge: 14, critChance: 10, accuracy: 8, resistBleed: 70, resistOccult: 30, resistHoly: -30, resistFire: -20, resistFrost: 20 },
-    scaling: { hpPct: 22, damagePct: 14 },
+    stats: { maxHp: 110, speed: 106, dodge: 10, critChance: 10, accuracy: 8, resistBleed: 70, resistOccult: 30, resistHoly: -30, resistFire: -20, resistFrost: 20 },
+    scaling: { hpPct: 18, damagePct: 12 },
     parts: [
       bossPart('head', 'head', 'veiled face', 13, 8, 0, { vital: true, severable: true, disablesSkills: ['enemy_bridal_kiss', 'enemy_wedding_feast', 'enemy_bride_shriek'] }),
       bossPart('torso', 'torso', 'bodice', 37, 38, 2, { vital: true }),

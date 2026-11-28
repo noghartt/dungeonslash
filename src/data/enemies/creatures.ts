@@ -28,7 +28,7 @@ export const OSSUARY_ENEMY_DEFS: readonly EnemyDef[] = [
     tags: ['undead'],
     size: 1,
     stats: { maxHp: 22, speed: 92, dodge: 4, critChance: 4, ...UNDEAD_RESISTS },
-    scaling: { hpPct: 18, damagePct: 12 },
+    scaling: { hpPct: 15, damagePct: 10 },
     parts: humanoidParts(1, {
       head: { name: 'skull' },
       torso: { name: 'ribcage', armor: 2 },
@@ -53,7 +53,7 @@ export const OSSUARY_ENEMY_DEFS: readonly EnemyDef[] = [
     tags: ['undead'],
     size: 1,
     stats: { maxHp: 17, speed: 104, dodge: 8, critChance: 8, ...UNDEAD_RESISTS },
-    scaling: { hpPct: 18, damagePct: 12 },
+    scaling: { hpPct: 15, damagePct: 10 },
     parts: humanoidParts(0, {
       head: { name: 'skull' },
       torso: { name: 'ribcage' },
@@ -79,7 +79,7 @@ export const OSSUARY_ENEMY_DEFS: readonly EnemyDef[] = [
     tags: ['undead', 'beast'],
     size: 1,
     stats: { maxHp: 26, speed: 108, dodge: 8, critChance: 6, resistBlight: 60, resistHoly: -20 },
-    scaling: { hpPct: 18, damagePct: 12 },
+    scaling: { hpPct: 15, damagePct: 10 },
     parts: humanoidParts(0, {
       armL: { name: 'left claw' },
       armR: { name: 'right claw' },
@@ -105,7 +105,7 @@ export const OSSUARY_ENEMY_DEFS: readonly EnemyDef[] = [
     tags: ['swarm', 'beast'],
     size: 1,
     stats: { maxHp: 10, speed: 114, dodge: 12, critChance: 2, resistBlight: 50 },
-    scaling: { hpPct: 18, damagePct: 12 },
+    scaling: { hpPct: 15, damagePct: 10 },
     parts: swarmParts(0, { mass: { name: 'swarm' } }),
     skills: [
       { skillId: 'enemy_swarm_gnaw', weight: 10 },
@@ -125,7 +125,7 @@ export const OSSUARY_ENEMY_DEFS: readonly EnemyDef[] = [
     tags: ['human', 'cultist'],
     size: 1,
     stats: { maxHp: 18, speed: 96, dodge: 6, critChance: 4, resistOccult: 30 },
-    scaling: { hpPct: 18, damagePct: 12 },
+    scaling: { hpPct: 15, damagePct: 10 },
     parts: humanoidParts(0, {
       armR: { name: 'casting hand', disablesSkills: ['enemy_raise_dead', 'enemy_bone_mend'] },
       head: { name: 'hooded head', disablesSkills: ['enemy_grave_whisper'] },
@@ -150,7 +150,7 @@ export const OSSUARY_ENEMY_DEFS: readonly EnemyDef[] = [
     tags: ['undead'],
     size: 1,
     stats: { maxHp: 96, speed: 88, dodge: 3, critChance: 6, accuracy: 3, ...UNDEAD_RESISTS, resistFrost: 30, resistFire: 20 },
-    scaling: { hpPct: 18, damagePct: 12 },
+    scaling: { hpPct: 15, damagePct: 10 },
     parts: humanoidParts(3, {
       head: { name: 'helm', armor: 4 },
       torso: { name: 'breastplate', armor: 4 },
@@ -181,7 +181,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     tags: ['human', 'cultist'],
     size: 1,
     stats: { maxHp: 22, speed: 100, dodge: 8, critChance: 6 },
-    scaling: { hpPct: 18, damagePct: 12 },
+    scaling: { hpPct: 15, damagePct: 10 },
     parts: humanoidParts(0, { armR: { name: 'knife hand' }, head: { disablesSkills: ['enemy_dark_chant'] } }),
     skills: [
       { skillId: 'enemy_sacrificial_knife', weight: 10 },
@@ -202,7 +202,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     tags: ['human', 'cultist'],
     size: 1,
     stats: { maxHp: 28, speed: 104, dodge: 5, critChance: 5, resistBleed: 40 },
-    scaling: { hpPct: 18, damagePct: 12 },
+    scaling: { hpPct: 15, damagePct: 10 },
     parts: humanoidParts(0, { torso: { name: 'flayed back' }, armR: { name: 'scourge arm', disablesSkills: ['enemy_self_flagellate'] } }),
     skills: [
       { skillId: 'enemy_scourge', weight: 10 },
@@ -223,7 +223,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     tags: ['beast'],
     size: 1,
     stats: { maxHp: 23, speed: 126, dodge: 14, critChance: 8 },
-    scaling: { hpPct: 18, damagePct: 12 },
+    scaling: { hpPct: 15, damagePct: 10 },
     parts: beastParts(0, { head: { name: 'muzzle', disablesSkills: ['enemy_hound_bite', 'enemy_hound_howl'] } }),
     skills: [
       { skillId: 'enemy_hound_bite', weight: 10 },
@@ -244,7 +244,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     tags: ['human', 'cultist'],
     size: 1,
     stats: { maxHp: 20, speed: 98, dodge: 6, critChance: 4, resistOccult: 30 },
-    scaling: { hpPct: 18, damagePct: 12 },
+    scaling: { hpPct: 15, damagePct: 10 },
     parts: humanoidParts(0, {
       armR: { name: 'ringed hand', disablesSkills: ['enemy_transfusion'] },
       head: { name: 'mitred head', disablesSkills: ['enemy_sermon_of_blood', 'enemy_hemorrhage_curse'] },
@@ -269,7 +269,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     tags: ['vampire', 'undead'],
     size: 1,
     stats: { maxHp: 28, speed: 114, dodge: 14, critChance: 8, resistBleed: 60, resistHoly: -35, resistFire: -20, resistOccult: 20 },
-    scaling: { hpPct: 18, damagePct: 12 },
+    scaling: { hpPct: 15, damagePct: 10 },
     parts: humanoidParts(0, { head: { name: 'pale face', disablesSkills: ['enemy_draining_bite', 'enemy_mesmerize'] } }),
     skills: [
       { skillId: 'enemy_draining_bite', weight: 9 },
@@ -291,7 +291,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     tags: ['human'],
     size: 1,
     stats: { maxHp: 92, speed: 82, dodge: 2, critChance: 8, accuracy: 3 },
-    scaling: { hpPct: 18, damagePct: 12 },
+    scaling: { hpPct: 15, damagePct: 10 },
     parts: humanoidParts(2, {
       head: { name: 'hooded head', armor: 1 },
       torso: { name: 'leather apron', armor: 3 },
@@ -322,7 +322,7 @@ export const SPECIAL_CREATURE_DEFS: readonly EnemyDef[] = [
     tags: ['eldritch', 'beast'],
     size: 1,
     stats: { maxHp: 55, speed: 96, dodge: 0, critChance: 8, accuracy: 5, resistBlight: 60 },
-    scaling: { hpPct: 18, damagePct: 12 },
+    scaling: { hpPct: 15, damagePct: 10 },
     parts: amorphousParts(2, {
       core: { name: 'gullet' },
       mass: { name: 'lid and planks', armor: 4 },
@@ -347,7 +347,7 @@ export const SPECIAL_CREATURE_DEFS: readonly EnemyDef[] = [
     tags: ['undead'],
     size: 1,
     stats: { maxHp: 26, speed: 100, dodge: 5, critChance: 5, ...UNDEAD_RESISTS },
-    scaling: { hpPct: 18, damagePct: 12 },
+    scaling: { hpPct: 15, damagePct: 10 },
     parts: humanoidParts(1, { head: { name: 'skull' }, torso: { name: 'ribcage' } }),
     skills: [
       { skillId: 'enemy_thrall_strike', weight: 10 },

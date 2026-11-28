@@ -3,13 +3,14 @@
  * numbers the targets in docs/systems/combat.md are written in. Used by balance.test.ts (bands as assertions),
  * by the bench that prints the table of the doc, and reusable by tools (`sim:balance`).
  */
-import { createRng } from '../../core/rng';
-import { BODY_PARTS, ORIGINS } from '../../data/ids';
+import { createRng, hashSeed } from '../../core/rng';
+import { BODY_PARTS, EQUIP_SLOTS, ORIGINS, RULE_FLAGS } from '../../data/ids';
 import type { CreatureId, DungeonId, ItemBaseId, OriginId } from '../../data/ids';
 import { encountersFor, getEncounter, instantiateEncounter } from '../../data/enemies';
 import { bodyHpPct, healBody, partMaxHp } from '../body';
 import { heroGrids, removeFromGrid } from '../inventory';
-import { computeStats } from '../stats';
+import { generateItem } from '../items';
+import { allocatableNodes, allocateNode, computeStats, grantXp, xpToNext } from '../stats';
 import type { CombatContext, DeathCause, EncounterDef, EncounterInstance, Hero } from '../types';
 import { simulateFight } from './index';
 import { beltCount, give as giveTo, makeHero, restore } from './testkit';
@@ -201,6 +202,44 @@ export function challenger(origin: OriginId, extra: HeroOptions = {}): () => Her
   return () => structuredClone(withSupplies);
 }
 
+/** Later tiers, as `pnpm sim:balance` builds them: a challenger levelled up, with the kit's gear re-rolled better. */
+export const VETERAN_TIERS = {
+  l8: { level: 8, ilvl: 4, rarity: 'magic' },
+  l12: { level: 12, ilvl: 6, rarity: 'rare' },
+} as const;
+
+/**
+ * A veteran: the challenger raised to the tier's level (points on seeded allocatable nodes that are not
+ * keystones) wearing the same kit bases regenerated at the tier's item level and rarity. `variants` differently
+ * rolled heroes are built once and handed out in turn, so one lucky ring does not decide a cell.
+ */
+export function veteran(origin: OriginId, tier: keyof typeof VETERAN_TIERS, variants = 6, seed = 1): () => Hero {
+  const spec = VETERAN_TIERS[tier];
+  const keystones: readonly string[] = RULE_FLAGS;
+  const pool: Hero[] = [];
+  for (let v = 0; v < variants; v++) {
+    const hero = challenger(origin)();
+    const rng = createRng(hashSeed(seed, origin, tier, v));
+    const ctx = { rng: rng.state, ids: { next: 600_000 + v * 1000 } };
+    while (hero.level < spec.level) grantXp(hero, Math.max(1, xpToNext(hero.level) - hero.xp));
+    for (let guard = 0; hero.skillPoints > 0 && guard < 200; guard++) {
+      const nodes = allocatableNodes(hero);
+      const plain = nodes.filter((id) => !keystones.includes(id));
+      const options = plain.length > 0 ? plain : nodes;
+      if (options.length === 0 || !allocateNode(hero, rng.pick(options)).ok) break;
+    }
+    for (const slot of EQUIP_SLOTS) {
+      const item = hero.inventory.equipment[slot];
+      if (!item || slot === 'belt' || slot === 'backpack' || slot === 'pouch') continue;
+      hero.inventory.equipment[slot] = generateItem(item.baseId, ctx, { ilvl: spec.ilvl, rarity: spec.rarity });
+    }
+    restore(hero);
+    pool.push(hero);
+  }
+  let next = 0;
+  return () => structuredClone(pool[next++ % pool.length] as Hero);
+}
+
 function makeSupplies(hero: Hero, supplies: Partial<Record<ItemBaseId, number>>): Hero {
   // Re-use makeHero's stowing through a throwaway hero would lose the level; stow directly instead.
   const ctx = { rng: { a: 1, b: 2, c: 3, d: 4 }, ids: { next: 500_000 } };
@@ -228,6 +267,41 @@ export function balanceTable(fights: number, seed = 2024): BalanceRow[] {
     add('bone_warden, level 4 + supplies', origin, measure(challenger(origin), tablePicker('ossuary', 1, 'boss'), { fights, seed: seed + 3, context: { roomType: 'boss', canFlee: false } }));
   }
   return rows;
+}
+
+/** The deeper rows: where a veteran of the tier stands. Kit bases only, so read them as a floor (see the doc). */
+export const DEEP_ROWS: readonly { dungeon: DungeonId; depth: number; tier: keyof typeof VETERAN_TIERS }[] = [
+  { dungeon: 'ossuary', depth: 2, tier: 'l8' },
+  { dungeon: 'ossuary', depth: 3, tier: 'l12' },
+  { dungeon: 'crimson_cathedral', depth: 1, tier: 'l8' },
+  { dungeon: 'crimson_cathedral', depth: 2, tier: 'l12' },
+  { dungeon: 'crimson_cathedral', depth: 3, tier: 'l12' },
+];
+
+export function deepTable(fights: number, seed = 2024): BalanceRow[] {
+  const rows: BalanceRow[] = [];
+  for (const row of DEEP_ROWS) {
+    for (const kind of ['combat', 'elite', 'boss'] as const) {
+      for (const origin of ORIGINS) {
+        const context = { dungeon: row.dungeon, depth: row.depth, canFlee: kind !== 'boss', light: 80 };
+        const stats = measure(veteran(origin, row.tier), tablePicker(row.dungeon, row.depth, kind), { fights, seed: seed + row.depth, context });
+        rows.push({ scenario: `${row.dungeon} L${row.depth} ${kind}, ${row.tier}`, origin, stats });
+      }
+    }
+  }
+  return rows;
+}
+
+/** One line per scenario, a win-rate column per origin. */
+export function formatWinGrid(rows: readonly BalanceRow[]): string {
+  const scenarios = [...new Set(rows.map((r) => r.scenario))];
+  const lines = scenarios.map((sc) => {
+    const cells = ORIGINS.map((o) => rows.find((r) => r.scenario === sc && r.origin === o)?.stats);
+    const mean = cells.reduce((n, c) => n + (c?.win ?? 0), 0) / cells.length;
+    const turns = cells.reduce((n, c) => n + (c?.turns ?? 0), 0) / cells.length;
+    return `| ${sc} | ${cells.map((c) => (c ? pct(c.win) : '')).join(' | ')} | ${pct(mean)} | ${num(turns, 0)} |`;
+  });
+  return [`| scenario | ${ORIGINS.join(' | ')} | mean | actions |`, `|---|${ORIGINS.map(() => '---').join('|')}|---|---|`, ...lines].join('\n');
 }
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;

@@ -60,9 +60,9 @@ export const ENCOUNTERS: readonly EncounterDef[] = [
   // --- Ossuary: elites -----------------------------------------------------------------------------------------
   enc('oss_grave_knight', O, 'elite', [1, 1], 10, ['grave_knight']),
   enc('oss_knight_and_squire', O, 'elite', [2, 2], 6, ['grave_knight', 'skeleton_archer']),
-  enc('oss_knight_retinue', O, 'elite', [2, 2], 10, ['grave_knight', 'skeleton_soldier', 'crypt_acolyte']),
-  enc('oss_knight_vigil', O, 'elite', [3], 10, ['grave_knight', 'skeleton_soldier', 'skeleton_archer', 'crypt_acolyte']),
-  enc('oss_twin_knights', O, 'elite', [3], 6, ['grave_knight', 'grave_knight', 'crypt_acolyte']),
+  enc('oss_knight_retinue', O, 'elite', [2, 2], 10, ['grave_knight', 'skeleton_soldier']),
+  enc('oss_knight_vigil', O, 'elite', [3], 10, ['grave_knight', 'skeleton_soldier', 'crypt_acolyte']),
+  enc('oss_twin_knights', O, 'elite', [3], 4, ['grave_knight', 'grave_knight']),
   // --- Ossuary: bosses -----------------------------------------------------------------------------------------
   enc('boss_bone_warden', O, 'boss', [1, 1], 1, ['bone_warden']),
   enc('boss_rat_mother', O, 'boss', [2, 2], 1, ['rat_mother', 'bone_rat_swarm']),
@@ -90,9 +90,9 @@ export const ENCOUNTERS: readonly EncounterDef[] = [
   // --- Crimson Cathedral: elites -------------------------------------------------------------------------------
   enc('cat_executioner', C, 'elite', [1, 1], 10, ['executioner']),
   enc('cat_executioner_and_hound', C, 'elite', [2, 2], 6, ['executioner', 'beast_hound']),
-  enc('cat_public_execution', C, 'elite', [2, 2], 10, ['executioner', 'blood_cultist', 'crimson_priest']),
-  enc('cat_tribunal', C, 'elite', [3], 10, ['executioner', 'flagellant_zealot', 'vampire_thrall', 'crimson_priest']),
-  enc('cat_two_headsmen', C, 'elite', [3], 6, ['executioner', 'executioner', 'crimson_priest']),
+  enc('cat_public_execution', C, 'elite', [2, 2], 10, ['executioner', 'blood_cultist']),
+  enc('cat_tribunal', C, 'elite', [3], 10, ['executioner', 'flagellant_zealot', 'crimson_priest']),
+  enc('cat_two_headsmen', C, 'elite', [3], 4, ['executioner', 'executioner']),
   // --- Crimson Cathedral: bosses -------------------------------------------------------------------------------
   enc('boss_vicar_sanguis', C, 'boss', [1, 1], 1, ['vicar_sanguis']),
   enc('boss_bleeding_saint', C, 'boss', [2, 2], 1, ['blood_cultist', 'bleeding_saint']),

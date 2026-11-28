@@ -366,7 +366,7 @@ export const WEAPON_SKILL_DEFS: readonly SkillDef[] = [
     target: single([1]),
     accuracy: 87,
     effects: [
-      { kind: 'damage', damageType: 'blunt', amount: wpn(1.05), versus: { undead: 1.45 } },
+      { kind: 'damage', damageType: 'blunt', amount: wpn(1.25), armorPierce: 0.2, versus: { undead: 1.35 } },
       { kind: 'damage', damageType: 'stress', amount: { min: 10, max: 16, scale: 'none' }, versus: { undead: 1 }, canCrit: false },
     ],
     anim: 'swing_heavy',
