@@ -109,6 +109,29 @@ function candlestick(c: PropCanvas, x: number, y: number, h: number, seed: numbe
     g.fillCircle(Math.round(x), ky, Math.max(1, sw * 2), (px, py) => (px + py < x + ky ? G[5]! : G[2]!));
   }
   const panY = Math.round(y - h);
+  // two side branches curling out of the upper knop, each with its own pan and a shorter candle
+  const armR = Math.max(0.7, 0.008 * k);
+  const ky = y - h * 0.7;
+  for (const s of [-1, 1]) {
+    const ex = x + s * 0.075 * k;
+    const ey = y - h * 0.86;
+    let px = x;
+    let py = ky;
+    for (let q = 1; q <= 10; q++) {
+      const j = q / 10;
+      const nx = x + (ex - x) * Math.sin(j * Math.PI * 0.5);
+      const ny = ky + (ey - ky) * (1 - Math.cos(j * Math.PI * 0.5)) + Math.sin(j * Math.PI) * 0.015 * k;
+      g.capsule(px, py, nx, ny, armR, armR, (s2) => (s2 > 0.3 ? G[4]! : s2 > -0.3 ? G[3]! : G[1]!));
+      px = nx;
+      py = ny;
+    }
+    const pw = Math.max(1, Math.round(bw * 0.5));
+    for (let i = -pw; i <= pw; i++) {
+      g.set(Math.round(ex) + i, Math.round(ey), G[4]!);
+      g.set(Math.round(ex) + i, Math.round(ey) + 1, G[1]!);
+    }
+    candle(c, ex, Math.round(ey), Math.max(2, 0.026 * k), Math.max(3, 0.08 * k), seed + 7 * s, tMs + 90 * s, true);
+  }
   for (let i = -Math.round(bw * 0.8); i <= bw * 0.8; i++) {
     g.set(Math.round(x) + i, panY, G[4]!);
     g.set(Math.round(x) + i, panY + 1, G[1]!);
@@ -211,16 +234,26 @@ export function altar(k: number, t: number): FpSprite {
   const mensaY = Math.round(mTop);
   candlestick(c, c.X(-0.42), mensaY, 0.17 * k, 91, t);
   candlestick(c, c.X(0.42), mensaY, 0.17 * k, 92, t + 170);
-  // chalice on its side, cup toward the spill
-  const chx = c.X(0.17);
-  const chr = Math.max(2, 0.035 * k);
-  c.fill(chx - chr * 2.2, mensaY - chr * 1.6, chx + chr, mensaY, (px, py) => {
-    const cup = Math.hypot((px - (chx - chr * 0.6)) / (chr * 1.2), (py - (mensaY - chr * 0.8)) / chr) < 1;
-    const stem = py > mensaY - chr * 0.5 && px > chx && px < chx + chr * 0.9;
-    const foot = Math.abs(px - (chx + chr)) < 1 && py > mensaY - chr * 1.5;
-    return cup || stem || foot;
-  }, (px, py) => (py < mensaY - chr * 1.1 ? G[6]! : px < chx - chr ? G[5]! : G[3]!));
-  g.set(Math.round(chx - chr * 1.9), Math.round(mensaY - chr * 0.6), BL[6]!);
+  // a chalice knocked on its side: the bowl's dark mouth toward the spill, a knopped stem, the round foot standing up
+  const chx = c.X(0.16);
+  const chr = Math.max(2, 0.03 * k);
+  const cyy = mensaY - chr * 0.95;
+  // bowl: a cone lying on its side, widening toward the mouth on the left
+  c.fill(chx - chr * 2.4, cyy - chr, chx, cyy + chr, (px, py) => {
+    const j = (chx - px) / (chr * 2.4); // 0 at the stem .. 1 at the mouth
+    return j >= 0 && j <= 1 && Math.abs(py - cyy) <= chr * (0.25 + j * 0.75);
+  }, (px, py) => {
+    const j = (chx - px) / (chr * 2.4);
+    if (j > 0.88) return Math.abs(py - cyy) < chr * 0.6 ? BL[4]! : G[5]!; // the mouth, wine-dark inside
+    return py < cyy - chr * 0.2 * (0.25 + j * 0.75) ? G[6]! : py > cyy + chr * 0.4 ? G[2]! : G[4]!;
+  });
+  // stem with a knop, the foot as an upright disc
+  for (let px = Math.round(chx); px < chx + chr * 1.2; px++) {
+    g.set(px, Math.round(cyy), G[4]!);
+    g.set(px, Math.round(cyy) + 1, G[2]!);
+  }
+  g.fillCircle(Math.round(chx + chr * 0.55), Math.round(cyy), Math.max(1, chr * 0.3), (px, py) => (px + py < chx + chr * 0.55 + cyy ? G[5]! : G[2]!));
+  c.fill(chx + chr * 1.2, cyy - chr * 0.95, chx + chr * 1.2 + Math.max(1, chr * 0.4), cyy + chr * 0.95, () => true, (px) => (px < chx + chr * 1.35 ? G[5]! : G[2]!));
   // an open book at the left, its pages catching the light
   const bk = c.X(-0.2);
   const bkw = Math.max(4, 0.13 * k);

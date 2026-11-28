@@ -508,17 +508,19 @@ export function gibbetCage(k: number, t: number): FpSprite {
   c.fill(tx - 0.075 * k, cTop, tx + 0.075 * k, cBot, (px, py) => {
     const v = (py - cTop) / (cBot - cTop);
     return Math.abs(px - tx) < 0.07 * k * (1 - v * 0.45);
-  }, (px, py) => tone('flesh', 1.2 + (valueNoise2(px / 3, py / 3, 3) - 0.5) * 1.4 - (px > tx + 0.03 * k ? 0.5 : 0), px, py));
+  }, (px, py) => (valueNoise2(px / 3, py / 3, 3) > 0.55 ? F[1]! : valueNoise2(px / 2, py / 4, 4) > 0.5 ? F[0]! : S[1]!));
   for (let py = Math.round(cTop); py < cBot + 0.04 * k; py++) g.set(Math.round(tx), py, (py & 1) ? B[3]! : B[4]!);
-  const nr = Math.max(3, Math.round(0.2 * k / Math.max(2.5, 0.03 * k)));
+  const nr = Math.max(3, Math.round(0.16 * k / Math.max(2.5, 0.032 * k)));
   for (let i = 0; i < nr; i++) {
     const ry = cTop + (i + 0.5) * ((cBot - cTop) / nr);
     const hw = 0.068 * k * (1 - (i / nr) * 0.45);
     for (const side of [-1, 1]) {
-      for (let q = 0; q <= hw; q++) {
+      // a rib leaves the spine, arcs outward and sweeps down (seen from the front: a drooping curve)
+      for (let q = 1; q <= hw; q += 0.5) {
+        const j = q / hw;
         const px = tx + side * q;
-        const py = ry + Math.sin((q / hw) * Math.PI * 0.7) * 0.012 * k - (q / hw) * 0.01 * k;
-        g.set(Math.round(px), Math.round(py), side < 0 ? B[5]! : B[3]!);
+        const py = ry - Math.sin(j * Math.PI * 0.5) * 0.01 * k + j * j * 0.04 * k;
+        g.set(Math.round(px), Math.round(py), side < 0 ? (j < 0.7 ? B[5]! : B[4]!) : j < 0.5 ? B[4]! : B[3]!);
       }
     }
   }

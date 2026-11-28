@@ -492,50 +492,52 @@ export function roseWindow(seed = 2501): GlassTexture {
   const eyeRing = pane({ ramp: 'violet', v: 3.4 });
   const ring = pane({ ramp: 'gold', v: 4.6 });
   const petals: number[] = [];
-  const outer: number[] = [];
+  const tips: number[] = [];
+  const lights: number[] = [];
   for (let k = 0; k < 12; k++) {
     petals.push(pane(k % 2 ? { ramp: 'blood', v: 4.6 } : { ramp: 'violet', v: 4.4 }));
-    outer.push(pane(k % 3 === 0 ? { ramp: 'teal', v: 3.8 } : k % 2 ? { ramp: 'violet', v: 3.6 } : { ramp: 'blood', v: 3.8 }));
+    tips.push(pane({ ramp: 'gold', v: k % 2 ? 4.6 : 5.2 }));
+    lights.push(pane(k % 3 === 0 ? { ramp: 'teal', v: 4.4 } : k % 2 ? { ramp: 'violet', v: 3.8 } : { ramp: 'blood', v: 4 }));
   }
   const stone: [number, number][] = [];
   for (let y = 0; y < TEX; y++) for (let x = 0; x < TEX; x++) {
     const dx = x + 0.5 - cx;
     const dy = y + 0.5 - cy;
     const d = Math.hypot(dx, dy);
-    if (d > R0 - 4) continue;
+    if (d > R0 - 3) continue;
     const a = Math.atan2(dy, dx) + Math.PI;
     const seg = Math.floor(a / (Math.PI / 6)) % 12;
-    const f = ((a / (Math.PI / 6)) % 1 + 1) % 1;
-    let id: number;
+    const f = ((a / (Math.PI / 6)) % 1 + 1) % 1; // 0..1 across the segment
+    const across = Math.abs(f - 0.5) * (Math.PI / 6) * d; // texels from the segment's centre line
+    let id = -1;
     if (d < 7.5) {
       const almond = Math.abs(dx) < 5.6 && Math.abs(dy) < 3.2 * Math.sqrt(Math.max(0, 1 - (dx / 6) ** 2));
       id = almond ? (d < 2 ? iris : eyeWhite) : eyeRing;
-    } else if (d < 9.5) id = ring;
-    else {
-      // tracery spokes (stone) between the petals; petals end in a pointed cusp; an outer ring of small lights
-      const spokeHalf = 0.06 + 0.5 / d;
-      if (Math.abs(f - 0.5) > 0.5 - spokeHalf) {
-        stone.push([x, y]);
-        continue;
-      }
-      if (d > 17 && d < 18.6) {
-        stone.push([x, y]);
-        continue;
-      }
-      id = d < 17 ? petals[seg]! : outer[seg]!;
-      // cusps: a small stone point into each petal near its tip
-      if (d > 14 && d < 17 && Math.abs(f - 0.5) > 0.38) {
-        stone.push([x, y]);
-        continue;
-      }
+    } else if (d < 9) id = ring;
+    else if (d < 20.5) {
+      // a petal: a lancet-shaped light per segment, pointed at its outer end, a gold tip
+      const half = Math.min(3 + (d - 9) * 0.3, 3.2 + (20.5 - d) * 0.6);
+      if (across < half) id = d > 17.5 ? tips[seg]! : petals[seg]!;
+    } else {
+      // the outer ring of small round lights, one per segment
+      const lx = cx + Math.cos(((seg + 0.5) * Math.PI) / 6 - Math.PI) * 23.2;
+      const ly = cy + Math.sin(((seg + 0.5) * Math.PI) / 6 - Math.PI) * 23.2;
+      if (Math.hypot(x + 0.5 - lx, y + 0.5 - ly) < 3) id = lights[seg]!;
+    }
+    if (id < 0) {
+      stone.push([x, y]);
+      continue;
     }
     labels[y * TEX + x] = id;
   }
   leadGlass(g, mask, labels, panes, 0, 0, TEX, TEX);
+  // the tracery: carved stone between the lights, a lit edge toward the upper left, a shadowed one opposite
+  const isStone = new Uint8Array(TEX * TEX);
+  for (const [x, y] of stone) isStone[y * TEX + x] = 1;
   for (const [x, y] of stone) {
-    const dx = x + 0.5 - cx;
-    const dy = y + 0.5 - cy;
-    g.set(x, y, dx + dy < 0 ? S[7]! : S[5]!);
+    const litEdge = !isStone[y * TEX + x - 1] || !isStone[(y - 1) * TEX + x];
+    const darkEdge = !isStone[y * TEX + x + 1] || !isStone[(y + 1) * TEX + x];
+    g.set(x, y, litEdge && !darkEdge ? S[8]! : darkEdge && !litEdge ? S[4]! : rd('stone', 6, x, y, 0.4));
   }
   g.set(cx - 1, cy - 1, S[0]!);
   g.set(cx, cy - 1, S[0]!);
@@ -582,10 +584,10 @@ export function columnCluster(seed = 2601): PixelBuffer {
   // the shaft ring (annulet) rows 26..33: tarnished gilt bands per shaft, lit top roll
   for (let y = 26; y < 34; y++) {
     for (let x = 0; x < TEX; x++) {
-      const s = shafts.find((q) => x >= q.a - 1 && x < q.b + 1);
-      const u = s ? (x + 0.5 - (s.a - 1)) / (s.b - s.a + 2) : 0.5;
+      const s = shafts.find((q) => x >= q.a && x < q.b);
+      const u = s ? (x + 0.5 - s.a) / (s.b - s.a) : 0.5;
       const j = y - 26;
-      const prof = [4.6, 3.8, 3.1, 2.6, 2.2, 2.6, 1.6, 1][j]!;
+      const prof = [4, 3.2, 2.6, 2.1, 1.8, 2.2, 1.4, 0.9][j]!;
       let v = prof + (u < 0.3 ? 0.8 : u > 0.8 ? -0.8 : 0);
       // tarnish: dark green-brown blooms on the gilt
       if (tnoise(x, y, 4, seed + 9) > 0.66) v -= 1;

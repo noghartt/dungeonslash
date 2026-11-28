@@ -176,7 +176,7 @@ export function ribVault(seed = 3301): PixelBuffer {
       const a = Math.atan2(dy, dx);
       const petal = Math.cos(a * 8) * 0.9;
       const lit = -(dx + dy) / Math.max(1, d);
-      let v = 2.7 + lit * 1.1 + (d < r - 1.5 ? 0.2 : -0.7) + (Math.cos(a * 8) > 0.3 && d > r * 0.45 ? 0.5 : 0);
+      let v = 2.1 + lit * 1.1 + (d < r - 1.5 ? 0.2 : -0.7) + (Math.cos(a * 8) > 0.3 && d > r * 0.45 ? 0.5 : 0);
       if (d > r - 1.2 + petal * 0.6) v = 1;
       // tarnish
       if (tnoise(x, y, 3, seed + 7) > 0.66) v -= 1;
