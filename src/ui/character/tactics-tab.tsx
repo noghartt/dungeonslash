@@ -370,7 +370,11 @@ function ConditionEditor({
             min={f.min}
             max={f.max}
             value={String(rec['value'] ?? 0)}
-            onChange={(e) => onChange(setConditionField(cond, 'value', (e.currentTarget as HTMLInputElement).value))}
+            // onInput, not onChange: preact/compat (loaded by other screens) remaps onChange of inputs to 'input'
+            onInput={(e) => {
+              const raw = (e.currentTarget as HTMLInputElement).value;
+              if (raw.trim() !== '') onChange(setConditionField(cond, 'value', raw));
+            }}
           />
         ) : (
           <select key={f.key} class="ds-select" data-testid={`${prefix}-${f.key}`} value={String(rec[f.key])} onChange={(e) => onChange(setConditionField(cond, f.key, (e.currentTarget as HTMLSelectElement).value))}>
