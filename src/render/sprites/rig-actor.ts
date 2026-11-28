@@ -174,23 +174,27 @@ export class RigActor implements ActorSprite {
   }
 
   /**
-   * Advance the event clock by dtMs (scaled by speed). Moments fire at their exact time, in chronological order
-   * (release before impact when they coincide), with `this.time` set to the moment; if a callback starts another
-   * animation, the rest of the step is applied to that one. One-shots end on their last pose, fire `done`, then
-   * return to idle (death -> dead; a one-shot dead rests) unless a done-listener chained something else.
+   * Advance by dtMs of wall time; each clip consumes it at its own play speed. Moments fire at their exact time, in
+   * chronological order (release before impact when they coincide), with `this.time` set to the moment; if a
+   * callback starts another animation, the rest of the wall time goes to that one (at its speed). One-shots end on
+   * their last pose, fire `done`, then return to idle (death -> dead; a one-shot dead rests) unless a done-listener
+   * chained something else. Speed 0 freezes the clip.
    */
   update(dtMs: number): void {
-    let remaining = dtMs * this.speed;
+    let wall = dtMs;
     // guard against pathological loops (zero-length clips, listeners replaying forever)
-    for (let guard = 0; remaining > 0 && guard < 64; guard++) {
+    for (let guard = 0; wall > 0 && guard < 64; guard++) {
       const token = this.playToken;
+      const speed = this.speed;
+      if (!(speed > 0)) return;
       const tm = this.clip().timing;
       const d = Math.max(1, tm.duration);
       const loop = this.looping();
       // a one-shot `dead` (e.g. a corpse dragged away) rests on its last pose once it has ended
       if (!loop && this.current === 'dead' && this.t >= d) return;
       const before = this.t;
-      const after = before + remaining;
+      const after = before + wall * speed;
+      const wallAt = (clipT: number) => wall - (clipT - before) / speed;
       // moments inside (before, after], in time order
       const moments: { at: number; type: 'release' | 'impact' }[] = [];
       const firstCycle = Math.floor(before / d);
@@ -209,7 +213,7 @@ export class RigActor implements ActorSprite {
         this.t = m.at;
         this.emit(m.type);
         if (token !== this.playToken) {
-          remaining = after - m.at;
+          wall = wallAt(m.at);
           chained = true;
           break;
         }
@@ -225,7 +229,7 @@ export class RigActor implements ActorSprite {
           if (this.current === 'dead') return; // rests
           this.play(wasDeath ? 'dead' : 'idle');
         }
-        remaining = after - d;
+        wall = wallAt(d);
         continue;
       }
       this.t = after;
@@ -233,10 +237,11 @@ export class RigActor implements ActorSprite {
     }
   }
 
-  /** Clip-local time (looping clips wrap, one-shots clamp), snapped to the frame slice: what everything samples. */
+  /** Clip-local time (looping clips wrap, one-shots clamp to their end), snapped to the frame slice: what everything samples. */
   private localT(): number {
     const d = Math.max(1, this.clip().timing.duration);
-    const t = this.looping() ? this.t % d : Math.min(this.t, d);
+    if (!this.looping() && this.t >= d) return d; // a finished one-shot shows its exact last pose
+    const t = this.looping() ? this.t % d : this.t;
     return Math.floor(t / FRAME_SLICE + 1e-6) * FRAME_SLICE;
   }
 

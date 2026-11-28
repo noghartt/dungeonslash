@@ -4,13 +4,49 @@ import type { SkillAnim } from '../../sim/types';
 import { blankHero } from '../../sim/defaults';
 import { PixelBuffer } from '../pixel/buffer';
 import { ACTOR_ANIMS, ANIM_FALLBACK, SKILL_ANIMS, createEnemyActor, createHeroActor, heroLook, type ActorEvent } from './index';
-import { RigActor } from './rig-actor';
+import { RigActor, type RigActorDef, type RigClip } from './rig-actor';
+import { skeleton, type Pose } from '../pixel/rig';
 import { REFERENCE_HERO_DEF, placeholderActor } from './reference';
 import { PAL } from '../pixel/palette';
 
 // compile-time: SKILL_ANIMS lists every SkillAnim of the contract
 type Missing = Exclude<SkillAnim, (typeof SKILL_ANIMS)[number]>;
 const exhaustive: [Missing] extends [never] ? true : false = true;
+
+
+// A synthetic actor whose poses expose the clip time and the phase through the root, so tests can read them back
+// through attach(): root x = 20 * clip progress (one-shots) + 100 * phase.
+function synthDef(): RigActorDef {
+  const prog = (d: number): RigClip['pose'] => (t, st): Pose => ({ root: [20 * (t / d) + 100 * st.phase, 0] });
+  const one = (d: number, impact?: number, release?: number): RigClip => ({ pose: prog(d), timing: { duration: d, loop: false, impact, release } });
+  return {
+    id: 'hero',
+    rig: {
+      skeleton: skeleton([
+        { name: 'body', offset: [0, -10], len: 10, angle: Math.PI },
+        { name: 'arm', parent: 'body', offset: [0, -8], len: 8, angle: Math.PI / 2 },
+        { name: 'hand', parent: 'arm', offset: [0, 8], len: 4, angle: Math.PI / 2 },
+      ]),
+      parts: (['body', 'arm', 'hand'] as const).map((bone, i) => ({ id: bone, bone, z: i, draw: (g, b) => g.line(Math.round(b.x0), Math.round(b.y0), Math.round(b.x1), Math.round(b.y1), PAL.bone[5]!) })),
+    },
+    size: { w: 120, h: 40, origin: [20, 36] },
+    height: 20,
+    ranks: 1,
+    facing: 'right',
+    clips: {
+      idle: { pose: (_t, st) => ({ root: [100 * st.phase, 0] }), timing: { duration: 400, loop: true, impact: 0.5 } },
+      swing_heavy: one(1000, 0.5, 0.5),
+      hit: one(400),
+      death: one(900),
+      transform: one(600),
+    },
+    partBones: { armR: 'arm', legR: 'hand' },
+    attach: { head: { bone: 'body' } },
+    emissive: [],
+    blood: 'fresh',
+  };
+}
+const rootX = (a: RigActor) => a.attach('head')![0];
 
 describe('actor contract', () => {
   it('lists every skill anim and gives every anim a fallback chain', () => {
@@ -39,25 +75,61 @@ describe('actor contract', () => {
     expect(hero.anim).toBe('hit');
   });
 
-  it('fires moments at their exact time and hands the rest of a big step to a chained anim', () => {
-    const hero = new RigActor(REFERENCE_HERO_DEF);
-    const tm = hero.timing('swing_heavy');
-    const at: number[] = [];
-    hero.play('swing_heavy', { onEvent: (e) => e.type === 'impact' && (at.push(hero.time), hero.play('hit')) });
-    const step = tm.impact! * tm.duration + 40;
-    hero.update(step); // one big step crosses the impact
-    expect(at).toEqual([tm.impact! * tm.duration]);
-    expect(hero.anim).toBe('hit');
-    expect(hero.time).toBeCloseTo(40);
+  it('fires moments at their exact time (release first) and gives the rest of the wall time to a chained anim at its own speed', () => {
+    const a = new RigActor(synthDef());
+    const seen: string[] = [];
+    a.play('swing_heavy', { speed: 2, onEvent: (e) => (seen.push(`${e.type}@${a.time}`), e.type === 'impact' && a.play('hit')) });
+    a.update(500 / 2 + 40); // impact at 500 clip ms = 250 wall ms at speed 2, then 40 ms of hit at speed 1
+    expect(seen).toEqual(['release@500', 'impact@500']);
+    expect(a.anim).toBe('hit');
+    expect(a.time).toBeCloseTo(40);
+    a.play('hit', { speed: 0 });
+    a.update(1000);
+    expect(a.time).toBe(0); // speed 0 freezes
   });
 
-  it('fires a looping clip moment every cycle and wraps its pose', () => {
-    const hero = new RigActor(REFERENCE_HERO_DEF);
-    const d = hero.timing('idle').duration;
-    hero.play('idle');
-    const a = Array.from(hero.frame().buf.data);
-    hero.update(d * 3); // three whole cycles later the pose is the same
-    expect(Array.from(hero.frame().buf.data)).toEqual(a);
+  it('fires a looping clip moment every cycle within one coarse step and wraps its pose', () => {
+    const a = new RigActor(synthDef());
+    let impacts = 0;
+    a.onEvent((e) => e.type === 'impact' && impacts++);
+    a.play('idle');
+    const x0 = rootX(a);
+    a.update(400 * 3 + 10);
+    expect(impacts).toBe(3);
+    expect(rootX(a)).toBe(x0);
+  });
+
+  it('samples the exact last pose of a one-shot when it ends', () => {
+    const a = new RigActor(synthDef());
+    let atDone = -1;
+    a.play('death', { onEvent: (e) => e.type === 'done' && (atDone = rootX(a)) });
+    a.update(5000);
+    expect(atDone).toBeCloseTo(20);
+  });
+
+  it('detaches only bones still attached: a hand cut earlier does not come off again with its arm', () => {
+    const fresh = new RigActor(synthDef()).detach('armR')!;
+    const a = new RigActor(synthDef());
+    expect(a.detach('legR')).toBeDefined(); // the hand
+    const arm = a.detach('armR')!;
+    const count = (g: { buf: { data: Uint32Array } }) => g.buf.data.filter((c) => c >>> 24).length;
+    expect(count(arm)).toBeLessThan(count(fresh));
+    expect(a.detach('legR')).toBeUndefined();
+  });
+
+  it('steps a boss phase when transform ends (listeners see it); setPhase jumps without animating', () => {
+    const a = new RigActor(synthDef(), { phase: 0 });
+    const v0 = a.frame();
+    a.setPhase(0);
+    expect(a.frame()).toBe(v0); // same phase: cached frame kept
+    let phaseXAtDone = -1;
+    a.play('transform', { onEvent: (e) => e.type === 'done' && (phaseXAtDone = rootX(a)) });
+    a.update(600);
+    expect(phaseXAtDone).toBeCloseTo(120); // phase 1 at the end pose of transform
+    expect(a.anim).toBe('idle');
+    expect(rootX(a)).toBeCloseTo(100);
+    a.setPhase(3);
+    expect(rootX(a)).toBeCloseTo(300);
   });
 
   it('ends death on the dead pose', () => {
@@ -108,19 +180,6 @@ describe('actor contract', () => {
     expect(Array.from(e.frame().buf.data)).not.toEqual(Array.from(before));
   });
 
-  it('does not detach a part twice through its parent', () => {
-    const hero = new RigActor(REFERENCE_HERO_DEF);
-    const hand = hero.detach('armR');
-    expect(hand).toBeDefined();
-    expect(hero.detach('armR')).toBeUndefined();
-    const torso = hero.detach('torso');
-    if (torso) {
-      // the severed arm does not come off a second time with the torso
-      const full = new RigActor(REFERENCE_HERO_DEF).detach('torso')!;
-      expect(torso.buf.data.filter((v) => v).length).toBeLessThan(full.buf.data.filter((v) => v).length);
-    }
-  });
-
   it('dresses stumps when gore is off and keeps them dry when reduced', () => {
     const blood = new Set(PAL.blood.slice(2));
     const count = (gore: 'off' | 'reduced' | 'full') => {
@@ -133,19 +192,6 @@ describe('actor contract', () => {
     const [off, reduced, full] = [count('off'), count('reduced'), count('full')];
     expect(reduced).toBeGreaterThan(off);
     expect(full).toBeGreaterThan(reduced);
-  });
-
-  it('steps a boss phase when transform ends; setPhase jumps without animating', () => {
-    const boss = new RigActor(REFERENCE_HERO_DEF, { phase: 0 });
-    const v0 = boss.frame();
-    boss.setPhase(0);
-    expect(boss.frame()).toBe(v0); // same phase: cached frame kept
-    let phaseAtDone = -1;
-    boss.play('transform', { onEvent: (e) => e.type === 'done' && (phaseAtDone = 1) });
-    boss.update(boss.timing('transform').duration + 1);
-    expect(phaseAtDone).toBe(1);
-    boss.setPhase(3);
-    expect(boss.frame()).not.toBe(v0);
   });
 
   it('builds an actor for every creature id (placeholders until art lands)', () => {
