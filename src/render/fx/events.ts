@@ -1,0 +1,190 @@
+import type { CombatEvent, CombatantId } from '../../sim/types';
+import type { CreaturePartId, StatusId } from '../../data/ids';
+import type { RampName } from '../pixel/palette';
+import type { Fluid, PartImage } from './decals';
+import { spells, statusColor, type Element, type Delivery } from './spells';
+import type { FxSystem, Impact } from './system';
+export interface EventLook {
+  fluid?(id: CombatantId): Fluid;
+  isSummon?(id: CombatantId): boolean;
+  isHero?(id: CombatantId): boolean;
+}
+type Command =
+  | { op: 'text'; text: string; color: RampName; crit: boolean }
+  | { op: 'cast'; element: Element; mode: Delivery }
+  | { op: 'hit'; kind: Impact; heavy: boolean }
+  | {
+      op: 'gore';
+      kind: 'pool' | 'spray' | 'mist' | 'gibs' | 'sever' | 'decapitate' | 'gib';
+      intensity: number;
+      fluid: Fluid;
+    }
+  | { op: 'door'; on: boolean }
+  | { op: 'status'; id: StatusId; on: boolean }
+  | { op: 'summon'; dying: boolean }
+  | { op: 'explode'; fluid: Fluid }
+  | { op: 'ghost' | 'hurt' };
+export type Descriptor = Command & { target: CombatantId; actor?: CombatantId; part?: CreaturePartId };
+/** Pure, stage-independent translation; HP accounting and log/turn events deliberately have no visual cue. */
+export function fxForCombatEvent(e: CombatEvent, ctx: EventLook = {}): Descriptor[] {
+  const target = 'target' in e ? e.target : 'actor' in e ? e.actor : undefined;
+  const a = 'actor' in e ? e.actor : undefined;
+  const at = (d: Command, id = target): Descriptor => ({
+    ...d,
+    target: id!,
+    actor: a,
+    part: 'part' in e ? e.part : undefined,
+  });
+  const text = (t: string, color: RampName = 'bone', crit = false) => at({ op: 'text', text: t, color, crit });
+  const fluid = () => ctx.fluid?.(target!) ?? 'fresh';
+  switch (e.type) {
+    case 'damage': {
+      let dt = e.damageType,
+        phys = dt === 'slash' || dt === 'pierce' || dt === 'blunt';
+      let out: Descriptor[] = [text(`${e.crit ? 'CRIT ' : ''}${e.amount}`, e.crit ? 'gold' : 'bone', e.crit)];
+      if (phys) out.push(at({ op: 'hit', kind: dt as Impact, heavy: e.crit }));
+      else if (e.source !== 'spell') out.push(at({ op: 'cast', element: dt as Element, mode: 'area' }));
+      if (ctx.isHero?.(e.target)) out.push(at({ op: 'hurt' }));
+      return out;
+    }
+    case 'skillUsed':
+      return e.anim === 'shoot' ? [at({ op: 'hit', kind: 'muzzle', heavy: false }, e.actor)] : [];
+    case 'spellCast':
+      return (e.targets.length ? e.targets : [e.actor]).map((id) => {
+        if (e.spellId === 'corpse_explosion') return at({ op: 'explode', fluid: ctx.fluid?.(id) ?? 'undead' }, id);
+        const [element, mode] = spells[e.spellId];
+        return at({ op: 'cast', element, mode }, id);
+      });
+    case 'spellFailed':
+      return [text('FIZZLE', 'violet')];
+    case 'miss':
+      return [at({ op: 'hit', kind: 'miss', heavy: false }), text('MISS', 'stone')];
+    case 'dodge':
+      return [at({ op: 'ghost' }), text('DODGE', 'steel')];
+    case 'block':
+    case 'riposte':
+      return [
+        at({ op: 'hit', kind: e.type === 'block' ? 'block' : 'parry', heavy: e.type === 'riposte' }),
+        text(e.type === 'block' ? 'BLOCK' : 'PARRY', 'steel'),
+      ];
+    case 'dismember':
+    case 'gore':
+      return [at({ op: 'gore', kind: e.kind, intensity: e.intensity, fluid: fluid() })];
+    case 'wound':
+      return [text(e.wound, 'blood')];
+    case 'heal':
+      return [text(`+${e.amount}`, 'sick')];
+    case 'stress':
+      return [text(`${e.delta > 0 ? '+' : ''}${e.delta} STRESS`, 'violet')];
+    case 'deathsDoor':
+      return [
+        at({ op: 'door', on: e.entered }),
+        text(e.entered ? "DEATH'S DOOR" : 'RECOVERY', e.entered ? 'blood' : 'sick', e.entered),
+      ];
+    case 'deathblowResisted':
+      return [text('RESIST DEATH', 'bone', true)];
+    case 'death':
+      return ctx.isSummon?.(e.target)
+        ? [at({ op: 'summon', dying: true })]
+        : [at({ op: 'gore', kind: 'pool', intensity: 1, fluid: fluid() })];
+    case 'summon':
+      return [at({ op: 'summon', dying: false }, e.combatant.id)];
+    case 'corpseConsumed':
+      return []; // Eating a corpse does not detonate it.
+    case 'statusApplied':
+      return [at({ op: 'status', id: e.status, on: true }), text(e.status, statusColor[e.status])];
+    case 'statusExpired':
+      return [at({ op: 'status', id: e.status, on: false })];
+    case 'statusResisted':
+      return [text('RESIST', 'steel')];
+    case 'buffApplied':
+      return [text(e.name, e.positive ? 'sick' : 'violet')];
+    case 'affliction':
+      return [text(e.affliction, 'violet')];
+    case 'virtue':
+      return [text(e.virtue, 'gold')];
+    case 'heartAttack':
+      return [text('HEART ATTACK', 'blood', true)];
+    case 'phaseChange':
+      return [text(e.form, 'violet', true)];
+    case 'turnSkipped':
+      return [text(e.reason, 'stone')];
+    case 'hit':
+    case 'combatStart':
+    case 'turnStart':
+    case 'tacticMatched':
+    case 'itemUsed':
+    case 'itemConsumed':
+    case 'partDamaged':
+    case 'essence':
+    case 'statusTicked':
+    case 'buffExpired':
+    case 'resolveTest':
+    case 'move':
+    case 'gauge':
+    case 'intent':
+    case 'fleeAttempt':
+    case 'commandQueued':
+    case 'commandRejected':
+    case 'light':
+    case 'xp':
+    case 'loot':
+    case 'combatEnd':
+    case 'log':
+      return [];
+    default:
+      return e satisfies never;
+  }
+}
+/** Resolve a descriptor's target joint and source hand to stage pixels, then play. detach is requested
+ * only for a dismemberment; the scene still updates the actor's severed set with gore disabled. */
+export interface AtJoint {
+  x: number;
+  y: number;
+  sx: number;
+  sy: number;
+  feet: number;
+  height: number;
+  dir: 1 | -1;
+  detach?: () => PartImage | undefined;
+  afterimage?: PartImage;
+}
+export function playFx(f: FxSystem, d: Descriptor, p: AtJoint) {
+  const { x, y, sx, sy, feet, height, dir } = p;
+  const a = dir > 0 ? -0.48 : Math.PI + 0.48;
+  switch (d.op) {
+    case 'cast':
+      return f.cast(d.element, d.mode, sx, sy, x, y);
+    case 'text':
+      return f.caption(d.text, x, feet - height - 15, d.color, d.crit);
+    case 'hit':
+      return f.impact(d.kind, x, y, dir, d.heavy);
+    case 'status':
+      return f.status(`${d.target}:${d.id}`, d.on ? d.id : null, x, feet, height);
+    case 'door':
+      f.deathsDoor = d.on;
+      return;
+    case 'hurt':
+      return f.hurtFlash();
+    case 'summon':
+      return f.summon(x, y, d.dying);
+    case 'explode':
+      return f.corpseExplosion(x, y, d.fluid);
+    case 'ghost':
+      if (p.afterimage)
+        f.afterimage(p.afterimage.buf, x - p.afterimage.pivot[0] - dir * 8, y - p.afterimage.pivot[1]);
+      return;
+    case 'gore':
+      if (d.kind === 'mist') return f.mist(x, y, a, d.fluid, d.intensity);
+      if (d.kind === 'pool') return f.mark('pool', x, feet, d.fluid);
+      if (['sever', 'decapitate', 'gib'].includes(d.kind)) {
+        const part = p.detach?.();
+        if (part) f.gib(part, x, y, dir, d.fluid);
+        f.impact('slash', x, y, dir, true);
+      }
+      if (d.kind === 'decapitate') return f.fountain(x, y, d.fluid);
+      if (d.kind === 'gib' || d.kind === 'gibs') f.boneShatter(x, y, a);
+      f.spray(x, y, a, d.fluid, d.intensity);
+      return;
+  }
+}
