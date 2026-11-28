@@ -150,3 +150,22 @@ export function humanizeHint(hint: string): string {
 export function checkName(attributes: readonly string[], mode?: 'sum' | 'best'): string {
   return attributes.map((a) => (ATTRIBUTE_LABELS as Record<string, string>)[a] ?? a).join(mode === 'best' ? ' or ' : ' + ');
 }
+
+/** Wounds that are really timed conditions (they wear off by themselves): listed apart from wounds (ruling R3). */
+export const CONDITION_WOUNDS: readonly string[] = ['deathsDoorRecovery'];
+
+/** Split a summary's wound list into lasting wounds and passing conditions (plus the summary's own `conditions`). */
+export function splitScars(wounds: readonly string[], conditions?: readonly string[]): { wounds: string[]; conditions: string[] } {
+  const w = wounds.filter((x) => !CONDITION_WOUNDS.includes(x));
+  const c = [...wounds.filter((x) => CONDITION_WOUNDS.includes(x)), ...(conditions ?? [])];
+  return { wounds: w, conditions: [...new Set(c)] };
+}
+
+/** A condition's name (a timed wound id, or a status id). */
+export function conditionName(id: string): string {
+  try {
+    return woundName(id as WoundId);
+  } catch {
+    return statusName(id as StatusId);
+  }
+}

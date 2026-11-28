@@ -12,7 +12,7 @@ import { VillageScene, getVillageArt } from '../../render/scenes/village';
 import type { ScreenProps } from '../../app/router';
 import { state } from '../../app/store';
 import { Button, Panel } from '../base';
-import { EXTRACTION_METHODS, dungeonName, plural, traumaName, woundName } from '../run/labels';
+import { EXTRACTION_METHODS, conditionName, dungeonName, plural, splitScars, traumaName, woundName } from '../run/labels';
 import { summaryRows } from '../run/model';
 import { Haul, StatLine } from '../run/summary';
 import '../run/run.css';
@@ -23,6 +23,9 @@ registerScene('extraction', () => new VillageScene({ getArt: getVillageArt, getH
 export function ExtractionScreen(_props: ScreenProps) {
   const last = state.value.lastRun;
   const method = last?.method ?? 'boss';
+  // what is unspent NOW (the player may have allocated them since): never promise points that are gone
+  const points = state.value.hero?.skillPoints ?? 0;
+  const scars = splitScars(last?.wounds ?? [], (last as { conditions?: string[] } | null)?.conditions);
   return (
     <div class="ds-screen extract-screen">
       <Panel title="Out of the dark" class="extract-panel" testid="extraction-panel">
@@ -47,11 +50,11 @@ export function ExtractionScreen(_props: ScreenProps) {
               )}
               <StatLine label="Experience" testid="extraction-xp">{`${last.counters.xpGained} XP`}</StatLine>
               <StatLine label="Levels" testid="extraction-levels" tone={last.levelsGained ? 'good' : undefined}>
-                {last.levelsGained ? `+${last.levelsGained} — points wait in the tree` : 'none'}
+                {last.levelsGained ? `+${last.levelsGained}${points > 0 ? ` — ${plural(points, 'point')} ${points === 1 ? 'waits' : 'wait'} in the tree` : ''}` : 'none'}
               </StatLine>
               <StatLine label="The walk">{`${plural(last.counters.roomsCleared, 'room')} · ${plural(last.counters.kills, 'kill')} · ${plural(last.counters.bossesKilled, 'boss', 'bosses')}`}</StatLine>
               <StatLine label="Carried home" testid="extraction-scars" tone={last.wounds.length || last.traumasGained.length ? 'wound' : undefined}>
-                {[...last.wounds.map(woundName), ...last.traumasGained.map((t) => `${traumaName(t)} (trauma)`)].join(', ') || 'no new scars'}
+                {[...scars.wounds.map((w) => woundName(w as never)), ...scars.conditions.map((c) => `${conditionName(c)} (wears off)`), ...last.traumasGained.map((t) => `${traumaName(t)} (trauma)`)].join(', ') || 'no new scars'}
               </StatLine>
             </div>
           </>

@@ -32,29 +32,34 @@ export function buildHero(api, origin, tierName, seed) {
   if (!tier) throw new Error(`unknown tier "${tierName}" (known: ${Object.keys(TIERS).join(', ')})`);
   const ctx = { rng: api.rngMod.seedRng(seed), ids: { next: 1_000_000 } };
   const hero = typeof api.balance?.[tier.base] === 'function' ? api.balance[tier.base](origin)() : api.stats.createHero({ name: `${origin}-${tierName}`, origin }, { rng: ctx.rng, ids: { next: 1 } });
+  advanceHero(api, hero, tier, seed, ctx);
+  restoreHero(api, hero);
+  return hero;
+}
+
+/**
+ * Level `hero` up to `tier.level` (grantXp), spend the points on seeded random allocatable nodes (keystones avoided) and, unless
+ * `tier.gear` is 'kit', regenerate every non-container equipped item at the tier's ilvl / rarity. `ctx` = { rng, ids } for item
+ * creation. Does NOT heal: call `restoreHero` afterwards. Works on any hero, also the one inside a GameState.
+ */
+export function advanceHero(api, hero, tier, seed, ctx) {
   const pick = mulberry32(seed ^ 0x5bd1e995);
-  // levels
   let guard = 0;
   while (hero.level < tier.level && guard++ < 200) api.stats.grantXp(hero, Math.max(1, api.stats.xpToNext(hero.level) - hero.xp));
-  // passive points
   guard = 0;
   while (hero.skillPoints > 0 && guard++ < 200) {
     const nodes = api.stats.allocatableNodes(hero);
     if (!nodes.length) break;
     const plain = nodes.filter((id) => !/keystone|^ks_/i.test(String(id)));
     const id = pick.pick(plain.length ? plain : nodes);
-    const r = api.stats.allocateNode(hero, id);
-    if (!r.ok) break;
+    if (!api.stats.allocateNode(hero, id).ok) break;
   }
-  // gear
   if (tier.gear !== 'kit') {
     for (const [slot, item] of Object.entries(hero.inventory.equipment)) {
       if (!item || KEEP_SLOTS.has(slot)) continue;
       hero.inventory.equipment[slot] = api.items.generateItem(item.baseId, ctx, { ilvl: tier.gear.ilvl, rarity: tier.gear.rarity });
     }
   }
-  restoreHero(api, hero);
-  return hero;
 }
 
 /**
