@@ -23,6 +23,7 @@ import {
 } from '../ids';
 import { AFFIXES } from '../affixes';
 import { findTreeNode } from '../tree';
+import { WOUND_DEFS } from '../body';
 import { SET_DEFS, SYNERGIES, getSet, getSynergy } from '../sets';
 import {
   ITEM_BASE_DEFS,
@@ -135,6 +136,18 @@ describe('item bases', () => {
     for (const rune of RUNES) expect(getItemBase(rune).rune?.skill).toBe(RUNE_SKILL[rune]);
     expect(getItemBase('return_bell').consumable?.usableIn).not.toContain('combat');
     expect(getItemBase('cursed_idol').carriedStressPerRoom).toBeGreaterThan(0);
+  });
+
+  it('every field-treatment item named by a WoundDef treats that wound (and only those)', () => {
+    const named = new Map<string, Set<string>>();
+    for (const w of Object.values(WOUND_DEFS)) for (const item of w.treatedBy) (named.get(item) ?? named.set(item, new Set()).get(item))?.add(w.id);
+    for (const [item, wounds] of named) {
+      const treats = (getItemBase(item as never).consumable?.effects ?? []).flatMap((e) => (e.kind === 'treatWound' ? [e.wound] : []));
+      expect(new Set(treats), item).toEqual(wounds);
+    }
+    for (const d of ITEM_BASE_DEFS) {
+      for (const e of d.consumable?.effects ?? []) if (e.kind === 'treatWound') expect(WOUND_DEFS[e.wound].treatedBy, `${d.id} → ${e.wound}`).toContain(d.id);
+    }
   });
 
   it('scroll and tome bases exist for every spell', () => {

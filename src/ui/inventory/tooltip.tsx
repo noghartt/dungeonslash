@@ -1,0 +1,222 @@
+/**
+ * `<ItemTooltip>`: everything about one item, read from sim/items (never recomputed here): name in its rarity
+ * colour, base stats, implicit, affixes with tiers, relic powers, sockets, tags, set pieces and the synergies they
+ * light up, requirements (unmet in red), size, value, flavour. Hold Shift to compare with what is equipped.
+ */
+import { state } from '../../app/store';
+import { ATTRIBUTES } from '../../data/ids';
+import type { AttributeId, EquipSlot } from '../../data/ids';
+import { getAffix } from '../../data/affixes';
+import { getItemBase, getRelic } from '../../data/items';
+import { getSet } from '../../data/sets';
+import { findItem } from '../../sim/inventory';
+import { affixModifiers, baseOf, equipmentSynergies, formatModifier, itemArmor, itemBonusParts, itemName, itemTags, itemValue } from '../../sim/items';
+import { computeStats } from '../../sim/stats';
+import type { Hero, InstanceId, ItemInstance } from '../../sim/types';
+import { compareHeld } from './feedback';
+import { KIND_LABELS, SLOT_LABELS } from './labels';
+
+const RARITY_NAMES = { common: 'Common', magic: 'Magic', rare: 'Rare', cursed: 'Cursed', relic: 'Relic' } as const;
+const AFFIX_TYPE = { prefix: 'P', suffix: 'S', curse: 'C' } as const;
+
+export interface ItemTooltipProps {
+  /** An item to describe (shop offers, ghosts); with `itemId` the fresh owned item is looked up instead. */
+  item?: ItemInstance;
+  itemId?: InstanceId;
+  /** A price line (shop): "Buy 40", "Sells for 12". */
+  price?: { label: string; amount: number; affordable?: boolean };
+  /** Show the compare column on Shift (off inside the compare column itself). */
+  compare?: boolean;
+  /** Small caption above the name ("Equipped"). */
+  caption?: string;
+}
+
+function equippedSlotOf(hero: Hero | null, itemId: InstanceId): EquipSlot | null {
+  if (!hero) return null;
+  for (const [slot, it] of Object.entries(hero.inventory.equipment)) if (it?.id === itemId) return slot as EquipSlot;
+  return null;
+}
+
+function subtitle(item: ItemInstance): string {
+  const base = baseOf(item);
+  const parts: string[] = [];
+  if (base.weapon) parts.push(`${base.weapon.type}, ${base.weapon.hands === 2 ? 'two-handed' : 'one-handed'}`);
+  else if (base.slots?.length) parts.push(SLOT_LABELS[base.slots[0] as EquipSlot] ?? KIND_LABELS[base.kind]);
+  else parts.push(KIND_LABELS[base.kind]);
+  return `${RARITY_NAMES[item.rarity]} ${parts.join(' ')}`.trim();
+}
+
+function Lines({ lines, cls }: { lines: string[]; cls?: string }) {
+  if (!lines.length) return null;
+  return (
+    <div class={`inv-tip__lines ${cls ?? ''}`}>
+      {lines.map((l, i) => (
+        <div key={i}>{l}</div>
+      ))}
+    </div>
+  );
+}
+
+function ItemCard({ item, hero, price, caption }: { item: ItemInstance; hero: Hero | null; price?: ItemTooltipProps['price']; caption?: string }) {
+  const base = baseOf(item);
+  const name = itemName(item);
+  const parts = itemBonusParts(item);
+
+  // base block: damage, armour, capacity, light
+  const core: string[] = [];
+  if (base.weapon && base.weapon.damage[1] > 0) core.push(`${base.weapon.damage[0]}–${base.weapon.damage[1]} ${base.weapon.damageType} damage`);
+  if (base.weapon?.ammo) core.push(`Fires ${getItemBase(base.weapon.ammo).name}`);
+  if (base.armor) {
+    const covers = Object.entries(base.armor.covers)
+      .map(([p, f]) => (f === 1 ? p : `${p} ×${f}`))
+      .join(', ');
+    core.push(`Armour ${itemArmor(item)} (${covers})`);
+  }
+  if (base.container) {
+    const c = base.container;
+    const inside = item.contents?.items.length ?? 0;
+    core.push(`${c.mode === 'slots' ? `${c.w * c.h} slots` : `Holds ${c.w}×${c.h}`}${inside ? `, ${inside} inside` : ''}`);
+    if (c.stackLimit) core.push(`Stacks up to ${c.stackLimit}`);
+    if (c.stashOnly) core.push('Vault only');
+  }
+  if (base.spell) core.push(base.spell.form === 'scroll' ? `Charges ${item.charges ?? 0}` : 'Unlimited casts, cooldown and essence');
+  if (base.maxStack > 1) core.push(`Stack ${item.stack}/${base.maxStack}`);
+
+  const implicit = parts.filter((p) => p.source.kind === 'item' && p.source.id === base.id).flatMap((p) => (p.bonus.modifiers ?? []).map(formatModifier));
+  const relicPart = item.rarity === 'relic' && item.relicId ? parts.filter((p) => p.source.kind === 'item' && p.source.id !== base.id) : [];
+  const relicLines = relicPart.flatMap((p) => [
+    ...(p.bonus.modifiers ?? []).map(formatModifier),
+    ...(p.bonus.rules ?? []).map((r) => `Grants ${r.replace(/_/g, ' ')}`),
+    ...(p.bonus.skills ?? []).map((s) => `Grants the skill ${s.replace(/_/g, ' ')}`),
+    ...(p.bonus.triggers ?? []).map((t) => `On ${t.on}: ${t.effects.map((e) => e.kind).join(', ')}`),
+  ]);
+
+  const extra: string[] = [];
+  if (base.weapon && base.weapon.sockets > 0) {
+    for (let i = 0; i < base.weapon.sockets; i++) {
+      const rune = item.sockets?.[i] ?? null;
+      extra.push(rune ? `Socket: ${getItemBase(rune).name}` : 'Empty rune socket');
+    }
+  }
+  if (base.rune) extra.push(`Socket into a weapon: ${base.rune.element} hits, ${base.rune.skill.replace(/_/g, ' ')}`);
+  if (item.coating) extra.push(`Coated: ${getItemBase(item.coating.oil).name} (${item.coating.fightsLeft} fights)`);
+  if (base.consumable) extra.push(`Use in ${base.consumable.usableIn.join(', ')}${base.consumable.usableIn.includes('combat') ? ' (from the belt)' : ''}`);
+  if (base.prosthetic) extra.push(`Fits ${base.prosthetic.sockets.join(' / ')} at the Surgeon (${base.prosthetic.fitCost} gold)`);
+  if (base.carriedStressPerRoom) extra.push(`While carried: +${base.carriedStressPerRoom} stress per room`);
+  for (const mod of base.carriedBonus?.modifiers ?? []) extra.push(`While carried: ${formatModifier(mod)}`);
+
+  // tags, set, synergies of the hero's current gear
+  const tags = itemTags(item);
+  const syn = hero ? equipmentSynergies(hero.inventory.equipment) : null;
+  const set = base.set ? getSet(base.set) : null;
+  const equippedBases = new Set(hero ? Object.values(hero.inventory.equipment).filter(Boolean).map((i) => (i as ItemInstance).baseId) : []);
+  const activeSyn = syn ? syn.active.filter((a) => (a.source.kind === 'synergy' && tags.some((t) => a.source.id.startsWith(`${t}_`))) || (set && a.source.kind === 'set' && a.source.id.startsWith(`${set.id}_`))) : [];
+
+  // requirements against the hero's final attributes
+  const req = base.requirements ? (Object.entries(base.requirements) as [AttributeId, number][]) : [];
+  const attrs = hero && req.length ? computeStats(hero).attributes : null;
+
+  const flavour = item.rarity === 'relic' && item.relicId ? getRelic(item.relicId).description : base.description;
+
+  return (
+    <div class={`inv-tip__card inv-tip__card--${item.rarity}`}>
+      {caption && <div class="inv-tip__caption">{caption}</div>}
+      <div class={`inv-tip__name inv-rarity--${item.rarity}`}>{name}</div>
+      <div class="inv-tip__sub">
+        {subtitle(item)}
+        {name !== base.name ? ` · ${base.name}` : ''}
+      </div>
+      <Lines lines={core} cls="inv-tip__core" />
+      <Lines lines={implicit} cls="inv-tip__implicit" />
+      {item.affixes.length > 0 && (
+        <div class="inv-tip__lines">
+          {item.affixes.map((a, i) => {
+            const def = getAffix(a.affixId);
+            return (
+              <div key={i} class={`inv-tip__affix inv-tip__affix--${def.type}`}>
+                <span class="inv-tip__tier" title={`${def.name}, tier ${a.tier}`}>
+                  {AFFIX_TYPE[def.type]}
+                  {a.tier}
+                </span>
+                <span>{affixModifiers(a).map(formatModifier).join('; ')}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <Lines lines={relicLines} cls="inv-tip__relic" />
+      <Lines lines={extra} cls="inv-tip__extra" />
+      {tags.length > 0 && (
+        <div class="inv-tip__tags">
+          {tags.map((t) => (
+            <span key={t} class={`inv-tag inv-tag--${t}`}>
+              {t}
+              {syn && syn.tagCounts[t] > 0 ? ` ${syn.tagCounts[t]}` : ''}
+            </span>
+          ))}
+        </div>
+      )}
+      {set && (
+        <div class="inv-tip__set">
+          <div class="inv-tip__set-name">
+            {set.name} ({syn?.setCounts[set.id] ?? 0}/{set.pieces.length})
+          </div>
+          <div class="inv-tip__set-pieces">
+            {set.pieces.map((p) => (
+              <span key={p} class={equippedBases.has(p) ? 'inv-on' : 'inv-off'}>
+                {getItemBase(p).name}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      {activeSyn.length > 0 && <Lines lines={activeSyn.map((a) => `${a.source.label}: ${a.description}`)} cls="inv-tip__syn" />}
+      {req.length > 0 && (
+        <div class="inv-tip__req">
+          Requires{' '}
+          {req.map(([a, need], i) => (
+            <span key={a} class={attrs && attrs[a] < need ? 'inv-unmet' : 'inv-met'}>
+              {i ? ', ' : ''}
+              {a} {need}
+            </span>
+          ))}
+        </div>
+      )}
+      <div class="inv-tip__foot">
+        <span>
+          {base.size.w}×{base.size.h}
+        </span>
+        <span class="inv-gold">{itemValue(item)} g</span>
+      </div>
+      {price && (
+        <div class={`inv-tip__price ${price.affordable === false ? 'inv-unmet' : ''}`}>
+          {price.label} {price.amount} gold
+        </div>
+      )}
+      {flavour && <div class="inv-tip__flavour">{flavour}</div>}
+    </div>
+  );
+}
+
+export function ItemTooltip({ item, itemId, price, compare = true, caption }: ItemTooltipProps) {
+  const s = state.value;
+  const hero = s.hero;
+  const it = (itemId ? findItem(s, itemId)?.item : undefined) ?? item;
+  if (!it) return null;
+  const base = baseOf(it);
+  const slots = base.slots ?? [];
+  const mine = hero ? equippedSlotOf(hero, it.id) : null;
+  const others = compare && hero && !mine ? slots.map((sl) => hero.inventory.equipment[sl]).filter((x): x is ItemInstance => !!x && x.id !== it.id) : [];
+  const showCompare = others.length > 0 && compareHeld.value;
+  return (
+    <div class={`inv-tip ${showCompare ? 'inv-tip--compare' : ''}`} data-testid="item-tooltip" data-item={it.id}>
+      <ItemCard item={it} hero={hero} {...(price ? { price } : {})} {...(caption ? { caption } : mine ? { caption: `Equipped: ${SLOT_LABELS[mine]}` } : {})} />
+      {showCompare &&
+        others.map((o) => <ItemCard key={o.id} item={o} hero={hero} caption={`Equipped: ${SLOT_LABELS[(equippedSlotOf(hero, o.id) ?? slots[0]) as EquipSlot]}`} />)}
+      {others.length > 0 && !showCompare && <div class="inv-tip__hint">Shift: compare</div>}
+    </div>
+  );
+}
+
+/** Attribute ids in display order (for other components that show requirements). */
+export const ATTRIBUTE_ORDER: readonly AttributeId[] = ATTRIBUTES;
