@@ -250,8 +250,8 @@ Table ids (agreed with sim-world and sim-combat):
 
 | id | name | kind | size | stack | use | effects | value |
 |---|---|---|---|---|---|---|---|
-| bandage | Bandage | consumable | 1×1 | 5 | combat/dungeon/village → self | cleanse, heal 3–5 | 6 |
-| tourniquet | Tourniquet | consumable | 1×1 | 3 | combat/dungeon/village → self | cleanse | 12 |
+| bandage | Bandage | consumable | 1×1 | 5 | combat/dungeon/village → self | cleanse, heal 3–5, treatWound eyeInjured, treatWound eyeLost | 6 |
+| tourniquet | Tourniquet | consumable | 1×1 | 3 | combat/dungeon/village → self | cleanse, treatWound severed | 12 |
 | splint | Splint | consumable | 1×2 | 2 | combat/dungeon/village → self | treatWound fracture | 15 |
 | antiseptic | Antiseptic | consumable | 1×1 | 3 | combat/dungeon/village → self | treatWound infection | 12 |
 | field_surgery_kit | Field Surgery Kit | consumable | 2×2 | 1 | dungeon/village → self | treatWound mangled, stress 10 | 60 |
