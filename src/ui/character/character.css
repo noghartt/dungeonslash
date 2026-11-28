@@ -648,6 +648,9 @@
 .ds-rule__problem--warning {
   color: var(--ds-ember);
 }
+.ds-rule__problem--info {
+  color: var(--ds-bone-dark);
+}
 .ds-cond {
   display: inline-flex;
   align-items: center;

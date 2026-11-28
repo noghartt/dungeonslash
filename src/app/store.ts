@@ -58,6 +58,7 @@ export function validateGameState(data: unknown): string[] {
       for (const key of ['depth', 'gold', 'itemsValue', 'levelsGained']) if (!isCount(last[key])) problems.push(`lastRun.${key} missing`);
       if (!isObject(last['counters'])) problems.push('lastRun.counters missing');
       for (const key of ['traumasGained', 'wounds']) if (!Array.isArray(last[key])) problems.push(`lastRun.${key} missing`);
+      if (last['conditions'] !== undefined && !Array.isArray(last['conditions'])) problems.push('lastRun.conditions malformed');
       const items = last['items'];
       if (!Array.isArray(items) || !items.every((i) => isObject(i) && typeof i['baseId'] === 'string' && isCount(i['count']))) problems.push('lastRun.items malformed');
     }

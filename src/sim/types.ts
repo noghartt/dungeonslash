@@ -632,6 +632,15 @@ export interface ItemInstance {
   contents?: Grid;
   /** Picked up during the current expedition (extraction summary, "found this run"). Cleared in the village. */
   foundThisRun?: boolean;
+  /**
+   * contract-8 (ruling R4b of #709, the BURIAL KIT): left by the Gravedigger so a dead-broke hero is never
+   * stranded. An ordinary item in every respect (equippable, usable, lost on death like any other) except its
+   * worth: shops pay at most 1 gold per unit for it (`sellPrice`) and `itemValue` reports 1 per unit, so the
+   * kit cannot be farmed. Charity units stack only with charity units (`canStack` requires equal `!!charity`,
+   * like `foundThisRun`), and the flag stays with the item for good. Missing = false. The UI marks such items
+   * ("the Gravedigger's charity") in the tooltip.
+   */
+  charity?: boolean;
 }
 
 /** Equipment paper doll: one item or null per slot (GDD §7.2). */
@@ -1769,10 +1778,11 @@ export interface DungeonDef {
   favouredTags: TagId[];
   /**
    * contract-6 (#661): what the Gate shows on the dungeon's card so a cliff is announced. `recommendedLevel` is
-   * the hero level a first descent (depth 1) is tuned for; `dangerTier` is 1 (gentlest) … 5 for the skulls.
+   * the hero level a first descent (depth 1) is tuned for — contract-7: a single level or an inclusive range
+   * `[from, to]` ("levels 4–6"); `dangerTier` is 1 (the first dungeon) … 5 for the skulls.
    * Deeper levels add to both in the UI's wording only. Omitted = not rated.
    */
-  recommendedLevel?: number;
+  recommendedLevel?: number | IntRange;
   dangerTier?: 1 | 2 | 3 | 4 | 5;
 }
 
@@ -2129,8 +2139,13 @@ export interface RunSummary {
   itemsValue: number;
   levelsGained: number;
   traumasGained: TraumaId[];
-  /** Persistent wounds the hero came back with. */
+  /**
+   * Persistent wounds the hero came back with. contract-7 (R3 of #661): TIMED conditions that pass on their own
+   * (`deathsDoorRecovery`) are not listed here but in `conditions`, so the screens can label them apart.
+   */
   wounds: WoundId[];
+  /** contract-7: timed conditions the hero came back with (today only `deathsDoorRecovery`). Missing = none. */
+  conditions?: WoundId[];
   // --- contract-4, death debt (see `VillageState.debt`); all optional, missing = 0 ---
   /** Death: the Gravedigger's fee for the patch-up. `deathFee = feePaid + debtAdded`. */
   deathFee?: number;
