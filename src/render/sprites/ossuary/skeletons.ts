@@ -405,6 +405,30 @@ function mantle(g: PixelBuffer, ctx: RigContext, tones: readonly [number, number
   g.fillPolygon(pts, ragFill(Math.round(b.x0), Math.round(top), bottom, tones, 4, 4));
 }
 
+/** What a dry skeleton sheds when it hits the floor: the jaw, a few ribs, finger bones, a vertebra or two. */
+function debris(g: PixelBuffer, ctx: RigContext, old: boolean): void {
+  const pel = ctx.xf.pelvis!;
+  const head = ctx.xf.head!;
+  const floor = Math.round(pel.y0) + 3;
+  const c = (i: number) => B[Math.max(1, i - (old ? 1 : 0))]!;
+  // the jaw, teeth up, between the skull and the spine
+  const jx = Math.round((head.x0 + ctx.xf.neck!.x0) / 2) - 3;
+  g.hline(jx, jx + 6, floor, c(4));
+  g.hline(jx + 1, jx + 5, floor - 1, c(5));
+  for (let i = 0; i < 3; i++) g.plot(jx + 1 + i * 2, floor - 2, c(6));
+  // loose ribs and small bones flung either side of the body
+  const bits: readonly (readonly [number, number, number, number])[] = [[-34, 0, 6, 1], [-22, -1, 4, -1], [14, 0, 5, 1], [27, -1, 4, 0], [44, 0, 6, -1], [-48, 0, 3, 0]];
+  for (const [dx, dy, len, rise] of bits) {
+    const x = Math.round(pel.x0) + dx;
+    g.line(x, floor + dy, x + len, floor + dy - rise, c(4));
+    g.plot(x, floor + dy, c(5));
+    g.plot(x + len, floor + dy - rise, c(6));
+  }
+  // vertebrae
+  g.fillRect(Math.round(pel.x0) - 12, floor - 1, 2, 2, c(4));
+  g.fillRect(Math.round(pel.x0) + 34, floor - 1, 2, 2, c(3));
+}
+
 const skullOf = (variant: (c: RigContext) => number, table: readonly PixelBuffer[]) => (c: RigContext) => ({ buf: table[variant(c) % table.length]!, pivot: SKULL_PIVOT });
 
 interface RigOpts {
@@ -447,10 +471,11 @@ function buildRig(o: RigOpts): RigDef {
       },
     },
     { id: 'tabard', bone: 'pelvis', z: 14, draw: (g, _b, c) => tabard(g, c, tabardTones(c), soldier && variantOf(c) !== 1, archer || thrall || (soldier && variantOf(c) === 1)) },
-    { id: 'neck', bone: 'neck', z: 15, draw: boneOf(-1, 1.4, 1.3) },
+    { id: 'neck', bone: 'neck', z: 15, visible: (c) => !num(c, 'fallen'), draw: boneOf(-1, 1.4, 1.3) },
+    { id: 'debris', bone: 'pelvis', z: 2, visible: (c) => num(c, 'fallen') > 0, draw: (g, _b, c) => debris(g, c, old(c)) },
     { id: 'mantle', bone: 'torso', z: 16, visible: () => archer, draw: (g, _b, c) => mantle(g, c, [R[1]!, R[2]!, R[3]!, R[4]!]) },
     { id: 'rags', bone: 'torso', z: 16, visible: (c) => soldier && variantOf(c) === 1, draw: (g, _b, c) => mantle(g, c, [S[3]!, S[4]!, S[5]!, S[6]!]) },
-    { id: 'jaw', bone: 'jaw', z: 19, visible: (c) => !(soldier && variantOf(c) === 1), sprite: (c) => ({ buf: old(c) ? JAW_OLD : JAW, pivot: [0, 0] }) },
+    { id: 'jaw', bone: 'jaw', z: 19, visible: (c) => !(soldier && variantOf(c) === 1) && !num(c, 'fallen'), sprite: (c) => ({ buf: old(c) ? JAW_OLD : JAW, pivot: [0, 0] }) },
     {
       id: 'skull', bone: 'head', z: 20,
       sprite: thrall ? { buf: SKULL_THRALL, pivot: SKULL_PIVOT } : soldier ? skullOf(variantOf, [SKULL, SKULL_BROKEN, SKULL_OLD]) : { buf: SKULL, pivot: SKULL_PIVOT },
@@ -571,7 +596,9 @@ function shoveAnim(st: HStyle, duration = 640): HAnim {
 function commonAnims(st: HStyle): Record<string, HAnim> {
   return {
     idle: idleAnim(st, (t) => ({ jaw: chatter(t) })),
-    ...stockAnims(st, { walk: { period: 760, stride: 0.45, lean: 0.06 } }),
+    ...stockAnims(st, { walk: { period: 760, stride: 0.45, lean: 0.06 }, // it lands with the sword along its side and the off arm across the ribs, so the skull lies clear of both
+      death: { scatter: true, trunk: { head: -0.55 }, arms: { armF: FWD - 0.12, foreF: FWD + 0.08, weaponF: FWD - 0.03, armB: FWD - 0.5, foreB: FWD + 0.45 } },
+    }),
   };
 }
 
