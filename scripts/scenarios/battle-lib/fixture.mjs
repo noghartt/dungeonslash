@@ -12,6 +12,25 @@ import { createSimLoader } from '../../lib/sim-loader.mjs';
 const CONTEXT = { light: 100, dungeon: 'ossuary', depth: 1, roomType: 'combat', ambush: 'none', canFlee: true };
 
 /**
+ * Puts a stack into a belt quick slot, explicitly: the first free slot, or the belt's LAST slot after emptying it.
+ * (Not `stow`: where auto-placement puts things is sim-items' business and changes with it.)
+ * @returns {number} the slot (x) it went to
+ */
+export function putOnBelt({ hero, items, inventory, ctx }, baseId, count = 1) {
+  const belt = hero.inventory.equipment.belt?.contents;
+  if (!belt) throw new Error('fixture: the hero wears no belt');
+  const taken = new Set(belt.items.map((p) => p.x));
+  let x = Array.from({ length: belt.w }, (_, i) => i).find((i) => !taken.has(i));
+  if (x === undefined) {
+    x = belt.w - 1;
+    belt.items = belt.items.filter((p) => p.x !== x);
+  }
+  const placed = inventory.placeInGrid(belt, items.createItem(baseId, ctx, { count }), x, 0);
+  if (!placed.ok) throw new Error(`fixture: ${baseId} does not go on the belt: ${placed.reason}`);
+  return x;
+}
+
+/**
  * @param {object} [opts]
  * @param {string} [opts.origin] hero origin (default templar)
  * @param {number} [opts.seed] game seed (default 7)
@@ -48,7 +67,7 @@ export async function buildFight(opts = {}) {
     if (state.run.room.phase === 'prompt' && state.run.room.prompt?.choices.some((c) => c.id === 'fight' && c.enabled)) run.resolveRoom(state, 'fight');
     const hero = state.hero;
     const ctx = { rng: rng.seedRng(seed + 1), ids: state.ids };
-    for (const [baseId, count] of Object.entries(opts.belt ?? {})) inventory.stow(hero, items.createItem(baseId, ctx, { count }));
+    for (const [baseId, count] of Object.entries(opts.belt ?? {})) putOnBelt({ hero, items, inventory, ctx }, baseId, count);
     opts.edit?.({ state, hero, stats, items, inventory, combat, ctx });
 
     // `owner`: the game state whose hero fights and whose id counter mints the combatants (a copy for rehearsals)
@@ -111,13 +130,14 @@ export async function enterFirstFight(t, { origin = 'templar', from = 11, to = 6
   return Number(String(result).slice(3));
 }
 
-/** What the HUD must show at rest, read from a GameState: hero HP by part and in total, stress, every living foe's HP. */
+/** What the HUD must show at rest, read from a GameState: hero HP by part and in total, the two life bars (head, torso), stress, every living foe's HP. */
 export function simNumbers(state) {
   const parts = state.hero.body.parts;
   const combat = state.run.room.combat;
   return {
     hp: Object.values(parts).reduce((sum, p) => sum + p.hp, 0),
     stress: state.hero.mind.stress,
+    vitals: [Math.max(0, parts.head.hp), Math.max(0, parts.torso.hp)],
     parts: Object.fromEntries(Object.entries(parts).map(([id, p]) => [id, p.hp]).sort()),
     others: combat.combatants.filter((c) => c.alive && c.kind !== 'hero').map((c) => [c.id, Math.max(0, c.hp)]).sort(),
     light: Math.round(combat.light),
@@ -132,6 +152,7 @@ export async function hudNumbers(t) {
     return {
       hp: num('battle-hero-hp'),
       stress: num('battle-hero-stress'),
+      vitals: [num('battle-hero-head'), num('battle-hero-torso')],
       parts: Object.fromEntries(parts),
       others: [...document.querySelectorAll('[data-testid^="battle-enemy-"]')].map((e) => [e.dataset.testid.slice('battle-enemy-'.length), Number(e.dataset.hp)]).sort(),
       light: num('battle-light'),
