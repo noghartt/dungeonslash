@@ -273,7 +273,7 @@ function mclip(duration: number, keys: readonly (M & { at: number; ease?: (t: nu
   return { duration, ...extra, marks: extra.marks ? marks : undefined, pose: (t) => sampleClip(c, t) };
 }
 
-const flash = (t: number): number => (t < 70 ? 1 : t < 140 ? 0.5 : 0);
+const flash = (t: number): number => (t < 80 ? 0.8 : t < 165 ? 0.45 : 0);
 const REST: M = { lid: 0.2 };
 
 const idle: Anim = {

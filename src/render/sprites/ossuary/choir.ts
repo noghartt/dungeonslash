@@ -8,7 +8,7 @@
 // Sim parts: core -> conductor (vital; nothing comes off), maw / head / extraHead / mass -> drawn destroyed once
 // lost (no bone), tentacle -> bone `tn0` (severable, gib).
 
-import type { PixelBuffer } from '../../pixel/buffer';
+import { PixelBuffer } from '../../pixel/buffer';
 import { LIGHT } from '../../pixel/light';
 import { INK } from '../../pixel/palette';
 import { hash3 } from '../../pixel/prng';
@@ -69,61 +69,94 @@ const HILL: readonly (readonly [number, number])[] = [
   [50, -80], [34, -76], [30, -58], [34, -40], [56, -34], [70, -20], [74, 0],
 ];
 
-/** One texel of the wall: mandibles in staggered courses, teeth up, the gaps between them black or wet. */
+/**
+ * One texel of the wall: mandibles of several sizes in ragged courses (teeth up, the gaps between them black or
+ * wet), bands of raw gum where the courses do not meet, here and there a socket. Not shingles: every course has
+ * its own height, pitch and stagger.
+ */
 function jawTexel(lx: number, ly: number, s: number, open: boolean, flayed: boolean): number {
-  const rowH = 9;
-  const row = Math.floor(-ly / rowH);
-  const v = ((Math.round(-ly) % rowH) + rowH) % rowH; // 0 at the bottom of the course
-  const tileW = 15;
-  const ox = (row & 1) * 7 + (hash3(row, 3, 1) % 3);
-  const tile = Math.floor((lx + ox + 300) / tileW);
-  const u = ((Math.round(lx + ox + 300) % tileW) + tileW) % tileW;
-  const k = hash3(tile, row, 7) % 11;
   const lit = s > 0.45 ? 1 : s > -0.05 ? 0 : s > -0.5 ? -1 : -2;
   const bone = (i: number) => B[Math.max(0, Math.min(7, i + lit))]!;
+  const gum = (i: number) => (lit >= 0 ? [BL[2]!, BL[3]!, BL[4]!][i]! : [BL[1]!, BL[2]!, BL[3]!][i]!);
+  // courses of uneven height: walk up from the floor until this y is inside one
+  let y0 = 0;
+  let row = 0;
+  let rowH = 9;
+  const yy = -ly;
+  for (; row < 40; row++) {
+    rowH = 7 + (hash3(row, 5, 1) % 5);
+    if (yy < y0 + rowH) break;
+    y0 += rowH;
+  }
+  // the course sags and climbs a little along its length
+  const sag = Math.round(Math.sin((lx + row * 13) / 17) * 1.5);
+  const v = Math.round(yy - y0) + sag; // 0 at the bottom of the course
+  const tileW = 11 + (hash3(row, 9, 2) % 8);
+  const ox = hash3(row, 3, 1) % tileW;
+  const tile = Math.floor((lx + ox + 600) / tileW);
+  const u = ((Math.round(lx + ox + 600) % tileW) + tileW) % tileW;
+  const k = hash3(tile, row, 7) % 13;
   if (flayed) {
-    // the plates are gone: raw violet meat, a few jaws still hanging in it
-    if (k < 8) return (Math.round(lx) + Math.round(ly)) % 5 === 0 ? V[3 + Math.max(-1, lit)]! : hash3(Math.round(lx / 2), Math.round(ly / 2), 9) % 7 === 0 ? BL[3]! : V[2 + Math.max(-1, Math.min(0, lit))]!;
+    // the plates are torn off: wet muscle in broad bands, the bed each jaw sat in showing as a darker scar, and
+    // one jaw in six still hanging on
+    if (k % 6 !== 0) {
+      const band = Math.sin(lx / 9 + yy / 6 + row);
+      if (v <= 0 || v >= rowH - 1) return V[1]!;
+      if (u === 0) return V[1]!;
+      if (k === 3 && v > 1 && v < rowH - 2 && u > 2 && u < tileW - 2) return BL[2]!;
+      return band > 0.35 ? V[Math.max(1, 3 + Math.min(0, lit))]! : V[Math.max(1, 2 + Math.min(0, lit))]!;
+    }
   }
-  // every eleventh place is a socket instead of a jaw
+  // a band of bare gum between two courses that do not meet
+  if (v <= 0 || v >= rowH) return hash3(row, 11, 3) % 3 === 0 ? gum(1) : V[0]!;
+  if (hash3(row, 13, 4) % 4 === 0 && v === rowH - 1) return gum(2);
+  // one place in thirteen is a socket instead of a jaw
   if (k === 0) {
-    const du = u - 7;
-    const dv = v - 4;
-    return du * du * 0.5 + dv * dv < 9 ? (du * du * 0.5 + dv * dv < 4 ? INK : bone(2)) : bone(3);
+    const du = u - tileW / 2;
+    const dv = v - rowH / 2;
+    return du * du * 0.5 + dv * dv < 8 ? (du * du * 0.5 + dv * dv < 3.5 ? INK : bone(2)) : bone(3);
   }
-  const span = u >= 1 && u <= 13;
+  const span = u >= 1 && u <= tileW - 2;
+  const top = rowH - 1;
+  if (!span) return V[0]!;
   if (open && k % 3 !== 1) {
-    // unhinged: the jaw has dropped out of its course: upper teeth, a black gape with the note glowing in it,
-    // the lower teeth hanging a hand's breadth below
-    const gape = u >= 2 && u <= 12;
-    if (v >= 7 && span) return u % 2 ? bone(6) : V[0]!;
-    if (v === 6 && span) return bone(5);
-    if (v >= 3 && v <= 5 && gape) return v === 4 && u > 4 && u < 10 ? V[lit >= 0 ? 4 : 2]! : INK;
-    if (v === 2 && gape) return u % 3 === 0 ? bone(6) : INK;
-    if (v === 1 && gape) return bone(4);
-    return (Math.round(lx) + Math.round(ly)) % 4 === 0 ? V[1]! : V[0]!;
+    // unhinged: upper teeth, a black gape with the note glowing in it, the lower jaw hanging below
+    if (v >= top - 1) return u % 2 ? bone(6) : V[0]!;
+    if (v === top - 2) return bone(5);
+    if (v === 1) return bone(4);
+    if (v === 2) return u % 3 === 0 ? bone(6) : INK;
+    return Math.abs(u - tileW / 2) < tileW / 4 && v === Math.round(top / 2) ? V[lit >= 0 ? 4 : 2]! : INK;
   }
-  if (v >= 6 && v <= 7 && span) return u % 2 ? bone(6) : v === 7 ? V[0]! : bone(2); // teeth
-  if (v === 5 && span) return bone(5); // the alveolar ridge
-  if (v >= 3 && v <= 4 && u >= 2 && u <= 12) return bone(v === 4 ? 4 : 3); // body of the mandible
-  if (v === 2 && u >= 4 && u <= 10) return bone(2);
-  return (Math.round(lx) + Math.round(ly)) % 4 === 0 ? V[1]! : V[0]!;
+  if (v >= top - 1) return u % 2 ? bone(6) : v === top ? V[0]! : bone(2); // teeth
+  if (v === top - 2) return bone(5); // the alveolar ridge
+  // the body of the mandible: thick in the middle of the tile, tapering to the hinges
+  const taper = Math.abs(u - tileW / 2) / (tileW / 2);
+  if (v >= top - 4 + Math.round(taper * 1.5)) return bone(v === top - 3 ? 4 : 3);
+  if (v >= 2 && taper < 0.5) return bone(2);
+  return (Math.round(lx) + Math.round(ly)) % 5 === 0 ? V[1]! : V[0]!;
 }
 
-function drawMound(g: PixelBuffer, ctx: RigContext): void {
-  const b = ctx.xf.mound!;
+/** The hill's hide is costly to texture and mostly still: rendered once per (lean, sag, form, damage, light side). */
+const moundCache = new Map<string, { buf: PixelBuffer; cx: number; cy: number }>();
+
+function moundBuffer(b: BoneXf, flayed: boolean, open: boolean, lightX: number, w: number, h: number): { buf: PixelBuffer; cx: number; cy: number } {
   const k = b.len / MOUND;
+  const key = `${Math.round(b.delta * 200)}|${Math.round(k * 200)}|${flayed}|${open}|${lightX < 0}|${w}x${h}`;
+  const hit = moundCache.get(key);
+  if (hit) return hit;
+  const cx = Math.round(w * 0.42);
+  const cy = h - 12;
+  // the same bone, moved to a fixed place in a scratch buffer
+  const at: BoneXf = { ...b, x0: cx, y0: cy, x1: cx + (b.x1 - b.x0), y1: cy + (b.y1 - b.y0) };
   const wide = 1 + (1 - k) * 0.45;
-  const P = (x: number, y: number): [number, number] => pt(b, x * wide, y * k);
-  const flayed = lostPart(ctx, 'mass');
-  const open = formOf(ctx) === 'crescendo' || num(ctx, 'unhinge') > 0.5;
-  const lx0 = ctx.light[0];
+  const P = (x: number, y: number): [number, number] => pt(at, x * wide, y * k);
+  const g = new PixelBuffer(w, h);
   g.fillPolygon(HILL.map(([x, y]) => P(x, y)), (x, y) => {
-    const [px, py] = local(b, x, y);
+    const [px, py] = local(at, x, y);
     const lx = px / wide;
     const ly = py / k;
     // lit from the upper front-left of the screen: the brow and the lit flank
-    const s = (lx0 < 0 ? -lx : lx) / 90 + (-ly - 70) / 90 + 0.1;
+    const s = (lightX < 0 ? -lx : lx) / 90 + (-ly - 70) / 90 + 0.1;
     return jawTexel(lx, ly, s, open, flayed);
   });
   // teeth standing out of the silhouette all the way round
@@ -135,19 +168,34 @@ function drawMound(g: PixelBuffer, ctx: RigContext): void {
     const nx = -(by - ay) / len;
     const ny = (bx - ax) / len;
     for (let d = 3; d < len - 2; d += 6) {
-      const h = 2 + (hash3(i, Math.round(d), 5) % 3);
+      const th = 2 + (hash3(i, Math.round(d), 5) % 3);
       const p0 = P(ax + ((bx - ax) * d) / len, ay + ((by - ay) * d) / len);
-      const p1 = P(ax + ((bx - ax) * d) / len - nx * h, ay + ((by - ay) * d) / len - ny * h);
-      g.line(...rd(p0), ...rd(p1), h > 3 ? B[6]! : B[5]!);
+      const p1 = P(ax + ((bx - ax) * d) / len - nx * th, ay + ((by - ay) * d) / len - ny * th);
+      g.line(...rd(p0), ...rd(p1), th > 3 ? B[6]! : B[5]!);
     }
   }
   // a few whole skulls caught in the wall
   if (!flayed) {
     for (const [x, y, sz, sh] of [[-52, -52, 11, -1], [-10, -112, 10, 0], [-66, -22, 9, -2], [12, -18, 9, -1]] as const) {
       const [sx, sy] = rd(P(x, y));
-      miniSkull(g, sx, sy, sz, sh, 0, lx0);
+      miniSkull(g, sx, sy, sz, sh, 0, lightX);
     }
   }
+  if (moundCache.size >= 24) moundCache.delete(moundCache.keys().next().value!);
+  const made = { buf: g, cx, cy };
+  moundCache.set(key, made);
+  return made;
+}
+
+function drawMound(g: PixelBuffer, ctx: RigContext): void {
+  const b = ctx.xf.mound!;
+  const k = b.len / MOUND;
+  const wide = 1 + (1 - k) * 0.45;
+  const P = (x: number, y: number): [number, number] => pt(b, x * wide, y * k);
+  const flayed = lostPart(ctx, 'mass');
+  const open = formOf(ctx) === 'crescendo' || num(ctx, 'unhinge') > 0.5;
+  const hide = moundBuffer(b, flayed, open, ctx.light[0], g.w, g.h);
+  g.blit(hide.buf, Math.round(b.x0) - hide.cx, Math.round(b.y0) - hide.cy);
   // a skirt of small jaws it walks on
   const t = Math.floor(stepTime(ctx.t, 8) / 125);
   const moving = ['walk', 'advance', 'retreat'].includes(str(ctx, 'anim'));
@@ -244,11 +292,17 @@ function mawJaw(g: PixelBuffer, b: BoneXf, sign: 1 | -1, broken: boolean, light:
 function drawThroat(g: PixelBuffer, ctx: RigContext): void {
   const up = ctx.xf.mawUp!;
   const low = ctx.xf.mawLow!;
-  const pts: [number, number][] = [[up.x0 - 8, up.y0 - 2], [up.x1, up.y1 + 2], [low.x1, low.y1 - 2], [low.x0 - 8, low.y0 + 2]];
+  const lost = lostPart(ctx, 'maw');
+  // broken jaws are shorter: the dark behind them ends where they do
+  const k = lost ? 0.5 : 1;
+  const ux = up.x0 + (up.x1 - up.x0) * k;
+  const uy = up.y0 + (up.y1 - up.y0) * k;
+  const lx = low.x0 + (low.x1 - low.x0) * k;
+  const ly = low.y0 + (low.y1 - low.y0) * k;
+  const pts: [number, number][] = [[up.x0 - 8, up.y0 - 2], [ux, uy + 2], [lx, ly - 2], [low.x0 - 8, low.y0 + 2]];
   const cx = (up.x0 + low.x0) / 2;
   const cy = (up.y0 + low.y0) / 2;
   const gape = Math.hypot(up.x1 - low.x1, up.y1 - low.y1);
-  const lost = lostPart(ctx, 'maw');
   g.fillPolygon(pts, (x, y) => {
     const d = Math.hypot(x - cx, (y - cy) * 1.4);
     // the note it holds: a violet glow far down, brighter the wider it gapes
@@ -258,7 +312,7 @@ function drawThroat(g: PixelBuffer, ctx: RigContext): void {
     return (x + y) % 3 === 0 ? V[1]! : V[0]!;
   });
   // strings of spit between the jaws
-  if (gape > 16) {
+  if (gape > 16 && !lost) {
     for (const k of [0.5, 0.72]) {
       const x = Math.round(up.x0 + (up.x1 - up.x0) * k);
       const y0 = Math.round(up.y0 + (up.y1 - up.y0) * k + 4);

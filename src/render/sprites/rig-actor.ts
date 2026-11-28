@@ -35,7 +35,15 @@ export interface RigClip {
   flash?: (tMs: number) => number;
   /** draw extras into the (unflipped) frame after the rig: smears, muzzle smoke. origin = anchor in buf */
   overlay?: (buf: PixelBuffer, tMs: number, origin: readonly [number, number], actor: RigActorState) => void;
+  /**
+   * Whole-figure travel from the anchor (unflipped px) that may go far beyond the canvas, e.g. a corpse dragged
+   * off the stage: it moves the frame's anchor, attach points, lights and gibs instead of the pose's root.
+   */
+  travel?: (tMs: number, actor: RigActorState) => readonly [number, number];
 }
+
+/** Where a bone point is (anchor-relative, facing applied): `along` px from the joint (default: the end), `side` across. */
+export type BonePoint = (bone: string, along?: number, side?: number) => readonly [number, number] | undefined;
 
 /** Where an attach point sits: on a bone, `along` px from its joint (negative = back from its end; absent = the end), `side` px across (+ = the bone's forward side). */
 export interface BoneAnchor {
@@ -59,6 +67,8 @@ export interface RigActorState {
   anim: ActorAnim;
   /** `PlayOptions.variant` of the current play() (e.g. 'dragged' for the hero's dead pose) */
   playVariant?: string;
+  /** share of max HP left, 0..1 (setHealth; RigActor starts at 1; read as `health ?? 1`) */
+  health?: number;
 }
 
 export interface RigActorDef {
@@ -76,8 +86,8 @@ export interface RigActorDef {
   attach: Partial<Record<AttachPoint, BoneAnchor>>;
   emissive: readonly number[];
   blood: BloodKind;
-  /** lights carried (lantern, eyes), given attach() for placement */
-  lights?: (attach: (p: AttachPoint) => readonly [number, number] | undefined, actor: RigActorState) => Light[];
+  /** lights carried (lantern, eyes), given attach() for placement and `bone` for any (attached) bone point */
+  lights?: (attach: (p: AttachPoint) => readonly [number, number] | undefined, actor: RigActorState, bone: BonePoint) => Light[];
   placeholder?: boolean;
 }
 
@@ -116,7 +126,7 @@ export class RigActor implements ActorSprite {
     this.placeholder = def.placeholder;
     this.anims = ACTOR_ANIMS.filter((a) => def.clips[a]);
     if (!def.clips.idle) throw new Error(`actor ${def.id}: an idle clip is required`);
-    this.st = { parts: {}, statuses: [], condition: {}, seed: opts.seed ?? 0, variant: opts.variant, elite: !!opts.elite, phase: opts.phase ?? 0, t: 0, anim: 'idle' };
+    this.st = { parts: {}, statuses: [], condition: {}, seed: opts.seed ?? 0, variant: opts.variant, elite: !!opts.elite, phase: opts.phase ?? 0, t: 0, anim: 'idle', health: 1 };
     this.play('idle');
   }
 
@@ -284,9 +294,17 @@ export class RigActor implements ActorSprite {
       clip.overlay(raw, t, origin, state);
       buf = flip ? new PixelBuffer(w, h).blit(raw, 0, 0, { flipX: true }) : raw;
     }
-    const frame: ActorFrame = { buf, anchor: flip ? [w - 1 - origin[0], origin[1]] : origin, emissive: this.def.emissive };
+    const [tx, ty] = clip.travel?.(t, state) ?? [0, 0];
+    const anchor: [number, number] = flip ? [w - 1 - origin[0] + tx, origin[1] - ty] : [origin[0] - tx, origin[1] - ty];
+    const frame: ActorFrame = { buf, anchor, emissive: this.def.emissive };
     this.cache = { key, frame };
     return frame;
+  }
+
+  /** the current clip's whole-figure travel (unflipped) */
+  private travel(): readonly [number, number] {
+    const t = this.localT();
+    return this.clip().travel?.(t, this.stateAt(t)) ?? [0, 0];
   }
 
   draw(target: PixelBuffer, x: number, y: number, opts: DrawOptions = {}): void {
@@ -320,25 +338,33 @@ export class RigActor implements ActorSprite {
     const partBone = this.def.partBones[point as CreaturePartId];
     const a = this.def.attach[point] ?? (partBone ? { bone: partBone } : undefined);
     if (!a) return undefined;
-    if (this.hidden().has(a.bone)) return undefined;
-    const b = this.xf()[a.bone];
-    if (!b) return undefined;
     // along: px from the joint; negative: px back from the end; absent: the middle of a part bone / the bone's end
-    const dist = a.along === undefined ? (this.def.attach[point] ? b.len : b.len / 2) : a.along < 0 ? b.len + a.along : a.along;
+    const along = a.along === undefined ? (this.def.attach[point] ? undefined : 'mid') : a.along;
+    return this.bonePoint(a.bone, along, a.side, opts);
+  }
+
+  /** A point on a still-attached bone, anchor-relative with facing and travel applied. */
+  private bonePoint(bone: string, along: number | 'mid' | undefined, side = 0, opts?: { flip?: boolean }): readonly [number, number] | undefined {
+    if (this.hidden().has(bone)) return undefined;
+    const b = this.xf()[bone];
+    if (!b) return undefined;
+    const dist = along === undefined ? b.len : along === 'mid' ? b.len / 2 : along < 0 ? b.len + along : along;
     const ux = (b.x1 - b.x0) / (b.len || 1);
     const uy = (b.y1 - b.y0) / (b.len || 1);
-    const side = a.side ?? 0;
-    const x = b.x0 + ux * dist + uy * side;
-    const y = b.y0 + uy * dist - ux * side;
+    const [tx, ty] = this.travel();
+    const x = b.x0 + ux * dist + uy * side + tx;
+    const y = b.y0 + uy * dist - ux * side + ty;
     return this.flipFor(opts) ? [-x, y] : [x, y];
   }
 
   lights(x: number, y: number, opts?: { flip?: boolean }): Light[] {
     if (!this.def.lights) return [];
-    return this.def.lights((p) => {
-      const at = this.attach(p, opts);
-      return at ? [x + at[0], y + at[1]] : undefined;
-    }, this.stateAt(this.localT()));
+    const at = (p: readonly [number, number] | undefined): [number, number] | undefined => (p ? [x + p[0], y + p[1]] : undefined);
+    return this.def.lights(
+      (p) => at(this.attach(p, opts)),
+      this.stateAt(this.localT()),
+      (bone, along, side) => at(this.bonePoint(bone, along, side, opts)),
+    );
   }
 
   private hidden(): Set<string> {
@@ -375,7 +401,8 @@ export class RigActor implements ActorSprite {
     const bounds = raw.bounds();
     this.setParts({ [part]: 'severed' } as Partial<Record<CreaturePartId, PartVisual>>);
     const px = flip ? S - 1 - S / 2 : S / 2;
-    const from: [number, number] = [flip ? -j.x0 : j.x0, j.y0];
+    const [tx, ty] = this.travel();
+    const from: [number, number] = [flip ? -(j.x0 + tx) : j.x0 + tx, j.y0 + ty];
     if (!bounds) return { buf: new PixelBuffer(1, 1), pivot: [0, 0], from, blood: this.def.blood, part };
     return { buf: raw.crop(bounds.x, bounds.y, bounds.w, bounds.h), pivot: [px - bounds.x, S / 2 - bounds.y], from, blood: this.def.blood, part };
   }
@@ -387,6 +414,13 @@ export class RigActor implements ActorSprite {
 
   setCondition(condition: ActorCondition): void {
     this.st = { ...this.st, condition: { ...this.st.condition, ...condition } };
+    this.version++;
+  }
+
+  setHealth(fraction: number): void {
+    const health = Number.isFinite(fraction) ? Math.max(0, Math.min(1, fraction)) : 1;
+    if (health === (this.st.health ?? 1)) return;
+    this.st = { ...this.st, health };
     this.version++;
   }
 

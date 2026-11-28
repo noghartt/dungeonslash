@@ -155,7 +155,7 @@ function creatureSheets(m: CreatureModel): Sheet[] {
   const names = Object.keys(m.anims).filter((n) => n !== 'idle' && n !== 'dead' && n !== 'advance' && n !== 'retreat');
   for (const name of names) {
     const a = animOf(m, name);
-    const n = Math.max(5, Math.min(m.w > 200 ? 6 : 8, Math.round(a.duration / 130) + 1));
+    const n = Math.max(5, Math.min(m.w > 300 ? 6 : 8, Math.round(a.duration / 130) + 1));
     // t = 0 of the animated preview is the frame after the main mark (the strike, the recoil)
     out.push({
       id: `${m.id}_${name}`,

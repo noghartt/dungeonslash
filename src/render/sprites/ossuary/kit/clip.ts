@@ -46,4 +46,5 @@ export function poseClip(duration: number, keys: readonly PoseKey[], o: PoseClip
   };
 }
 
-export const hitFlash = (t: number): number => (t < 70 ? 1 : t < 140 ? 0.5 : 0);
+/** Two frames of DITHERED bone-white (ART_DIRECTION §8): heavy, then light. */
+export const hitFlash = (t: number): number => (t < 80 ? 0.8 : t < 165 ? 0.45 : 0);

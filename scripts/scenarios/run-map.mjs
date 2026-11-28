@@ -1,6 +1,6 @@
 // Level map: enter the Ossuary with a seed, read the chart (node states from availableMoves), walk a path room by
 // room through the UI, the HUD light drops by the decay per room, refused clicks on unreachable rooms change
-// nothing, and the map scrolls.
+// nothing, and the whole level (left to right) is on screen.
 export const description = 'run-map: enter the Ossuary, walk the level DAG through map-node clicks, HUD light drops per room';
 export const timeoutMs = 90000;
 
@@ -112,13 +112,15 @@ export async function run(t) {
     t.assert(JSON.stringify((await t.state()).run) === before, 'clicking an unreachable room changed the run');
   }
 
-  t.step('scroll the chart');
-  const max = await t.eval(() => Number(document.querySelector('[data-testid="map-scroll"]')?.getAttribute('data-max')));
-  if (max > 0) {
-    await t.eval(() => document.querySelector('[data-testid="map-chart"]').dispatchEvent(new WheelEvent('wheel', { deltaY: 400, bubbles: true, cancelable: true })));
-    await t.sleep(150);
-    const sc = await t.eval(() => Number(document.querySelector('[data-testid="map-scroll"]')?.getAttribute('data-scroll')));
-    t.assert(sc > 0, 'wheel scrolls the chart');
-    await t.screenshot('map-scrolled');
-  }
+  t.step('the whole level is on screen, the boss at the right edge');
+  const boxes = await t.eval(() =>
+    [...document.querySelectorAll('[data-testid^="map-node-"]')].map((e) => {
+      const r = e.getBoundingClientRect();
+      const st = document.querySelector('[data-testid="stage"]').getBoundingClientRect();
+      return { id: e.getAttribute('data-testid').slice(9), type: e.getAttribute('data-type'), inside: r.left >= st.left && r.right <= st.right && r.top >= st.top && r.bottom <= st.bottom, x: r.left };
+    }),
+  );
+  t.assert(boxes.length === s1.run.map.nodes.length && boxes.every((b) => b.inside), 'every room of the level is on screen');
+  const boss = boxes.find((b) => b.id === s1.run.map.bossId);
+  t.assert(boxes.every((b) => b.x <= boss.x), 'the boss is the right-most room');
 }
