@@ -4,8 +4,7 @@
  * the sim (`availableMoves`), passed in: no rule is decided here.
  *
  * The chart reads LEFT TO RIGHT (coordinator ruling #454): row 0 (the entrance) at the left, the boss at the right
- * edge, the whole level visible at once inside `rect` (stage pixels). Same rect and view shape as art-env's
- * `layoutLevelMap` / `drawLevelMap` (agreed on the board, #461), which replace the drawing when they land.
+ * edge, the whole level visible at once inside `rect` (stage pixels).
  */
 import type { LevelMap, MapNode, RoomId } from '../../../sim/types';
 
