@@ -23,7 +23,7 @@ import type {
   PlacementCheck,
   Result,
 } from '../types';
-import { autoPlaceTx, checkGrid, mergeIntoGridTx, placementOf, spreadTx, rotateInGrid, splitOff, stackCap, stackRoom } from './grid';
+import { autoPlaceTx, checkGrid, findSpace, mergeIntoGridTx, placeTx, placementOf, spreadTx, rotateInGrid, splitOff, stackCap, stackRoom } from './grid';
 import type { MintId } from './grid';
 import { canEquip, isScrollSlotSealed, isTwoHanded, scrollSlotsFor, stowTargets, stowTx } from './hero';
 import { Tx } from './tx';
@@ -568,18 +568,37 @@ export function quickMove(state: GameState, itemId: InstanceId): Result<ItemLoca
 }
 
 /**
- * Partial quick-move (play-opus #661: 43 coins, room for 41): when the whole stack has no place, top up the
- * existing stacks of the destination grids with as many units as fit; the rest stays where it was. `no_space`
- * when not a single unit fits. Returns where the last units went.
+ * Partial quick-move (play-opus #661: 43 coins, room for 41; rev-sim #676): when the whole stack has no place, move
+ * as many units as fit — top up existing stacks, then fill free cells with new stacks of at most the grid's cap
+ * (fresh ids, same provenance); the rest stays where it was. `no_space` when not a single unit fits. Returns where
+ * the last units went.
  */
 function topUpTx(state: GameState, hero: Hero, found: Located, grids: readonly Grid[], tx: Tx): Result<ItemLocation> {
   const item = found.item;
   const before = item.stack;
+  const mint = minter(state, tx);
   let last: ItemLocation | null = null;
   for (const grid of grids) {
     if (item.stack <= 0) break;
     const at = mergeIntoGridTx(grid, item, tx);
     if (at) last = { kind: 'grid', gridId: grid.id, ...at };
+  }
+  let placing = item.stack > 0 && baseOf(item).maxStack > 1;
+  while (placing && item.stack > 0) {
+    placing = false;
+    for (const grid of grids) {
+      const units = Math.min(item.stack, stackCap(grid, item));
+      if (units >= item.stack) continue; // the whole rest would have fitted: the whole move did not
+      const spot = findSpace(grid, { ...item, stack: units });
+      if (!spot) continue;
+      const piece = splitOff(item, mint(), units);
+      tx.set(item, 'stack', item.stack - units);
+      const placed = placeTx(grid, piece, spot.x, spot.y, spot.rotated, tx);
+      if (!placed.ok) return placed;
+      last = { kind: 'grid', gridId: grid.id, x: spot.x, y: spot.y };
+      placing = true;
+      break;
+    }
   }
   if (!last || item.stack === before) return no('no_space');
   if (item.stack <= 0) detach(state, hero, found, tx);

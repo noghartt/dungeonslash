@@ -125,6 +125,20 @@ describe('stow', () => {
     expect(carriedItems(k.hero).filter((i) => i.id === gem.id)).toHaveLength(1);
   });
 
+  it('re-places an item resident in the pouch (or a container in it) instead of duplicating it (rev-sim #676)', () => {
+    const k = villageKit();
+    const g = heroGrids(k.hero);
+    const gem = k.put(g.pouch as Grid, k.make('ruby'), 0, 0);
+    expect(stow(k.hero, gem)).toMatchObject({ ok: true, value: { gridId: g.backpack?.id } });
+    expect(g.pouch?.items).toHaveLength(0);
+    expect(carriedItems(k.hero).filter((i) => i.id === gem.id)).toHaveLength(1);
+    const purse = k.put(g.pouch as Grid, k.make('coin_purse'), 0, 0);
+    const coins = k.put(purse.contents as Grid, k.make('gold_coins', 30), 0, 0);
+    expect(stow(k.hero, coins).ok).toBe(true);
+    expect(purse.contents?.items).toHaveLength(0);
+    expect(carriedItems(k.hero).filter((i) => i.id === coins.id)).toHaveLength(1);
+  });
+
   it('never targets the grid of the item being stowed', () => {
     const k = villageKit();
     const satchel = k.hero.inventory.equipment.backpack;

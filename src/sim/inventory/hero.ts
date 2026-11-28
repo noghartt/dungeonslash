@@ -37,6 +37,13 @@ export function nestedGrids(grid: Grid): Grid[] {
   return out;
 }
 
+/** Every grid the hero carries: pockets, belt, backpack, pouch and all containers nested in them. */
+export function allHeroGrids(hero: Hero): Grid[] {
+  const g = heroGrids(hero);
+  const top = [g.pockets, g.belt, g.backpack, g.pouch].filter((x): x is Grid => x !== null);
+  return [...top, ...top.flatMap(nestedGrids)];
+}
+
 /** Every item inside a grid, at any depth (containers before their contents). */
 export function itemsInGrid(grid: Grid): ItemInstance[] {
   const out: ItemInstance[] = [];
@@ -191,6 +198,9 @@ export function stowTargets(hero: Hero, item: ItemInstance): Grid[] {
 
 /** stow within a transaction (may leave partial merges on failure: the caller rolls back). */
 export function stowTx(hero: Hero, item: ItemInstance, tx: Tx, mint?: MintId): Result<ItemLocation> {
+  // An item already in ANY of the hero's grids (the pouch too, which is not a target) is taken out first, so it
+  // is re-placed and never left in two places (rev-sim #676).
+  for (const grid of allHeroGrids(hero)) if (grid.items.some((p) => p.item.id === item.id)) tx.remove(grid, item.id);
   const res = spreadTx(stowTargets(hero, item), item, tx, mint);
   if (!res.ok) return res;
   return ok({ kind: 'grid', gridId: res.value.grid.id, x: res.value.x, y: res.value.y });
