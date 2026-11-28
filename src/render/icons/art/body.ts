@@ -294,16 +294,17 @@ export function bodyArt(input: BodyArtInput): PixelBuffer {
     out.blit(p.buf, 0, 0);
   }
   if (input.wounds?.some((x) => x.type === 'concussion')) {
-    const cx = Math.round(X(24));
-    const cy = Math.round(Y(1.5));
-    for (const dx of [-7, 0, 7]) {
-      const x = cx + Math.round(dx * sx);
-      out.set(x, cy, go(7));
-      out.set(x - 1, cy, go(5));
-      out.set(x + 1, cy, go(5));
-      out.set(x, cy - 1, go(5));
-      out.set(x, cy + 1, go(5));
+    // a concussion cracks the skull: a jagged line across the brow, a bruise beside it
+    const cx = Math.round(X(25.5));
+    const cy = Math.round(Y(4.5));
+    const n = Math.max(2, Math.round(2 * k));
+    for (let i = 0; i <= n * 2; i++) {
+      const x = cx - n + i;
+      const y = cy + (i % 2 === 0 ? 0 : 1);
+      if (out.get(x, y) >>> 24 && out.get(x, y) !== INK) out.set(x, y, INK);
+      if (out.get(x, y + 1) >>> 24 && out.get(x, y + 1) !== INK && i % 2 === 0) out.set(x, y + 1, bn(7));
     }
+    if (out.get(cx - n - 1, cy + 2) >>> 24) out.set(cx - n - 1, cy + 2, vi(3));
   }
   return out;
 }
