@@ -22,6 +22,9 @@ export const CONSUMABLE_DEFS: ItemBaseDef[] = [
       effects: [
         { kind: 'cleanse', statuses: ['bleed'], maxSeverity: 'light' },
         { kind: 'heal', amount: { min: 3, max: 5, scale: 'none' }, part: 'worst' },
+        // dressing an injured or empty eye socket (WoundDef treatedBy, src/data/body)
+        { kind: 'treatWound', wound: 'eyeInjured' },
+        { kind: 'treatWound', wound: 'eyeLost' },
       ],
       sfx: 'heal',
     },
@@ -35,7 +38,13 @@ export const CONSUMABLE_DEFS: ItemBaseDef[] = [
     kind: 'consumable',
     size: { w: 1, h: 1 },
     maxStack: 3,
-    consumable: { usableIn: [...ANYWHERE], target: 'self', effects: [{ kind: 'cleanse', statuses: ['bleed'] }], sfx: 'heal' },
+    consumable: {
+      usableIn: [...ANYWHERE],
+      target: 'self',
+      // any bleed, and the stump of a severed limb (WoundDef treatedBy, src/data/body)
+      effects: [{ kind: 'cleanse', statuses: ['bleed'] }, { kind: 'treatWound', wound: 'severed' }],
+      sfx: 'heal',
+    },
     value: 12,
     dropWeight: 9,
   }),
