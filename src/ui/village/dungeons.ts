@@ -12,9 +12,16 @@ import { countItems, heroGrids } from '../../sim/inventory';
 import { loadoutWarnings } from '../../sim/run';
 import type { LoadoutWarning } from '../../sim/run';
 import { computeStats } from '../../sim/stats';
-import type { GameState } from '../../sim/types';
+import type { DungeonDef, GameState } from '../../sim/types';
 
 export type { LoadoutWarning };
+
+/** Additive danger/tier fields accepted from `DungeonDef` once sim-world/foundation add them (#661). */
+export interface DungeonTierFields {
+  readonly recommendedLevel?: number;
+  readonly tier?: number | string;
+  readonly dangerTier?: string;
+}
 
 export interface DungeonCardInfo {
   readonly id: DungeonId;
@@ -26,6 +33,10 @@ export interface DungeonCardInfo {
   readonly enemyNames: readonly string[];
   readonly firstBossName: string | null;
   readonly favouredTags: readonly TagId[];
+  /** Danger tier label from `DungeonDef` (`dangerTier` or `tier`), or null when not declared in data. */
+  readonly dangerTier: string | null;
+  /** Recommended hero level from `DungeonDef.recommendedLevel`, or null when not declared in data. */
+  readonly recommendedLevel: number | null;
 }
 
 const CREATURE_TAG_LABEL: Readonly<Record<CreatureTag, string>> = {
@@ -38,6 +49,8 @@ const CREATURE_TAG_LABEL: Readonly<Record<CreatureTag, string>> = {
   swarm: 'Swarm',
   aquatic: 'Aquatic',
 };
+
+const ROMAN_TIERS = ['I', 'II', 'III', 'IV', 'V'] as const;
 
 /** Neutral in-world hints driven purely by `DungeonDef.available` and `village.unlockedDungeons`. */
 export const SEALED_HINT = 'The tide has not withdrawn. The seal holds.';
@@ -70,23 +83,44 @@ function deriveEnemyNames(enemyIds: readonly string[], eliteIds: readonly string
   });
 }
 
+function formatDangerTier(raw: DungeonTierFields): string | null {
+  const candidate = raw.dangerTier ?? raw.tier;
+  if (typeof candidate === 'string') {
+    const trimmed = candidate.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (typeof candidate === 'number' && Number.isFinite(candidate) && candidate >= 1) {
+    const n = Math.floor(candidate);
+    const roman = ROMAN_TIERS[n - 1];
+    return roman ? `Tier ${roman}` : `Tier ${n}`;
+  }
+  return null;
+}
+
+export function toDungeonCardInfo(def: DungeonDef & DungeonTierFields): DungeonCardInfo {
+  const allEnemyIds = [...def.enemies, ...def.elites];
+  const firstBossId = def.bosses[0];
+  const firstBossName = firstBossId ? (findEnemy(firstBossId)?.name ?? titleWords(firstBossId)) : null;
+  const rec = typeof def.recommendedLevel === 'number' && Number.isFinite(def.recommendedLevel) && def.recommendedLevel >= 1
+    ? Math.floor(def.recommendedLevel)
+    : null;
+  return {
+    id: def.id,
+    name: def.name,
+    subtitle: def.subtitle,
+    description: def.description,
+    available: def.available,
+    enemyFamilies: deriveFamilies(allEnemyIds),
+    enemyNames: deriveEnemyNames(allEnemyIds, def.elites),
+    firstBossName,
+    favouredTags: def.favouredTags,
+    dangerTier: formatDangerTier(def),
+    recommendedLevel: rec,
+  };
+}
+
 export function listDungeons(): DungeonCardInfo[] {
-  return DUNGEON_DEFS.map((def) => {
-    const allEnemyIds = [...def.enemies, ...def.elites];
-    const firstBossId = def.bosses[0];
-    const firstBossName = firstBossId ? (findEnemy(firstBossId)?.name ?? titleWords(firstBossId)) : null;
-    return {
-      id: def.id,
-      name: def.name,
-      subtitle: def.subtitle,
-      description: def.description,
-      available: def.available,
-      enemyFamilies: deriveFamilies(allEnemyIds),
-      enemyNames: deriveEnemyNames(allEnemyIds, def.elites),
-      firstBossName,
-      favouredTags: def.favouredTags,
-    };
-  });
+  return DUNGEON_DEFS.map((def) => toDungeonCardInfo(def as DungeonDef & DungeonTierFields));
 }
 
 export function dungeonName(id: DungeonId): string {
@@ -109,7 +143,7 @@ const WARNING_FIX_BY_ID: Readonly<Record<string, WarningFix>> = {
   no_belt: { label: 'Market', kind: 'shop', building: 'market' },
   empty_belt: { label: 'Vault', kind: 'stash' },
   no_meds: { label: 'Apothecary', kind: 'shop', building: 'apothecary' },
-  no_backpack: { label: 'Vault', kind: 'stash' },
+  no_backpack: { label: 'Market', kind: 'shop', building: 'market' },
   unspent_points: { label: 'Tree', kind: 'tree' },
   unprepared_scrolls: { label: 'Hero', kind: 'character', tab: 'gear' },
   wounded: { label: 'Surgeon', kind: 'shop', building: 'surgeon' },

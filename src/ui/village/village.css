@@ -469,7 +469,7 @@
 .ds-dungeon-card > .ds-panel__body {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   padding: 4px;
 }
 
@@ -483,12 +483,37 @@
 
 .ds-dungeon-card__meta {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
+  flex-direction: column;
+  gap: 3px;
   padding: 3px 4px;
   background: var(--ds-ink);
   box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+}
+
+.ds-dungeon-card__meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.ds-dungeon-card__danger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  border-top: 1px solid var(--ds-stone-700);
+  padding-top: 2px;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-bone-dim);
+  white-space: nowrap;
+}
+
+.ds-dungeon-card__danger--high {
+  color: var(--ds-blood-bright);
 }
 
 .ds-dungeon-card__state {
