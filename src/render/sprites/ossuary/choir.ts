@@ -292,11 +292,17 @@ function mawJaw(g: PixelBuffer, b: BoneXf, sign: 1 | -1, broken: boolean, light:
 function drawThroat(g: PixelBuffer, ctx: RigContext): void {
   const up = ctx.xf.mawUp!;
   const low = ctx.xf.mawLow!;
-  const pts: [number, number][] = [[up.x0 - 8, up.y0 - 2], [up.x1, up.y1 + 2], [low.x1, low.y1 - 2], [low.x0 - 8, low.y0 + 2]];
+  const lost = lostPart(ctx, 'maw');
+  // broken jaws are shorter: the dark behind them ends where they do
+  const k = lost ? 0.5 : 1;
+  const ux = up.x0 + (up.x1 - up.x0) * k;
+  const uy = up.y0 + (up.y1 - up.y0) * k;
+  const lx = low.x0 + (low.x1 - low.x0) * k;
+  const ly = low.y0 + (low.y1 - low.y0) * k;
+  const pts: [number, number][] = [[up.x0 - 8, up.y0 - 2], [ux, uy + 2], [lx, ly - 2], [low.x0 - 8, low.y0 + 2]];
   const cx = (up.x0 + low.x0) / 2;
   const cy = (up.y0 + low.y0) / 2;
   const gape = Math.hypot(up.x1 - low.x1, up.y1 - low.y1);
-  const lost = lostPart(ctx, 'maw');
   g.fillPolygon(pts, (x, y) => {
     const d = Math.hypot(x - cx, (y - cy) * 1.4);
     // the note it holds: a violet glow far down, brighter the wider it gapes
@@ -306,7 +312,7 @@ function drawThroat(g: PixelBuffer, ctx: RigContext): void {
     return (x + y) % 3 === 0 ? V[1]! : V[0]!;
   });
   // strings of spit between the jaws
-  if (gape > 16) {
+  if (gape > 16 && !lost) {
     for (const k of [0.5, 0.72]) {
       const x = Math.round(up.x0 + (up.x1 - up.x0) * k);
       const y0 = Math.round(up.y0 + (up.y1 - up.y0) * k + 4);
