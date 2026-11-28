@@ -157,28 +157,32 @@ function shrine(tMs: number): ComposedScene {
 
 // ---- rest alcove ------------------------------------------------------------------------------------------------
 
-const ALCOVE = ['######', '#NLB##', '#...L#', '#...B#', '#LNB##', '######'];
+const ALCOVE = ['#BLNB##', '#....L#', '#....B#', '#....N#', '#LBLB##'];
 const ALCOVE_CAMERA: FpCamera = { x: 1.25, y: 2.5, angle: FACING.e };
 
 function restCampfire(tMs: number): ComposedScene {
-  // the lantern is shuttered while resting: the fire is the only light
+  // the lantern is shuttered while resting: the fire is the light
   const light = 38;
   const map = room('alcove', ALCOVE);
   const st = new Stage(map, ALCOVE_CAMERA, light, tMs);
-  const fx = ALCOVE_CAMERA.x + 1.72;
-  const fy = 2.38;
-  st.flame('campfire', fx, fy, 0, { seed: 5, pot: true, power: 1.25, reach: 0.85 });
-  st.prop('bedroll', fx + 0.55, fy + 0.86);
-  st.prop('ration', fx - 0.5, fy + 0.52);
-  st.prop('bone_pile', 3.6, 1.3);
-  st.prop('skull', fx - 0.55, fy - 0.6, 0, { seed: 2 });
-  st.prop('coffin_upright', 3.82, 3.2, 0, { seed: 3 });
-  st.fixture('candle_cluster', 3.7, 1.9, 0, { seed: 7, index: 0, guttering: true, noLight: true });
-  st.fog({ x0: 2, y0: 1.3, x1: 3.9, y1: 3.8 }, 3, 71, { strength: 0.6 });
+  st.hero(LIGHT.lantern, { power: 0.3 });
+  const fx = ALCOVE_CAMERA.x + 2.0;
+  const fy = 2.36;
+  st.flame('campfire', fx, fy, 0, { seed: 5, pot: true, power: 1.3, reach: 0.8 });
+  // the camp: bedroll and pack by the wall, rations on a cloth by the fire
+  st.prop('bedroll', fx + 0.55, fy + 0.98);
+  st.prop('ration', fx + 0.05, fy + 0.62);
+  // what the alcove held before: a coffin stood in the corner, bones, a gibbet, the niche's candle
+  st.prop('coffin_upright', 4.8, 1.45, 0, { seed: 3 });
+  st.prop('bone_pile', 4.5, 2.25);
+  st.prop('skull', fx - 0.25, fy - 0.7, 0, { seed: 2 });
+  st.fixture('candle_cluster', 4.6, 3.2, 0, { seed: 7, index: 0, guttering: true, noLight: true });
+  st.prop('chain', 4.2, 3.5, map.wallHeight);
+  if (map.rows![3]![5] === 'N') st.nicheGlow(5, 3, 'w', ossuaryTex().nicheFlame);
+  st.fog({ x0: 2.4, y0: 1.3, x1: 4.8, y1: 3.8 }, 3, 71, { strength: 0.6 });
   st.decals = floorDecals('alcove', map, (_b, blob) => {
     blob(fx, fy, 0.42, 0.26, [PAL.stone[2]!, PAL.stone[1]!, PAL.stone[1]!], 7); // soot ring under the fire
   });
-  st.hero(LIGHT.lantern, { power: 0.35 });
   const hands = handsOf({ origin: 'gravedigger', light, tMs, mainId: null });
   return {
     scene: st.scene(FOG.ossuary),

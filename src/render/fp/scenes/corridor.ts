@@ -22,11 +22,11 @@ const ROWS = [
   '#BLBN###########',
   '#...vG..########',
   '#N.d.NBL#NBL####',
-  '#C...v.....D####',
+  '#C.....v...D####',
   '#LB..#NBL#NB####',
   '###LB###########',
 ];
-const GRATE = { cx: 7, cy: 3 };
+const GRATE = { cx: 5, cy: 3 };
 
 const corridorMaps = new Map<string, FpMap>();
 
@@ -121,18 +121,15 @@ export function stageCorridor(light: number, tMs: number, camera: FpCamera = COR
   const st = new Stage(map, camera, light, tMs);
   st.hero(LIGHT.lantern);
 
-  // sconces: the gallery (right, then left, then right in the fog), the chamber behind the gate
-  st.sconce(5.5, 3.91, 0.5, { seed: 3 });
-  st.sconce(8.5, 3.09, 0.5, { seed: 5 });
-  st.sconce(10.4, 3.91, 0.5, { seed: 9 });
+  // sconces: the gallery (right, then left in the fog), the chamber behind the gate
+  st.sconce(7.5, 3.91, 0.5, { seed: 3 });
+  st.sconce(9.4, 3.09, 0.5, { seed: 5 });
   st.sconce(6.4, 1.09, 0.5, { seed: 11, power: 1.4 });
 
   // the niches whose stubs still burn throw a little light of their own (the nearest few: each light is a pass)
   for (const [cx, cy, side] of [
     [5, 2, 'w'],
-    [1, 2, 's'],
     [6, 4, 'n'],
-    [9, 2, 's'],
   ] as const) {
     if (map.rows![cy]![cx] === 'N') st.nicheGlow(cx, cy, side, t.nicheFlame);
   }
@@ -141,7 +138,7 @@ export function stageCorridor(light: number, tMs: number, camera: FpCamera = COR
   // bones in the corner, a gibbet from the vault
   st.prop('coffin_broken', 3.55, 2.3);
   st.fixture('candle_cluster', 4.6, 2.72, 0, { seed: 2, index: 0, guttering: true });
-  st.fixture('candle_cluster', 4.25, 2.9, 0, { seed: 4, index: 1 });
+  st.fixture('candle_cluster', 4.25, 2.9, 0, { seed: 4, index: 1, noLight: true });
   st.fixture('skull_pile', 4.6, 2.2, 0, { seed: 3, index: 1 });
   st.prop('bone_pile', 4.3, 1.5);
   st.prop('gibbet', 3.9, 1.72, map.wallHeight);
@@ -157,17 +154,17 @@ export function stageCorridor(light: number, tMs: number, camera: FpCamera = COR
 
   // along the gallery
   st.prop('bone_pile', 8.4, 3.76, 0, { flipX: true });
-  st.prop('skull', 5.7, 3.22, 0, { seed: 3 });
-  st.prop('chain', 6.2, 3.3, map.wallHeight);
-  st.fixture('candle_cluster', 10.6, 3.25, 0, { seed: 9, index: 2 });
+  st.prop('skull', 6.4, 3.2, 0, { seed: 3 });
+  st.prop('chain', 7.3, 3.28, map.wallHeight);
+  st.fixture('candle_cluster', 10.6, 3.25, 0, { seed: 9, index: 2, noLight: true });
 
   // the moon shaft under the grate: cold pool, dust, a blended beam
   const gx = GRATE.cx + 0.5;
   const gy = GRATE.cy + 0.5;
-  const moon: FpLightEx = { x: gx, y: gy, z: 0.95, radius: 1.7, color: LIGHT.moon, intensity: 1.5, falloff: 1.2 };
+  const moon: FpLightEx = { x: gx, y: gy, z: 0.9, radius: 1.6, color: LIGHT.moon, intensity: 1.7, falloff: 1.3 };
   st.lights.push(moon);
-  st.put((ppu) => lightShaft(ppu, 1.25, 0.1), gx, gy, 0, { alpha: 0.2 });
-  for (const p of dustMotes({ seed: 4, tMs, from: [gx - 0.08, gy, 1.25], to: [gx + 0.05, gy, 0], r0: 0.07, r1: 0.2, count: 46 })) st.points.push(p);
+  st.put((ppu) => lightShaft(ppu, 1.25, 0.1), gx, gy, 0, { alpha: 0.22 });
+  for (const p of dustMotes({ seed: 4, tMs, from: [gx - 0.08, gy, 1.25], to: [gx + 0.05, gy, 0], r0: 0.07, r1: 0.22, count: 60 })) st.points.push(p);
 
   st.fog({ x0: 3, y0: 1.4, x1: 10.5, y1: 4.4 }, 8, 21);
   return st;
@@ -185,8 +182,47 @@ function corridor(light: number, tMs: number): ComposedScene {
   };
 }
 
+// ---- the walk: one cell forward over a second ---------------------------------------------------------------
+
+const WALK_MS = 1000;
+const WALK_HOLD = 500;
+/** camera positions per cell (stepped like every other animation here; also keeps the prop caches small) */
+const WALK_STEPS = 10;
+
+/** Camera of the walk at tMs: eased step forward with a little head bob, then a held beat before it loops. */
+export function walkCamera(tMs: number): FpCamera {
+  const loop = WALK_MS + WALK_HOLD;
+  const clock = (((tMs + WALK_MS / 2) % loop) + loop) % loop;
+  const u = Math.min(1, clock / WALK_MS);
+  const eased = u * u * (3 - 2 * u);
+  const k = Math.round(eased * WALK_STEPS) / WALK_STEPS;
+  // two footfalls per cell: the eye dips at each
+  const bob = Math.round(Math.abs(Math.sin(k * Math.PI * 2)) * 2);
+  return { x: CORRIDOR_CAMERA.x + k, y: CORRIDOR_CAMERA.y, angle: CORRIDOR_CAMERA.angle, horizon: 128 + bob };
+}
+
+function walk(tMs: number): ComposedScene {
+  const light = 100;
+  const camera = walkCamera(tMs);
+  const st = stageCorridor(light, tMs, camera);
+  const hands = handsOf({ origin: 'gravedigger', light, tMs });
+  const bob = (camera.horizon ?? 128) - 128;
+  return {
+    scene: st.scene(FOG.ossuary),
+    overlay(frame: PixelBuffer) {
+      drawHands(frame, hands, handsTint(light), [
+        [0, bob * 2],
+        [52, 30 + bob * 2],
+      ]);
+      drawExplorationHud(frame, explorationHud(light));
+    },
+  };
+}
+
 export const CORRIDOR_SCENES: FpSceneDef[] = [
   { id: 'ossuary_corridor_light100', label: 'exploration, light 100 (radiant): every sconce and candle burns; gravedigger shovel + belt lantern; exploration HUD', animated: true, compose: (t) => corridor(100, t) },
   { id: 'ossuary_corridor_light40', label: 'the same corridor at light 40 (shadowy): sconces low, half the candles out, the hero light shrinks', animated: true, compose: (t) => corridor(40, t) },
   { id: 'ossuary_corridor_light0', label: 'light 0 (pitch black): no hero light, sconces dead, one guttering candle, the moon shaft and the fog', animated: true, compose: (t) => corridor(0, t) },
 ];
+
+export const WALK_SCENES: FpSceneDef[] = [{ id: 'ossuary_walk', label: 'the camera steps one cell down the gallery over a second (stepped, head bob), holds, loops: parallax of walls, props and light pools', animated: true, compose: walk }];

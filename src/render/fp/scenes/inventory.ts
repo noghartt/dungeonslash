@@ -80,13 +80,26 @@ function seats(o: InventoryOverlay): readonly (readonly [number, number, number,
   ];
 }
 
-const sheet = new PixelBuffer(FP_W, FP_H);
+const sheets = new WeakMap<InventoryOverlay, PixelBuffer>();
 
-/** Draw the inventory over `frame`, leaving the centre and top of the view open under a light veil. */
+/** The panels of `drawInventoryOverlay` on their own sheet (drawn once per inventory state object). */
+function panelSheet(o: InventoryOverlay): PixelBuffer {
+  let sheet = sheets.get(o);
+  if (!sheet) {
+    sheet = new PixelBuffer(FP_W, FP_H);
+    drawInventoryOverlay(sheet, o);
+    sheets.set(o, sheet);
+  }
+  return sheet;
+}
+
+/**
+ * Draw the inventory over `frame`, leaving the centre and top of the view open under a light veil. The panels are
+ * cached per `o` object: pass a new object when the inventory changes.
+ */
 export function drawSeatedInventory(frame: PixelBuffer, o: InventoryOverlay): void {
   veil(frame, 0, 0, FP_W, FP_H, 1, 0.28);
-  sheet.clear(0);
-  drawInventoryOverlay(sheet, o);
+  const sheet = panelSheet(o);
   for (const [sx, sy, w, h, dx, dy] of seats(o)) {
     for (let y = 0; y < h; y++) {
       const srow = (sy + y) * FP_W + sx;
@@ -97,9 +110,11 @@ export function drawSeatedInventory(frame: PixelBuffer, o: InventoryOverlay): vo
   }
 }
 
+let sample: InventoryOverlay | undefined;
+
 function inventoryOverlay(tMs: number): ComposedScene {
   const st = stageCorridor(100, tMs);
-  const inv = sampleInventory();
+  const inv = (sample ??= sampleInventory());
   return {
     scene: st.scene(FOG.ossuary),
     overlay(frame) {

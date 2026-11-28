@@ -240,7 +240,7 @@ export function splitFlames(lit: FpSprite): FlameProp {
   if (out) return out;
   const { w, h } = lit.buf;
   const em = lit.emissive;
-  const wicks: Wick[] = [];
+  const found: (Wick & { area: number })[] = [];
   const buf = lit.buf.clone();
   if (em) {
     const seen = new Uint8Array(w * h);
@@ -251,10 +251,12 @@ export function splitFlames(lit: FpSprite): FlameProp {
       let maxX = 0;
       let minY = h;
       let maxY = 0;
+      let area = 0;
       stack.push(i0);
       seen[i0] = 1;
       while (stack.length) {
         const i = stack.pop()!;
+        area++;
         const x = i % w;
         const y = (i - x) / w;
         if (x < minX) minX = x;
@@ -284,7 +286,7 @@ export function splitFlames(lit: FpSprite): FlameProp {
           n++;
         }
       }
-      wicks.push({ right: ((n ? sx / n : (minX + maxX + 1) / 2) - lit.ox) / lit.pxPerUnit, up: (lit.oy - (maxY + 1)) / lit.pxPerUnit, h: (maxY - minY + 1) / lit.pxPerUnit });
+      found.push({ right: ((n ? sx / n : (minX + maxX + 1) / 2) - lit.ox) / lit.pxPerUnit, up: (lit.oy - (maxY + 1)) / lit.pxPerUnit, h: (maxY - minY + 1) / lit.pxPerUnit, area });
     }
     // ink that only outlined a flame goes with it
     const d = buf.data;
@@ -298,6 +300,9 @@ export function splitFlames(lit: FpSprite): FlameProp {
     }
     for (const i of orphans) d[i] = 0;
   }
+  // a pixel or two above a real flame is its spark, not another wick
+  const biggest = found.reduce((m, f) => Math.max(m, f.area), 0);
+  const wicks: Wick[] = found.filter((f) => f.area > 2 || biggest < 6).map(({ right, up, h: fh }) => ({ right, up, h: fh }));
   wicks.sort((a, b) => a.right - b.right);
   out = { sprite: { buf, ox: lit.ox, oy: lit.oy, pxPerUnit: lit.pxPerUnit }, wicks };
   split.set(lit, out);

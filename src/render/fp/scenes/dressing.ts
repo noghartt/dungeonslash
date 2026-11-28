@@ -7,6 +7,7 @@ import { ArtCache } from '../../pixel/cache';
 import { PAL } from '../../pixel/palette';
 import { hash3, prng } from '../../pixel/prng';
 import type { FpSprite } from '../types';
+import { drawSkull } from '../env';
 import { Draw, rc } from './draw';
 
 const S = PAL.stone;
@@ -22,25 +23,13 @@ const keyOf = (id: string, ppu: number, seed = 0): string => `${id}:${ppu.toFixe
 
 // ---- small parts ------------------------------------------------------------------------------------------------
 
-/** A skull facing the camera: cranium, sockets, nose, a row of teeth. r = cranium radius (design units). */
+/** A skull facing the camera (fp/env's skull painter). r = half its width in design units. */
 function skull(d: Draw, cx: number, cz: number, r: number, turn = 0, dark = 0): void {
-  const hi = 6 - dark;
-  d.ell(cx, cz, r, r * 0.95, (x) => rc('bone', x < d.X(cx - r * 0.25) ? hi : x > d.X(cx + r * 0.45) ? hi - 2 : hi - 1));
-  // jaw
-  d.rect(cx - r * 0.55, cz - r * 1.35, cx + r * 0.55, cz - r * 0.6, rc('bone', hi - 2));
-  if (d.L(r) >= 3) {
-    const ex = r * 0.42;
-    const er = Math.max(r * 0.24, 0.6 / d.u);
-    d.ell(cx - ex + turn, cz - r * 0.12, er, er * 1.1, S[0]!);
-    d.ell(cx + ex + turn, cz - r * 0.12, er, er * 1.1, S[0]!);
-    d.dot(cx + turn, cz - r * 0.55, S[1]!);
-    // teeth
-    for (let x = -r * 0.45; x <= r * 0.46; x += Math.max(r * 0.3, 2 / d.u)) d.dot(cx + x, cz - r * 0.98, S[1]!);
-    d.dot(cx - r * 0.5, cz + r * 0.5, BN[7]!);
-  } else {
-    d.dot(cx - r * 0.4, cz, S[0]!);
-    d.dot(cx + r * 0.4, cz, S[0]!);
-  }
+  const w = Math.max(5, Math.round(r * 2 * d.u));
+  const before = d.buf.data.slice();
+  drawSkull(d.buf, Math.round(d.ox + cx * d.u - w / 2), Math.round(d.oy - (cz + r) * d.u), w, { jaw: w >= 9, shift: -dark, turn, seed: Math.round(cx * 7 + cz * 3) });
+  // the skull overpaints whatever was there: its pixels are not emissive
+  for (let i = 0; i < before.length; i++) if (before[i] !== d.buf.data[i]) d.em[i] = 0;
 }
 
 /** A long bone with knobbed ends. */
@@ -98,8 +87,8 @@ export function skullPile(ppu: number, seed = 1): FpSprite {
 /** A single skull on the floor (0.11 tall). */
 export function looseSkull(ppu: number, seed = 1): FpSprite {
   return cache.get(keyOf('skull', ppu, seed), () => {
-    const d = new Draw(ppu, -8, 8, 14);
-    skull(d, 0, 7.5, 5.4, ((seed % 3) - 1) * 0.7);
+    const d = new Draw(ppu, -9, 9, 16);
+    skull(d, 0, 8, 6, ((seed % 3) - 1) * 0.7, seed % 2);
     return d.sprite();
   });
 }

@@ -7,37 +7,42 @@
 
 import type { PixelBuffer } from '../../pixel/buffer';
 import { LIGHT } from '../../pixel/light';
-import { RANK_DIST, RANK_LANE, type FpDecals } from '../types';
-import { FACING, FOG, ahead, buildFpMap, isSolid, type FpCamera, type FpMap } from '../core';
+import { RANK_DIST, RANK_LANE, lightBand, type FpDecals, type FpLightBand } from '../types';
+import { FACING, FOG, ahead, buildFpMap, isSolid, type FpCamera, type FpLightEx, type FpMap } from '../core';
 import { GoreWorld, goreBurst, type GoreBurst } from '../fx';
 import { drawBattleHud, type BattleHud, type EnemyPlate } from '../hud/battle';
 import type { FpEnemyState } from '../actors';
 import { ossuaryTex, sceneEnemy, sceneGib, type SceneEnemyId } from './assets';
-import { Stage, drawHands, handsOf, handsTint, mergeDecals, type StageEnemy } from './kit';
+import { nicheRows } from './corridor';
+import { Stage, drawHands, handsOf, handsTint, mergeDecals, stackPlates, type StageEnemy } from './kit';
 import type { ComposedScene, FpSceneDef } from './scene';
 
 // north aisle, a row of piers, a two-cell nave (the camera stands in its north half), the south wall
 const ROWS = [
   '#LBNLBNL#',
-  '#.......#',
+  '#...v...#',
   '#..P..P.#',
-  '#.......D',
+  '#..d..v.D',
   '#.......#',
-  '#NLBNLBN#',
+  '#LBNBLNB#',
 ];
 
-let hall: FpMap | undefined;
+const halls = new Map<string, FpMap>();
 
-export function ossuaryHallMap(): FpMap {
+export function ossuaryHallMap(band: FpLightBand = 'radiant'): FpMap {
+  const rows = nicheRows(ROWS, band, { cx: 3, cy: 5 });
+  const key = rows.join('');
+  let hall = halls.get(key);
   if (hall) return hall;
   const t = ossuaryTex();
   hall = buildFpMap({
-    rows: ROWS,
-    legend: { '#': { wall: t.wall }, B: { wall: t.bones }, N: { wall: t.niche }, L: { wall: t.loculi }, P: { wall: t.pillar }, D: { wall: t.door } },
+    rows,
+    legend: { '#': { wall: t.wall }, B: { wall: t.bones }, N: { wall: t.niche }, n: { wall: t.nicheDark }, L: { wall: t.loculi }, P: { wall: t.pillar }, D: { wall: t.door }, d: { floor: t.floorAlt }, v: { ceiling: t.ceilingAlt } },
     floor: t.floor,
     ceiling: t.ceiling,
     wallHeight: t.wallHeight,
   });
+  halls.set(key, hall);
   return hall;
 }
 
@@ -134,7 +139,7 @@ function battleHud(light: number, clock: number, foes: readonly StageEnemy[]): B
       { kind: 'hero', hpFrac: 0.62 },
       { kind: 'ghoul', hpFrac: 0.85 },
     ],
-    plates,
+    plates: stackPlates(plates),
     damageNumbers: struck
       ? [
           { x: neck.x + 16, y: neck.y - 4, value: 31, kind: 'crit', ageMs: clock - BLOW },
@@ -158,24 +163,35 @@ function battleHud(light: number, clock: number, foes: readonly StageEnemy[]): B
 }
 
 function battle(light: number, tMs: number): ComposedScene {
-  const map = ossuaryHallMap();
+  const map = ossuaryHallMap(lightBand(light));
   const clock = (((tMs + T0) % LOOP) + LOOP) % LOOP;
   const struck = clock >= BLOW;
   const st = new Stage(map, BATTLE_CAMERA, light, tMs);
-  st.hero(LIGHT.torch, { power: 0.95, falloff: 1.0 });
+  st.hero(LIGHT.torch, { power: 0.9, falloff: 1.0 });
+  // the templar's torch is in the left hand: its pool falls on the pier and the soldier beside it
+  if (light > 0) {
+    const hand = ahead(BATTLE_CAMERA, 0.3, -0.4);
+    const k = Math.min(1, light / 50);
+    const torch: FpLightEx = { x: hand.x, y: hand.y, z: 0.5, radius: 1.4 + 1.6 * k, color: LIGHT.torch, intensity: 0.5 + 0.45 * k, flicker: 0.12, seed: 2, falloff: 1.3, shadow: false };
+    st.lights.push(torch);
+  }
 
-  // fixtures: sconces on the far pier and the walls, candles in the aisle and at the door
-  st.sconce(5.91, 2.5, 0.42, { seed: 3 });
-  st.sconce(4.5, 4.91, 0.42, { seed: 5 });
-  st.sconce(7.91, 2.2, 0.42, { seed: 7 });
-  st.sconce(7.91, 4.5, 0.42, { seed: 8 });
+  // fixtures: sconces on the far pier and the walls, candles in the aisle and at the door, the niches' stubs
+  st.sconce(5.91, 2.5, 0.5, { seed: 3 });
+  st.sconce(4.5, 4.91, 0.5, { seed: 5 });
+  st.sconce(7.91, 2.2, 0.5, { seed: 7 });
+  st.sconce(7.91, 4.5, 0.5, { seed: 8 });
+  const t = ossuaryTex();
+  if (map.rows![5]![3] === 'N') st.nicheGlow(3, 5, 'n', t.nicheFlame);
+  if (map.rows![5]![6] === 'N') st.nicheGlow(6, 5, 'n', t.nicheFlame);
   st.fixture('candle_cluster', 5.2, 1.5, 0, { seed: 3, index: 0, guttering: true });
   st.fixture('candle_cluster', 7.55, 3.9, 0, { seed: 6, index: 1 });
-  st.prop('bone_pile', 6.6, 4.7, 0, { seed: 3 });
-  st.prop('skull_pile', 7.5, 1.4, 0, { seed: 2 });
-  st.prop('bone_pile', 4.5, 1.3, 0, { seed: 5 });
-  st.prop('coffin_upright', 6.2, 4.72, 0, { seed: 3 });
-  st.prop('skull', 2.45, 4.25, 0, { seed: 3 });
+  st.prop('bone_pile', 6.9, 4.68);
+  st.fixture('skull_pile', 7.45, 1.45, 0, { seed: 2, index: 1 });
+  st.prop('bone_pile', 4.5, 1.3, 0, { flipX: true });
+  st.prop('coffin_upright', 6.1, 4.74, 0, { seed: 3 });
+  st.prop('gibbet', 5.4, 4.3, map.wallHeight);
+  st.prop('chain', 4.6, 2.2, map.wallHeight);
 
   // the enemies by rank; rank 1 loses its head at BLOW
   const states: FpEnemyState[] = [struck ? 'decapitated' : 'idle', 'idle', 'idle', 'idle'];

@@ -275,7 +275,8 @@ export class Stage {
   /** The fx layer's gore frame: points, gib / mist billboards and the decals. */
   gore(g: GoreFrame, decals: FpDecals = g.decals): void {
     for (const p of g.points) this.points.push(p);
-    for (const b of g.billboards) this.sprites.push({ sprite: b.sprite, x: b.x, y: b.y, z: b.z, dither: b.opacity });
+    // severed parts are game information: they keep the actor light floor (mist does not)
+    for (const b of g.billboards) this.sprites.push({ sprite: b.sprite, x: b.x, y: b.y, z: b.z, dither: b.opacity, actor: b.kind === 'gib' });
     this.decals = decals;
   }
 
@@ -288,6 +289,40 @@ export class Stage {
   scene(fog: FpFog, extra: Partial<FpScene> = {}): FpScene {
     return { map: this.map, camera: this.camera, sprites: this.sprites, points: this.points, lights: this.lights, ambient: ambientFor(this.light), fog, decals: this.decals, tMs: this.tMs, ...extra };
   }
+}
+
+// ---- HUD helpers -----------------------------------------------------------------------------------------------
+
+/** Plate sizes of fp/hud's `drawEnemyPlate` per rank (width, height): what `stackPlates` keeps apart. */
+const PLATE_BOX: readonly (readonly [number, number])[] = [
+  [74, 23],
+  [60, 23],
+  [46, 13],
+  [38, 13],
+];
+
+/**
+ * Enemy plates anchored on projected heads overlap when the ranks stand behind each other. Nudge the plates of
+ * the farther ranks upward (never above `top`, the turn-order strip) until none covers a nearer one. Mutates `y`.
+ */
+export function stackPlates<T extends { x: number; y: number; rank: number }>(plates: T[], top = 21): T[] {
+  const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  for (const p of [...plates].sort((a, b) => a.rank - b.rank)) {
+    const [w, h] = PLATE_BOX[Math.max(0, Math.min(3, p.rank))]!;
+    const hit = (y: number): boolean => placed.some((r) => p.x - w / 2 < r.x1 + 2 && p.x + w / 2 > r.x0 - 2 && y - h - 6 < r.y1 && y + 3 > r.y0);
+    let y = Math.max(top + h + 6, Math.round(p.y));
+    // first try upward, then (boxed in under the strip) downward
+    let up = y;
+    while (hit(up) && up - h - 6 > top) up--;
+    if (hit(up)) {
+      let down = y;
+      while (hit(down) && down < y + 60) down++;
+      y = down;
+    } else y = up;
+    p.y = y;
+    placed.push({ x0: p.x - w / 2, y0: y - h - 6, x1: p.x + w / 2, y1: y + 3 });
+  }
+  return plates;
 }
 
 // ---- decals ------------------------------------------------------------------------------------------------------

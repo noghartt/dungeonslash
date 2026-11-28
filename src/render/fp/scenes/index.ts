@@ -8,14 +8,14 @@
 
 import { BATTLE_SCENES } from './battle';
 import { CATHEDRAL_SCENES } from './cathedral';
-import { CORRIDOR_SCENES } from './corridor';
+import { CORRIDOR_SCENES, WALK_SCENES } from './corridor';
 import { INVENTORY_SCENES } from './inventory';
 import { ROOM_SCENES } from './rooms';
 import type { FpSceneDef } from './scene';
 
 export { renderScene, renderSceneTimed, type ComposedScene, type FpSceneDef } from './scene';
 
-export const FP_SCENES: readonly FpSceneDef[] = [...CORRIDOR_SCENES, BATTLE_SCENES[0]!, ...ROOM_SCENES, ...CATHEDRAL_SCENES, ...INVENTORY_SCENES, ...BATTLE_SCENES.slice(1)];
+export const FP_SCENES: readonly FpSceneDef[] = [...CORRIDOR_SCENES, BATTLE_SCENES[0]!, ...ROOM_SCENES, ...CATHEDRAL_SCENES, ...INVENTORY_SCENES, ...BATTLE_SCENES.slice(1), ...WALK_SCENES];
 
 export function fpScene(id: string): FpSceneDef {
   const s = FP_SCENES.find((d) => d.id === id);

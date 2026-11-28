@@ -10,6 +10,7 @@ import { isOnPalette } from '../../pixel/palette';
 import { FP_H, FP_W } from '../types';
 import { renderFpFrame } from '../core';
 import { FP_SCENES, renderScene } from './index';
+import { finishFrame } from './kit';
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
 const SHOTS = env.FP_SHOTS;
@@ -102,32 +103,42 @@ describe('fp scenes', () => {
   });
 
   it('cost per frame (ms, Node): renderer core vs. the full scene', () => {
-    const N = 12;
+    const N = 24;
     const out = new PixelBuffer(FP_W, FP_H);
     const rows: string[] = [];
     const now = (): number => performance.now(); // boundaries:allow perf-now
+    const f = (v: number): string => (v / N).toFixed(2).padStart(6);
     for (const def of scenes) {
-      // warm the caches (textures, sprites, sims up to the times measured)
-      for (let i = 0; i < 3; i++) renderScene(def, i * 100, out);
+      // warm the caches (textures, sprites at this camera, the sims up to the first measured time)
+      for (let i = 0; i < 4; i++) renderScene(def, i * 66, out);
+      let stage = 0;
       let core = 0;
-      let full = 0;
+      let overlay = 0;
+      let light = 0;
       let sprites = 0;
       let lights = 0;
+      // time runs forward at 15 fps like the catalog page (sims step incrementally)
       for (let i = 0; i < N; i++) {
-        const t = (i % 6) * 100;
+        const t = 300 + i * 66;
         const t0 = now();
-        renderScene(def, t, out);
-        full += now() - t0;
         const c = def.compose(t);
         const t1 = now();
         const { stats } = renderFpFrame(c.scene, out);
-        core += now() - t1;
+        const t2 = now();
+        c.overlay(out);
+        finishFrame(out);
+        const t3 = now();
+        stage += t1 - t0;
+        core += t2 - t1;
+        overlay += t3 - t2;
+        light += stats.msLight;
         sprites = stats.spritesDrawn;
         lights = stats.lightsUsed;
       }
-      rows.push(`${def.id.padEnd(30)} core ${(core / N).toFixed(2).padStart(6)}  full ${(full / N).toFixed(2).padStart(6)}  sprites ${String(sprites).padStart(3)}  lights ${String(lights).padStart(2)}`);
+      rows.push(`${def.id.padEnd(28)} ${f(stage)} ${f(core)} ${f(light)} ${f(overlay)} ${f(stage + core + overlay)}   ${String(sprites).padStart(3)} ${String(lights).padStart(3)}`);
     }
-    console.log(`\nfp scenes, ms per frame at ${FP_W}x${FP_H} (Node, mean of ${N}):\n${rows.join('\n')}\n`);
+    const head = `${'scene'.padEnd(28)} ${'stage'.padStart(6)} ${'core'.padStart(6)} ${'(light'.padStart(6)} ${'hud'.padStart(6)} ${'total'.padStart(6)}   spr lights`;
+    console.log(`\nfp scenes, ms per frame at ${FP_W}x${FP_H} (Node, mean of ${N} frames at 15 fps)\n` + `stage = staging (fx sims, flames, fog, sprites); core = renderFpFrame (of which the light pass); hud = view models + HUD + palette clamp\n${head}\n${rows.join('\n')}\n`);
     expect(rows.length).toBe(scenes.length);
   });
 });
