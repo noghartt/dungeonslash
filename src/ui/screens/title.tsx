@@ -31,17 +31,25 @@ export function TitleScreen(_props: ScreenProps) {
     <div class="ds-screen ds-title-screen">
       {/* the logo and the menu sit in the corner the title art keeps quiet (art-env's TITLE_LOGO_AREA) */}
       <div class="ds-title-screen__column" style={{ left: `${TITLE_LOGO_AREA.x}px`, top: `${TITLE_LOGO_AREA.y}px`, width: `${TITLE_LOGO_AREA.w}px` }}>
-        <h1 class="ds-display" data-testid="title-logo">
+        <h1 class="ds-logo" data-testid="title-logo">
           DungeonSlash
         </h1>
         <p class="ds-title-screen__sub">Beneath Gravenhold, the dead keep what they take</p>
         <div class="ds-col ds-title-screen__menu">
-          <Button testid="title-new-game" variant="primary" size="large" block onClick={() => setCreating(true)}>
+          {/* with a save, Continue is the main action and comes first; without one, starting a hunt is */}
+          {existing && (
+            <Button testid="title-continue" variant="primary" size="large" block onClick={() => game.continueGame()}>
+              Continue
+            </Button>
+          )}
+          <Button testid="title-new-game" variant={existing ? 'default' : 'primary'} size="large" block onClick={() => setCreating(true)}>
             New Hunt
           </Button>
-          <Button testid="title-continue" size="large" block disabled={!existing} onClick={() => game.continueGame()}>
-            Continue
-          </Button>
+          {!existing && (
+            <Button testid="title-continue" size="large" block disabled>
+              Continue
+            </Button>
+          )}
           <Button testid="title-settings" size="large" block onClick={() => navigate('settings')}>
             Settings
           </Button>
