@@ -104,6 +104,7 @@ const combat = {
   gore: [{ target, kind: 'gibs', intensity: 2 }, ['gore_squelch']],
   heal: [{ target, hp: 3, amount: 2, source: 'item' }, ['heal']],
   essence: [{ target, essence: 3, delta: 1 }, []],
+  gauge: [{ actor, target, delta: -25, gauge: 155 }, []],
   statusApplied: [{ target, status, duration: 2, stacks: 1 }, ['debuff']],
   statusResisted: [{ target, status }, ['block_shield']],
   statusTicked: [{ target, status, stacks: 1, durationLeft: 2 }, []],

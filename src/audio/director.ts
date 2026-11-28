@@ -80,6 +80,7 @@ export function combatCue(e: CombatEvent, actors: readonly StageActor[] = []): C
     case 'commandQueued':
     case 'log':
     case 'xp':
+    case 'gauge': // ATB bookkeeping; the hit already announces a stagger.
     case 'essence':
       return [];
     case 'skillUsed':
