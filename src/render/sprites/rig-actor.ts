@@ -67,8 +67,8 @@ export interface RigActorState {
   anim: ActorAnim;
   /** `PlayOptions.variant` of the current play() (e.g. 'dragged' for the hero's dead pose) */
   playVariant?: string;
-  /** share of max HP left, 0..1 (setHealth; 1 until the scene says otherwise) */
-  health: number;
+  /** share of max HP left, 0..1 (setHealth; RigActor starts at 1; read as `health ?? 1`) */
+  health?: number;
 }
 
 export interface RigActorDef {
@@ -419,7 +419,7 @@ export class RigActor implements ActorSprite {
 
   setHealth(fraction: number): void {
     const health = Number.isFinite(fraction) ? Math.max(0, Math.min(1, fraction)) : 1;
-    if (health === this.st.health) return;
+    if (health === (this.st.health ?? 1)) return;
     this.st = { ...this.st, health };
     this.version++;
   }
