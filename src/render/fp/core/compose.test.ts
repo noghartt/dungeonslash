@@ -14,7 +14,7 @@ import { coreNaveScene, coreTestScene } from './test-scene';
 const lum = (c: number) => (c & 255) * 0.3 + ((c >>> 8) & 255) * 0.59 + ((c >>> 16) & 255) * 0.11;
 
 describe('composeFrame', () => {
-  it('relights exactly like LightMap.apply + quantize (material-preserving relight, actor light floor, emissives)', () => {
+  it('relights like LightMap.apply + quantize (material-preserving relight, actor light floor, emissives), except hot stone cores stay tan', () => {
     const R = new FpRenderer();
     for (const scene of [coreTestScene(100, 0), coreTestScene(40, 700), coreTestScene(0, 0), coreNaveScene(100, 0)]) {
       const { frame } = R.render({ ...scene, fog: FOG.none });
@@ -24,12 +24,24 @@ describe('composeFrame', () => {
       lm.apply(ref, R.g.emissive, { floorMask: R.g.actor });
       quantize(ref);
       let same = 0;
+      let hot = 0;
       for (let i = 0; i < ref.data.length; i++) {
         if (R.g.normal[i] === NC_VOID) continue;
-        if (frame.data[i] !== ref.data[i]) throw new Error(`pixel ${i % FP_W},${Math.floor(i / FP_W)} differs from LightMap.apply`);
-        same++;
+        if (frame.data[i] === ref.data[i]) {
+          same++;
+          continue;
+        }
+        // the one exception: lit stone that LightMap.apply leaves pale grey in hot warm light becomes tan here
+        const was = rampOf(ref.data[i]!)!;
+        const now = rampOf(frame.data[i]!)!;
+        const l = 0.3 * lm.rgb[i * 3]! + 0.59 * lm.rgb[i * 3 + 1]! + 0.11 * lm.rgb[i * 3 + 2]!;
+        if (!(rampOf(R.g.albedo.data[i]!)?.ramp === 'stone' && was.ramp === 'stone' && now.ramp === 'bone' && now.index >= 2 && now.index <= 4 && l > 1.08 && lum(frame.data[i]!) >= lum(ref.data[i]!) - 12)) {
+          throw new Error(`pixel ${i % FP_W},${Math.floor(i / FP_W)} differs from LightMap.apply`);
+        }
+        hot++;
       }
-      expect(same).toBeGreaterThan(FP_W * FP_H * 0.9);
+      expect(same + hot).toBeGreaterThan(FP_W * FP_H * 0.9);
+      expect(hot).toBeLessThan(FP_W * FP_H * 0.1);
     }
   });
 

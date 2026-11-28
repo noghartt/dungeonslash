@@ -114,7 +114,7 @@ export function coreTestScene(light: number, tMs = 0, opts: CoreTestOptions = {}
     // snap the authored size to the sconce's distance so it blits 1:1
     sprites.push({ sprite: debugSconce(FP_FOCAL / d, burn > 0, frame), x: s.x, y: s.y, z: 0.56 });
     if (burn > 0) {
-      const l: FpLightEx = { x: s.x, y: s.y, z: 0.74, radius: 2.0 + 1.1 * burn, color: LIGHT.torch, intensity: 0.75 + 0.6 * burn, flicker: 0.14, seed: s.seed, falloff: 1.5 };
+      const l: FpLightEx = { x: s.x, y: s.y, z: 0.74, radius: 2.0 + 1.0 * burn, color: LIGHT.torch, intensity: 0.8 + 0.6 * burn, flicker: 0.14, seed: s.seed, falloff: 1.8 };
       lights.push(l);
     }
   }

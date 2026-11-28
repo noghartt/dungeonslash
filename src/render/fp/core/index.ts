@@ -36,14 +36,26 @@
 //   putBuffer(ctx, frame);        // or draw view models / HUD into `frame` first (palette colours only)
 //
 // Notes for callers
-//   * `frame` is the renderer's own buffer unless you pass `out`; it is overwritten by the next call.
-//   * The G-buffer of the last frame stays available: `fpGBuffer()` (albedo, depth, normal class, masks),
-//     `fpDepthAt(x, y)`, `fpLightAt(x, y)`; `project()` / `unproject()` map between world and screen so the HUD can
-//     pin plates to enemies and the fx layer can test particles against the depth.
-//   * World axes: +x east, +y south (ASCII rows), +z up; camera angle 0 = east, π/2 = south (`FACING`).
+//   * `frame` is the renderer's own buffer unless you pass `out`; it is overwritten by the next call. Draw view
+//     models / HUD into it afterwards with palette colours only (the frame is already palette-clamped).
+//   * The G-buffer of the last frame stays available: `fpGBuffer()` (albedo, depth, normal class, emissive / actor
+//     masks, per-column wall depth), `fpDepthAt(x, y)`, `fpLightAt(x, y)` (RGB multiplier, e.g. to light a view
+//     model like the scene); `project()` / `unproject()` map between world and screen, so the HUD can pin plates
+//     to enemies (`project(x, y, 0.95, camera)`) and the fx layer can test particles against the depth.
+//   * World axes: +x east, +y south (ASCII rows), +z up, floor at z 0; camera angle 0 = east, π/2 = south
+//     (`FACING`); `ahead(camera, forward, right)` gives the battle rank spots.
+//   * Billboards: scale = (FP_FOCAL / depth) / sprite.pxPerUnit — a sprite authored for RANK_PX_PER_UNIT[r] at
+//     RANK_DIST[r] is copied 1:1. Walls clip them (per pixel through gates); floors never do. Sprite alpha is 0 or
+//     opaque; `dither` (Bayer stipple) and `alpha` (blended fog wisps) are the two ways to fade.
+//   * Lights: plain `FpLight`s; `FpLightEx` adds `falloff` (default 1.4; ~1.8 = tight torch core, ~0.8 = broad hero
+//     light) and `shadow: false`. Intensity ~1.3–1.5 with LIGHT.torch makes the warm tan pool (the relight's
+//     fire-lit-stone hop needs light > 1.08); keep a light ≥ 0.05 cells off the wall it hangs on, in an open cell.
+//     Walls and closed doors cast shadows; gates and raised doors do not; sprites neither cast nor block.
 //   * Doors: mutate `thinWallAt(map, cx, cy)!.open` (0 closed … 1 slid up). After editing texture pixels call
-//     `invalidateFpMap(map)`. Decal buffers are read live every frame.
-//   * Everything is seeded by the inputs: same scene + same tMs = same pixels.
+//     `invalidateFpMap(map)`. Decal buffers are read live every frame: floor = map.w·TEX × map.h·TEX, wall faces by
+//     `wallKey(cx, cy, side)` (thin walls use their own cell and the side they are seen from).
+//   * Everything is a function of the inputs: same scene + same tMs = same pixels (tested).
+//   * Cost (480 × 270, test hall, 5 lights): ~5 ms in Node, ~6 ms per catalog draw in headless Chrome.
 
 import { PixelBuffer } from '../../pixel/buffer';
 import { AMBIENT_ACTOR_FLOOR, LightMap, type RGB } from '../../pixel/light';
@@ -148,7 +160,7 @@ export class FpRenderer {
     this.rayDx = new Float64Array(w);
     this.rayDy = new Float64Array(w);
     this.sprites = createSpriteScratch(w);
-    this.light = createLightScratch(h);
+    this.light = createLightScratch(w, h);
     this.compose = createComposeScratch(w);
   }
 

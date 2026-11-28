@@ -17,21 +17,25 @@ function caption(buf: PixelBuffer, text: string): void {
   drawText(buf, text, 4, 4, PAL.bone[6]!, { shadow: PAL.stone[0]! });
 }
 
+/** Depth as brightness (near = bright), tinted by normal class so faces separate: n/s walls grey, e/w walls blue-grey,
+ * floor warm, ceiling cold, billboards red, void violet-black. */
+const CLASS_TINT: readonly (readonly [number, number, number])[] = [
+  [0.1, 0.05, 0.15],
+  [0.85, 0.85, 0.85],
+  [0.85, 0.85, 0.85],
+  [0.6, 0.65, 0.8],
+  [0.6, 0.65, 0.8],
+  [1, 0.82, 0.55],
+  [0.5, 0.7, 1],
+  [1, 0.4, 0.35],
+];
 function depthView(out: PixelBuffer): void {
   const g = fpGBuffer();
   for (let i = 0; i < out.data.length; i++) {
     const d = g.depth[i]!;
-    if (d >= FAR_DEPTH) {
-      out.data[i] = 0xff200010;
-      continue;
-    }
-    // near = bright; a hue stripe per normal class so faces separate
-    const v = Math.max(0, Math.min(255, Math.round(255 / (1 + d * 0.55))));
-    const nc = g.normal[i]!;
-    const r = nc === 7 ? 255 : nc === 5 ? v : (v * 0.8) | 0;
-    const gr = nc === 5 || nc === 6 ? (v * 0.9) | 0 : nc <= 2 ? v : (v * 0.7) | 0;
-    const b = nc === 6 ? v : nc === 3 || nc === 4 ? v : (v * 0.6) | 0;
-    out.data[i] = (0xff000000 | (b << 16) | (gr << 8) | (nc === 7 ? (v * 0.5 + 127) | 0 : r)) >>> 0;
+    const t = CLASS_TINT[g.normal[i]!]!;
+    const v = d >= FAR_DEPTH ? 255 : 255 / (1 + d * 0.5);
+    out.data[i] = (0xff000000 | (Math.round(v * t[2]) << 16) | (Math.round(v * t[1]) << 8) | Math.round(v * t[0])) >>> 0;
   }
 }
 

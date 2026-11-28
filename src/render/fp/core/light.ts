@@ -53,9 +53,10 @@ export function heroLightRadius(light: number): number {
 
 /**
  * The hero's own light (held torch / lantern): at the camera, a little to the right of and below the eye, with a
- * slow hand sway. Returns null at light 0 (pitch black: no hero light).
+ * slow hand sway. Returns null at light 0 (pitch black: no hero light). `color` defaults to LIGHT.torch (pass
+ * LIGHT.lantern for the lantern).
  */
-export function heroLight(light0to100: number, camera: FpCamera, tMs = 0): FpLightEx | null {
+export function heroLight(light0to100: number, camera: FpCamera, tMs = 0, color: RGB = LIGHT.torch): FpLightEx | null {
   if (!(light0to100 > 0)) return null;
     const fx = Math.cos(camera.angle);
   const fy = Math.sin(camera.angle);
@@ -68,8 +69,8 @@ export function heroLight(light0to100: number, camera: FpCamera, tMs = 0): FpLig
     y: camera.y + fy * fwd + fx * right,
     z: Math.max(0.05, eye - 0.12 + Math.cos(tMs / 700) * 0.008),
     radius: heroLightRadius(light0to100),
-    color: LIGHT.torch,
-    intensity: 0.9,
+    color,
+    intensity: 0.75,
     flicker: 0.1,
     seed: 7,
     falloff: 0.8,
@@ -81,6 +82,8 @@ export function heroLight(light0to100: number, camera: FpCamera, tMs = 0): FpLig
 // ---- the light pass ---------------------------------------------------------------------------------------------
 
 const FALL_N = 1024;
+/** Screen tile size of the light culling grid. */
+const TILE = 16;
 const SHADOW_BINS = 512;
 /** Slack (world units) so a lit wall does not shadow itself. */
 const SHADOW_BIAS = 0.04;
@@ -93,8 +96,8 @@ for (const nc of [NC_WALL_N, NC_WALL_S, NC_WALL_E, NC_WALL_W]) {
   FACE_A[nc] = 0.6;
   FACE_B[nc] = 0.4;
 }
-FACE_A[NC_FLOOR] = 0.5;
-FACE_B[NC_FLOOR] = 0.5;
+FACE_A[NC_FLOOR] = 0.55;
+FACE_B[NC_FLOOR] = 0.45;
 FACE_A[NC_CEILING] = 0.4;
 FACE_B[NC_CEILING] = 0.45;
 FACE_A[NC_BILLBOARD] = 0.62;
@@ -112,10 +115,16 @@ export interface FpLightScratch {
   nz: Float32Array;
   /** per screen row: (horizon − (y + 0.5)) / focal — world z of a pixel = eye + rowK[y] · depth */
   rowK: Float32Array;
+  /** per TILE × TILE screen tile: nearest and farthest depth of its non-void pixels (min > max: all void) */
+  tileMin: Float32Array;
+  tileMax: Float32Array;
 }
 
-export function createLightScratch(h: number): FpLightScratch {
+export function createLightScratch(w: number, h: number): FpLightScratch {
+  const tiles = Math.ceil(w / TILE) * Math.ceil(h / TILE);
   return {
+    tileMin: new Float32Array(tiles),
+    tileMax: new Float32Array(tiles),
     fall: new Float32Array(FALL_N + 2),
     fallP: -1,
     shadow: new Float32Array(SHADOW_BINS + 2),
@@ -218,11 +227,40 @@ export function lightWorld(
     rgb[k + 2] = ab;
   }
 
+  // depth bounds per screen tile: a light skips every tile whose view-space box lies outside its reach
+  const T = TILE;
+  const tilesX = Math.ceil(W / T);
+  const tilesY = Math.ceil(H / T);
+  const tileMin = scratch.tileMin;
+  const tileMax = scratch.tileMax;
+  if (lights.length > 0) {
+    tileMin.fill(Infinity);
+    tileMax.fill(-Infinity);
+    for (let y = 0; y < H; y++) {
+      const trow = ((y / T) | 0) * tilesX;
+      let i = y * W;
+      for (let tx = 0; tx < tilesX; tx++) {
+        const xe = tx * T + T < W ? tx * T + T : W;
+        let lo = tileMin[trow + tx]!;
+        let hi = tileMax[trow + tx]!;
+        for (let x = tx * T; x < xe; x++, i++) {
+          if (nrm[i] === 0) continue;
+          const dd = depth[i]!;
+          if (dd < lo) lo = dd;
+          if (dd > hi) hi = dd;
+        }
+        tileMin[trow + tx] = lo;
+        tileMax[trow + tx] = hi;
+      }
+    }
+  }
+
   const vx = view.x;
   const vy = view.y;
   const eye = view.eye;
   const focal = view.focal;
   const hor = view.horizon;
+  const halfW = W / 2;
   const faceA = FACE_A;
   const faceB = FACE_B;
   const faceBack = FACE_BACK;
@@ -253,9 +291,9 @@ export function lightWorld(
     const dn = ld - reach;
     if (dn > NEAR) {
       const df = ld + reach;
-      const lat = (lx - vx) * view.rx + (ly - vy) * view.ry;
-      const a = lat - reach;
-      const b = lat + reach;
+      const latC = (lx - vx) * view.rx + (ly - vy) * view.ry;
+      const a = latC - reach;
+      const b = latC + reach;
       const top = eye - (lz + reach);
       const bot = eye - (lz - reach);
       x0 = Math.max(0, Math.floor(W / 2 + focal * Math.min(a / dn, a / df)));
@@ -281,47 +319,76 @@ export function lightWorld(
     const relX = lx - vx;
     const relY = ly - vy;
     const relZ = lz - eye;
-    for (let y = y0; y <= y1; y++) {
-      const rk = rowK[y]!;
-      const brow = (y & 3) << 2;
-      let i = y * W + x0;
-      for (let x = x0; x <= x1; x++, i++) {
-        const nc = nrm[i]!;
-        if (nc === 0) continue;
-        const dd = depth[i]!;
-        const ex = dd * rayDx[x]! - relX;
-        const ey = dd * rayDy[x]! - relY;
-        const ez = dd * rk - relZ;
-        const h2 = ex * ex + ey * ey;
-        const d2 = h2 + ez * ez;
-        if (d2 >= r2) continue;
-        const dist = Math.sqrt(d2);
-        // n · l, l pointing from the surface to the light (= −e / dist)
-        const dot = -(ex * nx[nc]! + ey * ny[nc]! + ez * nz[nc]!);
-        let v: number;
-        if (dot > 0) v = faceA[nc]! + (faceB[nc]! * dot) / (dist + 1e-6);
-        else {
-          v = faceBack[nc]!;
-          if (v === 0) continue;
+    const lat = relX * view.rx + relY * view.ry;
+    for (let ty = (y0 / T) | 0; ty * T <= y1; ty++) {
+      const ya = ty * T > y0 ? ty * T : y0;
+      const yb = ty * T + T - 1 < y1 ? ty * T + T - 1 : y1;
+      // view-space height factors of the tile's top and bottom rows (top is the larger one)
+      const kTop = (hor - ty * T) / focal;
+      const kBot = (hor - (ty * T + T)) / focal;
+      for (let tx = (x0 / T) | 0; tx * T <= x1; tx++) {
+        const lo = tileMin[ty * tilesX + tx]!;
+        const hi = tileMax[ty * tilesX + tx]!;
+        if (lo > hi) continue;
+        // squared distance from the light to the tile's box in view space (depth, lateral, height)
+        let gap = ld < lo ? lo - ld : ld > hi ? ld - hi : 0;
+        let far2 = gap * gap;
+        const kL = (tx * T - halfW) / focal;
+        const kR = (tx * T + T - halfW) / focal;
+        const latLo = kL < 0 ? kL * hi : kL * lo;
+        const latHi = kR < 0 ? kR * lo : kR * hi;
+        gap = lat < latLo ? latLo - lat : lat > latHi ? lat - latHi : 0;
+        far2 += gap * gap;
+        const zLo = kBot < 0 ? kBot * hi : kBot * lo;
+        const zHi = kTop < 0 ? kTop * lo : kTop * hi;
+        gap = relZ < zLo ? zLo - relZ : relZ > zHi ? relZ - zHi : 0;
+        far2 += gap * gap;
+        if (far2 >= r2) continue;
+        const xa = tx * T > x0 ? tx * T : x0;
+        const xb = tx * T + T - 1 < x1 ? tx * T + T - 1 : x1;
+        for (let y = ya; y <= yb; y++) {
+          const rk = rowK[y]!;
+          const brow = (y & 3) << 2;
+          let i = y * W + xa;
+          for (let x = xa; x <= xb; x++, i++) {
+            const nc = nrm[i]!;
+            if (nc === 0) continue;
+            const dd = depth[i]!;
+            const ex = dd * rayDx[x]! - relX;
+            const ey = dd * rayDy[x]! - relY;
+            const ez = dd * rk - relZ;
+            const h2 = ex * ex + ey * ey;
+            const d2 = h2 + ez * ez;
+            if (d2 >= r2) continue;
+            const dist = Math.sqrt(d2);
+            // n · l, l pointing from the surface to the light (= −e / dist)
+            const dot = -(ex * nx[nc]! + ey * ny[nc]! + ez * nz[nc]!);
+            let v: number;
+            if (dot > 0) v = faceA[nc]! + (faceB[nc]! * dot) / (dist + 1e-6);
+            else {
+              v = faceBack[nc]!;
+              if (v === 0) continue;
+            }
+            const s = v * fall[(dist * fallK) | 0]! * steps;
+            let band = s | 0;
+            if (s - band > thresholds[brow | (x & 3)]!) band++;
+            if (band === 0) continue;
+            if (shadowed) {
+              // diamond angle of the direction light → pixel, then the shadow map's nearest-wall distance there
+              const ax = ex < 0 ? -ex : ex;
+              const ay = ey < 0 ? -ey : ey;
+              const q = ey / (ax + ay + 1e-12);
+              const j = ((ex >= 0 ? (q < 0 ? 4 + q : q) : 2 - q) * binK) | 0;
+              const s0 = shadow[j]!;
+              const s1 = shadow[j + 1]!;
+              if (h2 > (s0 > s1 ? s0 : s1)) continue;
+            }
+            const k = i * 3;
+            rgb[k] = rgb[k]! + lr * band;
+            rgb[k + 1] = rgb[k + 1]! + lg * band;
+            rgb[k + 2] = rgb[k + 2]! + lb * band;
+          }
         }
-        const s = v * fall[(dist * fallK) | 0]! * steps;
-        let band = s | 0;
-        if (s - band > thresholds[brow | (x & 3)]!) band++;
-        if (band === 0) continue;
-        if (shadowed) {
-          // diamond angle of the direction light → pixel, then the shadow map's nearest-wall distance there
-          const ax = ex < 0 ? -ex : ex;
-          const ay = ey < 0 ? -ey : ey;
-          const q = ey / (ax + ay + 1e-12);
-          const j = ((ex >= 0 ? (q < 0 ? 4 + q : q) : 2 - q) * binK) | 0;
-          const s0 = shadow[j]!;
-          const s1 = shadow[j + 1]!;
-          if (h2 > (s0 > s1 ? s0 : s1)) continue;
-        }
-        const k = i * 3;
-        rgb[k] = rgb[k]! + lr * band;
-        rgb[k + 1] = rgb[k + 1]! + lg * band;
-        rgb[k + 2] = rgb[k + 2]! + lb * band;
       }
     }
   }

@@ -2,8 +2,8 @@
 //
 // The relight is the master-palette material-preserving relight of src/render/pixel (relight.ts): this pass reads the
 // very same table as `LightMap.apply(albedo, emissiveMask, { floorMask: actorMask })` and gives the same colours
-// (tested against it) — it is merged with the fog and the palette clamp here only because three separate passes
-// over 130 k pixels do not fit the frame budget. Per pixel:
+// (tested against it; one documented exception, see relightIndexTable) — it is merged with the fog and the palette
+// clamp here only because three separate passes over 130 k pixels do not fit the frame budget. Per pixel:
 //
 //   void                → fog.voidColor
 //   emissive            → albedo, unlit
@@ -15,7 +15,7 @@
 
 import { BAYER4 } from '../../pixel/dither';
 import { AMBIENT_ACTOR_FLOOR, type RGB } from '../../pixel/light';
-import { PALETTE_U32, quantizeKey, quantizeLut } from '../../pixel/palette';
+import { PAL, PALETTE_U32, quantizeKey, quantizeLut } from '../../pixel/palette';
 import { RELIGHT_BINS, RELIGHT_CLASSES, RELIGHT_MAX, paletteIndexLut, relightTable } from '../../pixel/relight';
 import type { FpView } from './camera';
 import { FP_PALETTE_SIZE, buildFogTable, fogColorUnder, type FpFog, type FpFogTable } from './fog';
@@ -33,11 +33,35 @@ export function createComposeScratch(w: number): FpComposeScratch {
   return { fog: undefined, thresholds: new Float32Array(16), colLen: new Float32Array(w), relight: undefined };
 }
 
-function relightIndexTable(): Uint8Array {
+const luma = (c: number): number => (c & 255) * 0.3 + ((c >>> 8) & 255) * 0.59 + ((c >>> 16) & 255) * 0.11;
+
+/**
+ * The relight table of src/render/pixel/relight.ts in palette-index form, with one fix for first-person pools:
+ * in hot warm light (the "fire-lit limestone" hop) relight.ts falls back to pale grey stone whenever the nearest tan
+ * is a hair darker than the lit stone step, which punches a cold grey core into the middle of a warm torch pool
+ * (a pool seen close up reaches much higher light levels than in the side view). Here the hop then takes the next
+ * tan up (bone[2..4], still never darker than the stone step it replaces), so pools grade tan → pale tan to the core.
+ */
+export function relightIndexTable(): Uint8Array {
   const t = relightTable();
   const idx = paletteIndexLut();
   const out = new Uint8Array(t.length);
   for (let i = 0; i < t.length; i++) out[i] = idx[quantizeKey(t[i]!)]!;
+  const stone = PAL.stone;
+  const tans = [PAL.bone[2]!, PAL.bone[3]!, PAL.bone[4]!];
+  const WARM = 1;
+  for (let step = 3; step < stone.length; step++) {
+    const p = idx[quantizeKey(stone[step]!)]!;
+    for (let bin = 0; bin < RELIGHT_BINS; bin++) {
+      const l = ((bin + 0.5) / RELIGHT_BINS) * RELIGHT_MAX;
+      if (l <= 1.08) continue;
+      const at = (p * RELIGHT_BINS + bin) * RELIGHT_CLASSES + WARM;
+      const lit = t[at]!;
+      if (!stone.includes(lit)) continue; // already tan
+      const tan = tans.find((c) => luma(c) >= luma(lit)) ?? tans[2]!;
+      out[at] = idx[quantizeKey(tan)]!;
+    }
+  }
   return out;
 }
 

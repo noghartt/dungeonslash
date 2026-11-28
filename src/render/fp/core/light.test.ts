@@ -73,29 +73,42 @@ describe('lightWorld', () => {
     expect(seen.size).toBeGreaterThanOrEqual(5); // 0 and at least four lit bands on screen
   });
 
-  it('measures the falloff in world space: floor bands follow falloff(dist / radius) x facing, within one dither step', () => {
+  it('measures the falloff in world space on every surface: bands follow falloff(dist / radius) x facing, within one dither step', () => {
     const { g, rgb } = light([L], { lighting: { shadows: false } });
-    let checked = 0;
+    // [nx, ny, nz, A, B] per normal class (n, s, e, w, floor, ceiling)
+    const N: Record<number, readonly [number, number, number, number, number]> = {
+      1: [0, -1, 0, 0.6, 0.4],
+      2: [0, 1, 0, 0.6, 0.4],
+      3: [1, 0, 0, 0.6, 0.4],
+      4: [-1, 0, 0, 0.6, 0.4],
+      [NC_FLOOR]: [0, 0, 1, 0.55, 0.45],
+      6: [0, 0, -1, 0.4, 0.45],
+    };
+    const perClass = new Map<number, number>();
     let lit = 0;
     for (let y = 0; y < FP_H; y += 2) {
       for (let x = 0; x < FP_W; x += 3) {
         const i = y * FP_W + x;
-        if (g.normal[i] !== NC_FLOOR) continue;
+        const n = N[g.normal[i]!];
+        if (!n) continue;
         const w = unproject(x + 0.5, y + 0.5, g.depth[i]!, camera);
         const dx = L.x - w.x;
         const dy = L.y - w.y;
-        const dist = Math.sqrt(dx * dx + dy * dy + L.z * L.z);
-        const v = dist >= L.radius ? 0 : Math.pow(1 - dist / L.radius, 1.4) * (0.5 + (0.5 * L.z) / dist);
+        const dz = L.z - w.z;
+        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        const ndl = (dx * n[0] + dy * n[1] + dz * n[2]) / dist;
+        const v = dist >= L.radius || ndl <= 0 ? 0 : Math.pow(1 - dist / L.radius, 1.4) * (n[3] + n[4] * ndl);
         const band = Math.round(((rgb[i * 3]! - AMB[0]) / 1.2) * 6);
-        const lo = Math.floor(v * 6 - 0.02);
-        expect(band).toBeGreaterThanOrEqual(Math.max(0, lo));
-        expect(band).toBeLessThanOrEqual(Math.floor(v * 6 + 0.02) + 1);
-        checked++;
+        expect(band).toBeGreaterThanOrEqual(Math.max(0, Math.floor(v * 6 - 0.03)));
+        expect(band).toBeLessThanOrEqual(Math.floor(v * 6 + 0.03) + 1);
+        perClass.set(g.normal[i]!, (perClass.get(g.normal[i]!) ?? 0) + 1);
         if (band > 0) lit++;
       }
     }
-    expect(checked).toBeGreaterThan(2000);
-    expect(lit).toBeGreaterThan(300);
+    expect(perClass.get(NC_FLOOR)).toBeGreaterThan(1500);
+    expect(perClass.get(6)).toBeGreaterThan(1500);
+    expect((perClass.get(1) ?? 0) + (perClass.get(2) ?? 0) + (perClass.get(3) ?? 0) + (perClass.get(4) ?? 0)).toBeGreaterThan(1500);
+    expect(lit).toBeGreaterThan(600);
   });
 
   it('dithers only in a narrow zone at band edges (edge 0 = hard steps)', () => {
@@ -148,6 +161,38 @@ describe('lightWorld', () => {
     const unblocked: FpLightEx = { ...S, shadow: false };
     const own = light([unblocked]);
     expect(probe(own.rgb, own.g, 4.5, 4.6)).toBeGreaterThan(AMB[0] + 0.05);
+  });
+
+  it('closed doors block light, raised doors and gates let it through', () => {
+    const door: FpTexture = flat('door', PAL.rust[3]!);
+    const bars: FpTexture = (() => {
+      const buf = new PixelBuffer(TEX, TEX);
+      for (let x = 0; x < TEX; x += 8) buf.vline(x, 0, TEX - 1, PAL.steel[4]!);
+      return { id: 'bars', buf };
+    })();
+    const mk = (thin: FpTexture, open: number) =>
+      buildFpMap({
+        rows: ['#########', '#.......#', '####D####', '#.......#', '#########'],
+        legend: { '#': { wall: flat('w', PAL.stone[6]!) }, D: { thin: { axis: 'x', wall: thin, open } } },
+        floor: flat('f', PAL.stone[5]!),
+        ceiling: flat('c', PAL.stone[4]!),
+      });
+    // camera in the south room looking north-east at its floor; the light is in the north room, right behind the door
+    const cam = { x: 2.5, y: 3.8, angle: FACING.e - 0.35 };
+    const S: FpLight = { x: 4.5, y: 1.6, z: 0.5, radius: 4, color: [1, 1, 1] };
+    const floorLit = (m: ReturnType<typeof mk>) => {
+      R.render({ map: m, camera: cam, sprites: [], lights: [S], ambient: AMB, fog: FOG.none, tMs: 0 });
+      let n = 0;
+      for (let i = 0; i < FP_W * FP_H; i++) {
+        if (R.g.normal[i] !== NC_FLOOR || R.lightMap.rgb[i * 3]! <= AMB[0] + 0.05) continue;
+        // south of the door line, past the few centimetres of shadow bias at its foot
+        if (unproject((i % FP_W) + 0.5, Math.floor(i / FP_W) + 0.5, R.g.depth[i]!, cam).y > 2.56) n++;
+      }
+      return n;
+    };
+    expect(floorLit(mk(door, 0))).toBe(0);
+    expect(floorLit(mk(door, 0.5))).toBeGreaterThan(300);
+    expect(floorLit(mk(bars, 0))).toBeGreaterThan(300);
   });
 
   it('flickers deterministically with tMs and skips lights that cannot reach the frame', () => {
