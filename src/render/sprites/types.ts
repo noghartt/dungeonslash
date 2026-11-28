@@ -245,6 +245,12 @@ export interface ActorSprite {
    * Optional: actors without phases leave it out.
    */
   setPhase?(index: number): void;
+  /**
+   * Share of max HP left, 0..1 (the combatant's hp / maxHp), set by the scene whenever it changes. Actors that show
+   * damage by amount rather than by part (a swarm thinning out, a boss's wounds opening) read it. Optional: actors
+   * without such a look leave it out; RigActor stores it in `RigActorState.health` (default 1) for parts and clips.
+   */
+  setHealth?(fraction: number): void;
 }
 
 export interface ActorOptions {
