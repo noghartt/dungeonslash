@@ -70,6 +70,7 @@ export function validateGameState(data: unknown): string[] {
     if (!isCount(v['gold'])) problems.push('village.gold missing');
     if (!isGrid(v['stash'])) problems.push('village.stash missing');
     if (!isObject(v['shops'])) problems.push('village.shops missing');
+    // no upper check against DEBT_CAP: a save from before the cap may owe more; the sim clamps when it next settles
     if (v['debt'] !== undefined && (!isCount(v['debt']) || v['debt'] < 0)) problems.push('village.debt malformed');
   }
 

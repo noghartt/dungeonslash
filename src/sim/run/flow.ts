@@ -38,6 +38,9 @@ export const STARVATION_STRESS = 8;
 export const DEATH_PATCH_HP_PCT = 25;
 /** What the Gravedigger leaves in the stash after a death (R4b, #709), as charity. */
 export const BURIAL_KIT: readonly (readonly [ItemBaseId, number])[] = [
+  // R6 (#907): something to carry it in — a naked hero has only 1×1 pockets and the torch bundle is 1×2
+  ['rope_belt', 1],
+  ['satchel', 1],
   ['rusted_shortsword', 1],
   ['tattered_robe', 1],
   ['ration', 1],

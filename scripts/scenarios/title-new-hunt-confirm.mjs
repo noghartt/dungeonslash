@@ -9,6 +9,18 @@ export async function run(t) {
   await t.click('title-new-game');
   await t.waitForTestId('newgame');
   t.assert(!(await t.exists('newgame-confirm')), 'no confirmation without a save');
+  // every origin button keeps its text inside its border (playtest 3: "Gravedigger PER / LCK" spilled out)
+  const spills = await t.eval(() =>
+    [...document.querySelectorAll('[data-testid^="newgame-origin-"]')]
+      .filter((b) => {
+        const box = b.getBoundingClientRect();
+        return b.scrollWidth > b.clientWidth || [...b.children].some((c) => c.getBoundingClientRect().right > box.right - 1 || c.getBoundingClientRect().left < box.left + 1);
+      })
+      .map((b) => b.getAttribute('data-testid')),
+  );
+  t.assert(spills.length === 0, `origin buttons whose text spills: ${spills.join(', ')}`);
+  await t.hover('newgame-origin-gravedigger');
+  await t.screenshot('origins');
   await t.click('newgame-cancel');
 
   t.step('with a save: Continue is the primary action and New Hunt asks first');

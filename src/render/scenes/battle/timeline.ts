@@ -23,6 +23,15 @@ import type { ActorAnim, AnimTiming } from '../../sprites/types';
 /** Where an actor is sent: its slot, in front of a target, off the stage (flight), or onto it (a summon). */
 export type MoveTo = 'home' | 'strike' | 'flee';
 
+/** The word over the head of somebody who loses the turn: words, not the event's reason id ("FLEEFAILED"). */
+export const SKIP_WORDS: Record<Extract<CombatEvent, { type: 'turnSkipped' }>['reason'], string> = {
+  stun: 'STUNNED',
+  surprised: 'SURPRISED',
+  affliction: 'FALTERS',
+  fleeFailed: 'NO WAY OUT',
+  noAction: 'HESITATES',
+};
+
 export type BannerTone = 'ambush' | 'affliction' | 'virtue' | 'door' | 'boss' | 'victory' | 'defeat' | 'fled' | 'resolve' | 'dark';
 
 export type Op =
