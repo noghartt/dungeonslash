@@ -246,7 +246,8 @@ export function buy(state: GameState, shopId: ShopId, offerItemId: InstanceId, c
     }
     const offer = list[index];
     if (!offer) return fail('not_found', 'no such offer');
-    const n = Math.floor(count);
+    if (!Number.isSafeInteger(count)) return fail('invalid', 'count must be a whole number');
+    const n = count;
     const base = findItemBase(offer.item.baseId);
     if (n < 1 || (offer.stock >= 0 && n > offer.stock)) return fail('invalid', 'not that many in stock');
     if (fromBuyback && n !== offer.stock) return fail('invalid', 'a buyback lot is bought back whole');
@@ -287,8 +288,8 @@ export function sell(state: GameState, shopId: ShopId, itemId: InstanceId, count
     const def = getShop(shopId);
     if (!shopBuys(def, item)) return fail('unavailable', `${def.name} does not buy that`);
     if (item.contents && item.contents.items.length > 0) return fail('invalid', 'empty it first');
-    const n = Math.floor(count ?? item.stack);
-    if (n < 1 || n > item.stack) return fail('invalid');
+    const n = count ?? item.stack;
+    if (!Number.isSafeInteger(n) || n < 1 || n > item.stack) return fail('invalid', 'count must be a whole number of units held');
     const whole = sellPrice(draft, shopId, item);
     const gained = n === item.stack ? whole : Math.max(1, Math.floor((whole * n) / item.stack));
     // buyback: the whole lot, at a unit price rounded UP, so selling and buying back can never mint gold

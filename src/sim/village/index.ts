@@ -65,8 +65,8 @@ export function bankCarriedCoins(state: GameState): number {
 export function withdrawCoins(state: GameState, amount: number): Result<{ itemId: InstanceId }> {
   if (state.run) return fail('not_in_village');
   if (!state.hero) return fail('invalid');
-  const n = Math.floor(amount);
-  if (!(n > 0)) return fail('invalid');
+  if (!Number.isSafeInteger(amount) || amount < 1) return fail('invalid', 'amount must be a whole number');
+  const n = amount;
   if (state.village.gold < n) return fail('not_enough_gold');
   return transact(state, (draft) => {
     draft.village.gold -= n;

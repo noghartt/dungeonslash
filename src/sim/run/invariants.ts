@@ -1,11 +1,12 @@
 /**
  * State invariants checked after every bot step (integration test, `pnpm sim:fuzz`). Empty list = consistent.
  */
-import { validateBody } from '../body';
+import { partMaxHp, validateBody } from '../body';
+import { computeStats } from '../stats';
 import { itemSize } from '../items';
 import type { GameState, Grid, ItemInstance } from '../types';
 import { validateLevel } from '../dungeon/level';
-import { STRESS_MAX } from '../../data/ids';
+import { BODY_PARTS, STRESS_MAX } from '../../data/ids';
 
 /** NaN / Infinity / undefined in arrays / non-plain objects anywhere in a JSON-bound value. */
 export function jsonProblems(value: unknown, path = '$', out: string[] = []): string[] {
@@ -83,6 +84,17 @@ export function checkInvariants(state: GameState): string[] {
     if (hero.mind.stress < 0 || hero.mind.stress > STRESS_MAX || !Number.isInteger(hero.mind.stress)) out.push(`stress ${hero.mind.stress}`);
     if (hero.mind.affliction && hero.mind.virtue) out.push('both affliction and virtue');
     if (hero.essence < 0) out.push(`essence ${hero.essence}`);
+    if (state.run?.room?.phase !== 'combat') {
+      const stats = computeStats(hero, state.run ? { light: state.run.light, buffs: state.run.buffs } : {});
+      for (const part of BODY_PARTS) {
+        const max = partMaxHp(stats.stats.maxHp, part);
+        if (hero.body.parts[part].hp > max) out.push(`body.${part}.hp ${hero.body.parts[part].hp} > max ${max}`);
+      }
+      if (hero.essence > Math.max(0, stats.stats.maxEssence)) out.push(`essence ${hero.essence} > max ${stats.stats.maxEssence}`);
+      const slots = Math.max(0, stats.stats.scrollSlots);
+      const scrolls = hero.inventory.scrolls;
+      if (scrolls.length < slots || scrolls.slice(slots).some((x) => x === null)) out.push(`scroll slots ${scrolls.length} for ${slots}`);
+    }
     for (const [slot, item] of Object.entries(hero.inventory.equipment)) {
       if (!item) continue;
       trackId(item, `equip.${slot}`, out, ids);

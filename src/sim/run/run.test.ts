@@ -322,6 +322,34 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     expect(heavy[0]?.stacks ?? 1).toBeLessThanOrEqual(2);
   });
 
+  it('an HP price is paid exactly, torso first, without a deathblow', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    enter(state, 'shrine');
+    const room = state.run!.room!;
+    if (room.detail.type !== 'shrine') throw new Error('no shrine');
+    room.detail.eventId = 'shrine_bone_saint'; // offer_blood costs 8 HP
+    const parts = state.hero!.body.parts;
+    parts.torso.hp = 0;
+    state.hero!.body.deathsDoor = true;
+    parts.head.hp = 2;
+    for (const p of ['armL', 'armR', 'legL', 'legR'] as const) parts[p].hp = 2;
+    room.prompt = null;
+    ok(resolveRoom(state, 'offer_blood'));
+    const total = Object.values(parts).reduce((a, p) => a + p.hp, 0);
+    expect(total).toBe(2);
+    expect(state.run?.status).toBe('room');
+  });
+
+  it('keeps HP, essence and scroll slots within the current maxima after every action', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    const hero = state.hero!;
+    hero.body.parts.torso.hp = 999;
+    hero.essence = 999;
+    hero.inventory.scrolls.push(null, null, null);
+    enter(state, 'merchant');
+    expect(checkInvariants(state)).toEqual([]);
+  });
+
   it('uses consumables outside combat: torches add light, a splint needs a fracture', () => {
     ok(enterDungeon(state, 'ossuary'));
     state.run!.light = 40;

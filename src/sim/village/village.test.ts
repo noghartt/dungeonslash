@@ -201,6 +201,33 @@ describe('village', () => {
     }
   });
 
+  it('rejects non-integer counts without touching the state', () => {
+    const offer = getShopState(state, 'market')!.offers[0]!;
+    const ration = carriedItems(state.hero!).find((i) => i.baseId === 'ration')!;
+    const before = JSON.stringify(state);
+    for (const n of [Number.NaN, 1.5, 0, -2, Number.POSITIVE_INFINITY]) {
+      expect(buy(state, 'market', offer.item.id, n).ok).toBe(false);
+      expect(sell(state, 'market', ration.id, n).ok).toBe(false);
+      expect(withdrawCoins(state, n).ok).toBe(false);
+    }
+    expect(JSON.stringify(state)).toBe(before);
+  });
+
+  it('offers a better prosthetic over a fitted one', () => {
+    const hero = state.hero!;
+    state.village.gold = 5000;
+    addWound(hero.body, 'eyeLost', ctxOf(state), { eye: 'eyeL' });
+    give(state, 'glass_eye');
+    const glass = listServices(state, 'surgeon').find((o) => o.service === 'eye_transplant')!;
+    expect(treat(state, 'eye_transplant', glass.target).ok).toBe(true);
+    expect(listServices(state, 'surgeon').some((o) => o.service === 'eye_transplant')).toBe(false);
+    give(state, 'eldritch_eye');
+    const better = listServices(state, 'surgeon').find((o) => o.service === 'eye_transplant')!;
+    expect(better.target).toMatchObject({ socket: 'eyeL' });
+    expect(treat(state, 'eye_transplant', better.target).ok).toBe(true);
+    expect(hero.body.prosthetics.eyeL).toBe('eldritch_eye');
+  });
+
   it('coins can only be banked in the village', () => {
     expect(withdrawCoins(state, 30).ok).toBe(true);
     state.run = { status: 'map' } as never;

@@ -98,8 +98,8 @@ the boss has not been fought. Choice ids already taken are kept in `RoomState.us
 ### 4.2 Requirements and prices (contract-2, contract-3)
 
 `item` (carried; `consumesItem` spends one), `gold` (a PRICE in carried coins, taken on choosing unless
-`consumesGold: false`), `hp` (a PRICE: torso first, then legs, arms and head, each kept at ≥ 1 HP while possible;
-disabled when total HP ≤ price), `attributes`, `flag` / `notFlag`, `trauma`, `origin`, `lightBands`,
+`consumesGold: false`), `hp` (a PRICE paid exactly: the torso first — down to 0, Death's Door but never death — then
+legs, arms and head kept at ≥ 1 HP while possible; no wound, no deathblow roll; disabled when total HP ≤ price), `attributes`, `flag` / `notFlag`, `trauma`, `origin`, `lightBands`,
 `stressMin` / `stressMax`. Events can also be gated at spawn time with `requiresFlag` / `excludesFlag`; `once`
 events appear at most once per expedition.
 
@@ -160,6 +160,11 @@ new map, keep everything) or `extract(state, 'boss')`.
   at 0 until treated), statuses and the Death's Door recovery cleared, the virtue fades, `meta.expeditions` + 1,
   shops restocked.
 
+**Settling the hero**: every public run action and village service ends with `settleHero`: part HP and essence are
+clamped to the current maxima (never raised) and the prepared scroll slots follow `scrollSlots` (a scroll losing its
+slot is stowed, else stashed / dropped on the room's loot pile, never deleted). This covers gear lost on death, run
+buffs expiring, wounds and Surgeon / Chapel changes.
+
 ## 6. Economy (`src/data/shops`, `sim/village`)
 
 Prices come from `itemValue` (sim-items): **buy** = ⌈value(1 unit) × buyPct⌉ × (1 + priceMod%), **sell** =
@@ -197,7 +202,7 @@ seed and `meta.expeditions`). Starting gold: 250 (`STARTING_GOLD`).
 | chapel | `cure_trauma` (negative traumas) | `TraumaDef.cureCost` (fallback 300) |
 | surgeon | `heal_wounds`: every wound the Surgeon can heal + full HP | Σ `WoundDef.surgeonCost` (fallback 120 each) |
 | surgeon | `treat_wound`: one wound | its `surgeonCost` (severed limbs need a prosthetic) |
-| surgeon | `fit_prosthetic` (severed limb) / `eye_transplant` (lost eye): spends the prosthetic item | `ProstheticProps.fitCost` (fallback 200) |
+| surgeon | `fit_prosthetic` (severed limb) / `eye_transplant` (lost eye), also replacing a fitted one by a different one: spends the prosthetic item | `ProstheticProps.fitCost` (fallback 200) |
 
 `depositCoins` moves carried coins into banked gold — village only (extraction and the return bank them through
 the internal `bankCarriedCoins`; in a dungeon coins stay at risk); `withdrawCoins` turns banked gold into

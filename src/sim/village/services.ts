@@ -32,6 +32,7 @@ import { computeStats } from '../stats';
 import type { GameState, Hero, ItemInstance, Result, ServiceOffer, ServiceTarget } from '../types';
 import { findItemBase, traumaCureCost, traumaIsPositive, woundSurgeonCost } from './registry';
 import { fail, gridItems, ok, transact, villageCtx } from './util';
+import { settleHero } from '../run/hero';
 
 // --- vault ------------------------------------------------------------------------------------------------------
 
@@ -100,12 +101,13 @@ function healAllPrice(hero: Hero): number {
 const LIMB_SOCKETS: readonly ProstheticSocket[] = ['armL', 'armR', 'legL', 'legR'];
 const EYE_SOCKETS: readonly ProstheticSocket[] = ['eyeL', 'eyeR'];
 
-/** Sockets a prosthetic item can go into right now (its def's sockets that are missing and free). */
+/** Sockets a prosthetic item can go into right now: its def's sockets whose limb / eye is gone and not already fitted with this one. */
 function openSockets(hero: Hero, item: ItemInstance): ProstheticSocket[] {
   const def = findItemBase(item.baseId);
   const sockets = def?.prosthetic?.sockets ?? [];
   return sockets.filter((s) => {
-    if (hero.body.prosthetics[s]) return false;
+    // a fitted prosthetic can be replaced by a different one (glass eye → eldritch eye, peg leg → iron leg)
+    if (hero.body.prosthetics[s] === item.baseId) return false;
     if ((LIMB_SOCKETS as readonly string[]).includes(s)) return hero.body.parts[s as LimbId].condition === 'severed';
     return hero.body.eyes[s as 'eyeL' | 'eyeR'] === 'lost';
   });
@@ -221,7 +223,7 @@ export function treat(state: GameState, service: ServiceId, target: ServiceTarge
     default:
       break;
   }
-  return transact(state, (draft) => {
+  const result = transact(state, (draft) => {
     const hero = draft.hero as Hero;
     switch (service) {
       case 'stress_relief': {
@@ -317,5 +319,7 @@ export function treat(state: GameState, service: ServiceId, target: ServiceTarge
         return fail('invalid', `unknown service ${service}`);
     }
   });
+  if (result.ok) settleHero(state);
+  return result;
 }
 
