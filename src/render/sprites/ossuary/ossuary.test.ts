@@ -6,7 +6,7 @@ import { getEnemy } from '../../../data/enemies';
 import { getSkill } from '../../../data/skills';
 import { createEnemyActor } from '../index';
 import { ACTOR_ANIMS, type ActorAnim, type ActorEvent } from '../types';
-import { OssuaryActor } from './actor';
+import { FRAMES, OssuaryActor } from './actor';
 import { actors } from './actors';
 import { animOf, frameState, renderFrame } from './kit/model';
 import { MODELS } from './models';
@@ -234,6 +234,44 @@ describe('ossuary actors: timing and events', () => {
     // facing left: the strike reaches further toward the hero (smaller x) and lower than the raised blade
     expect(tip![0]).toBeLessThan(windup[0] - 15);
     expect(tip![1]).toBeGreaterThan(windup[1] + 15);
+  });
+
+  it('keeps its frames: an idle loop is rendered once, corpses once, and actors of a kind share them', () => {
+    FRAMES.clear();
+    const a = createEnemyActor('ghoul') as OssuaryActor;
+    const first = new Set<PixelBuffer>();
+    for (let i = 0; i < 400; i++) {
+      a.update(1000 / 60);
+      first.add(a.frame().buf);
+    }
+    const size = FRAMES.size;
+    // 12 fps: never more than one render per animation frame
+    expect(first.size).toBeLessThanOrEqual(Math.ceil((400 / 60) * 12) + 1);
+    for (let i = 0; i < 1200; i++) {
+      a.update(1000 / 60);
+      a.frame();
+    }
+    // the loop has come round: nothing new was rendered after its first cycle
+    expect(FRAMES.size).toBeLessThanOrEqual(size + 12);
+    const settled = FRAMES.size;
+    const b = createEnemyActor('ghoul') as OssuaryActor;
+    for (let i = 0; i < 600; i++) {
+      b.update(1000 / 60);
+      b.frame();
+    }
+    expect(FRAMES.size).toBe(settled);
+    // a marked actor does not pollute the shared frames of the unmarked one
+    b.setParts({ armL: 'severed' });
+    expect(b.frame().buf).not.toBe(a.frame().buf);
+    const dead = createEnemyActor('ghoul') as OssuaryActor;
+    dead.play('death');
+    dead.update(10_000);
+    const corpse = dead.frame().buf;
+    for (let i = 0; i < 60; i++) {
+      dead.update(50);
+      expect(dead.frame().buf).toBe(corpse);
+    }
+    expect(FRAMES.byteLength).toBeLessThanOrEqual(48 * 1024 * 1024);
   });
 
   it('renders the same frames however finely time is stepped', () => {
