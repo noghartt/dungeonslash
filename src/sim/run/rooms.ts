@@ -10,7 +10,7 @@ import type { EncounterInstance, EventChoiceDef, EventDef, EventOutcomeDef, Game
 import { checkChance, effectiveLight } from '../dungeon/checks';
 import { findAnyEvent, lookupEvent } from '../dungeon/events';
 import { findEncounterDef } from '../dungeon/enemy-data';
-import { roomPrompt } from '../dungeon/rooms';
+import { roomPrompt, TRAP_BACK } from '../dungeon/rooms';
 import { applyEffects, depthDamageScale, newEnv, type EffectEnv } from './effects';
 import { genCtx, heroOf, statsOf } from './hero';
 import { addToRoomLoot, safeRollLoot } from './loot';
@@ -195,35 +195,62 @@ export function resolveRoom(state: GameState, choiceId: string): Result<RunEvent
       }
       return ok(openChest(state, env));
     }
-    case 'curio':
     case 'trap':
+      if (choiceId === TRAP_BACK) return ok(turnBack(state));
+      return resolveEventRoom(state, d, choiceId, env, defChoice);
+    case 'curio':
     case 'shrine':
     case 'rest':
     case 'event':
-    case 'exit': {
-      const def = lookupEvent(d.eventId);
-      const choice = defChoice(def);
-      if (!choice) return fail('invalid');
-      const r = resolveChoice(state, choice, env);
-      let next: RoomState['phase'] = 'done';
-      if (d.type === 'curio') d.searched = true;
-      if (d.type === 'trap') {
-        d.sprung = true;
-        env.events.unshift({ type: 'trapSprung', detected: true, avoided: r.success });
-      }
-      if (d.type === 'shrine') d.used = choice.shrineAction ?? 'pray';
-      if (d.type === 'rest' && choiceId !== 'leave') {
-        d.rested = true;
-        next = 'prompt';
-      }
-      if (d.type === 'event' && r.outcome?.next && findAnyEvent(r.outcome.next)) {
-        d.eventId = r.outcome.next;
-        room.used = [];
-        const chained = lookupEvent(d.eventId);
-        if (chained.once && !run.seenEvents.includes(chained.id)) run.seenEvents.push(chained.id);
-        next = 'prompt';
-      }
-      return ok(settle(state, env, next));
-    }
+    case 'exit':
+      return resolveEventRoom(state, d, choiceId, env, defChoice);
   }
+}
+
+/** Shared resolution of the EventDef rooms (curio, trap, shrine, rest, event, exit). */
+function resolveEventRoom(
+  state: GameState,
+  d: Extract<RoomState['detail'], { eventId: string }>,
+  choiceId: string,
+  env: EffectEnv,
+  defChoice: (def: EventDef) => EventChoiceDef | undefined,
+): Result<RunEvent[]> {
+  const run = state.run as RunState;
+  const room = run.room as RoomState;
+  const def = lookupEvent(d.eventId);
+  const choice = defChoice(def);
+  if (!choice) return fail('invalid');
+  const r = resolveChoice(state, choice, env);
+  let next: RoomState['phase'] = 'done';
+  if (d.type === 'curio') d.searched = true;
+  if (d.type === 'trap') {
+    d.sprung = true;
+    env.events.unshift({ type: 'trapSprung', detected: true, avoided: r.success });
+  }
+  if (d.type === 'shrine') d.used = choice.shrineAction ?? 'pray';
+  if (d.type === 'rest' && choiceId !== 'leave') {
+    d.rested = true;
+    next = 'prompt';
+  }
+  if (d.type === 'event' && r.outcome?.next && findAnyEvent(r.outcome.next)) {
+    d.eventId = r.outcome.next;
+    room.used = [];
+    const chained = lookupEvent(d.eventId);
+    if (chained.once && !run.seenEvents.includes(chained.id)) run.seenEvents.push(chained.id);
+    next = 'prompt';
+  }
+  return ok(settle(state, env, next));
+}
+
+/** Turn back from a detected trap (ruling R2): to the previous node, the trap room stays armed and unvisited. */
+function turnBack(state: GameState): RunEvent[] {
+  const run = state.run as RunState;
+  const room = run.room as RoomState;
+  const node = run.map.nodes.find((n) => n.id === room.nodeId);
+  if (node) node.visited = false;
+  run.position = run.previous ?? null;
+  run.room = null;
+  run.status = 'map';
+  const text = 'You back away from the mechanism and retrace your steps.';
+  return [{ type: 'log', text, tone: 'info' }];
 }
