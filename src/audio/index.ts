@@ -60,11 +60,26 @@ function release(seconds: number) {
   }
   active = undefined;
 }
-function retire(tr: Transport) {
+function retire(tr: Transport, early = false) {
   clearInterval(tr.timer);
-  tr.strip.disconnect();
-  tr.wet.disconnect();
   transports.delete(tr);
+  const disconnect = () => {
+    tr.strip.disconnect();
+    tr.wet.disconnect();
+  };
+  if (!early) {
+    disconnect();
+    return;
+  }
+  // Stop feeding immediately; de-click the final 20 ms of an interrupted transition.
+  const t = tr.strip.context.currentTime,
+    { start, end, from, to } = tr.ramp;
+  for (const p of [tr.strip.gain, tr.wet.gain]) {
+    p.cancelScheduledValues(t);
+    p.setValueAtTime(from + (to - from) * clamp((t - start) / (end - start)), t);
+    p.linearRampToValueAtTime(0, t + 0.02);
+  }
+  setTimeout(disconnect, 26);
 }
 export const audio = {
   init(): Promise<void> {
@@ -103,7 +118,7 @@ export const audio = {
       t = c.currentTime,
       fade = clamp(fadeMs, 5, 30000) / 1000;
     release(fade);
-    if (transports.size >= 2) retire(transports.values().next().value!);
+    if (transports.size >= 2) retire(transports.values().next().value!, true);
     const { dry: strip, wet, room } = channel(c, mix.music, 0);
     room.gain.cancelScheduledValues(t);
     room.gain.setTargetAtTime(1, t, 0.025);

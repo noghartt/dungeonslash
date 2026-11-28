@@ -78,7 +78,10 @@ const combat = {
   turnStart: [{ actor, turn: 1 }, []],
   turnSkipped: [{ actor, reason: 'stun' }, []],
   tacticMatched: [{ ruleId: null, index: -1 }, []],
-  skillUsed: [{ actor, targets: [target], anim: 'shoot', source: 'ai', skillId: 'shoot' }, ['gunshot']],
+  skillUsed: [
+    { actor, targets: [target], anim: 'shoot', source: 'ai', skillId: 'shoot' },
+    ['gunshot', 'reload'],
+  ],
   spellCast: [
     { actor, targets: [target], anim: 'cast', itemId, slot: 0, form: 'tome', spellId: 'pyre' },
     ['spell_fire'],
@@ -138,7 +141,7 @@ const combat = {
 } satisfies Examples<CombatEvent>;
 const run = {
   runStarted: [{ depth: 1, dungeon: 'ossuary' }, ['door_creak']],
-  roomEntered: [{ nodeId: 'a', roomType: 'treasure' }, ['footsteps_stone', 'chest_open']],
+  roomEntered: [{ nodeId: 'a', roomType: 'treasure' }, ['footsteps_stone']],
   light: [{ delta: 12, light: 56, band: 'dim' }, ['torch_ignite']],
   hunger: [{ ate: false, starving: true, rationsLeft: 0 }, ['hero_pain']],
   stress: [{ delta: 12, stress: 98, reason }, ['stress_heartbeat']],
@@ -152,7 +155,7 @@ const run = {
   statusApplied: [{ status }, ['debuff']],
   statusExpired: [{ status }, []],
   deathsDoor: [{ entered: false }, ['heal']],
-  check: [{ check: { attributes: ['PER'], difficulty: 3 }, chance: 0.5, success: true }, ['curio_search']],
+  check: [{ check: { attributes: ['PER'], difficulty: 3 }, chance: 0.5, success: true }, ['ui_click']],
   ambush: [{ kind: ambush }, ['trap_spring']],
   combatStarted: [{ encounter: { enemies: [] } }, []],
   combatEnded: [{ outcome }, []],
@@ -207,6 +210,27 @@ describe('sound direction', () => {
     expect(level(hero, { ...beast, phase: 1 })).toBeGreaterThan(calm);
     expect(level({ ...hero, deathsDoor: true }, beast)).toBe(1);
     expect(level(hero, { ...beast, alive: false })).toBe(0);
+  });
+  it('separates material, elemental and status impacts; a friendly summon is not the hero', () => {
+    const hit = combat.damage[0];
+    expect(combatCue({ type: 'damage', ...hit, source: 'status', damageType: 'fire' })[0]?.id).toBe(
+      'torch_crackle',
+    );
+    expect(combatCue({ type: 'damage', ...hit, damageType: 'frost' })[0]?.id).toBe('spell_frost');
+    expect(
+      combatCue({ type: 'death', target: 's1', cause: 'damage', leavesCorpse: true }, [
+        { ...beast, id: 's1', side: 'hero', kind: 'summon' },
+      ])[0]?.id,
+    ).toBe('monster_growl');
+    expect(runCue({ type: 'loot', items: ['i'] }, 'treasure')[0]?.id).toBe('chest_open');
+  });
+  it('leaves resolved combat batches silent for animation-owned playback', () => {
+    const bus = createEventBus<DirectorEvents>(),
+      out = { sfx: vi.fn(), playMusic: vi.fn(), setIntensity: vi.fn() },
+      off = attachAudio(bus, () => ({}), out, { combatSfx: false });
+    bus.emit('combat', [{ type: 'death', ...combat.death[0] }]);
+    expect(out.sfx).not.toHaveBeenCalled();
+    off();
   });
   it('maps all UI actions to valid samples', () => {
     for (const key of Object.keys(uiSounds) as (keyof typeof uiSounds)[])

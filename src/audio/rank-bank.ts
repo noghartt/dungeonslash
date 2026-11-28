@@ -1,4 +1,5 @@
 import type { Note, Patch } from './score';
+import { hz, cyclicHz, loopStart, loopEnd, splice } from './loop';
 import { desk, gain, patchVoice } from './synth';
 // Print the expensive ranks once, not their performance: timing, registration, dynamics,
 // note-off and sends remain live. Nearest multisample is never more than a minor third away.
@@ -19,14 +20,21 @@ async function print(rank: Rank) {
     count = (high - low) / 6 + 1,
     c = new OfflineAudioContext(1, Math.ceil(count * dur * rate), rate);
   for (let i = 0; i < count; i++)
-    patchVoice(c, c.destination, i * dur, gate, {
-      beat: i,
-      patch,
-      key: low + 6 * i,
-      velocity: rank === 'organ' ? 0.8 : 1,
-      layer: 0,
-      length: 1,
-    });
+    patchVoice(
+      c,
+      c.destination,
+      i * dur,
+      gate,
+      {
+        beat: i,
+        patch,
+        key: low + 6 * i,
+        velocity: rank === 'organ' ? 0.8 : 1,
+        layer: 0,
+        length: 1,
+      },
+      sus,
+    );
   const data = (await c.startRendering()).getChannelData(0);
   for (let i = 0; i < count; i++) {
     const size = Math.floor(rate * (sus ? 1.8 : rank === 'bell' ? 3.4 : rank === 'quill' ? 0.65 : 0.57));
@@ -35,12 +43,12 @@ async function print(rank: Rank) {
     a.set(data.subarray(i * dur * rate, i * dur * rate + size));
     // End of loop crosses to the same phase of the beginning with an 80 ms splice.
     if (sus) {
-      const last = Math.floor(1.75 * rate),
-        first = Math.floor(0.9 * rate),
+      const last = Math.round(loopEnd * rate),
+        first = Math.round(loopStart * rate),
         fade = 0.08 * rate;
       for (let j = 0; j < fade; j++) {
         const k = j / fade;
-        a[last - fade + j] = a[last - fade + j]! * (1 - k) + a[first - fade + j]! * k;
+        a[last - fade + j] = splice(a[last - fade + j]!, a[first - fade + j]!, k);
       }
     }
     bank.set(`${rank}/${low + 6 * i}`, b);
@@ -89,14 +97,18 @@ export function voice(c: BaseAudioContext, strip: AudioNode, t: number, len: num
     v = n.velocity / (rank === 'organ' ? 0.8 : 1),
     g = gain(c, v, d);
   s.buffer = b;
-  s.playbackRate.value = 2 ** ((n.key - key) / 12);
+  s.playbackRate.value = hz(n.key) / (sus ? cyclicHz(hz(key)) : hz(key));
   s.connect(g);
   if (sus) {
     s.loop = true;
-    s.loopStart = 0.9;
-    s.loopEnd = 1.75;
-  }
-  g.gain.setValueAtTime(v, t + len);
+    s.loopStart = loopStart;
+    s.loopEnd = loopEnd;
+    g.gain.setValueAtTime(v, t);
+    g.gain.exponentialRampToValueAtTime(
+      v * (n.patch === 'organ' ? 0.91 : n.patch === 'choir' ? 0.89 : 0.8),
+      t + len,
+    );
+  } else g.gain.setValueAtTime(v, t + len);
   g.gain.exponentialRampToValueAtTime(0.00001, t + len + release);
   s.start(t);
   s.stop(t + len + release + 0.003);

@@ -1,5 +1,5 @@
 import type { CombatEvent, RunEvent, Combatant, SkillAnim, CombatState, CombatOutcome } from '../sim/types';
-import type { DungeonId, ScreenId, SpellId } from '../data/ids';
+import type { DungeonId, ScreenId, SpellId, RoomType } from '../data/ids';
 import type { EventBus } from '../core/events';
 import { audio, type SfxId, type TrackId } from './index';
 export interface Cue {
@@ -9,7 +9,8 @@ export interface Cue {
   pitch: number;
   delayMs: number;
 }
-export type StageActor = Pick<Combatant, 'id' | 'side' | 'rank' | 'size'>;
+export type StageActor = Pick<Combatant, 'id' | 'side' | 'rank' | 'size'> &
+  Partial<Pick<Combatant, 'kind' | 'defId' | 'tags'>>;
 const cue = (id: SfxId, volume = 0.72, pan = 0, pitch = 1, delayMs = 0): Cue => ({
   id,
   volume,
@@ -61,8 +62,17 @@ export function combatCue(e: CombatEvent, actors: readonly StageActor[] = []): C
   const who =
       'target' in e ? e.target : 'actor' in e ? e.actor : e.type === 'summon' ? e.combatant.id : undefined,
     actor = actors.find((a) => a.id === who),
-    hero = (actor?.side ?? (who === 'hero' ? 'hero' : 'enemy')) === 'hero';
-  const pan = who === undefined ? 0 : hero ? -0.55 : 0.15 + 0.13 * (actor?.rank ?? 1),
+    hero = actor?.kind === 'hero' || who === 'hero',
+    left = actor?.side === 'hero' || hero,
+    bone = /^skeleton_|^(grave_knight|bone_warden|summoned_bone_thrall)$/.test(actor?.defId ?? ''),
+    cry = bone
+      ? 'skeleton_rattle'
+      : /rat_swarm|rat_mother/.test(actor?.defId ?? '')
+        ? 'rat_squeal'
+        : hero || actor?.tags?.includes('human')
+          ? 'hero_pain'
+          : 'monster_growl';
+  const pan = who === undefined ? 0 : left ? -0.55 : 0.15 + 0.13 * (actor?.rank ?? 1),
     pitch = actor?.size === 2 ? 0.82 : 1;
   const at = (id: SfxId, v = 0.74, ratio = 1, delay = 0) => cue(id, v, pan, pitch * ratio, delay);
   switch (e.type) {
@@ -84,7 +94,9 @@ export function combatCue(e: CombatEvent, actors: readonly StageActor[] = []): C
     case 'essence':
       return [];
     case 'skillUsed':
-      return [at(e.sfx ?? gestures[e.anim])];
+      return e.anim === 'shoot'
+        ? [at(e.sfx ?? 'gunshot'), at('reload', 0.48, 1, 400)]
+        : [at(e.sfx ?? gestures[e.anim])];
     case 'spellCast':
       return [at(e.sfx ?? spells[e.spellId])];
     case 'spellFailed':
@@ -96,10 +108,40 @@ export function combatCue(e: CombatEvent, actors: readonly StageActor[] = []): C
       return e.crit ? [at('crit_hit', 0.8, 1.09)] : [];
     case 'damage':
       if (e.amount <= 0 || e.source === 'overflow' || e.source === 'cost') return [];
-      if (e.damageType === 'stress') return [at('stress_heartbeat', 0.52)];
+      if (e.damageType === 'stress') return []; // The following stress event owns the heartbeat.
+      if (e.source === 'status')
+        return [
+          at(
+            e.damageType === 'fire'
+              ? 'torch_crackle'
+              : e.damageType === 'blight'
+                ? 'gore_squelch'
+                : 'blood_splatter',
+            0.28,
+            0.91,
+          ),
+        ];
+      if (e.damageType !== 'slash' && e.damageType !== 'pierce' && e.damageType !== 'blunt')
+        return [
+          at(
+            (
+              {
+                fire: 'spell_fire',
+                frost: 'spell_frost',
+                shock: 'spell_shock',
+                blight: 'debuff',
+                holy: 'spell_holy',
+                occult: 'spell_occult',
+              } as const
+            )[e.damageType],
+            0.37,
+            0.88,
+            48,
+          ),
+        ];
       return [
         at(
-          e.mitigated > e.amount ? 'hit_armor' : e.damageType === 'blunt' ? 'hit_bone' : 'hit_flesh',
+          e.mitigated > e.amount ? 'hit_armor' : bone || e.damageType === 'blunt' ? 'hit_bone' : 'hit_flesh',
           Math.min(0.96, 0.4 + e.amount / 75),
           e.crit ? 0.91 : 1,
           e.crit ? 48 : 14,
@@ -113,7 +155,7 @@ export function combatCue(e: CombatEvent, actors: readonly StageActor[] = []): C
     case 'riposte':
       return [at('parry', 0.82)];
     case 'wound':
-      return [at(e.wound === 'fracture' ? 'bone_crunch' : hero ? 'hero_pain' : 'monster_growl', 0.63)];
+      return [at(e.wound === 'fracture' ? 'bone_crunch' : cry, 0.63)];
     case 'dismember':
       return [
         at(
@@ -137,7 +179,9 @@ export function combatCue(e: CombatEvent, actors: readonly StageActor[] = []): C
     case 'heal':
       return [at('heal', 0.58)];
     case 'statusApplied':
-      return [at(['regen', 'hallowed', 'guard', 'riposte'].includes(e.status) ? 'buff' : 'debuff', 0.45)];
+      return [
+        at(['regen', 'hallowed', 'guard', 'riposte', 'frenzy'].includes(e.status) ? 'buff' : 'debuff', 0.45),
+      ];
     case 'statusResisted':
       return [at('block_shield', 0.35, 1.18)];
     case 'buffApplied':
@@ -157,7 +201,7 @@ export function combatCue(e: CombatEvent, actors: readonly StageActor[] = []): C
     case 'deathblowResisted':
       return [at('stress_heartbeat', 0.83)];
     case 'death':
-      return [at(hero ? 'hero_death' : 'monster_growl', 0.87, 0.79)];
+      return [at(hero ? 'hero_death' : cry, 0.87, 0.79)];
     case 'corpseConsumed':
       return [at('gore_squelch')];
     case 'move':
@@ -178,23 +222,14 @@ export function combatCue(e: CombatEvent, actors: readonly StageActor[] = []): C
       return e satisfies never;
   }
 }
-export function runCue(e: RunEvent): Cue[] {
+export function runCue(e: RunEvent, room?: RoomType): Cue[] {
   const one = (id: SfxId, v = 0.7) => [cue(id, v)];
   switch (e.type) {
     case 'runStarted':
       return one('door_creak');
     case 'roomEntered': {
       const cs = one('footsteps_stone', 0.49);
-      if (e.roomType === 'treasure' || e.roomType === 'curio' || e.roomType === 'exit')
-        cs.push(
-          cue(
-            e.roomType === 'treasure' ? 'chest_open' : e.roomType === 'curio' ? 'curio_search' : 'door_creak',
-            0.63,
-            0.12,
-            1,
-            240,
-          ),
-        );
+      if (e.roomType === 'exit') cs.push(cue('door_creak', 0.63, 0.12, 1, 240));
       return cs;
     }
     case 'light':
@@ -223,7 +258,7 @@ export function runCue(e: RunEvent): Cue[] {
     case 'deathsDoor':
       return one(e.entered ? 'deaths_door' : 'heal');
     case 'check':
-      return one(e.success ? 'curio_search' : 'ui_error', 0.49);
+      return room === 'curio' ? one('curio_search', 0.58) : one(e.success ? 'ui_click' : 'ui_error', 0.49);
     case 'ambush':
       return one('trap_spring', 0.58);
     case 'trapSprung':
@@ -231,7 +266,11 @@ export function runCue(e: RunEvent): Cue[] {
     case 'mimicRevealed':
       return [cue('chest_open'), cue('monster_growl', 0.83, 0.28, 0.82, 150)];
     case 'loot':
-      return e.items.length ? one('item_pickup') : [];
+      return e.items.length
+        ? room === 'treasure'
+          ? [cue('chest_open'), cue('item_pickup', 0.58, 0, 1, 160)]
+          : one('item_pickup')
+        : [];
     case 'itemGained':
       return one(e.baseId === 'gold_coins' ? 'coins' : 'item_pickup');
     case 'itemLost':
@@ -280,6 +319,7 @@ export const uiSounds = {
 export const ui = (kind: keyof typeof uiSounds) => cue(uiSounds[kind], kind === 'hover' ? 0.6 : 0.8);
 export interface Location {
   dungeon?: DungeonId;
+  room?: RoomType;
   boss?: boolean;
   outcome?: CombatOutcome;
 }
@@ -288,9 +328,10 @@ export function musicFor(screen: ScreenId, where: Location = {}): TrackId | null
   switch (screen) {
     case 'title':
       return 'title';
-    case 'village':
     case 'shop':
     case 'stash':
+      return where.dungeon ? null : 'village';
+    case 'village':
     case 'dungeon_select':
       return 'village';
     case 'level_map':
@@ -317,17 +358,25 @@ export function musicFor(screen: ScreenId, where: Location = {}): TrackId | null
       return screen satisfies never;
   }
 }
-export function intensityFor(state: Pick<CombatState, 'combatants'>) {
+export function intensityFor(state: Pick<CombatState, 'combatants'>, boss = false) {
   const hero = state.combatants.find((a) => a.kind === 'hero'),
     enemies = state.combatants.filter((a) => a.side === 'enemy' && a.alive);
   if (!hero || !enemies.length) return 0;
   if (hero.deathsDoor) return 1;
-  return Math.min(
-    1,
-    0.16 +
-      0.13 * Math.min(4, enemies.length) +
-      0.52 * (1 - Math.max(0, Math.min(1, hero.hp / Math.max(1, hero.maxHp)))) +
-      0.22 * Math.min(2, Math.max(0, ...enemies.map((a) => (a.phase ?? -1) + 1))),
+  const floor = enemies.some((a) => (a.phase ?? -1) >= 0)
+    ? 0.72
+    : boss || enemies.some((a) => a.tier === 'boss')
+      ? 0.5
+      : 0.3;
+  return Math.max(
+    floor,
+    Math.min(
+      1,
+      0.18 +
+        0.13 * Math.min(4, enemies.length) +
+        0.52 * (1 - Math.max(0, Math.min(1, hero.hp / Math.max(1, hero.maxHp)))) +
+        0.22 * Math.min(2, Math.max(0, ...enemies.map((a) => (a.phase ?? -1) + 1))),
+    ),
   );
 }
 export type DirectorEvents = {
@@ -336,36 +385,49 @@ export type DirectorEvents = {
   navigate: { screen: ScreenId };
   rejected: { action: string; reason: string };
 };
+function player(out: Pick<typeof audio, 'sfx'>) {
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  return {
+    play: (c: Cue) => {
+      const fire = () => out.sfx(c.id, { volume: c.volume, pan: c.pan, pitch: c.pitch });
+      if (!c.delayMs) fire();
+      else {
+        const t = setTimeout(() => {
+          timers.delete(t);
+          fire();
+        }, c.delayMs);
+        timers.add(t);
+      }
+    },
+    clear: () => {
+      for (const t of timers) clearTimeout(t);
+      timers.clear();
+    },
+  };
+}
+/** Play one visual beat; the return function cancels any not-yet-fired layers. */
+export function playCues(cues: readonly Cue[], out: Pick<typeof audio, 'sfx'> = audio) {
+  const p = player(out);
+  cues.forEach(p.play);
+  return p.clear;
+}
 /** App bus callback batches are already resolved by the sim. Read spatial data only; never advance it. */
 export function attachAudio(
   bus: Pick<EventBus<DirectorEvents>, 'on'>,
   snapshot: () => Location & { combat?: CombatState; actors?: readonly StageActor[] } = () => ({}),
   out: Pick<typeof audio, 'sfx' | 'playMusic' | 'setIntensity'> = audio,
+  options: { combatSfx?: boolean } = {},
 ) {
-  const timers = new Set<ReturnType<typeof setTimeout>>();
-  function play(c: Cue) {
-    const fire = () => out.sfx(c.id, { volume: c.volume, pan: c.pan, pitch: c.pitch });
-    if (!c.delayMs) fire();
-    else {
-      const t = setTimeout(() => {
-        timers.delete(t);
-        fire();
-      }, c.delayMs);
-      timers.add(t);
-    }
-  }
-  function clear() {
-    for (const t of timers) clearTimeout(t);
-    timers.clear();
-  }
+  const { play, clear } = player(out);
   const off = [
     bus.on('combat', (es) => {
-      const { combat: state, actors } = snapshot();
-      if (state) out.setIntensity(intensityFor(state));
-      for (const e of es) combatCue(e, actors ?? state?.combatants).forEach(play);
+      const { combat: state, actors, boss } = snapshot();
+      if (state) out.setIntensity(intensityFor(state, boss));
+      if (options.combatSfx !== false)
+        for (const e of es) combatCue(e, actors ?? state?.combatants).forEach(play);
     }),
     bus.on('run', (es) => {
-      for (const e of es) runCue(e).forEach(play);
+      for (const e of es) runCue(e, snapshot().room).forEach(play);
     }),
     bus.on('navigate', ({ screen }) => {
       clear();

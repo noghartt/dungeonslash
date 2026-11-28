@@ -9,10 +9,12 @@ const detach = attachAudio(appEvents, () => ({
   dungeon: currentRun?.dungeon,
   boss: combat?.context.roomType === 'boss',
   combat,
-}));
+}), audio, { combatSfx: false });
 // When disposing the host (including HMR):
 detach();
 ```
+
+**One owner per combat event.** With the option above the app bus sets music and intensity but does not fire combat SFX at resolve time. The battle scene calls `playCues(combatCue(event, combat.combatants))` **when it animates that event**; keep the returned cancellation callback to cancel delayed layers on skip/unmount. For non-animated hosts (such as the jukebox rehearsal), leave `combatSfx` enabled and never replay those events in a second handler.
 
 The bus carries `combat` and `run` **batches**, `navigate: { screen }` and action `rejected` notifications. `Cue.delayMs` is relative to the event's presentation time. `combatCue` optionally accepts readonly actor positions/sizes for spatialization; missing info uses the hero-left/enemy-front-right default. `musicFor` returns `null` on overlays to avoid restarting the previous track. For a UI gesture use `const c = ui('rotate'); audio.sfx(c.id, c)`.
 
