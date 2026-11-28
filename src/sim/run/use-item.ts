@@ -1,7 +1,7 @@
 /** Consumables used outside combat: on the map, in a room, or in the village (GDD §4.2, §9.1). */
 import { baseOf } from '../items';
 import { canAccess, discard, findItem } from '../inventory';
-import type { Effect, GameState, Hero, InstanceId, Result, RunEvent, UseItemTarget } from '../types';
+import type { Effect, GameState, Hero, InstanceId, ItemInstance, Result, RunEvent, UseItemTarget } from '../types';
 import { canRefund, refundNode } from '../stats';
 import { applyEffects, newEnv } from './effects';
 import { heroOf } from './hero';
@@ -9,6 +9,12 @@ import { addToRoomLoot, stowOrDrop } from './loot';
 import { die, extractionMethods, performExtract } from './flow';
 import { fail, ok } from '../village/util';
 import { roomPrompt } from '../dungeon/rooms';
+
+/** A wielded weapon an oil can coat: has a damage roll and is not a shield, catalyst or lantern. */
+export function canCoat(item: ItemInstance): boolean {
+  const w = baseOf(item).weapon;
+  return !!w && w.damage[1] > 0 && w.type !== 'shield' && w.type !== 'catalyst' && w.type !== 'lantern';
+}
 
 /** Would this effect do anything to the hero right now? (Treatments without a wound are refused.) */
 function useful(hero: Hero, e: Effect, woundId?: InstanceId): boolean {
@@ -51,6 +57,12 @@ export function useItem(state: GameState, itemId: InstanceId, target?: UseItemTa
   const relevant = cons.effects.filter((e) => e.kind === 'treatWound' || e.kind === 'cleanse');
   if (relevant.length > 0 && relevant.length === cons.effects.length && !relevant.some((e) => useful(hero, e, target?.woundId))) return fail('unavailable', 'nothing to treat');
 
+  // oils need an equipped weapon that strikes (main hand by default; not a shield, catalyst or lantern)
+  if (cons.effects.some((e) => e.kind === 'coatWeapon')) {
+    const eq = hero.inventory.equipment;
+    const weapon = target?.weaponId ? [eq.mainHand, eq.offHand].find((w) => w?.id === target.weaponId) : eq.mainHand;
+    if (!weapon || !canCoat(weapon)) return fail('invalid', 'no weapon to coat');
+  }
   const env = newEnv('event');
   env.itemBase = item.baseId;
   if (target) env.target = target;

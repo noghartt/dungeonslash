@@ -147,7 +147,7 @@ new map, keep everything) or `extract(state, 'boss')`.
     fight (attempt + 1).
 * **Room XP**: 3 × depth per room left (`ROOM_XP_PER_DEPTH`).
 * **useItem** outside combat (map, rooms, village where allowed): meds need something to treat, `torch_bundle` adds
-  light, `ration` feeds, oils coat the main hand, `return_bell` extracts, `lethe_water` refunds `target.nodeId`
+  light, `ration` feeds, oils coat the main hand (or `target.weaponId`; refused without a striking weapon — not a shield, catalyst or lantern), `return_bell` extracts, `lethe_water` refunds `target.nodeId`
   (checked with `canRefund`, then spent).
 * **Extraction** (`canExtract` / `extract`): `boss` in the aftermath, `exit` inside an exit room, `return_bell`
   anywhere outside a fight (spends the bell). Carried coins are deposited; the summary lists items found this run.

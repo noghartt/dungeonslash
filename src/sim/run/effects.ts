@@ -9,7 +9,7 @@ import { clamp } from '../../core/math';
 import { RESIST_STAT, TREATMENT_ITEMS, isCreatureId, type ItemBaseId, type StatusId, type WoundId } from '../../data/ids';
 import { BLEED_POTENCY, STATUS_DEFAULT_POTENCY, getStatusDef } from '../../data/skills';
 import { injuryChance } from '../body';
-import { createItem, generateItem } from '../items';
+import { baseOf, createItem, generateItem } from '../items';
 import { consumeItems, countItems } from '../inventory';
 import { treatWoundWithItem } from '../body';
 import type { DeathCause, Effect, EncounterInstance, GameState, ItemInstance, RunEvent, StatusInstance, TimedBonus } from '../types';
@@ -169,7 +169,7 @@ export function applyEffect(state: GameState, effect: Effect, env: EffectEnv): v
       const weapon = env.target?.weaponId
         ? [hero.inventory.equipment.mainHand, hero.inventory.equipment.offHand].find((i) => i?.id === env.target?.weaponId)
         : hero.inventory.equipment.mainHand;
-      if (weapon) weapon.coating = { oil: effect.oil, fightsLeft: effect.fights };
+      if (weapon && baseOf(weapon).weapon && baseOf(weapon).weapon?.type !== 'shield') weapon.coating = { oil: effect.oil, fightsLeft: effect.fights };
       return;
     }
     case 'extract':

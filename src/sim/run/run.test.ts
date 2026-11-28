@@ -350,6 +350,20 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     expect(checkInvariants(state)).toEqual([]);
   });
 
+  it('oils need a weapon to coat and are not spent otherwise', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    const ctx = { rng: state.run!.rng, ids: state.ids };
+    ok(stow(state.hero!, createItem('fire_oil', ctx, { count: 1 })));
+    const oil = carriedItems(state.hero!).find((i) => i.baseId === 'fire_oil')!;
+    const shield = state.hero!.inventory.equipment.offHand!;
+    const before = JSON.stringify(state);
+    expect(useItem(state, oil.id, { weaponId: 'missing' })).toMatchObject({ ok: false, reason: 'invalid' });
+    expect(useItem(state, oil.id, { weaponId: shield.id })).toMatchObject({ ok: false, reason: 'invalid' });
+    expect(JSON.stringify(state)).toBe(before);
+    ok(useItem(state, oil.id));
+    expect(state.hero!.inventory.equipment.mainHand?.coating?.oil).toBe('fire_oil');
+  });
+
   it('uses consumables outside combat: torches add light, a splint needs a fracture', () => {
     ok(enterDungeon(state, 'ossuary'));
     state.run!.light = 40;
