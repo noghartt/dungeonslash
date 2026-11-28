@@ -8,6 +8,7 @@ import { PAL } from '../../pixel/palette';
 import { ORIGINS, type ItemBaseId, type OriginId } from '../../../data/ids';
 import type { ActorAnim, HeroLook } from '../types';
 import { heroActor } from './actor';
+import { heroPortrait } from './portrait';
 import { ORIGIN_KITS, lookOf } from './kits';
 import { OFFHANDS, WEAPONS } from './weapons';
 import { CHEST_LOOKS, FOOT_LOOKS, HAND_LOOKS, LEG_LOOKS } from './armor';
@@ -171,6 +172,42 @@ function longReach(): PixelBuffer {
   return g;
 }
 
+/** Portraits: every origin at 64/48/32, then states and headwear at 48. */
+function portraits(): PixelBuffer {
+  const g = new PixelBuffer(4 * 160 + 4, 3 * 80).clear(PAL.stone[1]!);
+  ORIGINS.forEach((o, i) => {
+    let x = i * 160 + 4;
+    for (const size of [64, 48, 32] as const) {
+      g.blit(heroPortrait(lookOf(o), { size, frame: true }), x, 4);
+      x += size + 4;
+    }
+    drawText(g, o.toUpperCase(), i * 160 + 4, 72, PAL.bone[5]!);
+  });
+  const base = lookOf('templar', { ...ORIGIN_KITS.templar, head: undefined });
+  const states: [string, HeroLook][] = [
+    ['injured', { ...base, eyes: { eyeL: 'intact', eyeR: 'injured' } }],
+    ['lost', { ...base, eyes: { eyeL: 'intact', eyeR: 'lost' } }],
+    ['glass', { ...base, eyes: { eyeL: 'intact', eyeR: 'glass' } }],
+    ['eldritch', { ...base, eyes: { eyeL: 'eldritch', eyeR: 'eldritch' } }],
+    ['bloodied', { ...base, condition: { ...base.condition, bloodied: 0.9 } }],
+    ["death's door", { ...base, condition: { ...base.condition, deathsDoor: true, bloodied: 0.4 } }],
+    ['afflicted', { ...base, condition: { ...base.condition, mind: 'afflicted' } }],
+    ['virtuous', { ...base, condition: { ...base.condition, mind: 'virtuous' } }],
+    ['gore off', { ...base, condition: { ...base.condition, deathsDoor: true, bloodied: 0.9, gore: 'off' } }],
+  ];
+  const heads: [string, HeroLook][] = (['leather_hood', 'iron_sallet', 'plague_doctor_mask', 'templar_greathelm', 'bone_crown'] as const).map((h) => [
+    h.split('_')[h.startsWith('templar') || h.startsWith('plague') ? 1 : 0]!,
+    lookOf('templar', { ...ORIGIN_KITS.templar, head: { baseId: h, rarity: 'common' }, chest: { baseId: h === 'leather_hood' ? 'leather_jerkin' : 'plate_cuirass', rarity: 'common' } }),
+  ]);
+  [...states, ...heads].forEach(([label, look], i) => {
+    const x = (i % 9) * 71 + 4;
+    const y = 84 + Math.floor(i / 9) * 76;
+    g.blit(heroPortrait(look, { size: 48, frame: true }), x, y);
+    drawText(g, label.toUpperCase().slice(0, 11), x, y + 51, PAL.bone[5]!);
+  });
+  return g;
+}
+
 /** Heads cropped around the face at 4x: the eye states must read at a glance. */
 function eyeCloseups(): PixelBuffer {
   const looks = eyeLooks();
@@ -244,6 +281,7 @@ export const galleryEntries: GalleryEntry[] = [
   stillEntry('chests', 7 * 100, 118, 'bare + every chest base', () => strip(chestLooks(), 100, 0)),
   stillEntry('legs_feet_hands', 4 * 120, 118, 'legs, feet and hands bases', () => strip(limbLooks(), 120, 0)),
   stillEntry('eyes', 5 * 90, 118, 'eye states: intact, injured, lost, glass, eldritch', () => strip(eyeLooks(), 90, 0)),
+  stillEntry('portraits', 4 * 160 + 4, 3 * 80, 'heroPortrait: origins at 64 / 48 / 32 px, eye states, blood, Death\'s Door, mind, gore off, headwear (48 px)', portraits, 2),
   stillEntry('eyes_closeup', 5 * 30, 44, 'eye states at 4x: intact, injured (blood down the cheek), lost (bandage), glass, eldritch (glow)', eyeCloseups, 4),
   stillEntry('long_reach', 600, 420, 'zweihander, halberd, spear and warhammer at full reach (wind-up / impact): nothing clips', longReach),
   animEntry('rarity', 5 * 110, 118, 'longsword at common / magic / rare / cursed / relic: the rarity glint', (t) => strip(rarityLooks(), 110, t)),

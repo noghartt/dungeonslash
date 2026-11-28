@@ -51,7 +51,7 @@ const FACE_ROWS = `
   ........................
 `;
 
-const HAIR: Record<OriginId, [number, number, number]> = {
+export const HAIR: Record<OriginId, [number, number, number]> = {
   // [dark, mid, highlight]
   templar: [R[3]!, R[5]!, R[6]!],
   hunter: [S[1]!, S[2]!, S[4]!],

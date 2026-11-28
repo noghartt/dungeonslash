@@ -71,7 +71,7 @@ export function chestLook(base?: ItemBaseId): ChestLook {
 }
 
 /** Surface texture over a material tone. */
-function textured(m: Material, tex: Texture, s: number, x: number, y: number): number {
+export function textured(m: Material, tex: Texture, s: number, x: number, y: number): number {
   switch (tex) {
     case 'mail': {
       // interlocked rings: a 2 px brick of lit and dark pixels
