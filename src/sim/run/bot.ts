@@ -95,9 +95,10 @@ function villageStep(state: GameState, bot: Bot): BotStep {
       return done('allocateNode', [id], allocateNode(hero, id), bot, key);
     }
   }
-  // 2. sell valuables and stashed gear at the market
+  // 2. sell loot (carried and stashed, never what is worn) at the market
+  const equipped = new Set(Object.values(hero.inventory.equipment).filter((i): i is ItemInstance => i !== null).map((i) => i.id));
   const sellable: ItemInstance[] = [
-    ...carriedItems(hero).filter((i) => ['valuable', 'jewelry'].includes(baseOf(i).kind) && i.baseId !== 'gold_coins' && !Object.values(hero.inventory.equipment).includes(i)),
+    ...carriedItems(hero).filter((i) => SELL_FROM_STASH.includes(baseOf(i).kind) && !equipped.has(i.id) && !hero.inventory.scrolls.includes(i)),
     ...gridItems(state.village.stash).filter((i) => SELL_FROM_STASH.includes(baseOf(i).kind) && (!i.contents || i.contents.items.length === 0)),
   ];
   for (const item of sellable) {
