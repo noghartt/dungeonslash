@@ -1,3 +1,5 @@
+import { Signatures } from './signatures';
+import type { SignatureId, SignatureOrigin } from './sequence-types';
 import type { GoreLevel, StatusId } from '../../data/ids';
 import { PixelBuffer } from '../pixel/buffer';
 import { bayer4 } from '../pixel/dither';
@@ -105,6 +107,17 @@ export class FxSystem {
   readonly gore: GoreLevel;
   readonly screenShake: number;
   readonly rng: ReturnType<typeof prng>;
+  private readonly signatures = new Signatures();
+  signature(id: SignatureId, origin: SignatureOrigin) {
+    this.signatures.start(id, origin, this);
+  }
+  /** Scene may use dithered coverage while drawing an actor undergoing umbral_step. */
+  actorOpacity(rootX: number, feet: number) {
+    return this.signatures.opacity(rootX, feet);
+  }
+  jolt(strength: number) {
+    this.trauma = Math.min(1, this.trauma + Math.max(0, strength));
+  }
   private particles: Particle[];
   private next = 0;
   private now = 0;
@@ -311,6 +324,7 @@ export class FxSystem {
     age(this.words, dt);
     age(this.ghosts, dt);
     age(this.scars, dt);
+    this.signatures.update(this, dt);
     age(this.jets, dt);
     age(this.streams, dt);
     for (const j of this.jets)
@@ -388,6 +402,7 @@ export class FxSystem {
       fog(g, this.atmosphere, this.now);
       smoke(g, this.atmosphere, this.now);
     }
+    this.signatures.back(g);
     this.grains(g, 'back');
     for (const v of this.ghosts) g.blitDithered(v.im, v.x, v.y, 0.55 * (1 - v.age / v.life));
   }
@@ -424,6 +439,7 @@ export class FxSystem {
     }
   }
   appendLights(out: Light[]) {
+    this.signatures.lights(out);
     if (this.atmosphere) airLights(this.atmosphere, out);
     for (const c of this.casts) {
       if (c.age >= 850) continue;
@@ -446,6 +462,7 @@ export class FxSystem {
         });
   }
   drawGlow(g: PixelBuffer) {
+    this.signatures.glow(g);
     if (this.atmosphere) fixtures(g, this.atmosphere, this.now);
     this.grains(g, 'glow');
     for (const c of this.casts) drawCast(g, c);
