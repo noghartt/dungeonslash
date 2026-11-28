@@ -538,6 +538,10 @@
 .bt-hero__pair > .bt-meter--stress {
   flex-grow: 3;
 }
+/* the limit's tick sits on the right edge: keep the value clear of it */
+.bt-hero__pair > .bt-meter--stress .bt-meter__label {
+  padding-right: 4px;
+}
 /* on a half-width bar a mark would cut through the label ("STRE$S"): two ticks on the frame, outside the bar */
 .bt-hero__pair .bt-meter__mark,
 :root[data-skin] .bt-hero__pair .bt-meter__mark {
