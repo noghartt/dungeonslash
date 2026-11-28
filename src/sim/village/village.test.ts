@@ -192,11 +192,19 @@ describe('village', () => {
         autoPlace(state.village.stash, item);
         const gold0 = state.village.gold;
         const sold = sell(state, 'market', item.id);
-        expect(sold.ok).toBe(true);
+        if (!sold.ok) throw new Error('sale refused');
         const lot = getShopState(state, 'market')!.buyback.at(-1)!;
-        if (n > 1) expect(buy(state, 'market', lot.item.id, 1)).toMatchObject({ ok: false, reason: 'invalid' });
-        expect(buy(state, 'market', lot.item.id, n).ok).toBe(true);
-        expect(state.village.gold).toBeLessThanOrEqual(gold0);
+        let paid = 0;
+        if (n > 1) {
+          const one = buy(state, 'market', lot.item.id, 1);
+          if (!one.ok) throw new Error('partial buyback refused');
+          paid += one.value.paid;
+        }
+        const rest = buy(state, 'market', lot.item.id, n > 1 ? n - 1 : 1);
+        if (!rest.ok) throw new Error('buyback refused');
+        paid += rest.value.paid;
+        expect(paid).toBe(sold.value.gained);
+        expect(state.village.gold).toBe(gold0);
       }
     }
   });

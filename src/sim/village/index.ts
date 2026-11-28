@@ -18,6 +18,7 @@ export {
   getShopState,
   buyPrice,
   sellPrice,
+  sellUnitPrice,
   buy,
   sell,
   listPrice,

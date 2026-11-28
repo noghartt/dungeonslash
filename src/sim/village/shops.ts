@@ -120,13 +120,19 @@ export function shopBuys(def: ShopDef, item: ItemInstance): boolean {
   return def.buys === 'all' || (def.buys ?? []).includes(kind);
 }
 
-export function sellPrice(state: GameState, shopId: ShopId, item: ItemInstance): number {
-  void state;
+/** What the shop pays for ONE unit of the item (whole gold, at least 1 when it has any value); 0 when it does not buy it. */
+export function sellUnitPrice(shopId: ShopId, item: ItemInstance): number {
   const def = getShop(shopId);
   if (!shopBuys(def, item)) return 0;
-  const value = itemValue(item);
+  const value = itemValue({ ...item, stack: 1 });
   if (value <= 0) return 0;
   return Math.max(1, Math.floor((value * def.sellPct) / 100));
+}
+
+/** What the shop pays for the whole stack: the unit price × units, so any part of a stack sells pro rata exactly. */
+export function sellPrice(state: GameState, shopId: ShopId, item: ItemInstance): number {
+  void state;
+  return sellUnitPrice(shopId, item) * item.stack;
 }
 
 /** Why the player cannot trade with this shop right now, or null. */
@@ -250,7 +256,6 @@ export function buy(state: GameState, shopId: ShopId, offerItemId: InstanceId, c
     const n = count;
     const base = findItemBase(offer.item.baseId);
     if (n < 1 || (offer.stock >= 0 && n > offer.stock)) return fail('invalid', 'not that many in stock');
-    if (fromBuyback && n !== offer.stock) return fail('invalid', 'a buyback lot is bought back whole');
     if (n > 1 && (base?.maxStack ?? 1) < n) return fail('stack_full');
     const unit = fromBuyback ? offer.price : buyPrice(draft, shopId, offer.item);
     const price = unit * n;
@@ -290,10 +295,9 @@ export function sell(state: GameState, shopId: ShopId, itemId: InstanceId, count
     if (item.contents && item.contents.items.length > 0) return fail('invalid', 'empty it first');
     const n = count ?? item.stack;
     if (!Number.isSafeInteger(n) || n < 1 || n > item.stack) return fail('invalid', 'count must be a whole number of units held');
-    const whole = sellPrice(draft, shopId, item);
-    const gained = n === item.stack ? whole : Math.max(1, Math.floor((whole * n) / item.stack));
-    // buyback: the whole lot, at a unit price rounded UP, so selling and buying back can never mint gold
-    const unit = Math.max(1, Math.ceil(gained / n));
+    // whole-gold unit price × units: buying back any number of them costs exactly what they sold for
+    const unit = sellUnitPrice(shopId, item);
+    const gained = unit * n;
     let sold: ItemInstance;
     if (n === item.stack) {
       const r = discard(draft, itemId);

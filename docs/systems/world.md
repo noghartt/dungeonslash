@@ -168,8 +168,8 @@ buffs expiring, wounds and Surgeon / Chapel changes.
 ## 6. Economy (`src/data/shops`, `sim/village`)
 
 Prices come from `itemValue` (sim-items): **buy** = ⌈value(1 unit) × buyPct⌉ × (1 + priceMod%), **sell** =
-⌊value(stack) × sellPct⌋ (≥ 1), 0 when the shop does not buy that kind. Sold items become **buyback** lots until the next restock (last 12): bought back whole, at the sale price per unit
-rounded up, so selling and buying back never makes gold. A purchase must land whole (a partial stack merge is
+⌊value(1 unit) × sellPct⌋ (≥ 1) per unit × units, 0 when the shop does not buy that kind. Sold items become **buyback** offers until the next restock (last 12) at exactly the sale price per unit (any
+number of the units): selling and buying back is gold-neutral. A purchase must land whole (a partial stack merge is
 `no_space`). Village shops use banked gold and only work in the village;
 the peddler trades in carried `gold_coins` inside its room.
 
