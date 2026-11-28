@@ -205,8 +205,10 @@ await check('sim:fuzz rejects NaN / negative / fractional --attrs and --hero-lev
   for (const bad of [['--attrs', 'x'], ['--attrs', '-3'], ['--attrs', '1.5'], ['--hero-level', '0'], ['--hero-level', 'NaN']]) must((await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '1', ...bad])).code === 2, `${bad} should be a usage error`);
 });
 await check('sim:fuzz accepts a correct flee (slip past: node fled+visited, position stays, no XP, stress event) and catches each broken rule (contract-6)', async () => {
-  const ok = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '20'], { env: { MINI_BUG: 'flee_ok' } });
-  must(ok.code === 0 && /sim:fuzz ok/.test(ok.out), ok.out);
+  for (const variant of ['flee_ok', 'flee_virtue']) { // flee_virtue: the retreat's resolve test found a virtue, the net stress delta is negative
+    const ok = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '20'], { env: { MINI_BUG: variant } });
+    must(ok.code === 0 && /sim:fuzz ok/.test(ok.out), `${variant}: ${ok.out}`);
+  }
   for (const [bug, needle] of [['flee_not_marked', 'is not marked fled'], ['flee_position', 'must stay on the fled node'], ['flee_xp', 'granted XP'], ['flee_no_stress', "reason 'fled'"], ['flee_refight', 'fled']]) {
     const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '20'], { env: { MINI_BUG: bug } });
     must(r.code === 1 && r.out.includes(needle), `${bug}: expected exit 1 mentioning "${needle}":\n${r.out}`);

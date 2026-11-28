@@ -113,7 +113,8 @@ export function playSeed(api, env, seed, opts = {}) {
     }
     const stress = ev.find((e) => e.type === 'stress' && e.reason === 'fled');
     if (!stress) bad.push("no `stress` event with reason 'fled' (the price of slipping past)");
-    else if (!diedOfIt && !(stress.delta > 0)) bad.push(`the flee stress is ${stress.delta}: slipping past must cost stress (FLEE_STRESS 10, scaled by the hero's stress resistance)`);
+    // a resolve test passed with a VIRTUE right after the retreat resets stress downwards: the event's net delta may then be <= 0
+    else if (!diedOfIt && !(stress.delta > 0) && !ev.some((e) => e.type === 'virtue')) bad.push(`the flee stress is ${stress.delta}: slipping past must cost stress (FLEE_STRESS 10, scaled by the hero's stress resistance)`);
     if (bad.length) failFn('flee-rule', bad.map((m) => `flee: ${m}`), beforeStr);
   };
 

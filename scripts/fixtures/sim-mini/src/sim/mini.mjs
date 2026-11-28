@@ -230,10 +230,11 @@ export function advanceCombat(state) {
     if (BUG !== 'flee_not_marked') node.fled = true;
     state.run.room = null; state.run.status = 'map';
     if (BUG === 'flee_position') state.run.position = null;
-    if (BUG !== 'flee_no_stress') state.hero.mind.stress += 10;
+    if (BUG === 'flee_virtue') { state.hero.mind.stress = 0; state.hero.mind.virtue = 'stalwart'; } // the resolve test found a virtue: stress is reset
+    else if (BUG !== 'flee_no_stress') state.hero.mind.stress += 10;
     if (BUG === 'flee_xp') state.hero.xp += 20;
     events.push({ type: 'combatEnd', outcome: 'fled', result: { outcome: 'fled', turns: cs.turn, xp: 0, loot: [], kills: [], woundsTaken: [], stressGained: 10 } });
-    return { events, runEvents: [{ type: 'combatEnded', outcome: 'fled', fledNode: node.id }, ...(BUG === 'flee_no_stress' ? [] : [{ type: 'stress', delta: 10, stress: state.hero.mind.stress, reason: 'fled' }])] };
+    return { events, runEvents: [{ type: 'combatEnded', outcome: 'fled', fledNode: node.id }, ...(BUG === 'flee_no_stress' ? [] : BUG === 'flee_virtue' ? [{ type: 'stress', delta: -5, stress: 0, reason: 'fled' }, { type: 'virtue', virtue: 'stalwart' }] : [{ type: 'stress', delta: 10, stress: state.hero.mind.stress, reason: 'fled' }])] };
   }
   events.push({ type: 'turnStart', actor: 'hero', turn: cs.turn });
   const dmg = 3 + Math.floor(rnd(state) * 6);
