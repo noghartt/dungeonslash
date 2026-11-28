@@ -40,7 +40,7 @@ const LEGEND: RoomType[] = ['combat', 'elite', 'treasure', 'curio', 'trap', 'shr
 function NodeTip({ n, s }: { n: ChartNode; s: GameState }) {
   const kind = glyphKind(n);
   const info = kind === 'unknown' ? null : ROOM_TYPES[kind];
-  const preview = n.state === 'reachable' ? movePreview(s) : null;
+  const preview = n.state === 'reachable' ? movePreview(s, n.id) : null;
   return (
     <div class="run-tip">
       <p>{info ? info.blurb : 'Unseen. Walk closer and it will show itself.'}</p>

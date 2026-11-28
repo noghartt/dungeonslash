@@ -52,7 +52,7 @@ export function LightMeter({ m }: { m: HudModel }) {
           {lines.map((l) => (
             <p key={l}>{l}</p>
           ))}
-          <p class="ds-dim">The torch burns down 6 each room. A torch bundle refuels it.</p>
+          <p class="ds-dim">{m.nextDecay !== null ? `The next room burns ${m.nextDecay} of it. A torch bundle refuels it.` : 'The torch burns down each room. A torch bundle refuels it.'}</p>
         </div>
       }
     >

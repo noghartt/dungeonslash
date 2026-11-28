@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LIGHT_DECAY_PER_ROOM } from '../../data/ids';
 import { createItem } from '../../sim/items';
 import { placeInGrid } from '../../sim/inventory';
-import { enterDungeon, newGame } from '../../sim/run';
+import { enterDungeon, moveTo, newGame } from '../../sim/run';
 import type { GameState } from '../../sim/types';
 import { hudModel, movePreview, stakeOf } from './model';
 
@@ -36,13 +36,31 @@ describe('exploration HUD model', () => {
     expect(hudModel(s)!.warnings.every((w) => w.text.length <= 14 && w.hint.length > 0)).toBe(true);
   });
 
-  it('previews the next room: light decay and a due meal', () => {
+  it('previews the next room with the sim itself: light decay, a due meal, nothing changed', () => {
     const s = inDungeon();
     s.run!.light = 30;
     s.run!.hunger.roomsSinceMeal = s.run!.hunger.nextMealAt - 1;
+    const before = JSON.stringify(s);
     const p = movePreview(s)!;
     expect(p.lightAfter).toBe(30 - LIGHT_DECAY_PER_ROOM);
-    expect(p.meal === 'eat' || p.meal === 'starve').toBe(true);
+    expect(p.decay).toBe(LIGHT_DECAY_PER_ROOM);
+    expect(p.meal).toBe('eat');
+    expect(JSON.stringify(s)).toBe(before);
+    // the same answer as really walking in
+    const id = s.run!.map.nodes.find((n) => n.row === 0)!.id;
+    const real = structuredClone(s);
+    expect(moveTo(real, id).ok).toBe(true);
+    expect(movePreview(s, id)!.lightAfter).toBe(real.run!.light);
+  });
+
+  it('previews follow keystones: lantern_bearer halves the decay', () => {
+    const s = inDungeon();
+    s.hero!.tree.allocated.push('lantern_bearer');
+    const p = movePreview(s)!;
+    const real = structuredClone(s);
+    moveTo(real, s.run!.map.nodes.find((n) => n.row === 0)!.id);
+    expect(p.lightAfter).toBe(real.run!.light);
+    expect(p.decay).toBeLessThan(LIGHT_DECAY_PER_ROOM);
   });
 
   it('stake: the pouch and its contents are not at risk', () => {

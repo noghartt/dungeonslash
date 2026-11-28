@@ -127,10 +127,31 @@ export async function run(t) {
     t.assert(after.hero.mind.stress < stress, `stress fell (${stress} → ${after.hero.mind.stress})`);
     await t.waitForTestId('inventory-panel');
     await t.screenshot('rest-prepare-scrolls');
+    await t.click('room-pack');
+    await t.sleep(100);
+    t.assert(!(await t.exists('inventory-panel')), 'the pack closes after resting too');
   } else {
     const off = await t.eval(() => document.querySelector('[data-testid="room-choice-rest"]')?.disabled);
     t.assert(off === true, 'without a ration the rest choice is disabled');
   }
+
+  t.step('rest site without a ration: the sim decides now, not when the room was entered');
+  const hungry = await roomFixture({
+    type: 'rest',
+    seed: 1,
+    minRow: 2,
+    // rations gone AFTER entering: the stored room.prompt still says "rest" is possible
+    edit: ({ state, sim }) => {
+      const n = sim.inv.countItems(state.hero, 'ration');
+      if (n) sim.inv.consumeItems(state.hero, 'ration', n);
+    },
+  });
+  t.assert(hungry.state.run.room.prompt.choices.find((c) => c.id === 'rest')?.enabled === true, 'fixture: the stored prompt is stale');
+  await enter(t, hungry, 'rest, no ration');
+  const off = await t.eval(() => document.querySelector('[data-testid="room-choice-rest"]')?.disabled);
+  t.assert(off === true, 'Rest is disabled once the last ration is gone');
+  const reason = await t.eval(() => document.querySelector('[data-testid="room-choice-rest"]')?.getAttribute('data-reason'));
+  t.assert(reason === 'no_ration', `reason no_ration, got ${reason}`);
 
   t.step('peddler');
   const shop = await roomFixture({ type: 'merchant', seed: 1, minRow: 2 });

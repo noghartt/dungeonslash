@@ -2,14 +2,14 @@
  * What the exploration HUD and the expedition screens show, derived from the GameState with sim queries only
  * (computeStats, countItems, lightBand, effectiveLight, the band table). Pure, unit-tested.
  */
-import { LIGHT_DECAY_PER_ROOM } from '../../data/ids';
 import type { ItemBaseId, LightBand, Rarity, WoundId } from '../../data/ids';
 import { totalHp } from '../../sim/body';
-import { LIGHT_BAND_EFFECTS, effectiveLight, lightBand } from '../../sim/dungeon';
+import { LIGHT_BAND_EFFECTS, availableMoves, effectiveLight, lightBand } from '../../sim/dungeon';
+import { moveTo } from '../../sim/run';
 import { carriedItems, countItems, itemsInGrid } from '../../sim/inventory';
 import { itemValue } from '../../sim/items';
 import { computeStats } from '../../sim/stats';
-import type { GameState, Hero, ItemInstance, RunState } from '../../sim/types';
+import type { GameState, Hero, ItemInstance, RoomId, RunState } from '../../sim/types';
 import type { BandEffects } from './labels';
 
 export interface HudWarning {
@@ -31,6 +31,8 @@ export interface HudModel {
   band: LightBand;
   bandFx: BandEffects;
   lightBonus: number;
+  /** light the next room will cost (the sim's own step; null when no move is possible) */
+  nextDecay: number | null;
   torches: number;
   rations: number;
   /** rooms until the next meal (0 = due now) */
@@ -68,7 +70,7 @@ export function hudModel(state: GameState): HudModel | null {
   else if (mealIn <= 1 && rations === 0) warnings.push({ id: 'no_rations', text: 'No rations', hint: 'A meal is due next room and you have nothing to eat.', severe: true });
   if (band === 'pitch_black')
     warnings.push({ id: 'pitch_black', text: 'Pitch black', hint: torches ? 'Use a torch bundle from your pack.' : 'No torches left. Stress, ambushes and stronger foes.', severe: true });
-  else if (run.light <= LIGHT_DECAY_PER_ROOM && torches === 0) warnings.push({ id: 'no_light', text: 'Torch dying', hint: 'The next room goes pitch black and you carry no torch bundle.', severe: false });
+  else if (torches === 0 && movePreview(state)?.bandAfter === 'pitch_black') warnings.push({ id: 'no_light', text: 'Torch dying', hint: 'The next room goes pitch black and you carry no torch bundle.', severe: false });
   if (bleeding) warnings.push({ id: 'bleeding', text: 'Bleeding', hint: 'Bleeding persists between rooms: bandage it (light) or tourniquet (heavy).', severe: false });
   if (hero.mind.affliction) warnings.push({ id: 'affliction', text: 'Afflicted', hint: 'Your mind has cracked. Reduce stress to 0 or visit the Chapel.', severe: false });
   return {
@@ -79,6 +81,7 @@ export function hudModel(state: GameState): HudModel | null {
     band,
     bandFx: LIGHT_BAND_EFFECTS[band],
     lightBonus: Math.round(stats.stats.lightBonus ?? 0),
+    nextDecay: movePreview(state)?.decay ?? null,
     torches,
     rations,
     mealIn,
@@ -96,26 +99,50 @@ export function hudModel(state: GameState): HudModel | null {
   };
 }
 
-/** What walking into one more room costs, for the map tooltip. */
+/** What walking into one more room costs (map tooltip, path panel, HUD warnings). */
 export interface MovePreview {
+  /** run light after entering (the sim's decay: −6, −3 with lantern_bearer …) */
   lightAfter: number;
+  /** light lost on the way in */
+  decay: number;
+  /** band of the EFFECTIVE light after entering (buffs that expire on the way are gone) */
   bandAfter: LightBand;
   bandFx: BandEffects;
   /** a meal is eaten on entering (ration spent) / missed (starving) */
   meal: 'none' | 'eat' | 'starve';
 }
 
-export function movePreview(state: GameState): MovePreview | null {
+const previews = new WeakMap<GameState, Map<string, MovePreview | null>>();
+
+/**
+ * Ask the sim: walk into `target` (default: the first room you may enter) on a copy of the state and read what
+ * changed. Exact by construction (light decay incl. keystones, buffs expiring, hunger); memoised per state object.
+ */
+export function movePreview(state: GameState, target?: RoomId): MovePreview | null {
   const run = state.run;
-  const hero = state.hero as Hero | null;
-  if (!run || !hero) return null;
-  const stats = computeStats(hero, { light: run.light, buffs: run.buffs });
-  const lightAfter = Math.max(0, run.light - LIGHT_DECAY_PER_ROOM);
-  const bonus = Math.round(stats.stats.lightBonus ?? 0);
-  const bandAfter = lightBand(Math.max(0, Math.min(100, lightAfter + bonus)));
-  const due = run.hunger.starving || run.hunger.roomsSinceMeal + 1 >= run.hunger.nextMealAt;
-  const meal = !due ? 'none' : countItems(hero, 'ration') > 0 ? 'eat' : 'starve';
-  return { lightAfter, bandAfter, bandFx: LIGHT_BAND_EFFECTS[bandAfter], meal };
+  if (!run || !state.hero || (run.status !== 'map' && run.status !== 'room')) return null;
+  const id = target ?? availableMoves(run.map, run.position)[0];
+  if (!id) return null;
+  let memo = previews.get(state);
+  if (!memo) previews.set(state, (memo = new Map()));
+  if (memo.has(id)) return memo.get(id) ?? null;
+  let out: MovePreview | null = null;
+  try {
+    const copy = structuredClone(state);
+    const res = moveTo(copy, id);
+    if (res.ok && copy.run && copy.hero) {
+      const lightAfter = copy.run.light;
+      const bandAfter = lightBand(effectiveLight(copy));
+      const rationsBefore = countItems(state.hero, 'ration');
+      const ate = res.value.some((e) => e.type === 'hunger' && e.ate) || countItems(copy.hero, 'ration') < rationsBefore;
+      const meal = ate ? 'eat' : copy.run.hunger.starving ? 'starve' : 'none';
+      out = { lightAfter, decay: Math.max(0, run.light - lightAfter), bandAfter, bandFx: LIGHT_BAND_EFFECTS[bandAfter], meal };
+    }
+  } catch {
+    out = null;
+  }
+  memo.set(id, out);
+  return out;
 }
 
 // ---- what is carried, what is at stake ---------------------------------------------------------------------------

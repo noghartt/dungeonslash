@@ -15,6 +15,7 @@ import { game } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
 import { state } from '../../app/store';
 import { RoomScene } from '../../render/scenes/room/scene';
+import { roomPrompt } from '../../sim/dungeon';
 import { leaveRoom } from '../../sim/run';
 import type { GameState, RoomState } from '../../sim/types';
 import { Button, hideTooltip } from '../base';
@@ -40,8 +41,17 @@ function canLeave(s: GameState): boolean {
   }
 }
 
-function roomTitle(room: RoomState): string {
-  return room.prompt?.title ?? ROOM_TYPES[room.type].name;
+/** The prompt as the sim sees it NOW (rations, gear, tree and odds may have changed since the room was entered). */
+function currentPrompt(s: GameState, room: RoomState): RoomState['prompt'] {
+  try {
+    return roomPrompt(s, room);
+  } catch {
+    return room.prompt;
+  }
+}
+
+function roomTitle(room: RoomState, prompt: RoomState['prompt']): string {
+  return prompt?.title ?? ROOM_TYPES[room.type].name;
 }
 
 export function RoomScreen(_props: ScreenProps) {
@@ -49,7 +59,9 @@ export function RoomScreen(_props: ScreenProps) {
   const room = s.run?.room ?? null;
   const [packOpen, setPackOpen] = useState(false);
   useEffect(() => () => hideTooltip(), []);
-  useEffect(() => setPackOpen(false), [room?.nodeId]);
+  const rested = room?.detail.type === 'rest' && room.detail.rested;
+  // a fresh room starts with the pack closed; after resting it opens once for the scrolls (and can be closed)
+  useEffect(() => setPackOpen(!!rested), [room?.nodeId, rested]);
   if (!room) {
     // skeleton (sim stubbed): the placeholder flow keeps the shell walkable
     return (
@@ -69,11 +81,12 @@ export function RoomScreen(_props: ScreenProps) {
     );
   }
   const lines = linesFor(s, 14);
+  const prompt = currentPrompt(s, room);
   const leaveOk = canLeave(s);
   const lootCount = room.loot?.items.length ?? 0;
   const merchant = room.detail.type === 'merchant' && room.phase !== 'combat';
-  const restedRest = room.detail.type === 'rest' && room.detail.rested;
-  const showPack = packOpen || restedRest;
+  const restedRest = !!rested;
+  const showPack = packOpen;
   const leaveLabel = room.phase === 'loot' && lootCount ? `Leave ${lootCount} behind` : room.type === 'boss' && room.phase !== 'prompt' ? 'Onward' : 'Move on';
 
   const actions = (
@@ -123,10 +136,10 @@ export function RoomScreen(_props: ScreenProps) {
         </div>
       </>
     );
-  } else if (room.phase === 'prompt' && room.prompt) {
+  } else if (room.phase === 'prompt' && prompt) {
     main = (
       <>
-        <PromptPanel prompt={room.prompt} room={room} />
+        <PromptPanel prompt={prompt} room={room} />
         {showPack && (
           <div class="room-left room-left--pack" data-testid="room-inventory">
             <InventoryPanel title={restedRest ? 'Prepare your scrolls' : 'Your pack'} />
@@ -138,7 +151,7 @@ export function RoomScreen(_props: ScreenProps) {
     const last = lines.slice(-4);
     main = (
       <>
-        <OutcomePanel title={roomTitle(room)} lines={last.length ? last : [{ text: 'Nothing more here.', tone: 'info' }]} />
+        <OutcomePanel title={roomTitle(room, prompt)} lines={last.length ? last : [{ text: 'Nothing more here.', tone: 'info' }]} />
         {showPack && (
           <div class="room-left room-left--pack" data-testid="room-inventory">
             <InventoryPanel title="Your pack" />
