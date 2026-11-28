@@ -126,8 +126,22 @@ describe('flow machine', () => {
     expect(canOpenSide('tree', 'map')).toBe(true);
     expect(canOpenSide('stash', 'map')).toBe(false);
     expect(canOpenSide('stash', 'gate')).toBe(true);
-    expect(canOpenSide('shop', 'room')).toBe(true);
+    expect(canOpenSide('shop', 'room')).toBe(true); // no state given (skeleton): any room may be the merchant
     expect(canOpenSide('shop', 'battle')).toBe(false);
+    expect(canOpenSide('shop', 'gate')).toBe(false);
+
+    // with a state, the shop opens in a dungeon only inside a merchant room (the peddler)
+    const rest = withRun('room', 'prompt');
+    expect(canOpenSide('shop', 'room', rest)).toBe(false);
+    expect(screenAllowed('shop', rest, 'room', true)).toBe(false);
+    expect(screenAllowed('shop', rest, 'room', false)).toBe(true); // skeleton walk
+    const merchant = withRun('room', 'prompt');
+    merchant.run!.room!.type = 'merchant';
+    expect(canOpenSide('shop', 'room', merchant)).toBe(true);
+    expect(screenAllowed('shop', merchant, 'room', true)).toBe(true);
+    const village = emptyGameState();
+    village.hero = blankHero();
+    expect(canOpenSide('shop', 'village', village)).toBe(true);
     expect(canOpenSide('character', 'death')).toBe(false);
   });
 });

@@ -1,0 +1,702 @@
+/*
+ * Village hub & Gravedigger's Gate styles (ui-village).
+ * Virtual 640×360 pixel layout, integer sizes, master palette via --ds-* variables only.
+ */
+
+/* ================================================================ village hub */
+
+.ds-village {
+  overflow: hidden;
+}
+
+/* Full-screen interactive hotspot layer sits directly over the 640×360 canvas, beneath the HUD overlays. */
+.ds-village__hotspots {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: auto;
+}
+
+.ds-village__hotspot {
+  position: absolute;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  outline: none;
+  border-radius: 0;
+}
+
+.ds-village__hotspot:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--ds-gold);
+}
+
+.ds-village__building-pip {
+  position: absolute;
+  bottom: 6px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  background: var(--ds-blood-bright);
+  border: 1px solid var(--ds-void);
+  box-shadow: 0 0 0 1px var(--ds-gold);
+  pointer-events: none;
+}
+
+.ds-village__building-pip--warn {
+  background: var(--ds-gold);
+}
+
+.ds-village__building-pip--info {
+  background: var(--ds-essence);
+}
+
+/* Floating building nameplate anchored consistently above the hovered / focused building */
+.ds-screen > .ds-village__plate {
+  position: absolute;
+  z-index: 12;
+  pointer-events: none;
+  transform: translateY(-100%);
+  width: 176px;
+  background: var(--ds-ink);
+  border: 1px solid var(--ds-void);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold),
+    2px 2px 0 rgb(0 0 0 / 75%);
+  padding: 4px 6px;
+  text-align: center;
+}
+
+.ds-village__plate-caret {
+  position: absolute;
+  bottom: -4px;
+  width: 6px;
+  height: 4px;
+  transform: translateX(-50%);
+  background: var(--ds-gold);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  pointer-events: none;
+}
+
+.ds-screen > .ds-village__ground-label {
+  position: absolute;
+  z-index: 11;
+  pointer-events: none;
+  transform: translateX(-50%);
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-bone-bright);
+  background: rgb(5 4 8 / 88%);
+  box-shadow: inset 0 0 0 1px var(--ds-gold-dim);
+  padding: 2px 5px;
+  white-space: nowrap;
+}
+
+.ds-village__plate-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-bottom: 2px;
+}
+
+.ds-village__plate-name {
+  color: var(--ds-bone-bright);
+}
+
+.ds-village__plate-alert {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  padding: 1px 3px;
+  background: var(--ds-blood-900);
+  color: var(--ds-blood-bright);
+  box-shadow: inset 0 0 0 1px var(--ds-blood);
+}
+
+.ds-village__plate-alert--warn {
+  background: var(--ds-stone-800);
+  color: var(--ds-gold);
+  box-shadow: inset 0 0 0 1px var(--ds-gold-dim);
+}
+
+.ds-village__plate-alert--info {
+  background: var(--ds-essence-dim);
+  color: var(--ds-frost);
+  box-shadow: inset 0 0 0 1px var(--ds-essence);
+}
+
+.ds-village__plate-desc {
+  color: var(--ds-bone-dim);
+  line-height: 9px;
+}
+
+.ds-village__plate-hint {
+  margin-top: 2px;
+  color: var(--ds-gold);
+}
+
+/* Top HUD bar: hero summary left, nav + notices right */
+.ds-screen > .ds-village__hud {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.ds-screen > .ds-village__hud > * {
+  pointer-events: auto;
+}
+
+.ds-village-hero {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 222px;
+  padding: 4px;
+}
+
+.ds-village-hero > .ds-panel__body {
+  padding: 1px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ds-village-hero__top {
+  display: flex;
+  gap: 5px;
+  align-items: flex-start;
+}
+
+.ds-village-hero__portrait-btn {
+  appearance: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  flex: none;
+  line-height: 0;
+}
+
+.ds-village-hero__portrait-btn:hover .ds-portrait,
+.ds-village-hero__portrait-btn:focus-visible .ds-portrait {
+  box-shadow: 0 0 0 1px var(--ds-gold);
+}
+
+.ds-village-hero__info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ds-village-hero__head {
+  gap: 4px;
+}
+
+.ds-village-hero__name {
+  color: var(--ds-bone-bright);
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.ds-village-hero__gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  color: var(--ds-gold);
+  flex: none;
+}
+
+.ds-village-hero__sub {
+  gap: 4px;
+}
+
+.ds-village-hero__afflict {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-stress);
+}
+
+.ds-village-hero__bars {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 1px;
+}
+
+.ds-village-hero__foot {
+  display: flex;
+  gap: 4px;
+  border-top: 1px solid var(--ds-stone-700);
+  padding-top: 3px;
+}
+
+.ds-village-chip {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-bone-dim);
+  background: var(--ds-coal);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+  padding: 2px 4px;
+}
+
+.ds-village-chip--danger {
+  color: var(--ds-blood-bright);
+  background: var(--ds-blood-900);
+  box-shadow: inset 0 0 0 1px var(--ds-blood);
+}
+
+.ds-village-chip--warn {
+  color: var(--ds-gold);
+  box-shadow: inset 0 0 0 1px var(--ds-gold-dim);
+}
+
+.ds-village-chip--stress {
+  color: var(--ds-stress);
+  box-shadow: inset 0 0 0 1px var(--ds-stress-dim);
+}
+
+/* Top-right navigation bar */
+.ds-village__nav {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ds-village__badge {
+  display: inline-block;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  padding: 1px 3px;
+  background: var(--ds-blood-700);
+  color: var(--ds-gold);
+  box-shadow: inset 0 0 0 1px var(--ds-gold);
+}
+
+/* Notice strip right below the top-right nav bar */
+.ds-village__notices {
+  position: absolute;
+  right: 6px;
+  top: 24px;
+  max-width: 396px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 3px;
+}
+
+.ds-village-notice {
+  appearance: none;
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 9px;
+  color: var(--ds-bone);
+  background: var(--ds-ink);
+  border: 1px solid var(--ds-void);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-stone-600),
+    1px 1px 0 rgb(0 0 0 / 70%);
+  padding: 2px 5px;
+  cursor: pointer;
+  border-radius: 0;
+  text-align: left;
+}
+
+.ds-village-notice:hover {
+  color: var(--ds-bone-bright);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold),
+    1px 1px 0 rgb(0 0 0 / 70%);
+}
+
+.ds-village-notice--ok {
+  color: var(--ds-bone-bright);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-ok),
+    1px 1px 0 rgb(0 0 0 / 70%);
+}
+
+.ds-village-notice--warn {
+  color: var(--ds-gold);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold-dim),
+    1px 1px 0 rgb(0 0 0 / 70%);
+}
+
+.ds-village-notice--danger {
+  color: var(--ds-blood-bright);
+  background: var(--ds-blood-900);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-blood),
+    1px 1px 0 rgb(0 0 0 / 70%);
+}
+
+/* Bottom accessible building dock */
+.ds-village__dock {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  background: rgb(5 4 8 / 86%);
+  border: 1px solid var(--ds-void);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-stone-600),
+    2px 2px 0 rgb(0 0 0 / 70%);
+  padding: 4px 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+}
+
+.ds-village__dock-btn {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 4px 3px;
+}
+
+.ds-village__dock-btn--hovered {
+  color: var(--ds-bone-bright);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold),
+    inset 0 -2px 0 0 var(--ds-stone-700);
+}
+
+.ds-village__dock-pip {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  background: var(--ds-blood-bright);
+  box-shadow: 0 0 0 1px var(--ds-void);
+  flex: none;
+}
+
+.ds-village__dock-pip--warn {
+  background: var(--ds-gold);
+}
+
+.ds-village__dock-pip--info {
+  background: var(--ds-essence);
+}
+
+/* ================================================================ dungeon select (Gravedigger's Gate) */
+
+.ds-gate {
+  background: rgb(5 4 8 / 72%);
+  padding: 6px;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.ds-gate__bar {
+  height: 22px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  background: var(--ds-ink);
+  border: 1px solid var(--ds-void);
+  box-shadow: inset 0 0 0 1px var(--ds-gold-dim);
+}
+
+.ds-gate__title {
+  color: var(--ds-bone-bright);
+}
+
+.ds-gate__gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  color: var(--ds-gold);
+}
+
+.ds-gate__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 6px;
+}
+
+.ds-gate__cards {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ds-dungeon-card {
+  height: 100%;
+}
+
+.ds-dungeon-card > .ds-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px;
+}
+
+.ds-dungeon-card--locked {
+  background: var(--ds-coal);
+}
+
+.ds-dungeon-card__sub {
+  color: var(--ds-bone-dim);
+}
+
+.ds-dungeon-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 4px;
+  background: var(--ds-ink);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+}
+
+.ds-dungeon-card__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 9px;
+  white-space: nowrap;
+}
+
+.ds-dungeon-card__state--open {
+  color: var(--ds-ok);
+}
+
+.ds-dungeon-card__state--locked {
+  color: var(--ds-stone-400);
+}
+
+.ds-dungeon-card__depth {
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 9px;
+  color: var(--ds-gold);
+  white-space: nowrap;
+}
+
+.ds-dungeon-card__desc {
+  margin: 0;
+  color: var(--ds-bone);
+  line-height: 10px;
+}
+
+.ds-dungeon-card__section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ds-dungeon-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.ds-dungeon-card__tag {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  padding: 2px 3px;
+  background: var(--ds-coal);
+  color: var(--ds-parchment);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-600);
+}
+
+.ds-dungeon-card__tag--loot {
+  color: var(--ds-gold);
+  box-shadow: inset 0 0 0 1px var(--ds-gold-dim);
+}
+
+.ds-dungeon-card__foes {
+  color: var(--ds-bone-dim);
+  line-height: 10px;
+}
+
+.ds-dungeon-card__boss {
+  color: var(--ds-blood-bright);
+}
+
+.ds-dungeon-card__locknote {
+  color: var(--ds-stone-300);
+  padding: 3px 4px;
+  background: var(--ds-ink);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+  line-height: 10px;
+}
+
+.ds-dungeon-card__foot {
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.ds-dungeon-card__enter--warn {
+  color: var(--ds-gold);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold),
+    inset 0 -2px 0 0 var(--ds-blood-800);
+}
+
+/* Loadout check right sidebar */
+.ds-gate__loadout {
+  width: 200px;
+  flex: none;
+}
+
+.ds-gate__loadout > .ds-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px;
+  min-height: 0;
+}
+
+.ds-gate__status {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+}
+
+.ds-gate__status--ok {
+  color: var(--ds-ok);
+}
+
+.ds-gate__status--warn {
+  color: var(--ds-gold);
+}
+
+.ds-gate__status--danger {
+  color: var(--ds-blood-bright);
+}
+
+.ds-gate__snapshot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px 4px;
+  background: var(--ds-ink);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+}
+
+.ds-gate__snap-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+}
+
+.ds-gate__warnings {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-right: 1px;
+}
+
+.ds-gate__ready {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  background: var(--ds-ink);
+  box-shadow: inset 0 0 0 1px var(--ds-ok);
+  color: var(--ds-bone);
+}
+
+.ds-gate__warn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 4px;
+  background: var(--ds-ink);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-600);
+  color: var(--ds-bone);
+}
+
+.ds-gate__warn--severe {
+  background: var(--ds-blood-900);
+  box-shadow: inset 0 0 0 1px var(--ds-blood);
+  color: var(--ds-blood-bright);
+}
+
+.ds-gate__warn-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  line-height: 9px;
+}
+
+.ds-gate__prep {
+  border-top: 1px solid var(--ds-stone-600);
+  padding-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ds-gate__prep-btns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+
+/* Severe warning confirm modal */
+.ds-gate-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ds-gate-confirm__list {
+  margin: 0;
+  padding-left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ds-blood-bright);
+}
+
+.ds-gate-confirm__note {
+  margin: 0;
+  color: var(--ds-bone-dim);
+  line-height: 10px;
+}

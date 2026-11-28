@@ -149,6 +149,7 @@ export function emptyVillage(): VillageState {
     shops: {},
     unlockedDungeons: ['ossuary'],
     progress: {},
+    debt: 0,
   };
 }
 
