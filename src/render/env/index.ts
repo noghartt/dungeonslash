@@ -24,7 +24,9 @@
 //            propsForRoom(room, dungeon, art?) maps the sim's RoomState.detail (+ the prompt's `art` key) to props.
 // VILLAGE    renderVillage(t, { hover, camX }) 640×360; villageHit(x, y) -> BuildingId | null; villageLayout()
 //            renderInterior(buildingId, t) 320×180 shop vignettes
-// LEVEL MAP  drawn by the map scene (src/render/scenes/map, ui-run): one chart, top (entrance) to bottom (boss)
+// LEVEL MAP  layoutLevelMap(map, rect?) -> { nodes[id] = {x, y, r}, bounds } (hit-testing, pure);
+//            drawLevelMap(target640x360, map, { states, shows?, trail, hover, selected, light, bossLabel, t })
+//            left (entrance) to right (boss), whole level on screen; the map screen owns interaction and text
 // TITLE      renderTitle(t) / drawTitle(ctx, t); TITLE_LOGO_AREA keeps the logo's corner quiet
 
 export { createBackdrop, resolveSpec, backdropKey } from './backdrops';
@@ -74,6 +76,18 @@ export {
 export { drawVillage, gravenholdArt, renderVillage, villageHit, villageLayout, type GravenholdRect, type VillageBuilding, type VillageOptions } from './village';
 export { INTERIOR_H, INTERIOR_W, drawInterior, renderInterior } from './interiors';
 export { TITLE_LOGO_AREA, drawTitle, renderTitle } from './title';
+export {
+  MAP_RECT,
+  drawLevelMap,
+  layoutLevelMap,
+  levelMapHit,
+  levelMapView,
+  renderLevelMap,
+  sampleLevelMap,
+  type LevelMapView,
+  type MapRect,
+  type NodeVisual,
+} from './levelmap';
 
 import type { RoomState } from '../../sim/types';
 import type { PixelBuffer } from '../pixel/buffer';

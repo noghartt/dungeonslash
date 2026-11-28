@@ -16,7 +16,8 @@ import { drawText, textWidth } from '../pixel/font';
 import { PAL } from '../pixel/palette';
 import { bayer4 } from '../pixel/dither';
 import { EVENT_ART, drawRoomProps, propsForRoom, renderProp, type PropSpec } from './props';
-import type { RoomState } from '../../sim/types';
+import type { LevelMap, RoomState } from '../../sim/types';
+import { levelMapView, renderLevelMap, sampleLevelMap, type LevelMapView } from './levelmap';
 import { renderVillage, villageLayout } from './village';
 import { INTERIOR_H, INTERIOR_W, renderInterior } from './interiors';
 import { renderTitle } from './title';
@@ -162,7 +163,49 @@ function biomeRooms(dungeon: 'ossuary' | 'crimson_cathedral'): GalleryEntry[] {
   return out;
 }
 
+/** A sample run partway through a level: a path walked, the current room, the open moves. */
+function midRun(seed: number, dungeon: LevelMap['dungeon'], depth: number, steps: number, light: number): { map: LevelMap; view: LevelMapView } {
+  const map = sampleLevelMap(seed, 11, dungeon, depth);
+  const byId = new Map(map.nodes.map((n) => [n.id, n] as const));
+  let cur = map.nodes.find((n) => n.row === 0)!;
+  cur.visited = true;
+  const trail = [cur.id];
+  for (let i = 0; i < steps; i++) {
+    const nx = byId.get(cur.next[(i * 7 + seed) % cur.next.length]!)!;
+    nx.visited = true;
+    cur = nx;
+    trail.push(cur.id);
+  }
+  for (const n of map.nodes) n.revealed = n.row <= cur.row + 2 || n.visited;
+  const view = levelMapView(map, cur.id, cur.next, 0, trail);
+  return { map, view: { ...view, hover: cur.next[0] ?? null, light, bossLabel: dungeon === 'ossuary' ? 'THE RAT MOTHER' : 'THE RED BRIDE' } };
+}
+
+function mapEntry(id: string, label: string, make: () => { map: LevelMap; view: LevelMapView }): GalleryEntry {
+  let made: { map: LevelMap; view: LevelMapView } | undefined;
+  return {
+    id,
+    group: 'env',
+    w: ROOM_W,
+    h: ROOM_H,
+    scale: 2,
+    animated: true,
+    label,
+    draw(ctx, t) {
+      made ??= make();
+      putBuffer(ctx, renderLevelMap(made.map, { ...made.view, t }));
+    },
+  };
+}
+
 export const galleryEntries: GalleryEntry[] = [
+  mapEntry('map_start', 'level map at the entrance: row 0 open (gold), fog over the unseen columns, the boss at the right edge', () => {
+    const map = sampleLevelMap(7, 11, 'ossuary', 1);
+    const first = map.nodes.filter((n) => n.row === 0).map((n) => n.id);
+    return { map, view: { ...levelMapView(map, null, first), light: 100, bossLabel: 'THE BONE WARDEN' } };
+  }),
+  mapEntry('map_midrun', 'mid-run: the trail in blood ink, the current room pinned, open moves dashed gold (one hovered), light 60', () => midRun(7, 'ossuary', 2, 4, 60)),
+  mapEntry('map_cathedral_deep', 'cathedral, depth 3, near the boss, light 15 (the desk darkens)', () => midRun(12, 'crimson_cathedral', 3, 8, 15)),
   {
     id: 'title',
     group: 'env',
