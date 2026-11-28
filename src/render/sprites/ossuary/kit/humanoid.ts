@@ -145,7 +145,8 @@ export function finishAnims(st: HStyle, anims: Record<string, HAnim>, post?: (p:
 
 // ---- standard clips ---------------------------------------------------------------------------------------------
 
-const hitFlash = (t: number): number => (t < 70 ? 1 : t < 140 ? 0.5 : 0);
+/** Two frames of DITHERED bone-white (ART_DIRECTION §8): heavy, then light. */
+const hitFlash = (t: number): number => (t < 80 ? 0.8 : t < 165 ? 0.45 : 0);
 
 /** Breathing idle: 1 px root bob, counter-rotating head, restless arms. `extra` adds per-creature motion. */
 export function idleAnim(st: HStyle, extra?: (t: number, s: AnimContext) => Angles, amp = 1): HAnim {

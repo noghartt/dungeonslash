@@ -527,7 +527,7 @@ function unbindAnim(st: HStyle, duration = 1700): HAnim {
     {
       duration,
       marks: { impact: 0.56 },
-      flash: (t) => (t > duration * 0.56 && t < duration * 0.56 + 90 ? 1 : t > duration * 0.56 && t < duration * 0.56 + 170 ? 0.5 : 0),
+      flash: (t) => (t > duration * 0.56 && t < duration * 0.56 + 90 ? 0.8 : t > duration * 0.56 && t < duration * 0.56 + 170 ? 0.45 : 0),
       state: (t) => ({ torn: t > duration * 0.56 ? 1 : 0, flare: t > duration * 0.2 ? 1 : 0, grasp: t < duration * 0.56 ? 0.1 : 1, storm: t > duration * 0.56 && t < duration * 0.84 ? 0.5 : 0 }),
       layer: (t) => (t > duration * 0.2 && t < duration * 0.56 ? { angles: { torso: Math.floor(t / 70) % 2 ? 0.03 : -0.03 }, root: [Math.floor(t / 70) % 2, 0] } : {}),
     },
@@ -557,7 +557,7 @@ function collapse(st: HStyle): { death: HAnim; dead: HAnim } {
       { ...heap, at: 0.9, root: [-4, 62], ease: ease.out },
       heap,
     ],
-    { duration, marks: { kneel: 0.42, collapse: 0.84 }, free: true, flash: (t) => (t < 70 ? 1 : t < 140 ? 0.5 : 0), state: (t) => ({ flare: t < duration * 0.5 ? 0.6 : 0, grasp: 0.9, out: t > duration * 0.84 ? 1 : 0 }) },
+    { duration, marks: { kneel: 0.42, collapse: 0.84 }, free: true, flash: (t) => (t < 80 ? 0.8 : t < 165 ? 0.45 : 0), state: (t) => ({ flare: t < duration * 0.5 ? 0.6 : 0, grasp: 0.9, out: t > duration * 0.84 ? 1 : 0 }) },
   );
   const dead = clip(st, [{ ...heap, at: 0 }], { duration: 1000, loop: true, free: true, state: () => ({ grasp: 0.7 }) });
   return { death, dead };

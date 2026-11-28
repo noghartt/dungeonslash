@@ -81,7 +81,8 @@ export function applyLook(buf: PixelBuffer, m: CreatureModel, s: FrameState, loo
     });
   }
 
-  // ---- bloodied: spatter climbing the body as the fight goes on
+  // ---- bloodied: it runs down. Soaked from the hem and the hands upward, streaked under whatever is wounded;
+  // never an even spatter
   const soak = look.gore === 'off' ? 0 : look.gore === 'reduced' ? look.bloodied * 0.5 : look.bloodied;
   if (soak > 0.02) {
     const b = buf.bounds();
@@ -93,8 +94,13 @@ export function applyLook(buf: PixelBuffer, m: CreatureModel, s: FrameState, loo
           const c = data[i]!;
           if (keep(c)) continue;
           const sx = flip ? w - x : x;
-          const field = valueNoise2(sx / 3, y / 3, look.seed * 5 + 3);
-          if (field > 1 - soak * (0.25 + low * 0.3)) data[i] = tones[1 + (hash3(sx, y, 5) % 3)]!;
+          // the side that faces the enemy takes more of it
+          const front = flip ? 1 - (x - b.x) / b.w : (x - b.x) / b.w;
+          // tall narrow cells: runs, not blots
+          const run = valueNoise2(sx / 2.2, y / 9, look.seed * 5 + 3);
+          const pool = valueNoise2(sx / 5, y / 4, look.seed * 5 + 4);
+          const wet = soak * (0.12 + low * low * 0.75 + front * 0.18);
+          if (run > 1 - wet * 0.9 || (low > 0.72 && pool > 1 - soak * 0.55)) data[i] = tones[1 + (hash3(sx, y >> 2, 5) % 3)]!;
         }
       }
     }
@@ -107,16 +113,26 @@ export function applyLook(buf: PixelBuffer, m: CreatureModel, s: FrameState, loo
     return u >>> 24 === 0 || u === INK;
   };
 
-  // ---- blight: rot blooming in patches
+  // ---- blight: rot creeping in from the extremities: thick at the edges of the body and low down, with
+  // threads of it running inward
   if (has('blight')) {
     const SK = PAL.sick;
+    const src = data.slice();
+    const solid = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && src[y * w + x]! >>> 24 !== 0 && src[y * w + x]! !== INK;
+    const b = buf.bounds();
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = y * w + x;
-        const c = data[i]!;
+        const c = src[i]!;
         if (keep(c)) continue;
         const sx = flip ? w - x : x;
-        if (valueNoise2(sx / 3.5, y / 3.5, look.seed + 31) > 0.66) data[i] = SK[3 + (hash3(sx, y, 9) % 3)]!;
+        // how deep inside the silhouette this pixel is (0..4)
+        let depth = 4;
+        for (let d = 1; d <= 3 && depth === 4; d++) if (!solid(x - d, y) || !solid(x + d, y) || !solid(x, y - d) || !solid(x, y + d)) depth = d;
+        const low = b ? (y - b.y) / b.h : 0.5;
+        const field = valueNoise2(sx / 3, y / 3, look.seed + 31);
+        const vein = valueNoise2(sx / 1.6, y / 7, look.seed + 33);
+        if (field > 0.86 - (4 - depth) * 0.1 - low * 0.14 || (vein > 0.8 && depth < 4)) data[i] = SK[(depth <= 1 ? 5 : 3) + (hash3(sx, y, 9) % 2)]!;
       }
     }
   }

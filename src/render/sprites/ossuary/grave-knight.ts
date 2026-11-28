@@ -10,7 +10,7 @@ import { LIGHT } from '../../pixel/light';
 import type { Material } from '../../pixel/materials';
 import { tone } from '../../pixel/materials';
 import { INK } from '../../pixel/palette';
-import { hash3 } from '../../pixel/prng';
+import { hash3, valueNoise2 } from '../../pixel/prng';
 import { ease, osc, stepTime, type Part, type RigContext, type RigDef } from '../../pixel/rig';
 import { parseSprite } from '../../pixel/sprite';
 import { humanoidSkeleton, type HumanoidProportions } from '../../pixel/styleframe/humanoid';
@@ -30,7 +30,7 @@ const PROPORTIONS: HumanoidProportions = {
   shin: 25,
   shoulderDrop: 3,
   weaponAngle: FWD - 0.3,
-  weaponLen: 52,
+  weaponLen: 62,
 };
 
 const SKEL = humanoidSkeleton(PROPORTIONS);
@@ -44,8 +44,10 @@ function plate(g: PixelBuffer, b: Parameters<typeof limb>[1], r0: number, r1: nu
   const [x1, y1] = along(b, to);
   const m = shift ? { ...PLATE, base: PLATE.base + shift } : PLATE;
   g.capsule(x0, y0, x1, y1, r0, r1, (s, t, x, y) => {
-    const n = hash3(x, y, 91 + seed) % 16;
-    if (n === 0 || (n < 4 && (t > 0.82 || t < 0.12))) return s > 0.2 ? R[4]! : R[2]!;
+    // rust blooms in patches (heavier toward the joints, where the wet sat), pitted with darker spots
+    const bloom = valueNoise2(x / 4.5, y / 4.5, 91 + seed) + (t > 0.78 || t < 0.16 ? 0.16 : 0);
+    if (bloom > 0.66) return hash3(x, y, 93 + seed) % 5 === 0 ? R[1]! : s > 0.3 ? R[5]! : s > -0.3 ? R[4]! : R[2]!;
+    if (bloom > 0.6) return s > 0 ? R[3]! : R[2]!;
     return tone(m, s, x, y);
   }, light);
 }
@@ -85,8 +87,9 @@ function cuirass(g: PixelBuffer, ctx: RigContext): void {
   const body = [P(-11, -5), P(10, -4), P(13, -12), P(14, -20), P(9, -28), P(-2, -30), P(-11, -27), P(-13, -16)];
   g.fillPolygon(body, (x, y) => {
     const [lx, ly] = local(b, x, y);
-    const n = hash3(x, y, 17) % 14;
-    if (n === 0 || (n < 3 && ly > -10)) return lx > 2 ? R[4]! : R[2]!;
+    const bloom = valueNoise2(lx / 5, ly / 5, 17) + (ly > -12 ? 0.12 : 0) + (lx < -6 ? 0.08 : 0);
+    if (bloom > 0.68) return hash3(x, y, 19) % 5 === 0 ? R[1]! : lx > 2 ? R[5]! : R[3]!;
+    if (bloom > 0.62) return lx > 2 ? R[3]! : R[2]!;
     if (Math.abs(lx - 7) < 0.8) return ST[7]!;
     return tone(PLATE, (lx > 7 ? -0.2 : 0.35) + (ly < -20 ? 0.3 : 0) - (lx < -6 ? 0.7 : 0), x, y);
   });
@@ -209,22 +212,23 @@ function greatsword(g: PixelBuffer, ctx: RigContext): void {
   const [px, py] = rd(along(b, -8));
   g.fillRect(px - 1, py - 1, 3, 3, ST[4]!);
   g.plot(px - 1, py - 1, ST[6]!);
-  g.line(...rd(along(b, 5, 6)), ...rd(along(b, 5, -6)), ST[4]!);
-  g.line(...rd(along(b, 6, 6)), ...rd(along(b, 6, -6)), ST[2]!);
-  g.plot(...rd(along(b, 5, 6)), ST[6]!);
+  g.line(...rd(along(b, 5, 8)), ...rd(along(b, 5, -8)), ST[4]!);
+  g.line(...rd(along(b, 6, 8)), ...rd(along(b, 6, -8)), ST[2]!);
+  g.plot(...rd(along(b, 5, 8)), ST[6]!);
+  g.plot(...rd(along(b, 5, -8)), R[4]!);
   drawBlade(g, b, {
     from: 7,
     to: b.len,
-    width: (t) => (t > 0.86 ? (3 * (1 - t)) / 0.14 + 0.3 : 3 - t * 0.6),
+    width: (t) => (t > 0.88 ? (4 * (1 - t)) / 0.12 + 0.3 : 4.2 - t * 0.9),
     edgeSide: 1,
-    rust: 0.22,
+    rust: 0.3,
     blood: 0.3,
     seed: 5,
   });
   // the fuller
   g.line(...rd(along(b, 9, 0)), ...rd(along(b, b.len * 0.7, 0)), ST[2]!);
-  for (const d of [17, 29, 38]) {
-    const [nx, ny] = along(b, d, 3);
+  for (const d of [19, 33, 46]) {
+    const [nx, ny] = along(b, d, 4);
     g.set(Math.round(nx), Math.round(ny), 0);
   }
 }
@@ -328,7 +332,7 @@ function cleaveAnim(st: HStyle, duration = 1160): HAnim {
       { at: 0.76, ease: ease.linear, trunk: { torso: 0.4, pelvis: 0.1 }, limbs: { armF: 0.75, foreF: 0.62, weaponF: 0.5, armB: -0.4, foreB: 0.6, thighF: 0.78, shinF: -0.05, thighB: -0.55, shinB: -0.35 }, root: [11, 0] },
       { at: 1, ease: ease.inOut },
     ],
-    { duration, marks: { impact: 0.5 }, smear: { bone: 'weaponF', from: 49, to: 53, start: 0.5, end: 0.6 }, swapArm: true },
+    { duration, marks: { impact: 0.5 }, smear: { bone: 'weaponF', from: 59, to: 63, start: 0.5, end: 0.6 }, swapArm: true },
   );
 }
 

@@ -213,15 +213,40 @@ describe('ossuary actors: timing and events', () => {
     }
   });
 
-  it('shows the strike pose inside the impact callback (not the wind-up)', () => {
+  it('shows the strike pose inside the impact callback (not the wind-up, not the end of the step)', () => {
     const a = createEnemyActor('skeleton_soldier') as OssuaryActor;
-    const windup = at('skeleton_soldier', 'swing_light', a.timing('swing_light').impact! * a.timing('swing_light').duration - 90).attach('weaponTip')!;
+    const tm = a.timing('swing_light');
+    const impactMs = tm.impact! * tm.duration;
+    const windup = at('skeleton_soldier', 'swing_light', impactMs - 90).attach('weaponTip')!;
+    // reference: walked there in small steps and stopped on the impact frame
+    const ref = createEnemyActor('skeleton_soldier') as OssuaryActor;
+    ref.play('swing_light');
+    for (let t = 0; t < impactMs - 0.01; t += impactMs / 40) ref.update(impactMs / 40);
+    const strike = ref.attach('weaponTip')!;
+    const strikeFrame = ref.frame().buf;
     let tip: readonly [number, number] | undefined;
-    a.play('swing_light', { onEvent: (e) => e.type === 'impact' && (tip = a.attach('weaponTip')) });
+    let frame: PixelBuffer | undefined;
+    a.play('swing_light', { onEvent: (e) => e.type === 'impact' && ((tip = a.attach('weaponTip')), (frame = a.frame().buf)) });
+    // one coarse step far past the end of the clip
     a.update(5000);
+    expect(tip).toEqual(strike);
+    expect(same(frame!, strikeFrame)).toBe(true);
     // facing left: the strike reaches further toward the hero (smaller x) and lower than the raised blade
     expect(tip![0]).toBeLessThan(windup[0] - 15);
     expect(tip![1]).toBeGreaterThan(windup[1] + 15);
+  });
+
+  it('renders the same frames however finely time is stepped', () => {
+    for (const id of ['ghoul', 'mimic', 'choir_of_teeth'] as const) {
+      const coarse = createEnemyActor(id, { seed: 3 }) as OssuaryActor;
+      const fine = createEnemyActor(id, { seed: 3 }) as OssuaryActor;
+      coarse.play('bite');
+      fine.play('bite');
+      coarse.update(300);
+      for (let i = 0; i < 20; i++) fine.update(15);
+      expect(same(coarse.frame().buf, fine.frame().buf), id).toBe(true);
+      expect(coarse.attach('mouth')).toEqual(fine.attach('mouth'));
+    }
   });
 
   it('lets a listener chain the next animation, respects speed, loops on request', () => {
