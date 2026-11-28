@@ -114,7 +114,7 @@ function fog(g: PixelBuffer, chart: Chart): void {
       const n = fbm2(x / 34, y / 13, 17);
       const d = edge * (0.55 + n * 0.5);
       const th = bayer4(x, y);
-      if (d > th + 0.35) g.set(x, y, B[2]!);
+      if (d > th + 0.5) g.set(x, y, B[2]!);
       else if (d > th) g.set(x, y, B[3]!);
     }
   }
