@@ -239,7 +239,7 @@ export function ScrollSlots({ class: cls }: { class?: string }) {
             }}
             onPointerLeave={(e) => hideTooltip(e.currentTarget)}
           >
-            {it ? <ItemTile item={it} slot w={26} h={26} /> : <Blit source={silhouette('scroll')} />}
+            {it ? <ItemTile item={it} slot w={26} h={26} /> : <Blit source={silhouette('scroll')} class="inv-slot__sil" />}
           </div>
         );
       })}

@@ -1015,9 +1015,20 @@
   box-shadow: none;
   image-rendering: pixelated;
 }
-:root[data-skin] .inv-slot::before,
 :root[data-skin] .inv-slot::after {
   display: none;
+}
+/* the plate's border-image fills its middle, so the ghost silhouette is a layer above it */
+:root[data-skin] .inv-slot::before {
+  display: none;
+}
+:root[data-skin] .inv-slot--empty::before {
+  display: block;
+  inset: 0;
+  width: auto;
+  height: auto;
+  background: var(--ds-skin-ghost, none) center / auto no-repeat;
+  image-rendering: pixelated;
 }
 :root[data-skin] .inv-slot--can,
 :root[data-skin] .inv-slot--over-ok {
@@ -1033,8 +1044,50 @@
 :root[data-skin] .inv-slot--empty .inv-slot__sil {
   visibility: hidden;
 }
-:root[data-skin] .inv-slot--scroll.inv-slot--empty {
-  background: var(--ds-skin-ghost-scroll, none) center / auto no-repeat, var(--ds-ink);
+:root[data-skin] .inv-slot--head {
+  --ds-skin-ghost: var(--ds-skin-ghost-head, none);
+}
+:root[data-skin] .inv-slot--chest {
+  --ds-skin-ghost: var(--ds-skin-ghost-chest, none);
+}
+:root[data-skin] .inv-slot--hands {
+  --ds-skin-ghost: var(--ds-skin-ghost-hands, none);
+}
+:root[data-skin] .inv-slot--legs {
+  --ds-skin-ghost: var(--ds-skin-ghost-legs, none);
+}
+:root[data-skin] .inv-slot--feet {
+  --ds-skin-ghost: var(--ds-skin-ghost-feet, none);
+}
+:root[data-skin] .inv-slot--neck {
+  --ds-skin-ghost: var(--ds-skin-ghost-neck, none);
+}
+:root[data-skin] .inv-slot--medallion {
+  --ds-skin-ghost: var(--ds-skin-ghost-medallion, none);
+}
+:root[data-skin] .inv-slot--ring1 {
+  --ds-skin-ghost: var(--ds-skin-ghost-ring1, none);
+}
+:root[data-skin] .inv-slot--ring2 {
+  --ds-skin-ghost: var(--ds-skin-ghost-ring2, none);
+}
+:root[data-skin] .inv-slot--mainHand {
+  --ds-skin-ghost: var(--ds-skin-ghost-mainHand, none);
+}
+:root[data-skin] .inv-slot--offHand {
+  --ds-skin-ghost: var(--ds-skin-ghost-offHand, none);
+}
+:root[data-skin] .inv-slot--belt {
+  --ds-skin-ghost: var(--ds-skin-ghost-belt, none);
+}
+:root[data-skin] .inv-slot--backpack {
+  --ds-skin-ghost: var(--ds-skin-ghost-backpack, none);
+}
+:root[data-skin] .inv-slot--pouch {
+  --ds-skin-ghost: var(--ds-skin-ghost-pouch, none);
+}
+:root[data-skin] .inv-slot--scroll {
+  --ds-skin-ghost: var(--ds-skin-ghost-scroll, none);
 }
 :root[data-skin] .inv-socket {
   box-shadow: none;
@@ -1046,48 +1099,6 @@
   border: 0 solid transparent;
   border-image: var(--ds-skin-well, none);
   box-shadow: none;
-}
-:root[data-skin] .inv-slot--head.inv-slot--empty {
-  background: var(--ds-skin-ghost-head, none) center / auto no-repeat, var(--ds-ink);
-}
-:root[data-skin] .inv-slot--chest.inv-slot--empty {
-  background: var(--ds-skin-ghost-chest, none) center / auto no-repeat, var(--ds-ink);
-}
-:root[data-skin] .inv-slot--hands.inv-slot--empty {
-  background: var(--ds-skin-ghost-hands, none) center / auto no-repeat, var(--ds-ink);
-}
-:root[data-skin] .inv-slot--legs.inv-slot--empty {
-  background: var(--ds-skin-ghost-legs, none) center / auto no-repeat, var(--ds-ink);
-}
-:root[data-skin] .inv-slot--feet.inv-slot--empty {
-  background: var(--ds-skin-ghost-feet, none) center / auto no-repeat, var(--ds-ink);
-}
-:root[data-skin] .inv-slot--neck.inv-slot--empty {
-  background: var(--ds-skin-ghost-neck, none) center / auto no-repeat, var(--ds-ink);
-}
-:root[data-skin] .inv-slot--medallion.inv-slot--empty {
-  background: var(--ds-skin-ghost-medallion, none) center / auto no-repeat, var(--ds-ink);
-}
-:root[data-skin] .inv-slot--ring1.inv-slot--empty {
-  background: var(--ds-skin-ghost-ring1, none) center / auto no-repeat, var(--ds-ink);
-}
-:root[data-skin] .inv-slot--ring2.inv-slot--empty {
-  background: var(--ds-skin-ghost-ring2, none) center / auto no-repeat, var(--ds-ink);
-}
-:root[data-skin] .inv-slot--mainHand.inv-slot--empty {
-  background: var(--ds-skin-ghost-mainHand, none) center / auto no-repeat, var(--ds-ink);
-}
-:root[data-skin] .inv-slot--offHand.inv-slot--empty {
-  background: var(--ds-skin-ghost-offHand, none) center / auto no-repeat, var(--ds-ink);
-}
-:root[data-skin] .inv-slot--belt.inv-slot--empty {
-  background: var(--ds-skin-ghost-belt, none) center / auto no-repeat, var(--ds-ink);
-}
-:root[data-skin] .inv-slot--backpack.inv-slot--empty {
-  background: var(--ds-skin-ghost-backpack, none) center / auto no-repeat, var(--ds-ink);
-}
-:root[data-skin] .inv-slot--pouch.inv-slot--empty {
-  background: var(--ds-skin-ghost-pouch, none) center / auto no-repeat, var(--ds-ink);
 }
 
 .inv-socket--ready {
