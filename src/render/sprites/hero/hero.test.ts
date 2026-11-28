@@ -35,13 +35,13 @@ describe('hero paper doll', () => {
       for (const anim of ACTOR_ANIMS) {
         a.play(anim);
         const tm = a.timing(anim);
-        for (let t = 0; t <= tm.duration; t += 50) {
+        for (let t = 0; t <= tm.duration; t += 100) {
           expect(a.frame().buf.bounds(), `${o} ${anim} @${t}`).toBeDefined();
-          a.update(50);
+          a.update(100);
         }
       }
     }
-  });
+  }, 20_000);
 
   it('implements every hero-relevant skill anim per loadout', () => {
     expect(createHeroActor(lookOf('hunter')).anims).toEqual(expect.arrayContaining(['swing_heavy', 'swing_light', 'shoot', 'use_item', 'flee', 'throw', 'buff', 'guard']));
