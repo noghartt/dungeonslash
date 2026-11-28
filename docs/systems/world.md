@@ -67,6 +67,12 @@ infection, sepsis, timed wounds) → persistent statuses tick (bleed, blight) �
 darkness stress. Damage over time never rolls the deathblow (it wears the hero down to Death's Door); starvation hits
 and heart attacks can kill (cause `starvation`, `heartAttack`).
 
+**Loadout warnings** (`loadoutWarnings`, the Gate): severe only for what is likely to kill — no weapon, no rations,
+no belt, a badly hurt or afflicted hero, stress ≥ 90, mangled limbs or sepsis. The light meter is the expedition's own
+torch (starts lit at 100, refuelled by `torch_bundle`; a held torch / lantern only adds `lightBonus`), so missing torch
+bundles is a plain warning (`no_light` without bundles and without a light source, `no_torches` with one). No origin's
+starter kit triggers a severe warning (tested).
+
 **Hunger**: a meal is due every `nextMealAt` ∈ 5–7 rooms (rolled again after each meal). A ration is eaten
 automatically; without one the hero is **starving**: each room 5% max HP to the torso (`STARVATION_HP_PCT`) and
 +8 stress (`STARVATION_STRESS`) until fed (`ration` used or a rest).

@@ -426,3 +426,19 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     expectValid(state);
   });
 });
+
+describe.skipIf(!ready)('loadout warnings', () => {
+  it('no starter kit gets a severe warning on its first expedition', () => {
+    for (const origin of ['templar', 'hunter', 'occultist', 'gravedigger'] as const) {
+      const severe = loadoutWarnings(newGame({ seed: 3, origin })).filter((w) => w.severe);
+      expect(severe, origin).toEqual([]);
+    }
+  });
+
+  it('flags the dangerous loadouts', () => {
+    const state = newGame({ seed: 3, origin: 'templar' });
+    state.hero!.inventory.equipment.mainHand = null;
+    const ids = loadoutWarnings(state).map((w) => `${w.id}${w.severe ? '!' : ''}`);
+    expect(ids).toContain('no_weapon!');
+  });
+});

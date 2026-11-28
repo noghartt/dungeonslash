@@ -35,7 +35,9 @@ export function loadoutWarnings(state: GameState): LoadoutWarning[] {
   if (!eq.mainHand) out.push({ id: 'no_weapon', text: 'You carry no weapon. Fists are a poor argument with the dead.', severe: true });
   if (rations === 0) out.push({ id: 'no_rations', text: 'No rations: you will starve, and you cannot rest.', severe: true });
   else if (rations < 2) out.push({ id: 'few_rations', text: 'Only one ration. Hunger comes every 5–7 rooms.', severe: false });
-  if (torches === 0 && (stats.stats.lightBonus ?? 0) <= 0) out.push({ id: 'no_light', text: 'No torch bundles and no light source: the dark will close in fast.', severe: true });
+  // The light meter is the expedition's own torch: it starts lit (100) and burns down; torch bundles refuel it and a
+  // held torch / lantern only adds to it. So a missing supply is worth a warning, never a severe one.
+  if (torches === 0 && (stats.stats.lightBonus ?? 0) <= 0) out.push({ id: 'no_light', text: 'No torch bundles and no lantern: once your torch burns down the dark will close in.', severe: false });
   else if (torches === 0) out.push({ id: 'no_torches', text: 'No torch bundles to refuel your light.', severe: false });
   const belt = heroGrids(hero).belt;
   if (!belt) out.push({ id: 'no_belt', text: 'No belt: nothing is usable in combat.', severe: true });
