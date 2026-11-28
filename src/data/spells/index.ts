@@ -144,9 +144,9 @@ export const SPELL_DEFS: readonly SpellDef[] = [
   {
     id: 'rite_of_mending',
     name: 'Rite of Mending',
-    description: 'A free hand laid on the wound, a prayer said fast. Heals and closes bleeds.',
+    description: 'A hand laid on the wound, a prayer said fast. Heals and closes bleeds.',
     tags: ['holy'],
-    requirements: { freeHand: true },
+    requirements: {},
     target: SELF,
     effects: [
       { kind: 'heal', amount: { min: 16, max: 22, attr: { WIL: 0.4 } } },
@@ -154,7 +154,7 @@ export const SPELL_DEFS: readonly SpellDef[] = [
     ],
     scrollCharges: 3,
     tomeCost: { essence: 8, cooldown: 4 },
-    tomeRequirements: { attributes: { WIL: 14 } },
+    tomeRequirements: { attributes: { WIL: 14 }, catalyst: true },
     anim: 'buff',
     sfx: 'heal',
     log: ['You press a hand to the wound and the flesh crawls shut.', 'The rite is said; torn meat knits under your palm.'],

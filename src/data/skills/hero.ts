@@ -377,7 +377,7 @@ export const WEAPON_SKILL_DEFS: readonly SkillDef[] = [
   {
     id: 'shoot',
     name: 'Shoot',
-    description: 'One bullet at any rank. Breaks stances and may stagger the target out of its turn.',
+    description: 'One bullet at any rank. Breaks stances and often staggers the target, pushing its next turn back.',
     source: 'weapon',
     weaponTypes: ['firearm'],
     target: single(ANY_RANK),
@@ -387,7 +387,7 @@ export const WEAPON_SKILL_DEFS: readonly SkillDef[] = [
     effects: [
       { kind: 'damage', damageType: 'weapon', amount: wpn(1), armorPierce: 0.3 },
       { kind: 'cleanse', statuses: ['guard', 'riposte'] },
-      { kind: 'status', status: 'stun', duration: 1, chance: 0.2 },
+      { kind: 'gauge', amount: -350, chance: 0.6 },
     ],
     anim: 'shoot',
     sfx: 'gunshot',

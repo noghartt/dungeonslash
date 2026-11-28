@@ -1,24 +1,26 @@
 /**
  * sim/combat — the autobattle engine: ATB, tactics AI, skills, spells, statuses, events (GDD §5–6, ADR 0004).
- * Owner: sim-combat (Phase 2).
+ * Owner: sim-combat. Rules, formulas and the balance table: docs/systems/combat.md.
  *
- * STUB: signatures are the contract; bodies arrive in Phase 2.
- * Content: src/data/skills (getSkill, getStatusDef), src/data/spells (getSpell), src/data/enemies (getEnemy,
- * getEncounter).
+ * Content: src/data/skills (getSkill, getStatusDef, DEFAULT_TACTICS), src/data/spells (getSpell),
+ * src/data/enemies (getEnemy, getEncounter, encountersFor).
  *
- * Protocol (ADR 0004): `createCombat` → repeat `next` (one action per call, returns its `CombatEvent`s; the first
- * call also returns `combatStart`) until `isOver` → the last call returned `combatEnd` with the `CombatResult`.
- * `command` queues player interventions. `next` keeps the passed `Hero` in sync with the hero combatant (body,
- * mind, essence, persistent statuses) and consumes belt items / scroll charges / ammo from `hero.inventory`.
- * Same state + same commands ⇒ same events.
+ * Protocol (ADR 0004): `createCombat` → repeat `next` (one combatant's turn per call: its status ticks, then its
+ * action or the loss of it; the first call also returns `combatStart`) until `isOver` → the last call returned
+ * `combatEnd` with the `CombatResult`. `command` queues player interventions. `next` keeps the passed `Hero` in
+ * sync with the hero combatant (body, mind, essence, persistent statuses) and consumes belt items / scroll
+ * charges / ammo from `hero.inventory`. Same state + same commands ⇒ same events.
  *
  * RANDOMNESS (contract-2): every roll of a fight draws from `CombatState.rng`, which `createCombat` seeds from
  * `CombatContext.seed`. The `ctx: GenContext` parameters exist to mint instance ids: only `ctx.ids` is used;
  * `ctx.rng` is never read or advanced by `createCombat`, `next` or `createEngine`. When the engine calls into
- * sim/body or sim/items it passes `{ rng: state.rng, ids: ctx.ids }`.
+ * sim/body or sim/items it passes `{ rng: state.rng, ids: ctx.ids }`. Log prose is picked by a hash of the seed
+ * and the position in the fight, not by the rng.
  */
-import { notImplemented } from '../../core/errors';
+import { BODY_PARTS, CREATURES, CREATURE_TAGS, ENEMY_TIERS, RANKS, SPELLS, STATUSES, isItemBaseId } from '../../data/ids';
 import type { SkillId, SpellForm, SpellId } from '../../data/ids';
+import { findSkill } from '../../data/skills';
+import { getSpell } from '../../data/spells';
 import type {
   CombatCommand,
   CombatContext,
@@ -31,43 +33,94 @@ import type {
   FightResult,
   GenContext,
   Hero,
-  InstanceId,
   RequirementCheck,
   Result,
   TacticAction,
+  TacticCondition,
   TacticProblem,
   TacticRule,
 } from '../types';
+import { buildCombat } from './create';
+import { heroOf, living } from './fight';
+import { beltPlacements, heroCanRun, heroIsBlind, heroStats, itemBase } from './peers';
+import { casterView, decide, fleeChance as fleeChanceNow, planToAction, requirementCheck, skillSources } from './tactics';
+import type { SkillSource } from './tactics';
+import { step, turnOrder } from './turn';
+import { DEFAULT_MAX_TURNS } from './tuning';
 
-const todo = (fn: string): never => notImplemented(`sim/combat.${fn}`);
+export type { SkillSource } from './tactics';
+
+/** Commands waiting for the hero's turn are capped: the HUD queues one or two, never a script. */
+const MAX_QUEUE = 8;
 
 /** Set up a fight: hero combatant from `computeStats`, enemies from their defs scaled by level, ambush, gauges. */
 export function createCombat(hero: Hero, encounter: EncounterInstance, context: CombatContext, ctx: GenContext): CombatState {
-  return todo('createCombat');
+  return buildCombat(hero, encounter, context, ctx);
 }
 
 /** Resolve exactly one action (or one tick of statuses) and return its events in order. Empty when over. */
 export function next(state: CombatState, hero: Hero, ctx: GenContext): CombatEvent[] {
-  return todo('next');
+  return step(state, hero, ctx.ids);
+}
+
+function cloneTactics(tactics: readonly TacticRule[]): TacticRule[] {
+  return tactics.map((r) => ({ id: r.id, enabled: r.enabled, when: r.when.map((w) => ({ ...w })), do: { ...r.do } }));
 }
 
 /** Queue a player command; returns `commandQueued` or `commandRejected` (and applies `setTactics` / `cancel` now). */
 export function command(state: CombatState, hero: Hero, cmd: CombatCommand): CombatEvent[] {
-  return todo('command');
+  const reject = (reason: Extract<CombatEvent, { type: 'commandRejected' }>['reason']): CombatEvent[] => [{ type: 'commandRejected', command: cmd, reason }];
+  if (state.outcome) return reject('invalid');
+  switch (cmd.kind) {
+    case 'cancel':
+      state.queue = [];
+      return [{ type: 'commandQueued', command: cmd }];
+    case 'setTactics': {
+      if (validateTactics(hero, cmd.tactics).some((p) => p.severity === 'error')) return reject('invalid');
+      state.tactics = cloneTactics(cmd.tactics);
+      hero.tactics = cloneTactics(cmd.tactics);
+      return [{ type: 'commandQueued', command: cmd }];
+    }
+    case 'flee':
+      if (!state.context.canFlee || !heroCanRun(hero)) return reject('cannot_flee');
+      break;
+    case 'useBeltItem': {
+      const placement = beltPlacements(hero).find((p) => p.x === cmd.slot);
+      if (!placement) return reject('not_found');
+      if (!itemBase(placement.item).consumable?.usableIn.includes('combat')) return reject('unavailable');
+      break;
+    }
+    case 'castScroll': {
+      const item = hero.inventory.scrolls[cmd.slot];
+      if (!item) return reject('not_found');
+      break;
+    }
+    default:
+      return reject('invalid');
+  }
+  if (state.queue.length >= MAX_QUEUE) return reject('unavailable');
+  state.queue.push(structuredClone(cmd));
+  return [{ type: 'commandQueued', command: cmd }];
 }
 
 export function isOver(state: CombatState): boolean {
-  return todo('isOver');
+  return state.outcome !== null;
 }
 
 /** Object form over the same functions (`engine.next()`, `engine.command(cmd)`). */
 export function createEngine(state: CombatState, hero: Hero, ctx: GenContext): CombatEngine {
-  return todo('createEngine');
+  return {
+    state,
+    next: () => next(state, hero, ctx),
+    command: (cmd) => command(state, hero, cmd),
+    isOver: () => isOver(state),
+  };
 }
 
 /**
  * Headless fight to the end on a COPY of the hero (tests, balance tools). `maxTurns` guards against stalemates
- * (default 500 → outcome 'defeat').
+ * (default 500 → outcome 'defeat'). Defaults of the context: light 100, ossuary, depth = the highest enemy
+ * level, a `combat` room, no ambush, fleeing allowed. `commands[i]` is queued once `atTurn` turns are resolved.
  */
 export function simulateFight(
   hero: Hero,
@@ -75,45 +128,134 @@ export function simulateFight(
   seed: number,
   opts?: { context?: Partial<CombatContext>; commands?: { atTurn: number; command: CombatCommand }[]; keepEvents?: boolean; maxTurns?: number },
 ): FightResult {
-  return todo('simulateFight');
+  const copy = structuredClone(hero);
+  let depth = 1;
+  for (const e of encounter.enemies) depth = Math.max(depth, e.level);
+  const context: CombatContext = { seed, light: 100, dungeon: 'ossuary', depth, roomType: 'combat', ambush: 'none', canFlee: true, ...(opts?.context ?? {}) };
+  // Ids of a simulated fight start far above anything a save has minted, so wounds and loot cannot collide.
+  const ctx: GenContext = { rng: { a: 0, b: 0, c: 0, d: 0 }, ids: { next: 1_000_000_000 } };
+  const state = createCombat(copy, encounter, context, ctx);
+  const events: CombatEvent[] = [];
+  const keep = !!opts?.keepEvents;
+  const maxTurns = opts?.maxTurns ?? DEFAULT_MAX_TURNS;
+  const commands = (opts?.commands ?? []).slice().sort((a, b) => a.atTurn - b.atTurn);
+  let ci = 0;
+  while (!state.outcome && state.turn < maxTurns) {
+    while (ci < commands.length && (commands[ci] as (typeof commands)[number]).atTurn <= state.turn) {
+      const out = command(state, copy, (commands[ci] as (typeof commands)[number]).command);
+      if (keep) for (const e of out) events.push(e);
+      ci += 1;
+    }
+    const out = next(state, copy, ctx);
+    if (keep) for (const e of out) events.push(e);
+  }
+  if (!state.outcome || !state.result) {
+    // Stalemate: counted as a defeat, with what the fight had come to.
+    state.outcome = 'defeat';
+    const before = new Set(state.tally?.woundIdsAtStart ?? []);
+    state.result = {
+      outcome: 'defeat',
+      turns: state.turn,
+      xp: 0,
+      loot: [],
+      kills: [],
+      woundsTaken: copy.body.wounds.filter((w) => !before.has(w.id)).map((w) => ({ ...w })),
+      stressGained: copy.mind.stress - (state.tally?.stressAtStart ?? copy.mind.stress),
+    };
+    if (keep) events.push({ type: 'combatEnd', outcome: 'defeat', result: structuredClone(state.result) });
+  }
+  const result: FightResult = { outcome: state.outcome, turns: state.turn, hero: copy, result: state.result };
+  if (keep) result.events = events;
+  return result;
 }
 
 /** The next `count` actors in ATB order, for the turn-order strip. */
 export function previewTurnOrder(state: CombatState, count: number): CombatantId[] {
-  return todo('previewTurnOrder');
+  return turnOrder(state, Math.max(0, Math.floor(count)));
 }
 
 export function heroCombatant(state: CombatState): Combatant {
-  return todo('heroCombatant');
+  return heroOf(state);
 }
 
 /** Living enemies, front rank first. */
 export function livingEnemies(state: CombatState): Combatant[] {
-  return todo('livingEnemies');
-}
-
-export interface SkillSource {
-  skillId: SkillId;
-  from: 'mainHand' | 'offHand' | 'rune' | 'tree' | 'basic';
-  /** The granting item, when there is one. */
-  itemId?: InstanceId;
-  /** False when the hand that holds the weapon is unusable, ammo is missing, etc. */
-  usable: boolean;
+  return living(state, 'enemy');
 }
 
 /** Skills the hero's current loadout grants (weapons by type, runes, tree, basics) — also for the tactics editor. */
 export function availableSkills(hero: Hero): SkillSource[] {
-  return todo('availableSkills');
+  return skillSources(hero, heroStats(hero, 100, undefined).bonusSkills);
 }
 
 /** Can the hero cast this spell from a scroll / tome right now (GDD §6 requirements)? `state` omitted = outside combat. */
 export function checkSpellRequirements(hero: Hero, spellId: SpellId, form: SpellForm, state?: CombatState): RequirementCheck {
-  return todo('checkSpellRequirements');
+  const spell = getSpell(spellId);
+  if (state) return requirementCheck(hero, spell, form, casterView(state, hero));
+  const cs = heroStats(hero, 100, undefined);
+  return requirementCheck(hero, spell, form, {
+    attributes: cs.attributes,
+    rules: cs.rules,
+    blind: heroIsBlind(hero) && !cs.rules.includes('eldritch_sight'),
+    stress: hero.mind.stress,
+    torsoHp: hero.body.parts.torso.hp,
+    corpse: false,
+  });
 }
 
 /** Which tactic rule would fire now and what it would do (index −1 = fallback). For the tactics editor preview. */
 export function evaluateTactics(state: CombatState, hero: Hero, tactics: readonly TacticRule[]): { index: number; action: TacticAction } {
-  return todo('evaluateTactics');
+  const d = decide(state, hero, tactics);
+  return { index: d.index, action: d.rule && d.plan ? d.rule.do : planToAction(d.plan) };
+}
+
+// --- tactics outside a fight (contract-2) -----------------------------------------------------------------------
+
+const OPS: readonly string[] = ['lt', 'lte', 'eq', 'gte', 'gt'];
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
+const oneOf = (list: readonly (string | number)[], v: unknown): boolean => (typeof v === 'string' || typeof v === 'number') && list.includes(v);
+
+function conditionError(c: TacticCondition): string | null {
+  const any = c as unknown as Record<string, unknown>;
+  const cmp = (): string | null => (!oneOf(OPS, any.op) ? 'unknown comparison' : !isNum(any.value) ? 'value is not a number' : null);
+  switch (c.kind) {
+    case 'always':
+      return null;
+    case 'selfHpPct':
+    case 'selfEssencePct':
+    case 'stress':
+    case 'enemyCount':
+    case 'light':
+    case 'turn':
+      return cmp();
+    case 'selfPartHpPct':
+      return !oneOf(BODY_PARTS, any.part) ? 'unknown body part' : cmp();
+    case 'selfPartCondition':
+      return !oneOf(BODY_PARTS, any.part) ? 'unknown body part' : !oneOf(['ok', 'mangled', 'severed'], any.condition) ? 'unknown part condition' : null;
+    case 'selfStatus':
+      return !oneOf(STATUSES, any.status) ? 'unknown status' : !isBool(any.present) ? 'present must be true or false' : null;
+    case 'selfDeathsDoor':
+    case 'selfBlind':
+    case 'selfAffliction':
+    case 'selfVirtue':
+    case 'corpsePresent':
+      return !isBool(any.present) ? 'present must be true or false' : null;
+    case 'enemyTag':
+      return !oneOf(CREATURE_TAGS, any.tag) ? 'unknown creature tag' : !isBool(any.present) ? 'present must be true or false' : null;
+    case 'enemyTier':
+      return !oneOf(ENEMY_TIERS, any.tier) ? 'unknown tier' : !isBool(any.present) ? 'present must be true or false' : null;
+    case 'enemyIs':
+      return !oneOf(CREATURES, any.id) ? 'unknown creature' : !isBool(any.present) ? 'present must be true or false' : null;
+    case 'enemyAtRank':
+      return !oneOf(RANKS, any.rank) ? 'rank must be 1–4' : !isBool(any.present) ? 'present must be true or false' : null;
+    case 'enemyHpPct':
+      return !oneOf(['any', 'all', 'target'], any.who) ? 'who must be any, all or target' : cmp();
+    case 'enemyStatus':
+      return !oneOf(['any', 'all', 'target'], any.who) ? 'who must be any, all or target' : !oneOf(STATUSES, any.status) ? 'unknown status' : !isBool(any.present) ? 'present must be true or false' : null;
+    default:
+      return `unknown condition "${String(any.kind)}"`;
+  }
 }
 
 /**
@@ -122,7 +264,64 @@ export function evaluateTactics(state: CombatState, hero: Hero, tactics: readonl
  * a belt item that is not carried are warnings (the rule is skipped at runtime). Empty = fine.
  */
 export function validateTactics(hero: Hero, tactics: readonly TacticRule[]): TacticProblem[] {
-  return todo('validateTactics');
+  const problems: TacticProblem[] = [];
+  let sources: SkillSource[] | null = null;
+  const have = (id: SkillId): SkillSource | undefined => {
+    if (!sources) sources = availableSkills(hero);
+    return sources.find((s) => s.skillId === id);
+  };
+  const seen = new Set<string>();
+  tactics.forEach((rule, index) => {
+    const ruleId = typeof rule?.id === 'string' ? rule.id : '';
+    const add = (severity: TacticProblem['severity'], message: string): void => {
+      problems.push({ index, ruleId, severity, message });
+    };
+    if (!rule || typeof rule !== 'object' || !rule.do || !Array.isArray(rule.when)) {
+      add('error', 'malformed rule');
+      return;
+    }
+    if (!ruleId) add('error', 'rule has no id');
+    else if (seen.has(ruleId)) add('error', `duplicate rule id "${ruleId}"`);
+    seen.add(ruleId);
+    for (const cond of rule.when) {
+      const err = cond && typeof cond === 'object' ? conditionError(cond) : 'malformed condition';
+      if (err) add('error', `condition ${String((cond as { kind?: unknown } | null)?.kind)}: ${err}`);
+    }
+    const action = rule.do;
+    switch (action.kind) {
+      case 'skill': {
+        const skill = findSkill(action.skillId);
+        if (!skill || skill.source === 'enemy') add('error', `unknown skill "${String(action.skillId)}"`);
+        else {
+          const src = have(skill.id);
+          if (!src) add('warning', `${skill.name}: no equipped weapon grants it`);
+          else if (!src.usable) add('warning', `${skill.name}: not usable right now (hand, ammo)`);
+        }
+        break;
+      }
+      case 'spell': {
+        if (!(SPELLS as readonly string[]).includes(action.spellId)) add('error', `unknown spell "${String(action.spellId)}"`);
+        else if (!hero.inventory.scrolls.some((s) => s && (s.baseId === `scroll_${action.spellId}` || s.baseId === `tome_${action.spellId}`))) {
+          add('warning', `${getSpell(action.spellId).name}: not prepared`);
+        }
+        break;
+      }
+      case 'item': {
+        if (!isItemBaseId(action.baseId)) add('error', `unknown item "${String(action.baseId)}"`);
+        else if (!beltPlacements(hero).some((p) => p.item.baseId === action.baseId)) add('warning', `${action.baseId}: not on the belt`);
+        break;
+      }
+      case 'defend':
+      case 'flee':
+        break;
+      default:
+        add('error', `unknown action "${String((action as { kind?: unknown }).kind)}"`);
+    }
+    if ('prefer' in action && action.prefer !== undefined && !oneOf(['front', 'back', 'lowestHp', 'highestHp', 'lowestHpPct', 'marked', 'elite', 'caster', 'random'], action.prefer)) {
+      add('error', `unknown target preference "${String(action.prefer)}"`);
+    }
+  });
+  return problems;
 }
 
 /**
@@ -130,10 +329,14 @@ export function validateTactics(hero: Hero, tactics: readonly TacticRule[]): Tac
  * (`invalid`); warnings are allowed. In a fight use the `setTactics` command instead.
  */
 export function setTactics(hero: Hero, tactics: TacticRule[]): Result {
-  return todo('setTactics');
+  const errors = validateTactics(hero, tactics).filter((p) => p.severity === 'error');
+  if (errors.length > 0) return { ok: false, reason: 'invalid', message: errors.map((e) => `rule ${e.index + 1}: ${e.message}`).join('; ') };
+  hero.tactics = cloneTactics(tactics);
+  return { ok: true, value: undefined };
 }
 
 /** Flee chance in percent right now (0 when fleeing is impossible). */
 export function fleeChance(state: CombatState, hero: Hero): number {
-  return todo('fleeChance');
+  return fleeChanceNow(state, hero);
 }
+

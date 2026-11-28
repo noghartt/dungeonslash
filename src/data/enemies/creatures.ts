@@ -5,6 +5,9 @@
  * `stats` are for level 1; missing keys are 0 (speed 100, critMult 150). Level = dungeon depth: each level beyond
  * the first adds `scaling.hpPct` % HP and `scaling.damagePct` % damage. Skill accuracy lives on the skills; the
  * `accuracy` stat here is added to it.
+ *
+ * Loot table ids are sim-items' (`enemyLootTable`): `enemy_minion | enemy_normal | enemy_elite`, `mimic`,
+ * `boss_<bossId>`. Creatures summoned during a fight give neither loot nor XP.
  */
 import type { EnemyDef } from '../../sim/types';
 import { amorphousParts, beastParts, humanoidParts, swarmParts } from './parts';
@@ -35,6 +38,7 @@ export const OSSUARY_ENEMY_DEFS: readonly EnemyDef[] = [
     preferredRanks: [1, 2],
     leavesCorpse: true,
     xp: 12,
+    loot: 'enemy_normal',
   },
   {
     id: 'skeleton_archer',
@@ -60,6 +64,7 @@ export const OSSUARY_ENEMY_DEFS: readonly EnemyDef[] = [
     preferredRanks: [3, 4],
     leavesCorpse: true,
     xp: 12,
+    loot: 'enemy_normal',
   },
   {
     id: 'ghoul',
@@ -85,6 +90,7 @@ export const OSSUARY_ENEMY_DEFS: readonly EnemyDef[] = [
     stressOnSight: 2,
     leavesCorpse: true,
     xp: 15,
+    loot: 'enemy_normal',
   },
   {
     id: 'bone_rat_swarm',
@@ -104,6 +110,7 @@ export const OSSUARY_ENEMY_DEFS: readonly EnemyDef[] = [
     preferredRanks: [1, 2],
     leavesCorpse: false,
     xp: 8,
+    loot: 'enemy_minion',
   },
   {
     id: 'crypt_acolyte',
@@ -128,6 +135,7 @@ export const OSSUARY_ENEMY_DEFS: readonly EnemyDef[] = [
     preferredRanks: [3, 4],
     leavesCorpse: true,
     xp: 15,
+    loot: 'enemy_normal',
   },
   {
     id: 'grave_knight',
@@ -155,7 +163,7 @@ export const OSSUARY_ENEMY_DEFS: readonly EnemyDef[] = [
     stressOnSight: 5,
     leavesCorpse: true,
     xp: 45,
-    loot: 'elite_ossuary',
+    loot: 'enemy_elite',
   },
 ];
 
@@ -179,6 +187,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     preferredRanks: [1, 2],
     leavesCorpse: true,
     xp: 13,
+    loot: 'enemy_normal',
   },
   {
     id: 'flagellant_zealot',
@@ -199,6 +208,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     preferredRanks: [1, 2],
     leavesCorpse: true,
     xp: 15,
+    loot: 'enemy_normal',
   },
   {
     id: 'beast_hound',
@@ -219,6 +229,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     preferredRanks: [1, 2],
     leavesCorpse: true,
     xp: 14,
+    loot: 'enemy_normal',
   },
   {
     id: 'crimson_priest',
@@ -243,6 +254,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     preferredRanks: [3, 4],
     leavesCorpse: true,
     xp: 17,
+    loot: 'enemy_normal',
   },
   {
     id: 'vampire_thrall',
@@ -264,6 +276,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     stressOnSight: 2,
     leavesCorpse: true,
     xp: 18,
+    loot: 'enemy_normal',
   },
   {
     id: 'executioner',
@@ -291,7 +304,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     stressOnSight: 5,
     leavesCorpse: true,
     xp: 50,
-    loot: 'elite_crimson_cathedral',
+    loot: 'enemy_elite',
   },
 ];
 

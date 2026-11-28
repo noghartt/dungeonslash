@@ -1,0 +1,200 @@
+/**
+ * Creature AI (enemies and summons): a weighted choice among the skills that are usable right now, announced as
+ * a visible intent at the end of the creature's own turn and carried out on its next one (GDD §11 "intent").
+ */
+import type { SkillId } from '../../data/ids';
+import { findSkill, getSkill } from '../../data/skills';
+import type { Combatant, EnemySkillUse, Intent, SkillDef } from '../types';
+import { freeEnemyRanks } from './create';
+import { allies, defOf, emit, hasStatus, hpPct, isHero, occupies, opponents } from './fight';
+import type { Fight } from './fight';
+import { conditionHolds } from './tactics';
+import { HERO_TARGET_WEIGHT } from './tuning';
+
+const FLAIL: SkillId = 'enemy_flail';
+
+/** The skill list in force: the current boss phase's, else the def's. */
+export function skillUses(c: Combatant): readonly EnemySkillUse[] {
+  const def = defOf(c);
+  if (!def) return [];
+  if (def.phases && c.phase !== undefined) {
+    for (let i = Math.min(c.phase, def.phases.length - 1); i >= 0; i--) {
+      const skills = def.phases[i]?.skills;
+      if (skills) return skills;
+    }
+  }
+  return def.skills;
+}
+
+/** Skills a creature can no longer use because the part they need is mangled or gone. */
+function disabledSkills(c: Combatant): Set<string> {
+  const out = new Set<string>();
+  const def = defOf(c);
+  if (!def) return out;
+  for (const p of c.parts) {
+    if (p.condition === 'ok') continue;
+    const pd = def.parts.find((x) => x.id === p.id);
+    if (pd?.disablesSkills) for (const s of pd.disablesSkills) out.add(s);
+  }
+  return out;
+}
+
+/** Possible receivers of a creature's skill (before the pick). */
+function candidates(f: Fight, c: Combatant, skill: SkillDef): Combatant[] {
+  const spec = skill.target;
+  if (spec.side === 'self') return [c];
+  if (spec.side === 'ally') return allies(f.state, c);
+  return opponents(f.state, c).filter((t) => spec.ranks.length === 0 || spec.ranks.some((r) => occupies(t, r)));
+}
+
+function wouldDoSomething(f: Fight, c: Combatant, skill: SkillDef, targets: readonly Combatant[]): boolean {
+  let useful = false;
+  for (const e of skill.effects) {
+    const self = e.to === 'self' || skill.target.side === 'self';
+    switch (e.kind) {
+      case 'summon':
+        if (e.side === 'enemy' && freeEnemyRanks(f.state) < 1) return false;
+        useful = true;
+        break;
+      case 'consumeCorpse':
+        if (!f.state.combatants.some((x) => x.corpse)) return false;
+        break;
+      case 'heal':
+        if (self ? hpPct(c) < 90 : targets.some((t) => hpPct(t) < 80)) useful = true;
+        break;
+      case 'status':
+        if (self ? !hasStatus(c, e.status) : true) useful = true;
+        break;
+      case 'buff':
+        if (self ? !c.buffs.some((b) => b.name === e.name) : true) useful = true;
+        break;
+      default:
+        useful = true;
+    }
+  }
+  return useful;
+}
+
+function usable(f: Fight, c: Combatant, use: EnemySkillUse, disabled: Set<string>): { skill: SkillDef; targets: Combatant[] } | null {
+  const skill = findSkill(use.skillId);
+  if (!skill || disabled.has(skill.id)) return null;
+  if ((c.cooldowns[skill.id] ?? 0) > 0) return null;
+  if (skill.userRanks && !skill.userRanks.some((r) => occupies(c, r))) return null;
+  if (use.when) for (const cond of use.when) if (!conditionHolds(f.state, c, cond, undefined)) return null;
+  const targets = candidates(f, c, skill);
+  if (targets.length === 0) return null;
+  if (!wouldDoSomething(f, c, skill, targets)) return null;
+  return { skill, targets };
+}
+
+function intentKind(skill: SkillDef): Intent['kind'] {
+  let damage = false;
+  let heavy = false;
+  let stress = false;
+  let debuff = false;
+  for (const e of skill.effects) {
+    if (e.kind === 'summon') return 'summon';
+    if (e.kind === 'damage') {
+      if (e.damageType === 'stress') stress = true;
+      else if (e.to !== 'self' && skill.target.side !== 'self') {
+        damage = true;
+        if (e.amount.max >= 14 || (skill.cost?.cooldown ?? 0) >= 4) heavy = true;
+      }
+    }
+    if (e.kind === 'status' && e.to !== 'self' && skill.target.side === 'enemy') debuff = true;
+    if (e.kind === 'stress' && e.amount > 0) stress = stress || !damage;
+  }
+  if (damage) return heavy ? 'heavy' : 'attack';
+  if (stress) return 'stress';
+  if (skill.target.side === 'ally') return skill.effects.some((e) => e.kind === 'heal') ? 'heal' : 'buff';
+  if (skill.target.side === 'self') {
+    if (skill.effects.some((e) => e.kind === 'status' && e.status === 'guard')) return 'guard';
+    if (skill.effects.some((e) => e.kind === 'heal' || (e.kind === 'status' && e.status === 'regen'))) return 'heal';
+    return 'buff';
+  }
+  return debuff ? 'debuff' : 'unknown';
+}
+
+/** Pick the receivers of a creature's skill from the candidates (uses the fight's rng). */
+function pickTargets(f: Fight, c: Combatant, skill: SkillDef, pool: Combatant[]): Combatant[] {
+  const spec = skill.target;
+  if (spec.side === 'self') return [c];
+  if (spec.scope === 'all') return pool;
+  if (spec.scope === 'random') {
+    const out: Combatant[] = [];
+    const count = Math.max(1, spec.count ?? 1);
+    for (let i = 0; i < count; i++) out.push(pool.length === 1 ? (pool[0] as Combatant) : f.rng.pick(pool));
+    return out;
+  }
+  if (pool.length === 1) return [pool[0] as Combatant];
+  if (spec.side === 'ally') {
+    // Menders go to whoever is worst off; other help is spread at random.
+    if (skill.effects.some((e) => e.kind === 'heal')) {
+      let worst = pool[0] as Combatant;
+      for (const t of pool) if (hpPct(t) < hpPct(worst)) worst = t;
+      return [worst];
+    }
+    return [f.rng.pick(pool)];
+  }
+  return [f.rng.weighted(pool, (t) => (isHero(t) ? HERO_TARGET_WEIGHT : 1))];
+}
+
+export interface CreaturePlan {
+  skill: SkillDef;
+  targets: Combatant[];
+}
+
+/** Decide what a creature does next (uses the rng). Null: nothing it knows is possible. */
+export function planCreature(f: Fight, c: Combatant): CreaturePlan | null {
+  const disabled = disabledSkills(c);
+  const options: { skill: SkillDef; targets: Combatant[]; weight: number }[] = [];
+  for (const use of skillUses(c)) {
+    const u = usable(f, c, use, disabled);
+    if (u && use.weight > 0) options.push({ ...u, weight: use.weight });
+  }
+  if (options.length === 0) {
+    // Every skill needs a part it has lost, or is out of place: it flails at whatever is in front of it.
+    const flail = getSkill(FLAIL);
+    const pool = opponents(f.state, c).filter((t) => occupies(t, 1));
+    if (pool.length === 0) return null;
+    return { skill: flail, targets: [pool[0] as Combatant] };
+  }
+  const pick = options.length === 1 ? (options[0] as (typeof options)[number]) : f.rng.weighted(options, (o) => o.weight);
+  return { skill: pick.skill, targets: pickTargets(f, c, pick.skill, pick.targets) };
+}
+
+/** Choose and announce a creature's next action. */
+export function chooseIntent(f: Fight, c: Combatant): void {
+  if (!c.alive || isHero(c)) return;
+  const plan = planCreature(f, c);
+  if (!plan) {
+    delete c.intent;
+    return;
+  }
+  const intent: Intent = { skillId: plan.skill.id, targets: [...new Set(plan.targets.map((t) => t.id))], kind: intentKind(plan.skill) };
+  c.intent = intent;
+  emit(f, { type: 'intent', actor: c.id, intent: { ...intent, targets: intent.targets.slice() } });
+}
+
+/**
+ * The plan a creature carries out on its turn: its announced intent when that is still possible (skill not
+ * disabled, in place, targets alive), otherwise a fresh choice.
+ */
+export function intendedPlan(f: Fight, c: Combatant): CreaturePlan | null {
+  const intent = c.intent;
+  if (intent) {
+    const skill = findSkill(intent.skillId);
+    if (skill && !disabledSkills(c).has(skill.id) && (c.cooldowns[skill.id] ?? 0) <= 0 && (!skill.userRanks || skill.userRanks.some((r) => occupies(c, r)))) {
+      const pool = candidates(f, c, skill);
+      if (pool.length > 0 && (skill.id === FLAIL || wouldDoSomething(f, c, skill, pool))) {
+        if (skill.target.side === 'self') return { skill, targets: [c] };
+        if (skill.target.scope === 'all') return { skill, targets: pool };
+        if (skill.target.scope === 'random') return { skill, targets: pickTargets(f, c, skill, pool) };
+        const kept = pool.filter((t) => intent.targets.includes(t.id));
+        if (kept.length > 0) return { skill, targets: [kept[0] as Combatant] };
+        return { skill, targets: pickTargets(f, c, skill, pool) };
+      }
+    }
+  }
+  return planCreature(f, c);
+}

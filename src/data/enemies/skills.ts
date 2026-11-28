@@ -1,10 +1,11 @@
 /**
  * Enemy skills (`enemy_*`). Owner: sim-combat.
  *
- * From an enemy's point of view `side: 'enemy'` is the hero's side. The hero's side has no ranks to hide in, so
- * `target.ranks` is ignored there: a `single` skill picks the hero or one of the hero's summons, `all` hits every
- * one of them, `random` rolls `count` separate hits. `userRanks` limits where the USER may stand (archers and
- * casters fight differently once they are dragged to the front).
+ * From an enemy's point of view `side: 'enemy'` is the hero's side, which has ranks too (contract-2): alone the
+ * hero stands in rank 1; a summon stands in front (rank 1) and the hero steps back to rank 2. So a melee skill
+ * (ranks [1]) hits the thrall while it stands, reach skills ([1, 2]) and ranged ones (any rank) can pick the hero.
+ * `userRanks` limits where the USER may stand (archers and casters fight differently once they are dragged to
+ * the front).
  *
  * Damage numbers are for a level-1 creature; `EnemyDef.scaling` raises them per level.
  * Log templates: `{actor}` "the ghoul", `{actor's}` "the ghoul's", `{target}` "you", `{target's}` "your",
@@ -14,9 +15,15 @@ import type { DamageType, EnemySkillId, Rank, SfxId } from '../ids';
 import type { Effect, SkillAnim, SkillDef, TargetSpec } from '../../sim/types';
 
 const ANY: Rank[] = [1, 2, 3, 4];
+/** Melee: the front rank of the hero's side (the hero, or the summon standing in front of the hero). */
+const MELEE: TargetSpec = { side: 'enemy', ranks: [1], scope: 'single' };
+/** Pole arms, chains, tongues: the first two ranks. */
+const REACH: TargetSpec = { side: 'enemy', ranks: [1, 2], scope: 'single' };
+/** Arrows, bolts, curses, voices: anyone. */
 const FOE: TargetSpec = { side: 'enemy', ranks: ANY, scope: 'single' };
 const FOES: TargetSpec = { side: 'enemy', ranks: ANY, scope: 'all' };
-const foeHits = (count: number): TargetSpec => ({ side: 'enemy', ranks: ANY, scope: 'random', count });
+/** `count` separate hits, each on a random target in the given ranks (melee flurries: the front rank). */
+const foeHits = (count: number, ranks: Rank[] = [1]): TargetSpec => ({ side: 'enemy', ranks, scope: 'random', count });
 const SELF: TargetSpec = { side: 'self', ranks: [], scope: 'single' };
 const ALLY: TargetSpec = { side: 'ally', ranks: ANY, scope: 'single' };
 const ALLIES: TargetSpec = { side: 'ally', ranks: ANY, scope: 'all' };
@@ -58,7 +65,7 @@ function atk(id: EnemySkillId, name: string, type: DamageType, min: number, max:
       name,
       description: o.desc ?? name,
       source: 'enemy',
-      target: o.target ?? FOE,
+      target: o.target ?? MELEE,
       accuracy: o.acc ?? 85,
       effects: [dmg, ...(o.then ?? [])],
       anim: o.anim ?? 'swing_light',
@@ -115,6 +122,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     log: ['{actor} rams a rotten shield into {target\'s} {part}.', '{actor} shoulders into {target}, shield first.'],
   }),
   atk('enemy_bone_arrow', 'Bone Arrow', 'pierce', 4, 7, {
+    target: FOE,
     acc: 82,
     userRanks: [2, 3, 4],
     anim: 'shoot',
@@ -122,6 +130,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     log: ['{actor\'s} arrow, fletched with hair, sticks in {target\'s} {part}.', 'A bone-tipped shaft thuds into {target\'s} {part}.'],
   }),
   atk('enemy_aimed_shot', 'Aimed Shot', 'pierce', 6, 10, {
+    target: FOE,
     acc: 80,
     crit: 10,
     called: { parts: ['head'], weight: 4 },
@@ -175,6 +184,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     log: ['The swarm goes over {target} like a wave; something bites {target\'s} {part}.', 'Rats under the armour, at {target\'s} {part}.'],
   }),
   atk('enemy_dark_bolt', 'Dark Bolt', 'occult', 5, 8, {
+    target: FOE,
     acc: 88,
     anim: 'cast',
     sfx: 'spell_occult',
@@ -296,6 +306,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     log: ['{actor} bays, and things further in answer.', '{actor} gives tongue: the hunt knows where {target} is.'],
   }),
   atk('enemy_blood_bolt', 'Blood Bolt', 'occult', 6, 9, {
+    target: FOE,
     acc: 88,
     then: [selfHeal(2, 4)],
     anim: 'cast',
@@ -367,6 +378,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     log: ['{actor} measures the distance to {target\'s} neck, then swings for the {part}.', '{actor} swings from the heels at {target\'s} {part}.'],
   }),
   atk('enemy_chain_drag', 'Chain Drag', 'blunt', 5, 8, {
+    target: REACH,
     then: [stun(0.3)],
     cd: 3,
     anim: 'throw',
@@ -383,6 +395,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
 
   // === Bosses: Ossuary ===========================================================================================
   atk('enemy_warden_glaive', 'Ossuary Glaive', 'slash', 9, 13, {
+    target: REACH,
     then: [bleed(0.35)],
     anim: 'swing_heavy',
     sfx: 'swing_heavy',
@@ -416,7 +429,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     log: ['{actor} knocks on a wall niche. What is inside knocks back, and climbs out.', '{actor} gives up a few of its own bones; they assemble and salute.'],
   }),
   atk('enemy_marrow_storm', 'Marrow Storm', 'pierce', 3, 5, {
-    target: foeHits(4),
+    target: foeHits(4, ANY),
     acc: 84,
     then: [bleed(0.25)],
     cd: 3,
@@ -492,6 +505,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     { cd: 4, anim: 'shriek', sfx: 'monster_screech', log: ['Half the Choir goes sharp. {target\'s} teeth ache; the room doubles.', 'The harmony breaks on purpose, inside {target\'s} head.'] },
   ),
   atk('enemy_tentacle_lash', 'Tongue Lash', 'slash', 8, 12, {
+    target: REACH,
     then: [bleed(0.3)],
     anim: 'claw',
     sfx: 'hit_flesh',
@@ -528,6 +542,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     log: ['{actor} drinks from the chalice. His wounds drink too.', '{actor} anoints himself; the red runs upward into the cuts.'],
   }),
   atk('enemy_crimson_bolt', 'Crimson Bolt', 'occult', 8, 11, {
+    target: FOE,
     acc: 90,
     then: [bleed(0.4)],
     anim: 'cast',
@@ -674,6 +689,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     log: ['The lid slams shut on {target\'s} {part}.', 'The chest bites. Iron-banded jaws close on {target\'s} {part}.'],
   }),
   atk('enemy_mimic_tongue', 'Tongue', 'blunt', 5, 8, {
+    target: REACH,
     then: [stun(0.35)],
     cd: 3,
     anim: 'throw',
@@ -681,12 +697,20 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     log: ['A tongue like a wet rope lashes around {target\'s} {part}.', 'The mimic\'s tongue hauls {target} off balance by the {part}.'],
   }),
   atk('enemy_mimic_spit', 'Digestive Spit', 'blight', 5, 8, {
+    target: FOE,
     acc: 88,
     then: [blight(0.6, 2)],
     cd: 3,
     anim: 'breath',
     sfx: 'gore_squelch',
     log: ['The mimic spits something that smokes on {target\'s} {part}.', 'A gout of stomach juice lands on {target\'s} {part} and starts to work.'],
+  }),
+  // What any creature does when every skill it knows needs a part it no longer has.
+  atk('enemy_flail', 'Flail', 'blunt', 1, 3, {
+    acc: 75,
+    anim: 'slam',
+    sfx: 'hit_flesh',
+    log: ['{actor} throws what is left of itself at {target\'s} {part}.', '{actor} batters at {target\'s} {part} with a ruined stump.'],
   }),
   atk('enemy_thrall_strike', 'Bone Strike', 'slash', 5, 8, {
     acc: 88,

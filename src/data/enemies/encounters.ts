@@ -99,6 +99,7 @@ export const ENCOUNTERS: readonly EncounterDef[] = [
 
   // --- Specials (events, chests) -------------------------------------------------------------------------------
   enc('mimic', O, 'special', [1], 1, ['mimic']),
+  enc('special_mimic', O, 'special', [1], 1, ['mimic']),
   enc('mimic_cathedral', C, 'special', [1], 1, ['mimic']),
   enc('ambush_grave_robbers', O, 'special', [1], 1, ['ghoul', 'ghoul']),
   enc('ambush_cult_cell', C, 'special', [1], 1, ['blood_cultist', 'blood_cultist', 'flagellant_zealot']),

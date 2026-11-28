@@ -1,0 +1,120 @@
+/**
+ * Every number of the combat rules that is not content (skills, enemies and spells carry their own).
+ * docs/systems/combat.md documents these; change them together.
+ */
+import type { DamageType, EnemyTier, LightBand, OilId, PartRole } from '../../data/ids';
+import type { Modifier } from '../types';
+
+/** Hit chance = skill accuracy + attacker accuracy − defender dodge, clamped to this (contract, StatBlock docs). */
+export const HIT_MIN = 5;
+export const HIT_MAX = 95;
+
+/** Physical mitigation of a part: armour / (armour + ARMOR_K), at most ARMOR_MAX_REDUCTION. */
+export const ARMOR_K = 20;
+export const ARMOR_MAX_REDUCTION = 0.75;
+/** Resists are clamped to this before use (percent points). */
+export const RESIST_MIN = -100;
+export const RESIST_MAX = 90;
+/** `damageTaken` and `damage` (increased %) never push a multiplier below this. */
+export const MIN_DAMAGE_MULT = 0.1;
+
+/** Share of damage to an enemy's mangled part, or beyond a part's HP, that goes on to its trunk. */
+export const ENEMY_OVERFLOW_SHARE = 0.5;
+/** A killing blow of at least this share of the creature's max HP leaves gibs instead of a corpse. */
+export const GIB_SHARE = 0.6;
+
+/** Sever chances against an enemy part that this hit mangled or that was already mangled. */
+export const SEVER = { slash: 0.15, crit: 0.2, overkill: 0.25, alreadyMangled: 0.1, decapitate: 0.2 } as const;
+
+/** Runes and oils: extra hit of this share of the weapon hit, in the element, on the same part. */
+export const ELEMENT_RIDER_SHARE = 0.25;
+export const OIL_ELEMENT: Record<OilId, DamageType> = { fire_oil: 'fire', holy_water: 'holy', frost_resin: 'frost' };
+
+/** The hero aims: head hit weight × (1 + this × (PER − 10)), never below ×0.5 (GDD §4.1). */
+export const PER_HEAD_WEIGHT = 0.06;
+
+/** Chance multipliers for `stun` by tier, and own turns of immunity after a stun ends. */
+export const STUN_TIER_FACTOR: Record<EnemyTier, number> = { minion: 1, normal: 1, elite: 0.7, boss: 0.4 };
+export const STUN_IMMUNITY_TURNS = 2;
+export const STUN_IMMUNITY_KEY = '~stun_immunity';
+
+/** What losing a part costs a creature whose def gives no `lostBonus` (per lost part). */
+export const ROLE_LOST_MODIFIERS: Record<PartRole, readonly Modifier[]> = {
+  head: [{ target: 'accuracy', kind: 'flat', value: -15 }],
+  torso: [],
+  arm: [
+    { target: 'damage', kind: 'more', value: -25 },
+    { target: 'accuracy', kind: 'flat', value: -5 },
+  ],
+  leg: [
+    { target: 'speed', kind: 'more', value: -20 },
+    { target: 'dodge', kind: 'flat', value: -10 },
+  ],
+  tail: [{ target: 'dodge', kind: 'flat', value: -5 }],
+  wing: [
+    { target: 'dodge', kind: 'flat', value: -15 },
+    { target: 'speed', kind: 'more', value: -10 },
+  ],
+  mass: [{ target: 'damageTaken', kind: 'increased', value: 15 }],
+  special: [],
+};
+
+/** Global knobs of the balance pass: multipliers on every enemy's HP and damage by tier. */
+export const ENEMY_HP_MULT: Record<EnemyTier, number> = { minion: 1, normal: 1, elite: 1, boss: 1 };
+export const ENEMY_DAMAGE_MULT: Record<EnemyTier, number> = { minion: 1, normal: 1, elite: 1, boss: 1 };
+/** XP per level beyond the first, as a share of the def's XP. */
+export const XP_PER_LEVEL = 0.3;
+
+/** Darkness makes enemies stronger (GDD §9.1). The hero's own light modifiers come from sim/stats. */
+export const LIGHT_ENEMY_BONUS: Record<LightBand, { damage: number; accuracy: number; crit: number }> = {
+  radiant: { damage: 0, accuracy: 0, crit: 0 },
+  dim: { damage: 0, accuracy: 0, crit: 0 },
+  shadowy: { damage: 8, accuracy: 3, crit: 2 },
+  dark: { damage: 16, accuracy: 6, crit: 4 },
+  pitch_black: { damage: 28, accuracy: 10, crit: 8 },
+};
+/** Stress per hero turn in the dark (reason `darkness`), unless `ignore_darkness_stress`. */
+export const DARKNESS_STRESS: Record<LightBand, number> = { radiant: 0, dim: 0, shadowy: 0, dark: 1, pitch_black: 3 };
+/** The torch loses one point of light every this many hero turns. */
+export const LIGHT_BURN_EVERY = 3;
+
+/** Stress events of a fight (before `stressResist`; negative = relief). */
+export const STRESS = {
+  critTaken: 6,
+  ambushed: 8,
+  fleeFailed: 8,
+  deathsDoor: 15,
+  mangled: 6,
+  severed: 16,
+  eyeInjured: 6,
+  eyeLost: 14,
+  fracture: 4,
+  concussion: 4,
+  allyGibbed: 3,
+  kill: -2,
+  killElite: -6,
+  killBoss: -15,
+  critDealt: -1,
+} as const;
+
+/** Flee: stat `fleeChance` − this per living enemy beyond the first + this per earlier failed attempt. */
+export const FLEE_PER_EXTRA_ENEMY = 5;
+export const FLEE_RETRY_BONUS = 10;
+export const FLEE_MIN = 5;
+export const FLEE_MAX = 95;
+
+/** Starting gauge: speed + a roll in 0..this. A surprised side loses its first turn instead. */
+export const START_GAUGE_ROLL = 250;
+
+/** Fights must end: from this turn on every enemy deals +ENRAGE_PER_TURN % damage per further turn. */
+export const ENRAGE_TURN = 60;
+export const ENRAGE_PER_TURN = 5;
+/** Hard stop of `simulateFight` (contract default). */
+export const DEFAULT_MAX_TURNS = 500;
+
+/** `ghoul_hunger`: healed per corpse made, percent of max HP. */
+export const GHOUL_HUNGER_HEAL_PCT = 6;
+/** In-fight buffs given without a turn count last this many own turns. */
+export const DEFAULT_BUFF_TURNS = 3;
+/** Weight of the hero against a summon when an enemy may pick either. */
+export const HERO_TARGET_WEIGHT = 2;
