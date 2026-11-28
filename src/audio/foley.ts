@@ -169,10 +169,15 @@ function paint(c: OfflineAudioContext, id: SfxId) {
       metal(0.37, 380, 0.12);
       break;
     case 'blood_splatter':
+      thud(0, 165, 0.34);
+      rub(0.055, 2200, 680, 0.22, 0.9, 1.8);
+      wet(0.29, 5, 0.31);
       wet(0, 13, 0.44);
       rub(0, 980, 420, 0.29, 0.9);
       break;
     case 'gore_squelch':
+      ping(0, 245, 83, 0.15, 0.54, 'triangle');
+      rub(0.27, 1400, 330, 0.23, 1.03, 2.6);
       rub(0, 290, 930, 0.34, 1.3, 3, 0.085);
       wet(0.08, 7, 0.32);
       ping(0.1, 133, 57, 0.31, 0.47, 'sawtooth', filter(c, d, 'lowpass', 700));
@@ -180,6 +185,8 @@ function paint(c: OfflineAudioContext, id: SfxId) {
     case 'dismember':
       rub(0, 640, 2600, 0.21, 1, 0.7, 0.07);
       thud(0.16);
+      metal(0.151, 201, 0.14);
+      rub(0.21, 1900, 280, 0.37, 1.15, 1.6);
       snap(0.18, 5);
       wet(0.22, 9, 0.43);
       break;
@@ -187,6 +194,7 @@ function paint(c: OfflineAudioContext, id: SfxId) {
       thud(0, 198);
       snap(0.025, 9);
       rub(0.13, 1500, 400, 0.23, 0.85);
+      wet(0.27, 4, 0.12);
       break;
     case 'decapitate':
       rub(0, 770, 3300, 0.19, 1, 0.7, 0.06);
@@ -280,6 +288,8 @@ function paint(c: OfflineAudioContext, id: SfxId) {
     case 'descend':
       chord(196, [12, 7, 3, 0, -5], 0.17, 0.8);
       break;
+    default:
+      id satisfies never;
   }
   return end;
 }
@@ -293,9 +303,24 @@ export function sample(id: SfxId) {
       const b = await c.startRendering(),
         length = Math.ceil(end * b.sampleRate),
         trim = c.createBuffer(1, length, b.sampleRate);
-      trim.copyToChannel(b.getChannelData(0).subarray(0, length), 0);
+      const dry = b.getChannelData(0),
+        out = trim.getChannelData(0);
+      let peak = 0;
+      for (let i = 0; i < length; i++) peak = Math.max(peak, Math.abs(dry[i]!));
+      // Premaster tiers: subdued controls, material foley, then foreground combat.
+      const ui = id.startsWith('ui_'),
+        front =
+          /^(hit_|block_|parry|crit_|gunshot|blood_|gore_|dismember|bone_crunch|decapitate|boss_roar)/.test(
+            id,
+          );
+      const target = ui ? 0.31 : front ? 0.95 : 0.65;
+      for (let i = 0; i < length; i++) out[i] = (dry[i]! * target) / Math.max(0.001, peak);
       return trim;
     })();
+    cached = cached.catch((error) => {
+      samples.delete(id);
+      throw error;
+    });
     samples.set(id, cached);
   }
   return cached;

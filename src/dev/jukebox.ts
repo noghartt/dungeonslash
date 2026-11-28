@@ -1,5 +1,21 @@
 import { audio, meter, MUSIC_TRACKS, SFX_IDS, renderTrack, renderSfx } from '../audio';
-const contract = { ready: true, tracks: [...MUSIC_TRACKS], sfx: [...SFX_IDS], renderTrack, renderSfx };
+import { scores } from '../audio/score';
+const times = (intro: boolean) =>
+  Object.fromEntries(
+    MUSIC_TRACKS.map((id) => {
+      const s = scores[id];
+      return [id, ((intro ? s.loop : s.end - s.loop) * 60) / s.bpm];
+    }),
+  );
+const contract = {
+  ready: true,
+  tracks: [...MUSIC_TRACKS],
+  sfx: [...SFX_IDS],
+  loopSeconds: times(false),
+  introSeconds: times(true),
+  renderTrack,
+  renderSfx,
+};
 declare global {
   interface Window {
     __jukebox: typeof contract;
@@ -41,7 +57,19 @@ function plate(id: string, i: number, section: string, prefix: string, play: () 
   };
   pick(section).append(b);
 }
-MUSIC_TRACKS.forEach((id, i) => plate(id, i, '#tracks', 'track', () => audio.playMusic(id)));
+function markers(id: (typeof MUSIC_TRACKS)[number]) {
+  const s = scores[id];
+  pick('#markers').textContent =
+    `${s.bpm} bpm · ${Math.round(contract.loopSeconds[id]!)} s loop · ` +
+    s.sections.map((section) => `${section.bar + 1}. ${section.name}`).join('   /   ');
+}
+markers('title');
+MUSIC_TRACKS.forEach((id, i) =>
+  plate(id, i, '#tracks', 'track', () => {
+    audio.playMusic(id);
+    markers(id);
+  }),
+);
 SFX_IDS.forEach((id, i) => plate(id, i, '#effects', 'sfx', () => audio.sfx(id)));
 pick('#stop').onclick = () => {
   intent++;

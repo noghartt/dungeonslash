@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { events, scores } from './score';
 import { MUSIC_TRACKS, SFX_IDS, audio } from './index';
@@ -8,6 +9,8 @@ describe('score transport', () => {
       split = duration * 0.63;
     expect([...events(id, 0, split, 1), ...events(id, split, duration, 1)]).toEqual(all);
     expect(all.length).toBeGreaterThan(60);
+    expect(scores[id].sections).toHaveLength(4);
+    expect(scores[id].notes.every((n) => n.beat >= 0 && n.beat < scores[id].end && n.length > 0)).toBe(true);
     expect(
       all.every((e) => Number.isFinite(e.time) && e.duration > 0 && e.note.key > 12 && e.note.key < 110),
     ).toBe(true);
@@ -16,7 +19,9 @@ describe('score transport', () => {
     const s = scores.victory,
       spb = 60 / s.bpm;
     expect(
-      events('victory', s.end * spb, (s.end + 4) * spb, 1).every((e) => e.note.beat >= 8 && e.note.beat < 12),
+      events('victory', s.end * spb, (s.end + 4) * spb, 1).every(
+        (e) => e.note.beat >= s.loop && e.note.beat < s.loop + 4,
+      ),
     ).toBe(true);
   });
   it.each(['battle', 'boss'] as const)(
@@ -36,6 +41,17 @@ describe('score transport', () => {
     audio.setVolume('sfx', 0);
     audio.setIntensity(0.8);
     audio.sfx('crit_hit');
-    expect(new Set(SFX_IDS).size).toBe(58);
+    const adr = readFileSync(new URL('../../docs/adr/0003-procedural-audio.md', import.meta.url), 'utf8');
+    for (const [label, ids] of [
+      ['Track IDs', MUSIC_TRACKS],
+      ['SFX IDs', SFX_IDS],
+    ] as const) {
+      const canon = adr
+        .split(`${label}: \``)[1]!
+        .split('`')[0]!
+        .split(',')
+        .map((s) => s.trim());
+      expect(ids).toEqual(canon);
+    }
   });
 });
