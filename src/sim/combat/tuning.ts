@@ -60,10 +60,16 @@ export const ROLE_LOST_MODIFIERS: Record<PartRole, readonly Modifier[]> = {
 };
 
 /** Global knobs of the balance pass: multipliers on every enemy's HP and damage by tier. */
-export const ENEMY_HP_MULT: Record<EnemyTier, number> = { minion: 1, normal: 1, elite: 1, boss: 1 };
-export const ENEMY_DAMAGE_MULT: Record<EnemyTier, number> = { minion: 1.1, normal: 1.2, elite: 1.3, boss: 1.45 };
+export const ENEMY_HP_MULT: Record<EnemyTier, number> = { minion: 1, normal: 1, elite: 1.25, boss: 1 };
+export const ENEMY_DAMAGE_MULT: Record<EnemyTier, number> = { minion: 1.15, normal: 1.25, elite: 1.45, boss: 1.55 };
 /** XP per level beyond the first, as a share of the def's XP. */
 export const XP_PER_LEVEL = 0.3;
+/**
+ * Every creature's XP is worth this many times its `EnemyDef.xp` (ruling #801): a road through the first level
+ * holds about three standard fights (1–8), and they bring a new hero to level 3 (323 XP) by the boss room; the
+ * first boss then makes level 4.
+ */
+export const XP_MULT = 4;
 
 /** Darkness makes enemies stronger (GDD §9.1). The hero's own light modifiers come from sim/stats. */
 export const LIGHT_ENEMY_BONUS: Record<LightBand, { damage: number; accuracy: number; crit: number }> = {

@@ -219,9 +219,12 @@ describe('the tactics API', () => {
       { id: 'r1', enabled: true, when: always, do: { kind: 'defend' } },
     ]);
     const at = (i: number): string[] => problems.filter((p) => p.index === i).map((p) => p.severity);
+    // A skill no weapon in hand grants is a fault of the loadout; a spell that is not prepared and an item that
+    // is not on the belt are rules that wait (`info`), and say what for.
     expect(at(0)).toEqual(['warning']);
-    expect(at(1)).toEqual(['warning']);
-    expect(at(2)).toEqual(['warning']);
+    expect(at(1)).toEqual(['info']);
+    expect(at(2)).toEqual(['info']);
+    expect(problems.filter((p) => p.severity === 'info').map((p) => p.message)).toEqual(['Waits until Pyre is prepared (scroll or tome).', 'Waits until you carry Fire Bomb on the belt.']);
     for (const i of [3, 4, 5, 6, 7, 8, 9, 10, 11]) expect(at(i), `rule ${i}`).toEqual(['error']);
     expect(problems.every((p) => p.message.length > 0 && typeof p.ruleId === 'string')).toBe(true);
     // Duplicate ids are errors.
@@ -313,7 +316,7 @@ describe('default tactics per origin', () => {
     for (const s of ['saw', 'shoot', 'point_blank']) expect(hunter.has(s), `hunter ${s}`).toBe(true);
     const occultist = used('occultist', ['ghoul', 'ghoul', 'bone_rat_swarm']);
     for (const s of ['stab', 'ember_volley', 'rite_of_mending']) expect(occultist.has(s), `occultist ${s}`).toBe(true);
-    const digger = used('gravedigger', ['ghoul', 'ghoul', 'skeleton_soldier']);
+    const digger = used('gravedigger', ['ghoul', 'ghoul', 'skeleton_soldier', 'skeleton_archer'], 24);
     for (const s of ['bury', 'dig_in']) expect(digger.has(s), `gravedigger ${s}`).toBe(true);
   });
 });

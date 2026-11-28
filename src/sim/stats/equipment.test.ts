@@ -236,7 +236,7 @@ describe('createHero (real kits)', () => {
     expect(t.inventory.equipment.belt?.baseId).toBe('leather_belt');
     expect(computeStats(t).armorByPart.torso).toBeGreaterThan(0);
     const o = createHero({ name: 'O', origin: 'occultist' }, gen());
-    expect(o.inventory.scrolls.map((x) => x?.baseId)).toEqual(['scroll_ember_volley', 'scroll_rite_of_mending']);
+    expect(o.inventory.scrolls.map((x) => x?.baseId)).toEqual(['tome_ember_volley', 'scroll_rite_of_mending']);
     const g = createHero({ name: 'G', origin: 'gravedigger' }, gen());
     expect(g.inventory.equipment.mainHand?.baseId).toBe('gravedigger_shovel');
     expect(g.inventory.equipment.offHand).toBeNull();

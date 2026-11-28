@@ -157,7 +157,10 @@ new map, keep everything) or `extract(state, 'boss')`.
   * fled (contract-6, ruling R1) → the hero slips PAST the fight: he stays on the node, marked `visited` + `fled`
     (passed for movement, never fought again), no loot, no XP, `FLEE_STRESS` (10) stress; events `combatEnded
     { outcome: 'fled', fledNode }` then `stress { reason: 'fled' }`. Bosses cannot be fled.
-* **Room XP**: 3 × depth per room left (`ROOM_XP_PER_DEPTH`).
+* **Room XP**: 18 × depth per room left (`ROOM_XP_PER_DEPTH`), next to sim-combat's fight XP ×4 (`XP_MULT`); ruling
+  #801: a depth-1 clear brings a new hero to level 3 by the boss room — the careful bot, who fights ~2.5 standard rooms
+  on the way, arrives at level 3 in 68% of 1 200 first expeditions (mean 3.08); a hero who fights every room is level 3. The hero spends skill points between
+  rooms (the build is locked only during a fight).
 * **useItem** outside combat (map, rooms, village where allowed): meds need something to treat, `torch_bundle` adds
   light, `ration` feeds, oils coat the main hand (or `target.weaponId`; refused without a striking weapon — not a shield, catalyst or lantern), `return_bell` extracts, `lethe_water` refunds `target.nodeId`
   (checked with `canRefund`, then spent).
@@ -256,3 +259,57 @@ deathblows on head/torso while total HP is still 20–60, after elites, ambushes
 light. The bot is simple (no gear upgrades beyond re-kitting, rings the bell before a boss below level 3); the numbers
 describe the run flow working end to end, not the intended difficulty — balance belongs to the combat bands
 (docs/systems/combat.md).
+
+## 8. Expedition targets (balance pass 2, #357)
+
+The game must be brutal but not hopeless. Measured with `measureExpeditions` (src/sim/run/expeditions.ts; tools' `pnpm sim:expeditions` reports the same against the block below, tiers `fresh` = `first`, `l4` = `veteran`, metrics per docs/TESTING.md): the bot
+as a competent-player proxy (field care between rooms, default tactics, shopping from the 250 starting gold, fights a
+boss only when healthy, otherwise rings the bell / takes an exit). `first` = a new hero's first expedition (stops
+after the depth-1 boss); `veteran` = level 4, worn gear one tier up (magic, item level 2), rested (full HP and essence), +300 gold, may descend to
+depth 2. Fractions of expeditions; `healthyStandardDeaths` = share of deaths in a standard combat room entered with
+≥ 70% HP (deaths should come from greed — pushing on hurt, darkness, hunger — not from healthy heroes).
+Print: `EXPEDITIONS=1 EXP_SEEDS=200 pnpm vitest run src/sim/run/expeditions.bench.test.ts`.
+
+```expedition-targets
+[{"tier": "fresh", "survive": [0.55, 0.65], "reachBoss": [0.55, 0.65], "killBoss": [0.25, 0.35], "healthyDeaths": [0, 0.2], "note": "a new hero's first expedition, stopping after the depth-1 boss"},
+ {"tier": "l4", "killBoss": [0.45, 0.6], "extractFromD2": [0.1, 0.2], "healthyDeaths": [0, 0.25], "note": "level 4, worn gear one tier up, rested, +300 gold, may descend to depth 2"}]
+```
+
+Split of the levers: sim-world — escape and recovery (bot realism, return bell price, rests, room mix and elite placement, treatment prices); sim-combat — in-fight lethality (deathblows on
+healthy heroes, depth-1 elites and bosses).
+
+| run (120 seeds) | survived | reached boss | killed boss | depth 2 | extracted from d2 | healthy standard deaths |
+|---|---|---|---|---|---|---|
+| first, before pass 2 | 15% | 48% | 11% | – | – | 19 of 102 deaths |
+| veteran, before pass 2 | 24% | 54% | 30% | 19% | 3% | 33 of 91 deaths |
+| first, sim-world levers, interim (160 seeds) | 35% | 51% | 15% | – | – | 18 of 104 deaths |
+| veteran, sim-world levers, interim (160 seeds) | 36% | 64% | 34% | 18% | 5% | 26 of 103 deaths |
+| first, bot + sim-combat pass 2 (e819aed), `sim:expeditions` 640 | 52% | 64% | 25% | – | – | 15 of 307 deaths |
+| veteran, bot + sim-combat pass 2 (e819aed), `sim:expeditions` 640 | 51% | 82% | 51% | 31% | 16% | 65 of 312 deaths |
+| first, balance-2 tip (fight XP ×4, room XP 18×depth, points spent in the dungeon), `sim:expeditions` 640 | 57% | 63% | 27% | – | – | 23 of 273 deaths |
+| veteran, balance-2 tip, `sim:expeditions` 640 | 58% | 72% | 45% | 26% | 14% | 51 of 271 deaths |
+| first, balance-2 tip, `measureExpeditions` 1 200 seeds (three seed ranges) | 59% | 62% | 28% | – | – | 37 of 498 deaths |
+
+Rulings #801: (1) a fresh starter's first standard room may read 97–100% (sim-combat); (2) XP: a depth-1 clear brings
+a new hero to level 3 by the boss — sim-combat's fight XP ×4 plus room XP 18 × depth: of 1 200 first expeditions 743
+reached the Warden, 508 of them at level 3 (68%; mean 3.08, it was 1.97 before). All level-3 arrivals win 225 of 508
+= 44%, the subset at ≥ 90% HP at entry (with whatever supplies the bot had left) 222 of 504 = 44%; level-2 arrivals
+win 115 of 235 = 49%. sim-combat's direct fixture (healthy level-3 starter, 3 vials, 3 bandages) wins 59%, so the
+Warden was left as is; the expedition gap is the state the hero arrives in (supplies spent, conditions, the bot's
+random skill nodes). (3) `greedDeathShare` is no target: the careful proxy never pushes on hurt. Information only, a
+greedy persona (`--policy '{"greed":1,"extractBelowHpPct":15,"bossMinHpPct":40,"fleeBelowHpPct":15}'`, 320 runs):
+46% survive, 78% reach the boss, 31% kill it; 5 of 173 deaths are "greed" by tools' class, 144 are the boss.
+
+Targets revised by the coordinator (#844, "brutal but not hopeless"): first expedition reach 55–65% (was 45–55: more
+heroes seeing the Warden is good), veteran boss kill 45–60% (was 50–60) and extraction from depth 2 10–20%. All
+in band on the balance-2 tip; veteran boss kill 45% sits on the edge — EDGE, WATCH (level-4 arrivals win 64%, the
+gap is reach: 72%, with depth-2 standard deaths of the gravedigger, depth 2 being tuned for level 8).
+
+Interim numbers (before sim-combat's pass 2), sim-world levers so far: the return bell affordable (sim-items: value
+45), the bot plans its path (cheapest danger path to the boss over the DAG, unrevealed rooms at the dungeon's expected
+danger: fights cost, elites a lot unless fresh, rests/exits welcome when hurt), flees a losing
+non-boss fight below 40% HP, rings the bell below 50% HP, with a crippled leg or weapon arm (sim-combat #481: limbs decide
+fights), or before a boss when below 90% HP, carries a field surgery kit, and fights the boss when
+healthy. Deaths now come mostly from the depth-1 boss (63 of 112 first-expedition deaths; boss win ≈ 25% at level
+1–2) and from deathblows in standard rooms — both in-fight lethality (sim-combat).  A room-clear part regeneration was tried
+(+10% per room) and moved nothing measurable; it is not in the game.

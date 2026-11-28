@@ -11,7 +11,7 @@ import { ATTRIBUTES, CREATURE_PARTS, DAMAGE_TYPES, MAIN_HAND_BASES, OFF_HAND_BAS
 import type { ItemBaseId, SpellId } from '../../data/ids';
 import { ENCOUNTERS, instantiateEncounter } from '../../data/enemies';
 import { findSkill, getStatusDef } from '../../data/skills';
-import { addStress, addWound, applyDamageToPart, validateBody, validateMind } from '../body';
+import { addStress, addWound, applyDamageToPart, partMaxHp, validateBody, validateMind } from '../body';
 import { computeStats } from '../stats';
 import { ATB_GAUGE_MAX, HERO_COMBATANT_ID } from '../types';
 import type { CombatCommand, CombatEvent, CombatState, Hero } from '../types';
@@ -135,6 +135,14 @@ function checkState(state: CombatState, hero: Hero, problems: string[]): void {
   }
   if (!Number.isInteger(state.light) || state.light < 0 || state.light > 100) problems.push(`light ${state.light}`);
   for (const e of sharedReferences({ state, hero }, 3)) problems.push(`shared reference ${e}`);
+  {
+    // Part HP never exceeds what the hero's stats allow right now (a max HP lost mid-fight clamps at once).
+    const maxHp = computeStats(hero, { light: state.light, ...(state.context.buffs ? { buffs: state.context.buffs } : {}) }).stats.maxHp;
+    for (const part of ['head', 'torso', 'armL', 'armR', 'legL', 'legR'] as const) {
+      const max = partMaxHp(maxHp, part);
+      if (hero.body.parts[part].hp > max) problems.push(`hero ${part} hp ${hero.body.parts[part].hp} > max ${max}`);
+    }
+  }
   for (const e of validateBody(hero.body)) problems.push(`body: ${e}`);
   for (const e of validateMind(hero.mind)) problems.push(`mind: ${e}`);
   for (const s of hero.statuses) if (!getStatusDef(s.status).persistent) problems.push(`hero keeps fight-only status ${s.status}`);

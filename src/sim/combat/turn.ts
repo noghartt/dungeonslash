@@ -10,7 +10,7 @@ import { mirrorHeroOut, refreshHero, syncHeroBody } from './create';
 import { heal, inflict, kill, stressHeroBy } from './damage';
 import { fireTriggers } from './effects';
 import { chooseIntent, refreshIntents } from './enemy-ai';
-import { defOf, effectiveLight, emit, heroOf, isHero, lightBandOf, living, makeFight, partOf, roll, trunkOf } from './fight';
+import { defOf, effectiveLight, emit, emitExpired, heroOf, isHero, lightBandOf, living, makeFight, partOf, roll, trunkOf } from './fight';
 import type { Fight } from './fight';
 import { afflictionDef, lootOf } from './peers';
 import * as P from './prose';
@@ -18,7 +18,7 @@ import { nameOf, say } from './prose';
 import { effStat, hasRule, resistOf, speedOf } from './stats';
 import { RESIST_STAT } from '../../data/ids';
 import type { CreatureId } from '../../data/ids';
-import { DARKNESS_STRESS, LIGHT_BURN_EVERY, STRESS, STUN_IMMUNITY_KEY, STUN_IMMUNITY_TURNS, XP_PER_LEVEL } from './tuning';
+import { DARKNESS_STRESS, LIGHT_BURN_EVERY, STRESS, STUN_IMMUNITY_KEY, STUN_IMMUNITY_TURNS, XP_MULT, XP_PER_LEVEL } from './tuning';
 
 // --- ATB --------------------------------------------------------------------------------------------------------
 
@@ -182,7 +182,7 @@ function expire(f: Fight, c: Combatant, statuses: readonly StatusInstance[], buf
     if (statuses.includes(s) && s.duration !== -1) {
       s.duration -= 1;
       if (s.duration <= 0) {
-        emit(f, { type: 'statusExpired', target: c.id, status: s.status, by: 'time' });
+        emitExpired(f, c, s, 'time');
         if (s.status === 'stun') c.cooldowns[STUN_IMMUNITY_KEY] = STUN_IMMUNITY_TURNS;
         continue;
       }
@@ -247,6 +247,8 @@ function burnLight(f: Fight): void {
 
 function takeTurn(f: Fight, c: Combatant): void {
   const { state } = f;
+  f.acting = c;
+  f.tempo = 0;
   emit(f, { type: 'turnStart', actor: c.id, turn: state.turn });
   for (const key of Object.keys(c.cooldowns)) {
     const left = (c.cooldowns[key] ?? 0) - 1;
@@ -281,7 +283,8 @@ function takeTurn(f: Fight, c: Combatant): void {
   if (c.alive) {
     expire(f, c, statuses, buffs);
     c.turns += 1;
-    c.gauge = 0;
+    // A turn empties the gauge, except for what a quick action of its own put back (`Fight.tempo`).
+    c.gauge = Math.max(0, Math.min(ATB_GAUGE_MAX - 1, Math.round(f.tempo)));
     if (c.turnsLeft !== undefined) {
       c.turnsLeft -= 1;
       if (c.turnsLeft <= 0) kill(f, c, { cause: 'expired' });
@@ -315,7 +318,7 @@ function finish(f: Fight, outcome: CombatOutcome): void {
     kills.push(e.defId);
     const def = defOf(e);
     if (!def) continue;
-    xp += def.xp * (1 + XP_PER_LEVEL * (e.level - 1));
+    xp += def.xp * XP_MULT * (1 + XP_PER_LEVEL * (e.level - 1));
     if (outcome === 'victory' && def.loot) {
       for (const item of lootOf(def.loot, f.gen, {
         depth: state.context.depth,
@@ -330,6 +333,9 @@ function finish(f: Fight, outcome: CombatOutcome): void {
     }
   }
   xp = Math.max(0, Math.round(xp * Math.max(0, 1 + (c.stats.xpGain ?? 0) / 100)));
+  // contract-6: a hero who slips past a fight earns nothing from it, whatever fell before he ran; a dead one
+  // keeps the tally for the summary (the run decides what a death is worth).
+  if (outcome === 'fled') xp = 0;
 
   // Fight-long things end with the fight: summons fall, the weapon's coating wears by one fight.
   for (const s of state.combatants) {
@@ -362,10 +368,8 @@ function finish(f: Fight, outcome: CombatOutcome): void {
     say(f, 'info', P.END.victory);
     if (xp > 0) emit(f, { type: 'xp', amount: xp });
     if (loot.length > 0) emit(f, { type: 'loot', items: structuredClone(loot) });
-  } else if (outcome === 'fled') {
-    say(f, 'info', P.END.fled);
-    if (xp > 0) emit(f, { type: 'xp', amount: xp });
-  } else say(f, 'death', P.END.defeat);
+  } else if (outcome === 'fled') say(f, 'info', P.END.fled);
+  else say(f, 'death', P.END.defeat);
   emit(f, { type: 'combatEnd', outcome, result: structuredClone(result) });
 }
 
@@ -385,7 +389,9 @@ export function step(state: CombatState, hero: Hero, ids: IdSource): CombatEvent
     }
     outcome = outcomeNow(state);
   }
-  if (f.heroDirty && heroOf(state).alive) refreshHero(f);
+  // Also for a hero who died this turn: the wound that killed him may have lowered his max HP, and the body
+  // he leaves must not hold more HP in a part than that (the run reads it for the death screen and patch-up).
+  if (f.heroDirty) refreshHero(f);
   if (outcome) finish(f, outcome);
   else mirrorHeroOut(f);
   return f.out;

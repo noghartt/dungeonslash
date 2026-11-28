@@ -361,7 +361,8 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   }),
   atk('enemy_executioner_chop', 'Chop', 'slash', 11, 16, {
     acc: 82,
-    called: { parts: ['arm', 'leg'], weight: 3 },
+    // He takes legs: a hero on one leg is slow, a hero without a sword arm is no fight at all.
+    called: { parts: ['leg'], weight: 2.5 },
     sever: 0.3,
     then: [bleed(0.2, true), bleed(0.3)],
     anim: 'swing_heavy',
@@ -437,8 +438,8 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     sfx: 'bone_crunch',
     log: ['A storm of bone splinters; one buries itself in {target\'s} {part}.', 'Shards of the Warden itself flense {target\'s} {part}.'],
   }),
-  atk('enemy_mother_gnaw', 'Gnaw', 'pierce', 9, 13, {
-    then: [blight(0.5)],
+  atk('enemy_mother_gnaw', 'Gnaw', 'pierce', 8, 11, {
+    then: [blight(0.4)],
     anim: 'bite',
     sfx: 'gore_squelch',
     log: ['{actor\'s} incisors, long as daggers, go through {target\'s} {part}.', '{actor} gnaws at {target\'s} {part} with a sound like a saw.'],
@@ -452,29 +453,29 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     log: ['{actor\'s} naked tail, thick as a thigh, whips across {target\'s} {part}.', 'The tail comes round out of the dark and takes {target} in the {part}.'],
   }),
   util('enemy_birth_brood', 'Birth Brood', SELF, [{ kind: 'summon', creature: 'bone_rat_swarm', side: 'enemy' }], {
-    cd: 4,
+    cd: 6,
     anim: 'buff',
     sfx: 'rat_squeal',
     log: ['{actor\'s} belly splits along a seam and pours out young.', 'A litter spills wet and squealing from {actor} and comes on at once.'],
   }),
-  atk('enemy_plague_breath', 'Plague Breath', 'blight', 5, 8, {
+  atk('enemy_plague_breath', 'Plague Breath', 'blight', 4, 6, {
     target: FOES,
     acc: 92,
-    then: [blight(0.8, 2)],
+    then: [blight(0.7)],
     cd: 4,
     anim: 'breath',
     sfx: 'monster_growl',
     log: ['{actor} exhales the inside of a mass grave over {target}.', 'A yellow breath rolls over {target\'s} {part} and the skin puckers.'],
   }),
-  dread('enemy_mother_squeal', 'Brood Squeal', 9, 12, {
+  dread('enemy_mother_squeal', 'Brood Squeal', 7, 10, {
     target: FOES,
     cd: 4,
     sfx: 'rat_squeal',
     log: ['{actor} squeals, and the walls squeal back.', 'The sound {actor} makes is answered from every hole in the room.'],
   }),
-  dread('enemy_choir_dirge', 'Dirge', 11, 15, {
+  dread('enemy_choir_dirge', 'Dirge', 8, 11, {
     target: FOES,
-    cd: 3,
+    cd: 4,
     sfx: 'monster_screech',
     log: ['The Choir sings. It is a hymn {target} knew as a child, with the words changed.', 'A hundred mouths find the same note and hold it against {target\'s} skull.'],
   }),
@@ -485,9 +486,9 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     sfx: 'gore_squelch',
     log: ['One of {actor\'s} mouths closes on {target\'s} {part}.', 'Teeth, and behind them more teeth, meet in {target\'s} {part}.'],
   }),
-  atk('enemy_swallow', 'Swallow', 'blunt', 13, 18, {
+  atk('enemy_swallow', 'Swallow', 'blunt', 11, 15, {
     acc: 78,
-    then: [stun(0.35), stress(6)],
+    then: [stun(0.3), stress(4)],
     cd: 4,
     anim: 'bite',
     sfx: 'gore_squelch',
@@ -504,17 +505,17 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     ],
     { cd: 4, anim: 'shriek', sfx: 'monster_screech', log: ['Half the Choir goes sharp. {target\'s} teeth ache; the room doubles.', 'The harmony breaks on purpose, inside {target\'s} head.'] },
   ),
-  atk('enemy_tentacle_lash', 'Tongue Lash', 'slash', 8, 12, {
+  atk('enemy_tentacle_lash', 'Tongue Lash', 'slash', 7, 10, {
     target: REACH,
     then: [bleed(0.3)],
     anim: 'claw',
     sfx: 'hit_flesh',
     log: ['A tongue studded with milk teeth rasps the skin off {target\'s} {part}.', '{actor\'s} long tongue wraps {target\'s} {part} and pulls a layer away.'],
   }),
-  atk('enemy_crescendo', 'Crescendo', 'occult', 10, 14, {
+  atk('enemy_crescendo', 'Crescendo', 'occult', 8, 11, {
     target: FOES,
     acc: 95,
-    then: [stress(8)],
+    then: [stress(5)],
     cd: 4,
     anim: 'shriek',
     sfx: 'boss_roar',
@@ -585,19 +586,19 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     'Stigmata',
     FOE,
     [
-      { kind: 'damage', damageType: 'occult', amount: { min: 5, max: 8 }, canCrit: false },
-      { kind: 'status', status: 'bleed', severity: 'heavy', duration: -1, chance: 0.7 },
+      { kind: 'damage', damageType: 'occult', amount: { min: 4, max: 7 }, canCrit: false },
+      { kind: 'status', status: 'bleed', severity: 'heavy', duration: -1, chance: 0.35 },
     ],
     { anim: 'cast', sfx: 'spell_blood', log: ['{actor} shows its palms. Holes open in {target\'s} own.', 'The Saint\'s wounds appear on {target}, one by one.'] },
   ),
-  dread('enemy_saint_tears', 'Tears of the Saint', 10, 14, {
+  dread('enemy_saint_tears', 'Tears of the Saint', 7, 10, {
     target: FOES,
     cd: 3,
     anim: 'cast',
     sfx: 'debuff',
     log: ['{actor} weeps red. {target} finds they are weeping too.', 'The Saint cries for {target}, already, as for the dead.'],
   }),
-  atk('enemy_martyr_embrace', 'Martyr\'s Embrace', 'pierce', 11, 15, {
+  atk('enemy_martyr_embrace', 'Martyr\'s Embrace', 'pierce', 9, 13, {
     acc: 82,
     then: [bleed(0.5), selfHeal(6, 9)],
     cd: 3,
@@ -605,31 +606,31 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     sfx: 'gore_squelch',
     log: ['{actor} takes {target} in its arms; the nails in them go through {target\'s} {part}.', '{actor} embraces {target}. The thorns do the rest to the {part}.'],
   }),
-  util('enemy_false_miracle', 'False Miracle', ALLIES, [{ kind: 'heal', amount: { min: 12, max: 16, scale: 'none' } }, { kind: 'status', status: 'frenzy', duration: 2 }], {
+  util('enemy_false_miracle', 'False Miracle', ALLIES, [{ kind: 'heal', amount: { min: 8, max: 11, scale: 'none' } }, { kind: 'status', status: 'frenzy', duration: 2 }], {
     cd: 5,
     anim: 'cast',
     sfx: 'spell_holy',
     log: ['A red light falls on {target} and it rises, healed and howling.', 'The Saint\'s miracle closes {target\'s} wounds and empties its eyes.'],
   }),
-  util('enemy_call_pilgrims', 'Call the Pilgrims', SELF, [{ kind: 'summon', creature: 'blood_cultist', side: 'enemy' }], {
+  util('enemy_call_pilgrims', 'Call the Pilgrims', SELF, [{ kind: 'summon', creature: 'blood_cultist', side: 'enemy', turns: 4 }], {
     cd: 5,
     anim: 'cast',
     sfx: 'death_bell',
     log: ['A bell tolls somewhere above. A pilgrim crawls in on its knees and stands.', '{actor} raises a hand; a worshipper answers with a knife.'],
   }),
-  atk('enemy_rain_of_blood', 'Rain of Blood', 'occult', 6, 9, {
+  atk('enemy_rain_of_blood', 'Rain of Blood', 'occult', 5, 8, {
     target: FOES,
     acc: 95,
-    then: [bleed(0.4), stress(5)],
+    then: [bleed(0.4), stress(3)],
     cd: 3,
     anim: 'cast',
     sfx: 'spell_blood',
     log: ['It rains indoors, warm and red; where it lands on {target\'s} {part} it burns.', 'The vault weeps blood on {target}.'],
   }),
-  atk('enemy_bridal_kiss', 'Bridal Kiss', 'pierce', 9, 13, {
+  atk('enemy_bridal_kiss', 'Bridal Kiss', 'pierce', 8, 11, {
     acc: 85,
     called: { parts: ['head', 'torso'], weight: 2 },
-    then: [selfHeal(8, 12), bleed(0.4)],
+    then: [selfHeal(3, 5), bleed(0.35)],
     anim: 'bite',
     sfx: 'gore_squelch',
     log: ['{actor} kisses {target\'s} {part}. Her teeth are behind it.', '{actor} lifts her veil just far enough to drink from {target\'s} {part}.'],
@@ -638,17 +639,17 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     'enemy_veil_dance',
     'Veil Dance',
     SELF,
-    [{ kind: 'buff', name: 'Veil Dance', turns: 2, positive: true, bonus: { modifiers: [{ target: 'dodge', kind: 'flat', value: 30 }] } }, { kind: 'status', status: 'riposte', duration: 2, potency: 80 }],
+    [{ kind: 'buff', name: 'Veil Dance', turns: 2, positive: true, bonus: { modifiers: [{ target: 'dodge', kind: 'flat', value: 20 }] } }, { kind: 'status', status: 'riposte', duration: 2, potency: 45 }],
     { cd: 4, anim: 'buff', sfx: 'buff', log: ['{actor} turns, and turns, and is not where she was.', 'Red silk fills the air; the Bride is somewhere inside it.'] },
   ),
-  dread('enemy_bride_mesmerize', 'Vow', 9, 12, {
-    then: [stun(0.4)],
+  dread('enemy_bride_mesmerize', 'Vow', 7, 10, {
+    then: [stun(0.35)],
     cd: 4,
     anim: 'cast',
     sfx: 'debuff',
     log: ['"Do you take me," asks {actor}, and {target\'s} mouth starts to answer.', '{actor} holds out a ring. {target} has already reached for it.'],
   }),
-  atk('enemy_talon_waltz', 'Talon Waltz', 'slash', 5, 8, {
+  atk('enemy_talon_waltz', 'Talon Waltz', 'slash', 4, 7, {
     target: foeHits(3),
     acc: 86,
     then: [bleed(0.3)],
@@ -657,21 +658,21 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     sfx: 'hit_flesh',
     log: ['{actor} dances past; her nails part {target\'s} {part} in passing.', 'A step, a turn, and {target\'s} {part} is open.'],
   }),
-  util('enemy_call_groom', 'Call the Grooms', SELF, [{ kind: 'summon', creature: 'vampire_thrall', side: 'enemy' }], {
-    cd: 6,
+  util('enemy_call_groom', 'Call the Grooms', SELF, [{ kind: 'summon', creature: 'vampire_thrall', side: 'enemy', turns: 4 }], {
+    cd: 7,
     anim: 'cast',
     sfx: 'monster_screech',
     log: ['{actor} claps twice. One of her husbands drops from the rafters.', 'A pale groom in a rotted tailcoat answers {actor\'s} call.'],
   }),
-  atk('enemy_wedding_feast', 'Wedding Feast', 'pierce', 14, 19, {
+  atk('enemy_wedding_feast', 'Wedding Feast', 'pierce', 12, 16, {
     acc: 82,
-    then: [selfHeal(14, 18), bleed(0.6, true), stress(6)],
+    then: [selfHeal(8, 12), bleed(0.4, true), stress(5)],
     cd: 4,
     anim: 'bite',
     sfx: 'gore_squelch',
     log: ['{actor} opens {target\'s} {part} with both hands and feeds like a bride at her table.', 'The feast begins at {target\'s} {part}.'],
   }),
-  dread('enemy_bride_shriek', 'Widow\'s Shriek', 11, 15, {
+  dread('enemy_bride_shriek', 'Widow\'s Shriek', 8, 11, {
     target: FOES,
     then: [{ kind: 'status', status: 'shocked', duration: 2, chance: 0.4 }],
     cd: 4,
