@@ -31,8 +31,12 @@ export const HORIZON_Y = 128;
 
 /** Battle: enemy ranks 1..4 become distances in front of the camera (index 0 = rank 1). */
 export const RANK_DIST = [1.5, 2.5, 3.5, 4.5] as const;
-/** Lateral offset (world units, + = right) per rank so the ranks do not hide each other. */
-export const RANK_LANE = [-0.28, 0.3, -0.26, 0.28] as const;
+/**
+ * Lateral offset (world units, + = right) per rank: a fan, so all four ranks read at once. On screen (lane ·
+ * FP_FOCAL / RANK_DIST) the ranks stand at about −142, +90, −49 and +14 px from the centre: rank 1 left, rank 3 beside
+ * it, rank 4 in the middle, rank 2 right, which leaves the right fifth of the frame to the main-hand view model.
+ */
+export const RANK_LANE = [-0.62, 0.66, -0.5, 0.18] as const;
 /** Sprite pixels per world unit when a billboard is authored for rank r (1:1 on screen at RANK_DIST[r]). */
 export const RANK_PX_PER_UNIT = RANK_DIST.map((d) => FP_FOCAL / d) as unknown as readonly [number, number, number, number];
 /** Reference heights (world units): a man is 0.85 (≈1.75 m), a size-2 boss ~1.3–1.6. */

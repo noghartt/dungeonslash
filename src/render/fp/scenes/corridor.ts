@@ -18,12 +18,14 @@ import type { ComposedScene, FpSceneDef } from './scene';
 //                     facing the camera, a skull-niche wall N
 //   row 3             the gallery itself, 10 cells to the crypt door D; the moon grate is over cell (5, 3)
 //   row 4, x 3–4      a burial recess on the right with a coffin against its far wall
+// The wall cells beside the camera are plain catacomb brick: a bone wall half a cell from the eye magnifies into
+// blobs.
 const ROWS = [
   '#BLBN###########',
   '#...vG..########',
-  '#N.d.NBL#NBL####',
+  '##.d.NBL#NBL####',
   '#C.....v...D####',
-  '#LB..#BNL#NB####',
+  '###..#BNL#NB####',
   '###LB###########',
 ];
 const GRATE = { cx: 5, cy: 3 };
@@ -147,10 +149,10 @@ export function stageCorridor(light: number, tMs: number, camera: FpCamera = COR
   st.prop('bone_pile', 6.9, 1.7, 0, { flipX: true });
 
   // right recess (cells 3–4, row 4): a coffin stood against its far wall, bones, candles at its foot
-  st.prop('coffin_upright', 4.8, 4.5, 0, { seed: 1 });
-  st.prop('bone_pile', 4.25, 4.72);
-  st.fixture('candle_cluster', 4.45, 4.18, 0, { seed: 5, index: 1 });
-  st.prop('skull', 3.7, 4.35, 0, { seed: 2 });
+  st.prop('coffin_upright', 4.8, 4.14, 0, { seed: 1 });
+  st.prop('bone_pile', 4.3, 4.7);
+  st.fixture('candle_cluster', 4.35, 4.34, 0, { seed: 5, index: 1 });
+  st.prop('skull', 3.9, 4.2, 0, { seed: 2 });
 
   // along the gallery
   st.prop('bone_pile', 8.4, 3.76, 0, { flipX: true });
@@ -170,13 +172,16 @@ export function stageCorridor(light: number, tMs: number, camera: FpCamera = COR
   return st;
 }
 
+/** the two-handed shovel's idle pose crosses the frame centre: it is held low in the right corner while exploring */
+const SHOVEL_NUDGE: readonly [number, number] = [92, 56];
+
 function corridor(light: number, tMs: number): ComposedScene {
   const st = stageCorridor(light, tMs);
   const hands = handsOf({ origin: 'gravedigger', light, tMs });
   return {
     scene: st.scene(FOG.ossuary),
     overlay(frame: PixelBuffer) {
-      drawHands(frame, hands, handsTint(light), [[0, 0], [52, 30]]);
+      drawHands(frame, hands, handsTint(light), [[0, 0], SHOVEL_NUDGE]);
       drawExplorationHud(frame, explorationHud(light));
     },
   };
@@ -213,7 +218,7 @@ function walk(tMs: number): ComposedScene {
     overlay(frame: PixelBuffer) {
       drawHands(frame, hands, handsTint(light), [
         [0, bob * 2],
-        [52, 30 + bob * 2],
+        [SHOVEL_NUDGE[0], SHOVEL_NUDGE[1] + bob * 2],
       ]);
       drawExplorationHud(frame, explorationHud(light));
     },

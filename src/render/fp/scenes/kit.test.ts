@@ -5,6 +5,7 @@ import { FP_FOCAL, RANK_DIST, RANK_LANE, TEX, type FpDecals, type FpSprite } fro
 import { FACING, buildFpMap, project } from '../core';
 import { FP_ENEMY_IDS, fpEnemyDistance, fpEnemyHeight, renderFpEnemy, renderFpGib } from '../actors';
 import { cathedralTex, flameProp, ossuaryTex, sceneProp, splitFlames } from './assets';
+import { swingTime } from './battle';
 import { nicheRows, walkCamera } from './corridor';
 import { DRESSING_IDS, dressing } from './dressing';
 import { Stage, candleLevel, ladderScale, mergeDecals, sconceLevel, stackPlates, wispToLayers } from './kit';
@@ -257,6 +258,23 @@ describe('helpers', () => {
     const count = (s: FpSprite): number => s.buf.data.filter((c) => c >>> 24 === 255).length;
     expect(layers.map((l) => count(l.sprite))).toEqual([3, 2, 1]);
     expect(layers.every((l) => l.alpha > 0 && l.alpha < 0.5)).toBe(true);
+  });
+
+  it('the decapitation swing: wind-up, the blow on the strike frame, a hit-stop that holds it, then the rest', () => {
+    // the blow lands at clock 300; the clip's strike frame is 200–299 ms
+    expect(swingTime(50)).toBeLessThan(0);
+    expect(swingTime(100)).toBe(0);
+    expect(swingTime(300)).toBe(200);
+    for (const clock of [300, 400, 520, 549]) {
+      expect(swingTime(clock)).toBeGreaterThanOrEqual(200);
+      expect(swingTime(clock)).toBeLessThan(300);
+    }
+    expect(swingTime(550)).toBe(300);
+    let last = -Infinity;
+    for (let clock = 0; clock < 2600; clock += 10) {
+      expect(swingTime(clock)).toBeGreaterThan(last);
+      last = swingTime(clock);
+    }
   });
 
   it('the walk steps one cell forward, in steps, and loops', () => {
