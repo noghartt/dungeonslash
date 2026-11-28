@@ -227,7 +227,8 @@ describe('fuzz: random allocate / refund', () => {
         expect(validateBody(h.body)).toEqual([]);
         for (const p of BODY_PARTS) expect(h.body.parts[p].hp).toBeLessThanOrEqual(partMaxHp(stats.stats.maxHp, p));
         expect(h.essence).toBeLessThanOrEqual(stats.stats.maxEssence);
-        expect(h.inventory.scrolls.length).toBe(stats.stats.scrollSlots);
+        expect(h.inventory.scrolls.length).toBeGreaterThanOrEqual(stats.stats.scrollSlots);
+        if (h.inventory.scrolls.length > stats.stats.scrollSlots) expect(h.inventory.scrolls[h.inventory.scrolls.length - 1]).not.toBeNull();
       }
     }
   });

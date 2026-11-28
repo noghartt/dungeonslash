@@ -161,8 +161,7 @@ over links, ties broken by allocation order then link order (stable preview); it
 allocatePath, exported for other actions that change maxHp / maxEssence / scrollSlots, e.g. equipment): parts above
 their new maximum drop to it (`clampBody`) and essence is clamped to the new maxEssence; a HIGHER maximum refills
 nothing, so swapping +HP / +essence gear or nodes back and forth can never farm resources. Prepared scroll slots
-grow with empty slots at the end or shrink by dropping empty slots from the end. A change that would leave more
-prepared scrolls than slots is refused with `no_space` (`canRefund` reports it too) and the hero is left untouched. During an expedition pass the run
+follow `syncScrollSlotCount` (below): a refund that lowers `scrollSlots` is allowed and seals the excess. During an expedition pass the run
 context: `allocateNode / refundNode / allocatePath / canRefund(hero, nodeId, { light, buffs })`, so buffed
 maxima and buffed scroll slots count (sim/run's `lethe_water` must do this).
 
@@ -279,13 +278,17 @@ The 8 GDD keystones use their `KeystoneId` (`node.keystone` set); the 4 extras (
 | w_nw | Luck (+2 Luck) · Vitality (+2 Vitality) |
 | nw_n | Willpower (+2 Willpower) · Strength (+2 Strength) |
 
-### Prepared scroll slots vs `scrollSlots` during an expedition
+### Prepared scroll slots vs the `scrollSlots` stat (coordinator rule #476)
 
-A shrink during a run (concussion or sepsis lowering INT, a buff expiring) is allowed transiently: a prepared
-scroll is never forced out in a fight. Slots with index ≥ `scrollSlots` are **sealed** (sim-combat never casts
-from them; the UI shows them sealed). sim-world (`settleHero`) grows the slots at once and shrinks them whenever
-the scroll has somewhere to go (bags, else the room's loot pile). Invariant: in a run `scrolls.length ≥
-scrollSlots`, in the village `scrolls.length === scrollSlots`. Tree actions reconcile both ways themselves.
+Nothing is ever forced out of a prepared slot. Slots with index ≥ `scrollSlots` are **sealed**: the scroll stays
+but cannot be cast (sim-combat: failed requirement; tactics skip it), the UI shows the seal and its reason
+(concussion, sepsis, expired boon…). The player may unprepare it by hand; it unseals when the stat recovers.
+Sync (`syncScrollSlotCount(hero, slots)` in sim/stats; sim-world's sync points: after every fight, on room
+entry, at Rest, on return to the village, after village actions that change stats; tree actions call it
+themselves): GROW to the stat at once; TRIM trailing empty slots beyond the stat; never move an occupied slot
+(an empty slot in the middle stays, so the scrolls after it keep their index). `sealedScrollSlots(hero, slots)`
+lists the sealed indices. Invariant (outside fights): `scrolls.length === max(scrollSlots, last occupied index
++ 1)`, i.e. `≥ scrollSlots` and the last slot beyond the stat is occupied.
 
 ## 7. Body (GDD §4.1, ADR 0006; src/sim/body/body.ts)
 

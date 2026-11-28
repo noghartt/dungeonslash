@@ -5,11 +5,11 @@ import { ORIGINS, TREE_START_NODES } from '../../data/ids';
 import { findTreeNode } from '../../data/tree';
 import type { Hero, Result, StatContext, TreeNodeId } from '../types';
 import { computeStats } from './compute';
-import { reconcileStatChange, scrollsFit } from './reconcile';
+import { reconcileStatChange } from './reconcile';
 
 /**
  * Run a tree change atomically: stats before → change → stats after → reconcile resources (HP, essence, scroll
- * slots). When reconciling fails (`no_space`: more prepared scrolls than the new slot count) the change is undone.
+ * slots). Kept transactional: should reconciling ever fail, the change is undone.
  */
 function treeChange(hero: Hero, change: () => void, ctx?: StatContext): Result {
   const before = computeStats(hero, ctx);
@@ -86,8 +86,9 @@ function reachable(hero: Hero, without: TreeNodeId | null): Set<TreeNodeId> {
 }
 
 /**
- * `invalid` (unknown / not allocated), `locked` (the start node), `disconnects_tree`, `no_space` (the refund would
- * leave fewer scroll slots than prepared scrolls).
+ * `invalid` (unknown / not allocated), `locked` (the start node), `disconnects_tree`. A refund that lowers
+ * `scrollSlots` below the prepared scrolls is allowed: the excess slots are sealed (docs/systems/character.md).
+ * `ctx` is accepted for symmetry with refundNode.
  */
 export function canRefund(hero: Hero, nodeId: TreeNodeId, ctx?: StatContext): Result {
   if (!findTreeNode(nodeId) || !hero.tree.allocated.includes(nodeId)) return { ok: false, reason: 'invalid', message: 'not allocated' };
@@ -95,8 +96,7 @@ export function canRefund(hero: Hero, nodeId: TreeNodeId, ctx?: StatContext): Re
   const rest = reachable(hero, nodeId);
   const remaining = new Set(hero.tree.allocated.filter((id) => id !== nodeId && findTreeNode(id)));
   if (rest.size !== remaining.size) return { ok: false, reason: 'disconnects_tree' };
-  const after = computeStats({ ...hero, tree: { allocated: hero.tree.allocated.filter((id) => id !== nodeId) } }, ctx);
-  if (!scrollsFit(hero, after.stats.scrollSlots)) return { ok: false, reason: 'no_space', message: 'unprepare a scroll first' };
+  void ctx;
   return { ok: true, value: undefined };
 }
 
