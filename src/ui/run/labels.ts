@@ -169,3 +169,8 @@ export function conditionName(id: string): string {
     return statusName(id as StatusId);
   }
 }
+
+/** A share in words: 50 → "half", 25 → "a quarter", else "40%". */
+export function shareWords(pct: number): string {
+  return pct === 50 ? 'half' : pct === 25 ? 'a quarter' : pct === 75 ? 'three quarters' : pct === 100 ? 'all' : `${pct}%`;
+}

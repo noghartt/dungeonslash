@@ -12,7 +12,8 @@ import { VillageScene, getVillageArt } from '../../render/scenes/village';
 import type { ScreenProps } from '../../app/router';
 import { state } from '../../app/store';
 import { Button, Panel } from '../base';
-import { EXTRACTION_METHODS, conditionName, dungeonName, plural, splitScars, traumaName, woundName } from '../run/labels';
+import { DEBT_REPAY_SHARE_PCT } from '../../data/ids';
+import { shareWords, EXTRACTION_METHODS, conditionName, dungeonName, plural, splitScars, traumaName, woundName } from '../run/labels';
 import { summaryRows } from '../run/model';
 import { Haul, StatLine } from '../run/summary';
 import '../run/run.css';
@@ -45,7 +46,7 @@ export function ExtractionScreen(_props: ScreenProps) {
               </StatLine>
               {(last.debtRepaid ?? 0) > 0 && (
                 <StatLine label="To the Gravedigger" testid="extraction-debt" tone="hurt">
-                  <span data-repaid={last.debtRepaid} data-debt={last.debt ?? 0}>{`${last.debtRepaid} repaid (half of what came home)${last.debt ? ` · ${last.debt} still owed` : ' · debt cleared'}`}</span>
+                  <span data-repaid={last.debtRepaid} data-debt={last.debt ?? 0}>{`${last.debtRepaid} repaid (${shareWords(DEBT_REPAY_SHARE_PCT)} of what came home)${last.debt ? ` · ${last.debt} still owed` : ' · debt cleared'}`}</span>
                 </StatLine>
               )}
               <StatLine label="Experience" testid="extraction-xp">{`${last.counters.xpGained} XP`}</StatLine>

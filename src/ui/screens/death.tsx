@@ -12,11 +12,11 @@ import { game } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
 import { state } from '../../app/store';
 import { getTraumaDef } from '../../data/body';
-import { DEBT_CAP, DEBT_PRICE_PCT } from '../../data/ids';
+import { DEATH_FEE_BANK_SHARE_PCT, DEBT_CAP, DEBT_PRICE_PCT, DEBT_REPAY_SHARE_PCT } from '../../data/ids';
 import { mindIcon } from '../../render/icons';
 import { DeathScene } from '../../render/scenes/room/death';
 import { Button, Icon } from '../base';
-import { afflictionName, conditionName, deathLine, dungeonName, plural, splitScars, traumaName, woundName } from '../run/labels';
+import { shareWords, afflictionName, conditionName, deathLine, dungeonName, plural, splitScars, traumaName, woundName } from '../run/labels';
 import { stakeOf, summaryRows } from '../run/model';
 import { Haul } from '../run/summary';
 import '../run/run.css';
@@ -84,9 +84,9 @@ export function DeathScreen(_props: ScreenProps) {
       )}
       {last && (last.deathFee ?? 0) > 0 && (
         <p class="death-fee" data-testid="death-fee" data-fee={last.deathFee} data-paid={last.feePaid ?? 0} data-debt={last.debt ?? 0}>
-          {`The Gravedigger bills ${last.deathFee} gold for the patching and takes at most half of what the Vault holds: ${last.feePaid ?? 0} paid`}
+          {`The Gravedigger bills ${last.deathFee} gold for the patching and takes at most ${shareWords(DEATH_FEE_BANK_SHARE_PCT)} of what the Vault holds: ${last.feePaid ?? 0} paid`}
           {(last.debtAdded ?? 0) > 0 ? (
-            <span class="ds-blood">{`, ${last.debtAdded} owed. Debt ${last.debt ?? last.debtAdded} (never more than ${DEBT_CAP}): half of every later income repays it, village prices +${DEBT_PRICE_PCT}% until then.`}</span>
+            <span class="ds-blood">{`, ${last.debtAdded} owed. Debt ${last.debt ?? last.debtAdded} (never more than ${DEBT_CAP}): ${shareWords(DEBT_REPAY_SHARE_PCT)} of every later income repays it, village prices +${DEBT_PRICE_PCT}% until then.`}</span>
           ) : (
             '.'
           )}
