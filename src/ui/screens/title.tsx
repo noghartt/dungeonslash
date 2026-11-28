@@ -5,6 +5,7 @@ import type { ScreenProps } from '../../app/router';
 import { ORIGINS } from '../../data/ids';
 import type { OriginId } from '../../data/ids';
 import { Button, Modal, Tooltip } from '../base';
+import { TITLE_LOGO_AREA } from '../../render/env';
 
 /** Shown until src/data/origins exists (GDD §3.2). */
 const ORIGIN_BLURB: Record<OriginId, { name: string; bias: string; kit: string }> = {
@@ -28,26 +29,29 @@ export function TitleScreen(_props: ScreenProps) {
 
   return (
     <div class="ds-screen ds-title-screen">
-      <h1 class="ds-display" data-testid="title-logo">
-        DungeonSlash
-      </h1>
-      <p class="ds-title-screen__sub">Beneath Gravenhold, the dead keep what they take</p>
-      <div class="ds-col ds-title-screen__menu">
-        <Button testid="title-new-game" variant="primary" size="large" block onClick={() => setCreating(true)}>
-          New Hunt
-        </Button>
-        <Button testid="title-continue" size="large" block disabled={!existing} onClick={() => game.continueGame()}>
-          Continue
-        </Button>
-        <Button testid="title-settings" size="large" block onClick={() => navigate('settings')}>
-          Settings
-        </Button>
+      {/* the logo and the menu sit in the corner the title art keeps quiet (art-env's TITLE_LOGO_AREA) */}
+      <div class="ds-title-screen__column" style={{ left: `${TITLE_LOGO_AREA.x}px`, top: `${TITLE_LOGO_AREA.y}px`, width: `${TITLE_LOGO_AREA.w}px` }}>
+        <h1 class="ds-display" data-testid="title-logo">
+          DungeonSlash
+        </h1>
+        <p class="ds-title-screen__sub">Beneath Gravenhold, the dead keep what they take</p>
+        <div class="ds-col ds-title-screen__menu">
+          <Button testid="title-new-game" variant="primary" size="large" block onClick={() => setCreating(true)}>
+            New Hunt
+          </Button>
+          <Button testid="title-continue" size="large" block disabled={!existing} onClick={() => game.continueGame()}>
+            Continue
+          </Button>
+          <Button testid="title-settings" size="large" block onClick={() => navigate('settings')}>
+            Settings
+          </Button>
+        </div>
+        {existing && (
+          <p class="ds-title-screen__save" data-testid="title-save-info">
+            {existing.name}, level {existing.level} {ORIGIN_BLURB[existing.origin]?.name ?? existing.origin}
+          </p>
+        )}
       </div>
-      {existing && (
-        <p class="ds-dim" data-testid="title-save-info">
-          {existing.name}, level {existing.level} {ORIGIN_BLURB[existing.origin]?.name ?? existing.origin}
-        </p>
-      )}
       <p class="ds-title-screen__foot">v0.0.1 · every pixel and every note is generated in code</p>
 
       <Modal
