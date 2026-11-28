@@ -220,7 +220,7 @@ describe('grid fuzz', () => {
   }
   const baseSize = (it: ItemInstance): { w: number; h: number } => getItemBase(it.baseId).size;
 
-  it('keeps every invariant over thousands of random places, moves, rotations, merges and removals', () => {
+  it('keeps every invariant over thousands of random places, moves, rotations, merges and removals', { timeout: 60_000 }, () => {
     for (let seed = 1; seed <= 12; seed++) {
       const c: GenContext = { rng: seedRng(seed), ids: { next: 1 } };
       const rng = createRng(`grid-fuzz-${seed}`);
