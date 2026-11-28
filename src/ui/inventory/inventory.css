@@ -1000,7 +1000,9 @@
   align-self: flex-start;
 }
 
-/* ============================================================== art-ui skin hooks (active once installSkin ran: :root[data-skin]) */
+/* ============================================================== art-ui skin hooks (active once installSkin ran: :root[data-skin])
+ * Like theme.css: the skin never changes the box model. Frames are border-images painted with their own
+ * border-image-width over a 0-width border (inside the box), so the pixel-tight layout stays as it is. */
 
 :root[data-skin] .inv-cell {
   background: var(--ds-skin-cell, var(--ds-coal)) 0 0 / 24px 24px;
@@ -1008,7 +1010,7 @@
   image-rendering: pixelated;
 }
 :root[data-skin] .inv-slot {
-  border: var(--ds-skin-slot-w, 0) solid transparent;
+  border: 0 solid transparent;
   border-image: var(--ds-skin-slot, none);
   box-shadow: none;
   image-rendering: pixelated;
@@ -1036,12 +1038,12 @@
 }
 :root[data-skin] .inv-socket {
   box-shadow: none;
-  border: var(--ds-skin-well-w, 0) solid transparent;
+  border: 0 solid transparent;
   border-image: var(--ds-skin-well, none);
 }
 :root[data-skin] .inv-well .inv-grid,
 :root[data-skin] .inv-supply {
-  border: var(--ds-skin-well-w, 0) solid transparent;
+  border: 0 solid transparent;
   border-image: var(--ds-skin-well, none);
   box-shadow: none;
 }
