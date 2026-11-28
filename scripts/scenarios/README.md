@@ -53,6 +53,13 @@ HTTP ≥ 400, anything pushed to `window.__ds.errors`), checked after every driv
 | `t.eval(fn, ...args)` | run code in the page |
 | `t.assert(cond, msg)`, `t.log(msg)`, `t.sleep(ms)` | helpers |
 
+## Slow scenarios
+
+A scenario that takes minutes should `export const slow = true;`: `pnpm e2e` (and so `pnpm verify`) skips it and prints the name;
+run it with `pnpm e2e <name>`, `pnpm e2e --slow` (everything) or `pnpm e2e --only-slow`. `playthrough` (≈ 20 s: shop → Gate → Ossuary → every
+room through the real battle scene → death/extraction → sell/treat → a second expedition) is not slow and runs in the default gate; set
+`PLAYTHROUGH_SEED` / `PLAYTHROUGH_ORIGIN` to soak other games. Its "player" (`playthrough-lib/ui-player.mjs`) drives the UI by test ids only.
+
 ## Conventions
 
 * One scenario per feature, named after it (`inventory-drag.mjs`, `skill-tree-allocate.mjs`). Keep each under ~30 s.

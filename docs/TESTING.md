@@ -81,7 +81,7 @@ moment of failure — grep it for the `data-testid` you expected). Flags: `--url
 
 Rule for UI workers: **ship one scenario per feature** with your feature, add `data-testid` to every interactive
 element, keep scenarios seeded (`?seed=N`, `t.newGame({seed})`, `t.loadState(state)` to jump into a situation).
-`pnpm verify` runs **all** scenarios in `scripts/scenarios/` (so a merge cannot hide a broken feature flow; keep each scenario fast and deterministic): `boot`, `shell-walk` (new game → village → settings → gate → dungeon, the placeholder flow while the sim is stubbed, save + reload + Continue) and every feature scenario; run one by name with `pnpm e2e <name>`. Driver helpers for the shell: `t.phase()`, `t.waitForPhase(name)`, `t.reload()`.
+`pnpm verify` runs **all** non-slow scenarios in `scripts/scenarios/` (a scenario exporting `slow = true` is skipped by default; `pnpm e2e --slow | --only-slow | <name>` runs it) (so a merge cannot hide a broken feature flow; keep each scenario fast and deterministic): `boot`, `playthrough` (the whole loop as a player: shop → Gate → Ossuary → every room, fights through the real battle scene at 4× → boss/death/extraction → sell + treat → a second expedition; asserts the run and battle HUDs equal the state at checkpoints and no `__ds.errors`; `PLAYTHROUGH_SEED` / `PLAYTHROUGH_ORIGIN` soak other games), `shell-walk` (new game → village → settings → gate → dungeon, the placeholder flow while the sim is stubbed, save + reload + Continue) and every feature scenario; run one by name with `pnpm e2e <name>`. Driver helpers for the shell: `t.phase()`, `t.waitForPhase(name)`, `t.reload()`.
 
 ## `pnpm art:check [group…]`
 
