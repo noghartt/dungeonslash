@@ -8,10 +8,10 @@ Everything runs inside the nix dev shell (Node 22, pnpm, python3):
 
 ```sh
 nix develop -c pnpm install        # once per checkout / worktree
-nix develop -c pnpm dev            # dev server (http://localhost:5173, /gallery.html, /jukebox.html)
+nix develop -c pnpm dev            # dev server (http://localhost:5173, /gallery.html, /catalog.html, /jukebox.html)
 nix develop -c pnpm typecheck      # tsc --noEmit (TypeScript 7)
 nix develop -c pnpm test           # vitest (src/**/*.test.ts)
-nix develop -c pnpm build          # typecheck + vite build (multi-page: index, gallery, jukebox)
+nix develop -c pnpm build          # typecheck + vite build (multi-page: index, gallery, catalog, jukebox)
 nix develop -c pnpm smoke '/' '/gallery.html#ossuary'   # headless Chrome: screenshots/ + fail on page errors
 nix develop -c pnpm verify [--full]  # merge gate: typecheck, test, boundaries, build, smoke, e2e (--full: art + audio)
 nix develop -c pnpm e2e [scenario]   # browser scenarios (scripts/scenarios/), artifacts/e2e/
@@ -53,7 +53,7 @@ src/
   audio/     WebAudio synth, instruments, sequencer, music tracks, SFX
   ui/        Preact components (HUD, screens, inventory grids, tree view, shops), theme.css
   app/       bootstrap, screen router, game-flow state machine, settings
-  dev/       dev pages: gallery.ts (all art), jukebox.ts (all audio)
+  dev/       dev pages: gallery.ts (all art), catalog/ (browsable art catalog + area progress), jukebox.ts (all audio)
 ```
 
 ### Rules between layers
