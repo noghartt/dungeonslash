@@ -51,6 +51,15 @@ export function partState(p: Pick<ViewPart, 'hp' | 'maxHp' | 'condition' | 'vita
   return pct > 0.66 ? 'healthy' : pct > 0.25 ? 'hurt' : 'critical';
 }
 
+/** A vital part (head, torso) under this share of its maximum is what kills: the HUD's life bars pulse below it. */
+export const VITAL_LOW = 0.35;
+
+/** Whether a life bar should warn: the part still works, and is under `VITAL_LOW` of its maximum (or at 0). */
+export function vitalLow(p: Pick<ViewPart, 'hp' | 'maxHp' | 'condition'>): boolean {
+  if (p.condition === 'severed' || p.maxHp <= 0) return true;
+  return Math.max(0, p.hp) / p.maxHp < VITAL_LOW;
+}
+
 const PART_STATE_WORD: Record<PartState, string> = { healthy: '', hurt: 'hurt', critical: 'critical', mangled: 'mangled', severed: 'severed', deathsdoor: 'ruined' };
 
 /** "Left claw 0/3 — mangled". HP never reads above its maximum. */

@@ -22,7 +22,8 @@ import type { GameState, ItemInstance, ServiceOffer, ShopOffer, ShopState } from
 import { Button, Modal, Panel, Tabs } from '../base';
 import { ask, perform } from './actions';
 import { drag, registerDropZone } from './drag';
-import { activeShop, flash } from './feedback';
+import { activeShop, flash, pointedItem } from './feedback';
+import { SLOT_LABELS } from './labels';
 import { appEvents } from '../../app/game';
 import type { DragSource } from './drag';
 import { CELL } from './icon-source';
@@ -176,12 +177,50 @@ function OfferRow({ shopId, offer, buyback, purse }: { shopId: ShopId; offer: Sh
   );
 }
 
+/** "Serrated Cleaver (main hand)", "Longsword (stash)": the item a service works on and where it is. */
+export function serviceTargetText(s: GameState, offer: ServiceOffer): { itemId: string; text: string } | null {
+  const t = offer.target;
+  if (t.kind !== 'item' && t.kind !== 'prosthetic') return null;
+  const found = findItem(s, t.itemId);
+  if (!found) return null;
+  const loc = found.location;
+  let where = '';
+  if (loc.kind === 'equip') where = SLOT_LABELS[loc.slot].toLowerCase();
+  else if (loc.kind === 'scroll') where = 'scroll slot';
+  else if (loc.gridId === 'stash') where = 'stash';
+  else if (loc.gridId === 'pockets') where = 'pocket';
+  else if (loc.gridId === 'loot') where = 'loot';
+  else {
+    const eq = s.hero?.inventory.equipment;
+    const owner = loc.gridId.slice(5);
+    where = eq?.belt?.id === owner ? 'belt' : eq?.backpack?.id === owner ? 'backpack' : eq?.pouch?.id === owner ? 'pouch' : 'a container';
+  }
+  return { itemId: t.itemId, text: `${itemName(found.item)} (${where})` };
+}
+
 function ServiceRow({ offer, index, purse }: { offer: ServiceOffer; index: number; purse: number }) {
   const poor = offer.price > purse;
+  const target = serviceTargetText(state.value, offer);
   return (
-    <div class={`shop-service ${offer.enabled ? '' : 'shop-service--off'}`} data-testid={`shop-service-row-${index}`} data-service={offer.service}>
+    <div
+      class={`shop-service ${offer.enabled ? '' : 'shop-service--off'}`}
+      data-testid={`shop-service-row-${index}`}
+      data-service={offer.service}
+      data-target={target?.itemId}
+      onPointerEnter={() => {
+        if (target) pointedItem.value = target.itemId;
+      }}
+      onPointerLeave={() => {
+        if (target && pointedItem.peek() === target.itemId) pointedItem.value = null;
+      }}
+    >
       <div class="shop-offer__text">
         <div class="shop-offer__name">{partWords(offer.label)}</div>
+        {target && !offer.label.includes(target.text.replace(/ \(.*\)$/, '')) && (
+          <div class="shop-offer__target" data-testid={`shop-service-target-${index}`}>
+            {target.text}
+          </div>
+        )}
         <div class="shop-offer__sub">{offer.enabled ? partWords(offer.description) : offer.disabledReason === 'unavailable' || !offer.disabledReason ? 'Nothing to mend' : reasonText(offer.disabledReason)}</div>
       </div>
       <span class={`shop-offer__price ${poor ? 'inv-unmet' : 'inv-gold'}`}>{offer.price}g</span>
