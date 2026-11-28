@@ -82,26 +82,33 @@ describe('resources after a tree change', () => {
     expect(allocatePath(h, id).ok).toBe(true);
   };
 
-  it('max HP changes move part HP by the delta, never below 1', () => {
+  it('a higher max HP refills nothing, a lower one clamps; cycling cannot farm HP', () => {
     const h = blankHero({ origin: 'templar' });
-    path(h, 'bastion_of_iron');
-    const full = computeStats(h).stats.maxHp;
-    expect(full).toBeGreaterThan(100);
-    h.body = createBody(full);
     h.skillPoints = 100;
-    expect(allocatePath(h, 'iron_flesh').ok).toBe(true); // more HP nodes on the way: parts gain the delta
+    const full = computeStats(h).stats.maxHp;
+    expect(allocatePath(h, 'bastion_of_iron').ok).toBe(true);
     const mid = computeStats(h).stats.maxHp;
-    for (const p of BODY_PARTS) expect(h.body.parts[p].hp).toBe(partMaxHp(mid, p));
-    h.tree.allocated.push('glass_cannon'); // test shortcut: a node that LOWERS max HP, refunded below
-    const after = computeStats(h).stats.maxHp;
-    expect(after).toBeLessThan(mid);
-    expect(refundNode(h, 'glass_cannon').ok).toBe(true);
-    for (const p of BODY_PARTS) expect(h.body.parts[p].hp).toBeLessThanOrEqual(partMaxHp(mid, p));
-    expect(validateBody(h.body)).toEqual([]);
-    expect(refundNode(h, 'iron_flesh').ok).toBe(true);
+    expect(mid).toBeGreaterThan(full);
     let total = 0;
     for (const p of BODY_PARTS) total += h.body.parts[p].hp;
-    expect(total).toBe(computeStats(h).stats.maxHp);
+    expect(total).toBe(full); // not refilled
+    h.body = createBody(mid);
+    h.body.parts.torso.hp = 3;
+    for (let i = 0; i < 3; i++) {
+      expect(refundNode(h, 'bastion_of_iron').ok).toBe(true);
+      expect(allocateNode(h, 'bastion_of_iron').ok).toBe(true);
+    }
+    expect(h.body.parts.torso.hp).toBe(3);
+    for (const p of BODY_PARTS) expect(h.body.parts[p].hp).toBeLessThanOrEqual(partMaxHp(mid, p));
+    expect(validateBody(h.body)).toEqual([]);
+  });
+
+  it('essence: blood_magic and back never refills', () => {
+    const h = blankHero({ origin: 'occultist' });
+    h.skillPoints = 100;
+    h.essence = 0;
+    expect(allocatePath(h, 'the_black_library').ok).toBe(true);
+    expect(h.essence).toBe(0);
   });
 
   it('allocating glass_cannon at full HP lowers part HP to the new maxima', () => {
