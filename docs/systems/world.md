@@ -160,9 +160,11 @@ new map, keep everything) or `extract(state, 'boss')`.
   at 0 until treated), statuses and the Death's Door recovery cleared, the virtue fades, `meta.expeditions` + 1,
   shops restocked.
 
-**Settling the hero**: every public run action and village service ends with `settleHero`: part HP and essence are
+**Settling the hero**: every SUCCESSFUL public run action and village service ends with `settleHero` (and `moveTo`
+settles right after the room is generated, before any fight starts): part HP and essence are
 clamped to the current maxima (never raised) and the prepared scroll slots follow `scrollSlots` (a scroll losing its
-slot is stowed, else stashed / dropped on the room's loot pile, never deleted). This covers gear lost on death, run
+slot is stowed, else stashed in the village / put on the room's loot pile; between rooms with full bags it stays
+prepared beyond the count until the next room — never deleted). This covers gear lost on death, run
 buffs expiring, wounds and Surgeon / Chapel changes.
 
 ## 6. Economy (`src/data/shops`, `sim/village`)

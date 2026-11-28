@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isNotImplemented } from '../../core/errors';
-import { countItems, carriedItems, heroGrids } from '../inventory';
+import { countItems, carriedItems, findItem, heroGrids } from '../inventory';
 import { createItem } from '../items';
 import { stow } from '../inventory';
 import type { RoomType } from '../../data/ids';
@@ -347,6 +347,23 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     hero.essence = 999;
     hero.inventory.scrolls.push(null, null, null);
     enter(state, 'merchant');
+    expect(checkInvariants(state)).toEqual([]);
+  });
+
+  it('a refused action settles nothing; a scroll losing its slot is never lost', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    const hero = state.hero!;
+    hero.essence = 999;
+    expect(moveTo(state, 'nowhere').ok).toBe(false);
+    expect(hero.essence).toBe(999);
+    enter(state, 'merchant');
+    expect(hero.essence).toBeLessThan(999);
+    // a scroll prepared beyond the slot count while every bag is full: it lands on the room's loot pile
+    const scroll = createItem('scroll_pyre', { rng: state.run!.rng, ids: state.ids }, {});
+    hero.inventory.scrolls.push(...Array.from({ length: 3 }, () => null), scroll);
+    for (let i = 0; i < 200; i++) if (!stow(hero, createItem('onyx', { rng: state.run!.rng, ids: state.ids }, {})).ok) break;
+    ok(resolveRoom(state, 'leave'));
+    expect(findItem(state, scroll.id)).not.toBeNull();
     expect(checkInvariants(state)).toEqual([]);
   });
 

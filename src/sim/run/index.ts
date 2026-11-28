@@ -15,8 +15,9 @@ import { settleHero } from './hero';
 import type { CombatEvent, DeathCause, ExtractionMethod, GameState, InstanceId, Result, RoomId, RunEvent, UseItemTarget } from '../types';
 import type { DungeonId } from '../../data/ids';
 
-/** Every public action ends with `settleHero` (maxima, essence, scroll slots follow the current build). */
+/** Every successful public action ends with `settleHero` (maxima, essence, scroll slots follow the build). */
 function settled<T>(state: GameState, r: T): T {
+  if (typeof r === 'object' && r !== null && 'ok' in r && (r as { ok: boolean }).ok === false) return r;
   settleHero(state);
   return r;
 }
@@ -26,7 +27,10 @@ export const moveTo = (state: GameState, roomId: RoomId): Result<RunEvent[]> => 
 export const leaveRoom = (state: GameState): Result<RunEvent[]> => settled(state, flow.leaveRoom(state));
 export const descend = (state: GameState): Result<RunEvent[]> => settled(state, flow.descend(state));
 export const extract = (state: GameState, method: ExtractionMethod): Result<RunEvent[]> => settled(state, flow.extract(state, method));
-export const die = (state: GameState, cause: DeathCause): RunEvent[] => settled(state, flow.die(state, cause));
+export const die = (state: GameState, cause: DeathCause): RunEvent[] => {
+  const events = flow.die(state, cause);
+  return events.length > 0 ? settled(state, events) : events;
+};
 export const returnToVillage = (state: GameState): Result => settled(state, flow.returnToVillage(state));
 export const resolveRoom = (state: GameState, choiceId: string): Result<RunEvent[]> => settled(state, rooms.resolveRoom(state, choiceId));
 export const useItem = (state: GameState, itemId: InstanceId, target?: UseItemTarget): Result<RunEvent[]> => settled(state, items.useItem(state, itemId, target));

@@ -19,7 +19,7 @@ import { lookupEvent } from '../dungeon/events';
 import { restockShops } from '../village';
 import { bankCarriedCoins } from '../village/coins';
 import { fail, gridItems, ok } from '../village/util';
-import { damageHero, genCtx, heroOf, heroStress, statsOf, totalHp, xpHero } from './hero';
+import { damageHero, genCtx, heroOf, heroStress, settleHero, statsOf, totalHp, xpHero } from './hero';
 import { startFight } from './fight';
 import { applyEffects, newEnv } from './effects';
 import { stowOrDrop } from './loot';
@@ -209,6 +209,8 @@ export function moveTo(state: GameState, roomId: RoomId): Result<RunEvent[]> {
   const room = generateRoom(state, roomId);
   run.room = room;
   run.status = 'room';
+  // settle the hero now (maxima, scroll slots: overflow goes to this room's loot) before any fight starts
+  settleHero(state);
   const d = room.detail;
   if ('eventId' in d) {
     const def = lookupEvent(d.eventId);

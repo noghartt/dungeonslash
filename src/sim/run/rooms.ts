@@ -47,7 +47,7 @@ function payRequirements(state: GameState, choice: EventChoiceDef, events: RunEv
       if (left <= 0 || parts[part].condition !== 'ok') return;
       const n = Math.min(left, Math.max(0, parts[part].hp - keep));
       if (n <= 0) return;
-      const r = applyDamageToPart(hero.body, part, n, { maxHp: stats.stats.maxHp, damageType: 'slash', injuryResist: 100, deathblowResist: 100, cannotBeSevered: true }, genCtx(state));
+      const r = applyDamageToPart(hero.body, part, n, { maxHp: stats.stats.maxHp, damageType: 'slash', injuryResist: 100, deathblowResist: 100, cannotBeSevered: true, noInjuries: true, noDeathblow: true }, genCtx(state));
       left -= r.dealt;
       events.push({ type: 'damage', part, amount: r.dealt, damageType: 'slash', hp: parts[part].hp });
       if (r.enteredDeathsDoor) events.push({ type: 'deathsDoor', entered: true });

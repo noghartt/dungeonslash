@@ -7,7 +7,8 @@ import { clamp } from '../../core/math';
 import { BODY_PARTS, HIT_LOCATION_WEIGHT, NEGATIVE_TRAUMAS, type BodyPartId, type DamageType, type TraumaId, type WoundId } from '../../data/ids';
 import { addStress, addTrauma, addWound, applyDamageToPart, clampBody, damageEye, healBody, heartAttack, heroVirtueChance, removeTrauma } from '../body';
 import { computeStats, grantXp } from '../stats';
-import type { ComputedStats, GameState, GenContext, Hero, PartSelector, RunEvent, StressReason } from '../types';
+import type { ComputedStats, GameState, GenContext, Hero, ItemInstance, PartSelector, RunEvent, StressReason } from '../types';
+import { addToRoomLoot } from './loot';
 import { villageCtx } from '../village/util';
 import { autoPlace, syncScrollSlots } from '../inventory';
 import { lightBand } from '../dungeon/light';
@@ -171,9 +172,10 @@ export function lightRun(state: GameState, delta: number, events: RunEvent[]): v
 /**
  * After anything that can change the hero's maxima (gear lost on death, buffs expiring, wounds, traumas, levels,
  * Surgeon / Chapel services): clamp part HP and essence to the current maxima (never raise them) and resize the
- * prepared scroll slots. Scrolls that lose their slot are stowed, else put in the stash (village) or the room's loot
- * pile; with nowhere to go they stay prepared beyond the slot count rather than being deleted. Not during a fight
- * (the engine owns the hero then).
+ * prepared scroll slots. A scroll that loses its slot is stowed, else put in the stash (village) or on the room's
+ * loot pile (created if needed). Where neither exists (on the map between rooms, a full stash) it stays prepared
+ * beyond the slot count until the next room is entered (sim/run settles before any fight starts) — never deleted.
+ * Not during a fight (the engine owns the hero then).
  */
 export function settleHero(state: GameState): void {
   const hero = state.hero;
@@ -184,10 +186,14 @@ export function settleHero(state: GameState): void {
   const slots = Math.max(0, stats.stats.scrollSlots);
   if (hero.inventory.scrolls.length === slots) return;
   const homeless = syncScrollSlots(hero, slots);
+  const deferred: ItemInstance[] = [];
   for (const scroll of homeless) {
     if (!state.run && autoPlace(state.village.stash, scroll).ok) continue;
-    const loot = state.run?.room?.loot;
-    if (loot && autoPlace(loot, scroll).ok) continue;
-    hero.inventory.scrolls.push(scroll);
+    if (state.run?.room) {
+      addToRoomLoot(state, [scroll], []);
+      continue;
+    }
+    deferred.push(scroll);
   }
+  hero.inventory.scrolls.push(...deferred);
 }

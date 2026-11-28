@@ -94,6 +94,8 @@ export function checkInvariants(state: GameState): string[] {
       const slots = Math.max(0, stats.stats.scrollSlots);
       const scrolls = hero.inventory.scrolls;
       if (scrolls.length < slots || scrolls.slice(slots).some((x) => x === null)) out.push(`scroll slots ${scrolls.length} for ${slots}`);
+      // prepared beyond capacity only while there is nowhere to put them (between rooms), never inside a room
+      if (scrolls.length > slots && state.run?.room) out.push(`${scrolls.length - slots} scrolls prepared beyond capacity in a room`);
     }
     for (const [slot, item] of Object.entries(hero.inventory.equipment)) {
       if (!item) continue;
