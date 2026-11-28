@@ -162,7 +162,10 @@ export function drawBillboards(g: FpGBuffer, view: FpView, sprites: readonly FpB
 /**
  * Draw point particles: z-buffered squares of max(1, round(size / depth)) pixels, each with an optional 1 px
  * streak back along its velocity. Points are tested against walls, billboards and each other (not against floors).
- * Returns how many were at least partly inside the frame and in front of the camera.
+ * They are drawn in array order and a tie goes to the later one: a point at exactly the depth of a billboard or of
+ * an earlier point is drawn over it (a droplet's wet head over its own dark trail, blood on the enemy it left); a
+ * wall at the same depth still hides it. Returns how many were at least partly inside the frame and in front of
+ * the camera.
  */
 export function drawPoints(g: FpGBuffer, view: FpView, points: readonly FpPoint[]): number {
   const W = g.w;
@@ -212,7 +215,7 @@ export function drawPoints(g: FpGBuffer, view: FpView, points: readonly FpPoint[
             if (x0 >= 0 && y0 >= 0 && x0 < W && y0 < H) {
               const i = y0 * W + x0;
               const nc = nrm[i]!;
-              if (!(nc !== 0 && (nc < FLOOR || nc === BILL) && depth[i]! <= d)) {
+              if (!(nc !== 0 && (nc < FLOOR ? depth[i]! <= d : nc === BILL && depth[i]! < d))) {
                 alb[i] = c;
                 depth[i] = d;
                 nrm[i] = BILL;
@@ -244,7 +247,7 @@ export function drawPoints(g: FpGBuffer, view: FpView, points: readonly FpPoint[
       for (let x = xa; x < xb; x++) {
         const i = y * W + x;
         const nc = nrm[i]!;
-        if (nc !== 0 && (nc < FLOOR || nc === BILL) && depth[i]! <= d) continue;
+        if (nc !== 0 && (nc < FLOOR ? depth[i]! <= d : nc === BILL && depth[i]! < d)) continue;
         alb[i] = c;
         depth[i] = d;
         nrm[i] = BILL;

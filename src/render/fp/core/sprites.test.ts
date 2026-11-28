@@ -213,4 +213,31 @@ describe('points', () => {
     expect(g.albedo.data[(y + 2) * FP_W + tail + 5]).not.toBe(PAL.blood[6]!);
     expect(g.normal[(y + 70) * FP_W + head]).toBe(NC_FLOOR);
   });
+
+  it('draws points in array order: at equal depth the later point wins (a droplet head over its own trail)', () => {
+    // the fx layer emits a droplet as two points at the same spot: a dark size-1 point carrying the streak, then
+    // the wet head
+    const p = ahead(camera, 2);
+    const trail = PAL.blood[2]!;
+    const head = PAL.blood[6]!;
+    const { g } = draw([], [
+      { x: p.x, y: p.y, z: 0.5, color: trail, size: 1, streak: [0, 0.2, 0] },
+      { x: p.x, y: p.y, z: 0.5, color: head, size: 8 },
+    ]);
+    // the whole 4 px head is the head's colour, the trail shows only outside it
+    expect(g.albedo.data.filter((c) => c === head).length).toBe(16);
+    expect(g.albedo.data[HORIZON_Y * FP_W + FP_W / 2]).toBe(head);
+    expect(g.albedo.data[HORIZON_Y * FP_W + FP_W / 2 - 10]).toBe(trail);
+    // the other way round the trail is drawn over the head
+    const back = draw([], [
+      { x: p.x, y: p.y, z: 0.5, color: head, size: 8 },
+      { x: p.x, y: p.y, z: 0.5, color: trail, size: 1, streak: [0, 0.2, 0] },
+    ]).g;
+    expect(back.albedo.data[HORIZON_Y * FP_W + FP_W / 2]).toBe(trail);
+    // a point exactly at a billboard's depth lands on it (blood on the enemy it came from), a farther one does not
+    const sp: FpSprite = { buf: new PixelBuffer(40, 120).clear(PAL.bone[5]!), ox: 20, oy: 120, pxPerUnit: RANK_PX_PER_UNIT[0]! };
+    const a = ahead(camera, RANK_DIST[0]!);
+    expect(draw([{ sprite: sp, x: a.x, y: a.y }], [{ x: a.x, y: a.y, z: 0.3, color: head }]).g.albedo.data.includes(head)).toBe(true);
+    expect(draw([{ sprite: sp, x: a.x, y: a.y }], [{ x: a.x + 0.01, y: a.y, z: 0.3, color: head }]).g.albedo.data.includes(head)).toBe(false);
+  });
 });
