@@ -24,5 +24,5 @@ export {
   RARITY_VALUE,
   AFFIX_TIER_VALUE,
 } from './query';
-export { equipmentSynergies, equipmentBonuses } from './synergy';
+export { equipmentSynergies, equipmentBonuses, beltLantern, beltLanternBonuses, BELT_WORN_BASES, BELT_LANTERN_STATS } from './synergy';
 export { formatModifier, STAT_LABELS } from './format';

@@ -111,7 +111,7 @@ describe('item bases', () => {
       const c = getItemBase(id).container;
       expect(c, id).toMatchObject({ w: BELT_SLOTS[id], h: 1, mode: 'slots' });
       expect(c?.filter?.kinds).toEqual(['consumable', 'ammo', 'oil']);
-      expect(c?.filter?.baseIds).toEqual(['torch']);
+      expect(c?.filter?.baseIds).toEqual(['torch', 'lantern']);
     }
     for (const id of BACKPACK_BASES) expect(getItemBase(id).container, id).toMatchObject({ w: BACKPACK_GRID[id][0], h: BACKPACK_GRID[id][1], mode: 'cells' });
     expect(getItemBase('reliquary_pouch').container).toMatchObject({ w: 2, h: 2 });
