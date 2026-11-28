@@ -71,6 +71,22 @@ describe('Crimson Cathedral procession', () => {
     a.setPhase(1);
     expect(a.attach('mass')![0] - a.attach('torso')![0]).toBeGreaterThan(x + 32);
   });
+  it('howl lifts the muzzle throughout anticipation; the reliquary remains bolted during recoil', () => {
+    const dog = new CathedralActor('beast_hound'),
+      idle = dog.attach('mouth')![1];
+    dog.play('shriek');
+    for (const dt of [160, 160, 120]) {
+      dog.update(dt);
+      expect(dog.attach('mouth')![1]).toBeLessThan(idle - 6);
+    }
+    const saint = new CathedralActor('bleeding_saint'),
+      frame = saint.attach('mass');
+    for (const move of ['stagger', 'dodge'] as const) {
+      saint.play(move);
+      saint.update(240);
+      expect(saint.attach('mass')).toEqual(frame);
+    }
+  });
   it('death holds the final corpse and replays stay deterministic', () => {
     const a = new CathedralActor('beast_hound');
     a.play('death');

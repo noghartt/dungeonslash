@@ -203,7 +203,7 @@ export class CathedralActor implements ActorSprite {
       atk = clock(a).impact !== undefined;
     const envelope =
       u < 0.29
-        ? -clamp(u / 0.29)
+        ? -(a === 'swing_heavy' && this.id === 'executioner' ? clamp((u - 0.075) / 0.082) : clamp(u / 0.29))
         : u < 0.48
           ? -1 + 2 * clamp((u - 0.29) / 0.19) ** 2
           : u < 0.57
@@ -217,6 +217,7 @@ export class CathedralActor implements ActorSprite {
     const wave = Math.sin((t * Math.PI) / 800 + (this.variant % 15) * 0.3) * (1 - death);
     const state: State = {
       kind: this.id,
+      anchor,
       anim: a,
       progress: u,
       elite: this.elite,

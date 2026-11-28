@@ -159,6 +159,21 @@ export const galleryEntries: GalleryEntry[] = [
     },
     'The nine held corpse cels',
   ),
+  entry(
+    'silhouette_studies',
+    700,
+    236,
+    (g, t) => {
+      pose('executioner', t + 160, 'swing_heavy').draw(g, 70, 216);
+      pose('beast_hound', t + 180, 'shriek').draw(g, 223, 216);
+      const thrall = pose('vampire_thrall', t);
+      thrall.detach('head');
+      thrall.draw(g, 323, 216);
+      pose('bleeding_saint', t + 200, 'stagger').draw(g, 435, 216);
+      pose('bleeding_saint', t + 200, 'dodge').draw(g, 595, 216);
+    },
+    'Early overhead / baying / exposed neck / martyr recoils, frame stays planted',
+  ),
   entry('burial', 440, 208, (g, t) => {
     pose('executioner', t, 'dead').draw(g, 108, 188);
     pose('red_bride', t + 560, 'death').draw(g, 303, 188);
