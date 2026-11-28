@@ -18,6 +18,17 @@ describe('computeScale', () => {
     expect(computeScale(960, 540)).toBe(1.5);
   });
 
+  it('counts whole multiples in device pixels', () => {
+    expect(computeScale(1280, 720, 2)).toBe(2); // 4 device px per pixel
+    expect(computeScale(1000, 600, 2)).toBe(1.5); // 3 device px per pixel
+    expect(computeScale(700, 400, 2)).toBe(1); // 2 device px per pixel
+    expect(computeScale(1280, 720, 1.5)).toBe(2); // 3 device px
+    expect(computeScale(1100, 700, 1.25)).toBeCloseTo(1.6); // 2 device px
+    expect(computeScale(600, 340, 2)).toBeCloseTo(600 / 640); // below 2 device px: fractional fit
+    expect(computeScale(1280, 720, 0)).toBe(2);
+    expect(computeScale(1280, 720, Number.NaN)).toBe(2);
+  });
+
   it('never returns nonsense', () => {
     expect(computeScale(0, 0)).toBe(1);
     expect(computeScale(-5, 100)).toBe(1);

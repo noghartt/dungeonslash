@@ -5,7 +5,7 @@
 import { effect } from '@preact/signals';
 import { h, render } from 'preact';
 import { isOriginId } from '../data/ids';
-import type { MusicTrackId } from '../data/ids';
+import type { MusicTrackId, ScreenId } from '../data/ids';
 import { createStage } from '../render/stage';
 import type { Stage } from '../render/stage';
 import { loadFonts } from '../ui/fonts';
@@ -15,11 +15,11 @@ import { App } from './app';
 import { audio, connectAudio } from './audio-port';
 import { installDebug } from './debug';
 import type { DebugHook } from './debug';
-import { PHASE_MUSIC } from './flow';
+import { PHASE_MUSIC, PHASE_SCREEN } from './flow';
 import type { FlowPhase } from './flow';
 import { back, defaultSeed, game, navigate, phase, probeSim, reportError } from './game';
 import { formatRoute, parseRoute, route } from './router';
-import { sceneForScreen } from './scenes';
+import { pickScene } from './scenes';
 import { loadSettings, settings } from './settings';
 import { createGameSave, gameStore } from './store';
 import type { GameState } from '../sim/types';
@@ -97,10 +97,15 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   }
 
   // --- reactions ----------------------------------------------------------------------------------------------
+  let sceneKey: ScreenId | null = null;
   effect(() => {
     const current = route.value;
     hideTooltip();
-    stage.setScene(sceneForScreen(current.screen));
+    const next = pickScene(current.screen, PHASE_SCREEN[phase.peek()], sceneKey);
+    if (next) {
+      sceneKey = next.key;
+      stage.setScene(next.scene);
+    }
     const hash = formatRoute(current);
     if (win.location.hash !== hash) win.history.replaceState(null, '', hash);
     stage.overlay.dataset.screen = current.screen;

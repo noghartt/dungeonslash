@@ -70,13 +70,17 @@ export interface Stage {
 }
 
 /**
- * Scale for a window: the largest whole multiple that fits, when at least 2× fits; below that the largest
- * fractional scale that fits (ADR 0009 "fractional only when the window is smaller than 2×").
+ * Scale (CSS pixels per internal pixel) for a window: the largest whole multiple that fits, when at least 2× fits;
+ * below that the largest fractional scale that fits (ADR 0009 "fractional only when the window is smaller than
+ * 2×"). "Whole" is measured in DEVICE pixels, which is what keeps pixels square and even: on a display with
+ * `devicePixelRatio` 2 a 1.5× CSS scale is a crisp 3× on the panel.
  */
-export function computeScale(windowW: number, windowH: number, viewW: number = VIEW_W, viewH: number = VIEW_H): number {
-  const fit = Math.min(windowW / viewW, windowH / viewH);
+export function computeScale(windowW: number, windowH: number, devicePixelRatio = 1): number {
+  const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  const fit = Math.min(windowW / VIEW_W, windowH / VIEW_H);
   if (!Number.isFinite(fit) || fit <= 0) return 1;
-  if (fit >= 2) return Math.floor(fit);
+  const deviceFit = fit * dpr;
+  if (deviceFit >= 2) return Math.floor(deviceFit) / dpr;
   return fit;
 }
 
@@ -260,7 +264,7 @@ export function createStage(options: StageOptions): Stage {
       loop.advance(ms);
     },
     resize() {
-      const next = computeScale(win.innerWidth, win.innerHeight);
+      const next = computeScale(win.innerWidth, win.innerHeight, win.devicePixelRatio);
       scale = next;
       const w = Math.round(VIEW_W * next);
       const h = Math.round(VIEW_H * next);

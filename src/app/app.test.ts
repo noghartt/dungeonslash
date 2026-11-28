@@ -245,3 +245,33 @@ describe('game save', () => {
     expect(storage.getItem(`${saves.key}.corrupt`)).not.toBeNull();
   });
 });
+
+describe('scene selection', () => {
+  it('flow screens own a scene, side screens keep the running one', async () => {
+    const { pickScene, registerScene, sceneForScreen } = await import('./scenes');
+    // boot on the title
+    const first = pickScene('title', 'title', null);
+    expect(first?.key).toBe('title');
+    // settings over the title: keep
+    expect(pickScene('settings', 'title', 'title')).toBeNull();
+    // back to the title, or only the params change: keep
+    expect(pickScene('title', 'title', 'title')).toBeNull();
+    // the flow moves on: new scene
+    expect(pickScene('battle', 'battle', 'title')?.key).toBe('battle');
+    // character sheet over the battle keeps the battle scene running
+    expect(pickScene('character', 'battle', 'battle')).toBeNull();
+    expect(pickScene('battle', 'battle', 'battle')).toBeNull();
+    // deep link straight into a side screen: start the flow screen's scene
+    expect(pickScene('stash', 'village', null)?.key).toBe('village');
+    // a registered side scene takes over, and the flow scene restarts afterwards
+    const custom = { enter() {}, update() {}, render() {}, exit() {} };
+    registerScene('tree', () => custom);
+    expect(pickScene('tree', 'village', 'village')).toEqual({ key: 'tree', scene: custom });
+    expect(pickScene('village', 'village', 'tree')?.key).toBe('village');
+    registerScene('tree', null);
+    expect(pickScene('tree', 'village', 'village')).toBeNull();
+    // placeholder backdrops are shared per mood
+    expect(sceneForScreen('room')).toBe(sceneForScreen('level_map'));
+    expect(sceneForScreen('battle')).not.toBe(sceneForScreen('room'));
+  });
+});
