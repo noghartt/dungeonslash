@@ -28,7 +28,7 @@ export async function run(t) {
 
   t.step('each removal names its own weapon and place');
   const rows = await t.eval(() =>
-    [...document.querySelectorAll('[data-testid^="shop-service-row-"]')].map((r) => ({ service: r.getAttribute('data-service'), target: r.getAttribute('data-target'), text: r.querySelector('.shop-offer__target')?.textContent ?? '' })),
+    [...document.querySelectorAll('[data-testid^="shop-service-row-"]')].map((r) => ({ service: r.getAttribute('data-service'), target: r.getAttribute('data-target'), text: r.textContent ?? '' })),
   );
   t.log(JSON.stringify(rows));
   const removals = rows.filter((r) => r.service === 'unsocket_rune');

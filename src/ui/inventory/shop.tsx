@@ -216,7 +216,7 @@ function ServiceRow({ offer, index, purse }: { offer: ServiceOffer; index: numbe
     >
       <div class="shop-offer__text">
         <div class="shop-offer__name">{partWords(offer.label)}</div>
-        {target && (
+        {target && !offer.label.includes(target.text.replace(/ \(.*\)$/, '')) && (
           <div class="shop-offer__target" data-testid={`shop-service-target-${index}`}>
             {target.text}
           </div>
