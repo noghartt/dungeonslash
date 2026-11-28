@@ -10,6 +10,7 @@ import type { AfflictionId, CreatureId, DungeonId, ItemBaseId, LightBand, RoomTy
 import { getItemBase } from '../../data/items';
 import { getStatusDef } from '../../data/skills';
 import { PART_LABELS } from '../../sim/body';
+import { ATTRIBUTE_LABELS, STAT_LABELS } from '../../sim/stats';
 import type { DeathCause } from '../../sim/types';
 
 /** Look a name up, falling back to the id made readable (content may lag behind ids). */
@@ -131,3 +132,21 @@ export function hungerText(roomsSinceMeal: number, nextMealAt: number, starving:
 
 /** "3 rooms" / "1 room". */
 export const plural = (n: number, word: string, many = `${word}s`): string => `${n} ${n === 1 ? word : many}`;
+
+const ATTR_RE = /\b(STR|AGI|VIT|INT|WIL|PER|LCK)\b/g;
+
+/**
+ * The sim's hints and check lines use rule shorthand ("PER+LCK (+searchPower) check", "Needs STR 14"); say it in
+ * words: "Perception + Luck + Search Power check", "Needs Strength 14".
+ */
+export function humanizeHint(hint: string): string {
+  return hint
+    .replace(/\s*\(\+([a-zA-Z]+)\)/g, (_m, key: string) => ` + ${(STAT_LABELS as Record<string, string>)[key] ?? readable(key)}`)
+    .replace(/\b(STR|AGI|VIT|INT|WIL|PER|LCK)(\+|\/)(?=[A-Z])/g, (_m, a: string, op: string) => `${a} ${op === '/' ? 'or' : '+'} `)
+    .replace(ATTR_RE, (a) => (ATTRIBUTE_LABELS as Record<string, string>)[a] ?? a);
+}
+
+/** "Perception + Luck" for a check's attributes. */
+export function checkName(attributes: readonly string[], mode?: 'sum' | 'best'): string {
+  return attributes.map((a) => (ATTRIBUTE_LABELS as Record<string, string>)[a] ?? a).join(mode === 'best' ? ' or ' : ' + ');
+}

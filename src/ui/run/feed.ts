@@ -2,9 +2,13 @@
  * RunEvent → one readable line for the room's event feed (and toasts on the map). Pure: the sim decided what
  * happened, this only words it. Gory where the event is gory, short everywhere.
  */
+import { STAT_LABELS } from '../../sim/stats';
 import type { RunEvent } from '../../sim/types';
+
+const statLabel = (k: string): string => (STAT_LABELS as Record<string, string>)[k] ?? k;
 import {
   BAND_NAMES,
+  checkName,
   afflictionName,
   creatureName,
   itemName,
@@ -119,7 +123,7 @@ export function describeRunEvent(e: RunEvent): FeedLine | null {
       return e.entered ? { text: "DEATH'S DOOR. One more blow and you are done.", tone: 'death' } : { text: "You step back from Death's Door.", tone: 'heal' };
     case 'check':
       return {
-        text: `${e.check.attributes.join(e.check.mode === 'best' ? '/' : '+')} check, ${e.chance}%: ${e.success ? 'SUCCESS' : 'FAILED'}.`,
+        text: `${checkName(e.check.attributes, e.check.mode)}${e.check.stat ? ` + ${statLabel(e.check.stat)}` : ''} check, ${e.chance}%: ${e.success ? 'SUCCESS' : 'FAILED'}.`,
         tone: e.success ? 'good' : 'hurt',
       };
     case 'ambush':

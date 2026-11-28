@@ -7,6 +7,8 @@
  * `extraction-debt` (data-repaid, data-debt), `extraction-scars`, `extraction-return`.
  */
 import { game } from '../../app/game';
+import { registerScene } from '../../app/scenes';
+import { VillageScene, getVillageArt } from '../../render/scenes/village';
 import type { ScreenProps } from '../../app/router';
 import { state } from '../../app/store';
 import { Button, Panel } from '../base';
@@ -14,6 +16,9 @@ import { EXTRACTION_METHODS, dungeonName, plural, traumaName, woundName } from '
 import { summaryRows } from '../run/model';
 import { Haul, StatLine } from '../run/summary';
 import '../run/run.css';
+
+// home: the same Gravenhold under the blood moon as the hub (ui-village's scene), nothing highlighted
+registerScene('extraction', () => new VillageScene({ getArt: getVillageArt, getHovered: () => null }));
 
 export function ExtractionScreen(_props: ScreenProps) {
   const last = state.value.lastRun;

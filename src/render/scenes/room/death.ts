@@ -91,6 +91,15 @@ export class DeathScene implements Scene {
             else if (k > b) g.set(xx, y, BL[1]!);
           }
         }
+        // the title band: the rose window and the vault sink into black so the letters stand clear
+        for (let y = 0; y < 120; y++) {
+          const k = y < 80 ? 1 : (120 - y) / 40;
+          for (let xx = 0; xx < g.w; xx++) {
+            const b = bayer4(xx, y);
+            if (k > b + 0.15) g.set(xx, y, PAL.stone[0]!);
+            else if (k > b * 0.6) g.set(xx, y, BL[0]!);
+          }
+        }
         // the candle
         g.vline(x + 40, floor - 10, floor - 2, PAL.bone[5]!);
         const fl = Math.floor(t / 130) % 3;

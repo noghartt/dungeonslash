@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RunEvent, RunSummary } from '../../sim/types';
 import { describeRunEvent, describeRunEvents } from './feed';
-import { deathLine, hungerText } from './labels';
+import { deathLine, humanizeHint, hungerText } from './labels';
 
 const summary: RunSummary = {
   outcome: 'dead',
@@ -72,11 +72,18 @@ describe('run feed', () => {
   it('is gory and clear where it matters', () => {
     expect(describeRunEvent({ type: 'wound', wound: 'severed', part: 'armR' })).toMatchObject({ tone: 'gore' });
     expect(describeRunEvent({ type: 'damage', part: 'torso', amount: 9, damageType: 'pierce', hp: 0 })!.text).toContain('torso');
-    expect(describeRunEvent({ type: 'check', check: { attributes: ['STR'], difficulty: 13 }, chance: 70, success: true })!.text).toMatch(/STR check, 70%: SUCCESS/);
+    expect(describeRunEvent({ type: 'check', check: { attributes: ['STR'], difficulty: 13 }, chance: 70, success: true })!.text).toMatch(/Strength check, 70%: SUCCESS/);
   });
 
   it('drops empty lines from a batch', () => {
     expect(describeRunEvents([{ type: 'roomCleared', nodeId: 'x' }, { type: 'xp', amount: 0 }, { type: 'xp', amount: 3 }])).toHaveLength(1);
+  });
+
+  it('labels: hints in words, not rule shorthand', () => {
+    expect(humanizeHint('PER+LCK (+searchPower) check')).toBe('Perception + Luck + Search Power check');
+    expect(humanizeHint('Uses ration · WIL check')).toBe('Uses ration · Willpower check');
+    expect(humanizeHint('Needs STR 14, AGI 12')).toBe('Needs Strength 14, Agility 12');
+    expect(humanizeHint('STR/AGI check')).toBe('Strength or Agility check');
   });
 
   it('labels: death line and hunger clock', () => {

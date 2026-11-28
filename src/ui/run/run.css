@@ -419,19 +419,34 @@
   right: 6px;
   top: 28px;
   width: 252px;
-  max-height: 258px;
+  max-height: 268px;
   background: rgb(19 17 26 / 94%);
 }
+/* the text scrolls if it must; the choices are always fully visible */
 .room-prompt .ds-panel__body {
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   min-height: 0;
+  overflow: hidden;
 }
 .room-prompt__text {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   margin: 0 0 6px;
+  padding-right: 2px;
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 10px;
   color: var(--ds-bone);
   text-shadow: 1px 1px 0 var(--ds-void);
 }
+.room-outcome .room-prompt__text {
+  flex: none;
+  margin-bottom: 4px;
+}
 .room-prompt__choices {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -476,10 +491,10 @@
 }
 .room-choice__label {
   flex: 1;
-  font-family: var(--ds-font-heading);
-  font-size: var(--ds-text-heading);
-  line-height: 12px;
-  color: var(--ds-parchment);
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 9px;
+  color: var(--ds-bone-bright);
   text-shadow: 1px 1px 0 var(--ds-void);
 }
 .room-choice--off .room-choice__label {

@@ -17,7 +17,7 @@ import { quantize } from '../../pixel/post';
 import { fbm2, noise3 } from '../../pixel/prng';
 import type { Scene, SceneContext } from '../../stage';
 import { drawChart, scrollRoller, PARCH_PAD } from './draw';
-import { heroMark, nodeRadius } from './glyphs';
+import { glyph, heroMark, nodeRadius } from './glyphs';
 import { CHART, layoutChart } from './model';
 import type { Chart } from './model';
 import { MAP_VIEW, mapView } from './view';
@@ -193,6 +193,15 @@ export class MapScene implements Scene {
             lights.push({ x: mx + 8, y: my + 5, radius: 40, color: LIGHT.lantern, flicker: 0.12, seed: 9, intensity: 0.7 });
           }
         }
+      }
+      // the goal stays in sight: when the boss row is scrolled off, its sigil is pinned above the bottom roller
+      const boss = chart.byId.get(run.map.bossId);
+      if (boss && boss.y - scroll > viewH - 8) {
+        const sig = glyph('boss', 'known');
+        const bx = MAP_VIEW.chartX + boss.x - Math.floor(sig.w / 2);
+        const by = top + viewH - sig.h - 4;
+        for (let y = by - 3; y < by + sig.h + 2; y++) for (let x = bx - 3; x < bx + sig.w + 3; x++) if (bayer4(x, y) < 0.6) g.set(x, y, B[4]!);
+        g.blit(sig, bx, by);
       }
       const roller = this.roller as PixelBuffer;
       g.blit(roller, MAP_VIEW.x - 8, top - 7);

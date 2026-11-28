@@ -13,6 +13,7 @@ import type { RoomChoice, RoomPrompt, RoomState } from '../../sim/types';
 import { Panel } from '../base';
 import { reasonText } from '../inventory';
 import type { FeedLine } from './feed';
+import { humanizeHint } from './labels';
 
 const REASONS: Record<string, string> = {
   no_ration: 'You have no ration',
@@ -48,7 +49,7 @@ export function ChoiceButton({ c, room, onPick }: { c: RoomChoice; room: RoomSta
         <span class="room-choice__label">{c.label}</span>
         {c.chance !== undefined && <span class={`room-choice__odds room-choice__odds--${oddsTone(c.chance)}`}>{`${c.chance}%`}</span>}
       </span>
-      {c.hint && <span class="room-choice__hint">{c.hint}</span>}
+      {c.hint && <span class="room-choice__hint">{humanizeHint(c.hint)}</span>}
       {reason && <span class="room-choice__reason">{reason}</span>}
     </button>
   );
@@ -57,7 +58,7 @@ export function ChoiceButton({ c, room, onPick }: { c: RoomChoice; room: RoomSta
 export function PromptPanel({ prompt, room, footer }: { prompt: RoomPrompt; room: RoomState; footer?: ComponentChildren }) {
   return (
     <Panel title={prompt.title} class="room-prompt" testid="room-prompt">
-      <p class="room-prompt__text ds-prose" data-title={prompt.title}>
+      <p class="room-prompt__text" data-title={prompt.title}>
         {prompt.text}
       </p>
       <div class="room-prompt__choices">
@@ -75,7 +76,7 @@ export function OutcomePanel({ title, lines, children }: { title: string; lines:
   return (
     <Panel title={title} class="room-prompt room-outcome" testid="room-outcome">
       {lines.map((l, i) => (
-        <p key={i} class={`room-prompt__text ds-prose run-tone--${l.tone}`}>
+        <p key={i} class={`room-prompt__text run-tone--${l.tone}`}>
           {l.text}
         </p>
       ))}
