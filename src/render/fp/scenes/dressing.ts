@@ -20,13 +20,6 @@ const TE = PAL.teal;
 const cache = new ArtCache<FpSprite>(768);
 const keyOf = (id: string, ppu: number, seed = 0): string => `${id}:${ppu.toFixed(2)}:${seed}`;
 
-/** A prop with candle wicks: where bare flames go, in world units relative to the origin ([right, up]). */
-export interface WickProp {
-  sprite: FpSprite;
-  wicks: readonly (readonly [number, number])[];
-}
-const wickCache = new ArtCache<WickProp>(256);
-
 // ---- small parts ------------------------------------------------------------------------------------------------
 
 /** A skull facing the camera: cranium, sockets, nose, a row of teeth. r = cranium radius (design units). */
@@ -173,65 +166,16 @@ export function coffinLying(ppu: number, seed = 1): FpSprite {
   });
 }
 
-/** Iron wall bracket for a sconce torch; origin at the foot of the torch it clasps. */
-export function sconceBracket(ppu: number): FpSprite {
-  return cache.get(keyOf('sconce_bracket', ppu), () => {
-    const d = new Draw(ppu, -7, 7, 14, -5);
-    // back plate bolted to the wall
-    d.rect(-2.4, -4, 2.4, 13, (x) => (x < d.X(-0.6) ? ST[3]! : ST[1]!));
-    d.dot(0, -2.5, ST[5]!).dot(0, 11.5, ST[5]!);
-    // the ring that clasps the shaft, on two struts
-    d.rect(-4.6, 5, 4.6, 8, (x, y) => (y <= d.Y(7.2) ? ST[5]! : x < d.X(-1.5) ? ST[4]! : ST[2]!));
-    d.line(-4, 5, -1.5, 0, ST[2]!).line(4, 5, 1.5, 0, ST[1]!);
-    return d.sprite();
-  });
-}
-
-/** A burnt-out pitch torch (the fx torch fixture without its flame); origin at the foot of the shaft. */
-export function deadTorch(ppu: number): FpSprite {
-  return cache.get(keyOf('dead_torch', ppu), () => {
-    const d = new Draw(ppu, -5, 5, 28);
-    d.cyl(-1.2, 0, 1.2, 20, 'rust', 3);
-    d.poly([[-2.6, 19], [2.6, 19], [3, 25], [-3, 25]], (x, y) => ((hash3(x, y, 3) & 3) === 0 ? S[4]! : S[2]!));
-    d.dot(-1, 25.5, S[5]!).dot(1.4, 26, S[3]!);
-    d.dot(0, 24, GO[2]!); // one last ember
-    return d.sprite();
-  });
-}
-
-/** Wax candles of mixed heights in a spilled puddle; `wicks` = where the flames go. */
-export function candleCluster(ppu: number, seed = 1, count = 5): WickProp {
-  return wickCache.get(keyOf(`candles${count}`, ppu, seed), () => {
-    const d = new Draw(ppu, -22, 22, 34);
-    const r = prng(seed * 131 + 17);
-    // wax puddle
-    d.ell(0, 1.6, 4 + count * 2.6, 2.2, (x, y) => rc('bone', y <= d.Y(2.4) ? 5 : 3));
-    const wicks: [number, number][] = [];
-    const xs: number[] = [];
-    for (let i = 0; i < count; i++) xs.push((i - (count - 1) / 2) * 5.6 + r.jitter(1.2));
-    // tall ones at the back first
-    const order = xs.map((x, i) => ({ x, h: r.range(7, 26) * (i % 2 ? 0.7 : 1), w: r.range(2.6, 3.8) })).sort((a, b) => b.h - a.h);
-    for (const c of order) {
-      d.cyl(c.x - c.w / 2, 1.2, c.x + c.w / 2, c.h, 'bone', 5);
-      // drips
-      d.line(c.x - c.w / 2, c.h, c.x - c.w / 2, c.h - r.range(2, 6), BN[7]!);
-      if (r.chance(0.6)) d.line(c.x + c.w / 2 - 0.5, c.h, c.x + c.w / 2 - 0.5, c.h - r.range(2, 7), BN[4]!);
-      d.dot(c.x, c.h + 0.6, S[1]!);
-      wicks.push([c.x / 100, (c.h + 0.8) / 100]);
-    }
-    return { sprite: d.sprite(), wicks };
-  });
-}
-
 /** Chains from the vault with a flagellant's hook (origin = the TOP link: place it at the ceiling). */
-export function hookChain(ppu: number, length = 90, seed = 1): FpSprite {
-  return cache.get(keyOf(`hook${length}`, ppu, seed), () => {
+export function hookChain(ppu: number, length = 90, seed = 1, hook = true): FpSprite {
+  return cache.get(keyOf(`hook${length}:${hook}`, ppu, seed), () => {
     const d = new Draw(ppu, -9, 9, 2, -(length + 14));
     const step = Math.max(2.4, 2.2 / d.u);
     for (let z = 0, i = 0; z < length; z += step, i++) {
       if (i & 1) d.rect(-0.6, -z - step, 0.6, -z, ST[3]!);
       else d.rect(-1.6, -z - step, 1.6, -z, (x) => (x <= d.X(-0.4) ? ST[5]! : ST[2]!));
     }
+    if (!hook) return d.sprite();
     // the hook
     const z0 = -length;
     d.bar(0, z0, 0, z0 - 7, 1.6, 'steel', 4);
@@ -512,31 +456,6 @@ export function altar(ppu: number): FpSprite {
   });
 }
 
-/** A tall iron candelabra with three cups; `wicks` = where the flames go (0.94 tall). */
-export function candelabra(ppu: number): WickProp {
-  return wickCache.get(keyOf('candelabra', ppu), () => {
-    const d = new Draw(ppu, -20, 20, 104);
-    d.poly([[-11, 0], [11, 0], [3, 7], [-3, 7]], (x) => (x < d.X(-1) ? ST[4]! : ST[2]!));
-    d.cyl(-1.4, 6, 1.4, 78, 'steel', 3);
-    d.ell(0, 40, 3, 3, ST[4]!).ell(0, 62, 2.6, 2.6, ST[4]!);
-    const cups: [number, number][] = [
-      [-13, 84],
-      [0, 90],
-      [13, 84],
-    ];
-    d.bar(0, 74, -13, 80, 1.6, 'steel', 3).bar(0, 74, 13, 80, 1.6, 'steel', 3).bar(-13, 80, -13, 84, 1.4, 'steel', 4).bar(13, 80, 13, 84, 1.4, 'steel', 3);
-    d.cyl(-1, 78, 1, 90, 'steel', 3);
-    const wicks: [number, number][] = [];
-    for (const [x, z] of cups) {
-      d.rect(x - 3.4, z, x + 3.4, z + 1.6, (px) => (px < d.X(x) ? ST[5]! : ST[3]!));
-      d.cyl(x - 1.4, z + 1.6, x + 1.4, z + 10, 'bone', 5);
-      d.line(x - 1.4, z + 10, x - 1.4, z + 6, BN[7]!);
-      wicks.push([x / 100, (z + 10.6) / 100]);
-    }
-    return { sprite: d.sprite(), wicks };
-  });
-}
-
 // ---- atmosphere ------------------------------------------------------------------------------------------------
 
 /**
@@ -556,7 +475,7 @@ export function lightShaft(ppu: number, h = 1.25, lean = 0.18, tint: 'moon' | 'b
 }
 
 /** Slain enemy stand-in / prop: nothing here on purpose (corpses come from the actors' `dead` state). */
-export const DRESSING_IDS = ['bone_pile', 'skull_pile', 'skull', 'coffin_upright', 'coffin_lying', 'sconce_bracket', 'hook_chain', 'chest_open', 'coin_pile', 'chalice', 'weeping_saint', 'blood_bowl', 'bedroll', 'ration', 'pew', 'banner', 'altar'] as const;
+export const DRESSING_IDS = ['bone_pile', 'skull_pile', 'skull', 'coffin_upright', 'coffin_lying', 'hook_chain', 'chest_open', 'coin_pile', 'chalice', 'weeping_saint', 'blood_bowl', 'bedroll', 'ration', 'pew', 'banner', 'altar'] as const;
 export type DressingId = (typeof DRESSING_IDS)[number];
 
 /** One door for the plain (wick-less) props: `dressing(id, pxPerUnit, tMs, seed)`. */
@@ -572,8 +491,6 @@ export function dressing(id: DressingId, ppu: number, tMs = 0, seed = 1): FpSpri
       return coffinUpright(ppu, seed);
     case 'coffin_lying':
       return coffinLying(ppu, seed);
-    case 'sconce_bracket':
-      return sconceBracket(ppu);
     case 'hook_chain':
       return hookChain(ppu, 90, seed);
     case 'chest_open':

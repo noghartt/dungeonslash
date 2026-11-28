@@ -18,11 +18,9 @@ import {
   type EnemyId as CathedralEnemyId,
 } from './cathedral';
 
-// TODO(ossuary): when src/render/fp/actors/ossuary is merged, hook it in at the three places marked `ossuary:`.
-// ossuary: import { OSSUARY_ENEMY_HEIGHT, OSSUARY_ENEMY_IDS, isOssuaryEnemy, renderFpEnemy as renderOssuaryEnemy,
-// ossuary:          renderFpGib as renderOssuaryGib, type OssuaryEnemyId } from './ossuary';
+import { OSSUARY_ENEMY_HEIGHT, OSSUARY_ENEMY_IDS, isOssuaryEnemy, renderFpEnemy as renderOssuaryEnemy, renderFpGib as renderOssuaryGib, type OssuaryEnemyId } from './ossuary';
 
-export type FpEnemyId = CathedralEnemyId; // ossuary: | OssuaryEnemyId
+export type FpEnemyId = OssuaryEnemyId | CathedralEnemyId;
 export type FpEnemyState = 'idle' | 'hit' | 'severed_arm' | 'decapitated' | 'eye_gouged' | 'dead';
 export const FP_ENEMY_STATES: readonly FpEnemyState[] = ['idle', 'hit', 'severed_arm', 'decapitated', 'eye_gouged', 'dead'];
 /** Battle rank index: 0 = rank 1 (nearest) … 3 = rank 4. */
@@ -39,7 +37,7 @@ export interface FpEnemyOptions {
 }
 
 /** Every enemy id with a first-person billboard. */
-export const FP_ENEMY_IDS: readonly FpEnemyId[] = [...CATHEDRAL_IDS]; // ossuary: ...OSSUARY_ENEMY_IDS,
+export const FP_ENEMY_IDS: readonly FpEnemyId[] = [...OSSUARY_ENEMY_IDS, ...CATHEDRAL_IDS];
 
 const isCathedral = (id: string): id is CathedralEnemyId => (CATHEDRAL_IDS as readonly string[]).includes(id);
 
@@ -49,29 +47,28 @@ export function isFpEnemy(id: string): id is FpEnemyId {
 
 /** The billboard of an enemy at a rank distance, in a state, at a time (origin on the floor between the feet). */
 export function renderFpEnemy(id: FpEnemyId, o: FpEnemyOptions): FpSprite {
-  // ossuary: if (isOssuaryEnemy(id)) return renderOssuaryEnemy(id, o);
+  if (isOssuaryEnemy(id)) return renderOssuaryEnemy(id, o);
   if (isCathedral(id)) return renderCathedralEnemy(id, o);
   throw new Error(`renderFpEnemy: unknown enemy "${String(id)}"`);
 }
 
 /** A severed part for the fx layer to throw (origin at its centre), rotated in 45° steps (`rot` 0..7). */
 export function renderFpGib(id: FpEnemyId, part: FpGibPart, rank: FpRank, rot = 0): FpSprite {
-  // ossuary: if (isOssuaryEnemy(id)) return renderOssuaryGib(id, part, rank, rot);
+  if (isOssuaryEnemy(id)) return renderOssuaryGib(id, part, rank, rot);
   if (isCathedral(id)) return renderCathedralGib(id, part, rank, rot);
   throw new Error(`renderFpGib: unknown enemy "${String(id)}"`);
 }
 
 /** Standing height in world units (plates and damage numbers anchor on it). */
 export function fpEnemyHeight(id: FpEnemyId): number {
-  // ossuary: if (isOssuaryEnemy(id)) return OSSUARY_ENEMY_HEIGHT[id];
+  if (isOssuaryEnemy(id)) return OSSUARY_ENEMY_HEIGHT[id];
   return CATHEDRAL_HEIGHTS[id];
 }
 
-const UNDEAD: ReadonlySet<string> = new Set(['skeleton_soldier', 'ghoul', 'bone_rat_swarm']);
-
-/** What the enemy bleeds (fx `BloodKind`): the dead leak black ichor and marrow dust, the living spray. */
+/** What the enemy bleeds (fx `BloodKind`): the long dead leak black ichor and marrow dust, the living (and the
+ * freshly fed: ghouls, rats) spray red. */
 export function fpEnemyBlood(id: FpEnemyId): 'fresh' | 'undead' {
-  return UNDEAD.has(id) ? 'undead' : 'fresh';
+  return id === 'skeleton_soldier' ? 'undead' : 'fresh';
 }
 
 /** Size-2 bosses stand centred at 2.0 and their rank-0 sprite is authored for that distance. */

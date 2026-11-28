@@ -22,11 +22,11 @@ import type { ComposedScene, FpSceneDef } from './scene';
 // vicar at the altar steps is exactly at rank-4 distance (his sprite blits 1:1).
 const ROWS = [
   '#########',
-  '###W#W#W#',
-  '#.......A',
-  '#.......A',
-  '#.......A',
-  '###W#W#W#',
+  '##kWbWhWk',
+  '#.......P',
+  '#cccccc.A',
+  '#.......P',
+  '##kWhWbWk',
   '#########',
 ];
 const NAVE_Y = 3.5;
@@ -42,81 +42,87 @@ export function cathedralNaveMap(): FpMap {
   const t = cathedralTex();
   nave = buildFpMap({
     rows: ROWS,
-    legend: { '#': { wall: t.wall }, W: { wall: t.window }, A: { wall: t.apse }, P: { wall: t.column } },
+    legend: {
+      '#': { wall: t.wall },
+      k: { wall: t.wallBloody },
+      W: { wall: t.window },
+      b: { wall: t.banners },
+      h: { wall: t.hooks },
+      A: { wall: t.apse },
+      P: { wall: t.column },
+      c: { floor: t.channel },
+    },
     floor: t.floor,
     ceiling: t.ceiling,
     wallHeight: t.wallHeight,
   });
-  // checker the marble
-  const alt = nave.flatMaterials.length;
-  nave.flatMaterials.push(t.floorAlt);
-  for (let cy = 0; cy < nave.h; cy++) for (let cx = 0; cx < nave.w; cx++) if ((cx + cy) % 2 === 0) nave.floors[cy * nave.w + cx] = alt;
   return nave;
 }
 
-/** The blood channel cut down the aisle to a drain before the altar, and what has slopped over its lip. */
+/** What has slopped over the lip of the blood channel, and the drain brimming before the altar steps. */
 function channelDecals(map: FpMap): FpDecals {
   if (naveDecals) return naveDecals;
   const b = new PixelBuffer(map.w * TEX, map.h * TEX);
   const y0 = Math.round(NAVE_Y * TEX);
   const BL = PAL.blood;
   const S = PAL.stone;
-  for (let x = Math.round(1.2 * TEX); x < Math.round((ALTAR_X - 1.5) * TEX); x++) {
-    b.set(x, y0 - 4, S[7]!);
-    b.set(x, y0 - 3, S[1]!);
-    for (let k = -2; k <= 2; k++) {
-      const n = hash3(x >> 1, k, 5) % 9;
-      b.set(x, y0 + k, n === 0 ? BL[6]! : n < 4 ? BL[5]! : k === -2 ? BL[3]! : BL[4]!);
-    }
-    b.set(x, y0 + 3, S[1]!);
-    b.set(x, y0 + 4, S[3]!);
-    // slops and old stains along the lip
-    if (hash3(x >> 3, 1, 9) % 7 === 0) for (let k = 5; k < 5 + (hash3(x >> 3, 2, 9) % 9); k++) b.set(x + (hash3(x, k, 3) % 3) - 1, y0 + (hash3(x >> 3, 3, 9) & 1 ? k : -k), BL[2 + (k % 2)]!);
+  for (let x = Math.round(1.2 * TEX); x < 7 * TEX; x++) {
+    if (hash3(x >> 3, 1, 9) % 6 !== 0) continue;
+    const side = hash3(x >> 3, 3, 9) & 1 ? 1 : -1;
+    const len = 3 + (hash3(x >> 3, 2, 9) % 12);
+    for (let k = 6; k < 6 + len; k++) b.set(x + (hash3(x, k, 3) % 3) - 1, y0 + side * k, BL[2 + (k % 2)]!);
   }
-  // the drain: a dark grated square brimming over
-  const dx = Math.round((ALTAR_X - 1.5) * TEX);
-  for (let yy = -9; yy <= 9; yy++) for (let xx = -9; xx <= 9; xx++) b.set(dx + xx, y0 + yy, (xx + yy) % 4 === 0 || Math.abs(xx) === 9 || Math.abs(yy) === 9 ? S[2]! : Math.abs(xx) + Math.abs(yy) < 9 ? BL[4]! : BL[2]!);
+  // the drain: a dark grated square brimming over, in the cell before the altar
+  const dx = Math.round(7.5 * TEX);
+  for (let yy = -10; yy <= 10; yy++) {
+    for (let xx = -10; xx <= 10; xx++) {
+      const edge = Math.abs(xx) === 10 || Math.abs(yy) === 10;
+      b.set(dx + xx - 20, y0 + yy, edge ? S[7]! : (xx + yy) % 4 === 0 || xx % 5 === 0 ? S[1]! : Math.abs(xx) + Math.abs(yy) < 12 ? BL[4]! : BL[2]!);
+    }
+  }
   naveDecals = { floor: b };
   return naveDecals;
 }
 
-/** Everything that stands in the nave whatever happens in it (fixtures, pews, banners, the altar). */
-function dressNave(st: Stage, o: { pews?: readonly number[] } = {}): void {
+/** Everything that stands in the nave whatever happens in it (glass light, pews, the altar, hooks, the censer). */
+function dressNave(st: Stage, o: { pews?: readonly number[]; hooks?: boolean } = {}): void {
   const map = st.map;
   const H = map.wallHeight;
-  // the glass: a blood-red pool inside every lancet (north ones lean violet), brighter than any candle
+  // the glass: a blood-red pool inside every lancet (the north ones lean violet)
   for (const w of fpCells(map, 'W')) {
     const north = w.cy < 3;
-    const l: FpLightEx = { x: w.x, y: north ? w.cy + 1.22 : w.cy - 0.22, z: 1.45, radius: 2.5, color: north ? [0.8, 0.35, 0.75] : LIGHT.blood, intensity: 0.7, falloff: 1.5 };
+    const l: FpLightEx = { x: w.x, y: north ? w.cy + 1.24 : w.cy - 0.24, z: 1.7, radius: 2.7, color: north ? [0.8, 0.35, 0.75] : LIGHT.blood, intensity: 0.75, falloff: 1.5 };
     st.lights.push(l);
   }
-  // the apse glass behind the altar
-  const apse: FpLightEx = { x: 7.78, y: NAVE_Y, z: 1.5, radius: 3.2, color: LIGHT.blood, intensity: 0.8, falloff: 1.4 };
-  st.lights.push(apse);
-  // banners between the windows
-  for (const x of [4.5, 6.5]) {
-    st.prop('banner', x, 2.04, Math.min(H - 0.25, 2.3), { seed: x });
-    st.prop('banner', x, 4.96, Math.min(H - 0.25, 2.3), { seed: x + 1 });
-  }
+  // the rose over the altar
+  const rose: FpLightEx = { x: 7.76, y: NAVE_Y, z: 2.2, radius: 3.4, color: LIGHT.blood, intensity: 0.85, falloff: 1.4 };
+  st.lights.push(rose);
   // pews in rows either side of the aisle
   for (const d of o.pews ?? [2.25, 3.15]) {
     const x = CAMERA_X + d;
-    st.prop('pew', x, NAVE_Y - 0.92, 0, { seed: Math.round(d * 10) });
-    st.prop('pew', x, NAVE_Y + 0.92, 0, { seed: Math.round(d * 10) + 1 });
+    st.prop('pew', x, NAVE_Y - 0.93);
+    st.prop('pew', x, NAVE_Y + 0.93);
   }
-  // the altar under the apse glass, candelabra at its corners and at the first window piers
-  st.prop('altar', ALTAR_X, NAVE_Y);
-  st.candles('candelabra', ALTAR_X - 0.2, NAVE_Y - 1.08, 0, { seed: 2, index: 0, guttering: true, power: 1.2 });
-  st.candles('candelabra', ALTAR_X - 0.2, NAVE_Y + 1.08, 0, { seed: 3, index: 1, power: 1.2 });
-  // flagellant hooks on long chains from the vault
-  for (const [x, y, len, seed] of [
-    [3.9, 3.0, 150, 1],
-    [4.7, 4.05, 180, 2],
-    [5.6, 2.9, 140, 3],
-    [6.3, 4.1, 165, 4],
-    [6.6, 2.6, 120, 5],
-  ] as const) {
-    st.put((ppu) => hookChain(ppu, len, seed), x, y, H);
+  // the altar under the rose with its own candles, candelabra at its corners, banners on the piers behind it
+  st.fixture('altar', ALTAR_X, NAVE_Y, 0, { seed: 4, index: 0, guttering: true, power: 1.2 });
+  st.fixture('candelabra', ALTAR_X - 0.25, NAVE_Y - 1.12, 0, { seed: 2, index: 0, power: 1.2 });
+  st.fixture('candelabra', ALTAR_X - 0.25, NAVE_Y + 1.12, 0, { seed: 3, index: 1, power: 1.2 });
+  st.prop('banner', 7.95, 2.5, 2.55);
+  st.prop('banner', 7.95, 4.5, 2.55);
+  // from the vault: the censer over the aisle and flagellant hooks, on long chains
+  const hang = (id: 'censer' | 'hook' | 'chain', x: number, y: number, bottom: number): void => {
+    const len = Math.round((H - bottom) * 100);
+    st.put((ppu) => hookChain(ppu, len, 1, false), x, y, H);
+    st.prop(id, x, y, bottom + 0.01);
+  };
+  hang('censer', CAMERA_X + 3.3, NAVE_Y + 0.05, 1.9);
+  const ember: FpLightEx = { x: CAMERA_X + 3.3, y: NAVE_Y, z: 1.3, radius: 1.5, color: LIGHT.torch, intensity: 0.9, flicker: 0.1, seed: 6, falloff: 1.5 };
+  st.lights.push(ember);
+  if (o.hooks !== false) {
+    hang('hook', CAMERA_X + 2.5, NAVE_Y - 0.62, 1.55);
+    hang('hook', CAMERA_X + 3.9, NAVE_Y + 0.7, 1.75);
+    hang('hook', CAMERA_X + 4.8, NAVE_Y - 0.85, 1.95);
+    hang('hook', CAMERA_X + 5.3, NAVE_Y + 1.0, 1.7);
   }
 }
 
@@ -204,7 +210,7 @@ function bossHud(light: number, clock: number, beast: StageEnemy, cultist: Stage
         ]
       : [{ x: chest.x + 44, y: chest.y - 24, value: 8, kind: 'bleed', ageMs: 300 }],
     hero: { hp: 22, maxHp: 55, essence: 6, maxEssence: 20, stress: 141, parts: { ...OK, torso: 'mangled', armL: 'hurt' }, eyes: ['intact', 'intact'] },
-    belt: [{ id: 'blood_vial', count: 1 }, null, { id: 'fire_bomb', count: 1, rarity: 'magic' }, { id: 'holy_water', rarity: 'rare' }],
+    belt: [{ id: 'blood_vial' }, null, { id: 'fire_bomb', rarity: 'magic' }, { id: 'holy_water', rarity: 'rare' }],
     scrolls: [
       { name: 'Pyre', charges: 0, maxCharges: 3, element: 'fire' },
       { name: 'Grave Chill', charges: 1, maxCharges: 2, element: 'frost' },

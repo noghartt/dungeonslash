@@ -142,7 +142,7 @@ function battleHud(light: number, clock: number, foes: readonly StageEnemy[]): B
         ]
       : [],
     hero: { hp: 34, maxHp: 55, essence: 12, maxEssence: 20, stress: 92, parts: { ...OK, torso: 'hurt', legL: 'mangled' }, eyes: ['intact', 'injured'] },
-    belt: [{ id: 'blood_vial', count: 3 }, 'bandage', { id: 'fire_bomb', count: 2, rarity: 'magic' }, { id: 'holy_water', rarity: 'rare' }],
+    belt: [{ id: 'blood_vial' }, 'bandage', { id: 'fire_bomb', rarity: 'magic' }, { id: 'holy_water', rarity: 'rare' }],
     scrolls: [
       { name: 'Pyre', charges: 2, maxCharges: 3, element: 'fire' },
       { name: 'Grave Chill', charges: 1, maxCharges: 2, element: 'frost', cooldown: 0.5 },
@@ -169,8 +169,8 @@ function battle(light: number, tMs: number): ComposedScene {
   st.sconce(4.5, 4.91, 0.42, { seed: 5 });
   st.sconce(7.91, 2.2, 0.42, { seed: 7 });
   st.sconce(7.91, 4.5, 0.42, { seed: 8 });
-  st.candles('cluster', 5.2, 1.5, 0, { seed: 3, count: 5, index: 0, guttering: true });
-  st.candles('cluster', 7.55, 3.9, 0, { seed: 6, count: 4, index: 1 });
+  st.fixture('candle_cluster', 5.2, 1.5, 0, { seed: 3, index: 0, guttering: true });
+  st.fixture('candle_cluster', 7.55, 3.9, 0, { seed: 6, index: 1 });
   st.prop('bone_pile', 6.6, 4.7, 0, { seed: 3 });
   st.prop('skull_pile', 7.5, 1.4, 0, { seed: 2 });
   st.prop('bone_pile', 4.5, 1.3, 0, { seed: 5 });

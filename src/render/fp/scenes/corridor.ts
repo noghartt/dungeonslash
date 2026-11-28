@@ -4,6 +4,7 @@
 
 import type { PixelBuffer } from '../../pixel/buffer';
 import { LIGHT } from '../../pixel/light';
+import { lightBand, type FpLightBand } from '../types';
 import { FACING, FOG, buildFpMap, type FpCamera, type FpLightEx, type FpMap } from '../core';
 import { dustMotes } from '../fx';
 import { drawExplorationHud, type ExplorationHud, type Minimap } from '../hud/exploration';
@@ -13,43 +14,72 @@ import { Stage, drawHands, handsOf, handsTint } from './kit';
 import type { ComposedScene, FpSceneDef } from './scene';
 
 // Layout (north up; the camera stands at C looking east):
-//   rows 1–2, x 1–4   a side hall on the left; its east end holds the iron gate G onto a torch-lit chamber and,
+//   rows 1–2, x 1–4   a side hall on the left (N at (1, 2) is the wall beside the camera); its east end holds the iron gate G onto a torch-lit chamber and,
 //                     facing the camera, a skull-niche wall N
 //   row 3             the gallery itself, 10 cells to the crypt door D; the moon grate is over cell (6, 3)
 //   row 4, x 3–4      a burial recess on the right with a coffin against its far wall
 const ROWS = [
-  '#BBLN###########',
-  '#....G..########',
-  '#....NBL#NBL####',
-  '#C.........D####',
-  '#LL..#NBL#NB####',
+  '#BLBN###########',
+  '#...vG..########',
+  '#N.d.NBL#NBL####',
+  '#C...v.....D####',
+  '#LB..#NBL#NB####',
   '###LB###########',
 ];
 const GRATE = { cx: 7, cy: 3 };
 
-let corridorMap: FpMap | undefined;
+const corridorMaps = new Map<string, FpMap>();
 
-export function ossuaryCorridorMap(): FpMap {
-  if (corridorMap) return corridorMap;
+/**
+ * Which skull niches still have their candle stub burning at a light band: all of them when radiant / dim, every
+ * other one when shadowy, only `keep` in the dark. Returns the rows with dark niches as 'n'.
+ */
+export function nicheRows(rows: readonly string[], band: FpLightBand, keep?: { cx: number; cy: number }): string[] {
+  if (band === 'radiant' || band === 'dim') return [...rows];
+  let k = 0;
+  return rows.map((row, cy) =>
+    [...row]
+      .map((ch, cx) => {
+        if (ch !== 'N') return ch;
+        const lit = band === 'shadowy' ? k++ % 2 === 0 || (keep?.cx === cx && keep.cy === cy) : keep?.cx === cx && keep.cy === cy;
+        return lit ? 'N' : 'n';
+      })
+      .join(''),
+  );
+}
+
+/** The niche the hall's candles gather under: it faces the camera and never goes out. */
+const KEPT_NICHE = { cx: 5, cy: 2 };
+
+export function ossuaryCorridorMap(band: FpLightBand = 'radiant'): FpMap {
+  const key = band === 'radiant' || band === 'dim' ? 'lit' : band === 'shadowy' ? 'shadowy' : 'dark';
+  let map = corridorMaps.get(key);
+  if (map) return map;
   const t = ossuaryTex();
-  corridorMap = buildFpMap({
-    rows: ROWS,
+  map = buildFpMap({
+    rows: nicheRows(ROWS, band, KEPT_NICHE),
     legend: {
       '#': { wall: t.wall },
       B: { wall: t.bones },
       N: { wall: t.niche },
+      n: { wall: t.nicheDark },
       L: { wall: t.loculi },
+      P: { wall: t.pillar },
+      A: { wall: t.arch },
       G: { wall: t.gate },
       D: { wall: t.door },
       C: {},
+      d: { floor: t.floorAlt },
+      v: { ceiling: t.ceilingAlt },
     },
     floor: t.floor,
     ceiling: t.ceiling,
     wallHeight: t.wallHeight,
   });
   // the grate the moon comes through: a ceiling cell left open
-  corridorMap.ceilings[GRATE.cy * corridorMap.w + GRATE.cx] = 0;
-  return corridorMap;
+  map.ceilings[GRATE.cy * map.w + GRATE.cx] = 0;
+  corridorMaps.set(key, map);
+  return map;
 }
 
 export const CORRIDOR_CAMERA: FpCamera = { x: 1.5, y: 3.5, angle: FACING.e };
@@ -83,39 +113,59 @@ export function explorationHud(light: number, where = 'OSSUARY'): ExplorationHud
   };
 }
 
-/** Stage the corridor (shared by the three light variants, the walk and the inventory scene). */
+/** Stage the corridor (shared by the three light variants and the inventory scene). */
 export function stageCorridor(light: number, tMs: number, camera: FpCamera = CORRIDOR_CAMERA): Stage {
-  const st = new Stage(ossuaryCorridorMap(), camera, light, tMs);
+  const band = lightBand(light);
+  const map = ossuaryCorridorMap(band);
+  const t = ossuaryTex();
+  const st = new Stage(map, camera, light, tMs);
   st.hero(LIGHT.lantern);
 
   // sconces: the gallery (right, then left, then right in the fog), the chamber behind the gate
-  st.sconce(5.5, 3.91, 0.42, { seed: 3 });
-  st.sconce(8.5, 3.09, 0.42, { seed: 5 });
-  st.sconce(10.4, 3.91, 0.42, { seed: 9 });
-  st.sconce(6.3, 1.09, 0.42, { seed: 11, power: 1.5 });
+  st.sconce(5.5, 3.91, 0.5, { seed: 3 });
+  st.sconce(8.5, 3.09, 0.5, { seed: 5 });
+  st.sconce(10.4, 3.91, 0.5, { seed: 9 });
+  st.sconce(6.4, 1.09, 0.5, { seed: 11, power: 1.4 });
 
-  // the side hall: candles and skulls under the niche wall, bones in the corner
-  st.candles('cluster', 4.55, 2.62, 0, { seed: 2, count: 6, index: 0, guttering: true });
-  st.prop('skull_pile', 4.62, 2.14, 0, { seed: 3 });
-  st.prop('bone_pile', 4.3, 1.55, 0, { seed: 4 });
+  // the niches whose stubs still burn throw a little light of their own (the nearest few: each light is a pass)
+  for (const [cx, cy, side] of [
+    [5, 2, 'w'],
+    [1, 2, 's'],
+    [6, 4, 'n'],
+    [9, 2, 's'],
+  ] as const) {
+    if (map.rows![cy]![cx] === 'N') st.nicheGlow(cx, cy, side, t.nicheFlame);
+  }
+
+  // the side hall: a broken coffin on the flags before the gate, candles and a skull pyramid under the niche wall,
+  // bones in the corner, a gibbet from the vault
+  st.prop('coffin_broken', 3.55, 2.3);
+  st.fixture('candle_cluster', 4.6, 2.72, 0, { seed: 2, index: 0, guttering: true });
+  st.fixture('candle_cluster', 4.25, 2.9, 0, { seed: 4, index: 1 });
+  st.fixture('skull_pile', 4.6, 2.2, 0, { seed: 3, index: 1 });
+  st.prop('bone_pile', 4.3, 1.5);
+  st.prop('gibbet', 3.9, 1.72, map.wallHeight);
   // something waits behind the bars
-  st.prop('coffin_upright', 6.95, 1.22, 0, { seed: 2 });
+  st.prop('coffin_upright', 7.1, 1.25, 0, { seed: 2 });
+  st.prop('bone_pile', 6.9, 1.7, 0, { flipX: true });
 
-  // right recess (cells 3–4, row 4): coffin against its far wall, bones, candles at its foot
-  st.prop('coffin_upright', 4.8, 4.52, 0, { seed: 1 });
-  st.prop('bone_pile', 4.3, 4.74, 0, { seed: 2 });
-  st.candles('cluster', 4.4, 4.2, 0, { seed: 5, count: 4, index: 1 });
+  // right recess (cells 3–4, row 4): a coffin stood against its far wall, bones, candles at its foot
+  st.prop('coffin_upright', 4.8, 4.5, 0, { seed: 1 });
+  st.prop('bone_pile', 4.25, 4.72);
+  st.fixture('candle_cluster', 4.45, 4.18, 0, { seed: 5, index: 1 });
   st.prop('skull', 3.7, 4.35, 0, { seed: 2 });
 
   // along the gallery
-  st.prop('bone_pile', 8.4, 3.8, 0, { seed: 7, flipX: true });
-  st.prop('skull', 5.6, 3.2, 0, { seed: 3 });
-  st.candles('cluster', 10.6, 3.25, 0, { seed: 9, count: 3, index: 2 });
+  st.prop('bone_pile', 8.4, 3.76, 0, { flipX: true });
+  st.prop('skull', 5.7, 3.22, 0, { seed: 3 });
+  st.prop('chain', 6.2, 3.3, map.wallHeight);
+  st.fixture('candle_cluster', 10.6, 3.25, 0, { seed: 9, index: 2 });
 
   // the moon shaft under the grate: cold pool, dust, a blended beam
   const gx = GRATE.cx + 0.5;
   const gy = GRATE.cy + 0.5;
-  st.lights.push({ x: gx, y: gy, z: 0.95, radius: 1.7, color: LIGHT.moon, intensity: 1.5, falloff: 1.2 } as FpLightEx);
+  const moon: FpLightEx = { x: gx, y: gy, z: 0.95, radius: 1.7, color: LIGHT.moon, intensity: 1.5, falloff: 1.2 };
+  st.lights.push(moon);
   st.put((ppu) => lightShaft(ppu, 1.25, 0.1), gx, gy, 0, { alpha: 0.2 });
   for (const p of dustMotes({ seed: 4, tMs, from: [gx - 0.08, gy, 1.25], to: [gx + 0.05, gy, 0], r0: 0.07, r1: 0.2, count: 46 })) st.points.push(p);
 

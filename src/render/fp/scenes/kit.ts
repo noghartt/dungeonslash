@@ -7,13 +7,12 @@ import type { PixelBuffer } from '../../pixel/buffer';
 import { LIGHT, type RGB } from '../../pixel/light';
 import { quantize } from '../../pixel/post';
 import { relightColor } from '../../pixel/relight';
-import { FP_FOCAL, RANK_DIST, RANK_LANE, TEX, lightBand, type FpDecals, type FpLight, type FpLightBand, type FpPoint, type FpSprite } from '../types';
+import { FP_FOCAL, RANK_DIST, RANK_LANE, TEX, lightBand, type FpDecals, type FpLight, type FpLightBand, type FpPoint, type FpSprite, type WallSide } from '../types';
 import { ahead, ambientFor, heroLight, project, type FpBillboard, type FpCamera, type FpFog, type FpLightEx, type FpMap, type FpScene } from '../core';
-import { fireEmbers, fireFlameOffset, fireLight, fireSprite, fogWisps, type FireKind, type GoreFrame } from '../fx';
+import { fireEmbers, fireFlameOffset, fireLight, fireSprite, fogWisps, wallFacePoint, type FireKind, type GoreFrame } from '../fx';
 import { renderViewModel, VIEWMODEL_LOADOUTS, type Origin, type ViewModelAnim, type ViewModelFrame, type ViewModelId } from '../viewmodels';
 import type { FpEnemyState, FpRank } from '../actors';
-import { deadTorch } from './dressing';
-import { sceneCandles, sceneEnemy, sceneProp, type SceneEnemy, type SceneEnemyId, type ScenePropId } from './assets';
+import { flameProp, hasFlames, sceneEnemy, sceneProp, type SceneEnemy, type SceneEnemyId, type ScenePropId, type Wick } from './assets';
 
 // ---- light bands -----------------------------------------------------------------------------------------------
 
@@ -85,6 +84,23 @@ export interface FlameOptions {
   pot?: boolean;
 }
 
+export interface FixtureOptions {
+  seed?: number;
+  /** numbers the prop's candles for the "every other one is out" rule of the shadowy band */
+  index?: number;
+  /** its first candle keeps guttering in the dark bands */
+  guttering?: boolean;
+  /** force every flame to this strength (0 = out) instead of the light-band rule */
+  level?: number;
+  /** light radius / intensity multipliers */
+  reach?: number;
+  power?: number;
+  noLight?: boolean;
+  /** move the light this far toward the camera (off the wall the prop hangs on) */
+  lightOut?: number;
+  flipX?: boolean;
+}
+
 export interface StageEnemy extends SceneEnemy {
   x: number;
   y: number;
@@ -141,6 +157,12 @@ export class Stage {
   /** A prop from scenes/assets.ts by role id. */
   prop(id: ScenePropId, x: number, y: number, z = 0, o: Partial<FpBillboard> & { seed?: number } = {}): FpBillboard {
     const { seed, ...rest } = o;
+    if (hasFlames(id)) {
+      // a burning prop: its flames follow the light band like every other fixture
+      const at = this.sprites.length;
+      this.fixture(id, x, y, z, { seed, flipX: rest.flipX });
+      return this.sprites[at]!;
+    }
     return this.put((ppu) => sceneProp(id, ppu, this.tMs, seed ?? 1), x, y, z, rest);
   }
 
@@ -149,11 +171,7 @@ export class Stage {
     const level = o.level ?? 1;
     const seed = o.seed ?? 1;
     const fixture = o.fixture !== false;
-    if (level <= 0) {
-      // out: only a torch leaves something to see (the charred head on its shaft)
-      if (fixture && kind === 'torch') this.put((ppu) => deadTorch(ppu), x, y, z);
-      return;
-    }
+    if (level <= 0) return;
     const ppu = this.ppu(x, y);
     this.sprites.push({ sprite: fireSprite(kind, this.tMs, ppu, { seed, fixture, level, pot: o.pot }), x, y, z });
     const [, up] = fixture ? fireFlameOffset(kind, ppu, { fixture: true, pot: o.pot }) : [0, 0];
@@ -165,40 +183,66 @@ export class Stage {
     if (kind !== 'candle') for (const p of fireEmbers(kind, x, y, z + up, this.tMs, seed)) this.points.push(p);
   }
 
-  /** A wall sconce: bracket + pitch torch, burning by the stage's light band (`level` overrides). */
-  sconce(x: number, y: number, z = 0.42, o: FlameOptions = {}): void {
-    const level = o.level ?? sconceLevel(this.band);
-    const back = this.shift(x, y, 0, -0.012);
-    this.prop('sconce_bracket', back.x, back.y, z);
-    this.flame('torch', x, y, z, { reach: 0.8, power: 1.35, ...o, level });
-  }
-
   /**
-   * Candles (a floor cluster or a candelabra) with bare fx flames on the wicks. `index` numbers the prop for the
-   * light-band rule; `guttering` keeps one flame alive in the dark.
+   * A prop that burns (sconce, candle cluster, candelabra, skull pyramid, shrine, altar): its cold body plus an fx
+   * flame on every wick, lit by the stage's light band — torches by `sconceLevel`, candles by `candleLevel`
+   * (`index` numbers the prop for the every-other-one rule, `guttering` keeps one flame alive in the dark) — and
+   * ONE light for the whole prop (a pass per candle would not fit the frame budget).
    */
-  candles(kind: 'cluster' | 'candelabra', x: number, y: number, z = 0, o: { seed?: number; count?: number; index?: number; guttering?: boolean; power?: number; reach?: number } = {}): void {
+  fixture(id: ScenePropId, x: number, y: number, z = 0, o: FixtureOptions = {}): void {
     const seed = o.seed ?? 1;
     const ppu = this.ppu(x, y);
-    const prop = sceneCandles(kind, ppu, seed, o.count ?? 5);
-    this.sprites.push({ sprite: prop.sprite, x, y, z });
+    const prop = flameProp(id, ppu, seed);
+    this.sprites.push({ sprite: prop.sprite, x, y, z, flipX: o.flipX });
     let lit = 0;
+    let torch: Wick | undefined;
+    let sumR = 0;
     let top = 0;
-    prop.wicks.forEach(([right, up], i) => {
-      const level = candleLevel(this.band, (o.index ?? 0) + i, o.guttering === true && i === 0);
+    let torchLevel = 0;
+    prop.wicks.forEach((wk, i) => {
+      const isTorch = wk.h >= 0.11;
+      const level = o.level ?? (isTorch ? sconceLevel(this.band) : candleLevel(this.band, (o.index ?? 0) + i, o.guttering === true && i === 0));
       if (level <= 0) return;
+      const right = o.flipX ? -wk.right : wk.right;
       const p = this.shift(x, y, right, 0.004);
-      this.sprites.push({ sprite: fireSprite('candle', this.tMs + i * 173, ppu, { seed: seed * 7 + i, fixture: false, level }), x: p.x, y: p.y, z: z + up });
+      const kind: FireKind = isTorch ? 'torch' : 'candle';
+      // a candle flame no taller than the painter made it (the fx candle is a fat 0.08-unit flame)
+      const scale = isTorch ? 1 : Math.max(0.5, Math.min(1, wk.h / 0.075));
+      this.sprites.push({ sprite: fireSprite(kind, this.tMs + i * 173, ppu, { seed: seed * 7 + i, fixture: false, level }), x: p.x, y: p.y, z: z + wk.up, scale });
+      if (isTorch) {
+        torch = wk;
+        torchLevel = level;
+        for (const e of fireEmbers('torch', p.x, p.y, z + wk.up, this.tMs, seed)) this.points.push(e);
+      }
       lit += level;
-      top = Math.max(top, up);
+      sumR += right;
+      top = Math.max(top, wk.up);
     });
-    if (lit > 0) {
-      // one light for the whole cluster (many tiny lights would cost a pass each)
-      const k = Math.min(1.6, 0.55 + lit * 0.22);
-      const l = fireLight('candle', x, y, z + top, { tMs: this.tMs, seed, level: 1 }) as FpLightEx;
-      const glow: FpLightEx = { ...l, radius: l.radius * (0.9 + k * 0.55) * (o.reach ?? 1), intensity: (l.intensity ?? 1) * k * 1.5 * (o.power ?? 1), falloff: 1.5 };
-      this.lights.push(glow);
+    if (lit <= 0 || o.noLight) return;
+    if (torch) {
+      const p = this.shift(x, y, o.flipX ? -torch.right : torch.right, o.lightOut ?? 0);
+      const l = fireLight('torch', p.x, p.y, z + torch.up, { tMs: this.tMs, seed, level: torchLevel }) as FpLightEx;
+      const out: FpLightEx = { ...l, radius: l.radius * 0.8 * (o.reach ?? 1), intensity: (l.intensity ?? 1) * 1.2 * (o.power ?? 1), falloff: 1.8 };
+      this.lights.push(out);
+    } else {
+      const k = Math.min(1.5, 0.5 + lit * 0.17);
+      const p = this.shift(x, y, sumR / Math.max(1, prop.wicks.length), o.lightOut ?? 0.03);
+      const l = fireLight('candle', p.x, p.y, z + top, { tMs: this.tMs, seed, level: 1 }) as FpLightEx;
+      const out: FpLightEx = { ...l, radius: l.radius * (0.8 + k * 0.45) * (o.reach ?? 1), intensity: (l.intensity ?? 1) * k * 1.25 * (o.power ?? 1), falloff: 1.6 };
+      this.lights.push(out);
     }
+  }
+
+  /** A wall sconce (origin = its wall mount; keep it ~0.09 off the wall so its light stands in the open cell). */
+  sconce(x: number, y: number, z = 0.5, o: FixtureOptions = {}): void {
+    this.fixture('sconce', x, y, z, o);
+  }
+
+  /** The candle stub of a skull-niche wall face: a small warm light in front of it (the flame is in the texture). */
+  nicheGlow(cx: number, cy: number, side: WallSide, flame: { u: number; z: number }, o: { power?: number; seed?: number } = {}): void {
+    const [x, y, z] = wallFacePoint(side, cx, cy, flame.u * TEX, (this.map.wallHeight - flame.z) * TEX, this.map.wallHeight, 0.09);
+    const l: FpLightEx = { x, y, z: z + 0.04, radius: 1.1, color: LIGHT.candle, intensity: 0.7 * (o.power ?? 1), flicker: 0.14, seed: o.seed ?? cx * 7 + cy, falloff: 1.6 };
+    this.lights.push(l);
   }
 
   /** An enemy at battle rank `rank` (RANK_DIST / RANK_LANE in front of the camera, or the boss's own distance). */
@@ -238,7 +282,7 @@ export class Stage {
   /** The hero's own light for the stage's light value (none at 0). */
   hero(color: RGB = LIGHT.torch, o: { power?: number; falloff?: number } = {}): void {
     const l = heroLight(this.light, this.camera, this.tMs, color);
-    if (l) this.lights.push({ ...l, intensity: (l.intensity ?? 1) * (o.power ?? 0.8), falloff: o.falloff ?? 1.15 } as FpLightEx);
+    if (l) this.lights.push({ ...l, intensity: (l.intensity ?? 1) * (o.power ?? 0.7), falloff: o.falloff ?? 1.25 } as FpLightEx);
   }
 
   scene(fog: FpFog, extra: Partial<FpScene> = {}): FpScene {
