@@ -1,0 +1,58 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="icon" href="data:,"><title>fixture jukebox</title></head>
+<body style="background:#222;color:#ccc;font-family:monospace">
+<div id="app"></div>
+<script>
+// Synthetic jukebox implementing the audio contract with OfflineAudioContext. ?variant=bad adds broken items.
+const q = new URLSearchParams(location.search);
+const bad = q.get('variant') === 'bad';
+const SR = 32000;
+const tracks = ['good_track'], sfx = ['good_sfx'];
+const loopSeconds = { good_track: 4 };
+if (q.get('variant') === 'empty') { tracks.length = 0; sfx.length = 0; }
+if (bad) { tracks.push('silent_track', 'clipping_track', 'dc_track', 'seam_track'); sfx.push('silent_sfx', 'clipping_sfx'); loopSeconds.seam_track = 3; }
+async function render(seconds, build) {
+  const ctx = new OfflineAudioContext(2, Math.round(SR * seconds), SR);
+  build(ctx, seconds);
+  return ctx.startRendering();
+}
+const tone = (ctx, f, start, dur, gain, type = 'sine', dest = ctx.destination) => {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = f; o.connect(g); g.connect(dest);
+  g.gain.setValueAtTime(0, start); g.gain.linearRampToValueAtTime(gain, start + 0.02);
+  g.gain.setValueAtTime(gain, Math.max(start + 0.02, start + dur - 0.1)); g.gain.linearRampToValueAtTime(0, start + dur);
+  o.start(start); o.stop(start + dur);
+};
+// a loopable melody: 4 s loop, notes fade in/out inside the loop, nothing sustains across the seam
+function melody(ctx, seconds, gain = 0.2, loop = 4) {
+  const notes = [220, 261.63, 329.63, 293.66, 246.94, 196, 261.63, 220];
+  for (let t0 = 0; t0 < seconds; t0 += loop) notes.forEach((f, i) => tone(ctx, f, t0 + i * loop / 8, loop / 8, gain, i % 2 ? 'triangle' : 'sine'));
+}
+window.__jukebox = {
+  ready: true, tracks, sfx, loopSeconds, introSeconds: { good_track: 0.5 },
+  async renderTrack(id, seconds, intensity = 0.5) {
+    return render(seconds, (ctx, s) => {
+      if (id === 'good_track') melody(ctx, s);
+      else if (id === 'silent_track') melody(ctx, s, 0);
+      else if (id === 'clipping_track') melody(ctx, s, 3, 4);
+      else if (id === 'dc_track') { melody(ctx, s, 0.1); const b = ctx.createConstantSource(); b.offset.value = 0.2; b.connect(ctx.destination); b.start(); }
+      else if (id === 'seam_track') {
+        // sustained loud tone that ends abruptly: hard discontinuity between last and first sample
+        // two phase-incoherent segments back to back at the loop point (t = 3 s)
+        for (const [a, b] of [[0, 3], [3, s]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 110.3; g.gain.value = 0.5; o.connect(g); g.connect(ctx.destination); o.start(a); o.stop(b); }
+      } else throw new Error('unknown track ' + id);
+    });
+  },
+  async renderSfx(id) {
+    return render(1.2, (ctx) => {
+      if (id === 'good_sfx') { tone(ctx, 600, 0, 0.3, 0.3, 'square'); tone(ctx, 90, 0, 0.5, 0.3); }
+      else if (id === 'silent_sfx') tone(ctx, 600, 0, 0.3, 0);
+      else if (id === 'clipping_sfx') tone(ctx, 600, 0, 0.5, 4, 'square');
+      else throw new Error('unknown sfx ' + id);
+    });
+  },
+};
+for (const t of tracks) { const b = document.createElement('button'); b.dataset.testid = 'track-' + t; b.textContent = t; document.body.appendChild(b); }
+for (const s of sfx) { const b = document.createElement('button'); b.dataset.testid = 'sfx-' + s; b.textContent = s; document.body.appendChild(b); }
+if (q.get('variant') === 'crash') setTimeout(() => { throw new Error('fixture jukebox exploded'); }, 50);
+</script></body></html>
