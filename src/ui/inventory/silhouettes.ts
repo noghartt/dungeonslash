@@ -1,5 +1,5 @@
 /**
- * Empty-slot silhouettes of the equipment doll: tiny pixel masks drawn in code (no assets), carved look:
+ * Empty-slot silhouettes (colours from the master palette: stone[6]/stone[7], outline stone[0]) of the equipment doll: tiny pixel masks drawn in code (no assets), carved look:
  * fill + 1 px dark outline + a lighter top edge. Cached canvases, 16×16 (rings / jewels 12×12).
  */
 import type { EquipSlot } from '../../data/ids';
@@ -338,7 +338,7 @@ MASKS.ring2 = MASKS.ring1;
 const cache = new Map<string, HTMLCanvasElement>();
 
 /** A 16×16 carved silhouette in `fill`, outlined in black with a lighter top edge. */
-export function silhouette(id: SilhouetteId, fill = '#3b3546', light = '#4d4659'): HTMLCanvasElement {
+export function silhouette(id: SilhouetteId, fill = '#46414f', light = '#5a5462'): HTMLCanvasElement {
   const key = `${id}:${fill}:${light}`;
   const hit = cache.get(key);
   if (hit) return hit;
@@ -355,7 +355,7 @@ export function silhouette(id: SilhouetteId, fill = '#3b3546', light = '#4d4659'
           g.fillStyle = at(x, y - 1) ? fill : light;
           g.fillRect(x, y, 1, 1);
         } else if (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) {
-          g.fillStyle = '#000';
+          g.fillStyle = '#050408';
           g.fillRect(x, y, 1, 1);
         }
       }

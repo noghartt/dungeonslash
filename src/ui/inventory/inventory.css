@@ -36,47 +36,47 @@
   display: inline-flex;
   flex: none;
   padding: 2px;
-  background: #000;
+  background: var(--ds-void);
   box-shadow:
     inset 0 0 0 1px var(--ds-stone-600),
-    inset 0 0 0 2px #000,
+    inset 0 0 0 2px var(--ds-void),
     1px 1px 0 var(--ds-stone-800);
 }
 .inv-grid__scroll--y {
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
-  scrollbar-color: var(--ds-stone-500) #000;
+  scrollbar-color: var(--ds-stone-500) var(--ds-void);
 }
 .inv-grid__scroll--y::-webkit-scrollbar {
   width: 4px;
 }
 .inv-grid__scroll--y::-webkit-scrollbar-track {
-  background: #000;
+  background: var(--ds-void);
 }
 .inv-grid__scroll--y::-webkit-scrollbar-thumb {
   background: var(--ds-stone-500);
 }
 .inv-grid__body {
   position: relative;
-  background: #0d0b11;
+  background: var(--ds-ink);
 }
 .inv-cell {
   position: absolute;
   width: 24px;
   height: 24px;
-  background: #121017;
+  background: var(--ds-coal);
   box-shadow:
-    inset 1px 1px 0 #000,
-    inset -1px -1px 0 #201c28,
-    inset 2px 2px 0 #0b0a0e;
+    inset 1px 1px 0 var(--ds-void),
+    inset -1px -1px 0 var(--ds-stone-800),
+    inset 2px 2px 0 var(--ds-void);
 }
 .inv-cell--slot {
   background: var(--ds-stone-900);
   box-shadow:
-    inset 0 0 0 1px #000,
+    inset 0 0 0 1px var(--ds-void),
     inset 0 0 0 2px var(--ds-stone-700),
-    inset 0 0 0 3px #0b0a0e;
+    inset 0 0 0 3px var(--ds-void);
 }
 
 /* ============================================================== items */
@@ -87,39 +87,39 @@
   justify-content: center;
   position: relative;
   cursor: grab;
-  background-color: rgb(201 191 168 / 4%);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 70%);
+  background-color: color-mix(in srgb, var(--ds-bone) 4%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ds-void) 70%, transparent);
   touch-action: none;
 }
 .inv-item--magic {
-  background-color: rgb(95 143 214 / 10%);
+  background-color: color-mix(in srgb, var(--ds-rarity-magic) 10%, transparent);
   box-shadow:
-    inset 0 0 0 1px rgb(95 143 214 / 75%),
-    inset 0 0 0 2px rgb(95 143 214 / 18%);
+    inset 0 0 0 1px color-mix(in srgb, var(--ds-rarity-magic) 75%, transparent),
+    inset 0 0 0 2px color-mix(in srgb, var(--ds-rarity-magic) 18%, transparent);
 }
 .inv-item--rare {
-  background-color: rgb(224 187 76 / 10%);
+  background-color: color-mix(in srgb, var(--ds-rarity-rare) 10%, transparent);
   box-shadow:
-    inset 0 0 0 1px rgb(224 187 76 / 80%),
-    inset 0 0 0 2px rgb(224 187 76 / 20%);
+    inset 0 0 0 1px color-mix(in srgb, var(--ds-rarity-rare) 80%, transparent),
+    inset 0 0 0 2px color-mix(in srgb, var(--ds-rarity-rare) 20%, transparent);
 }
 .inv-item--cursed {
-  background-color: rgb(154 88 196 / 12%);
+  background-color: color-mix(in srgb, var(--ds-rarity-cursed) 12%, transparent);
   box-shadow:
-    inset 0 0 0 1px rgb(154 88 196 / 85%),
-    inset 0 0 0 2px rgb(111 18 25 / 45%);
+    inset 0 0 0 1px color-mix(in srgb, var(--ds-rarity-cursed) 85%, transparent),
+    inset 0 0 0 2px color-mix(in srgb, var(--ds-blood-700) 45%, transparent);
 }
 .inv-item--relic {
-  background-color: rgb(224 112 58 / 14%);
+  background-color: color-mix(in srgb, var(--ds-rarity-relic) 14%, transparent);
   box-shadow:
-    inset 0 0 0 1px rgb(224 112 58 / 90%),
-    inset 0 0 0 2px rgb(224 112 58 / 30%),
-    inset 0 0 0 3px rgb(224 112 58 / 10%);
+    inset 0 0 0 1px color-mix(in srgb, var(--ds-rarity-relic) 90%, transparent),
+    inset 0 0 0 2px color-mix(in srgb, var(--ds-rarity-relic) 30%, transparent),
+    inset 0 0 0 3px color-mix(in srgb, var(--ds-rarity-relic) 10%, transparent);
 }
 .inv-item:hover {
   box-shadow:
     inset 0 0 0 1px var(--ds-bone-bright),
-    inset 0 0 0 2px rgb(0 0 0 / 60%);
+    inset 0 0 0 2px color-mix(in srgb, var(--ds-void) 60%, transparent);
 }
 .inv-item--dim {
   opacity: 0.28;
@@ -141,7 +141,7 @@
   width: 2px;
   height: 2px;
   background: var(--ds-ember);
-  box-shadow: 0 0 0 1px #000;
+  box-shadow: 0 0 0 1px var(--ds-void);
 }
 .inv-item__stack,
 .inv-item__charges {
@@ -153,10 +153,10 @@
   line-height: 6px;
   color: var(--ds-bone-bright);
   text-shadow:
-    1px 0 0 #000,
-    -1px 0 0 #000,
-    0 1px 0 #000,
-    0 -1px 0 #000;
+    1px 0 0 var(--ds-void),
+    -1px 0 0 var(--ds-void),
+    0 1px 0 var(--ds-void),
+    0 -1px 0 var(--ds-void);
   pointer-events: none;
 }
 .inv-item__charges {
@@ -173,15 +173,15 @@
   z-index: 2;
 }
 .inv-hint--ok {
-  background: rgb(111 154 82 / 30%);
+  background: color-mix(in srgb, var(--ds-ok) 30%, transparent);
   box-shadow: inset 0 0 0 1px var(--ds-ok);
 }
 .inv-hint--merge {
-  background: rgb(200 161 73 / 30%);
+  background: color-mix(in srgb, var(--ds-gold) 30%, transparent);
   box-shadow: inset 0 0 0 1px var(--ds-gold);
 }
 .inv-hint--bad {
-  background: rgb(194 54 47 / 32%);
+  background: color-mix(in srgb, var(--ds-bad) 32%, transparent);
   box-shadow: inset 0 0 0 1px var(--ds-bad);
 }
 
@@ -192,7 +192,7 @@
   pointer-events: none;
   opacity: 0.92;
   z-index: 5;
-  filter: drop-shadow(2px 2px 0 rgb(0 0 0 / 70%));
+  filter: drop-shadow(2px 2px 0 color-mix(in srgb, var(--ds-void) 70%, transparent));
 }
 .inv-ghost--bad .inv-art {
   opacity: 0.75;
@@ -205,7 +205,7 @@
   font-size: var(--ds-text-caps);
   line-height: 8px;
   color: var(--ds-gold);
-  text-shadow: 1px 1px 0 #000;
+  text-shadow: 1px 1px 0 var(--ds-void);
 }
 .inv-ghost__note {
   position: absolute;
@@ -215,32 +215,32 @@
   white-space: nowrap;
   background: var(--ds-ink);
   box-shadow: inset 0 0 0 1px var(--ds-ok);
-  border: 1px solid #000;
+  border: 1px solid var(--ds-void);
   color: var(--ds-bone-bright);
   padding: 1px 3px 2px;
 }
 .inv-ghost__note--bad {
   box-shadow: inset 0 0 0 1px var(--ds-bad);
-  color: #f0b0a8;
+  color: var(--ds-bone-bright);
 }
 .inv-note {
   position: absolute;
   max-width: 150px;
   padding: 2px 4px 3px;
-  border: 1px solid #000;
+  border: 1px solid var(--ds-void);
   background: var(--ds-blood-900);
   box-shadow:
     inset 0 0 0 1px var(--ds-blood),
-    2px 2px 0 rgb(0 0 0 / 60%);
+    2px 2px 0 color-mix(in srgb, var(--ds-void) 60%, transparent);
   color: var(--ds-bone-bright);
   pointer-events: none;
   z-index: 6;
 }
 .inv-note--ok {
-  background: #0f1a0c;
+  background: var(--ds-ink);
   box-shadow:
     inset 0 0 0 1px var(--ds-ok),
-    2px 2px 0 rgb(0 0 0 / 60%);
+    2px 2px 0 color-mix(in srgb, var(--ds-void) 60%, transparent);
 }
 
 /* ============================================================== paper doll */
@@ -256,7 +256,7 @@
   width: 36px;
   height: 218px;
   background:
-    linear-gradient(90deg, transparent 0 15px, #17141d 15px 21px, transparent 21px) 0 0 / 36px 218px no-repeat,
+    linear-gradient(90deg, transparent 0 15px, var(--ds-stone-900) 15px 21px, transparent 21px) 0 0 / 36px 218px no-repeat,
     transparent;
   pointer-events: none;
 }
@@ -265,12 +265,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #0d0b11;
+  background: var(--ds-ink);
   box-shadow:
-    inset 0 0 0 1px #000,
+    inset 0 0 0 1px var(--ds-void),
     inset 0 0 0 2px var(--ds-stone-600),
-    inset 0 0 0 3px #000,
-    1px 1px 0 #000;
+    inset 0 0 0 3px var(--ds-void),
+    1px 1px 0 var(--ds-void);
 }
 .inv-slot::before,
 .inv-slot::after {
@@ -290,38 +290,38 @@
   bottom: 0;
 }
 .inv-slot--full {
-  background: #15121b;
+  background: var(--ds-stone-900);
 }
 .inv-slot--can {
   box-shadow:
-    inset 0 0 0 1px #000,
+    inset 0 0 0 1px var(--ds-void),
     inset 0 0 0 2px var(--ds-ok),
-    inset 0 0 0 3px rgb(111 154 82 / 30%),
-    1px 1px 0 #000;
+    inset 0 0 0 3px color-mix(in srgb, var(--ds-ok) 30%, transparent),
+    1px 1px 0 var(--ds-void);
 }
 .inv-slot--cannot {
   box-shadow:
-    inset 0 0 0 1px #000,
+    inset 0 0 0 1px var(--ds-void),
     inset 0 0 0 2px var(--ds-blood-700),
-    inset 0 0 0 3px #000,
-    1px 1px 0 #000;
+    inset 0 0 0 3px var(--ds-void),
+    1px 1px 0 var(--ds-void);
 }
 .inv-slot--over-ok {
-  background: rgb(111 154 82 / 22%);
+  background: color-mix(in srgb, var(--ds-ok) 22%, transparent);
   box-shadow:
     inset 0 0 0 1px var(--ds-ok),
-    inset 0 0 0 2px #000,
+    inset 0 0 0 2px var(--ds-void),
     0 0 0 1px var(--ds-ok);
 }
 .inv-slot--over-bad {
-  background: rgb(194 54 47 / 22%);
+  background: color-mix(in srgb, var(--ds-bad) 22%, transparent);
   box-shadow:
     inset 0 0 0 1px var(--ds-bad),
-    inset 0 0 0 2px #000,
+    inset 0 0 0 2px var(--ds-void),
     0 0 0 1px var(--ds-bad);
 }
 .inv-slot--blocked {
-  background: repeating-linear-gradient(135deg, #1d0a0e 0 2px, #0d0b11 2px 4px);
+  background: repeating-linear-gradient(135deg, var(--ds-blood-900) 0 2px, var(--ds-ink) 2px 4px);
 }
 .inv-slot__ghost {
   position: relative;
@@ -355,15 +355,15 @@
   display: none;
 }
 .inv-slot--unusable {
-  background: #1a080b;
+  background: var(--ds-blood-900);
 }
 .inv-slot__cross {
   position: absolute;
   inset: 3px;
   pointer-events: none;
   background:
-    linear-gradient(45deg, transparent calc(50% - 1px), rgb(194 54 47 / 80%) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
-    linear-gradient(-45deg, transparent calc(50% - 1px), rgb(194 54 47 / 80%) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
+    linear-gradient(45deg, transparent calc(50% - 1px), color-mix(in srgb, var(--ds-bad) 80%, transparent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(-45deg, transparent calc(50% - 1px), color-mix(in srgb, var(--ds-bad) 80%, transparent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
 }
 .inv-slot .inv-item {
   background-color: transparent;
@@ -382,25 +382,25 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #0d0b11;
+  background: var(--ds-ink);
   box-shadow:
-    inset 0 0 0 1px #000,
+    inset 0 0 0 1px var(--ds-void),
     inset 0 0 0 2px var(--ds-stone-700);
 }
 .inv-socket--hurt {
   box-shadow:
-    inset 0 0 0 1px #000,
+    inset 0 0 0 1px var(--ds-void),
     inset 0 0 0 2px var(--ds-gold-dim);
 }
 .inv-socket--lost {
   background: var(--ds-blood-900);
   box-shadow:
-    inset 0 0 0 1px #000,
+    inset 0 0 0 1px var(--ds-void),
     inset 0 0 0 2px var(--ds-blood);
 }
 .inv-socket--fitted {
   box-shadow:
-    inset 0 0 0 1px #000,
+    inset 0 0 0 1px var(--ds-void),
     inset 0 0 0 2px var(--ds-stone-300);
 }
 
@@ -431,7 +431,7 @@
   line-height: 8px;
   text-transform: uppercase;
   color: var(--ds-parchment);
-  text-shadow: 1px 1px 0 #000;
+  text-shadow: 1px 1px 0 var(--ds-void);
   padding: 0 1px;
   white-space: nowrap;
 }
@@ -448,7 +448,7 @@
   color: var(--ds-bone-dark);
   padding: 7px 4px;
   border: 1px dashed var(--ds-stone-600);
-  background: rgb(0 0 0 / 30%);
+  background: color-mix(in srgb, var(--ds-void) 30%, transparent);
 }
 .inv-none--pack {
   width: 96px;
@@ -483,7 +483,7 @@
   box-shadow:
     inset 0 0 0 1px var(--ds-gold-dim),
     inset 0 0 0 2px var(--ds-ink),
-    3px 3px 0 rgb(0 0 0 / 75%);
+    3px 3px 0 color-mix(in srgb, var(--ds-void) 75%, transparent);
 }
 .inv-window__handle {
   cursor: move;
@@ -506,10 +506,10 @@
   min-width: 90px;
   max-width: 150px;
   background: var(--ds-ink);
-  border: 1px solid #000;
+  border: 1px solid var(--ds-void);
   box-shadow:
     inset 0 0 0 1px var(--ds-gold-dim),
-    2px 2px 0 rgb(0 0 0 / 70%);
+    2px 2px 0 color-mix(in srgb, var(--ds-void) 70%, transparent);
   padding: 2px;
 }
 .inv-menu__title {
@@ -595,7 +595,7 @@
   font-family: var(--ds-font-heading);
   font-size: var(--ds-text-heading);
   line-height: 12px;
-  text-shadow: 1px 1px 0 #000;
+  text-shadow: 1px 1px 0 var(--ds-void);
 }
 .inv-tip__sub {
   color: var(--ds-bone-dim);
@@ -615,10 +615,10 @@
 .inv-tip__affix {
   display: flex;
   gap: 3px;
-  color: #9db8e8;
+  color: var(--ds-rarity-magic);
 }
 .inv-tip__affix--curse {
-  color: #d07ac8;
+  color: var(--ds-stress);
 }
 .inv-tip__tier {
   flex: none;
@@ -645,7 +645,7 @@
   text-transform: uppercase;
   color: var(--ds-stone-300);
   box-shadow: inset 0 0 0 1px var(--ds-stone-600);
-  background: rgb(0 0 0 / 40%);
+  background: color-mix(in srgb, var(--ds-void) 40%, transparent);
 }
 .inv-tag--blood {
   color: var(--ds-blood-bright);
@@ -669,7 +669,7 @@
   color: var(--ds-shock);
 }
 .inv-tag--void {
-  color: #a77fd8;
+  color: var(--ds-void-magic);
 }
 .inv-tag--hunter {
   color: var(--ds-ok);
@@ -695,7 +695,7 @@
   color: var(--ds-bone-dark);
 }
 .inv-tip__syn {
-  color: #9fc27e;
+  color: var(--ds-blight);
 }
 .inv-tip__req {
   margin-top: 3px;
@@ -796,7 +796,7 @@
   text-transform: uppercase;
   color: var(--ds-bone-dim);
   background: var(--ds-stone-800);
-  border: 1px solid #000;
+  border: 1px solid var(--ds-void);
   box-shadow: inset 0 0 0 1px var(--ds-stone-700);
   padding: 2px 3px 3px;
   cursor: pointer;
@@ -872,15 +872,15 @@
   gap: 4px;
   min-height: 28px;
   padding: 1px 3px 1px 1px;
-  background: #100e15;
+  background: var(--ds-ink);
   box-shadow:
-    inset 0 0 0 1px #000,
+    inset 0 0 0 1px var(--ds-void),
     inset 0 0 0 2px var(--ds-stone-800);
 }
 .shop-offer:hover,
 .shop-service:hover {
   box-shadow:
-    inset 0 0 0 1px #000,
+    inset 0 0 0 1px var(--ds-void),
     inset 0 0 0 2px var(--ds-stone-600);
 }
 .shop-offer__icon {
@@ -891,7 +891,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #0b0a0e;
+  background: var(--ds-void);
   box-shadow: inset 0 0 0 1px var(--ds-stone-700);
 }
 .shop-offer__text {
@@ -933,22 +933,22 @@
   text-transform: uppercase;
   color: var(--ds-bone-dark);
   border: 1px dashed var(--ds-stone-600);
-  background: rgb(0 0 0 / 30%);
+  background: color-mix(in srgb, var(--ds-void) 30%, transparent);
 }
 .shop-sell--armed {
   color: var(--ds-gold);
   border-color: var(--ds-gold-dim);
-  background: rgb(200 161 73 / 8%);
+  background: color-mix(in srgb, var(--ds-gold) 8%, transparent);
 }
 .shop-sell--ok {
   color: var(--ds-bone-bright);
   border: 1px solid var(--ds-ok);
-  background: rgb(111 154 82 / 20%);
+  background: color-mix(in srgb, var(--ds-ok) 20%, transparent);
 }
 .shop-sell--bad {
-  color: #f0b0a8;
+  color: var(--ds-bone-bright);
   border: 1px solid var(--ds-bad);
-  background: rgb(194 54 47 / 20%);
+  background: color-mix(in srgb, var(--ds-bad) 20%, transparent);
 }
 .shop-closed {
   margin-top: 8px;
@@ -970,9 +970,9 @@
   font-size: var(--ds-text-caps);
   line-height: 8px;
   color: var(--ds-bone);
-  background: #0d0b11;
+  background: var(--ds-ink);
   box-shadow:
-    inset 0 0 0 1px #000,
+    inset 0 0 0 1px var(--ds-void),
     inset 0 0 0 2px var(--ds-stone-800);
 }
 .inv-supply--none {
@@ -983,4 +983,92 @@
 }
 .inv-well > .inv-grid {
   align-self: flex-start;
+}
+
+/* ============================================================== art-ui skin hooks (active once installSkin ran: :root[data-skin]) */
+
+:root[data-skin] .inv-cell {
+  background: var(--ds-skin-cell, var(--ds-coal)) 0 0 / 24px 24px;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+:root[data-skin] .inv-slot {
+  border: var(--ds-skin-slot-w, 0) solid transparent;
+  border-image: var(--ds-skin-slot, none);
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+:root[data-skin] .inv-slot::before,
+:root[data-skin] .inv-slot::after {
+  display: none;
+}
+:root[data-skin] .inv-slot--can,
+:root[data-skin] .inv-slot--over-ok {
+  border-image: var(--ds-skin-slot-valid, var(--ds-skin-slot, none));
+}
+:root[data-skin] .inv-slot--cannot,
+:root[data-skin] .inv-slot--over-bad {
+  border-image: var(--ds-skin-slot-invalid, var(--ds-skin-slot, none));
+}
+:root[data-skin] .inv-slot--blocked {
+  border-image: var(--ds-skin-slot-blocked, var(--ds-skin-slot, none));
+}
+:root[data-skin] .inv-slot--empty .inv-slot__sil {
+  visibility: hidden;
+}
+:root[data-skin] .inv-slot--scroll.inv-slot--empty {
+  background: var(--ds-skin-ghost-scroll, none) center / auto no-repeat, var(--ds-ink);
+}
+:root[data-skin] .inv-socket {
+  box-shadow: none;
+  border: var(--ds-skin-well-w, 0) solid transparent;
+  border-image: var(--ds-skin-well, none);
+}
+:root[data-skin] .inv-well .inv-grid,
+:root[data-skin] .inv-supply {
+  border: var(--ds-skin-well-w, 0) solid transparent;
+  border-image: var(--ds-skin-well, none);
+  box-shadow: none;
+}
+:root[data-skin] .inv-slot--head.inv-slot--empty {
+  background: var(--ds-skin-ghost-head, none) center / auto no-repeat, var(--ds-ink);
+}
+:root[data-skin] .inv-slot--chest.inv-slot--empty {
+  background: var(--ds-skin-ghost-chest, none) center / auto no-repeat, var(--ds-ink);
+}
+:root[data-skin] .inv-slot--hands.inv-slot--empty {
+  background: var(--ds-skin-ghost-hands, none) center / auto no-repeat, var(--ds-ink);
+}
+:root[data-skin] .inv-slot--legs.inv-slot--empty {
+  background: var(--ds-skin-ghost-legs, none) center / auto no-repeat, var(--ds-ink);
+}
+:root[data-skin] .inv-slot--feet.inv-slot--empty {
+  background: var(--ds-skin-ghost-feet, none) center / auto no-repeat, var(--ds-ink);
+}
+:root[data-skin] .inv-slot--neck.inv-slot--empty {
+  background: var(--ds-skin-ghost-neck, none) center / auto no-repeat, var(--ds-ink);
+}
+:root[data-skin] .inv-slot--medallion.inv-slot--empty {
+  background: var(--ds-skin-ghost-medallion, none) center / auto no-repeat, var(--ds-ink);
+}
+:root[data-skin] .inv-slot--ring1.inv-slot--empty {
+  background: var(--ds-skin-ghost-ring1, none) center / auto no-repeat, var(--ds-ink);
+}
+:root[data-skin] .inv-slot--ring2.inv-slot--empty {
+  background: var(--ds-skin-ghost-ring2, none) center / auto no-repeat, var(--ds-ink);
+}
+:root[data-skin] .inv-slot--mainHand.inv-slot--empty {
+  background: var(--ds-skin-ghost-mainHand, none) center / auto no-repeat, var(--ds-ink);
+}
+:root[data-skin] .inv-slot--offHand.inv-slot--empty {
+  background: var(--ds-skin-ghost-offHand, none) center / auto no-repeat, var(--ds-ink);
+}
+:root[data-skin] .inv-slot--belt.inv-slot--empty {
+  background: var(--ds-skin-ghost-belt, none) center / auto no-repeat, var(--ds-ink);
+}
+:root[data-skin] .inv-slot--backpack.inv-slot--empty {
+  background: var(--ds-skin-ghost-backpack, none) center / auto no-repeat, var(--ds-ink);
+}
+:root[data-skin] .inv-slot--pouch.inv-slot--empty {
+  background: var(--ds-skin-ghost-pouch, none) center / auto no-repeat, var(--ds-ink);
 }

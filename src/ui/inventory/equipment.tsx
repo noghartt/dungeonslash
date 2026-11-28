@@ -100,7 +100,7 @@ function EquipSlotView({ hero, slot, box }: SlotProps) {
     body = (
       <div class="inv-slot__ghost">
         <ItemArt item={main} scale={fitScale(s.w * CELL, s.h * CELL, w - 4, h - 4)} />
-        <Blit source={silhouette('lock', '#6f1219', '#9f1b22')} class="inv-slot__lock" />
+        <Blit source={silhouette('lock', '#5c0c14', '#a11b1f')} class="inv-slot__lock" />
       </div>
     );
   } else {
@@ -155,7 +155,8 @@ function socketState(hero: Hero, socket: ProstheticSocket): { state: 'ok' | 'hur
   return { state: 'ok', text: 'Whole. No prosthetic needed.' };
 }
 
-const SOCKET_FILL = { ok: ['#2d2836', '#3b3546'], hurt: ['#86692d', '#c8a149'], lost: ['#6f1219', '#9f1b22'], fitted: ['#4d4659', '#8a8294'] } as const;
+/** Master palette: stone[4]/[5], rust[5]/gold[4], blood[3]/[5], stone[7]/[9]. */
+const SOCKET_FILL = { ok: ['#272432', '#353141'], hurt: ['#875531', '#cf7a1c'], lost: ['#5c0c14', '#a11b1f'], fitted: ['#5a5462', '#8f8892'] } as const;
 
 export function ProstheticSockets({ hero }: { hero: Hero }) {
   return (
