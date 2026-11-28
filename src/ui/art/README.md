@@ -26,7 +26,14 @@ Images: `cell`, `cell-hover`, `cell-valid`, `cell-invalid`, `cell-occupied` (24Ã
 
 Cursors: `default`, `pointer`, `grab`, `grabbing`, `forbidden`, `text`.
 
-## Reference rules (checked in the real app: stash, equipment, tooltip, character screen)
+## How it is wired
+
+foundation calls `installSkin()` at boot and sets `<html data-skin>`; theme.css paints the frames with
+`border-image` over the existing border/padding and `border-image-outset`, so the box model of every screen stays
+as it was (the `-w` / `-pad` variables are available but not needed). ui-inventory skins cells, plates and ghosts
+the same way.
+
+## Reference rules (an alternative that gives the frames their own border width; checked in the real app)
 
 ```css
 :root[data-skin] .ds-panel { border: var(--ds-skin-panel-w) solid transparent; border-image: var(--ds-skin-panel);
