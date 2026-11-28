@@ -47,9 +47,12 @@ const isLimb = (part: BodyPartId): part is LimbId => (LIMBS as readonly string[]
 const isEye = (socket: ProstheticSocket): socket is EyeId => (EYES as readonly string[]).includes(socket);
 const isPhysical = (t: DamageType): boolean => (PHYSICAL_DAMAGE_TYPES as readonly string[]).includes(t);
 
-/** Injury chance after `injuryResist` (percent points, clamped −100..90): chance × (1 − resist / 100). */
+/**
+ * Injury chance after `injuryResist`, which is PERCENT POINTS OFF the chance (contract, StatBlock docs):
+ * clamp(base − resist / 100, 0, 1). A 10% wound chance against 20 injury resist is 0; negative resist adds.
+ */
 export function injuryChance(base: number, injuryResist: number): number {
-  return clamp(base * (1 - clamp(injuryResist, -100, 90) / 100), 0, 1);
+  return clamp(base - clamp(injuryResist, -100, 90) / 100, 0, 1);
 }
 
 // --- body parts -------------------------------------------------------------------------------------------------
@@ -120,7 +123,7 @@ export interface PartDamageOptions {
 export interface PartDamageResult {
   /** HP actually removed from the hit part. */
   dealt: number;
-  /** HP that overflowed to the torso (50% of damage to a mangled limb, GDD §4.1). */
+  /** HP the torso actually lost to overflow (50% of damage to a mangled limb, GDD §4.1). */
   overflow: number;
   previous: PartCondition;
   condition: PartCondition;
@@ -195,8 +198,10 @@ export function applyDamageToPart(body: Body, part: BodyPartId, amount: number, 
       }
     }
     if (toTorso > 0) {
-      res.overflow = Math.round(toTorso * OVERFLOW_SHARE);
-      if (res.overflow > 0) hitVital(body, 'torso', res.overflow, opts, ctx, res);
+      // The torso takes 50% (rounded); `overflow` reports the HP it actually lost. A Death's-Door torso still
+      // rolls the deathblow for any positive overflow, even though it has no HP left to lose.
+      const incoming = Math.round(toTorso * OVERFLOW_SHARE);
+      if (incoming > 0) res.overflow = hitVital(body, 'torso', incoming, opts, ctx, res);
     }
   } else {
     res.dealt = hitVital(body, part as 'head' | 'torso', dmg, opts, ctx, res);
@@ -529,14 +534,15 @@ export function tickWounds(body: Body, ctx: GenContext): { added: Wound[]; remov
 }
 
 /**
- * Fit a prosthetic: `wrong_slot` (it does not go there), `slot_blocked` (one is fitted), `invalid` (the limb is
- * not severed / the eye not lost). The stump wound is marked treated.
+ * Fit a prosthetic: `wrong_slot` (it does not go there), `invalid` (the limb is not severed / the eye not lost, or
+ * the same prosthetic is already fitted). A different prosthetic already in the socket is REPLACED (upgrade:
+ * glass eye → eldritch eye, peg leg → iron leg); fees are sim/village's. The stump wound is marked treated.
  */
 export function fitProsthetic(body: Body, socket: ProstheticSocket, prosthetic: ProstheticId): Result {
   const effect = PROSTHETIC_EFFECTS[prosthetic];
   if (!effect || !(PROSTHETIC_SOCKETS as readonly string[]).includes(socket)) return { ok: false, reason: 'invalid' };
   if (!effect.sockets.includes(socket)) return { ok: false, reason: 'wrong_slot' };
-  if (body.prosthetics[socket]) return { ok: false, reason: 'slot_blocked' };
+  if (body.prosthetics[socket] === prosthetic) return { ok: false, reason: 'invalid', message: 'already fitted' };
   if (isEye(socket)) {
     if (body.eyes[socket] !== 'lost') return { ok: false, reason: 'invalid', message: 'the eye is not lost' };
     for (const w of body.wounds) if (w.type === 'eyeLost' && w.eye === socket) w.treated = true;
@@ -548,10 +554,21 @@ export function fitProsthetic(body: Body, socket: ProstheticSocket, prosthetic: 
   return { ok: true, value: undefined };
 }
 
+/** Take a prosthetic out (Surgeon); returns which one. `not_found` when the socket is empty. */
+export function removeProsthetic(body: Body, socket: ProstheticSocket): Result<{ removed: ProstheticId }> {
+  const fitted = body.prosthetics[socket];
+  if (!fitted) return { ok: false, reason: 'not_found' };
+  delete body.prosthetics[socket];
+  return { ok: true, value: { removed: fitted } };
+}
+
 /** Problems with the `Body` invariant (empty = consistent). See docs/systems/character.md §Invariants. */
 export function validateBody(body: Body): string[] {
   const errors: string[] = [];
   const ids = new Set<string>();
+  if (!body || typeof body !== 'object' || !body.parts || !Array.isArray(body.wounds) || !body.eyes || !body.prosthetics) {
+    return ['body is missing parts, eyes, wounds or prosthetics'];
+  }
   for (const p of BODY_PARTS) {
     const part = body.parts?.[p];
     if (!part) {
@@ -573,6 +590,7 @@ export function validateBody(body: Body): string[] {
     if (w.type === 'concussion' && w.part !== 'head') errors.push(`${w.id}: concussion not on the head`);
     if (w.type === 'deathsDoorRecovery' && w.roomsLeft === undefined) errors.push(`${w.id}: deathsDoorRecovery without roomsLeft`);
   }
+  if (errors.some((e) => e.startsWith('missing part'))) return errors;
   const count = (pred: (w: Wound) => boolean): number => body.wounds.filter(pred).length;
   for (const limb of LIMBS) {
     const c = body.parts[limb]?.condition;

@@ -18,6 +18,8 @@ import {
   healBody,
   healWound,
   heartAttack,
+  injuryChance,
+  removeProsthetic,
   isBlind,
   partMaxHp,
   severLimb,
@@ -164,8 +166,31 @@ describe('applyDamageToPart', () => {
     applyDamageToPart(body, 'torso', 36, opts(), ctx());
     addWound(body, 'mangled', ctx(), { part: 'armL' });
     const r = applyDamageToPart(body, 'armL', 10, opts({ deathblowResist: 0 }), ctx());
-    expect(r.overflow).toBe(5);
+    expect(r.overflow).toBe(0); // the torso had no HP left to lose
     expect(r.dead).toBe(true);
+  });
+
+  it('reports the HP the torso actually lost to overflow', () => {
+    const body = createBody(100);
+    applyDamageToPart(body, 'torso', 35, opts(), ctx());
+    addWound(body, 'mangled', ctx(), { part: 'armL' });
+    const r = applyDamageToPart(body, 'armL', 10, opts(), ctx());
+    expect(r.overflow).toBe(1);
+    expect(r.enteredDeathsDoor).toBe(true);
+    expect(body.parts.torso.hp).toBe(0);
+  });
+
+  it('injuryResist is percent points off the chance', () => {
+    expect(injuryChance(0.1, 20)).toBe(0);
+    expect(injuryChance(0.35, 10)).toBeCloseTo(0.25);
+    expect(injuryChance(0.1, -20)).toBeCloseTo(0.3);
+    expect(injuryChance(1.5, 0)).toBe(1);
+    let fractures = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const body = createBody(100);
+      if (applyDamageToPart(body, 'legL', 5, opts({ damageType: 'slash', injuryResist: 20 }), ctx(seed)).wounds.length) fractures++;
+    }
+    expect(fractures).toBe(0);
   });
 
   it('physical head hits can injure eyes and concuss; fire does not', () => {
@@ -265,7 +290,11 @@ describe('eyes, limbs and prosthetics', () => {
     expect(validateBody(body)).toEqual([]);
     expect(fitProsthetic(body, 'eyeR', 'glass_eye').ok).toBe(true);
     expect(isBlind(body)).toBe(true);
+    expect(fitProsthetic(body, 'eyeL', 'glass_eye').ok).toBe(true);
+    expect(isBlind(body)).toBe(true);
+    // Upgrade: the transplant replaces the glass eye.
     expect(fitProsthetic(body, 'eyeL', 'eldritch_eye').ok).toBe(true);
+    expect(body.prosthetics.eyeL).toBe('eldritch_eye');
     expect(eyeState(body, 'eyeL')).toBe('intact');
     expect(isBlind(body)).toBe(false);
     expect(validateBody(body)).toEqual([]);
@@ -279,7 +308,7 @@ describe('eyes, limbs and prosthetics', () => {
     expect(fitProsthetic(body, 'armR', 'peg_leg')).toMatchObject({ ok: false, reason: 'wrong_slot' });
     expect(fitProsthetic(body, 'armL', 'hook_hand')).toMatchObject({ ok: false, reason: 'invalid' });
     expect(fitProsthetic(body, 'armR', 'hook_hand').ok).toBe(true);
-    expect(fitProsthetic(body, 'armR', 'clockwork_arm')).toMatchObject({ ok: false, reason: 'slot_blocked' });
+    expect(fitProsthetic(body, 'armR', 'hook_hand')).toMatchObject({ ok: false, reason: 'invalid' });
     expect(usableHands(body)).toEqual({ mainHand: true, offHand: true, twoHanded: false });
     expect(body.wounds.find((w) => w.type === 'severed')?.treated).toBe(true);
     expect(validateBody(body)).toEqual([]);
@@ -287,6 +316,10 @@ describe('eyes, limbs and prosthetics', () => {
     severLimb(b2, 'armL', c);
     fitProsthetic(b2, 'armL', 'clockwork_arm');
     expect(usableHands(b2).twoHanded).toBe(true);
+    expect(removeProsthetic(b2, 'armL')).toEqual({ ok: true, value: { removed: 'clockwork_arm' } });
+    expect(removeProsthetic(b2, 'armL')).toMatchObject({ ok: false, reason: 'not_found' });
+    expect(usableHands(b2).offHand).toBe(false);
+    expect(validateBody(b2)).toEqual([]);
   });
 
   it('legs: mangled / severed stop fleeing, a peg leg restores it', () => {
@@ -387,6 +420,8 @@ describe('validateBody catches broken invariants', () => {
     ['head at 0 without deaths door', (b) => (b.parts.head.hp = 0)],
     ['prosthetic on a healthy limb', (b) => (b.prosthetics.armL = 'hook_hand')],
     ['negative hp', (b) => (b.parts.torso.hp = -1)],
+    ['missing part', (b) => delete (b.parts as Partial<Body['parts']>).head],
+    ['missing wounds', (b) => delete (b as Partial<Body>).wounds],
     ['duplicate ids', (b) => b.wounds.push({ id: 'a', type: 'concussion', part: 'head', roomsUntreated: 0, treated: false }, { id: 'a', type: 'infection', roomsUntreated: 0, treated: false })],
   ];
   for (const [name, breakIt] of broken) {

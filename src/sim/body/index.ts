@@ -21,6 +21,7 @@ export {
   injuryChance,
   isBlind,
   partMaxHp,
+  removeProsthetic,
   severLimb,
   tickWounds,
   totalHp,

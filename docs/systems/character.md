@@ -273,12 +273,13 @@ rounding rest so parts sum to `round(maxHp)`. Hit-location weights are `HIT_LOCA
 
 | hit on | effect |
 |---|---|
-| limb, `ok` | HP −amount. At 0: **mangled** (wound `mangled`, removes a fracture) and 50% of the excess (`round`) overflows to the torso. Otherwise, a **big** physical hit (≥ 25% of the part's max) may **fracture**: 0.35 blunt / 0.10 slash-pierce (+0.15 crit) |
+| limb, `ok` | HP −amount. At 0: **mangled** (wound `mangled`, removes a fracture) and 50% of the excess (`round`) overflows to the torso (`overflow` = HP the torso actually lost; a Death's-Door torso still rolls the deathblow). Otherwise, a **big** physical hit (≥ 25% of the part's max) may **fracture**: 0.35 blunt / 0.10 slash-pierce (+0.15 crit) |
 | limb, mangled / severed | 50% of the damage overflows to the torso. A physical hit on a **mangled** limb may **sever** it: (0.20 if big + 0.20 if crit + 0.10 if slash + `opts.severChance`), only when big, crit or severChance > 0; never with `cannotBeSevered` |
 | head / torso | HP −amount. Reaching 0 → **Death's Door** (`body.deathsDoor`). Already on Death's Door: **every** hit (also limb overflow) rolls `deathblowResist` (clamped 0..95) → resisted, or `dead` |
 | head, physical | eye wound chance 0.15 slash/pierce, 0.08 blunt (+0.15 crit) → `damageEye` (random non-lost eye). Blunt big hit: concussion 0.35 (+0.15 crit) |
 
-Every injury chance is multiplied by `(1 − clamp(injuryResist, −100, 90) / 100)`. Non-physical damage (fire,
+`injuryResist` is percent points OFF every injury chance: `clamp(base − clamp(injuryResist, −100, 90) / 100, 0, 1)`
+(a 10% eye chance against 20 injury resist is 0; negative resist adds). Non-physical damage (fire,
 frost, shock, blight, holy, occult) never causes wounds. Rolls happen only when the chance is in (0, 1).
 `noInjuries` / `noDeathblow` options are for ticks and blood costs.
 
@@ -306,6 +307,8 @@ both effectively lost: the Blind penalty below (ignored with `eldritch_sight`).
 Blind: −50 accuracy, −10 critChance, −10 searchPower, −10 trapSense.
 
 **Prosthetics** (Surgeon; `fitProsthetic` needs the limb severed / eye lost; the stump wound becomes `treated`).
+A different prosthetic in the socket is replaced (upgrade: glass eye → eldritch eye, peg leg → iron leg); the same
+one again is `invalid`. `removeProsthetic(body, socket)` takes one out. Fees are sim/village's.
 A fitted limb prosthetic replaces the limb-wound penalty above with its own modifiers.
 
 | id | sockets | function | grip / walks / sees | modifiers |
