@@ -1,0 +1,72 @@
+# DungeonSlash — TODO
+
+Progress board. `[ ]` open · `[~]` in progress · `[x]` done. Owners in brackets. See `docs/ARCHITECTURE.md` for
+phases and ownership.
+
+## Phase 0 — Setup [coordinator]
+
+- [x] Repo, nix dev shell, Vite + TS + Preact + Vitest, multi-page build, headless-Chrome smoke script
+- [x] GDD, architecture + ownership map, ADRs 0001–0009, this board
+
+## Phase 1 — Foundation
+
+- [ ] [foundation] `core/`: seeded RNG, typed event bus, store + signals bridge, save/load with versioning, ids
+- [ ] [foundation] `sim/types.ts` — full domain contract; `data/ids.ts` — canonical IDs from the GDD
+- [ ] [foundation] `render/stage.ts` — 640×360 canvas, integer scaling, main loop, scene interface
+- [ ] [foundation] `app/` — router, screens skeleton, game-flow state machine, settings
+- [ ] [foundation] `ui/theme.css` + base components (panel, button, tooltip, bar), pixel fonts bundled
+- [ ] [foundation] module stubs with signatures for every `sim/*` area + tests for core
+- [ ] [art-toolkit] `docs/ART_DIRECTION.md` + master palette
+- [ ] [art-toolkit] `render/pixel/`: sprite DSL, offscreen cache, outline/dither/shade, 9-slice frames
+- [ ] [art-toolkit] style frame: one hero, one skeleton, one Ossuary room with torch lighting, in the gallery
+- [ ] [audio] synth engine, instruments, sequencer, cathedral reverb
+- [ ] [audio] 8 music tracks + ~60 SFX, jukebox page
+
+## Phase 2 — Systems and content
+
+- [ ] [sim-character] stats aggregation (flat/increased/more), leveling, origins
+- [ ] [sim-character] passive tree data (~200 nodes, notables, keystones) + allocation/respec rules
+- [ ] [sim-character] body/wounds/stress/afflictions/virtues/traumas
+- [ ] [sim-items] item bases (GDD §7.5), affixes, rarities, tags/synergies, sets, loot tables, prices
+- [ ] [sim-items] grid inventory ops, rotation, stacking, nested containers, equipment rules, stash
+- [ ] [sim-combat] ATB engine, hit locations, armour coverage, wounds/dismemberment, statuses, stress
+- [ ] [sim-combat] tactics (gambits) AI, weapon skills, runes/oils, scrolls/tomes + requirements
+- [ ] [sim-combat] enemies + bosses for Ossuary and Crimson Cathedral, encounter tables, balance sim
+- [ ] [sim-world] level DAG generation, room types, events, curios, traps, shrines, rest, merchant
+- [ ] [sim-world] run flow: light, hunger, descend/extract, death; village services (shops, vault, chapel, surgeon)
+- [ ] [art-actors] hero paper-doll with equipment visuals, wounds and missing limbs; animation set
+- [ ] [art-actors] 12 enemies + 6 bosses, dismemberment parts and gibs
+- [ ] [art-world] Ossuary + Crimson Cathedral dioramas (room variants), props, level-map art, village scene
+- [ ] [art-world] lighting presets, particles (blood, fog, embers, dust), decals, shake, hit-stop
+- [ ] [art-ui] icons for every item base, status/wound icons, UI frames/ornaments, cursors, body diagram
+
+## Phase 3 — UI and integration
+
+- [ ] [ui-inventory] drag-and-drop grids, rotation, container modals, equipment paper doll, stash, shops
+- [ ] [ui-character] skill tree view (pan/zoom/search/path preview), character sheet, body diagram, tactics editor
+- [ ] [ui-battle] battle scene playing CombatEvents, battle HUD, combat log, speed/pause/flee
+- [ ] [ui-flow] title/new game, village hub, dungeon select, level map, room scene + event/loot panels,
+      boss aftermath, death and extraction screens, settings, save/load
+
+## Phase 4 — Playtest and polish
+
+- [ ] Browser playtests (headless Chrome + Cua Driver), bug bash
+- [ ] Balance pass with headless fight simulation
+- [ ] Cross-family code reviews of every phase
+- [ ] Performance pass (boot-time sprite generation, particles)
+
+## Post-MVP backlog
+
+- [ ] Drowned Abbey biome (`drowned_abbey`)
+- [ ] Hirelings / party of up to 4
+- [ ] Item durability and repair
+- [ ] Permadeath mode
+- [ ] Flea-market style player-driven prices
+- [ ] Controller support, rebinding
+
+## Open decisions (need the user)
+
+- Death rule: default is Tarkov-style gear loss with hero survival (ADR 0007). Permadeath as an option?
+- Single hero vs. party: MVP is a single hero.
+- Camera: 2.5D side-view dioramas (Darkest Dungeon / Blasphemous) for rooms and battles, map as a DAG
+  (ADR 0009). Isometric exploration would be a larger change.

@@ -1,0 +1,107 @@
+# DungeonSlash — Architecture
+
+Read with `docs/GDD.md` (what the game is) and `docs/adr/` (why it is built this way).
+
+## Commands
+
+Everything runs inside the nix dev shell (Node 22, pnpm, python3):
+
+```sh
+nix develop -c pnpm install        # once per checkout / worktree
+nix develop -c pnpm dev            # dev server (http://localhost:5173, /gallery.html, /jukebox.html)
+nix develop -c pnpm typecheck      # tsc --noEmit (TypeScript 7)
+nix develop -c pnpm test           # vitest (src/**/*.test.ts)
+nix develop -c pnpm build          # typecheck + vite build (multi-page: index, gallery, jukebox)
+nix develop -c pnpm smoke '/' '/gallery.html#ossuary'   # headless Chrome: screenshots/ + fail on page errors
+```
+
+`pnpm smoke` needs a build first. Screenshots land in `screenshots/` (git-ignored); look at them with an image-capable
+read tool to verify visuals.
+
+## Layers
+
+```
+src/
+  core/      engine-agnostic utilities: seeded RNG, typed event bus, store, save/load, ids, math
+  data/      content definitions (pure data + small pure helpers): items, affixes, enemies, skills, spells,
+             tree, dungeons, events, shops. Canonical IDs live in src/data/ids.ts
+  sim/       pure game logic, no DOM, deterministic given (state, seed, commands). Unit-tested.
+    types.ts   shared domain types (THE contract between all teams)
+    stats/     attribute + stat aggregation, leveling, skill-tree allocation
+    body/      body parts, wounds, stress, afflictions, traumas
+    items/     item generation, affixes, rarity, loot tables, tags/sets synergies, prices
+    inventory/ grid placement, rotation, stacking, containers, equipment rules
+    combat/    autobattle engine: ATB, AI/tactics, skills, spells, statuses, events
+    dungeon/   level generation (DAG), rooms, events, traps, curios, light/hunger
+    run/       expedition flow: enter, move, resolve room, boss, descend/extract, death
+    village/   services: shops, vault upgrades, chapel, surgeon
+  render/    Canvas2D pixel renderer (640x360 internal)
+    stage.ts   canvas, integer scaling, main loop, scene interface
+    pixel/     palette, sprite DSL, offscreen helpers, outline/dither/shade, 9-slice (art toolkit)
+    sprites/   procedural characters, monsters, bosses, equipment visuals, dismemberment, animation
+    env/       dungeon dioramas per biome, props, village scene, level-map art
+    fx/        lighting, particles (blood, gore, fog, embers, dust), decals, screen shake, hit-stop
+    icons/     item icons, status/wound icons, UI ornaments
+    scenes/    battle scene (plays CombatEvents), room scene, village scene
+  audio/     WebAudio synth, instruments, sequencer, music tracks, SFX
+  ui/        Preact components (HUD, screens, inventory grids, tree view, shops), theme.css
+  app/       bootstrap, screen router, game-flow state machine, settings
+  dev/       dev pages: gallery.ts (all art), jukebox.ts (all audio)
+```
+
+### Rules between layers
+
+* `sim/` and `data/` never import from `render/`, `ui/`, `audio/` or touch the DOM. They must run under Vitest
+  (node environment).
+* All randomness goes through `core/rng.ts` (seeded). No `Math.random()` in `sim/`.
+* `render/` and `audio/` consume sim **types and events**; they never mutate game state.
+* `ui/` reads state from the store and calls sim **actions**; it never reimplements rules.
+* Combat is **resolved by the sim one action at a time**: `engine.next(): CombatEvent[]`. The battle scene
+  animates the returned events, then asks for the next. Player commands (flee, use belt item, pause) go into the
+  engine as queued commands. Same seed + same commands ⇒ same fight.
+* Game state is a single serializable `GameState` object (no class instances, no functions, no Maps) so it can be
+  saved as JSON. Content (item bases, enemies, …) is referenced **by ID**, never embedded.
+
+## Ownership (one owner per file)
+
+Parallel workers each own directories. Touch only what you own. If you need a change in a file you do not own
+(especially `src/sim/types.ts` and `src/data/ids.ts`), make the **smallest additive** change (new type / new field
+with a default / new ID at the end of a list), keep it in a clearly separate block, and say so in your final answer
+so the coordinator can reconcile merges. Never rename or delete shared types or IDs.
+
+| Area | Owner (phase) |
+|---|---|
+| scaffold, docs, `scripts/`, `vite.config.ts`, `package.json` | coordinator |
+| `core/`, `sim/types.ts`, `data/ids.ts`, `app/`, `render/stage.ts`, `ui/theme.css` (base) | foundation (P1) |
+| `render/pixel/`, `docs/ART_DIRECTION.md`, `dev/gallery.ts` (framework) | art-toolkit (P1) |
+| `audio/`, `dev/jukebox.ts` | audio (P1) |
+| `sim/stats/`, `sim/body/`, `data/tree/`, `data/origins*` | sim-character (P2) |
+| `sim/items/`, `sim/inventory/`, `data/items/`, `data/affixes/`, `data/sets*` | sim-items (P2) |
+| `sim/combat/`, `data/enemies/`, `data/skills/`, `data/spells/` | sim-combat (P2) |
+| `sim/dungeon/`, `sim/run/`, `sim/village/`, `data/dungeons/`, `data/events/`, `data/shops/` | sim-world (P2) |
+| `render/sprites/` | art-actors (P2) |
+| `render/env/`, `render/fx/` | art-world (P2) |
+| `render/icons/`, `ui/art/` | art-ui (P2) |
+| `ui/` screens and HUD, `render/scenes/` | UI/integration (P3) |
+
+Package dependencies are added only by the coordinator (ask in your answer); prefer writing small utilities.
+
+## Conventions
+
+* TypeScript strict, ES modules, no default exports (except Preact page roots if needed), named exports only.
+* File names `kebab-case.ts`; types `PascalCase`; IDs `snake_case` strings; stat keys `camelCase`.
+* Tests next to code: `foo.ts` + `foo.test.ts`. Sim logic needs tests; renderers need a gallery entry.
+* No external assets: art and audio are generated in code (ADR 0002, 0003). Fonts: bundled OFL pixel fonts only.
+* Keep functions pure where possible; mutate `GameState` only inside sim actions.
+* Commit messages: `area: summary` (e.g. `sim/combat: ATB turn order and hit locations`).
+
+## Phases
+
+1. **Foundation** (parallel): foundation code · art toolkit + art direction + style frame · audio engine + score.
+2. **Systems and content** (parallel): sim-character · sim-items · sim-combat · sim-world · art-actors · art-world ·
+   art-ui. Reviewers check each merge.
+3. **UI and integration** (parallel): inventory/equipment/stash/shops · skill tree + character sheet · battle scene +
+   HUD · village/dungeon flow screens.
+4. **Playtest and polish**: browser playtests (headless Chrome / Cua Driver), balance passes, bug fixes, reviews.
+
+Progress is tracked in `TODO.md`; decisions in `docs/adr/`.
