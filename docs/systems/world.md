@@ -311,9 +311,10 @@ cost more: of 114 level-3 arrivals, 41 carried an unsplinted fracture, 16 an inf
 the wounds alone took the win from 47% to 56%. The bot now keeps a torch bundle for the boss door and walks in
 radiant (mean light 85, it was ≈45). Between rooms it relights below dim, and spends its last bundle only below
 shadowy. It also buys a splint and two antiseptics after its vials, kit and bandages. Result over 1 200 first
-expeditions: level-3 arrivals win 253 of 466 = 54% (was 44%). `sim:expeditions --runs 160`: first 66% survive /
-58% reach / 29% kill (survive one point over its band: the careful proxy), veteran 65% / 72% / 51% kill / 17%
-extracted from depth 2 — the veteran kill is off the edge now.
+expeditions: level-3 arrivals win 253 of 466 = 54% (was 44%). `sim:expeditions --runs 160` on main f83b0c5 (with balance-2b)
+→ with this bot: first 58/61/27 → 67% survive (two over its band: the careful proxy) / 58% reach / 31% kill;
+veteran 58/73/49% kill/13% d2 → 62/72/53%/15%, its healthy-standard death share 25% → 32% (79 of 244: fewer boss
+deaths, more of the gravedigger's depth-2 standard deaths — depth 2 is tuned for level 8).
 
 Interim numbers (before sim-combat's pass 2), sim-world levers so far: the return bell affordable (sim-items: value
 45), the bot plans its path (cheapest danger path to the boss over the DAG, unrevealed rooms at the dungeon's expected
