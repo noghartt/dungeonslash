@@ -278,6 +278,23 @@ describe('game controller, sim not implemented (skeleton mode)', () => {
     expect(game.loadState(emptyGameState())).toBe('title');
   });
 
+  it('an extracted save with a damaged summary never reaches the extraction screen', () => {
+    game.newGame({ seed: 1, name: 'Kept' });
+    const before = gameStore.get();
+    const bad = structuredClone(before) as unknown as Record<string, any>;
+    bad.run = fakeRun('extracted');
+    bad.lastRun = {};
+    expect(() => game.loadState(bad as unknown as GameState)).toThrow(/lastRun/);
+    expect(gameStore.get()).toBe(before);
+    expect(route.value.screen).toBe('village');
+    // with a proper summary the same state resumes on the extraction screen
+    bad.lastRun = {
+      outcome: 'extracted', dungeon: 'ossuary', depth: 1, counters: emptyRunCounters(), gold: 0,
+      items: [], itemsValue: 0, levelsGained: 0, traumasGained: [], wounds: [],
+    };
+    expect(game.loadState(bad as unknown as GameState)).toBe('extraction');
+  });
+
   it('loadState refuses a malformed state and changes nothing', () => {
     game.newGame({ seed: 1, name: 'Kept' });
     const before = gameStore.get();
@@ -454,6 +471,30 @@ describe('game save', () => {
     expect(broken((s) => (s.hero = null))).toContain('run without a hero');
     expect(broken((s) => (s.village.stash = { w: 10 }))).toContain('village.stash');
     expect(broken((s) => (s.lastRun = 7))).toContain('lastRun');
+    expect(broken((s) => (s.run.room = { phase: 'prompt', type: 'event', prompt: { title: 'x' }, loot: null }))).toContain('prompt malformed');
+    expect(broken((s) => (s.run.room = { phase: 'loot', type: 'treasure', prompt: null, loot: { w: 4 } }))).toContain('loot malformed');
+
+    // an extracted run with its summary: valid as written by the sim, refused when the summary is damaged
+    const extracted = structuredClone(good);
+    (extracted.run as RunState).status = 'extracted';
+    extracted.lastRun = {
+      outcome: 'extracted', method: 'exit', dungeon: 'ossuary', depth: 2, counters: emptyRunCounters(), gold: 120,
+      items: [{ baseId: 'ruby', rarity: 'common', count: 2 }], itemsValue: 300, levelsGained: 1, traumasGained: [], wounds: ['fracture'],
+    };
+    expect(validateGameState(extracted)).toEqual([]);
+    const brokenSummary = (mutate: (summary: Record<string, any>) => void): string => {
+      const copy = structuredClone(extracted) as Record<string, any>;
+      mutate(copy.lastRun);
+      return validateGameState(copy).join('; ');
+    };
+    expect(validateGameState({ ...extracted, lastRun: {} }).join('; ')).toContain('lastRun.items malformed');
+    expect(brokenSummary((l) => delete l.items)).toContain('lastRun.items');
+    expect(brokenSummary((l) => (l.items = [{ baseId: 'ruby' }]))).toContain('lastRun.items');
+    expect(brokenSummary((l) => (l.itemsValue = 'much'))).toContain('lastRun.itemsValue');
+    expect(brokenSummary((l) => delete l.gold)).toContain('lastRun.gold');
+    expect(brokenSummary((l) => (l.outcome = 'won'))).toContain('lastRun.outcome');
+    expect(brokenSummary((l) => (l.dungeon = 'sewers'))).toContain('lastRun.dungeon');
+    expect(brokenSummary((l) => (l.wounds = null))).toContain('lastRun.wounds');
 
     // a damaged save is quarantined at load, so the title screen never sees it
     const storage = createMemoryStorage();

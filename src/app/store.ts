@@ -49,7 +49,19 @@ export function validateGameState(data: unknown): string[] {
   if (!isObject(s['ids']) || !isCount(s['ids']['next'])) problems.push('ids missing');
   if (!isObject(s['meta'])) problems.push('meta missing');
   if (!isObject(s['flags'])) problems.push('flags missing');
-  if (s['lastRun'] !== null && !isObject(s['lastRun'])) problems.push('lastRun malformed');
+  const last = s['lastRun'];
+  if (last !== null) {
+    if (!isObject(last)) problems.push('lastRun malformed');
+    else {
+      if (last['outcome'] !== 'extracted' && last['outcome'] !== 'dead') problems.push(`lastRun.outcome "${String(last['outcome'])}" is not an outcome`);
+      if (typeof last['dungeon'] !== 'string' || !isDungeonId(last['dungeon'])) problems.push('lastRun.dungeon is not a dungeon');
+      for (const key of ['depth', 'gold', 'itemsValue', 'levelsGained']) if (!isCount(last[key])) problems.push(`lastRun.${key} missing`);
+      if (!isObject(last['counters'])) problems.push('lastRun.counters missing');
+      for (const key of ['traumasGained', 'wounds']) if (!Array.isArray(last[key])) problems.push(`lastRun.${key} missing`);
+      const items = last['items'];
+      if (!Array.isArray(items) || !items.every((i) => isObject(i) && typeof i['baseId'] === 'string' && isCount(i['count']))) problems.push('lastRun.items malformed');
+    }
+  }
 
   const v = s['village'];
   if (!isObject(v)) problems.push('village missing');
@@ -95,7 +107,12 @@ export function validateGameState(data: unknown): string[] {
       const room = r['room'];
       if (room !== null) {
         if (!isObject(room) || !(ROOM_PHASES as readonly unknown[]).includes(room['phase']) || typeof room['type'] !== 'string') problems.push('run.room malformed');
-        else if (room['phase'] === 'combat' && !isObject(room['combat'])) problems.push('run.room is in combat without a fight');
+        else {
+          if (room['phase'] === 'combat' && !isObject(room['combat'])) problems.push('run.room is in combat without a fight');
+          const prompt = room['prompt'];
+          if (prompt !== null && (!isObject(prompt) || typeof prompt['text'] !== 'string' || !Array.isArray(prompt['choices']))) problems.push('run.room.prompt malformed');
+          if (room['loot'] !== null && !isGrid(room['loot'])) problems.push('run.room.loot malformed');
+        }
       }
       if (r['status'] === 'room' && room === null) problems.push('run.status is "room" without a room');
     }
