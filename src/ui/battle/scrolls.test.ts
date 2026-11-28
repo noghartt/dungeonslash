@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { seedRng } from '../../core/rng';
-import { createCombat } from '../../sim/combat';
-import { makeHero } from '../../sim/combat/testkit';
-import { createItem } from '../../sim/items';
-import type { Hero } from '../../sim/types';
 import type { Snapshot } from '../../render/scenes/battle';
+import { addWound } from '../../sim/body';
+import { createCombat, next } from '../../sim/combat';
+import { makeHero } from '../../sim/combat/testkit';
+import { computeStats } from '../../sim/stats';
+import type { Hero } from '../../sim/types';
 import { openScrollSlots, scrollSlots } from './scrolls';
 
 function fight(hero: Hero): Snapshot {
@@ -20,27 +21,47 @@ describe('prepared scrolls in the battle HUD', () => {
     // an occultist holds two scrolls; a third is prepared in slot 2 (the stat fell after it was prepared)
     const hero = makeHero('occultist', { scrolls: ['scroll_rime_shard', 'scroll_rite_of_mending', 'scroll_rime_shard'] });
     const snap = fight(hero);
-    const open = openScrollSlots(snap);
-    expect(open).toBe(2);
+    expect(Math.floor(computeStats(hero).stats.scrollSlots)).toBe(2);
+    expect(openScrollSlots(snap)).toBe(2);
     expect(hero.inventory.scrolls.length).toBe(3);
     const slots = scrollSlots(snap, view);
     expect(slots.map((s) => s.spell?.id)).toEqual(['rime_shard', 'rite_of_mending', 'rime_shard']);
     expect(slots.map((s) => s.sealed)).toEqual([false, false, true]);
     // the two copies of Rime Shard get different answers
     expect(slots[0]!.block).toBe('');
-    expect(slots[2]!.block).toMatch(/^Sealed: your mind holds 2 scrolls now/);
+    expect(slots[2]!.block).toMatch(/^Sealed: only 2 scroll slots now/);
     expect(slots[0]!.charges).toBe(slots[0]!.item!.charges);
   });
 
-  it('seals everything when the mind holds nothing, and says so in words', () => {
+  it('a real wound seals the slot and is named: a concussed hunter', () => {
     const hero = makeHero('hunter', { scrolls: ['scroll_ember_volley'] });
+    expect(Math.floor(computeStats(hero).stats.scrollSlots)).toBe(1);
+    expect(scrollSlots(fight(structuredClone(hero)), view)[0]).toMatchObject({ sealed: false, block: '' });
+    // INT 10 → 8: no slot left; the scroll stays where it is
+    expect(addWound(hero.body, 'concussion', { rng: seedRng(1), ids: { next: 900 } }, { part: 'head' })).not.toBeNull();
+    expect(Math.floor(computeStats(hero).stats.scrollSlots)).toBe(0);
     const snap = fight(hero);
-    // a concussion taken in the fight: the fight's own layers say 0 slots now
-    snap.combat.tally = { ...(snap.combat.tally ?? { stressAtStart: 0, woundIdsAtStart: [], lightClock: 0, fleeAttempts: 0 }), heroLayers: { ...(snap.combat.tally?.heroLayers ?? {}), scrollSlots: [0, 0, 1] } };
+    expect(hero.inventory.scrolls.length).toBe(1);
     expect(openScrollSlots(snap)).toBe(0);
     const [slot] = scrollSlots(snap, view);
     expect(slot?.sealed).toBe(true);
-    expect(slot?.block).toMatch(/holds no scroll at all/);
+    expect(slot?.block).toMatch(/^Sealed: only 0 scroll slots now \(.*Concussion.*\)/i);
+  });
+
+  it('a curse in force in the fight seals a slot the standing stats still grant, and is named', () => {
+    const hero = makeHero('occultist', { scrolls: ['scroll_rime_shard', 'scroll_rite_of_mending'] });
+    const snap = fight(hero);
+    const ctx = { rng: seedRng(4), ids: { next: 8000 } };
+    next(snap.combat, hero, ctx);
+    expect(openScrollSlots(snap)).toBe(2);
+    snap.combat.combatants[0]!.buffs.push({ name: 'Hex of Fog', bonus: { modifiers: [{ target: 'scrollSlots', kind: 'flat', value: -1 }] }, turnsLeft: 3, positive: false });
+    expect(openScrollSlots(snap)).toBe(1);
+    const slots = scrollSlots(snap, view);
+    expect(slots.map((s) => s.sealed)).toEqual([false, true]);
+    expect(slots[1]!.block).toMatch(/^Sealed: only 1 scroll slot now \(Hex of Fog\)/);
+    // the curse lifts: the slot opens again, nothing moved
+    snap.combat.combatants[0]!.buffs.pop();
+    expect(scrollSlots(snap, view).map((s) => s.sealed)).toEqual([false, false]);
   });
 
   it('shows what is spent on screen, cooldowns and empty slots', () => {
@@ -55,6 +76,5 @@ describe('prepared scrolls in the battle HUD', () => {
     expect(scrollSlots(snap, { cooldowns: {}, essence: 0 })[1]!.block).toMatch(/^Needs \d+ essence/);
     hero.inventory.scrolls[0] = null;
     expect(scrollSlots(fight(hero), view)[0]).toMatchObject({ item: null, spell: null, block: '' });
-    void createItem;
   });
 });

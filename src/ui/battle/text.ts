@@ -129,10 +129,13 @@ export function spellBlock(opts: { failed: readonly SpellRequirementKind[]; char
   return '';
 }
 
-/** Why a scroll in a slot beyond the hero's current count cannot be cast (`open` = slots the mind still holds). */
-export function sealedReason(open: number): string {
-  const holds = open <= 0 ? 'no scroll at all' : open === 1 ? 'one scroll' : `${open} scrolls`;
-  return `Sealed: your mind holds ${holds} now (a wound, a curse or a spent boon has dulled it). It stays prepared and unseals when your wits return.`;
+/**
+ * Why a scroll in a slot beyond the hero's current count cannot be cast, when nothing in the hero's own state
+ * names the cause (`open` = slots the mind still holds, `causes` = what is known to weigh on it in this fight).
+ */
+export function sealedReason(open: number, causes: readonly string[] = []): string {
+  const why = causes.length ? causes.join(', ') : 'something in this fight dulls your mind';
+  return `Sealed: only ${open} scroll slot${open === 1 ? '' : 's'} now (${why}). The scroll stays but cannot be cast; it unseals when the stat recovers.`;
 }
 
 export function commandLine(cmd: CombatCommand, belt: (slot: number) => string | undefined, scroll: (slot: number) => string | undefined): string {

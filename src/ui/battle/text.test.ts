@@ -93,7 +93,8 @@ describe('battle HUD words', () => {
     expect(spellBlock({ ...ok, charges: null, cooldown: 2 })).toBe('Ready in 2 turns.');
     expect(spellBlock({ ...ok, failed: ['sight', 'corpse'] })).toBe('Cannot cast: you cannot see to read it; there is no corpse on the field.');
     expect(spellBlock({ ...ok, charges: null, cost: 24 })).toBe('Needs 24 essence (you have 20).');
-    expect(sealedReason(1)).toMatch(/^Sealed: your mind holds one scroll now/);
+    expect(sealedReason(1)).toMatch(/^Sealed: only 1 scroll slot now \(something in this fight/);
+    expect(sealedReason(0, ['Hex of Fog'])).toMatch(/^Sealed: only 0 scroll slots now \(Hex of Fog\)/);
   });
 
   it('names orders, minds and the state of the nerves', () => {
