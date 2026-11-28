@@ -33,6 +33,15 @@ All tooling lives in `scripts/` as dependency-free Node ESM on top of `puppeteer
 * **`pnpm verify`** is the merge gate: typecheck, test, boundaries, build, smoke of the three pages, `e2e boot`;
   `--full` adds art/audio checks. **`pnpm tools:selftest`** proves each tool against synthetic fixture pages that contain
   deliberately broken inputs, so a tool that silently stops catching defects is itself caught.
+* **`pnpm sim:fuzz`** and **`pnpm sim:balance`** (Phase 2): the TypeScript sim is loaded through Vite's SSR loader (no build,
+  no new dependency). A seeded bot plays whole expeditions through the public run/village/inventory API with
+  invariants checked after every call (JSON/aliasing, grids, item conservation, `ok:false` ⇒ unchanged state, death rule,
+  determinism by replaying the seed and comparing per-step hashes, stuck detection); a failure prints the seed, step,
+  recent actions and the repro command and writes `artifacts/sim/fuzz/<seed>.json`. The balance matrix runs archetypes ×
+  encounters through `simulateFight` and compares aggregates to target bands (defaults from the brief, overridable by a
+  ```balance-targets block in `docs/systems/combat.md`). Both exit 3 ("area not implemented") while the contract stubs
+  throw, which `verify --full` treats as a skip until `--require-sim`. A miniature sim with injectable bugs
+  (`scripts/fixtures/sim-mini`) lets the selftest prove the tools catch each defect class.
 * Headless Chrome is found via `CHROME_PATH` / `PI_DURABLE_CHROME` / well-known locations. Manual, real-browser
   playtests (Cua Driver) are Phase 4 and complement, not replace, these scripts.
 

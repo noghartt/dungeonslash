@@ -10,6 +10,8 @@ import { dirname, join, resolve } from 'node:path';
 import { measure, seamAt } from './lib/audio.mjs';
 import { prepareOutDir } from './lib/outdir.mjs';
 import { Canvas, imageStats, scaleNearest } from './lib/image.mjs';
+import { checkDeath, checkEvents, checkState, collectItems, diffLedger, ledger } from './lib/sim-invariants.mjs';
+import { createSimLoader } from './lib/sim-loader.mjs';
 import { decodePng, encodePng } from './lib/png.mjs';
 import { c, table } from './lib/report.mjs';
 import { startStatic } from './lib/server.mjs';
@@ -29,8 +31,8 @@ const check = async (name, fn) => {
 };
 const must = (cond, msg) => { if (!cond) throw new Error(msg); };
 const REPO = process.cwd();
-const sh = (args, { cwd } = {}) => new Promise((done) => {
-  const p = spawn(process.execPath, args, { cwd, env: { ...process.env, NO_COLOR: '1' } });
+const sh = (args, { cwd, env } = {}) => new Promise((done) => {
+  const p = spawn(process.execPath, args, { cwd, env: { ...process.env, NO_COLOR: '1', MINI_BUG: '', ...env } });
   let out = '';
   p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
   p.on('close', (code) => done({ code, out }));
@@ -64,6 +66,103 @@ await check('lib/audio: measure + seam on synthetic signals', () => {
   must(seamAt([sine], sr, 1).ratio < 3, 'continuous sine should have no seam');
   const cut = new Float32Array(n).map((_, i) => 0.5 * Math.sin((2 * Math.PI * 100 * (i < sr ? i : i + 17)) / sr));
   must(seamAt([cut], sr, 1).jump > 0.2, 'phase jump at the barline should be detected');
+});
+
+// ---- sim tooling (sim:fuzz, sim:balance) against the miniature sim in scripts/fixtures/sim-mini -----------------------
+const MINI = ['--sim-root', 'scripts/fixtures/sim-mini', '--out', `${OUT}/sim`];
+await check('sim invariants: a healthy state is clean, every corruption is reported', async () => {
+  const loader = await createSimLoader({ root: 'scripts/fixtures/sim-mini' });
+  try {
+    const mini = await loader.load('src/sim/mini');
+    const env = { itemSize: mini.itemSize, baseOf: mini.baseOf, acceptsItem: mini.acceptsItem, validateBody: mini.validateBody, validateLevel: mini.validateLevel, xpToNext: mini.xpToNext, partMaxHp: mini.partMaxHp, maxHp: () => 60 };
+    const fresh = () => { const st = mini.newGame({ seed: 3 }); mini.buy(st, 'market', st.village.shops.market.offers[0].item.id, 2); return st; };
+    must(checkState(fresh(), env).length === 0, `fresh state flagged: ${checkState(fresh(), env)}`);
+    const cases = {
+      'overlap': (st) => { const g = st.hero.inventory.equipment.backpack.contents; g.items.push({ x: 0, y: 0, item: { ...g.items[0]?.item ?? st.hero.inventory.pockets.items[0].item, id: 'zz1' } }, { x: 0, y: 0, item: { ...st.hero.inventory.pockets.items[0].item, id: 'zz2' } }); },
+      'sticks out': (st) => { st.village.stash.items.push({ x: 9, y: 11, item: mini.generateItem('sword', { ids: st.ids }, { ilvl: 1 }) }); },
+      'appears twice': (st) => { const it = st.hero.inventory.pockets.items[0].item; st.village.stash.items.push({ x: 0, y: 0, item: { ...it } }); },
+      'shared reference': (st) => { st.village.stash.items.push({ x: 0, y: 0, item: st.hero.inventory.pockets.items[0].item }); },
+      'NaN': (st) => { st.hero.body.parts.head.hp = NaN; },
+      'gold = -5': (st) => { st.village.gold = -5; },
+      'stack 99': (st) => { st.hero.inventory.pockets.items[0].item.stack = 99; },
+      'two-handed': (st) => { st.hero.inventory.equipment.mainHand = { ...st.hero.inventory.equipment.mainHand }; mini.baseOf(st.hero.inventory.equipment.mainHand).weapon.hands = 2; st.hero.inventory.equipment.offHand = mini.generateItem('sword', { ids: st.ids }, { ilvl: 1 }); },
+      'fits': (st) => { st.hero.inventory.equipment.head = mini.generateItem('sword', { ids: st.ids }, { ilvl: 1 }); },
+      'nesting rule': (st) => { const sat = st.hero.inventory.equipment.backpack; sat.contents.items.push({ x: 0, y: 0, item: mini.generateItem('satchel', { ids: st.ids }, { ilvl: 1 }) }); },
+      'stash is': (st) => { st.village.vaultLevel = 2; },
+      'xpToNext': (st) => { st.hero.xp = 99999; },
+      'function': (st) => { st.flags.f = () => 1; },
+      'is a Date': (st) => { st.flags.d = new Date(0); },
+      'stress': (st) => { st.hero.mind.stress = 250; },
+    };
+    for (const [needle, corrupt] of Object.entries(cases)) {
+      const st = fresh();
+      let msgs;
+      try { corrupt(st); msgs = checkState(st, env).join('\n'); } finally { mini.baseOf({ baseId: 'sword' }).weapon.hands = 1; }
+      must(msgs.includes(needle), `corruption "${needle}" not detected; got:\n${msgs || '(nothing)'}`);
+    }
+    // events
+    must(checkEvents([{ type: 'combatStart' }, { type: 'death', target: 'a' }, { type: 'turnStart', actor: 'a' }, { type: 'combatEnd' }]).some((m) => m.includes('dead combatant')), 'dead actor not detected');
+    must(checkEvents([{ type: 'combatStart' }, { type: 'turnStart', actor: 'a' }]).some((m) => m.includes('without combatEnd')), 'missing combatEnd not detected');
+    // ledger + death rule
+    const st = fresh(); const before = ledger(st);
+    st.hero.inventory.pockets.items.pop();
+    must(Object.keys(diffLedger(before, ledger(st))).length === 1, 'ledger diff wrong');
+    const a = fresh(); const b = JSON.parse(JSON.stringify(a)); mini.die({ ...b, run: { status: 'map', ended: null, room: null } , meta: b.meta, village: b.village, hero: b.hero, lastRun: null }, 'damage');
+    must(checkDeath(a, b).length === 0, `legit death flagged: ${checkDeath(a, b)}`);
+    b.hero.inventory.equipment.backpack = a.hero.inventory.equipment.backpack;
+    must(checkDeath(a, b).some((m) => m.includes('not in the secure pouch')), 'kept backpack after death not detected');
+  } finally { await loader.close(); }
+});
+await check('sim:fuzz passes the correct miniature sim (and is deterministic)', async () => {
+  const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '8']);
+  must(r.code === 0 && /sim:fuzz ok/.test(r.out) && /expeditions/.test(r.out), r.out);
+});
+for (const [bug, kind, needle] of [
+  ['nondeterministic', 'non-deterministic', 'different state'], ['overlap', 'invariant', 'holds both'], ['nan', 'invariant', 'NaN'], ['throw', 'exception', 'boom in resolveRoom'],
+  ['mutate_on_fail', 'failed-action-changed-state', 'changed the state'], ['dup_item', 'invariant', 'duplicated item'], ['death_keeps', 'death-rule', 'secure pouch'],
+  ['endless_fight', 'step-budget', 'did not trigger'], ['negative_gold', 'invariant', 'gold ='], ['stuck_map', 'stuck', 'availableMoves is empty'],
+  ['no_xp_levelup', 'invariant', 'level-up lost'], ['shared_ref', 'invariant', 'shared reference'], ['stash_change', 'invariant', 'stash changed'], ['bad_event', 'combat-events', 'NaN'],
+]) {
+  await check(`sim:fuzz catches ${bug}`, async () => {
+    const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '14'], { env: { MINI_BUG: bug } });
+    must(r.code === 1, `expected exit 1, got ${r.code}:\n${r.out}`);
+    must(r.out.includes(needle), `output should mention "${needle}":\n${r.out}`);
+    const seed = /FAIL seed (\d+)/.exec(r.out)?.[1];
+    must(seed && r.out.includes(`pnpm sim:fuzz --seed ${seed}`), 'repro command missing');
+    const art = json(`${OUT}/sim/fuzz/${seed}.json`);
+    must(art.kind === kind && art.step > 0 && art.recentActions.length > 0 && (art.stateAfter || kind === 'non-deterministic'), `artifact incomplete: kind ${art.kind}, expected ${kind}`);
+  });
+}
+await check('sim:fuzz --seed replays one seed verbosely; unimplemented areas exit 3 cleanly', async () => {
+  const v = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seed', '4', '-v']);
+  must(v.code === 0 && /\n\s+\d+ moveTo\(/.test(v.out), v.out);
+  const n = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '3'], { env: { MINI_BUG: 'not_implemented' } });
+  must(n.code === 3 && n.out.includes('area not implemented: sim/stats.createHero'), n.out);
+  const b = await sh(['scripts/sim-balance.mjs', ...MINI, '--fights', '2'], { env: { MINI_BUG: 'not_implemented' } });
+  must(b.code === 0 || b.code === 3, b.out); // the mini only fakes newGame; balance uses createHero (works): just must not crash
+});
+await check('sim:balance prints the matrix, bands and writes balance.json', async () => {
+  const r = await sh(['scripts/sim-balance.mjs', ...MINI, '--fights', '40', '--depths', '1,3', '--tiers', 'starter,l4']);
+  must(r.code === 0 && /win HIGH/.test(r.out) && /deaths by cause/.test(r.out), r.out);
+  const j = json(`${OUT}/sim/balance.json`);
+  must(j.summary.length === 12 && j.cells.length === 96 && j.summary[0].perOrigin.templar !== undefined, 'balance.json shape');
+  must(j.summary.some((x) => x.deaths.damage > 0), 'no deaths recorded');
+});
+await check('sim:balance reads target bands from a ```balance-targets block and --strict fails on out-of-band cells', async () => {
+  const f = `${OUT}/targets.md`;
+  writeFileSync(f, 'text\n```balance-targets\n[{"tier":"starter","depth":1,"kind":"boss","win":[0.3,0.4],"turns":[1,2],"note":"custom"}]\n```\n');
+  const r = await sh(['scripts/sim-balance.mjs', ...MINI, '--fights', '40', '--depths', '1', '--tiers', 'starter', '--targets', f, '--strict']);
+  must(r.code === 1 && /starter d1 boss: win HIGH, turns HIGH/.test(r.out) && /custom/.test(r.out) && !/starter d1 combat:/.test(r.out), r.out);
+});
+for (const [bug, needle] of [['stalemate', 'stalemate'], ['nan_hp', 'NaN']]) {
+  await check(`sim:balance catches ${bug}`, async () => {
+    const r = await sh(['scripts/sim-balance.mjs', ...MINI, '--fights', '5', '--depths', '1', '--tiers', 'starter'], { env: { MINI_BUG: bug } });
+    must(r.code === 1 && r.out.includes(needle), r.out);
+  });
+}
+await check('sim:balance rejects unknown tiers / origins', async () => {
+  must((await sh(['scripts/sim-balance.mjs', ...MINI, '--tiers', 'god'])).code === 2, 'unknown tier');
+  must((await sh(['scripts/sim-balance.mjs', ...MINI, '--origins', 'bard'])).code === 2, 'unknown origin');
 });
 
 // ---- boundaries -------------------------------------------------------------------------------------------------

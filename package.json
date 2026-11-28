@@ -16,7 +16,9 @@
     "audio:check": "node scripts/audio-check.mjs",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "verify": "node scripts/verify.mjs",
-    "tools:selftest": "node scripts/selftest.mjs"
+    "tools:selftest": "node scripts/selftest.mjs",
+    "sim:fuzz": "node scripts/sim-fuzz.mjs",
+    "sim:balance": "node scripts/sim-balance.mjs"
   },
   "dependencies": {
     "@fontsource/jacquard-12": "^5.3.0",

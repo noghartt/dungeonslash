@@ -3,9 +3,10 @@
 // Each step's full output goes to artifacts/verify/<step>.log; a failing step prints its last lines.
 //
 // Usage: pnpm verify [--full] [--only a,b] [--skip a,b] [--bail]
-//   --full   also run art:check and audio:check (need the real gallery/jukebox)
+//   --full   also run art:check, audio:check and a short sim:fuzz (need the real gallery/jukebox/sim)
 //   --only   run just these steps          --skip  leave these out          --bail  stop at the first failure
-// Steps: typecheck, test, boundaries, build, smoke, e2e, art, audio  (smoke/e2e/art/audio are skipped if build failed)
+//   --require-sim  a sim step that exits 3 ("area not implemented", stubs) FAILS instead of being skipped
+// Steps: typecheck, test, boundaries, build, smoke, e2e, art, audio, fuzz  (smoke/e2e/art/audio are skipped if build failed)
 import { spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync } from 'node:fs';
 import { parseCli } from './lib/args.mjs';
@@ -16,6 +17,7 @@ const { values } = parseCli({
   only: { type: 'string', description: 'comma-separated steps to run' },
   skip: { type: 'string', description: 'comma-separated steps to skip' },
   bail: { type: 'boolean', description: 'stop at the first failure' },
+  'require-sim': { type: 'boolean', description: 'exit 3 of a sim step (not implemented) fails' },
 }, process.argv.slice(2), 'Usage: verify.mjs [--full] [--only a,b] [--skip a,b] [--bail]');
 
 const STEPS = [
@@ -27,6 +29,7 @@ const STEPS = [
   { name: 'e2e', cmd: ['pnpm', 'e2e', 'boot'], needs: 'build' },
   { name: 'art', cmd: ['pnpm', 'art:check'], needs: 'build', full: true },
   { name: 'audio', cmd: ['pnpm', 'audio:check'], needs: 'build', full: true },
+  { name: 'fuzz', cmd: ['pnpm', 'sim:fuzz', '--seeds', '5'], full: true, skipCode: 3 },
 ];
 const only = values.only?.split(',');
 const skip = values.skip?.split(',') ?? [];
@@ -49,9 +52,14 @@ const run = (step) => new Promise((resolve) => {
 const results = [];
 for (const step of steps) {
   const dep = step.needs && results.find((r) => r.name === step.needs);
-  if (dep && !dep.ok) { results.push({ name: step.name, ok: false, skipped: true, ms: 0, note: `skipped (${step.needs} failed)` }); continue; }
+  if (dep && !dep.ok && !dep.skipped) { results.push({ name: step.name, ok: false, skipped: true, ms: 0, note: `skipped (${step.needs} failed)` }); continue; }
   process.stdout.write(`${c.dim('...')} ${step.name} `);
   const r = await run(step);
+  if (step.skipCode !== undefined && r.code === step.skipCode && !values['require-sim']) {
+    console.log(`${c.yellow('skip')} (${(r.ms / 1000).toFixed(1)} s): ${r.tail.find((l) => /not implemented/.test(l))?.trim() ?? 'area not implemented'}`);
+    results.push({ name: step.name, ok: true, skipped: true, ms: r.ms });
+    continue;
+  }
   const ok = r.code === 0;
   console.log(`${ok ? c.green('ok') : c.red('FAIL')} (${(r.ms / 1000).toFixed(1)} s)`);
   results.push({ name: step.name, ok, ms: r.ms, tail: r.tail, cmd: step.cmd.join(' ') });
@@ -64,6 +72,6 @@ for (const step of steps) {
 
 console.log('');
 table(['step', 'result', 'time'], results.map((r) => [r.name, r.skipped ? c.yellow('skip') : r.ok ? c.green('pass') : c.red('FAIL'), `${(r.ms / 1000).toFixed(1)} s`]));
-const failed = results.filter((r) => !r.ok);
+const failed = results.filter((r) => !r.ok && !r.skipped);
 console.log(failed.length ? c.red(`\nverify: FAILED (${failed.map((f) => f.name).join(', ')})`) : c.green('\nverify: all green'));
 process.exit(failed.length ? 1 : 0);

@@ -1,0 +1,359 @@
+// A miniature, deliberately simple implementation of the sim API subset that sim:fuzz drives. Used by the tools'
+// selftest to prove the fuzzer passes a correct sim and catches broken ones: set MINI_BUG=<name> to inject a bug.
+// Bugs: nondeterministic, overlap, nan, throw, mutate_on_fail, dup_item, death_keeps, endless_fight, negative_gold,
+//       stuck_map, no_xp_levelup, shared_ref, stash_change, bad_event, not_implemented.
+const BUG = (typeof process !== 'undefined' && process.env.MINI_BUG) || '';
+const bug = (n) => BUG === n;
+
+const BASES = {
+  sword: { id: 'sword', size: { w: 1, h: 3 }, maxStack: 1, slots: ['mainHand'], weapon: { hands: 1 }, value: 40 },
+  ration: { id: 'ration', size: { w: 1, h: 1 }, maxStack: 5, value: 5 },
+  bandage: { id: 'bandage', size: { w: 1, h: 1 }, maxStack: 5, value: 8 },
+  gold_coins: { id: 'gold_coins', size: { w: 1, h: 1 }, maxStack: 200, value: 1 },
+  ruby: { id: 'ruby', size: { w: 1, h: 1 }, maxStack: 1, value: 60 },
+  reliquary_pouch: { id: 'reliquary_pouch', size: { w: 2, h: 2 }, maxStack: 1, slots: ['pouch'], container: { w: 2, h: 2, mode: 'cells' }, value: 0 },
+  satchel: { id: 'satchel', size: { w: 2, h: 2 }, maxStack: 1, slots: ['backpack'], container: { w: 4, h: 4, mode: 'cells' }, value: 20 },
+};
+const SLOTS = ['head', 'chest', 'hands', 'legs', 'feet', 'neck', 'medallion', 'ring1', 'ring2', 'mainHand', 'offHand', 'belt', 'backpack', 'pouch'];
+const PARTS = ['head', 'torso', 'armL', 'armR', 'legL', 'legR'];
+
+export const baseOf = (item) => { const b = BASES[item.baseId]; if (!b) throw new Error(`unknown base ${item.baseId}`); return b; };
+export const itemSize = (item) => { const s = baseOf(item).size; return item.rotated ? { w: s.h, h: s.w } : s; };
+export const acceptsItem = () => true;
+export const xpToNext = (level) => Math.round(80 * level ** 1.6);
+export const validateBody = (body) => PARTS.filter((p) => !(body.parts[p].hp >= 0)).map((p) => `${p} hp ${body.parts[p].hp}`);
+export const partMaxHp = (max, part) => (part === 'head' || part === 'torso' ? max : Math.ceil(max / 2));
+export const computeStats = () => ({ stats: { maxHp: 60, scrollSlots: 0 } });
+
+const nid = (state, prefix) => { const n = state.ids.next++; return prefix + n.toString(36); };
+const mkRng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+const rnd = (state) => (bug('nondeterministic') ? Math.random() : state.rngf());
+
+function grid(id, w, h, owner) { const g = { id, w, h, mode: 'cells', items: [] }; if (owner) g.owner = owner; return g; }
+function item(state, baseId, stack = 1) {
+  const it = { id: nid(state, 'i'), baseId, ilvl: 1, rarity: 'common', affixes: [], stack, rotated: false };
+  const c = BASES[baseId].container;
+  if (c) it.contents = grid(`item:${it.id}`, c.w, c.h, { itemId: it.id, baseId });
+  return it;
+}
+function fits(g, it, x, y) {
+  const s = itemSize(it);
+  if (x < 0 || y < 0 || x + s.w > g.w || y + s.h > g.h) return false;
+  return !g.items.some((p) => { const q = itemSize(p.item); return x < p.x + q.w && p.x < x + s.w && y < p.y + q.h && p.y < y + s.h; });
+}
+function place(g, it) {
+  for (const rotated of [false, true]) {
+    it.rotated = rotated;
+    for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (fits(g, it, x, y) || (bug('overlap') && x === 0 && y === 0 && g.items.length > 2)) { g.items.push({ x, y, item: it }); return true; }
+  }
+  it.rotated = false;
+  return false;
+}
+function heroGrids(hero) {
+  const out = [hero.inventory.pockets];
+  for (const s of ['backpack', 'pouch']) if (hero.inventory.equipment[s]) out.push(hero.inventory.equipment[s].contents);
+  return out;
+}
+function addToHero(state, it) {
+  for (const g of heroGrids(state.hero)) {
+    const same = g.items.find((p) => p.item.baseId === it.baseId && p.item.stack + it.stack <= baseOf(it).maxStack && baseOf(it).maxStack > 1);
+    if (same) { same.item.stack += it.stack; return true; }
+    if (place(g, it)) return true;
+  }
+  return false;
+}
+function allHeroItems(hero) { const out = []; for (const g of heroGrids(hero)) for (const p of g.items) out.push({ g, p }); return out; }
+
+export function newGame(opts = {}) {
+  const state = { version: 1, seed: opts.seed ?? 1, ids: { next: 1 }, hero: null, village: null, run: null, lastRun: null, meta: { expeditions: 0, deaths: 0, extractions: 0, kills: 0, bossesKilled: 0 }, flags: {} };
+  if (BUG === 'not_implemented') { const e = new Error('not implemented: sim/stats.createHero'); e.name = 'NotImplementedError'; throw e; }
+  Object.defineProperty(state, 'rngf', { value: mkRng(state.seed), enumerable: false });
+  state.hero = createHero({ name: opts.name, origin: opts.origin }, { ids: state.ids });
+  state.village = { gold: 250, stash: grid('stash', 10, 12, null), vaultLevel: 0, pouchLevel: 0, shops: {}, unlockedDungeons: ['ossuary', 'crimson_cathedral'], progress: {} };
+  restock(state);
+  return state;
+}
+function restock(state) {
+  state.village.shops = { market: { id: 'market', restockedAt: state.meta.expeditions, buyback: [], offers: [
+    { item: item(state, 'ration', 5), price: 6, stock: -1 }, { item: item(state, 'bandage', 5), price: 9, stock: 4 }, { item: item(state, 'ruby'), price: 90, stock: 1 },
+  ] } };
+}
+export const loadoutWarnings = () => [];
+
+export function buy(state, shopId, offerId, count = 1) {
+  const shop = state.village.shops[shopId];
+  const o = shop?.offers.find((x) => x.item.id === offerId);
+  if (!o) return { ok: false, reason: 'not_found' };
+  const price = o.price * count;
+  if (state.village.gold < price) { if (BUG === 'mutate_on_fail') state.village.gold -= 1; return { ok: false, reason: 'not_enough_gold' }; }
+  if (o.stock !== -1 && o.stock < count) return { ok: false, reason: 'unavailable' };
+  const it = item(state, o.item.baseId, count);
+  if (!addToHero(state, it)) return { ok: false, reason: 'no_space' };
+  state.village.gold -= price;
+  if (BUG === 'negative_gold') state.village.gold -= 400;
+  if (o.stock !== -1) { o.stock -= count; if (o.stock === 0) shop.offers.splice(shop.offers.indexOf(o), 1); }
+  return { ok: true, value: { itemId: it.id, paid: price } };
+}
+export function sell(state, shopId, itemId, count = 1) {
+  const f = allHeroItems(state.hero).find((x) => x.p.item.id === itemId);
+  if (!f) return { ok: false, reason: 'not_found' };
+  const n = Math.min(count, f.p.item.stack);
+  const gained = Math.floor(baseOf(f.p.item).value * n * 0.4);
+  f.p.item.stack -= n;
+  if (f.p.item.stack === 0) f.g.items.splice(f.g.items.indexOf(f.p), 1);
+  state.village.gold += gained;
+  return { ok: true, value: { gained } };
+}
+export function quickMove(state, itemId) {
+  const room = state.run?.room;
+  const lootP = room?.loot?.items.find((p) => p.item.id === itemId);
+  if (lootP) {
+    room.loot.items.splice(room.loot.items.indexOf(lootP), 1);
+    if (!addToHero(state, lootP.item)) { room.loot.items.push(lootP); return { ok: false, reason: 'no_space' }; }
+    if (BUG === 'dup_item') room.loot.items.push({ x: 0, y: 0, item: lootP.item }); // same object twice
+    return { ok: true, value: { kind: 'grid', gridId: 'pockets', x: 0, y: 0 } };
+  }
+  if (BUG === 'mutate_on_fail') state.hero.xp += 1;
+  return { ok: false, reason: 'not_found' };
+}
+export function moveItem() { return { ok: false, reason: 'invalid' }; }
+
+// ---- dungeon -------------------------------------------------------------------------------------------------
+const TYPES = ['combat', 'treasure', 'rest', 'combat', 'event'];
+export function generateLevel(dungeon, depth, seed) {
+  const r = mkRng(seed * 31 + depth);
+  const rows = 5, nodes = [];
+  for (let row = 0; row < rows; row++) {
+    const n = row === rows - 1 ? 1 : 2;
+    for (let col = 0; col < n; col++) nodes.push({ id: `r${row}c${col}`, row, col, type: row === rows - 1 ? 'boss' : TYPES[Math.floor(r() * TYPES.length)], next: [], revealed: true, visited: false, jx: 0, jy: 0 });
+  }
+  for (const n of nodes) if (n.row < rows - 1) n.next = nodes.filter((m) => m.row === n.row + 1).map((m) => m.id);
+  return { dungeon, depth, seed, rows, nodes, bossId: `r${rows - 1}c0` };
+}
+export function validateLevel(map) {
+  const out = [];
+  const reach = new Set(map.nodes.filter((n) => n.row === 0).map((n) => n.id));
+  for (let i = 0; i < map.rows; i++) for (const n of map.nodes) if (reach.has(n.id)) n.next.forEach((x) => reach.add(x));
+  for (const n of map.nodes) { if (!reach.has(n.id)) out.push(`node ${n.id} unreachable`); if (n.row < map.rows - 1 && !n.next.length) out.push(`node ${n.id} has no exits`); }
+  return out;
+}
+export const availableMoves = (map, pos) => (BUG === 'stuck_map' && pos === 'r1c0' ? [] : pos === null ? map.nodes.filter((n) => n.row === 0).map((n) => n.id) : map.nodes.find((n) => n.id === pos).next.filter((id) => true));
+
+// ---- run -------------------------------------------------------------------------------------------------------
+export function enterDungeon(state, dungeon) {
+  if (state.run) return { ok: false, reason: 'invalid' };
+  state.meta.expeditions++;
+  const seed = state.seed * 100 + state.meta.expeditions;
+  state.run = { id: nid(state, 'r'), seed, rng: 0, dungeon, depth: 1, status: 'map', map: generateLevel(dungeon, 1, seed), position: null, room: null, light: 100, hunger: { roomsSinceMeal: 0, nextMealAt: 6, starving: false }, buffs: [], counters: { roomsEntered: 0, roomsCleared: 0, fights: 0, kills: 0, bossesKilled: 0, xpGained: 0, deepest: 1 }, seenEvents: [] };
+  return { ok: true, value: [{ type: 'runStarted', dungeon, depth: 1 }] };
+}
+export function moveTo(state, roomId) {
+  const run = state.run;
+  if (!run || run.status !== 'map' || !availableMoves(run.map, run.position).includes(roomId)) return { ok: false, reason: 'invalid' };
+  const node = run.map.nodes.find((n) => n.id === roomId);
+  node.visited = true;
+  run.position = roomId;
+  run.light = Math.max(0, run.light - 6);
+  run.counters.roomsEntered++;
+  run.status = 'room';
+  const room = { nodeId: roomId, type: node.type, seed: 1, variant: 0, phase: 'prompt', detail: { type: node.type }, prompt: null, combat: null, loot: null, log: [] };
+  run.room = room;
+  if (node.type === 'combat' || node.type === 'boss') {
+    room.phase = 'combat';
+    const hp = node.type === 'boss' ? 40 : 12;
+    room.combat = { id: nid(state, 'c'), rng: 0, context: {}, turn: 0, combatants: [
+      { id: 'hero', side: 'hero', kind: 'hero', name: 'Hero', parts: PARTS.map((id) => ({ id, hp: state.hero.body.parts[id].hp, maxHp: 30 })), hp: 0, maxHp: 180, essence: 0, maxEssence: 0, stress: state.hero.mind.stress, gauge: 0, cooldowns: {}, statuses: [], alive: true, deathsDoor: false },
+      { id: 'e1', side: 'enemy', kind: 'enemy', name: 'Ghoul', parts: [{ id: 'torso', hp, maxHp: hp }], hp, maxHp: hp, essence: 0, maxEssence: 0, stress: 0, gauge: 0, cooldowns: {}, statuses: [], alive: true, deathsDoor: false },
+    ], queue: [], light: run.light, tactics: [], outcome: null, result: null, started: false };
+    room.combat.combatants[0].hp = room.combat.combatants[0].parts.reduce((a, p) => a + p.hp, 0);
+  } else if (node.type === 'treasure') {
+    room.prompt = { title: 'Chest', text: 'A chest.', choices: [{ id: 'open', label: 'Open', enabled: true }, { id: 'leave', label: 'Leave', enabled: true }] };
+  } else if (node.type === 'rest') {
+    room.prompt = { title: 'Camp', text: 'A fire.', choices: [{ id: 'rest', label: 'Rest', enabled: true }, { id: 'leave', label: 'Leave', enabled: true }] };
+  } else {
+    room.prompt = { title: 'Event', text: 'Something.', choices: [{ id: 'go', label: 'Go on', enabled: true }] };
+  }
+  return { ok: true, value: [{ type: 'roomEntered', nodeId: roomId, roomType: node.type }] };
+}
+export function resolveRoom(state, choiceId) {
+  const room = state.run?.room;
+  if (!room || room.phase !== 'prompt') return { ok: false, reason: 'invalid' };
+  if (BUG === 'throw' && state.run.counters.roomsEntered >= 2) throw new Error('boom in resolveRoom');
+  if (BUG === 'nan' && choiceId === 'rest') state.hero.body.parts.head.hp = NaN;
+  if (choiceId === 'open') {
+    room.loot = grid('loot', 4, 3, null);
+    place(room.loot, item(state, 'gold_coins', 10 + Math.floor(rnd(state) * 40)));
+    if (rnd(state) < 0.5) place(room.loot, item(state, 'ruby'));
+    room.phase = 'loot';
+  } else if (choiceId === 'rest') {
+    for (const p of PARTS) state.hero.body.parts[p].hp = Math.min(30, state.hero.body.parts[p].hp + 10);
+    state.hero.mind.stress = Math.max(0, state.hero.mind.stress - 10);
+    room.phase = 'done';
+  } else room.phase = 'done';
+  room.prompt = null;
+  return { ok: true, value: [] };
+}
+export function commandCombat() { return []; }
+export function advanceCombat(state) {
+  const room = state.run?.room;
+  const cs = room?.combat;
+  if (!cs || room.phase !== 'combat') return { events: [], runEvents: [] };
+  const events = [];
+  if (!cs.started) { cs.started = true; events.push({ type: 'combatStart', combatants: ['hero', 'e1'], ambush: 'none', light: cs.light }); }
+  if (BUG === 'endless_fight') { cs.turn++; return { events: [{ type: 'turnStart', actor: 'hero', turn: cs.turn }], runEvents: [] }; }
+  const hero = cs.combatants[0], foe = cs.combatants[1];
+  cs.turn++;
+  events.push({ type: 'turnStart', actor: 'hero', turn: cs.turn });
+  const dmg = 3 + Math.floor(rnd(state) * 6);
+  foe.parts[0].hp = Math.max(0, foe.parts[0].hp - dmg); foe.hp = foe.parts[0].hp;
+  events.push({ type: 'damage', actor: 'hero', target: 'e1', amount: dmg, mitigated: 0, damageType: 'slash', crit: false, hp: foe.hp, source: 'skill' });
+  if (BUG === 'bad_event') events.push({ type: 'damage', actor: 'hero', target: 'e1', amount: NaN, hp: -1 });
+  if (foe.hp <= 0) {
+    foe.alive = false;
+    events.push({ type: 'death', target: 'e1', killer: 'hero', cause: 'damage', leavesCorpse: true });
+    return finishFight(state, room, cs, events, 'victory');
+  }
+  const hit = 1 + Math.floor(rnd(state) * 5), part = PARTS[Math.floor(rnd(state) * PARTS.length)];
+  state.hero.body.parts[part].hp = Math.max(0, state.hero.body.parts[part].hp - hit);
+  hero.parts.find((p) => p.id === part).hp = state.hero.body.parts[part].hp;
+  hero.hp = hero.parts.reduce((a, p) => a + p.hp, 0);
+  events.push({ type: 'damage', actor: 'e1', target: 'hero', part, amount: hit, mitigated: 0, damageType: 'slash', crit: false, hp: hero.hp, source: 'skill' });
+  if (state.hero.body.parts.head.hp <= 0 || state.hero.body.parts.torso.hp <= 0) {
+    hero.alive = false;
+    events.push({ type: 'death', target: 'hero', killer: 'e1', cause: 'damage', leavesCorpse: true });
+    return finishFight(state, room, cs, events, 'defeat');
+  }
+  return { events, runEvents: [] };
+}
+function finishFight(state, room, cs, events, outcome) {
+  cs.outcome = outcome;
+  cs.result = { outcome, turns: cs.turn, xp: 60, loot: [], kills: ['ghoul'], woundsTaken: [], stressGained: 0 };
+  events.push({ type: 'combatEnd', outcome, result: cs.result });
+  state.run.counters.fights++;
+  if (outcome === 'defeat') { die(state, 'damage'); return { events, runEvents: [{ type: 'died', cause: 'damage' }] }; }
+  state.run.counters.kills++;
+  state.hero.xp += cs.result.xp;
+  while (state.hero.xp >= xpToNext(state.hero.level) && !bug('no_xp_levelup')) { state.hero.xp -= xpToNext(state.hero.level); state.hero.level++; state.hero.skillPoints++; }
+  room.combat = null;
+  if (room.type === 'boss') { state.run.status = 'aftermath'; state.run.counters.bossesKilled++; state.meta.bossesKilled++; state.run.room = null; }
+  else { room.phase = 'loot'; room.loot = grid('loot', 4, 3, null); place(room.loot, item(state, 'gold_coins', 5 + Math.floor(rnd(state) * 20))); }
+  return { events, runEvents: [] };
+}
+export function leaveRoom(state) {
+  const run = state.run;
+  if (!run || run.status !== 'room' || !run.room || run.room.phase === 'combat') return { ok: false, reason: 'invalid' };
+  if (run.room.type === 'boss') { run.status = 'aftermath'; run.room = null; return { ok: true, value: [] }; }
+  run.counters.roomsCleared++;
+  run.room = null; run.status = 'map';
+  return { ok: true, value: [] };
+}
+export const canExtract = (state) => (state.run.status === 'aftermath' ? 'boss' : null);
+export function descend(state) {
+  const run = state.run;
+  if (run.status !== 'aftermath') return { ok: false, reason: 'invalid' };
+  run.depth++; run.counters.deepest = run.depth;
+  run.map = generateLevel(run.dungeon, run.depth, run.seed); run.position = null; run.status = 'map';
+  return { ok: true, value: [] };
+}
+function summary(state, outcome, gold) { return { outcome, dungeon: state.run.dungeon, depth: state.run.depth, counters: bug('shared_ref') ? state.run.counters : { ...state.run.counters }, gold, items: [], itemsValue: 0, levelsGained: 0, traumasGained: [], wounds: [] }; }
+export function extract(state, method) {
+  const run = state.run;
+  if (!run || run.status !== 'aftermath') return { ok: false, reason: 'invalid' };
+  let gold = 0;
+  for (const { g, p } of allHeroItems(state.hero)) if (p.item.baseId === 'gold_coins') { gold += p.item.stack; g.items.splice(g.items.indexOf(p), 1); }
+  state.village.gold += gold;
+  state.meta.extractions++;
+  run.status = 'extracted'; run.ended = { outcome: 'extracted', method };
+  state.lastRun = summary(state, 'extracted', gold);
+  return { ok: true, value: [] };
+}
+export function die(state, cause) {
+  const run = state.run;
+  const hero = state.hero;
+  for (const s of SLOTS) { const it = hero.inventory.equipment[s]; if (it && s !== 'pouch' && !(bug('death_keeps') && s === 'backpack')) hero.inventory.equipment[s] = null; }
+  hero.inventory.pockets.items = [];
+  hero.inventory.scrolls = [];
+  if (hero.inventory.equipment.pouch) hero.inventory.equipment.pouch.contents.items = bug('death_keeps') ? hero.inventory.equipment.pouch.contents.items : hero.inventory.equipment.pouch.contents.items;
+  for (const p of PARTS) hero.body.parts[p].hp = 3;
+  hero.mind.stress = 0;
+  run.status = 'dead'; run.ended = { outcome: 'dead', cause };
+  run.room = null;
+  state.meta.deaths++;
+  state.lastRun = summary(state, 'dead', 0);
+  if (bug('stash_change')) state.village.stash.items.push({ x: 0, y: 0, item: item(state, 'ruby') });
+  return [];
+}
+export function returnToVillage(state) {
+  if (!state.run || (state.run.status !== 'dead' && state.run.status !== 'extracted')) return { ok: false, reason: 'invalid' };
+  state.run = null;
+  restock(state);
+  return { ok: true, value: undefined };
+}
+
+// ---- hero creation, progression, encounters and fights for sim:balance ---------------------------------------------
+export function createHero(opts, ctx) {
+  const state = { ids: ctx.ids };
+  const parts = Object.fromEntries(PARTS.map((p) => [p, { hp: 30, condition: 'ok' }]));
+  const equipment = Object.fromEntries(SLOTS.map((s) => [s, null]));
+  const hero = { id: 'h', name: opts.name ?? 'Nameless', origin: opts.origin ?? 'templar', level: 1, xp: 0, skillPoints: 0, essence: 0, baseAttributes: { STR: 10, AGI: 10, VIT: 10, INT: 10, WIL: 10, PER: 10, LCK: 10 }, tree: { allocated: [] }, body: { parts, eyes: { eyeL: 'intact', eyeR: 'intact' }, wounds: [], prosthetics: {}, deathsDoor: false }, mind: { stress: 0, affliction: null, virtue: null, traumas: [] }, statuses: [], inventory: { equipment, pockets: grid('pockets', 4, 1, null), scrolls: [] }, tactics: [] };
+  hero.inventory.pockets.mode = 'slots';
+  equipment.mainHand = item(state, 'sword');
+  equipment.pouch = item(state, 'reliquary_pouch');
+  equipment.backpack = item(state, 'satchel');
+  const g = hero.inventory.pockets; place(g, item(state, 'ration', 3));
+  return hero;
+}
+export function grantXp(hero, amount) {
+  hero.xp += amount; let levelsGained = 0;
+  while (hero.xp >= xpToNext(hero.level) && hero.level < 60) { hero.xp -= xpToNext(hero.level); hero.level++; hero.skillPoints++; levelsGained++; }
+  return { levelsGained, level: hero.level };
+}
+export const allocatableNodes = (hero) => [`n${hero.tree.allocated.length + 1}`, `n${hero.tree.allocated.length + 2}`];
+export function allocateNode(hero, id) {
+  if (hero.skillPoints < 1) return { ok: false, reason: 'not_enough_points' };
+  hero.tree.allocated.push(id); hero.skillPoints--;
+  return { ok: true, value: undefined };
+}
+export function generateItem(baseId, ctx, opts) {
+  const it = item({ ids: ctx.ids }, baseId);
+  it.ilvl = opts.ilvl; it.rarity = opts.rarity ?? 'common';
+  return it;
+}
+export function rollEncounter(dungeon, depth, kind, light, rng) {
+  rng.a = (rng.a + 0x6d2b79f5) >>> 0;
+  const n = rng.a % 4;
+  const level = depth + (kind === 'elite' ? 2 : kind === 'boss' ? 3 : 0) + (n === 3 ? 1 : 0);
+  return { encounterId: `${dungeon}_${kind}_${n}`, enemies: [{ id: kind === 'boss' ? 'boss_x' : 'ghoul', rank: 1, level }] };
+}
+export function simulateFight(hero0, enc, seed, opts = {}) {
+  const hero = JSON.parse(JSON.stringify(hero0));
+  const r = mkRng(seed);
+  const maxTurns = opts.maxTurns ?? 500;
+  const power = 6 + hero.level * 3 + (hero.inventory.equipment.mainHand?.ilvl ?? 1) * 2 + ((hero.inventory.equipment.mainHand?.rarity === 'rare') ? 4 : 0);
+  const foes = enc.enemies.map((e, i) => ({ id: `e${i + 1}`, hp: 22 + e.level * 16, power: 5 + e.level * 3 }));
+  const events = [{ type: 'combatStart', combatants: ['hero', ...foes.map((f) => f.id)], ambush: 'none', light: 80 }];
+  let turns = 0, hp = Object.values(hero.body.parts).reduce((a, p) => a + p.hp, 0), stress = 0, severed = 0;
+  while (turns < maxTurns && hp > 0 && foes.some((f) => f.hp > 0)) {
+    turns++;
+    if (BUG === 'stalemate') continue;
+    events.push({ type: 'turnStart', actor: 'hero', turn: turns });
+    const f = foes.find((x) => x.hp > 0);
+    const dmg = Math.round(power * (0.5 + r()));
+    f.hp -= dmg;
+    events.push({ type: 'damage', actor: 'hero', target: f.id, amount: dmg, mitigated: 0, damageType: 'slash', crit: false, hp: Math.max(0, f.hp), source: 'skill' });
+    if (f.hp <= 0) { events.push({ type: 'death', target: f.id, killer: 'hero', cause: 'damage', leavesCorpse: true }); continue; }
+    const back = Math.round(f.power * (0.4 + r()));
+    hp = Math.max(0, hp - back); stress += 1;
+    if (r() < 0.04) { severed++; events.push({ type: 'dismember', target: 'hero', part: 'armL', role: 'arm', kind: 'sever', intensity: 2 }); }
+    events.push({ type: 'damage', actor: f.id, target: 'hero', part: 'torso', amount: back, mitigated: 0, damageType: 'slash', crit: false, hp, source: 'skill' });
+    if (r() < 0.1 && hero.inventory.pockets.items[0]) events.push({ type: 'itemConsumed', itemId: 'x', baseId: 'ration', reason: 'used', stackLeft: 1 });
+  }
+  const victory = foes.every((f) => f.hp <= 0) && hp > 0;
+  if (!victory && hp <= 0) events.push({ type: 'death', target: 'hero', cause: 'damage', leavesCorpse: true });
+  const outcome = victory ? 'victory' : 'defeat';
+  const scale = hp / Math.max(1, Object.values(hero.body.parts).reduce((a, p) => a + p.hp, 0));
+  for (const p of PARTS) hero.body.parts[p].hp = BUG === 'nan_hp' ? NaN : Math.round(hero.body.parts[p].hp * scale);
+  const result = { outcome, turns, xp: victory ? 30 : 0, loot: [], kills: [], woundsTaken: Array.from({ length: severed }, () => ({ id: 'w', type: 'severed', roomsUntreated: 0, treated: false })), stressGained: stress };
+  events.push({ type: 'combatEnd', outcome, result });
+  return { outcome, turns, hero, result, events: opts.keepEvents ? events : undefined };
+}
