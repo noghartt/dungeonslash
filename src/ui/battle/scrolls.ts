@@ -8,6 +8,7 @@ import type { SpellForm, SpellId } from '../../data/ids';
 import { findItemBase } from '../../data/items';
 import { SPELL_DEFS, getSpell } from '../../data/spells';
 import type { Snapshot, ViewCombatant } from '../../render/scenes/battle';
+import * as simCombat from '../../sim/combat';
 import { checkSpellRequirements } from '../../sim/combat';
 import type { CombatState, Hero, ItemInstance, RequirementCheck, SpellDef } from '../../sim/types';
 import { sealInfo } from '../inventory/equipment';
@@ -47,13 +48,16 @@ const PROBE: SpellDef | undefined = SPELL_DEFS.find((d) => !d.requirements.attri
  * How many scroll slots the hero's mind holds right now, AS THE FIGHT COUNTS THEM (its effective `scrollSlots`:
  * the build, wounds taken in the fight, buffs and curses in force).
  *
- * The sim is asked, slot by slot: the first slot index for which sim/combat reports the seal is the count. A sim
- * that does not answer per slot yet (the sealed-slot rule not landed) reports no seal anywhere; the count is then
+ * The sim is asked: directly where it exports the count; else slot by slot (the first slot index for which
+ * sim/combat reports the seal is the count). A sim that does not answer per slot yet (the sealed-slot rule not landed) reports no seal anywhere; the count is then
  * folded here from what the fight state holds — its stat layers plus the unconditional modifiers of the buffs in
  * force — which is the same number in every case but a conditional modifier on scroll slots.
  */
 export function openScrollSlots(snap: Snapshot): number {
   const prepared = snap.hero.inventory.scrolls.length;
+  // the direct question, in sims that export it (`scrollSlotsNow(hero, state?)`, sim-combat's balance pass 2)
+  const direct = (simCombat as { scrollSlotsNow?: (hero: Hero, state?: CombatState) => number }).scrollSlotsNow;
+  if (typeof direct === 'function') return Math.max(0, Math.floor(direct(snap.hero, snap.combat)));
   if (PROBE) {
     const sealedAt = (slot: number): boolean => requirementsOf(snap, PROBE.id, 'scroll', slot).failed.includes('attribute');
     // a slot no hero has is sealed for any sim that judges slots at all
