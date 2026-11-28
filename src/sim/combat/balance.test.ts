@@ -7,9 +7,15 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ORIGINS } from '../../data/ids';
-import type { OriginId } from '../../data/ids';
-import { defaultTactics } from '../../data/skills';
-import { KNOWN_MISSES, TIER_FIGHTS, TIER_ROWS, challenger, deepTable, encounterPicker, measure, starter, tablePicker, tierMisses } from './balance';
+import type { OriginId, SpellId } from '../../data/ids';
+import { defaultTactics, getSkill } from '../../data/skills';
+import { getSpell } from '../../data/spells';
+import { partMaxHp } from '../body';
+import { baseOf } from '../items';
+import { computeStats } from '../stats';
+import { availableSkills, simulateFight } from './index';
+import { beltCount, makeHero } from './testkit';
+import { KNOWN_MISSES, TIER_FIGHTS, TIER_ROWS, challenger, deepTable, encounterPicker, fieldCare, measure, starter, tablePicker, tierMisses } from './balance';
 import type { BalanceRow, FightStats } from './balance';
 
 const FIGHTS = 300;
@@ -42,7 +48,8 @@ describe('balance targets (Ossuary, level 1)', () => {
       // The waiver for room one (#801) ends here: from the third fight on, no origin is at 100%.
       expect(row.win, `${origin} in a row`).toBeLessThan(0.995);
       expect(row.wounds, `${origin} wounds`).toBeGreaterThan(0.08);
-      expect(row.itemsUsed, `${origin} consumables`).toBeGreaterThan(0.02);
+      // (The occultist mends with the Rite before she touches the belt.)
+      expect(row.itemsUsed, `${origin} consumables`).toBeGreaterThan(origin === 'occultist' ? 0.003 : 0.02);
     }
   }, 60_000);
 
@@ -112,6 +119,45 @@ describe('every level of both dungeons at its intended tier (balance pass 2, #33
         expect(c.stats.stalemates, `${scenario} ${c.origin} stalemates`).toBe(0);
       }
     }
+  });
+});
+
+describe('between two fights (ruling #709)', () => {
+  it('fieldCare stops what drains on the way and mends a vital part the total hides', () => {
+    const hero = makeHero('templar', { unbelt: ['torch_bundle', 'bandage'], quick: { tourniquet: 1, antidote: 1 } });
+    hero.statuses.push({ status: 'bleed', severity: 'heavy', duration: -1, stacks: 1, potency: 3, part: 'torso' }, { status: 'blight', duration: 4, stacks: 2, potency: 2 });
+    const max = computeStats(hero).stats.maxHp;
+    hero.body.parts.torso.hp = Math.floor(partMaxHp(max, 'torso') * 0.4); // the total still reads about 78%
+    const vials = beltCount(hero, 'blood_vial');
+    fieldCare(hero);
+    expect(hero.statuses.filter((s) => s.status === 'bleed' || s.status === 'blight')).toEqual([]);
+    expect(beltCount(hero, 'tourniquet')).toBe(0);
+    expect(beltCount(hero, 'blood_vial')).toBeLessThan(vials);
+    expect(hero.body.parts.torso.hp / partMaxHp(max, 'torso')).toBeGreaterThan(0.6);
+  });
+
+  it('every kit has an answer to armour: a piercing, blunt or elemental hit it can use from the first room', () => {
+    for (const origin of ORIGINS) {
+      const hero = makeHero(origin);
+      const skills = availableSkills(hero).filter((s) => s.usable).map((s) => getSkill(s.skillId));
+      const spells = hero.inventory.scrolls.flatMap((it) => (it ? [getSpell(it.baseId.replace(/^(scroll|tome)_/, '') as SpellId)] : []));
+      const answers = [...skills, ...spells].filter((a) =>
+        a.effects.some((e) => {
+          if (e.kind !== 'damage' || e.damageType === 'stress') return false;
+          const type = e.damageType === 'weapon' ? baseOf(hero.inventory.equipment.mainHand!).weapon?.damageType : e.damageType;
+          return (e.armorPierce ?? 0) > 0 || type === 'pierce' || type === 'blunt' || !['slash', 'pierce', 'blunt'].includes(type ?? '');
+        }),
+      );
+      expect(answers.map((a) => a.id), origin).not.toEqual([]);
+    }
+    // And the complaint itself: a dagger against the grave knight's plate always draws blood.
+    // (and no such fight lasts for ever: R5 ends it).
+    const stabber = starter('occultist', { tactics: defaultTactics('occultist').filter((r) => r.do.kind !== 'spell') });
+    const fight = simulateFight(stabber(), encounterPicker('oss_grave_knight', 1)(), 5, { keepEvents: true });
+    const stabs = (fight.events ?? []).filter((e) => e.type === 'damage' && e.actor === 'hero' && e.source === 'skill');
+    expect(stabs.length).toBeGreaterThan(3);
+    expect(stabs.every((e) => e.type === 'damage' && e.amount >= 1)).toBe(true);
+    expect(measure(stabber, encounterPicker('oss_grave_knight', 1), { fights: 60, seed: 5 }).stalemates).toBe(0);
   });
 });
 

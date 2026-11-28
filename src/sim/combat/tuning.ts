@@ -103,6 +103,22 @@ export const STRESS = {
   critDealt: -1,
 } as const;
 
+/**
+ * R5 (ruling #709), "the dark loses patience": from the hero's `ESCALATION_TURN`-th own turn every packet of HP
+ * damage, from either side, is raised by `ESCALATION_STEP` per hero turn since (turn 20: +10%, turn 21: +20%…),
+ * creatures no longer heal and `regen` does nothing. A fight that cannot be won or lost ends anyway.
+ */
+export const ESCALATION_TURN = 20;
+export const ESCALATION_STEP = 0.1;
+/** R5: a hero on one useless leg still runs, at this share of the chance; on none he does not. */
+export const ONE_LEG_FLEE_FACTOR = 1 / 3;
+/**
+ * The most stress one enemy can put on the hero in one fight, by tier (ruling #709: a single grave knight took
+ * a mind from 30 to 177). Counted per combatant in `tally.stressBy`; what the fight itself does (wounds,
+ * Death's Door, darkness) is not capped.
+ */
+export const STRESS_CAP_PER_ENEMY: Record<EnemyTier, number> = { minion: 15, normal: 25, elite: 40, boss: 60 };
+
 /** Flee: stat `fleeChance` − this per living enemy beyond the first + this per earlier failed attempt. */
 export const FLEE_PER_EXTRA_ENEMY = 5;
 export const FLEE_RETRY_BONUS = 10;
