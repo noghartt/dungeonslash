@@ -14,10 +14,11 @@ A level is a seeded layered DAG: `generateLevel(dungeon, depth, seed)`; the seed
 |---|---|
 | Rows | `rng.int(def.rows)` + ⌊(depth − 1) / 3⌋, clamped to [rows.min, 12]. Ossuary 9–12, Cathedral 10–12. |
 | Width | Rows 0 … rows − 2: 2–4 nodes (`def.nodesPerRow`), +1 with 25% from depth 3 (max 4). Last row: the boss alone. |
-| Edges | Between two rows a monotone "staircase" walk: start at both left nodes, then step right in the upper row (30%), the lower row (30%) or both (40%), linking the current pair each time. Every node has ≥ 1 edge in and out, branches and merges appear naturally, **edges never cross**. |
+| Edges | Between two rows a monotone "staircase" walk: start at both left nodes, then step right in the upper row (30%), the lower row (30%) or both (40%), linking the current pair each time. Every node has ≥ 1 edge in and out. Then every single-exit room gets a second exit to a neighbouring column that crosses nothing; if the **variety rules** still fail (a planar layered map can give a choice in at most `lower − 1` rooms of a row), the cheapest crossing exits are added one at a time until they hold. Of the first 8 valid candidates (each its own seeded attempt) the one with the fewest crossings is kept (≈ 4.7 short adjacent "X" crossings per map on average; if no candidate were valid, a fallback gives every room before the camp two exits, which always is). |
+| Variety (#661) | On EVERY road, ≥ 70% of the steps before the camp row offer a choice (≥ 2 exits) — a per-road minimum count by DP (rev-sim #690); never two forced steps in a row (camp row → boss excepted); every road from the entrance to the boss meets at least one elite, shrine or event (dull roads get a plain room turned into an event); on depth 1 an elite is never the only way on — from every non-elite room some road to the boss avoids elites (#709). Checked by `varietyProblems`, part of `validateLevel`; tested over 500 seeds. |
 | Camp row | Row `rows − 2` is all `rest`, except column 1 of a row of ≥ 3 nodes which is a `merchant` (unless its parent is one). |
 | Boss | Row `rows − 1`, id `bossId`. |
-| Reveal | Rows 0–2 and the boss are revealed at start; entering a room reveals everything up to 2 rows below it; `reveal: map` effects reveal all. |
+| Reveal | Rows 0–2 and the boss are revealed at start; entering a room reveals everything up to 2 rows below it, elites up to 3 rows below (#709); `reveal: map` effects reveal all. |
 | Jitter | `jx` ∈ ±0.35, `jy` ∈ ±0.3 (hand-drawn look). |
 
 Room types of rows 1 … rows − 3 are rolled from `DungeonDef.roomWeights`, filtered by placement rules:
@@ -37,7 +38,8 @@ Room types of rows 1 … rows − 3 are rolled from `DungeonDef.roomWeights`, fi
 
 `validateLevel(map)` returns problems: duplicate ids, rows out of range / empty / > 4 nodes, columns not 0..n−1, boss
 missing / not alone in the last row / with exits, edges skipping rows or to unknown nodes, duplicate edges, dead
-ends, **crossing edges**, nodes unreachable from row 0, nodes that cannot reach the boss, jitter out of range.
+ends, nodes unreachable from row 0, nodes that cannot reach the boss, jitter out of range, and the variety rules
+(`crossingCount` reports crossings for the drawing; they are no longer a validity problem).
 The tests generate thousands of maps (2 dungeons × depths 1–8 × 60 seeds) and assert an empty list.
 
 Dungeon cards (contract-6): Ossuary `recommendedLevel` 1, `dangerTier` 1; Crimson Cathedral 4 / 2 (tuned as the second
