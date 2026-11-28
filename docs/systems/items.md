@@ -94,7 +94,7 @@ Table ids (agreed with sim-world and sim-combat):
   `quickMove` / `stow` at state level split it into capped stacks with fresh ids.
 * **Merges** move units out of the incoming item: a full merge leaves the incoming instance at `stack` 0 (used up);
   a partial one leaves the rest where it was.
-* **Hero**: pockets (4 slots, 1×1 only), belt (`slots`, consumables / ammo / oils / `torch`), backpack, pouch;
+* **Hero**: pockets (4 slots, 1×1 only), belt (`slots`, consumables / ammo / oils / `torch` / `lantern`), backpack, pouch;
   belt/backpack/pouch grids are the `contents` of the equipped items. `stow` order: belt (belt items) → nested
   containers whose filter names the item (scroll case, apothecary box, coin purse) → pockets → backpack → other
   nested containers → pouch and its containers; existing stacks are topped up first everywhere.
@@ -106,6 +106,12 @@ Table ids (agreed with sim-world and sim-combat):
   (`requirements`); the pouch slot is `slot_blocked` once a pouch is in it. Equipping swaps the occupant back to
   where the new item came from (else it is stowed, else the stash in the village / the loot pile in a run); a
   two-hander pushes the off-hand item into the bags (or fails with `two_handed`).
+* **Belt-hung lantern** (GDD §5.1): a `lantern` in a belt quick slot still gives its light and search: only its
+  `lightBonus` / `searchPower` modifiers (implicit, affixes, relic) go into `equipmentBonuses`
+  (`beltLanternBonuses`); no other stats, rules, keystones, tags or set pieces. Only the first one in the belt
+  counts, and only while no lantern is held in the off hand. In pockets / backpack it gives nothing.
+  It is not a combat action (no `consumable` block); torches must be held. This is how the gravedigger carries the
+  kit lantern next to the two-handed shovel (`stow` puts a lantern on the belt first when there is a free slot).
 * **The secure pouch** (contract-2): one per save, equipped by `createHero` and never moved, unequipped, stowed,
   quick-moved or discarded (`slot_blocked`); `loseCarried` keeps it and its contents; `upgradePouch` (sim/village)
   resizes its grid.
@@ -122,6 +128,10 @@ Table ids (agreed with sim-world and sim-combat):
   run's context (light, buffs): HP per part and essence are capped at the new maxima but never raised (swapping
   gear never heals), prepared scroll slots grow with empty slots or shrink by dropping empty ones; an action that
   would leave more prepared scrolls than slots fails with `no_space` (unprepare first). `canPlace` reports the same.
+* **Sorting** (`sortGrid(state, gridId, by = 'kind')`): re-packs a `cells` grid first-fit in a deterministic order
+  (`kind`: kind, larger footprint first, name, rarity; `size`; `name`; `value` highest first), merging same-base
+  stacks up to their cap and rotating where that packs; falls back to largest-first, `no_space` (unchanged) when
+  neither fits; access-checked; a no-op on `slots` grids.
 * **foundThisRun**: set on items taken out of the loot pile into the hero's places during a run. Policy for merged
   stacks: a stack that receives found units becomes found as a whole (the summary may over-count, never under-count).
 * `autoPlace` / `stow` of an item that already sits in one of the target grids re-place it (no duplicate, no
@@ -137,7 +147,7 @@ Table ids (agreed with sim-world and sim-combat):
   `rollLoot`, `generateItem`.
 * sim/run, sim/village: `rollLoot`, `roomLootTable`, `enemyLootTable`, `findGrid`, `findItem`, `quickMove`, `stow`,
   `consumeItems`, `countItems`, `loseCarried`, `itemValue`, `createGrid` (loot grids).
-* UI: `canPlace` (drag feedback), `moveItem`, `equip`, `unequip`, `rotate`, `splitStack`, `quickMove`, `discard`,
+* UI: `canPlace` (drag feedback), `moveItem`, `sortGrid`, `equip`, `unequip`, `rotate`, `splitStack`, `quickMove`, `discard`,
   `prepareScroll`, `unprepareScroll`, `describeItem`, `itemName`, `occupancy`.
 * Tests and fixtures: `src/sim/inventory/testkit.ts` (`villageKit`, `enterRoom`, `inventoryProblems`, `unitTotals`).
 
@@ -223,9 +233,9 @@ Table ids (agreed with sim-world and sim-combat):
 
 | id | name | outer | inner | mode | filter | notes | value |
 |---|---|---|---|---|---|---|---|
-| rope_belt | Rope Belt | 2×1 | 2×1 | slots | consumable, ammo, oil, torch |  | 5 |
-| leather_belt | Leather Belt | 2×1 | 3×1 | slots | consumable, ammo, oil, torch |  | 25 |
-| bandolier | Bandolier | 3×1 | 5×1 | slots | consumable, ammo, oil, torch |  | 70 |
+| rope_belt | Rope Belt | 2×1 | 2×1 | slots | consumable, ammo, oil, torch, lantern |  | 5 |
+| leather_belt | Leather Belt | 2×1 | 3×1 | slots | consumable, ammo, oil, torch, lantern |  | 25 |
+| bandolier | Bandolier | 3×1 | 5×1 | slots | consumable, ammo, oil, torch, lantern |  | 70 |
 | satchel | Satchel | 2×3 | 4×3 | cells | any |  | 20 |
 | rucksack | Rucksack | 3×3 | 5×4 | cells | any |  | 60 |
 | gravedigger_pack | Gravedigger’s Pack | 3×4 | 6×5 | cells | any | −2 speed | 120 |
@@ -240,8 +250,8 @@ Table ids (agreed with sim-world and sim-combat):
 
 | id | name | kind | size | stack | use | effects | value |
 |---|---|---|---|---|---|---|---|
-| bandage | Bandage | consumable | 1×1 | 5 | combat/dungeon/village → self | cleanse, heal 3–5 | 6 |
-| tourniquet | Tourniquet | consumable | 1×1 | 3 | combat/dungeon/village → self | cleanse | 12 |
+| bandage | Bandage | consumable | 1×1 | 5 | combat/dungeon/village → self | cleanse, heal 3–5, treatWound eyeInjured, treatWound eyeLost | 6 |
+| tourniquet | Tourniquet | consumable | 1×1 | 3 | combat/dungeon/village → self | cleanse, treatWound severed | 12 |
 | splint | Splint | consumable | 1×2 | 2 | combat/dungeon/village → self | treatWound fracture | 15 |
 | antiseptic | Antiseptic | consumable | 1×1 | 3 | combat/dungeon/village → self | treatWound infection | 12 |
 | field_surgery_kit | Field Surgery Kit | consumable | 2×2 | 1 | dungeon/village → self | treatWound mangled, stress 10 | 60 |

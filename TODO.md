@@ -12,46 +12,47 @@ phases and ownership.
 
 - [x] [foundation] `core/`: seeded RNG, typed event bus, store + signals bridge, save/load with versioning, ids
 - [x] [foundation] `sim/types.ts` — full domain contract; `data/ids.ts` — canonical IDs from the GDD
-- [~] [foundation] `render/stage.ts` — 640×360 canvas, integer scaling, main loop, scene interface
-- [~] [foundation] `app/` — router, screens skeleton, game-flow state machine, settings
-- [~] [foundation] `ui/theme.css` + base components (panel, button, tooltip, bar), pixel fonts bundled
+- [x] [foundation] `render/stage.ts` — 640×360 canvas, integer scaling, main loop, scene interface
+- [x] [foundation] `app/` — router, screens skeleton, game-flow state machine, settings
+- [x] [foundation] `ui/theme.css` + base components (panel, button, tooltip, bar), pixel fonts bundled
 - [x] [foundation] module stubs with signatures for every `sim/*` area + tests for core
-- [~] [art-toolkit] `docs/ART_DIRECTION.md` + master palette
-- [~] [art-toolkit] `render/pixel/`: sprite DSL, offscreen cache, outline/dither/shade, 9-slice frames
-- [~] [art-toolkit] style frame: one hero, one skeleton, one Ossuary room with torch lighting, in the gallery
-- [~] [audio] synth engine, instruments, sequencer, cathedral reverb
-- [~] [audio] 8 music tracks + ~60 SFX, jukebox page
+- [x] [art-toolkit] `docs/ART_DIRECTION.md` + master palette
+- [x] [art-toolkit] `render/pixel/`: sprite DSL, offscreen cache, outline/dither/shade, 9-slice frames
+- [x] [art-toolkit] style frame: one hero, one skeleton, one Ossuary room with torch lighting, in the gallery
+- [x] [audio] synth engine, instruments, sequencer, cathedral reverb
+- [x] [audio] 8 music tracks + ~60 SFX, jukebox page
 
 ## Phase 1b — Verification tooling [tools]
 
 - [x] `pnpm verify` gate, `e2e` scenario runner, `art:check`, `audio:check`, `check:boundaries`, selftest (ADR 0010)
-- [ ] validate against the real app shell / gallery / jukebox once landed
-- [~] `sim:fuzz` (bot-played runs, invariants) and `sim:balance` (seeded fight statistics)
+- [x] validate against the real app shell / gallery / jukebox (`verify --full` green on main)
+- [x] `sim:fuzz` (bot-played runs, invariants) and `sim:balance` (seeded fight statistics) tools
+- [ ] real fuzz/balance runs once sim-combat and sim-world land
 
 ## Phase 2 — Systems and content
 
-- [~] [content-events] ≥36 text events (`data/events/`)
+- [x] [content-events] ≥36 text events (`data/events/`)
 
-- [~] [sim-character] stats aggregation (flat/increased/more), leveling, origins
-- [~] [sim-character] passive tree data (~200 nodes, notables, keystones) + allocation/respec rules
-- [~] [sim-character] body/wounds/stress/afflictions/virtues/traumas
-- [~] [sim-items] item bases (GDD §7.5), affixes, rarities, tags/synergies, sets, loot tables, prices
-- [~] [sim-items] grid inventory ops, rotation, stacking, nested containers, equipment rules, stash
+- [x] [sim-character] stats aggregation (flat/increased/more), leveling, origins
+- [x] [sim-character] passive tree data (~200 nodes, notables, keystones) + allocation/respec rules
+- [x] [sim-character] body/wounds/stress/afflictions/virtues/traumas
+- [x] [sim-items] item bases (GDD §7.5), affixes, rarities, tags/synergies, sets, loot tables, prices
+- [x] [sim-items] grid inventory ops, rotation, stacking, nested containers, equipment rules, stash
 - [~] [sim-combat] ATB engine, hit locations, armour coverage, wounds/dismemberment, statuses, stress
 - [~] [sim-combat] tactics (gambits) AI, weapon skills, runes/oils, scrolls/tomes + requirements
 - [~] [sim-combat] enemies + bosses for Ossuary and Crimson Cathedral, encounter tables, balance sim
 - [~] [sim-world] level DAG generation, room types, events, curios, traps, shrines, rest, merchant
 - [~] [sim-world] run flow: light, hunger, descend/extract, death; village services (shops, vault, chapel, surgeon)
-- [ ] [art-actors] hero paper-doll with equipment visuals, wounds and missing limbs; animation set
-- [ ] [art-actors] 12 enemies + 6 bosses, dismemberment parts and gibs
-- [ ] [art-world] Ossuary + Crimson Cathedral dioramas (room variants), props, level-map art, village scene
-- [ ] [art-world] lighting presets, particles (blood, fog, embers, dust), decals, shake, hit-stop
-- [ ] [art-ui] icons for every item base, status/wound icons, UI frames/ornaments, cursors, body diagram
+- [~] [art-actors] hero paper-doll with equipment visuals, wounds and missing limbs; animation set
+- [~] [art-actors] 12 enemies + 6 bosses, dismemberment parts and gibs
+- [~] [art-world] Ossuary + Crimson Cathedral dioramas (room variants), props, level-map art, village scene
+- [~] [art-world] lighting presets, particles (blood, fog, embers, dust), decals, shake, hit-stop
+- [~] [art-ui] icons for every item base, status/wound icons, UI frames/ornaments, cursors, body diagram
 
 ## Phase 3 — UI and integration
 
-- [ ] [ui-inventory] drag-and-drop grids, rotation, container modals, equipment paper doll, stash, shops
-- [ ] [ui-character] skill tree view (pan/zoom/search/path preview), character sheet, body diagram, tactics editor
+- [~] [ui-inventory] drag-and-drop grids, rotation, container modals, equipment paper doll, stash, shops
+- [~] [ui-character] skill tree view (pan/zoom/search/path preview), character sheet, body diagram, tactics editor
 - [ ] [ui-battle] battle scene playing CombatEvents, battle HUD, combat log, speed/pause/flee
 - [ ] [ui-flow] title/new game, village hub, dungeon select, level map, room scene + event/loot panels,
       boss aftermath, death and extraction screens, settings, save/load

@@ -18,6 +18,8 @@ nix develop -c pnpm e2e [scenario]   # browser scenarios (scripts/scenarios/), a
 nix develop -c pnpm art:check        # gallery lint + contact sheets, artifacts/art/
 nix develop -c pnpm audio:check      # offline render + measurements + spectrograms, artifacts/audio/
 nix develop -c pnpm check:boundaries # sim/data layer rules
+nix develop -c pnpm sim:fuzz [--seeds N]   # bot-played expeditions through the sim, invariants + determinism
+nix develop -c pnpm sim:balance [--fights N] # seeded fight matrix vs balance targets (docs/systems/combat.md)
 ```
 
 Verification tooling is described in `docs/TESTING.md` (ADR 0010).

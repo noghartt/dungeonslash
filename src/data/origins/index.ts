@@ -101,7 +101,7 @@ const ORIGIN_LIST: OriginDef[] = [
     bonus: { modifiers: [{ target: 'searchPower', kind: 'flat', value: 2 }, { target: 'goldFind', kind: 'flat', value: 10 }] },
     kit: [
       { baseId: 'gravedigger_shovel' },
-      // Two-handed shovel blocks the off hand: the lantern is packed until the shovel is put away.
+      // Two-handed shovel blocks the off hand: the lantern hangs on the belt (GDD §5.1, still gives its light).
       { baseId: 'lantern' },
       { baseId: 'leather_jerkin' },
       { baseId: 'leather_belt' },

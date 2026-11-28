@@ -12,7 +12,7 @@
 //        --allow code:glob   downgrade a flag for matching assets (repeatable), e.g. --allow single-colour:ui/*
 //                            also read from scripts/art-check.config.json  {"allow":[{"code","asset","reason"}]}
 //        --strict            warnings fail the run too          --all   print every asset, not only flagged ones
-// Exit: 1 on hard failures (blank, size mismatch, missing asset, page errors, non-determinism), or warnings with --strict.
+// Exit: 3 when the page has no window.__gallery at all (gallery not landed yet); 1 on hard failures (blank, size mismatch, missing asset, page errors, non-determinism), or warnings with --strict.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -54,12 +54,25 @@ const pageUrl = (base, hash) => {
   return u.href;
 };
 
+/** The page does not define window.__gallery at all: the gallery has not landed yet (exit 3), unlike a broken one (exit 1). */
+class GalleryMissing extends Error {}
+const PLACEHOLDER_MARKER = /gallery:\s*nothing yet/i; // src/dev/gallery.ts placeholder text
+
 /** Open the gallery for one group (fresh tab so the hash is honoured), return page + data. */
 async function openGroup(browser, base, group, sinkErrors) {
   const page = await browser.newPage();
   const sink = watchPage(page);
-  await page.goto(pageUrl(base, group), { waitUntil: 'load' });
-  await waitForReady(page, '__gallery', 20000);
+  const resp = await page.goto(pageUrl(base, group), { waitUntil: 'load' });
+  if (!group) {
+    await page.waitForFunction(() => window.__gallery, { timeout: 4000 }).catch(() => {});
+    // "not implemented yet" only for the known placeholder page: HTTP 200, no page / network errors, and its marker text.
+    // Anything else without window.__gallery (script crash, 404 asset, wrong --page, blank page) is a failure.
+    if (!(await page.evaluate(() => '__gallery' in window))) {
+      const text = await page.evaluate(() => document.body?.innerText ?? '');
+      if (resp?.status() === 200 && sink.errors.length === 0 && PLACEHOLDER_MARKER.test(text)) { await page.close(); throw new GalleryMissing(); }
+    }
+  }
+  try { await waitForReady(page, '__gallery', 20000); } catch (e) { throw new Error(`${e.message}${resp && resp.status() !== 200 ? `; HTTP ${resp.status()}` : ''}${sink.errors.length ? `; page errors: ${sink.errors.join(' | ')}` : ''}`); }
   await page.waitForNetworkIdle?.({ idleTime: 150, timeout: 5000 }).catch(() => {});
   const items = await page.evaluate((g) => [...document.querySelectorAll('canvas[data-asset]')]
     .filter((el) => !g || el.dataset.group === g)
@@ -185,6 +198,7 @@ function analyse(item, declaredMap, palette) {
 let base, browser;
 const report = { url: null, page: values.page, t: Number(values.t), palette: 0, groups: [], assets: [], pageErrors: [], summary: {} };
 let hardFail = false;
+let placeholder = false; // the known placeholder gallery: exit 3 after cleanup, no report
 let outReady = false; // report.json is only written into a directory that prepareOutDir accepted
 try {
   prepareOutDir(values.out); // first: a refused --out must stop everything before any file is written
@@ -195,8 +209,9 @@ try {
 
   // 1. manifest from the un-filtered page
   const first = await openGroup(browser, base.url, null);
-  const manifest = await first.page.evaluate(() => JSON.parse(JSON.stringify({ groups: window.__gallery.groups, assets: window.__gallery.assets, palette: window.__gallery.palette })));
+  const manifest = await first.page.evaluate(() => JSON.parse(JSON.stringify({ groups: window.__gallery.groups, assets: window.__gallery.assets, palette: window.__gallery.palette, errors: window.__gallery.errors ?? [] })));
   validateManifest(manifest);
+  for (const e of manifest.errors) report.pageErrors.push(`__gallery.errors: ${e}`);
   report.pageErrors.push(...first.sink.errors);
   await first.page.close();
   const palette = manifest.palette.map(hexToRgb);
@@ -248,12 +263,19 @@ try {
     report.groups.push({ group, assets: results.length, errors: results.filter((r) => r.flags.some((f) => f.level === 'error')).length, warnings: results.filter((r) => r.flags.some((f) => f.level === 'warn') && !r.flags.some((f) => f.level === 'error')).length });
   }
 } catch (e) {
-  console.error(c.red(`art-check: ${e.message}`));
-  report.fatal = e.message;
-  hardFail = true;
+  if (e instanceof GalleryMissing) placeholder = true;
+  else {
+    console.error(c.red(`art-check: ${e.message}`));
+    report.fatal = e.message;
+    hardFail = true;
+  }
 } finally {
   await browser?.close();
   await base?.close();
+}
+if (placeholder) {
+  console.log(c.yellow(`art:check: gallery not implemented: ${values.page} is still the "gallery: nothing yet" placeholder (no window.__gallery); nothing to check (exit 3)`));
+  process.exit(3);
 }
 
 // ---- report ----------------------------------------------------------------------------------------------------
