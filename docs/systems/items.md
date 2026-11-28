@@ -135,8 +135,10 @@ Table ids (agreed with sim-world and sim-combat):
   (`kind`: kind, larger footprint first, name, rarity; `size`; `name`; `value` highest first), merging same-base
   stacks up to their cap and rotating where that packs; falls back to largest-first, `no_space` (unchanged) when
   neither fits; access-checked; a no-op on `slots` grids.
-* **foundThisRun**: set on items taken out of the loot pile into the hero's places during a run. Policy for merged
-  stacks: a stack that receives found units becomes found as a whole (the summary may over-count, never under-count).
+* **foundThisRun** (provenance): set by sim/run on loot it creates (and on peddler purchases), never by inventory
+  moves, so an item carried into the dungeon, dropped on a loot pile and taken back is not "found". Stacks only
+  merge with stacks of the same provenance (`sameStackable` / `canStack`), so found and carried-in units never share
+  a stack during a run; the flag is cleared in the village, after which they merge again (play-astra #626.4).
 * `autoPlace` / `stow` of an item that already sits in one of the target grids re-place it (no duplicate, no
   0-unit placement left behind).
 * **Death**: `loseCarried(hero)` removes every equipped item except the pouch, the prepared scrolls and the pockets;
