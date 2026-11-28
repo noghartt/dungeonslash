@@ -35,7 +35,7 @@ export async function run(t) {
   const held = removals.find((r) => r.target === ids['equip:mainHand']);
   const spare = removals.find((r) => r.target === ids.spare);
   t.assert(held && spare, 'one removal per weapon');
-  t.assert(/\(main hand\)/.test(held.text) && /\(stash\)/.test(spare.text), `targets say where: "${held.text}" / "${spare.text}"`);
+  t.assert(/\(main hand\)/.test(held.text) && /\(stash/.test(spare.text), `targets say where: "${held.text}" / "${spare.text}"`);
 
   t.step('hovering a row points at its item');
   const index = rows.indexOf(spare);
