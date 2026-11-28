@@ -319,7 +319,7 @@ describe('belt-hung lantern (GDD §5.1)', () => {
     expect(beltLantern(eq)).toBe(lantern);
     expect(light()).toBe(25);
     expect(equipmentBonuses(eq).find((p) => p.source.id === 'lantern')?.bonus.modifiers).toContainEqual({ target: 'searchPower', kind: 'flat', value: 10 });
-    expect(equipmentSynergies(eq).tagCounts.iron).toBe(1);
+    expect(equipmentSynergies(eq).tagCounts.iron).toBe(0);
     eq.belt.contents?.items.push({ x: 2, y: 0, item: createItem('lantern', c) });
     expect(light()).toBe(25);
     eq.offHand = createItem('lantern', c);
@@ -327,6 +327,34 @@ describe('belt-hung lantern (GDD §5.1)', () => {
     expect(light()).toBe(25);
     eq.offHand = createItem('torch', c);
     expect(light()).toBe(15 + 25);
+  });
+
+  it('gives only light and search power: no other affixes, rules, keystones, tags (rev-sim #159)', () => {
+    const c = ctx();
+    const eq = emptyEquipment();
+    eq.belt = createItem('leather_belt', c);
+    const scribe: ItemInstance = {
+      ...createItem('lantern', c),
+      rarity: 'rare',
+      affixes: [
+        { affixId: 'of_the_scribe', tier: 1, values: [1] },
+        { affixId: 'lantern_lit', tier: 1, values: [4] },
+        { affixId: 'of_the_owl', tier: 1, values: [1] },
+      ],
+    };
+    eq.belt.contents?.items.push({ x: 0, y: 0, item: scribe });
+    const mods = equipmentBonuses(eq).flatMap((p) => p.bonus.modifiers ?? []);
+    expect(mods.map((m) => m.target).sort()).toEqual(['lightBonus', 'lightBonus', 'searchPower']);
+    const relic = generateItem('lantern', c, { ilvl: 2, rarity: 'relic' });
+    eq.belt.contents?.items.splice(0, 1, { x: 0, y: 0, item: relic });
+    const parts = equipmentBonuses(eq);
+    expect(parts.some((p) => p.source.id.startsWith('keystone:') || p.bonus.rules?.length || p.bonus.triggers?.length)).toBe(false);
+    expect(parts.flatMap((p) => p.bonus.modifiers ?? []).every((m) => m.target === 'lightBonus' || m.target === 'searchPower')).toBe(true);
+    // iron ×3 threshold is not reached through a belt lantern
+    eq.mainHand = createItem('longsword', c);
+    eq.head = createItem('iron_sallet', c);
+    expect(equipmentSynergies(eq).tagCounts.iron).toBe(2);
+    expect(equipmentSynergies(eq).active.some((a) => a.source.id === 'iron_3')).toBe(false);
   });
 });
 

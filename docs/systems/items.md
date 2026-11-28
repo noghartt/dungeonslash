@@ -106,9 +106,10 @@ Table ids (agreed with sim-world and sim-combat):
   (`requirements`); the pouch slot is `slot_blocked` once a pouch is in it. Equipping swaps the occupant back to
   where the new item came from (else it is stowed, else the stash in the village / the loot pile in a run); a
   two-hander pushes the off-hand item into the bags (or fails with `two_handed`).
-* **Belt-hung lantern** (GDD §5.1): a `lantern` in a belt quick slot counts as worn — its whole bonus (light,
-  search power, affixes / relic) is in `equipmentBonuses` and its tags in `equipmentSynergies` (`beltLantern`): the
-  first one in the belt, and only while no lantern is held in the off hand. In pockets / backpack it gives nothing.
+* **Belt-hung lantern** (GDD §5.1): a `lantern` in a belt quick slot still gives its light and search: only its
+  `lightBonus` / `searchPower` modifiers (implicit, affixes, relic) go into `equipmentBonuses`
+  (`beltLanternBonuses`); no other stats, rules, keystones, tags or set pieces. Only the first one in the belt
+  counts, and only while no lantern is held in the off hand. In pockets / backpack it gives nothing.
   It is not a combat action (no `consumable` block); torches must be held. This is how the gravedigger carries the
   kit lantern next to the two-handed shovel (`stow` puts a lantern on the belt first when there is a free slot).
 * **The secure pouch** (contract-2): one per save, equipped by `createHero` and never moved, unequipped, stowed,
