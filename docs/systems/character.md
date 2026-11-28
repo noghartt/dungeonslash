@@ -279,6 +279,14 @@ The 8 GDD keystones use their `KeystoneId` (`node.keystone` set); the 4 extras (
 | w_nw | Luck (+2 Luck) · Vitality (+2 Vitality) |
 | nw_n | Willpower (+2 Willpower) · Strength (+2 Strength) |
 
+### Prepared scroll slots vs `scrollSlots` during an expedition
+
+A shrink during a run (concussion or sepsis lowering INT, a buff expiring) is allowed transiently: a prepared
+scroll is never forced out in a fight. Slots with index ≥ `scrollSlots` are **sealed** (sim-combat never casts
+from them; the UI shows them sealed). sim-world (`settleHero`) grows the slots at once and shrinks them whenever
+the scroll has somewhere to go (bags, else the room's loot pile). Invariant: in a run `scrolls.length ≥
+scrollSlots`, in the village `scrolls.length === scrollSlots`. Tree actions reconcile both ways themselves.
+
 ## 7. Body (GDD §4.1, ADR 0006; src/sim/body/body.ts)
 
 **Part HP**: `partMaxHp(maxHp, p) = round(maxHp × share / 100)` (head 12, arms/legs 13 each), torso takes the
