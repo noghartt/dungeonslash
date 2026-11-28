@@ -199,6 +199,27 @@ describe('village', () => {
     expect(checkInvariants(state)).toEqual([]);
   });
 
+  it('rune services name the weapon and where it is (play-astra #740)', () => {
+    state.village.gold = 5000;
+    const a = createItem('longsword', ctxOf(state), {});
+    a.sockets = ['rune_storm'];
+    autoPlace(state.village.stash, a);
+    const b = createItem('longsword', ctxOf(state), {});
+    b.sockets = ['rune_storm'];
+    autoPlace(state.village.stash, b);
+    const removals = listServices(state, 'smithy').filter((o) => o.service === 'unsocket_rune');
+    const labels = removals.map((o) => o.label);
+    expect(labels.filter((l) => l.includes('(stash ')).length).toBe(2);
+    expect(new Set(labels).size).toBe(labels.length); // two identical swords, two different labels
+    // the hero's own sword, if socketed, says main hand
+    const own = state.hero!.inventory.equipment.mainHand;
+    if (own?.sockets?.length) {
+      own.sockets[0] = 'rune_storm';
+      expect(listServices(state, 'smithy').some((o) => o.service === 'unsocket_rune' && o.label.includes('(main hand)'))).toBe(true);
+    }
+    for (const o of removals) expect(o.label).toMatch(/^Remove .+ from .+ \(.+\)$/);
+  });
+
   it('upgrades the pouch once to 3×3', () => {
     state.village.gold = 1000;
     expect(upgradePouch(state).ok).toBe(true);
