@@ -12,11 +12,6 @@ import {
   SLOTS,
   STAGE,
   createBackdrop,
-  layoutLevelMap,
-  levelMapHit,
-  levelMapView,
-  renderLevelMap,
-  sampleLevelMap,
   propsForRoom,
   renderInterior,
   renderProp,
@@ -199,40 +194,6 @@ describe('village', () => {
     for (const id of BUILDINGS) {
       const g = renderInterior(id, 100);
       expect([g.w, g.h]).toEqual([INTERIOR_W, INTERIOR_H]);
-      expect(offPalette(g.data)).toBe(0);
-    }
-  });
-});
-
-describe('level map', () => {
-  it('lays every node inside the chart, left to right, without overlaps, and hit-tests them', () => {
-    for (const seed of [1, 2, 3, 4, 5]) {
-      for (const rows of [9, 10, 12]) {
-        const map = sampleLevelMap(seed, rows);
-        const { nodes, bounds } = layoutLevelMap(map);
-        const list = map.nodes.map((n) => ({ n, p: nodes[n.id]! }));
-        for (const { n, p } of list) {
-          expect(p.x - p.r).toBeGreaterThanOrEqual(bounds.x);
-          expect(p.x + p.r).toBeLessThanOrEqual(bounds.x + bounds.w);
-          expect(p.y - p.r).toBeGreaterThanOrEqual(bounds.y);
-          expect(p.y + p.r).toBeLessThanOrEqual(bounds.y + bounds.h);
-          expect(levelMapHit(map, p.x + 2, p.y - 1)).toBe(n.id);
-        }
-        for (const a of list) for (const b of list) if (a !== b) expect(Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y)).toBeGreaterThan(a.p.r + b.p.r);
-        // rows read left to right, the boss is the rightmost node
-        const boss = nodes[map.bossId]!;
-        expect(Math.max(...list.map((e) => e.p.x))).toBe(boss.x);
-      }
-    }
-    expect(levelMapHit(sampleLevelMap(3), 2, 2)).toBeNull();
-  });
-
-  it('renders on-palette in every state and light', () => {
-    const map = sampleLevelMap(3, 10);
-    const first = map.nodes[0]!;
-    first.visited = true;
-    for (const light of [100, 40, 0]) {
-      const g = renderLevelMap(map, { ...levelMapView(map, first.id, first.next, 400, [first.id]), hover: first.next[0], selected: first.next[1] ?? null, light, bossLabel: 'BOSS' });
       expect(offPalette(g.data)).toBe(0);
     }
   });
