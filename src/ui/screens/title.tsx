@@ -5,6 +5,7 @@ import type { ScreenProps } from '../../app/router';
 import { ORIGINS } from '../../data/ids';
 import type { OriginId } from '../../data/ids';
 import { Button, Modal, Tooltip } from '../base';
+import { TITLE_LOGO_AREA } from '../../render/env';
 
 /** Shown until src/data/origins exists (GDD §3.2). */
 const ORIGIN_BLURB: Record<OriginId, { name: string; bias: string; kit: string }> = {
@@ -17,6 +18,8 @@ const ORIGIN_BLURB: Record<OriginId, { name: string; bias: string; kit: string }
 /** Title: new game (name + origin), continue, settings (GDD §11). */
 export function TitleScreen(_props: ScreenProps) {
   const [creating, setCreating] = useState(false);
+  // a new hunt replaces the saved one for good: with a save, ask first
+  const [confirming, setConfirming] = useState(false);
   const [name, setName] = useState('');
   const [origin, setOrigin] = useState<OriginId>('templar');
   const existing = hero.value;
@@ -28,27 +31,68 @@ export function TitleScreen(_props: ScreenProps) {
 
   return (
     <div class="ds-screen ds-title-screen">
-      <h1 class="ds-display" data-testid="title-logo">
-        DungeonSlash
-      </h1>
-      <p class="ds-title-screen__sub">Beneath Gravenhold, the dead keep what they take</p>
-      <div class="ds-col ds-title-screen__menu">
-        <Button testid="title-new-game" variant="primary" size="large" block onClick={() => setCreating(true)}>
-          New Hunt
-        </Button>
-        <Button testid="title-continue" size="large" block disabled={!existing} onClick={() => game.continueGame()}>
-          Continue
-        </Button>
-        <Button testid="title-settings" size="large" block onClick={() => navigate('settings')}>
-          Settings
-        </Button>
+      {/* the logo and the menu sit in the corner the title art keeps quiet (art-env's TITLE_LOGO_AREA) */}
+      <div class="ds-title-screen__column" style={{ left: `${TITLE_LOGO_AREA.x}px`, top: `${TITLE_LOGO_AREA.y}px`, width: `${TITLE_LOGO_AREA.w}px` }}>
+        <h1 class="ds-logo" data-testid="title-logo">
+          DungeonSlash
+        </h1>
+        <p class="ds-title-screen__sub">Beneath Gravenhold, the dead keep what they take</p>
+        <div class="ds-col ds-title-screen__menu">
+          {/* with a save, Continue is the main action and comes first; without one, starting a hunt is */}
+          {existing && (
+            <Button testid="title-continue" variant="primary" size="large" block onClick={() => game.continueGame()}>
+              Continue
+            </Button>
+          )}
+          <Button testid="title-new-game" variant={existing ? 'default' : 'primary'} size="large" block onClick={() => (existing ? setConfirming(true) : setCreating(true))}>
+            New Hunt
+          </Button>
+          {!existing && (
+            <Button testid="title-continue" size="large" block disabled>
+              Continue
+            </Button>
+          )}
+          <Button testid="title-settings" size="large" block onClick={() => navigate('settings')}>
+            Settings
+          </Button>
+        </div>
+        {existing && (
+          <p class="ds-title-screen__save" data-testid="title-save-info">
+            {existing.name}, level {existing.level} {ORIGIN_BLURB[existing.origin]?.name ?? existing.origin}
+          </p>
+        )}
       </div>
-      {existing && (
-        <p class="ds-dim" data-testid="title-save-info">
-          {existing.name}, level {existing.level} {ORIGIN_BLURB[existing.origin]?.name ?? existing.origin}
-        </p>
-      )}
       <p class="ds-title-screen__foot">v0.0.1 · every pixel and every note is generated in code</p>
+
+      <Modal
+        open={confirming && !!existing}
+        title="Abandon this hunt?"
+        testid="newgame-confirm"
+        width={250}
+        variant="blood"
+        onClose={() => setConfirming(false)}
+        footer={
+          <>
+            <Button testid="newgame-confirm-keep" onClick={() => setConfirming(false)} sound="close">
+              Keep {existing?.name ?? 'the hunter'}
+            </Button>
+            <Button
+              testid="newgame-confirm-abandon"
+              variant="danger"
+              onClick={() => {
+                setConfirming(false);
+                setCreating(true);
+              }}
+            >
+              Start anew
+            </Button>
+          </>
+        }
+      >
+        <p class="ds-prose" data-testid="newgame-confirm-text">
+          {existing?.name ?? 'Your hunter'}, level {existing?.level ?? 1}, the Vault and everything in it will be gone for good. There is one grave per save.
+        </p>
+      </Modal>
 
       <Modal
         open={creating}

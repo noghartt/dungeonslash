@@ -417,12 +417,13 @@
 .room-phase {
   display: none;
 }
+/* top centre, between the hero (x 140) and the room's prop (art-env's PROP_ANCHOR x 460): neither is covered */
 .room-prompt {
   position: absolute;
-  right: 6px;
+  left: 178px;
   top: 28px;
-  width: 252px;
-  max-height: 268px;
+  width: 248px;
+  max-height: 214px;
   background: rgb(19 17 26 / 94%);
 }
 /* the text scrolls if it must; the choices are always fully visible */
@@ -759,17 +760,11 @@
   display: flex;
   gap: 10px;
   width: 560px;
-  height: 136px;
   animation: death-in 1.2s 2.6s both;
-}
-.death-body .run-haul {
-  max-height: 84px;
-  overflow: hidden;
 }
 .death-col {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -860,6 +855,12 @@
   margin-top: 6px;
 }
 
-[data-testid='map-return-bell'] {
-  margin-top: 5px;
+.map-bell {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+}
+.run-confirm {
+  margin: 0;
+  max-width: 240px;
 }

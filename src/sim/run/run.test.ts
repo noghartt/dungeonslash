@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isNotImplemented } from '../../core/errors';
 import { countItems, carriedItems, findItem, heroGrids } from '../inventory';
 import { createItem } from '../items';
+import { addStress, addWound, healWound } from '../body';
+import { statsOf } from './hero';
+import { buy, buyPrice, getShopState, sell, sellPrice } from '../village';
 import { stow } from '../inventory';
 import type { RoomType } from '../../data/ids';
 import type { CombatOutcome, Effect, GameState, RunEvent } from '../types';
@@ -153,25 +156,59 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     expect(jsonProblems(state)).toEqual([]);
   });
 
-  it('a fled fight returns to the previous node and restarts with a new seed', () => {
+  it('a fled fight is slipped past: the hero stays on the node, no spoils, no XP, +FLEE_STRESS (ruling R1)', () => {
     ok(enterDungeon(state, 'ossuary'));
     enter(state, 'combat');
     fightToEnd(state);
     ok(leaveRoom(state));
-    const from = state.run!.position;
     fight.outcome = 'fled';
-    const id = availableMoves(state.run!.map, from)[0]!;
+    const id = availableMoves(state.run!.map, state.run!.position)[0]!;
     getNode(state.run!.map, id).type = 'combat';
     ok(moveTo(state, id));
-    fightToEnd(state);
+    const xp = state.run!.counters.xpGained;
+    const stress = state.hero!.mind.stress;
+    const events = fightToEnd(state);
+    expect(events[0]).toEqual({ type: 'combatEnded', outcome: 'fled', fledNode: id });
+    expect(events).toContainEqual(expect.objectContaining({ type: 'stress', reason: 'fled' }));
+    expect(state.hero!.mind.stress).toBeGreaterThan(stress);
+    expect(state.run!.counters.xpGained).toBe(xp);
+    expect(state.run?.status).toBe('map');
+    expect(state.run?.position).toBe(id);
+    expect(getNode(state.run!.map, id)).toMatchObject({ visited: true, fled: true });
+    expect(state.run?.room).toBeNull();
+    // the next choices are that node's exits; it is never offered again
+    expect(availableMoves(state.run!.map, state.run!.position)).toEqual(getNode(state.run!.map, id).next);
+    expect(availableMoves(state.run!.map, state.run!.position)).not.toContain(id);
+    expectValid(state);
+  });
+
+  it('a detected trap is never free: no leaving, no moving on; turning back returns to the previous node (ruling R2)', () => {
+    // find a seed whose trap is detected (an undetected one springs on entry)
+    let from: string | null = null;
+    let id = '';
+    for (let seed = 1; seed <= 60; seed++) {
+      state = newGame({ seed, origin: 'gravedigger' });
+      ok(enterDungeon(state, 'ossuary'));
+      enter(state, 'merchant');
+      ok(leaveRoom(state));
+      from = state.run!.position;
+      id = availableMoves(state.run!.map, from)[0]!;
+      getNode(state.run!.map, id).type = 'trap';
+      ok(moveTo(state, id));
+      const d0 = state.run!.room!.detail;
+      if (d0.type === 'trap' && d0.detected) break;
+      if (d0.type === 'trap') expect(d0.sprung).toBe(true);
+    }
+    const d = state.run!.room!.detail;
+    if (d.type !== 'trap' || !d.detected) throw new Error('no detected trap in 60 seeds');
+    expect(state.run!.room!.prompt!.choices.map((c) => c.id)).toContain('back');
+    expect(leaveRoom(state)).toMatchObject({ ok: false });
+    const next = getNode(state.run!.map, id).next[0]!;
+    expect(moveTo(state, next)).toMatchObject({ ok: false });
+    ok(resolveRoom(state, 'back'));
     expect(state.run?.status).toBe('map');
     expect(state.run?.position).toBe(from);
     expect(getNode(state.run!.map, id).visited).toBe(false);
-    expect(state.run?.room).toBeNull();
-    fight.outcome = 'victory';
-    ok(moveTo(state, id));
-    expect(fight.created[2]?.seed).not.toBe(fight.created[1]?.seed);
-    expect(state.run!.counters.xpGained).toBeGreaterThanOrEqual(2 * fight.xp); // the fled fight's xp counts
     expectValid(state);
   });
 
@@ -362,6 +399,41 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     expect(checkInvariants(state)).toEqual([]);
   });
 
+  it('a concussion in a fight seals the hunter\'s only scroll slot; it unseals when INT recovers (fuzz seed 1)', () => {
+    state = newGame({ seed: 1, origin: 'hunter' });
+    ok(enterDungeon(state, 'ossuary'));
+    const hero = state.hero!;
+    expect(hero.inventory.scrolls.length).toBe(1);
+    const scroll = createItem('scroll_ember_volley', { rng: state.run!.rng, ids: state.ids }, {});
+    hero.inventory.scrolls[0] = scroll;
+    enter(state, 'combat');
+    const wound = addWound(hero.body, 'concussion', { rng: state.run!.rng, ids: state.ids }, { part: 'head' })!;
+    fightToEnd(state);
+    expect(statsOf(state).stats.scrollSlots).toBe(0);
+    expect(hero.inventory.scrolls).toEqual([scroll]); // kept, sealed
+    expect(checkInvariants(state)).toEqual([]);
+    // an empty slot beyond the stat is trimmed, a filled one never displaced
+    hero.inventory.scrolls.push(null);
+    ok(leaveRoom(state));
+    expect(hero.inventory.scrolls).toEqual([scroll]);
+    healWound(hero.body, wound.id);
+    enter(state, 'merchant');
+    expect(statsOf(state).stats.scrollSlots).toBe(1);
+    expect(hero.inventory.scrolls).toEqual([scroll]); // unsealed
+  });
+
+  it('never moves a sealed scroll: holes before it stay, trailing empty slots go', async () => {
+    const { syncSealedScrolls } = await import('./hero');
+    const c = createItem('scroll_pyre', { rng: { a: 1, b: 2, c: 3, d: 4 }, ids: state.ids }, {});
+    const slots: (typeof c | null)[] = [null, null, c, null, null];
+    syncSealedScrolls(slots, 1);
+    expect(slots).toEqual([null, null, c]);
+    syncSealedScrolls(slots, 4);
+    expect(slots).toEqual([null, null, c, null]);
+    syncSealedScrolls(slots, 0);
+    expect(slots).toEqual([null, null, c]);
+  });
+
   it('a refused action settles nothing; a scroll losing its slot is never lost', () => {
     ok(enterDungeon(state, 'ossuary'));
     const hero = state.hero!;
@@ -370,20 +442,14 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     expect(hero.essence).toBe(999);
     enter(state, 'merchant');
     expect(hero.essence).toBeLessThan(999);
-    // a scroll prepared beyond the slot count while every bag is full: it lands on the room's loot pile
+    // a scroll prepared beyond the slot count is never displaced: empty excess slots go, the scroll stays (sealed)
     const scroll = createItem('scroll_pyre', { rng: state.run!.rng, ids: state.ids }, {});
-    hero.inventory.scrolls.push(...Array.from({ length: 3 }, () => null), scroll);
-    for (let i = 0; i < 200; i++) if (!stow(hero, createItem('onyx', { rng: state.run!.rng, ids: state.ids }, {})).ok) break;
+    const slots = hero.inventory.scrolls.length;
+    hero.inventory.scrolls.push(null, null, null, scroll);
     ok(resolveRoom(state, 'leave'));
-    expect(findItem(state, scroll.id)).not.toBeNull();
-    expect(scroll.foundThisRun).toBeUndefined();
+    expect(hero.inventory.scrolls.indexOf(scroll)).toBe(slots + 3);
+    expect(hero.inventory.scrolls.length).toBe(slots + 4);
     expect(checkInvariants(state)).toEqual([]);
-    // entering a fight room settles before the fight: the overflow goes to that room's pile
-    ok(leaveRoom(state));
-    const scroll2 = createItem('scroll_pyre', { rng: state.run!.rng, ids: state.ids }, {});
-    hero.inventory.scrolls.push(scroll2);
-    enter(state, 'combat');
-    expect(state.run!.room!.loot?.items.some((p) => p.item.id === scroll2.id)).toBe(true);
   });
 
   it('oils need a weapon to coat and are not spent otherwise', () => {
@@ -412,6 +478,24 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     expect(state.lastRun!.items.map((i) => i.baseId)).toEqual(['apothecary_box']);
   });
 
+  it('selling one\'s own kit to the peddler and buying it back does not make it found (rev-sim #642)', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    const ctx = { rng: state.run!.rng, ids: state.ids };
+    ok(stow(state.hero!, createItem('ruby', ctx, {})));
+    const ruby = carriedItems(state.hero!).find((i) => i.baseId === 'ruby')!;
+    expect(ruby.foundThisRun).toBeUndefined();
+    ok(stow(state.hero!, createItem('gold_coins', ctx, { count: 200 })));
+    enter(state, 'merchant');
+    ok(sell(state, 'peddler', ruby.id));
+    const lot = getShopState(state, 'peddler')!.buyback.at(-1)!;
+    ok(buy(state, 'peddler', lot.item.id, 1));
+    expect(carriedItems(state.hero!).find((i) => i.baseId === 'ruby')?.foundThisRun).toBeUndefined();
+    state.run!.status = 'aftermath';
+    state.run!.room = null;
+    ok(extract(state, 'boss'));
+    expect(state.lastRun!.items.some((i) => i.baseId === 'ruby')).toBe(false);
+  });
+
   it('a trauma cure without a name removes a held trauma of that polarity', () => {
     ok(enterDungeon(state, 'ossuary'));
     state.hero!.mind.traumas.push('nyctophobia', 'lucky');
@@ -436,6 +520,78 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     const bandage = carriedItems(state.hero!).find((i) => i.baseId === 'splint')!;
     if (!state.hero!.body.wounds.some((w) => w.type === 'fracture')) expect(useItem(state, bandage.id)).toMatchObject({ ok: false, reason: 'unavailable' });
     expectValid(state);
+  });
+});
+
+describe.skipIf(!ready)('death debt (contract-4)', () => {
+  let state: GameState;
+  beforeEach(() => {
+    fight.outcome = 'defeat';
+    fight.created = [];
+    state = newGame({ seed: 21, origin: 'templar' });
+  });
+
+  it('bills half of what the Surgeon and the Chapel would charge for the mending, never less than 25', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    const hero = state.hero!;
+    const ctx = { rng: state.run!.rng, ids: state.ids };
+    addWound(hero.body, 'mangled', ctx, { part: 'armL' });
+    addWound(hero.body, 'fracture', ctx, { part: 'legR' });
+    addStress(hero.mind, 150, { stressResist: 0, virtueChance: 0, reason: 'event' }, ctx.rng);
+    const stress = hero.mind.stress;
+    state.village.gold = 1000;
+    enter(state, 'combat');
+    fightToEnd(state);
+    const treatments = 140 + 60 + (40 + (stress - 50)); // mangled + fracture (WOUND_DEFS) + Chapel for the relieved stress
+    expect(state.lastRun?.deathFee).toBe(Math.round(treatments / 2));
+    expect(state.lastRun?.feePaid).toBe(Math.round(treatments / 2));
+    expect(state.village.gold).toBe(1000 - Math.round(treatments / 2));
+    // dying to be mended never beats paying for it: half the price, plus the lost kit and a trauma
+    expect(state.lastRun!.deathFee! * 2).toBeGreaterThanOrEqual(treatments - 1);
+    expect(state.hero!.mind.traumas.length).toBe(1);
+    // the Death's Door recovery is a passing condition, not a wound (contract-7)
+    expect(state.lastRun!.wounds).not.toContain('deathsDoorRecovery');
+    expect(state.lastRun!.conditions ?? []).toEqual(state.hero!.body.wounds.filter((w) => w.type === 'deathsDoorRecovery').map((w) => w.type));
+    expect(checkInvariants(state)).toEqual([]);
+  });
+
+  it('a broke hero owes it; coins brought home and sales pay the debt first; village prices rise while in debt', () => {
+    state.village.gold = 10;
+    const price = buyPrice(state, 'market', getShopState(state, 'market')!.offers[0]!.item);
+    ok(enterDungeon(state, 'ossuary'));
+    enter(state, 'combat');
+    const deathEvents = fightToEnd(state);
+    expect(state.lastRun).toMatchObject({ deathFee: 25, feePaid: 10, debtAdded: 15, debt: 15 });
+    // each gold event carries the debt AFTER it
+    expect(deathEvents.filter((e) => e.type === 'gold' && (e.reason === 'deathFee' || e.reason === 'debtAdded'))).toEqual([
+      { type: 'gold', delta: -10, reason: 'deathFee', debt: 0 },
+      { type: 'gold', delta: 15, reason: 'debtAdded', debt: 15 },
+    ]);
+    expect(state.village).toMatchObject({ gold: 0, debt: 15 });
+    ok(returnToVillage(state));
+    expect(buyPrice(state, 'market', getShopState(state, 'market')!.offers[0]!.item)).toBeGreaterThan(price);
+    // sell something: proceeds go to the debt first
+    const pouchless = carriedItems(state.hero!).find((i) => i.baseId !== 'reliquary_pouch' && sellPrice(state, 'market', i) > 0);
+    if (pouchless) {
+      const r = sell(state, 'market', pouchless.id);
+      if (!r.ok) throw new Error('sale refused');
+      expect(state.village.gold).toBe(Math.max(0, r.value.gained - 15));
+      expect(state.village.debt).toBe(Math.max(0, 15 - r.value.gained));
+    }
+    // an extraction with coins repays the rest before banking
+    fight.outcome = 'victory';
+    const debt = state.village.debt!;
+    ok(enterDungeon(state, 'ossuary'));
+    ok(stow(state.hero!, createItem('gold_coins', { rng: state.run!.rng, ids: state.ids }, { count: 40 })));
+    state.run!.status = 'aftermath';
+    const events = ok(extract(state, 'boss'));
+    expect(state.village.debt).toBe(0);
+    expect(state.lastRun?.gold).toBe(40 - debt);
+    if (debt > 0) {
+      expect(state.lastRun?.debtRepaid).toBe(debt);
+      expect(events.findIndex((e) => e.type === 'gold' && e.reason === 'debtRepaid')).toBeLessThan(events.findIndex((e) => e.type === 'gold' && e.reason === 'deposited'));
+    }
+    expect(checkInvariants(state)).toEqual([]);
   });
 });
 

@@ -5,20 +5,22 @@
 import { navigate } from '../../app/game';
 import { getAfflictionDef, isNegativeTrauma } from '../../data/body';
 import { DEBT_PRICE_PCT, MAX_LEVEL, STRESS_MAX, STRESS_RESOLVE_THRESHOLD } from '../../data/ids';
+import type { GoreLevel } from '../../data/ids';
 import { getOrigin } from '../../data/origins';
 import { uiIcon } from '../../render/icons';
+import { heroLook, heroPortraitCanvas } from '../../render/sprites';
 import { totalHp } from '../../sim/body';
 import { computeStats, xpToNext } from '../../sim/stats';
 import type { Hero, VillageState } from '../../sim/types';
 import { Bar, Icon, Panel } from '../base';
-import { Portrait } from '../character/portrait';
 
 export interface HeroSummaryProps {
   hero: Hero;
   village: VillageState;
+  gore?: GoreLevel;
 }
 
-export function HeroSummary({ hero, village }: HeroSummaryProps) {
+export function HeroSummary({ hero, village, gore = 'full' }: HeroSummaryProps) {
   const origin = getOrigin(hero.origin);
   const computed = computeStats(hero);
   const maxHp = Math.max(1, computed.stats.maxHp);
@@ -30,6 +32,10 @@ export function HeroSummary({ hero, village }: HeroSummaryProps) {
   const totalTraumas = hero.mind.traumas.length;
   const affliction = hero.mind.affliction ? getAfflictionDef(hero.mind.affliction) : null;
   const debt = village.debt ?? 0;
+  const bloodied = Math.max(0, Math.min(1, 1 - hp / maxHp));
+  const look = heroLook(hero, { bloodied });
+  look.condition.gore = gore;
+  const portrait = heroPortraitCanvas(look, { size: 48, frame: true });
 
   return (
     <Panel variant="dark" class="ds-village-hero" testid="village-hero-panel">
@@ -41,7 +47,7 @@ export function HeroSummary({ hero, village }: HeroSummaryProps) {
           title="Open Character Sheet (C)"
           onClick={() => navigate('character')}
         >
-          <Portrait origin={hero.origin} />
+          <Icon source={portrait} class="ds-portrait" />
         </button>
         <div class="ds-village-hero__info">
           <div class="ds-row ds-between ds-village-hero__head">
@@ -58,7 +64,11 @@ export function HeroSummary({ hero, village }: HeroSummaryProps) {
               Lv {hero.level} {origin.name}
             </span>
             {affliction && (
-              <span class="ds-village-hero__afflict" data-testid="village-hero-affliction">
+              <span
+                class="ds-village-hero__afflict"
+                data-testid="village-hero-affliction"
+                title={`${affliction.name}: ${affliction.description} The Chapel of Ash can lift it.`}
+              >
                 {affliction.name}
               </span>
             )}

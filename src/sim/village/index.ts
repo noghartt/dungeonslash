@@ -47,7 +47,7 @@ export function createVillage(ctx: GenContext): VillageState {
  */
 export function depositCoins(state: GameState): number {
   if (state.run) return 0;
-  return bankCarriedCoins(state);
+  return bankCarriedCoins(state).coins;
 }
 
 

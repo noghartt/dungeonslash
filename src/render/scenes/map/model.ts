@@ -4,12 +4,11 @@
  * the sim (`availableMoves`), passed in: no rule is decided here.
  *
  * The chart reads LEFT TO RIGHT (coordinator ruling #454): row 0 (the entrance) at the left, the boss at the right
- * edge, the whole level visible at once inside `rect` (stage pixels). Same rect and view shape as art-env's
- * `layoutLevelMap` / `drawLevelMap` (agreed on the board, #461), which replace the drawing when they land.
+ * edge, the whole level visible at once inside `rect` (stage pixels).
  */
 import type { LevelMap, MapNode, RoomId } from '../../../sim/types';
 
-export type NodeState = 'current' | 'reachable' | 'visited' | 'known' | 'unknown';
+export type NodeState = 'current' | 'reachable' | 'visited' | 'fled' | 'known' | 'unknown';
 export type EdgeState = 'walked' | 'open' | 'known' | 'fog';
 
 export interface MapRect {
@@ -72,13 +71,15 @@ export const CHART = {
 export function nodeState(node: MapNode, position: RoomId | null, moves: readonly RoomId[]): NodeState {
   if (node.id === position) return 'current';
   if (moves.includes(node.id)) return 'reachable';
+  // contract-6 (R1): a fight fled from is passed, not won — the node is marked `fled`
+  if ((node as MapNode & { fled?: boolean }).fled) return 'fled';
   if (node.visited) return 'visited';
   return node.revealed ? 'known' : 'unknown';
 }
 
 function edgeState(a: ChartNode, b: ChartNode): EdgeState {
-  const walkedA = a.state === 'visited' || a.state === 'current';
-  const walkedB = b.state === 'visited' || b.state === 'current';
+  const walkedA = a.state === 'visited' || a.state === 'fled' || a.state === 'current';
+  const walkedB = b.state === 'visited' || b.state === 'fled' || b.state === 'current';
   if (walkedA && walkedB) return 'walked';
   if (a.state === 'current' && b.state === 'reachable') return 'open';
   if (a.fogged || b.fogged) return 'fog';
@@ -128,7 +129,7 @@ export function layoutChart(map: LevelMap, position: RoomId | null, moves: reado
       if (b) edges.push({ from: a, to: b, state: edgeState(a, b) });
     }
   }
-  const trail = nodes.filter((n) => n.state === 'visited' || n.state === 'current').sort((a, b) => a.node.row - b.node.row).map((n) => n.id);
+  const trail = nodes.filter((n) => n.state === 'visited' || n.state === 'fled' || n.state === 'current').sort((a, b) => a.node.row - b.node.row).map((n) => n.id);
   return { rect, nodes, edges, byId, rowX, fogRows, trail };
 }
 

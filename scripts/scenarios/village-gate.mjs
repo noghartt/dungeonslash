@@ -43,11 +43,12 @@ export async function run(t) {
   await t.click('shop-back');
   await t.waitForScreen('village');
 
-  t.step('inject progressed state with severe warnings (mangled wound + affliction) & unlocked Cathedral');
+  t.step('inject progressed state with severe warnings (mangled wound + affliction + no backpack) & unlocked Cathedral');
   const s = await t.state();
   s.village.unlockedDungeons = ['ossuary', 'crimson_cathedral'];
   s.village.progress = { ossuary: 2 };
   s.hero.skillPoints = 1;
+  delete s.hero.inventory.equipment.backpack;
   s.hero.body.parts.armL = { hp: 0, condition: 'mangled' };
   s.hero.body.wounds = [{ id: 'w1', type: 'mangled', part: 'armL', roomsUntreated: 2, treated: false }];
   s.hero.mind = { stress: 140, affliction: 'hopeless', virtue: null, traumas: ['hemophobia'] };
@@ -61,11 +62,23 @@ export async function run(t) {
   const catUnlocked = await t.eval(() => document.querySelector('[data-testid="dungeon_select-state-crimson_cathedral"]')?.getAttribute('data-unlocked'));
   await t.assert(catUnlocked === 'true', 'crimson_cathedral should now be unlocked');
 
+  await t.assert(await t.exists('dungeon_select-warning-no_backpack'), 'real `no_backpack` warning shown');
+  const packFixLabel = await t.text('dungeon_select-fix-no_backpack');
+  await t.assert(/Market/i.test(packFixLabel), `no_backpack fix should point to Market (got "${packFixLabel}")`);
   await t.assert(await t.exists('dungeon_select-warning-wounded'), 'real `wounded` warning shown');
   await t.assert(await t.exists('dungeon_select-warning-afflicted'), 'real `afflicted` warning shown');
   const severeCount = await t.eval(() => document.querySelectorAll('[data-severe="true"]').length);
   await t.assert(severeCount >= 2, `expected severe warnings in loadout check (got ${severeCount})`);
   await t.screenshot('gate-severe-warnings');
+
+  await t.click('dungeon_select-fix-no_backpack');
+  await t.waitForScreen('shop');
+  const packShop = await t.eval(() => document.querySelector('[data-building]')?.getAttribute('data-building'));
+  await t.assert(packShop === 'market', `no_backpack fix should open market, got ${packShop}`);
+  await t.click('shop-back');
+  await t.waitForScreen('village');
+  await t.click('village-building-gate');
+  await t.waitForScreen('dungeon_select');
 
   t.step('entering with severe warnings requires confirmation, then creates real Ossuary run');
   await t.click('dungeon_select-enter-ossuary');

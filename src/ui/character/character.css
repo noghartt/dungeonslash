@@ -97,7 +97,7 @@
   align-items: flex-start;
 }
 .ds-portrait {
-  width: 40px;
+  width: 48px;
   height: 48px;
   image-rendering: pixelated;
   flex: none;
@@ -647,6 +647,9 @@
 }
 .ds-rule__problem--warning {
   color: var(--ds-ember);
+}
+.ds-rule__problem--info {
+  color: var(--ds-bone-dark);
 }
 .ds-cond {
   display: inline-flex;

@@ -6,9 +6,9 @@ import { getEnemy } from '../../../data/enemies';
 import { getSkill } from '../../../data/skills';
 import { createEnemyActor } from '../index';
 import { ACTOR_ANIMS, type ActorAnim, type ActorEvent } from '../types';
-import { OssuaryActor } from './actor';
+import { FRAMES, OssuaryActor } from './actor';
 import { actors } from './actors';
-import { animOf, frameState, renderFrame } from './kit/model';
+import { animOf, frameState, renderFrame, rootIn } from './kit/model';
 import { MODELS } from './models';
 import { ratsFor } from './rat-swarm';
 
@@ -67,6 +67,15 @@ function clipped(buf: PixelBuffer): number {
   for (let x = 0; x < buf.w; x++) if (buf.get(x, 0) >>> 24 || buf.get(x, buf.h - 1) >>> 24) n++;
   for (let y = 0; y < buf.h; y++) if (buf.get(0, y) >>> 24 || buf.get(buf.w - 1, y) >>> 24) n++;
   return n;
+}
+
+/** the same for an actor's trimmed frame: where its box sits on the full canvas tells whether the art reached an edge */
+function cutOff(a: OssuaryActor): boolean {
+  const f = a.frame();
+  const [rx, ry] = rootIn(a.model, a.facing);
+  const x0 = rx - f.anchor[0];
+  const y0 = ry - f.anchor[1];
+  return x0 <= 0 || y0 <= 0 || x0 + f.buf.w >= a.size.w || y0 + f.buf.h >= a.size.h;
 }
 
 const same = (a: PixelBuffer, b: PixelBuffer): boolean => a.w === b.w && a.h === b.h && a.data.every((c, i) => c === b.data[i]);
@@ -161,7 +170,16 @@ describe('ossuary actors: frames', () => {
       const a = createEnemyActor(id);
       const l = a.frame({ flip: true });
       const r = a.frame({ flip: false });
-      expect(l.anchor[0]).toBe(a.size.w - 1 - r.anchor[0]);
+      // frames are trimmed to the art: the anchor lies inside each, and the two are mirror images about it
+      for (const f of [l, r]) {
+        expect(f.anchor[0]).toBeGreaterThanOrEqual(0);
+        expect(f.anchor[0]).toBeLessThan(f.buf.w);
+        expect(f.anchor[1]).toBeLessThan(f.buf.h);
+        expect(f.buf.w).toBeLessThanOrEqual(a.size.w);
+        expect(f.buf.h).toBeLessThanOrEqual(a.size.h);
+      }
+      expect(l.buf.w).toBe(r.buf.w);
+      expect(l.anchor[0]).toBe(r.buf.w - 1 - r.anchor[0]);
       const hl = a.attach('head', { flip: true })!;
       const hr = a.attach('head', { flip: false })!;
       expect(hl[0]).toBe(-hr[0] || 0);
@@ -234,6 +252,46 @@ describe('ossuary actors: timing and events', () => {
     // facing left: the strike reaches further toward the hero (smaller x) and lower than the raised blade
     expect(tip![0]).toBeLessThan(windup[0] - 15);
     expect(tip![1]).toBeGreaterThan(windup[1] + 15);
+  });
+
+  it('keeps its frames: an idle loop is rendered once, corpses once, and actors of a kind share them', () => {
+    FRAMES.clear();
+    const a = createEnemyActor('ghoul') as OssuaryActor;
+    const first = new Set<PixelBuffer>();
+    for (let i = 0; i < 400; i++) {
+      a.update(1000 / 60);
+      first.add(a.frame().buf);
+    }
+    const size = FRAMES.size;
+    // 12 fps: never more than one render per animation frame
+    expect(first.size).toBeLessThanOrEqual(Math.ceil((400 / 60) * 12) + 1);
+    for (let i = 0; i < 1200; i++) {
+      a.update(1000 / 60);
+      a.frame();
+    }
+    // the loop has come round: nothing new was rendered after its first cycle
+    expect(FRAMES.size).toBeLessThanOrEqual(size + 12);
+    const settled = FRAMES.size;
+    const b = createEnemyActor('ghoul') as OssuaryActor;
+    for (let i = 0; i < 600; i++) {
+      b.update(1000 / 60);
+      b.frame();
+    }
+    expect(FRAMES.size).toBe(settled);
+    // a marked actor does not pollute the shared frames of the unmarked one
+    b.setParts({ armL: 'severed' });
+    expect(b.frame().buf).not.toBe(a.frame().buf);
+    const dead = createEnemyActor('ghoul') as OssuaryActor;
+    dead.play('death');
+    dead.update(10_000);
+    const corpse = dead.frame().buf;
+    for (let i = 0; i < 60; i++) {
+      dead.update(50);
+      expect(dead.frame().buf).toBe(corpse);
+    }
+    expect(FRAMES.byteLength).toBeLessThanOrEqual(32 * 1024 * 1024);
+    // a trimmed ghoul frame is a fraction of its 216x128 canvas
+    expect(a.frame().buf.data.byteLength).toBeLessThan(216 * 128 * 4 * 0.5);
   });
 
   it('renders the same frames however finely time is stepped', () => {
@@ -322,7 +380,7 @@ describe('ossuary actors: parts, gibs, state', () => {
           const f = at(id, anim, a.timing(anim).duration * 0.45);
           f.setParts({ [part]: 'severed' });
           expect(opaque(f.frame().buf), `${id} -${part} ${anim}`).toBeGreaterThan(40);
-          expect(clipped(f.frame().buf), `${id} -${part} ${anim} clipped`).toBe(0);
+          expect(cutOff(f), `${id} -${part} ${anim} clipped`).toBe(false);
         }
       }
     }
@@ -342,11 +400,12 @@ describe('ossuary actors: parts, gibs, state', () => {
 
   it('decapitates: the head gib leaves, nothing is drawn above the neck', () => {
     const a = createEnemyActor('skeleton_soldier') as OssuaryActor;
-    const top = (b: PixelBuffer) => b.bounds()!.y;
-    const before = top(a.frame().buf);
+    // how far above the feet the frame reaches (frames are trimmed to the art)
+    const reach = () => a.frame().anchor[1];
+    const before = reach();
     const head = a.detach('head')!;
     expect(head.from[1]).toBeLessThan(-55);
-    expect(top(a.frame().buf)).toBeGreaterThan(before + 8);
+    expect(reach()).toBeLessThan(before - 8);
   });
 
   it('hands the strike to the other arm when the weapon arm is gone', () => {

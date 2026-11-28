@@ -247,6 +247,8 @@ describe('queries', () => {
         if (baseOf(it).weapon && baseOf(it).weapon?.damage[1]) expect(view.lines[0]).toMatch(/damage/);
       }
     }
+    expect(describeItem(createItem('torch_bundle', c)).lines).toContain('Use in a fight from the belt; between rooms from any bag');
+    expect(describeItem(createItem('ration', c)).lines).toContain('Use between rooms from any bag');
     const idol = describeItem(createItem('cursed_idol', c));
     expect(idol.lines.join('\n')).toMatch(/stress per room/);
     expect(carriedBonuses([createItem('cursed_idol', c), createItem('ruby', c)])).toHaveLength(1);

@@ -197,9 +197,9 @@ export function carriedStressPerRoom(items: readonly ItemInstance[]): number {
   return total;
 }
 
-/** Same base, stackable, different instances and room in at least one of them. */
+/** Same base, stackable, different instances, same provenance (`foundThisRun`) and room in at least one of them. */
 export function canStack(a: ItemInstance, b: ItemInstance): boolean {
-  if (a.id === b.id || a.baseId !== b.baseId) return false;
+  if (a.id === b.id || a.baseId !== b.baseId || !!a.foundThisRun !== !!b.foundThisRun) return false;
   const max = baseOf(a).maxStack;
   return max > 1 && (a.stack < max || b.stack < max);
 }
@@ -289,7 +289,11 @@ export function describeItem(item: ItemInstance): ItemView {
   if (base.rune) lines.push(`Socket into a weapon: ${base.rune.element} hits, grants ${base.rune.skill.replace(/_/g, ' ')}`);
   if (item.coating) lines.push(`Coated with ${getItemBase(item.coating.oil).name} (${item.coating.fightsLeft} fights)`);
   if (base.spell) lines.push(base.spell.form === 'scroll' ? `Charges: ${item.charges ?? 0}` : 'Unlimited casts (cooldown, essence)');
-  if (base.consumable) lines.push(`Use: ${base.consumable.usableIn.join(', ')}${base.consumable.uses && base.consumable.uses > 1 ? ` (${base.consumable.uses} uses)` : ''}`);
+  if (base.consumable) {
+    const where = { combat: 'in a fight from the belt', dungeon: 'between rooms from any bag', village: 'in the village' } as const;
+    const uses = base.consumable.uses && base.consumable.uses > 1 ? ` (${base.consumable.uses} uses)` : '';
+    lines.push(`Use ${base.consumable.usableIn.map((u) => where[u]).join('; ')}${uses}`);
+  }
   if (base.carriedStressPerRoom) lines.push(`While carried: +${base.carriedStressPerRoom} stress per room`);
   if (base.carriedBonus) for (const mod of base.carriedBonus.modifiers ?? []) lines.push(`While carried: ${formatModifier(mod)}`);
   if (base.requirements) {

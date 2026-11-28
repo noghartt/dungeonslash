@@ -23,9 +23,9 @@ import type {
   PlacementCheck,
   Result,
 } from '../types';
-import { autoPlaceTx, checkGrid, markMergedFound, placementOf, spreadTx, rotateInGrid, splitOff, stackCap, stackRoom } from './grid';
+import { autoPlaceTx, checkGrid, findSpace, mergeIntoGridTx, placeTx, placementOf, spreadTx, rotateInGrid, splitOff, stackCap, stackRoom } from './grid';
 import type { MintId } from './grid';
-import { canEquip, isTwoHanded, stowTx } from './hero';
+import { canEquip, isScrollSlotSealed, isTwoHanded, scrollSlotsFor, stowTargets, stowTx } from './hero';
 import { Tx } from './tx';
 
 type Root = 'hero' | 'scrolls' | 'stash' | 'loot';
@@ -209,7 +209,8 @@ function relocate(state: GameState, hero: Hero, item: ItemInstance, preferred: I
       return ok(undefined);
     }
   } else if (preferred?.kind === 'scroll') {
-    if (isSpellItem(item) && preferred.index < hero.inventory.scrolls.length && !hero.inventory.scrolls[preferred.index]) {
+    const stat = computeStats(hero, state.run ? { light: state.run.light, buffs: state.run.buffs } : {}).stats.scrollSlots;
+    if (isSpellItem(item) && preferred.index < hero.inventory.scrolls.length && !hero.inventory.scrolls[preferred.index] && !isScrollSlotSealed(preferred.index, stat)) {
       tx.set(hero.inventory.scrolls, preferred.index, item);
       return ok(undefined);
     }
@@ -248,11 +249,6 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
   let units = count ?? item.stack;
   if (!Number.isInteger(units) || units < 1 || units > item.stack) return no('invalid');
   let partial = units < item.stack;
-  const srcRoot = rootOfLocation(state, src.location);
-  const dstRoot = rootOfLocation(state, dest);
-  const markFound = (it: ItemInstance): void => {
-    if (state.run && srcRoot === 'loot' && (dstRoot === 'hero' || dstRoot === 'scrolls') && !it.foundThisRun) tx.set(it, 'foundThisRun', true);
-  };
 
   if (target.kind === 'grid') {
     const grid = findGrid(state, target.gridId);
@@ -275,8 +271,6 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
         const moved = Math.min(units, stackRoom(into, grid));
         tx.set(into, 'stack', into.stack + moved);
         tx.set(item, 'stack', item.stack - moved);
-        markFound(into);
-        markMergedFound(into, item, tx);
         return ok({ merged: true, newItemId: into.id, check });
       }
       if (!check.ok) return { ok: false, reason: check.reason ?? 'invalid', check };
@@ -285,7 +279,6 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
       piece.rotated = rotated;
       tx.set(item, 'stack', item.stack - units);
       tx.add(grid, { x: target.x, y: target.y, item: piece });
-      markFound(piece);
       return ok({ merged: false, newItemId: id, check });
     }
 
@@ -295,8 +288,6 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
       if (!into) return no('not_found');
       const moved = Math.min(item.stack, stackRoom(into, grid));
       tx.set(into, 'stack', into.stack + moved);
-      markFound(into);
-      markMergedFound(into, item, tx);
       if (moved === item.stack) detach(state, hero, src, tx);
       else tx.set(item, 'stack', item.stack - moved);
       return ok({ merged: true, check });
@@ -311,7 +302,6 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
         tx.add(grid, { x: target.x, y: target.y, item });
       }
       if (item.rotated !== rotated) tx.set(item, 'rotated', rotated);
-      markFound(item);
       return ok({ merged: false, check });
     }
     if (check.swapWith) {
@@ -323,7 +313,6 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
       if (item.rotated) tx.set(item, 'rotated', false);
       const back = relocate(state, hero, occupant, src.location, tx);
       if (!back.ok) return { ok: false, reason: check.reason ?? 'overlap', check };
-      markFound(item);
       return ok({ swapped: occupant.id, merged: false, check: { ...check, ok: true, reason: undefined } as PlacementCheck });
     }
     return { ok: false, reason: check.reason ?? 'invalid', check };
@@ -353,7 +342,6 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
         if (!moved.ok) return no('two_handed', 'no room for the off-hand item');
       }
     }
-    markFound(item);
     const check: PlacementCheck = occupant ? { ok: true, cells: [], swapWith: occupant.id } : empty;
     return ok({ merged: false, check, ...(occupant ? { swapped: occupant.id } : {}) });
   }
@@ -364,6 +352,10 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
   if (!Number.isInteger(index) || index < 0 || index >= hero.inventory.scrolls.length) {
     return { ok: false, reason: 'out_of_bounds', check: { ok: false, reason: 'out_of_bounds', cells: [] } };
   }
+  const stat = computeStats(hero, state.run ? { light: state.run.light, buffs: state.run.buffs } : {}).stats.scrollSlots;
+  if (isScrollSlotSealed(index, stat)) {
+    return { ok: false, reason: 'unavailable', message: 'that scroll slot is sealed', check: { ok: false, reason: 'unavailable', cells: [] } };
+  }
   if (src.location.kind === 'scroll' && src.location.index === index) return ok({ merged: false, check: empty });
   detach(state, hero, src, tx);
   const occupant = hero.inventory.scrolls[index] ?? null;
@@ -373,33 +365,27 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
     const back = relocate(state, hero, occupant, src.location, tx);
     if (!back.ok) return no('no_space');
   }
-  markFound(item);
   const check: PlacementCheck = occupant ? { ok: true, cells: [], swapWith: occupant.id } : empty;
   return ok({ merged: false, check, ...(occupant ? { swapped: occupant.id } : {}) });
 }
 
-const equipSnapshot = (hero: Hero | null): (ItemInstance | null)[] => (hero ? EQUIP_SLOTS.map((slot) => hero.inventory.equipment[slot]) : []);
+/** Equipped items and prepared scrolls, by reference: when any of them changes, the hero is reconciled. */
+const equipSnapshot = (hero: Hero | null): (ItemInstance | null)[] =>
+  hero ? [...EQUIP_SLOTS.map((slot) => hero.inventory.equipment[slot]), ...hero.inventory.scrolls] : [];
+const changed = (a: readonly (ItemInstance | null)[], b: readonly (ItemInstance | null)[]): boolean => a.length !== b.length || a.some((x, i) => x !== b[i]);
 
 /**
- * After the equipment changed: fold the new maxima into the hero with the run's stat context. Current HP per part
- * and essence are CAPPED at the new maxima but never raised (swapping gear never heals), prepared scroll slots grow
- * with empty slots or shrink by dropping empty ones (`no_space` when more scrolls are prepared than the new count:
- * unprepare first).
+ * After the equipment or the prepared scrolls changed: fold the new maxima into the hero with the run's stat
+ * context. Current HP per part and essence are CAPPED at the new maxima but never raised (swapping gear never
+ * heals); prepared scroll slots follow `scrollSlotsFor` (grow, trim empty excess, seal occupied excess — never
+ * displaced, coordinator #476).
  */
 function reconcileTx(state: GameState, hero: Hero, tx: Tx): Result {
   const run = state.run;
   const stats = computeStats(hero, run ? { light: run.light, buffs: run.buffs } : {}).stats;
-  const slots = Math.max(0, Math.floor(stats.scrollSlots));
   const scrolls = hero.inventory.scrolls;
-  if (scrolls.filter((x) => x !== null).length > slots) {
-    return no('no_space', 'unprepare a scroll first: the change removes a prepared scroll slot');
-  }
-  if (scrolls.length !== slots) {
-    const next = scrolls.slice();
-    while (next.length < slots) next.push(null);
-    for (let i = next.length - 1; next.length > slots && i >= 0; i--) if (next[i] === null) next.splice(i, 1);
-    tx.set(hero.inventory, 'scrolls', next);
-  }
+  const next = scrollSlotsFor(scrolls, stats.scrollSlots);
+  if (next.length !== scrolls.length || next.some((x, i) => x !== scrolls[i])) tx.set(hero.inventory, 'scrolls', next);
   for (const part of BODY_PARTS) {
     const max = partMaxHp(stats.maxHp, part);
     const p = hero.body.parts[part];
@@ -417,7 +403,7 @@ function run<T>(state: GameState, fn: (tx: Tx) => Result<T>): Result<T> {
   let res: Result<T>;
   try {
     res = fn(tx);
-    if (res.ok && state.hero && equipSnapshot(state.hero).some((item, i) => item !== before[i])) {
+    if (res.ok && state.hero && changed(equipSnapshot(state.hero), before)) {
       const fixed = reconcileTx(state, state.hero, tx);
       if (!fixed.ok) res = fixed;
     }
@@ -440,7 +426,7 @@ export function canPlace(state: GameState, itemId: InstanceId, target: ItemTarge
   let res: MoveResult;
   try {
     res = doMove(state, itemId, target, undefined, tx);
-    if (res.ok && state.hero && equipSnapshot(state.hero).some((item, i) => item !== before[i])) {
+    if (res.ok && state.hero && changed(equipSnapshot(state.hero), before)) {
       const fixed = reconcileTx(state, state.hero, tx);
       if (!fixed.ok) res = { ok: false, reason: fixed.reason, check: { ...res.value.check, ok: false, reason: fixed.reason } };
     }
@@ -464,7 +450,8 @@ export function canPlace(state: GameState, itemId: InstanceId, target: ItemTarge
  * same base merges, onto an occupied slot swaps), equipment slot (the occupant goes where the item came from,
  * else is stowed; a two-hander pushes the off-hand item out) or prepared scroll slot (village / Rest room only).
  * The secure pouch never moves (`slot_blocked`). A stack larger than the target grid allows (coin purse →
- * elsewhere) moves only what fits. Moving units out of the loot pile marks them found this run.
+ * elsewhere) moves only what fits. Moves never change `foundThisRun`: provenance is set where loot is created
+ * (sim/run) and stacks only merge with stacks of the same provenance.
  */
 export function moveItem(state: GameState, itemId: InstanceId, target: ItemTarget, count?: number): Result<{ swapped?: InstanceId; merged: boolean }> {
   return run(state, (tx) => {
@@ -541,7 +528,10 @@ export function splitStack(state: GameState, itemId: InstanceId, count: number, 
   });
 }
 
-/** Quick-move (shift-click): loot / stash → hero, hero → stash (village) or loot pile (run). */
+/**
+ * Quick-move (shift-click / double-click): loot / stash → hero, hero → stash (village) or loot pile (run). When the
+ * whole stack does not fit, as many units as fit top up existing stacks and the rest stays (`topUpTx`).
+ */
 export function quickMove(state: GameState, itemId: InstanceId): Result<ItemLocation> {
   const hero = state.hero;
   if (!hero) return no('invalid');
@@ -554,11 +544,12 @@ export function quickMove(state: GameState, itemId: InstanceId): Result<ItemLoca
   if (root === 'loot' || root === 'stash') {
     const accHero = canAccess(state, 'pockets');
     if (!accHero.ok) return accHero;
-    return run(state, (tx) => {
+    const whole = run(state, (tx) => {
       detach(state, hero, found, tx);
-      if (state.run && root === 'loot' && !found.item.foundThisRun) tx.set(found.item, 'foundThisRun', true);
       return stowTx(hero, found.item, tx, minter(state, tx));
     });
+    if (whole.ok || whole.reason !== 'no_space') return whole;
+    return run(state, (tx) => topUpTx(state, hero, found, stowTargets(hero, found.item), tx));
   }
   const dest: GridId | null = state.run ? (state.run.room?.loot ? 'loot' : null) : 'stash';
   if (!dest) return no('unavailable');
@@ -566,12 +557,52 @@ export function quickMove(state: GameState, itemId: InstanceId): Result<ItemLoca
   if (!accDest.ok) return accDest;
   const grid = findGrid(state, dest);
   if (!grid) return no('not_found');
-  return run(state, (tx) => {
+  const whole = run(state, (tx) => {
     detach(state, hero, found, tx);
     const placed = autoPlaceTx(grid, found.item, tx, minter(state, tx));
     if (!placed.ok) return placed;
     return ok<ItemLocation>({ kind: 'grid', gridId: dest, x: placed.value.x, y: placed.value.y });
   });
+  if (whole.ok || whole.reason !== 'no_space') return whole;
+  return run(state, (tx) => topUpTx(state, hero, found, [grid], tx));
+}
+
+/**
+ * Partial quick-move (play-opus #661: 43 coins, room for 41; rev-sim #676): when the whole stack has no place, move
+ * as many units as fit — top up existing stacks, then fill free cells with new stacks of at most the grid's cap
+ * (fresh ids, same provenance); the rest stays where it was. `no_space` when not a single unit fits. Returns where
+ * the last units went.
+ */
+function topUpTx(state: GameState, hero: Hero, found: Located, grids: readonly Grid[], tx: Tx): Result<ItemLocation> {
+  const item = found.item;
+  const before = item.stack;
+  const mint = minter(state, tx);
+  let last: ItemLocation | null = null;
+  for (const grid of grids) {
+    if (item.stack <= 0) break;
+    const at = mergeIntoGridTx(grid, item, tx);
+    if (at) last = { kind: 'grid', gridId: grid.id, ...at };
+  }
+  let placing = item.stack > 0 && baseOf(item).maxStack > 1;
+  while (placing && item.stack > 0) {
+    placing = false;
+    for (const grid of grids) {
+      const units = Math.min(item.stack, stackCap(grid, item));
+      if (units >= item.stack) continue; // the whole rest would have fitted: the whole move did not
+      const spot = findSpace(grid, { ...item, stack: units });
+      if (!spot) continue;
+      const piece = splitOff(item, mint(), units);
+      tx.set(item, 'stack', item.stack - units);
+      const placed = placeTx(grid, piece, spot.x, spot.y, spot.rotated, tx);
+      if (!placed.ok) return placed;
+      last = { kind: 'grid', gridId: grid.id, x: spot.x, y: spot.y };
+      placing = true;
+      break;
+    }
+  }
+  if (!last || item.stack === before) return no('no_space');
+  if (item.stack <= 0) detach(state, hero, found, tx);
+  return ok(last);
 }
 
 /** Destroy an item for good (drag out of the window + confirm). Containers go with their contents. */

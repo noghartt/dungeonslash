@@ -19,12 +19,18 @@ export async function run(t) {
   await t.assert(await t.exists('village-hero-xp'), 'XP bar shown');
   await t.screenshot('village-default');
 
-  t.step('hover a building hotspot: nameplate and service description appear');
+  t.step('hover front-row and back-row building hotspots: nameplate, gold rim and street sign appear');
   await t.hover('village-hotspot-smithy');
   await t.waitForTestId('village-plate');
   const plate = await t.text('village-plate');
   await t.assert(/Iron & Ichor/.test(plate) && /runes/i.test(plate), `expected Smithy nameplate (got "${plate}")`);
   await t.screenshot('village-hover-smithy');
+
+  await t.hover('village-hotspot-chapel');
+  await t.waitForTestId('village-plate');
+  const chapelPlate = await t.text('village-plate');
+  await t.assert(/Chapel of Ash/.test(chapelPlate) && /stress/i.test(chapelPlate), `expected Chapel nameplate (got "${chapelPlate}")`);
+  await t.screenshot('village-hover-chapel');
 
   t.step('each of the 8 buildings opens the right screen and Back returns to village');
   const shopBuildings = ['market', 'smithy', 'apothecary', 'scriptorium', 'chapel', 'surgeon'];
@@ -108,6 +114,37 @@ export async function run(t) {
   await t.hover('village-hotspot-surgeon');
   await t.waitForTestId('village-plate');
   await t.screenshot('village-notices');
+
+  t.step('post-death state with lingering affliction explains the Gravedigger does not cure the mind (R3)');
+  const deadState = await t.state();
+  deadState.lastRun = {
+    outcome: 'dead',
+    dungeon: 'crimson_cathedral',
+    depth: 1,
+    killer: 'Blood Cultist',
+    counters: { roomsEntered: 3, roomsCleared: 2, fights: 2, kills: 4, bossesKilled: 0, xpGained: 40, deepest: 1 },
+    gold: 0,
+    items: [],
+    itemsValue: 0,
+    levelsGained: 0,
+    traumasGained: [],
+    wounds: [],
+  };
+  deadState.hero.body.wounds = [];
+  deadState.hero.mind = { stress: 50, affliction: 'fearful', virtue: null, traumas: [] };
+  await t.loadState(deadState);
+  await t.waitForScreen('village');
+  const afflictText = await t.text('village-notice-affliction');
+  await t.assert(
+    afflictText.includes('Still Fearful — the Chapel can lift it'),
+    `expected post-death affliction notice, got "${afflictText}"`,
+  );
+  await t.click('village-notice-affliction');
+  await t.waitForScreen('shop');
+  const chapelBuilding = await t.eval(() => document.querySelector('[data-building]')?.getAttribute('data-building'));
+  await t.assert(chapelBuilding === 'chapel', `expected affliction notice to open chapel, got "${chapelBuilding}"`);
+  await t.click('shop-back');
+  await t.waitForScreen('village');
 
   t.step('quit to title');
   await t.click('village-quit');

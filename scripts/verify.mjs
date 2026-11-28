@@ -3,10 +3,11 @@
 // Each step's full output goes to artifacts/verify/<step>.log; a failing step prints its last lines.
 //
 // Usage: pnpm verify [--full] [--only a,b] [--skip a,b] [--bail]
-//   --full   also run art:check, audio:check and a short sim:fuzz (need the real gallery/jukebox/sim)
+//   --full   also run art:check, audio:check and a short sim:fuzz and sim:expeditions (need the real gallery/jukebox/sim)
 //   --only   run just these steps          --skip  leave these out          --bail  stop at the first failure
-//   --require-all  a step that exits 3 ("not implemented yet": sim stubs, placeholder gallery) FAILS instead of being skipped (alias --require-sim)
-// Steps: typecheck, test, boundaries, build, smoke, e2e, art, audio, fuzz  (smoke/e2e/art/audio are skipped if build failed)
+//   --require-all  a step that exits 3 ("not implemented yet": sim stubs, placeholder gallery) FAILS instead of being skipped (alias --require-sim);
+//                  implied by --full (opt out with --allow-skip)
+// Steps: typecheck, test, boundaries, build, smoke, e2e, art, audio, fuzz, expeditions  (smoke/e2e/art/audio are skipped if build failed)
 import { spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync } from 'node:fs';
 import { parseCli } from './lib/args.mjs';
@@ -19,6 +20,7 @@ const { values } = parseCli({
   bail: { type: 'boolean', description: 'stop at the first failure' },
   'require-all': { type: 'boolean', description: 'a step that exits 3 (area / gallery not implemented yet) fails instead of being skipped' },
   'require-sim': { type: 'boolean', description: 'alias of --require-all' },
+  'allow-skip': { type: 'boolean', description: 'with --full: a step that exits 3 (not implemented) is skipped again instead of failing' },
 }, process.argv.slice(2), 'Usage: verify.mjs [--full] [--only a,b] [--skip a,b] [--bail]');
 
 const STEPS = [
@@ -26,17 +28,21 @@ const STEPS = [
   { name: 'test', cmd: ['pnpm', 'test'] },
   { name: 'boundaries', cmd: ['pnpm', 'check:boundaries'] },
   { name: 'build', cmd: ['pnpm', 'build'] },
-  { name: 'smoke', cmd: ['pnpm', 'smoke', '/', '/gallery.html', '/jukebox.html'], needs: 'build' },
+  // the gallery smoke loads ONE group (the full page has 200+ assets and takes ~30 s); art:check covers every group in --full
+  { name: 'smoke', cmd: ['pnpm', 'smoke', '/', '/gallery.html#styleframe', '/jukebox.html'], needs: 'build' },
   { name: 'e2e', cmd: ['pnpm', 'e2e'], needs: 'build' }, // ALL scenarios in scripts/scenarios: a merge cannot hide a broken feature flow
   { name: 'art', cmd: ['pnpm', 'art:check'], needs: 'build', full: true, skipCode: 3 },
   { name: 'audio', cmd: ['pnpm', 'audio:check'], needs: 'build', full: true },
-  { name: 'fuzz', cmd: ['pnpm', 'sim:fuzz', '--seeds', '5'], full: true, skipCode: 3 },
+  { name: 'fuzz', cmd: ['pnpm', 'sim:fuzz', '--seeds', '8'], full: true, skipCode: 3 },
+  { name: 'expeditions', cmd: ['pnpm', 'sim:expeditions', '--runs', '10'], full: true, skipCode: 3 }, // reports against the targets; out-of-band is a warning here
 ];
 const only = values.only?.split(',');
 const skip = values.skip?.split(',') ?? [];
 const steps = STEPS.filter((s) => (only ? only.includes(s.name) : s.full ? values.full : true) && !skip.includes(s.name));
 for (const n of [...(only ?? []), ...skip]) if (!STEPS.some((s) => s.name === n)) { console.error(`verify: unknown step "${n}"`); process.exit(2); }
 
+// everything is implemented now: --full means every step must really run (a skipped step fails) unless --allow-skip
+const requireAll = Boolean(values['require-all'] || values['require-sim'] || (values.full && !values['allow-skip']));
 mkdirSync('artifacts/verify', { recursive: true });
 const run = (step) => new Promise((resolve) => {
   const log = createWriteStream(`artifacts/verify/${step.name}.log`);
@@ -56,7 +62,7 @@ for (const step of steps) {
   if (dep && !dep.ok && !dep.skipped) { results.push({ name: step.name, ok: false, skipped: true, ms: 0, note: `skipped (${step.needs} failed)` }); continue; }
   process.stdout.write(`${c.dim('...')} ${step.name} `);
   const r = await run(step);
-  if (step.skipCode !== undefined && r.code === step.skipCode && !(values['require-all'] || values['require-sim'])) {
+  if (step.skipCode !== undefined && r.code === step.skipCode && !requireAll) {
     console.log(`${c.yellow('skip')} (${(r.ms / 1000).toFixed(1)} s): ${r.tail.find((l) => /not implemented/.test(l))?.trim() ?? 'area not implemented'}`);
     results.push({ name: step.name, ok: true, skipped: true, ms: r.ms });
     continue;

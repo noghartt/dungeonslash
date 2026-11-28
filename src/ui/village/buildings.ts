@@ -74,16 +74,16 @@ export const BUILDING_META: Readonly<Record<BuildingId, BuildingMeta>> = {
   },
 };
 
-/** Left-to-right display order across Gravenhold's street (matches the skyline silhouettes). */
+/** Left-to-right display order across Gravenhold's street (matches `art-env` Gravenhold silhouettes). */
 export const STREET_ORDER: readonly BuildingId[] = [
-  'vault',
-  'smithy',
-  'market',
-  'apothecary',
-  'scriptorium',
-  'chapel',
-  'surgeon',
   'gate',
+  'surgeon',
+  'apothecary',
+  'chapel',
+  'market',
+  'scriptorium',
+  'smithy',
+  'vault',
 ];
 
 /** Canonical building list (from src/data/ids.ts). */

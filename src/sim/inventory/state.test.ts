@@ -15,6 +15,7 @@ import {
   findGrid,
   findItem,
   findSpace,
+  isScrollSlotSealed,
   heroGrids,
   moveItem,
   placeInGrid,
@@ -23,6 +24,7 @@ import {
   rotate,
   sortGrid,
   splitStack,
+  stow,
   unequip,
   unprepareScroll,
 } from '.';
@@ -183,18 +185,27 @@ describe('moveItem', () => {
     expect(moveItem(k.state, gem.id, { kind: 'grid', gridId: 'pockets', x: 0, y: 0 })).toMatchObject({ ok: true });
   });
 
-  it('marks items taken from the loot pile as found this run', () => {
+  it('provenance survives the loot pile: found loot stays found, own items dropped and retaken do not (#626.4)', () => {
     const k = villageKit();
     const run = enterRoom(k.state);
     const loot = run.room?.loot as Grid;
     const gem = k.make('ruby');
+    gem.foundThisRun = true; // sim/run flags loot it creates
     placeInGrid(loot, gem, 0, 0);
     const coins = k.make('gold_coins', 40);
+    coins.foundThisRun = true;
     placeInGrid(loot, coins, 1, 0);
     expect(moveItem(k.state, gem.id, { kind: 'grid', gridId: 'pockets', x: 0, y: 0 })).toMatchObject({ ok: true });
     expect(gem.foundThisRun).toBe(true);
     expect(quickMove(k.state, coins.id)).toMatchObject({ ok: true });
     expect(coins.foundThisRun).toBe(true);
+    // the hero's own ruby: onto the pile and back, by drag and by quick-move
+    const own = k.put(k.hero.inventory.pockets, k.make('ruby'), 3, 0);
+    expect(quickMove(k.state, own.id)).toMatchObject({ ok: true, value: { kind: 'grid', gridId: 'loot' } });
+    expect(quickMove(k.state, own.id)).toMatchObject({ ok: true });
+    expect(moveItem(k.state, own.id, { kind: 'grid', gridId: 'loot', x: 5, y: 5 })).toMatchObject({ ok: true });
+    expect(quickMove(k.state, own.id)).toMatchObject({ ok: true });
+    expect(own.foundThisRun).toBeUndefined();
     // stash is out of reach in a run
     expect(quickMove(k.state, gem.id)).toMatchObject({ ok: true, value: { kind: 'grid', gridId: 'loot' } });
     expect(moveItem(k.state, gem.id, { kind: 'grid', gridId: 'stash', x: 0, y: 0 })).toMatchObject({ ok: false, reason: 'not_in_village' });
@@ -310,13 +321,59 @@ describe('quickMove / splitStack / rotate / discard', () => {
   it('quickMove: stash ↔ hero in the village', () => {
     const k = villageKit();
     const gem = k.put(k.state.village.stash, k.make('ruby'), 4, 4);
-    expect(quickMove(k.state, gem.id)).toEqual({ ok: true, value: { kind: 'grid', gridId: 'pockets', x: 0, y: 0 } });
+    expect(quickMove(k.state, gem.id)).toEqual({ ok: true, value: { kind: 'grid', gridId: backpack(k).id, x: 0, y: 0 } });
     expect(quickMove(k.state, gem.id)).toEqual({ ok: true, value: { kind: 'grid', gridId: 'stash', x: 0, y: 0 } });
     const helm = k.wear('head', 'leather_hood');
     expect(quickMove(k.state, helm.id)).toMatchObject({ ok: true, value: { gridId: 'stash' } });
     enterRoom(k.state, { loot: false });
     const ration = k.put(k.hero.inventory.pockets, k.make('ration'), 0, 0);
     expect(quickMove(k.state, ration.id)).toMatchObject({ ok: false, reason: 'unavailable' });
+  });
+
+  it('quick-move of a stack that only partly fits tops up what it can and leaves the rest (#661: 43 coins, room for 41)', () => {
+    const k = villageKit();
+    // fill the bags so only existing coin stacks have room
+    const purse = k.put(backpack(k), k.make('coin_purse'), 0, 0);
+    const held = k.make('gold_coins', 100);
+    k.put(purse.contents as Grid, held, 0, 0);
+    held.stack = 959; // purse cap 1000 → 41 free in this slot
+    const other = k.make('gold_coins', 100);
+    k.put(purse.contents as Grid, other, 1, 0);
+    other.stack = 1000;
+    for (let i = 0; i < 60; i++) if (!stow(k.hero, k.make('saint_finger_bone')).ok) break;
+    const pile = k.put(k.state.village.stash, k.make('gold_coins', 43), 5, 5);
+    const before = unitTotals(k.state);
+    expect(quickMove(k.state, pile.id)).toEqual({ ok: true, value: { kind: 'grid', gridId: purse.contents?.id, x: 0, y: 0 } });
+    expect(held.stack).toBe(1000);
+    expect(pile.stack).toBe(2);
+    expect(findItem(k.state, pile.id)?.location).toMatchObject({ gridId: 'stash', x: 5, y: 5 });
+    expect(unitTotals(k.state)).toEqual(before);
+    // nothing at all fits: refused, unchanged
+    const snapBefore = snap(k.state);
+    expect(quickMove(k.state, pile.id)).toMatchObject({ ok: false, reason: 'no_space' });
+    expect(snap(k.state)).toBe(snapBefore);
+    expect(inventoryProblems(k.state)).toEqual([]);
+  });
+
+  it('partial quick-move also fills free cells with capped stacks (rev-sim #676)', () => {
+    const k = villageKit();
+    const purse = k.put(k.hero.inventory.pockets, k.make('coin_purse'), 0, 0);
+    const coins = k.make('gold_coins', 100);
+    k.put(purse.contents as Grid, coins, 0, 0);
+    coins.stack = 450;
+    const stash = k.state.village.stash;
+    for (let y = 0; y < stash.h; y++) for (let x = 0; x < stash.w; x++) if (x !== 4 || y !== 7) k.put(stash, k.make('saint_finger_bone'), x, y);
+    const before = unitTotals(k.state);
+    const next = k.state.ids.next;
+    expect(quickMove(k.state, coins.id)).toEqual({ ok: true, value: { kind: 'grid', gridId: 'stash', x: 4, y: 7 } });
+    expect(coins.stack).toBe(350);
+    const piece = findItem(k.state, `i${next.toString(36)}`)?.item;
+    expect(piece).toMatchObject({ baseId: 'gold_coins', stack: 100 });
+    expect(unitTotals(k.state)).toEqual(before);
+    expect(inventoryProblems(k.state)).toEqual([]);
+    const snapBefore = snap(k.state);
+    expect(quickMove(k.state, coins.id)).toMatchObject({ ok: false, reason: 'no_space' });
+    expect(snap(k.state)).toBe(snapBefore);
   });
 
   it('splitStack makes a new stack with a fresh id, or merges into a stack at the target', () => {
@@ -494,7 +551,8 @@ describe('inventory fuzz', () => {
         if (k.state.run) expect(JSON.stringify(k.state.village.stash)).toBe(stashBefore);
         const run = k.state.run;
         const now = computeStats(k.hero, run ? { light: run.light, buffs: run.buffs } : {}).stats;
-        expect(k.hero.inventory.scrolls.length, `seed ${seed} step ${step}: scroll slots`).toBe(now.scrollSlots);
+        const sc = k.hero.inventory.scrolls;
+        expect(sc.length === now.scrollSlots || (sc.length > now.scrollSlots && sc[sc.length - 1] != null), `seed ${seed} step ${step}: scroll slots ${sc.length} vs ${now.scrollSlots}`).toBe(true);
         expect(k.hero.essence).toBeLessThanOrEqual(now.maxEssence);
         for (const p of BODY_PARTS) expect(k.hero.body.parts[p].hp).toBeLessThanOrEqual(partMaxHp(now.maxHp, p));
         expect(k.hero.inventory.equipment.pouch?.baseId).toBe('reliquary_pouch');
@@ -540,7 +598,7 @@ describe('stats follow equipment changes (rev-sim #131)', () => {
     expect(JSON.stringify(k.hero.body)).toBe(hpAfter);
   });
 
-  it('scroll slots follow INT from gear; losing a filled slot is refused (also by canPlace)', () => {
+  it('scroll slots follow INT from gear; a filled slot that is lost is sealed, not emptied (#476)', () => {
     const k = villageKit(1, { attributes: 12 });
     const slots0 = computeStats(k.hero).stats.scrollSlots;
     k.hero.inventory.scrolls = Array.from({ length: slots0 }, () => null);
@@ -549,18 +607,38 @@ describe('stats follow equipment changes (rev-sim #131)', () => {
     const slots1 = computeStats(k.hero).stats.scrollSlots;
     expect(slots1).toBe(slots0 + 1);
     expect(k.hero.inventory.scrolls).toHaveLength(slots1);
+    const prepared: ItemInstance[] = [];
     for (let i = 0; i < slots1; i++) {
       const s = k.put(k.state.village.stash, k.make('scroll_pyre'), i, 5);
       expect(prepareScroll(k.state, s.id, i)).toMatchObject({ ok: true });
+      prepared.push(s);
     }
-    const before = snap(k.state);
-    expect(canPlace(k.state, crown.id, { kind: 'grid', gridId: 'stash', x: 0, y: 0 })).toMatchObject({ ok: false, reason: 'no_space' });
-    expect(unequip(k.state, 'head')).toMatchObject({ ok: false, reason: 'no_space' });
-    expect(discard(k.state, crown.id)).toMatchObject({ ok: false, reason: 'no_space' });
-    expect(snap(k.state)).toBe(before);
-    expect(unprepareScroll(k.state, slots1 - 1)).toMatchObject({ ok: true });
+    expect(canPlace(k.state, crown.id, { kind: 'grid', gridId: 'stash', x: 0, y: 0 })).toMatchObject({ ok: true });
     expect(unequip(k.state, 'head')).toMatchObject({ ok: true });
+    // the last scroll stays where it was, sealed
+    expect(k.hero.inventory.scrolls).toEqual(prepared);
+    expect(isScrollSlotSealed(slots1 - 1, computeStats(k.hero).stats.scrollSlots)).toBe(true);
+    // nothing new goes into a sealed slot
+    const spare = k.put(k.state.village.stash, k.make('scroll_rime_shard'), 0, 7);
+    expect(prepareScroll(k.state, spare.id, slots1 - 1)).toMatchObject({ ok: false, reason: 'unavailable' });
+    // unpreparing it trims the empty sealed slot
+    expect(unprepareScroll(k.state, slots1 - 1)).toMatchObject({ ok: true });
     expect(k.hero.inventory.scrolls).toHaveLength(slots0);
+    // the stat recovers: the slot comes back empty
+    expect(equip(k.state, crown.id)).toMatchObject({ ok: true });
+    expect(k.hero.inventory.scrolls).toHaveLength(slots1);
+    expect(k.hero.inventory.scrolls[slots1 - 1]).toBeNull();
+  });
+
+  it('unpreparing a sealed scroll in front of another sealed one leaves a hole (#483)', () => {
+    const k = villageKit(1, { attributes: 10 });
+    const stat = computeStats(k.hero).stats.scrollSlots;
+    const [a, b] = [k.make('scroll_pyre'), k.make('scroll_rime_shard')];
+    k.hero.inventory.scrolls = [...Array.from({ length: stat }, () => null), a, b];
+    expect(unprepareScroll(k.state, stat)).toMatchObject({ ok: true });
+    expect(k.hero.inventory.scrolls).toEqual([...Array.from({ length: stat }, () => null), null, b]);
+    expect(unprepareScroll(k.state, stat + 1)).toMatchObject({ ok: true });
+    expect(k.hero.inventory.scrolls).toHaveLength(stat);
   });
 
   it('equip of an already equipped item still honours the access table', () => {
@@ -573,15 +651,24 @@ describe('stats follow equipment changes (rev-sim #131)', () => {
     expect(equip(k.state, helm.id)).toMatchObject({ ok: false, reason: 'not_in_run' });
   });
 
-  it('loot merged into a hero stack marks the stack found this run', () => {
+  it('found and carried-in units never share a stack during a run (#626.4)', () => {
     const k = villageKit();
-    const mine = k.put(belt(k), k.make('bandage', 2), 0, 0);
+    const mine = k.put(backpack(k), k.make('bandage', 2), 0, 0);
     const run = enterRoom(k.state);
     const found = k.make('bandage', 2);
+    found.foundThisRun = true;
     placeInGrid(run.room?.loot as Grid, found, 0, 0);
-    expect(moveItem(k.state, found.id, { kind: 'grid', gridId: belt(k).id, x: 0, y: 0 })).toMatchObject({ ok: true, value: { merged: true } });
-    expect(mine.stack).toBe(4);
-    expect(mine.foundThisRun).toBe(true);
+    expect(moveItem(k.state, found.id, { kind: 'grid', gridId: backpack(k).id, x: 0, y: 0 })).toMatchObject({ ok: false, reason: 'overlap' });
+    expect(quickMove(k.state, found.id)).toMatchObject({ ok: true });
+    expect(mine).toMatchObject({ stack: 2 });
+    expect(mine.foundThisRun).toBeUndefined();
+    expect(found).toMatchObject({ stack: 2, foundThisRun: true });
+    const other = k.make('bandage', 1);
+    other.foundThisRun = true;
+    placeInGrid(run.room?.loot as Grid, other, 0, 0);
+    expect(quickMove(k.state, other.id)).toMatchObject({ ok: true });
+    expect(found.stack).toBe(3); // found tops up found
+    expect(mine.stack).toBe(2);
   });
 });
 

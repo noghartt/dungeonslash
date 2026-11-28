@@ -20,6 +20,8 @@ import type { RoomState } from '../../sim/types';
 import { renderVillage, villageLayout } from './village';
 import { INTERIOR_H, INTERIOR_W, renderInterior } from './interiors';
 import { renderTitle } from './title';
+import { createEnemyActor } from '../sprites';
+import type { BossId } from '../../data/ids';
 import { BUILDINGS } from '../../data/ids';
 
 const COMBAT: readonly RoomType[] = ['combat', 'elite', 'boss'];
@@ -162,7 +164,47 @@ function biomeRooms(dungeon: 'ossuary' | 'crimson_cathedral'): GalleryEntry[] {
   return out;
 }
 
+const BOSS_NUDGE: Partial<Record<BossId, number>> = { rat_mother: 14, choir_of_teeth: 22 };
+
+/** A boss arena with its real boss (render/sprites) standing between ranks 1–2 and the hunter at home, lit. */
+function arenaEntry(dungeon: 'ossuary' | 'crimson_cathedral', boss: BossId, light = 100): GalleryEntry {
+  let actor: ReturnType<typeof createEnemyActor> | undefined;
+  let last = -1;
+  return {
+    id: `arena_${boss}${light === 100 ? '' : `_light${light}`}`,
+    group: 'env',
+    w: ROOM_W,
+    h: ROOM_H,
+    scale: 2,
+    animated: true,
+    label: `${boss}: the real boss sprite in its arena (light ${light})`,
+    draw(ctx, t) {
+      const bd = createBackdrop({ dungeon, roomType: 'boss', boss });
+      actor ??= createEnemyActor(boss, { seed: 1 });
+      if (t < last) actor.play('idle');
+      actor.update(Math.max(0, t - Math.max(0, last)));
+      last = t;
+      putBuffer(
+        ctx,
+        bd.render(t, {
+          light,
+          compose: (f) => {
+            const x = SLOTS.ranks[0] + (SLOTS.ranks[1] - SLOTS.ranks[0]) / 2 + (BOSS_NUDGE[boss] ?? 0);
+            contactShadow(f.g, Math.round(x), STAGE.floorY, 40);
+            actor!.draw(f.g, Math.round(x), STAGE.floorY, { emissive: f.emissive, occlusion: f.occ });
+            for (const l of actor!.lights(Math.round(x), STAGE.floorY)) f.lights.push(l);
+            cast(f, 'boss');
+          },
+        }),
+      );
+    },
+  };
+}
+
 export const galleryEntries: GalleryEntry[] = [
+  ...(['bone_warden', 'rat_mother', 'choir_of_teeth'] as const).map((b) => arenaEntry('ossuary', b)),
+  ...(['vicar_sanguis', 'bleeding_saint', 'red_bride'] as const).map((b) => arenaEntry('crimson_cathedral', b)),
+  arenaEntry('ossuary', 'bone_warden', 40),
   {
     id: 'title',
     group: 'env',

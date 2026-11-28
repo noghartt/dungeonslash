@@ -85,6 +85,8 @@ export function checkInvariants(state: GameState): string[] {
   if (JSON.stringify(JSON.parse(json)) !== json) out.push('JSON round trip changed the state');
   const ids = new Map<string, string>();
   if (!Number.isInteger(state.village.gold) || state.village.gold < 0) out.push(`gold ${state.village.gold}`);
+  const debt = state.village.debt ?? 0;
+  if (!Number.isInteger(debt) || debt < 0) out.push(`debt ${debt}`);
   if (!Number.isInteger(state.ids.next) || state.ids.next < 1) out.push(`ids.next ${state.ids.next}`);
   if (state.village.stash.w !== 10 || state.village.stash.h < 12 || state.village.stash.h > 40) out.push('stash size');
   gridProblems(state.village.stash, 'stash', out, ids);
@@ -104,9 +106,8 @@ export function checkInvariants(state: GameState): string[] {
       if (hero.essence > Math.max(0, stats.stats.maxEssence)) out.push(`essence ${hero.essence} > max ${stats.stats.maxEssence}`);
       const slots = Math.max(0, stats.stats.scrollSlots);
       const scrolls = hero.inventory.scrolls;
-      if (scrolls.length < slots || scrolls.slice(slots).some((x) => x === null)) out.push(`scroll slots ${scrolls.length} for ${slots}`);
-      // prepared beyond capacity only while there is nowhere to put them (between rooms), never inside a room
-      if (scrolls.length > slots && state.run?.room) out.push(`${scrolls.length - slots} scrolls prepared beyond capacity in a room`);
+      // outside a running fight (rulings #476/#477): exactly the stat's slots, or more only up to a sealed scroll last
+      if (!(scrolls.length === slots || (scrolls.length > slots && scrolls[scrolls.length - 1] !== null))) out.push(`scroll slots ${scrolls.length} for ${slots}`);
     }
     for (const [slot, item] of Object.entries(hero.inventory.equipment)) {
       if (!item) continue;
@@ -128,6 +129,8 @@ export function checkInvariants(state: GameState): string[] {
     for (const p of validateLevel(run.map)) out.push(`map: ${p}`);
     if (!Number.isInteger(run.light) || run.light < 0 || run.light > 100) out.push(`light ${run.light}`);
     if (run.position !== null && !run.map.nodes.some((n) => n.id === run.position)) out.push(`position ${run.position} not on the map`);
+    for (const n of run.map.nodes) if (n.fled && !n.visited) out.push(`${n.id}: fled but not visited`);
+    if (run.room && run.map.nodes.find((n) => n.id === run.room?.nodeId)?.fled) out.push(`${run.room.nodeId}: a fled room entered again`);
     if (run.status === 'room' && !run.room) out.push('status room without a room');
     if (run.status !== 'room' && run.room) out.push(`status ${run.status} with a room`);
     const room = run.room;

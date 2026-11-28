@@ -33,10 +33,15 @@
   box-shadow: inset 0 0 0 1px var(--ds-gold);
 }
 
+.ds-screen > .ds-village__pips {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
 .ds-village__building-pip {
   position: absolute;
-  bottom: 6px;
-  right: 4px;
   width: 6px;
   height: 6px;
   background: var(--ds-blood-bright);
@@ -411,7 +416,7 @@
 
 .ds-gate {
   background: rgb(5 4 8 / 72%);
-  padding: 6px 8px 8px;
+  padding: 6px 6px 8px;
   gap: 8px;
   pointer-events: auto;
 }
@@ -446,7 +451,7 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 
 .ds-gate__cards {
@@ -454,17 +459,27 @@
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
 }
 
 .ds-dungeon-card {
   height: 100%;
 }
 
+.ds-dungeon-card > .ds-panel__title {
+  white-space: normal;
+  line-height: 11px;
+}
+
+:root[data-skin] .ds-dungeon-card > .ds-panel__title {
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
 .ds-dungeon-card > .ds-panel__body {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   padding: 4px;
 }
 
@@ -478,12 +493,37 @@
 
 .ds-dungeon-card__meta {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
+  flex-direction: column;
+  gap: 3px;
   padding: 3px 4px;
   background: var(--ds-ink);
   box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+}
+
+.ds-dungeon-card__meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.ds-dungeon-card__danger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  border-top: 1px solid var(--ds-stone-700);
+  padding-top: 2px;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-bone-dim);
+  white-space: nowrap;
+}
+
+.ds-dungeon-card__danger--high {
+  color: var(--ds-blood-bright);
 }
 
 .ds-dungeon-card__state {
@@ -515,7 +555,7 @@
 .ds-dungeon-card__desc {
   margin: 0;
   color: var(--ds-bone);
-  line-height: 10px;
+  line-height: 9px;
 }
 
 .ds-dungeon-card__section {
@@ -548,7 +588,7 @@
 
 .ds-dungeon-card__foes {
   color: var(--ds-bone-dim);
-  line-height: 10px;
+  line-height: 9px;
 }
 
 .ds-dungeon-card__boss {
@@ -577,7 +617,7 @@
 
 /* Loadout check right sidebar */
 .ds-gate__loadout {
-  width: 200px;
+  width: 184px;
   flex: none;
 }
 

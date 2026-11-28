@@ -109,6 +109,7 @@ export function DungeonSelectScreen(_props: ScreenProps) {
             const unlocked = v.unlockedDungeons.includes(d.id);
             const enterable = d.available && unlocked;
             const deepest = v.progress[d.id] ?? 0;
+            const underLeveled = h !== null && d.recommendedLevel !== null && h.level < d.recommendedLevel;
             return (
               <Panel
                 key={d.id}
@@ -119,17 +120,29 @@ export function DungeonSelectScreen(_props: ScreenProps) {
               >
                 <div class="ds-label ds-dungeon-card__sub">{d.subtitle}</div>
                 <div class="ds-dungeon-card__meta">
-                  <span
-                    class={`ds-dungeon-card__state ${enterable ? 'ds-dungeon-card__state--open' : 'ds-dungeon-card__state--locked'}`}
-                    data-testid={`dungeon_select-state-${d.id}`}
-                    data-unlocked={String(enterable)}
-                  >
-                    <Icon source={uiIcon(enterable ? 'check' : 'lock')} />
-                    <span>{enterable ? 'Unlocked' : d.available ? 'Locked' : 'Sealed'}</span>
-                  </span>
-                  <span class="ds-dungeon-card__depth" data-testid={`dungeon_select-depth-${d.id}`} data-depth={deepest}>
-                    {deepest > 0 ? `Depth ${deepest}` : 'Unexplored'}
-                  </span>
+                  <div class="ds-dungeon-card__meta-row">
+                    <span
+                      class={`ds-dungeon-card__state ${enterable ? 'ds-dungeon-card__state--open' : 'ds-dungeon-card__state--locked'}`}
+                      data-testid={`dungeon_select-state-${d.id}`}
+                      data-unlocked={String(enterable)}
+                    >
+                      <Icon source={uiIcon(enterable ? 'check' : 'lock')} />
+                      <span>{enterable ? 'Unlocked' : d.available ? 'Locked' : 'Sealed'}</span>
+                    </span>
+                    <span class="ds-dungeon-card__depth" data-testid={`dungeon_select-depth-${d.id}`} data-depth={deepest}>
+                      {deepest > 0 ? `Depth ${deepest}` : 'Unexplored'}
+                    </span>
+                  </div>
+                  {(d.dangerTier !== null || d.recommendedLevelLabel !== null) && (
+                    <div
+                      class={`ds-dungeon-card__danger ${underLeveled ? 'ds-dungeon-card__danger--high' : ''}`}
+                      data-testid={`dungeon_select-danger-${d.id}`}
+                      data-underleveled={String(underLeveled)}
+                    >
+                      <span>{d.dangerTier ? `Danger: ${d.dangerTier}` : 'Danger'}</span>
+                      {d.recommendedLevelLabel !== null && <span>Rec. {d.recommendedLevelLabel}</span>}
+                    </div>
+                  )}
                 </div>
 
                 <p class="ds-dungeon-card__desc">{d.description}</p>
