@@ -197,9 +197,9 @@ export function carriedStressPerRoom(items: readonly ItemInstance[]): number {
   return total;
 }
 
-/** Same base, stackable, different instances and room in at least one of them. */
+/** Same base, stackable, different instances, same provenance (`foundThisRun`) and room in at least one of them. */
 export function canStack(a: ItemInstance, b: ItemInstance): boolean {
-  if (a.id === b.id || a.baseId !== b.baseId) return false;
+  if (a.id === b.id || a.baseId !== b.baseId || !!a.foundThisRun !== !!b.foundThisRun) return false;
   const max = baseOf(a).maxStack;
   return max > 1 && (a.stack < max || b.stack < max);
 }

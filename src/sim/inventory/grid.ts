@@ -69,9 +69,13 @@ export function stackRoom(item: ItemInstance, grid: Grid | null = null): number 
   return Math.max(0, stackCap(grid, item) - item.stack);
 }
 
-/** Two different instances of the same stackable base (they could merge given room). */
+/**
+ * Two different instances of the same stackable base with the same provenance (both found this run or both not):
+ * they could merge given room. Keeping found and carried-in units apart keeps the extraction summary exact
+ * (play-astra #626.4); the flag is cleared in the village, after which they merge again.
+ */
 export function sameStackable(a: ItemInstance, b: ItemInstance): boolean {
-  return a.id !== b.id && a.baseId === b.baseId && baseOf(a).maxStack > 1;
+  return a.id !== b.id && a.baseId === b.baseId && baseOf(a).maxStack > 1 && !!a.foundThisRun === !!b.foundThisRun;
 }
 
 function covers(grid: Grid, p: Placement, x: number, y: number): boolean {
@@ -160,7 +164,6 @@ export function placeTx(grid: Grid, item: ItemInstance, x: number, y: number, ro
     const moved = Math.min(item.stack, stackRoom(target, grid));
     tx.set(target, 'stack', target.stack + moved);
     tx.set(item, 'stack', item.stack - moved);
-    markMergedFound(target, item, tx);
     if (item.stack === 0 && own) tx.remove(grid, item.id);
     return { ok: true, value: { merged: true, leftover: item.stack } };
   }
@@ -205,19 +208,10 @@ export function mergeIntoGridTx(grid: Grid, item: ItemInstance, tx: Tx): { x: nu
     if (moved <= 0) continue;
     tx.set(target, 'stack', target.stack + moved);
     tx.set(item, 'stack', item.stack - moved);
-    markMergedFound(target, item, tx);
     const p = placementOf(grid, target.id);
     if (p) last = { x: p.x, y: p.y };
   }
   return last;
-}
-
-/**
- * Provenance of merged stacks (policy): a stack that received units found this run is found this run as a whole
- * (it holds loot from this expedition; the extraction summary may over-count, never under-count).
- */
-export function markMergedFound(target: ItemInstance, source: ItemInstance, tx: Tx): void {
-  if (source.foundThisRun && !target.foundThisRun) tx.set(target, 'foundThisRun', true);
 }
 
 /** Makes a new instance id (state level passes one backed by `GameState.ids`). */

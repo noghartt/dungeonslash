@@ -23,7 +23,7 @@ import type {
   PlacementCheck,
   Result,
 } from '../types';
-import { autoPlaceTx, checkGrid, markMergedFound, placementOf, spreadTx, rotateInGrid, splitOff, stackCap, stackRoom } from './grid';
+import { autoPlaceTx, checkGrid, placementOf, spreadTx, rotateInGrid, splitOff, stackCap, stackRoom } from './grid';
 import type { MintId } from './grid';
 import { canEquip, isScrollSlotSealed, isTwoHanded, scrollSlotsFor, stowTx } from './hero';
 import { Tx } from './tx';
@@ -249,11 +249,6 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
   let units = count ?? item.stack;
   if (!Number.isInteger(units) || units < 1 || units > item.stack) return no('invalid');
   let partial = units < item.stack;
-  const srcRoot = rootOfLocation(state, src.location);
-  const dstRoot = rootOfLocation(state, dest);
-  const markFound = (it: ItemInstance): void => {
-    if (state.run && srcRoot === 'loot' && (dstRoot === 'hero' || dstRoot === 'scrolls') && !it.foundThisRun) tx.set(it, 'foundThisRun', true);
-  };
 
   if (target.kind === 'grid') {
     const grid = findGrid(state, target.gridId);
@@ -276,8 +271,6 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
         const moved = Math.min(units, stackRoom(into, grid));
         tx.set(into, 'stack', into.stack + moved);
         tx.set(item, 'stack', item.stack - moved);
-        markFound(into);
-        markMergedFound(into, item, tx);
         return ok({ merged: true, newItemId: into.id, check });
       }
       if (!check.ok) return { ok: false, reason: check.reason ?? 'invalid', check };
@@ -286,7 +279,6 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
       piece.rotated = rotated;
       tx.set(item, 'stack', item.stack - units);
       tx.add(grid, { x: target.x, y: target.y, item: piece });
-      markFound(piece);
       return ok({ merged: false, newItemId: id, check });
     }
 
@@ -296,8 +288,6 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
       if (!into) return no('not_found');
       const moved = Math.min(item.stack, stackRoom(into, grid));
       tx.set(into, 'stack', into.stack + moved);
-      markFound(into);
-      markMergedFound(into, item, tx);
       if (moved === item.stack) detach(state, hero, src, tx);
       else tx.set(item, 'stack', item.stack - moved);
       return ok({ merged: true, check });
@@ -312,7 +302,6 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
         tx.add(grid, { x: target.x, y: target.y, item });
       }
       if (item.rotated !== rotated) tx.set(item, 'rotated', rotated);
-      markFound(item);
       return ok({ merged: false, check });
     }
     if (check.swapWith) {
@@ -324,7 +313,6 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
       if (item.rotated) tx.set(item, 'rotated', false);
       const back = relocate(state, hero, occupant, src.location, tx);
       if (!back.ok) return { ok: false, reason: check.reason ?? 'overlap', check };
-      markFound(item);
       return ok({ swapped: occupant.id, merged: false, check: { ...check, ok: true, reason: undefined } as PlacementCheck });
     }
     return { ok: false, reason: check.reason ?? 'invalid', check };
@@ -354,7 +342,6 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
         if (!moved.ok) return no('two_handed', 'no room for the off-hand item');
       }
     }
-    markFound(item);
     const check: PlacementCheck = occupant ? { ok: true, cells: [], swapWith: occupant.id } : empty;
     return ok({ merged: false, check, ...(occupant ? { swapped: occupant.id } : {}) });
   }
@@ -378,7 +365,6 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
     const back = relocate(state, hero, occupant, src.location, tx);
     if (!back.ok) return no('no_space');
   }
-  markFound(item);
   const check: PlacementCheck = occupant ? { ok: true, cells: [], swapWith: occupant.id } : empty;
   return ok({ merged: false, check, ...(occupant ? { swapped: occupant.id } : {}) });
 }
@@ -464,7 +450,8 @@ export function canPlace(state: GameState, itemId: InstanceId, target: ItemTarge
  * same base merges, onto an occupied slot swaps), equipment slot (the occupant goes where the item came from,
  * else is stowed; a two-hander pushes the off-hand item out) or prepared scroll slot (village / Rest room only).
  * The secure pouch never moves (`slot_blocked`). A stack larger than the target grid allows (coin purse →
- * elsewhere) moves only what fits. Moving units out of the loot pile marks them found this run.
+ * elsewhere) moves only what fits. Moves never change `foundThisRun`: provenance is set where loot is created
+ * (sim/run) and stacks only merge with stacks of the same provenance.
  */
 export function moveItem(state: GameState, itemId: InstanceId, target: ItemTarget, count?: number): Result<{ swapped?: InstanceId; merged: boolean }> {
   return run(state, (tx) => {
@@ -556,7 +543,6 @@ export function quickMove(state: GameState, itemId: InstanceId): Result<ItemLoca
     if (!accHero.ok) return accHero;
     return run(state, (tx) => {
       detach(state, hero, found, tx);
-      if (state.run && root === 'loot' && !found.item.foundThisRun) tx.set(found.item, 'foundThisRun', true);
       return stowTx(hero, found.item, tx, minter(state, tx));
     });
   }
