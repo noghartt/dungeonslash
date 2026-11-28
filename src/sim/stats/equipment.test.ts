@@ -174,6 +174,21 @@ describe('tree changes with prepared scrolls (sealed slots, #476)', () => {
     expect(h.inventory.scrolls.map((x) => x?.id ?? null)).toEqual([null, 'a']);
   });
 
+  it('[null, null, C] at stat 1 stays as is; recovery to 3 unseals C in place', () => {
+    const h = blankHero({ origin: 'templar' });
+    h.inventory.scrolls = [null, null, item('scroll_pyre', { id: 'C' })];
+    syncScrollSlotCount(h, 1);
+    expect(h.inventory.scrolls.map((x) => x?.id ?? null)).toEqual([null, null, 'C']);
+    expect(sealedScrollSlots(h, 1)).toEqual([1, 2]);
+    // an unrelated allocation while C is sealed succeeds and moves nothing
+    h.skillPoints = 1;
+    expect(allocateNode(h, 'ring_0').ok).toBe(true);
+    expect(h.inventory.scrolls.map((x) => x?.id ?? null)).toEqual([null, null, 'C']);
+    syncScrollSlotCount(h, 3);
+    expect(h.inventory.scrolls.map((x) => x?.id ?? null)).toEqual([null, null, 'C']);
+    expect(sealedScrollSlots(h, 3)).toEqual([]);
+  });
+
   it('allocations with prepared scrolls in buffed slots never move them', () => {
     const boon = { buffs: [{ id: 'b', name: 'Boon', positive: true, bonus: { modifiers: [{ target: 'scrollSlots' as const, kind: 'flat' as const, value: 1 }] } }] };
     const h = blankHero({ origin: 'templar' });
