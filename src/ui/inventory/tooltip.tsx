@@ -12,6 +12,7 @@ import { getSet } from '../../data/sets';
 import { findItem } from '../../sim/inventory';
 import { affixModifiers, baseOf, equipmentSynergies, formatModifier, itemArmor, itemBonusParts, itemName, itemTags, itemValue } from '../../sim/items';
 import { computeStats } from '../../sim/stats';
+import { describeSpell } from '../../sim/combat';
 import type { Hero, InstanceId, ItemInstance } from '../../sim/types';
 import { activeShop, compareHeld } from './feedback';
 import { sellPrice } from '../../sim/village';
@@ -128,6 +129,18 @@ function ItemCard({ item, hero, price, caption, warning, sells = null }: { item:
 
   const flavour = item.rarity === 'relic' && item.relicId ? getRelic(item.relicId).description : base.description;
 
+  // scrolls and tomes say what the spell does, for this hero (sim/combat describeSpell); a prepared copy is asked
+  // about its own slot so a sealed one shows the unmet line
+  let spell: ReturnType<typeof describeSpell> | null = null;
+  if (base.spell) {
+    const slot = hero ? hero.inventory.scrolls.findIndex((x) => x?.id === item.id) : -1;
+    try {
+      spell = describeSpell(base.spell.spellId, base.spell.form, hero ?? undefined, slot >= 0 ? slot : undefined);
+    } catch {
+      spell = null;
+    }
+  }
+
   return (
     <div class={`inv-tip__card inv-tip__card--${item.rarity}`}>
       {caption && <div class="inv-tip__caption">{caption}</div>}
@@ -142,6 +155,16 @@ function ItemCard({ item, hero, price, caption, warning, sells = null }: { item:
         </div>
       )}
       <Lines lines={core} cls="inv-tip__core" />
+      {spell && (
+        <div class="inv-tip__lines inv-tip__spell" data-testid="item-tooltip-spell">
+          {spell.summary && <div class="inv-tip__spell-summary">{spell.summary}</div>}
+          {spell.lines.map((l, i) => (
+            <div key={i} class={`inv-tip__spell-${l.kind} ${l.met === false ? 'inv-unmet' : ''}`} data-met={l.met === undefined ? undefined : String(l.met)}>
+              {l.text}
+            </div>
+          ))}
+        </div>
+      )}
       <Lines lines={implicit} cls="inv-tip__implicit" />
       {item.affixes.length > 0 && (
         <div class="inv-tip__lines">

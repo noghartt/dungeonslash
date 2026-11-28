@@ -1221,3 +1221,23 @@
     inset 0 0 0 2px var(--ds-void),
     0 0 0 1px var(--ds-gold);
 }
+.inv-tip__spell-summary {
+  color: var(--ds-parchment);
+  margin-bottom: 1px;
+}
+.inv-tip__spell-effect {
+  color: var(--ds-bone-bright);
+}
+.inv-tip__spell-target,
+.inv-tip__spell-accuracy {
+  color: var(--ds-bone);
+}
+.inv-tip__spell-cost {
+  color: var(--ds-essence);
+}
+.inv-tip__spell-requirement {
+  color: var(--ds-bone-dim);
+}
+.inv-tip__spell .inv-unmet {
+  color: var(--ds-bad);
+}
