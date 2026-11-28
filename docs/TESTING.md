@@ -164,7 +164,7 @@ rations/torches/bandages with `village.buy`, `sell`, services, vault/pouch upgra
 | check | meaning |
 |---|---|
 | JSON | state is plain data a save can restore: no NaN/Infinity, functions, symbols, BigInt, class instances, accessors, **non-enumerable properties**, `undefined` values (a save drops them), cycles, and no object shared by two places (a save would split it). Checked first: a non-serializable state is reported alone, as a seed artifact, before any structural walk |
-| grids | every grid (pockets, equipped belt/backpack/pouch, stash, loot, nested containers): positive integer size, ids and `owner` consistent, items in bounds, no overlap (rotation aware), slot grids one item per slot, filters, stack ≤ `maxStack`, container nesting rule (strictly smaller area), `stashOnly`, equipment slot fit, two-hander blocks the off hand, scroll slots (contract-5: the array may exceed the `scrollSlots` stat — sealed slots — but never fall short) |
+| grids | every grid (pockets, equipped belt/backpack/pouch, stash, loot, nested containers): positive integer size, ids and `owner` consistent, items in bounds, no overlap (rotation aware), slot grids one item per slot, filters, stack ≤ `maxStack`, container nesting rule (strictly smaller area), `stashOnly`, equipment slot fit, two-hander blocks the off hand, scroll slots (contract-5, rulings #476/#477: `scrolls.length ≥ scrollSlots`; outside a fight it equals the stat or exceeds it with an occupied last slot — sealed scrolls stay, empty holes before them are fine, only trailing empties are trimmed) |
 | ids / duplicates | every item instance id appears once in the whole state, shop stock included |
 | hero | level 1..60, `0 ≤ xp < xpToNext`, points ≥ 0, stress 0..200, one of affliction/virtue, `validateBody` empty, part HP within `[0, partMaxHp]`, severed ⇒ 0 HP |
 | village | gold is a non-negative integer, stash `10 × (12 + 4·vaultLevel)`, vault/pouch levels, meta counters |
@@ -249,7 +249,7 @@ sim-world's bench): the two should agree within sampling noise — a persistent 
 ## `pnpm verify`
 
 Runs typecheck, test, boundaries, build, smoke (`/`, `/gallery.html`, `/jukebox.html`) and `pnpm e2e` (all scenarios); prints one line
-per step and a final table; failing steps show the first failure (25 lines of context). `--full` adds `art:check`, `audio:check` and a short `sim:fuzz` (a step that exits 3 = "not implemented yet": sim stubs throw, or `/gallery.html` still has no `window.__gallery`, is *skipped*; `--require-all` turns the skip into a failure — use it once everything has landed);
+per step and a final table; failing steps show the first failure (25 lines of context). `--full` adds `art:check`, `audio:check` and a short `sim:fuzz` (a step that exits 3 = "not implemented yet": sim stubs throw, or `/gallery.html` still has no `window.__gallery`, is *skipped*; `--require-all` turns the skip into a failure; **implied by `--full`** now that nothing is stubbed, `--allow-skip` opts out);
 `--only a,b`, `--skip a,b`, `--bail` are available. smoke/e2e/art/audio are skipped when the build failed. This is the
 gate before every merge.
 

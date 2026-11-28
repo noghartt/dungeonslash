@@ -103,6 +103,17 @@ await check('sim invariants: a healthy state is clean, every corruption is repor
       try { corrupt(st); msgs = checkState(st, env).join('\n'); } finally { mini.baseOf({ baseId: 'sword' }).weapon.hands = 1; }
       must(msgs.includes(needle), `corruption "${needle}" not detected; got:\n${msgs || '(nothing)'}`);
     }
+    // scroll slots (contract-5, rulings #476/#477)
+    {
+      const withSlots = (scrolls, stat, phase) => { const st = fresh(); st.hero.inventory.scrolls = scrolls; if (phase) { st.run = { status: 'room', room: { phase }, map: { nodes: [] } }; } return checkState(st, { ...env, scrollSlots: () => stat, validateLevel: undefined }).filter((m) => m.includes('scroll slots')); };
+      const sc = () => ({ ...cp(fresh().hero.inventory.equipment.mainHand), baseId: 'ruby', id: 'zscroll' }); // any instance, only presence matters
+      must(withSlots([], 1).length === 1, 'too few slots must be flagged');
+      must(withSlots([null], 1).length === 0, 'equal length is fine');
+      must(withSlots([null, null, sc()], 1).length === 0, 'holes before a sealed scroll are fine (#477)');
+      must(withSlots([sc(), null], 1).length === 1, 'a trailing empty slot beyond the stat must be flagged outside fights');
+      must(withSlots([sc(), null], 1, 'combat').length === 0, 'the list is frozen in a fight: length >= stat is enough');
+      must(withSlots([null], 2, 'combat').length === 1, 'too few slots in a fight is still flagged');
+    }
     // events
     must(checkEvents([{ type: 'combatStart' }, { type: 'death', target: 'a' }, { type: 'turnStart', actor: 'a' }, { type: 'combatEnd' }]).some((m) => m.includes('dead combatant')), 'dead actor not detected');
     must(checkEvents([{ type: 'combatStart' }, { type: 'turnStart', actor: 'a' }]).some((m) => m.includes('without combatEnd')), 'missing combatEnd not detected');
