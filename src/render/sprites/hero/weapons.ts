@@ -389,8 +389,8 @@ function heldLantern(g: PixelBuffer, b: BoneXf): void {
 export const OFFHANDS: Partial<Record<ItemBaseId, OffVisual>> = {
   wooden_buckler: { cls: 'shield', front: true, draw: (g, b) => shieldFace(g, ...P(b, 1), false) },
   kite_shield: { cls: 'shield', front: true, draw: (g, b) => shieldFace(g, ...P(b, 1), true) },
-  flintlock_pistol: { cls: 'firearm', front: false, draw: (g, b) => firearm(g, b, false) },
-  blunderbuss: { cls: 'firearm', front: false, draw: (g, b) => firearm(g, b, true) },
+  flintlock_pistol: { cls: 'firearm', front: true, draw: (g, b) => firearm(g, b, false) },
+  blunderbuss: { cls: 'firearm', front: true, draw: (g, b) => firearm(g, b, true) },
   grimoire_catalyst: { cls: 'catalyst', front: true, draw: (g, b, c) => grimoire(g, b, c.t), emissive: [V[6]!] },
   holy_censer: { cls: 'censer', front: true, draw: (g, b, c) => censer(g, b, c.t), emissive: [G[7]!], light: (x, y) => ({ x, y: y + 9, radius: 40, color: LIGHT.candle, flicker: 0.2, seed: 41, intensity: 0.6 }) },
   torch: { cls: 'torch', front: false, draw: (g, b, c) => torch(g, b, c.t), emissive: [G[5]!, G[7]!], light: (x, y) => ({ x, y: y - 14, radius: 150, color: LIGHT.torch, flicker: 0.18, seed: 42, intensity: 1 }) },

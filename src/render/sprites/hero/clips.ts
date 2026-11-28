@@ -36,8 +36,8 @@ export function stanceFor(l: Loadout): Pose {
         Object.assign(base, { armB: 0.75, foreB: 0.85, weaponB: 0 });
         break;
       case 'firearm':
-        // pistol held low and forward, muzzle down, ready to come up
-        Object.assign(base, { armB: 0.35, foreB: 0.55, weaponB: -1.2 });
+        // pistol held at the chest ahead of the coat, muzzle down-forward, clear of the cleaver hand
+        Object.assign(base, { armB: 0.95, foreB: 0.45, weaponB: -1.5 });
         break;
       case 'catalyst':
         Object.assign(base, { armB: 0.35, foreB: 1.15, weaponB: -0.9 });
@@ -230,10 +230,11 @@ export function heroClips(l: Loadout, sk: Skeleton): Partial<Record<ActorAnim, R
     stance,
     950,
     [
-      [0.3, { angles: { torso: -0.05, armB: 1.15, foreB: -0.2, weaponB: -0.55, head: -0.05 } }, ease.out],
-      [0.45, { angles: { torso: -0.05, armB: 1.15, foreB: -0.2, weaponB: -0.55 } }],
-      [0.52, { root: [-2, 0], angles: { torso: -0.15, armB: 1.55, foreB: -0.15, weaponB: -0.2 } }, ease.out],
-      [0.75, { angles: { torso: -0.05, armB: 1.2, foreB: -0.2, weaponB: -0.5 } }],
+      // (deltas on the firearm stance armB 0.95 / foreB 0.45 / weaponB -1.5): aim at arm's length, recoil kicks up
+      [0.3, { angles: { torso: -0.05, armB: 0.55, foreB: -0.1, weaponB: -0.25, head: -0.05 } }, ease.out],
+      [0.45, { angles: { torso: -0.05, armB: 0.55, foreB: -0.1, weaponB: -0.25 } }],
+      [0.52, { root: [-2, 0], angles: { torso: -0.15, armB: 0.95, foreB: -0.05, weaponB: 0.1 } }, ease.out],
+      [0.75, { angles: { torso: -0.05, armB: 0.6, foreB: -0.1, weaponB: -0.2 } }],
     ],
     { release: 0.45, impact: 0.47 },
   );
