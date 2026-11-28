@@ -3,7 +3,7 @@ import { scribe, SEAL, roots, third } from './notation';
 // the Great only enters after the quieter Swell has asked its question.
 export function title() {
   const w = scribe(50, 68, 4, ['Introit · Swell', 'Answer · Great', 'Night office', 'Recessional'], 8);
-  const ground = roots('0 1 -5 0 -4 -7 1 -5 0 -2 -4 -5 -7 -4 1 -5 5 3 1 0 -2 -7 -4 -5 0 1 -5 -4 -7 1 -5 0');
+  const ground = roots('0 1 -5 0 -4 -7 1 -5 0 1 -5 0 -4 -7 1 -5 5 3 1 0 -2 -7 -4 -5 0 1 -5 0 -4 -7 1 -5');
   const hymn = [
     SEAL,
     '5:2 8:1 7',
@@ -36,7 +36,7 @@ export function title() {
     if (i % 2 === 0) w.note('cello', b, 3, 0.92, n - 13, v * 0.9);
     if (s !== 2) {
       w.chord(s === 0 ? 'choir' : 'organ', b, 0.13, 2.7, [r + third(r), r + 7], v * 0.62);
-      if (i % 2 === 1) w.line('cello', b, '7 5 3:2', r - 12, v * 0.8);
+      if (i % 2 === 1) w.line('cello', b, `7 5 ${third(r)}:2`, r - 12, v * 0.8);
     } else w.note('bell', b, 2, 1.1, r + 7, 0.46);
     if (s === 3 && i % 2 === 0) w.note('bell', b, 0, 3, r + 12, 0.83);
   });
@@ -81,7 +81,7 @@ export function village() {
       'viol',
       b,
       s === 2
-        ? ['12:3', '13:2 7', '3:3', '2:3', '_:1 3:2', '5:3', '1:2 5', '2:2 -1'][i]!
+        ? ['12:1.125 13:.375 7:.75 3:.75', '13:2 7', '3:3', '2:3', '_:1 3:2', '5:3', '1:2 5', '2:2 -1'][i]!
         : (s === 1 ? dance : tune)[i]!,
       s === 3 && i === 4 ? 12 : 0,
       s === 2 ? 0.65 : 0.91,

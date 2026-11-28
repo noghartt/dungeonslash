@@ -18,6 +18,7 @@ interface Transport {
   strip: GainNode;
   origin: number;
   cursor: number;
+  ramp: { start: number; end: number; from: number; to: number };
   retireAt?: number;
   timer: ReturnType<typeof setInterval>;
 }
@@ -41,10 +42,12 @@ function release(seconds: number) {
   for (const tr of transports) {
     if ((tr.retireAt ?? Infinity) <= t + seconds) continue;
     tr.retireAt = t + seconds;
-    const p = tr.strip.gain;
+    const p = tr.strip.gain,
+      { start, end, from, to } = tr.ramp;
+    const value = from + (to - from) * clamp((t - start) / (end - start));
+    tr.ramp = { start: t, end: tr.retireAt, from: value, to: 0 };
     if (typeof p.cancelAndHoldAtTime === 'function') p.cancelAndHoldAtTime(t);
     else {
-      const value = p.value;
       p.cancelScheduledValues(t);
       p.setValueAtTime(value, t);
     }
@@ -109,7 +112,14 @@ export const audio = {
     const strip = gain(c, 0, mix.music);
     strip.gain.setValueAtTime(0, t);
     strip.gain.linearRampToValueAtTime(1, t + fade);
-    const tr: Transport = { id, strip, origin: t + 0.016, cursor: 0, timer: setInterval(tick, 35) };
+    const tr: Transport = {
+      id,
+      strip,
+      origin: t + 0.016,
+      cursor: 0,
+      ramp: { start: t, end: t + fade, from: 0, to: 1 },
+      timer: setInterval(tick, 35),
+    };
     transports.add(tr);
     active = tr;
     function tick() {

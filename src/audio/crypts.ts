@@ -30,7 +30,7 @@ export function ossuary() {
       w.note('choir', b, rng() * 0.45, 3 + rng(), r + 7, 0.53);
       if (i % 3 === 0) w.note('bell', b, 3.3, 0.9, r + 19, 0.49);
     }
-    if (s === 3) w.line('cello', b, i % 2 ? '_:2 3:2 1' : '0:3 -2:2', r, 0.67);
+    if (s === 3) w.line('cello', b, i % 2 ? `_:2 ${third(r)}:2 1` : '0:3 -2:2', r, 0.67);
     if (b % 2 === 0) w.note('wind', b, rng() * 0.9, 6 + rng(), r, s === 2 ? 1 : 0.58);
     if (rng() < 0.59) w.note('whisper', b, 1 + rng() * 2, 1.4 + rng(), r, 0.59);
     for (let j = 0; j < 1 + Number(s === 2); j++)
@@ -48,7 +48,7 @@ export function cathedral() {
       8,
     ),
     rng = die(548);
-  const g = roots('0 1 0 -5 -4 1 -5 0 -5 -4 -2 0 1 -7 -5 -5 0 3 1 -5 -4 -7 1 -5 0 1 -5 -4 -7 1 -5 0');
+  const g = roots('0 1 0 -5 -4 1 -5 0 -5 -4 -2 0 1 -7 -5 -5 0 1 0 -5 -4 1 -5 0 0 1 0 -5 -4 1 -5 0');
   const chant = [
     '7:2 8 7',
     '5:1.5 8:.5 13:2',
@@ -68,7 +68,16 @@ export function cathedral() {
     if (s === 1 || s === 2) {
       w.note('cello', b, 0, 2.75, r - 12, 0.89);
       w.note('cello', b, 3, 0.8, g[(b + 1) % 32]! - 13, 0.72);
-      w.line('choir', b, answer[(i + 2) % 8]!, 0, 0.72);
+      // Alto response moves in contrary motion to the chant, landing on the local third or fifth.
+      w.line(
+        'choir',
+        b,
+        (s === 1
+          ? ['7:3 11', '12:2 8:2', '10:2 5:2', '7:2 3:2', '8:2 5:2', '8:3 12', '11:2 2:2', '11:2 7:2']
+          : ['3:3 0', '8:2 5:2', '7 10 7:2', '2:2 -1:2', '3:2 0:2', '5:3 1', '2:2 -1:2', '3:2 0:2'])[i]!,
+        0,
+        0.68,
+      );
     }
     if (s === 2) {
       w.chord('organ', b, 0.2, 1.7, [r + third(r), r + 7], 0.8);

@@ -1,9 +1,21 @@
 import { SFX_IDS, type SfxId } from './ids';
-import { env, filter, grit, hiss, random, tone } from './synth';
+import { env, filter, gain, grit, hiss, random, tone } from './synth';
 // Time offsets below are relative to contact: a transient, a body, then the material's response.
 function paint(c: OfflineAudioContext, id: SfxId) {
-  const d = c.destination,
+  const d = gain(c, 1, c.destination),
     r = random(733 + SFX_IDS.indexOf(id));
+  const large = /bell|boss_roar|spell_|chime|_sting/.test(id),
+    ui = id.startsWith('ui_');
+  // Bake three damped reflections into each world-space sample. UI stays at the listener's ear.
+  if (!ui)
+    for (const t of [0.027, 0.041, 0.063]) {
+      const delay = c.createDelay();
+      delay.delayTime.value = t * (large ? 1.65 : 1);
+      d.connect(delay);
+      const damp = filter(c, gain(c, large ? 0.18 : 0.087, c.destination), 'lowpass', large ? 2140 : 1570);
+      delay.connect(damp);
+      damp.connect(gain(c, large ? 0.39 : 0.21, delay));
+    }
   let end = 0;
   function ping(
     t: number,
@@ -291,19 +303,21 @@ function paint(c: OfflineAudioContext, id: SfxId) {
     default:
       id satisfies never;
   }
-  return end;
+  return end + (ui ? 0 : large ? 0.64 : 0.23);
 }
 const samples = new Map<SfxId, Promise<AudioBuffer>>();
 export function sample(id: SfxId) {
   let cached = samples.get(id);
   if (!cached) {
     cached = (async () => {
-      const c = new OfflineAudioContext(1, 32000 * 3, 32000),
+      const c = new OfflineAudioContext(1, 32000 * 4, 32000),
         end = paint(c, id);
       const b = await c.startRendering(),
-        length = Math.ceil(end * b.sampleRate),
-        trim = c.createBuffer(1, length, b.sampleRate);
-      const dry = b.getChannelData(0),
+        dry = b.getChannelData(0);
+      let length = Math.ceil(end * b.sampleRate);
+      while (length > 1 && Math.abs(dry[length - 1]!) < 0.000065) length--;
+      length = Math.min(b.length, length + 96);
+      const trim = c.createBuffer(1, length, b.sampleRate),
         out = trim.getChannelData(0);
       let peak = 0;
       for (let i = 0; i < length; i++) peak = Math.max(peak, Math.abs(dry[i]!));
@@ -313,7 +327,7 @@ export function sample(id: SfxId) {
           /^(hit_|block_|parry|crit_|gunshot|blood_|gore_|dismember|bone_crunch|decapitate|boss_roar)/.test(
             id,
           );
-      const target = ui ? 0.31 : front ? 0.95 : 0.65;
+      const target = id === 'ui_hover' ? 0.2 : ui ? 0.31 : front ? 0.95 : 0.65;
       for (let i = 0; i < length; i++) out[i] = (dry[i]! * target) / Math.max(0.001, peak);
       return trim;
     })();
