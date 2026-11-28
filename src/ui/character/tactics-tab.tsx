@@ -3,7 +3,7 @@
  * reorder (drag the handle or the arrows), pick conditions and actions from the contract's kinds and the hero's
  * loadout; validated by sim/combat `validateTactics`, saved through `setTactics`.
  */
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isNotImplemented } from '../../core/errors';
 import { nextId, uiId } from '../../core/ids';
 import { appEvents, game } from '../../app/game';
@@ -80,6 +80,25 @@ export function actionChoices(h: Hero): ActionChoices & { skillsVerified: boolea
   return { skills, spells, items, skillsVerified };
 }
 
+/** A problem as shown: severity 'info' for rules that only wait for a belt item the hero does not carry. */
+export interface ShownProblem {
+  index: number;
+  severity: 'error' | 'warning' | 'info';
+  message: string;
+}
+
+function shownProblem(p: TacticProblem, rules: readonly TacticRule[], h: Hero): ShownProblem {
+  const sev = p.severity as string;
+  const rule = rules[p.index];
+  if (sev === 'info') return { index: p.index, severity: 'info', message: p.message };
+  if (p.severity === 'warning' && rule?.do.kind === 'item') {
+    const base = rule.do.baseId;
+    const onBelt = (heroGrids(h).belt?.items ?? []).some((pl) => pl.item.baseId === base);
+    if (!onBelt) return { index: p.index, severity: 'info', message: `Waits until you carry ${itemLabel(base)} on the belt.` };
+  }
+  return { index: p.index, severity: p.severity, message: p.message };
+}
+
 function tryValidate(h: Hero, rules: TacticRule[]): TacticProblem[] | null {
   try {
     return validateTactics(h, rules);
@@ -110,7 +129,9 @@ export function TacticsTab() {
   }, [savedKey]);
 
   const choices = useMemo(() => (h ? actionChoices(h) : { skills: [], spells: [], items: [], skillsVerified: false }), [h]);
-  const problems = useMemo(() => (h ? tryValidate(h, draft) : null), [h, draft]);
+  const raw = useMemo(() => (h ? tryValidate(h, draft) : null), [h, draft]);
+  // a rule waiting for an item the hero does not carry is information, not a fault (play-opus #651)
+  const problems = useMemo(() => (raw && h ? raw.map((p) => shownProblem(p, draft, h)) : raw), [raw, draft, h]);
   if (!h) return <div class="ds-char-empty">No hero.</div>;
 
   const update = (i: number, fn: (r: TacticRule) => TacticRule): void => setDraft((d) => d.map((r, k) => (k === i ? fn(r) : r)));
@@ -161,6 +182,7 @@ export function TacticsTab() {
   };
 
   const errors = problems?.filter((p) => p.severity === 'error').length ?? 0;
+  const warnings = problems?.filter((p) => p.severity === 'warning').length ?? 0;
   const onHandleDown = (i: number) => (event: PointerEvent): void => {
     event.preventDefault();
     setDrag({ from: i, over: i });
@@ -261,7 +283,8 @@ export function TacticsTab() {
               </div>
               {own.map((p, k) => (
                 <div key={k} class={`ds-rule__problem ds-rule__problem--${p.severity}`} data-testid={`tactics-rule-${i}-problem`} data-severity={p.severity}>
-                  {p.severity === 'error' ? '✖' : '!'} {p.message}
+                  {p.severity === 'error' ? '✖ ' : p.severity === 'warning' ? '! ' : ''}
+                  {p.message}
                 </div>
               ))}
             </div>
@@ -301,7 +324,7 @@ export function TacticsTab() {
           ) : errors > 0 ? (
             <span class="ds-blood">{errors} rule{errors === 1 ? '' : 's'} cannot work.</span>
           ) : (
-            <span class="ds-dim">{problems.length ? `${problems.length} warning${problems.length === 1 ? '' : 's'}.` : 'All rules can work.'}</span>
+            <span class="ds-dim">{warnings ? `${warnings} warning${warnings === 1 ? '' : 's'}.` : 'All rules can work.'}</span>
           )}
         </span>
         <Button testid="tactics-save" variant="primary" size="small" disabled={!dirty || errors > 0} onClick={save}>
@@ -364,19 +387,13 @@ function ConditionEditor({
       </select>
       {fields.map((f) =>
         f.key === 'value' ? (
-          <input
+          <NumField
             key={f.key}
-            type="number"
-            class="ds-num"
-            data-testid={`${prefix}-value`}
+            testid={`${prefix}-value`}
             min={f.min}
             max={f.max}
-            value={String(rec['value'] ?? 0)}
-            // onInput, not onChange: preact/compat (loaded by other screens) remaps onChange of inputs to 'input'
-            onInput={(e) => {
-              const raw = (e.currentTarget as HTMLInputElement).value;
-              if (raw.trim() !== '') onChange(setConditionField(cond, 'value', raw));
-            }}
+            value={Number(rec['value'] ?? 0)}
+            onCommit={(raw) => onChange(setConditionField(cond, 'value', raw))}
           />
         ) : (
           <select key={f.key} class="ds-select" data-testid={`${prefix}-${f.key}`} value={String(rec[f.key])} onChange={(e) => onChange(setConditionField(cond, f.key, (e.currentTarget as HTMLSelectElement).value))}>
@@ -395,6 +412,48 @@ function ConditionEditor({
         </button>
       )}
     </span>
+  );
+}
+
+/**
+ * A number typed freely and clamped only when committed (blur, Enter, or the change event): clamping on every
+ * keystroke turned "45" typed over "35" into 100 (play-opus #651).
+ */
+function NumField({ testid, min, max, value, onCommit }: { testid: string; min: number; max: number; value: number; onCommit: (raw: string) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const commit = (raw: string): void => {
+    setText(null);
+    if (raw.trim() !== '' && Number(raw) !== value) onCommit(raw);
+  };
+  const latest = useRef(commit);
+  latest.current = commit;
+  return (
+    <input
+      type="number"
+      class="ds-num"
+      data-testid={testid}
+      min={min}
+      max={max}
+      value={text ?? String(value)}
+      onInput={(e) => setText((e.currentTarget as HTMLInputElement).value)}
+      onBlur={(e) => commit((e.currentTarget as HTMLInputElement).value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit((e.currentTarget as HTMLInputElement).value);
+        else if (e.key === 'Escape') {
+          // revert this field only: the app's Escape would close the whole screen and drop the draft
+          e.stopPropagation();
+          e.preventDefault();
+          setText(null);
+        }
+      }}
+      // a 'change' (native commit; also what scripts dispatch) commits too
+      ref={(el) => {
+        if (el && !(el as HTMLInputElement & { dsCommit?: boolean }).dsCommit) {
+          (el as HTMLInputElement & { dsCommit?: boolean }).dsCommit = true;
+          el.addEventListener('change', () => latest.current(el.value));
+        }
+      }}
+    />
   );
 }
 
