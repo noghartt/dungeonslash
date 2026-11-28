@@ -15,7 +15,7 @@ import { uiSound } from '../../app/ui-sound';
 import { isNotImplemented } from '../../core/errors';
 import { EQUIP_SLOTS } from '../../data/ids';
 import type { EquipSlot, ShopId } from '../../data/ids';
-import { canPlace } from '../../sim/inventory';
+import { canPlace, findItem, splitStack } from '../../sim/inventory';
 import { baseOf } from '../../sim/items';
 import { buy } from '../../sim/village';
 import type { FailReason, GameState, GridId, InstanceId, ItemInstance, ItemTarget } from '../../sim/types';
@@ -75,6 +75,8 @@ export interface SplitRequest {
   baseId: string;
   max: number;
   target: ItemTarget | null;
+  /** A shift-drop on a drop zone (sell counter): the chosen units go to that zone. */
+  zone?: string;
   /** Split from the context menu: the chosen units are then carried (sticky drag). */
   carry: boolean;
 }
@@ -88,6 +90,13 @@ export interface DropZone {
 }
 
 const zones = new Map<string, DropZone>();
+
+/** Hand `count` units of an owned item to a registered zone (after the split picker). */
+export function dropOnZone(zoneId: string, itemId: InstanceId, count: number): void {
+  const zone = zones.get(zoneId);
+  const found = findItem(gameStore.get(), itemId);
+  if (zone && found) zone.drop({ kind: 'item', itemId }, found.item, count);
+}
 
 /** Register a custom drop target (`data-drop="zone" data-zone="<id>"`); returns the unregister function. */
 export function registerDropZone(id: string, zone: DropZone): () => void {
@@ -162,6 +171,11 @@ function evaluate(d: DragState, t: DropTarget): DropCheck {
     const zone = zones.get(t.zone);
     if (!zone) return { ok: false, reason: 'invalid', cells: [] };
     try {
+      if (d.split && d.count === undefined) {
+        // shift-drag: the amount is asked on drop; check that at least one unit is welcome
+        const c = zone.check(d.source, d.item, 1);
+        return c.ok ? { ...c, label: 'Drop to choose how many' } : c;
+      }
       return zone.check(d.source, d.item, d.count);
     } catch (error) {
       return { ok: false, reason: isNotImplemented(error) ? 'not_implemented' : 'invalid', cells: [] };
@@ -170,6 +184,16 @@ function evaluate(d: DragState, t: DropTarget): DropCheck {
   const target = toItemTarget(t, d.rotated);
   if (!target) return { ok: false, reason: 'invalid', cells: [] };
   if (d.source.kind === 'item') {
+    const partial = d.split || (d.count !== undefined && d.count < d.item.stack);
+    if (partial) {
+      // a part of a stack only goes into a grid cell, and the preview is the exact split (on a copy)
+      if (target.kind !== 'grid') return { ok: false, reason: 'invalid', message: 'a split stack goes into a bag or the stash', cells: [] };
+      const copy = structuredClone(s);
+      const res = splitStack(copy, d.source.itemId, d.count ?? 1, target);
+      if (!res.ok) return { ok: false, reason: res.reason, cells: rectCells(t, d), ...(res.message ? { message: res.message } : {}) };
+      const merged = findItem(s, res.value.newItemId) !== null;
+      return merged ? { ok: true, cells: rectCells(t, d), mergeInto: res.value.newItemId } : { ok: true, cells: rectCells(t, d) };
+    }
     const c = canPlace(s, d.source.itemId, target);
     const out: DropCheck = { ok: c.ok, cells: c.cells.length ? c.cells : rectCells(t, d) };
     if (c.reason) out.reason = c.reason;
@@ -375,6 +399,10 @@ function dropOn(d: DragState, t: DropTarget): void {
       uiSound('error');
       return;
     }
+    if (d.source.kind === 'item' && d.split && d.count === undefined) {
+      splitRequest.value = { itemId: d.source.itemId, baseId: d.item.baseId, max: d.item.stack, target: null, zone: t.zone, carry: false };
+      return;
+    }
     zone.drop(d.source, d.item, d.count);
     return;
   }
@@ -386,6 +414,13 @@ function dropOn(d: DragState, t: DropTarget): void {
     return;
   }
   const itemId = d.source.itemId;
+  const partial = d.split || (d.count !== undefined && d.count < d.item.stack);
+  if (partial && target.kind !== 'grid') {
+    // the chosen quantity never silently becomes the whole stack
+    flash(reasonText('invalid', 'a split stack goes into a bag or the stash'));
+    uiSound('error');
+    return;
+  }
   if (d.split && d.count === undefined && target.kind === 'grid') {
     splitRequest.value = { itemId, baseId: d.item.baseId, max: d.item.stack - 1, target, carry: false };
     return;

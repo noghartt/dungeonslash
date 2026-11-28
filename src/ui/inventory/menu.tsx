@@ -12,7 +12,7 @@ import type { InstanceId } from '../../sim/types';
 import { Button, Modal } from '../base';
 import { inv } from './actions';
 import { openContainer } from './containers-state';
-import { beginDrag, splitRequest } from './drag';
+import { beginDrag, dropOnZone, splitRequest } from './drag';
 import { feedback, pointerClient, toView } from './feedback';
 
 export interface MenuState {
@@ -121,6 +121,10 @@ export function SplitPicker() {
   };
   const confirm = (): void => {
     close();
+    if (req.zone) {
+      dropOnZone(req.zone, req.itemId, amount);
+      return;
+    }
     if (req.target) {
       inv.split(req.itemId, amount, req.target);
       return;
@@ -132,7 +136,7 @@ export function SplitPicker() {
     <Modal
       open
       testid="inv-split"
-      title="Split the stack"
+      title={req.zone ? "Sell how many?" : "Split the stack"}
       width={180}
       onClose={close}
       footer={
@@ -141,7 +145,7 @@ export function SplitPicker() {
             Cancel
           </Button>
           <Button testid="inv-split-confirm" size="small" variant="primary" onClick={confirm}>
-            Split {amount}
+            {req.zone ? 'Sell' : 'Split'} {amount}
           </Button>
         </>
       }

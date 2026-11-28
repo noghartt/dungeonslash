@@ -1,16 +1,16 @@
 import { useState } from 'preact/hooks';
 import { back, game } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
-import { gameStore, hero, village } from '../../app/store';
+import { gameStore, hero, state, village } from '../../app/store';
 import { STASH_MAX_ROWS } from '../../data/ids';
 import type { ItemKind } from '../../data/ids';
 import { sortGrid } from '../../sim/inventory';
 import type { SortKey } from '../../sim/inventory';
 import { baseOf, itemName, itemTags } from '../../sim/items';
-import { depositCoins, upgradePouch, upgradeVault, vaultUpgrade } from '../../sim/village';
+import { depositCoins, listServices, upgradePouch, upgradeVault, vaultUpgrade } from '../../sim/village';
 import type { ItemInstance } from '../../sim/types';
 import { Button, Panel } from '../base';
-import { GridView, InventoryPanel, KIND_LABELS, ask, flash, perform } from '../inventory';
+import { GridView, InventoryPanel, KIND_LABELS, ask, flash, perform, reasonText } from '../inventory';
 
 const FILTERS: { id: string; label: string; kinds: ItemKind[] | null }[] = [
   { id: 'all', label: 'All', kinds: null },
@@ -53,6 +53,8 @@ export function StashScreen(_props: ScreenProps) {
 
   const upgrade = ask(() => vaultUpgrade(v.vaultLevel), null);
   const pouchBig = v.pouchLevel >= 1;
+  const pouchOffer = ask(() => listServices(state.value, 'vault'), []).find((o) => o.service === 'pouch_upgrade') ?? null;
+  const vaultCost = upgrade?.nextCost ?? null;
 
   return (
     <div class="ds-screen stash-screen">
@@ -100,21 +102,22 @@ export function StashScreen(_props: ScreenProps) {
           <Button
             testid="stash-upgrade"
             size="small"
-            disabled={!upgrade || upgrade.nextCost === null}
-            title={upgrade ? (upgrade.nextCost === null ? 'The Vault is as deep as it goes' : `Dig four more rows for ${upgrade.nextCost} gold`) : 'The Vault keeper is away'}
-            class={upgrade?.nextCost != null && upgrade.nextCost > v.gold ? 'stash-poor' : ''}
+            disabled={!upgrade || vaultCost === null}
+            title={upgrade ? (vaultCost === null ? 'The Vault is as deep as it goes (40 rows)' : `Dig four more rows for ${vaultCost} gold${vaultCost > v.gold ? ' (not enough gold)' : ''}`) : 'The Vault keeper is away'}
+            class={vaultCost !== null && vaultCost > v.gold ? 'stash-poor' : ''}
             onClick={() => perform('upgradeVault', (s) => upgradeVault(s), 'purchase', true)}
           >
-            +4 rows{upgrade?.nextCost != null ? ` ${upgrade.nextCost}g` : ''}
+            {upgrade && vaultCost === null ? 'Rows max' : `+4 rows${vaultCost !== null ? ` ${vaultCost}g` : ''}`}
           </Button>
           <Button
             testid="stash-upgrade-pouch"
             size="small"
-            disabled={pouchBig}
-            title={pouchBig ? 'The pouch is already 3×3' : 'Grow the secure pouch to 3×3'}
+            disabled={pouchBig || !pouchOffer}
+            title={pouchBig ? 'The secure pouch is 3×3: as large as it grows' : pouchOffer ? `Grow the secure pouch to 3×3 for ${pouchOffer.price} gold${pouchOffer.enabled ? '' : ` (${reasonText(pouchOffer.disabledReason)})`}` : 'The Vault keeper is away'}
+            class={pouchOffer && !pouchBig && pouchOffer.price > v.gold ? 'stash-poor' : ''}
             onClick={() => perform('upgradePouch', (s) => upgradePouch(s), 'purchase', true)}
           >
-            {pouchBig ? 'Pouch 3×3' : 'Grow pouch'}
+            {pouchBig ? 'Pouch max' : `Pouch 3×3${pouchOffer ? ` ${pouchOffer.price}g` : ''}`}
           </Button>
           <Button
             testid="stash-deposit"

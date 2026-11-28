@@ -36,7 +36,9 @@ function Ghost() {
   const note = c ? (c.ok ? (c.label ?? (c.mergeInto ? 'Merge' : c.swapWith ? 'Swap' : null)) : reasonText(c.reason, c.message)) : null;
   return (
     <div class={`inv-ghost ${c ? (c.ok ? 'inv-ghost--ok' : 'inv-ghost--bad') : ''}`} style={{ left: `${left}px`, top: `${top}px` }} data-testid="inv-ghost">
-      <ItemArt item={d.item} rotated={d.rotated} />
+      <div class="inv-ghost__art">
+        <ItemArt item={d.item} rotated={d.rotated} />
+      </div>
       {baseOf(d.item).maxStack > 1 && <span class="inv-item__stack">{units}</span>}
       {d.split && d.count === undefined && <span class="inv-ghost__split">split</span>}
       {note && <div class={`inv-ghost__note ${c?.ok ? '' : 'inv-ghost__note--bad'}`}>{note}</div>}

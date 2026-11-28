@@ -2,7 +2,7 @@
  * Every inventory mutation of the UI goes through here: one `game.act` transaction calling a sim action, a sound
  * on success, the sim's reason near the cursor on failure. Nothing here decides a rule.
  */
-import { game } from '../../app/game';
+import { appEvents, game, syncScreen } from '../../app/game';
 import { gameStore } from '../../app/store';
 import { uiSound } from '../../app/ui-sound';
 import type { UiSound } from '../../app/ui-sound';
@@ -22,7 +22,7 @@ import {
   unprepareScroll,
 } from '../../sim/inventory';
 import { useItem } from '../../sim/run';
-import type { GameState, InstanceId, ItemTarget, Result } from '../../sim/types';
+import type { GameState, InstanceId, ItemTarget, Result, RunEvent } from '../../sim/types';
 import { flash } from './feedback';
 import { reasonText } from './labels';
 
@@ -55,24 +55,28 @@ export function perform<T>(action: string, fn: (s: GameState) => Result<T>, soun
   }
 }
 
-/** Call a sim QUERY that may still be a stub: the fallback instead of a throw. */
+/** Call a sim QUERY that may still be a contract stub: the fallback instead of NotImplemented. Other errors throw. */
 export function ask<T>(fn: () => T, fallback: T): T {
   try {
     return fn();
   } catch (error) {
-    if (!isNotImplemented(error)) console.warn('inventory query failed', error);
-    return fallback;
+    if (isNotImplemented(error)) return fallback;
+    throw error;
   }
 }
 
-/** True when the sim function behind `fn` is implemented (village stubs before sim-world lands). */
-export function implemented(fn: () => unknown): boolean {
-  try {
-    fn();
-    return true;
-  } catch (error) {
-    return !isNotImplemented(error);
+/**
+ * Use a consumable outside combat (sim/run `useItem`). It can move the flow (Return Bell extracts, a ration in a
+ * Rest room…): on success the screen follows the state and the returned run events go to the presentation
+ * layer (audio director, toasts), exactly as the controller's flow actions do.
+ */
+function useConsumable(itemId: InstanceId): Result<RunEvent[]> | null {
+  const res = perform('useItem', (s) => useItem(s, itemId), 'click', true);
+  if (res?.ok) {
+    syncScreen();
+    if (res.value.length) appEvents.emit('run', res.value);
   }
+  return res;
 }
 
 const soundFor = (target: ItemTarget): UiSound => (target.kind === 'equip' ? 'equip' : 'drop');
@@ -87,7 +91,7 @@ export const inv = {
   discard: (itemId: InstanceId) => perform('discard', (s) => discard(s, itemId), 'drop'),
   prepare: (itemId: InstanceId, index: number) => perform('prepareScroll', (s) => prepareScroll(s, itemId, index), 'equip'),
   unprepare: (index: number) => perform('unprepareScroll', (s) => unprepareScroll(s, index), 'drop'),
-  use: (itemId: InstanceId) => perform('useItem', (s) => useItem(s, itemId), 'click', true),
+  use: useConsumable,
 };
 
 /** Where an owned item is right now (fresh state), or null. */

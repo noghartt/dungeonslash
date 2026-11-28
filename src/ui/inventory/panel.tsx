@@ -12,7 +12,7 @@ import type { ItemBaseId } from '../../data/ids';
 import type { Hero } from '../../sim/types';
 import { baseOf, itemName } from '../../sim/items';
 import type { GridId, ItemInstance } from '../../sim/types';
-import { Button, Icon, Panel } from '../base';
+import { Button, Icon, Panel, hideTooltip, showTooltip } from '../base';
 import { perform } from './actions';
 import { BeltSlots, EquipmentDoll, Pockets, ScrollSlots } from './equipment';
 import { GridView } from './grid-view';
@@ -93,11 +93,11 @@ export function InventoryPanel({ title, actions, match, bare = false, class: cls
 
 const SUPPLIES: { label: string; icon: UiIconName; bases: ItemBaseId[] }[] = [
   { label: 'Rations', icon: 'ration', bases: ['ration'] },
-  { label: 'Torches', icon: 'torch', bases: ['torch_bundle'] },
-  { label: 'Healing', icon: 'heart', bases: ['blood_vial', 'greater_blood_vial'] },
-  { label: 'Dressings', icon: 'plus', bases: ['bandage', 'tourniquet', 'splint', 'antiseptic'] },
-  { label: 'Keys', icon: 'key', bases: ['crypt_key'] },
-  { label: 'Coins', icon: 'gold', bases: ['gold_coins'] },
+  { label: 'Torch bundles', icon: 'torch', bases: ['torch_bundle'] },
+  { label: 'Blood vials', icon: 'heart', bases: ['blood_vial', 'greater_blood_vial'] },
+  { label: 'Bandages, tourniquets, splints, antiseptic', icon: 'plus', bases: ['bandage', 'tourniquet', 'splint', 'antiseptic'] },
+  { label: 'Crypt keys', icon: 'key', bases: ['crypt_key'] },
+  { label: 'Gold coins carried (lost on death unless in the pouch)', icon: 'gold', bases: ['gold_coins'] },
 ];
 
 /** What keeps the hero alive down there, counted over everything carried (sim `countItems`). */
@@ -107,7 +107,14 @@ export function Supplies({ hero }: { hero: Hero }) {
       {SUPPLIES.map((s) => {
         const n = s.bases.reduce((sum, b) => sum + countItems(hero, b), 0);
         return (
-          <span key={s.label} class={`inv-supply ${n ? '' : 'inv-supply--none'}`} title={s.label} data-testid={`inv-supply-${s.icon}`} data-count={n}>
+          <span
+            key={s.label}
+            class={`inv-supply ${n ? '' : 'inv-supply--none'}`}
+            data-testid={`inv-supply-${s.icon}`}
+            data-count={n}
+            onPointerEnter={(e) => showTooltip(e.currentTarget, <div class="inv-tip inv-tip--small">{`${n} carried, everywhere on you`}</div>, s.label, e.currentTarget)}
+            onPointerLeave={(e) => hideTooltip(e.currentTarget)}
+          >
             <Icon source={uiIcon(s.icon)} />
             <span>{n}</span>
           </span>

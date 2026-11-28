@@ -1,7 +1,7 @@
 // Stash grid: move, rotate (R while dragging and R over an item), stack merge, shift-drag split with the amount
 // picker, a refused drop leaves the state byte-identical, quick-move to the hero, search highlight.
 import { buildState, unitTotals, where } from './inventory-lib/fixture.mjs';
-import { doubleClick, dragItem } from './inventory-lib/mouse.mjs';
+import { doubleClick, dragItem, pointIn, rightClick } from './inventory-lib/mouse.mjs';
 
 export const description = 'stash: move / rotate / stack / split / refused drop / quick-move / search (real sim/inventory)';
 export const timeoutMs = 60000;
@@ -58,6 +58,31 @@ export async function run(t) {
   await t.screenshot('split-picker');
   await t.click('inv-split-confirm');
   await t.waitFor((s) => where(s, ids.rations)?.item.stack === 2 && s.village.stash.items.some((p) => p.item.baseId === 'ration' && p.item.stack === 1 && p.x === 3 && p.y === 9), { label: 'ration 2 + 1' });
+
+  t.step('Split… from the menu carries the chosen units; a non-grid target refuses them and changes nothing');
+  await rightClick(t, `inv-item-${ids.bandB}`);
+  await t.click('inv-menu-split');
+  await t.waitForTestId('inv-split');
+  await t.type('inv-split-amount', '1');
+  await t.click('inv-split-confirm');
+  await t.waitForTestId('inv-ghost');
+  const beforeSplit = JSON.stringify(await t.state());
+  const slot = await pointIn(t, 'scroll-slot-0');
+  await t.page.mouse.move(slot.x, slot.y, { steps: 6 });
+  await t.sleep(60);
+  await t.page.mouse.click(slot.x, slot.y);
+  await t.waitForTestId('inv-note');
+  t.assert(JSON.stringify(await t.state()) === beforeSplit, 'a split dropped on a scroll slot changed the state');
+  // carry again and drop into the stash: exactly one unit moves
+  await rightClick(t, `inv-item-${ids.bandB}`);
+  await t.click('inv-menu-split');
+  await t.type('inv-split-amount', '1');
+  await t.click('inv-split-confirm');
+  const cell = await pointIn(t, 'stash-cell-9-10');
+  await t.page.mouse.move(cell.x, cell.y, { steps: 6 });
+  await t.sleep(60);
+  await t.page.mouse.click(cell.x, cell.y);
+  await t.waitFor((s) => where(s, ids.bandB)?.item.stack === 3 && s.village.stash.items.some((p) => p.item.baseId === 'bandage' && p.item.stack === 1 && p.x === 9 && p.y === 10), { label: 'bandage 3 + 1 at 9,10' });
 
   t.step('a refused drop changes nothing');
   const before = JSON.stringify((await t.state()).village);

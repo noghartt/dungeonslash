@@ -173,16 +173,31 @@
   z-index: 2;
 }
 .inv-hint--ok {
-  background: color-mix(in srgb, var(--ds-ok) 30%, transparent);
-  box-shadow: inset 0 0 0 1px var(--ds-ok);
+  background: color-mix(in srgb, var(--ds-ok) 55%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ds-ok) 80%, transparent);
 }
 .inv-hint--merge {
-  background: color-mix(in srgb, var(--ds-gold) 30%, transparent);
+  background: color-mix(in srgb, var(--ds-gold) 45%, transparent);
   box-shadow: inset 0 0 0 1px var(--ds-gold);
 }
 .inv-hint--bad {
-  background: color-mix(in srgb, var(--ds-bad) 32%, transparent);
-  box-shadow: inset 0 0 0 1px var(--ds-bad);
+  background: color-mix(in srgb, var(--ds-bad) 55%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ds-bad) 80%, transparent);
+}
+.inv-foot {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+  outline: 1px solid var(--ds-ok);
+  box-shadow:
+    0 0 0 2px var(--ds-void),
+    inset 0 0 0 1px var(--ds-void);
+}
+.inv-foot--bad {
+  outline-color: var(--ds-bad);
+}
+.inv-foot--merge {
+  outline-color: var(--ds-gold);
 }
 
 /* ============================================================== ghost, notes */
@@ -190,12 +205,11 @@
 .inv-ghost {
   position: absolute;
   pointer-events: none;
-  opacity: 0.92;
   z-index: 5;
   filter: drop-shadow(2px 2px 0 color-mix(in srgb, var(--ds-void) 70%, transparent));
 }
-.inv-ghost--bad .inv-art {
-  opacity: 0.75;
+.inv-ghost__art {
+  opacity: 0.6;
 }
 .inv-ghost__split {
   position: absolute;
@@ -1071,4 +1085,24 @@
 }
 :root[data-skin] .inv-slot--pouch.inv-slot--empty {
   background: var(--ds-skin-ghost-pouch, none) center / auto no-repeat, var(--ds-ink);
+}
+
+.inv-socket--ready {
+  animation: inv-socket-pulse 1.2s steps(2, jump-none) infinite;
+}
+@keyframes inv-socket-pulse {
+  from {
+    box-shadow:
+      inset 0 0 0 1px var(--ds-void),
+      inset 0 0 0 2px var(--ds-blood);
+  }
+  to {
+    box-shadow:
+      inset 0 0 0 1px var(--ds-void),
+      inset 0 0 0 2px var(--ds-gold);
+  }
+}
+.shop-vault .ds-panel__body {
+  display: flex;
+  justify-content: center;
 }

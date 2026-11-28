@@ -11,6 +11,7 @@ import { hero as heroSignal } from '../../app/store';
 import { PROSTHETIC_SOCKETS } from '../../data/ids';
 import type { EquipSlot, ProstheticSocket } from '../../data/ids';
 import { usableHands } from '../../sim/body';
+import { carriedItems } from '../../sim/inventory';
 import { baseOf, itemName } from '../../sim/items';
 import type { Hero, ItemInstance } from '../../sim/types';
 import { hideTooltip, showTooltip } from '../base';
@@ -159,18 +160,23 @@ function socketState(hero: Hero, socket: ProstheticSocket): { state: 'ok' | 'hur
 const SOCKET_FILL = { ok: ['#272432', '#353141'], hurt: ['#875531', '#cf7a1c'], lost: ['#5c0c14', '#a11b1f'], fitted: ['#5a5462', '#8f8892'] } as const;
 
 export function ProstheticSockets({ hero }: { hero: Hero }) {
+  const carried = carriedItems(hero);
   return (
     <div class="inv-sockets" data-testid="prosthetic-sockets">
       {PROSTHETIC_SOCKETS.map((socket) => {
         const st = socketState(hero, socket);
         const [fill, light] = SOCKET_FILL[st.state];
+        // an open socket and a prosthetic for it in the bags: the Surgeon can fit it now
+        const fits = st.state === 'lost' ? carried.find((i) => baseOf(i).prosthetic?.sockets.includes(socket)) : undefined;
+        const text = fits ? `${st.text} You carry a ${itemName(fits)} that fits.` : st.text;
         return (
           <div
             key={socket}
-            class={`inv-socket inv-socket--${st.state}`}
+            class={`inv-socket inv-socket--${st.state} ${fits ? 'inv-socket--ready' : ''}`}
             data-testid={`prosthetic-${socket}`}
             data-state={st.state}
-            onPointerEnter={(e) => hint(e.currentTarget, SOCKET_LABELS[socket], st.text)}
+            data-ready={fits ? 'true' : undefined}
+            onPointerEnter={(e) => hint(e.currentTarget, SOCKET_LABELS[socket], text)}
             onPointerLeave={(e) => hideTooltip(e.currentTarget)}
           >
             <Blit source={silhouette(SOCKET_SIL[socket], fill, light)} />

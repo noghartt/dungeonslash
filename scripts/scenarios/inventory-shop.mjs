@@ -12,12 +12,14 @@ export async function run(t) {
   await t.newGame({ seed: 3, origin: 'hunter', name: 'Mara' });
   await t.navigate('shop', { building: 'market' });
   await t.waitForScreen('shop');
-  if (await t.exists('shop-closed')) {
-    // sim/village is still the contract stub in this checkout: nothing to trade with yet
-    t.log('shop closed: sim/village not implemented here; skipping the trade steps');
+  if (!(await t.eval(() => window.__ds.simReady()))) {
+    // sim/run.newGame is still the contract stub in this checkout (sim-world not merged): nothing to trade with
+    t.assert(await t.exists('shop-closed'), 'with the village stubbed the counter must say it is closed');
+    t.log('sim not ready (sim/run + sim/village are contract stubs here): skipping the trade steps');
     await t.screenshot('shop-closed');
     return;
   }
+  t.assert(!(await t.exists('shop-closed')), 'the sim is ready but the shop says closed');
   await t.waitForTestId('shop-list');
   await t.screenshot('market');
 
@@ -46,6 +48,30 @@ export async function run(t) {
   const gold2 = s2.village.gold;
   await dragItem(t, `inv-item-${pocket.item.id}`, 'shop-sell', { holdShot: 'sell-preview' });
   await t.waitFor((s) => s.village.gold > gold2 && where(s, pocket.item.id) === null && s.village.shops.market.buyback.length > 0, { label: 'sold, gold up, in buyback' });
+
+  t.step('shift-drag a stack onto the counter: choose how many to sell');
+  const s2b = await t.state();
+  const vials = s2b.hero.inventory.equipment.belt.contents.items.find((p) => p.item.stack > 1);
+  t.assert(vials, 'a belt stack to sell');
+  const goldB = s2b.village.gold;
+  await dragItem(t, `inv-item-${vials.item.id}`, 'shop-sell', { shift: true, fromAt: [0.5, 0.5] });
+  await t.waitForTestId('inv-split');
+  await t.type('inv-split-amount', '1');
+  await t.click('inv-split-confirm');
+  await t.waitFor((s) => where(s, vials.item.id)?.item.stack === vials.item.stack - 1 && s.village.gold > goldB, { label: 'one unit sold' });
+
+  t.step('sell straight from the Vault side');
+  const s2c = await t.state();
+  s2c.village.stash.items.push({ x: 0, y: 0, item: { ...JSON.parse(JSON.stringify(pocket.item)), id: 'vaultgem', baseId: 'ruby', stack: 1 } });
+  await t.loadState(s2c);
+  await t.navigate('shop', { building: 'market' });
+  await t.click('shop-side-vault');
+  await t.waitForTestId('inv-item-vaultgem');
+  const goldC = s2c.village.gold;
+  await dragItem(t, 'inv-item-vaultgem', 'shop-sell');
+  await t.waitFor((s) => where(s, 'vaultgem') === null && s.village.gold > goldC, { label: 'ruby sold from the stash' });
+  await t.screenshot('vault-side');
+  await t.click('shop-side-hero');
 
   t.step('buy it back');
   await t.click('shop-tab-buyback');

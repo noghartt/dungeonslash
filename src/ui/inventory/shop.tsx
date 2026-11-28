@@ -91,7 +91,7 @@ function OfferRow({ shopId, offer, buyback, purse }: { shopId: ShopId; offer: Sh
         <div class={`shop-offer__name inv-rarity--${item.rarity}`}>{itemName(item)}</div>
         <div class="shop-offer__sub">
           {KIND_LABELS[base.kind]} · {base.size.w}×{base.size.h}
-          {offer.stock < 0 ? ' · always' : offer.stock > 1 ? ` · ${offer.stock} left` : ''}
+          {offer.stock < 0 ? ' · in stock' : offer.stock > 1 ? ` · ${offer.stock} left` : ' · last one'}
         </div>
       </div>
       <span class={`shop-offer__price ${poor ? 'inv-unmet' : 'inv-gold'}`}>{price}g</span>

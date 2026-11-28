@@ -11,7 +11,7 @@ import { state } from '../../app/store';
 import { findGrid } from '../../sim/inventory';
 import { itemSize } from '../../sim/items';
 import type { GameState, GridId, ItemInstance } from '../../sim/types';
-import { drag } from './drag';
+import { drag, footprint } from './drag';
 import { CELL } from './icon-source';
 import { ItemTile } from './item-tile';
 import { useInventoryLayer } from './layer';
@@ -72,6 +72,19 @@ export function GridView({ gridId, testid, rows, match, empty, class: cls }: Gri
     for (const c of check.cells) {
       if (c.x < 0 || c.y < 0 || c.x >= grid.w || c.y >= grid.h) continue;
       hints.push(<div key={`h${c.x}-${c.y}`} class={`inv-hint inv-hint--${tone}`} style={{ left: `${c.x * CELL}px`, top: `${c.y * CELL}px` }} />);
+    }
+    // the whole footprint outlined, also where it hangs over the edge
+    if (over?.target?.kind === 'grid' && !check.mergeInto) {
+      const f = slots ? { w: 1, h: 1 } : footprint(over.item, over.rotated);
+      hints.push(
+        <div
+          key="foot"
+          class={`inv-foot inv-foot--${tone}`}
+          data-testid={`${prefix}-footprint`}
+          data-ok={check.ok ? 'true' : 'false'}
+          style={{ left: `${over.target.x * CELL}px`, top: `${over.target.y * CELL}px`, width: `${f.w * CELL}px`, height: `${f.h * CELL}px` }}
+        />,
+      );
     }
   }
 
