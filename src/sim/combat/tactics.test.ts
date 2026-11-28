@@ -278,8 +278,12 @@ describe('the tactics API', () => {
     expect(maimed.find((s) => s.skillId === 'saw')?.usable).toBe(false);
     expect(maimed.find((s) => s.skillId === 'blood_spray')?.usable).toBe(false);
     expect(maimed.find((s) => s.skillId === 'unarmed_strike')?.usable).toBe(true);
+    // R5: one ruined leg still runs (badly); two do not.
     hero.body.parts.legL = { hp: 0, condition: 'mangled' };
     hero.body.wounds.push({ id: 'w2', type: 'mangled', part: 'legL', roomsUntreated: 0, treated: false });
+    expect(availableSkills(hero).find((s) => s.skillId === 'flee')?.usable).toBe(true);
+    hero.body.parts.legR = { hp: 0, condition: 'mangled' };
+    hero.body.wounds.push({ id: 'w3', type: 'mangled', part: 'legR', roomsUntreated: 0, treated: false });
     expect(availableSkills(hero).find((s) => s.skillId === 'flee')?.usable).toBe(false);
     // A two-hander needs both arms.
     const digger = makeHero('gravedigger');

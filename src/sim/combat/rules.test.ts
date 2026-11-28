@@ -537,3 +537,84 @@ describe('balance pass 2: quick actions, where summons stand, the shovel', () =>
     expect(k.enemies.map((c) => c.rank)).toEqual([2, 1]);
   });
 });
+describe('R5 and the limits of one enemy (ruling #709)', () => {
+  it('the dark loses patience from the hero\'s 20th turn: +10% damage per further turn for both sides, creatures stop healing, regen does nothing', async () => {
+    const { escalation } = await import('./index');
+    const { heal } = await import('./damage');
+    const t = startFight('templar', ['ghoul']);
+    const ghoul = t.enemies[0]!;
+    for (const p of ghoul.parts) p.hp = p.maxHp = 1000;
+    ghoul.hp = ghoul.maxHp = ghoul.parts.length * 1000;
+    const hit = (target: Combatant, actor: Combatant): number => {
+      t.f.out.length = 0;
+      inflict(t.f, { actor, target, amount: 20, damageType: 'pierce', part: part(target, 'torso'), crit: false, source: 'skill', raw: true, noInjuries: true, noDeathblow: true });
+      return eventsOf(t.f.out, 'damage')[0]!.amount;
+    };
+    expect(escalation(t.state)).toEqual({ active: false, damageBonus: 0, startsAtTurn: 20, heroTurn: 1, regenStopped: false });
+    t.heroC.turns = 18; // 18 done: the 19th turn is the last quiet one
+    expect(escalation(t.state)).toMatchObject({ active: false, heroTurn: 19 });
+    expect(hit(ghoul, t.heroC)).toBe(20);
+    ghoul.parts[0]!.hp -= 100;
+    ghoul.hp -= 100;
+    expect(heal(t.f, ghoul, 10, 'skill')).toBe(10);
+    t.heroC.turns = 19; // the 20th turn
+    expect(escalation(t.state)).toEqual({ active: true, damageBonus: 0.1, startsAtTurn: 20, heroTurn: 20, regenStopped: true });
+    expect(hit(ghoul, t.heroC)).toBe(22);
+    expect(hit(t.heroC, ghoul)).toBe(22);
+    expect(heal(t.f, ghoul, 10, 'skill')).toBe(0);
+    t.heroC.turns = 23;
+    expect(escalation(t.state)).toMatchObject({ damageBonus: 0.5, heroTurn: 24 });
+    expect(hit(ghoul, t.heroC)).toBe(30);
+    // The hero's own hand still heals him; a regen status does not.
+    expect(heal(t.f, t.heroC, 5, 'item')).toBeGreaterThan(0);
+    const hpBefore = t.heroC.hp;
+    t.heroC.statuses.push({ status: 'regen', duration: 3, stacks: 1, potency: 5 });
+    actNext(t, t.heroC);
+    t.hero.tactics = [];
+    t.state.tactics = [];
+    const events = t.step();
+    expect(eventsOf(events, 'heal').filter((e) => e.source === 'status')).toEqual([]);
+    expect(t.heroC.hp).toBeLessThanOrEqual(hpBefore);
+  });
+
+  it('the log says when it begins, once', () => {
+    const t = startFight('templar', ['ghoul']);
+    for (const p of t.enemies[0]!.parts) p.hp = p.maxHp = 100000;
+    t.enemies[0]!.stats.physDamage = -100;
+    t.hero.tactics = [];
+    t.state.tactics = [];
+    t.heroC.turns = 17;
+    const lines: string[] = [];
+    for (let i = 0; i < 12; i++) for (const e of t.step()) if (e.type === 'log' && /dark/i.test(e.text) && /patience|tired of waiting/.test(e.text)) lines.push(e.text);
+    expect(lines).toHaveLength(1);
+  });
+
+  it('one enemy can frighten only so much in one fight: the cap is per enemy and by tier', async () => {
+    const { stressHeroBy } = await import('./damage');
+    const { STRESS_CAP_PER_ENEMY } = await import('./tuning');
+    const t = startFight('templar', ['grave_knight', 'skeleton_soldier']);
+    const [knight, soldier] = t.enemies as [Combatant, Combatant];
+    setHeroStat(t, 'stressResist', 0);
+    const before = t.hero.mind.stress;
+    for (let i = 0; i < 20; i++) stressHeroBy(t.f, 9, 'attack', knight);
+    expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.elite);
+    expect(t.state.tally?.stressBy?.[knight.id]).toBe(STRESS_CAP_PER_ENEMY.elite);
+    // Another enemy has its own measure; what the fight itself does is not capped.
+    for (let i = 0; i < 20; i++) stressHeroBy(t.f, 9, 'attack', soldier);
+    expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.elite + STRESS_CAP_PER_ENEMY.normal);
+    stressHeroBy(t.f, 7, 'wound');
+    expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.elite + STRESS_CAP_PER_ENEMY.normal + 7);
+    // Relief is never capped.
+    stressHeroBy(t.f, -5, 'relief');
+    expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.elite + STRESS_CAP_PER_ENEMY.normal + 2);
+  });
+
+  it('a blow that lands always does at least 1 through any armour and guard', () => {
+    const t = startFight('occultist', ['grave_knight']);
+    const knight = t.enemies[0]!;
+    for (const p of knight.parts) p.armor = 500;
+    knight.statuses.push({ status: 'guard', duration: 2, stacks: 1, potency: 90 });
+    const out = inflict(t.f, { actor: t.heroC, target: knight, amount: 3, damageType: 'pierce', part: part(knight, 'torso'), crit: false, source: 'skill' });
+    expect(out.dealt).toBe(1);
+  });
+});

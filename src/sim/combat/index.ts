@@ -42,7 +42,8 @@ import type {
 } from '../types';
 import { buildCombat } from './create';
 import { chooseIntent } from './enemy-ai';
-import { heroOf, living, makeFight } from './fight';
+import { escalationOf, heroOf, living, makeFight } from './fight';
+import { ESCALATION_TURN } from './tuning';
 import { beltPlacements, heroCanRun, heroIsBlind, heroStats, itemBase, itemBaseName } from './peers';
 import { SEALED_SLOT_REQUIREMENT, casterView, decide, fleeChance as fleeChanceNow, isSealedSlot, planToAction, requirementCheck, skillSources } from './tactics';
 import type { CasterView, SkillSource } from './tactics';
@@ -388,6 +389,19 @@ export function setTactics(hero: Hero, tactics: TacticRule[]): Result {
 /** Flee chance in percent right now (0 when fleeing is impossible). */
 export function fleeChance(state: CombatState, hero: Hero): number {
   return fleeChanceNow(state, hero);
+}
+
+// --- R5: the dark loses patience --------------------------------------------------------------------------------
+
+/**
+ * How far a fight has escalated (ruling #709), for the HUD: from the hero's `startsAtTurn`-th own turn every
+ * packet of HP damage from either side is raised by `damageBonus` (0.1 = +10%, one more step per hero turn),
+ * creatures no longer heal and `regen` does nothing. `heroTurn` is the hero turn in progress or about to start
+ * (1-based). The engine says a log line on the turn it begins; there is no event for it.
+ */
+export function escalation(state: CombatState): { active: boolean; damageBonus: number; startsAtTurn: number; heroTurn: number; regenStopped: boolean } {
+  const e = escalationOf(state);
+  return { active: e.active, damageBonus: e.damageBonus, startsAtTurn: ESCALATION_TURN, heroTurn: (state.combatants[0]?.turns ?? 0) + 1, regenStopped: e.active };
 }
 
 // --- descriptions for tooltips ----------------------------------------------------------------------------------

@@ -12,7 +12,7 @@ import {
   addStress,
   addWound,
   applyDamageToPart,
-  canFlee,
+  workingLegs,
   clampBody,
   healBody,
   heartAttack,
@@ -68,7 +68,10 @@ export const heroPartMaxHp = (maxHp: number, part: BodyPartId): number => partMa
 export const heroTotalHp = (hero: Hero): number => totalHp(hero.body);
 export const heroIsBlind = (hero: Hero): boolean => isBlind(hero.body);
 export const heroHands = (hero: Hero): { mainHand: boolean; offHand: boolean; twoHanded: boolean } => usableHands(hero.body);
-export const heroCanRun = (hero: Hero): boolean => canFlee(hero.body);
+/** R5: flight needs one leg that walks (sim/body's own `canFlee` asks for both; the fight is more forgiving). */
+export const heroCanRun = (hero: Hero): boolean => workingLegs(hero.body) >= 1;
+/** Legs that walk: 2, 1 or 0 (a walking prosthetic counts). */
+export const heroLegs = (hero: Hero): number => workingLegs(hero.body);
 export const heroHitWeight = (part: BodyPartId): number => HIT_LOCATION_WEIGHT[part];
 
 export interface HeroDamageOptions {
