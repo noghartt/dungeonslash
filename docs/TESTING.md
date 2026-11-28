@@ -141,7 +141,15 @@ A seeded bot plays whole expeditions through the **public** sim API and the harn
 call. TypeScript is loaded through Vite's SSR loader (`scripts/lib/sim-loader.mjs`), so it runs the real `src/` code
 with no build step (~1 s startup). Flags: `--seeds N` (default 20, from `--from`, default 1), `--seed S` (one seed, add
 `-v` for the action-by-action trace), `--expeditions K` (default 3 per seed), `--max-depth D` (bot stops descending,
-default 6), `--max-steps` (budget per expedition), `--no-determinism`, `--out`.
+default 6), `--max-steps` (budget per expedition), `--no-determinism`, `--out`. **Reaching the deep game**: a level-1 hero with
+random tree picks dies at the first bosses, so the interesting flows (aftermath, descend, endless depths) need a stronger bot:
+`--lifeline` (heal to full between rooms through sim/body; the *diver* persona always does), `--attrs N` (add N to every base
+attribute before the first expedition: `--attrs 40` reaches depth 8–10 and ≈90 % extractions), `--hero-level L` (grantXp).
+`--bot sim` drives sim-world's `botStep` instead of this tool's bot, under the same invariants. `--allow-shared-refs` is a
+triage switch: objects shared between two places of the state are tolerated (cycles never are) so that deeper bugs show
+while a known aliasing bug is being fixed. With several failures the tool prints **failure classes** (same kind and message
+shape, with example seeds) so one bug is one line. Typical deep soak:
+`pnpm sim:fuzz --seeds 150 --lifeline --attrs 40 --max-depth 10 --expeditions 4` (≈ 4 min).
 
 **The bot** (one of three personas per seed: cautious / greedy / diver) loops: village (spend passive points, shop for
 rations/torches/bandages with `village.buy`, `sell`, services, vault/pouch upgrades, random inventory moves —

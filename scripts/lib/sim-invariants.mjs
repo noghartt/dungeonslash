@@ -17,9 +17,10 @@ const isObj = (v) => v !== null && typeof v === 'object';
 
 // ---- generic JSON / aliasing walk ---------------------------------------------------------------------------------
 /** Problems that break the JSON round trip or share objects between two places of the state. */
-export function checkJson(state, { limit = 12 } = {}) {
+export function checkJson(state, { limit = 12, allowShared = false } = {}) {
   const out = [];
   const seen = new Map();
+  const ancestors = new Set(); // objects on the current path: meeting one again is a cycle (never allowed), not mere sharing
   const add = (m) => { if (out.length < limit) out.push(m); };
   const walk = (v, path) => {
     if (out.length >= limit) return;
@@ -28,13 +29,19 @@ export function checkJson(state, { limit = 12 } = {}) {
     if (t === 'undefined') { add(`json: ${path} is undefined (a save drops it: the property vanishes on load)`); return; }
     if (t === 'number') { if (!Number.isFinite(v)) add(`json: ${path} is ${v} (becomes null in a save)`); return; }
     if (t === 'function' || t === 'symbol' || t === 'bigint') { add(`json: ${path} is a ${t}`); return; }
-    if (seen.has(v)) { add(`json: ${path} is the same object as ${seen.get(v)} (shared reference or cycle; a save splits or cannot write it)`); return; }
+    if (ancestors.has(v)) { add(`json: ${path} is a cycle back to ${seen.get(v)} (a save cannot write it)`); return; }
+    if (seen.has(v)) {
+      if (!allowShared) add(`json: ${path} is the same object as ${seen.get(v)} (shared reference or cycle; a save splits or cannot write it)`);
+      return;
+    }
     seen.set(v, path);
+    ancestors.add(v);
     if (Array.isArray(v)) {
       for (let i = 0; i < v.length; i++) {
         if (v[i] === undefined) add(`json: ${path}[${i}] is undefined (becomes null)`);
         else walk(v[i], `${path}[${i}]`);
       }
+      ancestors.delete(v);
       return;
     }
     const proto = Object.getPrototypeOf(v);
@@ -46,6 +53,7 @@ export function checkJson(state, { limit = 12 } = {}) {
       if (d.get || d.set) { add(`json: ${path}.${k} is an accessor (not plain data)`); continue; }
       walk(d.value, `${path}.${k}`);
     }
+    ancestors.delete(v);
   };
   walk(state, 'state');
   return out;
@@ -303,7 +311,8 @@ export function checkCombat(cs, hero) {
       if (!Number.isFinite(p.hp) || p.hp < 0 || p.hp > p.maxHp) out.push(`${w}.${p.id}: hp ${p.hp} outside 0..${p.maxHp}`);
       sum += p.hp;
     }
-    if (c.parts?.length && Math.abs(sum - c.hp) > 0.5 && c.hp !== undefined) out.push(`${w}: hp ${c.hp} ≠ Σ parts ${sum}`);
+    // a creature that died of a vital-part hit keeps HP on its other parts but its bar (hp) reads 0: only living ones must add up
+    if (c.alive !== false && c.parts?.length && Math.abs(sum - c.hp) > 0.5 && c.hp !== undefined) out.push(`${w}: hp ${c.hp} ≠ Σ parts ${sum}`);
     if (!Number.isFinite(c.gauge) || c.gauge < 0 || c.gauge > LIMITS.gaugeMax) out.push(`${w}: gauge ${c.gauge}`);
     if (!Number.isFinite(c.essence) || c.essence < 0 || c.essence > c.maxEssence + 1e-9) out.push(`${w}: essence ${c.essence}/${c.maxEssence}`);
     if (c.kind === 'hero' && (c.stress < 0 || c.stress > LIMITS.stressMax)) out.push(`${w}: stress ${c.stress}`);
@@ -353,7 +362,7 @@ export function checkEvents(events) {
 /** All state invariants in one call. */
 export function checkState(state, env) {
   // a non-serializable state (cycles, shared objects, non-data) can make the structural walks below loop or lie: report it alone
-  const json = checkJson(state);
+  const json = checkJson(state, { allowShared: env.allowSharedRefs });
   if (json.length) return json;
   return [...checkGrids(state, env), ...checkHero(state, env), ...checkVillage(state), ...checkRun(state, env)];
 }

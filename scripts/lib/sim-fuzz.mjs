@@ -50,6 +50,7 @@ const short = (v, n = 90) => { const s = typeof v === 'string' ? v : JSON.string
 export function playSeed(api, env, seed, opts = {}) {
   const o = { expeditions: 3, maxSteps: 2500, maxFightActions: 700, maxDepth: 6, check: true, ...opts };
   const rng = mulberry32(seed * 7919 + 13);
+  const botRng = { a: (seed * 2654435761) >>> 0 || 1, b: 0x9e3779b9, c: 0x85ebca6b, d: 0xc2b2ae35 }; // RngState for the bot's own sim/body calls
   const persona = PERSONAS[seed % PERSONAS.length];
   const stats = { expeditions: 0, deaths: 0, extractions: 0, maxDepth: 0, fights: 0, bossesKilled: 0, rooms: {}, rejected: {}, actions: {}, bought: 0, sold: 0, persona };
   const hashes = [];
@@ -70,7 +71,7 @@ export function playSeed(api, env, seed, opts = {}) {
   /** JSON of the state; a state that cannot be serialized (cycle, BigInt, …) is an invariant failure with the JSON walk's explanation. */
   const serialize = (before) => {
     try { return JSON.stringify(state); } catch (e) {
-      const msgs = checkJson(state);
+      const msgs = checkJson(state, { allowShared: env.allowSharedRefs });
       fail('invariant', msgs.length ? msgs : [`state is not serializable: ${e.message}`], before ?? null);
     }
   };
@@ -89,6 +90,12 @@ export function playSeed(api, env, seed, opts = {}) {
     } catch (e) {
       if (isNotImplemented(e)) throw new AreaNotImplemented(String(e.message).replace(/^not implemented:\s*/, ''));
       fail('exception', [`${label} threw ${e?.name ?? 'Error'}: ${e?.message ?? e}`, ...(e?.stack ? [String(e.stack).split('\n').slice(1, 6).join('\n')] : [])], before);
+    }
+    if (res && typeof res === 'object' && typeof res.action === 'string') {
+      // a bot step (sim-world's botStep): name the log line after what the bot actually did
+      actions[actions.length - 1] = `${res.action}(${(res.args ?? []).map((a) => short(a, 24)).join(',')})`;
+      const key = res.action;
+      stats.actions[key] = (stats.actions[key] ?? 0) + 1;
     }
     const afterStr = serialize(before);
     const ok = !(res && typeof res === 'object' && res.ok === false);
@@ -231,6 +238,32 @@ export function playSeed(api, env, seed, opts = {}) {
     }
   };
 
+  /** Hero HP as a fraction of the sum of its parts' maxima (1 when the sim exposes no stats). */
+  const hpPct = () => {
+    const hero = state.hero;
+    const maxHp = env.maxHp?.(hero, state);
+    if (!maxHp || !env.partMaxHp) return 1;
+    let hp = 0, max = 0;
+    for (const [id, bp] of Object.entries(hero.body.parts)) { hp += bp.hp; max += env.partMaxHp(maxHp, id); }
+    return max ? hp / max : 1;
+  };
+
+  /**
+   * "Lifeline" (the diver persona, or --lifeline for all): between rooms the hero is healed to full through sim/body so that the
+   * bot survives long enough to reach bosses, aftermaths, deeper levels and endless depths, which a mortal bot never sees.
+   */
+  const lifeline = () => {
+    if (!hasFn('body', 'healBody') || hpPct() >= 0.7) return;
+    const hero = state.hero;
+    act('lifeline(heal)', () => {
+      const ctx = { rng: botRng, ids: state.ids };
+      api.body.healBody(hero.body, 9999, env.maxHp(hero, state), ctx);
+      for (const w of [...hero.body.wounds]) if (hasFn('body', 'healWound')) api.body.healWound(hero.body, w.id);
+      hero.mind.stress = 0;
+      return { ok: true, value: undefined };
+    });
+  };
+
   const useSupplies = () => {
     if (!hasFn('run', 'useItem')) return;
     const mine = heroItems();
@@ -240,6 +273,7 @@ export function playSeed(api, env, seed, opts = {}) {
     const run = state.run;
     if (run.hunger?.starving || (run.hunger && run.hunger.roomsSinceMeal >= run.hunger.nextMealAt)) { const it = find('ration'); if (it) act('useItem(ration)', () => api.run.useItem(state, it.id), { ledgerRule: noGain }); }
     if (run.light < 45) { const it = find('torch_bundle'); if (it) act('useItem(torch_bundle)', () => api.run.useItem(state, it.id), { ledgerRule: noGain }); }
+    if (hpPct() < 0.55) { const it = find('greater_blood_vial') ?? find('blood_vial'); if (it) act(`useItem(${it.baseId})`, () => api.run.useItem(state, it.id), { ledgerRule: noGain }); }
     const wound = hero.body.wounds[0];
     if (wound && rng.chance(0.6)) { const it = find(rng.pick(['bandage', 'splint', 'antiseptic', 'tourniquet'])); if (it) act(`useItem(${it.baseId})`, () => api.run.useItem(state, it.id, { woundId: wound.id }), { ledgerRule: noGain }); }
     if (hero.mind.stress > 120 && rng.chance(0.5)) { const it = find('laudanum') ?? find('smelling_salts'); if (it) act(`useItem(${it.baseId})`, () => api.run.useItem(state, it.id), { ledgerRule: noGain }); }
@@ -260,6 +294,7 @@ export function playSeed(api, env, seed, opts = {}) {
       const cmd = rng.pick([{ kind: 'flee' }, { kind: 'useBeltItem', slot: rng.int(4) }, { kind: 'cancel' }]);
       act(`commandCombat(${cmd.kind})`, () => api.run.commandCombat(state, cmd), { });
     }
+    if (hpPct() < 0.3 && rng.chance(0.4) && hasFn('run', 'commandCombat')) act('commandCombat(flee)', () => api.run.commandCombat(state, { kind: 'flee' }));
     const turnBefore = room.combat.turn;
     const r = act('advanceCombat', () => api.run.advanceCombat(state), { progress: true });
     const events = r?.events ?? [];
@@ -281,8 +316,10 @@ export function playSeed(api, env, seed, opts = {}) {
     if (!moves.length) fail('stuck', [`status 'map' at ${run.position} but availableMoves is empty (depth ${run.depth}, row ${run.map.nodes.find((n) => n.id === run.position)?.row}/${run.map.rows - 1})`], dump(state));
     useSupplies();
     if (state.run.status !== 'map') return;
+    if (persona === 'diver' || o.lifeline) lifeline();
     const byId = new Map(run.map.nodes.map((n) => [n.id, n]));
-    const weight = (n) => ({ cautious: { elite: 0.15, trap: 0.4, rest: 3, combat: 1 }, greedy: { treasure: 3, curio: 3, elite: 2 }, diver: { exit: 0.1, rest: 0.5, boss: 5 } }[persona][n.type] ?? 1);
+    const hurt = hpPct() < 0.6;
+    const weight = (n) => ({ cautious: hurt ? { elite: 0.05, trap: 0.2, combat: 0.4, rest: 6, exit: 6 } : { elite: 0.15, trap: 0.4, rest: 3, combat: 1 }, greedy: { treasure: 3, curio: 3, elite: 2 }, diver: { exit: 0.1, rest: 0.5, boss: 5 } }[persona][n.type] ?? 1);
     const ws = moves.map((id) => weight(byId.get(id)));
     let t = rng.next() * ws.reduce((a, b) => a + b, 0), idx = 0;
     while (idx < ws.length - 1 && (t -= ws[idx]) > 0) idx++;
@@ -334,6 +371,48 @@ export function playSeed(api, env, seed, opts = {}) {
     hashes.push(sha(serialize(null)));
     prevIds = state.ids.next;
 
+      if (o.heroLevel > 1 && hasFn('stats', 'grantXp')) {
+      // a stronger bot reaches the boss aftermath, deeper levels and endless depths that a level-1 hero never sees
+      act(`grantXp(→level ${o.heroLevel})`, () => { for (let g = 0; g < 200 && state.hero.level < o.heroLevel; g++) api.stats.grantXp(state.hero, Math.max(1, api.stats.xpToNext(state.hero.level) - state.hero.xp)); return { ok: true, value: undefined }; });
+    }
+    if (o.attrs > 0) {
+      // data-only power-up (base attributes are plain data): a hero that survives bosses reaches deep and endless levels
+      act(`attrs(+${o.attrs})`, () => {
+        for (const a of Object.keys(state.hero.baseAttributes)) state.hero.baseAttributes[a] += o.attrs;
+        if (hasFn('inventory', 'syncScrollSlots')) api.inventory.syncScrollSlots(state.hero, env.scrollSlots(state.hero, state));
+        if (hasFn('body', 'healBody')) api.body.healBody(state.hero.body, 99999, env.maxHp(state.hero, state), { rng: botRng, ids: state.ids });
+        return { ok: true, value: undefined };
+      });
+    }
+    if (o.simBot) {
+      // `--bot sim`: sim-world's botStep drives (exactly one public-API action per call) under THIS harness: invariants after every
+      // step, budgets, run isolation, death rule, determinism by replay. Its refusals (ok:false) must leave the state unchanged.
+      const bot = api.run.createBot(seed, o.botPolicy);
+      let done = 0, refusedInRow = 0;
+      while (done < o.expeditions) {
+        expedition = done;
+        const r = act('botStep', () => api.run.botStep(state, bot), { progress: true });
+        refusedInRow = r.ok === false ? refusedInRow + 1 : 0;
+        if (refusedInRow >= 40) fail('stuck', [`the bot was refused ${refusedInRow} times in a row (last: ${actions.slice(-3).join(', ')} → ${r.reason ?? '?'})`], dump(state));
+        if (r.ok !== false && r.action === 'enterDungeon') {
+          runFrozen = { stash: dump(state.village.stash), shops: dump(state.village.shops), gold: state.village.gold };
+          stats.expeditions++;
+          stats.maxDepth = Math.max(stats.maxDepth, 1);
+        }
+        if (r.ok !== false && r.action === 'descend') stats.maxDepth = Math.max(stats.maxDepth, state.run?.depth ?? 0);
+        if (r.ok !== false && r.action === 'advanceCombat' && r.runEvents?.some((e) => e.type === 'combatEnded' || e.type === 'died')) stats.fights++;
+        if (r.ok !== false && r.action === 'moveTo' && state.run?.room) stats.rooms[state.run.room.type] = (stats.rooms[state.run.room.type] ?? 0) + 1;
+        if (r.ok !== false && r.action === 'returnToVillage') {
+          if (state.lastRun?.outcome === 'dead') stats.deaths++; else stats.extractions++;
+          runFrozen = null;
+          done++;
+        }
+      }
+      stats.bossesKilled = Math.max(stats.bossesKilled, state.meta.bossesKilled ?? 0);
+      delete stats.actions.botStep;
+      stats.persona = 'sim-bot';
+      return { seed, steps: step, hashes, actions, finalHash: sha(serialize(null)), stats };
+    }
     for (expedition = 0; expedition < o.expeditions; expedition++) {
       // ---- village
       spendPoints();

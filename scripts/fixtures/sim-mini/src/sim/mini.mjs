@@ -376,3 +376,20 @@ export function simulateFight(hero0, enc, seed, opts = {}) {
   events.push({ type: 'combatEnd', outcome, result });
   return { outcome, turns, hero, result, events: opts.keepEvents && BUG !== 'no_events' ? events : undefined };
 }
+
+// ---- a miniature `botStep` (sim-world's bot interface: one public-API action per call) -----------------------------------
+export const createBot = BUG === 'no_bot' ? undefined : (seed) => ({ rng: { a: seed }, policy: {}, memory: [], steps: 0 });
+export function botStep(state, bot) {
+  bot.steps++;
+  const step = (action, args, r, extra = {}) => ({ action, args, ok: r?.ok !== false, reason: r?.reason, runEvents: [], combatEvents: 0, ...extra });
+  if (!state.run) return step('enterDungeon', ['ossuary'], enterDungeon(state, 'ossuary'));
+  const run = state.run;
+  if (run.status === 'dead' || run.status === 'extracted') return step('returnToVillage', [], returnToVillage(state));
+  if (run.status === 'aftermath') return step('extract', ['boss'], extract(state, 'boss'));
+  if (run.status === 'map') { const id = availableMoves(run.map, run.position)[0]; return step('moveTo', [id], moveTo(state, id)); }
+  const room = run.room;
+  if (room.phase === 'combat') { const r = advanceCombat(state); const over = r.events.some((e) => e.type === 'combatEnd'); return step('advanceCombat', [], { ok: true }, { combatEvents: r.events.length, runEvents: over ? [{ type: 'combatEnded' }] : [] }); }
+  if (room.phase === 'loot') { const p = room.loot.items[0]; return p ? step('quickMove', [p.item.id], quickMove(state, p.item.id)) : step('leaveRoom', [], leaveRoom(state)); }
+  if (room.phase === 'prompt') return step('resolveRoom', [room.prompt.choices[0].id], resolveRoom(state, room.prompt.choices[0].id));
+  return step('leaveRoom', [], leaveRoom(state));
+}

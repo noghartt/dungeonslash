@@ -124,7 +124,7 @@ for (const [bug, kind, needle] of [
   ['nondeterministic', 'non-deterministic', 'different state'], ['overlap', 'invariant', 'holds both'], ['nan', 'invariant', 'NaN'], ['throw', 'exception', 'boom in resolveRoom'],
   ['mutate_on_fail', 'failed-action-changed-state', 'changed the state'], ['dup_item', 'invariant', 'shared reference'], ['death_keeps', 'death-rule', 'secure pouch'],
   ['endless_fight', 'step-budget', 'did not trigger'], ['negative_gold', 'invariant', 'gold ='], ['stuck_map', 'stuck', 'availableMoves is empty'],
-  ['no_xp_levelup', 'invariant', 'level-up lost'], ['cycle', 'invariant', 'shared reference or cycle'], ['bigint', 'invariant', 'is a bigint'], ['hidden_fn', 'invariant', 'non-enumerable'], ['undefined_prop', 'invariant', 'is undefined'], ['query_throws', 'exception', 'cannot read properties'], ['map_corrupt', 'invariant', 'has no exits'], ['shared_ref', 'invariant', 'shared reference'], ['stash_change', 'invariant', 'stash changed'], ['bad_event', 'combat-events', 'NaN'],
+  ['no_xp_levelup', 'invariant', 'level-up lost'], ['cycle', 'invariant', 'is a cycle'], ['bigint', 'invariant', 'is a bigint'], ['hidden_fn', 'invariant', 'non-enumerable'], ['undefined_prop', 'invariant', 'is undefined'], ['query_throws', 'exception', 'cannot read properties'], ['map_corrupt', 'invariant', 'has no exits'], ['shared_ref', 'invariant', 'shared reference'], ['stash_change', 'invariant', 'stash changed'], ['bad_event', 'combat-events', 'NaN'],
 ]) {
   await check(`sim:fuzz catches ${bug}`, async () => {
     const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '14'], { env: { MINI_BUG: bug } });
@@ -146,6 +146,24 @@ for (const [variant, why] of [['poor', 'legitimate rejected purchases (not_enoug
 await check('sim:fuzz does not hang when a replay gets stuck (flaky sim)', async () => {
   const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '2', '--max-steps', '400'], { env: { MINI_BUG: 'flaky_stuck' } });
   must(r.code === 1 && /non-deterministic/.test(r.out), r.out);
+});
+await check('sim:fuzz --bot sim drives botStep under the harness (and catches a bug through it); a sim without a bot is a usage error', async () => {
+  const ok = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--bot', 'sim', '--seeds', '6']);
+  must(ok.code === 0 && /sim-bot/.test(ok.out) && /moveTo/.test(ok.out) && /sim:fuzz ok/.test(ok.out), ok.out);
+  const bad = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--bot', 'sim', '--seeds', '10'], { env: { MINI_BUG: 'nan' } });
+  must(bad.code === 1 && /NaN/.test(bad.out) && /resolveRoom\(rest\)/.test(bad.out), bad.out);
+  must((await sh(['scripts/sim-fuzz.mjs', ...MINI, '--bot', 'sim', '--seeds', '2'], { env: { MINI_BUG: 'no_bot' } })).code === 2, 'missing bot export must be exit 2');
+  must((await sh(['scripts/sim-fuzz.mjs', ...MINI, '--bot', 'nope'])).code === 2, 'unknown --bot');
+});
+await check('sim:fuzz power-ups (--attrs, --hero-level, --lifeline) are optional and skipped on sims without the APIs; shared refs are tolerated only on request', async () => {
+  const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '4', '--lifeline', '--hero-level', '3', '--attrs', '5']);
+  must(r.code === 0, r.out);
+  const shared = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '6'], { env: { MINI_BUG: 'dup_item' } });
+  must(shared.code === 1 && /shared reference/.test(shared.out), shared.out);
+  const lenient = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '6', '--allow-shared-refs'], { env: { MINI_BUG: 'dup_item' } });
+  must(/duplicated item|appears twice/.test(lenient.out) || lenient.code === 1, 'with shared refs tolerated the duplicate id must still be reported:\n' + lenient.out);
+  const cyc = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '6', '--allow-shared-refs'], { env: { MINI_BUG: 'cycle' } });
+  must(cyc.code === 1 && /cycle/.test(cyc.out), 'cycles must still fail in lenient mode:\n' + cyc.out);
 });
 await check('sim:fuzz validates its arguments and turns a stub thrown by an env check into "not implemented" (exit 3)', async () => {
   for (const bad of [['--seeds', '0'], ['--seeds', 'abc'], ['--expeditions', '0']]) must((await sh(['scripts/sim-fuzz.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
