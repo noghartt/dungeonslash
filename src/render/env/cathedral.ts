@@ -58,7 +58,7 @@ const STYLES: CathedralStyle[] = ['nave', 'chapel', 'choir', 'baptistery'];
 export function cathedralStyle(spec: ResolvedSpec): CathedralStyle {
   if (spec.roomType === 'boss') return spec.boss === 'bleeding_saint' ? 'martyrium' : spec.boss === 'red_bride' ? 'wedding' : 'sanctuary';
   if (spec.roomType === 'exit') return 'nave';
-  if (spec.roomType === 'shrine') return spec.variant % 2 ? 'chapel' : 'baptistery';
+  if (spec.roomType === 'shrine') return spec.variant % 2 ? 'nave' : 'chapel';
   return STYLES[spec.variant % STYLES.length]!;
 }
 

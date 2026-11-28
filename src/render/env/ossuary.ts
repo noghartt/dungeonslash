@@ -821,6 +821,12 @@ function charnelVault(b: Build): void {
   g.blit(SKULL_BIG, mx - 6, my - 5);
   // crown of finger bones
   for (let i = -2; i <= 2; i++) g.vline(mx + i * 3, my - 10 - Math.abs(i % 2) * 2, my - 6, B[4]!);
+  // an offering shelf under it with candles
+  ledge(b, my + 50, mx - 40, mx + 40);
+  const mFlames: Spot[] = [];
+  candleCluster(g, mx - 22, my + 50, 3, 61, mFlames);
+  candleCluster(g, mx + 24, my + 50, 2, 62, mFlames);
+  for (const f of mFlames) b.fixture('candle', f.x, f.y);
   // bell-shaped skull pyramids standing at the wall foot
   for (const px of [rng.int(170, 196), rng.int(444, 470)]) skullPyramid(b, px, WALL + 4, 46, 52);
   // torches on the wall between the doors and the pyramids
