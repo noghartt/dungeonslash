@@ -256,3 +256,38 @@ deathblows on head/torso while total HP is still 20–60, after elites, ambushes
 light. The bot is simple (no gear upgrades beyond re-kitting, rings the bell before a boss below level 3); the numbers
 describe the run flow working end to end, not the intended difficulty — balance belongs to the combat bands
 (docs/systems/combat.md).
+
+## 8. Expedition targets (balance pass 2, #357)
+
+The game must be brutal but not hopeless. Measured with `measureExpeditions` (src/sim/run/expeditions.ts; tools' `pnpm sim:expeditions` reports the same against the block below, tiers `fresh` = `first`, `l4` = `veteran`, metrics per docs/TESTING.md): the bot
+as a competent-player proxy (field care between rooms, default tactics, shopping from the 250 starting gold, fights a
+boss only when healthy, otherwise rings the bell / takes an exit). `first` = a new hero's first expedition (stops
+after the depth-1 boss); `veteran` = level 4, worn gear one tier up (magic, item level 2), rested (full HP and essence), +300 gold, may descend to
+depth 2. Fractions of expeditions; `healthyStandardDeaths` = share of deaths in a standard combat room entered with
+≥ 70% HP (deaths should come from greed — pushing on hurt, darkness, hunger — not from healthy heroes).
+Print: `EXPEDITIONS=1 EXP_SEEDS=200 pnpm vitest run src/sim/run/expeditions.bench.test.ts`.
+
+```expedition-targets
+[{"tier": "fresh", "survive": [0.55, 0.65], "reachBoss": [0.45, 0.55], "killBoss": [0.25, 0.35], "greedDeaths": [0.5, 1], "healthyDeaths": [0, 0.2], "note": "a new hero's first expedition, stopping after the depth-1 boss"},
+ {"tier": "l4", "killBoss": [0.5, 0.6], "extractFromD2": [0.05, 1], "healthyDeaths": [0, 0.25], "note": "level 4, worn gear one tier up, rested, +300 gold, may descend to depth 2"}]
+```
+
+Split of the levers: sim-world — escape and recovery (bot realism, return bell price, rests, room-clear regeneration
+`ROOM_CLEAR_REGEN_PCT`, room mix and elite placement, treatment prices); sim-combat — in-fight lethality (deathblows on
+healthy heroes, depth-1 elites and bosses).
+
+| run (120 seeds) | survived | reached boss | killed boss | depth 2 | extracted from d2 | healthy standard deaths |
+|---|---|---|---|---|---|---|
+| first, before pass 2 | 15% | 48% | 11% | – | – | 19 of 102 deaths |
+| veteran, before pass 2 | 24% | 54% | 30% | 19% | 3% | 33 of 91 deaths |
+| first, sim-world levers, interim (160 seeds) | 35% | 51% | 15% | – | – | 18 of 104 deaths |
+| veteran, sim-world levers, interim (160 seeds) | 36% | 64% | 34% | 18% | 5% | 26 of 103 deaths |
+
+Interim numbers (before sim-combat's pass 2), sim-world levers so far: the return bell affordable (sim-items: value
+45), the bot plans its path (cheapest danger path to the boss over the DAG, unrevealed rooms at the dungeon's expected
+danger: fights cost, elites a lot unless fresh, rests/exits welcome when hurt), flees a losing
+non-boss fight below 40% HP, rings the bell below 50% HP, with a crippled leg or weapon arm (sim-combat #481: limbs decide
+fights), or before a boss when below 80% HP, carries a field surgery kit, and fights the boss when
+healthy. Deaths now come mostly from the depth-1 boss (63 of 112 first-expedition deaths; boss win ≈ 25% at level
+1–2) and from deathblows in standard rooms — both in-fight lethality (sim-combat). Room-clear regeneration
+(`ROOM_CLEAR_REGEN_PCT`, tested at 10%) moved nothing measurable and stays off.

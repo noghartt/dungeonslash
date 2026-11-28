@@ -1,0 +1,159 @@
+/**
+ * Expedition-level measurements for balance work (docs/systems/world.md "Expedition targets"): the bot plays
+ * seeded expeditions through the public API and we count how many survive, reach and kill the boss, and how the
+ * deaths happen. Pure and deterministic; used by expeditions.bench.test.ts and by tools' `sim:expeditions`.
+ */
+import { seedRng } from '../../core/rng';
+import { ORIGINS, type OriginId, type RoomType } from '../../data/ids';
+import { allocatableNodes, allocateNode, grantXp, xpToNext } from '../stats';
+import { generateItem } from '../items';
+import type { EquipSlot } from '../../data/ids';
+import type { DeathCause, GameState } from '../types';
+import { createBot, newGame, playExpedition, type BotPolicy } from './index';
+import { settleHero, statsOf } from './hero';
+import { healBody, totalHp } from '../body';
+
+export type ExpeditionScenario = 'first' | 'veteran';
+
+export interface ExpeditionStats {
+  scenario: ExpeditionScenario;
+  n: number;
+  /** Fractions 0..1. */
+  survived: number;
+  reachedBoss: number;
+  killedBoss: number;
+  reachedDepth2: number;
+  extractedFromDepth2: number;
+  /** Deaths in a standard combat room the hero entered with ≥ 70% HP: "a healthy hero deathblown". */
+  healthyStandardDeaths: number;
+  deaths: number;
+  /** Expeditions that ran out of steps or got stuck (neither dead nor extracted). */
+  stuck: number;
+  deathCauses: Partial<Record<DeathCause, number>>;
+  deathRooms: Partial<Record<RoomType | 'map', number>>;
+  meanRooms: number;
+  meanFights: number;
+  byOrigin: Record<OriginId, { n: number; survived: number; killedBoss: number }>;
+}
+
+const GEAR_SLOTS: readonly EquipSlot[] = ['head', 'chest', 'hands', 'legs', 'feet', 'mainHand', 'offHand'];
+
+/** A level-4 hero whose worn gear is one tier up (magic, item level 2) and some savings: the "veteran" proxy. */
+export function makeVeteran(state: GameState, seed: number): void {
+  const hero = state.hero!;
+  let need = 0;
+  for (let l = 1; l < 4; l++) need += xpToNext(l);
+  grantXp(hero, need);
+  while (hero.skillPoints > 0) {
+    const node = allocatableNodes(hero)[0];
+    if (!node || !allocateNode(hero, node).ok) break;
+  }
+  const ctx = { rng: seedRng(seed * 7 + 1), ids: state.ids };
+  for (const slot of GEAR_SLOTS) {
+    const item = hero.inventory.equipment[slot];
+    if (!item || item.contents) continue;
+    const up = generateItem(item.baseId, ctx, { ilvl: 2, rarity: 'magic' });
+    hero.inventory.equipment[slot] = up;
+  }
+  // a rested village hero: full HP and essence at the new maxima, prepared slots matching the build
+  const stats = statsOf(state);
+  healBody(hero.body, stats.stats.maxHp * 2, stats.stats.maxHp, ctx);
+  hero.essence = Math.max(0, stats.stats.maxEssence);
+  settleHero(state);
+  state.village.gold += 300;
+}
+
+function hpPct(state: GameState): number {
+  const max = statsOf(state).stats.maxHp;
+  return max > 0 ? (100 * totalHp(state.hero!.body)) / max : 0;
+}
+
+export function measureExpeditions(opts: { seeds: number; scenario: ExpeditionScenario; seed0?: number; policy?: Partial<BotPolicy> }): ExpeditionStats {
+  const out: ExpeditionStats = {
+    scenario: opts.scenario,
+    n: 0,
+    survived: 0,
+    reachedBoss: 0,
+    killedBoss: 0,
+    reachedDepth2: 0,
+    extractedFromDepth2: 0,
+    healthyStandardDeaths: 0,
+    deaths: 0,
+    stuck: 0,
+    deathCauses: {},
+    deathRooms: {},
+    meanRooms: 0,
+    meanFights: 0,
+    byOrigin: Object.fromEntries(ORIGINS.map((o) => [o, { n: 0, survived: 0, killedBoss: 0 }])) as ExpeditionStats['byOrigin'],
+  };
+  const seed0 = opts.seed0 ?? 1;
+  for (let i = 0; i < opts.seeds; i++) {
+    const seed = seed0 + i;
+    const origin = ORIGINS[i % ORIGINS.length] as OriginId;
+    const state = newGame({ seed, origin, name: `Proxy ${seed}` });
+    if (opts.scenario === 'veteran') makeVeteran(state, seed);
+    const bot = createBot(seed * 31 + 7, { maxDepth: opts.scenario === 'veteran' ? 2 : 1, ...opts.policy });
+    let reachedBoss = false;
+    let enteredAt = 100;
+    let enteredHp = 100;
+    let roomType: RoomType | 'map' = 'map';
+    const r = playExpedition(state, bot, {
+      maxSteps: 20000,
+      onStep: (step, s) => {
+        const run = s.run;
+        if (!run) return;
+        // the room the hero walked into, even when the entry itself killed him (starvation, a sprung trap…)
+        const entered = step.runEvents.find((e) => e.type === 'roomEntered');
+        if (entered && entered.type === 'roomEntered') {
+          roomType = entered.roomType;
+          enteredAt = enteredHp;
+          if (entered.roomType === 'boss' && run.depth === 1) reachedBoss = true;
+        }
+        if (step.action !== 'moveTo') enteredHp = hpPct(s);
+        if (step.runEvents.some((e) => e.type === 'died')) {
+          const cause = run.ended?.outcome === 'dead' ? run.ended.cause : 'damage';
+          const where: RoomType | 'map' = step.action === 'moveTo' && !entered ? 'map' : roomType;
+          out.deathCauses[cause] = (out.deathCauses[cause] ?? 0) + 1;
+          out.deathRooms[where] = (out.deathRooms[where] ?? 0) + 1;
+          // "a healthy hero deathblown in a standard room": died in that room's fight, entered with ≥ 70% HP
+          if (step.action === 'advanceCombat' && roomType === 'combat' && enteredAt >= 70) out.healthyStandardDeaths += 1;
+        }
+      },
+    });
+    const last = state.lastRun;
+    const o = out.byOrigin[origin];
+    out.n += 1;
+    o.n += 1;
+    if (r.outcome === 'extracted') {
+      out.survived += 1;
+      o.survived += 1;
+      if ((last?.depth ?? 1) >= 2) out.extractedFromDepth2 += 1;
+    } else if (r.outcome === 'dead') out.deaths += 1;
+    else out.stuck += 1;
+    if (reachedBoss) out.reachedBoss += 1;
+    if ((last?.counters.bossesKilled ?? 0) > 0) {
+      out.killedBoss += 1;
+      o.killedBoss += 1;
+    }
+    if ((last?.counters.deepest ?? 1) >= 2) out.reachedDepth2 += 1;
+    out.meanRooms += last?.counters.roomsEntered ?? 0;
+    out.meanFights += last?.counters.fights ?? 0;
+  }
+  const n = Math.max(1, out.n);
+  for (const k of ['survived', 'reachedBoss', 'killedBoss', 'reachedDepth2', 'extractedFromDepth2'] as const) out[k] = Math.round((1000 * out[k]) / n) / 1000;
+  out.meanRooms = Math.round((10 * out.meanRooms) / n) / 10;
+  out.meanFights = Math.round((10 * out.meanFights) / n) / 10;
+  return out;
+}
+
+export function formatExpeditionStats(s: ExpeditionStats): string {
+  const pct = (x: number): string => `${Math.round(x * 100)}%`;
+  const origins = Object.entries(s.byOrigin)
+    .map(([o, v]) => `${o} ${v.survived}/${v.n} surv, ${v.killedBoss} boss`)
+    .join(' · ');
+  return [
+    `${s.scenario}: n=${s.n} survived ${pct(s.survived)} · reached boss ${pct(s.reachedBoss)} · killed boss ${pct(s.killedBoss)} · depth 2 ${pct(s.reachedDepth2)} · extracted from depth 2 ${pct(s.extractedFromDepth2)}`,
+    `  deaths ${s.deaths}, stuck ${s.stuck} (healthy hero in a standard room: ${s.healthyStandardDeaths}) causes ${JSON.stringify(s.deathCauses)} rooms ${JSON.stringify(s.deathRooms)} · rooms/run ${s.meanRooms} fights/run ${s.meanFights}`,
+    `  ${origins}`,
+  ].join('\n');
+}

@@ -11,7 +11,7 @@
 import { rngFrom, seedRng, type RngState } from '../../core/rng';
 import { BODY_PARTS, MVP_DUNGEONS, type ItemBaseId, type ShopId } from '../../data/ids';
 import { partMaxHp } from '../body';
-import { findDungeon } from '../../data/dungeons';
+import { findDungeon, getDungeon } from '../../data/dungeons';
 import { allocatableNodes, allocateNode, computeStats } from '../stats';
 import { carriedItems, countItems, equip, quickMove } from '../inventory';
 import { baseOf } from '../items';
@@ -22,7 +22,7 @@ import { availableMoves, getNode } from '../dungeon/level';
 import { roomPrompt } from '../dungeon/rooms';
 import { buy, buyPrice, getShopState, listServices, sell, sellPrice, treat } from '../village';
 import { gridItems } from '../village/util';
-import { advanceCombat, descend, enterDungeon, extract, extractionMethods, leaveRoom, moveTo, resolveRoom, returnToVillage, useItem } from './index';
+import { advanceCombat, commandCombat, descend, enterDungeon, extract, extractionMethods, leaveRoom, moveTo, resolveRoom, returnToVillage, useItem } from './index';
 
 export interface BotPolicy {
   /** Descend after a boss only while depth < maxDepth. */
@@ -35,19 +35,25 @@ export interface BotPolicy {
   supplies: Partial<Record<ItemBaseId, number>>;
   /** Gold kept in reserve in the village. */
   reserveGold: number;
-  /** Ring the return bell instead of facing a boss below this hero level (+ depth − 1). */
+  /** Ring the return bell instead of facing a boss below this hero level (+ depth − 1) … */
   bossMinLevel: number;
+  /** … or below this HP percent. */
+  bossMinHpPct: number;
+  /** Try to flee a (non-boss) fight once below this HP percent or on Death's Door. */
+  fleeBelowHpPct: number;
   /** Use the origin's default tactics (sim/combat `setTactics`) once in the village. */
   defaultTactics: boolean;
 }
 
 export const DEFAULT_POLICY: BotPolicy = {
   maxDepth: 3,
-  extractBelowHpPct: 30,
+  extractBelowHpPct: 50,
   greed: 0.5,
-  supplies: { ration: 2, torch_bundle: 3, blood_vial: 4, bandage: 2, return_bell: 1 },
+  supplies: { ration: 2, return_bell: 1, torch_bundle: 2, blood_vial: 3, field_surgery_kit: 1, bandage: 2 },
   reserveGold: 40,
-  bossMinLevel: 3,
+  bossMinLevel: 1,
+  bossMinHpPct: 80,
+  fleeBelowHpPct: 40,
   defaultTactics: true,
 };
 
@@ -95,7 +101,7 @@ function buySupplies(state: GameState, bot: Bot, supplies: Partial<Record<ItemBa
   const hero = state.hero!;
   for (const [baseId, want] of Object.entries(supplies) as [ItemBaseId, number][]) {
     if (countItems(hero, baseId) >= want) continue;
-    for (const shopId of ['apothecary', 'market'] as ShopId[]) {
+    for (const shopId of ['apothecary', 'market', 'surgeon'] as ShopId[]) {
       const shop = getShopState(state, shopId);
       const offer = shop?.offers.find((o) => o.item.baseId === baseId);
       if (!offer) continue;
@@ -256,33 +262,53 @@ function maintenance(state: GameState, bot: Bot): BotStep | null {
   return null;
 }
 
-function chooseRoom(state: GameState, bot: Bot): string | null {
+/**
+ * Path planning like a careful player: every node gets a danger score (fights cost, elites a lot unless the hero is
+ * fresh and greedy, rests and exits are welcome when hurt), the cheapest path to the boss is computed backwards over
+ * the DAG, and the next room is drawn among the moves weighted by how cheap their best path is.
+ */
+export function chooseRoom(state: GameState, bot: Bot): string | null {
   const run = state.run!;
   const moves = availableMoves(run.map, run.position);
   if (moves.length === 0) return null;
   const rng = rngFrom(bot.rng);
   const hp = hpPct(state);
   const g = bot.policy.greed;
-  const weight = (id: string): number => {
-    const t = getNode(run.map, id).type;
-    switch (t) {
-      case 'rest':
-        return hp < 70 ? 6 : 1;
+  const danger = (type: string): number => {
+    switch (type) {
       case 'elite':
-        return hp > 85 ? 0.5 + g : 0.1;
-      case 'treasure':
-        return 2 + 2 * g;
+        return hp > 85 ? 4 - 2 * g : 8;
       case 'combat':
-        return hp > 60 ? 2 : 0.4;
+        return hp > 60 ? 1 : 2.5;
+      case 'trap':
+        return 0.6;
+      case 'rest':
+        return hp < 70 ? -2 : 0;
       case 'exit':
-        return hp < bot.policy.extractBelowHpPct + 20 ? 8 : 1;
-      case 'merchant':
-        return 1;
+        return hp < bot.policy.extractBelowHpPct + 20 ? -4 : 0;
+      case 'treasure':
+        return -0.5 * g;
       default:
-        return 1.5;
+        return 0;
     }
   };
-  return rng.weighted(moves, weight);
+  // the bot only knows what the player sees: an unrevealed '?' room costs the dungeon's expected danger
+  const weights = getDungeon(run.dungeon).roomWeights;
+  let wSum = 0;
+  let dSum = 0;
+  for (const [t, w] of Object.entries(weights)) {
+    wSum += w ?? 0;
+    dSum += (w ?? 0) * danger(t);
+  }
+  const unseen = wSum > 0 ? dSum / wSum : 1;
+  const best = new Map<string, number>();
+  const nodes = [...run.map.nodes].sort((x, y) => y.row - x.row);
+  for (const n of nodes) {
+    const tail = n.next.length > 0 ? Math.min(...n.next.map((id) => best.get(id) ?? 0)) : 0;
+    best.set(n.id, (n.revealed ? danger(n.type) : unseen) + tail);
+  }
+  const lo = Math.min(...moves.map((id) => best.get(id) ?? 0));
+  return rng.weighted(moves, (id) => Math.exp(-2 * ((best.get(id) ?? 0) - lo)));
 }
 
 function promptStep(state: GameState, bot: Bot): BotStep {
@@ -322,9 +348,12 @@ function dungeonStep(state: GameState, bot: Bot): BotStep {
     case 'map': {
       const m = maintenance(state, bot);
       if (m) return m;
+      // a crippled leg or weapon arm (no prosthetic) decides more fights than total HP (sim-combat #481): leave
+      const body = state.hero!.body;
+      const crippled = (['legL', 'legR', 'armR'] as const).some((p) => body.parts[p].condition !== 'ok' && !body.prosthetics[p]);
       const bossNext = availableMoves(run.map, run.position).some((id) => getNode(run.map, id).type === 'boss');
-      const tooWeak = bossNext && (state.hero!.level < bot.policy.bossMinLevel + run.depth - 1 || hpPct(state) < 75);
-      if ((tooWeak || hpPct(state) < bot.policy.extractBelowHpPct) && extractionMethods(state).includes('return_bell')) {
+      const tooWeak = bossNext && (state.hero!.level < bot.policy.bossMinLevel + run.depth - 1 || hpPct(state) < bot.policy.bossMinHpPct);
+      if ((tooWeak || crippled || hpPct(state) < bot.policy.extractBelowHpPct) && extractionMethods(state).includes('return_bell')) {
         const bell = carriedItems(state.hero!).find((i) => i.baseId === 'return_bell');
         if (bell && !tried(bot, `bell:${run.counters.roomsEntered}`)) return done('useItem', [bell.id], useItem(state, bell.id), bot, `bell:${run.counters.roomsEntered}`);
       }
@@ -336,6 +365,16 @@ function dungeonStep(state: GameState, bot: Bot): BotStep {
       const room = run.room!;
       switch (room.phase) {
         case 'combat': {
+          // a competent player runs from a fight that is going wrong (bosses cannot be fled)
+          const fight = room.combat;
+          const hero = state.hero!;
+          const fleeKey = `flee:${fight?.id ?? ''}:${fight?.turn ?? 0}`;
+          const fleeTried = bot.memory.some((k) => k.startsWith(`flee:${fight?.id ?? ''}:`));
+          if (fight?.context.canFlee && !fleeTried && (hero.body.deathsDoor || hpPct(state) < bot.policy.fleeBelowHpPct)) {
+            bot.memory.push(fleeKey);
+            const events = commandCombat(state, { kind: 'flee' });
+            return { action: 'commandCombat', args: [{ kind: 'flee' }], ok: !events.some((e) => e.type === 'commandRejected'), runEvents: [], combatEvents: events.length };
+          }
           const r = advanceCombat(state);
           return { action: 'advanceCombat', args: [], ok: true, runEvents: r.runEvents, combatEvents: r.events.length };
         }
