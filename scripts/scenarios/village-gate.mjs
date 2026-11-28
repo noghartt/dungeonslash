@@ -23,6 +23,8 @@ export async function run(t) {
   await t.assert(abbeyOpen === 'false', `drowned_abbey should be sealed (got ${abbeyOpen})`);
   const enemiesText = await t.text('dungeon_select-enemies-ossuary');
   await t.assert(/Undead/i.test(enemiesText), `ossuary enemies should list Undead (got "${enemiesText}")`);
+  const vitalDefault = await t.text('dungeon_select-vital');
+  await t.assert(/Torso/i.test(vitalDefault), `vital part should show Torso on full HP (got "${vitalDefault}")`);
   await t.screenshot('gate-default');
 
   t.step('fix shortcuts open Vault, Hero and Market cleanly');
@@ -49,6 +51,7 @@ export async function run(t) {
   s.village.progress = { ossuary: 2 };
   s.hero.skillPoints = 1;
   delete s.hero.inventory.equipment.backpack;
+  s.hero.body.parts.torso.hp = 10;
   s.hero.body.parts.armL = { hp: 0, condition: 'mangled' };
   s.hero.body.wounds = [{ id: 'w1', type: 'mangled', part: 'armL', roomsUntreated: 2, treated: false }];
   s.hero.mind = { stress: 140, affliction: 'hopeless', virtue: null, traumas: ['hemophobia'] };
@@ -65,6 +68,9 @@ export async function run(t) {
   await t.assert(await t.exists('dungeon_select-warning-no_backpack'), 'real `no_backpack` warning shown');
   const packFixLabel = await t.text('dungeon_select-fix-no_backpack');
   await t.assert(/Market/i.test(packFixLabel), `no_backpack fix should point to Market (got "${packFixLabel}")`);
+  const vitalCritical = await t.eval(() => document.querySelector('[data-testid="dungeon_select-vital"]')?.getAttribute('data-critical'));
+  const vitalText = await t.text('dungeon_select-vital');
+  await t.assert(vitalCritical === 'true' && /Torso/i.test(vitalText) && /10\//.test(vitalText), `expected critical Torso vital readout (got "${vitalText}", critical=${vitalCritical})`);
   await t.assert(await t.exists('dungeon_select-warning-wounded'), 'real `wounded` warning shown');
   await t.assert(await t.exists('dungeon_select-warning-afflicted'), 'real `afflicted` warning shown');
   const severeCount = await t.eval(() => document.querySelectorAll('[data-severe="true"]').length);

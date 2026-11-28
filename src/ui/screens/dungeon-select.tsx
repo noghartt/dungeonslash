@@ -213,6 +213,18 @@ export function DungeonSelectScreen(_props: ScreenProps) {
           }
         >
           <div class="ds-gate__snapshot" data-testid="dungeon_select-snapshot">
+            <span
+              class={`ds-gate__snap-item ds-gate__snap-item--vital ${snap.weakestVital.pct < 0.35 ? 'ds-gate__snap-item--danger' : ''}`}
+              data-testid="dungeon_select-vital"
+              data-vital-part={snap.weakestVital.part}
+              data-critical={String(snap.weakestVital.pct < 0.35)}
+              title={`Vital parts (0 HP = Death's Door): Head ${snap.head.hp}/${snap.head.max} · Torso ${snap.torso.hp}/${snap.torso.max}`}
+            >
+              <span class="ds-dim">Vital ({snap.weakestVital.label})</span>
+              <span class={snap.weakestVital.pct < 0.35 ? 'ds-blood' : snap.weakestVital.pct < 0.6 ? 'ds-gold' : ''}>
+                {snap.weakestVital.hp}/{snap.weakestVital.max}
+              </span>
+            </span>
             <span class="ds-gate__snap-item">
               <span class="ds-dim">HP</span>
               <span class={snap.hp < snap.maxHp * 0.5 ? 'ds-blood' : ''}>
