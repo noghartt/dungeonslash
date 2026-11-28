@@ -58,7 +58,8 @@ The tables at the end are generated from the registries (regenerate them when th
 
 `itemValue(item) = round((base.value × RARITY_VALUE × (1 + 0.12 × Σ tiers of non-curse affixes) × chargeFactor +
 Σ socketed rune values) × stack)`, at least 1. `RARITY_VALUE`: common 1, magic 1.75, rare 3, cursed 2, relic 10.
-Scroll `chargeFactor = 0.4 + 0.6 × charges / fresh charges`. Container contents are not included. Shops apply their
+Scroll `chargeFactor = 0.4 + 0.6 × charges / fresh charges`. Charity items (contract-8, the Gravedigger's burial kit)
+are worth 1 gold a unit and stack only with charity units. Container contents are not included. Shops apply their
 `buyPct` / `sellPct` on top (sim/village).
 
 ### Loot
@@ -95,9 +96,11 @@ Table ids (agreed with sim-world and sim-combat):
 * **Merges** move units out of the incoming item: a full merge leaves the incoming instance at `stack` 0 (used up);
   a partial one leaves the rest where it was.
 * **Hero**: pockets (4 slots, 1×1 only), belt (`slots`, consumables / ammo / oils / `torch` / `lantern`), backpack, pouch;
-  belt/backpack/pouch grids are the `contents` of the equipped items. `stow` order: belt (belt items) → nested
-  containers whose filter names the item (scroll case, apothecary box, coin purse) → pockets → backpack → other
-  nested containers → pouch and its containers; existing stacks are topped up first everywhere.
+  belt/backpack/pouch grids are the `contents` of the equipped items. `stow` order (play-opus #661): the belt only
+  for combat-usable items (consumables / oils usable in a fight, ammo) and the lantern → nested containers whose
+  filter names the item (scroll case, apothecary box, coin purse) → backpack → pockets → other nested containers;
+  existing stacks are topped up first everywhere. The secure pouch is filled only by hand. `quickMove` of a stack
+  that does not fit whole tops up existing stacks with what fits and leaves the rest where it was.
   `consumeItems` order: belt → pockets → backpack → their nested containers → pouch (never equipment or prepared
   scrolls).
 * **Equipment** (`canEquip`): the base lists the slot (`wrong_slot`); main hand needs a usable right arm, off hand a

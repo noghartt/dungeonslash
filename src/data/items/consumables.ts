@@ -202,7 +202,7 @@ export const CONSUMABLE_DEFS: ItemBaseDef[] = [
   base({
     id: 'torch_bundle',
     name: 'Torch Bundle',
-    description: 'Three fresh torches tied with twine. Light is life, and it burns fast.',
+    description: 'Three fresh torches tied with twine. Light one between rooms straight from the pack, or in a fight from the belt. Light is life, and it burns fast.',
     kind: 'consumable',
     size: { w: 1, h: 2 },
     maxStack: 3,

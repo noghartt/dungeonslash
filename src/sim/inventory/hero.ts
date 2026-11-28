@@ -37,6 +37,13 @@ export function nestedGrids(grid: Grid): Grid[] {
   return out;
 }
 
+/** Every grid the hero carries: pockets, belt, backpack, pouch and all containers nested in them. */
+export function allHeroGrids(hero: Hero): Grid[] {
+  const g = heroGrids(hero);
+  const top = [g.pockets, g.belt, g.backpack, g.pouch].filter((x): x is Grid => x !== null);
+  return [...top, ...top.flatMap(nestedGrids)];
+}
+
 /** Every item inside a grid, at any depth (containers before their contents). */
 export function itemsInGrid(grid: Grid): ItemInstance[] {
   const out: ItemInstance[] = [];
@@ -151,28 +158,38 @@ export function canEquip(hero: Hero, item: ItemInstance, slot: EquipSlot): Resul
 
 // --- stow --------------------------------------------------------------------------------------------------------
 
+/**
+ * Items `stow` puts on the belt by itself: what the belt is FOR in a fight — consumables / oils usable in combat,
+ * ammo (firearms draw it from the belt) — plus the lantern, which works from the belt (GDD §5.1). Rations,
+ * torch bundles used between rooms, keys… go to the pack; the player can still hang anything the belt accepts by
+ * hand.
+ */
+export function isBeltWorthy(item: ItemInstance): boolean {
+  const base = baseOf(item);
+  if (base.id === 'lantern' || base.kind === 'ammo') return true;
+  return base.consumable?.usableIn.includes('combat') ?? false;
+}
+
 function isBeltItem(belt: Grid | null, item: ItemInstance): boolean {
-  return !!belt && acceptsItem(belt.filter, item);
+  return !!belt && acceptsItem(belt.filter, item) && isBeltWorthy(item);
 }
 
 /**
- * Where `stow` tries, in order: the belt (belt items), dedicated containers whose filter names the item (scroll
- * case for scrolls, coin purse for coins…), pockets, backpack, other nested containers, the pouch and its
- * containers. Grids owned by the item itself are skipped.
+ * Where `stow` tries, in order (play-opus #661): the belt for combat-usable items (`isBeltWorthy`), containers in
+ * the pack / pockets / belt whose filter names the item (scroll case, apothecary box, coin purse), the backpack,
+ * the pockets, other nested containers. The secure pouch is filled only by hand. Grids owned by the item itself
+ * are skipped.
  */
 export function stowTargets(hero: Hero, item: ItemInstance): Grid[] {
   const g = heroGrids(hero);
-  const nested = [g.pockets, g.backpack, g.belt].filter((x): x is Grid => x !== null).flatMap(nestedGrids);
-  const pouchNested = g.pouch ? nestedGrids(g.pouch) : [];
-  const dedicated = [...nested, ...pouchNested].filter((grid) => filterTargets(grid.filter, item));
+  const nested = [g.backpack, g.pockets, g.belt].filter((x): x is Grid => x !== null).flatMap(nestedGrids);
+  const dedicated = nested.filter((grid) => filterTargets(grid.filter, item));
   const list: (Grid | null)[] = [
     isBeltItem(g.belt, item) ? g.belt : null,
-    ...dedicated.filter((grid) => !pouchNested.includes(grid)),
-    g.pockets,
+    ...dedicated,
     g.backpack,
+    g.pockets,
     ...nested.filter((grid) => !dedicated.includes(grid)),
-    g.pouch,
-    ...pouchNested,
   ];
   const out: Grid[] = [];
   for (const grid of list) if (grid && !out.includes(grid) && grid.owner?.itemId !== item.id) out.push(grid);
@@ -181,13 +198,16 @@ export function stowTargets(hero: Hero, item: ItemInstance): Grid[] {
 
 /** stow within a transaction (may leave partial merges on failure: the caller rolls back). */
 export function stowTx(hero: Hero, item: ItemInstance, tx: Tx, mint?: MintId): Result<ItemLocation> {
+  // An item already in ANY of the hero's grids (the pouch too, which is not a target) is taken out first, so it
+  // is re-placed and never left in two places (rev-sim #676).
+  for (const grid of allHeroGrids(hero)) if (grid.items.some((p) => p.item.id === item.id)) tx.remove(grid, item.id);
   const res = spreadTx(stowTargets(hero, item), item, tx, mint);
   if (!res.ok) return res;
   return ok({ kind: 'grid', gridId: res.value.grid.id, x: res.value.x, y: res.value.y });
 }
 
 /**
- * Auto-stow into the hero's grids (order: `stowTargets`). The item must be loose (just created / taken out) or
+ * Auto-stow into the hero's grids (order: `stowTargets`; never the secure pouch). The item must be loose (just created / taken out) or
  * already in one of the hero's grids (it is then re-placed); equipped items and prepared scrolls are refused
  * (`invalid`). Existing stacks are topped up first. On failure
  * (`no_space`) nothing changes. A full merge leaves `item.stack` at 0 (the instance is used up) and returns the
