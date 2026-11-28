@@ -20,7 +20,7 @@ numbers live in `docs/systems/world.md` (code: `src/sim/dungeon/`, `src/sim/run/
 * **Levels are layered DAGs** (`src/sim/dungeon/level.ts`): 9–12 rows (+1 per three depths, max 12) of 2–4 nodes, the
   boss alone in the last row, a camp row of rests (one merchant) before it, edges as a monotone staircase walk so
   **edges never cross**, branches and merges appear by themselves. Room types are rolled from `DungeonDef.roomWeights`
-  under placement rules (row 0 is combat, at least one elite per level, no merchant/elite/rest under its own kind,
+  under placement rules (row 0 is combat, normally at least one elite per level (forced onto a mid-level combat node when none was rolled), no merchant/elite/rest under its own kind,
   at most one exit). `validateLevel` is the contract and is asserted over thousands of generated maps.
 * **One expedition flow** (`src/sim/run/`): `enterDungeon` → [`moveTo` → `resolveRoom`* / `advanceCombat`* → loot →
   `leaveRoom`]* → boss → `aftermath` (`descend` keeps everything and builds the next level, or `extract`). Every public
@@ -29,7 +29,7 @@ numbers live in `docs/systems/world.md` (code: `src/sim/dungeon/`, `src/sim/run/
   prepared-scroll slots follow `scrollSlots`; a scroll that loses its slot is stowed, then stashed or put on the
   room's loot pile, never deleted.
 * **Entering a room ticks in a fixed order**: light −6 (−3 with `lantern_bearer`) → timed run buffs → hunger → wounds →
-  persistent statuses (bleed, blight) → carried curses → `roomEntered` triggers → darkness stress; then the room is
+  persistent statuses (bleed, blight) → `roomEntered` triggers → carried curses → darkness stress; then the room is
   generated, `settleHero` runs, and combat/elite rooms and undetected traps act at once. Band of the *effective*
   light (run light + `lightBonus`) sets stress per room, ambush chance, a chance of one extra enemy and enemy levels
   (`src/sim/dungeon/light.ts`); loot gets better in the dark (`rollLoot`). A meal is due every 5–7 rooms; without a
@@ -39,8 +39,8 @@ numbers live in `docs/systems/world.md` (code: `src/sim/dungeon/`, `src/sim/run/
   shrines, rest sites, exits and bosses (`src/sim/run/rooms.ts`). A check's chance is `clamp(50 + 5 × (score −
   difficulty), 5, 95)` and the chance shown is the chance rolled. Items, coins and loot go to the room's **loot pile**
   (grid `loot`, grown in place by four rows until everything fits, so nothing is silently dropped).
-* **Death and extraction as implemented** (ADR 0007 holds): death loses everything carried but the pouch, carried coins
-  and a random negative trauma; extraction (after a boss, in an `exit` room, or by `return_bell` anywhere outside a
+* **Death and extraction as implemented** (ADR 0007 holds): death loses everything carried but the pouch (carried coins
+  included) and gains a random negative trauma; extraction (after a boss, in an `exit` room, or by `return_bell` anywhere outside a
   fight) banks carried coins and reports only items `foundThisRun`. Coins found in a dungeon stay `gold_coins` *items*
   until extraction or the return. **New: the Gravedigger patches a dead hero up**: every wound the Surgeon could mend is
   mended (severed limbs and lost eyes stay), stress is wrung down to at most 50, HP is 25 % to the torso, a little to
@@ -62,7 +62,9 @@ numbers live in `docs/systems/world.md` (code: `src/sim/dungeon/`, `src/sim/run/
 * Two rollback mechanisms coexist: the inventory `Tx` (ADR 0014) and the village snapshot clone, plus the store's own
   draft (ADR 0012). A village action therefore clones the state twice in the app; fine now, a cost with large stashes.
 * The death patch softens ADR 0007's "gear is the stake" only in body and mind; the loss of gear and coins is intact.
-  Whether it is too soft or too hard is a Phase 4 balance question.
+  It also creates an incentive: with an empty kit, dying mends every mendable wound and caps stress at 50 for the
+  price of one trauma, which is cheaper than the Surgeon plus the Chapel. Whether that is too soft is a Phase 4
+  balance question.
 * Bot statistics at landing (160 expeditions, four origins): 148 deaths, 12 extractions, 6 boss kills, maximum depth 1,
   mean final level 2.2. They show the flow works end to end, not the intended difficulty; run-length attrition
   (deathblows on head or torso with 20–60 HP left, the third fight in a row) is an open combat/balance item, and
