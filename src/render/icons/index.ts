@@ -190,36 +190,53 @@ export function bodyDiagram(body: Body, opts: BodyDiagramOptions = {}): HTMLCanv
   const looks = BODY_PARTS.map((part) => bodyPartLook(body, part, opts.maxHp));
   const eyes = (['eyeR', 'eyeL'] as const).map((eye) => eyeLook(body, eye)) as [EyeLookId, EyeLookId];
   const pros = (['armL', 'armR', 'legL', 'legR', 'eyeL', 'eyeR'] as const).map((p) => body.prosthetics[p] ?? '-');
-  const marks = body.wounds
-    .filter((x) => x.type === 'fracture' || x.type === 'infection' || x.type === 'sepsis' || x.type === 'concussion')
-    .map((x) => `${x.type}@${x.part ?? ''}`)
-    .sort();
+  // wound markers in a canonical order (deduplicated): the same body always paints the same pixels
+  const marks = [
+    ...new Set(
+      body.wounds
+        .filter((x) => x.type === 'fracture' || x.type === 'infection' || x.type === 'sepsis' || x.type === 'concussion')
+        .map((x) => `${x.type}@${x.part ?? ''}`),
+    ),
+  ].sort();
   const key = `body:${w}x${h}:${looks.join(',')}:${eyes.join(',')}:${pros.join(',')}:${marks.join(',')}:${body.deathsDoor ? 'dd' : ''}`;
-  return cached(key, () => {
-    const lookOf = Object.fromEntries(BODY_PARTS.map((p, i) => [p, looks[i] ?? 'ok'])) as Record<BodyPartId, BodyPartLook>;
-    return toCanvas(
-      bodyArt({
-        w,
-        h,
-        looks: lookOf,
-        eyes,
-        prosthetics: body.prosthetics,
-        wounds: body.wounds.map((x) => (x.part ? { type: x.type, part: x.part } : { type: x.type })),
-        deathsDoor: body.deathsDoor,
+  const hit = bodyCache.get(key);
+  if (hit) {
+    // refresh its place in the LRU order
+    bodyCache.delete(key);
+    bodyCache.set(key, hit);
+    return hit;
+  }
+  const lookOf = Object.fromEntries(BODY_PARTS.map((p, i) => [p, looks[i] ?? 'ok'])) as Record<BodyPartId, BodyPartLook>;
+  const canvas = toCanvas(
+    bodyArt({
+      w,
+      h,
+      looks: lookOf,
+      eyes,
+      prosthetics: body.prosthetics,
+      wounds: marks.map((m) => {
+        const [type, part] = m.split('@') as [WoundId, string];
+        return part ? { type, part: part as BodyPartId } : { type };
       }),
-    );
-  });
+      deathsDoor: body.deathsDoor,
+    }),
+  );
+  bodyCache.set(key, canvas);
+  if (bodyCache.size > BODY_CACHE_LIMIT) bodyCache.delete(bodyCache.keys().next().value as string);
+  return canvas;
 }
 
 /** Drop every cached canvas (art hot-reload, tests). */
 export function clearIconCache(): void {
   cache.clear();
+  bodyCache.clear();
 }
 
 /** Replace how canvases are made (tests under node pass a fake); null restores `document.createElement`. */
 export function setIconCanvasFactory(factory: ((w: number, h: number) => HTMLCanvasElement) | null): void {
   canvasFactory = factory;
   cache.clear();
+  bodyCache.clear();
 }
 
 // ===============================================================================================================
@@ -287,7 +304,13 @@ function eyeLook(body: Body, eye: EyeId): EyeLookId {
 // Canvas plumbing
 // ===============================================================================================================
 
+/**
+ * Icon canvases: a finite set (items × rarities × relics, skills, spells, small icons, tree nodes), kept for the
+ * session. Body diagrams depend on the hero's state and size, so they live in a small LRU of their own.
+ */
 const cache = new Map<string, HTMLCanvasElement>();
+const bodyCache = new Map<string, HTMLCanvasElement>();
+const BODY_CACHE_LIMIT = 48;
 let canvasFactory: ((w: number, h: number) => HTMLCanvasElement) | null = null;
 
 function cached(key: string, make: () => HTMLCanvasElement): HTMLCanvasElement {

@@ -4,7 +4,8 @@
 // action; enemy skills get a blood-iron plate. Spell = round seal in the school colour with the spell's sigil
 // faint in the field and a pictogram in front. Square vs round tells skill from spell at a glance.
 
-import type { SpellId } from '../../../data/ids';
+import type { HeroSkillId, SpellId } from '../../../data/ids';
+import type { SkillAnim } from '../../../sim/types';
 import {
   INK, M, PixelBuffer, type Pt, bayer4, bl, bn, finish, fl, go, hashId, line, mask, orb, polyD, polyX, pts, px, ramp, rect, rod, ru,
   sk, sl, st, te, tone, vi, type RampName,
@@ -193,7 +194,7 @@ function soundWaves(g: PixelBuffer, x: number, y: number, c: number): void {
 
 type SkillPic = { accent: Accent; draw: (g: PixelBuffer) => void };
 
-const HERO_PICS: Record<string, SkillPic> = {
+const HERO_PICS: Record<HeroSkillId, SkillPic> = {
   slash: { accent: 'phys', draw: (g) => { arc(g, 7, 17, 13, -1.45, 0.1, 2.5, () => bn(7)); sword(g, 6, 18, 17, 6); } },
   lunge: { accent: 'phys', draw: (g) => { sword(g, 7, 12, 21, 12, { guard: 3 }); for (const y of [8, 16]) line(g, 2, y, 8, y, bn(4)); line(g, 3, 12, 4, 12, bn(4)); } },
   riposte_stance: { accent: 'guard', draw: (g) => { sword(g, 5, 18, 18, 5); sword(g, 19, 18, 6, 5, { ramp: 'steel' }); burst(g, 12, 11, 3, go(5), go(7), 5); } },
@@ -263,7 +264,7 @@ function jaws(g: PixelBuffer): void {
   }
 }
 
-const ANIM_PICS: Record<string, (g: PixelBuffer, h: number) => void> = {
+const ANIM_PICS: Record<SkillAnim, (g: PixelBuffer, h: number) => void> = {
   swing_light: (g) => { arc(g, 7, 17, 13, -1.45, 0.1, 2.5, () => bn(7)); sword(g, 6, 18, 17, 6); },
   swing_heavy: (g) => { arc(g, 12, 18, 11, -2.9, -0.2, 3, () => bn(7)); sword(g, 12, 19, 21, 9, { width: 1.8, guard: 4, grip: 5 }); },
   thrust: (g) => { rod(g, 2, 13, 14, 13, 1, 1, M.wood); polyX(g, [[14, 11], [21, 13], [14, 15]], M.steel, 0.4); },
@@ -289,7 +290,7 @@ const DAMAGE_ACCENT: Record<string, Accent> = {
 // ---- public -----------------------------------------------------------------------------------------------------
 
 export function skillArt(id: string): PixelBuffer {
-  const hero = HERO_PICS[id];
+  const hero = (HERO_PICS as Partial<Record<string, SkillPic>>)[id];
   if (hero) {
     const p = pic();
     hero.draw(p);
@@ -306,8 +307,8 @@ export function skillArt(id: string): PixelBuffer {
   if (named) {
     named[2](p, h);
     accent = named[1];
-  } else if (def && ANIM_PICS[def.anim]) {
-    ANIM_PICS[def.anim]!(p, h);
+  } else if (def) {
+    ANIM_PICS[def.anim](p, h);
     accent = 'phys';
   } else {
     KEYWORDS[KEYWORDS.length - 1]![2](p, h);

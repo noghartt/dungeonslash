@@ -24,10 +24,10 @@ export interface SchoolLook {
 }
 
 export const SCHOOL_LOOK: Record<School, SchoolLook> = {
-  flame: { ramp: 'gold', seal: 4, coverRamp: 'rust', cover: 3, ink: bl(5), glow: go(5), metal: 'gold' },
+  flame: { ramp: 'gold', seal: 3, coverRamp: 'rust', cover: 3, ink: bl(5), glow: go(5), metal: 'gold' },
   frost: { ramp: 'teal', seal: 5, coverRamp: 'teal', cover: 2, ink: te(3), glow: te(7), metal: 'steel' },
   storm: { ramp: 'steel', seal: 6, coverRamp: 'steel', cover: 3, ink: sl(2), glow: sl(8), metal: 'gold' },
-  holy: { ramp: 'gold', seal: 6, coverRamp: 'bone', cover: 5, ink: go(3), glow: go(5), metal: 'gold' },
+  holy: { ramp: 'gold', seal: 7, coverRamp: 'bone', cover: 5, ink: go(3), glow: go(5), metal: 'gold' },
   blood: { ramp: 'blood', seal: 5, coverRamp: 'blood', cover: 3, ink: bl(4), glow: bl(7), metal: 'gold' },
   void: { ramp: 'violet', seal: 5, coverRamp: 'violet', cover: 2, ink: vi(3), glow: vi(6), metal: 'steel' },
   bone: { ramp: 'bone', seal: 4, coverRamp: 'stone', cover: 4, ink: st(1), glow: bn(7), metal: 'steel' },

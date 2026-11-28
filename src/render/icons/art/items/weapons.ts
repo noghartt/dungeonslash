@@ -90,8 +90,8 @@ export const zweihander: Draw = (w, h) => {
   hook(1);
   // huge crossguard with S-curled quillons and a central escutcheon
   bar(g, c - 19, c + 19, 86, 3, M.steel);
-  rod(g, c - 19, 87, c - 21, 83, 1.2, 1, M.steel);
-  rod(g, c + 19, 87, c + 21, 91, 1.2, 1, M.darkSteel);
+  rod(g, c - 19, 87, c - 20, 83, 1.2, 1, M.steel);
+  rod(g, c + 19, 87, c + 20, 91, 1.2, 1, M.darkSteel);
   orb(g, c, 87, 3, 3, M.steel);
   gem(g, c, 87, 1, 1, 'blood', 4);
   // long grip with two bands
@@ -142,7 +142,7 @@ export const executioner_axe: Draw = (w, h, relic) => {
   const g = buf(w, h);
   const c = 31;
   const verdict = relic === 'final_verdict';
-  shaft(g, c, 4, 92, 2, M.darkWood);
+  shaft(g, c, 4, 90, 2, M.darkWood);
   // great crescent blade
   const blade: Pt[] = [[c - 1, 8], [18, 5], [9, 3], [4, 7], [3, 18], [3, 30], [5, 40], [10, 45], [19, 44], [c - 1, 36]];
   axeBlade(g, blade, { base: verdict ? 4 : 5, bevel: 4 });
@@ -155,8 +155,8 @@ export const executioner_axe: Draw = (w, h, relic) => {
   for (const y of [9, 17, 25, 33]) rivet(g, c - 1, y);
   edgeBlood(g, 2, c, 18, 44, 3, 13);
   grime(g, 8, 6, 18, 36, 0.12, 14);
-  grip(g, c, 70, 90, 2, 'leather');
-  knob(g, c, 92, 3, M.iron);
+  grip(g, c, 70, 88, 2, 'leather');
+  knob(g, c, 91, 2, M.iron);
   if (verdict) {
     // a gold inscription band and a judge's seal
     for (let y = 8; y < 42; y += 3) px(g, 9 + Math.round(Math.sin(y) * 1), y, go(6));
@@ -234,7 +234,7 @@ export const morning_star: Draw = (w, h) => {
 export const warhammer: Draw = (w, h) => {
   const g = buf(w, h);
   const c = 24;
-  shaft(g, c, 6, 116, 2, M.darkWood);
+  shaft(g, c, 6, 114, 2, M.darkWood);
   // top spike
   bladeV(g, c, 2, 12, (t) => t * 2.2, { base: 5 });
   // hammer block (crowned face) to the left
@@ -253,7 +253,7 @@ export const warhammer: Draw = (w, h) => {
   px(g, c, 38, sl(7));
   grip(g, c, 66, 76, 2, 'leather');
   grip(g, c, 96, 112, 2, 'leather');
-  knob(g, c, 116, 2, M.iron);
+  knob(g, c, 115, 2, M.iron);
   return finish(g);
 };
 
@@ -280,7 +280,7 @@ export const spear: Draw = (w, h) => {
 export const halberd: Draw = (w, h) => {
   const g = buf(w, h);
   const c = 27;
-  shaft(g, c, 10, 138, 2, M.wood);
+  shaft(g, c, 10, 136, 2, M.wood);
   // top spike
   bladeV(g, c, 2, 24, (t) => (t < 0.8 ? 0.5 + t * 2.2 : 2), { base: 5, fuller: [6, 22] });
   // axe blade on the left
@@ -297,7 +297,7 @@ export const halberd: Draw = (w, h) => {
   pts(g, [[c + 3, 41], [c + 4, 42], [c + 4, 43], [c + 5, 44], [c + 4, 45], [c + 5, 46]], bl(4));
   grip(g, c, 86, 98, 2, 'leather');
   grip(g, c, 118, 130, 2, 'leather');
-  bladeV(g, c, 138, 142, (t) => 1.5 - t, { base: 4 });
+  bladeV(g, c, 136, 140, (t) => 1.5 - t, { base: 4 });
   return finish(g);
 };
 

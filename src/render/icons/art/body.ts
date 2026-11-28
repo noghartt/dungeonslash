@@ -287,7 +287,9 @@ export function bodyArt(input: BodyArtInput): PixelBuffer {
       out.blit(solid, 0, 0);
       continue;
     }
-    const ring = input.deathsDoor && (p.id === 'head' || p.id === 'torso') ? bl(5) : INK;
+    const dd = input.looks[p.id] === 'deathsDoor';
+    if (dd) crack(p.buf, centreOf(p.id, X, Y), k);
+    const ring = dd ? bn(7) : input.deathsDoor && (p.id === 'head' || p.id === 'torso') ? bl(5) : INK;
     inkEdge(out, p.buf, ring);
     out.blit(p.buf, 0, 0);
   }

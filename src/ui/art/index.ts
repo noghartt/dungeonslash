@@ -122,45 +122,77 @@ export function bufferDataUrl(buf: PixelBuffer): string {
   return c.toDataURL('image/png');
 }
 
-let installed: { root: HTMLElement; observer: MutationObserver | null } | null = null;
+/** Data URLs of cursors per `id@scale` (a handful: six cursors × the scales actually used). */
+const cursorUrls = new Map<string, string>();
+
+function cursorUrl(id: (typeof CURSOR_IDS)[number], k: number, encode: Encode): { url: string; hot: readonly [number, number] } {
+  const key = `${id}@${k}`;
+  const c = cursor(id, k);
+  let url = cursorUrls.get(key);
+  if (!url) {
+    url = encode(c.buf);
+    cursorUrls.set(key, url);
+  }
+  return { url, hot: c.hot };
+}
+
+/** The live install per root: a newer install owns the variables; an older dispose leaves them alone. */
+const installs = new WeakMap<HTMLElement, { token: symbol; observer: MutationObserver | null }>();
 
 /**
- * Generate the skin once and set every `--ds-skin-*` / `--ds-cursor-*` variable on `root` (default
- * `document.documentElement`). Cursors follow the stage scale. Calling it again re-applies the cached values.
- * Returns a function that removes the variables and stops watching the scale.
+ * Generate the skin and set every `--ds-skin-*` / `--ds-cursor-*` variable on `root` (default
+ * `document.documentElement`). Cursors follow the stage scale. Installing again on the same root replaces the
+ * previous install. Returns a dispose function that removes the variables and stops watching the scale (a no-op
+ * once a newer install owns the root).
  */
-export function installSkin(root: HTMLElement = document.documentElement): () => void {
-  const cache = new Map<PixelBuffer, string>();
+export function installSkin(root: HTMLElement = document.documentElement, opts: { encode?: Encode } = {}): () => void {
+  const toUrl = opts.encode ?? bufferDataUrl;
+  const urls = new Map<PixelBuffer, string>();
   const encode: Encode = (buf) => {
-    let u = cache.get(buf);
+    let u = urls.get(buf);
     if (!u) {
-      u = bufferDataUrl(buf);
-      cache.set(buf, u);
+      u = toUrl(buf);
+      urls.set(buf, u);
     }
     return u;
   };
-  const stage = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-testid="stage"]');
-  const scaleOf = (): number => Number(stage()?.dataset.scale ?? root.dataset.scale ?? 1) || 1;
-  const vars = skinVariables(encode, scaleOf());
+  const stage = (): HTMLElement | null => (typeof document !== 'undefined' ? document.querySelector<HTMLElement>('[data-testid="stage"]') : null);
+  const scaleOf = (): number => Math.max(1, Math.round(Number(stage()?.dataset.scale ?? root.dataset.scale ?? 1) || 1));
+  const vars = skinVariables(encode, 1);
+  const applyCursors = (k: number) => {
+    const fallback: Record<string, string> = { default: 'default', pointer: 'pointer', grab: 'grab', grabbing: 'grabbing', forbidden: 'not-allowed', text: 'text' };
+    for (const id of CURSOR_IDS) {
+      const { url, hot } = cursorUrl(id, k, toUrl);
+      const value = `url("${url}") ${hot[0]} ${hot[1]}, ${fallback[id] ?? 'auto'}`;
+      vars[`--ds-cursor-${id}`] = value;
+      root.style.setProperty(`--ds-cursor-${id}`, value);
+    }
+  };
+  urls.clear(); // the static images are encoded into `vars`; nothing keeps their buffers alive
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
-  installed?.observer?.disconnect();
-  let lastScale = Math.max(1, Math.round(scaleOf()));
+  let lastScale = scaleOf();
+  applyCursors(lastScale);
+
+  installs.get(root)?.observer?.disconnect();
+  const token = Symbol('skin');
   const target = stage();
   const observer =
     typeof MutationObserver !== 'undefined' && target
       ? new MutationObserver(() => {
-          const k = Math.max(1, Math.round(scaleOf()));
+          const k = scaleOf();
           if (k === lastScale) return;
           lastScale = k;
-          for (const [name, value] of Object.entries(cursorVariables(encode, k))) root.style.setProperty(name, value);
+          applyCursors(k);
         })
       : null;
   if (observer && target) observer.observe(target, { attributes: true, attributeFilter: ['data-scale'] });
-  installed = { root, observer };
+  installs.set(root, { token, observer });
   return () => {
+    const live = installs.get(root);
+    if (!live || live.token !== token) return;
     observer?.disconnect();
     for (const k of Object.keys(vars)) root.style.removeProperty(k);
-    if (installed?.root === root) installed = null;
+    installs.delete(root);
   };
 }
 

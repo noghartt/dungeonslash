@@ -4,7 +4,9 @@ import {
 } from '../../data/ids';
 import { RELICS, getItemBase } from '../../data/items';
 import { TREE_NODES } from '../../data/tree';
-import { PALETTE_HEX, RAMPS } from '../pixel/palette';
+import { ENEMY_SKILL_DEFS } from '../../data/enemies';
+import { INK, PALETTE_HEX, RAMPS } from '../pixel/palette';
+import { itemArtRaw } from './art/items';
 import { healthyBody } from '../../sim/defaults';
 import type { TreeNodeDef } from '../../sim/types';
 import {
@@ -81,7 +83,7 @@ describe('icon seam', () => {
     const all: [string, HTMLCanvasElement, number, number][] = [
       ...ITEM_BASES.map((id): [string, HTMLCanvasElement, number, number] => [`item ${id}`, itemIcon(id), itemIconSize(id).w, itemIconSize(id).h]),
       ...HERO_SKILLS.map((id): [string, HTMLCanvasElement, number, number] => [`skill ${id}`, skillIcon(id), CELL, CELL]),
-      ...['enemy_ghoul_claw', 'enemy_blood_bolt', 'enemy_choir_dirge', 'enemy_raise_dead', 'enemy_rusty_slash', 'tree_unknown'].map(
+      ...[...ENEMY_SKILL_DEFS.map((d) => d.id), 'tree_unknown', 'enemy_not_in_data'].map(
         (id): [string, HTMLCanvasElement, number, number] => [`skill ${id}`, skillIcon(id as `enemy_${string}`), CELL, CELL],
       ),
       ...SPELLS.map((id): [string, HTMLCanvasElement, number, number] => [`spell ${id}`, spellIcon(id), CELL, CELL]),
@@ -124,6 +126,36 @@ describe('icon seam', () => {
     // different ids look different
     expect(fake(itemIcon('ruby')).pixels).not.toEqual(fake(itemIcon('onyx')).pixels);
     expect(fake(uiIcon('arrow_left')).pixels).not.toEqual(fake(uiIcon('arrow_right')).pixels);
+  });
+
+  it('every item keeps its 1 px clear margin at every rarity, and no art is clipped by its canvas', () => {
+    for (const id of ITEM_BASES) {
+      const raw = itemArtRaw(id);
+      // an opaque non-ink pixel on the canvas edge means the drawing ran off the canvas (lost pixels)
+      for (let x = 0; x < raw.w; x++) {
+        for (const y of [0, raw.h - 1]) expect(raw.get(x, y) === 0 || raw.get(x, y) === INK, `${id} clipped at ${x},${y}`).toBe(true);
+      }
+      for (let y = 0; y < raw.h; y++) {
+        for (const x of [0, raw.w - 1]) expect(raw.get(x, y) === 0 || raw.get(x, y) === INK, `${id} clipped at ${x},${y}`).toBe(true);
+      }
+      for (const r of RARITIES) {
+        const icon = itemIcon(id, { rarity: r });
+        const { width: w, height: h } = icon;
+        for (let x = 0; x < w; x++) {
+          expect(at(icon, x, 0), `${id} ${r} top margin`).toBeNull();
+          expect(at(icon, x, h - 1), `${id} ${r} bottom margin`).toBeNull();
+        }
+        for (let y = 0; y < h; y++) {
+          expect(at(icon, 0, y), `${id} ${r} left margin`).toBeNull();
+          expect(at(icon, w - 1, y), `${id} ${r} right margin`).toBeNull();
+        }
+      }
+    }
+    for (const relic of RELICS) {
+      const raw = itemArtRaw(relic.baseId, relic.id);
+      const b = raw.bounds()!;
+      expect(b.w <= raw.w - 2 && b.h <= raw.h - 2, `${relic.id} too big for its margin`).toBe(true);
+    }
   });
 
   it('relics: every relic id draws a variant of its base at the base size', () => {

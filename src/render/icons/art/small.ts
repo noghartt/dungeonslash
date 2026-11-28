@@ -92,15 +92,15 @@ const STATUS_ROWS: Record<StatusId, string> = {
     ..tT....
     .tT.....`,
   stun: `
-    ..W...W...
-    .WWW.WWW..
-    ..W...W...
-    ...bbbb...
-    ..bBWWBb..
-    .bW....Wb.
-    .b..WW..b.
-    .bB....Bb.
-    ..bbbbbb..`,
+    .W..W..W..
+    WBW.B.WBW.
+    .W..W..W..
+    ..sSSSs...
+    .sTtTTSs..
+    .soooooo..
+    .sTTTTSs..
+    .sTTTTSs..
+    ..sSSSs...`,
   blind: `
     N.........
     .N........
@@ -208,15 +208,15 @@ const WOUND_ROWS: Record<WoundId, string> = {
     ..Q...R...
     .......R..`,
   concussion: `
-    .z......z.
-    zZz....zZz
-    .z.bbbb.z.
-    ..bBBBBb..
-    .bBWBBBBb.
-    .bBBoBBBb.
-    .bBBBoBBb.
-    ..bBBBBb..
-    ...bbbb...`,
+    ..bbbbb...
+    .bBWBBBb..
+    bBWBBoBBb.
+    bBBBoBBBb.
+    bBBoBBBBb.
+    .bBBoBBb..
+    ..bBBQb...
+    ...bbQ....
+    .....Q....`,
   eyeInjured: `
     ...Q......
     ...QQ.....
@@ -248,15 +248,14 @@ const WOUND_ROWS: Record<WoundId, string> = {
     .g..g.....
     ...g......`,
   sepsis: `
-    ..gggg....
-    .gGGGGg...
-    gGooGooG..
-    gGooGooGg.
-    gGGGoGGGg.
-    .gGGGGGg..
-    .gGoGoGg..
-    ..ggggg...
-    ...r.r....`,
+    .rr..rr...
+    rRRr.rRrr.
+    rRgRrRRgr.
+    rRRgggRRr.
+    .rRggRRr..
+    ..rgRgr.G.
+    ...rRr..g.
+    ....r.....`,
   deathsDoorRecovery: `
     .lllllll.
     .lLLLLLl.

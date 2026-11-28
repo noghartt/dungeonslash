@@ -31,7 +31,18 @@ export const scrollArt: Draw = (w, h, _relic, baseId) => {
     px(g, 17 - (y > 43 ? 1 : 0), y, ramp(look.ramp, look.seal - 2));
   }
   orb(g, 15, 39, 4, 4, { ramp: look.ramp, base: look.seal, shadow: 2, light: 1 });
-  mask(g, smallSigil(spell), 13, 37, ramp(look.ramp, look.seal - 2));
+  const school = schoolOf(spell);
+  if (school === 'holy') {
+    // a cross embossed in the pale gold wax
+    for (let i = -2; i <= 2; i++) px(g, 15, 39 + i, go(4));
+    for (let i = -1; i <= 1; i++) px(g, 15 + i, 38, go(4));
+  } else {
+    mask(g, smallSigil(spell), 13, 37, ramp(look.ramp, look.seal - 2));
+  }
+  if (school === 'flame') {
+    px(g, 13, 37, go(7)); // an ember in the wax
+    px(g, 18, 41, go(6));
+  }
   return finish(g);
 };
 

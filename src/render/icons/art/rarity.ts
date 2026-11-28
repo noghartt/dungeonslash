@@ -13,6 +13,8 @@ interface Cue {
   glow: number;
   halo: number;
   frame?: 'iron' | 'bone' | 'thorn';
+  /** a solid second ring instead of the dithered halo (relics: a thicker glow than rares) */
+  solidHalo?: boolean;
 }
 
 const CUES: Record<Rarity, Cue | null> = {
@@ -20,7 +22,7 @@ const CUES: Record<Rarity, Cue | null> = {
   magic: { glow: te(6), halo: te(3) },
   rare: { glow: go(6), halo: go(3), frame: 'iron' },
   cursed: { glow: vi(6), halo: vi(3), frame: 'thorn' },
-  relic: { glow: ru(7), halo: ru(4), frame: 'bone' },
+  relic: { glow: ru(7), halo: ru(5), frame: 'bone', solidHalo: true },
 };
 
 /** Rarity colour of the cue (for UI text pairing). */
@@ -38,9 +40,11 @@ export function applyRarity(art: PixelBuffer, rarity: Rarity): PixelBuffer {
   const opaque = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && src[y * w + x]! >>> 24 !== 0;
   // ring 1: 4-adjacent to the silhouette; ring 2: the next ring, Bayer-dithered (soft halo)
   const ring1 = new Uint8Array(w * h);
+  // the glow lives inside the cell's clear margin: never on the outermost pixel ring
+  const inner = (x: number, y: number) => x >= 1 && y >= 1 && x <= w - 2 && y <= h - 2;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      if (opaque(x, y)) continue;
+      if (opaque(x, y) || !inner(x, y)) continue;
       if (opaque(x - 1, y) || opaque(x + 1, y) || opaque(x, y - 1) || opaque(x, y + 1)) {
         ring1[y * w + x] = 1;
         out.set(x, y, cue.glow);
@@ -50,9 +54,9 @@ export function applyRarity(art: PixelBuffer, rarity: Rarity): PixelBuffer {
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
-      if (opaque(x, y) || ring1[i]) continue;
+      if (opaque(x, y) || ring1[i] || !inner(x, y)) continue;
       const near = (xx: number, yy: number) => xx >= 0 && yy >= 0 && xx < w && yy < h && ring1[yy * w + xx] === 1;
-      if ((near(x - 1, y) || near(x + 1, y) || near(x, y - 1) || near(x, y + 1)) && bayer4(x, y) < 0.5) out.set(x, y, cue.halo);
+      if ((near(x - 1, y) || near(x + 1, y) || near(x, y - 1) || near(x, y + 1)) && (cue.solidHalo || bayer4(x, y) < 0.5)) out.set(x, y, cue.halo);
     }
   }
   out.blit(art, 0, 0);
@@ -93,10 +97,10 @@ function drawCorners(g: PixelBuffer, kind: 'iron' | 'bone' | 'thorn'): void {
       p(0, 3, vi(4));
     }
   };
-  corner(0, 0, 1, 1);
-  corner(w - 1, 0, -1, 1);
-  corner(0, h - 1, 1, -1);
-  corner(w - 1, h - 1, -1, -1);
+  corner(1, 1, 1, 1);
+  corner(w - 2, 1, -1, 1);
+  corner(1, h - 2, 1, -1);
+  corner(w - 2, h - 2, -1, -1);
 }
 
 /** Cursed items weep: a short violet ichor drip below the lowest pixel of the silhouette. */
@@ -105,7 +109,7 @@ function cursedDrip(g: PixelBuffer, art: PixelBuffer): void {
   for (let y = h - 1; y > 2; y--) {
     for (let x = Math.floor(w / 2) - 5; x < Math.floor(w / 2) + 5; x++) {
       if (art.get(x, y) >>> 24 === 0) continue;
-      for (let j = 1; j <= 3 && y + j < h; j++) g.set(x, y + j, j === 3 ? vi(6) : vi(4));
+      for (let j = 1; j <= 3 && y + j < h - 1; j++) g.set(x, y + j, j === 3 ? vi(6) : vi(4));
       return;
     }
   }

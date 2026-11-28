@@ -22,10 +22,10 @@ export const rosary: Draw = (w, h, relic) => {
     bead(g, x - 1, y - 1, martyr ? 'blood' : 'rust', martyr ? 5 : 4);
   }
   // tail beads + crucifix
-  for (const y of [15, 17]) bead(g, 11, y, martyr ? 'blood' : 'rust', 4);
-  rect(g, 11, 19, 2, 4, martyr ? go(5) : sl(6));
-  rect(g, 9, 20, 6, 1, martyr ? go(5) : sl(6));
-  px(g, 12, 22, martyr ? go(3) : sl(3));
+  for (const y of [14, 16]) bead(g, 11, y, martyr ? 'blood' : 'rust', 4);
+  rect(g, 11, 18, 2, 4, martyr ? go(5) : sl(6));
+  rect(g, 9, 19, 6, 1, martyr ? go(5) : sl(6));
+  px(g, 12, 21, martyr ? go(3) : sl(3));
   return finish(g);
 };
 
@@ -317,13 +317,13 @@ export const rucksack: Draw = (w, h) => {
   }
   // side pockets (behind the body)
   folds(g, [[2, 34], [10, 32], [10, 62], [4, 63], [2, 58]], M.darkLeather, 4, 3);
-  folds(g, [[62, 32], [70, 34], [70, 58], [68, 63], [62, 62]], M.darkLeather, 4, 4);
+  folds(g, [[62, 32], [69, 34], [69, 58], [67, 63], [62, 62]], M.darkLeather, 4, 4);
   pack(g, 9, 14, 54, 54, M.leather, 0.42);
   // a tin cup on a hook and a coil of rope
   cyl(g, 4, 44, 6, 6, M.iron);
   px(g, 5, 45, sl(7));
-  g.strokeEllipse(62, 44, 9, 9, bn(4));
-  g.strokeEllipse(63, 45, 7, 7, bn(3));
+  g.strokeEllipse(61, 44, 8, 8, bn(4));
+  g.strokeEllipse(62, 45, 6, 6, bn(3));
   return finish(g);
 };
 
@@ -349,17 +349,17 @@ export const gravedigger_pack: Draw = (w, h) => {
     }
   }
   // the shovel lashed on the right
-  polyX(g, [[66, 26], [71, 30], [71, 48], [68, 51], [64, 51], [62, 48], [62, 30]], M.iron, 0.2);
-  blotch(g, 62, 40, 10, 12, 0.5, 33, [ru(2), ru(3)], 2);
-  cyl(g, 65, 51, 3, 30, M.wood);
+  polyX(g, [[65, 26], [69, 30], [69, 48], [67, 51], [64, 51], [62, 48], [62, 30]], M.iron, 0.2);
+  blotch(g, 62, 40, 8, 12, 0.5, 33, [ru(2), ru(3)], 2);
+  cyl(g, 64, 51, 3, 30, M.wood);
   // the lantern on the left
-  g.strokeEllipse(1, 50, 6, 5, sl(5));
-  cyl(g, 0, 55, 8, 2, M.iron);
-  rect(g, 1, 57, 6, 9, go(5));
-  rect(g, 2, 59, 4, 5, go(6));
-  px(g, 3, 61, go(7));
-  for (const x of [1, 6]) for (let y = 57; y < 66; y++) px(g, x, y, sl(3));
-  cyl(g, 0, 66, 8, 2, M.iron);
+  g.strokeEllipse(2, 50, 6, 5, sl(5));
+  cyl(g, 2, 55, 7, 2, M.iron);
+  rect(g, 3, 57, 5, 9, go(5));
+  rect(g, 4, 59, 3, 5, go(6));
+  px(g, 5, 61, go(7));
+  for (const x of [3, 7]) for (let y = 57; y < 66; y++) px(g, x, y, sl(3));
+  cyl(g, 2, 66, 7, 2, M.iron);
   // a skull tied to the top bar
   skull5(g, 34, 2, 6);
   line(g, 36, 7, 36, 9, bn(3));
@@ -471,13 +471,13 @@ export const apothecary_box: Draw = (w, h) => {
 
 export const coin_purse: Draw = (w, h) => {
   const g = buf(w, h);
-  orb(g, 12, 15, 8, 7, M.leather);
-  polyX(g, [[9, 4], [15, 4], [16, 9], [8, 9]], M.leather, 0.3);
-  line(g, 7, 9, 17, 9, bn(3));
-  pts(g, [[17, 10], [18, 11], [19, 13]], bn(3));
-  coin(g, 17, 19, 3, M.gold, false);
-  coin(g, 13, 20, 2, M.gold, false);
-  px(g, 9, 13, ru(5));
+  orb(g, 12, 14, 8, 7, M.leather);
+  polyX(g, [[9, 3], [15, 3], [16, 8], [8, 8]], M.leather, 0.3);
+  line(g, 7, 8, 17, 8, bn(3));
+  pts(g, [[17, 9], [18, 10], [19, 12]], bn(3));
+  coin(g, 17, 18, 3, M.gold, false);
+  coin(g, 13, 19, 2, M.gold, false);
+  px(g, 9, 12, ru(5));
   return finish(g);
 };
 

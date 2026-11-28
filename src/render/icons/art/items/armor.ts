@@ -187,14 +187,14 @@ export const leather_jerkin: Draw = (w, h) => {
 
 export const chainmail: Draw = (w, h) => {
   const g = buf(w, h);
-  const hauberk: Pt[] = [[14, 5], [34, 5], [44, 12], [46, 28], [39, 30], [37, 20], [38, 64], [10, 64], [11, 20], [9, 30], [2, 28], [4, 12]];
-  mail(g, hauberk, 2, 46, 4);
+  const hauberk: Pt[] = [[14, 5], [34, 5], [43, 12], [45, 28], [39, 30], [37, 20], [38, 64], [10, 64], [11, 20], [9, 30], [3, 28], [5, 12]];
+  mail(g, hauberk, 3, 45, 4);
   // collar (coif opening) and the lower edge in brass rings
   g.fillEllipse(17, 1, 14, 9, 0);
   for (let x = 17; x < 31; x++) px(g, x, 9 - Math.round(Math.sqrt(Math.max(0, 49 - (x - 24) ** 2)) * 0.6), go(4));
   for (let x = 10; x <= 38; x++) px(g, x, 64, (x % 2) ? go(4) : go(2));
-  for (let x = 2; x <= 9; x++) px(g, x, 28 + Math.round((x - 2) * 0.25), go(4));
-  for (let x = 39; x <= 46; x++) px(g, x, 30 - Math.round((x - 39) * 0.25), go(3));
+  for (let x = 3; x <= 9; x++) px(g, x, 28 + Math.round((x - 3) * 0.25), go(4));
+  for (let x = 39; x <= 45; x++) px(g, x, 30 - Math.round((x - 39) * 0.25), go(3));
   // leather belt
   cylH(g, 11, 40, 27, 3, M.leather);
   buckle(g, 22, 39, 5, 5, M.iron);
@@ -338,9 +338,9 @@ function glove(g: PixelBuffer, x: number, y: number, m: { ramp: 'rust' | 'steel'
 
 export const leather_gloves: Draw = (w, h) => {
   const g = buf(w, h);
-  glove(g, 7, 20, { ramp: 'rust', base: 3 }, false, false);
-  glove(g, 4, 3, { ramp: 'rust', base: 4 }, false, false);
-  for (let yy = 30; yy < 36; yy += 2) px(g, 12, yy, ru(1));
+  glove(g, 5, 21, { ramp: 'rust', base: 3 }, false, false);
+  glove(g, 5, 2, { ramp: 'rust', base: 4 }, false, false);
+  for (let yy = 31; yy < 37; yy += 2) px(g, 11, yy, ru(1));
   return finish(g);
 };
 

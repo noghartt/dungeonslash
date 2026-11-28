@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EQUIP_SLOTS, RARITIES } from '../../data/ids';
 import { isOnPalette } from '../../render/pixel/palette';
 import type { PixelBuffer } from '../../render/pixel/buffer';
-import { cursorVariables, skinVariables } from './index';
+import { cursorVariables, installSkin, skinVariables } from './index';
 
 describe('skin variables', () => {
   const seen: PixelBuffer[] = [];
@@ -61,5 +61,27 @@ describe('skin variables', () => {
     expect(at(0.4)).toBe(at(1));
     expect(at(1.5625)).toBe(at(2));
     expect(at(Number.NaN)).toBe(at(1));
+  });
+
+  it('install / dispose: a newer install owns the root, cursors are encoded once per scale', () => {
+    const props = new Map<string, string>();
+    const root = {
+      dataset: { scale: '3' },
+      style: { setProperty: (k: string, v: string) => props.set(k, v), removeProperty: (k: string) => props.delete(k) },
+    } as unknown as HTMLElement;
+    let encoded = 0;
+    const encode = (b: PixelBuffer) => `data:${++encoded}/${b.w}x${b.h}`;
+    const disposeA = installSkin(root, { encode });
+    const count = props.size;
+    expect(props.get('--ds-skin-panel')).toMatch(/^url\("data:/);
+    expect(props.get('--ds-cursor-default')).toMatch(/^url\("data:\d+\/33x36"\) 0 0, default$/); // 11×12 at scale 3
+    const afterA = encoded;
+    const disposeB = installSkin(root, { encode });
+    // static images are re-encoded per install, cursors come from the per-scale cache
+    expect(encoded - afterA).toBe(afterA - 6);
+    disposeA(); // stale: B owns the root now
+    expect(props.size).toBe(count);
+    disposeB();
+    expect(props.size).toBe(0);
   });
 });
