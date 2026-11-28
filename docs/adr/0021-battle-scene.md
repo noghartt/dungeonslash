@@ -41,7 +41,7 @@ different workers. Code: `src/render/scenes/battle/`, HUD `src/ui/battle/`, scre
   tests). Actors are `ActorSprite`s (ADR 0018) created through the registry; the scene maps sim part conditions to
   `PartVisual`, severs parts into gibs, and plays `transform` for phase changes.
 * **Shared frames are read-only.** Sprite frames come from a shared cache (`FRAMES`, 32 MB of trimmed frames; the scene
-  clears it between fights) and head crops for plates and the portrait are shared canvases: consumers never draw
+  clears it on exit) and head crops for plates and the portrait are shared canvases: consumers never draw
   into them. A lit frame is composed at most 15 times a second (or at once on an impact); other ticks re-present the
   cached picture with the shake offset.
 * **Debug and test hooks**: `data-*` on `battle-hud` (busy, paused, speed, turn, outcome), `window.__dsBattle`
