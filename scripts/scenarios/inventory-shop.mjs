@@ -20,6 +20,17 @@ export async function run(t) {
     return;
   }
   t.assert(!(await t.exists('shop-closed')), 'the sim is ready but the shop says closed');
+
+  // place what the trade steps need explicitly (stow order is sim-items' business, not this scenario's)
+  const setup = await t.state();
+  const pockets = setup.hero.inventory.pockets;
+  pockets.items = pockets.items.filter((p) => p.x < 2);
+  const plain = { ilvl: 1, rarity: 'common', affixes: [], rotated: false };
+  pockets.items.push({ x: 2, y: 0, item: { ...plain, id: 'fxration', baseId: 'ration', stack: 1 } });
+  pockets.items.push({ x: 3, y: 0, item: { ...plain, id: 'fxbandage', baseId: 'bandage', stack: 3 } });
+  await t.loadState(setup);
+  await t.navigate('shop', { building: 'market' });
+  await t.waitForTestId('inv-item-fxration');
   await t.waitForTestId('shop-list');
   await t.screenshot('market');
 
@@ -60,8 +71,8 @@ export async function run(t) {
   const sellBox = async () => t.eval(() => JSON.stringify(document.querySelector('[data-testid="shop-sell"]').getBoundingClientRect()));
   const boxBefore = await sellBox();
   const s2 = await t.state();
-  const pocket = s2.hero.inventory.pockets.items.find((p) => p.item.baseId === 'ration');
-  t.assert(pocket, 'hunter carries a ration in a pocket');
+  const pocket = s2.hero.inventory.pockets.items.find((p) => p.item.id === 'fxration');
+  t.assert(pocket, 'the placed ration is in a pocket');
   const gold2 = s2.village.gold;
   await dragItem(t, `inv-item-${pocket.item.id}`, 'shop-sell', { holdShot: 'sell-preview' });
   await t.waitFor((s) => s.village.gold > gold2 && where(s, pocket.item.id) === null && s.village.shops.market.buyback.length > 0, { label: 'sold, gold up, in buyback' });
@@ -69,8 +80,8 @@ export async function run(t) {
 
   t.step('shift-drag a stack onto the counter: choose how many to sell');
   const s2b = await t.state();
-  const vials = s2b.hero.inventory.equipment.belt.contents.items.find((p) => p.item.stack > 1);
-  t.assert(vials, 'a belt stack to sell');
+  const vials = s2b.hero.inventory.pockets.items.find((p) => p.item.id === 'fxbandage');
+  t.assert(vials && vials.item.stack === 3, 'the placed bandage stack');
   const goldB = s2b.village.gold;
   await dragItem(t, `inv-item-${vials.item.id}`, 'shop-sell', { shift: true, fromAt: [0.5, 0.5] });
   await t.waitForTestId('inv-split');
