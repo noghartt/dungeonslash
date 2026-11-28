@@ -758,3 +758,10 @@ body {
   inset: 0;
   pointer-events: none;
 }
+
+/* icon canvases (src/ui/base/icon.tsx) */
+.ds-icon {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  flex: none;
+}
