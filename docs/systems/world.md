@@ -162,16 +162,25 @@ new map, keep everything) or `extract(state, 'boss')`.
   — prosthetics), stress is wrung down to at most 50 (`DEATH_STRESS_CAP`), statuses cleared, HP 25% to the torso,
   some to the head, 25% spread — level, XP and tree kept. Without this a single death (three mangled limbs, stress
   130, no gold for the Surgeon) locked the hero out of the game: the bot never recovered from its first death.
+* **Death debt** (ruling #376, contract-4): the patch-up is not free. The Gravedigger bills `DEATH_FEE_PCT` = 50 % of
+  what the Surgeon (each mended wound's `surgeonCost`) and the Chapel (`stressReliefPrice` of the stress taken off)
+  would have charged, at least `DEATH_FEE_MIN` = 25 gold, from banked gold at once (`gold` event `deathFee`); what
+  cannot be paid becomes `village.debt` (`debtAdded`). Every later gain of banked gold pays the debt first: coins
+  deposited on extraction / return / at the Vault (`debtRepaid` before `deposited`; the summary's `gold` is what was
+  actually banked, `debtRepaid` what went to the debt) and sale proceeds in village shops. While in debt, village buy
+  prices are +10 % (`DEBT_PRICE_PCT`; the peddler does not care). So dying to be mended costs half a proper treatment
+  plus the lost kit and a trauma: it never beats paying the Surgeon, and a broke hero is never stuck.
 * **returnToVillage**: deposit coins (pouch coins after a death), clear `foundThisRun`, full HP (mangled limbs stay
   at 0 until treated), statuses and the Death's Door recovery cleared, the virtue fades, `meta.expeditions` + 1,
   shops restocked.
 
-**Settling the hero**: every SUCCESSFUL public run action and village service ends with `settleHero` (and `moveTo`
-settles right after the room is generated, before any fight starts): part HP and essence are
-clamped to the current maxima (never raised) and the prepared scroll slots follow `scrollSlots` (a scroll losing its
-slot is stowed, else stashed in the village / put on the room's loot pile; between rooms with full bags it stays
-prepared beyond the count until the next room — never deleted). This covers gear lost on death, run
-buffs expiring, wounds and Surgeon / Chapel changes.
+**Settling the hero** (ruling #476): every SUCCESSFUL public run action and village service ends with `settleHero`
+(and `moveTo` settles right after the room is generated, before any fight starts; a fled fight settles before the hero
+leaves the room): part HP and essence are clamped to the current maxima (never raised), and the prepared scroll slots
+GROW to `scrollSlots` at once and only TRAILING empty slots beyond the stat are trimmed. An occupied slot never moves:
+scrolls at index ≥ `scrollSlots` stay where they are, prepared but SEALED (not castable, sim-combat) until the stat
+recovers (a concussion healed, a boon back) or the player unprepares them; holes before a sealed scroll stay (#477).
+Invariant outside fights: `scrolls.length === scrollSlots`, or longer only up to a sealed scroll in the last slot.
 
 ## 6. Economy (`src/data/shops`, `sim/village`)
 

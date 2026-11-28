@@ -4,7 +4,7 @@
  */
 import { hashSeed, rngFrom, seedRng } from '../../core/rng';
 import { nextId } from '../../core/ids';
-import { LIGHT_DECAY_PER_ROOM, LIGHT_MAX, MVP_DUNGEONS, type DungeonId, type TraumaId } from '../../data/ids';
+import { DEATH_FEE_MIN, DEATH_FEE_PCT, LIGHT_DECAY_PER_ROOM, LIGHT_MAX, MVP_DUNGEONS, type DungeonId, type TraumaId } from '../../data/ids';
 import { findDungeon } from '../../data/dungeons';
 import { baseOf, itemValue } from '../items';
 import { carriedItems, consumeItems, countItems, loseCarried } from '../inventory';
@@ -17,7 +17,9 @@ import { effectiveLight } from '../dungeon/checks';
 import { generateRoom } from '../dungeon/rooms';
 import { lookupEvent } from '../dungeon/events';
 import { restockShops } from '../village';
-import { bankCarriedCoins } from '../village/coins';
+import { bankCarriedCoins, debtEvent } from '../village/coins';
+import { woundSurgeonCost } from '../village/registry';
+import { stressReliefPrice } from '../village/services';
 import { fail, gridItems, ok } from '../village/util';
 import { damageHero, genCtx, heroOf, heroStress, settleHero, statsOf, totalHp, xpHero } from './hero';
 import { startFight } from './fight';
@@ -210,7 +212,7 @@ export function moveTo(state: GameState, roomId: RoomId): Result<RunEvent[]> {
   run.room = room;
   run.status = 'room';
   // settle the hero now (maxima, scroll slots: overflow goes to this room's loot) before any fight starts
-  settleHero(state);
+  settleHero(state, events);
   const d = room.detail;
   if ('eventId' in d) {
     const def = lookupEvent(d.eventId);
@@ -236,6 +238,7 @@ export function leaveRoom(state: GameState): Result<RunEvent[]> {
   const events: RunEvent[] = [];
   run.counters.roomsCleared += 1;
   events.push({ type: 'roomCleared', nodeId: room.nodeId });
+
   xpHero(state, ROOM_XP_PER_DEPTH * run.depth, events);
   const lootLeft = room.loot ? room.loot.items.length : 0;
   if (lootLeft > 0) events.push({ type: 'log', text: `You leave ${lootLeft} thing${lootLeft === 1 ? '' : 's'} behind for the dark.`, tone: 'loot' });
@@ -338,18 +341,27 @@ export function performExtract(state: GameState, method: ExtractionMethod, event
     events.push({ type: 'log', text: 'The bell tolls once. Hands you cannot see drag you upward through the earth.', tone: 'info' });
   }
   const found = tally(flatten(carriedItems(hero)).filter((i) => i.foundThisRun), false);
-  const gold = bankCarriedCoins(state);
-  if (gold > 0) events.push({ type: 'gold', delta: gold, reason: 'deposited' });
+  // carried coins are banked, the Gravedigger's debt first (contract-4)
+  const settled = bankCarriedCoins(state, events);
+  const gold = settled.banked;
   run.room = null;
   run.status = 'extracted';
   run.ended = { outcome: 'extracted', method };
   state.meta.extractions += 1;
-  const s = summary(state, 'extracted', gold, found, { method });
+  const extra: Partial<RunSummary> = { method };
+  if (settled.repaid > 0) extra.debtRepaid = settled.repaid;
+  if ((state.village.debt ?? 0) > 0 || settled.repaid > 0) extra.debt = state.village.debt ?? 0;
+  const s = summary(state, 'extracted', gold, found, extra);
   state.lastRun = s;
   events.push({ type: 'extracted', method, summary: s });
 }
 
 // --- death --------------------------------------------------------------------------------------------------------
+
+/** The Gravedigger's fee for a patch-up whose Surgeon + Chapel price would be `treatments` (contract-4). */
+export function deathFee(treatments: number): number {
+  return Math.max(DEATH_FEE_MIN, Math.round((Math.max(0, treatments) * DEATH_FEE_PCT) / 100));
+}
 
 export function die(state: GameState, cause: DeathCause): RunEvent[] {
   const run = requireRun(state);
@@ -369,9 +381,27 @@ export function die(state: GameState, cause: DeathCause): RunEvent[] {
   const gained = hero.mind.traumas.filter((x) => !before.includes(x));
   for (const g of gained) events.push({ type: 'trauma', trauma: g, gained: true });
   // the Gravedigger's back-alley stitching: every wound the Surgeon could mend is mended (severed limbs and lost
-  // eyes stay: prosthetics); the mind is wrung out to at most DEATH_STRESS_CAP — the trauma is what remains
-  for (const w of [...hero.body.wounds]) if (w.type !== 'deathsDoorRecovery') healWound(hero.body, w.id);
-  if (hero.mind.stress > DEATH_STRESS_CAP) addStress(hero.mind, DEATH_STRESS_CAP - hero.mind.stress, { stressResist: 0, virtueChance: 0, reason: 'relief' }, ctx.rng);
+  // eyes stay: prosthetics); the mind is wrung out to at most DEATH_STRESS_CAP — the trauma is what remains.
+  // It is not free (contract-4): he bills DEATH_FEE_PCT % of what the Surgeon and the Chapel would have charged for
+  // exactly that, at least DEATH_FEE_MIN, from banked gold; what cannot be paid becomes debt.
+  let treatments = 0;
+  for (const w of [...hero.body.wounds]) {
+    if (w.type === 'deathsDoorRecovery') continue;
+    const price = woundSurgeonCost(w.type);
+    if (price !== undefined && healWound(hero.body, w.id).ok) treatments += price;
+  }
+  if (hero.mind.stress > DEATH_STRESS_CAP) {
+    treatments += stressReliefPrice(hero.mind.stress - DEATH_STRESS_CAP);
+    addStress(hero.mind, DEATH_STRESS_CAP - hero.mind.stress, { stressResist: 0, virtueChance: 0, reason: 'relief' }, ctx.rng);
+  }
+  const fee = deathFee(treatments);
+  const paid = Math.min(fee, Math.max(0, state.village.gold));
+  state.village.gold -= paid;
+  if (paid > 0) events.push(debtEvent(-paid, 'deathFee', state.village.debt ?? 0));
+  const added = fee - paid;
+  state.village.debt = (state.village.debt ?? 0) + added;
+  if (added > 0) events.push(debtEvent(added, 'debtAdded', state.village.debt));
+  events.push({ type: 'log', text: `The Gravedigger stitches you up and bills ${fee} gold${added > 0 ? `; ${added} of it is owed` : ''}.`, tone: 'info' });
   // patched up to walk: Death's Door cleared by healing head and torso above 0
   const maxHp = statsOf(state).stats.maxHp;
   hero.statuses = [];
@@ -382,7 +412,7 @@ export function die(state: GameState, cause: DeathCause): RunEvent[] {
   run.status = 'dead';
   run.ended = { outcome: 'dead', cause };
   state.meta.deaths += 1;
-  const s = summary(state, 'dead', coins, t, { cause });
+  const s = summary(state, 'dead', coins, t, { cause, deathFee: fee, feePaid: paid, debtAdded: added, debt: state.village.debt });
   state.lastRun = s;
   events.push({ type: 'died', cause, summary: s });
   return events;

@@ -42,6 +42,7 @@ All tooling lives in `scripts/` as dependency-free Node ESM on top of `puppeteer
   ```balance-targets block in `docs/systems/combat.md`). Both exit 3 ("area not implemented") while the contract stubs
   throw, which `verify --full` treats as a skip until `--require-sim`. A miniature sim with injectable bugs
   (`scripts/fixtures/sim-mini`) lets the selftest prove the tools catch each defect class.
+* **`pnpm sim:expeditions`** measures the expedition funnel (survive / reach boss / kill boss / extract from depth 2, deaths classified as greed vs unfair) with sim-world's bot against an `expedition-targets` block in `docs/systems/world.md`, so game-feel targets ("brutal but not hopeless") are numbers a branch can be checked against.
 * Headless Chrome is found via `CHROME_PATH` / `PI_DURABLE_CHROME` / well-known locations. Manual, real-browser
   playtests (Cua Driver) are Phase 4 and complement, not replace, these scripts.
 

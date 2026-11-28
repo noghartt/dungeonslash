@@ -15,6 +15,7 @@ spectrograms). Rationale and design: `docs/adr/0010-verification-tooling.md`. Ev
 | `pnpm audio:check [id…]` | every track/SFX renders, is audible, not clipping, loops cleanly | `build` |
 | `pnpm sim:fuzz [--seeds N] [--seed S]` | a bot plays whole expeditions through `src/sim/run`; every call is checked against the sim invariants; seeded and deterministic | – |
 | `pnpm sim:balance [--fights N]` | hero archetypes × encounters through `simulateFight`: win rate, fight length, damage, deaths by cause vs target bands | – |
+| `pnpm sim:expeditions [--runs N]` | sim-world's bot plays first expeditions of new / veteran heroes: survival, boss reach/kill, extraction from depth 2, deaths by class (greed vs unfair) vs the `expedition-targets` bands | – |
 | `pnpm verify` | **the merge gate**: typecheck + test + boundaries + build + smoke ×3 + **every** e2e scenario in `scripts/scenarios/` | – |
 | `pnpm tools:selftest` | the tools themselves still pass good input and catch bad input | – |
 
@@ -141,7 +142,15 @@ A seeded bot plays whole expeditions through the **public** sim API and the harn
 call. TypeScript is loaded through Vite's SSR loader (`scripts/lib/sim-loader.mjs`), so it runs the real `src/` code
 with no build step (~1 s startup). Flags: `--seeds N` (default 20, from `--from`, default 1), `--seed S` (one seed, add
 `-v` for the action-by-action trace), `--expeditions K` (default 3 per seed), `--max-depth D` (bot stops descending,
-default 6), `--max-steps` (budget per expedition), `--no-determinism`, `--out`.
+default 6), `--max-steps` (budget per expedition), `--no-determinism`, `--out`. **Reaching the deep game**: a level-1 hero with
+random tree picks dies at the first bosses, so the interesting flows (aftermath, descend, endless depths) need a stronger bot:
+`--lifeline` (heal to full between rooms through sim/body; the *diver* persona always does), `--attrs N` (add N to every base
+attribute before the first expedition: `--attrs 40` reaches depth 8–10 and ≈90 % extractions), `--hero-level L` (grantXp).
+`--bot sim` drives sim-world's `botStep` instead of this tool's bot, under the same invariants. `--allow-shared-refs` is a
+triage switch: objects shared between two places of the state are tolerated (cycles never are) so that deeper bugs show
+while a known aliasing bug is being fixed. With several failures the tool prints **failure classes** (same kind and message
+shape, with example seeds) so one bug is one line. Typical deep soak:
+`pnpm sim:fuzz --seeds 150 --lifeline --attrs 40 --max-depth 10 --expeditions 4` (≈ 4 min).
 
 **The bot** (one of three personas per seed: cautious / greedy / diver) loops: village (spend passive points, shop for
 rations/torches/bandages with `village.buy`, `sell`, services, vault/pouch upgrades, random inventory moves —
@@ -155,7 +164,7 @@ rations/torches/bandages with `village.buy`, `sell`, services, vault/pouch upgra
 | check | meaning |
 |---|---|
 | JSON | state is plain data a save can restore: no NaN/Infinity, functions, symbols, BigInt, class instances, accessors, **non-enumerable properties**, `undefined` values (a save drops them), cycles, and no object shared by two places (a save would split it). Checked first: a non-serializable state is reported alone, as a seed artifact, before any structural walk |
-| grids | every grid (pockets, equipped belt/backpack/pouch, stash, loot, nested containers): positive integer size, ids and `owner` consistent, items in bounds, no overlap (rotation aware), slot grids one item per slot, filters, stack ≤ `maxStack`, container nesting rule (strictly smaller area), `stashOnly`, equipment slot fit, two-hander blocks the off hand, scroll slot count |
+| grids | every grid (pockets, equipped belt/backpack/pouch, stash, loot, nested containers): positive integer size, ids and `owner` consistent, items in bounds, no overlap (rotation aware), slot grids one item per slot, filters, stack ≤ `maxStack`, container nesting rule (strictly smaller area), `stashOnly`, equipment slot fit, two-hander blocks the off hand, scroll slots (contract-5, rulings #476/#477: `scrolls.length ≥ scrollSlots`; outside a fight it equals the stat or exceeds it with an occupied last slot — sealed scrolls stay, empty holes before them are fine, only trailing empties are trimmed) |
 | ids / duplicates | every item instance id appears once in the whole state, shop stock included |
 | hero | level 1..60, `0 ≤ xp < xpToNext`, points ≥ 0, stress 0..200, one of affliction/virtue, `validateBody` empty, part HP within `[0, partMaxHp]`, severed ⇒ 0 HP |
 | village | gold is a non-negative integer, stash `10 × (12 + 4·vaultLevel)`, vault/pouch levels, meta counters |
@@ -163,7 +172,7 @@ rations/torches/bandages with `village.buy`, `sell`, services, vault/pouch upgra
 | combat | HP within part max, Σ parts = HP, gauge/essence/cooldowns in range, **hero combatant mirrored into `hero.body` / `hero.mind`**, event stream well-formed (one `combatStart`, no action by the dead, one `combatEnd`, finite amounts) |
 | `ok:false` | a failed action must leave the state **byte-identical** |
 | item conservation | pure inventory moves (`moveItem`, `quickMove`, `equip`, `rotate`, `splitStack`, …) change no base-id count; `buy`/`sell` change exactly the bought/sold count and gold by exactly `paid`/`gained`; `useItem` never creates items |
-| run isolation | stash and shops are frozen and banked gold never falls during an expedition (coins are deposited on extraction/return) |
+| run isolation | stash and shops are frozen during an expedition; banked gold and `village.debt` change only as the run events say: extraction/return deposit coins (paying the debt first), a death takes the Gravedigger's fee from the bank (`gold` event `deathFee`) and adds the unpaid part to the debt (`debtAdded`); `lastRun.deathFee = feePaid + debtAdded`; village sales repay the debt before they raise the bank |
 | death | after death only the secure pouch and its contents remain of the carried/equipped items |
 | no stuck state | per-expedition action budget, a fight may not outlive 700 actions, `moveTo`/`resolveRoom`/`leaveRoom`/`advanceCombat` that leave the state unchanged 4× in a row, a room with no enabled choice where `leaveRoom` fails, status `map` without `availableMoves` |
 | determinism | every seed is played twice; the per-step state hashes must be identical (reports the first diverging step and action) |
@@ -203,10 +212,44 @@ event-stream violations, bad hero state after a fight (NaN, HP out of range, `va
 input hero, a replayed fight (every 25th) that differs, an exception. Band deviations are warnings (`--strict` fails on
 them): balance is a judgement, not a gate. Exit 3 = area not implemented, as for `sim:fuzz`.
 
+## `pnpm sim:expeditions [--runs N]`
+
+The expedition-level yardstick (per-fight balance is `sim:balance`): **sim-world's bot** (`createBot`/`botStep`, default policy,
+depth limit 1 for `first`, 2 for `veteran`, override with `--policy '{"maxDepth":2,…}'`) plays the *first expedition* of a hero —
+buying supplies from the starting gold, entering the Ossuary, … until it is back in the village — for `--runs` seeds per scenario ×
+origin (default 100 → 800 expeditions in ≈ 20 s; `--expeditions K` plays K in a row with the same hero). Scenarios
+(`--scenarios first,veteran`, aliases `fresh`/`l4`): `first` = a new hero with its kit; `veteran` = level 4, one tier of gear
+(ilvl-2 magic), +300 gold; `l8`, `l12` = the `sim:balance` recipes inside a real `GameState`. Reported per scenario (and per origin):
+
+| column | meaning |
+|---|---|
+| survived | extracted by any means (boss aftermath, exit room, return bell) |
+| reached boss / killed boss | entered the depth-1 boss room / the first boss was killed (`counters.bossesKilled > 0`) |
+| depth 2 / extracted from d2 | got to depth ≥ 2 / extracted after depth ≥ 2 |
+| deaths by class | **greed**: entered the fatal room below 50 % HP, starving or at light < 20 · **hurt**: standard room entered at 50–70 % HP · **boss** · **elite** · **healthy**: died in a *standard* room entered with ≥ 70 % HP (the "unfair" kind) · **hazard**: trap/event/curio… |
+
+**Bands**: the ```expedition-targets block of `docs/systems/world.md` (sim-world's "Expedition targets"; same shape and metric names
+as its `measureExpeditions`), else the brief's defaults:
+
+````
+```expedition-targets
+[{"scenario": "first", "survived": [0.55, 0.65], "reachedBoss": [0.45, 0.55], "killedBoss": [0.25, 0.35], "healthyStandardDeathShare": [0, 0.25]},
+ {"scenario": "veteran", "killedBoss": [0.5, 0.6], "extractedFromDepth2": [0.05, 1], "healthyStandardDeathShare": [0, 0.25]}]
+```
+````
+
+Metrics: `survived reachedBoss killedBoss reachedDepth2 extractedFromDepth2 greedDeathShare healthyStandardDeathShare` (fractions of the
+scenario's first expeditions; the death shares are fractions of deaths); `tier`/`survive`/`killBoss`/… are accepted aliases. Out-of-band
+metrics are warnings (`--strict` fails; the gate does not use it until balance pass 2 has landed); errors (exit 1): a bot expedition
+over `--max-steps` actions ("stuck"), a bot that reports `stuck`, an exception, and with `--check` any invariant violation of
+`sim:fuzz` after any step. Exit 3 = not implemented. `artifacts/sim/expeditions.json` keeps every expedition (outcome, depth, death
+class, cause, entry condition). This tool measures independently of `measureExpeditions` (src/sim/run/expeditions.ts, used by
+sim-world's bench): the two should agree within sampling noise — a persistent gap means one of them is wrong.
+
 ## `pnpm verify`
 
 Runs typecheck, test, boundaries, build, smoke (`/`, `/gallery.html`, `/jukebox.html`) and `pnpm e2e` (all scenarios); prints one line
-per step and a final table; failing steps show the first failure (25 lines of context). `--full` adds `art:check`, `audio:check` and a short `sim:fuzz` (a step that exits 3 = "not implemented yet": sim stubs throw, or `/gallery.html` still has no `window.__gallery`, is *skipped*; `--require-all` turns the skip into a failure — use it once everything has landed);
+per step and a final table; failing steps show the first failure (25 lines of context). `--full` adds `art:check`, `audio:check` and a short `sim:fuzz` (a step that exits 3 = "not implemented yet": sim stubs throw, or `/gallery.html` still has no `window.__gallery`, is *skipped*; `--require-all` turns the skip into a failure; **implied by `--full`** now that nothing is stubbed, `--allow-skip` opts out);
 `--only a,b`, `--skip a,b`, `--bail` are available. smoke/e2e/art/audio are skipped when the build failed. This is the
 gate before every merge.
 
