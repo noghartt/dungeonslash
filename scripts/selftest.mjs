@@ -188,6 +188,9 @@ await check('sim:fuzz power-ups (--attrs, --hero-level, --lifeline) are optional
   const cyc = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '6', '--allow-shared-refs'], { env: { MINI_BUG: 'cycle' } });
   must(cyc.code === 1 && /cycle/.test(cyc.out), 'cycles must still fail in lenient mode:\n' + cyc.out);
 });
+await check('sim:fuzz rejects NaN / negative / fractional --attrs and --hero-level', async () => {
+  for (const bad of [['--attrs', 'x'], ['--attrs', '-3'], ['--attrs', '1.5'], ['--hero-level', '0'], ['--hero-level', 'NaN']]) must((await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '1', ...bad])).code === 2, `${bad} should be a usage error`);
+});
 await check('sim:fuzz validates its arguments and turns a stub thrown by an env check into "not implemented" (exit 3)', async () => {
   for (const bad of [['--seeds', '0'], ['--seeds', 'abc'], ['--expeditions', '0']]) must((await sh(['scripts/sim-fuzz.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
   const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '2'], { env: { MINI_BUG: 'ni_validate' } });
@@ -206,6 +209,12 @@ await check('sim:expeditions reports the funnel, reads ```expedition-targets, an
   writeFileSync(f, '```expedition-targets\n[{"tier":"fresh","survive":[0,0.1]}]\n```\n'); // the old names keep working
   const old = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--scenarios', 'first', '--targets', f, '--strict']);
   must(old.code === 1 && /survived HIGH/.test(old.out), old.out);
+  // a death on ENTERING a room (run.room is cleared by die()) is attributed to that room, read from the roomEntered event
+  const ent = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--scenarios', 'first', '--out', `${OUT}/sim-entry`], { env: { MINI_BUG: 'entry_death' } });
+  must(ent.code === 0, ent.out);
+  const je = json(`${OUT}/sim-entry/expeditions.json`);
+  const dead = je.runs.filter((r) => r.outcome === 'dead');
+  must(dead.length === je.runs.length && dead.every((r) => r.entry?.roomType === 'boss' && r.reachedBoss === true && r.rooms === 2 && r.deathClass === 'boss'), `fatal entries must be attributed to the room entered: ${JSON.stringify(dead.slice(0, 2))}`);
   const stuck = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '2', '--scenarios', 'first', '--max-steps', '5']);
   must(stuck.code === 1 && /exceeded 5 bot actions/.test(stuck.out), stuck.out);
   must((await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '2'], { env: { MINI_BUG: 'no_bot' } })).code === 2, 'no bot → usage error');

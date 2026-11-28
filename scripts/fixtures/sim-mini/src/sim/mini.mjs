@@ -170,6 +170,10 @@ export function moveTo(state, roomId) {
   run.light = Math.max(0, run.light - 6);
   run.counters.roomsEntered++;
   run.status = 'room';
+  if (BUG === 'entry_death' && run.counters.roomsEntered === 2) { // dies ON ENTERING the second room (a lethal hidden trap): run.room is cleared by die()
+    die(state, 'trap');
+    return { ok: true, value: [{ type: 'roomEntered', nodeId: roomId, roomType: 'boss' }, { type: 'died', cause: 'trap' }] };
+  }
   const room = { nodeId: roomId, type: node.type, seed: 1, variant: 0, phase: 'prompt', detail: { type: node.type }, prompt: null, combat: null, loot: null, log: [] };
   run.room = room;
   if (node.type === 'combat' || node.type === 'boss') {
@@ -393,7 +397,7 @@ export function simulateFight(hero0, enc, seed, opts = {}) {
 export const createBot = BUG === 'no_bot' ? undefined : (seed) => ({ rng: { a: seed }, policy: {}, memory: [], steps: 0 });
 export function botStep(state, bot) {
   bot.steps++;
-  const step = (action, args, r, extra = {}) => ({ action, args, ok: r?.ok !== false, reason: r?.reason, runEvents: [], combatEvents: 0, ...extra });
+  const step = (action, args, r, extra = {}) => ({ action, args, ok: r?.ok !== false, reason: r?.reason, runEvents: r && Array.isArray(r.value) ? r.value : [], combatEvents: 0, ...extra });
   if (!state.run) return step('enterDungeon', ['ossuary'], enterDungeon(state, 'ossuary'));
   const run = state.run;
   if (run.status === 'dead' || run.status === 'extracted') return step('returnToVillage', [], returnToVillage(state));

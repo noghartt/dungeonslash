@@ -110,10 +110,13 @@ try {
           rec.lastAction = step.action;
           if (values.check) { const errs = checkState(state, env); if (errs.length) { errors.push(`${tier}/${origin} seed ${seed} after ${step.action}: ${errs.slice(0, 3).join('; ')}`); rec.outcome = 'error'; break; } }
           if (step.ok && step.action === 'enterDungeon') entered = true;
-          if (step.ok && step.action === 'moveTo' && state.run?.room) {
+          // the room the hero walked into, from the run events: a fatal entry (starvation tick, heart attack, a lethal hidden trap)
+          // clears `run.room` in die(), yet it is the room the hero died in, entered with the vitals read BEFORE the step
+          const roomEv = step.ok ? (step.runEvents ?? []).find((e) => e.type === 'roomEntered') : undefined;
+          if (roomEv) {
             rec.rooms++;
-            entry = { ...before, roomType: state.run.room.type };
-            if (state.run.room.type === 'boss' && state.run.depth === 1) rec.reachedBoss = true;
+            entry = { ...before, roomType: roomEv.roomType };
+            if (roomEv.roomType === 'boss' && (state.run?.depth ?? 1) === 1) rec.reachedBoss = true;
           }
           if (state.run) { rec.depth = Math.max(rec.depth, state.run.depth); if ((state.run.counters?.bossesKilled ?? 0) > 0) rec.killedBoss = true; }
           if (state.run?.status === 'dead' && !rec.outcome) { rec.outcome = 'dead'; rec.cause = state.run.ended?.cause ?? null; rec.killer = state.lastRun?.killer ?? null; rec.entry = entry; rec.deathClass = classify(entry); }
