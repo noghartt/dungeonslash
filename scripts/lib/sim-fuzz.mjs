@@ -121,9 +121,9 @@ export function playSeed(api, env, seed, opts = {}) {
         // Banked gold and the Gravedigger's debt (contract-4 death debt) are reconciled EXACTLY, step by step:
         //  - an ordinary step (move, fight, loot, use…): banked gold and debt are unchanged;
         //  - the dying step: gold falls by exactly the `deathFee` events and debt rises by exactly `debtAdded`;
-        //  - the extracting step (and the return home after an extraction): gold rises by the `deposited` events and the debt falls by the
+        //  - the extracting step (and the return home): gold rises by the `deposited` events and the debt falls by the
         //    `debtRepaid` events, and no more money appears than coins left the hero's bags;
-        //  - returning home after a death changes nothing.
+        //  - returning home banks the coins still carried (after a death: the secure pouch's), bounded by the coins that left the bags.
         const ev = runEventsOf(res);
         const evVisible = Boolean(res && (Array.isArray(res.runEvents) || (res.ok === true && Array.isArray(res.value))));
         const sumOf = (reason, f = (e) => e.delta) => ev.filter((e) => e.type === 'gold' && e.reason === reason).reduce((a, e) => a + f(e), 0);
@@ -138,7 +138,7 @@ export function playSeed(api, env, seed, opts = {}) {
         if (died) {
           if (dGold !== -fee) fail('invariant', [`${label}: the hero died but ${bank}: the events account for a deathFee of ${fee}${evVisible ? '' : ' (the action returned no run events)'}`], before);
           if (dDebt !== added) fail('invariant', [`${label}: the hero died but ${bank}: the events add ${added} debt (debtAdded)`], before);
-        } else if (extracted || (returned && JSON.parse(before).lastRun?.outcome === 'extracted')) {
+        } else if (extracted || returned) { // returning home banks what the hero still carries: after a death that is the secure pouch's coins
           const was = JSON.parse(before);
           const coinsBefore = carriedCoins(was), coinsAfter = carriedCoins(state);
           if (dGold < 0 || dDebt > 0) fail('invariant', [`${label}: an extraction must not take money from the bank or add debt (${bank})`], before);
