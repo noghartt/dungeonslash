@@ -425,7 +425,7 @@ and cell, and the further ones the coordinator saw at 60 fights on main):
 | l12 crimson_cathedral d3 boss | 35–36 actions | ≤ 35 | at the limit in both yardsticks |
 | l8 ossuary d2 boss | 36 actions | ≤ 35 | the Rat Mother against the slowest roll; 32 over six rolls |
 | l8 ossuary d2 combat | win 96% at 60 fights | 85–95% | sampling at 60 fights; 93–94% at 200 and over six rolls |
-| starter / l4 crimson_cathedral d1 elite | templar 7–17% (others 50–95%) | not an intended tier | real and not yet explained: a starter or level-4 templar loses to the lone executioner far more often than the other origins; at the intended level 8 he wins 65% |
+| starter / l4 crimson_cathedral d1 elite | templar 7–17% (others 50–95%) | not an intended tier | real, measured over 120 fights at level 4: the templar lands about 55 damage in a fight against the executioner's 155 HP (the gravedigger 73, the occultist 79), spending 8 of his 15 turns on vials, bandages and the stance while the chop takes a leg in 97% of fights and the sword arm in 67%; at the intended level 8 he wins 65% |
 
 With tools' `--heroes 6` (their branch, not in main yet) the first four go and the picture is the one under
 "What misses the targets".
