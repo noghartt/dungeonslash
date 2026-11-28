@@ -7,32 +7,16 @@ import { BODY_PARTS } from '../../data/ids';
 import type { BodyPartId } from '../../data/ids';
 import { partMaxHp } from '../../sim/body';
 import type { Hero } from '../../sim/types';
-import { bodyDiagram } from '../../render/icons';
+import { bodyDiagram, bodyPartRect } from '../../render/icons';
 import { readPalette } from '../tree/draw';
 import { PART_LABEL, titleCase } from './tactics-model';
 
 export const DIAGRAM_W = 96;
 export const DIAGRAM_H = 192;
 
-/**
- * Part rectangles of `bodyDiagram`'s 48 × 96 layout (src/render/icons), scaled ×2 for the hit areas and the
- * overlays. TODO(art-ui): replace with an exported layout helper from the icon seam when it offers one.
- */
-const LAYOUT_48: Record<BodyPartId, readonly [number, number, number, number]> = {
-  head: [18, 4, 12, 14],
-  torso: [14, 21, 20, 33],
-  armR: [5, 22, 7, 32],
-  armL: [36, 22, 7, 32],
-  legR: [14, 57, 9, 35],
-  legL: [25, 57, 9, 35],
-};
-const SX = DIAGRAM_W / 48;
-const SY = DIAGRAM_H / 96;
+/** Part rectangles of the seam's figure at this size (hit areas, selection frame, wound marks). */
 export const PART_RECT: Record<BodyPartId, { x: number; y: number; w: number; h: number }> = Object.fromEntries(
-  BODY_PARTS.map((p) => {
-    const [x, y, w, h] = LAYOUT_48[p];
-    return [p, { x: Math.round(x * SX), y: Math.round(y * SY), w: Math.round(w * SX), h: Math.round(h * SY) }];
-  }),
+  BODY_PARTS.map((p) => [p, bodyPartRect(p, DIAGRAM_W, DIAGRAM_H)]),
 ) as Record<BodyPartId, { x: number; y: number; w: number; h: number }>;
 
 /**
