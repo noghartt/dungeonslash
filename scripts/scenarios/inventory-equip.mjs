@@ -102,6 +102,9 @@ export async function run(t) {
   await t.navigate('stash');
   await t.waitForScreen('stash');
   await t.waitForTestId(`inv-item-${ids.case}`);
+  // the layer mounts from an effect (after paint): wait for it, then make sure there is only one
+  await t.waitFor(async () => (await t.eval(() => document.querySelectorAll('[data-testid="inv-layer"]').length)) >= 1, { label: 'layer back' });
+  await t.sleep(100);
   const layers = await t.eval(() => document.querySelectorAll('[data-testid="inv-layer"]').length);
   t.assert(layers === 1, `exactly one inventory layer after reopening the stash, got ${layers}`);
   t.assert(!(await t.exists(`container-${ids.case}`)), 'a stale container window came back');
