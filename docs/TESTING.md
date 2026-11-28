@@ -186,11 +186,11 @@ yet (the contract stubs throw): it prints `area not implemented: sim/<area>.<fn>
 
 ## `pnpm sim:balance [--fights N]`
 
-Matrix of hero **archetypes** (`scripts/lib/sim-archetypes.mjs`: 4 origins × tiers `starter` (origin kit, L1), `l4` (level 4 + shop
+Matrix of hero **archetypes** (`scripts/lib/sim-archetypes.mjs`: 4 origins × tiers `starter` (origin kit, L1), `l2` (level 2 + supplies), `l4` (level 4 + shop
 supplies = sim-combat's `challenger`), `l8`, `l12` (the challenger levelled with `stats.grantXp`, points spent on seeded random
 allocatable tree nodes, gear = the kit's base ids regenerated with `items.generateItem` at the tier's ilvl/rarity); `starter`/
 `challenger` come from `src/sim/combat/balance.ts` — the builders the bands are written for — with a generic fallback) × **encounters** (every fight index rolls its own encounter — `dungeon.rollEncounter`, so the table weights hold — and all archetypes face the same rolls; until sim-world's lands, the weighted `data/enemies` tables instantiated at the depth) run through `combat.simulateFight(hero, encounter, seed, {keepEvents: true})`.
-Flags: `--fights N` per cell (default 100), `--depths 1,2,3`, `--tiers`, `--origins`, `--kinds
+Flags: `--fights N` per cell (default 100), `--heroes K` (heroes built per origin × tier with different tree picks / gear rolls, fights spread over them; default 6 — levelled tiers vary, `starter`/`l4` are deterministic and collapse to one), `--depths 1,2,3`, `--tiers`, `--origins`, `--kinds
 combat,elite,boss`, `--dungeons`, `--light` (80), `--max-turns` (500), `--detail` (every cell), `--strict`, `--seed`.
 
 The table aggregates over the 4 origins (one row per tier × dungeon × depth × kind): **win** (and the min–max range across origins), mean/p90 **turns**

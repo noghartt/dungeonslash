@@ -7,6 +7,8 @@
 // Usage: pnpm sim:balance [--fights N] [--depths 1,2,3] [--tiers starter,l4] [--origins templar,…] [--kinds combat,elite,boss]
 //                         [--dungeons ossuary,crimson_cathedral] [--seed S] [--light L] [--max-turns T] [--detail] [--strict]
 //   --fights N       fights per (origin, tier, dungeon, depth, kind) cell (default 100)
+//   --heroes K       heroes built per origin × tier (default 6; different tree picks and gear rolls, fights are spread over them;
+//                    deterministic tiers such as starter and l4 collapse to one hero)
 //   (every fight index rolls its own encounter with dungeon.rollEncounter, so encounter weights are respected)
 //   --light L        run light at fight start (default 80 = 'dim')      --max-turns T   stalemate guard (default 500)
 //   --detail         also print every cell (default: aggregated over origins and dungeons, with the origin spread)
@@ -40,6 +42,7 @@ const { values } = parseCli({
   light: { type: 'string', default: '80', description: 'run light at fight start' },
   'max-turns': { type: 'string', default: '500', description: 'stalemate guard' },
   'determinism-every': { type: 'string', default: '25', description: 're-run every Nth fight and compare events (0 = off)' },
+  heroes: { type: 'string', default: '6', description: 'heroes built per origin × tier (distinct tree picks / gear rolls), fights are spread over them' },
   detail: { type: 'boolean', description: 'print every cell' },
   strict: { type: 'boolean', description: 'warnings fail too' },
   'sim-root': { type: 'string', description: 'root containing src/ (default: repository)' },
@@ -50,7 +53,7 @@ const { values } = parseCli({
 const list = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
 const num = (s) => list(s).map(Number);
 const cfg = {
-  fights: Number(values.fights), depths: num(values.depths), tiers: list(values.tiers), origins: list(values.origins),
+  fights: Number(values.fights), heroes: Number(values.heroes), depths: num(values.depths), tiers: list(values.tiers), origins: list(values.origins),
   kinds: list(values.kinds), dungeons: list(values.dungeons), seed: Number(values.seed), light: Number(values.light), maxTurns: Number(values['max-turns']),
   detEvery: Number(values['determinism-every']),
 };
@@ -58,7 +61,7 @@ for (const t of cfg.tiers) if (!TIERS[t]) { console.error(`sim:balance: unknown 
 for (const o of cfg.origins) if (!ORIGINS.includes(o)) { console.error(`sim:balance: unknown origin "${o}" (${ORIGINS.join(', ')})`); process.exit(2); }
 const bad = (m) => { console.error(`sim:balance: ${m}`); process.exit(2); };
 if (!cfg.depths.length || cfg.depths.some((d) => !Number.isInteger(d) || d < 1)) bad('--depths must be a non-empty list of positive integers');
-for (const k of ['fights', 'maxTurns']) if (!Number.isInteger(cfg[k]) || cfg[k] < 1) bad(`--${k === 'maxTurns' ? 'max-turns' : k} must be a positive integer`);
+for (const k of ['fights', 'heroes', 'maxTurns']) if (!Number.isInteger(cfg[k]) || cfg[k] < 1) bad(`--${k === 'maxTurns' ? 'max-turns' : k} must be a positive integer`);
 if (!Number.isInteger(cfg.seed) || cfg.seed < 0) bad('--seed must be a non-negative integer');
 if (!Number.isFinite(cfg.light) || cfg.light < 0 || cfg.light > 100) bad('--light must be 0..100');
 if (!Number.isInteger(cfg.detEvery) || cfg.detEvery < 0) bad('--determinism-every must be a non-negative integer');
@@ -114,14 +117,21 @@ try {
   const t0 = Date.now();
   let fightNo = 0;
   for (const tier of cfg.tiers) for (const origin of cfg.origins) {
-    const hero = buildHero(api, origin, tier, cfg.seed);
-    if (api.body) { const bad = archetypeProblems(api, hero); if (bad.length) errors.push(`archetype ${tier}/${origin} is not at full health after building: ${bad.join(', ')}`); }
-    const hero0 = JSON.stringify(hero);
-    const maxHp0 = hpOf(hero);
+    // several heroes per origin × tier (different tree picks and gear rolls): one strong or weak roll must not decide a cell. Tiers whose
+    // builder is deterministic (starter, l4) yield identical heroes: duplicates are dropped.
+    const heroes = [];
+    for (let k = 0; k < cfg.heroes; k++) {
+      const hero = buildHero(api, origin, tier, cfg.seed + k * 7919);
+      const json = JSON.stringify(hero);
+      if (heroes.some((h) => h.json === json)) continue;
+      if (api.body) { const bad = archetypeProblems(api, hero); if (bad.length) errors.push(`archetype ${tier}/${origin} #${k + 1} is not at full health after building: ${bad.join(', ')}`); }
+      heroes.push({ hero, json, maxHp0: hpOf(hero) });
+    }
     for (const dungeon of cfg.dungeons) for (const depth of cfg.depths) for (const kind of cfg.kinds) {
-      const cell = { tier, origin, dungeon, depth, kind, n: 0, wins: 0, fled: 0, stalemates: 0, turns: [], hpLost: [], stress: [], wounds: [], severed: [], consumed: [], deaths: {}, encounters: {} };
+      const cell = { tier, origin, dungeon, depth, kind, heroVariants: heroes.length, n: 0, wins: 0, fled: 0, stalemates: 0, turns: [], hpLost: [], stress: [], wounds: [], severed: [], consumed: [], deaths: {}, encounters: {} };
       for (let f = 0; f < cfg.fights; f++) {
         const enc = rollEncounter(dungeon, depth, kind, f);
+        const { hero, json: hero0, maxHp0 } = heroes[f % heroes.length];
         const seed = cfg.seed * 100003 + fightNo++;
         const opts = { keepEvents: true, maxTurns: cfg.maxTurns, context: { light: cfg.light, dungeon, depth, roomType: kind, ambush: 'none', canFlee: kind !== 'boss' } };
         let fr;
@@ -133,7 +143,7 @@ try {
           continue;
         }
         const where = `${tier}/${origin} ${dungeon} d${depth} ${kind} fight seed ${seed}`;
-        if (f === 0 && JSON.stringify(hero) !== hero0) errors.push(`${where}: simulateFight modified its input hero (it must work on a copy)`);
+        if (f < heroes.length && JSON.stringify(hero) !== hero0) errors.push(`${where}: simulateFight modified its input hero (it must work on a copy)`);
         cell.n++;
         cell.encounters[enc.encounterId ?? enc.enemies.map((e) => e.id).join('+')] = (cell.encounters[enc.encounterId ?? enc.enemies.map((e) => e.id).join('+')] ?? 0) + 1;
         const ev = Array.isArray(fr.events) ? fr.events : [];
