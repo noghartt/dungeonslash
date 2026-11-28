@@ -243,6 +243,18 @@ export class BattleScene implements Scene, Stage {
     return this.actors.get(actor)?.sprite.timing(anim) ?? DEFAULT_TIMING;
   }
 
+  /** The blows of a multi-hit clip (`impact`, `impact2`, `impact3`… of actors that list their marks), in ms. */
+  beats(actor: CombatantId, anim: ActorAnim): readonly number[] {
+    const sprite = this.actors.get(actor)?.sprite as (ActorSprite & { marks?: (anim: ActorAnim) => Readonly<Record<string, number>> }) | undefined;
+    if (!sprite || typeof sprite.marks !== 'function') return [];
+    const out: [number, number][] = [];
+    for (const [name, ms] of Object.entries(sprite.marks(anim))) {
+      const m = /^impact(\d*)$/.exec(name);
+      if (m && Number.isFinite(ms)) out.push([m[1] ? Number(m[1]) : 1, ms]);
+    }
+    return out.sort((a, b) => a[0] - b[0]).map(([, ms]) => ms);
+  }
+
   timeScale(): number {
     return this.fx?.timeScale ?? 1;
   }

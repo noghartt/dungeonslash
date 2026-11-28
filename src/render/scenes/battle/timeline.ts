@@ -57,6 +57,11 @@ export interface TimelineContext {
   /** which side a combatant fights on (undefined: unknown, treated as an enemy of the actor) */
   side(id: CombatantId): CombatSide | undefined;
   isHero(id: CombatantId): boolean;
+  /**
+   * ms from the start of an actor's animation to each of its blows, in order (a flurry clip marks every beat);
+   * absent or one entry: the blows after the first follow at `PACE.stagger`
+   */
+  beats?(actor: CombatantId, anim: ActorAnim): readonly number[];
   /** display name for banners */
   name?(id: CombatantId): string;
 }
@@ -123,6 +128,8 @@ interface Action {
   hits: number;
   /** targets that already flinched for the current blow */
   flinched: Set<CombatantId>;
+  /** when each blow of the clip lands (absolute ms), where the clip says so */
+  beats: readonly number[];
 }
 
 const isAttackOn = (ctx: TimelineContext, actor: CombatantId, targets: readonly CombatantId[]): CombatantId | undefined => {
@@ -214,7 +221,10 @@ export function buildTimeline(events: readonly CombatEvent[], ctx: TimelineConte
     if (away?.actor === actor) away.since = Math.max(away.since, animEnd);
     // the event that announces the action is presented when it fires (muzzle flash, cast glow, the swing's whoosh)
     t = Math.max(t, travel > 0 ? fireAt : start);
-    return { actor, melee, impactAt, animEnd, landed: false, hits: 0, flinched: new Set() };
+    // a clip that marks every blow of a flurry: each `hit` / `miss` after the first lands on its own beat
+    const marks = travel > 0 ? [] : (ctx.beats?.(actor, anim) ?? []);
+    const beats = marks.length > 1 ? marks.map((ms) => start + ms) : [];
+    return { actor, melee, impactAt, animEnd, landed: false, hits: 0, flinched: new Set(), beats };
   };
 
   /** Jump the cursor to the moment the current action's results land. */
@@ -300,7 +310,10 @@ export function buildTimeline(events: readonly CombatEvent[], ctx: TimelineConte
       case 'dodge': {
         land();
         if (action) {
-          if (action.hits > 0) t += PACE.stagger;
+          if (action.hits > 0) {
+            const beat = action.beats[action.hits];
+            t = beat !== undefined ? Math.max(t, beat) : t + PACE.stagger;
+          }
           action.hits += 1;
           action.flinched.clear();
         }
@@ -323,7 +336,7 @@ export function buildTimeline(events: readonly CombatEvent[], ctx: TimelineConte
         const end = playAnim(t, e.target, 'swing_light', 'riposte');
         if (action) hold(action.animEnd);
         if (away) away.since = Math.max(away.since, end);
-        action = { actor: e.target, melee: false, impactAt: t + tm.duration * (tm.impact ?? 0.45), animEnd: end, landed: false, hits: 0, flinched: new Set() };
+        action = { actor: e.target, melee: false, impactAt: t + tm.duration * (tm.impact ?? 0.45), animEnd: end, landed: false, hits: 0, flinched: new Set(), beats: [] };
         return;
       }
       case 'damage': {
