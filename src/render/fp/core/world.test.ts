@@ -185,6 +185,118 @@ describe('decals', () => {
   });
 });
 
+describe('wall face convention (shared with the fx layer)', () => {
+  // north = -y. wallKey(cx, cy, side), side = direction of the face normal. Texel u (0 = left as seen from outside):
+  //   'n' u = (cx + 1 - x) * TEX    's' u = (x - cx) * TEX    'e' u = (cy + 1 - y) * TEX    'w' u = (y - cy) * TEX
+  // v = (wallHeight - z) * TEX (0 = top of the wall). The wall TEXTURE uses the same u, v.
+  const wallHeight = 1.25;
+  const map = buildFpMap({ rows: ['#####', '#...#', '#...#', '#...#', '#####'], legend: { '#': { wall: coded('w', 1, TEX * 2) } }, floor: coded('f', 9), ceiling: coded('c', 8), wallHeight });
+  const MARK = PAL.blood[5]!;
+  const cases = [
+    { side: 'n', nc: 1, angle: FACING.s, cell: [2, 4], u: (x: number, _y: number) => 2 + 1 - x },
+    { side: 's', nc: 2, angle: FACING.n, cell: [2, 0], u: (x: number, _y: number) => x - 2 },
+    { side: 'e', nc: 3, angle: FACING.w, cell: [0, 2], u: (_x: number, y: number) => 2 + 1 - y },
+    { side: 'w', nc: 4, angle: FACING.e, cell: [4, 2], u: (_x: number, y: number) => y - 2 },
+  ] as const;
+  for (const c of cases) {
+    it(`'${c.side}' face: texture and decal share u (left to right from outside) and v (top down)`, () => {
+      const camera = { x: 2.5, y: 2.5, angle: c.angle };
+      const face = new PixelBuffer(TEX, wallHeight * TEX);
+      face.fillRect(0, 0, 16, 20, MARK); // the top-left block of the face
+      const g = draw(map, camera, { wall: new Map([[wallKey(c.cell[0], c.cell[1], c.side), face]]) });
+      let marked = 0;
+      let textured = 0;
+      for (let y = 0; y < FP_H; y++) {
+        for (let x = 0; x < FP_W; x++) {
+          const i = y * FP_W + x;
+          if (g.normal[i] !== c.nc) continue;
+          const w = unproject(x + 0.5, y + 0.5, g.depth[i]!, camera);
+          // only the face of the decal's own cell
+          if (Math.floor(c.side === 'n' || c.side === 's' ? w.x : w.y) !== 2) continue;
+          const u = c.u(w.x, w.y) * TEX;
+          const v = (wallHeight - w.z) * TEX;
+          if (Math.abs(u - Math.round(u)) < 0.02 || Math.abs(v - Math.round(v)) < 0.02) continue; // texel edges
+          const col = g.albedo.data[i]!;
+          if (u < 16 && v < 20) {
+            expect(col).toBe(MARK);
+            marked++;
+          } else {
+            expect(col).not.toBe(MARK);
+            // the texture below: stack row v from the top of an 80-row stack cut from a 128-row tile
+            const t = px(col);
+            expect(t.x).toBe(Math.floor(u));
+            expect(t.y).toBe(Math.floor(v) + (128 - 80));
+            textured++;
+          }
+        }
+      }
+      expect(marked).toBeGreaterThan(400);
+      expect(textured).toBeGreaterThan(4000);
+      // the marked block is on the LEFT of the face on screen (u = 0 at the left edge as seen from outside)
+      const row = Math.round(HORIZON_Y - ((1.0 - EYE_HEIGHT) * FP_FOCAL) / 1.5); // z = 1.0: inside the block's rows
+      let first = -1;
+      let last = -1;
+      let faceL = FP_W;
+      let faceR = -1;
+      for (let x = 0; x < FP_W; x++) {
+        const i = row * FP_W + x;
+        if (g.normal[i] !== c.nc) continue;
+        const w = unproject(x + 0.5, row + 0.5, g.depth[i]!, camera);
+        if (Math.floor(c.side === 'n' || c.side === 's' ? w.x : w.y) !== 2) continue;
+        faceL = Math.min(faceL, x);
+        faceR = Math.max(faceR, x);
+        if (g.albedo.data[i] === MARK) {
+          if (first < 0) first = x;
+          last = x;
+        }
+      }
+      expect(first).toBe(faceL);
+      expect(last).toBeLessThan((faceL + faceR) / 2);
+    });
+  }
+
+  it('thin walls use their own cell, the side they are seen from, and the same u; decals ride up with a raised door', () => {
+    const door: FpTexture = { id: 'door', buf: new PixelBuffer(TEX, TEX).clear(PAL.rust[3]!) };
+    const m = buildFpMap({ rows: ['#####', '#.D.#', '#####'], legend: { '#': { wall: coded('w', 1) }, D: { thin: { axis: 'y', wall: door } } }, floor: coded('f', 9), ceiling: coded('c', 8) });
+    const face = new PixelBuffer(TEX, TEX);
+    face.fillRect(0, 40, 16, 24, MARK); // bottom-left block: u < 0.25, z < 0.375
+    for (const [side, camera] of [
+      ['w', { x: 1.2, y: 1.5, angle: FACING.e }],
+      ['e', { x: 3.8, y: 1.5, angle: FACING.w }],
+    ] as const) {
+      const g = draw(m, camera, { wall: new Map([[wallKey(2, 1, side), face]]) });
+      let marked = 0;
+      for (let y = 0; y < FP_H; y++) {
+        for (let x = 0; x < FP_W; x++) {
+          const i = y * FP_W + x;
+          if (Math.abs(g.depth[i]! - 1.3) > 1e-4 || g.normal[i] !== (side === 'w' ? 4 : 3)) continue;
+          const w = unproject(x + 0.5, y + 0.5, g.depth[i]!, camera);
+          const u = (side === 'w' ? w.y - 1 : 2 - w.y) * TEX;
+          const v = (1 - w.z) * TEX;
+          if (Math.abs(u - 16) < 0.05 || Math.abs(v - 40) < 0.05) continue;
+          expect(g.albedo.data[i] === MARK).toBe(u < 16 && v > 40);
+          if (g.albedo.data[i] === MARK) marked++;
+        }
+      }
+      expect(marked).toBeGreaterThan(300);
+    }
+    // raised by half: the decal's bottom block now starts at z = 0.5
+    thinWallAt(m, 2, 1)!.open = 0.5;
+    const camera = { x: 1.2, y: 1.5, angle: FACING.e };
+    const g = draw(m, camera, { wall: new Map([[wallKey(2, 1, 'w'), face]]) });
+    let lowest = Infinity;
+    let highest = -Infinity;
+    for (let i = 0; i < FP_W * FP_H; i++) {
+      if (g.albedo.data[i] !== MARK) continue;
+      const z = unproject((i % FP_W) + 0.5, Math.floor(i / FP_W) + 0.5, g.depth[i]!, camera).z;
+      lowest = Math.min(lowest, z);
+      highest = Math.max(highest, z);
+    }
+    expect(lowest).toBeGreaterThan(0.49);
+    expect(highest).toBeLessThan(0.5 + 0.375 + 0.01);
+  });
+});
+
 describe('see-through walls and doors', () => {
   const bars: FpTexture = (() => {
     const buf = new PixelBuffer(TEX, TEX);
