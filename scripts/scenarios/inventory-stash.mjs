@@ -35,8 +35,8 @@ export async function run(t) {
   await t.waitFor((s) => where(s, ids.ruby)?.x === 6 && where(s, ids.ruby)?.y === 3, { label: 'ruby at 6,3' });
 
   t.step('rotate the candelabra while dragging it (R)');
-  // grabbed by its top-left cell: the drop cell is its new top-left
-  await dragItem(t, `inv-item-${ids.candelabra}`, 'stash-cell-0-8', { fromAt: [0.2, 0.1], rotate: true, holdShot: 'drag-rotated' });
+  // grabbed by its top-left cell, which the clockwise turn carries to the top-RIGHT of the 3×2 footprint
+  await dragItem(t, `inv-item-${ids.candelabra}`, 'stash-cell-2-8', { fromAt: [0.2, 0.1], rotate: true, holdShot: 'drag-rotated' });
   await t.waitFor((s) => {
     const w = where(s, ids.candelabra);
     return w?.grid === 'stash' && w.x === 0 && w.y === 8 && w.item.rotated === true;
@@ -78,11 +78,11 @@ export async function run(t) {
   await t.click('inv-menu-split');
   await t.type('inv-split-amount', '1');
   await t.click('inv-split-confirm');
-  const cell = await pointIn(t, 'stash-cell-9-10');
+  const cell = await pointIn(t, 'stash-cell-8-8');
   await t.page.mouse.move(cell.x, cell.y, { steps: 6 });
   await t.sleep(60);
   await t.page.mouse.click(cell.x, cell.y);
-  await t.waitFor((s) => where(s, ids.bandB)?.item.stack === 3 && s.village.stash.items.some((p) => p.item.baseId === 'bandage' && p.item.stack === 1 && p.x === 9 && p.y === 10), { label: 'bandage 3 + 1 at 9,10' });
+  await t.waitFor((s) => where(s, ids.bandB)?.item.stack === 3 && s.village.stash.items.some((p) => p.item.baseId === 'bandage' && p.item.stack === 1 && p.x === 8 && p.y === 8), { label: 'bandage 3 + 1 at 8,8' });
 
   t.step('a refused drop changes nothing');
   const before = JSON.stringify((await t.state()).village);

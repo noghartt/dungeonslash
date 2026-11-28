@@ -356,7 +356,7 @@ export function rotateDrag(): void {
   const s = baseOf(d.item).size;
   if (s.w === s.h) return;
   const rotated = !d.rotated;
-  const grab = rotateGrab(d.grab, footprint(d.item, rotated));
+  const grab = rotateGrab(d.grab, footprint(d.item, rotated), rotated);
   drag.value = { ...d, rotated, grab, target: null, check: null };
   uiSound('rotate');
   refresh(lastClient.x, lastClient.y);

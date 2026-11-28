@@ -19,9 +19,16 @@ describe('inventory geometry', () => {
     expect(dropCell(150, 10, 72, { x: 0, y: 0 }, false)).toEqual({ x: 2, y: 0 });
   });
 
-  it('keeps the grab cell inside the footprint after a turn', () => {
-    expect(rotateGrab({ x: 0, y: 2 }, { w: 3, h: 2 })).toEqual({ x: 2, y: 0 });
-    expect(rotateGrab({ x: 1, y: 4 }, { w: 3, h: 2 })).toEqual({ x: 2, y: 1 });
+  it('follows the art when the carried item turns (clockwise to rotated, back is the inverse)', () => {
+    // 2×3 item grabbed at its top-left: after a clockwise turn (3×2) that cell is the top-right
+    expect(rotateGrab({ x: 0, y: 0 }, { w: 3, h: 2 }, true)).toEqual({ x: 2, y: 0 });
+    // bottom-left (0,2) of the 2×3 → top-left of the 3×2
+    expect(rotateGrab({ x: 0, y: 2 }, { w: 3, h: 2 }, true)).toEqual({ x: 0, y: 0 });
+    // turning back undoes it
+    for (const g of [{ x: 0, y: 0 }, { x: 1, y: 2 }, { x: 0, y: 1 }]) {
+      const there = rotateGrab(g, { w: 3, h: 2 }, true);
+      expect(rotateGrab(there, { w: 2, h: 3 }, false)).toEqual(g);
+    }
   });
 
   it('turns sim reasons into words and keeps the sim message', () => {

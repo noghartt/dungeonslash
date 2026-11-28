@@ -15,7 +15,12 @@ export function dropCell(px: number, py: number, cell: number, grab: { x: number
   return slots ? { x: cx, y: cy } : { x: cx - grab.x, y: cy - grab.y };
 }
 
-/** Grab offset after a 90° turn of the carried item: swap the axes, clamp into the new footprint. */
-export function rotateGrab(grab: { x: number; y: number }, footprint: { w: number; h: number }): { x: number; y: number } {
-  return { x: Math.min(grab.y, footprint.w - 1), y: Math.min(grab.x, footprint.h - 1) };
+/**
+ * Grab cell after a 90° turn of the carried item, following its art: turning to `rotated` (the icon turns
+ * clockwise) maps (x, y) → (newW − 1 − y, x); turning back is the inverse, (x, y) → (y, newH − 1 − x).
+ * `footprint` is the NEW footprint; the result is clamped into it.
+ */
+export function rotateGrab(grab: { x: number; y: number }, footprint: { w: number; h: number }, clockwise: boolean): { x: number; y: number } {
+  const p = clockwise ? { x: footprint.w - 1 - grab.y, y: grab.x } : { x: grab.y, y: footprint.h - 1 - grab.x };
+  return { x: Math.max(0, Math.min(footprint.w - 1, p.x)), y: Math.max(0, Math.min(footprint.h - 1, p.y)) };
 }
