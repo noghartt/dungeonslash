@@ -1,16 +1,86 @@
+/**
+ * "YOU DIED" (GDD §9.1, ADR 0007). Slow and heavy: the title bleeds in, then how it happened (cause and killer
+ * from `lastRun`), what stays below (everything carried and worn, the coins), what the secure pouch saved, the
+ * trauma the ordeal left, what is kept (level, tree, stash). Then the Gravedigger drags you home.
+ *
+ * Test ids: `screen-death`, `death-title`, `death-cause` (data-cause), `death-lost` (haul), `death-gold`
+ * (data-gold), `death-pouch` (haul), `death-trauma-<id>`, `death-fee` (data-fee, data-paid, data-debt), `death-return`.
+ */
+import { registerScene } from '../../app/scenes';
 import { game } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
-import { Button } from '../base';
+import { state } from '../../app/store';
+import { getTraumaDef } from '../../data/body';
+import { DEBT_PRICE_PCT } from '../../data/ids';
+import { mindIcon } from '../../render/icons';
+import { DeathScene } from '../../render/scenes/room/death';
+import { Button, Icon } from '../base';
+import { deathLine, dungeonName, plural, traumaName, woundName } from '../run/labels';
+import { stakeOf, summaryRows } from '../run/model';
+import { Haul } from '../run/summary';
+import '../run/run.css';
 
-/** PLACEHOLDER (ui-flow, Phase 3): "YOU DIED" and what was lost (GDD §9.1, ADR 0007). */
+registerScene('death', () => new DeathScene());
+
+function traumaText(id: Parameters<typeof getTraumaDef>[0]): string {
+  try {
+    return getTraumaDef(id).description;
+  } catch {
+    return '';
+  }
+}
+
 export function DeathScreen(_props: ScreenProps) {
+  const s = state.value;
+  const last = s.lastRun;
+  const hero = s.hero;
+  const pouch = hero ? stakeOf(hero) : null;
   return (
-    <div class="ds-screen ds-center">
-      <h1 class="ds-display ds-blood" data-testid="death-title">
+    <div class="ds-screen death-screen">
+      <h1 class="ds-display ds-blood death-title" data-testid="death-title">
         YOU DIED
       </h1>
-      <p class="ds-dim">Everything you carried stays below. The Gravedigger drags you home.</p>
-      <Button testid="death-return" variant="primary" size="large" onClick={() => void game.returnToVillage()}>
+      {last && (
+        <p class="death-cause ds-prose" data-testid="death-cause" data-cause={last.cause ?? ''}>
+          {`${deathLine(last.cause, last.killer)}. ${dungeonName(last.dungeon)}, level ${last.depth}.`}
+        </p>
+      )}
+      {last && (
+        <div class="death-body">
+          <section class="death-col">
+            <h3 class="death-h">Left below</h3>
+            <Haul rows={summaryRows(last.items)} testid="death-lost" tone="lost" empty="You carried nothing worth taking." max={7} />
+            <p class="death-line" data-testid="death-gold" data-gold={last.gold}>
+              {`${last.itemsValue} gold in goods${last.gold ? ` and ${last.gold} coins` : ''}, lost to the dark.`}
+            </p>
+          </section>
+          <section class="death-col">
+            <h3 class="death-h">The pouch kept</h3>
+            <Haul rows={pouch?.pouch ?? []} testid="death-pouch" tone="kept" empty="Nothing. The pouch was empty." max={9} />
+            {pouch && pouch.pouchCoins > 0 && <p class="death-line run-tone--gold">{`${pouch.pouchCoins} coins, safe.`}</p>}
+            <h3 class="death-h">Scars</h3>
+            {last.traumasGained.map((t) => (
+              <div key={t} class="death-trauma" data-testid={`death-trauma-${t}`}>
+                <Icon source={mindIcon(t)} />
+                <span>
+                  <b>{traumaName(t)}</b>
+                  <span class="ds-dim">{` ${traumaText(t)}`}</span>
+                </span>
+              </div>
+            ))}
+            {last.wounds.length > 0 && <p class="death-line run-tone--wound">{`Wounds carried home: ${last.wounds.map(woundName).join(', ')}.`}</p>}
+            {!last.traumasGained.length && !last.wounds.length && <p class="death-line ds-dim">No new scars. This time.</p>}
+          </section>
+        </div>
+      )}
+      {last && (last.deathFee ?? 0) > 0 && (
+        <p class="death-fee" data-testid="death-fee" data-fee={last.deathFee} data-paid={last.feePaid ?? 0} data-debt={last.debt ?? 0}>
+          {`The Gravedigger bills ${last.deathFee} gold for the patching: ${last.feePaid ?? 0} taken from the Vault`}
+          {(last.debtAdded ?? 0) > 0 ? <span class="ds-blood">{`, ${last.debtAdded} owed. Debt ${last.debt ?? last.debtAdded}: village prices +${DEBT_PRICE_PCT}% until it is paid.`}</span> : '.'}
+        </p>
+      )}
+      <p class="death-kept ds-dim">{`You keep your level, your tree and the stash. ${last ? `${plural(last.counters.roomsCleared, 'room')} walked, ${plural(last.counters.kills, 'kill')}.` : ''}`}</p>
+      <Button testid="death-return" variant="primary" size="large" class="death-return" onClick={() => void game.returnToVillage()}>
         Wake in Gravenhold
       </Button>
     </div>

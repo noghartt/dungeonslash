@@ -8,6 +8,7 @@ import type { CSSProperties, ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { clamp } from '../../core/math';
 import { VIEW_H, VIEW_W } from '../../data/ids';
+import type { Rarity } from '../../data/ids';
 
 export interface TooltipState {
   title?: ComponentChildren;
@@ -19,6 +20,12 @@ export interface TooltipState {
   h: number;
   /** Identity of the owner so one tooltip does not hide another's. */
   owner: unknown;
+  /** Item rarity: tints the frame (GDD §7.3). */
+  rarity?: Rarity;
+}
+
+export interface TooltipOptions {
+  rarity?: Rarity;
 }
 
 export const tooltip = signal<TooltipState | null>(null);
@@ -33,8 +40,8 @@ export function viewRect(element: Element): { x: number; y: number; w: number; h
   return { x: (r.left - base.left) / scale, y: (r.top - base.top) / scale, w: r.width / scale, h: r.height / scale };
 }
 
-export function showTooltip(anchor: Element, content: ComponentChildren, title?: ComponentChildren, owner: unknown = anchor): void {
-  tooltip.value = { ...viewRect(anchor), content, title, owner };
+export function showTooltip(anchor: Element, content: ComponentChildren, title?: ComponentChildren, owner: unknown = anchor, options: TooltipOptions = {}): void {
+  tooltip.value = { ...viewRect(anchor), content, title, owner, ...(options.rarity ? { rarity: options.rarity } : {}) };
 }
 
 /** Hide the tooltip (only if it belongs to `owner`, when given). */
@@ -45,6 +52,8 @@ export function hideTooltip(owner?: unknown): void {
 export interface TooltipProps {
   content: ComponentChildren;
   title?: ComponentChildren;
+  /** Item rarity: tints the frame. */
+  rarity?: Rarity;
   /** Disable without unmounting. */
   off?: boolean;
   class?: string;
@@ -53,10 +62,10 @@ export interface TooltipProps {
 }
 
 /** Shows `content` while the pointer is over (or focus is inside) the children. */
-export function Tooltip({ content, title, off = false, class: cls, style, children }: TooltipProps) {
+export function Tooltip({ content, title, rarity, off = false, class: cls, style, children }: TooltipProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const show = (): void => {
-    if (!off && ref.current) showTooltip(ref.current, content, title, ref.current);
+    if (!off && ref.current) showTooltip(ref.current, content, title, ref.current, rarity ? { rarity } : {});
   };
   const hide = (): void => hideTooltip(ref.current);
   useLayoutEffect(() => () => hideTooltip(ref.current), []);
@@ -93,7 +102,7 @@ export function TooltipLayer() {
     <div class="ds-tooltip-layer">
       <div
         ref={box}
-        class="ds-tooltip"
+        class={`ds-tooltip ${state.rarity ? `ds-tooltip--${state.rarity}` : ''}`}
         role="tooltip"
         data-testid="tooltip"
         style={{ left: `${pos?.left ?? 0}px`, top: `${pos?.top ?? 0}px`, visibility: pos ? 'visible' : 'hidden' }}

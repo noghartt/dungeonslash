@@ -59,16 +59,24 @@ function setBlindPenalty(tally: NonNullable<CombatState['tally']>, cs: ComputedS
   else delete tally.heroBlind;
 }
 
+/** A deep copy in which no object appears twice (`structuredClone` would keep shared objects shared). */
+export function unshared<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 function applyComputed(state: CombatState | null, c: Combatant, hero: Hero, cs: ComputedStats): void {
   if (state?.tally) {
     state.tally.heroLayers = layersOf(cs.breakdown);
     setBlindPenalty(state.tally, cs);
   }
-  c.stats = cs.stats;
-  c.conditional = cs.conditional;
-  c.rules = cs.rules;
-  c.triggers = cs.triggers;
-  c.attributes = cs.attributes;
+  // Copies with nothing shared: sim/stats hands out modifiers whose `when` / `source` (and triggers whose effects)
+  // are one object referenced from several entries. A save splits such an object into copies, so the state must
+  // never hold it twice (and never hold anything of the Hero or of the content tables by reference).
+  c.stats = { ...cs.stats };
+  c.conditional = unshared(cs.conditional);
+  c.rules = [...cs.rules];
+  c.triggers = unshared(cs.triggers);
+  c.attributes = { ...cs.attributes };
   const maxHp = cs.stats.maxHp;
   let total = 0;
   for (const p of c.parts) {
@@ -260,7 +268,7 @@ export function buildCombat(hero: Hero, encounter: EncounterInstance, context: C
   const state: CombatState = {
     id: nextId(ctx.ids, 'f'),
     rng: seedRng(context.seed),
-    context: { ...context },
+    context: unshared(context),
     turn: 0,
     combatants: [heroC],
     queue: [],

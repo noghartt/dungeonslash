@@ -185,11 +185,11 @@ export function applyEffect(state: GameState, effect: Effect, env: EffectEnv): v
       return;
     case 'buff': {
       if (!run) return;
-      const buff: TimedBonus = { id: nextId(state.ids, 'b'), name: effect.name, bonus: effect.bonus, positive: effect.positive ?? true };
+      const buff: TimedBonus = { id: nextId(state.ids, 'b'), name: effect.name, bonus: structuredClone(effect.bonus), positive: effect.positive ?? true };
       if (effect.rooms !== undefined) buff.roomsLeft = effect.rooms;
       if (effect.fights !== undefined) buff.fightsLeft = effect.fights;
       run.buffs.push(buff);
-      ev.push({ type: 'buff', buff, gained: true });
+      ev.push({ type: 'buff', buff: structuredClone(buff), gained: true });
       return;
     }
     case 'gold': {
