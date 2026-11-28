@@ -34,6 +34,7 @@ const fakes = vi.hoisted(() => {
     rope_belt: { name: 'Rope Belt', kind: 'belt', slots: ['belt'] },
     satchel: { name: 'Satchel', kind: 'backpack', slots: ['backpack'] },
     reliquary_pouch: { name: 'Reliquary Pouch', kind: 'pouch', slots: ['pouch'] },
+    signet_ring: { name: "Vicar's Covenant", kind: 'jewelry', slots: ['ring1', 'ring2'], keystone: 'glass_cannon' },
     bone_crown: { name: 'Glass Psalter', kind: 'armor', slots: ['head'], keystone: 'glass_cannon' },
     cursed_idol: { name: 'Cursed Idol', kind: 'valuable', carriedBonus: { modifiers: [{ target: 'stressResist', kind: 'flat', value: -10 }] } },
   };
@@ -84,7 +85,7 @@ vi.mock('../items', () => ({
       if (d.keystone) {
         out.push({
           source: { kind: 'item', id: `keystone:${d.keystone}`, label: d.name },
-          bonus: { rules: [d.keystone], modifiers: [{ target: 'damage', kind: 'more', value: 40 }] } as Bonus,
+          bonus: { rules: [d.keystone], modifiers: [{ target: 'damage', kind: 'more', value: 40 }, { target: 'damageTaken', kind: 'flat', value: 40 }] } as Bonus,
         });
       }
     }
@@ -168,7 +169,16 @@ describe('computeStats with equipment', () => {
     expect(computeStats(relic).stats.damage).toBe(40);
     relic.tree.allocated.push('glass_cannon');
     expect(computeStats(relic).stats.damage).toBe(40);
+    expect(computeStats(relic).stats.damageTaken).toBe(40);
     expect(computeStats(relic).breakdown.some((m) => m.source.id === 'keystone:glass_cannon')).toBe(false);
+  });
+
+  it('two relics with the same keystone count once', () => {
+    const h = equipped({ ring1: 'signet_ring', ring2: 'signet_ring', head: 'bone_crown' });
+    const s = computeStats(h);
+    expect(s.stats.damage).toBe(40);
+    expect(s.stats.damageTaken).toBe(40);
+    expect(s.breakdown.filter((m) => m.source.id === 'keystone:glass_cannon' && m.target === 'damage')).toHaveLength(1);
   });
 
   it('applies carried bonuses', () => {
