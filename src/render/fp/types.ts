@@ -83,3 +83,34 @@ export function lightBand(light: number): FpLightBand {
 }
 
 export type Biome = 'ossuary' | 'crimson_cathedral';
+
+/**
+ * A particle in world space (droplet, ember, spark, bone chip, dust). Drawn z-buffered as a square of
+ * `size` pixels at distance 1 (scaled by 1/d, at least 1 px). `streak` draws a 1 px trail back along the velocity.
+ */
+export interface FpPoint {
+  x: number;
+  y: number;
+  z: number;
+  color: number;
+  /** pixel size at distance 1 (default 3); the renderer draws max(1, round(size / d)) px */
+  size?: number;
+  emissive?: boolean;
+  /** world-space velocity × trail time, for a streak of `color` toward (x - sx, y - sy, z - sz) */
+  streak?: readonly [number, number, number];
+}
+
+/** Side of a wall face, by the direction its normal points (a face of cell (cx, cy) seen from the north is 'n'). */
+export type WallSide = 'n' | 's' | 'e' | 'w';
+
+/**
+ * Persistent decals (blood, wax, soot), sampled over the textures by the renderer and written by the fx layer.
+ * floor / ceiling: one buffer covering the whole map at TEX texels per cell (w = map.w·TEX, h = map.h·TEX).
+ * walls: per face, TEX wide × (wallHeight·TEX) tall, texel (0,0) at the face's left top as seen from outside.
+ */
+export interface FpDecals {
+  floor?: import('../pixel/buffer').PixelBuffer;
+  wall?: Map<string, import('../pixel/buffer').PixelBuffer>;
+}
+/** Key of a wall face decal: `${cx},${cy},${side}` (cx, cy = the solid cell). */
+export const wallKey = (cx: number, cy: number, side: WallSide): string => `${cx},${cy},${side}`;
