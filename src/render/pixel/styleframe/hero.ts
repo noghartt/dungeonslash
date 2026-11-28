@@ -54,8 +54,8 @@ const HEAD = parseSprite(
   .......ssssss......
   `,
   {
-    h: S[3]!, l: S[5]!, H: S[2]!, B: S[1]!, b: R[3]!, d: F[0]!, k: S[1]!, f: F[2]!, F: F[3]!,
-    e: PAL.bone[7]!, s: BL[2]!, S: BL[3]!,
+    h: S[4]!, l: S[6]!, H: S[3]!, B: S[1]!, b: R[4]!, d: F[0]!, k: S[2]!, f: F[2]!, F: F[3]!,
+    e: PAL.bone[7]!, s: BL[3]!, S: BL[4]!,
   },
 );
 const HEAD_PIVOT: [number, number] = [9, 16];

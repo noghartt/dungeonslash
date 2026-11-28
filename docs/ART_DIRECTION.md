@@ -104,9 +104,12 @@ Never mix pixel scales (no 2× sprites in a 1× scene, no sub-pixel positions: r
 Only ordered Bayer dithering (`dither.ts`: `bayer4`, `bayer8`, `ditherStep`, `ditherRamp`, `PixelBuffer.stipple`,
 `blitDithered`). It never crawls between frames.
 
-* **Yes**: light-band edges (automatic in `LightMap`), fog/mist/dust/smoke, volumetric shafts, large gradients (far
+* **Yes**: light-band edges (automatic in `LightMap`), thin dust/smoke, volumetric shafts, large gradients (far
   vaults, sky, vignettes), stipple transparency (fades, ghosts, smear tails), soft materials (`soft: true`: cloth,
   stone) at band edges, wear on large stone surfaces.
+* **Fog and mist** are the one exception to "no blending": draw them translucent into the albedo
+  (`PixelBuffer.blend`) before lighting; the light map tints them and the final palette clamp turns them into soft
+  banded wisps. Stippled fog over large areas reads as noise.
 * **No**: faces, hands, metal, small sprites/icons features under ~16 px, outlines, text. No random noise
   dithering, no full-screen checkerboards, no semi-transparent pixels in sprites (alpha is 0 or 255).
 
@@ -120,7 +123,8 @@ Only ordered Bayer dithering (`dither.ts`: `bayer4`, `bayer8`, `ditherStep`, `di
   r≈30 intensity .5; lantern r≈90; moon `[.55, .68, .9]`; ghost, eldritch, blight, blood, muzzle (impact flashes,
   ~160 ms). `flicker` 0.08–0.25 with a `seed` (deterministic in time). The hero's torch radius follows the run's light
   meter (radiant ≥ 76 → ~180 px … dark → ~60 px, pitch-black → ambient only + `AMBIENT.pitch`).
-* **Stepped**: 6–7 bands per light, dithered edge 0.45–0.5 (`steps`, `edge`). Never smooth gradients.
+* **Stepped**: 6–7 bands per light with a narrow dithered edge (`steps` 6–7, `edge` 0.3–0.45): flat bands, crisp
+  dithered transitions. Wider edges turn overlapping lights into checkerboard noise. Never smooth gradients.
 * **Stage fill**: the fight must always read. A broad, dim, warm-neutral light over the stage (see the style frame,
   `STATIC_LIGHTS`) keeps actors ≥ ~45 % lit even far from torches. Darkness affects the *room*, not readability of
   the combatants.
@@ -248,7 +252,10 @@ Gothic tracery, bone and wrought iron, wax seals, candle-lit parchment (`frames.
   (`{ id, group, w, h, scale?, animated?, label?, draw(ctx, tMs) }`, type from `src/render/pixel`). It is picked up
   automatically; never edit `src/dev/gallery.ts`. Use your area name as `group` (`actors`, `env`, `fx`, `icons`, `ui`).
 * `gallery.html#<group>` shows one group, `?t=<ms>` freezes time; `window.__gallery` exposes `ready`, `groups`,
-  `assets`, `palette`, `t`, `errors`.
+  `assets`, `palette`, `t`, `errors`. Make **t = 0 the most representative frame** of an animated entry (art:check
+  and reviewers look at it): offset loops so t = 0 is the strike, the recoil, the gore, not a neutral pose.
+* Debug-only canvases that are intentionally off-palette (raw light maps, true-colour comparisons) end in
+  `_lightmap` or say so in their label.
 * Verify: `nix develop -c pnpm build && nix develop -c pnpm smoke '/gallery.html#<group>'`, then
   `nix develop -c pnpm art:check <group>` (palette %, blank/flat/too dark) and **look** at the PNGs with an image
   reader. Compare side by side with `#styleframe`. Iterate until it matches.

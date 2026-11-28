@@ -735,6 +735,7 @@ function drawFlame(g: PixelBuffer, x: number, y: number, size: number, t: number
 }
 
 const FOG_W = 1024;
+const FOG = PAL.stone[9]!;
 const FOG_TOP = WALL_Y - 34;
 let fogFields: [Float32Array, Float32Array] | undefined;
 
@@ -770,7 +771,8 @@ function drawFog(g: PixelBuffer, t: number): void {
       const n2 = fb[row + ((((x - d2) % FOG_W) + FOG_W) % FOG_W)]!;
       const d = band1 * (n1 - 0.35) * 1.8 + band2 * (n2 - 0.4) * 1.6;
       if (d <= 0) continue;
-      if (d > bayer8(x, y) * 0.95 + 0.05) g.set(x, y, d > 0.5 ? S[9]! : d > 0.25 ? S[8]! : S[7]!);
+      // translucent, then lit and palette-clamped with the frame: soft banded wisps rather than stipple
+      g.blend(x, y, FOG, Math.min(0.55, d * 0.9));
     }
   }
 }
@@ -920,6 +922,7 @@ export interface RoomOptions {
 }
 
 const CYCLE = 2400;
+const CYCLE_OFFSET = 540;
 const HERO_X = 262;
 const SKEL_A_X = 352;
 const SKEL_B_X = 446;
@@ -939,7 +942,8 @@ export function renderOssuary(tMs: number, opts: RoomOptions = {}): PixelBuffer 
   const room = roomStatic();
   const g = room.albedo.clone();
   const t = tMs;
-  const ct = ((t % CYCLE) + CYCLE) % CYCLE;
+  // t = 0 lands just after the blow (the most representative frame for stills and art:check)
+  const ct = (((t + CYCLE_OFFSET) % CYCLE) + CYCLE) % CYCLE;
 
   // persistent decals (+ droplets that landed this cycle)
   const decals = room.floorDecals.clone();
@@ -1041,7 +1045,7 @@ export function renderOssuary(tMs: number, opts: RoomOptions = {}): PixelBuffer 
   }
 
 
-  const lm = (lightMap ??= new LightMap(ROOM_W, ROOM_H, { ambient: [0.11, 0.1, 0.17], steps: 7, edge: 0.5, vignette: 0.55 }).setStatic(STATIC_LIGHTS));
+  const lm = (lightMap ??= new LightMap(ROOM_W, ROOM_H, { ambient: [0.11, 0.1, 0.17], steps: 7, edge: 0.3, vignette: 0.55 }).setStatic(STATIC_LIGHTS));
   lm.render(lights, t);
   if (opts.lightOnly) return lm.debugInto(new PixelBuffer(ROOM_W, ROOM_H));
   lm.apply(g, emissive);

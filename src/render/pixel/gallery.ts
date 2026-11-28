@@ -129,7 +129,7 @@ export const galleryEntries: GalleryEntry[] = [
     },
   },
   actorEntry('hero_idle', 'hunter idle', (t) => renderHero('idle', t), 112, 96),
-  actorEntry('hero_attack', 'hunter cleaver chop (loops 1.6 s)', (t) => renderHero('attack', t), 112, 96),
+  actorEntry('hero_attack', 'hunter cleaver chop (loops 1.6 s)', (t) => renderHero('attack', t + 420), 112, 96),
   actorEntry('skeleton_soldier_idle', 'skeleton_soldier idle', (t) => renderSkeleton('idle', t), 96, 96),
   actorEntry('skeleton_soldier_hit', 'hit: flash + knockback (loops)', (t) => renderSkeleton('hit', t), 96, 96),
   actorEntry('skeleton_soldier_dismembered', 'sword arm severed', (t) => renderSkeleton('dismembered', t), 96, 96),

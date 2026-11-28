@@ -339,7 +339,8 @@ export type SkeletonState = 'idle' | 'hit' | 'dismembered' | 'decapitated';
 
 export function skeletonPose(state: SkeletonState, tMs: number): { pose: Pose; flash: number } {
   if (state === 'hit') {
-    const local = tMs % 1400;
+    // t = 0 shows the recoil right after the flash
+    const local = (tMs + 150) % 1400;
     const pose = sampleClip(SKELETON_HIT, local);
     const flash = local < 70 ? 1 : local < 140 ? 0.5 : 0;
     return { pose, flash };
