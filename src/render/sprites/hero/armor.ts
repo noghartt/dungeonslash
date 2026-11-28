@@ -44,7 +44,12 @@ export interface ChestLook {
   lacing?: boolean;
   /** sigils/emblems on the chest */
   emblem?: 'occult' | 'none';
+  /** what closes the neck between the shoulders and the jaw */
+  collar: Collar;
 }
+
+/** shirt: open collar; cowl: draped robe hood; coif: mail; high: upturned coat collar; gorget: plate lames; band: stiff vestment collar */
+export type Collar = 'shirt' | 'cowl' | 'coif' | 'high' | 'gorget' | 'band';
 
 const M = (ramp: Material['ramp'], base: number, extra: Partial<Material> = {}): Material => ({ ramp, base, shadow: 1, light: 1, ...extra });
 
@@ -52,13 +57,13 @@ const LINEN = M('bone', 3);
 const SHIRT = M('stone', 4);
 
 export const CHEST_LOOKS: Record<string, ChestLook> = {
-  none: { torso: SHIRT, texture: 'linen', sleeve: SHIRT, sleeveTexture: 'linen', skirt: 'none', skirtMat: SHIRT, belt: 'leather' },
-  tattered_robe: { torso: M('stone', 5), texture: 'cloth', sleeve: M('stone', 5), sleeveTexture: 'cloth', skirt: 'robe', skirtMat: M('stone', 5), belt: 'rope' },
-  leather_jerkin: { torso: M('rust', 3), texture: 'leather', sleeve: LINEN, sleeveTexture: 'linen', skirt: 'short', skirtMat: M('rust', 3), belt: 'leather', lacing: true },
-  chainmail: { torso: M('steel', 4), texture: 'mail', sleeve: M('steel', 4), sleeveTexture: 'mail', forearm: M('stone', 3), skirt: 'short', skirtMat: M('steel', 4), belt: 'leather' },
-  hunter_coat: { torso: M('rust', 2), texture: 'leather', sleeve: M('rust', 2), sleeveTexture: 'leather', skirt: 'coat', skirtMat: M('rust', 2), cape: M('stone', 4), bandolier: true, belt: 'leather' },
-  plate_cuirass: { torso: M('steel', 5, { specular: true, light: 2 }), texture: 'plate', sleeve: M('steel', 4), sleeveTexture: 'mail', forearm: M('steel', 5, { specular: true }), skirt: 'short', skirtMat: M('steel', 4), belt: 'leather', plate: true },
-  occult_vestments: { torso: M('violet', 2), texture: 'cloth', sleeve: M('violet', 2), sleeveTexture: 'cloth', skirt: 'robe', skirtMat: M('violet', 2), trim: G[3]!, belt: 'rope', emblem: 'occult' },
+  none: { torso: SHIRT, texture: 'linen', sleeve: SHIRT, sleeveTexture: 'linen', skirt: 'none', skirtMat: SHIRT, belt: 'leather', collar: 'shirt' },
+  tattered_robe: { torso: M('stone', 5), texture: 'cloth', sleeve: M('stone', 5), sleeveTexture: 'cloth', skirt: 'robe', skirtMat: M('stone', 5), belt: 'rope', collar: 'cowl' },
+  leather_jerkin: { torso: M('rust', 3), texture: 'leather', sleeve: LINEN, sleeveTexture: 'linen', skirt: 'short', skirtMat: M('rust', 3), belt: 'leather', lacing: true, collar: 'shirt' },
+  chainmail: { torso: M('steel', 4), texture: 'mail', sleeve: M('steel', 4), sleeveTexture: 'mail', forearm: M('stone', 3), skirt: 'short', skirtMat: M('steel', 4), belt: 'leather', collar: 'coif' },
+  hunter_coat: { torso: M('rust', 2), texture: 'leather', sleeve: M('rust', 2), sleeveTexture: 'leather', skirt: 'coat', skirtMat: M('rust', 2), cape: M('stone', 4), bandolier: true, belt: 'leather', collar: 'high' },
+  plate_cuirass: { torso: M('steel', 5, { specular: true, light: 2 }), texture: 'plate', sleeve: M('steel', 4), sleeveTexture: 'mail', forearm: M('steel', 5, { specular: true }), skirt: 'short', skirtMat: M('steel', 4), belt: 'leather', plate: true, collar: 'gorget' },
+  occult_vestments: { torso: M('violet', 2), texture: 'cloth', sleeve: M('violet', 2), sleeveTexture: 'cloth', skirt: 'robe', skirtMat: M('violet', 2), trim: G[3]!, belt: 'rope', emblem: 'occult', collar: 'band' },
 };
 
 export function chestLook(base?: ItemBaseId): ChestLook {
@@ -154,6 +159,56 @@ export function drawTorso(g: PixelBuffer, ctx: RigContext, c: ChestLook): void {
     g.vline(Math.round(kn[0]), Math.round(kn[1]), Math.round(kn[1]) + 6, B[2]!);
   }
   void ox;
+}
+
+/**
+ * The collar on the neck bone, between the shoulders and the jaw: no bare stalk of neck shows. Drawn under the head
+ * (the jaw overlaps its top row). `b` is the neck bone (joint = top of the torso).
+ */
+export function drawCollar(g: PixelBuffer, b: BoneXf, c: ChestLook): void {
+  const P = (x: number, y: number) => pt(b, x, y);
+  const fill = (poly: [number, number][], m: Material, tex: Texture) =>
+    g.fillPolygon(poly, (x, y) => textured(m, tex, (b.x0 - x) * 0.12 + (y - b.y0) * -0.06 + 0.1, x, y));
+  switch (c.collar) {
+    case 'shirt':
+      // an open shirt collar: two lit flaps, the throat in shadow between them
+      fill([P(-4, 1), P(4, 1), P(3, -3), P(-3, -3)], c.texture === 'leather' ? LINEN : c.torso, 'linen');
+      g.line(...r2(P(1, 0)), ...r2(P(2, -3)), F[1]!);
+      g.plot(...r2(P(1, -1)), F[0]!);
+      g.line(...r2(P(3, 1)), ...r2(P(3, -2)), B[5]!);
+      break;
+    case 'cowl':
+      // the robe's hood fallen to the shoulders: a thick fold ring
+      fill([P(-6, 2), P(6, 2), P(5, -2), P(2, -4), P(-3, -4), P(-6, -1)], c.torso, 'cloth');
+      g.line(...r2(P(-5, 0)), ...r2(P(4, 0)), tone(c.torso, -1));
+      g.line(...r2(P(-4, -3)), ...r2(P(2, -3)), tone(c.torso, 1));
+      break;
+    case 'coif':
+      // mail coif skirt over the shoulders, up to the jaw
+      fill([P(-5, 2), P(5, 2), P(4, -4), P(-4, -4)], c.torso, 'mail');
+      g.line(...r2(P(-5, 2)), ...r2(P(5, 2)), ST[2]!);
+      break;
+    case 'high':
+      // upturned coat collar, lit lapel edge in front
+      fill([P(-5, 1), P(4, 1), P(4, -5), P(1, -3), P(-4, -5)], c.torso, 'leather');
+      g.line(...r2(P(4, 0)), ...r2(P(4, -5)), R[4]!);
+      g.line(...r2(P(-4, -5)), ...r2(P(-1, -3)), R[3]!);
+      break;
+    case 'gorget':
+      // two plate lames around the neck, a lit ridge on each
+      fill([P(-5, 2), P(5, 2), P(4, -3), P(-4, -3)], c.torso, 'plate');
+      g.line(...r2(P(-5, 0)), ...r2(P(5, 0)), ST[2]!);
+      g.line(...r2(P(-4, -2)), ...r2(P(4, -2)), ST[7]!);
+      g.line(...r2(P(-4, 1)), ...r2(P(4, 1)), ST[6]!);
+      g.plot(...r2(P(3, -1)), ST[8]!);
+      break;
+    case 'band':
+      // a stiff vestment collar with gold trim at its lip
+      fill([P(-4, 1), P(4, 1), P(4, -4), P(-4, -4)], c.torso, 'cloth');
+      g.line(...r2(P(-4, -4)), ...r2(P(4, -4)), c.trim ?? G[3]!);
+      g.plot(...r2(P(3, -2)), G[5]!);
+      break;
+  }
 }
 
 /** A shoulder cape (hunter coat), ragged hem, swaying. */

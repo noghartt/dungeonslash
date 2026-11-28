@@ -19,8 +19,9 @@ const G = PAL.gold;
 const V = PAL.violet;
 const T = PAL.teal;
 
-/** Pivot of every head layer: the head joint (top of the neck). */
-export const HEAD_PIVOT: readonly [number, number] = [10, 21];
+/** Pivot of every head layer: the head joint (top of the neck). The jaw sits right on it; the chest's collar
+ * (armor.ts drawCollar) closes the neck below, so no bare stalk shows. */
+export const HEAD_PIVOT: readonly [number, number] = [10, 19];
 /** The near (right) eye and the far (left) eye on the face, in head-layer pixels. */
 export const EYE_NEAR: readonly [number, number] = [14, 11];
 export const EYE_FAR: readonly [number, number] = [17, 11];
@@ -46,8 +47,8 @@ const FACE_ROWS = `
   .......ssssssfffF.......
   ........sssssff.........
   .........ssff...........
-  .........ssff...........
-  .........ssff...........
+  ........................
+  ........................
 `;
 
 const HAIR: Record<OriginId, [number, number, number]> = {
@@ -209,8 +210,10 @@ const GREATHELM: Headwear = {
   .....sssSSSSSSgSSss.....
   .....ssssssssssssss.....
   ......ssssssssssss......
+  .......mMmMmMmMmM.......
+  ........mMmMmMmM........
   `,
-  legend: { s: ST[3]!, S: ST[5]!, W: ST[7]!, x: INK, g: G[4]!, o: ST[1]! },
+  legend: { s: ST[3]!, S: ST[5]!, W: ST[7]!, x: INK, g: G[4]!, o: ST[1]!, m: ST[2]!, M: ST[4]! },
   closed: true,
 };
 
@@ -288,7 +291,9 @@ export function headLayers(origin: OriginId, headItem?: ItemBaseId): HeadLayers 
   if (hit) return hit;
   const item = headItem ? HEAD_ITEMS[headItem] : undefined;
   const wear = item ? [item] : ORIGIN_HEADWEAR[origin];
-  const base = new PixelBuffer(24, 22).blit(face(origin), 0, 0);
+  // a closed helm hides the whole head (no hair or ear peeking out behind it)
+  const base = new PixelBuffer(24, 22);
+  if (!wear.some((h) => h.closed)) base.blit(face(origin), 0, 0);
   let over: PixelBuffer | undefined;
   for (const h of wear) {
     const l = layer(h);

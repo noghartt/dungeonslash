@@ -13,6 +13,7 @@ import type { ActorOptions, ActorSprite, HeroLook, PartVisual } from '../types';
 import {
   chestLook,
   drawCape,
+  drawCollar,
   drawFoot,
   drawHand,
   drawPauldron,
@@ -26,7 +27,7 @@ import {
   legLook,
   soak,
 } from './armor';
-import { heroClips } from './clips';
+import { heroClips, weaponDrop } from './clips';
 import { EYE_EMISSIVE, EYE_FAR, EYE_NEAR, HEAD_PIVOT, headLayers, paintEye } from './heads';
 import { offVisual, weaponVisual } from './weapons';
 
@@ -69,6 +70,24 @@ const freshStump: StumpFn = (g, b, ctx) => {
   const drip = 2 + (Math.floor(stepTime(ctx.t, 8) / 125) % 4);
   for (let i = 2; i < 2 + drip; i++) g.plot(x, y + i, i < 4 ? BL[5]! : BL[3]!);
 };
+
+/**
+ * The weapon bone on its way from the hand (k = 0) to lying on the floor in front of the body (k = 1): blade
+ * forward, a little tilted, its grip 10 px ahead of the feet. The angle tumbles the short way round.
+ */
+function fallen(b: BoneXf, c: RigContext, k: number): BoneXf {
+  const [ox, oy] = c.origin;
+  const restAngle = b.angle - b.delta;
+  const floorAngle = Math.PI / 2 + 0.06;
+  let da = floorAngle - b.angle;
+  da = Math.atan2(Math.sin(da), Math.cos(da));
+  const angle = b.angle + da * k;
+  const x0 = b.x0 + (ox + 10 - b.x0) * k;
+  const y0 = b.y0 + (oy - 2 - b.y0) * k;
+  const x1 = x0 + Math.sin(angle) * b.len;
+  const y1 = y0 + Math.cos(angle) * b.len;
+  return { ...b, x0, y0, x1, y1, angle, delta: angle - restAngle };
+}
 
 // ---- prostheses ------------------------------------------------------------------------------------------------
 
@@ -198,11 +217,14 @@ export function heroDef(look: HeroLook): RigActorDef {
     { id: 'footF', bone: 'footF', z: 13, draw: legPart('F', 'foot') },
     { id: 'torso', bone: 'torso', z: 20, draw: (g, _b, c) => drawTorso(g, c, chest) },
     { id: 'lantern', bone: 'lantern', z: 22, visible: () => !!look.beltLantern, draw: (g, b) => beltLantern(g, b) },
+    { id: 'collar', bone: 'neck', z: 29, draw: (g, b) => drawCollar(g, b, chest) },
     { id: 'head', bone: 'head', z: 30, draw: (g, b) => g.blitRotated(headBuf, HEAD_PIVOT[0], HEAD_PIVOT[1], b.x0, b.y0, -b.delta) },
     { id: 'vial', bone: 'handB', z: 31, visible: (c) => state(c).anim === 'use_item' && state(c).t > 250, draw: vial },
     { id: 'cape', bone: 'torso', z: 32, visible: () => !!chest.cape, draw: (g, _b, c) => drawCape(g, c, chest.cape!) },
     {
       id: 'weapon', bone: 'weaponF', z: 38, draw: (g, b, c) => {
+        const drop = weaponDrop(state(c));
+        if (drop !== undefined) return weapon.draw(g, fallen(b, c, drop), c);
         weapon.draw(g, b, c);
         if (rarityGlow !== undefined) {
           // a glint travelling up the weapon in the rarity colour (magic teal, rare gold, cursed violet, relic copper)

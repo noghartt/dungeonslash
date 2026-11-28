@@ -19,12 +19,14 @@ function cellBg(g: PixelBuffer, x: number, y: number, w: number, h: number): voi
   g.fillRect(x, y + h - 10, w, 10, (px, py) => (((px >> 3) + (py >> 2)) % 2 ? FLOOR : PAL.stone[2]!));
 }
 
-/** Draw one hero look playing `anim` at clip time t into a cell; returns the actor anchor y. */
-function drawHero(g: PixelBuffer, look: HeroLook, anim: ActorAnim, t: number, cx: number, floor: number, variant?: string): void {
+/** Draw one hero look playing `anim` at clip time t into a cell (clipped to the cell). */
+function drawHero(g: PixelBuffer, look: HeroLook, anim: ActorAnim, t: number, cell: { x: number; w: number; h: number }, cx: number, variant?: string): void {
   const a = heroActor(look);
   a.play(anim, { variant });
   if (t > 0) a.update(Math.min(t, a.timing(anim).loop ? t : a.timing(anim).duration - 1));
-  a.draw(g, cx, floor, { flip: false });
+  const c = new PixelBuffer(cell.w, cell.h);
+  a.draw(c, cx, cell.h - 12, { flip: false });
+  g.blit(c, cell.x, 0);
 }
 
 function strip(looks: [string, HeroLook][], cellW: number, t: number, anim: ActorAnim = 'idle'): PixelBuffer {
@@ -32,28 +34,39 @@ function strip(looks: [string, HeroLook][], cellW: number, t: number, anim: Acto
   const g = new PixelBuffer(cellW * looks.length, h);
   looks.forEach(([label, look], i) => {
     cellBg(g, i * cellW, 0, cellW, h);
-    drawHero(g, look, anim, t, i * cellW + Math.round(cellW * 0.42), h - 12);
+    drawHero(g, look, anim, t, { x: i * cellW, w: cellW, h }, Math.round(cellW * 0.42));
     drawText(g, label.toUpperCase().replace(/_/g, ' '), i * cellW + 2, 2, PAL.bone[5]!);
   });
   return g;
 }
 
-/** Frames of one animation side by side (a filmstrip at fixed times). */
+/** Frames of one animation side by side: evenly spread over the clip, one of them exactly on the impact/release. */
 function film(look: HeroLook, anim: ActorAnim, frames: number, cellW: number, variant?: string): PixelBuffer {
-  const h = 118;
+  const h = FILM_H;
   const a = heroActor(look);
   const tm = a.timing(anim);
   const g = new PixelBuffer(cellW * frames, h);
+  const times = Array.from({ length: frames }, (_, i) => (tm.duration * i) / (frames - 1));
+  const mark = tm.impact ?? tm.release;
+  let marked = -1;
+  if (mark !== undefined) {
+    marked = Math.round(mark * (frames - 1));
+    times[marked] = mark * tm.duration;
+  }
   for (let i = 0; i < frames; i++) {
     cellBg(g, i * cellW, 0, cellW, h);
-    const t = (tm.duration * i) / frames;
-    drawHero(g, look, anim, t, i * cellW + Math.round(cellW * 0.4), h - 12, variant);
-    if (tm.impact !== undefined && Math.abs(i / frames - tm.impact) < 0.5 / frames) drawText(g, 'IMPACT', i * cellW + 2, h - 8, PAL.blood[6]!);
-    if (tm.release !== undefined && Math.abs(i / frames - tm.release) < 0.5 / frames) drawText(g, 'RELEASE', i * cellW + 2, h - 8, PAL.gold[6]!);
+    // falls and flights travel left: give them room in the cell
+    const ax = variant === 'dragged' ? cellW - 8 : anim === 'death' || anim === 'dead' || anim === 'flee' ? cellW * 0.6 : cellW * 0.36;
+    drawHero(g, look, anim, times[i]!, { x: i * cellW, w: cellW, h }, Math.round(ax), variant);
+    if (i === marked) drawText(g, tm.impact !== undefined ? 'IMPACT' : 'RELEASE', i * cellW + 2, h - 8, tm.impact !== undefined ? PAL.blood[6]! : PAL.gold[6]!);
+    drawText(g, `${Math.round(times[i]!)}`, i * cellW + cellW - 22, h - 8, PAL.stone[5]!);
   }
   drawText(g, anim.toUpperCase().replace(/_/g, ' ') + (variant ? ` ${variant.toUpperCase()}` : ''), 2, 2, PAL.bone[6]!);
   return g;
 }
+
+const FILM_W = 112;
+const FILM_H = 140;
 
 const animEntry = (id: string, w: number, h: number, label: string, render: (t: number) => PixelBuffer, scale = 2): GalleryEntry => ({
   id,
@@ -157,7 +170,7 @@ export const galleryEntries: GalleryEntry[] = [
   stillEntry('legs_feet_hands', 4 * 120, 118, 'legs, feet and hands bases', () => strip(limbLooks(), 120, 0)),
   stillEntry('eyes', 5 * 90, 118, 'eye states: intact, injured, lost, glass, eldritch', () => strip(eyeLooks(), 90, 0)),
   animEntry('body_states', 7 * 100, 2 * 118, 'severed / mangled limbs, prostheses, Death\'s Door, bloodied, mind aura', (t) => grid(bodyLooks(), 7, 100, t)),
-  ...ANIMS.map(([o, anim, variant]) => stillEntry(`anim_${o}_${anim}${variant ? `_${variant}` : ''}`, 8 * 90, 118, `${o} ${anim} (8 frames over the clip)`, () => film(lookOf(o), anim, 8, 90, variant), 1)),
+  ...ANIMS.map(([o, anim, variant]) => stillEntry(`anim_${o}_${anim}${variant ? `_${variant}` : ''}`, 8 * FILM_W, FILM_H, `${o} ${anim} (8 frames over the clip, ms under each)`, () => film(lookOf(o), anim, 8, FILM_W, variant), 1)),
 ];
 
 function grid(looks: [string, HeroLook][], cols: number, cellW: number, t = 0): PixelBuffer {

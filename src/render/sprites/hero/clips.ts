@@ -58,15 +58,37 @@ export function stanceFor(l: Loadout): Pose {
   return { root: [0, 1], angles: base, stretch: { weaponF: w.len / BASE_WEAPON_LEN } };
 }
 
-/** Pose deltas on top of the stance, keyed at moments of an attack. */
+/**
+ * Pose deltas on top of the stance, keyed at moments of an attack. Key times and marks are snapped to the 12 fps
+ * pose steps, so the frame on screen when `impact`/`release` fires IS the impact/release key pose.
+ */
 function attack(stance: Pose, duration: number, keys: [number, Pose, ((t: number) => number)?][], marks: Clip['marks']): Clip {
+  const step = 1000 / 12;
+  const snap = (u: number) => Math.min(1, (Math.round((u * duration) / step) * step) / duration);
   return {
     duration,
     loop: false,
     fps: 12,
-    marks,
-    keys: [{ at: 0, pose: stance }, ...keys.map(([at, d, e]) => ({ at, pose: addPoses(stance, d), ease: e ?? ease.inOut })), { at: 1, pose: stance, ease: ease.inOut }],
+    marks: marks && Object.fromEntries(Object.entries(marks).map(([k, v]) => [k, snap(v)])),
+    keys: [{ at: 0, pose: stance }, ...keys.map(([at, d, e]) => ({ at: snap(at), pose: addPoses(stance, d), ease: e ?? ease.inOut })), { at: 1, pose: stance, ease: ease.inOut }],
   };
+}
+
+const DRAG_TUGS = 8;
+const DRAG_TUG_MS = 400;
+
+/** Length of the death fall (the stock humanoid fall). */
+const DEATH_MS = 900;
+
+/**
+ * The main weapon leaving the hand as the hero dies: undefined while held, then 0..1 as it tumbles to the floor
+ * (it lands in front of the body and stays there, also while the corpse is dragged away).
+ */
+export function weaponDrop(st: RigActorState): number | undefined {
+  if (st.anim === 'dead') return 1;
+  if (st.anim !== 'death') return undefined;
+  const k = (st.t / DEATH_MS - 0.3) / 0.28;
+  return k < 0 ? undefined : Math.min(1, k * k);
 }
 
 /** Clips for a loadout. `sk` is the hero skeleton (IK for two-handed grips and drinking). */
@@ -151,8 +173,10 @@ export function heroClips(l: Loadout, sk: Skeleton): Partial<Record<ActorAnim, R
     heavy ? 1150 : 1000,
     [
       [0.28, { root: [-2, 0], angles: { torso: -0.22, head: 0.15, thighF: -0.08, shinF: 0.05, thighB: 0.05, shinB: 0.05, armF: 3.71, foreF: -1.6, weaponF: 0.5, armB: -0.35 } }, ease.out],
-      [0.42, { root: [6, 2], angles: { torso: 0.32, head: -0.15, thighF: 0.32, shinF: -0.45, thighB: -0.25, shinB: 0.15, footB: 0.15, armF: 1.25, foreF: -0.6, weaponF: 0.12, armB: -0.55 } }, ease.in],
-      [0.6, { root: [7, 2], angles: { torso: 0.4, head: -0.15, thighF: 0.34, shinF: -0.48, thighB: -0.25, shinB: 0.15, armF: 0.5, foreF: -0.65, weaponF: 0.2, armB: -0.45 } }, ease.out],
+      // impact: the blade has come down in front, at chest height of the foe, the torso bent into it
+      [0.42, { root: [7, 3], angles: { torso: 0.45, head: -0.1, thighF: 0.36, shinF: -0.5, thighB: -0.28, shinB: 0.18, footB: 0.15, armF: 1.0, foreF: -0.55, weaponF: -0.35, armB: -0.55 } }, ease.in],
+      // follow-through toward the floor
+      [0.6, { root: [8, 4], angles: { torso: 0.52, head: -0.1, thighF: 0.38, shinF: -0.52, thighB: -0.28, shinB: 0.18, armF: 0.35, foreF: -0.5, weaponF: -0.4, armB: -0.45 } }, ease.out],
     ],
     { impact: 0.42 },
   );
@@ -217,9 +241,11 @@ export function heroClips(l: Loadout, sk: Skeleton): Partial<Record<ActorAnim, R
     stance,
     1100,
     [
-      [0.35, { root: [0, 1], angles: { torso: -0.15, head: 0.1, armB: 1.3, foreB: 0.6, weaponB: -0.6, armF: -0.3 } }, ease.out],
-      [0.55, { root: [3, 1], angles: { torso: 0.15, head: -0.15, armB: 1.9, foreB: -0.2, weaponB: -0.4, armF: -0.4 } }, ease.in],
-      [0.75, { root: [3, 1], angles: { torso: 0.12, armB: 1.8, foreB: -0.1, weaponB: -0.4 } }],
+      // reading: the catalyst held open at the chest (never over the face), the head bowed over it
+      [0.35, { root: [0, 1], angles: { torso: -0.12, head: 0.3, armB: 0.75, foreB: 0.55, weaponB: -0.5, armF: -0.3 } }, ease.out],
+      // release: thrust out at shoulder height, the free hand flung back
+      [0.55, { root: [4, 1], angles: { torso: 0.18, head: -0.2, armB: 1.55, foreB: -0.25, weaponB: -0.3, armF: -0.6, foreF: 0.4 } }, ease.in],
+      [0.75, { root: [4, 1], angles: { torso: 0.15, head: -0.1, armB: 1.5, foreB: -0.2, weaponB: -0.3, armF: -0.4 } }],
     ],
     { release: 0.55 },
   );
@@ -281,7 +307,7 @@ export function heroClips(l: Loadout, sk: Skeleton): Partial<Record<ActorAnim, R
       }
       return finish(p, st, 'use_item');
     },
-    timing: { duration: drinkBase.duration, loop: false, impact: 0.6 },
+    timing: { duration: drinkBase.duration, loop: false, impact: drinkBase.marks!.impact },
   };
   // fleeing: a stumbling run backward, cleaver trailing, looking over the shoulder
   const flee: RigClip = {
@@ -307,10 +333,15 @@ export function heroClips(l: Loadout, sk: Skeleton): Partial<Record<ActorAnim, R
     pose: (t, st) => {
       const p = DEAD_POSE(stance);
       if (st.playVariant !== 'dragged') return p;
-      const slide = Math.min(1, t / 2400);
-      return addPoses(p, { root: [-slide * 120, 0], angles: { armB: -0.4 - slide * 0.3, armF: -0.2, head: osc(stepTime(t, 8), 700, 0.08) } });
+      // hauled off by the outflung arms in tugs (a fast heave, then a pause), 8 x 28 px: off the stage's left edge
+      const tug = Math.min(DRAG_TUGS, t / DRAG_TUG_MS);
+      const n = Math.floor(tug);
+      const f = Math.min(1, (tug - n) / 0.4);
+      const slide = (n + (n < DRAG_TUGS ? ease.out(f) : 0)) * 28;
+      const heave = n < DRAG_TUGS && f < 1 ? 1 : 0;
+      return addPoses(p, { root: [-slide, -heave], angles: { armB: -0.5 - heave * 0.2, armF: -0.3 - heave * 0.2, head: heave * 0.15, shinF: heave * 0.2 } });
     },
-    timing: { duration: 2400, loop: false },
+    timing: { duration: DRAG_TUGS * DRAG_TUG_MS, loop: false },
   };
 
   const clips: Partial<Record<ActorAnim, RigClip>> = {
@@ -322,7 +353,8 @@ export function heroClips(l: Loadout, sk: Skeleton): Partial<Record<ActorAnim, R
     stagger: wrap(stock.stagger, 'stagger'),
     dodge: wrap(stock.dodge, 'dodge'),
     death: stock.death,
-    dead: { ...dead, timing: { duration: 2400, loop: true } },
+    // one-shot: the plain corpse holds still, the dragged one ends off to the left and stays gone ('done' = gone)
+    dead,
     swing_heavy: clip(chop, { overlay: smear(chop, 0.32, 0.46) }, 'swing_heavy'),
     swing_light: clip(slash, { overlay: smear(slash, 0.36, 0.5) }, 'swing_light'),
     thrust: clip(thrust, {}, 'thrust'),

@@ -49,6 +49,38 @@ describe('hero paper doll', () => {
     expect(createHeroActor(lookOf('templar')).anims).toEqual(expect.arrayContaining(['thrust', 'slam', 'guard']));
   });
 
+  it('lands every impact/release on a pose step, so the frame on screen at the moment is the key pose', () => {
+    for (const o of ORIGINS) {
+      const a = createHeroActor(lookOf(o));
+      for (const anim of a.anims) {
+        const tm = a.timing(anim);
+        for (const m of [tm.impact, tm.release]) {
+          if (m === undefined) continue;
+          const steps = (m * tm.duration) / (1000 / 12);
+          expect(Math.abs(steps - Math.round(steps)), `${o} ${anim}`).toBeLessThan(1e-6);
+        }
+      }
+    }
+  });
+
+  it('drops the weapon in death and hauls the dragged corpse off stage, where it stays', () => {
+    const a = createHeroActor(lookOf('hunter'));
+    a.play('death');
+    a.update(5000);
+    expect(a.anim).toBe('dead');
+    // the cleaver lies on the floor ahead of the feet: steel pixels at floor level right of the anchor
+    const f = a.frame();
+    const row = f.anchor[1] - 2;
+    const steel = Array.from({ length: 30 }, (_, i) => f.buf.get(f.anchor[0] + 12 + i, row)).filter((c) => c >>> 24);
+    expect(steel.length).toBeGreaterThan(10);
+    let done = 0;
+    a.play('dead', { variant: 'dragged', onEvent: (e) => e.type === 'done' && done++ });
+    for (let i = 0; i < 40; i++) a.update(200);
+    expect(done).toBe(1);
+    expect(a.anim).toBe('dead');
+    expect(a.attach('head')![0]).toBeLessThan(-200);
+  });
+
   it('keeps the far hand on a two-handed grip', () => {
     const a = createHeroActor(lookOf('gravedigger'));
     const near = a.attach('weapon')!;
