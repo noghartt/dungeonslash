@@ -8,7 +8,6 @@
  * `shop-item-<itemId>` (the draggable offer), `shop-buy-<itemId>`, `shop-buyback-<itemId>`, `shop-rebuy-<itemId>`,
  * `shop-sell` (the sell counter), `shop-service-<i>`, `shop-closed`.
  */
-import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { INTERIOR_H, INTERIOR_W, renderInterior } from '../../render/env';
@@ -23,7 +22,8 @@ import type { GameState, ItemInstance, ServiceOffer, ShopOffer, ShopState } from
 import { Button, Modal, Panel, Tabs } from '../base';
 import { ask, perform } from './actions';
 import { drag, registerDropZone } from './drag';
-import { activeShop } from './feedback';
+import { activeShop, flash } from './feedback';
+import { appEvents } from '../../app/game';
 import type { DragSource } from './drag';
 import { CELL } from './icon-source';
 import { ItemTile } from './item-tile';
@@ -40,22 +40,33 @@ export function shopPurse(s: GameState, shopId: ShopId): number {
 /** Peddler sales at or above this many gold ask for confirmation (playtest: it pays a fraction of the value). */
 export const CONFIRM_ABOVE = 50;
 
-interface SaleConfirm {
+/** A quote waiting for the player's yes: kept by the mounted counter only (gone with it, or on a load). */
+interface SaleQuote {
   shopId: ShopId;
   itemId: string;
-  count: number | undefined;
+  baseId: string;
+  /** Units the quote is for, and the stack size it was quoted against. */
+  count: number;
+  stack: number;
   gained: number;
   value: number;
 }
-const saleConfirm = signal<SaleConfirm | null>(null);
 
-function SaleConfirmModal() {
-  const c = saleConfirm.value;
-  if (!c) return null;
-  const found = findItem(state.value, c.itemId);
-  const close = (): void => {
-    saleConfirm.value = null;
-  };
+/** Sell `quote` if the sim still gives exactly the quoted result for the same item; else say the offer changed. */
+function confirmSale(q: SaleQuote): void {
+  const s = state.peek();
+  const found = findItem(s, q.itemId);
+  const units = q.count < q.stack ? q.count : undefined;
+  const fresh = found && found.item.baseId === q.baseId && found.item.stack === q.stack ? sell(structuredClone(s), q.shopId, q.itemId, units) : null;
+  if (!fresh || !fresh.ok || fresh.value.gained !== q.gained) {
+    flash('The offer changed: drag it to the counter again');
+    return;
+  }
+  perform('sell', (st) => sell(st, q.shopId, q.itemId, units), 'sell', true);
+}
+
+function SaleConfirmModal({ quote, onClose }: { quote: SaleQuote; onClose: () => void }) {
+  const found = findItem(state.value, quote.itemId);
   if (!found) return null;
   return (
     <Modal
@@ -63,10 +74,10 @@ function SaleConfirmModal() {
       testid="shop-confirm-sale"
       title="Sell it here?"
       width={210}
-      onClose={close}
+      onClose={onClose}
       footer={
         <>
-          <Button testid="shop-confirm-sale-no" size="small" sound="close" onClick={close}>
+          <Button testid="shop-confirm-sale-no" size="small" sound="close" onClick={onClose}>
             Keep it
           </Button>
           <Button
@@ -74,17 +85,18 @@ function SaleConfirmModal() {
             size="small"
             variant="primary"
             onClick={() => {
-              close();
-              perform('sell', (s) => sell(s, c.shopId, c.itemId, c.count), 'sell', true);
+              onClose();
+              confirmSale(quote);
             }}
           >
-            Sell for {c.gained}g
+            Sell for {quote.gained}g
           </Button>
         </>
       }
     >
       <p class="inv-confirm">
-        <span class={`inv-rarity--${found.item.rarity}`}>{itemName(found.item)}</span> is worth {c.value} gold; the peddler offers {c.gained}.
+        <span class={`inv-rarity--${found.item.rarity}`}>{itemName(found.item)}</span>
+        {quote.count > 1 ? ` ×${quote.count}` : ''} {quote.count > 1 ? 'are' : 'is'} worth {quote.value} gold; the peddler offers {quote.gained}.
       </p>
     </Modal>
   );
@@ -94,7 +106,7 @@ function SaleConfirmModal() {
 const partWords = (text: string): string =>
   text.replace(/\b(armL|armR|legL|legR|eyeL|eyeR)\b/g, (m) => ({ armL: 'left arm', armR: 'right arm', legL: 'left leg', legR: 'right leg', eyeL: 'left eye', eyeR: 'right eye' })[m] ?? m);
 
-function sellZone(shopId: ShopId) {
+function sellZone(shopId: ShopId, ask: (q: SaleQuote) => void) {
   return {
     check(source: DragSource, item: ItemInstance, count: number | undefined) {
       if (source.kind !== 'item') return { ok: false, reason: 'invalid', cells: [] };
@@ -113,7 +125,9 @@ function sellZone(shopId: ShopId) {
         const copy = structuredClone(state.peek());
         const res = sell(copy, shopId, source.itemId, count);
         if (res.ok && res.value.gained >= CONFIRM_ABOVE) {
-          saleConfirm.value = { shopId, itemId: source.itemId, count, gained: res.value.gained, value: itemValue(item) };
+          const units = count ?? item.stack;
+          // the value of exactly the units on offer, not of the whole stack they come from
+          ask({ shopId, itemId: source.itemId, baseId: item.baseId, count: units, stack: item.stack, gained: res.value.gained, value: itemValue({ ...item, stack: units }) });
           return;
         }
       }
@@ -283,7 +297,10 @@ export function ShopPanel({ shopId, building, actions, class: cls }: ShopPanelPr
   const [tab, setTab] = useState<ShopTab>(serviceFirst ? 'services' : 'stock');
   const active = tabs.find((x) => x.id === tab && !x.disabled)?.id ?? tabs[0]?.id ?? 'stock';
   const zoneId = `sell:${shopId}`;
-  useEffect(() => registerDropZone(zoneId, sellZone(shopId)), [zoneId]);
+  const [quote, setQuote] = useState<SaleQuote | null>(null);
+  useEffect(() => registerDropZone(zoneId, sellZone(shopId, setQuote)), [zoneId]);
+  // a quote never survives a different game state (load, new game): ask again
+  useEffect(() => appEvents.on('loaded', () => setQuote(null)), []);
   useEffect(() => {
     activeShop.value = shopId;
     return () => {
@@ -352,7 +369,7 @@ export function ShopPanel({ shopId, building, actions, class: cls }: ShopPanelPr
           )}
         </>
       )}
-      <SaleConfirmModal />
+      {quote && quote.shopId === shopId && <SaleConfirmModal quote={quote} onClose={() => setQuote(null)} />}
       {layer}
     </Panel>
   );

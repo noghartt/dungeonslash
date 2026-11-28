@@ -15,6 +15,7 @@ export async function run(t) {
     items: [
       { key: 'coins', baseId: 'gold_coins', grid: 'pouch', x: 0, y: 0, count: 90 },
       { key: 'painting', baseId: 'oil_painting', grid: 'backpack', x: 1, y: 0 },
+      { key: 'rubies', baseId: 'ruby', grid: 'backpack', x: 1, y: 2, count: 5 },
     ],
     edit: ({ state, ctx }) => {
       const run = testkit.enterRoom(state, { type: 'merchant', phase: 'prompt', loot: false });
@@ -69,4 +70,26 @@ export async function run(t) {
   await t.waitForTestId('shop-confirm-sale');
   await t.click('shop-confirm-sale-yes');
   await t.waitFor((s) => !JSON.stringify(s.hero).includes(`"id":"${ids.painting}"`), { label: 'painting sold after confirming' });
+
+  t.step('a pending quote does not survive a load');
+  const loaded = await t.state();
+  await dragItem(t, `inv-item-${ids.rubies}`, 'shop-sell');
+  await t.waitForTestId('shop-confirm-sale');
+  await t.loadState(loaded);
+  await t.navigate('shop', { building: 'peddler' });
+  await t.waitForTestId('shop-panel');
+  await t.sleep(100);
+  t.assert(!(await t.exists('shop-confirm-sale')), 'a stale sale quote came back after a load');
+
+  t.step('selling part of a valuable stack quotes the value of exactly those units');
+  await dragItem(t, `inv-item-${ids.rubies}`, 'shop-sell', { shift: true });
+  await t.waitForTestId('inv-split');
+  await t.type('inv-split-amount', '3');
+  await t.click('inv-split-confirm');
+  await t.waitForTestId('shop-confirm-sale');
+  const quote = await t.text('shop-confirm-sale');
+  t.log(`quote: ${quote}`);
+  t.assert(/×3/.test(quote) && /worth 240 gold/.test(quote), `the quote is for 3 rubies (240), got "${quote}"`);
+  await t.click('shop-confirm-sale-yes');
+  await t.waitFor((s) => JSON.stringify(s.hero).match(new RegExp(`"id":"${ids.rubies}"[^}]*"stack":2`)) !== null, { label: '2 rubies left' });
 }
