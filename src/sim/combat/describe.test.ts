@@ -7,7 +7,8 @@ import { SPELLS } from '../../data/ids';
 import { SKILLS } from '../../data/skills';
 import { getSpell } from '../../data/spells';
 import { checkSpellRequirements, describeSkill, describeSpell } from './index';
-import { makeHero } from './testkit';
+import { addWound } from '../body';
+import { genContext, makeHero } from './testkit';
 
 const texts = (d: { lines: { kind: string; text: string }[] }, kind: string): string[] => d.lines.filter((l) => l.kind === kind).map((l) => l.text);
 
@@ -100,5 +101,81 @@ describe('describeSkill', () => {
     expect(texts(shot, 'effect').some((t) => t.startsWith('Throws the target back 1 rank'))).toBe(true);
     expect(texts(describeSkill('riposte_stance'), 'target')).toEqual(['Yourself']);
     expect(texts(describeSkill('shoot'), 'effect')).toContain('Staggers: the target loses 25% of a turn (50%)');
+  });
+});
+describe('tooltips tell the truth about real loadouts (rev-sim #809)', () => {
+  it('a heavy bleed that runs until treated says so; a fight-long status says "until the fight ends"', () => {
+    const heavy = SKILLS.find((sk) => sk.source !== 'enemy' && sk.effects.some((e) => e.kind === 'status' && e.status === 'bleed' && e.severity === 'heavy' && e.duration === -1));
+    expect(heavy, 'a hero skill with a lasting heavy bleed').toBeDefined();
+    const line = texts(describeSkill(heavy!.id), 'effect').find((t) => t.startsWith('Heavy Bleeding'))!;
+    expect(line).toContain('until it is treated (it outlasts the fight)');
+    expect(line).not.toContain('until the fight ends');
+    // No description promises a persistent ailment will end with the fight.
+    for (const skill of SKILLS) {
+      for (const e of skill.effects) {
+        if (e.kind !== 'status' || e.duration !== -1) continue;
+        const all = texts(describeSkill(skill.id), 'effect').join(' | ');
+        if (e.status === 'bleed' || e.status === 'blight') expect(all, skill.id).toContain('until it is treated');
+        else expect(all, skill.id).toContain('until the fight ends');
+      }
+    }
+  });
+
+  it('blood_magic: a rune skill costs torso HP, not essence, and says whether the torso can pay', () => {
+    const hero = makeHero('hunter');
+    hero.inventory.equipment.mainHand!.sockets = ['rune_flame'];
+    const plain = describeSkill('ember_strike', hero);
+    expect(plain.lines.filter((l) => l.kind === 'cost').map((l) => [l.text, l.met])).toEqual([['12 essence', true], ['Cooldown 3 turns', undefined]]);
+    hero.tree.allocated.push('blood_magic');
+    const bloody = describeSkill('ember_strike', hero);
+    expect(bloody.lines.filter((l) => l.kind === 'cost').map((l) => [l.text, l.met])).toEqual([['12 HP from the torso (blood price)', true], ['Cooldown 3 turns', undefined]]);
+    hero.body.parts.torso.hp = 5;
+    expect(describeSkill('ember_strike', hero).lines.find((l) => l.text.includes('HP from the torso'))?.met).toBe(false);
+    // Spells follow the same rule.
+    const occ = makeHero('occultist');
+    occ.tree.allocated.push('blood_magic');
+    expect(texts(describeSpell('ember_volley', 'tome', occ), 'cost')).toEqual(['A tome: unlimited casts', '15 HP from the torso (blood price)', 'Cooldown 2 turns']);
+  });
+
+  it('ammunition: met with bullets on the belt, unmet with an empty belt', () => {
+    const hunter = makeHero('hunter');
+    expect(describeSkill('shoot', hunter).lines.find((l) => l.text.includes('Quicksilver Bullets'))?.met).toBe(true);
+    const empty = makeHero('hunter', { unbelt: ['quicksilver_bullets'] });
+    expect(describeSkill('shoot', empty).lines.find((l) => l.text.includes('Quicksilver Bullets'))?.met).toBe(false);
+    expect(describeSkill('shoot').lines.find((l) => l.text.includes('Quicksilver Bullets'))?.met).toBeUndefined();
+  });
+
+  it('a sealed slot is an unmet requirement, exactly when checkSpellRequirements says so', () => {
+    // tools' fuzz seed 1: a hunter with one slot, concussed: INT 8, no slot, the scroll stays in index 0.
+    const hunter = makeHero('hunter', { scrolls: ['scroll_ember_volley'] });
+    expect(describeSpell('ember_volley', 'scroll', hunter).lines.every((l) => l.met !== false)).toBe(true);
+    addWound(hunter.body, 'concussion', genContext(4));
+    expect(checkSpellRequirements(hunter, 'ember_volley', 'scroll').ok).toBe(false);
+    const sealed = describeSpell('ember_volley', 'scroll', hunter);
+    expect(sealed.lines.filter((l) => l.met === false).map((l) => l.text)).toEqual(['An open scroll slot (this one is sealed: the mind no longer holds it)']);
+    // Per slot: an occultist with the same spell in an open and in a sealed slot.
+    const occ = makeHero('occultist', { scrolls: ['scroll_ember_volley', 'scroll_rite_of_mending', 'scroll_ember_volley'] });
+    expect(describeSpell('ember_volley', 'scroll', occ).lines.some((l) => l.met === false)).toBe(false);
+    expect(describeSpell('ember_volley', 'scroll', occ, 0).lines.some((l) => l.met === false)).toBe(false);
+    expect(describeSpell('ember_volley', 'scroll', occ, 2).lines.some((l) => l.met === false)).toBe(true);
+    for (const slot of [0, 1, 2]) {
+      const item = occ.inventory.scrolls[slot]!;
+      const id = item.baseId.replace('scroll_', '') as (typeof SPELLS)[number];
+      expect(describeSpell(id, 'scroll', occ, slot).lines.some((l) => l.met === false), `slot ${slot}`).toBe(!checkSpellRequirements(occ, id, 'scroll', undefined, slot).ok);
+    }
+  });
+
+  it('a heal on oneself is shown as the hero receives it (healingReceived)', () => {
+    const occ = makeHero('occultist');
+    const base = describeSpell('rite_of_mending', 'scroll', occ);
+    const [lo, hi] = (/^Heals (\d+)–(\d+) HP/.exec(texts(base, 'effect')[0]!) ?? []).slice(1).map(Number);
+    // An infection cuts healing received by 20%.
+    addWound(occ.body, 'infection', genContext(5));
+    const cut = describeSpell('rite_of_mending', 'scroll', occ);
+    const [lo2, hi2] = (/^Heals (\d+)–(\d+) HP/.exec(texts(cut, 'effect')[0]!) ?? []).slice(1).map(Number);
+    expect(lo2).toBe(Math.round(lo! * 0.8));
+    expect(hi2).toBe(Math.round(hi! * 0.8));
+    // Without a hero it stays the formula.
+    expect(texts(describeSpell('rite_of_mending', 'scroll'), 'effect')[0]).toMatch(/^Heals .*Intellect|^Heals \d/);
   });
 });
