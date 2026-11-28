@@ -14,7 +14,7 @@ import { outline, quantize, rim, shade, swapRamp } from './post';
 import { fbm2, valueNoise2 } from './prng';
 import { renderRig, sampleClip, solve, stepTime } from './rig';
 import { parseSprite } from './sprite';
-import { HERO_ATTACK, HERO_RIG, HERO_SKELETON, heroIdlePose } from './styleframe/hero';
+import { HERO_ATTACK, HERO_RIG, HERO_SIZE, HERO_SKELETON, heroIdlePose } from './styleframe/hero';
 import { drawBurst, drawSmear, drawWallDrips, poolDecal, splatDecal } from './styleframe/gore';
 
 const BG = PAL.stone[1]!;
@@ -172,21 +172,22 @@ function fontSheet(): PixelBuffer {
 }
 
 function rigDebug(t: number): PixelBuffer {
-  const g = new PixelBuffer(240, 100).clear(BG);
+  const g = new PixelBuffer(320, 134).clear(BG);
   drawText(g, 'RIG: BONES / POSE / SEVER', 4, 3, PAL.bone[6]!);
   // skeleton debug view following the attack clip
   const pose = sampleClip(HERO_ATTACK, stepTime(t, 12) % 1600);
-  const xf = solve(HERO_SKELETON, pose, 40, 94);
+  const xf = solve(HERO_SKELETON, pose, 46, 126);
   for (const b of Object.values(xf)) {
     g.line(Math.round(b.x0), Math.round(b.y0), Math.round(b.x1), Math.round(b.y1), b.name.endsWith('B') ? PAL.teal[3]! : PAL.teal[6]!);
     g.set(Math.round(b.x0), Math.round(b.y0), PAL.gold[6]!);
   }
+  const [ox, oy] = HERO_SIZE.origin;
   // the hunter with the same pose
-  g.blit(renderRig(HERO_RIG, pose, { w: 112, h: 96, origin: [48, 92], t }), 44, 2);
-  // severed: arm and leg missing -> stumps
-  const sev = renderRig(HERO_RIG, heroIdlePose(t), { w: 112, h: 96, origin: [48, 92], t, severed: new Set(['foreF', 'shinB']) });
-  g.blit(sev, 128, 2);
-  drawText(g, 'SEVERED: FOREF SHINB', 150, 92, LABEL);
+  g.blit(renderRig(HERO_RIG, pose, { w: HERO_SIZE.w, h: HERO_SIZE.h, origin: [ox, oy], t }), 98 - ox, 126 - oy);
+  // severed: forearm and shin missing -> stumps
+  const sev = renderRig(HERO_RIG, heroIdlePose(t), { w: HERO_SIZE.w, h: HERO_SIZE.h, origin: [ox, oy], t, severed: new Set(['foreF', 'shinB']) });
+  g.blit(sev, 236 - ox, 126 - oy);
+  drawText(g, 'SEVERED: FOREF SHINB', 226, 10, LABEL);
   return g;
 }
 
@@ -274,7 +275,7 @@ export const toolkitEntries: GalleryEntry[] = [
   staticEntry('dither', 240, 100, 'bands vs Bayer ramps, stipple transparency', ditherSheet),
   staticEntry('frames', 260, 128, 'nine-slice iron/bone/parchment, wax seal, dividers', framesSheet),
   staticEntry('font', 200, 64, '3x5 pixel font, textBuffer', fontSheet),
-  animEntry('rig', 240, 100, 'skeleton debug, posed rig, severed limbs', rigDebug),
+  animEntry('rig', 320, 134, 'skeleton debug, posed rig, severed limbs', rigDebug),
   animEntry('light_map', 240, 110, 'LightMap: stepped + dithered, multiply, clamp', lightDemo),
   staticEntry('quantize', 240, 50, 'palette clamp (LUT)', quantizeDemo),
   animEntry('gore', 240, 110, 'splat/pool/smear/drips + burst', goreSheet),

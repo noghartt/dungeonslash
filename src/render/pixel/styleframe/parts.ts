@@ -21,7 +21,7 @@ export function along(b: BoneXf, dist: number, side = 0): [number, number] {
   return [b.x0 + ux * dist + px * side, b.y0 + uy * dist + py * side];
 }
 
-/** A limb segment along a bone: tapered capsule shaded with a material (shift < 0 = far side, darker). */
+/** A limb segment along a bone: tapered capsule shaded with a material (shift < 0 = far side, darker), optionally offset `side` px across the bone (twin bones). */
 export function limb(
   g: PixelBuffer,
   b: BoneXf,
@@ -32,9 +32,10 @@ export function limb(
   shift = 0,
   from = 0,
   to = b.len,
+  side = 0,
 ): void {
-  const [x0, y0] = along(b, from);
-  const [x1, y1] = along(b, to);
+  const [x0, y0] = along(b, from, side);
+  const [x1, y1] = along(b, to, side);
   const mm = shift ? { ...m, base: m.base + shift } : m;
   g.capsule(x0, y0, x1, y1, r0, r1, (s, _t, x, y) => tone(mm, s, x, y), light);
 }

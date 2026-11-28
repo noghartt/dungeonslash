@@ -63,25 +63,44 @@ Colour roles used everywhere (keep consistent across UI, icons and world):
 ## 4. Scale and proportions (internal 640×360)
 
 Everything is designed at 1× in game pixels; the screen is integer-scaled (2× = 1280×720, 3× = 1920×1080).
-Never mix pixel scales (no 2× sprites in a 1× scene, no sub-pixel positions: round actor roots).
+Never mix pixel scales (no 2× sprites in a 1× scene, no sub-pixel positions: round actor roots). The fight is the
+show: actors are big enough that equipment pieces, a missing arm, a lost eye or a severed head read at 1×
+(Darkest-Dungeon staging, ≈ 25 % of the screen height).
 
 | Thing | Size (px) | Notes |
 |---|---|---|
-| Hero / humanoids | **72 tall** (crown 68 + hat/helm 4) | head 11, shoulders y−52, hips y−34, legs 16+16, arms 12+11+4 (`styleframe/humanoid.ts`) |
-| Small enemies | 16–28 tall | rats, swarms (draw swarms as 3–7 bodies) |
-| Medium enemies | 40–60 | ghouls (hunched), hounds (long, low) |
-| Humanoid enemies | 64–78 | skeletons, cultists, acolytes, thralls |
-| Elites | 84–104 | grave_knight, executioner: wider shoulders, bigger weapons |
-| Bosses | 130–220 tall, ≤ 260 wide | must still fit the stage with the hero; parts sized for dismemberment |
-| Actor canvas | humanoid 112×96, origin (48, 92) | origin = between the feet; leave room for weapons and smears |
-| Stage | feet at `STAGE_Y = 326`; floor 258–360 | hero home x≈190–260, enemy rank slots ~85 px apart |
+| Hero / humanoids | **90 tall** (crown 84 + hat/helm ~6) | head **14** (eyes/helmets must read), shoulders y−63, hips y−42, legs 20+20, arms 15+14+5 (`styleframe/humanoid.ts`) |
+| Small enemies | 24–40 | rats, swarms (draw swarms as 3–7 bodies) |
+| Common enemies | 70–100 | skeletons (~88 with helm, hunched ~80), ghouls (hunched), hounds (long, low), cultists |
+| Elites | ~110 | grave_knight, executioner: wider shoulders, bigger weapons |
+| Bosses | 140–200 tall, ≤ 260 wide | may leave the top of the frame; parts sized for dismemberment |
+| Actor canvas | hero 144×128 origin (62, 122); skeleton 128×120 origin (64, 114) | origin = between the feet; room for weapons, wind-ups and smears |
 | Item grid cell | **24×24** | icon canvas = 24·w × 24·h (1×1 24², 1×2 24×48, 2×2 48², 3×2 72×48); 1 px clear margin inside the cell, outline included |
 | Status / wound icons | 12×12 | 1 px ink outline, readable at 1× |
 | Skill / spell icons | 24×24 | |
 | Portrait | 48×48 | bust from the hero rig, framed |
 | Body diagram | 48×96 | parts coloured by condition |
 | UI frames | corner 9, border 5 (iron) / 7 (bone), padding ≥ 3 | `frames.ts`; buttons ≥ 16 tall |
-| Fonts | canvas: 3×5 (`font.ts`); DOM: Silkscreen / Tiny5 body, Jacquard 12/24 + Jacquarda Bastarda 9 titles | text never smaller than the 3×5 font |
+| Fonts | canvas: 3×5 (`font.ts`, ×2 for damage numbers); DOM: Silkscreen / Tiny5 body, Jacquard 12/24 + Jacquarda Bastarda 9 titles | text never smaller than the 3×5 font |
+
+### 4.1 Two framings of every room
+
+The same diorama is generated in two framings by one generator (`OssuaryLayout` in `styleframe/ossuary.ts`):
+
+* **Room / exploration view** (`ROOM_LAYOUT`, `styleframe/ossuary_room`): the whole hall; horizon 170, wall foot
+  y 258, feet line y 330; architecture at detail scale 1 (7 px skulls).
+* **Battle view** (`BATTLE_LAYOUT`, `styleframe/ossuary_battle`, guides in `styleframe/ossuary_battle_guides`): the
+  camera pushed in. Wall details ×1.5 (10 px skulls, 33×13 masonry, 64 px pillars), horizon 116, wall foot y 196,
+  the floor band is the lower third of the stage, foreground silhouettes frame left/right.
+
+**Battle HUD-safe areas** (`BATTLE_HUD`): top strip **y 0–28** (turn order), bottom **y 276–360** (hero panel, belt,
+combat log). The stage is **y 28–276**; art continues under the HUD (it is covered, not cropped) but nothing that
+matters lives there.
+
+**Battle slots** (`BATTLE_SLOTS`), all on one **floor line y 264**: hero home x 150 (the attacker steps in to ~236
+for melee), enemy ranks 1–4 at x **334, 424, 512, 596** (~88 px apart; a size-2 enemy takes two slots). Heads sit
+around y 174; **damage numbers and callouts live in y ~60–160** above them (3×5 font ×2 with an ink outline, rising
+~20 px and dithering out over ~1.4 s). Bosses may rise into the top strip.
 
 ## 5. Light direction, shading, outlines
 
@@ -125,8 +144,8 @@ Only ordered Bayer dithering (`dither.ts`: `bayer4`, `bayer8`, `ditherStep`, `di
   meter (radiant ≥ 76 → ~180 px … dark → ~60 px, pitch-black → ambient only + `AMBIENT.pitch`).
 * **Stepped**: 6–7 bands per light with a narrow dithered edge (`steps` 6–7, `edge` 0.3–0.45): flat bands, crisp
   dithered transitions. Wider edges turn overlapping lights into checkerboard noise. Never smooth gradients.
-* **Stage fill**: the fight must always read. A broad, dim, warm-neutral light over the stage (see the style frame,
-  `STATIC_LIGHTS`) keeps actors ≥ ~45 % lit even far from torches. Darkness affects the *room*, not readability of
+* **Stage fill**: the fight must always read. A broad, dim, warm-neutral light over the stage (the third static light
+  in `lightMapFor()` of the style frame) keeps actors ≥ ~45 % lit even far from torches. Darkness affects the *room*, not readability of
   the combatants.
 * **Emissive**: flames, candle and lantern glass, undead eyes, magic glyphs, the rose window: mark them unlit with
   `blitEmissive(dst, mask, src, x, y, colours)` or draw them after `apply()`. Each actor module exports its emissive
@@ -153,7 +172,8 @@ Gore is the payoff of the fight: readable, wet, persistent, never cartoonish. Al
 * **Dismemberment** (`renderRig({severed})`): the limb and everything below it disappear; a **stump** is drawn at the
   joint (torn flesh ring, bone end, drip; undead: splintered bone + clotted ichor). The severed part becomes a **gib**
   rendered from the same rig subtree (`renderRig({only})`, e.g. `renderSkeletonGib`), flying on a ballistic arc,
-  rotating in 45° steps, bouncing once, coming to rest and staying.
+  rotating in 45° steps, bouncing once, rolling to rest and staying (`gibFlight()` in `styleframe/gore.ts`, a pure
+  function of time).
 * **Decapitation**: neck stump pulse (2–4 px of ichor at 10 fps), skull/head gib arcs up and rolls, big burst.
 * **Settings**: `reduced` = ½ droplets, no mist, gibs fade after landing, no pools grow; `off` = no blood (dust puffs
   `stone[7–9]`, bone chips only), severing still removes the limb (it is game information) with a dark stump.
@@ -178,9 +198,11 @@ Gore is the payoff of the fight: readable, wet, persistent, never cartoonish. Al
 Layers back → front (all at 1×, parallax by integer offsets): far vault (darkest, bluest, haziest) → mid arcade →
 main wall → perspective floor → props → actors and gore → lit fog → foreground silhouettes (ink + rim, parallax > 1).
 
-* **Floor perspective**: horizon `HORIZON = 170`, wall/floor line `WALL_Y = 258`, vanishing point x = 320; a floor
-  row at depth z (1 at the wall, smaller nearer) is at `y = HORIZON + (WALL_Y − HORIZON) / z`, world X at
-  `x = 320 + X / z`. Flagstones in running bond, mortar `stone[2]`, lit near lip, cracks, wear noise.
+* **Floor perspective**: per layout `horizon`, `wallY` (wall/floor line) and vanishing point x = 320; a floor row at
+  depth z (1 at the wall, smaller nearer) is at `y = horizon + (wallY − horizon) / z`, world X at `x = 320 + X / z`.
+  Flagstones in running bond, mortar `stone[2]`, lit near lip, cracks, wear noise.
+* **Detail scale `k`**: the battle framing redraws the same room with every architectural measure ×1.5 (bigger
+  skulls, knobs, blocks, candles, flames, light radii). Never upscale a rendered layer — regenerate it.
 * **Atmospheric perspective**: each layer further back is darker, bluer, lower contrast, with fog bands.
 * **Ossuary vocabulary**: walls of femur heads (round knobs in staggered courses) banded with skull courses, skull
   crosses and pyramids in niches; clustered gothic pillars with skull capitals; pointed arches with voussoirs; candle
@@ -189,7 +211,9 @@ main wall → perspective floor → props → actors and gore → lit fog → fo
 * **Crimson Cathedral vocabulary** (next biome, same rules): red marble and blood-stained stone (`blood` + `stone`),
   tall lancet windows of `blood`/`violet` glass, tarnished gilt (`gold[2–4]`), blood fonts and channels, flagellant
   hooks, censers, crimson drapery; shadows lean `violet`.
-* Every room keeps a clear stage strip (y 280–345) free of tall props in front of actors.
+* Every room keeps its stage strip (room view: around y 300–340; battle view: y 196–276) free of tall props in
+  front of actors. Fog at the wall foot is drawn behind actors, fog over the floor in front of them; volumetric
+  shafts pass behind actors (`occlude` mask) so the fight stays crisp.
 
 ## 11. UI ornament language
 
@@ -244,7 +268,7 @@ Gothic tracery, bone and wrought iron, wax seals, candle-lit parchment (`frames.
 | `nine-slice.ts`, `frames.ts` | `NineSlice`, `drawNineSlice`, `nineSliceBuffer`, `buildNineSlice`; `ironFrame`, `boneFrame`, `parchmentPanel`, `waxSeal`, `divider` |
 | `font.ts` | 3×5 font: `drawText`, `textWidth`, `textBuffer` |
 | `canvas.ts`, `cache.ts` | `bufferToCanvas`, `putBuffer`, `drawBuffer`, `canvasFor`, `cachedCanvas`; `ArtCache`, `cachedBuffer` |
-| `styleframe/` | reference implementations: `humanoid.ts` (standard skeleton), `parts.ts` (`pt`, `along`, `limb`, `drawBlade`), `hero.ts`, `skeleton-soldier.ts`, `gore.ts`, `ossuary.ts` |
+| `styleframe/` | reference implementations: `humanoid.ts` (standard 90 px skeleton), `parts.ts` (`pt`, `along`, `limb` incl. twin bones, `drawBlade`), `hero.ts`, `skeleton-soldier.ts`, `gore.ts` (decals, bursts, `gibFlight`), `ossuary.ts` (`OssuaryLayout`, `ROOM_LAYOUT`, `BATTLE_LAYOUT`, `BATTLE_HUD`, `BATTLE_SLOTS`, `renderOssuary`, `renderOssuaryBattle`) |
 
 ## 14. Gallery and verification
 

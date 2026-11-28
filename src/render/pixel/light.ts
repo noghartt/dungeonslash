@@ -181,19 +181,21 @@ export class LightMap {
     const bh = Math.max(0, y1 - y0 + 1);
     const bands = new Uint8Array(bw * bh);
     const inv = 1 / radius;
-    for (let yy = y0; yy <= y1; yy++) {
-      const cy = cell > 1 ? Math.floor(yy / cell) * cell + cell / 2 : yy + 0.5;
-      const dy = (cy - y) / squash;
+    // evaluate once per light cell (cell x cell pixels), then fill the cell's pixels
+    for (let sy = Math.floor(y0 / cell); sy <= Math.floor(y1 / cell); sy++) {
+      const dy = (sy * cell + cell / 2 - y) / squash;
       const dy2 = dy * dy;
-      for (let xx = x0; xx <= x1; xx++) {
-        const cx = cell > 1 ? Math.floor(xx / cell) * cell + cell / 2 : xx + 0.5;
-        const dx = cx - x;
+      for (let sx = Math.floor(x0 / cell); sx <= Math.floor(x1 / cell); sx++) {
+        const dx = sx * cell + cell / 2 - x;
         const d2 = (dx * dx + dy2) * inv * inv;
         if (d2 >= 1) continue;
-        const f = Math.pow(1 - Math.sqrt(d2), p);
-        const sx = cell > 1 ? Math.floor(xx / cell) : xx;
-        const sy = cell > 1 ? Math.floor(yy / cell) : yy;
-        bands[(yy - y0) * bw + (xx - x0)] = Math.round(this.stepped(f, sx, sy) * steps);
+        const band = Math.round(this.stepped(Math.pow(1 - Math.sqrt(d2), p), sx, sy) * steps);
+        if (band === 0) continue;
+        for (let yy = Math.max(y0, sy * cell); yy <= Math.min(y1, sy * cell + cell - 1); yy++) {
+          for (let xx = Math.max(x0, sx * cell); xx <= Math.min(x1, sx * cell + cell - 1); xx++) {
+            bands[(yy - y0) * bw + (xx - x0)] = band;
+          }
+        }
       }
     }
     const made = { x0, y0, bw, bands };

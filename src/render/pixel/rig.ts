@@ -101,7 +101,15 @@ export function solve(sk: Skeleton, pose: Pose, ox: number, oy: number): Record<
     const own = (ang[b.name] ?? 0) * sign;
     if (b.parent) {
       const p = out[b.parent]!;
-      const [dx, dy] = rotate(b.offset, p.delta);
+      // a stretched parent carries its children along its own rest axis (wrist stays on a shortened arm)
+      let off = b.offset;
+      const ps = str[b.parent];
+      if (ps !== undefined && ps !== 1) {
+        const [ux, uy] = dir(sk.byName.get(b.parent)!.angle);
+        const a = off[0] * ux + off[1] * uy;
+        off = [off[0] + ux * a * (ps - 1), off[1] + uy * a * (ps - 1)];
+      }
+      const [dx, dy] = rotate(off, p.delta);
       x0 = p.x0 + dx;
       y0 = p.y0 + dy;
       delta = p.delta + own;
@@ -266,16 +274,19 @@ export function drawRig(target: PixelBuffer, rig: RigDef, pose: Pose, o: RenderR
   return target;
 }
 
-/** Generic stump: torn flesh ring, splintered bone, a drip of blood. */
-export const defaultStump: StumpFn = (g, b) => {
+/** Generic (living) stump: wet torn flesh ring, a white bone end, fresh blood running off it. */
+export const defaultStump: StumpFn = (g, b, ctx) => {
   const x = Math.round(b.x0);
   const y = Math.round(b.y0);
-  g.fillRect(x - 1, y - 1, 3, 3, PAL.blood[3]!);
-  g.plot(x - 1, y - 1, PAL.blood[5]!);
-  g.plot(x, y, PAL.bone[6]!);
-  g.plot(x + 1, y, PAL.bone[4]!);
-  g.plot(x, y + 2, PAL.blood[4]!);
-  g.plot(x, y + 3, PAL.blood[2]!);
+  g.fillEllipse(x - 2, y - 2, 5, 4, PAL.blood[4]!);
+  g.hline(x - 2, x + 2, y + 1, PAL.blood[2]!);
+  g.plot(x - 1, y - 2, PAL.blood[6]!);
+  g.plot(x, y - 1, PAL.bone[7]!);
+  g.plot(x + 1, y - 1, PAL.bone[5]!);
+  // the drip lengthens and drops at 8 fps
+  const drip = 2 + (Math.floor(stepTime(ctx.t, 8) / 125) % 4);
+  for (let i = 2; i < 2 + drip; i++) g.plot(x, y + i, i < 3 ? PAL.blood[5]! : PAL.blood[3]!);
+  g.plot(x + 1, y + 2, PAL.blood[3]!);
 };
 
 // ---- animation ------------------------------------------------------------------------------------------------
@@ -344,11 +355,14 @@ export function addPoses(...poses: Pose[]): Pose {
 
 /** Clip-local progress (0..1) at time tMs, frame-stepped. */
 export function clipProgress(clip: Clip, tMs: number): number {
+  const d = clip.duration;
   const fps = clip.fps ?? 12;
+  // wrap (loops) or clamp (one-shots) the clip-local time first, then step it to frames
+  if (!clip.loop && tMs >= d) return 1;
+  const local = clip.loop ? ((tMs % d) + d) % d : Math.max(0, tMs);
   const frameMs = 1000 / fps;
-  const stepped = fps > 0 ? Math.floor(tMs / frameMs) * frameMs : tMs;
-  if (clip.loop) return (((stepped % clip.duration) + clip.duration) % clip.duration) / clip.duration;
-  return Math.max(0, Math.min(1, stepped / clip.duration));
+  const stepped = fps > 0 ? Math.floor(local / frameMs) * frameMs : local;
+  return Math.min(1, stepped / d);
 }
 
 /** Pose of a clip at time tMs (looping clips wrap; one-shots clamp). */

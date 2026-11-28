@@ -248,3 +248,43 @@ export function drawBurst(g: PixelBuffer, o: BurstOptions, t: number, floor?: Pi
     if (p.size > 1) g.set(Math.round(x) + 1, Math.round(y), c);
   }
 }
+
+// ---- gibs ---------------------------------------------------------------------------------------------------
+
+export interface GibFlight {
+  x: number;
+  y: number;
+  /** rotation in radians, snapped to 45 degree steps (pixel art rotation) */
+  angle: number;
+  /** 'air' while flying, 'roll' after touching the floor, 'rest' when still */
+  phase: 'air' | 'roll' | 'rest';
+}
+
+/**
+ * Deterministic gib trajectory: launched from (x0, y0) with velocity (vx, vy) px/ms and spin (rad/ms), lands on
+ * `floorY` (the gib's resting centre line), bounces once (30 %), rolls with friction, then rests. Pure function of t.
+ */
+export function gibFlight(t: number, x0: number, y0: number, vx: number, vy: number, spin: number, floorY: number): GibFlight {
+  const g = GRAV;
+  const snap = (a: number) => Math.round(a / (Math.PI / 4)) * (Math.PI / 4);
+  t = Math.max(0, t);
+  // first contact: y0 + vy t + g t^2 / 2 = floorY
+  const disc = vy * vy + 2 * g * (floorY - y0);
+  const t1 = disc < 0 ? Infinity : (-vy + Math.sqrt(disc)) / g;
+  if (t < t1) return { x: x0 + vx * t, y: y0 + vy * t + (g / 2) * t * t, angle: snap(spin * t), phase: 'air' };
+  const xLand = x0 + vx * t1;
+  const vyLand = vy + g * t1;
+  // one small bounce
+  const bvy = -0.3 * Math.abs(vyLand);
+  const bvx = vx * 0.5;
+  const tb = (-2 * bvy) / g; // time back to the floor
+  const u = t - t1;
+  if (u < tb) return { x: xLand + bvx * u, y: floorY + bvy * u + (g / 2) * u * u, angle: snap(spin * (t1 + u * 0.5)), phase: 'air' };
+  // roll: decelerating, stop after `roll` ms
+  const roll = 420;
+  const v = bvx * 0.8;
+  const r = Math.min(u - tb, roll);
+  const dx = v * r - (v / (2 * roll)) * r * r;
+  const xr = xLand + bvx * tb + dx;
+  return { x: xr, y: floorY, angle: snap(spin * (t1 + tb * 0.5) + dx / 4), phase: u - tb >= roll ? 'rest' : 'roll' };
+}

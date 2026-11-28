@@ -1,4 +1,4 @@
-// Style-frame enemy: skeleton_soldier (Ossuary). Rusted kettle helm and pauldron, notched gladius, rotten red
+// Style-frame enemy: skeleton_soldier (Ossuary), ~88 px with the helm. Rusted kettle helm and pauldron, notched gladius, rotten red
 // tabard, sinew still clinging to the joints, ghost-teal eye. Authored facing right, rendered flipped (facing
 // the hero). Severable: armF / armB (shoulder), neck (decapitation), thighF / thighB.
 
@@ -20,107 +20,112 @@ const T = PAL.teal;
 const BONE: Material = { ramp: 'bone', base: 4, shadow: 2, light: 1, specular: true };
 
 export const SKELETON_PROPORTIONS: HumanoidProportions = {
-  hip: 32,
-  torso: 18,
-  neck: 5,
-  head: 10,
-  upperArm: 12,
-  foreArm: 11,
-  thigh: 16,
-  shin: 15,
-  shoulderDrop: 2,
+  hip: 40,
+  torso: 22,
+  neck: 6,
+  head: 12,
+  upperArm: 15,
+  foreArm: 14,
+  thigh: 20,
+  shin: 19,
+  shoulderDrop: 3,
   weaponAngle: Math.PI / 2 - 0.4,
-  weaponLen: 21,
+  weaponLen: 26,
 };
 
-/** Rib/tabard coordinates were authored for a 60 px figure; K scales them to the 72 px standard. */
-const K = 1.2;
+/** Tabard coordinates are authored for a 60 px figure; K scales them to the 90 px standard. */
+const K = 1.5;
 
 export const SKELETON_SKELETON = humanoidSkeleton(SKELETON_PROPORTIONS, [
-  { name: 'jaw', parent: 'head', offset: [1, -2], len: 5, angle: Math.PI / 2 },
+  { name: 'jaw', parent: 'head', offset: [3, 0], len: 6, angle: Math.PI / 2 },
 ]);
 
-// Side-view skull facing right: big cranium at the back, socket and nasal cavity at the front, upper teeth.
-// Pivot = top of the neck (bottom-back of the skull).
+// Side-view skull facing right: big cracked cranium at the back, deep socket with a ghost-light eye, nasal
+// cavity, cheekbone, upper teeth. Pivot = top of the neck (bottom-back of the skull).
 const SKULL = parseSprite(
   `
-  ...wBBBb...
-  ..wBBBBBbb.
-  .wBBBBBBbbb
-  wBBBBBBBbbm
-  BBBBBBxxxbm
-  BBBBBbxxebm
-  bBBBbbbxxbm
-  mbbbbbbbnbm
-  .mbbbmtttt.
-  ..mmm......
+  ....wwBBBbb...
+  ..wwBBBBBBBbb.
+  .wBBBBcBBBBbbb
+  wBBBBBBcBBbbbm
+  BBBBBBBBcbxxxm
+  BBBBBBBBbxxexm
+  bBBBBBbbbbxxbm
+  bbBBbbbbbbbnbm
+  mbbbbbmbbbnnb.
+  .mbbbmmbttTtt.
+  ..mmm..tTtTt..
   `,
-  { w: B[7]!, B: B[6]!, b: B[5]!, m: B[3]!, x: INK, e: T[7]!, n: B[1]!, t: B[6]! },
+  { w: B[7]!, B: B[6]!, b: B[5]!, m: B[3]!, c: B[3]!, x: INK, e: T[7]!, n: B[1]!, t: B[6]!, T: B[2]! },
 );
-const SKULL_PIVOT: [number, number] = [4, 9];
+const SKULL_PIVOT: [number, number] = [4, 10];
 
 const JAW = parseSprite(
   `
-  mbttttm
-  .mbbbm.
-  ..mm...
+  mbtTtTtm
+  .mbbbbbm
+  ..mbbbm.
+  ...mm...
   `,
-  { m: B[3]!, b: B[5]!, t: B[6]! },
+  { m: B[3]!, b: B[5]!, t: B[6]!, T: B[2]! },
 );
 
-// Dented, rust-eaten skullcap with a mail aventail hanging over the nape. Pivot = neck joint (like the skull).
+// Dented, rust-eaten skullcap with a mail aventail hanging over the nape. Pivot = the neck joint (like the skull).
 const HELM = parseSprite(
   `
-  ....sSSSs..
-  ..sSSSSSSs.
-  .ssSSsssssr
-  .rssssrrsrr
-  mrrrsssrrr.
-  mcm........
-  cmc........
-  mcm........
-  .m.........
+  .....sSSSSs.....
+  ...sSSSSSSSSs...
+  ..sSSsSSSssssd..
+  .sssssssssrssdd.
+  .dssrssssssrsdd.
+  mddddddddddddd..
+  cmcm............
+  mcmc............
+  cmcm............
+  mcmc............
+  .cm.............
   `,
-  { S: ST[5]!, s: ST[3]!, r: R[3]!, m: ST[2]!, c: ST[4]! },
+  { S: ST[5]!, s: ST[4]!, d: ST[2]!, r: R[4]!, m: ST[1]!, c: ST[4]! },
 );
-const HELM_PIVOT: [number, number] = [4, 11];
+const HELM_PIVOT: [number, number] = [5, 11];
 
 const PELVIS = parseSprite(
   `
-  .bBBBBBb.
-  bBbbmbbBb
-  .bbm.mbb.
-  ..mm.mm..
-  ..m...m..
+  .bBBBBBBBb.
+  bBbbmbbmbBb
+  bbbm.b.mbbb
+  .bm..b..mb.
+  ..m.....m..
   `,
   { B: B[5]!, b: B[4]!, m: B[2]! },
 );
 
 function spineAndRibs(g: PixelBuffer, ctx: RigContext): void {
   const b = ctx.xf.torso!;
-  const P = (x: number, y: number) => pt(b, x * K, y * K);
-  // lumbar vertebrae below the ribcage, then the thoracic column behind the ribs
-  for (let i = 0; i <= 15; i += 1.7) {
-    const [x, y] = rd(P(-2, -i));
-    g.plot(x, y, B[4]!);
-    g.plot(x + 1, y, B[3]!);
-    if (i < 4) g.plot(x, y - 1, B[2]!);
+  const P = (x: number, y: number) => pt(b, x, y);
+  // vertebral column: 3x2 blocks with dark discs between them (lumbar visible below the ribs)
+  for (let y = 0; y >= -21; y -= 3) {
+    const [x0, y0] = rd(P(-3, y));
+    g.fillRect(x0, y0 - 1, 3, 2, B[4]!);
+    g.plot(x0, y0 - 1, B[5]!);
+    g.plot(x0 + 2, y0, B[2]!);
   }
-  // six ribs at a 2 px pitch: bone stripe + dark gap (the outline pass inks the gaps)
-  const top = Math.round(b.y0 - 14 * K);
-  for (let i = 0; i < 6; i++) {
-    const y0 = (top + i * 2 - b.y0) / K;
-    const reach = 5.5 - Math.max(0, i - 2) * 0.9;
-    const pts: [number, number][] = [P(-1.5, y0), P(1, y0 - 1 / K), P(reach - 1, y0 - 1 / K), P(reach, y0), P(reach, y0 + 1 / K)];
+  // seven ribs at a 3 px pitch: 1 px of bone with a lit crest; the 2 px gaps are inked by the outline pass
+  for (let i = 0; i < 7; i++) {
+    const y0 = -20 + i * 3;
+    const reach = 8 - Math.max(0, i - 3) * 1.3;
+    const pts: [number, number][] = [P(-2, y0), P(1, y0 - 1.5), P(reach - 1.5, y0 - 1), P(reach, y0 + 0.5), P(reach - 0.5, y0 + 2)];
     for (let k = 0; k + 1 < pts.length; k++) {
-      g.line(...rd(pts[k]!), ...rd(pts[k + 1]!), k < 1 ? B[3]! : k < 3 ? (i === 0 ? B[6]! : B[5]!) : B[4]!);
+      const col = k < 1 ? B[3]! : k < 3 ? (i < 2 ? B[6]! : B[5]!) : B[4]!;
+      g.line(...rd(pts[k]!), ...rd(pts[k + 1]!), col);
     }
   }
-  // sternum and a strip of dried flesh still hanging off the ribs
-  g.line(...rd(P(5, -14)), ...rd(P(5, -9)), B[4]!);
-  g.plot(...rd(P(2, -10)), PAL.flesh[1]!);
-  g.plot(...rd(P(2, -9)), BL[2]!);
-  g.plot(...rd(P(3, -8)), BL[1]!);
+  // sternum, a torn strip of dried flesh and sinew still on the ribs
+  g.line(...rd(P(8, -20)), ...rd(P(7.5, -10)), B[4]!);
+  g.line(...rd(P(2, -14)), ...rd(P(3, -9)), PAL.flesh[1]!);
+  g.line(...rd(P(3, -14)), ...rd(P(4, -10)), BL[2]!);
+  g.plot(...rd(P(4, -8)), BL[1]!);
+  g.plot(...rd(P(5, -6)), BL[2]!);
 }
 
 function rd(p: readonly [number, number]): [number, number] {
@@ -130,64 +135,93 @@ function rd(p: readonly [number, number]): [number, number] {
 function tabard(g: PixelBuffer, ctx: RigContext): void {
   const pel = ctx.xf.pelvis!;
   const thF = ctx.xf.thighF!;
-  const sway = osc(stepTime(ctx.t, 8), 1400, 1, 0.4);
-  const [kx, ky] = along(thF, 11, 2.5);
+  const sway = osc(stepTime(ctx.t, 8), 1400, 1.2, 0.4);
+  const [kx, ky] = along(thF, 14, 3);
   const P = (x: number, y: number) => pt(pel, x * K, y * K);
   // rotten tabard: front flap follows the front thigh, back flap hangs; frayed hem
   const pts: [number, number][] = [
-    P(-4, -1), P(4, -1), [kx + 1, ky - 1], [kx, ky + 2], [kx - 2, ky + 1], [kx - 4 + sway, ky + 5],
-    [kx - 6 + sway, ky + 2], P(-5, 8),
+    P(-4, -1), P(4, -1), [kx + 1, ky - 1], [kx, ky + 3], [kx - 3, ky + 1], [kx - 5 + sway, ky + 6],
+    [kx - 8 + sway, ky + 3], P(-5, 9),
   ];
   const top = pel.y0;
   g.fillPolygon(pts, (x, y) => {
     const v = y - top;
-    const fold = (x - Math.round(pel.x0) + 40) % 4;
-    if (v > 6 && hash3(x, 1, 5) % 3 === 0 && hash3(x, y, 6) % 2 === 0) return 0; // frayed threads
+    const fold = (x - Math.round(pel.x0) + 40) % 5;
+    if (v > 8 && hash3(x, 1, 5) % 3 === 0 && hash3(x, y, 6) % 2 === 0) return 0; // frayed threads
     if (v < 1) return BL[4]!;
     if (fold === 0) return BL[1]!;
-    if (fold === 1 && v < 5) return BL[3]!;
+    if (fold === 1 && v < 7) return BL[3]!;
+    if (fold === 3 && v > 3) return BL[3]!;
     return BL[2]!;
   });
-  // rope belt
+  // rope belt with a knot
   g.line(...rd(P(-4, 0)), ...rd(P(4, 0)), R[3]!);
-  g.plot(...rd(P(2, 1)), R[2]!);
+  g.line(...rd(P(-4, 0.7)), ...rd(P(4, 0.7)), R[1]!);
+  g.fillRect(...rd(P(2, 0.5)), 2, 2, R[4]!);
+  g.vline(rd(P(2.5, 1))[0], rd(P(2.5, 1))[1], rd(P(2.5, 1))[1] + 4, R[2]!);
 }
 
 function pauldron(g: PixelBuffer, ctx: RigContext): void {
+  // a rusted shoulder plate (two lames) cupping the top of the arm, strap across the ribs
   const b = ctx.xf.armF!;
-  const [x, y] = [b.x0, b.y0];
-  g.fillEllipse(Math.round(x) - 4, Math.round(y) - 3, 8, 6, (px, py) => tone(MAT.rustyIron, (px < x ? 0.6 : -0.2) + (py < y ? 0.5 : -0.4), px, py));
-  g.plot(Math.round(x) - 2, Math.round(y) - 2, ST[5]!);
-  g.plot(Math.round(x) + 2, Math.round(y), ST[2]!);
+  const P = (x: number, y: number) => rd(pt(b, x, y));
+  const plate = (y0: number, w: number, base: number) => {
+    const pts: [number, number][] = [P(-w, y0 + 2), P(-w + 1, y0 - 1), P(0, y0 - 2.5), P(w - 1, y0 - 1), P(w, y0 + 2)];
+    g.fillPolygon(pts, (px, py) => tone(MAT.rustyIron, (py < pts[2]![1] + 2 ? 0.7 : -0.1) + (px < pts[2]![0] ? 0.2 : -0.3), px, py));
+    g.line(...pts[0]!, ...pts[4]!, R[1]!);
+    void base;
+  };
+  plate(-1, 5, 3);
+  plate(3, 4.5, 2);
+  g.plot(...P(-3, -1), ST[6]!);
+  g.plot(...P(3, 0), ST[4]!);
+  g.line(...P(-1, 5), ...P(3, 9), R[2]!);
 }
 
 function gladius(g: PixelBuffer, ctx: RigContext): void {
   const b = ctx.xf.weaponF!;
-  const [hx0, hy0] = along(b, -1);
-  const [hx1, hy1] = along(b, 2);
+  const [hx0, hy0] = along(b, -2);
+  const [hx1, hy1] = along(b, 3);
   g.line(Math.round(hx0), Math.round(hy0), Math.round(hx1), Math.round(hy1), R[2]!);
-  const [gx, gy] = along(b, 3);
-  const [ga, gb] = along(b, 3, 2);
-  const [gc, gd] = along(b, 3, -2);
+  const [pa, pb] = along(b, -2.5);
+  g.fillRect(Math.round(pa) - 1, Math.round(pb) - 1, 2, 2, R[4]!);
+  // crossguard
+  const [ga, gb] = along(b, 4, 2.5);
+  const [gc, gd] = along(b, 4, -2.5);
   g.line(Math.round(ga), Math.round(gb), Math.round(gc), Math.round(gd), R[4]!);
-  void gx;
-  void gy;
+  g.plot(Math.round(ga), Math.round(gb), ST[5]!);
   drawBlade(g, b, {
-    from: 4,
+    from: 5,
     to: b.len,
-    width: (t) => (t > 0.85 ? (1.4 * (1 - t)) / 0.15 + 0.2 : 1.4),
+    width: (t) => (t > 0.85 ? (1.75 * (1 - t)) / 0.15 + 0.2 : 1.75),
     edgeSide: 1,
-    rust: 0.35,
+    rust: 0.3,
     seed: 11,
   });
+  // notches bitten out of the edge
+  for (const d of [11, 17]) {
+    const [nx, ny] = along(b, d, 1.6);
+    g.set(Math.round(nx), Math.round(ny), 0);
+  }
 }
 
-function bonyLimb(shift: number, r0: number, r1: number): NonNullable<Part['draw']> {
+/** Long bone: shaft with knobbly epiphyses (+ sinew); `twin` draws two thin bones (forearm, shin). */
+function bonyLimb(shift: number, r0: number, r1: number, twin = false): NonNullable<Part['draw']> {
   return (g, b, c) => {
-    limb(g, b, r0, r1, BONE, c.light, shift, 0.5, b.len - 0.5);
-    // knobbly joint at the far end
-    const [x, y] = along(b, b.len);
-    g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2, shift < 0 ? B[3]! : B[5]!);
+    if (twin) {
+      limb(g, b, r0 * 0.6, r1 * 0.6, BONE, c.light, shift, 1, b.len - 1, 1);
+      limb(g, b, r0 * 0.5, r1 * 0.5, BONE, c.light, shift - 1, 1, b.len - 1, -1.3);
+    } else {
+      limb(g, b, r0, r1, BONE, c.light, shift, 1, b.len - 1);
+    }
+    // knobbly joint ends
+    const knob = (d: number) => {
+      const [x, y] = along(b, d);
+      g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3, shift < 0 ? B[3]! : B[5]!);
+      g.plot(Math.round(x) - 1, Math.round(y) - 1, shift < 0 ? B[4]! : B[6]!);
+    };
+    knob(b.len);
+    knob(0.5);
   };
 }
 
@@ -195,10 +229,12 @@ function claw(shift: number): NonNullable<Part['draw']> {
   return (g, b) => {
     const c = shift < 0 ? B[3]! : B[5]!;
     const [x0, y0] = along(b, 0);
-    const [x1, y1] = along(b, 4, 1.5);
-    const [x2, y2] = along(b, 4, -1);
-    g.line(Math.round(x0), Math.round(y0), Math.round(x1), Math.round(y1), c);
-    g.line(Math.round(x0), Math.round(y0), Math.round(x2), Math.round(y2), c);
+    for (const [d, side] of [[5, 2], [5.5, 0.5], [5, -1]] as const) {
+      const [mx, my] = along(b, d * 0.55, side * 0.6);
+      const [x1, y1] = along(b, d, side);
+      g.line(Math.round(x0), Math.round(y0), Math.round(mx), Math.round(my), c);
+      g.line(Math.round(mx), Math.round(my), Math.round(x1), Math.round(y1), shift < 0 ? B[2]! : B[4]!);
+    }
   };
 }
 
@@ -206,45 +242,66 @@ function claw(shift: number): NonNullable<Part['draw']> {
 export const boneStump: StumpFn = (g, b) => {
   const x = Math.round(b.x0);
   const y = Math.round(b.y0);
-  g.fillRect(x - 1, y - 1, 3, 2, BL[2]!);
-  g.plot(x - 1, y - 1, BL[4]!);
+  g.fillRect(x - 2, y - 1, 4, 3, BL[2]!);
+  g.fillRect(x - 1, y - 1, 2, 2, BL[4]!);
   g.plot(x, y - 2, B[6]!);
   g.plot(x + 1, y - 3, B[5]!);
-  g.plot(x, y + 1, BL[3]!);
-  g.plot(x, y + 2, BL[1]!);
+  g.plot(x - 1, y - 3, B[4]!);
+  g.plot(x, y + 2, BL[3]!);
+  g.plot(x, y + 3, BL[2]!);
+  g.plot(x - 1, y + 4, BL[1]!);
 };
 
 export const neckStump: StumpFn = (g, b, ctx) => {
   const x = Math.round(b.x0);
   const y = Math.round(b.y0);
-  g.fillRect(x - 1, y - 1, 3, 2, BL[3]!);
+  g.fillRect(x - 2, y - 1, 4, 3, BL[3]!);
+  g.fillRect(x - 1, y - 1, 2, 1, BL[5]!);
   g.plot(x, y - 2, B[6]!);
   g.plot(x - 1, y - 2, B[4]!);
+  g.plot(x + 1, y - 3, B[5]!);
   // a thin pulse of dark ichor
-  const pulse = Math.floor(stepTime(ctx.t, 10) / 100) % 4;
-  for (let i = 0; i < pulse; i++) g.plot(x + (i > 1 ? 1 : 0), y - 3 - i, i % 2 ? BL[2]! : BL[4]!);
+  const pulse = Math.floor(stepTime(ctx.t, 10) / 100) % 5;
+  for (let i = 0; i < pulse; i++) g.plot(x + (i > 1 ? 1 : 0), y - 3 - i, i % 2 ? BL[3]! : BL[5]!);
 };
 
+/** Dark red sinew strands across a joint. */
+function sinew(bone: string, d: number, side: number, len: number): NonNullable<Part['draw']> {
+  return (g, b) => {
+    const [x, y] = along(b, d, side);
+    g.line(Math.round(x), Math.round(y), Math.round(x + side), Math.round(y + len), BL[2]!);
+    void bone;
+  };
+}
+
 const parts: Part[] = [
-  { id: 'armB', bone: 'armB', z: 4, draw: bonyLimb(-1, 1.2, 1.0) },
-  { id: 'foreB', bone: 'foreB', z: 5, draw: bonyLimb(-1, 1.0, 0.8) },
+  { id: 'armB', bone: 'armB', z: 4, draw: bonyLimb(-1, 1.5, 1.2) },
+  { id: 'foreB', bone: 'foreB', z: 5, draw: bonyLimb(-1, 1.6, 1.3, true) },
   { id: 'handB', bone: 'handB', z: 6, draw: claw(-1) },
-  { id: 'thighB', bone: 'thighB', z: 7, draw: bonyLimb(-1, 1.4, 1.1) },
-  { id: 'shinB', bone: 'shinB', z: 8, draw: bonyLimb(-1, 1.1, 0.8) },
-  { id: 'footB', bone: 'footB', z: 8, draw: (g, b, c) => limb(g, b, 1.0, 0.7, BONE, c.light, -1, -1, b.len) },
+  { id: 'thighB', bone: 'thighB', z: 7, draw: bonyLimb(-1, 1.7, 1.4) },
+  { id: 'shinB', bone: 'shinB', z: 8, draw: bonyLimb(-1, 1.9, 1.5, true) },
+  { id: 'footB', bone: 'footB', z: 8, draw: (g, b, c) => limb(g, b, 1.2, 0.9, BONE, c.light, -1, -1, b.len) },
   { id: 'spine', bone: 'torso', z: 10, draw: (g, _b, c) => spineAndRibs(g, c) },
-  { id: 'pelvis', bone: 'pelvis', z: 11, sprite: { buf: PELVIS, pivot: [4, 1] } },
-  { id: 'thighF', bone: 'thighF', z: 12, draw: bonyLimb(0, 1.5, 1.2) },
-  { id: 'shinF', bone: 'shinF', z: 13, draw: bonyLimb(0, 1.2, 0.9) },
-  { id: 'footF', bone: 'footF', z: 13, draw: (g, b, c) => limb(g, b, 1.1, 0.7, BONE, c.light, 0, -1, b.len) },
+  { id: 'pelvis', bone: 'pelvis', z: 11, sprite: { buf: PELVIS, pivot: [5, 1] } },
+  { id: 'thighF', bone: 'thighF', z: 12, draw: bonyLimb(0, 1.9, 1.5) },
+  { id: 'kneeSinew', bone: 'thighF', z: 12.5, draw: sinew('thighF', 19, 1.5, 3) },
+  { id: 'shinF', bone: 'shinF', z: 13, draw: bonyLimb(0, 2.0, 1.6, true) },
+  {
+    id: 'footF', bone: 'footF', z: 13, draw: (g, b, c) => {
+      limb(g, b, 1.4, 1.0, BONE, c.light, 0, -1, b.len);
+      const [x, y] = along(b, b.len, 0);
+      g.plot(Math.round(x) + 1, Math.round(y), B[4]!);
+    },
+  },
   { id: 'tabard', bone: 'pelvis', z: 14, draw: (g, _b, c) => tabard(g, c) },
-  { id: 'neck', bone: 'neck', z: 15, draw: (g, b, c) => limb(g, b, 1.1, 1.0, BONE, c.light, -1) },
+  { id: 'neck', bone: 'neck', z: 15, draw: bonyLimb(-1, 1.4, 1.3) },
   { id: 'skull', bone: 'head', z: 20, sprite: { buf: SKULL, pivot: SKULL_PIVOT } },
   { id: 'jaw', bone: 'jaw', z: 19, sprite: { buf: JAW, pivot: [0, 0] } },
   { id: 'helm', bone: 'head', z: 21, sprite: { buf: HELM, pivot: HELM_PIVOT } },
   { id: 'gladius', bone: 'weaponF', z: 28, draw: (g, _b, c) => gladius(g, c) },
-  { id: 'armF', bone: 'armF', z: 30, draw: bonyLimb(0, 1.3, 1.1) },
-  { id: 'foreF', bone: 'foreF', z: 31, draw: bonyLimb(0, 1.1, 0.9) },
+  { id: 'armF', bone: 'armF', z: 30, draw: bonyLimb(0, 1.7, 1.4) },
+  { id: 'shoulderSinew', bone: 'armF', z: 30.5, draw: sinew('armF', 3, -1.5, 4) },
+  { id: 'foreF', bone: 'foreF', z: 31, draw: bonyLimb(0, 1.8, 1.4, true) },
   { id: 'handF', bone: 'handF', z: 32, draw: claw(0) },
   { id: 'pauldron', bone: 'armF', z: 33, draw: (g, _b, c) => pauldron(g, c) },
 ];
@@ -330,7 +387,7 @@ export const SKELETON_HIT: Clip = {
   ],
 };
 
-export const SKELETON_SIZE = { w: 96, h: 96, origin: [48, 92] as const };
+export const SKELETON_SIZE = { w: 128, h: 120, origin: [64, 114] as const };
 
 /** Palette colours that glow (left unlit by the light map): the ghost-light eye. */
 export const SKELETON_EMISSIVE = [T[7]!];
@@ -382,14 +439,14 @@ export function renderSkeleton(state: SkeletonState, tMs: number): PixelBuffer {
   });
 }
 
-/** A severed part (bone subtree) rendered on its own, its joint at the centre of a 96x96 buffer (gibs, debris). */
+/** A severed part (bone subtree) rendered on its own, its joint at the centre of a 128x128 buffer (gibs, debris). */
 export function renderSkeletonGib(bone: 'armF' | 'armB' | 'neck', pose: Pose = SKELETON_STANCE): { buf: PixelBuffer; pivot: [number, number] } {
   const only = subtree(SKELETON_SKELETON, bone);
   const xf = solve(SKELETON_SKELETON, pose, 0, 0);
   const j = xf[bone]!;
-  const origin: [number, number] = [48 - j.x0, 48 - j.y0];
-  const buf = renderRig(SKELETON_RIG, pose, { w: 96, h: 96, origin, only });
-  return { buf, pivot: [48, 48] };
+  const origin: [number, number] = [64 - j.x0, 64 - j.y0];
+  const buf = renderRig(SKELETON_RIG, pose, { w: 128, h: 128, origin, only });
+  return { buf, pivot: [64, 64] };
 }
 
 export function skeletonEye(xf: Record<string, BoneXf>): [number, number] {

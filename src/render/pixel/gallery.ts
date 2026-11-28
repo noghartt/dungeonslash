@@ -5,9 +5,9 @@ import { PixelBuffer } from './buffer';
 import { putBuffer } from './canvas';
 import { drawText, textWidth } from './font';
 import { INK, PAL, RAMPS, RAMP_NAMES, rgba, quantizeColor } from './palette';
-import { renderHero } from './styleframe/hero';
-import { renderSkeleton, renderSkeletonGib } from './styleframe/skeleton-soldier';
-import { ROOM_H, ROOM_W, renderOssuary } from './styleframe/ossuary';
+import { HERO_SIZE, renderHero } from './styleframe/hero';
+import { SKELETON_SIZE, renderSkeleton, renderSkeletonGib } from './styleframe/skeleton-soldier';
+import { ROOM_H, ROOM_W, renderOssuary, renderOssuaryBattle } from './styleframe/ossuary';
 import { toolkitEntries } from './gallery-toolkit';
 
 function paletteSheet(): PixelBuffer {
@@ -80,7 +80,7 @@ function withGib(actor: PixelBuffer, bone: 'armF' | 'neck', x: number, floorY: n
   // a limb on the floor lies straight-ish; a head keeps its rest pose
   const gib = renderSkeletonGib(bone, bone === 'armF' ? { angles: { foreF: 0.15, handF: 0.1, weaponF: -1.25 } } : undefined);
   const step = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
-  const turned = new PixelBuffer(128, 128).blitRotated(gib.buf, gib.pivot[0], gib.pivot[1], 64, 64, step, { flipX: true });
+  const turned = new PixelBuffer(160, 160).blitRotated(gib.buf, gib.pivot[0], gib.pivot[1], 80, 80, step, { flipX: true });
   const out = new PixelBuffer(actor.w, actor.h);
   const b = turned.bounds();
   if (b) out.blit(turned, Math.round(x - (b.x + b.w / 2)), floorY - (b.y + b.h - 1));
@@ -130,23 +130,47 @@ export const galleryEntries: GalleryEntry[] = [
   },
   ...toolkitEntries,
   {
+    id: 'ossuary_battle',
+    group: 'styleframe',
+    w: ROOM_W,
+    h: ROOM_H,
+    scale: 2,
+    animated: true,
+    label: 'BATTLE framing: hero + 4 ranks, decapitation, HUD-safe stage y 28-276 (2.4 s loop)',
+    draw(ctx, t) {
+      putBuffer(ctx, renderOssuaryBattle(t));
+    },
+  },
+  {
     id: 'ossuary_room',
     group: 'styleframe',
     w: ROOM_W,
     h: ROOM_H,
     scale: 2,
     animated: true,
-    label: 'Ossuary hall: lit, fog, gore burst (2.4 s loop)',
+    label: 'ROOM framing (exploration): the whole hall, lit, fog, gore burst (2.4 s loop)',
     draw(ctx, t) {
       putBuffer(ctx, renderOssuary(t));
     },
   },
-  actorEntry('hero_idle', 'hunter idle', (t) => renderHero('idle', t), 112, 96),
-  actorEntry('hero_attack', 'hunter cleaver chop (loops 1.6 s)', (t) => renderHero('attack', t + 420), 112, 96),
-  actorEntry('skeleton_soldier_idle', 'skeleton_soldier idle', (t) => renderSkeleton('idle', t), 96, 96),
-  actorEntry('skeleton_soldier_hit', 'hit: flash + knockback (loops)', (t) => renderSkeleton('hit', t), 96, 96),
-  actorEntry('skeleton_soldier_dismembered', 'sword arm severed: stump + gib on the floor', (t) => withGib(renderSkeleton('dismembered', t), 'armF', 26, 91, Math.PI / 2), 96, 96),
-  actorEntry('skeleton_soldier_decapitated', 'decapitated: neck stump pulse, skull at rest', (t) => withGib(renderSkeleton('decapitated', t), 'neck', 80, 91, -0.6), 96, 96),
+  actorEntry('hero_idle', 'hunter idle', (t) => renderHero('idle', t), HERO_SIZE.w, HERO_SIZE.h),
+  actorEntry('hero_attack', 'hunter cleaver chop (loops 1.6 s)', (t) => renderHero('attack', t + 420), HERO_SIZE.w, HERO_SIZE.h),
+  actorEntry('skeleton_soldier_idle', 'skeleton_soldier idle', (t) => renderSkeleton('idle', t), SKELETON_SIZE.w, SKELETON_SIZE.h),
+  actorEntry('skeleton_soldier_hit', 'hit: flash + knockback (loops)', (t) => renderSkeleton('hit', t), SKELETON_SIZE.w, SKELETON_SIZE.h),
+  actorEntry('skeleton_soldier_dismembered', 'sword arm severed: stump + gib on the floor', (t) => withGib(renderSkeleton('dismembered', t), 'armF', 30, 115, Math.PI / 2), SKELETON_SIZE.w, SKELETON_SIZE.h),
+  actorEntry('skeleton_soldier_decapitated', 'decapitated: neck stump pulse, skull at rest', (t) => withGib(renderSkeleton('decapitated', t), 'neck', 106, 115, -0.6), SKELETON_SIZE.w, SKELETON_SIZE.h),
+  {
+    id: 'ossuary_battle_guides',
+    group: 'styleframe',
+    w: ROOM_W,
+    h: ROOM_H,
+    scale: 1,
+    animated: true,
+    label: 'battle framing guides: HUD-safe strips, floor line, hero/rank slots',
+    draw(ctx, t) {
+      putBuffer(ctx, renderOssuaryBattle(t, { guides: true }));
+    },
+  },
   {
     id: 'ossuary_room_unlit',
     group: 'styleframe',

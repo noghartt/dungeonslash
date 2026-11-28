@@ -1,11 +1,11 @@
 // The reference humanoid skeleton (hero and humanoid enemies). art-actors builds every humanoid on this layout
 // (scale the offsets/lengths for taller or hunched bodies). Origin = between the feet on the ground; facing right.
 //
-//   total       ~68 px to the crown, 70-74 px with a hat or helm (ART_DIRECTION.md "Proportions")
-//   head        11 px (crown at y = -68)
-//   neck/torso  shoulders at y = -52, hips at y = -34
-//   legs        thigh 16 + shin 16, ankle at y = -2
-//   arms        upper 12 + fore 11 + hand 4 (hands reach mid-thigh)
+//   total       84 px to the crown, ~90 px with a hat or helm (ART_DIRECTION.md "Scale")
+//   head        14 px (crown at y = -84), eyes ~4 px below the brow line
+//   neck/torso  shoulders at y = -63, hips at y = -42
+//   legs        thigh 20 + shin 20, ankle at y = -2
+//   arms        upper 15 + fore 14 + hand 5 (hands reach mid-thigh)
 //
 // Bone names: pelvis, torso, neck, head, armB/foreB/handB (far arm), armF/foreF/handF (near arm),
 // thighB/shinB/footB, thighF/shinF/footF, weaponF (in the near hand), weaponB (in the far hand).
@@ -32,17 +32,17 @@ export interface HumanoidProportions {
 }
 
 export const HERO_PROPORTIONS: HumanoidProportions = {
-  hip: 34,
-  torso: 18,
-  neck: 3,
-  head: 11,
-  upperArm: 12,
-  foreArm: 11,
-  thigh: 16,
-  shin: 16,
-  shoulderDrop: 2,
+  hip: 42,
+  torso: 22,
+  neck: 4,
+  head: 14,
+  upperArm: 15,
+  foreArm: 14,
+  thigh: 20,
+  shin: 20,
+  shoulderDrop: 3,
   weaponAngle: FWD - 0.5,
-  weaponLen: 28,
+  weaponLen: 34,
 };
 
 export function humanoidBones(p: HumanoidProportions = HERO_PROPORTIONS): BoneDef[] {

@@ -44,6 +44,15 @@ describe('PixelBuffer primitives', () => {
     for (let y = 3; y < 10; y++) for (let x = 2; x < 11; x++) expect(b.get(x, y)).toBe(b.get(12 - x, y));
   });
 
+  it('blend() is source-over and ignores transparent colours', () => {
+    const b = new PixelBuffer(1, 1).clear(PAL.bone[6]!);
+    b.blend(0, 0, 0, 1);
+    expect(b.get(0, 0)).toBe(PAL.bone[6]);
+    b.blend(0, 0, PAL.stone[0]!, 0.5);
+    expect(b.get(0, 0)).not.toBe(PAL.bone[6]);
+    expect(b.get(0, 0) >>> 24).toBe(255);
+  });
+
   it('plot() ignores transparent colours, set() writes them', () => {
     const b = new PixelBuffer(2, 1).clear(C);
     b.plot(0, 0, 0);

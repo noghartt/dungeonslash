@@ -66,11 +66,16 @@ export class PixelBuffer {
     if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.data[y * this.w + x] = c >>> 0;
   }
 
-  /** Alpha-blend `c` over the pixel with factor `a` in [0,1] (fog, glows; quantize afterwards). */
+  /**
+   * Source-over blend of `c` (its own alpha times `a`, in [0,1]) onto the pixel (fog, glows; quantize
+   * afterwards). A transparent `c` changes nothing.
+   */
   blend(x: number, y: number, c: number, a: number): void {
     x = Math.floor(x);
     y = Math.floor(y);
+    a *= alpha(c) / 255;
     if (a <= 0 || x < 0 || y < 0 || x >= this.w || y >= this.h) return;
+    c = (c | 0xff000000) >>> 0;
     const i = y * this.w + x;
     const d = this.data[i]!;
     if (a >= 1 || alpha(d) === 0) {

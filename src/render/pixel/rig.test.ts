@@ -44,6 +44,16 @@ describe('rig', () => {
     expect(lean.arm!.x0).toBeGreaterThan(0);
   });
 
+  it('keeps children attached to a stretched parent', () => {
+    for (const k of [0.5, 1.5]) {
+      for (const a of [0, 0.7, -1.2]) {
+        const xf = solve(sk, { angles: { arm: a }, stretch: { arm: k } }, 0, 0);
+        expect(xf.hand!.x0).toBeCloseTo(xf.arm!.x1);
+        expect(xf.hand!.y0).toBeCloseTo(xf.arm!.y1);
+      }
+    }
+  });
+
   it('hides severed bones and their descendants', () => {
     expect([...hiddenBones(sk, new Set(['arm']))].sort()).toEqual(['arm', 'hand']);
   });
@@ -77,6 +87,13 @@ describe('rig', () => {
     expect(sampleClip(clip, 5000).angles!.arm).toBe(1);
     expect(clipProgress({ ...clip, loop: true }, 1500)).toBeCloseTo(0.5);
     expect(clipProgress({ ...clip, fps: 10 }, 149)).toBeCloseTo(0.1);
+    // a one-shot sampled at (or past) its end reaches its last pose even when frame-stepped
+    expect(clipProgress({ ...clip, fps: 12 }, 1000)).toBe(1);
+    expect(sampleClip({ ...clip, fps: 12 }, 1000).angles!.arm).toBe(1);
+    // loops wrap before stepping: every cycle starts on the same frame
+    const loop = { ...clip, loop: true, duration: 900, fps: 12 };
+    expect(clipProgress(loop, 900)).toBe(clipProgress(loop, 0));
+    expect(clipProgress(loop, 1800 + 100)).toBeCloseTo(clipProgress(loop, 100));
   });
 
   it('adds and lerps poses', () => {
@@ -103,5 +120,19 @@ describe('light map', () => {
     lm.apply(scene, emissive);
     expect(scene.get(0, 0)).toBe(PAL.bone[7]);
     expect((scene.get(39, 0) & 255) < (PAL.bone[7]! & 255) / 4).toBe(true);
+  });
+});
+
+describe('gib flight', () => {
+  it('lands on the floor, rolls, then rests where it stopped', async () => {
+    const { gibFlight } = await import('./styleframe/gore');
+    const start = gibFlight(0, 100, 200, 0.05, -0.2, 0.01, 260);
+    expect(start.phase).toBe('air');
+    const late = gibFlight(5000, 100, 200, 0.05, -0.2, 0.01, 260);
+    expect(late.phase).toBe('rest');
+    expect(late.y).toBe(260);
+    expect(gibFlight(9000, 100, 200, 0.05, -0.2, 0.01, 260)).toEqual(late);
+    // never below the floor
+    for (let t = 0; t < 3000; t += 16) expect(gibFlight(t, 100, 200, 0.05, -0.2, 0.01, 260).y).toBeLessThanOrEqual(260.0001);
   });
 });
