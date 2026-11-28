@@ -922,7 +922,7 @@ export interface RoomOptions {
 }
 
 const CYCLE = 2400;
-const CYCLE_OFFSET = 540;
+const CYCLE_OFFSET = 500;
 const HERO_X = 262;
 const SKEL_A_X = 352;
 const SKEL_B_X = 446;

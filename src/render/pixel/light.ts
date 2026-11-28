@@ -159,38 +159,73 @@ export class LightMap {
     }
   }
 
-  private addLight(rgb: Float32Array, L: Light, tMs: number): void {
-    const { w, h, cell } = this;
-    const fl = flickerAt(tMs, L.seed ?? 0, L.flicker ?? 0);
-    const radius = L.radius * (1 + ((L.flicker ?? 0) > 0 ? (fl - 1) * 0.5 : 0));
-    const inten = (L.intensity ?? 1) * fl;
-    if (inten <= 0 || radius <= 0) return;
-    const squash = L.squash ?? 1;
-    const p = L.falloff ?? 1.4;
-    const [lr, lg, lb] = L.color;
-    const x0 = Math.max(0, Math.floor(L.x - radius));
-    const x1 = Math.min(w - 1, Math.ceil(L.x + radius));
-    const y0 = Math.max(0, Math.floor(L.y - radius * squash));
-    const y1 = Math.min(h - 1, Math.ceil(L.y + radius * squash));
+  /**
+   * Band pattern of one light footprint: per pixel of the bounding box, its stepped band (0..steps). Cached by
+   * position/size/shape, so a flickering torch costs one table walk per frame instead of sqrt/pow/dither per pixel.
+   */
+  private pattern(x: number, y: number, radius: number, squash: number, p: number): { x0: number; y0: number; bw: number; bands: Uint8Array } {
+    const key = `${x}|${y}|${radius}|${squash}|${p}`;
+    const hit = this.patterns.get(key);
+    if (hit) {
+      // refresh LRU position
+      this.patterns.delete(key);
+      this.patterns.set(key, hit);
+      return hit;
+    }
+    const { w, h, cell, steps } = this;
+    const x0 = Math.max(0, Math.floor(x - radius));
+    const x1 = Math.min(w - 1, Math.ceil(x + radius));
+    const y0 = Math.max(0, Math.floor(y - radius * squash));
+    const y1 = Math.min(h - 1, Math.ceil(y + radius * squash));
+    const bw = Math.max(0, x1 - x0 + 1);
+    const bh = Math.max(0, y1 - y0 + 1);
+    const bands = new Uint8Array(bw * bh);
     const inv = 1 / radius;
-    for (let y = y0; y <= y1; y++) {
-      const cy = cell > 1 ? Math.floor(y / cell) * cell + cell / 2 : y + 0.5;
-      const dy = (cy - L.y) / squash;
+    for (let yy = y0; yy <= y1; yy++) {
+      const cy = cell > 1 ? Math.floor(yy / cell) * cell + cell / 2 : yy + 0.5;
+      const dy = (cy - y) / squash;
       const dy2 = dy * dy;
-      for (let x = x0; x <= x1; x++) {
-        const cx = cell > 1 ? Math.floor(x / cell) * cell + cell / 2 : x + 0.5;
-        const dx = cx - L.x;
+      for (let xx = x0; xx <= x1; xx++) {
+        const cx = cell > 1 ? Math.floor(xx / cell) * cell + cell / 2 : xx + 0.5;
+        const dx = cx - x;
         const d2 = (dx * dx + dy2) * inv * inv;
         if (d2 >= 1) continue;
         const f = Math.pow(1 - Math.sqrt(d2), p);
-        const sx = cell > 1 ? Math.floor(x / cell) : x;
-        const sy = cell > 1 ? Math.floor(y / cell) : y;
-        const s = this.stepped(f, sx, sy) * inten;
-        if (s <= 0) continue;
-        const k = (y * w + x) * 3;
-        rgb[k] = rgb[k]! + lr * s;
-        rgb[k + 1] = rgb[k + 1]! + lg * s;
-        rgb[k + 2] = rgb[k + 2]! + lb * s;
+        const sx = cell > 1 ? Math.floor(xx / cell) : xx;
+        const sy = cell > 1 ? Math.floor(yy / cell) : yy;
+        bands[(yy - y0) * bw + (xx - x0)] = Math.round(this.stepped(f, sx, sy) * steps);
+      }
+    }
+    const made = { x0, y0, bw, bands };
+    this.patterns.set(key, made);
+    if (this.patterns.size > 512) this.patterns.delete(this.patterns.keys().next().value!);
+    return made;
+  }
+
+  private patterns = new Map<string, { x0: number; y0: number; bw: number; bands: Uint8Array }>();
+
+  private addLight(rgb: Float32Array, L: Light, tMs: number): void {
+    const w = this.w;
+    const fl = flickerAt(tMs, L.seed ?? 0, L.flicker ?? 0);
+    // radius breathes with the flicker, snapped to whole pixels so footprints can be cached
+    const radius = Math.round(L.radius * (1 + ((L.flicker ?? 0) > 0 ? (fl - 1) * 0.5 : 0)));
+    const inten = (L.intensity ?? 1) * fl;
+    if (inten <= 0 || radius <= 0) return;
+    const { x0, y0, bw, bands } = this.pattern(Math.round(L.x), Math.round(L.y), radius, L.squash ?? 1, L.falloff ?? 1.4);
+    const k0 = inten / this.steps;
+    const lr = L.color[0] * k0;
+    const lg = L.color[1] * k0;
+    const lb = L.color[2] * k0;
+    const bh = bw > 0 ? bands.length / bw : 0;
+    for (let j = 0; j < bh; j++) {
+      const row = j * bw;
+      let k = ((y0 + j) * w + x0) * 3;
+      for (let i = 0; i < bw; i++, k += 3) {
+        const b = bands[row + i]!;
+        if (b === 0) continue;
+        rgb[k] = rgb[k]! + lr * b;
+        rgb[k + 1] = rgb[k + 1]! + lg * b;
+        rgb[k + 2] = rgb[k + 2]! + lb * b;
       }
     }
   }
