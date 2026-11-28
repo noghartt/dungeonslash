@@ -9,8 +9,8 @@ import { getEnemy } from '../../data/enemies';
 import { getSkill, getStatusDef } from '../../data/skills';
 import { getSpell } from '../../data/spells';
 import type { ActionCost, Amount, ComputedStats, Effect, Hero, TargetSpec } from '../types';
-import { heroIsBlind, heroStats, itemBaseName } from './peers';
-import { requirementCheck, skillSources, spellCost, spellRequirements, weaponFor } from './tactics';
+import { beltPlacements, heroIsBlind, heroStats, itemBaseName } from './peers';
+import { costPaid, isSealedSlot, requirementCheck, skillSources, spellCost, spellRequirements, weaponFor } from './tactics';
 import type { CasterView } from './tactics';
 
 export interface DescriptionLine {
@@ -35,11 +35,17 @@ const round = (n: number): number => Math.round(n);
 const range = (lo: number, hi: number): string => (round(lo) === round(hi) ? `${round(lo)}` : `${round(lo)}–${round(hi)}`);
 const num = (n: number): string => `${Math.round(n * 100) / 100}`;
 const pct = (chance: number | undefined): string => (chance === undefined || chance >= 1 ? '' : ` (${Math.round(chance * 100)}%)`);
-const turns = (n: number): string => (n === -1 ? 'until the fight ends' : `for ${n} turn${n === 1 ? '' : 's'}`);
+/**
+ * How long a status lasts. −1 on a persistent status (a heavy bleed, blight) outlives the fight: it runs until
+ * it is treated. −1 on anything else ends with the fight.
+ */
+const lasts = (status: StatusId, n: number): string => (n !== -1 ? `for ${n} turn${n === 1 ? '' : 's'}` : getStatusDef(status).persistent ? 'until it is treated (it outlasts the fight)' : 'until the fight ends');
 const statusName = (id: StatusId): string => getStatusDef(id).name;
 
 interface Scale {
   cs?: ComputedStats;
+  /** The action is aimed at the caster (a self spell, a self skill): heals on "the target" land on him too. */
+  selfTarget?: boolean;
   /** Damage range of the weapon the skill is used with. */
   weapon?: readonly [number, number];
   kind: 'skill' | 'spell';
@@ -72,6 +78,15 @@ function amountText(a: Amount, scale: Scale): string {
   return parts.join(' + ') || '0';
 }
 
+/** `amountText` for a hero, times a further factor (never below 1 for a heal that lands). */
+function scaledRange(a: Amount, scale: Scale, factor: number): string {
+  const m = /^(\d+)(?:–(\d+))?$/.exec(amountText(a, scale));
+  if (!m) return amountText(a, scale);
+  const lo = Math.max(1, Number(m[1]) * factor);
+  const hi = Math.max(1, Number(m[2] ?? m[1]) * factor);
+  return range(lo, hi);
+}
+
 function effectText(e: Effect, scale: Scale, weaponType: string | undefined): string | null {
   const self = e.to === 'self' ? ' on yourself' : '';
   const chance = pct(e.chance);
@@ -92,8 +107,14 @@ function effectText(e: Effect, scale: Scale, weaponType: string | undefined): st
       if (e.canCrit === false) extra.push('cannot crit');
       return `${amountText(e.amount, scale)} ${type ? `${type} ` : ''}damage${self}${chance}${extra.length ? `; ${extra.join('; ')}` : ''}`;
     }
-    case 'heal':
-      return `Heals ${amountText(e.amount, { ...scale, kind: scale.kind })} HP${e.to === 'self' || !e.to ? '' : ' on the target'}${e.part === 'worst' ? ', the worst part first' : ''}${chance}`;
+    case 'heal': {
+      // A heal the hero receives himself goes through his `healingReceived` (a wound or a keystone can cut it);
+      // with a hero the number shown is what he actually gets back.
+      const onHero = e.to === 'self' || scale.selfTarget;
+      const received = scale.cs && onHero ? Math.max(0, 1 + scale.cs.stats.healingReceived / 100) : 1;
+      const text = received !== 1 ? scaledRange(e.amount, scale, received) : amountText(e.amount, scale);
+      return `Heals ${text} HP${onHero ? '' : ' on the target'}${e.part === 'worst' ? ', the worst part first' : ''}${chance}`;
+    }
     case 'essence':
       return `${e.amount >= 0 ? 'Restores' : 'Drains'} ${Math.abs(e.amount)} essence${chance}`;
     case 'stress':
@@ -102,7 +123,7 @@ function effectText(e: Effect, scale: Scale, weaponType: string | undefined): st
       const name = `${e.severity === 'heavy' ? 'Heavy ' : ''}${statusName(e.status)}`;
       const perTurn = e.status === 'bleed' || e.status === 'blight' || e.status === 'burn' || e.status === 'regen';
       const strength = e.potency ? ` (${e.potency}${e.status === 'guard' || e.status === 'riposte' ? '%' : perTurn ? ' per turn' : ''})` : '';
-      return `${name}${strength}${e.stacks && e.stacks > 1 ? ` ×${e.stacks}` : ''} ${turns(e.duration)}${self}${chance}`;
+      return `${name}${strength}${e.stacks && e.stacks > 1 ? ` ×${e.stacks}` : ''} ${lasts(e.status, e.duration)}${self}${chance}`;
     }
     case 'cleanse':
       return `Removes ${e.statuses === 'negative' ? 'every ailment' : e.statuses.map(statusName).join(', ')}${e.maxSeverity === 'light' ? ' (light bleeds only)' : ''}${self}${chance}`;
@@ -152,6 +173,11 @@ function describeEffects(effects: readonly Effect[], scale: Scale, weaponType: s
 }
 
 function costLines(cost: ActionCost, hero: Hero | undefined, have: { essence: number; torsoHp: number } | undefined): DescriptionLine[] {
+  const onBelt = (baseId: string): number => {
+    let n = 0;
+    for (const p of hero ? beltPlacements(hero) : []) if (p.item.baseId === baseId) n += p.item.stack;
+    return n;
+  };
   const out: DescriptionLine[] = [];
   const line = (text: string, met?: boolean): void => {
     const l: DescriptionLine = { kind: 'cost', text };
@@ -160,21 +186,22 @@ function costLines(cost: ActionCost, hero: Hero | undefined, have: { essence: nu
   };
   if (cost.essence) line(`${cost.essence} essence`, have ? have.essence >= cost.essence : undefined);
   if (cost.hp) line(`${cost.hp} HP from the torso (blood price)`, have ? have.torsoHp > cost.hp : undefined);
-  if (cost.ammo) line(`${cost.ammo.count} × ${itemBaseName(cost.ammo.baseId)} from the belt`);
+  if (cost.ammo) line(`${cost.ammo.count} × ${itemBaseName(cost.ammo.baseId)} from the belt`, hero ? onBelt(cost.ammo.baseId) >= cost.ammo.count : undefined);
   if (cost.cooldown) line(`Cooldown ${cost.cooldown} turn${cost.cooldown === 1 ? '' : 's'}`);
   return out;
 }
 
 /**
  * A spell as a scroll or as a tome: effects, target, accuracy, cost (charges for a scroll, essence and cooldown
- * for a tome, the blood price of blood spells) and requirements. With `hero`: numbers for his Intellect and spell
- * power, and `met` on every requirement and payable cost (as `checkSpellRequirements` judges them outside a
- * fight; a corpse is never there outside one).
+ * for a tome, the blood price of blood spells — and of every essence cost under `blood_magic`) and requirements.
+ * With `hero`: numbers for his Intellect and spell power (heals on himself through his `healingReceived`), and
+ * `met` on every requirement and payable cost, as `checkSpellRequirements(hero, spell, form, undefined, slot)`
+ * judges them outside a fight (a corpse is never there outside one; a sealed slot is an unmet requirement).
  */
-export function describeSpell(spellId: SpellId, form: SpellForm, hero?: Hero): ActionDescription {
+export function describeSpell(spellId: SpellId, form: SpellForm, hero?: Hero, slot?: number): ActionDescription {
   const spell = getSpell(spellId);
   const cs = hero ? heroStats(hero, 100, undefined) : undefined;
-  const scale: Scale = { kind: 'spell' };
+  const scale: Scale = { kind: 'spell', selfTarget: spell.target.side === 'self' };
   if (cs) scale.cs = cs;
   const lines = describeEffects(spell.effects, scale, undefined);
   lines.push({ kind: 'target', text: targetText(spell.target) });
@@ -217,20 +244,31 @@ export function describeSpell(spellId: SpellId, form: SpellForm, hero?: Hero): A
     need(text, 'stress');
   }
   if (req.corpse) need('A corpse on the field', 'corpse');
+  // contract-5: a prepared copy in a sealed slot cannot be cast (as `checkSpellRequirements` judges it: the given
+  // slot, or every prepared copy of this form when no slot is given).
+  if (hero && cs) {
+    const baseId = `${form}_${spellId}`;
+    const held = hero.inventory.scrolls.map((item, i) => (item?.baseId === baseId ? i : -1)).filter((i) => i >= 0);
+    const sealed = slot !== undefined ? isSealedSlot(slot, cs.stats.scrollSlots) : held.length > 0 && held.every((i) => isSealedSlot(i, cs.stats.scrollSlots));
+    if (sealed) lines.push({ kind: 'requirement', text: 'An open scroll slot (this one is sealed: the mind no longer holds it)', met: false });
+  }
   return { name: spell.name, summary: spell.description, lines };
 }
 
 /**
  * A skill (weapon, rune, basic or enemy): effects, target, accuracy and crit, cost. With `hero`: numbers for the
- * weapon that grants it as he holds it, and whether he can use it now is on the cost lines (`met`).
+ * weapon that grants it as he holds it, the cost he would really pay (`blood_magic`), and `met` on the cost lines
+ * (essence, blood, ammunition on the belt).
  */
 export function describeSkill(skillId: SkillId, hero?: Hero): ActionDescription {
   const skill = getSkill(skillId);
-  const scale: Scale = { kind: 'skill' };
+  const scale: Scale = { kind: 'skill', selfTarget: skill.target.side === 'self' };
   let weaponType: string | undefined;
+  let bloodMagic = false;
   if (hero && skill.source !== 'enemy') {
     const cs = heroStats(hero, 100, undefined);
     scale.cs = cs;
+    bloodMagic = cs.rules.includes('blood_magic');
     const src = skillSources(hero, cs.bonusSkills).find((s) => s.skillId === skillId);
     const weapon = src ? weaponFor(hero, src) : undefined;
     if (weapon && weapon.damage[1] > 0) {
@@ -242,6 +280,7 @@ export function describeSkill(skillId: SkillId, hero?: Hero): ActionDescription 
   if (skill.calledShot) lines.push({ kind: 'effect', text: `Aims for the ${skill.calledShot.parts.join(' or ')}` });
   lines.push({ kind: 'target', text: targetText(skill.target) });
   if (skill.accuracy !== undefined) lines.push({ kind: 'accuracy', text: `Accuracy ${skill.accuracy}${skill.critBonus ? `, crit ${skill.critBonus > 0 ? '+' : ''}${skill.critBonus}` : ''}` });
-  lines.push(...costLines(skill.cost ?? {}, hero, hero ? { essence: hero.essence, torsoHp: hero.body.parts.torso.hp } : undefined));
+  // What is actually paid: under `blood_magic` an essence cost is taken from the torso instead.
+  lines.push(...costLines(costPaid(skill.cost, bloodMagic), hero, hero ? { essence: hero.essence, torsoHp: hero.body.parts.torso.hp } : undefined));
   return { name: skill.name, summary: skill.description, lines };
 }
