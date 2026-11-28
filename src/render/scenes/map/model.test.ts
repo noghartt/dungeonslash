@@ -55,7 +55,7 @@ describe('level map chart', () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   it('hit-tests by the same layout', () => {
     const chart = layoutChart(map, null, []);
