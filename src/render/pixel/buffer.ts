@@ -82,12 +82,16 @@ export class PixelBuffer {
       this.data[i] = a >= 1 ? c >>> 0 : rgba(red(c), green(c), blue(c), Math.round(255 * a));
       return;
     }
-    const u = 1 - a;
+    // Porter-Duff source-over: out = src + dst * (1 - src)
+    const da = alpha(d) / 255;
+    const oa = a + da * (1 - a);
+    const k = (da * (1 - a)) / oa;
+    const s = a / oa;
     this.data[i] = rgba(
-      red(d) * u + red(c) * a,
-      green(d) * u + green(c) * a,
-      blue(d) * u + blue(c) * a,
-      Math.max(alpha(d), Math.round(255 * a)),
+      red(d) * k + red(c) * s,
+      green(d) * k + green(c) * s,
+      blue(d) * k + blue(c) * s,
+      Math.round(255 * oa),
     );
   }
 

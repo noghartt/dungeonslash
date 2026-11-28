@@ -136,3 +136,25 @@ describe('gib flight', () => {
     for (let t = 0; t < 3000; t += 16) expect(gibFlight(t, 100, 200, 0.05, -0.2, 0.01, 260).y).toBeLessThanOrEqual(260.0001);
   });
 });
+
+describe('light map footprint cache', () => {
+  it('a cached footprint lights exactly like a fresh map', () => {
+    const lights = [
+      { x: 30, y: 20, radius: 25, color: [1, 0.9, 0.7] as const, flicker: 0.2, seed: 3 },
+      { x: 60, y: 30, radius: 12, color: [0.5, 0.7, 1] as const, squash: 0.5 },
+    ];
+    const warm = new LightMap(80, 40, { steps: 5, edge: 0.3 });
+    for (let t = 0; t < 400; t += 37) warm.render(lights, t);
+    for (const t of [0, 111, 222]) {
+      const fresh = new LightMap(80, 40, { steps: 5, edge: 0.3 }).render(lights, t);
+      expect(Array.from(warm.render(lights, t).rgb)).toEqual(Array.from(fresh.rgb));
+    }
+  });
+
+  it('rejects band settings that would break the cache or loop', () => {
+    expect(() => new LightMap(10, 10, { cell: 0 })).toThrow();
+    expect(() => new LightMap(10, 10, { steps: 0 })).toThrow();
+    expect(() => new LightMap(10, 10, { steps: 2.5 })).toThrow();
+    expect(() => new LightMap(10, 10, { edge: 2 })).toThrow();
+  });
+});

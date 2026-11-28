@@ -81,20 +81,28 @@ export class LightMap {
   /** Per-pixel RGB multipliers after render(). */
   readonly rgb: Float32Array;
   ambient: RGB;
-  steps: number;
-  edge: number;
-  cell: number;
+  /** Band structure is fixed per map (light footprints are cached against it): set it in the constructor. */
+  readonly steps: number;
+  readonly edge: number;
+  readonly cell: number;
   maxLight: number;
   vignette: number;
 
   constructor(w: number, h: number, opts: LightMapOptions = {}) {
+    if (!Number.isInteger(w) || !Number.isInteger(h) || w <= 0 || h <= 0) throw new Error(`bad light map size ${w}x${h}`);
+    const steps = opts.steps ?? 6;
+    const edge = opts.edge ?? 0.45;
+    const cell = opts.cell ?? 1;
+    if (!Number.isInteger(steps) || steps < 1 || steps > 255) throw new Error(`light map steps must be an integer 1..255: ${steps}`);
+    if (!Number.isInteger(cell) || cell < 1) throw new Error(`light map cell must be an integer >= 1: ${cell}`);
+    if (!(edge >= 0 && edge <= 1)) throw new Error(`light map edge must be 0..1: ${edge}`);
     this.w = w;
     this.h = h;
     this.rgb = new Float32Array(w * h * 3);
     this.ambient = opts.ambient ?? AMBIENT.crypt;
-    this.steps = opts.steps ?? 6;
-    this.edge = opts.edge ?? 0.45;
-    this.cell = opts.cell ?? 1;
+    this.steps = steps;
+    this.edge = edge;
+    this.cell = cell;
     this.maxLight = opts.maxLight ?? 1.6;
     this.vignette = opts.vignette ?? 0;
   }
@@ -166,7 +174,7 @@ export class LightMap {
    * position/size/shape, so a flickering torch costs one table walk per frame instead of sqrt/pow/dither per pixel.
    */
   private pattern(x: number, y: number, radius: number, squash: number, p: number): { x0: number; y0: number; bw: number; bands: Uint8Array } {
-    const key = `${x}|${y}|${radius}|${squash}|${p}`;
+    const key = `${x}|${y}|${radius}|${squash}|${p}|${this.steps}|${this.edge}|${this.cell}`;
     const hit = this.patterns.get(key);
     if (hit) {
       // refresh LRU position
@@ -202,11 +210,20 @@ export class LightMap {
     }
     const made = { x0, y0, bw, bands };
     this.patterns.set(key, made);
-    if (this.patterns.size > 512) this.patterns.delete(this.patterns.keys().next().value!);
+    this.patternBytes += bands.byteLength;
+    // bounded by count and by bytes (big torches are ~150 KB each), oldest first
+    while (this.patterns.size > 512 || this.patternBytes > LightMap.PATTERN_BUDGET) {
+      const oldest = this.patterns.keys().next().value!;
+      this.patternBytes -= this.patterns.get(oldest)!.bands.byteLength;
+      this.patterns.delete(oldest);
+    }
     return made;
   }
 
+  /** Byte budget of the light footprint cache per map. */
+  static PATTERN_BUDGET = 16 * 1024 * 1024;
   private patterns = new Map<string, { x0: number; y0: number; bw: number; bands: Uint8Array }>();
+  private patternBytes = 0;
 
   private addLight(rgb: Float32Array, L: Light, tMs: number): void {
     const w = this.w;

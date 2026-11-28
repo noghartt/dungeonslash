@@ -51,6 +51,11 @@ describe('PixelBuffer primitives', () => {
     b.blend(0, 0, PAL.stone[0]!, 0.5);
     expect(b.get(0, 0)).not.toBe(PAL.bone[6]);
     expect(b.get(0, 0) >>> 24).toBe(255);
+    // two 50 % layers over nothing give ~75 % coverage (source-over)
+    const c = new PixelBuffer(1, 1);
+    c.blend(0, 0, PAL.stone[5]!, 0.5);
+    c.blend(0, 0, PAL.stone[5]!, 0.5);
+    expect(Math.abs((c.get(0, 0) >>> 24) - 191)).toBeLessThanOrEqual(1);
   });
 
   it('plot() ignores transparent colours, set() writes them', () => {
