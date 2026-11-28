@@ -3,7 +3,8 @@
  * sim-character). One file, so the rest of the module does not care whether they have landed.
  */
 import type { ItemBaseId, TraumaId, WoundId } from '../../data/ids';
-import { DEFAULT_TRAUMA_CURE_COST, DEFAULT_WOUND_COST } from '../../data/shops';
+import { DEFAULT_TRAUMA_CURE_COST } from '../../data/shops';
+import { TRAUMA_DEFS, WOUND_DEFS } from '../../data/body';
 import type { ItemBaseDef } from '../types';
 
 const BASES: readonly ItemBaseDef[] = [];
@@ -17,15 +18,14 @@ export function findItemBase(id: ItemBaseId): ItemBaseDef | undefined {
 }
 
 export function traumaCureCost(id: TraumaId): number {
-  void id;
-  return DEFAULT_TRAUMA_CURE_COST;
+  return TRAUMA_DEFS[id]?.cureCost ?? DEFAULT_TRAUMA_CURE_COST;
 }
 
 export function traumaIsPositive(id: TraumaId): boolean {
-  return ['hardened', 'eagle_eye', 'iron_gut', 'night_owl', 'bloodlust', 'lucky', 'quick_reflexes', 'steady_hands'].includes(id);
+  return TRAUMA_DEFS[id]?.positive ?? false;
 }
 
-/** Surgeon price of a wound type; undefined = the Surgeon cannot heal it (severed → prosthetic). */
+/** Surgeon price of a wound type; undefined = the Surgeon cannot heal it (severed → prosthetic, lost eye → transplant). */
 export function woundSurgeonCost(type: WoundId): number | undefined {
-  return type === 'severed' ? undefined : DEFAULT_WOUND_COST;
+  return WOUND_DEFS[type]?.surgeonCost;
 }
