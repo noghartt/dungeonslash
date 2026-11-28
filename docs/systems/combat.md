@@ -198,8 +198,9 @@ A rule's `who: 'target'` conditions pick the target of an action aimed at an ene
 a tree skill a weapon also grants) is used through a usable source.
 
 `validateTactics(hero, rules)`: unknown ids, malformed conditions, duplicate rule ids → `error`; a skill no
-equipped weapon grants, a spell that is not prepared, an item that is not on the belt → `warning` (the rule is
-skipped at runtime). `setTactics(hero, rules)` refuses lists with errors.
+equipped weapon grants, a hand that cannot use it, a sealed scroll slot → `warning`; a spell that is not
+prepared, an item that is not on the belt → `info` ("Waits until you carry Fire Bomb on the belt."): the rule
+only waits, as the default lists do on purpose. Warnings and infos are skipped at runtime. `setTactics(hero, rules)` refuses lists with errors.
 
 **Default tactics** (`defaultTactics(origin)` in `src/data/skills/tactics.ts`): first the survival block —
 on Death's Door: greater vial, vial, `rite_of_mending`, a bandage when none of those is left; greater vial < 30% HP; vial < 35%; tourniquet when
@@ -256,6 +257,13 @@ re-announced, so the plates stay honest. A flurry (`random` scope) announces its
   killed (and only that one) and heals 8% of max HP.
 * **XP**: Σ `xp × (1 + 0.3 × (level − 1))` of the slain × `xpGain` (also on a flight or a defeat). Creatures
   summoned during a fight give neither XP nor loot.
+
+**Descriptions for tooltips** (`describe.ts`, exported from sim/combat): `describeSpell(spellId, form, hero?)`
+and `describeSkill(skillId, hero?)` return `{ name, summary, lines }`, each line `{ kind: 'effect' | 'target' |
+'accuracy' | 'cost' | 'requirement', text, met? }` in reading order. Without a hero the amounts are formulas
+("2–4 + 0.1× Intellect fire damage", "1.25× weapon pierce damage"); with one they are his numbers (attributes,
+spell power or physical damage, the weapon that grants the skill) and every requirement and payable cost carries
+`met`, judged as `checkSpellRequirements` does outside a fight.
 
 ## 9. Balance
 

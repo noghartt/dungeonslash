@@ -16,7 +16,7 @@ numbers live in `docs/systems/world.md` (code: `src/sim/dungeon/`, `src/sim/run/
 * **Seeds derive from labels, never from a running stream.** Run `hashSeed(state.seed, 'run', meta.expeditions)`;
   level `hashSeed(run.seed, 'level', dungeon, depth)`; room `hashSeed(run.seed, 'room', dungeon, depth, nodeId)`;
   fight `hashSeed(run.seed, depth, nodeId, 'fight', attempt)` (contract-2). A map or room therefore never depends on
-  what happened before it. (Fled fights: see ADR 0022; the attempt number is kept for old saves.)
+  what happened before it. (The fight seed still carries an attempt number; it stays 0 now that a fled fight is passed, not restarted: ADR 0022.)
 * **Levels are layered DAGs** (`src/sim/dungeon/level.ts`): 9–12 rows (+1 per three depths, max 12) of 2–4 nodes, the
   boss alone in the last row, a camp row of rests (one merchant) before it, edges as a monotone staircase walk so
   **edges never cross**, branches and merges appear by themselves. Room types are rolled from `DungeonDef.roomWeights`
@@ -35,7 +35,7 @@ numbers live in `docs/systems/world.md` (code: `src/sim/dungeon/`, `src/sim/run/
   (`src/sim/dungeon/light.ts`); loot gets better in the dark (`rollLoot`). A meal is due every 5–7 rooms; without a
   ration the hero starves (5 % max HP to the torso and 8 stress per room). **Damage over time never rolls the
   deathblow**; starvation and heart attacks can kill.
-* **Rooms are `EventDef`s** (ADR 0016) plus built-in behaviour for chests (locked, mimic), traps (detected or sprung),
+* **Rooms are `EventDef`s** (ADR 0016) plus built-in behaviour for chests (locked, mimic), traps (detected: they bar the way until disarmed, edged past or turned back from, ADR 0022; or sprung),
   shrines, rest sites, exits and bosses (`src/sim/run/rooms.ts`). A check's chance is `clamp(50 + 5 × (score −
   difficulty), 5, 95)` and the chance shown is the chance rolled. Items, coins and loot go to the room's **loot pile**
   (grid `loot`, grown in place by four rows until everything fits, so nothing is silently dropped).

@@ -40,3 +40,17 @@ describe('shop registry', () => {
     expect(VAULT_UPGRADE_COSTS).toHaveLength(7);
   });
 });
+
+describe('never stranded (R4, #709)', () => {
+  it('every origin\'s kit weapons, off-hands and ammo are always stocked somewhere in the village', async () => {
+    const { ORIGIN_DEFS } = await import('../origins');
+    const { getItemBase } = await import('../items');
+    const staples = new Set(SHOP_DEFS.filter((s) => s.building).flatMap((s) => s.staples));
+    for (const origin of Object.values(ORIGIN_DEFS)) {
+      for (const { baseId } of origin.kit) {
+        const base = getItemBase(baseId);
+        if (base.kind === 'weapon' || base.kind === 'offhand' || base.kind === 'ammo') expect(staples.has(baseId), `${origin.id}: ${baseId}`).toBe(true);
+      }
+    }
+  });
+});
