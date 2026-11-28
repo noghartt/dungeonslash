@@ -1,7 +1,11 @@
 // Every Ossuary creature model, in gallery order.
 
 import type { CreatureModel } from './kit/model';
+import { cryptAcolyte } from './acolyte';
 import { ghoul } from './ghoul';
+import { graveKnight } from './grave-knight';
+import { mimic } from './mimic';
+import { boneRatSwarm } from './rat-swarm';
 import { boneThrall, skeletonArcher, skeletonSoldier } from './skeletons';
 
-export const MODELS: readonly CreatureModel[] = [skeletonSoldier, skeletonArcher, ghoul, boneThrall];
+export const MODELS: readonly CreatureModel[] = [skeletonSoldier, skeletonArcher, ghoul, boneRatSwarm, cryptAcolyte, graveKnight, mimic, boneThrall];

@@ -13,7 +13,7 @@ import { parseSprite } from '../../pixel/sprite';
 import { humanoidSkeleton, type HumanoidProportions } from '../../pixel/styleframe/humanoid';
 import { drawBlade, pt } from '../../pixel/styleframe/parts';
 import { B, BL, BONE, F, OLD_BONE, R, S, ST, T, V, along, bonyLimb, boneClaw, boneStumpOf, glowDot, limb, neckStumpOf, num, ragFill, rd, sinew } from './kit/draw';
-import { FWD, clip, deathAnims, finishAnims, hitAnim, idleAnim, key, staggerAnim, walkAnim, type HAnim, type HStyle } from './kit/humanoid';
+import { FWD, clip, finishAnims, idleAnim, key, stockAnims, type HAnim, type HStyle } from './kit/humanoid';
 import type { CreatureModel } from './kit/model';
 
 export const SKELETON_PROPORTIONS: HumanoidProportions = {
@@ -571,10 +571,7 @@ function shoveAnim(st: HStyle, duration = 640): HAnim {
 function commonAnims(st: HStyle): Record<string, HAnim> {
   return {
     idle: idleAnim(st, (t) => ({ jaw: chatter(t) })),
-    advance: walkAnim(st, { period: 760, stride: 0.45, lean: 0.06 }),
-    hit: hitAnim(st),
-    stagger: staggerAnim(st),
-    ...deathAnims(st),
+    ...stockAnims(st, { walk: { period: 760, stride: 0.45, lean: 0.06 } }),
   };
 }
 
@@ -645,7 +642,7 @@ function shootAnim(st: HStyle, duration = 980): HAnim {
     ],
     {
       duration,
-      marks: { nock: 0.2, release: 0.66, impact: 0.66 },
+      marks: { nock: 0.2, release: 0.66 },
       state: (t) => {
         const drawing = t > duration * 0.2 && t < release;
         const pull = drawing ? Math.min(1, (t - duration * 0.2) / (duration * 0.3)) : 0;

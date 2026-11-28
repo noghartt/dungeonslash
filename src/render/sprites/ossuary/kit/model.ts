@@ -6,6 +6,7 @@ import type { CreaturePartId } from '../../../../data/ids';
 import { PixelBuffer } from '../../../pixel/buffer';
 import { drawRig, drawSmearTrail, hiddenBones, solve, stepTime, subtree, type BoneXf, type Pose, type RigDef } from '../../../pixel/rig';
 import { PAL } from '../../../pixel/palette';
+import type { Light } from '../../../pixel/light';
 
 export interface FrameState {
   /** animation name (a key of `CreatureModel.anims`) */
@@ -80,6 +81,8 @@ export interface CreatureModel {
   blood: 'fresh' | 'undead' | 'sick' | 'violet';
   /** named points in rig space for the pose of a frame (head, chest, hand, muzzle...) */
   anchors?(xf: Record<string, BoneXf>, s: AnimContext): Record<string, readonly [number, number]>;
+  /** lights the creature carries (candle, marrow lantern, ghost eyes), in rig space relative to the anchor */
+  lights?(xf: Record<string, BoneXf>, s: AnimContext): Light[];
   /** forms (boss phases) this model draws, '' first */
   forms?: readonly string[];
   variants?: number;
@@ -87,6 +90,8 @@ export interface CreatureModel {
   gibPose?: Pose;
   /** extra `ctx.state` for every frame */
   state?(s: AnimContext): Record<string, unknown>;
+  /** horizontal step between frames on the review sheets (default 2/3 of the frame width) */
+  sheetStep?: number;
   /** rank slots taken on the floor line (1 = 80 px) */
   slots: 1 | 2;
   /** body height in px (for plates above the head) */
@@ -216,4 +221,32 @@ export function renderGib(m: CreatureModel, part: CreaturePartId, s: Partial<Fra
   if (!b) return undefined;
   const px = flipX ? W - 1 - W / 2 : W / 2;
   return { buf: g.crop(b.x, b.y, b.w, b.h), pivot: [Math.round(px - b.x), Math.round(W / 2 - b.y)] };
+}
+
+/**
+ * A part cut off NOW: its bone subtree in the pose and facing of the frame `s`, cropped, with the cut as pivot and
+ * `from` = where that cut is relative to the actor's anchor on screen. Bones already lost are left out.
+ */
+export function renderGibIn(m: CreatureModel, part: CreaturePartId, s: FrameState): (Gib & { from: [number, number] }) | undefined {
+  const bone = m.partBone[part];
+  if (!bone) return undefined;
+  const sk = m.rig.skeleton;
+  const { pose, ctx, anim, t } = poseOf(m, s);
+  if (ctx.gone.has(bone)) return undefined;
+  const xf = solve(sk, pose, 0, 0);
+  const j = xf[bone]!;
+  const only = new Set([...subtree(sk, bone)].filter((b) => !ctx.gone.has(b)));
+  const W = Math.max(m.w, m.h) * 2;
+  const origin: [number, number] = [Math.round(W / 2 - j.x0), Math.round(W / 2 - j.y0)];
+  const flipX = s.facing === 'left';
+  const state = { ...(m.state?.(ctx) ?? {}), ...(anim.state?.(t, ctx) ?? {}), lost: s.lost, form: s.form, variant: s.variant, hp: s.hp, anim: 'gib', animT: 0, hidden: new Set<string>(), gib: true };
+  const g = new PixelBuffer(W, W);
+  drawRig(g, m.rig, pose, { w: W, h: W, origin, t: s.clock, state, only, flipX });
+  const b = g.bounds();
+  if (!b) return undefined;
+  // the joint sits at origin + j = W / 2 (rounded); mirrored frames map x -> W - 1 - x
+  const jx = origin[0] + j.x0;
+  const px = flipX ? W - 1 - jx : jx;
+  const py = origin[1] + j.y0;
+  return { buf: g.crop(b.x, b.y, b.w, b.h), pivot: [Math.round(px - b.x), Math.round(py - b.y)], from: [Math.round(flipX ? -j.x0 : j.x0), Math.round(j.y0)] };
 }

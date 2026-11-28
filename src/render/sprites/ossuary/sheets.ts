@@ -39,7 +39,7 @@ function cellOf(m: CreatureModel): { cw: number; ch: number } {
   return { cw: m.w, ch: m.h };
 }
 /** Horizontal step between frames of a strip: frames overlap their empty margins. */
-const stepOf = (m: CreatureModel): number => Math.round(m.w * 0.66);
+const stepOf = (m: CreatureModel): number => m.sheetStep ?? Math.round(m.w * 0.66);
 
 /** A film strip: `times` (ms) of one animation side by side, each labelled with its time (and mark names). */
 export function strip(m: CreatureModel, anim: string, times: readonly number[], over: Partial<FrameState> = {}, step?: number): PixelBuffer {
@@ -146,7 +146,7 @@ function creatureSheets(m: CreatureModel): Sheet[] {
   });
   out.push(idle('', '', `${m.id} idle`));
   for (const f of (m.forms ?? []).slice(1)) out.push(idle(f, `_${f}`, `${m.id} idle, form ${f}`));
-  const names = Object.keys(m.anims).filter((n) => n !== 'idle' && n !== 'dead');
+  const names = Object.keys(m.anims).filter((n) => n !== 'idle' && n !== 'dead' && n !== 'advance' && n !== 'retreat');
   for (const name of names) {
     const a = animOf(m, name);
     const n = Math.max(5, Math.min(m.w > 200 ? 6 : 8, Math.round(a.duration / 130) + 1));

@@ -171,7 +171,7 @@ export function idleAnim(st: HStyle, extra?: (t: number, s: AnimContext) => Angl
 }
 
 /** Shambling walk cycle (looping). `stride` = thigh swing in radians, `lean` = extra forward lean. */
-export function walkAnim(st: HStyle, o: { period?: number; stride?: number; lean?: number; armSwing?: number; lift?: number } = {}): HAnim {
+export function walkAnim(st: HStyle, o: { period?: number; stride?: number; lean?: number; armSwing?: number; lift?: number; reverse?: boolean } = {}): HAnim {
   const period = o.period ?? 720;
   const stride = o.stride ?? 0.5;
   const swing = o.armSwing ?? 0.12;
@@ -179,9 +179,9 @@ export function walkAnim(st: HStyle, o: { period?: number; stride?: number; lean
   return {
     duration: period,
     loop: true,
-    marks: { step: period * 0.25, step2: period * 0.75 },
+    marks: { step: Math.round(period * 0.25), step2: Math.round(period * 0.75) },
     pose: (t0) => {
-      const t = stepTime(t0, 10);
+      const t = stepTime(o.reverse ? period - (t0 % period) : t0, 10);
       const ph = (t / period) * Math.PI * 2;
       const leg = (p: number): [number, number] => {
         const th = 0.08 + stride * Math.sin(p);
@@ -236,6 +236,36 @@ export function hitAnim(st: HStyle, k = 1, duration = 620): HAnim {
     ],
     { duration, flash: hitFlash, marks: { recover: 0.45 } },
   );
+}
+
+/** Lean out of the way and come back (a miss against this body). */
+export function dodgeAnim(st: HStyle, k = 1, duration = 520): HAnim {
+  const L = st.limbs;
+  return clip(
+    st,
+    [
+      { at: 0 },
+      { at: 0.3, ease: ease.out, trunk: { torso: -0.5 * k, pelvis: -0.12 * k, head: 0.2 * k }, limbs: { thighB: (L.thighB ?? 0) - 0.4 * k, shinB: (L.shinB ?? 0) - 0.5 * k, thighF: (L.thighF ?? 0) + 0.1, armF: (L.armF ?? 0) - 0.3 * k, armB: (L.armB ?? 0) - 0.5 * k }, root: [-9 * k, 0] },
+      { at: 0.62, ease: ease.inOut, trunk: { torso: -0.4 * k, pelvis: -0.1 * k, head: 0.15 * k }, limbs: { thighB: (L.thighB ?? 0) - 0.35 * k, shinB: (L.shinB ?? 0) - 0.45 * k, armB: (L.armB ?? 0) - 0.4 * k }, root: [-8 * k, 0] },
+      { at: 1, ease: ease.inOut },
+    ],
+    { duration },
+  );
+}
+
+/** The loops and reactions every humanoid shares: walk, advance, retreat, hit, stagger, dodge, death, dead. */
+export function stockAnims(st: HStyle, o: { walk?: Parameters<typeof walkAnim>[1]; recoil?: number; death?: Parameters<typeof deathAnims>[1] } = {}): Record<string, HAnim> {
+  const w = o.walk ?? {};
+  const period = w.period ?? 720;
+  return {
+    walk: walkAnim(st, w),
+    advance: walkAnim(st, { ...w, period: Math.round(period * 0.72), lean: (w.lean ?? 0.08) + 0.1, stride: (w.stride ?? 0.5) + 0.08 }),
+    retreat: walkAnim(st, { ...w, period: Math.round(period * 0.9), lean: -0.06, reverse: true }),
+    hit: hitAnim(st, o.recoil ?? 1),
+    stagger: staggerAnim(st, o.recoil ?? 1),
+    dodge: dodgeAnim(st, o.recoil ?? 1),
+    ...deathAnims(st, o.death),
+  };
 }
 
 /** Reeling: a long loss of balance (stuns, heavy crits): two steps back, weapon low, head lolling, then back. */

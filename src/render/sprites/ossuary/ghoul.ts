@@ -11,7 +11,7 @@ import { ease, osc, stepTime, type Part, type RigContext, type RigDef } from '..
 import { parseSprite } from '../../pixel/sprite';
 import { humanoidSkeleton, type HumanoidProportions } from '../../pixel/styleframe/humanoid';
 import { B, BL, F, S, SK, T, along, fleshStumpOf, limb, local, pt, ragFill, rd } from './kit/draw';
-import { FWD, clip, deathAnims, finishAnims, hitAnim, idleAnim, key, staggerAnim, walkAnim, type HAnim, type HStyle } from './kit/humanoid';
+import { FWD, clip, finishAnims, idleAnim, key, stockAnims, type HAnim, type HStyle } from './kit/humanoid';
 import type { CreatureModel } from './kit/model';
 
 const PROPORTIONS: HumanoidProportions = {
@@ -266,13 +266,14 @@ export const ghoul: CreatureModel = {
   severable: ['head', 'armL', 'armR', 'legL', 'legR'],
   anims: finishAnims(GHOUL, {
     idle: idleAnim(GHOUL, (t) => ({ head: twitch(t), jaw: -0.25 + 0.15 * Math.sin(t / 180) + twitch(t), neck: -twitch(t) * 0.5 }), 1.6),
-    advance: walkAnim(GHOUL, { period: 560, stride: 0.55, lean: 0.12, armSwing: 0.45, lift: 2 }),
+    ...stockAnims(GHOUL, {
+      walk: { period: 620, stride: 0.55, lean: 0.12, armSwing: 0.45, lift: 2 },
+      recoil: 0.8,
+      death: { trunk: { jaw: -1.0, head: -0.5 }, arms: { armF: FWD + 0.25, foreF: FWD - 0.2, armB: FWD - 0.1, foreB: FWD + 0.3 }, lie: 5 },
+    }),
     claw: clawAnim(GHOUL),
     bite: biteAnim(GHOUL),
     shriek: howlAnim(GHOUL),
-    hit: hitAnim(GHOUL, 0.8),
-    stagger: staggerAnim(GHOUL, 0.8),
-    ...deathAnims(GHOUL, { trunk: { jaw: -1.0, head: -0.5 }, arms: { armF: FWD + 0.25, foreF: FWD - 0.2, armB: FWD - 0.1, foreB: FWD + 0.3 }, lie: 5 }),
   }),
   emissive: [T[7]!],
   blood: 'undead',
