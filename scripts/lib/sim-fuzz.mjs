@@ -87,8 +87,9 @@ export function playSeed(api, env, seed, opts = {}) {
       stats.rejected[`${label.replace(/\(.*$/, '')}:${res.reason}`] = (stats.rejected[`${label.replace(/\(.*$/, '')}:${res.reason}`] ?? 0) + 1;
       if (o.check && afterStr !== before) fail('failed-action-changed-state', [`${label} returned ok:false (${res.reason}${res.message ? ': ' + res.message : ''}) but changed the state`], before);
     }
+    // budgets hold in replay mode too: a sim that is only sometimes stuck must not hang the second run
+    if (step > o.maxSteps * (expedition + 1)) fail('step-budget', [`more than ${o.maxSteps} actions in expedition ${expedition + 1} without finishing (stuck loop?). Last: ${actions.slice(-6).join(' → ')}`], before);
     if (o.check) {
-      if (step > o.maxSteps * (expedition + 1)) fail('step-budget', [`more than ${o.maxSteps} actions in expedition ${expedition + 1} without finishing (stuck loop?). Last: ${actions.slice(-6).join(' → ')}`], before);
       const errs = checkState(state, env);
       if (errs.length) fail('invariant', errs.slice(0, 12), before);
       if (state.ids.next < prevIds) fail('invariant', [`ids.next went backwards: ${prevIds} → ${state.ids.next}`], before);
@@ -108,7 +109,7 @@ export function playSeed(api, env, seed, opts = {}) {
         const errs2 = checkDeath(JSON.parse(before), state);
         if (errs2.length) fail('death-rule', errs2, before);
       }
-      if (post) { const bad = post(res, JSON.parse(before)); if (bad) fail('invariant', [`${label}: ${bad}`], before); }
+      if (post && ok) { const bad = post(res, JSON.parse(before)); if (bad) fail('invariant', [`${label}: ${bad}`], before); }
     }
     const h = sha(afterStr);
     hashes.push(h);

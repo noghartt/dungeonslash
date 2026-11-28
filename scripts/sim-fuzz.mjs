@@ -61,7 +61,12 @@ try {
     try {
       res = playSeed(api, env, seed, { ...opts, check: true });
       if (!values['no-determinism']) {
-        const again = playSeed(api, env, seed, { ...opts, check: false, verbose: false });
+        let again;
+        try { again = playSeed(api, env, seed, { ...opts, check: false, verbose: false }); }
+        catch (e2) {
+          if (!(e2 instanceof FuzzFailure)) throw e2;
+          throw new FuzzFailure('non-deterministic', [`the replay of the same seed failed differently from the first run: ${e2.messages[0]}`, 'the first run was clean, so the sim behaves differently on identical input'], { seed, step: e2.step, expedition: e2.expedition, persona: e2.persona, recent: e2.recent, actions: e2.actions, stateBefore: e2.stateBefore, stateAfter: e2.stateAfter, hashes: e2.hashes });
+        }
         if (again.finalHash !== res.finalHash || again.hashes.length !== res.hashes.length || again.hashes.some((h, i) => h !== res.hashes[i])) {
           const i = res.hashes.findIndex((h, k) => h !== again.hashes[k]);
           throw new FuzzFailure('non-deterministic', [`the same seed gave a different state at step ${i < 0 ? Math.min(res.hashes.length, again.hashes.length) : i + 1} (hash ${res.hashes[i]} vs ${again.hashes[i]}); first run's action there: ${res.actions[i < 0 ? 0 : i] ?? '?'}`, 'something in sim reads Math.random / Date.now / an unseeded source or iterates an unordered structure'], { seed, step: i + 1, expedition: -1, persona: res.stats.persona, recent: res.actions.slice(Math.max(0, (i < 0 ? 0 : i) - 12), (i < 0 ? 0 : i) + 1), actions: res.actions, stateBefore: null, stateAfter: null, hashes: res.hashes });

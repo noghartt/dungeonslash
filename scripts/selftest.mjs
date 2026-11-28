@@ -122,7 +122,7 @@ for (const [bug, kind, needle] of [
   ['nondeterministic', 'non-deterministic', 'different state'], ['overlap', 'invariant', 'holds both'], ['nan', 'invariant', 'NaN'], ['throw', 'exception', 'boom in resolveRoom'],
   ['mutate_on_fail', 'failed-action-changed-state', 'changed the state'], ['dup_item', 'invariant', 'duplicated item'], ['death_keeps', 'death-rule', 'secure pouch'],
   ['endless_fight', 'step-budget', 'did not trigger'], ['negative_gold', 'invariant', 'gold ='], ['stuck_map', 'stuck', 'availableMoves is empty'],
-  ['no_xp_levelup', 'invariant', 'level-up lost'], ['shared_ref', 'invariant', 'shared reference'], ['stash_change', 'invariant', 'stash changed'], ['bad_event', 'combat-events', 'NaN'],
+  ['no_xp_levelup', 'invariant', 'level-up lost'], ['map_corrupt', 'invariant', 'has no exits'], ['shared_ref', 'invariant', 'shared reference'], ['stash_change', 'invariant', 'stash changed'], ['bad_event', 'combat-events', 'NaN'],
 ]) {
   await check(`sim:fuzz catches ${bug}`, async () => {
     const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '14'], { env: { MINI_BUG: bug } });
@@ -134,6 +134,17 @@ for (const [bug, kind, needle] of [
     must(art.kind === kind && art.step > 0 && art.recentActions.length > 0 && (art.stateAfter || kind === 'non-deterministic'), `artifact incomplete: kind ${art.kind}, expected ${kind}`);
   });
 }
+for (const [variant, why] of [['poor', 'legitimate rejected purchases (not_enough_gold)'], ['decap', 'a vital-part death with HP left on other parts']]) {
+  await check(`sim:fuzz does not flag correct behaviour: ${why}`, async () => {
+    const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '10'], { env: { MINI_BUG: variant } });
+    must(r.code === 0 && /sim:fuzz ok/.test(r.out), r.out);
+    if (variant === 'poor') must(/not_enough_gold/.test(r.out), 'the bot should have tried (and been refused) at least one purchase');
+  });
+}
+await check('sim:fuzz does not hang when a replay gets stuck (flaky sim)', async () => {
+  const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '2', '--max-steps', '400'], { env: { MINI_BUG: 'flaky_stuck' } });
+  must(r.code === 1 && /non-deterministic/.test(r.out), r.out);
+});
 await check('sim:fuzz --seed replays one seed verbosely; unimplemented areas exit 3 cleanly', async () => {
   const v = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seed', '4', '-v']);
   must(v.code === 0 && /\n\s+\d+ moveTo\(/.test(v.out), v.out);

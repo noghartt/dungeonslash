@@ -238,7 +238,7 @@ export function checkVillage(state) {
   return out;
 }
 
-const levelCache = new Map();
+const levelCache = new Map(); // validateLevel results keyed by the map's full content (a map mutated after generation is re-validated)
 export function checkRun(state, env) {
   const out = [];
   const run = state.run;
@@ -255,9 +255,9 @@ export function checkRun(state, env) {
   const nodes = map?.nodes ?? [];
   const byId = new Map(nodes.map((n) => [n.id, n]));
   if (env.validateLevel && map) {
-    const key = `${map.dungeon}|${map.depth}|${map.seed}`;
+    const key = JSON.stringify(map);
     let errs = levelCache.get(key);
-    if (!errs) { errs = env.validateLevel(map); levelCache.set(key, errs); if (levelCache.size > 200) levelCache.clear(); }
+    if (!errs) { errs = env.validateLevel(map); levelCache.set(key, errs); if (levelCache.size > 50) levelCache.clear(); }
     for (const m of errs) out.push(`map: ${m}`);
   }
   if (run.previous != null && !byId.has(run.previous)) out.push(`run: previous ${run.previous} is not a node of the map`);
@@ -301,7 +301,6 @@ export function checkCombat(cs, hero) {
     if (!Number.isFinite(c.gauge) || c.gauge < 0 || c.gauge > LIMITS.gaugeMax) out.push(`${w}: gauge ${c.gauge}`);
     if (!Number.isFinite(c.essence) || c.essence < 0 || c.essence > c.maxEssence + 1e-9) out.push(`${w}: essence ${c.essence}/${c.maxEssence}`);
     if (c.kind === 'hero' && (c.stress < 0 || c.stress > LIMITS.stressMax)) out.push(`${w}: stress ${c.stress}`);
-    if (!c.alive && c.hp > 0 && !c.deathsDoor) out.push(`${w}: dead with ${c.hp} hp`);
     for (const [k, v] of Object.entries(c.cooldowns ?? {})) if (!Number.isFinite(v) || v < 0) out.push(`${w}: cooldown ${k} = ${v}`);
     for (const s of c.statuses ?? []) if (!Number.isFinite(s.stacks) || s.stacks < 0 || !Number.isFinite(s.potency)) out.push(`${w}: status ${s.status} stacks ${s.stacks} potency ${s.potency}`);
   }

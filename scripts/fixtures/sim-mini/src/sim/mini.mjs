@@ -2,6 +2,7 @@
 // selftest to prove the fuzzer passes a correct sim and catches broken ones: set MINI_BUG=<name> to inject a bug.
 // Bugs: nondeterministic, overlap, nan, throw, mutate_on_fail, dup_item, death_keeps, endless_fight, negative_gold,
 //       stuck_map, no_xp_levelup, shared_ref, stash_change, bad_event, not_implemented.
+let games = 0;
 const BUG = (typeof process !== 'undefined' && process.env.MINI_BUG) || '';
 const bug = (n) => BUG === n;
 
@@ -65,11 +66,12 @@ function addToHero(state, it) {
 function allHeroItems(hero) { const out = []; for (const g of heroGrids(hero)) for (const p of g.items) out.push({ g, p }); return out; }
 
 export function newGame(opts = {}) {
+  games++;
   const state = { version: 1, seed: opts.seed ?? 1, ids: { next: 1 }, hero: null, village: null, run: null, lastRun: null, meta: { expeditions: 0, deaths: 0, extractions: 0, kills: 0, bossesKilled: 0 }, flags: {} };
   if (BUG === 'not_implemented') { const e = new Error('not implemented: sim/stats.createHero'); e.name = 'NotImplementedError'; throw e; }
   Object.defineProperty(state, 'rngf', { value: mkRng(state.seed), enumerable: false });
   state.hero = createHero({ name: opts.name, origin: opts.origin }, { ids: state.ids });
-  state.village = { gold: 250, stash: grid('stash', 10, 12, null), vaultLevel: 0, pouchLevel: 0, shops: {}, unlockedDungeons: ['ossuary', 'crimson_cathedral'], progress: {} };
+  state.village = { gold: BUG === 'poor' ? 5 : 250, stash: grid('stash', 10, 12, null), vaultLevel: 0, pouchLevel: 0, shops: {}, unlockedDungeons: ['ossuary', 'crimson_cathedral'], progress: {} };
   restock(state);
   return state;
 }
@@ -152,6 +154,7 @@ export function moveTo(state, roomId) {
   if (!run || run.status !== 'map' || !availableMoves(run.map, run.position).includes(roomId)) return { ok: false, reason: 'invalid' };
   const node = run.map.nodes.find((n) => n.id === roomId);
   node.visited = true;
+  if (BUG === 'map_corrupt' && run.counters.roomsEntered === 1) run.map.nodes.find((n) => n.row === 2).next = [];
   run.position = roomId;
   run.light = Math.max(0, run.light - 6);
   run.counters.roomsEntered++;
@@ -163,7 +166,7 @@ export function moveTo(state, roomId) {
     const hp = node.type === 'boss' ? 40 : 12;
     room.combat = { id: nid(state, 'c'), rng: 0, context: {}, turn: 0, combatants: [
       { id: 'hero', side: 'hero', kind: 'hero', name: 'Hero', parts: PARTS.map((id) => ({ id, hp: state.hero.body.parts[id].hp, maxHp: 30 })), hp: 0, maxHp: 180, essence: 0, maxEssence: 0, stress: state.hero.mind.stress, gauge: 0, cooldowns: {}, statuses: [], alive: true, deathsDoor: false },
-      { id: 'e1', side: 'enemy', kind: 'enemy', name: 'Ghoul', parts: [{ id: 'torso', hp, maxHp: hp }], hp, maxHp: hp, essence: 0, maxEssence: 0, stress: 0, gauge: 0, cooldowns: {}, statuses: [], alive: true, deathsDoor: false },
+      { id: 'e1', side: 'enemy', kind: 'enemy', name: 'Ghoul', parts: BUG === 'decap' ? [{ id: 'head', hp, maxHp: hp }, { id: 'torso', hp: 20, maxHp: 20 }] : [{ id: 'torso', hp, maxHp: hp }], hp: BUG === 'decap' ? hp + 20 : hp, maxHp: hp, essence: 0, maxEssence: 0, stress: 0, gauge: 0, cooldowns: {}, statuses: [], alive: true, deathsDoor: false },
     ], queue: [], light: run.light, tactics: [], outcome: null, result: null, started: false };
     room.combat.combatants[0].hp = room.combat.combatants[0].parts.reduce((a, p) => a + p.hp, 0);
   } else if (node.type === 'treasure') {
@@ -200,15 +203,15 @@ export function advanceCombat(state) {
   if (!cs || room.phase !== 'combat') return { events: [], runEvents: [] };
   const events = [];
   if (!cs.started) { cs.started = true; events.push({ type: 'combatStart', combatants: ['hero', 'e1'], ambush: 'none', light: cs.light }); }
-  if (BUG === 'endless_fight') { cs.turn++; return { events: [{ type: 'turnStart', actor: 'hero', turn: cs.turn }], runEvents: [] }; }
+  if (BUG === 'endless_fight' || (BUG === 'flaky_stuck' && games >= 2)) { cs.turn++; return { events: [{ type: 'turnStart', actor: 'hero', turn: cs.turn }], runEvents: [] }; }
   const hero = cs.combatants[0], foe = cs.combatants[1];
   cs.turn++;
   events.push({ type: 'turnStart', actor: 'hero', turn: cs.turn });
   const dmg = 3 + Math.floor(rnd(state) * 6);
-  foe.parts[0].hp = Math.max(0, foe.parts[0].hp - dmg); foe.hp = foe.parts[0].hp;
+  foe.parts[0].hp = Math.max(0, foe.parts[0].hp - dmg); foe.hp = foe.parts.reduce((a, p) => a + p.hp, 0);
   events.push({ type: 'damage', actor: 'hero', target: 'e1', amount: dmg, mitigated: 0, damageType: 'slash', crit: false, hp: foe.hp, source: 'skill' });
   if (BUG === 'bad_event') events.push({ type: 'damage', actor: 'hero', target: 'e1', amount: NaN, hp: -1 });
-  if (foe.hp <= 0) {
+  if (foe.parts[0].hp <= 0) { // a vital part (the head) is gone: the creature dies although other parts still have HP
     foe.alive = false;
     events.push({ type: 'death', target: 'e1', killer: 'hero', cause: 'damage', leavesCorpse: true });
     return finishFight(state, room, cs, events, 'victory');
