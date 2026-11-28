@@ -158,3 +158,24 @@ describe('light map footprint cache', () => {
     expect(() => new LightMap(10, 10, { edge: 2 })).toThrow();
   });
 });
+
+describe('two-bone IK', () => {
+  it('puts the hand on a reachable target and points at an unreachable one', async () => {
+    const { solveTwoBoneIK } = await import('./rig');
+    const arm = skeleton([
+      { name: 'torso', offset: [0, -30], len: 10, angle: Math.PI },
+      { name: 'upper', parent: 'torso', offset: [0, -8], len: 10, angle: 0 },
+      { name: 'lower', parent: 'upper', offset: [0, 10], len: 9, angle: 0 },
+    ]);
+    for (const target of [[8, -30], [-5, -24], [12, -45]] as [number, number][]) {
+      const p = solveTwoBoneIK(arm, { angles: { torso: 0.3 } }, 'upper', 'lower', target, 1);
+      const xf = solve(arm, p, 0, 0);
+      expect(xf.lower!.x1).toBeCloseTo(target[0], 1);
+      expect(xf.lower!.y1).toBeCloseTo(target[1], 1);
+      expect(p.angles!.torso).toBe(0.3);
+    }
+    const far = solveTwoBoneIK(arm, {}, 'upper', 'lower', [60, -38], 1);
+    const xf = solve(arm, far, 0, 0);
+    expect(xf.lower!.x1).toBeGreaterThan(15);
+  });
+});
