@@ -179,14 +179,22 @@ new map, keep everything) or `extract(state, 'boss')`.
   origin's kit tools are shop staples, and the market always sells the cheapest base of every weapon type and armour
   slot (`cheapestPerClass`, derived from the item data; a class whose only base drops deeper — the scythe — is sold at
   that base's item level) (R4a).
-* **Death debt** (ruling #376, contract-4): the patch-up is not free. The Gravedigger bills `DEATH_FEE_PCT` = 50 % of
-  what the Surgeon (each mended wound's `surgeonCost`) and the Chapel (`stressReliefPrice` of the stress taken off)
-  would have charged, at least `DEATH_FEE_MIN` = 25 gold, from banked gold at once (`gold` event `deathFee`); what
-  cannot be paid becomes `village.debt` (`debtAdded`). Every later gain of banked gold pays the debt first: coins
-  deposited on extraction / return / at the Vault (`debtRepaid` before `deposited`; the summary's `gold` is what was
-  actually banked, `debtRepaid` what went to the debt) and sale proceeds in village shops. While in debt, village buy
-  prices are +10 % (`DEBT_PRICE_PCT`; the peddler does not care). So dying to be mended costs half a proper treatment
-  plus the lost kit and a trauma: it never beats paying the Surgeon, and a broke hero is never stuck.
+* **Death debt** (ruling #376, contract-4; softened by R7 #907, contract-10). The patch-up is not free. The
+  Gravedigger bills `DEATH_FEE_PCT` = 50 % of what the Surgeon (the `surgeonCost` of each mended wound) and the
+  Chapel (`stressReliefPrice` of the stress taken off) would have charged, and at least `DEATH_FEE_MIN` = 25 gold.
+  - He takes at most `DEATH_FEE_BANK_SHARE_PCT` = 50 % of the banked gold toward it, `floor`ed (`gold` event
+    `deathFee`). The rest becomes `village.debt` (`debtAdded`).
+  - The debt never exceeds `DEBT_CAP` = 300. Whatever would go beyond the cap is written off, and the log says so.
+    `RunSummary.deathFee` is the fee actually charged (`feePaid + debtAdded`).
+  - Every later gain of banked gold pays `DEBT_REPAY_SHARE_PCT` = 50 % of it, rounded up, to the debt; the rest
+    reaches the Vault. This covers coins deposited on extraction, on return or at the Vault (`debtRepaid` before
+    `deposited`; the summary's `gold` is what was actually banked, `debtRepaid` what went to the debt) and the
+    proceeds of sales in village shops.
+  - While in debt, village buy prices are +10 % (`DEBT_PRICE_PCT`; the peddler does not care).
+  - Example: an empty Vault, 50 owed, a ruby sold for 28: 14 pays the debt (36 left), 14 is banked.
+
+  So a death still costs half a proper treatment, the lost kit and a trauma. It never beats paying the Surgeon, a
+  broke hero is never stuck, and one death never empties the Vault.
 * **returnToVillage**: deposit coins (pouch coins after a death), clear `foundThisRun`, full HP (mangled limbs stay
   at 0 until treated), statuses and the Death's Door recovery cleared, the virtue fades, `meta.expeditions` + 1,
   shops restocked.

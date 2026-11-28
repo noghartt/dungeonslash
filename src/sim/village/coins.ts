@@ -1,15 +1,17 @@
 /** Internal coin and debt settlement of sim/village (not part of the public village API). */
 import { consumeItems, countItems } from '../inventory';
+import { DEBT_REPAY_SHARE_PCT } from '../../data/ids';
 import type { GameState, RunEvent } from '../types';
 
 /**
- * Bank `amount` gold, paying the Gravedigger's debt first (contract-4). Returns what was repaid and what was
- * actually banked, and pushes `gold` events (`debtRepaid` before `deposited` / the caller's own reason).
+ * Bank `amount` gold; while a debt is owed DEBT_REPAY_SHARE_PCT % of it (rounded up) pays the Gravedigger and the
+ * rest reaches the Vault (contract-10, R7 #907: income is shared, not confiscated). Returns what was repaid and
+ * what was actually banked, and pushes `gold` events (`debtRepaid` before `deposited` / the caller's own reason).
  */
 export function bankGold(state: GameState, amount: number, events?: RunEvent[], reason: 'deposited' | null = 'deposited'): { repaid: number; banked: number } {
   const n = Math.max(0, Math.floor(amount));
   const debt = state.village.debt ?? 0;
-  const repaid = Math.min(debt, n);
+  const repaid = Math.min(debt, Math.ceil((n * DEBT_REPAY_SHARE_PCT) / 100));
   if (repaid > 0) {
     state.village.debt = debt - repaid;
     events?.push(debtEvent(repaid, 'debtRepaid', state.village.debt));

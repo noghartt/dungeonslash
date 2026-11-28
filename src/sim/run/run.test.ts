@@ -10,7 +10,7 @@ import { addStress, addWound, healWound } from '../body';
 import { statsOf } from './hero';
 import { buy, buyPrice, getShopState, sell, sellPrice } from '../village';
 import { stow } from '../inventory';
-import type { RoomType } from '../../data/ids';
+import { DEBT_CAP, type RoomType } from '../../data/ids';
 import type { CombatOutcome, Effect, GameState, RunEvent } from '../types';
 import { availableMoves, getNode } from '../dungeon/level';
 import { checkInvariants, jsonProblems } from './invariants';
@@ -590,43 +590,75 @@ describe.skipIf(!ready)('death debt (contract-4)', () => {
     expect(checkInvariants(state)).toEqual([]);
   });
 
-  it('a broke hero owes it; coins brought home and sales pay the debt first; village prices rise while in debt', () => {
+  it('R7: he takes half of the Vault, the rest is owed; sales and coins brought home pay half to the debt; prices rise while in debt', () => {
     state.village.gold = 10;
     const price = buyPrice(state, 'market', getShopState(state, 'market')!.offers[0]!.item);
     ok(enterDungeon(state, 'ossuary'));
     enter(state, 'combat');
     const deathEvents = fightToEnd(state);
-    expect(state.lastRun).toMatchObject({ deathFee: 25, feePaid: 10, debtAdded: 15, debt: 15 });
-    // each gold event carries the debt AFTER it
+    // fee 25 (the minimum): half of the 10 banked = 5 paid, 20 owed
+    expect(state.lastRun).toMatchObject({ deathFee: 25, feePaid: 5, debtAdded: 20, debt: 20 });
     expect(deathEvents.filter((e) => e.type === 'gold' && (e.reason === 'deathFee' || e.reason === 'debtAdded'))).toEqual([
-      { type: 'gold', delta: -10, reason: 'deathFee', debt: 0 },
-      { type: 'gold', delta: 15, reason: 'debtAdded', debt: 15 },
+      { type: 'gold', delta: -5, reason: 'deathFee', debt: 0 },
+      { type: 'gold', delta: 20, reason: 'debtAdded', debt: 20 },
     ]);
-    expect(state.village).toMatchObject({ gold: 0, debt: 15 });
+    expect(state.village).toMatchObject({ gold: 5, debt: 20 });
     ok(returnToVillage(state));
     expect(buyPrice(state, 'market', getShopState(state, 'market')!.offers[0]!.item)).toBeGreaterThan(price);
-    // sell something: proceeds go to the debt first
-    const pouchless = carriedItems(state.hero!).find((i) => i.baseId !== 'reliquary_pouch' && sellPrice(state, 'market', i) > 0);
-    if (pouchless) {
-      const r = sell(state, 'market', pouchless.id);
-      if (!r.ok) throw new Error('sale refused');
-      expect(state.village.gold).toBe(Math.max(0, r.value.gained - 15));
-      expect(state.village.debt).toBe(Math.max(0, 15 - r.value.gained));
-    }
-    // an extraction with coins repays the rest before banking
+    // play-astra's debt.mjs, redone: owing 50 with an empty Vault, a sale pays ceil(half) to the debt, the rest is banked
+    state.village.debt = 50;
+    state.village.gold = 0;
+    const gem = createItem('ruby', { rng: { a: 1, b: 2, c: 3, d: 4 }, ids: state.ids }, {});
+    ok(stow(state.hero!, gem));
+    const r = sell(state, 'market', gem.id);
+    if (!r.ok) throw new Error('sale refused');
+    const g = r.value.gained;
+    expect(g).toBeGreaterThan(1);
+    expect(state.village.debt).toBe(50 - Math.ceil(g / 2));
+    expect(state.village.gold).toBe(g - Math.ceil(g / 2));
+    // an extraction with 40 coins: 20 to the debt, 20 to the Vault
     fight.outcome = 'victory';
     const debt = state.village.debt!;
+    const gold = state.village.gold;
     ok(enterDungeon(state, 'ossuary'));
     ok(stow(state.hero!, createItem('gold_coins', { rng: state.run!.rng, ids: state.ids }, { count: 40 })));
     state.run!.status = 'aftermath';
     const events = ok(extract(state, 'boss'));
-    expect(state.village.debt).toBe(0);
-    expect(state.lastRun?.gold).toBe(40 - debt);
-    if (debt > 0) {
-      expect(state.lastRun?.debtRepaid).toBe(debt);
-      expect(events.findIndex((e) => e.type === 'gold' && e.reason === 'debtRepaid')).toBeLessThan(events.findIndex((e) => e.type === 'gold' && e.reason === 'deposited'));
-    }
+    expect(state.village.debt).toBe(debt - 20);
+    expect(state.village.gold).toBe(gold + 20);
+    expect(state.lastRun).toMatchObject({ gold: 20, debtRepaid: 20 });
+    expect(events.findIndex((e) => e.type === 'gold' && e.reason === 'debtRepaid')).toBeLessThan(events.findIndex((e) => e.type === 'gold' && e.reason === 'deposited'));
     expect(checkInvariants(state)).toEqual([]);
+  });
+
+  it('R7: the debt never exceeds DEBT_CAP — the rest is written off and said so', () => {
+    state.village.gold = 0;
+    state.village.debt = DEBT_CAP - 10;
+    ok(enterDungeon(state, 'ossuary'));
+    const ctx = { rng: state.run!.rng, ids: state.ids };
+    addWound(state.hero!.body, 'mangled', ctx, { part: 'armL' });
+    enter(state, 'combat');
+    const events = fightToEnd(state);
+    expect(state.village.debt).toBe(DEBT_CAP);
+    expect(state.lastRun).toMatchObject({ feePaid: 0, debtAdded: 10, deathFee: 10, debt: DEBT_CAP });
+    expect(events.some((e) => e.type === 'log' && /writes off \d+/.test(e.text))).toBe(true);
+    // at the cap: a second death adds nothing
+    ok(returnToVillage(state));
+    ok(enterDungeon(state, 'ossuary'));
+    enter(state, 'combat');
+    fightToEnd(state);
+    expect(state.village.debt).toBe(DEBT_CAP);
+    expect(state.lastRun).toMatchObject({ debtAdded: 0, deathFee: 0 });
+    expect(checkInvariants(state)).toEqual([]);
+  });
+
+  it('R7: a rich hero pays the whole fee when half of his Vault covers it', () => {
+    state.village.gold = 400;
+    ok(enterDungeon(state, 'ossuary'));
+    enter(state, 'combat');
+    fightToEnd(state);
+    expect(state.lastRun).toMatchObject({ deathFee: 25, feePaid: 25, debtAdded: 0 });
+    expect(state.village.gold).toBe(375);
   });
 });
 
