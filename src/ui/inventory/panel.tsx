@@ -71,7 +71,7 @@ export function InventoryPanel({ title, actions, match, bare = false, class: cls
             </Well>
           </div>
           <div class="inv-panel__row">
-            <Well label="Prepared scrolls" extra={`${h.inventory.scrolls.filter(Boolean).length}/${h.inventory.scrolls.length}`}>
+            <Well label="Prepared scrolls" extra={`${h.inventory.scrolls.filter(Boolean).length} prepared`}>
               <ScrollSlots />
             </Well>
           </div>

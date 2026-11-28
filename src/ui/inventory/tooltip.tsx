@@ -29,6 +29,8 @@ export interface ItemTooltipProps {
   compare?: boolean;
   /** Small caption above the name ("Equipped"). */
   caption?: string;
+  /** A red line under the name (a sealed scroll slot). */
+  warning?: string;
 }
 
 function equippedSlotOf(hero: Hero | null, itemId: InstanceId): EquipSlot | null {
@@ -57,7 +59,7 @@ function Lines({ lines, cls }: { lines: string[]; cls?: string }) {
   );
 }
 
-function ItemCard({ item, hero, price, caption }: { item: ItemInstance; hero: Hero | null; price?: ItemTooltipProps['price']; caption?: string }) {
+function ItemCard({ item, hero, price, caption, warning }: { item: ItemInstance; hero: Hero | null; price?: ItemTooltipProps['price']; caption?: string; warning?: string }) {
   const base = baseOf(item);
   const name = itemName(item);
   const parts = itemBonusParts(item);
@@ -126,6 +128,11 @@ function ItemCard({ item, hero, price, caption }: { item: ItemInstance; hero: He
         {subtitle(item)}
         {name !== base.name ? ` · ${base.name}` : ''}
       </div>
+      {warning && (
+        <div class="inv-tip__warning" data-testid="item-tooltip-warning">
+          {warning}
+        </div>
+      )}
       <Lines lines={core} cls="inv-tip__core" />
       <Lines lines={implicit} cls="inv-tip__implicit" />
       {item.affixes.length > 0 && (
@@ -198,7 +205,7 @@ function ItemCard({ item, hero, price, caption }: { item: ItemInstance; hero: He
   );
 }
 
-export function ItemTooltip({ item, itemId, price, compare = true, caption }: ItemTooltipProps) {
+export function ItemTooltip({ item, itemId, price, compare = true, caption, warning }: ItemTooltipProps) {
   const s = state.value;
   const hero = s.hero;
   const it = (itemId ? findItem(s, itemId)?.item : undefined) ?? item;
@@ -210,7 +217,7 @@ export function ItemTooltip({ item, itemId, price, compare = true, caption }: It
   const showCompare = others.length > 0 && compareHeld.value;
   return (
     <div class={`inv-tip ${showCompare ? 'inv-tip--compare' : ''}`} data-testid="item-tooltip" data-item={it.id}>
-      <ItemCard item={it} hero={hero} {...(price ? { price } : {})} {...(caption ? { caption } : mine ? { caption: `Equipped: ${SLOT_LABELS[mine]}` } : {})} />
+      <ItemCard item={it} hero={hero} {...(price ? { price } : {})} {...(warning ? { warning } : {})} {...(caption ? { caption } : mine ? { caption: `Equipped: ${SLOT_LABELS[mine]}` } : {})} />
       {showCompare &&
         others.map((o) => <ItemCard key={o.id} item={o} hero={hero} caption={`Equipped: ${SLOT_LABELS[(equippedSlotOf(hero, o.id) ?? slots[0]) as EquipSlot]}`} />)}
       {others.length > 0 && !showCompare && <div class="inv-tip__hint">Shift: compare</div>}
