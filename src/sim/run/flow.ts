@@ -158,7 +158,13 @@ export function moveTo(state: GameState, roomId: RoomId): Result<RunEvent[]> {
   const run = requireRun(state);
   if (!run) return fail('not_in_run');
   const events: RunEvent[] = [];
+  if (run.status !== 'map' && run.status !== 'room') return fail('invalid', `cannot move while ${run.status}`);
+  // validate before leaving the current room, so a refused move changes nothing
+  if (!availableMoves(run.map, run.position).includes(roomId)) return fail('invalid', 'not reachable from here');
   if (run.status === 'room') {
+    const room = run.room;
+    if (!room || room.phase === 'combat') return fail('in_combat');
+    if (room.type === 'boss' && room.phase === 'prompt') return fail('invalid', 'the boss bars the way');
     const left = leaveRoom(state);
     if (!left.ok) return left;
     events.push(...left.value);

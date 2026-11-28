@@ -8,6 +8,7 @@ import { heroOf } from './hero';
 import { addToRoomLoot, stowOrDrop } from './loot';
 import { die, extractionMethods, performExtract } from './flow';
 import { fail, ok } from '../village/util';
+import { roomPrompt } from '../dungeon/rooms';
 
 /** Would this effect do anything to the hero right now? (Treatments without a wound are refused.) */
 function useful(hero: Hero, e: Effect, woundId?: InstanceId): boolean {
@@ -74,5 +75,8 @@ export function useItem(state: GameState, itemId: InstanceId, target?: UseItemTa
     else stowOrDrop(state, env.pending, env.events);
   }
   if (extracting && state.run) performExtract(state, 'return_bell', env.events, false);
+  // choices may have changed (a ration eaten, HP healed): keep the stored prompt current
+  const room = state.run?.room;
+  if (room && room.phase === 'prompt') room.prompt = roomPrompt(state, room);
   return ok(env.events);
 }

@@ -10,7 +10,7 @@ import type { EncounterInstance, EventChoiceDef, EventDef, EventOutcomeDef, Game
 import { checkChance, effectiveLight } from '../dungeon/checks';
 import { findAnyEvent, lookupEvent } from '../dungeon/events';
 import { findEncounterDef } from '../dungeon/enemy-data';
-import { requirementProblem, roomPrompt } from '../dungeon/rooms';
+import { roomPrompt } from '../dungeon/rooms';
 import { applyEffects, depthDamageScale, newEnv, type EffectEnv } from './effects';
 import { genCtx, heroOf, statsOf } from './hero';
 import { addToRoomLoot, safeRollLoot } from './loot';
@@ -166,7 +166,7 @@ export function resolveRoom(state: GameState, choiceId: string): Result<RunEvent
   switch (d.type) {
     case 'combat':
     case 'elite':
-      return fail('invalid');
+      return ok([]);
     case 'boss':
       return ok(startFight(state, d.encounter, 'none', false));
     case 'merchant':
@@ -206,8 +206,6 @@ export function resolveRoom(state: GameState, choiceId: string): Result<RunEvent
       const def = lookupEvent(d.eventId);
       const choice = defChoice(def);
       if (!choice) return fail('invalid');
-      const problem = requirementProblem(state, statsOf(state), choice.requires);
-      if (problem) return fail(problem);
       const r = resolveChoice(state, choice, env);
       let next: RoomState['phase'] = 'done';
       if (d.type === 'curio') d.searched = true;
