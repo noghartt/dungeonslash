@@ -5,7 +5,10 @@
  */
 import { BODY_PARTS, CREATURES, CREATURE_TAGS, ENEMY_TIERS, RANKS, STATUSES } from '../../data/ids';
 import type { BodyPartId, ItemBaseId } from '../../data/ids';
+import { findEnemy } from '../../data/enemies';
 import { findItemBase } from '../../data/items';
+import { findSkill } from '../../data/skills';
+import { findSpell } from '../../data/spells';
 import type { Comparison, TacticAction, TacticCondition, TacticConditionKind, TacticRule, TargetPreference } from '../../sim/types';
 
 export const COMPARISONS: readonly Comparison[] = ['lt', 'lte', 'eq', 'gte', 'gt'];
@@ -176,7 +179,7 @@ export function describeCondition(c: TacticCondition): string {
     case 'enemyTier':
       return yes(c.present, `an ${c.tier === 'elite' ? 'elite' : c.tier} foe is present`, `no ${c.tier} foe is present`);
     case 'enemyIs':
-      return yes(c.present, `a ${words(c.id)} is present`, `no ${words(c.id)} is present`);
+      return yes(c.present, `a ${creatureLabel(c.id)} is present`, `no ${creatureLabel(c.id)} is present`);
     case 'enemyAtRank':
       return yes(c.present, `a foe stands in rank ${c.rank}`, `rank ${c.rank} is empty`);
     case 'enemyHpPct': {
@@ -207,6 +210,9 @@ export const ACTION_KINDS: readonly { kind: TacticAction['kind']; label: string 
 ];
 
 export const itemLabel = (id: string): string => findItemBase(id)?.name ?? titleCase(words(id));
+export const skillLabel = (id: string): string => findSkill(id)?.name ?? titleCase(words(id));
+export const spellLabel = (id: string): string => findSpell(id)?.name ?? titleCase(words(id));
+export const creatureLabel = (id: string): string => findEnemy(id)?.name ?? titleCase(words(id));
 
 export function actionTargetsEnemy(a: TacticAction): boolean {
   return a.kind === 'skill' || a.kind === 'spell' || a.kind === 'item';
@@ -216,9 +222,9 @@ export function describeAction(a: TacticAction, names: { skill?: (id: string) =>
   const prefer = 'prefer' in a && a.prefer ? `, aiming at the ${PREFERENCE_LABEL[a.prefer]}` : '';
   switch (a.kind) {
     case 'skill':
-      return `use ${names.skill?.(a.skillId) ?? titleCase(words(a.skillId))}${prefer}`;
+      return `use ${names.skill?.(a.skillId) ?? skillLabel(a.skillId)}${prefer}`;
     case 'spell':
-      return `cast ${names.spell?.(a.spellId) ?? titleCase(words(a.spellId))}${prefer}`;
+      return `cast ${names.spell?.(a.spellId) ?? spellLabel(a.spellId)}${prefer}`;
     case 'item':
       return `use ${itemLabel(a.baseId)} from the belt${prefer}`;
     case 'defend':
