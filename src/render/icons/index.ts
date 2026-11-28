@@ -14,7 +14,8 @@
  *   statusIcon(id) · woundIcon(id) · mindIcon(traumaId | afflictionId | virtueId)
  *   attributeIcon(id) · uiIcon(name)   12 × 12
  *   treeNodeIcon(node, state)          small 12 · notable / start 20 · keystone 28; state locked|available|allocated
- *   bodyDiagram(body, { w?, h?, maxHp? })   48 × 96 by default; front view, the hero's RIGHT arm is on the LEFT
+ *   bodyDiagram(body, { w?, h?, maxHp? })   48 × 96 by default (96 × 192 large); front view, the hero's RIGHT arm
+ *                                            is on the LEFT; bodyPartRect(part, w, h) = its clickable areas
  *
  * Contract for every implementation:
  *  - Returns an `HTMLCanvasElement` that is CACHED per key and shared: never draw on it or resize it; show it
@@ -44,7 +45,7 @@ import { partHpSplit } from '../../sim/defaults';
 import type { Body, TreeNodeDef } from '../../sim/types';
 import type { PixelBuffer } from '../pixel/buffer';
 import { u32ToHex } from '../pixel/palette';
-import { bodyArt } from './art/body';
+import { bodyArt, partBounds } from './art/body';
 import { itemArt } from './art/items';
 import { skillArt, spellArt } from './art/skills';
 import { attributeIconArt, mindIconArt, statusArt, uiIconArt, woundArt } from './art/small';
@@ -99,8 +100,21 @@ export type UiIconName =
 
 export type TreeNodeState = 'locked' | 'available' | 'allocated';
 
-/** How a body part is drawn. `prosthetic`: severed with a fitted prosthetic. */
-export type BodyPartLook = 'ok' | 'hurt' | 'critical' | 'mangled' | 'severed' | 'prosthetic';
+/**
+ * How a body part is drawn — the alarm scale shared with the character screen and the battle HUD, least to most
+ * alarming (ui/character `partTone`):
+ *
+ * | look        | when                                          | diagram                                    |
+ * |-------------|-----------------------------------------------|--------------------------------------------|
+ * | ok          | HP > 66 % of the part's max                   | bone parchment                             |
+ * | hurt        | 25 % < HP ≤ 66 %                              | amber (gold ramp)                          |
+ * | critical    | 0 < HP ≤ 25 %                                 | red (blood 3–6)                            |
+ * | mangled     | limb at 0 HP / `mangled`                      | dark meat, a bone gash, drips              |
+ * | severed     | limb cut off                                  | dotted ghost + stump with a bone end       |
+ * | prosthetic  | severed with a fitted prosthetic              | the hook / clockwork arm / peg / iron leg  |
+ * | deathsDoor  | head or torso at 0 HP (Death's Door)          | arterial red, ringed in blood              |
+ */
+export type BodyPartLook = 'ok' | 'hurt' | 'critical' | 'mangled' | 'severed' | 'prosthetic' | 'deathsDoor';
 
 export interface BodyDiagramOptions {
   /** Size in pixels; default 48 × 96. */
@@ -236,15 +250,30 @@ export function glyphOf(id: string, max = 3): string {
   return text.toUpperCase();
 }
 
-/** How a body part should be drawn. Without `maxHp` only the structural states are known. */
+/** How a body part should be drawn (table on `BodyPartLook`). Without `maxHp` only the structural states are known. */
 export function bodyPartLook(body: Body, part: BodyPartId, maxHp?: number): BodyPartLook {
   const state = body.parts[part];
-  if (state.condition === 'severed') return part !== 'head' && part !== 'torso' && body.prosthetics[part] ? 'prosthetic' : 'severed';
+  const vital = part === 'head' || part === 'torso';
+  if (state.condition === 'severed') return !vital && body.prosthetics[part] ? 'prosthetic' : 'severed';
   if (state.condition === 'mangled') return 'mangled';
-  if (maxHp === undefined || maxHp <= 0) return state.hp <= 0 ? 'critical' : 'ok';
+  if (state.hp <= 0) return vital ? 'deathsDoor' : 'mangled';
+  if (maxHp === undefined || maxHp <= 0) return 'ok';
   const max = partHpSplit(maxHp)[part];
-  const ratio = max > 0 ? state.hp / max : 0;
-  return ratio <= 0.34 ? 'critical' : ratio <= 0.67 ? 'hurt' : 'ok';
+  const ratio = max > 0 ? Math.min(1, state.hp / max) : 0;
+  return ratio > 0.66 ? 'ok' : ratio > 0.25 ? 'hurt' : 'critical';
+}
+
+/**
+ * Clickable area of a body part in a `bodyDiagram` of size w × h (same scaling as the art), in whole pixels.
+ * Rectangles of neighbouring parts may overlap slightly (arms beside the torso); test the smaller part first.
+ */
+export function bodyPartRect(part: BodyPartId, w = 48, h = 96): { x: number; y: number; w: number; h: number } {
+  const b = partBounds(part);
+  const sx = w / 48;
+  const sy = h / 96;
+  const x0 = Math.floor(b.x * sx);
+  const y0 = Math.floor(b.y * sy);
+  return { x: x0, y: y0, w: Math.ceil((b.x + b.w) * sx) - x0, h: Math.ceil((b.y + b.h) * sy) - y0 };
 }
 
 type EyeLookId = 'intact' | 'injured' | 'lost' | 'prosthetic';

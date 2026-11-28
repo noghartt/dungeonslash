@@ -11,7 +11,7 @@
 import type { BodyPartId, ProstheticId, WoundId } from '../../../data/ids';
 import { INK, PixelBuffer, bayer4, bl, bn, go, ramp, rampOf, ru, sk, sl, st, te, vi, type RampName } from './kit';
 
-export type PartLook = 'ok' | 'hurt' | 'critical' | 'mangled' | 'severed' | 'prosthetic';
+export type PartLook = 'ok' | 'hurt' | 'critical' | 'deathsDoor' | 'mangled' | 'severed' | 'prosthetic';
 export type EyeLook = 'intact' | 'injured' | 'lost' | 'prosthetic';
 
 export interface BodyArtInput {
@@ -32,10 +32,11 @@ interface Shade {
   base: number;
 }
 
-const SHADE: Record<'ok' | 'hurt' | 'critical' | 'mangled', Shade> = {
+const SHADE: Record<'ok' | 'hurt' | 'critical' | 'deathsDoor' | 'mangled', Shade> = {
   ok: { ramp: 'bone', base: 4 },
   hurt: { ramp: 'gold', base: 4 },
-  critical: { ramp: 'blood', base: 5 },
+  critical: { ramp: 'blood', base: 4 },
+  deathsDoor: { ramp: 'blood', base: 5 },
   mangled: { ramp: 'blood', base: 2 },
 };
 
@@ -269,6 +270,41 @@ export function bodyArt(input: BodyArtInput): PixelBuffer {
     }
   }
   return out;
+}
+
+/** Bounding box of a part in the 48×96 design space (the clickable area of the diagram). */
+export function partBounds(part: BodyPartId): { x: number; y: number; w: number; h: number } {
+  const segBox = (segs: Seg[], extra: [number, number, number, number]) => {
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const s of segs) {
+      x0 = Math.min(x0, s.x0 - s.r0, s.x1 - s.r1);
+      x1 = Math.max(x1, s.x0 + s.r0, s.x1 + s.r1);
+      y0 = Math.min(y0, s.y0 - s.r0, s.y1 - s.r1);
+      y1 = Math.max(y1, s.y0 + s.r0, s.y1 + s.r1);
+    }
+    x0 = Math.min(x0, extra[0]);
+    y0 = Math.min(y0, extra[1]);
+    x1 = Math.max(x1, extra[2]);
+    y1 = Math.max(y1, extra[3]);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  };
+  switch (part) {
+    case 'head':
+      return { x: 18.8, y: 3, w: 10.4, h: 15.5 };
+    case 'torso':
+      return { x: 12.8, y: 18.5, w: 22.4, h: 37 };
+    case 'armR':
+      return segBox(ARM_R, [4.6, 49, 9, 55]);
+    case 'armL':
+      return segBox(ARM_L, [39, 49, 43.4, 55]);
+    case 'legR':
+      return segBox(LEG_R, [13.7, 86, 19.7, 92]);
+    case 'legL':
+      return segBox(LEG_L, [28.3, 86, 34.3, 92]);
+  }
 }
 
 // ---- helpers ----------------------------------------------------------------------------------------------------
