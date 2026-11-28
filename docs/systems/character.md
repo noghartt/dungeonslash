@@ -157,12 +157,17 @@ set must stay connected to the start (`disconnects_tree`). `pathToNode`: multi-s
 over links, ties broken by allocation order then link order (stable preview); its length is the cost.
 `allocatePath` allocates a whole preview path atomically.
 
+**State-level entry points** (`src/sim/stats/state.ts`, what the UI and sim/run call): `allocateNodeIn`,
+`allocatePathIn`, `canAllocateIn`, `canRefundIn`, `refundNodeIn(state, nodeId)`. They refuse with `in_combat`
+while the room's fight runs (`run.room.phase === 'combat'` or a fight without an outcome: the combatant's stats
+are taken at fight start, so the build is frozen until the fight ends; only tactics and orders change) and pass
+the run's light and buffs (`runStatContext(state)`) to the hero-level functions. `buildAccess(state)` is the check.
+
 **Resources after a build change** (`reconcileStatChange(hero, before, after)`, run by allocate / refund /
 allocatePath, exported for other actions that change maxHp / maxEssence / scrollSlots, e.g. equipment): parts above
 their new maximum drop to it (`clampBody`) and essence is clamped to the new maxEssence; a HIGHER maximum refills
 nothing, so swapping +HP / +essence gear or nodes back and forth can never farm resources. Prepared scroll slots
-grow with empty slots at the end or shrink by dropping empty slots from the end. A change that would leave more
-prepared scrolls than slots is refused with `no_space` (`canRefund` reports it too) and the hero is left untouched. During an expedition pass the run
+follow `syncScrollSlotCount` (below): a refund that lowers `scrollSlots` is allowed and seals the excess. During an expedition pass the run
 context: `allocateNode / refundNode / allocatePath / canRefund(hero, nodeId, { light, buffs })`, so buffed
 maxima and buffed scroll slots count (sim/run's `lethe_water` must do this).
 
@@ -278,6 +283,18 @@ The 8 GDD keystones use their `KeystoneId` (`node.keystone` set); the 4 extras (
 | sw_w | Vitality (+2 Vitality) · Perception (+2 Perception) |
 | w_nw | Luck (+2 Luck) · Vitality (+2 Vitality) |
 | nw_n | Willpower (+2 Willpower) · Strength (+2 Strength) |
+
+### Prepared scroll slots vs the `scrollSlots` stat (coordinator rule #476)
+
+Nothing is ever forced out of a prepared slot. Slots with index ≥ `scrollSlots` are **sealed**: the scroll stays
+but cannot be cast (sim-combat: failed requirement; tactics skip it), the UI shows the seal and its reason
+(concussion, sepsis, expired boon…). The player may unprepare it by hand; it unseals when the stat recovers.
+Sync (`syncScrollSlotCount(hero, slots)` in sim/stats; sim-world's sync points: after every fight, on room
+entry, at Rest, on return to the village, after village actions that change stats; tree actions call it
+themselves): GROW to the stat at once; TRIM trailing empty slots beyond the stat; never move an occupied slot
+(an empty slot in the middle stays, so the scrolls after it keep their index). `sealedScrollSlots(hero, slots)`
+lists the sealed indices. Invariant (outside fights): `scrolls.length === max(scrollSlots, last occupied index
++ 1)`, i.e. `≥ scrollSlots` and the last slot beyond the stat is occupied.
 
 ## 7. Body (GDD §4.1, ADR 0006; src/sim/body/body.ts)
 
