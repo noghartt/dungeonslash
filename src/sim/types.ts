@@ -643,8 +643,15 @@ export type Equipment = Record<EquipSlot, ItemInstance | null>;
  *    `backpack` and `pouch` equipment slots (no backpack equipped = no backpack grid). `heroGrids(hero)`
  *    (sim/inventory) lists them.
  *  - `scrolls` are the prepared scroll slots: the scroll / tome item is MOVED here from a grid when prepared
- *    (village or Rest room only) and is the only place spells can be cast from. Length = `scrollSlots` stat;
- *    `syncScrollSlots` (sim/inventory) resizes it and returns overflow to the inventory.
+ *    (village or Rest room only) and is the only place spells can be cast from.
+ *    contract-5, SEALED SLOTS (ruling #476/#477): nothing is ever forced out of a slot. `scrolls.length` is at
+ *    least the `scrollSlots` stat. A slot whose index ≥ the stat is SEALED: its scroll stays where it is but
+ *    cannot be cast (a failed spell requirement) and nothing can be prepared or moved into it; the player may
+ *    unprepare it by hand, and it unseals when the stat recovers. `syncScrollSlots` (sim/inventory) GROWS the
+ *    array to the stat at once and TRIMS only trailing empty slots beyond it (an empty slot before a sealed
+ *    scroll stays, so indices never shift); it displaces nothing and its returned list is always empty.
+ *    Invariant outside fights: `length === scrollSlots`, or `length > scrollSlots` and the last slot is occupied.
+ *    `isScrollSlotSealed(index, slots)` (sim/inventory) is the test the UI and the engine use.
  *  - Hands: `mainHand` is held by `armR`, `offHand` by `armL` (choice; GDD §4.1 "items in that hand unusable").
  *  - contract-2, the secure pouch: there is exactly ONE pouch per save, created by `createHero` and equipped in the
  *    `pouch` slot for good. It cannot be unequipped, moved, stowed, sold or discarded (`slot_blocked`), no other

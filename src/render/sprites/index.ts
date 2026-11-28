@@ -4,6 +4,7 @@
 //
 //   const enemy = createEnemyActor('ghoul', { seed: 7 });
 //   const hero = createHeroActor(heroLook(state.hero));
+//   const face = heroPortraitCanvas(heroLook(state.hero), { size: 48 });   // HUD / village / character sheet
 //   enemy.play('claw', { onEvent: (e) => e.type === 'impact' && applyHit() });
 //   enemy.update(dt); enemy.draw(albedo, x, 270, { emissive, occlusion });
 
@@ -13,7 +14,7 @@ import type { ActorFactory, ActorModule, ActorOptions, ActorSprite } from './typ
 
 export * from './types';
 export { RigActor, type BoneAnchor, type RigActorDef, type RigActorState, type RigClip } from './rig-actor';
-export { createHeroActor, heroLook } from './hero';
+export { createHeroActor, heroLook, heroPortrait, heroPortraitCanvas, type PortraitOptions, type PortraitSize } from './hero';
 
 const modules = import.meta.glob<ActorModule>('./*/actors.ts', { eager: true });
 

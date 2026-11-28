@@ -124,7 +124,7 @@ export function SheetTab() {
     <div class="ds-sheet" data-testid="character-sheet">
       <section class="ds-sheet__id">
         <div class="ds-row ds-sheet__who">
-          <Portrait origin={h.origin} />
+          <Portrait hero={h} />
           <div class="ds-col ds-sheet__names">
             <span class="ds-heading ds-sheet__name" data-testid="sheet-name">
               {h.name}

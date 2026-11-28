@@ -1,5 +1,6 @@
 /**
- * Which canvas scene runs behind each screen. Phase 1 ships placeholder backdrops; later owners replace them:
+ * Which canvas scene runs behind each screen. The title has its real scene built in (scenes/title.ts); the other
+ * screens start with placeholder backdrops that their owners replace:
  *
  *   registerScene('battle', () => new BattleScene());     // render/scenes, Phase 3
  *
@@ -17,6 +18,7 @@ import type { Scene } from '../../render/stage';
 import { isSideScreen } from '../flow';
 import { BackdropScene } from './backdrop';
 import type { BackdropMood } from './backdrop';
+import { TitleScene } from './title';
 
 export type SceneFactory = () => Scene;
 
@@ -37,12 +39,20 @@ const DEFAULT_MOOD: Record<ScreenId, BackdropMood> = {
   settings: 'title',
 };
 
-const factories = new Map<ScreenId, SceneFactory>();
 const backdrops = new Map<BackdropMood, Scene>();
 
-/** Use `factory` for `screen` from now on (pass null to go back to the placeholder backdrop). */
+// the title has real art (art-env); one shared instance so its night goes on across visits
+let titleScene: TitleScene | null = null;
+const BUILT_IN: Partial<Record<ScreenId, SceneFactory>> = {
+  title: () => (titleScene ??= new TitleScene()),
+};
+const factories = new Map<ScreenId, SceneFactory>(Object.entries(BUILT_IN) as [ScreenId, SceneFactory][]);
+
+/** Use `factory` for `screen` from now on (pass null to go back to the built-in scene / placeholder backdrop). */
 export function registerScene(screen: ScreenId, factory: SceneFactory | null): void {
+  const fallback = BUILT_IN[screen];
   if (factory) factories.set(screen, factory);
+  else if (fallback) factories.set(screen, fallback);
   else factories.delete(screen);
 }
 

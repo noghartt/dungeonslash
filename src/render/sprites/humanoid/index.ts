@@ -60,8 +60,8 @@ export function keyClip(clip: Clip, extra: Partial<RigClip> = {}): RigClip {
   };
 }
 
-/** Hit-flash curve: 2 frames of white, then a frame at half. */
-export const hitFlash = (t: number): number => (t < 80 ? 1 : t < 160 ? 0.5 : 0);
+/** Hit-flash curve (bible §8: dithered, never a solid silhouette): 2 frames at 80 %, then a frame at 45 %. */
+export const hitFlash = (t: number): number => (t < 80 ? 0.8 : t < 165 ? 0.45 : 0);
 
 /**
  * Stock clips for a humanoid from its stance: walk cycle, advance, retreat, hit, stagger, dodge, death and dead.
@@ -121,7 +121,7 @@ export function stockHumanoidClips(stance: Pose): Record<'walk' | 'advance' | 'r
     advance: loopClip(500, (t) => addPoses(walkPose(t, 500), { angles: { torso: 0.12 } })),
     retreat: loopClip(700, (t) => addPoses(walkPose(700 - (t % 700), 700), { angles: { torso: -0.05 } })),
     hit: { pose: (t) => sampleClip(hit, t), timing: { duration: hit.duration, loop: false }, flash: hitFlash },
-    stagger: { pose: (t) => sampleClip(stagger, t), timing: { duration: stagger.duration, loop: false }, flash: (t) => (t < 80 ? 1 : 0) },
+    stagger: { pose: (t) => sampleClip(stagger, t), timing: { duration: stagger.duration, loop: false }, flash: (t) => (t < 80 ? 0.8 : 0) },
     dodge: { pose: (t) => sampleClip(dodge, t), timing: { duration: dodge.duration, loop: false } },
     death: { pose: (t) => sampleClip(fall, t), timing: { duration: 900, loop: false } },
     dead: loopClip(1000, () => DEAD_POSE(stance)),

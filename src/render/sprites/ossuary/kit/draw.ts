@@ -92,12 +92,32 @@ export function sinew(d: number, side: number, len: number, color = BL[2]!): Dra
   };
 }
 
+/** The player's gore setting as the rig sees it (`ctx.state.gore`): 'off' = dry dark stumps, 'reduced' = no drips. */
+export function goreOf(ctx: RigContext): 'off' | 'reduced' | 'full' {
+  const v = ctx.state.gore;
+  return v === 'off' || v === 'reduced' ? v : 'full';
+}
+
+/** A stump with the gore setting off: the limb is gone (that is game information) under a dark, dry cap. */
+function dryStump(g: PixelBuffer, x: number, y: number, s: number, bone: boolean): void {
+  g.fillRect(x - 2 * s, y - s, 4 * s, 3 * s, S[2]!);
+  g.fillRect(x - s, y - s, 2 * s, 2 * s, S[4]!);
+  if (bone) {
+    g.plot(x, y - 2 * s, B[5]!);
+    g.plot(x + s, y - 2 * s - 1, B[4]!);
+  } else {
+    g.hline(x - 2 * s, x + 2 * s - 1, y - s, S[5]!);
+  }
+}
+
 /** Splintered bone + clotted grave-ichor: undead stumps ooze, they do not spurt. */
 export function boneStumpOf(size = 1, ichor: readonly number[] = BL): StumpFn {
   return (g, b, ctx) => {
     const x = Math.round(b.x0);
     const y = Math.round(b.y0);
     const s = size;
+    const gore = goreOf(ctx);
+    if (gore === 'off') return dryStump(g, x, y, s, true);
     g.fillRect(x - 2 * s, y - s, 4 * s, 3 * s, ichor[2]!);
     g.fillRect(x - s, y - s, 2 * s, 2 * s, ichor[4]!);
     g.plot(x, y - 2 * s, B[6]!);
@@ -108,6 +128,7 @@ export function boneStumpOf(size = 1, ichor: readonly number[] = BL): StumpFn {
       g.plot(x - 2, y - s - 1, B[5]!);
       g.plot(x + 2 * s - 1, y - s - 1, B[4]!);
     }
+    if (gore === 'reduced') return;
     // a slow clotted drip
     const drip = 2 + (Math.floor(stepTime(ctx.t, 8) / 250) % 3);
     for (let i = 0; i < drip; i++) g.plot(x, y + 2 * s + i, i < 1 ? ichor[3]! : ichor[2]!);
@@ -121,6 +142,8 @@ export function neckStumpOf(size = 1, ichor: readonly number[] = BL): StumpFn {
     const x = Math.round(b.x0);
     const y = Math.round(b.y0);
     const s = size;
+    const gore = goreOf(ctx);
+    if (gore === 'off') return dryStump(g, x, y + s, s, true);
     g.fillRect(x - 2 * s, y, 4 * s + 1, 2 * s, ichor[2]!);
     g.fillRect(x - s, y, 2 * s + 1, s, ichor[4]!);
     g.plot(x, y - 1, B[7]!);
@@ -133,6 +156,7 @@ export function neckStumpOf(size = 1, ichor: readonly number[] = BL): StumpFn {
     }
     g.plot(x - 2 * s, y + 2 * s, ichor[3]!);
     g.plot(x + 2 * s, y + 2 * s, ichor[1]!);
+    if (gore === 'reduced') return;
     const pulse = [0, 2, 3, 1][Math.floor(stepTime(ctx.t, 10) / 100) % 4]!;
     for (let i = 0; i < pulse; i++) g.plot(x + (i === 2 ? 1 : 0), y - 2 - i - (s > 1 ? 1 : 0), i % 2 ? ichor[3]! : ichor[5]!);
   };
@@ -144,11 +168,14 @@ export function fleshStumpOf(size = 1, blood: readonly number[] = BL, top = 5): 
     const x = Math.round(b.x0);
     const y = Math.round(b.y0);
     const w = 3 + size * 2;
+    const gore = goreOf(ctx);
+    if (gore === 'off') return dryStump(g, x, y, Math.max(1, Math.round(w / 4)), false);
     g.fillEllipse(x - Math.floor(w / 2), y - Math.floor(w / 2) + 1, w, w - 1, blood[top - 1]!);
     g.hline(x - Math.floor(w / 2) + 1, x + Math.floor(w / 2) - 1, y + Math.floor(w / 2) - 1, blood[2]!);
     g.plot(x - 1, y - 1, blood[top + 1] ?? blood[top]!);
     g.plot(x, y, B[7]!);
     g.plot(x + 1, y, B[5]!);
+    if (gore === 'reduced') return;
     const drip = 2 + (Math.floor(stepTime(ctx.t, 8) / 125) % 4);
     for (let i = 2; i < 2 + drip; i++) g.plot(x, y + i + size, i < 3 ? blood[top]! : blood[3]!);
     g.plot(x + 1, y + 2 + size, blood[3]!);
