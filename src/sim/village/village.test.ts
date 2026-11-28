@@ -136,6 +136,51 @@ describe('village', () => {
     expect(checkInvariants(state)).toEqual([]);
   });
 
+  it('a failed multi-step action keeps references into the state valid', () => {
+    const hero = state.hero!;
+    const stash = state.village.stash;
+    const offer = getShopState(state, 'smithy')!.offers[0]!;
+    state.village.gold = 0;
+    expect(buy(state, 'smithy', offer.item.id).ok).toBe(false);
+    expect(state.hero).toBe(hero);
+    expect(state.village.stash).toBe(stash);
+  });
+
+  it('a rollback after a splice restores the original objects in their places (rev-sim #638)', () => {
+    state = newGame({ seed: 1, origin: 'hunter' });
+    state.village.gold = 9999;
+    const shop = getShopState(state, 'smithy')!;
+    const i = shop.offers.findIndex((o, k) => o.stock === 1 && k < shop.offers.length - 1);
+    expect(i).toBeGreaterThanOrEqual(0);
+    const offer = shop.offers[i]!;
+    const next = shop.offers[i + 1]!;
+    const ids = [offer.item.id, next.item.id];
+    const before = JSON.stringify(state);
+    // the last unit is handed over (spliced out) and then fails to land: out of bounds
+    expect(buy(state, 'smithy', offer.item.id, 1, { kind: 'grid', gridId: 'stash', x: -1, y: 0 }).ok).toBe(false);
+    expect(JSON.stringify(state)).toBe(before);
+    expect(shop.offers[i]).toBe(offer);
+    expect(shop.offers[i + 1]).toBe(next);
+    expect([offer.item.id, next.item.id]).toEqual(ids);
+    expect(getShopState(state, 'smithy')).toBe(shop);
+  });
+
+  it('the Surgeon offers a full treatment only when something can be mended, and never charges for nothing', () => {
+    const hero = state.hero!;
+    state.village.gold = 5000;
+    addWound(hero.body, 'severed', ctxOf(state), { part: 'legL' });
+    const full = () => listServices(state, 'surgeon').find((o) => o.service === 'heal_wounds')!;
+    // a severed limb (prosthetic territory) and otherwise full HP: nothing to do
+    expect(full().enabled).toBe(false);
+    const before = JSON.stringify(state);
+    expect(treat(state, 'heal_wounds')).toMatchObject({ ok: false, reason: 'unavailable' });
+    expect(JSON.stringify(state)).toBe(before);
+    addWound(hero.body, 'fracture', ctxOf(state), { part: 'armR' });
+    expect(full().enabled).toBe(true);
+    expect(treat(state, 'heal_wounds').ok).toBe(true);
+    expect(full().enabled).toBe(false);
+  });
+
   it('smithy sockets and unsockets runes', () => {
     state.village.gold = 5000;
     const weapon = createItem('longsword', ctxOf(state), {});

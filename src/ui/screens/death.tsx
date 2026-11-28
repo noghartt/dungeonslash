@@ -4,7 +4,8 @@
  * trauma the ordeal left, what is kept (level, tree, stash). Then the Gravedigger drags you home.
  *
  * Test ids: `screen-death`, `death-title`, `death-cause` (data-cause), `death-lost` (haul), `death-gold`
- * (data-gold), `death-pouch` (haul), `death-trauma-<id>`, `death-fee` (data-fee, data-paid, data-debt), `death-return`.
+ * (data-gold), `death-pouch` (haul), `death-trauma-<id>`, `death-fee` (data-fee, data-paid, data-debt), `death-wounds`, `death-conditions`,
+ * `death-affliction` (data-affliction), `death-return`.
  */
 import { registerScene } from '../../app/scenes';
 import { game } from '../../app/game';
@@ -15,7 +16,7 @@ import { DEBT_PRICE_PCT } from '../../data/ids';
 import { mindIcon } from '../../render/icons';
 import { DeathScene } from '../../render/scenes/room/death';
 import { Button, Icon } from '../base';
-import { deathLine, dungeonName, plural, traumaName, woundName } from '../run/labels';
+import { afflictionName, conditionName, deathLine, dungeonName, plural, splitScars, traumaName, woundName } from '../run/labels';
 import { stakeOf, summaryRows } from '../run/model';
 import { Haul } from '../run/summary';
 import '../run/run.css';
@@ -35,6 +36,8 @@ export function DeathScreen(_props: ScreenProps) {
   const last = s.lastRun;
   const hero = s.hero;
   const pouch = hero ? stakeOf(hero) : null;
+  const scars = splitScars(last?.wounds ?? [], (last as { conditions?: string[] } | null)?.conditions);
+  const affliction = hero?.mind.affliction ?? null;
   return (
     <div class="ds-screen death-screen">
       <h1 class="ds-display ds-blood death-title" data-testid="death-title">
@@ -49,7 +52,7 @@ export function DeathScreen(_props: ScreenProps) {
         <div class="death-body">
           <section class="death-col">
             <h3 class="death-h">Left below</h3>
-            <Haul rows={summaryRows(last.items)} testid="death-lost" tone="lost" empty="You carried nothing worth taking." max={7} />
+            <Haul rows={summaryRows(last.items)} testid="death-lost" tone="lost" empty="You carried nothing worth taking." max={12} />
             <p class="death-line" data-testid="death-gold" data-gold={last.gold}>
               {`${last.itemsValue} gold in goods${last.gold ? ` and ${last.gold} coins` : ''}, lost to the dark.`}
             </p>
@@ -68,8 +71,14 @@ export function DeathScreen(_props: ScreenProps) {
                 </span>
               </div>
             ))}
-            {last.wounds.length > 0 && <p class="death-line run-tone--wound">{`Wounds carried home: ${last.wounds.map(woundName).join(', ')}.`}</p>}
-            {!last.traumasGained.length && !last.wounds.length && <p class="death-line ds-dim">No new scars. This time.</p>}
+            {scars.wounds.length > 0 && <p class="death-line run-tone--wound" data-testid="death-wounds">{`Wounds carried home: ${scars.wounds.map((w) => woundName(w as never)).join(', ')}.`}</p>}
+            {scars.conditions.length > 0 && <p class="death-line ds-dim" data-testid="death-conditions">{`Weakened for a while: ${scars.conditions.map(conditionName).join(', ')}.`}</p>}
+            {affliction && (
+              <p class="death-line run-tone--stress" data-testid="death-affliction" data-affliction={affliction}>
+                {`Still ${afflictionName(affliction)} — the Gravedigger mends bodies, not minds. The Chapel can lift it.`}
+              </p>
+            )}
+            {!last.traumasGained.length && !scars.wounds.length && !affliction && <p class="death-line ds-dim">No new scars. This time.</p>}
           </section>
         </div>
       )}

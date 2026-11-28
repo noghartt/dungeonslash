@@ -1549,6 +1549,7 @@ export type StressReason =
   | 'curio'
   | 'hunger'
   | 'fleeFailed'
+  | 'fled' // contract-6: the price of slipping past a fight (FLEE_STRESS)
   | 'affliction'
   | 'wound'
   | 'item'
@@ -1766,6 +1767,14 @@ export interface DungeonDef {
   loot: Partial<Record<RoomType, LootTableId>>;
   /** Item tags that drop more often here. */
   favouredTags: TagId[];
+  /**
+   * contract-6 (#661): what the Gate shows on the dungeon's card so a cliff is announced. `recommendedLevel` is
+   * the hero level a first descent (depth 1) is tuned for — contract-7: a single level or an inclusive range
+   * `[from, to]` ("levels 4–6"); `dangerTier` is 1 (the first dungeon) … 5 for the skulls.
+   * Deeper levels add to both in the UI's wording only. Omitted = not rated.
+   */
+  recommendedLevel?: number | IntRange;
+  dangerTier?: 1 | 2 | 3 | 4 | 5;
 }
 
 /**
@@ -1783,6 +1792,11 @@ export interface MapNode {
   /** The type is shown on the map; false = "?" until adjacent / revealed. */
   revealed: boolean;
   visited: boolean;
+  /**
+   * contract-6 (R1): the hero slipped past this room's fight (see `AfterFight`): passed, no spoils, never
+   * fightable again. Always together with `visited`. Missing = false. The map draws its own sigil for it.
+   */
+  fled?: boolean;
   /** Layout jitter in −0.5..0.5 cells so the map looks hand-drawn. */
   jx: number;
   jy: number;
@@ -1935,12 +1949,16 @@ export type RoomPhase = 'prompt' | 'combat' | 'loot' | 'done';
  *    `run.status` 'aftermath' once the room is left.
  *  - `defeat`: `die(state, cause)` is called by `advanceCombat` itself: `run.status` 'dead', `lastRun` filled.
  *    Callers never call `die` after a fight.
- *  - `fled`: the hero backs out the way they came. `run.room` is cleared, `run.status` is 'map',
- *    `run.position` goes back to `run.previous` (null on the first row) and the node is NOT marked visited.
- *    The room can be entered again (or another path taken): entering pays light and hunger again and the fight
- *    starts over from the room's seed with the enemies at full strength (attempt counter + 1 in the fight
- *    seed). Wounds, stress, spent items and the light burnt are kept. Fleeing is refused (`cannot_flee`) where
- *    `CombatContext.canFlee` is false (bosses).
+ *  - `fled` — contract-6, ruling R1 of #661, REPLACES the contract-2 text (which sent the hero back to
+ *    `run.previous` and let the fight be re-entered): a successful flee means the hero got PAST the fight.
+ *    `run.room` is cleared, `run.status` is 'map', `run.position` STAYS on the node, which is marked
+ *    `visited` and `fled` (`MapNode.fled`): it counts as passed for movement (the next choices are its `next`),
+ *    gives no loot and no XP (`CombatResult.xp` / `loot` of a fled fight are not granted) and can never be
+ *    fought again. The price: FLEE_STRESS stress on top (RunEvent `stress`, reason 'fled') and the light the
+ *    fight burnt; wounds, stress and spent items are kept. A FAILED attempt costs the turn, stress
+ *    (`fleeFailed`) and lets the enemies act, as before. Fleeing is refused (`cannot_flee`) where
+ *    `CombatContext.canFlee` is false: bosses cannot be fled.
+ *    Events of the retreat, in order: `combatEnded { outcome: 'fled', fledNode }`, `stress { reason: 'fled' }`.
  */
 export type AfterFight = CombatOutcome;
 
@@ -2013,9 +2031,13 @@ export interface RunState {
   map: LevelMap;
   /** Node the hero is in / last visited; null before the first room of a level. */
   position: RoomId | null;
-  /** contract-2: the node the hero stood in before entering `position` (where a fled fight returns to). */
+  /**
+   * The node the hero stood in before entering `position` (null from the first row). contract-6: a fled fight
+   * no longer returns here (R1); it is where "turn back" from a DETECTED trap leads (R2 of #661: the hero is put
+   * back on this node with the trap room unvisited and still armed, and may choose another path).
+   */
   previous?: RoomId | null;
-  /** contract-2: times each room's fight was started (fled fights restart with a new seed). Missing = 0. */
+  /** contract-2, unused since contract-6 (fled fights are never restarted); kept so old saves stay valid. */
   attempts?: Record<RoomId, number>;
   room: RoomState | null;
   /** 0–100 (GDD §9.1). */
@@ -2054,7 +2076,8 @@ export type RunEvent =
   | { type: 'check'; check: StatCheck; chance: number; success: boolean }
   | { type: 'ambush'; kind: AmbushKind }
   | { type: 'combatStarted'; encounter: EncounterInstance }
-  | { type: 'combatEnded'; outcome: CombatOutcome }
+  /** contract-6: `fledNode` is set when the outcome is 'fled': the node now marked `MapNode.fled`. */
+  | { type: 'combatEnded'; outcome: CombatOutcome; fledNode?: RoomId }
   | { type: 'trapSprung'; detected: boolean; avoided: boolean }
   | { type: 'mimicRevealed' }
   | { type: 'loot'; items: InstanceId[] }
@@ -2107,8 +2130,13 @@ export interface RunSummary {
   itemsValue: number;
   levelsGained: number;
   traumasGained: TraumaId[];
-  /** Persistent wounds the hero came back with. */
+  /**
+   * Persistent wounds the hero came back with. contract-7 (R3 of #661): TIMED conditions that pass on their own
+   * (`deathsDoorRecovery`) are not listed here but in `conditions`, so the screens can label them apart.
+   */
   wounds: WoundId[];
+  /** contract-7: timed conditions the hero came back with (today only `deathsDoorRecovery`). Missing = none. */
+  conditions?: WoundId[];
   // --- contract-4, death debt (see `VillageState.debt`); all optional, missing = 0 ---
   /** Death: the Gravedigger's fee for the patch-up. `deathFee = feePaid + debtAdded`. */
   deathFee?: number;

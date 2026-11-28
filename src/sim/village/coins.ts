@@ -1,15 +1,37 @@
-/** Internal coin settlement of sim/village (not part of the public village API). */
+/** Internal coin and debt settlement of sim/village (not part of the public village API). */
 import { consumeItems, countItems } from '../inventory';
-import type { GameState } from '../types';
+import type { GameState, RunEvent } from '../types';
 
-/** Internal settlement: bank every carried coin, whatever the situation (extraction, return). */
-export function bankCarriedCoins(state: GameState): number {
+/**
+ * Bank `amount` gold, paying the Gravedigger's debt first (contract-4). Returns what was repaid and what was
+ * actually banked, and pushes `gold` events (`debtRepaid` before `deposited` / the caller's own reason).
+ */
+export function bankGold(state: GameState, amount: number, events?: RunEvent[], reason: 'deposited' | null = 'deposited'): { repaid: number; banked: number } {
+  const n = Math.max(0, Math.floor(amount));
+  const debt = state.village.debt ?? 0;
+  const repaid = Math.min(debt, n);
+  if (repaid > 0) {
+    state.village.debt = debt - repaid;
+    events?.push(debtEvent(repaid, 'debtRepaid', state.village.debt));
+  }
+  const banked = n - repaid;
+  state.village.gold += banked;
+  if (banked > 0 && reason) events?.push({ type: 'gold', delta: banked, reason });
+  return { repaid, banked };
+}
+
+/** Internal settlement: bank every carried coin (extraction, return, Vault), debt first. Returns coins taken. */
+export function bankCarriedCoins(state: GameState, events?: RunEvent[]): { coins: number; repaid: number; banked: number } {
   const hero = state.hero;
-  if (!hero) return 0;
+  if (!hero) return { coins: 0, repaid: 0, banked: 0 };
   const n = countItems(hero, 'gold_coins');
-  if (n <= 0) return 0;
+  if (n <= 0) return { coins: 0, repaid: 0, banked: 0 };
   const r = consumeItems(hero, 'gold_coins', n);
-  if (!r.ok) return 0;
-  state.village.gold += n;
-  return n;
+  if (!r.ok) return { coins: 0, repaid: 0, banked: 0 };
+  return { coins: n, ...bankGold(state, n, events) };
+}
+
+/** A `gold` event of the debt reasons, carrying the debt after it (contract-4b field `debt`). */
+export function debtEvent(delta: number, reason: 'deathFee' | 'debtAdded' | 'debtRepaid', debt: number): RunEvent {
+  return { type: 'gold', delta, reason, debt };
 }

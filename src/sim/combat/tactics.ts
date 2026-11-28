@@ -242,7 +242,23 @@ export interface CasterView {
   stress: number;
   torsoHp: number;
   corpse: boolean;
+  /**
+   * The `scrollSlots` stat right now. A prepared slot with an index at or beyond it is SEALED (contract-5): the
+   * scroll stays where it is and cannot be cast until the stat recovers.
+   */
+  scrollSlots: number;
 }
+
+/** contract-5: the slot's index is at or beyond the `scrollSlots` stat (same test as sim/inventory's). */
+export function isSealedSlot(slot: number, scrollSlots: number): boolean {
+  return slot >= Math.floor(scrollSlots + 1e-9);
+}
+
+/**
+ * How a sealed slot shows up in a `RequirementCheck`: as the `attribute` requirement (the slot is lost because
+ * the mind no longer holds it: Intellect, a concussion, an expired boon).
+ */
+export const SEALED_SLOT_REQUIREMENT: SpellRequirementKind = 'attribute';
 
 export function requirementCheck(hero: Hero, spell: SpellDef, form: SpellForm, view: CasterView): RequirementCheck {
   const req = spellRequirements(spell, form);
@@ -284,6 +300,7 @@ export function casterView(state: CombatState, hero: Hero): CasterView {
     stress: hero.mind.stress,
     torsoHp: hero.body.parts.torso.hp,
     corpse: state.combatants.some((x) => x.corpse),
+    scrollSlots: effStat(state, c, 'scrollSlots'),
   };
 }
 
@@ -477,6 +494,12 @@ export function planSpell(
     if (onlySlot !== undefined && slot !== onlySlot) continue;
     const item = scrolls[slot];
     if (!item || spellOfBase(item.baseId) !== spellId) continue;
+    if (isSealedSlot(slot, view.scrollSlots)) {
+      // A sealed slot is skipped by rules and refused to commands; another copy in an open slot may still do.
+      failed = [SEALED_SLOT_REQUIREMENT];
+      failure = 'requirements';
+      continue;
+    }
     const form: SpellForm = item.baseId.startsWith('tome_') ? 'tome' : 'scroll';
     const spell = getSpell(spellId);
     if (form === 'scroll' && (item.charges ?? 0) <= 0) continue;
