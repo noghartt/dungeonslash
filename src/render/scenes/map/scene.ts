@@ -16,11 +16,11 @@ import { INK, PAL } from '../../pixel/palette';
 import { quantize } from '../../pixel/post';
 import { fbm2, noise3 } from '../../pixel/prng';
 import type { Scene, SceneContext } from '../../stage';
-import { drawChart, scrollRoller, PARCH_PAD } from './draw';
-import { glyph, heroMark, nodeRadius } from './glyphs';
-import { CHART, layoutChart } from './model';
+import { drawChart, scrollRoller } from './draw';
+import { heroMark } from './glyphs';
+import { MAP_RECT, layoutChart } from './model';
 import type { Chart } from './model';
-import { MAP_VIEW, mapView } from './view';
+import { mapView } from './view';
 
 const W = 640;
 const H = 360;
@@ -32,11 +32,9 @@ const S = PAL.stone;
 
 /** Candles on the desk: base x, base y, height. */
 const CANDLES: [number, number, number][] = [
-  [118, 312, 26],
-  [132, 318, 16],
-  [516, 300, 30],
-  [530, 316, 18],
-  [104, 120, 14],
+  [282, 326, 26],
+  [296, 334, 16],
+  [366, 330, 20],
 ];
 
 function desk(): { albedo: PixelBuffer; emissive: Uint8Array } {
@@ -58,12 +56,13 @@ function desk(): { albedo: PixelBuffer; emissive: Uint8Array } {
     }
   }
   // a skull paperweight top-left and old wax drips
-  g.fillEllipse(70, 64, 30, 24, B[3]!);
-  g.fillEllipse(70, 60, 26, 20, B[4]!);
-  g.fillCircle(62, 63, 4, INK);
-  g.fillCircle(78, 63, 4, INK);
-  g.fillRect(66, 72, 9, 5, B[3]!);
-  for (let i = 0; i < 4; i++) g.vline(67 + i * 2, 72, 76, INK);
+  const [sx, sy] = [330, 316];
+  g.fillEllipse(sx - 15, sy - 12, 30, 24, B[3]!);
+  g.fillEllipse(sx - 13, sy - 14, 26, 20, B[4]!);
+  g.fillCircle(sx - 8, sy - 1, 4, INK);
+  g.fillCircle(sx + 8, sy - 1, 4, INK);
+  g.fillRect(sx - 4, sy + 8, 9, 5, B[3]!);
+  for (let i = 0; i < 4; i++) g.vline(sx - 3 + i * 2, sy + 8, sy + 12, INK);
   // candles (bone wax) with puddles
   const emissive = new Uint8Array(W * H);
   for (const [x, y, h] of CANDLES) {
@@ -103,10 +102,12 @@ export class MapScene implements Scene {
     this.t = 0;
     this.lastFrame = -1;
     this.albedo = desk().albedo;
-    this.roller = scrollRoller(CHART.w + PARCH_PAD * 2);
-    this.lm = new LightMap(W, H, { ambient: [0.16, 0.13, 0.2], steps: 7, edge: 0.35, vignette: 0.55 }).setStatic([
-      // a broad warm wash over the parchment: the chart must always read
-      { x: 320, y: 190, radius: 250, color: LIGHT.candle, squash: 1.25, intensity: 0.95, falloff: 1.0 },
+    this.roller = scrollRoller(MAP_RECT.h - 4);
+    this.lm = new LightMap(W, H, { ambient: [0.16, 0.13, 0.2], steps: 7, edge: 0.35, vignette: 0.3 }).setStatic([
+      // a broad warm wash over the whole parchment, end to end: the chart must always read
+      { x: 320, y: 140, radius: 340, color: LIGHT.candle, squash: 0.6, intensity: 0.85, falloff: 1.0 },
+      { x: 110, y: 140, radius: 200, color: LIGHT.candle, squash: 0.9, intensity: 0.45, falloff: 1.0 },
+      { x: 530, y: 140, radius: 200, color: LIGHT.candle, squash: 0.9, intensity: 0.45, falloff: 1.0 },
     ]);
   }
 
@@ -125,9 +126,9 @@ export class MapScene implements Scene {
     const step = Math.floor(this.t / FRAME_MS);
     const view = mapView.peek();
     const run = gameStore.get().run;
-    const key = `${step}|${view.scroll}|${run?.id ?? ''}`;
+    const key = `${step}|${view.hover ?? ''}|${run?.id ?? ''}`;
     if (!this.frame || key !== this.presentedKey) {
-      this.frame = this.compose(run, view.scroll, view.hover);
+      this.frame = this.compose(run, view.hover);
       this.presentedKey = key;
     }
     putBuffer(ctx, this.frame);
@@ -144,7 +145,7 @@ export class MapScene implements Scene {
     return this.chart;
   }
 
-  private compose(run: RunState | null, scroll: number, hover: string | null): PixelBuffer {
+  private compose(run: RunState | null, hover: string | null): PixelBuffer {
     const g = (this.albedo as PixelBuffer).clone();
     const emissive = new Uint8Array(W * H);
     const t = this.t;
@@ -159,56 +160,39 @@ export class MapScene implements Scene {
     }));
     if (run) {
       const { chart, buf } = this.chartFor(run);
-      const top = MAP_VIEW.top;
-      const viewH = MAP_VIEW.h;
-      // the scroll's shadow on the desk, then the visible window of the chart
-      for (let y = top + 3; y < top + viewH + 3; y++) for (let x = MAP_VIEW.x + 4; x < MAP_VIEW.x + buf.w + 4; x++) if (bayer4(x, y) < 0.75) g.set(x, y, R[0]!);
-      const part = buf.crop(0, scroll, buf.w, Math.min(viewH, buf.h - scroll));
-      g.blit(part, MAP_VIEW.x, top);
+      const R0 = MAP_RECT;
+      // the parchment's shadow on the desk, the chart, the rolled ends left and right
+      for (let y = R0.y + 3; y < R0.y + R0.h + 3; y++) for (let x = R0.x + 4; x < R0.x + R0.w + 4; x++) if (bayer4(x, y) < 0.75) g.set(x, y, R[0]!);
+      g.blit(buf, R0.x, R0.y);
+      const roller = this.roller as PixelBuffer;
+      g.blit(roller, R0.x - 5, R0.y - 6);
+      g.blit(roller, R0.x + R0.w - 4, R0.y - 6);
       // animated marks: rings around the rooms you may enter, the hero over the current room
       const pulse = Math.floor(t / 300) % 3;
       for (const n of chart.nodes) {
-        const sy = n.y - scroll + top;
-        if (sy < top - 20 || sy > top + viewH + 20) continue;
-        const sx = n.x + MAP_VIEW.chartX;
-        const r = nodeRadius(n.node.type === 'boss' ? 'boss' : n.node.type);
         if (n.state === 'reachable') {
-          const rr = r + 2 + pulse;
+          const rr = n.r + 2 + pulse;
           const col = n.id === hover ? PAL.blood[5]! : PAL.blood[3]!;
           for (let i = 0; i < 48; i++) {
             if (i % 3 === 2) continue;
             const a = (i / 48) * Math.PI * 2 + t / 900;
-            const px = Math.round(sx + Math.cos(a) * rr);
-            const py = Math.round(sy + Math.sin(a) * rr);
-            if (py >= top && py < top + viewH) g.set(px, py, col);
+            g.set(Math.round(n.x + Math.cos(a) * rr), Math.round(n.y + Math.sin(a) * rr), col);
+          }
+        } else if (n.id === hover) {
+          for (let i = 0; i < 40; i++) {
+            const a = (i / 40) * Math.PI * 2;
+            if (i % 2) g.set(Math.round(n.x + Math.cos(a) * (n.r + 2)), Math.round(n.y + Math.sin(a) * (n.r + 2)), R[2]!);
           }
         }
         if (n.state === 'current') {
           const mark = heroMark();
           const bob = Math.floor(t / 600) % 2;
-          const mx = sx - Math.floor(mark.w / 2) + r + 2;
-          const my = sy - mark.h - r + 6 - bob;
-          if (my >= top) {
-            blitEmissive(g, emissive, mark, mx, my, [G[5]!]);
-            lights.push({ x: mx + 8, y: my + 5, radius: 40, color: LIGHT.lantern, flicker: 0.12, seed: 9, intensity: 0.7 });
-          }
+          const mx = n.x - Math.floor(mark.w / 2) + n.r;
+          const my = n.y - mark.h - n.r + 6 - bob;
+          blitEmissive(g, emissive, mark, mx, my, [G[5]!]);
+          lights.push({ x: mx + 8, y: my + 5, radius: 40, color: LIGHT.lantern, flicker: 0.12, seed: 9, intensity: 0.7 });
         }
       }
-      // the goal stays in sight: when the boss row is scrolled off, its sigil is pinned above the bottom roller
-      const boss = chart.byId.get(run.map.bossId);
-      if (boss && boss.y - scroll > viewH - 8) {
-        const sig = glyph('boss', 'known');
-        const bx = MAP_VIEW.chartX + boss.x - Math.floor(sig.w / 2);
-        const by = top + viewH - sig.h - 4;
-        for (let y = by - 3; y < by + sig.h + 2; y++) for (let x = bx - 3; x < bx + sig.w + 3; x++) if (bayer4(x, y) < 0.6) g.set(x, y, B[4]!);
-        g.blit(sig, bx, by);
-      }
-      const roller = this.roller as PixelBuffer;
-      g.blit(roller, MAP_VIEW.x - 8, top - 7);
-      g.blit(roller, MAP_VIEW.x - 8, top + viewH - 2);
-      // the parchment beyond the view curls under the rollers: a hint that it goes on
-      if (scroll > 0) this.arrow(g, top + 4, -1);
-      if (scroll + viewH < buf.h) this.arrow(g, top + viewH - 6, 1);
     }
     const lm = this.lm as LightMap;
     lm.render(lights, t);
@@ -224,12 +208,5 @@ export class MapScene implements Scene {
     return quantize(g);
   }
 
-  /** A small ink chevron telling there is more of the map above / below. */
-  private arrow(g: PixelBuffer, y: number, dir: -1 | 1): void {
-    const cx = MAP_VIEW.chartX + 150;
-    for (let i = 0; i < 4; i++) {
-      const yy = y + (dir < 0 ? i : -i);
-      g.hline(cx - 3 + i, cx + 3 - i, yy, S[2]!);
-    }
-  }
+
 }
