@@ -400,8 +400,9 @@ bosses 25–35), and 68 of 72 origin cells.
 | crimson_cathedral L3 boss @ l12 (one tier under) | **0%** (0 / 0 / 0 / 0), 32 | **40%** (59 / 23 / 34 / 43), 33 |
 
 "Before" is main at the start of the pass (`2d76d30`, before the leg ruling and the occultist's tome), "after"
-this branch; the block below holds the strict targets, so `sim:balance` warns on what it measures outside them
-(now: the fresh first-level standard fight at 100%; the Ossuary's third-level rooms a fraction over 95%; the
+this branch; the block below holds the strict targets (and the waived first room at 97–100%), so `sim:balance`
+warns on what it measures outside them
+(now: the Ossuary's third-level rooms a fraction over 95%; the
 Cathedral's third-level rooms 20.7 actions; and, by its own outlier rule on a cell that is not an intended
 tier, the level-4 templar at the Cathedral's executioner, 17%). `sim:balance` builds one hero per origin and tier, so its per-origin numbers carry that hero's gear roll
 (its level-12 templar is a strong one: 80% at the Choir where six rolls average 51%); the reference table above
