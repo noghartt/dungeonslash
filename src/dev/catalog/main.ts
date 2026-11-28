@@ -230,7 +230,7 @@ function refresh(): void {
     count.textContent = `${items.length} shown`;
     body = [
       h('h2', {}, view.kind === 'group' ? view.name : `Search "${view.query}"`),
-      items.length === 0 ? h('p', { class: 'muted' }, 'Nothing here yet.') : h('div', { class: 'cards' }, ...items.map(card)),
+      items.length === 0 ? h('p', { class: 'muted' }, 'Nothing here yet.') : h('div', { class: 'cards' }, ...items.map((i) => card(i))),
     ];
   }
   main.replaceChildren(...body);
