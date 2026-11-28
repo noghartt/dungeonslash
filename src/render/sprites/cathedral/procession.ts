@@ -352,7 +352,10 @@ export function procession(root: Pen) {
       (legLoss ? 0.13 : 0),
   );
   if (saint) {
-    reliquary(p.branch(free * 23, 0));
+    // The martyr recoils inside the reliquary; the heavy frame itself is bolted to the floor.
+    reliquary(
+      s.death ? p.branch(free * 23, 0) : new Pen(root.g, s, s.anchor[0], s.anchor[1] - 37 * root.scale, root.scale),
+    );
     if (free > 0 && !s.only) {
       const nail = root.branch(0, 0);
       for (const dir of [-1, 1]) {

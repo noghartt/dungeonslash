@@ -16,6 +16,7 @@ export type Kind =
   | 'red_bride';
 export interface State {
   kind: Kind;
+  anchor: Point;
   anim: import('../types').ActorAnim;
   progress: number;
   elite?: boolean;
