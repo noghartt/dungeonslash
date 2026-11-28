@@ -498,7 +498,7 @@ export function buildTimeline(events: readonly CombatEvent[], ctx: TimelineConte
         const ms = e.outcome === 'victory' ? PACE.endVictory : e.outcome === 'defeat' ? PACE.endDefeat : PACE.endFled;
         if (e.outcome === 'victory') push(t, { kind: 'banner', tone: 'victory', text: 'Victory', sub: `${e.result.kills.length} slain · ${e.result.xp} xp`, ms });
         else if (e.outcome === 'defeat') push(t, { kind: 'banner', tone: 'defeat', text: 'You Died', ms });
-        else push(t, { kind: 'banner', tone: 'fled', text: 'You flee', ms });
+        else push(t, { kind: 'banner', tone: 'fled', text: 'You slip past', sub: 'No spoils. No glory.', ms });
         t += ms;
         push(t, { kind: 'end', outcome: e.outcome });
         ended = true;
