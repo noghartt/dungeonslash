@@ -171,7 +171,8 @@ new map, keep everything) or `extract(state, 'boss')`.
   — prosthetics), stress is wrung down to at most 50 (`DEATH_STRESS_CAP`), statuses cleared, HP 25% to the torso,
   some to the head, 25% spread — level, XP and tree kept. Without this a single death (three mangled limbs, stress
   130, no gold for the Surgeon) locked the hero out of the game: the bot never recovered from its first death.
-* **Burial kit** (R4b, #709, contract-8): the Gravedigger also leaves `rusted_shortsword`, `tattered_robe`, 1 `ration`
+* **Burial kit** (R4b, #709, contract-8; R6 #907): the Gravedigger also leaves a `rope_belt` and a `satchel` (so it
+  can be carried: a naked hero has 1×1 pockets), `rusted_shortsword`, `tattered_robe`, 1 `ration`
   and 1 `torch_bundle` in the stash, flagged `charity` (merchants pay at most 1 gold a unit; charity stacks only with
   charity); a piece that does not fit the stash is put on the naked hero instead (equipment slots, pockets) and the
   log says so — nothing in the stash is ever displaced. A dead-broke hero of any origin can walk back in armed. Every
