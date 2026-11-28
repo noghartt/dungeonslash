@@ -1337,10 +1337,11 @@ function ossuaryDecals(): PixelBuffer {
 export function renderOssuary(tMs: number, opts: RoomOptions = {}): PixelBuffer {
   const L = OSSUARY_LAYOUT;
   const room = roomStatic(L);
-  const g = room.albedo.clone();
   const t = tMs;
   const y = L.stageY;
   const meter = opts.light ?? 100;
+  if (opts.lightOnly) return lightMapOnly(L, room, t, meter, opts);
+  const g = room.albedo.clone();
   const emissive = room.emissive.slice();
   const occ = new Uint8Array(ROOM_W * ROOM_H);
   const put = (buf: PixelBuffer, x: number, yy: number, glow: readonly number[]) => {
@@ -1396,6 +1397,25 @@ export function renderOssuary(tMs: number, opts: RoomOptions = {}): PixelBuffer 
     for (let i = 0; i < emissive.length; i++) if (emissive[i] && g.data[i] === G[6]) g.data[i] = G[2]!;
   }
   return finish(g, L, room, emissive, lights, t, opts, (gg) => meter > 0 && halo(gg, lantern[0], lantern[1], 6), after, occ);
+}
+
+/** Debug view of the light map: same lights as the frame, without drawing actors, decals or fog. */
+function lightMapOnly(L: OssuaryLayout, room: RoomStatic, t: number, meter: number, opts: RoomOptions): PixelBuffer {
+  const lights = environmentLights(L, room, meter);
+  const y = L.stageY;
+  let lantern: [number, number];
+  if (opts.scene === 'explore') {
+    lantern = heroLanternPos('idle', t, 210, y);
+  } else {
+    const ct = (((t + CYCLE_OFFSET) % CYCLE) + CYCLE) % CYCLE;
+    const attacking = ct < HERO_ATTACK.duration;
+    lantern = heroLanternPos(attacking ? 'attack' : 'idle', attacking ? ct : t, SLOTS.heroStrike, y);
+    if (ct >= IMPACT && ct < IMPACT + 160) {
+      lights.push({ x: SLOTS.ranks[0] - 8, y: y - 72, radius: 96, color: LIGHT.muzzle, intensity: 1 - (ct - IMPACT) / 160 });
+    }
+  }
+  lights.push(...heroLight(meter, lantern[0], lantern[1]));
+  return lightMapFor(L, meter).render(lights, t).debugInto(new PixelBuffer(ROOM_W, ROOM_H));
 }
 
 function drawBanners(g: PixelBuffer, L: OssuaryLayout, t: number): void {
