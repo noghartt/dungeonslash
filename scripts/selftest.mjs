@@ -117,6 +117,16 @@ await check('sim invariants: a healthy state is clean, every corruption is repor
       must(withSlots([sc(), null], 1, 'combat').length === 0, 'the list is frozen in a fight: length >= stat is enough');
       must(withSlots([null], 2, 'combat').length === 1, 'too few slots in a fight is still flagged');
     }
+    // map flags (contract-6 / contract-9)
+    {
+      const st = fresh(); mini.enterDungeon(st, 'ossuary');
+      const run = st.run;
+      const msgs = (edit) => { const c = cp(st); edit(c.run); return checkState(c, { ...env, validateLevel: undefined }).join('\n'); };
+      must(msgs((r) => { r.map.nodes[0].fled = true; r.map.nodes[0].visited = false; }).includes('fled but not visited'), 'fled without visited');
+      must(msgs((r) => { const n = r.map.nodes[0]; n.fled = true; n.visited = true; r.room = { nodeId: n.id, type: n.type, phase: 'prompt', loot: null }; r.position = n.id; r.status = 'room'; }).includes('inside the fled room'), 'in a fled room');
+      must(msgs((r) => { const n = r.map.nodes.find((x) => x.type !== 'trap'); n.trapDetected = true; }).includes('not a trap room'), 'trapDetected on a non-trap');
+      void run;
+    }
     // events
     must(checkEvents([{ type: 'combatStart' }, { type: 'death', target: 'a' }, { type: 'turnStart', actor: 'a' }, { type: 'combatEnd' }]).some((m) => m.includes('dead combatant')), 'dead actor not detected');
     must(checkEvents([{ type: 'combatStart' }, { type: 'turnStart', actor: 'a' }]).some((m) => m.includes('without combatEnd')), 'missing combatEnd not detected');
@@ -193,6 +203,20 @@ await check('sim:fuzz power-ups (--attrs, --hero-level, --lifeline) are optional
 });
 await check('sim:fuzz rejects NaN / negative / fractional --attrs and --hero-level', async () => {
   for (const bad of [['--attrs', 'x'], ['--attrs', '-3'], ['--attrs', '1.5'], ['--hero-level', '0'], ['--hero-level', 'NaN']]) must((await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '1', ...bad])).code === 2, `${bad} should be a usage error`);
+});
+await check('sim:fuzz accepts a correct flee (slip past: node fled+visited, position stays, no XP, stress event) and catches each broken rule (contract-6)', async () => {
+  const ok = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '20'], { env: { MINI_BUG: 'flee_ok' } });
+  must(ok.code === 0 && /sim:fuzz ok/.test(ok.out), ok.out);
+  for (const [bug, needle] of [['flee_not_marked', 'is not marked fled'], ['flee_position', 'must stay on the fled node'], ['flee_xp', 'granted XP'], ['flee_no_stress', "reason 'fled'"], ['flee_refight', 'fled']]) {
+    const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '20'], { env: { MINI_BUG: bug } });
+    must(r.code === 1 && r.out.includes(needle), `${bug}: expected exit 1 mentioning "${needle}":\n${r.out}`);
+  }
+});
+await check('sim:fuzz allows the burial kit to ADD to the stash at death (stash_burial) but not to displace what is there (stash_burial_displace)', async () => {
+  const ok = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '30'], { env: { MINI_BUG: 'stash_burial' } });
+  must(ok.code === 0, ok.out);
+  const bad = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '30'], { env: { MINI_BUG: 'stash_burial_displace' } });
+  must(bad.code === 1 && /changed or removed/.test(bad.out), bad.out);
 });
 await check('sim:fuzz validates its arguments and turns a stub thrown by an env check into "not implemented" (exit 3)', async () => {
   for (const bad of [['--seeds', '0'], ['--seeds', 'abc'], ['--expeditions', '0']]) must((await sh(['scripts/sim-fuzz.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);

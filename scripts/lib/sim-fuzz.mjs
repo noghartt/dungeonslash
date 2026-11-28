@@ -60,6 +60,7 @@ export function playSeed(api, env, seed, opts = {}) {
   let state = null;
   let lastHash = null, sameHash = 0;
   let prevIds = 0;
+  const knownTraps = new Map(); // `${dungeon}|${depth}|${seed}` → Set of node ids whose trap the hero detected (contract-9: knowledge is kept)
   let runFrozen = null; // { stash, shops, gold, debt } while a run is active
   const fightEvents = [];
   let fightActions = 0;
@@ -74,6 +75,46 @@ export function playSeed(api, env, seed, opts = {}) {
       const msgs = checkJson(state, { allowShared: env.allowSharedRefs });
       fail('invariant', msgs.length ? msgs : [`state is not serializable: ${e.message}`], before ?? null);
     }
+  };
+
+
+  /**
+   * Rules about the map that every step must keep: contract-6 R1 (a successful flee slips PAST the room: node `fled` + `visited`, position
+   * stays on it, run.room cleared, status 'map', no XP, no loot, the `stress` event of FLEE_STRESS) and contract-9 (trap knowledge never
+   * un-detects within a level).
+   */
+  const checkMapRules = (st, res, beforeStr, failFn) => {
+    const run = st.run;
+    const key = `${run.map.dungeon}|${run.map.depth}|${run.map.seed}`;
+    const known = knownTraps.get(key) ?? new Set();
+    for (const n of run.map.nodes) {
+      if (known.has(n.id) && !n.trapDetected) failFn('invariant', [`map: the trap of ${n.id} was detected earlier on this level but trapDetected is gone (knowledge is kept, contract-9)`], beforeStr);
+      if (n.trapDetected) known.add(n.id);
+    }
+    knownTraps.set(key, known);
+    const ev = runEventsOf(res);
+    const fled = ev.find((e) => e.type === 'combatEnded' && e.outcome === 'fled');
+    if (!fled || fled.fledNode === undefined) return; // sims before contract-6 do not name the node: nothing to check
+    const was = JSON.parse(beforeStr);
+    const node = run.map.nodes.find((n) => n.id === fled.fledNode);
+    const bad = [];
+    if (!node) bad.push(`fledNode ${fled.fledNode} is not on the map`);
+    else {
+      if (!node.fled) bad.push(`node ${node.id} is not marked fled`);
+      if (!node.visited) bad.push(`node ${node.id} is not marked visited`);
+    }
+    // the stress of slipping past can itself kill (a heart attack at 200 right after the retreat): then the death rules apply instead
+    const diedOfIt = run.status === 'dead';
+    if (!diedOfIt) {
+      if (run.status !== 'map') bad.push(`status is '${run.status}', expected 'map'`);
+      if (run.room !== null) bad.push('run.room was not cleared');
+      if (run.position !== fled.fledNode) bad.push(`position is ${run.position}, it must stay on the fled node ${fled.fledNode}`);
+      if (st.hero.xp !== was.hero.xp || st.hero.level !== was.hero.level) bad.push(`a fled fight granted XP (level ${was.hero.level} xp ${was.hero.xp} → level ${st.hero.level} xp ${st.hero.xp})`);
+    }
+    const stress = ev.find((e) => e.type === 'stress' && e.reason === 'fled');
+    if (!stress) bad.push("no `stress` event with reason 'fled' (the price of slipping past)");
+    else if (!diedOfIt && !(stress.delta > 0)) bad.push(`the flee stress is ${stress.delta}: slipping past must cost stress (FLEE_STRESS 10, scaled by the hero's stress resistance)`);
+    if (bad.length) failFn('flee-rule', bad.map((m) => `flee: ${m}`), beforeStr);
   };
 
   /** Run one sim call with checks. `kind`: 'result' (returns Result), 'other'. `expect`: optional extra validation. */
@@ -116,7 +157,23 @@ export function playSeed(api, env, seed, opts = {}) {
         if (bad) fail('item-conservation', [`${label}: ${bad}; ledger change ${JSON.stringify(diff)}`], before);
       }
       if (runFrozen && (state.run || beforeStatus !== null)) {
-        if (state.run && dump(state.village.stash) !== runFrozen.stash) fail('invariant', [`the stash changed during the expedition (${label})`], before);
+        if (state.run) {
+          const stashNow = dump(state.village.stash);
+          if (stashNow !== runFrozen.stash) {
+            // the one exception (R4b, #709): the Gravedigger leaves a burial kit in the stash when the hero DIES; nothing already there moves
+            if (!(beforeStatus !== 'dead' && state.run.status === 'dead')) fail('invariant', [`the stash changed during the expedition (${label})`], before);
+            const was = JSON.parse(runFrozen.stash).items, now = JSON.parse(stashNow).items;
+            const nowById = new Map(now.map((p) => [p.item.id, p]));
+            const sansStack = (p) => JSON.stringify({ ...p, item: { ...p.item, stack: 0 } });
+            // existing stacks may GROW (the kit's ration joins yours), nothing may move, shrink or vanish
+            const moved = was.filter((p) => { const q = nowById.get(p.item.id); return !q || sansStack(q) !== sansStack(p) || q.item.stack < p.item.stack; });
+            if (moved.length) fail('invariant', [`${label}: the death changed or removed ${moved.length} item(s) already in the stash (${moved.slice(0, 3).map((p) => p.item.baseId).join(', ')}); the burial kit may only ADD (new items or taller stacks)`], before);
+            const wasIds = new Set(was.map((p) => p.item.id));
+            const added = now.filter((p) => !wasIds.has(p.item.id)).length + now.filter((p) => wasIds.has(p.item.id)).reduce((a, p) => a + p.item.stack - was.find((w) => w.item.id === p.item.id).item.stack, 0);
+            if (added > 12) fail('invariant', [`${label}: the burial kit added ${added} units to the stash (a small charity kit is expected)`], before);
+            runFrozen.stash = stashNow;
+          }
+        }
         if (state.run && dump(state.village.shops) !== runFrozen.shops) fail('invariant', [`village shops changed during the expedition (${label})`], before);
         // Banked gold and the Gravedigger's debt (contract-4 death debt) are reconciled EXACTLY, step by step:
         //  - an ordinary step (move, fight, loot, use…): banked gold and debt are unchanged;
@@ -155,6 +212,7 @@ export function playSeed(api, env, seed, opts = {}) {
         runFrozen.gold = gold;
         runFrozen.debt = debt;
       }
+      if (state.run?.map) checkMapRules(state, res, before, fail);
       if (beforeStatus !== 'dead' && state.run?.status === 'dead') {
         const errs2 = checkDeath(JSON.parse(before), state);
         if (errs2.length) fail('death-rule', errs2, before);
@@ -359,6 +417,14 @@ export function playSeed(api, env, seed, opts = {}) {
     if (!moves.length) fail('stuck', [`status 'map' at ${run.position} but availableMoves is empty (depth ${run.depth}, row ${run.map.nodes.find((n) => n.id === run.position)?.row}/${run.map.rows - 1})`], dump(state));
     useSupplies();
     if (state.run.status !== 'map') return;
+    // a fled room can never be entered again: ask the sim to (it must refuse and change nothing)
+    const fledNodes = run.map.nodes.filter((n) => n.fled);
+    if (fledNodes.length && rng.chance(0.5)) {
+      const target = rng.pick(fledNodes);
+      const r = act(`moveTo(fled ${target.id})`, () => api.run.moveTo(state, target.id));
+      if (r.ok) fail('flee-rule', [`moveTo(${target.id}) succeeded on a fled node: a fled fight is never fought again`], dump(state));
+      if (state.run.status !== 'map') return;
+    }
     if (persona === 'diver' || o.lifeline) lifeline();
     const byId = new Map(run.map.nodes.map((n) => [n.id, n]));
     const hurt = hpPct() < 0.6;

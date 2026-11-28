@@ -162,7 +162,7 @@ export function enterDungeon(state, dungeon) {
 }
 export function moveTo(state, roomId) {
   const run = state.run;
-  if (!run || run.status !== 'map' || !availableMoves(run.map, run.position).includes(roomId)) return { ok: false, reason: 'invalid' };
+  if (!run || run.status !== 'map' || !(availableMoves(run.map, run.position).includes(roomId) || (BUG === 'flee_refight' && run.map.nodes.find((n) => n.id === roomId)?.fled))) return { ok: false, reason: 'invalid' };
   const node = run.map.nodes.find((n) => n.id === roomId);
   node.visited = true;
   if (BUG === 'map_corrupt' && run.counters.roomsEntered === 1) run.map.nodes.find((n) => n.row === 2).next = [];
@@ -198,6 +198,7 @@ export function resolveRoom(state, choiceId) {
   if (!room || room.phase !== 'prompt') return { ok: false, reason: 'invalid' };
   if (BUG === 'throw' && state.run.counters.roomsEntered >= 2) throw new Error('boom in resolveRoom');
   if (BUG === 'nan' && choiceId === 'rest') state.hero.body.parts.head.hp = NaN;
+  if (bug('stash_change') && choiceId === 'rest') state.village.stash.items.push({ x: 9, y: 11, item: item(state, 'ruby') }); // the Vault changes mid-run
   if (BUG === 'bank_mid_run' && choiceId === 'rest') state.village.gold += 50; // the bank grows mid-run
   if (BUG === 'debt_mid_run' && choiceId === 'rest' && (state.village.debt ?? 0) > 0) state.village.debt -= 10; // debt silently shrinks
   if (choiceId === 'open') {
@@ -223,6 +224,17 @@ export function advanceCombat(state) {
   if (BUG === 'endless_fight' || (BUG === 'flaky_stuck' && games >= 2)) { cs.turn++; return { events: [{ type: 'turnStart', actor: 'hero', turn: cs.turn }], runEvents: [] }; }
   const hero = cs.combatants[0], foe = cs.combatants[1];
   cs.turn++;
+  if (BUG.startsWith('flee') && cs.turn === 2 && room.type === 'combat') { // contract-6 (R1): a successful flee slips PAST the room
+    const node = state.run.map.nodes.find((n) => n.id === room.nodeId);
+    node.visited = true;
+    if (BUG !== 'flee_not_marked') node.fled = true;
+    state.run.room = null; state.run.status = 'map';
+    if (BUG === 'flee_position') state.run.position = null;
+    if (BUG !== 'flee_no_stress') state.hero.mind.stress += 10;
+    if (BUG === 'flee_xp') state.hero.xp += 20;
+    events.push({ type: 'combatEnd', outcome: 'fled', result: { outcome: 'fled', turns: cs.turn, xp: 0, loot: [], kills: [], woundsTaken: [], stressGained: 10 } });
+    return { events, runEvents: [{ type: 'combatEnded', outcome: 'fled', fledNode: node.id }, ...(BUG === 'flee_no_stress' ? [] : [{ type: 'stress', delta: 10, stress: state.hero.mind.stress, reason: 'fled' }])] };
+  }
   events.push({ type: 'turnStart', actor: 'hero', turn: cs.turn });
   const dmg = 3 + Math.floor(rnd(state) * 6);
   foe.parts[0].hp = Math.max(0, foe.parts[0].hp - dmg); foe.hp = foe.parts.reduce((a, p) => a + p.hp, 0);
@@ -316,7 +328,9 @@ export function die(state, cause) {
   if (BUG === 'bigint') state.lastRun.big = 10n;
   if (BUG === 'hidden_fn') Object.defineProperty(state, 'rngf', { value: () => 1, enumerable: false });
   if (BUG === 'undefined_prop') state.lastRun.note = undefined;
-  if (bug('stash_change')) state.village.stash.items.push({ x: 0, y: 0, item: item(state, 'ruby') });
+  // the burial kit (R4b): the Gravedigger leaves charity in the stash when the hero dies; it may only ADD
+  if (BUG === 'stash_burial') place(state.village.stash, item(state, 'ruby'));
+  if (BUG === 'stash_burial_displace') { const it = state.village.stash.items.shift(); if (!it) place(state.village.stash, item(state, 'ruby')); else state.village.stash.items.push({ x: it.x, y: it.y, item: { ...it.item, id: it.item.id + 'x' } }); }
   return events;
 }
 export function returnToVillage(state) {

@@ -284,6 +284,12 @@ export function checkRun(state, env) {
     if (!errs) { errs = env.validateLevel(map); levelCache.set(key, errs); if (levelCache.size > 50) levelCache.clear(); }
     for (const m of errs) out.push(`map: ${m}`);
   }
+  for (const n of nodes) {
+    // contract-6 (R1 of #661): a fled node was passed — always visited, its room is gone for good; contract-9: trap knowledge lives on trap nodes
+    if (n.fled && !n.visited) out.push(`map: node ${n.id} is fled but not visited`);
+    if (n.fled && run.room?.nodeId === n.id) out.push(`run: the hero is inside the fled room ${n.id} (a fled fight is never fought again)`);
+    if (n.trapDetected && n.type !== 'trap') out.push(`map: node ${n.id} (${n.type}) has trapDetected but is not a trap room`);
+  }
   if (run.previous != null && !byId.has(run.previous)) out.push(`run: previous ${run.previous} is not a node of the map`);
   for (const [node, n] of Object.entries(run.attempts ?? {})) { if (!byId.has(node)) out.push(`run: attempts for unknown node ${node}`); num(n, `attempts.${node}`, 0, undefined, true); }
   if (run.position !== null && !byId.has(run.position)) out.push(`run: position ${run.position} is not a node of the map`);
