@@ -52,8 +52,13 @@
 //     fire-lit-stone hop needs light > 1.08); keep a light ≥ 0.05 cells off the wall it hangs on, in an open cell.
 //     Walls and closed doors cast shadows; gates and raised doors do not; sprites neither cast nor block.
 //   * Doors: mutate `thinWallAt(map, cx, cy)!.open` (0 closed … 1 slid up). After editing texture pixels call
-//     `invalidateFpMap(map)`. Decal buffers are read live every frame: floor = map.w·TEX × map.h·TEX, wall faces by
-//     `wallKey(cx, cy, side)` (thin walls use their own cell and the side they are seen from).
+//     `invalidateFpMap(map)`.
+//   * Wall faces (textures AND decals, tested for all four sides): north = −y; `wallKey(cx, cy, side)`, side = the
+//     direction of the face normal. Texel u, 0 = left as seen standing in front of the face:
+//         'n' u = (cx + 1 − x)·TEX     's' u = (x − cx)·TEX     'e' u = (cy + 1 − y)·TEX     'w' u = (y − cy)·TEX
+//     v = (wallHeight − z)·TEX, 0 = top of the wall. Thin walls use their own cell and the side they are seen from;
+//     a raised door carries its texture and decal up with it (v = (wallHeight − z + open·ceilingHeight)·TEX).
+//     Floor decal texel = (x·TEX, y·TEX) in one map.w·TEX × map.h·TEX buffer. Decal buffers are read live every frame.
 //   * Everything is a function of the inputs: same scene + same tMs = same pixels (tested).
 //   * Cost (480 × 270, test hall, 5 lights): ~5 ms in Node, ~6 ms per catalog draw in headless Chrome.
 
