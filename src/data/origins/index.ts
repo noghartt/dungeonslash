@@ -17,6 +17,8 @@ const SURVIVAL_RULES: readonly Omit<TacticRule, 'id'>[] = [
   { enabled: true, when: [{ kind: 'selfDeathsDoor', present: true }], do: { kind: 'item', baseId: 'greater_blood_vial' } },
   { enabled: true, when: [{ kind: 'selfDeathsDoor', present: true }], do: { kind: 'item', baseId: 'blood_vial' } },
   { enabled: true, when: [{ kind: 'selfDeathsDoor', present: true }], do: { kind: 'spell', spellId: 'rite_of_mending' } },
+  // No vial left: even a bandage closes the Door (it mends the worst part first), and that is worth the turn.
+  { enabled: true, when: [{ kind: 'selfDeathsDoor', present: true }], do: { kind: 'item', baseId: 'bandage' } },
   { enabled: true, when: [{ kind: 'selfHpPct', op: 'lt', value: 30 }], do: { kind: 'item', baseId: 'greater_blood_vial' } },
   { enabled: true, when: [{ kind: 'selfHpPct', op: 'lt', value: 35 }], do: { kind: 'item', baseId: 'blood_vial' } },
   // A turn spent on a dressing is a turn not spent killing: only when it is bad, and never for a scratch in a melee.
@@ -61,9 +63,11 @@ const ORIGIN_RULES: Record<OriginId, readonly Omit<TacticRule, 'id'>[]> = {
     { enabled: true, when: [{ kind: 'enemyStatus', who: 'target', status: 'blind', present: false }, { kind: 'enemyHpPct', who: 'target', op: 'gte', value: 50 }], do: { kind: 'skill', skillId: 'gouge_eye', prefer: 'highestHp' } },
     { enabled: true, when: [{ kind: 'always' }], do: { kind: 'skill', skillId: 'stab', prefer: 'lowestHp' } },
   ],
-  /** The shovel: dig in when it gets bad, bury everything else. */
+  /** The shovel: dig in (it is quick) against anything worth the trouble and against a crowd, bury everything else. */
   gravedigger: [
-    { enabled: true, when: [{ kind: 'selfHpPct', op: 'lt', value: 40 }, { kind: 'selfStatus', status: 'guard', present: false }, { kind: 'enemyCount', op: 'gte', value: 2 }], do: { kind: 'skill', skillId: 'dig_in' } },
+    { enabled: true, when: [{ kind: 'enemyTier', tier: 'elite', present: true }, { kind: 'selfStatus', status: 'guard', present: false }], do: { kind: 'skill', skillId: 'dig_in' } },
+    { enabled: true, when: [{ kind: 'enemyTier', tier: 'boss', present: true }, { kind: 'selfStatus', status: 'guard', present: false }], do: { kind: 'skill', skillId: 'dig_in' } },
+    { enabled: true, when: [{ kind: 'enemyCount', op: 'gte', value: 2 }, { kind: 'selfStatus', status: 'guard', present: false }], do: { kind: 'skill', skillId: 'dig_in' } },
     { enabled: true, when: [{ kind: 'always' }], do: { kind: 'skill', skillId: 'bury', prefer: 'lowestHp' } },
   ],
 };
