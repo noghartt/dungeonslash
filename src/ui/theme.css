@@ -69,25 +69,31 @@
   --ds-part-prosthetic: #727985; /* steel[5] */
 
   /*
-   * --- fonts: each face is crisp only at whole multiples of its design size (checked in a specimen) ---
-   *   Jacquard 24           24, 48   display blackletter: logo, YOU DIED
-   *   Jacquard 12           12, 24   headings, buttons
-   *   Jacquarda Bastarda 9  18       ornamental script (thin and unreadable at 9: do not use for information)
+   * --- fonts: each face is crisp only at whole multiples of its design size (checked in specimens) ---
+   * LEGIBILITY RULE (playtest report 651: "Vemplar", "YON DIED"): blackletter capitals misread (T→V, O→D, U→N), so
+   * blackletter is for ceremony only. Anything the player must READ — headings, buttons, names, tooltip titles —
+   * is set in a plain pixel face.
+   *   VT323                 16       headings, buttons, names, prose, the combat log (narrow, 8 px advance)
    *   Tiny5                 8, 16    body text: 5 px tall glyphs with lower case
    *   Silkscreen            8, 16    caps labels, tabs, counters
-   *   VT323                 16       prose and the combat log (narrow, 8 px advance)
+   *   Jacquarda Bastarda 9  18, 36   ceremonial banners (YOU DIED, VICTORY): the most legible blackletter here
+   *   Jacquard 24           24, 48   the logo only
+   *   Jacquard 12           12, 24   ornament only (drop caps, seals); never for information
    *   Pixelify Sans         16       large friendly text (garbles digits below 16)
    */
-  --ds-font-display: 'Jacquard 24', 'Jacquard 12', serif;
-  --ds-font-heading: 'Jacquard 12', serif;
+  --ds-font-logo: 'Jacquard 24', 'Jacquard 12', serif;
+  --ds-font-display: 'Jacquarda Bastarda 9', 'Jacquard 12', serif;
+  --ds-font-heading: 'VT323', 'Silkscreen', monospace;
   --ds-font-script: 'Jacquarda Bastarda 9', 'Jacquard 12', serif;
+  --ds-font-ornament: 'Jacquard 12', serif;
   --ds-font-body: 'Tiny5', 'Silkscreen', sans-serif;
   --ds-font-caps: 'Silkscreen', 'Tiny5', sans-serif;
   --ds-font-prose: 'VT323', monospace;
   --ds-font-big: 'Pixelify Sans', 'Silkscreen', sans-serif;
-  --ds-text-display: 48px;
-  --ds-text-title: 24px;
-  --ds-text-heading: 12px;
+  --ds-text-logo: 48px;
+  --ds-text-display: 36px;
+  --ds-text-title: 18px;
+  --ds-text-heading: 16px;
   --ds-text-script: 18px;
   --ds-text-body: 8px;
   --ds-text-caps: 8px;
@@ -156,9 +162,9 @@ body {
 
 /* ============================================================== text */
 
-.ds-display {
-  font-family: var(--ds-font-display);
-  font-size: var(--ds-text-display);
+.ds-logo {
+  font-family: var(--ds-font-logo);
+  font-size: var(--ds-text-logo);
   line-height: 48px;
   font-weight: 400;
   color: var(--ds-bone-bright);
@@ -167,10 +173,22 @@ body {
     0 4px 0 var(--ds-void);
   margin: 0;
 }
+/* ceremonial banner (YOU DIED): blackletter, so keep it to a few large words */
+.ds-display {
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-text-display);
+  line-height: 36px;
+  font-weight: 400;
+  color: var(--ds-bone-bright);
+  text-shadow:
+    2px 2px 0 var(--ds-blood-800),
+    0 3px 0 var(--ds-void);
+  margin: 0;
+}
 .ds-title {
   font-family: var(--ds-font-display);
   font-size: var(--ds-text-title);
-  line-height: 24px;
+  line-height: 18px;
   font-weight: 400;
   color: var(--ds-bone-bright);
   text-shadow: 1px 1px 0 var(--ds-void);
@@ -757,13 +775,14 @@ body {
 .ds-title-screen__sub {
   font-family: var(--ds-font-heading);
   font-size: var(--ds-text-heading);
-  line-height: 12px;
+  line-height: 13px;
   color: var(--ds-bone);
   text-shadow:
     1px 1px 0 var(--ds-void),
     -1px 0 0 var(--ds-void),
     0 -1px 0 var(--ds-void);
-  margin: 6px 0 14px;
+  margin: 4px 0 10px;
+  max-width: 230px;
 }
 .ds-title-screen__save {
   color: var(--ds-bone);

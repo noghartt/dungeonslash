@@ -80,7 +80,7 @@ class FakeStage implements Stage {
 
 function fightState(origin: OriginId, enemies: CreatureId[], seed: number, edit?: (s: GameState) => void): GameState {
   const state = emptyGameState(seed);
-  const hero = makeHero(origin, { unbelt: ['ration'], belt: { fire_bomb: 2 } });
+  const hero = makeHero(origin, { unbelt: ['ration', 'torch_bundle'], belt: { fire_bomb: 2 } }) // frees a quick slot under either stow rule (the ration left the belt in sim-items' #672);
   state.hero = hero;
   state.ids = { next: 9000 };
   const encounter = { enemies: enemies.map((id, i) => ({ id, rank: (i + 1) as 1 | 2 | 3 | 4, level: 1 })) };
