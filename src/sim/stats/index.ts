@@ -11,7 +11,8 @@
 export { applyModifiers, collectBonuses, collectModifiers, computeStats, contextualStat, effectiveEquipment, statBreakdown, unmetRequirements } from './compute';
 export type { BonusSource } from './compute';
 export { createHero, grantXp, originAttributes, totalXpForLevel, xpToNext } from './hero';
-export { reconcileStatChange, scrollsFit } from './reconcile';
+export { reconcileStatChange, sealedScrollSlots, syncScrollSlotCount } from './reconcile';
+export { allocateNodeIn, allocatePathIn, buildAccess, canAllocateIn, canRefundIn, refundNodeIn, runStatContext } from './state';
 export { allocatableNodes, allocateNode, allocatePath, canAllocate, canRefund, pathToNode, refundNode } from './tree';
 export {
   ATTRIBUTE_SCALING,
