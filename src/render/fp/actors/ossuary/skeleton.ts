@@ -265,11 +265,11 @@ function ribcage(p: Painter, f: FrameCtx): void {
     const drop = 4.6 + v * 1.4;
     return [
       [k * fr, y0],
-      [k * lerp(fr, w, 0.3), y0 + 0.15 - fa * 0.5],
-      [k * lerp(fr, w, 0.66), y0 + drop * 0.3],
-      [k * w * 0.95, y0 + drop * 0.66],
-      [k * w, y0 + drop],
-      [k * (w - 0.5), y0 + drop + 1.3],
+      [k * lerp(fr, w, 0.32), y0 + 0.35 - fa * 0.5],
+      [k * lerp(fr, w, 0.68), y0 + drop * 0.4],
+      [k * w * 0.95, y0 + drop * 0.75],
+      [k * w, y0 + drop * 1.05],
+      [k * (w - 0.6), y0 + drop * 1.05 + 1.4],
     ];
   };
   // back ribs and the dark of the chest, glimpsed through the gaps
@@ -643,6 +643,9 @@ function eyeLight(p: Painter, f: FrameCtx, e: Pt, level: number): void {
       g.fillRect(cx - 1, cy - 1, 2, 2, core);
       g.plot(cx - 1, cy - 1, T[6]!);
       g.plot(cx + (k > 0 ? -2 : 1), cy, T[4]!);
+      // the cold light spills on the floor of the socket
+      g.plot(cx - 1, cy + 1, T[3]!);
+      g.plot(cx, cy + 1, T[4]!);
     } else if (f.detail === 2) {
       g.fillRect(cx - 1, cy, 2, 1, core);
       g.plot(cx - (k > 0 ? 1 : 0), cy - 1, T[4]!);
@@ -827,71 +830,68 @@ function armStump(p: Painter, f: FrameCtx): void {
 // ---- dead: a low heap of bones on the floor --------------------------------------------------------------------
 
 function paintDead(p: Painter, f: FrameCtx): void {
-  pool(p, 2, -1.6, 30, 3.6, KIND, 5);
-  // crumpled tabard under the bones
-  p.region(-20, -10, 18, 0, (u, v) => {
-    const top = -6.4 + Math.sin(u * 0.5) * 1.2 + (hash3(Math.floor(u * 1.2), 0, 3) % 3) * 0.4;
-    return v > top && v < -0.8 && u > -17 + Math.sin(v) && u < 14;
+  const df: FrameCtx = { ...f, state: 'dead' };
+  p.wear = boneWear;
+  pool(p, 0, -1.4, 27, 3.0, KIND, 5);
+  // the rotten tabard crumpled under the bones
+  p.region(-18, -9, 20, 0, (u, v) => {
+    const top = -6.0 + Math.sin(u * 0.45) * 1.3 + (hash3(Math.floor(u * 1.2), 0, 3) % 3) * 0.35;
+    return v > top && v < -0.6 && u > -14 + Math.sin(v) && u < 17 - Math.cos(v * 1.3);
   }, (x, y, u, v) => {
-    const fold = Math.sin(u * 1.1 + v * 0.6);
-    const l = fold * 0.8 - (v > -2.5 ? 0.5 : 0) + (bayer4(x, y) - 0.5) * 0.4;
-    return BL[l > 0.5 ? 3 : l > -0.3 ? 2 : 1]!;
+    const l = Math.sin(u * 1.1 + v * 0.6) * 0.8 - (v > -2.4 ? 0.5 : 0);
+    return BL[1 + bandOf(l, [-0.35, 0.45], x, y)]!;
   });
-  // scattered long bones (femurs, tibias, humeri)
-  const bones: [number, number, number, number, number][] = [
-    [-30, -2.2, -12, -4.4, 1.5],
-    [-8, -2.4, 12, -1.2, 1.4],
-    [16, -5.6, 31, -2.0, 1.3],
-    [-22, -6.0, -6, -8.8, 1.1],
-    [4, -9.2, 18, -8.0, 1.0],
-  ];
-  for (const [x0, y0, x1, y1, r] of bones) {
-    p.capsule(x0, y0, x1, y1, r, r * 0.85, BONE);
-    p.sphere(x0, y0, r * 1.45, r * 1.2, BONE);
-    p.sphere(x1, y1, r * 1.35, r * 1.1, BONE);
-  }
-  // collapsed ribcage: arcs lying on their side
-  const n = [3, 4, 5, 6][f.detail]!;
-  for (let i = 0; i < n; i++) {
-    const x = -6 + i * (12 / n);
-    p.chain([[x - 1, -2.2], [x - 0.4, -8.4], [x + 1.6, -11.2], [x + 3.4, -10.4]], 0.6, 0.5, i % 2 ? BONE : BONE_D);
-  }
-  p.chain([[-7, -7.5], [8, -9.8]], 0.9, 0.9, BONE_D); // spine
-  // pelvis
-  p.poly([[8, -3], [10, -7.4], [14, -8.4], [17, -6.6], [16.5, -2.6]], (x, y) => tone(BONE, 0.2 - (y % 3 === 0 ? 0.3 : 0), x, y));
-  // gladius lying across the heap
-  p.with({ pivot: [0, 0] }, () => {
-    const dir: Pt = [0.985, 0.17];
-    const nrm: Pt = [-0.17, 0.985];
-    const base: Pt = [-24, -3.6];
+  p.with({ pivot: [0, 0], sy: 0.82 }, () => {
+    // long bones fallen crosswise, the knobs of their joints
+    const bones: [number, number, number, number, number][] = [
+      [-27, -2.4, -9, -5.6, 1.55],
+      [-6, -3.0, 13, -1.4, 1.4],
+      [17, -6.4, 31, -2.2, 1.3],
+      [10, -11.0, 25, -13.6, 1.1],
+    ];
+    for (const [x0, y0, x1, y1, r] of bones) {
+      p.capsule(x0, y0, x1, y1, r, r * 0.85, BONE);
+      p.sphere(x0, y0, r * 1.45, r * 1.25, BONE);
+      p.sphere(x1, y1, r * 1.4, r * 1.15, BONE);
+    }
+    // the ribcage fallen on its side, the spine still threaded through it
+    p.with({ pivot: [0, -58], angle: -Math.PI / 2 + 0.22, dx: 1, dy: 46 }, () => {
+      lumbar(p);
+      ribcage(p, df);
+    });
+    // the pelvis, tipped up
+    p.with({ pivot: [0, -44], angle: 0.55, dx: 17, dy: 35.5 }, () => pelvisWings(p));
+    // the off arm in a tangle, claw open
+    forearm(p, [22, -15], [30, -9.4], 0);
+    claw(p, [30.4, -9.0], 1, 0);
+    // the gladius dropped in front of the heap
+    const dir: Pt = [0.99, 0.12];
+    const nrm: Pt = [-0.12, 0.99];
+    const base: Pt = [-21, -2.6];
     p.poly([
-      [base[0] + nrm[0] * 1.4, base[1] + nrm[1] * 1.4],
-      [base[0] + dir[0] * 19 + nrm[0] * 1.4, base[1] + dir[1] * 19 + nrm[1] * 1.4],
-      [base[0] + dir[0] * 24, base[1] + dir[1] * 24],
-      [base[0] + dir[0] * 19 - nrm[0] * 1.4, base[1] + dir[1] * 19 - nrm[1] * 1.4],
-      [base[0] - nrm[0] * 1.4, base[1] - nrm[1] * 1.4],
+      [base[0] + nrm[0] * 1.5, base[1] + nrm[1] * 1.5],
+      [base[0] + dir[0] * 20 + nrm[0] * 1.5, base[1] + dir[1] * 20 + nrm[1] * 1.5],
+      [base[0] + dir[0] * 26, base[1] + dir[1] * 26],
+      [base[0] + dir[0] * 20 - nrm[0] * 1.5, base[1] + dir[1] * 20 - nrm[1] * 1.5],
+      [base[0] - nrm[0] * 1.5, base[1] - nrm[1] * 1.5],
     ], (x, y) => {
       const [u, v] = p.U(x + 0.5, y + 0.5);
-      const s = (u - base[0]) * nrm[0] + (v - base[1]) * nrm[1];
-      const r = fbm2(u * 0.8, v * 0.8, 19);
-      if (r > 0.66) return R[4]!;
-      return s < -0.5 ? ST[6]! : s < 0.5 ? ST[4]! : ST[2]!;
+      const sv = (u - base[0]) * nrm[0] + (v - base[1]) * nrm[1];
+      if (fbm2(u * 0.8, v * 0.8, 19) > 0.66) return R[4]!;
+      return sv < -0.6 ? ST[7]! : sv < 0.5 ? ST[5]! : ST[3]!;
     });
-    p.capsule(base[0] - nrm[0] * 2.6, base[1] - nrm[1] * 2.6, base[0] + nrm[0] * 2.6, base[1] + nrm[1] * 2.6, 0.6, 0.6, { ramp: 'rust', base: 5, shadow: 2, light: 1 });
-    p.capsule(base[0], base[1], base[0] - dir[0] * 4, base[1] - dir[1] * 4, 0.65, 0.65, LEATHER);
-    p.sphere(base[0] - dir[0] * 4.8, base[1] - dir[1] * 4.8, 1.0, 0.9, { ramp: 'rust', base: 5, shadow: 2, light: 1 });
+    p.capsule(base[0] - nrm[0] * 2.8, base[1] - nrm[1] * 2.8, base[0] + nrm[0] * 2.8, base[1] + nrm[1] * 2.8, 0.65, 0.65, { ramp: 'rust', base: 5, shadow: 2, light: 2, specular: true });
+    p.capsule(base[0], base[1], base[0] - dir[0] * 4, base[1] - dir[1] * 4, 0.7, 0.7, LEATHER);
+    p.sphere(base[0] - dir[0] * 4.9, base[1] - dir[1] * 4.9, 1.1, 1.0, { ramp: 'rust', base: 5, shadow: 2, light: 2, specular: true });
   });
-  // the claw hand on top
-  claw(p, [20, -12], 1, 0);
-  // the helmeted skull lying tipped over at the end of the heap, eyes dark
-  p.with({ pivot: [0, -72], angle: 1.25, dx: -32 + 4, dy: 63 }, () => {
-    const fx: FrameCtx = { ...f };
-    aventail(p, fx);
-    skull(p, fx, { bob: 0, lean: 0, head: 0, jaw: 1.0, sword: 0, claw: 0, sway: 0, dx: 0, eye: 0 }, false);
-    helm(p, fx);
+  // the helmeted skull rolled off to the front, tipped, the ghost light gone out, the jaw knocked loose
+  p.with({ pivot: [0, -72], angle: -0.42, dx: -15.5, dy: 64.5 }, () => {
+    aventail(p, df);
+    skull(p, df, { bob: 0, lean: 0, head: 0, jaw: 1.6, sword: 0, claw: 0, sway: 0, dx: 0, eye: 0 }, false);
+    helm(p, df);
   });
-  // ichor seeping from the heap
-  stain(p, [[-2, -3], [-1, -1]], 0.6, KIND, 8);
+  stain(p, [[1, -4.0], [2.5, -1.2]], 0.6, KIND, 8);
+  p.wear = undefined;
 }
 
 // ---- gibs ----------------------------------------------------------------------------------------------------------

@@ -4,7 +4,7 @@
 import { PixelBuffer } from '../../../pixel/buffer';
 import { putBuffer } from '../../../pixel/canvas';
 import { drawText } from '../../../pixel/font';
-import { PAL } from '../../../pixel/palette';
+import { PAL, shiftColor } from '../../../pixel/palette';
 import type { GalleryEntry } from '../../../pixel/gallery-types';
 import { RANK_PX_PER_UNIT, type FpSprite } from '../../types';
 import { FP_ENEMY_STATES, FP_RANKS, renderFpEnemy, renderFpGib, type FpEnemyState, type FpRank, type OssuaryEnemyId } from './index';
@@ -159,6 +159,40 @@ function gibEntry(id: OssuaryEnemyId): GalleryEntry {
   };
 }
 
+/**
+ * The line-up as it reads at light 0: albedo pushed down two ramp steps (≈ the 50 % actor light floor, cold) while
+ * the emissive mask (ghost / ember / milky eye glints) stays unlit — checks that the eyes carry the fight in the dark.
+ */
+function pitchBlackEntry(id: OssuaryEnemyId): GalleryEntry {
+  const L = lineupLayout(id);
+  return {
+    id: `${id}_pitch_black`,
+    group: 'enemies',
+    w: L.w,
+    h: L.h,
+    scale: 2,
+    animated: true,
+    label: `${id} at light 0: albedo two steps down (the actor light floor), emissive eyes unlit (FpSprite.emissive)`,
+    draw: (ctx, tMs) => {
+      const g = new PixelBuffer(L.w, L.h).clear(PAL.stone[1]!);
+      g.fillRect(0, L.floor, L.w, L.h - L.floor, PAL.stone[0]!);
+      FP_RANKS.forEach((rank, i) => {
+        const sp = renderFpEnemy(id, { rank, state: 'idle', tMs });
+        const em = sp.emissive;
+        g.blit(sp.buf, L.xs[i]! - sp.ox, L.floor - sp.oy, {
+          map: (c, x, y) => {
+            const sx = x - (L.xs[i]! - sp.ox);
+            const sy = y - (L.floor - sp.oy);
+            return em && em[sy * sp.buf.w + sx] ? c : shiftColor(c, -2);
+          },
+        });
+        drawText(g, `R${rank + 1}`, L.xs[i]! - 4, L.h - LABEL + 2, PAL.stone[4]!);
+      });
+      putBuffer(ctx, g);
+    },
+  };
+}
+
 const CLOSEUPS: Record<OssuaryEnemyId, readonly FpEnemyState[]> = {
   skeleton_soldier: ['idle', 'severed_arm', 'decapitated', 'eye_gouged'],
   ghoul: ['idle', 'severed_arm', 'decapitated', 'eye_gouged'],
@@ -171,4 +205,5 @@ export const fpCatalogEntries: GalleryEntry[] = IDS.flatMap((id) => [
   ...FP_ENEMY_STATES.map((state) => lineupEntry(id, state)),
   ...CLOSEUPS[id].map((state) => closeupEntry(id, state)),
   gibEntry(id),
+  pitchBlackEntry(id),
 ]);

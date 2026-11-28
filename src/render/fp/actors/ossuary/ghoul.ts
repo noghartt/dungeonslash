@@ -20,14 +20,14 @@ const INK = S[0]!;
 const KIND = 'fresh' as const;
 
 /** Dead grey skin: cold violet-grey shadows, ashen lights. Index 0..6. */
-/** cold violet-grey shadows turning to a jaundiced, ashen khaki in the light (hue-shifted like every ramp) */
-const SKIN = [S[4]!, S[5]!, S[7]!, B[2]!, B[3]!, B[4]!];
+/** dead grey skin: cold violet-grey, catching a jaundiced ashen glint on the most lit ridges */
+const SKIN = [S[4]!, S[5]!, S[6]!, S[7]!, S[8]!, S[9]!, B[4]!];
 const CLAW: Material = { ramp: 'bone', base: 2, shadow: 1, light: 2, specular: true };
-const RAG: Material = { ramp: 'stone', base: 6, shadow: 2, light: 2 };
+const RAG: Material = { ramp: 'bone', base: 2, shadow: 1, light: 2 };
 
 /** Skin tone for a light value s (+1 faces the light); `shift` moves the whole band (far side darker). */
 function skinTone(s: number, shift = 0): number {
-  const i = s < -0.62 ? 0 : s < -0.22 ? 1 : s < 0.12 ? 2 : s < 0.48 ? 3 : s < 0.82 ? 4 : 5;
+  const i = s < -0.62 ? 0 : s < -0.22 ? 1 : s < 0.1 ? 2 : s < 0.42 ? 3 : s < 0.72 ? 4 : s < 0.92 ? 5 : 6;
   return SKIN[clamp(i + shift, 0, SKIN.length - 1)]!;
 }
 
@@ -119,7 +119,7 @@ const LEGS: [Leg, Leg] = [
 
 function leg(p: Painter, l: Leg): void {
   const k = l.side;
-  const sh = k > 0 ? -1 : 0;
+  const sh = 0;
   const [hx, hy] = l.hip;
   const [kx, ky] = l.knee;
   const [ax, ay] = l.ankle;
@@ -155,9 +155,9 @@ function torsoHalf(v: number): number {
   return lerp(11.4, 7.0, clamp((-55 - v) / 5, 0, 1));
 }
 
-function hump(p: Painter, f: FrameCtx): void {
-  // the hunched upper back rising behind the head, spine knuckles along its crest
-  p.ellipse(0, -59.4, 10.4, 5.8, (x, y, nx, ny) => {
+function hump(p: Painter, f: FrameCtx, low = false): void {
+  // the hunched upper back rising behind the head (sunk lower when there is no head to hold up)
+  p.ellipse(0, low ? -58.0 : -59.4, 10.4, low ? 4.0 : 5.8, (x, y, nx, ny) => {
     let s = -nx * 0.7 - ny * 0.75 + 0.05;
     if (nx * nx + ny * ny > 0.82 && s < 0.1) s -= 0.3;
     const [u, v] = p.U(x + 0.5, y + 0.5);
@@ -166,10 +166,10 @@ function hump(p: Painter, f: FrameCtx): void {
   });
   // the trapezius pulled up toward the ears
   for (const k of [-1, 1] as const) {
-    p.poly([[k * 4.2, -64.4], [k * 12.6, -58.6], [k * 13.4, -55.4], [k * 6.0, -58.0]], (x, y) => {
+    p.poly([[k * 4.2, -64.4], [k * 12.6, -58.8], [k * 13.2, -56.4], [k * 5.4, -60.0]], (x, y) => {
       const [u, v] = p.U(x + 0.5, y + 0.5);
-      const below = v - (-64.4 + (Math.abs(u) - 4.2) * 0.69); // distance under the ridge line
-      return skinTone((below < 0.9 ? 0.62 : below < 2.4 ? 0.2 : -0.25) - k * 0.38 + (bayer4(x, y) - 0.5) * 0.2, 0);
+      const below = v - (-64.4 + (Math.abs(u) - 4.2) * 0.64); // distance under the ridge line
+      return skinTone((below < 0.8 ? 0.62 : below < 1.8 ? 0.2 : -0.3) - k * 0.3, 0);
     });
   }
 }
@@ -179,30 +179,43 @@ function torso(p: Painter, f: FrameCtx, pose: GPose): void {
   p.region(-13, top, 13, -34.5, (u, v) => v > top && v < -34.6 && Math.abs(u) < torsoHalf(v), (x, y, u, v) => {
     const hw = torsoHalf(v);
     const nx = u / hw;
-    let s = -nx * 0.7 + 0.12;
-    if (Math.abs(nx) > 0.86) s -= 0.45;
+    let s = -nx * 0.72 + 0.3;
+    if (Math.abs(nx) > 0.86) s -= 0.5;
     // collarbones: a lit ridge with a hollow under it
     const clav = -57.4 - Math.abs(u) * 0.06 + (Math.abs(u) > 9 ? (Math.abs(u) - 9) * 0.25 : 0);
     if (Math.abs(u) > 1.0 && Math.abs(v - clav) < 0.55) s += 0.55;
     else if (Math.abs(u) > 1.0 && v > clav && v < clav + 1.2) s -= 0.6;
-    // ribs under the skin: curved bands sloping down and out, on the flanks of the chest
-    const ribPitch = [3.6, 3.0, 2.6, 2.4][p.detail]!;
-    const arch = -45.4 + Math.abs(u) * 0.55; // costal arch: the lower edge of the ribcage
-    if (v > -55.0 && v < arch && Math.abs(nx) > 0.22 && p.detail >= 1) {
-      const ph = ((v + 55.0) - Math.abs(u) * 0.5 + pose.breath * 0.3) / ribPitch;
-      const fr = (ph - Math.floor(ph)) * ribPitch * p.s; // px into the band
-      if (fr < 1) s -= 0.6; // the groove between two ribs
-      else if (fr < 2) s += 0.3; // the rib's lit upper edge
-    }
-    // breastbone crease, the belly sunk under the costal arch, navel
+    // the belly sunk under the costal arch (the lower edge of the ribcage), breastbone crease
+    const arch = -45.6 + Math.abs(u) * 0.62;
     if (Math.abs(u) < 0.55 && v < -46 && v > -57) s -= 0.45;
-    if (v > arch && v < arch + 1.4) s -= 0.65;
-    else if (v >= arch + 1.4 && v < -37) s += 0.05;
+    if (v > arch && v < arch + 1.5) s -= 0.7;
+    else if (v >= arch + 1.5 && v < -37) s += 0.05 - Math.abs(nx) * 0.2;
+    // ribcage bulging over the flanks
+    if (v < arch && v > -55 && Math.abs(nx) > 0.5) s += 0.1;
     const [mu, mv] = [u, v];
     const m = f.detail >= 1 ? skinMark(mu, mv) : 0;
     return m ? markColor(m, s) : skinTone(s);
   });
   if (f.detail >= 1) p.dot(0.3, -39.6, SKIN[0]!);
+  // ribs pressing through the skin: a lit crest over a dark groove, curving down and round the flanks
+  const n = [0, 3, 4, 5][f.detail]!;
+  for (let i = 0; i < n; i++) {
+    const t = i / Math.max(1, n - 1);
+    const ys = -54.2 + t * 7.2 + pose.breath * 0.25;
+    for (const k of [-1, 1] as const) {
+      const w = torsoHalf(ys + 2.5) - 0.6;
+      const fr = 1.4 + Math.max(0, t - 0.45) * 7.5;
+      const pts: Pt[] = [[k * fr, ys + Math.max(0, t - 0.45) * 2.6], [k * w * 0.5, ys + 0.9], [k * w * 0.82, ys + 2.3], [k * w * 0.98, ys + 4.0]];
+      const d = 1 / p.s;
+      p.polyline(pts.map(([x, y]) => [x, y + d] as const), SKIN[k < 0 ? 1 : 0]!);
+      p.polyline(pts, SKIN[k < 0 ? 4 : 3]!);
+    }
+  }
+  // neck tendons from behind the jaw down to the collarbones
+  if (f.detail >= 2) {
+    p.line(-3.4, -60.2, -1.6, -57.4, SKIN[4]!);
+    p.line(3.4, -60.2, 1.6, -57.4, SKIN[2]!);
+  }
   // hip bones jutting at the waist
   for (const k of [-1, 1] as const) skinBall(p, k * 5.6, -37.4, 1.4, 1.1, k > 0 ? -1 : 0, 0.3);
   // old blood dried down the chest from feeding
@@ -271,6 +284,10 @@ function arm(p: Painter, f: FrameCtx, shoulder: Pt, elbow: Pt, wrist: Pt, sh: nu
   skinBall(p, shoulder[0], shoulder[1], 2.4, 2.2, sh, 0.1);
   p.capsule(shoulder[0], shoulder[1], elbow[0], elbow[1], 1.75, 1.2, skinShade(p, sh));
   skinBall(p, elbow[0], elbow[1], 1.55, 1.45, sh, 0.1);
+  if (f.detail >= 2) {
+    // loose skin folds at the elbow
+    for (const o of [-0.7, 0.2]) p.line(elbow[0] - 0.9, elbow[1] + o, elbow[0] + 0.6, elbow[1] + o + 0.5, SKIN[1]!);
+  }
   p.capsule(elbow[0], elbow[1], wrist[0], wrist[1], 1.35, 0.95, skinShade(p, sh));
   skinBall(p, wrist[0], wrist[1], 1.15, 1.0, sh, 0.1);
   if (f.detail >= 2) {
@@ -282,7 +299,10 @@ function arm(p: Painter, f: FrameCtx, shoulder: Pt, elbow: Pt, wrist: Pt, sh: nu
     for (const t of f.detail >= 2 ? [0.3, 0.48, 0.66] : [0.45]) {
       const cx = lerp(elbow[0], wrist[0], t);
       const cy = lerp(elbow[1], wrist[1], t);
-      p.capsule(cx - 1.9, cy - 0.4, cx + 1.9, cy + 0.5, 0.55, 0.55, (s, _t, x, y) => rag(s, x, y, cx, cy));
+      p.capsule(cx - 1.9, cy - 0.4, cx + 1.9, cy + 0.5, 0.55, 0.55, (s, _t, x, y) => {
+        const [u, v] = p.U(x + 0.5, y + 0.5);
+        return rag(s, x, y, u * 3, v * 3);
+      });
     }
   }
   const dir: Pt = [wrist[0] - elbow[0], wrist[1] - elbow[1]];
@@ -297,6 +317,7 @@ function hand(p: Painter, f: FrameCtx, wrist: Pt, d: Pt, sh: number, curl: numbe
   const side = ux >= 0 ? 1 : -1; // thumb toward the body
   const palm: Pt = [wrist[0] + ux * 2.0, wrist[1] + uy * 2.0];
   skinBall(p, palm[0], palm[1], 1.9, 2.1, sh);
+  if (f.detail >= 2) p.dot(palm[0] - 0.6, palm[1] - 0.8, SKIN[5]!);
   const fingers = f.detail >= 1 ? [-0.5, -0.17, 0.17, 0.5] : [-0.35, 0.35];
   fingers.forEach((a, i) => {
     let ang = Math.atan2(uy, ux) + a;
@@ -333,8 +354,8 @@ function hand(p: Painter, f: FrameCtx, wrist: Pt, d: Pt, sh: number, curl: numbe
 
 // ---- head ------------------------------------------------------------------------------------------------------
 
-const EYE_L: Pt = [-2.5, -62.7];
-const EYE_R: Pt = [2.5, -62.7];
+const EYE_L: Pt = [-2.75, -62.7];
+const EYE_R: Pt = [2.75, -62.7];
 
 function head(p: Painter, f: FrameCtx, pose: GPose, gouged: boolean): void {
   const jaw = 0.8 + pose.jaw;
@@ -385,21 +406,23 @@ function head(p: Painter, f: FrameCtx, pose: GPose, gouged: boolean): void {
   p.poly(facePts, (x, y) => {
     const [u, v] = p.U(x + 0.5, y + 0.5);
     const nx = u / 6.2;
-    let s = 0.32 - nx * 0.62;
-    if (v < -69.4 && u < 1) s += 0.35; // the dome catches the light
+    const ny = (v + 64) / 7;
+    let s = 0.4 - nx * 0.6 - ny * 0.25 - nx * nx * 0.25;
+    if (v < -69.6 && u < 0) s += 0.2; // the dome catches the light
     if (Math.abs(u) > 4.6 && v > -68.5 && v < -64.8) s -= 0.5; // temples
     if (v > -65.3 && v < -64.4) s += 0.55; // brow ridge
     if (v > -61.6 && v < -60.6 && Math.abs(u) > 3.2) s += 0.5; // cheekbones
     if (v > -60.6 && Math.abs(u) > 3.0) s -= 0.8; // hollow cheeks
     if (Math.abs(u) < 0.9 && v > -63.6 && v < -61.6) s += 0.25; // the bridge of the nose
     if (v > -59.4 && Math.abs(u) < 3.2) s += 0.15; // the muzzle above the lip
-    if (f.detail >= 2 && v < -66.0 && v > -69.4 && Math.floor((v + 70) * 1.5) % 2 === 0 && Math.abs(u) < 3.4 && hash3(Math.floor(u * 0.8), Math.floor(v * 1.5), 3) % 3 !== 0) s -= 0.5; // forehead wrinkles
+    if (f.detail >= 2 && v < -66.2 && v > -68.6 && Math.floor((v + 70) * 1.2) % 2 === 0 && Math.abs(u) < 2.6 - Math.abs(v + 67.4) && hash3(Math.floor(u * 0.8), Math.floor(v * 1.2), 3) % 3 !== 0) s -= 0.35; // furrowed brow
     const m = f.detail >= 1 ? skinMark(u, v + 8) : 0;
     return m === 1 ? markColor(1, s) : skinTone(s);
   });
   // deep sockets under the brow: darkest under the ridge, the lower lid catching a little light
   for (const e of [EYE_L, EYE_R]) {
-    p.ellipse(e[0], e[1] + 0.2, 2.1, 1.45, (_x, _y, nx, ny) => (ny < -0.2 ? S[2]! : ny > 0.55 ? S[5]! : S[3]!));
+    const k = e[0] < 0 ? 1 : -1;
+    p.ellipse(e[0], e[1] + 0.25, 1.75, 1.4, (_x, _y, nx, ny) => (ny - nx * k * 0.4 < -0.15 ? S[2]! : ny > 0.55 ? S[5]! : S[3]!));
   }
   // collapsed nose: a ragged hole with two slits
   p.poly([[0, -61.8], [-1.1, -59.8], [-0.4, -59.4], [0, -59.8], [0.4, -59.4], [1.1, -59.8]], INK);
@@ -451,7 +474,7 @@ function milkyEye(p: Painter, f: FrameCtx, e: Pt): void {
   // a small cataract-white eye deep in the socket, no pupil; a cold glint (emissive so it reads in the dark)
   const k = e[0] < 0 ? 1 : -1;
   p.ellipse(e[0] + k * 0.2, e[1] + 0.35, 0.9, 0.55, (_x, _y, nx, ny) => (ny < -0.4 ? PAL.steel[4]! : nx * k > 0.3 ? PAL.steel[5]! : PAL.steel[6]!));
-  p.glow(() => p.dot(e[0] + k * 0.2 - 0.3, e[1] + 0.2, f.detail >= 2 ? PAL.teal[7]! : PAL.steel[8]!));
+  if (f.state !== 'dead') p.glow(() => p.dot(e[0] + k * 0.2 - 0.3, e[1] + 0.2, f.detail >= 2 ? PAL.teal[7]! : PAL.steel[8]!));
 }
 
 function gougedEye(p: Painter, f: FrameCtx, jaw: number): void {
@@ -479,7 +502,7 @@ function paintGhoul(p: Painter, f: FrameCtx): void {
     leg(p, LEGS[0]);
     leg(p, LEGS[1]);
     p.with({ pivot: [0, -36], angle: pose.lean, dy: pose.breath * 0.6 }, () => {
-      hump(p, f);
+      hump(p, f, headless);
       torso(p, f, pose);
       loincloth(p, f, pose);
       if (!severed) shroudStrip(p, f);
@@ -490,9 +513,18 @@ function paintGhoul(p: Painter, f: FrameCtx): void {
         armStump(p, f);
       }
       // left arm (screen left): elbow out, claws spread forward
-      p.with({ pivot: SH_L, angle: pose.armL }, () => arm(p, f, SH_L, [-22.2, -45.6], [-23.2, -33.4], 0, 1 - pose.curl * 0.6, true));
+      p.with({ pivot: SH_L, angle: pose.armL }, () => arm(p, f, SH_L, [-21.6, -43.0], [-25.4, -51.6], 0, 0.55 + pose.curl * 0.4, true));
       if (headless) {
-        neckNub(p, 0, -61.2, 2.0, f.frame, KIND);
+        // the torn stub of the neck jutting from between the shoulders
+        p.capsule(0, -56.0, 0.3, -62.4, 3.4, 3.1, skinShade(p, 0));
+        woundRing(p, 0.3, -62.8, 3.3, 1.5, KIND, 5);
+        p.ellipse(1.6, -62.6, 0.75, 0.5, INK); // the windpipe
+        neckNub(p, -0.5, -63.0, 1.8, f.frame, KIND);
+        if (f.detail >= 1) {
+          // flaps of skin hanging from the cut
+          p.chain([[-3.0, -62.2], [-3.4, -60.4], [-3.0, -59.0]], 0.65, 0.35, skinShade(p, 0));
+          p.chain([[3.2, -62.0], [3.6, -60.6]], 0.55, 0.3, skinShade(p, -1));
+        }
         stain(p, [[-1.0, -60.0], [-1.4, -56.6], [-1.0, -52.0], [-1.5, -48.4]], 0.7, KIND, 3);
         stain(p, [[1.2, -60.0], [1.8, -57.2]], 0.45, KIND, 4);
         drip(p, -1.5, -48.4, 2.6, f.frame, KIND, 6);
@@ -505,11 +537,13 @@ function paintGhoul(p: Painter, f: FrameCtx): void {
 
 function armStump(p: Painter, f: FrameCtx): void {
   const [sx, sy] = SH_R;
-  skinBall(p, sx, sy, 2.6, 2.4, -1, 0.1);
-  // torn flesh ring, the white ball of the humerus, fresh blood running down the flank
-  woundRing(p, sx + 0.6, sy + 0.8, 2.5, 2.0, KIND, 7);
-  p.sphere(sx + 0.5, sy + 0.5, 1.1, 1.0, { ramp: 'bone', base: 5, shadow: 2, light: 2, specular: true });
-  p.dot(sx + 0.1, sy + 0.1, B[7]!);
+  skinBall(p, sx, sy, 2.4, 2.2, -1, 0.1);
+  // a ragged stub of the upper arm, the cut facing us: raw ring, white bone, fresh blood down the flank
+  p.capsule(sx, sy, sx + 2.0, sy + 3.0, 1.9, 1.8, skinShade(p, -1));
+  woundRing(p, sx + 2.1, sy + 3.2, 2.0, 1.5, KIND, 7);
+  p.sphere(sx + 2.0, sy + 3.0, 0.75, 0.65, { ramp: 'bone', base: 5, shadow: 2, light: 2, specular: true });
+  p.dot(sx + 1.8, sy + 2.8, B[7]!);
+  if (f.detail >= 1) p.chain([[sx + 0.6, sy + 4.0], [sx + 0.3, sy + 5.6], [sx + 0.8, sy + 6.6]], 0.55, 0.3, skinShade(p, -1));
   stain(p, [[sx - 0.4, sy + 2.4], [sx - 1.0, sy + 6.0], [sx - 0.6, sy + 10.4], [sx - 1.2, sy + 13.6]], 0.7, KIND, 11);
   drip(p, sx - 1.2, sy + 13.6, 3.0, f.frame, KIND, 2);
   drip(p, sx + 2.4, sy + 3.0, 1.8, f.frame + 3, KIND, 5);
@@ -519,32 +553,33 @@ function armStump(p: Painter, f: FrameCtx): void {
 // ---- dead: a heap on the floor ---------------------------------------------------------------------------------
 
 function paintDead(p: Painter, f: FrameCtx): void {
-  pool(p, -2, -2.0, 32, 3.8, KIND, 9);
-  // the body lies on its side along the floor, curled; we see the back and the hump
-  p.ellipse(4, -6.6, 16, 5.6, (x, y, nx, ny) => skinTone(-nx * 0.5 - ny * 0.8 + 0.1 - (nx * nx + ny * ny > 0.8 ? 0.3 : 0), -1));
-  // ribs ridges on the flank
-  if (f.detail >= 1) {
-    for (let i = 0; i < 4 + f.detail; i++) p.line(-4 + i * 2.4, -10.4, -2.8 + i * 2.4, -3.6, SKIN[2]!);
-  }
-  // spine knuckles along the top
-  for (let i = 0; i < 4 + f.detail; i++) skinBall(p, -6 + i * 3.6, -11.6 + Math.abs(i - 3) * 0.3, 1.2, 0.8, -1, 0.3);
-  // the rags
-  p.region(14, -10, 26, -1, (u, v) => v > -8 + Math.sin(u) * 0.6 && u < 24 - (v + 8) * 0.3, (x, y, u, v) => rag(Math.sin(u * 1.3) * 0.6, x, y, u, v));
-  // legs drawn up, one sprawled
-  p.chain([[18, -6], [26, -11], [30, -3]], 2.4, 1.6, skinShade(p, -1));
-  p.chain([[16, -3], [24, -2.2], [33, -1.6]], 2.2, 1.4, skinShade(p, 0));
-  // an arm flung out in front, claws curled
-  p.chain([[-6, -4.4], [-16, -2.2], [-25, -2.6]], 1.8, 1.2, skinShade(p, 0));
-  hand(p, f, [-25, -2.6], [-1, 0.15], 0, 1);
-  // the head at the end, face toward us, jaw gaping, milky eyes gone dull
-  p.with({ pivot: [0, -58], angle: -1.35, dx: -12, dy: 56.5 }, () => {
-    const pose: GPose = { breath: 0, lean: 0, head: 0, jaw: 0.6, armL: 0, armR: 0, curl: 1, dx: 0 };
-    deadHead(p, f, pose);
+  const df: FrameCtx = { ...f, state: 'dead' };
+  const pose: GPose = { breath: 0, lean: 0, head: 0, jaw: 1.4, armL: 0, armR: 0, curl: 1, dx: 0 };
+  pool(p, -6, -1.6, 34, 3.8, KIND, 9);
+  // a body lying on its side across the floor, face toward us, foreshortened by the low view
+  p.with({ pivot: [0, 0], sy: 0.74 }, () => {
+    // the arm under it, flung out along the floor, claws curled
+    arm(p, df, [-12.6, -2.4], [-20.6, -1.8], [-28.4, -2.6], -1, 1, false);
+    // legs: one drawn up, one kicked out
+    p.chain([[8.5, -13.4], [18.6, -26.0], [24.6, -9.0]], 2.3, 1.4, skinShade(p, 0));
+    skinBall(p, 18.6, -26.0, 2.1, 2.0, 0, 0.15);
+    p.chain([[24.6, -9.0], [30.6, -6.2]], 1.2, 0.8, skinShade(p, 0));
+    p.chain([[8.5, -8.6], [20.4, -5.6], [32.6, -3.4]], 2.3, 1.2, skinShade(p, -1));
+    skinBall(p, 20.4, -5.6, 2.0, 1.9, -1, 0.15);
+    p.chain([[32.6, -3.4], [36.4, -2.0]], 1.0, 0.7, skinShade(p, -1));
+    // torso and rags, turned on their side
+    p.with({ pivot: [0, -45], angle: -Math.PI / 2 + 0.05, dx: -1, dy: 33.5 }, () => {
+      torso(p, df, pose);
+      loincloth(p, df, pose);
+    });
+    // the head at the end of it, jaw gaping, eyes dull
+    p.with({ pivot: [0, -58], angle: -Math.PI / 2 - 0.12, dx: -14.4, dy: 46.2 }, () => head(p, df, pose, false));
+    // the other arm draped over the chest
+    arm(p, df, [-12.4, -24.6], [-2.6, -27.4], [7.0, -22.4], 0, 1, true);
   });
-}
-
-function deadHead(p: Painter, f: FrameCtx, pose: GPose): void {
-  head(p, { ...f, state: 'dead' }, pose, false);
+  // blood still leaking from the mouth
+  stain(p, [[-23.0, -3.4], [-25.4, -1.8], [-28.0, -1.4]], 0.7, KIND, 12);
+  if (f.detail >= 1) spatter(p, -20, -6, 8, f.detail >= 2 ? 9 : 4, KIND, 5);
 }
 
 // ---- gibs ------------------------------------------------------------------------------------------------------

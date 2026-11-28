@@ -81,10 +81,10 @@ const ROW_S = [1, 0.9, 0.8];
 /** The swarm's slots in order of importance; the first `count` are used. */
 const SLOTS: readonly Omit<Rat, 'seed'>[] = [
   { kind: 'rear', x: 0, row: 1, facing: 1, scale: 1.0, bony: true },
-  { kind: 'front', x: -27, row: 0, facing: 1, scale: 1.0, bony: false },
+  { kind: 'front', x: -27, row: 0, facing: 1, scale: 1.0, bony: true },
   { kind: 'side', x: 21, row: 0, facing: -1, scale: 1.0, bony: true },
   { kind: 'side', x: -33, row: 2, facing: 1, scale: 0.95, bony: false },
-  { kind: 'front', x: 24, row: 2, facing: 1, scale: 0.9, bony: true },
+  { kind: 'front', x: 24, row: 2, facing: 1, scale: 0.9, bony: false },
   { kind: 'side', x: -6, row: 0, facing: 1, scale: 0.72, bony: false },
   { kind: 'front', x: 42, row: 1, facing: 1, scale: 0.8, bony: false },
 ];
@@ -152,15 +152,26 @@ function sideRat(p: Painter, f: FrameCtx, r: Rat, a: RatAnim, o: SideOpts = {}):
   const sd = r.seed;
   const rear = o.rear ?? 0;
   const furFn = (shift: number): ShadeFn => (s, _t, x, y) => fur(p, s, x, y, sd, shift);
+  const dead = f.state === 'dead';
+  if (dead) {
+    // stiff dead legs sticking out, paws curled
+    for (const [x0, y0, x1, y1, sh] of [[5.6, -4.6, 7.2, 2.6, -1], [-7.6, -4.6, -8.6, 2.2, -1], [7.2, -4.4, 10.0, 1.6, 0], [-6.4, -4.0, -5.0, 2.8, 0]] as const) {
+      p.capsule(x0, y0, x1, y1, 1.0, 0.6, furFn(sh));
+      p.capsule(x1, y1, x1 + 1.2, y1 - 0.6, 0.55, 0.4, { ...PAW, base: 2 + sh });
+    }
+  } else {
   // hind legs and tail stay on the floor
   p.chain([[-8.2, -5.4], [-6.4, -2.4], [-4.8, -0.6]], 1.3, 0.7, furFn(-1));
   p.capsule(-4.8, -0.6, -2.4, -0.4, 0.55, 0.45, { ...PAW, base: 2 });
+  }
   const tw = a.tail;
   p.chain([[-12.4, -6.4 + (rear ? 4.4 : 0)], [-17.0, -4.0 + tw * 0.2 + (rear ? 2.6 : 0)], [-22.0, -3.2 + tw * 0.5 + (rear ? 1.8 : 0)], [-26.6, -4.6 + tw + (rear ? 2.6 : 0)], [-30.0, -3.4 + tw * 1.2 + (rear ? 2.2 : 0)]], 1.15, 0.3, tailShade(p, sd));
   p.with({ pivot: [-8.4, -3.6], angle: rear }, () => {
     // far foreleg (a step darker)
-    p.capsule(5.4, -4.6, 6.6, -0.8 - (rear ? a.paw : 0), 1.0, 0.7, furFn(-1));
-    p.capsule(6.6, -0.8, 7.8, -0.4, 0.6, 0.5, { ...PAW, base: 2 });
+    if (!dead) {
+      p.capsule(5.4, -4.6, 6.6, -0.8 - (rear ? a.paw : 0), 1.0, 0.7, furFn(-1));
+      p.capsule(6.6, -0.8, 7.8, -0.4, 0.6, 0.5, { ...PAW, base: 2 });
+    }
     // body
     p.region(-14.5, -14, 10.5, -1, inBody, (x, y, u, v) => {
       const nx = (u + 1.5) / 14;
@@ -185,15 +196,17 @@ function sideRat(p: Painter, f: FrameCtx, r: Rat, a: RatAnim, o: SideOpts = {}):
     }
     // near foreleg (raised and clawing when rearing)
     const lift = rear ? 1.4 + a.paw : a.paw;
-    p.chain([[6.2, -4.8], [7.4 + (rear ? 1.2 : 0), -2.6], [7.8 + (rear ? 2.0 : 0), -0.8 - lift]], 1.25, 0.8, furFn(0));
-    p.capsule(7.8 + (rear ? 2.0 : 0), -0.8 - lift, 9.4 + (rear ? 2.0 : 0), -0.4 - lift, 0.65, 0.5, PAW);
-    if (f.detail >= 2) p.dot(9.6 + (rear ? 2.0 : 0), -0.3 - lift, B[5]!);
+    if (!dead) p.chain([[6.2, -4.8], [7.4 + (rear ? 1.2 : 0), -2.6], [7.8 + (rear ? 2.0 : 0), -0.8 - lift]], 1.25, 0.8, furFn(0));
+    if (!dead) p.capsule(7.8 + (rear ? 2.0 : 0), -0.8 - lift, 9.4 + (rear ? 2.0 : 0), -0.4 - lift, 0.65, 0.5, PAW);
+    if (f.detail >= 2 && !dead) p.dot(9.6 + (rear ? 2.0 : 0), -0.3 - lift, B[5]!);
   });
   // near haunch and hind leg
   p.ellipse(-8.6, -5.4, 3.8, 3.6, (x, y, nx, ny) => fur(p, -nx * 0.5 - ny * 0.8, x, y, sd));
-  p.chain([[-7.4, -3.2], [-6.0, -1.4], [-4.4, -0.6]], 1.2, 0.7, furFn(0));
-  p.capsule(-4.4, -0.6, -1.4, -0.4, 0.6, 0.45, PAW);
-  if (f.detail >= 2) p.dot(-1.2, -0.3, B[5]!);
+  if (!dead) {
+    p.chain([[-7.4, -3.2], [-6.0, -1.4], [-4.4, -0.6]], 1.2, 0.7, furFn(0));
+    p.capsule(-4.4, -0.6, -1.4, -0.4, 0.6, 0.45, PAW);
+    if (f.detail >= 2) p.dot(-1.2, -0.3, B[5]!);
+  }
   p.with({ pivot: [-8.4, -3.6], angle: rear }, () => {
     // the spine laid bare along the back: raw flesh, then vertebrae with their spines
     p.chain(SPINE, 1.5, 1.2, (s, _t, x, y) => (s > 0.4 ? F[2]! : hash3(x, y, sd) % 3 ? BL[2]! : F[1]!));
@@ -486,29 +499,38 @@ function headlessRat(p: Painter, f: FrameCtx, r: Rat, a: RatAnim): void {
 // ---- dead: a scatter of corpses ----------------------------------------------------------------------------------
 
 function paintDead(p: Painter, f: FrameCtx, rats: Rat[]): void {
-  // [x, row, angle, mirror]: some on their backs (legs in the air), some flopped on their sides
+  // [x, row, angle, mirror]: belly up with the legs stiff in the air, or keeled over on a side
   const spots: [number, number, number, number][] = [
-    [-4, 0, Math.PI - 0.1, 1],
-    [-27, 0, 0.18, -1],
-    [24, 0, Math.PI + 0.22, -1],
-    [-42, 1, -0.12, 1],
-    [38, 1, 0.3, 1],
-    [6, 1, Math.PI + 0.05, -1],
-    [50, 2, -0.2, -1],
+    [-3, 0, Math.PI - 0.1, 1],
+    [-40, 0, Math.PI + 0.22, -1],
+    [36, 0, 0.36, -1],
+    [-20, 2, Math.PI - 0.3, -1],
+    [17, 2, Math.PI + 0.12, 1],
+    [-52, 1, -0.3, 1],
+    [50, 1, Math.PI - 0.2, -1],
   ];
-  const order = rats.map((_, i) => i).sort((a, b) => spots[b]![1] - spots[a]![1]);
+  const df: FrameCtx = { ...f, state: 'dead' };
+  const order = rats.map((_, i) => i).sort((a, b) => spots[b]![1] - spots[a]![1] || a - b);
+  // the blood first, so the pools run together under the bodies
+  for (const i of order) {
+    const r = rats[i]!;
+    const [x, row] = spots[i]!;
+    const s = r.scale * ROW_S[row]!;
+    pool(p, x - 2 * s, ROW_Y[row]! * 0.9 - 0.8, 10 * s, 1.6 * s, KIND, r.seed);
+  }
   for (const i of order) {
     const r = rats[i]!;
     const [x, row, ang, mir] = spots[i]!;
-    const s = r.scale * ROW_S[row]! * 0.95;
-    const onBack = Math.abs(ang) > 1.5;
-    p.with({ dx: x, dy: ROW_Y[row]! * 0.55 }, () => {
-      pool(p, 0, -0.5, 8.5 * s, 1.4 * s, KIND, r.seed);
+    const s = r.scale * ROW_S[row]! * 0.85;
+    const onBack = Math.abs(Math.abs(ang) - Math.PI) < 1;
+    p.with({ dx: x, dy: ROW_Y[row]! * 0.9 }, () => {
       p.with({ sx: s * mir, sy: s }, () => {
-        p.with({ pivot: [0, -6.5], angle: ang, dy: onBack ? -6.4 : 0.6 }, () => sideRat(p, { ...f, state: 'dead' }, { ...r, kind: 'side' }, { sniff: 0, tail: (i % 3) - 1, paw: 0, mouth: 0 }));
+        // on its back the spine lies along the floor; on its side the body sinks into a sprawl
+        p.with({ pivot: [0, -6.5], angle: ang, dy: onBack ? -1.8 : 2.2 * Math.sign(ang) }, () => sideRat(p, df, { ...r, kind: 'side' }, { sniff: 0, tail: (i % 3) - 1, paw: 0, mouth: 0 }, { open: 0.6 }));
       });
     });
   }
+  if (f.detail >= 1) spatter(p, 6, -6, 14, f.detail >= 2 ? 10 : 5, KIND, 3);
 }
 
 // ---- gibs ------------------------------------------------------------------------------------------------------
