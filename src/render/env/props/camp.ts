@@ -80,7 +80,7 @@ export function peddler(t = 0): PropSprite {
   for (const yy of [y0 - 76, y0 - 58]) g.hline(cx - 4, cx + 21, yy, R[5]!);
   g.fillEllipse(cx + 14, y0 - 70, 10, 12, (x) => (x < cx + 18 ? R[4]! : R[2]!));
   g.fillRect(cx - 6, y0 - 50, 8, 10, (x) => (x < cx - 3 ? SK[4]! : SK[2]!));
-  // cloak: hunched, long, ragged hem
+  // cloak: hunched, long, patched, a ragged hem
   g.fillPolygon(
     [
       [cx - 6, y0 - 72],
@@ -90,21 +90,52 @@ export function peddler(t = 0): PropSprite {
       [cx - 18, y0 - 2],
       [cx - 20, y0 - 40],
     ],
-    (x, y) => ramp('stone', face(3.6, (x - cx + 20) / 36, 1.8) + ((x - cx) % 5 === 0 && y > y0 - 50 ? -0.8 : 0) + (bayer4(x, y) - 0.5) * 0.4),
+    (x, y) => {
+      const patch = noise3(Math.floor((x - cx) / 7), Math.floor((y - y0) / 9), 4);
+      const rm = patch < 0.18 ? 'rust' : patch > 0.86 ? 'blood' : 'stone';
+      const base = rm === 'stone' ? 3.6 : 2.4;
+      return ramp(rm, face(base, (x - cx + 20) / 36, 1.8) + ((x - cx) % 5 === 0 && y > y0 - 50 ? -0.8 : 0) + (bayer4(x, y) - 0.5) * 0.4);
+    },
   );
+  for (let x = cx - 18; x < cx + 14; x++) g.set(x, y0 - 3 - ((x * 7) % 3 === 0 ? 1 : 0), (x >> 1) % 2 ? S[5]! : S[4]!);
   for (let x = cx - 18; x < cx + 14; x += 3) g.vline(x, y0 - 2, y0 - (x % 2 ? 0 : 1), S[2]!);
-  // hood bent forward and the beaked mask
-  g.fillEllipse(cx - 20, y0 - 84, 22, 20, (x) => ramp('stone', x < cx - 12 ? 4.4 : 3.2));
+  // stitches along the patches
+  for (let y = y0 - 60; y < y0 - 10; y += 3) g.set(cx - 4 + ((y >> 2) % 2), y, S[6]!);
+  // a belt hung with vials and a satchel
+  g.hline(cx - 19, cx + 15, y0 - 40, R[2]!);
+  g.hline(cx - 19, cx + 15, y0 - 39, R[1]!);
+  g.fillRect(cx - 3, y0 - 41, 4, 3, G[3]!);
+  for (const [vx, rm] of [
+    [cx - 14, 'teal'],
+    [cx - 10, 'sick'],
+    [cx + 6, 'blood'],
+  ] as const) {
+    g.fillRect(vx, y0 - 38, 3, 6, (x) => ramp(rm, x === vx ? 6 : 4));
+    g.set(vx + 1, y0 - 39, B[4]!);
+  }
+  g.fillRect(cx + 8, y0 - 36, 9, 10, (x, y) => ramp('rust', (x < cx + 11 ? 3.6 : 2.4) + (y === y0 - 36 ? 1 : 0)));
+  // a rat hanging by its tail from the pack
+  g.vline(cx + 22, y0 - 60, y0 - 54, FL[2]!);
+  g.fillEllipse(cx + 19, y0 - 54, 7, 10, (x) => ramp('stone', x < cx + 22 ? 4.4 : 3.2));
+  g.set(cx + 21, y0 - 45, BL[5]!);
+  // hood under a wide-brimmed hat, the long beaked mask with glinting lenses
+  g.fillEllipse(cx - 20, y0 - 82, 22, 18, (x) => ramp('stone', x < cx - 12 ? 4 : 3));
+  g.fillEllipse(cx - 32, y0 - 90, 40, 8, (x, y) => (y < y0 - 87 ? ramp('stone', x < cx - 14 ? 3 : 2) : ramp('stone', 1.6)));
+  g.fillRect(cx - 22, y0 - 98, 16, 8, (x) => ramp('stone', x < cx - 15 ? 3.2 : 2.2));
+  g.hline(cx - 22, cx - 7, y0 - 92, BL[3]!);
   g.fillPolygon(
     [
-      [cx - 18, y0 - 74],
-      [cx - 34, y0 - 66],
-      [cx - 18, y0 - 68],
+      [cx - 19, y0 - 78],
+      [cx - 38, y0 - 68],
+      [cx - 36, y0 - 66],
+      [cx - 18, y0 - 70],
     ],
-    (x) => ramp('bone', x < cx - 26 ? 5 : 4),
+    (x, y) => ramp('bone', (y < y0 - 71 ? 5.4 : 4) - (x < cx - 30 ? 0.6 : 0)),
   );
-  g.fillEllipse(cx - 18, y0 - 78, 6, 5, B[3]!);
-  g.set(cx - 16, y0 - 77, T[6]!);
+  g.line(cx - 34, y0 - 68, cx - 22, y0 - 74, B[2]!);
+  g.fillEllipse(cx - 20, y0 - 82, 6, 6, B[3]!);
+  g.set(cx - 18, y0 - 80, T[6]!);
+  g.set(cx - 19, y0 - 81, T[7]!);
   // arm and the crook with a lantern
   const hx = cx - 24 + Math.round(sway * 0.5);
   g.line(cx - 10, y0 - 62, hx, y0 - 50, ramp('stone', 3));
@@ -117,7 +148,7 @@ export function peddler(t = 0): PropSprite {
   g.fillRect(lx - 3, ly, 7, 9, (x, y) => (x === lx - 3 || x === lx + 3 ? ST[3]! : y === ly + 1 || y === ly + 7 ? ST[3]! : G[6]!));
   g.set(lx, ly + 4, G[7]!);
   g.hline(lx - 4, lx + 4, ly, ST[5]!);
-  p.emissive.push(G[6]!, G[7]!, T[6]!);
+  p.emissive.push(G[6]!, G[7]!, T[6]!, T[7]!);
   p.light(lx - p.ox, ly + 4 - p.oy, { radius: 90, color: LIGHT.lantern, intensity: 0.8, flicker: 0.12, seed: 5 });
   g.fillRect(hx - 3, y0 - 52, 4, 4, FL[3]!);
   return p.done();

@@ -105,18 +105,36 @@ export function corpsePile(state: 'untouched' | 'searched'): PropSprite {
     const base = cloth === 'flesh' ? 2.4 : cloth === 'blood' ? 2 : 2.8;
     g.fillEllipse(Math.round(bx - bw / 2), Math.round(by - bh / 2), bw, bh, (x, y) => ramp(cloth, base + (y < by - 1 ? 0.8 : -0.3) + (bayer4(x, y) - 0.5) * 0.5));
   }
+  // limbs sticking out: arms (2 px, a hand at the end) and bare bone
   for (let i = 0; i < 8; i++) {
     const ax = cx + rng.jitter(w - 8);
     const ay = yB - rng.range(6, h - 4);
     const a = rng.range(-2.6, -0.5);
-    const len = rng.int(8, 14);
-    g.line(Math.round(ax), Math.round(ay), Math.round(ax + Math.cos(a) * len), Math.round(ay + Math.sin(a) * len), rng.chance(0.5) ? FL[3]! : B[4]!);
+    const len = rng.int(9, 15);
+    const ex = Math.round(ax + Math.cos(a) * len);
+    const ey = Math.round(ay + Math.sin(a) * len);
+    const bone = rng.chance(0.3);
+    g.line(Math.round(ax), Math.round(ay), ex, ey, bone ? B[4]! : FL[3]!);
+    g.line(Math.round(ax) + 1, Math.round(ay), ex + 1, ey, bone ? B[2]! : FL[1]!);
+    if (!bone) {
+      g.fillRect(ex - 1, ey - 1, 3, 3, FL[2]!);
+      g.set(ex - 1, ey - 1, FL[4]!);
+      g.set(ex - 2, ey - 2, FL[2]!);
+    } else g.set(ex, ey, B[6]!);
   }
-  for (let i = 0; i < 4; i++) {
-    const hx = cx + rng.jitter(w - 12);
-    const hy = yB - rng.range(10, h);
-    g.fillEllipse(Math.round(hx) - 4, Math.round(hy) - 4, 9, 9, (x) => ramp('flesh', x < hx ? 2.6 : 1.8));
-    g.set(Math.round(hx) - 1, Math.round(hy), S[0]!);
+  // heads lolling on their sides: pale cheek, hair, a shut eye, a slack mouth; one only the back of a skull
+  for (let i = 0; i < 3; i++) {
+    const hx = Math.round(cx + rng.jitter(w - 14));
+    const hy = Math.round(yB - rng.range(8, h - 4));
+    const flip = rng.chance(0.5) ? 1 : -1;
+    const back = i === 2;
+    g.fillEllipse(hx - 5, hy - 3, 11, 8, (x) => (back ? (x < hx ? R[2]! : R[1]!) : ramp('flesh', x < hx ? 3 : 2.2)));
+    if (!back) {
+      for (let y = hy - 3; y <= hy + 4; y++) for (let x = hx - 5; x <= hx + 5; x++) if ((x - hx) * flip > 2 && g.get(x, y) >>> 24) g.set(x, y, y < hy ? S[2]! : R[1]!);
+      g.hline(hx - 2 * flip - 1, hx - 2 * flip, hy - 1, FL[0]!);
+      g.set(hx - 3 * flip, hy + 2, BL[1]!);
+      g.set(hx - 3 * flip, hy + 3, BL[3]!);
+    }
   }
   g.blit(SKULLS_M[2]!, cx - 14, yB - h + 2, { map: dimBone(0) });
   if (state === 'searched') {

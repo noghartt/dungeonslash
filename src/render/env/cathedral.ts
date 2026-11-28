@@ -570,7 +570,7 @@ function nave(b: Build): void {
   const exit = b.spec.roomType === 'exit';
   for (let i = 0; i < 3; i++) {
     const cx = Math.round((cols[i]! + cols[i + 1]!) / 2);
-    if (exit && i === 0) continue;
+    if (exit && i === 1) continue;
     stainedLancet(b, cx, 26, i === 1 ? 56 : 44, i === 1 ? 104 : 92, designs[i]!, { shaft: i === 1 || rng.chance(0.4) });
   }
   wainscot(b, 0, ROOM_W, 156);
@@ -583,7 +583,7 @@ function nave(b: Build): void {
     [rng.int(150, 180), 0.4],
     [rng.int(460, 500), 2.1],
   ] as const) censer(b, x, rng.int(70, 96), ph);
-  if (exit) collapsedVault(b, 126);
+  if (exit) collapsedVault(b, 320);
   cathedralFront(b);
 }
 
@@ -1093,7 +1093,7 @@ function collapsedVault(b: Build, hx: number): void {
     const s = rng.int(3, 8);
     g.fillRect(Math.round(x), Math.round(y), s, Math.round(s * 0.7), (px, py) => ramp('stone', (py === Math.round(y) ? 6 : 4) + (bayer4(px, py) - 0.5) * 0.5));
   }
-  b.anchors = defaultAnchors({ x: 210, y: STAGE.floorY - 10 }, { x: 210, y: STAGE.floorY - 10 });
+  b.anchors = defaultAnchors({ x: hx, y: STAGE.floorY - 10 }, { x: hx, y: STAGE.floorY - 10 });
 }
 
 // ================================================================================================================

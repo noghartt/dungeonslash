@@ -875,13 +875,27 @@ function collapsedCrypt(b: Build): void {
   // the breach polygon on the right side of the wall
   const bx0 = rng.int(370, 410);
   const bx1 = rng.int(540, 580);
-  const breach = (x: number, y: number) => {
-    if (x < bx0 - 20 || x > bx1 + 20) return false;
+  // the breach follows the masonry: whole blocks knocked out of a smooth region, so its edge is stepped brick
+  const shape = (x: number, y: number) => {
+    if (x < bx0 - 30 || x > bx1 + 30) return false;
     const cx = (bx0 + bx1) / 2;
     const hw = (bx1 - bx0) / 2;
-    const top = 50 + fbm2(x / 14, 0, 31) * 40;
+    const top = 56 + fbm2(x / 14, 0, 31) * 36;
     const side = Math.abs(x - cx) / hw;
-    return y > top + side * side * 40 && side < 1 + (fbm2(y / 10, 4, 32) - 0.5) * 0.4 && y < WALL;
+    return y > top + side * side * 40 && side < 1 + (fbm2(y / 10, 4, 32) - 0.5) * 0.35 && y < WALL - 4;
+  };
+  const bw = Math.round(22 * K);
+  const bh = Math.round(9 * K);
+  const block = (x: number, y: number) => {
+    const row = Math.floor(y / bh);
+    const off = (((row * Math.round(13 * K)) % bw) + bw) % bw;
+    const col = Math.floor((x + off) / bw);
+    return { cx: col * bw - off + bw / 2, cy: row * bh + bh / 2, row, col };
+  };
+  const breach = (x: number, y: number) => {
+    if (y >= WALL) return false;
+    const k = block(x, y);
+    return shape(k.cx, k.cy) || (shape(x, y) && noise3(k.col, k.row, 33) < 0.5);
   };
   // masonry everywhere else, a bone wall bay on the left
   wallMasonryRect(b, 0, 0, ROOM_W, WALL, (x, y) => breach(x, y), 3.9, 8);
@@ -889,19 +903,35 @@ function collapsedCrypt(b: Build): void {
   const pM = rng.int(300, 330);
   boneWall(b, Math.round(pL + 26), Math.round(pM - 26), LEDGE + 9, WALL - 15, b.spec.seed + 31, rng.chance(0.5) ? 'cross' : 'none', 1);
   ledge(b, LEDGE, Math.round(pL + 26), Math.round(pM - 26));
-  // earth inside the breach: packed soil, stones, bones, roots, a buried coffin end
+  // earth behind the wall: strata of packed soil, stones, a shadow under the broken course above
+  const hcx = Math.round((bx0 + bx1) / 2);
+  const hollow = (x: number, y: number) => ((x - hcx) / 26) ** 2 + ((y - 150) / 34) ** 2 < 1 + (fbm2(x / 6, y / 6, 35) - 0.5) * 0.8;
   for (let y = 40; y < WALL; y++) {
-    for (let x = bx0 - 20; x < bx1 + 20; x++) {
+    for (let x = bx0 - 30; x < bx1 + 30; x++) {
       if (!breach(x, y)) continue;
       const n = fbm2(x / 8, y / 6, 33);
-      let c = ramp('rust', 1.8 + n * 1.9 + (bayer4(x, y) - 0.5) * 0.6);
-      if (noise3(x >> 2, y >> 2, 34) < 0.05) c = S[4]!;
+      const stratum = Math.floor((y + fbm2(x / 30, 0, 36) * 10) / 9) % 3;
+      let c = ramp('rust', 1.8 + stratum * 0.45 + n * 1.2 + (bayer4(x, y) - 0.5) * 0.6);
+      if (noise3(x >> 2, y >> 2, 34) < 0.06) c = noise3(x, y, 37) < 0.5 ? S[5]! : S[3]!;
+      // the shadow cast by the broken course above the hole
+      if (!breach(x, y - 3) || !breach(x, y - 6)) c = !breach(x, y - 2) ? R[0]! : ramp('rust', 1);
+      // the tunnel dug into it: a ragged mouth dithering to black
+      if (hollow(x, y)) {
+        const d = Math.hypot((x - hcx) / 26, (y - 150) / 34);
+        c = d > 0.85 ? (bayer4(x, y) < 0.5 ? R[0]! : S[0]!) : S[0]!;
+      }
       g.set(x, y, c);
-      if (!breach(x - 2, y) || !breach(x, y - 2)) g.set(x, y, S[1]!);
     }
   }
-  // a deeper black hollow
-  g.fillEllipse(Math.round((bx0 + bx1) / 2) - 24, 120, 48, 60, (x, y) => (breach(x, y) ? (bayer4(x, y) < 0.2 ? R[0]! : S[0]!) : g.get(x, y)));
+  // broken block edges: the lit tops and dark undersides of the stones that remain around the hole
+  for (let y = 40; y < WALL; y++) {
+    for (let x = bx0 - 30; x < bx1 + 30; x++) {
+      if (breach(x, y)) continue;
+      if (breach(x, y + 1) && !breach(x, y - 1)) g.set(x, y, S[2]!);
+      else if (breach(x - 1, y) && bayer4(x, y) < 0.5) g.set(x, y, S[6]!);
+      else if (breach(x + 1, y)) g.set(x, y, S[1]!);
+    }
+  }
   // buried coffin end jutting out of the earth
   const cx0 = bx0 + 8;
   g.fillPolygon(
@@ -911,10 +941,13 @@ function collapsedCrypt(b: Build): void {
       [cx0 + 30, 168],
       [cx0 + 2, 172],
     ],
-    (x, y) => ramp('rust', 3 + (valueNoise2(x / 1.5, y / 6, 13) - 0.3) * 1.4 - (x - cx0) / 30),
+    (x, y) => (breach(x, y) && !hollow(x, y) ? ramp('rust', 3 + (valueNoise2(x / 1.5, y / 6, 13) - 0.3) * 1.4 - (x - cx0) / 30) : 0),
   );
-  g.line(cx0 + 1, 158, cx0 + 28, 155, ST[2]!);
-  g.blit(SKULLS_M[1]!, cx0 + 10, 160, { map: dimBone(1) });
+  for (let x = cx0 + 1; x <= cx0 + 28; x++) {
+    const y = Math.round(158 - ((x - cx0 - 1) * 3) / 27);
+    if (breach(x, y) && !hollow(x, y)) g.set(x, y, ST[2]!);
+  }
+  if (breach(cx0 + 15, 165)) g.blit(SKULLS_M[1]!, cx0 + 10, 160, { map: dimBone(1) });
   // bones embedded
   for (let i = 0; i < 10; i++) {
     const x = rng.int(bx0, bx1);
