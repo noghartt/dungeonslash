@@ -58,8 +58,8 @@ until a table looked right would have fixed the wrong thing.
   * **A blow that lands does at least 1 damage**, through any armour and a raised guard.
   * **Vital parts are the life bars.** Default tactics (≤ 8 rules per origin, naming only what the kit carries, so a
     fresh hero's list has no warnings) heal on Death's Door and on head or torso below 35 % of its *own* maximum
-    (`VITAL_PCT`), never on total HP; the occultist's Volley is the tome and spends essence; the HUD shows head and torso
-    as the bars and the Gate's loadout check the weakest vital part.
+    (`VITAL_PCT`), never on total HP; the occultist's Volley is the tome and spends essence; the battle HUD shows head and torso
+    as the bars and the Gate's loadout check reports the weakest vital part (`src/ui/village/dungeons.ts`).
 * **Never stranded (R4, #709).** (a) Every origin's kit tools are shop staples and the market always sells the cheapest
   base of every weapon type and armour slot (`cheapestPerClass`). (b) On death the Gravedigger also leaves a *burial kit* in the
   stash — `rusted_shortsword`, `tattered_robe`, a ration, a torch bundle — flagged `ItemInstance.charity` (contract-8):
