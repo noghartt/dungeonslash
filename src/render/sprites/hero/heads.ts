@@ -51,7 +51,7 @@ const FACE_ROWS = `
   ........................
 `;
 
-const HAIR: Record<OriginId, [number, number, number]> = {
+export const HAIR: Record<OriginId, [number, number, number]> = {
   // [dark, mid, highlight]
   templar: [R[3]!, R[5]!, R[6]!],
   hunter: [S[1]!, S[2]!, S[4]!],
@@ -275,6 +275,9 @@ const cache = new Map<string, HeadLayers>();
 export interface HeadLayers {
   /** face + headwear below the eyes */
   base: PixelBuffer;
+  /** the face alone (empty under a closed helm) and the headwear drawn over it (below the eyes) */
+  face: PixelBuffer;
+  wear: PixelBuffer;
   /** masks/lenses painted over the eyes */
   over: PixelBuffer | undefined;
   eyes: 'open' | 'lenses' | 'slit';
@@ -292,16 +295,18 @@ export function headLayers(origin: OriginId, headItem?: ItemBaseId): HeadLayers 
   const item = headItem ? HEAD_ITEMS[headItem] : undefined;
   const wear = item ? [item] : ORIGIN_HEADWEAR[origin];
   // a closed helm hides the whole head (no hair or ear peeking out behind it)
-  const base = new PixelBuffer(24, 22);
-  if (!wear.some((h) => h.closed)) base.blit(face(origin), 0, 0);
+  const faceBuf = new PixelBuffer(24, 22);
+  if (!wear.some((h) => h.closed)) faceBuf.blit(face(origin), 0, 0);
+  const wearBuf = new PixelBuffer(24, 22);
   let over: PixelBuffer | undefined;
   for (const h of wear) {
     const l = layer(h);
     if (h.overEyes) (over ??= new PixelBuffer(24, 22)).blit(l, 0, 0);
-    else base.blit(l, 0, 0);
+    else wearBuf.blit(l, 0, 0);
   }
+  const base = faceBuf.clone().blit(wearBuf, 0, 0);
   const eyes = wear.some((h) => h.closed) ? 'slit' : wear.some((h) => h.lenses) ? 'lenses' : 'open';
-  const out: HeadLayers = { base, over, eyes };
+  const out: HeadLayers = { base, face: faceBuf, wear: wearBuf, over, eyes };
   cache.set(key, out);
   return out;
 }
@@ -372,6 +377,22 @@ export function paintEye(g: PixelBuffer, x: number, y: number, state: EyeVisual,
       }
       break;
   }
+}
+
+/**
+ * The bandage of a lost eye, carried from the socket across the face and hair to the back of the head (2 px, on
+ * the face layer only, so hats and hoods sit over it): it reads from the silhouette, not from one pixel.
+ */
+export function bandageStrap(face: PixelBuffer, x: number, y: number): void {
+  for (let i = -2; i <= 14; i++) {
+    const bx = x + 2 - i;
+    const by = y - 1 - Math.round(i * 0.36);
+    for (const dy of [0, 1]) {
+      if (face.get(bx, by + dy) >>> 24) face.set(bx, by + dy, dy ? B[4]! : B[6]!);
+    }
+  }
+  // the knot at the back of the head
+  for (const [dx, dy] of [[-13, -6], [-14, -5], [-13, -4]] as const) if (face.get(x + dx, y + dy) >>> 24) face.set(x + dx, y + dy, B[5]!);
 }
 
 /** Emissive colours used by eyes (eldritch glow) and lenses. */

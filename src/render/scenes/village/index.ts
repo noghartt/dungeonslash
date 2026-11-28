@@ -1,26 +1,30 @@
 /**
  * Village canvas scene and art adapter (pure render module — no app/ or ui/ imports).
  *
- * Swapping in the environment artist's `src/render/env/` village art is a one-line change here:
- * pass the real `VillageArtAdapter` to `setVillageArt(...)` (or replace `createPlaceholderVillageArt()`).
+ * Backed by `src/render/env/` Gravenhold art (`gravenholdArt()` + `villageLayout()`).
  */
-import { createPlaceholderVillageArt } from './placeholder';
+import { gravenholdArt, villageLayout, type VillageBuilding } from '../../env';
 import type { VillageArtAdapter } from './types';
 
 export type { BuildingRect, VillageArtAdapter } from './types';
-export { PLACEHOLDER_BUILDING_RECTS, createPlaceholderVillageArt } from './placeholder';
+export type { VillageBuilding };
 export { VillageScene } from './scene';
 export type { VillageSceneOptions } from './scene';
 
 let activeArt: VillageArtAdapter | null = null;
 
-/** Active village art adapter (lazy-created on first use so node tests pay nothing at import time). */
+/** Active village art adapter (lazy-created from `gravenholdArt()` so node tests pay nothing at import time). */
 export function getVillageArt(): VillageArtAdapter {
-  if (!activeArt) activeArt = createPlaceholderVillageArt();
+  if (!activeArt) activeArt = gravenholdArt();
   return activeArt;
 }
 
-/** Swap the village art implementation (e.g. when `src/render/env/village` lands). */
+/** Swap the village art implementation (passing `null` restores `gravenholdArt()`). */
 export function setVillageArt(adapter: VillageArtAdapter | null): void {
   activeArt = adapter;
+}
+
+/** Gravenhold building silhouettes (rects, polygons, doors, label anchors) in back-to-front paint order. */
+export function getVillageLayout(): readonly VillageBuilding[] {
+  return villageLayout().buildings;
 }

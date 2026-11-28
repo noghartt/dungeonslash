@@ -297,7 +297,8 @@ export class OssuaryActor implements ActorSprite {
   }
 
   /**
-   * The current frame. Frames are shared and kept (see FRAMES below): treat `buf` as read-only.
+   * The current frame, trimmed to its art (plus the anchor): `buf` is usually much smaller than `size`, so place it
+   * by `anchor`, never by `size`. Frames are shared and kept (see FRAMES below): treat `buf` as read-only.
    */
   frame(opts?: { flip?: boolean }): ActorFrame {
     const flip = this.flipFor(opts);
@@ -309,9 +310,9 @@ export class OssuaryActor implements ActorSprite {
     if (this.last?.key === key) return this.last.frame;
     let frame = volatile ? undefined : FRAMES.get(key);
     if (!frame) {
-      const buf = renderFrame(this.model, s);
-      const emissive = applyLook(buf, this.model, s, look);
-      frame = { buf, anchor: rootIn(this.model, s.facing), emissive };
+      const full = renderFrame(this.model, s);
+      const emissive = applyLook(full, this.model, s, look);
+      frame = trim(full, rootIn(this.model, s.facing), emissive);
       if (!volatile) FRAMES.set(key, frame);
     }
     this.last = { key, frame };
@@ -433,6 +434,17 @@ export class OssuaryActor implements ActorSprite {
   }
 }
 
+/** A rendered canvas cut down to the art and the anchor point (a boss canvas is mostly air: 3-4x less to keep). */
+function trim(full: PixelBuffer, anchor: readonly [number, number], emissive: readonly number[]): ActorFrame {
+  const b = full.bounds();
+  if (!b) return { buf: full, anchor, emissive };
+  const x0 = Math.max(0, Math.min(b.x, anchor[0]));
+  const y0 = Math.max(0, Math.min(b.y, anchor[1]));
+  const x1 = Math.min(full.w - 1, Math.max(b.x + b.w - 1, anchor[0]));
+  const y1 = Math.min(full.h - 1, Math.max(b.y + b.h - 1, anchor[1]));
+  return { buf: full.crop(x0, y0, x1 - x0 + 1, y1 - y0 + 1), anchor: [anchor[0] - x0, anchor[1] - y0], emissive };
+}
+
 /**
  * Rendered frames, shared by every Ossuary actor and kept least-recently-used within a byte budget. A frame is a
  * pure function of its key (creature, animation frame, form, variant, lost parts, statuses...), and idles are
@@ -479,8 +491,8 @@ class FrameCache {
   }
 }
 
-/** 48 MB: a boss's idle loop (about 50 frames of 0.5 MB) and the loops of the ranks beside it. */
-export const FRAMES = new FrameCache(48 * 1024 * 1024);
+/** 32 MB of trimmed frames: several bosses' idle loops (about 55 frames of ~0.15 MB each) and the ranks beside them. */
+export const FRAMES = new FrameCache(32 * 1024 * 1024);
 
 const ALIASES: Partial<Record<AttachPoint, readonly string[]>> = {
   overhead: ['top', 'head'],

@@ -321,7 +321,7 @@ function shieldFace(g: PixelBuffer, cx: number, cy: number, kite: boolean): void
  * plate with the hammer cocked above it. Bone space: d forward along the barrel, s up.
  */
 function firearm(g: PixelBuffer, b: BoneXf, long: boolean): void {
-  const len = long ? 20 : 15;
+  const len = long ? 20 : 17;
   const at = (d: number, sd: number, c: number) => g.plot(...P(b, d, sd), c);
   // grip curving down and back from the hand to a brass butt cap
   for (let k = 0; k <= 4; k++) {
@@ -329,8 +329,11 @@ function firearm(g: PixelBuffer, b: BoneXf, long: boolean): void {
   }
   at(-3, -6, G[4]!);
   at(-2, -6, G[3]!);
-  // forestock under the barrel
-  for (let d = 0; d <= len - (long ? 6 : 4); d++) at(d, -1, d < 3 ? R[4]! : R[3]!);
+  // forestock under the barrel, two rows deep where the hand holds it
+  for (let d = 0; d <= len - (long ? 6 : 4); d++) {
+    at(d, -1, d < 3 ? R[4]! : R[3]!);
+    if (d < len - 8) at(d, -2, R[2]!);
+  }
   // barrel: lit top row, shadowed bottom row
   for (let d = 0; d <= len; d++) {
     at(d, 1, ST[6]!);

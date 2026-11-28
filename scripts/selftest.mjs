@@ -352,6 +352,10 @@ try {
     const r = await sh(['scripts/e2e.mjs', '--url', U, ...scen, '--out', `${OUT}/e2e`, 'flow']);
     must(r.code === 0, r.out);
   });
+  await check('e2e: clickIfPresent handles optional elements (confirm modals) both ways', async () => {
+    const r = await sh(['scripts/e2e.mjs', '--url', U, ...scen, '--out', `${OUT}/e2e`, 'optional-click']);
+    must(r.code === 0, r.out);
+  });
   await check('e2e: drag works when the page must scroll so both ends fit on screen', async () => {
     const r = await sh(['scripts/e2e.mjs', '--url', U, ...scen, '--out', `${OUT}/e2e`, 'drag-scroll']);
     must(r.code === 0, r.out);

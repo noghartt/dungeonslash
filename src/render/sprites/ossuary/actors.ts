@@ -18,7 +18,7 @@ export const actors: Partial<Record<CreatureId, ActorFactory>> = Object.fromEntr
 );
 
 /**
- * Drop the shared frame cache (up to 48 MB of rendered frames; see actor.ts `FRAMES`). Call it when a fight or a
+ * Drop the shared frame cache (up to 32 MB of rendered, trimmed frames; see actor.ts `FRAMES`). Call it when a fight or a
  * biome is left; actors still alive simply render again.
  */
 export function clearOssuaryFrames(): void {

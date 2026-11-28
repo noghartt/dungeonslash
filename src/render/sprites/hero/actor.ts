@@ -29,7 +29,7 @@ import {
   soak,
 } from './armor';
 import { heroClips, weaponDrop } from './clips';
-import { EYE_EMISSIVE, EYE_FAR, EYE_NEAR, HEAD_PIVOT, headLayers, paintEye } from './heads';
+import { bandageStrap, EYE_EMISSIVE, EYE_FAR, EYE_NEAR, HEAD_PIVOT, headLayers, paintEye } from './heads';
 import { offVisual, weaponVisual } from './weapons';
 
 const S = PAL.stone;
@@ -227,7 +227,9 @@ function buildDef(n: DrawnLook): RigActorDef {
   const rarityGlow = rarity === 'relic' ? R[7]! : rarity === 'rare' ? G[6]! : rarity === 'cursed' ? V[6]! : rarity === 'magic' ? PAL.teal[6]! : undefined;
 
   // the head: face + headwear + eyes, rendered once per look into a buffer, then rotated with the head bone
-  const headBuf = new PixelBuffer(24, 22).blit(head.base, 0, 0);
+  const headBuf = head.face.clone();
+  if (head.eyes === 'open' && (n.eyes.eyeR === 'lost' || n.eyes.eyeL === 'lost')) bandageStrap(headBuf, n.eyes.eyeR === 'lost' ? EYE_NEAR[0] : EYE_FAR[0], EYE_NEAR[1]);
+  headBuf.blit(head.wear, 0, 0);
   paintEye(headBuf, EYE_NEAR[0], EYE_NEAR[1], n.eyes.eyeR, true, head.eyes);
   paintEye(headBuf, EYE_FAR[0], EYE_FAR[1], n.eyes.eyeL, false, head.eyes);
   if (head.over) headBuf.blit(head.over, 0, 0);

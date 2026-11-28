@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ITEM_BASE_DEFS } from '../../../data/items';
 import { ORIGINS, type ItemBaseId } from '../../../data/ids';
 import { blankHero } from '../../../sim/defaults';
-import { ACTOR_ANIMS } from '../types';
+import { ACTOR_ANIMS, type EyeVisual, type HeroLook } from '../types';
 import { createHeroActor, heroLook } from './index';
 import { heroDef } from './actor';
 import { heroClips } from './clips';
@@ -11,7 +11,8 @@ import { weaponVisual } from './weapons';
 import { RigActor, type RigActorState } from '../rig-actor';
 import { HERO_SKELETON } from '../../pixel/styleframe/hero';
 import { PixelBuffer } from '../../pixel/buffer';
-import { PAL } from '../../pixel/palette';
+import { PAL, PALETTE_U32 } from '../../pixel/palette';
+import { clearHeroPortraits, heroPortrait, ITEM_WEAR, portraitEyePixel } from './portrait';
 import { CHEST_LOOKS, FOOT_LOOKS, HAND_LOOKS, LEG_LOOKS } from './armor';
 import { lookOf, ORIGIN_KITS } from './kits';
 import { OFFHANDS, WEAPONS } from './weapons';
@@ -26,7 +27,10 @@ describe('hero paper doll', () => {
     for (const id of bySlot('legs')) expect(LEG_LOOKS[id], id).toBeDefined();
     for (const id of bySlot('feet')) expect(FOOT_LOOKS[id], id).toBeDefined();
     for (const id of bySlot('hands')) expect(HAND_LOOKS[id], id).toBeDefined();
-    for (const id of bySlot('head')) expect(HEAD_ITEMS[id], id).toBeDefined();
+    for (const id of bySlot('head')) {
+      expect(HEAD_ITEMS[id], id).toBeDefined();
+      expect(ITEM_WEAR[id], `portrait ${id}`).toBeDefined();
+    }
   });
 
   it('renders every main-hand, off-hand and head base without errors', () => {
@@ -160,6 +164,59 @@ describe('hero paper doll', () => {
       return a.frame().buf.data.filter((c) => blood.has(c)).length;
     };
     expect(bloodCount('off')).toBeLessThan(bloodCount('full'));
+  });
+
+  it('draws a portrait per size: on-palette, opaque, cached per drawn look, distinct per state, bloodless with gore off', () => {
+    const palette = new Set(PALETTE_U32);
+    for (const o of ORIGINS) {
+      for (const size of [32, 48, 64] as const) {
+        const p = heroPortrait(lookOf(o), { size, frame: true });
+        expect([p.w, p.h]).toEqual([size, size]);
+        expect(p.data.every((c) => palette.has(c)), `${o} ${size}`).toBe(true);
+      }
+    }
+    const look = lookOf('templar', { ...ORIGIN_KITS.templar, head: undefined });
+    expect(heroPortrait(look)).toBe(heroPortrait(lookOf('templar', { ...ORIGIN_KITS.templar, head: undefined })));
+    const px = (l: HeroLook) => Array.from(heroPortrait(l, { size: 48 }).data).join();
+    const states = (['intact', 'injured', 'lost', 'glass', 'eldritch'] as const).map((e) => px({ ...look, eyes: { eyeL: 'intact', eyeR: e } }));
+    expect(new Set(states).size).toBe(5);
+    expect(px({ ...look, condition: { ...look.condition, deathsDoor: true } })).not.toBe(px(look));
+    expect(px({ ...look, condition: { ...look.condition, mind: 'afflicted' } })).not.toBe(px({ ...look, condition: { ...look.condition, mind: 'virtuous' } }));
+    const blood = new Set<number>([PAL.blood[3]!, PAL.blood[4]!, PAL.blood[5]!]);
+    const count = (l: HeroLook) => heroPortrait(l, { size: 64 }).data.filter((c) => blood.has(c)).length;
+    const gory = { ...look, condition: { ...look.condition, bloodied: 1, deathsDoor: true } };
+    expect(count(gory)).toBeGreaterThan(count(look));
+    expect(count({ ...gory, condition: { ...gory.condition, gore: 'off' } })).toBe(count(look));
+    // a closed helm hides the face: eye states do not show, except an eldritch glow in the slit
+    const helm = lookOf('templar', { ...ORIGIN_KITS.templar, head: { baseId: 'templar_greathelm', rarity: 'common' } });
+    expect(px({ ...helm, eyes: { eyeL: 'intact', eyeR: 'lost' } })).toBe(px(helm));
+    expect(px({ ...helm, eyes: { eyeL: 'intact', eyeR: 'eldritch' } })).not.toBe(px(helm));
+  });
+
+  it('portrait: one normalized blood value for key and pixels; each lost eye padded on its own side; gore off sheds no eye blood', () => {
+    const look = lookOf('templar', { ...ORIGIN_KITS.templar, head: undefined });
+    const withBlood = (b: number) => ({ ...look, condition: { ...look.condition, bloodied: b } });
+    // .50 and .51 share a key, so they must share pixels too (drawn from the same rounded value), whichever is
+    // drawn first into an empty cache
+    clearHeroPortraits();
+    const a = Array.from(heroPortrait(withBlood(0.51), { size: 64 }).data).join();
+    clearHeroPortraits();
+    const b = Array.from(heroPortrait(withBlood(0.5), { size: 64 }).data).join();
+    expect(a).toBe(b);
+    // a lost far (left) eye leaves the near eye as it is; a lost near eye covers it
+    const eyes = (eyeL: EyeVisual, eyeR: EyeVisual) => heroPortrait({ ...look, eyes: { eyeL, eyeR } }, { size: 64 });
+    const [nx, ny] = portraitEyePixel(64, true);
+    const [fx, fy] = portraitEyePixel(64, false);
+    expect(eyes('lost', 'intact').get(nx, ny)).toBe(eyes('intact', 'intact').get(nx, ny));
+    expect(eyes('intact', 'lost').get(nx, ny)).not.toBe(eyes('intact', 'intact').get(nx, ny));
+    expect(eyes('lost', 'intact').get(fx, fy)).not.toBe(eyes('intact', 'intact').get(fx, fy));
+    expect(eyes('lost', 'lost').get(nx, ny)).toBe(eyes('intact', 'lost').get(nx, ny));
+    // gore off: no blood from any eye state, but an injured eye still differs from a healthy one
+    const ramp = new Set<number>(PAL.blood);
+    const off = (e: EyeVisual) => heroPortrait({ ...look, eyes: { eyeL: e, eyeR: e }, condition: { ...look.condition, gore: 'off' } }, { size: 64 });
+    const base = off('intact').data.filter((c) => ramp.has(c)).length;
+    for (const e of ['injured', 'lost', 'glass', 'eldritch'] as const) expect(off(e).data.filter((c) => ramp.has(c)).length, e).toBe(base);
+    expect(Array.from(off('injured').data).join()).not.toBe(Array.from(off('intact').data).join());
   });
 
   it('keeps the far hand on a two-handed grip', () => {
