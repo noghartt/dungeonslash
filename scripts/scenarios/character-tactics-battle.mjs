@@ -5,23 +5,33 @@ export const description = 'character: tactics saved during a fight replace the 
 export const timeoutMs = 60000;
 
 export async function run(t) {
-  t.step('new game, try to reach a fight');
+  t.step('new game, reach a fight');
   await t.goto('/?fresh=1&seed=11&new=1&origin=templar&name=Aldric');
   await t.waitForPhase('village');
   if (!(await t.eval(() => window.__ds.simReady()))) return t.log('skipped: the sim is stubbed (no real run)');
+  // seeded search for a first-row combat room; with the sim in place, anything but a running fight fails
   const entered = await t.eval(() => {
-    try {
-      window.__ds.game.enterDungeon('ossuary');
-      const s = window.__ds.state();
+    const ds = window.__ds;
+    for (let seed = 11; seed < 41; seed++) {
+      ds.game.newGame({ seed, origin: 'templar', name: 'Aldric' });
+      ds.game.enterDungeon('ossuary');
+      if (!ds.simReady()) return 'not implemented';
+      const s = ds.state();
       const node = s.run?.map.nodes.find((n) => n.row === 0 && (n.type === 'combat' || n.type === 'elite'));
-      if (!node) return 'no combat room on the first row';
-      window.__ds.game.moveTo(node.id);
-      return window.__ds.state().run?.room?.phase === 'combat' ? 'ok' : 'no fight started';
-    } catch (e) {
-      return `error: ${e}`;
+      if (!node) continue;
+      ds.game.moveTo(node.id);
+      if (!ds.simReady()) return 'not implemented';
+      const room = ds.state().run?.room;
+      if (room?.phase === 'prompt' && room.prompt?.choices.some((c) => c.id === 'fight' && c.enabled)) ds.game.resolveRoom('fight');
+      if (!ds.simReady()) return 'not implemented';
+      const after = ds.state().run?.room;
+      return after?.phase === 'combat' && after.combat ? `ok:${seed}` : `no fight started (seed ${seed}, phase ${after?.phase})`;
     }
+    return 'no first-row combat room in seeds 11..40';
   });
-  if (entered !== 'ok') return t.log(`skipped: ${entered}`);
+  if (entered === 'not implemented') return t.log('skipped: a sim area is still a stub (simReady turned false)');
+  t.assert(entered.startsWith('ok:'), `a fight is running: ${entered}`);
+  t.log(`fight at seed ${entered.slice(3)}`);
 
   t.step('edit tactics in the fight');
   await t.navigate('character', { tab: 'tactics' });

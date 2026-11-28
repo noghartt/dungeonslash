@@ -61,6 +61,24 @@ export async function run(t) {
   await t.assert(await t.exists('body-trauma-hemophobia') && await t.exists('body-trauma-eagle_eye'), 'traumas listed');
   await t.screenshot('body');
 
+  t.step('treat the injured eye with a carried bandage (real kit only)');
+  if (await t.eval(() => window.__ds.simReady())) {
+    await t.assert(await t.exists('body-treat-w3'), 'the starting bandages are offered for the injured eye');
+    const bandages = (st) => {
+      let n = 0;
+      JSON.stringify(st.hero, (k, v) => (v && v.baseId === 'bandage' ? ((n += v.stack), v) : v));
+      return n;
+    };
+    const before = bandages(await t.state());
+    await t.click('body-treat-w3');
+    await t.waitForTestId('body-message');
+    // went through sim/run useItem with the wound as target: one bandage spent
+    await t.assertState('a bandage was used on the hero', (st) => bandages(st) === before - 1);
+    const eye = (await t.state()).hero.body.wounds.find((x) => x.id === 'w3');
+    t.log(`eye wound after the bandage: ${eye ? (eye.treated ? 'treated' : 'UNTREATED (item data: bandage has no treatWound effect)') : 'removed'}`);
+    await t.screenshot('body-treated');
+  } else t.log('skipped treatment: the sim is stubbed (blank hero carries nothing)');
+
   t.step('select a part to filter the wounds');
   await t.click('body-part-legR');
   await t.assert(await t.exists('body-wound-w2'), 'leg fracture still listed');

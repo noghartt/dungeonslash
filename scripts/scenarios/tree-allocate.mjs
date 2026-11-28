@@ -101,4 +101,27 @@ export async function run(t) {
   await t.waitForTestId('tree-message');
   await t.assertState('nothing forgotten', (s) => s.hero.tree.allocated.includes('ring_0') && s.hero.skillPoints === 0);
   await t.screenshot('refund-refused');
+
+  t.step('forget a node with Lethe Water');
+  await refundWithLethe(t);
+}
+
+// real sim only: forget a leaf node with Lethe Water through sim/run useItem
+async function refundWithLethe(t) {
+  if (!(await t.eval(() => window.__ds.simReady()))) return t.log('skipped Lethe refund: the sim is stubbed');
+  const s = await t.state();
+  const pockets = s.hero.inventory.pockets;
+  const free = [0, 1, 2, 3].find((x) => !pockets.items.some((p) => p.x === x));
+  t.assert(free !== undefined, 'a free pocket for the Lethe Water');
+  pockets.items.push({ x: free, y: 0, item: { id: 'lethe1', baseId: 'lethe_water', ilvl: 1, rarity: 'common', affixes: [], stack: 1, rotated: false } });
+  await t.loadState(s);
+  await t.navigate('tree', { focus: 'n_spoke_2' });
+  await t.waitForTestId('tree-node-n_spoke_2');
+  await t.click('tree-refund');
+  await t.click('tree-node-n_spoke_2');
+  await t.waitForTestId('tree-confirm');
+  await t.click('tree-confirm-yes');
+  await t.waitFor((st) => !st.hero.tree.allocated.includes('n_spoke_2'), { label: 'n_spoke_2 forgotten' });
+  await t.assertState('a point back and the flask spent', (st) => st.hero.skillPoints === s.hero.skillPoints + 1 && !JSON.stringify(st.hero).includes('"lethe1"'));
+  await t.screenshot('refund-lethe');
 }
