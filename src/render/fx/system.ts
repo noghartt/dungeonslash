@@ -1,4 +1,6 @@
-import type { GoreLevel, StatusId } from '../../data/ids';
+import { Signatures } from './signatures';
+import type { SignatureId, SignatureOrigin } from './sequence-types';
+import type { GoreLevel, StatusId, SpellId } from '../../data/ids';
 import { PixelBuffer } from '../pixel/buffer';
 import { bayer4 } from '../pixel/dither';
 import { textBuffer } from '../pixel/font';
@@ -105,6 +107,20 @@ export class FxSystem {
   readonly gore: GoreLevel;
   readonly screenShake: number;
   readonly rng: ReturnType<typeof prng>;
+  private readonly signatures = new Signatures();
+  spellFx(spellId: SpellId, origin: SignatureOrigin) {
+    this.signature(spellId, origin);
+  }
+  signature(id: SignatureId, origin: SignatureOrigin) {
+    this.signatures.start(id, origin, this);
+  }
+  /** Scene may use dithered coverage while drawing an actor undergoing umbral_step. */
+  actorOpacity(rootX: number, feet: number) {
+    return this.signatures.opacity(rootX, feet);
+  }
+  jolt(strength: number) {
+    this.trauma = Math.min(1, this.trauma + Math.max(0, strength));
+  }
   private particles: Particle[];
   private next = 0;
   private now = 0;
@@ -187,6 +203,10 @@ export class FxSystem {
       );
     if (this.gore === 'full' && f !== 'none')
       for (let i = 0; i < 1; i++) this.spawn('mist', x, y, dir + this.rng.jitter(0.6), this.rng.range(0.03, 0.08), f);
+  }
+  dustBurst(x: number, y: number, dir: number, count = 12) {
+    for (let j = 0; j < count; j++)
+      this.spawn('dust', x + this.rng.jitter(4), y, dir + this.rng.jitter(0.65), this.rng.range(0.03, 0.13), 'none');
   }
   tick(kind: 'bleed' | 'fire' | 'blight', x: number, y: number, f: Fluid = 'fresh') {
     if (kind === 'bleed') {
@@ -311,6 +331,7 @@ export class FxSystem {
     age(this.words, dt);
     age(this.ghosts, dt);
     age(this.scars, dt);
+    this.signatures.update(this, dt);
     age(this.jets, dt);
     age(this.streams, dt);
     for (const j of this.jets)
@@ -388,6 +409,7 @@ export class FxSystem {
       fog(g, this.atmosphere, this.now);
       smoke(g, this.atmosphere, this.now);
     }
+    this.signatures.back(g);
     this.grains(g, 'back');
     for (const v of this.ghosts) g.blitDithered(v.im, v.x, v.y, 0.55 * (1 - v.age / v.life));
   }
@@ -424,6 +446,7 @@ export class FxSystem {
     }
   }
   appendLights(out: Light[]) {
+    this.signatures.lights(out);
     if (this.atmosphere) airLights(this.atmosphere, out);
     for (const c of this.casts) {
       if (c.age >= 850) continue;
@@ -446,6 +469,7 @@ export class FxSystem {
         });
   }
   drawGlow(g: PixelBuffer) {
+    this.signatures.glow(g);
     if (this.atmosphere) fixtures(g, this.atmosphere, this.now);
     this.grains(g, 'glow');
     for (const c of this.casts) drawCast(g, c);

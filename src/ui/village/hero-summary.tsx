@@ -4,7 +4,7 @@
  */
 import { navigate } from '../../app/game';
 import { getAfflictionDef, isNegativeTrauma } from '../../data/body';
-import { MAX_LEVEL, STRESS_MAX, STRESS_RESOLVE_THRESHOLD } from '../../data/ids';
+import { DEBT_PRICE_PCT, MAX_LEVEL, STRESS_MAX, STRESS_RESOLVE_THRESHOLD } from '../../data/ids';
 import { getOrigin } from '../../data/origins';
 import { uiIcon } from '../../render/icons';
 import { totalHp } from '../../sim/body';
@@ -29,6 +29,7 @@ export function HeroSummary({ hero, village }: HeroSummaryProps) {
   const negTraumas = hero.mind.traumas.filter((t) => isNegativeTrauma(t)).length;
   const totalTraumas = hero.mind.traumas.length;
   const affliction = hero.mind.affliction ? getAfflictionDef(hero.mind.affliction) : null;
+  const debt = village.debt ?? 0;
 
   return (
     <Panel variant="dark" class="ds-village-hero" testid="village-hero-panel">
@@ -100,6 +101,15 @@ export function HeroSummary({ hero, village }: HeroSummaryProps) {
         >
           Traumas: {totalTraumas}
         </span>
+        {debt > 0 && (
+          <span
+            class="ds-village-chip ds-village-chip--danger"
+            data-testid="village-debt"
+            title={`Gravedigger's debt: deposits & shop sales repay it first; village shop prices +${DEBT_PRICE_PCT}%`}
+          >
+            Debt: {debt}g
+          </span>
+        )}
       </div>
     </Panel>
   );

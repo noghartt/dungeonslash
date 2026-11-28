@@ -2,7 +2,7 @@
  * Village hub notice strip builder: summarises the last expedition, shop restocks, untreated wounds and mind state.
  */
 import { getAfflictionDef } from '../../data/body';
-import { STRESS_RESOLVE_THRESHOLD } from '../../data/ids';
+import { DEBT_PRICE_PCT, STRESS_RESOLVE_THRESHOLD } from '../../data/ids';
 import type { BuildingId } from '../../data/ids';
 import type { GameState } from '../../sim/types';
 import { dungeonName } from './dungeons';
@@ -28,24 +28,39 @@ export function buildVillageNotices(state: GameState): VillageNotice[] {
     const place = `${dungeonName(last.dungeon)} D${last.depth}`;
     if (last.outcome === 'extracted') {
       const goldPart = last.gold > 0 ? `, +${last.gold}g` : '';
+      const repaidPart = last.debtRepaid && last.debtRepaid > 0 ? `, -${last.debtRepaid}g debt` : '';
       const lootPart = last.items.length > 0 ? `, ${last.items.length} loot` : '';
       notices.push({
         id: 'last-run',
         tone: 'ok',
-        text: `Returned from ${place}${goldPart}${lootPart}`,
+        text: `Returned from ${place}${goldPart}${repaidPart}${lootPart}`,
         detail: `${last.counters.kills} slain · ${last.counters.roomsCleared} rooms cleared`,
         building: 'vault',
       });
     } else {
       const killer = last.killer ? ` by ${last.killer}` : '';
+      const feePart = last.deathFee && last.deathFee > 0 ? ` · fee ${last.deathFee}g` : '';
+      const addedPart = last.debtAdded && last.debtAdded > 0 ? ` (+${last.debtAdded}g debt)` : '';
       notices.push({
         id: 'last-run',
         tone: 'danger',
         text: `Dragged back from ${place}${killer}`,
-        detail: `Lost ${last.gold}g & carried gear outside the secure pouch`,
+        detail: `Lost ${last.gold}g & carried gear outside the secure pouch${feePart}${addedPart}`,
         building: 'surgeon',
       });
     }
+  }
+
+  // 2. Gravedigger's death debt (contract-4, ruling #376)
+  const debt = state.village.debt ?? 0;
+  if (debt > 0) {
+    notices.push({
+      id: 'debt',
+      tone: 'danger',
+      text: `Gravedigger's debt: ${debt}g (+${DEBT_PRICE_PCT}% shop prices)`,
+      detail: 'Deposits and shop sales repay the Gravedigger first.',
+      building: 'vault',
+    });
   }
 
   // 2. Shops restocked after an expedition (only when an actual shop record matches the current expedition)

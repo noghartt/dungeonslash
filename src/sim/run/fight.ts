@@ -26,10 +26,11 @@ export function startFight(state: GameState, encounter: EncounterInstance, ambus
   const attempt = attempts[room.nodeId] ?? 0;
   attempts[room.nodeId] = attempt + 1;
   const seed = fightSeed(run, room.nodeId, attempt);
+  // copies: state must never share objects (a save / load would split them)
   room.combat = createCombat(
     hero,
-    encounter,
-    { seed, light: run.light, dungeon: run.dungeon, depth: run.depth, roomType: room.type, ambush, canFlee: canFlee && room.type !== 'boss', buffs: run.buffs },
+    structuredClone(encounter),
+    { seed, light: run.light, dungeon: run.dungeon, depth: run.depth, roomType: room.type, ambush, canFlee: canFlee && room.type !== 'boss', buffs: structuredClone(run.buffs) },
     { rng: seedRng(seed), ids: state.ids },
   );
   room.phase = 'combat';
@@ -37,7 +38,7 @@ export function startFight(state: GameState, encounter: EncounterInstance, ambus
   run.counters.fights += 1;
   const events: RunEvent[] = [];
   if (ambush !== 'none') events.push({ type: 'ambush', kind: ambush });
-  events.push({ type: 'combatStarted', encounter });
+  events.push({ type: 'combatStarted', encounter: structuredClone(encounter) });
   return events;
 }
 
