@@ -14,7 +14,7 @@
 
 import type { PixelBuffer } from '../pixel/buffer';
 import type { Light } from '../pixel/light';
-import type { BodyPartId, CreatureId, CreaturePartId, EquipSlot, ItemBaseId, OriginId, ProstheticId, Rarity, StatusId } from '../../data/ids';
+import type { BodyPartId, CreatureId, CreaturePartId, EquipSlot, GoreLevel, ItemBaseId, OriginId, ProstheticId, Rarity, StatusId } from '../../data/ids';
 import type { SkillAnim } from '../../sim/types';
 
 /** Animations every actor understands besides the skill families. */
@@ -144,7 +144,10 @@ export type AttachPoint =
   | 'overhead'
   | CreaturePartId;
 
-/** How a body part looks. `severed` hides the part and its children and draws a stump. */
+/**
+ * How a body part looks. `severed` hides the part and its children and draws a stump. A part the sim can destroy
+ * but not sever (a mimic's lid, a brood sac, the choir's mouths) shows 'mangled'/'severed' as destroyed in place.
+ */
 export type PartVisual = 'ok' | 'hurt' | 'mangled' | 'severed';
 
 export type BloodKind = 'fresh' | 'undead' | 'ichor' | 'none';
@@ -187,6 +190,9 @@ export interface ActorCondition {
   deathsDoor?: boolean;
   /** mind state aura hook (hero) */
   mind?: 'steady' | 'afflicted' | 'virtuous';
+  /** the player's gore setting (settings.gore): 'off' dresses stumps and drops soaking/drips, 'reduced' keeps
+   * stumps dry. Default 'full'. FX are gated separately by the FX system. */
+  gore?: GoreLevel;
 }
 
 export interface ActorSprite {
@@ -207,7 +213,8 @@ export interface ActorSprite {
   readonly anim: ActorAnim;
   readonly time: number;
   /** advance time; fires impact/release/done callbacks that fall inside the step; one-shots end on their last pose
-   * and then return to `idle` (except `death`, which ends on `dead`) */
+   * and then return to `idle` (except `death`, which ends on `dead`, and a one-shot `dead` such as the hero dragged
+   * away, which rests on its last pose) */
   update(dtMs: number): void;
   /** timing of an animation without playing it (the scene plans turns with it) */
   timing(anim: ActorAnim): AnimTiming;
@@ -232,6 +239,12 @@ export interface ActorSprite {
   /** active statuses: the actor may tint/pose (frozen, stunned, burning); the FX system draws particles at attach points */
   setStatuses(statuses: readonly StatusId[]): void;
   setCondition(condition: ActorCondition): void;
+  /**
+   * Bosses: jump to a phase (0-based) without animating, e.g. when a saved fight resumes or a phaseChange event
+   * was skipped. Playing `transform` animates into the next phase and steps the phase by itself when it ends.
+   * Optional: actors without phases leave it out.
+   */
+  setPhase?(index: number): void;
 }
 
 export interface ActorOptions {

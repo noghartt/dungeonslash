@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { BUILDINGS, DUNGEONS } from '../../data/ids';
+import { DUNGEON_DEFS } from '../../data/dungeons';
+import { seedRng } from '../../core/rng';
+import { blankHero, emptyGameState, emptyRunCounters } from '../../sim/defaults';
+import { createItem } from '../../sim/items';
+import { newGame } from '../../sim/run';
+import { BUILDING_META, STREET_ORDER, buildingAlert } from './buildings';
+import { LOCKED_HINT, SEALED_HINT, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot } from './dungeons';
+import { buildVillageNotices } from './notices';
+
+describe('ui/village helpers', () => {
+  it('covers every canonical building in metadata and street order', () => {
+    expect([...STREET_ORDER].sort()).toEqual([...BUILDINGS].sort());
+    for (const id of BUILDINGS) {
+      expect(BUILDING_META[id].name.length).toBeGreaterThan(0);
+      expect(BUILDING_META[id].service.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('projects DUNGEON_DEFS directly with canonical CreatureTag families and elites', () => {
+    const list = listDungeons();
+    expect(list.map((d) => d.id)).toEqual([...DUNGEONS]);
+    expect(list.map((d) => d.name)).toEqual(DUNGEON_DEFS.map((d) => d.name));
+    expect(list.map((d) => d.available)).toEqual(DUNGEON_DEFS.map((d) => d.available));
+
+    const validFamilies = new Set(['Undead', 'Beast', 'Human', 'Cultist', 'Vampire', 'Eldritch', 'Swarm', 'Aquatic']);
+    for (const d of list) {
+      for (const fam of d.enemyFamilies) expect(validFamilies.has(fam), `unexpected family ${fam}`).toBe(true);
+    }
+    expect(SEALED_HINT.toLowerCase()).not.toContain('mvp');
+    expect(LOCKED_HINT.toLowerCase()).not.toContain('mvp');
+
+    const ossuary = list.find((d) => d.id === 'ossuary')!;
+    expect(ossuary.available).toBe(true);
+    expect(ossuary.enemyNames).toContain('Crypt Acolyte');
+    expect(ossuary.enemyNames).toContain('Grave Knight (Elite)');
+    expect(ossuary.firstBossName).toContain('Bone Warden');
+
+    const cathedral = list.find((d) => d.id === 'crimson_cathedral')!;
+    expect(cathedral.enemyNames).toContain('Vampire Thrall');
+    expect(cathedral.enemyNames).toContain('Executioner (Elite)');
+
+    const abbey = list.find((d) => d.id === 'drowned_abbey')!;
+    expect(abbey.available).toBe(false);
+    expect(abbey.enemyFamilies).toEqual([]); // post-MVP creatures have no EnemyDefs yet
+  });
+
+  it('builds notices strictly from state (shops restocked requires matching shop record)', () => {
+    const s = emptyGameState(3);
+    s.hero = blankHero({ name: 'Aldric', origin: 'templar' });
+    s.meta.expeditions = 2;
+    s.lastRun = {
+      outcome: 'extracted',
+      method: 'boss',
+      dungeon: 'ossuary',
+      depth: 2,
+      counters: { ...emptyRunCounters(), kills: 9, roomsCleared: 8 },
+      gold: 145,
+      items: [{ baseId: 'ruby', rarity: 'common', count: 1 }],
+      itemsValue: 100,
+      levelsGained: 1,
+      traumasGained: [],
+      wounds: ['fracture'],
+    };
+    s.hero.body.wounds = [{ id: 'w1', type: 'fracture', part: 'legL', roomsUntreated: 1, treated: false }];
+    s.hero.mind.affliction = 'paranoid';
+    s.hero.mind.stress = 125;
+
+    // No shop restockedAt === 2 yet: must NOT claim shops restocked
+    expect(buildVillageNotices(s).map((n) => n.id)).toEqual(['last-run', 'wounds', 'affliction']);
+
+    // Once a shop actually restocks at expedition 2, the notice and building alert appear
+    s.village.shops.market = { id: 'market', offers: [], buyback: [], restockedAt: 2 };
+    s.village.debt = 65;
+    s.lastRun.debtRepaid = 35;
+    const notices = buildVillageNotices(s);
+    expect(notices.map((n) => n.id)).toEqual(['last-run', 'debt', 'restocked', 'wounds', 'affliction']);
+    expect(notices[0]?.text).toContain('-35g debt');
+    expect(notices[1]?.text).toContain('65g');
+    expect(buildingAlert(s, 'surgeon')?.kind).toBe('danger');
+    expect(buildingAlert(s, 'chapel')?.kind).toBe('danger');
+    expect(buildingAlert(s, 'market')?.kind).toBe('info');
+  });
+
+  it('uses real sim/run loadoutWarnings IDs and maps each to the right fix destination', () => {
+    // A real fresh Templar carries weapon, rations, torch bundle, belt, meds: zero severe warnings
+    const templar = newGame({ seed: 3, origin: 'templar', name: 'Aldric' });
+    const clean = getLoadoutWarnings(templar);
+    expect(clean.some((w) => w.severe)).toBe(false);
+
+    // Inject severe wound, affliction, unspent point and remove torch/weapon/rations
+    templar.hero!.body.wounds = [{ id: 'w1', type: 'mangled', part: 'armL', roomsUntreated: 2, treated: false }];
+    templar.hero!.mind.affliction = 'fearful';
+    templar.hero!.skillPoints = 2;
+    templar.hero!.inventory.equipment.mainHand = null;
+
+    const warnings = getLoadoutWarnings(templar);
+    const byId = new Map(warnings.map((w) => [w.id, w]));
+    expect(byId.get('no_weapon')?.severe).toBe(true);
+    expect(byId.get('wounded')?.severe).toBe(true);
+    expect(byId.get('afflicted')?.severe).toBe(true);
+    expect(byId.get('unspent_points')?.severe).toBe(false);
+
+    expect(fixForWarning(byId.get('no_weapon')!)).toEqual({ label: 'Hero', kind: 'character', tab: 'gear' });
+    expect(fixForWarning(byId.get('wounded')!)).toEqual({ label: 'Surgeon', kind: 'shop', building: 'surgeon' });
+    expect(fixForWarning(byId.get('afflicted')!)).toEqual({ label: 'Chapel', kind: 'shop', building: 'chapel' });
+    expect(fixForWarning(byId.get('unspent_points')!)).toEqual({ label: 'Tree', kind: 'tree' });
+
+    // A fresh Hunter starts without torch bundles: real sim emits non-severe `no_light` -> Market
+    const hunter = newGame({ seed: 3, origin: 'hunter', name: 'Vesna' });
+    const noLight = getLoadoutWarnings(hunter).find((w) => w.id === 'no_light');
+    expect(noLight?.severe).toBe(false);
+    expect(fixForWarning(noLight!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
+  });
+
+  it('counts an equipped off-hand lantern or torch exactly once in loadoutSnapshot', () => {
+    const s = emptyGameState(7);
+    s.hero = blankHero({ name: 'LanternBearer', origin: 'templar' });
+    const ctx = { rng: seedRng(7), ids: s.ids };
+    s.hero.inventory.equipment.offHand = createItem('lantern', ctx);
+    expect(loadoutSnapshot(s).torches).toBe(1);
+
+    s.hero.inventory.equipment.offHand = createItem('torch', ctx);
+    expect(loadoutSnapshot(s).torches).toBe(1);
+  });
+});

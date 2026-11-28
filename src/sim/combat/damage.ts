@@ -353,7 +353,11 @@ export function kill(f: Fight, target: Combatant, opts: { killer?: Combatant | u
   delete target.intent;
   target.statuses = [];
   target.buffs = [];
-  if (!isHero(target)) target.hp = 0;
+  if (!isHero(target)) {
+    // `hp` is Σ parts (contract): a dead creature has nothing left anywhere; `condition` keeps what was cut off.
+    for (const p of target.parts) p.hp = 0;
+    target.hp = 0;
+  }
 
   if (opts.gib) {
     const trunk = trunkOf(target);

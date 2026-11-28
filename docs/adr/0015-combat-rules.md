@@ -36,9 +36,11 @@ balance. This ADR records the decisions that other areas (run flow, battle scene
   summon, reach and missiles may pick the hero (weight 2:1); at most one summon on the hero's side.
 * **Flee**: `clamp(fleeChance − 5 × (enemies − 1) + 10 × failed attempts, 5, 95)`; 0 where `canFlee` is false (bosses),
   a leg is ruined or `berserker_heart`; failure costs the turn and 8 stress. After a successful flight the *run* undoes
-  the step (`AfterFight` in `types.ts`: back to `run.previous`, node not visited, fight restarts later from a new
-  seed with enemies at full strength, wounds/stress/spent items kept) — specified in the contract, implemented in
-  `sim/run` when it lands.
+  the step (`finishFight` in `src/sim/run/fight.ts`, contract `AfterFight`): the fight's XP so far is kept, the
+  node is marked unvisited, `run.position` returns to `run.previous`, the room is cleared and the status is `map`.
+  Entering the room again pays light and hunger again and restarts the fight with enemies at full strength from the
+  seed `hashSeed(run.seed, depth, nodeId, 'fight', attempt)`; wounds, stress, spent items and burnt light are kept.
+  A defeat makes `advanceCombat` call `die` itself, with the cause and killer from the engine's `death` event.
 * **Default tactics per origin** (`defaultTactics`, `src/data/skills/tactics.ts`): a shared survival block (vials on
   Death's Door, bleeds, laudanum at stress ≥ 85) then an origin list; the fallback is the best usable weapon skill and
   never spends ammo or picks a stance. They are what the balance table is measured with.

@@ -133,6 +133,40 @@ export function kennel(root: Pen) {
     );
     q.poly('flesh', 3, -23, -12, -17, -18, -9, -16, -2, -13, 6, -11, 14, -12, 19, -9, 7, -8, -2, -7, -12, -10, -18, -6);
     q.poly('blood', 5, -20, -9, -15, -14, -8, -13, -13, -8, -18, -4, -22, 1);
+    if (!v) {
+      q.poly(
+        'blood',
+        1,
+        -20,
+        0,
+        -14,
+        6,
+        -8,
+        5,
+        1,
+        -1,
+        8,
+        -1,
+        15,
+        2,
+        20,
+        2,
+        18,
+        5,
+        13,
+        5,
+        7,
+        1,
+        1,
+        1,
+        -7,
+        7,
+        -13,
+        9,
+        -18,
+        6,
+      );
+    }
     for (let i = 0; i < 6; i++) {
       const x = -13 + i * 3;
       q.rod('flesh', 2, x, -10 + i * 0.4, x + 1, -5 + i * 0.15, 1.3, 1);
@@ -186,18 +220,21 @@ export function kennel(root: Pen) {
   });
   limb(false, false);
   limb(true, false);
+  // A howl inhales before the release but never dips the muzzle into the floor.
+  const howl =
+    s.anim === 'shriek' || s.anim === 'breath'
+      ? Math.min(1, s.progress / 0.24) * Math.min(1, (1 - s.progress) / 0.28)
+      : 0;
   p.part(
     'head',
     -23,
     -9,
-    -0.12 +
-      s.wave * 0.025 +
-      (s.anim === 'shriek' || s.anim === 'breath' ? 0.82 : s.anim === 'bite' ? -0.42 : -0.22) * s.lift,
+    -0.12 + s.wave * 0.025 + (howl > 0 ? 1.23 * howl : (s.anim === 'bite' ? -0.42 : -0.22) * s.lift),
     (q) => {
       s.joints.eyeL = q.at(-7, -8);
       s.joints.eyeR = q.at(-6, -8);
       s.joints.mouth = q.at(-21, 1);
-      const jaw = q.branch(-3, 0, -0.09 - 0.45 * Math.max(0, s.thrust));
+      const jaw = q.branch(-3, 0, -0.09 - 0.45 * Math.max(0, s.thrust, howl));
       jaw.poly('blood', 3, 2, -1, -4, 6, -15, 9, -21, 8, -18, 5, -10, 3, -7, 0);
       jaw.line('bone', 4, -19, 7, -12, 6, -7, 3);
       for (let i = 0; i < 4; i++) jaw.line('bone', 6, -16 + i * 3, 6 - i * 0.5, -15 + i * 3, 3 - i * 0.5);
