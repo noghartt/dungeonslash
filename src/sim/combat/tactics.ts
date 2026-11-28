@@ -210,11 +210,7 @@ export const spellCooldownKey = (spell: SpellId): string => `spell:${spell}`;
 
 /** What a cast costs in this form, with `blood_magic` turning essence into blood. */
 export function spellCost(spell: SpellDef, form: SpellForm, bloodMagic: boolean): ActionCost {
-  const base: ActionCost = form === 'tome' ? spell.tomeCost : (spell.scrollCost ?? {});
-  if (!bloodMagic || !base.essence) return base;
-  const cost: ActionCost = { ...base, hp: (base.hp ?? 0) + base.essence };
-  delete cost.essence;
-  return cost;
+  return costPaid(form === 'tome' ? spell.tomeCost : (spell.scrollCost ?? {}), bloodMagic);
 }
 
 export function spellRequirements(spell: SpellDef, form: SpellForm): SpellRequirements {
@@ -408,11 +404,21 @@ export function planIsHealing(plan: Plan): boolean {
   return false;
 }
 
+/** A cost as it is paid: under `blood_magic` every essence cost is a blood cost (HP from the torso). */
+export function costPaid(cost: ActionCost | undefined, bloodMagic: boolean): ActionCost {
+  if (!cost) return {};
+  if (!bloodMagic || !cost.essence) return cost;
+  const out: ActionCost = { ...cost, hp: (cost.hp ?? 0) + cost.essence };
+  delete out.essence;
+  return out;
+}
+
 function affordable(state: CombatState, hero: Hero, self: Combatant, id: string, cost: ActionCost | undefined): boolean {
   if ((self.cooldowns[id] ?? 0) > 0) return false;
   if (!cost) return true;
-  if (cost.essence && self.essence < cost.essence) return false;
-  if (cost.hp && hero.body.parts.torso.hp <= cost.hp) return false;
+  const paid = costPaid(cost, hasRule(self, 'blood_magic'));
+  if (paid.essence && self.essence < paid.essence) return false;
+  if (paid.hp && hero.body.parts.torso.hp <= paid.hp) return false;
   return true;
 }
 
@@ -434,6 +440,8 @@ export function planSkill(
   if (skillId === 'flee') return fleeChance(state, hero) > 0 ? { kind: 'flee' } : 'cannot_flee';
   const skill = findSkill(skillId);
   if (!skill) return 'invalid';
+  // `berserker_heart`: you cannot flee or defend.
+  if (skillId === 'defend' && hasRule(self, 'berserker_heart')) return 'unavailable';
   const src = skillSources(hero, heroBonusSkills(state, hero)).find((s) => s.skillId === skillId);
   if (!src) return 'unavailable';
   if (!src.usable) return 'hand_unusable';
@@ -613,7 +621,7 @@ export function planToAction(plan: Plan | null): TacticAction {
 export function fleeChance(state: CombatState, hero: Hero): number {
   if (state.outcome || !state.context.canFlee || !heroCanRun(hero)) return 0;
   const self = heroOf(state);
-  if (!self.alive) return 0;
+  if (!self.alive || hasRule(self, 'berserker_heart')) return 0;
   const foes = living(state, 'enemy').length;
   const attempts = state.tally?.fleeAttempts ?? 0;
   const chance = effStat(state, self, 'fleeChance') - FLEE_PER_EXTRA_ENEMY * Math.max(0, foes - 1) + FLEE_RETRY_BONUS * attempts;

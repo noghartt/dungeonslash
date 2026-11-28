@@ -231,7 +231,9 @@ function burnLight(f: Fight): void {
   const tally = f.state.tally;
   if (!tally) return;
   tally.lightClock += 1;
-  if (tally.lightClock < LIGHT_BURN_EVERY) return;
+  // `lantern_bearer`: the light burns down half as fast (sim/run halves the per-room decay).
+  const every = hasRule(heroOf(f.state), 'lantern_bearer') ? LIGHT_BURN_EVERY * 2 : LIGHT_BURN_EVERY;
+  if (tally.lightClock < every) return;
   tally.lightClock = 0;
   if (f.state.light <= 0) return;
   const before = lightBandOf(effectiveLight(f.state));

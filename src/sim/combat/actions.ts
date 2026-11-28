@@ -17,6 +17,7 @@ import { fill, say, sayRaw } from './prose';
 import { hasRule } from './stats';
 import { heroBonusSkills } from './create';
 import {
+  costPaid,
   decide,
   fleeChance,
   planFallback,
@@ -105,10 +106,10 @@ function useSkill(f: Fight, actor: Combatant, skill: SkillDef, targets: Combatan
   const ev: CombatEventOf<'skillUsed'> = { type: 'skillUsed', actor: actor.id, skillId: skill.id, targets: uniqueIds(targets), anim: skill.anim, source };
   if (skill.sfx) ev.sfx = skill.sfx;
   emit(f, ev);
-  const cost = skill.cost;
-  if (cost?.essence) payEssence(f, actor, cost.essence);
-  if (cost?.hp) payBlood(f, actor, cost.hp);
-  setCooldown(actor, skill.id, cost?.cooldown);
+  const cost = costPaid(skill.cost, hasRule(actor, 'blood_magic'));
+  if (cost.essence) payEssence(f, actor, cost.essence);
+  if (cost.hp) payBlood(f, actor, cost.hp);
+  setCooldown(actor, skill.id, cost.cooldown);
   const action = skillAction(skill);
   if (!hasHitProse(action) && skill.log && skill.log.length > 0) say(f, 'info', skill.log, { actor, target: targets[0] });
   runAction(f, actor, action, targets, 'skill', weapon);

@@ -296,7 +296,7 @@ export const CORPSE_USED = ['The corpse is used up.', 'What was a body is now on
 export const HEAL_LINES = { foe: ['{target\'s} wounds close.', '{target} is whole again, or nearly.'] };
 export const LIFESTEAL = { hero: ['Their blood mends you.'], foe: ['{actor} grows stronger on what it took.'] };
 export const LIGHT_LINES = { dimmer: ['The torch gutters; the dark comes a step closer.', 'Your light is failing.'], brighter: ['The light swells.'] };
-export const GHOUL_HUNGER = ['You feed. It is easier each time.', 'You take what the dead no longer need.'];
+export const CORPSE_EATEN = ['You feed. It is easier each time.', 'You take what the dead no longer need.'];
 
 export const END = {
   victory: ['It is over. Nothing here is moving but you.', 'Silence. You are the only thing left standing.', 'The last of them is still. You remember to breathe.'],

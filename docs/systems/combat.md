@@ -218,10 +218,18 @@ re-announced, so the plates stay honest.
   `ItemInstance.charges`); a lantern hanging on the belt is not an action. Run-level effects (feed, extract,
   gold…) do nothing in a fight; `coatWeapon` coats the main hand (the coating loses one fight at the end of each
   fight); `light` changes the fight's light.
-* **Flee**: `clamp(fleeChance − 5 × (enemies − 1) + 10 × failed attempts, 5, 95)`; 0 where `canFlee` is false or
-  a leg is ruined (sim/body). Failure: the turn and +8 stress.
+* **Flee**: `clamp(fleeChance − 5 × (enemies − 1) + 10 × failed attempts, 5, 95)`; 0 where `canFlee` is false,
+  a leg is ruined (sim/body) or the hero has `berserker_heart`. Failure: the turn and +8 stress.
+* **Rule flags the engine implements**: `iron_flesh` (never severed), `eldritch_sight` (sight requirements and the
+  `blind` status ignored), `blood_magic` (every essence cost — tomes and rune skills — is paid in torso HP),
+  `berserker_heart` (no `flee`, no `defend`: rules skip them, the flee command is rejected), `lantern_bearer`
+  (the torch burns half as fast in a fight), `cannot_be_surprised`, `ignore_darkness_stress`,
+  `crits_cause_hemorrhage` (the hero's crits open a heavy bleed), `extended_reach`. `ghoul_hunger`, `martyrdom`,
+  `glass_cannon`, `grave_pact` work through their triggers and (conditional) modifiers.
 * **Corpses**: a creature with `leavesCorpse` that is not gibbed leaves one; `consumeCorpse` uses one up
-  (`corpse_explosion`, `bone_thrall`, the acolyte's `raise_dead`). `ghoul_hunger`: +6% max HP per corpse made.
+  (`corpse_explosion`, `bone_thrall`, the acolyte's `raise_dead`; a `consumeCorpse` that finds none stops the
+  rest of its effect list). `ghoul_hunger` is the tree's `kill` trigger: it devours the corpse of what was just
+  killed (and only that one) and heals 8% of max HP.
 * **XP**: Σ `xp × (1 + 0.3 × (level − 1))` of the slain × `xpGain` (also on a flight or a defeat). Creatures
   summoned during a fight give neither XP nor loot.
 

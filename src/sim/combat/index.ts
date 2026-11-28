@@ -46,6 +46,7 @@ import { heroOf, living, makeFight } from './fight';
 import { beltPlacements, heroCanRun, heroIsBlind, heroStats, itemBase } from './peers';
 import { casterView, decide, fleeChance as fleeChanceNow, planToAction, requirementCheck, skillSources } from './tactics';
 import type { SkillSource } from './tactics';
+import { hasRule } from './stats';
 import { step, turnOrder } from './turn';
 import { DEFAULT_MAX_TURNS } from './tuning';
 
@@ -91,7 +92,7 @@ export function command(state: CombatState, hero: Hero, cmd: CombatCommand): Com
       return [{ type: 'commandQueued', command: cmd }];
     }
     case 'flee':
-      if (!state.context.canFlee || !heroCanRun(hero)) return reject('cannot_flee');
+      if (!state.context.canFlee || !heroCanRun(hero) || hasRule(heroOf(state), 'berserker_heart')) return reject('cannot_flee');
       break;
     case 'useBeltItem': {
       const placement = beltPlacements(hero).find((p) => p.x === cmd.slot);
@@ -194,7 +195,11 @@ export function livingEnemies(state: CombatState): Combatant[] {
 
 /** Skills the hero's current loadout grants (weapons by type, runes, tree, basics) — also for the tactics editor. */
 export function availableSkills(hero: Hero): SkillSource[] {
-  return skillSources(hero, heroStats(hero, 100, undefined).bonusSkills);
+  const cs = heroStats(hero, 100, undefined);
+  const sources = skillSources(hero, cs.bonusSkills);
+  // `berserker_heart`: you cannot flee or defend.
+  if (cs.rules.includes('berserker_heart')) for (const s of sources) if (s.skillId === 'flee' || s.skillId === 'defend') s.usable = false;
+  return sources;
 }
 
 /** Can the hero cast this spell from a scroll / tome right now (GDD §6 requirements)? `state` omitted = outside combat. */

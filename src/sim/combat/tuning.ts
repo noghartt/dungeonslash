@@ -112,8 +112,6 @@ export const ENRAGE_PER_TURN = 5;
 /** Hard stop of `simulateFight` (contract default). */
 export const DEFAULT_MAX_TURNS = 500;
 
-/** `ghoul_hunger`: healed per corpse made, percent of max HP. */
-export const GHOUL_HUNGER_HEAL_PCT = 6;
 /** In-fight buffs given without a turn count last this many own turns. */
 export const DEFAULT_BUFF_TURNS = 3;
 /** Weight of the hero against a summon when an enemy may pick either. */

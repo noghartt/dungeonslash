@@ -219,7 +219,9 @@ export function fireTriggers(f: Fight, owner: Combatant, on: TriggerEvent, other
         const receiver = e.to === 'self' ? owner : (other ?? owner);
         if (!receiver.alive && e.kind !== 'consumeCorpse') continue;
         if (!roll(f, e.chance ?? 1)) continue;
-        applyEffect(f, { actor: owner, receiver, effect: e, action, source: 'trigger' });
+        const ctx: EffectCtx = { actor: owner, receiver, effect: e, action, source: 'trigger' };
+        applyEffect(f, ctx);
+        if (ctx.noCorpse) break;
       }
     }
   } finally {
@@ -243,6 +245,8 @@ interface EffectCtx {
   weapon?: WeaponCtx | undefined;
   /** Location and crit of this action's attack on this receiver, once rolled. */
   hit?: HitCtx | undefined;
+  /** Set by a `consumeCorpse` that found no corpse: what follows it in the list is skipped. */
+  noCorpse?: boolean;
 }
 
 function critChance(f: Fight, actor: Combatant, target: Combatant, action: ActionDef, type: DamageType, weapon: WeaponCtx | undefined): number {
@@ -519,10 +523,16 @@ export function applyEffect(f: Fight, ctx: EffectCtx): void {
       summonEffect(f, ctx, e);
       return;
     case 'consumeCorpse': {
-      const corpse = f.state.combatants.find((c) => c.corpse);
-      if (!corpse) return;
+      // The receiver's own corpse when it is one (a `kill` trigger devours what it just killed); a spell or a
+      // creature's skill takes any corpse on the field. Without one the rest of the effect list does not happen.
+      const corpse = receiver.corpse ? receiver : ctx.source === 'trigger' ? undefined : f.state.combatants.find((c) => c.corpse);
+      if (!corpse) {
+        ctx.noCorpse = true;
+        return;
+      }
       corpse.corpse = false;
       emit(f, { type: 'corpseConsumed', target: corpse.id, by: (actor ?? receiver).id });
+      if (ctx.source === 'trigger' && actor && isHero(actor)) say(f, 'gore', P.CORPSE_EATEN);
       return;
     }
     case 'light': {
@@ -670,6 +680,7 @@ export function runAction(f: Fight, actor: Combatant, action: ActionDef, targets
       if (!roll(f, e.chance ?? 1)) continue;
       ctx.effect = e;
       applyEffect(f, ctx);
+      if (ctx.noCorpse) break;
     }
     if (hostile && !noRiposte) tryRiposte(f, target, actor, action);
   }

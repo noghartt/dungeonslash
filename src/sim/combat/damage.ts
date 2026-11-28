@@ -21,7 +21,6 @@ import {
   ARMOR_K,
   ARMOR_MAX_REDUCTION,
   ENEMY_OVERFLOW_SHARE,
-  GHOUL_HUNGER_HEAL_PCT,
   GIB_SHARE,
   MIN_DAMAGE_MULT,
   PER_HEAD_WEIGHT,
@@ -397,14 +396,10 @@ export function kill(f: Fight, target: Combatant, opts: { killer?: Combatant | u
       stressHeroBy(f, target.tier === 'boss' ? STRESS.killBoss : target.tier === 'elite' ? STRESS.killElite : STRESS.kill, 'kill');
     }
   }
-  if (leavesCorpse) {
+  // (A `kill` trigger may already have devoured it: `ghoul_hunger`.)
+  if (leavesCorpse && target.corpse) {
     for (const c of living(f.state, 'hero')) fireTriggers(f, c, 'corpseCreated', target);
     for (const c of living(f.state, 'enemy')) fireTriggers(f, c, 'corpseCreated', target);
-    const hero = f.state.combatants[0];
-    if (hero && hero.alive && isHero(hero) && target.side === 'enemy' && hasRule(hero, 'ghoul_hunger')) {
-      const healed = heal(f, hero, (hero.maxHp * GHOUL_HUNGER_HEAL_PCT) / 100, 'trigger');
-      if (healed > 0) say(f, 'heal', P.GHOUL_HUNGER);
-    }
   }
 }
 
