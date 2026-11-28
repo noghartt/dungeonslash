@@ -1,0 +1,198 @@
+/**
+ * The inventory's top layer: the drag ghost, the "refused" note near the cursor, the context menu, the split
+ * picker, the discard confirmation and the open container windows, plus the keyboard assist. It is mounted
+ * automatically (through a portal into the stage overlay) by the first inventory component on screen, so a screen
+ * that embeds `<GridView>` / `<InventoryPanel>` / `<LootPanel>` needs nothing else.
+ *
+ * Keyboard (pointer over an item, nothing carried): R rotate · E equip / unequip · Q quick-move · Space open a
+ * container · Delete discard. While carrying: R or right click rotates, Esc puts it back. Shift: compare tooltips.
+ */
+import { signal } from '@preact/signals';
+import { createContext, render } from 'preact';
+import { useContext, useEffect, useRef } from 'preact/hooks';
+import { gameStore, state } from '../../app/store';
+import { findItem } from '../../sim/inventory';
+import { baseOf } from '../../sim/items';
+import { hideTooltip } from '../base';
+import { inv } from './actions';
+import { ContainerWindows } from './containers';
+import { closeTopContainer, openContainer, openContainers } from './containers-state';
+import { cancelDrag, drag, splitRequest } from './drag';
+import { compareHeld, feedback, hoveredItem, pointerClient, pointerView, toView } from './feedback';
+import { CELL } from './icon-source';
+import { ItemArt } from './item-tile';
+import { ContextMenu, DiscardConfirm, SplitPicker, closeMenu, discardRequest, menu } from './menu';
+import { reasonText } from './labels';
+import './inventory.css';
+
+function Ghost() {
+  const d = drag.value;
+  const p = pointerView.value;
+  if (!d) return null;
+  const left = Math.round(p.x - d.grab.x * CELL - CELL / 2);
+  const top = Math.round(p.y - d.grab.y * CELL - CELL / 2);
+  const units = d.count ?? d.item.stack;
+  const c = d.check;
+  const note = c ? (c.ok ? (c.label ?? (c.mergeInto ? 'Merge' : c.swapWith ? 'Swap' : null)) : reasonText(c.reason, c.message)) : null;
+  return (
+    <div class={`inv-ghost ${c ? (c.ok ? 'inv-ghost--ok' : 'inv-ghost--bad') : ''}`} style={{ left: `${left}px`, top: `${top}px` }} data-testid="inv-ghost">
+      <div class="inv-ghost__art">
+        <ItemArt item={d.item} rotated={d.rotated} />
+      </div>
+      {baseOf(d.item).maxStack > 1 && <span class="inv-item__stack">{units}</span>}
+      {d.split && d.count === undefined && <span class="inv-ghost__split">split</span>}
+      {note && <div class={`inv-ghost__note ${c?.ok ? '' : 'inv-ghost__note--bad'}`}>{note}</div>}
+    </div>
+  );
+}
+
+function Note() {
+  const f = feedback.value;
+  if (!f) return null;
+  const left = Math.max(2, Math.min(640 - 150, Math.round(f.x + 8)));
+  const top = Math.max(2, Math.min(346, Math.round(f.y - 16)));
+  return (
+    <div key={f.id} class={`inv-note inv-note--${f.tone}`} style={{ left: `${left}px`, top: `${top}px` }} data-testid="inv-note">
+      {f.text}
+    </div>
+  );
+}
+
+const typing = (e: KeyboardEvent): boolean => {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+};
+
+function useKeys(): void {
+  useEffect(() => {
+    const onMove = (e: PointerEvent): void => {
+      pointerClient.x = e.clientX;
+      pointerClient.y = e.clientY;
+      if (!drag.peek()) pointerView.value = toView(e.clientX, e.clientY);
+    };
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Shift') compareHeld.value = true;
+      if (drag.peek() || typing(e) || document.querySelector('.ds-modal')) return;
+      if (e.key === 'Escape') {
+        if (menu.peek()) {
+          closeMenu();
+          e.stopPropagation();
+        } else if (closeTopContainer()) {
+          e.stopPropagation();
+        }
+        return;
+      }
+      const id = hoveredItem.peek();
+      if (!id || e.ctrlKey || e.metaKey || e.altKey) return;
+      const found = findItem(gameStore.get(), id);
+      if (!found) return;
+      const key = e.key.toLowerCase();
+      if (key === 'r') inv.rotate(id);
+      else if (key === 'e') {
+        if (found.location.kind === 'equip') inv.unequip(found.location.slot);
+        else if (found.location.kind === 'scroll') inv.unprepare(found.location.index);
+        else inv.equip(id);
+      } else if (key === 'q') inv.quickMove(id);
+      else if (key === ' ' && found.item.contents) openContainer(id, pointerView.peek());
+      else if (key === 'delete' || key === 'backspace') discardRequest.value = id;
+      else return;
+      e.preventDefault();
+      hideTooltip();
+    };
+    const onKeyUp = (e: KeyboardEvent): void => {
+      if (e.key === 'Shift') compareHeld.value = false;
+    };
+    const onBlur = (): void => {
+      compareHeld.value = false;
+    };
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
+}
+
+/** True inside the layer's own tree: grids in container windows must not keep the layer alive themselves. */
+const InsideLayer = createContext(false);
+
+/** The layer itself (normally mounted by `useInventoryLayer`). */
+export function InventoryLayer() {
+  useKeys();
+  // read the state so open windows / menus follow every commit
+  void state.value;
+  return (
+    <InsideLayer.Provider value={true}>
+    <div class="inv-layer" data-testid="inv-layer">
+      <ContainerWindows />
+      <ContextMenu />
+      <DiscardConfirm />
+      <SplitPicker />
+      <Ghost />
+      <Note />
+    </div>
+    </InsideLayer.Provider>
+  );
+}
+
+// --- auto mounting -----------------------------------------------------------------------------------------------
+
+const owners = signal<number[]>([]);
+let nextToken = 1;
+let host: HTMLElement | null = null;
+
+function layerHost(): HTMLElement | null {
+  if (host?.isConnected) return host;
+  const root = document.querySelector('.ds-stage__ui') ?? document.body;
+  if (!root) return null;
+  host = document.createElement('div');
+  host.className = 'inv-layer-host';
+  root.appendChild(host);
+  return host;
+}
+
+function resetTransient(): void {
+  cancelDrag();
+  menu.value = null;
+  splitRequest.value = null;
+  discardRequest.value = null;
+  openContainers.value = [];
+  hoveredItem.value = null;
+}
+
+/**
+ * Called by every inventory component. While at least one is mounted, the layer lives in its own small Preact
+ * root (a host div in the stage overlay; no preact/compat portal, which would remap `onChange` app-wide); when the
+ * last one unmounts (screen change) the layer goes and drags, menus and container windows are reset.
+ * Returns nothing to render (kept as a value so callers can place `{layer}` harmlessly).
+ */
+export function useInventoryLayer(): null {
+  const inside = useContext(InsideLayer);
+  const token = useRef(0);
+  if (!token.current) token.current = nextToken++;
+  useEffect(() => {
+    // components rendered BY the layer (container windows) are not screen owners
+    if (inside) return;
+    const t = token.current;
+    const before = owners.peek();
+    owners.value = [...before, t];
+    if (!before.length) {
+      const target = layerHost();
+      if (target) render(<InventoryLayer />, target);
+    }
+    return () => {
+      const rest = owners.peek().filter((x) => x !== t);
+      owners.value = rest;
+      if (!rest.length) {
+        resetTransient();
+        if (host) render(null, host);
+      }
+    };
+  }, []);
+  return null;
+}

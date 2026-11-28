@@ -1463,6 +1463,33 @@ export interface CombatState {
   result: CombatResult | null;
   /** `combatStart` already emitted. */
   started: boolean;
+  // --- sim-combat addition (additive) ---
+  /** Bookkeeping of the running fight, written only by sim/combat. Absent in states made by hand. */
+  tally?: CombatTally;
+}
+
+/** sim-combat addition: what the engine has to remember between `next()` calls to fill `CombatResult`. */
+export interface CombatTally {
+  /** Hero stress when the fight started (`CombatResult.stressGained`). */
+  stressAtStart: number;
+  /** Ids of the wounds the hero already had (`CombatResult.woundsTaken` = the rest). */
+  woundIdsAtStart: InstanceId[];
+  /** Hero turns since the torch last lost a point of light. */
+  lightClock: number;
+  /** Flee attempts so far (each failure makes the next one easier). */
+  fleeAttempts: number;
+  /**
+   * The hero's UNCONDITIONAL stat layers `[Σflat (base and attributes included), Σincreased, Πmore]` per stat, from
+   * `ComputedStats.breakdown` at the last recompute. In-fight modifiers (statuses, buffs, conditionals) are folded
+   * into these layers, so `more` multipliers stay separate exactly as in `contextualStat` (sim/stats) — and a
+   * fight resumed from a save computes the same numbers. Stats without an entry use `Combatant.stats`.
+   */
+  heroLayers?: Partial<Record<StatKey, [flat: number, increased: number, more: number]>>;
+  /**
+   * The part of `heroLayers` that is the permanent Blind penalty (both eyes lost), kept apart so that a
+   * temporary `eldritch_sight` (the Sight Beyond buff) can lift exactly it for as long as it lasts.
+   */
+  heroBlind?: Modifier[];
 }
 
 export interface CombatResult {
@@ -1925,6 +1952,9 @@ export interface RoomState {
   loot: Grid | null;
   /** Narrative lines so far (event outcomes, check results), oldest first. */
   log: { text: string; tone: LogTone }[];
+  // --- sim-world addition (Phase 2) ---
+  /** Choice ids already taken in this room (a chest inspected once, a tried choice greyed out). */
+  used?: string[];
 }
 
 export interface HungerState {
@@ -1990,6 +2020,9 @@ export interface RunState {
   seenEvents: EventId[];
   /** How the run ended, once it has. */
   ended?: { outcome: 'extracted'; method: ExtractionMethod } | { outcome: 'dead'; cause: DeathCause; killer?: CreatureId };
+  // --- sim-world addition (Phase 2) ---
+  /** The hero when the expedition started, for the summary (levels gained, traumas gained). */
+  start?: { level: number; traumas: TraumaId[] };
 }
 
 /**
@@ -2020,7 +2053,21 @@ export type RunEvent =
   | { type: 'loot'; items: InstanceId[] }
   | { type: 'itemGained'; itemId: InstanceId; baseId: ItemBaseId; count: number }
   | { type: 'itemLost'; baseId: ItemBaseId; count: number; reason: 'used' | 'cost' | 'stolen' | 'noSpace' | 'death' }
-  | { type: 'gold'; delta: number; reason: 'found' | 'spent' | 'deposited' | 'lost' }
+  /**
+   * `delta` is the change of the purse the reason names: carried coins for found / spent / lost, banked gold for
+   * deposited. contract-4: `deathFee` = banked gold taken by the Gravedigger (negative), `debtAdded` = debt
+   * incurred (positive, no gold moved), `debtRepaid` = coins that went to the debt instead of the bank
+   * (positive = debt reduced by that much). The debt reasons carry the resulting `debt`. (A separate `debt`
+   * event type was asked for in #379; it is folded into `gold` so the exhaustive RunEvent switches of audio and
+   * fx keep compiling: a death emits `deathFee` and, if the bank was short, `debtAdded`.)
+   */
+  | {
+      type: 'gold';
+      delta: number;
+      reason: 'found' | 'spent' | 'deposited' | 'lost' | 'deathFee' | 'debtAdded' | 'debtRepaid';
+      /** contract-4b: `VillageState.debt` after this event; set on the three debt reasons. */
+      debt?: number;
+    }
   | { type: 'xp'; amount: number }
   | { type: 'levelUp'; level: number; skillPoints: number }
   | { type: 'trauma'; trauma: TraumaId; gained: boolean }
@@ -2055,6 +2102,17 @@ export interface RunSummary {
   traumasGained: TraumaId[];
   /** Persistent wounds the hero came back with. */
   wounds: WoundId[];
+  // --- contract-4, death debt (see `VillageState.debt`); all optional, missing = 0 ---
+  /** Death: the Gravedigger's fee for the patch-up. `deathFee = feePaid + debtAdded`. */
+  deathFee?: number;
+  /** Death: the part of the fee taken from banked gold at once. */
+  feePaid?: number;
+  /** Death: the part that could not be paid and became debt. */
+  debtAdded?: number;
+  /** Extraction: carried coins that went to the debt instead of the bank (`gold` is what was actually banked). */
+  debtRepaid?: number;
+  /** The debt after this run was settled. */
+  debt?: number;
 }
 
 // ===============================================================================================================
@@ -2133,6 +2191,17 @@ export interface VillageState {
   unlockedDungeons: DungeonId[];
   /** Deepest level whose boss was killed, per dungeon. */
   progress: Partial<Record<DungeonId, number>>;
+  /**
+   * contract-4, DEATH DEBT (coordinator ruling #376, addendum to ADR 0007). Gold owed to the Gravedigger;
+   * missing = 0, never negative. On death he mends the hero as before and bills a fee = DEATH_FEE_PCT % of what
+   * the Surgeon and the Chapel would have charged for exactly those treatments (at least DEATH_FEE_MIN). The
+   * fee is taken from banked `gold` at once; what cannot be paid is added here. While `debt > 0`:
+   *  - every gain of banked gold pays the debt FIRST (coins deposited on extraction / return / at the Vault,
+   *    proceeds of sales in village shops); only the rest reaches `gold`;
+   *  - village shop buy prices are DEBT_PRICE_PCT % higher (`buyPrice`; the peddler is not affected).
+   * Only sim/run (`die`) raises it and only sim/village lowers it.
+   */
+  debt?: number;
 }
 
 // ===============================================================================================================

@@ -15,7 +15,7 @@ spectrograms). Rationale and design: `docs/adr/0010-verification-tooling.md`. Ev
 | `pnpm audio:check [id…]` | every track/SFX renders, is audible, not clipping, loops cleanly | `build` |
 | `pnpm sim:fuzz [--seeds N] [--seed S]` | a bot plays whole expeditions through `src/sim/run`; every call is checked against the sim invariants; seeded and deterministic | – |
 | `pnpm sim:balance [--fights N]` | hero archetypes × encounters through `simulateFight`: win rate, fight length, damage, deaths by cause vs target bands | – |
-| `pnpm verify` | **the merge gate**: typecheck + test + boundaries + build + smoke ×3 + e2e boot + shell-walk | – |
+| `pnpm verify` | **the merge gate**: typecheck + test + boundaries + build + smoke ×3 + **every** e2e scenario in `scripts/scenarios/` | – |
 | `pnpm tools:selftest` | the tools themselves still pass good input and catch bad input | – |
 
 `build` first, always: the browser tools serve `dist/` with `vite preview`. To test a running dev server instead, pass
@@ -80,7 +80,7 @@ moment of failure — grep it for the `data-testid` you expected). Flags: `--url
 
 Rule for UI workers: **ship one scenario per feature** with your feature, add `data-testid` to every interactive
 element, keep scenarios seeded (`?seed=N`, `t.newGame({seed})`, `t.loadState(state)` to jump into a situation).
-`pnpm verify` runs `boot` and `shell-walk` (new game → village → settings → gate → dungeon, the placeholder flow while the sim is stubbed, save + reload + Continue); run your own scenarios by name. Driver helpers for the shell: `t.phase()`, `t.waitForPhase(name)`, `t.reload()`.
+`pnpm verify` runs **all** scenarios in `scripts/scenarios/` (so a merge cannot hide a broken feature flow; keep each scenario fast and deterministic): `boot`, `shell-walk` (new game → village → settings → gate → dungeon, the placeholder flow while the sim is stubbed, save + reload + Continue) and every feature scenario; run one by name with `pnpm e2e <name>`. Driver helpers for the shell: `t.phase()`, `t.waitForPhase(name)`, `t.reload()`.
 
 ## `pnpm art:check [group…]`
 
@@ -177,14 +177,14 @@ yet (the contract stubs throw): it prints `area not implemented: sim/<area>.<fn>
 
 ## `pnpm sim:balance [--fights N]`
 
-Matrix of hero **archetypes** (`scripts/lib/sim-archetypes.mjs`: 4 origins × tiers `starter` (origin kit, L1), `l4`, `l8`,
-`l12` — level via `stats.grantXp`, points spent on seeded random allocatable tree nodes, gear = the kit's base ids
-regenerated with `items.generateItem` at the tier's ilvl/rarity) × **encounters** (`dungeon.rollEncounter` sampled per
-dungeon × depth × kind) run through `combat.simulateFight(hero, encounter, seed, {keepEvents: true})`.
-Flags: `--fights N` per cell (default 100), `--encounters M` (12), `--depths 1,2,3`, `--tiers`, `--origins`, `--kinds
+Matrix of hero **archetypes** (`scripts/lib/sim-archetypes.mjs`: 4 origins × tiers `starter` (origin kit, L1), `l4` (level 4 + shop
+supplies = sim-combat's `challenger`), `l8`, `l12` (the challenger levelled with `stats.grantXp`, points spent on seeded random
+allocatable tree nodes, gear = the kit's base ids regenerated with `items.generateItem` at the tier's ilvl/rarity); `starter`/
+`challenger` come from `src/sim/combat/balance.ts` — the builders the bands are written for — with a generic fallback) × **encounters** (every fight index rolls its own encounter — `dungeon.rollEncounter`, so the table weights hold — and all archetypes face the same rolls; until sim-world's lands, the weighted `data/enemies` tables instantiated at the depth) run through `combat.simulateFight(hero, encounter, seed, {keepEvents: true})`.
+Flags: `--fights N` per cell (default 100), `--depths 1,2,3`, `--tiers`, `--origins`, `--kinds
 combat,elite,boss`, `--dungeons`, `--light` (80), `--max-turns` (500), `--detail` (every cell), `--strict`, `--seed`.
 
-The table aggregates over origins and dungeons: **win** (and the min–max range across origins), mean/p90 **turns**
+The table aggregates over the 4 origins (one row per tier × dungeon × depth × kind): **win** (and the min–max range across origins), mean/p90 **turns**
 (= actions), **HP lost** (% of max), **stress** gained, **wounds**, **severed** limbs, consumables used and **deaths by
 cause** (share of lost fights, from the hero's `death` event). `artifacts/sim/balance.json` has every cell.
 
@@ -193,7 +193,7 @@ cause** (share of lost fights, from the hero's `death` event). `artifacts/sim/ba
 
 ````
 ```balance-targets
-[{"tier": "starter", "depth": 1, "kind": "combat", "win": [0.85, 0.95], "turns": [8, 20], "note": "…"}]
+[{"tier": "starter", "dungeon": "ossuary", "depth": 1, "kind": "combat", "win": [0.85, 0.95], "turns": [8, 20], "note": "…"}]
 ```
 ````
 
@@ -205,8 +205,8 @@ them): balance is a judgement, not a gate. Exit 3 = area not implemented, as for
 
 ## `pnpm verify`
 
-Runs typecheck, test, boundaries, build, smoke (`/`, `/gallery.html`, `/jukebox.html`) and `e2e boot shell-walk`; prints one line
-per step and a final table; failing steps show their last 25 log lines. `--full` adds `art:check`, `audio:check` and a short `sim:fuzz` (a step that exits 3 = "not implemented yet": sim stubs throw, or `/gallery.html` still has no `window.__gallery`, is *skipped*; `--require-all` turns the skip into a failure — use it once everything has landed);
+Runs typecheck, test, boundaries, build, smoke (`/`, `/gallery.html`, `/jukebox.html`) and `pnpm e2e` (all scenarios); prints one line
+per step and a final table; failing steps show the first failure (25 lines of context). `--full` adds `art:check`, `audio:check` and a short `sim:fuzz` (a step that exits 3 = "not implemented yet": sim stubs throw, or `/gallery.html` still has no `window.__gallery`, is *skipped*; `--require-all` turns the skip into a failure — use it once everything has landed);
 `--only a,b`, `--skip a,b`, `--bail` are available. smoke/e2e/art/audio are skipped when the build failed. This is the
 gate before every merge.
 

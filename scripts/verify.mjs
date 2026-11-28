@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The merge gate: typecheck + test + check:boundaries + build + smoke (3 pages) + e2e boot, with a compact summary.
+// The merge gate: typecheck + test + check:boundaries + build + smoke (3 pages) + all e2e scenarios, with a compact summary.
 // Each step's full output goes to artifacts/verify/<step>.log; a failing step prints its last lines.
 //
 // Usage: pnpm verify [--full] [--only a,b] [--skip a,b] [--bail]
@@ -27,7 +27,7 @@ const STEPS = [
   { name: 'boundaries', cmd: ['pnpm', 'check:boundaries'] },
   { name: 'build', cmd: ['pnpm', 'build'] },
   { name: 'smoke', cmd: ['pnpm', 'smoke', '/', '/gallery.html', '/jukebox.html'], needs: 'build' },
-  { name: 'e2e', cmd: ['pnpm', 'e2e', 'boot', 'shell-walk'], needs: 'build' },
+  { name: 'e2e', cmd: ['pnpm', 'e2e'], needs: 'build' }, // ALL scenarios in scripts/scenarios: a merge cannot hide a broken feature flow
   { name: 'art', cmd: ['pnpm', 'art:check'], needs: 'build', full: true, skipCode: 3 },
   { name: 'audio', cmd: ['pnpm', 'audio:check'], needs: 'build', full: true },
   { name: 'fuzz', cmd: ['pnpm', 'sim:fuzz', '--seeds', '5'], full: true, skipCode: 3 },
@@ -65,7 +65,10 @@ for (const step of steps) {
   console.log(`${ok ? c.green('ok') : c.red('FAIL')} (${(r.ms / 1000).toFixed(1)} s)`);
   results.push({ name: step.name, ok, ms: r.ms, tail: r.tail, cmd: step.cmd.join(' ') });
   if (!ok) {
-    console.log(c.dim(r.tail.slice(-25).map((l) => '    | ' + l).join('\n')));
+    // show the first failure (e.g. a failing e2e scenario among many passing ones), not just the last lines of the log
+    const first = r.tail.findIndex((l) => /^\s*(FAIL|ERROR|FAILED)\b|\berror TS\d+|AssertionError|✗|× /.test(l));
+    const shown = first >= 0 ? r.tail.slice(first, first + 25) : r.tail.slice(-25);
+    console.log(c.dim(shown.map((l) => '    | ' + l).join('\n')));
     console.log(c.dim(`    full log: artifacts/verify/${step.name}.log`));
     if (values.bail) break;
   }

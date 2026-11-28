@@ -6,60 +6,67 @@
  * rounded corners, no sub-pixel borders, hard-edged shadows. Fonts are pixel fonts: use the size variables
  * (whole multiples of each face's design size) or they smear.
  *
- * Colours are CSS variables. They are placeholders in the spirit of the art direction; when art-kit publishes
- * the master palette (src/render/pixel/palette.ts) the values here are aligned to it — keep using the variables.
+ * Colours are CSS variables and every one of them is a colour of the master palette
+ * (src/render/pixel/palette.ts): always use the variables, never a literal colour.
  */
 
 :root {
-  /* --- surfaces --- */
-  --ds-void: #050408;
-  --ds-ink: #0b0a0f;
-  --ds-coal: #131118;
-  --ds-stone-900: #1a1721;
-  --ds-stone-800: #221e2a;
-  --ds-stone-700: #2d2836;
-  --ds-stone-600: #3b3546;
-  --ds-stone-500: #4d4659;
-  --ds-stone-400: #686074;
-  --ds-stone-300: #8a8294;
-  /* --- text --- */
-  --ds-bone: #d9ceb5;
-  --ds-bone-bright: #f1e9d2;
-  --ds-bone-dim: #9b917f;
-  --ds-bone-dark: #6a6256;
-  --ds-parchment: #b8a67d;
+  /*
+   * Colours are the master palette (src/render/pixel/palette.ts, roles in docs/ART_DIRECTION.md §3); the ramp
+   * and index of each is noted. A test (theme.test.ts) fails when a colour in this file is off-palette.
+   */
+  /* --- surfaces: the `stone` ramp --- */
+  --ds-void: #050408; /* stone[0] ink, outlines, hard shadows */
+  --ds-ink: #0b0a10; /* stone[1] */
+  --ds-coal: #13111a; /* stone[2] */
+  --ds-stone-900: #1c1a25; /* stone[3] panel body */
+  --ds-stone-800: #272432; /* stone[4] */
+  --ds-stone-700: #353141; /* stone[5] button face */
+  --ds-stone-600: #46414f; /* stone[6] */
+  --ds-stone-500: #5a5462; /* stone[7] rims, disabled text */
+  --ds-stone-400: #736c78; /* stone[8] */
+  --ds-stone-300: #8f8892; /* stone[9] */
+  /* --- text: the `bone` ramp (primary bone[6], secondary bone[4]) --- */
+  --ds-bone: #e4d9b8; /* bone[6] */
+  --ds-bone-bright: #f5efda; /* bone[7] */
+  --ds-bone-dim: #ae9e7c; /* bone[4] */
+  --ds-bone-dark: #6b5c47; /* bone[2] */
+  --ds-parchment: #cbbd98; /* bone[5] headings */
   /* --- accents --- */
-  --ds-blood-900: #2c070b;
-  --ds-blood-800: #4a0c12;
-  --ds-blood-700: #6f1219;
-  --ds-blood: #9f1b22;
-  --ds-blood-bright: #d2332f;
-  --ds-ember: #e17a2d;
-  --ds-gold: #c8a149;
-  --ds-gold-dim: #86692d;
-  --ds-essence: #4b8db1;
-  --ds-essence-dim: #25485e;
-  --ds-stress: #c9c3d8;
-  --ds-stress-dim: #7a5fa8;
-  --ds-holy: #ecdf9c;
-  --ds-blight: #77913b;
-  --ds-frost: #8ec6d7;
-  --ds-shock: #e6d75a;
-  --ds-void-magic: #7a4fb0;
-  --ds-ok: #6f9a52;
-  --ds-bad: #c2362f;
-  /* --- rarities (GDD §7.3) --- */
-  --ds-rarity-common: #c9bfa8;
-  --ds-rarity-magic: #5f8fd6;
-  --ds-rarity-rare: #e0bb4c;
-  --ds-rarity-cursed: #9a58c4;
-  --ds-rarity-relic: #e0703a;
+  --ds-blood-900: #260509; /* blood[1] */
+  --ds-blood-800: #3e080f; /* blood[2] */
+  --ds-blood-700: #5c0c14; /* blood[3] */
+  --ds-blood: #a11b1f; /* blood[5] */
+  --ds-blood-bright: #c42f27; /* blood[6] danger text */
+  --ds-ember: #cf7a1c; /* gold[4] */
+  --ds-gold: #f8cf58; /* gold[6] gold text, focus rims */
+  --ds-gold-dim: #875531; /* rust[5] tarnished brass: studs, quiet rims */
+  --ds-essence: #4e967f; /* teal[5] */
+  --ds-essence-dim: #17373a; /* teal[2] */
+  --ds-stress: #ab72b4; /* violet[6] */
+  --ds-stress-dim: #874f96; /* violet[5] */
+  --ds-holy: #fff0a8; /* gold[7] */
+  --ds-blight: #9da347; /* sick[6] */
+  --ds-fire: #eba52e; /* gold[5] */
+  --ds-frost: #b8e6cc; /* teal[7] */
+  --ds-shock: #eef0f0; /* steel[8] */
+  --ds-void-magic: #ab72b4; /* violet[6] occult */
+  --ds-steel: #9aa0a9; /* steel[6] guard, riposte */
+  --ds-ok: #748235; /* sick[5] heal, valid */
+  --ds-bad: #c42f27; /* blood[6] */
+  /* --- rarities (GDD §7.3; ART_DIRECTION §3) --- */
+  --ds-rarity-common: #cbbd98; /* bone[5] */
+  --ds-rarity-magic: #7cbfa0; /* teal[6] */
+  --ds-rarity-rare: #f8cf58; /* gold[6] */
+  --ds-rarity-cursed: #ab72b4; /* violet[6] */
+  --ds-rarity-relic: #c38a52; /* rust[7] copper */
   /* --- body part states (body diagram) --- */
-  --ds-part-healthy: #6f9a52;
-  --ds-part-hurt: #c8a149;
-  --ds-part-critical: #c2562f;
-  --ds-part-mangled: #7a1218;
-  --ds-part-severed: #2a2530;
+  --ds-part-healthy: #748235; /* sick[5] */
+  --ds-part-hurt: #eba52e; /* gold[5] */
+  --ds-part-critical: #c42f27; /* blood[6] */
+  --ds-part-mangled: #5c0c14; /* blood[3] */
+  --ds-part-severed: #272432; /* stone[4] */
+  --ds-part-prosthetic: #727985; /* steel[5] */
 
   /*
    * --- fonts: each face is crisp only at whole multiples of its design size (checked in a specimen) ---
@@ -157,7 +164,7 @@ body {
   color: var(--ds-bone-bright);
   text-shadow:
     2px 2px 0 var(--ds-blood-800),
-    0 4px 0 #000;
+    0 4px 0 var(--ds-void);
   margin: 0;
 }
 .ds-title {
@@ -166,7 +173,7 @@ body {
   line-height: 24px;
   font-weight: 400;
   color: var(--ds-bone-bright);
-  text-shadow: 1px 1px 0 #000;
+  text-shadow: 1px 1px 0 var(--ds-void);
   margin: 0;
 }
 .ds-heading {
@@ -175,7 +182,7 @@ body {
   line-height: 12px;
   font-weight: 400;
   color: var(--ds-parchment);
-  text-shadow: 1px 1px 0 #000;
+  text-shadow: 1px 1px 0 var(--ds-void);
   margin: 0;
 }
 .ds-script {
@@ -221,7 +228,7 @@ body {
 .ds-panel {
   position: relative;
   background: var(--ds-stone-900);
-  border: 1px solid #000;
+  border: 1px solid var(--ds-void);
   box-shadow:
     inset 0 0 0 1px var(--ds-stone-500),
     inset 0 0 0 2px var(--ds-ink),
@@ -241,7 +248,7 @@ body {
   width: 3px;
   height: 3px;
   background: var(--ds-gold-dim);
-  box-shadow: 0 0 0 1px #000;
+  box-shadow: 0 0 0 1px var(--ds-void);
   pointer-events: none;
 }
 .ds-panel::before {
@@ -257,7 +264,7 @@ body {
   background: var(--ds-blood-900);
   box-shadow:
     inset 0 0 0 1px var(--ds-blood-700),
-    inset 0 0 0 2px #000,
+    inset 0 0 0 2px var(--ds-void),
     2px 2px 0 rgb(0 0 0 / 60%);
 }
 .ds-panel--plain {
@@ -272,11 +279,11 @@ body {
   font-size: var(--ds-text-heading);
   line-height: 12px;
   color: var(--ds-parchment);
-  text-shadow: 1px 1px 0 #000;
+  text-shadow: 1px 1px 0 var(--ds-void);
   padding: 1px 4px 3px;
   margin: 0 0 3px;
   border-bottom: 1px solid var(--ds-stone-600);
-  box-shadow: 0 1px 0 #000;
+  box-shadow: 0 1px 0 var(--ds-void);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -299,7 +306,7 @@ body {
   line-height: 12px;
   color: var(--ds-bone);
   background: var(--ds-stone-700);
-  border: 1px solid #000;
+  border: 1px solid var(--ds-void);
   box-shadow:
     inset 0 0 0 1px var(--ds-stone-500),
     inset 0 -2px 0 0 var(--ds-stone-800);
@@ -307,7 +314,7 @@ body {
   min-height: 18px;
   margin: 0;
   cursor: pointer;
-  text-shadow: 1px 1px 0 #000;
+  text-shadow: 1px 1px 0 var(--ds-void);
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -396,8 +403,8 @@ body {
   position: relative;
   height: 7px;
   min-width: 24px;
-  background: #000;
-  border: 1px solid #000;
+  background: var(--ds-void);
+  border: 1px solid var(--ds-void);
   box-shadow: 0 0 0 1px var(--ds-stone-600);
   margin: 1px;
   overflow: hidden;
@@ -433,7 +440,7 @@ body {
   top: 0;
   bottom: 0;
   width: 1px;
-  background: #000;
+  background: var(--ds-void);
   box-shadow: 1px 0 0 var(--ds-bone-bright);
 }
 .ds-bar__label {
@@ -447,10 +454,10 @@ body {
   line-height: 5px;
   color: var(--ds-bone-bright);
   text-shadow:
-    1px 0 0 #000,
-    -1px 0 0 #000,
-    0 1px 0 #000,
-    0 -1px 0 #000;
+    1px 0 0 var(--ds-void),
+    -1px 0 0 var(--ds-void),
+    0 1px 0 var(--ds-void),
+    0 -1px 0 var(--ds-void);
   white-space: nowrap;
 }
 .ds-bar--tall {
@@ -469,15 +476,15 @@ body {
 }
 .ds-bar--stress {
   --bar-fill: var(--ds-stress-dim);
-  --bar-back: #17121f;
+  --bar-back: #120a1a;
 }
 .ds-bar--xp {
   --bar-fill: var(--ds-gold);
-  --bar-back: #2a2110;
+  --bar-back: #2a1406;
 }
 .ds-bar--light {
   --bar-fill: var(--ds-ember);
-  --bar-back: #21130a;
+  --bar-back: #150d0a;
 }
 .ds-bar--atb {
   --bar-fill: var(--ds-bone-dim);
@@ -490,7 +497,7 @@ body {
   display: flex;
   gap: 1px;
   border-bottom: 1px solid var(--ds-stone-500);
-  box-shadow: 0 1px 0 #000;
+  box-shadow: 0 1px 0 var(--ds-void);
   margin-bottom: 3px;
 }
 .ds-tab {
@@ -501,7 +508,7 @@ body {
   text-transform: uppercase;
   color: var(--ds-bone-dim);
   background: var(--ds-stone-800);
-  border: 1px solid #000;
+  border: 1px solid var(--ds-void);
   border-bottom: 0;
   box-shadow: inset 0 0 0 1px var(--ds-stone-700);
   padding: 3px 6px 3px;
@@ -533,7 +540,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(3 2 5 / 78%);
+  background: rgb(5 4 8 / 78%);
   pointer-events: auto;
 }
 .ds-modal__window {
@@ -564,7 +571,7 @@ body {
   position: absolute;
   max-width: 180px;
   background: var(--ds-ink);
-  border: 1px solid #000;
+  border: 1px solid var(--ds-void);
   box-shadow:
     inset 0 0 0 1px var(--ds-gold-dim),
     2px 2px 0 rgb(0 0 0 / 70%);
@@ -591,8 +598,8 @@ body {
   font-size: var(--ds-text-body);
   line-height: 9px;
   color: var(--ds-bone-bright);
-  background: #000;
-  border: 1px solid #000;
+  background: var(--ds-void);
+  border: 1px solid var(--ds-void);
   box-shadow: inset 0 0 0 1px var(--ds-stone-500);
   padding: 3px 4px;
   height: 16px;
@@ -610,8 +617,8 @@ body {
   -webkit-appearance: none;
   height: 8px;
   width: 96px;
-  background: #000;
-  border: 1px solid #000;
+  background: var(--ds-void);
+  border: 1px solid var(--ds-void);
   box-shadow: 0 0 0 1px var(--ds-stone-600);
   margin: 1px;
   border-radius: 0;
@@ -623,14 +630,14 @@ body {
   width: 5px;
   height: 10px;
   background: var(--ds-bone);
-  border: 1px solid #000;
+  border: 1px solid var(--ds-void);
   border-radius: 0;
 }
 .ds-range::-moz-range-thumb {
   width: 3px;
   height: 8px;
   background: var(--ds-bone);
-  border: 1px solid #000;
+  border: 1px solid var(--ds-void);
   border-radius: 0;
 }
 .ds-range:focus-visible {
@@ -668,14 +675,14 @@ body {
 .ds-scroll {
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--ds-stone-500) #000;
+  scrollbar-color: var(--ds-stone-500) var(--ds-void);
 }
 .ds-scroll::-webkit-scrollbar {
   width: 4px;
   height: 4px;
 }
 .ds-scroll::-webkit-scrollbar-track {
-  background: #000;
+  background: var(--ds-void);
 }
 .ds-scroll::-webkit-scrollbar-thumb {
   background: var(--ds-stone-500);
@@ -683,7 +690,7 @@ body {
 .ds-divider {
   height: 1px;
   background: var(--ds-stone-600);
-  box-shadow: 0 1px 0 #000;
+  box-shadow: 0 1px 0 var(--ds-void);
   margin: 2px 0;
   flex: none;
 }
@@ -719,7 +726,7 @@ body {
   font-size: var(--ds-text-heading);
   line-height: 12px;
   color: var(--ds-bone-dim);
-  text-shadow: 1px 1px 0 #000;
+  text-shadow: 1px 1px 0 var(--ds-void);
   margin: 6px 0 20px;
 }
 .ds-title-screen__menu {

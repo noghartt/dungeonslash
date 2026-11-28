@@ -1,0 +1,1143 @@
+/*
+ * Inventory UI (ui-inventory): grids, paper doll, tooltips, stash and shop screens.
+ * 640×360 virtual pixels; integer sizes, hard edges, theme variables only (src/ui/theme.css).
+ */
+
+/* ============================================================== layer */
+
+.inv-layer-host {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+.inv-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.inv-layer .inv-window,
+.inv-layer .inv-menu-veil,
+.inv-layer .ds-modal {
+  pointer-events: auto;
+}
+
+.inv-art {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  pointer-events: none;
+  flex: none;
+}
+
+/* ============================================================== grids */
+
+.inv-grid {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  background: var(--ds-void);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-stone-600),
+    inset 0 0 0 2px var(--ds-void),
+    1px 1px 0 var(--ds-stone-800);
+}
+.inv-grid__scroll--y {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ds-stone-500) var(--ds-void);
+}
+.inv-grid__scroll--y::-webkit-scrollbar {
+  width: 4px;
+}
+.inv-grid__scroll--y::-webkit-scrollbar-track {
+  background: var(--ds-void);
+}
+.inv-grid__scroll--y::-webkit-scrollbar-thumb {
+  background: var(--ds-stone-500);
+}
+.inv-grid__body {
+  position: relative;
+  background: var(--ds-ink);
+}
+.inv-cell {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  background: var(--ds-coal);
+  box-shadow:
+    inset 1px 1px 0 var(--ds-void),
+    inset -1px -1px 0 var(--ds-stone-800),
+    inset 2px 2px 0 var(--ds-void);
+}
+.inv-cell--slot {
+  background: var(--ds-stone-900);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-void),
+    inset 0 0 0 2px var(--ds-stone-700),
+    inset 0 0 0 3px var(--ds-void);
+}
+
+/* ============================================================== items */
+
+.inv-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: grab;
+  background-color: color-mix(in srgb, var(--ds-bone) 4%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ds-void) 70%, transparent);
+  touch-action: none;
+}
+.inv-item--magic {
+  background-color: color-mix(in srgb, var(--ds-rarity-magic) 10%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ds-rarity-magic) 75%, transparent),
+    inset 0 0 0 2px color-mix(in srgb, var(--ds-rarity-magic) 18%, transparent);
+}
+.inv-item--rare {
+  background-color: color-mix(in srgb, var(--ds-rarity-rare) 10%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ds-rarity-rare) 80%, transparent),
+    inset 0 0 0 2px color-mix(in srgb, var(--ds-rarity-rare) 20%, transparent);
+}
+.inv-item--cursed {
+  background-color: color-mix(in srgb, var(--ds-rarity-cursed) 12%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ds-rarity-cursed) 85%, transparent),
+    inset 0 0 0 2px color-mix(in srgb, var(--ds-blood-700) 45%, transparent);
+}
+.inv-item--relic {
+  background-color: color-mix(in srgb, var(--ds-rarity-relic) 14%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ds-rarity-relic) 90%, transparent),
+    inset 0 0 0 2px color-mix(in srgb, var(--ds-rarity-relic) 30%, transparent),
+    inset 0 0 0 3px color-mix(in srgb, var(--ds-rarity-relic) 10%, transparent);
+}
+.inv-item:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--ds-bone-bright),
+    inset 0 0 0 2px color-mix(in srgb, var(--ds-void) 60%, transparent);
+}
+.inv-item--dim {
+  opacity: 0.28;
+}
+.inv-item--mark {
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold),
+    inset 0 0 0 2px var(--ds-gold-dim);
+  z-index: 1;
+}
+.inv-item--lifted {
+  opacity: 0.3;
+}
+.inv-item--found::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 2px;
+  height: 2px;
+  background: var(--ds-ember);
+  box-shadow: 0 0 0 1px var(--ds-void);
+}
+.inv-item__stack,
+.inv-item__charges {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 6px;
+  color: var(--ds-bone-bright);
+  text-shadow:
+    1px 0 0 var(--ds-void),
+    -1px 0 0 var(--ds-void),
+    0 1px 0 var(--ds-void),
+    0 -1px 0 var(--ds-void);
+  pointer-events: none;
+}
+.inv-item__charges {
+  bottom: auto;
+  top: 2px;
+  color: var(--ds-essence);
+}
+
+.inv-hint {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+  z-index: 2;
+}
+.inv-hint--ok {
+  background: color-mix(in srgb, var(--ds-ok) 55%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ds-ok) 80%, transparent);
+}
+.inv-hint--merge {
+  background: color-mix(in srgb, var(--ds-gold) 45%, transparent);
+  box-shadow: inset 0 0 0 1px var(--ds-gold);
+}
+.inv-hint--bad {
+  background: color-mix(in srgb, var(--ds-bad) 55%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ds-bad) 80%, transparent);
+}
+.inv-foot {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+  outline: 1px solid var(--ds-ok);
+  box-shadow:
+    0 0 0 2px var(--ds-void),
+    inset 0 0 0 1px var(--ds-void);
+}
+.inv-foot--bad {
+  outline-color: var(--ds-bad);
+}
+.inv-foot--merge {
+  outline-color: var(--ds-gold);
+}
+
+/* ============================================================== ghost, notes */
+
+.inv-ghost {
+  position: absolute;
+  pointer-events: none;
+  z-index: 5;
+  filter: drop-shadow(2px 2px 0 color-mix(in srgb, var(--ds-void) 70%, transparent));
+}
+.inv-ghost__art {
+  opacity: 0.6;
+}
+.inv-ghost__split {
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  color: var(--ds-gold);
+  text-shadow: 1px 1px 0 var(--ds-void);
+}
+.inv-ghost__note {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  margin-top: 2px;
+  white-space: nowrap;
+  background: var(--ds-ink);
+  box-shadow: inset 0 0 0 1px var(--ds-ok);
+  border: 1px solid var(--ds-void);
+  color: var(--ds-bone-bright);
+  padding: 1px 3px 2px;
+}
+.inv-ghost__note--bad {
+  box-shadow: inset 0 0 0 1px var(--ds-bad);
+  color: var(--ds-bone-bright);
+}
+.inv-note {
+  position: absolute;
+  max-width: 150px;
+  padding: 2px 4px 3px;
+  border: 1px solid var(--ds-void);
+  background: var(--ds-blood-900);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-blood),
+    2px 2px 0 color-mix(in srgb, var(--ds-void) 60%, transparent);
+  color: var(--ds-bone-bright);
+  pointer-events: none;
+  z-index: 6;
+}
+.inv-note--ok {
+  background: var(--ds-ink);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-ok),
+    2px 2px 0 color-mix(in srgb, var(--ds-void) 60%, transparent);
+}
+
+/* ============================================================== paper doll */
+
+.inv-doll {
+  position: relative;
+  flex: none;
+}
+.inv-doll__figure {
+  position: absolute;
+  left: 50px;
+  top: 4px;
+  width: 36px;
+  height: 218px;
+  background:
+    linear-gradient(90deg, transparent 0 15px, var(--ds-stone-900) 15px 21px, transparent 21px) 0 0 / 36px 218px no-repeat,
+    transparent;
+  pointer-events: none;
+}
+.inv-slot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ds-ink);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-void),
+    inset 0 0 0 2px var(--ds-stone-600),
+    inset 0 0 0 3px var(--ds-void),
+    1px 1px 0 var(--ds-void);
+}
+.inv-slot::before,
+.inv-slot::after {
+  content: '';
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: var(--ds-gold-dim);
+  pointer-events: none;
+}
+.inv-slot::before {
+  left: 0;
+  top: 0;
+}
+.inv-slot::after {
+  right: 0;
+  bottom: 0;
+}
+.inv-slot--full {
+  background: var(--ds-stone-900);
+}
+.inv-slot--can {
+  box-shadow:
+    inset 0 0 0 1px var(--ds-void),
+    inset 0 0 0 2px var(--ds-ok),
+    inset 0 0 0 3px color-mix(in srgb, var(--ds-ok) 30%, transparent),
+    1px 1px 0 var(--ds-void);
+}
+.inv-slot--cannot {
+  box-shadow:
+    inset 0 0 0 1px var(--ds-void),
+    inset 0 0 0 2px var(--ds-blood-700),
+    inset 0 0 0 3px var(--ds-void),
+    1px 1px 0 var(--ds-void);
+}
+.inv-slot--over-ok {
+  background: color-mix(in srgb, var(--ds-ok) 22%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-ok),
+    inset 0 0 0 2px var(--ds-void),
+    0 0 0 1px var(--ds-ok);
+}
+.inv-slot--over-bad {
+  background: color-mix(in srgb, var(--ds-bad) 22%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-bad),
+    inset 0 0 0 2px var(--ds-void),
+    0 0 0 1px var(--ds-bad);
+}
+.inv-slot--blocked {
+  background: repeating-linear-gradient(135deg, var(--ds-blood-900) 0 2px, var(--ds-ink) 2px 4px);
+}
+.inv-slot__ghost {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.45;
+}
+.inv-slot__lock {
+  position: absolute;
+}
+.inv-slot__sil {
+  opacity: 0.85;
+}
+.inv-slot__label {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 6px;
+  color: var(--ds-bone-dark);
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.inv-slot--neck .inv-slot__label,
+.inv-slot--medallion .inv-slot__label,
+.inv-slot--ring1 .inv-slot__label,
+.inv-slot--ring2 .inv-slot__label,
+.inv-slot--belt .inv-slot__label {
+  display: none;
+}
+.inv-slot--unusable {
+  background: var(--ds-blood-900);
+}
+.inv-slot__cross {
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  background:
+    linear-gradient(45deg, transparent calc(50% - 1px), color-mix(in srgb, var(--ds-bad) 80%, transparent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(-45deg, transparent calc(50% - 1px), color-mix(in srgb, var(--ds-bad) 80%, transparent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
+}
+.inv-slot .inv-item {
+  background-color: transparent;
+}
+
+.inv-sockets {
+  position: absolute;
+  left: 0;
+  top: 226px;
+  display: flex;
+  gap: 2px;
+}
+.inv-socket {
+  width: 21px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ds-ink);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-void),
+    inset 0 0 0 2px var(--ds-stone-700);
+}
+.inv-socket--hurt {
+  box-shadow:
+    inset 0 0 0 1px var(--ds-void),
+    inset 0 0 0 2px var(--ds-gold-dim);
+}
+.inv-socket--lost {
+  background: var(--ds-blood-900);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-void),
+    inset 0 0 0 2px var(--ds-blood);
+}
+.inv-socket--fitted {
+  box-shadow:
+    inset 0 0 0 1px var(--ds-void),
+    inset 0 0 0 2px var(--ds-stone-300);
+}
+
+.inv-scrolls {
+  display: flex;
+  gap: 2px;
+}
+.inv-slot--scroll {
+  position: relative;
+  width: 30px;
+  height: 30px;
+}
+
+/* ============================================================== wells, panel */
+
+.inv-well {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.inv-well__label {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-parchment);
+  text-shadow: 1px 1px 0 var(--ds-void);
+  padding: 0 1px;
+  white-space: nowrap;
+}
+.inv-well__extra {
+  color: var(--ds-bone-dark);
+}
+.inv-grow {
+  flex: 1;
+}
+.inv-none {
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 9px;
+  color: var(--ds-bone-dark);
+  padding: 7px 4px;
+  border: 1px dashed var(--ds-stone-600);
+  background: color-mix(in srgb, var(--ds-void) 30%, transparent);
+}
+.inv-none--pack {
+  width: 96px;
+  height: 72px;
+}
+.inv-panel .ds-panel__body {
+  padding: 2px 2px 0;
+}
+.inv-panel__cols {
+  display: flex;
+  gap: 6px;
+}
+.inv-panel__bags {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.inv-panel__row {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+/* ============================================================== container windows */
+
+.inv-window {
+  position: absolute;
+  z-index: 3;
+}
+.inv-window .ds-panel {
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold-dim),
+    inset 0 0 0 2px var(--ds-ink),
+    3px 3px 0 color-mix(in srgb, var(--ds-void) 75%, transparent);
+}
+.inv-window__handle {
+  cursor: move;
+}
+.inv-window__note {
+  margin-top: 3px;
+  color: var(--ds-bone-dim);
+  max-width: 200px;
+}
+
+/* ============================================================== context menu */
+
+.inv-menu-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+}
+.inv-menu {
+  position: absolute;
+  min-width: 90px;
+  max-width: 150px;
+  background: var(--ds-ink);
+  border: 1px solid var(--ds-void);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold-dim),
+    2px 2px 0 color-mix(in srgb, var(--ds-void) 70%, transparent);
+  padding: 2px;
+}
+.inv-menu__title {
+  padding: 1px 3px 3px;
+  margin-bottom: 1px;
+  border-bottom: 1px solid var(--ds-stone-600);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inv-menu__entry {
+  appearance: none;
+  display: block;
+  width: 100%;
+  text-align: left;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-bone);
+  background: none;
+  border: 0;
+  padding: 2px 4px;
+  height: 12px;
+  cursor: pointer;
+  outline: none;
+  border-radius: 0;
+}
+.inv-menu__entry:hover,
+.inv-menu__entry:focus-visible {
+  background: var(--ds-stone-700);
+  color: var(--ds-bone-bright);
+}
+.inv-menu__entry--danger {
+  color: var(--ds-blood-bright);
+}
+.inv-split__num {
+  width: 36px;
+}
+.inv-confirm {
+  margin: 2px 0;
+  max-width: 180px;
+}
+
+/* ============================================================== tooltip */
+
+.ds-tooltip:has(.inv-tip) {
+  max-width: 186px;
+  white-space: normal;
+}
+.ds-tooltip:has(.inv-tip--compare) {
+  max-width: 372px;
+}
+.inv-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.inv-tip--compare {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 6px;
+}
+.inv-tip--compare .inv-tip__card + .inv-tip__card {
+  padding-left: 6px;
+  border-left: 1px solid var(--ds-stone-600);
+}
+.inv-tip--small {
+  max-width: 150px;
+}
+.inv-tip__card {
+  width: 172px;
+}
+.inv-tip__caption {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-bone-dark);
+  margin-bottom: 1px;
+}
+.inv-tip__name {
+  font-family: var(--ds-font-heading);
+  font-size: var(--ds-text-heading);
+  line-height: 12px;
+  text-shadow: 1px 1px 0 var(--ds-void);
+}
+.inv-tip__sub {
+  color: var(--ds-bone-dim);
+  margin-bottom: 1px;
+}
+.inv-tip__lines {
+  border-top: 1px solid var(--ds-stone-700);
+  padding-top: 2px;
+  margin-top: 2px;
+}
+.inv-tip__core {
+  color: var(--ds-bone-bright);
+}
+.inv-tip__implicit {
+  color: var(--ds-bone);
+}
+.inv-tip__affix {
+  display: flex;
+  gap: 3px;
+  color: var(--ds-rarity-magic);
+}
+.inv-tip__affix--curse {
+  color: var(--ds-stress);
+}
+.inv-tip__tier {
+  flex: none;
+  color: var(--ds-gold);
+  background: var(--ds-stone-800);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-600);
+  padding: 0 2px;
+  height: 9px;
+}
+.inv-tip__relic {
+  color: var(--ds-rarity-relic);
+}
+.inv-tip__extra {
+  color: var(--ds-bone-dim);
+}
+.inv-tip__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 3px;
+}
+.inv-tag {
+  padding: 0 2px;
+  text-transform: uppercase;
+  color: var(--ds-stone-300);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-600);
+  background: color-mix(in srgb, var(--ds-void) 40%, transparent);
+}
+.inv-tag--blood {
+  color: var(--ds-blood-bright);
+}
+.inv-tag--holy {
+  color: var(--ds-holy);
+}
+.inv-tag--silver {
+  color: var(--ds-stress);
+}
+.inv-tag--bone {
+  color: var(--ds-bone);
+}
+.inv-tag--flame {
+  color: var(--ds-ember);
+}
+.inv-tag--frost {
+  color: var(--ds-frost);
+}
+.inv-tag--storm {
+  color: var(--ds-shock);
+}
+.inv-tag--void {
+  color: var(--ds-void-magic);
+}
+.inv-tag--hunter {
+  color: var(--ds-ok);
+}
+.inv-tag--iron {
+  color: var(--ds-stone-300);
+}
+.inv-tip__set {
+  margin-top: 3px;
+}
+.inv-tip__set-name {
+  color: var(--ds-ok);
+}
+.inv-tip__set-pieces {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 4px;
+}
+.inv-on {
+  color: var(--ds-ok);
+}
+.inv-off {
+  color: var(--ds-bone-dark);
+}
+.inv-tip__syn {
+  color: var(--ds-blight);
+}
+.inv-tip__req {
+  margin-top: 3px;
+  color: var(--ds-bone-dim);
+}
+.inv-unmet {
+  color: var(--ds-bad);
+}
+.inv-met {
+  color: var(--ds-bone);
+}
+.inv-tip__foot {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--ds-stone-700);
+  margin-top: 3px;
+  padding-top: 2px;
+  color: var(--ds-bone-dim);
+}
+.inv-gold {
+  color: var(--ds-gold);
+}
+.inv-tip__price {
+  color: var(--ds-gold);
+}
+.inv-tip__flavour {
+  margin-top: 3px;
+  color: var(--ds-parchment);
+}
+.inv-tip__hint {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-bone-dark);
+}
+
+.inv-rarity--common {
+  color: var(--ds-rarity-common);
+}
+.inv-rarity--magic {
+  color: var(--ds-rarity-magic);
+}
+.inv-rarity--rare {
+  color: var(--ds-rarity-rare);
+}
+.inv-rarity--cursed {
+  color: var(--ds-rarity-cursed);
+}
+.inv-rarity--relic {
+  color: var(--ds-rarity-relic);
+}
+
+/* ============================================================== stash screen */
+
+.stash-screen .stash-panel {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: 262px;
+}
+.stash-screen .stash-inv {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 366px;
+}
+.stash-gold {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  color: var(--ds-gold);
+}
+.stash-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 3px;
+}
+.stash-search {
+  width: 92px;
+}
+.stash-count {
+  margin-left: auto;
+  color: var(--ds-bone-dim);
+}
+.stash-filters {
+  display: flex;
+  gap: 1px;
+  margin-bottom: 3px;
+}
+.stash-filter {
+  appearance: none;
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 6px;
+  text-transform: uppercase;
+  color: var(--ds-bone-dim);
+  background: var(--ds-stone-800);
+  border: 1px solid var(--ds-void);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+  padding: 2px 3px 3px;
+  cursor: pointer;
+  border-radius: 0;
+  outline: none;
+}
+.stash-filter:hover {
+  color: var(--ds-bone);
+}
+.stash-filter--on {
+  color: var(--ds-bone-bright);
+  background: var(--ds-stone-600);
+  box-shadow: inset 0 0 0 1px var(--ds-gold-dim);
+}
+.stash-foot {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+}
+.stash-foot .ds-label {
+  white-space: nowrap;
+  margin-right: auto;
+}
+.stash-poor {
+  color: var(--ds-bad) !important;
+}
+
+/* ============================================================== character screen: Gear tab */
+
+.inv-gear-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 6px;
+}
+.inv-gear-tab__help {
+  color: var(--ds-bone-dark);
+}
+
+/* ============================================================== shops */
+
+.shop-screen .shop-screen__counter {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: 262px;
+}
+.shop-screen .stash-inv {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 366px;
+}
+.shop-panel .ds-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.shop-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 2px;
+}
+.shop-offer,
+.shop-service {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 1px 3px 1px 1px;
+  background: var(--ds-ink);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-void),
+    inset 0 0 0 2px var(--ds-stone-800);
+}
+.shop-offer:hover,
+.shop-service:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--ds-void),
+    inset 0 0 0 2px var(--ds-stone-600);
+}
+.shop-offer__icon {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ds-void);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+}
+.shop-offer__text {
+  flex: 1;
+  min-width: 0;
+}
+.shop-offer__name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shop-offer__sub {
+  color: var(--ds-bone-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shop-offer__price {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  flex: none;
+}
+.shop-offer--poor .shop-offer__name {
+  opacity: 0.7;
+}
+.shop-service--off {
+  opacity: 0.6;
+}
+.shop-sell {
+  flex: none;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-bone-dark);
+  border: 1px dashed var(--ds-stone-600);
+  background: color-mix(in srgb, var(--ds-void) 30%, transparent);
+}
+.shop-sell--armed {
+  color: var(--ds-gold);
+  border-color: var(--ds-gold-dim);
+  background: color-mix(in srgb, var(--ds-gold) 8%, transparent);
+}
+.shop-sell--ok {
+  color: var(--ds-bone-bright);
+  border: 1px solid var(--ds-ok);
+  background: color-mix(in srgb, var(--ds-ok) 20%, transparent);
+}
+.shop-sell--bad {
+  color: var(--ds-bone-bright);
+  border: 1px solid var(--ds-bad);
+  background: color-mix(in srgb, var(--ds-bad) 20%, transparent);
+}
+.shop-closed {
+  margin-top: 8px;
+}
+
+.inv-supplies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 2px;
+}
+.inv-supply {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 30px;
+  padding: 2px 3px 2px 2px;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  color: var(--ds-bone);
+  background: var(--ds-ink);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-void),
+    inset 0 0 0 2px var(--ds-stone-800);
+}
+.inv-supply--none {
+  color: var(--ds-blood-bright);
+}
+.inv-supply--none .ds-icon {
+  opacity: 0.45;
+}
+.inv-well > .inv-grid {
+  align-self: flex-start;
+}
+
+/* ============================================================== art-ui skin hooks (active once installSkin ran: :root[data-skin])
+ * Like theme.css: the skin never changes the box model. Frames are border-images painted with their own
+ * border-image-width over a 0-width border (inside the box), so the pixel-tight layout stays as it is. */
+
+:root[data-skin] .inv-cell {
+  background: var(--ds-skin-cell, var(--ds-coal)) 0 0 / 24px 24px;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+:root[data-skin] .inv-slot {
+  border: 0 solid transparent;
+  border-image: var(--ds-skin-slot, none);
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+:root[data-skin] .inv-slot::after {
+  display: none;
+}
+/* the plate's border-image fills its middle, so the ghost silhouette is a layer above it */
+:root[data-skin] .inv-slot::before {
+  display: none;
+}
+:root[data-skin] .inv-slot--empty::before {
+  display: block;
+  inset: 0;
+  width: auto;
+  height: auto;
+  background: var(--ds-skin-ghost, none) center / auto no-repeat;
+  image-rendering: pixelated;
+}
+:root[data-skin] .inv-slot--can,
+:root[data-skin] .inv-slot--over-ok {
+  border-image: var(--ds-skin-slot-valid, var(--ds-skin-slot, none));
+}
+:root[data-skin] .inv-slot--cannot,
+:root[data-skin] .inv-slot--over-bad {
+  border-image: var(--ds-skin-slot-invalid, var(--ds-skin-slot, none));
+}
+:root[data-skin] .inv-slot--blocked {
+  border-image: var(--ds-skin-slot-blocked, var(--ds-skin-slot, none));
+}
+:root[data-skin] .inv-slot--empty .inv-slot__sil {
+  visibility: hidden;
+}
+:root[data-skin] .inv-slot--head {
+  --ds-skin-ghost: var(--ds-skin-ghost-head, none);
+}
+:root[data-skin] .inv-slot--chest {
+  --ds-skin-ghost: var(--ds-skin-ghost-chest, none);
+}
+:root[data-skin] .inv-slot--hands {
+  --ds-skin-ghost: var(--ds-skin-ghost-hands, none);
+}
+:root[data-skin] .inv-slot--legs {
+  --ds-skin-ghost: var(--ds-skin-ghost-legs, none);
+}
+:root[data-skin] .inv-slot--feet {
+  --ds-skin-ghost: var(--ds-skin-ghost-feet, none);
+}
+:root[data-skin] .inv-slot--neck {
+  --ds-skin-ghost: var(--ds-skin-ghost-neck, none);
+}
+:root[data-skin] .inv-slot--medallion {
+  --ds-skin-ghost: var(--ds-skin-ghost-medallion, none);
+}
+:root[data-skin] .inv-slot--ring1 {
+  --ds-skin-ghost: var(--ds-skin-ghost-ring1, none);
+}
+:root[data-skin] .inv-slot--ring2 {
+  --ds-skin-ghost: var(--ds-skin-ghost-ring2, none);
+}
+:root[data-skin] .inv-slot--mainHand {
+  --ds-skin-ghost: var(--ds-skin-ghost-mainHand, none);
+}
+:root[data-skin] .inv-slot--offHand {
+  --ds-skin-ghost: var(--ds-skin-ghost-offHand, none);
+}
+:root[data-skin] .inv-slot--belt {
+  --ds-skin-ghost: var(--ds-skin-ghost-belt, none);
+}
+:root[data-skin] .inv-slot--backpack {
+  --ds-skin-ghost: var(--ds-skin-ghost-backpack, none);
+}
+:root[data-skin] .inv-slot--pouch {
+  --ds-skin-ghost: var(--ds-skin-ghost-pouch, none);
+}
+:root[data-skin] .inv-slot--scroll {
+  --ds-skin-ghost: var(--ds-skin-ghost-scroll, none);
+}
+:root[data-skin] .inv-socket {
+  box-shadow: none;
+  border: 0 solid transparent;
+  border-image: var(--ds-skin-well, none);
+}
+:root[data-skin] .inv-well .inv-grid,
+:root[data-skin] .inv-supply {
+  border: 0 solid transparent;
+  border-image: var(--ds-skin-well, none);
+  box-shadow: none;
+}
+
+.inv-socket--ready {
+  animation: inv-socket-pulse 1.2s steps(2, jump-none) infinite;
+}
+@keyframes inv-socket-pulse {
+  from {
+    box-shadow:
+      inset 0 0 0 1px var(--ds-void),
+      inset 0 0 0 2px var(--ds-blood);
+  }
+  to {
+    box-shadow:
+      inset 0 0 0 1px var(--ds-void),
+      inset 0 0 0 2px var(--ds-gold);
+  }
+}
+.shop-vault .ds-panel__body {
+  display: flex;
+  justify-content: center;
+}
+.inv-gear-tab__cols {
+  display: flex;
+  gap: 8px;
+}
+.inv-bonds {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 6px;
+  border-left: 1px solid var(--ds-stone-700);
+}
+.shop-keeper {
+  color: var(--ds-parchment);
+  padding: 1px 2px 3px;
+  border-bottom: 1px solid var(--ds-stone-700);
+}
+.shop-keeper__name {
+  color: var(--ds-bone-dim);
+}
