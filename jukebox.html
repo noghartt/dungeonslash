@@ -1,13 +1,182 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DungeonSlash - jukebox (dev)</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#171418" />
     <link rel="icon" href="data:," />
+    <title>The Choir Register · DungeonSlash</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        background: #151317;
+        color: #d8c8ae;
+        font:
+          16px Georgia,
+          serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 1160px;
+        margin: auto;
+        padding: 36px clamp(16px, 5vw, 80px) 64px;
+        background: linear-gradient(115deg, #262025, #171518 50%);
+      }
+      header {
+        border-top: 4px double #87715b;
+        padding-top: 20px;
+        display: flex;
+        align-items: center;
+        gap: 22px;
+      }
+      .seal {
+        color: #d3b58c;
+        font-size: 46px;
+        border: 1px solid #855c51;
+        padding: 8px 14px;
+        background: #48252d;
+      }
+      h1 {
+        font: normal clamp(32px, 5vw, 58px) / 1 Georgia;
+        margin: 6px 0;
+      }
+      small,
+      label,
+      h2,
+      output {
+        font:
+          11px/1.7 ui-monospace,
+          monospace;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      small,
+      h2,
+      label {
+        color: #c2a889;
+      }
+      p {
+        color: #baada2;
+        margin: 12px 0 18px;
+      }
+      .monitors {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      figure {
+        margin: 0;
+        border: 1px solid #53463f;
+        background: #121115;
+      }
+      figcaption {
+        padding: 7px 12px;
+        border-bottom: 1px solid #3a3033;
+        font: 11px monospace;
+        letter-spacing: 0.12em;
+        color: #af9689;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 82px;
+      }
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin: 14px 0;
+      }
+      input {
+        width: 88px;
+        accent-color: #bd835e;
+        vertical-align: middle;
+      }
+      button {
+        border: 1px solid #524345;
+        background: #271f24;
+        color: inherit;
+        padding: 9px 13px;
+        text-align: left;
+        font: 14px Georgia;
+        cursor: pointer;
+      }
+      button:hover,
+      button:focus-visible {
+        background: #432c31;
+        border-color: #cdab77;
+      }
+      button[aria-pressed='true'] {
+        background: #5d323c;
+        border-color: #b48c64;
+      }
+      h2 {
+        border-top: 1px solid #625149;
+        padding-top: 12px;
+        margin-top: 22px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 5px;
+      }
+      #tracks button {
+        padding: 13px;
+        border-left: 3px solid #966554;
+      }
+      .number {
+        color: #b98b72;
+        font: 10px monospace;
+        padding-right: 7px;
+      }
+      output {
+        color: #c1ba9c;
+      }
+      @media (max-width: 600px) {
+        body {
+          padding-top: 16px;
+        }
+        .controls {
+          gap: 9px;
+        }
+        .monitors {
+          gap: 5px;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <header>
+      <div class="seal" aria-hidden="true">♜</div>
+      <div>
+        <small>DungeonSlash &nbsp;/&nbsp; Sonic archive</small>
+        <h1>The Choir Register</h1>
+      </div>
+    </header>
+    <p>Field recordings from a cathedral that never stood. Select a register to audition its voice.</p>
+    <div class="monitors">
+      <figure>
+        <figcaption>I &nbsp; / &nbsp; OSCILLOGRAPH</figcaption>
+        <canvas id="wave" width="490" height="90"></canvas>
+      </figure>
+      <figure>
+        <figcaption>II &nbsp; / &nbsp; SPECTRAL HISTORY</figcaption>
+        <canvas id="spectrum" width="490" height="90"></canvas>
+      </figure>
+    </div>
+    <div class="controls">
+      <button id="stop" data-testid="stop">■ &nbsp; Stop</button
+      ><label>Volume <input id="volume" type="range" value="85" /></label
+      ><label>Intensity <input id="intensity" type="range" value="50" /></label
+      ><output id="status">Silent</output>
+    </div>
+    <h2>01 &nbsp; / &nbsp; Score plates</h2>
+    <div class="grid" id="tracks"></div>
+    <h2>02 &nbsp; / &nbsp; Cabinet of effects</h2>
+    <div class="grid" id="effects"></div>
     <script type="module" src="/src/dev/jukebox.ts"></script>
   </body>
 </html>
