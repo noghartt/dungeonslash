@@ -27,9 +27,9 @@ import type {
   RoomId,
   RunEvent,
 } from '../sim/types';
-import { PHASE_SCREEN, isSideScreen, phaseOfScreen, phaseOfState, screenAllowed, transition } from './flow';
+import { PHASE_SCREEN, isSideScreen, phaseOfScreen, phaseOfState, routeParams, screenAllowed, transition } from './flow';
 import type { FlowEvent, FlowPhase } from './flow';
-import { route, setRoute } from './router';
+import { formatRoute, parseRoute, route, setRoute } from './router';
 import type { Route, RouteParams } from './router';
 import { gameStore, validateGameState } from './store';
 
@@ -89,12 +89,17 @@ function show(screen: ScreenId, params: RouteParams = {}): ScreenId {
 }
 
 /**
- * Open a screen. Flow screens also move the flow phase. A screen the current state does not allow is replaced by
- * the screen of the current phase (or the one the state resumes in). Returns the screen actually shown.
+ * Open a screen. Flow screens also move the flow phase. A screen the current state does not allow is REFUSED:
+ * the screen on show stays (or, if that one is no longer legal either, the screen of the current phase / the
+ * one the state resumes in is shown). Params the state does not allow are corrected (`routeParams` in flow.ts).
+ * Returns the screen actually shown.
  */
 export function navigate(screen: ScreenId, params: RouteParams = {}): ScreenId {
   const current = gameStore.get();
   if (!screenAllowed(screen, current, phase.peek(), simReady.peek())) {
+    // refused: nothing moves while the screen we are on is still legal; otherwise fall back to the flow screen
+    const shown = route.peek().screen;
+    if (screenAllowed(shown, current, phase.peek(), simReady.peek())) return shown;
     const here = PHASE_SCREEN[phase.peek()];
     const fallback = screenAllowed(here, current, phase.peek(), simReady.peek()) ? phase.peek() : phaseOfState(current);
     setPhase(fallback);
@@ -102,7 +107,18 @@ export function navigate(screen: ScreenId, params: RouteParams = {}): ScreenId {
   }
   const target = phaseOfScreen(screen);
   if (target) setPhase(target);
-  return show(screen, params);
+  return show(screen, routeParams(screen, params, current));
+}
+
+/**
+ * Follow a URL hash typed or linked by the user (`#/shop?building=market`): navigate when it names a screen
+ * (guarded like any navigation) and return the hash of the screen ACTUALLY shown, which the caller writes back to
+ * the address bar. A refused, corrected or unknown hash therefore never stays in the URL.
+ */
+export function applyHash(hash: string): string {
+  const asked = parseRoute(hash);
+  if (asked && formatRoute(asked) !== formatRoute(route.peek())) navigate(asked.screen, asked.params);
+  return formatRoute(route.peek());
 }
 
 /** Close a side screen: back to the screen of the current phase. On a flow screen it does nothing. */
@@ -120,11 +136,13 @@ export function syncScreen(): ScreenId {
   const target = phaseOfState(current);
   const now = phase.peek();
   const here = route.peek().screen;
+  // a screen that stays keeps its params only as far as the new state allows them
+  const stay = (): ScreenId => show(here, routeParams(here, route.peek().params, current));
   if (target === 'village' && (now === 'gate' || now === 'village')) {
-    return screenAllowed(here, current, now, simReady.peek()) ? here : show(PHASE_SCREEN[now]);
+    return screenAllowed(here, current, now, simReady.peek()) ? stay() : show(PHASE_SCREEN[now]);
   }
   setPhase(target);
-  if (isSideScreen(here) && screenAllowed(here, current, target, simReady.peek())) return here;
+  if (isSideScreen(here) && screenAllowed(here, current, target, simReady.peek())) return stay();
   return show(PHASE_SCREEN[target]);
 }
 
