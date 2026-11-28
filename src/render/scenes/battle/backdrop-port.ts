@@ -10,7 +10,7 @@
 import type { DungeonId, RoomType } from '../../../data/ids';
 import { PixelBuffer } from '../../pixel/buffer';
 import { bayer4 } from '../../pixel/dither';
-import { LIGHT, LightMap, type Light } from '../../pixel/light';
+import { LIGHT, LightMap, flickerAt, type Light } from '../../pixel/light';
 import { PAL } from '../../pixel/palette';
 import { noise3 } from '../../pixel/prng';
 import { quantize } from '../../pixel/post';
@@ -163,8 +163,14 @@ class StyleFrameBackdrop implements BattleBackdrop {
   addHeroLight(frame: PortFrame, x: number, y: number): void {
     const r = lightLevel(frame.light).heroRadius;
     if (r <= 0) return;
-    frame.lights.push({ x, y, radius: r, color: LIGHT.lantern, flicker: 0.08, seed: 3, intensity: 1.0 });
-    frame.lights.push({ x, y: STAGE.floorY, radius: r * 0.8, color: LIGHT.lantern, flicker: 0.08, seed: 3, squash: 0.35, intensity: 0.6 });
+    // The lantern is the biggest moving light on the stage, and a light's footprint is computed per pixel the first
+    // time it is seen at a position and radius. So: positions on a 4 px grid and a steady radius (the flame's
+    // flicker goes into the intensity alone) — a lunge then walks through footprints that are already cached.
+    const qx = Math.round(x / 4) * 4;
+    const qy = Math.round(y / 4) * 4;
+    const k = flickerAt(frame.t, 3, 0.08);
+    frame.lights.push({ x: qx, y: qy, radius: r, color: LIGHT.lantern, intensity: k });
+    frame.lights.push({ x: qx, y: STAGE.floorY, radius: Math.round(r * 0.8), color: LIGHT.lantern, squash: 0.35, intensity: 0.6 * k });
   }
 
   finish(frame: PortFrame, overlay: (g: PixelBuffer, lm: LightMap) => void): PixelBuffer {

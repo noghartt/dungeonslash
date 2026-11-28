@@ -56,5 +56,6 @@ export async function run(t) {
   const hp = Object.values(end.hero.body.parts).reduce((sum, p) => sum + p.hp, 0);
   t.assert(hp === fight.final.hp && end.hero.mind.stress === fight.final.stress, `the presentation changed nothing: HP ${hp} / stress ${end.hero.mind.stress} = headless ${fight.final.hp} / ${fight.final.stress}`);
   const perf = await t.eval(() => window.__dsBattle.perf());
-  t.log(`lit frames: ${perf.frames} measured, mean ${perf.meanMs.toFixed(2)} ms, p95 ${perf.p95Ms.toFixed(2)} ms, max ${perf.maxMs.toFixed(2)} ms; blit ${perf.blitMs.toFixed(3)} ms`);
+  const ph = Object.entries(perf.phases).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ');
+  t.log(`lit frames: ${perf.frames} measured, mean ${perf.meanMs.toFixed(2)} ms, p95 ${perf.p95Ms.toFixed(2)} ms, max ${perf.maxMs.toFixed(2)} ms (by stage: ${ph}); other frames ${perf.blitMs.toFixed(3)} ms`);
 }
