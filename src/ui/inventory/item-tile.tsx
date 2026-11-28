@@ -100,7 +100,7 @@ export function ItemTile({ item, source, w, h, slot = false, dim = false, mark =
     .join(' ');
   const showTip = (el: HTMLElement): void => {
     if (drag.peek()) return;
-    showTooltip(el, owned ? <ItemTooltip itemId={item.id} {...tip} /> : <ItemTooltip item={item} {...tip} />, undefined, el);
+    showTooltip(el, owned ? <ItemTooltip itemId={item.id} {...tip} /> : <ItemTooltip item={item} {...tip} />, undefined, el, { rarity: item.rarity });
   };
   return (
     <div

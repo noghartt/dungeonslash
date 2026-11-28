@@ -235,8 +235,8 @@
 .ds-village-hero__bars {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-top: 1px;
+  gap: 4px;
+  margin-top: 2px;
 }
 
 .ds-village-hero__foot {
@@ -281,7 +281,7 @@
   top: 6px;
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
 }
 
 .ds-village__badge {
@@ -299,12 +299,12 @@
 .ds-village__notices {
   position: absolute;
   right: 6px;
-  top: 24px;
+  top: 26px;
   max-width: 396px;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 3px;
+  gap: 4px;
 }
 
 .ds-village-notice {
@@ -368,7 +368,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 3px;
+  gap: 4px;
 }
 
 .ds-village__dock-btn {
@@ -383,6 +383,11 @@
   box-shadow:
     inset 0 0 0 1px var(--ds-gold),
     inset 0 -2px 0 0 var(--ds-stone-700);
+}
+
+:root[data-skin] .ds-btn.ds-village__dock-btn--hovered:not(:disabled) {
+  border-image: var(--ds-skin-btn-selected, none);
+  border-image-outset: 1px;
 }
 
 .ds-village__dock-pip {
@@ -406,8 +411,8 @@
 
 .ds-gate {
   background: rgb(5 4 8 / 72%);
-  padding: 6px;
-  gap: 6px;
+  padding: 6px 8px 8px;
+  gap: 8px;
   pointer-events: auto;
 }
 
@@ -441,7 +446,7 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 
 .ds-gate__cards {
@@ -449,7 +454,7 @@
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 
 .ds-dungeon-card {
@@ -677,7 +682,7 @@
 .ds-gate__prep-btns {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 3px;
+  gap: 4px;
 }
 
 /* Severe warning confirm modal */
