@@ -1,6 +1,6 @@
 # ADR 0023: Balance is measured at two levels — per fight and per expedition — and tuned by finding the cause
 
-* Status: accepted (pass 2 landed; pass 2b — escalation, stress cap, armour floor, vital-part default tactics — not in main yet and not recorded here)
+* Status: accepted (pass 2 and pass 2b landed)
 * Date: 2026-11-28
 
 ## Context
@@ -43,6 +43,23 @@ until a table looked right would have fixed the wrong thing.
 * **Experience (ruling #801)**: a creature is worth `XP_MULT` = 4 × its listed XP, and sim/run adds
   `ROOM_XP_PER_DEPTH` = 18 per room left, so a careful first expedition reaches level 3 by the boss room (68 % of 1 200
   runs, mean 3.08); a fight that ends in flight pays nothing (ADR 0022).
+* **Pass 2b (ruling #709, playtest findings)** — `src/sim/combat/tuning.ts`, `docs/systems/combat.md` §9:
+  * **"The dark loses patience" (R5).** From the hero's 20th own turn (`ESCALATION_TURN`) every packet of HP damage from
+    either side, ticks included, is raised by 10 % per further *hero* turn (`ESCALATION_STEP`); creatures no longer heal,
+    running `regen` ends (`statusExpired`) and none takes hold; the hero's own vials and spells still heal. It counts hero
+    turns, not actions of all sides, so a boss fight of 31–34 actions does not escalate by itself. `escalation(state)`
+    (`src/sim/combat/index.ts`) is the single read the HUD uses for its tag and banner. A fight that can be neither won
+    nor lost therefore ends.
+  * **Flight on one leg**: a hero with one useless leg flees at a third of the chance (`ONE_LEG_FLEE_FACTOR`), with two
+    not at all.
+  * **One enemy frightens only so much**: at most 15 / 25 / 40 / 60 stress per fight from a single enemy by tier
+    (`STRESS_CAP_PER_ENEMY`, counted in `tally.stressBy`, after the hero's resistance); a lone grave knight had taken a
+    mind from 30 to 177. Wounds, Death's Door and darkness are not capped.
+  * **A blow that lands does at least 1 damage**, through any armour and a raised guard.
+  * **Vital parts are the life bars.** Default tactics (≤ 8 rules per origin, naming only what the kit carries, so a
+    fresh hero's list has no warnings) heal on Death's Door and on head or torso below 35 % of its *own* maximum
+    (`VITAL_PCT`), never on total HP; the occultist's Volley is the tome and spends essence; the HUD shows head and torso
+    as the bars and the Gate's loadout check the weakest vital part.
 * **Never stranded (R4, #709).** (a) Every origin's kit tools are shop staples and the market always sells the cheapest
   base of every weapon type and armour slot (`cheapestPerClass`). (b) On death the Gravedigger also leaves a *burial kit* in the
   stash — `rusted_shortsword`, `tattered_robe`, a ration, a torch bundle — flagged `ItemInstance.charity` (contract-8):
@@ -62,6 +79,11 @@ until a table looked right would have fixed the wrong thing.
   deliberately one tier under-levelled (33–48 % at level 12).
 * Nobody has judged the feel of this difficulty with a human hand yet; playtests (Phase 4) can overturn a target, which is
   why the targets are data, not code.
-* Pass 2b (a "dark loses patience" fight escalation from the hero's 20th turn, a per-fight stress cap per enemy, an
-  armour damage floor, default tactics keyed on head and torso instead of total HP) is specified but not recorded
-  here until it lands.
+* Re-measured on the merged pass-2b tip: 3200 expeditions in band (first 58 % survive / 61 % reach / 27 % kill; veteran
+  56 % / 73 % / 49 % kill / 13 % extract from depth 2), but `sim:balance` now shows **8 warnings (was 4)**: win rates
+  too high at l8 Ossuary d2 combat, l12 Ossuary d3 combat and elite, l12 Cathedral d2 boss and d3 combat, fights too
+  long at l12 Cathedral d3 boss, and the templar is an outlier at the Cathedral depth-1 elite (7 % starter, 15 % l4).
+  They are open work for a later pass, not recorded as accepted.
+* The escalation is a rule about the *fight*, not the player: a stalemate-prone build is ended by the dark rather than
+  fixed, and the log and HUD word it slightly differently ("nothing mends" vs "Regeneration stops": vials and spells
+  still heal) until the prose is aligned.
