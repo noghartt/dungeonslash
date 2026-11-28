@@ -368,6 +368,9 @@ export interface OriginDef {
   treeStart: TreeNodeId;
   /** Default tactics of a new hero. */
   tactics: TacticRule[];
+  // --- additions (sim-character) ---
+  /** Small permanent origin bonus (source kind 'origin' in stat breakdowns). */
+  bonus?: Bonus;
 }
 
 // ===============================================================================================================
