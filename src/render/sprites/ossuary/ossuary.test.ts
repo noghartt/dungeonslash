@@ -1,32 +1,50 @@
 import { describe, expect, it } from 'vitest';
 import type { CreatureId, CreaturePartId } from '../../../data/ids';
-import { PALETTE_U32 } from '../../pixel/palette';
+import { PAL, PALETTE_U32 } from '../../pixel/palette';
 import type { PixelBuffer } from '../../pixel/buffer';
+import { getEnemy } from '../../../data/enemies';
+import { getSkill } from '../../../data/skills';
 import { createEnemyActor } from '../index';
 import { ACTOR_ANIMS, type ActorAnim, type ActorEvent } from '../types';
-import { OssuaryActor } from './actor';
+import { FRAMES, OssuaryActor } from './actor';
 import { actors } from './actors';
-import { animOf, frameState, renderFrame } from './kit/model';
+import { animOf, frameState, renderFrame, rootIn } from './kit/model';
 import { MODELS } from './models';
 import { ratsFor } from './rat-swarm';
 
 /**
- * What the sim asks of each creature (src/data/enemies of sim-combat: creatures.ts, bosses.ts, skills.ts):
- * the SkillAnim of every skill it can use in any phase, and the parts it can lose.
+ * What the sim asks of each creature, read from its registry (src/data/enemies, src/data/skills): the SkillAnim of
+ * every skill it can use in any phase, the parts it can lose, its forms and its footprint.
  */
-const SIM: Record<string, { anims: ActorAnim[]; severable: CreaturePartId[]; destroyable?: CreaturePartId[]; forms?: number; ranks: 1 | 2 }> = {
-  skeleton_soldier: { anims: ['swing_light', 'slam'], severable: ['head', 'armL', 'armR', 'legL', 'legR'], ranks: 1 },
-  skeleton_archer: { anims: ['shoot', 'slam'], severable: ['head', 'armL', 'armR', 'legL', 'legR'], ranks: 1 },
-  ghoul: { anims: ['claw', 'bite', 'shriek'], severable: ['head', 'armL', 'armR', 'legL', 'legR'], ranks: 1 },
-  bone_rat_swarm: { anims: ['bite'], severable: [], ranks: 1 },
-  crypt_acolyte: { anims: ['cast'], severable: ['head', 'armL', 'armR', 'legL', 'legR'], ranks: 1 },
-  grave_knight: { anims: ['swing_heavy', 'guard', 'shriek'], severable: ['head', 'armL', 'armR', 'legL', 'legR'], ranks: 1 },
-  mimic: { anims: ['bite', 'throw', 'breath'], severable: [], destroyable: ['mass'], ranks: 1 },
-  summoned_bone_thrall: { anims: ['swing_light', 'slam'], severable: ['head', 'armL', 'armR', 'legL', 'legR'], ranks: 1 },
-  bone_warden: { anims: ['swing_heavy', 'slam', 'guard', 'shriek', 'cast', 'breath'], severable: ['head', 'armL', 'armR', 'legL', 'legR'], forms: 2, ranks: 2 },
-  rat_mother: { anims: ['bite', 'slam', 'buff', 'breath', 'shriek'], severable: ['head', 'foreL', 'foreR', 'tail'], destroyable: ['mass'], forms: 2, ranks: 2 },
-  choir_of_teeth: { anims: ['bite', 'claw', 'shriek'], severable: ['tentacle'], destroyable: ['maw', 'head', 'extraHead', 'mass'], forms: 3, ranks: 2 },
-};
+interface Ask {
+  anims: ActorAnim[];
+  severable: CreaturePartId[];
+  /** parts that cannot come off but can be destroyed, and that are not vital (the body dies with a vital one) */
+  destroyable: CreaturePartId[];
+  forms: string[];
+  ranks: 1 | 2;
+}
+const OSSUARY_IDS: CreatureId[] = [
+  'skeleton_soldier', 'skeleton_archer', 'ghoul', 'bone_rat_swarm', 'crypt_acolyte', 'grave_knight', 'mimic', 'summoned_bone_thrall',
+  'bone_warden', 'rat_mother', 'choir_of_teeth',
+];
+const SIM: Record<string, Ask> = Object.fromEntries(
+  OSSUARY_IDS.map((id) => {
+    const def = getEnemy(id);
+    const uses = [...def.skills, ...(def.phases ?? []).flatMap((p) => p.skills ?? [])];
+    const anims = [...new Set(uses.map((u) => getSkill(u.skillId).anim))];
+    return [
+      id,
+      {
+        anims,
+        severable: def.parts.filter((p) => p.severable).map((p) => p.id),
+        destroyable: def.parts.filter((p) => !p.severable && !p.vital).map((p) => p.id),
+        forms: ['', ...(def.phases ?? []).map((p) => p.form ?? '')],
+        ranks: def.size,
+      } satisfies Ask,
+    ];
+  }),
+);
 const BASE: ActorAnim[] = ['idle', 'walk', 'advance', 'retreat', 'hit', 'stagger', 'dodge', 'death', 'dead'];
 const IDS = Object.keys(SIM) as CreatureId[];
 const PALETTE = new Set(PALETTE_U32);
@@ -49,6 +67,15 @@ function clipped(buf: PixelBuffer): number {
   for (let x = 0; x < buf.w; x++) if (buf.get(x, 0) >>> 24 || buf.get(x, buf.h - 1) >>> 24) n++;
   for (let y = 0; y < buf.h; y++) if (buf.get(0, y) >>> 24 || buf.get(buf.w - 1, y) >>> 24) n++;
   return n;
+}
+
+/** the same for an actor's trimmed frame: where its box sits on the full canvas tells whether the art reached an edge */
+function cutOff(a: OssuaryActor): boolean {
+  const f = a.frame();
+  const [rx, ry] = rootIn(a.model, a.facing);
+  const x0 = rx - f.anchor[0];
+  const y0 = ry - f.anchor[1];
+  return x0 <= 0 || y0 <= 0 || x0 + f.buf.w >= a.size.w || y0 + f.buf.h >= a.size.h;
 }
 
 const same = (a: PixelBuffer, b: PixelBuffer): boolean => a.w === b.w && a.h === b.h && a.data.every((c, i) => c === b.data[i]);
@@ -76,7 +103,9 @@ describe('ossuary actors: registry and coverage', () => {
     for (const id of IDS) {
       const a = createEnemyActor(id);
       for (const anim of [...BASE, ...SIM[id]!.anims]) expect(a.anims, `${id} ${anim}`).toContain(anim);
-      if (SIM[id]!.forms) expect(a.anims, `${id} transform`).toContain('transform');
+      if (SIM[id]!.forms.length > 1) expect(a.anims, `${id} transform`).toContain('transform');
+      // the model's forms are the sim's phases, by name and in order
+      expect(MODELS.find((m) => m.id === id)!.forms ?? [''], `${id} forms`).toEqual(SIM[id]!.forms);
       for (const anim of a.anims) expect(ACTOR_ANIMS).toContain(anim);
     }
   });
@@ -141,7 +170,16 @@ describe('ossuary actors: frames', () => {
       const a = createEnemyActor(id);
       const l = a.frame({ flip: true });
       const r = a.frame({ flip: false });
-      expect(l.anchor[0]).toBe(a.size.w - 1 - r.anchor[0]);
+      // frames are trimmed to the art: the anchor lies inside each, and the two are mirror images about it
+      for (const f of [l, r]) {
+        expect(f.anchor[0]).toBeGreaterThanOrEqual(0);
+        expect(f.anchor[0]).toBeLessThan(f.buf.w);
+        expect(f.anchor[1]).toBeLessThan(f.buf.h);
+        expect(f.buf.w).toBeLessThanOrEqual(a.size.w);
+        expect(f.buf.h).toBeLessThanOrEqual(a.size.h);
+      }
+      expect(l.buf.w).toBe(r.buf.w);
+      expect(l.anchor[0]).toBe(r.buf.w - 1 - r.anchor[0]);
       const hl = a.attach('head', { flip: true })!;
       const hr = a.attach('head', { flip: false })!;
       expect(hl[0]).toBe(-hr[0] || 0);
@@ -193,15 +231,80 @@ describe('ossuary actors: timing and events', () => {
     }
   });
 
-  it('shows the strike pose inside the impact callback (not the wind-up)', () => {
+  it('shows the strike pose inside the impact callback (not the wind-up, not the end of the step)', () => {
     const a = createEnemyActor('skeleton_soldier') as OssuaryActor;
-    const windup = at('skeleton_soldier', 'swing_light', a.timing('swing_light').impact! * a.timing('swing_light').duration - 90).attach('weaponTip')!;
+    const tm = a.timing('swing_light');
+    const impactMs = tm.impact! * tm.duration;
+    const windup = at('skeleton_soldier', 'swing_light', impactMs - 90).attach('weaponTip')!;
+    // reference: walked there in small steps and stopped on the impact frame
+    const ref = createEnemyActor('skeleton_soldier') as OssuaryActor;
+    ref.play('swing_light');
+    for (let t = 0; t < impactMs - 0.01; t += impactMs / 40) ref.update(impactMs / 40);
+    const strike = ref.attach('weaponTip')!;
+    const strikeFrame = ref.frame().buf;
     let tip: readonly [number, number] | undefined;
-    a.play('swing_light', { onEvent: (e) => e.type === 'impact' && (tip = a.attach('weaponTip')) });
+    let frame: PixelBuffer | undefined;
+    a.play('swing_light', { onEvent: (e) => e.type === 'impact' && ((tip = a.attach('weaponTip')), (frame = a.frame().buf)) });
+    // one coarse step far past the end of the clip
     a.update(5000);
+    expect(tip).toEqual(strike);
+    expect(same(frame!, strikeFrame)).toBe(true);
     // facing left: the strike reaches further toward the hero (smaller x) and lower than the raised blade
     expect(tip![0]).toBeLessThan(windup[0] - 15);
     expect(tip![1]).toBeGreaterThan(windup[1] + 15);
+  });
+
+  it('keeps its frames: an idle loop is rendered once, corpses once, and actors of a kind share them', () => {
+    FRAMES.clear();
+    const a = createEnemyActor('ghoul') as OssuaryActor;
+    const first = new Set<PixelBuffer>();
+    for (let i = 0; i < 400; i++) {
+      a.update(1000 / 60);
+      first.add(a.frame().buf);
+    }
+    const size = FRAMES.size;
+    // 12 fps: never more than one render per animation frame
+    expect(first.size).toBeLessThanOrEqual(Math.ceil((400 / 60) * 12) + 1);
+    for (let i = 0; i < 1200; i++) {
+      a.update(1000 / 60);
+      a.frame();
+    }
+    // the loop has come round: nothing new was rendered after its first cycle
+    expect(FRAMES.size).toBeLessThanOrEqual(size + 12);
+    const settled = FRAMES.size;
+    const b = createEnemyActor('ghoul') as OssuaryActor;
+    for (let i = 0; i < 600; i++) {
+      b.update(1000 / 60);
+      b.frame();
+    }
+    expect(FRAMES.size).toBe(settled);
+    // a marked actor does not pollute the shared frames of the unmarked one
+    b.setParts({ armL: 'severed' });
+    expect(b.frame().buf).not.toBe(a.frame().buf);
+    const dead = createEnemyActor('ghoul') as OssuaryActor;
+    dead.play('death');
+    dead.update(10_000);
+    const corpse = dead.frame().buf;
+    for (let i = 0; i < 60; i++) {
+      dead.update(50);
+      expect(dead.frame().buf).toBe(corpse);
+    }
+    expect(FRAMES.byteLength).toBeLessThanOrEqual(32 * 1024 * 1024);
+    // a trimmed ghoul frame is a fraction of its 216x128 canvas
+    expect(a.frame().buf.data.byteLength).toBeLessThan(216 * 128 * 4 * 0.5);
+  });
+
+  it('renders the same frames however finely time is stepped', () => {
+    for (const id of ['ghoul', 'mimic', 'choir_of_teeth'] as const) {
+      const coarse = createEnemyActor(id, { seed: 3 }) as OssuaryActor;
+      const fine = createEnemyActor(id, { seed: 3 }) as OssuaryActor;
+      coarse.play('bite');
+      fine.play('bite');
+      coarse.update(300);
+      for (let i = 0; i < 20; i++) fine.update(15);
+      expect(same(coarse.frame().buf, fine.frame().buf), id).toBe(true);
+      expect(coarse.attach('mouth')).toEqual(fine.attach('mouth'));
+    }
   });
 
   it('lets a listener chain the next animation, respects speed, loops on request', () => {
@@ -228,7 +331,7 @@ describe('ossuary actors: timing and events', () => {
       expect(a.anim, id).toBe('dead');
       a.update(500);
       expect(a.anim, id).toBe('dead');
-      const forms = SIM[id]!.forms ?? 1;
+      const forms = SIM[id]!.forms.length;
       const b = createEnemyActor(id) as OssuaryActor;
       for (let p = 1; p < forms; p++) {
         const before = b.frame().buf;
@@ -277,7 +380,7 @@ describe('ossuary actors: parts, gibs, state', () => {
           const f = at(id, anim, a.timing(anim).duration * 0.45);
           f.setParts({ [part]: 'severed' });
           expect(opaque(f.frame().buf), `${id} -${part} ${anim}`).toBeGreaterThan(40);
-          expect(clipped(f.frame().buf), `${id} -${part} ${anim} clipped`).toBe(0);
+          expect(cutOff(f), `${id} -${part} ${anim} clipped`).toBe(false);
         }
       }
     }
@@ -285,7 +388,7 @@ describe('ossuary actors: parts, gibs, state', () => {
 
   it('draws destroyed parts that cannot come off (lid, brood sac, mouths)', () => {
     for (const id of IDS) {
-      for (const part of SIM[id]!.destroyable ?? []) {
+      for (const part of SIM[id]!.destroyable) {
         const a = createEnemyActor(id) as OssuaryActor;
         const whole = a.frame().buf;
         expect(a.detach(part), `${id} ${part} is not severable`).toBeUndefined();
@@ -297,11 +400,12 @@ describe('ossuary actors: parts, gibs, state', () => {
 
   it('decapitates: the head gib leaves, nothing is drawn above the neck', () => {
     const a = createEnemyActor('skeleton_soldier') as OssuaryActor;
-    const top = (b: PixelBuffer) => b.bounds()!.y;
-    const before = top(a.frame().buf);
+    // how far above the feet the frame reaches (frames are trimmed to the art)
+    const reach = () => a.frame().anchor[1];
+    const before = reach();
     const head = a.detach('head')!;
     expect(head.from[1]).toBeLessThan(-55);
-    expect(top(a.frame().buf)).toBeGreaterThan(before + 8);
+    expect(reach()).toBeLessThan(before - 8);
   });
 
   it('hands the strike to the other arm when the weapon arm is gone', () => {
@@ -348,6 +452,32 @@ describe('ossuary actors: parts, gibs, state', () => {
       if (!same(base.frame().buf, shocked.frame().buf)) differ++;
     }
     expect(differ).toBeGreaterThan(0);
+  });
+
+  it('honours the gore setting: dry stumps and no soaking when off', () => {
+    const cut = (gore: 'off' | 'reduced' | 'full') => {
+      const a = createEnemyActor('ghoul') as OssuaryActor;
+      a.setCondition({ gore, bloodied: 0.8 });
+      a.setParts({ armR: 'severed', legL: 'mangled' });
+      return a.frame().buf;
+    };
+    const blood = new Set([3, 4, 5, 6, 7].map((i) => PAL.blood[i]!));
+    const wet = (b: PixelBuffer) => b.data.reduce((n, c) => n + (blood.has(c) ? 1 : 0), 0);
+    const base = wet(createEnemyActor('ghoul').frame().buf);
+    expect(wet(cut('full'))).toBeGreaterThan(wet(cut('reduced')));
+    expect(wet(cut('reduced'))).toBeGreaterThan(wet(cut('off')));
+    // off: nothing wetter than the creature's own design
+    expect(wet(cut('off'))).toBeLessThanOrEqual(base);
+  });
+
+  it('follows the sim phase by index or by form key', () => {
+    const a = createEnemyActor('choir_of_teeth') as OssuaryActor;
+    a.setForm('crescendo');
+    expect(a.phaseIndex).toBe(2);
+    a.setPhase(0);
+    expect(a.phaseIndex).toBe(0);
+    a.setForm('nonsense');
+    expect(a.phaseIndex).toBe(0);
   });
 
   it('picks variants by seed or by name', () => {

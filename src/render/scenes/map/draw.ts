@@ -3,7 +3,7 @@
  * fog over the rows (columns) nobody has seen yet. `drawChart` paints the static chart (cached by the caller per state); the scene adds
  * the animated marks (pulsing rings, the hero's flame) and the candle-lit desk around it.
  *
- * Adapter seam: when art-env lands its level-map art, `drawChart` is the one function to replace.
+ * This is the level map's renderer of record (coordinator ruling #504).
  */
 import { PixelBuffer } from '../../pixel/buffer';
 import { bayer4 } from '../../pixel/dither';

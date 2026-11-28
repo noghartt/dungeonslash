@@ -745,18 +745,30 @@ body {
 }
 
 .ds-title-screen {
-  align-items: center;
-  justify-content: flex-start;
-  padding-top: 62px;
   text-align: center;
+}
+.ds-title-screen__column {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 4px;
 }
 .ds-title-screen__sub {
   font-family: var(--ds-font-heading);
   font-size: var(--ds-text-heading);
   line-height: 12px;
-  color: var(--ds-bone-dim);
+  color: var(--ds-bone);
+  text-shadow:
+    1px 1px 0 var(--ds-void),
+    -1px 0 0 var(--ds-void),
+    0 -1px 0 var(--ds-void);
+  margin: 6px 0 14px;
+}
+.ds-title-screen__save {
+  color: var(--ds-bone);
   text-shadow: 1px 1px 0 var(--ds-void);
-  margin: 6px 0 20px;
+  margin: 6px 0 0;
 }
 .ds-title-screen__menu {
   width: 132px;

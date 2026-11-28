@@ -8,26 +8,22 @@
  */
 import { appEvents } from '../../../app/game';
 import { gameStore } from '../../../app/store';
-import { findAnyEvent } from '../../../sim/dungeon';
 import type { GameState, RoomState, RunEvent } from '../../../sim/types';
 import { PixelBuffer } from '../../pixel/buffer';
 import { putBuffer } from '../../pixel/canvas';
 import { bayer4 } from '../../pixel/dither';
 import { PAL } from '../../pixel/palette';
-import { createHeroActor, heroLook } from '../../sprites';
+import { drawRoomProps, propsForRoom } from '../../env';
+import type { Backdrop, PropPlacement } from '../../env';
+import { createEnemyActor, createHeroActor, heroLook } from '../../sprites';
 import type { ActorSprite } from '../../sprites';
 import type { Scene, SceneContext } from '../../stage';
-import { drawFlame, roomBackdrop } from './backdrop';
-import type { RoomBackdrop } from './backdrop';
-import { propFor, propLights } from './props';
-import type { PropArt } from './props';
+import { roomBackdrop } from './backdrop';
 
 const FRAME_MS = 1000 / 12;
 const WALK_MS = 1100;
-/** The hero's spot in a room (left third, facing the prop). */
-export const HERO_X = 150;
-/** Where the room's prop stands: centre stage, clear of the prompt panel on the right. */
-export const PROP_X = 300;
+/** The hero's spot in a room (the staging's hero home, facing the prop at art-env's PROP_ANCHOR). */
+export const HERO_X = 140;
 const WALK_FROM = -50;
 
 /** Rooms the hero has already walked into this session: coming back from a fight or a side screen skips the walk. */
@@ -39,24 +35,9 @@ function roomKey(s: GameState): string | null {
   return `${r.id}|${r.depth}|${r.room.nodeId}`;
 }
 
+/** The paper doll is rebuilt only when what it draws changes (gear, rarity, limbs, eyes, prostheses, condition). */
 function heroKey(s: GameState): string {
-  const h = s.hero;
-  if (!h) return '';
-  const eq = h.inventory.equipment;
-  return `${h.origin}|${Object.values(eq).map((i) => i?.baseId ?? '-').join(',')}|${Object.values(h.body.parts).map((p) => p.condition).join(',')}`;
-}
-
-function artKeyOf(room: RoomState): string | undefined {
-  if (room.prompt?.art) return room.prompt.art;
-  const d = room.detail;
-  if ('eventId' in d) {
-    try {
-      return findAnyEvent(d.eventId)?.art;
-    } catch {
-      return undefined;
-    }
-  }
-  return undefined;
+  return s.hero ? JSON.stringify(heroLook(s.hero)) : '';
 }
 
 function propKey(room: RoomState): string {
@@ -74,8 +55,8 @@ export class RoomScene implements Scene {
   private walkStart = 0;
   private walking = false;
   private room = '';
-  private prop: { key: string; art: PropArt | null } | null = null;
-  private backdrop: RoomBackdrop | null = null;
+  private prop: { key: string; placements: PropPlacement[]; mimic: ActorSprite | null } | null = null;
+  private backdrop: Backdrop | null = null;
   private hurtUntil = 0;
   private shakeUntil = 0;
   private healUntil = 0;
@@ -132,14 +113,24 @@ export class RoomScene implements Scene {
     const room = s.run?.room;
     if (room) {
       const pk = propKey(room);
-      if (this.prop?.key !== pk) this.prop = { key: pk, art: propFor(room, artKeyOf(room)) };
-      this.backdrop = roomBackdrop({ dungeon: s.run!.dungeon, roomType: room.type, variant: room.variant, seed: room.seed, depth: s.run!.depth });
+      if (this.prop?.key !== pk) {
+        const d = room.detail;
+        // a revealed mimic is no prop but a creature: it squats on the anchor, waiting (its fight is ui-battle's)
+        const mimic = d.type === 'treasure' && d.mimic && d.mimicRevealed && room.phase === 'prompt' ? createEnemyActor('mimic', { seed: room.seed }) : null;
+        mimic?.play('idle', { loop: true });
+        this.prop = { key: pk, placements: propsForRoom(room, s.run!.dungeon), mimic };
+      }
+    } else if (this.prop) this.prop = null;
+    if (s.run) {
+      const bd = roomBackdrop(s, 'boss');
+      if (bd !== this.backdrop) this.backdrop = bd;
     }
   }
 
   update(dtMs: number): void {
     this.t += dtMs;
     this.hero?.update(dtMs);
+    this.prop?.mimic?.update(dtMs);
     if (this.walking) {
       const p = Math.min(1, (this.t - this.walkStart) / WALK_MS);
       this.heroX = Math.round(WALK_FROM + (HERO_X - WALK_FROM) * p);
@@ -166,25 +157,18 @@ export class RoomScene implements Scene {
   private compose(): PixelBuffer {
     const s = gameStore.get();
     const run = s.run;
-    const bd = this.backdrop ?? roomBackdrop({ dungeon: run?.dungeon ?? 'ossuary', roomType: run?.room?.type ?? 'event' });
+    const bd = this.backdrop ?? roomBackdrop(s, 'boss');
     const light = run?.light ?? 60;
-    const f = bd.begin(this.t, light);
-    const floor = bd.floorY;
-    // the prop
-    const prop = this.prop?.art ?? null;
-    const px = PROP_X;
-    let py = floor - 6;
+    const f = bd.begin(this.t, { light });
+    const floor = bd.stage.floorY;
+    // the room's props in their current state (art-env: chest opened, curio searched, shrine used, trap sprung …)
+    const prop = this.prop;
     if (prop) {
-      if (prop.hanging) {
-        f.put(prop.buf, px - prop.ax, 0, prop.glow, { actor: false });
-        py = prop.buf.h;
-      } else {
-        this.shadow(f.g, px, floor - 2, Math.round(prop.buf.w / 2));
-        f.put(prop.buf, px - prop.ax, py - prop.ay, prop.glow, { actor: false });
+      drawRoomProps(f, prop.placements, bd.anchors.prop);
+      if (prop.mimic) {
+        this.shadow(f.g, bd.anchors.prop.x, floor, 20);
+        prop.mimic.draw(f.g, bd.anchors.prop.x, floor, { emissive: f.emissive, occlusion: f.occ });
       }
-      f.lights.push(...propLights(prop, px, py));
-      // a dim warm pool on the room's point of interest, so it reads in every band but pitch black
-      if (light > 0 && !prop.hanging) f.lights.push({ x: px, y: py - 34, radius: 96, color: [1.0, 0.86, 0.7], intensity: 0.42, flicker: 0.1, seed: 61 });
     }
     // the hero
     const hero = this.hero;
@@ -200,7 +184,6 @@ export class RoomScene implements Scene {
     const heal = t < this.healUntil;
     return bd.finish(f, {
       after: (g) => {
-        if (prop) for (const fl of prop.flames) drawFlame(g, px + fl.dx, (prop.hanging ? prop.buf.h : py) + fl.dy, fl.size, t, fl.dx);
         if (hurt) this.vignette(g, PAL.blood[3]!, 1 - (this.hurtUntil - t) / 380);
         else if (heal) this.vignette(g, PAL.sick[3]!, 1 - (this.healUntil - t) / 500);
       },

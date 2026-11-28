@@ -60,7 +60,7 @@ const JAW = parseSprite(
   .dffrfffd.
   ..dddfdd..
   `,
-  { f: F[3]!, d: F[2]!, t: B[7]!, T: BL[2]!, B: B[7]!, r: BL[4]! },
+  { f: F[3]!, d: F[2]!, t: B[7]!, T: BL[3]!, B: B[7]!, r: BL[6]! },
 );
 
 function body(g: PixelBuffer, ctx: RigContext): void {
@@ -92,6 +92,8 @@ function body(g: PixelBuffer, ctx: RigContext): void {
     g.plot(x, y + 1, F[1]!);
     if (i % 2 === 0) g.plot(x + 1, y - 1, F[5]!);
   }
+  // slick: the hump shines, and the rot weeps
+  for (const [x, y, c] of [[-9, -20, F[5]!], [-7, -24, F[5]!], [-10, -13, F[5]!], [2, -6, SK[6]!], [5, -10, SK[5]!], [-1, -3, SK[6]!]] as const) g.plot(...rd(P(x, y)), c);
   // an old spade wound in the belly, still leaking
   g.line(...rd(P(4, -7)), ...rd(P(7, -4)), BL[2]!);
   g.plot(...rd(P(5, -5)), BL[4]!);
@@ -112,6 +114,8 @@ function hand(shift: number): NonNullable<Part['draw']> {
       g.line(x0, y0, x1, y1, base);
       g.line(x1, y1, x2, y2, tip);
       g.plot(x0, y0, shift < 0 ? F[1]! : F[2]!);
+      // still wet: a bead of red on the hook of each claw
+      if (shift === 0) g.plot(x2, y2, side > 1 ? BL[7]! : BL[6]!);
     }
   };
 }
@@ -171,6 +175,7 @@ const parts: Part[] = [
         const h = c.xf.head!;
         g.fillPolygon([pt(h, 5, -1), pt(h, 12, -1), [b.x1 - 1, b.y1], [b.x0 + 1, b.y0 + 1]], BL[1]!);
         g.plot(...rd(pt(h, 7, 0)), BL[3]!);
+        g.plot(...rd(pt(h, 10, 0)), BL[7]!);
       }
       const d = Math.floor(stepTime(c.t, 8) / 125) % 12;
       if (d < 7) {

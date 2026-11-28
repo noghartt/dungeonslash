@@ -19,12 +19,18 @@ export async function run(t) {
   await t.assert(await t.exists('village-hero-xp'), 'XP bar shown');
   await t.screenshot('village-default');
 
-  t.step('hover a building hotspot: nameplate and service description appear');
+  t.step('hover front-row and back-row building hotspots: nameplate, gold rim and street sign appear');
   await t.hover('village-hotspot-smithy');
   await t.waitForTestId('village-plate');
   const plate = await t.text('village-plate');
   await t.assert(/Iron & Ichor/.test(plate) && /runes/i.test(plate), `expected Smithy nameplate (got "${plate}")`);
   await t.screenshot('village-hover-smithy');
+
+  await t.hover('village-hotspot-chapel');
+  await t.waitForTestId('village-plate');
+  const chapelPlate = await t.text('village-plate');
+  await t.assert(/Chapel of Ash/.test(chapelPlate) && /stress/i.test(chapelPlate), `expected Chapel nameplate (got "${chapelPlate}")`);
+  await t.screenshot('village-hover-chapel');
 
   t.step('each of the 8 buildings opens the right screen and Back returns to village');
   const shopBuildings = ['market', 'smithy', 'apothecary', 'scriptorium', 'chapel', 'surgeon'];

@@ -97,7 +97,7 @@
   align-items: flex-start;
 }
 .ds-portrait {
-  width: 40px;
+  width: 48px;
   height: 48px;
   image-rendering: pixelated;
   flex: none;

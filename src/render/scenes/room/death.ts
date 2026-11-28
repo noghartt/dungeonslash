@@ -55,9 +55,9 @@ export class DeathScene implements Scene {
 
   private compose(): PixelBuffer {
     const s = gameStore.get();
-    const bd = roomBackdrop({ dungeon: s.run?.dungeon ?? 'ossuary', roomType: 'combat' });
-    const f = bd.begin(this.t, 0);
-    const floor = bd.floorY;
+    const bd = roomBackdrop(s, 'combat');
+    const f = bd.begin(this.t, { light: 0 });
+    const floor = bd.stage.floorY;
     const x = 320;
     // the pool spreads for ~6 s
     const grow = Math.min(1, this.t / 6000);

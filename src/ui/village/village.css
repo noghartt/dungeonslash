@@ -33,10 +33,15 @@
   box-shadow: inset 0 0 0 1px var(--ds-gold);
 }
 
+.ds-screen > .ds-village__pips {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
 .ds-village__building-pip {
   position: absolute;
-  bottom: 6px;
-  right: 4px;
   width: 6px;
   height: 6px;
   background: var(--ds-blood-bright);

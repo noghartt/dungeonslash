@@ -146,6 +146,23 @@ export class Driver {
     await this.checkErrors();
   }
 
+  /**
+   * Click `testid` if it shows up within `timeout` ms (default 1500) and return true; return false when it does not. For optional
+   * steps such as a confirm modal that some builds show and others do not. Page errors still fail the scenario.
+   */
+  async clickIfPresent(testid, { timeout = 1500 } = {}) {
+    this.log(`clickIfPresent ${testid}`);
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+      await this.checkErrors();
+      const h = await this.page.$(sel(testid));
+      if (h && (await h.boundingBox())) { await this.click(testid); return true; }
+      await sleep(50);
+    }
+    this.log(`clickIfPresent ${testid}: not shown`);
+    return false;
+  }
+
   async hover(testid) {
     this.log(`hover ${testid}`);
     const h = await this.waitForTestId(testid);
