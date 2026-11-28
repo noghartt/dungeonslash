@@ -22,6 +22,8 @@ import {
   effectiveEquipment,
   pathToNode,
   refundNode,
+  sealedScrollSlots,
+  syncScrollSlotCount,
 } from './index';
 
 const gen = (): GenContext => ({ rng: seedRng(1), ids: { next: 1 } });
@@ -137,34 +139,66 @@ describe('relic keystones', () => {
   });
 });
 
-describe('tree changes with prepared scrolls', () => {
-  it('refusing a refund that would drop a prepared scroll leaves the hero untouched', () => {
+describe('tree changes with prepared scrolls (sealed slots, #476)', () => {
+  it('a refund that lowers scrollSlots keeps every prepared scroll in place; the excess slot is sealed', () => {
     const h = blankHero({ origin: 'occultist' });
     h.skillPoints = 20;
     for (const id of pathToNode(h, 'the_black_library')) expect(allocateNode(h, id).ok).toBe(true);
     const n = h.inventory.scrolls.length;
     expect(n).toBe(computeStats(h).stats.scrollSlots);
     h.inventory.scrolls = Array.from({ length: n }, (_, i) => item('scroll_pyre', { id: `s${i}` }));
-    const before = structuredClone(h);
-    expect(canRefund(h, 'the_black_library')).toMatchObject({ ok: false, reason: 'no_space' });
-    expect(refundNode(h, 'the_black_library')).toMatchObject({ ok: false, reason: 'no_space' });
-    expect(h).toEqual(before);
-    h.inventory.scrolls[0] = null;
+    expect(canRefund(h, 'the_black_library').ok).toBe(true);
     expect(refundNode(h, 'the_black_library').ok).toBe(true);
-    expect(h.inventory.scrolls.map((x) => x?.id)).toEqual(Array.from({ length: n - 1 }, (_, i) => `s${i + 1}`));
+    const slots = computeStats(h).stats.scrollSlots;
+    expect(slots).toBe(n - 1);
+    expect(h.inventory.scrolls.map((x) => x?.id)).toEqual(Array.from({ length: n }, (_, i) => `s${i}`));
+    expect(sealedScrollSlots(h, slots)).toEqual([n - 1]);
+    // the stat recovers: the seal lifts, nothing moved
+    expect(allocateNode(h, 'the_black_library').ok).toBe(true);
+    expect(sealedScrollSlots(h, computeStats(h).stats.scrollSlots)).toEqual([]);
+    expect(h.inventory.scrolls).toHaveLength(n);
   });
 
-  it('a buffed scroll slot does not block unrelated allocations when the run context is passed', () => {
+  it('trims only EMPTY excess slots and never moves an occupied one', () => {
+    const h = blankHero({ origin: 'templar' });
+    h.inventory.scrolls = [null, item('scroll_pyre', { id: 'a' }), null, item('scroll_pyre', { id: 'b' }), null];
+    syncScrollSlotCount(h, 2);
+    expect(h.inventory.scrolls.map((x) => x?.id ?? null)).toEqual([null, 'a', null, 'b']); // b keeps index 3
+    syncScrollSlotCount(h, 6);
+    expect(h.inventory.scrolls.map((x) => x?.id ?? null)).toEqual([null, 'a', null, 'b', null, null]);
+    syncScrollSlotCount(h, 0);
+    expect(h.inventory.scrolls.map((x) => x?.id ?? null)).toEqual([null, 'a', null, 'b']);
+    expect(sealedScrollSlots(h, 0)).toEqual([0, 1, 2, 3]);
+    h.inventory.scrolls[3] = null; // unprepared by hand
+    syncScrollSlotCount(h, 1);
+    expect(h.inventory.scrolls.map((x) => x?.id ?? null)).toEqual([null, 'a']);
+  });
+
+  it('[null, null, C] at stat 1 stays as is; recovery to 3 unseals C in place', () => {
+    const h = blankHero({ origin: 'templar' });
+    h.inventory.scrolls = [null, null, item('scroll_pyre', { id: 'C' })];
+    syncScrollSlotCount(h, 1);
+    expect(h.inventory.scrolls.map((x) => x?.id ?? null)).toEqual([null, null, 'C']);
+    expect(sealedScrollSlots(h, 1)).toEqual([1, 2]);
+    // an unrelated allocation while C is sealed succeeds and moves nothing
+    h.skillPoints = 1;
+    expect(allocateNode(h, 'ring_0').ok).toBe(true);
+    expect(h.inventory.scrolls.map((x) => x?.id ?? null)).toEqual([null, null, 'C']);
+    syncScrollSlotCount(h, 3);
+    expect(h.inventory.scrolls.map((x) => x?.id ?? null)).toEqual([null, null, 'C']);
+    expect(sealedScrollSlots(h, 3)).toEqual([]);
+  });
+
+  it('allocations with prepared scrolls in buffed slots never move them', () => {
     const boon = { buffs: [{ id: 'b', name: 'Boon', positive: true, bonus: { modifiers: [{ target: 'scrollSlots' as const, kind: 'flat' as const, value: 1 }] } }] };
     const h = blankHero({ origin: 'templar' });
     h.skillPoints = 3;
     h.inventory.scrolls = [item('scroll_pyre', { id: 's1' }), item('scroll_pyre', { id: 's2' })];
-    const before = structuredClone(h);
-    expect(allocateNode(h, 'ring_0')).toMatchObject({ ok: false, reason: 'no_space' });
-    expect(h).toEqual(before);
-    expect(allocateNode(h, 'ring_0', boon).ok).toBe(true);
+    expect(allocateNode(h, 'ring_0').ok).toBe(true); // village stats: 1 slot, the 2nd is sealed, not moved
     expect(h.inventory.scrolls.map((x) => x?.id)).toEqual(['s1', 's2']);
-    expect(canRefund(h, 'ring_0', boon).ok).toBe(true);
+    expect(allocateNode(h, 'ring_1', boon).ok).toBe(true);
+    expect(sealedScrollSlots(h, computeStats(h, boon).stats.scrollSlots)).toEqual([]);
+    expect(canRefund(h, 'ring_1', boon).ok).toBe(true);
   });
 });
 
@@ -202,7 +236,7 @@ describe('createHero (real kits)', () => {
     expect(t.inventory.equipment.belt?.baseId).toBe('leather_belt');
     expect(computeStats(t).armorByPart.torso).toBeGreaterThan(0);
     const o = createHero({ name: 'O', origin: 'occultist' }, gen());
-    expect(o.inventory.scrolls.map((x) => x?.baseId)).toEqual(['scroll_ember_volley', 'scroll_rite_of_mending']);
+    expect(o.inventory.scrolls.map((x) => x?.baseId)).toEqual(['tome_ember_volley', 'scroll_rite_of_mending']);
     const g = createHero({ name: 'G', origin: 'gravedigger' }, gen());
     expect(g.inventory.equipment.mainHand?.baseId).toBe('gravedigger_shovel');
     expect(g.inventory.equipment.offHand).toBeNull();

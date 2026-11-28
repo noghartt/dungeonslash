@@ -154,8 +154,18 @@ describe('computeStats', () => {
   it('wounds, afflictions, virtues, traumas and buffs feed in', () => {
     const h = hero();
     severLimb(h.body, 'legL', ctx());
-    expect(computeStats(h).stats.speed).toBe(50);
+    expect(computeStats(h).stats.speed).toBe(65); // severed leg: 35% less speed (ruling #502)
     expect(computeStats(h).stats.dodge).toBe(2.5);
+    h.body.prosthetics.legL = 'peg_leg'; // function 0.5: half the penalty
+    expect(computeStats(h).stats.speed).toBe(83); // 100 × (1 − 0.175) = 82.5 → 83
+    expect(computeStats(h).stats.dodge).toBe(3.75);
+    h.body.prosthetics.legL = 'iron_leg'; // function 1: none
+    expect(computeStats(h).stats.speed).toBe(100);
+    delete h.body.prosthetics.legL;
+    const m = hero();
+    addWound(m.body, 'mangled', ctx(), { part: 'legR' });
+    expect(computeStats(m).stats.speed).toBe(75); // mangled leg: 25% less speed, 50% less dodge
+    expect(computeStats(m).stats.dodge).toBe(2.5);
     addWound(h.body, 'sepsis', ctx());
     expect(computeStats(h).stats.maxHp).toBe(69); // (60 + 4·(10 − 2)) × 0.75
     h.mind.virtue = 'powerful';

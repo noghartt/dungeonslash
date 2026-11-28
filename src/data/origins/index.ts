@@ -138,7 +138,7 @@ const ORIGIN_LIST: OriginDef[] = [
       { baseId: 'rope_belt' },
       { baseId: 'satchel' },
       { baseId: 'reliquary_pouch' },
-      { baseId: 'scroll_ember_volley' },
+      { baseId: 'tome_ember_volley' },
       { baseId: 'scroll_rite_of_mending' },
       { baseId: 'blood_vial', count: 1 },
       { baseId: 'bandage', count: 2 },

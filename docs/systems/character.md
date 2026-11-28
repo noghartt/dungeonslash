@@ -16,7 +16,7 @@ Tree starts: templar north, hunter east, occultist south, gravedigger west.
 |---|---|---|---|
 | `templar` | STR+4 VIT+3 WIL+1 | +10% Holy Resistance; +5% Injury Resistance | longsword, kite_shield, chainmail, iron_sallet, leather_belt, satchel, reliquary_pouch, blood_vial×2, bandage×2, ration×2, torch_bundle×1 |
 | `hunter` | AGI+4 PER+3 LCK+1 | +10% Critical Multiplier; +2 Trap Sense | serrated_cleaver, flintlock_pistol, hunter_coat, leather_belt, satchel, reliquary_pouch, quicksilver_bullets×12, blood_vial×2, bandage×2, ration×2 |
-| `occultist` | INT+4 WIL+3 PER+1 | +10% Occult Resistance; +5 Maximum Essence | ritual_dagger, grimoire_catalyst, occult_vestments, rope_belt, satchel, reliquary_pouch, scroll_ember_volley, scroll_rite_of_mending, blood_vial×1, bandage×2, ration×2 |
+| `occultist` | INT+4 WIL+3 PER+1 | +10% Occult Resistance; +5 Maximum Essence | ritual_dagger, grimoire_catalyst, occult_vestments, rope_belt, satchel, reliquary_pouch, tome_ember_volley, scroll_rite_of_mending, blood_vial×1, bandage×2, ration×2 |
 | `gravedigger` | PER+3 LCK+3 VIT+2 | +2 Search Power; +10% Gold Find | gravedigger_shovel, lantern, leather_jerkin, leather_belt, satchel, reliquary_pouch, crypt_key, blood_vial×1, bandage×2, ration×2, torch_bundle×1 |
 
 Starting-kit placement (`createHero`): (1) items with equipment slots go into the first free slot `canEquip`
@@ -161,8 +161,7 @@ over links, ties broken by allocation order then link order (stable preview); it
 allocatePath, exported for other actions that change maxHp / maxEssence / scrollSlots, e.g. equipment): parts above
 their new maximum drop to it (`clampBody`) and essence is clamped to the new maxEssence; a HIGHER maximum refills
 nothing, so swapping +HP / +essence gear or nodes back and forth can never farm resources. Prepared scroll slots
-grow with empty slots at the end or shrink by dropping empty slots from the end. A change that would leave more
-prepared scrolls than slots is refused with `no_space` (`canRefund` reports it too) and the hero is left untouched. During an expedition pass the run
+follow `syncScrollSlotCount` (below): a refund that lowers `scrollSlots` is allowed and seals the excess. During an expedition pass the run
 context: `allocateNode / refundNode / allocatePath / canRefund(hero, nodeId, { light, buffs })`, so buffed
 maxima and buffed scroll slots count (sim/run's `lethe_water` must do this).
 
@@ -279,6 +278,18 @@ The 8 GDD keystones use their `KeystoneId` (`node.keystone` set); the 4 extras (
 | w_nw | Luck (+2 Luck) · Vitality (+2 Vitality) |
 | nw_n | Willpower (+2 Willpower) · Strength (+2 Strength) |
 
+### Prepared scroll slots vs the `scrollSlots` stat (coordinator rule #476)
+
+Nothing is ever forced out of a prepared slot. Slots with index ≥ `scrollSlots` are **sealed**: the scroll stays
+but cannot be cast (sim-combat: failed requirement; tactics skip it), the UI shows the seal and its reason
+(concussion, sepsis, expired boon…). The player may unprepare it by hand; it unseals when the stat recovers.
+Sync (`syncScrollSlotCount(hero, slots)` in sim/stats; sim-world's sync points: after every fight, on room
+entry, at Rest, on return to the village, after village actions that change stats; tree actions call it
+themselves): GROW to the stat at once; TRIM trailing empty slots beyond the stat; never move an occupied slot
+(an empty slot in the middle stays, so the scrolls after it keep their index). `sealedScrollSlots(hero, slots)`
+lists the sealed indices. Invariant (outside fights): `scrolls.length === max(scrollSlots, last occupied index
++ 1)`, i.e. `≥ scrollSlots` and the last slot beyond the stat is occupied.
+
 ## 7. Body (GDD §4.1, ADR 0006; src/sim/body/body.ts)
 
 **Part HP**: `partMaxHp(maxHp, p) = round(maxHp × share / 100)` (head 12, arms/legs 13 each), torso takes the
@@ -316,8 +327,8 @@ both effectively lost: the Blind penalty below (ignored with `eldritch_sight`).
 | limb wound | arm | leg |
 |---|---|---|
 | fracture | −15% Physical Damage; −8% Accuracy | 10% reduced Speed; −8% Dodge; −15% Flee Chance |
-| mangled | −10% Physical Damage; −10% Accuracy | 50% less Dodge; 50% less Speed |
-| severed | −10% Physical Damage; −10% Accuracy | 50% less Dodge; 50% less Speed |
+| mangled | −10% Physical Damage; −10% Accuracy | 50% less Dodge; 25% less Speed |
+| severed | −10% Physical Damage; −10% Accuracy | 50% less Dodge; 35% less Speed |
 
 Blind: −50 accuracy, −10 critChance, −10 searchPower, −10 trapSense.
 
@@ -328,10 +339,10 @@ A fitted limb prosthetic replaces the limb-wound penalty above with its own modi
 
 | id | sockets | function | grip / walks / sees | modifiers |
 |---|---|---|---|---|
-| `hook_hand` | armL, armR | 0.5 | oneHanded | −5% Accuracy; +5% Bleed Resistance |
+| `hook_hand` | armL, armR | 0.5 | oneHanded | +5% Bleed Resistance |
 | `clockwork_arm` | armL, armR | 1 | any | +2 Strength; 3% reduced Speed |
-| `peg_leg` | legL, legR | 0.5 | walks | 20% less Dodge; 15% less Speed; −15% Flee Chance |
-| `iron_leg` | legL, legR | 1 | walks | 10% less Dodge; 5% reduced Speed; +5% Injury Resistance |
+| `peg_leg` | legL, legR | 0.5 | walks | −15% Flee Chance |
+| `iron_leg` | legL, legR | 1 | walks | +5% Injury Resistance |
 | `glass_eye` | eyeL, eyeR | 0 |  | +5% Stress Resistance; +1 Luck |
 | `eldritch_eye` | eyeL, eyeR | 1 | sees | +2 Intellect; +10% Occult Resistance; −10% Stress Resistance |
 
