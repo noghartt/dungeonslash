@@ -53,5 +53,36 @@ export function buildHero(api, origin, tierName, seed) {
       hero.inventory.equipment[slot] = api.items.generateItem(item.baseId, ctx, { ilvl: tier.gear.ilvl, rarity: tier.gear.rarity });
     }
   }
+  restoreHero(api, hero);
   return hero;
+}
+
+/**
+ * Leaving levelling and gear changes behind: every healthy part at the (new) maximum, no Death's Door, full essence, no
+ * stress, scroll slots resized to the final `scrollSlots` stat. Wounds and prosthetics are left alone (the kits have none).
+ * Without this a hero levelled up after creation carries the HP / essence of its level-1 self.
+ */
+export function restoreHero(api, hero) {
+  api.inventory?.syncScrollSlots?.(hero, api.stats.computeStats(hero).stats.scrollSlots);
+  const st = api.stats.computeStats(hero).stats;
+  const fresh = api.body.createBody(st.maxHp);
+  for (const [id, part] of Object.entries(hero.body.parts)) if (part.condition === 'ok') part.hp = fresh.parts[id].hp;
+  hero.body.deathsDoor = false;
+  api.body.clampBody?.(hero.body, st.maxHp);
+  hero.essence = Math.round(st.maxEssence ?? 0);
+  hero.mind.stress = 0;
+}
+
+/** Problems of a freshly built archetype (empty = at full health with nothing carried over from level 1). */
+export function archetypeProblems(api, hero) {
+  const out = [];
+  const st = api.stats.computeStats(hero).stats;
+  for (const [id, part] of Object.entries(hero.body.parts)) {
+    const max = api.body.partMaxHp(st.maxHp, id);
+    if (part.condition === 'ok' && part.hp !== max) out.push(`${id} hp ${part.hp}/${max}`);
+  }
+  if (Math.round(st.maxEssence ?? 0) !== hero.essence) out.push(`essence ${hero.essence}/${Math.round(st.maxEssence ?? 0)}`);
+  if (hero.body.wounds.length) out.push(`${hero.body.wounds.length} wound(s)`);
+  if (hero.mind.stress) out.push(`stress ${hero.mind.stress}`);
+  return out;
 }

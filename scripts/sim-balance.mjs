@@ -7,7 +7,7 @@
 // Usage: pnpm sim:balance [--fights N] [--depths 1,2,3] [--tiers starter,l4] [--origins templar,…] [--kinds combat,elite,boss]
 //                         [--dungeons ossuary,crimson_cathedral] [--seed S] [--light L] [--max-turns T] [--detail] [--strict]
 //   --fights N       fights per (origin, tier, dungeon, depth, kind) cell (default 100)
-//   --encounters M   distinct encounters sampled per (dungeon, depth, kind) via dungeon.rollEncounter (default 12)
+//   (every fight index rolls its own encounter with dungeon.rollEncounter, so encounter weights are respected)
 //   --light L        run light at fight start (default 80 = 'dim')      --max-turns T   stalemate guard (default 500)
 //   --detail         also print every cell (default: aggregated over origins and dungeons, with the origin spread)
 //   --strict         warnings (out-of-band cells, origin outliers) fail too     --out DIR   artifact root (artifacts/sim)
@@ -23,14 +23,14 @@ import { band, loadTargets, targetFor } from './lib/balance-targets.mjs';
 import { isNotImplemented } from './lib/not-implemented.mjs';
 import { ensureOutDir } from './lib/outdir.mjs';
 import { c, fmt, pct, table } from './lib/report.mjs';
-import { ORIGINS, TIERS, buildHero } from './lib/sim-archetypes.mjs';
+import { ORIGINS, TIERS, archetypeProblems, buildHero } from './lib/sim-archetypes.mjs';
 import { mulberry32 } from './lib/sim-fuzz.mjs';
+import { hashSeed } from './lib/sim-hash.mjs';
 import { checkEvents, checkHero, checkJson } from './lib/sim-invariants.mjs';
 import { createSimLoader } from './lib/sim-loader.mjs';
 
 const { values } = parseCli({
   fights: { type: 'string', default: '100', description: 'fights per cell' },
-  encounters: { type: 'string', default: '12', description: 'encounters sampled per dungeon/depth/kind' },
   depths: { type: 'string', default: '1,2,3', description: 'comma-separated depths' },
   tiers: { type: 'string', default: Object.keys(TIERS).join(','), description: 'hero tiers' },
   origins: { type: 'string', default: ORIGINS.join(','), description: 'origins' },
@@ -50,7 +50,7 @@ const { values } = parseCli({
 const list = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
 const num = (s) => list(s).map(Number);
 const cfg = {
-  fights: Number(values.fights), encounters: Number(values.encounters), depths: num(values.depths), tiers: list(values.tiers), origins: list(values.origins),
+  fights: Number(values.fights), depths: num(values.depths), tiers: list(values.tiers), origins: list(values.origins),
   kinds: list(values.kinds), dungeons: list(values.dungeons), seed: Number(values.seed), light: Number(values.light), maxTurns: Number(values['max-turns']),
   detEvery: Number(values['determinism-every']),
 };
@@ -58,7 +58,7 @@ for (const t of cfg.tiers) if (!TIERS[t]) { console.error(`sim:balance: unknown 
 for (const o of cfg.origins) if (!ORIGINS.includes(o)) { console.error(`sim:balance: unknown origin "${o}" (${ORIGINS.join(', ')})`); process.exit(2); }
 const bad = (m) => { console.error(`sim:balance: ${m}`); process.exit(2); };
 if (!cfg.depths.length || cfg.depths.some((d) => !Number.isInteger(d) || d < 1)) bad('--depths must be a non-empty list of positive integers');
-for (const k of ['fights', 'encounters', 'maxTurns']) if (!Number.isInteger(cfg[k]) || cfg[k] < 1) bad(`--${k === 'maxTurns' ? 'max-turns' : k} must be a positive integer`);
+for (const k of ['fights', 'maxTurns']) if (!Number.isInteger(cfg[k]) || cfg[k] < 1) bad(`--${k === 'maxTurns' ? 'max-turns' : k} must be a positive integer`);
 if (!Number.isInteger(cfg.seed) || cfg.seed < 0) bad('--seed must be a non-negative integer');
 if (!Number.isFinite(cfg.light) || cfg.light < 0 || cfg.light > 100) bad('--light must be 0..100');
 if (!Number.isInteger(cfg.detEvery) || cfg.detEvery < 0) bad('--determinism-every must be a non-negative integer');
@@ -81,48 +81,47 @@ try {
   const need = (p) => { if (!loader.exists(p)) { console.error(c.red(`sim:balance: ${p} not found under ${loader.root}`)); process.exit(2); } return loader.load(p); };
   const api = { stats: await need('src/sim/stats/index'), items: await need('src/sim/items/index'), combat: await need('src/sim/combat/index'), dungeon: await need('src/sim/dungeon/index'), rngMod: await need('src/core/rng') };
   api.balance = loader.exists('src/sim/combat/balance') ? await loader.load('src/sim/combat/balance') : null;
+  api.body = loader.exists('src/sim/body/index') ? await loader.load('src/sim/body/index') : null;
+  api.inventory = loader.exists('src/sim/inventory/index') ? await loader.load('src/sim/inventory/index') : null;
   api.enemies = loader.exists('src/data/enemies/index') ? await loader.load('src/data/enemies/index') : null;
   const body = loader.exists('src/sim/body/index') ? await loader.load('src/sim/body/index') : null;
   const env = { validateBody: body?.validateBody, partMaxHp: body?.partMaxHp, xpToNext: api.stats.xpToNext, maxHp: (h) => api.stats.computeStats?.(h, { light: cfg.light })?.stats?.maxHp, baseOf: () => ({}), itemSize: () => ({ w: 1, h: 1 }) };
   const { targets, source } = loadTargets(values.targets);
   ensureOutDir(values.out);
 
-  // encounters per (dungeon, depth, kind)
-  const pool = {};
-  for (const dungeon of cfg.dungeons) for (const depth of cfg.depths) for (const kind of cfg.kinds) {
-    const rng = api.rngMod.seedRng(cfg.seed * 1009 + depth * 31 + kind.length);
-    const seen = new Map();
-    const pick = mulberry32(cfg.seed * 977 + depth * 13 + kind.length);
-    for (let i = 0; i < cfg.encounters * 4 && seen.size < cfg.encounters; i++) {
-      let enc;
-      try { enc = api.dungeon.rollEncounter(dungeon, depth, kind, cfg.light, rng); encounterSource = 'dungeon.rollEncounter'; }
-      catch (e) {
-        // sim-world's rollEncounter not landed yet: sample the combat tables directly (weighted, instantiated at depth)
-        if (!isNotImplemented(e) || !api.enemies?.encountersFor) throw e;
-        const table = api.enemies.encountersFor(dungeon, depth, kind);
-        if (!table.length) break;
-        let t = pick.next() * table.reduce((a, d) => a + d.weight, 0), k = 0;
-        while (k < table.length - 1 && (t -= table[k].weight) > 0) k++;
-        enc = api.enemies.instantiateEncounter(table[k], depth);
-        encounterSource = 'data/enemies tables (dungeon.rollEncounter not implemented yet)';
-      }
-      seen.set(JSON.stringify(enc), enc);
+  // One encounter ROLL per fight index f, shared by every hero archetype (paired comparisons): weights are respected
+  // exactly as dungeon.rollEncounter / the encounter tables define them, not flattened to "each distinct encounter once".
+  const rollEncounter = (dungeon, depth, kind, f) => {
+    const seed = hashSeed(cfg.seed, dungeon, depth, kind, f);
+    try {
+      const enc = api.dungeon.rollEncounter(dungeon, depth, kind, cfg.light, api.rngMod.seedRng(seed));
+      encounterSource = 'dungeon.rollEncounter';
+      return enc;
+    } catch (e) {
+      // sim-world's rollEncounter not landed yet: a weighted pick from the combat tables, instantiated at the depth
+      if (!isNotImplemented(e) || !api.enemies?.encountersFor) throw e;
+      const table = api.enemies.encountersFor(dungeon, depth, kind);
+      if (!table.length) throw new Error(`no ${kind} encounters for ${dungeon} depth ${depth}`);
+      let t = mulberry32(seed).next() * table.reduce((a, d) => a + d.weight, 0), k = 0;
+      while (k < table.length - 1 && (t -= table[k].weight) > 0) k++;
+      encounterSource = 'data/enemies tables, weighted (dungeon.rollEncounter not implemented yet)';
+      return api.enemies.instantiateEncounter(table[k], depth);
     }
-    pool[`${dungeon}|${depth}|${kind}`] = [...seen.values()];
-    if (!pool[`${dungeon}|${depth}|${kind}`].length) throw new Error(`rollEncounter produced no encounters for ${dungeon} depth ${depth} ${kind}`);
-  }
+  };
+  // fail early (and cleanly as "not implemented") when the encounter source is missing entirely
+  for (const dungeon of cfg.dungeons) for (const depth of cfg.depths) for (const kind of cfg.kinds) rollEncounter(dungeon, depth, kind, 0);
 
   const t0 = Date.now();
   let fightNo = 0;
   for (const tier of cfg.tiers) for (const origin of cfg.origins) {
     const hero = buildHero(api, origin, tier, cfg.seed);
+    if (api.body) { const bad = archetypeProblems(api, hero); if (bad.length) errors.push(`archetype ${tier}/${origin} is not at full health after building: ${bad.join(', ')}`); }
     const hero0 = JSON.stringify(hero);
     const maxHp0 = hpOf(hero);
     for (const dungeon of cfg.dungeons) for (const depth of cfg.depths) for (const kind of cfg.kinds) {
-      const encs = pool[`${dungeon}|${depth}|${kind}`];
       const cell = { tier, origin, dungeon, depth, kind, n: 0, wins: 0, fled: 0, stalemates: 0, turns: [], hpLost: [], stress: [], wounds: [], severed: [], consumed: [], deaths: {}, encounters: {} };
       for (let f = 0; f < cfg.fights; f++) {
-        const enc = encs[f % encs.length];
+        const enc = rollEncounter(dungeon, depth, kind, f);
         const seed = cfg.seed * 100003 + fightNo++;
         const opts = { keepEvents: true, maxTurns: cfg.maxTurns, context: { light: cfg.light, dungeon, depth, roomType: kind, ambush: 'none', canFlee: kind !== 'boss' } };
         let fr;
