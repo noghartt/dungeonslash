@@ -45,7 +45,7 @@ export function ExtractionScreen(_props: ScreenProps) {
               </StatLine>
               {(last.debtRepaid ?? 0) > 0 && (
                 <StatLine label="To the Gravedigger" testid="extraction-debt" tone="hurt">
-                  <span data-repaid={last.debtRepaid} data-debt={last.debt ?? 0}>{`${last.debtRepaid} repaid${last.debt ? ` · ${last.debt} still owed` : ' · debt cleared'}`}</span>
+                  <span data-repaid={last.debtRepaid} data-debt={last.debt ?? 0}>{`${last.debtRepaid} repaid (half of what came home)${last.debt ? ` · ${last.debt} still owed` : ' · debt cleared'}`}</span>
                 </StatLine>
               )}
               <StatLine label="Experience" testid="extraction-xp">{`${last.counters.xpGained} XP`}</StatLine>

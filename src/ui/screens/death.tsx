@@ -12,7 +12,7 @@ import { game } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
 import { state } from '../../app/store';
 import { getTraumaDef } from '../../data/body';
-import { DEBT_PRICE_PCT } from '../../data/ids';
+import { DEBT_CAP, DEBT_PRICE_PCT } from '../../data/ids';
 import { mindIcon } from '../../render/icons';
 import { DeathScene } from '../../render/scenes/room/death';
 import { Button, Icon } from '../base';
@@ -84,8 +84,12 @@ export function DeathScreen(_props: ScreenProps) {
       )}
       {last && (last.deathFee ?? 0) > 0 && (
         <p class="death-fee" data-testid="death-fee" data-fee={last.deathFee} data-paid={last.feePaid ?? 0} data-debt={last.debt ?? 0}>
-          {`The Gravedigger bills ${last.deathFee} gold for the patching: ${last.feePaid ?? 0} taken from the Vault`}
-          {(last.debtAdded ?? 0) > 0 ? <span class="ds-blood">{`, ${last.debtAdded} owed. Debt ${last.debt ?? last.debtAdded}: village prices +${DEBT_PRICE_PCT}% until it is paid.`}</span> : '.'}
+          {`The Gravedigger bills ${last.deathFee} gold for the patching and takes at most half of what the Vault holds: ${last.feePaid ?? 0} paid`}
+          {(last.debtAdded ?? 0) > 0 ? (
+            <span class="ds-blood">{`, ${last.debtAdded} owed. Debt ${last.debt ?? last.debtAdded} (never more than ${DEBT_CAP}): half of every later income repays it, village prices +${DEBT_PRICE_PCT}% until then.`}</span>
+          ) : (
+            '.'
+          )}
         </p>
       )}
       <p class="death-kept ds-dim">{`You keep your level, your tree and the stash. ${last ? `${plural(last.counters.roomsCleared, 'room')} walked, ${plural(last.counters.kills, 'kill')}.` : ''}`}</p>
