@@ -92,6 +92,23 @@ export async function run(t) {
   await t.waitFor(async () => !(await t.exists(`container-${ids.case}`)), { label: 'container window closed' });
   t.assert((await t.screen()) === 'stash', 'Esc left the stash screen');
 
+  t.step('a container window does not outlive the screen');
+  await rightClick(t, `inv-item-${ids.case}`);
+  await t.click('inv-menu-open');
+  await t.waitForTestId(`container-${ids.case}`);
+  await t.click('stash-back');
+  await t.waitForScreen('village');
+  await t.waitFor(async () => !(await t.exists(`container-${ids.case}`)) && !(await t.exists('inv-layer')), { label: 'no window, no layer on the village' });
+  await t.navigate('stash');
+  await t.waitForScreen('stash');
+  await t.waitForTestId(`inv-item-${ids.case}`);
+  // the layer mounts from an effect (after paint): wait for it, then make sure there is only one
+  await t.waitFor(async () => (await t.eval(() => document.querySelectorAll('[data-testid="inv-layer"]').length)) >= 1, { label: 'layer back' });
+  await t.sleep(100);
+  const layers = await t.eval(() => document.querySelectorAll('[data-testid="inv-layer"]').length);
+  t.assert(layers === 1, `exactly one inventory layer after reopening the stash, got ${layers}`);
+  t.assert(!(await t.exists(`container-${ids.case}`)), 'a stale container window came back');
+
   t.step('relic and cursed tooltips, Shift compares');
   await t.hover(`inv-item-${ids.relic}`);
   await t.waitForTestId('item-tooltip');
