@@ -7,13 +7,24 @@ export const fail = <T = never>(reason: Extract<Result<T>, { ok: false }>['reaso
   message === undefined ? { ok: false, reason } : { ok: false, reason, message };
 
 /**
- * Run `fn` on a deep copy of the state and commit the copy only when it succeeds, so failing multi-step actions
- * leave the state untouched (types.ts rule 4). Top-level fields are reassigned on the original object.
+ * Run a multi-step action in place and roll the whole state back when it fails (or throws), so failing actions
+ * leave the state untouched (types.ts rule 4). On success references into the state stay valid; on failure the
+ * top-level fields are restored from a snapshot.
  */
 export function transact<T>(state: GameState, fn: (draft: GameState) => Result<T>): Result<T> {
-  const draft = structuredClone(state);
-  const result = fn(draft);
-  if (result.ok) Object.assign(state, draft);
+  const snapshot = structuredClone(state);
+  const restore = (): void => {
+    for (const key of Object.keys(state) as (keyof GameState)[]) delete state[key];
+    Object.assign(state, snapshot);
+  };
+  let result: Result<T>;
+  try {
+    result = fn(state);
+  } catch (e) {
+    restore();
+    throw e;
+  }
+  if (!result.ok) restore();
   return result;
 }
 

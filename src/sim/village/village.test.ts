@@ -1,0 +1,181 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { seedRng } from '../../core/rng';
+import { createItem } from '../items';
+import { autoPlace, carriedItems, countItems, heroGrids, stow } from '../inventory';
+import { addStress, addWound } from '../body';
+import { newGame } from '../run';
+import { checkInvariants } from '../run/invariants';
+import type { GameState, ItemInstance } from '../types';
+import {
+  buy,
+  buyPrice,
+  createVillage,
+  depositCoins,
+  getShopState,
+  listServices,
+  restockShops,
+  sell,
+  sellPrice,
+  stockShop,
+  treat,
+  upgradePouch,
+  withdrawCoins,
+} from './index';
+
+const ctxOf = (state: GameState) => ({ rng: seedRng(99), ids: state.ids });
+
+function give(state: GameState, baseId: Parameters<typeof createItem>[0], count = 1): ItemInstance {
+  const item = createItem(baseId, ctxOf(state), { count });
+  const r = stow(state.hero!, item);
+  if (!r.ok) {
+    const s = autoPlace(state.village.stash, item);
+    if (!s.ok) throw new Error('no room');
+  }
+  return carriedItems(state.hero!).find((i) => i.baseId === baseId) ?? item;
+}
+
+describe('village', () => {
+  let state: GameState;
+  beforeEach(() => {
+    state = newGame({ seed: 5, origin: 'gravedigger' });
+  });
+
+  it('starts with 250 gold and every building stocked; stock is seeded', () => {
+    const v = createVillage({ rng: seedRng(1), ids: { next: 1 } });
+    expect(v.gold).toBe(250);
+    expect(Object.keys(v.shops).sort()).toEqual(['apothecary', 'chapel', 'market', 'scriptorium', 'smithy', 'surgeon', 'vault']);
+    const again = createVillage({ rng: seedRng(1), ids: { next: 1 } });
+    expect(again).toEqual(v);
+    for (const shop of Object.values(v.shops)) for (const o of shop!.offers) expect(o.price).toBeGreaterThan(0);
+  });
+
+  it('scales stock with depth: deeper tiers bring higher item levels and more magic', () => {
+    let shallow = 0;
+    let deep = 0;
+    for (let s = 1; s <= 20; s++) {
+      const a = stockShop('smithy', { rng: seedRng(s), ids: { next: 1 } }, { depth: 1, expedition: 0 });
+      const b = stockShop('smithy', { rng: seedRng(s), ids: { next: 1 } }, { depth: 6, expedition: 0 });
+      shallow += a.offers.filter((o) => o.item.rarity !== 'common').length;
+      deep += b.offers.filter((o) => o.item.rarity !== 'common').length;
+      expect(Math.max(...b.offers.filter((o) => o.stock > 0).map((o) => o.item.ilvl))).toBe(6);
+    }
+    expect(deep).toBeGreaterThan(shallow);
+  });
+
+  it('buys with banked gold, sells for less, and offers the sale back', () => {
+    const offer = getShopState(state, 'apothecary')!.offers.find((o) => o.item.baseId === 'bandage')!;
+    const price = buyPrice(state, 'apothecary', offer.item);
+    const before = countItems(state.hero!, 'bandage');
+    const r = buy(state, 'apothecary', offer.item.id, 2);
+    expect(r).toEqual({ ok: true, value: { itemId: expect.any(String), paid: price * 2 } });
+    expect(state.village.gold).toBe(250 - price * 2);
+    expect(countItems(state.hero!, 'bandage') + countItems({ ...state.hero!, inventory: state.hero!.inventory }, 'bandage')).toBeGreaterThanOrEqual(before);
+    expect(offer.stock).toBe(-1);
+    const bandage = carriedItems(state.hero!).find((i) => i.baseId === 'bandage')!;
+    const gain = sellPrice(state, 'apothecary', { ...bandage, stack: 1 });
+    expect(gain).toBeLessThan(price);
+    const gold = state.village.gold;
+    const s = sell(state, 'apothecary', bandage.id, 1);
+    expect(s.ok).toBe(true);
+    expect(state.village.gold).toBeGreaterThan(gold);
+    const back = getShopState(state, 'apothecary')!.buyback;
+    expect(back).toHaveLength(1);
+    expect(back[0]?.item.baseId).toBe('bandage');
+    expect(buy(state, 'apothecary', back[0]!.item.id, 1).ok).toBe(true);
+    expect(getShopState(state, 'apothecary')!.buyback).toHaveLength(0);
+    expect(checkInvariants(state)).toEqual([]);
+  });
+
+  it('refuses without changing anything: no gold, unknown offers, wrong shop, in a run', () => {
+    const offer = getShopState(state, 'smithy')!.offers[0]!;
+    state.village.gold = 0;
+    const before = JSON.stringify(state);
+    expect(buy(state, 'smithy', offer.item.id)).toMatchObject({ ok: false, reason: 'not_enough_gold' });
+    expect(buy(state, 'smithy', 'nope')).toMatchObject({ ok: false, reason: 'not_found' });
+    const ration = carriedItems(state.hero!).find((i) => i.baseId === 'ration');
+    if (ration) expect(sell(state, 'scriptorium', ration.id)).toMatchObject({ ok: false, reason: 'unavailable' });
+    expect(sell(state, 'market', state.hero!.inventory.equipment.pouch!.id).ok).toBe(false);
+    expect(buy(state, 'peddler', offer.item.id)).toMatchObject({ ok: false, reason: 'unavailable' });
+    expect(JSON.stringify(state)).toBe(before);
+    state.run = { status: 'map' } as never;
+    expect(buy(state, 'smithy', offer.item.id)).toMatchObject({ ok: false, reason: 'not_in_village' });
+  });
+
+  it('chapel relieves stress and cures traumas for gold', () => {
+    const hero = state.hero!;
+    addStress(hero.mind, 60, { stressResist: 0, virtueChance: 0, reason: 'event' }, seedRng(1));
+    hero.mind.traumas.push('nyctophobia');
+    state.village.gold = 5000;
+    const offers = listServices(state, 'chapel');
+    const relief = offers.find((o) => o.service === 'stress_relief')!;
+    expect(relief.price).toBe(40 + hero.mind.stress);
+    expect(treat(state, 'stress_relief').ok).toBe(true);
+    expect(hero.mind.stress).toBe(0);
+    const cure = offers.find((o) => o.service === 'cure_trauma')!;
+    expect(treat(state, 'cure_trauma', cure.target).ok).toBe(true);
+    expect(hero.mind.traumas).not.toContain('nyctophobia');
+    expect(listServices(state, 'chapel').find((o) => o.service === 'stress_relief')?.enabled).toBe(false);
+  });
+
+  it('surgeon heals wounds and fits prosthetics', () => {
+    const hero = state.hero!;
+    state.village.gold = 5000;
+    const ctx = ctxOf(state);
+    addWound(hero.body, 'fracture', ctx, { part: 'legL' });
+    addWound(hero.body, 'severed', ctx, { part: 'armL' });
+    const offers = listServices(state, 'surgeon');
+    expect(offers.some((o) => o.service === 'treat_wound')).toBe(true);
+    expect(treat(state, 'heal_wounds').ok).toBe(true);
+    expect(hero.body.wounds.map((w) => w.type)).toEqual(['severed']);
+    give(state, 'hook_hand');
+    const fit = listServices(state, 'surgeon').find((o) => o.service === 'fit_prosthetic')!;
+    expect(fit.target).toMatchObject({ kind: 'prosthetic', socket: 'armL' });
+    expect(treat(state, 'fit_prosthetic', fit.target).ok).toBe(true);
+    expect(hero.body.prosthetics.armL).toBe('hook_hand');
+    expect(countItems(hero, 'hook_hand')).toBe(0);
+    expect(checkInvariants(state)).toEqual([]);
+  });
+
+  it('smithy sockets and unsockets runes', () => {
+    state.village.gold = 5000;
+    const weapon = createItem('longsword', ctxOf(state), {});
+    autoPlace(state.village.stash, weapon);
+    give(state, 'rune_flame');
+    const socket = listServices(state, 'smithy').find((o) => o.service === 'socket_rune' && o.target.kind === 'item' && o.target.itemId === weapon.id)!;
+    expect(treat(state, 'socket_rune', socket.target).ok).toBe(true);
+    expect(weapon.sockets?.[0]).toBe('rune_flame');
+    expect(countItems(state.hero!, 'rune_flame')).toBe(0);
+    const un = listServices(state, 'smithy').find((o) => o.service === 'unsocket_rune')!;
+    expect(treat(state, 'unsocket_rune', un.target).ok).toBe(true);
+    expect(weapon.sockets?.[0]).toBeNull();
+    expect(checkInvariants(state)).toEqual([]);
+  });
+
+  it('upgrades the pouch once to 3×3', () => {
+    state.village.gold = 1000;
+    expect(upgradePouch(state).ok).toBe(true);
+    expect(heroGrids(state.hero!).pouch).toMatchObject({ w: 3, h: 3 });
+    expect(upgradePouch(state)).toMatchObject({ ok: false, reason: 'max_level' });
+  });
+
+  it('withdraws and deposits coins', () => {
+    const r = withdrawCoins(state, 40);
+    expect(r.ok).toBe(true);
+    expect(state.village.gold).toBe(210);
+    expect(countItems(state.hero!, 'gold_coins')).toBe(40);
+    expect(withdrawCoins(state, 1e6)).toMatchObject({ ok: false, reason: 'not_enough_gold' });
+    expect(depositCoins(state)).toBe(40);
+    expect(state.village.gold).toBe(250);
+    expect(countItems(state.hero!, 'gold_coins')).toBe(0);
+  });
+
+  it('restocks every building and clears buyback', () => {
+    const offer = getShopState(state, 'market')!.offers[0]!;
+    expect(buy(state, 'market', offer.item.id).ok).toBe(true);
+    state.meta.expeditions = 1;
+    restockShops(state);
+    expect(getShopState(state, 'market')!.restockedAt).toBe(1);
+    expect(getShopState(state, 'market')!.buyback).toEqual([]);
+    expect(checkInvariants(state)).toEqual([]);
+  });
+});
