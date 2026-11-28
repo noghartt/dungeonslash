@@ -109,13 +109,13 @@ export function smoke(g: PixelBuffer, a: Atmosphere, t: number) {
     if (f.kind === 'torch') {
       for (let j = 0; j < 18; j++) {
         let y = (j * 2 + t * 0.01) % 36,
-          x = f.x + Math.sin(y * 0.16 + t * 0.001) * y * 0.19;
-        for (let k = -2; k <= 2; k++)
+          x = f.x + Math.sin(y * 0.16 + t * 0.001) * y * 0.095;
+        for (let k = -1; k <= 1; k++)
           g.blend(
             Math.round(x + k),
             Math.round(f.y - 14 - y),
             ramp('stone', 8),
-            (0.15 - 0.003 * y) * (1 - Math.abs(k) / 3),
+            (0.12 - 0.003 * y) * (1 - Math.abs(k) / 2),
           );
       }
     }

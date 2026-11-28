@@ -43,6 +43,7 @@ export interface Cast {
   y: number;
   tx: number;
   ty: number;
+  floor: number;
   age: number;
   seed: number;
 }
@@ -225,10 +226,11 @@ export function castPosition(c: Cast) {
   };
 }
 export function drawCast(g: PixelBuffer, c: Cast) {
-  const { x, y } = castPosition(c),
+  const { x, y: travelY } = castPosition(c),
     { element: e, age: t, mode } = c,
     n = elements[e][0];
   const side = c.tx >= c.x ? 1 : -1;
+  const y = t >= 540 ? travelY + Math.min(1, (t - 540) / 160) * Math.max(0, (c.floor - travelY) * 0.25) : travelY;
   if (t < 200) {
     g.strokeEllipse(x - 9, y - 12, 19, 25, ramp(n, 4));
     motif(g, e, x, y, 0.35 + t / 450, t, c.seed, side);
@@ -237,7 +239,7 @@ export function drawCast(g: PixelBuffer, c: Cast) {
   if (t < 540) {
     if (mode === 'area') {
       const rad = 8 + (540 - t) / 14;
-      g.strokeEllipse(c.tx - rad, c.ty - 4, rad * 2, 8, ramp(n, 5));
+      g.strokeEllipse(c.tx - rad, c.floor - 4, rad * 2, 8, ramp(n, 5));
     }
     let px = mode === 'beam' ? c.x : x - side * 26,
       py = mode === 'beam' ? c.y : y + 5;
@@ -260,14 +262,78 @@ export function drawCast(g: PixelBuffer, c: Cast) {
     return;
   }
   const k = (t - 540) / 960;
-  for (let j = 0; j < 7; j++) {
-    const a = j * 2.4;
-    const rad = 8 + Math.min(0.55, k) * 36 + (j % 3) * 3;
-    const nx = x + Math.cos(a) * rad,
-      ny = y + Math.sin(a) * rad * 0.7 + (e === 'fire' ? -k * 15 : k * 5);
-    motif(g, e, nx, ny, Math.max(0.15, (1 - k) * (0.35 + (j % 3) * 0.12)), t + j * 60, c.seed + j, side);
+  const dark = ramp(n, 3),
+    bright = ramp(n, 6),
+    white = ramp(n, 8);
+  // Each school leaves a different wake: suspended crystal fractures, upward cinders,
+  // downwards beads, a collapsing nimbus, roots curling back into a pupil.
+  const rad = 5 + Math.sin((Math.min(1, k * 2) * Math.PI) / 2) * 21;
+  for (let j = 0; j < 8; j++) {
+    const a = j * 2.4,
+      dx = Math.cos(a),
+      dy = Math.sin(a),
+      d = rad * (0.7 + noise3(j, 2, c.seed) * 0.5);
+    const nx = x + dx * d,
+      ny = y + dy * d * 0.7;
+    if (e === 'fire') {
+      const top = ny - k * (15 + j * 3),
+        left = nx + Math.sin(k * 6 + j) * 3;
+      line(g, left, top, left + dx * 2, top + 2, dark);
+      g.set(left, top, k < 0.6 ? white : bright);
+      if (k < 0.45 && j % 2 === 0) motif(g, e, nx, ny, 0.5 - k * 0.5, t + j * 80, c.seed + j);
+    } else if (e === 'frost') {
+      const u = nx + dx * 9 * (1 - k),
+        v = ny + dy * 9 * (1 - k);
+      g.fillPolygon(
+        [
+          [nx - dy * 2, ny + dx],
+          [u, v],
+          [nx + dy * 2, ny - dx],
+          [nx - dx * 4, ny - dy * 4],
+        ],
+        dark,
+      );
+      line(g, nx - dx * 3, ny - dy * 3, u, v, k < 0.7 ? white : bright);
+    } else if (e === 'holy') {
+      line(g, x + dx * (d - 8 * (1 - k)), y + dy * (d - 8 * (1 - k)), nx, y + dy * d, bright);
+      if (j % 2 === 0 && k < 0.65) line(g, nx - 2, y + dy * d, nx + 2, y + dy * d, white);
+    } else if (e === 'bleed') {
+      const sy = ny + k * k * (16 + j * 2);
+      line(g, nx, sy - 3, nx, sy, dark);
+      g.set(nx, sy, bright);
+    } else if (e === 'blight') {
+      motif(g, e, nx + Math.sin(k * 4 + j) * 3, ny - k * 9, Math.max(0.12, (1 - k) * 0.62), t + j * 60, c.seed + j);
+    } else if (e === 'shock') {
+      if ((j + Math.floor(k * 8)) % 3 !== 0) continue;
+      let px = x,
+        py = y;
+      for (let b = 1; b <= 5; b++) {
+        const w = (noise3(j, b, Math.floor(t / 70) + c.seed) - 0.5) * 10;
+        const bx = x + (dx * d * b) / 5 - dy * w,
+          by = y + (dy * d * b) / 5 + dx * w;
+        line(g, px, py, bx, by, b < 3 ? white : bright);
+        px = bx;
+        py = by;
+      }
+    } else if (e === 'occult') {
+      let px = x,
+        py = y;
+      for (let b = 1; b <= 8; b++) {
+        const v = b / 8,
+          an = a + v * (1 + k * 2) + Math.sin(t * 0.004 + v * 3) * 0.22;
+        const bx = x + Math.cos(an) * d * v * (1 - k * 0.6),
+          by = y + Math.sin(an) * d * v;
+        line(g, px, py, bx, by, b < 3 ? bright : dark);
+        px = bx;
+        py = by;
+      }
+    } else if (j % 2 === 0 && k < 0.8) {
+      const rr = 2 + k * 5;
+      g.strokeEllipse(nx - rr, ny - rr * 0.5, rr * 2, rr, dark);
+      g.set(nx, ny, bright);
+    }
   }
-  if (k < 0.35) motif(g, e, x, y, (1 - k * 2) * 1.45, t, c.seed, side);
+  if (k < 0.35 || e === 'stress' || e === 'holy') motif(g, e, x, y, Math.max(0.15, (1 - k) * 1.25), t, c.seed, side);
 }
 export const statusColor: Record<StatusId, RampName> = {
   burn: 'gold',
@@ -302,9 +368,24 @@ export function drawStatus(g: PixelBuffer, id: StatusId, x: number, feet: number
       break;
     }
     case 'marked':
-      g.strokeEllipse(x - 6, y - 8, 13, 16, c);
-      line(g, x - 9, y, x + 9, y, c);
-      line(g, x, y - 11, x, y + 11, c);
+      {
+        const v = feet - h - 8,
+          c = ramp('blood', 7);
+        g.fillPolygon(
+          [
+            [x - 8, v],
+            [x - 3, v - 3],
+            [x + 2, v - 3],
+            [x + 8, v],
+            [x + 2, v + 3],
+            [x - 3, v + 3],
+          ],
+          ramp('blood', 2),
+        );
+        g.line(x - 7, v, x - 2, v - 3, c).line(x - 2, v - 3, x + 7, v, ramp('blood', 5));
+        g.vline(x, v - 2, v + 2, c);
+        g.vline(x - 3, v + 3, v + 5, ramp('blood', 5));
+      }
       break;
     case 'guard':
     case 'riposte':

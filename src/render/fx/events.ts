@@ -1,10 +1,40 @@
-import type { CombatEvent, CombatantId } from '../../sim/types';
+import type { CombatEvent, CombatantId, Combatant } from '../../sim/types';
 import type { CreaturePartId, StatusId } from '../../data/ids';
 import type { RampName } from '../pixel/palette';
 import type { Fluid, PartImage } from './decals';
 import { spells, statusColor, type Element, type Delivery } from './spells';
 import type { FxSystem, Impact } from './system';
+export interface CreatureLook {
+  id?: string;
+  defId?: string;
+  tags?: readonly string[];
+}
+/** Accepts EnemyDef, Combatant, a creature ID, or just the tags; no dependency on content registries. */
+export function fluidFor(input: CreatureLook | readonly string[] | string): Fluid {
+  const def: CreatureLook =
+    typeof input === 'string' ? { id: input } : Array.isArray(input) ? { tags: input } : (input as CreatureLook);
+  const id = def.defId ?? def.id,
+    t = def.tags ?? [];
+  if (t.includes('eldritch') || id === 'mimic') return 'void';
+  if (
+    t.includes('undead') ||
+    [
+      'skeleton_soldier',
+      'skeleton_archer',
+      'summoned_bone_thrall',
+      'ghoul',
+      'grave_knight',
+      'bone_warden',
+      'vampire_thrall',
+    ].includes(id ?? '')
+  )
+    return 'undead';
+  if (t.includes('blight') || id === 'rat_mother' || id === 'bone_rat_swarm') return 'bile';
+  return 'fresh';
+}
 export interface EventLook {
+  /** Supply the room's combatants so opaque instance ids resolve to their creature/tag identity. */
+  combatants?: readonly Pick<Combatant, 'id' | 'defId' | 'tags'>[];
   fluid?(id: CombatantId): Fluid;
   isSummon?(id: CombatantId): boolean;
   isHero?(id: CombatantId): boolean;
@@ -12,6 +42,8 @@ export interface EventLook {
 type Command =
   | { op: 'text'; text: string; color: RampName; crit: boolean }
   | { op: 'cast'; element: Element; mode: Delivery }
+  | { op: 'tick'; kind: 'bleed' | 'fire' | 'blight'; fluid: Fluid }
+  | { op: 'shatter' }
   | { op: 'hit'; kind: Impact; heavy: boolean }
   | {
       op: 'gore';
@@ -36,14 +68,26 @@ export function fxForCombatEvent(e: CombatEvent, ctx: EventLook = {}): Descripto
     part: 'part' in e ? e.part : undefined,
   });
   const text = (t: string, color: RampName = 'bone', crit = false) => at({ op: 'text', text: t, color, crit });
-  const fluid = () => ctx.fluid?.(target!) ?? 'fresh';
+  const creature = (id: string) => ctx.combatants?.find((c) => c.id === id);
+  const fluid = (id = target!) => ctx.fluid?.(id) ?? fluidFor(creature(id) ?? id);
   switch (e.type) {
     case 'damage': {
-      let dt = e.damageType,
-        phys = dt === 'slash' || dt === 'pierce' || dt === 'blunt';
-      let out: Descriptor[] = [text(`${e.crit ? 'CRIT ' : ''}${e.amount}`, e.crit ? 'gold' : 'bone', e.crit)];
-      if (phys) out.push(at({ op: 'hit', kind: dt as Impact, heavy: e.crit }));
-      else if (e.source !== 'spell') out.push(at({ op: 'cast', element: dt as Element, mode: 'area' }));
+      const dt = e.damageType;
+      const out: Descriptor[] = [text(`${e.crit ? 'CRIT ' : ''}${e.amount}`, e.crit ? 'gold' : 'bone', e.crit)];
+      if (e.source === 'cost' || e.source === 'overflow') return out;
+      if (e.source === 'status') {
+        const kind = dt === 'fire' ? 'fire' : dt === 'blight' ? 'blight' : dt === 'slash' ? 'bleed' : undefined;
+        return kind
+          ? [
+              text(String(e.amount), kind === 'bleed' ? 'blood' : kind === 'fire' ? 'gold' : 'sick'),
+              at({ op: 'tick', kind, fluid: fluid() }),
+            ]
+          : out;
+      }
+      if (e.source === 'skill' || e.source === 'item' || e.source === 'trigger') {
+        if (dt === 'slash' || dt === 'pierce' || dt === 'blunt') out.push(at({ op: 'hit', kind: dt, heavy: e.crit }));
+        else out.push(at({ op: 'cast', element: dt, mode: 'area' }));
+      }
       if (ctx.isHero?.(e.target)) out.push(at({ op: 'hurt' }));
       return out;
     }
@@ -51,7 +95,7 @@ export function fxForCombatEvent(e: CombatEvent, ctx: EventLook = {}): Descripto
       return e.anim === 'shoot' ? [at({ op: 'hit', kind: 'muzzle', heavy: false }, e.actor)] : [];
     case 'spellCast':
       return (e.targets.length ? e.targets : [e.actor]).map((id) => {
-        if (e.spellId === 'corpse_explosion') return at({ op: 'explode', fluid: ctx.fluid?.(id) ?? 'undead' }, id);
+        if (e.spellId === 'corpse_explosion') return at({ op: 'explode', fluid: fluid(id) }, id);
         const [element, mode] = spells[e.spellId];
         return at({ op: 'cast', element, mode }, id);
       });
@@ -68,8 +112,16 @@ export function fxForCombatEvent(e: CombatEvent, ctx: EventLook = {}): Descripto
         text(e.type === 'block' ? 'BLOCK' : 'PARRY', 'steel'),
       ];
     case 'dismember':
-    case 'gore':
-      return [at({ op: 'gore', kind: e.kind, intensity: e.intensity, fluid: fluid() })];
+    case 'gore': {
+      const id = creature(e.target)?.defId ?? e.target;
+      return [
+        at({ op: 'gore', kind: e.kind, intensity: e.intensity, fluid: fluid() }),
+        ...(e.kind === 'spray' &&
+        ['skeleton_soldier', 'skeleton_archer', 'bone_warden', 'summoned_bone_thrall'].includes(id)
+          ? [at({ op: 'shatter' })]
+          : []),
+      ];
+    }
     case 'wound':
       return [text(e.wound, 'blood')];
     case 'heal':
@@ -78,7 +130,7 @@ export function fxForCombatEvent(e: CombatEvent, ctx: EventLook = {}): Descripto
       return [text(`${e.delta > 0 ? '+' : ''}${e.delta} STRESS`, 'violet')];
     case 'deathsDoor':
       return [
-        at({ op: 'door', on: e.entered }),
+        ...(ctx.isHero && !ctx.isHero(e.target) ? [] : [at({ op: 'door', on: e.entered })]),
         text(e.entered ? "DEATH'S DOOR" : 'RECOVERY', e.entered ? 'blood' : 'sick', e.entered),
       ];
     case 'deathblowResisted':
@@ -154,7 +206,11 @@ export function playFx(f: FxSystem, d: Descriptor, p: AtJoint) {
   const a = dir > 0 ? -0.48 : Math.PI + 0.48;
   switch (d.op) {
     case 'cast':
-      return f.cast(d.element, d.mode, sx, sy, x, y);
+      return f.cast(d.element, d.mode, sx, sy, x, y, feet);
+    case 'shatter':
+      return f.boneShatter(x, y, a);
+    case 'tick':
+      return f.tick(d.kind, x, y, d.fluid);
     case 'text':
       return f.caption(d.text, x, feet - height - 15, d.color, d.crit);
     case 'hit':

@@ -71,7 +71,14 @@ describe('combat presentation contract', () => {
     expect(f.particleCount).toBe(32);
     f.update(3200);
     expect(f.particleCount).toBe(0);
-    expect(f.decals.count).toBe(7);
+    expect(f.decals.count).toBeGreaterThan(7);
+    f.mark('footprint', 11, 40);
+    const oldMark = frame(f).crop(4, 36, 16, 8);
+    for (let i = 0; i < 20; i++) f.mark('pool', 100, 100);
+    expect(f.decals.growing).toBe(7);
+    f.update(900);
+    expect(frame(f).crop(4, 36, 16, 8).data).toEqual(oldMark.data);
+    expect(oldMark.bounds()).toBeDefined();
     const g = frame(f);
     f.update(2000);
     expect(frame(f).data).toEqual(g.data);
@@ -101,10 +108,12 @@ describe('combat presentation contract', () => {
   });
   it('masked stamps never stain protected props', () => {
     const mask = new Uint8Array(145 * 120),
-      f = new FxSystem({ masks: { floorMask: mask, wallMask: mask } });
+      f = new FxSystem({ width: 145, height: 120, masks: { floorMask: mask, wallMask: mask } });
     f.mark('splat', 60, 60);
     expect(frame(f).bounds()).toBeUndefined();
     mask.fill(1);
+    expect(frame(f).bounds()).toBeUndefined(); // Occlusion was checked at bake, not on redraw.
+    f.mark('splat', 60, 60);
     expect(frame(f).bounds()).toBeDefined();
   });
 });

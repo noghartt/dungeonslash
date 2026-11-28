@@ -1,8 +1,28 @@
 /** DOM-free repeatable stress sample. Measures FX only: drawing over a 640×360 buffer,
- * 512 live particles, 256 retained stains, capped replenishment and both albedo passes + glow.
+ * a saturated particle pool and a persistent decal plane, capped replenishment and both albedo passes + glow.
  * Excludes the scene's LightMap and final presentation. Invoke manually, never at game boot. */
 import { PixelBuffer } from '../pixel/buffer';
 import { FxSystem } from './system';
+import { bloodbathPlate } from './bloodbath';
+export function benchmarkBattle(frames = 240) {
+  const { fx, render } = bloodbathPlate(),
+    samples: number[] = [];
+  for (let i = 0; i < frames + 30; i++) {
+    const start = performance.now();
+    fx.spray(229 + (i % 4) * 80, 205, -1.2, 'undead', 2);
+    fx.update(1000 / 60);
+    render((i * 1000) / 60);
+    if (i >= 30) samples.push(performance.now() - start);
+  }
+  samples.sort((a, b) => a - b);
+  return {
+    frames,
+    particles: fx.particleCount,
+    bakedMarks: fx.decals.count,
+    medianMs: samples[Math.floor(frames / 2)],
+    p95Ms: samples[Math.floor(frames * 0.95)],
+  };
+}
 export function benchmarkFx(frames = 360) {
   const f = new FxSystem(),
     g = new PixelBuffer(640, 360);

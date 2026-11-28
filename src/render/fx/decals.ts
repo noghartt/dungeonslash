@@ -18,7 +18,7 @@ interface Stamp {
   x: number;
   y: number;
   im: PixelBuffer;
-  growth?: PixelBuffer[];
+  growth: PixelBuffer[];
   age: number;
   wall: boolean;
 }
@@ -26,28 +26,60 @@ export interface DecalMasks {
   floorMask: Uint8Array;
   wallMask: Uint8Array;
 }
-/** Ring of bounded stamps; old marks retire individually (never erase the entire floor). */
+/** Persistent albedo plane. Memory is capped by viewport pixels + a small list of still-growing pools.
+ * Only occupied row spans are composited, independent of how long the fight has run. */
 export class Decals {
-  private slots: Stamp[] = [];
-  private next = 0;
+  private live: Stamp[] = [];
+  private plane: PixelBuffer;
+  private left: Int32Array;
+  private right: Int32Array;
+  private minY: number;
+  private maxY = -1;
+  count = 0;
+  get growing() {
+    return this.live.length;
+  }
   constructor(
-    readonly cap = 256,
+    readonly cap = 32,
     readonly masks?: DecalMasks,
-  ) {}
-  get count() {
-    return this.slots.length;
+    w = 640,
+    h = 360,
+  ) {
+    this.plane = new PixelBuffer(w, h);
+    this.left = new Int32Array(h).fill(w);
+    this.right = new Int32Array(h).fill(-1);
+    this.minY = h;
+    if (masks && (masks.floorMask.length !== w * h || masks.wallMask.length !== w * h))
+      throw new Error('decal masks must match the viewport');
+  }
+  private bake(x: number, y: number, b: PixelBuffer, wall: boolean) {
+    const g = this.plane,
+      u = Math.round(x - b.w / 2),
+      v = Math.round(y - b.h / 2),
+      mask = wall ? this.masks?.wallMask : this.masks?.floorMask;
+    for (let j = Math.max(0, -v); j < Math.min(b.h, g.h - v); j++)
+      for (let i = Math.max(0, -u); i < Math.min(b.w, g.w - u); i++) {
+        const c = b.data[j * b.w + i]!,
+          py = v + j,
+          px = u + i,
+          k = py * g.w + px;
+        if (!c || (mask && !mask[k])) continue;
+        g.data[k] = c;
+        this.left[py] = Math.min(this.left[py]!, px);
+        this.right[py] = Math.max(this.right[py]!, px);
+        this.minY = Math.min(py, this.minY);
+        this.maxY = Math.max(py, this.maxY);
+      }
   }
   stamp(x: number, y: number, im: PixelBuffer, growth?: PixelBuffer[], wall = false) {
-    const slot = this.slots[this.next];
-    if (slot) {
-      slot.x = x;
-      slot.y = y;
-      slot.im = im;
-      slot.growth = growth;
-      slot.age = 0;
-      slot.wall = wall;
-    } else this.slots[this.next] = { x, y, im, growth, age: 0, wall };
-    this.next = (this.next + 1) % this.cap;
+    this.count++;
+    this.bake(x, y, growth?.[0] ?? im, wall);
+    if (!growth) return;
+    if (this.live.length >= this.cap) {
+      const old = this.live.shift()!;
+      this.bake(old.x, old.y, old.im, old.wall);
+    }
+    this.live.push({ x, y, im, growth, age: 0, wall });
   }
   mark(type: Mark, x: number, y: number, seed: number, f: Fluid, level: GoreLevel, dir: number) {
     if (level === 'off' || f === 'none') return;
@@ -96,30 +128,24 @@ export class Decals {
     this.stamp(x, y, tint(im), undefined, type === 'wall');
   }
   update(dt: number) {
-    for (const s of this.slots)
-      if (s.growth) {
-        s.age += dt;
-        if (s.age >= 900) s.growth = undefined;
-      }
+    for (let i = this.live.length - 1; i >= 0; i--) {
+      const s = this.live[i]!,
+        old = Math.floor(s.age / 300);
+      s.age += dt;
+      const stage = Math.floor(s.age / 300);
+      if (stage !== old) this.bake(s.x, s.y, s.growth[stage] ?? s.im, s.wall);
+      if (stage >= s.growth.length) this.live.splice(i, 1);
+    }
   }
   draw(g: PixelBuffer) {
-    for (let i = 0; i < this.slots.length; i++) {
-      let s = this.slots[(i + this.next) % this.slots.length]!;
-      let b = s.growth?.[Math.floor(s.age / 300)] ?? s.im;
-      const left = Math.round(s.x - b.w / 2),
-        top = Math.round(s.y - b.h / 2);
-      if (!this.masks) {
-        g.blit(b, left, top);
-        continue;
+    for (let y = this.minY; y <= Math.min(g.h - 1, this.maxY); y++) {
+      const hi = Math.min(this.right[y]!, g.w - 1),
+        src = y * this.plane.w,
+        dst = y * g.w;
+      for (let x = this.left[y]!; x <= hi; x++) {
+        const c = this.plane.data[src + x]!;
+        if (c) g.data[dst + x] = c;
       }
-      const mask = s.wall ? this.masks.wallMask : this.masks.floorMask;
-      for (let j = 0; j < b.h; j++)
-        for (let k = 0; k < b.w; k++) {
-          const u = left + k,
-            v = top + j,
-            c = b.data[j * b.w + k]!;
-          if (c && u >= 0 && u < g.w && v >= 0 && v < g.h && mask[v * g.w + u]) g.data[v * g.w + u] = c;
-        }
     }
   }
 }

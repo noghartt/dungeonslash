@@ -7,14 +7,15 @@ import { roomStatic } from '../pixel/styleframe/ossuary';
 import { renderHero } from '../pixel/styleframe/hero';
 import { renderSkeleton, renderSkeletonGib } from '../pixel/styleframe/skeleton-soldier';
 import { FxSystem } from './system';
+import { bloodbathPlate } from './bloodbath';
+import type { StatusId } from '../../data/ids';
 import { type Delivery, type Element } from './spells';
 
 // Cropped 1:1, never rescaled. Back wall, foot and rank spacing are the battle layout.
 const W = 336,
   H = 178,
   F = 150,
-  X = 186,
-  Y = 92;
+  X = 186;
 let base: PixelBuffer | undefined, lm: LightMap | undefined;
 const skull = () => renderSkeletonGib('head');
 let hero: PixelBuffer | undefined,
@@ -39,7 +40,7 @@ function card(id: string, label: string, offset: number, setup: Setup, cycle = 1
       let time = (Math.floor(t / 80) * 80 + offset) % cycle;
       if (!cache || time !== last) {
         if (!fx || time < last || t - lastTime >= cycle) {
-          fx = new FxSystem({ floorY: F, seed: 436 });
+          fx = new FxSystem({ floorY: F, seed: 436, width: W, height: H });
           setup(fx);
           fx.update(time);
         } else fx.update(time - last);
@@ -67,6 +68,12 @@ function card(id: string, label: string, offset: number, setup: Setup, cycle = 1
         let lights: Light[] = [];
         fx.appendLights(lights);
         lm.render(lights, time).apply(cache);
+        if (id === 'statuses') {
+          const [a, b, c] = diagnoses[Math.floor(time / 1250) % diagnoses.length]!;
+          fx.status('a', a, X, F, 82);
+          fx.status('b', b, X, F, 82);
+          fx.status('c', c, 89, F);
+        }
         fx.drawGlow(cache);
         quantize(cache);
       }
@@ -74,6 +81,13 @@ function card(id: string, label: string, offset: number, setup: Setup, cycle = 1
     },
   };
 }
+const diagnoses: readonly (readonly [StatusId, StatusId | null, StatusId])[] = [
+  ['marked', 'frostbite', 'regen'],
+  ['burn', null, 'guard'],
+  ['shocked', null, 'riposte'],
+  ['bleed', 'stun', 'hallowed'],
+  ['blight', 'blind', 'frenzy'],
+];
 const entries: GalleryEntry[] = [
   card('arterial', 'Arterial cut · fan, satellites & wet shoe prints', 175, (f) => {
     f.spray(91, 93, -2.65, 'fresh', 2);
@@ -132,11 +146,7 @@ const entries: GalleryEntry[] = [
     f.deathsDoor = true;
     f.caption("DEATH'S DOOR", 90, 46, 'blood', true);
   }),
-  card('statuses', 'Marked sinew · grave rime & regeneration', 320, (f) => {
-    f.status('a', 'marked', X, F, 82);
-    f.status('b', 'frostbite', X, F, 82);
-    f.status('c', 'regen', 89, F);
-  }),
+  card('statuses', 'Diagnosis · thirteen conditions on two actors', 320, () => {}, diagnoses.length * 1250),
   card('summon', 'Bone thrall · churned earth and invocation', 590, (f) => f.summon(X, 132)),
   card('corpse', 'Corpse detonation · malison and bone splinters', 230, (f) => f.corpseExplosion(X, 106, 'undead')),
   card('atmosphere', 'Draught · guttering iron, ash and ground fog', 500, (f) => {
@@ -152,8 +162,8 @@ const entries: GalleryEntry[] = [
     };
   }),
   card(
-    'bloodbath',
-    'Capacity plate · 512 live grains over 256 accumulated stamps',
+    'bloodbath_detail',
+    'Impact detail · pooled grains over baked stains',
     100,
     (f) => {
       for (let i = 0; i < 28; i++) f.spray(125 + (i % 5) * 11, 120, -1.1, 'fresh', 1.5);
@@ -176,7 +186,7 @@ for (const [e, mode] of Object.entries({
 }) as [Element, Delivery][]) {
   entries.push(
     card(`rite_${e}`, `${e} · ${mode} / cast, travel, rupture, linger`, e === 'blight' ? 620 : 404, (f) =>
-      f.cast(e, mode, 108, 105, 202, 80),
+      f.cast(e, mode, 108, 105, 179, 101),
     ),
   );
 }
@@ -195,4 +205,30 @@ entries.push(
     850,
   ),
 );
+let full: ReturnType<typeof bloodbathPlate> | undefined,
+  last = -1,
+  plate: PixelBuffer | undefined;
+entries.push({
+  id: 'bloodbath',
+  label: 'Four ranks · full albedo / dynamic FX / lighting / emissive composition',
+  group: 'fx',
+  w: 640,
+  h: 360,
+  scale: 1,
+  animated: true,
+  draw(ctx, t) {
+    const v = (Math.floor(t / 80) * 80 + 130) % 2100;
+    if (!full || v < last) {
+      full = bloodbathPlate();
+      last = 0;
+      plate = undefined;
+    }
+    if (!plate || v !== last) {
+      full.fx.update(v - last);
+      plate = full.render(v);
+      last = v;
+    }
+    putBuffer(ctx, plate);
+  },
+});
 export const galleryEntries = entries;
