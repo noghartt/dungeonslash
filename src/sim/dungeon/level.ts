@@ -110,9 +110,34 @@ function rowWidth(rng: Rng, min: number, max: number, depth: number): number {
   return depth >= 3 && w < hi && rng.chance(0.25) ? w + 1 : w;
 }
 
+/** Max attempts at a map that satisfies the variety rules (each attempt is its own seeded stream). */
+export const LEVEL_ATTEMPTS = 60;
+
+/** Valid candidates compared for the cleanest drawing (fewest crossing edges). */
+export const LEVEL_CANDIDATES = 8;
+
 export function generateLevel(dungeon: DungeonId, depth: number, seed: number): LevelMap {
+  let best: LevelMap | null = null;
+  let bestCross = Infinity;
+  let valid = 0;
+  let last: LevelMap | null = null;
+  for (let attempt = 0; attempt < LEVEL_ATTEMPTS && valid < LEVEL_CANDIDATES; attempt++) {
+    const map = buildLevel(dungeon, depth, seed, attempt);
+    last = map;
+    if (varietyProblems(map).length > 0) continue;
+    valid++;
+    const c = crossingCount(map);
+    if (c < bestCross) {
+      best = map;
+      bestCross = c;
+    }
+  }
+  return best ?? (last as LevelMap);
+}
+
+function buildLevel(dungeon: DungeonId, depth: number, seed: number, attempt: number): LevelMap {
   const def = getDungeon(dungeon);
-  const rng = createRng(hashSeed(seed >>> 0, 'level', dungeon, depth));
+  const rng = createRng(attempt === 0 ? hashSeed(seed >>> 0, 'level', dungeon, depth) : hashSeed(seed >>> 0, 'level', dungeon, depth, attempt));
   const rows = rowsForDepth(def.rows[0], def.rows[1], depth, rng);
   const grid: MapNode[][] = [];
   const counts: Partial<Record<RoomType, number>> = {};
@@ -139,7 +164,10 @@ export function generateLevel(dungeon: DungeonId, depth: number, seed: number): 
 
   // 2. edges
   for (let row = 0; row < rows - 1; row++) linkRows(grid[row] as MapNode[], grid[row + 1] as MapNode[], rng);
+  // extra non-crossing branches so most rooms offer a choice (the camp row → boss stays a single step)
+  for (let row = 0; row < rows - 2; row++) enrichRows(grid[row] as MapNode[], grid[row + 1] as MapNode[], rng);
   for (const nodes of grid) for (const n of nodes) n.next.sort();
+  forceChoices(grid, rows, rng);
 
   // 3. room types
   const parentsOf = new Map<RoomId, MapNode[]>();
@@ -176,10 +204,137 @@ export function generateLevel(dungeon: DungeonId, depth: number, seed: number): 
     if (candidates.length > 0) rng.pick(candidates).type = 'elite';
   }
 
+  // 5. every road from the entrance to the boss meets at least one elite, shrine or event
+  ensureInterestingRoads(grid, rng);
+
   const nodes = grid.flat();
   for (const n of nodes) n.revealed = n.row <= 2 || n.type === 'boss';
   const boss = grid[rows - 1]?.[0] as MapNode;
   return { dungeon, depth, seed: seed >>> 0, rows, nodes, bossId: boss.id };
+}
+
+/** How many existing edges between these rows an edge from upper column `i` to lower column `k` would cross. */
+function crossingsOf(upper: MapNode[], lower: MapNode[], i: number, k: number): number {
+  let n = 0;
+  for (const a of upper) {
+    for (const id of a.next) {
+      const b = lower.find((m) => m.id === id);
+      if (b && ((a.col < i && b.col > k) || (a.col > i && b.col < k))) n++;
+    }
+  }
+  return n;
+}
+const crosses = (upper: MapNode[], lower: MapNode[], i: number, k: number): boolean => crossingsOf(upper, lower, i, k) > 0;
+
+/**
+ * Give every single-exit room a second exit to a neighbouring column that crosses nothing. A planar layered map can
+ * offer a choice in at most `lower − 1` rooms of a row, so `forceChoices` may then add crossing exits (always between
+ * adjacent columns of adjacent rows, a short "X") until the variety rules hold.
+ */
+function enrichRows(upper: MapNode[], lower: MapNode[], rng: Rng, allowCrossing = false): void {
+  if (lower.length < 2) return;
+  for (const a of upper) {
+    if (a.next.length >= 2) continue;
+    const j = lower.findIndex((n) => n.id === a.next[0]);
+    const options = rng.shuffle([j - 1, j + 1].filter((k) => k >= 0 && k < lower.length));
+    const k = allowCrossing ? options[0] : options.find((k) => !crosses(upper, lower, a.col, k));
+    if (k !== undefined) a.next.push((lower[k] as MapNode).id);
+  }
+}
+
+/**
+ * Second pass when the planar map breaks the variety rules: single-exit rooms (in random order) get their crossing
+ * second exit one at a time until the rules hold, so a map has only the crossings it needs.
+ */
+function forceChoices(grid: MapNode[][], rows: number, rng: Rng): void {
+  const map = (): LevelMap => ({ dungeon: 'ossuary', depth: 1, seed: 0, rows, nodes: grid.flat(), bossId: grid[rows - 1]?.[0]?.id ?? '' });
+  const structural = (): boolean => varietyProblems(map()).some((p) => !p.includes('road'));
+  for (let guard = 0; guard < 64 && structural(); guard++) {
+    // the cheapest fix first: the single-exit room whose second exit crosses the fewest edges (random tie-break)
+    const options: { n: MapNode; k: number; cost: number }[] = [];
+    for (const n of grid.slice(0, rows - 2).flat()) {
+      if (n.next.length !== 1) continue;
+      const upper = grid[n.row] as MapNode[];
+      const lower = grid[n.row + 1] as MapNode[];
+      const j = lower.findIndex((m) => m.id === n.next[0]);
+      for (const k of [j - 1, j + 1]) if (k >= 0 && k < lower.length) options.push({ n, k, cost: crossingsOf(upper, lower, n.col, k) });
+    }
+    if (options.length === 0) return;
+    const least = Math.min(...options.map((o) => o.cost));
+    const pick = rng.pick(options.filter((o) => o.cost === least));
+    pick.n.next.push(((grid[pick.n.row + 1] as MapNode[])[pick.k] as MapNode).id);
+    pick.n.next.sort();
+  }
+}
+
+/** Number of crossing edge pairs (drawing quality; not a validity problem since the variety rules). */
+export function crossingCount(map: LevelMap): number {
+  const byId = new Map(map.nodes.map((n) => [n.id, n]));
+  let count = 0;
+  for (let r = 0; r < map.rows - 1; r++) {
+    const edges: [number, number][] = [];
+    for (const n of map.nodes.filter((x) => x.row === r)) for (const id of n.next) edges.push([n.col, byId.get(id)?.col ?? 0]);
+    for (const [a, b] of edges) for (const [c, d] of edges) if (a < c && b > d) count++;
+  }
+  return count;
+}
+
+/** Interesting rooms: what makes a road worth choosing beyond fights and chests. */
+export const INTERESTING_ROOMS: readonly RoomType[] = ['elite', 'shrine', 'event'];
+
+/** Fewest interesting rooms on any road from each node to the boss (the node itself included). */
+function fewestInteresting(nodes: readonly MapNode[]): Map<RoomId, { n: number; via: RoomId | null }> {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const out = new Map<RoomId, { n: number; via: RoomId | null }>();
+  for (const node of [...nodes].sort((a, b) => b.row - a.row)) {
+    let best: { n: number; via: RoomId | null } = { n: 0, via: null };
+    if (node.next.length > 0) {
+      best = { n: Infinity, via: null };
+      for (const id of node.next) {
+        const m = out.get(id);
+        if (m && byId.has(id) && m.n < best.n) best = { n: m.n, via: id };
+      }
+    }
+    out.set(node.id, { n: best.n + (INTERESTING_ROOMS.includes(node.type) ? 1 : 0), via: best.via });
+  }
+  return out;
+}
+
+/** Turn a plain room on each dull road into an event until every road from the entrance has something. */
+function ensureInterestingRoads(grid: MapNode[][], rng: Rng): void {
+  const nodes = grid.flat();
+  const rows = grid.length;
+  for (let guard = 0; guard < 24; guard++) {
+    const dp = fewestInteresting(nodes);
+    const dull = (grid[0] ?? []).find((n) => (dp.get(n.id)?.n ?? 0) === 0);
+    if (!dull) return;
+    const road: MapNode[] = [];
+    for (let id: RoomId | null = dull.id; id; id = dp.get(id)?.via ?? null) road.push(nodes.find((n) => n.id === id) as MapNode);
+    const candidates = road.filter((n) => n.row >= 1 && n.row <= rows - 3 && ['combat', 'curio', 'trap', 'treasure'].includes(n.type));
+    if (candidates.length === 0) return;
+    rng.pick(candidates).type = 'event';
+  }
+}
+
+/**
+ * Variety rules (play-opus #651 / #661): on at least 70% of the rooms before the camp row the hero has a choice
+ * (≥ 2 exits); never two forced steps in a row (the camp row → boss excepted); every road from the entrance to the
+ * boss meets at least one elite, shrine or event.
+ */
+export function varietyProblems(map: LevelMap): string[] {
+  const problems: string[] = [];
+  const byId = new Map(map.nodes.map((n) => [n.id, n]));
+  const steps = map.nodes.filter((n) => n.row <= map.rows - 3);
+  const choices = steps.filter((n) => n.next.length >= 2).length;
+  if (steps.length > 0 && choices / steps.length < 0.7) problems.push(`only ${choices} of ${steps.length} rooms offer a choice`);
+  for (const n of steps) {
+    if (n.next.length !== 1) continue;
+    const child = byId.get(n.next[0] as RoomId);
+    if (child && child.row <= map.rows - 3 && child.next.length === 1) problems.push(`${n.id} → ${child.id}: two forced steps in a row`);
+  }
+  const dp = fewestInteresting(map.nodes);
+  for (const n of map.nodes.filter((x) => x.row === 0)) if ((dp.get(n.id)?.n ?? 0) === 0) problems.push(`${n.id}: a road to the boss with no elite, shrine or event`);
+  return problems;
 }
 
 export function getNode(map: LevelMap, id: RoomId): MapNode {
@@ -248,18 +403,6 @@ export function validateLevel(map: LevelMap): string[] {
     }
     if (n.id !== map.bossId && n.next.length === 0) problems.push(`${n.id}: dead end`);
   }
-  // crossings: two edges a→b, c→d between the same rows with a.col < c.col and b.col > d.col
-  for (let r = 0; r < map.rows - 1; r++) {
-    const edges: [number, number][] = [];
-    for (const n of rows[r] ?? []) for (const id of n.next) {
-      const m = byId.get(id);
-      if (m) edges.push([n.col, m.col]);
-    }
-    for (const [a, b] of edges) for (const [c, d] of edges) if (a < c && b > d) {
-      problems.push(`row ${r}: edges cross`);
-      break;
-    }
-  }
   // reachability from row 0 and to the boss
   const reach = new Set<RoomId>();
   const stack = (rows[0] ?? []).map((n) => n.id);
@@ -275,5 +418,6 @@ export function validateLevel(map: LevelMap): string[] {
     if (!reach.has(n.id)) problems.push(`${n.id}: unreachable`);
     if (!reachesBoss.has(n.id)) problems.push(`${n.id}: cannot reach the boss`);
   }
+  problems.push(...varietyProblems(map));
   return [...new Set(problems)];
 }
