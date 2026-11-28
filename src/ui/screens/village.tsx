@@ -1,17 +1,18 @@
 /**
- * Gravenhold hub screen (GDD §10): night village canvas scene with 8 clickable building silhouettes,
- * floating nameplate on hover, hero summary panel, navigation bar, notice strip, accessible building dock
- * and keyboard shortcuts (C, T, Esc).
+ * Gravenhold hub screen (GDD §10): night village canvas scene (`render/env` Gravenhold) with 8 silhouette-polygon
+ * clickable buildings, gold-rim hover states, floating nameplate & ground sign, hero summary panel, navigation bar,
+ * notice strip, accessible building dock and keyboard shortcuts (C, T, Esc).
  */
 import { useEffect, useRef } from 'preact/hooks';
 import { game, navigate } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
+import { settings } from '../../app/settings';
 import { state as stateSignal } from '../../app/store';
 import { uiSound } from '../../app/ui-sound';
 import { clamp } from '../../core/math';
 import { VIEW_H, VIEW_W } from '../../data/ids';
 import type { BuildingId } from '../../data/ids';
-import { getVillageArt } from '../../render/scenes/village';
+import { getVillageArt, getVillageLayout, type VillageBuilding } from '../../render/scenes/village';
 import { Button } from '../base';
 import { BUILDING_META, HeroSummary, STREET_ORDER, buildingAlert, buildVillageNotices, openBuilding, registerVillageScene, villageHovered } from '../village';
 import '../village/village.css';
@@ -25,11 +26,37 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
+function toLocalClipPath(b: VillageBuilding): string {
+  const { x, y } = b.rect;
+  const pts = b.polygon.map(([px, py]) => `${px - x}px ${py - y}px`).join(', ');
+  return `polygon(${pts})`;
+}
+
+function visibleBaseY(b: VillageBuilding, x: number, hit: (px: number, py: number) => BuildingId | null): number {
+  let bottom = b.rect.y + Math.floor(b.rect.h / 2);
+  for (let y = b.rect.y; y < b.rect.y + b.rect.h; y++) {
+    if (hit(x, y) === b.id) bottom = y;
+  }
+  return bottom;
+}
+
+function alertPipPos(b: VillageBuilding): { x: number; y: number } {
+  // Front-row buildings anchor near their door; back-row spires anchor on their visible upper facade.
+  if (b.door.y >= 260) {
+    return { x: b.door.x + 10, y: b.door.y - 18 };
+  }
+  return {
+    x: b.rect.x + Math.floor(b.rect.w / 2) - 3,
+    y: b.rect.y + Math.floor(b.rect.h / 2) - 3,
+  };
+}
+
 export function VillageScreen(_props: ScreenProps) {
   const s = stateSignal.value;
   const h = s.hero;
   const hovered = villageHovered.value;
   const art = getVillageArt();
+  const layout = getVillageLayout();
   const hotspotLayerRef = useRef<HTMLDivElement>(null);
 
   const setHover = (next: BuildingId | null): void => {
@@ -65,82 +92,100 @@ export function VillageScreen(_props: ScreenProps) {
     };
   }, []);
 
-  const toViewPoint = (event: PointerEvent): { x: number; y: number } | null => {
+  const toViewPoint = (clientX: number, clientY: number): { x: number; y: number } | null => {
     const layer = hotspotLayerRef.current;
     if (!layer) return null;
     const rect = layer.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
     return {
-      x: ((event.clientX - rect.left) / rect.width) * VIEW_W,
-      y: ((event.clientY - rect.top) / rect.height) * VIEW_H,
+      x: ((clientX - rect.left) / rect.width) * VIEW_W,
+      y: ((clientY - rect.top) / rect.height) * VIEW_H,
     };
   };
 
   const notices = buildVillageNotices(s);
   const hoveredMeta = hovered ? BUILDING_META[hovered] : null;
   const hoveredRect = hovered ? art.rects[hovered] : null;
+  const hoveredLayout = hovered ? layout.find((b) => b.id === hovered) ?? null : null;
   const hoveredAlert = hovered ? buildingAlert(s, hovered) : null;
 
   return (
     <div class="ds-screen ds-village" data-testid="village-screen">
-      {/* Interactive canvas building hotspots */}
+      {/* Interactive canvas building hotspots (back-to-front paint order, silhouette hit polygons) */}
       <div
         ref={hotspotLayerRef}
         class="ds-village__hotspots"
         data-testid="village-hotspots"
         onPointerMove={(event) => {
-          const pt = toViewPoint(event);
+          const pt = toViewPoint(event.clientX, event.clientY);
           if (!pt) return;
           setHover(art.hit(pt.x, pt.y));
         }}
         onPointerLeave={() => setHover(null)}
       >
-        {STREET_ORDER.map((b) => {
-          const rect = art.rects[b];
-          const meta = BUILDING_META[b];
-          const alert = buildingAlert(s, b);
+        {layout.map((b) => {
+          const meta = BUILDING_META[b.id];
           return (
             <button
-              key={b}
+              key={b.id}
               type="button"
               class="ds-village__hotspot"
-              data-testid={`village-hotspot-${b}`}
+              data-testid={`village-hotspot-${b.id}`}
               aria-label={`${meta.name}: ${meta.service}`}
               style={{
-                left: `${rect.x}px`,
-                top: `${rect.y}px`,
-                width: `${rect.w}px`,
-                height: `${rect.h}px`,
+                left: `${b.rect.x}px`,
+                top: `${b.rect.y}px`,
+                width: `${b.rect.w}px`,
+                height: `${b.rect.h}px`,
+                clipPath: toLocalClipPath(b),
               }}
-              onPointerEnter={() => setHover(b)}
-              onFocus={() => setHover(b)}
+              onFocus={() => setHover(b.id)}
               onBlur={() => {
-                if (villageHovered.peek() === b) setHover(null);
+                if (villageHovered.peek() === b.id) setHover(null);
               }}
-              onClick={() => {
+              onClick={(event) => {
+                const pt = event.detail > 0 ? toViewPoint(event.clientX, event.clientY) : null;
+                const hit = pt ? art.hit(pt.x, pt.y) : null;
                 uiSound('click');
-                openBuilding(b);
+                openBuilding(hit ?? b.id);
               }}
-            >
-              {alert && (
-                <span
-                  class={`ds-village__building-pip ${alert.kind !== 'danger' ? `ds-village__building-pip--${alert.kind}` : ''}`}
-                  data-testid={`village-hotspot-alert-${b}`}
-                  aria-hidden="true"
-                />
-              )}
-            </button>
+            />
           );
         })}
       </div>
 
-      {/* Floating building nameplate anchored consistently above the hovered / focused building */}
-      {hoveredMeta && hoveredRect && (() => {
+      {/* Building attention pips rendered outside clipped polygons so back-row spires stay visible */}
+      <div class="ds-village__pips" aria-hidden="true">
+        {layout.map((b) => {
+          const alert = buildingAlert(s, b.id);
+          if (!alert) return null;
+          const pos = alertPipPos(b);
+          return (
+            <span
+              key={b.id}
+              class={`ds-village__building-pip ${alert.kind !== 'danger' ? `ds-village__building-pip--${alert.kind}` : ''}`}
+              data-testid={`village-hotspot-alert-${b.id}`}
+              style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
+            />
+          );
+        })}
+      </div>
+
+      {/* Floating building nameplate and street sign anchored to the hovered / focused building */}
+      {hoveredMeta && hoveredRect && hoveredLayout && (() => {
         const plateW = 176;
-        const centerX = hoveredRect.x + Math.floor(hoveredRect.w / 2);
-        const plateLeft = clamp(centerX - Math.floor(plateW / 2), 6, VIEW_W - plateW - 6);
-        const plateTop = clamp(hoveredRect.y - 6, 80, 232);
+        const centerX = hoveredRect.labelX;
+        let plateLeft = clamp(centerX - Math.floor(plateW / 2), 6, VIEW_W - plateW - 6);
+        if (centerX >= 230 && plateLeft < 234) {
+          plateLeft = 234;
+        }
+        const underHero = plateLeft < 234;
+        const minBottom = underHero ? 168 : notices.length > 0 ? 114 : 90;
+        const plateTop = clamp(hoveredRect.labelY + 2, minBottom, 224);
         const caretX = clamp(centerX - plateLeft, 10, plateW - 10);
+        const isFrontRow = hoveredLayout.door.y >= 260;
+        const signX = isFrontRow ? hoveredLayout.door.x : centerX;
+        const signY = isFrontRow ? hoveredLayout.door.y + 6 : visibleBaseY(hoveredLayout, centerX, art.hit) + 2;
         return (
           <>
             <div
@@ -169,8 +214,8 @@ export function VillageScreen(_props: ScreenProps) {
               class="ds-village__ground-label"
               data-testid="village-ground-label"
               style={{
-                left: `${clamp(centerX, 46, VIEW_W - 46)}px`,
-                top: `${hoveredRect.y + hoveredRect.h + 4}px`,
+                left: `${clamp(signX, 46, VIEW_W - 46)}px`,
+                top: `${signY}px`,
               }}
             >
               {hoveredMeta.name}
@@ -181,7 +226,7 @@ export function VillageScreen(_props: ScreenProps) {
 
       {/* HUD overlay */}
       <div class="ds-village__hud">
-        {h && <HeroSummary hero={h} village={s.village} />}
+        {h && <HeroSummary hero={h} village={s.village} gore={settings.value.gore} />}
 
         <nav class="ds-village__nav" data-testid="nav">
           <Button testid="nav-character" size="small" title="Character sheet, gear, body & tactics (C)" onClick={() => navigate('character')}>

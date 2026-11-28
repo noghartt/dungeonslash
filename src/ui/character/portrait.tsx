@@ -1,6 +1,12 @@
-/** Placeholder portrait: a pixel bust per origin, drawn in code (art-ui replaces it). */
+/**
+ * Character portrait: the hero's bust from the paper doll (`heroPortraitCanvas`, 48 px, framed). Callers that only
+ * know an origin (older code) get the drawn placeholder bust below.
+ */
 import { useEffect, useRef } from 'preact/hooks';
 import type { OriginId } from '../../data/ids';
+import { heroLook, heroPortraitCanvas } from '../../render/sprites';
+import type { Hero } from '../../sim/types';
+import { Icon } from '../base';
 import { disc, readPalette } from '../tree/draw';
 
 const W = 40;
@@ -74,11 +80,17 @@ function draw(g: CanvasRenderingContext2D, origin: OriginId): void {
   r(W - 1, 0, 1, H, p.goldDim);
 }
 
-export function Portrait({ origin }: { origin: OriginId }) {
+function OriginPortrait({ origin }: { origin: OriginId }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const g = ref.current?.getContext('2d');
     if (g) draw(g, origin);
   }, [origin]);
   return <canvas ref={ref} class="ds-portrait" width={W} height={H} data-testid="sheet-portrait" />;
+}
+
+export function Portrait({ hero, origin }: { hero?: Hero; origin?: OriginId }) {
+  // cached per look key by the sprite module: cheap to ask on every render
+  if (hero) return <Icon source={heroPortraitCanvas(heroLook(hero), { size: 48, frame: true })} class="ds-portrait" testid="sheet-portrait" />;
+  return <OriginPortrait origin={origin ?? 'templar'} />;
 }

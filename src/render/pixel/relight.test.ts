@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { LIGHT } from './light';
+import { LIGHT, LightMap } from './light';
+import { PixelBuffer } from './buffer';
 import { PAL, rampOf, rgba } from './palette';
-import { lightClass, LightClass, relightColor } from './relight';
+import { BLOOD_LIT_MAX, lightClass, LightClass, relightColor } from './relight';
 
 const under = (c: number, l: readonly number[], f: number) => relightColor(c, l[0]! * f, l[1]! * f, l[2]! * f);
 
@@ -12,6 +13,24 @@ describe('material-preserving relight', () => {
         for (const c of PAL[name].slice(3)) expect(rampOf(under(c, LIGHT.torch, f))?.ramp).toBe(name);
       }
     }
+  });
+
+  it('never lights blood past blood[6]: a fresh pool under a lantern stays red; blood[7] only where emissive', () => {
+    const lights = [LIGHT.torch, LIGHT.lantern, LIGHT.candle, [1, 1, 1], [1.4, 0.3, 0.25]] as const;
+    for (const l of lights) {
+      for (const f of [0.6, 1, 1.3, 1.6]) {
+        for (const c of PAL.blood) expect(rampOf(under(c, l, f))!.index, `blood under ${l} x${f}`).toBeLessThanOrEqual(BLOOD_LIT_MAX);
+        // blood-red light tints other materials, never onto the orange top step either
+        for (const c of [PAL.bone[6]!, PAL.stone[8]!]) {
+          const r = rampOf(under(c, l, f))!;
+          if (r.ramp === 'blood') expect(r.index).toBeLessThanOrEqual(BLOOD_LIT_MAX);
+        }
+      }
+    }
+    // through the light map: two blood[7] pixels under strong warm light, the second one emissive
+    const buf = new PixelBuffer(2, 1).clear(PAL.blood[7]!);
+    new LightMap(2, 1, { ambient: [1.4, 1.15, 0.9] }).render([]).apply(buf, new Uint8Array([0, 1]));
+    expect([buf.get(0, 0), buf.get(1, 0)]).toEqual([PAL.blood[6], PAL.blood[7]]);
   });
 
   it('gets brighter with more light along the ramp', () => {

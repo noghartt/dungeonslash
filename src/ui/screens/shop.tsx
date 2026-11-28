@@ -7,6 +7,11 @@ import type { BuildingId, ShopId } from '../../data/ids';
 import { Button, Panel } from '../base';
 import { GridView, InventoryPanel } from '../inventory';
 import { ShopPanel } from '../inventory/shop';
+import { ShopScene } from '../inventory/shop-scene';
+import { registerScene } from '../../app/scenes';
+
+// the building's interior (art-env) behind the counter and the inventory
+registerScene('shop', () => new ShopScene());
 
 /** A village building's counter (GDD §10): wares, buyback, services, and the hero's inventory to trade from. */
 export function ShopScreen({ params }: ScreenProps) {

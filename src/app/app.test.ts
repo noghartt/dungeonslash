@@ -723,3 +723,59 @@ describe('sound: the audio director is the single owner', () => {
     connectAudio(null);
   });
 });
+
+describe('title scene', () => {
+  it('is the built-in scene of the title, shared across visits, and survives registerScene(null)', async () => {
+    const { registerScene, sceneForScreen } = await import('./scenes');
+    const { TitleScene } = await import('./scenes/title');
+    const title = sceneForScreen('title');
+    expect(title).toBeInstanceOf(TitleScene);
+    expect(sceneForScreen('title')).toBe(title);
+    const custom = { enter() {}, update() {}, render() {}, exit() {} };
+    registerScene('title', () => custom);
+    expect(sceneForScreen('title')).toBe(custom);
+    registerScene('title', null);
+    expect(sceneForScreen('title')).toBe(title);
+  });
+
+  it('repaints the art at TITLE_FPS, not every frame, and blits the cached frame', async () => {
+    const { TITLE_FPS, TitleScene } = await import('./scenes/title');
+    const hadImageData = 'ImageData' in globalThis;
+    if (!hadImageData) {
+      (globalThis as { ImageData?: unknown }).ImageData = class {
+        constructor(
+          readonly data: Uint8ClampedArray,
+          readonly width: number,
+          readonly height: number,
+        ) {}
+      };
+    }
+    const put: { width: number; height: number }[] = [];
+    const frame = { width: 0, height: 0, getContext: () => ({ putImageData: (image: { width: number; height: number }) => void put.push(image) }) };
+    const stage = { canvas: { ownerDocument: { createElement: () => frame } } };
+    const scene = new TitleScene();
+    try {
+      scene.enter({ stage: stage as never, width: 640, height: 360 });
+      expect(scene.paints).toBe(1);
+      expect([frame.width, frame.height, put[0]?.width, put[0]?.height]).toEqual([640, 360, 640, 360]);
+      const step = 1000 / 60;
+      const perPaint = Math.ceil(1000 / TITLE_FPS / step); // 5 fixed steps per repaint at 12 fps
+      for (let i = 0; i < perPaint - 1; i++) scene.update(step);
+      expect(scene.paints).toBe(1);
+      scene.update(step);
+      expect(scene.paints).toBe(2);
+      const drawn: unknown[] = [];
+      scene.render({ drawImage: (source: unknown) => void drawn.push(source) } as never);
+      scene.render({ drawImage: (source: unknown) => void drawn.push(source) } as never);
+      expect(drawn).toEqual([frame, frame]);
+      expect(scene.paints).toBe(2); // rendering never repaints
+      scene.exit();
+      scene.render({ drawImage: () => void drawn.push('after exit') } as never);
+      expect(drawn).toHaveLength(2);
+      scene.enter({ stage: stage as never, width: 640, height: 360 });
+      expect(scene.paints).toBe(3); // a fresh frame at once when the title is shown again
+    } finally {
+      if (!hadImageData) delete (globalThis as { ImageData?: unknown }).ImageData;
+    }
+  });
+});

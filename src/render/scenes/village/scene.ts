@@ -1,7 +1,7 @@
 /**
  * Canvas scene for Gravenhold (`village` and `dungeon_select` screens).
  *
- * Delegates all drawing and hit-testing to a `VillageArtAdapter` (default: placeholder night skyline).
+ * Delegates all drawing and hit-testing to a `VillageArtAdapter` (default: `gravenholdArt()` from `render/env`).
  * Re-renders at ~10 fps (or immediately when the hovered building changes) to match the stepped pixel cadence.
  */
 import type { BuildingId } from '../../../data/ids';

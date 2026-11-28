@@ -26,3 +26,4 @@ Read these with `docs/GDD.md` and `docs/ARCHITECTURE.md` before changing code.
 | [0018](0018-art-pipeline.md) | Art pipeline of record | accepted | One palette and relight on the albedo's ramp, one staging, light meter, gallery globs, actor and icon contracts. |
 | [0019](0019-workflow-as-practised.md) | Workflow as practised | accepted | Owners, cross-family code and look reviews, approval before landing, standby owners, `verify` gate. |
 | [0020](0020-world-simulation.md) | World simulation | accepted | Label-seeded non-crossing level DAGs, one expedition flow, ordered room ticks, atomic village actions, patched-up death. |
+| [0021](0021-battle-scene.md) | Battle scene | accepted | Sim one action ahead, pure timeline + presenter, HUD reads the presented fight, scene-owned sound, env/fx seams, read-only shared frames. |

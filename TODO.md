@@ -27,7 +27,7 @@ phases and ownership.
 - [x] `pnpm verify` gate, `e2e` scenario runner, `art:check`, `audio:check`, `check:boundaries`, selftest (ADR 0010)
 - [x] validate against the real app shell / gallery / jukebox (`verify --full` green on main)
 - [x] `sim:fuzz` (bot-played runs, invariants) and `sim:balance` (seeded fight statistics) tools
-- [ ] real fuzz/balance runs once sim-combat and sim-world land
+- [x] real fuzz/balance runs (`sim:fuzz` green in `verify --full`; `sim:balance`, `sim:expeditions` reporting)
 
 ## Phase 2 — Systems and content
 
@@ -38,30 +38,31 @@ phases and ownership.
 - [x] [sim-character] body/wounds/stress/afflictions/virtues/traumas
 - [x] [sim-items] item bases (GDD §7.5), affixes, rarities, tags/synergies, sets, loot tables, prices
 - [x] [sim-items] grid inventory ops, rotation, stacking, nested containers, equipment rules, stash
-- [~] [sim-combat] ATB engine, hit locations, armour coverage, wounds/dismemberment, statuses, stress
-- [~] [sim-combat] tactics (gambits) AI, weapon skills, runes/oils, scrolls/tomes + requirements
-- [~] [sim-combat] enemies + bosses for Ossuary and Crimson Cathedral, encounter tables, balance sim
-- [~] [sim-world] level DAG generation, room types, events, curios, traps, shrines, rest, merchant
-- [~] [sim-world] run flow: light, hunger, descend/extract, death; village services (shops, vault, chapel, surgeon)
-- [~] [art-actors] hero paper-doll with equipment visuals, wounds and missing limbs; animation set
-- [~] [art-actors] 12 enemies + 6 bosses, dismemberment parts and gibs
-- [~] [art-world] Ossuary + Crimson Cathedral dioramas (room variants), props, level-map art, village scene
-- [~] [art-world] lighting presets, particles (blood, fog, embers, dust), decals, shake, hit-stop
-- [~] [art-ui] icons for every item base, status/wound icons, UI frames/ornaments, cursors, body diagram
+- [x] [sim-combat] ATB engine, hit locations, armour coverage, wounds/dismemberment, statuses, stress
+- [x] [sim-combat] tactics (gambits) AI, weapon skills, runes/oils, scrolls/tomes + requirements
+- [x] [sim-combat] enemies + bosses for Ossuary and Crimson Cathedral, encounter tables, balance sim
+- [x] [sim-world] level DAG generation, room types, events, curios, traps, shrines, rest, merchant
+- [x] [sim-world] run flow: light, hunger, descend/extract, death; village services (shops, vault, chapel, surgeon)
+- [x] [art-actors] hero paper-doll with equipment visuals, wounds and missing limbs; animation set
+- [x] [art-actors] 12 enemies + 6 bosses, dismemberment parts and gibs
+- [x] [art-world] Ossuary + Crimson Cathedral dioramas (room variants), props, level-map art, village scene
+- [x] [art-world] lighting presets, particles (blood, fog, embers, dust), decals, shake, hit-stop
+- [x] [art-ui] icons for every item base, status/wound icons, UI frames/ornaments, cursors, body diagram
 
 ## Phase 3 — UI and integration
 
-- [~] [ui-inventory] drag-and-drop grids, rotation, container modals, equipment paper doll, stash, shops
-- [~] [ui-character] skill tree view (pan/zoom/search/path preview), character sheet, body diagram, tactics editor
-- [ ] [ui-battle] battle scene playing CombatEvents, battle HUD, combat log, speed/pause/flee
-- [ ] [ui-flow] title/new game, village hub, dungeon select, level map, room scene + event/loot panels,
+- [x] [ui-inventory] drag-and-drop grids, rotation, container modals, equipment paper doll, stash, shops
+- [x] [ui-character] skill tree view (pan/zoom/search/path preview), character sheet, body diagram, tactics editor
+- [~] [ui-battle] battle scene playing CombatEvents, battle HUD, combat log, speed/pause/flee
+- [x] [ui-flow] title/new game, village hub, dungeon select, level map, room scene + event/loot panels,
       boss aftermath, death and extraction screens, settings, save/load
 
 ## Phase 4 — Playtest and polish
 
 - [ ] Browser playtests (headless Chrome + Cua Driver), bug bash
-- [ ] Balance pass with headless fight simulation
-- [ ] Cross-family code reviews of every phase
+- [~] Balance pass 2: per-fight bands for all depths/tiers, expedition-level targets, limb attrition, gravedigger/occultist viability [sim-combat, sim-world, sim-character]
+- [~] Sealed scroll slots, death debt (contract-4/5) [sim-world integrating]
+- [x] Cross-family code reviews of every landed branch (rev-astra, rev-sim, rev-render, rev-fable, rev-art)
 - [ ] Performance pass (boot-time sprite generation, particles)
 
 ## Post-MVP backlog

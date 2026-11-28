@@ -37,6 +37,8 @@ export async function run(t) {
   await t.waitForPhase('gate');
   await t.screenshot('gate');
   await t.click('dungeon_select-enter-ossuary');
+  // the real Gate asks for a confirmation (loadout warnings); earlier builds entered at once: handle both
+  await t.clickIfPresent('dungeon_select-confirm-enter');
   await t.waitForPhase('map');
   // re-check AFTER entering: with partially implemented sim areas the flow may still be the placeholder one
   const skeleton = !(await simReady());
