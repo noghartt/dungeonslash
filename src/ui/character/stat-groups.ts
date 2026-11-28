@@ -26,7 +26,7 @@ export function isPercentStat(key: ModTarget): boolean {
   return formatModifier({ target: key, kind: 'flat', value: 1 }).startsWith('+1%');
 }
 
-const fmt = (v: number): string => String(Math.round(v * 100) / 100);
+const fmt = (v: number): string => String(Math.round(v * 100) / 100 + 0);
 
 /** "100", "12%", "1.5". Bonus stats that are 0 = none read as "0%". */
 export function formatStatValue(key: ModTarget, value: number): string {
