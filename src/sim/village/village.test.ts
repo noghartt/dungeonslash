@@ -3,6 +3,7 @@ import { seedRng } from '../../core/rng';
 import { createItem } from '../items';
 import { autoPlace, carriedItems, countItems, heroGrids, stow } from '../inventory';
 import { addStress, addWound } from '../body';
+import { whereIs } from './services';
 import { newGame } from '../run';
 import { checkInvariants } from '../run/invariants';
 import type { GameState, ItemInstance } from '../types';
@@ -197,6 +198,44 @@ describe('village', () => {
     expect(treat(state, 'unsocket_rune', un.target).ok).toBe(true);
     expect(weapon.sockets?.[0]).toBeNull();
     expect(checkInvariants(state)).toEqual([]);
+  });
+
+  it('rune services name the weapon and where it is (play-astra #740)', () => {
+    state.village.gold = 5000;
+    const a = createItem('longsword', ctxOf(state), {});
+    a.sockets = ['rune_storm'];
+    autoPlace(state.village.stash, a);
+    const b = createItem('longsword', ctxOf(state), {});
+    b.sockets = ['rune_storm'];
+    autoPlace(state.village.stash, b);
+    const removals = listServices(state, 'smithy').filter((o) => o.service === 'unsocket_rune');
+    const labels = removals.map((o) => o.label);
+    expect(labels.filter((l) => l.includes('(stash ')).length).toBe(2);
+    expect(new Set(labels).size).toBe(labels.length); // two identical swords, two different labels
+    // the hero's own sword, if socketed, says main hand
+    const own = state.hero!.inventory.equipment.mainHand;
+    if (own?.sockets?.length) {
+      own.sockets[0] = 'rune_storm';
+      expect(listServices(state, 'smithy').some((o) => o.service === 'unsocket_rune' && o.label.includes('(main hand)'))).toBe(true);
+    }
+    for (const o of removals) expect(o.label).toMatch(/^Remove .+ from .+ \(.+\)$/);
+  });
+
+  it('a weapon nested in a container names the container and its place (rev-sim #800)', () => {
+    const fresh = newGame({ seed: 9, origin: 'templar' });
+    const satchels = [0, 1].map(() => {
+      const sat = createItem('satchel', ctxOf(fresh), {});
+      const sword = createItem('stiletto', ctxOf(fresh), {});
+      sword.sockets = ['rune_storm'];
+      expect(autoPlace(sat.contents!, sword).ok).toBe(true);
+      expect(autoPlace(fresh.village.stash, sat).ok).toBe(true);
+      return sat;
+    });
+    const labels = listServices(fresh, 'smithy').filter((o) => o.service === 'unsocket_rune').map((o) => o.label);
+    const nested = labels.filter((l) => l.includes(' at stash ') && l.includes(' · 1,1'));
+    expect(nested.length).toBe(2);
+    expect(new Set(nested).size).toBe(2);
+    expect(whereIs(fresh, satchels[0]!.contents!.items[0]!.item.id)).toMatch(/^.+ at stash \d+,\d+ · 1,1$/);
   });
 
   it('upgrades the pouch once to 3×3', () => {

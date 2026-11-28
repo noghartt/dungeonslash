@@ -27,8 +27,8 @@ import {
   type ServiceId,
 } from '../../data/ids';
 import { addStress, cureAffliction, partMaxHp, fitProsthetic, healBody, healWound, removeTrauma } from '../body';
-import { createItem } from '../items';
-import { autoPlace, carriedItems, discard, stow } from '../inventory';
+import { createItem, itemName } from '../items';
+import { autoPlace, carriedItems, discard, findItem, stow } from '../inventory';
 import { computeStats } from '../stats';
 import type { GameState, Hero, ItemInstance, Result, ServiceOffer, ServiceTarget } from '../types';
 import { findItemBase, traumaCureCost, traumaIsPositive, woundSurgeonCost } from './registry';
@@ -129,6 +129,32 @@ function fitPrice(item: ItemInstance): number {
   return findItemBase(item.baseId)?.prosthetic?.fitCost ?? DEFAULT_FIT_COST;
 }
 
+const SLOT_WORDS: Record<string, string> = { mainHand: 'main hand', offHand: 'off hand' };
+const GRID_WORDS: Record<string, string> = { stash: 'stash', pockets: 'pockets', loot: 'loot pile' };
+
+/**
+ * Where an owned item is, in words: "main hand", "stash 3,2", "pack 1,1", "belt 2,1", "pouch 1,1", and for nested
+ * containers the holder's own place too ("Satchel at stash 3,2 · 1,1"), so two identical items never read the same.
+ */
+export function whereIs(state: GameState, itemId: string, depth = 0): string {
+  const found = findItem(state, itemId);
+  if (!found || depth > 8) return 'unknown';
+  const loc = found.location;
+  if (loc.kind === 'equip') return SLOT_WORDS[loc.slot] ?? loc.slot;
+  if (loc.kind === 'scroll') return 'prepared';
+  const cell = `${loc.x + 1},${loc.y + 1}`;
+  const top = GRID_WORDS[loc.gridId];
+  if (top) return `${top} ${cell}`;
+  const holderId = /^item:(.+)$/.exec(loc.gridId)?.[1];
+  const holder = holderId ? findItem(state, holderId) : null;
+  if (!holder || !holderId) return `a container ${cell}`;
+  const eq = state.hero?.inventory.equipment;
+  for (const [slot, word] of [['backpack', 'pack'], ['belt', 'belt'], ['pouch', 'pouch']] as const) {
+    if (eq?.[slot]?.id === holderId) return `${word} ${cell}`;
+  }
+  return `${itemName(holder.item)} at ${whereIs(state, holderId, depth + 1)} · ${cell}`;
+}
+
 const offer = (service: ServiceId, target: ServiceTarget, label: string, description: string, price: number, gold: number, blocked?: ServiceOffer['disabledReason']): ServiceOffer => {
   const reason = blocked ?? (gold < price ? 'not_enough_gold' : undefined);
   const out: ServiceOffer = { service, target, label, description, price, enabled: reason === undefined };
@@ -160,11 +186,14 @@ export function listServices(state: GameState, building: BuildingId): ServiceOff
       const runes = items.filter((i) => i.baseId.startsWith('rune_'));
       for (const weapon of items) {
         if (!weapon.sockets) continue;
+        // every offer names its weapon and where it is (play-astra #740): two identical removals must be told apart
+        const target = `${itemName(weapon)} (${whereIs(state, weapon.id)})`;
         weapon.sockets.forEach((rune, socket) => {
           if (rune === null) {
-            for (const r of runes) out.push(offer('socket_rune', { kind: 'item', itemId: weapon.id, runeItemId: r.id, socket }, `Socket ${r.baseId.replace('_', ' ')}`, `Set the rune into socket ${socket + 1} of ${weapon.baseId.replace(/_/g, ' ')}.`, RUNE_SOCKET_COST, gold, away));
+            for (const r of runes) out.push(offer('socket_rune', { kind: 'item', itemId: weapon.id, runeItemId: r.id, socket }, `Socket ${itemName(r)} into ${target}`, `Set the rune into socket ${socket + 1} of ${target}.`, RUNE_SOCKET_COST, gold, away));
           } else {
-            out.push(offer('unsocket_rune', { kind: 'item', itemId: weapon.id, socket }, `Remove ${rune.replace('_', ' ')}`, `Pry the rune out of socket ${socket + 1}; it is returned to you.`, RUNE_UNSOCKET_COST, gold, away));
+            const runeName = findItemBase(rune)?.name ?? rune.replace(/_/g, ' ');
+            out.push(offer('unsocket_rune', { kind: 'item', itemId: weapon.id, socket }, `Remove ${runeName} from ${target}`, `Pry the rune out of socket ${socket + 1} of ${target}; it is returned to you.`, RUNE_UNSOCKET_COST, gold, away));
           }
         });
       }
