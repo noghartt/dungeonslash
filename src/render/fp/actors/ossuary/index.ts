@@ -117,5 +117,8 @@ export function renderFpGib(id: OssuaryEnemyId, part: FpGibPart, rank: FpRank, r
   });
 }
 
-/** Palette colours used by the emissive eyes (ghost teal for the skeleton, milky glint, ember-red rat eyes). */
-export const OSSUARY_EMISSIVE: readonly number[] = [PAL.teal[7]!, PAL.teal[6]!, PAL.teal[5]!, PAL.teal[4]!, PAL.blood[7]!, PAL.blood[6]!, PAL.gold[6]!, PAL.bone[7]!];
+/**
+ * Palette colours the emissive masks use (informational; the per-pixel truth is `FpSprite.emissive`): the
+ * skeleton's ghost-teal eyes and their spill, the ghoul's cold milky glint, the rats' ember-red eyes.
+ */
+export const OSSUARY_EMISSIVE: readonly number[] = [PAL.teal[7]!, PAL.teal[6]!, PAL.teal[5]!, PAL.teal[4]!, PAL.teal[3]!, PAL.steel[8]!, PAL.blood[7]!, PAL.blood[5]!];
