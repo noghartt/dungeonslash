@@ -409,11 +409,25 @@ Everything else is inside: every mean, every action count and every origin of th
 | crimson_cathedral L3 boss @ l12 (one tier under) | **0%** (0 / 0 / 0 / 0), 32 | **42%** (66 / 18 / 49 / 37), 34 |
 
 "Before" is main at the start of the pass (`2d76d30`, before the leg ruling and the occultist's tome), "after"
-this branch. The block below holds the strict targets (and the waived first room at 97–100%), so `sim:balance`
-warns on what it measures outside them. On main it builds ONE hero per origin and tier, so its level-12 numbers
-carry single gear rolls: the Ossuary's third level and the Bleeding Saint read a few points over, the Rat
-Mother 36 actions, and its own outlier rule flags the level-4 templar at the Cathedral's executioner (not an
-intended-tier cell). With tools' `--heroes 6` (their branch) those warnings go and the picture is the one under
+this tip. The block below holds the strict targets (and the waived first room at 97–100%), so `sim:balance`
+warns on what it measures outside them. On main it builds ONE hero per origin and tier, so its level-8 and
+level-12 numbers carry single tree and gear rolls.
+
+**Known open cells of `sim:balance`** (0 errors; these warnings stand until a later pass; 200 fights per origin
+and cell, and the further ones the coordinator saw at 60 fights on main):
+
+| cell | reads | target | what it is |
+|---|---|---|---|
+| l12 ossuary d3 combat | win 96–97% | 85–95% | one strong level-12 roll per origin; 93% over six rolls |
+| l12 ossuary d3 elite | win 76–78% | 60–75% | the same; 72% over six rolls |
+| l12 crimson_cathedral d2 boss | win 66–70% | 45–65% | the same; 65% over six rolls (the top of the band) |
+| l12 crimson_cathedral d3 combat | win 77–80% | 65–75% (one tier under) | the same; 75% over six rolls, 21 actions |
+| l12 crimson_cathedral d3 boss | 35–36 actions | ≤ 35 | at the limit in both yardsticks |
+| l8 ossuary d2 boss | 36 actions | ≤ 35 | the Rat Mother against the slowest roll; 32 over six rolls |
+| l8 ossuary d2 combat | win 96% at 60 fights | 85–95% | sampling at 60 fights; 93–94% at 200 and over six rolls |
+| starter / l4 crimson_cathedral d1 elite | templar 7–17% (others 50–95%) | not an intended tier | real: the executioner out-trades a low-level sword and shield (he strikes through the riposte for 124 HP of plate-less trunk); a level-8 templar wins 65% |
+
+With tools' `--heroes 6` (their branch, not in main yet) the first four go and the picture is the one under
 "What misses the targets".
 
 ### What pass 2 changed
