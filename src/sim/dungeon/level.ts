@@ -120,10 +120,8 @@ export function generateLevel(dungeon: DungeonId, depth: number, seed: number): 
   let best: LevelMap | null = null;
   let bestCross = Infinity;
   let valid = 0;
-  let last: LevelMap | null = null;
   for (let attempt = 0; attempt < LEVEL_ATTEMPTS && valid < LEVEL_CANDIDATES; attempt++) {
     const map = buildLevel(dungeon, depth, seed, attempt);
-    last = map;
     if (varietyProblems(map).length > 0) continue;
     valid++;
     const c = crossingCount(map);
@@ -132,10 +130,14 @@ export function generateLevel(dungeon: DungeonId, depth: number, seed: number): 
       bestCross = c;
     }
   }
-  return best ?? (last as LevelMap);
+  if (best) return best;
+  // no valid candidate (never seen in tests): give every room before the camp a second exit — always valid
+  const fallback = buildLevel(dungeon, depth, seed, LEVEL_ATTEMPTS, true);
+  if (varietyProblems(fallback).length > 0) throw new Error(`generateLevel: no valid map for ${dungeon} d${depth} s${seed}`);
+  return fallback;
 }
 
-function buildLevel(dungeon: DungeonId, depth: number, seed: number, attempt: number): LevelMap {
+function buildLevel(dungeon: DungeonId, depth: number, seed: number, attempt: number, everyRoomChooses = false): LevelMap {
   const def = getDungeon(dungeon);
   const rng = createRng(attempt === 0 ? hashSeed(seed >>> 0, 'level', dungeon, depth) : hashSeed(seed >>> 0, 'level', dungeon, depth, attempt));
   const rows = rowsForDepth(def.rows[0], def.rows[1], depth, rng);
@@ -165,7 +167,7 @@ function buildLevel(dungeon: DungeonId, depth: number, seed: number, attempt: nu
   // 2. edges
   for (let row = 0; row < rows - 1; row++) linkRows(grid[row] as MapNode[], grid[row + 1] as MapNode[], rng);
   // extra non-crossing branches so most rooms offer a choice (the camp row → boss stays a single step)
-  for (let row = 0; row < rows - 2; row++) enrichRows(grid[row] as MapNode[], grid[row + 1] as MapNode[], rng);
+  for (let row = 0; row < rows - 2; row++) enrichRows(grid[row] as MapNode[], grid[row + 1] as MapNode[], rng, everyRoomChooses);
   for (const nodes of grid) for (const n of nodes) n.next.sort();
   forceChoices(grid, rows, rng);
 
@@ -249,7 +251,7 @@ function enrichRows(upper: MapNode[], lower: MapNode[], rng: Rng, allowCrossing 
 function forceChoices(grid: MapNode[][], rows: number, rng: Rng): void {
   const map = (): LevelMap => ({ dungeon: 'ossuary', depth: 1, seed: 0, rows, nodes: grid.flat(), bossId: grid[rows - 1]?.[0]?.id ?? '' });
   const structural = (): boolean => varietyProblems(map()).some((p) => !p.includes('road'));
-  for (let guard = 0; guard < 64 && structural(); guard++) {
+  for (let guard = 0; guard < 96 && structural(); guard++) {
     // the cheapest fix first: the single-exit room whose second exit crosses the fewest edges (random tie-break)
     const options: { n: MapNode; k: number; cost: number }[] = [];
     for (const n of grid.slice(0, rows - 2).flat()) {
@@ -316,8 +318,25 @@ function ensureInterestingRoads(grid: MapNode[][], rng: Rng): void {
   }
 }
 
+/** Share of a road's steps (rooms before the camp row) that must offer a choice. */
+export const MIN_CHOICE_SHARE = 0.7;
+
+/** Fewest choice rooms (≥ 2 exits) on any road from each node down to the camp row. */
+function fewestChoices(nodes: readonly MapNode[], rows: number): Map<RoomId, number> {
+  const out = new Map<RoomId, number>();
+  for (const node of [...nodes].sort((a, b) => b.row - a.row)) {
+    if (node.row > rows - 3) {
+      out.set(node.id, 0);
+      continue;
+    }
+    const tail = Math.min(...node.next.map((id) => out.get(id) ?? 0));
+    out.set(node.id, (node.next.length >= 2 ? 1 : 0) + (Number.isFinite(tail) ? tail : 0));
+  }
+  return out;
+}
+
 /**
- * Variety rules (play-opus #651 / #661): on at least 70% of the rooms before the camp row the hero has a choice
+ * Variety rules (play-opus #651 / #661, rev-sim #690): on every road at least 70% of the steps before the camp row offer a choice
  * (≥ 2 exits); never two forced steps in a row (the camp row → boss excepted); every road from the entrance to the
  * boss meets at least one elite, shrine or event.
  */
@@ -325,8 +344,14 @@ export function varietyProblems(map: LevelMap): string[] {
   const problems: string[] = [];
   const byId = new Map(map.nodes.map((n) => [n.id, n]));
   const steps = map.nodes.filter((n) => n.row <= map.rows - 3);
-  const choices = steps.filter((n) => n.next.length >= 2).length;
-  if (steps.length > 0 && choices / steps.length < 0.7) problems.push(`only ${choices} of ${steps.length} rooms offer a choice`);
+  // every road walks one room per row before the camp, so "70% of the steps" is a minimum count per road (DP)
+  const roadSteps = map.rows - 2;
+  const need = Math.ceil(MIN_CHOICE_SHARE * roadSteps);
+  const fewest = fewestChoices(map.nodes, map.rows);
+  for (const n of map.nodes.filter((x) => x.row === 0)) {
+    const got = fewest.get(n.id) ?? 0;
+    if (got < need) problems.push(`${n.id}: a road with only ${got} of ${roadSteps} steps offering a choice`);
+  }
   for (const n of steps) {
     if (n.next.length !== 1) continue;
     const child = byId.get(n.next[0] as RoomId);

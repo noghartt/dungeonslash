@@ -89,7 +89,7 @@ describe('generateLevel', () => {
 });
 
 describe('map variety (play-opus #651, coordinator #661)', () => {
-  it('over 500 seeds: ≥ 70% of rooms offer a choice, never two forced steps in a row, every road meets an elite, shrine or event', () => {
+  it('over 500 seeds: every road offers a choice on ≥ 70% of its steps, never two forced steps in a row, every road meets an elite, shrine or event', () => {
     let crossings = 0;
     for (let seed = 1; seed <= 500; seed++) {
       const map = generateLevel(seed % 2 ? 'ossuary' : 'crimson_cathedral', 1 + (seed % 5), seed * 7919);
@@ -103,6 +103,13 @@ describe('map variety (play-opus #651, coordinator #661)', () => {
         return n.next.length === 0 ? k : Math.min(...n.next.map((x) => walk(x, k)));
       };
       for (const start of map.nodes.filter((n) => n.row === 0)) expect(walk(start.id, 0)).toBeGreaterThan(0);
+      // and every road offers a choice on ≥ 70% of its steps before the camp row (rev-sim #690)
+      const choices = (id: string): number => {
+        const n = byId.get(id) as MapNode;
+        if (n.row > map.rows - 3) return 0;
+        return (n.next.length >= 2 ? 1 : 0) + Math.min(...n.next.map(choices));
+      };
+      for (const start of map.nodes.filter((n) => n.row === 0)) expect(choices(start.id)).toBeGreaterThanOrEqual(Math.ceil(0.7 * (map.rows - 2)));
     }
     expect(crossings / 500).toBeLessThan(6); // a few short crossings at most
   }, 60_000);
