@@ -298,6 +298,14 @@ export const LIFESTEAL = { hero: ['Their blood mends you.'], foe: ['{actor} grow
 export const LIGHT_LINES = { dimmer: ['The torch gutters; the dark comes a step closer.', 'Your light is failing.'], brighter: ['The light swells.'] };
 export const CORPSE_EATEN = ['You feed. It is easier each time.', 'You take what the dead no longer need.'];
 
+/** R5: the fight has gone on too long. */
+export const ESCALATION = {
+  begin: [
+    'The dark loses patience. Every blow lands harder now, yours and theirs, and nothing mends.',
+    'Something in the dark is tired of waiting. Wounds stop closing; every blow bites deeper, on both sides.',
+  ],
+};
+
 export const END = {
   victory: ['It is over. Nothing here is moving but you.', 'Silence. You are the only thing left standing.', 'The last of them is still. You remember to breathe.'],
   defeat: ['The dungeon keeps you.', 'This is where they will find you, if anyone looks.'],

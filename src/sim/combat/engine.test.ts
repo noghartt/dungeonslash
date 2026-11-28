@@ -9,7 +9,7 @@ import { getEncounter, instantiateEncounter } from '../../data/enemies';
 import { totalHp, validateBody } from '../body';
 import { ATB_GAUGE_MAX, HERO_COMBATANT_ID } from '../types';
 import type { CombatContext, CombatEvent, CombatState, Hero } from '../types';
-import { command, createCombat, createEngine, heroCombatant, isOver, livingEnemies, next, previewTurnOrder, simulateFight } from './index';
+import { command, createCombat, createEngine, fightLight, heroCombatant, isOver, livingEnemies, next, previewTurnOrder, simulateFight } from './index';
 import { encounterOf, eventsOf, makeHero, sharedReferences, startFight } from './testkit';
 
 describe('combat protocol', () => {
@@ -171,6 +171,17 @@ describe('combat protocol', () => {
       // So a save taken at any point is the same fight: the round trip changes nothing a walk can see.
       expect(JSON.parse(JSON.stringify(state))).toEqual(state);
     }
+  });
+
+  it('fightLight: the fight is fought at the torch plus the hero\'s light bonus, and the band follows that', () => {
+    const digger = makeHero('gravedigger'); // carries a lantern
+    const t = startFight(digger, ['skeleton_soldier'], { context: { light: 17 } });
+    const l = fightLight(t.state);
+    expect(l.raw).toBe(17);
+    expect(l.bonus).toBeGreaterThan(0);
+    expect(l.effective).toBe(Math.min(100, 17 + l.bonus));
+    expect(l.band).not.toBe(fightLight(startFight('templar', ['skeleton_soldier'], { context: { light: 17 } }).state).band);
+    expect(fightLight(startFight('templar', ['skeleton_soldier'], { context: { light: 17 } }).state)).toEqual({ raw: 17, bonus: 0, effective: 17, band: 'dark' });
   });
 
   it('keeps the Hero a mirror of the hero combatant after every step', () => {

@@ -23,7 +23,7 @@ import type {
 import { buildCreature, closeRanks, freeEnemyRanks, refreshHero, syncHeroBody } from './create';
 import { falter, heal, inflict, kill, pickPart, reportHeroWounds, stressHeroBy } from './damage';
 import { chooseIntent } from './enemy-ai';
-import { emit, emitExpired, hpPct, isHero, living, partOf, roll } from './fight';
+import { emit, emitExpired, escalationOf, hpPct, isHero, living, partOf, roll } from './fight';
 import type { Fight } from './fight';
 import { treatHeroWound, woundChance, woundHero } from './peers';
 import * as P from './prose';
@@ -137,6 +137,13 @@ export interface StatusSpec {
  */
 export function applyStatus(f: Fight, actor: Combatant | undefined, target: Combatant, spec: StatusSpec): boolean {
   if (!target.alive) return false;
+  // R5: once the dark has lost patience nothing regenerates, so the status does not take hold either.
+  if (spec.status === 'regen' && escalationOf(f.state).active) {
+    const ev: CombatEventOf<'statusResisted'> = { type: 'statusResisted', target: target.id, status: spec.status };
+    if (actor) ev.actor = actor.id;
+    emit(f, ev);
+    return false;
+  }
   const def = getStatusDef(spec.status);
   const hostile = !def.positive && !!actor && actor.side !== target.side;
   if (!def.positive) {

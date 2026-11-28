@@ -375,7 +375,7 @@ export class BattleSession {
     this.escalation.value = now;
     // the turn the dark loses patience: said once, when it is seen to begin (not when a fight is picked up later)
     if (now?.active && before && !before.active) {
-      this.banner.value = { id: this.ids++, tone: 'dark', text: 'The dark loses patience', sub: 'Every blow lands harder. Nothing mends.' };
+      this.banner.value = { id: this.ids++, tone: 'dark', text: 'The dark loses patience', sub: 'Every blow lands harder. Regeneration stops.' };
       this.bannerLeft = ESCALATION_BANNER_MS;
     }
     this.queue.value = [...(liveCombat?.queue ?? combat.queue)];

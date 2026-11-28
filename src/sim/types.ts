@@ -1506,6 +1506,8 @@ export interface CombatTally {
    * temporary `eldritch_sight` (the Sight Beyond buff) can lift exactly it for as long as it lasts.
    */
   heroBlind?: Modifier[];
+  /** Stress each enemy has put on the hero so far, by combatant id (capped per enemy: `STRESS_CAP_PER_ENEMY`). */
+  stressBy?: Record<CombatantId, number>;
 }
 
 export interface CombatResult {
