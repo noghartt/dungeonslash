@@ -44,8 +44,8 @@ import { buildCombat } from './create';
 import { chooseIntent } from './enemy-ai';
 import { heroOf, living, makeFight } from './fight';
 import { beltPlacements, heroCanRun, heroIsBlind, heroStats, itemBase } from './peers';
-import { casterView, decide, fleeChance as fleeChanceNow, planToAction, requirementCheck, skillSources } from './tactics';
-import type { SkillSource } from './tactics';
+import { SEALED_SLOT_REQUIREMENT, casterView, decide, fleeChance as fleeChanceNow, isSealedSlot, planToAction, requirementCheck, skillSources } from './tactics';
+import type { CasterView, SkillSource } from './tactics';
 import { hasRule } from './stats';
 import { step, turnOrder } from './turn';
 import { DEFAULT_MAX_TURNS } from './tuning';
@@ -103,6 +103,8 @@ export function command(state: CombatState, hero: Hero, cmd: CombatCommand): Com
     case 'castScroll': {
       const item = hero.inventory.scrolls[cmd.slot];
       if (!item) return reject('not_found');
+      // contract-5: a sealed slot cannot be cast from (the turn checks again: the stat may change until then).
+      if (isSealedSlot(cmd.slot, casterView(state, hero).scrollSlots)) return reject('requirements');
       break;
     }
     default:
@@ -202,19 +204,39 @@ export function availableSkills(hero: Hero): SkillSource[] {
   return sources;
 }
 
-/** Can the hero cast this spell from a scroll / tome right now (GDD §6 requirements)? `state` omitted = outside combat. */
-export function checkSpellRequirements(hero: Hero, spellId: SpellId, form: SpellForm, state?: CombatState): RequirementCheck {
+/**
+ * Can the hero cast this spell from a scroll / tome right now (GDD §6 requirements)? `state` omitted = outside
+ * combat. contract-5, sealed slots: with `slot`, the answer is for the scroll prepared in that slot; without it,
+ * for the hero's prepared copies of the spell in that form. A sealed slot (index ≥ the `scrollSlots` stat) fails
+ * as `attribute`; without `slot` only when every prepared copy sits in a sealed slot (no copy prepared = the
+ * spell's own requirements alone, as for an item still in the bags).
+ */
+export function checkSpellRequirements(hero: Hero, spellId: SpellId, form: SpellForm, state?: CombatState, slot?: number): RequirementCheck {
   const spell = getSpell(spellId);
-  if (state) return requirementCheck(hero, spell, form, casterView(state, hero));
-  const cs = heroStats(hero, 100, undefined);
-  return requirementCheck(hero, spell, form, {
-    attributes: cs.attributes,
-    rules: cs.rules,
-    blind: heroIsBlind(hero) && !cs.rules.includes('eldritch_sight'),
-    stress: hero.mind.stress,
-    torsoHp: hero.body.parts.torso.hp,
-    corpse: false,
-  });
+  let view: CasterView;
+  if (state) view = casterView(state, hero);
+  else {
+    const cs = heroStats(hero, 100, undefined);
+    view = {
+      attributes: cs.attributes,
+      rules: cs.rules,
+      blind: heroIsBlind(hero) && !cs.rules.includes('eldritch_sight'),
+      stress: hero.mind.stress,
+      torsoHp: hero.body.parts.torso.hp,
+      corpse: false,
+      scrollSlots: cs.stats.scrollSlots,
+    };
+  }
+  const check = requirementCheck(hero, spell, form, view);
+  let sealed: boolean;
+  if (slot !== undefined) sealed = isSealedSlot(slot, view.scrollSlots);
+  else {
+    const baseId = `${form}_${spellId}`;
+    const held = hero.inventory.scrolls.map((item, i) => (item?.baseId === baseId ? i : -1)).filter((i) => i >= 0);
+    sealed = held.length > 0 && held.every((i) => isSealedSlot(i, view.scrollSlots));
+  }
+  if (!sealed) return check;
+  return { ok: false, failed: check.failed.includes(SEALED_SLOT_REQUIREMENT) ? check.failed : [SEALED_SLOT_REQUIREMENT, ...check.failed] };
 }
 
 /** Which tactic rule would fire now and what it would do (index −1 = fallback). For the tactics editor preview. */
@@ -284,6 +306,8 @@ export function validateTactics(hero: Hero, tactics: readonly TacticRule[]): Tac
     if (!sources) sources = availableSkills(hero);
     return sources.find((s) => s.skillId === id);
   };
+  let slots: number | null = null;
+  const scrollSlots = (): number => (slots ??= heroStats(hero, 100, undefined).stats.scrollSlots);
   const seen = new Set<string>();
   tactics.forEach((rule, index) => {
     const ruleId = typeof rule?.id === 'string' ? rule.id : '';
@@ -315,8 +339,10 @@ export function validateTactics(hero: Hero, tactics: readonly TacticRule[]): Tac
       }
       case 'spell': {
         if (!(SPELLS as readonly string[]).includes(action.spellId)) add('error', `unknown spell "${String(action.spellId)}"`);
-        else if (!hero.inventory.scrolls.some((s) => s && (s.baseId === `scroll_${action.spellId}` || s.baseId === `tome_${action.spellId}`))) {
-          add('warning', `${getSpell(action.spellId).name}: not prepared`);
+        else {
+          const held = hero.inventory.scrolls.map((s, i) => (s && (s.baseId === `scroll_${action.spellId}` || s.baseId === `tome_${action.spellId}`) ? i : -1)).filter((i) => i >= 0);
+          if (held.length === 0) add('warning', `${getSpell(action.spellId).name}: not prepared`);
+          else if (held.every((i) => isSealedSlot(i, scrollSlots()))) add('warning', `${getSpell(action.spellId).name}: its scroll slot is sealed`);
         }
         break;
       }

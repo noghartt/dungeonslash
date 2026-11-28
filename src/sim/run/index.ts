@@ -18,7 +18,14 @@ import type { DungeonId } from '../../data/ids';
 /** Every successful public action ends with `settleHero` (maxima, essence, scroll slots follow the build). */
 function settled<T>(state: GameState, r: T): T {
   if (typeof r === 'object' && r !== null && 'ok' in r && (r as { ok: boolean }).ok === false) return r;
-  settleHero(state);
+  const events: RunEvent[] = [];
+  settleHero(state, events);
+  if (events.length > 0) {
+    // hand the settle's events back with the action's own
+    if (Array.isArray(r)) (r as RunEvent[]).push(...events);
+    else if (typeof r === 'object' && r !== null && 'ok' in r && Array.isArray((r as { value?: unknown }).value)) ((r as unknown as { value: RunEvent[] }).value).push(...events);
+    else if (typeof r === 'object' && r !== null && 'runEvents' in r) (r as { runEvents: RunEvent[] }).runEvents.push(...events);
+  }
   return r;
 }
 

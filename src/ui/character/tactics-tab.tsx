@@ -20,6 +20,7 @@ import { baseOf } from '../../sim/items';
 import { computeStats } from '../../sim/stats';
 import type { CombatEvent, GameState, Hero, Result, TacticAction, TacticCondition, TacticProblem, TacticRule } from '../../sim/types';
 import { Button } from '../base';
+import { fightInProgress } from '../tree';
 import {
   ACTION_KINDS,
   COMPARISON_SYMBOL,
@@ -47,11 +48,6 @@ const DRAFT = 'draft-';
 /** Shown while sim/combat (or sim/run for in-fight changes) is a stub; scenarios match it exactly. */
 export const SAVE_UNAVAILABLE = 'Saving needs the combat rules (sim/combat), which are not in place yet.';
 
-/** A fight is running in the current room (its tactics live in the combat state too). */
-function fightInProgress(s: GameState): boolean {
-  const room = s.run?.room;
-  return !!room && room.phase === 'combat' && !!room.combat && room.combat.outcome === null;
-}
 
 /** Skills, prepared spells and belt items the pickers offer. Skills come from sim/combat when it is in place. */
 export function actionChoices(h: Hero): ActionChoices & { skillsVerified: boolean } {
