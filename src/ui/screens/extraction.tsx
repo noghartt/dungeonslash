@@ -1,20 +1,59 @@
+/**
+ * Extraction summary (GDD §9.1): you climbed out. How (boss, rope ladder, return bell), the haul brought home with
+ * its worth, the coins banked, XP / levels / kills, and the wounds and traumas carried home. Then Gravenhold.
+ *
+ * Test ids: `screen-extraction`, `extraction-panel`, `extraction-method` (data-method), `extraction-haul`,
+ * `extraction-value` (data-value), `extraction-gold` (data-gold), `extraction-xp`, `extraction-levels`,
+ * `extraction-scars`, `extraction-return`.
+ */
 import { game } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
 import { state } from '../../app/store';
-import { Skeleton } from './skeleton';
+import { Button, Panel } from '../base';
+import { EXTRACTION_METHODS, dungeonName, plural, traumaName, woundName } from '../run/labels';
+import { summaryRows } from '../run/model';
+import { Haul, StatLine } from '../run/summary';
+import '../run/run.css';
 
-/** PLACEHOLDER (ui-flow, Phase 3): extraction summary — what came home (GDD §9.1). */
 export function ExtractionScreen(_props: ScreenProps) {
-  const summary = state.value.lastRun;
+  const last = state.value.lastRun;
+  const method = last?.method ?? 'boss';
   return (
-    <div class="ds-screen">
-      <Skeleton
-        screen="extraction"
-        title="Extracted"
-        note={summary ? `${summary.items.length} kinds of loot worth ${summary.itemsValue} gold, ${summary.gold} coins.` : 'The summary of the haul goes here.'}
-        nav={false}
-        actions={[{ id: 'return', label: 'Back to Gravenhold', primary: true, onClick: () => void game.returnToVillage() }]}
-      />
+    <div class="ds-screen extract-screen">
+      <Panel title="Out of the dark" class="extract-panel" testid="extraction-panel">
+        {last ? (
+          <>
+            <p class="extract-lead ds-prose" data-testid="extraction-method" data-method={method}>
+              {`${EXTRACTION_METHODS[method]}. ${dungeonName(last.dungeon)}, level ${last.depth}.`}
+            </p>
+            <h3 class="ds-label">Brought home</h3>
+            <Haul rows={summaryRows(last.items)} testid="extraction-haul" tone="found" empty="Nothing but your life." max={24} />
+            <div class="extract-stats">
+              <StatLine label="Goods worth" testid="extraction-value" tone="gold">
+                <span data-value={last.itemsValue}>{`${last.itemsValue} gold`}</span>
+              </StatLine>
+              <StatLine label="Coins banked" testid="extraction-gold" tone={last.gold ? 'gold' : undefined}>
+                <span data-gold={last.gold}>{last.gold}</span>
+              </StatLine>
+              <StatLine label="Experience" testid="extraction-xp">{`${last.counters.xpGained} XP`}</StatLine>
+              <StatLine label="Levels" testid="extraction-levels" tone={last.levelsGained ? 'good' : undefined}>
+                {last.levelsGained ? `+${last.levelsGained} — points wait in the tree` : 'none'}
+              </StatLine>
+              <StatLine label="The walk">{`${plural(last.counters.roomsCleared, 'room')} · ${plural(last.counters.kills, 'kill')} · ${plural(last.counters.bossesKilled, 'boss', 'bosses')}`}</StatLine>
+              <StatLine label="Carried home" testid="extraction-scars" tone={last.wounds.length || last.traumasGained.length ? 'wound' : undefined}>
+                {[...last.wounds.map(woundName), ...last.traumasGained.map((t) => `${traumaName(t)} (trauma)`)].join(', ') || 'no new scars'}
+              </StatLine>
+            </div>
+          </>
+        ) : (
+          <p class="ds-dim">The summary of the haul goes here.</p>
+        )}
+        <div class="after-actions">
+          <Button testid="extraction-return" variant="primary" size="large" onClick={() => void game.returnToVillage()}>
+            Back to Gravenhold
+          </Button>
+        </div>
+      </Panel>
     </div>
   );
 }

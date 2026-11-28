@@ -1,0 +1,173 @@
+/**
+ * `<RunHud />`: the exploration strip across the top of the map and room screens (GDD §11 "Exploration HUD").
+ * Light meter with the five bands, torches and rations with the hunger clock, carried gold, dungeon and depth,
+ * the hero's HP / stress with wound pips (click → character sheet), shortcuts, and warnings.
+ *
+ * Test ids: `run-hud`, `hud-dungeon`, `hud-light` (data-light, data-effective, data-band), `hud-torches`,
+ * `hud-rations`, `hud-hunger`, `hud-gold` (data-gold), `hud-hero` (data-hp, data-max, data-stress), `hud-pack`,
+ * `hud-tree`, `hud-tactics`, `hud-settings`, `hud-warning-<id>`.
+ */
+import type { ComponentChildren } from 'preact';
+import { navigate, phase } from '../../app/game';
+import { canOpenSide } from '../../app/flow';
+import { state } from '../../app/store';
+import { uiIcon, woundIcon } from '../../render/icons';
+import type { UiIconName } from '../../render/icons';
+import { Button, Icon, Tooltip } from '../base';
+import { BAND_NAMES, BAND_STEPS, afflictionName, bandLines, dungeonName, partName, plural, virtueName, woundName } from './labels';
+import { hudModel } from './model';
+import type { HudModel } from './model';
+
+function Counter({ icon, value, testid, tip, title, warn }: { icon: UiIconName; value: ComponentChildren; testid: string; tip: ComponentChildren; title: string; warn?: boolean }) {
+  return (
+    <Tooltip title={title} content={<div class="run-tip">{tip}</div>}>
+      <span class={`run-hud__counter ${warn ? 'run-hud__counter--warn' : ''}`} data-testid={testid}>
+        <Icon source={uiIcon(icon)} />
+        <span>{value}</span>
+      </span>
+    </Tooltip>
+  );
+}
+
+export function LightMeter({ m }: { m: HudModel }) {
+  const pct = Math.max(0, Math.min(100, m.light));
+  const lines = bandLines(m.band, m.bandFx);
+  return (
+    <Tooltip
+      title={`Light ${m.light} · ${BAND_NAMES[m.band]}`}
+      content={
+        <div class="run-tip">
+          {m.lightBonus ? <p class="ds-dim">{`Your light source adds ${m.lightBonus}: the dark counts ${m.effective}.`}</p> : null}
+          {lines.map((l) => (
+            <p key={l}>{l}</p>
+          ))}
+          <p class="ds-dim">The torch burns down 6 each room. A torch bundle refuels it.</p>
+        </div>
+      }
+    >
+      <span class={`run-light run-light--${m.band}`} data-testid="hud-light" data-light={m.light} data-effective={m.effective} data-band={m.band}>
+        <Icon source={uiIcon('light')} />
+        <span class="run-light__meter">
+          <span class="run-light__fill" style={{ width: `${pct}%` }} />
+          {BAND_STEPS.filter((s) => s.min > 1).map((s) => (
+            <span key={s.band} class="run-light__tick" style={{ left: `${s.min}%` }} />
+          ))}
+        </span>
+        <span class="run-light__band">{BAND_NAMES[m.band]}</span>
+      </span>
+    </Tooltip>
+  );
+}
+
+function HeroSummary({ m }: { m: HudModel }) {
+  const hpPct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
+  const stressPct = Math.max(0, Math.min(100, (m.stress / 200) * 100));
+  const open = (): void => void navigate('character', { tab: 'body' });
+  return (
+    <Tooltip
+      title="Body & mind"
+      content={
+        <div class="run-tip">
+          <p>{`HP ${Math.min(m.hp, m.maxHp)}/${m.maxHp} · Stress ${m.stress}/200`}</p>
+          {m.deathsDoor && <p class="ds-blood">Death's Door: the next blow to head or torso may kill.</p>}
+          {m.affliction && <p class="run-tip--stress">{`Afflicted: ${afflictionName(m.affliction as never)}`}</p>}
+          {m.virtue && <p class="run-tip--good">{`Virtue: ${virtueName(m.virtue as never)}`}</p>}
+          {m.wounds.map((w) => (
+            <p key={w.id} class={w.treated ? 'ds-dim' : 'ds-blood'}>{`${woundName(w.type)}${w.part ? ` (${partName(w.part)})` : ''}${w.treated ? ', treated' : ''}`}</p>
+          ))}
+          <p class="ds-dim">Click for the character sheet.</p>
+        </div>
+      }
+    >
+      <button type="button" class={`run-hud__hero ${m.deathsDoor ? 'run-hud__hero--dd' : ''}`} data-testid="hud-hero" data-hp={m.hp} data-max={m.maxHp} data-stress={m.stress} onClick={open}>
+        <span class="run-hud__bars">
+          <span class="run-mini run-mini--hp">
+            <span style={{ width: `${hpPct}%` }} />
+          </span>
+          <span class="run-mini run-mini--stress">
+            <span style={{ width: `${stressPct}%` }} />
+            <i />
+          </span>
+        </span>
+        <span class="run-hud__nums">
+          <span>{`${Math.min(m.hp, m.maxHp)}`}</span>
+          <span class="run-hud__stress">{m.stress}</span>
+        </span>
+        {m.wounds.slice(0, 4).map((w) => (
+          <Icon key={w.id} source={woundIcon(w.type)} class={`run-hud__pip ${w.treated ? 'run-hud__pip--treated' : ''}`} />
+        ))}
+        {m.wounds.length > 4 && <span class="run-hud__more">{`+${m.wounds.length - 4}`}</span>}
+      </button>
+    </Tooltip>
+  );
+}
+
+/** The strip. `extra` goes before the shortcut buttons (e.g. a map toggle). */
+export function RunHud({ extra }: { extra?: ComponentChildren }) {
+  const m = hudModel(state.value);
+  const p = phase.value;
+  if (!m) return null;
+  return (
+    <div class="run-hud" data-testid="run-hud">
+      <div class="run-hud__strip">
+        <span class="run-hud__where" data-testid="hud-dungeon" data-depth={m.depth}>
+          <span class="run-hud__dungeon">{dungeonName(m.dungeon)}</span>
+          <span class="run-hud__depth">{`Level ${m.depth}`}</span>
+        </span>
+        <LightMeter m={m} />
+        <Counter icon="torch" value={m.torches} testid="hud-torches" title="Torch bundles" tip="Use one between rooms to refuel the light." warn={m.torches === 0} />
+        <Counter
+          icon="ration"
+          value={m.rations}
+          testid="hud-rations"
+          title="Rations"
+          tip={
+            <>
+              <p>{m.starving ? 'Starving: each room costs HP and stress until you eat.' : `A meal is eaten every 5–7 rooms. Next in ${plural(m.mealIn, 'room')}.`}</p>
+              <p class="ds-dim">Rest sites also take a ration.</p>
+            </>
+          }
+          warn={m.rations === 0}
+        />
+        <span class={`run-hud__hunger ${m.starving ? 'run-hud__hunger--starving' : m.mealIn <= 1 ? 'run-hud__hunger--due' : ''}`} data-testid="hud-hunger" data-meal-in={m.mealIn}>
+          {m.starving ? 'STARVING' : m.mealIn <= 1 ? 'MEAL DUE' : `MEAL ${m.mealIn}`}
+        </span>
+        <Counter icon="gold" value={<span data-testid="hud-gold" data-gold={m.gold}>{m.gold}</span>} testid="hud-gold-counter" title="Gold carried" tip="Coins take space and are lost on death unless they sit in the secure pouch. Banked on return." />
+        <HeroSummary m={m} />
+        <span class="run-hud__warnings">
+          {m.warnings.slice(0, 2).map((w) => (
+            <Tooltip key={w.id} title={w.text} content={<div class="run-tip">{w.hint}</div>}>
+              <span class={`run-warning ${w.severe ? 'run-warning--severe' : ''}`} data-testid={`hud-warning-${w.id}`}>
+                {w.text}
+              </span>
+            </Tooltip>
+          ))}
+          {m.warnings.length > 2 && (
+            <Tooltip title="Also" content={<div class="run-tip">{m.warnings.slice(2).map((w) => <p key={w.id}>{`${w.text}: ${w.hint}`}</p>)}</div>}>
+              <span class="run-warning" data-testid="hud-warning-more">{`+${m.warnings.length - 2}`}</span>
+            </Tooltip>
+          )}
+        </span>
+        {extra}
+        {canOpenSide('character', p) && (
+          <Button testid="hud-pack" size="small" onClick={() => navigate('character', { tab: 'gear' })} title="Gear and pack (I)">
+            Pack
+          </Button>
+        )}
+        {canOpenSide('tree', p) && (
+          <Button testid="hud-tree" size="small" onClick={() => navigate('tree')} title="Passive tree">
+            Tree
+          </Button>
+        )}
+        {canOpenSide('character', p) && (
+          <Button testid="hud-tactics" size="small" onClick={() => navigate('character', { tab: 'tactics' })} title="Combat tactics">
+            Tactics
+          </Button>
+        )}
+        <Button testid="hud-settings" size="small" onClick={() => navigate('settings')} title="Settings">
+          Menu
+        </Button>
+      </div>
+    </div>
+  );
+}

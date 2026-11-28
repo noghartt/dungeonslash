@@ -1,0 +1,840 @@
+/*
+ * Expedition screens (src/ui/run): exploration HUD, level map, room, aftermath, death, extraction.
+ * 640×360 view pixels, integer sizes, theme variables only (src/ui/theme.css).
+ */
+
+/* ============================================================== HUD strip */
+
+.run-hud {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.run-hud > * {
+  pointer-events: auto;
+}
+.run-hud__strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 4px;
+  background: linear-gradient(to bottom, rgb(5 4 8 / 94%), rgb(11 10 16 / 86%));
+  border-bottom: 1px solid var(--ds-void);
+  box-shadow:
+    0 1px 0 0 var(--ds-stone-600),
+    0 2px 0 0 rgb(5 4 8 / 60%);
+}
+.run-hud__where {
+  display: flex;
+  flex-direction: column;
+  line-height: 8px;
+  min-width: 70px;
+}
+.run-hud__dungeon {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  color: var(--ds-parchment);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.run-hud__depth {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  color: var(--ds-bone-dim);
+  text-transform: uppercase;
+}
+.run-hud__counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  color: var(--ds-bone);
+}
+.run-hud__counter--warn {
+  color: var(--ds-blood-bright);
+}
+.run-hud__hunger {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  color: var(--ds-bone-dim);
+  white-space: nowrap;
+}
+.run-hud__hunger--due {
+  color: var(--ds-ember);
+}
+.run-hud__hunger--starving {
+  color: var(--ds-blood-bright);
+  animation: run-blink 1s steps(2) infinite;
+}
+.run-hud__spacer {
+  flex: 1;
+}
+
+/* light meter: five bands, ticks at their thresholds */
+.run-light {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.run-light__meter {
+  position: relative;
+  width: 64px;
+  height: 7px;
+  background: var(--ds-void);
+  box-shadow: 0 0 0 1px var(--ds-stone-600);
+}
+.run-light__fill {
+  position: absolute;
+  left: 0;
+  top: 1px;
+  bottom: 1px;
+  background: var(--ds-fire);
+  box-shadow: inset 0 -2px 0 0 var(--ds-ember);
+}
+.run-light--dim .run-light__fill {
+  background: var(--ds-ember);
+  box-shadow: inset 0 -2px 0 0 var(--ds-gold-dim);
+}
+.run-light--shadowy .run-light__fill {
+  background: var(--ds-gold-dim);
+  box-shadow: inset 0 -2px 0 0 var(--ds-blood-700);
+}
+.run-light--dark .run-light__fill {
+  background: var(--ds-blood-700);
+  box-shadow: none;
+}
+.run-light__tick {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 1px;
+  background: var(--ds-stone-500);
+}
+.run-light__band {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  color: var(--ds-fire);
+  text-transform: uppercase;
+  white-space: nowrap;
+  min-width: 44px;
+}
+.run-light--dim .run-light__band {
+  color: var(--ds-ember);
+}
+.run-light--shadowy .run-light__band {
+  color: var(--ds-bone-dim);
+}
+.run-light--dark .run-light__band {
+  color: var(--ds-stress);
+}
+.run-light--pitch_black .run-light__band {
+  color: var(--ds-blood-bright);
+  animation: run-blink 1.2s steps(2) infinite;
+}
+
+/* hero summary: tiny HP + stress bars, numbers, wound pips */
+.run-hud__hero {
+  appearance: none;
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 3px;
+  height: 18px;
+  background: rgb(5 4 8 / 70%);
+  border: 1px solid var(--ds-stone-700);
+  color: var(--ds-bone);
+  cursor: pointer;
+}
+.run-hud__hero:hover {
+  border-color: var(--ds-gold);
+}
+.run-hud__hero--dd {
+  border-color: var(--ds-blood-bright);
+  animation: run-dd 0.9s steps(2) infinite;
+}
+.run-hud__bars {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.run-mini {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 4px;
+  background: var(--ds-blood-900);
+  box-shadow: 0 0 0 1px var(--ds-void);
+}
+.run-mini > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--ds-blood);
+  box-shadow: inset 0 1px 0 0 var(--ds-blood-bright);
+}
+.run-mini--stress {
+  background: var(--ds-ink);
+}
+.run-mini--stress > span {
+  background: var(--ds-stress-dim);
+  box-shadow: inset 0 1px 0 0 var(--ds-stress);
+}
+/* the resolve threshold at 100 of 200 */
+.run-mini--stress > i {
+  position: absolute;
+  left: 50%;
+  top: -1px;
+  bottom: -1px;
+  width: 1px;
+  background: var(--ds-bone-dim);
+}
+.run-hud__nums {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 7px;
+  color: var(--ds-bone);
+  min-width: 14px;
+}
+.run-hud__stress {
+  color: var(--ds-stress);
+}
+.run-hud__pip--treated {
+  opacity: 0.5;
+}
+.run-hud__more {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  color: var(--ds-blood-bright);
+}
+
+/* warnings: chips in the strip between the hero and the shortcuts */
+.run-hud__warnings {
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+}
+.run-warning {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ds-bone);
+  background: var(--ds-stone-800);
+  border: 1px solid var(--ds-void);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-600);
+  padding: 2px 4px;
+}
+.run-warning--severe {
+  color: var(--ds-bone-bright);
+  background: var(--ds-blood-700);
+  box-shadow: inset 0 0 0 1px var(--ds-blood);
+  animation: run-dd 1.1s steps(2) infinite;
+}
+
+.run-tip {
+  max-width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.run-tip p {
+  margin: 0;
+}
+.run-tip--good {
+  color: var(--ds-ok);
+}
+.run-tip--stress {
+  color: var(--ds-stress);
+}
+
+@keyframes run-blink {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes run-dd {
+  50% {
+    box-shadow: inset 0 0 0 1px var(--ds-blood-bright);
+  }
+}
+
+/* ============================================================== level map */
+
+.run-screen {
+  pointer-events: none;
+}
+.map-chart {
+  position: absolute;
+  pointer-events: auto;
+  cursor: grab;
+}
+.map-node {
+  position: absolute;
+  appearance: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+  cursor: default;
+}
+.map-node--reachable {
+  cursor: pointer;
+}
+.map-node:disabled {
+  /* keep hover tooltips on rooms you cannot enter */
+  pointer-events: auto;
+  cursor: help;
+}
+.map-node--reachable:hover,
+.map-node--reachable:focus-visible {
+  outline: 1px solid var(--ds-gold);
+  outline-offset: 1px;
+}
+.map-chart__sr {
+  display: none;
+}
+.map-side {
+  position: absolute;
+  top: 40px;
+  width: 146px;
+}
+.map-side--left {
+  left: 6px;
+}
+.map-side--right {
+  right: 6px;
+}
+.map-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 4px;
+}
+.map-legend__item {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  color: var(--ds-bone-dim);
+  text-transform: uppercase;
+}
+.map-legend__item canvas {
+  flex: none;
+}
+.map-tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px solid var(--ds-stone-700);
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  color: var(--ds-bone-dim);
+  text-transform: uppercase;
+}
+.map-cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 9px;
+  text-transform: uppercase;
+  color: var(--ds-bone);
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--ds-stone-700);
+}
+.map-moves {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.map-moves p {
+  margin: 0;
+}
+.map-move {
+  appearance: none;
+  font: inherit;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 3px;
+  text-align: left;
+  color: var(--ds-bone);
+  background: var(--ds-stone-800);
+  border: 1px solid var(--ds-void);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-600);
+  cursor: pointer;
+}
+.map-move:hover,
+.map-move:focus-visible {
+  outline: none;
+  background: var(--ds-blood-800);
+  box-shadow: inset 0 0 0 1px var(--ds-gold);
+}
+.map-move canvas {
+  flex: none;
+}
+.map-move__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.map-move__name {
+  font-family: var(--ds-font-heading);
+  font-size: var(--ds-text-heading);
+  line-height: 12px;
+  color: var(--ds-parchment);
+}
+.map-move__blurb {
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 8px;
+  color: var(--ds-bone-dim);
+}
+.run-tip--cost {
+  color: var(--ds-fire);
+}
+
+/* ============================================================== room */
+
+.room-phase {
+  display: none;
+}
+.room-prompt {
+  position: absolute;
+  right: 6px;
+  top: 28px;
+  width: 252px;
+  max-height: 258px;
+  background: rgb(19 17 26 / 94%);
+}
+.room-prompt .ds-panel__body {
+  overflow-y: auto;
+  min-height: 0;
+}
+.room-prompt__text {
+  margin: 0 0 6px;
+  color: var(--ds-bone);
+  text-shadow: 1px 1px 0 var(--ds-void);
+}
+.room-prompt__choices {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.room-choice {
+  appearance: none;
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  padding: 3px 5px 4px;
+  text-align: left;
+  color: var(--ds-bone);
+  background: var(--ds-stone-700);
+  border: 1px solid var(--ds-void);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-stone-500),
+    inset 0 -2px 0 0 var(--ds-stone-800);
+  cursor: pointer;
+}
+.room-choice:hover:not(:disabled),
+.room-choice:focus-visible:not(:disabled) {
+  outline: none;
+  background: var(--ds-blood-800);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold),
+    inset 0 -2px 0 0 var(--ds-blood-900);
+}
+.room-choice:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.room-choice--off {
+  cursor: default;
+  background: var(--ds-stone-800);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+}
+.room-choice__main {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.room-choice__label {
+  flex: 1;
+  font-family: var(--ds-font-heading);
+  font-size: var(--ds-text-heading);
+  line-height: 12px;
+  color: var(--ds-parchment);
+  text-shadow: 1px 1px 0 var(--ds-void);
+}
+.room-choice--off .room-choice__label {
+  color: var(--ds-stone-400);
+}
+.room-choice__odds {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  padding: 1px 3px;
+  border: 1px solid var(--ds-void);
+}
+.room-choice__odds--good {
+  color: var(--ds-void);
+  background: var(--ds-ok);
+}
+.room-choice__odds--even {
+  color: var(--ds-void);
+  background: var(--ds-ember);
+}
+.room-choice__odds--grim {
+  color: var(--ds-bone-bright);
+  background: var(--ds-blood);
+}
+.room-choice__hint {
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 8px;
+  color: var(--ds-bone-dim);
+}
+.room-choice__reason {
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 8px;
+  color: var(--ds-blood-bright);
+}
+
+.room-deck {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 4px;
+  height: 52px;
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+}
+.room-feed {
+  flex: 1;
+  height: 52px;
+  overflow-y: auto;
+  padding: 3px 5px;
+  background: rgb(5 4 8 / 82%);
+  border: 1px solid var(--ds-void);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+  font-family: var(--ds-font-prose);
+  font-size: var(--ds-text-prose);
+  line-height: 12px;
+}
+.room-feed__line {
+  color: var(--ds-bone-dim);
+}
+.room-feed__line:last-child {
+  color: var(--ds-bone);
+}
+.room-actions {
+  width: 252px;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+.room-actions__spacer {
+  flex: 1;
+}
+.room-left {
+  position: absolute;
+  left: 6px;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.room-right {
+  position: absolute;
+  right: 6px;
+  top: 24px;
+}
+.room-hint {
+  margin: 0;
+  max-width: 220px;
+  padding: 2px 4px;
+  background: rgb(5 4 8 / 75%);
+  color: var(--ds-bone-dim);
+}
+
+/* feed tones (shared by the feed, outcomes and toasts) */
+.run-tone--hurt {
+  color: var(--ds-blood-bright) !important;
+}
+.run-tone--gore,
+.run-tone--death {
+  color: var(--ds-blood-bright) !important;
+  text-shadow: 1px 1px 0 var(--ds-blood-800);
+}
+.run-tone--wound {
+  color: var(--ds-ember) !important;
+}
+.run-tone--stress {
+  color: var(--ds-stress) !important;
+}
+.run-tone--heal,
+.run-tone--good {
+  color: var(--ds-ok) !important;
+}
+.run-tone--loot,
+.run-tone--gold {
+  color: var(--ds-gold) !important;
+}
+.run-tone--light {
+  color: var(--ds-fire) !important;
+}
+.run-tone--boss {
+  color: var(--ds-bone-bright) !important;
+}
+
+/* ============================================================== haul + stat lines */
+
+.run-haul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 2px;
+  min-height: 26px;
+  padding: 3px;
+  background: rgb(5 4 8 / 70%);
+  border: 1px solid var(--ds-void);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+}
+.run-haul__item {
+  position: relative;
+  display: inline-flex;
+  padding: 1px;
+  background: var(--ds-stone-900);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+}
+.run-haul__item--magic {
+  box-shadow: inset 0 0 0 1px var(--ds-rarity-magic);
+}
+.run-haul__item--rare {
+  box-shadow: inset 0 0 0 1px var(--ds-rarity-rare);
+}
+.run-haul__item--cursed {
+  box-shadow: inset 0 0 0 1px var(--ds-rarity-cursed);
+}
+.run-haul__item--relic {
+  box-shadow: inset 0 0 0 1px var(--ds-rarity-relic);
+}
+.run-haul--lost .run-haul__item {
+  filter: grayscale(0.8) brightness(0.6);
+  background: var(--ds-blood-900);
+}
+.run-haul__count {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  color: var(--ds-bone-bright);
+  text-shadow:
+    1px 0 0 var(--ds-void),
+    0 1px 0 var(--ds-void),
+    -1px 0 0 var(--ds-void),
+    0 -1px 0 var(--ds-void);
+}
+.run-haul__more,
+.run-haul__empty {
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  color: var(--ds-bone-dim);
+  padding: 2px;
+}
+.run-stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 10px;
+  text-transform: uppercase;
+  color: var(--ds-bone);
+}
+.run-stat__label {
+  color: var(--ds-bone-dim);
+}
+.run-stat__value {
+  text-align: right;
+}
+
+/* ============================================================== aftermath */
+
+.after-panel {
+  position: absolute;
+  right: 8px;
+  top: 30px;
+  width: 360px;
+  background: rgb(19 17 26 / 95%);
+}
+.after-lead {
+  margin: 0 0 6px;
+  color: var(--ds-bone);
+}
+.after-cols {
+  display: flex;
+  gap: 8px;
+}
+.after-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.after-col h3 {
+  margin: 2px 0 0;
+}
+.after-risk {
+  margin: 0;
+  color: var(--ds-blood-bright);
+}
+.after-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* ============================================================== death */
+
+.death-screen {
+  align-items: center;
+  padding: 20px 0 10px;
+  gap: 6px;
+  pointer-events: none;
+}
+.death-screen > * {
+  pointer-events: auto;
+}
+.death-title {
+  animation: death-bleed 2.6s ease-out both;
+  letter-spacing: 2px;
+}
+.death-cause {
+  margin: 0;
+  color: var(--ds-bone);
+  text-shadow: 1px 1px 0 var(--ds-void);
+  animation: death-in 1.2s 1.6s both;
+}
+.death-body {
+  display: flex;
+  gap: 10px;
+  width: 560px;
+  height: 136px;
+  animation: death-in 1.2s 2.6s both;
+}
+.death-body .run-haul {
+  max-height: 84px;
+  overflow: hidden;
+}
+.death-col {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 6px;
+  background: rgb(5 4 8 / 80%);
+  border: 1px solid var(--ds-void);
+  box-shadow: inset 0 0 0 1px var(--ds-blood-800);
+}
+.death-h {
+  margin: 0;
+  font-family: var(--ds-font-heading);
+  font-size: var(--ds-text-heading);
+  line-height: 12px;
+  font-weight: 400;
+  color: var(--ds-blood-bright);
+}
+.death-line {
+  margin: 0;
+  color: var(--ds-bone-dim);
+}
+.death-trauma {
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+  color: var(--ds-bone);
+}
+.death-trauma b {
+  font-weight: 400;
+  color: var(--ds-blood-bright);
+}
+.death-kept {
+  margin: auto 0 0;
+  text-shadow: 1px 1px 0 var(--ds-void);
+  animation: death-in 1.2s 3.4s both;
+}
+.death-return {
+  animation: death-in 1s 3.8s both;
+}
+@keyframes death-bleed {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+    color: var(--ds-blood-800);
+  }
+  60% {
+    opacity: 1;
+    color: var(--ds-blood);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes death-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ============================================================== extraction */
+
+.extract-screen {
+  align-items: center;
+  justify-content: center;
+}
+.extract-panel {
+  width: 420px;
+  background: rgb(19 17 26 / 95%);
+}
+.extract-lead {
+  margin: 0 0 6px;
+}
+.extract-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
