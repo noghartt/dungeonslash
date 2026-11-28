@@ -10,13 +10,18 @@ export interface OpenContainer {
 
 export const openContainers = signal<OpenContainer[]>([]);
 
-export function openContainer(itemId: InstanceId): void {
+/** Open (or bring to the front) a container window; new windows open beside `near` (view px), cascading. */
+export function openContainer(itemId: InstanceId, near?: { x: number; y: number }): void {
   const list = openContainers.peek();
   const others = list.filter((c) => c.itemId !== itemId);
-  const n = others.length;
+  const n = others.length % 5;
   const prev = list.find((c) => c.itemId === itemId);
-  // bring to front, cascade new windows
-  openContainers.value = [...others, prev ?? { itemId, x: 150 + (n % 5) * 14, y: 40 + (n % 5) * 14 }];
+  let at = { x: 250 + n * 14, y: 40 + n * 14 };
+  if (near) {
+    const x = near.x < 320 ? near.x + 36 : near.x - 36 - 150;
+    at = { x: Math.max(2, Math.min(640 - 160, Math.round(x + n * 10))), y: Math.max(2, Math.min(240, Math.round(near.y - 20 + n * 10))) };
+  }
+  openContainers.value = [...others, prev ?? { itemId, ...at }];
 }
 
 export function closeContainer(itemId: InstanceId): void {

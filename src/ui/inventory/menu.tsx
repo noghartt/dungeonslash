@@ -58,7 +58,8 @@ function entriesFor(itemId: InstanceId): Entry[] {
     const where = s.run ? 'dungeon' : 'village';
     if (base.consumable.usableIn.includes(where)) out.push({ id: 'use', label: 'Use', run: () => inv.use(itemId) });
   }
-  if (item.contents) out.push({ id: 'open', label: 'Open', run: () => openContainer(itemId) });
+  const m = menu.peek();
+  if (item.contents) out.push({ id: 'open', label: 'Open', run: () => openContainer(itemId, m ? { x: m.x, y: m.y } : undefined) });
   if (location.kind === 'scroll') {
     out.push({ id: 'unprepare', label: 'Unprepare', run: () => inv.unprepare(location.index) });
   } else if ((base.kind === 'scroll' || base.kind === 'tome') && hero) {

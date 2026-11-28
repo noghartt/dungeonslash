@@ -7,7 +7,7 @@ import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { baseOf } from '../../sim/items';
 import type { InstanceId, ItemInstance } from '../../sim/types';
-import { hideTooltip, showTooltip } from '../base';
+import { Icon, hideTooltip, showTooltip } from '../base';
 import { inv } from './actions';
 import { armDrag, drag } from './drag';
 import type { DragSource } from './drag';
@@ -32,10 +32,18 @@ export interface ItemArtProps {
   class?: string;
 }
 
-/** The item's picture at native resolution × `scale`, rotated 90° clockwise when `rotated`. */
+/**
+ * The item's picture at native resolution × `scale`, rotated 90° clockwise when `rotated`. Whole scales go through
+ * `<Icon>` (ui/base); a smaller fit (equipment slots) is blitted down nearest-neighbour here.
+ */
 export function ItemArt({ item, rotated = false, scale = 1, class: cls }: ItemArtProps) {
-  const ref = useRef<HTMLCanvasElement>(null);
   const src = itemArt(item.baseId, item.rarity);
+  if (scale >= 1) return <Icon source={src} rotated={rotated} scale={Math.round(scale)} class={`inv-art ${cls ?? ''}`} />;
+  return <ScaledArt src={src} rotated={rotated} scale={scale} {...(cls ? { cls } : {})} />;
+}
+
+function ScaledArt({ src, rotated, scale, cls }: { src: HTMLCanvasElement; rotated: boolean; scale: number; cls?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
   const sw = Math.max(1, Math.round(src.width * scale));
   const sh = Math.max(1, Math.round(src.height * scale));
   const w = rotated ? sh : sw;

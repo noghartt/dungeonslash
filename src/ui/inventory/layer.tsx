@@ -91,7 +91,7 @@ function useKeys(): void {
         else if (found.location.kind === 'scroll') inv.unprepare(found.location.index);
         else inv.equip(id);
       } else if (key === 'q') inv.quickMove(id);
-      else if (key === ' ' && found.item.contents) openContainer(id);
+      else if (key === ' ' && found.item.contents) openContainer(id, pointerView.peek());
       else if (key === 'delete' || key === 'backspace') discardRequest.value = id;
       else return;
       e.preventDefault();

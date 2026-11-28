@@ -30,11 +30,13 @@ export interface InventoryPanelProps {
   actions?: ComponentChildren;
   /** Search / filter highlight passed to every grid. */
   match?: ((item: ItemInstance) => boolean | null) | null;
+  /** Without the panel frame (embedded in another panel, e.g. the character screen's Gear tab). */
+  bare?: boolean;
   class?: string;
 }
 
-/** Everything the hero wears and carries, in one framed panel (≈ 366×352 view px). */
-export function InventoryPanel({ title, actions, match, class: cls }: InventoryPanelProps) {
+/** Everything the hero wears and carries, in one framed panel (≈ 366×280 view px; bare ≈ 356×250). */
+export function InventoryPanel({ title, actions, match, bare = false, class: cls }: InventoryPanelProps) {
   const h = heroSignal.value;
   if (!h) return null;
   const eq = h.inventory.equipment;
@@ -42,8 +44,7 @@ export function InventoryPanel({ title, actions, match, class: cls }: InventoryP
   const pack = eq.backpack;
   const pouch = eq.pouch;
   const m = match ?? null;
-  return (
-    <Panel title={title ?? h.name} actions={actions} class={`inv-panel ${cls ?? ''}`} testid="inventory-panel">
+  const body = (
       <div class="inv-panel__cols">
         <EquipmentDoll />
         <div class="inv-panel__bags">
@@ -68,6 +69,17 @@ export function InventoryPanel({ title, actions, match, class: cls }: InventoryP
           </Well>
         </div>
       </div>
+  );
+  if (bare) {
+    return (
+      <div class={`inv-panel inv-panel--bare ${cls ?? ''}`} data-testid="inventory-panel">
+        {body}
+      </div>
+    );
+  }
+  return (
+    <Panel title={title ?? h.name} actions={actions} class={`inv-panel ${cls ?? ''}`} testid="inventory-panel">
+      {body}
     </Panel>
   );
 }
