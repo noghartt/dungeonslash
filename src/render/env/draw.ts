@@ -716,17 +716,35 @@ export function drawFog(g: PixelBuffer, spec: FogSpec, t: number, layer: 'back' 
   const k = STAGE.k;
   const s = layer === 'back' ? spec.back : spec.front;
   if (s <= 0) return;
+  const cr = spec.color & 255;
+  const cg = (spec.color >>> 8) & 255;
+  const cb = (spec.color >>> 16) & 255;
+  const data = g.data;
+  const W = g.w;
+  const o1 = ((d1 % FOG_W) + FOG_W) % FOG_W;
+  const o2 = (((-d2) % FOG_W) + FOG_W) % FOG_W;
   for (let y = top; y < ROOM_H; y++) {
     const band1 = layer === 'back' ? Math.max(0, 1 - Math.abs(y - (STAGE.wallY + 2)) / (30 * k)) * s : 0;
     const band2 = layer === 'front' ? Math.max(0, 1 - Math.abs(y - (STAGE.floorY + 16 * k)) / (22 * k)) * 0.7 * s : 0;
     if (band1 + band2 <= 0.01) continue;
     const row = (y - top) * FOG_W;
+    const k1 = band1 * 1.8;
+    const k2 = band2 * 1.6;
     for (let x = 0; x < ROOM_W; x++) {
-      const n1 = fa[row + ((((x + d1) % FOG_W) + FOG_W) % FOG_W)]!;
-      const n2 = fb[row + ((((x - d2) % FOG_W) + FOG_W) % FOG_W)]!;
-      const d = band1 * (n1 - 0.35) * 1.8 + band2 * (n2 - 0.4) * 1.6;
+      let d = 0;
+      if (k1 > 0) d += k1 * (fa[row + ((x + o1) % FOG_W)]! - 0.35);
+      if (k2 > 0) d += k2 * (fb[row + ((x + o2) % FOG_W)]! - 0.4);
       if (d <= 0) continue;
-      g.blend(x, y, spec.color, Math.min(spec.maxAlpha, d * 0.9));
+      // translucent, then lit and palette-clamped with the frame: soft banded wisps rather than stipple
+      const a = Math.min(spec.maxAlpha, d * 0.9);
+      const i = y * W + x;
+      const c = data[i]!;
+      if (c >>> 24 !== 255) {
+        g.blend(x, y, spec.color, a);
+        continue;
+      }
+      const ia = 1 - a;
+      data[i] = (0xff000000 | (((((c >>> 16) & 255) * ia + cb * a) | 0) << 16) | (((((c >>> 8) & 255) * ia + cg * a) | 0) << 8) | (((c & 255) * ia + cr * a) | 0)) >>> 0;
     }
   }
 }

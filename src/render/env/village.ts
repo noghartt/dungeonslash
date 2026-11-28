@@ -972,16 +972,41 @@ function crows(g: PixelBuffer, t: number, camX: number): void {
 
 const FOG_COL = PAL.stone[8]!;
 
+let villageFog: Float32Array | undefined;
+const VFOG_W = 1024;
+const VFOG_TOP = 236;
+
+/** Ground fog: a precomputed x-tileable noise field scrolled over time (no per-frame noise). */
 function groundFog(g: PixelBuffer, t: number, camX: number): void {
-  const d1 = Math.floor(t * 0.006) + Math.round(camX * 0.6);
-  for (let y = 236; y < ROOM_H; y++) {
+  if (!villageFog) {
+    const rows = ROOM_H - VFOG_TOP;
+    villageFog = new Float32Array(VFOG_W * rows);
+    for (let r = 0; r < rows; r++) {
+      for (let x = 0; x < VFOG_W; x++) {
+        const w = x / VFOG_W;
+        const y = VFOG_TOP + r;
+        villageFog[r * VFOG_W + x] = fbm2(x / 60, y / 10, 13, 3) * (1 - w) + fbm2((x - VFOG_W) / 60, y / 10, 13, 3) * w;
+      }
+    }
+  }
+  const field = villageFog;
+  const o = ((Math.floor(t * 0.006) + Math.round(camX * 0.6)) % VFOG_W + VFOG_W) % VFOG_W;
+  const cr = FOG_COL & 255;
+  const cg = (FOG_COL >>> 8) & 255;
+  const cb = (FOG_COL >>> 16) & 255;
+  const data = g.data;
+  for (let y = VFOG_TOP; y < ROOM_H; y++) {
     const band = Math.max(0, 1 - Math.abs(y - 290) / 44) + Math.max(0, 1 - Math.abs(y - 246) / 16) * 0.6;
     if (band <= 0.02) continue;
+    const row = (y - VFOG_TOP) * VFOG_W;
     for (let x = 0; x < ROOM_W; x++) {
-      const n = fbm2((x + d1) / 60, y / 10, 13, 3);
-      const a = band * (n - 0.42) * 1.6;
-      if (a <= 0) continue;
-      g.blend(x, y, FOG_COL, Math.min(0.45, a));
+      const a0 = band * (field[row + ((x + o) % VFOG_W)]! - 0.42) * 1.6;
+      if (a0 <= 0) continue;
+      const a = Math.min(0.45, a0);
+      const i = y * ROOM_W + x;
+      const c = data[i]!;
+      const ia = 1 - a;
+      data[i] = (0xff000000 | (((((c >>> 16) & 255) * ia + cb * a) | 0) << 16) | (((((c >>> 8) & 255) * ia + cg * a) | 0) << 8) | (((c & 255) * ia + cr * a) | 0)) >>> 0;
     }
   }
 }
