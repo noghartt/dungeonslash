@@ -18,6 +18,7 @@ import { appEvents, game, reportError } from '../../../app/game';
 import { route } from '../../../app/router';
 import { settings } from '../../../app/settings';
 import { gameStore } from '../../../app/store';
+import { findEnemy } from '../../../data/enemies';
 import type { CombatSpeed } from '../../../data/ids';
 import { fleeChance, previewTurnOrder } from '../../../sim/combat';
 import type { CombatCommand, CombatEvent, CombatEventType, CombatOutcome, CombatState, CombatantId, GameState, Hero, LogTone } from '../../../sim/types';
@@ -301,6 +302,10 @@ export class BattleSession {
       },
       isHero: (id) => findCombatant(view, id)?.kind === 'hero',
       name: (id) => findCombatant(view, id)?.name ?? '',
+      phaseName: (id, phase) => {
+        const defId = findCombatant(view, id)?.defId;
+        return defId ? findEnemy(defId)?.phases?.[phase]?.name : undefined;
+      },
     };
     this.busy.value = true;
     this.presenter.load(buildTimeline(batch.events, ctx));
@@ -316,11 +321,24 @@ export class BattleSession {
     this.viewDirty = true;
   }
 
-  /** Take a state at rest: view, snapshot, turn order, flee chance, queue. */
+  /**
+   * Take a state at rest: view, snapshot, turn order, flee chance, queue.
+   *
+   * `state` is the game right after the action just shown. Orders given WHILE it was shown (a belt item queued
+   * during the animation, an order withdrawn, new tactics) are in the store, not in that snapshot — and when
+   * nothing else is waiting to be shown, the store is the same fight plus exactly those orders. So the live
+   * state is taken whenever the presentation has caught up with it; the queue is always the live one.
+   */
   private rest(state: GameState): void {
-    const combat = state.run?.room?.combat ?? null;
-    const hero = state.hero;
-    if (!combat || !hero || this.finished) return; // after the last blow the store has moved on: keep what was shown
+    if (this.finished) return; // after the last blow the store has moved on: keep what was shown
+    const live = gameStore.get();
+    const liveCombat = live.run?.room?.combat ?? null;
+    const shown = state.run?.room?.combat ?? null;
+    const caughtUp = this.batches.length === 0 && !!liveCombat && !!shown && liveCombat.id === shown.id && liveCombat.turn === shown.turn;
+    const base = caughtUp ? live : state;
+    const combat = base.run?.room?.combat ?? null;
+    const hero = base.hero;
+    if (!combat || !hero) return;
     const active = this.working?.active ?? null;
     this.working = viewOf(combat, hero);
     this.working.active = this.batches.length > 0 ? active : null;
@@ -328,7 +346,7 @@ export class BattleSession {
     if (Object.keys(this.spent.peek()).length > 0) this.spent.value = {};
     this.order.value = previewTurnOrder(combat, 8);
     this.fleeChance.value = fleeChance(combat, hero);
-    this.queue.value = [...combat.queue];
+    this.queue.value = [...(liveCombat?.queue ?? combat.queue)];
     this.outcome.value = combat.outcome;
     this.stage?.sync(this.working, hero);
     this.viewDirty = true;
@@ -448,6 +466,10 @@ export class BattleSession {
   command(cmd: CombatCommand): boolean {
     if (!this.working || this.finished) return false;
     const events = commandFight(cmd);
+    // no answer at all: the fight is already gone from the store (its last blow is still playing)
+    if (events.length === 0) return false;
+    // new tactics are in force at once: what the HUD says about rules must follow
+    if (!this.presenter.busy && this.batches.length === 0) this.rest(gameStore.get());
     return !events.some((e) => e.type === 'commandRejected');
   }
 

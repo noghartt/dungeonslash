@@ -26,6 +26,7 @@ import { bayer4 } from '../../pixel/dither';
 import type { LightMap } from '../../pixel/light';
 import { INK, PAL } from '../../pixel/palette';
 import { createEnemyActor, createHeroActor, heroLook } from '../../sprites';
+import { clearOssuaryFrames } from '../../sprites/ossuary/actors';
 import type { ActorAnim, ActorSprite, AnimTiming, PartVisual } from '../../sprites';
 import type { Scene, SceneContext } from '../../stage';
 import { createBattleBackdrop } from './backdrop-port';
@@ -42,6 +43,8 @@ const COMPOSE_FPS = 15;
 const COMPOSE_MS = 1000 / COMPOSE_FPS;
 const VANISH_MS = 420;
 const DEFAULT_TIMING: AnimTiming = { duration: 700, loop: false, impact: 0.45 };
+/** Floating words of art-fx's event mapping that say how a blow went. */
+const OUTCOME_WORDS: ReadonlySet<string> = new Set(['MISS', 'DODGE', 'BLOCK', 'PARRY', 'RESIST', 'FIZZLE']);
 
 /** Events whose presentation must be on screen in the very next frame. */
 const IMPACT_EVENTS: ReadonlySet<CombatEvent['type']> = new Set<CombatEvent['type']>(['hit', 'damage', 'dismember', 'gore', 'death', 'block', 'dodge', 'miss', 'riposte', 'phaseChange']);
@@ -132,16 +135,21 @@ export class BattleScene implements Scene, Stage {
     const run = state.run;
     const room = run?.room;
     const bossId = room?.combat?.combatants.find((c) => c.tier === 'boss' && c.side === 'enemy')?.defId;
+    // the fight knows where it is fought (the same as the run's dungeon and depth in play)
+    const where = room?.combat?.context;
+    const dungeon = where?.dungeon ?? run?.dungeon ?? 'ossuary';
+    const depth = where?.depth ?? run?.depth ?? 1;
+    const roomType = bossId ? 'boss' : (where?.roomType ?? room?.type ?? 'combat');
     const s = settings.peek();
-    const key = `${run?.id ?? ''}|${run?.dungeon ?? ''}|${run?.depth ?? 0}|${room?.nodeId ?? ''}|${room?.type ?? ''}|${room?.variant ?? 0}|${room?.seed ?? 0}|${bossId ?? ''}|${room?.combat?.id ?? ''}|${s.gore}|${s.screenShake}`;
+    const key = `${run?.id ?? ''}|${dungeon}|${depth}|${room?.nodeId ?? ''}|${roomType}|${room?.variant ?? 0}|${room?.seed ?? 0}|${bossId ?? ''}|${room?.combat?.id ?? ''}|${s.gore}|${s.screenShake}`;
     if (key === this.roomKey && this.backdrop && this.fx) return;
     this.roomKey = key;
     this.backdrop = createBattleBackdrop({
-      dungeon: run?.dungeon ?? 'ossuary',
-      roomType: room?.type ?? 'combat',
+      dungeon,
+      roomType,
       variant: room?.variant ?? 0,
       seed: room?.seed ?? 1,
-      depth: run?.depth ?? 1,
+      depth,
       ...(bossId ? { boss: bossId } : {}),
     });
     this.gore = s.gore;
@@ -160,6 +168,8 @@ export class BattleScene implements Scene, Stage {
   exit(): void {
     battle.detach();
     this.silence();
+    // frames of the creatures of this fight are of no use to the next room
+    clearOssuaryFrames();
     this.actors.clear();
     this.statusKeys.clear();
     this.fx = null;
@@ -375,6 +385,7 @@ export class BattleScene implements Scene, Stage {
       a.sprite.setCondition({ bloodied: c.maxHp > 0 ? Math.max(0, 1 - c.hp / c.maxHp) : 0, gore: this.gore });
     }
     a.sprite.setStatuses(statusIds(c));
+    a.sprite.setHealth?.(c.maxHp > 0 ? Math.max(0, Math.min(1, c.hp / c.maxHp)) : 0);
   }
 
   private kill(a: StageActor, c: ViewCombatant, instant: boolean): void {
@@ -452,6 +463,17 @@ export class BattleScene implements Scene, Stage {
     const fx = this.fx;
     // 1. what the event does to the actors, shown or skipped
     switch (e.type) {
+      case 'combatStart':
+        // what was a chest shows its teeth
+        if (!instant) for (const a of this.actors.values()) if (a.sprite.id === 'mimic') a.sprite.play('transform');
+        break;
+      case 'damage':
+      case 'heal': {
+        // a swarm thins, a boss shows its wounds
+        const c = findCombatant(view, e.target);
+        if (c && c.maxHp > 0) this.actors.get(e.target)?.sprite.setHealth?.(Math.max(0, Math.min(1, c.hp / c.maxHp)));
+        break;
+      }
       case 'partDamaged': {
         const a = this.actors.get(e.target);
         const c = findCombatant(view, e.target);
@@ -534,7 +556,10 @@ export class BattleScene implements Scene, Stage {
     };
     for (const d of fxForCombatEvent(e, look)) {
       const at = this.locate(d, view);
-      if (at) playFx(fx, d, at);
+      if (!at) continue;
+      // the words that tell how a blow went are read at the size of the numbers, not lost on the bone wall
+      if (d.op === 'text' && OUTCOME_WORDS.has(d.text)) fx.caption(d.text, at.x, at.feet - at.height - 15, d.color, true);
+      else playFx(fx, d, at);
     }
     if (IMPACT_EVENTS.has(e.type)) this.dirty = true;
   }

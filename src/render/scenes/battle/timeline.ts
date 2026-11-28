@@ -59,6 +59,8 @@ export interface TimelineContext {
   isHero(id: CombatantId): boolean;
   /** display name for banners */
   name?(id: CombatantId): string;
+  /** what a boss is called in its phase (index into its phases), if it has a name of its own */
+  phaseName?(id: CombatantId, phase: number): string | undefined;
 }
 
 /** Animations that need the attacker next to its target (the same families the sim calls melee). */
@@ -92,6 +94,7 @@ export const PACE = {
   dismember: 140,
   wound: 140,
   phase: 1200,
+  phaseBanner: 1100,
   resolve: 750,
   mindBanner: 1500,
   doorBanner: 800,
@@ -450,7 +453,8 @@ export function buildTimeline(events: readonly CombatEvent[], ctx: TimelineConte
         t += 120;
         cue();
         const end = playAnim(t, e.target, 'transform');
-        push(t, { kind: 'banner', tone: 'boss', text: ctx.name?.(e.target) ?? 'It changes', sub: e.text, ms: Math.max(PACE.phase, end - t) + 500 });
+        // a short line under the boss bar: the change itself is the show, its prose is in the log
+        push(t, { kind: 'banner', tone: 'boss', text: ctx.phaseName?.(e.target, e.phase) ?? ctx.name?.(e.target) ?? e.form, ms: PACE.phaseBanner });
         t = Math.max(t + PACE.phase, end);
         return;
       }

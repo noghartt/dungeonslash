@@ -4,7 +4,6 @@
  * the controls. Everything shown is the PRESENTED fight (`battle.view`); what the player may do is asked of the
  * sim on the fight at rest (`battle.snapshot`).
  */
-import { Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { navigate } from '../../app/game';
 import { updateSettings } from '../../app/settings';
@@ -12,26 +11,18 @@ import { uiSound } from '../../app/ui-sound';
 import { BODY_PARTS, COMBAT_SPEEDS } from '../../data/ids';
 import type { BodyPartId, CombatSpeed } from '../../data/ids';
 import { findItemBase } from '../../data/items';
-import { getSpell } from '../../data/spells';
-import { bodyDiagram, bodyPartRect, itemIcon, spellIcon, uiIcon, woundIcon } from '../../render/icons';
+import { bodyDiagram, bodyPartRect, itemIcon, spellIcon, uiIcon } from '../../render/icons';
 import { battle } from '../../render/scenes/battle';
 import type { BattleView, Snapshot, ViewCombatant } from '../../render/scenes/battle';
-import { checkSpellRequirements } from '../../sim/combat';
-import type { Body, ItemInstance, Wound } from '../../sim/types';
+import type { Body, ItemInstance } from '../../sim/types';
 import { Button, Icon, Tooltip } from '../base';
 import { Tip } from './tip';
-import { woundSeverity } from '../character/wounds';
 import { ItemTooltip } from '../inventory';
 import { StatusIcons } from './plates';
-import { PART_NAMES, STRESS_MAX, STRESS_RESOLVE, commandLine, itemName, mindLine, partLine, partState, ruleLine, spellBlock, spellName, stressNote, toneClass } from './text';
+import { scrollSlots } from './scrolls';
+import { PART_NAMES, STRESS_MAX, STRESS_RESOLVE, commandLine, itemName, mindLine, partLine, partState, ruleLine, spellName, stressNote, toneClass } from './text';
 
 // ---- body diagram ---------------------------------------------------------------------------------------------------
-
-const SEVERITY_ORDER = ['grave', 'severe', 'moderate', 'minor'];
-
-function worstWound(wounds: readonly Wound[]): Wound | undefined {
-  return [...wounds].sort((a, b) => SEVERITY_ORDER.indexOf(woundSeverity(a.type)) - SEVERITY_ORDER.indexOf(woundSeverity(b.type)))[0];
-}
 
 /** The hero's body as presented: parts from the view, the rest (wounds, prosthetics) from the hero at rest. */
 function presentedBody(hero: ViewCombatant, snap: Snapshot): Body {
@@ -52,10 +43,9 @@ function BodyFigure({ hero, snap }: { hero: ViewCombatant; snap: Snapshot }) {
         const wounds = body.wounds.filter((wd) => wd.part === part || (part === 'head' && wd.eye));
         const bleeding = hero.statuses.some((s) => s.status === 'bleed');
         const state = partState(p);
-        const worst = worstWound(wounds);
         return (
-          <Fragment key={part}>
           <Tip
+            key={part}
             title={partLine(p, PART_NAMES[part])}
             content={
               <div class="bt-tip">
@@ -89,8 +79,6 @@ function BodyFigure({ hero, snap }: { hero: ViewCombatant; snap: Snapshot }) {
               aria-label={partLine(p, PART_NAMES[part])}
             />
           </Tip>
-            {worst && <Icon source={woundIcon(worst.type)} class="bt-body__wound" style={{ left: `${Math.round(x + 2 + w / 2 - 6)}px`, top: `${Math.round(y + 1 + h / 2 - 6)}px` }} />}
-          </Fragment>
         );
       })}
     </div>
@@ -246,17 +234,11 @@ function Kit({ hero, snap, over }: { hero: ViewCombatant; snap: Snapshot; over: 
         <span class="bt-slots__tag" title="Prepared scrolls">
           <Icon source={uiIcon('scroll')} />
         </span>
-        {snap.hero.inventory.scrolls.map((item, i) => {
-          const spellItem = item ? findItemBase(item.baseId)?.spell : undefined;
-          if (!item || !spellItem) return <button key={i} type="button" class="bt-slot bt-slot--empty" disabled data-testid={`battle-scroll-${i}`} data-empty="true" aria-label={`Scroll slot ${i + 1}: empty`} />;
-          const spell = getSpell(spellItem.spellId);
-          const tome = spellItem.form === 'tome';
-          const check = checkSpellRequirements(snap.hero, spell.id, spellItem.form, snap.combat);
-          const cooldown = hero.cooldowns[spell.id] ?? 0;
-          const cost = (tome ? spell.tomeCost.essence : spell.scrollCost?.essence) ?? 0;
-          const blood = (tome ? spell.tomeCost.hp : spell.scrollCost?.hp) ?? 0;
-          const charges = tome ? null : (spent[item.id] ?? item.charges ?? spell.scrollCharges);
-          const block = spellBlock({ failed: check.failed, charges, cooldown, essence: Math.round(hero.essence), cost });
+        {scrollSlots(snap, hero, spent).map((slot) => {
+          const i = slot.index;
+          const { item, spell, sealed, block, charges, cooldown } = slot;
+          if (!item || !spell) return <button key={i} type="button" class="bt-slot bt-slot--empty" disabled data-testid={`battle-scroll-${i}`} data-empty="true" data-state={sealed ? 'sealed' : 'empty'} aria-label={`Scroll slot ${i + 1}: empty`} />;
+          const tome = slot.form === 'tome';
           const queued = queue.some((q) => q.kind === 'castScroll' && q.slot === i);
           return (
             <Tip
@@ -268,8 +250,8 @@ function Kit({ hero, snap, over }: { hero: ViewCombatant; snap: Snapshot; over: 
                   <div class="bt-tip__row bt-tip__dim">
                     <span>{tome ? `Cooldown ${spell.tomeCost.cooldown ?? 0} turns` : `${charges} charge${charges === 1 ? '' : 's'} left`}</span>
                     <span>
-                      {cost > 0 ? `${cost} essence` : ''}
-                      {blood > 0 ? ` ${blood} HP` : ''}
+                      {slot.essence > 0 ? `${slot.essence} essence` : ''}
+                      {slot.blood > 0 ? ` ${slot.blood} HP` : ''}
                     </span>
                   </div>
                   {block ? <p class="bt-tip__bad">{block}</p> : <p class="bt-tip__gold">Click: cast it on your next turn.</p>}
@@ -278,15 +260,17 @@ function Kit({ hero, snap, over }: { hero: ViewCombatant; snap: Snapshot; over: 
             >
               <button
                 type="button"
-                class={`bt-slot ${block ? 'bt-slot--off' : ''} ${queued ? 'bt-slot--queued' : ''}`}
+                class={`bt-slot ${block ? 'bt-slot--off' : ''} ${sealed ? 'bt-slot--sealed' : ''} ${queued ? 'bt-slot--queued' : ''}`}
                 disabled={over}
                 data-testid={`battle-scroll-${i}`}
                 data-spell={spell.id}
+                data-state={sealed ? 'sealed' : block ? 'blocked' : 'ready'}
                 data-usable={block ? 'false' : 'true'}
                 data-reason={block}
                 data-queued={queued ? 'true' : 'false'}
-                aria-label={`Scroll slot ${i + 1}: ${spell.name}`}
+                aria-label={`Scroll slot ${i + 1}: ${spell.name}${sealed ? ' (sealed)' : ''}`}
                 onClick={() => {
+                  // a sealed or blocked scroll is not even asked of the sim
                   if (block) {
                     uiSound('error');
                     return;
@@ -296,7 +280,15 @@ function Kit({ hero, snap, over }: { hero: ViewCombatant; snap: Snapshot; over: 
                 }}
               >
                 <Icon source={spellIcon(spell.id)} />
-                {cooldown > 0 ? <span class="bt-slot__n bt-slot__n--cd">{cooldown}</span> : charges !== null && <span class="bt-slot__n">{charges}</span>}
+                {sealed ? (
+                  <span class="bt-slot__seal">
+                    <Icon source={uiIcon('lock')} />
+                  </span>
+                ) : cooldown > 0 ? (
+                  <span class="bt-slot__n bt-slot__n--cd">{cooldown}</span>
+                ) : (
+                  charges !== null && <span class="bt-slot__n">{charges}</span>
+                )}
               </button>
             </Tip>
           );

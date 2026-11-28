@@ -150,7 +150,7 @@
 
 .bt-plate {
   position: absolute;
-  width: 68px;
+  width: 76px;
   background: var(--ds-ink);
   border: 1px solid var(--ds-void);
   box-shadow:
@@ -181,18 +181,25 @@
   height: 9px;
 }
 .bt-plate__name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: clip;
+  /* never cut mid-word: a long name wraps onto a second line and the plate grows upwards */
+  white-space: normal;
+  overflow-wrap: normal;
+  text-align: center;
+  line-height: 8px;
+  padding-bottom: 1px;
   color: var(--ds-bone);
+}
+.bt-boss .bt-plate__head {
+  height: 12px;
 }
 .bt-plate--elite .bt-plate__name {
   color: var(--ds-gold);
 }
 .bt-plate__hpnum {
   color: var(--ds-bone-dim);
+  flex: none;
+  min-width: 9px;
+  text-align: right;
 }
 .bt-hpbar {
   position: relative;
@@ -219,20 +226,22 @@
 .bt-plate__row {
   display: flex;
   align-items: center;
-  gap: 1px;
-  min-height: 5px;
+  gap: 2px;
+  min-height: 12px;
 }
 .bt-pips {
   display: flex;
-  gap: 1px;
+  gap: 2px;
   flex: 1;
+  min-width: 0;
+  padding-left: 1px;
 }
 .bt-pip {
-  width: 5px;
+  width: 4px;
   height: 4px;
+  flex: none;
   background: var(--ds-part-healthy);
   box-shadow: 0 0 0 1px var(--ds-void);
-  margin: 1px;
 }
 .bt-pip--vital {
   height: 5px;
@@ -254,6 +263,7 @@
 .bt-intent {
   display: flex;
   align-items: center;
+  flex: none;
   gap: 1px;
   color: var(--ds-bone-dim);
   white-space: nowrap;
@@ -305,7 +315,7 @@
   left: 0;
   top: 100%;
   margin-top: 2px;
-  width: 68px;
+  width: 76px;
 }
 
 /* the boss: one wide plate under the top strip */
@@ -636,6 +646,19 @@
   text-align: center;
   color: var(--ds-gold);
 }
+.bt-slot--sealed {
+  box-shadow: inset 0 0 0 1px var(--ds-blood-700);
+}
+.bt-slot__seal {
+  position: absolute;
+  left: 5px;
+  top: 6px;
+  pointer-events: none;
+}
+.bt-slot--off .bt-slot__seal canvas {
+  position: static;
+  opacity: 1;
+}
 .bt-slot__key {
   position: absolute;
   left: 1px;
@@ -824,7 +847,14 @@
   font-size: var(--ds-text-display);
   line-height: 48px;
 }
+.bt-banner--boss {
+  top: 50px;
+  padding: 0 0 1px;
+}
 .bt-banner--boss .bt-banner__text {
+  font-family: var(--ds-font-heading);
+  font-size: var(--ds-text-heading);
+  line-height: 14px;
   color: var(--ds-bone-bright);
   text-shadow:
     2px 2px 0 var(--ds-blood),
@@ -995,6 +1025,9 @@
 :root[data-skin] .bt-slot:focus-visible:not(:disabled) {
   background-image: var(--ds-skin-cell-hover, none);
   box-shadow: none;
+}
+:root[data-skin] .bt-slot--sealed {
+  background-image: var(--ds-skin-cell-invalid, none);
 }
 :root[data-skin] .bt-slot--queued {
   background-image: var(--ds-skin-cell-valid, none);

@@ -13,8 +13,8 @@ import { Icon } from '../base';
 import { Tip } from './tip';
 import { INTENT_WORD, intentLine, partLine, partState, statusBadge, statusDescription, statusLine } from './text';
 
-const PLATE_W = 68;
-const PLATE_H = 28;
+/** as wide as the 80 px rank pitch allows; a long name takes a second line instead of being cut */
+const PLATE_W = 76;
 
 const INTENT_ICON: Record<Intent['kind'], UiIconName> = {
   attack: 'sword',
@@ -122,28 +122,26 @@ function HpBar({ c, marks }: { c: ViewCombatant; marks?: readonly number[] }) {
 }
 
 function Plate({ c, view, x, height }: { c: ViewCombatant; view: BattleView; x: number; height: number }) {
-  const pos = platePosition(x, height, PLATE_W, PLATE_H);
+  const pos = platePosition(x, height, PLATE_W);
   const now = view.active === c.id;
   const kind = c.side === 'hero' ? 'ally' : c.tier;
   return (
     <Tip title={cap(c.name)} content={<PlateTip c={c} view={view} />}>
       <div
         class={`bt-plate bt-plate--${kind} ${now ? 'bt-plate--now' : ''}`}
-        style={{ left: `${pos.left}px`, top: `${pos.top}px` }}
+        style={{ left: `${pos.left}px`, bottom: `${STAGE.h - pos.bottom}px` }}
         data-testid={`battle-enemy-${c.id}`}
         data-hp={Math.max(0, c.hp)}
         data-max={c.maxHp}
         data-rank={c.rank}
         data-def={c.defId}
       >
-        <div class="bt-plate__head">
-          <span class="bt-plate__name">{cap(c.name)}</span>
-          <IntentMark c={c} />
-        </div>
+        <div class="bt-plate__name">{cap(c.name)}</div>
         <HpBar c={c} />
         <div class="bt-plate__row">
           <Pips c={c} />
           <span class="bt-plate__hpnum">{Math.max(0, c.hp)}</span>
+          <IntentMark c={c} />
         </div>
         <StatusIcons statuses={c.statuses} class="bt-plate__statuses" />
       </div>

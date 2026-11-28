@@ -129,6 +129,12 @@ export function spellBlock(opts: { failed: readonly SpellRequirementKind[]; char
   return '';
 }
 
+/** Why a scroll in a slot beyond the hero's current count cannot be cast (`open` = slots the mind still holds). */
+export function sealedReason(open: number): string {
+  const holds = open <= 0 ? 'no scroll at all' : open === 1 ? 'one scroll' : `${open} scrolls`;
+  return `Sealed: your mind holds ${holds} now (a wound, a curse or a spent boon has dulled it). It stays prepared and unseals when your wits return.`;
+}
+
 export function commandLine(cmd: CombatCommand, belt: (slot: number) => string | undefined, scroll: (slot: number) => string | undefined): string {
   switch (cmd.kind) {
     case 'flee':

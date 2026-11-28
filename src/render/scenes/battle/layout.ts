@@ -22,7 +22,7 @@ export const STAGE = {
 } as const;
 
 /** With an ally in front (the bone thrall) the hero's side stands in two ranks. */
-const HERO_SIDE_PAIR = [184, 100] as const;
+const HERO_SIDE_PAIR = [188, 96] as const;
 
 export interface Standing {
   side: CombatSide;
@@ -36,8 +36,9 @@ export interface Standing {
  */
 export function slotX(c: Standing, heroSideCount = 1): number {
   if (c.side === 'hero') {
-    if (heroSideCount <= 1) return STAGE.heroHome;
-    return c.rank <= 1 ? HERO_SIDE_PAIR[0] : HERO_SIDE_PAIR[1];
+    // whoever has stepped back to rank 2 stands back, whether or not the one in front has arrived yet
+    if (c.rank >= 2) return HERO_SIDE_PAIR[1];
+    return heroSideCount <= 1 ? STAGE.heroHome : HERO_SIDE_PAIR[0];
   }
   const i = Math.max(0, Math.min(STAGE.ranks.length - 1, Math.round(c.rank) - 1));
   const x = STAGE.ranks[i] as number;
@@ -57,11 +58,15 @@ export function strikeX(attackerSide: CombatSide, targetX: number, attackerSize:
   return Math.max(targetX + reach, STAGE.heroHome + 40);
 }
 
-/** Top-left of an enemy plate (w × h) floating above a head at `x`, `height` px tall; kept on screen and off the top strip. */
-export function platePosition(x: number, height: number, w: number, h: number): { left: number; top: number } {
+/**
+ * Where an enemy plate of width `w` floats above a head at `x`, `height` px tall: its left edge and its BOTTOM edge
+ * (plates grow upwards with a second line of name). Kept on screen and clear of the top strip (`minH`: the
+ * shortest a plate can be).
+ */
+export function platePosition(x: number, height: number, w: number, minH = 26): { left: number; bottom: number } {
   const headTop = STAGE.floorY - height;
   // damage numbers rise for ~26 px right above the head; the plate sits above that band
-  const top = Math.max(STAGE.hudTop + 2, headTop - 40 - h);
+  const bottom = Math.max(STAGE.hudTop + 2 + minH, headTop - 40);
   const left = Math.max(1, Math.min(STAGE.w - w - 1, Math.round(x - w / 2)));
-  return { left, top };
+  return { left, bottom };
 }

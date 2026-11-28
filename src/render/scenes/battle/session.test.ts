@@ -292,6 +292,57 @@ describe('battle session', () => {
     expect(counted).toBe(true);
   });
 
+  it('orders given while an action is being shown survive its end (pause, queue, skip; cancel in mid-animation)', () => {
+    const stage = enter(fightState('templar', ['grave_knight'], 6));
+    const slot = gameStore.get().hero!.inventory.equipment.belt!.contents!.items.find((p) => p.item.baseId === 'fire_bomb')!.x;
+    // an enemy's action is on screen (the hero's own turn would consume the order at once)
+    let guard = 0;
+    while (guard++ < 20000 && !(battle.busy.peek() && battle.view.peek()?.active && battle.view.peek()?.active !== 'hero')) battle.update(STEP);
+    expect(battle.busy.value).toBe(true);
+    battle.setPaused(true);
+    expect(battle.command({ kind: 'useBeltItem', slot })).toBe(true);
+    expect(battle.queue.value).toEqual([{ kind: 'useBeltItem', slot }]);
+    expect(battle.skip()).toBe(true);
+    // the action's own snapshot predates the order: the HUD must still show it, and the sim still holds it
+    expect(gameStore.get().run!.room!.combat!.queue).toEqual([{ kind: 'useBeltItem', slot }]);
+    expect(battle.queue.value).toEqual([{ kind: 'useBeltItem', slot }]);
+    expect(battle.snapshot.value?.combat.queue).toEqual([{ kind: 'useBeltItem', slot }]);
+    // withdrawn in the middle of the next animation: it does not come back when that one ends
+    battle.setPaused(false);
+    guard = 0;
+    while (guard++ < 20000 && !(battle.busy.peek() && battle.view.peek()?.active && battle.view.peek()?.active !== 'hero')) {
+      battle.update(STEP);
+      if (!gameStore.get().run?.room?.combat?.queue.length) break;
+    }
+    if (gameStore.get().run?.room?.combat?.queue.length) {
+      expect(battle.command({ kind: 'cancel' })).toBe(true);
+      expect(battle.queue.value).toEqual([]);
+      battle.skip();
+      expect(battle.queue.value).toEqual([]);
+      expect(battle.snapshot.value?.combat.queue).toEqual([]);
+    }
+    // new tactics given at rest are what the HUD reads at once
+    battle.setPaused(true);
+    battle.skip();
+    const rules = gameStore.get().hero!.tactics.slice(0, 2);
+    expect(battle.command({ kind: 'setTactics', tactics: rules })).toBe(true);
+    expect(battle.snapshot.value?.combat.tactics.length).toBe(2);
+    void stage;
+  });
+
+  it('a command after the last blow is refused, not silently accepted', () => {
+    const stage = enter(fightState('templar', ['skeleton_soldier'], 2));
+    battle.setSpeed(4);
+    let guard = 0;
+    while (guard++ < 400000 && gameStore.get().run?.room?.combat) battle.update(STEP);
+    // the store has no fight any more; its last action is still being shown
+    expect(gameStore.get().run?.room?.combat ?? null).toBeNull();
+    expect(route.peek().screen).toBe('battle');
+    expect(battle.command({ kind: 'flee' })).toBe(false);
+    play(stage);
+    expect(route.peek().screen).not.toBe('battle');
+  });
+
   it('pauseAfter freezes the fight a moment after an event is shown', () => {
     const state = fightState('templar', ['skeleton_soldier', 'ghoul'], 11);
     const stage = enter(state);
