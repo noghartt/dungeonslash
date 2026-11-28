@@ -73,7 +73,7 @@ export const DUNGEON_DEFS: readonly DungeonDef[] = [
     id: 'drowned_abbey',
     name: 'The Drowned Abbey',
     subtitle: 'tide-sunk cloister',
-    description: 'Post-MVP. The bells still ring under the water at low tide.',
+    description: 'A cloister the sea took back. At low tide its bells still ring under the water, and something below answers them.',
     available: false,
     enemies: [...DUNGEON_ENEMIES.drowned_abbey],
     elites: [],
