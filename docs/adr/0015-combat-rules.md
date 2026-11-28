@@ -34,8 +34,8 @@ balance. This ADR records the decisions that other areas (run flow, battle scene
   cannot change an outcome.
 * **Hero-side ranks** (contract-2): a summon stands at rank 1, the hero steps to rank 2; enemy melee then hits the
   summon, reach and missiles may pick the hero (weight 2:1); at most one summon on the hero's side.
-* **Flee**: `clamp(fleeChance − 5 × (enemies − 1) + 10 × failed attempts, 5, 95)`; 0 where `canFlee` is false (bosses),
-  a leg is ruined or `berserker_heart`; failure costs the turn and 8 stress. What a successful flight does to the
+* **Flee**: `clamp(fleeChance − 5 × (enemies − 1) + 10 × failed attempts, 5, 95)`; 0 where `canFlee` is false (bosses)
+  or with `berserker_heart`; one useless leg leaves a third of the chance, two none (ADR 0023); failure costs the turn and 8 stress. What a successful flight does to the
   *run* is **contract-6 (ADR 0022): the hero slips past the fight** (`finishFight`, `src/sim/run/fight.ts`): the node
   counts as passed, with no spoils and no XP, at a price of 10 stress; wounds, stress, spent items and burnt light are
   kept, and the fight is never fought again. (Contract-2 sent the hero back and restarted the fight on re-entry.)
