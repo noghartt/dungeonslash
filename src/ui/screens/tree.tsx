@@ -1,15 +1,325 @@
+/**
+ * Skill tree screen (GDD §8): the constellation chart (src/ui/tree), points, search, zoom, legend, refund mode
+ * with Lethe Water, path allocation with confirmation. Every rule is the sim's (sim/stats, sim/run).
+ */
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { isNotImplemented } from '../../core/errors';
+import { back, game, navigate } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
-import { hero } from '../../app/store';
-import { BackButton, Skeleton } from './skeleton';
+import { hero as heroSignal, run as runSignal } from '../../app/store';
+import { uiSound } from '../../app/ui-sound';
+import { TREE_START_NODES } from '../../data/ids';
+import { TREE_NODES, findTreeNode } from '../../data/tree';
+import { carriedItems } from '../../sim/inventory';
+import { useItem } from '../../sim/run';
+import { allocateNode, allocatePath, canAllocate, canRefund, pathToNode } from '../../sim/stats';
+import type { FailReason, Hero, Result, StatContext, TreeNodeId } from '../../sim/types';
+import { Button, Modal, hideTooltip, showTooltip, viewRect } from '../base';
+import { NodeTooltip, TreeLegend, TreeView, ZOOMS, conditionalLines, nodeStates, reasonText, searchNodes, treeDelta } from '../tree';
+import type { TreeViewControl } from '../tree';
+import '../tree/tree.css';
 
-/** PLACEHOLDER (ui-character, Phase 3): the passive tree with pan / zoom / search / path preview (GDD §8). */
-export function TreeScreen(_props: ScreenProps) {
-  const h = hero.value;
+const TOP_BAR = 22;
+const TOOLTIP_OWNER = 'tree-node';
+
+type Confirm = { kind: 'path'; target: TreeNodeId; path: TreeNodeId[] } | { kind: 'refund'; target: TreeNodeId; itemId: string };
+
+function contextOf(): StatContext | undefined {
+  const r = runSignal.peek();
+  return r ? { light: r.light, buffs: r.buffs } : undefined;
+}
+
+const letheOf = (h: Hero) => carriedItems(h).filter((i) => i.baseId === 'lethe_water');
+
+export function TreeScreen({ params }: ScreenProps) {
+  const h = heroSignal.value;
+  const r = runSignal.value;
+  const ctx: StatContext | undefined = r ? { light: r.light, buffs: r.buffs } : undefined;
+  const control = useRef<TreeViewControl | null>(null);
+  const tipLeft = useRef<HTMLDivElement>(null);
+  const tipRight = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(2);
+  const [query, setQuery] = useState('');
+  const [matchIndex, setMatchIndex] = useState(-1);
+  const [hover, setHover] = useState<{ id: TreeNodeId; anchor: Element } | null>(null);
+  const [refund, setRefund] = useState(false);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [message, setMessage] = useState<{ text: string; ok: boolean; n: number } | null>(null);
+
+  const states = useMemo(() => (h ? nodeStates(h) : new Map()), [h?.tree.allocated.join(','), h?.origin, h?.skillPoints]);
+  const statesKey = h ? `${h.origin}|${h.tree.allocated.join(',')}` : '';
+  const matches = useMemo(() => searchNodes(query), [query]);
+  const lethe = h ? letheOf(h) : [];
+  const letheCount = lethe.reduce((n, i) => n + i.stack, 0);
+
+  const say = (text: string, ok = false): void => setMessage((m) => ({ text, ok, n: (m?.n ?? 0) + 1 }));
+  useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(null), 4000);
+    return () => clearTimeout(t);
+  }, [message?.n]);
+
+  // hover preview: path, cost, stat delta (asked from sim/stats)
+  const hoverId = hover?.id ?? null;
+  const preview = useMemo(() => {
+    if (!h || !hoverId) return null;
+    const node = findTreeNode(hoverId);
+    if (!node) return null;
+    const state = states.get(hoverId) ?? 'unallocated';
+    if (refund) {
+      if (state !== 'allocated') return { node, state, path: [] as TreeNodeId[], cost: 0, delta: [], conditional: [], action: { text: 'Only allocated nodes can be forgotten.', ok: false } };
+      const check = canRefund(h, hoverId, ctx);
+      const action = !check.ok
+        ? { text: reasonText(check.reason, check.message), ok: false }
+        : letheCount === 0
+          ? { text: 'Forgetting needs Lethe Water (Chapel of Ash).', ok: false }
+          : { text: `Click: drink Lethe Water to forget (${letheCount} left).`, ok: true };
+      return { node, state, path: [], cost: 0, delta: check.ok ? treeDelta(h, [], [hoverId], ctx) : [], conditional: check.ok ? conditionalLines([hoverId]) : [], action };
+    }
+    if (state === 'allocated') return { node, state, path: [], cost: 0, delta: [], conditional: [], action: null };
+    const path = pathToNode(h, hoverId);
+    if (path.length === 0) {
+      const why = canAllocate(h, hoverId);
+      return { node, state, path, cost: 0, delta: [], conditional: [], action: why.ok ? null : { text: reasonText(why.reason, why.message), ok: false } };
+    }
+    const cost = path.length;
+    const action =
+      cost > h.skillPoints
+        ? { text: h.skillPoints === 0 ? 'No passive points to spend.' : `Needs ${cost} points: you have ${h.skillPoints}.`, ok: false }
+        : { text: cost === 1 ? 'Click to allocate.' : `Click to allocate the path (${cost} points).`, ok: true };
+    return { node, state, path, cost, delta: treeDelta(h, path, [], ctx), conditional: conditionalLines(path), action };
+  }, [h, hoverId, refund, states, letheCount, r?.light]);
+
+  // the path preview starts at the allocated node it grows from
+  const drawnPath = useMemo(() => {
+    if (!h || !preview || preview.path.length === 0) return [];
+    const first = findTreeNode(preview.path[0] as TreeNodeId);
+    const anchor = first?.links.find((l) => h.tree.allocated.includes(l));
+    return anchor ? [anchor, ...preview.path] : preview.path;
+  }, [preview, h]);
+
+  useEffect(() => {
+    if (!hover || !preview || !h) {
+      hideTooltip(TOOLTIP_OWNER);
+      return;
+    }
+    // the tooltip sits on the side of the screen away from the node, so the path preview stays visible
+    const side = viewRect(hover.anchor).x > 320 ? tipLeft.current : tipRight.current;
+    showTooltip(
+      side ?? hover.anchor,
+      <NodeTooltip
+        node={preview.node}
+        state={preview.state}
+        cost={preview.cost}
+        points={h.skillPoints}
+        delta={preview.delta}
+        conditional={preview.conditional}
+        action={preview.action}
+        refund={refund}
+      />,
+      preview.node.name,
+      TOOLTIP_OWNER,
+    );
+  }, [hover, preview]);
+  useEffect(() => () => hideTooltip(TOOLTIP_OWNER), []);
+
+  if (!h) {
+    return (
+      <div class="ds-screen">
+        <div class="ds-tree-empty">
+          No hero.{' '}
+          <Button testid="tree-back" onClick={() => back()} sound="close">
+            Back
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const fail = (res: Result<unknown>): void => {
+    if (!res.ok) say(reasonText(res.reason as FailReason, res.message));
+  };
+
+  const activate = (id: TreeNodeId): void => {
+    const state = states.get(id) ?? 'unallocated';
+    if (refund) {
+      if (state !== 'allocated') return say('Only allocated nodes can be forgotten.');
+      const check = canRefund(h, id, contextOf());
+      if (!check.ok) {
+        uiSound('error');
+        return fail(check);
+      }
+      const item = letheOf(h)[0];
+      if (!item) {
+        uiSound('error');
+        return say('Forgetting needs Lethe Water. The Chapel of Ash sells it.');
+      }
+      setConfirm({ kind: 'refund', target: id, itemId: item.id });
+      return;
+    }
+    if (state === 'allocated') return;
+    const path = pathToNode(h, id);
+    if (path.length > 1 && path.length <= h.skillPoints) {
+      setConfirm({ kind: 'path', target: id, path });
+      return;
+    }
+    // one step, or a refusal: let the sim decide (a failed Result changes nothing and sounds the error)
+    const res = path.length > 1 ? game.act((s) => (s.hero ? allocatePath(s.hero, id, contextOf()) : { ok: false as const, reason: 'invalid' as const }), 'allocatePath') : game.act((s) => (s.hero ? allocateNode(s.hero, id, contextOf()) : { ok: false as const, reason: 'invalid' as const }), 'allocateNode');
+    if (res.ok) {
+      uiSound('equip');
+      say(`${findTreeNode(id)?.name ?? id} allocated.`, true);
+    } else fail(res);
+  };
+
+  const runConfirm = (): void => {
+    const c = confirm;
+    setConfirm(null);
+    if (!c) return;
+    if (c.kind === 'path') {
+      const res = game.act((s) => (s.hero ? allocatePath(s.hero, c.target, contextOf()) : { ok: false as const, reason: 'invalid' as const }), 'allocatePath');
+      if (res.ok) {
+        uiSound('equip');
+        say(`${res.value.allocated.length} nodes allocated.`, true);
+      } else fail(res);
+      return;
+    }
+    try {
+      const res = game.act((s) => useItem(s, c.itemId, { nodeId: c.target }), 'useItem');
+      if (res.ok) {
+        uiSound('drop');
+        say(`${findTreeNode(c.target)?.name ?? c.target} is forgotten.`, true);
+      } else fail(res);
+    } catch (error) {
+      say(isNotImplemented(error) ? 'Lethe Water cannot be drunk yet (the expedition rules are not in place).' : 'Something went wrong.');
+    }
+  };
+
+  const onSearchKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Enter' && matches.length > 0) {
+      const i = (matchIndex + 1) % matches.length;
+      setMatchIndex(i);
+      control.current?.centerOn(matches[i] as TreeNodeId);
+    } else if (e.key === 'Escape') {
+      setQuery('');
+      setMatchIndex(-1);
+      (e.currentTarget as HTMLInputElement).blur();
+    }
+    e.stopPropagation();
+  };
+
+  const focus = params['focus'] && findTreeNode(params['focus']) ? params['focus'] : TREE_START_NODES[h.origin];
+  const allocatedCount = h.tree.allocated.length;
+  const confirmNode = confirm ? findTreeNode(confirm.target) : undefined;
+
   return (
-    <div class="ds-screen">
-      <Skeleton screen="tree" title="Passive tree" note={`${h?.tree.allocated.length ?? 0} nodes allocated, ${h?.skillPoints ?? 0} points to spend.`} nav={false}>
-        <BackButton />
-      </Skeleton>
+    <div class="ds-screen ds-tree-screen" data-testid="tree-screen" onKeyDown={(e) => {
+      const target = e.target as HTMLElement;
+      if (target.tagName === 'INPUT') return;
+      if (e.key === '+' || e.key === '=') control.current?.zoomBy(1);
+      else if (e.key === '-') control.current?.zoomBy(-1);
+    }}>
+      <TreeView
+        states={states}
+        statesKey={statesKey}
+        matches={matches}
+        hovered={hoverId}
+        path={refund ? [] : drawnPath}
+        pathAffordable={!!preview && preview.cost <= h.skillPoints}
+        refundTarget={refund && preview?.state === 'allocated' ? hoverId : null}
+        initialFocus={focus}
+        insetTop={TOP_BAR}
+        control={control}
+        onZoomChange={setZoom}
+        onHover={(id, anchor) => setHover(id && anchor ? { id, anchor } : null)}
+        onActivate={activate}
+      />
+      <header class="ds-tree-bar" data-testid="tree-bar">
+        <span class="ds-heading ds-tree-bar__title">Constellation of Flesh</span>
+        <span class={`ds-tree-bar__points ${h.skillPoints > 0 ? 'ds-tree-bar__points--some' : ''}`} data-testid="tree-points" data-points={h.skillPoints}>
+          {h.skillPoints} point{h.skillPoints === 1 ? '' : 's'}
+        </span>
+        <span class="ds-label ds-tree-bar__count" data-testid="tree-allocated">
+          {allocatedCount - 1}/{TREE_NODES.length - 4} nodes
+        </span>
+        <span class="ds-grow" />
+        <input
+          class="ds-input ds-tree-bar__search"
+          data-testid="tree-search"
+          type="search"
+          placeholder="Search nodes, stats…"
+          value={query}
+          onInput={(e) => {
+            setQuery((e.currentTarget as HTMLInputElement).value);
+            setMatchIndex(-1);
+          }}
+          onKeyDown={onSearchKey}
+        />
+        <span class="ds-label ds-tree-bar__matches" data-testid="tree-search-count" data-count={matches.length}>
+          {query ? `${matches.length} found` : ''}
+        </span>
+        <Button testid="tree-refund" size="small" selected={refund} onClick={() => setRefund(!refund)} title="Forget allocated nodes with Lethe Water">
+          Forget ×{letheCount}
+        </Button>
+        <Button testid="tree-zoom-out" size="small" disabled={zoom <= 0} onClick={() => control.current?.zoomBy(-1)} title="Zoom out (-)">
+          −
+        </Button>
+        <Button testid="tree-zoom-in" size="small" disabled={zoom >= ZOOMS.length - 1} onClick={() => control.current?.zoomBy(1)} title="Zoom in (+)">
+          +
+        </Button>
+        <Button testid="tree-center" size="small" onClick={() => control.current?.centerOn(TREE_START_NODES[h.origin])} title="Centre on your origin">
+          ◎
+        </Button>
+        <Button testid="tree-character" size="small" onClick={() => navigate('character', { tab: 'sheet' })}>
+          Hero
+        </Button>
+        <Button testid="tree-back" size="small" sound="close" onClick={() => back()}>
+          Back
+        </Button>
+      </header>
+      <div ref={tipLeft} class="ds-tree-tipanchor ds-tree-tipanchor--left" />
+      <div ref={tipRight} class="ds-tree-tipanchor ds-tree-tipanchor--right" />
+      <TreeLegend refund={refund} />
+      {message && (
+        <div class={`ds-tree-message ${message.ok ? '' : 'ds-tree-message--bad'}`} data-testid="tree-message" key={message.n}>
+          {message.text}
+        </div>
+      )}
+      <Modal
+        open={confirm !== null}
+        testid="tree-confirm"
+        width={220}
+        title={confirm?.kind === 'refund' ? 'Drink Lethe Water?' : 'Allocate the path?'}
+        variant={confirm?.kind === 'refund' ? 'blood' : 'default'}
+        onClose={() => setConfirm(null)}
+        footer={
+          <>
+            <Button testid="tree-confirm-no" sound="close" onClick={() => setConfirm(null)}>
+              Not yet
+            </Button>
+            <Button testid="tree-confirm-yes" variant="primary" onClick={runConfirm}>
+              {confirm?.kind === 'refund' ? 'Forget' : 'Allocate'}
+            </Button>
+          </>
+        }
+      >
+        {confirm?.kind === 'path' && (
+          <div class="ds-tree-confirm">
+            <p>
+              Spend <b class="ds-gold">{confirm.path.length} points</b> to reach <b>{confirmNode?.name}</b>?
+            </p>
+            <ul class="ds-tree-confirm__path">
+              {confirm.path.map((id) => (
+                <li key={id}>{findTreeNode(id)?.name ?? id}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {confirm?.kind === 'refund' && (
+          <p class="ds-tree-confirm">
+            The water takes <b>{confirmNode?.name}</b> from your memory and gives the point back. One flask is spent.
+          </p>
+        )}
+      </Modal>
     </div>
   );
 }

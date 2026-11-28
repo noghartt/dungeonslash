@@ -1,0 +1,267 @@
+/* Passive tree screen (ui-character). 640×360 virtual pixels; colours from the --ds-* theme variables. */
+
+.ds-tree-screen {
+  overflow: hidden;
+}
+
+.ds-tree {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  background: var(--ds-void);
+  touch-action: none;
+}
+.ds-tree--dragging,
+.ds-tree--dragging .ds-tree__hit {
+  cursor: grabbing;
+}
+.ds-tree__canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 640px;
+  height: 360px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.ds-tree__hits {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.ds-tree__hit {
+  position: absolute;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  outline: none;
+  border-radius: 0;
+}
+.ds-tree__hit:focus-visible {
+  box-shadow: 0 0 0 1px var(--ds-gold);
+}
+.ds-tree__label {
+  position: absolute;
+  width: 80px;
+  text-align: center;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-stone-400);
+  text-shadow: 1px 1px 0 #000;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- top bar */
+
+.ds-tree-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px 3px;
+  background: var(--ds-ink);
+  border-bottom: 1px solid #000;
+  box-shadow:
+    inset 0 -1px 0 var(--ds-gold-dim),
+    0 1px 0 var(--ds-stone-700),
+    0 2px 0 #000;
+}
+.ds-tree-bar__title {
+  color: var(--ds-bone);
+  margin-right: 4px;
+}
+.ds-tree-bar__points {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-bone-dim);
+  padding: 3px 5px 2px;
+  background: #000;
+  box-shadow: inset 0 0 0 1px var(--ds-stone-600);
+}
+.ds-tree-bar__points--some {
+  color: var(--ds-bone-bright);
+  box-shadow: inset 0 0 0 1px var(--ds-gold);
+  background: var(--ds-blood-900);
+}
+.ds-tree-bar__count {
+  margin-left: 2px;
+}
+.ds-tree-bar__search {
+  width: 104px;
+}
+.ds-tree-bar__search::-webkit-search-cancel-button {
+  display: none;
+}
+.ds-tree-bar__matches {
+  min-width: 40px;
+  color: var(--ds-holy);
+}
+
+/* ---------------------------------------------------------------- legend, messages */
+
+.ds-tree-legend {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  display: grid;
+  grid-template-columns: 86px 86px;
+  column-gap: 2px;
+  padding: 4px 5px 4px 3px;
+  background: rgb(5 4 8 / 86%);
+  border: 1px solid #000;
+  box-shadow:
+    inset 0 0 0 1px var(--ds-stone-600),
+    2px 2px 0 rgb(0 0 0 / 60%);
+  pointer-events: none;
+}
+.ds-tree-legend__row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 15px;
+  color: var(--ds-bone-dim);
+}
+.ds-tree-legend__glyph {
+  width: 17px;
+  height: 17px;
+  image-rendering: pixelated;
+  flex: none;
+}
+.ds-tree-legend__hint {
+  grid-column: 1 / span 2;
+  color: var(--ds-bone-dark);
+  margin-top: 3px;
+}
+
+.ds-tree-message {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  max-width: 300px;
+  padding: 4px 8px 4px;
+  background: var(--ds-ink);
+  color: var(--ds-bone-bright);
+  border: 1px solid #000;
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold-dim),
+    2px 2px 0 rgb(0 0 0 / 70%);
+  text-align: center;
+  pointer-events: none;
+}
+.ds-tree-message--bad {
+  color: var(--ds-bone);
+  background: var(--ds-blood-900);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-blood),
+    2px 2px 0 rgb(0 0 0 / 70%);
+}
+.ds-tree-empty {
+  margin: auto;
+}
+
+.ds-tree-confirm p {
+  margin: 0 0 4px;
+}
+.ds-tree-confirm__path {
+  margin: 0;
+  padding: 0 0 0 10px;
+  color: var(--ds-bone-dim);
+  max-height: 120px;
+  overflow: auto;
+}
+
+/* ---------------------------------------------------------------- tooltip body */
+
+.ds-tree-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 120px;
+}
+.ds-tree-tip__kind {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--ds-bone-dim);
+}
+.ds-tree-tip--notable .ds-tree-tip__kind > span:first-child {
+  color: var(--ds-gold);
+}
+.ds-tree-tip--keystone .ds-tree-tip__kind > span:first-child {
+  color: var(--ds-blood-bright);
+}
+.ds-tree-tip__state--allocated {
+  color: var(--ds-gold);
+}
+.ds-tree-tip__state--available {
+  color: var(--ds-bone);
+}
+.ds-tree-tip__state--locked {
+  color: var(--ds-stone-400);
+}
+.ds-tree-tip__rule {
+  color: var(--ds-holy);
+}
+.ds-tree-tip__mods {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ds-essence);
+}
+.ds-tree-tip__mods li {
+  color: #8fb6cf;
+}
+.ds-tree-tip__flavour {
+  color: var(--ds-bone-dark);
+}
+.ds-tree-tip__delta {
+  border-top: 1px solid var(--ds-stone-600);
+  padding-top: 2px;
+  margin-top: 1px;
+}
+.ds-tree-tip__up {
+  color: var(--ds-ok);
+}
+.ds-tree-tip__down {
+  color: var(--ds-bad);
+}
+.ds-tree-tip__cond {
+  color: var(--ds-bone-dim);
+}
+.ds-tree-tip__cost {
+  margin-top: 1px;
+}
+.ds-tree-tip__action {
+  color: var(--ds-bone-dim);
+}
+
+/* invisible anchors the node tooltip hangs from (top left / top right, below the bar) */
+.ds-tree-tipanchor {
+  position: absolute;
+  top: 22px;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.ds-tree-tipanchor--left {
+  left: 4px;
+}
+.ds-tree-tipanchor--right {
+  left: 639px;
+}
