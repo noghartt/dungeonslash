@@ -849,17 +849,19 @@
 .bt-banner--boss {
   top: 50px;
   padding: 0 0 1px;
+  text-transform: capitalize;
 }
 .bt-banner--boss .bt-banner__text {
   font-family: var(--ds-font-heading);
   font-size: var(--ds-text-heading);
   line-height: 14px;
   color: var(--ds-bone-bright);
+  /* one clean 1 px ink outline: a coloured drop shadow makes blackletter look printed twice */
   text-shadow:
-    2px 2px 0 var(--ds-blood),
+    1px 0 0 var(--ds-void),
     -1px 0 0 var(--ds-void),
-    0 -1px 0 var(--ds-void),
-    0 3px 0 var(--ds-void);
+    0 1px 0 var(--ds-void),
+    0 -1px 0 var(--ds-void);
 }
 .bt-banner--defeat .bt-banner__text,
 .bt-banner--door .bt-banner__text,
