@@ -157,6 +157,12 @@ set must stay connected to the start (`disconnects_tree`). `pathToNode`: multi-s
 over links, ties broken by allocation order then link order (stable preview); its length is the cost.
 `allocatePath` allocates a whole preview path atomically.
 
+**State-level entry points** (`src/sim/stats/state.ts`, what the UI and sim/run call): `allocateNodeIn`,
+`allocatePathIn`, `canAllocateIn`, `canRefundIn`, `refundNodeIn(state, nodeId)`. They refuse with `in_combat`
+while the room's fight runs (`run.room.phase === 'combat'` or a fight without an outcome: the combatant's stats
+are taken at fight start, so the build is frozen until the fight ends; only tactics and orders change) and pass
+the run's light and buffs (`runStatContext(state)`) to the hero-level functions. `buildAccess(state)` is the check.
+
 **Resources after a build change** (`reconcileStatChange(hero, before, after)`, run by allocate / refund /
 allocatePath, exported for other actions that change maxHp / maxEssence / scrollSlots, e.g. equipment): parts above
 their new maximum drop to it (`clampBody`) and essence is clamped to the new maxEssence; a HIGHER maximum refills

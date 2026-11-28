@@ -231,5 +231,5 @@ describe('fuzz: random allocate / refund', () => {
         if (h.inventory.scrolls.length > stats.stats.scrollSlots) expect(h.inventory.scrolls[h.inventory.scrolls.length - 1]).not.toBeNull();
       }
     }
-  });
+  }, 30_000); // ~2 s alone, slower under full-suite load
 });
