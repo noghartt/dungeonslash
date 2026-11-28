@@ -167,7 +167,7 @@ export function DungeonSelectScreen(_props: ScreenProps) {
                 <div class="ds-dungeon-card__foot">
                   <Button
                     testid={`dungeon_select-enter-${d.id}`}
-                    variant={enterable ? 'primary' : 'default'}
+                    variant={enterable ? (severeWarnings.length > 0 ? 'danger' : 'primary') : 'default'}
                     block
                     disabled={!enterable}
                     class={enterable && severeWarnings.length > 0 ? 'ds-dungeon-card__enter--warn' : ''}
