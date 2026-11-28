@@ -140,7 +140,9 @@ export function simNumbers(state) {
     vitals: [Math.max(0, parts.head.hp), Math.max(0, parts.torso.hp)],
     parts: Object.fromEntries(Object.entries(parts).map(([id, p]) => [id, p.hp]).sort()),
     others: combat.combatants.filter((c) => c.alive && c.kind !== 'hero').map((c) => [c.id, Math.max(0, c.hp)]).sort(),
-    light: Math.round(combat.light),
+    // the light the fight is fought in: the torch plus the hero's own light source (sim/combat effectiveLight)
+    light: Math.round(Math.max(0, Math.min(100, combat.light + (combat.combatants.find((c) => c.kind === 'hero')?.stats.lightBonus ?? 0)))),
+    torch: Math.round(combat.light),
   };
 }
 
@@ -156,6 +158,7 @@ export async function hudNumbers(t) {
       parts: Object.fromEntries(parts),
       others: [...document.querySelectorAll('[data-testid^="battle-enemy-"]')].map((e) => [e.dataset.testid.slice('battle-enemy-'.length), Number(e.dataset.hp)]).sort(),
       light: num('battle-light'),
+      torch: num('battle-light', 'torch'),
     };
   });
 }

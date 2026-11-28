@@ -35,7 +35,7 @@ import { STAGE, slotX, strikeX } from './layout';
 import { battle } from './session';
 import type { Stage } from './session';
 import type { Op } from './timeline';
-import { findCombatant, standing } from './view';
+import { effectiveLight, findCombatant, standing } from './view';
 import type { BattleView, ViewCombatant, ViewPart } from './view';
 
 /** Lit frames per second (ART_DIRECTION §7: a scene re-lights at most ~12–15 times a second). */
@@ -647,13 +647,18 @@ export class BattleScene implements Scene, Stage {
 
   // ---- the picture -----------------------------------------------------------------------------------------------
 
+  /** the light value the last frame was lit by (debug hook) */
+  litBy = 100;
+
   private compose(): void {
     const backdrop = this.backdrop;
     const fx = this.fx;
     const ctx = this.frameCtx;
     if (!backdrop || !fx || !ctx) return;
     const view = this.view;
-    const meter = Math.round(view?.light ?? gameStore.get().run?.light ?? 100);
+    // the room is lit by the light the fight is fought in: the torch plus what the hero carries (a lantern)
+    const meter = Math.round(view ? effectiveLight(view) : (gameStore.get().run?.light ?? 100));
+    this.litBy = meter;
     const t0 = performance.now();
     const frame = backdrop.begin(this.t, meter);
     const g = frame.g;
@@ -823,7 +828,7 @@ function contactShadow(g: PixelBuffer, cx: number, cy: number, w: number): void 
 /** `window.__dsBattle`: what tools and e2e scenarios need beyond the DOM (timing marks, measurements). */
 export interface BattleDebug {
   /** presented state of the fight */
-  state(): { active: boolean; busy: boolean; paused: boolean; speed: number; turn: number; outcome: string | null; lastGore: string; log: number };
+  state(): { active: boolean; busy: boolean; paused: boolean; speed: number; turn: number; outcome: string | null; lastGore: string; log: number; /** the light the stage was last lit by */ litBy: number };
   /** pause `ms` of fight time after the next event of `type` is presented */
   pauseAfter(type: CombatEvent['type'], ms?: number): void;
   perf(): BattlePerf;
@@ -842,6 +847,7 @@ function installDebug(scene: BattleScene): void {
       outcome: battle.outcome.peek(),
       lastGore: battle.lastGore.peek(),
       log: battle.log.peek().length,
+      litBy: scene.litBy,
     }),
     pauseAfter: (type, ms) => battle.pauseAfter(type, ms),
     perf: () => scene.perf(),
