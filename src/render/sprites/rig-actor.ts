@@ -169,48 +169,79 @@ export class RigActor implements ActorSprite {
     for (const fn of this.listeners) fn(e);
   }
 
+  private looping(): boolean {
+    return this.loopOverride ?? this.clip().timing.loop;
+  }
+
+  /**
+   * Advance the event clock by dtMs (scaled by speed). Moments fire at their exact time, in chronological order
+   * (release before impact when they coincide), with `this.time` set to the moment; if a callback starts another
+   * animation, the rest of the step is applied to that one. One-shots end on their last pose, fire `done`, then
+   * return to idle (death -> dead) unless a done-listener chained something else.
+   */
   update(dtMs: number): void {
-    if (dtMs <= 0) return;
-    const tm = this.clip().timing;
-    const loop = this.loopOverride ?? tm.loop;
-    const before = this.t;
-    const after = before + dtMs * this.speed;
-    if (loop) {
-      // events of a looping clip fire every cycle
-      const cycles = Math.floor(after / tm.duration) - Math.floor(before / tm.duration);
-      for (let c = 0; c <= cycles; c++) {
-        const base = (Math.floor(before / tm.duration) + c) * tm.duration;
+    let remaining = dtMs * this.speed;
+    // guard against pathological loops (zero-length clips, listeners replaying forever)
+    for (let guard = 0; remaining > 0 && guard < 64; guard++) {
+      const token = this.playToken;
+      const tm = this.clip().timing;
+      const d = Math.max(1, tm.duration);
+      const loop = this.looping();
+      const before = this.t;
+      const after = before + remaining;
+      // moments inside (before, after], in time order
+      const moments: { at: number; type: 'release' | 'impact' }[] = [];
+      const firstCycle = Math.floor(before / d);
+      const lastCycle = loop ? Math.floor(after / d) : 0;
+      for (let c = firstCycle; c <= lastCycle; c++) {
         for (const type of ['release', 'impact'] as const) {
-          const at = tm[type];
-          if (at === undefined) continue;
-          const tt = base + at * tm.duration;
-          if (tt > before && tt <= after) this.emit(type);
+          const m = tm[type];
+          if (m === undefined) continue;
+          const at = c * d + m * d;
+          if (at > before && at <= (loop ? after : Math.min(after, d))) moments.push({ at, type });
         }
+      }
+      moments.sort((a, b) => a.at - b.at || (a.type === 'release' ? -1 : 1));
+      let chained = false;
+      for (const m of moments) {
+        this.t = m.at;
+        this.emit(m.type);
+        if (token !== this.playToken) {
+          remaining = after - m.at;
+          chained = true;
+          break;
+        }
+      }
+      if (chained) continue;
+      if (!loop && after >= d) {
+        this.t = d;
+        const wasDeath = this.current === 'death';
+        // a boss's transform ends in its next phase (listeners already see it)
+        if (this.current === 'transform') this.setPhase(this.st.phase + 1);
+        this.emit('done');
+        if (token === this.playToken) this.play(wasDeath ? 'dead' : 'idle');
+        remaining = after - d;
+        continue;
       }
       this.t = after;
       return;
     }
-    const end = tm.duration;
-    for (const type of ['release', 'impact'] as const) {
-      const at = tm[type];
-      if (at === undefined) continue;
-      const tt = at * end;
-      if (tt > before && tt <= Math.min(after, end)) this.emit(type);
-    }
-    if (after >= end) {
-      this.t = end;
-      const token = this.playToken;
-      const wasDeath = this.current === 'death';
-      this.emit('done');
-      // unless a listener already chained another anim: one-shots return to idle, death rests on its dead pose
-      if (token === this.playToken) this.play(wasDeath ? 'dead' : 'idle');
-      return;
-    }
-    this.t = after;
+  }
+
+  /** Clip-local time (looping clips wrap, one-shots clamp), snapped to the frame slice: what everything samples. */
+  private localT(): number {
+    const d = Math.max(1, this.clip().timing.duration);
+    const t = this.looping() ? this.t % d : Math.min(this.t, d);
+    return Math.floor(t / FRAME_SLICE) * FRAME_SLICE;
+  }
+
+  private stateAt(t: number): RigActorState {
+    return { ...this.st, t };
   }
 
   private pose(): Pose {
-    return this.clip().pose(this.t, { ...this.st, t: this.t });
+    const t = this.localT();
+    return this.clip().pose(t, this.stateAt(t));
   }
 
   private flipFor(opts?: { flip?: boolean }): boolean {
@@ -219,29 +250,31 @@ export class RigActor implements ActorSprite {
 
   frame(opts?: { flip?: boolean }): ActorFrame {
     const flip = this.flipFor(opts);
-    const step = Math.floor(this.t / FRAME_SLICE);
-    const key = `${this.resolved}|${step}|${this.version}|${flip}`;
+    const t = this.localT();
+    const key = `${this.resolved}|${t}|${this.version}|${flip}|${this.st.playVariant ?? ''}|${this.looping()}`;
     if (this.cache?.key === key) return this.cache.frame;
     const { w, h, origin } = this.def.size;
     const clip = this.clip();
-    const state = { ...this.st, t: this.t };
-    const buf = renderRig(this.def.rig, clip.pose(this.t, state), {
+    const state = this.stateAt(t);
+    // render facing the right way round so shading and rim keep the screen light upper-left
+    let buf = renderRig(this.def.rig, clip.pose(t, state), {
       w,
       h,
       origin,
-      t: this.t,
+      t,
       severed: this.severed,
       state: state as unknown as Record<string, unknown>,
-      flash: clip.flash?.(this.t),
+      flash: clip.flash?.(t),
+      flipX: flip,
+      gore: this.st.condition.gore,
     });
     if (clip.overlay) {
-      // overlays are authored unflipped: draw into an unflipped copy, then mirror
+      // overlays are authored in the unflipped frame: mirror once to draw them, once back
       const raw = flip ? new PixelBuffer(w, h).blit(buf, 0, 0, { flipX: true }) : buf;
-      clip.overlay(raw, this.t, origin, state);
-      if (flip) buf.clear().blit(raw, 0, 0, { flipX: true });
+      clip.overlay(raw, t, origin, state);
+      buf = flip ? new PixelBuffer(w, h).blit(raw, 0, 0, { flipX: true }) : raw;
     }
-    const out = flip ? new PixelBuffer(w, h).blit(buf, 0, 0, { flipX: true }) : buf;
-    const frame: ActorFrame = { buf: out, anchor: flip ? [w - 1 - origin[0], origin[1]] : origin, emissive: this.def.emissive };
+    const frame: ActorFrame = { buf, anchor: flip ? [w - 1 - origin[0], origin[1]] : origin, emissive: this.def.emissive };
     this.cache = { key, frame };
     return frame;
   }
@@ -295,7 +328,7 @@ export class RigActor implements ActorSprite {
     return this.def.lights((p) => {
       const at = this.attach(p, opts);
       return at ? [x + at[0], y + at[1]] : undefined;
-    }, { ...this.st, t: this.t });
+    }, this.stateAt(this.localT()));
   }
 
   private hidden(): Set<string> {
@@ -317,25 +350,24 @@ export class RigActor implements ActorSprite {
 
   detach(part: CreaturePartId): GibSprite | undefined {
     const bone = this.def.partBones[part];
-    if (!bone || this.hidden().has(bone)) return undefined;
+    const hidden = this.hidden();
+    if (!bone || hidden.has(bone)) return undefined;
     const pose = this.pose();
+    const t = this.localT();
     const xf = solve(this.def.rig.skeleton, pose, 0, 0);
     const j = xf[bone]!;
     const S = 2 * Math.max(this.def.size.w, this.def.size.h);
     const origin: [number, number] = [S / 2 - j.x0, S / 2 - j.y0];
     const flip = this.flipFor();
-    const raw = renderRig(this.def.rig, pose, { w: S, h: S, origin, t: this.t, only: subtree(this.def.rig.skeleton, bone), state: { ...this.st, t: this.t } as unknown as Record<string, unknown>, flipX: flip });
+    // only what is still attached comes off (a hand detached earlier stays gone)
+    const only = new Set([...subtree(this.def.rig.skeleton, bone)].filter((n) => !hidden.has(n)));
+    const raw = renderRig(this.def.rig, pose, { w: S, h: S, origin, t, only, state: this.stateAt(t) as unknown as Record<string, unknown>, flipX: flip, gore: this.st.condition.gore });
     const bounds = raw.bounds();
     this.setParts({ [part]: 'severed' } as Partial<Record<CreaturePartId, PartVisual>>);
     const px = flip ? S - 1 - S / 2 : S / 2;
-    if (!bounds) return { buf: new PixelBuffer(1, 1), pivot: [0, 0], from: [flip ? -j.x0 : j.x0, j.y0], blood: this.def.blood, part };
-    return {
-      buf: raw.crop(bounds.x, bounds.y, bounds.w, bounds.h),
-      pivot: [px - bounds.x, S / 2 - bounds.y],
-      from: [flip ? -j.x0 : j.x0, j.y0],
-      blood: this.def.blood,
-      part,
-    };
+    const from: [number, number] = [flip ? -j.x0 : j.x0, j.y0];
+    if (!bounds) return { buf: new PixelBuffer(1, 1), pivot: [0, 0], from, blood: this.def.blood, part };
+    return { buf: raw.crop(bounds.x, bounds.y, bounds.w, bounds.h), pivot: [px - bounds.x, S / 2 - bounds.y], from, blood: this.def.blood, part };
   }
 
   setStatuses(statuses: readonly StatusId[]): void {
@@ -345,6 +377,13 @@ export class RigActor implements ActorSprite {
 
   setCondition(condition: ActorCondition): void {
     this.st = { ...this.st, condition: { ...this.st.condition, ...condition } };
+    this.version++;
+  }
+
+  setPhase(index: number): void {
+    const phase = Math.max(0, Math.floor(index));
+    if (phase === this.st.phase) return;
+    this.st = { ...this.st, phase };
     this.version++;
   }
 }

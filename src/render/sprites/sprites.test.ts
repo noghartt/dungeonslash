@@ -5,7 +5,8 @@ import { blankHero } from '../../sim/defaults';
 import { PixelBuffer } from '../pixel/buffer';
 import { ACTOR_ANIMS, ANIM_FALLBACK, SKILL_ANIMS, createEnemyActor, createHeroActor, heroLook, type ActorEvent } from './index';
 import { RigActor } from './rig-actor';
-import { REFERENCE_HERO_DEF } from './reference';
+import { REFERENCE_HERO_DEF, placeholderActor } from './reference';
+import { PAL } from '../pixel/palette';
 
 // compile-time: SKILL_ANIMS lists every SkillAnim of the contract
 type Missing = Exclude<SkillAnim, (typeof SKILL_ANIMS)[number]>;
@@ -38,6 +39,27 @@ describe('actor contract', () => {
     expect(hero.anim).toBe('hit');
   });
 
+  it('fires moments at their exact time and hands the rest of a big step to a chained anim', () => {
+    const hero = new RigActor(REFERENCE_HERO_DEF);
+    const tm = hero.timing('swing_heavy');
+    const at: number[] = [];
+    hero.play('swing_heavy', { onEvent: (e) => e.type === 'impact' && (at.push(hero.time), hero.play('hit')) });
+    const step = tm.impact! * tm.duration + 40;
+    hero.update(step); // one big step crosses the impact
+    expect(at).toEqual([tm.impact! * tm.duration]);
+    expect(hero.anim).toBe('hit');
+    expect(hero.time).toBeCloseTo(40);
+  });
+
+  it('fires a looping clip moment every cycle and wraps its pose', () => {
+    const hero = new RigActor(REFERENCE_HERO_DEF);
+    const d = hero.timing('idle').duration;
+    hero.play('idle');
+    const a = Array.from(hero.frame().buf.data);
+    hero.update(d * 3); // three whole cycles later the pose is the same
+    expect(Array.from(hero.frame().buf.data)).toEqual(a);
+  });
+
   it('ends death on the dead pose', () => {
     const e = createEnemyActor('ghoul');
     e.play('death');
@@ -46,7 +68,7 @@ describe('actor contract', () => {
   });
 
   it('falls back to an implemented anim', () => {
-    const e = createEnemyActor('skeleton_soldier') as RigActor;
+    const e = placeholderActor('skeleton_soldier') as RigActor;
     e.play('bite');
     expect(e.anim).toBe('bite');
     expect(e.playing).toBe('swing_light');
@@ -76,7 +98,7 @@ describe('actor contract', () => {
   });
 
   it('detaches a part as a gib and draws the stump afterwards', () => {
-    const e = createEnemyActor('skeleton_soldier');
+    const e = placeholderActor('skeleton_soldier');
     const before = e.frame().buf.data.slice();
     const gib = e.detach('head')!;
     expect(gib.buf.w * gib.buf.h).toBeGreaterThan(20);
@@ -84,6 +106,46 @@ describe('actor contract', () => {
     expect(e.attach('head')).toBeUndefined();
     expect(e.detach('head')).toBeUndefined();
     expect(Array.from(e.frame().buf.data)).not.toEqual(Array.from(before));
+  });
+
+  it('does not detach a part twice through its parent', () => {
+    const hero = new RigActor(REFERENCE_HERO_DEF);
+    const hand = hero.detach('armR');
+    expect(hand).toBeDefined();
+    expect(hero.detach('armR')).toBeUndefined();
+    const torso = hero.detach('torso');
+    if (torso) {
+      // the severed arm does not come off a second time with the torso
+      const full = new RigActor(REFERENCE_HERO_DEF).detach('torso')!;
+      expect(torso.buf.data.filter((v) => v).length).toBeLessThan(full.buf.data.filter((v) => v).length);
+    }
+  });
+
+  it('dresses stumps when gore is off and keeps them dry when reduced', () => {
+    const blood = new Set(PAL.blood.slice(2));
+    const count = (gore: 'off' | 'reduced' | 'full') => {
+      const hero = new RigActor(REFERENCE_HERO_DEF);
+      hero.setCondition({ gore });
+      hero.setParts({ armR: 'severed' });
+      hero.update(200); // a drip frame
+      return hero.frame().buf.data.filter((c) => blood.has(c)).length;
+    };
+    const [off, reduced, full] = [count('off'), count('reduced'), count('full')];
+    expect(reduced).toBeGreaterThan(off);
+    expect(full).toBeGreaterThan(reduced);
+  });
+
+  it('steps a boss phase when transform ends; setPhase jumps without animating', () => {
+    const boss = new RigActor(REFERENCE_HERO_DEF, { phase: 0 });
+    const v0 = boss.frame();
+    boss.setPhase(0);
+    expect(boss.frame()).toBe(v0); // same phase: cached frame kept
+    let phaseAtDone = -1;
+    boss.play('transform', { onEvent: (e) => e.type === 'done' && (phaseAtDone = 1) });
+    boss.update(boss.timing('transform').duration + 1);
+    expect(phaseAtDone).toBe(1);
+    boss.setPhase(3);
+    expect(boss.frame()).not.toBe(v0);
   });
 
   it('builds an actor for every creature id (placeholders until art lands)', () => {

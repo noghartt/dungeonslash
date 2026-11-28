@@ -13,6 +13,7 @@
 import { PixelBuffer } from './buffer';
 import { flash as flashPass, outline as outlinePass, type OutlineOptions } from './post';
 import { PAL, shiftColor } from './palette';
+import type { GoreLevel } from '../../data/ids';
 
 export interface BoneDef {
   name: string;
@@ -139,6 +140,8 @@ export interface RigContext {
    * rendered with flipX this is mirrored, so procedural shading stays lit from the upper-left on screen.
    */
   light: readonly [number, number];
+  /** player gore setting: 'off' dresses stumps (no blood, no bone), 'reduced' keeps them dry (no drip) */
+  gore: GoreLevel;
 }
 
 export interface PartSprite {
@@ -196,6 +199,8 @@ export interface RenderRigOptions {
   flipX?: boolean;
   /** only draw parts on these bones (detached gibs) */
   only?: ReadonlySet<string>;
+  /** player gore setting passed to parts and stumps (default 'full') */
+  gore?: GoreLevel;
 }
 
 /** Bones hidden because they or an ancestor are severed. */
@@ -217,7 +222,7 @@ export function drawRig(target: PixelBuffer, rig: RigDef, pose: Pose, o: RenderR
   const severed = o.severed ?? new Set<string>();
   const xf = solve(sk, pose, o.origin[0], o.origin[1]);
   const light: readonly [number, number] = o.flipX ? [Math.SQRT1_2, -Math.SQRT1_2] : [-Math.SQRT1_2, -Math.SQRT1_2];
-  const ctx: RigContext = { xf, t: o.t ?? 0, severed, state: o.state ?? {}, light };
+  const ctx: RigContext = { xf, t: o.t ?? 0, severed, state: o.state ?? {}, light, gore: o.gore ?? 'full' };
   const hidden = hiddenBones(sk, severed);
   const g = new PixelBuffer(target.w, target.h);
 
@@ -274,8 +279,20 @@ export function drawRig(target: PixelBuffer, rig: RigDef, pose: Pose, o: RenderR
   return target;
 }
 
+/** Gore 'off': a stump dressed in a dark wrap (no flesh, no bone, no blood). Returns true when it drew. */
+export function dressedStump(g: PixelBuffer, b: BoneXf, ctx: RigContext, r = 2): boolean {
+  if (ctx.gore !== 'off') return false;
+  const x = Math.round(b.x0);
+  const y = Math.round(b.y0);
+  g.fillEllipse(x - r, y - r, 2 * r + 1, 2 * r, PAL.bone[2]!);
+  g.hline(x - r + 1, x + r - 1, y - 1, PAL.bone[4]!);
+  g.hline(x - r + 1, x + r - 1, y + r - 1, PAL.bone[1]!);
+  return true;
+}
+
 /** Generic (living) stump: wet torn flesh ring, a white bone end, fresh blood running off it. */
 export const defaultStump: StumpFn = (g, b, ctx) => {
+  if (dressedStump(g, b, ctx)) return;
   const x = Math.round(b.x0);
   const y = Math.round(b.y0);
   g.fillEllipse(x - 2, y - 2, 5, 4, PAL.blood[4]!);
@@ -283,6 +300,7 @@ export const defaultStump: StumpFn = (g, b, ctx) => {
   g.plot(x - 1, y - 2, PAL.blood[6]!);
   g.plot(x, y - 1, PAL.bone[7]!);
   g.plot(x + 1, y - 1, PAL.bone[5]!);
+  if (ctx.gore === 'reduced') return;
   // the drip lengthens and drops at 8 fps
   const drip = 2 + (Math.floor(stepTime(ctx.t, 8) / 125) % 4);
   for (let i = 2; i < 2 + drip; i++) g.plot(x, y + i, i < 3 ? PAL.blood[5]! : PAL.blood[3]!);
