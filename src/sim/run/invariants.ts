@@ -8,10 +8,21 @@ import type { GameState, Grid, ItemInstance } from '../types';
 import { validateLevel } from '../dungeon/level';
 import { BODY_PARTS, STRESS_MAX } from '../../data/ids';
 
-/** NaN / Infinity / undefined in arrays / non-plain objects anywhere in a JSON-bound value. */
-export function jsonProblems(value: unknown, path = '$', out: string[] = []): string[] {
+/**
+ * NaN / Infinity / undefined / non-plain objects / SHARED references (the same object reachable twice: a JSON round
+ * trip would split it into two) anywhere in a JSON-bound value.
+ */
+export function jsonProblems(value: unknown, path = '$', out: string[] = [], seen: Map<object, string> = new Map()): string[] {
   if (out.length > 20) return out;
   if (value === null) return out;
+  if (typeof value === 'object') {
+    const first = seen.get(value);
+    if (first !== undefined) {
+      out.push(`${path}: shared reference with ${first}`);
+      return out;
+    }
+    seen.set(value, path);
+  }
   switch (typeof value) {
     case 'number':
       if (!Number.isFinite(value)) out.push(`${path}: ${value}`);
@@ -24,7 +35,7 @@ export function jsonProblems(value: unknown, path = '$', out: string[] = []): st
       return out;
     case 'object': {
       if (Array.isArray(value)) {
-        value.forEach((v, i) => jsonProblems(v, `${path}[${i}]`, out));
+        value.forEach((v, i) => jsonProblems(v, `${path}[${i}]`, out, seen));
         return out;
       }
       const proto = Object.getPrototypeOf(value);
@@ -32,7 +43,7 @@ export function jsonProblems(value: unknown, path = '$', out: string[] = []): st
         out.push(`${path}: non-plain object`);
         return out;
       }
-      for (const [k, v] of Object.entries(value)) if (v !== undefined) jsonProblems(v, `${path}.${k}`, out);
+      for (const [k, v] of Object.entries(value)) if (v !== undefined) jsonProblems(v, `${path}.${k}`, out, seen);
       return out;
     }
     default:
