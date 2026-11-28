@@ -52,7 +52,7 @@ export const DEFAULT_POLICY: BotPolicy = {
   supplies: { ration: 2, return_bell: 1, torch_bundle: 2, blood_vial: 3, field_surgery_kit: 1, bandage: 2 },
   reserveGold: 40,
   bossMinLevel: 1,
-  bossMinHpPct: 80,
+  bossMinHpPct: 90,
   fleeBelowHpPct: 40,
   defaultTactics: true,
 };
