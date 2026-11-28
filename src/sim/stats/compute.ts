@@ -115,7 +115,17 @@ export function collectBonuses(
     if (node) out.push({ source: { kind: 'tree', id, label: node.name }, bonus: node.bonus });
   }
   if (hasEquipment(equipment)) {
-    for (const b of equipmentBonuses(equipment)) out.push(b);
+    // Relics that grant a keystone add the keystone node's bonus as a part with source id `keystone:<id>`
+    // (sim-items). It must not stack with the allocated node, nor with a second relic of the same keystone.
+    const keystones = new Set<string>();
+    for (const b of equipmentBonuses(equipment)) {
+      if (b.source.id.startsWith('keystone:')) {
+        const k = b.source.id.slice('keystone:'.length);
+        if (hero.tree.allocated.includes(k) || keystones.has(k)) continue;
+        keystones.add(k);
+      }
+      out.push(b);
+    }
     for (const a of synergies?.active ?? []) out.push({ source: a.source, bonus: a.bonus });
   }
   if (hasCarried(hero)) {

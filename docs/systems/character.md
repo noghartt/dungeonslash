@@ -39,6 +39,7 @@ Sources, in collection order (`collectModifiers`, each with a `ModSource` for to
 | `level` | per level above 1: +3 maxHp, +1 maxEssence |
 | `tree` | every allocated node's `bonus` |
 | `item`, `affix`, `rune`, `set`, `synergy` | `equipmentBonuses(eq)` + `equipmentSynergies(eq).active` (sim/items). Items in an unusable hand are skipped (mangled/severed arm without prosthetic; a two-hander needs both hands with a full grip) |
+| `item` (`keystone:<id>`) | a relic granting a keystone: skipped when that keystone node is allocated or another relic already gives it |
 | `carried` | `baseOf(item).carriedBonus` of every carried item (`cursed_idol`) |
 | `wound`, `prosthetic`, `eye`, `trauma`, `affliction`, `virtue` | `bodyBonuses(hero)` (sim/body, §5–6) |
 | `buff` | `StatContext.buffs` (run buffs) |
