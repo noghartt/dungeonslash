@@ -20,10 +20,19 @@ describe('material-preserving relight', () => {
     expect(i(under(c, LIGHT.torch, 0.6))).toBeLessThanOrEqual(i(under(c, LIGHT.torch, 1.2)));
   });
 
-  it('only hot warm light turns stone into rust', () => {
+  it('only hot warm light turns stone into tan limestone (bone <= 4), never darker than the stone step', () => {
+    const lum = (c: number) => (c & 255) * 0.3 + ((c >>> 8) & 255) * 0.59 + ((c >>> 16) & 255) * 0.11;
     expect(rampOf(under(PAL.stone[6]!, LIGHT.torch, 0.5))?.ramp).toBe('stone');
-    expect(rampOf(under(PAL.stone[6]!, LIGHT.torch, 1.3))?.ramp).toBe('rust');
+    expect(rampOf(under(PAL.stone[6]!, LIGHT.torch, 1.3))?.ramp).toBe('bone');
     expect(rampOf(under(PAL.stone[6]!, LIGHT.moon, 1.3))?.ramp).toBe('stone');
+    for (const c of PAL.stone.slice(3)) {
+      const hot = under(c, LIGHT.torch, 1.3);
+      const ref = rampOf(hot)!;
+      expect(ref.ramp === 'stone' || (ref.ramp === 'bone' && ref.index >= 2 && ref.index <= 4)).toBe(true);
+      // never darker than staying on the stone ramp would have been
+      const stay = PAL.stone.reduce((best, s) => (Math.abs(lum(s) - lum(c) * 1.1) < Math.abs(lum(best) - lum(c) * 1.1) ? s : best));
+      if (ref.ramp === 'bone') expect(lum(hot)).toBeGreaterThanOrEqual(lum(stay) - 0.001);
+    }
   });
 
   it('sinks every material into cold stone in darkness', () => {

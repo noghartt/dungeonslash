@@ -2,7 +2,8 @@
 // only picks the step whose luminance matches. Named hops are the exceptions:
 //
 //   * sink  - below a ramp's darkest step, every material falls into the cold dark of the stone ramp;
-//   * hot   - in the hottest band of warm light, stone (only stone) hops onto the rust ramp (fire-lit masonry);
+//   * hot   - in the hottest band of warm light, stone (only stone) hops onto tan bone[2..4] (fire-lit limestone),
+//             never darker than the stone step it replaces;
 //   * tint  - strongly coloured light (ghost teal, eldritch violet, blight green, blood red, cold moon on bright
 //             surfaces) recolours what it lights strongly onto its own ramp.
 //
@@ -73,10 +74,13 @@ export function relightEntry(p: number, l: number, cls: LightClass): number {
   if (cls === LightClass.Cold && l > 0.5 && (rampName === 'bone' || rampName === 'flesh') && target < lum(own[3]!)) {
     return nearestOnRamp(PAL.stone, target, 2, 9);
   }
-  // fire-lit masonry: in the hottest band of warm light, stone hops onto the rust ramp (the only warm hop). The
-  // hop follows the light band (not the pixel's step), so it reads as a pool of firelight, not as stains.
-  if (rampName === 'stone' && cls === LightClass.Warm && l > 0.95 && paletteStep[p]! >= 3) {
-    return nearestOnRamp(PAL.rust, target, 2, 7);
+  // fire-lit limestone: in the hottest band of warm light, stone hops onto tan (bone[2..4]) - never darker than the
+  // stone step it replaces. The hop follows the light band (not the pixel's step), so it reads as a pool of
+  // firelight; the band's Bayer edge returns to grey. (Rust is for flame halos and sconce niches, drawn as emissive.)
+  if (rampName === 'stone' && cls === LightClass.Warm && l > 1.08 && paletteStep[p]! >= 3) {
+    const lit = nearestOnRamp(own, target);
+    const tan = nearestOnRamp(PAL.bone, target, 2, 4);
+    return lum(tan) >= lum(lit) ? tan : lit;
   }
   return nearestOnRamp(own, target);
 }

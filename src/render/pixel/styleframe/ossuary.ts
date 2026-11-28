@@ -465,7 +465,7 @@ function drawBoneWall(g: PixelBuffer, L: OssuaryLayout, x0: number, x1: number, 
       // a course of skulls: 3-4 variants, flipped, +-1 px jitter, the odd one missing
       for (let x = x0 + (band.y % 3); x < x1 - pitch + 1; x += pitch) {
         if (rng.chance(0.04)) continue;
-        g.blit(set[rng.int(0, set.length - 1)]!, x, band.y + 1 + rng.int(-1, 1), { map: dimBone(rng.chance(0.3) ? 2 : 1), flipX: rng.chance(0.5) });
+        g.blit(set[rng.int(0, set.length - 1)]!, x, band.y + 1 + rng.int(-1, 1), { map: dimBone(rng.chance(0.3) ? 3 : 2), flipX: rng.chance(0.5) });
       }
       continue;
     }
@@ -476,8 +476,8 @@ function drawBoneWall(g: PixelBuffer, L: OssuaryLayout, x0: number, x1: number, 
         const roll = rng.next();
         if (roll < 0.05) continue; // a missing bone leaves a black hole
         const yy = band.y + r + (big ? rng.int(-1, 0) : 0);
-        const base = rng.chance(0.35) ? 2 : 3;
-        const hi = rng.chance(0.3) ? 2 : 1;
+        const base = rng.chance(0.4) ? 1 : 2;
+        const hi = rng.chance(0.25) ? 2 : 1;
         if (big && roll > 0.95 && x + knobW * 2 < x1) {
           // a femur shaft laid sideways across two slots, knuckled ends
           const len = knobW * 2 - 1;
@@ -515,10 +515,10 @@ function drawBoneWall(g: PixelBuffer, L: OssuaryLayout, x0: number, x1: number, 
   if (x1 - x0 > 200) {
     const cx = Math.round((x0 + x1) / 2);
     const half = Math.floor(set[0]!.w / 2);
-    for (let yy = top + 2; yy < bottom - pitch + 2; yy += pitch) g.blit(set[(yy / pitch) % set.length | 0]!, cx - half, yy);
+    for (let yy = top + 2; yy < bottom - pitch + 2; yy += pitch) g.blit(set[(yy / pitch) % set.length | 0]!, cx - half, yy, { map: dimBone(1) });
     const armY = top + Math.round(17 * k);
-    for (let xx = cx - half - 3 * pitch; xx <= cx + half + 2 * pitch; xx += pitch) g.blit(set[(xx / pitch) % set.length | 0]!, xx, armY);
-    g.blit(SKULL_BIG, cx - 6, armY - 3, { map: dimBone(-1) });
+    for (let xx = cx - half - 3 * pitch; xx <= cx + half + 2 * pitch; xx += pitch) g.blit(set[(xx / pitch) % set.length | 0]!, xx, armY, { map: dimBone(1) });
+    g.blit(SKULL_BIG, cx - 6, armY - 3);
   }
   // plinth of rough blocks at the bottom
   g.fillRect(x0, bottom, x1 - x0, L.wallY - bottom, (x, yy) => masonry(x, yy - bottom, 9, 3.5, k));
@@ -1115,15 +1115,34 @@ const EYES = SKELETON_EMISSIVE;
 const AMBIENT_CRYPT: readonly [number, number, number] = [0.11, 0.1, 0.17];
 const AMBIENT_PITCH: readonly [number, number, number] = [0.05, 0.045, 0.09];
 
-/** What the light meter (0..100) does to the scene (ART_DIRECTION.md "Lighting"). */
-export function lightLevel(meter: number): { heroRadius: number; ambient: [number, number, number]; torch: number; candle: number; fill: number; vignette: number } {
+/**
+ * What the light meter (0..100) does to the scene (ART_DIRECTION.md "Lighting"). The meter drives the hero's light
+ * AND the room's fixtures together: radiant/dim rooms burn every sconce and candle; shadowy rooms dim them and
+ * lose half the candles; dark/pitch-black rooms have unlit sconces and one or two guttering candles. The window
+ * (moonlight) stays. Actors keep a light floor regardless (AMBIENT_ACTOR_FLOOR).
+ */
+export function lightLevel(meter: number): {
+  heroRadius: number;
+  ambient: [number, number, number];
+  torch: number;
+  torchesLit: boolean;
+  candle: number;
+  candlesLit: (i: number, n: number) => boolean;
+  candleRadius: number;
+  fill: number;
+  vignette: number;
+} {
   const m = Math.max(0, Math.min(100, meter)) / 100;
   const a = Math.min(1, m / 0.4);
+  const band = meter >= 51 ? 'bright' : meter >= 26 ? 'shadowy' : meter >= 1 ? 'dark' : 'pitch';
   return {
     heroRadius: m > 0 ? Math.round(50 + 140 * m) : 0,
     ambient: [0, 1, 2].map((i) => AMBIENT_PITCH[i]! + (AMBIENT_CRYPT[i]! - AMBIENT_PITCH[i]!) * a) as [number, number, number],
-    torch: 0.15 + 0.85 * m,
-    candle: 0.45 + 0.55 * m,
+    torch: band === 'bright' ? 0.55 + 0.45 * m : 0.55,
+    torchesLit: band === 'bright' || band === 'shadowy',
+    candle: band === 'bright' ? 1 : band === 'shadowy' ? 0.8 : 0.55,
+    candlesLit: (i, n) => (band === 'bright' ? true : band === 'shadowy' ? i % 2 === 0 : band === 'dark' ? i === 0 || i === n - 1 : i === n - 1),
+    candleRadius: band === 'bright' || band === 'shadowy' ? 30 : 18,
     fill: 0.2 + 0.55 * m,
     vignette: 0.45 + 0.4 * (1 - m),
   };
@@ -1154,13 +1173,15 @@ function environmentLights(L: OssuaryLayout, room: RoomStatic, meter: number): L
   const ls = L.lightScale;
   const lv = lightLevel(meter);
   room.torches.forEach((tc, i) => {
+    if (!lv.torchesLit) return;
     lights.push({ x: tc.x, y: tc.y - 2, radius: 175 * ls, color: LIGHT.torch, flicker: 0.16, seed: 10 + i, intensity: lv.torch, falloff: 1.8 });
     // the warm pool each torch throws on the floor below it
     lights.push({ x: tc.x + 6, y: L.stageY - 6, radius: 120 * ls, color: LIGHT.torch, flicker: 0.16, seed: 10 + i, squash: 0.32, intensity: 0.8 * lv.torch });
   });
-  room.candles.forEach((c, i) =>
-    lights.push({ x: c.x, y: c.y, radius: 30 * ls, color: LIGHT.candle, flicker: 0.25, seed: 30 + i, intensity: 0.5 * lv.candle }),
-  );
+  room.candles.forEach((c, i) => {
+    if (!lv.candlesLit(i, room.candles.length)) return;
+    lights.push({ x: c.x, y: c.y, radius: lv.candleRadius * ls, color: LIGHT.candle, flicker: 0.25, seed: 30 + i, intensity: 0.5 * lv.candle });
+  });
   return lights;
 }
 
@@ -1284,15 +1305,19 @@ function finish(
   const lm = lightMapFor(L, meter);
   lm.render(lights, t);
   if (opts.lightOnly) return lm.debugInto(new PixelBuffer(ROOM_W, ROOM_H));
-  lm.apply(g, emissive);
+  lm.apply(g, emissive, { floorMask: occluders });
   drawShaft(g, L, t, occluders);
-  const torchSize = meter >= 25 ? 4 : meter > 0 ? 3 : 2;
-  room.torches.forEach((tc, i) => {
-    halo(g, tc.x, tc.y - 4, Math.round(9 * L.k * (0.5 + meter / 200)));
-    drawFlame(g, tc.x, tc.y - 1, torchSize, t, i);
-    if (meter > 0) drawEmbers(g, tc.x, tc.y - 8, t, i);
+  const lv = lightLevel(meter);
+  if (lv.torchesLit) {
+    room.torches.forEach((tc, i) => {
+      halo(g, tc.x, tc.y - 4, Math.round(9 * L.k * (0.5 + meter / 200)));
+      drawFlame(g, tc.x, tc.y - 1, meter >= 51 ? 4 : 3, t, i);
+      drawEmbers(g, tc.x, tc.y - 8, t, i);
+    });
+  }
+  room.candles.forEach((c, i) => {
+    if (lv.candlesLit(i, room.candles.length)) drawFlame(g, c.x, c.y + 1, 1, t, 20 + i);
   });
-  room.candles.forEach((c, i) => drawFlame(g, c.x, c.y + 1, 1, t, 20 + i));
   for (const m of motes(t)) {
     const [r, gg, b] = lm.at(m.x, m.y);
     const l = (r + gg + b) / 3;
@@ -1394,7 +1419,11 @@ export function renderOssuary(tMs: number, opts: RoomOptions = {}): PixelBuffer 
   lights.push(...heroLight(meter, lantern[0], lantern[1]));
   if (meter <= 0) {
     // the lantern has guttered: the glass goes dark
-    for (let i = 0; i < emissive.length; i++) if (emissive[i] && g.data[i] === G[6]) g.data[i] = G[2]!;
+    for (let i = 0; i < emissive.length; i++) {
+      if (!emissive[i]) continue;
+      if (g.data[i] === G[6]) g.data[i] = G[2]!;
+      else if (g.data[i] === G[7]) g.data[i] = G[3]!;
+    }
   }
   return finish(g, L, room, emissive, lights, t, opts, (gg) => meter > 0 && halo(gg, lantern[0], lantern[1], 6), after, occ);
 }

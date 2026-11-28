@@ -53,7 +53,8 @@ colours. A new colour is a palette change (ask art-toolkit/coordinator), never a
 Colour roles used everywhere (keep consistent across UI, icons and world):
 
 * **Rarity**: common `bone[5]`, magic `teal[6]`, rare `gold[6]`, cursed `violet[6]`, relic `rust[7]` (copper; never
-  `blood`, which means danger).
+  `blood`, which means danger). Rare and relic are close in 3×5 text: always pair the text colour with the item's
+  frame/glow colour as the second cue (relics get the bone frame + copper glow, rares the iron frame + gold glow).
 * **Damage/status**: slash/pierce/blunt `bone[7]`, bleed `blood[6]`, blight `sick[6]`, fire/burn `gold[5]`,
   frost `teal[7]`, shock `steel[8]`, holy/hallowed `gold[7]`, occult/void `violet[6]`, stress `violet[5]`,
   heal/regen `sick[5]`, guard/riposte `steel[6]`, marked `blood[7]`, stun `bone[7]`, blind `stone[8]`.
@@ -93,7 +94,7 @@ The same staging serves exploration and battle (`OSSUARY_LAYOUT`, `HUD_SAFE`, `S
 |---|---|---|
 | Top HUD strip | 0–16 | turn order, light meter (art runs under it, nothing important) |
 | Stage | 16–290 | the room and the fight |
-| Enemy plates + damage numbers | ~110–170 | float above the heads (heads at ~y 180); bosses may rise into the top strip |
+| Enemy plates + damage numbers | ~110–170 | float above the heads (heads at ~y 180); bosses may rise into the top strip. Damage numbers always carry a 1 px ink outline (`textBuffer`); plates sit on an opaque backing (iron 9-slice), never directly on the bone wall |
 | Floor line | **270** | every combatant's feet (one line); the floor band is the lower third of the stage |
 | Bottom HUD deck | 290–360 | hero panel (portrait, 48×96 body diagram), belt, scrolls, combat log, controls; the floor keeps running under it for HUD-less scenes |
 
@@ -141,7 +142,9 @@ Only ordered Bayer dithering (`dither.ts`: `bayer4`, `bayer8`, `ditherStep`, `di
   ramp** and only picks the step whose luminance the light reaches. Bone stays bone up to `bone[7]` under any torch,
   steel stays steel, blood stays blood. The only exceptions are named hops: **sink** (below a ramp's darkest step
   every material falls into the cold dark of `stone`), **fire** (in the hottest band of warm light, stone from step 3
-  up hops onto `rust` — the pool of firelight follows the light band, not the pixel), **moon** (cold light cools
+  up hops onto tan limestone `bone[2–4]`, never darker than the stone step it replaces — the pool of firelight
+  follows the light band, not the pixel, and its Bayer edge returns to grey; rust is only for flame halos and sconce
+  niches), **moon** (cold light cools
   bone/flesh mid-tones toward `stone`), **tint** (strongly coloured light — ghost teal, eldritch violet, blight,
   blood — recolours what it lights well onto its ramp). Gold appears only on emissives. `gallery.html#palette` →
   `lit_ramps` shows every ramp under every light. Keep texture noise (wear, mottling) under half a ramp step so light
@@ -152,12 +155,17 @@ Only ordered Bayer dithering (`dither.ts`: `bayer4`, `bayer8`, `ditherStep`, `di
   below it** (squash .32); candle r≈38 intensity .5; the hero's lantern/torch (+ a floor pool); moon `[.55, .68, .9]`
   through the window **plus a cold pool where the shaft lands**; ghost, eldritch, blight, blood; muzzle/impact
   flashes (~160 ms). `flicker` 0.08–0.25 with a `seed` (deterministic in time).
-* **The light meter** (0–100, GDD §9.1) drives the scene (`lightLevel()` in the style frame): hero light radius
-  `50 + 140·m` px (none at 0, the lantern glass goes dark), ambient from pitch to crypt over 0–40, wall torches
-  `0.15 + 0.85·m` (guttering embers at 0), candles `0.45 + 0.55·m`, stage fill `0.2 + 0.55·m`, vignette
-  `0.45 + 0.4·(1 − m)`. References: `ossuary_room` (100), `ossuary_room_light40`, `ossuary_room_light0`.
+* **The light meter** (0–100, GDD §9.1) drives the hero's light **and the room's fixtures together**
+  (`lightLevel()` in the style frame): hero light radius `50 + 140·m` px (none at 0, the lantern glass goes dark);
+  ambient from pitch to crypt over 0–40; radiant/dim (≥ 51): every sconce and candle burns; shadowy (26–50): sconces
+  dimmer, half the candles out; dark (1–25) and pitch-black (0): sconces unlit, one or two guttering candles with
+  tiny pools. The window (moonlight) always stays. Stage fill `0.2 + 0.55·m`, vignette `0.45 + 0.4·(1 − m)`.
+  References: `ossuary_battle` (100), `ossuary_battle_light40`, `ossuary_battle_light0`, `ossuary_room` (exploring).
+* **Actor light floor**: actors never sink below `AMBIENT_ACTOR_FLOOR` (~50 %, cold-neutral; `apply(…, { floorMask })`
+  with the actors' occlusion mask) — at every light level the fight reads; dark materials stay dark, silhouettes,
+  rims, eyes and masks still read.
 * **Stepped**: 6–7 bands per light with a narrow dithered edge (`steps` 6–7, `edge` 0.3–0.45).
-* **Stage fill**: a broad, dim, warm-neutral light over the stage keeps the fight readable (actors ≥ ~45 % lit).
+* **Stage fill**: a broad, dim, warm-neutral light over the stage; with the actor light floor the fight always reads.
 * **Emissive**: flames, candle and lantern glass, undead eyes (`teal[7]`), magic, the rose window: mark them with
   `blitEmissive(dst, mask, src, x, y, colours)` or draw them after `apply()`. Each actor exports its emissive colours
   (`HERO_EMISSIVE`, `SKELETON_EMISSIVE`).
@@ -224,7 +232,9 @@ main wall → perspective floor → props → actors and gore → lit fog → fo
   Flagstones in running bond, mortar `stone[2]`, lit near lip, cracks, wear noise.
 * **Detail scale `k`**: the battle framing redraws the same room with every architectural measure ×1.5 (bigger
   skulls, knobs, blocks, candles, flames, light radii). Never upscale a rendered layer — regenerate it.
-* **Atmospheric perspective**: each layer further back is darker, bluer, lower contrast, with fog bands.
+* **Atmospheric perspective**: each layer further back is darker, bluer, lower contrast, with fog bands. The back
+  wall is a back layer: keep its albedo one to two steps below the actors' materials (the Ossuary bone wall uses
+  `bone[1–3]` knobs and skulls dimmed 2–3 steps) so an ivory boss still separates from an ivory wall.
 * **Ossuary vocabulary**: walls of femur heads (round knobs in staggered courses) banded with skull courses, skull
   crosses and pyramids in niches; clustered gothic pillars with skull capitals; pointed arches with voussoirs; candle
   clusters with wax puddles on ledges and floors; iron sconces with pitch torches; gibbet cages, chains, hooks; broken

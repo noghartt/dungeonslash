@@ -28,6 +28,21 @@ export const LIGHT = {
   muzzle: [1.6, 1.4, 1.0] as RGB,
 } as const;
 
+/**
+ * The light floor for actors (ART_DIRECTION.md "Lighting"): the fight must read at every light level, so pixels
+ * flagged in `ApplyOptions.floorMask` are lit at least this much (cold-neutral, ~50 %).
+ */
+export const AMBIENT_ACTOR_FLOOR: RGB = [0.5, 0.49, 0.56];
+
+export interface ApplyOptions {
+  /** 'ramp' (default): material-preserving relight; 'multiply': raw RGB multiply */
+  mode?: 'ramp' | 'multiply';
+  /** 1 byte per pixel: pixels that get the actor light floor */
+  floorMask?: Uint8Array;
+  /** the floor itself (default AMBIENT_ACTOR_FLOOR) */
+  floor?: RGB;
+}
+
 /** Ambient presets: how dark the unlit dungeon is. */
 export const AMBIENT = {
   crypt: [0.13, 0.12, 0.2] as RGB,
@@ -260,13 +275,17 @@ export class LightMap {
   }
 
   /**
-   * Light the scene in place (the ADR 0009 composite). Default `mode: 'ramp'`: material-preserving relight
+   * Light the scene in place (the ADR 0009 composite). Default `opts.mode: 'ramp'`: material-preserving relight
    * (relight.ts) — every palette colour stays on its own ramp and only picks the step the light reaches, with the
    * named hops (sink into stone dark, hot stone -> rust, coloured-light tints). `mode: 'multiply'` is the raw RGB
    * multiply. Pixels set in `emissive` (1 byte per pixel) are left unlit: flames, eyes, lantern glass, magic.
+   * Pixels set in `opts.floorMask` (actors) get at least `opts.floor` light.
    */
-  apply(scene: PixelBuffer, emissive?: Uint8Array, mode: 'ramp' | 'multiply' = 'ramp'): PixelBuffer {
+  apply(scene: PixelBuffer, emissive?: Uint8Array, opts: ApplyOptions = {}): PixelBuffer {
     if (scene.w !== this.w || scene.h !== this.h) throw new Error('light map size mismatch');
+    const mode = opts.mode ?? 'ramp';
+    const floorMask = opts.floorMask;
+    const floor = opts.floor ?? AMBIENT_ACTOR_FLOOR;
     const d = scene.data;
     const rgb = this.rgb;
     const table = relightTable();
@@ -278,9 +297,15 @@ export class LightMap {
       const c = d[i]!;
       if (c >>> 24 === 0 || (emissive && emissive[i])) continue;
       const k = i * 3;
-      const lr = rgb[k]!;
-      const lg = rgb[k + 1]!;
-      const lb = rgb[k + 2]!;
+      let lr = rgb[k]!;
+      let lg = rgb[k + 1]!;
+      let lb = rgb[k + 2]!;
+      if (floorMask && floorMask[i]) {
+        // actors never sink below a readable floor, whatever the light meter says
+        if (lr < floor[0]) lr = floor[0];
+        if (lg < floor[1]) lg = floor[1];
+        if (lb < floor[2]) lb = floor[2];
+      }
       if (mode === 'ramp') {
         const p = idx[quantizeKey(c)]!;
         if (p >= 0 && PALETTE_U32[p] === ((c | 0xff000000) >>> 0)) {
