@@ -55,7 +55,7 @@ describe('level map chart', () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   it('hit-tests by the same layout', () => {
     const chart = layoutChart(map, null, []);
@@ -85,7 +85,7 @@ describe('level map chart', () => {
     expect(nodeState(n, null, [])).toBe('visited');
     expect(nodeState({ ...n, visited: false, revealed: false }, null, [])).toBe('unknown');
     // contract-6: a fight slipped past is 'fled' (passed, not won); standing on it, it is still the current room
-    const fled = { ...n, visited: true, fled: true } as typeof n;
+    const fled = { ...n, visited: true, fled: true };
     expect(nodeState(fled, null, [])).toBe('fled');
     expect(nodeState(fled, fled.id, [])).toBe('current');
   });

@@ -70,12 +70,13 @@ export function stackRoom(item: ItemInstance, grid: Grid | null = null): number 
 }
 
 /**
- * Two different instances of the same stackable base with the same provenance (both found this run or both not):
+ * Two different instances of the same stackable base with the same provenance (both found this run or both not;
+ * both the Gravedigger's charity or both not, contract-8):
  * they could merge given room. Keeping found and carried-in units apart keeps the extraction summary exact
  * (play-astra #626.4); the flag is cleared in the village, after which they merge again.
  */
 export function sameStackable(a: ItemInstance, b: ItemInstance): boolean {
-  return a.id !== b.id && a.baseId === b.baseId && baseOf(a).maxStack > 1 && !!a.foundThisRun === !!b.foundThisRun;
+  return a.id !== b.id && a.baseId === b.baseId && baseOf(a).maxStack > 1 && !!a.foundThisRun === !!b.foundThisRun && !!a.charity === !!b.charity;
 }
 
 function covers(grid: Grid, p: Placement, x: number, y: number): boolean {
