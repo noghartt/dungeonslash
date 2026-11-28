@@ -116,7 +116,7 @@ export function applyEffect(state: GameState, effect: Effect, env: EffectEnv): v
         existing.potency = Math.max(existing.potency, potency);
         if (existing.duration !== -1) existing.duration = effect.duration === -1 ? -1 : Math.max(existing.duration, effect.duration);
       } else {
-        const inst: StatusInstance = { status: effect.status, duration: effect.duration, stacks: Math.min(def.maxStacks, stacks), potency };
+        const inst: StatusInstance = { status: effect.status, duration: effect.duration, stacks: severity === 'light' ? 1 : Math.min(def.maxStacks, stacks), potency };
         if (severity) inst.severity = severity;
         hero.statuses.push(inst);
       }

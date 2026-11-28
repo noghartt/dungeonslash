@@ -7,10 +7,10 @@
  */
 import { emptyVillage } from '../defaults';
 import { SHOP_DEFS } from '../../data/shops';
-import { consumeItems, countItems } from '../inventory';
 import type { GameState, GenContext, InstanceId, Result, VillageState } from '../types';
 import { stockShop, giveCoins } from './shops';
 import { fail, ok, transact } from './util';
+import { bankCarriedCoins } from './coins';
 
 export {
   stockShop,
@@ -50,17 +50,6 @@ export function depositCoins(state: GameState): number {
   return bankCarriedCoins(state);
 }
 
-/** Internal settlement: bank every carried coin, whatever the situation (extraction, return). */
-export function bankCarriedCoins(state: GameState): number {
-  const hero = state.hero;
-  if (!hero) return 0;
-  const n = countItems(hero, 'gold_coins');
-  if (n <= 0) return 0;
-  const r = consumeItems(hero, 'gold_coins', n);
-  if (!r.ok) return 0;
-  state.village.gold += n;
-  return n;
-}
 
 /** Take banked gold out as `gold_coins` items to carry into a dungeon (for the peddler). */
 export function withdrawCoins(state: GameState, amount: number): Result<{ itemId: InstanceId }> {
