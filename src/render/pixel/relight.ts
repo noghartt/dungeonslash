@@ -7,8 +7,10 @@
 //   * tint  - strongly coloured light (ghost teal, eldritch violet, blight green, blood red, cold moon on bright
 //             surfaces) recolours what it lights strongly onto its own ramp.
 //
-// Bone stays bone up to bone[7] under any torch; gold appears only on emissives. Non-palette pixels (translucent
-// fog) fall back to an RGB multiply and are palette-clamped afterwards.
+// Bone stays bone up to bone[7] under any torch; gold appears only on emissives. Light never pushes blood past
+// blood[6] (BLOOD_LIT_MAX): a fresh pool under a lantern stays red, never glowing orange; blood[7] remains for
+// authored glints and emissives. Non-palette pixels (translucent fog) fall back to an RGB multiply and are
+// palette-clamped afterwards.
 
 import { PAL, PALETTE_U32, RAMP_NAMES, quantizeKey, type RampName } from './palette';
 
@@ -52,6 +54,9 @@ function nearestOnRamp(ramp: readonly number[], target: number, from = 0, to = r
   return ramp[best]!;
 }
 
+/** The brightest blood step light alone can reach (authored brighter steps keep theirs). */
+export const BLOOD_LIT_MAX = 6;
+
 const TINT: Partial<Record<number, RampName>> = {
   [LightClass.Teal]: 'teal',
   [LightClass.Violet]: 'violet',
@@ -69,7 +74,7 @@ export function relightEntry(p: number, l: number, cls: LightClass): number {
   if (rampName !== 'stone' && target < lum(own[0]!) * 0.85) return nearestOnRamp(PAL.stone, target, 0, 5);
   // strongly coloured light recolours what it lights well
   const tint = TINT[cls];
-  if (tint && l > 0.45 && rampName !== tint) return nearestOnRamp(PAL[tint], target);
+  if (tint && l > 0.45 && rampName !== tint) return nearestOnRamp(PAL[tint], target, 0, tint === 'blood' ? BLOOD_LIT_MAX : PAL[tint].length - 1);
   // moonlight cools pale surfaces a touch
   if (cls === LightClass.Cold && l > 0.5 && (rampName === 'bone' || rampName === 'flesh') && target < lum(own[3]!)) {
     return nearestOnRamp(PAL.stone, target, 2, 9);
@@ -82,6 +87,7 @@ export function relightEntry(p: number, l: number, cls: LightClass): number {
     const tan = nearestOnRamp(PAL.bone, target, 2, 4);
     return lum(tan) >= lum(lit) ? tan : lit;
   }
+  if (rampName === 'blood') return nearestOnRamp(own, target, 0, Math.max(BLOOD_LIT_MAX, paletteStep[p]!));
   return nearestOnRamp(own, target);
 }
 
