@@ -13,7 +13,7 @@ import { BODY_PARTS, COMBAT_SPEEDS } from '../../data/ids';
 import type { BodyPartId, CombatSpeed } from '../../data/ids';
 import { findItemBase } from '../../data/items';
 import { getSpell } from '../../data/spells';
-import { bodyDiagram, itemIcon, spellIcon, uiIcon, woundIcon } from '../../render/icons';
+import { bodyDiagram, bodyPartRect, itemIcon, spellIcon, uiIcon, woundIcon } from '../../render/icons';
 import { battle } from '../../render/scenes/battle';
 import type { BattleView, Snapshot, ViewCombatant } from '../../render/scenes/battle';
 import { checkSpellRequirements } from '../../sim/combat';
@@ -26,19 +26,6 @@ import { StatusIcons } from './plates';
 import { PART_NAMES, STRESS_MAX, STRESS_RESOLVE, commandLine, itemName, mindLine, partLine, partState, ruleLine, spellBlock, spellName, stressNote, toneClass } from './text';
 
 // ---- body diagram ---------------------------------------------------------------------------------------------------
-
-/**
- * Part rectangles of `bodyDiagram`'s 48 × 96 picture (src/render/icons): front view, the hero's right side on the
- * left. TODO(art-ui): take them from the icon seam when it exports its layout.
- */
-const PART_RECT: Record<BodyPartId, readonly [x: number, y: number, w: number, h: number]> = {
-  head: [18, 4, 12, 14],
-  torso: [14, 21, 20, 33],
-  armR: [5, 22, 7, 32],
-  armL: [36, 22, 7, 32],
-  legR: [14, 57, 9, 35],
-  legL: [25, 57, 9, 35],
-};
 
 const SEVERITY_ORDER = ['grave', 'severe', 'moderate', 'minor'];
 
@@ -61,7 +48,7 @@ function BodyFigure({ hero, snap }: { hero: ViewCombatant; snap: Snapshot }) {
       {BODY_PARTS.map((part) => {
         const p = hero.parts.find((x) => x.id === part);
         if (!p) return null;
-        const [x, y, w, h] = PART_RECT[part];
+        const { x, y, w, h } = bodyPartRect(part);
         const wounds = body.wounds.filter((wd) => wd.part === part || (part === 'head' && wd.eye));
         const bleeding = hero.statuses.some((s) => s.status === 'bleed');
         const state = partState(p);
@@ -247,7 +234,7 @@ function Kit({ hero, snap, over }: { hero: ViewCombatant; snap: Snapshot; over: 
                   act(battle.command({ kind: 'useBeltItem', slot: i }));
                 }}
               >
-                <Icon source={itemIcon(item.baseId, { rarity: item.rarity })} />
+                <Icon source={itemIcon(item.baseId, { rarity: item.rarity, ...(item.relicId ? { relicId: item.relicId } : {}) })} />
                 <span class="bt-slot__key">{i + 1}</span>
                 {stack > 1 && <span class="bt-slot__n">{stack}</span>}
               </button>
@@ -399,7 +386,7 @@ function Controls({ snap, over }: { snap: Snapshot; over: boolean }) {
             {s}×
           </Button>
         ))}
-        <Button testid="battle-pause" size="small" selected={paused} disabled={over} title={paused ? 'Resume (Space)' : 'Pause (Space)'} onClick={() => battle.togglePause()}>
+        <Button testid="battle-pause" size="small" selected={paused} title={paused ? 'Resume (Space)' : 'Pause (Space)'} onClick={() => battle.togglePause()}>
           <Icon source={uiIcon(paused ? 'play' : 'pause')} />
         </Button>
         <Button testid="battle-skip" size="small" disabled={!busy} title="Skip to the end of this action (Enter)" onClick={() => battle.skip()}>
@@ -419,6 +406,7 @@ function Controls({ snap, over }: { snap: Snapshot; over: boolean }) {
           <Button
             testid="battle-flee"
             size="small"
+            variant="danger"
             block
             selected={fleeing}
             disabled={!canFlee || over}

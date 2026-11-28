@@ -903,3 +903,111 @@
   margin: 2px 0 0;
   white-space: normal;
 }
+
+/* ============================================================== art-ui skin (active once installSkin ran)
+   The frames are painted over the boxes' own border and padding: nothing moves (src/ui/theme.css, SKIN). */
+
+:root[data-skin] .bt-box,
+:root[data-skin] .bt-plate,
+:root[data-skin] .bt-boss,
+:root[data-skin] .bt-meter,
+:root[data-skin] .bt-meter__fill,
+:root[data-skin] .bt-slot,
+:root[data-skin] .bt-light__bar,
+:root[data-skin] .bt-light__fill {
+  image-rendering: pixelated;
+}
+:root[data-skin] .bt-deck {
+  background: none;
+  border: 0 solid transparent;
+  border-image: var(--ds-skin-panel, none);
+  box-shadow: none;
+}
+:root[data-skin] .bt-box {
+  background: none;
+  border-color: transparent;
+  border-image: var(--ds-skin-panel-dark, none);
+  box-shadow: none;
+}
+:root[data-skin] .bt-plate,
+:root[data-skin] .bt-boss {
+  background: none;
+  border: 2px solid transparent;
+  border-image: var(--ds-skin-panel-dark, none);
+  box-shadow: 1px 1px 0 rgb(0 0 0 / 60%);
+  padding: 1px 2px;
+}
+:root[data-skin] .bt-plate--now,
+:root[data-skin] .bt-plate--elite {
+  outline: 1px solid var(--ds-gold-dim);
+  outline-offset: 0;
+}
+:root[data-skin] .bt-plate--now {
+  outline-color: var(--ds-gold);
+}
+:root[data-skin] .bt-boss {
+  outline: 1px solid var(--ds-blood-700);
+}
+:root[data-skin] .bt-body--door,
+:root[data-skin] .bt-hero--door {
+  outline: 1px solid var(--ds-blood-bright);
+  outline-offset: -2px;
+}
+:root[data-skin] .bt-meter {
+  border: 0 solid transparent;
+  border-image: var(--ds-skin-bar, none);
+  border-image-outset: 2px;
+  box-shadow: none;
+}
+:root[data-skin] .bt-meter--hp {
+  background: var(--ds-skin-bar-hp-back-tall, none) 0 0 repeat-x, var(--ds-blood-900);
+}
+:root[data-skin] .bt-meter--hp .bt-meter__fill {
+  background: var(--ds-skin-bar-hp-fill-tall, none) 0 0 repeat-x, var(--ds-blood);
+  box-shadow: none;
+}
+:root[data-skin] .bt-meter--essence {
+  background: var(--ds-skin-bar-essence-back, none) 0 0 repeat-x, var(--ds-essence-dim);
+}
+:root[data-skin] .bt-meter--essence .bt-meter__fill {
+  background: var(--ds-skin-bar-essence-fill, none) 0 0 repeat-x, var(--ds-essence);
+  box-shadow: none;
+}
+:root[data-skin] .bt-meter--stress {
+  background: var(--ds-skin-bar-stress-back, none) 0 0 repeat-x, var(--ds-coal);
+}
+:root[data-skin] .bt-meter--stress .bt-meter__fill {
+  background: var(--ds-skin-bar-stress-fill, none) 0 0 repeat-x, var(--ds-stress-dim);
+  box-shadow: none;
+}
+:root[data-skin] .bt-meter__mark {
+  width: 3px;
+  margin-left: -1px;
+  background: var(--ds-skin-bar-notch, none) center / 3px 100% no-repeat;
+  box-shadow: none;
+}
+:root[data-skin] .bt-slot {
+  border-color: transparent;
+  background: var(--ds-skin-cell, var(--ds-coal)) center / 24px 24px;
+  box-shadow: none;
+}
+:root[data-skin] .bt-slot:hover:not(:disabled),
+:root[data-skin] .bt-slot:focus-visible:not(:disabled) {
+  background-image: var(--ds-skin-cell-hover, none);
+  box-shadow: none;
+}
+:root[data-skin] .bt-slot--queued {
+  background-image: var(--ds-skin-cell-valid, none);
+  box-shadow: inset 0 0 0 1px var(--ds-gold);
+}
+:root[data-skin] .bt-light__bar {
+  background: var(--ds-skin-bar-light-back, none) 0 0 repeat-x, var(--ds-void);
+  border: 0 solid transparent;
+  border-image: var(--ds-skin-bar, none);
+  border-image-outset: 2px;
+  box-shadow: none;
+}
+:root[data-skin] .bt-light__fill {
+  background: var(--ds-skin-bar-light-fill, none) 0 0 repeat-x, var(--ds-ember);
+  box-shadow: none;
+}

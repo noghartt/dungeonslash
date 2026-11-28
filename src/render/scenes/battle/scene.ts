@@ -16,7 +16,7 @@ import { gameStore } from '../../../app/store';
 import { settings } from '../../../app/settings';
 import { combatCue, playCues } from '../../../audio/director';
 import { hashString } from '../../../core/rng';
-import type { CreaturePartId, StatusId } from '../../../data/ids';
+import type { CreaturePartId, GoreLevel, StatusId } from '../../../data/ids';
 import type { CombatEvent, CombatState, CombatantId, Hero } from '../../../sim/types';
 import { FxSystem, fluidFor, fxForCombatEvent, playFx } from '../../fx';
 import type { AtJoint, Atmosphere, Descriptor, EventLook } from '../../fx';
@@ -104,6 +104,7 @@ export class BattleScene implements Scene, Stage {
   private readonly samples: number[] = [];
   private blitMs = 0;
   private atmosphere: Atmosphere | null = null;
+  private gore: GoreLevel = 'full';
   private atmosphereMeter = -1;
 
   // ---- Scene -----------------------------------------------------------------------------------------------------
@@ -126,6 +127,7 @@ export class BattleScene implements Scene, Stage {
       depth: run?.depth ?? 1,
     });
     const s = settings.peek();
+    this.gore = s.gore;
     this.fx = new FxSystem({
       seed: (room?.seed ?? 1) >>> 0,
       gore: s.gore,
@@ -232,6 +234,7 @@ export class BattleScene implements Scene, Stage {
       const a = this.spawn(c, view);
       if (!c.alive) {
         a.dead = true;
+        this.layOut(a, true);
         a.sprite.play('dead');
         // a body that has been lying there has bled out
         this.fx?.mark('pool', a.x, STAGE.floorY + 1, fluidFor(c));
@@ -269,7 +272,7 @@ export class BattleScene implements Scene, Stage {
     this.publishHeights();
   }
 
-  run(op: Op, instant: boolean, view: BattleView): void {
+  run(op: Op, instant: boolean, view: BattleView, batch: readonly CombatEvent[]): void {
     this.view = view;
     switch (op.kind) {
       case 'focus':
@@ -293,7 +296,7 @@ export class BattleScene implements Scene, Stage {
         break;
       }
       case 'event':
-        this.present(op.event, instant, view);
+        this.present(op.event, instant, view, batch);
         break;
       case 'banner':
       case 'end':
@@ -342,12 +345,12 @@ export class BattleScene implements Scene, Stage {
       const parts = { ...look.parts };
       for (const p of c.parts) if (p.condition === 'severed' && !this.hero.body.prosthetics[p.id as keyof Hero['body']['prosthetics']]) parts[p.id as keyof typeof parts] = 'severed';
       a.sprite.setParts(parts);
-      a.sprite.setCondition({ ...look.condition, deathsDoor: c.deathsDoor, bloodied: c.maxHp > 0 ? Math.max(0, 1 - c.hp / c.maxHp) : 0 });
+      a.sprite.setCondition({ ...look.condition, deathsDoor: c.deathsDoor, bloodied: c.maxHp > 0 ? Math.max(0, 1 - c.hp / c.maxHp) : 0, gore: this.gore });
     } else {
       const parts: Partial<Record<CreaturePartId, PartVisual>> = {};
       for (const p of c.parts) parts[p.id] = partVisual(p);
       a.sprite.setParts(parts);
-      a.sprite.setCondition({ bloodied: c.maxHp > 0 ? Math.max(0, 1 - c.hp / c.maxHp) : 0 });
+      a.sprite.setCondition({ bloodied: c.maxHp > 0 ? Math.max(0, 1 - c.hp / c.maxHp) : 0, gore: this.gore });
     }
     a.sprite.setStatuses(statusIds(c));
   }
@@ -355,6 +358,7 @@ export class BattleScene implements Scene, Stage {
   private kill(a: StageActor, c: ViewCombatant, instant: boolean): void {
     a.dead = true;
     a.tween = null;
+    this.layOut(a, instant);
     a.sprite.setStatuses([]);
     if (instant) a.sprite.play('dead');
     const stays = c.corpse || c.kind === 'hero';
@@ -362,6 +366,18 @@ export class BattleScene implements Scene, Stage {
       if (instant) a.vanish = Math.max(1, a.vanish || VANISH_MS / 2);
       else a.vanishAt = this.clock + a.sprite.timing('death').duration + 250;
     }
+  }
+
+  /** The dead do not lie on top of each other: a body falling where one already lies is thrown a step further back. */
+  private layOut(a: StageActor, instant: boolean): void {
+    if (a.hero) return;
+    let crowd = 0;
+    for (const other of this.actors.values()) if (other !== a && other.dead && other.vanish <= 0 && Math.abs(other.x - a.x) < 26) crowd += 1;
+    if (crowd === 0) return;
+    const to = a.x + (a.side === 'enemy' ? 1 : -1) * 24 * crowd;
+    if (instant) a.x = to;
+    else a.tween = { from: a.x, to, t: 0, ms: 320 };
+    a.y = STAGE.floorY - Math.min(4, 2 * crowd);
   }
 
   private destination(a: StageActor, op: Extract<Op, { kind: 'move' }>, view: BattleView): number {
@@ -378,7 +394,11 @@ export class BattleScene implements Scene, Stage {
   /** What the HUD needs to know about the actors: how tall they stand and what their faces look like. */
   private publishHeights(): void {
     const out: Record<CombatantId, number> = {};
-    for (const a of this.actors.values()) out[a.id] = a.sprite.height;
+    // a form that towers or crouches says where its head is (`overhead`); else the nominal standing height
+    for (const a of this.actors.values()) {
+      const over = a.sprite.attach('overhead');
+      out[a.id] = over ? Math.max(24, Math.round(-over[1])) : a.sprite.height;
+    }
     battle.heights.value = out;
     const known = battle.faces.peek();
     let faces = known;
@@ -406,7 +426,7 @@ export class BattleScene implements Scene, Stage {
 
   // ---- events ----------------------------------------------------------------------------------------------------
 
-  private present(e: CombatEvent, instant: boolean, view: BattleView): void {
+  private present(e: CombatEvent, instant: boolean, view: BattleView, batch: readonly CombatEvent[]): void {
     const fx = this.fx;
     // 1. what the event does to the actors, shown or skipped
     switch (e.type) {
@@ -485,11 +505,13 @@ export class BattleScene implements Scene, Stage {
     // 3. blood, sparks, numbers
     const look: EventLook = {
       combatants: view.combatants,
+      // the action this event belongs to: a named skill's own effect replaces the plain arc, a miss sheds no blood
+      batch,
       isHero: (id) => findCombatant(view, id)?.kind === 'hero',
       isSummon: (id) => findCombatant(view, id)?.kind === 'summon',
     };
     for (const d of fxForCombatEvent(e, look)) {
-      const at = this.locate(d);
+      const at = this.locate(d, view);
       if (at) playFx(fx, d, at);
     }
     if (IMPACT_EVENTS.has(e.type)) this.dirty = true;
@@ -507,7 +529,7 @@ export class BattleScene implements Scene, Stage {
   }
 
   /** Where an effect happens: the wound, the hand that dealt it, the victim's feet. */
-  private locate(d: Descriptor): AtJoint | undefined {
+  private locate(d: Descriptor, view: BattleView): AtJoint | undefined {
     const target = this.actors.get(d.target);
     if (!target) return undefined;
     const height = target.sprite.height;
@@ -534,6 +556,25 @@ export class BattleScene implements Scene, Stage {
     if (d.op === 'ghost') {
       const f = target.sprite.frame();
       out.afterimage = { buf: f.buf, pivot: f.anchor };
+    }
+    if (d.op === 'signature') {
+      // a named spell / skill / boss beat: every target's joint in order, the caster's figure, where a thrall rises
+      const aims: { x: number; y: number; feet: number }[] = [];
+      for (const id of d.targets) {
+        const a = this.actors.get(id);
+        if (!a) continue;
+        const c = a.sprite.attach('chest') ?? [0, -Math.round(a.sprite.height * 0.62)];
+        aims.push({ x: a.x + c[0], y: a.y + c[1], feet: a.y });
+      }
+      if (aims.length > 0) out.targets = aims;
+      const caster = source ?? target;
+      const pose = caster.sprite.frame();
+      out.actorImage = { buf: pose.buf, pivot: pose.anchor };
+      out.subjectPose = () => {
+        const f = target.sprite.frame();
+        return { part: { buf: f.buf, pivot: f.anchor }, x: target.x, feet: target.y };
+      };
+      out.summonX = slotX({ side: 'hero', rank: 1, size: 1 }, Math.max(2, standing(view, 'hero').length));
     }
     return out;
   }
@@ -564,9 +605,11 @@ export class BattleScene implements Scene, Stage {
     for (const a of order) if (!a.dead && a.vanish <= 0) contactShadow(g, a.x + (a.side === 'hero' ? 2 : -2), a.y, a.sprite.ranks === 2 ? 34 : a.hero ? 22 : 17);
     fx.drawBack(g);
     for (const a of order) {
-      if (a.vanish > 0) {
+      // a figure fading out (a corpse eaten, a body turned to dust) or dissolving into shadow (umbral step)
+      const opacity = a.vanish > 0 ? Math.max(0, Math.min(1, a.vanish / VANISH_MS)) : a.dead ? 1 : fx.actorOpacity(a.x, a.y);
+      if (opacity < 1) {
         const f = a.sprite.frame();
-        g.blitDithered(f.buf, Math.round(a.x - f.anchor[0]), Math.round(a.y - f.anchor[1]), Math.max(0, Math.min(1, a.vanish / VANISH_MS)));
+        g.blitDithered(f.buf, Math.round(a.x - f.anchor[0]), Math.round(a.y - f.anchor[1]), opacity);
       } else a.sprite.draw(g, a.x, a.y, { emissive: frame.emissive, occlusion: frame.occ });
     }
     fx.drawFront(g);

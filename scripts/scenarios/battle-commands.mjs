@@ -88,6 +88,9 @@ export async function run(t) {
   const attemptsOf = (s) => s.run?.room?.combat?.tally?.fleeAttempts ?? 0;
   let attempts = 0;
   for (let tries = 0; tries < 12; tries++) {
+    // decide at rest: the button then says what the sim would answer
+    await t.click('battle-pause');
+    await t.click('battle-skip').catch(() => undefined);
     const s = await t.state();
     if (!s.run?.room?.combat || s.run.room.combat.outcome || (await t.screen()) !== 'battle') break;
     const had = attemptsOf(s);
@@ -97,8 +100,9 @@ export async function run(t) {
       break;
     }
     await t.click('battle-flee');
-    await t.assertState('flight is ordered', (x) => !x.run?.room?.combat || queueOf(x).some((q) => q.kind === 'flee'));
+    await t.assertState('flight is ordered', (x) => queueOf(x).some((q) => q.kind === 'flee'));
     if (tries === 0) await t.screenshot('flee-ordered');
+    await t.click('battle-pause');
     await advanceUntil(
       t,
       async (b, screen) => {
@@ -109,8 +113,8 @@ export async function run(t) {
     );
     attempts += 1;
     if ((await t.screen()) !== 'battle') break;
-    await advanceUntil(t, (b, screen) => screen !== 'battle' || !b?.busy, { step: 100, label: 'the attempt plays out' });
   }
+  if ((await t.screen()) === 'battle' && (await t.eval(() => window.__dsBattle.state().paused))) await t.click('battle-pause');
   t.assert(attempts >= 1, 'flight was attempted');
   await advanceUntil(t, (s, screen) => screen !== 'battle' || !s?.active, { step: 400, label: 'the battle screen is left' });
   const end = await t.state();

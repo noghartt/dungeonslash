@@ -184,7 +184,7 @@ export function applyEvent(view: BattleView, e: CombatEvent): void {
         part.maxHp = e.maxHp;
         part.condition = e.condition;
         // total HP is the sum of the parts (a heart attack empties the torso without a `damage` event)
-        if (c.alive) c.hp = c.parts.reduce((sum, p) => sum + p.hp, 0);
+        if (c.alive || c.kind === 'hero') c.hp = c.parts.reduce((sum, p) => sum + p.hp, 0);
       }
       return;
     }
@@ -278,7 +278,11 @@ export function applyEvent(view: BattleView, e: CombatEvent): void {
         c.statuses = [];
         c.buffs = [];
         delete c.intent;
-        if (c.kind !== 'hero') c.hp = 0;
+        // a dead creature has nothing left anywhere (its HP is the sum of its parts)
+        if (c.kind !== 'hero') {
+          c.hp = 0;
+          for (const p of c.parts) p.hp = 0;
+        }
       }
       if (view.active === e.target) view.active = null;
       return;

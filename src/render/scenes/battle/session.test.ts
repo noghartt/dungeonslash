@@ -62,7 +62,8 @@ class FakeStage implements Stage {
   timing() {
     return { duration: 600, loop: false, impact: 0.5 };
   }
-  run(op: Op, instant: boolean): void {
+  run(op: Op, instant: boolean, _view: unknown, batch: readonly CombatEvent[]): void {
+    if (op.kind === 'event') expect(batch).toContain(op.event);
     this.ops.push({ op, instant });
   }
   rebuild(): void {

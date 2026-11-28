@@ -31,7 +31,7 @@ export async function run(t) {
   let shots = 0;
   for (let guard = 0; guard < 200; guard++) {
     // let a few actions play
-    await t.eval(() => window.__ds.stage.advance(1300));
+    await t.eval(() => window.__ds.stage.advance(450));
     const s = await t.eval(() => window.__dsBattle.state());
     if ((await t.screen()) !== 'battle' || !s.active || s.outcome) break;
     if (s.busy && shots < 3) {
@@ -59,6 +59,7 @@ export async function run(t) {
   t.assert(pauses >= 2, `the HUD was compared with the sim at ${pauses} pauses`);
 
   t.step('the fight ends and the outcome screen follows');
+  if (await t.eval(() => window.__dsBattle.state().paused)) await t.click('battle-pause');
   const final = await advanceUntil(t, (s, screen) => screen !== 'battle' || !s?.active, { step: 400, label: 'the battle screen is left' });
   t.log(`left the battle: ${JSON.stringify(final)}`);
   const screen = await t.screen();

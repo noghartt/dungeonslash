@@ -60,8 +60,8 @@ export interface Snapshot {
 export interface Stage {
   /** timing of an actor's animation (for planning a timeline) */
   timing(actor: CombatantId, anim: ActorAnim): AnimTiming;
-  /** carry out a cue; for `event` cues the view has already been moved forward */
-  run(op: Op, instant: boolean, view: BattleView): void;
+  /** carry out a cue; for `event` cues the view has already been moved forward. `batch`: the action it belongs to */
+  run(op: Op, instant: boolean, view: BattleView, batch: readonly CombatEvent[]): void;
   /** build / rebuild every actor from a view at rest (entering, resuming, a loaded state) */
   rebuild(view: BattleView, hero: Hero, combat: CombatState): void;
   /** bring actors in line with a view at rest without replaying anything (after every action) */
@@ -77,6 +77,7 @@ interface Batch {
 }
 
 const LOG_LIMIT = 200;
+const NO_EVENTS: readonly CombatEvent[] = [];
 /** between the last cue of a fight and leaving the screen */
 const LEAVE_DELAY_MS = 150;
 const COMMAND_TYPES: ReadonlySet<CombatEventType> = new Set<CombatEventType>(['commandQueued', 'commandRejected']);
@@ -374,7 +375,7 @@ export class BattleSession {
       default:
         op satisfies never;
     }
-    this.stage?.run(op, instant, view);
+    this.stage?.run(op, instant, view, this.current?.events ?? NO_EVENTS);
   }
 
   /** The session's own share of presenting an event: the log, the rule line, test marks. */
