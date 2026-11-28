@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { audio } from '../../app/audio-port';
+import { uiSound } from '../../app/ui-sound';
 
 export interface TabDef<T extends string = string> {
   id: T;
@@ -31,7 +31,7 @@ export function Tabs<T extends string = string>({ tabs, active, onChange, testid
           data-testid={`${testid}-${tab.id}`}
           onClick={() => {
             if (tab.id === active) return;
-            audio.sfx('ui_click');
+            uiSound('click');
             onChange(tab.id);
           }}
         >

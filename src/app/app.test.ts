@@ -60,7 +60,7 @@ function implementSim(): void {
       run.room = {
         nodeId: roomId, type: 'combat', seed: 1, variant: 0, phase: 'combat',
         detail: { type: 'combat', encounter: { enemies: [] }, ambush: 'none' },
-        prompt: null, combat: {} as never, loot: null, log: [],
+        prompt: null, combat: { combatants: [], outcome: null } as never, loot: null, log: [],
       };
       return ok([{ type: 'roomEntered', nodeId: roomId, roomType: 'combat' }]);
     },
@@ -537,5 +537,110 @@ describe('scene selection', () => {
     // placeholder backdrops are shared per mood
     expect(sceneForScreen('room')).toBe(sceneForScreen('level_map'));
     expect(sceneForScreen('battle')).not.toBe(sceneForScreen('room'));
+  });
+});
+
+describe('sound: the audio director is the single owner', () => {
+  function engine() {
+    const calls = { music: [] as string[], sfx: [] as string[], intensity: [] as number[] };
+    const port: AudioPort = {
+      init: () => {},
+      playMusic: (track) => void calls.music.push(track),
+      stopMusic: () => {},
+      sfx: (id) => void calls.sfx.push(id),
+      setVolume: () => {},
+      setIntensity: (v) => void calls.intensity.push(v),
+    };
+    return { port, calls };
+  }
+
+  it('music follows the screens; overlays keep the track; nothing plays twice', async () => {
+    const { attachSound, soundSnapshot } = await import('./sound');
+    const { uiSound } = await import('./ui-sound');
+    implementSim();
+    audio.stopMusic();
+    const { port, calls } = engine();
+    connectAudio(port);
+    vi.useFakeTimers();
+    const detach = attachSound();
+    try {
+      expect(calls.music).toEqual(['title']); // the screen we booted on
+      game.newGame({ seed: 1 });
+      navigate('settings'); // overlay: keeps the village track
+      back();
+      navigate('shop', { building: 'market' });
+      back();
+      game.openGate();
+      expect(calls.music).toEqual(['title', 'village']);
+      expect(audioState().track).toBe('village');
+
+      game.enterDungeon('ossuary');
+      expect(soundSnapshot()).toEqual({ dungeon: 'ossuary' });
+      game.moveTo('n1'); // straight into a fight
+      expect(calls.music).toEqual(['title', 'village', 'dungeon_ossuary', 'battle']);
+      navigate('character'); // overlay during the fight: the battle track stays
+      back();
+      expect(calls.music.at(-1)).toBe('battle');
+
+      // combat batches set the intensity; their SFX are left to the battle scene (combatSfx: false)
+      const sfxBefore = calls.sfx.length;
+      const intensityBefore = calls.intensity.length; // connecting replays the remembered intensity
+      appEvents.emit('combat', [{ type: 'hit', actor: 'hero', target: 'e1', part: 'head', crit: true }]);
+      vi.runAllTimers();
+      expect(calls.sfx.length).toBe(sfxBefore);
+      expect(calls.intensity.length).toBe(intensityBefore + 1);
+      expect(errors).toEqual([]);
+
+      // a rejected action: exactly one error sound, from the director
+      const before = calls.sfx.filter((id) => id === 'ui_error').length;
+      game.enterDungeon('ossuary'); // already in a run → not_in_village
+      vi.runAllTimers();
+      expect(calls.sfx.filter((id) => id === 'ui_error').length).toBe(before + 1);
+
+      game.advanceCombat();
+      game.finishBattle();
+      game.leaveRoom();
+      game.extract('exit');
+      game.returnToVillage();
+      expect(calls.music.slice(4)).toEqual(['dungeon_ossuary', 'victory', 'village']);
+      game.quitToTitle();
+      expect(audioState().track).toBe('title');
+
+      // UI gestures use the director's table
+      calls.sfx.length = 0;
+      uiSound('click');
+      uiSound('equip');
+      expect(calls.sfx).toEqual(['ui_click', 'item_equip']);
+    } finally {
+      detach();
+      vi.useRealTimers();
+      connectAudio(null);
+    }
+    // detached: navigation no longer touches the engine
+    const count = calls.music.length;
+    game.newGame({ seed: 2 });
+    expect(calls.music.length).toBe(count);
+  });
+
+  it('a boss room plays the boss track', async () => {
+    const { attachSound } = await import('./sound');
+    implementSim();
+    const moveTo = sim.impl['moveTo'] as (s: GameState, id: string) => unknown;
+    sim.impl['moveTo'] = ((s: GameState, id: string) => {
+      const out = moveTo(s, id);
+      (s.run as RunState).room!.type = 'boss';
+      return out;
+    }) as never;
+    audio.stopMusic();
+    const { port, calls } = engine();
+    connectAudio(port);
+    const detach = attachSound();
+    game.newGame({ seed: 1 });
+    game.openGate();
+    game.enterDungeon('ossuary');
+    game.moveTo('boss');
+    expect(calls.music.at(-1)).toBe('boss');
+    detach();
+    connectAudio(null);
   });
 });

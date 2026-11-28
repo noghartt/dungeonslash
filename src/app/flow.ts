@@ -144,16 +144,3 @@ export function screenAllowed(screen: ScreenId, state: GameState, phase: FlowPha
       return phaseOfScreen(screen) === resume;
   }
 }
-
-/** Music for a phase; dungeon phases use the dungeon's own track (resolved by the caller). */
-export const PHASE_MUSIC = {
-  title: 'title',
-  village: 'village',
-  gate: 'village',
-  map: 'dungeon',
-  room: 'dungeon',
-  battle: 'battle',
-  aftermath: 'victory',
-  death: 'death',
-  extraction: 'victory',
-} as const satisfies Record<FlowPhase, string>;

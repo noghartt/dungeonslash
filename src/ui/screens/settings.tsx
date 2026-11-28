@@ -50,7 +50,7 @@ export function SettingsScreen(_props: ScreenProps) {
               label={label}
               value={s.volume[bus]}
               onChange={(v) => updateSettings({ volume: { [bus]: v } })}
-              onCommit={() => audio.sfx(bus === 'music' ? 'ui_click' : 'coins')}
+              onCommit={() => audio.sfx('coins')}
             />
           ))}
           <div class="ds-divider" />
@@ -80,7 +80,7 @@ export function SettingsScreen(_props: ScreenProps) {
             <Button testid="settings-reset" onClick={() => resetSettings()}>
               Defaults
             </Button>
-            <Button testid="settings-back" variant="primary" sfx="ui_close" onClick={() => back()}>
+            <Button testid="settings-back" variant="primary" sound="close" onClick={() => back()}>
               Done
             </Button>
           </div>

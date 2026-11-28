@@ -27,7 +27,6 @@ import type {
   RoomId,
   RunEvent,
 } from '../sim/types';
-import { audio } from './audio-port';
 import { PHASE_SCREEN, isSideScreen, phaseOfScreen, phaseOfState, screenAllowed, transition } from './flow';
 import type { FlowEvent, FlowPhase } from './flow';
 import { route, setRoute } from './router';
@@ -44,7 +43,7 @@ export interface AppEvents extends Record<string, unknown> {
   run: RunEvent[];
   /** Combat events returned by `advanceCombat` / `commandCombat`. */
   combat: CombatEvent[];
-  /** An action failed (`Result.ok === false`) — play `ui_error`, show the reason. */
+  /** An action failed (`Result.ok === false`): show the reason. The audio director plays the error sound. */
   rejected: { action: string; reason: string; message?: string };
   /** An unexpected error was caught. */
   error: string;
@@ -171,7 +170,6 @@ function flow<T>(action: string, event: FlowEvent, fn: (draft: GameState) => T):
   const outcome: unknown = result;
   if (isResult(outcome) && !outcome.ok) {
     appEvents.emit('rejected', { action, reason: outcome.reason, ...(outcome.message ? { message: outcome.message } : {}) });
-    audio.sfx('ui_error');
     return result;
   }
   const runEvents: unknown = isResult(outcome) && outcome.ok ? outcome.value : outcome;
@@ -183,7 +181,8 @@ function flow<T>(action: string, event: FlowEvent, fn: (draft: GameState) => T):
 export const game = {
   /**
    * Run any sim action as one atomic transaction on the game state and return its result:
-   * `game.act((s) => equip(s, itemId))`. A failed Result (or a throw) leaves the state unchanged.
+   * `game.act((s) => equip(s, itemId))`. A failed Result (or a throw) leaves the state unchanged; a failed
+   * Result also emits `rejected` (the error sound comes from the audio director).
    * Does not change the screen; call `syncScreen()` if the action can move the flow.
    */
   act<T>(fn: (draft: GameState) => T, action = 'act'): T {
@@ -198,7 +197,6 @@ export const game = {
     const outcome: unknown = result;
     if (isResult(outcome) && !outcome.ok) {
       appEvents.emit('rejected', { action, reason: outcome.reason, ...(outcome.message ? { message: outcome.message } : {}) });
-      audio.sfx('ui_error');
     }
     return result;
   },

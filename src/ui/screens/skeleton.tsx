@@ -41,7 +41,7 @@ export function NavBar() {
 
 export function BackButton({ label = 'Back' }: { label?: string }) {
   return (
-    <Button testid="nav-back" onClick={() => back()} sfx="ui_close">
+    <Button testid="nav-back" onClick={() => back()} sound="close">
       {label}
     </Button>
   );
