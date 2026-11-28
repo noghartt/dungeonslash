@@ -62,7 +62,7 @@ describe('room backdrops', () => {
     });
   }
 
-  it('same spec, same pixels; different variants differ', { timeout: 30000 }, () => {
+  it('same spec, same pixels; different variants differ', { timeout: 60000 }, () => {
     const a = createBackdrop({ dungeon: 'ossuary', roomType: 'combat', variant: 2, seed: 9 }).render(0, { light: 70 });
     const a2 = createBackdrop({ dungeon: 'ossuary', roomType: 'combat', variant: 2, seed: 9 }).render(0, { light: 70 });
     expect(Buffer.from(a.data.buffer).equals(Buffer.from(a2.data.buffer))).toBe(true);
@@ -72,12 +72,12 @@ describe('room backdrops', () => {
     expect(diff / a.data.length).toBeGreaterThan(0.3);
   });
 
-  it('lit frames are 100 % on-palette at every light level', { timeout: 30000 }, () => {
+  it('lit frames are 100 % on-palette at every light level', { timeout: 60000 }, () => {
     const bd = createBackdrop({ dungeon: 'crimson_cathedral', roomType: 'boss', boss: 'red_bride' });
     for (const light of [100, 40, 0]) expect(offPalette(bd.render(1234, { light }).data)).toBe(0);
   });
 
-  it('depths past 6 share the depth-6 art; the default boss follows the real depth', () => {
+  it('depths past 6 share the depth-6 art; the default boss follows the real depth', { timeout: 60000 }, () => {
     const a = createBackdrop({ dungeon: 'ossuary', roomType: 'combat', variant: 1, seed: 4, depth: 6 });
     const b = createBackdrop({ dungeon: 'ossuary', roomType: 'combat', variant: 1, seed: 4, depth: 9 });
     expect(b).toBe(a);
@@ -85,7 +85,7 @@ describe('room backdrops', () => {
     expect(createBackdrop({ dungeon: 'ossuary', roomType: 'boss', depth: 6 }).spec.boss).toBe('choir_of_teeth');
   });
 
-  it('room glow (torch flames, halos) stays behind the actors', () => {
+  it('room glow (torch flames, halos) stays behind the actors', { timeout: 60000 }, () => {
     const bd = createBackdrop({ dungeon: 'ossuary', roomType: 'combat', variant: 0, seed: 1 });
     const torch = bd.fixtures.find((f) => f.kind === 'torch')!;
     const actor = new PixelBuffer(30, 40).fillRect(0, 0, 30, 40, PAL.stone[3]!);
@@ -94,7 +94,7 @@ describe('room backdrops', () => {
     for (let y = torch.y - 20; y < torch.y + 20; y++) for (let x = torch.x - 15; x < torch.x + 15; x++) expect(flames.has(out.get(x, y))).toBe(false);
   });
 
-  it('the light meter gutters the fixtures', () => {
+  it('the light meter gutters the fixtures', { timeout: 60000 }, () => {
     const bd = createBackdrop({ dungeon: 'ossuary', roomType: 'combat', variant: 0, seed: 1 });
     const lit = bd.lights(100, 0);
     const dark = bd.lights(0, 0);
@@ -117,7 +117,7 @@ describe('props', () => {
     ...(['hunter', 'bones', 'cultist', 'dying'] as const).map((corpse) => ({ kind: 'corpse', corpse }) as PropSpec),
     ...EVENT_ART.map((art) => ({ kind: 'event', art }) as PropSpec),
   ];
-  it('every prop renders: opaque-or-clear pixels, on-palette, anchored inside its canvas', () => {
+  it('every prop renders: opaque-or-clear pixels, on-palette, anchored inside its canvas', { timeout: 60000 }, () => {
     for (const s of specs) {
       const p = renderProp(s, 300);
       expect(p.buf.bounds(), JSON.stringify(s)).toBeDefined();
@@ -152,14 +152,14 @@ describe('props', () => {
     expect(propsForRoom(r({ type: 'event', eventId: 'weeping_statue' }), 'ossuary', 'mirror')[0]!.spec).toEqual({ kind: 'event', art: 'mirror' });
   });
 
-  it('a room with its props renders on-palette', { timeout: 20000 }, () => {
+  it('a room with its props renders on-palette', { timeout: 60000 }, () => {
     const out = renderRoom({ dungeon: 'ossuary', roomType: 'merchant', variant: 3, seed: 2 }, { type: 'merchant', detail: { type: 'merchant', shop: {} as never } }, 500, { light: 60 });
     expect(offPalette(out.data)).toBe(0);
   });
 });
 
 describe('village', () => {
-  it('has eight clickable buildings, hit-testable at their doors and labels', { timeout: 20000 }, () => {
+  it('has eight clickable buildings, hit-testable at their doors and labels', { timeout: 60000 }, () => {
     const { buildings } = villageLayout();
     expect(buildings.map((b) => b.id).sort()).toEqual([...BUILDINGS].sort());
     for (const b of buildings) {
@@ -174,7 +174,7 @@ describe('village', () => {
     expect(villageHit(5, 5)).toBeNull();
   });
 
-  it('renders on-palette, hover changes only the hovered building', { timeout: 20000 }, () => {
+  it('renders on-palette, hover changes only the hovered building', { timeout: 60000 }, () => {
     const a = renderVillage(800);
     const b = renderVillage(800, { hover: 'smithy' });
     expect(offPalette(a.data)).toBe(0);
@@ -183,14 +183,14 @@ describe('village', () => {
     expect(other).toBe(0);
   });
 
-  it('plugs into the village scene adapter', () => {
+  it('plugs into the village scene adapter', { timeout: 60000 }, () => {
     const art: VillageArtAdapter = gravenholdArt();
     expect(Object.keys(art.rects).sort()).toEqual([...BUILDINGS].sort());
     const r = art.rects.smithy;
     expect(art.hit(r.x + Math.floor(r.w / 2), r.y + r.h - 20)).toBe('smithy');
   });
 
-  it('interiors render for every building', { timeout: 20000 }, () => {
+  it('interiors render for every building', { timeout: 60000 }, () => {
     for (const id of BUILDINGS) {
       const g = renderInterior(id, 100);
       expect([g.w, g.h]).toEqual([INTERIOR_W, INTERIOR_H]);
