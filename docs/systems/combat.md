@@ -422,12 +422,14 @@ Rules (engine):
   gauge when the turn ends (`Fight.tempo`). `dig_in` and `riposte_stance` give +500: a stance costs half a turn.
 * **R5, the dark loses patience** (ruling #709; `ESCALATION_TURN` 20, `ESCALATION_STEP` 0.1): from the hero's
   20th own turn every packet of HP damage, from either side, ticks included, is raised by 10% per hero turn
-  since (20th: +10%, 21st: +20%…); creatures no longer heal and `regen` does nothing (the hero's vials and
-  spells still work). The log says so once; `escalation(state)` is the read for the HUD. A fight that can be
+  since (20th: +10%, 21st: +20%…); creatures no longer heal, running `regen` ends (`statusExpired`) and none
+  takes hold afterwards (`statusResisted`); the hero's vials and spells still work. The log says so once; `escalation(state)` is the read for the HUD. A fight that can be
   neither won nor lost ends.
 * **Flight on one leg** (R5): one useless leg leaves a third of the flee chance; two leave none.
 * **One enemy frightens only so much** (`STRESS_CAP_PER_ENEMY` 15 / 25 / 40 / 60 by tier, counted per combatant
-  in `tally.stressBy`): a grave knight alone can no longer take a mind from 30 to 177. Wounds, Death's Door and
+  in `tally.stressBy`): a grave knight alone can no longer take a mind from 30 to 177. The measure is the stress
+  that lands, after the hero's resistance (a vulnerable mind fills it sooner, never past it) and before what the
+  landing sets off (a virtue's relief or a heart attack's reset do not refund it). Wounds, Death's Door and
   darkness are not capped.
 * **A blow that lands does at least 1**, through any armour and a raised guard (the guard's rounding could eat
   the last point).

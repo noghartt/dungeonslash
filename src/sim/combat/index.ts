@@ -402,6 +402,9 @@ export function fightLight(state: CombatState): { raw: number; bonus: number; ef
   return { raw: state.light, bonus: heroOf(state).stats.lightBonus ?? 0, effective, band: lightBandOf(effective) };
 }
 
+/** The light the fight is fought at: `state.light` plus the hero's `lightBonus`, clamped to 0..100 (see `fightLight`). */
+export { effectiveLight } from './fight';
+
 // --- R5: the dark loses patience --------------------------------------------------------------------------------
 
 /**

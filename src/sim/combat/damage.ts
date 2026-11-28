@@ -3,14 +3,14 @@
  * the hero, dismemberment, death, boss phases, stress and healing. Rules: docs/systems/combat.md.
  */
 import { clamp } from '../../core/math';
-import { DAMAGE_RESIST, PHYSICAL_DAMAGE_TYPES, RESIST_STAT } from '../../data/ids';
+import { DAMAGE_RESIST, PHYSICAL_DAMAGE_TYPES, RESIST_STAT, STRESS_MAX } from '../../data/ids';
 import type { BodyPartId, CreaturePartId, DamageType, ElementalDamageType, PartRole, StatKey } from '../../data/ids';
 import { ATB_GAUGE_MAX } from '../types';
 import type { Attributes, CombatEventOf, Combatant, CombatantPart, DeathCause, GoreIntensity, SkillDef, StressReason, Wound } from '../types';
 import { closeRanks, refreshHero, syncHeroBody } from './create';
 import { defOf, emit, emitExpired, escalationOf, hpPct, isHero, living, partOf, roll, sumHp, trunkOf } from './fight';
 import type { Fight } from './fight';
-import { afflictionDef, damageHeroPart, healHero, heroHeartAttack, stressHero, virtueDef } from './peers';
+import { afflictionDef, damageHeroPart, healHero, heroHeartAttack, stressAfterHeroResist, stressHero, virtueDef } from './peers';
 import * as P from './prose';
 import { say, sayRaw } from './prose';
 import { effStat, hasRule, resistOf } from './stats';
@@ -542,19 +542,26 @@ export function stressHeroBy(f: Fight, amount: number, reason: StressReason, act
   if (!c.alive || amount === 0) return;
   let value = amount;
   if (value > 0 && actor) value *= Math.max(0, 1 + effStat(f.state, actor, 'stressDealt') / 100);
+  const mind = f.hero.mind;
+  let resist = effStat(f.state, c, 'stressResist');
   // One enemy can frighten only so much in one fight (`STRESS_CAP_PER_ENEMY`): the rest of its dread is spent.
+  // The measure is the stress that actually LANDS — after the hero's resistance (a vulnerable mind fills the
+  // measure sooner, it does not overflow it) and before what the landing sets off (a virtue's relief or a heart
+  // attack's reset lower the mind, not the enemy's count).
   const capped = value > 0 && actor && actor.side !== c.side && f.state.tally ? actor : undefined;
   if (capped && f.state.tally) {
     const dealt = f.state.tally.stressBy?.[capped.id] ?? 0;
-    value = Math.min(value, Math.max(0, STRESS_CAP_PER_ENEMY[capped.tier] - dealt));
-    if (value <= 0) return;
+    const landing = Math.min(stressAfterHeroResist(value, resist), Math.max(0, STRESS_CAP_PER_ENEMY[capped.tier] - dealt));
+    if (landing <= 0) return;
+    (f.state.tally.stressBy ??= {})[capped.id] = dealt + Math.min(landing, Math.max(0, STRESS_MAX - mind.stress));
+    // Already resisted: hand sim/body the final amount.
+    value = landing;
+    resist = 0;
   }
-  const mind = f.hero.mind;
   const hadAffliction = mind.affliction;
   const hadVirtue = mind.virtue;
-  const res = stressHero(f.hero, value, { attributes: c.attributes ?? defaultAttributes(), rules: c.rules }, effStat(f.state, c, 'stressResist'), reason, f.state.rng);
+  const res = stressHero(f.hero, value, { attributes: c.attributes ?? defaultAttributes(), rules: c.rules }, resist, reason, f.state.rng);
   c.stress = mind.stress;
-  if (capped && f.state.tally && res.delta > 0) (f.state.tally.stressBy ??= {})[capped.id] = (f.state.tally.stressBy?.[capped.id] ?? 0) + res.delta;
   if (res.delta !== 0) emit(f, { type: 'stress', target: c.id, delta: res.delta, stress: res.stress, reason });
   if (res.resolve) {
     emit(f, { type: 'resolveTest', target: c.id, virtueChance: res.resolve.virtueChance });

@@ -584,9 +584,22 @@ describe('R5 and the limits of one enemy (ruling #709)', () => {
     t.hero.tactics = [];
     t.state.tactics = [];
     t.heroC.turns = 17;
+    // Regeneration that is running ends with it, visibly; none takes hold afterwards.
+    t.heroC.statuses.push({ status: 'regen', duration: 9, stacks: 1, potency: 3 });
     const lines: string[] = [];
-    for (let i = 0; i < 12; i++) for (const e of t.step()) if (e.type === 'log' && /dark/i.test(e.text) && /patience|tired of waiting/.test(e.text)) lines.push(e.text);
+    const expired: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      for (const e of t.step()) {
+        if (e.type === 'log' && /dark/i.test(e.text) && /patience|tired of waiting/.test(e.text)) lines.push(e.text);
+        if (e.type === 'statusExpired' && e.status === 'regen') expired.push(e.target);
+      }
+    }
     expect(lines).toHaveLength(1);
+    expect(expired).toEqual(['hero']);
+    expect(t.heroC.statuses.some((x) => x.status === 'regen')).toBe(false);
+    t.f.out.length = 0;
+    expect(await_effects.applyStatus(t.f, t.heroC, t.heroC, { status: 'regen', duration: 2, potency: 5 })).toBe(false);
+    expect(eventsOf(t.f.out, 'statusResisted')).toEqual([{ type: 'statusResisted', target: 'hero', status: 'regen', actor: 'hero' }]);
   });
 
   it('one enemy can frighten only so much in one fight: the cap is per enemy and by tier', async () => {
@@ -607,6 +620,63 @@ describe('R5 and the limits of one enemy (ruling #709)', () => {
     // Relief is never capped.
     stressHeroBy(t.f, -5, 'relief');
     expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.elite + STRESS_CAP_PER_ENEMY.normal + 2);
+  });
+
+  it('the cap counts the stress that lands: a vulnerable mind fills it sooner, never past it (rev-sim #856)', async () => {
+    const { stressHeroBy } = await import('./damage');
+    const { STRESS_CAP_PER_ENEMY } = await import('./tuning');
+    const t = startFight('templar', ['bone_rat_swarm', 'bone_rat_swarm']);
+    const [rat, other] = t.enemies as [Combatant, Combatant];
+    setHeroStat(t, 'stressResist', -50); // every fright lands half as hard again
+    const before = t.hero.mind.stress;
+    stressHeroBy(t.f, 15, 'attack', rat); // 15 raw would land 23: the minion's whole measure (15) lands, no more
+    expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.minion);
+    expect(t.state.tally?.stressBy?.[rat.id]).toBe(STRESS_CAP_PER_ENEMY.minion);
+    stressHeroBy(t.f, 15, 'attack', rat); // spent
+    expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.minion);
+    // Two large packets from another enemy: 6 raw lands 9, then only the remaining 6.
+    stressHeroBy(t.f, 6, 'attack', other);
+    expect(t.state.tally?.stressBy?.[other.id]).toBe(9);
+    stressHeroBy(t.f, 40, 'attack', other);
+    expect(t.state.tally?.stressBy?.[other.id]).toBe(STRESS_CAP_PER_ENEMY.minion);
+    expect(t.hero.mind.stress - before).toBe(2 * STRESS_CAP_PER_ENEMY.minion);
+    // A resistant mind: 10 raw at 50% lands 5 and costs 5 of the measure.
+    const r = startFight('templar', ['skeleton_soldier']);
+    setHeroStat(r, 'stressResist', 50);
+    stressHeroBy(r.f, 10, 'attack', r.enemies[0]!);
+    expect(r.state.tally?.stressBy?.[r.enemies[0]!.id]).toBe(5);
+  });
+
+  it('what the landing sets off does not refund the measure: a virtue at 100 still costs the enemy its count', async () => {
+    const { stressHeroBy } = await import('./damage');
+    let virtues = 0;
+    for (let seed = 1; seed <= 40 && virtues === 0; seed++) {
+      const t = startFight(makeHero('templar', { seed }), ['skeleton_soldier'], { seed });
+      const foe = t.enemies[0]!;
+      setHeroStat(t, 'stressResist', 0);
+      t.hero.mind.stress = 99;
+      t.heroC.stress = 99;
+      stressHeroBy(t.f, 6, 'attack', foe);
+      // Whatever the resolve test gave, six landed and six are counted.
+      expect(t.state.tally?.stressBy?.[foe.id], `seed ${seed}`).toBe(6);
+      if (t.hero.mind.virtue) {
+        virtues += 1;
+        expect(t.hero.mind.stress).toBeLessThan(105); // the virtue's relief lowered the mind…
+        expect(eventsOf(t.f.out, 'virtue')).toHaveLength(1);
+        // …and the enemy's measure went on counting from 6, not from a negative net change.
+        stressHeroBy(t.f, 100, 'attack', foe);
+        expect(t.state.tally?.stressBy?.[foe.id]).toBe(25);
+      }
+    }
+    expect(virtues).toBe(1);
+    // A heart attack resets the mind; the count holds what landed before the reset.
+    const h = startFight('templar', ['bone_warden'], { context: { canFlee: false } });
+    setHeroStat(h, 'stressResist', 0);
+    h.hero.mind.stress = 190;
+    h.heroC.stress = 190;
+    stressHeroBy(h.f, 30, 'attack', h.enemies[0]!);
+    expect(eventsOf(h.f.out, 'heartAttack')).toHaveLength(1);
+    expect(h.state.tally?.stressBy?.[h.enemies[0]!.id]).toBe(10); // 190 → 200: ten landed
   });
 
   it('a blow that lands always does at least 1 through any armour and guard', () => {

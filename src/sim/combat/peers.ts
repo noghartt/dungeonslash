@@ -12,6 +12,7 @@ import {
   addStress,
   addWound,
   applyDamageToPart,
+  stressAfterResist,
   workingLegs,
   clampBody,
   healBody,
@@ -122,6 +123,9 @@ export function treatHeroWound(hero: Hero, type: WoundId, item: ItemBaseId): { w
   }
   return null;
 }
+
+/** Stress a gain of `amount` becomes after the hero's `stressResist` (sim/body's own rounding and clamp). */
+export const stressAfterHeroResist = (amount: number, stressResist: number): number => stressAfterResist(Math.round(amount), stressResist);
 
 export function stressHero(hero: Hero, amount: number, stats: Pick<ComputedStats, 'attributes' | 'rules'>, stressResist: number, reason: StressReason, rng: RngState): StressResult {
   return addStress(hero.mind, amount, { stressResist, virtueChance: heroVirtueChance(stats), reason }, rng);

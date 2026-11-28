@@ -284,7 +284,15 @@ function takeTurn(f: Fight, c: Combatant): void {
   if (c.alive) {
     expire(f, c, statuses, buffs);
     c.turns += 1;
-    if (isHero(c) && escalationOf(state).steps === 1 && !state.outcome) say(f, 'info', P.ESCALATION.begin);
+    if (isHero(c) && escalationOf(state).steps === 1 && !state.outcome) {
+      say(f, 'info', P.ESCALATION.begin);
+      // Regeneration stops: what was knitting ends here, visibly (and none takes hold from now on).
+      for (const x of state.combatants) {
+        if (!x.alive) continue;
+        for (const st of x.statuses) if (st.status === 'regen') emitExpired(f, x, st, 'time');
+        x.statuses = x.statuses.filter((st) => st.status !== 'regen');
+      }
+    }
     // A turn empties the gauge, except for what a quick action of its own put back (`Fight.tempo`).
     c.gauge = Math.max(0, Math.min(ATB_GAUGE_MAX - 1, Math.round(f.tempo)));
     if (c.turnsLeft !== undefined) {
