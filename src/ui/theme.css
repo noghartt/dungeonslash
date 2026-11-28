@@ -1,0 +1,760 @@
+/*
+ * DungeonSlash UI theme: dark neo-gothic, bone on coal with blood accents.
+ *
+ * Everything in the UI overlay is laid out in the 640×360 virtual space of the stage (ADR 0001): 1 CSS px here
+ * is one canvas pixel, and the whole overlay is scaled by the stage. So: integer pixel sizes only, no blur, no
+ * rounded corners, no sub-pixel borders, hard-edged shadows. Fonts are pixel fonts: use the size variables
+ * (whole multiples of each face's design size) or they smear.
+ *
+ * Colours are CSS variables. They are placeholders in the spirit of the art direction; when art-kit publishes
+ * the master palette (src/render/pixel/palette.ts) the values here are aligned to it — keep using the variables.
+ */
+
+:root {
+  /* --- surfaces --- */
+  --ds-void: #050408;
+  --ds-ink: #0b0a0f;
+  --ds-coal: #131118;
+  --ds-stone-900: #1a1721;
+  --ds-stone-800: #221e2a;
+  --ds-stone-700: #2d2836;
+  --ds-stone-600: #3b3546;
+  --ds-stone-500: #4d4659;
+  --ds-stone-400: #686074;
+  --ds-stone-300: #8a8294;
+  /* --- text --- */
+  --ds-bone: #d9ceb5;
+  --ds-bone-bright: #f1e9d2;
+  --ds-bone-dim: #9b917f;
+  --ds-bone-dark: #6a6256;
+  --ds-parchment: #b8a67d;
+  /* --- accents --- */
+  --ds-blood-900: #2c070b;
+  --ds-blood-800: #4a0c12;
+  --ds-blood-700: #6f1219;
+  --ds-blood: #9f1b22;
+  --ds-blood-bright: #d2332f;
+  --ds-ember: #e17a2d;
+  --ds-gold: #c8a149;
+  --ds-gold-dim: #86692d;
+  --ds-essence: #4b8db1;
+  --ds-essence-dim: #25485e;
+  --ds-stress: #c9c3d8;
+  --ds-stress-dim: #7a5fa8;
+  --ds-holy: #ecdf9c;
+  --ds-blight: #77913b;
+  --ds-frost: #8ec6d7;
+  --ds-shock: #e6d75a;
+  --ds-void-magic: #7a4fb0;
+  --ds-ok: #6f9a52;
+  --ds-bad: #c2362f;
+  /* --- rarities (GDD §7.3) --- */
+  --ds-rarity-common: #c9bfa8;
+  --ds-rarity-magic: #5f8fd6;
+  --ds-rarity-rare: #e0bb4c;
+  --ds-rarity-cursed: #9a58c4;
+  --ds-rarity-relic: #e0703a;
+  /* --- body part states (body diagram) --- */
+  --ds-part-healthy: #6f9a52;
+  --ds-part-hurt: #c8a149;
+  --ds-part-critical: #c2562f;
+  --ds-part-mangled: #7a1218;
+  --ds-part-severed: #2a2530;
+
+  /*
+   * --- fonts: each face is crisp only at whole multiples of its design size (checked in a specimen) ---
+   *   Jacquard 24           24, 48   display blackletter: logo, YOU DIED
+   *   Jacquard 12           12, 24   headings, buttons
+   *   Jacquarda Bastarda 9  18       ornamental script (thin and unreadable at 9: do not use for information)
+   *   Tiny5                 8, 16    body text: 5 px tall glyphs with lower case
+   *   Silkscreen            8, 16    caps labels, tabs, counters
+   *   VT323                 16       prose and the combat log (narrow, 8 px advance)
+   *   Pixelify Sans         16       large friendly text (garbles digits below 16)
+   */
+  --ds-font-display: 'Jacquard 24', 'Jacquard 12', serif;
+  --ds-font-heading: 'Jacquard 12', serif;
+  --ds-font-script: 'Jacquarda Bastarda 9', 'Jacquard 12', serif;
+  --ds-font-body: 'Tiny5', 'Silkscreen', sans-serif;
+  --ds-font-caps: 'Silkscreen', 'Tiny5', sans-serif;
+  --ds-font-prose: 'VT323', monospace;
+  --ds-font-big: 'Pixelify Sans', 'Silkscreen', sans-serif;
+  --ds-text-display: 48px;
+  --ds-text-title: 24px;
+  --ds-text-heading: 12px;
+  --ds-text-script: 18px;
+  --ds-text-body: 8px;
+  --ds-text-caps: 8px;
+  --ds-text-prose: 16px;
+  --ds-text-big: 16px;
+
+  /* --- metrics --- */
+  --ds-view-w: 640px;
+  --ds-view-h: 360px;
+  --ds-cell: 16px; /* inventory cell (GDD §7.1) */
+  --ds-gap: 4px;
+  --ds-pad: 6px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ds-void);
+  color: var(--ds-bone);
+}
+
+body {
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: grayscale;
+  font-smooth: never;
+  text-rendering: optimizeSpeed;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ============================================================== stage */
+
+.ds-stage__canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* position, size and scale are set inline by src/render/stage.ts */
+.ds-stage__ui {
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 9px;
+  color: var(--ds-bone);
+  cursor: default;
+}
+
+/* a screen fills the overlay; `pointer-events: none` lets the canvas show through empty areas */
+.ds-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.ds-screen > * {
+  pointer-events: auto;
+}
+
+/* ============================================================== text */
+
+.ds-display {
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-text-display);
+  line-height: 48px;
+  font-weight: 400;
+  color: var(--ds-bone-bright);
+  text-shadow:
+    2px 2px 0 var(--ds-blood-800),
+    0 4px 0 #000;
+  margin: 0;
+}
+.ds-title {
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-text-title);
+  line-height: 24px;
+  font-weight: 400;
+  color: var(--ds-bone-bright);
+  text-shadow: 1px 1px 0 #000;
+  margin: 0;
+}
+.ds-heading {
+  font-family: var(--ds-font-heading);
+  font-size: var(--ds-text-heading);
+  line-height: 12px;
+  font-weight: 400;
+  color: var(--ds-parchment);
+  text-shadow: 1px 1px 0 #000;
+  margin: 0;
+}
+.ds-script {
+  font-family: var(--ds-font-script);
+  font-size: var(--ds-text-script);
+  line-height: 18px;
+}
+.ds-label {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  color: var(--ds-bone-dim);
+  text-transform: uppercase;
+}
+.ds-caps {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+}
+.ds-prose {
+  font-family: var(--ds-font-prose);
+  font-size: var(--ds-text-prose);
+  line-height: 13px;
+}
+.ds-big {
+  font-family: var(--ds-font-big);
+  font-size: var(--ds-text-big);
+  line-height: 16px;
+}
+.ds-dim {
+  color: var(--ds-bone-dim);
+}
+.ds-blood {
+  color: var(--ds-blood-bright);
+}
+.ds-gold {
+  color: var(--ds-gold);
+}
+
+/* ============================================================== panel */
+
+.ds-panel {
+  position: relative;
+  background: var(--ds-stone-900);
+  border: 1px solid #000;
+  box-shadow:
+    inset 0 0 0 1px var(--ds-stone-500),
+    inset 0 0 0 2px var(--ds-ink),
+    2px 2px 0 rgb(0 0 0 / 60%);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+/* gothic corner studs */
+.ds-panel::before,
+.ds-panel::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 3px;
+  height: 3px;
+  background: var(--ds-gold-dim);
+  box-shadow: 0 0 0 1px #000;
+  pointer-events: none;
+}
+.ds-panel::before {
+  left: 0;
+}
+.ds-panel::after {
+  right: 0;
+}
+.ds-panel--dark {
+  background: var(--ds-ink);
+}
+.ds-panel--blood {
+  background: var(--ds-blood-900);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-blood-700),
+    inset 0 0 0 2px #000,
+    2px 2px 0 rgb(0 0 0 / 60%);
+}
+.ds-panel--plain {
+  box-shadow: inset 0 0 0 1px var(--ds-stone-600);
+}
+.ds-panel--plain::before,
+.ds-panel--plain::after {
+  display: none;
+}
+.ds-panel__title {
+  font-family: var(--ds-font-heading);
+  font-size: var(--ds-text-heading);
+  line-height: 12px;
+  color: var(--ds-parchment);
+  text-shadow: 1px 1px 0 #000;
+  padding: 1px 4px 3px;
+  margin: 0 0 3px;
+  border-bottom: 1px solid var(--ds-stone-600);
+  box-shadow: 0 1px 0 #000;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  white-space: nowrap;
+}
+.ds-panel__body {
+  flex: 1;
+  min-height: 0;
+  padding: 2px;
+}
+
+/* ============================================================== button */
+
+.ds-btn {
+  appearance: none;
+  font: inherit;
+  font-family: var(--ds-font-heading);
+  font-size: var(--ds-text-heading);
+  line-height: 12px;
+  color: var(--ds-bone);
+  background: var(--ds-stone-700);
+  border: 1px solid #000;
+  box-shadow:
+    inset 0 0 0 1px var(--ds-stone-500),
+    inset 0 -2px 0 0 var(--ds-stone-800);
+  padding: 2px 7px 4px;
+  min-height: 18px;
+  margin: 0;
+  cursor: pointer;
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 0;
+  outline: none;
+}
+.ds-btn:hover:not(:disabled),
+.ds-btn:focus-visible:not(:disabled) {
+  color: var(--ds-bone-bright);
+  background: var(--ds-stone-600);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold),
+    inset 0 -2px 0 0 var(--ds-stone-700);
+}
+.ds-btn:active:not(:disabled) {
+  padding: 3px 7px 3px;
+  box-shadow: inset 0 0 0 1px var(--ds-gold-dim);
+  background: var(--ds-stone-800);
+}
+.ds-btn:disabled {
+  color: var(--ds-bone-dark);
+  background: var(--ds-stone-800);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+  cursor: default;
+  text-shadow: none;
+}
+.ds-btn--primary {
+  background: var(--ds-blood-700);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-blood),
+    inset 0 -2px 0 0 var(--ds-blood-800);
+}
+.ds-btn--primary:hover:not(:disabled),
+.ds-btn--primary:focus-visible:not(:disabled) {
+  background: var(--ds-blood);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-blood-bright),
+    inset 0 -2px 0 0 var(--ds-blood-700);
+}
+.ds-btn--primary:active:not(:disabled) {
+  background: var(--ds-blood-800);
+}
+.ds-btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.ds-btn--ghost:hover:not(:disabled),
+.ds-btn--ghost:focus-visible:not(:disabled) {
+  background: rgb(0 0 0 / 40%);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-500);
+}
+.ds-btn--small {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  padding: 2px 4px 3px;
+  min-height: 13px;
+}
+.ds-btn--small:active:not(:disabled) {
+  padding: 3px 4px 2px;
+}
+.ds-btn--large {
+  padding: 5px 14px 6px;
+  min-height: 24px;
+}
+.ds-btn--large:active:not(:disabled) {
+  padding: 6px 14px 5px;
+}
+.ds-btn--block {
+  display: flex;
+  width: 100%;
+}
+.ds-btn--selected {
+  color: var(--ds-bone-bright);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold),
+    inset 0 0 0 2px var(--ds-gold-dim);
+}
+
+/* ============================================================== bar */
+
+.ds-bar {
+  position: relative;
+  height: 7px;
+  min-width: 24px;
+  background: #000;
+  border: 1px solid #000;
+  box-shadow: 0 0 0 1px var(--ds-stone-600);
+  margin: 1px;
+  overflow: hidden;
+  --bar-fill: var(--ds-blood);
+  --bar-back: var(--ds-blood-900);
+  --bar-pct: 0%;
+  --bar-seg: 0px;
+}
+.ds-bar__back {
+  position: absolute;
+  inset: 0;
+  background: var(--bar-back);
+}
+.ds-bar__fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--bar-pct);
+  background: var(--bar-fill);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), inset 0 -1px 0 rgb(0 0 0 / 30%);
+}
+/* segment ticks every --bar-seg pixels (thresholds, pips) */
+.ds-bar--segmented::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0, transparent calc(var(--bar-seg) - 1px), rgb(0 0 0 / 70%) calc(var(--bar-seg) - 1px), rgb(0 0 0 / 70%) var(--bar-seg));
+  pointer-events: none;
+}
+.ds-bar__marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #000;
+  box-shadow: 1px 0 0 var(--ds-bone-bright);
+}
+.ds-bar__label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 5px;
+  color: var(--ds-bone-bright);
+  text-shadow:
+    1px 0 0 #000,
+    -1px 0 0 #000,
+    0 1px 0 #000,
+    0 -1px 0 #000;
+  white-space: nowrap;
+}
+.ds-bar--tall {
+  height: 9px;
+}
+.ds-bar--thin {
+  height: 4px;
+}
+.ds-bar--hp {
+  --bar-fill: var(--ds-blood);
+  --bar-back: var(--ds-blood-900);
+}
+.ds-bar--essence {
+  --bar-fill: var(--ds-essence);
+  --bar-back: var(--ds-essence-dim);
+}
+.ds-bar--stress {
+  --bar-fill: var(--ds-stress-dim);
+  --bar-back: #17121f;
+}
+.ds-bar--xp {
+  --bar-fill: var(--ds-gold);
+  --bar-back: #2a2110;
+}
+.ds-bar--light {
+  --bar-fill: var(--ds-ember);
+  --bar-back: #21130a;
+}
+.ds-bar--atb {
+  --bar-fill: var(--ds-bone-dim);
+  --bar-back: var(--ds-stone-800);
+}
+
+/* ============================================================== tabs */
+
+.ds-tabs {
+  display: flex;
+  gap: 1px;
+  border-bottom: 1px solid var(--ds-stone-500);
+  box-shadow: 0 1px 0 #000;
+  margin-bottom: 3px;
+}
+.ds-tab {
+  appearance: none;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-bone-dim);
+  background: var(--ds-stone-800);
+  border: 1px solid #000;
+  border-bottom: 0;
+  box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+  padding: 3px 6px 3px;
+  margin: 2px 0 0;
+  cursor: pointer;
+  border-radius: 0;
+  outline: none;
+  white-space: nowrap;
+}
+.ds-tab:hover,
+.ds-tab:focus-visible {
+  color: var(--ds-bone);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-400);
+}
+.ds-tab--active {
+  color: var(--ds-bone-bright);
+  background: var(--ds-stone-600);
+  box-shadow: inset 0 0 0 1px var(--ds-gold-dim);
+  margin-top: 0;
+  padding-top: 5px;
+}
+
+/* ============================================================== modal */
+
+.ds-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(3 2 5 / 78%);
+  pointer-events: auto;
+}
+.ds-modal__window {
+  max-width: 560px;
+  max-height: 330px;
+  min-width: 120px;
+}
+.ds-modal__body {
+  overflow: auto;
+  min-height: 0;
+}
+.ds-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding-top: 4px;
+}
+
+/* ============================================================== tooltip */
+
+.ds-tooltip-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+}
+.ds-tooltip {
+  position: absolute;
+  max-width: 180px;
+  background: var(--ds-ink);
+  border: 1px solid #000;
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold-dim),
+    2px 2px 0 rgb(0 0 0 / 70%);
+  padding: 4px 5px;
+  color: var(--ds-bone);
+  white-space: pre-line;
+}
+.ds-tooltip__title {
+  font-family: var(--ds-font-heading);
+  font-size: var(--ds-text-heading);
+  line-height: 12px;
+  color: var(--ds-bone-bright);
+  margin-bottom: 2px;
+}
+.ds-tooltip-anchor {
+  display: inline-flex;
+}
+
+/* ============================================================== form bits */
+
+.ds-input {
+  appearance: none;
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 9px;
+  color: var(--ds-bone-bright);
+  background: #000;
+  border: 1px solid #000;
+  box-shadow: inset 0 0 0 1px var(--ds-stone-500);
+  padding: 3px 4px;
+  height: 16px;
+  border-radius: 0;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+  min-width: 0;
+}
+.ds-input:focus {
+  box-shadow: inset 0 0 0 1px var(--ds-gold);
+}
+.ds-range {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 8px;
+  width: 96px;
+  background: #000;
+  border: 1px solid #000;
+  box-shadow: 0 0 0 1px var(--ds-stone-600);
+  margin: 1px;
+  border-radius: 0;
+  outline: none;
+  cursor: pointer;
+}
+.ds-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 5px;
+  height: 10px;
+  background: var(--ds-bone);
+  border: 1px solid #000;
+  border-radius: 0;
+}
+.ds-range::-moz-range-thumb {
+  width: 3px;
+  height: 8px;
+  background: var(--ds-bone);
+  border: 1px solid #000;
+  border-radius: 0;
+}
+.ds-range:focus-visible {
+  box-shadow: 0 0 0 1px var(--ds-gold);
+}
+
+/* ============================================================== layout helpers */
+
+.ds-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--ds-gap);
+}
+.ds-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-gap);
+}
+.ds-grow {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.ds-center {
+  align-items: center;
+  justify-content: center;
+}
+.ds-between {
+  justify-content: space-between;
+}
+.ds-wrap {
+  flex-wrap: wrap;
+}
+.ds-scroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ds-stone-500) #000;
+}
+.ds-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.ds-scroll::-webkit-scrollbar-track {
+  background: #000;
+}
+.ds-scroll::-webkit-scrollbar-thumb {
+  background: var(--ds-stone-500);
+}
+.ds-divider {
+  height: 1px;
+  background: var(--ds-stone-600);
+  box-shadow: 0 1px 0 #000;
+  margin: 2px 0;
+  flex: none;
+}
+
+/* ============================================================== screen skeletons (placeholders until Phase 3) */
+
+.ds-skeleton {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  width: 330px;
+}
+.ds-skeleton__note {
+  color: var(--ds-bone-dim);
+  margin: 0 0 4px;
+}
+.ds-topbar {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+}
+
+.ds-title-screen {
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 62px;
+  text-align: center;
+}
+.ds-title-screen__sub {
+  font-family: var(--ds-font-heading);
+  font-size: var(--ds-text-heading);
+  line-height: 12px;
+  color: var(--ds-bone-dim);
+  text-shadow: 1px 1px 0 #000;
+  margin: 6px 0 20px;
+}
+.ds-title-screen__menu {
+  width: 132px;
+  gap: 5px;
+}
+.ds-title-screen__foot {
+  position: absolute;
+  bottom: 5px;
+  left: 0;
+  right: 0;
+  color: var(--ds-bone-dark);
+}
+.ds-origin {
+  width: 118px;
+  text-align: left;
+}
+.ds-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 16px;
+}
+.ds-error-panel {
+  position: absolute;
+  inset: 20px;
+  z-index: 200;
+  overflow: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.ds-screen-host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
