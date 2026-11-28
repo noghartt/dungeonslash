@@ -21,6 +21,7 @@ import {
   prepareScroll,
   quickMove,
   rotate,
+  sortGrid,
   splitStack,
   unequip,
   unprepareScroll,
@@ -581,5 +582,51 @@ describe('stats follow equipment changes (rev-sim #131)', () => {
     expect(moveItem(k.state, found.id, { kind: 'grid', gridId: belt(k).id, x: 0, y: 0 })).toMatchObject({ ok: true, value: { merged: true } });
     expect(mine.stack).toBe(4);
     expect(mine.foundThisRun).toBe(true);
+  });
+});
+
+describe('sortGrid', () => {
+  it('re-packs a grid by kind, larger first, merging stacks; conserves units; deterministic', () => {
+    const k = villageKit();
+    const stash = k.state.village.stash;
+    k.put(stash, k.make('ruby', 2), 9, 11);
+    k.put(stash, k.make('bandage', 3), 5, 5);
+    k.put(stash, k.make('bandage', 4), 7, 7);
+    k.put(stash, k.make('zweihander'), 3, 2);
+    k.put(stash, k.make('iron_sallet'), 0, 9);
+    k.put(stash, k.make('longsword'), 8, 0);
+    const totals = unitTotals(k.state);
+    const copy = JSON.parse(JSON.stringify(k.state)) as GameState;
+    expect(sortGrid(k.state, 'stash')).toEqual({ ok: true, value: undefined });
+    expect(inventoryProblems(k.state)).toEqual([]);
+    expect(unitTotals(k.state)).toEqual(totals);
+    expect(stash.items.map((p) => p.item.baseId)).toEqual(['zweihander', 'longsword', 'iron_sallet', 'bandage', 'bandage', 'ruby']);
+    expect(stash.items.filter((p) => p.item.baseId === 'bandage').map((p) => p.item.stack)).toEqual([5, 2]);
+    expect(stash.items[0]).toMatchObject({ x: 0, y: 0 });
+    expect(sortGrid(copy, 'stash')).toMatchObject({ ok: true });
+    expect(JSON.stringify(copy.village.stash)).toBe(JSON.stringify(stash));
+    expect(sortGrid(k.state, 'stash', 'value')).toMatchObject({ ok: true });
+    expect(stash.items[0]?.item.baseId).toBe('ruby'); // 2 × 80 gold beats the zweihander's 110
+    expect(inventoryProblems(k.state)).toEqual([]);
+  });
+
+  it('packs a bag tightly enough, honours access, no-op on slots grids', () => {
+    const k = villageKit();
+    const bag = backpack(k); // 4×3
+    k.put(bag, k.make('ruby'), 0, 0);
+    k.put(bag, k.make('longsword'), 0, 2, true);
+    k.put(bag, k.make('splint'), 3, 0);
+    k.put(bag, k.make('tome_pyre'), 1, 0);
+    expect(sortGrid(k.state, bag.id, 'name')).toMatchObject({ ok: true });
+    expect(inventoryProblems(k.state)).toEqual([]);
+    const pockets = snap(k.state);
+    expect(sortGrid(k.state, 'pockets')).toEqual({ ok: true, value: undefined });
+    expect(snap(k.state)).toBe(pockets);
+    expect(sortGrid(k.state, 'item:nope')).toMatchObject({ ok: false, reason: 'not_found' });
+    enterRoom(k.state, { loot: false });
+    expect(sortGrid(k.state, 'stash')).toMatchObject({ ok: false, reason: 'not_in_village' });
+    expect(sortGrid(k.state, bag.id)).toMatchObject({ ok: true });
+    enterRoom(k.state, { type: 'combat', phase: 'combat' });
+    expect(sortGrid(k.state, bag.id)).toMatchObject({ ok: false, reason: 'in_combat' });
   });
 });
