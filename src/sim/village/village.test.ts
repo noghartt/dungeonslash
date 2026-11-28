@@ -6,6 +6,9 @@ import { addStress, addWound } from '../body';
 import { newGame } from '../run';
 import { checkInvariants } from '../run/invariants';
 import type { GameState, ItemInstance } from '../types';
+import { gridItems } from './util';
+import { findItem } from '../inventory';
+const findAny = (state: GameState, id: string) => findItem(state, id)?.item;
 import {
   buy,
   buyPrice,
@@ -279,6 +282,23 @@ describe('village', () => {
     expect(better.target).toMatchObject({ socket: 'eyeL' });
     expect(treat(state, 'eye_transplant', better.target).ok).toBe(true);
     expect(hero.body.prosthetics.eyeL).toBe('eldritch_eye');
+  });
+
+  it('charity stays charity through partial sales and partial buybacks (contract-8)', () => {
+    state.village.gold = 100;
+    const rations = createItem('ration', ctxOf(state), { count: 3 });
+    rations.charity = true;
+    autoPlace(state.village.stash, rations);
+    expect(sell(state, 'market', rations.id, 1)).toMatchObject({ ok: true, value: { gained: 1 } });
+    const lot = getShopState(state, 'market')!.buyback.at(-1)!;
+    expect(lot.item.charity).toBe(true);
+    expect(sell(state, 'market', rations.id, 1).ok).toBe(true);
+    const lot2 = getShopState(state, 'market')!.buyback.at(-1)!;
+    const bought = buy(state, 'market', lot2.item.id, 1);
+    if (!bought.ok) throw new Error('buyback refused');
+    const back = gridItems(state.village.stash).concat(carriedItems(state.hero!)).find((i) => i.baseId === 'ration' && i.charity && i.id !== rations.id);
+    expect(back?.charity ?? findAny(state, bought.value.itemId)?.charity).toBe(true);
+    expect(sellPrice(state, 'market', { ...rations, stack: 1 })).toBe(1);
   });
 
   it('coins can only be banked in the village', () => {

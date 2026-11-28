@@ -272,6 +272,7 @@ export function buy(state: GameState, shopId: ShopId, offerItemId: InstanceId, c
       list.splice(index, 1);
     } else {
       item = createItem(offer.item.baseId, { rng: villageCtx(draft, 'buy', draft.ids.next).rng, ids: draft.ids }, { count: n, ilvl: offer.item.ilvl });
+      if (offer.item.charity) item.charity = true; // a buyback lot keeps the Gravedigger's mark (contract-8)
       if (offer.stock > 0) {
         offer.stock -= n;
         if (fromBuyback) offer.item.stack = offer.stock;
@@ -315,6 +316,7 @@ export function sell(state: GameState, shopId: ShopId, itemId: InstanceId, count
     } else {
       item.stack -= n;
       sold = createItem(item.baseId, { rng: villageCtx(draft, 'sell', draft.ids.next).rng, ids: draft.ids }, { count: n, ilvl: item.ilvl });
+      if (item.charity) sold.charity = true; // the mark is permanent (contract-8)
     }
     // provenance travels with a peddler buyback lot (the run's summary must not count one's own kit as found);
     // the village clears it anyway (no run)
