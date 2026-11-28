@@ -57,6 +57,8 @@ export class OssuaryActor implements ActorSprite {
   private t = 0;
   /** ms since the actor exists (secondary motion, idle breathing) */
   private clock = 0;
+  /** the clock when the current animation started (clip time and clock then tick on the same frames) */
+  private clockAtPlay = 0;
   private speed = 1;
   private loopOverride: boolean | undefined;
   private once: ((e: ActorEvent) => void) | undefined;
@@ -68,7 +70,7 @@ export class OssuaryActor implements ActorSprite {
   private condition: ActorCondition = {};
   private variant: number;
   private phase: number;
-  private hp = 1;
+  private hp: number | undefined;
   private elite: boolean;
   private seed: number;
   private version = 0;
@@ -150,6 +152,7 @@ export class OssuaryActor implements ActorSprite {
     this.current = anim;
     this.resolved = this.resolve(anim);
     this.t = 0;
+    this.clockAtPlay = this.clock;
     this.speed = opts.speed ?? 1;
     this.loopOverride = opts.loop;
     this.once = opts.onEvent;
@@ -169,7 +172,8 @@ export class OssuaryActor implements ActorSprite {
 
   update(dtMs: number): void {
     if (!(dtMs > 0)) return;
-    this.clock += dtMs;
+    const clock0 = this.clock;
+    const rate = this.speed > 0 ? this.speed : 1;
     const a = this.clip();
     const d = a.duration;
     const from = this.t;
@@ -193,7 +197,9 @@ export class OssuaryActor implements ActorSprite {
     // release before impact when they share a moment (the projectile leaves, then lands)
     moments.sort((x, y) => x.at - y.at || (x.type === 'release' ? -1 : y.type === 'release' ? 1 : 0));
     for (const m of moments) {
+      // the actor IS at the moment while its listeners run: clip time and clock both
       this.t = m.at;
+      this.clock = clock0 + (m.at - from) / rate;
       this.emit(m.type);
       if (token !== this.token) return;
       if (m.type === 'done') {
@@ -204,15 +210,28 @@ export class OssuaryActor implements ActorSprite {
       }
     }
     this.t = this.looping() ? to : Math.min(to, d);
+    this.clock = clock0 + dtMs;
   }
 
+  /**
+   * The canonical sample of "now": clip time and clock both sit on the 12 fps pixel-animation grid (1 ms into
+   * the frame, clear of rounding at the boundaries), so a frame, its attach points and its gibs never depend on
+   * how finely the scene steps time, and nothing is rendered twice for one animation frame.
+   */
   private state(flip: boolean): FrameState {
+    const grid = (ms: number): number => Math.floor((ms + 0.001) / FRAME_MS) * FRAME_MS + 1;
     // a stunned body does not hold its guard: it reels in place
     const stunned = this.statuses.includes('stun') && this.resolved === 'idle' && !!this.model.anims.stagger;
     const frozen = this.statuses.includes('frostbite');
     let anim: string = this.resolved;
-    let t = this.sampleTime();
-    let clock = this.clock;
+    const d = this.clip().duration;
+    // a corpse is still: one frame, rendered once
+    const still = this.resolved === 'dead';
+    // one tick source for both: at normal speed the clip time is read off the same frame counter as the clock
+    const since = grid(this.clock - this.clockAtPlay);
+    const local = this.speed === 1 ? (this.looping() ? since % d : since) : grid(this.sampleTime());
+    let t = still ? 0 : this.t >= d && !this.looping() ? d : Math.min(local, d);
+    let clock = still ? 0 : this.clockAtPlay + since;
     if (stunned) {
       const st = animOf(this.model, 'stagger');
       anim = 'stagger';
@@ -228,8 +247,10 @@ export class OssuaryActor implements ActorSprite {
       lost: this.lost,
       form: this.model.forms?.[this.phase] ?? '',
       variant: this.variant,
-      hp: this.hp,
+      // a scene that never reports health still thins the swarm: `bloodied` stands in for the HP lost
+      hp: this.hp ?? Math.max(0, 1 - (this.condition.bloodied ?? 0)),
       facing: flip ? 'left' : 'right',
+      gore: this.condition.gore ?? 'full',
     };
   }
 
@@ -238,14 +259,13 @@ export class OssuaryActor implements ActorSprite {
   }
 
   private look(): LookState {
-    return { parts: this.partState, statuses: this.statuses, bloodied: this.condition.bloodied ?? 0, elite: this.elite, clock: this.clock, seed: this.seed };
+    return { parts: this.partState, statuses: this.statuses, bloodied: this.condition.bloodied ?? 0, elite: this.elite, clock: this.clock, seed: this.seed, gore: this.condition.gore ?? 'full' };
   }
 
   frame(opts?: { flip?: boolean }): ActorFrame {
     const flip = this.flipFor(opts);
     const s = this.state(flip);
-    // the canonical sample: clip time and clock both stepped to the pixel-animation frame
-    const key = `${s.anim}|${Math.floor((s.t + 0.5) / (FRAME_MS / 2))}|${Math.floor(s.clock / FRAME_MS)}|${this.version}|${flip}`;
+    const key = `${s.anim}|${s.t}|${s.clock}|${this.version}|${flip}`;
     if (this.cache?.key === key) return this.cache.frame;
     const buf = renderFrame(this.model, s);
     const emissive = applyLook(buf, this.model, s, this.look());
@@ -351,7 +371,16 @@ export class OssuaryActor implements ActorSprite {
     this.version++;
   }
 
-  /** 0..1 share of HP left: swarms thin out, bosses show their damage */
+  /** boss form by the sim's key (`phaseChange.form`: 'unbound', 'ravenous', 'chorus', 'crescendo'; '' = the first) */
+  setForm(form: string): void {
+    const i = (this.model.forms ?? ['']).indexOf(form);
+    if (i >= 0) this.setPhase(i);
+  }
+
+  /**
+   * 0..1 share of HP left (not in the ActorSprite contract: an extension). The swarm draws 7 -> 3 bodies with
+   * it. A scene that only uses the contract gets the same from `setCondition({ bloodied })` (1 - bloodied).
+   */
   setHealth(pct: number): void {
     const v = Math.max(0, Math.min(1, pct));
     if (v === this.hp) return;

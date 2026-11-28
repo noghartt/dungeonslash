@@ -284,7 +284,7 @@ function drawSwarm(g: PixelBuffer, ctx: RigContext): void {
 }
 
 const still = (): { root: [number, number] } => ({ root: [0, 0] });
-const flash = (t: number): number => (t < 70 ? 1 : t < 140 ? 0.5 : 0);
+const flash = (t: number): number => (t < 80 ? 0.8 : t < 165 ? 0.45 : 0);
 
 const ANIMS: Record<string, Anim> = {
   idle: { duration: 2000, loop: true, pose: still },
