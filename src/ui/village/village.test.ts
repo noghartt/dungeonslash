@@ -6,7 +6,7 @@ import { blankHero, emptyGameState, emptyRunCounters } from '../../sim/defaults'
 import { createItem } from '../../sim/items';
 import { BUILDING_META, STREET_ORDER, buildingAlert } from './buildings';
 import { LOCKED_HINT, SEALED_HINT, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot, toDungeonCardInfo } from './dungeons';
-import { buildVillageNotices } from './notices';
+import { buildVillageNotices, debtRepayText } from './notices';
 
 describe('ui/village helpers', () => {
   it('covers every canonical building in metadata and street order', () => {
@@ -179,5 +179,11 @@ describe('ui/village helpers', () => {
     expect(snapHead.weakestVital.part).toBe('head');
     expect(snapHead.weakestVital.hp).toBe(3);
     expect(snapHead.weakestVital.pct).toBeLessThan(0.35);
+  });
+
+  it('formats debt repayment copy for both legacy and R7 split share (#907)', () => {
+    expect(debtRepayText(null)).toContain('repay the Gravedigger first');
+    expect(debtRepayText(50)).toContain('Half of deposits and shop sales');
+    expect(debtRepayText(50)).toContain('reaches the Vault');
   });
 });
