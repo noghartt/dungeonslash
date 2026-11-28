@@ -110,6 +110,8 @@ function ItemCard({ item, hero, price, caption, warning, sells = null }: { item:
     extra.push(`Use ${where.join('; ')}`);
   }
   if (base.prosthetic) extra.push(`Fits ${base.prosthetic.sockets.join(' / ')} at the Surgeon (${base.prosthetic.fitCost} gold)`);
+  // contract-8: the burial kit the Gravedigger hands a dead hero (worth 1 gold per unit to any merchant)
+  if (item.charity) extra.push("The Gravedigger's charity: worth nothing to a merchant");
   if (base.carriedStressPerRoom) extra.push(`While carried: +${base.carriedStressPerRoom} stress per room`);
   for (const mod of base.carriedBonus?.modifiers ?? []) extra.push(`While carried: ${formatModifier(mod)}`);
 

@@ -161,4 +161,23 @@ describe('ui/village helpers', () => {
     expect(notice?.detail).toContain('Gravedigger does not cure the mind');
     expect(notice?.building).toBe('chapel');
   });
+
+  it('reports the weakest vital part (head or torso) in loadoutSnapshot (#709)', () => {
+    const s = emptyGameState(7);
+    s.hero = blankHero({ name: 'Morwen', origin: 'occultist' });
+    // Low torso (10/36 ≈ 28%) while total HP is still well over 50%
+    s.hero.body.parts.torso.hp = 10;
+    const snapTorso = loadoutSnapshot(s);
+    expect(snapTorso.weakestVital.part).toBe('torso');
+    expect(snapTorso.weakestVital.hp).toBe(10);
+    expect(snapTorso.weakestVital.pct).toBeLessThan(0.35);
+
+    // Lower head % (3/12 = 25%) beats torso (30/36 = 83%)
+    s.hero.body.parts.torso.hp = 30;
+    s.hero.body.parts.head.hp = 3;
+    const snapHead = loadoutSnapshot(s);
+    expect(snapHead.weakestVital.part).toBe('head');
+    expect(snapHead.weakestVital.hp).toBe(3);
+    expect(snapHead.weakestVital.pct).toBeLessThan(0.35);
+  });
 });

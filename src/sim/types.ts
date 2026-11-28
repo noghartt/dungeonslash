@@ -1806,6 +1806,14 @@ export interface MapNode {
    * fightable again. Always together with `visited`. Missing = false. The map draws its own sigil for it.
    */
   fled?: boolean;
+  /**
+   * contract-9 (play-astra bugs 2 #830): the hero has DETECTED the trap of this (trap) room. Knowledge is kept:
+   * once true it stays true for the level, so turning back (`RunState.previous`) and entering again offers the
+   * same disarm / edge past / turn back choices — the room is generated with `detail.detected = true` instead of
+   * rolling detection anew (light may worsen the odds of the checks, never erase the knowledge). Set when the
+   * detection roll succeeds on entry; missing = not detected (yet).
+   */
+  trapDetected?: boolean;
   /** Layout jitter in −0.5..0.5 cells so the map looks hand-drawn. */
   jx: number;
   jy: number;

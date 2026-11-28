@@ -28,6 +28,9 @@ export const hoveredItem = signal<InstanceId | null>(null);
 /** The shop whose counter is on screen (item tooltips then say what it pays). */
 export const activeShop = signal<import('../../data/ids').ShopId | null>(null);
 
+/** An item to point at (a service's target under the pointer): its tile glows wherever it is. */
+export const pointedItem = signal<InstanceId | null>(null);
+
 /** Shift held: item tooltips compare with the equipped item. */
 export const compareHeld = signal(false);
 

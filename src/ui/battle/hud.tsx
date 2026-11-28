@@ -9,7 +9,7 @@
  * battle-flee, battle-tactics, battle-queue, battle-cancel, battle-banner.
  */
 import { LIGHT_BANDS, LIGHT_BAND_MIN } from '../../data/ids';
-import { battle, heroOfView } from '../../render/scenes/battle';
+import { battle, effectiveLight, heroOfView } from '../../render/scenes/battle';
 import type { BattleView, Snapshot } from '../../render/scenes/battle';
 import { Icon } from '../base';
 import { Tip } from './tip';
@@ -66,19 +66,39 @@ function RuleLine({ snap }: { snap: Snapshot }) {
   );
 }
 
-function LightMeter({ light }: { light: number }) {
+/**
+ * The light the fight is fought in: the torch plus what the hero carries. The band (and everything the dark does) goes
+ * by that sum, so the bar shows both: the torch, and beyond it the reach of the hero's own light.
+ */
+function LightMeter({ view }: { view: BattleView }) {
+  const torch = Math.round(Math.max(0, Math.min(100, view.light)));
+  const light = Math.round(effectiveLight(view));
+  const bonus = Math.round(view.lightBonus);
   const band = lightBandOf(light);
   return (
-    <Tip title={`Light ${Math.round(light)} — ${LIGHT_BAND_LABEL[band]}`} content={<div class="bt-tip bt-tip__dim">{LIGHT_BAND_NOTE[band]} The torch loses a point every three of your turns.</div>}>
-      <div class="bt-light" data-testid="battle-light" data-value={Math.round(light)} data-band={band}>
+    <Tip
+      title={`Light ${light} — ${LIGHT_BAND_LABEL[band]}`}
+      content={
+        <div class="bt-tip bt-tip__dim">
+          {bonus !== 0 && (
+            <p>
+              Torch {torch}; your light source {bonus > 0 ? `adds ${bonus}` : `takes ${-bonus}`}: the dark counts {light}.
+            </p>
+          )}
+          {LIGHT_BAND_NOTE[band]} The torch loses a point every three of your turns.
+        </div>
+      }
+    >
+      <div class="bt-light" data-testid="battle-light" data-value={light} data-torch={torch} data-bonus={bonus} data-band={band}>
         <span class={`bt-light__band bt-light__band--${band}`}>{LIGHT_BAND_LABEL[band]}</span>
         <div class="bt-light__bar">
-          <div class="bt-light__fill" style={{ width: `${Math.max(0, Math.min(100, light))}%` }} />
+          {light > torch && <div class="bt-light__fill bt-light__fill--own" style={{ width: `${light}%` }} />}
+          <div class="bt-light__fill" style={{ width: `${Math.min(torch, light)}%` }} />
           {LIGHT_BANDS.filter((b) => LIGHT_BAND_MIN[b] > 1).map((b) => (
             <div key={b} class="bt-light__tick" style={{ left: `${LIGHT_BAND_MIN[b]}%` }} />
           ))}
         </div>
-        <span class="bt-light__num">{Math.round(light)}</span>
+        <span class="bt-light__num">{light}</span>
       </div>
     </Tip>
   );
@@ -119,7 +139,7 @@ export function BattleHud() {
             Paused
           </span>
         )}
-        <LightMeter light={view.light} />
+        <LightMeter view={view} />
         <span class="bt-turn" data-testid="battle-turn-count">
           Turn {view.turn}
         </span>
