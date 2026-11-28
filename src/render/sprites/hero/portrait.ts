@@ -46,13 +46,20 @@ const ORIGIN_WEAR: Record<OriginId, Wear[]> = {
   gravedigger: ['slouch'],
 };
 
-const ITEM_WEAR: Partial<Record<ItemBaseId, Wear[]>> = {
+/** Headwear drawn per head base (a test keeps it in step with the item registry). */
+export const ITEM_WEAR: Partial<Record<ItemBaseId, Wear[]>> = {
   leather_hood: ['hoodLeather'],
   iron_sallet: ['sallet'],
   plague_doctor_mask: ['plague'],
   templar_greathelm: ['greathelm'],
   bone_crown: ['crown'],
 };
+
+/** Blood shown, after the gore setting, in tenths: the key and the drawing both use exactly this value. */
+function bloodOf(c: HeroLook['condition']): number {
+  const raw = c.gore === 'off' ? 0 : (c.bloodied ?? 0) * (c.gore === 'reduced' ? 0.5 : 1);
+  return Math.round(Math.max(0, Math.min(1, raw)) * 10) / 10;
+}
 
 /** What the portrait is drawn from (copied: callers may keep mutating their look). */
 function portraitKey(look: HeroLook, size: number, frame: boolean): string {
@@ -63,7 +70,7 @@ function portraitKey(look: HeroLook, size: number, frame: boolean): string {
     look.equipment.chest?.baseId,
     look.eyes.eyeL,
     look.eyes.eyeR,
-    Math.round((c.gore === 'off' ? 0 : (c.bloodied ?? 0) * (c.gore === 'reduced' ? 0.5 : 1)) * 10),
+    bloodOf(c),
     !!c.deathsDoor,
     c.mind ?? 'steady',
     c.gore ?? 'full',
@@ -93,6 +100,11 @@ export function heroPortrait(look: HeroLook, opts: PortraitOptions = {}): PixelB
   cache.set(key, buf);
   if (cache.size > CACHE) cache.delete(cache.keys().next().value!);
   return buf;
+}
+
+/** Drop every cached portrait buffer (tests; or to free memory when leaving a run). */
+export function clearHeroPortraits(): void {
+  cache.clear();
 }
 
 /** The portrait as a cached canvas for the DOM UI (`<Icon source={…} />` or drawImage). Never draw on it. */
@@ -130,7 +142,7 @@ function drawPortrait(look: HeroLook, size: number, frame: boolean): PixelBuffer
   const chest = chestLook(look.equipment.chest?.baseId);
   const c = look.condition;
   const gore = c.gore ?? 'full';
-  const blood = gore === 'off' ? 0 : (c.bloodied ?? 0) * (gore === 'reduced' ? 0.5 : 1);
+  const blood = bloodOf(c);
   const pale = !!c.deathsDoor;
   const skin: Material = pale ? { ramp: 'bone', base: 3, shadow: 2, light: 1, soft: true } : { ramp: 'flesh', base: hooded ? 2 : 3, shadow: 1, light: 1, soft: true };
 
@@ -234,10 +246,10 @@ function drawPortrait(look: HeroLook, size: number, frame: boolean): PixelBuffer
     // eyes (the visor and the plague lenses decide what shows)
     const mode = has('sallet') ? 'visor' : has('plague') ? 'lenses' : 'open';
     if (mode !== 'lenses') {
-      eye(fig, u, 39.6, 25.4, look.eyes.eyeR, true);
-      eye(fig, u, 45.3, 24.9, look.eyes.eyeL, false);
+      eye(fig, u, NEAR_EYE[0], NEAR_EYE[1], look.eyes.eyeR, true, gore);
+      eye(fig, u, FAR_EYE[0], FAR_EYE[1], look.eyes.eyeL, false, gore);
     }
-    if (look.eyes.eyeR === 'lost' || look.eyes.eyeL === 'lost') bandage(fig, u, mode === 'open' && !hooded);
+    if (look.eyes.eyeR === 'lost' || look.eyes.eyeL === 'lost') bandage(fig, u, mode === 'open' && !hooded, look.eyes.eyeR === 'lost', look.eyes.eyeL === 'lost', gore);
   }
 
   // ---- headwear over the head
@@ -319,8 +331,27 @@ function bust(
   } else g.fillPolygon(P([[26, 47], [28, 41], [34, 45], [40, 41], [42, 47], [34, 49]]), lit(mat, 30, 42, 8));
 }
 
-/** One eye at (x, y) units; the near eye is larger. Each state keeps the cue it has on the doll. */
-function eye(g: PixelBuffer, u: number, x: number, y: number, state: EyeVisual, near: boolean): void {
+/** The eyes in 64-unit space: the near (right) eye and the far (left) one, as on the doll. */
+const NEAR_EYE: Pt = [39.6, 25.4];
+const FAR_EYE: Pt = [45.3, 24.9];
+
+/** Where a 64-unit point of the bust lands in a portrait of this size (pixel coordinates; tests and overlays). */
+export function portraitPixel(size: number, x: number, y: number): [number, number] {
+  const u = Math.round(size * ZOOM) / 64;
+  return [Math.floor(x * u) - Math.round(34 * u - size * 0.53), Math.floor(y * u) - Math.round(26 * u - size * 0.47)];
+}
+
+/** The portrait pixel at the centre of an eye (`near` = the hero's right eye). */
+export function portraitEyePixel(size: number, near: boolean): [number, number] {
+  const [x, y] = near ? NEAR_EYE : FAR_EYE;
+  return portraitPixel(size, x, y);
+}
+
+/**
+ * One eye at (x, y) units; the near eye is larger. Each state keeps the cue it has on the doll; with gore off an
+ * injured eye is a bruised, swollen slit instead of a bleeding one.
+ */
+function eye(g: PixelBuffer, u: number, x: number, y: number, state: EyeVisual, near: boolean, gore: string): void {
   const w = near ? 3 : 1.6;
   const h = near ? 1.6 : 1.3;
   // the upper lid's shadow line above every eye state
@@ -337,6 +368,11 @@ function eye(g: PixelBuffer, u: number, x: number, y: number, state: EyeVisual, 
       box(x + w * 0.25, y, w * 0.45, h, S[0]!);
       break;
     case 'injured':
+      if (gore === 'off') {
+        box(x, y, w + 1.6, h + 1.6, V[2]!);
+        box(x, y + h * 0.2, w, h * 0.5, S[1]!);
+        break;
+      }
       box(x, y, w, h, BL[4]!);
       box(x + w * 0.25, y, w * 0.45, h, BL[2]!);
       // blood running down the cheek
@@ -357,21 +393,32 @@ function eye(g: PixelBuffer, u: number, x: number, y: number, state: EyeVisual, 
   }
 }
 
-/** A lost eye's bandage: from the socket across the head to a knot at the back (under the hat brim, over hair). */
-function bandage(g: PixelBuffer, u: number, full: boolean): void {
+/**
+ * A lost eye's bandage: a pad over each lost socket and a strap to a knot at the back of the head (under the hat
+ * brim, over the hair). With only the far eye lost the strap runs above the near eye, which stays uncovered.
+ */
+function bandage(g: PixelBuffer, u: number, full: boolean, nearLost: boolean, farLost: boolean, gore: string): void {
   const t = Math.max(1, Math.round(1.8 * u));
-  const from: Pt = [44, 25];
-  const to: Pt = full ? [22, 18] : [30, 21];
-  const n = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) * u) + 1;
-  for (let i = 0; i <= n; i++) {
-    const k = i / n;
-    const x = Math.round((from[0] + (to[0] - from[0]) * k) * u);
-    const y = Math.round((from[1] + (to[1] - from[1]) * k) * u);
-    for (let d = 0; d < t; d++) if (g.get(x, y + d) >>> 24) g.set(x, y + d, d === 0 ? B[6]! : B[4]!);
+  const end: Pt = full ? [22, 18] : [30, 21];
+  const path: Pt[] = nearLost ? [[44, 25], end] : [[46.5, 24.2], [41.5, 21.6], end];
+  for (let s = 0; s + 1 < path.length; s++) {
+    const a = path[s]!;
+    const b = path[s + 1]!;
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * u) + 1;
+    for (let i = 0; i <= n; i++) {
+      const k = i / n;
+      const x = Math.round((a[0] + (b[0] - a[0]) * k) * u);
+      const y = Math.round((a[1] + (b[1] - a[1]) * k) * u);
+      for (let d = 0; d < t; d++) if (g.get(x, y + d) >>> 24) g.set(x, y + d, d === 0 ? B[6]! : B[4]!);
+    }
   }
-  // the pad over the socket, a seep of blood
-  g.fillRect(Math.round(37.5 * u), Math.round(23.6 * u), Math.max(2, Math.round(4.4 * u)), Math.max(2, Math.round(3.2 * u)), B[5]!);
-  g.set(Math.round(39.5 * u), Math.round(25.6 * u), BL[4]!);
+  const pad = (cx: number, cy: number, w: number, h: number) => {
+    g.fillRect(Math.round((cx - w / 2) * u), Math.round((cy - h / 2) * u), Math.max(2, Math.round(w * u)), Math.max(2, Math.round(h * u)), B[5]!);
+    // a seep of blood through the pad (not with gore off)
+    if (gore !== 'off') g.set(Math.round(cx * u), Math.round((cy + 0.3) * u), BL[4]!);
+  };
+  if (nearLost) pad(NEAR_EYE[0], NEAR_EYE[1], 4.4, 3.2);
+  if (farLost) pad(FAR_EYE[0] + 0.2, FAR_EYE[1], 2.4, 2.8);
   if (full) g.fillRect(Math.round(20.5 * u), Math.round(17 * u), Math.max(1, Math.round(2 * u)), Math.max(2, Math.round(3 * u)), B[5]!);
 }
 

@@ -193,7 +193,8 @@ function portraits(): PixelBuffer {
     ["death's door", { ...base, condition: { ...base.condition, deathsDoor: true, bloodied: 0.4 } }],
     ['afflicted', { ...base, condition: { ...base.condition, mind: 'afflicted' } }],
     ['virtuous', { ...base, condition: { ...base.condition, mind: 'virtuous' } }],
-    ['gore off', { ...base, condition: { ...base.condition, deathsDoor: true, bloodied: 0.9, gore: 'off' } }],
+    ['gore off', { ...base, eyes: { eyeL: 'intact', eyeR: 'injured' }, condition: { ...base.condition, deathsDoor: true, bloodied: 0.9, gore: 'off' } }],
+    ['far eye lost', { ...base, eyes: { eyeL: 'lost', eyeR: 'intact' } }],
   ];
   const heads: [string, HeroLook][] = (['leather_hood', 'iron_sallet', 'plague_doctor_mask', 'templar_greathelm', 'bone_crown'] as const).map((h) => [
     h.split('_')[h.startsWith('templar') || h.startsWith('plague') ? 1 : 0]!,

@@ -7,7 +7,7 @@ import { heroActor } from './actor';
 import type { ActorOptions, ActorSprite, HeroLook } from '../types';
 
 export { heroLook } from './look';
-export { heroPortrait, heroPortraitCanvas, type PortraitOptions, type PortraitSize } from './portrait';
+export { clearHeroPortraits, heroPortrait, heroPortraitCanvas, type PortraitOptions, type PortraitSize } from './portrait';
 export { HERO_ACTOR_SIZE, heroDef } from './actor';
 export { ORIGIN_KITS, lookOf } from './kits';
 export { WEAPONS, OFFHANDS, weaponVisual, offVisual } from './weapons';
