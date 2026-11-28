@@ -72,7 +72,7 @@ export function nodeState(node: MapNode, position: RoomId | null, moves: readonl
   if (node.id === position) return 'current';
   if (moves.includes(node.id)) return 'reachable';
   // contract-6 (R1): a fight fled from is passed, not won — the node is marked `fled`
-  if ((node as MapNode & { fled?: boolean }).fled) return 'fled';
+  if (node.fled) return 'fled';
   if (node.visited) return 'visited';
   return node.revealed ? 'known' : 'unknown';
 }

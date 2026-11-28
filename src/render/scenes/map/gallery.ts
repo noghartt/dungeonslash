@@ -35,7 +35,7 @@ function sampleChart(): PixelBuffer {
     const next: string = availableMoves(map, pos)[0]!;
     const n = map.nodes.find((x) => x.id === next)!;
     n.visited = true;
-    if (i === 1) (n as typeof n & { fled?: boolean }).fled = true;
+    if (i === 1) n.fled = true;
     pos = next;
   }
   for (const n of map.nodes) if (n.row <= 4) n.revealed = true;

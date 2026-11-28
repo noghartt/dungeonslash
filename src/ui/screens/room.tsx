@@ -150,10 +150,10 @@ export function RoomScreen(_props: ScreenProps) {
       </>
     );
   } else {
-    const last = lines.slice(-4);
+    // what happened is in the feed below; the panel only closes the room (no echo of the feed, playtest #709)
     main = (
       <>
-        <OutcomePanel title={roomTitle(room, prompt)} lines={last.length ? last : [{ text: 'Nothing more here.', tone: 'info' }]} />
+        <OutcomePanel title={roomTitle(room, prompt)} lines={[{ text: 'Nothing more to do here. What happened is written below.', tone: 'info' }]} />
         {showPack && (
           <div class="room-left room-left--pack" data-testid="room-inventory">
             <InventoryPanel title="Your pack" />

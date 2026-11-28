@@ -80,6 +80,7 @@ function HeroSummary({ m }: { m: HudModel }) {
       content={
         <div class="run-tip">
           <p>{`HP ${Math.min(m.hp, m.maxHp)}/${m.maxHp} · Stress ${m.stress}/200`}</p>
+          <p class={m.vital.pct < 35 ? 'ds-blood' : ''}>{`Weakest vital part: ${m.vital.part} ${m.vital.hp}/${m.vital.max}. Head or torso at 0 is Death's Door, whatever your total HP.`}</p>
           {m.deathsDoor && <p class="ds-blood">Death's Door: the next blow to head or torso may kill.</p>}
           {m.affliction && <p class="run-tip--stress">{`Afflicted: ${afflictionName(m.affliction as never)}`}</p>}
           {m.virtue && <p class="run-tip--good">{`Virtue: ${virtueName(m.virtue as never)}`}</p>}
@@ -99,6 +100,10 @@ function HeroSummary({ m }: { m: HudModel }) {
             <span style={{ width: `${stressPct}%` }} />
             <i />
           </span>
+        </span>
+        <span class={`run-hud__vital ${m.vital.pct < 35 ? 'run-hud__vital--low' : ''}`} data-testid="hud-vital" data-part={m.vital.part} data-pct={m.vital.pct}>
+          <span class="run-hud__vital-name">{m.vital.part === 'head' ? 'HEAD' : 'TORSO'}</span>
+          <span>{`${m.vital.hp}/${m.vital.max}`}</span>
         </span>
         <span class="run-hud__nums">
           <span>{`${Math.min(m.hp, m.maxHp)}`}</span>
@@ -145,6 +150,31 @@ export function RunHud({ extra }: { extra?: ComponentChildren }) {
         </span>
         <Counter icon="gold" value={<span data-testid="hud-gold" data-gold={m.gold}>{m.gold}</span>} testid="hud-gold-counter" title="Gold carried" tip="Coins take space and are lost on death unless they sit in the secure pouch. Banked on return." />
         <HeroSummary m={m} />
+        {m.buffs.length > 0 && (
+          <span class="run-hud__buffs" data-testid="hud-buffs">
+            {m.buffs.map((b) => (
+              <Tooltip
+                key={b.id}
+                title={`${b.positive ? 'Boon' : 'Curse'}: ${b.name}`}
+                content={
+                  <div class="run-tip">
+                    {b.description && <p>{b.description}</p>}
+                    {b.lines.map((l) => (
+                      <p key={l} class={b.positive ? 'run-tip--good' : 'ds-blood'}>
+                        {l}
+                      </p>
+                    ))}
+                    {b.left && <p class="ds-dim">{b.left}</p>}
+                  </div>
+                }
+              >
+                <span class={`run-buff run-buff--${b.positive ? 'boon' : 'curse'}`} data-testid={`hud-buff-${b.id}`} aria-label={b.name}>
+                  <Icon source={uiIcon(b.positive ? 'plus' : 'minus')} />
+                </span>
+              </Tooltip>
+            ))}
+          </span>
+        )}
         <span class="run-hud__warnings">
           {m.warnings.map((w) => (
             <Tooltip key={w.id} title={w.text} content={<div class="run-tip">{w.hint}</div>}>

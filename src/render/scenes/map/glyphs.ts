@@ -6,6 +6,7 @@ import { PixelBuffer } from '../../pixel/buffer';
 import { cachedBuffer } from '../../pixel/cache';
 import { INK, PAL } from '../../pixel/palette';
 import { parseSprite } from '../../pixel/sprite';
+import { outline } from '../../pixel/post';
 import type { RoomType } from '../../../data/ids';
 import type { NodeState } from './model';
 
@@ -303,4 +304,15 @@ export function heroMark(): PixelBuffer {
       { o: INK, B: PAL.stone[3]!, k: B[6]!, G: G[5]! },
     ),
   );
+}
+
+/** The bare ink sigil of a room type, no disc (legend, lists): 13×13, the boss 17×17, outlined in ink. */
+export function sigil(kind: GlyphKind): PixelBuffer {
+  return cachedBuffer(`map/sigil/${kind}`, () => {
+    const L = look(kind, 'known');
+    const raw = parseSprite(ROWS[kind], { s: B[6]!, a: L.a === R[1] ? BL[5]! : L.a, h: B[4]!, d: R[3]! });
+    const g = new PixelBuffer(raw.w + 2, raw.h + 2);
+    g.blit(raw, 1, 1);
+    return outline(g);
+  });
 }
