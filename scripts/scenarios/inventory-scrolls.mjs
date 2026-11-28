@@ -60,4 +60,22 @@ export async function run(t) {
   await t.navigate('stash');
   await t.waitForTestId(`inv-item-${hunter.ids.scroll}`);
   await t.waitFor(async () => (await t.eval(() => document.querySelector('[data-testid="scroll-slot-0"]')?.getAttribute('data-state'))) === 'full', { label: 'slot unsealed after recovery' });
+
+  t.step('a concussed occultist (INT 14 → 12, 2 → 1 slots): the seal on slot 2 still names the concussion');
+  const occ = await buildState({
+    origin: 'occultist',
+    edit: ({ hero, body, ctx, ids }) => {
+      body.addWound(hero.body, 'concussion', ctx, { part: 'head' });
+      ids.second = hero.inventory.scrolls[1].id;
+    },
+  });
+  await t.loadState(occ.state);
+  await t.navigate('stash');
+  await t.waitForTestId(`inv-item-${occ.ids.second}`);
+  const occStates = await t.eval(() => [0, 1].map((i) => document.querySelector(`[data-testid="scroll-slot-${i}"]`)?.getAttribute('data-state')));
+  t.assert(occStates[0] === 'full' && occStates[1] === 'sealed', `slot 1 open, slot 2 sealed, got ${occStates.join(',')}`);
+  await t.hover(`inv-item-${occ.ids.second}`);
+  await t.waitForTestId('item-tooltip-warning');
+  const occWhy = await t.text('item-tooltip-warning');
+  t.assert(/Concussion/.test(occWhy), `the seal must name the concussion at a higher INT threshold, got "${occWhy}"`);
 }

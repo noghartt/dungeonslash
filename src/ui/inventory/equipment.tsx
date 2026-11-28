@@ -13,7 +13,7 @@ import type { EquipSlot, ProstheticSocket } from '../../data/ids';
 import { usableHands } from '../../sim/body';
 import { carriedItems } from '../../sim/inventory';
 import { baseOf, itemName } from '../../sim/items';
-import { computeStats, statBreakdown } from '../../sim/stats';
+import { computeStats, scrollSlotsFromInt, statBreakdown } from '../../sim/stats';
 import type { Hero, ItemInstance } from '../../sim/types';
 import { hideTooltip, showTooltip } from '../base';
 import { drag } from './drag';
@@ -218,15 +218,17 @@ export function EquipmentDoll({ noSockets = false, class: cls }: EquipmentDollPr
 export function sealInfo(hero: Hero, ctx: Parameters<typeof computeStats>[1]): { slots: number; reason: string } {
   const computed = computeStats(hero, ctx);
   const slots = Math.max(0, Math.floor(computed.stats.scrollSlots));
-  // a slot lost through Intellect names what lowers Intellect (a concussion, a curse…), not just "Intellect"
+  // what lowers the stat: negative scrollSlots parts, and whatever lowers Intellect when getting that Intellect
+  // back would cross a slot threshold (sim/stats `scrollSlotsFromInt`), whatever the sign of the INT-derived part
   const lowering: string[] = [];
   for (const m of statBreakdown(computed, 'scrollSlots')) {
-    if (m.value >= 0) continue;
-    if (m.source.kind === 'attribute' && m.source.id === 'INT') {
-      const int = statBreakdown(computed, 'INT').filter((x) => x.value < 0);
-      if (int.length) for (const x of int) lowering.push(`${x.source.label ?? x.source.id} ${x.value} INT`);
-      else lowering.push(`Intellect ${computed.attributes.INT}`);
-    } else lowering.push(m.source.label ?? m.source.id);
+    if (m.value < 0 && !(m.source.kind === 'attribute' && m.source.id === 'INT')) lowering.push(m.source.label ?? m.source.id);
+  }
+  const intDown = statBreakdown(computed, 'INT').filter((x) => x.kind === 'flat' && x.value < 0);
+  const lostInt = -intDown.reduce((sum, x) => sum + x.value, 0);
+  const int = computed.attributes.INT;
+  if (lostInt > 0 && scrollSlotsFromInt(int + lostInt) > scrollSlotsFromInt(int)) {
+    for (const x of intDown) lowering.push(`${x.source.label ?? x.source.id} ${x.value} INT`);
   }
   const unique = [...new Set(lowering)];
   const why = unique.length ? unique.join(', ') : `Intellect ${computed.attributes.INT}`;
