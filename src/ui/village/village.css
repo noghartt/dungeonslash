@@ -241,6 +241,7 @@
 
 .ds-village-hero__foot {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   border-top: 1px solid var(--ds-stone-700);
   padding-top: 3px;

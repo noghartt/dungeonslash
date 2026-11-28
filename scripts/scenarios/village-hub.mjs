@@ -68,10 +68,11 @@ export async function run(t) {
   await t.press('Escape');
   await t.waitForScreen('village');
 
-  t.step('post-expedition state: notices, unspent points badge, wounds & affliction');
+  t.step('post-expedition state: notices, death debt, unspent points badge, wounds & affliction');
   const s = await t.state();
   s.meta.expeditions = 1;
   s.village.gold = 410;
+  s.village.debt = 45;
   s.village.shops.market = { id: 'market', offers: [], buyback: [], restockedAt: 1 };
   s.lastRun = {
     outcome: 'extracted',
@@ -80,6 +81,7 @@ export async function run(t) {
     depth: 2,
     counters: { roomsEntered: 9, roomsCleared: 8, fights: 5, kills: 11, bossesKilled: 1, xpGained: 180, deepest: 2 },
     gold: 160,
+    debtRepaid: 25,
     items: [{ baseId: 'silver_chalice', rarity: 'common', count: 1 }],
     itemsValue: 120,
     levelsGained: 1,
@@ -96,6 +98,8 @@ export async function run(t) {
 
   await t.assert((await t.text('village-tree-badge')).includes('+2'), 'tree unspent points badge shown');
   await t.assert(await t.exists('village-notice-last-run'), 'last run notice shown');
+  await t.assert(await t.exists('village-notice-debt'), 'death debt notice shown');
+  await t.assert((await t.text('village-debt')).includes('45g'), 'death debt chip in hero summary');
   await t.assert(await t.exists('village-notice-restocked'), 'shops restocked notice shown');
   await t.assert(await t.exists('village-notice-wounds'), 'untreated wound notice shown');
   await t.assert(await t.exists('village-notice-affliction'), 'affliction notice shown');
