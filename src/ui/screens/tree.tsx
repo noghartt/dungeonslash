@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isNotImplemented } from '../../core/errors';
 import { appEvents, back, game, navigate } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
-import { hero as heroSignal, run as runSignal } from '../../app/store';
+import { hero as heroSignal, run as runSignal, state as stateSignal } from '../../app/store';
 import { uiSound } from '../../app/ui-sound';
 import { TREE_START_NODES } from '../../data/ids';
 import { TREE_NODES, findTreeNode } from '../../data/tree';
@@ -15,7 +15,7 @@ import { useItem } from '../../sim/run';
 import { allocateNode, allocatePath, canAllocate, canRefund, pathToNode } from '../../sim/stats';
 import type { FailReason, Hero, Result, StatContext, TreeNodeId } from '../../sim/types';
 import { Button, Modal, Panel, hideTooltip, showTooltip, viewRect } from '../base';
-import { DEFAULT_ZOOM, NodeTooltip, TreeLegend, TreeView, ZOOMS, conditionalLines, nodeStates, reasonText, searchNodes, treeDelta } from '../tree';
+import { DEFAULT_ZOOM, NodeTooltip, TreeLegend, TreeView, ZOOMS, conditionalLines, fightInProgress, nodeStates, reasonText, searchNodes, treeDelta } from '../tree';
 import type { TreeViewControl } from '../tree';
 import '../tree/tree.css';
 
@@ -34,6 +34,8 @@ const letheOf = (h: Hero) => carriedItems(h).filter((i) => i.baseId === 'lethe_w
 export function TreeScreen({ params }: ScreenProps) {
   const h = heroSignal.value;
   const r = runSignal.value;
+  // no build changes in a live fight: the chart stays readable, clicks only explain
+  const locked = fightInProgress(stateSignal.value);
   const ctx: StatContext | undefined = r ? { light: r.light, buffs: r.buffs } : undefined;
   const control = useRef<TreeViewControl | null>(null);
   const tipLeft = useRef<HTMLDivElement>(null);
@@ -67,6 +69,10 @@ export function TreeScreen({ params }: ScreenProps) {
     const node = findTreeNode(hoverId);
     if (!node) return null;
     const state = states.get(hoverId) ?? 'unallocated';
+    if (locked) {
+      const path = state === 'allocated' ? [] : pathToNode(h, hoverId);
+      return { node, state, path, cost: path.length, delta: path.length ? treeDelta(h, path, [], ctx) : [], conditional: [], action: { text: reasonText('in_combat'), ok: false } };
+    }
     if (refund) {
       if (state !== 'allocated') return { node, state, path: [] as TreeNodeId[], cost: 0, delta: [], conditional: [], action: { text: 'Only allocated nodes can be forgotten.', ok: false } };
       const check = canRefund(h, hoverId, ctx);
@@ -89,7 +95,7 @@ export function TreeScreen({ params }: ScreenProps) {
         ? { text: h.skillPoints === 0 ? 'No passive points to spend.' : `Needs ${cost} points: you have ${h.skillPoints}.`, ok: false }
         : { text: cost === 1 ? 'Click to allocate.' : `Click to allocate the path (${cost} points).`, ok: true };
     return { node, state, path, cost, delta: treeDelta(h, path, [], ctx), conditional: conditionalLines(path), action };
-  }, [h, hoverId, refund, states, letheCount, r?.light]);
+  }, [h, hoverId, refund, states, letheCount, r?.light, locked]);
 
   // the path preview starts at the allocated node it grows from
   const drawnPath = useMemo(() => {
@@ -143,6 +149,10 @@ export function TreeScreen({ params }: ScreenProps) {
 
   const activate = (id: TreeNodeId): void => {
     const state = states.get(id) ?? 'unallocated';
+    if (fightInProgress(stateSignal.peek())) {
+      uiSound('error');
+      return say(reasonText('in_combat'));
+    }
     if (refund) {
       if (state !== 'allocated') return say('Only allocated nodes can be forgotten.');
       const check = canRefund(h, id, contextOf());
@@ -225,9 +235,9 @@ export function TreeScreen({ params }: ScreenProps) {
         statesKey={statesKey}
         matches={matches}
         hovered={hoverId}
-        path={refund ? [] : drawnPath}
-        pathAffordable={!!preview && preview.cost <= h.skillPoints}
-        refundTarget={refund && preview?.state === 'allocated' ? hoverId : null}
+        path={refund && !locked ? [] : drawnPath}
+        pathAffordable={!locked && !!preview && preview.cost <= h.skillPoints}
+        refundTarget={refund && !locked && preview?.state === 'allocated' ? hoverId : null}
         initialFocus={focus}
         insetTop={TOP_BAR}
         control={control}
@@ -259,7 +269,12 @@ export function TreeScreen({ params }: ScreenProps) {
         <span class="ds-label ds-tree-bar__matches" data-testid="tree-search-count" data-count={matches.length}>
           {query ? `${matches.length} found${matches.length > 1 ? ' · ⏎ next' : ''}` : ''}
         </span>
-        <Button testid="tree-refund" size="small" selected={refund} onClick={() => setRefund(!refund)} title="Forget allocated nodes with Lethe Water">
+        {locked && (
+          <span class="ds-tree-bar__locked" data-testid="tree-locked" title={reasonText('in_combat')}>
+            Locked
+          </span>
+        )}
+        <Button testid="tree-refund" size="small" disabled={locked} selected={refund && !locked} onClick={() => setRefund(!refund)} title="Forget allocated nodes with Lethe Water">
           Forget ×{letheCount}
         </Button>
         <Button testid="tree-zoom-out" size="small" disabled={zoom <= 0} onClick={() => control.current?.zoomBy(-1)} title="Zoom out (-)">
