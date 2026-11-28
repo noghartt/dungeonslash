@@ -126,6 +126,34 @@ export function Supplies({ hero }: { hero: Hero }) {
   );
 }
 
+/**
+ * Take everything that fits from a loot pile (Take all): every item is tried (a big one that does not fit does not
+ * stop the small ones), each first on a copy so a refusal costs no error sound per item, then committed through
+ * game.act; one note says how many stayed and why. Returns the counts.
+ */
+export function takeAllFrom(gridId: GridId): { took: number; left: number } {
+  // try every item (a big one that does not fit must not stop the small ones); each move is first tried on a
+  // copy so a refusal costs no error sound per item, then committed through game.act
+  const ids = (findGrid(state.peek(), gridId)?.items ?? []).map((p) => p.item.id);
+  const copy = structuredClone(state.peek());
+  let took = 0;
+  let left = 0;
+  let why: Result<unknown> | null = null;
+  for (const id of ids) {
+    const trial = quickMove(copy, id);
+    if (!trial.ok) {
+      left += 1;
+      why = trial;
+      continue;
+    }
+    const res = perform('quickMove', (s) => quickMove(s, id), null);
+    if (res?.ok) took += 1;
+  }
+  if (took) uiSound('pickup');
+  if (left && why && !why.ok) flash(`${left} left behind: ${reasonText(why.reason, why.message)}`);
+  return { took, left };
+}
+
 export interface LootPanelProps {
   gridId?: GridId;
   title?: ComponentChildren;
@@ -139,25 +167,7 @@ export function LootPanel({ gridId = 'loot', title = 'Spoils', rows, class: cls 
   const grid = findGrid(state.value, gridId);
   const count = grid?.items.length ?? 0;
   const takeAll = (): void => {
-    // try every item (a big one that does not fit must not stop the small ones); each move is first tried on a
-    // copy so a refusal costs no error sound per item, then committed through game.act
-    const ids = (findGrid(state.peek(), gridId)?.items ?? []).map((p) => p.item.id);
-    const copy = structuredClone(state.peek());
-    let took = 0;
-    let left = 0;
-    let why: Result<unknown> | null = null;
-    for (const id of ids) {
-      const trial = quickMove(copy, id);
-      if (!trial.ok) {
-        left += 1;
-        why = trial;
-        continue;
-      }
-      const res = perform('quickMove', (s) => quickMove(s, id), null);
-      if (res?.ok) took += 1;
-    }
-    if (took) uiSound('pickup');
-    if (left && why && !why.ok) flash(`${left} left behind: ${reasonText(why.reason, why.message)}`);
+    takeAllFrom(gridId);
   };
   return (
     <Panel
