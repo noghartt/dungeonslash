@@ -51,7 +51,13 @@ if (bad) {
   def('bad', 'wrong_size', 8, 8, (ctx, w, h) => { ctx.fillStyle = PALETTE[2]; ctx.fillRect(0, 0, w, h); ctx.fillStyle = PALETTE[4]; ctx.fillRect(1, 1, 3, 3); }, { w: 16, h: 16 });
   def('bad', 'half_transparent', 16, 16, (ctx, w, h) => { ctx.fillStyle = PALETTE[2]; ctx.fillRect(0, 0, 8, 16); ctx.fillStyle = PALETTE[4]; ctx.fillRect(8, 0, 4, 16); });
 }
-const groups = [...new Set(assets.map((a) => a.group))];
+let groups = [...new Set(assets.map((a) => a.group))];
+let manifestPalette = PALETTE;
+const variantName = q.get('variant');
+if (variantName === 'empty') { assets.length = 0; groups = []; }
+if (variantName === 'nopalette') manifestPalette = [];
+if (variantName === 'emptygroup') groups.push('ghost');
+if (variantName === 'badsize') assets[0].w = 0;
 const wanted = location.hash.slice(1);
 const app = document.getElementById('app');
 for (const a of assets) {
@@ -65,5 +71,5 @@ for (const a of assets) {
   app.appendChild(c);
 }
 if (crash) setTimeout(() => { throw new Error('fixture gallery exploded'); }, 50);
-window.__gallery = { ready: true, groups, assets: assets.map(({ id, group, w, h }) => ({ id, group, w, h })), palette: PALETTE };
+window.__gallery = { ready: true, groups, assets: assets.map(({ id, group, w, h }) => ({ id, group, w, h })), palette: manifestPalette };
 </script></body></html>

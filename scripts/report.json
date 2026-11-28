@@ -1,0 +1,14 @@
+{
+  "url": "http://127.0.0.1:53925",
+  "page": "/jukebox.html",
+  "seconds": 20,
+  "items": [],
+  "pageErrors": [],
+  "summary": {
+    "items": 0,
+    "errors": 0,
+    "warnings": 0,
+    "pageErrors": 0
+  },
+  "fatal": "refusing to clear /Users/noghartt/.config/pi/agent/experimental/durable-sessions/d38253a1d6917ead02e44502/1795892257621-c5a0afee-f74d-4c64-9df2-e932db8ebf6e/worktrees/sw30-0/scripts: it is not empty and was not created by these tools. Choose another --out, or delete it yourself."
+}

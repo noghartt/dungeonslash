@@ -9,6 +9,7 @@ const bad = q.get('variant') === 'bad';
 const SR = 32000;
 const tracks = ['good_track'], sfx = ['good_sfx'];
 const loopSeconds = { good_track: 4 };
+if (q.get('variant') === 'empty') { tracks.length = 0; sfx.length = 0; }
 if (bad) { tracks.push('silent_track', 'clipping_track', 'dc_track', 'seam_track'); sfx.push('silent_sfx', 'clipping_sfx'); loopSeconds.seam_track = 3; }
 async function render(seconds, build) {
   const ctx = new OfflineAudioContext(2, Math.round(SR * seconds), SR);

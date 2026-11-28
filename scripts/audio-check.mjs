@@ -16,11 +16,12 @@
 // (first-pass offset). One render of intro + loop + 0.5 s is made and the sample step / level across the barline at
 // t = intro + loop is compared with the local step (the sequencer schedules continuously across wraps, so the seam is
 // measured inside a single render, not between the start and end of a truncated capture).
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseCli } from './lib/args.mjs';
 import { f32FromBase64, measure, renderPlot, seamAt } from './lib/audio.mjs';
 import { launchBrowser, waitForReady, watchPage } from './lib/browser.mjs';
+import { prepareOutDir } from './lib/outdir.mjs';
 import { writePng } from './lib/png.mjs';
 import { c, fmt, pct, slug, table } from './lib/report.mjs';
 import { resolveBase } from './lib/server.mjs';
@@ -66,13 +67,19 @@ try {
   base = await resolveBase(values.url, process.cwd());
   report.url = base.url;
   browser = await launchBrowser();
-  rmSync(values.out, { recursive: true, force: true });
-  mkdirSync(values.out, { recursive: true });
+  prepareOutDir(values.out);
   const page = await browser.newPage();
   const sink = watchPage(page);
   await page.goto(base.url + values.page, { waitUntil: 'load' });
   await waitForReady(page, '__jukebox', 20000);
   const manifest = await page.evaluate(() => ({ tracks: [...window.__jukebox.tracks], sfx: [...window.__jukebox.sfx], loops: window.__jukebox.loopSeconds ?? {}, intros: window.__jukebox.introSeconds ?? {} }));
+  const ids = (a) => Array.isArray(a) && a.every((x) => typeof x === 'string' && x);
+  const bad = (m) => { throw new Error(`malformed window.__jukebox: ${m}`); };
+  if (!ids(manifest.tracks) || !ids(manifest.sfx)) bad('`tracks` and `sfx` must be arrays of id strings');
+  if (new Set([...manifest.tracks, ...manifest.sfx]).size !== manifest.tracks.length + manifest.sfx.length) bad('duplicate ids');
+  if (manifest.tracks.length === 0 && !values.sfx) bad('no tracks registered');
+  if (manifest.sfx.length === 0 && !values.tracks) bad('no sfx registered');
+  for (const [k, v] of [...Object.entries(manifest.loops), ...Object.entries(manifest.intros)]) if (typeof v !== 'number' || !(v >= 0)) bad(`loopSeconds/introSeconds["${k}"] must be a number >= 0`);
   const all = [...manifest.tracks.map((id) => ({ kind: 'track', id })), ...manifest.sfx.map((id) => ({ kind: 'sfx', id }))];
   const unknown = positionals.filter((p) => !all.some((a) => a.id === p));
   if (unknown.length) throw new Error(`unknown id(s): ${unknown.join(', ')}. Tracks: ${manifest.tracks.join(', ')}. SFX: ${manifest.sfx.join(', ')}`);

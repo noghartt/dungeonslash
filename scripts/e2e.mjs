@@ -6,13 +6,14 @@
 //        --scenarios <dir>  scenario folder (default scripts/scenarios)   --out <dir>  (default artifacts/e2e)
 //        --headed  show the browser   --list  list scenarios   --timeout <ms>  per-scenario cap (default 60000)
 // Artifacts: <out>/<scenario>/NN-*.png, log.txt, console.txt, state.json; on failure also failure.png and dom.html.
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseCli } from './lib/args.mjs';
 import { launchBrowser, watchPage } from './lib/browser.mjs';
 import { Driver } from './lib/driver.mjs';
-import { c, table } from './lib/report.mjs';
+import { ensureOutDir, resetChild } from './lib/outdir.mjs';
+import { c, slug, table } from './lib/report.mjs';
 import { resolveBase } from './lib/server.mjs';
 
 const { values, positionals } = parseCli({
@@ -39,13 +40,14 @@ if (!files.length) { console.error(`e2e: no scenarios in ${dir}`); process.exit(
 let base, browser;
 const results = [];
 try {
+  ensureOutDir(values.out);
   base = await resolveBase(values.url, process.cwd());
   browser = await launchBrowser({ headed: values.headed });
   for (const file of files) {
     const mod = await import(pathToFileURL(file).href);
-    const name = mod.name ?? basename(file, '.mjs');
-    const outDir = join(values.out, name);
-    rmSync(outDir, { recursive: true, force: true });
+    if (typeof mod.run !== 'function') throw new Error(`${file} does not export an async run(t) function`);
+    const name = slug(mod.name ?? basename(file, '.mjs'));
+    const outDir = resetChild(values.out, name);
     const vp = mod.viewport ?? { width: 1280, height: 720 };
     const context = await browser.createBrowserContext();
     const page = await context.newPage();

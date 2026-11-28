@@ -14,11 +14,12 @@
 //        --strict            warnings fail the run too          --all   print every asset, not only flagged ones
 // Exit: 1 on hard failures (blank, size mismatch, missing asset, page errors, non-determinism), or warnings with --strict.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseCli } from './lib/args.mjs';
 import { launchBrowser, waitForReady, watchPage } from './lib/browser.mjs';
 import { hexToRgb, imageStats, scaleNearest } from './lib/image.mjs';
+import { prepareOutDir } from './lib/outdir.mjs';
 import { decodePng, writePng } from './lib/png.mjs';
 import { c, fmt, pct, slug, table } from './lib/report.mjs';
 import { resolveBase } from './lib/server.mjs';
@@ -114,6 +115,23 @@ const buildSheet = (page, group, levels, scaleOverride) => page.evaluate(async (
   return out;
 }, group, levels, scaleOverride ?? null);
 
+/** A broken registration must not pass with zero checks: reject empty or malformed manifests. */
+function validateManifest(m) {
+  const bad = (msg) => { throw new Error(`malformed window.__gallery: ${msg}`); };
+  if (!Array.isArray(m.groups) || m.groups.length === 0 || m.groups.some((g) => typeof g !== 'string' || !g)) bad('`groups` must be a non-empty array of names');
+  if (new Set(m.groups).size !== m.groups.length) bad('duplicate group names');
+  if (!Array.isArray(m.assets) || m.assets.length === 0) bad('`assets` must be a non-empty array');
+  const seen = new Set();
+  for (const a of m.assets) {
+    if (!a || typeof a.id !== 'string' || !a.id || !m.groups.includes(a.group)) bad(`asset ${JSON.stringify(a)} needs a string id and a listed group`);
+    if (!Number.isInteger(a.w) || !Number.isInteger(a.h) || a.w <= 0 || a.h <= 0) bad(`asset ${a.group}/${a.id} needs positive integer w and h`);
+    if (seen.has(`${a.group}/${a.id}`)) bad(`duplicate asset ${a.group}/${a.id}`);
+    seen.add(`${a.group}/${a.id}`);
+  }
+  for (const g of m.groups) if (!m.assets.some((a) => a.group === g)) bad(`group "${g}" has no assets`);
+  if (!Array.isArray(m.palette) || m.palette.length === 0 || m.palette.some((h) => typeof h !== 'string' || !/^#[0-9a-f]{6}$/i.test(h))) bad('`palette` must be a non-empty array of #rrggbb strings');
+}
+
 const fromDataUrl = (u) => Buffer.from(u.slice(u.indexOf(',') + 1), 'base64');
 const sha1 = (buf) => createHash('sha1').update(buf).digest('hex').slice(0, 12);
 
@@ -147,7 +165,7 @@ function analyse(item, declaredMap, palette) {
   opaque = st.visible;
   offenders.sort((a, b) => b.count - a.count);
   const offPct = opaque ? off / opaque : 0;
-  if (palette.length && st.visible && offPct > maxOff) {
+  if (st.visible && offPct > maxOff) {
     const w = offenders.slice(0, 3).map((o) => `${o.color}x${o.count}->${o.nearest}(d${o.distance})`).join(' ');
     flag('warn', 'off-palette', `${pct(offPct)} of pixels off the master palette (${offenders.length} colours); worst: ${w}`);
   }
@@ -171,18 +189,17 @@ try {
   base = await resolveBase(values.url, process.cwd());
   report.url = base.url;
   browser = await launchBrowser();
-  rmSync(values.out, { recursive: true, force: true });
-  mkdirSync(values.out, { recursive: true });
+  prepareOutDir(values.out);
 
   // 1. manifest from the un-filtered page
   const first = await openGroup(browser, base.url, null);
   const manifest = await first.page.evaluate(() => JSON.parse(JSON.stringify({ groups: window.__gallery.groups, assets: window.__gallery.assets, palette: window.__gallery.palette })));
+  validateManifest(manifest);
   report.pageErrors.push(...first.sink.errors);
   await first.page.close();
   const palette = manifest.palette.map(hexToRgb);
   palette.hex = manifest.palette.map((h) => h.toLowerCase());
   report.palette = palette.length;
-  if (!palette.length) console.log(c.yellow('warning: __gallery.palette is empty; palette check skipped'));
   const wanted = positionals.length ? positionals : manifest.groups;
   const unknown = wanted.filter((g) => !manifest.groups.includes(g));
   if (unknown.length) throw new Error(`unknown group(s): ${unknown.join(', ')}. Available: ${manifest.groups.join(', ')}`);
@@ -191,6 +208,7 @@ try {
 
   for (const group of wanted) {
     const { page, sink, items } = await openGroup(browser, base.url, group);
+    if (!items.length) throw new Error(`group "${group}" rendered no <canvas data-asset> elements on ${values.page}#${group}`);
     const results = items.map((it) => analyse(it, declaredMap, palette));
     // declared but not rendered
     for (const a of manifest.assets.filter((x) => x.group === group)) {

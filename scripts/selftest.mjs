@@ -4,18 +4,19 @@
 // Fixture pages live in scripts/fixtures/pages (served statically); outputs go to artifacts/selftest/.
 // Usage: pnpm tools:selftest
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { BOUNDARY_FIXTURES } from './fixtures/boundaries.mjs';
 import { join } from 'node:path';
 import { measure, seamAt } from './lib/audio.mjs';
+import { prepareOutDir } from './lib/outdir.mjs';
 import { Canvas, imageStats, scaleNearest } from './lib/image.mjs';
 import { decodePng, encodePng } from './lib/png.mjs';
 import { c, table } from './lib/report.mjs';
 import { startStatic } from './lib/server.mjs';
 
 const OUT = 'artifacts/selftest';
-rmSync(OUT, { recursive: true, force: true });
+prepareOutDir(OUT);
 const results = [];
 for (const [variant, files] of Object.entries(BOUNDARY_FIXTURES)) {
   for (const [rel, text] of Object.entries(files)) {
@@ -115,6 +116,45 @@ try {
   await check('art:check fails on a gallery page error', async () => {
     const r = await sh(['scripts/art-check.mjs', '--url', U, '--page', '/gallery.html?variant=crash', '--out', `${OUT}/art-crash`]);
     must(r.code === 1 && r.out.includes('fixture gallery exploded'), r.out);
+  });
+  await check('art:check rejects empty / malformed manifests (zero checks must not pass, even without --strict)', async () => {
+    for (const v of ['empty', 'nopalette', 'emptygroup', 'badsize']) {
+      const r = await sh(['scripts/art-check.mjs', '--url', U, '--page', `/gallery.html?variant=${v}`, '--out', `${OUT}/art-${v}`]);
+      must(r.code === 1 && r.out.includes('malformed window.__gallery'), `variant ${v}: expected exit 1 + "malformed window.__gallery":\n${r.out}`);
+    }
+    const r = await sh(['scripts/art-check.mjs', '--url', U, '--out', `${OUT}/art-nogroup`, 'nope']);
+    must(r.code === 1 && r.out.includes('unknown group'), 'unknown group selection must fail');
+  });
+  await check('audio:check rejects an empty jukebox', async () => {
+    const r = await sh(['scripts/audio-check.mjs', '--url', U, '--page', '/jukebox.html?variant=empty', '--out', `${OUT}/audio-empty`]);
+    must(r.code === 1 && r.out.includes('no tracks registered'), r.out);
+    const u = await sh(['scripts/audio-check.mjs', '--url', U, '--out', `${OUT}/audio-unknown`, 'nope']);
+    must(u.code === 1 && u.out.includes('unknown id'), 'unknown id selection must fail');
+  });
+  await check('tools never delete a directory they do not own (--out src, sentinel files, cwd)', async () => {
+    const sentinel = `${OUT}/sentinel`;
+    mkdirSync(sentinel, { recursive: true });
+    writeFileSync(`${sentinel}/keep.txt`, 'precious');
+    const probes = [['scripts/art-check.mjs'], ['scripts/audio-check.mjs'], ['scripts/e2e.mjs', ...scen, 'flow']];
+    for (const [tool, ...rest] of probes) {
+      for (const out of [sentinel, 'src', '.', 'scripts']) {
+        const r = await sh([tool, '--url', U, '--out', out, ...rest]);
+        must(r.code !== 0 && /refusing/.test(r.out), `${tool} --out ${out} should refuse:\n${r.out}`);
+      }
+    }
+    must(readFileSync(`${sentinel}/keep.txt`, 'utf8') === 'precious', 'sentinel file was touched');
+    must(existsSync('src/main.tsx') && existsSync('scripts/e2e.mjs'), 'source files were deleted!');
+    // an owned directory is reused and cleared; unrelated siblings of an e2e scenario survive
+    const owned = `${OUT}/owned`;
+    const a = await sh(['scripts/art-check.mjs', '--url', U, '--out', owned]);
+    must(a.code === 0, a.out);
+    writeFileSync(`${owned}/stale.txt`, 'x');
+    const b = await sh(['scripts/art-check.mjs', '--url', U, '--out', owned]);
+    must(b.code === 0 && !existsSync(`${owned}/stale.txt`), 'owned dir should be cleared on rerun');
+    const e = `${OUT}/e2e-keep`;
+    await sh(['scripts/e2e.mjs', '--url', U, ...scen, '--out', e, 'flow']);
+    await sh(['scripts/e2e.mjs', '--url', U, ...scen, '--out', e, 'bad-assert']);
+    must(existsSync(`${e}/flow/log.txt`) && existsSync(`${e}/bad-assert/log.txt`), 'e2e must only reset the scenario it runs');
   });
   await check('audio:check passes clean audio', async () => {
     const r = await sh(['scripts/audio-check.mjs', '--url', U, '--out', `${OUT}/audio-good`]);
