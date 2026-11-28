@@ -168,6 +168,13 @@ new map, keep everything) or `extract(state, 'boss')`.
   — prosthetics), stress is wrung down to at most 50 (`DEATH_STRESS_CAP`), statuses cleared, HP 25% to the torso,
   some to the head, 25% spread — level, XP and tree kept. Without this a single death (three mangled limbs, stress
   130, no gold for the Surgeon) locked the hero out of the game: the bot never recovered from its first death.
+* **Burial kit** (R4b, #709, contract-8): the Gravedigger also leaves `rusted_shortsword`, `tattered_robe`, 1 `ration`
+  and 1 `torch_bundle` in the stash, flagged `charity` (merchants pay at most 1 gold a unit; charity stacks only with
+  charity); a piece that does not fit the stash is put on the naked hero instead (equipment slots, pockets) and the
+  log says so — nothing in the stash is ever displaced. A dead-broke hero of any origin can walk back in armed. Every
+  origin's kit tools are shop staples, and the market always sells the cheapest base of every weapon type and armour
+  slot (`cheapestPerClass`, derived from the item data; a class whose only base drops deeper — the scythe — is sold at
+  that base's item level) (R4a).
 * **Death debt** (ruling #376, contract-4): the patch-up is not free. The Gravedigger bills `DEATH_FEE_PCT` = 50 % of
   what the Surgeon (each mended wound's `surgeonCost`) and the Chapel (`stressReliefPrice` of the stress taken off)
   would have charged, at least `DEATH_FEE_MIN` = 25 gold, from banked gold at once (`gold` event `deathFee`); what
@@ -198,10 +205,10 @@ the peddler trades in carried `gold_coins` inside its room.
 
 | Shop | buy % | sell % | Buys | Staples (unlimited) | Random stock per restock |
 |---|---|---|---|---|---|
-| market (Pale Market) | 100 | 35 | everything | ration, torch_bundle, bandage, torch, rope_belt, satchel, basic armour | 1–2 armour, 0–1 jewellery, 1–2 of coin_purse / crypt_key / lantern |
-| smithy (Iron & Ichor) | 110 | 45 | weapon, offhand, armour, jewellery, rune | rusted_shortsword, hatchet, mace, spear, wooden_buckler, leather_jerkin, leather_greaves | 3–5 weapons, 1–2 off-hands, 3–4 armour (common 60 / magic 32 / rare 8), 0–1 rune |
+| market (Pale Market) | 100 | 35 | everything | ration, torch_bundle, bandage, torch, lantern, rope_belt, satchel, the cheapest weapon and armour of each class (rusted_shortsword, hatchet, wooden_buckler, tattered_robe, hood, trousers, boots, gloves) | 1–2 armour, 0–1 jewellery, 1–2 of coin_purse / crypt_key / lantern |
+| smithy (Iron & Ichor) | 110 | 45 | weapon, offhand, armour, jewellery, rune | every origin kit (R4: longsword, kite_shield, chainmail, serrated_cleaver, flintlock_pistol, hunter_coat, ritual_dagger, grimoire_catalyst, gravedigger_shovel, lantern) + rusted_shortsword, hatchet, mace, spear, wooden_buckler, leather_jerkin, leather_greaves | 3–5 weapons, 1–2 off-hands, 3–4 armour (common 60 / magic 32 / rare 8), 0–1 rune |
 | apothecary | 110 | 45 | consumable, ammo, oil | bandage, tourniquet, splint, antiseptic, smelling_salts, blood_vial, antidote, ration, torch_bundle, quicksilver_bullets, **return_bell** (the one sure way out, always for sale) | 2–4 of greater_blood_vial / laudanum / field_surgery_kit / fire_bomb / throwing_knives, 1–3 oils, 0–1 apothecary_box |
-| scriptorium | 115 | 45 | scroll, tome | scroll_case | 3–5 scrolls, 0–1 tome |
+| scriptorium | 115 | 45 | scroll, tome | scroll_case, grimoire_catalyst, ritual_dagger, occult_vestments | 3–5 scrolls, 0–1 tome |
 | vault | 110 | 40 | container, belt, backpack | containers, leather_belt, rucksack | 0–2 of bandolier / gravedigger_pack / pilgrim_reliquary |
 | chapel (Chapel of Ash) | 100 | 40 | valuable | lethe_water | 1–2 holy_water |
 | surgeon | 100 | 40 | prosthetic | hook_hand, peg_leg, glass_eye, splint, field_surgery_kit | 0–2 of clockwork_arm / iron_leg / eldritch_eye |

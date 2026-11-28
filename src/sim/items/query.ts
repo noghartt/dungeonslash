@@ -197,9 +197,9 @@ export function carriedStressPerRoom(items: readonly ItemInstance[]): number {
   return total;
 }
 
-/** Same base, stackable, different instances, same provenance (`foundThisRun`) and room in at least one of them. */
+/** Same base, stackable, different instances, same provenance (`foundThisRun`, `charity`) and room in at least one of them. */
 export function canStack(a: ItemInstance, b: ItemInstance): boolean {
-  if (a.id === b.id || a.baseId !== b.baseId || !!a.foundThisRun !== !!b.foundThisRun) return false;
+  if (a.id === b.id || a.baseId !== b.baseId || !!a.foundThisRun !== !!b.foundThisRun || !!a.charity !== !!b.charity) return false;
   const max = baseOf(a).maxStack;
   return max > 1 && (a.stack < max || b.stack < max);
 }
@@ -220,8 +220,11 @@ export const AFFIX_TIER_VALUE = 0.12;
  * Gold value of the whole stack (contents of containers not included):
  * `base.value × RARITY_VALUE × (1 + 0.12 × Σ tiers of non-curse affixes) × charge factor + socketed runes`,
  * times the stack, rounded, at least 1. Charge factor (scrolls) = 0.4 + 0.6 × charges / fresh charges.
+ * Charity items (contract-8, the burial kit) are worth 1 per unit.
  */
 export function itemValue(item: ItemInstance): number {
+  // contract-8: the Gravedigger's charity (burial kit) is worth 1 gold a unit, whatever it is.
+  if (item.charity) return Math.max(1, item.stack);
   const base = baseOf(item);
   let tiers = 0;
   for (const a of item.affixes) if (getAffix(a.affixId).type !== 'curse') tiers += a.tier;
@@ -301,5 +304,6 @@ export function describeItem(item: ItemInstance): ItemView {
     if (req.length) lines.push(`Requires ${req.join(', ')}`);
   }
   if (base.set) lines.push(`Set: ${getSet(base.set).name}`);
+  if (item.charity) lines.push('The Gravedigger’s charity: worth nothing to a merchant');
   return { name: itemName(item), base, rarity: item.rarity, size: itemSize(item), tags: itemTags(item), lines, value: itemValue(item) };
 }
