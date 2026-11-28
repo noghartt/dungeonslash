@@ -60,6 +60,8 @@ export function stowOrDrop(state: GameState, items: readonly ItemInstance[], eve
   const hero = state.hero;
   if (!hero) return;
   for (const item of items) {
+    // spoils created during an expedition are found this run (pickup no longer flags anything, sim-items #637)
+    if (state.run) item.foundThisRun = true;
     if (stow(hero, item).ok) events.push({ type: 'itemGained', itemId: item.id, baseId: item.baseId, count: item.stack });
     else events.push({ type: 'itemLost', baseId: item.baseId, count: item.stack, reason: 'noSpace' });
   }

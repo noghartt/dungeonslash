@@ -84,6 +84,8 @@ export function BodyTab() {
   };
 
   const wounds = h.body.wounds.filter((w) => !selected || w.part === selected || (selected === 'head' && !!w.eye));
+  // persistent statuses sit on a part (unlocated bleeds and blight on the torso, as sim/body ticks them)
+  const shownStatuses = h.statuses.filter((s) => !selected || (s.part ?? 'torso') === selected).length;
   return (
     <div class="ds-body" data-testid="character-body">
       <section class="ds-body__figure">
@@ -138,7 +140,7 @@ export function BodyTab() {
             </button>
           )}
         </div>
-        {wounds.length === 0 && h.statuses.length === 0 && <div class="ds-dim">{selected ? 'No wound here.' : 'Unscathed, for now.'}</div>}
+        {wounds.length === 0 && shownStatuses === 0 && <div class="ds-dim">{selected ? 'No wound here.' : 'Unscathed, for now.'}</div>}
         <div class="ds-body__list ds-scroll">
           {wounds.map((w) => {
             const def = getWoundDef(w.type);
@@ -176,8 +178,9 @@ export function BodyTab() {
               </div>
             );
           })}
-          {!selected &&
-            h.statuses.map((s, i) => {
+          {h.statuses
+            .filter((s) => !selected || (s.part ?? 'torso') === selected)
+            .map((s, i) => {
               const items = cleansers(carried, s);
               return (
                 <div key={`s${i}`} class="ds-wound ds-wound--severe" data-testid={`body-status-${s.status}`}>

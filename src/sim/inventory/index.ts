@@ -34,6 +34,8 @@ export {
   stow,
   stowTargets,
   syncScrollSlots,
+  scrollSlotsFor,
+  isScrollSlotSealed,
   loseCarried,
   itemsInGrid,
   nestedGrids,
