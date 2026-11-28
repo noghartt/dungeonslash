@@ -198,6 +198,39 @@ function drawPortrait(look: HeroLook, size: number, frame: boolean): PixelBuffer
       line([27, 11.5], [24, 17], hair[2]);
       line([33, 10], [31, 14], hair[2]);
     }
+    // haggard: an ordered-dither third tone across the cheek, shadow under the eyes, the fold from nose to mouth
+    for (let y = Math.floor(31 * u); y <= Math.floor(34 * u); y++) {
+      for (let x = Math.floor(35.5 * u); x <= Math.floor(41.5 * u); x++) {
+        const c0 = fig.get(x, y);
+        const k = (y - 31 * u) / (3 * u); // denser toward the jaw
+        if (c0 >>> 24 && c0 === tone(skin, 0.15, x, y) && bayer4(x, y) < 0.1 + k * 0.35) fig.set(x, y, tone(skin, -0.35, x, y));
+      }
+    }
+    line([37, 27.4], [41.6, 27.2], tone(skin, -0.6));
+    dot(44.8, 27, tone(skin, -0.6));
+    line([46.6, 32], [44.2, 35.4], tone(skin, -0.55));
+    // one mark per origin: the templar's sword scar, the hunter's weathered eye, the occultist's ink, the
+    // gravedigger's stubble
+    if (origin === 'templar') {
+      line([35.6, 19.5], [39.8, 30.5], tone(skin, 1.1));
+      line([35, 20], [39.2, 31], tone(skin, -1));
+    } else if (origin === 'hunter') {
+      line([35.2, 24.4], [36.6, 25.6], tone(skin, -0.8));
+      line([35.4, 26.6], [36.8, 26.4], tone(skin, -0.8));
+    } else if (origin === 'occultist') {
+      // a sigil inked under the near eye and a line down the chin
+      line([38, 30.2], [41, 30.2], V[3]!);
+      dot(39.5, 31.2, V[3]!);
+      line([44.6, 36], [44, 40.4], V[2]!);
+    } else {
+      for (let y = Math.floor(36 * u); y <= Math.floor(41.5 * u); y++) {
+        for (let x = Math.floor(35 * u); x <= Math.floor(47 * u); x++) {
+          const c0 = fig.get(x, y);
+          const skinPx = c0 === tone(skin, 0.15, x, y) || c0 === tone(skin, -0.35, x, y) || c0 === tone(skin, -0.75, x, y);
+          if (c0 >>> 24 && skinPx && bayer4(x + 1, y + 2) < 0.22) fig.set(x, y, pale ? S[3]! : F[1]!);
+        }
+      }
+    }
     // eyes (the visor and the plague lenses decide what shows)
     const mode = has('sallet') ? 'visor' : has('plague') ? 'lenses' : 'open';
     if (mode !== 'lenses') {
