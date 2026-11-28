@@ -157,3 +157,31 @@ describe('injuryResist', () => {
     expect(effectChance(t.f, fracture, t.enemies[0]!)).toBeCloseTo(0.25);
   });
 });
+
+describe('stat layers in a fight follow sim/stats', () => {
+  it('equal contextualStat for every stat, and keep an unconditional "more" multiplying what the fight adds', async () => {
+    const { STAT_KEYS } = await import('../../data/ids');
+    const { computeStats, contextualStat, INTEGER_STATS } = await import('../stats');
+    for (const origin of ['templar', 'hunter', 'occultist', 'gravedigger'] as const) {
+      const hero = withKeystone(origin, 'glass_cannon', { level: 5 });
+      const t = startFight(hero, ['skeleton_soldier', 'blood_cultist'], { context: { light: 100 } });
+      const cs = computeStats(t.hero, { light: 100 });
+      for (const key of STAT_KEYS) {
+        const tolerance = INTEGER_STATS.has(key) || key === 'scrollSlots' ? 1 : 0.006;
+        expect(Math.abs(effStat(t.state, t.heroC, key) - contextualStat(cs, key)), `${origin} ${key}`).toBeLessThanOrEqual(tolerance);
+      }
+      // glass_cannon is 40% MORE damage; hallowed adds 25% increased against the undead: (100 + 25) × 1.4 − 100.
+      const base = effStat(t.state, t.heroC, 'damage');
+      t.heroC.statuses.push({ status: 'hallowed', duration: 3, stacks: 1, potency: 1 });
+      const vsUndead = effStat(t.state, t.heroC, 'damage', { other: t.enemies[0]! });
+      const more = (100 + base) / 100; // the unconditional factor
+      expect(100 + vsUndead).toBeCloseTo((100 + base) + 25 * 1.4, 5);
+      expect(more).toBeGreaterThanOrEqual(1.4);
+      expect(vsUndead).toBeCloseTo(contextualStat(cs, 'damage', [{ target: 'damage', kind: 'increased', value: 25 }]), 1);
+      expect(effStat(t.state, t.heroC, 'damage', { other: t.enemies[1]! })).toBeCloseTo(base);
+      // A resumed fight (state through JSON) computes the same numbers.
+      const copy = JSON.parse(JSON.stringify(t.state)) as typeof t.state;
+      expect(effStat(copy, copy.combatants[0]!, 'damage', { other: copy.combatants[1]! })).toBeCloseTo(vsUndead);
+    }
+  });
+});
