@@ -153,15 +153,29 @@
   width: 1px;
   background: var(--ds-void);
 }
+/* numbers the player decides by are set in the caps face: the body face's 3, 8 and 9 are a pixel apart at this size
+   (a playtest read "Turn 19" as "Turn 13") */
+.bt-num,
+.bt-turn,
+.bt-light__num,
+.bt-esc,
+.bt-hero__hp,
+.bt-plate__hpnum,
+.bt-meter__label > span:last-child {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  font-variant-numeric: tabular-nums;
+}
 .bt-light__num {
-  min-width: 14px;
+  min-width: 16px;
   text-align: right;
   color: var(--ds-bone-bright);
 }
 .bt-turn {
   color: var(--ds-bone-dim);
   white-space: nowrap;
-  min-width: 34px;
+  margin-left: 4px;
+  min-width: 40px;
   text-align: right;
 }
 
@@ -517,8 +531,12 @@
   gap: 3px;
 }
 .bt-hero__pair > .bt-meter {
-  flex: 1 1 0;
+  flex: 2 1 0;
   min-width: 0;
+}
+/* stress needs room for its word and three digits */
+.bt-hero__pair > .bt-meter--stress {
+  flex-grow: 3;
 }
 /* on a half-width bar a mark would cut through the label ("STRE$S"): two ticks on the frame, outside the bar */
 .bt-hero__pair .bt-meter__mark,
