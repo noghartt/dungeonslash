@@ -52,7 +52,8 @@ colours. A new colour is a palette change (ask art-toolkit/coordinator), never a
 
 Colour roles used everywhere (keep consistent across UI, icons and world):
 
-* **Rarity**: common `bone[5]`, magic `teal[6]`, rare `gold[6]`, cursed `violet[6]`, relic `blood[6]`.
+* **Rarity**: common `bone[5]`, magic `teal[6]`, rare `gold[6]`, cursed `violet[6]`, relic `rust[7]` (copper; never
+  `blood`, which means danger).
 * **Damage/status**: slash/pierce/blunt `bone[7]`, bleed `blood[6]`, blight `sick[6]`, fire/burn `gold[5]`,
   frost `teal[7]`, shock `steel[8]`, holy/hallowed `gold[7]`, occult/void `violet[6]`, stress `violet[5]`,
   heal/regen `sick[5]`, guard/riposte `steel[6]`, marked `blood[7]`, stun `bone[7]`, blind `stone[8]`.
@@ -83,24 +84,23 @@ show: actors are big enough that equipment pieces, a missing arm, a lost eye or 
 | UI frames | corner 9, border 5 (iron) / 7 (bone), padding ≥ 3 | `frames.ts`; buttons ≥ 16 tall |
 | Fonts | canvas: 3×5 (`font.ts`, ×2 for damage numbers); DOM: Silkscreen / Tiny5 body, Jacquard 12/24 + Jacquarda Bastarda 9 titles | text never smaller than the 3×5 font |
 
-### 4.1 Two framings of every room
+### 4.1 Screen layout and staging (one room, one framing)
 
-The same diorama is generated in two framings by one generator (`OssuaryLayout` in `styleframe/ossuary.ts`):
+The same staging serves exploration and battle (`OSSUARY_LAYOUT`, `HUD_SAFE`, `SLOTS` in `styleframe/ossuary.ts`;
+`gallery.html#styleframe` → `ossuary_battle_guides`):
 
-* **Room / exploration view** (`ROOM_LAYOUT`, `styleframe/ossuary_room`): the whole hall; horizon 170, wall foot
-  y 258, feet line y 330; architecture at detail scale 1 (7 px skulls).
-* **Battle view** (`BATTLE_LAYOUT`, `styleframe/ossuary_battle`, guides in `styleframe/ossuary_battle_guides`): the
-  camera pushed in. Wall details ×1.5 (10 px skulls, 33×13 masonry, 64 px pillars), horizon 116, wall foot y 196,
-  the floor band is the lower third of the stage, foreground silhouettes frame left/right.
+| Band | y | What lives there |
+|---|---|---|
+| Top HUD strip | 0–16 | turn order, light meter (art runs under it, nothing important) |
+| Stage | 16–290 | the room and the fight |
+| Enemy plates + damage numbers | ~110–170 | float above the heads (heads at ~y 180); bosses may rise into the top strip |
+| Floor line | **270** | every combatant's feet (one line); the floor band is the lower third of the stage |
+| Bottom HUD deck | 290–360 | hero panel (portrait, 48×96 body diagram), belt, scrolls, combat log, controls; the floor keeps running under it for HUD-less scenes |
 
-**Battle HUD-safe areas** (`BATTLE_HUD`): top strip **y 0–28** (turn order), bottom **y 276–360** (hero panel, belt,
-combat log). The stage is **y 28–276**; art continues under the HUD (it is covered, not cropped) but nothing that
-matters lives there.
-
-**Battle slots** (`BATTLE_SLOTS`), all on one **floor line y 264**: hero home x 150 (the attacker steps in to ~236
-for melee), enemy ranks 1–4 at x **334, 424, 512, 596** (~88 px apart; a size-2 enemy takes two slots). Heads sit
-around y 174; **damage numbers and callouts live in y ~60–160** above them (3×5 font ×2 with an ink outline, rising
-~20 px and dithering out over ~1.4 s). Bosses may rise into the top strip.
+Slots on the floor line: hero home x **140** (a melee attacker steps in to ~236 to strike), enemy ranks 1–4 at x
+**332, 412, 492, 572** (80 px apart; a size-2 enemy takes two slots). Rooms are generated at detail scale 1.5 for this
+staging (10 px skulls, 33×13 masonry, 64 px pillars, wall foot y 205, horizon 135): never upscale a rendered layer,
+regenerate it with the layout's `k`.
 
 ## 5. Light direction, shading, outlines
 
@@ -129,29 +129,43 @@ Only ordered Bayer dithering (`dither.ts`: `bayer4`, `bayer8`, `ditherStep`, `di
 * **Fog and mist** are the one exception to "no blending": draw them translucent into the albedo
   (`PixelBuffer.blend`) before lighting; the light map tints them and the final palette clamp turns them into soft
   banded wisps. Stippled fog over large areas reads as noise.
-* **No**: faces, hands, metal, small sprites/icons features under ~16 px, outlines, text. No random noise
+* **No**: faces, hands, metal, small sprites/icons features under ~16 px, outlines, text.
+* Reference icons (vial 1×1, longsword 1×3, cuirass 2×2, 12 px bleed/blight status) are in `#toolkit` → `icons`. No random noise
   dithering, no full-screen checkerboards, no semi-transparent pixels in sprites (alpha is 0 or 255).
 
 ## 7. Lighting model (ADR 0009)
 
 * Draw the scene **fully lit** (albedo). Then `LightMap.render(lights, t).apply(scene, emissive)`: per pixel
-  `ambient × vignette + Σ stepped(falloff_i) × colour_i`, clamped at `maxLight` 1.6, multiplied into the albedo.
-* **Ambient**: dungeon `[0.11, 0.10, 0.17]` (cold violet); `AMBIENT.crypt`/`pitch` presets. Darkness must never be
-  pure black on architecture: shapes stay faintly readable.
-* **Lights** (`LIGHT.*`): torch `[1.2, .93, .68]` r≈175 falloff 1.8 + a squashed floor pool (squash .4); candle
-  r≈30 intensity .5; lantern r≈90; moon `[.55, .68, .9]`; ghost, eldritch, blight, blood, muzzle (impact flashes,
-  ~160 ms). `flicker` 0.08–0.25 with a `seed` (deterministic in time). The hero's torch radius follows the run's light
-  meter (radiant ≥ 76 → ~180 px … dark → ~60 px, pitch-black → ambient only + `AMBIENT.pitch`).
-* **Stepped**: 6–7 bands per light with a narrow dithered edge (`steps` 6–7, `edge` 0.3–0.45): flat bands, crisp
-  dithered transitions. Wider edges turn overlapping lights into checkerboard noise. Never smooth gradients.
-* **Stage fill**: the fight must always read. A broad, dim, warm-neutral light over the stage (the third static light
-  in `lightMapFor()` of the style frame) keeps actors ≥ ~45 % lit even far from torches. Darkness affects the *room*, not readability of
-  the combatants.
-* **Emissive**: flames, candle and lantern glass, undead eyes, magic glyphs, the rose window: mark them unlit with
-  `blitEmissive(dst, mask, src, x, y, colours)` or draw them after `apply()`. Each actor module exports its emissive
-  colours (`HERO_EMISSIVE`, `SKELETON_EMISSIVE`).
-* Static lights go in `lm.setStatic([...])` once; only dynamic lights are re-rendered per frame.
-* **Palette clamp last** (`quantize(frame)`); a lit frame must be 100 % on-palette (art:check measures it).
+  `ambient × vignette + Σ stepped(falloff_i) × colour_i`, clamped at `maxLight` 1.6.
+* **Material-preserving relight** (`relight.ts`, the default `apply` mode): a lit palette colour **stays on its own
+  ramp** and only picks the step whose luminance the light reaches. Bone stays bone up to `bone[7]` under any torch,
+  steel stays steel, blood stays blood. The only exceptions are named hops: **sink** (below a ramp's darkest step
+  every material falls into the cold dark of `stone`), **fire** (in the hottest band of warm light, stone from step 3
+  up hops onto `rust` — the pool of firelight follows the light band, not the pixel), **moon** (cold light cools
+  bone/flesh mid-tones toward `stone`), **tint** (strongly coloured light — ghost teal, eldritch violet, blight,
+  blood — recolours what it lights well onto its ramp). Gold appears only on emissives. `gallery.html#palette` →
+  `lit_ramps` shows every ramp under every light. Keep texture noise (wear, mottling) under half a ramp step so light
+  cannot flip pixels between steps (mottle).
+* **Ambient**: dungeon `[0.11, 0.10, 0.17]` (cold violet), pitch `[0.05, 0.045, 0.09]`. Darkness is never pure
+  black on architecture.
+* **Lights** (`LIGHT.*`): torch `[1.15, .98, .80]` r≈220 falloff 1.8 **plus a squashed warm pool on the floor
+  below it** (squash .32); candle r≈38 intensity .5; the hero's lantern/torch (+ a floor pool); moon `[.55, .68, .9]`
+  through the window **plus a cold pool where the shaft lands**; ghost, eldritch, blight, blood; muzzle/impact
+  flashes (~160 ms). `flicker` 0.08–0.25 with a `seed` (deterministic in time).
+* **The light meter** (0–100, GDD §9.1) drives the scene (`lightLevel()` in the style frame): hero light radius
+  `50 + 140·m` px (none at 0, the lantern glass goes dark), ambient from pitch to crypt over 0–40, wall torches
+  `0.15 + 0.85·m` (guttering embers at 0), candles `0.45 + 0.55·m`, stage fill `0.2 + 0.55·m`, vignette
+  `0.45 + 0.4·(1 − m)`. References: `ossuary_room` (100), `ossuary_room_light40`, `ossuary_room_light0`.
+* **Stepped**: 6–7 bands per light with a narrow dithered edge (`steps` 6–7, `edge` 0.3–0.45).
+* **Stage fill**: a broad, dim, warm-neutral light over the stage keeps the fight readable (actors ≥ ~45 % lit).
+* **Emissive**: flames, candle and lantern glass, undead eyes (`teal[7]`), magic, the rose window: mark them with
+  `blitEmissive(dst, mask, src, x, y, colours)` or draw them after `apply()`. Each actor exports its emissive colours
+  (`HERO_EMISSIVE`, `SKELETON_EMISSIVE`).
+* Volumetric overlays (moon shafts, god rays) are drawn after lighting but **pass behind actors** (occlusion mask);
+  wall-foot fog is drawn before the actors, floor fog after them.
+* Static lights go in `lm.setStatic([...])` once; footprints of dynamic lights are cached (≈11–16 ms per 640×360
+  frame in Node for the style frame; the battle scene may re-light at 15–30 fps and blit between).
+* **Palette clamp last** (`quantize(frame)`): a lit frame is 100 % on-palette (art:check measures it).
 
 ## 8. Gore
 
@@ -174,7 +188,11 @@ Gore is the payoff of the fight: readable, wet, persistent, never cartoonish. Al
   rendered from the same rig subtree (`renderRig({only})`, e.g. `renderSkeletonGib`), flying on a ballistic arc,
   rotating in 45° steps, bouncing once, rolling to rest and staying (`gibFlight()` in `styleframe/gore.ts`, a pure
   function of time).
-* **Decapitation**: neck stump pulse (2–4 px of ichor at 10 fps), skull/head gib arcs up and rolls, big burst.
+* **Decapitation**: sever at the `head` joint so the neck stays as a 2–3 px vertebra nub with a white tip and an
+  ichor ring on top; nothing (pauldron, hood, weapon) may sit above it. The skull/head gib arcs up and rolls; big
+  burst from the cut.
+* Skeletons and other undead leave `undead` blood (pools, streaks) — fresh red only for the living. Drag smears
+  breathe in width, break into gaps and dither out at the end; no ruler-straight lines.
 * **Settings**: `reduced` = ½ droplets, no mist, gibs fade after landing, no pools grow; `off` = no blood (dust puffs
   `stone[7–9]`, bone chips only), severing still removes the limb (it is game information) with a dark stump.
 * Gore never covers UI or the actors' faces for more than a few frames.
@@ -188,8 +206,9 @@ Gore is the payoff of the fight: readable, wet, persistent, never cartoonish. Al
   swings forward, the spine leans forward, a foot/weapon tips up).
 * **Idle**: 1.2–1.8 s loops; 1 px root bob on the breath; small counter-rotations (head vs torso); jaw chatter etc.
 * **Attack clip**: anticipation (~25 %) → strike (fast, `ease.in`) → follow-through → recover; `marks.impact` tells
-  the battle scene when to apply hit, sparks, sound and gore. Strikes get a **smear trail** (`drawSmearTrail`:
-  swept area of the outer blade over the last ~90 ms, bone-white leading edge, dithered tail).
+  the battle scene when to apply hit, sparks, sound and gore. Strikes get a **smear trail** (`drawSmearTrail`): only
+  the blade-tip arc, a crescent ≤ 3 px thick, 1 px bone-white leading edge, dithered tail, gone after ~2 frames.
+  Wind-ups keep the face readable: raise the weapon behind the head, never across it.
 * **Hit**: flash + knockback clip (~0.7 s). **Death**: collapse, parts may detach. Poses stay readable as
   silhouettes (test: fill the figure ink — can you still tell the action?).
 
@@ -211,7 +230,13 @@ main wall → perspective floor → props → actors and gore → lit fog → fo
 * **Crimson Cathedral vocabulary** (next biome, same rules): red marble and blood-stained stone (`blood` + `stone`),
   tall lancet windows of `blood`/`violet` glass, tarnished gilt (`gold[2–4]`), blood fonts and channels, flagellant
   hooks, censers, crimson drapery; shadows lean `violet`.
-* Every room keeps its stage strip (room view: around y 300–340; battle view: y 196–276) free of tall props in
+* **Village / exteriors** (Gravenhold under the blood moon): sky = vertical dithered ramp `violet[0]` → `violet[2]`
+  near the horizon with sparse `bone[6]` stars; the **blood moon** is a disc of `blood[5–7]` with a `blood[2]` halo
+  ring and a soft `blood` tint light on roofs (tint hop); silhouettes of roofs, spires and gallows in `stone[1–3]` with
+  `violet` rim; windows are emissive `gold[5–6]` rectangles with a squashed warm pool below; ground fog in
+  `stone[7–9]` blended; buildings get torches by their doors (same torch light). Clickable buildings: 1 px `gold[4]`
+  rim on hover. No daylight anywhere in the game.
+* Every room keeps its stage strip (floor band y 205–290) free of tall props in
   front of actors. Fog at the wall foot is drawn behind actors, fog over the floor in front of them; volumetric
   shafts pass behind actors (`occlude` mask) so the fight stays crisp.
 
@@ -242,6 +267,7 @@ Gothic tracery, bone and wrought iron, wax seals, candle-lit parchment (`frames.
 * Seed everything (`prng(seed)`, `noise3`); cache static layers; add a gallery entry for every asset.
 
 **Don't**
+* No light that changes a material's identity (bone turning copper, steel turning pink): relight within the ramp.
 * No off-palette colours, no anti-aliasing, no semi-transparent sprite pixels, no canvas smoothing or blur.
 * No pure-black architecture (ink is for outlines and voids), no full-bright flat scenes.
 * No outlines on backgrounds; no outlines per part inside a figure.
@@ -268,7 +294,8 @@ Gothic tracery, bone and wrought iron, wax seals, candle-lit parchment (`frames.
 | `nine-slice.ts`, `frames.ts` | `NineSlice`, `drawNineSlice`, `nineSliceBuffer`, `buildNineSlice`; `ironFrame`, `boneFrame`, `parchmentPanel`, `waxSeal`, `divider` |
 | `font.ts` | 3×5 font: `drawText`, `textWidth`, `textBuffer` |
 | `canvas.ts`, `cache.ts` | `bufferToCanvas`, `putBuffer`, `drawBuffer`, `canvasFor`, `cachedCanvas`; `ArtCache`, `cachedBuffer` |
-| `styleframe/` | reference implementations: `humanoid.ts` (standard 90 px skeleton), `parts.ts` (`pt`, `along`, `limb` incl. twin bones, `drawBlade`), `hero.ts`, `skeleton-soldier.ts`, `gore.ts` (decals, bursts, `gibFlight`), `ossuary.ts` (`OssuaryLayout`, `ROOM_LAYOUT`, `BATTLE_LAYOUT`, `BATTLE_HUD`, `BATTLE_SLOTS`, `renderOssuary`, `renderOssuaryBattle`) |
+| `relight.ts` | material-preserving relight: `relightColor`, `relightEntry`, `lightClass`, tables used by `LightMap.apply` |
+| `styleframe/` | reference implementations: `humanoid.ts` (standard 90 px skeleton), `parts.ts` (`pt`, `along`, `limb` incl. twin bones, `drawBlade`), `hero.ts`, `skeleton-soldier.ts`, `gore.ts` (decals, bursts, `gibFlight`), `ossuary.ts` (`OssuaryLayout`, `OSSUARY_LAYOUT`, `HUD_SAFE`, `SLOTS`, `lightLevel`, `renderOssuary(t, { scene, light, guides })`) |
 
 ## 14. Gallery and verification
 

@@ -80,7 +80,10 @@ export function poolDecal(seed: number, w: number, h: number, kind: BloodKind = 
   return g;
 }
 
-/** Drag smear along a polyline (a body pulled across the floor): streaky band, fading out. */
+/**
+ * Drag smear along a polyline (something pulled across the floor): streaky band whose width breathes, broken by
+ * gaps, thinning and dithering out toward the end.
+ */
 export function drawSmear(g: PixelBuffer, pts: readonly [number, number][], width: number, seed: number, kind: BloodKind = 'fresh'): void {
   const [rim, dark, mid, light] = bloodTones(kind);
   let total = 0;
@@ -91,16 +94,18 @@ export function drawSmear(g: PixelBuffer, pts: readonly [number, number][], widt
     const [x1, y1] = pts[i + 1]!;
     const len = Math.hypot(x1 - x0, y1 - y0);
     for (let s = 0; s <= len; s += 0.5) {
-      const t = (acc + s) / total;
+      const d = acc + s;
+      const t = d / total;
+      // gaps where the dragged thing lifted off the floor
+      if (valueNoise2(d / 9, 0.5, seed + 3) < 0.28) continue;
       const x = x0 + ((x1 - x0) * s) / len;
-      const y = y0 + ((y1 - y0) * s) / len;
-      const hw = width * (1 - t * 0.6);
+      const y = y0 + ((y1 - y0) * s) / len + (valueNoise2(d / 14, 1.5, seed + 4) - 0.5) * 2;
+      const hw = width * (1 - t * 0.6) * (0.6 + valueNoise2(d / 6, 2.5, seed + 5) * 0.8);
       for (let k = -hw; k <= hw; k += 0.5) {
         const py = Math.round(y + k * 0.5);
         const px = Math.round(x);
+        if (t > 0.55 && (t - 0.55) * 2.2 > bayer4(px, py)) continue;
         const streak = noise3(Math.round(k * 2), 0, seed) < 0.35;
-        const fade = t > 0.6 && noise3(px, py, seed + 1) < (t - 0.6) * 2.2;
-        if (fade) continue;
         const edge = Math.abs(k) > hw - 0.6;
         g.set(px, py, edge ? rim : streak ? dark : t < 0.15 && noise3(px, py, seed) < 0.2 ? light : mid);
       }

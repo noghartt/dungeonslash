@@ -1,15 +1,17 @@
-// Style frame: the Ossuary hall at 640x360, in two framings of the same diorama (reference for art-world:
-// render/env + render/fx, and for the Phase 3 battle scene):
+// Style frame: the Ossuary hall at 640x360 (reference for art-world: render/env + render/fx, and for the Phase 3
+// battle scene). One room, one framing: the same staging serves exploration and battle (coordinator ruling #122):
 //
-//   * ROOM   (`renderOssuary`)       exploration/room view: the whole hall, actors small against the architecture.
-//   * BATTLE (`renderOssuaryBattle`) the camera pushed in: wall details 1.5x, floor band in the lower third of the
-//     HUD-safe stage (y 28..276), hero + up to 4 enemy ranks on one floor line, room above for damage numbers.
+//   * HUD-safe stage y 16..290 (`HUD_SAFE`): top strip y 0..16 (turn order, light meter), bottom deck y 290..360
+//     (hero panel, belt, scrolls, log, controls). The art runs under both; nothing that matters lives there.
+//   * floor line y 270 (`OSSUARY_LAYOUT.stageY`): hero home x 140, enemy ranks 1..4 every 80 px (`SLOTS`), 90 px
+//     humanoids, damage numbers and enemy plates floating above the heads.
+//   * the light meter (0..100) drives the hero's light, the ambient, the torches and the vignette (`light` option).
 //
-// Both are built by the same generators from an `OssuaryLayout`. Layers, back to front (ADR 0009):
+// Generators are driven by an `OssuaryLayout` so other rooms/biomes reuse them. Layers, back to front (ADR 0009):
 //   far vault (rose window, moon shaft)  ->  mid arcade  ->  main wall (pillars, great arch, bone stacks, ledge)
-//   ->  perspective floor (flagstones, debris, blood)  ->  props  ->  actors + gore  ->  fog (lit)
-//   x light map (torches, candles, lantern, moon, stage fill)  ->  emissive (flames, eyes, embers, dust, shaft)
-//   ->  foreground silhouettes  ->  palette clamp.
+//   ->  perspective floor (flagstones, debris, blood)  ->  props  ->  back fog  ->  actors + gore  ->  front fog
+//   x light map (torches + floor pools, candles, hero light, moon + cold pool, stage fill)  ->  emissive (flames,
+//   eyes, embers, dust, shaft)  ->  foreground silhouettes  ->  palette clamp.
 
 import { PixelBuffer } from '../buffer';
 import { bayer4, bayer8 } from '../dither';
@@ -45,7 +47,8 @@ const ST = PAL.steel;
 // ---- layouts ---------------------------------------------------------------------------------------------------
 
 export interface OssuaryLayout {
-  name: 'room' | 'battle';
+  /** cache key */
+  name: string;
   /** detail scale of the wall/floor/props (1 = room, 1.5 = battle close-up) */
   k: number;
   /** eye level; floor rows: y(z) = horizon + (wallY - horizon) / z */
@@ -80,88 +83,27 @@ export interface OssuaryLayout {
   vignette: number;
 }
 
-const ROOM_ARCH = { xa: 172, xb: 468, spring: 162 };
+const ARCH = { xa: 124, xb: 516, spring: 100 };
 
-/** The exploration/room view: the whole hall. */
-export const ROOM_LAYOUT: OssuaryLayout = {
-  name: 'room',
-  k: 1,
-  horizon: 170,
-  wallY: 258,
-  ledgeY: 170,
-  vpX: 320,
-  stageY: 330,
-  pillars: [150, 490],
-  pillarW: 44,
-  arch: ROOM_ARCH,
-  archR: (ROOM_ARCH.xb - ROOM_ARCH.xa) * 0.56,
-  rose: { x: 320, y: 74, r: 34 },
-  midArches: [
-    { xa: 196, xb: 300 },
-    { xa: 340, xb: 444 },
-  ],
-  midSpring: 150,
-  niches: [
-    { x: 30, w: 64, top: 70 },
-    { x: 570, w: 64, top: 70 },
-  ],
-  ledgeCandles: [
-    [214, 3, 1],
-    [262, 2, 2],
-    [384, 2, 3],
-    [430, 4, 4],
-    [62, 3, 5],
-    [590, 2, 6],
-  ],
-  floorCandles: [
-    [118, 270, 5, 7],
-    [520, 268, 4, 8],
-  ],
-  bonePiles: [
-    [96, 272, 46, 18, 21],
-    [610, 278, 40, 16, 22],
-  ],
-  coffin: [538, 262],
-  cage: [262, 40],
-  banners: [
-    [194, 58, 70, 16, 0.3],
-    [430, 58, 70, 16, 1.9],
-  ],
-  torchY: 192,
-  floorStone: 34,
-  fgColumn: 30,
-  chains: [
-    [98, 232, 0, true],
-    [113, 168, 1.1, false],
-    [552, 214, 2.2, true],
-    [568, 150, 0.6, false],
-  ],
-  shaft: { x0: 312, y0: 92, slope: 0.42 },
-  lightScale: 1,
-  vignette: 0.55,
-};
-
-const BATTLE_ARCH = { xa: 124, xb: 516, spring: 92 };
-
-/** The battle view: camera pushed in on the same hall (wall details 1.5x), HUD-safe stage y 28..276. */
-export const BATTLE_LAYOUT: OssuaryLayout = {
-  name: 'battle',
+/** The Ossuary hall, staged for 90 px actors (wall details at detail scale 1.5). */
+export const OSSUARY_LAYOUT: OssuaryLayout = {
+  name: 'ossuary',
   k: 1.5,
-  horizon: 116,
-  wallY: 196,
-  ledgeY: 104,
+  horizon: 135,
+  wallY: 205,
+  ledgeY: 112,
   vpX: 320,
-  stageY: 264,
+  stageY: 270,
   pillars: [92, 548],
   pillarW: 64,
-  arch: BATTLE_ARCH,
-  archR: (BATTLE_ARCH.xb - BATTLE_ARCH.xa) * 0.56,
-  rose: { x: 320, y: 34, r: 46 },
+  arch: ARCH,
+  archR: (ARCH.xb - ARCH.xa) * 0.56,
+  rose: { x: 320, y: 40, r: 46 },
   midArches: [
     { xa: 168, xb: 292 },
     { xa: 348, xb: 472 },
   ],
-  midSpring: 140,
+  midSpring: 108,
   niches: [],
   ledgeCandles: [
     [168, 3, 1],
@@ -170,35 +112,37 @@ export const BATTLE_LAYOUT: OssuaryLayout = {
     [470, 4, 4],
   ],
   floorCandles: [
-    [52, 210, 4, 7],
-    [520, 206, 3, 8],
+    [66, 220, 4, 7],
+    [520, 216, 3, 8],
   ],
   bonePiles: [
-    [22, 226, 52, 22, 21],
-    [640, 220, 40, 18, 22],
+    [26, 238, 54, 22, 21],
+    [640, 232, 44, 20, 22],
   ],
   coffin: null,
-  cage: [234, -10],
+  cage: [234, -4],
   banners: [
-    [150, -2, 74, 22, 0.3],
-    [468, -2, 74, 22, 1.9],
+    [150, 2, 76, 22, 0.3],
+    [468, 2, 76, 22, 1.9],
   ],
-  torchY: 132,
+  torchY: 142,
   floorStone: 52,
-  fgColumn: 34,
+  fgColumn: 46,
   chains: [
-    [626, 172, 2.2, true],
-    [12, 128, 0.6, false],
+    [604, 196, 2.2, true],
+    [618, 150, 0.6, false],
+    [632, 214, 1.4, true],
+    [56, 104, 0.9, false],
   ],
-  shaft: { x0: 314, y0: 62, slope: 0.36 },
+  shaft: { x0: 318, y0: 84, slope: 0.22 },
   lightScale: 1.25,
   vignette: 0.45,
 };
 
-/** HUD-safe areas of the battle view (ART_DIRECTION.md "Battle framing"). */
-export const BATTLE_HUD = { top: 28, bottom: 276 } as const;
-/** Battle slots: hero home x, and enemy ranks 1..4 (all on BATTLE_LAYOUT.stageY). */
-export const BATTLE_SLOTS = { heroHome: 150, heroStrike: 236, ranks: [334, 424, 512, 596] } as const;
+/** HUD-safe stage (ART_DIRECTION.md "Screen layout"): top strip y 0..top, bottom deck y bottom..360. */
+export const HUD_SAFE = { top: 16, bottom: 290 } as const;
+/** Stage slots on the floor line: hero home x, where a melee attacker stands to strike, enemy ranks 1..4. */
+export const SLOTS = { heroHome: 140, heroStrike: 236, ranks: [332, 412, 492, 572] } as const;
 
 const floorY = (L: OssuaryLayout, z: number) => L.horizon + (L.wallY - L.horizon) / z;
 const floorX = (L: OssuaryLayout, X: number, z: number) => L.vpX + X / z;
@@ -502,14 +446,14 @@ function drawBoneWall(g: PixelBuffer, L: OssuaryLayout, x0: number, x1: number, 
   const set = skullSet(L);
   const pitch = skullPitch(L);
   const big = k > 1.2;
-  const knobW = big ? 5 : 4;
+  const knobW = big ? 6 : 4;
   const knobH = big ? 4 : 3;
   // courses from the bottom up: femur heads, a skull course, femur heads, a skull course, femur heads
   let y = bottom;
   const pattern: ('femur' | 'skull')[] = ['femur', 'skull', 'femur', 'skull', 'femur'];
   const bands: { y: number; h: number; kind: 'femur' | 'skull' }[] = [];
   for (const kind of pattern) {
-    const h = kind === 'skull' ? pitch : Math.round(15 * k);
+    const h = kind === 'skull' ? pitch + 1 : Math.round(15 * k);
     y -= h;
     bands.push({ y: Math.max(top, y), h: Math.min(h, y + h - top), kind });
     if (y <= top) break;
@@ -518,33 +462,45 @@ function drawBoneWall(g: PixelBuffer, L: OssuaryLayout, x0: number, x1: number, 
   for (const band of bands) {
     if (band.h <= 0) continue;
     if (band.kind === 'skull') {
+      // a course of skulls: 3-4 variants, flipped, +-1 px jitter, the odd one missing
       for (let x = x0 + (band.y % 3); x < x1 - pitch + 1; x += pitch) {
-        g.blit(set[rng.int(0, set.length - 1)]!, x, band.y + 1, { map: dimBone(rng.chance(0.3) ? 2 : 1) });
+        if (rng.chance(0.04)) continue;
+        g.blit(set[rng.int(0, set.length - 1)]!, x, band.y + 1 + rng.int(-1, 1), { map: dimBone(rng.chance(0.3) ? 2 : 1), flipX: rng.chance(0.5) });
       }
       continue;
     }
-    // femur heads seen end-on: round knobs in staggered courses, dark gaps between
+    // femur ends seen end-on: paired round condyles ("oo"), staggered, jittered, a few shafts laid sideways
     for (let r = 0; r < band.h - 1; r += knobH) {
       const stagger = (r / knobH) % 2 ? Math.floor(knobW / 2) : 0;
       for (let x = x0 + stagger; x < x1 - knobW + 1; x += knobW) {
-        if (rng.chance(0.05)) continue; // a missing bone leaves a black hole
-        const yy = band.y + r;
+        const roll = rng.next();
+        if (roll < 0.05) continue; // a missing bone leaves a black hole
+        const yy = band.y + r + (big ? rng.int(-1, 0) : 0);
         const base = rng.chance(0.35) ? 2 : 3;
         const hi = rng.chance(0.3) ? 2 : 1;
+        if (big && roll > 0.95 && x + knobW * 2 < x1) {
+          // a femur shaft laid sideways across two slots, knuckled ends
+          const len = knobW * 2 - 1;
+          g.hline(x + 1, x + len - 1, yy + 1, ramp('bone', base + 1));
+          g.hline(x + 1, x + len - 1, yy + 2, ramp('bone', base - 1));
+          for (const ex of [x, x + len - 1]) {
+            g.vline(ex, yy, yy + 3, ramp('bone', base));
+            g.set(ex, yy, ramp('bone', base + hi));
+          }
+          x += knobW;
+          continue;
+        }
         if (big) {
-          // 4x4 rounded knob, lit top-left
-          g.set(x + 1, yy, ramp('bone', base + hi));
-          g.set(x + 2, yy, ramp('bone', base + 1));
-          g.set(x, yy + 1, ramp('bone', base + 1));
-          g.set(x + 1, yy + 1, ramp('bone', base + hi));
-          g.set(x + 2, yy + 1, ramp('bone', base));
-          g.set(x + 3, yy + 1, ramp('bone', base - 1));
-          g.set(x, yy + 2, ramp('bone', base));
-          g.set(x + 1, yy + 2, ramp('bone', base));
-          g.set(x + 2, yy + 2, ramp('bone', base - 1));
-          g.set(x + 3, yy + 2, ramp('bone', base - 2));
-          g.set(x + 1, yy + 3, ramp('bone', base - 2));
-          g.set(x + 2, yy + 3, ramp('bone', base - 2));
+          // two round condyles side by side, lit top-left
+          for (const cx of [x, x + 3]) {
+            g.set(cx, yy, ramp('bone', base + hi));
+            g.set(cx + 1, yy, ramp('bone', base + 1));
+            g.set(cx, yy + 1, ramp('bone', base + 1));
+            g.set(cx + 1, yy + 1, ramp('bone', base));
+            g.set(cx, yy + 2, ramp('bone', base - 1));
+            g.set(cx + 1, yy + 2, ramp('bone', base - 2));
+          }
+          g.set(x + 2, yy + 1, ramp('bone', base - 1));
         } else {
           g.set(x + 1, yy, ramp('bone', base + hi));
           g.set(x, yy + 1, ramp('bone', base + 1));
@@ -552,7 +508,6 @@ function drawBoneWall(g: PixelBuffer, L: OssuaryLayout, x0: number, x1: number, 
           g.set(x + 2, yy + 1, ramp('bone', base - 1));
           g.set(x + 1, yy + 2, ramp('bone', base - 2));
         }
-        if (rng.chance(0.2)) g.set(x + knobW - 2, yy, ramp('bone', base));
       }
     }
   }
@@ -636,14 +591,15 @@ function drawFloor(g: PixelBuffer, L: OssuaryLayout): void {
     const off = (r % 2) * (sw / 2) + ((r * 7) % 11);
     for (let X = -900 + off; X < 900; X += sw) {
       const seed = hash3(r, X, 3);
-      const tone = 4.3 + ((seed % 100) / 100 - 0.5) * 1.8 + (r / rows.length) * 0.8;
+      const tone = 4.3 + ((seed % 100) / 100 - 0.5) * 1.2 + (r / rows.length) * 0.8;
       const a: [number, number] = [floorX(L, X, zf), y0];
       const b: [number, number] = [floorX(L, X + sw, zf), y0];
       const c: [number, number] = [floorX(L, X + sw, zn), y1];
       const d: [number, number] = [floorX(L, X, zn), y1];
       g.fillPolygon([a, b, c, d], (x, y) => {
+        // wear stays under half a band so lighting can never flip a stone between ramps
         const wear = valueNoise2(x / (5 * L.k), y / (2.5 * L.k), seed % 97) - 0.5;
-        return ramp('stone', tone + wear * 1.5 + (bayer4(x, y) - 0.5) * 0.8);
+        return ramp('stone', tone + wear * 0.8 + (bayer4(x, y) - 0.5) * 0.5);
       });
       // mortar: far edge dark line, near edge lit lip
       g.line(Math.round(a[0]), y0, Math.round(b[0]), y0, S[2]!);
@@ -859,9 +815,9 @@ function buildStatic(L: OssuaryLayout): RoomStatic {
 
   // old blood splashed on the bone wall
   const k = L.k;
-  drawWallDrips(g, Math.round(360 + (L.name === 'battle' ? 40 : 0)), Math.round(L.ledgeY + 44 * k), 41);
-  drawWallDrips(g, Math.round(382 + (L.name === 'battle' ? 60 : 0)), Math.round(L.ledgeY + 66 * k), 42);
-  drawWallDrips(g, L.name === 'battle' ? 30 : 58, Math.round(L.ledgeY + 56 * k), 43, 'undead');
+  drawWallDrips(g, 400, Math.round(L.ledgeY + 30 * k), 41, 'undead');
+  drawWallDrips(g, 442, Math.round(L.ledgeY + 44 * k), 42, 'undead');
+  drawWallDrips(g, 30, Math.round(L.ledgeY + 40 * k), 43, 'undead');
 
   // the rose window is the moon's light source: leave it unlit
   const emissive = new Uint8Array(ROOM_W * ROOM_H);
@@ -873,7 +829,7 @@ function buildStatic(L: OssuaryLayout): RoomStatic {
 }
 
 const statics = new Map<string, RoomStatic>();
-export function roomStatic(L: OssuaryLayout = ROOM_LAYOUT): RoomStatic {
+export function roomStatic(L: OssuaryLayout = OSSUARY_LAYOUT): RoomStatic {
   let s = statics.get(L.name);
   if (!s) statics.set(L.name, (s = buildStatic(L)));
   return s;
@@ -1016,18 +972,21 @@ function drawForeground(g: PixelBuffer, L: OssuaryLayout, lm: LightMap, t: numbe
     return r > 0.95 ? R[3]! : r > 0.55 ? R[2]! : r > 0.28 ? S[2]! : S[1]!;
   };
   const k = L.k;
-  // broken column, left
-  for (let y = 0; y < ROOM_H; y++) {
-    const edge = L.fgColumn + Math.round(Math.sin(y / 23) * 1.5) + (y > ROOM_H - 70 ? Math.round((y - ROOM_H + 70) * 0.35) : 0);
-    for (let x = 0; x < edge; x++) {
+  // broken column, left: a chunky shaft with a jagged, snapped top and a warm rim on its lit edge
+  const snapTop = (x: number) => 96 + Math.round(noise3(x >> 2, 0, 9) * 14) + (x > L.fgColumn - 12 ? Math.round((x - (L.fgColumn - 12)) * 1.6) : 0);
+  for (let x = 0; x < L.fgColumn + 6; x++) {
+    for (let y = snapTop(x); y < ROOM_H; y++) {
+      const edge = L.fgColumn + Math.round(Math.sin(y / 23) * 1.5) + (y > ROOM_H - 70 ? Math.round((y - ROOM_H + 70) * 0.35) : 0);
+      if (x >= edge) continue;
       let c: number = INK;
-      if (x === edge - 1) c = rim(x + 6, y);
+      if (x === edge - 1 || y === snapTop(x)) c = rim(x + 6, y - 2);
       else if (x === edge - 2 && bayer4(x, y) < 0.5) c = rim(x + 6, y) === R[3]! ? R[1]! : S[1]!;
       else if (y % Math.round(18 * k) === 0 && x < edge - 3) c = S[1]!;
       else if (x === Math.round(9 * k) || x === Math.round(20 * k)) c = S[1]!;
       g.set(x, y, c);
     }
   }
+  // a cluster of hanging chains, right edge: 40-60 px of ink with rim-lit links (drawn below with the chains)
   // rubble mounds along the bottom
   for (let x = 0; x < ROOM_W; x++) {
     const hL = Math.max(0, 24 * k - x * 0.12) + fbm2(x / 9, 0, 61) * 10 - 4;
@@ -1136,11 +1095,15 @@ function drawBanner(g: PixelBuffer, x: number, top: number, len: number, w: numb
 // ---- the frames ----------------------------------------------------------------------------------------------
 
 export interface RoomOptions {
-  /** draw without the light map (albedo only) */
+  /** the run's light meter, 0..100 (default 100): hero light radius, ambient, torches, vignette */
+  light?: number;
+  /** 'battle' (hero + 4 ranks, the decapitation) or 'explore' (the hero alone among the remains). Default battle. */
+  scene?: 'battle' | 'explore';
+  /** draw without the light map (albedo only, palette-clamped) */
   unlit?: boolean;
   /** draw the light map instead of the scene (debug) */
   lightOnly?: boolean;
-  /** battle only: overlay the HUD-safe areas and the rank slots */
+  /** overlay the HUD-safe areas and the stage slots */
   guides?: boolean;
 }
 
@@ -1149,36 +1112,66 @@ const CYCLE = 2400;
 const CYCLE_OFFSET = 500;
 const IMPACT = (HERO_ATTACK.marks?.impact ?? 0.42) * HERO_ATTACK.duration;
 const EYES = SKELETON_EMISSIVE;
+const AMBIENT_CRYPT: readonly [number, number, number] = [0.11, 0.1, 0.17];
+const AMBIENT_PITCH: readonly [number, number, number] = [0.05, 0.045, 0.09];
+
+/** What the light meter (0..100) does to the scene (ART_DIRECTION.md "Lighting"). */
+export function lightLevel(meter: number): { heroRadius: number; ambient: [number, number, number]; torch: number; candle: number; fill: number; vignette: number } {
+  const m = Math.max(0, Math.min(100, meter)) / 100;
+  const a = Math.min(1, m / 0.4);
+  return {
+    heroRadius: m > 0 ? Math.round(50 + 140 * m) : 0,
+    ambient: [0, 1, 2].map((i) => AMBIENT_PITCH[i]! + (AMBIENT_CRYPT[i]! - AMBIENT_PITCH[i]!) * a) as [number, number, number],
+    torch: 0.15 + 0.85 * m,
+    candle: 0.45 + 0.55 * m,
+    fill: 0.2 + 0.55 * m,
+    vignette: 0.45 + 0.4 * (1 - m),
+  };
+}
 
 const lightMaps = new Map<string, LightMap>();
 
-function lightMapFor(L: OssuaryLayout): LightMap {
-  let lm = lightMaps.get(L.name);
+function lightMapFor(L: OssuaryLayout, meter: number): LightMap {
+  const key = `${L.name}|${meter}`;
+  let lm = lightMaps.get(key);
   if (lm) return lm;
   const ls = L.lightScale;
-  const fill = L.name === 'battle' ? 380 : 340;
-  lm = new LightMap(ROOM_W, ROOM_H, { ambient: [0.11, 0.1, 0.17], steps: 7, edge: 0.3, vignette: L.vignette }).setStatic([
-    // moonlight through the rose window and its pool under the arch
-    { x: L.rose.x, y: L.rose.y - 4, radius: 250 * ls, color: LIGHT.moon, squash: 1.3, intensity: 0.6 },
-    { x: L.vpX + 10, y: L.wallY - 18, radius: 120 * ls, color: LIGHT.moon, squash: 0.5, intensity: 0.3 },
-    // stage fill: the fight must always read (ART_DIRECTION.md "Lighting")
-    { x: fill, y: L.stageY - 26 * L.k, radius: 230 * ls, color: [0.62, 0.52, 0.5], squash: 0.42, intensity: 0.75, falloff: 1.1 },
+  const lv = lightLevel(meter);
+  const shaftEnd = L.shaft.x0 + (L.stageY - L.shaft.y0) * L.shaft.slope;
+  lm = new LightMap(ROOM_W, ROOM_H, { ambient: lv.ambient, steps: 7, edge: 0.3, vignette: lv.vignette }).setStatic([
+    // moonlight through the rose window, and the cold pool where the shaft lands on the floor
+    { x: L.rose.x, y: L.rose.y - 4, radius: 210 * ls, color: LIGHT.moon, squash: 1.3, intensity: 0.35 + 0.15 * (meter / 100) },
+    { x: shaftEnd, y: L.stageY + 2, radius: 110 * ls, color: LIGHT.moon, squash: 0.3, intensity: 0.75 },
+    // stage fill, warm-neutral: the fight must always read (ART_DIRECTION.md "Lighting")
+    { x: 360, y: L.stageY - 26 * L.k, radius: 230 * ls, color: [0.72, 0.6, 0.52], squash: 0.42, intensity: lv.fill, falloff: 1.1 },
   ]);
-  lightMaps.set(L.name, lm);
+  lightMaps.set(key, lm);
   return lm;
 }
 
-function environmentLights(L: OssuaryLayout, room: RoomStatic): Light[] {
+function environmentLights(L: OssuaryLayout, room: RoomStatic, meter: number): Light[] {
   const lights: Light[] = [];
   const ls = L.lightScale;
+  const lv = lightLevel(meter);
   room.torches.forEach((tc, i) => {
-    lights.push({ x: tc.x, y: tc.y - 2, radius: 175 * ls, color: LIGHT.torch, flicker: 0.16, seed: 10 + i, intensity: 1.0, falloff: 1.8 });
-    lights.push({ x: tc.x, y: L.stageY, radius: 140 * ls, color: LIGHT.torch, flicker: 0.16, seed: 10 + i, squash: 0.4, intensity: 0.5 });
+    lights.push({ x: tc.x, y: tc.y - 2, radius: 175 * ls, color: LIGHT.torch, flicker: 0.16, seed: 10 + i, intensity: lv.torch, falloff: 1.8 });
+    // the warm pool each torch throws on the floor below it
+    lights.push({ x: tc.x + 6, y: L.stageY - 6, radius: 120 * ls, color: LIGHT.torch, flicker: 0.16, seed: 10 + i, squash: 0.32, intensity: 0.8 * lv.torch });
   });
   room.candles.forEach((c, i) =>
-    lights.push({ x: c.x, y: c.y, radius: 30 * ls, color: LIGHT.candle, flicker: 0.25, seed: 30 + i, intensity: 0.5 }),
+    lights.push({ x: c.x, y: c.y, radius: 30 * ls, color: LIGHT.candle, flicker: 0.25, seed: 30 + i, intensity: 0.5 * lv.candle }),
   );
   return lights;
+}
+
+/** The hero's own light (lantern or torch), radius from the light meter; none at 0. */
+function heroLight(meter: number, x: number, y: number): Light[] {
+  const r = lightLevel(meter).heroRadius;
+  if (r <= 0) return [];
+  return [
+    { x, y, radius: r, color: LIGHT.lantern, flicker: 0.08, seed: 3, intensity: 1.0 },
+    { x, y: OSSUARY_LAYOUT.stageY, radius: r * 0.8, color: LIGHT.lantern, flicker: 0.08, seed: 3, squash: 0.35, intensity: 0.6 },
+  ];
 }
 
 /** Mark the opaque pixels of an actor sprite blitted at (x, y) (volumetric overlays pass behind actors). */
@@ -1214,7 +1207,7 @@ function heroLanternPos(anim: 'idle' | 'attack', t: number, x: number, y: number
 let skullGibCache: { buf: PixelBuffer; pivot: [number, number] } | undefined;
 function skullGib(): { buf: PixelBuffer; pivot: [number, number] } {
   return (skullGibCache ??= (() => {
-    const gib = renderSkeletonGib('neck');
+    const gib = renderSkeletonGib('head');
     const flipped = new PixelBuffer(gib.buf.w, gib.buf.h).blit(gib.buf, 0, 0, { flipX: true });
     const b = flipped.bounds();
     const piv: [number, number] = b ? [Math.round(b.x + b.w / 2), Math.round(b.y + b.h / 2)] : gib.pivot;
@@ -1223,7 +1216,7 @@ function skullGib(): { buf: PixelBuffer; pivot: [number, number] } {
 }
 
 let armGibCache: PixelBuffer | undefined;
-/** The severed sword arm lying flat (flipped to match left-facing enemies), bottom-centre anchored. */
+/** The severed sword arm lying flat (flipped to match left-facing enemies), cropped to its bounds. */
 function armGib(): PixelBuffer {
   return (armGibCache ??= (() => {
     const gib = renderSkeletonGib('armF', { angles: { foreF: 0.15, handF: 0.1, weaponF: -1.25 } });
@@ -1241,7 +1234,7 @@ interface Exchange {
   victim: PixelBuffer;
 }
 
-/** The style frame's exchange: the hunter's chop decapitates the skeleton in front of him. */
+/** The style frame's exchange: the hunter's chop takes the head of the skeleton in front of him. */
 function exchange(t: number): Exchange {
   const ct = (((t + CYCLE_OFFSET) % CYCLE) + CYCLE) % CYCLE;
   const heroBuf = ct < HERO_ATTACK.duration ? renderHero('attack', ct) : renderHero('idle', t);
@@ -1250,14 +1243,14 @@ function exchange(t: number): Exchange {
   return { ct, heroBuf, headless, victim: renderSkeleton(state, headless ? ct - IMPACT : ct) };
 }
 
-/** Decapitation gore at the victim standing at (vx, floor): burst from the neck + the skull's flight. */
+/** Decapitation gore at the victim standing at (vx, floor): burst from the cut + the skull's flight. */
 function decapitation(g: PixelBuffer, ex: Exchange, vx: number, floor: number): void {
   if (!ex.headless) return;
-  const neck = skeletonJoint('hit', 60, 'neck', vx, floor);
-  const head = skeletonJoint('hit', 60, 'head', vx, floor);
+  // the cut is at the top of the neck (the head joint): burst from there, the skull launches from there
+  const cut = skeletonJoint('hit', 60, 'head', vx, floor);
   const burst: BurstOptions = {
-    x: neck[0],
-    y: neck[1],
+    x: cut[0],
+    y: cut[1],
     floorY: floor + 2,
     dir: -Math.PI / 2 + 0.55,
     spread: 0.75,
@@ -1270,11 +1263,11 @@ function decapitation(g: PixelBuffer, ex: Exchange, vx: number, floor: number): 
   const gibT = ex.ct - IMPACT;
   drawBurst(g, burst, gibT, g);
   const skull = skullGib();
-  const f = gibFlight(gibT, head[0], head[1] - 6, 0.06, -0.22, 0.012, floor - 6);
+  const f = gibFlight(gibT, cut[0], cut[1] - 6, 0.06, -0.22, 0.012, floor - 6);
   g.blitRotated(skull.buf, skull.pivot[0], skull.pivot[1], Math.round(f.x), Math.round(f.y), f.angle);
 }
 
-/** Light, emissives, overlays, foreground and palette clamp shared by both framings. */
+/** Light, emissives, overlays, foreground and palette clamp. */
 function finish(
   g: PixelBuffer,
   L: OssuaryLayout,
@@ -1287,15 +1280,17 @@ function finish(
   after?: (g: PixelBuffer) => void,
   occluders?: Uint8Array,
 ): PixelBuffer {
-  const lm = lightMapFor(L);
+  const meter = opts.light ?? 100;
+  const lm = lightMapFor(L, meter);
   lm.render(lights, t);
   if (opts.lightOnly) return lm.debugInto(new PixelBuffer(ROOM_W, ROOM_H));
   lm.apply(g, emissive);
   drawShaft(g, L, t, occluders);
+  const torchSize = meter >= 25 ? 4 : meter > 0 ? 3 : 2;
   room.torches.forEach((tc, i) => {
-    halo(g, tc.x, tc.y - 4, Math.round(9 * L.k));
-    drawFlame(g, tc.x, tc.y - 1, L.k > 1.2 ? 4 : 3, t, i);
-    drawEmbers(g, tc.x, tc.y - 8, t, i);
+    halo(g, tc.x, tc.y - 4, Math.round(9 * L.k * (0.5 + meter / 200)));
+    drawFlame(g, tc.x, tc.y - 1, torchSize, t, i);
+    if (meter > 0) drawEmbers(g, tc.x, tc.y - 8, t, i);
   });
   room.candles.forEach((c, i) => drawFlame(g, c.x, c.y + 1, 1, t, 20 + i));
   for (const m of motes(t)) {
@@ -1307,43 +1302,45 @@ function finish(
   overlay?.(g, lm);
   drawForeground(g, L, lm, t);
   after?.(g);
+  if (opts.guides) drawGuides(g, L);
   quantize(g);
   return g;
 }
 
-// ---- room view -------------------------------------------------------------------------------------------------
-
-const ROOM_HERO = 262;
-const ROOM_A = 352;
-const ROOM_B = 446;
-
-let roomDecalBuf: PixelBuffer | undefined;
-function roomDecals(): PixelBuffer {
-  return (roomDecalBuf ??= (() => {
-    const y = ROOM_LAYOUT.stageY;
+let decalBuf: PixelBuffer | undefined;
+/** Persistent blood of the fight so far: grave-ichor pools under the skeletons, a broken drag smear. */
+function ossuaryDecals(): PixelBuffer {
+  return (decalBuf ??= (() => {
+    const L = OSSUARY_LAYOUT;
+    const y = L.stageY;
+    const [r1, r2, r3] = SLOTS.ranks;
+    const h = SLOTS.heroStrike;
     const d = new PixelBuffer(ROOM_W, ROOM_H);
-    d.blit(poolDecal(5, 80, 14, 'fresh'), ROOM_A, y - 8);
-    drawSmear(d, [[ROOM_A, y], [300, y + 6], [236, y + 5], [180, y + 12]], 3, 9, 'fresh');
-    d.blit(splatDecal(31, 6, { dir: Math.PI * 0.95 }), 214, y + 8);
-    d.blit(splatDecal(32, 4, { dir: 0.2 }), 470, y + 12);
-    d.blit(splatDecal(33, 5, { dir: Math.PI, kind: 'undead' }), 150, y - 16);
-    d.blit(splatDecal(34, 3, { dir: 0.4 }), 520, ROOM_LAYOUT.wallY + 22);
+    // the dismembered skeleton has been oozing grave-ichor for a while; rank 1's pool is just starting
+    d.blit(poolDecal(5, 96, 16, 'undead'), r2 - 52, y - 9);
+    d.blit(poolDecal(6, 60, 11, 'undead'), r1 - 26, y - 5);
+    // the hero's own blood: a few fresh drops trailing back to where he stood
+    drawSmear(d, [[h + 20, y + 6], [h - 6, y + 9], [h - 34, y + 7], [SLOTS.heroHome + 4, y + 12], [SLOTS.heroHome - 30, y + 10]], 2, 9, 'fresh');
+    d.blit(splatDecal(31, 6, { dir: Math.PI * 0.95 }), h - 56, y + 4);
+    d.blit(splatDecal(32, 5, { dir: 0.2, kind: 'undead' }), r3 - 10, y + 10);
+    d.blit(splatDecal(35, 7, { dir: Math.PI, kind: 'undead' }), r2 + 10, y - 22);
+    d.blit(splatDecal(34, 4, { dir: 0.4, kind: 'undead' }), 560, L.wallY + 24);
     return d;
   })());
 }
 
-/** The exploration/room framing (640x360). */
+/**
+ * The Ossuary style frame (640x360). `scene: 'battle'` (default): the hunter steps in and takes rank 1's head;
+ * rank 2 already lost its sword arm; ranks 3-4 wait. `scene: 'explore'`: the hunter alone among the remains.
+ * `light`: the run's light meter.
+ */
 export function renderOssuary(tMs: number, opts: RoomOptions = {}): PixelBuffer {
-  const L = ROOM_LAYOUT;
+  const L = OSSUARY_LAYOUT;
   const room = roomStatic(L);
   const g = room.albedo.clone();
   const t = tMs;
   const y = L.stageY;
-  const ex = exchange(t);
-  g.blit(roomDecals(), 0, 0);
-  shadow(g, ROOM_HERO + 2, y, 20);
-  shadow(g, ROOM_A, y, 16);
-  shadow(g, ROOM_B, y - 4, 16);
+  const meter = opts.light ?? 100;
   const emissive = room.emissive.slice();
   const occ = new Uint8Array(ROOM_W * ROOM_H);
   const put = (buf: PixelBuffer, x: number, yy: number, glow: readonly number[]) => {
@@ -1351,22 +1348,54 @@ export function renderOssuary(tMs: number, opts: RoomOptions = {}): PixelBuffer 
     occlude(occ, buf, x, yy);
   };
   const [ox, oy] = SKELETON_SIZE.origin;
+  const [r1, r2, r3, r4] = SLOTS.ranks;
+  g.blit(ossuaryDecals(), 0, 0);
   drawFog(g, L, t, 'back');
-  put(renderSkeleton('idle', t + 300), ROOM_B - ox, y - 4 - oy, EYES);
-  put(ex.victim, ROOM_A - ox, y - oy, EYES);
-  decapitation(g, ex, ROOM_A, y);
-  put(ex.heroBuf, ROOM_HERO - HERO_SIZE.origin[0], y - HERO_SIZE.origin[1], HERO_EMISSIVE);
+  const lights = environmentLights(L, room, meter);
+  let after: ((g: PixelBuffer) => void) | undefined;
+  let lantern: [number, number];
+
+  if (opts.scene === 'explore') {
+    // the remains of the fight: an arm with its sword, a helmeted skull, the pools
+    const arm = armGib();
+    g.blit(arm, Math.round(r2 - 26 - arm.w / 2), y + 3 - arm.h);
+    const skull = skullGib();
+    g.blitRotated(skull.buf, skull.pivot[0], skull.pivot[1], r1 - 14, y - 4, -Math.PI / 4);
+    const hx = 210;
+    shadow(g, hx + 2, y, 22);
+    put(renderHero('idle', t), hx - HERO_SIZE.origin[0], y - HERO_SIZE.origin[1], HERO_EMISSIVE);
+    lantern = heroLanternPos('idle', t, hx, y);
+  } else {
+    const ex = exchange(t);
+    const hx = SLOTS.heroStrike;
+    for (const x of [r4, r3, r2, r1]) shadow(g, x, y, 17);
+    shadow(g, hx + 2, y, 22);
+    // rank 4: an older, darker skeleton; rank 3: idle; rank 2: already lost its sword arm (lying at its feet)
+    put(shade(renderSkeleton('idle', t + 900), -1), r4 - ox, y - oy, EYES);
+    put(renderSkeleton('idle', t + 300), r3 - ox, y - oy, EYES);
+    const arm = armGib();
+    g.blit(arm, Math.round(r2 - 26 - arm.w / 2), y + 3 - arm.h);
+    put(renderSkeleton('dismembered', t + 600), r2 - ox, y - oy, EYES);
+    // rank 1 takes the blow
+    put(ex.victim, r1 - ox, y - oy, EYES);
+    decapitation(g, ex, r1, y);
+    put(ex.heroBuf, hx - HERO_SIZE.origin[0], y - HERO_SIZE.origin[1], HERO_EMISSIVE);
+    const attacking = ex.ct < HERO_ATTACK.duration;
+    lantern = heroLanternPos(attacking ? 'attack' : 'idle', attacking ? ex.ct : t, hx, y);
+    if (ex.ct >= IMPACT && ex.ct < IMPACT + 160) {
+      lights.push({ x: r1 - 8, y: y - 72, radius: 96, color: LIGHT.muzzle, intensity: 1 - (ex.ct - IMPACT) / 160 });
+    }
+    after = (gg) => damageNumbers(gg, ex, r1, y);
+  }
   drawBanners(g, L, t);
   drawFog(g, L, t, 'front');
   if (opts.unlit) return quantize(g);
-
-  const lights = environmentLights(L, room);
-  const lantern = heroLanternPos(ex.ct < HERO_ATTACK.duration ? 'attack' : 'idle', ex.ct < HERO_ATTACK.duration ? ex.ct : t, ROOM_HERO, y);
-  lights.push({ x: lantern[0], y: lantern[1], radius: 92, color: LIGHT.lantern, flicker: 0.08, seed: 3, intensity: 0.9 });
-  if (ex.ct >= IMPACT && ex.ct < IMPACT + 160) {
-    lights.push({ x: ROOM_A - 8, y: y - 70, radius: 80, color: LIGHT.muzzle, intensity: 1 - (ex.ct - IMPACT) / 160 });
+  lights.push(...heroLight(meter, lantern[0], lantern[1]));
+  if (meter <= 0) {
+    // the lantern has guttered: the glass goes dark
+    for (let i = 0; i < emissive.length; i++) if (emissive[i] && g.data[i] === G[6]) g.data[i] = G[2]!;
   }
-  return finish(g, L, room, emissive, lights, t, opts, (gg) => halo(gg, lantern[0], lantern[1], 5), undefined, occ);
+  return finish(g, L, room, emissive, lights, t, opts, (gg) => meter > 0 && halo(gg, lantern[0], lantern[1], 6), after, occ);
 }
 
 function drawBanners(g: PixelBuffer, L: OssuaryLayout, t: number): void {
@@ -1374,127 +1403,46 @@ function drawBanners(g: PixelBuffer, L: OssuaryLayout, t: number): void {
   if (L.cage) drawCage(g, L.cage[0], L.cage[1], t);
 }
 
-// ---- battle view -----------------------------------------------------------------------------------------------
-
-let battleDecalBuf: PixelBuffer | undefined;
-function battleDecals(): PixelBuffer {
-  return (battleDecalBuf ??= (() => {
-    const L = BATTLE_LAYOUT;
-    const y = L.stageY;
-    const [h, r1, r2, r3] = [BATTLE_SLOTS.heroStrike, ...BATTLE_SLOTS.ranks];
-    const d = new PixelBuffer(ROOM_W, ROOM_H);
-    // the dismembered skeleton has been oozing for a while; a drag smear back toward the hero's side
-    d.blit(poolDecal(5, 96, 16, 'undead'), r2! - 52, y - 9);
-    d.blit(poolDecal(6, 70, 12, 'fresh'), r1! - 30, y - 5);
-    drawSmear(d, [[r1! - 10, y + 2], [h + 40, y + 8], [h - 20, y + 6], [BATTLE_SLOTS.heroHome - 40, y + 14]], 4, 9, 'fresh');
-    d.blit(splatDecal(31, 8, { dir: Math.PI * 0.95 }), h - 50, y + 6);
-    d.blit(splatDecal(32, 6, { dir: 0.2 }), r3! - 10, y + 10);
-    d.blit(splatDecal(35, 7, { dir: Math.PI, kind: 'undead' }), r2! + 10, y - 22);
-    d.blit(splatDecal(34, 4, { dir: 0.4 }), 560, L.wallY + 24);
-    return d;
-  })());
-}
-
-/**
- * The battle framing (640x360): camera pushed in, HUD-safe stage y 28..276 (BATTLE_HUD), hero + 4 enemy ranks
- * on one floor line (BATTLE_SLOTS), damage numbers above the heads.
- */
-export function renderOssuaryBattle(tMs: number, opts: RoomOptions = {}): PixelBuffer {
-  const L = BATTLE_LAYOUT;
-  const room = roomStatic(L);
-  const g = room.albedo.clone();
-  const t = tMs;
-  const y = L.stageY;
-  const ex = exchange(t);
-  const [r1, r2, r3, r4] = BATTLE_SLOTS.ranks as unknown as [number, number, number, number];
-  const hx = BATTLE_SLOTS.heroStrike;
-  const [ox, oy] = SKELETON_SIZE.origin;
-  g.blit(battleDecals(), 0, 0);
-  for (const x of [r4, r3, r2, r1]) shadow(g, x, y, 17);
-  shadow(g, hx + 2, y, 22);
-  const emissive = room.emissive.slice();
-  const occ = new Uint8Array(ROOM_W * ROOM_H);
-  const put = (buf: PixelBuffer, x: number, yy: number, glow: readonly number[]) => {
-    blitEmissive(g, emissive, buf, x, yy, glow);
-    occlude(occ, buf, x, yy);
-  };
-  drawFog(g, L, t, 'back');
-  // rank 4: an older, darker skeleton; rank 3: idle; rank 2: already lost its sword arm (lying at its feet)
-  put(shade(renderSkeleton('idle', t + 900), -1), r4 - ox, y - oy, EYES);
-  put(renderSkeleton('idle', t + 300), r3 - ox, y - oy, EYES);
-  const arm = armGib();
-  g.blit(arm, Math.round(r2 - 26 - arm.w / 2), y + 3 - arm.h);
-  put(renderSkeleton('dismembered', t + 600), r2 - ox, y - oy, EYES);
-  // rank 1 takes the blow
-  put(ex.victim, r1 - ox, y - oy, EYES);
-  decapitation(g, ex, r1, y);
-  put(ex.heroBuf, hx - HERO_SIZE.origin[0], y - HERO_SIZE.origin[1], HERO_EMISSIVE);
-  drawBanners(g, L, t);
-  drawFog(g, L, t, 'front');
-  if (opts.unlit) return quantize(g);
-
-  const lights = environmentLights(L, room);
-  const lantern = heroLanternPos(ex.ct < HERO_ATTACK.duration ? 'attack' : 'idle', ex.ct < HERO_ATTACK.duration ? ex.ct : t, hx, y);
-  lights.push({ x: lantern[0], y: lantern[1], radius: 110, color: LIGHT.lantern, flicker: 0.08, seed: 3, intensity: 0.9 });
-  if (ex.ct >= IMPACT && ex.ct < IMPACT + 160) {
-    lights.push({ x: r1 - 8, y: y - 72, radius: 96, color: LIGHT.muzzle, intensity: 1 - (ex.ct - IMPACT) / 160 });
-  }
-  return finish(
-    g,
-    L,
-    room,
-    emissive,
-    lights,
-    t,
-    opts,
-    (gg) => halo(gg, lantern[0], lantern[1], 6),
-    (gg) => {
-      damageNumbers(gg, ex, r1, y);
-      if (opts.guides) drawGuides(gg);
-    },
-    occ,
-  );
-}
-
-/** Floating combat numbers: rise and fade above the victim's head (space reserved by the battle framing). */
+/** Floating combat numbers: rise and fade above the victim's head (the space the staging reserves). */
 function damageNumbers(g: PixelBuffer, ex: Exchange, x: number, floor: number): void {
   if (!ex.headless) return;
   const age = ex.ct - IMPACT;
   if (age > 1400) return;
   const rise = Math.min(22, age * 0.03);
   const big = textBuffer('-34', PAL.blood[6]!, { scale: 2 });
-  const crit = textBuffer('DECAPITATED', PAL.gold[6]!);
+  const callout = textBuffer('DECAPITATED', PAL.gold[6]!);
   const top = floor - 146 - rise;
   const fade = age > 1000 ? (age - 1000) / 400 : 0;
   const blitFaded = (b: PixelBuffer, bx: number, by: number) => g.blitDithered(b, Math.round(bx), Math.round(by), 1 - fade);
   blitFaded(big, x - big.w / 2, top);
-  if (age > 120) blitFaded(crit, x - crit.w / 2, top - 10);
+  if (age > 120) blitFaded(callout, x - callout.w / 2, top - 10);
 }
 
-/** Debug overlay: HUD-safe strips and battle slots. */
-function drawGuides(g: PixelBuffer): void {
-  const { top, bottom } = BATTLE_HUD;
+/** Debug overlay: HUD-safe strips, floor line and stage slots. */
+function drawGuides(g: PixelBuffer, L: OssuaryLayout): void {
+  const { top, bottom } = HUD_SAFE;
   for (let y = 0; y < ROOM_H; y++) {
     if (y >= top && y < bottom) continue;
     for (let x = 0; x < ROOM_W; x++) if (bayer4(x, y) < 0.5) g.set(x, y, S[0]!);
   }
   g.hline(0, ROOM_W - 1, top, PAL.teal[6]!);
   g.hline(0, ROOM_W - 1, bottom, PAL.teal[6]!);
-  g.blit(textBuffer('HUD-SAFE: TURN ORDER STRIP  Y 0-28', PAL.teal[7]!), 44, 10);
-  g.blit(textBuffer('HUD-SAFE: HERO PANEL / BELT / LOG  Y 276-360', PAL.teal[7]!), 44, bottom + 8);
-  const y = BATTLE_LAYOUT.stageY;
+  g.blit(textBuffer('HUD: TURN ORDER / LIGHT METER  Y 0-16', PAL.teal[7]!), 60, 4);
+  g.blit(textBuffer('HUD: HERO PANEL / BELT / SCROLLS / LOG  Y 290-360', PAL.teal[7]!), 60, bottom + 8);
+  const y = L.stageY;
   const mark = (x: number, label: string, c: number) => {
     g.vline(x, y - 2, y + 4, c);
     g.hline(x - 3, x + 3, y + 4, c);
     const tb = textBuffer(label, c);
     g.blit(tb, x - Math.floor(tb.w / 2), y + 6);
   };
-  mark(BATTLE_SLOTS.heroHome, 'HERO', PAL.gold[6]!);
-  mark(BATTLE_SLOTS.heroStrike, 'STRIKE', PAL.gold[4]!);
-  BATTLE_SLOTS.ranks.forEach((x, i) => mark(x, `R${i + 1}`, PAL.blood[6]!));
+  mark(SLOTS.heroHome, 'HERO', PAL.gold[6]!);
+  mark(SLOTS.heroStrike, 'STRIKE', PAL.gold[4]!);
+  SLOTS.ranks.forEach((x, i) => mark(x, `R${i + 1}`, PAL.blood[6]!));
   g.hline(0, ROOM_W - 1, y, PAL.gold[3]!);
-  g.blit(textBuffer('FLOOR LINE', PAL.gold[5]!), 560, y - 9);
-  g.blit(textBuffer('DAMAGE NUMBERS', PAL.bone[6]!), 300, 112);
+  g.blit(textBuffer('FLOOR LINE Y 270', PAL.gold[5]!), 540, y - 9);
+  g.blit(textBuffer('ENEMY PLATES + DAMAGE NUMBERS', PAL.bone[6]!), 300, 118);
+  for (const x of SLOTS.ranks) g.strokeRect(x - 22, 160, 44, 6, PAL.bone[4]!);
 }
 
 export { HERO_RIG, SKELETON_RIG };

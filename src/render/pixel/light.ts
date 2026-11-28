@@ -10,14 +10,16 @@
 import type { PixelBuffer } from './buffer';
 import { bayer4 } from './dither';
 import { smoothNoise } from './prng';
+import { PALETTE_U32, quantizeKey } from './palette';
+import { RELIGHT_BINS, RELIGHT_CLASSES, RELIGHT_MAX, lightClass, paletteIndexLut, relightTable } from './relight';
 
 export type RGB = readonly [number, number, number];
 
 /** Light colour presets (multipliers; >1 overbrightens near the source). */
 export const LIGHT = {
-  torch: [1.2, 0.93, 0.68] as RGB,
-  candle: [1.1, 0.86, 0.6] as RGB,
-  lantern: [1.15, 0.98, 0.76] as RGB,
+  torch: [1.15, 0.98, 0.8] as RGB,
+  candle: [1.1, 0.94, 0.74] as RGB,
+  lantern: [1.12, 1.0, 0.84] as RGB,
   moon: [0.55, 0.68, 0.9] as RGB,
   ghost: [0.45, 0.95, 0.8] as RGB,
   eldritch: [0.8, 0.45, 1.0] as RGB,
@@ -241,20 +243,39 @@ export class LightMap {
   }
 
   /**
-   * Multiply the scene by the map, in place (the ADR 0009 composite). Pixels set in `emissive` (1 byte per
-   * pixel) are left unlit: flames, glowing eyes, lantern glass, magic.
+   * Light the scene in place (the ADR 0009 composite). Default `mode: 'ramp'`: material-preserving relight
+   * (relight.ts) — every palette colour stays on its own ramp and only picks the step the light reaches, with the
+   * named hops (sink into stone dark, hot stone -> rust, coloured-light tints). `mode: 'multiply'` is the raw RGB
+   * multiply. Pixels set in `emissive` (1 byte per pixel) are left unlit: flames, eyes, lantern glass, magic.
    */
-  apply(scene: PixelBuffer, emissive?: Uint8Array): PixelBuffer {
+  apply(scene: PixelBuffer, emissive?: Uint8Array, mode: 'ramp' | 'multiply' = 'ramp'): PixelBuffer {
     if (scene.w !== this.w || scene.h !== this.h) throw new Error('light map size mismatch');
     const d = scene.data;
     const rgb = this.rgb;
+    const table = relightTable();
+    const idx = paletteIndexLut();
+    const bins = RELIGHT_BINS;
+    const classes = RELIGHT_CLASSES;
+    const binScale = bins / RELIGHT_MAX;
     for (let i = 0; i < d.length; i++) {
       const c = d[i]!;
       if (c >>> 24 === 0 || (emissive && emissive[i])) continue;
       const k = i * 3;
-      let r = (c & 255) * rgb[k]!;
-      let g = ((c >>> 8) & 255) * rgb[k + 1]!;
-      let b = ((c >>> 16) & 255) * rgb[k + 2]!;
+      const lr = rgb[k]!;
+      const lg = rgb[k + 1]!;
+      const lb = rgb[k + 2]!;
+      if (mode === 'ramp') {
+        const p = idx[quantizeKey(c)]!;
+        if (p >= 0 && PALETTE_U32[p] === ((c | 0xff000000) >>> 0)) {
+          let bin = Math.floor((0.3 * lr + 0.59 * lg + 0.11 * lb) * binScale);
+          bin = bin < 0 ? 0 : bin >= bins ? bins - 1 : bin;
+          d[i] = ((table[(p * bins + bin) * classes + lightClass(lr, lg, lb)]! & 0x00ffffff) | (c & 0xff000000)) >>> 0;
+          continue;
+        }
+      }
+      let r = (c & 255) * lr;
+      let g = ((c >>> 8) & 255) * lg;
+      let b = ((c >>> 16) & 255) * lb;
       r = r > 255 ? 255 : r;
       g = g > 255 ? 255 : g;
       b = b > 255 ? 255 : b;

@@ -13,6 +13,7 @@ export * from './font';
 export * from './nine-slice';
 export * from './frames';
 export * from './light';
+export * from './relight';
 export * from './rig';
 export * from './cache';
 export * from './canvas';

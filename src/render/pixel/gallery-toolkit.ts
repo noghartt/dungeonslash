@@ -253,6 +253,158 @@ function goreSheet(t: number): PixelBuffer {
   return g;
 }
 
+
+// ---- reference icons (the bar for art-ui) -------------------------------------------------------------------
+
+const ICON_VIAL = once(() =>
+  parseSprite(
+    `
+    ......oooo......
+    .....orRRro.....
+    .....orrrro.....
+    ......oggo......
+    ......ogwo......
+    .....oggggo.....
+    ....ogwggggo....
+    ...ogwgggggdo...
+    ..ogwbbbbbbbdo..
+    ..ogbBbbbbbbdo..
+    ..owBHbbbbbbdo..
+    ..ogbBbbbbbmdo..
+    ..ogbbbbbbbmdo..
+    ..ogbbbbbbmmdo..
+    ..odbbbbbmmmdo..
+    ...odmmmmmmdo...
+    ....oddddddo....
+    .....oooooo.....
+    `,
+    {
+      o: INK, r: PAL.rust[3]!, R: PAL.rust[5]!, g: PAL.steel[4]!, w: PAL.steel[7]!, d: PAL.steel[2]!,
+      b: PAL.blood[4]!, B: PAL.blood[6]!, H: PAL.blood[7]!, m: PAL.blood[2]!,
+    },
+  ),
+);
+
+const ICON_BLEED = once(() =>
+  parseSprite(
+    `
+    ....oo......
+    ...orro.....
+    ...orRro....
+    ..orRRro....
+    ..orRwro.o..
+    .orRRRrrooo.
+    .orRRRrro.oo
+    .orrRrrro...
+    ..orrrro....
+    ...oooo.....
+    `,
+    { o: INK, r: PAL.blood[4]!, R: PAL.blood[6]!, w: PAL.blood[7]! },
+  ),
+);
+
+const ICON_BLIGHT = once(() =>
+  parseSprite(
+    `
+    ....oooo....
+    ..oossssoo..
+    .osSSsssso..
+    .osSwsoosso.
+    osSsoxxoxsso
+    ossoxxoxxso.
+    .osssoossso.
+    .ossmsmsmso.
+    ..osmomomso.
+    ...oooooo...
+    `,
+    { o: INK, s: PAL.sick[4]!, S: PAL.sick[6]!, w: PAL.sick[7]!, x: PAL.sick[1]!, m: PAL.sick[2]! },
+  ),
+);
+
+/** A longsword for a 1x3 cell (24x72): blade with fuller and bright edges, steel crossguard, wrapped grip. */
+function swordIcon(): PixelBuffer {
+  const g = new PixelBuffer(24, 72);
+  const cx = 12;
+  for (let y = 4; y < 52; y++) {
+    const hw = y < 10 ? Math.max(0, Math.floor((y - 3) / 2)) : 3;
+    for (let x = cx - hw; x <= cx + hw; x++) {
+      const u = x - cx;
+      g.set(x, y, u === -hw ? PAL.steel[7]! : u === hw ? PAL.steel[3]! : u === 0 && y > 12 ? PAL.steel[2]! : u < 0 ? PAL.steel[6]! : PAL.steel[5]!);
+    }
+  }
+  g.set(cx - 1, 30, PAL.steel[8]!);
+  g.fillRect(cx - 8, 52, 17, 3, (x) => (x < cx ? PAL.steel[6]! : PAL.steel[4]!));
+  g.hline(cx - 8, cx + 8, 54, PAL.steel[2]!);
+  g.set(cx - 8, 52, PAL.gold[4]!);
+  g.set(cx + 8, 52, PAL.gold[3]!);
+  for (let y = 55; y < 66; y++) g.hline(cx - 1, cx + 1, y, y % 2 ? PAL.rust[2]! : PAL.rust[4]!);
+  g.fillRect(cx - 2, 66, 5, 4, (x, y) => (x < cx && y < 68 ? PAL.gold[5]! : PAL.gold[3]!));
+  // a smear of old blood near the tip
+  g.set(cx + 1, 12, PAL.blood[3]!);
+  g.set(cx + 2, 14, PAL.blood[2]!);
+  g.set(cx + 1, 15, PAL.blood[4]!);
+  return outline(g);
+}
+
+/** A plate cuirass for a 2x2 cell (48x48): gothic ridge, fluting, rivets, leather straps, rust. */
+function cuirassIcon(): PixelBuffer {
+  const g = new PixelBuffer(48, 48);
+  const body: [number, number][] = [[10, 8], [18, 6], [24, 9], [30, 6], [38, 8], [41, 18], [37, 34], [34, 42], [14, 42], [11, 34], [7, 18]];
+  g.fillPolygon(body, (x, y) => {
+    const u = (x - 24) / 16;
+    const fl = (Math.abs(x - 24) % 6 === 3 && y > 14) ? -1 : 0;
+    const v = 6 - Math.abs(u + 0.25) * 3 - (y - 8) / 22 + fl + (bayer8(x, y) - 0.5) * 0.6;
+    return PAL.steel[Math.max(1, Math.min(8, Math.round(v)))]!;
+  });
+  // central ridge, lit on the left
+  g.vline(24, 10, 41, PAL.steel[7]!);
+  g.vline(25, 10, 41, PAL.steel[3]!);
+  // neck and arm openings, faulds
+  g.fillEllipse(17, 4, 15, 8, 0);
+  g.hline(14, 34, 36, PAL.steel[2]!);
+  g.hline(14, 34, 39, PAL.steel[2]!);
+  for (const [x, y] of [[13, 12], [35, 12], [15, 37], [33, 37], [18, 40], [30, 40]] as const) {
+    g.set(x, y, PAL.steel[8]!);
+    g.set(x + 1, y + 1, PAL.steel[2]!);
+  }
+  // shoulder straps and rust bloom
+  g.fillRect(12, 6, 4, 5, PAL.rust[3]!);
+  g.fillRect(32, 6, 4, 5, PAL.rust[2]!);
+  for (const [x, y] of [[30, 28], [31, 29], [29, 30], [16, 22], [36, 20]] as const) g.set(x, y, PAL.rust[4]!);
+  return outline(g);
+}
+
+/** Icons sitting in iron 24 px grid slots, the way the inventory shows them. */
+function iconsSheet(): PixelBuffer {
+  const g = new PixelBuffer(220, 100).clear(PAL.stone[1]!);
+  drawText(g, 'ICONS IN 24 PX SLOTS', 4, 3, PAL.bone[6]!);
+  const slot = (x: number, y: number, w: number, h: number) => g.blit(nineSliceBuffer(ironFrame(), w * 24, h * 24), x, y);
+  slot(4, 12, 1, 1);
+  g.blit(ICON_VIAL(), 4 + 4, 12 + 3);
+  drawText(g, '1X1', 6, 40, LABEL);
+  slot(36, 12, 1, 3);
+  g.blit(swordIcon(), 36, 12);
+  drawText(g, '1X3', 38, 88, LABEL);
+  slot(68, 12, 2, 2);
+  g.blit(cuirassIcon(), 68, 12);
+  drawText(g, '2X2', 70, 64, LABEL);
+  // status icons at 12x12 and the rarity text colours
+  g.blit(new PixelBuffer(12, 12).blit(ICON_BLEED(), 0, 1), 126, 14);
+  drawText(g, 'BLEED', 142, 17, PAL.blood[6]!);
+  g.blit(new PixelBuffer(12, 12).blit(ICON_BLIGHT(), 0, 1), 126, 30);
+  drawText(g, 'BLIGHT', 142, 33, PAL.sick[6]!);
+  const rarities: [string, number][] = [
+    ['COMMON', PAL.bone[5]!],
+    ['MAGIC', PAL.teal[6]!],
+    ['RARE', PAL.gold[6]!],
+    ['CURSED', PAL.violet[6]!],
+    ['RELIC', PAL.rust[7]!],
+    ['DANGER', PAL.blood[6]!],
+  ];
+  rarities.forEach(([label, c], i) => drawText(g, label, 126 + (i % 2) * 44, 52 + Math.floor(i / 2) * 9, c));
+  return g;
+}
+
 const staticEntry = (id: string, w: number, h: number, label: string, build: () => PixelBuffer, scale = 3): GalleryEntry => {
   const get = once(build);
   return { id, group: 'toolkit', w, h, scale, label, draw: (ctx) => putBuffer(ctx, get()) };
@@ -274,6 +426,7 @@ export const toolkitEntries: GalleryEntry[] = [
   staticEntry('primitives', 240, 112, 'line, ellipse, polygon, capsule x materials', primitivesSheet),
   staticEntry('dither', 240, 100, 'bands vs Bayer ramps, stipple transparency', ditherSheet),
   staticEntry('frames', 260, 128, 'nine-slice iron/bone/parchment, wax seal, dividers', framesSheet),
+  staticEntry('icons', 220, 100, 'reference icons: 1x1 vial, 1x3 longsword, 2x2 cuirass in 24 px slots; 12 px status icons; rarity colours', iconsSheet),
   staticEntry('font', 200, 64, '3x5 pixel font, textBuffer', fontSheet),
   animEntry('rig', 320, 134, 'skeleton debug, posed rig, severed limbs', rigDebug),
   animEntry('light_map', 240, 110, 'LightMap: stepped + dithered, multiply, clamp', lightDemo),

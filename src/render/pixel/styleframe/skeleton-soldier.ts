@@ -1,6 +1,6 @@
 // Style-frame enemy: skeleton_soldier (Ossuary), ~88 px with the helm. Rusted kettle helm and pauldron, notched gladius, rotten red
 // tabard, sinew still clinging to the joints, ghost-teal eye. Authored facing right, rendered flipped (facing
-// the hero). Severable: armF / armB (shoulder), neck (decapitation), thighF / thighB.
+// the hero). Severable: armF / armB (shoulder), head (decapitation: the neck stays as a nub), thighF / thighB.
 
 import { PixelBuffer } from '../buffer';
 import { MAT, tone, type Material } from '../materials';
@@ -171,11 +171,11 @@ function pauldron(g: PixelBuffer, ctx: RigContext): void {
     g.line(...pts[0]!, ...pts[4]!, R[1]!);
     void base;
   };
-  plate(-1, 5, 3);
-  plate(3, 4.5, 2);
-  g.plot(...P(-3, -1), ST[6]!);
-  g.plot(...P(3, 0), ST[4]!);
-  g.line(...P(-1, 5), ...P(3, 9), R[2]!);
+  plate(1, 5, 3);
+  plate(5, 4.5, 2);
+  g.plot(...P(-3, 1), ST[6]!);
+  g.plot(...P(3, 2), ST[4]!);
+  g.line(...P(-1, 7), ...P(3, 11), R[2]!);
 }
 
 function gladius(g: PixelBuffer, ctx: RigContext): void {
@@ -252,17 +252,22 @@ export const boneStump: StumpFn = (g, b) => {
   g.plot(x - 1, y + 4, BL[1]!);
 };
 
+/**
+ * Decapitation stump at the top of the neck (the `head` joint): the neck vertebra stays as a nub with a white
+ * splintered tip, a ring of dark ichor, and a pulse that wells up and falls back. Nothing else sits above it.
+ */
 export const neckStump: StumpFn = (g, b, ctx) => {
   const x = Math.round(b.x0);
   const y = Math.round(b.y0);
-  g.fillRect(x - 2, y - 1, 4, 3, BL[3]!);
-  g.fillRect(x - 1, y - 1, 2, 1, BL[5]!);
-  g.plot(x, y - 2, B[6]!);
-  g.plot(x - 1, y - 2, B[4]!);
-  g.plot(x + 1, y - 3, B[5]!);
-  // a thin pulse of dark ichor
-  const pulse = Math.floor(stepTime(ctx.t, 10) / 100) % 5;
-  for (let i = 0; i < pulse; i++) g.plot(x + (i > 1 ? 1 : 0), y - 3 - i, i % 2 ? BL[3]! : BL[5]!);
+  g.fillRect(x - 2, y, 5, 2, BL[2]!);
+  g.fillRect(x - 1, y, 3, 1, BL[4]!);
+  g.plot(x, y - 1, B[7]!);
+  g.plot(x + 1, y - 1, B[5]!);
+  g.plot(x - 1, y - 1, B[4]!);
+  g.plot(x - 2, y + 2, BL[3]!);
+  g.plot(x + 2, y + 2, BL[1]!);
+  const pulse = [0, 2, 3, 1][Math.floor(stepTime(ctx.t, 10) / 100) % 4]!;
+  for (let i = 0; i < pulse; i++) g.plot(x + (i === 2 ? 1 : 0), y - 2 - i, i % 2 ? BL[3]! : BL[5]!);
 };
 
 /** Dark red sinew strands across a joint. */
@@ -421,7 +426,7 @@ export function skeletonPose(state: SkeletonState, tMs: number): { pose: Pose; f
 
 export function severedFor(state: SkeletonState): Set<string> {
   if (state === 'dismembered') return new Set(['armF']);
-  if (state === 'decapitated') return new Set(['neck']);
+  if (state === 'decapitated') return new Set(['head']);
   return new Set();
 }
 
@@ -440,7 +445,7 @@ export function renderSkeleton(state: SkeletonState, tMs: number): PixelBuffer {
 }
 
 /** A severed part (bone subtree) rendered on its own, its joint at the centre of a 128x128 buffer (gibs, debris). */
-export function renderSkeletonGib(bone: 'armF' | 'armB' | 'neck', pose: Pose = SKELETON_STANCE): { buf: PixelBuffer; pivot: [number, number] } {
+export function renderSkeletonGib(bone: 'armF' | 'armB' | 'head', pose: Pose = SKELETON_STANCE): { buf: PixelBuffer; pivot: [number, number] } {
   const only = subtree(SKELETON_SKELETON, bone);
   const xf = solve(SKELETON_SKELETON, pose, 0, 0);
   const j = xf[bone]!;

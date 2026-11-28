@@ -21,11 +21,11 @@ const F = PAL.flesh;
 /** Polygon coordinates below are authored for a 60 px figure; K scales them to the 90 px standard. */
 const K = 1.5;
 
-const COAT: Material = { ramp: 'rust', base: 3, shadow: 1, light: 1 };
-const TROUSERS: Material = { ramp: 'stone', base: 3, shadow: 1, light: 1 };
-const BOOT: Material = { ramp: 'rust', base: 2, shadow: 1, light: 2, specular: true };
+const COAT: Material = { ramp: 'rust', base: 2, shadow: 1, light: 1 };
+const TROUSERS: Material = { ramp: 'stone', base: 2, shadow: 1, light: 1 };
+const BOOT: Material = { ramp: 'rust', base: 1, shadow: 1, light: 2, specular: true };
 const GLOVE: Material = { ramp: 'rust', base: 1, shadow: 1, light: 1 };
-const SLEEVE: Material = { ramp: 'rust', base: 3, shadow: 1, light: 1 };
+const SLEEVE: Material = { ramp: 'rust', base: 2, shadow: 1, light: 1 };
 
 export const HERO_SKELETON = humanoidSkeleton(HERO_PROPORTIONS, [
   { name: 'lantern', parent: 'pelvis', offset: [7, 3], len: 7, angle: 0 },
@@ -117,13 +117,13 @@ function coatSkirt(g: PixelBuffer, ctx: RigContext): void {
     if (y > maxY - 4 && hash3(x - ox, Math.floor((maxY - y) / 2), 77) % 4 === 0) return 0;
     // long folds radiating from the belt: shadow, mid, highlight ridge
     const fold = (x - ox + 42 + Math.floor((y - minY) / 8)) % 7;
-    if (fold === 0 && v > 0.15) return R[1]!;
-    if (fold === 1 && v > 0.2) return R[2]!;
-    if (fold === 4 && v > 0.3 && v < 0.88) return R[4]!;
+    if (fold === 0 && v > 0.15) return R[0]!;
+    if (fold === 1 && v > 0.2) return R[1]!;
+    if (fold === 4 && v > 0.3 && v < 0.88) return R[3]!;
     return tone(COAT, 0.3 - v * 0.9, x, y);
   });
   // lit front edge of the coat and a darker inner lining showing at the split
-  g.line(...r2(waistF), Math.round(kfx + 5), Math.round(kfy), R[4]!);
+  g.line(...r2(waistF), Math.round(kfx + 5), Math.round(kfy), R[3]!);
   g.line(...r2(P(5.5, 1)), Math.round(kfx + 4), Math.round(kfy - 1), R[1]!);
 }
 
@@ -388,7 +388,7 @@ export const HERO_ATTACK: Clip = {
         root: [-2, 1],
         angles: {
           torso: -0.12, head: 0.05, thighF: 0.3, shinF: -0.25, thighB: -0.25, shinB: 0.1, footB: 0.25,
-          armF: 3.4, foreF: 0.9, weaponF: 0.6, armB: -0.7, foreB: 0.5, weaponB: -0.2, lantern: 0.3,
+          armF: 3.96, foreF: -0.9, weaponF: -0.67, armB: -0.7, foreB: 0.5, weaponB: -0.2, lantern: 0.3,
         },
       },
     },
@@ -432,15 +432,16 @@ export function renderHero(anim: 'idle' | 'attack', tMs: number, opts: { flash?:
   if (anim === 'attack') {
     const clipT = tMs % 1600;
     const p = clipProgress(HERO_ATTACK, clipT);
-    // smear only during the strike, sampled from the unstepped clip so the arc is smooth
-    if (p >= 0.3 && p <= 0.52) {
+    // smear only during the strike (~2 frames), sampled from the unstepped clip so the arc is smooth
+    if (p >= 0.33 && p <= 0.46) {
       const smooth = { ...HERO_ATTACK, fps: 0 };
       drawSmearTrail(buf, HERO_SKELETON, (t) => sampleClip(smooth, t), Math.floor(clipT / (1000 / 12)) * (1000 / 12), {
         bone: 'weaponF',
-        from: HERO_PROPORTIONS.weaponLen * 0.55,
+        // only the blade-tip arc: a crescent <= 3 px thick, bone-white leading edge, dithered tail
+        from: HERO_PROPORTIONS.weaponLen - 2,
         to: HERO_PROPORTIONS.weaponLen + 1,
-        spanMs: 90,
-        colors: [PAL.steel[3]!, PAL.steel[5]!, PAL.bone[6]!],
+        spanMs: 75,
+        colors: [PAL.steel[4]!, PAL.steel[6]!, PAL.bone[7]!],
         origin: HERO_SIZE.origin,
       });
     }
