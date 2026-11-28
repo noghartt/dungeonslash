@@ -234,7 +234,11 @@ export function applyEvent(view: BattleView, e: CombatEvent): void {
       const c = findCombatant(view, e.target);
       if (!c) return;
       const same = c.statuses.filter((s) => s.status === e.status);
+      // the sim names which bleed ended once its events carry it (an additive `severity`); until then: a guess
+      const severity = (e as { severity?: BleedSeverity }).severity;
+      const named = severity ? same.find((s) => s.severity === severity) : undefined;
       if (same.length <= 1 || e.by === 'death') c.statuses = c.statuses.filter((s) => s.status !== e.status);
+      else if (named) c.statuses = c.statuses.filter((s) => s !== named);
       else {
         // a light and a heavy bleed side by side: the event does not say which one ended. Light bleeds are the
         // ones that run out or are bandaged; a wrong guess lasts until the resync at the end of the action.
