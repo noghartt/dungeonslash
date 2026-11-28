@@ -2057,9 +2057,17 @@ export type RunEvent =
    * `delta` is the change of the purse the reason names: carried coins for found / spent / lost, banked gold for
    * deposited. contract-4: `deathFee` = banked gold taken by the Gravedigger (negative), `debtAdded` = debt
    * incurred (positive, no gold moved), `debtRepaid` = coins that went to the debt instead of the bank
-   * (positive = debt reduced by that much).
+   * (positive = debt reduced by that much). The debt reasons carry the resulting `debt`. (A separate `debt`
+   * event type was asked for in #379; it is folded into `gold` so the exhaustive RunEvent switches of audio and
+   * fx keep compiling: a death emits `deathFee` and, if the bank was short, `debtAdded`.)
    */
-  | { type: 'gold'; delta: number; reason: 'found' | 'spent' | 'deposited' | 'lost' | 'deathFee' | 'debtAdded' | 'debtRepaid' }
+  | {
+      type: 'gold';
+      delta: number;
+      reason: 'found' | 'spent' | 'deposited' | 'lost' | 'deathFee' | 'debtAdded' | 'debtRepaid';
+      /** contract-4b: `VillageState.debt` after this event; set on the three debt reasons. */
+      debt?: number;
+    }
   | { type: 'xp'; amount: number }
   | { type: 'levelUp'; level: number; skillPoints: number }
   | { type: 'trauma'; trauma: TraumaId; gained: boolean }
