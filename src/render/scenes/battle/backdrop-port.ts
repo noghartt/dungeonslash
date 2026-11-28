@@ -1,20 +1,19 @@
 /**
  * The room behind the fight, behind a small port so the scene does not care who paints it.
  *
- * The real thing is `createBackdrop` of src/render/env (art-env: biomes, room variants, boss arenas, fixtures that
- * gutter with the light meter, foreground silhouettes). Until that module is in main this file backs the port with
- * the style-frame Ossuary hall (`roomStatic`, src/render/pixel/styleframe): the same staging, one room, lit by
- * the same rules. Switching is replacing `createBattleBackdrop` below; the port is shaped after the env API
- * (`begin` → draw decals and actors into the albedo → `finish` lights it, adds glow and foreground, clamps).
+ * It is `createBackdrop` of src/render/env (art-env): the biome's room for this room type, variant and seed, the
+ * boss's arena, fixtures that gutter with the light meter, fog, foreground silhouettes. The port keeps the scene
+ * to four calls (`begin` → draw decals and actors into the albedo → `addHeroLight` → `finish` lights it, adds
+ * glow and foreground, clamps) and keeps two battle-specific decisions in one place: the frame buffer is reused,
+ * and the hero's lantern — the one big light that moves — is snapped to cached footprints.
  */
-import type { DungeonId, RoomType } from '../../../data/ids';
+import { BOSSES } from '../../../data/ids';
+import type { BossId, DungeonId, RoomType } from '../../../data/ids';
+import { createBackdrop, fixtureLit } from '../../env';
+import type { Backdrop, BackdropFrame } from '../../env';
 import { PixelBuffer } from '../../pixel/buffer';
-import { bayer4 } from '../../pixel/dither';
-import { LIGHT, LightMap, flickerAt, type Light } from '../../pixel/light';
-import { PAL } from '../../pixel/palette';
-import { noise3 } from '../../pixel/prng';
-import { quantize } from '../../pixel/post';
-import { OSSUARY_LAYOUT, lightLevel, roomStatic } from '../../pixel/styleframe/ossuary';
+import { LIGHT, flickerAt, type Light, type LightMap } from '../../pixel/light';
+import { lightLevel } from '../../pixel/styleframe/ossuary';
 import { STAGE } from './layout';
 
 export interface BackdropSpec {
@@ -23,11 +22,13 @@ export interface BackdropSpec {
   variant: number;
   seed: number;
   depth: number;
+  /** the creature whose arena this is (boss rooms) */
+  boss?: string;
 }
 
 /** A light-giving fixture of the room (flame base), as the FX system's atmosphere wants it. */
 export interface PortFixture {
-  kind: 'torch' | 'candle';
+  kind: 'torch' | 'candle' | 'drip';
   x: number;
   y: number;
   seed: number;
@@ -61,102 +62,42 @@ export interface BattleBackdrop {
   finish(frame: PortFrame, overlay: (g: PixelBuffer, lm: LightMap) => void): PixelBuffer;
 }
 
-// ---- the style-frame hall ----------------------------------------------------------------------------------------
+// ---- src/render/env --------------------------------------------------------------------------------------------
 
 const W = STAGE.w;
 const H = STAGE.h;
 
-/** Teardrop flame, stepped at 10 fps: size 1 = candle, 3–4 = torch. Drawn after lighting (emissive). */
-function flame(g: PixelBuffer, x: number, y: number, size: number, t: number, seed: number): void {
-  const G = PAL.gold;
-  const f = Math.floor(t / 100);
-  const h = Math.round(size * 3 + 2 + (noise3(f, seed, 1) < 0.5 ? 1 : 0));
-  for (let i = 0; i < h; i++) {
-    const k = i / h;
-    const w = Math.round(size * 0.9 * (k < 0.2 ? 0.55 + k * 2.2 : 1 - (k - 0.2) / 0.8));
-    const sway = Math.round((noise3(f, seed, i + 7) - 0.5) * 2.4 * k);
-    for (let dx = -w; dx <= w; dx++) {
-      const core = Math.abs(dx) <= w * 0.45;
-      g.set(x + dx + sway, y - i, core ? (k < 0.55 ? G[7]! : G[6]!) : k < 0.6 ? G[5]! : G[4]!);
-    }
-  }
-}
-
-/** Dithered warm glow around a torch flame. */
-function halo(g: PixelBuffer, x: number, y: number, r: number): void {
-  const G = PAL.gold;
-  for (let yy = y - r; yy <= y + r; yy++) {
-    for (let xx = x - r; xx <= x + r; xx++) {
-      const d = Math.hypot(xx - x, yy - y) / r;
-      if (d > 1) continue;
-      if ((1 - d) * 0.55 > bayer4(xx, yy)) g.set(xx, yy, d < 0.45 ? G[4]! : G[2]!);
-    }
-  }
-}
-
-class StyleFrameBackdrop implements BattleBackdrop {
-  // this room adds its fixtures' light and paints their flames itself (the FX system adds smoke and sparks)
+class EnvBackdrop implements BattleBackdrop {
+  // the room paints and lights its own flames and draws its own (biome-tinted) fog
   readonly lightsFixtures = true;
-  readonly drawsFog = false;
-  private readonly room = roomStatic(OSSUARY_LAYOUT);
-  private readonly g = new PixelBuffer(W, H);
-  private readonly emissive = new Uint8Array(W * H);
-  private readonly occ = new Uint8Array(W * H);
-  private readonly frame: PortFrame = { g: this.g, emissive: this.emissive, occ: this.occ, lights: [], t: 0, light: 100 };
-  private lm: LightMap | null = null;
-  private lmMeter = -1;
+  readonly drawsFog = true;
+  readonly masks: { floorMask: Uint8Array; wallMask: Uint8Array };
+  private readonly buffer = new PixelBuffer(W, H);
+  private current: BackdropFrame | null = null;
+
+  constructor(private readonly room: Backdrop) {
+    this.masks = { floorMask: room.floorMask, wallMask: room.wallMask };
+  }
 
   fixtures(meter: number): PortFixture[] {
-    const lv = lightLevel(meter);
+    const all = this.room.fixtures;
+    const candles = all.filter((f) => f.kind === 'candle' || f.kind === 'censer');
     const out: PortFixture[] = [];
-    if (lv.torchesLit) this.room.torches.forEach((t, i) => out.push({ kind: 'torch', x: t.x, y: t.y, seed: 11 + i }));
-    const n = this.room.candles.length;
-    this.room.candles.forEach((c, i) => {
-      if (lv.candlesLit(i, n)) out.push({ kind: 'candle', x: c.x, y: c.y + 1, seed: 46 + i });
-    });
+    for (const f of all) {
+      if (f.kind === 'drip') {
+        out.push({ kind: 'drip', x: f.x, y: f.y, seed: f.seed });
+        continue;
+      }
+      if (!fixtureLit(f, candles.indexOf(f), candles.length, meter)) continue;
+      if (f.kind === 'torch' || f.kind === 'brazier') out.push({ kind: 'torch', x: f.x, y: f.y, seed: f.seed });
+      else if (f.kind === 'candle') out.push({ kind: 'candle', x: f.x, y: f.y, seed: f.seed });
+    }
     return out;
   }
 
-  /** Ambient, vignette, the moon through the rose window and the stage fill: baked once per meter value. */
-  private lightMap(meter: number): LightMap {
-    const m = Math.round(meter);
-    if (this.lm && this.lmMeter === m) return this.lm;
-    const L = OSSUARY_LAYOUT;
-    const lv = lightLevel(m);
-    const ls = L.lightScale;
-    const lm = this.lm ?? new LightMap(W, H, { steps: 7, edge: 0.3 });
-    lm.ambient = lv.ambient;
-    lm.vignette = lv.vignette;
-    const shaftEnd = L.shaft.x0 + (L.stageY - L.shaft.y0) * L.shaft.slope;
-    lm.setStatic([
-      { x: L.rose.x, y: L.rose.y - 4, radius: 210 * ls, color: LIGHT.moon, squash: 1.3, intensity: 0.35 + 0.15 * (m / 100) },
-      { x: shaftEnd, y: L.stageY + 2, radius: 110 * ls, color: LIGHT.moon, squash: 0.3, intensity: 0.75 },
-      { x: 360, y: L.stageY - 26 * L.k, radius: 230 * ls, color: [0.72, 0.6, 0.52], squash: 0.42, intensity: lv.fill, falloff: 1.1 },
-    ]);
-    this.lm = lm;
-    this.lmMeter = m;
-    return lm;
-  }
-
   begin(t: number, meter: number): PortFrame {
-    const f = this.frame;
-    f.g.copyFrom(this.room.albedo);
-    f.emissive.set(this.room.emissive);
-    f.occ.fill(0);
-    f.lights.length = 0;
-    f.t = t;
-    f.light = meter;
-    // the fixtures' light: torches with the pool they throw on the floor, candles
-    const lv = lightLevel(meter);
-    const ls = OSSUARY_LAYOUT.lightScale;
-    for (const fx of this.fixtures(meter)) {
-      if (fx.kind === 'torch') {
-        f.lights.push({ x: fx.x, y: fx.y - 2, radius: 175 * ls, color: LIGHT.torch, flicker: 0.16, seed: fx.seed, intensity: lv.torch, falloff: 1.8 });
-        f.lights.push({ x: fx.x + 6, y: STAGE.floorY - 6, radius: 120 * ls, color: LIGHT.torch, flicker: 0.16, seed: fx.seed, squash: 0.32, intensity: 0.8 * lv.torch });
-      } else {
-        f.lights.push({ x: fx.x, y: fx.y, radius: lv.candleRadius * ls, color: LIGHT.candle, flicker: 0.25, seed: fx.seed, intensity: 0.5 * lv.candle });
-      }
-    }
+    const f = this.room.begin(t, { light: meter, into: this.buffer });
+    this.current = f;
     return f;
   }
 
@@ -174,40 +115,25 @@ class StyleFrameBackdrop implements BattleBackdrop {
   }
 
   finish(frame: PortFrame, overlay: (g: PixelBuffer, lm: LightMap) => void): PixelBuffer {
-    const lm = this.lightMap(frame.light);
-    lm.render(frame.lights, frame.t);
-    lm.apply(frame.g, frame.emissive, { floorMask: frame.occ });
-    for (const fx of this.fixtures(frame.light)) {
-      if (fx.kind === 'torch') {
-        halo(frame.g, fx.x, fx.y - 4, Math.round(9 * OSSUARY_LAYOUT.k * (0.5 + frame.light / 200)));
-        flame(frame.g, fx.x, fx.y - 1, frame.light >= 51 ? 4 : 3, frame.t, fx.seed);
-      } else flame(frame.g, fx.x, fx.y, 1, frame.t, fx.seed);
-    }
-    overlay(frame.g, lm);
-    this.foreground(frame.g, lm);
-    return quantize(frame.g);
-  }
-
-  /** Ink rubble along the bottom edge with a rim where the room behind it is lit (the deck covers most of it). */
-  private foreground(g: PixelBuffer, lm: LightMap): void {
-    const S = PAL.stone;
-    const R = PAL.rust;
-    for (let x = 0; x < W; x++) {
-      const h = Math.round(4 + 3 * Math.sin(x * 0.07) + 2 * Math.sin(x * 0.31 + 1));
-      const top = H - Math.max(0, h);
-      for (let y = top; y < H; y++) {
-        if (y === top) {
-          const [r] = lm.at(x, y - 8);
-          g.set(x, y, r > 0.95 ? R[3]! : r > 0.5 ? R[2]! : S[2]!);
-        } else g.set(x, y, bayer4(x, y) < 0.08 ? S[1]! : S[0]!);
-      }
-    }
+    const f = this.current;
+    if (!f || f.g !== frame.g) throw new Error('battle backdrop: finish() without its begin()');
+    this.current = null;
+    return this.room.finish(f, { overlay });
   }
 }
 
-let hall: StyleFrameBackdrop | null = null;
+const isBoss = (id: string | undefined): id is BossId => !!id && (BOSSES as readonly string[]).includes(id);
 
-/** The backdrop for a room. Until src/render/env lands every room is the style-frame hall. */
-export function createBattleBackdrop(_spec: BackdropSpec): BattleBackdrop {
-  return (hall ??= new StyleFrameBackdrop());
+/** The backdrop of a room: its biome, type, variant and seed decide what stands there. */
+export function createBattleBackdrop(spec: BackdropSpec): BattleBackdrop {
+  return new EnvBackdrop(
+    createBackdrop({
+      dungeon: spec.dungeon,
+      roomType: spec.roomType,
+      variant: spec.variant,
+      seed: spec.seed,
+      depth: spec.depth,
+      ...(spec.roomType === 'boss' && isBoss(spec.boss) ? { boss: spec.boss } : {}),
+    }),
+  );
 }

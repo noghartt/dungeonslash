@@ -109,6 +109,7 @@ export class BattleScene implements Scene, Stage {
   private phaseFrames = 0;
   private atmosphere: Atmosphere | null = null;
   private gore: GoreLevel = 'full';
+  private roomKey = '';
   private atmosphereMeter = -1;
 
   // ---- Scene -----------------------------------------------------------------------------------------------------
@@ -120,17 +121,29 @@ export class BattleScene implements Scene, Stage {
     this.dirty = true;
     this.frame = createCanvas(STAGE.w, STAGE.h);
     this.frameCtx = ctx2d(this.frame);
+    this.setRoom();
+    installDebug(this);
+    battle.attach(this);
+  }
+
+  /** The room of the fight in the store: its backdrop and a fresh FX system (decals belong to a room). */
+  private setRoom(): void {
     const state = gameStore.get();
     const run = state.run;
     const room = run?.room;
+    const bossId = room?.combat?.combatants.find((c) => c.tier === 'boss' && c.side === 'enemy')?.defId;
+    const s = settings.peek();
+    const key = `${run?.id ?? ''}|${run?.dungeon ?? ''}|${run?.depth ?? 0}|${room?.nodeId ?? ''}|${room?.type ?? ''}|${room?.variant ?? 0}|${room?.seed ?? 0}|${bossId ?? ''}|${room?.combat?.id ?? ''}|${s.gore}|${s.screenShake}`;
+    if (key === this.roomKey && this.backdrop && this.fx) return;
+    this.roomKey = key;
     this.backdrop = createBattleBackdrop({
       dungeon: run?.dungeon ?? 'ossuary',
       roomType: room?.type ?? 'combat',
       variant: room?.variant ?? 0,
       seed: room?.seed ?? 1,
       depth: run?.depth ?? 1,
+      ...(bossId ? { boss: bossId } : {}),
     });
-    const s = settings.peek();
     this.gore = s.gore;
     this.fx = new FxSystem({
       seed: (room?.seed ?? 1) >>> 0,
@@ -139,10 +152,9 @@ export class BattleScene implements Scene, Stage {
       floorY: STAGE.floorY,
       ...(this.backdrop.masks ? { masks: this.backdrop.masks } : {}),
     });
+    this.statusKeys.clear();
     this.atmosphere = null;
     this.atmosphereMeter = -1;
-    installDebug(this);
-    battle.attach(this);
   }
 
   exit(): void {
@@ -152,6 +164,7 @@ export class BattleScene implements Scene, Stage {
     this.statusKeys.clear();
     this.fx = null;
     this.backdrop = null;
+    this.roomKey = '';
     this.frame = null;
     this.frameCtx = null;
     this.view = null;
@@ -226,6 +239,7 @@ export class BattleScene implements Scene, Stage {
 
   rebuild(view: BattleView, hero: Hero, combat: CombatState): void {
     this.silence();
+    this.setRoom();
     this.actors.clear();
     battle.faces.value = {};
     for (const key of this.statusKeys) this.fx?.status(key, null);
