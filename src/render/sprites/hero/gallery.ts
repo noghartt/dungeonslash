@@ -11,6 +11,8 @@ import { heroActor } from './actor';
 import { ORIGIN_KITS, lookOf } from './kits';
 import { OFFHANDS, WEAPONS } from './weapons';
 import { CHEST_LOOKS, FOOT_LOOKS, HAND_LOOKS, LEG_LOOKS } from './armor';
+import { renderOssuaryStage, SLOTS } from '../../pixel/styleframe/ossuary';
+import { createEnemyActor } from '../index';
 
 const FLOOR = PAL.stone[3]!;
 
@@ -161,7 +163,28 @@ const ANIMS: [OriginId, ActorAnim, string?][] = [
   ['hunter', 'dead', 'dragged'],
 ];
 
+/** The four origin kits lit in the Ossuary at stage scale (1:1 game pixels), a skeleton in rank 4 for scale. */
+function inRoom(t: number): PixelBuffer {
+  return renderOssuaryStage(t, (s) => {
+    const xs = [SLOTS.heroHome - 40, SLOTS.heroHome + 60, SLOTS.heroStrike + 70, SLOTS.ranks[1] + 50];
+    ORIGINS.forEach((o, i) => {
+      const a = heroActor(lookOf(o));
+      a.play('idle');
+      a.update(t + i * 370);
+      s.shadow(xs[i]! + 2);
+      a.draw(s.g, xs[i]!, s.floorY, { emissive: s.emissive, occlusion: s.occlusion });
+      s.lights.push(...a.lights(xs[i]!, s.floorY));
+    });
+    const foe = createEnemyActor('skeleton_soldier', { seed: 3 });
+    foe.play('idle');
+    foe.update(t);
+    s.shadow(SLOTS.ranks[3], 17);
+    foe.draw(s.g, SLOTS.ranks[3], s.floorY, { emissive: s.emissive, occlusion: s.occlusion });
+  });
+}
+
 export const galleryEntries: GalleryEntry[] = [
+  animEntry('in_ossuary', 640, 360, 'the four kits lit in the Ossuary at 1:1 stage scale (skeleton in rank 4 for scale)', inRoom, 2),
   animEntry('kits', 4 * 120, 118, 'origin starter kits (templar, hunter, occultist, gravedigger), idle', (t) => strip(kits(), 120, t)),
   stillEntry('main_hands', 6 * 110, 3 * 118, 'every main-hand base', () => grid(weaponLooks(), 6, 110)),
   stillEntry('off_hands', 8 * 100, 118, 'every off-hand base', () => strip(offLooks(), 100, 0)),

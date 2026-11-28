@@ -1428,6 +1428,37 @@ export function renderOssuary(tMs: number, opts: RoomOptions = {}): PixelBuffer 
   return finish(g, L, room, emissive, lights, t, opts, (gg) => meter > 0 && halo(gg, lantern[0], lantern[1], 6), after, occ);
 }
 
+/** What a custom stage draws into: the room albedo, its emissive/occlusion masks, the light list, the floor line. */
+export interface OssuaryStage {
+  g: PixelBuffer;
+  emissive: Uint8Array;
+  occlusion: Uint8Array;
+  lights: Light[];
+  floorY: number;
+  /** a soft contact shadow under an actor at x */
+  shadow(x: number, r?: number): void;
+}
+
+/**
+ * The lit Ossuary room with your own actors on the stage (galleries, other artists' previews): `stage` draws
+ * albedo actors into `g` (flagging the masks, e.g. via ActorSprite.draw) and pushes the lights they carry.
+ */
+export function renderOssuaryStage(tMs: number, stage: (s: OssuaryStage) => void, opts: Omit<RoomOptions, 'scene' | 'lightOnly'> = {}): PixelBuffer {
+  const L = OSSUARY_LAYOUT;
+  const room = roomStatic(L);
+  const meter = opts.light ?? 100;
+  const g = room.albedo.clone();
+  const emissive = room.emissive.slice();
+  const occlusion = new Uint8Array(ROOM_W * ROOM_H);
+  drawFog(g, L, tMs, 'back');
+  const lights = environmentLights(L, room, meter);
+  stage({ g, emissive, occlusion, lights, floorY: L.stageY, shadow: (x, r = 20) => shadow(g, x, L.stageY, r) });
+  drawBanners(g, L, tMs);
+  drawFog(g, L, tMs, 'front');
+  if (opts.unlit) return quantize(g);
+  return finish(g, L, room, emissive, lights, tMs, opts, undefined, undefined, occlusion);
+}
+
 /** Debug view of the light map: same lights as the frame, without drawing actors, decals or fog. */
 function lightMapOnly(L: OssuaryLayout, room: RoomStatic, t: number, meter: number, opts: RoomOptions): PixelBuffer {
   const lights = environmentLights(L, room, meter);
