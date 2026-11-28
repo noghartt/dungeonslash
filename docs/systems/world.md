@@ -271,8 +271,8 @@ depth 2. Fractions of expeditions; `healthyStandardDeaths` = share of deaths in 
 Print: `EXPEDITIONS=1 EXP_SEEDS=200 pnpm vitest run src/sim/run/expeditions.bench.test.ts`.
 
 ```expedition-targets
-[{"tier": "fresh", "survive": [0.55, 0.65], "reachBoss": [0.45, 0.55], "killBoss": [0.25, 0.35], "healthyDeaths": [0, 0.2], "note": "a new hero's first expedition, stopping after the depth-1 boss"},
- {"tier": "l4", "killBoss": [0.5, 0.6], "extractFromD2": [0.05, 1], "healthyDeaths": [0, 0.25], "note": "level 4, worn gear one tier up, rested, +300 gold, may descend to depth 2"}]
+[{"tier": "fresh", "survive": [0.55, 0.65], "reachBoss": [0.55, 0.65], "killBoss": [0.25, 0.35], "healthyDeaths": [0, 0.2], "note": "a new hero's first expedition, stopping after the depth-1 boss"},
+ {"tier": "l4", "killBoss": [0.45, 0.6], "extractFromD2": [0.1, 0.2], "healthyDeaths": [0, 0.25], "note": "level 4, worn gear one tier up, rested, +300 gold, may descend to depth 2"}]
 ```
 
 Split of the levers: sim-world — escape and recovery (bot realism, return bell price, rests, room mix and elite placement, treatment prices); sim-combat — in-fight lethality (deathblows on
@@ -300,9 +300,10 @@ random skill nodes). (3) `greedDeathShare` is no target: the careful proxy never
 greedy persona (`--policy '{"greed":1,"extractBelowHpPct":15,"bossMinHpPct":40,"fleeBelowHpPct":15}'`, 320 runs):
 46% survive, 78% reach the boss, 31% kill it; 5 of 173 deaths are "greed" by tools' class, 144 are the boss.
 
-OPEN TARGETS (rev-sim #796): first expedition reach 61–64% > 55% (the careful bot reaches the boss often; survive
-57–59% and kill 27–28% are in band); veteran kill 45% < 50% (level-4 arrivals win 64%, the gap is reach: 72%, with
-depth-2 standard deaths of the gravedigger, depth 2 being tuned for level 8).
+Targets revised by the coordinator (#844, "brutal but not hopeless"): first expedition reach 55–65% (was 45–55: more
+heroes seeing the Warden is good), veteran boss kill 45–60% (was 50–60) and extraction from depth 2 10–20%. All
+in band on the balance-2 tip; veteran boss kill 45% sits on the edge — EDGE, WATCH (level-4 arrivals win 64%, the
+gap is reach: 72%, with depth-2 standard deaths of the gravedigger, depth 2 being tuned for level 8).
 
 Interim numbers (before sim-combat's pass 2), sim-world levers so far: the return bell affordable (sim-items: value
 45), the bot plans its path (cheapest danger path to the boss over the DAG, unrevealed rooms at the dungeon's expected
