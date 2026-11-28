@@ -56,7 +56,7 @@ free attribute points).
 |---|---|---|---|---|
 | `templar` | Templar | STR/VIT | longsword, kite_shield, chainmail, iron_sallet | north |
 | `hunter` | Hunter | AGI/PER | serrated_cleaver, flintlock_pistol, hunter_coat, quicksilver_bullets | east |
-| `occultist` | Occultist | INT/WIL | ritual_dagger, grimoire_catalyst, occult_vestments, 2 scrolls | south |
+| `occultist` | Occultist | INT/WIL | ritual_dagger, grimoire_catalyst, occult_vestments, tome_ember_volley, scroll_rite_of_mending | south |
 | `gravedigger` | Gravedigger | PER/LCK | gravedigger_shovel, lantern, leather_jerkin, crypt_key | west |
 
 ### 3.3 Derived stats (StatBlock keys — canonical)
@@ -84,8 +84,8 @@ Max HP is split across parts: head 12%, torso 36%, each arm 13%, each leg 13%.
   **called shots** (bias to a part). PER raises the hero's head-hit weight.
 * Armour protects only the parts it **covers** (helmet → head, chest → torso + arms at half, gloves → arms,
   legs → legs, boots → legs at half).
-* A part at 0 HP is **mangled**: arm → items in that hand unusable (two-handers unusable); leg → −50% dodge and
-  speed, cannot flee; head or torso → **Death's Door**. Damage to a mangled limb overflows 50% to the torso.
+* A part at 0 HP is **mangled**: arm → items in that hand unusable (two-handers unusable); leg → −50% dodge,
+  −25% speed (−35% when severed; prosthetics give part of it back), cannot flee; head or torso → **Death's Door**. Damage to a mangled limb overflows 50% to the torso.
 * **Severed**: a big hit on a mangled limb (or executioner skills) cuts it off. Permanent until the Surgeon fits a
   **prosthetic**. Gore event.
 * **Eyes**: head hits can injure/destroy an eye. One eye lost: −accuracy, −PER. Both lost: permanently **Blind**
