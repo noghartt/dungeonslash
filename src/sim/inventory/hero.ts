@@ -213,16 +213,17 @@ export function stackRoomFor(hero: Hero, item: ItemInstance): number {
 }
 
 /**
- * The prepared scroll slots for a `scrollSlots` stat of `slots` (coordinator ruling #476): GROW to the stat with
- * empty slots at the end; TRIM only EMPTY slots beyond the stat; never displace a prepared scroll. Slots at index
- * ≥ the stat that still hold a scroll are SEALED (kept, not castable — sim/combat — until the stat recovers or the
- * player unprepares them). Result: `length ≥ slots` and every slot at index ≥ `slots` is occupied.
+ * The prepared scroll slots for a `scrollSlots` stat of `slots` (coordinator rulings #476 / #483): GROW to the
+ * stat with empty slots at the end; TRIM only TRAILING empty slots beyond the stat; never displace a prepared
+ * scroll. Slots at index ≥ the stat are SEALED (a scroll there is kept but not castable — sim/combat — until the
+ * stat recovers or the player unprepares it; holes before a sealed scroll are allowed). Result:
+ * `length === slots || (length > slots && last slot occupied)`.
  */
 export function scrollSlotsFor(scrolls: readonly (ItemInstance | null)[], slots: number): (ItemInstance | null)[] {
   const n = Math.max(0, Math.floor(slots));
   const next = scrolls.slice();
   while (next.length < n) next.push(null);
-  for (let i = next.length - 1; i >= n; i--) if (next[i] === null) next.splice(i, 1);
+  while (next.length > n && next[next.length - 1] === null) next.pop();
   return next;
 }
 
@@ -232,8 +233,8 @@ export function isScrollSlotSealed(index: number, slots: number): boolean {
 }
 
 /**
- * Resize prepared scroll slots to the `scrollSlots` stat (`scrollSlotsFor`: grow, trim empty excess, seal
- * occupied excess). Mutates `hero.inventory.scrolls` in place. Nothing is ever displaced, so it returns `[]`
+ * Resize prepared scroll slots to the `scrollSlots` stat (`scrollSlotsFor`: grow, trim trailing empty excess,
+ * seal the rest). Mutates `hero.inventory.scrolls` in place. Nothing is ever displaced, so it returns `[]`
  * (the return value is kept for the contract signature).
  */
 export function syncScrollSlots(hero: Hero, slots: number): ItemInstance[] {

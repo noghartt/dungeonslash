@@ -134,23 +134,25 @@ describe('canEquip', () => {
 });
 
 describe('syncScrollSlots (sealed slots, coordinator #476)', () => {
-  it('grows with empty slots, trims only empty excess, never displaces a prepared scroll', () => {
+  it('grows with empty slots, trims only trailing empty excess, never displaces a prepared scroll (#476/#483)', () => {
     const k = villageKit();
     const [a, b, c] = [k.make('scroll_pyre'), k.make('scroll_rime_shard'), k.make('tome_pyre')];
     k.hero.inventory.scrolls = [null, a, null, b, c];
     expect(syncScrollSlots(k.hero, 6)).toEqual([]);
     expect(k.hero.inventory.scrolls).toEqual([null, a, null, b, c, null]);
     expect(syncScrollSlots(k.hero, 2)).toEqual([]);
-    // index ≥ 2 keeps only occupied (sealed) slots; nothing moved into the free slot 0
-    expect(k.hero.inventory.scrolls).toEqual([null, a, b, c]);
+    // the hole at index 2 sits before the sealed scrolls and stays; nothing moves into the free slot 0
+    expect(k.hero.inventory.scrolls).toEqual([null, a, null, b, c]);
     expect(isScrollSlotSealed(2, 2)).toBe(true);
     expect(isScrollSlotSealed(1, 2)).toBe(false);
-    expect(syncScrollSlots(k.hero, 0)).toEqual([]);
-    expect(k.hero.inventory.scrolls).toEqual([a, b, c]);
+    k.hero.inventory.scrolls = [a, null, b, null, null];
+    syncScrollSlots(k.hero, 1);
+    expect(k.hero.inventory.scrolls).toEqual([a, null, b]);
     k.hero.inventory.scrolls = [a, null, null];
     syncScrollSlots(k.hero, 1);
     expect(k.hero.inventory.scrolls).toEqual([a]);
-    expect(scrollSlotsFor([null, a, null], 0)).toEqual([a]);
+    expect(scrollSlotsFor([null, a, null], 0)).toEqual([null, a]);
+    expect(scrollSlotsFor([], 3)).toEqual([null, null, null]);
   });
 });
 

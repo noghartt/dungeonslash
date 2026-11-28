@@ -495,10 +495,8 @@ describe('inventory fuzz', () => {
         if (k.state.run) expect(JSON.stringify(k.state.village.stash)).toBe(stashBefore);
         const run = k.state.run;
         const now = computeStats(k.hero, run ? { light: run.light, buffs: run.buffs } : {}).stats;
-        expect(k.hero.inventory.scrolls.length, `seed ${seed} step ${step}: scroll slots`).toBeGreaterThanOrEqual(now.scrollSlots);
-        k.hero.inventory.scrolls.forEach((sc, i) => {
-          if (i >= now.scrollSlots) expect(sc, `seed ${seed} step ${step}: empty sealed slot ${i}`).not.toBeNull();
-        });
+        const sc = k.hero.inventory.scrolls;
+        expect(sc.length === now.scrollSlots || (sc.length > now.scrollSlots && sc[sc.length - 1] != null), `seed ${seed} step ${step}: scroll slots ${sc.length} vs ${now.scrollSlots}`).toBe(true);
         expect(k.hero.essence).toBeLessThanOrEqual(now.maxEssence);
         for (const p of BODY_PARTS) expect(k.hero.body.parts[p].hp).toBeLessThanOrEqual(partMaxHp(now.maxHp, p));
         expect(k.hero.inventory.equipment.pouch?.baseId).toBe('reliquary_pouch');
@@ -574,6 +572,17 @@ describe('stats follow equipment changes (rev-sim #131)', () => {
     expect(equip(k.state, crown.id)).toMatchObject({ ok: true });
     expect(k.hero.inventory.scrolls).toHaveLength(slots1);
     expect(k.hero.inventory.scrolls[slots1 - 1]).toBeNull();
+  });
+
+  it('unpreparing a sealed scroll in front of another sealed one leaves a hole (#483)', () => {
+    const k = villageKit(1, { attributes: 10 });
+    const stat = computeStats(k.hero).stats.scrollSlots;
+    const [a, b] = [k.make('scroll_pyre'), k.make('scroll_rime_shard')];
+    k.hero.inventory.scrolls = [...Array.from({ length: stat }, () => null), a, b];
+    expect(unprepareScroll(k.state, stat)).toMatchObject({ ok: true });
+    expect(k.hero.inventory.scrolls).toEqual([...Array.from({ length: stat }, () => null), null, b]);
+    expect(unprepareScroll(k.state, stat + 1)).toMatchObject({ ok: true });
+    expect(k.hero.inventory.scrolls).toHaveLength(stat);
   });
 
   it('equip of an already equipped item still honours the access table', () => {

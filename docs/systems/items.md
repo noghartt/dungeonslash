@@ -119,8 +119,8 @@ Table ids (agreed with sim-world and sim-combat):
   ruling #476): when the `scrollSlots` stat drops, prepared scrolls are never displaced — slots at index ≥ the stat
   keep their scroll SEALED (not castable, sim/combat) until the stat recovers or the player unprepares it; nothing
   can be prepared into a sealed slot (`unavailable`). `syncScrollSlots` / `scrollSlotsFor`: grow to the stat with
-  empty slots, trim only empty slots beyond it; so `length ≥ scrollSlots` and every slot beyond the stat is
-  occupied. Inventory actions apply this after any change of equipment or prepared scrolls; sim-world's
+  empty slots, trim only TRAILING empty slots beyond it (#483: holes before a sealed scroll stay), so
+  `length === scrollSlots || (length > scrollSlots && last slot occupied)`. Inventory actions apply this after any change of equipment or prepared scrolls; sim-world's
   `settleHero` at its sync points.
 * **Access** (`canAccess`, the table on `InventoryAccess`): every state-level action checks the source and the
   target; a nested container inherits the rule of its outermost holder. During a fight nothing (`in_combat`), after
