@@ -157,7 +157,7 @@ describe('choosing', () => {
   });
 
   it('rules that would do nothing are skipped (no heal at full health, no guard on a guard, no cure without the ill)', () => {
-    const t = startFight(makeHero('templar', { unbelt: ['ration', 'torch_bundle'], belt: { tourniquet: 1 } }), ['skeleton_soldier']);
+    const t = startFight(makeHero('templar', { quick: { tourniquet: 1 } }), ['skeleton_soldier']);
     const rules = [
       rule(always, { kind: 'item', baseId: 'blood_vial' }),
       rule(always, { kind: 'item', baseId: 'tourniquet' }),

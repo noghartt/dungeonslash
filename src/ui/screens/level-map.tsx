@@ -47,6 +47,7 @@ function NodeTip({ n, s }: { n: ChartNode; s: GameState }) {
       <p>{info ? info.blurb : 'Unseen. Walk closer and it will show itself.'}</p>
       {n.state === 'visited' && <p class="ds-dim">Already walked.</p>}
       {n.state === 'fled' && <p class="ds-dim">You slipped past this one: no spoils, and it will not fight again.</p>}
+      {(n.node as { trapDetected?: boolean }).trapDetected && !n.node.visited && <p class="run-tip--cost">You found this trap and turned back. It waits, armed — you know where it is.</p>}
       {n.state === 'current' && <p class="ds-dim">You stand here.</p>}
       {preview && (
         <>
@@ -85,6 +86,7 @@ function ChartHits({ chart }: { chart: Chart }) {
             data-state={n.state}
             data-type={kind}
             data-row={n.node.row}
+            data-trap-detected={(n.node as { trapDetected?: boolean }).trapDetected ? 'true' : undefined}
             aria-label={nodeTitle(n)}
             disabled={!enterable}
             onPointerEnter={(e) => {

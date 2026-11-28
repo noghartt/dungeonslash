@@ -3,7 +3,8 @@ import type { CreatureId, OriginId } from '../../../data/ids';
 import { createCombat, isOver, next } from '../../../sim/combat';
 import { genContext, makeHero } from '../../../sim/combat/testkit';
 import type { CombatContext, CombatEvent, EncounterInstance } from '../../../sim/types';
-import { applyEvent, fingerprint, viewOf } from './view';
+import { effectiveLight as simEffectiveLight } from '../../../sim/combat/fight';
+import { applyEvent, effectiveLight, fingerprint, viewOf } from './view';
 
 const context = (seed: number, over: Partial<CombatContext> = {}): CombatContext => ({ seed, light: 100, dungeon: 'ossuary', depth: 1, roomType: 'combat', ambush: 'none', canFlee: true, ...over });
 const group = (...ids: CreatureId[]): EncounterInstance => ({ enemies: ids.map((id, i) => ({ id, rank: (i + 1) as 1 | 2 | 3 | 4, level: 1 })) });
@@ -31,6 +32,7 @@ function check(origin: OriginId, encounter: EncounterInstance, seed: number, ove
       const theirs = real.combatants.find((c) => c.id === e.target);
       if (mine && theirs) Object.assign(mine, { parts: theirs.parts, hp: theirs.hp });
     }
+    expect(effectiveLight(real), 'the light the fight is fought in').toBe(simEffectiveLight(state));
     expect(fingerprint(view), `${origin} seed ${seed} step ${steps}: ${events.map((e) => e.type).join(' ')}`).toEqual(fingerprint(real));
     view = real;
     steps += 1;
@@ -65,6 +67,27 @@ describe('battle view', () => {
     for (const t of ['damage', 'partDamaged', 'statusApplied', 'statusExpired', 'stress', 'death', 'move', 'intent', 'heal', 'dismember', 'summon', 'phaseChange', 'deathsDoor', 'combatEnd']) {
       expect(seen.has(t), `no ${t} event in the sample`).toBe(true);
     }
+  });
+
+  it('shows the light the fight is fought in: the torch plus the hero\'s own light source', () => {
+    // play-astra: raw 17 with a lantern is Shadowy, not Dark; raw 0 with one is Dark, not Pitch Black
+    for (const light of [0, 17, 60, 100]) {
+      const hero = makeHero('gravedigger');
+      const state = createCombat(hero, group('ghoul'), context(3, { light }), genContext(3));
+      const view = viewOf(state, hero);
+      const bonus = state.combatants[0]?.stats.lightBonus ?? 0;
+      expect(bonus, 'the gravedigger carries a lantern').toBeGreaterThan(0);
+      expect(view.light).toBe(light);
+      expect(view.lightBonus).toBe(bonus);
+      expect(effectiveLight(view)).toBe(simEffectiveLight(state));
+      expect(effectiveLight(view)).toBe(Math.min(100, light + bonus));
+      // the torch burning down moves the sum with it
+      applyEvent(view, { type: 'light', delta: -1, light: Math.max(0, light - 1) });
+      expect(effectiveLight(view)).toBe(Math.min(100, Math.max(0, light - 1) + bonus));
+    }
+    const plain = makeHero('templar');
+    const state = createCombat(plain, group('ghoul'), context(3, { light: 17 }), genContext(3));
+    expect(effectiveLight(viewOf(state, plain))).toBe(simEffectiveLight(state));
   });
 
   it('a view at rest mirrors the state', () => {

@@ -236,6 +236,8 @@ export function moveTo(state: GameState, roomId: RoomId): Result<RunEvent[]> {
     events.push(...startFight(state, d.encounter, d.ambush, true));
   } else if (d.type === 'trap' && !d.detected) {
     events.push(...springTrap(state));
+  } else if (d.type === 'trap') {
+    getNode(run.map, roomId).trapDetected = true; // remembered for the level (contract-9)
   }
   return ok(events);
 }

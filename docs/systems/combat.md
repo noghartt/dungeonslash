@@ -263,7 +263,10 @@ and `describeSkill(skillId, hero?)` return `{ name, summary, lines }`, each line
 'accuracy' | 'cost' | 'requirement', text, met? }` in reading order. Without a hero the amounts are formulas
 ("2–4 + 0.1× Intellect fire damage", "1.25× weapon pierce damage"); with one they are his numbers (attributes,
 spell power or physical damage, the weapon that grants the skill) and every requirement and payable cost carries
-`met`, judged as `checkSpellRequirements` does outside a fight.
+`met`, judged as `checkSpellRequirements` does outside a fight — a sealed scroll slot included (`describeSpell`
+takes the slot as an optional fourth argument). Costs are the ones really paid (torso HP under `blood_magic`),
+ammunition is checked against the belt, a status that outlasts the fight says "until it is treated", and a
+heal the hero gives himself is shown through his `healingReceived`.
 
 ## 9. Balance
 

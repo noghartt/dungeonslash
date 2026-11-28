@@ -1209,3 +1209,15 @@
   cursor: pointer;
   border-radius: 0;
 }
+.shop-offer__target {
+  color: var(--ds-bone);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inv-item--pointed {
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold),
+    inset 0 0 0 2px var(--ds-void),
+    0 0 0 1px var(--ds-gold);
+}
