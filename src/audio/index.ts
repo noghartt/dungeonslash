@@ -1,6 +1,8 @@
 import { MUSIC_TRACKS, SFX_IDS, type TrackId, type SfxId } from './ids';
 import { events } from './score';
-import { clamp, gain, graph, random, voice } from './synth';
+import { clamp, strip as channel, graph, random } from './synth';
+import { prepareRanks, voice } from './rank-bank';
+import { strike } from './effect-rack';
 import { sample } from './foley';
 export { MUSIC_TRACKS, SFX_IDS, type TrackId, type SfxId };
 type Bus = 'master' | 'music' | 'sfx';
@@ -16,6 +18,8 @@ const buffers = new Map<SfxId, AudioBuffer>(),
 interface Transport {
   id: TrackId;
   strip: GainNode;
+  wet: GainNode;
+  room: GainNode;
   origin: number;
   cursor: number;
   ramp: { start: number; end: number; from: number; to: number };
@@ -42,36 +46,25 @@ function release(seconds: number) {
   for (const tr of transports) {
     if ((tr.retireAt ?? Infinity) <= t + seconds) continue;
     tr.retireAt = t + seconds;
-    const p = tr.strip.gain,
-      { start, end, from, to } = tr.ramp;
+    const { start, end, from, to } = tr.ramp;
     const value = from + (to - from) * clamp((t - start) / (end - start));
     tr.ramp = { start: t, end: tr.retireAt, from: value, to: 0 };
-    if (typeof p.cancelAndHoldAtTime === 'function') p.cancelAndHoldAtTime(t);
-    else {
-      p.cancelScheduledValues(t);
-      p.setValueAtTime(value, t);
+    for (const p of [tr.strip.gain, tr.wet.gain]) {
+      if (typeof p.cancelAndHoldAtTime === 'function') p.cancelAndHoldAtTime(t);
+      else {
+        p.cancelScheduledValues(t);
+        p.setValueAtTime(value, t);
+      }
+      p.linearRampToValueAtTime(0, tr.retireAt);
     }
-    tr.strip.gain.linearRampToValueAtTime(0, tr.retireAt);
   }
   active = undefined;
 }
-function strike(
-  c: BaseAudioContext,
-  d: AudioNode,
-  b: AudioBuffer,
-  volume: number,
-  pitch: number,
-  pan: number,
-  at = 0,
-) {
-  const p = c.createStereoPanner();
-  p.pan.value = pan;
-  p.connect(d);
-  const s = c.createBufferSource();
-  s.buffer = b;
-  s.playbackRate.value = pitch;
-  s.connect(gain(c, volume, p));
-  s.start(at);
+function retire(tr: Transport) {
+  clearInterval(tr.timer);
+  tr.strip.disconnect();
+  tr.wet.disconnect();
+  transports.delete(tr);
 }
 export const audio = {
   init(): Promise<void> {
@@ -80,6 +73,7 @@ export const audio = {
         live = new AudioContext();
         mix = graph(live);
         await live.resume();
+        await prepareRanks();
         for (const id of SFX_IDS) buffers.set(id, await sample(id));
         for (const bus of ['master', 'music', 'sfx'] as const) mix[bus].gain.value = levels[bus];
         initialized = true;
@@ -109,12 +103,19 @@ export const audio = {
       t = c.currentTime,
       fade = clamp(fadeMs, 5, 30000) / 1000;
     release(fade);
-    const strip = gain(c, 0, mix.music);
-    strip.gain.setValueAtTime(0, t);
-    strip.gain.linearRampToValueAtTime(1, t + fade);
+    if (transports.size >= 2) retire(transports.values().next().value!);
+    const { dry: strip, wet, room } = channel(c, mix.music, 0);
+    room.gain.cancelScheduledValues(t);
+    room.gain.setTargetAtTime(1, t, 0.025);
+    for (const g of [strip, wet]) {
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(1, t + fade);
+    }
     const tr: Transport = {
       id,
       strip,
+      wet,
+      room,
       origin: t + 0.016,
       cursor: 0,
       ramp: { start: t, end: t + fade, from: 0, to: 1 },
@@ -125,9 +126,7 @@ export const audio = {
     function tick() {
       const horizon = tr.retireAt ?? Infinity;
       if (c.currentTime >= horizon) {
-        clearInterval(tr.timer);
-        strip.disconnect();
-        transports.delete(tr);
+        retire(tr);
         return;
       }
       const now = c.currentTime - tr.origin,
@@ -139,6 +138,11 @@ export const audio = {
   },
   stopMusic() {
     pending = undefined;
+    if (active && live) {
+      const t = live.currentTime;
+      active.room.gain.cancelScheduledValues(t);
+      active.room.gain.setTargetAtTime(0, t, 0.022);
+    }
     release(0.12);
   },
   sfx(id: SfxId, { volume = 1, pitch = 1, pan = 0 }: { volume?: number; pitch?: number; pan?: number } = {}) {
@@ -167,7 +171,8 @@ export async function renderTrack(id: string, seconds: number, level = 0.5) {
     throw new RangeError('Invalid track or duration');
   const c = new OfflineAudioContext(2, Math.ceil(seconds * 32000), 32000),
     m = graph(c);
-  schedule(c, m.music, id as TrackId, 0, seconds, 0, clamp(level));
+  await prepareRanks();
+  schedule(c, channel(c, m.music, 1).dry, id as TrackId, 0, seconds, 0, clamp(level));
   return c.startRendering();
 }
 export async function renderSfx(id: string) {

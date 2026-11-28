@@ -62,16 +62,25 @@ function nave(c: BaseAudioContext) {
   impulses.set(c, ir);
   return ir;
 }
-const sends = new WeakMap<AudioNode, { room: ConvolverNode; inputs: Map<string, GainNode> }>();
-function desk(c: BaseAudioContext, destination: AudioNode, patch: Note['patch']) {
-  let desk = sends.get(destination);
-  if (!desk) {
-    const room = c.createConvolver();
-    room.buffer = nave(c);
-    room.connect(destination);
-    desk = { room, inputs: new Map() };
-    sends.set(destination, desk);
+const rooms = new WeakMap<BaseAudioContext, { node: ConvolverNode; return: GainNode }>();
+const sends = new WeakMap<AudioNode, { wet: GainNode; inputs: Map<string, GainNode> }>();
+export function strip(c: BaseAudioContext, music: GainNode, level: number) {
+  let room = rooms.get(c);
+  if (!room) {
+    const node = c.createConvolver(),
+      ret = gain(c, 1, music);
+    node.buffer = nave(c);
+    node.connect(ret);
+    room = { node, return: ret };
+    rooms.set(c, room);
   }
+  const dry = gain(c, level, music),
+    wet = gain(c, level, room.node);
+  sends.set(dry, { wet, inputs: new Map() });
+  return { dry, wet, room: room.return };
+}
+export function desk(c: BaseAudioContext, destination: AudioNode, patch: Note['patch']) {
+  const desk = sends.get(destination)!;
   let input = desk.inputs.get(patch);
   if (!input) {
     input = gain(c, 1, destination);
@@ -89,7 +98,7 @@ function desk(c: BaseAudioContext, destination: AudioNode, patch: Note['patch'])
       whisper: 0.58,
       chain: 0.51,
     };
-    input.connect(gain(c, levels[patch], desk.room));
+    input.connect(gain(c, levels[patch], desk.wet));
     desk.inputs.set(patch, input);
   }
   return input;
@@ -147,11 +156,10 @@ export function grit(c: BaseAudioContext, d: AudioNode) {
   w.connect(d);
   return w;
 }
-export function voice(c: BaseAudioContext, d: AudioNode, t: number, len: number, n: Note) {
+export function patchVoice(c: BaseAudioContext, d: AudioNode, t: number, len: number, n: Note) {
   const f = 440 * 2 ** ((n.key - 69) / 12),
     v = n.velocity,
     patch = n.patch;
-  d = desk(c, d, patch);
   const breath = (hz: number, length: number, strength: number, q = 0.85) =>
     hiss(
       c,
