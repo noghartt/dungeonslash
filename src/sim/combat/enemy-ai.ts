@@ -176,7 +176,9 @@ export function chooseIntent(f: Fight, c: Combatant): void {
     delete c.intent;
     return;
   }
-  const intent: Intent = { skillId: plan.skill.id, targets: [...new Set(plan.targets.map((t) => t.id))], kind: intentKind(plan.skill) };
+  // A flurry (`random` scope) announces its hits in order, so a target may be named more than once.
+  const ids = plan.targets.map((t) => t.id);
+  const intent: Intent = { skillId: plan.skill.id, targets: plan.skill.target.scope === 'random' ? ids : [...new Set(ids)], kind: intentKind(plan.skill) };
   c.intent = intent;
   emit(f, { type: 'intent', actor: c.id, intent: { ...intent, targets: intent.targets.slice() } });
 }
@@ -192,7 +194,16 @@ function planFromIntent(f: Fight, c: Combatant, repick: boolean): CreaturePlan |
   if (pool.length === 0 || !(skill.id === FLAIL || wouldDoSomething(f, c, skill, pool))) return null;
   if (skill.target.side === 'self') return { skill, targets: [c] };
   if (skill.target.scope === 'all') return { skill, targets: pool };
-  if (skill.target.scope === 'random') return { skill, targets: repick ? pickTargets(f, c, skill, pool) : pool };
+  if (skill.target.scope === 'random') {
+    // The announced sequence stands; a hit whose target is gone falls on someone still in reach.
+    if (!repick) return { skill, targets: pool };
+    const targets: Combatant[] = [];
+    for (const id of intent.targets) {
+      const t = pool.find((x) => x.id === id);
+      targets.push(t ?? (pool.length === 1 ? (pool[0] as Combatant) : f.rng.pick(pool)));
+    }
+    return targets.length > 0 ? { skill, targets } : { skill, targets: pickTargets(f, c, skill, pool) };
+  }
   const kept = pool.filter((t) => intent.targets.includes(t.id));
   if (kept.length > 0) return { skill, targets: [kept[0] as Combatant] };
   return null;

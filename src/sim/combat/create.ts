@@ -27,7 +27,7 @@ import type {
 } from '../types';
 import { emit, heroOf, partOf, rngOf, sumHp, trunkOf } from './fight';
 import type { Fight } from './fight';
-import { clampHeroBody, heroHitWeight, heroPartMaxHp, heroStats, heroTotalHp } from './peers';
+import { blindPenalty, clampHeroBody, heroHitWeight, heroPartMaxHp, heroStats, heroTotalHp } from './peers';
 import { layersOf, speedOf } from './stats';
 import { ENEMY_DAMAGE_MULT, ENEMY_HP_MULT, START_GAUGE_ROLL } from './tuning';
 
@@ -53,8 +53,17 @@ export function heroBonusSkills(state: CombatState, hero: Hero): SkillId[] {
   return skills;
 }
 
+function setBlindPenalty(tally: NonNullable<CombatState['tally']>, cs: ComputedStats): void {
+  const blind = blindPenalty(cs);
+  if (blind.length > 0) tally.heroBlind = blind;
+  else delete tally.heroBlind;
+}
+
 function applyComputed(state: CombatState | null, c: Combatant, hero: Hero, cs: ComputedStats): void {
-  if (state?.tally) state.tally.heroLayers = layersOf(cs.breakdown);
+  if (state?.tally) {
+    state.tally.heroLayers = layersOf(cs.breakdown);
+    setBlindPenalty(state.tally, cs);
+  }
   c.stats = cs.stats;
   c.conditional = cs.conditional;
   c.rules = cs.rules;
@@ -268,6 +277,7 @@ export function buildCombat(hero: Hero, encounter: EncounterInstance, context: C
       heroLayers: layersOf(cs.breakdown),
     },
   };
+  if (state.tally) setBlindPenalty(state.tally, cs);
   bonusSkillCache.set(state, cs.bonusSkills);
 
   // Enemies in rank order; whoever does not fit into four ranks stays out.

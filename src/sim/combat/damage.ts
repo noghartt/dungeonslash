@@ -231,7 +231,10 @@ function hurtCreature(f: Fight, spec: DamageSpec, amount: number, mitigated: num
     say(f, 'gore', P.MANGLED.foe, { target, part: part.name });
   }
 
+  // Overflow only counts when it is written: a blow that already killed through a vital part spills nothing.
+  let spilled = 0;
   if (overflow > 0 && !died) {
+    spilled = overflow;
     trunk.hp -= overflow;
     target.hp = sumHp(target);
     emit(f, { type: 'damage', target: target.id, part: trunk.id, amount: overflow, mitigated: 0, damageType: spec.damageType, crit: false, hp: target.hp, source: 'overflow' });
@@ -239,7 +242,7 @@ function hurtCreature(f: Fight, spec: DamageSpec, amount: number, mitigated: num
     if (trunk.hp <= 0) died = true;
   }
 
-  const total = dealt + overflow;
+  const total = dealt + spilled;
   if (died) {
     if (enterPhase(f, target, true)) return { dealt: total, killed: false };
     if (!severed && part.vital && part.role === 'head' && spec.damageType === 'blunt' && (spec.crit || amount >= hpBefore * 2) && spec.source !== 'status') {

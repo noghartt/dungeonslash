@@ -88,7 +88,11 @@ export function skillAction(skill: SkillDef): ActionDef {
 
 // --- amounts ----------------------------------------------------------------------------------------------------
 
-function rollAmount(f: Fight, amount: Amount, actor: Combatant | undefined, receiver: Combatant, weapon: WeaponCtx | undefined, kind: ActionDef['kind']): number {
+/**
+ * Roll an `Amount`. `cond` is the context of the action (damage type, the other combatant, weapon type, skill
+ * tags), so conditional `physDamage` / `spellPower` modifiers ("+25% spell power with blood spells") apply.
+ */
+function rollAmount(f: Fight, amount: Amount, actor: Combatant | undefined, receiver: Combatant, weapon: WeaponCtx | undefined, kind: ActionDef['kind'], cond?: StatCond): number {
   let value = amount.min >= amount.max ? amount.min : f.rng.int(amount.min, amount.max);
   if (amount.weapon && weapon && weapon.damage[1] > 0) value += f.rng.int(weapon.damage[0], weapon.damage[1]) * amount.weapon;
   if (amount.attr && actor) {
@@ -99,10 +103,20 @@ function rollAmount(f: Fight, amount: Amount, actor: Combatant | undefined, rece
   if (amount.pctMaxHp) value += (receiver.maxHp * amount.pctMaxHp) / 100;
   const scale = amount.scale ?? (kind === 'skill' ? 'phys' : kind === 'spell' ? 'spell' : 'none');
   if (actor) {
-    if (scale === 'phys') value *= Math.max(0, 1 + effStat(f.state, actor, 'physDamage') / 100);
-    else if (scale === 'spell') value *= Math.max(0, 1 + effStat(f.state, actor, 'spellPower') / 100);
+    if (scale === 'phys') value *= Math.max(0, 1 + effStat(f.state, actor, 'physDamage', cond) / 100);
+    else if (scale === 'spell') value *= Math.max(0, 1 + effStat(f.state, actor, 'spellPower', cond) / 100);
   }
   return value;
+}
+
+/** The context an action gives to conditional modifiers. */
+function actionCond(action: ActionDef, other: Combatant | undefined, weapon: WeaponCtx | undefined, damageType?: DamageType): StatCond {
+  const cond: StatCond = {};
+  if (damageType) cond.damageType = damageType;
+  if (other) cond.other = other;
+  if (weapon?.type) cond.weaponType = weapon.type;
+  if (action.tags) cond.skillTags = action.tags;
+  return cond;
 }
 
 // --- statuses ---------------------------------------------------------------------------------------------------
@@ -295,7 +309,7 @@ function damageEffect(f: Fight, ctx: EffectCtx, e: Extract<Effect, { kind: 'dama
   const type: DamageType = e.damageType === 'weapon' ? (weapon?.damageType ?? 'blunt') : e.damageType;
 
   if (type === 'stress') {
-    let amount = rollAmount(f, e.amount, actor, receiver, weapon, action.kind);
+    let amount = rollAmount(f, e.amount, actor, receiver, weapon, action.kind, actionCond(action, receiver, weapon, type));
     if (isHero(receiver)) {
       stressHeroBy(f, amount, 'attack', actor && actor !== receiver ? actor : undefined);
       return;
@@ -312,11 +326,9 @@ function damageEffect(f: Fight, ctx: EffectCtx, e: Extract<Effect, { kind: 'dama
 
   const canCrit = e.canCrit ?? action.kind === 'skill';
   const hit = ctx.source === 'trigger' ? { part: pickPart(f, actor, receiver, undefined), crit: false } : ensureHit(f, ctx, type, canCrit);
-  let amount = rollAmount(f, e.amount, actor, receiver, weapon, action.kind) * (action.damageMult ?? 1);
+  const cond = actionCond(action, receiver, weapon, type);
+  let amount = rollAmount(f, e.amount, actor, receiver, weapon, action.kind, cond) * (action.damageMult ?? 1);
   if (actor) {
-    const cond: StatCond = { damageType: type, other: receiver };
-    if (weapon?.type) cond.weaponType = weapon.type;
-    if (action.tags) cond.skillTags = action.tags;
     amount *= Math.max(MIN_DAMAGE_MULT, 1 + effStat(f.state, actor, 'damage', cond) / 100);
     if (hit.crit) amount *= Math.max(100, effStat(f.state, actor, 'critMult', cond)) / 100;
   }
@@ -487,7 +499,7 @@ export function applyEffect(f: Fight, ctx: EffectCtx): void {
       damageEffect(f, ctx, e);
       return;
     case 'heal': {
-      const amount = rollAmount(f, e.amount, actor, receiver, ctx.weapon, ctx.action.kind);
+      const amount = rollAmount(f, e.amount, actor, receiver, ctx.weapon, ctx.action.kind, actionCond(ctx.action, receiver, ctx.weapon));
       const part = typeof e.part === 'string' && partOf(receiver, e.part as CreaturePartId) ? (e.part as CreaturePartId) : undefined;
       const healed = heal(f, receiver, amount, ctx.source === 'trigger' ? 'trigger' : ctx.source, actor, part);
       if (healed > 0 && !isHero(receiver) && receiver.side === 'enemy') say(f, 'heal', P.HEAL_LINES.foe, { target: receiver });

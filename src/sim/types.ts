@@ -1485,6 +1485,11 @@ export interface CombatTally {
    * fight resumed from a save computes the same numbers. Stats without an entry use `Combatant.stats`.
    */
   heroLayers?: Partial<Record<StatKey, [flat: number, increased: number, more: number]>>;
+  /**
+   * The part of `heroLayers` that is the permanent Blind penalty (both eyes lost), kept apart so that a
+   * temporary `eldritch_sight` (the Sight Beyond buff) can lift exactly it for as long as it lasts.
+   */
+  heroBlind?: Modifier[];
 }
 
 export interface CombatResult {

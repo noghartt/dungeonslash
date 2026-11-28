@@ -37,7 +37,8 @@ state.result                                                            // Comba
 * `simulateFight(hero, encounter, seed, opts)` runs a whole fight on a copy of the hero (ids start at 10⁹ so
   nothing collides with a save); `maxTurns` (default 500) turns a stalemate into a defeat.
 * `CombatResult.xp` is final (already × `xpGain`): pass it to `grantXp`. `loot` holds the rolls of the slain
-  enemies' tables (victory only). `CombatState.light` is the light after the fight.
+  enemies' tables (victory only), rolled at the light the fight was fought in (torch + `lightBonus`).
+  `CombatState.light` is the torch after the fight.
 
 ## 2. Time: ATB
 
@@ -85,8 +86,9 @@ Skills, spells and belt items are all "an `effects` list aimed by a `TargetSpec`
 4. **Crit**: `critChance + skill.critBonus` (skills by default, spells and items not): × `critMult`/100.
    A hero who takes a crit gains 6 stress; one who deals one loses 1.
 5. **Amount**: `roll(min..max) + weapon × roll(weapon damage) + Σ attr × attribute + pctMaxHp`, × `physDamage`
-   (skills) or `spellPower` (spells), × (1 + `damage`%) with conditional modifiers folded in (damage type,
-   opponent tags / tier / status, weapon type, skill tags, light band, own HP%…), × `versus[tag]` of the effect.
+   (skills) or `spellPower` (spells; healing too), × (1 + `damage`%), each with the conditional modifiers of the
+   action's context folded in (damage type, opponent tags / tier / status, weapon type, the skill's or spell's
+   tags, light band, own HP%…), × `versus[tag]` of the effect.
 6. **Mitigation**: physical damage × `1 − min(0.75, a / (a + 20))` where `a` = armour of the hit part × (1 −
    armorPierce); elemental damage × `1 − resist/100` (hero resists cap at 90, a creature's 100 is immunity);
    then × (1 + `damageTaken`%) (≥ 0.1); then `guard` soaks `potency`% (`block` event). At least 1 gets through
@@ -184,6 +186,10 @@ on a guard, no cure without the ill). Otherwise the **fallback**: the usable wea
 stances, guards, ammo skills — are never picked), in the end `unarmed_strike`. `tacticMatched` reports the rule
 (index −1 = fallback). Planning never touches the rng: `evaluateTactics` is a pure preview.
 
+A rule's `who: 'target'` conditions pick the target of an action aimed at an enemy; on an action without one
+(flee, defend, a stance, a vial) they read as "any enemy". A skill granted twice (the same rune in both weapons,
+a tree skill a weapon also grants) is used through a usable source.
+
 `validateTactics(hero, rules)`: unknown ids, malformed conditions, duplicate rule ids → `error`; a skill no
 equipped weapon grants, a spell that is not prepared, an item that is not on the belt → `warning` (the rule is
 skipped at runtime). `setTactics(hero, rules)` refuses lists with errors.
@@ -204,7 +210,8 @@ laudanum at stress ≥ 85 — then:
 cooldown, `when` conditions seen from its side, a target in reach, would do something: heal only the hurt, raise
 only with a corpse and room, at most 2 summons alive), announced as `intent` at the end of its own turn (first
 ones in `createCombat`) and carried out on its next. After every turn, intents that became impossible are
-re-announced, so the plates stay honest.
+re-announced, so the plates stay honest. A flurry (`random` scope) announces its hits in order
+(`Intent.targets` may then name a target more than once) and lands them in that order.
 
 ## 8. Spells, items, flee
 
@@ -212,7 +219,8 @@ re-announced, so the plates stay honest.
   crumbles (`itemConsumed: crumbled`, the slot is emptied). **Tome**: `tomeCost` (essence — HP under
   `blood_magic` — and a cooldown) and `tomeRequirements` on top.
 * **Requirements** (`checkSpellRequirements`): attributes; `sight` (lost eyes or the `blind` status, unless
-  `eldritch_sight` — which the Sight Beyond buff grants for its duration); `freeHand` (a usable arm whose hand
+  `eldritch_sight` — which the Sight Beyond buff grants for its duration, lifting the permanent Blind penalty of
+  an eyeless hero for exactly that long: `tally.heroBlind`); `freeHand` (a usable arm whose hand
   holds nothing; a two-hander fills both); `bothArms`; `catalyst` in a usable off hand; the stress window; `blood`
   (torso HP > the price); `corpse` on the field (never outside a fight).
 * **Belt items**: only consumables usable in combat; a stack shrinks by one (`uses > 1`: counted in
@@ -356,8 +364,8 @@ darkness).
 Additive changes to the shared contract made by sim-combat:
 
 * `CombatState.tally?: CombatTally` (`src/sim/types.ts`): the bookkeeping the engine needs between `next()`
-  calls — stress and wound ids at the start (for `CombatResult`), the torch clock, flee attempts, and
-  `heroLayers` (the hero's uncollapsed stat layers).
+  calls — stress and wound ids at the start (for `CombatResult`), the torch clock, flee attempts,
+  `heroLayers` (the hero's uncollapsed stat layers) and `heroBlind` (the Blind penalty inside them).
 * `extended_reach` was proposed here and landed with contract-2 (foundation).
 
 Decisions worth an ADR (all implemented and tested):

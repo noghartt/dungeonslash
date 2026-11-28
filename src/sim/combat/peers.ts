@@ -8,6 +8,7 @@ import type { AfflictionId, BodyPartId, DamageType, ItemBaseId, RuneId, VirtueId
 import { getAfflictionDef, getVirtueDef } from '../../data/body';
 import { findItemBase } from '../../data/items';
 import {
+  BLIND_SOURCE,
   addStress,
   addWound,
   applyDamageToPart,
@@ -35,6 +36,7 @@ import type {
   ItemBaseDef,
   ItemInstance,
   LootTableId,
+  Modifier,
   Placement,
   RngState,
   StressReason,
@@ -49,6 +51,15 @@ export type { PartDamageResult, StressResult };
 
 export function heroStats(hero: Hero, light: number, buffs: TimedBonus[] | undefined): ComputedStats {
   return buffs && buffs.length > 0 ? computeStats(hero, { light, buffs }) : computeStats(hero, { light });
+}
+
+/** The unconditional modifiers of the permanent Blind penalty inside a hero's computed stats (empty when not blind). */
+export function blindPenalty(cs: ComputedStats): Modifier[] {
+  const out: Modifier[] = [];
+  for (const m of cs.breakdown) {
+    if (m.source.kind === BLIND_SOURCE.kind && m.source.id === BLIND_SOURCE.id) out.push({ target: m.target, kind: m.kind, value: m.value });
+  }
+  return out;
 }
 
 // --- body -------------------------------------------------------------------------------------------------------

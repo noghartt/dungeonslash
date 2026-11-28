@@ -106,6 +106,17 @@ export function effStat(state: CombatState, c: Combatant, key: StatKey, cond?: S
       inc = layer[1];
       more = layer[2];
     }
+    // A hero with lost eyes who sees for a while (the Sight Beyond buff grants `eldritch_sight`): the permanent
+    // Blind penalty is lifted exactly while that lasts. With the keystone itself sim/stats never applied it.
+    const blind = state.tally?.heroBlind;
+    if (blind && !c.rules.includes('eldritch_sight') && hasRule(c, 'eldritch_sight')) {
+      for (const m of blind) {
+        if (m.target !== key) continue;
+        if (m.kind === 'flat') flat -= m.value;
+        else if (m.kind === 'increased') inc -= m.value;
+        else if (m.value !== -100) more /= 1 + m.value / 100;
+      }
+    }
   }
   const add = (m: Modifier, times: number): void => {
     if (m.target !== key) return;

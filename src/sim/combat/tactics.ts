@@ -149,11 +149,16 @@ function ammoBaseOf(skill: SkillDef, weapon: ItemBaseDef | undefined): ItemBaseI
 /** Skills granted by the loadout: main hand, off hand, runes in their sockets, tree / relic skills, basics. */
 export function skillSources(hero: Hero, bonusSkills: readonly SkillId[]): SkillSource[] {
   const out: SkillSource[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, number>();
+  // One entry per skill: the first source that grants it — unless that one is unusable (ruined arm, no ammo) and a
+  // later one is not (the same rune in both weapons, a tree skill a weapon also grants).
   const push = (s: SkillSource): void => {
-    if (seen.has(s.skillId) || !findSkill(s.skillId)) return;
-    seen.add(s.skillId);
-    out.push(s);
+    if (!findSkill(s.skillId)) return;
+    const at = seen.get(s.skillId);
+    if (at === undefined) {
+      seen.set(s.skillId, out.length);
+      out.push(s);
+    } else if (!(out[at] as SkillSource).usable && s.usable) out[at] = s;
   };
   const hands = heroHands(hero);
   const eq = hero.inventory.equipment;
@@ -580,6 +585,12 @@ export function planFallback(state: CombatState, hero: Hero): Plan | null {
   return best;
 }
 
+function aimsAtEnemy(plan: Plan): boolean {
+  if (plan.kind === 'flee') return false;
+  const spec = plan.kind === 'skill' ? plan.skill.target : plan.kind === 'spell' ? plan.spell.target : plan.spec;
+  return spec.side === 'enemy';
+}
+
 /** Which rule fires now: index −1 = fallback. Null plan = nothing at all is possible. */
 export function decide(state: CombatState, hero: Hero, tactics: readonly TacticRule[]): { index: number; rule: TacticRule | null; plan: Plan | null } {
   const self = heroOf(state);
@@ -596,7 +607,15 @@ export function decide(state: CombatState, hero: Hero, tactics: readonly TacticR
     }
     if (!ok) continue;
     const plan = planAction(state, hero, rule.do, rule.when);
-    if (plan) return { index: i, rule, plan };
+    if (!plan) continue;
+    // An action that is not aimed at an enemy has no target to test: its `who: 'target'` conditions read as
+    // "any enemy" (so "when the target bleeds → flee" does not fire against nobody bleeding).
+    if (!aimsAtEnemy(plan)) {
+      let holds = true;
+      for (const cond of rule.when) if (isTargetScoped(cond) && !conditionHolds(state, self, cond, hero)) holds = false;
+      if (!holds) continue;
+    }
+    return { index: i, rule, plan };
   }
   return { index: -1, rule: null, plan: planFallback(state, hero) };
 }

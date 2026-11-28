@@ -175,6 +175,21 @@ describe('choosing', () => {
     expect(decide(t.state, t.hero, rules).index).toBe(0);
   });
 
+  it("target conditions on an action without a target read as \"any enemy\"", () => {
+    const t = startFight('templar', ['skeleton_soldier', 'blood_cultist']);
+    const bleeding: TacticCondition[] = [{ kind: 'enemyStatus', who: 'target', status: 'bleed', present: true }];
+    const weak: TacticCondition[] = [{ kind: 'enemyHpPct', who: 'target', op: 'lt', value: 50 }];
+    const rules = [rule(bleeding, { kind: 'flee' }), rule(weak, { kind: 'defend' }), rule(bleeding, { kind: 'skill', skillId: 'brace' }), rule(always, { kind: 'skill', skillId: 'slash' })];
+    // Nobody bleeds, nobody is weak: none of the self-aimed rules may fire.
+    expect(decide(t.state, t.hero, rules).index).toBe(3);
+    t.enemies[1]!.statuses.push({ status: 'bleed', severity: 'light', duration: 3, stacks: 1, potency: 2 });
+    expect(decide(t.state, t.hero, rules).index).toBe(0);
+    expect(decide(t.state, t.hero, rules.slice(1)).index).toBe(1); // brace (rule 2 of the full list)
+    t.enemies[1]!.statuses = [];
+    t.enemies[0]!.hp = 1;
+    expect(decide(t.state, t.hero, rules).index).toBe(1);
+  });
+
   it('evaluateTactics is a pure preview', () => {
     const t = startFight('occultist', ['skeleton_soldier', 'ghoul', 'bone_rat_swarm'], { seed: 5 });
     const before = JSON.stringify([t.state, t.hero]);

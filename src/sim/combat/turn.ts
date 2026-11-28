@@ -319,7 +319,9 @@ function finish(f: Fight, outcome: CombatOutcome): void {
     if (outcome === 'victory' && def.loot) {
       for (const item of lootOf(def.loot, f.gen, {
         depth: state.context.depth,
-        light: state.light,
+        // The band the fight was fought in: the torch plus what the hero carries (a lantern keeps the dark, and
+        // its richer loot, away).
+        light: effectiveLight(state),
         magicFind: c.stats.magicFind ?? 0,
         goldFind: c.stats.goldFind ?? 0,
       })) {

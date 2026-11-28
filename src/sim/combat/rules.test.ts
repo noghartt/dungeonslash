@@ -185,3 +185,160 @@ describe('stat layers in a fight follow sim/stats', () => {
     }
   });
 });
+
+describe('review findings (rev-sim #231–#252)', () => {
+  it('conditional spell power by spell tag reaches the amount (Hemomancy, Umbral Rite)', async () => {
+    const { runAction } = await import('./effects');
+    const { getSpell } = await import('../../data/spells');
+    const { setHeroStat } = await import('./testkit');
+    const dealt = (keystones: string[], spellId: 'sanguine_lance' | 'rime_shard'): number => {
+      const hero = makeHero('occultist');
+      hero.tree.allocated.push(...keystones);
+      const t = startFight(hero, ['blood_cultist']);
+      const foe = t.enemies[0]!;
+      for (const p of foe.parts) {
+        p.hp = p.maxHp = 100_000;
+        p.armor = 0;
+      }
+      setHeroStat(t, 'accuracy', 1000);
+      const spell = getSpell(spellId);
+      let total = 0;
+      for (let i = 0; i < 300; i++) {
+        t.f.out.length = 0;
+        runAction(t.f, t.heroC, { name: spell.name, target: spell.target, effects: spell.effects.filter((e) => e.kind === 'damage'), tags: spell.tags, kind: 'spell', melee: false }, [foe], 'spell');
+        total += eventsOf(t.f.out, 'damage').reduce((n, e) => n + e.amount, 0);
+      }
+      return total / 300;
+    };
+    const plainBlood = dealt([], 'sanguine_lance');
+    const hemoBlood = dealt(['hemomancy', 'sanguine_communion'], 'sanguine_lance');
+    const plainFrost = dealt([], 'rime_shard');
+    const hemoFrost = dealt(['hemomancy', 'sanguine_communion'], 'rime_shard');
+    // +20 points of spell power on top of the occultist's ~57: about +13% for blood spells, nothing for frost.
+    expect(hemoBlood / plainBlood).toBeGreaterThan(1.08);
+    expect(hemoBlood / plainBlood).toBeLessThan(1.2);
+    expect(Math.abs(hemoFrost / plainFrost - 1)).toBeLessThan(0.02);
+  });
+
+  it('a lethal blow through a vital part spills nothing: no overflow in the damage dealt, none for lifesteal', async () => {
+    const { setHeroStat } = await import('./testkit');
+    const t = startFight('templar', ['blood_cultist']);
+    const foe = t.enemies[0]!;
+    const head = part(foe, 'head');
+    head.hp = 1;
+    foe.hp = foe.parts.reduce((n, p) => n + p.hp, 0);
+    const trunk = part(foe, 'torso').hp;
+    setHeroStat(t, 'lifesteal', 100);
+    t.hero.body.parts.torso.hp -= 30;
+    part(t.heroC, 'torso').hp -= 30;
+    t.heroC.hp -= 30;
+    const out = inflict(t.f, { actor: t.heroC, target: foe, amount: 40, damageType: 'pierce', part: head, crit: false, source: 'skill', raw: true });
+    expect(out).toEqual({ dealt: 1, killed: true });
+    expect(part(foe, 'torso').hp).toBe(trunk);
+    expect(eventsOf(t.f.out, 'damage').map((e) => [e.part, e.amount, e.source])).toEqual([['head', 1, 'skill']]);
+  });
+
+  it('the same rune in both weapons: a ruined main arm leaves the off-hand rune usable', async () => {
+    const { skillSources, weaponFor } = await import('./tactics');
+    const hero = makeHero('hunter');
+    hero.inventory.equipment.mainHand!.sockets = ['rune_flame'];
+    hero.inventory.equipment.offHand!.sockets = ['rune_flame'];
+    expect(skillSources(hero, []).find((s) => s.skillId === 'ember_strike')).toMatchObject({ usable: true, itemId: hero.inventory.equipment.mainHand!.id });
+    hero.body.parts.armR = { hp: 0, condition: 'mangled' };
+    hero.body.wounds.push({ id: 'w1', type: 'mangled', part: 'armR', roomsUntreated: 0, treated: false });
+    const src = skillSources(hero, []).find((s) => s.skillId === 'ember_strike')!;
+    expect(src).toMatchObject({ usable: true, itemId: hero.inventory.equipment.offHand!.id });
+    expect(weaponFor(hero, src)?.type).toBe('firearm');
+    // A tree skill a (now useless) weapon also grants stays usable through the tree.
+    expect(skillSources(hero, ['saw']).find((s) => s.skillId === 'saw')).toMatchObject({ usable: true, from: 'tree' });
+    expect(skillSources(hero, []).find((s) => s.skillId === 'saw')).toMatchObject({ usable: false, from: 'mainHand' });
+  });
+
+  it('loot is rolled in the light the fight was fought in (torch + lantern), not the raw torch', async () => {
+    const { simulateFight } = await import('./index');
+    const { encounterOf } = await import('./testkit');
+    const { bandOfLight } = await import('../items/loot');
+    // Raw light 20 is `dark` (an extra loot roll, sim/items); a gravedigger's belt lantern lifts it to `shadowy`.
+    const digger = makeHero('gravedigger', { level: 10 });
+    const lightBonus = (await import('../stats')).computeStats(digger, { light: 20 }).stats.lightBonus;
+    expect(lightBonus).toBeGreaterThanOrEqual(10);
+    expect(bandOfLight(20)).toBe('dark');
+    expect(bandOfLight(20 + lightBonus)).not.toBe('dark');
+    const noLantern = makeHero('gravedigger', { level: 10, unbelt: ['lantern'] });
+    let withLantern = 0;
+    let without = 0;
+    for (let seed = 1; seed <= 150; seed++) {
+      const a = simulateFight(digger, encounterOf(['bone_rat_swarm']), seed, { context: { light: 20 } });
+      const b = simulateFight(noLantern, encounterOf(['bone_rat_swarm']), seed, { context: { light: 20 } });
+      if (a.outcome === 'victory') withLantern += a.result.loot.length;
+      if (b.outcome === 'victory') without += b.result.loot.length;
+    }
+    expect(without).toBeGreaterThan(withLantern);
+  });
+
+  it('Sight Beyond lifts the permanent Blind penalty of an eyeless hero exactly while it lasts', async () => {
+    const { runAction } = await import('./effects');
+    const { getSpell } = await import('../../data/spells');
+    const blind = makeHero('occultist', { tactics: [{ id: 'wait', enabled: true, when: [{ kind: 'always' }], do: { kind: 'defend' } }] });
+    blind.body.eyes = { eyeL: 'lost', eyeR: 'lost' };
+    blind.body.wounds.push({ id: 'e1', type: 'eyeLost', eye: 'eyeL', roomsUntreated: 0, treated: false }, { id: 'e2', type: 'eyeLost', eye: 'eyeR', roomsUntreated: 0, treated: false });
+    const t = startFight(blind, ['skeleton_soldier']);
+    for (const p of t.enemies[0]!.parts) p.hp = p.maxHp = 100_000;
+    t.enemies[0]!.stats.accuracy = -1000;
+    expect(t.state.tally?.heroBlind?.some((m) => m.target === 'accuracy' && m.value === -50)).toBe(true);
+    const before = { acc: effStat(t.state, t.heroC, 'accuracy'), crit: effStat(t.state, t.heroC, 'critChance'), dodge: effStat(t.state, t.heroC, 'dodge') };
+    const spell = getSpell('sight_beyond');
+    runAction(t.f, t.heroC, { name: spell.name, target: spell.target, effects: spell.effects, tags: spell.tags, kind: 'spell', melee: false }, [t.heroC], 'spell');
+    // The buff's own +15 accuracy / +8 crit / +10 dodge, plus the 50 / 10 the blindness took.
+    expect(effStat(t.state, t.heroC, 'accuracy')).toBeCloseTo(before.acc + 15 + 50);
+    // (crit was clamped at 0 while blind: more than the buff's 8 comes back, at most 18)
+    expect(effStat(t.state, t.heroC, 'critChance')).toBeGreaterThan(before.crit + 8);
+    expect(effStat(t.state, t.heroC, 'critChance')).toBeLessThanOrEqual(before.crit + 18);
+    expect(effStat(t.state, t.heroC, 'dodge')).toBeCloseTo(before.dodge + 10);
+    expect(checkSpellRequirements(t.hero, 'ember_volley', 'scroll', t.state).ok).toBe(true);
+    // The same numbers after a save / load…
+    const copy = JSON.parse(JSON.stringify(t.state)) as typeof t.state;
+    expect(effStat(copy, copy.combatants[0]!, 'accuracy')).toBeCloseTo(before.acc + 65);
+    // …and exactly the old ones when the five turns are over.
+    for (let i = 0; i < 6; i++) {
+      actNext(t, t.heroC);
+      t.step();
+    }
+    expect(t.heroC.buffs).toHaveLength(0);
+    expect(effStat(t.state, t.heroC, 'accuracy')).toBeCloseTo(before.acc);
+    expect(effStat(t.state, t.heroC, 'critChance')).toBeCloseTo(before.crit);
+    expect(checkSpellRequirements(t.hero, 'ember_volley', 'scroll', t.state).failed).toEqual(['sight']);
+    // A sighted hero gets only the buff.
+    const s = startFight('occultist', ['skeleton_soldier']);
+    const acc = effStat(s.state, s.heroC, 'accuracy');
+    runAction(s.f, s.heroC, { name: spell.name, target: spell.target, effects: spell.effects, tags: spell.tags, kind: 'spell', melee: false }, [s.heroC], 'spell');
+    expect(effStat(s.state, s.heroC, 'accuracy')).toBeCloseTo(acc + 15);
+    expect(s.state.tally?.heroBlind).toBeUndefined();
+  });
+
+  it('a flurry lands on the targets it announced, in order', async () => {
+    const { chooseIntent, intendedPlan } = await import('./enemy-ai');
+    const hero = makeHero('occultist', { scrolls: ['scroll_bone_thrall'] });
+    const t = startFight(hero, ['bone_warden', 'blood_cultist'], { seed: 9, context: { canFlee: false } });
+    const [warden, cultist] = t.enemies as [Combatant, Combatant];
+    inflict(t.f, { actor: t.heroC, target: cultist, amount: part(cultist, 'torso').hp, damageType: 'pierce', part: part(cultist, 'torso'), crit: false, source: 'skill', raw: true });
+    command(t.state, t.hero, { kind: 'castScroll', slot: 0 });
+    actNext(t, t.heroC);
+    t.step();
+    const thrall = t.state.combatants.find((c) => c.kind === 'summon' && c.side === 'hero')!;
+    expect(thrall).toBeDefined();
+    warden.phase = 0; // unbound: marrow storm is in its list
+    for (let i = 0; i < 200; i++) {
+      warden.cooldowns = {};
+      chooseIntent(t.f, warden);
+      if (warden.intent?.skillId !== 'enemy_marrow_storm') continue;
+      const announced = warden.intent.targets.slice();
+      expect(announced).toHaveLength(4);
+      const plan = intendedPlan(t.f, warden)!;
+      expect(plan.skill.id).toBe('enemy_marrow_storm');
+      expect(plan.targets.map((x) => x.id)).toEqual(announced);
+      if (new Set(announced).size === 2) return; // seen a mixed sequence carried out as announced
+    }
+    throw new Error('no mixed marrow storm in 200 tries');
+  });
+});
