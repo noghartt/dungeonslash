@@ -25,7 +25,7 @@ import { falter, heal, inflict, kill, pickPart, reportHeroWounds, stressHeroBy }
 import { chooseIntent } from './enemy-ai';
 import { emit, hpPct, isHero, living, partOf, roll } from './fight';
 import type { Fight } from './fight';
-import { treatHeroWound, woundHero } from './peers';
+import { treatHeroWound, woundChance, woundHero } from './peers';
 import * as P from './prose';
 import { say } from './prose';
 import { conditionHolds, effStat, hasRule, resistOf, triggersOf } from './stats';
@@ -218,7 +218,7 @@ export function fireTriggers(f: Fight, owner: Combatant, on: TriggerEvent, other
       for (const e of t.effects) {
         const receiver = e.to === 'self' ? owner : (other ?? owner);
         if (!receiver.alive && e.kind !== 'consumeCorpse') continue;
-        if (!roll(f, e.chance ?? 1)) continue;
+        if (!roll(f, effectChance(f, e, receiver))) continue;
         const ctx: EffectCtx = { actor: owner, receiver, effect: e, action, source: 'trigger' };
         applyEffect(f, ctx);
         if (ctx.noCorpse) break;
@@ -230,6 +230,16 @@ export function fireTriggers(f: Fight, owner: Combatant, on: TriggerEvent, other
 }
 
 // --- one effect -------------------------------------------------------------------------------------------------
+
+/**
+ * Chance (0..1) that an effect applies to a receiver: its own `chance`; for a wound on the hero the hero's
+ * `injuryResist` comes off it in percent points (the same rule sim/body uses for the wounds of a blow).
+ */
+export function effectChance(f: Fight, e: Effect, receiver: Combatant): number {
+  const base = e.chance ?? 1;
+  if (e.kind === 'wound' && isHero(receiver)) return woundChance(base, effStat(f.state, receiver, 'injuryResist'));
+  return base;
+}
 
 interface HitCtx {
   part: CombatantPart;
@@ -379,8 +389,7 @@ function woundEffect(f: Fight, ctx: EffectCtx, e: Extract<Effect, { kind: 'wound
   const { actor, receiver } = ctx;
   const hitPart = ctx.hit?.part;
   if (isHero(receiver)) {
-    const resist = clamp(effStat(f.state, receiver, 'injuryResist'), -100, 90) / 100;
-    if (!roll(f, 1 - resist)) return;
+    // (`injuryResist` was taken off the effect's chance before the roll: `effectChance`.)
     const where: { part?: BodyPartId; eye?: 'eyeL' | 'eyeR' } = {};
     if (e.eye) where.eye = e.eye;
     if (e.wound === 'fracture' || e.wound === 'mangled' || e.wound === 'severed') {
@@ -677,7 +686,7 @@ export function runAction(f: Fight, actor: Combatant, action: ActionDef, targets
     for (const e of action.effects) {
       if (!selfTargeted && e.to === 'self') continue;
       if (!target.alive && e.kind !== 'consumeCorpse') break;
-      if (!roll(f, e.chance ?? 1)) continue;
+      if (!roll(f, effectChance(f, e, target))) continue;
       ctx.effect = e;
       applyEffect(f, ctx);
       if (ctx.noCorpse) break;
@@ -688,7 +697,7 @@ export function runAction(f: Fight, actor: Combatant, action: ActionDef, targets
     for (const e of action.effects) {
       if (e.to !== 'self') continue;
       if (!actor.alive) break;
-      if (!roll(f, e.chance ?? 1)) continue;
+      if (!roll(f, effectChance(f, e, actor))) continue;
       applyEffect(f, { actor, receiver: actor, effect: e, action, source, weapon });
     }
   }

@@ -114,7 +114,8 @@ weapon with it — the tactics fall back to what is left, in the end `unarmed_st
 fractures, eyes and concussions on head hits, severing a mangled limb (`iron_flesh`: never), Death's Door at
 head or torso 0, the deathblow roll on every later hit there. The engine adds events, prose and stress
 (mangled +6, severed +16, eye injured +6 / lost +14, fracture +4, concussion +4, Death's Door +15), recomputes
-the hero's stats after any wound, and reports new wounds in `CombatResult.woundsTaken`.
+the hero's stats after any wound, and reports new wounds in `CombatResult.woundsTaken`. A `wound` effect of a
+skill (`crushing_blow`: fracture 25%) loses the hero's `injuryResist` in percent points before it is rolled.
 
 * **DoT ticks never roll the deathblow.** Bleed, blight and burn wear the hero down to Death's Door and keep them
   there; it takes a blow to push a body through (same rule as sim/body's per-room ticks). Bleed drains the part

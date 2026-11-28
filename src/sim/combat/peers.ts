@@ -16,6 +16,7 @@ import {
   healBody,
   heartAttack,
   heroVirtueChance,
+  injuryChance,
   isBlind,
   partMaxHp,
   totalHp,
@@ -93,6 +94,9 @@ export function heroHeartAttack(hero: Hero): { dead: boolean; enteredDeathsDoor:
 export function woundHero(hero: Hero, type: WoundId, ctx: GenContext, where?: { part?: BodyPartId; eye?: 'eyeL' | 'eyeR' }): Wound | null {
   return addWound(hero.body, type, ctx, where);
 }
+
+/** Chance of a wound after `injuryResist` (percent points off, sim/body's rule). */
+export const woundChance = (base: number, injuryResist: number): number => injuryChance(base, injuryResist);
 
 /** Field-treat the first untreated wound of a type with an item. Null when there is none or the item does not treat it. */
 export function treatHeroWound(hero: Hero, type: WoundId, item: ItemBaseId): { wound: Wound; removed: boolean; became?: WoundId } | null {

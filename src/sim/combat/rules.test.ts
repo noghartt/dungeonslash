@@ -140,3 +140,20 @@ describe('martyrdom and eldritch_sight', () => {
     expect(checkSpellRequirements(t.hero, 'ember_volley', 'scroll', t.state).ok).toBe(true);
   });
 });
+
+describe('injuryResist', () => {
+  it('comes off the chance of a skill wound in percent points', async () => {
+    const { effectChance } = await import('./effects');
+    const { setHeroStat } = await import('./testkit');
+    const t = startFight('templar', ['grave_knight']);
+    const fracture = getSkill('enemy_crushing_blow').effects.find((e) => e.kind === 'wound')!;
+    setHeroStat(t, 'injuryResist', 0);
+    expect(effectChance(t.f, fracture, t.heroC)).toBeCloseTo(0.25);
+    setHeroStat(t, 'injuryResist', 15);
+    expect(effectChance(t.f, fracture, t.heroC)).toBeCloseTo(0.1);
+    setHeroStat(t, 'injuryResist', 40);
+    expect(effectChance(t.f, fracture, t.heroC)).toBe(0);
+    // Creatures have no injuryResist: the skill's chance stands.
+    expect(effectChance(t.f, fracture, t.enemies[0]!)).toBeCloseTo(0.25);
+  });
+});
