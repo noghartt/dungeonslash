@@ -66,7 +66,8 @@ export function makeHero(origin: OriginId, opts: HeroOptions = {}): Hero {
   const belt = hero.inventory.equipment.belt?.contents;
   if (belt && opts.unbelt) belt.items = belt.items.filter((p) => !opts.unbelt?.includes(p.item.baseId));
   for (const [baseId, count] of Object.entries(opts.belt ?? {})) give(hero, baseId as ItemBaseId, count ?? 1, ctx);
-  for (const [baseId, count] of Object.entries(opts.quick ?? {})) putOnBelt(hero, baseId as ItemBaseId, count ?? 1, ctx);
+  const placed = new Set<string>();
+  for (const [baseId, count] of Object.entries(opts.quick ?? {})) placed.add(putOnBelt(hero, baseId as ItemBaseId, count ?? 1, ctx, placed).id);
   if (opts.tactics === undefined || opts.tactics === 'combat') hero.tactics = defaultTactics(origin);
   else if (opts.tactics !== 'origin') hero.tactics = opts.tactics;
   restore(hero);
@@ -95,9 +96,9 @@ export function give(hero: Hero, baseId: ItemBaseId, count: number, ctx: GenCont
 
 /**
  * Put a fresh stack into a belt quick slot by position, never by what the kit happens to hold there: the first
- * free slot, else the belt's last slot is emptied for it.
+ * free slot, else the belt's last slot is emptied for it (never one of `keep`).
  */
-export function putOnBelt(hero: Hero, baseId: ItemBaseId, count: number, ctx: GenContext): ItemInstance {
+export function putOnBelt(hero: Hero, baseId: ItemBaseId, count: number, ctx: GenContext, keep: ReadonlySet<string> = new Set()): ItemInstance {
   const belt = heroGrids(hero).belt;
   if (!belt) throw new Error('putOnBelt: the hero wears no belt');
   const item = createItem(baseId, ctx, { count });
@@ -107,7 +108,10 @@ export function putOnBelt(hero: Hero, baseId: ItemBaseId, count: number, ctx: Ge
   };
   let x = free();
   if (x < 0) {
-    const last = belt.items.reduce((a, p) => (p.x > a.x ? p : a));
+    // The last slot that an earlier `quick` item does not hold.
+    const evictable = belt.items.filter((p) => !keep.has(p.item.id));
+    if (evictable.length === 0) throw new Error('putOnBelt: more quick items than the belt has slots');
+    const last = evictable.reduce((a, p) => (p.x > a.x ? p : a));
     removeFromGrid(belt, last.item.id);
     x = free();
   }
