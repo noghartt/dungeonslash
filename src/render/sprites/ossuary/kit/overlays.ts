@@ -16,6 +16,7 @@ export interface LookState {
   /** 0..1 */
   bloodied: number;
   elite: boolean;
+  /** real clock: ONLY the flickering looks (burn, shocked, elite) may read it; frames of every other look are cached */
   clock: number;
   seed: number;
   gore: 'off' | 'reduced' | 'full';
