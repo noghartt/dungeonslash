@@ -163,7 +163,7 @@ for (const variant of ['debt', 'debt_broke']) {
     must(r.code === 0 && /sim:fuzz ok/.test(r.out), r.out);
   });
 }
-for (const [bug, needle] of [['debt_silent', 'no deathFee event'], ['debt_wrong', 'account for a fee of 10'], ['debt_sell_bug', 'debt to repay first']]) {
+for (const [bug, needle] of [['debt_silent', 'account for a deathFee of 0'], ['debt_wrong', 'account for a deathFee of 10'], ['debt_sell_bug', 'debt to repay first'], ['bank_dupe', 'money created'], ['debt_forgive', 'money created'], ['bank_mid_run', 'may change only when the hero dies'], ['debt_mid_run', 'may change only when the hero dies']]) {
   await check(`sim:fuzz catches banked-gold / debt changes the events do not explain (${bug})`, async () => {
     const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '16'], { env: { MINI_BUG: bug } });
     must(r.code === 1 && r.out.includes(needle), r.out);

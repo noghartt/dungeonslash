@@ -79,7 +79,7 @@ export function newGame(opts = {}) {
   state.rngA = (state.seed >>> 0) || 1; // RNG state is plain serialized data: a save resumes the same stream
   state.hero = createHero({ name: opts.name, origin: opts.origin }, { ids: state.ids });
   state.village = { gold: BUG === 'poor' || BUG === 'debt_broke' ? 5 : 250, stash: grid('stash', 10, 12, null), vaultLevel: 0, pouchLevel: 0, shops: {}, unlockedDungeons: ['ossuary', 'crimson_cathedral'], progress: {} };
-  if (BUG.startsWith('debt')) state.village.debt = 30;
+  if (BUG.startsWith('debt') || BUG === 'bank_mid_run') state.village.debt = 30;
   restock(state);
   return state;
 }
@@ -198,6 +198,8 @@ export function resolveRoom(state, choiceId) {
   if (!room || room.phase !== 'prompt') return { ok: false, reason: 'invalid' };
   if (BUG === 'throw' && state.run.counters.roomsEntered >= 2) throw new Error('boom in resolveRoom');
   if (BUG === 'nan' && choiceId === 'rest') state.hero.body.parts.head.hp = NaN;
+  if (BUG === 'bank_mid_run' && choiceId === 'rest') state.village.gold += 50; // the bank grows mid-run
+  if (BUG === 'debt_mid_run' && choiceId === 'rest' && (state.village.debt ?? 0) > 0) state.village.debt -= 10; // debt silently shrinks
   if (choiceId === 'open') {
     room.loot = grid('loot', 4, 3, null);
     place(room.loot, item(state, 'gold_coins', 10 + Math.floor(rnd(state) * 40)));
@@ -281,11 +283,14 @@ export function extract(state, method) {
   for (const { g, p } of allHeroItems(state.hero)) if (p.item.baseId === 'gold_coins') { gold += p.item.stack; g.items.splice(g.items.indexOf(p), 1); }
   const repayX = Math.min(state.village.debt ?? 0, gold);
   if (repayX) state.village.debt -= repayX;
-  state.village.gold += gold - repayX;
+  if (BUG === 'debt_forgive') state.village.debt = 0; // the debt vanishes without being paid
+  const banked = gold - repayX;
+  state.village.gold += BUG === 'bank_dupe' ? banked * 2 : banked;
+  const xEvents = [...(repayX ? [{ type: 'gold', delta: repayX, reason: 'debtRepaid', debt: state.village.debt }] : []), ...(banked ? [{ type: 'gold', delta: banked, reason: 'deposited' }] : [])];
   state.meta.extractions++;
   run.status = 'extracted'; run.ended = { outcome: 'extracted', method };
   state.lastRun = summary(state, 'extracted', gold);
-  return { ok: true, value: [] };
+  return { ok: true, value: xEvents };
 }
 export function die(state, cause) {
   const run = state.run;

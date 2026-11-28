@@ -115,20 +115,39 @@ export function playSeed(api, env, seed, opts = {}) {
         const bad = ledgerRule(diff, res);
         if (bad) fail('item-conservation', [`${label}: ${bad}; ledger change ${JSON.stringify(diff)}`], before);
       }
-      if (runFrozen && state.run) {
-        if (dump(state.village.stash) !== runFrozen.stash) fail('invariant', [`the stash changed during the expedition (${label})`], before);
-        if (dump(state.village.shops) !== runFrozen.shops) fail('invariant', [`village shops changed during the expedition (${label})`], before);
-        // Banked gold and the Gravedigger's debt (contract-4 death debt) change during an expedition only as the run events say:
-        // a death takes the fee from banked gold (`gold` event reason deathFee, delta < 0) and adds the unpaid rest to
-        // `village.debt` (reason debtAdded); only extraction / return pay the debt down (debtRepaid) and raise the bank.
+      if (runFrozen && (state.run || beforeStatus !== null)) {
+        if (state.run && dump(state.village.stash) !== runFrozen.stash) fail('invariant', [`the stash changed during the expedition (${label})`], before);
+        if (state.run && dump(state.village.shops) !== runFrozen.shops) fail('invariant', [`village shops changed during the expedition (${label})`], before);
+        // Banked gold and the Gravedigger's debt (contract-4 death debt) are reconciled EXACTLY, step by step:
+        //  - an ordinary step (move, fight, loot, use…): banked gold and debt are unchanged;
+        //  - the dying step: gold falls by exactly the `deathFee` events and debt rises by exactly `debtAdded`;
+        //  - the extracting step (and the return home after an extraction): gold rises by the `deposited` events and the debt falls by the
+        //    `debtRepaid` events, and no more money appears than coins left the hero's bags;
+        //  - returning home after a death changes nothing.
         const ev = runEventsOf(res);
-        const sumOf = (reason) => ev.filter((e) => e.type === 'gold' && e.reason === reason).reduce((a, e) => a + (reason === 'deathFee' ? -e.delta : e.delta), 0);
-        const fee = sumOf('deathFee'), added = sumOf('debtAdded'), repaid = sumOf('debtRepaid');
+        const evVisible = Boolean(res && (Array.isArray(res.runEvents) || (res.ok === true && Array.isArray(res.value))));
+        const sumOf = (reason, f = (e) => e.delta) => ev.filter((e) => e.type === 'gold' && e.reason === reason).reduce((a, e) => a + f(e), 0);
+        const fee = sumOf('deathFee', (e) => -e.delta), added = sumOf('debtAdded'), repaidEv = sumOf('debtRepaid'), depositedEv = sumOf('deposited');
         const gold = state.village.gold, debt = state.village.debt ?? 0;
-        if (runFrozen.gold - gold !== fee && (gold < runFrozen.gold || fee > 0)) fail('invariant', [`banked gold went ${runFrozen.gold} → ${gold} during the expedition (${label}) but the events account for a fee of ${fee}${fee ? '' : ' (no deathFee event)'}`], before);
-        if (debt - runFrozen.debt !== added && (debt > runFrozen.debt || added > 0)) fail('invariant', [`village.debt went ${runFrozen.debt} → ${debt} (${label}) but the events add ${added} (debtAdded)`], before);
-        if (debt < runFrozen.debt && ev.length && repaid !== runFrozen.debt - debt) fail('invariant', [`village.debt fell ${runFrozen.debt} → ${debt} (${label}) but the events repay ${repaid}`], before);
-        if (res && res.ok !== false && state.run?.status === 'dead' && beforeStatus !== 'dead' && state.lastRun) {
+        const dGold = gold - runFrozen.gold, dDebt = debt - runFrozen.debt;
+        const status1 = state.run?.status ?? null;
+        const died = beforeStatus !== 'dead' && status1 === 'dead';
+        const extracted = beforeStatus !== 'extracted' && status1 === 'extracted';
+        const returned = beforeStatus !== null && state.run === null;
+        const bank = `banked gold ${runFrozen.gold} → ${gold}, debt ${runFrozen.debt} → ${debt}`;
+        if (died) {
+          if (dGold !== -fee) fail('invariant', [`${label}: the hero died but ${bank}: the events account for a deathFee of ${fee}${evVisible ? '' : ' (the action returned no run events)'}`], before);
+          if (dDebt !== added) fail('invariant', [`${label}: the hero died but ${bank}: the events add ${added} debt (debtAdded)`], before);
+        } else if (extracted || (returned && JSON.parse(before).lastRun?.outcome === 'extracted')) {
+          const was = JSON.parse(before);
+          const coinsBefore = carriedCoins(was), coinsAfter = carriedCoins(state);
+          if (dGold < 0 || dDebt > 0) fail('invariant', [`${label}: an extraction must not take money from the bank or add debt (${bank})`], before);
+          if (dGold + -dDebt > coinsBefore - coinsAfter) fail('invariant', [`${label}: ${bank}: ${dGold + -dDebt} gold appeared in the bank / was repaid but only ${coinsBefore - coinsAfter} coins left the hero's bags (money created)`], before);
+          if (extracted && evVisible && (dGold !== depositedEv || -dDebt !== repaidEv)) fail('invariant', [`${label}: ${bank} but the events say deposited ${depositedEv}, debt repaid ${repaidEv}`], before);
+        } else if (dGold !== 0 || dDebt !== 0) {
+          fail('invariant', [`${label}: ${bank} during the expedition: banked gold and debt may change only when the hero dies (deathFee/debtAdded) or extracts (deposited/debtRepaid)`], before);
+        }
+        if (res && res.ok !== false && died && state.lastRun) {
           const lr = state.lastRun;
           if (lr.deathFee !== undefined && lr.deathFee !== (lr.feePaid ?? 0) + (lr.debtAdded ?? 0)) fail('invariant', [`lastRun: deathFee ${lr.deathFee} ≠ feePaid ${lr.feePaid} + debtAdded ${lr.debtAdded}`], before);
           if (lr.debt !== undefined && lr.debt !== debt) fail('invariant', [`lastRun.debt ${lr.debt} ≠ village.debt ${debt}`], before);
@@ -476,6 +495,11 @@ export function playSeed(api, env, seed, opts = {}) {
     if (isNotImplemented(e)) throw new AreaNotImplemented(String(e.message).replace(/^not implemented:\s*/, ''));
     fail('exception', [`${e?.name ?? 'Error'}: ${e?.message ?? e}`, ...(e?.stack ? [String(e.stack).split('\n').slice(1, 6).join('\n')] : [])], null);
   }
+}
+
+/** Coins (`gold_coins`) the hero carries: pockets and everything in the equipped containers (not the stash, not the room's loot). */
+function carriedCoins(state) {
+  return collectItems(state).filter((x) => x.item.baseId === 'gold_coins' && (x.where.startsWith('pockets') || x.where.startsWith('equip.'))).reduce((a, x) => a + x.item.stack, 0);
 }
 
 /** RunEvents carried by a sim result: botStep / advanceCombat `.runEvents`, or a Result<RunEvent[]>'s value. */
