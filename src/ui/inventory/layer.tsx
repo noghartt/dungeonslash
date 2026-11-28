@@ -8,7 +8,7 @@
  * container · Delete discard. While carrying: R or right click rotates, Esc puts it back. Shift: compare tooltips.
  */
 import { signal } from '@preact/signals';
-import { createPortal } from 'preact/compat';
+import { render } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { gameStore, state } from '../../app/store';
 import { findItem } from '../../sim/inventory';
@@ -161,23 +161,30 @@ function resetTransient(): void {
 }
 
 /**
- * Called by every inventory component: the first one mounted renders the layer into the overlay; when the last
- * one unmounts (screen change) drags, menus and container windows are reset.
+ * Called by every inventory component. While at least one is mounted, the layer lives in its own small Preact
+ * root (a host div in the stage overlay; no preact/compat portal, which would remap `onChange` app-wide); when the
+ * last one unmounts (screen change) the layer goes and drags, menus and container windows are reset.
+ * Returns nothing to render (kept as a value so callers can place `{layer}` harmlessly).
  */
-export function useInventoryLayer() {
+export function useInventoryLayer(): null {
   const token = useRef(0);
   if (!token.current) token.current = nextToken++;
   useEffect(() => {
     const t = token.current;
-    owners.value = [...owners.peek(), t];
+    const before = owners.peek();
+    owners.value = [...before, t];
+    if (!before.length) {
+      const target = layerHost();
+      if (target) render(<InventoryLayer />, target);
+    }
     return () => {
       const rest = owners.peek().filter((x) => x !== t);
       owners.value = rest;
-      if (!rest.length) resetTransient();
+      if (!rest.length) {
+        resetTransient();
+        if (host) render(null, host);
+      }
     };
   }, []);
-  const first = owners.value[0] === token.current;
-  if (!first) return null;
-  const target = layerHost();
-  return target ? createPortal(<InventoryLayer />, target) : null;
+  return null;
 }
