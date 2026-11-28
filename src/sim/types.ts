@@ -1395,6 +1395,21 @@ export interface CombatState {
   result: CombatResult | null;
   /** `combatStart` already emitted. */
   started: boolean;
+  // --- sim-combat addition (additive) ---
+  /** Bookkeeping of the running fight, written only by sim/combat. Absent in states made by hand. */
+  tally?: CombatTally;
+}
+
+/** sim-combat addition: what the engine has to remember between `next()` calls to fill `CombatResult`. */
+export interface CombatTally {
+  /** Hero stress when the fight started (`CombatResult.stressGained`). */
+  stressAtStart: number;
+  /** Ids of the wounds the hero already had (`CombatResult.woundsTaken` = the rest). */
+  woundIdsAtStart: InstanceId[];
+  /** Hero turns since the torch last lost a point of light. */
+  lightClock: number;
+  /** Flee attempts so far (each failure makes the next one easier). */
+  fleeAttempts: number;
 }
 
 export interface CombatResult {

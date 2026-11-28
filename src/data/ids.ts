@@ -1071,6 +1071,8 @@ export const EXTRA_RULE_FLAGS = [
   'cannot_be_surprised',
   'ignore_darkness_stress',
   'stress_while_carried', // cursed_idol
+  // --- sim-combat addition ---
+  'extended_reach', // GDD §5.1 `trick_shift` "+reach": melee skills reach one rank further
 ] as const;
 export type ExtraRuleFlagId = (typeof EXTRA_RULE_FLAGS)[number];
 export const RULE_FLAGS = [...KEYSTONES, ...EXTRA_RULE_FLAGS] as const;
