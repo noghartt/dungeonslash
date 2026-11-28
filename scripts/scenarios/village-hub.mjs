@@ -115,6 +115,37 @@ export async function run(t) {
   await t.waitForTestId('village-plate');
   await t.screenshot('village-notices');
 
+  t.step('post-death state with lingering affliction explains the Gravedigger does not cure the mind (R3)');
+  const deadState = await t.state();
+  deadState.lastRun = {
+    outcome: 'dead',
+    dungeon: 'crimson_cathedral',
+    depth: 1,
+    killer: 'Blood Cultist',
+    counters: { roomsEntered: 3, roomsCleared: 2, fights: 2, kills: 4, bossesKilled: 0, xpGained: 40, deepest: 1 },
+    gold: 0,
+    items: [],
+    itemsValue: 0,
+    levelsGained: 0,
+    traumasGained: [],
+    wounds: [],
+  };
+  deadState.hero.body.wounds = [];
+  deadState.hero.mind = { stress: 50, affliction: 'fearful', virtue: null, traumas: [] };
+  await t.loadState(deadState);
+  await t.waitForScreen('village');
+  const afflictText = await t.text('village-notice-affliction');
+  await t.assert(
+    afflictText.includes('Still Fearful — the Chapel can lift it'),
+    `expected post-death affliction notice, got "${afflictText}"`,
+  );
+  await t.click('village-notice-affliction');
+  await t.waitForScreen('shop');
+  const chapelBuilding = await t.eval(() => document.querySelector('[data-building]')?.getAttribute('data-building'));
+  await t.assert(chapelBuilding === 'chapel', `expected affliction notice to open chapel, got "${chapelBuilding}"`);
+  await t.click('shop-back');
+  await t.waitForScreen('village');
+
   t.step('quit to title');
   await t.click('village-quit');
   await t.waitForScreen('title');

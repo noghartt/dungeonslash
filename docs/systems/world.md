@@ -14,10 +14,11 @@ A level is a seeded layered DAG: `generateLevel(dungeon, depth, seed)`; the seed
 |---|---|
 | Rows | `rng.int(def.rows)` + ⌊(depth − 1) / 3⌋, clamped to [rows.min, 12]. Ossuary 9–12, Cathedral 10–12. |
 | Width | Rows 0 … rows − 2: 2–4 nodes (`def.nodesPerRow`), +1 with 25% from depth 3 (max 4). Last row: the boss alone. |
-| Edges | Between two rows a monotone "staircase" walk: start at both left nodes, then step right in the upper row (30%), the lower row (30%) or both (40%), linking the current pair each time. Every node has ≥ 1 edge in and out, branches and merges appear naturally, **edges never cross**. |
+| Edges | Between two rows a monotone "staircase" walk: start at both left nodes, then step right in the upper row (30%), the lower row (30%) or both (40%), linking the current pair each time. Every node has ≥ 1 edge in and out. Then every single-exit room gets a second exit to a neighbouring column that crosses nothing; if the **variety rules** still fail (a planar layered map can give a choice in at most `lower − 1` rooms of a row), the cheapest crossing exits are added one at a time until they hold. Of the first 8 valid candidates (each its own seeded attempt) the one with the fewest crossings is kept (≈ 4.7 short adjacent "X" crossings per map on average; if no candidate were valid, a fallback gives every room before the camp two exits, which always is). |
+| Variety (#661) | On EVERY road, ≥ 70% of the steps before the camp row offer a choice (≥ 2 exits) — a per-road minimum count by DP (rev-sim #690); never two forced steps in a row (camp row → boss excepted); every road from the entrance to the boss meets at least one elite, shrine or event (dull roads get a plain room turned into an event); on depth 1 an elite is never the only way on — from every non-elite room some road to the boss avoids elites (#709). Checked by `varietyProblems`, part of `validateLevel`; tested over 500 seeds. |
 | Camp row | Row `rows − 2` is all `rest`, except column 1 of a row of ≥ 3 nodes which is a `merchant` (unless its parent is one). |
 | Boss | Row `rows − 1`, id `bossId`. |
-| Reveal | Rows 0–2 and the boss are revealed at start; entering a room reveals everything up to 2 rows below it; `reveal: map` effects reveal all. |
+| Reveal | Rows 0–2 and the boss are revealed at start; entering a room reveals everything up to 2 rows below it, elites up to 3 rows below (#709); `reveal: map` effects reveal all. |
 | Jitter | `jx` ∈ ±0.35, `jy` ∈ ±0.3 (hand-drawn look). |
 
 Room types of rows 1 … rows − 3 are rolled from `DungeonDef.roomWeights`, filtered by placement rules:
@@ -37,8 +38,12 @@ Room types of rows 1 … rows − 3 are rolled from `DungeonDef.roomWeights`, fi
 
 `validateLevel(map)` returns problems: duplicate ids, rows out of range / empty / > 4 nodes, columns not 0..n−1, boss
 missing / not alone in the last row / with exits, edges skipping rows or to unknown nodes, duplicate edges, dead
-ends, **crossing edges**, nodes unreachable from row 0, nodes that cannot reach the boss, jitter out of range.
+ends, nodes unreachable from row 0, nodes that cannot reach the boss, jitter out of range, and the variety rules
+(`crossingCount` reports crossings for the drawing; they are no longer a validity problem).
 The tests generate thousands of maps (2 dungeons × depths 1–8 × 60 seeds) and assert an empty list.
+
+Dungeon cards (contract-6): Ossuary `recommendedLevel` 1, `dangerTier` 1; Crimson Cathedral 4 / 2 (tuned as the second
+dungeon, one tier after the Ossuary at equal depth); Drowned Abbey (sealed) 8 / 3.
 
 ## 2. Light, hunger, darkness (`sim/dungeon/light.ts`, `sim/run/flow.ts`)
 
@@ -117,7 +122,7 @@ events appear at most once per expedition.
 | boss | boss encounter | prompt "Face it" (time to use items), then the fight; cannot flee |
 | treasure | chest event; locked 25% (+3%/depth, max 45%); unlocked chests are a **mimic** 10% (+2%/depth, max 25%) | `inspect` (PER + searchPower vs 12, once): reveals a mimic. Unlocked: `open`. Locked: `unlock` (spends a `crypt_key`) or `force` (STR check; failure hurts and the lock holds). Opening a hidden mimic → fight, hero surprised; a revealed mimic can be fought with the advantage (`fight`, enemies surprised) or left. Loot: `<dungeon>_treasure`, locked chests `<dungeon>_treasure_locked`. |
 | curio | curio event (coffin, altar ×2, bookshelf, corpse pile, reliquary, skull niche) | `search` (PER + LCK + searchPower/5) for `curio_<curio>` loot, risk of wounds / blight / bleed / stress; an alternative (rite, pray, burn, drink, study); `leave` |
-| trap | trap event; **detected** with PER + trapSense/5 vs 11 + ⌊depth/2⌋ (+1 shadowy, +2 dark, +4 pitch black) | detected: `disarm` (two attributes, small reward) or `edge` (one attribute, milder failure). Undetected: it springs on entry (`_sprung`, an AGI reflex save). Failures: damage, heavy bleed, blight, fractures. |
+| trap | trap event; **detected** with PER + trapSense/5 vs 11 + ⌊depth/2⌋ (+1 shadowy, +2 dark, +4 pitch black) | never free (ruling R2): detected → `disarm` (two attributes, small reward), `edge` (one attribute, milder failure) or `back` (turn back to the previous node; the trap room stays armed and unvisited, and stays **detected**: `MapNode.trapDetected`, contract-9 — entering again offers the same choices at any light); `leaveRoom` / moving on are refused until one of them resolved. Undetected: it springs on entry (`_sprung`, an AGI reflex save). Failures: damage, heavy bleed, blight, fractures. |
 | shrine | shrine event | `pray` (WIL + LCK gamble: boon / light / stress / curse), `offer_blood` (an HP price for a 3–4 fight boon), `desecrate` (STR (+WIL): valuables, or a trauma) |
 | rest | rest event | `rest` (spends a ration: feeds, heals 35% max HP, −20 stress, stops light bleeding), `vigil` (no ration: WIL check, −15 stress and 10% HP or +8 stress); scroll slots can be prepared while in the room |
 | merchant | peddler stock (`stockShop('peddler')`) | trade with `buy` / `sell` (carried coins); `leave` |
@@ -149,29 +154,46 @@ new map, keep everything) or `extract(state, 'boss')`.
     `_elite` / `_boss`, or `_treasure` after a mimic) into the loot pile; boss → `bossDefeated`, `progress[dungeon]`,
     next MVP dungeon unlocked, +40 × depth XP; run buffs with `fightsLeft` tick (weapon oils are worn by the engine).
   * defeat → `die` (cause and killer from the combat's `death` event).
-  * fled → the fight's XP so far is kept; back to the previous node, the room is not visited, re-entering restarts the
-    fight (attempt + 1).
+  * fled (contract-6, ruling R1) → the hero slips PAST the fight: he stays on the node, marked `visited` + `fled`
+    (passed for movement, never fought again), no loot, no XP, `FLEE_STRESS` (10) stress; events `combatEnded
+    { outcome: 'fled', fledNode }` then `stress { reason: 'fled' }`. Bosses cannot be fled.
 * **Room XP**: 3 × depth per room left (`ROOM_XP_PER_DEPTH`).
 * **useItem** outside combat (map, rooms, village where allowed): meds need something to treat, `torch_bundle` adds
   light, `ration` feeds, oils coat the main hand (or `target.weaponId`; refused without a striking weapon — not a shield, catalyst or lantern), `return_bell` extracts, `lethe_water` refunds `target.nodeId`
   (checked with `canRefund`, then spent).
 * **Extraction** (`canExtract` / `extract`): `boss` in the aftermath, `exit` inside an exit room, `return_bell`
   anywhere outside a fight (spends the bell). Carried coins are deposited; the summary lists items found this run.
-* **Death** (ADR 0007): `loseCarried` (everything but the pouch), carried coins lost, a random negative trauma, the
+* **Death** (ADR 0007; the summary lists timed conditions such as Death's Door recovery under `conditions`, not `wounds` — contract-7): `loseCarried` (everything but the pouch), carried coins lost, a random negative trauma, the
   hero is patched up by the Gravedigger: every wound the Surgeon could heal is healed (severed limbs and lost eyes stay
   — prosthetics), stress is wrung down to at most 50 (`DEATH_STRESS_CAP`), statuses cleared, HP 25% to the torso,
   some to the head, 25% spread — level, XP and tree kept. Without this a single death (three mangled limbs, stress
   130, no gold for the Surgeon) locked the hero out of the game: the bot never recovered from its first death.
+* **Burial kit** (R4b, #709, contract-8): the Gravedigger also leaves `rusted_shortsword`, `tattered_robe`, 1 `ration`
+  and 1 `torch_bundle` in the stash, flagged `charity` (merchants pay at most 1 gold a unit; charity stacks only with
+  charity); a piece that does not fit the stash is put on the naked hero instead (equipment slots, pockets) and the
+  log says so — nothing in the stash is ever displaced. A dead-broke hero of any origin can walk back in armed. Every
+  origin's kit tools are shop staples, and the market always sells the cheapest base of every weapon type and armour
+  slot (`cheapestPerClass`, derived from the item data; a class whose only base drops deeper — the scythe — is sold at
+  that base's item level) (R4a).
+* **Death debt** (ruling #376, contract-4): the patch-up is not free. The Gravedigger bills `DEATH_FEE_PCT` = 50 % of
+  what the Surgeon (each mended wound's `surgeonCost`) and the Chapel (`stressReliefPrice` of the stress taken off)
+  would have charged, at least `DEATH_FEE_MIN` = 25 gold, from banked gold at once (`gold` event `deathFee`); what
+  cannot be paid becomes `village.debt` (`debtAdded`). Every later gain of banked gold pays the debt first: coins
+  deposited on extraction / return / at the Vault (`debtRepaid` before `deposited`; the summary's `gold` is what was
+  actually banked, `debtRepaid` what went to the debt) and sale proceeds in village shops. While in debt, village buy
+  prices are +10 % (`DEBT_PRICE_PCT`; the peddler does not care). So dying to be mended costs half a proper treatment
+  plus the lost kit and a trauma: it never beats paying the Surgeon, and a broke hero is never stuck.
 * **returnToVillage**: deposit coins (pouch coins after a death), clear `foundThisRun`, full HP (mangled limbs stay
   at 0 until treated), statuses and the Death's Door recovery cleared, the virtue fades, `meta.expeditions` + 1,
   shops restocked.
 
-**Settling the hero**: every SUCCESSFUL public run action and village service ends with `settleHero` (and `moveTo`
-settles right after the room is generated, before any fight starts): part HP and essence are
-clamped to the current maxima (never raised) and the prepared scroll slots follow `scrollSlots` (a scroll losing its
-slot is stowed, else stashed in the village / put on the room's loot pile; between rooms with full bags it stays
-prepared beyond the count until the next room — never deleted). This covers gear lost on death, run
-buffs expiring, wounds and Surgeon / Chapel changes.
+**Settling the hero** (ruling #476): every SUCCESSFUL public run action and village service ends with `settleHero`
+(and `moveTo` settles right after the room is generated, before any fight starts; a fled fight settles before the hero
+leaves the room): part HP and essence are clamped to the current maxima (never raised), and the prepared scroll slots
+GROW to `scrollSlots` at once and only TRAILING empty slots beyond the stat are trimmed. An occupied slot never moves:
+scrolls at index ≥ `scrollSlots` stay where they are, prepared but SEALED (not castable, sim-combat) until the stat
+recovers (a concussion healed, a boon back) or the player unprepares them; holes before a sealed scroll stay (#477).
+Invariant outside fights: `scrolls.length === scrollSlots`, or longer only up to a sealed scroll in the last slot.
 
 ## 6. Economy (`src/data/shops`, `sim/village`)
 
@@ -183,10 +205,10 @@ the peddler trades in carried `gold_coins` inside its room.
 
 | Shop | buy % | sell % | Buys | Staples (unlimited) | Random stock per restock |
 |---|---|---|---|---|---|
-| market (Pale Market) | 100 | 35 | everything | ration, torch_bundle, bandage, torch, rope_belt, satchel, basic armour | 1–2 armour, 0–1 jewellery, 1–2 of coin_purse / crypt_key / lantern |
-| smithy (Iron & Ichor) | 110 | 45 | weapon, offhand, armour, jewellery, rune | rusted_shortsword, hatchet, mace, spear, wooden_buckler, leather_jerkin, leather_greaves | 3–5 weapons, 1–2 off-hands, 3–4 armour (common 60 / magic 32 / rare 8), 0–1 rune |
+| market (Pale Market) | 100 | 35 | everything | ration, torch_bundle, bandage, torch, lantern, rope_belt, satchel, the cheapest weapon and armour of each class (rusted_shortsword, hatchet, wooden_buckler, tattered_robe, hood, trousers, boots, gloves) | 1–2 armour, 0–1 jewellery, 1–2 of coin_purse / crypt_key / lantern |
+| smithy (Iron & Ichor) | 110 | 45 | weapon, offhand, armour, jewellery, rune | every origin kit (R4: longsword, kite_shield, chainmail, serrated_cleaver, flintlock_pistol, hunter_coat, ritual_dagger, grimoire_catalyst, gravedigger_shovel, lantern) + rusted_shortsword, hatchet, mace, spear, wooden_buckler, leather_jerkin, leather_greaves | 3–5 weapons, 1–2 off-hands, 3–4 armour (common 60 / magic 32 / rare 8), 0–1 rune |
 | apothecary | 110 | 45 | consumable, ammo, oil | bandage, tourniquet, splint, antiseptic, smelling_salts, blood_vial, antidote, ration, torch_bundle, quicksilver_bullets, **return_bell** (the one sure way out, always for sale) | 2–4 of greater_blood_vial / laudanum / field_surgery_kit / fire_bomb / throwing_knives, 1–3 oils, 0–1 apothecary_box |
-| scriptorium | 115 | 45 | scroll, tome | scroll_case | 3–5 scrolls, 0–1 tome |
+| scriptorium | 115 | 45 | scroll, tome | scroll_case, grimoire_catalyst, ritual_dagger, occult_vestments | 3–5 scrolls, 0–1 tome |
 | vault | 110 | 40 | container, belt, backpack | containers, leather_belt, rucksack | 0–2 of bandolier / gravedigger_pack / pilgrim_reliquary |
 | chapel (Chapel of Ash) | 100 | 40 | valuable | lethe_water | 1–2 holy_water |
 | surgeon | 100 | 40 | prosthetic | hook_hand, peg_leg, glass_eye, splint, field_surgery_kit | 0–2 of clockwork_arm / iron_leg / eldritch_eye |

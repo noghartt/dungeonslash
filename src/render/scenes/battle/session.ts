@@ -18,7 +18,6 @@ import { appEvents, game, reportError } from '../../../app/game';
 import { route } from '../../../app/router';
 import { settings } from '../../../app/settings';
 import { gameStore } from '../../../app/store';
-import { findEnemy } from '../../../data/enemies';
 import type { CombatSpeed } from '../../../data/ids';
 import { fleeChance, previewTurnOrder } from '../../../sim/combat';
 import type { CombatCommand, CombatEvent, CombatEventType, CombatOutcome, CombatState, CombatantId, GameState, Hero, LogTone } from '../../../sim/types';
@@ -61,6 +60,8 @@ export interface Snapshot {
 export interface Stage {
   /** timing of an actor's animation (for planning a timeline) */
   timing(actor: CombatantId, anim: ActorAnim): AnimTiming;
+  /** ms to each blow of a multi-hit animation, where the actor's clip marks them */
+  beats?(actor: CombatantId, anim: ActorAnim): readonly number[];
   /** carry out a cue; for `event` cues the view has already been moved forward. `batch`: the action it belongs to */
   run(op: Op, instant: boolean, view: BattleView, batch: readonly CombatEvent[]): void;
   /** build / rebuild every actor from a view at rest (entering, resuming, a loaded state) */
@@ -294,6 +295,7 @@ export class BattleSession {
     this.current = batch;
     const ctx: TimelineContext = {
       timing: (actor, anim) => stage.timing(actor, anim),
+      beats: (actor, anim) => stage.beats?.(actor, anim) ?? [],
       side: (id) => {
         const known = findCombatant(view, id);
         if (known) return known.side;
@@ -302,10 +304,6 @@ export class BattleSession {
       },
       isHero: (id) => findCombatant(view, id)?.kind === 'hero',
       name: (id) => findCombatant(view, id)?.name ?? '',
-      phaseName: (id, phase) => {
-        const defId = findCombatant(view, id)?.defId;
-        return defId ? findEnemy(defId)?.phases?.[phase]?.name : undefined;
-      },
     };
     this.busy.value = true;
     this.presenter.load(buildTimeline(batch.events, ctx));

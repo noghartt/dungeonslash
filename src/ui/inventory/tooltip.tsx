@@ -13,8 +13,11 @@ import { findItem } from '../../sim/inventory';
 import { affixModifiers, baseOf, equipmentSynergies, formatModifier, itemArmor, itemBonusParts, itemName, itemTags, itemValue } from '../../sim/items';
 import { computeStats } from '../../sim/stats';
 import type { Hero, InstanceId, ItemInstance } from '../../sim/types';
-import { compareHeld } from './feedback';
+import { activeShop, compareHeld } from './feedback';
+import { sellPrice } from '../../sim/village';
 import { KIND_LABELS, SLOT_LABELS } from './labels';
+
+const PART_WORDS: Record<string, string> = { head: 'head', torso: 'torso', armL: 'left arm', armR: 'right arm', legL: 'left leg', legR: 'right leg' };
 
 const RARITY_NAMES = { common: 'Common', magic: 'Magic', rare: 'Rare', cursed: 'Cursed', relic: 'Relic' } as const;
 const AFFIX_TYPE = { prefix: 'P', suffix: 'S', curse: 'C' } as const;
@@ -59,7 +62,7 @@ function Lines({ lines, cls }: { lines: string[]; cls?: string }) {
   );
 }
 
-function ItemCard({ item, hero, price, caption, warning }: { item: ItemInstance; hero: Hero | null; price?: ItemTooltipProps['price']; caption?: string; warning?: string }) {
+function ItemCard({ item, hero, price, caption, warning, sells = null }: { item: ItemInstance; hero: Hero | null; price?: ItemTooltipProps['price']; caption?: string; warning?: string; sells?: number | null }) {
   const base = baseOf(item);
   const name = itemName(item);
   const parts = itemBonusParts(item);
@@ -70,7 +73,7 @@ function ItemCard({ item, hero, price, caption, warning }: { item: ItemInstance;
   if (base.weapon?.ammo) core.push(`Fires ${getItemBase(base.weapon.ammo).name}`);
   if (base.armor) {
     const covers = Object.entries(base.armor.covers)
-      .map(([p, f]) => (f === 1 ? p : `${p} ×${f}`))
+      .map(([p, f]) => (f === 1 ? (PART_WORDS[p] ?? p) : `${PART_WORDS[p] ?? p} ×${f}`))
       .join(', ');
     core.push(`Armour ${itemArmor(item)} (${covers})`);
   }
@@ -102,8 +105,13 @@ function ItemCard({ item, hero, price, caption, warning }: { item: ItemInstance;
   }
   if (base.rune) extra.push(`Socket into a weapon: ${base.rune.element} hits, ${base.rune.skill.replace(/_/g, ' ')}`);
   if (item.coating) extra.push(`Coated: ${getItemBase(item.coating.oil).name} (${item.coating.fightsLeft} fights)`);
-  if (base.consumable) extra.push(`Use in ${base.consumable.usableIn.join(', ')}${base.consumable.usableIn.includes('combat') ? ' (from the belt)' : ''}`);
+  if (base.consumable) {
+    const where = base.consumable.usableIn.map((u) => (u === 'combat' ? 'in a fight (from the belt)' : u === 'dungeon' ? 'in the dungeon (from anywhere you carry it)' : 'in the village'));
+    extra.push(`Use ${where.join('; ')}`);
+  }
   if (base.prosthetic) extra.push(`Fits ${base.prosthetic.sockets.join(' / ')} at the Surgeon (${base.prosthetic.fitCost} gold)`);
+  // contract-8: the burial kit the Gravedigger hands a dead hero (worth 1 gold per unit to any merchant)
+  if (item.charity) extra.push("The Gravedigger's charity: worth nothing to a merchant");
   if (base.carriedStressPerRoom) extra.push(`While carried: +${base.carriedStressPerRoom} stress per room`);
   for (const mod of base.carriedBonus?.modifiers ?? []) extra.push(`While carried: ${formatModifier(mod)}`);
 
@@ -200,6 +208,11 @@ function ItemCard({ item, hero, price, caption, warning }: { item: ItemInstance;
           {price.label} {price.amount} gold
         </div>
       )}
+      {sells !== null && (
+        <div class={`inv-tip__price ${sells ? '' : 'inv-unmet'}`} data-testid="item-tooltip-sells">
+          {sells ? `Sells here for ${sells} gold` : 'They will not buy this'}
+        </div>
+      )}
       {flavour && <div class="inv-tip__flavour">{flavour}</div>}
     </div>
   );
@@ -215,9 +228,19 @@ export function ItemTooltip({ item, itemId, price, compare = true, caption, warn
   const mine = hero ? equippedSlotOf(hero, it.id) : null;
   const others = compare && hero && !mine ? slots.map((sl) => hero.inventory.equipment[sl]).filter((x): x is ItemInstance => !!x && x.id !== it.id) : [];
   const showCompare = others.length > 0 && compareHeld.value;
+  // on a shop screen an owned item says what this shop pays for it (shops pay a share of the value)
+  const shop = activeShop.value;
+  let sells: number | null = null;
+  if (shop && itemId && !price) {
+    try {
+      sells = sellPrice(s, shop, it);
+    } catch {
+      sells = null;
+    }
+  }
   return (
     <div class={`inv-tip ${showCompare ? 'inv-tip--compare' : ''}`} data-testid="item-tooltip" data-item={it.id}>
-      <ItemCard item={it} hero={hero} {...(price ? { price } : {})} {...(warning ? { warning } : {})} {...(caption ? { caption } : mine ? { caption: `Equipped: ${SLOT_LABELS[mine]}` } : {})} />
+      <ItemCard item={it} hero={hero} sells={sells} {...(price ? { price } : {})} {...(warning ? { warning } : {})} {...(caption ? { caption } : mine ? { caption: `Equipped: ${SLOT_LABELS[mine]}` } : {})} />
       {showCompare &&
         others.map((o) => <ItemCard key={o.id} item={o} hero={hero} caption={`Equipped: ${SLOT_LABELS[(equippedSlotOf(hero, o.id) ?? slots[0]) as EquipSlot]}`} />)}
       {others.length > 0 && !showCompare && <div class="inv-tip__hint">Shift: compare</div>}

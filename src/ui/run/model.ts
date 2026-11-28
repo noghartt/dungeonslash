@@ -3,13 +3,13 @@
  * (computeStats, countItems, lightBand, effectiveLight, the band table). Pure, unit-tested.
  */
 import type { ItemBaseId, LightBand, Rarity, WoundId } from '../../data/ids';
-import { totalHp } from '../../sim/body';
+import { partMaxHp, totalHp } from '../../sim/body';
 import { LIGHT_BAND_EFFECTS, availableMoves, effectiveLight, lightBand } from '../../sim/dungeon';
 import { moveTo } from '../../sim/run';
 import { carriedItems, countItems, itemsInGrid } from '../../sim/inventory';
 import { itemValue } from '../../sim/items';
-import { computeStats } from '../../sim/stats';
-import type { GameState, Hero, ItemInstance, RoomId, RunState } from '../../sim/types';
+import { computeStats, formatBonus } from '../../sim/stats';
+import type { Bonus, GameState, Hero, ItemInstance, RoomId, RunState } from '../../sim/types';
 import type { BandEffects } from './labels';
 
 export interface HudWarning {
@@ -42,6 +42,10 @@ export interface HudModel {
   hp: number;
   maxHp: number;
   stress: number;
+  /** the weaker of head and torso (the vital parts: either at 0 is Death's Door) */
+  vital: { part: 'head' | 'torso'; hp: number; max: number; pct: number };
+  /** run boons and curses with what is left of them */
+  buffs: { id: string; name: string; description?: string; positive: boolean; left: string | null; lines: string[] }[];
   wounds: { id: string; type: WoundId; part?: string; treated: boolean }[];
   deathsDoor: boolean;
   affliction: string | null;
@@ -63,6 +67,14 @@ export function hudModel(state: GameState): HudModel | null {
   const hp = totalHp(hero.body);
   const maxHp = Math.max(1, Math.round(stats.stats.maxHp));
   const bleeding = hero.statuses.some((s) => s.status === 'bleed');
+  const vitalOf = (part: 'head' | 'torso') => {
+    const max = Math.max(1, partMaxHp(stats.stats.maxHp, part));
+    const hp = Math.min(max, hero.body.parts[part].hp);
+    return { part, hp, max, pct: Math.round((hp / max) * 100) };
+  };
+  const head = vitalOf('head');
+  const torso = vitalOf('torso');
+  const vital = head.pct < torso.pct ? head : torso;
   const warnings: HudWarning[] = [];
   if (hero.body.deathsDoor) warnings.push({ id: 'deaths_door', text: "Death's Door", hint: 'Head or torso at 0 HP: the next blow there may kill. Heal above 0.', severe: true });
   if (run.hunger.starving)
@@ -90,6 +102,15 @@ export function hudModel(state: GameState): HudModel | null {
     hp,
     maxHp,
     stress: hero.mind.stress,
+    vital,
+    buffs: run.buffs.map((b) => ({
+      id: b.id,
+      name: b.name,
+      ...(b.description ? { description: b.description } : {}),
+      positive: b.positive,
+      left: b.roomsLeft !== undefined ? `${b.roomsLeft} room${b.roomsLeft === 1 ? '' : 's'} left` : b.fightsLeft !== undefined ? `${b.fightsLeft} fight${b.fightsLeft === 1 ? '' : 's'} left` : null,
+      lines: safeLines(b.bonus),
+    })),
     wounds: hero.body.wounds.map((w) => ({ id: w.id, type: w.type, ...(w.part ? { part: w.part } : w.eye ? { part: w.eye } : {}), treated: w.treated })),
     deathsDoor: hero.body.deathsDoor,
     affliction: hero.mind.affliction,
@@ -215,4 +236,12 @@ export function stakeOf(hero: Hero): Stake {
 /** Rows of a RunSummary's item list, with values looked up (the summary carries only the total). */
 export function summaryRows(items: readonly { baseId: ItemBaseId; rarity: Rarity; count: number }[]): ItemRow[] {
   return items.map((r) => ({ ...r, value: 0 }));
+}
+
+function safeLines(bonus: Bonus): string[] {
+  try {
+    return formatBonus(bonus);
+  } catch {
+    return [];
+  }
 }

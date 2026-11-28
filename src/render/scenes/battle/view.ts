@@ -11,6 +11,7 @@
  * Pure and DOM-free (unit-tested against real fights in view.test.ts).
  */
 import type { AfflictionId, BleedSeverity, CreatureId, CreaturePartId, CreatureTag, EnemyTier, EyeId, EyeState, PartRole, StatusId, VirtueId } from '../../../data/ids';
+import { LIGHT_MAX } from '../../../data/ids';
 import type { CombatEvent, CombatOutcome, CombatSide, CombatState, Combatant, CombatantId, Hero, Intent, PartCondition } from '../../../sim/types';
 
 type Rank = Combatant['rank'];
@@ -75,7 +76,10 @@ export interface ViewCombatant {
 export interface BattleView {
   /** actions resolved so far, as presented */
   turn: number;
+  /** the torch: the run's light meter as the fight burns it down */
   light: number;
+  /** what the hero's own light source adds (the `lightBonus` stat: a lantern); read at every sync */
+  lightBonus: number;
   /** whose turn is being shown */
   active: CombatantId | null;
   combatants: ViewCombatant[];
@@ -118,11 +122,20 @@ export function viewOfCombatant(c: Combatant): ViewCombatant {
   return out;
 }
 
+/**
+ * The light the fight is fought in, as presented: the torch plus the hero's own light source, the sim's rule
+ * (sim/combat `effectiveLight`). Bands, darkness stress and the room's lighting all follow this, not the raw meter.
+ */
+export function effectiveLight(view: Pick<BattleView, 'light' | 'lightBonus'>): number {
+  return Math.max(0, Math.min(LIGHT_MAX, view.light + view.lightBonus));
+}
+
 /** The view of a state at rest. `hero` supplies the mind's affliction / virtue (not part of the combatant). */
 export function viewOf(state: CombatState, hero?: Pick<Hero, 'mind'> | null): BattleView {
   return {
     turn: state.turn,
     light: state.light,
+    lightBonus: state.combatants.find((c) => c.kind === 'hero')?.stats.lightBonus ?? 0,
     active: null,
     combatants: state.combatants.map(viewOfCombatant),
     affliction: hero?.mind.affliction ?? null,
@@ -234,7 +247,11 @@ export function applyEvent(view: BattleView, e: CombatEvent): void {
       const c = findCombatant(view, e.target);
       if (!c) return;
       const same = c.statuses.filter((s) => s.status === e.status);
+      // the sim names which bleed ended once its events carry it (an additive `severity`); until then: a guess
+      const severity = (e as { severity?: BleedSeverity }).severity;
+      const named = severity ? same.find((s) => s.severity === severity) : undefined;
       if (same.length <= 1 || e.by === 'death') c.statuses = c.statuses.filter((s) => s.status !== e.status);
+      else if (named) c.statuses = c.statuses.filter((s) => s !== named);
       else {
         // a light and a heavy bleed side by side: the event does not say which one ended. Light bleeds are the
         // ones that run out or are bandaged; a wrong guess lasts until the resync at the end of the action.

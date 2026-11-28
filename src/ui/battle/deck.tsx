@@ -4,10 +4,12 @@
  * the controls. Everything shown is the PRESENTED fight (`battle.view`); what the player may do is asked of the
  * sim on the fight at rest (`battle.snapshot`).
  */
+import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { navigate } from '../../app/game';
 import { settings, updateSettings } from '../../app/settings';
 import { uiSound } from '../../app/ui-sound';
+import * as ids from '../../data/ids';
 import { BODY_PARTS, COMBAT_SPEEDS } from '../../data/ids';
 import type { BodyPartId, CombatSpeed } from '../../data/ids';
 import { findItemBase } from '../../data/items';
@@ -22,7 +24,7 @@ import { Tip } from './tip';
 import { ItemTooltip } from '../inventory';
 import { StatusIcons } from './plates';
 import { scrollSlots } from './scrolls';
-import { PART_NAMES, STRESS_MAX, STRESS_RESOLVE, commandLine, itemName, mindLine, partLine, partState, spellName, stressNote, toneClass } from './text';
+import { PART_NAMES, STRESS_MAX, STRESS_RESOLVE, VITAL_LOW, commandLine, itemName, mindLine, partLine, partState, spellName, stressNote, toneClass, vitalLow } from './text';
 
 // ---- body diagram ---------------------------------------------------------------------------------------------------
 
@@ -89,30 +91,54 @@ function BodyFigure({ hero, snap }: { hero: ViewCombatant; snap: Snapshot }) {
 
 // ---- hero panel -----------------------------------------------------------------------------------------------------
 
-function Meter({ kind, value, max, label, marks, thin, testid, title, note }: { kind: 'hp' | 'essence' | 'stress'; value: number; max: number; label: string; marks?: readonly number[]; thin?: boolean; testid: string; title: string; note: string }) {
+interface MeterProps {
+  kind: 'hp' | 'essence' | 'stress';
+  value: number;
+  max: number;
+  label: string;
+  marks?: readonly number[];
+  thin?: boolean;
+  /** warn: the bar pulses (a vital part close to giving out) */
+  low?: boolean;
+  /** show only the value, not `value/max` (half-width bars) */
+  short?: boolean;
+  testid: string;
+  title: string;
+  note: ComponentChildren;
+}
+
+function Meter({ kind, value, max, label, marks, thin, low, short, testid, title, note }: MeterProps) {
   const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
   return (
     <Tip title={title} content={<div class="bt-tip bt-tip__dim">{note}</div>}>
       <div
-        class={`bt-meter bt-meter--${kind} ${thin ? 'bt-meter--thin' : ''} ${kind === 'stress' && value >= STRESS_RESOLVE ? 'bt-meter--over' : ''}`}
+        class={`bt-meter bt-meter--${kind} ${thin ? 'bt-meter--thin' : ''} ${low ? 'bt-meter--low' : ''} ${kind === 'stress' && value >= STRESS_RESOLVE ? 'bt-meter--over' : ''}`}
         role="meter"
         aria-valuenow={value}
         aria-valuemin={0}
         aria-valuemax={max}
+        aria-label={label}
         data-testid={testid}
         data-value={value}
         data-max={max}
+        data-low={low ? 'true' : 'false'}
       >
         <div class="bt-meter__fill" style={{ width: `${pct}%` }} />
         {marks?.map((m) => <div key={m} class="bt-meter__mark" style={{ left: `calc(${(m / max) * 100}% - 1px)` }} />)}
         <div class="bt-meter__label">
           <span>{label}</span>
-          <span>{kind === 'stress' ? value : `${value}/${max}`}</span>
+          <span>{short ? value : `${value}/${max}`}</span>
         </div>
       </div>
     </Tip>
   );
 }
+
+/** The two bars a hero dies by. Total health says little: a hero at 60% falls when the head alone is spent. */
+const VITALS: readonly { part: 'head' | 'torso'; label: string }[] = [
+  { part: 'head', label: 'HEAD' },
+  { part: 'torso', label: 'TORSO' },
+];
 
 /** The hero's look for the portrait: the build from the hero at rest, the state of body and mind as presented. */
 function portraitLook(snap: Snapshot, hero: ViewCombatant, view: BattleView): HeroLook {
@@ -135,31 +161,56 @@ function HeroPanel({ hero, view, snap }: { hero: ViewCombatant; view: BattleView
         <Icon source={heroPortraitCanvas(portraitLook(snap, hero, view), { size: 48 })} />
       </div>
       <div class="bt-hero__name">
-        <span>{snap.hero.name}</span>
-        <span class="bt-hero__lvl">Lv {snap.hero.level}</span>
+        <Tip title={snap.hero.name} content={<div class="bt-tip bt-tip__dim">Level {snap.hero.level}</div>}>
+          <span class="bt-hero__who">{snap.hero.name}</span>
+        </Tip>
+        <Tip title={`Health ${hp}/${hero.maxHp}`} content={<div class="bt-tip bt-tip__dim">{worst.length ? worst.join(' · ') : 'Every part is sound.'} The whole body, limbs included: it is the head and the torso that kill.</div>}>
+          <span class="bt-hero__hp" role="meter" aria-label="Health" aria-valuenow={hp} aria-valuemin={0} aria-valuemax={hero.maxHp} data-testid="battle-hero-hp" data-value={hp} data-max={hero.maxHp}>
+            HP {hp}/{hero.maxHp}
+          </span>
+        </Tip>
       </div>
       <div class="bt-hero__bars">
-        <Meter
-          kind="hp"
-          value={hp}
-          max={hero.maxHp}
-          label="HP"
-          testid="battle-hero-hp"
-          title={`Health ${hp}/${hero.maxHp}`}
-          note={worst.length ? worst.join(' · ') : 'Every part is sound. Head or torso at 0 means Death’s Door.'}
-        />
-        <Meter kind="essence" value={Math.max(0, Math.round(hero.essence))} max={Math.round(hero.maxEssence)} label="ESS" thin testid="battle-hero-essence" title="Essence" note="Spent by tomes and rune skills; trickles back each turn." />
-        <Meter
-          kind="stress"
-          value={Math.round(hero.stress)}
-          max={STRESS_MAX}
-          label="STRESS"
-          marks={[STRESS_RESOLVE, STRESS_MAX]}
-          thin
-          testid="battle-hero-stress"
-          title={`Stress ${Math.round(hero.stress)}/${STRESS_MAX}`}
-          note={stressNote(hero.stress, view.affliction, view.virtue)}
-        />
+        {VITALS.map(({ part, label }) => {
+          const p = hero.parts.find((x) => x.id === part);
+          if (!p) return null;
+          const value = Math.max(0, Math.min(p.hp, p.maxHp));
+          const low = vitalLow(p);
+          return (
+            <Meter
+              key={part}
+              kind="hp"
+              value={value}
+              max={p.maxHp}
+              label={label}
+              low={low}
+              testid={`battle-hero-${part}`}
+              title={partLine(p, PART_NAMES[part])}
+              note={
+                value <= 0
+                  ? 'Spent: Death’s Door. The next blow here may kill.'
+                  : low
+                    ? `Under ${Math.round(VITAL_LOW * 100)}%. At 0 you stand at Death’s Door, whatever the rest of the body holds.`
+                    : 'A life bar: at 0 you stand at Death’s Door, whatever the rest of the body holds.'
+              }
+            />
+          );
+        })}
+        <div class="bt-hero__pair">
+          <Meter kind="essence" value={Math.max(0, Math.round(hero.essence))} max={Math.round(hero.maxEssence)} label="ESS" thin short testid="battle-hero-essence" title={`Essence ${Math.max(0, Math.round(hero.essence))}/${Math.round(hero.maxEssence)}`} note="Spent by tomes and rune skills; trickles back each turn." />
+          <Meter
+            kind="stress"
+            value={Math.round(hero.stress)}
+            max={STRESS_MAX}
+            label="STRESS"
+            marks={[STRESS_RESOLVE, STRESS_MAX]}
+            thin
+            short
+            testid="battle-hero-stress"
+            title={`Stress ${Math.round(hero.stress)}/${STRESS_MAX}`}
+            note={stressNote(hero.stress, view.affliction, view.virtue)}
+          />
+        </div>
       </div>
       <div class="bt-hero__foot">
         {hero.deathsDoor && (
@@ -347,6 +398,11 @@ function CombatLog() {
   );
 }
 
+/** What flight is (coordinator's ruling R1): a way past the fight, paid for, with nothing to show for the room. */
+const FLEE_STRESS = (ids as { FLEE_STRESS?: number }).FLEE_STRESS ?? 10; // contract-6's constant, once main has it
+const FLEE_NOTE =
+  `Slip past: your next turn is spent running. Succeed and the room is behind you — no spoils, no experience, and it costs your nerve (+${FLEE_STRESS} stress). Fail and you lose the turn and take a fright (+8 stress); each failure makes the next try easier.`;
+
 // ---- controls -------------------------------------------------------------------------------------------------------
 
 function Controls({ snap, over }: { snap: Snapshot; over: boolean }) {
@@ -390,7 +446,7 @@ function Controls({ snap, over }: { snap: Snapshot; over: boolean }) {
           title={`Flee — ${chance}%`}
           content={
             <div class="bt-tip bt-tip__dim">
-              {canFlee ? 'Your next turn is spent running. Fail and you lose the turn and your nerve (+8 stress); each failure makes the next try easier.' : snap.combat.context.canFlee ? 'You cannot run: a ruined leg, or a heart that will not turn.' : 'There is no way out of this fight.'}
+              {canFlee ? FLEE_NOTE : snap.combat.context.canFlee ? 'You cannot run: a ruined leg, or a heart that will not turn.' : 'There is no way out of this fight.'}
             </div>
           }
         >

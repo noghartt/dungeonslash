@@ -91,6 +91,11 @@ export async function run(t) {
   await t.waitFor((st) => st.run?.room && (st.run.room.log.length > logBefore || st.run.room.phase !== 'prompt'), { label: 'curio resolved' });
   await t.sleep(250);
   await t.screenshot('curio-outcome');
+  if (await t.exists('room-outcome')) {
+    const outcome = await t.text('room-outcome');
+    const last = (await t.state()).run.room.log.at(-1)?.text ?? '';
+    t.assert(!last || !outcome.includes(last), 'the outcome panel does not echo the feed');
+  }
 
   t.step('event with a stat check');
   const ev = await roomFixture({ type: 'event', seed: 2, accept: (r) => r.phase === 'prompt' && !!r.prompt?.choices.some((c) => c.enabled && c.chance !== undefined) });
@@ -115,6 +120,8 @@ export async function run(t) {
   await enter(t, rest, 'rest');
   await t.screenshot('rest-prompt');
   const rs = await t.state();
+  const vital = await t.eval(() => document.querySelector('[data-testid="hud-vital"]')?.getAttribute('data-part'));
+  t.assert(vital === 'torso', `the HUD names the weakest vital part (the wounded torso), got ${vital}`);
   const rations = carried(rs).ration ?? 0;
   const stress = rs.hero.mind.stress;
   const restChoice = rs.run.room.prompt.choices.find((c) => c.id === 'rest');
@@ -158,4 +165,31 @@ export async function run(t) {
   await enter(t, shop, 'peddler');
   await t.waitForTestId('shop-panel');
   await t.screenshot('peddler');
+
+  t.step('the return bell: always in sight, asks before it rings');
+  const noBell = await roomFixture({ type: 'curio', seed: 5 });
+  await enter(t, noBell, 'no bell');
+  const bellOff = await t.eval(() => document.querySelector('[data-testid="room-return-bell"]')?.disabled);
+  t.assert(bellOff === true, 'without a bell the button is there but disabled');
+  const belled = await roomFixture({
+    type: 'curio',
+    seed: 5,
+    edit: ({ state, sim }) => {
+      const bell = sim.items.createItem('return_bell', { rng: sim.rng.seedRng(3), ids: state.ids }, {});
+      const pack = state.hero.inventory.equipment.backpack.contents;
+      for (let y = 0; y < pack.h; y++) for (let x = 0; x < pack.w; x++) if (sim.inv.placeInGrid(pack, bell, x, y, false).ok) return;
+      throw new Error('no room for the bell');
+    },
+  });
+  await enter(t, belled, 'bell');
+  await t.click('room-return-bell');
+  await t.waitForTestId('return-bell-confirm');
+  await t.screenshot('bell-confirm');
+  await t.click('return-bell-cancel');
+  await t.sleep(100);
+  await t.assertState('cancel changes nothing', (st) => st.run.status === 'room');
+  await t.click('room-return-bell');
+  await t.click('return-bell-ring');
+  await t.waitForScreen('extraction');
+  await t.assertState('extracted by the bell, the bell spent', (st) => st.run.status === 'extracted' && st.lastRun.method === 'return_bell');
 }

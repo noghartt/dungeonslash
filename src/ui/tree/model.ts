@@ -6,7 +6,7 @@ import { TREE_START_NODES } from '../../data/ids';
 import type { AttributeId, StatKey } from '../../data/ids';
 import { TREE_NODES, findTreeNode, formatBonus } from '../../data/tree';
 import { allocatableNodes, computeStats, formatModifier } from '../../sim/stats';
-import type { ComputedStats, FailReason, Hero, StatContext, TreeNodeDef, TreeNodeId } from '../../sim/types';
+import type { ComputedStats, FailReason, GameState, Hero, StatContext, TreeNodeDef, TreeNodeId } from '../../sim/types';
 
 /** `allocated` · `available` (adjacent, allocatable with a point) · `unallocated` (further out) · `locked`. */
 export type NodeState = 'allocated' | 'available' | 'unallocated' | 'locked';
@@ -126,7 +126,7 @@ const REASON_TEXT: Partial<Record<FailReason, string>> = {
   disconnects_tree: 'Forgetting it would sever the rest of your tree from its root.',
   no_space: 'Unprepare a scroll first: you would lose a scroll slot.',
   not_found: 'You carry no Lethe Water.',
-  in_combat: 'Not during a fight.',
+  in_combat: 'The build is locked while a fight rages. Only tactics may change.',
   not_in_run: 'Not now.',
   unavailable: 'Not possible here.',
 };
@@ -196,3 +196,9 @@ export const CLUSTER_LABELS: readonly ClusterLabel[] = (() => {
   }
   return out;
 })();
+
+/** A fight is running in the current room: the build (tree, equipment) is locked, only tactics may change. */
+export function fightInProgress(s: GameState): boolean {
+  const room = s.run?.room;
+  return !!room && room.phase === 'combat';
+}

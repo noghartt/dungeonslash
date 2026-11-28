@@ -18,7 +18,7 @@ import { inv } from './actions';
 import { ContainerWindows } from './containers';
 import { closeTopContainer, openContainer, openContainers } from './containers-state';
 import { cancelDrag, drag, splitRequest } from './drag';
-import { compareHeld, feedback, hoveredItem, pointerClient, pointerView, toView } from './feedback';
+import { compareHeld, feedback, hoveredItem, pointedItem, pointerClient, pointerView, toView } from './feedback';
 import { CELL } from './icon-source';
 import { ItemArt } from './item-tile';
 import { ContextMenu, DiscardConfirm, SplitPicker, closeMenu, discardRequest, menu } from './menu';
@@ -163,6 +163,7 @@ function resetTransient(): void {
   discardRequest.value = null;
   openContainers.value = [];
   hoveredItem.value = null;
+  pointedItem.value = null;
 }
 
 /**

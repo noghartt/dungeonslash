@@ -36,6 +36,19 @@ describe('exploration HUD model', () => {
     expect(hudModel(s)!.warnings.every((w) => w.text.length <= 14 && w.hint.length > 0)).toBe(true);
   });
 
+  it('names the weakest vital part and lists run boons with what is left', () => {
+    const s = inDungeon();
+    s.hero!.body.parts.head.hp = 2;
+    const m = hudModel(s)!;
+    expect(m.vital.part).toBe('head');
+    expect(m.vital.hp).toBe(2);
+    expect(m.vital.pct).toBeLessThan(35);
+    s.run!.buffs.push({ id: 'b1', name: 'Blessing of Ash', positive: true, roomsLeft: 2, bonus: { modifiers: [{ target: 'dodge', kind: 'flat', value: 5 }] } });
+    const b = hudModel(s)!.buffs[0]!;
+    expect(b).toMatchObject({ name: 'Blessing of Ash', positive: true, left: '2 rooms left' });
+    expect(b.lines.join(' ')).toMatch(/Dodge/);
+  });
+
   it('previews the next room with the sim itself: light decay, a due meal, nothing changed', () => {
     const s = inDungeon();
     s.run!.light = 30;

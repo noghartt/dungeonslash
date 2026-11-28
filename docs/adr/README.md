@@ -12,7 +12,7 @@ Read these with `docs/GDD.md` and `docs/ARCHITECTURE.md` before changing code.
 | [0004](0004-deterministic-sim.md) | Deterministic, DOM-free sim | accepted | Pure seeded sim; combat resolved step by step into typed events (refined by 0015). |
 | [0005](0005-inventory-model.md) | Inventory model | accepted | Grid inventory with nested containers, belt-only combat use and a secure pouch (rules in 0014). |
 | [0006](0006-body-and-mind.md) | Body and mind | accepted | Per-part HP, persistent wounds, stress, afflictions and traumas. |
-| [0007](0007-death-and-extraction.md) | Death and extraction | accepted | Death loses carried gear, keeps pouch, stash and progression; permadeath mode open. |
+| [0007](0007-death-and-extraction.md) | Death and extraction | accepted | Death loses carried gear, keeps pouch, stash and progression; billed Gravedigger patch-up (addendum); permadeath mode open. |
 | [0008](0008-multi-agent-workflow.md) | Multi-agent workflow | accepted | Coordinator, isolated workers, cross-family reviewers (as practised: 0019). |
 | [0009](0009-rendering.md) | Rendering | accepted | 640×360 2.5D dioramas lit by a dithered light map (implemented per 0018). |
 | [0010](0010-verification-tooling.md) | Verification tooling | accepted | Measure what agents cannot see or hear: e2e, art/audio checks, boundaries, fuzz, balance, `verify`. |
@@ -26,3 +26,6 @@ Read these with `docs/GDD.md` and `docs/ARCHITECTURE.md` before changing code.
 | [0018](0018-art-pipeline.md) | Art pipeline of record | accepted | One palette and relight on the albedo's ramp, one staging, light meter, gallery globs, actor and icon contracts. |
 | [0019](0019-workflow-as-practised.md) | Workflow as practised | accepted | Owners, cross-family code and look reviews, approval before landing, standby owners, `verify` gate. |
 | [0020](0020-world-simulation.md) | World simulation | accepted | Label-seeded non-crossing level DAGs, one expedition flow, ordered room ticks, atomic village actions, patched-up death. |
+| [0021](0021-battle-scene.md) | Battle scene | accepted | Sim one action ahead, pure timeline + presenter, HUD reads the presented fight, scene-owned sound, env/fx seams, read-only shared frames. |
+| [0022](0022-sealed-slots-and-slipping-past.md) | Sealed slots, slipping past | accepted | Scroll slots beyond the stat are sealed, never displaced; a successful flee passes the room (no spoils, 10 stress). |
+

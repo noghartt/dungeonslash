@@ -9,7 +9,8 @@ import type { AmbushKind, CombatCommand, CombatEvent, CombatState, DeathCause, E
 import { getDungeon } from '../../data/dungeons';
 import { effectiveLight } from '../dungeon/checks';
 import { bossOf, creatureName } from '../dungeon/enemy-data';
-import { genCtx, heroOf, statsOf, xpHero } from './hero';
+import { genCtx, heroOf, heroStress, settleHero, statsOf, xpHero } from './hero';
+import { FLEE_STRESS } from '../../data/ids';
 import { addToRoomLoot, safeRollLoot } from './loot';
 import { die, recordBossKill } from './flow';
 
@@ -63,7 +64,7 @@ export function finishFight(state: GameState, events: readonly CombatEvent[]): R
   const result = combat.result;
   const outcome = combat.outcome ?? result?.outcome ?? 'defeat';
   run.light = Math.max(0, Math.min(100, Math.round(combat.light)));
-  out.push({ type: 'combatEnded', outcome });
+  out.push(outcome === 'fled' ? { type: 'combatEnded', outcome, fledNode: room.nodeId } : { type: 'combatEnded', outcome });
 
   // fight-counted run buffs
   for (const b of [...run.buffs]) {
@@ -88,15 +89,18 @@ export function finishFight(state: GameState, events: readonly CombatEvent[]): R
     return out;
   }
   if (outcome === 'fled') {
-    // what was earned before running stays earned (the engine already announced the xp)
-    if (result && result.xp > 0) xpHero(state, result.xp, out, true);
-    // contract-2 G7: back out the way you came; the room can be entered again (fight restarts, attempt + 1)
+    // contract-6 / ruling R1 (#661): the hero slipped PAST the fight — he stays on the node, which counts as passed
+    // (visited + fled, never fought again), with no spoils and no XP; the price is FLEE_STRESS on top
+    settleHero(state, out); // while the room (and its floor) still exists
     const node = run.map.nodes.find((n) => n.id === room.nodeId);
-    if (node) node.visited = false;
-    run.position = run.previous ?? null;
+    if (node) {
+      node.visited = true;
+      node.fled = true;
+    }
     run.room = null;
     run.status = 'map';
-    out.push({ type: 'log', text: 'You flee back the way you came.', tone: 'info' });
+    out.push({ type: 'log', text: 'You slip past them into the dark. No spoils.', tone: 'info' });
+    if (heroStress(state, FLEE_STRESS, 'fled', out)) out.push(...die(state, 'heartAttack'));
     return out;
   }
 

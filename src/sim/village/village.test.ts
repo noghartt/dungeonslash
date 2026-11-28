@@ -3,9 +3,13 @@ import { seedRng } from '../../core/rng';
 import { createItem } from '../items';
 import { autoPlace, carriedItems, countItems, heroGrids, stow } from '../inventory';
 import { addStress, addWound } from '../body';
+import { whereIs } from './services';
 import { newGame } from '../run';
 import { checkInvariants } from '../run/invariants';
 import type { GameState, ItemInstance } from '../types';
+import { gridItems } from './util';
+import { findItem } from '../inventory';
+const findAny = (state: GameState, id: string) => findItem(state, id)?.item;
 import {
   buy,
   buyPrice,
@@ -136,6 +140,51 @@ describe('village', () => {
     expect(checkInvariants(state)).toEqual([]);
   });
 
+  it('a failed multi-step action keeps references into the state valid', () => {
+    const hero = state.hero!;
+    const stash = state.village.stash;
+    const offer = getShopState(state, 'smithy')!.offers[0]!;
+    state.village.gold = 0;
+    expect(buy(state, 'smithy', offer.item.id).ok).toBe(false);
+    expect(state.hero).toBe(hero);
+    expect(state.village.stash).toBe(stash);
+  });
+
+  it('a rollback after a splice restores the original objects in their places (rev-sim #638)', () => {
+    state = newGame({ seed: 1, origin: 'hunter' });
+    state.village.gold = 9999;
+    const shop = getShopState(state, 'smithy')!;
+    const i = shop.offers.findIndex((o, k) => o.stock === 1 && k < shop.offers.length - 1);
+    expect(i).toBeGreaterThanOrEqual(0);
+    const offer = shop.offers[i]!;
+    const next = shop.offers[i + 1]!;
+    const ids = [offer.item.id, next.item.id];
+    const before = JSON.stringify(state);
+    // the last unit is handed over (spliced out) and then fails to land: out of bounds
+    expect(buy(state, 'smithy', offer.item.id, 1, { kind: 'grid', gridId: 'stash', x: -1, y: 0 }).ok).toBe(false);
+    expect(JSON.stringify(state)).toBe(before);
+    expect(shop.offers[i]).toBe(offer);
+    expect(shop.offers[i + 1]).toBe(next);
+    expect([offer.item.id, next.item.id]).toEqual(ids);
+    expect(getShopState(state, 'smithy')).toBe(shop);
+  });
+
+  it('the Surgeon offers a full treatment only when something can be mended, and never charges for nothing', () => {
+    const hero = state.hero!;
+    state.village.gold = 5000;
+    addWound(hero.body, 'severed', ctxOf(state), { part: 'legL' });
+    const full = () => listServices(state, 'surgeon').find((o) => o.service === 'heal_wounds')!;
+    // a severed limb (prosthetic territory) and otherwise full HP: nothing to do
+    expect(full().enabled).toBe(false);
+    const before = JSON.stringify(state);
+    expect(treat(state, 'heal_wounds')).toMatchObject({ ok: false, reason: 'unavailable' });
+    expect(JSON.stringify(state)).toBe(before);
+    addWound(hero.body, 'fracture', ctxOf(state), { part: 'armR' });
+    expect(full().enabled).toBe(true);
+    expect(treat(state, 'heal_wounds').ok).toBe(true);
+    expect(full().enabled).toBe(false);
+  });
+
   it('smithy sockets and unsockets runes', () => {
     state.village.gold = 5000;
     const weapon = createItem('longsword', ctxOf(state), {});
@@ -149,6 +198,44 @@ describe('village', () => {
     expect(treat(state, 'unsocket_rune', un.target).ok).toBe(true);
     expect(weapon.sockets?.[0]).toBeNull();
     expect(checkInvariants(state)).toEqual([]);
+  });
+
+  it('rune services name the weapon and where it is (play-astra #740)', () => {
+    state.village.gold = 5000;
+    const a = createItem('longsword', ctxOf(state), {});
+    a.sockets = ['rune_storm'];
+    autoPlace(state.village.stash, a);
+    const b = createItem('longsword', ctxOf(state), {});
+    b.sockets = ['rune_storm'];
+    autoPlace(state.village.stash, b);
+    const removals = listServices(state, 'smithy').filter((o) => o.service === 'unsocket_rune');
+    const labels = removals.map((o) => o.label);
+    expect(labels.filter((l) => l.includes('(stash ')).length).toBe(2);
+    expect(new Set(labels).size).toBe(labels.length); // two identical swords, two different labels
+    // the hero's own sword, if socketed, says main hand
+    const own = state.hero!.inventory.equipment.mainHand;
+    if (own?.sockets?.length) {
+      own.sockets[0] = 'rune_storm';
+      expect(listServices(state, 'smithy').some((o) => o.service === 'unsocket_rune' && o.label.includes('(main hand)'))).toBe(true);
+    }
+    for (const o of removals) expect(o.label).toMatch(/^Remove .+ from .+ \(.+\)$/);
+  });
+
+  it('a weapon nested in a container names the container and its place (rev-sim #800)', () => {
+    const fresh = newGame({ seed: 9, origin: 'templar' });
+    const satchels = [0, 1].map(() => {
+      const sat = createItem('satchel', ctxOf(fresh), {});
+      const sword = createItem('stiletto', ctxOf(fresh), {});
+      sword.sockets = ['rune_storm'];
+      expect(autoPlace(sat.contents!, sword).ok).toBe(true);
+      expect(autoPlace(fresh.village.stash, sat).ok).toBe(true);
+      return sat;
+    });
+    const labels = listServices(fresh, 'smithy').filter((o) => o.service === 'unsocket_rune').map((o) => o.label);
+    const nested = labels.filter((l) => l.includes(' at stash ') && l.includes(' · 1,1'));
+    expect(nested.length).toBe(2);
+    expect(new Set(nested).size).toBe(2);
+    expect(whereIs(fresh, satchels[0]!.contents!.items[0]!.item.id)).toMatch(/^.+ at stash \d+,\d+ · 1,1$/);
   });
 
   it('upgrades the pouch once to 3×3', () => {
@@ -234,6 +321,39 @@ describe('village', () => {
     expect(better.target).toMatchObject({ socket: 'eyeL' });
     expect(treat(state, 'eye_transplant', better.target).ok).toBe(true);
     expect(hero.body.prosthetics.eyeL).toBe('eldritch_eye');
+  });
+
+  it('charity stays charity through partial sales and partial buybacks (contract-8)', () => {
+    state.village.gold = 100;
+    const rations = createItem('ration', ctxOf(state), { count: 3 });
+    rations.charity = true;
+    autoPlace(state.village.stash, rations);
+    expect(sell(state, 'market', rations.id, 1)).toMatchObject({ ok: true, value: { gained: 1 } });
+    const lot = getShopState(state, 'market')!.buyback.at(-1)!;
+    expect(lot.item.charity).toBe(true);
+    expect(sell(state, 'market', rations.id, 1).ok).toBe(true);
+    const lot2 = getShopState(state, 'market')!.buyback.at(-1)!;
+    const bought = buy(state, 'market', lot2.item.id, 1);
+    if (!bought.ok) throw new Error('buyback refused');
+    const back = gridItems(state.village.stash).concat(carriedItems(state.hero!)).find((i) => i.baseId === 'ration' && i.charity && i.id !== rations.id);
+    expect(back?.charity ?? findAny(state, bought.value.itemId)?.charity).toBe(true);
+    expect(sellPrice(state, 'market', { ...rations, stack: 1 })).toBe(1);
+  });
+
+  it('the market always sells the cheapest base of every weapon type and armour slot (R4a)', async () => {
+    const { ITEM_BASE_DEFS } = await import('../../data/items');
+    const offered = new Set(getShopState(state, 'market')!.offers.map((o) => o.item.baseId));
+    const classes = new Map<string, number>();
+    for (const b of ITEM_BASE_DEFS) {
+      const key = b.weapon ? `weapon:${b.weapon.type}` : b.armor && b.slots?.[0] ? `armor:${b.slots[0]}` : null;
+      if (key) classes.set(key, Math.min(classes.get(key) ?? Infinity, b.value));
+    }
+    expect(classes.size).toBeGreaterThan(10);
+    expect(classes.has('weapon:scythe')).toBe(true);
+    for (const [key, cheapest] of classes) {
+      const hit = ITEM_BASE_DEFS.some((b) => offered.has(b.id) && b.value === cheapest && (b.weapon ? `weapon:${b.weapon.type}` : `armor:${b.slots?.[0]}`) === key);
+      expect(hit, key).toBe(true);
+    }
   });
 
   it('coins can only be banked in the village', () => {

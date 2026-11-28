@@ -2,7 +2,7 @@
 import { baseOf } from '../items';
 import { canAccess, discard, findItem } from '../inventory';
 import type { Effect, GameState, Hero, InstanceId, ItemInstance, Result, RunEvent, UseItemTarget } from '../types';
-import { canRefund, refundNode } from '../stats';
+import { canRefundIn, refundNodeIn } from '../stats';
 import { applyEffects, newEnv } from './effects';
 import { heroOf } from './hero';
 import { addToRoomLoot, stowOrDrop } from './loot';
@@ -48,7 +48,7 @@ export function useItem(state: GameState, itemId: InstanceId, target?: UseItemTa
   const respec = cons.effects.some((e) => e.kind === 'respec');
   if (respec) {
     if (!target?.nodeId) return fail('invalid', 'choose a node to forget');
-    const can = canRefund(state.hero, target.nodeId, run ? { light: run.light, buffs: run.buffs } : undefined);
+    const can = canRefundIn(state, target.nodeId);
     if (!can.ok) return can as Result<never>;
   }
   const extracting = cons.effects.some((e) => e.kind === 'extract');
@@ -74,7 +74,7 @@ export function useItem(state: GameState, itemId: InstanceId, target?: UseItemTa
   }
   env.events.push({ type: 'itemLost', baseId: item.baseId, count: 1, reason: 'used' });
   if (respec && target?.nodeId) {
-    refundNode(hero, target.nodeId, run ? { light: run.light, buffs: run.buffs } : undefined);
+    refundNodeIn(state, target.nodeId);
     env.events.push({ type: 'log', text: 'The water tastes of nothing. A road you walked is gone from you.', tone: 'info' });
   }
   applyEffects(state, cons.effects.filter((e) => e.kind !== 'extract'), env);

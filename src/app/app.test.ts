@@ -6,7 +6,7 @@ import { GAME_STATE_VERSION } from '../sim/types';
 import type { CombatEvent, GameState, NewGameOptions, Result, RunEvent, RunState } from '../sim/types';
 import { audio, audioState, connectAudio } from './audio-port';
 import type { AudioPort } from './audio-port';
-import { appEvents, back, defaultSeed, errors, game, navigate, phase, probeSim, resetGameForTests, simReady, syncScreen } from './game';
+import { appEvents, applyHash, back, defaultSeed, errors, game, navigate, phase, probeSim, resetGameForTests, simReady, syncScreen } from './game';
 import { formatRoute, parseRoute, route, setRoute } from './router';
 import { SETTINGS_KEY, loadSettings, resetSettings, sanitizeSettings, settings, updateSettings } from './settings';
 import { createGameSave, gameStore, hero, validateGameState } from './store';
@@ -402,6 +402,59 @@ describe('game controller, sim implemented (the real path)', () => {
     game.moveTo('n1'); // ambushed while the sheet is open
     expect([route.value.screen, phase.value]).toEqual(['character', 'battle']);
     expect(back()).toBe('battle');
+  });
+
+  it('a hash is followed when allowed and always answered with the hash of the screen shown (play-astra bug 8)', () => {
+    // nothing to show yet: every game screen is refused and the URL goes back to the title
+    expect(applyHash('#/village')).toBe('#/title');
+    expect(applyHash('#/battle')).toBe('#/title');
+    expect(applyHash('#/nowhere')).toBe('#/title');
+    expect(applyHash('')).toBe('#/title');
+    expect(applyHash('#/settings')).toBe('#/settings');
+    back();
+    game.newGame({ seed: 1 });
+    expect(applyHash('#/stash')).toBe('#/stash');
+    expect(applyHash('#/battle')).toBe('#/stash'); // refused: stays where it was, and says so
+    expect(applyHash('#/character?tab=tactics')).toBe('#/character?tab=tactics');
+    expect(applyHash('#/shop?building=peddler')).toBe('#/shop?building=market'); // no peddler in the village
+    game.openGate();
+    game.enterDungeon('ossuary');
+    expect(applyHash('#/village')).toBe('#/level_map'); // the state says dungeon
+    expect(applyHash('#/stash')).toBe('#/level_map');
+    expect(applyHash('#/shop?building=market')).toBe('#/level_map'); // no shop on the map
+    expect(route.value.screen).toBe('level_map');
+    expect(errors).toEqual([]);
+  });
+
+  it('in a merchant room the shop is the peddler, whatever building the link names (play-astra bug 5)', () => {
+    const moveTo = sim.impl['moveTo'] as (s: GameState, id: string) => unknown;
+    sim.impl['moveTo'] = ((s: GameState, id: string) => {
+      const out = moveTo(s, id);
+      const room = (s.run as RunState).room!;
+      room.type = 'merchant';
+      room.phase = 'prompt';
+      room.combat = null;
+      return out;
+    }) as never;
+    game.newGame({ seed: 1 });
+    game.openGate();
+    game.enterDungeon('ossuary');
+    game.moveTo('n1');
+    expect(route.value.screen).toBe('room');
+    for (const hash of ['#/shop?building=peddler', '#/shop?building=market', '#/shop?building=chapel', '#/shop']) {
+      back();
+      expect(applyHash(hash), hash).toBe('#/shop?building=peddler');
+      expect(route.value).toEqual({ screen: 'shop', params: { building: 'peddler' } });
+    }
+    expect(navigate('shop', { building: 'smithy' })).toBe('shop');
+    expect(route.value.params).toEqual({ building: 'peddler' });
+    // leaving the room closes the shop (no merchant any more)
+    game.leaveRoom();
+    expect(route.value.screen).toBe('level_map');
+    // and back in the village the same link means the market again
+    game.extract('exit');
+    game.returnToVillage();
+    expect(applyHash('#/shop?building=peddler')).toBe('#/shop?building=market');
   });
 
   it('falls back per action when only part of the sim exists', () => {

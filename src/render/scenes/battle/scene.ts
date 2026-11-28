@@ -35,7 +35,7 @@ import { STAGE, slotX, strikeX } from './layout';
 import { battle } from './session';
 import type { Stage } from './session';
 import type { Op } from './timeline';
-import { findCombatant, standing } from './view';
+import { effectiveLight, findCombatant, standing } from './view';
 import type { BattleView, ViewCombatant, ViewPart } from './view';
 
 /** Lit frames per second (ART_DIRECTION §7: a scene re-lights at most ~12–15 times a second). */
@@ -243,6 +243,18 @@ export class BattleScene implements Scene, Stage {
     return this.actors.get(actor)?.sprite.timing(anim) ?? DEFAULT_TIMING;
   }
 
+  /** The blows of a multi-hit clip (`impact`, `impact2`, `impact3`… of actors that list their marks), in ms. */
+  beats(actor: CombatantId, anim: ActorAnim): readonly number[] {
+    const sprite = this.actors.get(actor)?.sprite as (ActorSprite & { marks?: (anim: ActorAnim) => Readonly<Record<string, number>> }) | undefined;
+    if (!sprite || typeof sprite.marks !== 'function') return [];
+    const out: [number, number][] = [];
+    for (const [name, ms] of Object.entries(sprite.marks(anim))) {
+      const m = /^impact(\d*)$/.exec(name);
+      if (m && Number.isFinite(ms)) out.push([m[1] ? Number(m[1]) : 1, ms]);
+    }
+    return out.sort((a, b) => a[0] - b[0]).map(([, ms]) => ms);
+  }
+
   timeScale(): number {
     return this.fx?.timeScale ?? 1;
   }
@@ -347,7 +359,7 @@ export class BattleScene implements Scene, Stage {
       c.kind === 'hero' && this.hero
         ? createHeroActor(heroLook(this.hero))
         : c.defId
-          ? createEnemyActor(c.defId, { seed: hashString(c.id), elite: c.tier === 'elite', phase: form, ...(c.side === 'hero' ? { facing: 'right' as const } : {}) })
+          ? createEnemyActor(c.defId, { seed: hashString(c.id), elite: c.tier === 'elite', phase: form, facing: c.side === 'hero' ? 'right' : 'left' })
           : createEnemyActor('skeleton_soldier', { seed: hashString(c.id) });
     const a: StageActor = {
       id: c.id,
@@ -635,13 +647,18 @@ export class BattleScene implements Scene, Stage {
 
   // ---- the picture -----------------------------------------------------------------------------------------------
 
+  /** the light value the last frame was lit by (debug hook) */
+  litBy = 100;
+
   private compose(): void {
     const backdrop = this.backdrop;
     const fx = this.fx;
     const ctx = this.frameCtx;
     if (!backdrop || !fx || !ctx) return;
     const view = this.view;
-    const meter = Math.round(view?.light ?? gameStore.get().run?.light ?? 100);
+    // the room is lit by the light the fight is fought in: the torch plus what the hero carries (a lantern)
+    const meter = Math.round(view ? effectiveLight(view) : (gameStore.get().run?.light ?? 100));
+    this.litBy = meter;
     const t0 = performance.now();
     const frame = backdrop.begin(this.t, meter);
     const g = frame.g;
@@ -811,7 +828,7 @@ function contactShadow(g: PixelBuffer, cx: number, cy: number, w: number): void 
 /** `window.__dsBattle`: what tools and e2e scenarios need beyond the DOM (timing marks, measurements). */
 export interface BattleDebug {
   /** presented state of the fight */
-  state(): { active: boolean; busy: boolean; paused: boolean; speed: number; turn: number; outcome: string | null; lastGore: string; log: number };
+  state(): { active: boolean; busy: boolean; paused: boolean; speed: number; turn: number; outcome: string | null; lastGore: string; log: number; /** the light the stage was last lit by */ litBy: number };
   /** pause `ms` of fight time after the next event of `type` is presented */
   pauseAfter(type: CombatEvent['type'], ms?: number): void;
   perf(): BattlePerf;
@@ -830,6 +847,7 @@ function installDebug(scene: BattleScene): void {
       outcome: battle.outcome.peek(),
       lastGore: battle.lastGore.peek(),
       log: battle.log.peek().length,
+      litBy: scene.litBy,
     }),
     pauseAfter: (type, ms) => battle.pauseAfter(type, ms),
     perf: () => scene.perf(),

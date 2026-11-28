@@ -139,6 +139,13 @@
   background: var(--ds-ember);
   box-shadow: inset 0 1px 0 var(--ds-gold), inset 0 -1px 0 var(--ds-gold-dim);
 }
+/* beyond the torch: what the hero's own light source adds */
+.bt-light__bar .bt-light__fill--own,
+:root[data-skin] .bt-light__bar .bt-light__fill--own {
+  background: var(--ds-gold-dim);
+  box-shadow: inset 0 1px 0 var(--ds-ember);
+  opacity: 0.75;
+}
 .bt-light__tick {
   position: absolute;
   top: 0;
@@ -461,10 +468,36 @@
   justify-content: space-between;
   gap: 2px;
 }
-.bt-hero__lvl {
+.bt-hero__who {
+  overflow: hidden;
+  text-overflow: clip;
+  cursor: help;
+}
+/* the whole body's health: secondary, the two life bars below are what the eye should find */
+.bt-hero__hp {
+  flex: none;
   font-family: var(--ds-font-body);
   font-size: var(--ds-text-body);
   color: var(--ds-bone-dim);
+  cursor: help;
+}
+.bt-hero__pair {
+  display: flex;
+  gap: 3px;
+}
+.bt-hero__pair > .bt-meter {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* on a half-width bar a mark would cut through the label ("STRE$S"): two ticks on the frame, outside the bar */
+.bt-hero__pair .bt-meter__mark,
+:root[data-skin] .bt-hero__pair .bt-meter__mark {
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  margin-left: 0;
+  background: linear-gradient(to bottom, var(--ds-bone-bright) 0 2px, transparent 2px calc(100% - 2px), var(--ds-bone-bright) calc(100% - 2px));
+  box-shadow: none;
 }
 .bt-hero__bars {
   position: absolute;
@@ -482,6 +515,15 @@
 }
 .bt-meter--thin {
   height: 7px;
+}
+/* a vital part close to giving out */
+.bt-meter--low {
+  outline: 1px solid var(--ds-blood-bright);
+  outline-offset: 1px;
+  animation: bt-pulse 0.8s steps(2) infinite;
+}
+.bt-meter--low .bt-meter__label > span:last-child {
+  color: var(--ds-blood-bright);
 }
 .bt-meter__fill {
   position: absolute;
@@ -849,17 +891,19 @@
 .bt-banner--boss {
   top: 50px;
   padding: 0 0 1px;
+  text-transform: capitalize;
 }
 .bt-banner--boss .bt-banner__text {
   font-family: var(--ds-font-heading);
   font-size: var(--ds-text-heading);
   line-height: 14px;
   color: var(--ds-bone-bright);
+  /* one clean 1 px ink outline: a coloured drop shadow makes blackletter look printed twice */
   text-shadow:
-    2px 2px 0 var(--ds-blood),
+    1px 0 0 var(--ds-void),
     -1px 0 0 var(--ds-void),
-    0 -1px 0 var(--ds-void),
-    0 3px 0 var(--ds-void);
+    0 1px 0 var(--ds-void),
+    0 -1px 0 var(--ds-void);
 }
 .bt-banner--defeat .bt-banner__text,
 .bt-banner--door .bt-banner__text,

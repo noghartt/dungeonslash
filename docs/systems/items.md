@@ -58,7 +58,8 @@ The tables at the end are generated from the registries (regenerate them when th
 
 `itemValue(item) = round((base.value × RARITY_VALUE × (1 + 0.12 × Σ tiers of non-curse affixes) × chargeFactor +
 Σ socketed rune values) × stack)`, at least 1. `RARITY_VALUE`: common 1, magic 1.75, rare 3, cursed 2, relic 10.
-Scroll `chargeFactor = 0.4 + 0.6 × charges / fresh charges`. Container contents are not included. Shops apply their
+Scroll `chargeFactor = 0.4 + 0.6 × charges / fresh charges`. Charity items (contract-8, the Gravedigger's burial kit)
+are worth 1 gold a unit and stack only with charity units. Container contents are not included. Shops apply their
 `buyPct` / `sellPct` on top (sim/village).
 
 ### Loot
@@ -95,9 +96,11 @@ Table ids (agreed with sim-world and sim-combat):
 * **Merges** move units out of the incoming item: a full merge leaves the incoming instance at `stack` 0 (used up);
   a partial one leaves the rest where it was.
 * **Hero**: pockets (4 slots, 1×1 only), belt (`slots`, consumables / ammo / oils / `torch` / `lantern`), backpack, pouch;
-  belt/backpack/pouch grids are the `contents` of the equipped items. `stow` order: belt (belt items) → nested
-  containers whose filter names the item (scroll case, apothecary box, coin purse) → pockets → backpack → other
-  nested containers → pouch and its containers; existing stacks are topped up first everywhere.
+  belt/backpack/pouch grids are the `contents` of the equipped items. `stow` order (play-opus #661): the belt only
+  for combat-usable items (consumables / oils usable in a fight, ammo) and the lantern → nested containers whose
+  filter names the item (scroll case, apothecary box, coin purse) → backpack → pockets → other nested containers;
+  existing stacks are topped up first everywhere. The secure pouch is filled only by hand. `quickMove` of a stack
+  that does not fit whole tops up existing stacks with what fits and leaves the rest where it was.
   `consumeItems` order: belt → pockets → backpack → their nested containers → pouch (never equipment or prepared
   scrolls).
 * **Equipment** (`canEquip`): the base lists the slot (`wrong_slot`); main hand needs a usable right arm, off hand a
@@ -115,25 +118,30 @@ Table ids (agreed with sim-world and sim-combat):
 * **The secure pouch** (contract-2): one per save, equipped by `createHero` and never moved, unequipped, stowed,
   quick-moved or discarded (`slot_blocked`); `loseCarried` keeps it and its contents; `upgradePouch` (sim/village)
   resizes its grid.
-* **Scroll slots**: only `scroll` / `tome` items (`wrong_slot`); occupied slots swap. `syncScrollSlots` keeps
-  scrolls in their slot when it survives, compacts the rest into free slots, then stows, and returns what fits
-  nowhere.
+* **Scroll slots**: only `scroll` / `tome` items (`wrong_slot`); occupied slots swap. Sealed slots (coordinator
+  ruling #476): when the `scrollSlots` stat drops, prepared scrolls are never displaced — slots at index ≥ the stat
+  keep their scroll SEALED (not castable, sim/combat) until the stat recovers or the player unprepares it; nothing
+  can be prepared into a sealed slot (`unavailable`). `syncScrollSlots` / `scrollSlotsFor`: grow to the stat with
+  empty slots, trim only TRAILING empty slots beyond it (#483: holes before a sealed scroll stay), so
+  `length === scrollSlots || (length > scrollSlots && last slot occupied)`. Inventory actions apply this after any change of equipment or prepared scrolls; sim-world's
+  `settleHero` at its sync points.
 * **Access** (`canAccess`, the table on `InventoryAccess`): every state-level action checks the source and the
   target; a nested container inherits the rule of its outermost holder. During a fight nothing (`in_combat`), after
   a run ended nothing (`not_in_run`), the stash only in the village (`not_in_village`), scroll slots in the village
   or a Rest room (`unavailable`), the loot pile while the room has one.
 * **Atomicity**: every state-level action runs in a transaction (`Tx`) and rolls back on failure, so `{ok:false}`
   leaves the state untouched. `canPlace` is a dry run of `moveItem` (same answer, state unchanged).
-* **Stats follow the gear**: after any action that changes the equipment, the hero's stats are recomputed with the
-  run's context (light, buffs): HP per part and essence are capped at the new maxima but never raised (swapping
-  gear never heals), prepared scroll slots grow with empty slots or shrink by dropping empty ones; an action that
-  would leave more prepared scrolls than slots fails with `no_space` (unprepare first). `canPlace` reports the same.
+* **Stats follow the gear**: after any action that changes the equipment or the prepared scrolls, the hero's stats
+  are recomputed with the run's context (light, buffs): HP per part and essence are capped at the new maxima but
+  never raised (swapping gear never heals); scroll slots follow the sealed-slot rule below.
 * **Sorting** (`sortGrid(state, gridId, by = 'kind')`): re-packs a `cells` grid first-fit in a deterministic order
   (`kind`: kind, larger footprint first, name, rarity; `size`; `name`; `value` highest first), merging same-base
   stacks up to their cap and rotating where that packs; falls back to largest-first, `no_space` (unchanged) when
   neither fits; access-checked; a no-op on `slots` grids.
-* **foundThisRun**: set on items taken out of the loot pile into the hero's places during a run. Policy for merged
-  stacks: a stack that receives found units becomes found as a whole (the summary may over-count, never under-count).
+* **foundThisRun** (provenance): set by sim/run on loot it creates (and on peddler purchases), never by inventory
+  moves, so an item carried into the dungeon, dropped on a loot pile and taken back is not "found". Stacks only
+  merge with stacks of the same provenance (`sameStackable` / `canStack`), so found and carried-in units never share
+  a stack during a run; the flag is cleared in the village, after which they merge again (play-astra #626.4).
 * `autoPlace` / `stow` of an item that already sits in one of the target grids re-place it (no duplicate, no
   0-unit placement left behind).
 * **Death**: `loseCarried(hero)` removes every equipped item except the pouch, the prepared scrolls and the pockets;

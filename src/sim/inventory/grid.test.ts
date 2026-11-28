@@ -151,6 +151,21 @@ describe('canPlaceInGrid', () => {
   });
 });
 
+describe('charity units (contract-8)', () => {
+  it('never merge with ordinary units of the same base', () => {
+    const c = ctx();
+    const g = createGrid('stash', 3, 1);
+    const own = createItem('ration', c, { count: 1 });
+    placeInGrid(g, own, 0, 0);
+    const gift = { ...createItem('ration', c, { count: 1 }), charity: true };
+    expect(canPlaceInGrid(g, gift, 0, 0)).toMatchObject({ ok: false, reason: 'overlap' });
+    expect(autoPlace(g, gift)).toEqual({ ok: true, value: { x: 1, y: 0, merged: false } });
+    const gift2 = { ...createItem('ration', c, { count: 1 }), charity: true };
+    expect(autoPlace(g, gift2)).toEqual({ ok: true, value: { x: 1, y: 0, merged: true } });
+    expect(own.stack).toBe(1);
+  });
+});
+
 describe('findSpace / autoPlace / rotateInGrid', () => {
   it('scans rows unrotated first, then tries rotated', () => {
     const c = ctx();

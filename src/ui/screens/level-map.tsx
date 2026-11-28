@@ -4,7 +4,7 @@
  * comes from `availableMoves` (sim); a click calls `game.moveTo(id)`.
  *
  * Test ids: `screen-level_map` (host), `map-chart`, `map-node-<id>` (data-state current|reachable|visited|known|
- * unknown, data-type = the room type shown or `unknown`, data-row), `map-move-<id>`, `map-return-bell`,
+ * fled|unknown, data-type = the room type shown or `unknown`, data-row), `map-move-<id>`, `map-return-bell` (+ `return-bell-*`),
  * `map-legend`, `map-path`.
  */
 import { useEffect } from 'preact/hooks';
@@ -14,17 +14,17 @@ import type { ScreenProps } from '../../app/router';
 import { run as runSignal, state } from '../../app/store';
 import { cachedCanvas } from '../../render/pixel/canvas';
 import { glyphKind } from '../../render/scenes/map/draw';
-import { glyph } from '../../render/scenes/map/glyphs';
+import { glyph, sigil } from '../../render/scenes/map/glyphs';
 import type { GlyphKind } from '../../render/scenes/map/glyphs';
 import { layoutChart } from '../../render/scenes/map/model';
 import type { Chart, ChartNode } from '../../render/scenes/map/model';
 import { MapScene } from '../../render/scenes/map/scene';
 import { mapView, setMapView } from '../../render/scenes/map/view';
 import { availableMoves } from '../../sim/dungeon';
-import { canExtract } from '../../sim/run';
 import type { RoomType } from '../../data/ids';
 import type { GameState } from '../../sim/types';
 import { Button, Icon, Panel, hideTooltip, showTooltip } from '../base';
+import { ReturnBell } from '../run/bell';
 import { RunHud } from '../run/hud';
 import { BAND_NAMES, ROOM_TYPES, plural } from '../run/labels';
 import { movePreview } from '../run/model';
@@ -34,6 +34,7 @@ import { Skeleton } from './skeleton';
 registerScene('level_map', () => new MapScene());
 
 const glyphCanvas = (kind: GlyphKind, st: 'known' | 'unknown' = 'known') => cachedCanvas(`map/glyph-canvas/${kind}/${st}`, () => glyph(kind, st));
+const sigilCanvas = (kind: GlyphKind) => cachedCanvas(`map/sigil-canvas/${kind}`, () => sigil(kind));
 
 const LEGEND: RoomType[] = ['combat', 'elite', 'treasure', 'curio', 'trap', 'shrine', 'rest', 'merchant', 'event', 'exit', 'boss'];
 
@@ -45,6 +46,8 @@ function NodeTip({ n, s }: { n: ChartNode; s: GameState }) {
     <div class="run-tip">
       <p>{info ? info.blurb : 'Unseen. Walk closer and it will show itself.'}</p>
       {n.state === 'visited' && <p class="ds-dim">Already walked.</p>}
+      {n.state === 'fled' && <p class="ds-dim">You slipped past this one: no spoils, and it will not fight again.</p>}
+      {(n.node as { trapDetected?: boolean }).trapDetected && !n.node.visited && <p class="run-tip--cost">You found this trap and turned back. It waits, armed — you know where it is.</p>}
       {n.state === 'current' && <p class="ds-dim">You stand here.</p>}
       {preview && (
         <>
@@ -83,6 +86,7 @@ function ChartHits({ chart }: { chart: Chart }) {
             data-state={n.state}
             data-type={kind}
             data-row={n.node.row}
+            data-trap-detected={(n.node as { trapDetected?: boolean }).trapDetected ? 'true' : undefined}
             aria-label={nodeTitle(n)}
             disabled={!enterable}
             onPointerEnter={(e) => {
@@ -145,25 +149,11 @@ function PathPanel({ chart, s }: { chart: Chart; s: GameState }) {
         })}
         {!moves.length && <p class="ds-dim">No way on from here.</p>}
       </div>
-      <Tally s={s} />
-      <BellButton s={s} />
+      <div class="map-foot">
+        <Tally s={s} />
+        <ReturnBell prefix="map" />
+      </div>
     </Panel>
-  );
-}
-
-/** Ring the return bell (extraction anywhere outside a fight) when the sim says it is possible. */
-export function BellButton({ s }: { s: GameState }) {
-  let method: string | null = null;
-  try {
-    method = canExtract(s);
-  } catch {
-    method = null;
-  }
-  if (method !== 'return_bell') return null;
-  return (
-    <Button testid="map-return-bell" size="small" block onClick={() => game.extract('return_bell')} title="The Gravedigger drags you up with everything you carry. Spends the bell.">
-      Ring the return bell
-    </Button>
   );
 }
 
@@ -172,9 +162,7 @@ function Tally({ s }: { s: GameState }) {
   if (!c) return null;
   return (
     <div class="map-tally" data-testid="map-tally">
-      <span>{plural(c.roomsCleared, 'room')} cleared</span>
-      <span>{plural(c.kills, 'kill')}</span>
-      <span>{`${c.xpGained} XP`}</span>
+      <span>{`${plural(c.roomsCleared, 'room')} · ${plural(c.kills, 'kill')} · ${c.xpGained} XP`}</span>
     </div>
   );
 }
@@ -187,12 +175,12 @@ function LegendPanel({ s }: { s: GameState }) {
       <div class="map-legend">
         {LEGEND.map((k) => (
           <span key={k} class="map-legend__item">
-            <Icon source={glyphCanvas(k)} />
+            <Icon source={sigilCanvas(k)} />
             <span>{ROOM_TYPES[k].name}</span>
           </span>
         ))}
         <span class="map-legend__item">
-          <Icon source={glyphCanvas('unknown', 'unknown')} />
+          <Icon source={sigilCanvas('unknown')} />
           <span>Unseen</span>
         </span>
       </div>

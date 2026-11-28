@@ -21,6 +21,7 @@ import type { GameState, RoomState } from '../../sim/types';
 import { Button, hideTooltip } from '../base';
 import { InventoryPanel, LootPanel } from '../inventory';
 import { ShopPanel } from '../inventory/shop';
+import { ReturnBell } from '../run/bell';
 import { attachFeed, linesFor } from '../run/feed-store';
 import { RunHud } from '../run/hud';
 import { ROOM_TYPES } from '../run/labels';
@@ -96,6 +97,7 @@ export function RoomScreen(_props: ScreenProps) {
           {showPack ? 'Close pack' : 'Pack'}
         </Button>
       )}
+      {room.phase !== 'loot' && !merchant && <ReturnBell prefix="room" />}
       <span class="room-actions__spacer" />
       <span data-testid="room-leave-wrap" data-enabled={leaveOk ? 'true' : 'false'}>
         <Button
@@ -148,10 +150,10 @@ export function RoomScreen(_props: ScreenProps) {
       </>
     );
   } else {
-    const last = lines.slice(-4);
+    // what happened is in the feed below; the panel only closes the room (no echo of the feed, playtest #709)
     main = (
       <>
-        <OutcomePanel title={roomTitle(room, prompt)} lines={last.length ? last : [{ text: 'Nothing more here.', tone: 'info' }]} />
+        <OutcomePanel title={roomTitle(room, prompt)} lines={[{ text: 'Nothing more to do here. What happened is written below.', tone: 'info' }]} />
         {showPack && (
           <div class="room-left room-left--pack" data-testid="room-inventory">
             <InventoryPanel title="Your pack" />

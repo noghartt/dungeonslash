@@ -11,7 +11,7 @@ import { Icon, hideTooltip, showTooltip } from '../base';
 import { inv } from './actions';
 import { armDrag, drag } from './drag';
 import type { DragSource } from './drag';
-import { hoveredItem } from './feedback';
+import { hoveredItem, pointedItem } from './feedback';
 import { fitScale } from './geometry';
 import { CELL, itemArt } from './icon-source';
 import { openMenu } from './menu';
@@ -95,7 +95,8 @@ export function ItemTile({ item, source, w, h, slot = false, dim = false, mark =
     if (onActivate) onActivate(item);
     else if (owned) inv.quickMove(item.id);
   };
-  const classes = ['inv-item', `inv-item--${item.rarity}`, dim ? 'inv-item--dim' : '', mark ? 'inv-item--mark' : '', lifted ? 'inv-item--lifted' : '', item.foundThisRun ? 'inv-item--found' : '']
+  const pointed = pointedItem.value === item.id;
+  const classes = ['inv-item', `inv-item--${item.rarity}`, dim ? 'inv-item--dim' : '', mark || pointed ? 'inv-item--mark' : '', pointed ? 'inv-item--pointed' : '', lifted ? 'inv-item--lifted' : '', item.foundThisRun ? 'inv-item--found' : '']
     .filter(Boolean)
     .join(' ');
   const showTip = (el: HTMLElement): void => {
