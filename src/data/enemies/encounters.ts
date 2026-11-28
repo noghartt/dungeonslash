@@ -91,7 +91,7 @@ export const ENCOUNTERS: readonly EncounterDef[] = [
   enc('cat_executioner', C, 'elite', [1, 1], 10, ['executioner']),
   enc('cat_executioner_and_hound', C, 'elite', [2, 2], 6, ['executioner', 'beast_hound']),
   enc('cat_public_execution', C, 'elite', [2, 2], 10, ['executioner', 'blood_cultist']),
-  enc('cat_tribunal', C, 'elite', [3], 10, ['executioner', 'crimson_priest']),
+  enc('cat_tribunal', C, 'elite', [3], 10, ['executioner', 'vampire_thrall']),
   enc('cat_two_headsmen', C, 'elite', [4], 4, ['executioner', 'executioner']),
   // --- Crimson Cathedral: bosses -------------------------------------------------------------------------------
   enc('boss_vicar_sanguis', C, 'boss', [1, 1], 1, ['vicar_sanguis']),
