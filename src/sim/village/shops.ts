@@ -275,7 +275,11 @@ export function buy(state: GameState, shopId: ShopId, offerItemId: InstanceId, c
         if (fromBuyback) offer.item.stack = offer.stock;
       }
     }
-    if (shopId === 'peddler') item.foundThisRun = true;
+    // the peddler's own stock is found this run; a buyback lot keeps the provenance it was sold with
+    if (shopId === 'peddler') {
+      if (fromBuyback ? offer.item.foundThisRun : true) item.foundThisRun = true;
+      else delete item.foundThisRun;
+    }
     const paid = pay(draft, shopId, price);
     if (!paid.ok) return paid as Result<never>;
     const placed = placeBought(draft, shopId, item, target);
@@ -310,7 +314,10 @@ export function sell(state: GameState, shopId: ShopId, itemId: InstanceId, count
       item.stack -= n;
       sold = createItem(item.baseId, { rng: villageCtx(draft, 'sell', draft.ids.next).rng, ids: draft.ids }, { count: n, ilvl: item.ilvl });
     }
-    delete sold.foundThisRun;
+    // provenance travels with a peddler buyback lot (the run's summary must not count one's own kit as found);
+    // the village clears it anyway (no run)
+    if (shopId === 'peddler' && item.foundThisRun) sold.foundThisRun = true;
+    else delete sold.foundThisRun;
     const shop = getShopState(draft, shopId) as ShopState;
     shop.buyback.push({ item: sold, price: unit, stock: n });
     while (shop.buyback.length > BUYBACK_LIMIT) shop.buyback.shift();

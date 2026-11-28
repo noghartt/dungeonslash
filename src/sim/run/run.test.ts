@@ -8,7 +8,7 @@ import { countItems, carriedItems, findItem, heroGrids } from '../inventory';
 import { createItem } from '../items';
 import { addStress, addWound, healWound } from '../body';
 import { statsOf } from './hero';
-import { buyPrice, getShopState, sell, sellPrice } from '../village';
+import { buy, buyPrice, getShopState, sell, sellPrice } from '../village';
 import { stow } from '../inventory';
 import type { RoomType } from '../../data/ids';
 import type { CombatOutcome, Effect, GameState, RunEvent } from '../types';
@@ -442,6 +442,24 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     state.run!.status = 'aftermath';
     ok(extract(state, 'boss'));
     expect(state.lastRun!.items.map((i) => i.baseId)).toEqual(['apothecary_box']);
+  });
+
+  it('selling one\'s own kit to the peddler and buying it back does not make it found (rev-sim #642)', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    const ctx = { rng: state.run!.rng, ids: state.ids };
+    ok(stow(state.hero!, createItem('ruby', ctx, {})));
+    const ruby = carriedItems(state.hero!).find((i) => i.baseId === 'ruby')!;
+    expect(ruby.foundThisRun).toBeUndefined();
+    ok(stow(state.hero!, createItem('gold_coins', ctx, { count: 200 })));
+    enter(state, 'merchant');
+    ok(sell(state, 'peddler', ruby.id));
+    const lot = getShopState(state, 'peddler')!.buyback.at(-1)!;
+    ok(buy(state, 'peddler', lot.item.id, 1));
+    expect(carriedItems(state.hero!).find((i) => i.baseId === 'ruby')?.foundThisRun).toBeUndefined();
+    state.run!.status = 'aftermath';
+    state.run!.room = null;
+    ok(extract(state, 'boss'));
+    expect(state.lastRun!.items.some((i) => i.baseId === 'ruby')).toBe(false);
   });
 
   it('a trauma cure without a name removes a held trauma of that polarity', () => {
