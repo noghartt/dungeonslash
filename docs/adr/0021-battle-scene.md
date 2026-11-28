@@ -35,13 +35,13 @@ different workers. Code: `src/render/scenes/battle/`, HUD `src/ui/battle/`, scre
 * **Hit-stop is a clock split**: `update(dt)` returns `fx` (particles keep running) and `action` (actors and timeline,
   scaled by the FX system's `timeScale`, 0 during an impact freeze).
 * **Seams to the art areas.** The room is `createBattleBackdrop` (`backdrop-port.ts`) over `src/render/env`'s
-  `createBackdrop`: four calls (`begin`, `addHeroLight`, `finish`) with a reused frame buffer, the hero's lantern snapped
+  `createBackdrop`: four steps (`begin` → draw decals and actors into the albedo → `addHeroLight` → `finish`) with a reused frame buffer, the hero's lantern snapped
   to a 4 px grid so footprints stay cached, and fixtures that follow the light meter (ADR 0018). Blood, sparks and
   numbers come from `fxForCombatEvent` / `playFx` (`src/render/fx`) fed an `EventLook` (combatants, the batch, side
   tests). Actors are `ActorSprite`s (ADR 0018) created through the registry; the scene maps sim part conditions to
   `PartVisual`, severs parts into gibs, and plays `transform` for phase changes.
-* **Shared frames are read-only.** Sprite frames come from a shared cache (`FRAMES`, 32 MB of trimmed frames; the scene
-  clears it on exit) and head crops for plates and the portrait are shared canvases: consumers never draw
+* **Shared frames are read-only.** Ossuary sprite frames come from art-ossuary's shared cache (`FRAMES` in `sprites/ossuary/actor.ts`, 32 MB
+  of trimmed frames; the scene clears it on exit; the hero and the Cathedral sprites cache elsewhere) and head crops for plates and the portrait are shared canvases: consumers never draw
   into them. A lit frame is composed at most 15 times a second (or at once on an impact); other ticks re-present the
   cached picture with the shake offset.
 * **Debug and test hooks**: `data-*` on `battle-hud` (busy, paused, speed, turn, outcome), `window.__dsBattle`
