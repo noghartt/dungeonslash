@@ -91,6 +91,11 @@ export async function run(t) {
   await t.waitFor((st) => st.run?.room && (st.run.room.log.length > logBefore || st.run.room.phase !== 'prompt'), { label: 'curio resolved' });
   await t.sleep(250);
   await t.screenshot('curio-outcome');
+  if (await t.exists('room-outcome')) {
+    const outcome = await t.text('room-outcome');
+    const last = (await t.state()).run.room.log.at(-1)?.text ?? '';
+    t.assert(!last || !outcome.includes(last), 'the outcome panel does not echo the feed');
+  }
 
   t.step('event with a stat check');
   const ev = await roomFixture({ type: 'event', seed: 2, accept: (r) => r.phase === 'prompt' && !!r.prompt?.choices.some((c) => c.enabled && c.chance !== undefined) });
@@ -115,6 +120,8 @@ export async function run(t) {
   await enter(t, rest, 'rest');
   await t.screenshot('rest-prompt');
   const rs = await t.state();
+  const vital = await t.eval(() => document.querySelector('[data-testid="hud-vital"]')?.getAttribute('data-part'));
+  t.assert(vital === 'torso', `the HUD names the weakest vital part (the wounded torso), got ${vital}`);
   const rations = carried(rs).ration ?? 0;
   const stress = rs.hero.mind.stress;
   const restChoice = rs.run.room.prompt.choices.find((c) => c.id === 'rest');

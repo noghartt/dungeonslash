@@ -14,7 +14,7 @@ import type { ScreenProps } from '../../app/router';
 import { run as runSignal, state } from '../../app/store';
 import { cachedCanvas } from '../../render/pixel/canvas';
 import { glyphKind } from '../../render/scenes/map/draw';
-import { glyph } from '../../render/scenes/map/glyphs';
+import { glyph, sigil } from '../../render/scenes/map/glyphs';
 import type { GlyphKind } from '../../render/scenes/map/glyphs';
 import { layoutChart } from '../../render/scenes/map/model';
 import type { Chart, ChartNode } from '../../render/scenes/map/model';
@@ -34,6 +34,7 @@ import { Skeleton } from './skeleton';
 registerScene('level_map', () => new MapScene());
 
 const glyphCanvas = (kind: GlyphKind, st: 'known' | 'unknown' = 'known') => cachedCanvas(`map/glyph-canvas/${kind}/${st}`, () => glyph(kind, st));
+const sigilCanvas = (kind: GlyphKind) => cachedCanvas(`map/sigil-canvas/${kind}`, () => sigil(kind));
 
 const LEGEND: RoomType[] = ['combat', 'elite', 'treasure', 'curio', 'trap', 'shrine', 'rest', 'merchant', 'event', 'exit', 'boss'];
 
@@ -146,8 +147,8 @@ function PathPanel({ chart, s }: { chart: Chart; s: GameState }) {
         })}
         {!moves.length && <p class="ds-dim">No way on from here.</p>}
       </div>
-      <Tally s={s} />
-      <div class="map-bell">
+      <div class="map-foot">
+        <Tally s={s} />
         <ReturnBell prefix="map" />
       </div>
     </Panel>
@@ -159,9 +160,7 @@ function Tally({ s }: { s: GameState }) {
   if (!c) return null;
   return (
     <div class="map-tally" data-testid="map-tally">
-      <span>{plural(c.roomsCleared, 'room')} cleared</span>
-      <span>{plural(c.kills, 'kill')}</span>
-      <span>{`${c.xpGained} XP`}</span>
+      <span>{`${plural(c.roomsCleared, 'room')} · ${plural(c.kills, 'kill')} · ${c.xpGained} XP`}</span>
     </div>
   );
 }
@@ -174,12 +173,12 @@ function LegendPanel({ s }: { s: GameState }) {
       <div class="map-legend">
         {LEGEND.map((k) => (
           <span key={k} class="map-legend__item">
-            <Icon source={glyphCanvas(k)} />
+            <Icon source={sigilCanvas(k)} />
             <span>{ROOM_TYPES[k].name}</span>
           </span>
         ))}
         <span class="map-legend__item">
-          <Icon source={glyphCanvas('unknown', 'unknown')} />
+          <Icon source={sigilCanvas('unknown')} />
           <span>Unseen</span>
         </span>
       </div>
