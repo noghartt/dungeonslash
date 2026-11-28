@@ -14,12 +14,7 @@ export async function run(t) {
     seed: 5,
     enemies: ['grave_knight', 'skeleton_archer'],
     context: { roomType: 'elite' },
-    edit: ({ hero, items, inventory, ctx }) => {
-      // make room on the belt: the ration is no use in a fight
-      const belt = hero.inventory.equipment.belt.contents;
-      belt.items = belt.items.filter((p) => p.item.baseId !== 'ration');
-      inventory.stow(hero, items.createItem('fire_bomb', ctx, { count: 3 }));
-    },
+    belt: { fire_bomb: 3 }, // placed in a quick slot by the fixture, whatever the kit keeps there
     // the fight must last long enough to try everything: no early end
     pick: (events) => events.filter((e) => e.type === 'turnStart').length >= 14,
   });
