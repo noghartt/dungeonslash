@@ -403,6 +403,8 @@ function head(p: Painter, f: FrameCtx, pose: GPose, gouged: boolean): void {
   }
   // the skull under tight skin: narrow dome, heavy brow, sharp cheekbones, a muzzle of an upper jaw
   const facePts: Pt[] = [[-4.4, -71.0], [-5.6, -69.0], [-6.0, -66.0], [-6.2, -63.2], [-5.6, -60.8], [-4.4, -59.4], [-3.8, -58.2], [3.8, -58.2], [4.4, -59.4], [5.6, -60.8], [6.2, -63.2], [6.0, -66.0], [5.6, -69.0], [4.4, -71.0], [0, -72.0]];
+  // a dark line where the skull meets the hunched shoulders behind it
+  p.rimPoly(facePts, S[3]!);
   p.poly(facePts, (x, y) => {
     const [u, v] = p.U(x + 0.5, y + 0.5);
     const nx = u / 6.2;
