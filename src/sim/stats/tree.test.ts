@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../../core/rng';
-import { ORIGINS, TREE_START_NODES } from '../../data/ids';
+import { BODY_PARTS, ORIGINS, TREE_START_NODES } from '../../data/ids';
+import { partMaxHp, validateBody } from '../body';
 import { TREE_NODES, getTreeNode } from '../../data/tree';
 import { blankHero } from '../defaults';
+import { createBody } from '../body';
 import type { Hero } from '../types';
-import { allocatableNodes, allocateNode, allocatePath, canAllocate, canRefund, pathToNode, refundNode } from './index';
+import { computeStats, allocatableNodes, allocateNode, allocatePath, canAllocate, canRefund, pathToNode, refundNode } from './index';
 
 const withPoints = (points: number, origin: Hero['origin'] = 'templar'): Hero => {
   const h = blankHero({ origin });
@@ -74,6 +76,72 @@ describe('allocation', () => {
   });
 });
 
+describe('resources after a tree change', () => {
+  const path = (h: Hero, id: string): void => {
+    h.skillPoints = 100;
+    expect(allocatePath(h, id).ok).toBe(true);
+  };
+
+  it('max HP changes move part HP by the delta, never below 1', () => {
+    const h = blankHero({ origin: 'templar' });
+    path(h, 'bastion_of_iron');
+    const full = computeStats(h).stats.maxHp;
+    expect(full).toBeGreaterThan(100);
+    h.body = createBody(full);
+    h.skillPoints = 100;
+    expect(allocatePath(h, 'iron_flesh').ok).toBe(true); // more HP nodes on the way: parts gain the delta
+    const mid = computeStats(h).stats.maxHp;
+    for (const p of BODY_PARTS) expect(h.body.parts[p].hp).toBe(partMaxHp(mid, p));
+    h.tree.allocated.push('glass_cannon'); // test shortcut: a node that LOWERS max HP, refunded below
+    const after = computeStats(h).stats.maxHp;
+    expect(after).toBeLessThan(mid);
+    expect(refundNode(h, 'glass_cannon').ok).toBe(true);
+    for (const p of BODY_PARTS) expect(h.body.parts[p].hp).toBeLessThanOrEqual(partMaxHp(mid, p));
+    expect(validateBody(h.body)).toEqual([]);
+    expect(refundNode(h, 'iron_flesh').ok).toBe(true);
+    let total = 0;
+    for (const p of BODY_PARTS) total += h.body.parts[p].hp;
+    expect(total).toBe(computeStats(h).stats.maxHp);
+  });
+
+  it('allocating glass_cannon at full HP lowers part HP to the new maxima', () => {
+    const h = blankHero({ origin: 'hunter' });
+    h.skillPoints = 100;
+    const route = pathToNode(h, 'glass_cannon');
+    for (const id of route.slice(0, -1)) expect(allocateNode(h, id).ok).toBe(true);
+    h.body = createBody(computeStats(h).stats.maxHp);
+    expect(allocateNode(h, 'glass_cannon').ok).toBe(true);
+    const max = computeStats(h).stats.maxHp;
+    for (const p of BODY_PARTS) expect(h.body.parts[p].hp).toBe(partMaxHp(max, p));
+    expect(validateBody(h.body)).toEqual([]);
+  });
+
+  it('a wounded part keeps at least 1 HP and parts at 0 stay at 0', () => {
+    const h = blankHero({ origin: 'hunter' });
+    path(h, 'e_predator_0');
+    h.body.parts.armL.hp = 1;
+    h.body.parts.legL = { hp: 0, condition: 'ok' };
+    expect(allocatePath(h, 'glass_cannon').ok).toBe(true);
+    expect(h.body.parts.armL.hp).toBe(1);
+    expect(h.body.parts.legL.hp).toBe(0);
+  });
+
+  it('blood_magic drains essence to 0; scroll slots grow with the_black_library', () => {
+    const h = blankHero({ origin: 'occultist' });
+    h.essence = 50;
+    path(h, 'blood_magic');
+    expect(h.essence).toBe(0);
+    const o = blankHero({ origin: 'occultist' });
+    expect(o.inventory.scrolls).toHaveLength(1);
+    path(o, 'the_black_library');
+    const n = computeStats(o).stats.scrollSlots;
+    expect(n).toBeGreaterThanOrEqual(2);
+    expect(o.inventory.scrolls).toEqual(Array.from({ length: n }, () => null));
+    expect(refundNode(o, 'the_black_library').ok).toBe(true);
+    expect(o.inventory.scrolls).toHaveLength(n - 1);
+  });
+});
+
 describe('pathToNode', () => {
   it('finds the shortest path to every node and is stable', () => {
     for (const origin of ORIGINS) {
@@ -115,6 +183,8 @@ describe('fuzz: random allocate / refund', () => {
     for (const origin of ORIGINS) {
       const rng = createRng(`tree-${origin}`);
       const h = withPoints(60, origin);
+      h.essence = computeStats(h).stats.maxEssence;
+      h.inventory.scrolls = Array.from({ length: computeStats(h).stats.scrollSlots }, () => null);
       const total = h.skillPoints + h.tree.allocated.length;
       for (let i = 0; i < 2000; i++) {
         if (rng.chance(0.65)) {
@@ -129,6 +199,11 @@ describe('fuzz: random allocate / refund', () => {
         expect(new Set(h.tree.allocated).size).toBe(h.tree.allocated.length);
         expect(h.tree.allocated).toContain(TREE_START_NODES[origin]);
         expect(connected(h)).toBe(true);
+        const stats = computeStats(h);
+        expect(validateBody(h.body)).toEqual([]);
+        for (const p of BODY_PARTS) expect(h.body.parts[p].hp).toBeLessThanOrEqual(partMaxHp(stats.stats.maxHp, p));
+        expect(h.essence).toBeLessThanOrEqual(stats.stats.maxEssence);
+        expect(h.inventory.scrolls.length).toBe(stats.stats.scrollSlots);
       }
     }
   });

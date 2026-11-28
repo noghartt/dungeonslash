@@ -115,9 +115,9 @@ vi.mock('../inventory', () => ({
 }));
 
 // Import after the mocks.
-const { computeStats, createHero, collectModifiers } = await import('./index');
+const { computeStats, createHero, collectModifiers, pathToNode, allocateNode, canRefund, refundNode } = await import('./index');
 
-const item = (baseId: ItemBaseId, id = baseId): ItemInstance => ({ id, baseId, ilvl: 1, rarity: 'common', affixes: [], stack: 1, rotated: false });
+const item = (baseId: ItemBaseId, id: string = baseId): ItemInstance => ({ id, baseId, ilvl: 1, rarity: 'common', affixes: [], stack: 1, rotated: false });
 
 function equipped(slots: Partial<Record<EquipSlot, ItemBaseId>>): Hero {
   const h = blankHero();
@@ -160,6 +160,25 @@ describe('computeStats with equipment', () => {
     h.inventory.pockets.items.push({ x: 0, y: 0, item: item('cursed_idol') });
     expect(computeStats(h).stats.stressResist).toBe(-10);
     expect(collectModifiers(h).some((m) => m.source.kind === 'carried')).toBe(true);
+  });
+});
+
+describe('tree changes with prepared scrolls', () => {
+  it('refusing a refund that would drop a prepared scroll leaves the hero untouched', () => {
+    const h = blankHero({ origin: 'occultist' });
+    h.skillPoints = 20;
+    for (const id of pathToNode(h, 'the_black_library')) expect(allocateNode(h, id).ok).toBe(true);
+    const n = h.inventory.scrolls.length;
+    expect(n).toBe(computeStats(h).stats.scrollSlots);
+    h.inventory.scrolls = Array.from({ length: n }, (_, i) => item('scroll_pyre', `s${i}`));
+    const before = structuredClone(h);
+    expect(canRefund(h, 'the_black_library')).toMatchObject({ ok: false, reason: 'no_space' });
+    expect(refundNode(h, 'the_black_library')).toMatchObject({ ok: false, reason: 'no_space' });
+    expect(h).toEqual(before);
+    // With one slot free, the refund drops the empty slot and keeps the scroll.
+    h.inventory.scrolls[0] = null;
+    expect(refundNode(h, 'the_black_library').ok).toBe(true);
+    expect(h.inventory.scrolls.map((s) => s?.id)).toEqual(Array.from({ length: n - 1 }, (_, i) => `s${i + 1}`));
   });
 });
 

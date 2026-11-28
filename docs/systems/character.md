@@ -154,6 +154,13 @@ set must stay connected to the start (`disconnects_tree`). `pathToNode`: multi-s
 over links, ties broken by allocation order then link order (stable preview); its length is the cost.
 `allocatePath` allocates a whole preview path atomically.
 
+**Resources after a build change** (`reconcileStatChange(hero, before, after)`, run by allocate / refund /
+allocatePath, exported for other actions that change maxHp / maxEssence / scrollSlots): every `ok` part with HP
+moves by the change of its own maximum (never below 1, so no Death's Door; parts at 0 untouched); essence moves by
+the change of maxEssence, clamped 0..max; prepared scroll slots grow with empty slots at the end or shrink by
+dropping empty slots from the end. A change that would leave more prepared scrolls than slots is refused with
+`no_space` (`canRefund` reports it too) and the hero is left untouched.
+
 | sector | attributes | cluster A | cluster B | keystones |
 |---|---|---|---|---|
 | N (templar) | STR, VIT | bulwark | crusade | iron_flesh, unflinching |
