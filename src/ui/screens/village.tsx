@@ -6,6 +6,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { game, navigate } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
+import { settings } from '../../app/settings';
 import { state as stateSignal } from '../../app/store';
 import { uiSound } from '../../app/ui-sound';
 import { clamp } from '../../core/math';
@@ -225,7 +226,7 @@ export function VillageScreen(_props: ScreenProps) {
 
       {/* HUD overlay */}
       <div class="ds-village__hud">
-        {h && <HeroSummary hero={h} village={s.village} />}
+        {h && <HeroSummary hero={h} village={s.village} gore={settings.value.gore} />}
 
         <nav class="ds-village__nav" data-testid="nav">
           <Button testid="nav-character" size="small" title="Character sheet, gear, body & tactics (C)" onClick={() => navigate('character')}>
