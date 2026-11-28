@@ -263,7 +263,7 @@ Table ids (agreed with sim-world and sim-combat):
 | ration | Ration | consumable | 1×1 | 3 | dungeon → self | feed, heal 2–4 | 5 |
 | torch_bundle | Torch Bundle | consumable | 1×2 | 3 | combat/dungeon → none | light 40 | 8 |
 | lethe_water | Lethe Water | consumable | 1×1 | 1 | dungeon/village → self | respec | 150 |
-| return_bell | Return Bell | consumable | 1×1 | 1 | dungeon → none | extract | 120 |
+| return_bell | Return Bell | consumable | 1×1 | 1 | dungeon → none | extract | 45 |
 | fire_oil | Fire Oil | oil | 1×1 | 3 | combat/dungeon/village → weapon | coatWeapon | 20 |
 | holy_water | Holy Water | oil | 1×1 | 3 | combat/dungeon/village → weapon | coatWeapon | 20 |
 | frost_resin | Frost Resin | oil | 1×1 | 3 | combat/dungeon/village → weapon | coatWeapon | 20 |
