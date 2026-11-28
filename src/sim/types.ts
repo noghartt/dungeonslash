@@ -1769,10 +1769,11 @@ export interface DungeonDef {
   favouredTags: TagId[];
   /**
    * contract-6 (#661): what the Gate shows on the dungeon's card so a cliff is announced. `recommendedLevel` is
-   * the hero level a first descent (depth 1) is tuned for; `dangerTier` is 1 (gentlest) … 5 for the skulls.
+   * the hero level a first descent (depth 1) is tuned for — contract-7: a single level or an inclusive range
+   * `[from, to]` ("levels 4–6"); `dangerTier` is 1 (the first dungeon) … 5 for the skulls.
    * Deeper levels add to both in the UI's wording only. Omitted = not rated.
    */
-  recommendedLevel?: number;
+  recommendedLevel?: number | IntRange;
   dangerTier?: 1 | 2 | 3 | 4 | 5;
 }
 
@@ -2129,8 +2130,13 @@ export interface RunSummary {
   itemsValue: number;
   levelsGained: number;
   traumasGained: TraumaId[];
-  /** Persistent wounds the hero came back with. */
+  /**
+   * Persistent wounds the hero came back with. contract-7 (R3 of #661): TIMED conditions that pass on their own
+   * (`deathsDoorRecovery`) are not listed here but in `conditions`, so the screens can label them apart.
+   */
   wounds: WoundId[];
+  /** contract-7: timed conditions the hero came back with (today only `deathsDoorRecovery`). Missing = none. */
+  conditions?: WoundId[];
   // --- contract-4, death debt (see `VillageState.debt`); all optional, missing = 0 ---
   /** Death: the Gravedigger's fee for the patch-up. `deathFee = feePaid + debtAdded`. */
   deathFee?: number;

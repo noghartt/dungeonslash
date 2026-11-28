@@ -220,6 +220,8 @@ function look(kind: GlyphKind, state: NodeState): Look {
       return { s: R[0]!, a: kind === 'rest' || kind === 'treasure' ? G[3]! : BL[4]!, h: B[6]!, d: R[2]!, disc: B[6]!, ring: BL[3]! };
     case 'visited':
       return { s: R[3]!, a: R[3]!, h: B[3]!, d: R[3]!, disc: B[3]!, ring: R[3]! };
+    case 'fled':
+      return { s: R[3]!, a: R[3]!, h: B[4]!, d: R[3]!, disc: B[4]!, ring: R[2]! };
     case 'unknown':
       return { s: R[2]!, a: R[2]!, h: B[4]!, d: R[2]!, disc: 0, ring: R[2]! };
     case 'known':
@@ -263,6 +265,21 @@ export function glyph(kind: GlyphKind, state: NodeState): PixelBuffer {
     if (state === 'visited') {
       // the cartographer's strike: a blood-brown slash through a room already walked
       for (let i = -r + 3; i <= r - 3; i++) g.set(c + i, c - i, BL[2]!);
+    }
+    if (state === 'fled') {
+      // slipped past, not won: no strike through it, the ring broken at the right and a bold ink "»" running past
+      for (let i = 0; i < 64; i++) {
+        const a = (i / 64) * Math.PI * 2 - Math.PI / 4;
+        if (a > -Math.PI / 4 && a < Math.PI / 4) g.set(Math.round(c + Math.cos(a) * r), Math.round(c + Math.sin(a) * r), 0);
+      }
+      for (const ox of [-2, 2]) {
+        for (let k = 0; k < 4; k++) {
+          for (const dy of [-k, k]) {
+            g.set(c + ox + 1 + k - 3 + 3, c + r - 4 + dy - 0 + 0, R[0]!);
+            g.set(c + ox + 2 + k - 3 + 3, c + r - 4 + dy, R[0]!);
+          }
+        }
+      }
     }
     return g;
   });
