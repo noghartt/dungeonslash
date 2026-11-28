@@ -1,0 +1,665 @@
+# Combat — rules, content and balance
+
+Owner: sim-combat. Code: `src/sim/combat/` (engine), `src/data/skills/`, `src/data/spells/`, `src/data/enemies/`
+(content). Read with GDD §4–§6, §9.2, ADR 0004 and ADR 0006. Every number that is not content lives in
+`src/sim/combat/tuning.ts`; the content tables at the end of this file are printed from the registries
+(`DOCGEN=1 pnpm vitest run src/sim/combat/docgen.bench.test.ts`) and the balance table from 2000 seeded fights
+per cell (`BALANCE=2000 pnpm vitest run src/sim/combat/balance.bench.test.ts`).
+
+## 1. Protocol (ADR 0004)
+
+```ts
+const state = createCombat(hero, encounter, context, { rng, ids });   // serializable CombatState
+while (!isOver(state)) animate(next(state, hero, { rng, ids }));       // one turn per call
+state.result                                                            // CombatResult, also in the combatEnd event
+```
+
+* `next()` resolves **one combatant's turn**: `turnStart`, the start-of-turn work of its statuses (ticks), then
+  its action — or the loss of it (`turnSkipped`: stun, shocked, surprised, affliction, failed flee, nothing
+  possible). The first call opens the fight first (`combatStart`, the opening line, horror stress, the enemies'
+  `intent`s). The call that ends the fight ends with `combatEnd`. A fight can end in the opening itself (a hero at
+  the edge dying of fright): that one call then has no `turnStart`. After the end `next()` returns `[]`.
+* **Randomness**: every roll draws from `CombatState.rng`, seeded by `createCombat` from `CombatContext.seed`
+  (starting gauges and first intents are already drawn from it). The `ctx` passed in is used for `ctx.ids` only.
+  Calls into sim/body and sim/items get `{ rng: state.rng, ids }`. Log prose is chosen by a hash of
+  (seed, turn, event index), never by the rng: adding a line cannot change an outcome (tested).
+* **State**: `CombatState` is plain JSON; a fight saved after any `next()` resumes exactly (tested by a JSON round
+  trip of state and hero after every step). The only data kept outside is a `WeakMap` cache of the hero's tree
+  skills, recomputed when missing.
+* **Hero mirror**: body and mind are changed only through sim/body on `hero.body` / `hero.mind`, then mirrored into
+  the hero combatant (`partDamaged`, `deathsDoor` events come from that diff). After every `next()`:
+  `hero.body`, `hero.mind.stress`, `hero.essence`, `hero.statuses` (persistent ones: bleed, blight) and the
+  inventory (belt stacks, ammo, scroll charges, weapon coating) are current.
+* **Commands** (`command()`): `flee`, `useBeltItem {slot, target?}`, `castScroll {slot, target?}` are queued (max
+  8) and consumed oldest-first at the hero's next turn, before tactics; one that cannot be carried out then is
+  answered with `commandRejected` (and `spellFailed` with the failed requirement kinds) and the next command or
+  the tactics decide. `setTactics` (validated) and `cancel` apply at once.
+* `simulateFight(hero, encounter, seed, opts)` runs a whole fight on a copy of the hero (ids start at 10⁹ so
+  nothing collides with a save); `maxTurns` (default 500) turns a stalemate into a defeat.
+* `CombatResult.xp` is final (already × `xpGain`): pass it to `grantXp`. `loot` holds the rolls of the slain
+  enemies' tables (victory only), rolled at the light the fight was fought in (torch + `lightBonus`).
+  `CombatState.light` is the torch after the fight.
+
+## 2. Time: ATB
+
+Every living combatant has a gauge 0..1000 filled by its `speed`. `next()` advances all gauges to the moment the
+first one is full (ties: the hero, then creation order); that combatant acts and starts again from 0.
+Starting gauge = speed + roll(0..250). `previewTurnOrder(state, n)` simulates the same clock.
+Effects on the clock: `frostbite` (−25% speed), a mangled leg (hero −50% speed and dodge, creatures −20% / −10),
+`frenzy` (+15%), `gauge` effects (the stagger of `shoot`: −250 at 50%), and stress "damage" on creatures
+(`falter`, below).
+
+**Ambush**: the surprised side loses its first turn (`turnSkipped: surprised`); a surprised hero also takes
++8 stress. `cannot_be_surprised` makes it a plain fight.
+
+**Light** (GDD §9.1): the torch loses 1 point every 3 hero turns. The hero's own light modifiers come from
+`computeStats` (recomputed when the light changes). Enemies in the band of `light + lightBonus`:
+
+| band | enemy damage | accuracy | crit | hero stress per turn |
+|---|---|---|---|---|
+| radiant, dim | – | – | – | – |
+| shadowy | +8% | +3 | +2 | – |
+| dark | +16% | +6 | +4 | 1 |
+| pitch black | +28% | +10 | +8 | 3 (not with `ignore_darkness_stress`) |
+
+**Fights end**: from turn 60 on every enemy deals +5% damage per further turn.
+
+## 3. An action
+
+Skills, spells and belt items are all "an `effects` list aimed by a `TargetSpec`".
+
+1. **Targets**. Ranks are 1 (front) … 4; a size-2 creature fills two. Melee skills reach rank 1, reach skills
+   1–2, missiles and spells any (`TargetSpec.ranks`); `extended_reach` (the buff of `trick_shift`) adds one rank
+   to single-target skills. `all` hits everyone in the ranks, `random` rolls `count` hits (a target can be hit
+   more than once), `single` picks by the rule's `prefer` (front, back, lowestHp, highestHp, lowestHpPct, marked,
+   elite, caster, random) among the candidates that pass the rule's `who: 'target'` conditions. When a creature
+   dies its line closes up (`move` events). The hero's side has ranks too (contract-2): a summon stands at rank 1
+   and the hero steps to rank 2 — enemy melee then hits the summon, reach and missiles may pick the hero (weight
+   2:1); when the summon falls the hero is the front again.
+2. **Attack roll**, when the action has `accuracy` and the target is hostile:
+   `hit% = clamp(accuracy + attacker.accuracy − target.dodge, 5, 95)`. A failure is reported as `dodge` in the
+   share the dodge had in it, else `miss`. Actions without `accuracy` (most utilities, mental attacks, some
+   spells) cannot miss.
+3. **Hit location** (first HP damage of the action on that target; `hit` event): weighted by `hitWeight` of the
+   parts still attached (hero: torso 40, arms 14, legs 12, head 8), × the skill's called-shot weight on matching
+   roles, × `1 + 0.06 × (PER − 10)` on heads for the hero (min ×0.5). A destroyed non-limb part draws half.
+4. **Crit**: `critChance + skill.critBonus` (skills by default, spells and items not): × `critMult`/100.
+   A hero who takes a crit gains 6 stress; one who deals one loses 1.
+5. **Amount**: `roll(min..max) + weapon × roll(weapon damage) + Σ attr × attribute + pctMaxHp`, × `physDamage`
+   (skills) or `spellPower` (spells; healing too), × (1 + `damage`%), each with the conditional modifiers of the
+   action's context folded in (damage type, opponent tags / tier / status, weapon type, the skill's or spell's
+   tags, light band, own HP%…), × `versus[tag]` of the effect.
+6. **Mitigation**: physical damage × `1 − min(0.75, a / (a + 20))` where `a` = armour of the hit part × (1 −
+   armorPierce); elemental damage × `1 − resist/100` (hero resists cap at 90, a creature's 100 is immunity);
+   then × (1 + `damageTaken`%) (≥ 0.1); then `guard` soaks `potency`% (`block` event). At least 1 gets through
+   unless the target is immune.
+7. **Riders**: a rune socketed in the weapon and an oil coating each add a second hit of 25% of the blow in
+   their element on the same part, on every physical hit made with that weapon.
+8. **After**: `lifesteal`% of the HP damage heals the attacker; triggers fire (`hit`, `crit`, `hitTaken`,
+   `critTaken`, `kill`, `dodge`, `block`, `dismember`, `goreSeen`, `woundTaken`, `deathsDoor`, `afflicted`,
+   `virtuous`, `spellCast`, `corpseCreated`, `turnStart`, `combatStart`; triggered effects do not trigger
+   triggers); then the other effects of the action on that target, each with its own `chance`. Effects with
+   `to: 'self'` apply once afterwards — unless the action rolled to hit and nothing connected. A `riposte`
+   bearer answers every hostile **melee** action against it, hit or miss, with its plain attack at `potency`%.
+
+Stat layers in a fight follow sim/stats exactly: the hero's uncollapsed layers (`tally.heroLayers`, from
+`ComputedStats.breakdown`) + statuses, buffs and matching conditionals, so an unconditional "more" keeps
+multiplying what the fight adds; percent-bonus stats use `(100 + Σflat + Σincreased) × Πmore − 100`.
+In-fight bonuses (statuses, buffs with turns, lost parts, boss phases) target StatKeys only.
+
+## 4. Bodies
+
+### The hero (through sim/body)
+
+`applyDamageToPart` decides everything GDD §4.1 says: mangling at 0 (wound `mangled`; an arm takes its hand's
+weapon with it — the tactics fall back to what is left, in the end `unarmed_strike`), 50% overflow to the torso,
+fractures, eyes and concussions on head hits, severing a mangled limb (`iron_flesh`: never), Death's Door at
+head or torso 0, the deathblow roll on every later hit there. The engine adds events, prose and stress
+(mangled +6, severed +16, eye injured +6 / lost +14, fracture +4, concussion +4, Death's Door +15), recomputes
+the hero's stats after any wound, and reports new wounds in `CombatResult.woundsTaken`. A `wound` effect of a
+skill (`crushing_blow`: fracture 25%) loses the hero's `injuryResist` in percent points before it is rolled.
+
+* **DoT ticks never roll the deathblow.** Bleed, blight and burn wear the hero down to Death's Door and keep them
+  there; it takes a blow to push a body through (same rule as sim/body's per-room ticks). Bleed drains the part
+  it sits on (when that is gone: the torso), blight and burn the torso.
+* **Heart attack** (stress 200): `heartAttack(body)` — Death's Door, or death (cause `heartAttack`) when already
+  there.
+* Blood costs come out of the torso, cause no wounds and cannot kill (a cost the torso cannot pay fails the
+  `blood` requirement).
+
+### Creatures
+
+HP is split over the parts of the body plan by `hpShare`. A creature dies when a **vital** part reaches 0.
+
+* Limb at 0 → `mangled`; further damage to it, and the excess of the blow that mangled it, goes 50% to the trunk.
+* A part at 0 that is `severable` comes off (`dismember: sever`, or `decapitate` for a head — which kills, cause
+  `decapitated`) with chance `severChance` of the skill + 15% slash + 20% crit + 25% overkill (≥ 2× the part's HP)
+  + 10% if it was already mangled + 20% for a vital head. Only slashes and skills with a sever chance cut.
+  A blunt crit / overkill that empties a vital head pulps it (`dismember: gib`, intensity 2).
+* A killing blow of ≥ 60% of max HP leaves gibs, not a corpse (not bosses).
+* **Losing a part**: `EnemyPartDef.lostBonus` if given, else by role — arm: −25% damage (more), −5 accuracy; leg:
+  −20% speed, −10 dodge; wing: −15 dodge, −10% speed; head (non-vital): −15 accuracy; tail: −5 dodge; mass: +15%
+  damage taken. `disablesSkills` removes the *special* skills that need the part (a shield shove, a summons); a
+  plain attack never depends on a part (data test), except the archer's bow. With nothing usable left a
+  creature flails (`enemy_flail`).
+* Undead and swarms do not bleed (resist 100 = immune, silently), swarms have one part and leave no corpse.
+* **Execute** (`executeBelowPct`): kills outright at or below the threshold (cause `executed`); bosses take
+  double instead; never against the hero.
+* **Stress "damage" on creatures** (`falter`): only when the effect's `versus` names one of their tags
+  (`bury` vs undead, `whispers_of_the_void` vs the living): they lose `amount × 20` gauge (bosses half).
+
+### Bosses
+
+A boss enters a phase when its HP% drops to `atHpPct` — and **cannot be killed while a phase is unseen**: a blow
+that would kill it triggers the next phase instead (vital parts back to ≥ 25%, `healPct` restored, stun /
+frostbite / shock / blind shaken off, cooldowns cleared, new skills and intent, cumulative phase bonuses).
+`phaseChange` carries the form key (`vicar_sanguis` → `beast`) and the text.
+
+## 5. Statuses
+
+Durations count the bearer's own turns: start-of-turn work first (ticks, regen, the shocked roll), countdown at
+the end of the turn. A status applied or renewed during the bearer's own turn is not counted down on that turn,
+so `guard` 1 covers every hit until the bearer's next turn is over. Application: the skill's own `chance`, then
+the target resists with the status's resist stat (the applier's `statusChance` works against it); `stun` × 1 /
+0.7 / 0.4 for normal / elite / boss and never twice in a row (2 own turns of immunity after one ends).
+Light bleeds do not stack; heavy bleeds (until treated) and blight do. DoT potency scales with the applier's
+`damage`%. `bleed` and `blight` are persistent on the hero. Table in §11.
+
+## 6. Stress and the mind (through sim/body)
+
+Sources in a fight: stress attacks (`damageType: 'stress'`, never dodged, × the attacker's `stressDealt`),
+horror on sight (`EnemyDef.stressOnSight`), ambush, crits taken, wounds, Death's Door, failed flee, darkness,
+an affliction's own drip. Relief: kills (−2 / −6 elite / −15 boss), crits dealt, some skills and items.
+`addStress` rolls the resolve test at 100 (`resolveTest` → `affliction` | `virtue`).
+An **afflicted** hero rolls `actOutChance` each turn for one of its `actOut`s: `skipTurn`, `randomSkill` (a
+random attack on a random target), `attackSelf` (half a weapon blow on an own limb), `flee`, `refuseHeal` (when
+the chosen action heals), `refuseItem` (when it is a belt item) — the last two cost the turn only when they apply.
+
+## 7. Tactics (the hero's AI)
+
+Rules are tried top-down: enabled, every non-target condition holds, and the action is **possible and useful**
+now — the skill is granted and its hand usable, off cooldown, affordable (essence, ammo on the belt, blood),
+something is in reach that passes the target conditions; the item is on the belt; the scroll is prepared, has a
+charge and passes its requirements; a self-aimed action would change something (no vial at full health, no guard
+on a guard, no cure without the ill). Otherwise the **fallback**: the usable weapon skill with the best
+`priority` (+3 per target beyond two for area skills, +10 when an execute would trigger; skills with priority 0 —
+stances, guards, ammo skills — are never picked), in the end `unarmed_strike`. `tacticMatched` reports the rule
+(index −1 = fallback). Planning never touches the rng: `evaluateTactics` is a pure preview.
+
+A rule's `who: 'target'` conditions pick the target of an action aimed at an enemy; on an action without one
+(flee, defend, a stance, a vial) they read as "any enemy". A skill granted twice (the same rune in both weapons,
+a tree skill a weapon also grants) is used through a usable source.
+
+`validateTactics(hero, rules)`: unknown ids, malformed conditions, duplicate rule ids → `error`; a skill no
+equipped weapon grants, a spell that is not prepared, an item that is not on the belt → `warning` (the rule is
+skipped at runtime). `setTactics(hero, rules)` refuses lists with errors.
+
+**Default tactics** (`defaultTactics(origin)` in `src/data/skills/tactics.ts`): first the survival block —
+on Death's Door: greater vial, vial, `rite_of_mending`; greater vial < 30% HP; vial < 35%; tourniquet when
+bleeding below 55%; bandage only when bleeding below 40% with one enemy left; antidote below 50% with blight;
+laudanum at stress ≥ 85 — then:
+
+| origin | rules after the survival block |
+|---|---|
+| templar | `brace` below 40% HP against ≥ 2; `riposte_stance` when an elite or boss is present and no riposte is up; `shield_bash` the healthiest target that is not stunned (not bosses); `lunge` when rank 2 is held; then the fallback (lunge / slash) |
+| hunter | `point_blank` at elites and bosses; `shoot` the caster when rank 2 is held; `shoot` any target ≤ 35% HP; `saw` |
+| occultist | `rite_of_mending` < 55%; `sanctuary` < 40%; `corpse_explosion` / `bone_thrall` with a corpse and ≥ 2 enemies; `ember_volley` against ≥ 2, elites and bosses; `grave_chill` ≥ 3; `pyre` at elites and bosses; `sanguine_lance` / `rime_shard` at targets ≥ 60%; `gouge_eye` the healthy un-blinded; `stab` |
+| gravedigger | `dig_in` below 40% HP against ≥ 2; `bury` |
+
+**Enemy AI**: a weighted choice among the skills usable now (not disabled, in place for `userRanks`, off
+cooldown, `when` conditions seen from its side, a target in reach, would do something: heal only the hurt, raise
+only with a corpse and room, at most 2 summons alive), announced as `intent` at the end of its own turn (first
+ones in `createCombat`) and carried out on its next. After every turn, intents that became impossible are
+re-announced, so the plates stay honest. A flurry (`random` scope) announces its hits in order
+(`Intent.targets` may then name a target more than once) and lands them in that order.
+
+## 8. Spells, items, flee
+
+* **Scroll**: each cast spends a charge (+ `scrollCost`, a blood price for blood spells); at 0 the scroll
+  crumbles (`itemConsumed: crumbled`, the slot is emptied). **Tome**: `tomeCost` (essence — HP under
+  `blood_magic` — and a cooldown) and `tomeRequirements` on top.
+* **Requirements** (`checkSpellRequirements`): attributes; `sight` (lost eyes or the `blind` status, unless
+  `eldritch_sight` — which the Sight Beyond buff grants for its duration, lifting the permanent Blind penalty of
+  an eyeless hero for exactly that long: `tally.heroBlind`); `freeHand` (a usable arm whose hand
+  holds nothing; a two-hander fills both); `bothArms`; `catalyst` in a usable off hand; the stress window; `blood`
+  (torso HP > the price); `corpse` on the field (never outside a fight).
+* **Belt items**: only consumables usable in combat; a stack shrinks by one (`uses > 1`: counted in
+  `ItemInstance.charges`); a lantern hanging on the belt is not an action. Run-level effects (feed, extract,
+  gold…) do nothing in a fight; `coatWeapon` coats the main hand (the coating loses one fight at the end of each
+  fight); `light` changes the fight's light.
+* **Flee**: `clamp(fleeChance − 5 × (enemies − 1) + 10 × failed attempts, 5, 95)`; 0 where `canFlee` is false,
+  a leg is ruined (sim/body) or the hero has `berserker_heart`. Failure: the turn and +8 stress.
+* **Rule flags the engine implements**: `iron_flesh` (never severed), `eldritch_sight` (sight requirements and the
+  `blind` status ignored), `blood_magic` (every essence cost — tomes and rune skills — is paid in torso HP),
+  `berserker_heart` (no `flee`, no `defend`: rules skip them, the flee command is rejected), `lantern_bearer`
+  (the torch burns half as fast in a fight), `cannot_be_surprised`, `ignore_darkness_stress`,
+  `crits_cause_hemorrhage` (the hero's crits open a heavy bleed), `extended_reach`. `ghoul_hunger`, `martyrdom`,
+  `glass_cannon`, `grave_pact` work through their triggers and (conditional) modifiers.
+* **Corpses**: a creature with `leavesCorpse` that is not gibbed leaves one; `consumeCorpse` uses one up
+  (`corpse_explosion`, `bone_thrall`, the acolyte's `raise_dead`; a `consumeCorpse` that finds none stops the
+  rest of its effect list). `ghoul_hunger` is the tree's `kill` trigger: it devours the corpse of what was just
+  killed (and only that one) and heals 8% of max HP.
+* **XP**: Σ `xp × (1 + 0.3 × (level − 1))` of the slain × `xpGain` (also on a flight or a defeat). Creatures
+  summoned during a fight give neither XP nor loot.
+
+## 9. Balance
+
+Measured with `src/sim/combat/balance.ts` on the real stats, items and body code; 2000 seeded fights per cell,
+heroes with `defaultTactics(origin)`. `balance.test.ts` asserts wider bands of the same cells on every test run.
+
+**Archetypes.** *Starter*: level 1, the origin's kit exactly as `createHero` packs it. *Challenger*: level 4
+(three tree points on the first allocatable nodes), the same kit, belt refilled at the Apothecary (templar +3
+vials +2 bandages +2 fire bombs; hunter +3 vials +2 bandages +6 bullets; occultist +4 vials +2 bandages;
+gravedigger +4 vials +2 bandages +2 fire bombs), fresh scrolls. *3 in a row*: three depth-1 fights without a rest
+room, with `fieldCare` between them (what a player does on the map: a bandage on a light bleed or a part below
+half, a vial on Death's Door, below 65% HP or with a part below 40%); the numbers are per fight.
+
+| scenario | origin | win | fled | actions | in 8–20 | HP lost | stress | wounds | items | on Death's Door |
+|---|---|---|---|---|---|---|---|---|---|---|
+| ossuary L1 combat, fresh starter | templar | 99% | 0% | 9.9 | 54% | 19% | 3.8 | 0.10 | 0.04 | 0% |
+| ossuary L1 combat, 3 in a row | templar | 94% | 0% | 11.2 | 53% | 19% | 4.4 | 0.16 | 0.11 | 1% |
+| ossuary L1 elite, fresh starter | templar | 66% | 0% | 26.7 | 28% | 49% | 35.0 | 1.08 | 0.96 | 11% |
+| bone_warden, level 4 + supplies | templar | 49% | 0% | 40.3 | 8% | 54% | 35.1 | 1.00 | 1.68 | 5% |
+| ossuary L1 combat, fresh starter | hunter | 99% | 0% | 9.0 | 51% | 19% | 3.8 | 0.26 | 0.05 | 0% |
+| ossuary L1 combat, 3 in a row | hunter | 95% | 0% | 10.1 | 53% | 19% | 4.9 | 0.30 | 0.13 | 1% |
+| ossuary L1 elite, fresh starter | hunter | 79% | 0% | 16.3 | 55% | 31% | 23.6 | 0.83 | 0.53 | 4% |
+| bone_warden, level 4 + supplies | hunter | 72% | 0% | 22.9 | 55% | 34% | 18.6 | 0.81 | 0.53 | 0% |
+| ossuary L1 combat, fresh starter | occultist | 100% | 0% | 7.2 | 39% | 14% | 3.3 | 0.21 | 0.02 | 0% |
+| ossuary L1 combat, 3 in a row | occultist | 93% | 0% | 11.5 | 37% | 14% | 4.9 | 0.28 | 0.06 | 1% |
+| ossuary L1 elite, fresh starter | occultist | 62% | 0% | 22.5 | 28% | 32% | 30.3 | 1.10 | 0.42 | 5% |
+| bone_warden, level 4 + supplies | occultist | 58% | 0% | 27.2 | 27% | 31% | 22.8 | 1.00 | 0.48 | 1% |
+| ossuary L1 combat, fresh starter | gravedigger | 98% | 0% | 8.8 | 39% | 20% | 4.6 | 0.26 | 0.06 | 0% |
+| ossuary L1 combat, 3 in a row | gravedigger | 88% | 0% | 9.8 | 42% | 19% | 4.9 | 0.27 | 0.08 | 2% |
+| ossuary L1 elite, fresh starter | gravedigger | 68% | 0% | 15.3 | 49% | 27% | 16.3 | 0.54 | 0.26 | 7% |
+| bone_warden, level 4 + supplies | gravedigger | 47% | 0% | 29.2 | 37% | 40% | 20.8 | 0.64 | 0.62 | 1% |
+
+Reading it against the targets of the brief:
+
+* **Standard fight ≈ 90% with attrition**: a fresh hero wins 98–100% of single depth-1 fights, the third fight in
+  a row 88–95%; each won fight costs about a fifth of max HP, 3–5 stress, a persistent wound every 4–10 fights and
+  some of the belt. Fights are decided by attrition across rooms, not by a coin flip in the first one.
+* **Elite ≈ 65–75%**: 62–79% (the lone grave knight; the knight-and-squire and retinue start at level 2).
+* **First boss ≈ 50–60% at level 4 with supplies**: 47–72%, mean 57%. The hunter is the outlier: a full
+  bandolier of quicksilver is exactly the tool for one big target (and is spent afterwards).
+* **Length**: standard fights 7–11 actions on average (all sides), elites 15–27, the first boss 23–40.
+* **Speed**: ≈ 1900 simulated fights per second with events kept (one core).
+
+**Tactics matter** (1500 fights each):
+
+| hero, fight | tactics | win |
+|---|---|---|
+| templar (challenger) vs Bone Warden | default (riposte stance against bosses) | 47% |
+| | default without the `riposte_stance` rules | 30% |
+| | no rules at all (fallback only, never drinks) | 29% |
+| | + "`brace` whenever no guard is up" | 28% |
+| occultist (starter), L1 standard | default (reads the scrolls) | 100%, 7 actions, −14% HP |
+| | dagger only | 80%, 19 actions, −33% HP |
+| occultist (starter) vs grave knight | default | 62% |
+| | scrolls only against groups (the first draft of the origin list) | 1% |
+
+**Builds matter**:
+
+| hero, fight | build | win |
+|---|---|---|
+| templar (starter) vs grave knight | kit | 69% |
+| | without mail, helm and shield | 48% |
+| hunter (starter) vs grave knight | 12 bullets on the belt | 80% |
+| | no bullets | 21% |
+| gravedigger vs Bone Warden | level 4 + supplies | 47% |
+| | level 1 kit | 32% |
+| templar (starter), L1 standard | light 100 | 99%, −21% HP, 4.6 stress |
+| | light 0 (pitch black) | 74%, −32% HP, 27.5 stress |
+
+**Beyond the first level** (600 fights per cell; win and mean actions). These heroes are *under-equipped on
+purpose* — same kits, no found gear — so the numbers only show that depth and the second dungeon bite; tuning
+them needs gear tiers (`pnpm sim:balance` has them) and is Phase 4 work:
+
+| table, hero | templar | hunter | occultist | gravedigger |
+|---|---|---|---|---|
+| ossuary L2 combat, challenger | 82% (26) | 93% (17) | 96% (13) | 79% (23) |
+| ossuary L2 elite, challenger | 9% (42) | 50% (29) | 12% (40) | 8% (31) |
+| ossuary L3 combat, challenger | 10% (42) | 36% (35) | 53% (30) | 10% (34) |
+| crimson_cathedral L1 combat, starter | 97% (10) | 98% (8) | 99% (8) | 93% (10) |
+| crimson_cathedral L1 elite, starter | 48% (24) | 90% (10) | 79% (13) | 18% (22) |
+| crimson_cathedral L1 boss (Vicar), challenger | 9% (40) | 45% (25) | 15% (31) | 2% (35) |
+
+The Crimson Cathedral is tuned as the second dungeon: its rank and file are about as dangerous as the Ossuary's,
+its executioner and its Vicar expect a hero who has cleared the Ossuary.
+
+Bands for `pnpm sim:balance` (its tiers: `starter` = `createHero`, `l4` = level 4 with ilvl-2 magic gear, which is
+stronger than the challenger above):
+
+```balance-targets
+[
+  { "tier": "starter", "dungeon": "ossuary", "depth": 1, "kind": "combat", "win": [0.9, 1], "turns": [6, 16], "note": "fresh single fight; the ≈90% of the brief is the third fight in a row (docs/systems/combat.md §9)" },
+  { "tier": "starter", "dungeon": "ossuary", "depth": 1, "kind": "elite", "win": [0.5, 0.88], "turns": [10, 32], "note": "elite ≈ 65–75% with the default tactics" },
+  { "tier": "l4", "dungeon": "ossuary", "depth": 1, "kind": "boss", "win": [0.45, 0.9], "turns": [15, 45], "note": "first boss ≈ 50–60% with kit gear + supplies; magic gear lifts it" },
+  { "tier": "starter", "dungeon": "crimson_cathedral", "depth": 1, "kind": "combat", "win": [0.85, 1], "turns": [6, 16] },
+  { "tier": "starter", "dungeon": "crimson_cathedral", "depth": 1, "kind": "elite", "win": [0.1, 0.95], "turns": [8, 32], "note": "second dungeon: not a starter fight" },
+  { "tier": "l4", "dungeon": "crimson_cathedral", "depth": 1, "kind": "boss", "win": [0, 0.7], "turns": [15, 50], "note": "second dungeon: wants ossuary-cleared heroes" }
+]
+```
+
+### Global knobs (`tuning.ts`)
+
+`ENEMY_HP_MULT` 1 / 1 / 1 / 1 and `ENEMY_DAMAGE_MULT` 1.1 / 1.2 / 1.3 / 1.45 (minion / normal / elite / boss)
+multiply every creature of a tier; `EnemyDef.scaling` adds 18% HP and 12% damage per level beyond the first
+(bosses 22% / 14%), stress attacks half the damage rate. Level = dungeon depth (+ what `rollEncounter` adds in
+darkness).
+
+### Open balance questions
+
+* Depths 2–3, the endless depths and the Cathedral bosses are only sanity-checked (table above): they need heroes
+  with found gear. Expect to lower `scaling` or the level-3 group sizes once `sim:balance` has run its `l8` /
+  `l12` tiers.
+* Limb attrition is the real killer on long expeditions (a mangled weapon arm disarms, a mangled leg halves speed
+  and dodge). That is the design (GDD §4), but it makes vials used *between* fights worth more than vials drunk in
+  them; the bot of sim/run and the UI's loadout warnings should reflect it.
+* The hunter is the strongest single-target origin while bullets last (boss 72%, elite 79%); the gravedigger the
+  weakest against the living (the shovel's bonus is for the dead).
+* Scroll charges (2–3) make the occultist a three-fight nuke: 100% on fresh fights, 93% as the third in a row.
+
+## 10. Contract additions and decisions
+
+Additive changes to the shared contract made by sim-combat:
+
+* `CombatState.tally?: CombatTally` (`src/sim/types.ts`): the bookkeeping the engine needs between `next()`
+  calls — stress and wound ids at the start (for `CombatResult`), the torch clock, flee attempts,
+  `heroLayers` (the hero's uncollapsed stat layers) and `heroBlind` (the Blind penalty inside them).
+* `extended_reach` was proposed here and landed with contract-2 (foundation).
+
+Decisions worth an ADR (all implemented and tested):
+
+1. **One call = one combatant's turn**, status ticks included; the opening rides on the first call; a fight may
+   end in its opening.
+2. **Vital-part death for creatures, torso/head → Death's Door for the hero**: total HP is a bar, parts are the
+   rule. Effective HP of a creature is roughly its trunk; limbs buy debuffs and overflow.
+3. **Bosses cannot die with a phase unseen** (the killing blow triggers the phase).
+4. **DoT ticks never roll the hero's deathblow**; only blows kill. Light bleeds do not stack.
+5. **Creatures have no stress bar**: stress "damage" against them is a loss of ATB gauge, only for the tags the
+   effect names.
+6. **Prose is hashed, not rolled**: the log never consumes the fight's rng.
+7. **Enemy intents are always truthful**: chosen at the end of the creature's turn, re-announced when the field
+   makes them impossible.
+8. **Lost parts weaken, they do not disarm**: `disablesSkills` is for special skills; every creature keeps a
+   plain attack (data test).
+9. **The fallback never spends ammo or picks a stance**; rules that would do nothing are skipped.
+10. **Default tactics live in `src/data/skills/tactics.ts`** and are what the balance table is measured with
+    (`OriginDef.tactics` should be these lists).
+11. Hero stats in a fight are folded from uncollapsed layers stored in the state (`tally.heroLayers`), so
+    conditional modifiers are exact and a resumed fight computes the same numbers.
+
+## 11. Content tables
+
+Printed from the registries. Damage is at level 1 before the tier multiplier; `×N` after a status = stacks;
+`(n)` after a status = potency; `Nt` = turns; `cd` = cooldown in own turns; skills marked `*` have a `when`
+condition.
+
+### Statuses
+
+| id | kind | stacking | resist | per turn | while active | default potency |
+|---|---|---|---|---|---|---|
+| `bleed` | debuff, persistent | stack ≤ 2 | bleed | potency × stacks blood loss | – | 2 |
+| `blight` | debuff, persistent | stack ≤ 5 | blight | potency × stacks blight | – | 2 |
+| `burn` | debuff | stack ≤ 3 | fire | potency × stacks fire | – | 2 |
+| `frostbite` | debuff | refresh | frost | – | speed -25% more, dodge -10 | 25 |
+| `shocked` | debuff | refresh | shock | – | accuracy -10 | 25 |
+| `stun` | debuff | refresh | – | loses the turn | – | 1 |
+| `blind` | debuff | refresh | – | – | accuracy -35, dodge -10 | 35 |
+| `marked` | debuff | refresh | – | – | damageTaken +25% inc, dodge -5 | 25 |
+| `guard` | buff | max | – | – | – | 40 |
+| `riposte` | buff | refresh | – | – | – | 70 |
+| `regen` | buff | refresh | – | heals potency | – | 3 |
+| `hallowed` | buff | refresh | – | – | stressResist +30, resistOccult +30, resistHoly +30, damage +25% inc (cond.) | 1 |
+| `frenzy` | buff | refresh | – | – | damage +30% inc, speed +15% inc, damageTaken +20% inc, accuracy -5 | 1 |
+
+### Hero skills
+
+| id | from | target | acc | cost | effects | priority |
+|---|---|---|---|---|---|---|
+| `slash` | sword | one enemy, rank 1 | 90 | – | 1× weapon weapon; light bleed 3t 20% | 10 |
+| `lunge` | sword | one enemy, rank 1–2 | 86 (crit +8) | cd 2 | 1.15× weapon pierce (pierce 25%) | 12 |
+| `riposte_stance` | sword | self | – | cd 3 | riposte 2t (75) (self); guard 1t (25) (self) | 0 |
+| `cleave` | greatsword | all enemies, rank 1–2 | 86 | – | 0.8× weapon weapon; light bleed 3t 15% | 11 |
+| `overhead_smash` | greatsword | one enemy, rank 1 | 80 | cd 3 | 1.5× weapon weapon (sever +15%); stun 1t 40% | 13 |
+| `hack` | axe | one enemy, rank 1 | 88 | – | 1× weapon weapon; light bleed 3t 50% | 10 |
+| `rend_limb` | axe | one enemy, rank 1 | 82 | cd 2 | called arm/leg/wing/tail ×5; 1.2× weapon weapon (sever +45%); heavy bleed 30% | 12 |
+| `crush` | mace | one enemy, rank 1 | 88 | – | 1× weapon weapon (pierce 35%); fracture 20% | 10 |
+| `skull_bash` | mace | one enemy, rank 1 | 78 | cd 3 | called head ×6; 0.95× weapon weapon (pierce 20%); stun 1t 55% | 12 |
+| `thrust` | spear | one enemy, rank 1–2 | 90 | – | 1× weapon weapon | 10 |
+| `impale` | spear | one enemy, rank 1–2 | 84 | cd 2 | 1.2× weapon weapon (pierce 75%); light bleed 3t 35% | 12 |
+| `stab` | dagger | one enemy, rank 1 | 92 (crit +20) | – | 1× weapon weapon | 10 |
+| `gouge_eye` | dagger | one enemy, rank 1 | 78 (crit +10) | cd 3 | called head ×8; 0.8× weapon weapon; blind 2t 75%; eyeInjured 30% | 11 |
+| `reap` | scythe | all enemies, any rank | 85 | – | 0.6× weapon weapon; light bleed 3t 20% | 10 |
+| `harvest` | scythe | one enemy, rank 1–2 | 88 | – | 1.05× weapon weapon (execute <25%; sever +20%) | 9 |
+| `saw` | cleaver | one enemy, rank 1 | 88 | – | 0.95× weapon weapon; heavy bleed 40%; light bleed 3t 30% | 10 |
+| `trick_shift` | cleaver | self | – | – | buff "Trick Stance" (fight): damage +15% inc, speed -8% more [extended_reach] (self) | 0 |
+| `dig_in` | shovel | self | – | cd 2 | guard 1t (50) (self); regen 2t (2) (self); stress -2 (self) | 0 |
+| `bury` | shovel | one enemy, rank 1 | 87 | – | 1.05× weapon blunt (vs undead ×1.45); 10–16 stress (vs undead ×1) | 10 |
+| `shoot` | firearm | one enemy, any rank | 86 (crit +5) | 1 bullet, cd 1 | 1× weapon weapon (pierce 30%); cleanse guard/riposte; gauge -250 50% | 0 |
+| `point_blank` | firearm | one enemy, rank 1 | 95 | 1 bullet, cd 3 | 1.7× weapon weapon (pierce 30%); push 1 60%; cleanse guard/riposte | 0 |
+| `shield_bash` | shield | one enemy, rank 1 | 88 | cd 3 | 2–4 + 1× weapon blunt; stun 1t 35% | 6 |
+| `brace` | shield | self | – | cd 1 | guard 1t (60) (self) | 0 |
+| `burn` | torch | one enemy, rank 1 | 86 | – | 2–4 + 1× weapon fire; burn 3t 60% | 5 |
+| `ember_strike` | rune | one enemy, rank 1 | 88 | 12 essence, cd 3 | 2–4 + 1.2× weapon fire; burn 3t 80% | 14 |
+| `rime_cut` | rune | one enemy, rank 1 | 88 | 12 essence, cd 3 | 2–4 + 1.2× weapon frost; frostbite 2t 85% | 14 |
+| `arc_lash` | rune | all enemies, rank 1–2 | 90 | 15 essence, cd 3 | 2–4 + 0.85× weapon shock; shocked 2t 60% | 14 |
+| `blood_spray` | rune | one enemy, rank 1 | 88 | 12 essence, cd 3 | 1.15× weapon weapon; heavy bleed 50%; heal 5–8 (self) | 14 |
+| `smite` | rune | one enemy, rank 1 | 90 | 12 essence, cd 3 | 2–4 + 1.15× weapon holy (vs undead ×1.5, vampire ×1.5, eldritch ×1.3); stress -4 (self) | 14 |
+| `void_rend` | rune | one enemy, rank 1–2 | 88 | 15 essence, cd 3 | 2–4 + 1.2× weapon occult; marked 3t; stress +2 (self) | 14 |
+| `unarmed_strike` | basic | one enemy, rank 1 | 85 | – | 3–5 + 0.2×STR blunt | 1 |
+| `defend` | basic | self | – | – | guard 1t (40) (self); stress -1 (self) | 0 |
+| `flee` | basic | self | – | – | AGI check | 0 |
+
+### Spells
+
+| id | target | acc | effects | requirements | scroll | tome (+ requirements) |
+|---|---|---|---|---|---|---|
+| `ember_volley` | 3 random hits, any rank | 90 | 2–4 + 0.1×INT fire; burn 2t 25% | sight | 3 charges | 15 essence, cd 2 (+ INT ≥ 13) |
+| `pyre` | one enemy, any rank | 92 | 12–16 + 0.3×INT fire; burn 3t (3) | INT ≥ 12, sight | 2 charges | 24 essence, cd 3 (+ INT ≥ 15, catalyst) |
+| `rime_shard` | one enemy, any rank | 92 | 7–10 + 0.2×INT frost; frostbite 2t 90% | sight | 3 charges | 12 essence, cd 1 (+ INT ≥ 12) |
+| `grave_chill` | all enemies, any rank | – | 4–6 + 0.15×INT frost; frostbite 2t 70% | INT ≥ 13 | 2 charges | 27 essence, cd 4 (+ INT ≥ 16) |
+| `storm_litany` | 2 random hits, any rank | 95 | 7–10 + 0.2×INT shock; shocked 2t 60% | both arms | 2 charges | 21 essence, cd 3 (+ INT ≥ 14) |
+| `lux_benedicta` | all enemies, any rank | – | light +25; 3–5 + 0.2×WIL holy (vs undead ×2.5, vampire ×2.5); blind 2t 40% | WIL ≥ 12 | 2 charges | 18 essence, cd 4 (+ WIL ≥ 14) |
+| `rite_of_mending` | self | – | heal 10–14 + 0.3×WIL; cleanse bleed | – | 3 charges | 24 essence, cd 4 (+ WIL ≥ 14, catalyst) |
+| `consecrate` | all enemies, any rank | – | hallowed 4t (self); 2–4 + 0.15×WIL holy (vs undead ×3, vampire ×3, eldritch ×2) | WIL ≥ 13, stress ≤ 99 | 2 charges | 21 essence, cd 5 (+ WIL ≥ 15) |
+| `sanguine_lance` | one enemy, any rank | 94 | 12–16 + 0.25×INT pierce (pierce 60%); light bleed 3t 50% | sight | 3 charges, 5 HP | 7 HP, cd 1 (+ INT ≥ 12) |
+| `hemoplague` | all enemies, any rank | – | heavy bleed 70%; blight 3t ×2 80% | – | 2 charges, 7 HP | 9 HP, cd 4 (+ INT ≥ 14) |
+| `blood_pact` | self | – | essence +10; buff "Blood Pact" 4t: damage +30% inc, spellPower +30, lifesteal +8 | – | 2 charges, 9 HP | 12 HP, cd 6 |
+| `whispers_of_the_void` | all enemies, any rank | – | 9–13 + 0.2×INT occult; 12–18 stress (vs human ×1, cultist ×1, beast ×1, vampire ×0.5); stress +5 (self) | stress ≥ 100 | 2 charges | 18 essence, cd 3 (+ INT ≥ 14) |
+| `eldritch_gaze` | one enemy, any rank | – | 8–11 + 0.2×INT occult; marked 3t; stun 1t 45% | sight, stress ≥ 40 | 2 charges | 18 essence, cd 3 (+ INT ≥ 14, catalyst) |
+| `corpse_explosion` | all enemies, any rank | – | consumes a corpse; 9–13 + 0.2×INT pierce; blight 3t 50% | corpse | 2 charges | 18 essence, cd 2 (+ INT ≥ 13) |
+| `bone_thrall` | self | – | consumes a corpse; summon summoned_bone_thrall 6t | corpse | 1 charges | 30 essence, cd 6 (+ INT ≥ 14, catalyst) |
+| `sanctuary` | self | – | guard 2t (60); regen 3t (4); stress -8 | WIL ≥ 12, free hand | 1 charges | 27 essence, cd 6 (+ WIL ≥ 14) |
+| `sight_beyond` | self | – | cleanse blind; reveal intents; buff "Sight Beyond" 5t: accuracy +15, dodge +10, critChance +8 [eldritch_sight] | – | 2 charges | 15 essence, cd 5 (+ INT ≥ 12) |
+| `umbral_step` | self | – | buff "Umbral Step" 2t: dodge +35, critChance +35, fleeChance +40 | AGI ≥ 12 | 2 charges | 15 essence, cd 4 (+ AGI ≥ 14) |
+
+### Creatures
+
+| id | tier | plan | tags | HP | speed | dodge | armour | resists | skills | xp | loot |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `skeleton_soldier` | normal | humanoid | undead | 22 | 92 | 4 | 1–2 | bleed 100, blight 100, holy -30, occult 25 | rusty_slash, shield_shove | 12 | enemy_normal |
+| `skeleton_archer` | normal | humanoid | undead | 17 | 104 | 8 | 0 | bleed 100, blight 100, holy -30, occult 25 | bone_arrow, aimed_shot, bow_bash | 12 | enemy_normal |
+| `ghoul` | normal | humanoid | undead, beast | 26 | 108 | 8 | 0 | blight 60, holy -20 | ghoul_claw, ghoul_bite, ghoul_howl | 15 | enemy_normal |
+| `bone_rat_swarm` | minion | swarm | swarm, beast | 10 | 114 | 12 | 0 | blight 50 | swarm_gnaw, swarm_overrun | 8 | enemy_minion |
+| `crypt_acolyte` | normal | humanoid | human, cultist | 18 | 96 | 6 | 0 | occult 30 | dark_bolt, grave_whisper, bone_mend, raise_dead* | 15 | enemy_normal |
+| `grave_knight` | elite | humanoid | undead | 96 | 88 | 3 | 3–4 | bleed 100, blight 100, holy -30, occult 25, frost 30, fire 20 | grave_cleave, crushing_blow, shield_wall*, deathly_presence | 45 | enemy_elite |
+| `blood_cultist` | normal | humanoid | human, cultist | 22 | 100 | 8 | 0 | – | sacrificial_knife, blood_frenzy*, dark_chant | 13 | enemy_normal |
+| `flagellant_zealot` | normal | humanoid | human, cultist | 28 | 104 | 5 | 0 | bleed 40 | scourge, self_flagellate*, ecstatic_wail | 15 | enemy_normal |
+| `beast_hound` | normal | beast | beast | 23 | 126 | 14 | 0 | – | hound_bite, hound_maul*, hound_howl | 14 | enemy_normal |
+| `crimson_priest` | normal | humanoid | human, cultist | 20 | 98 | 6 | 0 | occult 30 | blood_bolt, transfusion, hemorrhage_curse, sermon_of_blood | 17 | enemy_normal |
+| `vampire_thrall` | normal | humanoid | vampire, undead | 28 | 114 | 14 | 0 | bleed 60, holy -35, fire -20, occult 20 | draining_bite, claw_flurry, mesmerize | 18 | enemy_normal |
+| `executioner` | elite | humanoid | human | 92 | 82 | 2 | 1–2–3 | – | executioner_chop, headsman_swing, chain_drag, condemn* | 50 | enemy_elite |
+| `bone_warden` | boss | boss (2 ranks) | undead | 100 | 90 | 0 | 2–3–4 | bleed 100, blight 100, holy -25, occult 25, frost 25 | warden_glaive, warden_sweep, bone_cage*, rattling_roar, call_the_interred* | 150 | boss_bone_warden |
+| `rat_mother` | boss | boss (2 ranks) | beast, swarm | 210 | 96 | 2 | 0–1–2 | blight 80, fire -20 | mother_gnaw, tail_lash, birth_brood, plague_breath, mother_squeal | 260 | boss_rat_mother |
+| `choir_of_teeth` | boss | boss (2 ranks) | eldritch, undead | 290 | 100 | 0 | 0–1–2–3–4 | bleed 100, blight 60, occult 40, holy -25, shock -15 | gnashing, tentacle_lash, choir_dirge, swallow, discord | 400 | boss_choir_of_teeth |
+| `vicar_sanguis` | boss | boss | human, cultist | 110 | 98 | 6 | 1–2 | occult 30, bleed 30 | censer_swing, crimson_bolt, blood_sermon, sanguine_blessing* | 160 | boss_vicar_sanguis |
+| `bleeding_saint` | boss | boss (2 ranks) | eldritch, cultist | 200 | 94 | 0 | 1–2–3–5 | bleed 100, occult 40, holy 30 | stigmata, martyr_embrace, saint_tears, call_pilgrims, false_miracle* | 280 | boss_bleeding_saint |
+| `red_bride` | boss | boss | vampire, undead | 250 | 116 | 14 | 0–2 | bleed 70, occult 30, holy -30, fire -20, frost 20 | talon_waltz, bridal_kiss, veil_dance, bride_mesmerize, call_groom* | 420 | boss_red_bride |
+| `mimic` | elite | amorphous | eldritch, beast | 55 | 96 | 0 | 3–4 | blight 60 | mimic_chomp, mimic_tongue, mimic_spit | 40 | mimic |
+| `summoned_bone_thrall` | minion | humanoid | undead | 26 | 100 | 5 | 1 | bleed 100, blight 100, holy -30, occult 25 | thrall_strike, thrall_shove | 0 | – |
+
+### Boss phases
+
+| boss | parts (hp share, * = vital) | phase | at HP% | heals | bonus | skills |
+|---|---|---|---|---|---|---|
+| `bone_warden` | crown of skulls 12*, marrow lantern 48*, glaive arm 10, grasping arm 10, left pillar-leg 10, right pillar-leg 10 | `unbound` — The Bone Warden, Unbound | 50 | 10% | speed +20%, damage +15%, damageTaken +10% | warden_glaive, marrow_storm, warden_sweep, rattling_roar, call_the_interred |
+| `rat_mother` | blind head 14*, heaving flank 36*, brood sac 18, left forepaw 9, right forepaw 9, tail 14 | `ravenous` — The Rat Mother, Ravenous | 40 | 12% | speed +25%, damage +20% | mother_gnaw, tail_lash, plague_breath, mother_squeal |
+| `choir_of_teeth` | conductor 34*, great maw 18, soprano mouths 12, bass mouths 12, toothed tongue 10, wall of jaws 14 | `chorus` — The Choir of Teeth, Second Verse | 60 | 0% | stressDealt +25%, speed +10% | (same) |
+|  |  | `crescendo` — The Choir of Teeth, Crescendo | 30 | 8% | damage +25%, speed +15% | crescendo, gnashing, tentacle_lash, swallow, choir_dirge, discord |
+| `vicar_sanguis` | mitred head 14*, vestments 40*, censer arm 12, chalice arm 12, left leg 11, right leg 11 | `beast` — The Vicar-Beast | 50 | 20% | speed +15%, damage +15%, dodge +8, resistFire -25, resistHoly -25 | vicar_rend, vicar_pounce, vicar_gorge, blood_howl |
+| `bleeding_saint` | haloed head 14*, pierced heart 38*, left nailed hand 12, right nailed hand 12, thorned embrace 12, reliquary frame 12 | `unbound` — The Bleeding Saint, Unnailed | 50 | 15% | speed +20%, damage +20% | rain_of_blood, martyr_embrace, stigmata, saint_tears, false_miracle |
+| `red_bride` | veiled face 13*, bodice 37*, left talon 11, ring hand 11, left leg 9, right leg 9, train of the gown 10 | `unveiled` — The Red Bride, Unveiled | 66 | 0% | critChance +10, stressDealt +30%, speed +8% | talon_waltz, bridal_kiss, bride_shriek, bride_mesmerize, veil_dance, call_groom |
+|  |  | `feast` — The Red Bride, at Her Feast | 33 | 12% | damage +25%, speed +12%, dodge -6 | wedding_feast, talon_waltz, bridal_kiss, bride_shriek, bride_mesmerize |
+
+### Enemy skills
+
+| id | target | acc | cd | effects |
+|---|---|---|---|---|
+| `enemy_rusty_slash` | one enemy, rank 1 | 85 | – | 4–7 slash; light bleed 3t 20% |
+| `enemy_shield_shove` | one enemy, rank 1 | 85 | 3 | 2–4 blunt; stun 1t 20% |
+| `enemy_bone_arrow` | one enemy, any rank (from rank 2/3/4) | 82 | – | 4–7 pierce |
+| `enemy_aimed_shot` | one enemy, any rank (from rank 2/3/4) | 80 | 3 | called head ×4; 6–10 pierce |
+| `enemy_bow_bash` | one enemy, rank 1 (from rank 1) | 85 | – | 2–4 blunt |
+| `enemy_ghoul_claw` | one enemy, rank 1 | 85 | – | called head ×2; 5–8 slash; light bleed 3t 35% |
+| `enemy_ghoul_bite` | one enemy, rank 1 | 80 | 2 | 6–9 pierce; blight 3t ×1 35%; heal 2–4 (self) |
+| `enemy_ghoul_howl` | one enemy, any rank | – | 4 | 7–10 stress |
+| `enemy_swarm_gnaw` | 2 random hits, rank 1 | 86 | – | 2–3 pierce; blight 3t ×1 10% |
+| `enemy_swarm_overrun` | 3 random hits, rank 1 | 85 | 3 | 1–2 pierce; stress +2 |
+| `enemy_dark_bolt` | one enemy, any rank | 88 | – | 5–8 occult |
+| `enemy_grave_whisper` | one enemy, any rank | – | 2 | 8–11 stress |
+| `enemy_bone_mend` | one ally, any rank | – | 3 | heal 8–12 |
+| `enemy_raise_dead` | self | – | 5 | consumes a corpse; summon skeleton_soldier |
+| `enemy_grave_cleave` | one enemy, rank 1 | 85 | – | 9–13 slash; light bleed 3t 30% |
+| `enemy_crushing_blow` | one enemy, rank 1 | 80 | 3 | 12–17 blunt (pierce 30%); stun 1t 30%; fracture 25% |
+| `enemy_shield_wall` | self | – | 3 | guard 1t (50); riposte 1t (70) |
+| `enemy_deathly_presence` | one enemy, any rank | – | 4 | 9–12 stress |
+| `enemy_sacrificial_knife` | one enemy, rank 1 | 85 | – | 5–8 slash; light bleed 3t 40% |
+| `enemy_blood_frenzy` | self | – | 5 | frenzy 3t |
+| `enemy_dark_chant` | one enemy, any rank | – | 3 | 5–8 stress |
+| `enemy_scourge` | 2 random hits, rank 1 | 85 | – | 3–5 slash; light bleed 3t 30% |
+| `enemy_self_flagellate` | self | – | 4 | 3–5 slash; frenzy 3t |
+| `enemy_ecstatic_wail` | one enemy, any rank | – | 3 | 8–11 stress |
+| `enemy_hound_bite` | one enemy, rank 1 | 85 | – | called leg ×2; 6–9 pierce; light bleed 3t 30% |
+| `enemy_hound_maul` | one enemy, rank 1 | 82 | 3 | 8–12 slash; heavy bleed 15%; light bleed 3t 40% |
+| `enemy_hound_howl` | one enemy, any rank | – | 4 | 5–8 stress; marked 2t 50% |
+| `enemy_blood_bolt` | one enemy, any rank | 88 | – | 6–9 occult; heal 2–4 (self) |
+| `enemy_transfusion` | one ally, any rank | – | 3 | heal 10–14 |
+| `enemy_hemorrhage_curse` | one enemy, any rank | – | 4 | heavy bleed 60%; marked 3t |
+| `enemy_sermon_of_blood` | one enemy, any rank | – | 3 | 9–12 stress |
+| `enemy_draining_bite` | one enemy, rank 1 | 82 | 2 | called head/torso ×2; 6–9 pierce; heal 5–8 (self); light bleed 3t 40% |
+| `enemy_claw_flurry` | 2 random hits, rank 1 | 86 | – | 3–5 slash; light bleed 3t 20% |
+| `enemy_mesmerize` | one enemy, any rank | – | 4 | 6–9 stress; stun 1t 30% |
+| `enemy_executioner_chop` | one enemy, rank 1 | 82 | – | called arm/leg ×3; 11–16 slash (sever +30%); heavy bleed 20%; light bleed 3t 30% |
+| `enemy_headsman_swing` | one enemy, rank 1 | 75 | 4 | called head ×5; 14–20 slash |
+| `enemy_chain_drag` | one enemy, rank 1–2 | 85 | 3 | 5–8 blunt; stun 1t 30% |
+| `enemy_condemn` | one enemy, any rank | – | 4 | 8–11 stress; marked 3t |
+| `enemy_warden_glaive` | one enemy, rank 1–2 | 85 | – | 9–13 slash; light bleed 3t 35% |
+| `enemy_warden_sweep` | all enemies, any rank | 82 | 3 | 6–9 blunt; stun 1t 15% |
+| `enemy_bone_cage` | self | – | 6 | guard 2t (35) |
+| `enemy_rattling_roar` | all enemies, any rank | – | 4 | 10–14 stress |
+| `enemy_call_the_interred` | self | – | 6 | summon skeleton_soldier |
+| `enemy_marrow_storm` | 4 random hits, any rank | 84 | 3 | 3–5 pierce; light bleed 3t 25% |
+| `enemy_mother_gnaw` | one enemy, rank 1 | 85 | – | 9–13 pierce; blight 3t ×1 50% |
+| `enemy_tail_lash` | all enemies, any rank | 85 | 3 | 6–9 blunt; stun 1t 25% |
+| `enemy_birth_brood` | self | – | 4 | summon bone_rat_swarm |
+| `enemy_plague_breath` | all enemies, any rank | 92 | 4 | 5–8 blight; blight 3t ×2 80% |
+| `enemy_mother_squeal` | all enemies, any rank | – | 4 | 9–12 stress |
+| `enemy_gnashing` | 3 random hits, rank 1 | 85 | – | 4–6 pierce; light bleed 3t 30% |
+| `enemy_tentacle_lash` | one enemy, rank 1–2 | 85 | – | 8–12 slash; light bleed 3t 30% |
+| `enemy_choir_dirge` | all enemies, any rank | – | 3 | 11–15 stress |
+| `enemy_swallow` | one enemy, rank 1 | 78 | 4 | 13–18 blunt; stun 1t 35%; stress +6 |
+| `enemy_discord` | one enemy, any rank | – | 4 | shocked 2t 70%; blind 2t 50%; stress +5 |
+| `enemy_crescendo` | all enemies, any rank | 95 | 4 | 10–14 occult; stress +8 |
+| `enemy_censer_swing` | one enemy, rank 1 | 85 | – | 8–12 blunt; burn 2t 40% |
+| `enemy_crimson_bolt` | one enemy, any rank | 90 | – | 8–11 occult; light bleed 3t 40% |
+| `enemy_blood_sermon` | all enemies, any rank | – | 3 | 7–10 stress |
+| `enemy_sanguine_blessing` | self | – | 5 | regen 3t (5) |
+| `enemy_vicar_rend` | 2 random hits, rank 1 | 86 | – | 5–8 slash; light bleed 3t 40% |
+| `enemy_vicar_pounce` | one enemy, rank 1 | 80 | 3 | 10–14 blunt; stun 1t 35%; heavy bleed 30% |
+| `enemy_vicar_gorge` | one enemy, rank 1 | 82 | 3 | 9–13 pierce; heal 10–14 (self); light bleed 3t 50% |
+| `enemy_blood_howl` | all enemies, any rank | – | 4 | 8–11 stress; frenzy 3t (self) |
+| `enemy_stigmata` | one enemy, any rank | – | – | 5–8 occult; heavy bleed 70% |
+| `enemy_martyr_embrace` | one enemy, rank 1 | 82 | 3 | 11–15 pierce; light bleed 3t 50%; heal 6–9 (self) |
+| `enemy_saint_tears` | all enemies, any rank | – | 3 | 10–14 stress |
+| `enemy_call_pilgrims` | self | – | 5 | summon blood_cultist |
+| `enemy_false_miracle` | all allies, any rank | – | 5 | heal 12–16; frenzy 2t |
+| `enemy_rain_of_blood` | all enemies, any rank | 95 | 3 | 6–9 occult; light bleed 3t 40%; stress +5 |
+| `enemy_talon_waltz` | 3 random hits, rank 1 | 86 | 2 | 5–8 slash; light bleed 3t 30% |
+| `enemy_bridal_kiss` | one enemy, rank 1 | 85 | – | called head/torso ×2; 9–13 pierce; heal 8–12 (self); light bleed 3t 40% |
+| `enemy_veil_dance` | self | – | 4 | buff "Veil Dance" 2t: dodge +30; riposte 2t (80) |
+| `enemy_bride_mesmerize` | one enemy, any rank | – | 4 | 9–12 stress; stun 1t 40% |
+| `enemy_call_groom` | self | – | 6 | summon vampire_thrall |
+| `enemy_bride_shriek` | all enemies, any rank | – | 4 | 11–15 stress; shocked 2t 40% |
+| `enemy_wedding_feast` | one enemy, rank 1 | 82 | 4 | 14–19 pierce; heal 14–18 (self); heavy bleed 60%; stress +6 |
+| `enemy_mimic_chomp` | one enemy, rank 1 | 85 | – | called arm ×4; 9–13 pierce (sever +20%); light bleed 3t 40% |
+| `enemy_mimic_tongue` | one enemy, rank 1–2 | 85 | 3 | 5–8 blunt; stun 1t 35% |
+| `enemy_mimic_spit` | one enemy, any rank | 88 | 3 | 5–8 blight; blight 3t ×2 60% |
+| `enemy_thrall_strike` | one enemy, rank 1 | 88 | – | 5–8 slash |
+| `enemy_thrall_shove` | one enemy, rank 1 | 85 | 3 | 3–5 blunt; stun 1t 25% |
+
+### Encounters
+
+| id | dungeon | kind | depths | weight | creatures (front → back) |
+|---|---|---|---|---|---|
+| `oss_two_soldiers` | ossuary | combat | 1 | 10 | skeleton_soldier, skeleton_soldier |
+| `oss_soldier_archer` | ossuary | combat | 1 | 10 | skeleton_soldier, skeleton_archer |
+| `oss_ghoul_rats` | ossuary | combat | 1 | 8 | ghoul, bone_rat_swarm |
+| `oss_rat_tide` | ossuary | combat | 1 | 6 | bone_rat_swarm, bone_rat_swarm, bone_rat_swarm |
+| `oss_soldier_acolyte` | ossuary | combat | 1 | 7 | skeleton_soldier, crypt_acolyte |
+| `oss_lone_ghoul` | ossuary | combat | 1 | 4 | ghoul |
+| `oss_patrol` | ossuary | combat | 1–2 | 5 | skeleton_soldier, skeleton_soldier, skeleton_archer |
+| `oss_ghoul_pack` | ossuary | combat | 2 | 8 | ghoul, ghoul, bone_rat_swarm |
+| `oss_firing_line` | ossuary | combat | 2 | 8 | skeleton_soldier, skeleton_archer, skeleton_archer |
+| `oss_tended_dead` | ossuary | combat | 2 | 8 | skeleton_soldier, ghoul, crypt_acolyte |
+| `oss_gravediggers` | ossuary | combat | 2 | 6 | ghoul, crypt_acolyte, crypt_acolyte |
+| `oss_levy` | ossuary | combat | 3+ | 8 | skeleton_soldier, skeleton_soldier, skeleton_archer, crypt_acolyte |
+| `oss_feeding` | ossuary | combat | 3+ | 8 | ghoul, ghoul, bone_rat_swarm, bone_rat_swarm |
+| `oss_deep_choir` | ossuary | combat | 3+ | 7 | skeleton_soldier, ghoul, skeleton_archer, crypt_acolyte |
+| `oss_necropolis` | ossuary | combat | 3+ | 6 | ghoul, skeleton_soldier, crypt_acolyte, crypt_acolyte |
+| `oss_plague_run` | ossuary | combat | 3+ | 5 | bone_rat_swarm, bone_rat_swarm, ghoul, skeleton_archer |
+| `oss_grave_knight` | ossuary | elite | 1 | 10 | grave_knight |
+| `oss_knight_and_squire` | ossuary | elite | 2 | 6 | grave_knight, skeleton_archer |
+| `oss_knight_retinue` | ossuary | elite | 2 | 10 | grave_knight, skeleton_soldier, crypt_acolyte |
+| `oss_knight_vigil` | ossuary | elite | 3+ | 10 | grave_knight, skeleton_soldier, skeleton_archer, crypt_acolyte |
+| `oss_twin_knights` | ossuary | elite | 3+ | 6 | grave_knight, grave_knight, crypt_acolyte |
+| `boss_bone_warden` | ossuary | boss | 1 | 1 | bone_warden |
+| `boss_rat_mother` | ossuary | boss | 2 | 1 | rat_mother, bone_rat_swarm |
+| `boss_choir_of_teeth` | ossuary | boss | 3 | 1 | choir_of_teeth |
+| `cat_two_cultists` | crimson_cathedral | combat | 1 | 10 | blood_cultist, blood_cultist |
+| `cat_cultist_hound` | crimson_cathedral | combat | 1 | 9 | blood_cultist, beast_hound |
+| `cat_zealot_priest` | crimson_cathedral | combat | 1 | 8 | flagellant_zealot, crimson_priest |
+| `cat_kennel` | crimson_cathedral | combat | 1 | 6 | beast_hound, beast_hound |
+| `cat_lone_thrall` | crimson_cathedral | combat | 1 | 4 | vampire_thrall |
+| `cat_cultist_priest` | crimson_cathedral | combat | 1 | 6 | blood_cultist, crimson_priest |
+| `cat_congregation` | crimson_cathedral | combat | 2 | 8 | blood_cultist, blood_cultist, crimson_priest |
+| `cat_procession` | crimson_cathedral | combat | 2 | 8 | flagellant_zealot, flagellant_zealot, crimson_priest |
+| `cat_hunt` | crimson_cathedral | combat | 2 | 8 | beast_hound, beast_hound, blood_cultist |
+| `cat_thrall_and_keepers` | crimson_cathedral | combat | 2 | 8 | vampire_thrall, blood_cultist, crimson_priest |
+| `cat_two_thralls` | crimson_cathedral | combat | 2 | 5 | vampire_thrall, vampire_thrall |
+| `cat_high_mass` | crimson_cathedral | combat | 3+ | 8 | flagellant_zealot, blood_cultist, crimson_priest, crimson_priest |
+| `cat_wedding_party` | crimson_cathedral | combat | 3+ | 8 | vampire_thrall, vampire_thrall, crimson_priest |
+| `cat_blood_hunt` | crimson_cathedral | combat | 3+ | 7 | beast_hound, beast_hound, flagellant_zealot, crimson_priest |
+| `cat_vigil` | crimson_cathedral | combat | 3+ | 6 | vampire_thrall, flagellant_zealot, blood_cultist, crimson_priest |
+| `cat_penitents` | crimson_cathedral | combat | 3+ | 5 | flagellant_zealot, flagellant_zealot, beast_hound, blood_cultist |
+| `cat_executioner` | crimson_cathedral | elite | 1 | 10 | executioner |
+| `cat_executioner_and_hound` | crimson_cathedral | elite | 2 | 6 | executioner, beast_hound |
+| `cat_public_execution` | crimson_cathedral | elite | 2 | 10 | executioner, blood_cultist, crimson_priest |
+| `cat_tribunal` | crimson_cathedral | elite | 3+ | 10 | executioner, flagellant_zealot, vampire_thrall, crimson_priest |
+| `cat_two_headsmen` | crimson_cathedral | elite | 3+ | 6 | executioner, executioner, crimson_priest |
+| `boss_vicar_sanguis` | crimson_cathedral | boss | 1 | 1 | vicar_sanguis |
+| `boss_bleeding_saint` | crimson_cathedral | boss | 2 | 1 | blood_cultist, bleeding_saint |
+| `boss_red_bride` | crimson_cathedral | boss | 3 | 1 | red_bride, vampire_thrall |
+| `mimic` | ossuary | special | 1+ | 1 | mimic |
+| `special_mimic` | ossuary | special | 1+ | 1 | mimic |
+| `mimic_cathedral` | crimson_cathedral | special | 1+ | 1 | mimic |
+| `ambush_grave_robbers` | ossuary | special | 1+ | 1 | ghoul, ghoul |
+| `ambush_cult_cell` | crimson_cathedral | special | 1+ | 1 | blood_cultist, blood_cultist, flagellant_zealot |
+
+
+ [32m✓[39m src/sim/combat/docgen.bench.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 3[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m   Start at [22m 17:37:35
+[2m   Duration [22m 102ms[2m (transform 44%, import 41%, tests 9%, worker 6%)[22m

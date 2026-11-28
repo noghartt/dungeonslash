@@ -1,40 +1,52 @@
-import { navigate } from '../../app/game';
+/**
+ * Character screen (GDD §11): a frame with tabs. Tabs are collected from every `src/ui/<area>/character-tab.tsx`
+ * (sheet, body & mind and tactics from src/ui/character; gear from src/ui/inventory) and sorted by `order`.
+ */
+import { back, navigate } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
 import { hero } from '../../app/store';
-import { BODY_PARTS, CHARACTER_TABS, STRESS_MAX, STRESS_RESOLVE_THRESHOLD } from '../../data/ids';
-import type { CharacterTab } from '../../data/ids';
-import { partHpSplit, BLANK_HERO_HP } from '../../sim/defaults';
-import { Bar, Tabs, Tooltip } from '../base';
-import { BackButton, Skeleton } from './skeleton';
+import { getOrigin } from '../../data/origins';
+import { Button, Panel, Tabs } from '../base';
+import { collectTabs, resolveTab } from '../character/tabs';
+import type { CharacterTabModule } from '../character/tabs';
+import '../character/character.css';
 
-/** PLACEHOLDER (ui-character, Phase 3): paper doll, body diagram, stats, traumas, scrolls, tactics (GDD §11). */
+const TABS = collectTabs(import.meta.glob<CharacterTabModule>('../*/character-tab.tsx', { eager: true }));
+
 export function CharacterScreen({ params }: ScreenProps) {
-  const tab = (CHARACTER_TABS as readonly string[]).includes(params['tab'] ?? '') ? (params['tab'] as CharacterTab) : 'equipment';
   const h = hero.value;
-  // real maxima come from computeStats + partMaxHp once sim/stats and sim/body exist
-  const max = partHpSplit(BLANK_HERO_HP);
+  const active = resolveTab(TABS, params['tab']);
+  const Content = active?.Component;
   return (
-    <div class="ds-screen">
-      <Skeleton screen="character" title={h ? `${h.name} — level ${h.level} ${h.origin}` : 'Hero'} note={`Tab "${tab}" goes here.`} nav={false}>
-        <Tabs testid="character-tab" tabs={CHARACTER_TABS.map((id) => ({ id, label: id }))} active={tab} onChange={(id) => navigate('character', { tab: id })} />
-        {h && tab === 'body' && (
-          <div class="ds-col" style={{ marginBottom: '4px' }} data-testid="character-body">
-            {BODY_PARTS.map((part) => (
-              <div key={part} class="ds-field">
-                <span class="ds-label">{part}</span>
-                <Bar testid={`character-part-${part}`} kind="hp" value={h.body.parts[part].hp} max={max[part]} label width={120} />
-              </div>
-            ))}
-            <div class="ds-field">
-              <span class="ds-label">Stress</span>
-              <Tooltip title="Stress" content={`Resolve is tested at ${STRESS_RESOLVE_THRESHOLD}.\nAt ${STRESS_MAX} the heart gives out.`}>
-                <Bar testid="character-stress" kind="stress" value={h.mind.stress} max={STRESS_MAX} marker={STRESS_RESOLVE_THRESHOLD} label width={120} />
-              </Tooltip>
-            </div>
-          </div>
+    <div class="ds-screen ds-char" data-testid="character-screen">
+      <header class="ds-char-bar">
+        <span class="ds-heading ds-char-bar__name" data-testid="character-name">
+          {h ? h.name : 'No hero'}
+        </span>
+        {h && (
+          <span class="ds-label ds-char-bar__sub">
+            Level {h.level} {getOrigin(h.origin).name}
+          </span>
         )}
-        <BackButton />
-      </Skeleton>
+        <span class="ds-grow" />
+        {h && h.skillPoints > 0 && <span class="ds-char-bar__points">{h.skillPoints} unspent</span>}
+        <Button testid="character-open-tree" size="small" onClick={() => navigate('tree')}>
+          Tree
+        </Button>
+        <Button testid="character-back" size="small" sound="close" onClick={() => back()}>
+          Back
+        </Button>
+      </header>
+      <Tabs
+        testid="character-tab"
+        class="ds-char-tabs"
+        tabs={TABS.map((t) => ({ id: t.id, label: t.label }))}
+        active={active?.id ?? ''}
+        onChange={(id) => navigate('character', { ...params, tab: id })}
+      />
+      <Panel variant="plain" class="ds-char-body" testid={`character-content-${active?.id ?? 'none'}`}>
+        {Content ? <Content /> : <div class="ds-char-empty">Nothing to show.</div>}
+      </Panel>
     </div>
   );
 }
