@@ -4,6 +4,14 @@ import { ORIGINS, type ItemBaseId } from '../../../data/ids';
 import { blankHero } from '../../../sim/defaults';
 import { ACTOR_ANIMS } from '../types';
 import { createHeroActor, heroLook } from './index';
+import { heroDef } from './actor';
+import { heroClips } from './clips';
+import { HEAD_ITEMS } from './heads';
+import { weaponVisual } from './weapons';
+import { RigActor, type RigActorState } from '../rig-actor';
+import { HERO_SKELETON } from '../../pixel/styleframe/hero';
+import { PixelBuffer } from '../../pixel/buffer';
+import { PAL } from '../../pixel/palette';
 import { CHEST_LOOKS, FOOT_LOOKS, HAND_LOOKS, LEG_LOOKS } from './armor';
 import { lookOf, ORIGIN_KITS } from './kits';
 import { OFFHANDS, WEAPONS } from './weapons';
@@ -18,7 +26,7 @@ describe('hero paper doll', () => {
     for (const id of bySlot('legs')) expect(LEG_LOOKS[id], id).toBeDefined();
     for (const id of bySlot('feet')) expect(FOOT_LOOKS[id], id).toBeDefined();
     for (const id of bySlot('hands')) expect(HAND_LOOKS[id], id).toBeDefined();
-    expect(bySlot('head').length).toBeGreaterThanOrEqual(5);
+    for (const id of bySlot('head')) expect(HEAD_ITEMS[id], id).toBeDefined();
   });
 
   it('renders every main-hand, off-hand and head base without errors', () => {
@@ -79,6 +87,79 @@ describe('hero paper doll', () => {
     expect(done).toBe(1);
     expect(a.anim).toBe('dead');
     expect(a.attach('head')![0]).toBeLessThan(-200);
+  });
+
+  it('never clips a frame: each loadout measures a canvas that holds every pose of its longest reach', () => {
+    const opaque = (b: PixelBuffer) => b.data.reduce((n, c) => n + (c >>> 24 ? 1 : 0), 0);
+    const loadouts: [string, ItemBaseId, ItemBaseId?][] = [['zweihander', 'zweihander'], ['halberd', 'halberd'], ['spear', 'spear'], ['torch', 'longsword', 'torch'], ['censer', 'mace', 'holy_censer']];
+    for (const [name, main, off] of loadouts) {
+      const look = lookOf('templar', { ...ORIGIN_KITS.templar, mainHand: { baseId: main, rarity: 'common' }, offHand: off ? { baseId: off, rarity: 'common' } : undefined });
+      const def = heroDef(look);
+      const pad = 40;
+      const big = { ...def, size: { w: def.size.w + 2 * pad, h: def.size.h + 2 * pad, origin: [def.size.origin[0] + pad, def.size.origin[1] + pad] as const } };
+      for (const anim of new RigActor(def).anims) {
+        const d = def.clips[anim]!.timing.duration;
+        for (let t = 0; t < d; t += 125) {
+          const a = new RigActor(def);
+          const b = new RigActor(big);
+          for (const x of [a, b]) {
+            x.play(anim);
+            x.update(t);
+          }
+          expect(opaque(a.frame({ flip: false }).buf), `${name} ${anim} @${t}`).toBe(opaque(b.frame({ flip: false }).buf));
+        }
+      }
+    }
+  }, 60_000);
+
+  it('builds defs from the drawn fields only, copied: later mutation of a look changes nothing; the cache is bounded', () => {
+    const look = lookOf('hunter');
+    const def = heroDef(look);
+    expect(heroDef({ ...look, equipment: { ...look.equipment, ring1: { baseId: 'iron_band', rarity: 'rare', relicId: 'x' } } })).toBe(def);
+    look.equipment.mainHand = { baseId: 'zweihander', rarity: 'common' };
+    expect(def.size).toEqual(heroDef(lookOf('hunter')).size);
+    expect(heroDef(look)).not.toBe(def);
+    for (const id of Object.keys(WEAPONS) as ItemBaseId[]) for (const r of ['common', 'magic', 'rare', 'cursed'] as const) heroDef(lookOf('templar', { mainHand: { baseId: id, rarity: r } }));
+    // the most recently used survive, the first ones were dropped and rebuild as fresh objects
+    expect(heroDef(lookOf('hunter'))).not.toBe(def);
+  });
+
+  it('places every light on its art, only while shown: belt lantern on its bone, no off-hand light while drinking, each eldritch eye', () => {
+    const grave = createHeroActor(lookOf('gravedigger')) as RigActor;
+    const lantern = grave.lights(0, 0)[0]!;
+    expect(lantern.y).toBeGreaterThan(-50); // at the belt, not up at the chest
+    expect(lantern.y).toBeLessThan(-20);
+    const torchLook = lookOf('templar', { ...ORIGIN_KITS.templar, offHand: { baseId: 'torch', rarity: 'common' } });
+    const torch = createHeroActor(torchLook);
+    expect(torch.lights(0, 0).length).toBe(1);
+    torch.play('use_item');
+    expect(torch.lights(0, 0).length).toBe(0);
+    const eyeL = createHeroActor(lookOf('templar', ORIGIN_KITS.templar, { eyes: { eyeL: 'eldritch', eyeR: 'intact' } }));
+    const [glow] = eyeL.lights(0, 0);
+    const at = eyeL.attach('eyeL')!;
+    expect([glow!.x, glow!.y]).toEqual([at[0], at[1]]);
+  });
+
+  it('gates gore: no blade smear without a sword arm, a bandage instead of blood on a mangled limb with gore off', () => {
+    const w = weaponVisual('serrated_cleaver');
+    const swing = heroClips({ weapon: w, off: 'none' }, HERO_SKELETON).swing_heavy!;
+    const st: RigActorState = { parts: {}, statuses: [], condition: {}, seed: 0, elite: false, phase: 0, t: 0, anim: 'swing_heavy' };
+    const t = swing.timing.duration * 0.4;
+    const drawn = (s: RigActorState) => {
+      const b = new PixelBuffer(400, 300);
+      swing.overlay!(b, t, [200, 250], { ...s, t });
+      return b.bounds() !== undefined;
+    };
+    expect(drawn(st)).toBe(true);
+    expect(drawn({ ...st, parts: { armR: 'severed' } })).toBe(false);
+    expect(drawn({ ...st, parts: { armR: 'mangled' } })).toBe(false);
+    const blood = new Set<number>([PAL.blood[3]!, PAL.blood[5]!]);
+    const bloodCount = (gore: 'off' | 'full') => {
+      const a = createHeroActor(lookOf('templar', ORIGIN_KITS.templar, { parts: { head: 'ok', torso: 'ok', armL: 'ok', armR: 'ok', legL: 'mangled', legR: 'ok' } }));
+      a.setCondition({ gore });
+      return a.frame().buf.data.filter((c) => blood.has(c)).length;
+    };
+    expect(bloodCount('off')).toBeLessThan(bloodCount('full'));
   });
 
   it('keeps the far hand on a two-handed grip', () => {

@@ -43,14 +43,15 @@ export function stanceFor(l: Loadout): Pose {
         Object.assign(base, { armB: 0.35, foreB: 1.15, weaponB: -0.9 });
         break;
       case 'censer':
-        // the censer swings on its chain in front of the body
-        Object.assign(base, { armB: 0.8, foreB: 0.35, weaponB: -1.2 });
+        // the censer held out at shoulder height, swinging on its chain ahead of the body, clear of the weapon
+        Object.assign(base, { armB: 1.35, foreB: 0.1, weaponB: -1.2 });
         break;
       case 'torch':
         Object.assign(base, { armB: 0.9, foreB: 1.1, weaponB: 0.6 });
         break;
       case 'lantern':
-        Object.assign(base, { armB: 0.45, foreB: 0.6, weaponB: -1.4 });
+        // held out at chest height ahead of the body, clear of the weapon arm
+        Object.assign(base, { armB: 1.25, foreB: 0.25, weaponB: -1.4 });
         break;
       default:
         Object.assign(base, { armB: -0.2, foreB: 0.6 });
@@ -91,6 +92,22 @@ export function weaponDrop(st: RigActorState): number | undefined {
   return k < 0 ? undefined : Math.min(1, k * k);
 }
 
+/** Keep the weapon tip (plus its head) above the floor line (y = 0 at the rig origin) by tipping the weapon up. */
+function grounded(sk: Skeleton, pose: Pose): Pose {
+  const w = solve(sk, pose, 0, 0).weaponF;
+  if (!w) return pose;
+  const lift = -3; // the head's half-width above the floor
+  if (w.y1 <= lift) return pose;
+  const c = (lift - w.y0) / (w.len || 1);
+  if (c <= -1 || c >= 1) return pose;
+  // the closest world angle whose tip lies on the line (dir(a) = [sin a, cos a]): same side (forward/back)
+  const side = Math.sin(w.angle) >= 0 ? 1 : -1;
+  const target = side * Math.acos(c);
+  let da = target - w.angle;
+  da = Math.atan2(Math.sin(da), Math.cos(da));
+  return addPoses(pose, { angles: { weaponF: da } });
+}
+
 /** Clips for a loadout. `sk` is the hero skeleton (IK for two-handed grips and drinking). */
 export function heroClips(l: Loadout, sk: Skeleton): Partial<Record<ActorAnim, RigClip>> {
   const stance = stanceFor(l);
@@ -106,6 +123,11 @@ export function heroClips(l: Loadout, sk: Skeleton): Partial<Record<ActorAnim, R
     const armBLimp = parts.armL === 'mangled';
     if (armFLimp) pose = addPoses(pose, { angles: { armF: -(pose.angles?.armF ?? 0) + 0.15, foreF: -(pose.angles?.foreF ?? 0) + 0.25, weaponF: -(pose.angles?.weaponF ?? 0) - 1.3 } });
     if (parts.legR === 'mangled' || parts.legL === 'mangled') pose = addPoses(pose, { root: [0, 3], angles: { thighF: 0.15, shinF: -0.45, torso: 0.12 } });
+    // one leg gone (no prosthesis): the other plants under the body, the hips sag
+    if (anim !== 'death' && anim !== 'dead' && anim !== 'flee') {
+      if (parts.legR === 'severed') pose = addPoses(pose, { root: [0, 1], angles: { thighB: -(pose.angles?.thighB ?? 0) + 0.08, shinB: -(pose.angles?.shinB ?? 0), torso: 0.06 } });
+      else if (parts.legL === 'severed') pose = addPoses(pose, { root: [0, 1], angles: { thighF: -(pose.angles?.thighF ?? 0) + 0.1, shinF: -(pose.angles?.shinF ?? 0) - 0.05, torso: 0.06 } });
+    }
     if (st.condition.deathsDoor && (anim === 'idle' || anim === 'walk')) {
       // hunched, swaying, the free hand pressed to the wound
       pose = addPoses(pose, { root: [0, 3 + (osc(stepTime(st.t, 6), 1900, 1) > 0.4 ? 1 : 0)], angles: { torso: 0.32 + osc(stepTime(st.t, 6), 1900, 0.05), head: 0.25, thighF: 0.15, shinF: -0.4, armF: -0.2, weaponF: -0.4 } });
@@ -115,6 +137,8 @@ export function heroClips(l: Loadout, sk: Skeleton): Partial<Record<ActorAnim, R
         pose = solveTwoBoneIK(sk, pose, 'armB', 'foreB', [t.x0 + (t.x1 - t.x0) * 0.45 + 2, t.y0 + (t.y1 - t.y0) * 0.45], -1);
       }
     }
+    // a long weapon never goes through the floor: its tip comes to rest on the flagstones instead
+    if (anim !== 'dead' && parts.armR !== 'severed') pose = grounded(sk, pose);
     if (two && !armBLimp && parts.armL !== 'severed' && anim !== 'use_item' && anim !== 'death' && anim !== 'dead' && anim !== 'flee') {
       // the far hand on the grip, behind the near hand
       const xf = solve(sk, pose, 0, 0);
@@ -134,6 +158,8 @@ export function heroClips(l: Loadout, sk: Skeleton): Partial<Record<ActorAnim, R
   const smear = (c: Clip, from: number, to: number): RigClip['overlay'] => (buf, t, origin, st) => {
     const p = t / c.duration;
     if (p < from || p > to) return;
+    // no blade, no trail: unarmed, or the sword arm hangs mangled or is gone
+    if (w.cls === 'unarmed' || st.parts.armR === 'severed' || st.parts.armR === 'mangled') return;
     const smooth = { ...c, fps: 0 };
     drawSmearTrail(buf, sk, (tt) => finish(sampleClip(smooth, tt), st, 'swing_heavy'), Math.floor(t / (1000 / 12)) * (1000 / 12), {
       bone: 'weaponF',
@@ -190,13 +216,15 @@ export function heroClips(l: Loadout, sk: Skeleton): Partial<Record<ActorAnim, R
     ],
     { impact: 0.45 },
   );
+  // a sword's point comes up to the chest; a spear or polearm is already level and drives straight in
+  const thrustTip = w.cls === 'spear' || w.cls === 'polearm' ? 0.2 : 0.75;
   const thrust = attack(
     stance,
     850,
     [
       [0.32, { root: [-4, 1], angles: { torso: -0.12, armF: -0.4, foreF: 0.3, weaponF: 0.4, thighF: -0.1, thighB: 0.15 } }, ease.out],
-      [0.45, { root: [10, 2], angles: { torso: 0.3, armF: 1.0, foreF: -0.9, weaponF: 0.75, thighF: 0.35, shinF: -0.4, thighB: -0.3, shinB: 0.2 } }, ease.in],
-      [0.62, { root: [10, 2], angles: { torso: 0.3, armF: 0.95, foreF: -0.85, weaponF: 0.75, thighF: 0.35, shinF: -0.4, thighB: -0.3, shinB: 0.2 } }],
+      [0.45, { root: [10, 2], angles: { torso: 0.3, armF: 1.0, foreF: -0.9, weaponF: thrustTip, thighF: 0.35, shinF: -0.4, thighB: -0.3, shinB: 0.2 } }, ease.in],
+      [0.62, { root: [10, 2], angles: { torso: 0.3, armF: 0.95, foreF: -0.85, weaponF: thrustTip, thighF: 0.35, shinF: -0.4, thighB: -0.3, shinB: 0.2 } }],
     ],
     { impact: 0.45 },
   );
@@ -353,7 +381,7 @@ export function heroClips(l: Loadout, sk: Skeleton): Partial<Record<ActorAnim, R
     hit: { ...wrap(stock.hit, 'hit'), flash: hitFlash },
     stagger: wrap(stock.stagger, 'stagger'),
     dodge: wrap(stock.dodge, 'dodge'),
-    death: stock.death,
+    death: wrap(stock.death, 'death'),
     // one-shot: the plain corpse holds still, the dragged one ends off to the left and stays gone ('done' = gone)
     dead,
     swing_heavy: clip(chop, { overlay: smear(chop, 0.32, 0.46) }, 'swing_heavy'),

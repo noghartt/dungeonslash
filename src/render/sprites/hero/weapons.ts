@@ -107,36 +107,40 @@ export const WEAPONS: Partial<Record<ItemBaseId, WeaponVisual>> = {
     drawBlade(g, b, { from: 4, to: b.len, width: (t) => (t > 0.85 ? 1.4 * (1 - t) / 0.15 + 0.2 : 1.4), edgeSide: -1, rust: 0.4, seed: 21 });
     g.set(...P(b, 12, -1.6), 0);
   }),
-  longsword: V_('blade', 1, 30, (g, b) => {
+  longsword: V_('blade', 1, 34, (g, b) => {
     grip(g, b, -5, 1);
     pommel(g, b, -6);
     guard(g, b, 2, 4, ST[6]!, true);
     drawBlade(g, b, { from: 4, to: b.len, width: (t) => (t > 0.8 ? 1.7 * (1 - t) / 0.2 + 0.2 : 1.7), edgeSide: -1, seed: 22 });
     for (let d = 6; d < b.len - 6; d++) g.plot(...P(b, d), ST[3]!); // fuller
   }),
-  bastard_sword: V_('greatblade', 2, 37, (g, b) => {
-    grip(g, b, -9, 1);
-    pommel(g, b, -10);
-    guard(g, b, 2, 4, ST[6]!);
-    g.plot(...P(b, 4, 4), ST[5]!);
-    g.plot(...P(b, 4, -4), ST[5]!);
-    drawBlade(g, b, { from: 4, to: b.len, width: (t) => (t > 0.82 ? 1.9 * (1 - t) / 0.18 + 0.2 : 1.9), edgeSide: -1, seed: 23 });
-    for (let d = 6; d < b.len - 7; d++) g.plot(...P(b, d), ST[3]!);
-  }, -6),
-  zweihander: V_('greatblade', 2, 48, (g, b) => {
+  // hand-and-a-half: a 44 px blade, wider than the longsword, a grip long enough for both hands
+  bastard_sword: V_('greatblade', 2, 48, (g, b) => {
     grip(g, b, -11, 1);
-    pommel(g, b, -12, ST[7]!);
-    guard(g, b, 2, 6, ST[6]!, true);
-    // ricasso wrapped in leather and the parrying hooks
-    drawBlade(g, b, { from: 3, to: 11, width: () => 1.2, edgeSide: -1, seed: 24 });
-    for (let d = 4; d < 10; d++) g.plot(...P(b, d), d % 2 ? R[2]! : R[4]!);
-    g.plot(...P(b, 11, 3), ST[6]!);
-    g.plot(...P(b, 11, -3), ST[6]!);
-    g.plot(...P(b, 10, 3.5), ST[4]!);
-    g.plot(...P(b, 10, -3.5), ST[4]!);
-    drawBlade(g, b, { from: 12, to: b.len, width: (t) => (t > 0.85 ? 2.4 * (1 - t) / 0.15 + 0.3 : 2.4 - t * 0.4), edgeSide: -1, seed: 25 });
-    for (let d = 13; d < b.len - 8; d++) g.plot(...P(b, d), ST[3]!);
-  }, -7),
+    pommel(g, b, -12);
+    guard(g, b, 2, 5, ST[6]!);
+    g.plot(...P(b, 4, 5), ST[5]!);
+    g.plot(...P(b, 4, -5), ST[5]!);
+    drawBlade(g, b, { from: 4, to: b.len, width: (t) => (t > 0.84 ? 2.3 * (1 - t) / 0.16 + 0.3 : 2.3), edgeSide: -1, seed: 23 });
+    for (let d = 6; d < b.len - 8; d++) g.plot(...P(b, d), ST[3]!);
+  }, -8),
+  // the greatsword: a 60 px blade over 3 px wide, leather-wrapped ricasso with parrying hooks, a long two-hand grip
+  zweihander: V_('greatblade', 2, 74, (g, b) => {
+    grip(g, b, -15, 1);
+    pommel(g, b, -16, ST[7]!);
+    guard(g, b, 2, 7, ST[6]!, true);
+    drawBlade(g, b, { from: 3, to: 13, width: () => 1.5, edgeSide: -1, seed: 24 });
+    for (let d = 4; d < 12; d++) g.plot(...P(b, d), d % 2 ? R[2]! : R[4]!);
+    for (const sd of [3.5, -3.5]) {
+      g.plot(...P(b, 13, sd), ST[6]!);
+      g.plot(...P(b, 12, sd * 1.15), ST[4]!);
+    }
+    drawBlade(g, b, { from: 14, to: b.len, width: (t) => (t > 0.86 ? 3.1 * (1 - t) / 0.14 + 0.3 : 3.1 - t * 0.5), edgeSide: -1, seed: 25 });
+    for (let d = 15; d < b.len - 9; d++) {
+      g.plot(...P(b, d, 0.4), ST[3]!);
+      g.plot(...P(b, d, -0.6), ST[4]!);
+    }
+  }, -11),
   hatchet: V_('axe', 1, 21, (g, b, c) => {
     shaft(g, b, -3, 19, 1.3, WOOD, c.light);
     head(g, b, [[13, 1], [13, -6], [15, -8], [20, -8], [21, -5], [19, 2], [14, 2]], IRON, c.light, -1);
@@ -176,30 +180,40 @@ export const WEAPONS: Partial<Record<ItemBaseId, WeaponVisual>> = {
       g.plot(Math.round(x + Math.cos(a) * 4.6), Math.round(y + Math.sin(a) * 4.6), ST[4]!);
     }
   }),
-  warhammer: V_('greatblunt', 2, 36, (g, b, c) => {
-    shaft(g, b, -11, 34, 1.4, IRON, c.light);
-    grip(g, b, -11, -2);
-    // hammer face forward (edge side) and a back spike
-    head(g, b, [[30, 0], [30, -6], [36, -6], [36, 0]], BRIGHT, c.light);
-    head(g, b, [[31, 0], [31, 5], [33, 9], [35, 0]], IRON, c.light);
-    g.line(...P(b, 33, -6), ...P(b, 33, 0), ST[2]!);
-  }, -8),
-  spear: V_('spear', 1, 46, (g, b, c) => {
-    shaft(g, b, -10, 38, 1.1, WOOD, c.light);
-    // leaf blade with a socket
-    head(g, b, [[36, 0], [39, -2.3], [44, -2.2], [48, 0], [44, 2.2], [39, 2.3]], BRIGHT, c.light);
-    g.line(...P(b, 37), ...P(b, 46), ST[3]!);
-    g.plot(...P(b, 36, 1.5), ST[2]!);
-    g.plot(...P(b, 35, 0), R[4]!);
+  // a 9x7 hammer face forward (edge side) and a hooked back spike on an iron-strapped haft
+  warhammer: V_('greatblunt', 2, 44, (g, b, c) => {
+    shaft(g, b, -12, 42, 1.4, DARKWOOD, c.light);
+    for (const d of [20, 28]) g.line(...P(b, d, -1.5), ...P(b, d, 1.5), ST[4]!);
+    grip(g, b, -12, -2);
+    head(g, b, [[34, 1], [34, -7], [43, -7], [43, 1]], BRIGHT, c.light);
+    g.line(...P(b, 34, -7), ...P(b, 43, -7), ST[7]!);
+    g.line(...P(b, 38.5, -7), ...P(b, 38.5, 1), ST[2]!);
+    head(g, b, [[35, 1], [35, 4], [38, 10], [42, 1]], IRON, c.light);
+    g.plot(...P(b, 44, -3), ST[6]!);
+  }, -10),
+  // a long ash spear (over 100 px, taller than its bearer) with a leaf blade, socket and binding
+  spear: V_('spear', 1, 92, (g, b, c) => {
+    const L = b.len;
+    shaft(g, b, -14, L - 11, 1.1, WOOD, c.light);
+    // a broad 15 px leaf blade with a midrib, on a socket bound in leather
+    head(g, b, [[L - 13, 0], [L - 9, -3.6], [L - 3, -3.4], [L + 3, 0], [L - 3, 3.4], [L - 9, 3.6]], BRIGHT, c.light);
+    g.line(...P(b, L - 12), ...P(b, L + 1), ST[3]!);
+    g.line(...P(b, L - 8, -3), ...P(b, L, -1), ST[7]!);
+    g.fillRect(...P(b, L - 15).map((v) => v - 1) as [number, number], 3, 3, ST[3]!);
+    g.line(...P(b, L - 17, -1.4), ...P(b, L - 17, 1.4), R[4]!);
+    g.line(...P(b, L - 19, -1.4), ...P(b, L - 19, 1.4), R[2]!);
+    grip(g, b, -3, 3);
   }, -6),
-  halberd: V_('polearm', 2, 50, (g, b, c) => {
-    shaft(g, b, -12, 44, 1.3, DARKWOOD, c.light);
-    // axe blade on the edge side, a back hook, a spike
-    head(g, b, [[38, 0], [37, -4], [36, -8], [41, -9], [45, -7], [45, 0]], BRIGHT, c.light, -1);
-    head(g, b, [[40, 0], [39, 3], [42, 6], [42, 2]], IRON, c.light);
-    head(g, b, [[44, -1], [52, 0], [44, 1]], BRIGHT, c.light);
-    g.plot(...P(b, 41, -1), ST[2]!);
-  }, -8),
+  // a 100+ px pole: broad axe blade on the edge side, a back hook, a long top spike, iron langets down the shaft
+  halberd: V_('polearm', 2, 92, (g, b, c) => {
+    const L = b.len;
+    shaft(g, b, -16, L - 4, 1.3, DARKWOOD, c.light);
+    g.line(...P(b, L - 22, 1.3), ...P(b, L - 10, 1.3), ST[4]!);
+    head(g, b, [[L - 12, 0], [L - 13, -5], [L - 15, -10], [L - 9, -11], [L - 3, -9], [L - 3, 0]], BRIGHT, c.light, -1);
+    head(g, b, [[L - 9, 0], [L - 10, 3], [L - 7, 8], [L - 6, 2]], IRON, c.light);
+    head(g, b, [[L - 4, -1.5], [L + 8, 0], [L - 4, 1.5]], BRIGHT, c.light);
+    g.plot(...P(b, L - 7, -1), ST[2]!);
+  }, -14),
   stiletto: V_('dagger', 1, 16, (g, b) => {
     grip(g, b, -3, 1, S[1]!, S[3]!);
     pommel(g, b, -4, ST[7]!);
@@ -301,62 +315,110 @@ function shieldFace(g: PixelBuffer, cx: number, cy: number, kite: boolean): void
   }
 }
 
-const PISTOL_ROWS: [number, number, number][] = [];
-void PISTOL_ROWS;
-
+/**
+ * Flintlock pistol (about 19 px from butt to muzzle, 3-4 px thick) or blunderbuss (24 px, flared brass bell):
+ * a curved rust-wood grip down-back from the hand, a lit steel barrel over a wooden forestock, a brass lock
+ * plate with the hammer cocked above it. Bone space: d forward along the barrel, s up.
+ */
 function firearm(g: PixelBuffer, b: BoneXf, long: boolean): void {
-  // stock in the hand, barrel forward along the bone, brass fittings
-  const len = long ? 18 : 13;
-  for (let d = -2; d <= 3; d++) {
-    g.plot(...P(b, d, -1), R[4]!);
-    g.plot(...P(b, d, -2), d < 1 ? R[5]! : R[3]!);
+  const len = long ? 20 : 15;
+  const at = (d: number, sd: number, c: number) => g.plot(...P(b, d, sd), c);
+  // grip curving down and back from the hand to a brass butt cap
+  for (let k = 0; k <= 4; k++) {
+    for (let w = 0; w < 3; w++) at(-k * 0.7 + w, -1 - k, w === 0 ? R[2]! : w === 1 ? R[4]! : R[3]!);
   }
-  g.plot(...P(b, -2, -3), R[4]!);
-  for (let d = 2; d <= len; d++) {
-    g.plot(...P(b, d, 0), ST[5]!);
-    g.plot(...P(b, d, 1), ST[3]!);
+  at(-3, -6, G[4]!);
+  at(-2, -6, G[3]!);
+  // forestock under the barrel
+  for (let d = 0; d <= len - (long ? 6 : 4); d++) at(d, -1, d < 3 ? R[4]! : R[3]!);
+  // barrel: lit top row, shadowed bottom row
+  for (let d = 0; d <= len; d++) {
+    at(d, 1, ST[6]!);
+    at(d, 0, ST[3]!);
   }
-  g.plot(...P(b, 3, 1), G[4]!);
-  g.plot(...P(b, 4, 2), ST[6]!); // hammer
+  // lock plate, hammer and frizzen
+  at(1, 0, G[5]!);
+  at(2, 0, G[3]!);
+  at(1, -1, G[3]!);
+  at(0, 2, ST[5]!);
+  at(-1, 3, ST[4]!);
+  at(3, 2, ST[4]!);
   if (long) {
-    // flared muzzle
-    g.plot(...P(b, len, 2), G[5]!);
-    g.plot(...P(b, len, -1), G[3]!);
-    g.plot(...P(b, len + 1, 2), G[4]!);
-    g.plot(...P(b, len + 1, -1), G[2]!);
-    g.plot(...P(b, 9, 1), G[4]!);
+    for (const d of [8, 13]) {
+      at(d, 0, G[4]!);
+      at(d, 1, G[5]!);
+    }
+    // the flared bell
+    for (let d = len - 2; d <= len + 2; d++) {
+      const flare = Math.max(0, d - (len - 2)) * 0.5;
+      for (let sd = -flare; sd <= 1 + flare; sd += 0.5) at(d, sd, sd > 0.5 + flare - 0.6 ? G[5]! : sd < -flare + 0.6 ? G[2]! : G[4]!);
+    }
+    at(len + 2, 0.5, INK);
+  } else {
+    at(len, 0, G[3]!);
+    at(len, 1, G[5]!);
   }
 }
 
+/** The occultist's grimoire: a closed violet tome (11x9) with a gold clasp, page edges and a staring eye sigil. */
 function grimoire(g: PixelBuffer, b: BoneXf, t: number): void {
-  const [x, y] = P(b, 2);
-  // an open book: two leaning pages, a chained cover, a sigil glowing on the page
-  g.fillRect(x - 6, y - 4, 12, 7, (px) => (px < x ? B[5]! : B[4]!));
-  g.hline(x - 6, x + 5, y + 3, R[1]!);
-  g.vline(x, y - 4, y + 3, R[2]!);
-  g.hline(x - 7, x + 6, y + 4, R[2]!);
+  const [hx, hy] = P(b, 2);
+  const x = hx - 5;
+  const y = hy - 3;
+  // cover (lit upper-left edge, dark spine on the near side), page block on the fore edge
+  g.fillRect(x, y, 11, 9, V[2]!);
+  g.hline(x, x + 10, y, V[4]!);
+  g.vline(x, y, y + 8, V[3]!);
+  g.vline(x + 1, y + 1, y + 7, V[1]!);
+  g.hline(x, x + 10, y + 8, V[1]!);
+  for (let yy = y + 1; yy <= y + 7; yy++) g.plot(x + 10, yy, yy % 2 ? B[5]! : B[3]!);
+  // gold corners and the clasp across the fore edge
+  for (const [cx, cy] of [[x + 2, y + 1], [x + 9, y + 1], [x + 2, y + 7], [x + 9, y + 7]] as const) g.plot(cx, cy, G[4]!);
+  g.fillRect(x + 9, y + 3, 3, 3, G[3]!);
+  g.plot(x + 10, y + 4, G[6]!);
+  // the eye: bone almond, violet pupil that pulses (emissive)
+  const ex = x + 5;
+  const ey = y + 4;
+  g.hline(ex - 2, ex + 2, ey, B[6]!);
+  g.plot(ex - 1, ey - 1, B[5]!);
+  g.plot(ex + 1, ey - 1, B[5]!);
+  g.plot(ex - 1, ey + 1, B[4]!);
+  g.plot(ex + 1, ey + 1, B[4]!);
   const pulse = Math.floor(stepTime(t, 8) / 125) % 4;
-  g.plot(x - 3, y - 1, pulse > 1 ? V[6]! : V[4]!);
-  g.plot(x + 3, y - 1, pulse > 1 ? V[6]! : V[4]!);
-  g.plot(x - 3, y + 1, V[5]!);
-  g.plot(x + 3, y + 1, V[5]!);
-  g.line(x + 6, y + 4, x + 8, y + 8, ST[4]!);
+  g.plot(ex, ey, pulse > 1 ? V[6]! : V[4]!);
 }
 
+/** Holy censer: a 5x6 pierced brass bowl swinging on a three-link chain, an ember glowing through it, smoke. */
 function censer(g: PixelBuffer, b: BoneXf, t: number): void {
   const [hx, hy] = P(b, 1);
-  const swing = Math.round(Math.sin(stepTime(t, 10) / 220) * 3);
-  const cx = hx + swing;
-  const cy = hy + 9;
-  g.line(hx, hy, cx, cy - 3, ST[4]!);
-  g.fillEllipse(cx - 3, cy - 3, 7, 6, (x, y) => tone({ ramp: 'gold', base: 3, shadow: 1, light: 2, specular: true }, (cx - x + cy - y) / 3, x, y));
+  const swing = Math.sin(stepTime(t, 10) / 220) * 3;
+  const cx = Math.round(hx + swing);
+  const cy = hy + 11;
+  // chain: three links from the hand to the lid
+  for (let i = 0; i < 3; i++) {
+    const k0 = i / 3;
+    const k1 = (i + 0.7) / 3;
+    const ax = Math.round(hx + (cx - hx) * k0);
+    const ay = Math.round(hy + (cy - 4 - hy) * k0);
+    const zx = Math.round(hx + (cx - hx) * k1);
+    const zy = Math.round(hy + (cy - 4 - hy) * k1);
+    g.line(ax, ay, zx, zy, i % 2 ? ST[3]! : ST[5]!);
+  }
+  // lid knob and rim, the bowl with a lit left side and pierced holes, an ember behind them
+  g.plot(cx, cy - 4, G[6]!);
+  g.hline(cx - 1, cx + 1, cy - 3, G[4]!);
+  g.hline(cx - 2, cx + 2, cy - 2, G[5]!);
+  for (let yy = cy - 1; yy <= cy + 2; yy++) {
+    for (let xx = cx - 2; xx <= cx + 2; xx++) g.plot(xx, yy, xx === cx - 2 ? G[5]! : xx === cx + 2 ? G[2]! : G[3]!);
+  }
+  g.hline(cx - 1, cx + 1, cy + 3, G[2]!);
   g.plot(cx - 1, cy, INK);
-  g.plot(cx + 1, cy, G[7]!);
-  g.plot(cx, cy - 4, G[5]!);
-  // smoke curling up
+  g.plot(cx + 1, cy + 1, INK);
+  g.plot(cx, cy, G[7]!);
+  // smoke curling up from the lid
   for (let i = 0; i < 5; i++) {
     const k = ((t / 600 + i * 0.2) % 1 + 1) % 1;
-    g.plot(Math.round(cx + Math.sin(k * 6 + i) * 2), Math.round(cy - 5 - k * 14), k < 0.5 ? S[6]! : S[4]!);
+    g.plot(Math.round(cx + Math.sin(k * 6 + i) * 2), Math.round(cy - 6 - k * 14), k < 0.5 ? S[6]! : S[4]!);
   }
 }
 
@@ -374,16 +436,22 @@ function torch(g: PixelBuffer, b: BoneXf, t: number): void {
   }
 }
 
+/** A hand lantern (5x7 cage) hanging from its ring below the hand: brass cap and base, bars over glowing glass. */
 function heldLantern(g: PixelBuffer, b: BoneXf): void {
   const [x, y] = P(b, 1);
-  g.vline(x, y, y + 3, ST[4]!);
-  const cy = y + 4;
-  g.fillRect(x - 3, cy, 7, 1, G[2]!);
-  g.fillRect(x - 3, cy + 1, 7, 6, G[6]!);
-  g.fillRect(x - 1, cy + 2, 2, 3, G[7]!);
-  g.vline(x - 3, cy + 1, cy + 6, G[3]!);
-  g.vline(x + 3, cy + 1, cy + 6, G[2]!);
-  g.fillRect(x - 3, cy + 7, 7, 1, G[2]!);
+  g.vline(x, y, y + 2, ST[4]!);
+  g.plot(x - 1, y + 2, ST[3]!);
+  g.plot(x + 1, y + 2, ST[3]!);
+  const cy = y + 3;
+  g.hline(x - 1, x + 1, cy, G[4]!);
+  g.hline(x - 2, x + 2, cy + 1, G[3]!);
+  g.fillRect(x - 2, cy + 2, 5, 4, G[6]!);
+  g.fillRect(x - 1, cy + 3, 2, 2, G[7]!);
+  g.vline(x - 2, cy + 2, cy + 5, G[3]!);
+  g.vline(x + 2, cy + 2, cy + 5, G[2]!);
+  g.vline(x, cy + 2, cy + 5, G[4]!);
+  g.hline(x - 2, x + 2, cy + 6, G[2]!);
+  g.hline(x - 1, x + 1, cy + 7, G[1]!);
 }
 
 export const OFFHANDS: Partial<Record<ItemBaseId, OffVisual>> = {
@@ -392,9 +460,9 @@ export const OFFHANDS: Partial<Record<ItemBaseId, OffVisual>> = {
   flintlock_pistol: { cls: 'firearm', front: true, draw: (g, b) => firearm(g, b, false) },
   blunderbuss: { cls: 'firearm', front: true, draw: (g, b) => firearm(g, b, true) },
   grimoire_catalyst: { cls: 'catalyst', front: true, draw: (g, b, c) => grimoire(g, b, c.t), emissive: [V[6]!] },
-  holy_censer: { cls: 'censer', front: true, draw: (g, b, c) => censer(g, b, c.t), emissive: [G[7]!], light: (x, y) => ({ x, y: y + 9, radius: 40, color: LIGHT.candle, flicker: 0.2, seed: 41, intensity: 0.6 }) },
+  holy_censer: { cls: 'censer', front: true, draw: (g, b, c) => censer(g, b, c.t), emissive: [G[7]!], light: (x, y) => ({ x, y: y + 11, radius: 40, color: LIGHT.candle, flicker: 0.2, seed: 41, intensity: 0.6 }) },
   torch: { cls: 'torch', front: false, draw: (g, b, c) => torch(g, b, c.t), emissive: [G[5]!, G[7]!], light: (x, y) => ({ x, y: y - 14, radius: 150, color: LIGHT.torch, flicker: 0.18, seed: 42, intensity: 1 }) },
-  lantern: { cls: 'lantern', front: false, draw: (g, b) => heldLantern(g, b), emissive: [G[6]!, G[7]!], light: (x, y) => ({ x, y: y + 7, radius: 120, color: LIGHT.lantern, flicker: 0.08, seed: 43, intensity: 0.9 }) },
+  lantern: { cls: 'lantern', front: true, draw: (g, b) => heldLantern(g, b), emissive: [G[6]!, G[7]!], light: (x, y) => ({ x, y: y + 7, radius: 120, color: LIGHT.lantern, flicker: 0.08, seed: 43, intensity: 0.9 }) },
 };
 
 export const NO_OFFHAND: OffVisual = { cls: 'none', front: false, draw: () => {} };

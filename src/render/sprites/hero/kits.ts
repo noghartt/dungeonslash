@@ -17,7 +17,7 @@ export const ORIGIN_KITS: Record<OriginId, Slots> = {
 export function lookOf(origin: OriginId, equipment: Slots = ORIGIN_KITS[origin], extra: Partial<HeroLook> = {}): HeroLook {
   return {
     origin,
-    equipment,
+    equipment: { ...equipment },
     beltLantern: origin === 'gravedigger',
     parts: { head: 'ok', torso: 'ok', armL: 'ok', armR: 'ok', legL: 'ok', legR: 'ok' },
     prosthetics: {},

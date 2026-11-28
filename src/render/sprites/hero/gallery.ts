@@ -31,12 +31,11 @@ function drawHero(g: PixelBuffer, look: HeroLook, anim: ActorAnim, t: number, ce
   g.blit(c, cell.x, 0);
 }
 
-function strip(looks: [string, HeroLook][], cellW: number, t: number, anim: ActorAnim = 'idle'): PixelBuffer {
-  const h = 118;
+function strip(looks: [string, HeroLook][], cellW: number, t: number, anim: ActorAnim = 'idle', h = 118, ax = 0.42): PixelBuffer {
   const g = new PixelBuffer(cellW * looks.length, h);
   looks.forEach(([label, look], i) => {
     cellBg(g, i * cellW, 0, cellW, h);
-    drawHero(g, look, anim, t, { x: i * cellW, w: cellW, h }, Math.round(cellW * 0.42));
+    drawHero(g, look, anim, t, { x: i * cellW, w: cellW, h }, Math.round(cellW * ax));
     drawText(g, label.toUpperCase().replace(/_/g, ' '), i * cellW + 2, 2, PAL.bone[5]!);
   });
   return g;
@@ -137,6 +136,59 @@ const bodyLooks = (): [string, HeroLook][] => {
   ];
 };
 
+/** One weapon at every rarity: the glint colour travelling up the blade (magic teal, rare gold, cursed violet, relic copper). */
+const RARITIES = ['common', 'magic', 'rare', 'cursed', 'relic'] as const;
+const rarityLooks = (): [string, HeroLook][] =>
+  RARITIES.map((r) => [r, lookOf('templar', { ...ORIGIN_KITS.templar, mainHand: { baseId: 'longsword', rarity: r }, offHand: undefined })]);
+
+/** Long weapons at their wind-up and impact frames, in cells big enough to show the whole reach. */
+function longReach(): PixelBuffer {
+  const cw = 200;
+  const ch = 210;
+  const shots: [string, ItemBaseId, ActorAnim, number][] = [
+    ['zweihander wind-up', 'zweihander', 'swing_heavy', 0.28],
+    ['zweihander impact', 'zweihander', 'swing_heavy', 0.42],
+    ['halberd wind-up', 'halberd', 'swing_heavy', 0.28],
+    ['spear thrust', 'spear', 'thrust', 0.45],
+    ['spear throw', 'spear', 'throw', 0.3],
+    ['warhammer slam', 'warhammer', 'slam', 0.5],
+  ];
+  const g = new PixelBuffer(cw * 3, ch * 2);
+  shots.forEach(([label, id, anim, u], i) => {
+    const x = (i % 3) * cw;
+    const y = Math.floor(i / 3) * ch;
+    const look = lookOf('templar', { ...ORIGIN_KITS.templar, mainHand: { baseId: id, rarity: 'common' }, offHand: undefined });
+    const a = heroActor(look);
+    const cell = new PixelBuffer(cw, ch);
+    cellBg(cell, 0, 0, cw, ch);
+    a.play(anim);
+    const tm = a.timing(anim);
+    a.update(tm.duration * (label.includes('impact') || label.includes('thrust') ? (tm.impact ?? u) : u));
+    a.draw(cell, Math.round(cw * 0.35), ch - 12, { flip: false });
+    drawText(cell, label.toUpperCase(), 2, 2, PAL.bone[5]!);
+    g.blit(cell, x, y);
+  });
+  return g;
+}
+
+/** Heads cropped around the face at 4x: the eye states must read at a glance. */
+function eyeCloseups(): PixelBuffer {
+  const looks = eyeLooks();
+  const cw = 30;
+  const ch = 34;
+  const g = new PixelBuffer(cw * looks.length, ch + 10).clear(PAL.stone[1]!);
+  looks.forEach(([label, look], i) => {
+    const a = heroActor(look);
+    const f = a.frame({ flip: false });
+    const head = a.attach('head', { flip: false })!;
+    const cx = Math.round(f.anchor[0] + head[0]);
+    const cy = Math.round(f.anchor[1] + head[1]);
+    g.blit(f.buf.crop(cx - cw / 2, cy - ch / 2 - 2, cw, ch), i * cw, 0);
+    drawText(g, label.replace('eye ', '').toUpperCase().slice(0, 5), i * cw + 2, ch + 2, PAL.bone[5]!);
+  });
+  return g;
+}
+
 const eyeLooks = (): [string, HeroLook][] =>
   (['intact', 'injured', 'lost', 'glass', 'eldritch'] as const).map((e) => [`eye ${e}`, lookOf('templar', { ...ORIGIN_KITS.templar, head: undefined }, { eyes: { eyeL: e === 'lost' ? 'intact' : e, eyeR: e } })]);
 
@@ -186,23 +238,26 @@ function inRoom(t: number): PixelBuffer {
 export const galleryEntries: GalleryEntry[] = [
   animEntry('in_ossuary', 640, 360, 'the four kits lit in the Ossuary at 1:1 stage scale (skeleton in rank 4 for scale)', inRoom, 2),
   animEntry('kits', 4 * 120, 118, 'origin starter kits (templar, hunter, occultist, gravedigger), idle', (t) => strip(kits(), 120, t)),
-  stillEntry('main_hands', 6 * 110, 3 * 118, 'every main-hand base', () => grid(weaponLooks(), 6, 110)),
-  stillEntry('off_hands', 8 * 100, 118, 'every off-hand base', () => strip(offLooks(), 100, 0)),
+  stillEntry('main_hands', 6 * 160, 3 * 150, 'every main-hand base', () => grid(weaponLooks(), 6, 160, 0, 150, 0.25)),
+  stillEntry('off_hands', 8 * 110, 118, 'every off-hand base', () => strip(offLooks(), 110, 0)),
   stillEntry('heads', 9 * 90, 118, 'bare heads per origin + every head base', () => strip(headLooks(), 90, 0)),
   stillEntry('chests', 7 * 100, 118, 'bare + every chest base', () => strip(chestLooks(), 100, 0)),
   stillEntry('legs_feet_hands', 4 * 120, 118, 'legs, feet and hands bases', () => strip(limbLooks(), 120, 0)),
   stillEntry('eyes', 5 * 90, 118, 'eye states: intact, injured, lost, glass, eldritch', () => strip(eyeLooks(), 90, 0)),
+  stillEntry('eyes_closeup', 5 * 30, 44, 'eye states at 4x: intact, injured (blood down the cheek), lost (bandage), glass, eldritch (glow)', eyeCloseups, 4),
+  stillEntry('long_reach', 600, 420, 'zweihander, halberd, spear and warhammer at full reach (wind-up / impact): nothing clips', longReach),
+  animEntry('rarity', 5 * 110, 118, 'longsword at common / magic / rare / cursed / relic: the rarity glint', (t) => strip(rarityLooks(), 110, t)),
   animEntry('body_states', 7 * 100, 2 * 118, 'severed / mangled limbs, prostheses, Death\'s Door, bloodied, mind aura', (t) => grid(bodyLooks(), 7, 100, t)),
   ...ANIMS.map(([o, anim, variant]) => stillEntry(`anim_${o}_${anim}${variant ? `_${variant}` : ''}`, 8 * FILM_W, FILM_H, `${o} ${anim} (8 frames over the clip, ms under each)`, () => film(lookOf(o), anim, 8, FILM_W, variant), 1)),
 ];
 
-function grid(looks: [string, HeroLook][], cols: number, cellW: number, t = 0): PixelBuffer {
+function grid(looks: [string, HeroLook][], cols: number, cellW: number, t = 0, cellH = 118, ax = 0.42): PixelBuffer {
   const rows = Math.ceil(looks.length / cols);
-  const g = new PixelBuffer(cols * cellW, rows * 118);
+  const g = new PixelBuffer(cols * cellW, rows * cellH);
   looks.forEach(([label, look], i) => {
     const x = (i % cols) * cellW;
-    const y = Math.floor(i / cols) * 118;
-    const cell = strip([[label, look]], cellW, t);
+    const y = Math.floor(i / cols) * cellH;
+    const cell = strip([[label, look]], cellW, t, 'idle', cellH, ax);
     g.blit(cell, x, y);
   });
   return g;

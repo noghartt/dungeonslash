@@ -255,7 +255,7 @@ const BONE_CROWN: Headwear = {
   legend: { w: B[7]!, b: B[5]!, d: B[2]!, m: B[3]! },
 };
 
-const HEAD_ITEMS: Partial<Record<ItemBaseId, Headwear>> = {
+export const HEAD_ITEMS: Partial<Record<ItemBaseId, Headwear>> = {
   leather_hood: hood(R[0]!, R[2]!, R[3]!, R[4]!),
   iron_sallet: SALLET,
   plague_doctor_mask: PLAGUE_MASK,
@@ -307,17 +307,20 @@ export function headLayers(origin: OriginId, headItem?: ItemBaseId): HeadLayers 
 }
 
 /**
- * Paint one eye in its state at (x, y) of a head layer buffer. `near` eyes get two pixels, the far eye one.
- * Lost: a dark socket and a scar; injured: a red rim; glass: a steel glint; eldritch: a violet-teal glow (emissive).
+ * Paint one eye in its state at (x, y) of a head layer buffer. `near` eyes get two pixels, the far eye one. Each
+ * state has a cue that reads from the whole body at 1x, not only from the eye pixel:
+ * injured: a red rim and blood running 3 px down the cheek; lost: a dark socket under a bone-white bandage across
+ * the face; glass: a flat pale teal eye without a pupil; eldritch: a violet glow with a halo (emissive).
  */
 export function paintEye(g: PixelBuffer, x: number, y: number, state: EyeVisual, near: boolean, mode: HeadLayers['eyes']): void {
   if (mode === 'slit') {
     // only special eyes show through a greathelm's slit
     if (state === 'eldritch') g.set(x + 1, y - 1, V[6]!);
-    else if (state === 'glass') g.set(x + 1, y - 1, ST[8]!);
+    else if (state === 'glass') g.set(x + 1, y - 1, T[6]!);
     return;
   }
   if (mode === 'lenses') return; // the mask's lenses cover the eyes (eldritch handled by the lens overlay colour)
+  const skin = new Set<number>(F);
   switch (state) {
     case 'intact':
       g.set(x, y, S[1]!);
@@ -326,35 +329,50 @@ export function paintEye(g: PixelBuffer, x: number, y: number, state: EyeVisual,
     case 'injured':
       g.set(x, y, BL[3]!);
       if (near) {
-        g.set(x + 1, y, B[5]!);
+        g.set(x + 1, y, BL[5]!);
         g.set(x, y - 1, BL[4]!);
-        g.set(x - 1, y + 1, BL[2]!);
+        // blood running down the cheek
+        g.set(x, y + 1, BL[5]!);
+        g.set(x, y + 2, BL[4]!);
+        g.set(x + 1, y + 3, BL[3]!);
+      } else {
+        g.set(x, y + 1, BL[4]!);
       }
       break;
-    case 'lost':
+    case 'lost': {
       g.set(x, y, INK);
-      if (near) {
-        g.set(x + 1, y, S[0]!);
-        // a scar across the socket
-        g.set(x - 1, y - 2, F[0]!);
-        g.set(x, y - 1, F[0]!);
-        g.set(x + 1, y + 1, F[0]!);
-        g.set(x + 2, y + 2, F[1]!);
+      if (near) g.set(x + 1, y, INK);
+      // a bandage across the face over the socket, back toward the ear (drawn on skin only, under hats and masks)
+      const x0 = near ? x + 2 : x + 1;
+      for (let i = 0; i <= 9; i++) {
+        const bx = x0 - i;
+        const by = y - 1 + Math.round(i * -0.4);
+        for (const dy of [0, 1]) {
+          const c = g.get(bx, by + dy);
+          if (c >>> 24 && (skin.has(c) || (bx >= x - 1 && bx <= x + 2 && by + dy >= y - 1 && by + dy <= y + 1))) g.set(bx, by + dy, dy ? B[4]! : B[6]!);
+        }
       }
+      g.set(x, y, near ? B[3]! : B[4]!);
+      if (near) g.set(x + 1, y + 1, BL[4]!); // the wound seeps through
       break;
+    }
     case 'glass':
-      g.set(x, y, ST[6]!);
-      if (near) g.set(x + 1, y, ST[8]!);
+      g.set(x, y, T[6]!);
+      if (near) g.set(x + 1, y, T[6]!);
       break;
     case 'eldritch':
       g.set(x, y, V[6]!);
+      g.set(x, y - 1, V[5]!);
+      g.set(x - 1, y, V[5]!);
       if (near) {
-        g.set(x + 1, y, T[7]!);
-        g.set(x, y - 1, V[4]!);
+        g.set(x + 1, y, V[6]!);
+        g.set(x + 1, y - 1, V[5]!);
+        g.set(x + 2, y, V[5]!);
+        g.set(x, y + 1, V[5]!);
       }
       break;
   }
 }
 
 /** Emissive colours used by eyes (eldritch glow) and lenses. */
-export const EYE_EMISSIVE = [V[6]!, T[7]!];
+export const EYE_EMISSIVE = [V[6]!, V[5]!, T[7]!];

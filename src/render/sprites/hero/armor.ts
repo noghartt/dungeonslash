@@ -63,7 +63,7 @@ export const CHEST_LOOKS: Record<string, ChestLook> = {
   chainmail: { torso: M('steel', 4), texture: 'mail', sleeve: M('steel', 4), sleeveTexture: 'mail', forearm: M('stone', 3), skirt: 'short', skirtMat: M('steel', 4), belt: 'leather', collar: 'coif' },
   hunter_coat: { torso: M('rust', 2), texture: 'leather', sleeve: M('rust', 2), sleeveTexture: 'leather', skirt: 'coat', skirtMat: M('rust', 2), cape: M('stone', 4), bandolier: true, belt: 'leather', collar: 'high' },
   plate_cuirass: { torso: M('steel', 5, { specular: true, light: 2 }), texture: 'plate', sleeve: M('steel', 4), sleeveTexture: 'mail', forearm: M('steel', 5, { specular: true }), skirt: 'short', skirtMat: M('steel', 4), belt: 'leather', plate: true, collar: 'gorget' },
-  occult_vestments: { torso: M('violet', 2), texture: 'cloth', sleeve: M('violet', 2), sleeveTexture: 'cloth', skirt: 'robe', skirtMat: M('violet', 2), trim: G[3]!, belt: 'rope', emblem: 'occult', collar: 'band' },
+  occult_vestments: { torso: M('violet', 1, { light: 2 }), texture: 'cloth', sleeve: M('violet', 1, { light: 2 }), sleeveTexture: 'cloth', skirt: 'robe', skirtMat: M('violet', 1, { light: 2 }), trim: G[3]!, belt: 'rope', emblem: 'occult', collar: 'band' },
 };
 
 export function chestLook(base?: ItemBaseId): ChestLook {
