@@ -764,6 +764,9 @@ export type BuildingId = (typeof BUILDINGS)[number];
 
 export const STARTING_GOLD = 250;
 
+/** contract-6 (ruling R1 of #661): stress paid for slipping past a fight (a successful flee). */
+export const FLEE_STRESS = 10;
+
 /**
  * contract-4, death debt (ruling #376; see `VillageState.debt` in types.ts): the Gravedigger's fee is this
  * percentage of the Surgeon / Chapel price of what he mended, never less than the minimum; while in debt,
