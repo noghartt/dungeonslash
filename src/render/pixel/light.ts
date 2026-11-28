@@ -1,0 +1,264 @@
+// Light map (ADR 0009): the scene is drawn fully lit; this map = ambient darkness + stepped, dithered radial
+// lights, multiplied over it. Then emissive art (flames, eyes, sparks) is drawn on top unlit, and the frame is
+// clamped to the master palette.
+//
+//   const lm = new LightMap(640, 360, { ambient: [0.10, 0.09, 0.16] });
+//   lm.render([{ x: 100, y: 120, radius: 140, color: TORCH, flicker: 0.12, seed: 1 }], tMs);
+//   lm.apply(scene);           // multiply
+//   quantize(scene);           // palette clamp (post.ts)
+
+import type { PixelBuffer } from './buffer';
+import { bayer4 } from './dither';
+import { smoothNoise } from './prng';
+
+export type RGB = readonly [number, number, number];
+
+/** Light colour presets (multipliers; >1 overbrightens near the source). */
+export const LIGHT = {
+  torch: [1.2, 0.93, 0.68] as RGB,
+  candle: [1.1, 0.86, 0.6] as RGB,
+  lantern: [1.15, 0.98, 0.76] as RGB,
+  moon: [0.55, 0.68, 0.9] as RGB,
+  ghost: [0.45, 0.95, 0.8] as RGB,
+  eldritch: [0.8, 0.45, 1.0] as RGB,
+  blight: [0.65, 0.9, 0.35] as RGB,
+  blood: [1.1, 0.3, 0.25] as RGB,
+  muzzle: [1.6, 1.4, 1.0] as RGB,
+} as const;
+
+/** Ambient presets: how dark the unlit dungeon is. */
+export const AMBIENT = {
+  crypt: [0.13, 0.12, 0.2] as RGB,
+  pitch: [0.06, 0.055, 0.1] as RGB,
+  dusk: [0.3, 0.26, 0.36] as RGB,
+  lit: [1, 1, 1] as RGB,
+} as const;
+
+export interface Light {
+  x: number;
+  y: number;
+  /** Distance (px) where the light reaches zero. */
+  radius: number;
+  color: RGB;
+  /** Intensity multiplier (default 1). */
+  intensity?: number;
+  /** Flicker amplitude 0..1 (radius and intensity wobble), deterministic in time via `seed`. */
+  flicker?: number;
+  seed?: number;
+  /** Vertical squash: < 1 flattens the light into a floor pool, > 1 stretches it (shafts). Default 1. */
+  squash?: number;
+  /** Falloff exponent: higher = tighter hot core. Default 1.4. */
+  falloff?: number;
+}
+
+export interface LightMapOptions {
+  ambient?: RGB;
+  /** Number of brightness bands per light (default 6). */
+  steps?: number;
+  /** Width of the dithered transition at band edges, 0 = hard steps, 1 = dithered everywhere. Default 0.45. */
+  edge?: number;
+  /** Light computed per `cell` x `cell` pixels (2 = chunkier bands). Default 1. */
+  cell?: number;
+  /** Max multiplier after summing (prevents blowing out to white). Default 1.6. */
+  maxLight?: number;
+  /** 0..1: darken the ambient toward the frame edges (cheap vignette). Default 0. */
+  vignette?: number;
+}
+
+/** Deterministic flicker factor around 1 for time t (ms). */
+export function flickerAt(tMs: number, seed: number, amount: number): number {
+  if (!amount) return 1;
+  const a = smoothNoise(tMs * 0.011, seed) - 0.5;
+  const b = smoothNoise(tMs * 0.037, seed + 17) - 0.5;
+  return 1 + amount * (a * 1.4 + b * 0.6);
+}
+
+export class LightMap {
+  readonly w: number;
+  readonly h: number;
+  /** Per-pixel RGB multipliers after render(). */
+  readonly rgb: Float32Array;
+  ambient: RGB;
+  steps: number;
+  edge: number;
+  cell: number;
+  maxLight: number;
+  vignette: number;
+
+  constructor(w: number, h: number, opts: LightMapOptions = {}) {
+    this.w = w;
+    this.h = h;
+    this.rgb = new Float32Array(w * h * 3);
+    this.ambient = opts.ambient ?? AMBIENT.crypt;
+    this.steps = opts.steps ?? 6;
+    this.edge = opts.edge ?? 0.45;
+    this.cell = opts.cell ?? 1;
+    this.maxLight = opts.maxLight ?? 1.6;
+    this.vignette = opts.vignette ?? 0;
+  }
+
+  /** Stepped, dithered falloff for a normalized distance d (0 centre .. 1 edge). */
+  private stepped(f: number, x: number, y: number): number {
+    const steps = this.steps;
+    const v = f * steps;
+    const band = Math.floor(v);
+    let frac = v - band;
+    // squeeze the dither into a narrow zone around each band edge
+    const e = Math.max(0.0001, this.edge);
+    frac = Math.min(1, Math.max(0, (frac - 0.5) / e + 0.5));
+    const up = frac > bayer4(x, y) ? 1 : 0;
+    return Math.min(steps, band + up) / steps;
+  }
+
+  private base: Float32Array | undefined;
+
+  /**
+   * Bake ambient + vignette + lights that never change (no flicker, no motion) once; render() then starts from
+   * this base and only adds the dynamic lights. Call again whenever the static set or the ambient changes.
+   */
+  setStatic(lights: readonly Light[]): this {
+    this.fillAmbient(this.rgb);
+    for (const L of lights) this.addLight(this.rgb, L, 0);
+    this.base = this.rgb.slice();
+    return this;
+  }
+
+  clearStatic(): this {
+    this.base = undefined;
+    return this;
+  }
+
+  /** Compute the map for these (dynamic) lights at time tMs, on top of the static base if one is set. */
+  render(lights: readonly Light[], tMs = 0): this {
+    const rgb = this.rgb;
+    if (this.base) rgb.set(this.base);
+    else this.fillAmbient(rgb);
+    for (const L of lights) this.addLight(rgb, L, tMs);
+    const m = this.maxLight;
+    for (let i = 0; i < rgb.length; i++) if (rgb[i]! > m) rgb[i] = m;
+    return this;
+  }
+
+  private fillAmbient(rgb: Float32Array): void {
+    const { w, h } = this;
+    const [ar, ag, ab] = this.ambient;
+    const vig = this.vignette;
+    for (let y = 0; y < h; y++) {
+      const ny = (y + 0.5) / h - 0.5;
+      for (let x = 0; x < w; x++) {
+        let k = 1;
+        if (vig > 0) {
+          const nx = (x + 0.5) / w - 0.5;
+          k = Math.max(0, 1 - vig * (nx * nx * 2.2 + ny * ny * 2.8));
+        }
+        const i = (y * w + x) * 3;
+        rgb[i] = ar * k;
+        rgb[i + 1] = ag * k;
+        rgb[i + 2] = ab * k;
+      }
+    }
+  }
+
+  private addLight(rgb: Float32Array, L: Light, tMs: number): void {
+    const { w, h, cell } = this;
+    const fl = flickerAt(tMs, L.seed ?? 0, L.flicker ?? 0);
+    const radius = L.radius * (1 + ((L.flicker ?? 0) > 0 ? (fl - 1) * 0.5 : 0));
+    const inten = (L.intensity ?? 1) * fl;
+    if (inten <= 0 || radius <= 0) return;
+    const squash = L.squash ?? 1;
+    const p = L.falloff ?? 1.4;
+    const [lr, lg, lb] = L.color;
+    const x0 = Math.max(0, Math.floor(L.x - radius));
+    const x1 = Math.min(w - 1, Math.ceil(L.x + radius));
+    const y0 = Math.max(0, Math.floor(L.y - radius * squash));
+    const y1 = Math.min(h - 1, Math.ceil(L.y + radius * squash));
+    const inv = 1 / radius;
+    for (let y = y0; y <= y1; y++) {
+      const cy = cell > 1 ? Math.floor(y / cell) * cell + cell / 2 : y + 0.5;
+      const dy = (cy - L.y) / squash;
+      const dy2 = dy * dy;
+      for (let x = x0; x <= x1; x++) {
+        const cx = cell > 1 ? Math.floor(x / cell) * cell + cell / 2 : x + 0.5;
+        const dx = cx - L.x;
+        const d2 = (dx * dx + dy2) * inv * inv;
+        if (d2 >= 1) continue;
+        const f = Math.pow(1 - Math.sqrt(d2), p);
+        const sx = cell > 1 ? Math.floor(x / cell) : x;
+        const sy = cell > 1 ? Math.floor(y / cell) : y;
+        const s = this.stepped(f, sx, sy) * inten;
+        if (s <= 0) continue;
+        const k = (y * w + x) * 3;
+        rgb[k] = rgb[k]! + lr * s;
+        rgb[k + 1] = rgb[k + 1]! + lg * s;
+        rgb[k + 2] = rgb[k + 2]! + lb * s;
+      }
+    }
+  }
+
+  /** Light value (average of channels) at a pixel; useful to light particles or fog by hand. */
+  at(x: number, y: number): RGB {
+    x = Math.max(0, Math.min(this.w - 1, Math.floor(x)));
+    y = Math.max(0, Math.min(this.h - 1, Math.floor(y)));
+    const k = (y * this.w + x) * 3;
+    return [this.rgb[k]!, this.rgb[k + 1]!, this.rgb[k + 2]!];
+  }
+
+  /**
+   * Multiply the scene by the map, in place (the ADR 0009 composite). Pixels set in `emissive` (1 byte per
+   * pixel) are left unlit: flames, glowing eyes, lantern glass, magic.
+   */
+  apply(scene: PixelBuffer, emissive?: Uint8Array): PixelBuffer {
+    if (scene.w !== this.w || scene.h !== this.h) throw new Error('light map size mismatch');
+    const d = scene.data;
+    const rgb = this.rgb;
+    for (let i = 0; i < d.length; i++) {
+      const c = d[i]!;
+      if (c >>> 24 === 0 || (emissive && emissive[i])) continue;
+      const k = i * 3;
+      let r = (c & 255) * rgb[k]!;
+      let g = ((c >>> 8) & 255) * rgb[k + 1]!;
+      let b = ((c >>> 16) & 255) * rgb[k + 2]!;
+      r = r > 255 ? 255 : r;
+      g = g > 255 ? 255 : g;
+      b = b > 255 ? 255 : b;
+      d[i] = ((c & 0xff000000) | (b << 16) | (g << 8) | r) >>> 0;
+    }
+    return scene;
+  }
+
+  /** Greyscale-ish visualisation of the map (for the gallery / debugging). */
+  debugInto(out: PixelBuffer): PixelBuffer {
+    const rgb = this.rgb;
+    for (let i = 0; i < out.data.length; i++) {
+      const k = i * 3;
+      const r = Math.min(255, (rgb[k]! / this.maxLight) * 255) | 0;
+      const g = Math.min(255, (rgb[k + 1]! / this.maxLight) * 255) | 0;
+      const b = Math.min(255, (rgb[k + 2]! / this.maxLight) * 255) | 0;
+      out.data[i] = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+    }
+    return out;
+  }
+}
+
+/**
+ * Blit `src` into `dst` at (dx, dy) and flag the pixels whose colour is in `emissiveColors` in `mask`
+ * (dst.w x dst.h bytes) so LightMap.apply leaves them unlit.
+ */
+export function blitEmissive(dst: PixelBuffer, mask: Uint8Array, src: PixelBuffer, dx: number, dy: number, emissiveColors: readonly number[]): void {
+  dx = Math.round(dx);
+  dy = Math.round(dy);
+  const set = new Set(emissiveColors.map((c) => c >>> 0));
+  for (let y = 0; y < src.h; y++) {
+    const ty = dy + y;
+    if (ty < 0 || ty >= dst.h) continue;
+    for (let x = 0; x < src.w; x++) {
+      const tx = dx + x;
+      if (tx < 0 || tx >= dst.w) continue;
+      const c = src.data[y * src.w + x]!;
+      if (c >>> 24 === 0) continue;
+      const i = ty * dst.w + tx;
+      dst.data[i] = c;
+      mask[i] = set.has(c) ? 1 : 0;
+    }
+  }
+}
