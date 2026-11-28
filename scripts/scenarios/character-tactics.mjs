@@ -8,6 +8,7 @@ const RULES = [
   { id: 't1', enabled: true, when: [{ kind: 'selfHpPct', op: 'lt', value: 35 }], do: { kind: 'item', baseId: 'blood_vial' } },
   { id: 't2', enabled: true, when: [{ kind: 'enemyTier', tier: 'elite', present: true }], do: { kind: 'skill', skillId: 'shoot', prefer: 'elite' } },
   { id: 't3', enabled: true, when: [{ kind: 'always' }], do: { kind: 'skill', skillId: 'saw', prefer: 'front' } },
+  { id: 't4', enabled: true, when: [{ kind: 'selfDeathsDoor', present: true }], do: { kind: 'item', baseId: 'greater_blood_vial' } },
 ];
 
 const ids = (t) => t.eval(() => [...document.querySelectorAll('[data-rule-id]')].map((e) => e.getAttribute('data-rule-id')));
@@ -41,6 +42,25 @@ export async function run(t) {
   const summary = await t.text('tactics-rule-0-summary');
   await t.assert(/^When my HP is below 35%: use Blood Vial/.test(summary), `plain-language summary (got "${summary}")`);
   await t.screenshot('tactics');
+  if ((await t.eval(() => document.querySelector('[data-testid="character-tactics"]').getAttribute('data-validation'))) === 'available') {
+    const sev = await t.eval(() => document.querySelector('[data-testid="tactics-rule-3-problem"]')?.getAttribute('data-severity'));
+    const text = await t.text('tactics-rule-3-problem');
+    await t.assert(sev === 'info' && /Waits until you carry Greater Blood Vial/.test(text), `an uncarried belt item is information, muted (got ${sev}: "${text}")`);
+  }
+
+  t.step('typing a number clamps only on commit (45 over 35 stays 45)');
+  await t.eval(() => {
+    const el = document.querySelector('[data-testid="tactics-rule-0-cond-0-value"]');
+    el.focus();
+    el.select();
+  });
+  await t.press('4');
+  await t.press('5');
+  const mid = await t.text('tactics-rule-0-summary');
+  await t.assert(/below 35%/.test(mid), `not committed while typing (got "${mid}")`);
+  await t.press('Tab');
+  const typed = await t.text('tactics-rule-0-summary');
+  await t.assert(/below 45%/.test(typed), `committed on blur as typed (got "${typed}")`);
 
   t.step('add a rule and edit it');
   await t.click('tactics-add');
