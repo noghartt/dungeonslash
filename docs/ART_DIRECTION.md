@@ -163,8 +163,10 @@ Only ordered Bayer dithering (`dither.ts`: `bayer4`, `bayer8`, `ditherStep`, `di
   (`HERO_EMISSIVE`, `SKELETON_EMISSIVE`).
 * Volumetric overlays (moon shafts, god rays) are drawn after lighting but **pass behind actors** (occlusion mask);
   wall-foot fog is drawn before the actors, floor fog after them.
-* Static lights go in `lm.setStatic([...])` once; footprints of dynamic lights are cached (≈11–16 ms per 640×360
-  frame in Node for the style frame; the battle scene may re-light at 15–30 fps and blit between).
+* Static lights go in `lm.setStatic([...])` once; footprints of dynamic lights are cached (≈11–18 ms per 640×360
+  frame in Node for the style frame). Pixel animation steps at 8–12 fps, so a scene re-composes and re-lights its
+  frame at most ~12–15 times per second and presents the cached frame on the other RAF ticks; never rebuild static
+  layers per frame.
 * **Palette clamp last** (`quantize(frame)`): a lit frame is 100 % on-palette (art:check measures it).
 
 ## 8. Gore
