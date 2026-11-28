@@ -10,30 +10,38 @@ phases and ownership.
 
 ## Phase 1 — Foundation
 
-- [ ] [foundation] `core/`: seeded RNG, typed event bus, store + signals bridge, save/load with versioning, ids
-- [ ] [foundation] `sim/types.ts` — full domain contract; `data/ids.ts` — canonical IDs from the GDD
-- [ ] [foundation] `render/stage.ts` — 640×360 canvas, integer scaling, main loop, scene interface
-- [ ] [foundation] `app/` — router, screens skeleton, game-flow state machine, settings
-- [ ] [foundation] `ui/theme.css` + base components (panel, button, tooltip, bar), pixel fonts bundled
-- [ ] [foundation] module stubs with signatures for every `sim/*` area + tests for core
-- [ ] [art-toolkit] `docs/ART_DIRECTION.md` + master palette
-- [ ] [art-toolkit] `render/pixel/`: sprite DSL, offscreen cache, outline/dither/shade, 9-slice frames
-- [ ] [art-toolkit] style frame: one hero, one skeleton, one Ossuary room with torch lighting, in the gallery
-- [ ] [audio] synth engine, instruments, sequencer, cathedral reverb
-- [ ] [audio] 8 music tracks + ~60 SFX, jukebox page
+- [x] [foundation] `core/`: seeded RNG, typed event bus, store + signals bridge, save/load with versioning, ids
+- [x] [foundation] `sim/types.ts` — full domain contract; `data/ids.ts` — canonical IDs from the GDD
+- [~] [foundation] `render/stage.ts` — 640×360 canvas, integer scaling, main loop, scene interface
+- [~] [foundation] `app/` — router, screens skeleton, game-flow state machine, settings
+- [~] [foundation] `ui/theme.css` + base components (panel, button, tooltip, bar), pixel fonts bundled
+- [x] [foundation] module stubs with signatures for every `sim/*` area + tests for core
+- [~] [art-toolkit] `docs/ART_DIRECTION.md` + master palette
+- [~] [art-toolkit] `render/pixel/`: sprite DSL, offscreen cache, outline/dither/shade, 9-slice frames
+- [~] [art-toolkit] style frame: one hero, one skeleton, one Ossuary room with torch lighting, in the gallery
+- [~] [audio] synth engine, instruments, sequencer, cathedral reverb
+- [~] [audio] 8 music tracks + ~60 SFX, jukebox page
+
+## Phase 1b — Verification tooling [tools]
+
+- [x] `pnpm verify` gate, `e2e` scenario runner, `art:check`, `audio:check`, `check:boundaries`, selftest (ADR 0010)
+- [ ] validate against the real app shell / gallery / jukebox once landed
+- [~] `sim:fuzz` (bot-played runs, invariants) and `sim:balance` (seeded fight statistics)
 
 ## Phase 2 — Systems and content
 
-- [ ] [sim-character] stats aggregation (flat/increased/more), leveling, origins
-- [ ] [sim-character] passive tree data (~200 nodes, notables, keystones) + allocation/respec rules
-- [ ] [sim-character] body/wounds/stress/afflictions/virtues/traumas
-- [ ] [sim-items] item bases (GDD §7.5), affixes, rarities, tags/synergies, sets, loot tables, prices
-- [ ] [sim-items] grid inventory ops, rotation, stacking, nested containers, equipment rules, stash
-- [ ] [sim-combat] ATB engine, hit locations, armour coverage, wounds/dismemberment, statuses, stress
-- [ ] [sim-combat] tactics (gambits) AI, weapon skills, runes/oils, scrolls/tomes + requirements
-- [ ] [sim-combat] enemies + bosses for Ossuary and Crimson Cathedral, encounter tables, balance sim
-- [ ] [sim-world] level DAG generation, room types, events, curios, traps, shrines, rest, merchant
-- [ ] [sim-world] run flow: light, hunger, descend/extract, death; village services (shops, vault, chapel, surgeon)
+- [~] [content-events] ≥36 text events (`data/events/`)
+
+- [~] [sim-character] stats aggregation (flat/increased/more), leveling, origins
+- [~] [sim-character] passive tree data (~200 nodes, notables, keystones) + allocation/respec rules
+- [~] [sim-character] body/wounds/stress/afflictions/virtues/traumas
+- [~] [sim-items] item bases (GDD §7.5), affixes, rarities, tags/synergies, sets, loot tables, prices
+- [~] [sim-items] grid inventory ops, rotation, stacking, nested containers, equipment rules, stash
+- [~] [sim-combat] ATB engine, hit locations, armour coverage, wounds/dismemberment, statuses, stress
+- [~] [sim-combat] tactics (gambits) AI, weapon skills, runes/oils, scrolls/tomes + requirements
+- [~] [sim-combat] enemies + bosses for Ossuary and Crimson Cathedral, encounter tables, balance sim
+- [~] [sim-world] level DAG generation, room types, events, curios, traps, shrines, rest, merchant
+- [~] [sim-world] run flow: light, hunger, descend/extract, death; village services (shops, vault, chapel, surgeon)
 - [ ] [art-actors] hero paper-doll with equipment visuals, wounds and missing limbs; animation set
 - [ ] [art-actors] 12 enemies + 6 bosses, dismemberment parts and gibs
 - [ ] [art-world] Ossuary + Crimson Cathedral dioramas (room variants), props, level-map art, village scene
