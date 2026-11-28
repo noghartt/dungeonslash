@@ -165,6 +165,37 @@
   text-align: right;
 }
 
+/* "the dark loses patience": the bonus every blow carries, beside the turn counter */
+.bt-esc {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 2px;
+  line-height: 10px;
+  white-space: nowrap;
+  cursor: help;
+}
+.bt-esc--soon {
+  color: var(--ds-ember);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-600);
+}
+.bt-esc--active {
+  color: var(--ds-blood-bright);
+  background: var(--ds-blood-900);
+  box-shadow: inset 0 0 0 1px var(--ds-blood-bright);
+  animation: bt-esc 0.8s steps(2) infinite;
+}
+.bt-esc .ds-icon,
+.bt-esc canvas {
+  width: 8px;
+  height: 8px;
+}
+@keyframes bt-esc {
+  50% {
+    box-shadow: inset 0 0 0 1px var(--ds-blood-700);
+  }
+}
+
 /* ============================================================== plates above the heads */
 
 .bt-plate {
@@ -907,6 +938,7 @@
 }
 .bt-banner--defeat .bt-banner__text,
 .bt-banner--door .bt-banner__text,
+.bt-banner--dark .bt-banner__text,
 .bt-banner--ambush .bt-banner__text {
   color: var(--ds-blood-bright);
   text-shadow:
