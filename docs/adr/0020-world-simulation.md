@@ -16,7 +16,7 @@ numbers live in `docs/systems/world.md` (code: `src/sim/dungeon/`, `src/sim/run/
 * **Seeds derive from labels, never from a running stream.** Run `hashSeed(state.seed, 'run', meta.expeditions)`;
   level `hashSeed(run.seed, 'level', dungeon, depth)`; room `hashSeed(run.seed, 'room', dungeon, depth, nodeId)`;
   fight `hashSeed(run.seed, depth, nodeId, 'fight', attempt)` (contract-2). A map or room therefore never depends on
-  what happened before it, and a fled fight restarts with a new attempt number.
+  what happened before it. (Fled fights: see ADR 0022; the attempt number is kept for old saves.)
 * **Levels are layered DAGs** (`src/sim/dungeon/level.ts`): 9–12 rows (+1 per three depths, max 12) of 2–4 nodes, the
   boss alone in the last row, a camp row of rests (one merchant) before it, edges as a monotone staircase walk so
   **edges never cross**, branches and merges appear by themselves. Room types are rolled from `DungeonDef.roomWeights`
@@ -26,8 +26,8 @@ numbers live in `docs/systems/world.md` (code: `src/sim/dungeon/`, `src/sim/run/
   `leaveRoom`]* → boss → `aftermath` (`descend` keeps everything and builds the next level, or `extract`). Every public
   action validates first and changes nothing on failure (a refused move does not leave the room); every *successful*
   one ends with **`settleHero`**: part HP and essence are clamped to the current maxima (never raised, ADR 0013) and
-  prepared-scroll slots follow `scrollSlots`; a scroll that loses its slot is stowed, then stashed or put on the
-  room's loot pile, never deleted.
+  prepared-scroll slots follow `scrollSlots`: they grow at once and trim only trailing empty ones, and a scroll beyond
+  the count stays where it is, sealed (ADR 0022). `settleHero` does nothing while a fight runs.
 * **Entering a room ticks in a fixed order**: light −6 (−3 with `lantern_bearer`) → timed run buffs → hunger → wounds →
   persistent statuses (bleed, blight) → `roomEntered` triggers → carried curses → darkness stress; then the room is
   generated, `settleHero` runs, and combat/elite rooms and undetected traps act at once. Band of the *effective*
@@ -57,13 +57,12 @@ numbers live in `docs/systems/world.md` (code: `src/sim/dungeon/`, `src/sim/run/
 
 ## Consequences
 
-* The same seed reproduces a map, a room or a fight regardless of path; saving between any two actions is safe, and
-  fled fights can be re-entered without a stored random stream.
+* The same seed reproduces a map, a room or a fight regardless of path; saving between any two actions is safe.
 * Two rollback mechanisms coexist: the inventory `Tx` (ADR 0014) and the village snapshot clone, plus the store's own
   draft (ADR 0012). A village action therefore clones the state twice in the app; fine now, a cost with large stashes.
 * The death patch softens ADR 0007's "gear is the stake" only in body and mind; the loss of gear and coins is intact.
-  It also creates an incentive: with an empty kit, dying mends every mendable wound and caps stress at 50 for the
-  price of one trauma, which is cheaper than the Surgeon plus the Chapel. Whether that is too soft is a Phase 4
+  Left free it would have been an incentive (with an empty kit, dying mends every mendable wound and caps stress at 50
+  for the price of one trauma, cheaper than the Surgeon plus the Chapel); it is therefore billed (ADR 0007 addendum). Whether that is too soft is a Phase 4
   balance question.
 * Bot statistics at landing (160 expeditions, four origins): 148 deaths, 12 extractions, 6 boss kills, maximum depth 1,
   mean final level 2.2. They show the flow works end to end, not the intended difficulty; run-length attrition
