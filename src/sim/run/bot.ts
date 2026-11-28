@@ -209,7 +209,7 @@ function chooseRoom(state: GameState, bot: Bot): string | null {
       case 'rest':
         return hp < 70 ? 6 : 1;
       case 'elite':
-        return hp > 70 ? 1 + 2 * g : 0.2;
+        return hp > 85 ? 0.5 + g : 0.1;
       case 'treasure':
         return 2 + 2 * g;
       case 'combat':
