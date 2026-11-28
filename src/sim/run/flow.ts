@@ -187,6 +187,7 @@ export function moveTo(state: GameState, roomId: RoomId): Result<RunEvent[]> {
     const room = run.room;
     if (!room || room.phase === 'combat') return fail('in_combat');
     if (room.type === 'boss' && room.phase === 'prompt') return fail('invalid', 'the boss bars the way');
+    if (room.detail.type === 'trap' && room.detail.detected && !room.detail.sprung) return fail('invalid', 'the trap still bars the way');
     const left = leaveRoom(state);
     if (!left.ok) return left;
     events.push(...left.value);
@@ -235,6 +236,8 @@ export function leaveRoom(state: GameState): Result<RunEvent[]> {
   if (run.status !== 'room' || !room) return fail('invalid', 'not in a room');
   if (room.phase === 'combat') return fail('in_combat');
   if (room.type === 'boss' && room.phase === 'prompt') return fail('invalid', 'the boss bars the way');
+  // ruling R2 (#661): a detected trap must be disarmed, edged past or turned back from
+  if (room.detail.type === 'trap' && room.detail.detected && !room.detail.sprung) return fail('invalid', 'the trap still bars the way');
   const events: RunEvent[] = [];
   run.counters.roomsCleared += 1;
   events.push({ type: 'roomCleared', nodeId: room.nodeId });
@@ -302,6 +305,9 @@ function tally(items: readonly ItemInstance[], expand = true): Tally {
   return { items: [...map.values()], value };
 }
 
+/** A wound that passes by itself (a timed condition), not one that needs treatment. */
+const isCondition = (w: { type: string; roomsLeft?: number }): boolean => w.type === 'deathsDoorRecovery' || w.roomsLeft !== undefined;
+
 function summary(state: GameState, outcome: 'extracted' | 'dead', gold: number, t: Tally, extra: Partial<RunSummary>): RunSummary {
   const run = state.run as RunState;
   const hero = heroOf(state);
@@ -317,7 +323,9 @@ function summary(state: GameState, outcome: 'extracted' | 'dead', gold: number, 
     itemsValue: t.value,
     levelsGained: hero.level - start.level,
     traumasGained,
-    wounds: hero.body.wounds.map((w) => w.type),
+    // contract-7: timed conditions (Death's Door recovery…) are listed apart from the wounds
+    wounds: hero.body.wounds.filter((w) => !isCondition(w)).map((w) => w.type),
+    conditions: hero.body.wounds.filter(isCondition).map((w) => w.type),
     ...extra,
   };
   return s;

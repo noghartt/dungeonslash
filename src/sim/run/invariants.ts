@@ -129,6 +129,8 @@ export function checkInvariants(state: GameState): string[] {
     for (const p of validateLevel(run.map)) out.push(`map: ${p}`);
     if (!Number.isInteger(run.light) || run.light < 0 || run.light > 100) out.push(`light ${run.light}`);
     if (run.position !== null && !run.map.nodes.some((n) => n.id === run.position)) out.push(`position ${run.position} not on the map`);
+    for (const n of run.map.nodes) if (n.fled && !n.visited) out.push(`${n.id}: fled but not visited`);
+    if (run.room && run.map.nodes.find((n) => n.id === run.room?.nodeId)?.fled) out.push(`${run.room.nodeId}: a fled room entered again`);
     if (run.status === 'room' && !run.room) out.push('status room without a room');
     if (run.status !== 'room' && run.room) out.push(`status ${run.status} with a room`);
     const room = run.room;

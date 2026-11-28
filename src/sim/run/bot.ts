@@ -290,7 +290,7 @@ function promptStep(state: GameState, bot: Bot): BotStep {
   const room = run.room!;
   const rng = rngFrom(bot.rng);
   const prompt = roomPrompt(state, room);
-  const enabled = (prompt?.choices ?? []).filter((c) => c.enabled && !tried(bot, `choice:${room.nodeId}:${c.id}:${(room.used ?? []).length}`));
+  const enabled = (prompt?.choices ?? []).filter((c) => c.enabled && c.id !== 'back' && !tried(bot, `choice:${room.nodeId}:${c.id}:${(room.used ?? []).length}`));
   const byId = (id: string) => enabled.find((c) => c.id === id);
   let pick = byId('fight') ?? null;
   if (!pick && room.type === 'exit') {

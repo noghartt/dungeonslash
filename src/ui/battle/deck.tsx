@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { navigate } from '../../app/game';
 import { settings, updateSettings } from '../../app/settings';
 import { uiSound } from '../../app/ui-sound';
+import * as ids from '../../data/ids';
 import { BODY_PARTS, COMBAT_SPEEDS } from '../../data/ids';
 import type { BodyPartId, CombatSpeed } from '../../data/ids';
 import { findItemBase } from '../../data/items';
@@ -347,6 +348,11 @@ function CombatLog() {
   );
 }
 
+/** What flight is (coordinator's ruling R1): a way past the fight, paid for, with nothing to show for the room. */
+const FLEE_STRESS = (ids as { FLEE_STRESS?: number }).FLEE_STRESS ?? 10; // contract-6's constant, once main has it
+const FLEE_NOTE =
+  `Slip past: your next turn is spent running. Succeed and the room is behind you — no spoils, no experience, and it costs your nerve (+${FLEE_STRESS} stress). Fail and you lose the turn and take a fright (+8 stress); each failure makes the next try easier.`;
+
 // ---- controls -------------------------------------------------------------------------------------------------------
 
 function Controls({ snap, over }: { snap: Snapshot; over: boolean }) {
@@ -390,7 +396,7 @@ function Controls({ snap, over }: { snap: Snapshot; over: boolean }) {
           title={`Flee — ${chance}%`}
           content={
             <div class="bt-tip bt-tip__dim">
-              {canFlee ? 'Your next turn is spent running. Fail and you lose the turn and your nerve (+8 stress); each failure makes the next try easier.' : snap.combat.context.canFlee ? 'You cannot run: a ruined leg, or a heart that will not turn.' : 'There is no way out of this fight.'}
+              {canFlee ? FLEE_NOTE : snap.combat.context.canFlee ? 'You cannot run: a ruined leg, or a heart that will not turn.' : 'There is no way out of this fight.'}
             </div>
           }
         >

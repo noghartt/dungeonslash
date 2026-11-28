@@ -29,6 +29,9 @@ import { checkChance, effectiveLight, heroStats } from './checks';
 import { lookupEvent, pickEvent } from './events';
 import { bossOf, creatureName } from './enemy-data';
 
+/** The built-in choice of a detected trap: back to the previous node (ruling R2). */
+export const TRAP_BACK = 'back';
+
 /** Choice ids starting with `_` are triggered by the run, never shown. */
 export const isInternalChoice = (id: string): boolean => id.startsWith('_');
 
@@ -223,8 +226,13 @@ export function roomPrompt(state: GameState, room: RoomState): RoomPrompt | null
     }
     case 'curio':
       return d.searched ? null : eventPrompt(state, stats, lookupEvent(d.eventId), room);
-    case 'trap':
-      return d.sprung || !d.detected ? null : eventPrompt(state, stats, lookupEvent(d.eventId), room);
+    case 'trap': {
+      if (d.sprung || !d.detected) return null;
+      // ruling R2 (#661): a detected trap is never free — disarm, edge past, or turn back
+      const p = eventPrompt(state, stats, lookupEvent(d.eventId), room);
+      p.choices.push(simple(TRAP_BACK, 'Turn back', 'Return to the room you came from; the trap stays armed'));
+      return p;
+    }
     case 'shrine':
       return d.used ? null : eventPrompt(state, stats, lookupEvent(d.eventId), room);
     case 'rest': {
