@@ -9,7 +9,7 @@ import { freeEnemyRanks } from './create';
 import { allies, defOf, emit, hasStatus, hpPct, isHero, occupies, opponents } from './fight';
 import type { Fight } from './fight';
 import { conditionHolds } from './tactics';
-import { HERO_TARGET_WEIGHT } from './tuning';
+import { HERO_TARGET_WEIGHT, MAX_SUMMONS } from './tuning';
 
 const FLAIL: SkillId = 'enemy_flail';
 
@@ -52,10 +52,15 @@ function wouldDoSomething(f: Fight, c: Combatant, skill: SkillDef, targets: read
   for (const e of skill.effects) {
     const self = e.to === 'self' || skill.target.side === 'self';
     switch (e.kind) {
-      case 'summon':
+      case 'summon': {
         if (e.side === 'enemy' && freeEnemyRanks(f.state) < 1) return false;
+        // A summoner keeps at most MAX_SUMMONS of its calling on the field.
+        let summoned = 0;
+        for (const x of f.state.combatants) if (x.alive && x.side === c.side && x.kind === 'summon') summoned += 1;
+        if (summoned >= MAX_SUMMONS) return false;
         useful = true;
         break;
+      }
       case 'consumeCorpse':
         if (!f.state.combatants.some((x) => x.corpse)) return false;
         break;

@@ -155,7 +155,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   }),
   atk('enemy_ghoul_bite', 'Carrion Bite', 'pierce', 6, 9, {
     acc: 80,
-    then: [blight(0.45), selfHeal(3, 5)],
+    then: [blight(0.35), selfHeal(2, 4)],
     cd: 2,
     anim: 'bite',
     sfx: 'gore_squelch',
@@ -167,15 +167,15 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     log: ['{actor} howls with its mouth still full.', '{actor} throws back its head; the sound is almost a word.'],
   }),
   atk('enemy_swarm_gnaw', 'Gnaw', 'pierce', 2, 3, {
-    target: foeHits(3),
-    acc: 88,
-    then: [bleed(0.12), blight(0.12)],
+    target: foeHits(2),
+    acc: 86,
+    then: [blight(0.1)],
     anim: 'bite',
     sfx: 'rat_squeal',
     log: ['Dozens of yellow teeth find {target\'s} {part}.', 'The swarm boils up {target\'s} {part}, biting.', 'Bone rats strip a patch of {target\'s} {part} to the red.'],
   }),
-  atk('enemy_swarm_overrun', 'Overrun', 'pierce', 1, 3, {
-    target: foeHits(4),
+  atk('enemy_swarm_overrun', 'Overrun', 'pierce', 1, 2, {
+    target: foeHits(3),
     acc: 85,
     then: [stress(2)],
     cd: 3,
@@ -285,7 +285,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     log: ['{actor} wails in rapture. It wants {target} to feel this too.', '{actor\'s} scream of joy goes on far too long.'],
   }),
   atk('enemy_hound_bite', 'Hamstring Bite', 'pierce', 6, 9, {
-    called: { parts: ['leg'], weight: 3 },
+    called: { parts: ['leg'], weight: 2 },
     then: [bleed(0.3)],
     anim: 'bite',
     sfx: 'monster_growl',
@@ -293,7 +293,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   }),
   atk('enemy_hound_maul', 'Maul', 'slash', 8, 12, {
     acc: 82,
-    then: [bleed(0.3, true)],
+    then: [bleed(0.15, true), bleed(0.4)],
     cd: 3,
     anim: 'claw',
     sfx: 'gore_squelch',
@@ -363,7 +363,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     acc: 82,
     called: { parts: ['arm', 'leg'], weight: 3 },
     sever: 0.3,
-    then: [bleed(0.3, true)],
+    then: [bleed(0.2, true), bleed(0.3)],
     anim: 'swing_heavy',
     sfx: 'swing_heavy',
     log: ['{actor} chops at {target\'s} {part} as at a block.', '{actor\'s} great axe comes down on {target\'s} {part}.'],
@@ -410,8 +410,8 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     sfx: 'bone_crunch',
     log: ['{actor} sweeps the floor clear; the haft catches {target\'s} {part}.', 'A wall of bone hits {target} in the {part}.'],
   }),
-  util('enemy_bone_cage', 'Rib Cage', SELF, [{ kind: 'status', status: 'guard', duration: 2, potency: 45 }], {
-    cd: 5,
+  util('enemy_bone_cage', 'Rib Cage', SELF, [{ kind: 'status', status: 'guard', duration: 2, potency: 35 }], {
+    cd: 6,
     anim: 'guard',
     sfx: 'skeleton_rattle',
     log: ['{actor\'s} ribs swing shut around its heart-lantern.', 'Bone slides over bone; {actor} closes like a gate.'],
@@ -423,7 +423,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     log: ['Every skull in {actor} opens its jaw at once.', '{actor} roars with a thousand borrowed mouths.'],
   }),
   util('enemy_call_the_interred', 'Call the Interred', SELF, [{ kind: 'summon', creature: 'skeleton_soldier', side: 'enemy' }], {
-    cd: 5,
+    cd: 6,
     anim: 'cast',
     sfx: 'skeleton_rattle',
     log: ['{actor} knocks on a wall niche. What is inside knocks back, and climbs out.', '{actor} gives up a few of its own bones; they assemble and salute.'],
@@ -528,7 +528,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     sfx: 'hit_armor',
     log: ['{actor\'s} smoking censer cracks against {target\'s} {part}, scattering coals.', '{actor} swings the censer on its chain into {target\'s} {part}.'],
   }),
-  dread('enemy_blood_sermon', 'Blood Sermon', 9, 13, {
+  dread('enemy_blood_sermon', 'Blood Sermon', 7, 10, {
     target: FOES,
     cd: 3,
     anim: 'cast',
@@ -549,7 +549,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     sfx: 'spell_blood',
     log: ['{actor} casts a lance of clotted blood through {target\'s} {part}.', 'A crimson bolt from {actor\'s} ringed hand opens {target\'s} {part}.'],
   }),
-  atk('enemy_vicar_rend', 'Rend', 'slash', 6, 9, {
+  atk('enemy_vicar_rend', 'Rend', 'slash', 5, 8, {
     target: foeHits(2),
     acc: 86,
     then: [bleed(0.4)],
@@ -557,7 +557,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     sfx: 'gore_squelch',
     log: ['The beast that was the Vicar rakes {target\'s} {part} to the bone.', 'Claws still wearing rings tear through {target\'s} {part}.'],
   }),
-  atk('enemy_vicar_pounce', 'Pounce', 'blunt', 12, 17, {
+  atk('enemy_vicar_pounce', 'Pounce', 'blunt', 10, 14, {
     acc: 80,
     then: [stun(0.35), bleed(0.3, true)],
     cd: 3,
@@ -565,7 +565,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     sfx: 'monster_growl',
     log: ['{actor} leaps the length of the nave and lands on {target\'s} {part}.', '{actor} bears {target} to the flagstones, all its weight on the {part}.'],
   }),
-  dread('enemy_blood_howl', 'Blood Howl', 10, 14, {
+  dread('enemy_blood_howl', 'Blood Howl', 8, 11, {
     target: FOES,
     then: [{ kind: 'status', status: 'frenzy', duration: 3, to: 'self' }],
     cd: 4,

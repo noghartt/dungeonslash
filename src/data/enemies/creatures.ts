@@ -6,6 +6,10 @@
  * the first adds `scaling.hpPct` % HP and `scaling.damagePct` % damage. Skill accuracy lives on the skills; the
  * `accuracy` stat here is added to it.
  *
+ * Lost parts: `disablesSkills` names the SPECIAL skills a part carries (a shield shove, a summons, a mending);
+ * a creature's plain attack never depends on a part — a one-armed thing still hits, just weaker (the role
+ * penalties of src/sim/combat/tuning.ts). The exception is the archer: no arms, no bow.
+ *
  * Loot table ids are sim-items' (`enemyLootTable`): `enemy_minion | enemy_normal | enemy_elite`, `mimic`,
  * `boss_<bossId>`. Creatures summoned during a fight give neither loot nor XP.
  */
@@ -100,7 +104,7 @@ export const OSSUARY_ENEMY_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'swarm',
     tags: ['swarm', 'beast'],
     size: 1,
-    stats: { maxHp: 15, speed: 122, dodge: 14, critChance: 2, resistBlight: 50 },
+    stats: { maxHp: 10, speed: 114, dodge: 12, critChance: 2, resistBlight: 50 },
     scaling: { hpPct: 22, damagePct: 16 },
     parts: swarmParts(0, { mass: { name: 'swarm' } }),
     skills: [
@@ -123,7 +127,7 @@ export const OSSUARY_ENEMY_DEFS: readonly EnemyDef[] = [
     stats: { maxHp: 18, speed: 96, dodge: 6, critChance: 4, resistOccult: 30 },
     scaling: { hpPct: 22, damagePct: 16 },
     parts: humanoidParts(0, {
-      armR: { name: 'casting hand', disablesSkills: ['enemy_dark_bolt', 'enemy_raise_dead'] },
+      armR: { name: 'casting hand', disablesSkills: ['enemy_raise_dead', 'enemy_bone_mend'] },
       head: { name: 'hooded head', disablesSkills: ['enemy_grave_whisper'] },
     }),
     skills: [
@@ -145,13 +149,13 @@ export const OSSUARY_ENEMY_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'humanoid',
     tags: ['undead'],
     size: 1,
-    stats: { maxHp: 64, speed: 88, dodge: 3, critChance: 6, accuracy: 3, ...UNDEAD_RESISTS, resistFrost: 30 },
+    stats: { maxHp: 96, speed: 88, dodge: 3, critChance: 6, accuracy: 3, ...UNDEAD_RESISTS, resistFrost: 30, resistFire: 20 },
     scaling: { hpPct: 22, damagePct: 16 },
     parts: humanoidParts(3, {
       head: { name: 'helm', armor: 4 },
       torso: { name: 'breastplate', armor: 4 },
       armL: { name: 'shield arm', disablesSkills: ['enemy_shield_wall'] },
-      armR: { name: 'sword arm', disablesSkills: ['enemy_grave_cleave'] },
+      armR: { name: 'sword arm', disablesSkills: ['enemy_crushing_blow'] },
     }),
     skills: [
       { skillId: 'enemy_grave_cleave', weight: 10 },
@@ -178,7 +182,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     size: 1,
     stats: { maxHp: 22, speed: 100, dodge: 8, critChance: 6 },
     scaling: { hpPct: 22, damagePct: 16 },
-    parts: humanoidParts(0, { armR: { name: 'knife hand', disablesSkills: ['enemy_sacrificial_knife'] } }),
+    parts: humanoidParts(0, { armR: { name: 'knife hand' }, head: { disablesSkills: ['enemy_dark_chant'] } }),
     skills: [
       { skillId: 'enemy_sacrificial_knife', weight: 10 },
       { skillId: 'enemy_blood_frenzy', weight: 8, when: [{ kind: 'selfHpPct', op: 'lt', value: 60 }, { kind: 'selfStatus', status: 'frenzy', present: false }] },
@@ -199,7 +203,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     size: 1,
     stats: { maxHp: 28, speed: 104, dodge: 5, critChance: 5, resistBleed: 40 },
     scaling: { hpPct: 22, damagePct: 16 },
-    parts: humanoidParts(0, { torso: { name: 'flayed back' }, armR: { name: 'scourge arm', disablesSkills: ['enemy_scourge', 'enemy_self_flagellate'] } }),
+    parts: humanoidParts(0, { torso: { name: 'flayed back' }, armR: { name: 'scourge arm', disablesSkills: ['enemy_self_flagellate'] } }),
     skills: [
       { skillId: 'enemy_scourge', weight: 10 },
       { skillId: 'enemy_self_flagellate', weight: 6, when: [{ kind: 'selfStatus', status: 'frenzy', present: false }] },
@@ -242,7 +246,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     stats: { maxHp: 20, speed: 98, dodge: 6, critChance: 4, resistOccult: 30 },
     scaling: { hpPct: 22, damagePct: 16 },
     parts: humanoidParts(0, {
-      armR: { name: 'ringed hand', disablesSkills: ['enemy_blood_bolt', 'enemy_transfusion'] },
+      armR: { name: 'ringed hand', disablesSkills: ['enemy_transfusion'] },
       head: { name: 'mitred head', disablesSkills: ['enemy_sermon_of_blood', 'enemy_hemorrhage_curse'] },
     }),
     skills: [
@@ -286,7 +290,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'humanoid',
     tags: ['human'],
     size: 1,
-    stats: { maxHp: 72, speed: 82, dodge: 2, critChance: 8, accuracy: 3 },
+    stats: { maxHp: 92, speed: 82, dodge: 2, critChance: 8, accuracy: 3 },
     scaling: { hpPct: 22, damagePct: 16 },
     parts: humanoidParts(2, {
       head: { name: 'hooded head', armor: 1 },

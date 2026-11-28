@@ -387,7 +387,7 @@ export const WEAPON_SKILL_DEFS: readonly SkillDef[] = [
     effects: [
       { kind: 'damage', damageType: 'weapon', amount: wpn(1), armorPierce: 0.3 },
       { kind: 'cleanse', statuses: ['guard', 'riposte'] },
-      { kind: 'gauge', amount: -350, chance: 0.6 },
+      { kind: 'gauge', amount: -250, chance: 0.5 },
     ],
     anim: 'shoot',
     sfx: 'gunshot',
@@ -404,7 +404,7 @@ export const WEAPON_SKILL_DEFS: readonly SkillDef[] = [
     accuracy: 95,
     cost: { ammo: { baseId: 'quicksilver_bullets', count: 1 }, cooldown: 3 },
     effects: [
-      { kind: 'damage', damageType: 'weapon', amount: wpn(2.1), armorPierce: 0.3 },
+      { kind: 'damage', damageType: 'weapon', amount: wpn(1.7), armorPierce: 0.3 },
       { kind: 'move', ranks: 1, chance: 0.6 },
       { kind: 'cleanse', statuses: ['guard', 'riposte'] },
     ],
@@ -475,7 +475,7 @@ export const RUNE_SKILL_DEFS: readonly SkillDef[] = [
     source: 'rune',
     target: single([1]),
     accuracy: 88,
-    cost: { essence: 4, cooldown: 3 },
+    cost: { essence: 12, cooldown: 3 },
     tags: ['flame'],
     effects: [
       { kind: 'damage', damageType: 'fire', amount: wpn(1.2, { min: 2, max: 4 }) },
@@ -493,7 +493,7 @@ export const RUNE_SKILL_DEFS: readonly SkillDef[] = [
     source: 'rune',
     target: single([1]),
     accuracy: 88,
-    cost: { essence: 4, cooldown: 3 },
+    cost: { essence: 12, cooldown: 3 },
     tags: ['frost'],
     effects: [
       { kind: 'damage', damageType: 'frost', amount: wpn(1.2, { min: 2, max: 4 }) },
@@ -511,7 +511,7 @@ export const RUNE_SKILL_DEFS: readonly SkillDef[] = [
     source: 'rune',
     target: all([1, 2]),
     accuracy: 90,
-    cost: { essence: 5, cooldown: 3 },
+    cost: { essence: 15, cooldown: 3 },
     tags: ['storm'],
     effects: [
       { kind: 'damage', damageType: 'shock', amount: wpn(0.85, { min: 2, max: 4 }) },
@@ -529,7 +529,7 @@ export const RUNE_SKILL_DEFS: readonly SkillDef[] = [
     source: 'rune',
     target: single([1]),
     accuracy: 88,
-    cost: { essence: 4, cooldown: 3 },
+    cost: { essence: 12, cooldown: 3 },
     tags: ['blood'],
     effects: [
       { kind: 'damage', damageType: 'weapon', amount: wpn(1.15) },
@@ -548,7 +548,7 @@ export const RUNE_SKILL_DEFS: readonly SkillDef[] = [
     source: 'rune',
     target: single([1]),
     accuracy: 90,
-    cost: { essence: 4, cooldown: 3 },
+    cost: { essence: 12, cooldown: 3 },
     tags: ['holy'],
     effects: [
       { kind: 'damage', damageType: 'holy', amount: wpn(1.15, { min: 2, max: 4 }), versus: { undead: 1.5, vampire: 1.5, eldritch: 1.3 } },
@@ -566,7 +566,7 @@ export const RUNE_SKILL_DEFS: readonly SkillDef[] = [
     source: 'rune',
     target: single([1, 2]),
     accuracy: 88,
-    cost: { essence: 5, cooldown: 3 },
+    cost: { essence: 15, cooldown: 3 },
     tags: ['void'],
     effects: [
       { kind: 'damage', damageType: 'occult', amount: wpn(1.2, { min: 2, max: 4 }) },
@@ -588,7 +588,7 @@ export const BASIC_SKILL_DEFS: readonly SkillDef[] = [
     source: 'basic',
     target: single([1]),
     accuracy: 85,
-    effects: [{ kind: 'damage', damageType: 'blunt', amount: { min: 2, max: 4, attr: { STR: 0.15 } } }],
+    effects: [{ kind: 'damage', damageType: 'blunt', amount: { min: 3, max: 5, attr: { STR: 0.2 } } }],
     anim: 'slam',
     sfx: 'hit_flesh',
     priority: 1,

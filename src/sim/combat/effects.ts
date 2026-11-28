@@ -137,7 +137,8 @@ export function applyStatus(f: Fight, actor: Combatant | undefined, target: Comb
       const ev: CombatEventOf<'statusResisted'> = { type: 'statusResisted', target: target.id, status: spec.status };
       if (actor) ev.actor = actor.id;
       emit(f, ev);
-      say(f, 'status', isHero(target) ? P.STATUS_RESISTED.hero : P.STATUS_RESISTED.foe, { target });
+      // The immune (bones do not bleed) resist without comment; a real save is worth a line.
+      if (chance > 0) say(f, 'status', isHero(target) ? P.STATUS_RESISTED.hero : P.STATUS_RESISTED.foe, { target });
       return false;
     }
   }
@@ -155,7 +156,8 @@ export function applyStatus(f: Fight, actor: Combatant | undefined, target: Comb
     // turn and is not counted down at its end (see `expire` in turn.ts).
     inst = { ...existing };
     target.statuses[target.statuses.indexOf(existing)] = inst;
-    if (def.stacking === 'stack') inst.stacks = Math.min(def.maxStacks, inst.stacks + stacks);
+    // A light bleed is a scratch: more scratches keep it open, they do not make it a hemorrhage.
+    if (def.stacking === 'stack' && severity !== 'light') inst.stacks = Math.min(def.maxStacks, inst.stacks + stacks);
     inst.potency = Math.max(inst.potency, potency);
     if (inst.duration !== -1) inst.duration = spec.duration === -1 ? -1 : Math.max(inst.duration, spec.duration);
   } else {

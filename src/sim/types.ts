@@ -1478,6 +1478,13 @@ export interface CombatTally {
   lightClock: number;
   /** Flee attempts so far (each failure makes the next one easier). */
   fleeAttempts: number;
+  /**
+   * The hero's UNCONDITIONAL stat layers `[Σflat (base and attributes included), Σincreased, Πmore]` per stat, from
+   * `ComputedStats.breakdown` at the last recompute. In-fight modifiers (statuses, buffs, conditionals) are folded
+   * into these layers, so `more` multipliers stay separate exactly as in `contextualStat` (sim/stats) — and a
+   * fight resumed from a save computes the same numbers. Stats without an entry use `Combatant.stats`.
+   */
+  heroLayers?: Partial<Record<StatKey, [flat: number, increased: number, more: number]>>;
 }
 
 export interface CombatResult {

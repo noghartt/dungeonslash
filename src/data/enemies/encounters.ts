@@ -59,7 +59,7 @@ export const ENCOUNTERS: readonly EncounterDef[] = [
   enc('oss_plague_run', O, 'combat', [3], 5, ['bone_rat_swarm', 'bone_rat_swarm', 'ghoul', 'skeleton_archer']),
   // --- Ossuary: elites -----------------------------------------------------------------------------------------
   enc('oss_grave_knight', O, 'elite', [1, 1], 10, ['grave_knight']),
-  enc('oss_knight_and_squire', O, 'elite', [1, 2], 5, ['grave_knight', 'skeleton_archer']),
+  enc('oss_knight_and_squire', O, 'elite', [2, 2], 6, ['grave_knight', 'skeleton_archer']),
   enc('oss_knight_retinue', O, 'elite', [2, 2], 10, ['grave_knight', 'skeleton_soldier', 'crypt_acolyte']),
   enc('oss_knight_vigil', O, 'elite', [3], 10, ['grave_knight', 'skeleton_soldier', 'skeleton_archer', 'crypt_acolyte']),
   enc('oss_twin_knights', O, 'elite', [3], 6, ['grave_knight', 'grave_knight', 'crypt_acolyte']),
@@ -74,7 +74,8 @@ export const ENCOUNTERS: readonly EncounterDef[] = [
   enc('cat_zealot_priest', C, 'combat', [1, 1], 8, ['flagellant_zealot', 'crimson_priest']),
   enc('cat_kennel', C, 'combat', [1, 1], 6, ['beast_hound', 'beast_hound']),
   enc('cat_lone_thrall', C, 'combat', [1, 1], 4, ['vampire_thrall']),
-  enc('cat_congregation', C, 'combat', [1, 2], 6, ['blood_cultist', 'blood_cultist', 'crimson_priest']),
+  enc('cat_cultist_priest', C, 'combat', [1, 1], 6, ['blood_cultist', 'crimson_priest']),
+  enc('cat_congregation', C, 'combat', [2, 2], 8, ['blood_cultist', 'blood_cultist', 'crimson_priest']),
   // --- Crimson Cathedral: level 2 ------------------------------------------------------------------------------
   enc('cat_procession', C, 'combat', [2, 2], 8, ['flagellant_zealot', 'flagellant_zealot', 'crimson_priest']),
   enc('cat_hunt', C, 'combat', [2, 2], 8, ['beast_hound', 'beast_hound', 'blood_cultist']),
@@ -88,12 +89,12 @@ export const ENCOUNTERS: readonly EncounterDef[] = [
   enc('cat_penitents', C, 'combat', [3], 5, ['flagellant_zealot', 'flagellant_zealot', 'beast_hound', 'blood_cultist']),
   // --- Crimson Cathedral: elites -------------------------------------------------------------------------------
   enc('cat_executioner', C, 'elite', [1, 1], 10, ['executioner']),
-  enc('cat_executioner_and_hound', C, 'elite', [1, 2], 5, ['executioner', 'beast_hound']),
+  enc('cat_executioner_and_hound', C, 'elite', [2, 2], 6, ['executioner', 'beast_hound']),
   enc('cat_public_execution', C, 'elite', [2, 2], 10, ['executioner', 'blood_cultist', 'crimson_priest']),
   enc('cat_tribunal', C, 'elite', [3], 10, ['executioner', 'flagellant_zealot', 'vampire_thrall', 'crimson_priest']),
   enc('cat_two_headsmen', C, 'elite', [3], 6, ['executioner', 'executioner', 'crimson_priest']),
   // --- Crimson Cathedral: bosses -------------------------------------------------------------------------------
-  enc('boss_vicar_sanguis', C, 'boss', [1, 1], 1, ['vicar_sanguis', 'blood_cultist']),
+  enc('boss_vicar_sanguis', C, 'boss', [1, 1], 1, ['vicar_sanguis']),
   enc('boss_bleeding_saint', C, 'boss', [2, 2], 1, ['blood_cultist', 'bleeding_saint']),
   enc('boss_red_bride', C, 'boss', [3, 3], 1, ['red_bride', 'vampire_thrall']),
 

@@ -70,6 +70,29 @@ export function turnOrder(state: CombatState, count: number): CombatantId[] {
 
 // --- opening ----------------------------------------------------------------------------------------------------
 
+const COUNT_WORDS = ['no', 'a', 'two', 'three', 'four'];
+
+/** "a ghoul and two skeleton soldiers" · "the Bone Warden". */
+export function describeGroup(foes: readonly Combatant[]): string {
+  const groups: { name: string; count: number; proper: boolean }[] = [];
+  for (const c of foes) {
+    const proper = c.tier === 'boss';
+    const name = proper ? nameOf(c) : c.name.toLowerCase();
+    const g = groups.find((x) => x.name === name);
+    if (g) g.count += 1;
+    else groups.push({ name, count: 1, proper });
+  }
+  const parts = groups.map((g) => {
+    if (g.proper) return g.name;
+    if (g.count === 1) return `${/^[aeiou]/.test(g.name) ? 'an' : 'a'} ${g.name}`;
+    const plural = g.name.endsWith('s') ? `${g.name}es` : g.name.endsWith('y') ? `${g.name.slice(0, -1)}ies` : `${g.name}s`;
+    return `${COUNT_WORDS[g.count] ?? String(g.count)} ${plural}`;
+  });
+  if (parts.length === 0) return 'nothing';
+  if (parts.length === 1) return parts[0] as string;
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1] as string}`;
+}
+
 function open(f: Fight): void {
   const { state } = f;
   state.started = true;
@@ -81,9 +104,7 @@ function open(f: Fight): void {
   }
   emit(f, { type: 'combatStart', combatants: state.combatants.map((c) => c.id), ambush, light: state.light });
   const foes = living(state, 'enemy');
-  const names = foes.map((c) => nameOf(c));
-  const list = names.length <= 1 ? (names[0] ?? 'nothing') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] as string}`;
-  say(f, 'info', P.START.open, { name: list });
+  say(f, 'info', P.START.open, { name: describeGroup(foes) });
   if (ambush === 'heroSurprised') {
     say(f, 'stress', P.START.heroSurprised);
     stressHeroBy(f, STRESS.ambushed, 'horror');
@@ -128,6 +149,9 @@ function tickStatuses(f: Fight, c: Combatant, present: readonly StatusInstance[]
           source: 'status',
           raw: true,
           noInjuries: true,
+          // Bleeding, rot and fire wear the hero down to Death's Door and keep them there; they never roll the
+          // deathblow. It takes a blow to push a body through the Door.
+          noDeathblow: true,
           cause: s.status === 'bleed' ? 'bleed' : s.status === 'blight' ? 'blight' : s.status === 'burn' ? 'burn' : 'damage',
         });
       }

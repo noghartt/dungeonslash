@@ -1,15 +1,29 @@
 /**
  * Effective stats inside a fight: `Combatant.stats` (fight start) with everything that lives in the fight applied
  * on top when the number is used — statuses, buffs, conditional modifiers, lost parts, boss phases, darkness.
- * Layers as everywhere (GDD §3.3): (base + Σflat) × (1 + Σincreased / 100) × Π(1 + more / 100).
- * In-fight bonuses target StatKeys only (contract-2): attribute targets are ignored here.
+ * Layers as everywhere (GDD §3.3): (base + Σflat) × (1 + Σincreased / 100) × Π(1 + more / 100), with the
+ * percent-bonus rule of sim/stats. In-fight bonuses target StatKeys only (contract-2): attribute targets are
+ * ignored here.
  */
 import { clamp } from '../../core/math';
+import { STAT_KEYS } from '../../data/ids';
 import type { CreatureTag, DamageType, RuleFlagId, StatKey, TagId, WeaponType } from '../../data/ids';
 import { getStatusDef } from '../../data/skills';
+import { PERCENT_BONUS_STATS, STAT_CLAMPS } from '../stats';
 import type { Bonus, CombatState, Combatant, ModCondition, Modifier, TriggeredEffect } from '../types';
 import { defOf, effectiveLight, hasStatus, hpPct, isHero, lightBandOf } from './fight';
 import { ENRAGE_PER_TURN, ENRAGE_TURN, LIGHT_ENEMY_BONUS, RESIST_MAX, RESIST_MIN, ROLE_LOST_MODIFIERS } from './tuning';
+
+const STAT_KEY_SET: ReadonlySet<string> = new Set<string>(STAT_KEYS);
+
+const CREATURE_CLAMPS: Partial<Record<StatKey, readonly [number, number]>> = {
+  dodge: [0, 90],
+  critChance: [0, 100],
+  critMult: [100, Infinity],
+  damageTaken: [-90, Infinity],
+  lifesteal: [0, 100],
+  speed: [10, Infinity],
+};
 
 /** What a conditional modifier may depend on besides the bearer. */
 export interface StatCond {
@@ -73,11 +87,26 @@ function forEachBonus(c: Combatant, fn: (bonus: Bonus, times: number) => void): 
   }
 }
 
-/** The value of a stat right now. `cond` gives conditional modifiers their context (damage type, opponent…). */
+/**
+ * The value of a stat right now. `cond` gives conditional modifiers their context (damage type, opponent…).
+ *
+ * Layers: a creature's base is `Combatant.stats`; the hero's are the uncollapsed layers of `computeStats`
+ * (`tally.heroLayers`), so an unconditional "more" keeps multiplying what is added in the fight. "Percent bonus"
+ * stats (damage, damageTaken, physDamage, spellPower, healingReceived, stressDealt…) follow sim/stats:
+ * V = (100 + Σflat + Σincreased) × Πmore − 100. The result is clamped like `computeStats` clamps it.
+ */
 export function effStat(state: CombatState, c: Combatant, key: StatKey, cond?: StatCond): number {
-  let flat = 0;
+  let flat = c.stats[key] ?? 0;
   let inc = 0;
   let more = 1;
+  if (isHero(c)) {
+    const layer = state.tally?.heroLayers?.[key];
+    if (layer) {
+      flat = layer[0];
+      inc = layer[1];
+      more = layer[2];
+    }
+  }
   const add = (m: Modifier, times: number): void => {
     if (m.target !== key) return;
     if (m.when && !conditionHolds(state, c, m.when, cond)) return;
@@ -108,12 +137,36 @@ export function effStat(state: CombatState, c: Combatant, key: StatKey, cond?: S
     else if (key === 'critChance') flat += band.crit;
   }
 
-  const value = ((c.stats[key] ?? 0) + flat) * Math.max(0, 1 + inc / 100) * Math.max(0, more);
+  let value = PERCENT_BONUS_STATS.has(key) ? (100 + flat + inc) * Math.max(0, more) - 100 : flat * Math.max(0, 1 + inc / 100) * Math.max(0, more);
+  if (isHero(c)) {
+    const limits = STAT_CLAMPS[key];
+    if (limits) value = clamp(value, limits[0], limits[1]);
+  } else {
+    // Creatures are not bound by the hero's caps: a resist of 100 is immunity (bones do not bleed).
+    const limits = CREATURE_CLAMPS[key];
+    if (limits) value = clamp(value, limits[0], limits[1]);
+  }
   return value;
 }
 
+/** Collapse a hero's `ComputedStats.breakdown` into per-stat layers for `tally.heroLayers`. */
+export function layersOf(breakdown: readonly Modifier[]): NonNullable<NonNullable<CombatState['tally']>['heroLayers']> {
+  const out: NonNullable<NonNullable<CombatState['tally']>['heroLayers']> = {};
+  for (const m of breakdown) {
+    if (!STAT_KEY_SET.has(m.target)) continue;
+    const key = m.target as StatKey;
+    let l = out[key];
+    if (!l) out[key] = l = [0, 0, 1];
+    if (m.kind === 'flat') l[0] += m.value;
+    else if (m.kind === 'increased') l[1] += m.value;
+    else l[2] *= 1 + m.value / 100;
+  }
+  return out;
+}
+
+/** A resist in percent points: the hero's is capped at RESIST_MAX, a creature's can reach 100 (immune). */
 export function resistOf(state: CombatState, c: Combatant, key: StatKey, cond?: StatCond): number {
-  return clamp(effStat(state, c, key, cond), RESIST_MIN, RESIST_MAX);
+  return clamp(effStat(state, c, key, cond), RESIST_MIN, isHero(c) ? RESIST_MAX : 100);
 }
 
 export function hasRule(c: Combatant, rule: RuleFlagId): boolean {

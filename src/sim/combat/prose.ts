@@ -79,7 +79,7 @@ export const EYE_NAMES: Record<EyeId, string> = { eyeL: 'left eye', eyeR: 'right
 // Two voices where grammar needs it: `hero` = the hero is the subject ("You …"), `foe` = an enemy is.
 
 export const START = {
-  open: ['You face {name}.', 'Out of the dark: {name}.', '{name}. There is no way round.'],
+  open: ['You face {name}.', 'Out of the dark: {name}.', 'In your way: {name}.'],
   heroSurprised: ['They were waiting for you. You never saw the first blow coming.', 'The dark moves before you do. Ambush.'],
   enemySurprised: ['You are on them before they turn.', 'They have not heard you. You make that count.'],
   horror: ['The sight of {actor} loosens something behind your eyes.', 'You look at {actor} a moment too long.', '{actor} is worse up close.'],

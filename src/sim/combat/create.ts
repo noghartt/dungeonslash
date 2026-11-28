@@ -28,7 +28,7 @@ import type {
 import { emit, heroOf, partOf, rngOf, sumHp, trunkOf } from './fight';
 import type { Fight } from './fight';
 import { clampHeroBody, heroHitWeight, heroPartMaxHp, heroStats, heroTotalHp } from './peers';
-import { speedOf } from './stats';
+import { layersOf, speedOf } from './stats';
 import { ENEMY_DAMAGE_MULT, ENEMY_HP_MULT, START_GAUGE_ROLL } from './tuning';
 
 /** Names of the hero's parts in logs and on plates. */
@@ -53,7 +53,8 @@ export function heroBonusSkills(state: CombatState, hero: Hero): SkillId[] {
   return skills;
 }
 
-function applyComputed(c: Combatant, hero: Hero, cs: ComputedStats): void {
+function applyComputed(state: CombatState | null, c: Combatant, hero: Hero, cs: ComputedStats): void {
+  if (state?.tally) state.tally.heroLayers = layersOf(cs.breakdown);
   c.stats = cs.stats;
   c.conditional = cs.conditional;
   c.rules = cs.rules;
@@ -118,7 +119,7 @@ export function buildHeroCombatant(hero: Hero, cs: ComputedStats): Combatant {
     corpse: false,
     attributes: cs.attributes,
   };
-  applyComputed(c, hero, cs);
+  applyComputed(null, c, hero, cs);
   clampHeroBody(hero, cs.stats.maxHp);
   for (const p of c.parts) {
     const bp = hero.body.parts[p.id as BodyPartId];
@@ -264,6 +265,7 @@ export function buildCombat(hero: Hero, encounter: EncounterInstance, context: C
       woundIdsAtStart: hero.body.wounds.map((w) => w.id),
       lightClock: 0,
       fleeAttempts: 0,
+      heroLayers: layersOf(cs.breakdown),
     },
   };
   bonusSkillCache.set(state, cs.bonusSkills);
@@ -320,7 +322,7 @@ export function refreshHero(f: Fight): void {
   const c = heroOf(f.state);
   const cs = heroStats(f.hero, f.state.light, f.state.context.buffs);
   bonusSkillCache.set(f.state, cs.bonusSkills);
-  applyComputed(c, f.hero, cs);
+  applyComputed(f.state, c, f.hero, cs);
   clampHeroBody(f.hero, cs.stats.maxHp);
   syncHeroBody(f);
 }

@@ -20,10 +20,10 @@ export const STATUS_DEFS: readonly StatusDef[] = [
   {
     id: 'bleed',
     name: 'Bleeding',
-    description: 'Loses blood at the start of every turn. A light bleed clots by itself; a heavy bleed runs until it is tied off.',
+    description: 'Loses blood at the start of every turn. A light bleed clots by itself and never stacks; a heavy bleed runs until it is tied off, and worsens.',
     positive: false,
     stacking: 'stack',
-    maxStacks: 3,
+    maxStacks: 2,
     resist: 'bleed',
     tickDamage: 'slash',
     persistent: true,
@@ -185,7 +185,7 @@ export function getStatusDef(id: StatusId): StatusDef {
 export const STATUS_DEFAULT_POTENCY: Record<StatusId, number> = {
   bleed: 2,
   blight: 2,
-  burn: 3,
+  burn: 2,
   frostbite: 25,
   shocked: 25,
   stun: 1,
@@ -199,7 +199,7 @@ export const STATUS_DEFAULT_POTENCY: Record<StatusId, number> = {
 };
 
 /** Default tick damage per stack of a bleed by severity (when the effect gives no potency). */
-export const BLEED_POTENCY: Record<BleedSeverity, number> = { light: 2, heavy: 4 };
+export const BLEED_POTENCY: Record<BleedSeverity, number> = { light: 2, heavy: 3 };
 
 /** Statuses a `cleanse: 'negative'` removes. */
 export const NEGATIVE_STATUSES: readonly StatusId[] = STATUSES.filter((s) => !getStatusDef(s).positive);

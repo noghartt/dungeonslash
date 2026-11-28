@@ -61,7 +61,7 @@ export const ROLE_LOST_MODIFIERS: Record<PartRole, readonly Modifier[]> = {
 
 /** Global knobs of the balance pass: multipliers on every enemy's HP and damage by tier. */
 export const ENEMY_HP_MULT: Record<EnemyTier, number> = { minion: 1, normal: 1, elite: 1, boss: 1 };
-export const ENEMY_DAMAGE_MULT: Record<EnemyTier, number> = { minion: 1, normal: 1, elite: 1, boss: 1 };
+export const ENEMY_DAMAGE_MULT: Record<EnemyTier, number> = { minion: 1.1, normal: 1.2, elite: 1.3, boss: 1.45 };
 /** XP per level beyond the first, as a share of the def's XP. */
 export const XP_PER_LEVEL = 0.3;
 
@@ -118,3 +118,5 @@ export const GHOUL_HUNGER_HEAL_PCT = 6;
 export const DEFAULT_BUFF_TURNS = 3;
 /** Weight of the hero against a summon when an enemy may pick either. */
 export const HERO_TARGET_WEIGHT = 2;
+/** Creatures summoned in a fight that may be alive at once on the enemy side. */
+export const MAX_SUMMONS = 2;

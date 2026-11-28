@@ -1,0 +1,19 @@
+/**
+ * Prints the balance table of docs/systems/combat.md. Skipped in normal runs:
+ *   BALANCE=2000 nix develop -c pnpm vitest run src/sim/combat/balance.bench.test.ts
+ */
+import { describe, it } from 'vitest';
+import { balanceTable, formatTable } from './balance';
+
+const fights = Number(process.env.BALANCE ?? 0);
+
+describe.skipIf(!(fights > 0))('balance bench', () => {
+  it('prints the table', () => {
+    const t0 = performance.now();
+    const rows = balanceTable(fights);
+    const ms = performance.now() - t0;
+    const total = rows.reduce((n, r) => n + r.stats.fights, 0);
+    console.log(`\n${formatTable(rows)}\n\n${total} fights in ${ms.toFixed(0)} ms (${Math.round((total / ms) * 1000)} fights/s)`);
+    for (const r of rows) if (Object.keys(r.stats.deathCauses).length) console.log(r.scenario, r.origin, JSON.stringify(r.stats.deathCauses), 'stalemates', r.stats.stalemates);
+  }, 600_000);
+});
