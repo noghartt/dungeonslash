@@ -53,4 +53,6 @@ export {
   discard,
   prepareScroll,
   unprepareScroll,
+  sortGrid,
 } from './state';
+export type { SortKey } from './state';
