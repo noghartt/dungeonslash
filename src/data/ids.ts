@@ -1071,6 +1071,11 @@ export const EXTRA_RULE_FLAGS = [
   'cannot_be_surprised',
   'ignore_darkness_stress',
   'stress_while_carried', // cursed_idol
+  // --- additions (sim-character): extra tree keystones beyond GDD §8 (rules in docs/systems/character.md) ---
+  'unflinching',
+  'night_hunter',
+  'grave_pact',
+  'iron_will',
 ] as const;
 export type ExtraRuleFlagId = (typeof EXTRA_RULE_FLAGS)[number];
 export const RULE_FLAGS = [...KEYSTONES, ...EXTRA_RULE_FLAGS] as const;
