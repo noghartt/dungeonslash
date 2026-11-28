@@ -147,16 +147,32 @@ export class Driver {
   /** Pointer drag from the centre of one test-id element to the centre of another (or to {x, y} page coordinates). */
   async drag(from, to, { steps = 12, hold = 40 } = {}) {
     this.log(`drag ${from} -> ${typeof to === 'string' ? to : JSON.stringify(to)}`);
-    const centre = async (target) => {
-      if (typeof target !== 'string') return target;
+    const boxOf = async (target) => {
+      if (typeof target !== 'string') return { x: target.x, y: target.y, fixed: true };
       const h = await this.waitForTestId(target);
-      await h.evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'center' }));
       const box = await h.boundingBox();
       if (!box) this.fail(`drag: "${target}" has no bounding box`);
-      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2, h };
     };
-    const a = await centre(from);
-    const b = await centre(to);
+    const vp = this.page.viewport() ?? { width: 1280, height: 720 };
+    const inView = (p) => p.x >= 0 && p.y >= 0 && p.x <= vp.width && p.y <= vp.height;
+    const centreIn = async (p) => { if (p.h) await p.h.evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'center' })); };
+    // scroll so BOTH ends are on screen at the moment the mouse goes down (coordinates are read after the last scroll)
+    let a = await boxOf(from);
+    let b = await boxOf(to);
+    const attempts = [
+      async () => {}, // already on screen?
+      async () => centreIn(a),
+      async () => centreIn(b),
+      async () => this.page.evaluate((dy, dx) => window.scrollBy(dx, dy), (a.y + b.y) / 2 - vp.height / 2, (a.x + b.x) / 2 - vp.width / 2), // window scroll to the midpoint
+    ];
+    for (const attempt of attempts) {
+      await attempt();
+      await sleep(30);
+      a = await boxOf(from); b = await boxOf(to);
+      if (inView(a) && inView(b)) break;
+    }
+    if (!inView(a) || !inView(b)) this.fail(`drag: "${from}" and ${typeof to === 'string' ? `"${to}"` : 'the target'} cannot both be on screen in a ${vp.width}x${vp.height} viewport (a scrolled container needs a taller viewport; set \`viewport\` in the scenario)`);
     const m = this.page.mouse;
     await m.move(a.x, a.y);
     await m.down();

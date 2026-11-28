@@ -6,7 +6,7 @@ export const BOUNDARY_FIXTURES = {
     "src/core/rng.ts": "export const x = 1;\n",
     "src/data/items.ts": "import {\n  something,\n} from '../ui/theme';\nexport const sneaky = `${navigator.userAgent}`;\nexport default { a: 1 };\n",
     "src/render/draw.ts": "export const d = 1;\n",
-    "src/sim/combat/engine.ts": "import { d } from '../../render/draw';\nimport type { Panel } from '@/ui/panel';\nimport { h } from 'preact';\nexport * from '../../audio/synth';\nconst lazy = () => import('../../app/router');\nexport const roll = () => Math.random();\nexport const now = () => Date.now() + new Date().getTime() + performance.now();\nexport const el = () => document.getElementById('x') ?? window.innerWidth;\n// boundaries:allow math-random\nexport const allowedRoll = () => Math.random();\nexport const s = localStorage.getItem('k');\nexport default function engine() { return d; }\n",
+    "src/sim/combat/engine.ts": "import { d } from '../../render/draw';\nimport type { Panel } from '@/ui/panel';\nimport { h } from 'preact';\nexport * from '../../audio/synth';\nconst lazy = () => import('../../app/router');\nexport const roll = () => Math.random();\nexport const now = () => Date.now() + new Date().getTime() + performance.now();\nexport const el = () => document.getElementById('x') ?? window.innerWidth;\n// boundaries:allow math-random\nexport const allowedRoll = () => Math.random();\nexport const s = localStorage.getItem('k');\nexport default function engine() { return d; }\nimport '/src/render/draw';\nexport const gd = globalThis.document;\nexport const gr = globalThis . Math . random();\n",
     "src/ui/panel.ts": "export default function Panel() { return null; }\n"
   },
   "good": {

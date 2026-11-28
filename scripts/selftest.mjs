@@ -76,6 +76,8 @@ await check('check:boundaries catches every violation in the bad fixture', async
   must(r.code === 1, 'expected exit 1');
   for (const rule of ['import', 'math-random', 'date-now', 'new-date', 'perf-now', 'document', 'window', 'storage', 'navigator', 'default-export']) must(r.out.includes(`: ${rule}:`), `rule ${rule} not reported`);
   must(!/engine\.ts:10:/.test(r.out), 'boundaries:allow pragma was ignored');
+  must(/engine\.ts:13: import.*render/.test(r.out), "Vite root-absolute '/src/render/...' import not caught");
+  must(/engine\.ts:14: document/.test(r.out) && /engine\.ts:15: math-random/.test(r.out), 'globalThis.* access not caught');
   must(/engine\.ts:1: import/.test(r.out), 'file:line missing');
 });
 await check('check:boundaries passes on the repository itself', async () => {
@@ -181,7 +183,12 @@ try {
     const r = await sh(['scripts/e2e.mjs', '--url', U, ...scen, '--out', `${OUT}/e2e`, 'flow']);
     must(r.code === 0, r.out);
   });
+  await check('e2e: drag works when the page must scroll so both ends fit on screen', async () => {
+    const r = await sh(['scripts/e2e.mjs', '--url', U, ...scen, '--out', `${OUT}/e2e`, 'drag-scroll']);
+    must(r.code === 0, r.out);
+  });
   for (const [name, expect] of [
+    ['bad-drag-far', 'cannot both be on screen'],
     ['bad-assert', 'assertState failed: seed is 99'], ['bad-timeout', 'not reached within'], ['bad-crash', 'fixture app exploded'],
     ['bad-console', 'fixture console error'], ['bad-hang', 'ready not true'], ['bad-blank', 'single flat colour'], ['bad-missing', 'not visible'],
   ]) {

@@ -101,7 +101,10 @@ for (const file of walk(src)) {
   const area = relative(src, file).split(sep)[0];
   const raw = readFileSync(file, 'utf8');
   const lines = raw.split('\n');
-  const { code, specs } = strip(raw);
+  const stripped = strip(raw);
+  const specs = stripped.specs;
+  // `globalThis.document`, `self.window`, `global.Math.random`: blank the global prefix so the name is checked as a bare global
+  const code = stripped.code.replace(/\b(?:globalThis|self|global)\s*\.\s*/g, (m) => m.replace(/[^\n]/g, ' '));
   const allowed = (line, rule) => [lines[line - 1], lines[line - 2]].some((l) => l && new RegExp(`boundaries:allow\\s+(?:[\\w-]+\\s*,\\s*)*${rule}\\b`).test(l));
   const report = (line, rule, msg) => { if (!allowed(line, rule)) findings.push({ rel, line, rule, msg }); };
 
@@ -123,6 +126,8 @@ for (const file of walk(src)) {
     let target = null;
     if (spec.startsWith('.')) target = resolve(dirname(file), spec);
     else if (spec.startsWith('@/')) target = join(src, spec.slice(2));
+    else if (spec.startsWith('/src/')) target = join(root, spec.slice(1)); // Vite root-absolute import
+    else if (/^src\//.test(spec)) target = join(root, spec);
     if (target) {
       const dir = relative(src, target).split(sep)[0];
       if (relative(src, target).startsWith('..')) report(line, 'import', `import '${spec}' leaves src/`);

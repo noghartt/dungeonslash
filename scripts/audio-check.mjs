@@ -119,11 +119,11 @@ try {
         item.plot = file;
       }
       if (kind === 'track' && loop && !values['no-seam'] && item.samples && !item.flags.some((f) => f.code === 'silent')) {
-        const rs = seamLen === want ? r : await renderInPage(page, kind, id, seamLen, intensity);
         const at = intro + loop;
-        item.seam = { loopSeconds: loop, introSeconds: intro, renderedSeconds: seamLen, ...seamAt(rs.channels.map(f32FromBase64), rs.sampleRate, at) };
-        if (seamLen < intro + loop + 0.5) flag('warn', 'seam-partial', `intro+loop is ${fmt(intro + loop, 1)} s, only ${seamLen} s rendered (raise --max-seconds)`);
+        if (seamLen < at + 0.5) flag('warn', 'seam-partial', `intro+loop is ${fmt(at, 1)} s but --max-seconds caps the render at ${maxSeam} s: seam not measured (raise --max-seconds)`);
         else {
+          const rs = seamLen === want ? r : await renderInPage(page, kind, id, seamLen, intensity);
+          item.seam = { loopSeconds: loop, introSeconds: intro, renderedSeconds: seamLen, ...seamAt(rs.channels.map(f32FromBase64), rs.sampleRate, at) };
           if (item.seam.jump > Math.max(0.05, 8 * item.seam.stepRms)) flag('warn', 'seam-click', `step ${item.seam.jump.toFixed(3)} across the barline at ${fmt(at, 2)} s (${item.seam.ratio.toFixed(0)}x the local step)`);
           if (Math.abs(item.seam.energyDb) > 12) flag('warn', 'seam-level', `level jumps ${fmt(item.seam.energyDb)} dB across the barline at ${fmt(at, 2)} s`);
         }

@@ -10,6 +10,7 @@ button,input{font:inherit;margin:6px}
 <script>
 // Fixture game implementing the foundation contract: window.__ds, data-testid hooks, ?seed=, ?fresh=1.
 const q = new URLSearchParams(location.search);
+const spacer = q.get('variant') === 'scroll' ? 700 : q.get('variant') === 'scrollfar' ? 3000 : 0;
 const ds = { ready: false, errors: [], _screen: 'title', _state: null };
 window.__ds = ds;
 const initial = () => ({ screen: 'title', seed: Number(q.get('seed') ?? 1), hero: null, gold: 0, equipped: {} });
@@ -31,7 +32,7 @@ function render() {
     };
   } else if (s.screen === 'village') {
     h(`<h2 data-testid="village-title">Village of ${s.hero.name}</h2>
-       <div class="slot" data-testid="slot-weapon">weapon: ${s.equipped.weapon ?? 'empty'}</div>
+       ${spacer ? `<div style="height:${spacer}px"></div>` : ''}<div class="slot" data-testid="slot-weapon">weapon: ${s.equipped.weapon ?? 'empty'}</div>
        <div class="slot" data-testid="slot-stash">stash</div>
        ${s.equipped.weapon ? '' : '<div class="item" data-testid="item-sword" style="left:40px;top:200px">sword</div>'}
        <br><br><br><br><br><button data-testid="gate-btn">Gate</button>`);

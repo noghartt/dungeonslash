@@ -51,7 +51,7 @@ try {
       problems.push(`navigation: ${e.message}`);
     }
     const name = (slug(route) === 'x' ? 'root' : slug(route)) + '.png';
-    await page.screenshot({ path: `${values.out}/${name}` }).catch(() => {});
+    try { await page.screenshot({ path: `${values.out}/${name}` }); } catch (e) { problems.push(`screenshot failed: ${e.message}`); }
     const all = [...sink.errors, ...problems];
     console.log(`${all.length ? 'FAIL' : 'ok  '} ${route || '/'} -> ${values.out}/${name}`);
     for (const e of all) console.log(`     ${e}`);
