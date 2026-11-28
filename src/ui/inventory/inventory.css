@@ -1106,3 +1106,16 @@
   display: flex;
   justify-content: center;
 }
+.inv-gear-tab__cols {
+  display: flex;
+  gap: 8px;
+}
+.inv-bonds {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 6px;
+  border-left: 1px solid var(--ds-stone-700);
+}
