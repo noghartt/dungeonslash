@@ -41,5 +41,7 @@ contract, or events would double-charge, leak flags, repeat, or apply fight-only
 * Resolution lives in `sim/run`, which is still a stub: the rules above are tested on the data, not yet on play.
 * The loot-table check uses a hand-copied list of agreed table ids, not the `LOOT_TABLES` registry (marked TODO in
   the test); a renamed table is only caught when `sim/run` rolls it.
+* `combat.encounterId` may be a bare `CreatureId` (a lone creature at the current depth; contract-2): `sim/run` must
+  implement that reading.
 * Gold-gated choices need the explicit `consumesGold: true` although it is the contract default.
 * The shared prop list is a test constant, not an exported contract; art-world must keep its props in sync by hand.

@@ -36,8 +36,8 @@ drivable by e2e tools and by agents that cannot see the screen (ADR 0010). Detai
   transaction, then move the screen, then emit `run` events (screen first so audio cues land in the right place).
   Combat is the exception: `advanceCombat()` per action, `finishBattle()` when the animation ends.
 * **Side screens vs scenes.** `character, stash, shop, tree, settings` are opened with `navigate` / closed with `back()`
-  and never move the flow; each has per-phase rules (`canOpenSide`: stash only in village/gate, shop in village or a
-  merchant room). A flow screen owns a canvas scene (`registerScene`); a side screen shows the scene underneath, so a
+  and never move the flow; each has per-phase rules (`canOpenSide`: stash only in village/gate; shop in the village or in *any* `room`
+  phase, although only a merchant room has a shop to show — the guard is looser than the intent). A flow screen owns a canvas scene (`registerScene`); a side screen shows the scene underneath, so a
   battle keeps running behind the character sheet.
 * **Skeleton fallback.** While a sim area is a stub, a flow action that hits `NotImplementedError` moves the flow
   machine alone and sets `simReady` false, so the screens could be walked before the sim existed. It stays until the

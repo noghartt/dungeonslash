@@ -14,12 +14,12 @@ be a healing exploit. Rules and tables: `docs/systems/character.md` §2–§6.
 ## Decision
 
 * **One pipeline, `computeStats(hero, ctx?)`** (`src/sim/stats/compute.ts`): rules → attributes → stats →
-  clamps/rounding → per-part armour. A layer is `(base + Σflat) × max(0, 1 + Σincreased/100) × Π max(0, 1 + more/100)`
+  clamps/rounding → per-part armour. A layer is `(base + Σflat) × max(0, 1 + Σincreased/100) × max(0, Π(1 + more/100))`
   (`applyModifiers`). Every source is a `Bonus` of `Modifier { target, kind: flat | increased | more, value, when? }`
   tagged with a `ModSource` for tooltips: origin, level, tree, items/affixes/runes/sets/synergies
   (`equipmentBonuses`), carried items, body (`bodyBonuses`), run buffs, light band.
 * **Percent-bonus stats** (`PERCENT_BONUS_STATS`: `physDamage, spellPower, damage, damageTaken, healingReceived,
-  stressDealt, magicFind, goldFind, xpGain`) use `(100 + base + Σflat + Σincreased) × Πmore − 100`: `increased` adds
+  stressDealt, magicFind, goldFind, xpGain`) use `(100 + base + Σflat + Σincreased) × max(0, Πmore) − 100`: `increased` adds
   points like `flat`, only `more` multiplies. Item data therefore writes "+15 % spell power" as flat 15.
 * **Conditional modifiers (`when`) are never folded** into `stats`; `computeStats` returns them in
   `ComputedStats.conditional` and the breakdown keeps layers uncollapsed. **`contextualStat(computed, stat, extra)`**

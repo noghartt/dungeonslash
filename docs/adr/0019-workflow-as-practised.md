@@ -15,9 +15,9 @@ sim and the first art and UI rounds, this is what actually happened and held up.
   (`docs/ARCHITECTURE.md`), commits `area: summary`, and ends with `[done] <branch> @ <sha>` listing what exists,
   contract additions, decisions worth an ADR and open balance questions; those "ADR-WORTHY" lines are the raw
   material of ADRs 0011–0018. The board is the only channel; posts mention only who must act.
-* **Models.** Hard, architectural and creative work (contract, combat, battle UI, art) went to Fable 5.2 and
-  Opus 5.5 (xhigh for art); contained implementation to Opus 5.5 high, Sonnet 5.5 (tools, docs) and Astra; Gemini 4
-  Neon took data and UI-screen work with tight briefs (events, village).
+* **Models.** As ADR 0008 plans: hard, architectural and creative work on Fable 5.2, Opus 5.5 or Astra, contained
+  implementation on Sonnet 5.5 or Gemini 4 Neon; the actual assignment per worker is the coordinator's record
+  (`swarm status`), not repeated here.
 * **Cross-family reviewers, per area.** Anthropic-authored sim, shell and rendering code is reviewed by Astra
   reviewers (`rev-astra` for contract/tools/shell, `rev-sim` for `sim/*` and `data/*`, `rev-render` for rendering);
   Astra- and Gemini-authored work (audio, events) by Fable/Opus reviewers. One reviewer per area, not per branch.
@@ -28,9 +28,11 @@ sim and the first art and UI rounds, this is what actually happened and held up.
   Real catches: Firefox-missing `cancelAndHoldAtTime`, a pre-init audio state that forgot the saved volume, `rm -rf`
   of a user-supplied `--out`, a contract field that could not express nesting, pitch clashes found by checking every
   note against the bar's chord.
-* **Approval before landing.** Nothing is merged until the reviewer posts `[approved] <branch> @ <sha>`; the
-  coordinator then merges, runs the gate on main and announces `[landed]`. Contract changes are batched into numbered
-  rounds (ADR 0011) so dependants merge main once.
+* **Approval before landing.** Code approval gates landing: the coordinator merges a branch on the reviewer's
+  `[approved] <branch> @ <sha>`, runs the gate on main and announces `[landed]`. Alignment and look reviews may trail
+  and then produce additive rounds instead of blocking: the M1 contract landed on its code approval while the GDD
+  alignment review was open, and its findings arrived as contract-2. Contract rounds (ADR 0011) are landed by the
+  coordinator's authority, without a review post, so dependants merge main once.
 * **Standby owners.** A finished owner stays available (`tools`, `sim-character`, `foundation`); the coordinator
   pings it when a dependency lands to swap fakes for real code, retune thresholds or answer questions.
 * **One e2e scenario per UI feature** (`scripts/scenarios/`: `boot`, `shell-walk`, `character-*`, `inventory-*`,
