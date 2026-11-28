@@ -13,7 +13,7 @@ import type { CombatEvent, Combatant, CombatantPart, Hero, TacticRule } from '..
 import { inflict } from './damage';
 import { runAction, skillAction } from './effects';
 import { partOf } from './fight';
-import { checkSpellRequirements, command, fleeChance, isOver, simulateFight, validateTactics } from './index';
+import { checkSpellRequirements, command, fleeChance, isOver, scrollSlotsNow, simulateFight, validateTactics } from './index';
 import { reachable, weaponFor, skillSources } from './tactics';
 import { actNext, beltCount, encounterOf, eventsOf, genContext, give, makeHero, setHeroStat, startFight } from './testkit';
 
@@ -334,6 +334,7 @@ describe('scrolls and tomes', () => {
     runAction(t.f, t.enemies[0]!, concuss, [t.heroC], 'skill');
     expect(t.hero.body.wounds.map((w) => w.type)).toContain('concussion');
     expect(checkSpellRequirements(t.hero, 'ember_volley', 'scroll', t.state)).toEqual({ ok: false, failed: ['attribute'] });
+    expect([scrollSlotsNow(t.hero, t.state), scrollSlotsNow(makeHero('hunter')), scrollSlotsNow(makeHero('occultist'))]).toEqual([0, 1, 2]);
     const events = heroTurn(t);
     expect(eventsOf(events, 'spellCast')).toEqual([]);
     expect(eventsOf(events, 'spellFailed')[0]).toMatchObject({ spellId: 'ember_volley', failed: ['attribute'] });

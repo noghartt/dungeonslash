@@ -239,6 +239,16 @@ export function checkSpellRequirements(hero: Hero, spellId: SpellId, form: Spell
   return { ok: false, failed: check.failed.includes(SEALED_SLOT_REQUIREMENT) ? check.failed : [SEALED_SLOT_REQUIREMENT, ...check.failed] };
 }
 
+/**
+ * contract-5: how many prepared scroll slots are open right now — the `scrollSlots` stat as the fight computes it
+ * (wounds, buffs and conditional modifiers included), floored; slots with an index at or beyond it are sealed.
+ * `state` omitted = outside combat (the hero's standing stats at full light, no run buffs).
+ */
+export function scrollSlotsNow(hero: Hero, state?: CombatState): number {
+  const raw = state ? casterView(state, hero).scrollSlots : heroStats(hero, 100, undefined).stats.scrollSlots;
+  return Math.max(0, Math.floor(raw + 1e-9));
+}
+
 /** Which tactic rule would fire now and what it would do (index −1 = fallback). For the tactics editor preview. */
 export function evaluateTactics(state: CombatState, hero: Hero, tactics: readonly TacticRule[]): { index: number; action: TacticAction } {
   const d = decide(state, hero, tactics);
