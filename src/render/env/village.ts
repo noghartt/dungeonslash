@@ -1109,6 +1109,40 @@ function fgFence(g: PixelBuffer, lm: LightMap, t: number): void {
   void T;
 }
 
+/** A building's hit box in the shape the village scene's adapter expects (render/scenes/village/types.ts). */
+export interface GravenholdRect {
+  readonly id: BuildingId;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly labelX: number;
+  readonly labelY: number;
+}
+
+/**
+ * The village art as the village scene's `VillageArtAdapter` (structurally: `{ rects, hit, draw }`):
+ * `setVillageArt(gravenholdArt())` swaps the placeholder for this art.
+ */
+export function gravenholdArt(): {
+  readonly rects: Readonly<Record<BuildingId, GravenholdRect>>;
+  hit(x: number, y: number): BuildingId | null;
+  draw(target: PixelBuffer | CanvasRenderingContext2D, tMs: number, hovered: BuildingId | null): void;
+} {
+  const rects = Object.fromEntries(
+    villageLayout().buildings.map((b) => [b.id, { id: b.id, x: b.rect.x, y: b.rect.y, w: b.rect.w, h: b.rect.h, labelX: b.label.x, labelY: b.label.y }]),
+  ) as Record<BuildingId, GravenholdRect>;
+  return {
+    rects,
+    hit: villageHit,
+    draw(target, tMs, hovered) {
+      const frame = renderVillage(tMs, { hover: hovered });
+      if (target instanceof PixelBuffer) target.copyFrom(frame);
+      else putBuffer(target, frame);
+    },
+  };
+}
+
 /** Draw Gravenhold into a canvas context at (0, 0). */
 export function drawVillage(ctx: AnyCtx, t = 0, opts: VillageOptions = {}): void {
   putBuffer(ctx, renderVillage(t, opts));

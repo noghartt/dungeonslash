@@ -23,7 +23,8 @@ import {
   villageLayout,
   type PropSpec,
 } from './index';
-import { renderVillage } from './village';
+import { gravenholdArt, renderVillage } from './village';
+import type { VillageArtAdapter } from '../scenes/village/types';
 
 const offPalette = (data: Uint32Array) => {
   let n = 0;
@@ -156,6 +157,13 @@ describe('village', () => {
     let other = 0;
     for (let i = 0; i < a.data.length; i++) if (a.data[i] !== b.data[i] && villageHit(i % 640, Math.floor(i / 640)) !== 'smithy') other++;
     expect(other).toBe(0);
+  });
+
+  it('plugs into the village scene adapter', () => {
+    const art: VillageArtAdapter = gravenholdArt();
+    expect(Object.keys(art.rects).sort()).toEqual([...BUILDINGS].sort());
+    const r = art.rects.smithy;
+    expect(art.hit(r.x + Math.floor(r.w / 2), r.y + r.h - 20)).toBe('smithy');
   });
 
   it('interiors render for every building', { timeout: 20000 }, () => {

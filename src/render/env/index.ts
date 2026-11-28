@@ -70,7 +70,7 @@ export {
   type TrapState,
 } from './props';
 
-export { drawVillage, renderVillage, villageHit, villageLayout, type VillageBuilding, type VillageOptions } from './village';
+export { drawVillage, gravenholdArt, renderVillage, villageHit, villageLayout, type GravenholdRect, type VillageBuilding, type VillageOptions } from './village';
 export { INTERIOR_H, INTERIOR_W, drawInterior, renderInterior } from './interiors';
 export {
   MAP_RECT,
