@@ -19,7 +19,7 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
       {
         id: 'confess_at_grille',
         label: 'Kneel in the warm pool and speak your confession',
-        check: { attributes: ['WIL'], difficulty: 13 },
+        check: { attributes: ['WIL'], difficulty: 12 },
         success: [
           {
             text: 'You hold your voice steady as blood beads down the lattice onto your brow. The presence exhales a cold absolution, lifting a weight from your skull and sliding a vial beneath the curtain.',
@@ -74,8 +74,18 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
             text: 'The crimson boils to black cinder with an inhuman shriek. When the smoke clears, a hallowed calm settles over the transept and your weapon shines pale.',
             effects: [
               { kind: 'stress', amount: -20 },
-              { kind: 'status', status: 'hallowed', duration: 3 },
-              { kind: 'coatWeapon', oil: 'holy_water', element: 'holy', fights: 3 },
+              {
+                kind: 'buff',
+                name: 'Hallowed Vestry',
+                fights: 3,
+                positive: true,
+                bonus: {
+                  modifiers: [
+                    { target: 'resistOccult', kind: 'flat', value: 20 },
+                    { target: 'damage', kind: 'increased', value: 15, when: { versusTags: ['cultist', 'vampire'] } },
+                  ],
+                },
+              },
             ],
           },
         ],
@@ -101,7 +111,6 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
           {
             text: 'Iron wire bites deep across your back, yet the chorus drowns every tremor in your mind. The blind thurifer presses a blood-warm rune into your fist as they pass.',
             effects: [
-              { kind: 'damage', damageType: 'slash', amount: { min: 14, max: 20 } },
               { kind: 'status', status: 'bleed', duration: -1, potency: 2, stacks: 1, severity: 'light' },
               { kind: 'stress', amount: -24 },
               { kind: 'item', baseId: 'rune_blood' },
@@ -280,7 +289,18 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
             text: 'Beneath the agony lies a precise cadence of vein and essence. You fold the clearest parchment into your coat, your arcane focus sharpened.',
             effects: [
               { kind: 'item', baseId: 'scroll_hemoplague' },
-              { kind: 'essence', amount: 10 },
+              {
+                kind: 'buff',
+                name: 'Blood-Hymn Cadence',
+                fights: 3,
+                positive: true,
+                bonus: {
+                  modifiers: [
+                    { target: 'spellPower', kind: 'increased', value: 15 },
+                    { target: 'essenceRegen', kind: 'flat', value: 2 },
+                  ],
+                },
+              },
               { kind: 'xp', amount: 45 },
               { kind: 'stress', amount: 10 },
             ],
@@ -456,7 +476,13 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
             text: 'The swinging iron strikes your ribs and spills glowing coals down your vambrace, filling the nave with choking crimson fumes.',
             effects: [
               { kind: 'damage', damageType: 'fire', amount: { min: 10, max: 16 } },
-              { kind: 'status', status: 'burn', duration: 3, potency: 3, stacks: 1 },
+              {
+                kind: 'buff',
+                name: 'Blistered Hands',
+                fights: 2,
+                positive: false,
+                bonus: { modifiers: [{ target: 'accuracy', kind: 'flat', value: -10 }] },
+              },
               { kind: 'stress', amount: 12 },
             ],
           },
@@ -507,7 +533,7 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
           {
             text: 'The three cantors incline their stitched brows in silence and slide the bronze casket across the cloth. Inside lie cathedral spoils meant for the inner priesthood.',
             effects: [
-              { kind: 'loot', table: 'cathedral_treasure' },
+              { kind: 'loot', table: 'crimson_cathedral_treasure' },
               { kind: 'item', baseId: 'blood_medallion', rarity: 'rare' },
               { kind: 'xp', amount: 55 },
             ],
@@ -572,8 +598,7 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
           {
             text: 'The bronze beam levels with a heavy chime. The coffer clasp springs open cleanly, offering fine relics worth far more in blood and survival.',
             effects: [
-              { kind: 'gold', amount: [-60, -60] },
-              { kind: 'loot', table: 'cathedral_treasure' },
+              { kind: 'loot', table: 'crimson_cathedral_treasure' },
               { kind: 'item', baseId: 'greater_blood_vial', count: 1 },
             ],
           },
@@ -587,9 +612,8 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
           {
             text: 'Hot scarlet fills the iron saucer until the balance shudders level. You bind your hand hastily and claim the coffer\'s crimson spoils.',
             effects: [
-              { kind: 'damage', damageType: 'slash', amount: { min: 16, max: 24 } },
               { kind: 'status', status: 'bleed', duration: -1, potency: 2, stacks: 1, severity: 'light' },
-              { kind: 'loot', table: 'cathedral_treasure' },
+              { kind: 'loot', table: 'crimson_cathedral_treasure' },
               { kind: 'item', baseId: 'ruby' },
             ],
           },
@@ -653,7 +677,13 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
             text: 'The blood-red moon behind the glass seems to dilate like an eye. Your vision blurs with crimson afterimages that refuse to fade.',
             effects: [
               { kind: 'stress', amount: 24 },
-              { kind: 'status', status: 'blind', duration: 2 },
+              {
+                kind: 'buff',
+                name: 'Crimson Glare',
+                rooms: 2,
+                positive: false,
+                bonus: { modifiers: [{ target: 'accuracy', kind: 'flat', value: -12 }] },
+              },
             ],
           },
         ],
@@ -690,7 +720,18 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
             text: 'The unnatural glow stings your eyes yet drives the chill out of your joints, leaving your blood fierce and hot.',
             effects: [
               { kind: 'light', amount: 20 },
-              { kind: 'essence', amount: 10 },
+              {
+                kind: 'buff',
+                name: 'Blood-Moon Warmth',
+                fights: 3,
+                positive: true,
+                bonus: {
+                  modifiers: [
+                    { target: 'spellPower', kind: 'increased', value: 12 },
+                    { target: 'critChance', kind: 'flat', value: 5 },
+                  ],
+                },
+              },
               { kind: 'stress', amount: 10 },
             ],
           },
@@ -742,7 +783,7 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
           {
             text: 'The gunshot booms down the vault, startling the kennel-beasts back into the dark as the pack drops neatly to your feet.',
             effects: [
-              { kind: 'loot', table: 'cathedral_curio' },
+              { kind: 'loot', table: 'crimson_cathedral_curio' },
               { kind: 'item', baseId: 'tourniquet', count: 1 },
               { kind: 'xp', amount: 30 },
             ],
@@ -757,7 +798,7 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
           {
             text: 'Wet jaws snap in the gloom, giving you ample time to strip both the hanging pack and the butcher\'s tray.',
             effects: [
-              { kind: 'loot', table: 'cathedral_curio' },
+              { kind: 'loot', table: 'crimson_cathedral_curio' },
               { kind: 'gold', amount: [35, 60] },
             ],
           },
@@ -785,7 +826,7 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
           {
             text: 'The warded bolt yields without sparking. Inside rest cathedral tithes, a rare rune, and a parchment roll marked with the Vicar\'s own seal.',
             effects: [
-              { kind: 'loot', table: 'cathedral_treasure' },
+              { kind: 'loot', table: 'crimson_cathedral_treasure' },
               { kind: 'gold', amount: [55, 95] },
               { kind: 'item', baseId: 'rune_holy' },
             ],
@@ -800,7 +841,7 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
           {
             text: 'You sever the binding thread at its third node, bleeding the hex harmlessly into the flagstones before lifting the lid.',
             effects: [
-              { kind: 'loot', table: 'cathedral_treasure' },
+              { kind: 'loot', table: 'crimson_cathedral_treasure' },
               { kind: 'item', baseId: 'vial_of_ichor' },
               { kind: 'xp', amount: 45 },
             ],
@@ -811,7 +852,13 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
             text: 'The silver wire whips white-hot across your knuckles as an occult shock slams you backward against the oak pew.',
             effects: [
               { kind: 'damage', damageType: 'shock', amount: { min: 14, max: 22 } },
-              { kind: 'status', status: 'shocked', duration: 2 },
+              {
+                kind: 'buff',
+                name: 'Ward-Numbed',
+                fights: 2,
+                positive: false,
+                bonus: { modifiers: [{ target: 'speed', kind: 'flat', value: -12 }] },
+              },
               { kind: 'stress', amount: 18 },
             ],
           },
@@ -864,7 +911,6 @@ export const CATHEDRAL_EVENTS: EventDef[] = [
           {
             text: 'Dark blood threads into the basin until your ears ring and the room tilts. When you bind the cut, an old terror has drained away with the filth.',
             effects: [
-              { kind: 'damage', damageType: 'slash', amount: { min: 18, max: 24 } },
               { kind: 'stress', amount: -32 },
               { kind: 'trauma', trauma: 'randomNegative', remove: true },
             ],

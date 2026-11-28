@@ -38,7 +38,6 @@ export const COMMON_EVENTS: EventDef[] = [
           {
             text: 'They bow in lockstep as the coins settle in the ash. One traces a crooked mark across your cloak and hands you a waxed taper that burns clean and bright.',
             effects: [
-              { kind: 'gold', amount: [-30, -30] },
               { kind: 'flag', key: 'pilgrim_ash_blessing', value: true },
               { kind: 'light', amount: 24 },
               { kind: 'stress', amount: -14 },
@@ -88,7 +87,7 @@ export const COMMON_EVENTS: EventDef[] = [
       {
         id: 'wipe_tears_barehand',
         label: 'Cup the dark tears in your palms and bathe your brow',
-        check: { attributes: ['WIL', 'VIT'], mode: 'best', difficulty: 13 },
+        check: { attributes: ['WIL', 'VIT'], mode: 'best', difficulty: 12 },
         success: [
           {
             text: 'Cold salt stings your cuts, then ebbs into a profound stillness. Your breathing slows, and the bruises beneath your mail knit perceptibly.',
@@ -105,7 +104,13 @@ export const COMMON_EVENTS: EventDef[] = [
             effects: [
               { kind: 'damage', damageType: 'occult', amount: { min: 8, max: 14 } },
               { kind: 'stress', amount: 22 },
-              { kind: 'status', status: 'blind', duration: 2 },
+              {
+                kind: 'buff',
+                name: 'Salt-Stung Sight',
+                rooms: 2,
+                positive: false,
+                bonus: { modifiers: [{ target: 'accuracy', kind: 'flat', value: -12 }] },
+              },
             ],
           },
         ],
@@ -307,7 +312,18 @@ export const COMMON_EVENTS: EventDef[] = [
             text: 'The stitched lids in the glass tear wide to reveal a sharp, silver clarity. You turn away with uncanny sight—every hairline crack and hidden seam in the stone now leaps out.',
             effects: [
               { kind: 'reveal', what: 'map' },
-              { kind: 'reveal', what: 'hiddenLoot' },
+              {
+                kind: 'buff',
+                name: 'Quicksilver Clarity',
+                rooms: 4,
+                positive: true,
+                bonus: {
+                  modifiers: [
+                    { target: 'searchPower', kind: 'flat', value: 10 },
+                    { target: 'trapSense', kind: 'flat', value: 10 },
+                  ],
+                },
+              },
               { kind: 'trauma', trauma: 'eagle_eye', chance: 0.45 },
               { kind: 'stress', amount: 12 },
             ],
@@ -518,7 +534,7 @@ export const COMMON_EVENTS: EventDef[] = [
           {
             text: 'The secret catch beneath the rim clicks open cleanly, bypassing the decoy chest entirely. Inside waits the veteran\'s true hoard of silvered gear and coin.',
             effects: [
-              { kind: 'loot', table: 'event_treasure' },
+              { kind: 'loot', table: 'gear_any' },
               { kind: 'item', baseId: 'quicksilver_bullets', count: 2 },
               { kind: 'gold', amount: [55, 90] },
               { kind: 'xp', amount: 55 },
@@ -534,8 +550,14 @@ export const COMMON_EVENTS: EventDef[] = [
           {
             text: 'The iron lid shivers and drools saliva—a hunting mimic! Forewarned, you hook a loose leather satchel from behind it and back out unharmed.',
             effects: [
-              { kind: 'reveal', what: 'mimic' },
-              { kind: 'loot', table: 'event_supplies' },
+              { kind: 'loot', table: 'field_supplies' },
+              {
+                kind: 'buff',
+                name: 'Wary Eye',
+                rooms: 4,
+                positive: true,
+                bonus: { modifiers: [{ target: 'trapSense', kind: 'flat', value: 8 }] },
+              },
               { kind: 'xp', amount: 35 },
             ],
           },
@@ -686,7 +708,6 @@ export const COMMON_EVENTS: EventDef[] = [
           {
             text: 'Your gold sinks without a splash. From the throat of the gargoyle drops a heavy, cold ring, and your mind clears of dread.',
             effects: [
-              { kind: 'gold', amount: [-40, -40] },
               { kind: 'item', baseId: 'silver_ring', rarity: 'rare' },
               { kind: 'stress', amount: -16 },
             ],
@@ -701,7 +722,7 @@ export const COMMON_EVENTS: EventDef[] = [
           {
             text: 'You snag the leather strap with your steel without wetting your hand. The wax plug held—inside waits a dry occult scroll.',
             effects: [
-              { kind: 'loot', table: 'event_occult' },
+              { kind: 'loot', table: 'scrolls_any' },
               { kind: 'item', baseId: 'scroll_rime_shard' },
             ],
           },
@@ -711,7 +732,18 @@ export const COMMON_EVENTS: EventDef[] = [
             text: 'The gargoyle\'s jaw shifts with a wet snap as cold water floods your gauntlet, numbing your fingers to the bone.',
             effects: [
               { kind: 'damage', damageType: 'frost', amount: { min: 10, max: 16 } },
-              { kind: 'status', status: 'frostbite', duration: 3, potency: 2, stacks: 1 },
+              {
+                kind: 'buff',
+                name: 'Numbed Fingers',
+                fights: 2,
+                positive: false,
+                bonus: {
+                  modifiers: [
+                    { target: 'speed', kind: 'flat', value: -10 },
+                    { target: 'dodge', kind: 'flat', value: -8 },
+                  ],
+                },
+              },
               { kind: 'stress', amount: 12 },
             ],
           },
@@ -788,7 +820,6 @@ export const COMMON_EVENTS: EventDef[] = [
           {
             text: 'The coins vanish into the iron throat with a resonant toll. The dread pressing at your temples loosens, and fortune seems to tilt faintly in your favour.',
             effects: [
-              { kind: 'gold', amount: [-30, -30] },
               { kind: 'stress', amount: -22 },
               {
                 kind: 'buff',
@@ -828,7 +859,6 @@ export const COMMON_EVENTS: EventDef[] = [
             text: 'Beneath the mad marginalia, the dead man\'s drafting is exact. Every chamber and ambush-choke ahead unfolds clearly in your mind.',
             effects: [
               { kind: 'reveal', what: 'map' },
-              { kind: 'reveal', what: 'hiddenLoot' },
               { kind: 'xp', amount: 50 },
               {
                 kind: 'buff',
@@ -967,7 +997,7 @@ export const COMMON_EVENTS: EventDef[] = [
             text: 'The iron idol burns cold through your pack, whispering incessantly as you sweep the cellar\'s gold and arcane relics beside it.',
             effects: [
               { kind: 'item', baseId: 'cursed_idol' },
-              { kind: 'loot', table: 'event_treasure' },
+              { kind: 'loot', table: 'valuables_any' },
               { kind: 'item', baseId: 'rune_void' },
               { kind: 'gold', amount: [60, 100] },
               { kind: 'stress', amount: 22 },
@@ -982,7 +1012,7 @@ export const COMMON_EVENTS: EventDef[] = [
           {
             text: 'You refuse the idol\'s heavy whisper, claiming the dry coin and clean remedies from the stone shelf before pulling the trapdoor shut behind you.',
             effects: [
-              { kind: 'loot', table: 'event_supplies' },
+              { kind: 'loot', table: 'field_supplies' },
               { kind: 'gold', amount: [40, 70] },
               { kind: 'item', baseId: 'greater_blood_vial', count: 1 },
               { kind: 'stress', amount: -10 },

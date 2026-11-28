@@ -19,7 +19,7 @@ export const OSSUARY_EVENTS: EventDef[] = [
       {
         id: 'listen_closely',
         label: 'Press your ear to the bonework and sort truth from madness',
-        check: { attributes: ['WIL', 'INT'], mode: 'best', difficulty: 13 },
+        check: { attributes: ['WIL', 'INT'], mode: 'best', difficulty: 12 },
         success: [
           {
             text: 'Beneath the gibbering dead, one cracked parish skull murmurs the layout of the catacomb ahead. You commit its directions to memory before the jaw snaps shut.',
@@ -74,7 +74,15 @@ export const OSSUARY_EVENTS: EventDef[] = [
             text: 'Steam hisses from blackened bone as the consecration takes hold. The whispering ceases at once, leaving a rare stillness that steadies your breath and blade.',
             effects: [
               { kind: 'stress', amount: -22 },
-              { kind: 'coatWeapon', oil: 'holy_water', element: 'holy', fights: 2 },
+              {
+                kind: 'buff',
+                name: 'Consecrated Blade',
+                fights: 2,
+                positive: true,
+                bonus: {
+                  modifiers: [{ target: 'damage', kind: 'increased', value: 18, when: { versusTags: ['undead'] } }],
+                },
+              },
               { kind: 'xp', amount: 30 },
             ],
           },
@@ -97,7 +105,7 @@ export const OSSUARY_EVENTS: EventDef[] = [
       {
         id: 'rummage_carefully',
         label: 'Probe beneath the shroud with cautious hands',
-        check: { attributes: ['PER'], stat: 'searchPower', difficulty: 13 },
+        check: { attributes: ['PER'], stat: 'searchPower', difficulty: 12 },
         success: [
           {
             text: 'You spot the rusted snare wire hooked to the toolbox and unlatch it cleanly. Inside wait tallow torches, clean dressings, and a ring of iron keys.',
@@ -416,7 +424,6 @@ export const OSSUARY_EVENTS: EventDef[] = [
           {
             text: 'The parchment drinks your blood greedily, and a pale brand blooms across the back of your wrist. The ledger snaps shut, spitting three ancient coins from its spine.',
             effects: [
-              { kind: 'damage', damageType: 'pierce', amount: { min: 10, max: 14 } },
               { kind: 'flag', key: 'ossuary_marrow_debt', value: true },
               { kind: 'item', baseId: 'ancient_coin', count: 3 },
               { kind: 'stress', amount: 12 },
@@ -432,7 +439,7 @@ export const OSSUARY_EVENTS: EventDef[] = [
           {
             text: 'Between tallies of plague dead, a sexton recorded the hidden caches of the deeper galleries. You tear away the margin note before the ink fades.',
             effects: [
-              { kind: 'reveal', what: 'hiddenLoot' },
+              { kind: 'reveal', what: 'map' },
               { kind: 'xp', amount: 45 },
               { kind: 'item', baseId: 'scroll_sight_beyond' },
             ],
@@ -498,7 +505,6 @@ export const OSSUARY_EVENTS: EventDef[] = [
           {
             text: 'Each coin rings flat against the tarnished brass. With a grating groan the gate rises just high enough for you to drag out a single buried coffer.',
             effects: [
-              { kind: 'gold', amount: [-50, -50] },
               { kind: 'loot', table: 'ossuary_curio' },
               { kind: 'item', baseId: 'greater_blood_vial' },
             ],
@@ -601,7 +607,13 @@ export const OSSUARY_EVENTS: EventDef[] = [
           {
             text: 'A sudden gust bursts from the flue, showering you with stinging bone-ash and drawing a shriek from the dark corridor beyond.',
             effects: [
-              { kind: 'status', status: 'blind', duration: 2 },
+              {
+                kind: 'buff',
+                name: 'Ash-Stung Eyes',
+                fights: 2,
+                positive: false,
+                bonus: { modifiers: [{ target: 'accuracy', kind: 'flat', value: -12 }] },
+              },
               { kind: 'stress', amount: 14 },
               { kind: 'combat', encounterId: 'crypt_acolyte' },
             ],
@@ -766,7 +778,6 @@ export const OSSUARY_EVENTS: EventDef[] = [
           {
             text: 'The coin wedges tight between calcified knuckles. Whether mercy or superstition, your heart beats steadier as you leave the pillar behind.',
             effects: [
-              { kind: 'gold', amount: [-30, -30] },
               { kind: 'stress', amount: -20 },
               { kind: 'trauma', trauma: 'hardened', chance: 0.2 },
             ],
@@ -877,7 +888,18 @@ export const OSSUARY_EVENTS: EventDef[] = [
             text: 'A low, solemn chord shudders through the stonework. A hidden drawer springs open beneath the console, offering a rune etched in pale bone.',
             effects: [
               { kind: 'item', baseId: 'rune_frost' },
-              { kind: 'essence', amount: 12 },
+              {
+                kind: 'buff',
+                name: 'Resonant Requiem',
+                fights: 3,
+                positive: true,
+                bonus: {
+                  modifiers: [
+                    { target: 'spellPower', kind: 'increased', value: 15 },
+                    { target: 'essenceRegen', kind: 'flat', value: 2 },
+                  ],
+                },
+              },
               { kind: 'stress', amount: -14 },
               { kind: 'xp', amount: 55 },
             ],
@@ -912,9 +934,16 @@ export const OSSUARY_EVENTS: EventDef[] = [
         label: 'Slash the leather bellows and let the dead air out',
         success: [
           {
-            text: 'A final sigh of frost sweeps across your blade, leaving rime along the iron edge before the chamber falls quiet.',
+            text: 'A final sigh of frost sweeps across your blade, leaving pale rime along the iron edge and a frozen resin clot beside the valve.',
             effects: [
-              { kind: 'coatWeapon', oil: 'frost_resin', element: 'frost', fights: 3 },
+              { kind: 'item', baseId: 'frost_resin', count: 1 },
+              {
+                kind: 'buff',
+                name: 'Rime-Kissed Edge',
+                fights: 3,
+                positive: true,
+                bonus: { modifiers: [{ target: 'damage', kind: 'increased', value: 10 }] },
+              },
               { kind: 'stress', amount: -8 },
             ],
           },

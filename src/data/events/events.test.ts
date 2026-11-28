@@ -33,6 +33,22 @@ const OIL_SET = new Set<string>(OILS);
 const RARITY_SET = new Set<string>(RARITIES);
 const RULE_FLAG_SET = new Set<string>(RULE_FLAGS);
 const PART_SELECTOR_SET = new Set<string>(['random', 'called', 'worst', 'all', ...CREATURE_PARTS, ...PART_ROLES]);
+/** Statuses that persist outside combat (sim-world #51). */
+const PERSISTENT_EVENT_STATUSES = new Set<string>(['bleed', 'blight']);
+/** Agreed loot table ids from sim-items (#49) / sim-world (#51). */
+const AGREED_LOOT_TABLES = new Set<string>([
+  'ossuary_treasure',
+  'ossuary_curio',
+  'ossuary_event',
+  'crimson_cathedral_treasure',
+  'crimson_cathedral_curio',
+  'crimson_cathedral_event',
+  'minor_trinkets',
+  'field_supplies',
+  'scrolls_any',
+  'valuables_any',
+  'gear_any',
+]);
 
 function validateBonus(bonus: Bonus, ctx: string): void {
   for (const mod of bonus.modifiers ?? []) {
@@ -87,6 +103,7 @@ function validateEffect(effect: Effect, ctx: string): void {
       break;
     case 'status':
       expect(STATUS_SET.has(effect.status), `${ctx}: unknown status ${effect.status}`).toBe(true);
+      expect(PERSISTENT_EVENT_STATUSES.has(effect.status), `${ctx}: non-persistent out-of-combat status ${effect.status}`).toBe(true);
       if (effect.severity !== undefined) {
         expect(BLEED_SEV_SET.has(effect.severity), `${ctx}: unknown bleed severity ${effect.severity}`).toBe(true);
       }
@@ -109,6 +126,7 @@ function validateEffect(effect: Effect, ctx: string): void {
       }
       break;
     case 'gold':
+      expect(effect.amount[0], `${ctx}: negative gold gain (use requires.gold to spend)`).toBeGreaterThanOrEqual(0);
       expect(effect.amount[0], `${ctx}: gold min > max`).toBeLessThanOrEqual(effect.amount[1]);
       break;
     case 'coatWeapon':
@@ -127,7 +145,13 @@ function validateEffect(effect: Effect, ctx: string): void {
       expect(CREATURE_SET.has(effect.creature), `${ctx}: unknown summon creature ${effect.creature}`).toBe(true);
       break;
     case 'loot':
-      expect(effect.table, `${ctx}: loot table must be snake_case`).toMatch(/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/);
+      expect(AGREED_LOOT_TABLES.has(effect.table), `${ctx}: loot table '${effect.table}' not in agreed sim-items table list`).toBe(true);
+      break;
+    case 'reveal':
+      expect(effect.what, `${ctx}: out-of-combat reveal should be 'map'`).toBe('map');
+      break;
+    case 'essence':
+      expect.fail(`${ctx}: avoid out-of-combat essence effect (not applied by sim-world)`);
       break;
     case 'flag':
       expect(effect.key, `${ctx}: flag key must be snake_case`).toMatch(/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/);
@@ -255,6 +279,9 @@ describe('event registry (src/data/events)', () => {
         for (const [oi, outcome] of outcomes.entries()) {
           for (const [ei, effect] of outcome.effects.entries()) {
             validateEffect(effect, `${cctx}[${oi}].effects[${ei}]`);
+            if (choice.requires?.hp !== undefined) {
+              expect(effect.kind, `${cctx}[${oi}]: requires.hp already deducts HP; avoid duplicate damage`).not.toBe('damage');
+            }
           }
         }
       }
