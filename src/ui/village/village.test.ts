@@ -4,7 +4,6 @@ import { DUNGEON_DEFS } from '../../data/dungeons';
 import { seedRng } from '../../core/rng';
 import { blankHero, emptyGameState, emptyRunCounters } from '../../sim/defaults';
 import { createItem } from '../../sim/items';
-import { newGame } from '../../sim/run';
 import { BUILDING_META, STREET_ORDER, buildingAlert } from './buildings';
 import { LOCKED_HINT, SEALED_HINT, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot } from './dungeons';
 import { buildVillageNotices } from './notices';
@@ -84,34 +83,37 @@ describe('ui/village helpers', () => {
   });
 
   it('uses real sim/run loadoutWarnings IDs and maps each to the right fix destination', () => {
-    // A real fresh Templar carries weapon, rations, torch bundle, belt, meds: zero severe warnings
-    const templar = newGame({ seed: 3, origin: 'templar', name: 'Aldric' });
-    const clean = getLoadoutWarnings(templar);
-    expect(clean.some((w) => w.severe)).toBe(false);
+    // Explicit hero state (no reliance on starter kit contents) covering severe & plain warnings
+    const s = emptyGameState(3);
+    s.hero = blankHero({ name: 'Aldric', origin: 'templar' });
+    s.hero.body.wounds = [{ id: 'w1', type: 'mangled', part: 'armL', roomsUntreated: 2, treated: false }];
+    s.hero.mind.affliction = 'fearful';
+    s.hero.skillPoints = 2;
 
-    // Inject severe wound, affliction, unspent point and remove torch/weapon/rations
-    templar.hero!.body.wounds = [{ id: 'w1', type: 'mangled', part: 'armL', roomsUntreated: 2, treated: false }];
-    templar.hero!.mind.affliction = 'fearful';
-    templar.hero!.skillPoints = 2;
-    templar.hero!.inventory.equipment.mainHand = null;
-
-    const warnings = getLoadoutWarnings(templar);
+    const warnings = getLoadoutWarnings(s);
     const byId = new Map(warnings.map((w) => [w.id, w]));
     expect(byId.get('no_weapon')?.severe).toBe(true);
+    expect(byId.get('no_rations')?.severe).toBe(true);
+    expect(byId.get('no_belt')?.severe).toBe(true);
     expect(byId.get('wounded')?.severe).toBe(true);
     expect(byId.get('afflicted')?.severe).toBe(true);
     expect(byId.get('unspent_points')?.severe).toBe(false);
+    // Settled light rule (#401): missing torches/light is always a plain warning
+    expect(byId.get('no_light')?.severe).toBe(false);
 
     expect(fixForWarning(byId.get('no_weapon')!)).toEqual({ label: 'Hero', kind: 'character', tab: 'gear' });
+    expect(fixForWarning(byId.get('no_rations')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
+    expect(fixForWarning(byId.get('no_light')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
     expect(fixForWarning(byId.get('wounded')!)).toEqual({ label: 'Surgeon', kind: 'shop', building: 'surgeon' });
     expect(fixForWarning(byId.get('afflicted')!)).toEqual({ label: 'Chapel', kind: 'shop', building: 'chapel' });
     expect(fixForWarning(byId.get('unspent_points')!)).toEqual({ label: 'Tree', kind: 'tree' });
 
-    // A fresh Hunter starts without torch bundles: real sim emits non-severe `no_light` -> Market
-    const hunter = newGame({ seed: 3, origin: 'hunter', name: 'Vesna' });
-    const noLight = getLoadoutWarnings(hunter).find((w) => w.id === 'no_light');
-    expect(noLight?.severe).toBe(false);
-    expect(fixForWarning(noLight!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
+    // Equipped light source with no torch bundles -> `no_torches` (plain warning) -> Market
+    const ctx = { rng: seedRng(3), ids: s.ids };
+    s.hero.inventory.equipment.offHand = createItem('lantern', ctx);
+    const noTorches = getLoadoutWarnings(s).find((w) => w.id === 'no_torches');
+    expect(noTorches?.severe).toBe(false);
+    expect(fixForWarning(noTorches!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
   });
 
   it('counts an equipped off-hand lantern or torch exactly once in loadoutSnapshot', () => {
