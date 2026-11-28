@@ -46,9 +46,13 @@ export function addToRoomLoot(state: GameState, items: readonly ItemInstance[], 
   if (!room || items.length === 0) return;
   if (found) for (const item of items) item.foundThisRun = true;
   if (!room.loot) room.loot = createGrid('loot', LOOT_GRID_W, LOOT_GRID_MIN_H, 'cells');
-  placeInLootGrid(room.loot, items);
+  const grid = room.loot;
+  const before = new Map(grid.items.map((p) => [p.item.id, p.item.stack]));
+  placeInLootGrid(grid, items);
   if (room.phase === 'done') room.phase = 'loot';
-  events.push({ type: 'loot', items: items.map((i) => i.id) });
+  // ids of the piles that received something (an item merged into an existing stack reports that stack)
+  const touched = grid.items.filter((p) => before.get(p.item.id) !== p.item.stack).map((p) => p.item.id);
+  events.push({ type: 'loot', items: touched });
 }
 
 /** Outside rooms (village item use): stow on the hero, dropping what does not fit. */
