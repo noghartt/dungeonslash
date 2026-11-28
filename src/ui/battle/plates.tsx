@@ -179,7 +179,8 @@ function BossPlate({ c, view }: { c: ViewCombatant; view: BattleView }) {
 export function Plates({ view }: { view: BattleView }) {
   const heights = battle.heights.value;
   const heroSide = standing(view, 'hero').length;
-  const others = view.combatants.filter((c) => c.alive && c.kind !== 'hero');
+  // once the fight is decided the stage belongs to its last picture
+  const others = view.outcome ? [] : view.combatants.filter((c) => c.alive && c.kind !== 'hero');
   return (
     <>
       {others.map((c) =>

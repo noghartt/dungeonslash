@@ -82,6 +82,8 @@ export interface BattlePerf {
   blitMs: number;
   actors: number;
   particles: number;
+  /** mean ms per composed frame by stage: room copy, decals + fog, actors, front FX + lights, light map + glow + clamp, canvas */
+  phases: { room: number; back: number; actors: number; front: number; light: number; put: number };
 }
 
 export class BattleScene implements Scene, Stage {
@@ -103,6 +105,8 @@ export class BattleScene implements Scene, Stage {
   private readonly statusKeys = new Set<string>();
   private readonly samples: number[] = [];
   private blitMs = 0;
+  private readonly phaseMs = [0, 0, 0, 0, 0, 0];
+  private phaseFrames = 0;
   private atmosphere: Atmosphere | null = null;
   private gore: GoreLevel = 'full';
   private atmosphereMeter = -1;
@@ -593,8 +597,10 @@ export class BattleScene implements Scene, Stage {
     if (!backdrop || !fx || !ctx) return;
     const view = this.view;
     const meter = Math.round(view?.light ?? gameStore.get().run?.light ?? 100);
+    const t0 = performance.now();
     const frame = backdrop.begin(this.t, meter);
     const g = frame.g;
+    const t1 = performance.now();
 
     // draw order: the lying and the fading first, then the back ranks forward, the one who acts on top
     const order = [...this.actors.values()].sort((p, q) => this.depth(p) - this.depth(q));
@@ -604,6 +610,7 @@ export class BattleScene implements Scene, Stage {
     // shadows under the blood: a pool at somebody's feet stays red
     for (const a of order) if (!a.dead && a.vanish <= 0) contactShadow(g, a.x + (a.side === 'hero' ? 2 : -2), a.y, a.sprite.ranks === 2 ? 34 : a.hero ? 22 : 17);
     fx.drawBack(g);
+    const t2 = performance.now();
     for (const a of order) {
       // a figure fading out (a corpse eaten, a body turned to dust) or dissolving into shadow (umbral step)
       const opacity = a.vanish > 0 ? Math.max(0, Math.min(1, a.vanish / VANISH_MS)) : a.dead ? 1 : fx.actorOpacity(a.x, a.y);
@@ -612,6 +619,7 @@ export class BattleScene implements Scene, Stage {
         g.blitDithered(f.buf, Math.round(a.x - f.anchor[0]), Math.round(a.y - f.anchor[1]), opacity);
       } else a.sprite.draw(g, a.x, a.y, { emissive: frame.emissive, occlusion: frame.occ });
     }
+    const t3 = performance.now();
     fx.drawFront(g);
 
     for (const a of order) {
@@ -623,12 +631,23 @@ export class BattleScene implements Scene, Stage {
       } else for (const l of a.sprite.lights(a.x, a.y)) frame.lights.push(l);
     }
     fx.appendLights(frame.lights);
+    const t4 = performance.now();
 
     const out = backdrop.finish(frame, (lit: PixelBuffer, _lm: LightMap) => {
       fx.drawGlow(lit);
       this.marker(lit);
     });
+    const t5 = performance.now();
     putBuffer(ctx, out);
+    const t6 = performance.now();
+    const p = this.phaseMs;
+    p[0]! += t1 - t0;
+    p[1]! += t2 - t1;
+    p[2]! += t3 - t2;
+    p[3]! += t4 - t3;
+    p[4]! += t5 - t4;
+    p[5]! += t6 - t5;
+    this.phaseFrames += 1;
   }
 
   private depth(a: StageActor): number {
@@ -706,12 +725,22 @@ export class BattleScene implements Scene, Stage {
       blitMs: this.blitMs,
       actors: this.actors.size,
       particles: this.fx?.particleCount ?? 0,
+      phases: {
+        room: this.phaseMs[0]! / Math.max(1, this.phaseFrames),
+        back: this.phaseMs[1]! / Math.max(1, this.phaseFrames),
+        actors: this.phaseMs[2]! / Math.max(1, this.phaseFrames),
+        front: this.phaseMs[3]! / Math.max(1, this.phaseFrames),
+        light: this.phaseMs[4]! / Math.max(1, this.phaseFrames),
+        put: this.phaseMs[5]! / Math.max(1, this.phaseFrames),
+      },
     };
   }
 
   /** Compose `n` frames in a row and time them (tools; does not move the fight). */
   bench(n = 60): BattlePerf {
     this.samples.length = 0;
+    this.phaseMs.fill(0);
+    this.phaseFrames = 0;
     for (let i = 0; i < n; i++) {
       const start = performance.now();
       this.t += COMPOSE_MS;
