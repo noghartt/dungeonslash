@@ -6,7 +6,7 @@ import { putBuffer } from './canvas';
 import { drawText, textWidth } from './font';
 import { INK, PAL, RAMPS, RAMP_NAMES, rgba, quantizeColor } from './palette';
 import { renderHero } from './styleframe/hero';
-import { renderSkeleton } from './styleframe/skeleton-soldier';
+import { renderSkeleton, renderSkeletonGib } from './styleframe/skeleton-soldier';
 import { ROOM_H, ROOM_W, renderOssuary } from './styleframe/ossuary';
 import { toolkitEntries } from './gallery-toolkit';
 
@@ -75,6 +75,19 @@ const backdrop = (w: number, h: number): PixelBuffer => {
   return g;
 };
 
+/** Lay a severed rig subtree (gib) on the floor next to the actor: (x, floorY) = centre of its lowest edge. */
+function withGib(actor: PixelBuffer, bone: 'armF' | 'neck', x: number, floorY: number, angle: number): PixelBuffer {
+  // a limb on the floor lies straight-ish; a head keeps its rest pose
+  const gib = renderSkeletonGib(bone, bone === 'armF' ? { angles: { foreF: 0.15, handF: 0.1, weaponF: -1.25 } } : undefined);
+  const step = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
+  const turned = new PixelBuffer(128, 128).blitRotated(gib.buf, gib.pivot[0], gib.pivot[1], 64, 64, step, { flipX: true });
+  const out = new PixelBuffer(actor.w, actor.h);
+  const b = turned.bounds();
+  if (b) out.blit(turned, Math.round(x - (b.x + b.w / 2)), floorY - (b.y + b.h - 1));
+  out.blit(actor, 0, 0);
+  return out;
+}
+
 function actorEntry(id: string, label: string, render: (t: number) => PixelBuffer, w: number, h: number): GalleryEntry {
   return {
     id,
@@ -132,8 +145,8 @@ export const galleryEntries: GalleryEntry[] = [
   actorEntry('hero_attack', 'hunter cleaver chop (loops 1.6 s)', (t) => renderHero('attack', t + 420), 112, 96),
   actorEntry('skeleton_soldier_idle', 'skeleton_soldier idle', (t) => renderSkeleton('idle', t), 96, 96),
   actorEntry('skeleton_soldier_hit', 'hit: flash + knockback (loops)', (t) => renderSkeleton('hit', t), 96, 96),
-  actorEntry('skeleton_soldier_dismembered', 'sword arm severed', (t) => renderSkeleton('dismembered', t), 96, 96),
-  actorEntry('skeleton_soldier_decapitated', 'decapitated', (t) => renderSkeleton('decapitated', t), 96, 96),
+  actorEntry('skeleton_soldier_dismembered', 'sword arm severed: stump + gib on the floor', (t) => withGib(renderSkeleton('dismembered', t), 'armF', 26, 91, Math.PI / 2), 96, 96),
+  actorEntry('skeleton_soldier_decapitated', 'decapitated: neck stump pulse, skull at rest', (t) => withGib(renderSkeleton('decapitated', t), 'neck', 80, 91, -0.6), 96, 96),
   {
     id: 'ossuary_room_unlit',
     group: 'styleframe',

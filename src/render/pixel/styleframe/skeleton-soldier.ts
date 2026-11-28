@@ -382,14 +382,14 @@ export function renderSkeleton(state: SkeletonState, tMs: number): PixelBuffer {
   });
 }
 
-/** A severed part (bone subtree) rendered on its own, its joint at the centre of a 48x48 buffer (gibs, debris). */
+/** A severed part (bone subtree) rendered on its own, its joint at the centre of a 96x96 buffer (gibs, debris). */
 export function renderSkeletonGib(bone: 'armF' | 'armB' | 'neck', pose: Pose = SKELETON_STANCE): { buf: PixelBuffer; pivot: [number, number] } {
   const only = subtree(SKELETON_SKELETON, bone);
   const xf = solve(SKELETON_SKELETON, pose, 0, 0);
   const j = xf[bone]!;
-  const origin: [number, number] = [24 - j.x0, 24 - j.y0];
-  const buf = renderRig(SKELETON_RIG, pose, { w: 48, h: 48, origin, only });
-  return { buf, pivot: [24, 24] };
+  const origin: [number, number] = [48 - j.x0, 48 - j.y0];
+  const buf = renderRig(SKELETON_RIG, pose, { w: 96, h: 96, origin, only });
+  return { buf, pivot: [48, 48] };
 }
 
 export function skeletonEye(xf: Record<string, BoneXf>): [number, number] {
