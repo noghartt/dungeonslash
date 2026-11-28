@@ -16,7 +16,18 @@ import type { UiIconName } from '../../render/icons';
 import { Button, Icon, Tooltip } from '../base';
 import { BAND_NAMES, BAND_STEPS, afflictionName, bandLines, dungeonName, partName, plural, virtueName, woundName } from './labels';
 import { hudModel } from './model';
-import type { HudModel } from './model';
+import type { HudModel, HudWarning } from './model';
+
+const WARNING_ICONS: Record<HudWarning['id'], UiIconName> = {
+  deaths_door: 'skull',
+  starving: 'ration',
+  no_rations: 'ration',
+  meal_due: 'ration',
+  pitch_black: 'light',
+  no_light: 'torch',
+  bleeding: 'heart',
+  affliction: 'stress',
+};
 
 function Counter({ icon, value, testid, tip, title, warn }: { icon: UiIconName; value: ComponentChildren; testid: string; tip: ComponentChildren; title: string; warn?: boolean }) {
   return (
@@ -135,18 +146,13 @@ export function RunHud({ extra }: { extra?: ComponentChildren }) {
         <Counter icon="gold" value={<span data-testid="hud-gold" data-gold={m.gold}>{m.gold}</span>} testid="hud-gold-counter" title="Gold carried" tip="Coins take space and are lost on death unless they sit in the secure pouch. Banked on return." />
         <HeroSummary m={m} />
         <span class="run-hud__warnings">
-          {m.warnings.slice(0, 2).map((w) => (
+          {m.warnings.map((w) => (
             <Tooltip key={w.id} title={w.text} content={<div class="run-tip">{w.hint}</div>}>
-              <span class={`run-warning ${w.severe ? 'run-warning--severe' : ''}`} data-testid={`hud-warning-${w.id}`}>
-                {w.text}
+              <span class={`run-warning ${w.severe ? 'run-warning--severe' : ''}`} data-testid={`hud-warning-${w.id}`} aria-label={w.text}>
+                <Icon source={uiIcon(WARNING_ICONS[w.id])} />
               </span>
             </Tooltip>
           ))}
-          {m.warnings.length > 2 && (
-            <Tooltip title="Also" content={<div class="run-tip">{m.warnings.slice(2).map((w) => <p key={w.id}>{`${w.text}: ${w.hint}`}</p>)}</div>}>
-              <span class="run-warning" data-testid="hud-warning-more">{`+${m.warnings.length - 2}`}</span>
-            </Tooltip>
-          )}
         </span>
         {extra}
         {canOpenSide('character', p) && (

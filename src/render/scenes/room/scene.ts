@@ -23,7 +23,7 @@ import { propFor, propLights } from './props';
 import type { PropArt } from './props';
 
 const FRAME_MS = 1000 / 12;
-const WALK_MS = 1500;
+const WALK_MS = 1100;
 /** The hero's spot in a room (left third, facing the prop). */
 export const HERO_X = 150;
 /** Where the room's prop stands: centre stage, clear of the prompt panel on the right. */
@@ -183,6 +183,8 @@ export class RoomScene implements Scene {
         f.put(prop.buf, px - prop.ax, py - prop.ay, prop.glow, { actor: false });
       }
       f.lights.push(...propLights(prop, px, py));
+      // a dim warm pool on the room's point of interest, so it reads in every band but pitch black
+      if (light > 0 && !prop.hanging) f.lights.push({ x: px, y: py - 34, radius: 96, color: [1.0, 0.86, 0.7], intensity: 0.42, flicker: 0.1, seed: 61 });
     }
     // the hero
     const hero = this.hero;

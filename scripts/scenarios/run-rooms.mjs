@@ -28,6 +28,7 @@ async function enter(t, fixture, label) {
   await t.loadState(fixture.state);
   await t.waitForScreen('room');
   await t.waitForTestId('room-feed');
+  await t.sleep(1200); // the hero walks in
 }
 
 export async function run(t) {

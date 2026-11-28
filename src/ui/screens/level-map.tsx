@@ -21,9 +21,10 @@ import type { Chart, ChartNode } from '../../render/scenes/map/model';
 import { MapScene } from '../../render/scenes/map/scene';
 import { MAP_VIEW, mapView, setMapView } from '../../render/scenes/map/view';
 import { availableMoves } from '../../sim/dungeon';
+import { canExtract } from '../../sim/run';
 import type { RoomType } from '../../data/ids';
 import type { GameState } from '../../sim/types';
-import { Icon, Panel, hideTooltip, showTooltip } from '../base';
+import { Button, Icon, Panel, hideTooltip, showTooltip } from '../base';
 import { RunHud } from '../run/hud';
 import { BAND_NAMES, ROOM_TYPES, plural } from '../run/labels';
 import { movePreview } from '../run/model';
@@ -167,7 +168,24 @@ function PathPanel({ chart, s }: { chart: Chart; s: GameState }) {
         })}
         {!moves.length && <p class="ds-dim">No way on from here.</p>}
       </div>
+      <BellButton s={s} />
     </Panel>
+  );
+}
+
+/** Ring the return bell (extraction anywhere outside a fight) when the sim says it is possible. */
+export function BellButton({ s }: { s: GameState }) {
+  let method: string | null = null;
+  try {
+    method = canExtract(s);
+  } catch {
+    method = null;
+  }
+  if (method !== 'return_bell') return null;
+  return (
+    <Button testid="map-return-bell" size="small" block onClick={() => game.extract('return_bell')} title="The Gravedigger drags you up with everything you carry. Spends the bell.">
+      Ring the return bell
+    </Button>
   );
 }
 

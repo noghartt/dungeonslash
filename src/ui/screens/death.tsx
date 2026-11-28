@@ -48,7 +48,7 @@ export function DeathScreen(_props: ScreenProps) {
         <div class="death-body">
           <section class="death-col">
             <h3 class="death-h">Left below</h3>
-            <Haul rows={summaryRows(last.items)} testid="death-lost" tone="lost" empty="You carried nothing worth taking." max={14} />
+            <Haul rows={summaryRows(last.items)} testid="death-lost" tone="lost" empty="You carried nothing worth taking." max={7} />
             <p class="death-line" data-testid="death-gold" data-gold={last.gold}>
               {`${last.itemsValue} gold in goods${last.gold ? ` and ${last.gold} coins` : ''}, lost to the dark.`}
             </p>
