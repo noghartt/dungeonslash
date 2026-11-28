@@ -12,6 +12,7 @@ import { uiSound } from '../../app/ui-sound';
 import { BASIC_SKILLS, WEAPON_TYPE_SKILLS } from '../../data/ids';
 import type { ItemBaseId } from '../../data/ids';
 import { getOrigin } from '../../data/origins';
+import { defaultTactics } from '../../data/skills';
 import { availableSkills, setTactics, validateTactics } from '../../sim/combat';
 import { heroGrids } from '../../sim/inventory';
 import { commandCombat } from '../../sim/run';
@@ -32,7 +33,10 @@ import {
   itemLabel,
   moveRule,
   newRule,
+  creatureLabel,
   setConditionField,
+  skillLabel,
+  spellLabel,
   summarizeRule,
   titleCase,
   words,
@@ -156,7 +160,7 @@ export function TacticsTab() {
   };
 
   const reset = (): void => {
-    setDraft(getOrigin(h.origin).tactics.map((r) => ({ ...clone([r])[0] as TacticRule, id: uiId(DRAFT) })));
+    setDraft(defaultTactics(h.origin).map((r) => ({ ...clone([r])[0] as TacticRule, id: uiId(DRAFT) })));
     setMessage({ text: `Restored the ${getOrigin(h.origin).name}'s tactics. Save to keep them.`, ok: true });
   };
 
@@ -322,6 +326,8 @@ function fieldLabel(field: ConditionField, value: string): string {
       return PART_LABEL[value as keyof typeof PART_LABEL] ?? value;
     case 'rank':
       return `rank ${value}`;
+    case 'id':
+      return creatureLabel(value);
     default:
       return words(value);
   }
@@ -399,9 +405,9 @@ function ConditionEditor({
 function ActionEditor({ prefix, action, choices, onChange }: { prefix: string; action: TacticAction; choices: ActionChoices; onChange: (a: TacticAction) => void }) {
   const values: { id: string; label: string }[] =
     action.kind === 'skill'
-      ? withCurrent(choices.skills, action.skillId).map((id) => ({ id, label: titleCase(words(id)) }))
+      ? withCurrent(choices.skills, action.skillId).map((id) => ({ id, label: skillLabel(id) }))
       : action.kind === 'spell'
-        ? withCurrent(choices.spells, action.spellId).map((id) => ({ id, label: titleCase(words(id)) }))
+        ? withCurrent(choices.spells, action.spellId).map((id) => ({ id, label: spellLabel(id) }))
         : action.kind === 'item'
           ? withCurrent(choices.items, action.baseId).map((id) => ({ id, label: itemLabel(id) }))
           : [];
