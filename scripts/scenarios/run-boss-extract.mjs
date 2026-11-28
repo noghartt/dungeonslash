@@ -42,7 +42,11 @@ export async function run(t) {
   await t.sleep(200);
   await t.screenshot('boss-spoils');
   const s1 = await t.state();
-  if (s1.run.room.phase === 'loot') await t.click('loot-take-all');
+  if (s1.run.room.phase === 'loot') {
+    const pile = s1.run.room.loot.items.length;
+    await t.click('loot-take-all');
+    await t.waitFor((st) => (st.run.room?.loot?.items.length ?? 0) < pile, { label: 'boss spoils taken (whatever fits)' });
+  }
   await t.click('room-leave');
   await t.waitForScreen('aftermath');
   await t.waitForTestId('aftermath-panel');
@@ -50,6 +54,8 @@ export async function run(t) {
   await t.screenshot('aftermath');
   const aftermath = await t.state();
   t.assert(aftermath.run.status === 'aftermath', 'run status aftermath');
+  const found = await t.eval(() => Number(document.querySelector('[data-testid="aftermath-found"]')?.getAttribute('data-count')));
+  t.assert(found > 0, 'the aftermath lists the spoils carried');
 
   t.step('descend: a new, deeper map, everything kept');
   const carriedBefore = JSON.stringify(aftermath.hero.inventory);
