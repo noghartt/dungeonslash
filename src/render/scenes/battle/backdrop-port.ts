@@ -110,9 +110,9 @@ class EnvBackdrop implements BattleBackdrop {
     const qx = Math.round(x / 4) * 4;
     const qy = Math.round(y / 4) * 4;
     const k = flickerAt(frame.t, 3, 0.08);
-    frame.lights.push({ x: qx, y: qy, radius: r, color: LIGHT.lantern, intensity: k });
+    frame.lights.push({ x: qx, y: qy, radius: r, color: LIGHT.lantern, intensity: 0.9 * k });
     // the pool it throws on the floor stays a step under the lantern itself: blood at the hero's feet is wet, not glowing
-    frame.lights.push({ x: qx, y: STAGE.floorY, radius: Math.round(r * 0.8), color: LIGHT.lantern, squash: 0.35, intensity: 0.42 * k });
+    frame.lights.push({ x: qx, y: STAGE.floorY, radius: Math.round(r * 0.8), color: LIGHT.lantern, squash: 0.35, intensity: 0.3 * k });
   }
 
   finish(frame: PortFrame, overlay: (g: PixelBuffer, lm: LightMap) => void): PixelBuffer {

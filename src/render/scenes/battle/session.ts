@@ -18,7 +18,6 @@ import { appEvents, game, reportError } from '../../../app/game';
 import { route } from '../../../app/router';
 import { settings } from '../../../app/settings';
 import { gameStore } from '../../../app/store';
-import { findEnemy } from '../../../data/enemies';
 import type { CombatSpeed } from '../../../data/ids';
 import { fleeChance, previewTurnOrder } from '../../../sim/combat';
 import type { CombatCommand, CombatEvent, CombatEventType, CombatOutcome, CombatState, CombatantId, GameState, Hero, LogTone } from '../../../sim/types';
@@ -302,10 +301,6 @@ export class BattleSession {
       },
       isHero: (id) => findCombatant(view, id)?.kind === 'hero',
       name: (id) => findCombatant(view, id)?.name ?? '',
-      phaseName: (id, phase) => {
-        const defId = findCombatant(view, id)?.defId;
-        return defId ? findEnemy(defId)?.phases?.[phase]?.name : undefined;
-      },
     };
     this.busy.value = true;
     this.presenter.load(buildTimeline(batch.events, ctx));
