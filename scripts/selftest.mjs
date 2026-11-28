@@ -168,14 +168,14 @@ await check('sim:balance prints the matrix, bands and writes balance.json', asyn
   const r = await sh(['scripts/sim-balance.mjs', ...MINI, '--fights', '40', '--depths', '1,3', '--tiers', 'starter,l4']);
   must(r.code === 0 && /win HIGH/.test(r.out) && /deaths by cause/.test(r.out), r.out);
   const j = json(`${OUT}/sim/balance.json`);
-  must(j.summary.length === 12 && j.cells.length === 96 && j.summary[0].perOrigin.templar !== undefined, 'balance.json shape');
+  must(j.summary.length === 24 && j.cells.length === 96 && j.summary[0].dungeon === 'ossuary' && j.summary[0].perOrigin.templar !== undefined, 'balance.json shape');
   must(j.summary.some((x) => x.deaths.damage > 0), 'no deaths recorded');
 });
 await check('sim:balance reads target bands from a ```balance-targets block and --strict fails on out-of-band cells', async () => {
   const f = `${OUT}/targets.md`;
-  writeFileSync(f, 'text\n```balance-targets\n[{"tier":"starter","depth":1,"kind":"boss","win":[0.3,0.4],"turns":[1,2],"note":"custom"}]\n```\n');
+  writeFileSync(f, 'text\n```balance-targets\n[{"tier":"starter","dungeon":"ossuary","depth":1,"kind":"boss","win":[0.3,0.4],"turns":[1,2],"note":"custom"}]\n```\n');
   const r = await sh(['scripts/sim-balance.mjs', ...MINI, '--fights', '40', '--depths', '1', '--tiers', 'starter', '--targets', f, '--strict']);
-  must(r.code === 1 && /starter d1 boss: win HIGH, turns HIGH/.test(r.out) && /custom/.test(r.out) && !/starter d1 combat:/.test(r.out), r.out);
+  must(r.code === 1 && /starter ossuary d1 boss: win HIGH, turns HIGH/.test(r.out) && /custom/.test(r.out) && !/starter ossuary d1 combat:/.test(r.out) && !/crimson_cathedral d1 boss:/.test(r.out), r.out);
 });
 for (const [bug, needle] of [['stalemate', 'stalemate'], ['nan_hp', 'NaN']]) {
   await check(`sim:balance catches ${bug}`, async () => {

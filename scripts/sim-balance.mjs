@@ -11,6 +11,8 @@
 //   --light L        run light at fight start (default 80 = 'dim')      --max-turns T   stalemate guard (default 500)
 //   --detail         also print every cell (default: aggregated over origins and dungeons, with the origin spread)
 //   --strict         warnings (out-of-band cells, origin outliers) fail too     --out DIR   artifact root (artifacts/sim)
+//   (tiers `starter` and `l4` use src/sim/combat/balance.ts when present: the builders the targets are written for;
+//    encounters come from dungeon.rollEncounter, or the data/enemies tables until sim-world's lands)
 //   --sim-root DIR   load the sim from DIR/src (selftest fixtures)
 // Exit: 0 ok · 1 errors (invariant violations, stalemates, exceptions) · 3 sim area not implemented · 2 usage/setup.
 import { createHash } from 'node:crypto';
@@ -69,6 +71,7 @@ const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 const quantile = (a, q) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
 
 let loader;
+let encounterSource = '-';
 let code = 0;
 const errors = [];
 const warnings = [];
@@ -77,6 +80,8 @@ try {
   loader = await createSimLoader({ root: values['sim-root'] ?? process.cwd() });
   const need = (p) => { if (!loader.exists(p)) { console.error(c.red(`sim:balance: ${p} not found under ${loader.root}`)); process.exit(2); } return loader.load(p); };
   const api = { stats: await need('src/sim/stats/index'), items: await need('src/sim/items/index'), combat: await need('src/sim/combat/index'), dungeon: await need('src/sim/dungeon/index'), rngMod: await need('src/core/rng') };
+  api.balance = loader.exists('src/sim/combat/balance') ? await loader.load('src/sim/combat/balance') : null;
+  api.enemies = loader.exists('src/data/enemies/index') ? await loader.load('src/data/enemies/index') : null;
   const body = loader.exists('src/sim/body/index') ? await loader.load('src/sim/body/index') : null;
   const env = { validateBody: body?.validateBody, partMaxHp: body?.partMaxHp, xpToNext: api.stats.xpToNext, maxHp: (h) => api.stats.computeStats?.(h, { light: cfg.light })?.stats?.maxHp, baseOf: () => ({}), itemSize: () => ({ w: 1, h: 1 }) };
   const { targets, source } = loadTargets(values.targets);
@@ -87,8 +92,20 @@ try {
   for (const dungeon of cfg.dungeons) for (const depth of cfg.depths) for (const kind of cfg.kinds) {
     const rng = api.rngMod.seedRng(cfg.seed * 1009 + depth * 31 + kind.length);
     const seen = new Map();
+    const pick = mulberry32(cfg.seed * 977 + depth * 13 + kind.length);
     for (let i = 0; i < cfg.encounters * 4 && seen.size < cfg.encounters; i++) {
-      const enc = api.dungeon.rollEncounter(dungeon, depth, kind, cfg.light, rng);
+      let enc;
+      try { enc = api.dungeon.rollEncounter(dungeon, depth, kind, cfg.light, rng); encounterSource = 'dungeon.rollEncounter'; }
+      catch (e) {
+        // sim-world's rollEncounter not landed yet: sample the combat tables directly (weighted, instantiated at depth)
+        if (!isNotImplemented(e) || !api.enemies?.encountersFor) throw e;
+        const table = api.enemies.encountersFor(dungeon, depth, kind);
+        if (!table.length) break;
+        let t = pick.next() * table.reduce((a, d) => a + d.weight, 0), k = 0;
+        while (k < table.length - 1 && (t -= table[k].weight) > 0) k++;
+        enc = api.enemies.instantiateEncounter(table[k], depth);
+        encounterSource = 'data/enemies tables (dungeon.rollEncounter not implemented yet)';
+      }
       seen.set(JSON.stringify(enc), enc);
     }
     pool[`${dungeon}|${depth}|${kind}`] = [...seen.values()];
@@ -151,14 +168,14 @@ try {
   // ---- aggregate: (tier, depth, kind) over origins and dungeons -----------------------------------------------------
   const groups = new Map();
   for (const cell of cells) {
-    const k = `${cell.tier}|${cell.depth}|${cell.kind}`;
+    const k = `${cell.tier}|${cell.dungeon}|${cell.depth}|${cell.kind}`;
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(cell);
   }
   const rows = [];
   const summary = [];
   for (const [k, cs] of groups) {
-    const [tier, depth, kind] = k.split('|');
+    const [tier, dungeon, depth, kind] = k.split('|');
     const n = cs.reduce((a, x) => a + x.n, 0);
     const sum = (f) => cs.reduce((a, x) => a + f(x), 0);
     const win = n ? sum((x) => x.wins) / n : 0;
@@ -167,7 +184,7 @@ try {
     const turns = cs.flatMap((x) => x.turns);
     const deaths = {};
     for (const x of cs) for (const [cause, v] of Object.entries(x.deaths)) deaths[cause] = (deaths[cause] ?? 0) + v;
-    const cellInfo = { tier, depth: Number(depth), kind };
+    const cellInfo = { tier, dungeon, depth: Number(depth), kind };
     const tgt = targetFor(targets, cellInfo);
     const flags = [];
     const bw = band(win, tgt?.win), bt = band(mean(turns), tgt?.turns);
@@ -176,19 +193,19 @@ try {
     const spread = Math.max(...Object.values(perOrigin)) - Math.min(...Object.values(perOrigin));
     const lo = Math.min(...Object.values(perOrigin));
     if (cfg.origins.length > 1 && win > 0.05 && win < 0.98 && lo < win - 0.25) flags.push(`origin outlier (${Object.entries(perOrigin).sort((a, b) => a[1] - b[1])[0][0]} ${pct(lo, 0)})`);
-    if (flags.length) warnings.push(`${tier} d${depth} ${kind}: ${flags.join(', ')}${tgt ? ` (target win ${tgt.win ? pct(tgt.win[0], 0) + '–' + pct(tgt.win[1], 0) : '-'}, turns ${tgt.turns?.join('–') ?? '-'}; ${tgt.note ?? ''})` : ''}`);
+    if (flags.length) warnings.push(`${tier} ${dungeon} d${depth} ${kind}: ${flags.join(', ')}${tgt ? ` (target win ${tgt.win ? pct(tgt.win[0], 0) + '–' + pct(tgt.win[1], 0) : '-'}, turns ${tgt.turns?.join('–') ?? '-'}; ${tgt.note ?? ''})` : ''}`);
     const topDeath = Object.entries(deaths).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([cause, v]) => `${cause} ${pct(v / (n - sum((x) => x.wins) || 1), 0)}`).join(', ');
     const row = {
-      tier, depth: Number(depth), kind, fights: n, win, fled: sum((x) => x.fled) / n, perOrigin, turnsMean: mean(turns), turnsP90: quantile(turns, 0.9),
+      tier, dungeon, depth: Number(depth), kind, fights: n, win, fled: sum((x) => x.fled) / n, perOrigin, turnsMean: mean(turns), turnsP90: quantile(turns, 0.9),
       hpLost: mean(cs.flatMap((x) => x.hpLost)), stress: mean(cs.flatMap((x) => x.stress)), wounds: mean(cs.flatMap((x) => x.wounds)), severed: mean(cs.flatMap((x) => x.severed)),
       consumed: mean(cs.flatMap((x) => x.consumed)), deaths, stalemates: sum((x) => x.stalemates), flags, target: tgt ?? null,
     };
     summary.push(row);
-    rows.push([tier, depth, kind, n, win < 0.01 ? c.red(pct(win, 0)) : pct(win, 0), `${pct(Math.min(...Object.values(perOrigin)), 0)}–${pct(Math.max(...Object.values(perOrigin)), 0)}`, fmt(row.turnsMean), fmt(row.turnsP90, 0), pct(row.hpLost, 0), fmt(row.stress, 1), fmt(row.wounds, 2), fmt(row.severed, 2), fmt(row.consumed, 1), topDeath || '-', flags.length ? c.yellow(flags.join('; ')) : tgt ? c.green('in band') : '']);
+    rows.push([tier, dungeon, depth, kind, n, win < 0.01 ? c.red(pct(win, 0)) : pct(win, 0), `${pct(Math.min(...Object.values(perOrigin)), 0)}–${pct(Math.max(...Object.values(perOrigin)), 0)}`, fmt(row.turnsMean), fmt(row.turnsP90, 0), pct(row.hpLost, 0), fmt(row.stress, 1), fmt(row.wounds, 2), fmt(row.severed, 2), fmt(row.consumed, 1), topDeath || '-', flags.length ? c.yellow(flags.join('; ')) : tgt ? c.green('in band') : '']);
   }
-  rows.sort((a, b) => cfg.tiers.indexOf(a[0]) - cfg.tiers.indexOf(b[0]) || a[1] - b[1] || cfg.kinds.indexOf(a[2]) - cfg.kinds.indexOf(b[2]));
-  console.log(`sim:balance  ${cells.reduce((a, x) => a + x.n, 0)} fights (${cfg.fights}/cell, ${cells.length} cells) in ${((Date.now() - t0) / 1000).toFixed(1)} s; targets: ${source}\n`);
-  table(['tier', 'depth', 'kind', 'fights', 'win', 'origin range', 'turns', 'p90', 'HP lost', 'stress', 'wounds', 'severed', 'items used', 'deaths by cause', 'band'], rows);
+  rows.sort((a, b) => cfg.tiers.indexOf(a[0]) - cfg.tiers.indexOf(b[0]) || cfg.dungeons.indexOf(a[1]) - cfg.dungeons.indexOf(b[1]) || a[2] - b[2] || cfg.kinds.indexOf(a[3]) - cfg.kinds.indexOf(b[3]));
+  console.log(`sim:balance  ${cells.reduce((a, x) => a + x.n, 0)} fights (${cfg.fights}/cell, ${cells.length} cells) in ${((Date.now() - t0) / 1000).toFixed(1)} s; targets: ${source}; encounters: ${encounterSource}\n`);
+  table(['tier', 'dungeon', 'depth', 'kind', 'fights', 'win', 'origin range', 'turns', 'p90', 'HP lost', 'stress', 'wounds', 'severed', 'items used', 'deaths by cause', 'band'], rows);
   if (values.detail) {
     console.log('');
     table(['tier', 'origin', 'dungeon', 'd', 'kind', 'win', 'turns', 'HP lost', 'stress', 'wounds', 'severed', 'deaths'], cells.map((x) => [x.tier, x.origin, x.dungeon, x.depth, x.kind, pct(x.wins / x.n, 0), fmt(mean(x.turns)), pct(mean(x.hpLost), 0), fmt(mean(x.stress), 1), fmt(mean(x.wounds), 2), fmt(mean(x.severed), 2), Object.entries(x.deaths).map(([k, v]) => `${k}:${v}`).join(' ') || '-']));

@@ -10,24 +10,28 @@ export const ORIGINS = ['templar', 'hunter', 'occultist', 'gravedigger'];
  * at `ilvl` with `rarity` (same base ids, better rolls): 'kit' keeps the starting kit untouched.
  */
 export const TIERS = {
-  starter: { level: 1, gear: 'kit', note: 'origin kit, level 1' },
-  l4: { level: 4, gear: { ilvl: 2, rarity: 'magic' }, note: 'level 4, ilvl 2 magic gear' },
-  l8: { level: 8, gear: { ilvl: 4, rarity: 'magic' }, note: 'level 8, ilvl 4 magic gear' },
-  l12: { level: 12, gear: { ilvl: 6, rarity: 'rare' }, note: 'level 12, ilvl 6 rare gear' },
+  // `base`: when src/sim/combat/balance.ts (sim-combat's reference builders, the ones the docs/systems/combat.md targets
+  // are written for) is available, the hero starts from that builder (`starter` = the kit, `challenger` = level 4 with a
+  // belt refilled at the Apothecary); otherwise from `createHero`. Then levels, passive points and gear are applied.
+  starter: { level: 1, gear: 'kit', base: 'starter', note: 'origin kit, level 1' },
+  l4: { level: 4, gear: 'kit', base: 'challenger', note: 'level 4, kit gear, shop supplies on the belt (the first-boss challenger)' },
+  l8: { level: 8, gear: { ilvl: 4, rarity: 'magic' }, base: 'challenger', note: 'level 8, ilvl 4 magic gear, supplies' },
+  l12: { level: 12, gear: { ilvl: 6, rarity: 'rare' }, base: 'challenger', note: 'level 12, ilvl 6 rare gear, supplies' },
 };
 
 /** Slots whose item is a container (belt, backpack, pouch): never regenerated, they carry the supplies. */
 const KEEP_SLOTS = new Set(['belt', 'backpack', 'pouch']);
 
 /**
- * Build a hero. `api` = { stats, items, rngMod } (module namespaces; rngMod = src/core/rng for `seedRng`).
+ * Build a hero. `api` = { stats, items, rngMod, balance? } (module namespaces; rngMod = src/core/rng for `seedRng`,
+ * balance = src/sim/combat/balance with the reference `starter` / `challenger` builders).
  * Returns the hero; the same (origin, tier, seed) always gives the same hero.
  */
 export function buildHero(api, origin, tierName, seed) {
   const tier = TIERS[tierName];
   if (!tier) throw new Error(`unknown tier "${tierName}" (known: ${Object.keys(TIERS).join(', ')})`);
-  const ctx = { rng: api.rngMod.seedRng(seed), ids: { next: 1 } };
-  const hero = api.stats.createHero({ name: `${origin}-${tierName}`, origin }, ctx);
+  const ctx = { rng: api.rngMod.seedRng(seed), ids: { next: 1_000_000 } };
+  const hero = typeof api.balance?.[tier.base] === 'function' ? api.balance[tier.base](origin)() : api.stats.createHero({ name: `${origin}-${tierName}`, origin }, { rng: ctx.rng, ids: { next: 1 } });
   const pick = mulberry32(seed ^ 0x5bd1e995);
   // levels
   let guard = 0;
