@@ -7,12 +7,30 @@ import { SET_DEFS, SYNERGIES } from '../../data/sets';
 import type { Bonus, Equipment, ItemInstance, ModSource } from '../types';
 import { baseOf, itemBonusParts, itemTags } from './query';
 
+/** Base ids that keep working while hung on the belt (GDD §5.1). */
+export const BELT_WORN_BASES: readonly ItemBaseId[] = ['lantern'];
+
+/**
+ * The belt-hung lantern that counts as worn (GDD §5.1): the first lantern in the belt's quick slots, and only
+ * while no lantern is held in the off hand (one lantern's light at a time). Null otherwise.
+ */
+export function beltLantern(equipment: Equipment): ItemInstance | null {
+  if (equipment.offHand && BELT_WORN_BASES.includes(equipment.offHand.baseId)) return null;
+  const belt = equipment.belt?.contents;
+  if (!belt) return null;
+  const hung = [...belt.items].sort((a, b) => a.y - b.y || a.x - b.x).find((p) => BELT_WORN_BASES.includes(p.item.baseId));
+  return hung?.item ?? null;
+}
+
+/** Items whose bonuses count: everything equipped, plus a belt-hung lantern. */
 function equippedItems(equipment: Equipment): ItemInstance[] {
   const out: ItemInstance[] = [];
   for (const slot of EQUIP_SLOTS) {
     const item = equipment[slot];
     if (item) out.push(item);
   }
+  const lantern = beltLantern(equipment);
+  if (lantern) out.push(lantern);
   return out;
 }
 
@@ -62,7 +80,8 @@ export function equipmentSynergies(equipment: Equipment): {
 
 /**
  * All bonuses of equipped items, per item and split by source (implicit / affix / rune / relic, see
- * `itemBonusParts`) — the equipment input of `collectModifiers`. Hands made unusable by the body are sim/stats'
+ * `itemBonusParts`) — the equipment input of `collectModifiers`. A lantern hung on the belt counts as worn
+ * (`beltLantern`); in pockets / backpack it gives nothing. Hands made unusable by the body are sim/stats'
  * concern (it knows `usableHands`); armour per part comes from `itemArmor`; sets and synergies from
  * `equipmentSynergies`.
  */

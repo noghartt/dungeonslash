@@ -8,7 +8,7 @@ import { ORIGINS } from '../../data/ids';
 import { getOrigin } from '../../data/origins';
 import { emptyGameState } from '../defaults';
 import { computeStats, createHero } from '../stats';
-import { carriedItems, countItems, equip, findItem } from '.';
+import { carriedItems, countItems, equip, findItem, findSpace, moveItem } from '.';
 import { inventoryProblems, villageKit } from './testkit';
 
 describe('origin kits', () => {
@@ -26,6 +26,32 @@ describe('origin kits', () => {
       expect(hero.inventory.equipment.mainHand).not.toBeNull();
     });
   }
+});
+
+describe('gravedigger lantern', () => {
+  it('the 2H shovel is held and the lantern hangs on the belt, still giving light', () => {
+    const state = emptyGameState(5);
+    const hero = createHero({ name: 'Digger', origin: 'gravedigger' }, { rng: seedRng(5), ids: state.ids });
+    state.hero = hero;
+    expect(hero.inventory.equipment.mainHand?.baseId).toBe('gravedigger_shovel');
+    expect(hero.inventory.equipment.offHand).toBeNull();
+    const belt = hero.inventory.equipment.belt?.contents;
+    expect(belt?.items.some((p) => p.item.baseId === 'lantern')).toBe(true);
+    const withBelt = computeStats(hero).stats;
+    expect(withBelt.lightBonus).toBeGreaterThanOrEqual(25);
+    // moved into the backpack it gives nothing
+    const lantern = belt?.items.find((p) => p.item.baseId === 'lantern')?.item;
+    const pack = hero.inventory.equipment.backpack?.contents;
+    expect(lantern && pack).toBeTruthy();
+    if (!lantern || !pack) return;
+    const spot = findSpace(pack, lantern);
+    expect(spot).not.toBeNull();
+    if (!spot) return;
+    expect(moveItem(state, lantern.id, { kind: 'grid', gridId: pack.id, ...spot })).toMatchObject({ ok: true });
+    expect(computeStats(hero).stats.lightBonus).toBe(withBelt.lightBonus - 25);
+    expect(computeStats(hero).stats.searchPower).toBe(withBelt.searchPower - 10);
+    expect(inventoryProblems(state)).toEqual([]);
+  });
 });
 
 describe('stats integration', () => {

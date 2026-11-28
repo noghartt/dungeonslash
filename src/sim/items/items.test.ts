@@ -12,6 +12,7 @@ import {
   carriedBonuses,
   createItem,
   describeItem,
+  beltLantern,
   equipmentBonuses,
   equipmentSynergies,
   generateItem,
@@ -303,6 +304,29 @@ describe('equipment synergies and bonuses', () => {
     expect(maw.relicId).toBe('ghoulmaw');
     expect(itemBonus(maw).triggers?.some((t) => t.on === 'kill' && t.effects.some((e) => e.kind === 'consumeCorpse'))).toBe(true);
     expect(itemBonus(maw).rules).toEqual(['ghoul_hunger']);
+  });
+});
+
+describe('belt-hung lantern (GDD §5.1)', () => {
+  it('counts as worn from the belt, not from bags, and never twice', () => {
+    const c = ctx();
+    const eq = emptyEquipment();
+    eq.belt = createItem('leather_belt', c);
+    const lantern = createItem('lantern', c);
+    const light = (): number => equipmentBonuses(eq).flatMap((p) => p.bonus.modifiers ?? []).filter((m) => m.target === 'lightBonus').reduce((n, m) => n + m.value, 0);
+    expect(light()).toBe(0);
+    eq.belt.contents?.items.push({ x: 1, y: 0, item: lantern });
+    expect(beltLantern(eq)).toBe(lantern);
+    expect(light()).toBe(25);
+    expect(equipmentBonuses(eq).find((p) => p.source.id === 'lantern')?.bonus.modifiers).toContainEqual({ target: 'searchPower', kind: 'flat', value: 10 });
+    expect(equipmentSynergies(eq).tagCounts.iron).toBe(1);
+    eq.belt.contents?.items.push({ x: 2, y: 0, item: createItem('lantern', c) });
+    expect(light()).toBe(25);
+    eq.offHand = createItem('lantern', c);
+    expect(beltLantern(eq)).toBeNull();
+    expect(light()).toBe(25);
+    eq.offHand = createItem('torch', c);
+    expect(light()).toBe(15 + 25);
   });
 });
 
