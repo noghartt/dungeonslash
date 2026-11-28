@@ -64,7 +64,11 @@ export function HeroSummary({ hero, village, gore = 'full' }: HeroSummaryProps) 
               Lv {hero.level} {origin.name}
             </span>
             {affliction && (
-              <span class="ds-village-hero__afflict" data-testid="village-hero-affliction">
+              <span
+                class="ds-village-hero__afflict"
+                data-testid="village-hero-affliction"
+                title={`${affliction.name}: ${affliction.description} The Chapel of Ash can lift it.`}
+              >
                 {affliction.name}
               </span>
             )}
