@@ -7,7 +7,7 @@ import { nextId } from '../../core/ids';
 import { DEATH_FEE_MIN, DEATH_FEE_PCT, LIGHT_DECAY_PER_ROOM, LIGHT_MAX, MVP_DUNGEONS, type DungeonId, type ItemBaseId, type TraumaId } from '../../data/ids';
 import { findDungeon } from '../../data/dungeons';
 import { baseOf, createItem, itemValue } from '../items';
-import { autoPlace, carriedItems, consumeItems, countItems, loseCarried } from '../inventory';
+import { autoPlace, canEquip, carriedItems, consumeItems, countItems, loseCarried, stow } from '../inventory';
 import { addStress, addTrauma, clearVirtue, healBody, healWound, tickPersistentStatuses, tickWounds } from '../body';
 import { emptyRunCounters, freshHunger } from '../defaults';
 import type { DeathCause, ExtractionMethod, GameState, ItemInstance, Result, RoomId, RunEvent, RunState, RunSummary } from '../types';
@@ -430,13 +430,31 @@ export function die(state: GameState, cause: DeathCause): RunEvent[] {
   healBody(hero.body, Math.max(1, Math.round(maxHp * 0.05)), maxHp, ctx, 'head');
   healBody(hero.body, Math.round((maxHp * DEATH_PATCH_HP_PCT) / 100), maxHp, ctx);
   // R4b (#709) never stranded: a burial kit waits in the stash (charity: worth 1 gold a unit to any merchant)
-  const left: string[] = [];
+  // stash first; a piece that does not fit (full or fragmented stash) is put on the naked hero instead — the
+  // equipment slots are empty after a death, the rest goes to the pockets; nothing in the stash is ever displaced
+  const inStash: string[] = [];
+  const onHero: string[] = [];
+  const nowhere: string[] = [];
   for (const [baseId, count] of BURIAL_KIT) {
     const item = createItem(baseId, ctx, { count });
     item.charity = true;
-    if (autoPlace(state.village.stash, item).ok) left.push(baseId.replace(/_/g, ' '));
+    const label = baseId.replace(/_/g, ' ');
+    if (autoPlace(state.village.stash, item).ok) {
+      inStash.push(label);
+      continue;
+    }
+    const slot = baseOf(item).slots?.find((sl) => hero.inventory.equipment[sl] === null && canEquip(hero, item, sl).ok);
+    if (slot) {
+      hero.inventory.equipment[slot] = item;
+      onHero.push(label);
+    } else if (stow(hero, item).ok) onHero.push(label);
+    else nowhere.push(label);
   }
-  if (left.length > 0) events.push({ type: 'log', text: `The Gravedigger leaves a burial kit in your stash: ${left.join(', ')}.`, tone: 'info' });
+  const parts: string[] = [];
+  if (inStash.length > 0) parts.push(`in your stash: ${inStash.join(', ')}`);
+  if (onHero.length > 0) parts.push(`on you, the stash being full: ${onHero.join(', ')}`);
+  if (nowhere.length > 0) parts.push(`nowhere for ${nowhere.join(', ')}`);
+  events.push({ type: 'log', text: `The Gravedigger leaves a burial kit ${parts.join('; ')}.`, tone: 'info' });
   run.room = null;
   run.status = 'dead';
   run.ended = { outcome: 'dead', cause };

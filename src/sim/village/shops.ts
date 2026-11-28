@@ -48,12 +48,29 @@ export function listPrice(def: ShopDef, item: ItemInstance): number {
   return Math.max(1, Math.ceil((itemValue({ ...item, stack: 1 }) * def.buyPct) / 100));
 }
 
+/**
+ * R4a (#709): the market always sells the cheapest base of every weapon type and of every armour slot, derived from
+ * the item data (so a new base never breaks the rule).
+ */
+export function cheapestPerClass(): ItemBaseId[] {
+  const best = new Map<string, ItemBaseDef>();
+  for (const b of itemBaseList()) {
+    if (b.minIlvl && b.minIlvl > 1) continue;
+    const key = b.weapon ? `weapon:${b.weapon.type}` : b.armor && b.slots?.[0] ? `armor:${b.slots[0]}` : null;
+    if (!key) continue;
+    const cur = best.get(key);
+    if (!cur || b.value < cur.value || (b.value === cur.value && b.id < cur.id)) best.set(key, b);
+  }
+  return [...best.values()].map((b) => b.id).sort();
+}
+
 export function stockShop(shopId: ShopId, ctx: GenContext, opts: { depth: number; expedition: number }): ShopState {
   const def = getShop(shopId);
   const rng = rngFrom(ctx.rng);
   const depth = clamp(Math.floor(opts.depth), 1, 99);
   const offers: ShopOffer[] = [];
-  for (const id of def.staples) {
+  const staples = shopId === 'market' ? [...new Set([...def.staples, ...cheapestPerClass()])] : def.staples;
+  for (const id of staples) {
     if (!findItemBase(id)) continue;
     const item = createItem(id, ctx, { count: 1, ilvl: 1 });
     offers.push({ item, price: listPrice(def, item), stock: -1 });

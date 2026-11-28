@@ -13,7 +13,7 @@ export const SHOP_DEFS: readonly ShopDef[] = [
     name: 'The Pale Market',
     keeper: 'Old Maud',
     barks: ['Everything has a price, hunter. Even what you dragged up from below.', 'Bones, coins, teeth. I buy it all.', 'Rations and rope. The dark is hungry; so will you be.'],
-    // R4 (#709): the cheapest weapon and armour of each class are always here
+    // R4 (#709): basics; sim/village adds the cheapest base of every weapon type and armour slot (cheapestPerClass)
     staples: ['ration', 'torch_bundle', 'bandage', 'torch', 'lantern', 'rope_belt', 'satchel', 'rusted_shortsword', 'hatchet', 'wooden_buckler', 'tattered_robe', 'leather_hood', 'cloth_trousers', 'worn_boots', 'leather_gloves'],
     stock: [
       { kinds: ['armor'], count: [1, 2], rarities: { common: 80, magic: 20 } },

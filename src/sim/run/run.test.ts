@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isNotImplemented } from '../../core/errors';
-import { countItems, carriedItems, equip, findItem, heroGrids } from '../inventory';
+import { autoPlace, countItems, carriedItems, equip, findItem, heroGrids } from '../inventory';
 import { createItem } from '../items';
 import { addStress, addWound, healWound } from '../body';
 import { statsOf } from './hero';
@@ -619,6 +619,23 @@ describe.skipIf(!ready)('never stranded (R4b, #709)', () => {
       ok(enterDungeon(state, 'ossuary'));
       expect(checkInvariants(state)).toEqual([]);
     }
+    fight.outcome = 'victory';
+  });
+
+  it('a full stash: the kit goes on the naked hero, nothing in the stash is displaced', () => {
+    fight.outcome = 'defeat';
+    const state = newGame({ seed: 41, origin: 'templar' });
+    const ctx = { rng: { a: 1, b: 2, c: 3, d: 4 }, ids: state.ids };
+    for (let i = 0; i < 1000; i++) if (!autoPlace(state.village.stash, createItem('onyx', ctx, {})).ok) break;
+    const before = state.village.stash.items.map((p) => p.item.id);
+    ok(enterDungeon(state, 'ossuary'));
+    enter(state, 'combat');
+    const events = fightToEnd(state);
+    expect(state.village.stash.items.map((p) => p.item.id)).toEqual(before);
+    expect(state.hero!.inventory.equipment.mainHand).toMatchObject({ baseId: 'rusted_shortsword', charity: true });
+    expect(state.hero!.inventory.equipment.chest).toMatchObject({ baseId: 'tattered_robe', charity: true });
+    expect(countItems(state.hero!, 'ration')).toBeGreaterThanOrEqual(1);
+    expect(events.some((e) => e.type === 'log' && e.text.includes('stash being full'))).toBe(true);
     fight.outcome = 'victory';
   });
 });
