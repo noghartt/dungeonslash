@@ -169,7 +169,7 @@ function hump(p: Painter, f: FrameCtx, low = false): void {
     p.poly([[k * 4.2, -64.4], [k * 12.6, -58.8], [k * 13.2, -56.4], [k * 5.4, -60.0]], (x, y) => {
       const [u, v] = p.U(x + 0.5, y + 0.5);
       const below = v - (-64.4 + (Math.abs(u) - 4.2) * 0.64); // distance under the ridge line
-      return skinTone((below < 0.8 ? 0.62 : below < 1.8 ? 0.2 : -0.3) - k * 0.3, 0);
+      return skinTone((below < 0.8 ? 0.5 : below < 1.8 ? 0.15 : -0.3) - k * 0.3, 0);
     });
   }
 }
@@ -439,11 +439,11 @@ function head(p: Painter, f: FrameCtx, pose: GPose, gouged: boolean): void {
   // lank hair strands from the scalp
   if (f.detail >= 1) {
     const strands: Pt[][] = [
-      [[-3.8, -70.6], [-5.4, -67.6], [-6.6, -63.6], [-6.4, -59.4]],
-      [[4.0, -70.4], [5.8, -66.6], [6.8, -62.0]],
+      [[-4.4, -70.4], [-6.4, -67.8], [-7.2, -63.6], [-7.0, -59.2]],
+      [[4.6, -70.0], [6.6, -66.8], [7.2, -62.4]],
     ];
-    if (f.detail >= 2) strands.push([[-2.2, -71.4], [-3.4, -69.6], [-4.6, -67.0]], [[2.0, -71.4], [3.2, -69.8]]);
-    for (const st of strands) p.polyline(st, S[2]!);
+    if (f.detail >= 2) strands.push([[-3.0, -71.2], [-5.4, -69.6], [-6.8, -66.2], [-7.8, -61.8]], [[3.4, -71.0], [5.6, -69.4], [7.6, -65.6]]);
+    strands.forEach((st, i) => p.polyline(st, i % 2 ? S[3]! : S[5]!));
   }
   // blood drooling off the lower lip and chin
   drip(p, -1.0, -47.4 + jaw, 2.6, f.frame, KIND, 3);

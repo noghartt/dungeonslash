@@ -753,7 +753,9 @@ function helm(p: Painter, f: FrameCtx): void {
 /** Age stains and grime on old bone (design coordinates, so they move with the part). */
 function boneWear(u: number, v: number): number {
   const n = fbm2(u * 0.4, v * 0.4, 11);
-  return n > 0.64 ? -0.6 : n > 0.6 ? -0.25 : 0;
+  // grave dirt climbing the shins and feet
+  const dirt = v > -16 ? ((v + 16) / 16) * 0.45 : 0;
+  return (n > 0.64 ? -0.6 : n > 0.6 ? -0.25 : 0) - dirt;
 }
 
 function paintSkeleton(p: Painter, f: FrameCtx): void {

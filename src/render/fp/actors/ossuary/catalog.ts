@@ -11,9 +11,9 @@ import { FP_ENEMY_STATES, FP_RANKS, renderFpEnemy, renderFpGib, type FpEnemyStat
 
 /** Line-up extents per enemy in design units (1/100 world unit): left, right, up, down of the origin. */
 const EXTENT: Record<OssuaryEnemyId, readonly [number, number, number, number]> = {
-  skeleton_soldier: [40, 36, 89, 5],
-  ghoul: [38, 40, 76, 9],
-  bone_rat_swarm: [70, 62, 34, 8],
+  skeleton_soldier: [37, 37, 89, 6],
+  ghoul: [43, 41, 76, 6],
+  bone_rat_swarm: [69, 65, 34, 9],
 };
 
 const GAP = 10;
