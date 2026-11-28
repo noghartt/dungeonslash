@@ -179,7 +179,7 @@ export function lightRun(state: GameState, delta: number, events: RunEvent[]): v
  */
 export function settleHero(state: GameState): void {
   const hero = state.hero;
-  if (!hero || state.run?.room?.phase === 'combat') return;
+  if (!hero || state.run?.room?.combat) return;
   const stats = statsOf(state);
   clampBody(hero.body, stats.stats.maxHp);
   hero.essence = clamp(hero.essence, 0, Math.max(0, stats.stats.maxEssence));
@@ -190,7 +190,7 @@ export function settleHero(state: GameState): void {
   for (const scroll of homeless) {
     if (!state.run && autoPlace(state.village.stash, scroll).ok) continue;
     if (state.run?.room) {
-      addToRoomLoot(state, [scroll], []);
+      addToRoomLoot(state, [scroll], [], false);
       continue;
     }
     deferred.push(scroll);

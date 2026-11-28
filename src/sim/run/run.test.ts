@@ -364,7 +364,14 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     for (let i = 0; i < 200; i++) if (!stow(hero, createItem('onyx', { rng: state.run!.rng, ids: state.ids }, {})).ok) break;
     ok(resolveRoom(state, 'leave'));
     expect(findItem(state, scroll.id)).not.toBeNull();
+    expect(scroll.foundThisRun).toBeUndefined();
     expect(checkInvariants(state)).toEqual([]);
+    // entering a fight room settles before the fight: the overflow goes to that room's pile
+    ok(leaveRoom(state));
+    const scroll2 = createItem('scroll_pyre', { rng: state.run!.rng, ids: state.ids }, {});
+    hero.inventory.scrolls.push(scroll2);
+    enter(state, 'combat');
+    expect(state.run!.room!.loot?.items.some((p) => p.item.id === scroll2.id)).toBe(true);
   });
 
   it('oils need a weapon to coat and are not spent otherwise', () => {

@@ -129,7 +129,7 @@ stacks to 2, blight to 5, the effect's duration kept) · cleanse · wound (`part
 `eye` for eye wounds; injury chances − injuryResist percent points, sim/body `injuryChance`) · treatWound · light · feed · coatWeapon · extract · reveal · buff (run buff with `rooms` /
 `fights`) · gold (`gold_coins` × (1 + goldFind%)) · xp (× xpGain) · item · loot (`rollLoot` with depth, effective light,
 magicFind, goldFind) · removeItem · trauma · combat (an ENCOUNTERS id or a CreatureId → that lone creature at the
-current depth) · flag. Items, coins and loot go to the room's **loot pile** (grid `loot`, 8 wide, 4–24 rows).
+current depth) · flag. Items, coins and loot go to the room's **loot pile** (grid `loot`, 8 wide, from 4 rows, growing in place by 4 rows until everything fits).
 
 ## 5. Run flow (`sim/run/flow.ts`, `fight.ts`)
 

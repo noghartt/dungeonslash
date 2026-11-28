@@ -17,35 +17,36 @@ export function safeRollLoot(table: LootTableId, ctx: GenContext, opts: { depth:
   }
 }
 
-/** A loot grid holding every item, growing rows as needed (items that never fit are dropped). */
-export function makeLootGrid(items: readonly ItemInstance[]): { grid: Grid; dropped: ItemInstance[] } {
-  let h = LOOT_GRID_MIN_H;
-  for (;;) {
-    const grid = createGrid('loot', LOOT_GRID_W, h, 'cells');
-    const dropped: ItemInstance[] = [];
-    let overflow = false;
-    for (const item of items) {
-      item.foundThisRun = true;
-      if (!autoPlace(grid, item).ok) {
-        if (h < LOOT_GRID_MAX_H) {
-          overflow = true;
-          break;
-        }
-        dropped.push(item);
-      }
+/**
+ * Put items into a loot grid, growing it IN PLACE by 4 rows whenever one does not fit (a failed `autoPlace` leaves
+ * grid and item untouched, so nothing is merged twice or lost). Loot piles have no height cap.
+ */
+export function placeInLootGrid(grid: Grid, items: readonly ItemInstance[]): void {
+  for (const item of items) {
+    while (!autoPlace(grid, item).ok) {
+      if (grid.h >= LOOT_GRID_MAX_H * 10) throw new Error(`loot pile cannot hold ${item.baseId}`);
+      grid.h += 4;
     }
-    if (!overflow) return { grid, dropped };
-    h += 4;
   }
 }
 
-/** Put items into the current room's loot pile (creating or growing it). */
-export function addToRoomLoot(state: GameState, items: readonly ItemInstance[], events: RunEvent[]): void {
+/** A fresh loot grid holding every item. */
+export function makeLootGrid(items: readonly ItemInstance[]): Grid {
+  const grid = createGrid('loot', LOOT_GRID_W, LOOT_GRID_MIN_H, 'cells');
+  placeInLootGrid(grid, items);
+  return grid;
+}
+
+/**
+ * Put items into the current room's loot pile (creating or growing it). `found` (default) marks them found this
+ * run; items the hero already owned (a scroll that lost its slot) keep their provenance.
+ */
+export function addToRoomLoot(state: GameState, items: readonly ItemInstance[], events: RunEvent[], found = true): void {
   const room = state.run?.room;
   if (!room || items.length === 0) return;
-  const existing = room.loot ? room.loot.items.map((p) => p.item) : [];
-  const { grid } = makeLootGrid([...existing, ...items]);
-  room.loot = grid;
+  if (found) for (const item of items) item.foundThisRun = true;
+  if (!room.loot) room.loot = createGrid('loot', LOOT_GRID_W, LOOT_GRID_MIN_H, 'cells');
+  placeInLootGrid(room.loot, items);
   if (room.phase === 'done') room.phase = 'loot';
   events.push({ type: 'loot', items: items.map((i) => i.id) });
 }
