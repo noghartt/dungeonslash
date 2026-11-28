@@ -499,7 +499,7 @@ const DRAW: Record<HudItemId, Drawer> = {
     ring(g, MAT.steel, 'teal');
   },
   blood_ruby_ring(g) {
-    ring(g, MAT.gold, 'blood');
+    ring(g, { ramp: 'gold', base: 4, shadow: 2, light: 2, specular: true }, 'blood');
   },
   leather_belt(g) {
     g.fillRect(1, 9, 46, 6, (x, y) => (y === 9 ? RU[4]! : y === 14 ? RU[1]! : (x + y) % 9 === 0 ? RU[2]! : RU[3]!));
@@ -834,9 +834,9 @@ function gauntlet(g: PixelBuffer, ox: number, oy: number, far: boolean): void {
 function ring(g: PixelBuffer, m: Material, gem: 'blood' | 'teal' | undefined): void {
   g.fillEllipse(3, 7, 18, 14, (x, y) => tone(m, facing(x, y, 9, 10, 8) * 1.2, x, y));
   // the hole, and the inside of the far band seen through it (lit from below-right)
-  ellipsePixels(7, 11, 10, 6, false, (x, y) => g.set(x, y, 0));
-  ellipsePixels(7, 11, 10, 6, false, (x, y) => {
-    if (y <= 12) g.set(x, y, tone(m, -0.3 - (x < 12 ? 0.4 : 0), x, y));
+  ellipsePixels(6, 10, 12, 8, false, (x, y) => g.set(x, y, 0));
+  ellipsePixels(6, 10, 12, 8, false, (x, y) => {
+    if (y <= 11) g.set(x, y, tone(m, -0.3 - (x < 12 ? 0.4 : 0), x, y));
   });
   if (gem) {
     const R = PAL[gem];

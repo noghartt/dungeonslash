@@ -38,7 +38,7 @@ export function itemIconSheet(): PixelBuffer {
   }
   const H = y + rowH + pad;
   const g = new PixelBuffer(W, H).clear(PAL.stone[1]!);
-  drawText(g, 'ITEM ICONS · 24 PX PER CELL · RARITY GLOW BY SLOT', pad, 3, PAL.bone[5]!);
+  drawText(g, 'ITEM ICONS - 24 PX PER CELL - RARITY GLOW BY SLOT', pad, 3, PAL.bone[5]!);
   pos.forEach(({ id, x: px, y: py }, i) => {
     const { w, h } = itemSize(id);
     drawItemWell(g, px, py, w * CELL, h * CELL, rar[i % rar.length]);
