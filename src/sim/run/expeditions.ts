@@ -30,8 +30,8 @@ export interface ExpeditionStats {
   /** Mean hero level (fractional: XP into the level counts) and rooms entered when walking into the depth-1 boss. */
   meanLevelAtBoss: number;
   meanRoomsAtBoss: number;
-  /** Arrivals at the depth-1 boss by actual hero level, and how many of them killed it. */
-  bossByLevel: Record<number, { arrived: number; killed: number }>;
+  /** Arrivals at the depth-1 boss by actual hero level, how many killed it, and the subset that walked in at ≥ 90% HP. */
+  bossByLevel: Record<number, { arrived: number; killed: number; healthy: number; healthyKilled: number }>;
   /** Expeditions that ran out of steps or got stuck (neither dead nor extracted). */
   stuck: number;
   deathCauses: Partial<Record<DeathCause, number>>;
@@ -103,6 +103,7 @@ export function measureExpeditions(opts: { seeds: number; scenario: ExpeditionSc
     const bot = createBot(seed * 31 + 7, { maxDepth: opts.scenario === 'veteran' ? 2 : 1, ...opts.policy });
     let reachedBoss = false;
     let levelAtBoss = 0;
+    let healthyAtBoss = false;
     let enteredAt = 100;
     let enteredHp = 100;
     let roomType: RoomType | 'map' = 'map';
@@ -120,6 +121,7 @@ export function measureExpeditions(opts: { seeds: number; scenario: ExpeditionSc
             reachedBoss = true;
             const h = s.hero!;
             levelAtBoss = h.level;
+            healthyAtBoss = hpPct(s) >= 90;
             out.meanLevelAtBoss += h.level + h.xp / xpToNext(h.level);
             out.meanRoomsAtBoss += run.counters.roomsEntered;
           }
@@ -147,9 +149,14 @@ export function measureExpeditions(opts: { seeds: number; scenario: ExpeditionSc
     else out.stuck += 1;
     if (reachedBoss) {
       out.reachedBoss += 1;
-      const b = (out.bossByLevel[levelAtBoss] ??= { arrived: 0, killed: 0 });
+      const b = (out.bossByLevel[levelAtBoss] ??= { arrived: 0, killed: 0, healthy: 0, healthyKilled: 0 });
+      const won = (last?.counters.bossesKilled ?? 0) > 0;
       b.arrived += 1;
-      if ((last?.counters.bossesKilled ?? 0) > 0) b.killed += 1;
+      if (won) b.killed += 1;
+      if (healthyAtBoss) {
+        b.healthy += 1;
+        if (won) b.healthyKilled += 1;
+      }
     }
     if ((last?.counters.bossesKilled ?? 0) > 0) {
       out.killedBoss += 1;
@@ -178,7 +185,7 @@ export function formatExpeditionStats(s: ExpeditionStats): string {
     `${s.scenario}: n=${s.n} survived ${pct(s.survived)} · reached boss ${pct(s.reachedBoss)} · killed boss ${pct(s.killedBoss)} · depth 2 ${pct(s.reachedDepth2)} · extracted from depth 2 ${pct(s.extractedFromDepth2)}`,
     `  deaths ${s.deaths}, stuck ${s.stuck} (healthy hero in a standard room: ${s.healthyStandardDeaths}) causes ${JSON.stringify(s.deathCauses)} rooms ${JSON.stringify(s.deathRooms)} · rooms/run ${s.meanRooms} fights/run ${s.meanFights} · at the boss: level ${s.meanLevelAtBoss} after ${s.meanRoomsAtBoss} rooms`,
     `  boss by arrival level: ${Object.entries(s.bossByLevel)
-      .map(([l, b]) => `L${l} ${b.arrived} arrived, ${b.killed} killed (${pct(b.arrived ? b.killed / b.arrived : 0)})`)
+      .map(([l, b]) => `L${l} ${b.arrived} arrived, ${b.killed} killed (${pct(b.arrived ? b.killed / b.arrived : 0)}); at ≥90% HP ${b.healthy}, ${b.healthyKilled} killed (${pct(b.healthy ? b.healthyKilled / b.healthy : 0)})`)
       .join(' · ')}`,
     `  ${origins}`,
   ].join('\n');

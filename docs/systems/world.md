@@ -292,8 +292,10 @@ healthy heroes, depth-1 elites and bosses).
 
 Rulings #801: (1) a fresh starter's first standard room may read 97–100% (sim-combat); (2) XP: a depth-1 clear brings
 a new hero to level 3 by the boss — room XP 36 × depth: of 1 200 first expeditions 714 reached the Warden, 621 of them
-(87%) at level 3 (mean 3.1 after ~9 rooms; it was 1.97 with 3 × depth), and those level-3 arrivals (healthy: the bot
-enters only above 90% HP) win 308 of 621 = 50% (per seed range 44–55%); level-2 arrivals 40 of 93 — and the Bone Warden is tuned by sim-combat so a healthy level-3 starter wins ~55%; (3)
+(87%) at level 3 (mean 3.1 after ~9 rooms; it was 1.97 with 3 × depth). All level-3 arrivals win 308 of 621 = 50%;
+the subset that walked in at ≥ 90% HP (measured at entry, with whatever supplies the bot had left) wins 306 of 610 =
+50% (per seed range 47–55%); level-2 arrivals win 40 of 93. A direct healthy/supplied level-3 fight trial is
+sim-combat's `sim:balance` — and the Bone Warden is tuned by sim-combat so a healthy level-3 starter wins ~55%; (3)
 `greedDeathShare` is no target: the careful proxy never pushes on hurt. Information only, a greedy persona
 (`--policy '{"greed":1,"extractBelowHpPct":15,"bossMinHpPct":40,"fleeBelowHpPct":15}'`, 320 runs): 46% survive,
 78% reach the boss, 31% kill it; 5 of 173 deaths are "greed" by tools' class, 144 are the boss.
