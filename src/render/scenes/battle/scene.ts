@@ -308,7 +308,11 @@ export class BattleScene implements Scene, Stage {
       default:
         op satisfies never;
     }
-    if (instant) this.dirty = true;
+    if (instant) {
+      // skipped: nothing that was still to be heard belongs to what is now on screen
+      this.silence();
+      this.dirty = true;
+    }
   }
 
   // ---- actors ----------------------------------------------------------------------------------------------------
