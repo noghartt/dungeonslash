@@ -11,9 +11,11 @@ import type { UiIconName } from '../../render/icons';
 import type { ItemBaseId } from '../../data/ids';
 import type { Hero } from '../../sim/types';
 import { baseOf, itemName } from '../../sim/items';
-import type { GridId, ItemInstance } from '../../sim/types';
+import type { GridId, ItemInstance, Result } from '../../sim/types';
 import { Button, Icon, Panel, hideTooltip, showTooltip } from '../base';
 import { perform } from './actions';
+import { flash } from './feedback';
+import { reasonText } from './labels';
 import { BeltSlots, EquipmentDoll, Pockets, ScrollSlots } from './equipment';
 import { GridView } from './grid-view';
 
@@ -137,17 +139,25 @@ export function LootPanel({ gridId = 'loot', title = 'Spoils', rows, class: cls 
   const grid = findGrid(state.value, gridId);
   const count = grid?.items.length ?? 0;
   const takeAll = (): void => {
+    // try every item (a big one that does not fit must not stop the small ones); each move is first tried on a
+    // copy so a refusal costs no error sound per item, then committed through game.act
     const ids = (findGrid(state.peek(), gridId)?.items ?? []).map((p) => p.item.id);
+    const copy = structuredClone(state.peek());
     let took = 0;
+    let left = 0;
+    let why: Result<unknown> | null = null;
     for (const id of ids) {
-      const g = findGrid(state.peek(), gridId);
-      const p = g?.items.find((x) => x.item.id === id);
-      if (!p) continue;
+      const trial = quickMove(copy, id);
+      if (!trial.ok) {
+        left += 1;
+        why = trial;
+        continue;
+      }
       const res = perform('quickMove', (s) => quickMove(s, id), null);
-      if (!res?.ok) break;
-      took += 1;
+      if (res?.ok) took += 1;
     }
     if (took) uiSound('pickup');
+    if (left && why && !why.ok) flash(`${left} left behind: ${reasonText(why.reason, why.message)}`);
   };
   return (
     <Panel
