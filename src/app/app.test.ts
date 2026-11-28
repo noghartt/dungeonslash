@@ -622,6 +622,82 @@ describe('sound: the audio director is the single owner', () => {
     expect(calls.music.length).toBe(count);
   });
 
+  it('follows the flow phase, not the panel on top', async () => {
+    const { attachSound } = await import('./sound');
+    implementSim();
+    const { port, calls } = engine();
+
+    // boot on a side screen over the title: the title track still starts
+    audio.stopMusic();
+    navigate('settings');
+    connectAudio(port);
+    let detach = attachSound();
+    expect(audioState().track).toBe('title');
+    detach();
+
+    // boot deep-linked onto the character sheet of a saved game (`?new=1#/character`)
+    audio.stopMusic();
+    game.newGame({ seed: 1 });
+    navigate('character');
+    detach = attachSound();
+    expect([route.value.screen, audioState().track]).toEqual(['character', 'village']);
+
+    // the phase changes underneath an open side screen: the music follows, the panel stays
+    back();
+    game.openGate();
+    game.enterDungeon('ossuary');
+    navigate('character');
+    game.moveTo('n1'); // ambushed with the sheet open
+    expect([route.value.screen, phase.value, audioState().track]).toEqual(['character', 'battle', 'battle']);
+    game.advanceCombat();
+    expect(game.finishBattle()).toBe('character'); // fight over, sheet still open
+    expect([phase.value, audioState().track]).toEqual(['room', 'dungeon_ossuary']);
+
+    // a state loaded into the same phase but another dungeon: same screen, other track
+    const elsewhere = structuredClone(gameStore.get());
+    (elsewhere.run as RunState).dungeon = 'crimson_cathedral';
+    game.loadState(elsewhere);
+    expect([phase.value, audioState().track]).toEqual(['room', 'dungeon_cathedral']);
+    expect(calls.music.at(-1)).toBe('dungeon_cathedral');
+    detach();
+    connectAudio(null);
+    expect(errors).toEqual([]);
+  });
+
+  it('delayed cues of the action that changed the screen survive the change', async () => {
+    const { attachSound } = await import('./sound');
+    implementSim();
+    const moveTo = sim.impl['moveTo'] as (s: GameState, id: string) => unknown;
+    sim.impl['moveTo'] = ((s: GameState, id: string) => {
+      moveTo(s, id);
+      const room = (s.run as RunState).room!;
+      room.type = 'exit';
+      room.phase = 'prompt';
+      room.combat = null;
+      room.detail = { type: 'exit', eventId: 'exit' };
+      return { ok: true, value: [{ type: 'roomEntered', nodeId: id, roomType: 'exit' }] };
+    }) as never;
+    const { port, calls } = engine();
+    connectAudio(port);
+    vi.useFakeTimers();
+    const detach = attachSound();
+    try {
+      game.newGame({ seed: 1 });
+      game.openGate();
+      game.enterDungeon('ossuary');
+      calls.sfx.length = 0;
+      game.moveTo('n9'); // map → room: the director is told the new location, then gets the run batch
+      expect(route.value.screen).toBe('room');
+      expect(calls.sfx).toEqual(['footsteps_stone']);
+      vi.advanceTimersByTime(300);
+      expect(calls.sfx).toEqual(['footsteps_stone', 'door_creak']); // the 240 ms tail was not cancelled
+    } finally {
+      detach();
+      vi.useRealTimers();
+      connectAudio(null);
+    }
+  });
+
   it('a boss room plays the boss track', async () => {
     const { attachSound } = await import('./sound');
     implementSim();

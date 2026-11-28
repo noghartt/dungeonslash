@@ -39,7 +39,7 @@ export interface AppEvents extends Record<string, unknown> {
   navigate: Route;
   /** The flow moved to another phase. */
   phase: { from: FlowPhase; to: FlowPhase };
-  /** Exploration events returned by a flow action. */
+  /** Exploration events returned by a flow action. Emitted after the screen followed the new state. */
   run: RunEvent[];
   /** Combat events returned by `advanceCombat` / `commandCombat`. */
   combat: CombatEvent[];
@@ -47,7 +47,7 @@ export interface AppEvents extends Record<string, unknown> {
   rejected: { action: string; reason: string; message?: string };
   /** An unexpected error was caught. */
   error: string;
-  /** A new game was created or a state was loaded. */
+  /** A new game was created or a state was loaded. Emitted after the phase and the screen were set. */
   loaded: { hero: string | null };
 }
 
@@ -172,9 +172,11 @@ function flow<T>(action: string, event: FlowEvent, fn: (draft: GameState) => T):
     appEvents.emit('rejected', { action, reason: outcome.reason, ...(outcome.message ? { message: outcome.message } : {}) });
     return result;
   }
+  // screen first, events second: listeners (audio cues, toasts) then act in the place the action led to, and a
+  // "location changed" reset on their side cannot swallow what this very action produced
+  syncScreen();
   const runEvents: unknown = isResult(outcome) && outcome.ok ? outcome.value : outcome;
   if (Array.isArray(runEvents) && runEvents.length) appEvents.emit('run', runEvents as RunEvent[]);
-  syncScreen();
   return result;
 }
 
@@ -216,9 +218,9 @@ export const game = {
       next = skeletonGame(options);
     }
     gameStore.set(next);
-    appEvents.emit('loaded', { hero: next.hero?.name ?? null });
     setPhase('village');
     show('village');
+    appEvents.emit('loaded', { hero: next.hero?.name ?? null });
     return next;
   },
 
@@ -230,10 +232,11 @@ export const game = {
     const problems = validateGameState(next);
     if (problems.length) throw new Error(`loadState: invalid game state: ${problems.join('; ')}`);
     gameStore.set(structuredClone(next));
-    appEvents.emit('loaded', { hero: next.hero?.name ?? null });
     const target = phaseOfState(gameStore.get());
     setPhase(target);
-    return show(PHASE_SCREEN[target]);
+    const shown = show(PHASE_SCREEN[target]);
+    appEvents.emit('loaded', { hero: next.hero?.name ?? null });
+    return shown;
   },
 
   /** Title → wherever the current state resumes. */
