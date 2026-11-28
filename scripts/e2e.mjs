@@ -5,6 +5,7 @@
 // Flags: --url <base>  use a running server (e.g. pnpm dev) instead of vite preview of dist/
 //        --scenarios <dir>  scenario folder (default scripts/scenarios)   --out <dir>  (default artifacts/e2e)
 //        --headed  show the browser   --list  list scenarios   --timeout <ms>  per-scenario cap (default 60000)
+//        Scenarios exporting `slow = true` (minutes long) are skipped by default; run them by name, with --slow (all) or --only-slow.
 // Artifacts: <out>/<scenario>/NN-*.png, log.txt, console.txt, state.json; on failure also failure.png and dom.html.
 import { existsSync, readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -22,6 +23,8 @@ const { values, positionals } = parseCli({
   out: { type: 'string', default: 'artifacts/e2e', description: 'artifact folder' },
   headed: { type: 'boolean', description: 'show the browser' },
   list: { type: 'boolean', description: 'list scenarios and exit' },
+  slow: { type: 'boolean', description: 'also run the slow scenarios (module export `slow = true`)' },
+  'only-slow': { type: 'boolean', description: 'run only the slow scenarios' },
   timeout: { type: 'string', default: '60000', description: 'per-scenario time limit (ms)' },
 }, process.argv.slice(2), 'Usage: e2e.mjs [scenario ...]');
 
@@ -32,13 +35,14 @@ const files = positionals.length
   : available.map((f) => join(dir, f));
 for (const f of files) if (!existsSync(f)) { console.error(`e2e: scenario not found: ${f}\navailable: ${available.map((a) => a.replace(/\.mjs$/, '')).join(', ')}`); process.exit(2); }
 if (values.list) {
-  for (const f of files) { const m = await import(pathToFileURL(f).href); console.log(`${basename(f, '.mjs').padEnd(24)} ${m.description ?? ''}`); }
+  for (const f of files) { const m = await import(pathToFileURL(f).href); console.log(`${basename(f, '.mjs').padEnd(24)} ${m.slow ? '[slow] ' : ''}${m.description ?? ''}`); }
   process.exit(0);
 }
 if (!files.length) { console.error(`e2e: no scenarios in ${dir}`); process.exit(2); }
 
 let base, browser;
 const results = [];
+const skippedSlow = [];
 try {
   ensureOutDir(values.out);
   base = await resolveBase(values.url, process.cwd());
@@ -47,6 +51,8 @@ try {
     const mod = await import(pathToFileURL(file).href);
     if (typeof mod.run !== 'function') throw new Error(`${file} does not export an async run(t) function`);
     const name = slug(mod.name ?? basename(file, '.mjs'));
+    // slow scenarios: only by name, with --slow, or alone with --only-slow
+    if (!positionals.length && (values['only-slow'] ? !mod.slow : mod.slow && !values.slow)) { skippedSlow.push(name); continue; }
     const outDir = resetChild(values.out, name);
     const vp = mod.viewport ?? { width: 1280, height: 720 };
     const context = await browser.createBrowserContext();
@@ -84,6 +90,7 @@ try {
   await browser?.close();
   await base?.close();
 }
+if (skippedSlow.length) console.log(`\n(skipped slow scenarios: ${skippedSlow.join(', ')}; run them with --slow / --only-slow or by name)`);
 if (results.length) {
   console.log('');
   table(['scenario', 'result', 'ms', 'shots'], results.map((r) => [r.name, r.ok ? c.green('pass') : c.red('FAIL'), r.ms, r.shots]));

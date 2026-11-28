@@ -451,6 +451,18 @@ try {
     const r = await sh(['scripts/e2e.mjs', '--url', U, ...scen, '--out', `${OUT}/e2e`, 'flow']);
     must(r.code === 0, r.out);
   });
+  await check('e2e: scenarios exporting slow=true run only by name, with --slow, or alone with --only-slow', async () => {
+    const dir = ['--scenarios', 'scripts/fixtures/scenarios-slow', '--url', U, '--out', `${OUT}/e2e-slow`];
+    const dflt = await sh(['scripts/e2e.mjs', ...dir]);
+    must(dflt.code === 0 && /ok\s+fast/.test(dflt.out) && !/ok\s+slow/.test(dflt.out) && /skipped slow scenarios: slow/.test(dflt.out), dflt.out);
+    const only = await sh(['scripts/e2e.mjs', ...dir, '--only-slow']);
+    must(only.code === 0 && /ok\s+slow/.test(only.out) && !/ok\s+fast/.test(only.out), only.out);
+    const all = await sh(['scripts/e2e.mjs', ...dir, '--slow']);
+    must(all.code === 0 && /ok\s+slow/.test(all.out) && /ok\s+fast/.test(all.out), all.out);
+    const named = await sh(['scripts/e2e.mjs', ...dir, 'slow']);
+    must(named.code === 0 && /ok\s+slow/.test(named.out), named.out);
+    must(/\[slow\]/.test((await sh(['scripts/e2e.mjs', ...dir, '--list'])).out), '--list marks slow scenarios');
+  });
   await check('e2e: clickIfPresent handles optional elements (confirm modals) both ways', async () => {
     const r = await sh(['scripts/e2e.mjs', '--url', U, ...scen, '--out', `${OUT}/e2e`, 'optional-click']);
     must(r.code === 0, r.out);
