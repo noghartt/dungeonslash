@@ -286,9 +286,23 @@ describe('equipment synergies and bonuses', () => {
     eq.mainHand = { ...createItem('longsword', c), rarity: 'magic', affixes: [{ affixId: 'cruel', tier: 1, values: [10] }], sockets: ['rune_flame'] };
     eq.offHand = generateItem('lantern', c, { ilvl: 2, rarity: 'relic' });
     const parts = equipmentBonuses(eq);
-    expect(parts.map((p) => p.source.kind)).toEqual(['item', 'affix', 'rune', 'item', 'item']);
+    expect(parts.map((p) => p.source.kind)).toEqual(['item', 'affix', 'rune', 'item', 'item', 'item']);
     expect(parts[1]?.source).toMatchObject({ kind: 'affix', id: 'cruel' });
     expect(parts[4]?.bonus.rules).toContain('lantern_bearer');
+    expect(parts[5]?.source.id).toBe('keystone:lantern_bearer');
+  });
+
+  it('a relic granting a keystone flag carries the whole keystone (rev-sim #134)', () => {
+    const c = ctx();
+    const psalter = generateItem('grimoire_catalyst', c, { ilvl: 2, rarity: 'relic' });
+    expect(psalter.relicId).toBe('glass_psalter');
+    const mods = itemBonus(psalter).modifiers ?? [];
+    expect(mods.some((m) => m.target === 'damageTaken' && m.value > 0)).toBe(true);
+    expect(mods.some((m) => m.target === 'maxHp' && m.value < 0)).toBe(true);
+    const maw = generateItem('war_scythe', c, { ilvl: 2, rarity: 'relic' });
+    expect(maw.relicId).toBe('ghoulmaw');
+    expect(itemBonus(maw).triggers?.some((t) => t.on === 'kill' && t.effects.some((e) => e.kind === 'consumeCorpse'))).toBe(true);
+    expect(itemBonus(maw).rules).toEqual(['ghoul_hunger']);
   });
 });
 

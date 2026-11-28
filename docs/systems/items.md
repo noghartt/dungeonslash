@@ -41,6 +41,9 @@ The tables at the end are generated from the registries (regenerate them when th
   weapon `accuracy` / `critChance` as flat modifiers conditional on `weaponTypes: [type]`, `light.lightBonus`), each
   affix (`{kind:'affix'}`), each socketed rune's `rune.bonus` (`{kind:'rune'}`) and the relic (`{kind:'item', id:
   relicId}`). Weapon and rune skills are NOT in `Bonus.skills` (sim/combat `availableSkills`); relic skills are.
+  A relic whose rules include a keystone flag also grants that keystone node's whole bonus (modifiers, triggers:
+  e.g. Glass Psalter → `glass_cannon`'s damage taken and less max HP) as a part with source id
+  `keystone:<id>`; sim/stats skips it when the hero has allocated the same keystone (no double stacking).
 * **Local armour**: on items with an `armor` block (armour and shields), affix modifiers targeting `armor` raise the
   piece's own armour and are not in the bonus. `itemArmor(item) = round((armor + Σ local flat) × (1 + Σ local
   increased / 100))`; per part: `itemArmor × covers[part]`. `armor` affixes on jewellery / belts are global.

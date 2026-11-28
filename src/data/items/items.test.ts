@@ -8,6 +8,7 @@ import {
   CURIOS,
   DUNGEONS,
   ITEM_BASES,
+  KEYSTONES,
   MAIN_HAND_BASES,
   OFF_HAND_BASES,
   RUNE_SKILL,
@@ -21,6 +22,7 @@ import {
   tomeBaseId,
 } from '../ids';
 import { AFFIXES } from '../affixes';
+import { findTreeNode } from '../tree';
 import { SET_DEFS, SYNERGIES, getSet, getSynergy } from '../sets';
 import {
   ITEM_BASE_DEFS,
@@ -164,6 +166,8 @@ describe('relics', () => {
       expect(getRelic(r.id)).toBe(r);
     }
     expect(RELICS.filter((r) => r.bonus.rules?.length).length).toBeGreaterThanOrEqual(8);
+    // keystone flags on relics bring the keystone node's whole bonus (sim/items relicKeystones)
+    for (const r of RELICS) for (const rule of r.bonus.rules ?? []) if ((KEYSTONES as readonly string[]).includes(rule)) expect(findTreeNode(rule)?.kind, `${r.id}: ${rule}`).toBe('keystone');
   });
 });
 
