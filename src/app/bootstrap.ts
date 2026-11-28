@@ -115,6 +115,8 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
     const next = parseRoute(win.location.hash);
     if (next && formatRoute(next) !== formatRoute(route.peek())) navigate(next.screen, next.params);
   });
+  // Music by flow phase. When the audio director lands (src/audio/director.ts: `attachAudio(appEvents, …)` owns
+  // music, intensity and event cues), attach it here and DELETE this effect, so music has exactly one owner.
   effect(() => {
     audio.playMusic(musicFor(phase.value, gameStore.signal.value), { fadeMs: 1200 });
   });
