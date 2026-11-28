@@ -4,7 +4,7 @@
  * comes from `availableMoves` (sim); a click calls `game.moveTo(id)`.
  *
  * Test ids: `screen-level_map` (host), `map-chart`, `map-node-<id>` (data-state current|reachable|visited|known|
- * unknown, data-type = the room type shown or `unknown`, data-row), `map-move-<id>`, `map-return-bell` (+ `return-bell-*`),
+ * fled|unknown, data-type = the room type shown or `unknown`, data-row), `map-move-<id>`, `map-return-bell` (+ `return-bell-*`),
  * `map-legend`, `map-path`.
  */
 import { useEffect } from 'preact/hooks';
@@ -45,6 +45,7 @@ function NodeTip({ n, s }: { n: ChartNode; s: GameState }) {
     <div class="run-tip">
       <p>{info ? info.blurb : 'Unseen. Walk closer and it will show itself.'}</p>
       {n.state === 'visited' && <p class="ds-dim">Already walked.</p>}
+      {n.state === 'fled' && <p class="ds-dim">You slipped past this one: no spoils, and it will not fight again.</p>}
       {n.state === 'current' && <p class="ds-dim">You stand here.</p>}
       {preview && (
         <>

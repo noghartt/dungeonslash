@@ -58,6 +58,7 @@ const STRESS_REASONS: Record<string, string> = {
   affliction: 'madness',
   wound: 'the wound',
   kill: 'the kill',
+  fled: 'running from it',
 };
 
 const LOG_TONES: Record<string, FeedTone> = {
@@ -136,7 +137,7 @@ export function describeRunEvent(e: RunEvent): FeedLine | null {
       return e.outcome === 'victory'
         ? { text: 'The last of them falls.', tone: 'good' }
         : e.outcome === 'fled'
-          ? { text: 'You flee the way you came.', tone: 'stress' }
+          ? { text: 'You slip past them into the dark. No spoils.', tone: 'stress' }
           : { text: 'You fall.', tone: 'death' };
     case 'trapSprung':
       if (e.avoided) return { text: e.detected ? 'You work the mechanism loose.' : 'Click. You throw yourself clear.', tone: 'good' };
