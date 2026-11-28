@@ -34,7 +34,7 @@ import type { BattleBackdrop } from './backdrop-port';
 import { STAGE, slotX, strikeX } from './layout';
 import { battle } from './session';
 import type { Stage } from './session';
-import { SKIP_WORDS } from './timeline';
+import { SKIP_WORDS, stressSource } from './timeline';
 import type { Op } from './timeline';
 import { effectiveLight, findCombatant, standing } from './view';
 import type { BattleView, ViewCombatant, ViewPart } from './view';
@@ -572,6 +572,13 @@ export class BattleScene implements Scene, Stage {
       if (!at) continue;
       // the banner under the boss bar names the new form: no second caption over the boss's head
       if (d.op === 'text' && e.type === 'phaseChange') continue;
+      // stress names what caused it, under the number (the big captions of a lost turn and of Death's Door say it already)
+      if (d.op === 'text' && e.type === 'stress') {
+        playFx(fx, d, at);
+        const source = stressSource(e, batch, (id) => findCombatant(view, id)?.name ?? '');
+        if (e.delta > 0 && source.word !== SKIP_WORDS.fleeFailed && source.word !== "DEATH'S DOOR") fx.caption(source.word, at.x, at.feet - at.height - 15, d.color);
+        continue;
+      }
       // a lost turn is said in words (not the reason's id), at the size of the numbers
       if (d.op === 'text' && e.type === 'turnSkipped') {
         fx.caption(SKIP_WORDS[e.reason] ?? d.text, at.x, at.feet - at.height - 15, 'bone', true);

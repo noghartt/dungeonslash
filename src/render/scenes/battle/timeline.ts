@@ -17,7 +17,7 @@
  *
  * Times are milliseconds at speed 1×; the presenter scales its clock for 2× / 4×.
  */
-import type { CombatEvent, CombatOutcome, CombatSide, CombatantId, SkillAnim } from '../../../sim/types';
+import type { CombatEvent, CombatOutcome, CombatSide, CombatantId, SkillAnim, StressReason } from '../../../sim/types';
 import type { ActorAnim, AnimTiming } from '../../sprites/types';
 
 /** Where an actor is sent: its slot, in front of a target, off the stage (flight), or onto it (a summon). */
@@ -31,6 +31,72 @@ export const SKIP_WORDS: Record<Extract<CombatEvent, { type: 'turnSkipped' }>['r
   fleeFailed: 'NO WAY OUT',
   noAction: 'HESITATES',
 };
+
+/** How many of the hero's own turns before the escalation (R5) the HUD starts its countdown, and the log says so. */
+export const ESCALATION_WARN_TURNS = 5;
+
+/** Where a stress gain came from, for the caption over the hero (`word`) and the log (`phrase`). */
+export interface StressSource {
+  word: string;
+  phrase: string;
+}
+
+const STRESS_SOURCES: Record<StressReason, StressSource> = {
+  attack: { word: 'DREAD', phrase: 'dread' },
+  critTaken: { word: 'A CRUEL BLOW', phrase: 'a cruel blow' },
+  darkness: { word: 'THE DARK', phrase: 'the dark' },
+  horror: { word: 'HORROR', phrase: 'what stands before you' },
+  gore: { word: 'GORE', phrase: 'the butchery' },
+  trap: { word: 'TRAP', phrase: 'a trap' },
+  curio: { word: 'CURIO', phrase: 'what you touched' },
+  hunger: { word: 'HUNGER', phrase: 'hunger' },
+  fleeFailed: { word: 'NO WAY OUT', phrase: 'no way out' },
+  fled: { word: 'FLIGHT', phrase: 'running' },
+  affliction: { word: 'AFFLICTION', phrase: 'your own broken mind' },
+  wound: { word: 'A WOUND', phrase: 'a wound' },
+  item: { word: 'ITEM', phrase: 'what you used' },
+  event: { word: 'FATE', phrase: 'what happened here' },
+  relief: { word: 'RELIEF', phrase: 'a moment of relief' },
+  virtue: { word: 'RESOLVE', phrase: 'resolve' },
+  kill: { word: 'A KILL', phrase: 'a kill' },
+};
+
+/**
+ * What is breaking the hero: the sim's `StressReason` of a `stress` event, made exact by the action it belongs to.
+ * `wound` covers Death's Door, a ruined limb and a plain wound: the event just before tells which. `attack`,
+ * `critTaken` and `horror` are somebody's doing: the one whose turn it is (`name` gives the name shown).
+ */
+export function stressSource(e: Extract<CombatEvent, { type: 'stress' }>, batch: readonly CombatEvent[], name: (id: CombatantId) => string): StressSource {
+  const base = STRESS_SOURCES[e.reason] ?? { word: String(e.reason).toUpperCase(), phrase: String(e.reason) };
+  const at = batch.indexOf(e);
+  const before = at >= 0 ? batch.slice(0, at) : [];
+  if (e.reason === 'wound') {
+    for (let i = before.length - 1; i >= 0; i--) {
+      const b = before[i] as CombatEvent;
+      if (b.type === 'stress') break;
+      if (b.type === 'deathsDoor' && b.target === e.target && b.entered) return { word: "DEATH'S DOOR", phrase: "Death's Door" };
+      if (b.type === 'dismember' && b.target === e.target) return { word: 'MAIMED', phrase: 'a limb lost' };
+      if (b.type === 'partDamaged' && b.target === e.target && b.condition !== 'ok' && b.previous === 'ok') return { word: 'MAIMED', phrase: 'a limb ruined' };
+    }
+    return base;
+  }
+  if (e.reason === 'attack' || e.reason === 'critTaken' || e.reason === 'horror') {
+    let actor: CombatantId | undefined;
+    for (const b of before) if (b.type === 'turnStart') actor = b.actor;
+    const who = actor && actor !== e.target ? name(actor) : '';
+    if (!who) return base;
+    const whose = `the ${who.replace(/^the /i, '').toLowerCase()}`;
+    if (e.reason === 'attack') return { word: base.word, phrase: `${whose}'s dread` };
+    if (e.reason === 'horror') return { word: base.word, phrase: `the sight of ${whose}` };
+    return { word: base.word, phrase: `${whose}'s cruel blow` };
+  }
+  return base;
+}
+
+/** "Stress +6: the grave knight's dread." — the log's account of a stress change. */
+export function stressLine(e: Extract<CombatEvent, { type: 'stress' }>, source: StressSource): string {
+  return `Stress ${e.delta > 0 ? '+' : '−'}${Math.abs(Math.round(e.delta))}: ${source.phrase}.`;
+}
 
 export type BannerTone = 'ambush' | 'affliction' | 'virtue' | 'door' | 'boss' | 'victory' | 'defeat' | 'fled' | 'resolve' | 'dark';
 

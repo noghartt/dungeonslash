@@ -97,17 +97,20 @@ describe('battle HUD words', () => {
     }
   });
 
-  it('tags the escalation: a countdown in the hero\'s turns, then the bonus', () => {
+  it('tags the escalation: a fuse of the hero\'s own turns, then what it does', () => {
     const at = (heroTurn: number, bonus = 0) => ({ active: bonus > 0, damageBonus: bonus, startsAtTurn: 20, heroTurn, regenStopped: bonus > 0 });
     expect(escalationTag(null)).toBeNull();
     expect(escalationTag(at(1))).toBeNull();
-    expect(escalationTag(at(16))).toBeNull();
-    expect(escalationTag(at(17))).toMatchObject({ state: 'soon', label: 'in 3' });
-    expect(escalationTag(at(19))?.note).toMatch(/^In 1 of your turns \(your 20th\)/);
-    expect(escalationTag(at(20, 0.1))).toMatchObject({ state: 'active', label: '+10%', title: 'The dark loses patience' });
-    expect(escalationTag(at(23, 0.4))?.label).toBe('+40%');
+    expect(escalationTag(at(14))).toBeNull();
+    // no number beside the turn counter (which counts everybody's actions): pips
+    expect(escalationTag(at(15))).toMatchObject({ state: 'soon', label: 'Patience', left: 5, of: 5 });
+    expect(escalationTag(at(19))).toMatchObject({ state: 'soon', label: 'Patience', left: 1 });
+    expect(escalationTag(at(19))?.label).not.toMatch(/\d/);
+    expect(escalationTag(at(19))?.note).toMatch(/^In 1 of your own turns \(your 20th\)/);
+    expect(escalationTag(at(20, 0.1))).toMatchObject({ state: 'active', label: 'All blows +10%', title: 'The dark loses patience' });
+    expect(escalationTag(at(23, 0.4))?.label).toBe('All blows +40%');
     expect(escalationTag(at(23, 0.4))?.note).toMatch(/40% harder.*Nothing regenerates/);
-    expect(escalationTag(at(22, 0.30000000000000004))?.label).toBe('+30%');
+    expect(escalationTag(at(22, 0.30000000000000004))?.label).toBe('All blows +30%');
   });
 
   it('gives the reason a prepared spell cannot be cast', () => {
