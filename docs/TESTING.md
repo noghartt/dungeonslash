@@ -15,7 +15,7 @@ spectrograms). Rationale and design: `docs/adr/0010-verification-tooling.md`. Ev
 | `pnpm audio:check [id…]` | every track/SFX renders, is audible, not clipping, loops cleanly | `build` |
 | `pnpm sim:fuzz [--seeds N] [--seed S]` | a bot plays whole expeditions through `src/sim/run`; every call is checked against the sim invariants; seeded and deterministic | – |
 | `pnpm sim:balance [--fights N]` | hero archetypes × encounters through `simulateFight`: win rate, fight length, damage, deaths by cause vs target bands | – |
-| `pnpm sim:expeditions [--runs N]` | sim-world's bot plays first expeditions of fresh / level-4 heroes: survival, boss reach/kill, extraction from depth 2, deaths by class (greed vs unfair) vs the `expedition-targets` bands | – |
+| `pnpm sim:expeditions [--runs N]` | sim-world's bot plays first expeditions of new / veteran heroes: survival, boss reach/kill, extraction from depth 2, deaths by class (greed vs unfair) vs the `expedition-targets` bands | – |
 | `pnpm verify` | **the merge gate**: typecheck + test + boundaries + build + smoke ×3 + **every** e2e scenario in `scripts/scenarios/` | – |
 | `pnpm tools:selftest` | the tools themselves still pass good input and catch bad input | – |
 
@@ -214,34 +214,37 @@ them): balance is a judgement, not a gate. Exit 3 = area not implemented, as for
 
 ## `pnpm sim:expeditions [--runs N]`
 
-The expedition-level yardstick (per-fight balance is `sim:balance`): **sim-world's bot** (`createBot`/`botStep`, default policy or
-`--policy '{"maxDepth":2,…}'`) plays the *first expedition* of a hero — buying supplies from the 250 starting gold, entering the
-Ossuary, … until it is back in the village — for `--runs` seeds per tier × origin (default 100 → 800 expeditions in ≈ 10 s;
-`--expeditions K` plays K in a row with the same hero). Tiers: `fresh` (new hero, kit), `l4` (level 4, ilvl-2 magic gear),
-`l8`, `l12` (the `sim:balance` recipes applied to the hero inside a real `GameState`). Reported per tier (and per origin):
+The expedition-level yardstick (per-fight balance is `sim:balance`): **sim-world's bot** (`createBot`/`botStep`, default policy,
+depth limit 1 for `first`, 2 for `veteran`, override with `--policy '{"maxDepth":2,…}'`) plays the *first expedition* of a hero —
+buying supplies from the starting gold, entering the Ossuary, … until it is back in the village — for `--runs` seeds per scenario ×
+origin (default 100 → 800 expeditions in ≈ 20 s; `--expeditions K` plays K in a row with the same hero). Scenarios
+(`--scenarios first,veteran`, aliases `fresh`/`l4`): `first` = a new hero with its kit; `veteran` = level 4, one tier of gear
+(ilvl-2 magic), +300 gold; `l8`, `l12` = the `sim:balance` recipes inside a real `GameState`. Reported per scenario (and per origin):
 
 | column | meaning |
 |---|---|
-| survive | extracted by any means (boss aftermath, exit room, return bell) |
-| reach boss / kill boss | entered the boss room / `counters.bossesKilled > 0` |
-| reach d2 / extract from d2 | got to depth ≥ 2 / extracted after depth ≥ 2 |
-| deaths by class | **greed**: entered the fatal room below 50 % HP, starving or at light < 20 · **boss** · **elite** · **healthy**: died in a *standard* room entered healthy (the "unfair" kind) · **hazard**: trap/event/curio… |
+| survived | extracted by any means (boss aftermath, exit room, return bell) |
+| reached boss / killed boss | entered the depth-1 boss room / the first boss was killed (`counters.bossesKilled > 0`) |
+| depth 2 / extracted from d2 | got to depth ≥ 2 / extracted after depth ≥ 2 |
+| deaths by class | **greed**: entered the fatal room below 50 % HP, starving or at light < 20 · **hurt**: standard room entered at 50–70 % HP · **boss** · **elite** · **healthy**: died in a *standard* room entered with ≥ 70 % HP (the "unfair" kind) · **hazard**: trap/event/curio… |
 
-**Bands**: built-in defaults are the brief's (fresh: survive 55–65 %, reach boss 45–55 %, kill boss 25–35 %; l4: kill boss
-50–60 %, extract from d2 ≥ 5 %; deaths ≥ 50 % greed, ≤ 20 % healthy); `docs/systems/world.md` overrides them with a fenced block
+**Bands**: the ```expedition-targets block of `docs/systems/world.md` (sim-world's "Expedition targets"; same shape and metric names
+as its `measureExpeditions`), else the brief's defaults:
 
 ````
 ```expedition-targets
-[{"tier": "fresh", "survive": [0.55, 0.65], "reachBoss": [0.45, 0.55], "killBoss": [0.25, 0.35], "greedDeaths": [0.5, 1], "healthyDeaths": [0, 0.2], "note": "…"},
- {"tier": "l4", "killBoss": [0.5, 0.6], "extractFromD2": [0.05, 1]}]
+[{"scenario": "first", "survived": [0.55, 0.65], "reachedBoss": [0.45, 0.55], "killedBoss": [0.25, 0.35], "healthyStandardDeathShare": [0, 0.25]},
+ {"scenario": "veteran", "killedBoss": [0.5, 0.6], "extractedFromDepth2": [0.05, 1], "healthyStandardDeathShare": [0, 0.25]}]
 ```
 ````
 
-(metrics: `survive reachBoss killBoss reachD2 extractFromD2 greedDeaths healthyDeaths`; fractions of the tier's first expeditions, the
-death shares are fractions of deaths.) Out-of-band metrics are warnings (`--strict` fails); errors (exit 1): a bot expedition over
-`--max-steps` actions ("stuck"), a bot that reports `stuck`, an exception, and with `--check` any invariant violation of `sim:fuzz`
-after any step. Exit 3 = not implemented. `artifacts/sim/expeditions.json` keeps every expedition (outcome, depth, death class,
-cause, entry condition). Tune the *game* (recovery economics, hit lethality, room mix) or the *bot* (`BotPolicy`) and re-run.
+Metrics: `survived reachedBoss killedBoss reachedDepth2 extractedFromDepth2 greedDeathShare healthyStandardDeathShare` (fractions of the
+scenario's first expeditions; the death shares are fractions of deaths); `tier`/`survive`/`killBoss`/… are accepted aliases. Out-of-band
+metrics are warnings (`--strict` fails; the gate does not use it until balance pass 2 has landed); errors (exit 1): a bot expedition
+over `--max-steps` actions ("stuck"), a bot that reports `stuck`, an exception, and with `--check` any invariant violation of
+`sim:fuzz` after any step. Exit 3 = not implemented. `artifacts/sim/expeditions.json` keeps every expedition (outcome, depth, death
+class, cause, entry condition). This tool measures independently of `measureExpeditions` (src/sim/run/expeditions.ts, used by
+sim-world's bench): the two should agree within sampling noise — a persistent gap means one of them is wrong.
 
 ## `pnpm verify`
 

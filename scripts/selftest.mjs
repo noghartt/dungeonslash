@@ -171,20 +171,23 @@ await check('sim:fuzz validates its arguments and turns a stub thrown by an env 
   must(r.code === 3 && r.out.includes('area not implemented: sim/body.validateBody'), r.out);
 });
 await check('sim:expeditions reports the funnel, reads ```expedition-targets, and fails --strict / on a stuck bot / without a bot', async () => {
-  const r = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '12', '--tiers', 'fresh,l4']);
+  const r = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '12', '--scenarios', 'first,veteran']);
   must(r.code === 0 && /survive/.test(r.out) && /deaths by class/.test(r.out) && /sim:expeditions ok/.test(r.out), r.out);
   const j = json(`${OUT}/sim/expeditions.json`);
   must(j.summary.length === 2 && j.summary[0].n === 48 && j.summary[0].perOrigin.templar.n === 12 && j.runs.length === 96, 'expeditions.json shape');
-  must(j.summary[0].reachBoss > 0 && j.summary[0].killBoss > 0, 'the mini bot reaches and kills the boss');
+  must(j.summary[0].reachedBoss > 0 && j.summary[0].killedBoss > 0 && j.summary[0].tier === 'first' && j.summary[1].tier === 'veteran', 'the mini bot reaches and kills the boss');
   const f = `${OUT}/world.md`;
-  writeFileSync(f, '```expedition-targets\n[{"tier":"fresh","survive":[0,0.1],"note":"custom bad band"}]\n```\n');
-  const t = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--tiers', 'fresh', '--targets', f, '--strict']);
-  must(t.code === 1 && /survive HIGH/.test(t.out) && /custom bad band/.test(t.out), t.out);
-  const stuck = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '2', '--tiers', 'fresh', '--max-steps', '5']);
+  writeFileSync(f, '```expedition-targets\n[{"scenario":"first","survived":[0,0.1],"note":"custom bad band"}]\n```\n');
+  const t = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--scenarios', 'fresh', '--targets', f, '--strict']);
+  must(t.code === 1 && /survived HIGH/.test(t.out) && /custom bad band/.test(t.out), t.out);
+  writeFileSync(f, '```expedition-targets\n[{"tier":"fresh","survive":[0,0.1]}]\n```\n'); // the old names keep working
+  const old = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--scenarios', 'first', '--targets', f, '--strict']);
+  must(old.code === 1 && /survived HIGH/.test(old.out), old.out);
+  const stuck = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '2', '--scenarios', 'first', '--max-steps', '5']);
   must(stuck.code === 1 && /exceeded 5 bot actions/.test(stuck.out), stuck.out);
   must((await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '2'], { env: { MINI_BUG: 'no_bot' } })).code === 2, 'no bot → usage error');
-  for (const bad of [['--runs', '0'], ['--tiers', 'god'], ['--origins', 'bard'], ['--policy', '[1]'], ['--policy', '{bad']]) must((await sh(['scripts/sim-expeditions.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
-  const inv = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '6', '--tiers', 'fresh', '--check'], { env: { MINI_BUG: 'nan' } });
+  for (const bad of [['--runs', '0'], ['--scenarios', 'god'], ['--origins', 'bard'], ['--policy', '[1]'], ['--policy', '{bad']]) must((await sh(['scripts/sim-expeditions.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
+  const inv = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '6', '--scenarios', 'first', '--check'], { env: { MINI_BUG: 'nan' } });
   must(inv.code === 1 && /NaN/.test(inv.out), '--check must surface invariant violations:\n' + inv.out);
 });
 await check('sim:balance validates numeric axes and demands events when keepEvents is set', async () => {
