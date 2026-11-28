@@ -137,9 +137,9 @@ new map, keep everything) or `extract(state, 'boss')`.
 
 * **Fights**: seed `hashSeed(run.seed, depth, nodeId, 'fight', attempt)` (contract-2 F1); `advanceCombat` resolves one
   action and, on the call that ends the fight, applies it:
-  * victory → XP (`CombatResult.xp`, already scaled), enemy loot + the room table (`<dungeon>_combat` / `_elite` /
-    `_boss`, or `_treasure` after a mimic) into the loot pile; boss → `bossDefeated`, `progress[dungeon]`, next MVP
-    dungeon unlocked, +40 × depth XP; run buffs with `fightsLeft` and weapon oils tick.
+  * victory → XP (`CombatResult.xp`, already scaled by xpGain), enemy loot + the room table (`<dungeon>_combat` /
+    `_elite` / `_boss`, or `_treasure` after a mimic) into the loot pile; boss → `bossDefeated`, `progress[dungeon]`,
+    next MVP dungeon unlocked, +40 × depth XP; run buffs with `fightsLeft` tick (weapon oils are worn by the engine).
   * defeat → `die` (cause and killer from the combat's `death` event).
   * fled → back to the previous node, the room is not visited, re-entering restarts the fight (attempt + 1).
 * **Room XP**: 3 × depth per room left (`ROOM_XP_PER_DEPTH`).
