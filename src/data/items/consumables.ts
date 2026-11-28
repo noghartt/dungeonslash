@@ -229,7 +229,7 @@ export const CONSUMABLE_DEFS: ItemBaseDef[] = [
     kind: 'consumable',
     size: { w: 1, h: 1 },
     consumable: { usableIn: ['dungeon'], target: 'none', effects: [{ kind: 'extract' }], sfx: 'death_bell' },
-    value: 120,
+    value: 45, // affordable on a first expedition next to rations, vials and torches (sim-world #372)
     dropWeight: 2,
   }),
   base({

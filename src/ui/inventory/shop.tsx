@@ -12,6 +12,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { state } from '../../app/store';
 import type { BuildingId, ShopId } from '../../data/ids';
+import { getShop } from '../../data/shops';
 import { countItems } from '../../sim/inventory';
 import { baseOf, itemName } from '../../sim/items';
 import { buy, buyPrice, getShopState, listServices, sell, sellPrice, treat } from '../../sim/village';
@@ -25,17 +26,6 @@ import { ItemTile } from './item-tile';
 import { KIND_LABELS, reasonText } from './labels';
 import { useInventoryLayer } from './layer';
 
-/** Names until the shop registry (src/data/shops) is in main; then `getShop(id).name / keeper`. */
-const SHOP_NAMES: Record<ShopId, string> = {
-  vault: 'The Vault',
-  market: 'The Pale Market',
-  smithy: 'Iron & Ichor',
-  apothecary: 'The Apothecary',
-  scriptorium: 'The Scriptorium',
-  chapel: 'Chapel of Ash',
-  surgeon: "Surgeon's Hall",
-  peddler: 'Wandering Peddler',
-};
 
 /** Money this shop takes: banked gold in the village, carried coins for the peddler. */
 export function shopPurse(s: GameState, shopId: ShopId): number {
@@ -131,6 +121,9 @@ type ShopTab = 'stock' | 'buyback' | 'services';
 export function ShopPanel({ shopId, building, actions, class: cls }: ShopPanelProps) {
   const layer = useInventoryLayer();
   const s = state.value;
+  const def = getShop(shopId);
+  // one bark per visit, chosen by the save's expedition count (stable while you shop)
+  const bark = def.barks.length ? def.barks[(s.meta.expeditions + shopId.length) % def.barks.length] : null;
   const shop: ShopState | null | undefined = ask<ShopState | null | undefined>(() => getShopState(s, shopId), undefined);
   const services = building ? ask<ServiceOffer[]>(() => listServices(s, building), []) : [];
   const purse = shopPurse(s, shopId);
@@ -150,7 +143,7 @@ export function ShopPanel({ shopId, building, actions, class: cls }: ShopPanelPr
 
   return (
     <Panel
-      title={SHOP_NAMES[shopId]}
+      title={def.name}
       class={`shop-panel ${cls ?? ''}`}
       testid="shop-panel"
       actions={
@@ -168,6 +161,11 @@ export function ShopPanel({ shopId, building, actions, class: cls }: ShopPanelPr
         </div>
       ) : (
         <>
+          {bark && (
+            <div class="shop-keeper" data-testid="shop-keeper">
+              <span class="shop-keeper__name">{def.keeper}:</span> “{bark}”
+            </div>
+          )}
           {tabs.length > 1 && <Tabs testid="shop-tab" tabs={tabs} active={active} onChange={(id) => setTab(id)} />}
           <div class="shop-list ds-scroll" data-testid="shop-list">
             {active === 'stock' && shop && shop.offers.map((o) => <OfferRow key={o.item.id} shopId={shopId} offer={o} buyback={false} purse={purse} />)}

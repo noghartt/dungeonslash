@@ -1,0 +1,443 @@
+/**
+ * Expedition flow (GDD §2, §9, ADR 0007): enter, move, leave rooms, descend, extract, die, return.
+ * Rules and numbers: docs/systems/world.md "Run flow".
+ */
+import { hashSeed, rngFrom, seedRng } from '../../core/rng';
+import { nextId } from '../../core/ids';
+import { LIGHT_DECAY_PER_ROOM, LIGHT_MAX, MVP_DUNGEONS, type DungeonId, type TraumaId } from '../../data/ids';
+import { findDungeon } from '../../data/dungeons';
+import { baseOf, itemValue } from '../items';
+import { carriedItems, consumeItems, countItems, loseCarried } from '../inventory';
+import { addStress, addTrauma, clearVirtue, healBody, healWound, tickPersistentStatuses, tickWounds } from '../body';
+import { emptyRunCounters, freshHunger } from '../defaults';
+import type { DeathCause, ExtractionMethod, GameState, ItemInstance, Result, RoomId, RunEvent, RunState, RunSummary } from '../types';
+import { availableMoves, generateLevel, getNode, revealAhead } from '../dungeon/level';
+import { lightBand, lightEffects } from '../dungeon/light';
+import { effectiveLight } from '../dungeon/checks';
+import { generateRoom } from '../dungeon/rooms';
+import { lookupEvent } from '../dungeon/events';
+import { restockShops } from '../village';
+import { bankCarriedCoins } from '../village/coins';
+import { fail, gridItems, ok } from '../village/util';
+import { damageHero, genCtx, heroOf, heroStress, settleHero, statsOf, totalHp, xpHero } from './hero';
+import { startFight } from './fight';
+import { applyEffects, newEnv } from './effects';
+import { stowOrDrop } from './loot';
+import { springTrap } from './rooms';
+
+/** XP for every room left: 3 × depth. */
+export const ROOM_XP_PER_DEPTH = 3;
+/** Bonus XP when a boss dies: 40 × depth. */
+export const BOSS_XP_PER_DEPTH = 40;
+/** Starvation each room while starving: 5% of max HP to the torso and 8 stress. */
+export const STARVATION_HP_PCT = 5;
+export const STARVATION_STRESS = 8;
+/** HP the Gravedigger patches a dead hero up to (percent of max). */
+export const DEATH_PATCH_HP_PCT = 25;
+/** Stress a dead hero comes back with at most. */
+export const DEATH_STRESS_CAP = 50;
+
+export const runSeed = (state: GameState): number => hashSeed(state.seed, 'run', state.meta.expeditions);
+export const levelSeed = (run: RunState, depth: number): number => hashSeed(run.seed, 'level', run.dungeon, depth);
+
+function requireRun(state: GameState): RunState | null {
+  return state.hero && state.run ? state.run : null;
+}
+
+// --- enter --------------------------------------------------------------------------------------------------------
+
+export function enterDungeon(state: GameState, dungeon: DungeonId): Result<RunEvent[]> {
+  if (!state.hero) return fail('invalid', 'no hero');
+  if (state.run) return fail('not_in_village');
+  const def = findDungeon(dungeon);
+  if (!def || !def.available) return fail('unavailable', 'that dungeon is not open');
+  if (!state.village.unlockedDungeons.includes(dungeon)) return fail('locked');
+  const seed = runSeed(state);
+  const rng = seedRng(hashSeed(seed, 'run'));
+  const run: RunState = {
+    id: nextId(state.ids, 'run'),
+    seed,
+    rng,
+    dungeon,
+    depth: 1,
+    status: 'map',
+    map: generateLevel(dungeon, 1, hashSeed(seed, 'level', dungeon, 1)),
+    position: null,
+    room: null,
+    light: LIGHT_MAX,
+    hunger: freshHunger(rngFrom(rng).int(5, 7)),
+    buffs: [],
+    counters: emptyRunCounters(),
+    seenEvents: [],
+    start: { level: state.hero.level, traumas: [...state.hero.mind.traumas] },
+  };
+  state.run = run;
+  return ok([
+    { type: 'runStarted', dungeon, depth: 1 },
+    { type: 'light', delta: 0, light: run.light, band: lightBand(run.light) },
+  ]);
+}
+
+// --- move ---------------------------------------------------------------------------------------------------------
+
+/** Per room entered: light, buffs, hunger, wounds, persistent statuses, carried curses, darkness. */
+function enterRoomTicks(state: GameState, events: RunEvent[]): DeathCause | null {
+  const run = state.run as RunState;
+  const hero = heroOf(state);
+  const ctx = genCtx(state);
+  const rng = rngFrom(run.rng);
+
+  // light (`lantern_bearer`: half as fast)
+  const before = run.light;
+  const decay = statsOf(state).rules.includes('lantern_bearer') ? Math.ceil(LIGHT_DECAY_PER_ROOM / 2) : LIGHT_DECAY_PER_ROOM;
+  run.light = Math.max(0, run.light - decay);
+  events.push({ type: 'light', delta: run.light - before, light: run.light, band: lightBand(run.light) });
+
+  // run buffs counted in rooms
+  for (const b of [...run.buffs]) {
+    if (b.roomsLeft === undefined) continue;
+    b.roomsLeft -= 1;
+    if (b.roomsLeft <= 0) {
+      run.buffs = run.buffs.filter((x) => x !== b);
+      events.push({ type: 'buff', buff: b, gained: false });
+    }
+  }
+
+  // hunger
+  const h = run.hunger;
+  h.roomsSinceMeal += 1;
+  if (h.roomsSinceMeal >= h.nextMealAt) {
+    if (countItems(hero, 'ration') > 0 && consumeItems(hero, 'ration', 1).ok) {
+      h.roomsSinceMeal = 0;
+      h.nextMealAt = rng.int(5, 7);
+      h.starving = false;
+      events.push({ type: 'hunger', ate: true, starving: false, rationsLeft: countItems(hero, 'ration') });
+      events.push({ type: 'itemLost', baseId: 'ration', count: 1, reason: 'used' });
+    } else {
+      if (!h.starving) events.push({ type: 'hunger', ate: false, starving: true, rationsLeft: 0 });
+      h.starving = true;
+    }
+  }
+  if (h.starving) {
+    const maxHp = statsOf(state).stats.maxHp;
+    events.push({ type: 'log', text: 'Hunger gnaws at you from the inside.', tone: 'stress' });
+    if (damageHero(state, Math.max(2, Math.round((maxHp * STARVATION_HP_PCT) / 100)), 'blunt', events, 'torso')) return 'starvation';
+    if (heroStress(state, STARVATION_STRESS, 'hunger', events)) return 'heartAttack';
+  }
+
+  // wounds and persistent statuses
+  const ticked = tickWounds(hero.body, ctx);
+  for (const w of ticked.added) {
+    const e: RunEvent = { type: 'wound', wound: w.type };
+    if (w.part) e.part = w.part;
+    if (w.eye) e.eye = w.eye;
+    events.push(e);
+  }
+  for (const w of ticked.removed) {
+    const e: RunEvent = { type: 'woundTreated', wound: w.type, removed: true };
+    if (w.part) e.part = w.part;
+    events.push(e);
+  }
+  const statusesBefore = hero.statuses.map((s) => s.status);
+  const hpBefore = totalHp(hero);
+  const tick = tickPersistentStatuses(hero, statsOf(state).stats.maxHp, ctx);
+  if (tick.damage > 0) {
+    const type = statusesBefore.includes('bleed') ? 'slash' : 'blight';
+    events.push({ type: 'damage', part: 'torso', amount: Math.min(tick.damage, hpBefore), damageType: type, hp: hero.body.parts.torso.hp });
+  }
+  for (const s of tick.expired) events.push({ type: 'statusExpired', status: s });
+  // (damage over time never rolls the deathblow: it wears the hero down to Death's Door, only blows kill)
+
+  // generic `roomEntered` triggers of the build (grave_pact: +3 stress …)
+  const roomTriggers = statsOf(state).triggers.filter((t) => t.on === 'roomEntered' && t.when?.inCombat !== true);
+  if (roomTriggers.length > 0) {
+    const env = newEnv('event');
+    for (const t of roomTriggers) {
+      if (t.chance !== undefined && !rng.chance(t.chance)) continue;
+      applyEffects(state, t.effects, env);
+      if (env.dead) break;
+    }
+    events.push(...env.events);
+    if (env.dead) return env.dead;
+    if (env.pending.length > 0) stowOrDrop(state, env.pending, events);
+  }
+
+  // carried curses (cursed_idol) and darkness
+  let carriedStress = 0;
+  for (const item of carriedItems(hero)) carriedStress += (baseOf(item).carriedStressPerRoom ?? 0) * Math.max(1, item.stack);
+  if (carriedStress > 0 && heroStress(state, carriedStress, 'item', events)) return 'heartAttack';
+  const stats = statsOf(state);
+  if (!stats.rules.includes('ignore_darkness_stress')) {
+    const dark = lightEffects(effectiveLight(state, stats)).roomStress;
+    if (dark > 0 && heroStress(state, dark, 'darkness', events)) return 'heartAttack';
+  }
+  return null;
+}
+
+export function moveTo(state: GameState, roomId: RoomId): Result<RunEvent[]> {
+  const run = requireRun(state);
+  if (!run) return fail('not_in_run');
+  const events: RunEvent[] = [];
+  if (run.status !== 'map' && run.status !== 'room') return fail('invalid', `cannot move while ${run.status}`);
+  // validate before leaving the current room, so a refused move changes nothing
+  if (!availableMoves(run.map, run.position).includes(roomId)) return fail('invalid', 'not reachable from here');
+  if (run.status === 'room') {
+    const room = run.room;
+    if (!room || room.phase === 'combat') return fail('in_combat');
+    if (room.type === 'boss' && room.phase === 'prompt') return fail('invalid', 'the boss bars the way');
+    const left = leaveRoom(state);
+    if (!left.ok) return left;
+    events.push(...left.value);
+  }
+  if (run.status !== 'map') return fail('invalid', `cannot move while ${run.status}`);
+  if (!availableMoves(run.map, run.position).includes(roomId)) return fail('invalid', 'not reachable from here');
+  const node = getNode(run.map, roomId);
+  node.visited = true;
+  node.revealed = true;
+  run.previous = run.position;
+  run.position = roomId;
+  run.counters.roomsEntered += 1;
+  revealAhead(run.map, node.row);
+  events.push({ type: 'roomEntered', nodeId: roomId, roomType: node.type });
+
+  const death = enterRoomTicks(state, events);
+  if (death) {
+    events.push(...die(state, death));
+    return ok(events);
+  }
+
+  const room = generateRoom(state, roomId);
+  run.room = room;
+  run.status = 'room';
+  // settle the hero now (maxima, scroll slots: overflow goes to this room's loot) before any fight starts
+  settleHero(state);
+  const d = room.detail;
+  if ('eventId' in d) {
+    const def = lookupEvent(d.eventId);
+    if (def.once && !run.seenEvents.includes(def.id)) run.seenEvents.push(def.id);
+  }
+  if (d.type === 'combat' || d.type === 'elite') {
+    events.push(...startFight(state, d.encounter, d.ambush, true));
+  } else if (d.type === 'trap' && !d.detected) {
+    events.push(...springTrap(state));
+  }
+  return ok(events);
+}
+
+// --- leave --------------------------------------------------------------------------------------------------------
+
+export function leaveRoom(state: GameState): Result<RunEvent[]> {
+  const run = requireRun(state);
+  if (!run) return fail('not_in_run');
+  const room = run.room;
+  if (run.status !== 'room' || !room) return fail('invalid', 'not in a room');
+  if (room.phase === 'combat') return fail('in_combat');
+  if (room.type === 'boss' && room.phase === 'prompt') return fail('invalid', 'the boss bars the way');
+  const events: RunEvent[] = [];
+  run.counters.roomsCleared += 1;
+  events.push({ type: 'roomCleared', nodeId: room.nodeId });
+  xpHero(state, ROOM_XP_PER_DEPTH * run.depth, events);
+  const lootLeft = room.loot ? room.loot.items.length : 0;
+  if (lootLeft > 0) events.push({ type: 'log', text: `You leave ${lootLeft} thing${lootLeft === 1 ? '' : 's'} behind for the dark.`, tone: 'loot' });
+  const bossDown = room.type === 'boss' && room.phase !== 'prompt';
+  run.room = null;
+  run.status = bossDown ? 'aftermath' : 'map';
+  return ok(events);
+}
+
+
+// --- extraction -------------------------------------------------------------------------------------------------
+
+export function extractionMethods(state: GameState): ExtractionMethod[] {
+  const run = requireRun(state);
+  if (!run || run.status === 'dead' || run.status === 'extracted') return [];
+  const out: ExtractionMethod[] = [];
+  if (run.status === 'aftermath') out.push('boss');
+  const room = run.room;
+  const inFight = room?.phase === 'combat';
+  if (run.status === 'room' && room && room.type === 'exit' && !inFight) out.push('exit');
+  if (!inFight && countItems(heroOf(state), 'return_bell') > 0) out.push('return_bell');
+  return out;
+}
+
+export function canExtract(state: GameState): ExtractionMethod | null {
+  return extractionMethods(state)[0] ?? null;
+}
+
+interface Tally {
+  items: RunSummary['items'];
+  value: number;
+}
+
+/** Items plus everything nested in them, each once. */
+export function flatten(items: readonly ItemInstance[]): ItemInstance[] {
+  const seen = new Set<string>();
+  const out: ItemInstance[] = [];
+  const add = (i: ItemInstance): void => {
+    if (seen.has(i.id)) return;
+    seen.add(i.id);
+    out.push(i);
+  };
+  for (const i of items) {
+    add(i);
+    if (i.contents) for (const c of gridItems(i.contents)) add(c);
+  }
+  return out;
+}
+
+function tally(items: readonly ItemInstance[], expand = true): Tally {
+  const map = new Map<string, RunSummary['items'][number]>();
+  let value = 0;
+  for (const i of expand ? flatten(items) : items) {
+    if (i.baseId === 'gold_coins') continue;
+    value += itemValue(i);
+    const key = `${i.baseId}|${i.rarity}`;
+    const row = map.get(key);
+    if (row) row.count += i.stack;
+    else map.set(key, { baseId: i.baseId, rarity: i.rarity, count: i.stack });
+  }
+  return { items: [...map.values()], value };
+}
+
+function summary(state: GameState, outcome: 'extracted' | 'dead', gold: number, t: Tally, extra: Partial<RunSummary>): RunSummary {
+  const run = state.run as RunState;
+  const hero = heroOf(state);
+  const start = run.start ?? { level: hero.level, traumas: [] };
+  const traumasGained: TraumaId[] = hero.mind.traumas.filter((x) => !start.traumas.includes(x));
+  const s: RunSummary = {
+    outcome,
+    dungeon: run.dungeon,
+    depth: run.depth,
+    counters: { ...run.counters },
+    gold,
+    items: t.items,
+    itemsValue: t.value,
+    levelsGained: hero.level - start.level,
+    traumasGained,
+    wounds: hero.body.wounds.map((w) => w.type),
+    ...extra,
+  };
+  return s;
+}
+
+export function extract(state: GameState, method: ExtractionMethod): Result<RunEvent[]> {
+  const run = requireRun(state);
+  if (!run) return fail('not_in_run');
+  if (!extractionMethods(state).includes(method)) return fail('unavailable', `cannot extract by ${method} now`);
+  const events: RunEvent[] = [];
+  performExtract(state, method, events, method === 'return_bell');
+  return ok(events);
+}
+
+/** Leave the dungeon alive (no validation): deposit coins, summary, status `extracted`. */
+export function performExtract(state: GameState, method: ExtractionMethod, events: RunEvent[], consumeBell: boolean): void {
+  const run = state.run as RunState;
+  const hero = heroOf(state);
+  if (consumeBell && consumeItems(hero, 'return_bell', 1).ok) {
+    events.push({ type: 'itemLost', baseId: 'return_bell', count: 1, reason: 'used' });
+    events.push({ type: 'log', text: 'The bell tolls once. Hands you cannot see drag you upward through the earth.', tone: 'info' });
+  }
+  const found = tally(flatten(carriedItems(hero)).filter((i) => i.foundThisRun), false);
+  const gold = bankCarriedCoins(state);
+  if (gold > 0) events.push({ type: 'gold', delta: gold, reason: 'deposited' });
+  run.room = null;
+  run.status = 'extracted';
+  run.ended = { outcome: 'extracted', method };
+  state.meta.extractions += 1;
+  const s = summary(state, 'extracted', gold, found, { method });
+  state.lastRun = s;
+  events.push({ type: 'extracted', method, summary: s });
+}
+
+// --- death --------------------------------------------------------------------------------------------------------
+
+export function die(state: GameState, cause: DeathCause): RunEvent[] {
+  const run = requireRun(state);
+  if (!run || run.status === 'dead' || run.status === 'extracted') return [];
+  const hero = heroOf(state);
+  const events: RunEvent[] = [];
+  const lost = loseCarried(hero);
+  const t = tally(lost);
+  let coins = 0;
+  for (const i of flatten(lost)) if (i.baseId === 'gold_coins') coins += i.stack;
+  for (const row of t.items) events.push({ type: 'itemLost', baseId: row.baseId, count: row.count, reason: 'death' });
+  if (coins > 0) events.push({ type: 'gold', delta: -coins, reason: 'lost' });
+  // a negative trauma from the ordeal (ADR 0007)
+  const ctx = genCtx(state);
+  const before = [...hero.mind.traumas];
+  addTrauma(hero.mind, 'randomNegative', ctx.rng);
+  const gained = hero.mind.traumas.filter((x) => !before.includes(x));
+  for (const g of gained) events.push({ type: 'trauma', trauma: g, gained: true });
+  // the Gravedigger's back-alley stitching: every wound the Surgeon could mend is mended (severed limbs and lost
+  // eyes stay: prosthetics); the mind is wrung out to at most DEATH_STRESS_CAP — the trauma is what remains
+  for (const w of [...hero.body.wounds]) if (w.type !== 'deathsDoorRecovery') healWound(hero.body, w.id);
+  if (hero.mind.stress > DEATH_STRESS_CAP) addStress(hero.mind, DEATH_STRESS_CAP - hero.mind.stress, { stressResist: 0, virtueChance: 0, reason: 'relief' }, ctx.rng);
+  // patched up to walk: Death's Door cleared by healing head and torso above 0
+  const maxHp = statsOf(state).stats.maxHp;
+  hero.statuses = [];
+  healBody(hero.body, Math.round((maxHp * DEATH_PATCH_HP_PCT) / 100), maxHp, ctx, 'torso');
+  healBody(hero.body, Math.max(1, Math.round(maxHp * 0.05)), maxHp, ctx, 'head');
+  healBody(hero.body, Math.round((maxHp * DEATH_PATCH_HP_PCT) / 100), maxHp, ctx);
+  run.room = null;
+  run.status = 'dead';
+  run.ended = { outcome: 'dead', cause };
+  state.meta.deaths += 1;
+  const s = summary(state, 'dead', coins, t, { cause });
+  state.lastRun = s;
+  events.push({ type: 'died', cause, summary: s });
+  return events;
+}
+
+// --- descend / return -------------------------------------------------------------------------------------------
+
+export function descend(state: GameState): Result<RunEvent[]> {
+  const run = requireRun(state);
+  if (!run) return fail('not_in_run');
+  if (run.status !== 'aftermath') return fail('invalid', 'only after the boss');
+  run.depth += 1;
+  run.counters.deepest = Math.max(run.counters.deepest, run.depth);
+  run.map = generateLevel(run.dungeon, run.depth, levelSeed(run, run.depth));
+  run.position = null;
+  run.previous = null;
+  run.attempts = {};
+  run.room = null;
+  run.status = 'map';
+  return ok([{ type: 'descended', depth: run.depth }]);
+}
+
+export function returnToVillage(state: GameState): Result {
+  const run = state.run;
+  if (!run) return fail('not_in_run');
+  if (run.status !== 'dead' && run.status !== 'extracted') return fail('invalid', 'the expedition is not over');
+  const hero = heroOf(state);
+  bankCarriedCoins(state);
+  for (const item of carriedItems(hero)) delete item.foundThisRun;
+  for (const item of gridItems(state.village.stash)) delete item.foundThisRun;
+  // a night in Gravenhold: HP back (mangled limbs stay at 0 until treated), fight-born statuses gone,
+  // the Death's Door recovery slept off, the virtue fades with the expedition (Mind docs).
+  const maxHp = statsOf({ ...state, run: null }).stats.maxHp;
+  hero.statuses = [];
+  for (const w of [...hero.body.wounds]) if (w.type === 'deathsDoorRecovery') healWound(hero.body, w.id);
+  healBody(hero.body, maxHp * 2, maxHp, { rng: seedRng(hashSeed(state.seed, 'rest', state.meta.expeditions)), ids: state.ids });
+  clearVirtue(hero.mind);
+  state.run = null;
+  state.meta.expeditions += 1;
+  restockShops(state);
+  return ok(undefined);
+}
+
+/** Unlock the next MVP dungeon after any boss kill; record progress. */
+export function recordBossKill(state: GameState, events: RunEvent[]): void {
+  const run = state.run as RunState;
+  const v = state.village;
+  v.progress[run.dungeon] = Math.max(v.progress[run.dungeon] ?? 0, run.depth);
+  for (const d of MVP_DUNGEONS) {
+    if (!v.unlockedDungeons.includes(d)) {
+      v.unlockedDungeons.push(d);
+      break;
+    }
+  }
+  run.counters.bossesKilled += 1;
+  state.meta.bossesKilled += 1;
+  xpHero(state, BOSS_XP_PER_DEPTH * run.depth, events);
+}

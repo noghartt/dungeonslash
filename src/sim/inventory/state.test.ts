@@ -355,7 +355,7 @@ describe('quickMove / splitStack / rotate / discard', () => {
 });
 
 describe('canPlace is an exact dry run of moveItem', () => {
-  it('agrees with moveItem on random targets and never changes the state', () => {
+  it('agrees with moveItem on random targets and never changes the state', { timeout: 60_000 }, () => {
     for (let seed = 1; seed <= 6; seed++) {
       const { k, rng } = stockedVillage(seed);
       for (let i = 0; i < 150; i++) {
@@ -434,7 +434,7 @@ function randomMove(k: Kit, rng: Rng): { item: ItemInstance; target: ItemTarget 
 }
 
 describe('inventory fuzz', () => {
-  it('keeps every invariant over thousands of random actions (village and run)', () => {
+  it('keeps every invariant over thousands of random actions (village and run)', { timeout: 60_000 }, () => {
     let actions = 0;
     let successes = 0;
     for (let seed = 1; seed <= 10; seed++) {

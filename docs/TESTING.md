@@ -177,14 +177,14 @@ yet (the contract stubs throw): it prints `area not implemented: sim/<area>.<fn>
 
 ## `pnpm sim:balance [--fights N]`
 
-Matrix of hero **archetypes** (`scripts/lib/sim-archetypes.mjs`: 4 origins × tiers `starter` (origin kit, L1), `l4`, `l8`,
-`l12` — level via `stats.grantXp`, points spent on seeded random allocatable tree nodes, gear = the kit's base ids
-regenerated with `items.generateItem` at the tier's ilvl/rarity) × **encounters** (`dungeon.rollEncounter` sampled per
-dungeon × depth × kind) run through `combat.simulateFight(hero, encounter, seed, {keepEvents: true})`.
-Flags: `--fights N` per cell (default 100), `--encounters M` (12), `--depths 1,2,3`, `--tiers`, `--origins`, `--kinds
+Matrix of hero **archetypes** (`scripts/lib/sim-archetypes.mjs`: 4 origins × tiers `starter` (origin kit, L1), `l4` (level 4 + shop
+supplies = sim-combat's `challenger`), `l8`, `l12` (the challenger levelled with `stats.grantXp`, points spent on seeded random
+allocatable tree nodes, gear = the kit's base ids regenerated with `items.generateItem` at the tier's ilvl/rarity); `starter`/
+`challenger` come from `src/sim/combat/balance.ts` — the builders the bands are written for — with a generic fallback) × **encounters** (every fight index rolls its own encounter — `dungeon.rollEncounter`, so the table weights hold — and all archetypes face the same rolls; until sim-world's lands, the weighted `data/enemies` tables instantiated at the depth) run through `combat.simulateFight(hero, encounter, seed, {keepEvents: true})`.
+Flags: `--fights N` per cell (default 100), `--depths 1,2,3`, `--tiers`, `--origins`, `--kinds
 combat,elite,boss`, `--dungeons`, `--light` (80), `--max-turns` (500), `--detail` (every cell), `--strict`, `--seed`.
 
-The table aggregates over origins and dungeons: **win** (and the min–max range across origins), mean/p90 **turns**
+The table aggregates over the 4 origins (one row per tier × dungeon × depth × kind): **win** (and the min–max range across origins), mean/p90 **turns**
 (= actions), **HP lost** (% of max), **stress** gained, **wounds**, **severed** limbs, consumables used and **deaths by
 cause** (share of lost fights, from the hero's `death` event). `artifacts/sim/balance.json` has every cell.
 
@@ -193,7 +193,7 @@ cause** (share of lost fights, from the hero's `death` event). `artifacts/sim/ba
 
 ````
 ```balance-targets
-[{"tier": "starter", "depth": 1, "kind": "combat", "win": [0.85, 0.95], "turns": [8, 20], "note": "…"}]
+[{"tier": "starter", "dungeon": "ossuary", "depth": 1, "kind": "combat", "win": [0.85, 0.95], "turns": [8, 20], "note": "…"}]
 ```
 ````
 
