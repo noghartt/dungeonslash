@@ -6,8 +6,11 @@ import {
   CREATURE_PARTS,
   DAMAGE_TYPES,
   DUNGEONS,
+  EYES,
   ITEM_BASES,
+  LIGHT_BANDS,
   OILS,
+  ORIGINS,
   PART_ROLES,
   RARITIES,
   RULE_FLAGS,
@@ -32,10 +35,16 @@ const DAMAGE_TYPE_SET = new Set<string>(DAMAGE_TYPES);
 const OIL_SET = new Set<string>(OILS);
 const RARITY_SET = new Set<string>(RARITIES);
 const RULE_FLAG_SET = new Set<string>(RULE_FLAGS);
+const EYE_SET = new Set<string>(EYES);
+const ORIGIN_SET = new Set<string>(ORIGINS);
+const LIGHT_BAND_SET = new Set<string>(LIGHT_BANDS);
 const PART_SELECTOR_SET = new Set<string>(['random', 'called', 'worst', 'all', ...CREATURE_PARTS, ...PART_ROLES]);
-/** Statuses that persist outside combat (sim-world #51). */
+/** Statuses that persist outside combat (sim-world #51, rev-fable B4). */
 const PERSISTENT_EVENT_STATUSES = new Set<string>(['bleed', 'blight']);
-/** Agreed loot table ids from sim-items (#49) / sim-world (#51). */
+/**
+ * Agreed loot table ids from sim-items (#49) / sim-world (#51).
+ * TODO: validate against LOOT_TABLES once sim-items lands on main.
+ */
 const AGREED_LOOT_TABLES = new Set<string>([
   'ossuary_treasure',
   'ossuary_curio',
@@ -48,6 +57,23 @@ const AGREED_LOOT_TABLES = new Set<string>([
   'scrolls_any',
   'valuables_any',
   'gear_any',
+]);
+/** Shared diorama prop keys (14 total) for the art team (rev-fable N3). */
+const SHARED_ART_PROPS = new Set<string>([
+  'statue',
+  'altar',
+  'font',
+  'cart',
+  'chest',
+  'corpse',
+  'mirror',
+  'door',
+  'pillar',
+  'organ',
+  'window',
+  'pilgrims',
+  'lectern',
+  'hooks',
 ]);
 
 function validateBonus(bonus: Bonus, ctx: string): void {
@@ -90,6 +116,9 @@ function validateEffect(effect: Effect, ctx: string): void {
       expect(WOUND_SET.has(effect.wound), `${ctx}: unknown wound ${effect.wound}`).toBe(true);
       if (effect.part !== undefined) {
         expect(PART_SELECTOR_SET.has(effect.part), `${ctx}: unknown wound part ${effect.part}`).toBe(true);
+      }
+      if (effect.eye !== undefined) {
+        expect(EYE_SET.has(effect.eye), `${ctx}: unknown wound eye ${effect.eye}`).toBe(true);
       }
       break;
     case 'treatWound':
@@ -195,12 +224,18 @@ describe('event registry (src/data/events)', () => {
       expect(event.text.trim().length, `${event.id}: text too short`).toBeGreaterThanOrEqual(80);
       expect(event.text.length, `${event.id}: text too long`).toBeLessThanOrEqual(520);
       expect(event.weight, `${event.id}: negative weight`).toBeGreaterThanOrEqual(0);
+      expect(event.once, `${event.id}: must be once: true to prevent repeat exploits`).toBe(true);
+      expect(event.art && SHARED_ART_PROPS.has(event.art), `${event.id}: art '${event.art}' not in shared prop list`).toBe(true);
       if (event.minDepth !== undefined) {
         expect(event.minDepth, `${event.id}: minDepth < 1`).toBeGreaterThanOrEqual(1);
       }
 
       expect(event.choices.length, `${event.id}: must have 2-3 choices`).toBeGreaterThanOrEqual(2);
       expect(event.choices.length, `${event.id}: must have 2-3 choices`).toBeLessThanOrEqual(3);
+      expect(
+        event.choices.some((c) => c.requires === undefined),
+        `${event.id}: must have at least one unconditional choice`,
+      ).toBe(true);
 
       const choiceIds = new Set<string>();
       for (const choice of event.choices) {
@@ -257,9 +292,22 @@ describe('event registry (src/data/events)', () => {
           }
           if (choice.requires.gold !== undefined) {
             expect(choice.requires.gold, `${cctx}: required gold <= 0`).toBeGreaterThan(0);
+            expect(choice.requires.consumesGold, `${cctx}: gold-gated choice must set consumesGold: true`).toBe(true);
           }
           if (choice.requires.hp !== undefined) {
             expect(choice.requires.hp, `${cctx}: required hp <= 0`).toBeGreaterThan(0);
+          }
+          if (choice.requires.trauma !== undefined) {
+            expect(TRAUMA_SET.has(choice.requires.trauma), `${cctx}: unknown required trauma ${choice.requires.trauma}`).toBe(true);
+          }
+          if (choice.requires.origin !== undefined) {
+            expect(ORIGIN_SET.has(choice.requires.origin), `${cctx}: unknown required origin ${choice.requires.origin}`).toBe(true);
+          }
+          if (choice.requires.lightBands !== undefined) {
+            expect(choice.requires.lightBands.length, `${cctx}: empty lightBands`).toBeGreaterThan(0);
+            for (const b of choice.requires.lightBands) {
+              expect(LIGHT_BAND_SET.has(b), `${cctx}: unknown lightBand ${b}`).toBe(true);
+            }
           }
         }
 
@@ -292,27 +340,35 @@ describe('event registry (src/data/events)', () => {
     }
   });
 
-  it('connects all flag chains and next chains cleanly, and is plain JSON', () => {
-    const flagsSet = new Set<string>();
+  it('connects and clears all flag chains and next chains cleanly, and is plain JSON', () => {
+    const flagsSetTrue = new Set<string>();
+    const flagsCleared = new Set<string>();
     const flagsRequired = new Set<string>();
     const nextTargets = new Set<string>();
 
     for (const event of EVENTS) {
+      if (event.requiresFlag) flagsRequired.add(event.requiresFlag);
       for (const choice of event.choices) {
         if (choice.requires?.flag) flagsRequired.add(choice.requires.flag);
         for (const outcome of [...choice.success, ...(choice.failure ?? [])]) {
           if (outcome.next) nextTargets.add(outcome.next);
           for (const effect of outcome.effects) {
-            if (effect.kind === 'flag') flagsSet.add(effect.key);
+            if (effect.kind === 'flag') {
+              if (effect.value === true) flagsSetTrue.add(effect.key);
+              if (effect.value === false) flagsCleared.add(effect.key);
+            }
           }
         }
       }
     }
 
-    expect(flagsSet.size).toBeGreaterThanOrEqual(3);
+    expect(flagsSetTrue.size).toBeGreaterThanOrEqual(3);
     expect(flagsRequired.size).toBeGreaterThanOrEqual(3);
     for (const flag of flagsRequired) {
-      expect(flagsSet.has(flag), `required flag '${flag}' is never set by any event`).toBe(true);
+      expect(flagsSetTrue.has(flag), `required flag '${flag}' is never set true by any event`).toBe(true);
+    }
+    for (const flag of flagsSetTrue) {
+      expect(flagsCleared.has(flag), `story flag '${flag}' is set true but never cleared (value: false)`).toBe(true);
     }
 
     expect(nextTargets.size).toBeGreaterThanOrEqual(1);

@@ -10,9 +10,10 @@ export const COMMON_EVENTS: EventDef[] = [
     kind: 'event',
     title: 'The Ash-Veiled Pilgrims',
     text: 'Three stooped wayfarers crouch around a cold tin brazier, their faces smeared thick with grey hearth-ash and bound in ragged strips of shroud. They neither shiver nor blink in the damp gloom, chanting a slow reckoning of sins committed above ground. One extends a cracked wooden bowl without raising her head.',
-    art: 'ash_pilgrims',
+    art: 'pilgrims',
     minDepth: 1,
     weight: 10,
+    once: true,
     choices: [
       {
         id: 'share_ration',
@@ -25,7 +26,7 @@ export const COMMON_EVENTS: EventDef[] = [
               { kind: 'flag', key: 'pilgrim_ash_blessing', value: true },
               { kind: 'stress', amount: -22 },
               { kind: 'item', baseId: 'smelling_salts', count: 1 },
-              { kind: 'xp', amount: 30 },
+              { kind: 'xp', amount: 15 },
             ],
           },
         ],
@@ -33,7 +34,7 @@ export const COMMON_EVENTS: EventDef[] = [
       {
         id: 'give_alms_gold',
         label: 'Drop thirty gold pieces into their cold brazier',
-        requires: { gold: 30 },
+        requires: { gold: 30, consumesGold: true },
         success: [
           {
             text: 'They bow in lockstep as the coins settle in the ash. One traces a crooked mark across your cloak and hands you a waxed taper that burns clean and bright.',
@@ -79,7 +80,7 @@ export const COMMON_EVENTS: EventDef[] = [
     kind: 'event',
     title: 'The Weeping Statue',
     text: 'A pitted marble saint stands alone at a damp crossing, her carved eyes streaming dark brine that smells faintly of iron and rain. Candles melted to stumps ring her cracked plinth, alongside rusted needles and tarnished offerings left by older delvers. The black tears hiss softly wherever they strike the flagstones.',
-    art: 'weeping_statue',
+    art: 'statue',
     minDepth: 1,
     weight: 10,
     once: true,
@@ -149,7 +150,7 @@ export const COMMON_EVENTS: EventDef[] = [
             effects: [
               { kind: 'item', baseId: 'medallion_of_saints', rarity: 'magic' },
               { kind: 'stress', amount: -16 },
-              { kind: 'xp', amount: 40 },
+              { kind: 'xp', amount: 20 },
             ],
           },
         ],
@@ -162,7 +163,7 @@ export const COMMON_EVENTS: EventDef[] = [
     kind: 'event',
     title: 'The Starving Child in the Alcove',
     text: 'Huddled in a recessed stone bench is a rail-thin waif wrapped in a man\'s torn greatcoat, gnawing on a strip of boiled boot-leather. Its eyes shine far too wide in the torchlight, reflecting amber like a cellar hound\'s, while small bruised fingers clutch a tarnished silver locket. No living child could have walked this deep alone.',
-    art: 'starving_child',
+    art: 'pilgrims',
     minDepth: 1,
     weight: 9,
     once: true,
@@ -192,7 +193,7 @@ export const COMMON_EVENTS: EventDef[] = [
             effects: [
               { kind: 'gold', amount: [30, 55] },
               { kind: 'item', baseId: 'bandage', count: 1 },
-              { kind: 'xp', amount: 35 },
+              { kind: 'xp', amount: 18 },
             ],
           },
         ],
@@ -228,7 +229,7 @@ export const COMMON_EVENTS: EventDef[] = [
     kind: 'event',
     title: 'The Dying Hunter',
     text: 'Slumped against a blood-slick column sits a veteran of Gravenhold, one leg sheared off below the knee and cinched tight with a snapped belt. A smoked flintlock rests useless across his lap, and a wax-sealed tin hangs from his pale neck. "Swear you\'ll find my dead-drop ahead," he wheezes, "before the dark takes what I earned."',
-    art: 'dying_hunter',
+    art: 'corpse',
     minDepth: 1,
     weight: 10,
     once: true,
@@ -243,7 +244,7 @@ export const COMMON_EVENTS: EventDef[] = [
               { kind: 'flag', key: 'dying_hunter_oath', value: true },
               { kind: 'item', baseId: 'quicksilver_bullets', count: 2 },
               { kind: 'stress', amount: 10 },
-              { kind: 'xp', amount: 30 },
+              { kind: 'xp', amount: 15 },
             ],
           },
         ],
@@ -298,7 +299,7 @@ export const COMMON_EVENTS: EventDef[] = [
     kind: 'event',
     title: 'The Quicksilver Mirror',
     text: 'Leaning upright in a dry recess stands a tall tarnished looking-glass framed in blackened pewter, spotless amid the damp rot. Within its cold silver pane stands your own likeness—except both sockets are hollowed dark and stitched shut with wet red thread. The reflection tilts its head a beat after you do.',
-    art: 'quicksilver_mirror',
+    art: 'mirror',
     minDepth: 1,
     weight: 9,
     once: true,
@@ -333,7 +334,7 @@ export const COMMON_EVENTS: EventDef[] = [
           {
             text: 'A sudden needle-pain lances behind your brow as the reflection reaches toward the glass. Warm blood blurs your left sight before you wrench free.',
             effects: [
-              { kind: 'wound', wound: 'eyeInjured', part: 'head', chance: 0.65 },
+              { kind: 'wound', wound: 'eyeInjured', part: 'head', eye: 'eyeL', chance: 0.65 },
               { kind: 'stress', amount: 28 },
               { kind: 'damage', damageType: 'occult', amount: { min: 8, max: 14 } },
             ],
@@ -385,7 +386,7 @@ export const COMMON_EVENTS: EventDef[] = [
     kind: 'event',
     title: 'The Lantern-Beggar',
     text: 'Beneath a crumbling archway sits a hunched figure clutching a cold iron hurricane-lantern to his chest, shivering violently in the dark. His teeth click together like dice as he begs for a single spark of tallow, promising secrets of the passages ahead. Around his waist clink sealed apothecary vials.',
-    art: 'lantern_beggar',
+    art: 'pilgrims',
     minDepth: 1,
     weight: 9,
     once: true,
@@ -409,6 +410,7 @@ export const COMMON_EVENTS: EventDef[] = [
       {
         id: 'share_own_flame',
         label: 'Dip your own torch to light his wick, spending your own fuel',
+        requires: { lightBands: ['radiant', 'dim', 'shadowy'] },
         success: [
           {
             text: 'Your light dims as his lantern flares bright. He mutters a hurried blessing and presses a tarnished sapphire into your palm before vanishing down a side stair.',
@@ -454,7 +456,7 @@ export const COMMON_EVENTS: EventDef[] = [
     kind: 'event',
     title: 'The Ash-Smeared Waystone',
     text: 'At a fork in the damp corridor rises a knee-high boundary stone daubed with fresh hearth-ash and ringed by three unlit candle stubs. Scratched into its hollow base is the crooked road-sigil of the Ash-Veiled Pilgrims. A loose capstone sits flush atop the cairn, heavy with hidden wax.',
-    art: 'pilgrim_waystone',
+    art: 'altar',
     minDepth: 1,
     weight: 8,
     once: true,
@@ -465,13 +467,14 @@ export const COMMON_EVENTS: EventDef[] = [
         requires: { flag: 'pilgrim_ash_blessing' },
         success: [
           {
-            text: 'The capstone lifts easily to your touch. Beneath rests a pilgrim\'s secret cache—clean rations, bright tallow, and a calm that steadies your stride.',
+            text: 'The ash-mark flakes away as the capstone lifts easily to your touch. Beneath rests a pilgrim\'s secret cache—clean rations, bright tallow, and a calm that steadies your stride.',
             effects: [
+              { kind: 'flag', key: 'pilgrim_ash_blessing', value: false },
               { kind: 'item', baseId: 'ration', count: 2 },
               { kind: 'item', baseId: 'torch_bundle', count: 1 },
               { kind: 'item', baseId: 'greater_blood_vial', count: 1 },
               { kind: 'stress', amount: -20 },
-              { kind: 'xp', amount: 45 },
+              { kind: 'xp', amount: 22 },
             ],
           },
         ],
@@ -521,7 +524,7 @@ export const COMMON_EVENTS: EventDef[] = [
     kind: 'event',
     title: 'The Quicksilver Trail',
     text: 'Spent brass casings and dried black blood lead into a shadowed side-niche where a tarpaulin covers an iron-bound footlocker. A crooked chalk mark—three slashes crossed by a hook—is scrawled beside the lintel. The iron clasp looks freshly oiled, though faint scraping echoes from inside.',
-    art: 'hunter_cache',
+    art: 'chest',
     minDepth: 1,
     weight: 8,
     once: true,
@@ -532,12 +535,13 @@ export const COMMON_EVENTS: EventDef[] = [
         requires: { flag: 'dying_hunter_oath' },
         success: [
           {
-            text: 'The secret catch beneath the rim clicks open cleanly, bypassing the decoy chest entirely. Inside waits the veteran\'s true hoard of silvered gear and coin.',
+            text: 'The secret catch beneath the rim clicks open cleanly, bypassing the decoy chest entirely. Your oath fulfilled, you claim the veteran\'s true hoard of silvered gear and coin.',
             effects: [
+              { kind: 'flag', key: 'dying_hunter_oath', value: false },
               { kind: 'loot', table: 'gear_any' },
               { kind: 'item', baseId: 'quicksilver_bullets', count: 2 },
               { kind: 'gold', amount: [55, 90] },
-              { kind: 'xp', amount: 55 },
+              { kind: 'xp', amount: 25 },
             ],
           },
         ],
@@ -558,7 +562,7 @@ export const COMMON_EVENTS: EventDef[] = [
                 positive: true,
                 bonus: { modifiers: [{ target: 'trapSense', kind: 'flat', value: 8 }] },
               },
-              { kind: 'xp', amount: 35 },
+              { kind: 'xp', amount: 18 },
             ],
           },
         ],
@@ -593,8 +597,8 @@ export const COMMON_EVENTS: EventDef[] = [
     kind: 'event',
     title: "The Apothecary's Wrecked Trunk",
     text: 'Beneath a fallen lintel lies an iron-bound physician\'s chest, half its green glass phials smashed into a pungent puddle of camphor, ether, and black venom. Several stoppered bottles survive intact in the splintered velvet trays, their paper labels soaked blank by seepage. Fumes curl sharp and dizzying into the corridor.',
-    art: 'apothecary_trunk',
-    minDepth: 1,
+    art: 'chest',
+    minDepth: 2,
     weight: 9,
     once: true,
     choices: [
@@ -609,7 +613,7 @@ export const COMMON_EVENTS: EventDef[] = [
               { kind: 'item', baseId: 'laudanum', count: 1 },
               { kind: 'item', baseId: 'antiseptic', count: 1 },
               { kind: 'item', baseId: 'antidote', count: 1 },
-              { kind: 'xp', amount: 30 },
+              { kind: 'xp', amount: 15 },
             ],
           },
         ],
@@ -630,10 +634,19 @@ export const COMMON_EVENTS: EventDef[] = [
         check: { attributes: ['LCK'], difficulty: 13 },
         success: [
           {
-            text: 'Fortune favours quick hands: both sealed bottles turn out to be potent blood-restoratives.',
+            weight: 2,
+            text: 'Your glove closes around two sound vials of blood tonic and a clean cedar splint before the fumes force you back.',
+            effects: [
+              { kind: 'item', baseId: 'blood_vial', count: 1 },
+              { kind: 'item', baseId: 'splint', count: 1 },
+            ],
+          },
+          {
+            weight: 1,
+            text: 'Fortune favours quick hands: both intact flasks hold rich restorative blood and rare apothecary laudanum.',
             effects: [
               { kind: 'item', baseId: 'greater_blood_vial', count: 1 },
-              { kind: 'item', baseId: 'splint', count: 1 },
+              { kind: 'item', baseId: 'laudanum', count: 1 },
             ],
           },
         ],
@@ -650,15 +663,25 @@ export const COMMON_EVENTS: EventDef[] = [
       },
       {
         id: 'salvage_box_frame',
-        label: 'Carefully test the velvet false bottom with a steady intellect',
-        requires: { attributes: { INT: 13 } },
+        label: 'Disarm the needle-latch on the Guild contraband compartment',
+        check: { attributes: ['INT'], difficulty: 16 },
         success: [
           {
-            text: 'You recognise a Guild apothecary\'s contraband compartment. Beneath the velvet tray rests a clean surgical kit and a sealed phial of Lethe water.',
+            text: 'You unhook the poisoned spring beneath the velvet tray and lift out a sealed phial of Lethe water alongside a clean surgical kit.',
             effects: [
               { kind: 'item', baseId: 'field_surgery_kit', count: 1 },
               { kind: 'item', baseId: 'lethe_water', count: 1 },
-              { kind: 'xp', amount: 40 },
+              { kind: 'xp', amount: 22 },
+            ],
+          },
+        ],
+        failure: [
+          {
+            text: 'The hidden Guild needle snaps through your thumb, flooding your veins with grey venom as the false bottom jams fast.',
+            effects: [
+              { kind: 'damage', damageType: 'pierce', amount: { min: 10, max: 16 } },
+              { kind: 'status', status: 'blight', duration: -1, potency: 3, stacks: 1 },
+              { kind: 'stress', amount: 16 },
             ],
           },
         ],
@@ -671,9 +694,10 @@ export const COMMON_EVENTS: EventDef[] = [
     kind: 'event',
     title: 'The Black-Water Basin',
     text: 'Dark mineral water trickles from a cracked gargoyle\'s throat into a shallow stone font, rippling in slow rings despite the stillness of the chamber. Tarnished coins glitter at the bottom beside an ivory scroll-case half-submerged in silt. The water smells cold, metallic, and faintly sweet.',
-    art: 'black_basin',
+    art: 'font',
     minDepth: 1,
     weight: 9,
+    once: true,
     choices: [
       {
         id: 'drink_black_water',
@@ -681,11 +705,21 @@ export const COMMON_EVENTS: EventDef[] = [
         check: { attributes: ['VIT'], difficulty: 13 },
         success: [
           {
+            weight: 2,
             text: 'Iron-cold clarity floods your chest, dulling hunger and knitting torn sinew with austere vigour.',
             effects: [
               { kind: 'heal', amount: { min: 16, max: 26 }, part: 'all' },
               { kind: 'feed' },
               { kind: 'stress', amount: -10 },
+            ],
+          },
+          {
+            weight: 1,
+            text: 'The bitter mineral draught burns straight to your marrow, leaving your stomach hardened against the dungeon\'s filth.',
+            effects: [
+              { kind: 'heal', amount: { min: 14, max: 22 }, part: 'all' },
+              { kind: 'feed' },
+              { kind: 'trauma', trauma: 'iron_gut', chance: 0.35 },
             ],
           },
         ],
@@ -703,10 +737,33 @@ export const COMMON_EVENTS: EventDef[] = [
       {
         id: 'toss_coin_for_omen',
         label: 'Cast forty gold pieces into the black mirror for fortune',
-        requires: { gold: 40 },
+        requires: { gold: 40, consumesGold: true },
         success: [
           {
-            text: 'Your gold sinks without a splash. From the throat of the gargoyle drops a heavy, cold ring, and your mind clears of dread.',
+            weight: 3,
+            text: 'Your gold sinks without a splash. The water stills to obsidian glass, easing the tremor behind your eyes and blessing your search.',
+            effects: [
+              { kind: 'stress', amount: -20 },
+              {
+                kind: 'buff',
+                name: 'Omen of Dark Water',
+                rooms: 5,
+                positive: true,
+                bonus: { modifiers: [{ target: 'magicFind', kind: 'flat', value: 20 }] },
+              },
+            ],
+          },
+          {
+            weight: 2,
+            text: 'Ripples circle outward once and the gargoyle spits a tarnished silver ring onto the stone lip.',
+            effects: [
+              { kind: 'item', baseId: 'silver_ring', rarity: 'magic' },
+              { kind: 'stress', amount: -12 },
+            ],
+          },
+          {
+            weight: 1,
+            text: 'Your coin vanishes into the dark throat, and from beneath the silt rises a gleaming, unblemished ring of rare workmanship.',
             effects: [
               { kind: 'item', baseId: 'silver_ring', rarity: 'rare' },
               { kind: 'stress', amount: -16 },
@@ -757,7 +814,7 @@ export const COMMON_EVENTS: EventDef[] = [
     kind: 'event',
     title: 'The Iron Alms-Box',
     text: 'Bolted to a scarred crossroads pillar sits a rusted iron alms-box crowned with an engraved skull, its coin-slot bent wide enough for a gaunt hand to slip inside. Old brown stains crust the jagged rim of the slot, yet heavy metal clinks softly within when you nudge the side. Greed has fed this box before.',
-    art: 'iron_alms_box',
+    art: 'chest',
     minDepth: 2,
     weight: 8,
     once: true,
@@ -798,7 +855,7 @@ export const COMMON_EVENTS: EventDef[] = [
             effects: [
               { kind: 'gold', amount: [60, 100] },
               { kind: 'item', baseId: 'onyx' },
-              { kind: 'xp', amount: 35 },
+              { kind: 'xp', amount: 18 },
             ],
           },
         ],
@@ -815,7 +872,7 @@ export const COMMON_EVENTS: EventDef[] = [
       {
         id: 'drop_tithe_in_slot',
         label: 'Feed thirty coins to the iron skull and ask nothing in return',
-        requires: { gold: 30 },
+        requires: { gold: 30, consumesGold: true },
         success: [
           {
             text: 'The coins vanish into the iron throat with a resonant toll. The dread pressing at your temples loosens, and fortune seems to tilt faintly in your favour.',
@@ -845,7 +902,7 @@ export const COMMON_EVENTS: EventDef[] = [
     kind: 'event',
     title: 'The Corpse-Cartographer',
     text: 'A desiccated surveyor leans rigid against a damp stairwell, his brass compass still clamped between stiffening fingers and an ink-stylus jammed clean through his own ribs. Half-chewed vellum charts sprawl across his knees, covered in shaky red lines marking traps, dead-ends, and vaulted hoards. His cracked oil-lamp still holds a finger of clear spirits.',
-    art: 'corpse_cartographer',
+    art: 'corpse',
     minDepth: 2,
     weight: 8,
     once: true,
@@ -859,7 +916,7 @@ export const COMMON_EVENTS: EventDef[] = [
             text: 'Beneath the mad marginalia, the dead man\'s drafting is exact. Every chamber and ambush-choke ahead unfolds clearly in your mind.',
             effects: [
               { kind: 'reveal', what: 'map' },
-              { kind: 'xp', amount: 50 },
+              { kind: 'xp', amount: 25 },
               {
                 kind: 'buff',
                 name: "Surveyor's Notes",
@@ -908,7 +965,7 @@ export const COMMON_EVENTS: EventDef[] = [
             effects: [
               { kind: 'light', amount: 18 },
               { kind: 'stress', amount: -14 },
-              { kind: 'xp', amount: 25 },
+              { kind: 'xp', amount: 12 },
             ],
           },
         ],
@@ -921,7 +978,7 @@ export const COMMON_EVENTS: EventDef[] = [
     kind: 'event',
     title: 'The Breathing Cellar-Door',
     text: 'Set flush into the worn flagstones lies an iron-strapped trapdoor whose rusted ring vibrates with a slow, steady thump from beneath. Warm air smelling of wet copper and old incense seeps up through the cracks, making your torch-flame bend sideways. Something waits below in a room not marked on any plan.',
-    art: 'cellar_trapdoor',
+    art: 'door',
     minDepth: 2,
     weight: 7,
     once: true,
@@ -933,7 +990,7 @@ export const COMMON_EVENTS: EventDef[] = [
         success: [
           {
             text: 'Rust rains from the hinges as the heavy oak lifts. Steep, narrow steps descend into a candle-lit cellar thick with iron scent.',
-            effects: [{ kind: 'xp', amount: 30 }],
+            effects: [{ kind: 'xp', amount: 15 }],
             next: 'whispering_cellar',
           },
         ],
@@ -957,7 +1014,7 @@ export const COMMON_EVENTS: EventDef[] = [
             text: 'Not a monster\'s heart—a slow bellows feeding an abandoned reliquary stove. Forewarned, you unbolt the iron latch and descend without fear.',
             effects: [
               { kind: 'stress', amount: -8 },
-              { kind: 'xp', amount: 35 },
+              { kind: 'xp', amount: 18 },
             ],
             next: 'whispering_cellar',
           },
@@ -984,7 +1041,7 @@ export const COMMON_EVENTS: EventDef[] = [
     kind: 'event',
     title: 'The Reliquary Cellar',
     text: 'At the foot of the steep stair stands a cramped stone vault lined with melted votives, an untouched reliquary coffer, and a blackened iron idol weeping greasy smoke. The idol\'s hollow eyes reflect your torch brighter than gold, promising power to whoever carries its weight upward. The stair behind you creaks with drafts.',
-    art: 'reliquary_cellar',
+    art: 'door',
     minDepth: 2,
     weight: 0,
     once: true,
