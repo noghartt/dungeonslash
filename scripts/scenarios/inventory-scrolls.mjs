@@ -28,6 +28,15 @@ export async function run(t) {
   await t.waitForTestId('item-tooltip-warning');
   const text = await t.text('item-tooltip-warning');
   t.assert(/Sealed/.test(text) && /2 scroll slots/.test(text), `seal reason, got "${text}"`);
+  // what the spell does (sim/combat describeSpell), with this sealed slot's unmet requirement
+  await t.waitForTestId('item-tooltip-spell');
+  const spell = await t.eval(() => {
+    const box = document.querySelector('[data-testid="item-tooltip-spell"]');
+    return { effects: box.querySelectorAll('.inv-tip__spell-effect').length, unmet: [...box.querySelectorAll('[data-met="false"]')].map((e) => e.textContent) };
+  });
+  t.log(`spell tooltip: ${JSON.stringify(spell)}`);
+  t.assert(spell.effects > 0, 'the scroll tooltip says what the spell does');
+  t.assert(spell.unmet.some((x) => /slot/i.test(x)), 'the sealed copy shows its unmet slot requirement');
   await t.screenshot('sealed-slot');
 
   t.step('unprepare it by hand: the scroll goes back to the bags, nothing is lost');

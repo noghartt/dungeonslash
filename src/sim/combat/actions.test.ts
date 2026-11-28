@@ -13,8 +13,9 @@ import type { CombatEvent, Combatant, CombatantPart, Hero, TacticRule } from '..
 import { inflict } from './damage';
 import { runAction, skillAction } from './effects';
 import { partOf } from './fight';
-import { checkSpellRequirements, command, fleeChance, isOver, simulateFight, validateTactics } from './index';
+import { checkSpellRequirements, command, fleeChance, isOver, scrollSlotsNow, simulateFight, validateTactics } from './index';
 import { reachable, weaponFor, skillSources } from './tactics';
+import { XP_MULT } from './tuning';
 import { actNext, beltCount, encounterOf, eventsOf, genContext, give, makeHero, setHeroStat, startFight } from './testkit';
 
 const part = (c: Combatant, id: string): CombatantPart => partOf(c, id as never) as CombatantPart;
@@ -34,7 +35,7 @@ function tough(t: ReturnType<typeof startFight>): void {
 
 describe('player commands', () => {
   it('are queued, consumed at the hero turn in order, and beat the tactics', () => {
-    const t = startFight(makeHero('templar', { unbelt: ['ration', 'torch_bundle'], belt: { fire_bomb: 2 } }), ['skeleton_soldier', 'skeleton_soldier']);
+    const t = startFight(makeHero('templar', { quick: { fire_bomb: 2 } }), ['skeleton_soldier', 'skeleton_soldier']);
     tough(t);
     const slot = heroGrids(t.hero).belt!.items.find((p) => p.item.baseId === 'fire_bomb')!.x;
     expect(command(t.state, t.hero, { kind: 'useBeltItem', slot })).toEqual([{ type: 'commandQueued', command: { kind: 'useBeltItem', slot } }]);
@@ -64,7 +65,7 @@ describe('player commands', () => {
   });
 
   it('a chosen target is honoured; cancel empties the queue; the queue is bounded', () => {
-    const t = startFight(makeHero('templar', { unbelt: ['ration', 'torch_bundle'], belt: { throwing_knives: 3 } }), ['skeleton_soldier', 'skeleton_soldier', 'skeleton_archer']);
+    const t = startFight(makeHero('templar', { quick: { throwing_knives: 3 } }), ['skeleton_soldier', 'skeleton_soldier', 'skeleton_archer']);
     tough(t);
     const slot = heroGrids(t.hero).belt!.items.find((p) => p.item.baseId === 'throwing_knives')!.x;
     command(t.state, t.hero, { kind: 'useBeltItem', slot, target: t.enemies[2]!.id });
@@ -106,6 +107,16 @@ describe('fleeing', () => {
     expect(eventsOf(events, 'fleeAttempt')[0]).toMatchObject({ actor: 'hero', success: true });
     expect(t.state.outcome).toBe('fled');
     expect(events[events.length - 1]).toMatchObject({ type: 'combatEnd', outcome: 'fled' });
+    // contract-6: slipping past pays nothing, even for what fell before the hero ran.
+    const ran = startFight('hunter', ['bone_rat_swarm', 'grave_knight'], { seed: 5 });
+    inflict(ran.f, { actor: ran.heroC, target: ran.enemies[0]!, amount: 9999, damageType: 'pierce', part: ran.enemies[0]!.parts.find((p) => p.vital)!, crit: false, source: 'skill', raw: true });
+    setHeroStat(ran, 'fleeChance', 1000);
+    command(ran.state, ran.hero, { kind: 'flee' });
+    actNext(ran, ran.heroC);
+    const out = ran.step();
+    expect(ran.state.outcome).toBe('fled');
+    expect(eventsOf(out, 'xp')).toEqual([]);
+    expect(eventsOf(out, 'combatEnd')[0]!.result).toMatchObject({ outcome: 'fled', xp: 0, loot: [], kills: ['bone_rat_swarm'] });
     expect(t.state.result?.loot).toEqual([]);
   });
 
@@ -126,18 +137,29 @@ describe('fleeing', () => {
     expect(t.state.tally!.fleeAttempts).toBeGreaterThan(0);
   });
 
-  it('is impossible where the room forbids it or a leg is ruined', () => {
+  it('is impossible where the room forbids it or both legs are ruined; on one leg it is a crawl at a third of the chance (R5)', () => {
     const boss = startFight('templar', ['bone_warden'], { context: { canFlee: false } });
     expect(fleeChance(boss.state, boss.hero)).toBe(0);
     expect(command(boss.state, boss.hero, { kind: 'flee' })[0]).toMatchObject({ type: 'commandRejected', reason: 'cannot_flee' });
+    const whole = startFight(makeHero('templar'), ['skeleton_soldier']);
+    const full = fleeChance(whole.state, whole.hero);
     const hero = makeHero('templar');
     hero.body.parts.legL = { hp: 0, condition: 'mangled' };
     hero.body.wounds.push({ id: 'w1', type: 'mangled', part: 'legL', roomsUntreated: 0, treated: false });
     const lame = startFight(hero, ['skeleton_soldier']);
-    expect(fleeChance(lame.state, lame.hero)).toBe(0);
-    expect(command(lame.state, lame.hero, { kind: 'flee' })[0]).toMatchObject({ reason: 'cannot_flee' });
-    lame.state.tactics = only({ when: [{ kind: 'always' }], do: { kind: 'flee' } });
-    expect(eventsOf(heroTurn(lame), 'fleeAttempt')).toHaveLength(0);
+    expect(fleeChance(lame.state, lame.hero)).toBe(Math.max(1, Math.round(full / 3)));
+    expect(fleeChance(lame.state, lame.hero)).toBeGreaterThan(0);
+    expect(command(lame.state, lame.hero, { kind: 'flee' })[0]).toMatchObject({ type: 'commandQueued' });
+    expect(eventsOf(heroTurn(lame), 'fleeAttempt')).toHaveLength(1);
+    const none = makeHero('templar');
+    none.body.parts.legL = { hp: 0, condition: 'mangled' };
+    none.body.parts.legR = { hp: 0, condition: 'mangled' };
+    none.body.wounds.push({ id: 'w1', type: 'mangled', part: 'legL', roomsUntreated: 0, treated: false }, { id: 'w2', type: 'mangled', part: 'legR', roomsUntreated: 0, treated: false });
+    const legless = startFight(none, ['skeleton_soldier']);
+    expect(fleeChance(legless.state, legless.hero)).toBe(0);
+    expect(command(legless.state, legless.hero, { kind: 'flee' })[0]).toMatchObject({ reason: 'cannot_flee' });
+    legless.state.tactics = only({ when: [{ kind: 'always' }], do: { kind: 'flee' } });
+    expect(eventsOf(heroTurn(legless), 'fleeAttempt')).toHaveLength(0);
   });
 });
 
@@ -205,7 +227,7 @@ describe('belt items and ammo', () => {
   });
 
   it('oils coat the weapon: an elemental rider on every weapon hit, for a number of fights', () => {
-    const hero = makeHero('templar', { unbelt: ['ration', 'torch_bundle'], belt: { holy_water: 1 } });
+    const hero = makeHero('templar', { quick: { holy_water: 1 } });
     const t = startFight(hero, ['skeleton_soldier']);
     tough(t);
     const slot = heroGrids(t.hero).belt!.items.find((p) => p.item.baseId === 'holy_water')!.x;
@@ -334,6 +356,7 @@ describe('scrolls and tomes', () => {
     runAction(t.f, t.enemies[0]!, concuss, [t.heroC], 'skill');
     expect(t.hero.body.wounds.map((w) => w.type)).toContain('concussion');
     expect(checkSpellRequirements(t.hero, 'ember_volley', 'scroll', t.state)).toEqual({ ok: false, failed: ['attribute'] });
+    expect([scrollSlotsNow(t.hero, t.state), scrollSlotsNow(makeHero('hunter')), scrollSlotsNow(makeHero('occultist'))]).toEqual([0, 1, 2]);
     const events = heroTurn(t);
     expect(eventsOf(events, 'spellCast')).toEqual([]);
     expect(eventsOf(events, 'spellFailed')[0]).toMatchObject({ spellId: 'ember_volley', failed: ['attribute'] });
@@ -578,18 +601,27 @@ describe('corpses and summons', () => {
     const end = t.step();
     const result = eventsOf(end, 'combatEnd')[0]!.result;
     expect(result.kills.sort()).toEqual(['crypt_acolyte', 'skeleton_soldier']);
-    expect(result.xp).toBe(12 + 15);
+    expect(result.xp).toBe((12 + 15) * XP_MULT);
 
     const boss = startFight('templar', ['bone_warden'], { seed: 1, context: { canFlee: false } });
     tough(boss);
     boss.heroC.stats.speed = 1;
     boss.state.tally!.heroLayers!.speed = [1, 0, 1];
-    for (const p of boss.heroC.parts) p.armor = 100000;
+    // Nobody dies in this one: the hero only watches, and nothing the Warden or his dead do can hurt.
+    boss.hero.tactics = [];
+    boss.state.tactics = [];
     let most = 0;
     for (let i = 0; i < 150 && !boss.state.outcome; i++) {
+      for (const c of boss.state.combatants) {
+        if (c.side !== 'enemy' || !c.alive) continue;
+        c.stats.physDamage = -100;
+        for (const p of c.parts) p.hp = p.maxHp = 1000;
+        c.hp = c.maxHp = c.parts.length * 1000;
+      }
       boss.step();
       most = Math.max(most, boss.state.combatants.filter((c) => c.alive && c.side === 'enemy' && c.kind === 'summon').length);
     }
+    expect(boss.state.outcome).toBeNull();
     expect(most).toBe(2);
   });
 });
@@ -626,9 +658,9 @@ describe('XP and loot', () => {
   it('victory pays XP scaled by level and xpGain, and rolls the loot tables of the slain', () => {
     const base = simulateFight(makeHero('templar', { level: 8 }), encounterOf(['bone_rat_swarm']), 3);
     expect(base.outcome).toBe('victory');
-    expect(base.result.xp).toBe(8);
+    expect(base.result.xp).toBe(8 * XP_MULT);
     const deep = simulateFight(makeHero('templar', { level: 12 }), encounterOf(['bone_rat_swarm'], 3), 3);
-    expect(deep.result.xp).toBe(Math.round(8 * 1.6));
+    expect(deep.result.xp).toBe(Math.round(8 * XP_MULT * 1.6));
     let items = 0;
     let withEvent = 0;
     for (let seed = 1; seed <= 20; seed++) {

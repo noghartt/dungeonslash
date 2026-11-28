@@ -6,7 +6,7 @@
  * Test ids: battle-hud (data-busy / -paused / -speed / -turn / -outcome), battle-turn-<i>, battle-light,
  * battle-enemy-<combatantId>, battle-hero-hp / -essence / -stress, battle-hero-part-<part>, battle-belt-<i>,
  * battle-scroll-<i>, battle-rule, battle-log (+ -expand), battle-speed-<n>, battle-pause, battle-skip,
- * battle-flee, battle-tactics, battle-queue, battle-cancel, battle-banner.
+ * battle-flee, battle-tactics, battle-queue, battle-cancel, battle-banner, battle-escalation (data-state / -bonus).
  */
 import { LIGHT_BANDS, LIGHT_BAND_MIN } from '../../data/ids';
 import { battle, effectiveLight, heroOfView } from '../../render/scenes/battle';
@@ -16,7 +16,7 @@ import { Tip } from './tip';
 import './battle.css';
 import { Deck } from './deck';
 import { Plates } from './plates';
-import { LIGHT_BAND_LABEL, LIGHT_BAND_NOTE, bannerText, lightBandOf, ruleLine } from './text';
+import { LIGHT_BAND_LABEL, LIGHT_BAND_NOTE, bannerText, escalationTag, lightBandOf, ruleLine } from './text';
 
 const cap = (s: string): string => (s ? s[0]?.toUpperCase() + s.slice(1) : s);
 
@@ -104,6 +104,20 @@ function LightMeter({ view }: { view: BattleView }) {
   );
 }
 
+/** "The dark loses patience" (R5): the damage bonus on every blow once it runs, a short countdown before. */
+function EscalationTag() {
+  const e = battle.escalation.value;
+  const tag = escalationTag(e);
+  if (!tag || !e) return null;
+  return (
+    <Tip title={tag.title} content={<div class="bt-tip bt-tip__dim">{tag.note}</div>}>
+      <span class={`bt-esc bt-esc--${tag.state}`} data-testid="battle-escalation" data-state={tag.state} data-bonus={Math.round(e.damageBonus * 100)} data-hero-turn={e.heroTurn}>
+        {tag.label}
+      </span>
+    </Tip>
+  );
+}
+
 function BannerLine() {
   const banner = battle.banner.value;
   if (!banner) return null;
@@ -143,6 +157,7 @@ export function BattleHud() {
         <span class="bt-turn" data-testid="battle-turn-count">
           Turn {view.turn}
         </span>
+        <EscalationTag />
       </div>
       <Plates view={view} />
       <BannerLine />

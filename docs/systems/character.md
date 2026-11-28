@@ -16,7 +16,7 @@ Tree starts: templar north, hunter east, occultist south, gravedigger west.
 |---|---|---|---|
 | `templar` | STR+4 VIT+3 WIL+1 | +10% Holy Resistance; +5% Injury Resistance | longsword, kite_shield, chainmail, iron_sallet, leather_belt, satchel, reliquary_pouch, blood_vial×2, bandage×2, ration×2, torch_bundle×1 |
 | `hunter` | AGI+4 PER+3 LCK+1 | +10% Critical Multiplier; +2 Trap Sense | serrated_cleaver, flintlock_pistol, hunter_coat, leather_belt, satchel, reliquary_pouch, quicksilver_bullets×12, blood_vial×2, bandage×2, ration×2 |
-| `occultist` | INT+4 WIL+3 PER+1 | +10% Occult Resistance; +5 Maximum Essence | ritual_dagger, grimoire_catalyst, occult_vestments, rope_belt, satchel, reliquary_pouch, scroll_ember_volley, scroll_rite_of_mending, blood_vial×1, bandage×2, ration×2 |
+| `occultist` | INT+4 WIL+3 PER+1 | +10% Occult Resistance; +5 Maximum Essence | ritual_dagger, grimoire_catalyst, occult_vestments, rope_belt, satchel, reliquary_pouch, tome_ember_volley, scroll_rite_of_mending, blood_vial×1, bandage×2, ration×2 |
 | `gravedigger` | PER+3 LCK+3 VIT+2 | +2 Search Power; +10% Gold Find | gravedigger_shovel, lantern, leather_jerkin, leather_belt, satchel, reliquary_pouch, crypt_key, blood_vial×1, bandage×2, ration×2, torch_bundle×1 |
 
 Starting-kit placement (`createHero`): (1) items with equipment slots go into the first free slot `canEquip`
@@ -333,8 +333,8 @@ both effectively lost: the Blind penalty below (ignored with `eldritch_sight`).
 | limb wound | arm | leg |
 |---|---|---|
 | fracture | −15% Physical Damage; −8% Accuracy | 10% reduced Speed; −8% Dodge; −15% Flee Chance |
-| mangled | −10% Physical Damage; −10% Accuracy | 50% less Dodge; 50% less Speed |
-| severed | −10% Physical Damage; −10% Accuracy | 50% less Dodge; 50% less Speed |
+| mangled | −10% Physical Damage; −10% Accuracy | 50% less Dodge; 25% less Speed |
+| severed | −10% Physical Damage; −10% Accuracy | 50% less Dodge; 35% less Speed |
 
 Blind: −50 accuracy, −10 critChance, −10 searchPower, −10 trapSense.
 
@@ -345,10 +345,10 @@ A fitted limb prosthetic replaces the limb-wound penalty above with its own modi
 
 | id | sockets | function | grip / walks / sees | modifiers |
 |---|---|---|---|---|
-| `hook_hand` | armL, armR | 0.5 | oneHanded | −5% Accuracy; +5% Bleed Resistance |
+| `hook_hand` | armL, armR | 0.5 | oneHanded | +5% Bleed Resistance |
 | `clockwork_arm` | armL, armR | 1 | any | +2 Strength; 3% reduced Speed |
-| `peg_leg` | legL, legR | 0.5 | walks | 20% less Dodge; 15% less Speed; −15% Flee Chance |
-| `iron_leg` | legL, legR | 1 | walks | 10% less Dodge; 5% reduced Speed; +5% Injury Resistance |
+| `peg_leg` | legL, legR | 0.5 | walks | −15% Flee Chance |
+| `iron_leg` | legL, legR | 1 | walks | +5% Injury Resistance |
 | `glass_eye` | eyeL, eyeR | 0 |  | +5% Stress Resistance; +1 Luck |
 | `eldritch_eye` | eyeL, eyeR | 1 | sees | +2 Intellect; +10% Occult Resistance; −10% Stress Resistance |
 

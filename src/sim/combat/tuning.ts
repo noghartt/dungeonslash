@@ -60,10 +60,16 @@ export const ROLE_LOST_MODIFIERS: Record<PartRole, readonly Modifier[]> = {
 };
 
 /** Global knobs of the balance pass: multipliers on every enemy's HP and damage by tier. */
-export const ENEMY_HP_MULT: Record<EnemyTier, number> = { minion: 1, normal: 1, elite: 1, boss: 1 };
-export const ENEMY_DAMAGE_MULT: Record<EnemyTier, number> = { minion: 1.1, normal: 1.2, elite: 1.3, boss: 1.45 };
+export const ENEMY_HP_MULT: Record<EnemyTier, number> = { minion: 1, normal: 1, elite: 1.25, boss: 1 };
+export const ENEMY_DAMAGE_MULT: Record<EnemyTier, number> = { minion: 1.15, normal: 1.25, elite: 1.45, boss: 1.55 };
 /** XP per level beyond the first, as a share of the def's XP. */
 export const XP_PER_LEVEL = 0.3;
+/**
+ * Every creature's XP is worth this many times its `EnemyDef.xp` (ruling #801): a road through the first level
+ * holds about three standard fights (1–8), and they bring a new hero to level 3 (323 XP) by the boss room; the
+ * first boss then makes level 4.
+ */
+export const XP_MULT = 4;
 
 /** Darkness makes enemies stronger (GDD §9.1). The hero's own light modifiers come from sim/stats. */
 export const LIGHT_ENEMY_BONUS: Record<LightBand, { damage: number; accuracy: number; crit: number }> = {
@@ -96,6 +102,22 @@ export const STRESS = {
   killBoss: -15,
   critDealt: -1,
 } as const;
+
+/**
+ * R5 (ruling #709), "the dark loses patience": from the hero's `ESCALATION_TURN`-th own turn every packet of HP
+ * damage, from either side, is raised by `ESCALATION_STEP` per hero turn since (turn 20: +10%, turn 21: +20%…),
+ * creatures no longer heal and `regen` does nothing. A fight that cannot be won or lost ends anyway.
+ */
+export const ESCALATION_TURN = 20;
+export const ESCALATION_STEP = 0.1;
+/** R5: a hero on one useless leg still runs, at this share of the chance; on none he does not. */
+export const ONE_LEG_FLEE_FACTOR = 1 / 3;
+/**
+ * The most stress one enemy can put on the hero in one fight, by tier (ruling #709: a single grave knight took
+ * a mind from 30 to 177). Counted per combatant in `tally.stressBy`; what the fight itself does (wounds,
+ * Death's Door, darkness) is not capped.
+ */
+export const STRESS_CAP_PER_ENEMY: Record<EnemyTier, number> = { minion: 15, normal: 25, elite: 40, boss: 60 };
 
 /** Flee: stat `fleeChance` − this per living enemy beyond the first + this per earlier failed attempt. */
 export const FLEE_PER_EXTRA_ENEMY = 5;

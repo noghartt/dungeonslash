@@ -8,7 +8,8 @@ import { LIGHT_BANDS, LIGHT_BAND_MIN, LIGHT_MAX } from '../../data/ids';
 import type { CreaturePartId, LightBand } from '../../data/ids';
 import { findEnemy } from '../../data/enemies';
 import { HERO_COMBATANT_ID } from '../types';
-import type { CombatEvent, CombatState, Combatant, CombatantPart, EnemyDef, GenContext, Hero, IdSource } from '../types';
+import type { CombatEvent, CombatState, Combatant, CombatantPart, EnemyDef, GenContext, Hero, IdSource, StatusInstance } from '../types';
+import { ESCALATION_STEP, ESCALATION_TURN } from './tuning';
 
 export interface Fight {
   state: CombatState;
@@ -23,6 +24,13 @@ export interface Fight {
   heroDirty: boolean;
   /** Nesting of triggered effects (triggers do not trigger triggers). */
   triggerDepth: number;
+  /** Whose turn this call resolves, once it has started. */
+  acting?: Combatant;
+  /**
+   * Gauge the acting combatant keeps when its turn ends, from `gauge` effects on itself during the turn (a quick
+   * action such as `dig_in`: +500 = the next turn comes in half the time). Negative values are ignored.
+   */
+  tempo: number;
 }
 
 const rngCache = new WeakMap<RngState, Rng>();
@@ -38,7 +46,25 @@ export function rngOf(state: RngState): Rng {
 }
 
 export function makeFight(state: CombatState, hero: Hero, ids: IdSource): Fight {
-  return { state, hero, ids, gen: { rng: state.rng, ids }, rng: rngOf(state.rng), out: [], heroDirty: false, triggerDepth: 0 };
+  return { state, hero, ids, gen: { rng: state.rng, ids }, rng: rngOf(state.rng), out: [], heroDirty: false, triggerDepth: 0, tempo: 0 };
+}
+
+/**
+ * R5, "the dark loses patience": how far the fight has escalated. `steps` hero turns past the threshold raise
+ * every packet of HP damage by `damageBonus` (0.1 per step); while `active`, creatures do not heal and `regen`
+ * does nothing. Derived from the hero's completed turns, so a resumed fight computes the same.
+ */
+export function escalationOf(state: CombatState): { active: boolean; steps: number; damageBonus: number } {
+  const hero = state.combatants[0];
+  const steps = Math.max(0, (hero?.turns ?? 0) - (ESCALATION_TURN - 2));
+  return { active: steps > 0, steps, damageBonus: Math.round(steps * ESCALATION_STEP * 100) / 100 };
+}
+
+/** `statusExpired` for a status instance (with the severity of a bleed, so two bleeds can be told apart). */
+export function emitExpired(f: Fight, target: Combatant, s: { status: StatusInstance['status']; severity?: StatusInstance['severity'] }, by: 'time' | 'cleanse' | 'death' | 'replaced'): void {
+  const ev: Extract<CombatEvent, { type: 'statusExpired' }> = { type: 'statusExpired', target: target.id, status: s.status, by };
+  if (s.severity) ev.severity = s.severity;
+  f.out.push(ev);
 }
 
 export function emit(f: Fight, event: CombatEvent): void {

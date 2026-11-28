@@ -210,6 +210,40 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     expect(state.run?.position).toBe(from);
     expect(getNode(state.run!.map, id).visited).toBe(false);
     expectValid(state);
+    // contract-9 (play-astra #830): the knowledge is kept — pitch black does not make the trap undetected again
+    expect(getNode(state.run!.map, id).trapDetected).toBe(true);
+    state.run!.light = 0;
+    const before = d.eventId;
+    ok(moveTo(state, id));
+    const again = state.run!.room!.detail;
+    expect(again).toMatchObject({ type: 'trap', detected: true, sprung: false, eventId: before });
+    expect(state.run!.room!.prompt!.choices.map((c) => c.id)).toContain('back');
+    expect(leaveRoom(state)).toMatchObject({ ok: false });
+    ok(resolveRoom(state, 'back'));
+    expectValid(state);
+  });
+
+  it('a detected trap stays detected however many times the hero turns back, at any light (contract-9)', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const s = newGame({ seed, origin: 'hunter' });
+      ok(enterDungeon(s, 'ossuary'));
+      for (const n of s.run!.map.nodes.filter((x) => x.type === 'trap' && x.row > 0)) {
+        const p = s.run!.map.nodes.find((x) => x.next.includes(n.id))!;
+        const t = structuredClone(s);
+        t.run!.position = p.id;
+        getNode(t.run!.map, p.id).visited = true;
+        t.run!.light = 11;
+        if (!moveTo(t, n.id).ok) continue;
+        const d0 = t.run!.room!.detail;
+        if (d0.type !== 'trap' || !d0.detected) continue;
+        for (const light of [11, 0, 100]) {
+          ok(resolveRoom(t, 'back'));
+          t.run!.light = light;
+          ok(moveTo(t, n.id));
+          expect(t.run!.room!.detail).toMatchObject({ type: 'trap', detected: true, sprung: false });
+        }
+      }
+    }
   });
 
   it('defeat kills the hero: only the pouch survives, a trauma is gained, the summary is filled', () => {

@@ -8,7 +8,7 @@ import { getAfflictionDef, getVirtueDef } from '../../data/body';
 import { findItemBase } from '../../data/items';
 import { findSkill, getStatusDef } from '../../data/skills';
 import { findSpell } from '../../data/spells';
-import type { BannerTone, RuleFired, ViewCombatant, ViewPart, ViewStatus } from '../../render/scenes/battle';
+import type { BannerTone, Escalation, RuleFired, ViewCombatant, ViewPart, ViewStatus } from '../../render/scenes/battle';
 import type { CombatCommand, Intent, LogTone, TacticRule } from '../../sim/types';
 import { describeAction, describeCondition } from '../character';
 
@@ -178,6 +178,39 @@ export function mindLine(affliction: string | null, virtue: string | null): { na
 export function bannerText(tone: BannerTone, text: string): string {
   if (tone === 'affliction' || tone === 'virtue') return mindLine(tone === 'affliction' ? text : null, tone === 'virtue' ? text : null)?.name ?? title(text);
   return text;
+}
+
+/** How many of the hero's turns before the escalation tag starts counting down. */
+export const ESCALATION_WARN_TURNS = 3;
+
+/**
+ * The tag beside the turn counter for "the dark loses patience" (R5): the bonus once it runs ("+30%"), a countdown
+ * in the hero's own turns shortly before ("in 2"), nothing earlier. The counts are HERO turns, not the turn counter.
+ */
+export function escalationTag(e: Escalation | null): { state: 'active' | 'soon'; label: string; title: string; note: string } | null {
+  if (!e) return null;
+  const pct = Math.round(e.damageBonus * 100);
+  if (e.active) {
+    return {
+      state: 'active',
+      label: `+${pct}%`,
+      title: 'The dark loses patience',
+      note: `Every blow lands ${pct}% harder, yours and theirs, and harder still with each of your turns.${e.regenStopped ? ' Nothing regenerates; vials and spells still mend.' : ''}`,
+    };
+  }
+  const left = e.startsAtTurn - e.heroTurn;
+  if (left < 1 || left > ESCALATION_WARN_TURNS) return null;
+  return {
+    state: 'soon',
+    label: `in ${left}`,
+    title: 'The dark grows restless',
+    note: `In ${left} of your turns (your ${ordinal(e.startsAtTurn)}) every blow starts to land harder, yours and theirs, and nothing regenerates. End it, or run.`,
+  };
+}
+
+function ordinal(n: number): string {
+  const tail = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+  return `${n}${tail}`;
 }
 
 /** CSS modifier of a log line. */

@@ -439,10 +439,13 @@ describe('bodyModifiers', () => {
     const c = ctx();
     severLimb(hero.body, 'legL', c);
     const before = bodyModifiers(hero).filter((m) => m.target === 'speed');
-    expect(before.some((m) => m.kind === 'more' && m.value === -50)).toBe(true);
+    expect(before.some((m) => m.kind === 'more' && m.value === -35)).toBe(true);
     fitProsthetic(hero.body, 'legL', 'iron_leg');
     const after = bodyModifiers(hero);
-    expect(after.some((m) => m.target === 'speed' && m.value === -50)).toBe(false);
+    expect(after.some((m) => m.target === 'speed' && m.kind === 'more')).toBe(false);
+    hero.body.prosthetics.legL = 'peg_leg';
+    expect(bodyModifiers(hero).filter((m) => m.target === 'speed' && m.kind === 'more').map((m) => m.value)).toEqual([-17.5]);
+    hero.body.prosthetics.legL = 'iron_leg';
     expect(after.some((m) => m.source.kind === 'prosthetic')).toBe(true);
     for (const e of EYES) {
       damageEye(hero.body, c, e);

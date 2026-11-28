@@ -31,9 +31,9 @@ import type {
 import { heroBonusSkills } from './create';
 import type { WeaponCtx } from './effects';
 import { effectiveLight, hasStatus, heroOf, hpPct, isHero, living, occupies, opponents, partOf } from './fight';
-import { beltPlacements, heroCanRun, heroHands, heroIsBlind, itemBase, runeElement } from './peers';
+import { beltPlacements, heroCanRun, heroHands, heroIsBlind, heroLegs, itemBase, runeElement } from './peers';
 import { cannotSee, effStat, hasRule } from './stats';
-import { FLEE_MAX, FLEE_MIN, FLEE_PER_EXTRA_ENEMY, FLEE_RETRY_BONUS, OIL_ELEMENT } from './tuning';
+import { FLEE_MAX, FLEE_MIN, FLEE_PER_EXTRA_ENEMY, FLEE_RETRY_BONUS, OIL_ELEMENT, ONE_LEG_FLEE_FACTOR } from './tuning';
 
 // --- conditions -------------------------------------------------------------------------------------------------
 
@@ -667,5 +667,7 @@ export function fleeChance(state: CombatState, hero: Hero): number {
   const foes = living(state, 'enemy').length;
   const attempts = state.tally?.fleeAttempts ?? 0;
   const chance = effStat(state, self, 'fleeChance') - FLEE_PER_EXTRA_ENEMY * Math.max(0, foes - 1) + FLEE_RETRY_BONUS * attempts;
-  return Math.round(Math.max(FLEE_MIN, Math.min(FLEE_MAX, chance)));
+  const clamped = Math.max(FLEE_MIN, Math.min(FLEE_MAX, chance));
+  // R5: one useless leg does not forbid flight, it makes it a crawl.
+  return Math.max(1, Math.round(heroLegs(hero) >= 2 ? clamped : clamped * ONE_LEG_FLEE_FACTOR));
 }

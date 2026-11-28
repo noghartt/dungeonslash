@@ -9,8 +9,12 @@ import type { Combatant, CombatantPart, Hero } from '../types';
 import { inflict } from './damage';
 import { partOf } from './fight';
 import { availableSkills, checkSpellRequirements, command, evaluateTactics, fleeChance } from './index';
+import * as await_effects from './effects';
 import { effStat } from './stats';
-import { actNext, eventsOf, makeHero, startFight } from './testkit';
+import * as await_tactics from './tactics';
+import { partMaxHp } from '../body';
+import { computeStats } from '../stats';
+import { actNext, eventsOf, makeHero, setHeroStat, startFight } from './testkit';
 
 const part = (c: Combatant, id: string): CombatantPart => partOf(c, id as never) as CombatantPart;
 
@@ -340,5 +344,347 @@ describe('review findings (rev-sim #231–#252)', () => {
       if (new Set(announced).size === 2) return; // seen a mixed sequence carried out as announced
     }
     throw new Error('no mixed marrow storm in 200 tries');
+  });
+});
+
+describe('balance pass 2: quick actions, where summons stand, the shovel', () => {
+  it('a stance is a quick action: half the gauge is back when the turn ends, and the event says so', () => {
+    const t = startFight(makeHero('gravedigger', { tactics: [{ id: 'dig', enabled: true, when: [{ kind: 'always' }], do: { kind: 'skill', skillId: 'dig_in' } }] }), ['grave_knight']);
+    for (const p of t.enemies[0]!.parts) p.hp = p.maxHp = 1000;
+    actNext(t, t.heroC);
+    const events = t.step();
+    expect(eventsOf(events, 'skillUsed')[0]).toMatchObject({ skillId: 'dig_in' });
+    expect(eventsOf(events, 'gauge')).toEqual([{ type: 'gauge', target: 'hero', delta: 500, gauge: 500, actor: 'hero' }]);
+    expect(t.heroC.gauge).toBe(500);
+    expect(t.heroC.statuses.map((s) => [s.status, s.duration, s.potency])).toEqual(expect.arrayContaining([['guard', 2, 70], ['regen', 2, 7]]));
+    // An ordinary action leaves nothing behind.
+    actNext(t, t.heroC);
+    expect(eventsOf(t.step(), 'skillUsed')[0]).toMatchObject({ skillId: 'bury' });
+    expect(t.heroC.gauge).toBe(0);
+    // The templar's riposte stance is quick too.
+    const k = startFight(makeHero('templar', { tactics: [{ id: 'r', enabled: true, when: [{ kind: 'always' }], do: { kind: 'skill', skillId: 'riposte_stance' } }] }), ['grave_knight']);
+    actNext(k, k.heroC);
+    k.step();
+    expect(k.heroC.gauge).toBe(500);
+    // A gauge effect on someone else's turn works as before (the hunter's shot staggers at once).
+    const h = startFight('hunter', ['grave_knight']);
+    h.enemies[0]!.gauge = 600;
+    for (const p of h.enemies[0]!.parts) p.hp = p.maxHp = 1000;
+    const { runAction, skillAction } = await_effects;
+    const stagger = { ...skillAction(getSkill('shoot')), accuracy: 1000, effects: getSkill('shoot').effects.map((e) => (e.kind === 'gauge' ? { ...e, chance: 1 } : e)) };
+    runAction(h.f, h.heroC, stagger, [h.enemies[0]!], 'skill', { damage: [1, 1], damageType: 'pierce', riders: [] });
+    expect(h.enemies[0]!.gauge).toBe(350);
+  });
+
+  it('Bury reaches the second rank, marks what it hits, slows the living and makes the dead falter', () => {
+    const t = startFight('gravedigger', ['blood_cultist', 'skeleton_soldier', 'skeleton_archer'], { seed: 4 });
+    const [cultist, soldier, archer] = t.enemies as [Combatant, Combatant, Combatant];
+    for (const c of t.enemies) for (const p of c.parts) p.hp = p.maxHp = 500;
+    const { runAction, skillAction } = await_effects;
+    const { reachable } = await_tactics;
+    expect(reachable(t.state, t.heroC, getSkill('bury').target, false).map((c) => c.id)).toEqual([cultist.id, soldier.id]);
+    const bury = { ...skillAction(getSkill('bury')), accuracy: 1000, effects: getSkill('bury').effects.map((e) => (e.kind === 'gauge' ? { ...e, chance: 1 } : e)) };
+    cultist.gauge = soldier.gauge = archer.gauge = 900;
+    runAction(t.f, t.heroC, bury, [cultist], 'skill', { damage: [8, 8], damageType: 'blunt', riders: [] });
+    expect(cultist.statuses.find((s) => s.status === 'marked')).toMatchObject({ duration: 3 });
+    expect(cultist.gauge).toBe(650); // the knees: −250, no dread
+    runAction(t.f, t.heroC, bury, [soldier], 'skill', { damage: [8, 8], damageType: 'blunt', riders: [] });
+    expect(soldier.gauge).toBeLessThan(650); // the knees and the grave
+    expect(archer.gauge).toBe(900);
+    // The second blow lands on a Marked target: a quarter more.
+    const fresh = startFight('gravedigger', ['blood_cultist'], { seed: 4 });
+    for (const p of fresh.enemies[0]!.parts) { p.hp = p.maxHp = 500; p.armor = 0; }
+    const torso = { ...bury, critBonus: -1000, calledShot: { parts: ['torso'], weight: 1e6 } } as typeof bury;
+    runAction(fresh.f, fresh.heroC, torso, [fresh.enemies[0]!], 'skill', { damage: [10, 10], damageType: 'blunt', riders: [] });
+    runAction(fresh.f, fresh.heroC, torso, [fresh.enemies[0]!], 'skill', { damage: [10, 10], damageType: 'blunt', riders: [] });
+    const blows = eventsOf(fresh.f.out, 'damage').filter((e) => e.damageType === 'blunt');
+    expect(blows.map((e) => e.crit)).toEqual([false, false]);
+    expect(blows[1]!.amount).toBe(Math.round(blows[0]!.amount * 1.25));
+  });
+
+  it('a swarm that is called goes to the front and everyone behind it moves visibly; a raised fighter steps in front of its caster', () => {
+    const t = startFight('templar', ['rat_mother'], { seed: 2, context: { canFlee: false } });
+    const mother = t.enemies[0]!;
+    const { runAction, skillAction } = await_effects;
+    runAction(t.f, mother, skillAction(getSkill('enemy_birth_brood')), [mother], 'skill');
+    const summon = eventsOf(t.f.out, 'summon')[0]!;
+    expect(summon.combatant).toMatchObject({ defId: 'bone_rat_swarm', rank: 1, kind: 'summon' });
+    expect(mother.rank).toBe(2);
+    expect(eventsOf(t.f.out, 'move')).toEqual([{ type: 'move', target: mother.id, from: 1, to: 2 }]);
+    // The move comes before the summon, so a view built from events never has two creatures in one rank.
+    expect(t.f.out.findIndex((e) => e.type === 'move')).toBeLessThan(t.f.out.findIndex((e) => e.type === 'summon'));
+
+    const a = startFight('templar', ['crypt_acolyte', 'crypt_acolyte'], { seed: 3 });
+    const [front, back] = a.enemies as [Combatant, Combatant];
+    runAction(a.f, back, skillAction({ ...getSkill('enemy_raise_dead'), effects: getSkill('enemy_raise_dead').effects.filter((e) => e.kind === 'summon') }), [back], 'skill');
+    expect(eventsOf(a.f.out, 'summon')[0]!.combatant).toMatchObject({ defId: 'skeleton_soldier', rank: 1 });
+    expect([front.rank, back.rank]).toEqual([2, 3]);
+    expect(eventsOf(a.f.out, 'move').map((e) => [e.target, e.from, e.to])).toEqual([[front.id, 1, 2], [back.id, 2, 3]]);
+  });
+
+  it('on Death\'s Door without a vial the default rules reach for a bandage', () => {
+    const hero = makeHero('templar', { unbelt: ['blood_vial'] });
+    const t = startFight(hero, ['skeleton_soldier']);
+    for (const p of t.enemies[0]!.parts) p.hp = p.maxHp = 1000;
+    inflict(t.f, { actor: t.enemies[0]!, target: t.heroC, amount: 9999, damageType: 'blunt', part: part(t.heroC, 'head'), crit: false, source: 'skill', raw: true, noInjuries: true });
+    expect(t.hero.body.deathsDoor).toBe(true);
+    actNext(t, t.heroC);
+    const events = t.step();
+    expect(eventsOf(events, 'itemUsed')[0]).toMatchObject({ baseId: 'bandage' });
+    expect(t.hero.body.deathsDoor).toBe(false);
+  });
+
+  it('a hero whose max HP falls as he dies leaves a body within that max', () => {
+    // tools' sim:balance case: the hit that mangles the shield arm takes the shield's "+max HP" with it, and the
+    // stress of that wound stops a heart already at Death's Door. Nothing refreshed a dead hero, so his parts
+    // kept more HP than their new max.
+    let lowered = 0;
+    for (let seed = 1; seed <= 80; seed++) {
+      const hero = makeHero('templar', { seed });
+      hero.inventory.equipment.offHand!.affixes = [{ affixId: 'vital', tier: 5, values: [30] }];
+      // A plain soldier: nothing he does frightens by itself, so only a wound (or a crit) stops the heart.
+      const t = startFight(hero, ['skeleton_soldier'], { seed });
+      const before = computeStats(t.hero, { light: t.state.light }).stats.maxHp;
+      for (const p of t.enemies[0]!.parts) p.hp = p.maxHp = 1000;
+      // Full to the brim at the raised max; then Death's Door through the torso, one hit left in the shield arm,
+      // a heart one fright from stopping.
+      for (const p of t.heroC.parts) {
+        p.hp = p.maxHp;
+        t.hero.body.parts[p.id as 'head'].hp = p.maxHp;
+      }
+      t.heroC.hp = t.heroC.maxHp;
+      inflict(t.f, { actor: t.enemies[0]!, target: t.heroC, amount: 9999, damageType: 'blunt', part: part(t.heroC, 'torso'), crit: false, source: 'skill', raw: true, noInjuries: true, noDeathblow: true });
+      t.hero.body.parts.armL.hp = 1;
+      part(t.heroC, 'armL').hp = 1;
+      t.heroC.hp = t.heroC.parts.reduce((n, p) => n + p.hp, 0);
+      t.hero.mind.stress = 199;
+      t.heroC.stress = 199;
+      t.hero.tactics = [];
+      t.state.tactics = [];
+      setHeroStat(t, 'deathblowResist', 95);
+      t.run(40);
+      if (t.heroC.alive) continue;
+      const after = computeStats(t.hero, { light: t.state.light }).stats.maxHp;
+      if (after < before) lowered += 1;
+      for (const id of ['head', 'torso', 'armL', 'armR', 'legL', 'legR'] as const) expect(t.hero.body.parts[id].hp, `seed ${seed} ${id}`).toBeLessThanOrEqual(partMaxHp(after, id));
+    }
+    expect(lowered).toBeGreaterThan(0);
+  });
+
+  it('what the plates show always has an event (ui-battle #432): which bleed ended, essence and part maxima after a recompute, every part a phase heals', () => {
+    const { removeStatuses, runAction, skillAction } = await_effects;
+    // Two bleeds side by side: the expiry names its severity.
+    const t = startFight('templar', ['skeleton_soldier']);
+    for (const p of t.enemies[0]!.parts) p.hp = p.maxHp = 1000;
+    // (Pushed in directly: whether a bleed takes is the business of another test.)
+    t.heroC.statuses.push({ status: 'bleed', severity: 'light', duration: 3, stacks: 1, potency: 2, part: 'armL' }, { status: 'bleed', severity: 'heavy', duration: -1, stacks: 1, potency: 3, part: 'torso' });
+    expect(t.heroC.statuses.filter((x) => x.status === 'bleed').map((x) => x.severity).sort()).toEqual(['heavy', 'light']);
+    t.f.out.length = 0;
+    removeStatuses(t.f, t.heroC, ['bleed'], 'light');
+    expect(eventsOf(t.f.out, 'statusExpired')).toEqual([{ type: 'statusExpired', target: 'hero', status: 'bleed', by: 'cleanse', severity: 'light' }]);
+
+    // A concussion lowers Intellect and with it the essence the hero can hold: the clamp is an `essence` event.
+    const o = startFight('occultist', ['skeleton_soldier']);
+    expect(o.heroC.essence).toBe(o.heroC.maxEssence);
+    const maxBefore = o.heroC.maxEssence;
+    runAction(o.f, o.enemies[0]!, skillAction({ ...getSkill('enemy_shield_shove'), effects: [{ kind: 'wound', wound: 'concussion' }] }), [o.heroC], 'skill');
+    expect(o.heroC.maxEssence).toBeLessThan(maxBefore);
+    expect(eventsOf(o.f.out, 'essence')).toEqual([{ type: 'essence', target: 'hero', delta: o.heroC.maxEssence - maxBefore, essence: o.heroC.maxEssence }]);
+
+    // An infection takes a tenth of max HP: every part reports its new maximum, hurt or not.
+    const i = startFight('templar', ['skeleton_soldier']);
+    i.hero.body.parts.armL.hp -= 5;
+    part(i.heroC, 'armL').hp -= 5;
+    i.heroC.hp -= 5;
+    const maxima = i.heroC.parts.map((p) => p.maxHp);
+    runAction(i.f, i.enemies[0]!, skillAction({ ...getSkill('enemy_shield_shove'), effects: [{ kind: 'wound', wound: 'infection' }] }), [i.heroC], 'skill');
+    const told = eventsOf(i.f.out, 'partDamaged').filter((e) => e.target === 'hero');
+    for (const [k, p] of i.heroC.parts.entries()) {
+      if (p.maxHp === maxima[k]) continue;
+      expect(told.find((e) => e.part === p.id), `partDamaged for ${p.id}`).toMatchObject({ hp: p.hp, maxHp: p.maxHp });
+    }
+    expect(told.find((e) => e.part === 'armL')).toMatchObject({ hp: i.hero.body.parts.armL.hp });
+    expect(i.heroC.parts.some((p, k) => p.maxHp < (maxima[k] as number))).toBe(true);
+
+    // A phase that heals says so for every part it mends, not only the vital ones.
+    const b = startFight('templar', ['red_bride'], { context: { canFlee: false } });
+    const bride = b.enemies[0]!;
+    const limb = bride.parts.find((p) => !p.vital && p.maxHp > 2)!;
+    limb.hp = 1;
+    bride.hp = bride.parts.reduce((n, p) => n + p.hp, 0);
+    const vital = bride.parts.find((p) => p.vital)!;
+    b.f.out.length = 0;
+    // Down through both thresholds: the second phase heals.
+    for (let k = 0; k < 40 && (bride.phase ?? -1) < 1; k++) inflict(b.f, { actor: b.heroC, target: bride, amount: 12, damageType: 'pierce', part: vital.hp > 0 ? vital : bride.parts.find((p) => p.vital && p.hp > 0)!, crit: false, source: 'skill', raw: true });
+    expect(eventsOf(b.f.out, 'heal').some((e) => e.target === bride.id && e.source === 'trigger')).toBe(true);
+    expect(limb.hp).toBeGreaterThan(1);
+    expect(eventsOf(b.f.out, 'partDamaged').filter((e) => e.target === bride.id && e.part === limb.id).pop()).toMatchObject({ hp: limb.hp });
+  });
+
+  it('a boss holds its ground: a point-blank shot does not throw it behind its servants', () => {
+    const { runAction, skillAction } = await_effects;
+    const shot = { ...skillAction(getSkill('point_blank')), accuracy: 1000, effects: getSkill('point_blank').effects.map((e) => (e.kind === 'move' ? { ...e, chance: 1 } : e)) };
+    const t = startFight('hunter', ['red_bride', 'vampire_thrall'], { context: { canFlee: false } });
+    const [bride, thrall] = t.enemies as [Combatant, Combatant];
+    for (const c of t.enemies) for (const p of c.parts) p.hp = p.maxHp = 1000;
+    runAction(t.f, t.heroC, shot, [bride], 'skill', { damage: [1, 1], damageType: 'pierce', riders: [] });
+    expect([bride.rank, thrall.rank]).toEqual([1, 2]);
+    expect(eventsOf(t.f.out, 'move')).toEqual([]);
+    // Anything else still flies.
+    const k = startFight('hunter', ['grave_knight', 'skeleton_soldier']);
+    for (const c of k.enemies) for (const p of c.parts) p.hp = p.maxHp = 1000;
+    runAction(k.f, k.heroC, shot, [k.enemies[0]!], 'skill', { damage: [1, 1], damageType: 'pierce', riders: [] });
+    expect(k.enemies.map((c) => c.rank)).toEqual([2, 1]);
+  });
+});
+describe('R5 and the limits of one enemy (ruling #709)', () => {
+  it('the dark loses patience from the hero\'s 20th turn: +10% damage per further turn for both sides, creatures stop healing, regen does nothing', async () => {
+    const { escalation } = await import('./index');
+    const { heal } = await import('./damage');
+    const t = startFight('templar', ['ghoul']);
+    const ghoul = t.enemies[0]!;
+    for (const p of ghoul.parts) p.hp = p.maxHp = 1000;
+    ghoul.hp = ghoul.maxHp = ghoul.parts.length * 1000;
+    const hit = (target: Combatant, actor: Combatant): number => {
+      t.f.out.length = 0;
+      inflict(t.f, { actor, target, amount: 20, damageType: 'pierce', part: part(target, 'torso'), crit: false, source: 'skill', raw: true, noInjuries: true, noDeathblow: true });
+      return eventsOf(t.f.out, 'damage')[0]!.amount;
+    };
+    expect(escalation(t.state)).toEqual({ active: false, damageBonus: 0, startsAtTurn: 20, heroTurn: 1, regenStopped: false });
+    t.heroC.turns = 18; // 18 done: the 19th turn is the last quiet one
+    expect(escalation(t.state)).toMatchObject({ active: false, heroTurn: 19 });
+    expect(hit(ghoul, t.heroC)).toBe(20);
+    ghoul.parts[0]!.hp -= 100;
+    ghoul.hp -= 100;
+    expect(heal(t.f, ghoul, 10, 'skill')).toBe(10);
+    t.heroC.turns = 19; // the 20th turn
+    expect(escalation(t.state)).toEqual({ active: true, damageBonus: 0.1, startsAtTurn: 20, heroTurn: 20, regenStopped: true });
+    expect(hit(ghoul, t.heroC)).toBe(22);
+    expect(hit(t.heroC, ghoul)).toBe(22);
+    expect(heal(t.f, ghoul, 10, 'skill')).toBe(0);
+    t.heroC.turns = 23;
+    expect(escalation(t.state)).toMatchObject({ damageBonus: 0.5, heroTurn: 24 });
+    expect(hit(ghoul, t.heroC)).toBe(30);
+    // The hero's own hand still heals him; a regen status does not.
+    expect(heal(t.f, t.heroC, 5, 'item')).toBeGreaterThan(0);
+    const hpBefore = t.heroC.hp;
+    t.heroC.statuses.push({ status: 'regen', duration: 3, stacks: 1, potency: 5 });
+    actNext(t, t.heroC);
+    t.hero.tactics = [];
+    t.state.tactics = [];
+    const events = t.step();
+    expect(eventsOf(events, 'heal').filter((e) => e.source === 'status')).toEqual([]);
+    expect(t.heroC.hp).toBeLessThanOrEqual(hpBefore);
+  });
+
+  it('the log says when it begins, once', () => {
+    const t = startFight('templar', ['ghoul']);
+    for (const p of t.enemies[0]!.parts) p.hp = p.maxHp = 100000;
+    t.enemies[0]!.stats.physDamage = -100;
+    t.hero.tactics = [];
+    t.state.tactics = [];
+    t.heroC.turns = 17;
+    // Regeneration that is running ends with it, visibly; none takes hold afterwards.
+    t.heroC.statuses.push({ status: 'regen', duration: 9, stacks: 1, potency: 3 });
+    const lines: string[] = [];
+    const expired: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      for (const e of t.step()) {
+        if (e.type === 'log' && /dark/i.test(e.text) && /patience|tired of waiting/.test(e.text)) lines.push(e.text);
+        if (e.type === 'statusExpired' && e.status === 'regen') expired.push(e.target);
+      }
+    }
+    expect(lines).toHaveLength(1);
+    expect(expired).toEqual(['hero']);
+    expect(t.heroC.statuses.some((x) => x.status === 'regen')).toBe(false);
+    t.f.out.length = 0;
+    expect(await_effects.applyStatus(t.f, t.heroC, t.heroC, { status: 'regen', duration: 2, potency: 5 })).toBe(false);
+    expect(eventsOf(t.f.out, 'statusResisted')).toEqual([{ type: 'statusResisted', target: 'hero', status: 'regen', actor: 'hero' }]);
+  });
+
+  it('one enemy can frighten only so much in one fight: the cap is per enemy and by tier', async () => {
+    const { stressHeroBy } = await import('./damage');
+    const { STRESS_CAP_PER_ENEMY } = await import('./tuning');
+    const t = startFight('templar', ['grave_knight', 'skeleton_soldier']);
+    const [knight, soldier] = t.enemies as [Combatant, Combatant];
+    setHeroStat(t, 'stressResist', 0);
+    const before = t.hero.mind.stress;
+    for (let i = 0; i < 20; i++) stressHeroBy(t.f, 9, 'attack', knight);
+    expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.elite);
+    expect(t.state.tally?.stressBy?.[knight.id]).toBe(STRESS_CAP_PER_ENEMY.elite);
+    // Another enemy has its own measure; what the fight itself does is not capped.
+    for (let i = 0; i < 20; i++) stressHeroBy(t.f, 9, 'attack', soldier);
+    expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.elite + STRESS_CAP_PER_ENEMY.normal);
+    stressHeroBy(t.f, 7, 'wound');
+    expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.elite + STRESS_CAP_PER_ENEMY.normal + 7);
+    // Relief is never capped.
+    stressHeroBy(t.f, -5, 'relief');
+    expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.elite + STRESS_CAP_PER_ENEMY.normal + 2);
+  });
+
+  it('the cap counts the stress that lands: a vulnerable mind fills it sooner, never past it (rev-sim #856)', async () => {
+    const { stressHeroBy } = await import('./damage');
+    const { STRESS_CAP_PER_ENEMY } = await import('./tuning');
+    const t = startFight('templar', ['bone_rat_swarm', 'bone_rat_swarm']);
+    const [rat, other] = t.enemies as [Combatant, Combatant];
+    setHeroStat(t, 'stressResist', -50); // every fright lands half as hard again
+    const before = t.hero.mind.stress;
+    stressHeroBy(t.f, 15, 'attack', rat); // 15 raw would land 23: the minion's whole measure (15) lands, no more
+    expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.minion);
+    expect(t.state.tally?.stressBy?.[rat.id]).toBe(STRESS_CAP_PER_ENEMY.minion);
+    stressHeroBy(t.f, 15, 'attack', rat); // spent
+    expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.minion);
+    // Two large packets from another enemy: 6 raw lands 9, then only the remaining 6.
+    stressHeroBy(t.f, 6, 'attack', other);
+    expect(t.state.tally?.stressBy?.[other.id]).toBe(9);
+    stressHeroBy(t.f, 40, 'attack', other);
+    expect(t.state.tally?.stressBy?.[other.id]).toBe(STRESS_CAP_PER_ENEMY.minion);
+    expect(t.hero.mind.stress - before).toBe(2 * STRESS_CAP_PER_ENEMY.minion);
+    // A resistant mind: 10 raw at 50% lands 5 and costs 5 of the measure.
+    const r = startFight('templar', ['skeleton_soldier']);
+    setHeroStat(r, 'stressResist', 50);
+    stressHeroBy(r.f, 10, 'attack', r.enemies[0]!);
+    expect(r.state.tally?.stressBy?.[r.enemies[0]!.id]).toBe(5);
+  });
+
+  it('what the landing sets off does not refund the measure: a virtue at 100 still costs the enemy its count', async () => {
+    const { stressHeroBy } = await import('./damage');
+    let virtues = 0;
+    for (let seed = 1; seed <= 40 && virtues === 0; seed++) {
+      const t = startFight(makeHero('templar', { seed }), ['skeleton_soldier'], { seed });
+      const foe = t.enemies[0]!;
+      setHeroStat(t, 'stressResist', 0);
+      t.hero.mind.stress = 99;
+      t.heroC.stress = 99;
+      stressHeroBy(t.f, 6, 'attack', foe);
+      // Whatever the resolve test gave, six landed and six are counted.
+      expect(t.state.tally?.stressBy?.[foe.id], `seed ${seed}`).toBe(6);
+      if (t.hero.mind.virtue) {
+        virtues += 1;
+        expect(t.hero.mind.stress).toBeLessThan(105); // the virtue's relief lowered the mind…
+        expect(eventsOf(t.f.out, 'virtue')).toHaveLength(1);
+        // …and the enemy's measure went on counting from 6, not from a negative net change.
+        stressHeroBy(t.f, 100, 'attack', foe);
+        expect(t.state.tally?.stressBy?.[foe.id]).toBe(25);
+      }
+    }
+    expect(virtues).toBe(1);
+    // A heart attack resets the mind; the count holds what landed before the reset.
+    const h = startFight('templar', ['bone_warden'], { context: { canFlee: false } });
+    setHeroStat(h, 'stressResist', 0);
+    h.hero.mind.stress = 190;
+    h.heroC.stress = 190;
+    stressHeroBy(h.f, 30, 'attack', h.enemies[0]!);
+    expect(eventsOf(h.f.out, 'heartAttack')).toHaveLength(1);
+    expect(h.state.tally?.stressBy?.[h.enemies[0]!.id]).toBe(10); // 190 → 200: ten landed
+  });
+
+  it('a blow that lands always does at least 1 through any armour and guard', () => {
+    const t = startFight('occultist', ['grave_knight']);
+    const knight = t.enemies[0]!;
+    for (const p of knight.parts) p.armor = 500;
+    knight.statuses.push({ status: 'guard', duration: 2, stacks: 1, potency: 90 });
+    const out = inflict(t.f, { actor: t.heroC, target: knight, amount: 3, damageType: 'pierce', part: part(knight, 'torso'), crit: false, source: 'skill' });
+    expect(out.dealt).toBe(1);
   });
 });
