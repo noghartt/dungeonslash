@@ -4,8 +4,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isNotImplemented } from '../../core/errors';
-import { autoPlace, countItems, carriedItems, equip, findItem, heroGrids } from '../inventory';
-import { createItem } from '../items';
+import { autoPlace, countItems, carriedItems, equip, findItem, heroGrids, quickMove } from '../inventory';
+import { baseOf, createItem } from '../items';
 import { addStress, addWound, healWound } from '../body';
 import { statsOf } from './hero';
 import { buy, buyPrice, getShopState, sell, sellPrice } from '../village';
@@ -14,6 +14,7 @@ import type { RoomType } from '../../data/ids';
 import type { CombatOutcome, Effect, GameState, RunEvent } from '../types';
 import { availableMoves, getNode } from '../dungeon/level';
 import { checkInvariants, jsonProblems } from './invariants';
+import { BURIAL_KIT } from './flow';
 import { applyEffects, newEnv } from './effects';
 import {
   advanceCombat,
@@ -651,6 +652,30 @@ describe.skipIf(!ready)('never stranded (R4b, #709)', () => {
       ok(equip(state, robe.id, 'chest'));
       expect(state.hero!.inventory.equipment.mainHand?.baseId).toBe('rusted_shortsword');
       ok(enterDungeon(state, 'ossuary'));
+      expect(checkInvariants(state)).toEqual([]);
+    }
+    fight.outcome = 'victory';
+  });
+
+  it('R6 (#907): after a death with an empty stash EVERY kit item can be equipped or stowed on the hero', () => {
+    for (const origin of ['templar', 'hunter', 'occultist', 'gravedigger'] as const) {
+      fight.outcome = 'defeat';
+      const state = newGame({ seed: 43, origin });
+      state.village.stash.items = [];
+      ok(enterDungeon(state, 'ossuary'));
+      enter(state, 'combat');
+      fightToEnd(state);
+      ok(returnToVillage(state));
+      const kit = state.village.stash.items.map((p) => p.item).filter((i) => i.charity);
+      expect(kit.map((i) => i.baseId).sort()).toEqual(BURIAL_KIT.map(([id]) => id).slice().sort());
+      // the containers first (a naked hero has 1×1 pockets), then the rest
+      const order = [...kit].sort((a, b) => Number(!baseOf(a).container) - Number(!baseOf(b).container));
+      for (const item of order) {
+        const res = baseOf(item).slots?.length ? equip(state, item.id) : quickMove(state, item.id);
+        expect(res.ok, `${origin}: ${item.baseId}`).toBe(true);
+      }
+      expect(state.village.stash.items.filter((p) => p.item.charity)).toEqual([]);
+      expect(countItems(state.hero!, 'torch_bundle')).toBeGreaterThanOrEqual(1);
       expect(checkInvariants(state)).toEqual([]);
     }
     fight.outcome = 'victory';

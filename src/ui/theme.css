@@ -801,8 +801,16 @@ body {
   color: var(--ds-bone-dark);
 }
 .ds-origin {
-  width: 118px;
+  width: 130px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
   text-align: left;
+  overflow: hidden;
+}
+/* name above, bias below: the longest pair ("Gravedigger", "PER / LCK") fits inside the frame */
+.ds-origin > .ds-caps {
+  flex: none;
 }
 .ds-field {
   display: flex;
