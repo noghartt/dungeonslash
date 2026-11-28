@@ -9,7 +9,7 @@ import { TREE_NODES, findTreeNode } from '../../data/tree';
 import type { AttributeId } from '../../data/ids';
 import type { TreeNodeDef, TreeNodeId } from '../../sim/types';
 import { treeNodeSprite } from './icons';
-import { CLUSTER_LABELS, TREE_RADIUS, ZOOMS, layerPos, layerSize, nodeRadius } from './model';
+import { CLUSTER_LABELS, ICON_ZOOM, TREE_RADIUS, ZOOMS, layerPos, layerSize, nodeRadius } from './model';
 import type { NodeState } from './model';
 
 type Ctx = CanvasRenderingContext2D;
@@ -317,9 +317,15 @@ function drawLink(g: Ctx, a: { x: number; y: number }, b: { x: number; y: number
 /** Draws one node at layer / screen position (x, y). */
 export function drawNode(g: Ctx, node: TreeNodeDef, x: number, y: number, st: NodeState, zoom: number, p: TreePalette): void {
   const r = nodeRadius(node.kind, zoom);
-  const sprite = zoom >= 2 ? treeNodeSprite(node, st) : null;
+  const sprite = zoom >= ICON_ZOOM ? treeNodeSprite(node, st) : null;
   if (sprite) {
     g.drawImage(sprite, Math.round(x - sprite.width / 2), Math.round(y - sprite.height / 2));
+    if (st === 'locked') {
+      // another origin's start: barred with iron
+      const h = Math.floor(sprite.width / 2) - 2;
+      pixelLine(g, x - h, y - h, x + h, y + h, p.stone400);
+      pixelLine(g, x - h, y + h, x + h, y - h, p.stone400);
+    }
     return;
   }
   const lit = st === 'allocated';

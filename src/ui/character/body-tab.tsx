@@ -18,7 +18,8 @@ import { carriedItems } from '../../sim/inventory';
 import { useItem } from '../../sim/run';
 import { computeStats } from '../../sim/stats';
 import type { Hero, ItemInstance, StatContext, StatusInstance, Wound } from '../../sim/types';
-import { Bar, Button, Tooltip } from '../base';
+import { Bar, Button, Icon, Tooltip } from '../base';
+import { mindIcon, statusIcon, woundIcon } from '../../render/icons';
 import { BodyDiagram } from './body-diagram';
 import { PART_LABEL, itemLabel, titleCase } from './tactics-model';
 import { woundSeverity } from './wounds';
@@ -145,7 +146,7 @@ export function BodyTab() {
             const items = carried.filter((i) => def.treatedBy.includes(i.baseId));
             return (
               <div key={w.id} class={`ds-wound ds-wound--${sev}`} data-testid={`body-wound-${w.id}`} data-wound={w.type}>
-                <span class={`ds-wound__icon ds-wound__icon--${w.type}`} aria-hidden="true" />
+                <Icon source={woundIcon(w.type)} class="ds-wound__icon" />
                 <div class="ds-wound__main">
                   <Tooltip title={def.name} content={<WoundTip w={w} />}>
                     <span class="ds-wound__name">{def.name}</span>
@@ -179,7 +180,7 @@ export function BodyTab() {
               const items = cleansers(carried, s);
               return (
                 <div key={`s${i}`} class="ds-wound ds-wound--severe" data-testid={`body-status-${s.status}`}>
-                  <span class={`ds-wound__icon ds-wound__icon--${s.status}`} aria-hidden="true" />
+                  <Icon source={statusIcon(s.status)} class="ds-wound__icon" />
                   <div class="ds-wound__main">
                     <span class="ds-wound__name">
                       {STATUS_NAME[s.status] ?? titleCase(s.status)}
@@ -260,7 +261,10 @@ function MindPanel({ hero: h }: { hero: Hero }) {
       </div>
       {aff && (
         <div class="ds-mind-state ds-mind-state--affliction" data-testid="body-affliction">
-          <span class="ds-mind-state__name">{aff.name}</span>
+          <span class="ds-mind-state__head">
+            <Icon source={mindIcon(aff.id)} />
+            <span class="ds-mind-state__name">{aff.name}</span>
+          </span>
           <span class="ds-dim">{aff.description}</span>
           {formatBonus(aff.bonus).map((l) => (
             <span key={l} class="ds-breakdown__neg">
@@ -272,7 +276,10 @@ function MindPanel({ hero: h }: { hero: Hero }) {
       )}
       {vir && (
         <div class="ds-mind-state ds-mind-state--virtue" data-testid="body-virtue">
-          <span class="ds-mind-state__name">{vir.name}</span>
+          <span class="ds-mind-state__head">
+            <Icon source={mindIcon(vir.id)} />
+            <span class="ds-mind-state__name">{vir.name}</span>
+          </span>
           <span class="ds-dim">{vir.description}</span>
           {formatBonus(vir.bonus).map((l) => (
             <span key={l} class="ds-breakdown__pos">
@@ -290,7 +297,10 @@ function MindPanel({ hero: h }: { hero: Hero }) {
           return (
             <Tooltip key={t} title={def.name} content={<span class="ds-dim">{def.description}</span>}>
               <div class={`ds-trauma ${def.positive ? 'ds-trauma--good' : 'ds-trauma--bad'}`} data-testid={`body-trauma-${t}`}>
-                <span class="ds-trauma__name">{def.name}</span>
+                <span class="ds-trauma__head">
+                  <Icon source={mindIcon(t)} />
+                  <span class="ds-trauma__name">{def.name}</span>
+                </span>
                 {formatBonus(def.bonus).map((l) => (
                   <span key={l} class="ds-trauma__line">
                     {l}

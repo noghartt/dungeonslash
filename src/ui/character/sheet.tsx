@@ -12,7 +12,8 @@ import { equipmentSynergies } from '../../sim/items';
 import { ATTRIBUTE_LABELS, STAT_LABELS, computeStats, effectiveEquipment, formatModifier, xpToNext } from '../../sim/stats';
 import { heroVirtueChance } from '../../sim/body';
 import type { ComputedStats, Hero, ModTarget, StatContext } from '../../sim/types';
-import { Bar, Button, Tooltip } from '../base';
+import { Bar, Button, Icon, Tooltip } from '../base';
+import { attributeIcon } from '../../render/icons';
 import { nodeText } from '../tree';
 import { Portrait } from './portrait';
 import { ATTRIBUTE_HINT, ATTRIBUTE_ORDER, STAT_GROUPS, breakdownOf, formatStatValue, signed } from './stat-groups';
@@ -94,7 +95,7 @@ function AttrRow({ hero, computed, a }: { hero: Hero; computed: ComputedStats; a
       class="ds-sheet-stat-anchor"
     >
       <div class={`ds-sheet-attr ${value > base ? 'ds-sheet-attr--up' : value < base ? 'ds-sheet-attr--down' : ''}`} data-testid={`sheet-stat-${a}`} data-value={value} tabIndex={0}>
-        <span class="ds-sheet-attr__key">{a}</span>
+        <Icon source={attributeIcon(a)} class="ds-sheet-attr__icon" />
         <span class="ds-sheet-attr__label">{label}</span>
         <span class="ds-sheet-attr__value">{value}</span>
       </div>
@@ -157,7 +158,7 @@ export function SheetTab() {
               <StatRow key={k} computed={computed} k={k} />
             ))}
             {g.id === 'mind' && (
-              <Tooltip title="Resolve" content="Chance that a resolve test at 100 stress ends in a virtue instead of an affliction.">
+              <Tooltip title="Resolve" content="Chance that a resolve test at 100 stress ends in a virtue instead of an affliction." class="ds-sheet-stat-anchor">
                 <div class="ds-sheet-stat" data-testid="sheet-stat-virtueChance" data-value={virtue}>
                   <span class="ds-sheet-stat__label">Virtue Chance</span>
                   <span class="ds-sheet-stat__value">{virtue}%</span>

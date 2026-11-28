@@ -137,9 +137,12 @@ export function reasonText(reason: FailReason, message?: string): string {
 
 // --- geometry ------------------------------------------------------------------------------------------------
 
-/** Zoom levels in screen pixels per tree unit. Level 2 is the default. */
-export const ZOOMS = [1 / 6, 1 / 4, 1 / 3, 1 / 2] as const;
-export const DEFAULT_ZOOM = 2;
+/** Zoom levels in screen pixels per tree unit. Level 3 (the first with node icons) is the default. */
+export const ZOOMS = [1 / 6, 1 / 4, 1 / 3, 1 / 2, 3 / 4] as const;
+export const DEFAULT_ZOOM = 3;
+/** First zoom level drawn with the icon art (src/render/icons `treeNodeIcon`). */
+export const ICON_ZOOM = 3;
+const ICON_SIZE: Record<TreeNodeDef['kind'], number> = { small: 12, notable: 20, start: 20, keystone: 28 };
 
 /** Half-size of the area drawn around the layout, in tree units (keystones sit at r 900). */
 export const TREE_RADIUS = 1000;
@@ -158,10 +161,11 @@ export function layerSize(z: number): number {
 
 /** Radius in screen pixels of a node's hit area / sprite at zoom `z`. */
 export function nodeRadius(kind: TreeNodeDef['kind'], z: number): number {
+  if (z >= ICON_ZOOM) return Math.floor(ICON_SIZE[kind] / 2);
   const base = kind === 'keystone' ? 8 : kind === 'notable' ? 6 : kind === 'start' ? 7 : 4;
   if (z <= 0) return Math.max(2, base - 3);
   if (z === 1) return Math.max(3, base - 1);
-  return base + (z >= 3 ? 1 : 0);
+  return base;
 }
 
 /** Labels of the clusters (mean position of their nodes), for the chart. */

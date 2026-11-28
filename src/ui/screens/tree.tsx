@@ -15,7 +15,7 @@ import { useItem } from '../../sim/run';
 import { allocateNode, allocatePath, canAllocate, canRefund, pathToNode } from '../../sim/stats';
 import type { FailReason, Hero, Result, StatContext, TreeNodeId } from '../../sim/types';
 import { Button, Modal, hideTooltip, showTooltip, viewRect } from '../base';
-import { NodeTooltip, TreeLegend, TreeView, ZOOMS, conditionalLines, nodeStates, reasonText, searchNodes, treeDelta } from '../tree';
+import { DEFAULT_ZOOM, NodeTooltip, TreeLegend, TreeView, ZOOMS, conditionalLines, nodeStates, reasonText, searchNodes, treeDelta } from '../tree';
 import type { TreeViewControl } from '../tree';
 import '../tree/tree.css';
 
@@ -38,11 +38,12 @@ export function TreeScreen({ params }: ScreenProps) {
   const control = useRef<TreeViewControl | null>(null);
   const tipLeft = useRef<HTMLDivElement>(null);
   const tipRight = useRef<HTMLDivElement>(null);
-  const [zoom, setZoom] = useState(2);
+  const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [query, setQuery] = useState('');
   const [matchIndex, setMatchIndex] = useState(-1);
   const [hover, setHover] = useState<{ id: TreeNodeId; anchor: Element } | null>(null);
   const [refund, setRefund] = useState(false);
+  const [legend, setLegend] = useState(true);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean; n: number } | null>(null);
 
@@ -266,6 +267,9 @@ export function TreeScreen({ params }: ScreenProps) {
         <Button testid="tree-zoom-in" size="small" disabled={zoom >= ZOOMS.length - 1} onClick={() => control.current?.zoomBy(1)} title="Zoom in (+)">
           +
         </Button>
+        <Button testid="tree-legend-toggle" size="small" selected={legend} onClick={() => setLegend(!legend)} title="Show / hide the legend">
+          ?
+        </Button>
         <Button testid="tree-center" size="small" onClick={() => control.current?.centerOn(TREE_START_NODES[h.origin])} title="Centre on your origin">
           ◎
         </Button>
@@ -278,7 +282,7 @@ export function TreeScreen({ params }: ScreenProps) {
       </header>
       <div ref={tipLeft} class="ds-tree-tipanchor ds-tree-tipanchor--left" />
       <div ref={tipRight} class="ds-tree-tipanchor ds-tree-tipanchor--right" />
-      <TreeLegend refund={refund} />
+      {legend && <TreeLegend refund={refund} />}
       {message && (
         <div class={`ds-tree-message ${message.ok ? '' : 'ds-tree-message--bad'}`} data-testid="tree-message" key={message.n}>
           {message.text}

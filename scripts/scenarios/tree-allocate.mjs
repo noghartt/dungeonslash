@@ -42,6 +42,23 @@ export async function run(t) {
   const state = await t.eval(() => document.querySelector('[data-testid="tree-node-ring_0"]')?.getAttribute('data-state'));
   await t.assert(state === 'allocated', `ring_0 shows allocated (got ${state})`);
 
+  t.step('search highlights matches; Enter centres on one');
+  await t.type('tree-search', 'bastion');
+  const count = await t.eval(() => Number(document.querySelector('[data-testid="tree-search-count"]').getAttribute('data-count')));
+  await t.assert(count === 1, `one node matches "bastion" (got ${count})`);
+  await t.press('Enter');
+  await t.waitForTestId('tree-node-bastion_of_iron');
+  const match = await t.eval(() => document.querySelector('[data-testid="tree-node-bastion_of_iron"]').getAttribute('data-match'));
+  await t.assert(match === 'true', 'the match is flagged on its node');
+  await t.press('Escape'); // clears the search
+  await t.type('tree-search', 'armour');
+  const many = await t.eval(() => document.querySelectorAll('[data-match="true"]').length);
+  await t.assert(many >= 2, `several visible nodes match "armour" (${many})`);
+  await t.screenshot('search-armour');
+  await t.press('Escape');
+  await t.type('tree-search', 'bastion');
+  await t.press('Enter');
+
   t.step('hover a far notable: path preview, cost and stat delta');
   await t.hover('tree-node-bastion_of_iron');
   await t.waitForTestId('tree-tooltip');
@@ -61,9 +78,11 @@ export async function run(t) {
 
   t.step('too far for the remaining point: refused');
   const mid = await t.state();
-  await t.click('tree-node-red_harvest');
+  await t.click('tree-node-n_spoke_2');
+  await t.waitFor((st) => st.hero.skillPoints === 0, { label: 'one more adjacent node with the last point' });
+  await t.click('tree-node-n_crusade_0');
   await t.waitForTestId('tree-message');
-  await t.assertState('unchanged', (s) => s.hero.tree.allocated.length === mid.hero.tree.allocated.length && s.hero.skillPoints === 1);
+  await t.assertState('unchanged', (s) => s.hero.tree.allocated.length === mid.hero.tree.allocated.length + 1 && s.hero.skillPoints === 0);
 
   t.step('zoom');
   const zoom0 = await t.eval(() => document.querySelector('[data-testid="tree-view"]').getAttribute('data-zoom'));
@@ -71,18 +90,15 @@ export async function run(t) {
   const zoom1 = await t.eval(() => document.querySelector('[data-testid="tree-view"]').getAttribute('data-zoom'));
   await t.assert(Number(zoom1) === Number(zoom0) + 1, `zoom in (${zoom0} -> ${zoom1})`);
   await t.screenshot('zoomed-in');
-  await t.click('tree-zoom-out');
-  await t.click('tree-zoom-out');
-  await t.click('tree-zoom-out');
+  for (let i = 0; i < 4; i++) await t.click('tree-zoom-out');
   await t.screenshot('zoomed-out');
 
   t.step('refund without Lethe Water is refused');
   await t.click('tree-center');
-  await t.click('tree-zoom-in');
-  await t.click('tree-zoom-in');
+  for (let i = 0; i < 3; i++) await t.click('tree-zoom-in');
   await t.click('tree-refund');
   await t.click('tree-node-ring_0');
   await t.waitForTestId('tree-message');
-  await t.assertState('nothing forgotten', (s) => s.hero.tree.allocated.includes('ring_0') && s.hero.skillPoints === 1);
+  await t.assertState('nothing forgotten', (s) => s.hero.tree.allocated.includes('ring_0') && s.hero.skillPoints === 0);
   await t.screenshot('refund-refused');
 }

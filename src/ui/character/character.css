@@ -131,7 +131,7 @@
 .ds-sheet-attr {
   flex: 1;
   display: grid;
-  grid-template-columns: 22px 1fr 22px;
+  grid-template-columns: 16px 1fr 22px;
   align-items: center;
   height: 15px;
   padding: 0 4px 0 2px;
@@ -142,12 +142,6 @@
 .ds-sheet-attr:hover,
 .ds-sheet-attr:focus-visible {
   box-shadow: inset 0 0 0 1px var(--ds-gold-dim);
-}
-.ds-sheet-attr__key {
-  font-family: var(--ds-font-caps);
-  font-size: var(--ds-text-caps);
-  line-height: 8px;
-  color: var(--ds-bone-dark);
 }
 .ds-sheet-attr__label {
   color: var(--ds-bone);
@@ -286,8 +280,8 @@
 .ds-diagram__canvas {
   position: absolute;
   inset: 0;
-  width: 112px;
-  height: 156px;
+  width: 96px;
+  height: 192px;
   image-rendering: pixelated;
 }
 .ds-diagram__part {
@@ -381,7 +375,7 @@
 }
 .ds-wound {
   display: grid;
-  grid-template-columns: 11px 1fr auto;
+  grid-template-columns: 12px 1fr auto;
   gap: 4px;
   align-items: center;
   padding: 3px 4px 3px 3px;
@@ -399,35 +393,9 @@
   box-shadow: inset 2px 0 0 var(--ds-gold-dim);
 }
 .ds-wound__icon {
-  width: 9px;
-  height: 9px;
-  margin-left: 1px;
-  background: var(--ds-blood);
-  box-shadow:
-    inset 0 0 0 1px #000,
-    1px 1px 0 #000;
-}
-.ds-wound__icon--fracture {
-  background: linear-gradient(135deg, var(--ds-bone) 0 40%, #000 40% 55%, var(--ds-bone) 55%);
-}
-.ds-wound__icon--mangled,
-.ds-wound__icon--severed {
-  background: var(--ds-blood-bright);
-}
-.ds-wound__icon--eyeInjured,
-.ds-wound__icon--eyeLost {
-  background: radial-gradient(circle, #000 0 2px, var(--ds-bone) 2px);
-}
-.ds-wound__icon--infection,
-.ds-wound__icon--sepsis,
-.ds-wound__icon--blight {
-  background: var(--ds-blight);
-}
-.ds-wound__icon--concussion {
-  background: var(--ds-shock);
-}
-.ds-wound__icon--deathsDoorRecovery {
-  background: var(--ds-stone-400);
+  width: 12px;
+  height: 12px;
+  image-rendering: pixelated;
 }
 .ds-wound__main {
   display: flex;
@@ -771,4 +739,14 @@
   box-shadow:
     inset 0 0 0 1px #000,
     0 0 0 1px var(--ds-gold-dim);
+}
+
+.ds-mind-state__head,
+.ds-trauma__head {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.ds-sheet-attr__icon {
+  image-rendering: pixelated;
 }
