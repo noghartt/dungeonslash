@@ -1,0 +1,91 @@
+import { back } from '../../app/game';
+import type { ScreenProps } from '../../app/router';
+import { resetSettings, settings, updateSettings } from '../../app/settings';
+import { audio } from '../../app/audio-port';
+import { COMBAT_SPEEDS, GORE_LEVELS } from '../../data/ids';
+import type { AudioBus } from '../../data/ids';
+import { Button, Panel } from '../base';
+
+const BUSES: { bus: AudioBus; label: string }[] = [
+  { bus: 'master', label: 'Master volume' },
+  { bus: 'music', label: 'Music' },
+  { bus: 'sfx', label: 'Effects' },
+];
+
+function Slider(props: { testid: string; label: string; value: number; onChange: (v: number) => void; onCommit?: () => void }) {
+  return (
+    <label class="ds-field">
+      <span class="ds-label">{props.label}</span>
+      <span class="ds-row">
+        <input
+          class="ds-range"
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={Math.round(props.value * 100)}
+          data-testid={props.testid}
+          onInput={(e) => props.onChange(Number(e.currentTarget.value) / 100)}
+          onChange={props.onCommit}
+        />
+        <span class="ds-caps" style={{ width: '22px', textAlign: 'right' }} data-testid={`${props.testid}-value`}>
+          {Math.round(props.value * 100)}
+        </span>
+      </span>
+    </label>
+  );
+}
+
+/** Settings: volumes, gore level, screen shake, default combat speed (GDD §11). Persisted on every change. */
+export function SettingsScreen(_props: ScreenProps) {
+  const s = settings.value;
+  return (
+    <div class="ds-screen ds-center">
+      <Panel title="Settings" testid="settings-panel" style={{ width: '250px' }}>
+        <div class="ds-col">
+          {BUSES.map(({ bus, label }) => (
+            <Slider
+              key={bus}
+              testid={`settings-volume-${bus}`}
+              label={label}
+              value={s.volume[bus]}
+              onChange={(v) => updateSettings({ volume: { [bus]: v } })}
+              onCommit={() => audio.sfx('coins')}
+            />
+          ))}
+          <div class="ds-divider" />
+          <div class="ds-field">
+            <span class="ds-label">Gore</span>
+            <span class="ds-row">
+              {GORE_LEVELS.map((level) => (
+                <Button key={level} testid={`settings-gore-${level}`} size="small" selected={s.gore === level} onClick={() => updateSettings({ gore: level })}>
+                  {level}
+                </Button>
+              ))}
+            </span>
+          </div>
+          <Slider testid="settings-shake" label="Screen shake" value={s.screenShake} onChange={(v) => updateSettings({ screenShake: v })} />
+          <div class="ds-field">
+            <span class="ds-label">Combat speed</span>
+            <span class="ds-row">
+              {COMBAT_SPEEDS.map((speed) => (
+                <Button key={speed} testid={`settings-speed-${speed}`} size="small" selected={s.combatSpeed === speed} onClick={() => updateSettings({ combatSpeed: speed })}>
+                  {speed}x
+                </Button>
+              ))}
+            </span>
+          </div>
+          <div class="ds-divider" />
+          <div class="ds-row ds-between">
+            <Button testid="settings-reset" onClick={() => resetSettings()}>
+              Defaults
+            </Button>
+            <Button testid="settings-back" variant="primary" sound="close" onClick={() => back()}>
+              Done
+            </Button>
+          </div>
+        </div>
+      </Panel>
+    </div>
+  );
+}

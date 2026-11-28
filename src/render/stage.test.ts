@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { FixedStepLoop, STEP_MS, VIEW_H, VIEW_W, computeScale } from './stage';
+
+describe('computeScale', () => {
+  it('uses whole multiples from 2× up', () => {
+    expect(computeScale(1280, 720)).toBe(2);
+    expect(computeScale(1920, 1080)).toBe(3);
+    expect(computeScale(2560, 1440)).toBe(4);
+    expect(computeScale(1919, 1079)).toBe(2); // 2.99× still rounds down
+    expect(computeScale(1500, 2000)).toBe(2); // the tighter axis decides
+    expect(computeScale(3840, 800)).toBe(2);
+  });
+
+  it('goes fractional only below 2×', () => {
+    expect(computeScale(1279, 720)).toBeCloseTo(1279 / 640);
+    expect(computeScale(640, 360)).toBe(1);
+    expect(computeScale(320, 400)).toBe(0.5);
+    expect(computeScale(960, 540)).toBe(1.5);
+  });
+
+  it('counts whole multiples in device pixels', () => {
+    expect(computeScale(1280, 720, 2)).toBe(2); // 4 device px per pixel
+    expect(computeScale(1000, 600, 2)).toBe(1.5); // 3 device px per pixel
+    expect(computeScale(700, 400, 2)).toBe(1); // 2 device px per pixel
+    expect(computeScale(1280, 720, 1.5)).toBe(2); // 3 device px
+    expect(computeScale(1100, 700, 1.25)).toBeCloseTo(1.6); // 2 device px
+    expect(computeScale(600, 340, 2)).toBeCloseTo(600 / 640); // below 2 device px: fractional fit
+    expect(computeScale(1280, 720, 0)).toBe(2);
+    expect(computeScale(1280, 720, Number.NaN)).toBe(2);
+  });
+
+  it('never returns nonsense', () => {
+    expect(computeScale(0, 0)).toBe(1);
+    expect(computeScale(-5, 100)).toBe(1);
+    expect(computeScale(Number.NaN, 100)).toBe(1);
+    expect(VIEW_W / VIEW_H).toBeCloseTo(16 / 9);
+  });
+});
+
+describe('FixedStepLoop', () => {
+  const make = (maxSteps = 5) => {
+    const log = { updates: 0, renders: 0, dts: new Set<number>() };
+    const loop = new FixedStepLoop(
+      {
+        update: (dt) => {
+          log.updates++;
+          log.dts.add(dt);
+        },
+        render: () => void log.renders++,
+      },
+      STEP_MS,
+      maxSteps,
+    );
+    return { loop, log };
+  };
+
+  it('runs one fixed update per 60 Hz frame and renders every frame', () => {
+    const { loop, log } = make();
+    loop.tick(1000); // first frame only sets the clock
+    for (let i = 1; i <= 60; i++) loop.tick(1000 + i * STEP_MS);
+    expect(log.updates).toBe(60);
+    expect(log.renders).toBe(61);
+    expect([...log.dts]).toEqual([STEP_MS]);
+    expect(loop.timeMs).toBeCloseTo(1000);
+  });
+
+  it('catches up on slow frames and interpolates nothing on fast ones', () => {
+    const { loop, log } = make();
+    loop.tick(0);
+    expect(loop.tick(50)).toBe(3); // 50 ms = 3 steps
+    expect(loop.tick(51)).toBe(0); // 1 ms later: remainder (0) + 1 < step
+    expect(loop.tick(58)).toBe(0);
+    expect(loop.tick(67)).toBe(1);
+    expect(log.renders).toBe(5);
+    // 144 Hz display: about 60 updates per second still
+    const fast = make();
+    for (let i = 0; i <= 144; i++) fast.loop.tick((i * 1000) / 144);
+    expect(fast.log.updates).toBeGreaterThanOrEqual(59);
+    expect(fast.log.updates).toBeLessThanOrEqual(60);
+  });
+
+  it('caps the catch-up after a stall and drops the backlog', () => {
+    const { loop, log } = make(5);
+    loop.tick(0);
+    expect(loop.tick(10_000)).toBe(5);
+    expect(loop.tick(10_000 + STEP_MS)).toBe(1);
+    expect(log.updates).toBe(6);
+  });
+
+  it('reset() forgets the gap of a pause; advance() ignores the clock', () => {
+    const { loop, log } = make();
+    loop.tick(0);
+    loop.reset();
+    expect(loop.tick(60_000)).toBe(0);
+    expect(loop.advance(100)).toBe(6);
+    expect(log.updates).toBe(6);
+    expect(loop.timeMs).toBeCloseTo(100);
+    expect(loop.advance(0)).toBe(0);
+    expect(loop.tick(59_000)).toBe(0); // a clock going backwards is ignored
+  });
+});

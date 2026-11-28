@@ -1078,6 +1078,11 @@ export const EXTRA_RULE_FLAGS = [
   // contract-2: "+reach" of `trick_shift` (GDD §5.1). While a combatant has this flag (usually from an in-fight
   // buff), every single-target enemy skill it uses reaches one rank further than its `TargetSpec.ranks`.
   'extended_reach',
+  // --- additions (sim-character): extra tree keystones beyond GDD §8 (rules in docs/systems/character.md) ---
+  'unflinching',
+  'night_hunter',
+  'grave_pact',
+  'iron_will',
 ] as const;
 export type ExtraRuleFlagId = (typeof EXTRA_RULE_FLAGS)[number];
 export const RULE_FLAGS = [...KEYSTONES, ...EXTRA_RULE_FLAGS] as const;
