@@ -5,6 +5,7 @@
 
 import { ArtCache } from '../../pixel/cache';
 import { PAL } from '../../pixel/palette';
+import { bayer4 } from '../../pixel/dither';
 import { hash3, prng } from '../../pixel/prng';
 import type { FpSprite } from '../types';
 import { drawSkull } from '../env';
@@ -448,17 +449,32 @@ export function altar(ppu: number): FpSprite {
 // ---- atmosphere ------------------------------------------------------------------------------------------------
 
 /**
- * A shaft of cold light falling from a grate: a pale wedge to BLEND into the frame (`alpha` billboard), origin at
- * the floor under it. `h` = height of the grate above the floor in world units.
+ * A shaft of cold light falling from a grate: a stippled wedge of pale motes, denser along its axis and near the
+ * grate, to be drawn as an EMISSIVE billboard (it is light, not a lit thing). Origin at the floor under it; `h` =
+ * height of the grate above the floor in world units.
  */
 export function lightShaft(ppu: number, h = 1.25, lean = 0.18, tint: 'moon' | 'blood' = 'moon'): FpSprite {
   return cache.get(keyOf(`shaft${h}:${lean}:${tint}`, ppu), () => {
     const top = h * 100;
     const d = new Draw(ppu, -34, 34, top);
-    const c0 = tint === 'moon' ? TE[6]! : BL[6]!;
-    const c1 = tint === 'moon' ? S[9]! : BL[5]!;
+    // teal, not grey: fogged grey motes vanish against fogged grey stone
+    const core = tint === 'moon' ? TE[5]! : BL[5]!;
+    const mid = tint === 'moon' ? TE[4]! : BL[4]!;
+    const edge = tint === 'moon' ? TE[3]! : BL[2]!;
     const lx = -lean * 100;
-    d.poly([[lx - 7, top], [lx + 7, top], [20, 0], [-20, 0]], (x, y) => ((x + y) & 1 ? c0 : c1));
+    const y0 = d.Y(top);
+    const y1 = d.Y(0);
+    for (let py = y0; py <= y1; py++) {
+      const t = (py - y0) / Math.max(1, y1 - y0); // 0 at the grate … 1 on the floor
+      const cx = d.ox + (lx * (1 - t)) * d.u;
+      const half = (7 + 15 * t) * d.u;
+      for (let px = Math.floor(cx - half); px <= cx + half; px++) {
+        const a = Math.abs(px + 0.5 - cx) / half; // 0 on the axis … 1 at the rim
+        const dens = (1 - a * a) * (0.36 - 0.16 * t);
+        if (dens <= bayer4(px, py)) continue;
+        d.buf.set(px, py, a < 0.22 ? core : a < 0.6 ? mid : edge);
+      }
+    }
     return d.sprite({ outline: false });
   });
 }

@@ -16,14 +16,14 @@ import type { ComposedScene, FpSceneDef } from './scene';
 // Layout (north up; the camera stands at C looking east):
 //   rows 1–2, x 1–4   a side hall on the left (N at (1, 2) is the wall beside the camera); its east end holds the iron gate G onto a torch-lit chamber and,
 //                     facing the camera, a skull-niche wall N
-//   row 3             the gallery itself, 10 cells to the crypt door D; the moon grate is over cell (6, 3)
+//   row 3             the gallery itself, 10 cells to the crypt door D; the moon grate is over cell (5, 3)
 //   row 4, x 3–4      a burial recess on the right with a coffin against its far wall
 const ROWS = [
   '#BLBN###########',
   '#...vG..########',
   '#N.d.NBL#NBL####',
   '#C.....v...D####',
-  '#LB..#NBL#NB####',
+  '#LB..#BNL#NB####',
   '###LB###########',
 ];
 const GRATE = { cx: 5, cy: 3 };
@@ -122,14 +122,14 @@ export function stageCorridor(light: number, tMs: number, camera: FpCamera = COR
   st.hero(LIGHT.lantern);
 
   // sconces: the gallery (right, then left in the fog), the chamber behind the gate
-  st.sconce(7.5, 3.91, 0.5, { seed: 3 });
-  st.sconce(9.4, 3.09, 0.5, { seed: 5 });
+  st.sconce(6.6, 3.91, 0.5, { seed: 3 });
+  st.sconce(8.5, 3.09, 0.5, { seed: 5 });
   st.sconce(6.4, 1.09, 0.5, { seed: 11, power: 1.4 });
 
   // the niches whose stubs still burn throw a little light of their own (the nearest few: each light is a pass)
   for (const [cx, cy, side] of [
     [5, 2, 'w'],
-    [6, 4, 'n'],
+    [7, 4, 'n'],
   ] as const) {
     if (map.rows![cy]![cx] === 'N') st.nicheGlow(cx, cy, side, t.nicheFlame);
   }
@@ -155,15 +155,15 @@ export function stageCorridor(light: number, tMs: number, camera: FpCamera = COR
   // along the gallery
   st.prop('bone_pile', 8.4, 3.76, 0, { flipX: true });
   st.prop('skull', 6.4, 3.2, 0, { seed: 3 });
-  st.prop('chain', 7.3, 3.28, map.wallHeight);
+  st.prop('chain', 7.4, 3.3, map.wallHeight);
   st.fixture('candle_cluster', 10.6, 3.25, 0, { seed: 9, index: 2, noLight: true });
 
   // the moon shaft under the grate: cold pool, dust, a blended beam
   const gx = GRATE.cx + 0.5;
   const gy = GRATE.cy + 0.5;
-  const moon: FpLightEx = { x: gx, y: gy, z: 0.9, radius: 1.6, color: LIGHT.moon, intensity: 1.7, falloff: 1.3 };
+  const moon: FpLightEx = { x: gx, y: gy, z: 0.9, radius: 1.7, color: LIGHT.moon, intensity: 2.8, falloff: 1.3 };
   st.lights.push(moon);
-  st.put((ppu) => lightShaft(ppu, 1.25, 0.1), gx, gy, 0, { alpha: 0.22 });
+  st.put((ppu) => lightShaft(ppu, 1.25, 0.1), gx, gy, 0, { emissive: true });
   for (const p of dustMotes({ seed: 4, tMs, from: [gx - 0.08, gy, 1.25], to: [gx + 0.05, gy, 0], r0: 0.07, r1: 0.22, count: 60 })) st.points.push(p);
 
   st.fog({ x0: 3, y0: 1.4, x1: 10.5, y1: 4.4 }, 8, 21);

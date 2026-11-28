@@ -124,9 +124,9 @@ function shrine(tMs: number): ComposedScene {
   const sy = 3.5;
   // the saint with her offering candles, in a cold shaft from a grate above; the niche under her feet glows
   st.fixture('weeping_saint', sx, sy, 0, { seed: 4, index: 0, guttering: true, power: 0.7 });
-  const cold: FpLightEx = { x: sx - 0.4, y: sy, z: 1.1, radius: 2.3, color: LIGHT.moon, intensity: 1.25, falloff: 1.3 };
+  const cold: FpLightEx = { x: sx - 0.4, y: sy, z: 1.1, radius: 2.3, color: LIGHT.moon, intensity: 2.0, falloff: 1.3 };
   st.lights.push(cold);
-  st.put((ppu) => lightShaft(ppu, 1.25, 0.16), sx - 0.2, sy, 0, { alpha: 0.14 });
+  st.put((ppu) => lightShaft(ppu, 1.25, 0.16), sx - 0.22, sy, 0, { emissive: true });
   for (const p of dustMotes({ seed: 8, tMs, from: [sx - 0.4, sy, 1.25], to: [sx - 0.15, sy, 0.1], r0: 0.1, r1: 0.36, count: 60 })) st.points.push(p);
   // offerings: the bowl of blood before her, candle banks left and right, skulls of the faithful
   st.prop('blood_bowl', sx - 0.8, sy + 0.5);
