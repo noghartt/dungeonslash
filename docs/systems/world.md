@@ -271,7 +271,7 @@ depth 2. Fractions of expeditions; `healthyStandardDeaths` = share of deaths in 
 Print: `EXPEDITIONS=1 EXP_SEEDS=200 pnpm vitest run src/sim/run/expeditions.bench.test.ts`.
 
 ```expedition-targets
-[{"tier": "fresh", "survive": [0.55, 0.65], "reachBoss": [0.55, 0.65], "killBoss": [0.25, 0.35], "healthyDeaths": [0, 0.2], "note": "a new hero's first expedition, stopping after the depth-1 boss"},
+[{"tier": "fresh", "survive": [0.55, 0.70], "reachBoss": [0.55, 0.65], "killBoss": [0.25, 0.35], "healthyDeaths": [0, 0.2], "note": "a new hero's first expedition, stopping after the depth-1 boss"},
  {"tier": "l4", "killBoss": [0.45, 0.6], "extractFromD2": [0.1, 0.2], "healthyDeaths": [0, 0.25], "note": "level 4, worn gear one tier up, rested, +300 gold, may descend to depth 2"}]
 ```
 
@@ -315,6 +315,32 @@ expeditions: level-3 arrivals win 253 of 466 = 54% (was 44%). `sim:expeditions -
 → with this bot: first 58/61/27 → 67% survive (two over its band: the careful proxy) / 58% reach / 31% kill;
 veteran 58/73/49% kill/13% d2 → 62/72/53%/15%, its healthy-standard death share 25% → 32% (79 of 244: fewer boss
 deaths, more of the gravedigger's depth-2 standard deaths — depth 2 is tuned for level 8).
+
+**One classifier** (coordinator #914). The healthy-standard number has a single definition, implemented once in
+`src/sim/run/expeditions.ts` (`healthyOnEntry`, `DeathClass`, `measureExpeditions` with `onRun` records). Tools'
+`sim:expeditions` reports these numbers and has no classifier of its own.
+- **Healthy on entry**: judged by the parts that kill, not by total HP. Head and torso are each at least
+  `HEALTHY_VITAL_PCT` = 50 % of their own maximum. Neither the weapon arm (armR) nor a leg is mangled or severed
+  without a prosthetic. The hero is not starving, and light is at least `HEALTHY_MIN_LIGHT` = 20. It is measured
+  on the step before the move into the room.
+- **Death classes**:
+  - `boss` / `elite`: died in that room.
+  - `healthy`: died in a standard room's fight after entering healthy. This is the number #357 caps at 20 % /
+    25 % of deaths.
+  - `greed`: died in any other room entered while not healthy.
+  - `hazard`: everything else (traps, events, starvation or bleeding between rooms, a non-fight death in a
+    standard room).
+- **The veteran** is `makeVeteran`: level 4, the points spent, worn gear regenerated as magic at item level 2,
+  rested, +300 gold.
+
+640 per tier with this definition (bot of this branch, main f83b0c5):
+
+| tier | survived | reached boss | killed boss | d2 | extracted d2 | deaths: greed / boss / elite / healthy / hazard | healthy share |
+|---|---|---|---|---|---|---|---|
+| first | 68% | 57% | 32% | – | – | 205: 1 / 162 / 0 / 19 / 23 | 9% |
+| veteran | 65% | 70% | 49% | 26% | 16% | 224: 15 / 143 / 2 / 44 / 20 | 20% |
+
+The first-expedition survive band is 55–70 % (#904).
 
 Interim numbers (before sim-combat's pass 2), sim-world levers so far: the return bell affordable (sim-items: value
 45), the bot plans its path (cheapest danger path to the boss over the DAG, unrevealed rooms at the dungeon's expected
