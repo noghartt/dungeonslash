@@ -782,6 +782,14 @@
   font-weight: 400;
   color: var(--ds-blood-bright);
 }
+.death-fee {
+  margin: 0;
+  max-width: 560px;
+  text-align: center;
+  color: var(--ds-bone);
+  text-shadow: 1px 1px 0 var(--ds-void);
+  animation: death-in 1.2s 3.2s both;
+}
 .death-kept {
   margin: auto 0 0;
   text-shadow: 1px 1px 0 var(--ds-void);

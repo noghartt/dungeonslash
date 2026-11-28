@@ -70,14 +70,18 @@ export async function run(t) {
   t.assert(lostUnits === dead.lastRun.items.length, `lost rows shown ${lostUnits} / ${dead.lastRun.items.length}`);
   t.assert(await t.exists('death-pouch-item-ruby'), 'the ruby is shown as kept');
   t.assert(await t.exists(`death-trauma-${dead.lastRun.traumasGained[0]}`), 'the trauma is shown');
+  if (dead.lastRun.deathFee) t.assert(await t.exists('death-fee'), 'the Gravedigger\'s fee is shown');
   await t.sleep(4500); // the slow reveal
   await t.screenshot('you-died');
 
   t.step('wake in Gravenhold');
   await t.click('death-return');
   await t.waitForScreen('village');
-  await t.assertState('home: run gone, pouch coins banked, the ruby still in the pouch', (s) => {
+  // the Gravedigger's fee (contract-4) comes out of the bank, the rest is debt that the pouch coins repay first:
+  // bank − debt moves by exactly +40 coins − fee
+  const fee = dead.lastRun.deathFee ?? 0;
+  await t.assertState('home: run gone, pouch coins banked (minus the fee), the ruby still in the pouch', (s) => {
     const pouch = s.hero.inventory.equipment.pouch.contents.items;
-    return s.run === null && s.village.gold === goldBefore + 40 && pouch.some((p) => p.item.baseId === 'ruby') && s.meta.deaths === 1;
+    return s.run === null && s.village.gold - (s.village.debt ?? 0) === goldBefore - fee + 40 && pouch.some((p) => p.item.baseId === 'ruby') && s.meta.deaths === 1;
   });
 }

@@ -4,13 +4,14 @@
  * trauma the ordeal left, what is kept (level, tree, stash). Then the Gravedigger drags you home.
  *
  * Test ids: `screen-death`, `death-title`, `death-cause` (data-cause), `death-lost` (haul), `death-gold`
- * (data-gold), `death-pouch` (haul), `death-trauma-<id>`, `death-return`.
+ * (data-gold), `death-pouch` (haul), `death-trauma-<id>`, `death-fee` (data-fee, data-paid, data-debt), `death-return`.
  */
 import { registerScene } from '../../app/scenes';
 import { game } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
 import { state } from '../../app/store';
 import { getTraumaDef } from '../../data/body';
+import { DEBT_PRICE_PCT } from '../../data/ids';
 import { mindIcon } from '../../render/icons';
 import { DeathScene } from '../../render/scenes/room/death';
 import { Button, Icon } from '../base';
@@ -71,6 +72,12 @@ export function DeathScreen(_props: ScreenProps) {
             {!last.traumasGained.length && !last.wounds.length && <p class="death-line ds-dim">No new scars. This time.</p>}
           </section>
         </div>
+      )}
+      {last && (last.deathFee ?? 0) > 0 && (
+        <p class="death-fee" data-testid="death-fee" data-fee={last.deathFee} data-paid={last.feePaid ?? 0} data-debt={last.debt ?? 0}>
+          {`The Gravedigger bills ${last.deathFee} gold for the patching: ${last.feePaid ?? 0} taken from the Vault`}
+          {(last.debtAdded ?? 0) > 0 ? <span class="ds-blood">{`, ${last.debtAdded} owed. Debt ${last.debt ?? last.debtAdded}: village prices +${DEBT_PRICE_PCT}% until it is paid.`}</span> : '.'}
+        </p>
       )}
       <p class="death-kept ds-dim">{`You keep your level, your tree and the stash. ${last ? `${plural(last.counters.roomsCleared, 'room')} walked, ${plural(last.counters.kills, 'kill')}.` : ''}`}</p>
       <Button testid="death-return" variant="primary" size="large" class="death-return" onClick={() => void game.returnToVillage()}>

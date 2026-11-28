@@ -148,11 +148,27 @@ export function describeRunEvent(e: RunEvent): FeedLine | null {
       const why = { used: 'used', cost: 'paid', stolen: 'stolen', noSpace: 'left behind, no room', death: 'lost' }[e.reason];
       return { text: `${what} ${why}.`, tone: e.reason === 'used' || e.reason === 'cost' ? 'info' : 'hurt' };
     }
-    case 'gold':
+    case 'gold': {
       if (e.delta === 0) return null;
-      if (e.reason === 'found') return { text: `+${e.delta} gold.`, tone: 'gold' };
-      if (e.reason === 'deposited') return { text: `${e.delta} gold banked.`, tone: 'gold' };
-      return { text: `${Math.abs(e.delta)} gold ${e.reason}.`, tone: 'hurt' };
+      const owed = e.debt ? ` You owe ${e.debt}.` : '';
+      switch (e.reason) {
+        case 'found':
+          return { text: `+${e.delta} gold.`, tone: 'gold' };
+        case 'deposited':
+          return { text: `${e.delta} gold banked.`, tone: 'gold' };
+        case 'deathFee':
+          return { text: `The Gravedigger takes ${Math.abs(e.delta)} gold for dragging you home.${owed}`, tone: 'hurt' };
+        case 'debtAdded':
+          return { text: `${e.delta} gold you cannot pay goes on the Gravedigger's slate.${owed}`, tone: 'death' };
+        case 'debtRepaid':
+          return { text: `${e.delta} gold to the Gravedigger's debt.${owed}`, tone: 'gold' };
+        case 'spent':
+          return { text: `${Math.abs(e.delta)} gold paid.`, tone: 'info' };
+        case 'lost':
+          return { text: `${Math.abs(e.delta)} gold lost to the dark.`, tone: 'hurt' };
+      }
+      return null;
+    }
     case 'xp':
       return e.amount > 0 ? { text: `+${e.amount} XP.`, tone: 'info' } : null;
     case 'levelUp':

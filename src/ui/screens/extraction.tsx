@@ -4,7 +4,7 @@
  *
  * Test ids: `screen-extraction`, `extraction-panel`, `extraction-method` (data-method), `extraction-haul`,
  * `extraction-value` (data-value), `extraction-gold` (data-gold), `extraction-xp`, `extraction-levels`,
- * `extraction-scars`, `extraction-return`.
+ * `extraction-debt` (data-repaid, data-debt), `extraction-scars`, `extraction-return`.
  */
 import { game } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
@@ -35,6 +35,11 @@ export function ExtractionScreen(_props: ScreenProps) {
               <StatLine label="Coins banked" testid="extraction-gold" tone={last.gold ? 'gold' : undefined}>
                 <span data-gold={last.gold}>{last.gold}</span>
               </StatLine>
+              {(last.debtRepaid ?? 0) > 0 && (
+                <StatLine label="To the Gravedigger" testid="extraction-debt" tone="hurt">
+                  <span data-repaid={last.debtRepaid} data-debt={last.debt ?? 0}>{`${last.debtRepaid} repaid${last.debt ? ` · ${last.debt} still owed` : ' · debt cleared'}`}</span>
+                </StatLine>
+              )}
               <StatLine label="Experience" testid="extraction-xp">{`${last.counters.xpGained} XP`}</StatLine>
               <StatLine label="Levels" testid="extraction-levels" tone={last.levelsGained ? 'good' : undefined}>
                 {last.levelsGained ? `+${last.levelsGained} — points wait in the tree` : 'none'}
