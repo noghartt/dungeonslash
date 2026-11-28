@@ -245,7 +245,11 @@ await check('sim:expeditions reports the funnel, reads ```expedition-targets, an
   must(ent.code === 0, ent.out);
   const je = json(`${OUT}/sim-entry/expeditions.json`);
   const dead = je.runs.filter((r) => r.outcome === 'dead');
-  must(dead.length === je.runs.length && dead.every((r) => r.entry?.roomType === 'boss' && r.reachedBoss === true && r.rooms === 2 && r.deathClass === 'boss'), `fatal entries must be attributed to the room entered: ${JSON.stringify(dead.slice(0, 2))}`);
+  must(dead.length === je.runs.length && dead.every((r) => r.entry?.roomType === 'boss' && r.reachedBoss === true && r.rooms === 2 && r.deathClass === 'hazard'), `fatal entries must be attributed to the room entered: ${JSON.stringify(dead.slice(0, 2))}`);
+  // ...and a death on entering a STANDARD room is a hazard, not "a healthy hero deathblown in a fight" (#796)
+  const entc = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--scenarios', 'first', '--out', `${OUT}/sim-entry2`], { env: { MINI_BUG: 'entry_death_combat' } });
+  const jc = json(`${OUT}/sim-entry2/expeditions.json`);
+  must(entc.code === 0 && jc.runs.every((r) => r.outcome !== 'dead' || (r.entry?.roomType === 'combat' && r.deathClass === 'hazard')) && jc.summary[0].deathClasses.healthy === 0, `entry deaths into standard rooms are hazards: ${JSON.stringify(jc.summary[0].deathClasses)}`);
   const stuck = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '2', '--scenarios', 'first', '--max-steps', '5']);
   must(stuck.code === 1 && /exceeded 5 bot actions/.test(stuck.out), stuck.out);
   must((await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '2'], { env: { MINI_BUG: 'no_bot' } })).code === 2, 'no bot → usage error');

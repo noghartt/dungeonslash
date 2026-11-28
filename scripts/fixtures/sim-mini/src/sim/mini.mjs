@@ -170,9 +170,9 @@ export function moveTo(state, roomId) {
   run.light = Math.max(0, run.light - 6);
   run.counters.roomsEntered++;
   run.status = 'room';
-  if (BUG === 'entry_death' && run.counters.roomsEntered === 2) { // dies ON ENTERING the second room (a lethal hidden trap): run.room is cleared by die()
+  if ((BUG === 'entry_death' || BUG === 'entry_death_combat') && run.counters.roomsEntered === 2) { // dies ON ENTERING the second room (a lethal hidden trap): run.room is cleared by die()
     die(state, 'trap');
-    return { ok: true, value: [{ type: 'roomEntered', nodeId: roomId, roomType: 'boss' }, { type: 'died', cause: 'trap' }] };
+    return { ok: true, value: [{ type: 'roomEntered', nodeId: roomId, roomType: BUG === 'entry_death' ? 'boss' : 'combat' }, { type: 'died', cause: 'trap' }] };
   }
   const room = { nodeId: roomId, type: node.type, seed: 1, variant: 0, phase: 'prompt', detail: { type: node.type }, prompt: null, combat: null, loot: null, log: [] };
   run.room = room;

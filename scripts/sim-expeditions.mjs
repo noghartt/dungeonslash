@@ -51,10 +51,12 @@ if (!cfg.tiers.length || !cfg.origins.length) bad('--scenarios and --origins mus
 let policy;
 try { policy = JSON.parse(values.policy); if (policy === null || typeof policy !== 'object' || Array.isArray(policy)) throw new Error('not an object'); } catch (e) { bad(`--policy must be a JSON object (${e.message})`); }
 
-const classify = (entry) => {
+const classify = (entry, step) => {
   // `entry` = the hero's condition when it entered the room it died in
   if (!entry) return 'unknown';
   if (entry.hpPct < 0.5 || entry.starving || entry.light < 20) return 'greed';
+  // dying while ENTERING a room (a starvation tick, a lethal hidden trap, a heart attack) is a hazard, never "a healthy hero deathblown in a fight"
+  if (step && step.action !== 'advanceCombat') return 'hazard';
   if (entry.roomType === 'boss') return 'boss';
   if (entry.roomType === 'elite') return 'elite';
   if (entry.roomType === 'combat') return entry.hpPct >= 0.7 ? 'healthy' : 'hurt';
@@ -119,7 +121,7 @@ try {
             if (roomEv.roomType === 'boss' && (state.run?.depth ?? 1) === 1) rec.reachedBoss = true;
           }
           if (state.run) { rec.depth = Math.max(rec.depth, state.run.depth); if ((state.run.counters?.bossesKilled ?? 0) > 0) rec.killedBoss = true; }
-          if (state.run?.status === 'dead' && !rec.outcome) { rec.outcome = 'dead'; rec.cause = state.run.ended?.cause ?? null; rec.killer = state.lastRun?.killer ?? null; rec.entry = entry; rec.deathClass = classify(entry); }
+          if (state.run?.status === 'dead' && !rec.outcome) { rec.outcome = 'dead'; rec.cause = state.run.ended?.cause ?? null; rec.killer = state.lastRun?.killer ?? null; rec.entry = entry; rec.deathClass = classify(entry, step); }
           if (state.run?.status === 'extracted' && !rec.outcome) { rec.outcome = 'extracted'; rec.method = state.run.ended?.method ?? null; }
           if (entered && !state.run) break; // returnToVillage
           if (step.action === 'stuck') { rec.outcome = 'stuck'; errors.push(`${tier}/${origin} seed ${seed}: the bot reports "stuck" (${step.reason ?? '?'})`); break; }
