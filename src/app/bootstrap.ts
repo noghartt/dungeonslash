@@ -17,7 +17,7 @@ import { audio, connectAudio } from './audio-port';
 import { installDebug } from './debug';
 import type { DebugHook } from './debug';
 import { PHASE_SCREEN } from './flow';
-import { back, defaultSeed, game, navigate, phase, probeSim, reportError } from './game';
+import { applyHash, back, defaultSeed, game, navigate, phase, probeSim, reportError } from './game';
 import { formatRoute, parseRoute, route } from './router';
 import { pickScene } from './scenes';
 import { loadSettings, settings } from './settings';
@@ -113,8 +113,9 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
     stage.overlay.dataset.screen = current.screen;
   });
   win.addEventListener('hashchange', () => {
-    const next = parseRoute(win.location.hash);
-    if (next && formatRoute(next) !== formatRoute(route.peek())) navigate(next.screen, next.params);
+    // a refused / corrected / unknown hash is replaced by the hash of the screen actually shown
+    const shown = applyHash(win.location.hash);
+    if (win.location.hash !== shown) win.history.replaceState(null, '', shown);
   });
   // music, battle intensity, exploration cues and the error sound: the audio director, and only it (sound.ts)
   attachSound();
