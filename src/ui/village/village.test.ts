@@ -181,9 +181,10 @@ describe('ui/village helpers', () => {
     expect(snapHead.weakestVital.pct).toBeLessThan(0.35);
   });
 
-  it('formats debt repayment copy for both legacy and R7 split share (#907)', () => {
-    expect(debtRepayText(null)).toContain('repay the Gravedigger first');
-    expect(debtRepayText(50)).toContain('Half of deposits and shop sales');
-    expect(debtRepayText(50)).toContain('reaches the Vault');
+  it('formats R7 split-debt repayment copy from DEBT_REPAY_SHARE_PCT and DEBT_CAP (#907)', () => {
+    const text = debtRepayText();
+    expect(text).toContain('Half of deposits and shop sales');
+    expect(text).toContain('reaches the Vault');
+    expect(text).toContain('300g');
   });
 });

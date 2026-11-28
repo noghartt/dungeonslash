@@ -2,25 +2,15 @@
  * Village hub notice strip builder: summarises the last expedition, shop restocks, untreated wounds and mind state.
  */
 import { getAfflictionDef } from '../../data/body';
-import * as ids from '../../data/ids';
-import { DEBT_PRICE_PCT, STRESS_RESOLVE_THRESHOLD } from '../../data/ids';
+import { DEBT_CAP, DEBT_PRICE_PCT, DEBT_REPAY_SHARE_PCT, STRESS_RESOLVE_THRESHOLD } from '../../data/ids';
 import type { BuildingId } from '../../data/ids';
 import type { GameState } from '../../sim/types';
 import { dungeonName } from './dungeons';
 
-const DEBT_REPAY_KEY = 'DEBT_REPAY_' + 'SHARE_PCT';
-
-/** Reads R7's `DEBT_REPAY_SHARE_PCT` when present in `data/ids` (null before R7 lands). */
-export function debtRepaySharePct(): number | null {
-  const raw = (ids as Record<string, unknown>)[DEBT_REPAY_KEY];
-  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 && raw < 100 ? raw : null;
-}
-
-/** Human-readable repayment rule matching either legacy 100%-first or R7's split repayment. */
-export function debtRepayText(sharePct: number | null = debtRepaySharePct()): string {
-  if (sharePct === 50) return 'Half of deposits and shop sales repay the Gravedigger; the rest reaches the Vault.';
-  if (sharePct !== null) return `${sharePct}% of deposits and shop sales repay the Gravedigger; the rest reaches the Vault.`;
-  return 'Deposits and shop sales repay the Gravedigger first.';
+/** Human-readable R7 repayment rule driven by `DEBT_REPAY_SHARE_PCT` and `DEBT_CAP`. */
+export function debtRepayText(sharePct: number = DEBT_REPAY_SHARE_PCT, cap: number = DEBT_CAP): string {
+  const portion = sharePct === 50 ? 'Half' : `${sharePct}%`;
+  return `${portion} of deposits and shop sales repay the Gravedigger; the rest reaches the Vault (capped at ${cap}g).`;
 }
 
 export type NoticeTone = 'info' | 'ok' | 'warn' | 'danger';
