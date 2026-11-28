@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { appEvents, game, phase, resetGameForTests, simReady } from '../../../app/game';
+import { appEvents, game, phase, resetGameForTests } from '../../../app/game';
 import { route, setRoute } from '../../../app/router';
 import { gameStore } from '../../../app/store';
 import { seedRng } from '../../../core/rng';
 import type { CreatureId, OriginId } from '../../../data/ids';
-import { command, createCombat, isOver, next } from '../../../sim/combat';
+import { createCombat, isOver, next } from '../../../sim/combat';
 import { genContext, makeHero } from '../../../sim/combat/testkit';
 import { emptyGameState, emptyRunCounters, freshHunger } from '../../../sim/defaults';
 import type { CombatCommand, CombatEvent, CombatEventType, GameState, RunState } from '../../../sim/types';
@@ -15,10 +15,10 @@ import { fingerprint, viewOf } from './view';
 
 /**
  * sim/run as the battle needs it: `advanceCombat` / `commandCombat` over the real sim/combat, leaving the fight
- * the way the expedition flow does (the fight disappears from the state with its last action). `sim.stub = true`
- * makes both throw "not implemented", as in a checkout where sim/run has not landed: the driver's fallback.
+ * the way the expedition flow does (the fight disappears from the state with its last action), without the rest
+ * of the expedition rules — so these tests are about the session, whatever sim/run does around a fight.
  */
-const sim = vi.hoisted(() => ({ stub: false, advances: 0, onAdvance: null as null | (() => void) }));
+const sim = vi.hoisted(() => ({ advances: 0, onAdvance: null as null | (() => void) }));
 vi.mock('../../../sim/run', async () => {
   const { NotImplementedError } = await import('../../../core/errors');
   const combat = await import('../../../sim/combat');
@@ -29,7 +29,6 @@ vi.mock('../../../sim/run', async () => {
   return {
     newGame: stubbed('newGame'),
     advanceCombat(state: GameState) {
-      if (sim.stub) throw new NotImplementedError('sim/run.advanceCombat');
       sim.advances += 1;
       sim.onAdvance?.();
       const run = state.run;
@@ -47,7 +46,6 @@ vi.mock('../../../sim/run', async () => {
       return { events, runEvents: [{ type: 'combatEnded', outcome }] };
     },
     commandCombat(state: GameState, cmd: CombatCommand) {
-      if (sim.stub) throw new NotImplementedError('sim/run.commandCombat');
       const fight = state.run?.room?.combat;
       return fight && state.hero ? combat.command(fight, state.hero, cmd) : [];
     },
@@ -144,7 +142,6 @@ const strip = (events: CombatEvent[]): string => JSON.stringify(events.filter((e
 beforeEach(() => {
   battle.detach();
   resetGameForTests();
-  sim.stub = false;
   sim.advances = 0;
   sim.onAdvance = null;
 });
@@ -392,20 +389,6 @@ describe('battle session', () => {
     battle.setPaused(false);
     play(stage);
     expect(route.peek().screen).not.toBe('battle');
-  });
-
-  it('falls back to sim/combat while sim/run is a stub, with the same fight', () => {
-    sim.stub = true;
-    const state = fightState('gravedigger', ['skeleton_soldier', 'skeleton_archer'], 9);
-    const want = strip(headless(state));
-    const stage = enter(state);
-    expect(battle.command({ kind: 'cancel' })).toBe(true);
-    play(stage);
-    expect(strip(stage.events())).toBe(want);
-    expect(simReady.peek()).toBe(false);
-    expect(sim.advances).toBe(0);
-    expect(route.peek().screen).not.toBe('battle');
-    void command;
   });
 
   it('a state loaded while the battle is on screen starts over with that fight', () => {

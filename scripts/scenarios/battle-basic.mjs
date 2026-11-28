@@ -1,6 +1,6 @@
 // The fight runs to its end on its own. At every pause (the action on screen finished, nothing asked of the sim)
 // the HUD shows exactly what the sim state says. The screen after the fight is the one the state resumes in.
-import { advanceUntil, buildFight, enterFirstFight, hudNumbers, simNumbers } from './battle-lib/fixture.mjs';
+import { advanceUntil, enterFirstFight, hudNumbers, simNumbers } from './battle-lib/fixture.mjs';
 
 export const description = 'battle: a seeded first fight plays to its end; HUD HP / stress / plates equal the sim state at every pause';
 export const timeoutMs = 120000;
@@ -9,10 +9,7 @@ export async function run(t) {
   t.step('into the first fight of a new game');
   await t.goto('/?fresh=1&seed=11');
   const seed = await enterFirstFight(t);
-  if (seed === null) {
-    t.log('sim/run is a stub: loading a fight built with sim/combat');
-    await t.loadState((await buildFight({ seed: 11, enemies: ['skeleton_soldier', 'ghoul'] })).state);
-  } else t.log(`first fight of game seed ${seed}`);
+  t.log(`first fight of game seed ${seed}`);
   await t.waitForScreen('battle');
   await t.waitForTestId('battle-hud');
   await t.assertCanvasPainted('[data-testid="stage-canvas"]');

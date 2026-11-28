@@ -2,46 +2,14 @@
 // handed to the page with `t.loadState(state)`. Not a scenario (lives in a sub-folder so the runner skips it).
 //
 // Two ways into a fight:
-//  - `buildFight(opts)`: a GameState whose room holds a fight made by `sim/combat.createCombat` for the encounter
-//    and fight seed you choose (so a scenario can pick a seed in which, say, a head comes off). With sim/run in
-//    place the run around it is a real one (new game → Ossuary → first combat room); while sim/run is a stub the
-//    run is written by hand and the battle screen drives sim/combat directly (src/render/scenes/battle/driver.ts).
-//  - `enterFirstFight(t, opts)`: the player's way, through the controller: new game → enter the Ossuary → move to
-//    a first-row combat room → fight. Needs sim/run; returns null while it is a stub.
-import { createSimLoader, isNotImplemented } from '../../lib/sim-loader.mjs';
+//  - `buildFight(opts)`: a real run (new game → Ossuary → first combat room, through sim/run) whose room is then
+//    given a fight made by `sim/combat.createCombat` for the encounter and fight seed you choose, so a scenario
+//    can pick a seed in which, say, a head comes off.
+//  - `enterFirstFight(t, opts)`: the player's way, through the controller in the page: new game → enter the
+//    Ossuary → move to a first-row combat room → fight.
+import { createSimLoader } from '../../lib/sim-loader.mjs';
 
 const CONTEXT = { light: 100, dungeon: 'ossuary', depth: 1, roomType: 'combat', ambush: 'none', canFlee: true };
-
-function handMadeRun(seed, rng, combat, encounter) {
-  return {
-    id: 'run_fixture',
-    seed,
-    rng: rng.seedRng(seed),
-    dungeon: 'ossuary',
-    depth: 1,
-    status: 'room',
-    map: {
-      dungeon: 'ossuary',
-      depth: 1,
-      seed,
-      rows: 2,
-      nodes: [
-        { id: 'n0', row: 0, col: 0, type: 'combat', next: ['n1'], revealed: true, visited: true, jx: 0, jy: 0 },
-        { id: 'n1', row: 1, col: 0, type: 'boss', next: [], revealed: true, visited: false, jx: 0, jy: 0 },
-      ],
-      bossId: 'n1',
-    },
-    position: 'n0',
-    previous: null,
-    attempts: { n0: 1 },
-    room: { nodeId: 'n0', type: 'combat', seed, variant: 0, phase: 'combat', detail: { type: 'combat', encounter, ambush: 'none' }, prompt: null, combat, loot: null, log: [] },
-    light: combat.light,
-    hunger: { roomsSinceMeal: 0, nextMealAt: 6, starving: false },
-    buffs: [],
-    counters: { roomsEntered: 1, roomsCleared: 0, fights: 1, kills: 0, bossesKilled: 0, xpGained: 0, deepest: 1 },
-    seenEvents: [],
-  };
-}
 
 /**
  * @param {object} [opts]
@@ -54,13 +22,12 @@ function handMadeRun(seed, rng, combat, encounter) {
  * @param {(ctx: object) => void} [opts.edit] edits before the fight is created, with { state, hero, sim modules }
  * @param {(events: object[], seed: number) => boolean} [opts.pick] search fight seeds from `fightSeed` upward for
  *   the first whose whole event stream (played headless on a copy) satisfies the predicate
- * @returns {Promise<{ state: object, fightSeed: number, real: boolean, events: object[], final: { outcome: string, turns: number, hp: number, stress: number } }>}
+ * @returns {Promise<{ state: object, fightSeed: number, events: object[], final: { outcome: string, turns: number, hp: number, stress: number } }>}
  *   `events` and `final` are the fight played headless to its end with no commands: what the page must arrive at
  */
 export async function buildFight(opts = {}) {
   const sim = await createSimLoader();
   try {
-    const defaults = await sim.load('src/sim/defaults');
     const stats = await sim.load('src/sim/stats/index');
     const items = await sim.load('src/sim/items/index');
     const inventory = await sim.load('src/sim/inventory/index');
@@ -71,24 +38,14 @@ export async function buildFight(opts = {}) {
     const origin = opts.origin ?? 'templar';
     const encounter = { enemies: (opts.enemies ?? ['skeleton_soldier', 'skeleton_soldier']).map((id, i) => ({ id, rank: Math.min(4, i + 1), level: 1 })) };
 
-    // the run around the fight: the real flow when sim/run exists, else written by hand
-    let state;
-    let real = true;
-    try {
-      state = run.newGame({ seed, origin, name: opts.name ?? 'Aldric' });
-      const entered = run.enterDungeon(state, 'ossuary');
-      if (!entered.ok) throw new Error(`fixture: enterDungeon refused: ${entered.reason}`);
-      const node = state.run.map.nodes.find((n) => n.row === 0 && n.type === 'combat') ?? state.run.map.nodes.find((n) => n.row === 0);
-      const moved = run.moveTo(state, node.id);
-      if (!moved.ok) throw new Error(`fixture: moveTo refused: ${moved.reason}`);
-      const room = state.run.room;
-      if (room.phase === 'prompt' && room.prompt?.choices.some((c) => c.id === 'fight' && c.enabled)) run.resolveRoom(state, 'fight');
-    } catch (error) {
-      if (!isNotImplemented(error)) throw error;
-      real = false;
-      state = defaults.emptyGameState(seed);
-      state.hero = stats.createHero({ name: opts.name ?? 'Aldric', origin }, { rng: rng.seedRng(seed), ids: state.ids });
-    }
+    // the run around the fight: the real flow
+    const state = run.newGame({ seed, origin, name: opts.name ?? 'Aldric' });
+    const entered = run.enterDungeon(state, 'ossuary');
+    if (!entered.ok) throw new Error(`fixture: enterDungeon refused: ${entered.reason}`);
+    const node = state.run.map.nodes.find((n) => n.row === 0 && n.type === 'combat') ?? state.run.map.nodes.find((n) => n.row === 0);
+    const moved = run.moveTo(state, node.id);
+    if (!moved.ok) throw new Error(`fixture: moveTo refused: ${moved.reason}`);
+    if (state.run.room.phase === 'prompt' && state.run.room.prompt?.choices.some((c) => c.id === 'fight' && c.enabled)) run.resolveRoom(state, 'fight');
     const hero = state.hero;
     const ctx = { rng: rng.seedRng(seed + 1), ids: state.ids };
     for (const [baseId, count] of Object.entries(opts.belt ?? {})) inventory.stow(hero, items.createItem(baseId, ctx, { count }));
@@ -96,7 +53,7 @@ export async function buildFight(opts = {}) {
 
     // `owner`: the game state whose hero fights and whose id counter mints the combatants (a copy for rehearsals)
     const make = (fightSeed, owner) =>
-      combat.createCombat(owner.hero, encounter, { ...CONTEXT, ...(real ? { dungeon: state.run.dungeon, depth: state.run.depth, light: state.run.light } : {}), ...(opts.context ?? {}), seed: fightSeed }, { rng: rng.seedRng(fightSeed), ids: owner.ids });
+      combat.createCombat(owner.hero, encounter, { ...CONTEXT, dungeon: state.run.dungeon, depth: state.run.depth, light: state.run.light, ...(opts.context ?? {}), seed: fightSeed }, { rng: rng.seedRng(fightSeed), ids: owner.ids });
 
     // pick the fight seed: play candidates headless on copies until one shows what the scenario wants
     let fightSeed = opts.fightSeed ?? seed;
@@ -114,34 +71,28 @@ export async function buildFight(opts = {}) {
     }
 
     const fight = make(fightSeed, state);
-    if (real) {
-      const room = state.run.room;
-      room.type = 'combat';
-      room.phase = 'combat';
-      room.prompt = null;
-      room.detail = { type: 'combat', encounter, ambush: opts.context?.ambush ?? 'none' };
-      room.combat = fight;
-      state.run.status = 'room';
-    } else state.run = handMadeRun(seed, rng, fight, encounter);
-    return { state: JSON.parse(JSON.stringify(state)), fightSeed, real, events, final };
+    const room = state.run.room;
+    room.type = opts.context?.roomType ?? 'combat';
+    room.phase = 'combat';
+    room.prompt = null;
+    room.detail = { type: room.type === 'boss' || room.type === 'elite' ? room.type : 'combat', encounter, ambush: opts.context?.ambush ?? 'none' };
+    room.combat = fight;
+    state.run.status = 'room';
+    if (opts.context?.dungeon) state.run.dungeon = opts.context.dungeon;
+    return { state: JSON.parse(JSON.stringify(state)), fightSeed, events, final };
   } finally {
     await sim.close();
   }
 }
 
-/**
- * The player's way into the first fight of a new game (needs sim/run). Returns the game seed used, or null while
- * sim/run is a stub.
- */
+/** The player's way into the first fight of a new game. Returns the game seed whose first row has a combat room. */
 export async function enterFirstFight(t, { origin = 'templar', from = 11, to = 60 } = {}) {
   const result = await t.eval(
     (o, a, b) => {
       const ds = window.__ds;
-      if (!ds.simReady()) return 'stub';
       for (let seed = a; seed < b; seed++) {
         ds.game.newGame({ seed, origin: o, name: 'Aldric' });
         ds.game.enterDungeon('ossuary');
-        if (!ds.simReady()) return 'stub';
         const node = ds.state().run?.map.nodes.find((n) => n.row === 0 && n.type === 'combat');
         if (!node) continue;
         ds.game.moveTo(node.id);
@@ -156,7 +107,6 @@ export async function enterFirstFight(t, { origin = 'templar', from = 11, to = 6
     from,
     to,
   );
-  if (result === 'stub') return null;
   t.assert(String(result).startsWith('ok:'), `a first-row fight was found: ${result}`);
   return Number(String(result).slice(3));
 }
