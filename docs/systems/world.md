@@ -157,8 +157,8 @@ new map, keep everything) or `extract(state, 'boss')`.
   * fled (contract-6, ruling R1) → the hero slips PAST the fight: he stays on the node, marked `visited` + `fled`
     (passed for movement, never fought again), no loot, no XP, `FLEE_STRESS` (10) stress; events `combatEnded
     { outcome: 'fled', fledNode }` then `stress { reason: 'fled' }`. Bosses cannot be fled.
-* **Room XP**: 30 × depth per room left (`ROOM_XP_PER_DEPTH`; ruling #801: a depth-1 clear brings a new hero to
-  about level 3 by the boss room — the bot arrives at level 2.97 on average). The hero spends skill points between
+* **Room XP**: 36 × depth per room left (`ROOM_XP_PER_DEPTH`; ruling #801: a depth-1 clear brings a new hero to
+  level 3 by the boss room — 87% of the bot's arrivals are level 3, 1 200 seeds). The hero spends skill points between
   rooms (the build is locked only during a fight).
 * **useItem** outside combat (map, rooms, village where allowed): meds need something to treat, `torch_bundle` adds
   light, `ration` feeds, oils coat the main hand (or `target.weaponId`; refused without a striking weapon — not a shield, catalyst or lantern), `return_bell` extracts, `lethe_water` refunds `target.nodeId`
@@ -286,18 +286,20 @@ healthy heroes, depth-1 elites and bosses).
 | first, bot + sim-combat pass 2 (e819aed), `sim:expeditions` 640 | 52% | 64% | 25% | – | – | 15 of 307 deaths |
 | veteran, bot + sim-combat pass 2 (e819aed), `sim:expeditions` 640 | 51% | 82% | 51% | 31% | 16% | 65 of 312 deaths |
 
-| first, balance-2 tip (room XP 30×depth, points spent in the dungeon), `sim:expeditions` 640 | 57% | 59% | 24% | – | – | 16 of 272 deaths |
-| veteran, balance-2 tip, `sim:expeditions` 640 | 57% | 72% | 45% | 28% | 14% | 62 of 277 deaths |
+| first, balance-2 tip (room XP 36×depth, points spent in the dungeon), `sim:expeditions` 640 | 58% | 58% | 24% | – | – | 17 of 266 deaths |
+| veteran, balance-2 tip, `sim:expeditions` 640 | 57% | 72% | 45% | 28% | 15% | 61 of 273 deaths |
+| first, balance-2 tip, `measureExpeditions` 1 200 seeds (three seed ranges) | 61% | 60% | 29% | – | – | 37 of 464 deaths |
 
 Rulings #801: (1) a fresh starter's first standard room may read 97–100% (sim-combat); (2) XP: a depth-1 clear brings
-a new hero to about level 3 by the boss — room XP 30 × depth, the bot arrives at level 2.97 on average after ~9
-rooms (it was 1.97) — and the Bone Warden is tuned by sim-combat so a healthy level-3 starter wins ~55%; (3)
+a new hero to level 3 by the boss — room XP 36 × depth: of 1 200 first expeditions 714 reached the Warden, 621 of them
+(87%) at level 3 (mean 3.1 after ~9 rooms; it was 1.97 with 3 × depth), and those level-3 arrivals (healthy: the bot
+enters only above 90% HP) win 308 of 621 = 50% (per seed range 44–55%); level-2 arrivals 40 of 93 — and the Bone Warden is tuned by sim-combat so a healthy level-3 starter wins ~55%; (3)
 `greedDeathShare` is no target: the careful proxy never pushes on hurt. Information only, a greedy persona
 (`--policy '{"greed":1,"extractBelowHpPct":15,"bossMinHpPct":40,"fleeBelowHpPct":15}'`, 320 runs): 46% survive,
 78% reach the boss, 31% kill it; 5 of 173 deaths are "greed" by tools' class, 144 are the boss.
 
-OPEN TARGETS (rev-sim #796): first expedition reach 59% > 55% and kill 24% < 25% until the Warden is gentler for a
-level-3 starter (it wins ~41% of attempts now); veteran kill 45% < 50% (the state the veteran arrives in: 62
+OPEN TARGETS (rev-sim #796): first expedition reach 58–60% > 55%, and kill 24% (tools) / 29% (sim-world) until the
+Warden wins ~55% against a healthy level-3 starter (50% now); veteran kill 45% < 50% (the state the veteran arrives in: 62
 healthy-standard deaths, most of them the gravedigger at depth 2, tuned for level 8).
 
 Interim numbers (before sim-combat's pass 2), sim-world levers so far: the return bell affordable (sim-items: value

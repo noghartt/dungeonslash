@@ -27,8 +27,8 @@ import { applyEffects, newEnv } from './effects';
 import { stowOrDrop } from './loot';
 import { springTrap } from './rooms';
 
-/** XP for every room left: 30 × depth — a depth-1 clear brings a new hero to about level 3 by the boss (ruling #801). */
-export const ROOM_XP_PER_DEPTH = 30;
+/** XP for every room left: 36 × depth — a depth-1 clear brings a new hero to about level 3 by the boss (ruling #801). */
+export const ROOM_XP_PER_DEPTH = 36;
 /** Bonus XP when a boss dies: 40 × depth. */
 export const BOSS_XP_PER_DEPTH = 40;
 /** Starvation each room while starving: 5% of max HP to the torso and 8 stress. */
