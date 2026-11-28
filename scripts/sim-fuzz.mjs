@@ -6,6 +6,10 @@
 //   --seeds N        play seeds S0 … S0+N−1 (default 20, S0 = 1)        --seed S   play exactly seed S (add -v for a trace)
 //   --expeditions K  expeditions per seed (default 3; each is village → dungeon → extract/death → village)
 //   --max-depth D    the bot stops descending at this depth (default 6)  --max-steps N  action budget per expedition (2500)
+//   --hero-level L   start at level L (default 1)   --lifeline  heal to full between rooms (the diver persona always does)
+//   --bot own|sim    own = this tool's bot (default); sim = sim-world's `botStep` under the same invariant harness
+//   --attrs N        add N to every base attribute (a tough hero reaches bosses, deep and endless levels)
+//   --allow-shared-refs  triage: tolerate objects shared between two places of the state (cycles still fail)
 //   --no-determinism skip the second run that compares per-step state hashes
 //   --sim-root DIR   load the sim from DIR/src/sim (default: this repository; the selftest points it at a fixture)
 //   --out DIR        artifact root (default artifacts/sim); failures write <out>/fuzz/<seed>.json
@@ -25,16 +29,22 @@ const { values } = parseCli({
   expeditions: { type: 'string', default: '3', description: 'expeditions per seed' },
   'max-depth': { type: 'string', default: '6', description: 'deepest level the bot dives to' },
   'max-steps': { type: 'string', default: '2500', description: 'actions per expedition before "stuck"' },
+  'hero-level': { type: 'string', default: '1', description: 'level the hero starts at (grantXp): a strong bot reaches deeper levels' },
+  bot: { type: 'string', default: 'own', description: "'own' (this tool's bot, default) or 'sim' (sim-world's botStep under the same harness)" },
+  attrs: { type: 'string', default: '0', description: 'add N to every base attribute before the first expedition (a tough hero reaches deep levels)' },
+  lifeline: { type: 'boolean', description: 'every persona heals to full between rooms (the diver always does): reaches bosses and deep levels' },
   'no-determinism': { type: 'boolean', description: 'skip the replay hash comparison' },
+  'allow-shared-refs': { type: 'boolean', description: 'triage mode: do not fail on objects shared between two places of the state (cycles still fail)' },
   'sim-root': { type: 'string', description: 'root containing src/sim (default: repository)' },
   out: { type: 'string', default: 'artifacts/sim', description: 'artifact root' },
   v: { type: 'boolean', short: 'v', description: 'print every action' },
 }, process.argv.slice(2), 'Usage: sim-fuzz.mjs [--seeds N] [--seed S]');
 
+if (!['own', 'sim'].includes(values.bot)) { console.error("sim:fuzz: --bot must be 'own' or 'sim'"); process.exit(2); }
 const seeds = values.seed !== undefined ? [Number(values.seed)] : Array.from({ length: Number(values.seeds) }, (_, i) => Number(values.from) + i);
 if (seeds.length === 0 || seeds.some((s) => !Number.isInteger(s) || s < 0)) { console.error('sim:fuzz: --seeds / --seed / --from must give at least one non-negative integer seed'); process.exit(2); }
 for (const k of ['expeditions', 'max-depth', 'max-steps']) if (!Number.isInteger(Number(values[k])) || Number(values[k]) < 1) { console.error(`sim:fuzz: --${k} must be a positive integer`); process.exit(2); }
-const opts = { expeditions: Number(values.expeditions), maxDepth: Number(values['max-depth']), maxSteps: Number(values['max-steps']), verbose: values.v, log: (m) => console.log(m) };
+const opts = { simBot: values.bot === 'sim', attrs: Number(values.attrs), heroLevel: Number(values['hero-level']), lifeline: values.lifeline, expeditions: Number(values.expeditions), maxDepth: Number(values['max-depth']), maxSteps: Number(values['max-steps']), verbose: values.v, log: (m) => console.log(m) };
 
 const AREAS = { run: 'src/sim/run/index', village: 'src/sim/village/index', inventory: 'src/sim/inventory/index', body: 'src/sim/body/index', dungeon: 'src/sim/dungeon/index', items: 'src/sim/items/index', stats: 'src/sim/stats/index' };
 
@@ -51,7 +61,9 @@ try {
     if (loader.exists(path)) api[name] = await loader.load(path);
     else if (['run', 'dungeon', 'items'].includes(name)) { console.error(c.red(`sim:fuzz: ${path} not found under ${loader.root}`)); process.exit(2); }
   }
+  if (values.bot === 'sim' && (typeof api.run.createBot !== 'function' || typeof api.run.botStep !== 'function')) { console.error(c.red('sim:fuzz: --bot sim needs sim/run to export createBot and botStep')); process.exit(2); }
   const env = makeEnv(api);
+  env.allowSharedRefs = Boolean(values['allow-shared-refs']);
   if (!env.baseOf || !env.itemSize) { console.error(c.red('sim:fuzz: sim/items must export baseOf and itemSize')); process.exit(2); }
   ensureOutDir(values.out);
   const fuzzDir = resetChild(values.out, 'fuzz');
@@ -110,12 +122,24 @@ try {
 
 if (code === 0 || failures.length) {
   if (rows.length && (seeds.length > 1 || failures.length)) { console.log(''); table(['seed', 'result', 'steps', 'expeditions (extract/death)', 'depth', 'fights', 'persona', 'time'], rows); }
-  if (!failures.length && totals.expeditions) {
+  if (totals.expeditions) {
     const top = (o, n = 6) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v}`).join(', ');
     console.log(`\n${totals.expeditions} expeditions: ${totals.extractions} extracted, ${totals.deaths} died; ${totals.fights} fights, ${totals.steps} checked actions, deepest level ${totals.maxDepth}; bought ${totals.bought}, sold ${totals.sold}`);
     console.log(c.dim(`rooms entered: ${top(totals.rooms, 12)}`));
     console.log(c.dim(`actions: ${top(totals.actions, 10)}`));
     if (Object.keys(totals.rejected).length) console.log(c.dim(`rejected (ok:false, state unchanged): ${top(totals.rejected, 8)}`));
+  }
+  if (failures.length > 1) {
+    // failure classes: same kind + same first message once ids and numbers are blanked: one bug usually fails many seeds
+    const classes = new Map();
+    for (const f of failures) {
+      const sig = `${f.kind}: ${String(f.messages[0]).replace(/[#@]?\b[a-z]*[0-9][0-9a-z]*\b/gi, '#').replace(/\s+/g, ' ').slice(0, 110)}`;
+      const e = classes.get(sig) ?? { n: 0, seeds: [] };
+      e.n++; if (e.seeds.length < 6) e.seeds.push(f.seed);
+      classes.set(sig, e);
+    }
+    console.log('\nfailure classes (same kind and message shape):');
+    for (const [sig, e] of [...classes].sort((a, b) => b[1].n - a[1].n)) console.log(`  ${String(e.n).padStart(3)} × ${sig}   seeds ${e.seeds.join(', ')}`);
   }
   if (failures.length) code = 1;
   console.log(failures.length ? c.red(`\nsim:fuzz FAILED: ${failures.length}/${seeds.length} seeds (${failures.map((f) => f.seed).join(', ')}) -> ${values.out}/fuzz/<seed>.json`) : c.green(`\nsim:fuzz ok: ${seeds.length} seed(s), ${((Date.now() - t0) / 1000).toFixed(1)} s`));

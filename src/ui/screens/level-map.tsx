@@ -4,7 +4,7 @@
  * comes from `availableMoves` (sim); a click calls `game.moveTo(id)`.
  *
  * Test ids: `screen-level_map` (host), `map-chart`, `map-node-<id>` (data-state current|reachable|visited|known|
- * unknown, data-type = the room type shown or `unknown`, data-row), `map-move-<id>`, `map-return-bell`,
+ * fled|unknown, data-type = the room type shown or `unknown`, data-row), `map-move-<id>`, `map-return-bell` (+ `return-bell-*`),
  * `map-legend`, `map-path`.
  */
 import { useEffect } from 'preact/hooks';
@@ -21,10 +21,10 @@ import type { Chart, ChartNode } from '../../render/scenes/map/model';
 import { MapScene } from '../../render/scenes/map/scene';
 import { mapView, setMapView } from '../../render/scenes/map/view';
 import { availableMoves } from '../../sim/dungeon';
-import { canExtract } from '../../sim/run';
 import type { RoomType } from '../../data/ids';
 import type { GameState } from '../../sim/types';
 import { Button, Icon, Panel, hideTooltip, showTooltip } from '../base';
+import { ReturnBell } from '../run/bell';
 import { RunHud } from '../run/hud';
 import { BAND_NAMES, ROOM_TYPES, plural } from '../run/labels';
 import { movePreview } from '../run/model';
@@ -45,6 +45,7 @@ function NodeTip({ n, s }: { n: ChartNode; s: GameState }) {
     <div class="run-tip">
       <p>{info ? info.blurb : 'Unseen. Walk closer and it will show itself.'}</p>
       {n.state === 'visited' && <p class="ds-dim">Already walked.</p>}
+      {n.state === 'fled' && <p class="ds-dim">You slipped past this one: no spoils, and it will not fight again.</p>}
       {n.state === 'current' && <p class="ds-dim">You stand here.</p>}
       {preview && (
         <>
@@ -146,24 +147,10 @@ function PathPanel({ chart, s }: { chart: Chart; s: GameState }) {
         {!moves.length && <p class="ds-dim">No way on from here.</p>}
       </div>
       <Tally s={s} />
-      <BellButton s={s} />
+      <div class="map-bell">
+        <ReturnBell prefix="map" />
+      </div>
     </Panel>
-  );
-}
-
-/** Ring the return bell (extraction anywhere outside a fight) when the sim says it is possible. */
-export function BellButton({ s }: { s: GameState }) {
-  let method: string | null = null;
-  try {
-    method = canExtract(s);
-  } catch {
-    method = null;
-  }
-  if (method !== 'return_bell') return null;
-  return (
-    <Button testid="map-return-bell" size="small" block onClick={() => game.extract('return_bell')} title="The Gravedigger drags you up with everything you carry. Spends the bell.">
-      Ring the return bell
-    </Button>
   );
 }
 

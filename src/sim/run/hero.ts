@@ -8,9 +8,7 @@ import { BODY_PARTS, HIT_LOCATION_WEIGHT, NEGATIVE_TRAUMAS, type BodyPartId, typ
 import { addStress, addTrauma, addWound, applyDamageToPart, clampBody, damageEye, healBody, heartAttack, heroVirtueChance, removeTrauma } from '../body';
 import { computeStats, grantXp } from '../stats';
 import type { ComputedStats, GameState, GenContext, Hero, ItemInstance, PartSelector, RunEvent, StressReason } from '../types';
-import { addToRoomLoot } from './loot';
 import { villageCtx } from '../village/util';
-import { autoPlace, syncScrollSlots } from '../inventory';
 import { lightBand } from '../dungeon/light';
 
 export function heroOf(state: GameState): Hero {
@@ -170,30 +168,24 @@ export function lightRun(state: GameState, delta: number, events: RunEvent[]): v
 
 
 /**
- * After anything that can change the hero's maxima (gear lost on death, buffs expiring, wounds, traumas, levels,
- * Surgeon / Chapel services): clamp part HP and essence to the current maxima (never raise them) and resize the
- * prepared scroll slots. A scroll that loses its slot is stowed, else put in the stash (village) or on the room's
- * loot pile (created if needed). Where neither exists (on the map between rooms, a full stash) it stays prepared
- * beyond the slot count until the next room is entered (sim/run settles before any fight starts) — never deleted.
- * Not during a fight (the engine owns the hero then).
+ * After anything that can change the hero's maxima (fight end, gear lost on death, buffs expiring, wounds, traumas,
+ * levels, Surgeon / Chapel services): clamp part HP and essence to the current maxima (never raise them) and sync the
+ * prepared scroll slots (coordinator ruling #476, rev-sim #477): GROW to `scrollSlots` at once; TRIM only TRAILING
+ * empty slots beyond the stat. An occupied slot never moves: scrolls at index ≥ the stat stay where they are, prepared
+ * but sealed (not castable), until the stat recovers or the player unprepares them (holes before a sealed scroll stay). Not during a running fight: the prepared list is frozen then.
  */
-export function settleHero(state: GameState): void {
+export function settleHero(state: GameState, events: RunEvent[] = []): void {
+  void events;
   const hero = state.hero;
   if (!hero || state.run?.room?.combat) return;
   const stats = statsOf(state);
   clampBody(hero.body, stats.stats.maxHp);
   hero.essence = clamp(hero.essence, 0, Math.max(0, stats.stats.maxEssence));
-  const slots = Math.max(0, stats.stats.scrollSlots);
-  if (hero.inventory.scrolls.length === slots) return;
-  const homeless = syncScrollSlots(hero, slots);
-  const deferred: ItemInstance[] = [];
-  for (const scroll of homeless) {
-    if (!state.run && autoPlace(state.village.stash, scroll).ok) continue;
-    if (state.run?.room) {
-      addToRoomLoot(state, [scroll], [], false);
-      continue;
-    }
-    deferred.push(scroll);
-  }
-  hero.inventory.scrolls.push(...deferred);
+  syncSealedScrolls(hero.inventory.scrolls, Math.max(0, stats.stats.scrollSlots));
+}
+
+/** Grow to the stat; trim only TRAILING empty slots beyond it; never move an occupied slot (see `settleHero`). */
+export function syncSealedScrolls(scrolls: (ItemInstance | null)[], slots: number): void {
+  while (scrolls.length < slots) scrolls.push(null);
+  while (scrolls.length > slots && scrolls[scrolls.length - 1] === null) scrolls.pop();
 }
