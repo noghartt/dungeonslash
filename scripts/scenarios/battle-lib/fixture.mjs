@@ -111,13 +111,14 @@ export async function enterFirstFight(t, { origin = 'templar', from = 11, to = 6
   return Number(String(result).slice(3));
 }
 
-/** What the HUD must show at rest, read from a GameState: hero HP by part and in total, stress, every living foe's HP. */
+/** What the HUD must show at rest, read from a GameState: hero HP by part and in total, the two life bars (head, torso), stress, every living foe's HP. */
 export function simNumbers(state) {
   const parts = state.hero.body.parts;
   const combat = state.run.room.combat;
   return {
     hp: Object.values(parts).reduce((sum, p) => sum + p.hp, 0),
     stress: state.hero.mind.stress,
+    vitals: [Math.max(0, parts.head.hp), Math.max(0, parts.torso.hp)],
     parts: Object.fromEntries(Object.entries(parts).map(([id, p]) => [id, p.hp]).sort()),
     others: combat.combatants.filter((c) => c.alive && c.kind !== 'hero').map((c) => [c.id, Math.max(0, c.hp)]).sort(),
     light: Math.round(combat.light),
@@ -132,6 +133,7 @@ export async function hudNumbers(t) {
     return {
       hp: num('battle-hero-hp'),
       stress: num('battle-hero-stress'),
+      vitals: [num('battle-hero-head'), num('battle-hero-torso')],
       parts: Object.fromEntries(parts),
       others: [...document.querySelectorAll('[data-testid^="battle-enemy-"]')].map((e) => [e.dataset.testid.slice('battle-enemy-'.length), Number(e.dataset.hp)]).sort(),
       light: num('battle-light'),

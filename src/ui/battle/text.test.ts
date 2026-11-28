@@ -13,6 +13,8 @@ import {
   mindLine,
   partLine,
   partState,
+  VITAL_LOW,
+  vitalLow,
   ruleLine,
   sealedReason,
   spellBlock,
@@ -45,6 +47,12 @@ describe('battle HUD words', () => {
     expect(partState(part({ hp: 0, vital: true }))).toBe('deathsdoor');
     expect(partState(part({ hp: 0, condition: 'mangled' }))).toBe('mangled');
     expect(partState(part({ hp: 0, condition: 'severed' }))).toBe('severed');
+    // the life bars warn under 35% of a vital part, wherever the whole body stands
+    expect(vitalLow(part({ hp: 13, maxHp: 39, vital: true }))).toBe(true);
+    expect(vitalLow(part({ hp: 14, maxHp: 39, vital: true }))).toBe(false);
+    expect(vitalLow(part({ hp: 0, maxHp: 13, vital: true }))).toBe(true);
+    expect(vitalLow(part({ hp: 13, maxHp: 13, vital: true }))).toBe(false);
+    expect(VITAL_LOW).toBe(0.35);
     expect(partLine(part({ hp: 0, condition: 'mangled' }))).toBe('Left Claw 0/3 — mangled');
     expect(partLine(part({ condition: 'severed', hp: 0 }))).toBe('Left Claw — severed');
     // HP above a lowered maximum is never shown as such
