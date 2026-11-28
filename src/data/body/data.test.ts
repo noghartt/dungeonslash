@@ -98,7 +98,8 @@ describe('data/origins', () => {
     expect(kit('templar')).toEqual(expect.arrayContaining(['longsword', 'kite_shield', 'chainmail', 'iron_sallet']));
     expect(kit('hunter')).toEqual(expect.arrayContaining(['serrated_cleaver', 'flintlock_pistol', 'hunter_coat', 'quicksilver_bullets']));
     expect(kit('occultist')).toEqual(expect.arrayContaining(['ritual_dagger', 'grimoire_catalyst', 'occult_vestments']));
-    expect(kit('occultist').filter((b) => b.startsWith('scroll_'))).toHaveLength(2);
+    expect(kit('occultist')).toEqual(expect.arrayContaining(['tome_ember_volley', 'scroll_rite_of_mending'])); // ruling #502
+    expect(kit('occultist')).not.toContain('scroll_ember_volley');
     expect(kit('gravedigger')).toEqual(expect.arrayContaining(['gravedigger_shovel', 'lantern', 'leather_jerkin', 'crypt_key']));
   });
 });
