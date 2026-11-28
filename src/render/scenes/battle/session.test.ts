@@ -299,6 +299,45 @@ describe('battle session', () => {
     }
   });
 
+  it('the presented turn never runs backwards: across pauses, skips, orders and failed flights', () => {
+    const stage = enter(fightState('templar', ['mimic'], 5));
+    battle.setSpeed(4);
+    let last = 0;
+    let step = 0;
+    const seen = new Set<number>();
+    const look = (what: string): void => {
+      const turn = battle.view.peek()?.turn ?? last;
+      expect(turn, `${what} at step ${step}`).toBeGreaterThanOrEqual(last);
+      // what is shown is never ahead of the sim either
+      const live = gameStore.get().run?.room?.combat?.turn;
+      if (live !== undefined) expect(turn).toBeLessThanOrEqual(live);
+      last = turn;
+      seen.add(turn);
+    };
+    play(stage, {
+      max: 40000,
+      each: (n) => {
+        step = n;
+        look('playing');
+        if (n % 97 === 40) {
+          battle.setPaused(true);
+          look('paused');
+          if (n % 2 === 0) battle.skip();
+          look('skipped');
+          battle.command({ kind: 'flee' });
+          look('flee ordered');
+          for (let i = 0; i < 5; i++) battle.update(STEP);
+          look('still paused');
+          battle.setPaused(false);
+        }
+      },
+    });
+    expect(stage.events().some((e) => e.type === 'turnSkipped' && e.reason === 'fleeFailed')).toBe(true);
+    expect(last).toBeGreaterThan(8);
+    // every action was shown under its own number
+    for (let turn = 1; turn <= last; turn++) expect(seen.has(turn), `turn ${turn} was shown`).toBe(true);
+  });
+
   it('waits while another screen covers the battle', () => {
     const stage = enter(fightState('templar', ['skeleton_soldier', 'ghoul'], 4));
     for (let i = 0; i < 30; i++) battle.update(STEP);
