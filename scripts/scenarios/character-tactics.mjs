@@ -17,6 +17,7 @@ async function select(t, testid, value) {
     (id, v) => {
       const el = document.querySelector(`[data-testid="${id}"]`);
       el.value = v;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
     },
     testid,

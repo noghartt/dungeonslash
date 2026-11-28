@@ -41,7 +41,8 @@ export async function run(t) {
   await t.eval((i) => {
     const el = document.querySelector(`[data-testid="tactics-rule-${i}-action-kind"]`);
     el.value = 'defend';
-    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
   }, n);
   await t.click('tactics-save');
   await t.waitFor((s) => s.hero.tactics.length === n + 1, { label: 'hero tactics saved' });
