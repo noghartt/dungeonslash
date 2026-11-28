@@ -139,6 +139,13 @@
   background: var(--ds-ember);
   box-shadow: inset 0 1px 0 var(--ds-gold), inset 0 -1px 0 var(--ds-gold-dim);
 }
+/* beyond the torch: what the hero's own light source adds */
+.bt-light__bar .bt-light__fill--own,
+:root[data-skin] .bt-light__bar .bt-light__fill--own {
+  background: var(--ds-gold-dim);
+  box-shadow: inset 0 1px 0 var(--ds-ember);
+  opacity: 0.75;
+}
 .bt-light__tick {
   position: absolute;
   top: 0;
