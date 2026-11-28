@@ -9,7 +9,8 @@
  * `bot.memory` remembers failed attempts so a refused action is not retried forever.
  */
 import { rngFrom, seedRng, type RngState } from '../../core/rng';
-import { MVP_DUNGEONS, type ItemBaseId, type ShopId } from '../../data/ids';
+import { BODY_PARTS, MVP_DUNGEONS, type ItemBaseId, type ShopId } from '../../data/ids';
+import { partMaxHp } from '../body';
 import { findDungeon } from '../../data/dungeons';
 import { allocatableNodes, allocateNode, computeStats } from '../stats';
 import { carriedItems, countItems, quickMove } from '../inventory';
@@ -153,9 +154,24 @@ function maintenance(state: GameState, bot: Bot): BotStep | null {
     if (!item || tried(bot, key)) return null;
     return done('useItem', [item.id, target], useItem(state, item.id, target), bot, key);
   };
+  // field care between rooms (sim-combat's reference `fieldCare`): parts matter, not only total HP
+  const maxHp = computeStats(hero, { light: run.light, buffs: run.buffs }).stats.maxHp;
+  let worst = 100;
+  for (const part of BODY_PARTS) {
+    const bp = hero.body.parts[part];
+    if (bp.condition === 'ok') worst = Math.min(worst, (100 * bp.hp) / Math.max(1, partMaxHp(maxHp, part)));
+  }
+  if (hero.body.deathsDoor || hpPct(state) < 65 || worst < 40) {
+    const r = tryUse('greater_blood_vial', 'hp') ?? tryUse('blood_vial', 'hp');
+    if (r) return r;
+  }
   const bleed = hero.statuses.find((s) => s.status === 'bleed');
-  if (bleed) {
-    const r = tryUse(bleed.severity === 'heavy' ? 'tourniquet' : 'bandage', 'bleed') ?? tryUse('tourniquet', 'bleed2');
+  if (bleed?.severity === 'heavy') {
+    const r = tryUse('tourniquet', 'bleed');
+    if (r) return r;
+  }
+  if (bleed || worst < 50) {
+    const r = tryUse('bandage', 'bleed');
     if (r) return r;
   }
   if (hero.statuses.some((s) => s.status === 'blight')) {
@@ -167,10 +183,6 @@ function maintenance(state: GameState, bot: Bot): BotStep | null {
     const item: ItemBaseId | null = w.type === 'fracture' ? 'splint' : w.type === 'infection' ? 'antiseptic' : w.type === 'mangled' ? 'field_surgery_kit' : w.type === 'concussion' ? 'smelling_salts' : null;
     if (!item) continue;
     const r = tryUse(item, `wound:${w.id}`, { woundId: w.id });
-    if (r) return r;
-  }
-  if (hpPct(state) < 70) {
-    const r = tryUse('greater_blood_vial', 'hp') ?? tryUse('blood_vial', 'hp');
     if (r) return r;
   }
   if (run.light < 30) {
