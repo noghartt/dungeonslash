@@ -195,8 +195,9 @@ try {
 
   // 1. manifest from the un-filtered page
   const first = await openGroup(browser, base.url, null);
-  const manifest = await first.page.evaluate(() => JSON.parse(JSON.stringify({ groups: window.__gallery.groups, assets: window.__gallery.assets, palette: window.__gallery.palette })));
+  const manifest = await first.page.evaluate(() => JSON.parse(JSON.stringify({ groups: window.__gallery.groups, assets: window.__gallery.assets, palette: window.__gallery.palette, errors: window.__gallery.errors ?? [] })));
   validateManifest(manifest);
+  for (const e of manifest.errors) report.pageErrors.push(`__gallery.errors: ${e}`);
   report.pageErrors.push(...first.sink.errors);
   await first.page.close();
   const palette = manifest.palette.map(hexToRgb);

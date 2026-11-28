@@ -227,6 +227,10 @@ try {
     const r = await sh(['scripts/art-check.mjs', '--url', U, '--out', `${OUT}/art-nogroup`, 'nope']);
     must(r.code === 1 && r.out.includes('unknown group'), 'unknown group selection must fail');
   });
+  await check('art:check fails on __gallery.errors (draws that threw)', async () => {
+    const r = await sh(['scripts/art-check.mjs', '--url', U, '--page', '/gallery.html?variant=draw_error', '--out', `${OUT}/art-draw`]);
+    must(r.code === 1 && r.out.includes('__gallery.errors: good_a/thing_0: draw threw'), r.out);
+  });
   await check('audio:check rejects an empty jukebox', async () => {
     const r = await sh(['scripts/audio-check.mjs', '--url', U, '--page', '/jukebox.html?variant=empty', '--out', `${OUT}/audio-empty`]);
     must(r.code === 1 && r.out.includes('no tracks registered'), r.out);
