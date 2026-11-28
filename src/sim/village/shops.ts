@@ -9,7 +9,8 @@
  */
 import { rngFrom } from '../../core/rng';
 import { clamp } from '../../core/math';
-import type { ItemBaseId, Rarity, ShopId } from '../../data/ids';
+import { DEBT_PRICE_PCT, type ItemBaseId, type Rarity, type ShopId } from '../../data/ids';
+import { bankGold } from './coins';
 import { getShop, SHOP_DEFS } from '../../data/shops';
 import { createItem, generateItem, itemValue } from '../items';
 import { autoPlace, canAccess, carriedItems, canPlaceInGrid, consumeItems, countItems, discard, findGrid, findItem, placeInGrid, stow } from '../inventory';
@@ -107,7 +108,9 @@ function heroPriceMod(state: GameState): number {
 
 export function buyPrice(state: GameState, shopId: ShopId, item: ItemInstance): number {
   const mod = clamp(heroPriceMod(state), -75, 300);
-  return Math.max(1, Math.ceil(listPrice(getShop(shopId), item) * (1 + mod / 100)));
+  // in debt to the Gravedigger, the village charges more (contract-4); the peddler does not care
+  const debt = shopId !== 'peddler' && (state.village.debt ?? 0) > 0 ? DEBT_PRICE_PCT : 0;
+  return Math.max(1, Math.ceil(listPrice(getShop(shopId), item) * (1 + mod / 100) * (1 + debt / 100)));
 }
 
 function baseKind(item: ItemInstance): ItemBaseDef['kind'] | null {
@@ -167,7 +170,7 @@ function pay(state: GameState, shopId: ShopId, amount: number): Result {
 function receive(state: GameState, shopId: ShopId, amount: number): Result {
   if (amount <= 0) return ok(undefined);
   if (shopId !== 'peddler') {
-    state.village.gold += amount;
+    bankGold(state, amount, undefined, null); // sale proceeds pay the debt first (contract-4)
     return ok(undefined);
   }
   const r = giveCoins(state, amount);

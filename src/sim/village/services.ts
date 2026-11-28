@@ -90,7 +90,8 @@ function heroMaxHp(hero: Hero): number {
   return computeStats(hero).stats.maxHp;
 }
 
-const stressReliefPrice = (stress: number): number => STRESS_RELIEF_BASE + Math.ceil(stress * STRESS_RELIEF_PER_POINT);
+/** Chapel price for relieving `stress` points (the Vigil of Ash relieves everything). */
+export const stressReliefPrice = (stress: number): number => STRESS_RELIEF_BASE + Math.ceil(stress * STRESS_RELIEF_PER_POINT);
 
 function healAllPrice(hero: Hero): number {
   let price = 0;
