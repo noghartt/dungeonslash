@@ -154,7 +154,7 @@ Single hero vs **1–4 enemies** in ranks (`rank 1` front … `rank 4` back). Si
 | `shield` | off | `shield_bash`, `brace` (guard) |
 | `torch` | off | `burn` (fire), light source |
 | `catalyst` | off | spell power; enables catalyst-only scrolls |
-| `lantern` | off | light source, `searchPower` |
+| `lantern` | off / belt | light source, `searchPower`. May also **hang on the belt**: a lantern in a belt quick slot still gives its light and search bonus (it costs a quick slot instead of the off hand), so two-handed builds can carry one. Torches must be held. |
 
 Runes socketed in weapons add an element and a skill: `rune_flame` (`ember_strike`), `rune_frost` (`rime_cut`),
 `rune_storm` (`arc_lash`), `rune_blood` (`blood_spray`, lifesteal), `rune_holy` (`smite`), `rune_void` (`void_rend`).
