@@ -146,6 +146,25 @@ describe('village', () => {
     expect(state.village.stash).toBe(stash);
   });
 
+  it('a rollback after a splice restores the original objects in their places (rev-sim #638)', () => {
+    state = newGame({ seed: 1, origin: 'hunter' });
+    state.village.gold = 9999;
+    const shop = getShopState(state, 'smithy')!;
+    const i = shop.offers.findIndex((o, k) => o.stock === 1 && k < shop.offers.length - 1);
+    expect(i).toBeGreaterThanOrEqual(0);
+    const offer = shop.offers[i]!;
+    const next = shop.offers[i + 1]!;
+    const ids = [offer.item.id, next.item.id];
+    const before = JSON.stringify(state);
+    // the last unit is handed over (spliced out) and then fails to land: out of bounds
+    expect(buy(state, 'smithy', offer.item.id, 1, { kind: 'grid', gridId: 'stash', x: -1, y: 0 }).ok).toBe(false);
+    expect(JSON.stringify(state)).toBe(before);
+    expect(shop.offers[i]).toBe(offer);
+    expect(shop.offers[i + 1]).toBe(next);
+    expect([offer.item.id, next.item.id]).toEqual(ids);
+    expect(getShopState(state, 'smithy')).toBe(shop);
+  });
+
   it('the Surgeon offers a full treatment only when something can be mended, and never charges for nothing', () => {
     const hero = state.hero!;
     state.village.gold = 5000;

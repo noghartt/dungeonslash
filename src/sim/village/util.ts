@@ -8,12 +8,38 @@ export const fail = <T = never>(reason: Extract<Result<T>, { ok: false }>['reaso
 
 /**
  * Run a multi-step action in place and roll the whole state back when it fails (or throws), so failing actions
- * leave the state untouched (types.ts rule 4). On success references into the state stay valid; on failure the
- * top-level fields are restored from a snapshot.
+ * leave the state untouched (types.ts rule 4). The rollback is a journal of every object and array reachable from
+ * the state before the action (identity → its own fields): on failure each one gets its fields back, so the graph is
+ * restored with the ORIGINAL objects in their original places (references callers hold stay valid and keep their
+ * meaning, even after splices); objects the action created simply become unreachable.
  */
 export function transact<T>(state: GameState, fn: (draft: GameState) => Result<T>): Result<T> {
-  const snapshot = structuredClone(state);
-  const restore = (): void => restoreInto(state as unknown as Record<string, unknown>, snapshot as unknown as Record<string, unknown>);
+  const journal = new Map<object, unknown[] | Record<string, unknown>>();
+  const record = (value: unknown): void => {
+    if (typeof value !== 'object' || value === null || journal.has(value)) return;
+    if (Array.isArray(value)) {
+      journal.set(value, value.slice());
+      for (const v of value) record(v);
+    } else {
+      const own = { ...(value as Record<string, unknown>) };
+      journal.set(value, own);
+      for (const v of Object.values(own)) record(v);
+    }
+  };
+  record(state);
+  const restore = (): void => {
+    for (const [obj, fields] of journal) {
+      if (Array.isArray(obj)) {
+        const saved = fields as unknown[];
+        obj.length = saved.length;
+        for (let i = 0; i < saved.length; i++) obj[i] = saved[i];
+      } else {
+        const o = obj as Record<string, unknown>;
+        for (const key of Object.keys(o)) if (!(key in (fields as Record<string, unknown>))) delete o[key];
+        Object.assign(o, fields);
+      }
+    }
+  };
   let result: Result<T>;
   try {
     result = fn(state);
@@ -23,31 +49,6 @@ export function transact<T>(state: GameState, fn: (draft: GameState) => Result<T
   }
   if (!result.ok) restore();
   return result;
-}
-
-/**
- * Make `target` deep-equal to `snap` while keeping the identity of every object / array that exists in both, so
- * references a caller holds into the state stay valid after a rollback.
- */
-function restoreInto(target: Record<string, unknown> | unknown[], snap: Record<string, unknown> | unknown[]): void {
-  const isObj = (v: unknown): v is Record<string, unknown> | unknown[] => typeof v === 'object' && v !== null;
-  if (Array.isArray(target) && Array.isArray(snap)) {
-    target.length = snap.length;
-    snap.forEach((v, i) => {
-      const cur = target[i];
-      if (isObj(cur) && isObj(v) && Array.isArray(cur) === Array.isArray(v)) restoreInto(cur, v);
-      else target[i] = v;
-    });
-    return;
-  }
-  const t = target as Record<string, unknown>;
-  const s = snap as Record<string, unknown>;
-  for (const key of Object.keys(t)) if (!(key in s)) delete t[key];
-  for (const [key, v] of Object.entries(s)) {
-    const cur = t[key];
-    if (isObj(cur) && isObj(v) && Array.isArray(cur) === Array.isArray(v)) restoreInto(cur, v);
-    else t[key] = v;
-  }
 }
 
 /** A GenContext for village-side rolls that do not live on a run: derived from the save seed and labels. */
