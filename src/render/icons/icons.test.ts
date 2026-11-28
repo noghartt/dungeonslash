@@ -2,7 +2,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   AFFLICTIONS, ATTRIBUTES, HERO_SKILLS, ITEM_BASES, RARITIES, SPELLS, STATUSES, TRAUMAS, VIRTUES, WOUNDS,
 } from '../../data/ids';
-import { getItemBase } from '../../data/items';
+import { RELICS, getItemBase } from '../../data/items';
+import { TREE_NODES } from '../../data/tree';
+import { PALETTE_HEX, RAMPS } from '../pixel/palette';
 import { healthyBody } from '../../sim/defaults';
 import type { TreeNodeDef } from '../../sim/types';
 import {
@@ -59,7 +61,9 @@ const node = (kind: TreeNodeDef['kind'], id = 'n1'): TreeNodeDef => ({
   ...(kind === 'keystone' ? { keystone: 'blood_magic' as const } : {}),
 });
 
-describe('icon seam (placeholders)', () => {
+const ON_PALETTE = new Set(PALETTE_HEX.map((h) => h.toLowerCase()));
+
+describe('icon seam', () => {
   it('item icons have the size of the item base in 24 px cells, unrotated', () => {
     expect(CELL).toBe(24);
     for (const id of ITEM_BASES) {
@@ -77,7 +81,9 @@ describe('icon seam (placeholders)', () => {
     const all: [string, HTMLCanvasElement, number, number][] = [
       ...ITEM_BASES.map((id): [string, HTMLCanvasElement, number, number] => [`item ${id}`, itemIcon(id), itemIconSize(id).w, itemIconSize(id).h]),
       ...HERO_SKILLS.map((id): [string, HTMLCanvasElement, number, number] => [`skill ${id}`, skillIcon(id), CELL, CELL]),
-      ['skill enemy', skillIcon('enemy_ghoul_claw'), CELL, CELL],
+      ...['enemy_ghoul_claw', 'enemy_blood_bolt', 'enemy_choir_dirge', 'enemy_raise_dead', 'enemy_rusty_slash', 'tree_unknown'].map(
+        (id): [string, HTMLCanvasElement, number, number] => [`skill ${id}`, skillIcon(id as `enemy_${string}`), CELL, CELL],
+      ),
       ...SPELLS.map((id): [string, HTMLCanvasElement, number, number] => [`spell ${id}`, spellIcon(id), CELL, CELL]),
       ...STATUSES.map((id): [string, HTMLCanvasElement, number, number] => [`status ${id}`, statusIcon(id), SMALL, SMALL]),
       ...WOUNDS.map((id): [string, HTMLCanvasElement, number, number] => [`wound ${id}`, woundIcon(id), SMALL, SMALL]),
@@ -88,8 +94,9 @@ describe('icon seam (placeholders)', () => {
     for (const [name, icon, w, h] of all) {
       expect([icon.width, icon.height], name).toEqual([w, h]);
       expect(fake(icon).outOfBounds, `${name} paints outside`).toBe(0);
-      expect(painted(icon), `${name} is blank`).toBeGreaterThan(8);
-      expect(colors(icon).size, `${name} is one flat colour`).toBeGreaterThan(1);
+      expect(painted(icon), `${name} is blank`).toBeGreaterThan(Math.min(40, (w * h) / 6));
+      expect(colors(icon).size, `${name} is too flat`).toBeGreaterThan(name.startsWith("ui ") ? 1 : 2);
+      for (const c of colors(icon)) expect(ON_PALETTE.has(c.toLowerCase()), `${name}: ${c} is off the master palette`).toBe(true);
     }
   });
 
@@ -107,12 +114,44 @@ describe('icon seam (placeholders)', () => {
     for (const r of RARITIES) itemIcon('ruby', { rarity: r });
     expect(made.length).toBe(before + RARITIES.length);
 
+    for (const r of RARITIES) {
+      if (r === 'common') continue;
+      expect(fake(itemIcon('ruby', { rarity: r })).pixels, `${r} cue`).not.toEqual(fake(itemIcon('ruby')).pixels);
+    }
     const first = [...fake(itemIcon('kite_shield')).pixels];
     clearIconCache();
     expect(fake(itemIcon('kite_shield')).pixels).toEqual(first);
     // different ids look different
     expect(fake(itemIcon('ruby')).pixels).not.toEqual(fake(itemIcon('onyx')).pixels);
     expect(fake(uiIcon('arrow_left')).pixels).not.toEqual(fake(uiIcon('arrow_right')).pixels);
+  });
+
+  it('relics: every relic id draws a variant of its base at the base size', () => {
+    for (const relic of RELICS) {
+      const icon = itemIcon(relic.baseId, { rarity: 'relic', relicId: relic.id });
+      const size = itemIconSize(relic.baseId);
+      expect([icon.width, icon.height], relic.id).toEqual([size.w, size.h]);
+      expect(painted(icon), relic.id).toBeGreaterThan(40);
+      // cached per relic, and the relicId only matters for relic rarity
+      expect(itemIcon(relic.baseId, { rarity: 'relic', relicId: relic.id })).toBe(icon);
+      expect(itemIcon(relic.baseId, { rarity: 'rare', relicId: relic.id })).toBe(itemIcon(relic.baseId, { rarity: 'rare' }));
+    }
+    // a few relics are visibly unique, not just a recolour of the frame
+    for (const id of ['aldrics_oath', 'gorefathers_saw', 'crown_of_ten_thousand_eyes', 'ghoulmaw']) {
+      const relic = RELICS.find((r) => r.id === id)!;
+      expect(fake(itemIcon(relic.baseId, { rarity: 'relic', relicId: id })).pixels, id).not.toEqual(fake(itemIcon(relic.baseId, { rarity: 'relic' })).pixels);
+    }
+  });
+
+  it('every real tree node draws in all three states', () => {
+    for (const n of TREE_NODES) {
+      for (const state of ['locked', 'available', 'allocated'] as const) {
+        const icon = treeNodeIcon(n, state);
+        expect(icon.width, n.id).toBe(treeNodeSize(n.kind));
+        expect(painted(icon), `${n.id} ${state}`).toBeGreaterThan(30);
+        expect(at(icon, 0, 0), n.id).toBeNull();
+      }
+    }
   });
 
   it('tree nodes: size by kind, look by state', () => {
@@ -131,13 +170,16 @@ describe('icon seam (placeholders)', () => {
     }
   });
 
-  it('body diagram: 48 × 96, one look per part state, cached by what it shows', () => {
+  it('body diagram: 48 × 96 and 96 × 192, one look per part state, cached by what it shows', () => {
     const body = healthyBody(100);
     const healthy = bodyDiagram(body);
     expect([healthy.width, healthy.height]).toEqual([48, 96]);
     expect(fake(healthy).outOfBounds).toBe(0);
     expect(bodyDiagram(healthyBody(100))).toBe(healthy); // same picture, other object
-    expect(BODY_COLORS(healthy)).toContain('#6f9a52');
+    const hex = (ramp: string) => PALETTE_HEX_OF(ramp);
+    // healthy = bone parchment, no amber, no fresh red
+    expect(BODY_COLORS(healthy).some((c) => hex('bone').includes(c))).toBe(true);
+    expect(BODY_COLORS(healthy).some((c) => hex('gold').includes(c))).toBe(false);
 
     const hurt = healthyBody(100);
     hurt.parts.torso.hp = 18; // 50 %
@@ -148,7 +190,8 @@ describe('icon seam (placeholders)', () => {
     expect(bodyDiagram(hurt)).toBe(healthy);
     const hurtIcon = bodyDiagram(hurt, { maxHp: 100 });
     expect(hurtIcon).not.toBe(healthy);
-    expect(BODY_COLORS(hurtIcon)).toEqual(expect.arrayContaining(['#c8a149', '#c2562f']));
+    expect(BODY_COLORS(hurtIcon).some((c) => hex('gold').includes(c))).toBe(true); // amber torso
+    expect(BODY_COLORS(hurtIcon)).toContain('#a11b1f'); // red head (blood 5)
 
     const maimed = healthyBody(100);
     maimed.parts.armL = { hp: 0, condition: 'mangled' };
@@ -158,16 +201,26 @@ describe('icon seam (placeholders)', () => {
     maimed.eyes.eyeR = 'lost';
     expect(BODY_PARTS_LOOK(maimed)).toEqual({ head: 'ok', torso: 'ok', armL: 'mangled', armR: 'ok', legL: 'prosthetic', legR: 'severed' });
     const maimedIcon = bodyDiagram(maimed);
-    expect(BODY_COLORS(maimedIcon)).toEqual(expect.arrayContaining(['#7a1218', '#5f8a96', '#2a2530']));
+    expect(BODY_COLORS(maimedIcon)).toEqual(expect.arrayContaining(['#3e080f', '#e4d9b8'])); // dark meat + bone gash
+    expect(BODY_COLORS(maimedIcon).some((c) => hex('rust').includes(c))).toBe(true); // the wooden peg
     expect(fake(maimedIcon).pixels).not.toEqual(fake(healthy).pixels);
     const oneEye = healthyBody(100);
     oneEye.eyes.eyeL = 'injured';
     expect(fake(bodyDiagram(oneEye)).pixels).not.toEqual(fake(healthy).pixels);
+    const door = healthyBody(100);
+    door.deathsDoor = true;
+    expect(fake(bodyDiagram(door)).pixels).not.toEqual(fake(healthy).pixels);
+    const fractured = healthyBody(100);
+    fractured.wounds.push({ id: 'w1', type: 'fracture', part: 'armR', roomsUntreated: 0, treated: false });
+    expect(fake(bodyDiagram(fractured)).pixels).not.toEqual(fake(healthy).pixels);
 
-    const small = bodyDiagram(body, { w: 24, h: 48 });
-    expect([small.width, small.height]).toEqual([24, 48]);
-    expect(fake(small).outOfBounds).toBe(0);
-    expect(painted(small)).toBeGreaterThan(200);
+    for (const [w, h] of [[24, 48], [96, 192]] as const) {
+      const icon = bodyDiagram(body, { w, h });
+      expect([icon.width, icon.height]).toEqual([w, h]);
+      expect(fake(icon).outOfBounds).toBe(0);
+      expect(painted(icon)).toBeGreaterThan((w * h) / 6);
+      for (const c of colors(icon)) expect(ON_PALETTE.has(c)).toBe(true);
+    }
   });
 
   it('glyphs are short and readable', () => {
@@ -183,6 +236,9 @@ describe('icon seam (placeholders)', () => {
   });
 });
 
+function PALETTE_HEX_OF(ramp: string): string[] {
+  return (RAMPS as unknown as Record<string, readonly string[]>)[ramp]!.map((h) => h.toLowerCase());
+}
 function BODY_COLORS(icon: HTMLCanvasElement): string[] {
   return [...colors(icon)];
 }
