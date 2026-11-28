@@ -17,7 +17,9 @@ index.html → src/main.tsx → app/bootstrap.ts boot()
 | `screens.tsx` | `ScreenId → component` table (one file per screen in `src/ui/screens/`) |
 | `scenes/` | `registerScene(screen, factory)`; placeholder backdrops until real scenes exist |
 | `settings.ts` | `settings` signal, `updateSettings(patch)` (persisted, pushes volumes to audio) |
-| `audio-port.ts` | `audio.sfx(...)`, `audio.playMusic(...)`: the only way app/UI code makes sound |
+| `audio-port.ts` | `audio`: the only exit to the audio engine (remembers volumes / track until a gesture unlocks sound) |
+| `sound.ts` | attaches the audio director: it alone owns music, battle intensity, exploration cues, the error sound |
+| `ui-sound.ts` | `uiSound('click' \| 'hover' \| 'open' \| 'close' \| 'error' \| 'pickup' \| 'drop' \| 'rotate' \| 'equip' \| 'purchase' \| 'sell')` |
 | `debug.ts` | `window.__ds` (tests, tools, playtests) and the URL parameters |
 
 ## Rules
@@ -43,7 +45,12 @@ index.html → src/main.tsx → app/bootstrap.ts boot()
 6. **Layout is in 640×360 virtual pixels** (the overlay is scaled by the stage). Integer sizes only; use the
    `--ds-*` variables and classes of `src/ui/theme.css`; fonts only at the sizes listed there. Mouse → view
    coordinates: `stage.toView(clientX, clientY)` or `viewRect(element)` from `ui/base`.
-7. **Sound** goes through `audio` from `app/audio-port.ts` (`Button` already clicks and hovers).
+7. **Sound has one owner per kind.** Music, battle intensity, exploration cues (`run` events) and the error
+   sound of a rejected action belong to the audio director (`sound.ts`): never call `audio.playMusic` in UI code.
+   UI gestures: `uiSound(kind)` from `app/ui-sound.ts` (`Button`, `Tabs`, `Modal` already do; `<Button sound="close">`
+   picks another sound, `sound={null}` silences). Combat SFX: the battle scene plays
+   `playCues(combatCue(event, combat.combatants))` (src/audio/director.ts) when it ANIMATES each event and
+   cancels the returned handle on skip / unmount; the app does not play them at resolve time.
 
 ## Writing a screen
 

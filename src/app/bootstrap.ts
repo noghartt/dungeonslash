@@ -5,7 +5,7 @@
 import { effect } from '@preact/signals';
 import { h, render } from 'preact';
 import { isOriginId } from '../data/ids';
-import type { MusicTrackId, ScreenId } from '../data/ids';
+import type { ScreenId } from '../data/ids';
 import { createStage } from '../render/stage';
 import type { Stage } from '../render/stage';
 import { loadFonts } from '../ui/fonts';
@@ -15,24 +15,15 @@ import { App } from './app';
 import { audio, connectAudio } from './audio-port';
 import { installDebug } from './debug';
 import type { DebugHook } from './debug';
-import { PHASE_MUSIC, PHASE_SCREEN } from './flow';
-import type { FlowPhase } from './flow';
+import { PHASE_SCREEN } from './flow';
 import { back, defaultSeed, game, navigate, phase, probeSim, reportError } from './game';
 import { formatRoute, parseRoute, route } from './router';
 import { pickScene } from './scenes';
 import { loadSettings, settings } from './settings';
+import { attachSound } from './sound';
 import { createGameSave, gameStore } from './store';
-import type { GameState } from '../sim/types';
 
 const AUTOSAVE_DELAY_MS = 250;
-
-/** The track for a flow phase and state (ADR 0003 track ids). */
-export function musicFor(current: FlowPhase, state: GameState): MusicTrackId {
-  const kind = PHASE_MUSIC[current];
-  if (kind === 'dungeon') return state.run?.dungeon === 'crimson_cathedral' ? 'dungeon_cathedral' : 'dungeon_ossuary';
-  if (kind === 'battle') return state.run?.room?.type === 'boss' ? 'boss' : 'battle';
-  return kind;
-}
 
 export interface BootResult {
   stage: Stage;
@@ -115,11 +106,8 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
     const next = parseRoute(win.location.hash);
     if (next && formatRoute(next) !== formatRoute(route.peek())) navigate(next.screen, next.params);
   });
-  // Music by flow phase. When the audio director lands (src/audio/director.ts: `attachAudio(appEvents, …)` owns
-  // music, intensity and event cues), attach it here and DELETE this effect, so music has exactly one owner.
-  effect(() => {
-    audio.playMusic(musicFor(phase.value, gameStore.signal.value), { fadeMs: 1200 });
-  });
+  // music, battle intensity, exploration cues and the error sound: the audio director, and only it (sound.ts)
+  attachSound();
   effect(() => {
     doc.documentElement.dataset.gore = settings.value.gore;
   });

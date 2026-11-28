@@ -58,7 +58,7 @@ export function TitleScreen(_props: ScreenProps) {
         onClose={() => setCreating(false)}
         footer={
           <>
-            <Button testid="newgame-cancel" onClick={() => setCreating(false)} sfx="ui_close">
+            <Button testid="newgame-cancel" onClick={() => setCreating(false)} sound="close">
               Cancel
             </Button>
             <Button testid="newgame-begin" variant="primary" onClick={begin}>
