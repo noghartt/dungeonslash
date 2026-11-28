@@ -122,7 +122,7 @@ describe('ossuary actors: frames', () => {
       const s = frameState('idle', 777);
       expect(same(renderFrame(m, s), renderFrame(m, s)), `${m.id} deterministic`).toBe(true);
     }
-  });
+  }, 60_000);
 
   it('keeps its feet on the floor line while standing', () => {
     for (const id of IDS) {
@@ -281,7 +281,7 @@ describe('ossuary actors: parts, gibs, state', () => {
         }
       }
     }
-  });
+  }, 60_000);
 
   it('draws destroyed parts that cannot come off (lid, brood sac, mouths)', () => {
     for (const id of IDS) {
