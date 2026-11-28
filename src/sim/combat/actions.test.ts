@@ -8,11 +8,12 @@ import type { SpellRequirementKind } from '../../data/ids';
 import { getSkill } from '../../data/skills';
 import { getSpell } from '../../data/spells';
 import { heroGrids } from '../inventory';
+import { computeStats } from '../stats';
 import type { CombatEvent, Combatant, CombatantPart, Hero, TacticRule } from '../types';
 import { inflict } from './damage';
 import { runAction, skillAction } from './effects';
 import { partOf } from './fight';
-import { checkSpellRequirements, command, fleeChance, isOver, simulateFight } from './index';
+import { checkSpellRequirements, command, fleeChance, isOver, simulateFight, validateTactics } from './index';
 import { reachable, weaponFor, skillSources } from './tactics';
 import { actNext, beltCount, encounterOf, eventsOf, genContext, give, makeHero, setHeroStat, startFight } from './testkit';
 
@@ -283,6 +284,63 @@ describe('scrolls and tomes', () => {
     command(t.state, t.hero, { kind: 'castScroll', slot: 0 });
     expect(eventsOf(heroTurn(t), 'commandRejected')[0]).toMatchObject({ reason: 'unavailable' });
     expect(command(t.state, t.hero, { kind: 'castScroll', slot: 5 })[0]).toMatchObject({ type: 'commandRejected', reason: 'not_found' });
+  });
+
+  it('contract-5: a prepared slot at or beyond the scrollSlots stat is sealed — rules skip it, commands are refused, the check says why', () => {
+    // An occultist at level 1 has two slots; the third scroll sits in a sealed one (index 2).
+    const hero = makeHero('occultist', { scrolls: ['scroll_rite_of_mending', 'scroll_grave_chill', 'scroll_ember_volley'] });
+    expect(computeStats(hero).stats.scrollSlots).toBe(2);
+    hero.tactics = [{ id: 'volley', enabled: true, when: [{ kind: 'always' }], do: { kind: 'spell', spellId: 'ember_volley' } }];
+    expect(validateTactics(hero, hero.tactics).map((p) => [p.severity, p.message])).toEqual([['warning', 'Ember Volley: its scroll slot is sealed']]);
+    expect(checkSpellRequirements(hero, 'ember_volley', 'scroll')).toEqual({ ok: false, failed: ['attribute'] });
+    expect(checkSpellRequirements(hero, 'ember_volley', 'scroll', undefined, 2).ok).toBe(false);
+    expect(checkSpellRequirements(hero, 'grave_chill', 'scroll', undefined, 1).ok).toBe(true);
+    // No copy prepared: the answer is the spell's own requirements (an item still in the bags).
+    expect(checkSpellRequirements(hero, 'rime_shard', 'scroll')).toEqual({ ok: true, failed: [] });
+
+    const t = startFight(hero, ['skeleton_soldier', 'skeleton_soldier', 'skeleton_archer']);
+    tough(t);
+    expect(checkSpellRequirements(t.hero, 'ember_volley', 'scroll', t.state)).toEqual({ ok: false, failed: ['attribute'] });
+    // The rule finds only the sealed copy: skipped, the fallback acts, the scroll keeps its charges.
+    const charges = t.hero.inventory.scrolls[2]!.charges;
+    const first = heroTurn(t);
+    expect(eventsOf(first, 'spellCast')).toEqual([]);
+    expect(eventsOf(first, 'skillUsed')[0]?.source).toBe('fallback');
+    expect(t.hero.inventory.scrolls[2]!.charges).toBe(charges);
+    expect(command(t.state, t.hero, { kind: 'castScroll', slot: 2 })[0]).toMatchObject({ type: 'commandRejected', reason: 'requirements' });
+    expect(command(t.state, t.hero, { kind: 'castScroll', slot: 1 })[0]?.type).toBe('commandQueued');
+    expect(eventsOf(heroTurn(t), 'spellCast')[0]).toMatchObject({ spellId: 'grave_chill' });
+
+    // A second copy in an open slot is what a rule casts.
+    const twice = makeHero('occultist', { scrolls: ['scroll_ember_volley', 'scroll_rite_of_mending', 'scroll_ember_volley'] });
+    twice.tactics = hero.tactics;
+    expect(validateTactics(twice, twice.tactics)).toEqual([]);
+    expect(checkSpellRequirements(twice, 'ember_volley', 'scroll').ok).toBe(true);
+    const t2 = startFight(twice, ['skeleton_soldier', 'skeleton_soldier']);
+    tough(t2);
+    const cast = heroTurn(t2);
+    expect(eventsOf(cast, 'spellCast')[0]).toMatchObject({ spellId: 'ember_volley' });
+    expect([t2.hero.inventory.scrolls[0]!.charges, t2.hero.inventory.scrolls[2]!.charges]).toEqual([2, 3]);
+  });
+
+  it('contract-5: a concussion in the fight seals the slot at once, and a queued cast fails when its turn comes', () => {
+    // tools' fuzz seed 1: a hunter (INT 10, one slot) is concussed: INT 8, no slot left.
+    const hero = makeHero('hunter', { scrolls: ['scroll_ember_volley'] });
+    expect(computeStats(hero).stats.scrollSlots).toBe(1);
+    const t = startFight(hero, ['skeleton_soldier', 'skeleton_soldier']);
+    tough(t);
+    expect(command(t.state, t.hero, { kind: 'castScroll', slot: 0 })[0]?.type).toBe('commandQueued');
+    const concuss = skillAction({ ...getSkill('enemy_shield_shove'), effects: [{ kind: 'wound', wound: 'concussion' }] });
+    runAction(t.f, t.enemies[0]!, concuss, [t.heroC], 'skill');
+    expect(t.hero.body.wounds.map((w) => w.type)).toContain('concussion');
+    expect(checkSpellRequirements(t.hero, 'ember_volley', 'scroll', t.state)).toEqual({ ok: false, failed: ['attribute'] });
+    const events = heroTurn(t);
+    expect(eventsOf(events, 'spellCast')).toEqual([]);
+    expect(eventsOf(events, 'spellFailed')[0]).toMatchObject({ spellId: 'ember_volley', failed: ['attribute'] });
+    expect(eventsOf(events, 'commandRejected')[0]).toMatchObject({ reason: 'requirements' });
+    // The scroll stays where it is, untouched.
+    expect(t.hero.inventory.scrolls[0]).toMatchObject({ baseId: 'scroll_ember_volley', charges: 3 });
+    expect(command(t.state, t.hero, { kind: 'castScroll', slot: 0 })[0]).toMatchObject({ type: 'commandRejected', reason: 'requirements' });
   });
 
   it('checkSpellRequirements reports each requirement kind', () => {
