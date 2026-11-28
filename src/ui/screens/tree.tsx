@@ -12,10 +12,10 @@ import { TREE_START_NODES } from '../../data/ids';
 import { TREE_NODES, findTreeNode } from '../../data/tree';
 import { carriedItems } from '../../sim/inventory';
 import { useItem } from '../../sim/run';
-import { allocateNode, allocatePath, canAllocate, canRefund, pathToNode } from '../../sim/stats';
+import { allocateNodeIn, allocatePathIn, buildAccess, canAllocate, canRefundIn, pathToNode, runStatContext } from '../../sim/stats';
 import type { FailReason, Hero, Result, StatContext, TreeNodeId } from '../../sim/types';
 import { Button, Modal, Panel, hideTooltip, showTooltip, viewRect } from '../base';
-import { DEFAULT_ZOOM, NodeTooltip, TreeLegend, TreeView, ZOOMS, conditionalLines, fightInProgress, nodeStates, reasonText, searchNodes, treeDelta } from '../tree';
+import { DEFAULT_ZOOM, NodeTooltip, TreeLegend, TreeView, ZOOMS, conditionalLines, nodeStates, reasonText, searchNodes, treeDelta } from '../tree';
 import type { TreeViewControl } from '../tree';
 import '../tree/tree.css';
 
@@ -24,19 +24,15 @@ const TOOLTIP_OWNER = 'tree-node';
 
 type Confirm = { kind: 'path'; target: TreeNodeId; path: TreeNodeId[] } | { kind: 'refund'; target: TreeNodeId; itemId: string };
 
-function contextOf(): StatContext | undefined {
-  const r = runSignal.peek();
-  return r ? { light: r.light, buffs: r.buffs } : undefined;
-}
-
 const letheOf = (h: Hero) => carriedItems(h).filter((i) => i.baseId === 'lethe_water');
 
 export function TreeScreen({ params }: ScreenProps) {
   const h = heroSignal.value;
   const r = runSignal.value;
-  // no build changes in a live fight: the chart stays readable, clicks only explain
-  const locked = fightInProgress(stateSignal.value);
-  const ctx: StatContext | undefined = r ? { light: r.light, buffs: r.buffs } : undefined;
+  // no build changes in a live fight (sim/stats buildAccess): the chart stays readable, clicks only explain
+  const access = buildAccess(stateSignal.value);
+  const locked = !access.ok && access.reason === 'in_combat';
+  const ctx: StatContext | undefined = runStatContext(stateSignal.value);
   const control = useRef<TreeViewControl | null>(null);
   const tipLeft = useRef<HTMLDivElement>(null);
   const tipRight = useRef<HTMLDivElement>(null);
@@ -75,7 +71,7 @@ export function TreeScreen({ params }: ScreenProps) {
     }
     if (refund) {
       if (state !== 'allocated') return { node, state, path: [] as TreeNodeId[], cost: 0, delta: [], conditional: [], action: { text: 'Only allocated nodes can be forgotten.', ok: false } };
-      const check = canRefund(h, hoverId, ctx);
+      const check = canRefundIn(stateSignal.value, hoverId);
       const action = !check.ok
         ? { text: reasonText(check.reason, check.message), ok: false }
         : letheCount === 0
@@ -149,13 +145,10 @@ export function TreeScreen({ params }: ScreenProps) {
 
   const activate = (id: TreeNodeId): void => {
     const state = states.get(id) ?? 'unallocated';
-    if (fightInProgress(stateSignal.peek())) {
-      uiSound('error');
-      return say(reasonText('in_combat'));
-    }
+
     if (refund) {
       if (state !== 'allocated') return say('Only allocated nodes can be forgotten.');
-      const check = canRefund(h, id, contextOf());
+      const check = canRefundIn(stateSignal.peek(), id);
       if (!check.ok) {
         uiSound('error');
         return fail(check);
@@ -170,12 +163,13 @@ export function TreeScreen({ params }: ScreenProps) {
     }
     if (state === 'allocated') return;
     const path = pathToNode(h, id);
-    if (path.length > 1 && path.length <= h.skillPoints) {
+    if (path.length > 1 && path.length <= h.skillPoints && buildAccess(stateSignal.peek()).ok) {
       setConfirm({ kind: 'path', target: id, path });
       return;
     }
     // one step, or a refusal: let the sim decide (a failed Result changes nothing and sounds the error)
-    const res = path.length > 1 ? game.act((s) => (s.hero ? allocatePath(s.hero, id, contextOf()) : { ok: false as const, reason: 'invalid' as const }), 'allocatePath') : game.act((s) => (s.hero ? allocateNode(s.hero, id, contextOf()) : { ok: false as const, reason: 'invalid' as const }), 'allocateNode');
+    // (in a fight the sim refuses with in_combat)
+    const res = path.length > 1 ? game.act((s) => allocatePathIn(s, id), 'allocatePath') : game.act((s) => allocateNodeIn(s, id), 'allocateNode');
     if (res.ok) {
       uiSound('equip');
       say(`${findTreeNode(id)?.name ?? id} allocated.`, true);
@@ -187,7 +181,7 @@ export function TreeScreen({ params }: ScreenProps) {
     setConfirm(null);
     if (!c) return;
     if (c.kind === 'path') {
-      const res = game.act((s) => (s.hero ? allocatePath(s.hero, c.target, contextOf()) : { ok: false as const, reason: 'invalid' as const }), 'allocatePath');
+      const res = game.act((s) => allocatePathIn(s, c.target), 'allocatePath');
       if (res.ok) {
         uiSound('equip');
         say(`${res.value.allocated.length} nodes allocated.`, true);
