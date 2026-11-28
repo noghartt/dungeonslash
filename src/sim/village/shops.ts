@@ -48,14 +48,33 @@ export function listPrice(def: ShopDef, item: ItemInstance): number {
   return Math.max(1, Math.ceil((itemValue({ ...item, stack: 1 }) * def.buyPct) / 100));
 }
 
+/**
+ * R4a (#709): the market always sells the cheapest base of every weapon type and of every armour slot, derived from
+ * the item data (so a new base never breaks the rule); a class whose only base drops deeper (the scythe) is sold too,
+ * at that base's item level.
+ */
+export function cheapestPerClass(): ItemBaseId[] {
+  const best = new Map<string, ItemBaseDef>();
+  for (const b of itemBaseList()) {
+    const key = b.weapon ? `weapon:${b.weapon.type}` : b.armor && b.slots?.[0] ? `armor:${b.slots[0]}` : null;
+    if (!key) continue;
+    const cur = best.get(key);
+    if (!cur || b.value < cur.value || (b.value === cur.value && b.id < cur.id)) best.set(key, b);
+  }
+  return [...best.values()].map((b) => b.id).sort();
+}
+
 export function stockShop(shopId: ShopId, ctx: GenContext, opts: { depth: number; expedition: number }): ShopState {
   const def = getShop(shopId);
   const rng = rngFrom(ctx.rng);
   const depth = clamp(Math.floor(opts.depth), 1, 99);
   const offers: ShopOffer[] = [];
-  for (const id of def.staples) {
-    if (!findItemBase(id)) continue;
-    const item = createItem(id, ctx, { count: 1, ilvl: 1 });
+  const staples = shopId === 'market' ? [...new Set([...def.staples, ...cheapestPerClass()])] : def.staples;
+  for (const id of staples) {
+    const base = findItemBase(id);
+    if (!base) continue;
+    // a base that only drops from a deeper level (war_scythe) is sold at its own item level
+    const item = createItem(id, ctx, { count: 1, ilvl: Math.max(1, base.minIlvl ?? 1) });
     offers.push({ item, price: listPrice(def, item), stock: -1 });
   }
   for (const entry of def.stock) {
@@ -129,6 +148,8 @@ export function sellUnitPrice(shopId: ShopId, item: ItemInstance): number {
   if (!shopBuys(def, item)) return 0;
   const value = itemValue({ ...item, stack: 1 });
   if (value <= 0) return 0;
+  // the Gravedigger's charity is worth nothing to a merchant (contract-8): at most 1 gold a unit
+  if (item.charity) return 1;
   return Math.max(1, Math.floor((value * def.sellPct) / 100));
 }
 
@@ -270,6 +291,7 @@ export function buy(state: GameState, shopId: ShopId, offerItemId: InstanceId, c
       list.splice(index, 1);
     } else {
       item = createItem(offer.item.baseId, { rng: villageCtx(draft, 'buy', draft.ids.next).rng, ids: draft.ids }, { count: n, ilvl: offer.item.ilvl });
+      if (offer.item.charity) item.charity = true; // a buyback lot keeps the Gravedigger's mark (contract-8)
       if (offer.stock > 0) {
         offer.stock -= n;
         if (fromBuyback) offer.item.stack = offer.stock;
@@ -313,6 +335,7 @@ export function sell(state: GameState, shopId: ShopId, itemId: InstanceId, count
     } else {
       item.stack -= n;
       sold = createItem(item.baseId, { rng: villageCtx(draft, 'sell', draft.ids.next).rng, ids: draft.ids }, { count: n, ilvl: item.ilvl });
+      if (item.charity) sold.charity = true; // the mark is permanent (contract-8)
     }
     // provenance travels with a peddler buyback lot (the run's summary must not count one's own kit as found);
     // the village clears it anyway (no run)

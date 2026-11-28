@@ -224,6 +224,18 @@ describe('queries', () => {
     expect(itemValue(relic)).toBe(400);
   });
 
+  it('charity items (contract-8) are worth 1 a unit, say so, and stack only with charity', () => {
+    const c = ctx();
+    const sword: ItemInstance = { ...createItem('rusted_shortsword', c), charity: true };
+    expect(itemValue(sword)).toBe(1);
+    expect(describeItem(sword).value).toBe(1);
+    expect(describeItem(sword).lines.join(' ')).toMatch(/charity/);
+    const rations = { ...createItem('ration', c, { count: 2 }), charity: true };
+    expect(itemValue(rations)).toBe(2);
+    expect(canStack(rations, createItem('ration', c))).toBe(false);
+    expect(canStack(rations, { ...createItem('ration', c), charity: true })).toBe(true);
+  });
+
   it('canStack: same stackable base, different instances, room in one of them', () => {
     const c = ctx();
     const a = createItem('bandage', c, { count: 2 });

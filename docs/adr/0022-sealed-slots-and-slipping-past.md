@@ -1,6 +1,6 @@
 # ADR 0022: Nothing is forced out of a scroll slot; a successful flee slips past the fight
 
-* Status: accepted (sealed slots implemented; slipping past is in the contract, its `sim/run` part pending at the time of writing)
+* Status: accepted (both implemented)
 * Date: 2026-11-28
 
 ## Context
@@ -35,8 +35,13 @@ a free retry and left no cost on the map. Playtests and reviews (rulings #476/#4
   `FLEE_STRESS` = 10 stress (`RunEvent stress`, reason `fled`) on top of the light the fight burnt; wounds, stress and
   spent items are kept. A failed attempt still costs the turn and stress and lets the enemies act; bosses cannot be
   fled (`cannot_flee`). Events: `combatEnded { outcome: 'fled', fledNode }`, then `stress`.
-* `RunState.previous` now serves only "turn back" from a *detected* trap (R2: the hero returns to the previous node, the
-  trap room unvisited and still armed); `RunState.attempts` is unused and kept so old saves stay valid.
+* **Trap rooms are never free (R2).** A *detected* trap bars the way until it is disarmed, edged past or turned back
+  from (`moveTo`/`leaveRoom` refuse with "the trap still bars the way"); "Turn back" (`turnBack`, `src/sim/run/rooms.ts`)
+  returns the hero to `RunState.previous` with the trap room unvisited and still armed. `previous` serves only that now;
+  `RunState.attempts` is unused and kept so old saves stay valid.
+* Implemented in `finishFight` (`src/sim/run/fight.ts`): the fled node is marked `visited` + `fled`, `settleHero` runs
+  first, the log says "You slip past them into the dark. No spoils.", then `heroStress(FLEE_STRESS, 'fled')` (a heart
+  attack there kills).
 * Same round: `DungeonDef.recommendedLevel` / `dangerTier` (1–5) so the Gate announces a cliff before the hero walks off it.
 
 ## Consequences
@@ -45,6 +50,7 @@ a free retry and left no cost on the map. Playtests and reviews (rulings #476/#4
   the price is a prepared scroll that is visibly dead weight until fixed, and a list longer than the stat.
 * Slipping past makes fleeing a real decision (skip the fight and its spoils, pay stress and light, keep going) instead of
   a retry loop, and removes the re-entry bookkeeping; the cost is a map where nodes can be passed without being cleared.
-* The flee rule changes docs written earlier (ADR 0015, `docs/systems/world.md` §5, the contract-2 `AfterFight` text, which
-  `types.ts` now marks as replaced). Until sim-world implements R1/R2, `finishFight` still backs out to `previous`
-  and re-entry restarts the fight.
+* The flee rule replaced the contract-2 `AfterFight` text (ADR 0015 and the world docs were updated); old saves keep
+  working because `attempts` and `previous` stay in the contract.
+* The combat engine may still report a `combatEnd`/`xp` for a fight that ends in flight; the run discards it (rev-sim noted
+  it, a sim-combat follow-up).

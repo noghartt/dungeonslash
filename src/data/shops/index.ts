@@ -13,11 +13,12 @@ export const SHOP_DEFS: readonly ShopDef[] = [
     name: 'The Pale Market',
     keeper: 'Old Maud',
     barks: ['Everything has a price, hunter. Even what you dragged up from below.', 'Bones, coins, teeth. I buy it all.', 'Rations and rope. The dark is hungry; so will you be.'],
-    staples: ['ration', 'torch_bundle', 'bandage', 'torch', 'rope_belt', 'satchel', 'leather_hood', 'cloth_trousers', 'worn_boots', 'leather_gloves'],
+    // R4 (#709): basics; sim/village adds the cheapest base of every weapon type and armour slot (cheapestPerClass)
+    staples: ['ration', 'torch_bundle', 'bandage', 'torch', 'lantern', 'rope_belt', 'satchel', 'rusted_shortsword', 'hatchet', 'wooden_buckler', 'tattered_robe', 'leather_hood', 'cloth_trousers', 'worn_boots', 'leather_gloves'],
     stock: [
       { kinds: ['armor'], count: [1, 2], rarities: { common: 80, magic: 20 } },
       { kinds: ['jewelry'], count: [0, 1], rarities: { common: 60, magic: 40 } },
-      { baseIds: ['coin_purse', 'crypt_key', 'lantern'], count: [1, 2] },
+      { baseIds: ['coin_purse', 'crypt_key'], count: [1, 2] },
     ],
     buyPct: 100,
     sellPct: 35,
@@ -30,7 +31,8 @@ export const SHOP_DEFS: readonly ShopDef[] = [
     name: 'Iron & Ichor',
     keeper: 'Brother Anvil',
     barks: ['Steel remembers every skull it split.', 'Bring me runes and I will wake your blade.', 'That edge is a disgrace. Buy another.'],
-    staples: ['rusted_shortsword', 'hatchet', 'mace', 'spear', 'wooden_buckler', 'leather_jerkin', 'leather_greaves'],
+    // R4 (#709): every origin's kit tools are always in stock (templar, hunter, occultist, gravedigger)
+    staples: ['rusted_shortsword', 'hatchet', 'mace', 'spear', 'longsword', 'kite_shield', 'serrated_cleaver', 'flintlock_pistol', 'ritual_dagger', 'grimoire_catalyst', 'gravedigger_shovel', 'lantern', 'wooden_buckler', 'leather_jerkin', 'leather_greaves', 'chainmail', 'hunter_coat'],
     stock: [
       { kinds: ['weapon'], count: [3, 5], rarities: { common: 60, magic: 32, rare: 8 } },
       { kinds: ['offhand'], count: [1, 2], rarities: { common: 65, magic: 30, rare: 5 } },
@@ -65,7 +67,7 @@ export const SHOP_DEFS: readonly ShopDef[] = [
     name: 'The Scriptorium',
     keeper: 'The Blind Scribe',
     barks: ['Ink and blood are cousins.', 'Read carefully. Some pages read back.', 'A scroll burns once. A tome burns forever.'],
-    staples: ['scroll_case'],
+    staples: ['scroll_case', 'grimoire_catalyst', 'ritual_dagger', 'occult_vestments'],
     stock: [
       { kinds: ['scroll'], count: [3, 5] },
       { kinds: ['tome'], count: [0, 1] },

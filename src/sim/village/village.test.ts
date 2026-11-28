@@ -6,6 +6,9 @@ import { addStress, addWound } from '../body';
 import { newGame } from '../run';
 import { checkInvariants } from '../run/invariants';
 import type { GameState, ItemInstance } from '../types';
+import { gridItems } from './util';
+import { findItem } from '../inventory';
+const findAny = (state: GameState, id: string) => findItem(state, id)?.item;
 import {
   buy,
   buyPrice,
@@ -279,6 +282,39 @@ describe('village', () => {
     expect(better.target).toMatchObject({ socket: 'eyeL' });
     expect(treat(state, 'eye_transplant', better.target).ok).toBe(true);
     expect(hero.body.prosthetics.eyeL).toBe('eldritch_eye');
+  });
+
+  it('charity stays charity through partial sales and partial buybacks (contract-8)', () => {
+    state.village.gold = 100;
+    const rations = createItem('ration', ctxOf(state), { count: 3 });
+    rations.charity = true;
+    autoPlace(state.village.stash, rations);
+    expect(sell(state, 'market', rations.id, 1)).toMatchObject({ ok: true, value: { gained: 1 } });
+    const lot = getShopState(state, 'market')!.buyback.at(-1)!;
+    expect(lot.item.charity).toBe(true);
+    expect(sell(state, 'market', rations.id, 1).ok).toBe(true);
+    const lot2 = getShopState(state, 'market')!.buyback.at(-1)!;
+    const bought = buy(state, 'market', lot2.item.id, 1);
+    if (!bought.ok) throw new Error('buyback refused');
+    const back = gridItems(state.village.stash).concat(carriedItems(state.hero!)).find((i) => i.baseId === 'ration' && i.charity && i.id !== rations.id);
+    expect(back?.charity ?? findAny(state, bought.value.itemId)?.charity).toBe(true);
+    expect(sellPrice(state, 'market', { ...rations, stack: 1 })).toBe(1);
+  });
+
+  it('the market always sells the cheapest base of every weapon type and armour slot (R4a)', async () => {
+    const { ITEM_BASE_DEFS } = await import('../../data/items');
+    const offered = new Set(getShopState(state, 'market')!.offers.map((o) => o.item.baseId));
+    const classes = new Map<string, number>();
+    for (const b of ITEM_BASE_DEFS) {
+      const key = b.weapon ? `weapon:${b.weapon.type}` : b.armor && b.slots?.[0] ? `armor:${b.slots[0]}` : null;
+      if (key) classes.set(key, Math.min(classes.get(key) ?? Infinity, b.value));
+    }
+    expect(classes.size).toBeGreaterThan(10);
+    expect(classes.has('weapon:scythe')).toBe(true);
+    for (const [key, cheapest] of classes) {
+      const hit = ITEM_BASE_DEFS.some((b) => offered.has(b.id) && b.value === cheapest && (b.weapon ? `weapon:${b.weapon.type}` : `armor:${b.slots?.[0]}`) === key);
+      expect(hit, key).toBe(true);
+    }
   });
 
   it('coins can only be banked in the village', () => {

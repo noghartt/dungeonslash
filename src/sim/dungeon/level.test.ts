@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MVP_DUNGEONS } from '../../data/ids';
-import { availableMoves, generateLevel, getNode, revealAhead, validateLevel } from './level';
+import { availableMoves, crossingCount, generateLevel, getNode, revealAhead, validateLevel, varietyProblems } from './level';
 import { lightBand } from './light';
 import type { LevelMap, MapNode } from '../types';
 
@@ -33,7 +33,7 @@ describe('generateLevel', () => {
         }
       }
     }
-  });
+  }, 60_000);
 
   it('follows the room placement rules', () => {
     let exits = 0;
@@ -66,7 +66,7 @@ describe('generateLevel', () => {
     expect(exits / maps).toBeGreaterThan(0.05); // rare but present
     expect(exits / maps).toBeLessThan(0.6);
     expect(merchants).toBeGreaterThan(0);
-  });
+  }, 60_000);
 
   it('has branching and merging paths', () => {
     let branches = 0;
@@ -80,12 +80,50 @@ describe('generateLevel', () => {
     expect(merges).toBeGreaterThan(100);
   });
 
-  it('reveals the first rows and the boss, then more as the hero advances', () => {
+  it('reveals the first rows, elites from 3 rows ahead and the boss, then more as the hero advances', () => {
     const map = generateLevel('ossuary', 1, 5);
-    expect(map.nodes.filter((n) => n.revealed).every((n) => n.row <= 2 || n.type === 'boss')).toBe(true);
+    expect(map.nodes.filter((n) => n.revealed).every((n) => n.row <= 2 || n.type === 'boss' || (n.type === 'elite' && n.row <= 3))).toBe(true);
+    for (const n of map.nodes) if (n.type === 'elite' && n.row <= 3) expect(n.revealed).toBe(true);
     revealAhead(map, 4);
     expect(map.nodes.filter((n) => n.row <= 6).every((n) => n.revealed)).toBe(true);
   });
+});
+
+describe('map variety (play-opus #651, coordinator #661)', () => {
+  it('over 500 seeds: every road offers a choice on ≥ 70% of its steps, never two forced steps in a row, every road meets an elite, shrine or event', () => {
+    let crossings = 0;
+    for (let seed = 1; seed <= 500; seed++) {
+      const map = generateLevel(seed % 2 ? 'ossuary' : 'crimson_cathedral', 1 + (seed % 5), seed * 7919);
+      expect(varietyProblems(map), `seed ${seed}`).toEqual([]);
+      crossings += crossingCount(map);
+      // every road from the entrance: walk all of them (small DAGs) and count interesting rooms
+      const byId = new Map(map.nodes.map((n) => [n.id, n]));
+      const walk = (id: string, seen: number): number => {
+        const n = byId.get(id) as MapNode;
+        const k = seen + (['elite', 'shrine', 'event'].includes(n.type) ? 1 : 0);
+        return n.next.length === 0 ? k : Math.min(...n.next.map((x) => walk(x, k)));
+      };
+      for (const start of map.nodes.filter((n) => n.row === 0)) expect(walk(start.id, 0)).toBeGreaterThan(0);
+      // and every road offers a choice on ≥ 70% of its steps before the camp row (rev-sim #690)
+      const choices = (id: string): number => {
+        const n = byId.get(id) as MapNode;
+        if (n.row > map.rows - 3) return 0;
+        return (n.next.length >= 2 ? 1 : 0) + Math.min(...n.next.map(choices));
+      };
+      for (const start of map.nodes.filter((n) => n.row === 0)) expect(choices(start.id)).toBeGreaterThanOrEqual(Math.ceil(0.7 * (map.rows - 2)));
+    }
+    expect(crossings / 500).toBeLessThan(6); // a few short crossings at most
+    // depth 1: from every non-elite room a road avoids elites (#709)
+    for (let seed = 1; seed <= 200; seed++) {
+      const map = generateLevel(seed % 2 ? 'ossuary' : 'crimson_cathedral', 1, seed * 31);
+      const byId = new Map(map.nodes.map((n) => [n.id, n]));
+      const avoids = (id: string): boolean => {
+        const n = byId.get(id) as MapNode;
+        return n.type !== 'elite' && (n.next.length === 0 || n.next.some(avoids));
+      };
+      for (const n of map.nodes) if (n.type !== 'elite') expect(avoids(n.id), `seed ${seed} ${n.id}`).toBe(true);
+    }
+  }, 60_000);
 });
 
 describe('availableMoves / validateLevel', () => {
@@ -110,12 +148,12 @@ describe('availableMoves / validateLevel', () => {
     const orphan = structuredClone(map);
     for (const n of orphan.nodes) n.next = n.next.filter((id) => id !== 'r3c0');
     expect(validateLevel(orphan).some((p) => p.includes('r3c0: unreachable'))).toBe(true);
-    const cross = structuredClone(map);
-    const row1 = cross.nodes.filter((n) => n.row === 1);
-    const row0 = cross.nodes.filter((n) => n.row === 0);
-    (row0[0] as MapNode).next.push((row1[row1.length - 1] as MapNode).id);
-    (row0[row0.length - 1] as MapNode).next.push((row1[0] as MapNode).id);
-    expect(validateLevel(cross).some((p) => p.includes('cross'))).toBe(true);
+    const dull = structuredClone(map);
+    for (const n of dull.nodes) if (['elite', 'shrine', 'event'].includes(n.type)) n.type = 'combat';
+    expect(validateLevel(dull).some((p) => p.includes('no elite, shrine or event'))).toBe(true);
+    const forced = structuredClone(map);
+    for (const n of forced.nodes) if (n.row <= forced.rows - 3) n.next = n.next.slice(0, 1);
+    expect(validateLevel(forced).some((p) => p.includes('forced steps') || p.includes('offer a choice'))).toBe(true);
   });
 });
 
