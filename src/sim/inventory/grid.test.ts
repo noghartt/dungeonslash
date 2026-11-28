@@ -270,3 +270,20 @@ describe('grid fuzz', () => {
     }
   });
 });
+
+describe('autoPlace of an item already in the grid (rev-sim #131)', () => {
+  it('re-places it instead of leaving a 0-unit placement behind', () => {
+    const c = ctx();
+    const g = createGrid('stash', 3, 1);
+    const a = createItem('bandage', c, { count: 3 });
+    const b = createItem('bandage', c, { count: 2 });
+    placeInGrid(g, a, 0, 0);
+    placeInGrid(g, b, 2, 0);
+    expect(autoPlace(g, b)).toEqual({ ok: true, value: { x: 0, y: 0, merged: true } });
+    expect(g.items.map((p) => [p.item.id, p.item.stack])).toEqual([[a.id, 5]]);
+    const r = createItem('ruby', c);
+    placeInGrid(g, r, 2, 0);
+    expect(autoPlace(g, r)).toEqual({ ok: true, value: { x: 1, y: 0, merged: false } });
+    expect(g.items).toHaveLength(2);
+  });
+});

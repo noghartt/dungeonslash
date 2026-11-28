@@ -160,6 +160,7 @@ export function placeTx(grid: Grid, item: ItemInstance, x: number, y: number, ro
     const moved = Math.min(item.stack, stackRoom(target, grid));
     tx.set(target, 'stack', target.stack + moved);
     tx.set(item, 'stack', item.stack - moved);
+    markMergedFound(target, item, tx);
     if (item.stack === 0 && own) tx.remove(grid, item.id);
     return { ok: true, value: { merged: true, leftover: item.stack } };
   }
@@ -204,10 +205,19 @@ export function mergeIntoGridTx(grid: Grid, item: ItemInstance, tx: Tx): { x: nu
     if (moved <= 0) continue;
     tx.set(target, 'stack', target.stack + moved);
     tx.set(item, 'stack', item.stack - moved);
+    markMergedFound(target, item, tx);
     const p = placementOf(grid, target.id);
     if (p) last = { x: p.x, y: p.y };
   }
   return last;
+}
+
+/**
+ * Provenance of merged stacks (policy): a stack that received units found this run is found this run as a whole
+ * (it holds loot from this expedition; the extraction summary may over-count, never under-count).
+ */
+export function markMergedFound(target: ItemInstance, source: ItemInstance, tx: Tx): void {
+  if (source.foundThisRun && !target.foundThisRun) tx.set(target, 'foundThisRun', true);
 }
 
 /** Makes a new instance id (state level passes one backed by `GameState.ids`). */
@@ -231,6 +241,8 @@ export function splitOff(item: ItemInstance, id: InstanceId, stack: number): Ite
 export function spreadTx(grids: readonly Grid[], item: ItemInstance, tx: Tx, mint?: MintId): Result<{ grid: Grid; x: number; y: number; merged: boolean }> {
   let last: { grid: Grid; x: number; y: number } | null = null;
   let merged = false;
+  // An item already placed in one of the grids is taken out first (re-placing it, not duplicating it).
+  for (const grid of grids) if (placementOf(grid, item.id)) tx.remove(grid, item.id);
   for (const grid of grids) {
     if (item.stack <= 0) break;
     const at = mergeIntoGridTx(grid, item, tx);

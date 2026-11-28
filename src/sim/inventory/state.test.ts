@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../../core/rng';
 import type { Rng } from '../../core/rng';
-import { EQUIP_SLOTS } from '../../data/ids';
+import { BODY_PARTS, EQUIP_SLOTS } from '../../data/ids';
+import { partMaxHp } from '../body';
+import { healthyBody } from '../defaults';
+import { computeStats } from '../stats';
 import type { ItemBaseId } from '../../data/ids';
 import type { GameState, Grid, GridId, ItemInstance, ItemTarget } from '../types';
 import {
@@ -383,7 +386,10 @@ const STOCK: ItemBaseId[] = [
 function stockedVillage(seed: number): { k: Kit; rng: Rng } {
   const k = villageKit(seed, { attributes: 16 });
   const rng = createRng(`inv-fuzz-${seed}`);
-  k.hero.inventory.scrolls = [null, null, null];
+  const stats = computeStats(k.hero).stats;
+  k.hero.inventory.scrolls = Array.from({ length: stats.scrollSlots }, () => null);
+  k.hero.body = healthyBody(stats.maxHp);
+  k.hero.essence = stats.maxEssence;
   for (const id of STOCK) {
     const it = k.make(id, rng.int(1, 6));
     const spot = (() => {
@@ -485,11 +491,88 @@ describe('inventory fuzz', () => {
           expect(unitTotals(k.state), `seed ${seed} step ${step}: units not conserved`).toEqual(totals);
         }
         if (k.state.run) expect(JSON.stringify(k.state.village.stash)).toBe(stashBefore);
+        const run = k.state.run;
+        const now = computeStats(k.hero, run ? { light: run.light, buffs: run.buffs } : {}).stats;
+        expect(k.hero.inventory.scrolls.length, `seed ${seed} step ${step}: scroll slots`).toBe(now.scrollSlots);
+        expect(k.hero.essence).toBeLessThanOrEqual(now.maxEssence);
+        for (const p of BODY_PARTS) expect(k.hero.body.parts[p].hp).toBeLessThanOrEqual(partMaxHp(now.maxHp, p));
         expect(k.hero.inventory.equipment.pouch?.baseId).toBe('reliquary_pouch');
       }
     }
     expect(actions).toBe(6000);
     console.info(`inventory fuzz: ${actions} actions, ${successes} succeeded`);
     expect(successes).toBeGreaterThan(800);
+  });
+});
+
+describe('stats follow equipment changes (rev-sim #131)', () => {
+  it('maxima drop: essence and part HP are capped; gains never heal', () => {
+    const k = villageKit(1, { attributes: 14 });
+    const vest = k.put(k.state.village.stash, k.make('occult_vestments'), 0, 0);
+    expect(equip(k.state, vest.id)).toMatchObject({ ok: true });
+    const full = computeStats(k.hero).stats;
+    k.hero.essence = full.maxEssence;
+    k.hero.body = healthyBody(full.maxHp);
+    expect(unequip(k.state, 'chest')).toMatchObject({ ok: true });
+    const bare = computeStats(k.hero).stats;
+    expect(bare.maxEssence).toBe(full.maxEssence - 10);
+    expect(k.hero.essence).toBe(bare.maxEssence);
+    // re-equipping does not refill
+    expect(equip(k.state, vest.id)).toMatchObject({ ok: true });
+    expect(k.hero.essence).toBe(bare.maxEssence);
+    const ring = k.put(k.state.village.stash, k.make('iron_band'), 5, 5);
+    expect(equip(k.state, ring.id)).toMatchObject({ ok: true });
+    const withRing = computeStats(k.hero).stats.maxHp;
+    k.hero.body = healthyBody(withRing);
+    expect(unequip(k.state, 'ring1')).toMatchObject({ ok: true });
+    const max = computeStats(k.hero).stats.maxHp;
+    for (const p of BODY_PARTS) expect(k.hero.body.parts[p].hp).toBeLessThanOrEqual(partMaxHp(max, p));
+    const hpAfter = JSON.stringify(k.hero.body);
+    expect(equip(k.state, ring.id)).toMatchObject({ ok: true });
+    expect(JSON.stringify(k.hero.body)).toBe(hpAfter);
+  });
+
+  it('scroll slots follow INT from gear; losing a filled slot is refused (also by canPlace)', () => {
+    const k = villageKit(1, { attributes: 12 });
+    const slots0 = computeStats(k.hero).stats.scrollSlots;
+    k.hero.inventory.scrolls = Array.from({ length: slots0 }, () => null);
+    const crown = k.put(k.state.village.stash, k.make('bone_crown'), 0, 0);
+    expect(equip(k.state, crown.id)).toMatchObject({ ok: true });
+    const slots1 = computeStats(k.hero).stats.scrollSlots;
+    expect(slots1).toBe(slots0 + 1);
+    expect(k.hero.inventory.scrolls).toHaveLength(slots1);
+    for (let i = 0; i < slots1; i++) {
+      const s = k.put(k.state.village.stash, k.make('scroll_pyre'), i, 5);
+      expect(prepareScroll(k.state, s.id, i)).toMatchObject({ ok: true });
+    }
+    const before = snap(k.state);
+    expect(canPlace(k.state, crown.id, { kind: 'grid', gridId: 'stash', x: 0, y: 0 })).toMatchObject({ ok: false, reason: 'no_space' });
+    expect(unequip(k.state, 'head')).toMatchObject({ ok: false, reason: 'no_space' });
+    expect(discard(k.state, crown.id)).toMatchObject({ ok: false, reason: 'no_space' });
+    expect(snap(k.state)).toBe(before);
+    expect(unprepareScroll(k.state, slots1 - 1)).toMatchObject({ ok: true });
+    expect(unequip(k.state, 'head')).toMatchObject({ ok: true });
+    expect(k.hero.inventory.scrolls).toHaveLength(slots0);
+  });
+
+  it('equip of an already equipped item still honours the access table', () => {
+    const k = villageKit();
+    const helm = k.wear('head', 'iron_sallet');
+    expect(equip(k.state, helm.id)).toEqual({ ok: true, value: { slot: 'head' } });
+    enterRoom(k.state, { type: 'combat', phase: 'combat' });
+    expect(equip(k.state, helm.id)).toMatchObject({ ok: false, reason: 'in_combat' });
+    enterRoom(k.state, { status: 'dead' });
+    expect(equip(k.state, helm.id)).toMatchObject({ ok: false, reason: 'not_in_run' });
+  });
+
+  it('loot merged into a hero stack marks the stack found this run', () => {
+    const k = villageKit();
+    const mine = k.put(belt(k), k.make('bandage', 2), 0, 0);
+    const run = enterRoom(k.state);
+    const found = k.make('bandage', 2);
+    placeInGrid(run.room?.loot as Grid, found, 0, 0);
+    expect(moveItem(k.state, found.id, { kind: 'grid', gridId: belt(k).id, x: 0, y: 0 })).toMatchObject({ ok: true, value: { merged: true } });
+    expect(mine.stack).toBe(4);
+    expect(mine.foundThisRun).toBe(true);
   });
 });

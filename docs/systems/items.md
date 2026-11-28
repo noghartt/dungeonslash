@@ -115,7 +115,14 @@ Table ids (agreed with sim-world and sim-combat):
   or a Rest room (`unavailable`), the loot pile while the room has one.
 * **Atomicity**: every state-level action runs in a transaction (`Tx`) and rolls back on failure, so `{ok:false}`
   leaves the state untouched. `canPlace` is a dry run of `moveItem` (same answer, state unchanged).
-* **foundThisRun**: set on items taken out of the loot pile into the hero's places during a run.
+* **Stats follow the gear**: after any action that changes the equipment, the hero's stats are recomputed with the
+  run's context (light, buffs): HP per part and essence are capped at the new maxima but never raised (swapping
+  gear never heals), prepared scroll slots grow with empty slots or shrink by dropping empty ones; an action that
+  would leave more prepared scrolls than slots fails with `no_space` (unprepare first). `canPlace` reports the same.
+* **foundThisRun**: set on items taken out of the loot pile into the hero's places during a run. Policy for merged
+  stacks: a stack that receives found units becomes found as a whole (the summary may over-count, never under-count).
+* `autoPlace` / `stow` of an item that already sits in one of the target grids re-place it (no duplicate, no
+  0-unit placement left behind).
 * **Death**: `loseCarried(hero)` removes every equipped item except the pouch, the prepared scrolls and the pockets;
   returns the lost top-level items.
 
