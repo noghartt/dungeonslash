@@ -10,6 +10,6 @@ export type { TabDef, TabsProps } from './tabs';
 export { Modal } from './modal';
 export type { ModalProps } from './modal';
 export { Tooltip, TooltipLayer, showTooltip, hideTooltip, viewRect, tooltip } from './tooltip';
-export type { TooltipProps, TooltipState } from './tooltip';
+export type { TooltipOptions, TooltipProps, TooltipState } from './tooltip';
 export { Icon } from './icon';
 export type { IconProps } from './icon';

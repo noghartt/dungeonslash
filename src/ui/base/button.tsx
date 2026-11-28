@@ -7,7 +7,8 @@ export interface ButtonProps {
   testid: string;
   onClick?: (event: MouseEvent) => void;
   disabled?: boolean;
-  variant?: 'default' | 'primary' | 'ghost';
+  /** `primary`: the main action · `danger`: destructive (discard, desecrate) · `ghost`: no frame. */
+  variant?: 'default' | 'primary' | 'danger' | 'ghost';
   size?: 'small' | 'normal' | 'large';
   /** Full width of its container. */
   block?: boolean;
