@@ -17,6 +17,10 @@ import { bayer4 } from '../pixel/dither';
 import { EVENT_ART, drawRoomProps, propsForRoom, renderProp, type PropSpec } from './props';
 import type { LevelMap, RoomState } from '../../sim/types';
 import { renderLevelMap, sampleLevelMap, type LevelMapState } from './levelmap';
+import { renderVillage, villageLayout } from './village';
+import { INTERIOR_H, INTERIOR_W, renderInterior } from './interiors';
+import { renderTitle } from './title';
+import { BUILDINGS } from '../../data/ids';
 
 const COMBAT: readonly RoomType[] = ['combat', 'elite', 'boss'];
 
@@ -188,6 +192,69 @@ function mapEntry(id: string, label: string, make: () => { map: LevelMap; state:
 }
 
 export const galleryEntries: GalleryEntry[] = [
+  {
+    id: 'title',
+    group: 'env',
+    w: ROOM_W,
+    h: ROOM_H,
+    scale: 2,
+    animated: true,
+    label: 'title backdrop: the cathedral under the blood moon, the hunter on the rock (logo area upper left)',
+    draw: (ctx, t) => putBuffer(ctx, renderTitle(t)),
+  },
+  {
+    id: 'interiors',
+    group: 'env',
+    w: INTERIOR_W * 2,
+    h: INTERIOR_H * 4,
+    scale: 2,
+    animated: true,
+    label: 'shop interiors (320x180 each): vault, market, smithy, apothecary / scriptorium, chapel, surgeon, gate',
+    draw(ctx, t) {
+      const g = new PixelBuffer(INTERIOR_W * 2, INTERIOR_H * 4);
+      BUILDINGS.forEach((id, i) => {
+        g.blit(renderInterior(id, t), (i % 2) * INTERIOR_W, Math.floor(i / 2) * INTERIOR_H);
+        drawText(g, id.toUpperCase(), (i % 2) * INTERIOR_W + 4, Math.floor(i / 2) * INTERIOR_H + 4, PAL.bone[6]!);
+      });
+      putBuffer(ctx, g);
+    },
+  },
+  {
+    id: 'village',
+    group: 'env',
+    w: ROOM_W,
+    h: ROOM_H,
+    scale: 2,
+    animated: true,
+    label: 'Gravenhold under the blood moon: 8 clickable buildings, smoke, crows, fog',
+    draw: (ctx, t) => putBuffer(ctx, renderVillage(t)),
+  },
+  {
+    id: 'village_hover_market',
+    group: 'env',
+    w: ROOM_W,
+    h: ROOM_H,
+    scale: 1,
+    animated: true,
+    label: 'hover state: the Pale Market rimmed in gold',
+    draw: (ctx, t) => putBuffer(ctx, renderVillage(t, { hover: 'market' })),
+  },
+  {
+    id: 'village_hitmap',
+    group: 'env',
+    w: ROOM_W,
+    h: ROOM_H,
+    scale: 1,
+    label: 'hit areas: each building rimmed in gold (silhouette polygons drawn in teal)',
+    draw(ctx, t) {
+      const g = renderVillage(t, {});
+      for (const b of villageLayout().buildings) {
+        g.polyline(b.polygon, PAL.teal[6]!, true);
+        drawText(g, b.name.toUpperCase(), b.label.x - Math.floor(textWidth(b.name.toUpperCase()) / 2), b.label.y, PAL.bone[7]!);
+      }
+      putBuffer(ctx, g);
+    },
+  },
   mapEntry('map_start', 'level map at the entrance: nothing walked, row 0 open, fog beyond row 4', () => {
     const map = sampleLevelMap(7, 11, 'ossuary', 1);
     return { map, state: { position: null, reachable: map.nodes.filter((n) => n.row === 0).map((n) => n.id) } };
