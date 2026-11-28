@@ -16,11 +16,13 @@ const { values, positionals } = parseCli({
   url: { type: 'string', description: 'base URL of a running server (default: vite preview of dist/)' },
   out: { type: 'string', default: 'screenshots', description: 'screenshot directory' },
   'ready-timeout': { type: 'string', default: '15000', description: 'ms to wait for the ready flag' },
+  'nav-timeout': { type: 'string', default: '90000', description: 'ms allowed for the page to load (the whole gallery takes ~30 s)' },
 }, process.argv.slice(2), 'Usage: smoke.mjs [route ...]');
 
 const routes = positionals.length ? positionals : [''];
 const waitMs = Number(process.env.WAIT_MS ?? 1500);
 const readyTimeout = Number(values['ready-timeout']);
+const navTimeout = Number(values['nav-timeout']);
 
 let base, browser;
 const failures = [];
@@ -34,7 +36,7 @@ try {
     const problems = [];
     try {
       const target = base.url + (route.startsWith('#') || route === '' ? '/' + route : route);
-      await page.goto(target, { waitUntil: 'networkidle0' });
+      await page.goto(target, { waitUntil: 'networkidle0', timeout: navTimeout });
       // Pages that publish a ready flag are given time to reach it.
       const flags = await page.evaluate(() => ['__ds', '__gallery', '__jukebox'].filter((k) => k in window));
       for (const f of flags) {
