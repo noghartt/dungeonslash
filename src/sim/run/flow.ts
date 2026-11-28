@@ -187,6 +187,7 @@ export function moveTo(state: GameState, roomId: RoomId): Result<RunEvent[]> {
     const room = run.room;
     if (!room || room.phase === 'combat') return fail('in_combat');
     if (room.type === 'boss' && room.phase === 'prompt') return fail('invalid', 'the boss bars the way');
+    if (room.detail.type === 'trap' && room.detail.detected && !room.detail.sprung) return fail('invalid', 'the trap still bars the way');
     const left = leaveRoom(state);
     if (!left.ok) return left;
     events.push(...left.value);
@@ -235,6 +236,8 @@ export function leaveRoom(state: GameState): Result<RunEvent[]> {
   if (run.status !== 'room' || !room) return fail('invalid', 'not in a room');
   if (room.phase === 'combat') return fail('in_combat');
   if (room.type === 'boss' && room.phase === 'prompt') return fail('invalid', 'the boss bars the way');
+  // ruling R2 (#661): a detected trap must be disarmed, edged past or turned back from
+  if (room.detail.type === 'trap' && room.detail.detected && !room.detail.sprung) return fail('invalid', 'the trap still bars the way');
   const events: RunEvent[] = [];
   run.counters.roomsCleared += 1;
   events.push({ type: 'roomCleared', nodeId: room.nodeId });

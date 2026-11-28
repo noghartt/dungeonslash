@@ -156,25 +156,59 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     expect(jsonProblems(state)).toEqual([]);
   });
 
-  it('a fled fight returns to the previous node and restarts with a new seed', () => {
+  it('a fled fight is slipped past: the hero stays on the node, no spoils, no XP, +FLEE_STRESS (ruling R1)', () => {
     ok(enterDungeon(state, 'ossuary'));
     enter(state, 'combat');
     fightToEnd(state);
     ok(leaveRoom(state));
-    const from = state.run!.position;
     fight.outcome = 'fled';
-    const id = availableMoves(state.run!.map, from)[0]!;
+    const id = availableMoves(state.run!.map, state.run!.position)[0]!;
     getNode(state.run!.map, id).type = 'combat';
     ok(moveTo(state, id));
-    fightToEnd(state);
+    const xp = state.run!.counters.xpGained;
+    const stress = state.hero!.mind.stress;
+    const events = fightToEnd(state);
+    expect(events[0]).toEqual({ type: 'combatEnded', outcome: 'fled', fledNode: id });
+    expect(events).toContainEqual(expect.objectContaining({ type: 'stress', reason: 'fled' }));
+    expect(state.hero!.mind.stress).toBeGreaterThan(stress);
+    expect(state.run!.counters.xpGained).toBe(xp);
+    expect(state.run?.status).toBe('map');
+    expect(state.run?.position).toBe(id);
+    expect(getNode(state.run!.map, id)).toMatchObject({ visited: true, fled: true });
+    expect(state.run?.room).toBeNull();
+    // the next choices are that node's exits; it is never offered again
+    expect(availableMoves(state.run!.map, state.run!.position)).toEqual(getNode(state.run!.map, id).next);
+    expect(availableMoves(state.run!.map, state.run!.position)).not.toContain(id);
+    expectValid(state);
+  });
+
+  it('a detected trap is never free: no leaving, no moving on; turning back returns to the previous node (ruling R2)', () => {
+    // find a seed whose trap is detected (an undetected one springs on entry)
+    let from: string | null = null;
+    let id = '';
+    for (let seed = 1; seed <= 60; seed++) {
+      state = newGame({ seed, origin: 'gravedigger' });
+      ok(enterDungeon(state, 'ossuary'));
+      enter(state, 'merchant');
+      ok(leaveRoom(state));
+      from = state.run!.position;
+      id = availableMoves(state.run!.map, from)[0]!;
+      getNode(state.run!.map, id).type = 'trap';
+      ok(moveTo(state, id));
+      const d0 = state.run!.room!.detail;
+      if (d0.type === 'trap' && d0.detected) break;
+      if (d0.type === 'trap') expect(d0.sprung).toBe(true);
+    }
+    const d = state.run!.room!.detail;
+    if (d.type !== 'trap' || !d.detected) throw new Error('no detected trap in 60 seeds');
+    expect(state.run!.room!.prompt!.choices.map((c) => c.id)).toContain('back');
+    expect(leaveRoom(state)).toMatchObject({ ok: false });
+    const next = getNode(state.run!.map, id).next[0]!;
+    expect(moveTo(state, next)).toMatchObject({ ok: false });
+    ok(resolveRoom(state, 'back'));
     expect(state.run?.status).toBe('map');
     expect(state.run?.position).toBe(from);
     expect(getNode(state.run!.map, id).visited).toBe(false);
-    expect(state.run?.room).toBeNull();
-    fight.outcome = 'victory';
-    ok(moveTo(state, id));
-    expect(fight.created[2]?.seed).not.toBe(fight.created[1]?.seed);
-    expect(state.run!.counters.xpGained).toBeGreaterThanOrEqual(2 * fight.xp); // the fled fight's xp counts
     expectValid(state);
   });
 

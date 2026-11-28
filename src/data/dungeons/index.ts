@@ -42,6 +42,8 @@ export const DUNGEON_DEFS: readonly DungeonDef[] = [
     description:
       'Beneath Gravenhold the dead were stacked until the walls became bone. Something down there still keeps count, and the count is never finished.',
     available: true,
+    recommendedLevel: 1,
+    dangerTier: 1,
     enemies: DUNGEON_ENEMIES.ossuary.filter((e) => !isElite(e)),
     elites: DUNGEON_ENEMIES.ossuary.filter(isElite),
     bosses: [...DUNGEON_BOSSES.ossuary],
@@ -59,6 +61,9 @@ export const DUNGEON_DEFS: readonly DungeonDef[] = [
     description:
       'The cathedral bleeds from its stained glass. Its congregation never left: they kneel in the nave, they whip their backs raw, they sing in a choir that has no tongues.',
     available: true,
+    // sim-combat pass 2: tuned as the second dungeon, one tier after the Ossuary at equal depth
+    recommendedLevel: 4,
+    dangerTier: 2,
     enemies: DUNGEON_ENEMIES.crimson_cathedral.filter((e) => !isElite(e)),
     elites: DUNGEON_ENEMIES.crimson_cathedral.filter(isElite),
     bosses: [...DUNGEON_BOSSES.crimson_cathedral],
@@ -75,6 +80,8 @@ export const DUNGEON_DEFS: readonly DungeonDef[] = [
     subtitle: 'tide-sunk cloister',
     description: 'A cloister the sea took back. At low tide its bells still ring under the water, and something below answers them.',
     available: false,
+    recommendedLevel: 8,
+    dangerTier: 3,
     enemies: [...DUNGEON_ENEMIES.drowned_abbey],
     elites: [],
     bosses: [...DUNGEON_BOSSES.drowned_abbey],

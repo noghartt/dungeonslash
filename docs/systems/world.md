@@ -40,6 +40,9 @@ missing / not alone in the last row / with exits, edges skipping rows or to unkn
 ends, **crossing edges**, nodes unreachable from row 0, nodes that cannot reach the boss, jitter out of range.
 The tests generate thousands of maps (2 dungeons × depths 1–8 × 60 seeds) and assert an empty list.
 
+Dungeon cards (contract-6): Ossuary `recommendedLevel` 1, `dangerTier` 1; Crimson Cathedral 4 / 2 (tuned as the second
+dungeon, one tier after the Ossuary at equal depth); Drowned Abbey (sealed) 8 / 3.
+
 ## 2. Light, hunger, darkness (`sim/dungeon/light.ts`, `sim/run/flow.ts`)
 
 Light starts at 100 and loses `LIGHT_DECAY_PER_ROOM` = 6 per room entered (and whatever the fight burns: the
@@ -117,7 +120,7 @@ events appear at most once per expedition.
 | boss | boss encounter | prompt "Face it" (time to use items), then the fight; cannot flee |
 | treasure | chest event; locked 25% (+3%/depth, max 45%); unlocked chests are a **mimic** 10% (+2%/depth, max 25%) | `inspect` (PER + searchPower vs 12, once): reveals a mimic. Unlocked: `open`. Locked: `unlock` (spends a `crypt_key`) or `force` (STR check; failure hurts and the lock holds). Opening a hidden mimic → fight, hero surprised; a revealed mimic can be fought with the advantage (`fight`, enemies surprised) or left. Loot: `<dungeon>_treasure`, locked chests `<dungeon>_treasure_locked`. |
 | curio | curio event (coffin, altar ×2, bookshelf, corpse pile, reliquary, skull niche) | `search` (PER + LCK + searchPower/5) for `curio_<curio>` loot, risk of wounds / blight / bleed / stress; an alternative (rite, pray, burn, drink, study); `leave` |
-| trap | trap event; **detected** with PER + trapSense/5 vs 11 + ⌊depth/2⌋ (+1 shadowy, +2 dark, +4 pitch black) | detected: `disarm` (two attributes, small reward) or `edge` (one attribute, milder failure). Undetected: it springs on entry (`_sprung`, an AGI reflex save). Failures: damage, heavy bleed, blight, fractures. |
+| trap | trap event; **detected** with PER + trapSense/5 vs 11 + ⌊depth/2⌋ (+1 shadowy, +2 dark, +4 pitch black) | never free (ruling R2): detected → `disarm` (two attributes, small reward), `edge` (one attribute, milder failure) or `back` (turn back to the previous node; the trap room stays armed and unvisited); `leaveRoom` / moving on are refused until one of them resolved. Undetected: it springs on entry (`_sprung`, an AGI reflex save). Failures: damage, heavy bleed, blight, fractures. |
 | shrine | shrine event | `pray` (WIL + LCK gamble: boon / light / stress / curse), `offer_blood` (an HP price for a 3–4 fight boon), `desecrate` (STR (+WIL): valuables, or a trauma) |
 | rest | rest event | `rest` (spends a ration: feeds, heals 35% max HP, −20 stress, stops light bleeding), `vigil` (no ration: WIL check, −15 stress and 10% HP or +8 stress); scroll slots can be prepared while in the room |
 | merchant | peddler stock (`stockShop('peddler')`) | trade with `buy` / `sell` (carried coins); `leave` |
@@ -149,8 +152,9 @@ new map, keep everything) or `extract(state, 'boss')`.
     `_elite` / `_boss`, or `_treasure` after a mimic) into the loot pile; boss → `bossDefeated`, `progress[dungeon]`,
     next MVP dungeon unlocked, +40 × depth XP; run buffs with `fightsLeft` tick (weapon oils are worn by the engine).
   * defeat → `die` (cause and killer from the combat's `death` event).
-  * fled → the fight's XP so far is kept; back to the previous node, the room is not visited, re-entering restarts the
-    fight (attempt + 1).
+  * fled (contract-6, ruling R1) → the hero slips PAST the fight: he stays on the node, marked `visited` + `fled`
+    (passed for movement, never fought again), no loot, no XP, `FLEE_STRESS` (10) stress; events `combatEnded
+    { outcome: 'fled', fledNode }` then `stress { reason: 'fled' }`. Bosses cannot be fled.
 * **Room XP**: 3 × depth per room left (`ROOM_XP_PER_DEPTH`).
 * **useItem** outside combat (map, rooms, village where allowed): meds need something to treat, `torch_bundle` adds
   light, `ration` feeds, oils coat the main hand (or `target.weaponId`; refused without a striking weapon — not a shield, catalyst or lantern), `return_bell` extracts, `lethe_water` refunds `target.nodeId`
