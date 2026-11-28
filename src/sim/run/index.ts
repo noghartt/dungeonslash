@@ -27,3 +27,5 @@ export { resolveRoom } from './rooms';
 export { advanceCombat, commandCombat } from './fight';
 export { useItem } from './use-item';
 export { depthDamageScale } from './effects';
+export { createBot, botStep, playExpedition, DEFAULT_POLICY, type Bot, type BotPolicy, type BotStep, type ExpeditionResult } from './bot';
+export { checkInvariants, jsonProblems } from './invariants';
