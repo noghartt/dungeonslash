@@ -1120,3 +1120,11 @@
   padding-left: 6px;
   border-left: 1px solid var(--ds-stone-700);
 }
+.shop-keeper {
+  color: var(--ds-parchment);
+  padding: 1px 2px 3px;
+  border-bottom: 1px solid var(--ds-stone-700);
+}
+.shop-keeper__name {
+  color: var(--ds-bone-dim);
+}
