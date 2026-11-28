@@ -18,8 +18,13 @@ numbers live in `docs/systems/world.md` (code: `src/sim/dungeon/`, `src/sim/run/
   fight `hashSeed(run.seed, depth, nodeId, 'fight', attempt)` (contract-2). A map or room therefore never depends on
   what happened before it. (The fight seed still carries an attempt number; it stays 0 now that a fled fight is passed, not restarted: ADR 0022.)
 * **Levels are layered DAGs** (`src/sim/dungeon/level.ts`): 9–12 rows (+1 per three depths, max 12) of 2–4 nodes, the
-  boss alone in the last row, a camp row of rests (one merchant) before it, edges as a monotone staircase walk so
-  **edges never cross**, branches and merges appear by themselves. Room types are rolled from `DungeonDef.roomWeights`
+  boss alone in the last row, a camp row of rests (one merchant) before it, edges start as a monotone staircase walk, so
+  branches and merges appear by themselves, then second exits are added until the **variety rules** hold: on every road
+  at least 70 % of the steps before the camp offer a choice, never two forced steps in a row, every road meets an elite,
+  shrine or event, and on depth 1 an elite is never the only way on. A planar layered map cannot satisfy that, so
+  **edges cross only where the variety rules need it, between adjacent columns, minimised** (the best of 8 valid
+  candidates, ≈ 4.7 short crossings a map; a guaranteed-valid fallback exists and `generateLevel` throws rather than
+  return an invalid map). Elites are revealed three rows ahead. Room types are rolled from `DungeonDef.roomWeights`
   under placement rules (row 0 is combat, normally at least one elite per level (forced onto a mid-level combat node when none was rolled), no merchant/elite/rest under its own kind,
   at most one exit). `validateLevel` is the contract and is asserted over thousands of generated maps.
 * **One expedition flow** (`src/sim/run/`): `enterDungeon` → [`moveTo` → `resolveRoom`* / `advanceCombat`* → loot →
@@ -35,7 +40,8 @@ numbers live in `docs/systems/world.md` (code: `src/sim/dungeon/`, `src/sim/run/
   (`src/sim/dungeon/light.ts`); loot gets better in the dark (`rollLoot`). A meal is due every 5–7 rooms; without a
   ration the hero starves (5 % max HP to the torso and 8 stress per room). **Damage over time never rolls the
   deathblow**; starvation and heart attacks can kill.
-* **Rooms are `EventDef`s** (ADR 0016) plus built-in behaviour for chests (locked, mimic), traps (detected: they bar the way until disarmed, edged past or turned back from, ADR 0022; or sprung),
+* **Rooms are `EventDef`s** (ADR 0016) plus built-in behaviour for chests (locked, mimic), traps (detected: they bar the way until disarmed, edged past or turned back from, ADR 0022, and stay detected for the level
+  (`MapNode.trapDetected`, contract-9); or sprung),
   shrines, rest sites, exits and bosses (`src/sim/run/rooms.ts`). A check's chance is `clamp(50 + 5 × (score −
   difficulty), 5, 95)` and the chance shown is the chance rolled. Items, coins and loot go to the room's **loot pile**
   (grid `loot`, grown in place by four rows until everything fits, so nothing is silently dropped).
