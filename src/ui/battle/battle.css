@@ -180,8 +180,8 @@
   box-shadow: inset 0 0 0 1px var(--ds-stone-600);
 }
 .bt-esc--active {
-  color: var(--ds-blood-bright);
-  background: var(--ds-blood-900);
+  color: var(--ds-bone-bright);
+  background: var(--ds-blood-700);
   box-shadow: inset 0 0 0 1px var(--ds-blood-bright);
   animation: bt-esc 0.8s steps(2) infinite;
 }
