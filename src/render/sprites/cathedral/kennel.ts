@@ -7,10 +7,15 @@ export function kennel(root: Pen) {
   const damaged = [...s.missing].filter((x) =>
     ['foreL', 'foreR', 'hindL', 'hindR', 'armR', 'legL', 'legR', 'armL'].includes(x),
   ).length;
+  const lostFront = Number(s.missing.has(v ? 'armL' : 'foreL')) + Number(s.missing.has(v ? 'armR' : 'foreR'));
+  const slump = lostFront === 2 ? 1 : lostFront * 0.18;
   const p = root.branch(
     -2 * s.thrust,
-    -26 + (v ? -10 : 0) + s.wave + s.flinch * 2 + damaged * 3,
-    (v ? 0.36 : 0) - 0.07 * s.thrust,
+    -26 + (v ? -10 : 0) + s.wave + s.flinch * 2 + damaged * 3 + slump * 12 + (s.anim === 'stagger' ? 5 * s.flinch : 0),
+    (v ? 0.36 : 0) -
+      0.07 * s.thrust -
+      slump * 0.43 +
+      (s.anim === 'dodge' ? 0.38 : s.anim === 'stagger' ? -0.49 : 0.18) * s.flinch,
   );
   function limb(front: boolean, far: boolean) {
     const id = v
@@ -32,10 +37,19 @@ export function kennel(root: Pen) {
       id,
       (front ? -16 : 16) + (far ? 3 : 0),
       front ? (v ? -12 : -4) : 0,
-      (far ? -1 : 1) * (0.19 + s.stride * 0.4) + (front ? s.thrust * 0.6 : 0),
+      (far ? -1 : 1) * (0.19 + s.stride * 0.4) + (front ? s.thrust * 0.6 : 0) + s.death * (front ? 1.42 : -1.12),
       (q) => {
-        const knee = front ? (v ? -6 : 2) : -7,
-          len = v ? (front ? 34 : 16) : 11;
+        const knee = front ? (v ? 8 : 2) : -7,
+          len = v ? (front ? 21 : 17) : 11;
+        const wrist = knee + (front ? (v ? -14 : -1) : 7),
+          restFore = len + (v && front ? 20 : 8);
+        const contact = q.at(wrist - 6, restFore + (front && v ? 17 : 10));
+        // Plant the digitigrade feet on the same plane while the back rises; the foreleg lifts during a pounce.
+        const air =
+          Math.max(0, s.stride * (far ? 1 : -1)) * 3 + (s.anim === 'slam' && front ? Math.max(0, -s.lift) * 9 : 0);
+        const correction =
+          (root.y - (2 + air) * root.scale - contact[1]) / (q.scale * Math.max(0.5, Math.cos(q.angle)));
+        const fore = restFore + Math.max(-12, Math.min(12, correction)) * (1 - s.death);
         if (v && front) {
           q.poly('blood', 3, -4, -9, 2, -12, 6, -5, 3, 8, 4, 13, 0, 12, -1, 18, -4, 8);
           q.rod('flesh', 2, -4, -1, -6, 14, 3.8, 2.8);
@@ -43,9 +57,13 @@ export function kennel(root: Pen) {
         }
         q.rod('blood', 3, 0, 0, knee, len, front ? 4 : 5, 2.8);
         q.rod('flesh', 2, 1, 0, knee + 1, len - 1, 2, 1);
-        q.rod('blood', 3, knee, len, knee + (front ? -1 : 7), len + 8, 2.5, 1.7);
-        q.line('bone', 4, knee - 1, len, knee + (front ? -2 : 6), len + 7);
-        const paw = q.branch(knee + (front ? -1 : 7), len + 8);
+        q.rod('blood', 3, knee, len, wrist, fore, v && front ? 3.6 : 2.5, 1.7);
+        q.line('bone', 4, knee - 1, len, wrist - 1, fore - 1);
+        if (v && front) {
+          q.poly('flesh', 3, knee - 3, len - 2, knee + 2, len - 3, knee + 3, len, knee - 1, len + 4, knee - 4, len + 3);
+          q.line('blood', 5, knee - 1, len + 4, wrist + 2, fore - 3);
+        }
+        const paw = q.branch(wrist, fore);
         paw.rod('flesh', 2, 0, 0, -4, front && v ? 15 : 8, 1.6, 2.3);
         const y = front && v ? 15 : 8;
         for (let i = 0; i < 3; i++) paw.line('bone', 5, -4 + i, y, -7 + i, y + 2, -9 + i, y + 1);
@@ -64,6 +82,7 @@ export function kennel(root: Pen) {
   limb(false, true);
   limb(true, true);
   p.part('torso', 0, 0, 0, (q) => {
+    s.joints.chest = q.at(-11, -4);
     if (v) {
       for (let i = 0; i < 6; i++) {
         const x = -19 + i * 4,
@@ -72,7 +91,7 @@ export function kennel(root: Pen) {
         q.line('bone', 4, x - 3, y - 11 + (i % 3), x, y - 7, x + 1, y - 4);
       }
     }
-    const tail = q.branch(18, -7, s.wave * 0.09);
+    const tail = q.branch(18, -7, s.wave * 0.09 + s.death * 0.68);
     tail.rod('blood', 3, 0, 0, 12, -5, 3, 2);
     tail.rod('flesh', 2, 12, -5, 21, -14, 2, 0.8);
     tail.line('bone', 4, 20, -13, 22, -18, 21, -21);
@@ -167,58 +186,67 @@ export function kennel(root: Pen) {
   });
   limb(false, false);
   limb(true, false);
-  p.part('head', -23, -9, -0.12 + s.wave * 0.025 - 0.3 * s.lift, (q) => {
-    s.joints.eyeL = q.at(-7, -8);
-    s.joints.eyeR = q.at(-6, -8);
-    s.joints.mouth = q.at(-21, 1);
-    const jaw = q.branch(-3, 0, -0.09 - 0.45 * Math.max(0, s.thrust));
-    jaw.poly('blood', 3, 2, -1, -4, 6, -15, 9, -21, 8, -18, 5, -10, 3, -7, 0);
-    jaw.line('bone', 4, -19, 7, -12, 6, -7, 3);
-    for (let i = 0; i < 4; i++) jaw.line('bone', 6, -16 + i * 3, 6 - i * 0.5, -15 + i * 3, 3 - i * 0.5);
-    q.poly(
-      'flesh',
-      3,
-      4,
-      -5,
-      6,
-      -14,
-      2,
-      -20,
-      -1,
-      -12,
-      -7,
-      -14,
-      -10,
-      -9,
-      -13,
-      -6,
-      -22,
-      -5,
-      -24,
-      -2,
-      -20,
-      2,
-      -10,
-      1,
-      -6,
-      -1,
-      -4,
-      2,
-    );
-    q.poly('bone', 4, -3, -12, -7, -11, -11, -5, -22, -3, -21, -1, -10, -3, -7, -6, -2, -8);
-    q.rod('stone', 1, -23, -3, -21, -3, 1.5);
-    q.line('blood', 2, -9, -8, -4, -9, -6, -6);
-    q.dot('gold', 5, -7, -8, 0.6);
-    for (let i = 0; i < 4; i++) q.poly('bone', 6, -20 + i * 3, 0, -18 + i * 3, -1, -19 + i * 3, 2 + (i === 2 ? 2 : 0));
-    if (v) {
-      for (let i = 0; i < 2; i++) {
-        const horn = q.branch(i * 7, -12, -0.25 + i * 0.5);
-        horn.rod('bone', 2, 0, 0, 5, -10, 3, 2);
-        horn.rod('bone', 3, 5, -10, 2, -21, 2, 0.6);
-        horn.line('bone', 5, 4, -12, 10, -17, 11, -23);
+  p.part(
+    'head',
+    -23,
+    -9,
+    -0.12 +
+      s.wave * 0.025 +
+      (s.anim === 'shriek' || s.anim === 'breath' ? 0.82 : s.anim === 'bite' ? -0.42 : -0.22) * s.lift,
+    (q) => {
+      s.joints.eyeL = q.at(-7, -8);
+      s.joints.eyeR = q.at(-6, -8);
+      s.joints.mouth = q.at(-21, 1);
+      const jaw = q.branch(-3, 0, -0.09 - 0.45 * Math.max(0, s.thrust));
+      jaw.poly('blood', 3, 2, -1, -4, 6, -15, 9, -21, 8, -18, 5, -10, 3, -7, 0);
+      jaw.line('bone', 4, -19, 7, -12, 6, -7, 3);
+      for (let i = 0; i < 4; i++) jaw.line('bone', 6, -16 + i * 3, 6 - i * 0.5, -15 + i * 3, 3 - i * 0.5);
+      q.poly(
+        'flesh',
+        3,
+        4,
+        -5,
+        6,
+        -14,
+        2,
+        -20,
+        -1,
+        -12,
+        -7,
+        -14,
+        -10,
+        -9,
+        -13,
+        -6,
+        -22,
+        -5,
+        -24,
+        -2,
+        -20,
+        2,
+        -10,
+        1,
+        -6,
+        -1,
+        -4,
+        2,
+      );
+      q.poly('bone', 4, -3, -12, -7, -11, -11, -5, -22, -3, -21, -1, -10, -3, -7, -6, -2, -8);
+      q.rod('stone', 1, -23, -3, -21, -3, 1.5);
+      q.line('blood', 2, -9, -8, -4, -9, -6, -6);
+      q.dot('gold', 5, -7, -8, 0.6);
+      for (let i = 0; i < 4; i++)
+        q.poly('bone', 6, -20 + i * 3, 0, -18 + i * 3, -1, -19 + i * 3, 2 + (i === 2 ? 2 : 0));
+      if (v) {
+        for (let i = 0; i < 2; i++) {
+          const horn = q.branch(i * 7, -12, -0.25 + i * 0.5);
+          horn.rod('bone', 2, 0, 0, 5, -10, 3, 2);
+          horn.rod('bone', 3, 5, -10, 2, -21, 2, 0.6);
+          horn.line('bone', 5, 4, -12, 10, -17, 11, -23);
+        }
+        q.poly('blood', 4, -5, -12, -7, -21, -5, -28, 0, -24, 2, -16);
+        q.line('gold', 4, -7, -21, -2, -19);
       }
-      q.poly('blood', 4, -5, -12, -7, -21, -5, -28, 0, -24, 2, -16);
-      q.line('gold', 4, -7, -21, -2, -19);
-    }
-  });
+    },
+  );
 }

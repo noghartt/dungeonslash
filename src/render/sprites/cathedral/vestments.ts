@@ -1,3 +1,4 @@
+import { bridalDamask, cope, martyrFace, stoneHabit } from './needlework';
 import { type Pen } from './paint';
 import type { RampName } from '../../pixel/palette';
 
@@ -67,6 +68,7 @@ export function gown(p: Pen, bride: boolean) {
       h - 2,
     );
   }
+  if (p.s.kind === 'red_bride') bridalDamask(p);
   if (!bride) orphrey(p, -4, 0, h - 6);
   if (p.s.kind === 'red_bride') {
     // Openwork scallops and a climbing spray of dried red roses.
@@ -87,6 +89,7 @@ export function gown(p: Pen, bride: boolean) {
   }
 }
 export function torso(p: Pen) {
+  p.s.joints.chest = p.at(-2, -16);
   const k = p.s.kind,
     bride = k === 'red_bride',
     saint = k === 'bleeding_saint',
@@ -106,7 +109,8 @@ export function torso(p: Pen) {
             ? 'blood'
             : (['blood', 'stone', 'violet'] as const)[p.s.seed % 3]!;
   const w = mask ? 15 : saint ? 7 : 10;
-  if (bride || priest || saint || k === 'blood_cultist') gown(p.branch(0, -1), bride || saint);
+  if (saint) stoneHabit(p);
+  else if (bride || priest || k === 'blood_cultist') gown(p.branch(0, -1), bride);
   p.poly(m, 3, -8, -25, 1, -29, w, -23, w - 1, -16, 5, -7, 7, 2, -7, 3, -8, -7, -12, -15);
   p.poly(m, zeal || mask ? 4 : 5, -9, -24, -1, -26, 3, -23, 1, -18, -5, -17, -8, -18, -11, -16);
   p.poly(m, zeal || mask ? 3 : 4, -9, -16, -2, -17, 1, -12, -3, -8, -5, 0, -7, -1, -7, -8);
@@ -174,6 +178,7 @@ export function torso(p: Pen) {
     p.poly(m, 4, -9, -24, 1, -29, 10, -23, 14, -14, 5, -17, 0, -14, -10, -18, -14, -15);
     p.line('rust', 7, -12, -17, -4, -19, 0, -17, 9, -20);
     orphrey(p, -4, -17, 19);
+    if (k === 'vicar_sanguis') cope(p);
   }
   if (zeal) {
     p.poly('bone', 3, -4, -1, 3, -2, 3, 8, 6, 20, 2, 19, 0, 22, -3, 14);
@@ -231,12 +236,14 @@ export function head(p: Pen) {
     p.line('rust', 6, -7, -4, -3, -2, -1, -5);
   }
   if (bishop) {
-    p.poly('blood', 3, -7, -13, -10, -23, -7, -34, 0, -30, 5, -22, 4, -13);
-    p.poly('bone', 5, -7, -14, -9, -23, -7, -32, -1, -26, 1, -15);
-    p.line('gold', 4, -7, -31, -6, -24, -4, -14);
-    p.line('gold', 4, -8, -20, 0, -22);
-    p.dot('blood', 3, -5, -22, 1.7);
-    p.dot('blood', 6, -5.5, -22.5, 0.55);
+    if (!(k === 'vicar_sanguis' && p.s.anim === 'transform' && p.s.progress > 0.37)) {
+      p.poly('blood', 3, -7, -13, -10, -23, -7, -34, 0, -30, 5, -22, 4, -13);
+      p.poly('bone', 5, -7, -14, -9, -23, -7, -32, -1, -26, 1, -15);
+      p.line('gold', 4, -7, -31, -6, -24, -4, -14);
+      p.line('gold', 4, -8, -20, 0, -22);
+      p.dot('blood', 3, -5, -22, 1.7);
+      p.dot('blood', 6, -5.5, -22.5, 0.55);
+    }
     p.poly('bone', 3, -7, -2, -4, -1, 1, -4, 3, -7, 2, -1, -1, 6, -3, 9, -4, 5, -6, 6);
     p.line('bone', 5, -6, 0, -5, 3, -4, 4);
     p.line('bone', 4, 0, -1, -2, 5);
@@ -257,6 +264,11 @@ export function head(p: Pen) {
     p.poly('stone', 4, -9, -14, -4, -19, 2, -17, 7, -18, 6, -12, 9, -9, 6, -6, 11, -3, 3, -4, 1, -11, -3, -13, -6, -11);
     p.line('steel', 6, -8, -15, -4, -16, 1, -14);
     p.line('bone', 6, -6, -2, -5, 1);
+    if (p.s.anim === 'bite' && p.s.thrust > 0) {
+      p.poly('blood', 1, -9, -3, -1, -5, 0, -1, -4, 4, -9, 6, -7, 2);
+      p.line('bone', 6, -8, -3, -7, 1);
+      p.line('bone', 5, -7, 4, -4, 3);
+    }
   }
   if (saint || bride) {
     p.poly(
@@ -301,6 +313,10 @@ export function head(p: Pen) {
     }
     if (bride && !p.s.phase) {
       p.poly('bone', 4, -8, -14, -6, -16, 0, -11, 3, 3, -7, 6, -10, 3);
+      p.poly('flesh', 4, -7, -11, -3, -12, 0, -9, 0, -4, -4, 0, -7, -2, -8, -5);
+      p.line('flesh', 1, -7, -8, -4, -8, -2, -9);
+      p.line('flesh', 2, -6, -2, -4, -3, -2, -2);
+      p.dot('bone', 6, -6, -8, 0.6);
       for (let i = 0; i < 3; i++) p.line('bone', 5, -7 + i * 2, -12, -8 + i * 3, 3);
       for (let i = 0; i < 3; i++) p.line('bone', 3, -8, -9 + i * 5, -5, -6 + i * 5, -2, -9 + i * 5, 0, -7 + i * 5);
       p.line('flesh', 2, -8, -7, -5, -8, -3, -7);
@@ -324,6 +340,11 @@ export function head(p: Pen) {
     p.line('stone', 6, -8, -6, -7, -5, -5, -5);
     p.line('blood', 6, -5, -7, -5, -4, -6, -1, -4, 3);
     p.dot('blood', 7, -4, 3 + (p.s.wave + 1), 0.7);
+    martyrFace(p);
+  }
+  if (p.s.anim === 'shriek' && p.s.thrust > 0) {
+    p.poly('blood', 1, -8, -3, -4, -4, -2, -3, -3, 1, -7, 3, -9, 2);
+    p.line('bone', 5, -8, -2, -6, -2);
   }
   if (k === 'flagellant_zealot') {
     p.line('rust', 3, -7, -13, 4, -15, 6, -12);

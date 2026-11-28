@@ -46,6 +46,31 @@ describe('Crimson Cathedral procession', () => {
     expect(a.attach('mouth')).not.toEqual(first);
     expect(a.detach('head')!.buf.w).toBeGreaterThan(40);
   });
+  it('casts the chain from the surviving left arm and drops it if that arm is lost', () => {
+    const a = new CathedralActor('executioner');
+    a.play('throw');
+    a.update(a.timing('throw').duration * 0.39);
+    const hook = a.attach('weaponTip')!,
+      hand = a.attach('offhand')!;
+    expect(hook[0]).toBeLessThan(hand[0] - 60);
+    a.detach('armL');
+    expect(a.attach('offhand')).toBeUndefined();
+    expect(a.attach('weaponTip')).not.toEqual(hook);
+  });
+  it.each(kindList)('%s settles on the floor, not on its feet or its halo', (k) => {
+    const a = new CathedralActor(k);
+    a.play('dead');
+    const { buf, anchor } = a.frame(),
+      b = buf.bounds()!;
+    expect(b.h).toBeLessThanOrEqual(a.height * 0.35 + 5);
+    expect(b.y + b.h - 1).toBeCloseTo(anchor[1] + 1, 0);
+  });
+  it('the unbound saint leaves the reliquary behind', () => {
+    const a = new CathedralActor('bleeding_saint');
+    const x = a.attach('mass')![0] - a.attach('torso')![0];
+    a.setPhase(1);
+    expect(a.attach('mass')![0] - a.attach('torso')![0]).toBeGreaterThan(x + 32);
+  });
   it('death holds the final corpse and replays stay deterministic', () => {
     const a = new CathedralActor('beast_hound');
     a.play('death');

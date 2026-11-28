@@ -1,11 +1,15 @@
 import type { CreatureId, CreaturePartId, StatusId } from '../../../data/ids';
+import { getEnemy } from '../../../data/enemies';
+import { getSkill } from '../../../data/skills';
+import { LIGHT, type Light } from '../../pixel/light';
 import { PixelBuffer } from '../../pixel/buffer';
 import { flash, outline, rim } from '../../pixel/post';
 import { ramp, shiftColor } from '../../pixel/palette';
 import { prng } from '../../pixel/prng';
 import { drawBurst } from '../../pixel/styleframe/gore';
 import {
-  ACTOR_ANIMS,
+  ACTOR_BASE_ANIMS,
+  ANIM_FALLBACK,
   type ActorAnim,
   type ActorCondition,
   type ActorEvent,
@@ -19,6 +23,8 @@ import {
   type PartVisual,
   type PlayOptions,
 } from '../types';
+import { transfigure } from './transfiguration';
+import { fallen } from './fallen';
 import { kennel } from './kennel';
 import { procession } from './procession';
 import { Pen, kindList, type Kind, type Point, type State } from './paint';
@@ -65,7 +71,7 @@ export class CathedralActor implements ActorSprite {
   readonly height: number;
   readonly size: { w: number; h: number };
   readonly facing: 'left' | 'right';
-  readonly anims = ACTOR_ANIMS;
+  readonly anims: ActorAnim[];
   anim: ActorAnim = 'idle';
   time = 0;
   private opts: PlayOptions = {};
@@ -74,6 +80,7 @@ export class CathedralActor implements ActorSprite {
   private statuses: readonly StatusId[] = [];
   private condition: ActorCondition & { gore?: 'full' | 'reduced' | 'off' } = {};
   private phase: number;
+  private phaseTarget?: number;
   private variant: number;
   private version = 0;
   private token = 0;
@@ -84,7 +91,14 @@ export class CathedralActor implements ActorSprite {
     readonly id: Kind,
     opts: ActorOptions = {},
   ) {
-    this.ranks = id === 'bleeding_saint' ? 2 : 1;
+    const def = getEnemy(id);
+    this.ranks = def.size;
+    this.anims = [
+      ...new Set<ActorAnim>([
+        ...ACTOR_BASE_ANIMS.filter((a) => a !== 'transform' || !!def.phases),
+        ...def.skills.concat(...(def.phases ?? []).map((p) => p.skills ?? [])).map((s) => getSkill(s.skillId).anim),
+      ]),
+    ];
     this.height = heights[id];
     this.size = { w: 2 * this.height + 70, h: this.height + 52 };
     this.facing = opts.facing ?? 'left';
@@ -92,11 +106,23 @@ export class CathedralActor implements ActorSprite {
     this.elite = opts.elite ?? false;
     this.variant = prng(opts.seed ?? 0).int(0, 65535);
   }
-  timing = clock;
+  private resolve(a: ActorAnim) {
+    return this.anims.includes(a) ? a : (ANIM_FALLBACK[a].find((f) => this.anims.includes(f)) ?? 'idle');
+  }
+  timing(a: ActorAnim) {
+    return clock(this.resolve(a));
+  }
   play(anim: ActorAnim, opts: PlayOptions = {}) {
     this.token++;
-    this.anim = anim;
+    this.anim = this.resolve(anim);
     this.opts = opts;
+    this.phaseTarget =
+      anim === 'transform'
+        ? Math.min(
+            this.phase + 1,
+            this.id === 'red_bride' ? 2 : this.id === 'vicar_sanguis' || this.id === 'bleeding_saint' ? 1 : 0,
+          )
+        : undefined;
     this.time = 0;
     this.version++;
   }
@@ -112,6 +138,7 @@ export class CathedralActor implements ActorSprite {
       loop = this.opts.loop ?? t.loop,
       token = this.token;
     let left = dt * (this.opts.speed ?? 1);
+    if (!Number.isFinite(left)) return;
     while (left > 0) {
       const before = this.time,
         after = Math.min(before + left, t.duration);
@@ -119,9 +146,13 @@ export class CathedralActor implements ActorSprite {
         const mark = type === 'done' ? (loop ? undefined : 1) : t[type];
         if (mark !== undefined && before < t.duration * mark && after >= t.duration * mark) {
           this.time = t.duration * mark;
+          if (type === 'done' && this.phaseTarget !== undefined) this.phase = this.phaseTarget;
           const event = { anim: this.anim, t: this.time, type };
           this.opts.onEvent?.(event);
-          for (const cb of this.listeners) cb(event);
+          for (const cb of this.listeners) {
+            cb(event);
+            if (token !== this.token) break;
+          }
           if (token !== this.token) return;
         }
       }
@@ -129,12 +160,16 @@ export class CathedralActor implements ActorSprite {
       left -= after - before;
       if (after < t.duration) return;
       if (!loop) {
-        if (this.anim === 'transform') this.phase++;
         this.play(this.anim === 'death' ? 'dead' : 'idle');
         return;
       }
       this.time = 0;
     }
+  }
+  setPhase(index: number) {
+    this.phase = Math.max(0, Math.min(this.id === 'red_bride' ? 2 : 1, Math.floor(index)));
+    this.phaseTarget = undefined;
+    this.version++;
   }
   setParts(parts: Partial<Record<CreaturePartId, PartVisual>>) {
     Object.assign(this.parts, parts);
@@ -176,12 +211,15 @@ export class CathedralActor implements ActorSprite {
             : clamp((1 - u) / 0.43);
     const death = a === 'dead' ? 1 : a === 'death' ? clamp((u - 0.1) / 0.76) ** 1.5 : 0;
     const flinch = a === 'hit' || a === 'dodge' || a === 'stagger' ? Math.sin(Math.PI * u) * (1.4 - u) : 0;
-    const form = this.phase + Number(a === 'transform' && u >= 0.52),
+    const form = a === 'transform' && u >= 0.52 ? (this.phaseTarget ?? this.phase) : this.phase,
       beast = this.id === 'beast_hound' || (this.id === 'vicar_sanguis' && form > 0);
     const size = beast && this.id === 'vicar_sanguis' ? 2.05 : scale[this.id];
     const wave = Math.sin((t * Math.PI) / 800 + (this.variant % 15) * 0.3) * (1 - death);
     const state: State = {
       kind: this.id,
+      anim: a,
+      progress: u,
+      elite: this.elite,
       seed: this.variant,
       phase: form,
       wave,
@@ -197,7 +235,7 @@ export class CathedralActor implements ActorSprite {
       gore: this.condition.gore !== 'off',
       mirrored: !left,
       rot: this.undead,
-      rupture: a === 'transform' && form === 0 ? clamp((u - 0.18) / 0.33) : 0,
+      rupture: a === 'transform' && this.id === 'vicar_sanguis' && this.phase === 0 ? clamp((u - 0.18) / 0.33) : 0,
       damaged: new Set(
         (Object.keys(this.parts) as CreaturePartId[]).filter(
           (k) => this.parts[k] === 'mangled' || this.parts[k] === 'hurt',
@@ -210,15 +248,24 @@ export class CathedralActor implements ActorSprite {
       buf,
       state,
       anchor[0] +
-        flinch * 6 +
+        flinch * (a === 'dodge' ? 15 : a === 'stagger' ? 11 : 6) +
         tremor -
-        death * this.height * 0.42 -
-        (a === 'bite' || a === 'thrust' || a === 'claw' ? 12 : 4) * state.thrust,
-      anchor[1] + size * 2 - death * (beast ? 50 : this.id === 'red_bride' ? 69 : 30) * size,
+        death * this.height * (beast ? 0.06 : 0.42) -
+        (a === 'bite' || a === 'thrust' || a === 'stab' || a === 'claw' ? 13 : 4) * state.thrust,
+      anchor[1] + size * 2 - death * (beast ? 5 : this.id === 'red_bride' ? 69 : 30) * size,
       size,
-      death * 1.48 + (this.condition.deathsDoor ? 0.08 : 0) + tremor * 0.035,
+      death * (beast ? -0.23 : this.id === 'red_bride' ? 0.68 : 1.48) +
+        (this.condition.deathsDoor ? 0.08 : 0) +
+        tremor * 0.035,
     );
-    (beast ? kennel : procession)(root);
+    if (a === 'transform' && this.id === 'vicar_sanguis' && this.phase === 0) transfigure(root);
+    else if (death >= 0.72) fallen(new Pen(buf, state, anchor[0], anchor[1] - 5 * size, size), beast);
+    else (beast ? kennel : procession)(root);
+    for (const paintCut of state.cuts ?? []) paintCut();
+    if (state.joints.chain && a === 'throw') {
+      state.joints.weaponTip = state.joints.chain;
+      state.joints.muzzle = state.joints.chain;
+    }
     let groundShift = 0;
     if (death > 0) {
       const box = buf.bounds();
@@ -232,8 +279,8 @@ export class CathedralActor implements ActorSprite {
     if (!only) {
       const j = state.joints,
         body = j.torso ?? root.at(0, -36);
-      j.chest = [body[0], body[1] - size * (beast ? 3 : 16)];
-      if (this.elite) buf.fillCircle(j.chest[0], j.chest[1], 2, ramp('gold', 4));
+      j.chest ??= [body[0], body[1] - size * (beast ? 3 : 16)];
+
       const bloodied = this.condition.bloodied ?? 0;
       if (state.gore && (bloodied > 0.1 || this.statuses.includes('bleed'))) {
         const [x, y] = j.chest;
@@ -319,7 +366,7 @@ export class CathedralActor implements ActorSprite {
     const dest = left ? buf : new PixelBuffer(w, h).blit(buf, 0, 0, { flipX: true });
     if (!left) {
       anchor[0] = w - 1 - anchor[0];
-      for (const v of Object.values(state.joints)) if (v) v[0] = w - 1 - v[0];
+      for (const [key, v] of Object.entries(state.joints)) if (v) state.joints[key] = [w - 1 - v[0], v[1]];
     }
     const frame: ActorFrame = { buf: dest, anchor, emissive: [ramp('teal', 7), ramp('gold', 6)] };
     return { frame, joints: state.joints, groundShift };
@@ -367,8 +414,22 @@ export class CathedralActor implements ActorSprite {
     const j = joints[point];
     if (j) return [j[0] - frame.anchor[0], j[1] - frame.anchor[1]];
   }
-  lights() {
-    return [];
+  lights(x: number, y: number, opts?: { flip?: boolean }): Light[] {
+    const out: Light[] = [];
+    const add = (p: AttachPoint, radius: number, color: Light['color'], intensity: number) => {
+      const d = this.attach(p, opts);
+      if (d) out.push({ x: x + d[0], y: y + d[1], radius, color, intensity, seed: this.variant });
+    };
+    if (this.id === 'vampire_thrall') add('eyeL', 15, LIGHT.ghost, 0.24);
+    if (this.id === 'vicar_sanguis' && this.phase === 0) add('weaponTip', 18, LIGHT.candle, 0.4);
+    if (this.statuses.includes('burn')) add('chest', 36, LIGHT.torch, 0.6);
+    if (
+      this.anim === 'cast' &&
+      this.time > this.timing('cast').duration * 0.25 &&
+      this.time < this.timing('cast').duration * 0.58
+    )
+      add('weapon', 28, LIGHT.blood, 0.6);
+    return out;
   }
   detach(part: CreaturePartId) {
     if (

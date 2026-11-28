@@ -16,6 +16,9 @@ export type Kind =
   | 'red_bride';
 export interface State {
   kind: Kind;
+  anim: import('../types').ActorAnim;
+  progress: number;
+  elite?: boolean;
   phase: number;
   seed: number;
   wave: number;
@@ -34,6 +37,10 @@ export interface State {
   damaged: ReadonlySet<CreaturePartId>;
   only?: CreaturePartId;
   joints: Partial<Record<string, Point>>;
+  cuts?: Array<() => void>;
+  trace?: boolean;
+  sockets?: Partial<Record<CreaturePartId, Point>>;
+  omit?: ReadonlySet<CreaturePartId>;
 }
 /** Affine pen. Parent transforms articulate ornament, fingers and weapons with their owner; strokes stay at native resolution. */
 export class Pen {
@@ -92,23 +99,32 @@ export class Pen {
   }
   part(id: CreaturePartId, x: number, y: number, a: number, fn: (p: Pen) => void, dark = 0) {
     const hurt = this.s.damaged.has(id);
-    const p = this.branch(x, y, a + (hurt ? 0.14 : 0), dark);
+    if (this.s.omit?.has(id)) return;
+    let p = this.branch(x, y, a + (hurt ? 0.14 : 0), dark);
+    const socket = this.s.sockets?.[id];
+    if (socket) p = new Pen(p.g, p.s, ...socket, p.scale, p.angle, dark);
     this.s.joints[id] = [p.x, p.y];
+    if (this.s.trace) return;
     if (this.s.only ? this.s.only === id : !this.s.missing.has(id)) {
       fn(p);
       if (hurt && this.s.gore) {
         p.line('blood', this.s.rot ? 3 : 5, -2, 1, 2, 3, 0, 5);
       }
     } else if (!this.s.only) {
-      p.rod(this.s.gore ? 'blood' : 'stone', 2, -3, 0, 2, 0, 2);
-      if (this.s.gore) {
-        p.line('blood', this.s.rot ? 3 : 5, 1, 0, 1, 4 + this.s.wave * 2);
-        if (id === 'head') {
-          p.rod('flesh', 2, 0, 0, 0, -3, 2, 1.7);
-          p.dot('bone', 5, 0, -3, 1);
-        } else p.dot('blood', this.s.rot ? 4 : 6, -1, 1, 1.1);
-        p.dot('bone', 5, -1, -1, 0.8);
-      }
+      (this.s.cuts ??= []).push(() => {
+        p.rod(this.s.gore ? 'blood' : 'stone', 2, -3, 0, 2, 0, 2);
+        if (this.s.gore) {
+          p.rod('flesh', 2, -3, -1, 3, 0, 2.3, 1.9);
+          p.rod('blood', this.s.rot ? 3 : 5, -2, 0, 1, 1, 1.5, 1.5);
+          p.line('blood', this.s.rot ? 4 : 6, 2, 1, 3, 3, 2, 5 + this.s.wave * 2);
+          p.dot('blood', this.s.rot ? 5 : 7, 2, 5 + this.s.wave * 2, 0.8);
+          if (id === 'head') {
+            p.rod('flesh', 2, 0, 0, 0, -3, 2, 1.7);
+            p.dot('bone', 5, 0, -3, 1);
+          } else p.dot('blood', this.s.rot ? 4 : 6, -1, 1, 1.1);
+          p.dot('bone', 6, -1, -1, 1.25);
+        }
+      });
     }
   }
 }

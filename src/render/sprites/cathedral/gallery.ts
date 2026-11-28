@@ -2,6 +2,7 @@ import { prng } from '../../pixel/prng';
 import { PixelBuffer } from '../../pixel/buffer';
 import { putBuffer } from '../../pixel/canvas';
 import type { GalleryEntry } from '../../pixel/gallery-types';
+import { LightMap } from '../../pixel/light';
 import { renderOssuary } from '../../pixel/styleframe/ossuary';
 import type { ActorAnim, ActorOptions } from '../types';
 import { CathedralActor } from './actors';
@@ -42,6 +43,18 @@ function pose(k: Kind, t: number, anim: ActorAnim = 'idle', opts: ActorOptions =
 }
 const moves: ActorAnim[] = ['stab', 'buff', 'bite', 'cast', 'claw', 'swing_heavy', 'cast', 'shriek', 'claw'];
 let stage: PixelBuffer | undefined;
+let stageLight: LightMap | undefined;
+/** Reuse the reference room's frozen light field, including the hunter's lantern. Its light-only view encodes each channel as light/maxLight. */
+function registerLight() {
+  if (stageLight) return stageLight;
+  const map = new LightMap(640, 360);
+  const field = renderOssuary(0, { scene: 'explore', lightOnly: true });
+  for (let i = 0; i < field.data.length; i++) {
+    const c = field.data[i]!;
+    for (let j = 0; j < 3; j++) map.rgb[i * 3 + j] = (((c >>> (j * 8)) & 255) * map.maxLight) / 255;
+  }
+  return (stageLight = map);
+}
 export const galleryEntries: GalleryEntry[] = [
   ...kindList.map((id, i) => {
     const big = i > 5,
@@ -56,11 +69,15 @@ export const galleryEntries: GalleryEntry[] = [
     (g, t) => {
       stage ??= renderOssuary(0, { scene: 'explore' });
       for (let row = 0; row < 3; row++) {
-        const scene = stage!.clone();
+        const scene = stage!.clone(),
+          cast = new PixelBuffer(640, 360),
+          occlusion = new Uint8Array(640 * 360),
+          emissive = new Uint8Array(640 * 360);
         for (let i = 0; i < 3; i++) {
           const k = kindList[row * 3 + i]!;
-          pose(k, t).draw(scene, (row === 2 ? [283, 408, 525] : [311, 447, 564])[i]!, 269);
+          pose(k, t).draw(cast, (row === 2 ? [283, 408, 525] : [311, 447, 564])[i]!, 270, { occlusion, emissive });
         }
+        scene.blit(registerLight().apply(cast, emissive, { floorMask: occlusion }), 0, 0);
         g.blit(scene.crop(0, 62, 640, 218), 0, row * 218);
       }
     },
@@ -87,6 +104,60 @@ export const galleryEntries: GalleryEntry[] = [
         a.draw(g, 94 + i * 194, g.h - 12);
       }
     }),
+  ),
+  ...(['swing_heavy', 'throw'] as const).map((anim) =>
+    entry(
+      'executioner_' + anim,
+      594,
+      180,
+      (g, t) => {
+        for (let i = 0; i < 3; i++) {
+          const a = new CathedralActor('executioner');
+          a.play(anim);
+          a.update(
+            (a.timing(anim).duration * [0.27, anim === 'throw' ? 0.39 : 0.48, 0.73][i]! + t) % a.timing(anim).duration,
+          );
+          a.draw(g, 111 + i * 195, 164);
+        }
+      },
+      'Wind-up / contact / recovery',
+    ),
+  ),
+  entry(
+    'vicar_rupture',
+    768,
+    200,
+    (g, t) => {
+      for (let i = 0; i < 4; i++) {
+        const a = pose('vicar_sanguis', t + [240, 480, 640, 960][i]!, 'transform');
+        a.draw(g, 95 + i * 191, 190);
+      }
+    },
+    'Periosteum / split cope / emerging forelimbs / beast',
+  ),
+  entry(
+    'reaction',
+    400,
+    138,
+    (g, t) => {
+      (['idle', 'hit', 'stagger', 'dodge'] as const).forEach((anim, i) =>
+        pose('vampire_thrall', anim === 'hit' ? t + 80 : t + 240, anim).draw(g, 49 + i * 99, 127),
+      );
+    },
+    'Rest / hit / stagger / dodge',
+  ),
+  entry(
+    'last_rites',
+    606,
+    126,
+    (g, t) => {
+      kindList.forEach((k, i) => {
+        const row = Math.floor(i / 3),
+          col = i % 3;
+        pose(k, t, 'dead').draw(g, 105 + col * 202, 35 + row * 43);
+      });
+    },
+    'The nine held corpse cels',
   ),
   entry('burial', 440, 208, (g, t) => {
     pose('executioner', t, 'dead').draw(g, 108, 188);
