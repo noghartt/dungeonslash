@@ -1,10 +1,10 @@
 // Jewellery, belts, backpacks, the secure pouch and containers (GDD §7.1, §7.5).
 
 import {
-  M, PixelBuffer, type Pt, bl, bn, cyl, cylH, finish, go, line, orb, poly, polyD, polyX, pts, px, rect, rod, ru, sk, sl, st, stamp,
+  M, PixelBuffer, type Pt, bl, bn, cyl, cylH, finish, fl, go, line, orb, poly, polyD, polyX, pts, px, rect, rod, ru, sk, sl, st, stamp,
   te, vi,
 } from '../kit';
-import { bead, blotch, bottle, buckle, chain, coin, cork, folds, gem, rivet, skull5, strap } from '../parts';
+import { bead, blotch, bottle, buckle, chain, coin, cork, flame, folds, gem, rivet, skull5, strap } from '../parts';
 import type { Draw } from './weapons';
 
 const buf = (w: number, h: number): PixelBuffer => new PixelBuffer(w, h);
@@ -246,13 +246,51 @@ export const bandolier: Draw = (w, h) => {
 
 // ---- backpacks ----------------------------------------------------------------------------------------------
 
+/**
+ * A leather bag: soft folds, dark gussets, a stitched flap with a lit edge and a shadow under it, a buckled strap
+ * and worn corners. (x, y) top-left of the body, `flap` = share of the height the flap covers.
+ */
 function pack(g: PixelBuffer, x: number, y: number, w2: number, h2: number, m: typeof M.leather, flap = 0.4): void {
-  // body with rounded bottom, a flap over the top part
-  polyX(g, [[x + 2, y], [x + w2 - 2, y], [x + w2, y + 3], [x + w2, y + h2 - 3], [x + w2 - 3, y + h2], [x + 3, y + h2], [x, y + h2 - 3], [x, y + 3]], m, 0.1);
+  const body: Pt[] = [[x + 2, y], [x + w2 - 2, y], [x + w2, y + 3], [x + w2 + 1, y + h2 - 4], [x + w2 - 3, y + h2], [x + 3, y + h2], [x - 1, y + h2 - 4], [x, y + 3]];
+  polyD(g, body, m, 0.25);
+  // creases where the full bag bulges: a dark fold with a lit lip above it
+  const crease = (cx: number, cy: number, len: number) => {
+    for (let i = 0; i < len; i++) {
+      px(g, cx + i, cy + Math.round(Math.sin((i / len) * Math.PI) * -1.5), ru(Math.max(0, m.base - 1)));
+      px(g, cx + i, cy - 1 + Math.round(Math.sin((i / len) * Math.PI) * -1.5), ru(m.base + 1));
+    }
+  };
+  crease(x + 4, y + Math.round(h2 * 0.78), Math.round(w2 * 0.35));
+  crease(x + Math.round(w2 * 0.55), y + Math.round(h2 * 0.86), Math.round(w2 * 0.3));
+  // gussets (the bag's sides), darker
+  for (let yy = y + 3; yy < y + h2 - 2; yy++) {
+    for (const xx of [x, x + 1]) if (g.get(xx, yy) >>> 24) g.set(xx, yy, ru(Math.max(1, m.base - 1)));
+    for (const xx of [x + w2 - 1, x + w2]) if (g.get(xx, yy) >>> 24) g.set(xx, yy, ru(Math.max(0, m.base - 2)));
+  }
+  // bottom seam
+  for (let xx = x + 3; xx < x + w2 - 2; xx += 2) px(g, xx, y + h2 - 3, bn(3));
+  // the flap: lighter, rounded bottom, stitched border, lit top edge, shadow below
   const fy = y + Math.round(h2 * flap);
-  polyX(g, [[x - 1, y + 1], [x + w2 + 1, y + 1], [x + w2 + 1, fy], [x + w2 / 2, fy + 3], [x - 1, fy]], { ...m, base: m.base + 1 }, 0.2);
-  line(g, x - 1, fy, x + w2 / 2, fy + 3, ru(1));
-  line(g, x + w2 / 2, fy + 3, x + w2 + 1, fy, ru(1));
+  const flapPoly: Pt[] = [[x - 1, y - 1], [x + w2 + 1, y - 1], [x + w2 + 1, fy - 3], [x + w2 - 3, fy], [x + 3, fy], [x - 1, fy - 3]];
+  polyD(g, flapPoly, { ...m, base: m.base + 1 }, 0.3);
+  for (let xx = x + 3; xx <= x + w2 - 3; xx++) g.set(xx, fy + 1, ru(1));
+  for (let xx = x; xx <= x + w2; xx++) g.plot(xx, y - 1, ru(m.base + 2));
+  for (let xx = x + 3; xx <= x + w2 - 3; xx += 2) px(g, xx, fy - 2, bn(3));
+  for (let yy = y + 1; yy < fy - 3; yy += 2) {
+    px(g, x + 1, yy, bn(3));
+    px(g, x + w2 - 1, yy, bn(2));
+  }
+  // buckled strap from the flap down the body
+  const sx = x + Math.floor(w2 / 2) - 1;
+  for (let yy = fy - 5; yy < Math.min(y + h2 - 4, fy + 8); yy++) {
+    g.set(sx, yy, ru(2));
+    g.set(sx + 1, yy, ru(3));
+    g.set(sx + 2, yy, ru(2));
+  }
+  buckle(g, sx - 1, fy - 2, 5, 5, M.brass);
+  // worn corners
+  blotch(g, x - 1, y + h2 - 8, 6, 8, 0.4, 17, [ru(m.base + 1)], 2);
+  blotch(g, x + w2 - 5, y - 1, 6, 6, 0.4, 18, [ru(m.base + 2)], 2);
 }
 
 export const satchel: Draw = (w, h) => {
@@ -260,51 +298,71 @@ export const satchel: Draw = (w, h) => {
   // shoulder strap
   g.strokeEllipse(8, 2, 32, 40, ru(2));
   g.strokeEllipse(9, 3, 30, 38, ru(4));
-  pack(g, 6, 24, 36, 40, M.leather, 0.45);
-  buckle(g, 21, 43, 6, 6);
-  for (let x = 8; x < 41; x += 3) px(g, x, 62, ru(5));
+  rect(g, 8, 20, 3, 6, sl(5));
+  rect(g, 37, 20, 3, 6, sl(4));
+  pack(g, 6, 24, 36, 42, M.leather, 0.5);
   return finish(g);
 };
 
 export const rucksack: Draw = (w, h) => {
   const g = buf(w, h);
-  // bedroll on top
-  cylH(g, 10, 4, 52, 9, M.redCloth);
-  for (const x of [20, 50]) rect(g, x, 3, 2, 11, ru(2));
-  g.fillEllipse(8, 4, 6, 9, bl(4));
-  g.fillEllipse(9, 6, 3, 5, bl(2));
-  pack(g, 9, 13, 54, 54, M.leather, 0.38);
-  // side pockets
-  polyX(g, [[4, 38], [10, 36], [10, 60], [5, 60]], M.darkLeather, 0.2);
-  polyX(g, [[62, 36], [68, 38], [67, 60], [62, 60]], M.darkLeather, -0.2);
-  buckle(g, 33, 33, 6, 7);
-  strap(g, 36, 40, 36, 62, 2, M.darkLeather);
-  // tin cup hanging
-  cyl(g, 14, 48, 6, 6, M.iron);
+  // bedroll on top, tied
+  cylH(g, 9, 3, 54, 10, M.redCloth);
+  g.fillEllipse(6, 3, 7, 10, bl(4));
+  g.strokeEllipse(7, 5, 4, 6, bl(2));
+  px(g, 9, 8, bl(5));
+  for (const x of [20, 52]) {
+    rect(g, x, 2, 2, 12, ru(2));
+    px(g, x, 2, ru(4));
+  }
+  // side pockets (behind the body)
+  folds(g, [[2, 34], [10, 32], [10, 62], [4, 63], [2, 58]], M.darkLeather, 4, 3);
+  folds(g, [[62, 32], [70, 34], [70, 58], [68, 63], [62, 62]], M.darkLeather, 4, 4);
+  pack(g, 9, 14, 54, 54, M.leather, 0.42);
+  // a tin cup on a hook and a coil of rope
+  cyl(g, 4, 44, 6, 6, M.iron);
+  px(g, 5, 45, sl(7));
+  g.strokeEllipse(62, 44, 9, 9, bn(4));
+  g.strokeEllipse(63, 45, 7, 7, bn(3));
   return finish(g);
 };
 
 export const gravedigger_pack: Draw = (w, h) => {
   const g = buf(w, h);
-  // a frame pack: wooden frame, sacks, a shovel blade and a lantern hook
-  for (const x of [8, 62]) cyl(g, x - 1, 4, 3, 88, M.darkWood);
-  for (const y of [8, 46, 86]) cylH(g, 7, y, 57, 3, M.darkWood);
-  folds(g, [[12, 12], [60, 12], [62, 44], [10, 44]], M.cloth, 5, 2);
-  folds(g, [[11, 48], [61, 48], [63, 84], [9, 84]], M.leather, 6, 3);
-  // rope lashings
-  for (const y of [22, 34, 60, 74]) {
-    line(g, 9, y, 63, y + 1, bn(3));
-    line(g, 9, y + 1, 63, y + 2, bn(2));
+  // a wooden frame pack: two uprights and crossbars, a burlap sack lashed on, a red blanket roll on top,
+  // a shovel blade strapped to the right, a lantern hanging on the left
+  for (const x of [9, 61]) cyl(g, x - 1, 6, 4, 88, M.darkWood);
+  cylH(g, 7, 8, 59, 3, M.darkWood);
+  cylH(g, 7, 86, 59, 3, M.darkWood);
+  // the sack (burlap: bone ramp, coarse weave)
+  const sack: Pt[] = [[14, 20], [58, 18], [62, 30], [62, 80], [56, 86], [16, 86], [10, 80], [10, 30]];
+  folds(g, sack, { ramp: 'bone', base: 3, shadow: 1, light: 1 }, 6, 7);
+  g.map((c, x, y) => (y > 18 && y < 86 && x > 10 && x < 62 && (x + y * 3) % 7 === 0 && c === bn(3) ? bn(2) : c));
+  // cinched neck of the sack + blanket roll
+  cylH(g, 14, 12, 44, 9, M.redCloth);
+  g.fillEllipse(10, 12, 7, 9, bl(4));
+  g.strokeEllipse(11, 14, 4, 5, bl(2));
+  // rope lashings across the sack
+  for (const y of [36, 62]) {
+    for (let x = 9; x <= 63; x++) {
+      px(g, x, y + (x % 4 < 2 ? 0 : 1), (x + y) % 3 === 0 ? bn(2) : bn(4));
+    }
   }
-  // shovel blade lashed to the side + lantern
-  polyX(g, [[66, 30], [71, 34], [71, 50], [66, 52], [62, 48], [62, 34]], M.iron);
-  rect(g, 63, 52, 3, 16, ru(4));
-  g.strokeEllipse(1, 54, 6, 5, sl(5));
-  rect(g, 1, 58, 6, 9, go(5));
+  // the shovel lashed on the right
+  polyX(g, [[66, 26], [71, 30], [71, 48], [68, 51], [64, 51], [62, 48], [62, 30]], M.iron, 0.2);
+  blotch(g, 62, 40, 10, 12, 0.5, 33, [ru(2), ru(3)], 2);
+  cyl(g, 65, 51, 3, 30, M.wood);
+  // the lantern on the left
+  g.strokeEllipse(1, 50, 6, 5, sl(5));
+  cyl(g, 0, 55, 8, 2, M.iron);
+  rect(g, 1, 57, 6, 9, go(5));
+  rect(g, 2, 59, 4, 5, go(6));
   px(g, 3, 61, go(7));
-  for (const x of [1, 6]) for (let y = 58; y < 67; y++) px(g, x, y, sl(3));
-  // a skull tied on top
-  skull5(g, 33, 2, 6);
+  for (const x of [1, 6]) for (let y = 57; y < 66; y++) px(g, x, y, sl(3));
+  cyl(g, 0, 66, 8, 2, M.iron);
+  // a skull tied to the top bar
+  skull5(g, 34, 2, 6);
+  line(g, 36, 7, 36, 9, bn(3));
   return finish(g);
 };
 
@@ -312,38 +370,48 @@ export const pilgrim_reliquary: Draw = (w, h) => {
   const g = buf(w, h);
   // a wooden shrine cabinet carried on the back: gabled roof, open doors, a saint's icon, candles
   polyD(g, [[48, 2], [88, 22], [84, 24], [48, 8], [12, 24], [8, 22]], M.darkWood);
+  for (let i = 0; i < 40; i += 4) px(g, 48 - i, 4 + Math.round(i / 2), go(4));
   polyX(g, [[14, 22], [82, 22], [82, 90], [14, 90]], M.wood, 0.1);
   // the niche
   rect(g, 24, 30, 48, 48, st(1));
   g.fillEllipse(24, 22, 48, 20, st(1));
-  // the icon: a gilt saint with a halo
-  rect(g, 34, 36, 28, 38, go(3));
-  rect(g, 36, 38, 24, 34, bl(2));
-  g.strokeEllipse(40, 40, 16, 14, go(6));
-  orb(g, 48, 47, 4, 5, M.flesh);
-  polyX(g, [[40, 54], [56, 54], [58, 72], [38, 72]], M.redCloth, 0.2);
-  pts(g, [[46, 47], [50, 47]], st(0));
-  // open doors with iron hinges
+  // the icon: a gilt panel, a saint with a halo, a red mantle, praying hands
+  rect(g, 33, 35, 30, 40, go(3));
+  rect(g, 34, 36, 28, 38, go(5));
+  rect(g, 36, 38, 24, 34, bl(1));
+  g.fillEllipse(39, 39, 18, 16, go(6));
+  g.fillEllipse(41, 41, 14, 12, go(4));
+  orb(g, 48, 47, 4, 5, { ramp: 'flesh', base: 4, shadow: 2, light: 1 });
+  pts(g, [[46, 47], [50, 47]], st(1));
+  px(g, 48, 50, fl(2));
+  polyX(g, [[39, 54], [57, 54], [60, 72], [36, 72]], M.redCloth, 0.2);
+  line(g, 48, 55, 48, 71, bl(1));
+  orb(g, 48, 58, 2, 2, { ramp: 'flesh', base: 4, shadow: 2, light: 1 });
+  // open doors with iron hinges and painted crosses
   polyX(g, [[4, 28], [14, 26], [14, 86], [4, 84]], M.darkWood);
   polyX(g, [[82, 26], [92, 28], [92, 84], [82, 86]], M.darkWood, -0.3);
+  for (const [x0, top] of [[8, 40], [86, 40]] as const) {
+    rect(g, x0, top, 2, 14, go(4));
+    rect(g, x0 - 2, top + 4, 6, 2, go(4));
+  }
   for (const y of [34, 76]) {
     rect(g, 12, y, 4, 2, sl(4));
     rect(g, 81, y, 4, 2, sl(3));
   }
-  // candles on the sill
-  for (const x of [28, 66]) {
-    rect(g, x, 70, 3, 8, bn(6));
-    px(g, x + 1, 68, go(6));
-    px(g, x + 1, 67, go(7));
+  // candles on the sill, wax dripping
+  for (const x of [27, 66]) {
+    rect(g, x, 68, 3, 10, bn(6));
+    px(g, x, 72, bn(7));
+    px(g, x - 1, 76, bn(5));
+    flame(g, x + 1, 67, 4, 1, x);
   }
-  // base drawer, straps
+  // base drawer, carrying straps
   cylH(g, 12, 82, 72, 8, M.darkWood);
   rect(g, 44, 84, 8, 3, go(4));
+  px(g, 47, 85, go(6));
   for (const x of [20, 74]) strap(g, x, 24, x, 88, 2, M.darkLeather);
   return finish(g);
 };
-
-// ---- pouch and containers -----------------------------------------------------------------------------------
 
 export const reliquary_pouch: Draw = (w, h) => {
   const g = buf(w, h);
