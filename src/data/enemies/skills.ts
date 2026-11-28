@@ -588,7 +588,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
       { kind: 'damage', damageType: 'occult', amount: { min: 5, max: 8 }, canCrit: false },
       { kind: 'status', status: 'bleed', severity: 'heavy', duration: -1, chance: 0.7 },
     ],
-    { cd: 2, anim: 'cast', sfx: 'spell_blood', log: ['{actor} shows its palms. Holes open in {target\'s} own.', 'The Saint\'s wounds appear on {target}, one by one.'] },
+    { anim: 'cast', sfx: 'spell_blood', log: ['{actor} shows its palms. Holes open in {target\'s} own.', 'The Saint\'s wounds appear on {target}, one by one.'] },
   ),
   dread('enemy_saint_tears', 'Tears of the Saint', 10, 14, {
     target: FOES,

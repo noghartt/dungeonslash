@@ -6,7 +6,8 @@
  *    crit. Later effects aimed at the target only apply when the attack hit; effects with `to: 'self'` always apply.
  *  - `Amount.weapon` multiplies the damage roll of the weapon that grants the skill (main hand for main-hand
  *    skills, the off-hand item for firearm / shield / torch skills, the socketed weapon for rune skills).
- *  - `damageType: 'weapon'` is the weapon's own type; runes and oils add an elemental rider on top.
+ *  - `damageType: 'weapon'` is the weapon's own type. Runes and oils add an elemental rider to every PHYSICAL hit
+ *    made with the weapon (any damage effect with `amount.weapon`).
  *  - A `wound` / `status` effect without a part goes to the part the attack hit.
  *  - `priority` drives the fallback AI ("best weapon skill"). Skills with priority 0 (stances, guards, ammo
  *    skills) are never chosen by the fallback: they need a tactic rule.

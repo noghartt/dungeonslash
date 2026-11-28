@@ -9,7 +9,7 @@ import { creatureTurn, heroTurn } from './actions';
 import { mirrorHeroOut, refreshHero, syncHeroBody } from './create';
 import { heal, inflict, kill, stressHeroBy } from './damage';
 import { fireTriggers } from './effects';
-import { chooseIntent } from './enemy-ai';
+import { chooseIntent, refreshIntents } from './enemy-ai';
 import { defOf, effectiveLight, emit, heroOf, isHero, lightBandOf, living, makeFight, partOf, roll, trunkOf } from './fight';
 import type { Fight } from './fight';
 import { afflictionDef, lootOf } from './peers';
@@ -117,7 +117,10 @@ function open(f: Fight): void {
     }
   }
   fireTriggers(f, hero, 'combatStart');
-  for (const c of foes) chooseIntent(f, c);
+  for (const c of foes) {
+    if (c.intent) emit(f, { type: 'intent', actor: c.id, intent: { ...c.intent, targets: c.intent.targets.slice() } });
+    else chooseIntent(f, c);
+  }
 }
 
 // --- status ticks -----------------------------------------------------------------------------------------------
@@ -282,7 +285,10 @@ function takeTurn(f: Fight, c: Combatant): void {
       if (c.turnsLeft <= 0) kill(f, c, { cause: 'expired' });
     }
   }
-  if (c.alive && !isHero(c) && !state.outcome) chooseIntent(f, c);
+  if (!state.outcome) {
+    if (c.alive && !isHero(c)) chooseIntent(f, c);
+    refreshIntents(f, c);
+  }
   if (isHero(c) && c.alive && !state.outcome) burnLight(f);
 }
 

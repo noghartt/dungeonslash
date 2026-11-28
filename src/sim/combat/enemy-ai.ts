@@ -181,25 +181,38 @@ export function chooseIntent(f: Fight, c: Combatant): void {
   emit(f, { type: 'intent', actor: c.id, intent: { ...intent, targets: intent.targets.slice() } });
 }
 
+/** The announced intent as a plan, when it is still possible (skill not disabled, in place, off cooldown, targets alive). */
+function planFromIntent(f: Fight, c: Combatant, repick: boolean): CreaturePlan | null {
+  const intent = c.intent;
+  if (!intent) return null;
+  const skill = findSkill(intent.skillId);
+  if (!skill || disabledSkills(c).has(skill.id) || (c.cooldowns[skill.id] ?? 0) > 0) return null;
+  if (skill.userRanks && !skill.userRanks.some((r) => occupies(c, r))) return null;
+  const pool = candidates(f, c, skill);
+  if (pool.length === 0 || !(skill.id === FLAIL || wouldDoSomething(f, c, skill, pool))) return null;
+  if (skill.target.side === 'self') return { skill, targets: [c] };
+  if (skill.target.scope === 'all') return { skill, targets: pool };
+  if (skill.target.scope === 'random') return { skill, targets: repick ? pickTargets(f, c, skill, pool) : pool };
+  const kept = pool.filter((t) => intent.targets.includes(t.id));
+  if (kept.length > 0) return { skill, targets: [kept[0] as Combatant] };
+  return null;
+}
+
 /**
- * The plan a creature carries out on its turn: its announced intent when that is still possible (skill not
- * disabled, in place, targets alive), otherwise a fresh choice.
+ * The plan a creature carries out on its turn: its announced intent when that is still possible, otherwise a
+ * fresh choice.
  */
 export function intendedPlan(f: Fight, c: Combatant): CreaturePlan | null {
-  const intent = c.intent;
-  if (intent) {
-    const skill = findSkill(intent.skillId);
-    if (skill && !disabledSkills(c).has(skill.id) && (c.cooldowns[skill.id] ?? 0) <= 0 && (!skill.userRanks || skill.userRanks.some((r) => occupies(c, r)))) {
-      const pool = candidates(f, c, skill);
-      if (pool.length > 0 && (skill.id === FLAIL || wouldDoSomething(f, c, skill, pool))) {
-        if (skill.target.side === 'self') return { skill, targets: [c] };
-        if (skill.target.scope === 'all') return { skill, targets: pool };
-        if (skill.target.scope === 'random') return { skill, targets: pickTargets(f, c, skill, pool) };
-        const kept = pool.filter((t) => intent.targets.includes(t.id));
-        if (kept.length > 0) return { skill, targets: [kept[0] as Combatant] };
-        return { skill, targets: pickTargets(f, c, skill, pool) };
-      }
-    }
+  return planFromIntent(f, c, true) ?? planCreature(f, c);
+}
+
+/**
+ * Keep the plates honest: after something changed the field (a death, a shove, a severed arm), any creature whose
+ * announced intent is no longer possible announces a new one.
+ */
+export function refreshIntents(f: Fight, except?: Combatant): void {
+  for (const c of f.state.combatants) {
+    if (!c.alive || isHero(c) || c === except) continue;
+    if (!planFromIntent(f, c, false)) chooseIntent(f, c);
   }
-  return planCreature(f, c);
 }

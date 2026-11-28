@@ -3,7 +3,7 @@
  * them, statuses, ripostes and triggered effects. Rules: docs/systems/combat.md.
  */
 import { clamp } from '../../core/math';
-import { RESIST_STAT } from '../../data/ids';
+import { PHYSICAL_DAMAGE_TYPES, RESIST_STAT } from '../../data/ids';
 import type { BodyPartId, CreaturePartId, DamageType, ItemBaseId, Rank, StatusId, TagId, WeaponType } from '../../data/ids';
 import { getEnemy } from '../../data/enemies';
 import { BLEED_POTENCY, NEGATIVE_STATUSES, STATUS_DEFAULT_POTENCY, getSkill, getStatusDef } from '../../data/skills';
@@ -69,6 +69,7 @@ export interface ActionDef {
 }
 
 const MELEE_ANIMS: ReadonlySet<string> = new Set(['swing_light', 'swing_heavy', 'thrust', 'stab', 'bite', 'claw', 'slam']);
+const isPhysicalType = (t: DamageType): boolean => (PHYSICAL_DAMAGE_TYPES as readonly string[]).includes(t);
 
 export function skillAction(skill: SkillDef): ActionDef {
   return {
@@ -360,8 +361,9 @@ function damageEffect(f: Fight, ctx: EffectCtx, e: Extract<Effect, { kind: 'dama
     }
   }
 
-  // Runes and oils ride on weapon hits: a second, smaller hit in their element on the same part.
-  if (e.damageType === 'weapon' && weapon && weapon.riders.length > 0 && receiver.alive && out.dealt > 0) {
+  // Runes and oils ride on every physical hit made with the weapon: a second, smaller hit in their element on
+  // the same part.
+  if (weapon && weapon.riders.length > 0 && (e.amount.weapon ?? 0) > 0 && isPhysicalType(type) && receiver.alive && out.dealt > 0) {
     for (const element of weapon.riders) {
       if (!receiver.alive) break;
       inflict(f, { actor, target: receiver, amount: Math.max(1, amount * ELEMENT_RIDER_SHARE), damageType: element, part: hit.part, crit: false, source: ctx.source });

@@ -41,7 +41,8 @@ import type {
   TacticRule,
 } from '../types';
 import { buildCombat } from './create';
-import { heroOf, living } from './fight';
+import { chooseIntent } from './enemy-ai';
+import { heroOf, living, makeFight } from './fight';
 import { beltPlacements, heroCanRun, heroIsBlind, heroStats, itemBase } from './peers';
 import { casterView, decide, fleeChance as fleeChanceNow, planToAction, requirementCheck, skillSources } from './tactics';
 import type { SkillSource } from './tactics';
@@ -55,7 +56,12 @@ const MAX_QUEUE = 8;
 
 /** Set up a fight: hero combatant from `computeStats`, enemies from their defs scaled by level, ambush, gauges. */
 export function createCombat(hero: Hero, encounter: EncounterInstance, context: CombatContext, ctx: GenContext): CombatState {
-  return buildCombat(hero, encounter, context, ctx);
+  const state = buildCombat(hero, encounter, context, ctx);
+  // Every enemy has an intent from the start (the plates show it before the first action); the `intent` events
+  // are part of the opening of the first `next()`.
+  const f = makeFight(state, hero, ctx.ids);
+  for (const c of living(state, 'enemy')) chooseIntent(f, c);
+  return state;
 }
 
 /** Resolve exactly one action (or one tick of statuses) and return its events in order. Empty when over. */

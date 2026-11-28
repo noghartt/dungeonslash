@@ -32,7 +32,7 @@ const ORIGIN_RULES: Record<OriginId, readonly Omit<TacticRule, 'id'>[]> = {
     { enabled: true, when: [{ kind: 'enemyTier', tier: 'boss', present: true }, { kind: 'selfStatus', status: 'riposte', present: false }], do: { kind: 'skill', skillId: 'riposte_stance' } },
     { enabled: true, when: [{ kind: 'enemyStatus', who: 'target', status: 'stun', present: false }, { kind: 'enemyTier', tier: 'boss', present: false }], do: { kind: 'skill', skillId: 'shield_bash', prefer: 'highestHp' } },
     { enabled: true, when: [{ kind: 'enemyAtRank', rank: 2, present: true }], do: { kind: 'skill', skillId: 'lunge', prefer: 'lowestHp' } },
-    { enabled: true, when: [{ kind: 'always' }], do: { kind: 'skill', skillId: 'slash', prefer: 'lowestHp' } },
+    // No closing "always slash": the fallback already alternates lunge (when it is ready) and slash.
   ],
   /** Cleaver and pistol: shoot what hides in the back, save the point-blank shot for what deserves it. */
   hunter: [

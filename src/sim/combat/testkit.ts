@@ -3,13 +3,17 @@
  * sim/inventory), encounters, and summaries of event streams. Not used by the game itself.
  */
 import { seedRng } from '../../core/rng';
-import type { CreatureId, ItemBaseId, OriginId } from '../../data/ids';
+import type { CreatureId, ItemBaseId, OriginId, StatKey } from '../../data/ids';
 import { defaultTactics } from '../../data/skills';
 import { clampBody, createBody } from '../body';
 import { heroGrids, stow, syncScrollSlots } from '../inventory';
 import { createItem } from '../items';
 import { allocatableNodes, allocateNode, computeStats, createHero, grantXp, totalXpForLevel } from '../stats';
-import type { CombatEvent, CombatEventType, EncounterInstance, GenContext, Hero, ItemInstance, TacticRule } from '../types';
+import { ATB_GAUGE_MAX } from '../types';
+import type { CombatContext, CombatEvent, CombatEventType, CombatState, Combatant, EncounterInstance, GenContext, Hero, ItemInstance, TacticRule } from '../types';
+import { makeFight } from './fight';
+import type { Fight } from './fight';
+import { createCombat, heroCombatant, isOver, next } from './index';
 
 export function genContext(seed = 1): GenContext {
   return { rng: seedRng(seed), ids: { next: 1 } };
@@ -23,6 +27,8 @@ export interface HeroOptions {
   tactics?: 'combat' | 'origin' | TacticRule[];
   /** Extra belt items (stowed; anything that does not fit the belt goes to pockets / backpack). */
   belt?: Partial<Record<ItemBaseId, number>>;
+  /** Take these bases off the belt first (the kit's ration holds a quick slot a test may need). */
+  unbelt?: ItemBaseId[];
   /** Scrolls / tomes to prepare (base ids), replacing the kit's when given. */
   scrolls?: ItemBaseId[];
   /** Replace an equipment slot with a fresh common item of this base. */
@@ -52,6 +58,8 @@ export function makeHero(origin: OriginId, opts: HeroOptions = {}): Hero {
       return baseId ? createItem(baseId, ctx) : null;
     });
   } else syncScrollSlots(hero, computeStats(hero).stats.scrollSlots);
+  const belt = hero.inventory.equipment.belt?.contents;
+  if (belt && opts.unbelt) belt.items = belt.items.filter((p) => !opts.unbelt?.includes(p.item.baseId));
   for (const [baseId, count] of Object.entries(opts.belt ?? {})) give(hero, baseId as ItemBaseId, count ?? 1, ctx);
   if (opts.tactics === undefined || opts.tactics === 'combat') hero.tactics = defaultTactics(origin);
   else if (opts.tactics !== 'origin') hero.tactics = opts.tactics;
@@ -97,4 +105,60 @@ export function eventsOf<T extends CombatEventType>(events: readonly CombatEvent
 
 export function logText(events: readonly CombatEvent[]): string[] {
   return eventsOf(events, 'log').map((e) => e.text);
+}
+
+// --- fights for tests -------------------------------------------------------------------------------------------
+
+export interface TestFight {
+  state: CombatState;
+  hero: Hero;
+  ctx: GenContext;
+  /** A working context for calling rule functions directly; its `out` collects their events. */
+  f: Fight;
+  heroC: Combatant;
+  enemies: Combatant[];
+  /** One `next()`. */
+  step(): CombatEvent[];
+  /** `next()` until the fight is over (or `max` steps); returns every event. */
+  run(max?: number): CombatEvent[];
+}
+
+/** A fight ready to step: a hero (or an origin's starter) against creatures in rank order. */
+export function startFight(
+  hero: Hero | OriginId,
+  creatures: readonly CreatureId[] | EncounterInstance,
+  opts: { seed?: number; level?: number; context?: Partial<CombatContext> } = {},
+): TestFight {
+  const h = typeof hero === 'string' ? makeHero(hero) : hero;
+  const encounter = Array.isArray(creatures) ? encounterOf(creatures as readonly CreatureId[], opts.level ?? 1) : (creatures as EncounterInstance);
+  const context: CombatContext = { seed: opts.seed ?? 1, light: 100, dungeon: 'ossuary', depth: opts.level ?? 1, roomType: 'combat', ambush: 'none', canFlee: true, ...(opts.context ?? {}) };
+  const ctx: GenContext = { rng: seedRng(999), ids: { next: 5000 } };
+  const state = createCombat(h, encounter, context, ctx);
+  const f = makeFight(state, h, ctx.ids);
+  const t: TestFight = {
+    state,
+    hero: h,
+    ctx,
+    f,
+    heroC: heroCombatant(state),
+    enemies: state.combatants.filter((c) => c.side === 'enemy'),
+    step: () => next(state, h, ctx),
+    run: (max = 1000) => {
+      const out: CombatEvent[] = [];
+      for (let i = 0; i < max && !isOver(state); i++) for (const e of next(state, h, ctx)) out.push(e);
+      return out;
+    },
+  };
+  return t;
+}
+
+/** Pin one of the hero's stats for a test (both the stored value and the layers the engine folds). */
+export function setHeroStat(t: TestFight, key: StatKey, value: number): void {
+  t.heroC.stats[key] = value;
+  if (t.state.tally) (t.state.tally.heroLayers ??= {})[key] = [value, 0, 1];
+}
+
+/** Put a combatant next in line. */
+export function actNext(t: TestFight, c: Combatant): void {
+  for (const x of t.state.combatants) x.gauge = x === c ? ATB_GAUGE_MAX - 1 : Math.min(x.gauge, 1);
 }
