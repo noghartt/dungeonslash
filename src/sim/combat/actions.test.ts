@@ -35,7 +35,7 @@ function tough(t: ReturnType<typeof startFight>): void {
 
 describe('player commands', () => {
   it('are queued, consumed at the hero turn in order, and beat the tactics', () => {
-    const t = startFight(makeHero('templar', { unbelt: ['ration', 'torch_bundle'], belt: { fire_bomb: 2 } }), ['skeleton_soldier', 'skeleton_soldier']);
+    const t = startFight(makeHero('templar', { quick: { fire_bomb: 2 } }), ['skeleton_soldier', 'skeleton_soldier']);
     tough(t);
     const slot = heroGrids(t.hero).belt!.items.find((p) => p.item.baseId === 'fire_bomb')!.x;
     expect(command(t.state, t.hero, { kind: 'useBeltItem', slot })).toEqual([{ type: 'commandQueued', command: { kind: 'useBeltItem', slot } }]);
@@ -65,7 +65,7 @@ describe('player commands', () => {
   });
 
   it('a chosen target is honoured; cancel empties the queue; the queue is bounded', () => {
-    const t = startFight(makeHero('templar', { unbelt: ['ration', 'torch_bundle'], belt: { throwing_knives: 3 } }), ['skeleton_soldier', 'skeleton_soldier', 'skeleton_archer']);
+    const t = startFight(makeHero('templar', { quick: { throwing_knives: 3 } }), ['skeleton_soldier', 'skeleton_soldier', 'skeleton_archer']);
     tough(t);
     const slot = heroGrids(t.hero).belt!.items.find((p) => p.item.baseId === 'throwing_knives')!.x;
     command(t.state, t.hero, { kind: 'useBeltItem', slot, target: t.enemies[2]!.id });
@@ -227,7 +227,7 @@ describe('belt items and ammo', () => {
   });
 
   it('oils coat the weapon: an elemental rider on every weapon hit, for a number of fights', () => {
-    const hero = makeHero('templar', { unbelt: ['ration', 'torch_bundle'], belt: { holy_water: 1 } });
+    const hero = makeHero('templar', { quick: { holy_water: 1 } });
     const t = startFight(hero, ['skeleton_soldier']);
     tough(t);
     const slot = heroGrids(t.hero).belt!.items.find((p) => p.item.baseId === 'holy_water')!.x;
