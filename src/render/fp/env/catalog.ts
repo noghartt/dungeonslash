@@ -9,7 +9,8 @@ import { AMBIENT, LIGHT, LightMap, type Light } from '../../pixel/light';
 import { PAL } from '../../pixel/palette';
 import { quantize, shade } from '../../pixel/post';
 import type { FpTexture } from '../types';
-import { RANK_PX_PER_UNIT } from '../types';
+import { FP_H, FP_W, RANK_PX_PER_UNIT } from '../types';
+import { cathedralNavePreview, ossuaryCorridorPreview } from './preview';
 import { drawFlame } from './flame';
 import {
   CATHEDRAL_TEXTURE_IDS,
@@ -147,6 +148,24 @@ export const fpCatalogEntries: GalleryEntry[] = [
     scale: 3,
     label: 'Cathedral wall 3 high: carved wainscot, red marble ashlar, stained-glass lancet',
     draw: (ctx) => putBuffer(ctx, cathedralSampleWall().buf),
+  },
+  {
+    id: 'ossuary_corridor_preview',
+    group: 'textures',
+    w: FP_W,
+    h: FP_H,
+    scale: 2,
+    label: 'in-situ check (env preview, not the renderer): Ossuary corridor, hero light at meter 100, props 1:1 at their distance',
+    draw: (ctx) => putBuffer(ctx, ossuaryCorridorPreview(0, 100)),
+  },
+  {
+    id: 'cathedral_nave_preview',
+    group: 'textures',
+    w: FP_W,
+    h: FP_H,
+    scale: 2,
+    label: 'in-situ check (env preview, not the renderer): Crimson Cathedral nave bay, pews, candelabra, altar, glass emissive',
+    draw: (ctx) => putBuffer(ctx, cathedralNavePreview(0, 100)),
   },
   ...texEntries,
   {
