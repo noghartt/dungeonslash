@@ -59,6 +59,8 @@ export interface RigActorState {
   anim: ActorAnim;
   /** `PlayOptions.variant` of the current play() (e.g. 'dragged' for the hero's dead pose) */
   playVariant?: string;
+  /** share of max HP left, 0..1 (setHealth; 1 until the scene says otherwise) */
+  health: number;
 }
 
 export interface RigActorDef {
@@ -116,7 +118,7 @@ export class RigActor implements ActorSprite {
     this.placeholder = def.placeholder;
     this.anims = ACTOR_ANIMS.filter((a) => def.clips[a]);
     if (!def.clips.idle) throw new Error(`actor ${def.id}: an idle clip is required`);
-    this.st = { parts: {}, statuses: [], condition: {}, seed: opts.seed ?? 0, variant: opts.variant, elite: !!opts.elite, phase: opts.phase ?? 0, t: 0, anim: 'idle' };
+    this.st = { parts: {}, statuses: [], condition: {}, seed: opts.seed ?? 0, variant: opts.variant, elite: !!opts.elite, phase: opts.phase ?? 0, t: 0, anim: 'idle', health: 1 };
     this.play('idle');
   }
 
@@ -387,6 +389,13 @@ export class RigActor implements ActorSprite {
 
   setCondition(condition: ActorCondition): void {
     this.st = { ...this.st, condition: { ...this.st.condition, ...condition } };
+    this.version++;
+  }
+
+  setHealth(fraction: number): void {
+    const health = Number.isFinite(fraction) ? Math.max(0, Math.min(1, fraction)) : 1;
+    if (health === this.st.health) return;
+    this.st = { ...this.st, health };
     this.version++;
   }
 
