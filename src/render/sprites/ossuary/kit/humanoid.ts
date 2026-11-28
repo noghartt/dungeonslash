@@ -130,11 +130,15 @@ export function adapt(st: HStyle, a: HAnim, p: Pose, s: AnimContext): Pose {
 }
 
 /** Wrap a table of animations with the lost-part adaptation and the floor contact. */
-export function finishAnims(st: HStyle, anims: Record<string, HAnim>): Record<string, Anim> {
+export function finishAnims(st: HStyle, anims: Record<string, HAnim>, post?: (p: Pose, s: AnimContext, a: HAnim) => Pose): Record<string, Anim> {
   const out: Record<string, Anim> = {};
   for (const [name, a] of Object.entries(anims)) {
     const smooth = a.smooth;
-    out[name] = { ...a, pose: (t, s) => adapt(st, a, a.pose(t, s), s), smooth: smooth ? (t, s) => adapt(st, a, smooth(t, s), s) : undefined };
+    const fin = (p: Pose, s: AnimContext): Pose => {
+      const q = adapt(st, a, p, s);
+      return post ? post(q, s, a) : q;
+    };
+    out[name] = { ...a, pose: (t, s) => fin(a.pose(t, s), s), smooth: smooth ? (t, s) => fin(smooth(t, s), s) : undefined };
   }
   return out;
 }

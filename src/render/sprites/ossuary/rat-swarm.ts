@@ -18,7 +18,7 @@ const FURS: readonly (readonly Fur[])[] = [
   [[S[2]!, S[4]!, S[6]!], [R[0]!, R[2]!, R[3]!]],
 ];
 
-interface RatLook {
+export interface RatLook {
   /** +1 faces right (toward the hero in rig space) */
   dir: 1 | -1;
   len: number;
@@ -38,7 +38,7 @@ interface RatLook {
 }
 
 /** One rat with its feet at (x, y). */
-function drawRat(g: PixelBuffer, x: number, y: number, o: RatLook): void {
+export function drawRat(g: PixelBuffer, x: number, y: number, o: RatLook): void {
   x = Math.round(x);
   y = Math.round(y);
   const [dark, mid, light] = o.fur;

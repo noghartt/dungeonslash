@@ -207,7 +207,7 @@ export function boneMass(x: number, y: number, s: number, seed = 0, pitch = 5): 
   const d = dx * dx + dy * dy;
   const r = ((pitch - 1) / 2) * ((pitch - 1) / 2);
   const base = s > 0.45 ? 5 : s > 0 ? 4 : s > -0.45 ? 3 : 2;
-  if (d > r + 0.3) return B[Math.max(0, base - 3)]!;
+  if (d > r + 0.3) return B[Math.max(0, base - 2)]!;
   const k = hash3(Math.floor((x + ox) / pitch), row, seed + 7) % 9;
   const lit = dx + dy < -0.9 ? 1 : dx + dy > 1.2 ? -1 : 0;
   return B[Math.max(0, Math.min(7, base + lit - (k === 0 ? 1 : 0)))]!;
