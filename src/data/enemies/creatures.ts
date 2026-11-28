@@ -291,7 +291,7 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     tags: ['human'],
     size: 1,
     stats: { maxHp: 124, speed: 88, dodge: 2, critChance: 8, accuracy: 12, physDamage: 12 },
-    scaling: { hpPct: 3, damagePct: 12 },
+    scaling: { hpPct: 2, damagePct: 7 },
     parts: humanoidParts(2, {
       head: { name: 'hooded head', armor: 1 },
       torso: { name: 'leather apron', armor: 3 },
