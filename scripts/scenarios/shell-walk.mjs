@@ -18,8 +18,7 @@ export async function run(t) {
   await t.screenshot('new-game-modal');
   await t.click('newgame-begin');
   await t.waitForPhase('village');
-  const skeleton = !(await t.eval(() => window.__ds.simReady()));
-  t.log(`simReady=${!skeleton}`);
+  const simReady = () => t.eval(() => window.__ds.simReady());
   await t.assertState('hero created with the chosen name and origin', (s) => s.hero?.name === 'Aldric' && s.hero?.origin === 'hunter' && s.run === null);
   await t.screenshot('village');
 
@@ -39,6 +38,9 @@ export async function run(t) {
   await t.screenshot('gate');
   await t.click('dungeon_select-enter-ossuary');
   await t.waitForPhase('map');
+  // re-check AFTER entering: with partially implemented sim areas the flow may still be the placeholder one
+  const skeleton = !(await simReady());
+  t.log(`simReady=${!skeleton}`);
   if (!skeleton) await t.assertState('a run exists in the ossuary', (s) => s.run?.dungeon === 'ossuary' && s.run?.depth === 1);
   await t.screenshot('map');
 
@@ -62,20 +64,22 @@ export async function run(t) {
     await t.click('death-return');
     await t.waitForPhase('village');
   } else {
-    t.log('sim is implemented: the in-dungeon flow is covered by the Phase 3 scenarios (map, room, battle)');
-    return finish(t);
+    t.log('sim is implemented: the in-dungeon flow is covered by the Phase 3 scenarios (map, room, battle); the save now holds a run on the map');
   }
   await finish(t);
 }
 
 async function finish(t) {
-  t.step('reload without ?fresh: Continue restores the hero');
+  t.step('reload without ?fresh: Continue resumes exactly where the save was');
+  // the phase to resume in depends on the save: village after the placeholder flow, the map when a real run is active
+  const expectedPhase = await t.phase();
+  const before = await t.state();
   await t.eval(() => window.__ds.save());
   await t.reload('/?seed=1');
   await t.waitForPhase('title');
   await t.click('title-continue');
-  await t.waitForPhase('village');
-  await t.assertState('the hero survived the reload', (s) => s.hero?.name === 'Aldric');
+  await t.waitForPhase(expectedPhase);
+  await t.assertState('the hero (and the run, if any) survived the reload', (s) => s.hero?.name === 'Aldric' && (s.run?.id ?? null) === (before.run?.id ?? null));
   const errors = await t.eval(() => window.__ds.errors.slice());
   t.assert(errors.length === 0, `__ds.errors is not empty: ${JSON.stringify(errors)}`);
 }

@@ -56,17 +56,23 @@ const pageUrl = (base, hash) => {
 
 /** The page does not define window.__gallery at all: the gallery has not landed yet (exit 3), unlike a broken one (exit 1). */
 class GalleryMissing extends Error {}
+const PLACEHOLDER_MARKER = /gallery:\s*nothing yet/i; // src/dev/gallery.ts placeholder text
 
 /** Open the gallery for one group (fresh tab so the hash is honoured), return page + data. */
 async function openGroup(browser, base, group, sinkErrors) {
   const page = await browser.newPage();
   const sink = watchPage(page);
-  await page.goto(pageUrl(base, group), { waitUntil: 'load' });
+  const resp = await page.goto(pageUrl(base, group), { waitUntil: 'load' });
   if (!group) {
     await page.waitForFunction(() => window.__gallery, { timeout: 4000 }).catch(() => {});
-    if (!(await page.evaluate(() => '__gallery' in window))) { await page.close(); throw new GalleryMissing(); }
+    // "not implemented yet" only for the known placeholder page: HTTP 200, no page / network errors, and its marker text.
+    // Anything else without window.__gallery (script crash, 404 asset, wrong --page, blank page) is a failure.
+    if (!(await page.evaluate(() => '__gallery' in window))) {
+      const text = await page.evaluate(() => document.body?.innerText ?? '');
+      if (resp?.status() === 200 && sink.errors.length === 0 && PLACEHOLDER_MARKER.test(text)) { await page.close(); throw new GalleryMissing(); }
+    }
   }
-  await waitForReady(page, '__gallery', 20000);
+  try { await waitForReady(page, '__gallery', 20000); } catch (e) { throw new Error(`${e.message}${resp && resp.status() !== 200 ? `; HTTP ${resp.status()}` : ''}${sink.errors.length ? `; page errors: ${sink.errors.join(' | ')}` : ''}`); }
   await page.waitForNetworkIdle?.({ idleTime: 150, timeout: 5000 }).catch(() => {});
   const items = await page.evaluate((g) => [...document.querySelectorAll('canvas[data-asset]')]
     .filter((el) => !g || el.dataset.group === g)
@@ -192,6 +198,7 @@ function analyse(item, declaredMap, palette) {
 let base, browser;
 const report = { url: null, page: values.page, t: Number(values.t), palette: 0, groups: [], assets: [], pageErrors: [], summary: {} };
 let hardFail = false;
+let placeholder = false; // the known placeholder gallery: exit 3 after cleanup, no report
 let outReady = false; // report.json is only written into a directory that prepareOutDir accepted
 try {
   prepareOutDir(values.out); // first: a refused --out must stop everything before any file is written
@@ -256,16 +263,19 @@ try {
     report.groups.push({ group, assets: results.length, errors: results.filter((r) => r.flags.some((f) => f.level === 'error')).length, warnings: results.filter((r) => r.flags.some((f) => f.level === 'warn') && !r.flags.some((f) => f.level === 'error')).length });
   }
 } catch (e) {
-  if (e instanceof GalleryMissing) {
-    console.log(c.yellow(`art:check: gallery not implemented: window.__gallery is not defined on ${values.page} (placeholder page?); nothing to check (exit 3)`));
-    process.exit(3);
+  if (e instanceof GalleryMissing) placeholder = true;
+  else {
+    console.error(c.red(`art-check: ${e.message}`));
+    report.fatal = e.message;
+    hardFail = true;
   }
-  console.error(c.red(`art-check: ${e.message}`));
-  report.fatal = e.message;
-  hardFail = true;
 } finally {
   await browser?.close();
   await base?.close();
+}
+if (placeholder) {
+  console.log(c.yellow(`art:check: gallery not implemented: ${values.page} is still the "gallery: nothing yet" placeholder (no window.__gallery); nothing to check (exit 3)`));
+  process.exit(3);
 }
 
 // ---- report ----------------------------------------------------------------------------------------------------

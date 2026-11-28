@@ -72,5 +72,5 @@ for (const a of assets) {
   app.appendChild(c);
 }
 if (crash) setTimeout(() => { throw new Error('fixture gallery exploded'); }, 50);
-if (variantName === 'placeholder') { document.body.textContent = 'gallery: nothing yet'; } else window.__gallery = { ready: true, groups, assets: assets.map(({ id, group, w, h }) => ({ id, group, w, h })), palette: manifestPalette, errors: variantName === 'draw_error' ? ['good_a/thing_0: draw threw'] : [] };
+if (variantName === 'placeholder') { document.body.textContent = 'gallery: nothing yet'; } else if (variantName === 'blank_nogallery') { document.body.textContent = ''; } else if (variantName === 'crash_nogallery') { document.body.textContent = 'gallery: nothing yet'; throw new Error('gallery script crashed before registering'); } else window.__gallery = { ready: true, groups, assets: assets.map(({ id, group, w, h }) => ({ id, group, w, h })), palette: manifestPalette, errors: variantName === 'draw_error' ? ['good_a/thing_0: draw threw'] : [] };
 </script></body></html>

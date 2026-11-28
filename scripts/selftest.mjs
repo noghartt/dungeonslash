@@ -253,6 +253,12 @@ try {
     const r = await sh(['scripts/art-check.mjs', '--url', U, '--page', '/gallery.html?variant=placeholder', '--out', `${OUT}/art-placeholder`]);
     must(r.code === 3 && r.out.includes('gallery not implemented'), r.out);
   });
+  await check('art:check does NOT treat a blank / crashed / missing gallery page as "not implemented"', async () => {
+    for (const [page, needle] of [['/gallery.html?variant=blank_nogallery', '__gallery.ready'], ['/gallery.html?variant=crash_nogallery', 'registering'], ['/no-such-gallery.html', '__gallery']]) {
+      const r = await sh(['scripts/art-check.mjs', '--url', U, '--page', page, '--out', `${OUT}/art-nogal`]);
+      must(r.code === 1 && r.out.includes(needle) && !r.out.includes('not implemented'), `${page}: expected exit 1 mentioning "${needle}":\n${r.code} ${r.out}`);
+    }
+  });
   await check('art:check fails on __gallery.errors (draws that threw)', async () => {
     const r = await sh(['scripts/art-check.mjs', '--url', U, '--page', '/gallery.html?variant=draw_error', '--out', `${OUT}/art-draw`]);
     must(r.code === 1 && r.out.includes('__gallery.errors: good_a/thing_0: draw threw'), r.out);
