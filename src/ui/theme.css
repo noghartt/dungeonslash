@@ -40,7 +40,7 @@
   --ds-essence: #4b8db1;
   --ds-essence-dim: #25485e;
   --ds-stress: #c9c3d8;
-  --ds-stress-dim: #5a4a78;
+  --ds-stress-dim: #7a5fa8;
   --ds-holy: #ecdf9c;
   --ds-blight: #77913b;
   --ds-frost: #8ec6d7;
@@ -433,7 +433,8 @@ body {
   top: 0;
   bottom: 0;
   width: 1px;
-  background: var(--ds-bone-bright);
+  background: #000;
+  box-shadow: 1px 0 0 var(--ds-bone-bright);
 }
 .ds-bar__label {
   position: absolute;
@@ -467,8 +468,8 @@ body {
   --bar-back: var(--ds-essence-dim);
 }
 .ds-bar--stress {
-  --bar-fill: var(--ds-stress);
-  --bar-back: #1d1826;
+  --bar-fill: var(--ds-stress-dim);
+  --bar-back: #17121f;
 }
 .ds-bar--xp {
   --bar-fill: var(--ds-gold);
@@ -693,7 +694,7 @@ body {
   position: absolute;
   left: 8px;
   bottom: 8px;
-  width: 300px;
+  width: 330px;
 }
 .ds-skeleton__note {
   color: var(--ds-bone-dim);
