@@ -41,7 +41,7 @@ export function DeathScreen(_props: ScreenProps) {
   return (
     <div class="ds-screen death-screen">
       <h1 class="ds-display ds-blood death-title" data-testid="death-title">
-        YOU DIED
+        You Died
       </h1>
       {last && (
         <p class="death-cause ds-prose" data-testid="death-cause" data-cause={last.cause ?? ''}>

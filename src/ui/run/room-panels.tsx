@@ -34,8 +34,18 @@ export function choiceReason(c: RoomChoice, room: RoomState): string {
 /** Odds tone: good ≥ 70, even ≥ 40, grim below. */
 const oddsTone = (chance: number): string => (chance >= 70 ? 'good' : chance >= 40 ? 'even' : 'grim');
 
+/** R8: what a choice can lead to, as the sim derives it from the event's outcomes (`RoomChoice.risks`). */
+const RISK_WORDS: Record<string, string> = {
+  fight: 'a fight',
+  wound: 'a wound',
+  stress: 'dread',
+  loss: 'losing things',
+  curse: 'a curse',
+};
+
 export function ChoiceButton({ c, room, onPick }: { c: RoomChoice; room: RoomState; onPick: (id: string) => void }) {
   const reason = choiceReason(c, room);
+  const risks: string[] = (c as RoomChoice & { risks?: string[] }).risks ?? [];
   return (
     <button
       type="button"
@@ -52,6 +62,11 @@ export function ChoiceButton({ c, room, onPick }: { c: RoomChoice; room: RoomSta
         {c.chance !== undefined && <span class={`room-choice__odds room-choice__odds--${oddsTone(c.chance)}`}>{`${c.chance}%`}</span>}
       </span>
       {c.hint && <span class="room-choice__hint">{humanizeHint(c.hint)}</span>}
+      {risks.length > 0 && (
+        <span class="room-choice__risk" data-testid={`room-choice-${c.id}-risks`} data-risks={risks.join(' ')}>
+          {`Can end in ${risks.map((r) => RISK_WORDS[r] ?? r).join(', ')}`}
+        </span>
+      )}
       {reason && <span class="room-choice__reason">{reason}</span>}
     </button>
   );

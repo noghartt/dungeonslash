@@ -197,7 +197,7 @@ export function describeRunEvent(e: RunEvent): FeedLine | null {
     case 'extracted':
       return { text: 'You climb out of the dark.', tone: 'good' };
     case 'died':
-      return { text: 'YOU DIED.', tone: 'death' };
+      return { text: 'You died.', tone: 'death' };
     case 'log':
       return { text: e.text, tone: LOG_TONES[e.tone] ?? 'info' };
   }
