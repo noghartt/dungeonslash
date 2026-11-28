@@ -269,22 +269,22 @@ export function skinSheet(): PixelBuffer {
   g.blit(lightBands(), 8, 272);
   lab('LIGHT BANDS', 112, 273);
   // cells
-  (['cell', 'cell-hover', 'cell-valid', 'cell-invalid', 'cell-occupied'] as const).forEach((c, i) => g.blit(cell(c), 400 + i * 26, 6));
+  (['cell', 'cell-hover', 'cell-valid', 'cell-invalid', 'cell-occupied'] as const).forEach((c, i) => g.blit(cell(c), 424 + i * 26, 6));
   // slot plates
   (['slot', 'slot-hover', 'slot-valid', 'slot-invalid', 'slot-blocked'] as const).forEach((s, i) => {
-    drawFrame(g, slot(s), 400 + i * 46, 36, 42, 42);
+    drawFrame(g, slot(s), 424 + i * 43, 36, 41, 42);
     const gh = ghost('head');
-    g.blit(gh, 400 + i * 46 + Math.floor((42 - gh.w) / 2), 36 + Math.floor((42 - gh.h) / 2));
+    g.blit(gh, 424 + i * 43 + Math.floor((41 - gh.w) / 2), 36 + Math.floor((42 - gh.h) / 2));
   });
   // ghosts
   const ghosts = ['head', 'chest', 'hands', 'legs', 'feet', 'neck', 'medallion', 'ring1', 'ring2', 'mainHand', 'offHand', 'belt', 'backpack', 'pouch', 'scroll', 'prosthetic-arm', 'prosthetic-leg', 'prosthetic-eye', 'belt-slot'] as const;
-  let gx = 400;
+  let gx = 424;
   let gy = 86;
   let rowH = 0;
   for (const id of ghosts) {
     const gh = ghost(id);
     if (gx + gh.w + 4 > W) {
-      gx = 400;
+      gx = 424;
       gy += rowH + 4;
       rowH = 0;
     }

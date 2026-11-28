@@ -7,7 +7,8 @@
 
 import type { EquipSlot, Rarity } from '../../../data/ids';
 import { PixelBuffer } from '../../pixel/buffer';
-import { parchmentPanel, waxSeal } from '../../pixel/frames';
+import { waxSeal } from '../../pixel/frames';
+import { bayer4 } from '../../pixel/dither';
 import { noise3 } from '../../pixel/prng';
 import { swapRamp } from '../../pixel/post';
 import { parseSprite } from '../../pixel/sprite';
@@ -101,30 +102,32 @@ export function panelIron(): SkinFrame {
   const g = bevel({
     c,
     T,
-    lit: [INK, sl(6), sl(5), sl(3), INK, st(1)],
-    dark: [INK, sl(4), sl(3), sl(2), INK, st(3)],
+    lit: [INK, sl(6), sl(5), sl(4), sl(3), INK, st(1)],
+    dark: [INK, sl(4), sl(3), sl(2), sl(1), INK, st(3)],
     fill: stoneFill(7),
   });
+  // rivets on the band, rust flecks, a hammered stud in each corner
   rivets(g, c, T, 2);
-  // rust flecks on the band, a corner boss in each corner
-  for (const [x, y] of [[c + 3, 3], [c + 11, g.h - 3], [2, c + 5], [g.w - 3, c + 12]] as const) g.set(x, y, ru(3));
-  boss(g, 0, 0, 1, 1);
-  boss(g, g.w - 1, 0, -1, 1);
-  boss(g, 0, g.h - 1, 1, -1);
-  boss(g, g.w - 1, g.h - 1, -1, -1);
+  for (const [x, y] of [[c + 3, 3], [c + 12, g.h - 4], [3, c + 5], [g.w - 4, c + 12]] as const) g.set(x, y, ru(3));
+  for (const [x, y] of [[c + 4, 2], [3, c + 11]] as const) g.set(x, y, ru(4));
+  const stud = parseSprite(
+    `
+    oooooooo
+    oLLLLLmo
+    oLHhLmdo
+    oLhRmmdo
+    oLLmmmdo
+    oLmmmddo
+    omdddddo
+    oooooooo
+    `,
+    { o: INK, L: sl(6), H: sl(8), h: sl(7), R: sl(5), m: sl(4), d: sl(2) },
+  );
+  g.blit(stud, 0, 0);
+  g.blit(stud, g.w - 8, 0);
+  g.blit(stud, 0, g.h - 8);
+  g.blit(stud, g.w - 8, g.h - 8);
   return frame(g, c, { pad: 1 });
-}
-
-/** A 6×6 iron corner boss with a quatrefoil and a rivet, lit top-left whatever the corner. */
-function boss(g: PixelBuffer, x0: number, y0: number, fx: 1 | -1, fy: 1 | -1): void {
-  const rows = ['oooooo', 'oLLmdo', 'oLmRdo', 'omRmdo', 'oddddo', 'oooooo'];
-  for (let j = 0; j < 6; j++) {
-    for (let i = 0; i < 6; i++) {
-      const ch = rows[j]![i]!;
-      const c = ch === 'o' ? INK : ch === 'L' ? sl(6) : ch === 'm' ? sl(4) : ch === 'R' ? sl(8) : sl(2);
-      g.set(x0 + i * fx, y0 + j * fy, c);
-    }
-  }
 }
 
 export function panelStone(): SkinFrame {
@@ -194,8 +197,40 @@ export function panelBone(): SkinFrame {
 }
 
 export function panelParchment(): SkinFrame {
-  const ns = parchmentPanel();
-  return { buf: ns.buf, t: ns.top, r: ns.right, b: ns.bottom, l: ns.left, fill: true, repeat: 'repeat', pad: 3 };
+  const c = 6;
+  const T = 32;
+  const W = c * 2 + T;
+  const g = new PixelBuffer(W, W);
+  const TAU = Math.PI * 2;
+  // periodic blotches (seamless in T): soft stains of an old page, Bayer-softened band edges
+  const tone = (x: number, y: number): number => {
+    const u = mod(x - c, T) / T;
+    const v = mod(y - c, T) / T;
+    const n = 0.52 + 0.15 * Math.sin(TAU * u + 1.3) * Math.cos(TAU * v * 2 + 0.4) + 0.11 * Math.sin(TAU * (2 * u + v) + 2.1) + 0.07 * Math.cos(TAU * (u - 3 * v));
+    const d = n + (bayer4(x, y) - 0.5) * 0.12;
+    return d < 0.34 ? bn(4) : d < 0.68 ? bn(5) : bn(6);
+  };
+  for (let y = 0; y < W; y++) {
+    for (let x = 0; x < W; x++) {
+      const along = Math.min(x, y) < c ? (y < c ? x : y) : 0;
+      const dEdge = Math.min(x, y, W - 1 - x, W - 1 - y);
+      const ragged = noise3(mod(along - c, T), Math.min(x, y) < c ? 1 : 2, 31) < 0.4 ? 1 : 0;
+      const d = dEdge - ragged;
+      let col: number;
+      if (d < 0) continue;
+      if (d === 0) col = INK;
+      else if (d === 1) col = ru(2);
+      else if (d === 2) col = bayer4(x, y) < 0.5 ? ru(4) : bn(3);
+      else if (d === 3) col = bn(3);
+      else col = tone(x, y);
+      // corners burn further in
+      const corner = Math.min(x, W - 1 - x) + Math.min(y, W - 1 - y);
+      if (corner < 5) continue;
+      if (corner < 7 && d > 0) col = d === 1 ? INK : ru(2);
+      g.set(x, y, col);
+    }
+  }
+  return { buf: g, t: c, r: c, b: c, l: c, fill: true, repeat: 'repeat', pad: 3 };
 }
 
 export function panelBlood(): SkinFrame {
@@ -295,28 +330,12 @@ export function modal(): SkinFrame {
     fill: stoneFill(13, 1),
   });
   rivets(g, c, T, 2);
-  // gothic trefoil in each corner
-  const orn = parseSprite(
-    `
-    oooooooooooo
-    oLLLLLLLmmdo
-    oLRmmmmmmddo
-    oLmoooooo.oo
-    oLmo.......o
-    oLmo........
-    oLmo........
-    omdo........
-    omdo........
-    oddo........
-    o.oo........
-    oo..........
-    `.replace(/\./g, '.'),
-    { o: INK, L: sl(6), R: go(6), m: sl(4), d: sl(2) },
-  );
-  g.blit(orn, 0, 0);
-  g.blit(orn, g.w - 12, 0, { flipX: true });
-  g.blit(orn, 0, g.h - 12, { flipY: true });
-  g.blit(orn, g.w - 12, g.h - 12, { flipX: true, flipY: true });
+  // gilt studs where the two bands meet the corners
+  for (const [x, y] of [[2, 2], [g.w - 3, 2], [2, g.h - 3], [g.w - 3, g.h - 3]] as const) {
+    g.set(x, y, go(6));
+    g.set(x + (x < 6 ? 1 : -1), y + (y < 6 ? 1 : -1), go(3));
+  }
+  for (const [x, y] of [[7, 7], [g.w - 8, 7], [7, g.h - 8], [g.w - 8, g.h - 8]] as const) g.set(x, y, sl(7));
   return frame(g, c, { pad: 0 });
 }
 

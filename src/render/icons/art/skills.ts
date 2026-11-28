@@ -231,23 +231,26 @@ const HERO_PICS: Record<string, SkillPic> = {
 
 // ---- enemy / tree skills (keyword-driven pictograms) ------------------------------------------------------------
 
+/** A keyword as whole `_`-separated words of the skill id (`rusty_slash` is not a `lash`). */
+const tok = (alts: string): RegExp => new RegExp(`(^|_)(${alts})(_|$)`);
+
 const KEYWORDS: [RegExp, Accent, (g: PixelBuffer, h: number) => void][] = [
-  [/bite|gnaw|chomp|gnash|swallow|gorge|maw|feast/, 'blood', (g) => { jaws(g); }],
-  [/claw|talon|rend|pounce|maul/, 'blood', (g) => { for (let i = 0; i < 3; i++) { line(g, 6 + i * 4, 4, 10 + i * 4, 19, bl(6)); line(g, 7 + i * 4, 4, 11 + i * 4, 19, bl(4)); } }],
-  [/arrow|shot|bow/, 'phys', (g) => { rod(g, 3, 20, 18, 5, 0.6, 0.6, M.wood); polyX(g, [[17, 3], [21, 3], [21, 7]], M.steel, 0.5); pts(g, [[3, 17], [2, 18], [5, 20], [6, 21]], bn(6)); }],
-  [/bolt|spit/, 'occult', (g, h) => { const r: RampName = h % 2 ? 'violet' : 'blood'; orb(g, 15, 9, 4, 4, { ramp: r, base: 4, shadow: 2, light: 2 }); for (let i = 0; i < 4; i++) line(g, 4 + i, 18 - i, 10 + i, 12 - i, ramp(r, 3 + (i % 2))); }],
-  [/howl|shriek|wail|roar|squeal|scream|crescendo|dirge|choir|discord/, 'stress', (g) => { orb(g, 7, 12, 4, 5, M.oldBone); g.fillEllipse(5, 11, 4, 5, INK); soundWaves(g, 10, 12, vi(6)); }],
-  [/sermon|chant|litany|condemn|blessing|miracle|whisper/, 'occult', (g) => { polyD(g, [[3, 7], [12, 9], [21, 7], [21, 19], [12, 21], [3, 19]], M.parchment); line(g, 12, 9, 12, 21, bn(3)); for (let y = 11; y < 19; y += 2) { line(g, 5, y, 10, y + 1, bn(3)); line(g, 14, y + 1, 19, y, bn(3)); } px(g, 12, 4, vi(6)); }],
-  [/raise|call|birth|brood|interred|summon|groom|pilgrims/, 'bone', (g) => { rect(g, 2, 18, 20, 4, ru(2)); rod(g, 12, 18, 12, 10, 1.2, 1.2, M.bone); for (const dx of [-3, -1, 1, 3]) rod(g, 12 + dx * 0.5, 10, 12 + dx, 5, 0.6, 0.6, M.bone); skull5(g, 4, 13, 6); }],
-  [/mend|transfusion|tears|sanguine_blessing|heal/, 'blood', (g) => { polyX(g, [[12, 3], [18, 12], [18, 16], [12, 21], [6, 16], [6, 12]], M.blood, 0.3); rect(g, 11, 9, 2, 8, bn(7)); rect(g, 8, 12, 8, 2, bn(7)); }],
-  [/curse|hemorrhage|stigmata|mesmer|presence|gaze/, 'occult', (g) => { eye(g, 12, 12, vi(5), 7); for (const [x, y] of [[4, 5], [20, 5], [4, 19], [20, 19]] as const) px(g, x, y, vi(6)); }],
-  [/breath|plague|marrow_storm/, 'blight', (g) => { for (const [x, y, r] of [[8, 13, 4], [14, 10, 5], [16, 16, 4]] as const) orb(g, x, y, r, r, M.sick); pts(g, [[6, 6], [19, 5], [4, 20]], sk(6)); }],
-  [/tentacle|tail|lash|chain|drag|cage/, 'occult', (g) => { for (let i = 0; i < 16; i++) { const t = i / 15; rod(g, 4 + t * 15, 20 - t * 14 + Math.sin(t * 7) * 3, 4 + t * 15, 20 - t * 14 + Math.sin(t * 7) * 3, 2 - t * 1.4, 2 - t * 1.4, M.violet); } }],
-  [/kiss|embrace|veil|dance|waltz/, 'blood', (g) => { g.fillEllipse(5, 9, 14, 7, bl(5)); line(g, 6, 12, 17, 12, bl(2)); pts(g, [[8, 10], [15, 10]], bl(7)); }],
-  [/knife|sacrificial/, 'blood', (g) => { sword(g, 7, 18, 17, 6, { width: 1, guard: 2, grip: 3 }); drops(g, [[17, 9], [19, 12]]); }],
-  [/shield|wall|shove/, 'guard', (g) => { shieldShape(g, 5, 4, 14, 17, M.iron); }],
-  [/flagellate|scourge|flail/, 'blood', (g) => { rod(g, 4, 20, 9, 13, 1.2, 1, M.wood); for (const [x, y] of [[18, 6], [20, 11], [16, 3]] as const) { line(g, 9, 13, x, y, bn(4)); orb(g, x, y, 1, 1, M.iron); } drops(g, [[14, 17], [17, 19]]); }],
-  [/frenzy|bloodlust/, 'blood', (g) => { skullIcon(g, 8, 6); drops(g, [[5, 18], [19, 17], [12, 20]]); }],
+  [tok('bite|gnaw|chomp|gnash|swallow|gorge|maw|feast'), 'blood', (g) => { jaws(g); }],
+  [tok('claw|talon|rend|pounce|maul'), 'blood', (g) => { for (let i = 0; i < 3; i++) { line(g, 6 + i * 4, 4, 10 + i * 4, 19, bl(6)); line(g, 7 + i * 4, 4, 11 + i * 4, 19, bl(4)); } }],
+  [tok('arrow|shot|bow'), 'phys', (g) => { rod(g, 3, 20, 18, 5, 0.6, 0.6, M.wood); polyX(g, [[17, 3], [21, 3], [21, 7]], M.steel, 0.5); pts(g, [[3, 17], [2, 18], [5, 20], [6, 21]], bn(6)); }],
+  [tok('bolt|spit'), 'occult', (g, h) => { const r: RampName = h % 2 ? 'violet' : 'blood'; orb(g, 15, 9, 4, 4, { ramp: r, base: 4, shadow: 2, light: 2 }); for (let i = 0; i < 4; i++) line(g, 4 + i, 18 - i, 10 + i, 12 - i, ramp(r, 3 + (i % 2))); }],
+  [tok('howl|shriek|wail|roar|squeal|scream|crescendo|dirge|choir|discord'), 'stress', (g) => { orb(g, 7, 12, 4, 5, M.oldBone); g.fillEllipse(5, 11, 4, 5, INK); soundWaves(g, 10, 12, vi(6)); }],
+  [tok('sermon|chant|litany|condemn|blessing|miracle|whisper'), 'occult', (g) => { polyD(g, [[3, 7], [12, 9], [21, 7], [21, 19], [12, 21], [3, 19]], M.parchment); line(g, 12, 9, 12, 21, bn(3)); for (let y = 11; y < 19; y += 2) { line(g, 5, y, 10, y + 1, bn(3)); line(g, 14, y + 1, 19, y, bn(3)); } px(g, 12, 4, vi(6)); }],
+  [tok('raise|call|birth|brood|interred|summon|groom|pilgrims'), 'bone', (g) => { rect(g, 2, 18, 20, 4, ru(2)); rod(g, 12, 18, 12, 10, 1.2, 1.2, M.bone); for (const dx of [-3, -1, 1, 3]) rod(g, 12 + dx * 0.5, 10, 12 + dx, 5, 0.6, 0.6, M.bone); skull5(g, 4, 13, 6); }],
+  [tok('mend|transfusion|tears|sanguine_blessing|heal'), 'blood', (g) => { polyX(g, [[12, 3], [18, 12], [18, 16], [12, 21], [6, 16], [6, 12]], M.blood, 0.3); rect(g, 11, 9, 2, 8, bn(7)); rect(g, 8, 12, 8, 2, bn(7)); }],
+  [tok('curse|hemorrhage|stigmata|mesmerize|presence|gaze|condemn'), 'occult', (g) => { eye(g, 12, 12, vi(5), 7); for (const [x, y] of [[4, 5], [20, 5], [4, 19], [20, 19]] as const) px(g, x, y, vi(6)); }],
+  [tok('breath|plague|marrow_storm'), 'blight', (g) => { for (const [x, y, r] of [[8, 13, 4], [14, 10, 5], [16, 16, 4]] as const) orb(g, x, y, r, r, M.sick); pts(g, [[6, 6], [19, 5], [4, 20]], sk(6)); }],
+  [tok('tentacle|tail|lash|chain|drag|cage'), 'occult', (g) => { for (let i = 0; i < 16; i++) { const t = i / 15; rod(g, 4 + t * 15, 20 - t * 14 + Math.sin(t * 7) * 3, 4 + t * 15, 20 - t * 14 + Math.sin(t * 7) * 3, 2 - t * 1.4, 2 - t * 1.4, M.violet); } }],
+  [tok('kiss|embrace|veil|dance|waltz'), 'blood', (g) => { g.fillEllipse(5, 9, 14, 7, bl(5)); line(g, 6, 12, 17, 12, bl(2)); pts(g, [[8, 10], [15, 10]], bl(7)); }],
+  [tok('knife|sacrificial'), 'blood', (g) => { sword(g, 7, 18, 17, 6, { width: 1, guard: 2, grip: 3 }); drops(g, [[17, 9], [19, 12]]); }],
+  [tok('shield|wall|shove'), 'guard', (g) => { shieldShape(g, 5, 4, 14, 17, M.iron); }],
+  [tok('flagellate|scourge|flail'), 'blood', (g) => { rod(g, 4, 20, 9, 13, 1.2, 1, M.wood); for (const [x, y] of [[18, 6], [20, 11], [16, 3]] as const) { line(g, 9, 13, x, y, bn(4)); orb(g, x, y, 1, 1, M.iron); } drops(g, [[14, 17], [17, 19]]); }],
+  [tok('frenzy|bloodlust'), 'blood', (g) => { skullIcon(g, 8, 6); drops(g, [[5, 18], [19, 17], [12, 20]]); }],
   [/./, 'phys', (g) => { arc(g, 7, 17, 13, -1.45, 0.1, 2.5, () => bn(7)); sword(g, 6, 18, 17, 6, { ramp: 'steel' }); }],
 ];
 

@@ -51,11 +51,27 @@ const LEG_R: Seg[] = [
   { x0: 19.6, y0: 55, x1: 18.6, y1: 72, r0: 4.4, r1: 2.9 },
   { x0: 18.6, y0: 72, x1: 18.2, y1: 87.5, r0: 2.9, r1: 1.9 },
 ];
+/** Muscle masses drawn over the bones: deltoid, biceps, forearm; quadriceps, calf. */
+const BULGE_ARM_R: Seg[] = [
+  { x0: 12.6, y0: 21.6, x1: 11.2, y1: 27, r0: 3.6, r1: 2.9 },
+  { x0: 11, y0: 27.5, x1: 9.8, y1: 33, r0: 2.7, r1: 2.3 },
+  { x0: 9, y0: 37.5, x1: 8.2, y1: 43, r0: 2.6, r1: 2.2 },
+];
+const BULGE_LEG_R: Seg[] = [
+  { x0: 19.8, y0: 57, x1: 19.2, y1: 65, r0: 4.8, r1: 4 },
+  { x0: 18.4, y0: 74.5, x1: 18.4, y1: 79.5, r0: 3.1, r1: 2.6 },
+];
 const mirror = (segs: Seg[]): Seg[] => segs.map((s) => ({ ...s, x0: 48 - s.x0, x1: 48 - s.x1 }));
 const ARM_L = mirror(ARM_R);
 const LEG_L = mirror(LEG_R);
+const BULGES = new Map<Seg[], Seg[]>([
+  [ARM_R, BULGE_ARM_R],
+  [ARM_L, mirror(BULGE_ARM_R)],
+  [LEG_R, BULGE_LEG_R],
+  [LEG_L, mirror(BULGE_LEG_R)],
+]);
 const TORSO: [number, number][] = [
-  [21.5, 16.5], [26.5, 16.5], [32.5, 19], [35.2, 21.5], [35, 29], [33, 38.5], [31.4, 46.5], [33, 55.5], [15, 55.5], [16.6, 46.5], [15, 38.5], [13, 29], [12.8, 21.5], [15.5, 19],
+  [21.5, 16.5], [26.5, 16.5], [32, 18.8], [35.6, 21], [35.2, 27], [33.4, 33], [32, 40], [31.2, 46], [33.2, 55.5], [14.8, 55.5], [16.8, 46], [16, 40], [14.6, 33], [12.8, 27], [12.4, 21], [16, 18.8],
 ];
 
 function tone(sh: Shade, s: number, x: number, y: number, hatch: boolean): number {
@@ -79,7 +95,7 @@ export function bodyArt(input: BodyArtInput): PixelBuffer {
   const parts: { id: BodyPartId; buf: PixelBuffer; ghost?: boolean }[] = [];
 
   const drawSegs = (g: PixelBuffer, segs: Seg[], sh: Shade, hatch: boolean, from = 0) => {
-    segs.slice(from).forEach((s) => {
+    [...segs.slice(from), ...(from === 0 ? (BULGES.get(segs) ?? []) : [])].forEach((s) => {
       g.capsule(X(s.x0), Y(s.y0), X(s.x1), Y(s.y1), s.r0 * k, s.r1 * k, (sv, _t, x, y) => tone(sh, sv, x, y, hatch));
     });
   };
@@ -167,9 +183,12 @@ export function bodyArt(input: BodyArtInput): PixelBuffer {
       lineIn(32.5, ry, 29.5, ry + 1.5);
     }
     lineIn(24, 37, 24, 50);
-    for (const ay of big ? [38.5, 42, 45.5] : [39.5, 44]) lineIn(20.5, ay, 27.5, ay);
-    lineIn(20.5, 37, 20.5, 47);
-    lineIn(27.5, 37, 27.5, 47);
+    for (const ay of big ? [38.5, 42, 45.5] : [39.5, 44]) {
+      lineIn(20.6, ay, 23.2, ay + 0.4);
+      lineIn(24.8, ay + 0.4, 27.4, ay);
+    }
+    lineIn(20.2, 37.5, 20.6, 47);
+    lineIn(27.8, 37.5, 27.4, 47);
     g.plot(Math.round(X(24)), Math.round(Y(48.5)), dark);
     lineIn(17.5, 49, 22.5, 55);
     lineIn(30.5, 49, 25.5, 55);
@@ -242,6 +261,21 @@ export function bodyArt(input: BodyArtInput): PixelBuffer {
     const p = parts.find((q) => q.id === wnd.part);
     if (wnd.type === 'fracture' && p && !p.ghost) crack(p.buf, centreOf(wnd.part!, X, Y), k);
     if ((wnd.type === 'infection' || wnd.type === 'sepsis') && p && !p.ghost) spots(p.buf, centreOf(wnd.part!, X, Y), k, wnd.type === 'sepsis');
+  }
+
+  // ---- the engraved plate behind the figure: a proportion circle round the navel, a ground line with ticks ---
+  {
+    const cx = X(24);
+    const cy = Y(50);
+    const r = Math.min(X(23), Y(40));
+    for (let a = 0; a < Math.PI * 2; a += 0.5 / Math.max(r, 1)) {
+      const x = Math.round(cx + Math.cos(a) * r);
+      const y = Math.round(cy + Math.sin(a) * r);
+      if ((x + y) % 2 === 0) out.set(x, y, st(3));
+    }
+    const gy = Math.round(Y(93.5));
+    for (let x = Math.round(X(4)); x <= Math.round(X(44)); x++) if (x % 2 === 0) out.set(x, gy, st(3));
+    for (let i = 0; i <= 8; i++) out.set(Math.round(X(4 + i * 5)), gy + 1, st(3));
   }
 
   // ---- compose: each part with its own ink edge (anatomical plates), back to front ---------------------------
