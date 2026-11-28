@@ -129,6 +129,8 @@ export function sellUnitPrice(shopId: ShopId, item: ItemInstance): number {
   if (!shopBuys(def, item)) return 0;
   const value = itemValue({ ...item, stack: 1 });
   if (value <= 0) return 0;
+  // the Gravedigger's charity is worth nothing to a merchant (contract-8): at most 1 gold a unit
+  if (item.charity) return 1;
   return Math.max(1, Math.floor((value * def.sellPct) / 100));
 }
 

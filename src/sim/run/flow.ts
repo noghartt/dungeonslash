@@ -4,10 +4,10 @@
  */
 import { hashSeed, rngFrom, seedRng } from '../../core/rng';
 import { nextId } from '../../core/ids';
-import { DEATH_FEE_MIN, DEATH_FEE_PCT, LIGHT_DECAY_PER_ROOM, LIGHT_MAX, MVP_DUNGEONS, type DungeonId, type TraumaId } from '../../data/ids';
+import { DEATH_FEE_MIN, DEATH_FEE_PCT, LIGHT_DECAY_PER_ROOM, LIGHT_MAX, MVP_DUNGEONS, type DungeonId, type ItemBaseId, type TraumaId } from '../../data/ids';
 import { findDungeon } from '../../data/dungeons';
-import { baseOf, itemValue } from '../items';
-import { carriedItems, consumeItems, countItems, loseCarried } from '../inventory';
+import { baseOf, createItem, itemValue } from '../items';
+import { autoPlace, carriedItems, consumeItems, countItems, loseCarried } from '../inventory';
 import { addStress, addTrauma, clearVirtue, healBody, healWound, tickPersistentStatuses, tickWounds } from '../body';
 import { emptyRunCounters, freshHunger } from '../defaults';
 import type { DeathCause, ExtractionMethod, GameState, ItemInstance, Result, RoomId, RunEvent, RunState, RunSummary } from '../types';
@@ -36,6 +36,13 @@ export const STARVATION_HP_PCT = 5;
 export const STARVATION_STRESS = 8;
 /** HP the Gravedigger patches a dead hero up to (percent of max). */
 export const DEATH_PATCH_HP_PCT = 25;
+/** What the Gravedigger leaves in the stash after a death (R4b, #709), as charity. */
+export const BURIAL_KIT: readonly (readonly [ItemBaseId, number])[] = [
+  ['rusted_shortsword', 1],
+  ['tattered_robe', 1],
+  ['ration', 1],
+  ['torch_bundle', 1],
+];
 /** Stress a dead hero comes back with at most. */
 export const DEATH_STRESS_CAP = 50;
 
@@ -422,6 +429,14 @@ export function die(state: GameState, cause: DeathCause): RunEvent[] {
   healBody(hero.body, Math.round((maxHp * DEATH_PATCH_HP_PCT) / 100), maxHp, ctx, 'torso');
   healBody(hero.body, Math.max(1, Math.round(maxHp * 0.05)), maxHp, ctx, 'head');
   healBody(hero.body, Math.round((maxHp * DEATH_PATCH_HP_PCT) / 100), maxHp, ctx);
+  // R4b (#709) never stranded: a burial kit waits in the stash (charity: worth 1 gold a unit to any merchant)
+  const left: string[] = [];
+  for (const [baseId, count] of BURIAL_KIT) {
+    const item = createItem(baseId, ctx, { count });
+    item.charity = true;
+    if (autoPlace(state.village.stash, item).ok) left.push(baseId.replace(/_/g, ' '));
+  }
+  if (left.length > 0) events.push({ type: 'log', text: `The Gravedigger leaves a burial kit in your stash: ${left.join(', ')}.`, tone: 'info' });
   run.room = null;
   run.status = 'dead';
   run.ended = { outcome: 'dead', cause };

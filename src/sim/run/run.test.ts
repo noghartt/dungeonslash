@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isNotImplemented } from '../../core/errors';
-import { countItems, carriedItems, findItem, heroGrids } from '../inventory';
+import { countItems, carriedItems, equip, findItem, heroGrids } from '../inventory';
 import { createItem } from '../items';
 import { addStress, addWound, healWound } from '../body';
 import { statsOf } from './hero';
@@ -592,6 +592,34 @@ describe.skipIf(!ready)('death debt (contract-4)', () => {
       expect(events.findIndex((e) => e.type === 'gold' && e.reason === 'debtRepaid')).toBeLessThan(events.findIndex((e) => e.type === 'gold' && e.reason === 'deposited'));
     }
     expect(checkInvariants(state)).toEqual([]);
+  });
+});
+
+describe.skipIf(!ready)('never stranded (R4b, #709)', () => {
+  it('a dead-broke hero of each origin can re-enter armed from the burial kit', () => {
+    for (const origin of ['templar', 'hunter', 'occultist', 'gravedigger'] as const) {
+      fight.outcome = 'defeat';
+      const state = newGame({ seed: 41, origin });
+      state.village.gold = 0;
+      ok(enterDungeon(state, 'ossuary'));
+      enter(state, 'combat');
+      fightToEnd(state);
+      expect(state.run?.status).toBe('dead');
+      ok(returnToVillage(state));
+      const stash = state.village.stash.items.map((p) => p.item);
+      const sword = stash.find((i) => i.baseId === 'rusted_shortsword')!;
+      const robe = stash.find((i) => i.baseId === 'tattered_robe')!;
+      expect(sword.charity).toBe(true);
+      expect(stash.some((i) => i.baseId === 'ration' && i.charity)).toBe(true);
+      expect(stash.some((i) => i.baseId === 'torch_bundle' && i.charity)).toBe(true);
+      expect(sellPrice(state, 'market', sword)).toBe(1);
+      ok(equip(state, sword.id, 'mainHand'));
+      ok(equip(state, robe.id, 'chest'));
+      expect(state.hero!.inventory.equipment.mainHand?.baseId).toBe('rusted_shortsword');
+      ok(enterDungeon(state, 'ossuary'));
+      expect(checkInvariants(state)).toEqual([]);
+    }
+    fight.outcome = 'victory';
   });
 });
 

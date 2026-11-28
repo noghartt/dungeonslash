@@ -166,6 +166,9 @@ new map, keep everything) or `extract(state, 'boss')`.
   — prosthetics), stress is wrung down to at most 50 (`DEATH_STRESS_CAP`), statuses cleared, HP 25% to the torso,
   some to the head, 25% spread — level, XP and tree kept. Without this a single death (three mangled limbs, stress
   130, no gold for the Surgeon) locked the hero out of the game: the bot never recovered from its first death.
+* **Burial kit** (R4b, #709, contract-8): the Gravedigger also leaves `rusted_shortsword`, `tattered_robe`, 1 `ration`
+  and 1 `torch_bundle` in the stash, flagged `charity` (merchants pay at most 1 gold a unit; charity stacks only with
+  charity): a dead-broke hero of any origin can walk back in armed. Every origin's kit tools are shop staples (R4a).
 * **Death debt** (ruling #376, contract-4): the patch-up is not free. The Gravedigger bills `DEATH_FEE_PCT` = 50 % of
   what the Surgeon (each mended wound's `surgeonCost`) and the Chapel (`stressReliefPrice` of the stress taken off)
   would have charged, at least `DEATH_FEE_MIN` = 25 gold, from banked gold at once (`gold` event `deathFee`); what
