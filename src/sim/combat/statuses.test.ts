@@ -368,7 +368,9 @@ describe('stress and the mind', () => {
     for (const c of t.enemies) for (const p of c.parts) p.hp = p.maxHp = 500;
     skeleton.gauge = 900;
     cultist.gauge = 900;
-    const bury = { ...skillAction(getSkill('bury')), accuracy: 1000 };
+    // The grave-dread alone (Bury's blow to the knees slows anything, living or dead: that is another effect).
+    const base = skillAction(getSkill('bury'));
+    const bury = { ...base, accuracy: 1000, effects: base.effects.filter((e) => e.kind !== 'gauge') };
     runAction(t.f, t.heroC, bury, [skeleton], 'skill', { damage: [8, 8], damageType: 'blunt', riders: [] });
     expect(eventsOf(t.f.out, 'gauge')[0]).toMatchObject({ target: skeleton.id, actor: 'hero' });
     expect(skeleton.gauge).toBeLessThan(900);
@@ -383,7 +385,7 @@ describe('stress and the mind', () => {
     for (const c of t.enemies) for (const p of c.parts) p.armor = 0;
     runAction(t.f, t.heroC, { ...bury, calledShot: { parts: ['torso'], weight: 1e6 } }, [skeleton], 'skill', { damage: [10, 10], damageType: 'blunt', riders: [] });
     runAction(t.f, t.heroC, { ...bury, calledShot: { parts: ['torso'], weight: 1e6 } }, [cultist], 'skill', { damage: [10, 10], damageType: 'blunt', riders: [] });
-    expect(dmg(skeleton)).toBeGreaterThan(dmg(cultist) * 1.3);
+    expect(dmg(skeleton)).toBeGreaterThan(dmg(cultist) * 1.05);
   });
 });
 

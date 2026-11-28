@@ -584,12 +584,21 @@ describe('corpses and summons', () => {
     tough(boss);
     boss.heroC.stats.speed = 1;
     boss.state.tally!.heroLayers!.speed = [1, 0, 1];
-    for (const p of boss.heroC.parts) p.armor = 100000;
+    // Nobody dies in this one: the hero only watches, and nothing the Warden or his dead do can hurt.
+    boss.hero.tactics = [];
+    boss.state.tactics = [];
     let most = 0;
     for (let i = 0; i < 150 && !boss.state.outcome; i++) {
+      for (const c of boss.state.combatants) {
+        if (c.side !== 'enemy' || !c.alive) continue;
+        c.stats.physDamage = -100;
+        for (const p of c.parts) p.hp = p.maxHp = 1000;
+        c.hp = c.maxHp = c.parts.length * 1000;
+      }
       boss.step();
       most = Math.max(most, boss.state.combatants.filter((c) => c.alive && c.side === 'enemy' && c.kind === 'summon').length);
     }
+    expect(boss.state.outcome).toBeNull();
     expect(most).toBe(2);
   });
 });

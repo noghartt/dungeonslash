@@ -8,7 +8,7 @@ import type { BodyPartId, CreaturePartId, DamageType, ElementalDamageType, PartR
 import { ATB_GAUGE_MAX } from '../types';
 import type { Attributes, CombatEventOf, Combatant, CombatantPart, DeathCause, GoreIntensity, SkillDef, StressReason, Wound } from '../types';
 import { closeRanks, refreshHero, syncHeroBody } from './create';
-import { defOf, emit, hpPct, isHero, living, partOf, roll, sumHp, trunkOf } from './fight';
+import { defOf, emit, emitExpired, hpPct, isHero, living, partOf, roll, sumHp, trunkOf } from './fight';
 import type { Fight } from './fight';
 import { afflictionDef, damageHeroPart, healHero, heroHeartAttack, stressHero, virtueDef } from './peers';
 import * as P from './prose';
@@ -323,17 +323,19 @@ function enterPhase(f: Fight, c: Combatant, forced: boolean): boolean {
     const kept = [];
     for (const s of c.statuses) {
       if (s.status === 'stun' || s.status === 'frostbite' || s.status === 'shocked' || s.status === 'blind') {
-        emit(f, { type: 'statusExpired', target: c.id, status: s.status, by: 'replaced' });
+        emitExpired(f, c, s, 'replaced');
       } else kept.push(s);
     }
     c.statuses = kept;
+    const hpBefore = c.parts.map((p) => p.hp);
     if (phase.healPct && phase.healPct > 0) {
       const healed = healCreature(c, (c.maxHp * phase.healPct) / 100);
       if (healed > 0) emit(f, { type: 'heal', target: c.id, amount: healed, hp: c.hp, source: 'trigger' });
     }
-    for (const p of c.parts) {
-      if (p.vital) emit(f, { type: 'partDamaged', target: c.id, part: p.id, hp: p.hp, maxHp: p.maxHp, condition: p.condition, previous: p.condition });
-    }
+    // Every part the change touched is reported (the vital ones always: they were just saved from 0).
+    c.parts.forEach((p, i) => {
+      if (p.vital || p.hp !== hpBefore[i]) emit(f, { type: 'partDamaged', target: c.id, part: p.id, hp: p.hp, maxHp: p.maxHp, condition: p.condition, previous: p.condition });
+    });
     c.cooldowns = {};
   }
   if (entered) chooseIntent(f, c);

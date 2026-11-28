@@ -265,27 +265,50 @@ export function balanceTable(fights: number, seed = 2024): BalanceRow[] {
     add('ossuary L1 combat, 3 in a row', origin, measure(starter(origin), tablePicker('ossuary', 1, 'combat'), { fights, seed: seed + 1, gauntlet: 3 }));
     add('ossuary L1 elite, fresh starter', origin, measure(starter(origin), tablePicker('ossuary', 1, 'elite'), { fights, seed: seed + 2 }));
     add('bone_warden, level 4 + supplies', origin, measure(challenger(origin), tablePicker('ossuary', 1, 'boss'), { fights, seed: seed + 3, context: { roomType: 'boss', canFlee: false } }));
+    add('bone_warden, level 2 + 3 vials, 3 bandages', origin, measure(starter(origin, { level: 2, belt: { blood_vial: 3, bandage: 3 } }), tablePicker('ossuary', 1, 'boss'), { fights, seed: seed + 4, context: { roomType: 'boss', canFlee: false } }));
   }
   return rows;
 }
 
-/** The deeper rows: where a veteran of the tier stands. Kit bases only, so read them as a floor (see the doc). */
-export const DEEP_ROWS: readonly { dungeon: DungeonId; depth: number; tier: keyof typeof VETERAN_TIERS }[] = [
-  { dungeon: 'ossuary', depth: 2, tier: 'l8' },
-  { dungeon: 'ossuary', depth: 3, tier: 'l12' },
-  { dungeon: 'crimson_cathedral', depth: 1, tier: 'l8' },
-  { dungeon: 'crimson_cathedral', depth: 2, tier: 'l12' },
-  { dungeon: 'crimson_cathedral', depth: 3, tier: 'l12' },
+/**
+ * The intended tier of every level (coordinator's ruling for balance pass 2): Ossuary depth 1 ≈ levels 1–4,
+ * depth 2 ≈ level 8, depth 3 ≈ level 12; the Crimson Cathedral one tier later at equal depth, so its depth 3 is
+ * fought one tier under-levelled by the best hero the yardstick has (`under`: targets 20 points lower).
+ */
+export const TIER_ROWS: readonly { dungeon: DungeonId; depth: number; tier: 'starter' | 'l4' | keyof typeof VETERAN_TIERS; kinds: readonly ('combat' | 'elite' | 'boss')[]; under?: boolean }[] = [
+  { dungeon: 'ossuary', depth: 1, tier: 'starter', kinds: ['combat', 'elite'] },
+  { dungeon: 'ossuary', depth: 1, tier: 'l4', kinds: ['boss'] },
+  { dungeon: 'ossuary', depth: 2, tier: 'l8', kinds: ['combat', 'elite', 'boss'] },
+  { dungeon: 'ossuary', depth: 3, tier: 'l12', kinds: ['combat', 'elite', 'boss'] },
+  { dungeon: 'crimson_cathedral', depth: 1, tier: 'l8', kinds: ['combat', 'elite', 'boss'] },
+  { dungeon: 'crimson_cathedral', depth: 2, tier: 'l12', kinds: ['combat', 'elite', 'boss'] },
+  { dungeon: 'crimson_cathedral', depth: 3, tier: 'l12', kinds: ['combat', 'elite', 'boss'], under: true },
 ];
 
-export function deepTable(fights: number, seed = 2024): BalanceRow[] {
+/** Win-rate targets at the intended tier, in percent (`under` rows: 20 points lower). */
+export const TIER_TARGETS = { combat: [85, 95], elite: [60, 75], boss: [45, 65] } as const;
+
+/** The hero of a tier: the starter, the challenger (level 4) or a veteran. */
+export function tierHero(origin: OriginId, tier: 'starter' | 'l4' | keyof typeof VETERAN_TIERS): () => Hero {
+  return tier === 'starter' ? starter(origin) : tier === 'l4' ? challenger(origin) : veteran(origin, tier);
+}
+
+/** Every level of both dungeons at its intended tier: one row per (level, kind, origin). */
+export function deepTable(fights: number, seed = 3): BalanceRow[] {
   const rows: BalanceRow[] = [];
-  for (const row of DEEP_ROWS) {
-    for (const kind of ['combat', 'elite', 'boss'] as const) {
+  const heroes = new Map<string, () => Hero>();
+  const heroOf = (origin: OriginId, tier: (typeof TIER_ROWS)[number]['tier']): (() => Hero) => {
+    const key = `${origin}/${tier}`;
+    let mk = heroes.get(key);
+    if (!mk) heroes.set(key, (mk = tierHero(origin, tier)));
+    return mk;
+  };
+  for (const row of TIER_ROWS) {
+    for (const kind of row.kinds) {
       for (const origin of ORIGINS) {
         const context = { dungeon: row.dungeon, depth: row.depth, canFlee: kind !== 'boss', light: 80 };
-        const stats = measure(veteran(origin, row.tier), tablePicker(row.dungeon, row.depth, kind), { fights, seed: seed + row.depth, context });
-        rows.push({ scenario: `${row.dungeon} L${row.depth} ${kind}, ${row.tier}`, origin, stats });
+        const stats = measure(heroOf(origin, row.tier), tablePicker(row.dungeon, row.depth, kind), { fights, seed, context });
+        rows.push({ scenario: `${row.dungeon} L${row.depth} ${kind}, ${row.tier}${row.under ? ' (one tier under)' : ''}`, origin, stats });
       }
     }
   }

@@ -361,7 +361,8 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   }),
   atk('enemy_executioner_chop', 'Chop', 'slash', 11, 16, {
     acc: 82,
-    called: { parts: ['arm', 'leg'], weight: 3 },
+    // He takes legs: a hero on one leg is slow, a hero without a sword arm is no fight at all.
+    called: { parts: ['leg'], weight: 2.5 },
     sever: 0.3,
     then: [bleed(0.2, true), bleed(0.3)],
     anim: 'swing_heavy',
@@ -611,7 +612,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     sfx: 'spell_holy',
     log: ['A red light falls on {target} and it rises, healed and howling.', 'The Saint\'s miracle closes {target\'s} wounds and empties its eyes.'],
   }),
-  util('enemy_call_pilgrims', 'Call the Pilgrims', SELF, [{ kind: 'summon', creature: 'blood_cultist', side: 'enemy' }], {
+  util('enemy_call_pilgrims', 'Call the Pilgrims', SELF, [{ kind: 'summon', creature: 'blood_cultist', side: 'enemy', turns: 4 }], {
     cd: 5,
     anim: 'cast',
     sfx: 'death_bell',
@@ -657,7 +658,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     sfx: 'hit_flesh',
     log: ['{actor} dances past; her nails part {target\'s} {part} in passing.', 'A step, a turn, and {target\'s} {part} is open.'],
   }),
-  util('enemy_call_groom', 'Call the Grooms', SELF, [{ kind: 'summon', creature: 'vampire_thrall', side: 'enemy' }], {
+  util('enemy_call_groom', 'Call the Grooms', SELF, [{ kind: 'summon', creature: 'vampire_thrall', side: 'enemy', turns: 4 }], {
     cd: 7,
     anim: 'cast',
     sfx: 'monster_screech',

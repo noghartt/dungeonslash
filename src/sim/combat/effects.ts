@@ -23,7 +23,7 @@ import type {
 import { buildCreature, closeRanks, freeEnemyRanks, refreshHero, syncHeroBody } from './create';
 import { falter, heal, inflict, kill, pickPart, reportHeroWounds, stressHeroBy } from './damage';
 import { chooseIntent } from './enemy-ai';
-import { emit, hpPct, isHero, living, partOf, roll } from './fight';
+import { emit, emitExpired, hpPct, isHero, living, partOf, roll } from './fight';
 import type { Fight } from './fight';
 import { treatHeroWound, woundChance, woundHero } from './peers';
 import * as P from './prose';
@@ -202,7 +202,7 @@ export function removeStatuses(f: Fight, target: Combatant, statuses: readonly S
     const match = list.includes(s.status) && !(s.status === 'bleed' && maxSeverity === 'light' && s.severity === 'heavy');
     if (match) {
       removed += 1;
-      emit(f, { type: 'statusExpired', target: target.id, status: s.status, by: 'cleanse' });
+      emitExpired(f, target, s, 'cleanse');
     } else kept.push(s);
   }
   target.statuses = kept;
@@ -451,19 +451,31 @@ function summonEffect(f: Fight, ctx: EffectCtx, e: Extract<Effect, { kind: 'summ
     if (e.turns !== undefined) c.turnsLeft = e.turns;
     c.gauge = 0;
     f.state.combatants.push(c);
-    // Summons like to stand where their kind stands: a fighter called up walks to the front.
-    if (def.preferredRanks.includes(1)) {
-      const line = living(f.state, 'enemy');
-      const casters = line.filter((x) => x !== c && !(x.defId && getEnemy(x.defId).preferredRanks.includes(1)));
-      if (casters.length > 0) {
-        const firstCaster = Math.min(...casters.map((x) => x.rank));
-        if (firstCaster < c.rank) {
-          for (const x of line) if (x !== c && x.rank >= firstCaster) x.rank = (x.rank + c.size) as Rank;
-          c.rank = firstCaster as Rank;
-        }
-      }
+    // Where the newcomer stands. A swarm has no place in a line: it pours over the floor straight at the hero
+    // (front rank), so nothing that bites stays out of a blade's reach behind whoever bred it. A fighter (a
+    // creature that likes the front rank) steps in front of the casters. Anything else joins at the back.
+    const others = living(f.state, 'enemy')
+      .filter((x) => x !== c)
+      .sort((a, b) => a.rank - b.rank);
+    const before = new Map<string, Rank>();
+    for (const x of others) before.set(x.id, x.rank);
+    let at = others.length;
+    if (def.tags.includes('swarm')) at = 0;
+    else if (def.preferredRanks.includes(1)) {
+      const firstCaster = others.findIndex((x) => !(x.defId && getEnemy(x.defId).preferredRanks.includes(1)));
+      if (firstCaster >= 0) at = firstCaster;
     }
-    for (const m of closeRanks(f.state, 'enemy')) if (m.c !== c) emit(f, { type: 'move', target: m.c.id, from: m.from, to: m.to });
+    const order = [...others.slice(0, at), c, ...others.slice(at)];
+    let next = 1;
+    for (const x of order) {
+      x.rank = Math.min(4, next) as Rank;
+      next += x.size;
+    }
+    // Everyone who had to make room moves visibly (the summon event carries the newcomer's own rank).
+    for (const x of others) {
+      const from = before.get(x.id) as Rank;
+      if (from !== x.rank) emit(f, { type: 'move', target: x.id, from, to: x.rank });
+    }
     const ev: CombatEventOf<'summon'> = { type: 'summon', combatant: structuredClone(c) };
     if (actor) ev.actor = actor.id;
     emit(f, ev);
@@ -587,6 +599,14 @@ export function applyEffect(f: Fight, ctx: EffectCtx): void {
     }
     case 'gauge': {
       if (!receiver.alive) return;
+      if (receiver === f.acting) {
+        // On one's own turn the gauge is spent at the end of it: what is pushed now is what remains then.
+        const kept = clamp(f.tempo + e.amount, 0, ATB_GAUGE_MAX - 1);
+        const gained = Math.round(kept - f.tempo);
+        f.tempo = kept;
+        if (gained !== 0) emit(f, { type: 'gauge', target: receiver.id, delta: gained, gauge: Math.round(kept), actor: receiver.id });
+        return;
+      }
       const before = receiver.gauge;
       receiver.gauge = clamp(receiver.gauge + e.amount, 0, ATB_GAUGE_MAX - 1);
       const delta = Math.round(receiver.gauge - before);
