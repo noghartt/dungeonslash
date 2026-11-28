@@ -145,7 +145,8 @@ export function finishAnims(st: HStyle, anims: Record<string, HAnim>, post?: (p:
 
 // ---- standard clips ---------------------------------------------------------------------------------------------
 
-const hitFlash = (t: number): number => (t < 70 ? 1 : t < 140 ? 0.5 : 0);
+/** Two frames of DITHERED bone-white (ART_DIRECTION §8): heavy, then light. */
+const hitFlash = (t: number): number => (t < 80 ? 0.8 : t < 165 ? 0.45 : 0);
 
 /** Breathing idle: 1 px root bob, counter-rotating head, restless arms. `extra` adds per-creature motion. */
 export function idleAnim(st: HStyle, extra?: (t: number, s: AnimContext) => Angles, amp = 1): HAnim {
@@ -310,17 +311,20 @@ export function staggerAnim(st: HStyle, k = 1, duration = 1100, low: Angles = {}
  * Death: the knees go, the body drops on its back, away from the blow, and lies there. Returns the fall and the
  * resting corpse (`dead`, a still frame). `spread` opens the arms on the floor.
  */
-export function deathAnims(st: HStyle, o: { duration?: number; arms?: Angles; trunk?: Angles; lie?: number } = {}): { death: HAnim; dead: HAnim } {
+/** `scatter`: a dry skeleton comes apart when it lands (the skull parts from the spine; rigs draw the loose bones on `state.fallen`). */
+export function deathAnims(st: HStyle, o: { duration?: number; arms?: Angles; trunk?: Angles; lie?: number; scatter?: boolean } = {}): { death: HAnim; dead: HAnim } {
   const lieY = st.hip - (o.lie ?? 4);
   const flat: KeySpec = {
     at: 1,
     abs: true,
     ease: ease.in,
     trunk: { pelvis: -1.5, torso: -0.04, neck: -0.12, head: -0.3, jaw: -0.6, ...(o.trunk ?? {}) },
-    limbs: { thighF: FWD + 0.04, shinF: FWD + 0.02, footF: FWD + 1.0, thighB: FWD + 0.02, shinB: FWD + 0.1, footB: FWD + 0.8, armF: BACK - 0.2, foreF: BACK - 0.05, weaponF: BACK - 0.1, armB: BACK - 0.05, foreB: BACK - 0.5, weaponB: BACK, ...(o.arms ?? {}) },
+    limbs: { thighF: FWD + 0.04, shinF: FWD + 0.02, footF: FWD + 1.0, thighB: FWD + 0.02, shinB: FWD + 0.1, footB: FWD + 0.8, armF: BACK - 0.2, foreF: BACK - 0.05, weaponF: BACK - 0.1, armB: BACK - 0.05, foreB: BACK - 0.5, weaponB: 0, ...(o.arms ?? {}) },
     root: [-10, lieY],
+    stretch: o.scatter ? { neck: 2.9 } : undefined,
   };
   const duration = o.duration ?? 900;
+  const landed = Math.ceil((Math.round((0.82 * duration) / (1000 / 12)) * (1000 / 12)));
   const L = st.limbs;
   const death = clip(
     st,
@@ -355,9 +359,9 @@ export function deathAnims(st: HStyle, o: { duration?: number; arms?: Angles; tr
       { ...flat, at: 0.9, root: [-10, lieY - 1], ease: ease.out },
       flat,
     ],
-    { duration, flash: hitFlash, marks: { collapse: 0.82 }, free: true },
+    { duration, flash: hitFlash, marks: { collapse: 0.82 }, free: true, state: (t) => ({ fallen: t >= landed - 1 ? 1 : 0 }) },
   );
-  const dead = clip(st, [{ ...flat, at: 0 }], { duration: 1000, loop: true, free: true });
+  const dead = clip(st, [{ ...flat, at: 0 }], { duration: 1000, loop: true, free: true, state: () => ({ fallen: 1 }) });
   return { death, dead };
 }
 
