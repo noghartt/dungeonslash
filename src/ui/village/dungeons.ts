@@ -1,0 +1,158 @@
+/**
+ * Dungeon card view models & Gate loadout helpers (GDD §9, §10).
+ *
+ * Reads canonical dungeon definitions directly from `src/data/dungeons` and loadout warnings directly from
+ * `src/sim/run.loadoutWarnings(state)` — zero duplicated rules or content.
+ */
+import { DUNGEON_DEFS, getDungeon } from '../../data/dungeons';
+import { findEnemy } from '../../data/enemies';
+import type { BuildingId, CreatureTag, DungeonId, TagId } from '../../data/ids';
+import { totalHp } from '../../sim/body';
+import { countItems, heroGrids } from '../../sim/inventory';
+import { loadoutWarnings } from '../../sim/run';
+import type { LoadoutWarning } from '../../sim/run';
+import { computeStats } from '../../sim/stats';
+import type { GameState } from '../../sim/types';
+
+export type { LoadoutWarning };
+
+export interface DungeonCardInfo {
+  readonly id: DungeonId;
+  readonly name: string;
+  readonly subtitle: string;
+  readonly description: string;
+  readonly available: boolean;
+  readonly enemyFamilies: readonly string[];
+  readonly enemyNames: readonly string[];
+  readonly firstBossName: string | null;
+  readonly favouredTags: readonly TagId[];
+}
+
+const CREATURE_TAG_LABEL: Readonly<Record<CreatureTag, string>> = {
+  undead: 'Undead',
+  beast: 'Beast',
+  human: 'Human',
+  cultist: 'Cultist',
+  vampire: 'Vampire',
+  eldritch: 'Eldritch',
+  swarm: 'Swarm',
+  aquatic: 'Aquatic',
+};
+
+/** Neutral in-world hints driven purely by `DungeonDef.available` and `village.unlockedDungeons`. */
+export const SEALED_HINT = 'The tide has not withdrawn. The seal holds.';
+export const LOCKED_HINT = 'Locked. Clear an open dungeon to break the ward.';
+
+function titleWords(id: string): string {
+  return id
+    .split('_')
+    .map((part) => (part ? `${part[0]!.toUpperCase()}${part.slice(1)}` : ''))
+    .join(' ');
+}
+
+function deriveFamilies(enemyIds: readonly string[]): string[] {
+  const seen = new Set<CreatureTag>();
+  for (const id of enemyIds) {
+    const def = findEnemy(id);
+    if (!def) continue;
+    for (const tag of def.tags) seen.add(tag);
+  }
+  return [...seen].map((tag) => CREATURE_TAG_LABEL[tag]);
+}
+
+function deriveEnemyNames(enemyIds: readonly string[], eliteIds: readonly string[]): string[] {
+  const eliteSet = new Set<string>(eliteIds);
+  return enemyIds.map((id) => {
+    const def = findEnemy(id);
+    const name = def?.name ?? titleWords(id);
+    const isElite = def ? def.tier === 'elite' : eliteSet.has(id);
+    return isElite ? `${name} (Elite)` : name;
+  });
+}
+
+export function listDungeons(): DungeonCardInfo[] {
+  return DUNGEON_DEFS.map((def) => {
+    const allEnemyIds = [...def.enemies, ...def.elites];
+    const firstBossId = def.bosses[0];
+    const firstBossName = firstBossId ? (findEnemy(firstBossId)?.name ?? titleWords(firstBossId)) : null;
+    return {
+      id: def.id,
+      name: def.name,
+      subtitle: def.subtitle,
+      description: def.description,
+      available: def.available,
+      enemyFamilies: deriveFamilies(allEnemyIds),
+      enemyNames: deriveEnemyNames(allEnemyIds, def.elites),
+      firstBossName,
+      favouredTags: def.favouredTags,
+    };
+  });
+}
+
+export function dungeonName(id: DungeonId): string {
+  return getDungeon(id).name;
+}
+
+export type WarningFix =
+  | { label: string; kind: 'stash' }
+  | { label: string; kind: 'character'; tab?: string }
+  | { label: string; kind: 'tree' }
+  | { label: string; kind: 'shop'; building: BuildingId };
+
+/** Direct mapping from `sim/run.loadoutWarnings` IDs to the village screen that fixes them. */
+const WARNING_FIX_BY_ID: Readonly<Record<string, WarningFix>> = {
+  no_weapon: { label: 'Hero', kind: 'character', tab: 'gear' },
+  no_rations: { label: 'Market', kind: 'shop', building: 'market' },
+  few_rations: { label: 'Market', kind: 'shop', building: 'market' },
+  no_light: { label: 'Market', kind: 'shop', building: 'market' },
+  no_torches: { label: 'Market', kind: 'shop', building: 'market' },
+  no_belt: { label: 'Market', kind: 'shop', building: 'market' },
+  empty_belt: { label: 'Vault', kind: 'stash' },
+  no_meds: { label: 'Apothecary', kind: 'shop', building: 'apothecary' },
+  no_backpack: { label: 'Vault', kind: 'stash' },
+  unspent_points: { label: 'Tree', kind: 'tree' },
+  unprepared_scrolls: { label: 'Hero', kind: 'character', tab: 'gear' },
+  wounded: { label: 'Surgeon', kind: 'shop', building: 'surgeon' },
+  low_hp: { label: 'Surgeon', kind: 'shop', building: 'surgeon' },
+  afflicted: { label: 'Chapel', kind: 'shop', building: 'chapel' },
+  stressed: { label: 'Chapel', kind: 'shop', building: 'chapel' },
+};
+
+const DEFAULT_FIX: WarningFix = { label: 'Vault', kind: 'stash' };
+
+/** Ask `sim/run.loadoutWarnings(state)` directly. */
+export function getLoadoutWarnings(state: GameState): LoadoutWarning[] {
+  return loadoutWarnings(state);
+}
+
+/** Pick the one-click fix destination for a `sim/run.loadoutWarnings` entry by its canonical ID. */
+export function fixForWarning(warning: LoadoutWarning): WarningFix {
+  return WARNING_FIX_BY_ID[warning.id] ?? DEFAULT_FIX;
+}
+
+/** Quick supply counts shown in the Gate loadout summary strip (`countItems` includes equipment once). */
+export function loadoutSnapshot(state: GameState): {
+  hp: number;
+  maxHp: number;
+  stress: number;
+  rations: number;
+  torches: number;
+  beltUsed: number;
+  beltMax: number;
+} {
+  const h = state.hero;
+  if (!h) return { hp: 0, maxHp: 1, stress: 0, rations: 0, torches: 0, beltUsed: 0, beltMax: 0 };
+  const stats = computeStats(h);
+  const rations = countItems(h, 'ration');
+  const torches = countItems(h, 'torch_bundle') + countItems(h, 'torch') + countItems(h, 'lantern');
+  const belt = heroGrids(h).belt;
+  return {
+    hp: totalHp(h.body),
+    maxHp: Math.max(1, stats.stats.maxHp),
+    stress: h.mind.stress,
+    rations,
+    torches,
+    beltUsed: belt?.items.length ?? 0,
+    beltMax: belt ? belt.w * belt.h : 0,
+  };
+}

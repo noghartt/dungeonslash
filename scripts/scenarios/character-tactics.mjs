@@ -30,11 +30,10 @@ export async function run(t) {
   t.step('hunter with tactics');
   await t.goto('/?fresh=1&seed=5&new=1&origin=hunter&name=Vesna');
   await t.waitForPhase('village');
+  // a known list, whatever the origin defaults are
   const s = await t.state();
-  if (!s.hero.tactics.length) {
-    s.hero.tactics = RULES;
-    await t.loadState(s);
-  }
+  s.hero.tactics = RULES;
+  await t.loadState(s);
   await t.navigate('character', { tab: 'tactics' });
   await t.waitForTestId('character-tactics');
   const start = await ids(t);

@@ -7,6 +7,7 @@ import { roomStatic } from '../pixel/styleframe/ossuary';
 import { renderHero } from '../pixel/styleframe/hero';
 import { renderSkeleton, renderSkeletonGib } from '../pixel/styleframe/skeleton-soldier';
 import { FxSystem } from './system';
+import { signatureCards } from './signature-gallery';
 import { bloodbathPlate } from './bloodbath';
 import type { StatusId } from '../../data/ids';
 import { type Delivery, type Element } from './spells';
@@ -231,4 +232,4 @@ entries.push({
     putBuffer(ctx, plate);
   },
 });
-export const galleryEntries = entries;
+export const galleryEntries = [...entries, ...signatureCards()];

@@ -15,7 +15,7 @@ export interface BarProps {
   size?: 'thin' | 'normal' | 'tall';
   /** Width in pixels; default: stretch. */
   width?: number;
-  /** Override the fill colour (body-part state colours). */
+  /** Override the fill colour (body-part state colours); the bar then stays flat instead of using the skin's strip. */
   color?: string;
   title?: string;
   testid?: string;
@@ -32,7 +32,7 @@ export function Bar({ value, max, kind = 'hp', label, segment, marker, size = 'n
   // ticks are positioned in pixels, so they need a known width
   const segmented = segment !== undefined && segment > 0 && width !== undefined;
   if (segmented) style['--bar-seg'] = `${Math.max(2, Math.round(((width - 2) * segment) / safeMax))}px`;
-  const classes = ['ds-bar', `ds-bar--${kind}`, size !== 'normal' ? `ds-bar--${size}` : '', segmented ? 'ds-bar--segmented' : '', cls ?? '']
+  const classes = ['ds-bar', `ds-bar--${kind}`, size !== 'normal' ? `ds-bar--${size}` : '', segmented ? 'ds-bar--segmented' : '', color ? 'ds-bar--flat' : '', cls ?? '']
     .filter(Boolean)
     .join(' ');
   const text = label === true ? `${Math.round(value)}/${Math.round(max)}` : label || '';

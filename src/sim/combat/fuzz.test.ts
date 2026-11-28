@@ -17,7 +17,7 @@ import { ATB_GAUGE_MAX, HERO_COMBATANT_ID } from '../types';
 import type { CombatCommand, CombatEvent, CombatState, Hero } from '../types';
 import { command, createCombat, isOver, next } from './index';
 import { defaultTactics } from '../../data/skills';
-import { genContext, makeHero, restore } from './testkit';
+import { genContext, makeHero, restore, sharedReferences } from './testkit';
 
 const BELT_EXTRAS: ItemBaseId[] = ['fire_bomb', 'throwing_knives', 'tourniquet', 'laudanum', 'antidote', 'holy_water', 'fire_oil', 'frost_resin', 'smelling_salts', 'greater_blood_vial', 'torch_bundle', 'quicksilver_bullets', 'splint'];
 
@@ -96,7 +96,7 @@ function checkState(state: CombatState, hero: Hero, problems: string[]): void {
       if (p.condition !== 'ok' && p.hp !== 0) problems.push(`${c.id}.${p.id} ${p.condition} with hp ${p.hp}`);
       sum += p.hp;
     }
-    if (c.alive && c.hp !== sum) problems.push(`${c.id} hp ${c.hp} != parts ${sum}`);
+    if (c.hp !== sum) problems.push(`${c.id} hp ${c.hp} != parts ${sum}`);
     if (c.hp < 0 || c.hp > c.maxHp) problems.push(`${c.id} hp ${c.hp}/${c.maxHp}`);
     if (!(c.gauge >= 0 && c.gauge <= ATB_GAUGE_MAX)) problems.push(`${c.id} gauge ${c.gauge}`);
     if (c.rank < 1 || c.rank > 4) problems.push(`${c.id} rank ${c.rank}`);
@@ -134,6 +134,7 @@ function checkState(state: CombatState, hero: Hero, problems: string[]): void {
     }
   }
   if (!Number.isInteger(state.light) || state.light < 0 || state.light > 100) problems.push(`light ${state.light}`);
+  for (const e of sharedReferences({ state, hero }, 3)) problems.push(`shared reference ${e}`);
   for (const e of validateBody(hero.body)) problems.push(`body: ${e}`);
   for (const e of validateMind(hero.mind)) problems.push(`mind: ${e}`);
   for (const s of hero.statuses) if (!getStatusDef(s.status).persistent) problems.push(`hero keeps fight-only status ${s.status}`);
