@@ -305,6 +305,9 @@ function tally(items: readonly ItemInstance[], expand = true): Tally {
   return { items: [...map.values()], value };
 }
 
+/** A wound that passes by itself (a timed condition), not one that needs treatment. */
+const isCondition = (w: { type: string; roomsLeft?: number }): boolean => w.type === 'deathsDoorRecovery' || w.roomsLeft !== undefined;
+
 function summary(state: GameState, outcome: 'extracted' | 'dead', gold: number, t: Tally, extra: Partial<RunSummary>): RunSummary {
   const run = state.run as RunState;
   const hero = heroOf(state);
@@ -320,7 +323,9 @@ function summary(state: GameState, outcome: 'extracted' | 'dead', gold: number, 
     itemsValue: t.value,
     levelsGained: hero.level - start.level,
     traumasGained,
-    wounds: hero.body.wounds.map((w) => w.type),
+    // contract-7: timed conditions (Death's Door recovery…) are listed apart from the wounds
+    wounds: hero.body.wounds.filter((w) => !isCondition(w)).map((w) => w.type),
+    conditions: hero.body.wounds.filter(isCondition).map((w) => w.type),
     ...extra,
   };
   return s;

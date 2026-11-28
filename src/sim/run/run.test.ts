@@ -549,6 +549,9 @@ describe.skipIf(!ready)('death debt (contract-4)', () => {
     // dying to be mended never beats paying for it: half the price, plus the lost kit and a trauma
     expect(state.lastRun!.deathFee! * 2).toBeGreaterThanOrEqual(treatments - 1);
     expect(state.hero!.mind.traumas.length).toBe(1);
+    // the Death's Door recovery is a passing condition, not a wound (contract-7)
+    expect(state.lastRun!.wounds).not.toContain('deathsDoorRecovery');
+    expect(state.lastRun!.conditions ?? []).toEqual(state.hero!.body.wounds.filter((w) => w.type === 'deathsDoorRecovery').map((w) => w.type));
     expect(checkInvariants(state)).toEqual([]);
   });
 

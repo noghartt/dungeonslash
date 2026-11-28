@@ -161,7 +161,7 @@ new map, keep everything) or `extract(state, 'boss')`.
   (checked with `canRefund`, then spent).
 * **Extraction** (`canExtract` / `extract`): `boss` in the aftermath, `exit` inside an exit room, `return_bell`
   anywhere outside a fight (spends the bell). Carried coins are deposited; the summary lists items found this run.
-* **Death** (ADR 0007): `loseCarried` (everything but the pouch), carried coins lost, a random negative trauma, the
+* **Death** (ADR 0007; the summary lists timed conditions such as Death's Door recovery under `conditions`, not `wounds` — contract-7): `loseCarried` (everything but the pouch), carried coins lost, a random negative trauma, the
   hero is patched up by the Gravedigger: every wound the Surgeon could heal is healed (severed limbs and lost eyes stay
   — prosthetics), stress is wrung down to at most 50 (`DEATH_STRESS_CAP`), statuses cleared, HP 25% to the torso,
   some to the head, 25% spread — level, XP and tree kept. Without this a single death (three mangled limbs, stress
