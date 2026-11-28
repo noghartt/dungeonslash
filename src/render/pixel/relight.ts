@@ -7,9 +7,9 @@
 //   * tint  - strongly coloured light (ghost teal, eldritch violet, blight green, blood red, cold moon on bright
 //             surfaces) recolours what it lights strongly onto its own ramp.
 //
-// Bone stays bone up to bone[7] under any torch; gold appears only on emissives. Light never pushes blood past
-// blood[6] (BLOOD_LIT_MAX): a fresh pool under a lantern stays red, never glowing orange; blood[7] remains for
-// authored glints and emissives. Non-palette pixels (translucent fog) fall back to an RGB multiply and are
+// Bone stays bone up to bone[7] under any torch; gold appears only on emissives. Lit blood never goes past blood[6]
+// (BLOOD_LIT_MAX): a fresh pool under a lantern stays red, never glowing orange; blood[7] exists on screen only
+// where it is emissive (unlit). Non-palette pixels (translucent fog) fall back to an RGB multiply and are
 // palette-clamped afterwards.
 
 import { PAL, PALETTE_U32, RAMP_NAMES, quantizeKey, type RampName } from './palette';
@@ -54,7 +54,7 @@ function nearestOnRamp(ramp: readonly number[], target: number, from = 0, to = r
   return ramp[best]!;
 }
 
-/** The brightest blood step light alone can reach (authored brighter steps keep theirs). */
+/** The brightest blood step a lit (non-emissive) pixel can show. */
 export const BLOOD_LIT_MAX = 6;
 
 const TINT: Partial<Record<number, RampName>> = {
@@ -87,7 +87,7 @@ export function relightEntry(p: number, l: number, cls: LightClass): number {
     const tan = nearestOnRamp(PAL.bone, target, 2, 4);
     return lum(tan) >= lum(lit) ? tan : lit;
   }
-  if (rampName === 'blood') return nearestOnRamp(own, target, 0, Math.max(BLOOD_LIT_MAX, paletteStep[p]!));
+  if (rampName === 'blood') return nearestOnRamp(own, target, 0, BLOOD_LIT_MAX);
   return nearestOnRamp(own, target);
 }
 
