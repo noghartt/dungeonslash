@@ -1,15 +1,147 @@
+import { useState } from 'preact/hooks';
+import { back, game } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
-import { village } from '../../app/store';
-import { BackButton, Skeleton } from './skeleton';
+import { gameStore, hero, village } from '../../app/store';
+import { STASH_MAX_ROWS } from '../../data/ids';
+import type { ItemKind } from '../../data/ids';
+import * as simInventory from '../../sim/inventory';
+import { baseOf, itemName, itemTags } from '../../sim/items';
+import { depositCoins, upgradePouch, upgradeVault, vaultUpgrade } from '../../sim/village';
+import type { GameState, ItemInstance, Result } from '../../sim/types';
+import { Button, Panel } from '../base';
+import { GridView, InventoryPanel, KIND_LABELS, ask, flash, perform } from '../inventory';
 
-/** PLACEHOLDER (ui-inventory, Phase 3): the Vault — stash grid side by side with the inventory (GDD §7.1, §11). */
+const FILTERS: { id: string; label: string; kinds: ItemKind[] | null }[] = [
+  { id: 'all', label: 'All', kinds: null },
+  { id: 'gear', label: 'Gear', kinds: ['weapon', 'offhand', 'armor', 'jewelry'] },
+  { id: 'supplies', label: 'Supplies', kinds: ['consumable', 'ammo', 'oil'] },
+  { id: 'arcana', label: 'Arcana', kinds: ['scroll', 'tome', 'rune'] },
+  { id: 'loot', label: 'Valuables', kinds: ['valuable', 'currency', 'key'] },
+  { id: 'bags', label: 'Bags', kinds: ['belt', 'backpack', 'pouch', 'container', 'prosthetic'] },
+];
+
+type SortGrid = (state: GameState, gridId: 'stash', by?: string) => Result<unknown>;
+
+/** The Vault (GDD §7.1, §10, §11): the stash grid side by side with everything the hero carries. */
 export function StashScreen(_props: ScreenProps) {
-  const stash = village.value.stash;
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const v = village.value;
+  const h = hero.value;
+  const stash = v.stash;
+  const q = query.trim().toLowerCase();
+  const kinds = FILTERS.find((f) => f.id === filter)?.kinds ?? null;
+  const active = q.length > 0 || kinds !== null;
+  const match = active
+    ? (item: ItemInstance): boolean | null => {
+        const base = baseOf(item);
+        if (kinds && !kinds.includes(base.kind)) return false;
+        if (!q) return null;
+        const text = `${itemName(item)} ${base.name} ${KIND_LABELS[base.kind]} ${itemTags(item).join(' ')} ${item.rarity}`.toLowerCase();
+        return text.includes(q) ? true : false;
+      }
+    : null;
+  const hits = match ? stash.items.filter((p) => match(p.item) !== false).length : stash.items.length;
+
+  const upgrade = ask(() => vaultUpgrade(v.vaultLevel), null);
+  const sortGrid = (simInventory as unknown as { sortGrid?: SortGrid }).sortGrid;
+  const pouchBig = v.pouchLevel >= 1;
+
   return (
-    <div class="ds-screen">
-      <Skeleton screen="stash" title="The Vault" note={`Stash ${stash.w}×${stash.h}, ${stash.items.length} items.`} nav={false}>
-        <BackButton />
-      </Skeleton>
+    <div class="ds-screen stash-screen">
+      <Panel
+        title="The Vault"
+        class="stash-panel"
+        testid="stash-panel"
+        actions={
+          <span class="stash-gold" data-testid="stash-gold" title="Banked gold: never at risk">
+            {v.gold} g
+          </span>
+        }
+      >
+        <div class="stash-tools">
+          <input
+            class="ds-input stash-search"
+            type="search"
+            placeholder="Search"
+            value={query}
+            data-testid="stash-search"
+            onInput={(e) => setQuery((e.currentTarget as HTMLInputElement).value)}
+          />
+          <Button
+            testid="stash-sort"
+            size="small"
+            disabled={!sortGrid}
+            title={sortGrid ? 'Sort the stash' : 'Sorting arrives with sim/inventory sortGrid'}
+            onClick={() => sortGrid && perform('sortGrid', (s) => sortGrid(s, 'stash'), 'drop')}
+          >
+            Sort
+          </Button>
+          <span class="stash-count" data-testid="stash-count">
+            {active ? `${hits} found` : `${stash.items.length} items`}
+          </span>
+        </div>
+        <div class="stash-filters" role="tablist">
+          {FILTERS.map((f) => (
+            <button key={f.id} type="button" class={`stash-filter ${filter === f.id ? 'stash-filter--on' : ''}`} data-testid={`stash-filter-${f.id}`} onClick={() => setFilter(f.id)}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <GridView gridId="stash" testid="stash" rows={11} match={match} />
+        <div class="stash-foot">
+          <span class="ds-label" data-testid="stash-rows">
+            {stash.h}/{STASH_MAX_ROWS} rows
+          </span>
+          <Button
+            testid="stash-upgrade"
+            size="small"
+            disabled={!upgrade || upgrade.nextCost === null}
+            title={upgrade ? (upgrade.nextCost === null ? 'The Vault is as deep as it goes' : `Dig four more rows for ${upgrade.nextCost} gold`) : 'The Vault keeper is away'}
+            class={upgrade?.nextCost != null && upgrade.nextCost > v.gold ? 'stash-poor' : ''}
+            onClick={() => perform('upgradeVault', (s) => upgradeVault(s), 'purchase', true)}
+          >
+            +4 rows{upgrade?.nextCost != null ? ` ${upgrade.nextCost}g` : ''}
+          </Button>
+          <Button
+            testid="stash-upgrade-pouch"
+            size="small"
+            disabled={pouchBig}
+            title={pouchBig ? 'The pouch is already 3×3' : 'Grow the secure pouch to 3×3'}
+            onClick={() => perform('upgradePouch', (s) => upgradePouch(s), 'purchase', true)}
+          >
+            {pouchBig ? 'Pouch 3×3' : 'Grow pouch'}
+          </Button>
+          <Button
+            testid="stash-deposit"
+            size="small"
+            title="Bank every carried gold coin"
+            onClick={() => {
+              // a stub must not reach game.act (it would switch the app to skeleton mode): try a copy first
+              try {
+                depositCoins(structuredClone(gameStore.get()));
+              } catch {
+                flash('The Vault keeper is away');
+                return;
+              }
+              const n = game.act((s) => depositCoins(s), 'depositCoins');
+              flash(n ? `Banked ${n} gold` : 'No coins to bank', n ? 'ok' : 'bad');
+            }}
+          >
+            Bank coins
+          </Button>
+        </div>
+      </Panel>
+      <InventoryPanel
+        class="stash-inv"
+        match={match}
+        title={h ? `${h.name}` : 'Hero'}
+        actions={
+          <Button testid="stash-back" size="small" variant="ghost" sound="close" onClick={() => back()} title="Back to Gravenhold (Esc)">
+            Leave
+          </Button>
+        }
+      />
     </div>
   );
 }

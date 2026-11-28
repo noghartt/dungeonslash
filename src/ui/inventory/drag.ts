@@ -1,0 +1,439 @@
+/**
+ * Drag and drop of items (mouse first). One drag at a time, kept in signals:
+ *   - `drag`: what is carried, the hovered drop target and the sim's verdict for it (re-renders the grids);
+ *   - `pointerView` (feedback.ts): where the ghost is (re-renders only the ghost).
+ * Validity ALWAYS comes from the sim: `canPlace` (a dry run of `moveItem`) for owned items, `buy` on a copy of
+ * the state for shop offers, a registered drop zone's own check for anything else (sell counter, …).
+ *
+ * Drop targets are DOM elements with `data-drop`: `grid` (+ `data-grid`, `data-w`, `data-h`, `data-mode`),
+ * `equip` (+ `data-slot`), `scroll` (+ `data-index`), `zone` (+ `data-zone`, see `registerDropZone`).
+ * Scrolling containers with `data-autoscroll` scroll while the pointer is near their top / bottom edge.
+ */
+import { signal } from '@preact/signals';
+import { gameStore } from '../../app/store';
+import { uiSound } from '../../app/ui-sound';
+import { isNotImplemented } from '../../core/errors';
+import { EQUIP_SLOTS } from '../../data/ids';
+import type { EquipSlot, ShopId } from '../../data/ids';
+import { canPlace } from '../../sim/inventory';
+import { baseOf } from '../../sim/items';
+import { buy } from '../../sim/village';
+import type { FailReason, GameState, GridId, InstanceId, ItemInstance, ItemTarget } from '../../sim/types';
+import { hideTooltip } from '../base';
+import { inv, perform } from './actions';
+import { CELL } from './icon-source';
+import { flash, pointerView, stageScale, toView } from './feedback';
+import { reasonText } from './labels';
+
+export type DragSource =
+  | { kind: 'item'; itemId: InstanceId }
+  | { kind: 'offer'; shopId: ShopId; itemId: InstanceId; buyback: boolean };
+
+export type DropTarget =
+  | { kind: 'grid'; gridId: GridId; x: number; y: number }
+  | { kind: 'equip'; slot: EquipSlot }
+  | { kind: 'scroll'; index: number }
+  | { kind: 'zone'; zone: string };
+
+export interface DropCheck {
+  ok: boolean;
+  reason?: FailReason | string;
+  message?: string;
+  /** Cells to tint in the target grid. */
+  cells: { x: number; y: number }[];
+  mergeInto?: InstanceId;
+  swapWith?: InstanceId;
+  /** Extra text under the ghost ("Sell for 12 gold"). */
+  label?: string;
+}
+
+export interface DragState {
+  source: DragSource;
+  /** Snapshot of the carried item (ghost art, footprint). */
+  item: ItemInstance;
+  rotated: boolean;
+  /** Cell of the item under the pointer when it was picked up (footprint offset). */
+  grab: { x: number; y: number };
+  /** Shift-drag: ask how many units on drop. */
+  split: boolean;
+  /** Units to move (a split chosen beforehand); undefined = the whole stack. */
+  count?: number;
+  /** Picked up by a click (Split menu): follows the pointer, the next click drops. */
+  sticky: boolean;
+  target: DropTarget | null;
+  check: DropCheck | null;
+  /** Equipment slots that would take the item right now (glow while dragging). */
+  slotsOk: Partial<Record<EquipSlot, boolean>>;
+}
+
+export const drag = signal<DragState | null>(null);
+
+/** A pending "how many?" question after a shift-drop. */
+export interface SplitRequest {
+  itemId: InstanceId;
+  baseId: string;
+  max: number;
+  target: ItemTarget | null;
+  /** Split from the context menu: the chosen units are then carried (sticky drag). */
+  carry: boolean;
+}
+export const splitRequest = signal<SplitRequest | null>(null);
+
+// --- drop zones --------------------------------------------------------------------------------------------------
+
+export interface DropZone {
+  check(source: DragSource, item: ItemInstance, count: number | undefined): DropCheck;
+  drop(source: DragSource, item: ItemInstance, count: number | undefined): void;
+}
+
+const zones = new Map<string, DropZone>();
+
+/** Register a custom drop target (`data-drop="zone" data-zone="<id>"`); returns the unregister function. */
+export function registerDropZone(id: string, zone: DropZone): () => void {
+  zones.set(id, zone);
+  return () => {
+    if (zones.get(id) === zone) zones.delete(id);
+  };
+}
+
+// --- geometry ----------------------------------------------------------------------------------------------------
+
+/** Footprint of an item in cells with a rotation. */
+export function footprint(item: ItemInstance, rotated: boolean): { w: number; h: number } {
+  const s = baseOf(item).size;
+  return rotated ? { w: s.h, h: s.w } : { w: s.w, h: s.h };
+}
+
+function targetKey(t: DropTarget | null): string {
+  if (!t) return '';
+  switch (t.kind) {
+    case 'grid':
+      return `g:${t.gridId}:${t.x}:${t.y}`;
+    case 'equip':
+      return `e:${t.slot}`;
+    case 'scroll':
+      return `s:${t.index}`;
+    case 'zone':
+      return `z:${t.zone}`;
+  }
+}
+
+/** The drop target under a client point for the current drag. */
+export function hitTest(clientX: number, clientY: number, d: DragState): DropTarget | null {
+  const hit = document.elementFromPoint(clientX, clientY);
+  const el = hit?.closest<HTMLElement>('[data-drop]');
+  if (!el) return null;
+  const kind = el.dataset['drop'];
+  if (kind === 'equip' && el.dataset['slot']) return { kind: 'equip', slot: el.dataset['slot'] as EquipSlot };
+  if (kind === 'scroll' && el.dataset['index'] !== undefined) return { kind: 'scroll', index: Number(el.dataset['index']) };
+  if (kind === 'zone' && el.dataset['zone']) return { kind: 'zone', zone: el.dataset['zone'] };
+  if (kind === 'grid' && el.dataset['grid']) {
+    const r = el.getBoundingClientRect();
+    const cell = CELL * stageScale();
+    const cx = Math.floor((clientX - r.left) / cell);
+    const cy = Math.floor((clientY - r.top) / cell);
+    const slots = el.dataset['mode'] === 'slots';
+    const x = slots ? cx : cx - d.grab.x;
+    const y = slots ? cy : cy - d.grab.y;
+    return { kind: 'grid', gridId: el.dataset['grid'] as GridId, x, y };
+  }
+  return null;
+}
+
+// --- checks ------------------------------------------------------------------------------------------------------
+
+let checkState: GameState | null = null;
+const checkCache = new Map<string, DropCheck>();
+
+function toItemTarget(t: DropTarget, rotated: boolean): ItemTarget | null {
+  if (t.kind === 'grid') return { kind: 'grid', gridId: t.gridId, x: t.x, y: t.y, rotated };
+  if (t.kind === 'equip') return { kind: 'equip', slot: t.slot };
+  if (t.kind === 'scroll') return { kind: 'scroll', index: t.index };
+  return null;
+}
+
+function rectCells(t: DropTarget, d: DragState): { x: number; y: number }[] {
+  if (t.kind !== 'grid') return [];
+  const f = footprint(d.item, d.rotated);
+  const out: { x: number; y: number }[] = [];
+  for (let dy = 0; dy < f.h; dy++) for (let dx = 0; dx < f.w; dx++) out.push({ x: t.x + dx, y: t.y + dy });
+  return out;
+}
+
+function evaluate(d: DragState, t: DropTarget): DropCheck {
+  const s = checkState ?? gameStore.get();
+  if (t.kind === 'zone') {
+    const zone = zones.get(t.zone);
+    if (!zone) return { ok: false, reason: 'invalid', cells: [] };
+    try {
+      return zone.check(d.source, d.item, d.count);
+    } catch (error) {
+      return { ok: false, reason: isNotImplemented(error) ? 'not_implemented' : 'invalid', cells: [] };
+    }
+  }
+  const target = toItemTarget(t, d.rotated);
+  if (!target) return { ok: false, reason: 'invalid', cells: [] };
+  if (d.source.kind === 'item') {
+    const c = canPlace(s, d.source.itemId, target);
+    const out: DropCheck = { ok: c.ok, cells: c.cells.length ? c.cells : rectCells(t, d) };
+    if (c.reason) out.reason = c.reason;
+    if (c.mergeInto) out.mergeInto = c.mergeInto;
+    if (c.swapWith) out.swapWith = c.swapWith;
+    return out;
+  }
+  // a shop offer: ask `buy` on a copy of the state
+  if (target.kind !== 'grid') return { ok: false, reason: 'wrong_slot', cells: [] };
+  const copy = structuredClone(s);
+  const src = d.source;
+  try {
+    const res = buy(copy, src.shopId, src.itemId, d.count ?? 1, target);
+    return res.ok ? { ok: true, cells: rectCells(t, d), label: `Buy for ${res.value.paid} gold` } : { ok: false, reason: res.reason, cells: rectCells(t, d), ...(res.message ? { message: res.message } : {}) };
+  } catch (error) {
+    return { ok: false, reason: isNotImplemented(error) ? 'not_implemented' : 'invalid', cells: rectCells(t, d) };
+  }
+}
+
+function checkFor(d: DragState, t: DropTarget | null): DropCheck | null {
+  if (!t) return null;
+  const key = `${targetKey(t)}:${d.rotated ? 1 : 0}`;
+  const hit = checkCache.get(key);
+  if (hit) return hit;
+  const c = evaluate(d, t);
+  checkCache.set(key, c);
+  return c;
+}
+
+// --- lifecycle ---------------------------------------------------------------------------------------------------
+
+let lastClient = { x: 0, y: 0 };
+let scrollTimer: ReturnType<typeof setInterval> | null = null;
+let detach: (() => void) | null = null;
+
+function refresh(clientX: number, clientY: number): void {
+  const d = drag.peek();
+  if (!d) return;
+  lastClient = { x: clientX, y: clientY };
+  pointerView.value = toView(clientX, clientY);
+  const target = hitTest(clientX, clientY, d);
+  if (targetKey(target) === targetKey(d.target) && d.check) return;
+  drag.value = { ...d, target, check: checkFor(d, target) };
+}
+
+/** Auto-scroll a `data-autoscroll` container while the pointer is near its top or bottom edge. */
+function autoScroll(): void {
+  const d = drag.peek();
+  if (!d) return;
+  const el = document.elementFromPoint(lastClient.x, lastClient.y)?.closest<HTMLElement>('[data-autoscroll]');
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  const edge = 18 * stageScale();
+  let dy = 0;
+  if (lastClient.y < r.top + edge) dy = -1;
+  else if (lastClient.y > r.bottom - edge) dy = 1;
+  if (!dy) return;
+  const before = el.scrollTop;
+  el.scrollTop += dy * Math.round(CELL / 3);
+  if (el.scrollTop !== before) {
+    drag.value = { ...d, target: null, check: null };
+    refresh(lastClient.x, lastClient.y);
+  }
+}
+
+function equipVerdicts(item: ItemInstance, source: DragSource): Partial<Record<EquipSlot, boolean>> {
+  const out: Partial<Record<EquipSlot, boolean>> = {};
+  if (source.kind !== 'item' || !checkState) return out;
+  const slots = baseOf(item).slots ?? [];
+  for (const slot of EQUIP_SLOTS) {
+    if (!slots.includes(slot)) continue;
+    out[slot] = canPlace(checkState, source.itemId, { kind: 'equip', slot }).ok;
+  }
+  return out;
+}
+
+export interface BeginOptions {
+  grab?: { x: number; y: number };
+  split?: boolean;
+  count?: number;
+  sticky?: boolean;
+  clientX: number;
+  clientY: number;
+}
+
+/** Pick an item up. */
+export function beginDrag(source: DragSource, item: ItemInstance, opts: BeginOptions): void {
+  endDrag();
+  checkState = structuredClone(gameStore.get());
+  checkCache.clear();
+  hideTooltip();
+  const state: DragState = {
+    source,
+    item: structuredClone(item),
+    rotated: item.rotated,
+    grab: opts.grab ?? { x: 0, y: 0 },
+    split: !!opts.split && item.stack > 1,
+    sticky: !!opts.sticky,
+    target: null,
+    check: null,
+    slotsOk: {},
+  };
+  if (opts.count !== undefined) state.count = opts.count;
+  state.slotsOk = equipVerdicts(item, source);
+  drag.value = state;
+  uiSound('pickup');
+
+  const onMove = (e: PointerEvent): void => refresh(e.clientX, e.clientY);
+  const onUp = (e: PointerEvent): void => {
+    if (drag.peek()?.sticky) return;
+    finishDrag(e.clientX, e.clientY);
+  };
+  const onDown = (e: PointerEvent): void => {
+    const d = drag.peek();
+    if (!d?.sticky) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.button === 2) return;
+    finishDrag(e.clientX, e.clientY);
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      cancelDrag();
+    } else if (e.key === 'r' || e.key === 'R') {
+      e.preventDefault();
+      e.stopPropagation();
+      rotateDrag();
+    }
+  };
+  const onContext = (e: MouseEvent): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    rotateDrag();
+  };
+  const onBlur = (): void => cancelDrag();
+  window.addEventListener('pointermove', onMove, true);
+  window.addEventListener('pointerup', onUp, true);
+  window.addEventListener('pointerdown', onDown, true);
+  window.addEventListener('keydown', onKey, true);
+  window.addEventListener('contextmenu', onContext, true);
+  window.addEventListener('blur', onBlur);
+  scrollTimer = setInterval(autoScroll, 40);
+  detach = () => {
+    window.removeEventListener('pointermove', onMove, true);
+    window.removeEventListener('pointerup', onUp, true);
+    window.removeEventListener('pointerdown', onDown, true);
+    window.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('contextmenu', onContext, true);
+    window.removeEventListener('blur', onBlur);
+  };
+  refresh(opts.clientX, opts.clientY);
+}
+
+/** Rotate the carried item (R or right click while dragging). */
+export function rotateDrag(): void {
+  const d = drag.peek();
+  if (!d) return;
+  const s = baseOf(d.item).size;
+  if (s.w === s.h) return;
+  const rotated = !d.rotated;
+  const f = footprint(d.item, rotated);
+  const grab = { x: Math.min(d.grab.y, f.w - 1), y: Math.min(d.grab.x, f.h - 1) };
+  drag.value = { ...d, rotated, grab, target: null, check: null };
+  uiSound('rotate');
+  refresh(lastClient.x, lastClient.y);
+}
+
+function endDrag(): void {
+  detach?.();
+  detach = null;
+  if (scrollTimer) clearInterval(scrollTimer);
+  scrollTimer = null;
+  checkState = null;
+  checkCache.clear();
+  drag.value = null;
+}
+
+/** Esc: put it back where it was (nothing changed in the state). */
+export function cancelDrag(): void {
+  if (drag.peek()) endDrag();
+}
+
+/** Drop at a client point: commit through the sim, or show why not. */
+export function finishDrag(clientX: number, clientY: number): void {
+  const d0 = drag.peek();
+  if (!d0) return;
+  refresh(clientX, clientY);
+  const d = drag.peek() ?? d0;
+  const target = d.target;
+  endDrag();
+  if (!target) return;
+  dropOn(d, target);
+}
+
+function dropOn(d: DragState, t: DropTarget): void {
+  if (t.kind === 'zone') {
+    const zone = zones.get(t.zone);
+    if (!zone) return;
+    const check = d.check;
+    if (check && !check.ok) {
+      flash(reasonText(check.reason, check.message));
+      uiSound('error');
+      return;
+    }
+    zone.drop(d.source, d.item, d.count);
+    return;
+  }
+  const target = toItemTarget(t, d.rotated);
+  if (!target) return;
+  if (d.source.kind === 'offer') {
+    const src = d.source;
+    perform('buy', (s) => buy(s, src.shopId, src.itemId, d.count ?? 1, target), 'purchase', true);
+    return;
+  }
+  const itemId = d.source.itemId;
+  if (d.split && d.count === undefined && target.kind === 'grid') {
+    splitRequest.value = { itemId, baseId: d.item.baseId, max: d.item.stack - 1, target, carry: false };
+    return;
+  }
+  if (d.count !== undefined && d.count < d.item.stack && target.kind === 'grid') {
+    inv.split(itemId, d.count, target);
+    return;
+  }
+  inv.move(itemId, target);
+}
+
+// --- pressing on an item: click, double click, or the start of a drag ----------------------------------------
+
+/**
+ * Wire a pointerdown on an item element: a drag starts once the pointer moved a few pixels (so clicks and double
+ * clicks still work). `grab` is computed from where the item was pressed.
+ */
+export function armDrag(e: PointerEvent, source: DragSource, item: ItemInstance, opts: { slots?: boolean } = {}): void {
+  if (e.button !== 0 || drag.peek()) return;
+  const el = e.currentTarget as HTMLElement | null;
+  const startX = e.clientX;
+  const startY = e.clientY;
+  const shift = e.shiftKey;
+  let grab = { x: 0, y: 0 };
+  if (el && !opts.slots) {
+    const r = el.getBoundingClientRect();
+    const cell = CELL * stageScale();
+    const f = footprint(item, item.rotated);
+    grab = {
+      x: Math.max(0, Math.min(f.w - 1, Math.floor((startX - r.left) / cell))),
+      y: Math.max(0, Math.min(f.h - 1, Math.floor((startY - r.top) / cell))),
+    };
+  }
+  const threshold = 3 * stageScale();
+  const move = (ev: PointerEvent): void => {
+    if (Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) < threshold) return;
+    cleanup();
+    beginDrag(source, item, { grab, split: shift, clientX: ev.clientX, clientY: ev.clientY });
+  };
+  const cleanup = (): void => {
+    window.removeEventListener('pointermove', move, true);
+    window.removeEventListener('pointerup', cleanup, true);
+  };
+  window.addEventListener('pointermove', move, true);
+  window.addEventListener('pointerup', cleanup, true);
+}
