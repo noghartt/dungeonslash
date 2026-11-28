@@ -177,7 +177,7 @@ export class RigActor implements ActorSprite {
    * Advance the event clock by dtMs (scaled by speed). Moments fire at their exact time, in chronological order
    * (release before impact when they coincide), with `this.time` set to the moment; if a callback starts another
    * animation, the rest of the step is applied to that one. One-shots end on their last pose, fire `done`, then
-   * return to idle (death -> dead) unless a done-listener chained something else.
+   * return to idle (death -> dead; a one-shot dead rests) unless a done-listener chained something else.
    */
   update(dtMs: number): void {
     let remaining = dtMs * this.speed;
@@ -187,6 +187,8 @@ export class RigActor implements ActorSprite {
       const tm = this.clip().timing;
       const d = Math.max(1, tm.duration);
       const loop = this.looping();
+      // a one-shot `dead` (e.g. a corpse dragged away) rests on its last pose once it has ended
+      if (!loop && this.current === 'dead' && this.t >= d) return;
       const before = this.t;
       const after = before + remaining;
       // moments inside (before, after], in time order
@@ -219,7 +221,10 @@ export class RigActor implements ActorSprite {
         // a boss's transform ends in its next phase (listeners already see it)
         if (this.current === 'transform') this.setPhase(this.st.phase + 1);
         this.emit('done');
-        if (token === this.playToken) this.play(wasDeath ? 'dead' : 'idle');
+        if (token === this.playToken) {
+          if (this.current === 'dead') return; // rests
+          this.play(wasDeath ? 'dead' : 'idle');
+        }
         remaining = after - d;
         continue;
       }
@@ -232,7 +237,7 @@ export class RigActor implements ActorSprite {
   private localT(): number {
     const d = Math.max(1, this.clip().timing.duration);
     const t = this.looping() ? this.t % d : Math.min(this.t, d);
-    return Math.floor(t / FRAME_SLICE) * FRAME_SLICE;
+    return Math.floor(t / FRAME_SLICE + 1e-6) * FRAME_SLICE;
   }
 
   private stateAt(t: number): RigActorState {
