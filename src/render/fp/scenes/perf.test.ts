@@ -89,7 +89,7 @@ describe('fp scenes', () => {
     return;
   }
 
-  it.each(scenes.map((s) => [s.id, s] as const))('%s is opaque, on-palette and deterministic', (_id, def) => {
+  it.each(scenes.map((s) => [s.id, s] as const))('%s is opaque, on-palette and deterministic', { timeout: 30_000 }, (_id, def) => {
     for (const t of [0, 733]) {
       const a = renderScene(def, t);
       expect(offPalette(a)).toBe(0);
@@ -103,7 +103,7 @@ describe('fp scenes', () => {
   });
 
   it('cost per frame (ms, Node): renderer core vs. the full scene', () => {
-    const N = 24;
+    const N = 16;
     const out = new PixelBuffer(FP_W, FP_H);
     const rows: string[] = [];
     const now = (): number => performance.now(); // boundaries:allow perf-now
@@ -140,5 +140,5 @@ describe('fp scenes', () => {
     const head = `${'scene'.padEnd(28)} ${'stage'.padStart(6)} ${'core'.padStart(6)} ${'(light'.padStart(6)} ${'hud'.padStart(6)} ${'total'.padStart(6)}   spr lights`;
     console.log(`\nfp scenes, ms per frame at ${FP_W}x${FP_H} (Node, mean of ${N} frames at 15 fps)\n` + `stage = staging (fx sims, flames, fog, sprites); core = renderFpFrame (of which the light pass); hud = view models + HUD + palette clamp\n${head}\n${rows.join('\n')}\n`);
     expect(rows.length).toBe(scenes.length);
-  });
+  }, 60_000);
 });

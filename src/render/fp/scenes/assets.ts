@@ -191,13 +191,21 @@ const ENV_PROP: Partial<Record<ScenePropId, PropId>> = {
 
 export type ScenePropId =
   | DressingId
+  | 'bone_pile'
+  | 'skull_pile'
+  | 'coffin_lying'
   | 'coffin_broken'
   | 'sconce'
   | 'candle_cluster'
   | 'chest'
+  | 'chest_open'
+  | 'weeping_saint'
   | 'gibbet'
   | 'chain'
+  | 'pew'
+  | 'altar'
   | 'candelabra'
+  | 'banner'
   | 'censer'
   | 'hook';
 

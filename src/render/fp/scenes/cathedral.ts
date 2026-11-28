@@ -126,7 +126,8 @@ function dressNave(st: Stage, o: { pews?: readonly number[]; hooks?: boolean } =
   }
 }
 
-const NAVE_CAMERA: FpCamera = { x: CAMERA_X, y: NAVE_Y, angle: FACING.e };
+/** the gaze lifted a little: a nave is read upward (glass, rose, vault) */
+const NAVE_CAMERA: FpCamera = { x: CAMERA_X, y: NAVE_Y, angle: FACING.e, horizon: 158 };
 
 function cathedralNave(tMs: number): ComposedScene {
   const light = 58;

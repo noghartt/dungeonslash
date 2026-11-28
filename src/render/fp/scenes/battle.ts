@@ -92,7 +92,7 @@ function oldStains(map: FpMap): { decals: FpDecals } {
 
 /** The decapitation: fx burst with the gib's launch tamed for a 1.25-unit vault (it must stay in frame). */
 function decapitation(victim: { x: number; y: number }, neckZ: number, id: SceneEnemyId, blood: 'fresh' | 'undead'): GoreBurst {
-  const b = goreBurst({ seed: 9, origin: [victim.x + 0.02, victim.y, neckZ], dir: [0.42, -1, 0.5], kind: blood, amount: 96, severed: 'head', gibSprite: sceneGib(id, 'head', 0, 0), spread: 0.5, speed: 2.5 });
+  const b = goreBurst({ seed: 9, origin: [victim.x + 0.02, victim.y, neckZ], dir: [0.42, -1, 0.55], kind: blood, amount: 130, severed: 'head', gibSprite: sceneGib(id, 'head', 0, 0), spread: 0.55, speed: 2.8 });
   for (const p of b.particles) {
     if (p.kind !== 'gib') continue;
     p.vx = 0.25;
@@ -118,7 +118,8 @@ function battleHud(light: number, clock: number, foes: readonly StageEnemy[]): B
   const struck = clock >= BLOW;
   const names = ['Skeleton Soldier', 'Ghoul', 'Skeleton Soldier', 'Bone Rat Swarm'];
   const plates: EnemyPlate[] = foes.map((f, r) => ({
-    x: f.plate.x,
+    // the struck soldier's plate steps aside: what happens over its shoulders is the frame
+    x: f.plate.x + (r === 0 && struck ? 34 : 0),
     y: f.plate.y,
     rank: r,
     name: names[r]!,

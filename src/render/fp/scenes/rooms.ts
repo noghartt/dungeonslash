@@ -116,10 +116,10 @@ const SHRINE = ['######', '#BLNB#', '#...N#', '#...##', '#...N#', '#BLNB#', '###
 const SHRINE_CAMERA: FpCamera = { x: 1.25, y: 3.5, angle: FACING.e };
 
 function shrine(tMs: number): ComposedScene {
-  const light = 46;
+  const light = 56;
   const map = room('shrine', SHRINE);
   const st = new Stage(map, SHRINE_CAMERA, light, tMs);
-  st.hero(LIGHT.torch, { power: 0.4 });
+  st.hero(LIGHT.torch, { power: 0.3 });
   const sx = SHRINE_CAMERA.x + 2.3;
   const sy = 3.5;
   // the saint with her offering candles, in a cold shaft from a grate above; the niche under her feet glows
@@ -130,15 +130,16 @@ function shrine(tMs: number): ComposedScene {
   for (const p of dustMotes({ seed: 8, tMs, from: [sx - 0.4, sy, 1.25], to: [sx - 0.15, sy, 0.1], r0: 0.1, r1: 0.36, count: 60 })) st.points.push(p);
   // offerings: the bowl of blood before her, candle banks left and right, skulls of the faithful
   st.prop('blood_bowl', sx - 0.8, sy + 0.5);
-  st.fixture('candle_cluster', sx - 0.35, sy - 0.55, 0, { seed: 4, index: 1, power: 0.8 });
-  st.fixture('candle_cluster', sx - 0.3, sy + 0.95, 0, { seed: 6, index: 0, power: 0.8 });
-  st.fixture('candle_cluster', sx - 0.9, sy - 0.3, 0, { seed: 9, index: 1, noLight: true });
+  st.fixture('candle_cluster', sx - 0.35, sy - 0.6, 0, { seed: 4, index: 1, power: 1.1 });
+  st.fixture('candle_cluster', sx - 0.3, sy + 0.95, 0, { seed: 6, index: 0, power: 1.1 });
+  st.fixture('candle_cluster', sx - 0.9, sy - 0.32, 0, { seed: 9, index: 1, noLight: true });
+  st.fixture('candle_cluster', sx - 0.55, sy + 0.75, 0, { seed: 2, index: 0, noLight: true });
   st.fixture('skull_pile', sx + 0.12, sy - 1.05, 0, { seed: 6, index: 1, noLight: true });
   st.fixture('skull_pile', sx + 0.12, sy + 1.08, 0, { seed: 3, index: 0, noLight: true });
   st.prop('skull', sx - 0.6, sy - 0.8, 0, { seed: 3 });
   st.prop('bone_pile', 2.5, 4.72);
   st.prop('chain', sx - 0.5, sy - 1.2, map.wallHeight);
-  st.fog({ x0: 2.2, y0: 2.2, x1: 4, y1: 4.8 }, 4, 61, { strength: 0.9 });
+  st.fog({ x0: 2.6, y0: 2.2, x1: 4, y1: 4.8 }, 3, 61, { strength: 0.6, z: 0.12 });
   st.decals = floorDecals('shrine', map, (_b, blob) => {
     // blood offered and spilled between the bowl and the plinth; wax under the candle banks
     blob(sx - 0.78, sy + 0.52, 0.3, 0.17, [PAL.blood[2]!, PAL.blood[3]!, PAL.blood[4]!], 1);

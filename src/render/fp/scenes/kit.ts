@@ -358,11 +358,6 @@ export function mergeDecals(base: FpDecals, over: FpDecals, into: FpDecals): FpD
   return into;
 }
 
-/** An empty floor decal buffer for a map (TEX texels per cell). */
-export function floorDecalSize(map: FpMap): { w: number; h: number } {
-  return { w: map.w * TEX, h: map.h * TEX };
-}
-
 // ---- view models -------------------------------------------------------------------------------------------------
 
 const vmCache = new Map<string, ViewModelFrame>();
