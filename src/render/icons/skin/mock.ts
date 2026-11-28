@@ -85,12 +85,13 @@ export function mockInventory(): PixelBuffer {
   place(g, 'ruby', gx + 96, gy);
   place(g, 'scroll_pyre', gx + 72, gy + 24);
   place(g, 'tome_eldritch_gaze', gx + 96, gy + 24, 'rare');
+  place(g, 'serrated_cleaver', gx + 168, gy + 24, 'relic');
   place(g, 'satchel', gx + 24, gy + 72);
   place(g, 'rune_frost', gx + 72, gy + 72, 'magic');
   place(g, 'cursed_idol', gx + 96, gy + 72, 'cursed');
-  place(g, 'serrated_cleaver', gx + 120, gy + 48, 'relic');
+  place(g, 'gold_coins', gx + 120, gy + 72, 'common', 88);
   place(g, 'bandage', gx + 72, gy + 96, 'common', 4);
-  place(g, 'gold_coins', gx + 96, gy + 120, 'common', 88);
+  place(g, 'crypt_key', gx + 120, gy + 96);
   // ghost of the dragged item over the valid footprint
   g.blit(itemArt('torch_bundle'), gx + 5 * 24 + 12, gy - 12, { map: (c, x, y) => ((x + y) % 2 === 0 ? c : 0) });
   // equipment column: slot plates with ghosts
@@ -98,21 +99,19 @@ export function mockInventory(): PixelBuffer {
   const slots: [string, number, number, number, number, string | null][] = [
     ['head', ex, 42, 44, 40, null],
     ['neck', ex + 50, 42, 18, 18, null],
-    ['ring1', ex + 50, 64, 18, 18, 'silver_ring'],
-    ['chest', ex, 86, 44, 56, 'hunter_coat'],
-    ['mainHand', ex + 50, 86, 40, 84, null],
+    ['ring1', ex + 50, 64, 18, 18, null],
+    ['chest', ex, 86, 44, 56, null],
+    ['mainHand', ex + 50, 86, 40, 84, 'rusted_shortsword'],
     ['offHand', ex + 96, 86, 40, 84, null],
     ['belt', ex, 146, 44, 24, null],
     ['legs', ex, 174, 44, 44, null],
     ['pouch', ex + 96, 42, 40, 40, null],
   ];
   for (const [id, x, y, w, h, item] of slots) {
-    drawFrame(g, slot(id === 'offHand' ? 'slot-blocked' : id === 'mainHand' ? 'slot-valid' : 'slot'), x, y, w, h);
+    drawFrame(g, slot(id === 'offHand' ? 'slot-blocked' : id === 'chest' ? 'slot-valid' : id === 'head' ? 'slot-hover' : 'slot'), x, y, w, h);
     if (item) {
-      const a = itemArt(item, id === 'ring1' ? 'magic' : 'common');
-      const scaleDown = a.w > w || a.h > h;
-      if (!scaleDown) g.blit(a, x + Math.floor((w - a.w) / 2), y + Math.floor((h - a.h) / 2));
-      else g.blit(ghost('chest'), x + 6, y + 6);
+      const a = itemArt(item, 'magic');
+      g.blit(a, x + Math.floor((w - a.w) / 2), y + Math.floor((h - a.h) / 2));
     } else {
       const gh = ghost(id as never);
       g.blit(gh, x + Math.floor((w - gh.w) / 2), y + Math.floor((h - gh.h) / 2));

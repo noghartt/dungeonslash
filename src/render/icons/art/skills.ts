@@ -39,8 +39,8 @@ function plate(accent: Accent, enemy = false): PixelBuffer {
   // field: dark stone with a dithered underglow in the accent ramp
   g.fillRect(2, 2, 20, 20, (x, y) => {
     const d = Math.hypot(x + 0.5 - 12, y + 0.5 - 13) / 10;
-    const glow = 1 - d;
-    if (glow > 0.45 + bayer4(x, y) * 0.35) return ramp(r, r === 'steel' || r === 'bone' ? 2 : 1);
+    const glow = r === 'steel' || r === 'bone' ? 2 : 1;
+    if (d < 0.52 || (d < 0.66 && bayer4(x, y) < (0.66 - d) / 0.14)) return ramp(r, glow);
     return enemy ? bl(0) : st(1);
   });
   // rim: lit top-left, dark bottom-right; enemy plates in blood iron
@@ -222,7 +222,7 @@ const HERO_PICS: Record<string, SkillPic> = {
   rime_cut: { accent: 'frost', draw: (g) => { sword(g, 6, 18, 18, 5, { ramp: 'teal' }); crystals(g, [[8, 8], [17, 15], [12, 6]]); } },
   arc_lash: { accent: 'shock', draw: (g) => { sword(g, 6, 18, 18, 5); lightning(g, [[19, 3], [15, 9], [19, 11], [13, 19], [16, 20]]); } },
   blood_spray: { accent: 'blood', draw: (g) => { sword(g, 6, 18, 18, 5); drops(g, [[15, 11], [18, 9], [20, 12], [17, 15], [21, 6], [13, 14]]); arc(g, 8, 16, 11, -1.4, -0.1, 1.5, () => bl(6)); } },
-  smite: { accent: 'holy', draw: (g) => { for (let x = 6; x <= 18; x += 3) line(g, x, 2, 12, 12, go(5)); sword(g, 12, 9, 12, 21, { ramp: 'steel', guard: 4 }); g.strokeEllipse(8, 2, 9, 4, go(7)); } },
+  smite: { accent: 'holy', draw: (g) => { for (const [x, y] of [[3, 3], [7, 2], [12, 1], [17, 2], [21, 3]] as const) line(g, x, y, 12, 13, go(5)); burst(g, 12, 18, 4, go(6), go(7), 6); sword(g, 12, 3, 12, 17, { ramp: 'steel', guard: 4, grip: 3 }); } },
   void_rend: { accent: 'occult', draw: (g) => { g.fillEllipse(9, 4, 6, 16, vi(1)); g.strokeEllipse(9, 4, 6, 16, vi(5)); px(g, 12, 11, vi(6)); sword(g, 5, 19, 19, 5, { ramp: 'violet' }); } },
   unarmed_strike: { accent: 'phys', draw: (g) => { fist(g, 7, 4); burst(g, 17, 7, 4, bn(6), bn(7), 5); } },
   defend: { accent: 'guard', draw: (g) => { shieldShape(g, 5, 4, 14, 17, M.iron); g.strokeEllipse(9, 8, 6, 6, sl(7)); px(g, 12, 11, sl(8)); } },
@@ -330,7 +330,7 @@ const SPELL_PICS: Record<SpellId, (g: PixelBuffer) => void> = {
   lux_benedicta: (g) => { for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; line(g, 12, 12, Math.round(12 + Math.cos(a) * 9), Math.round(12 + Math.sin(a) * 9), go(5)); } orb(g, 12, 12, 4, 4, M.gold); px(g, 11, 11, go(7)); },
   rite_of_mending: (g) => { rod(g, 4, 15, 20, 15, 3, 3, M.flesh); for (let x = 6; x < 20; x += 3) { line(g, x, 13, x + 1, 17, bn(6)); } line(g, 5, 15, 19, 15, bl(4)); rod(g, 17, 4, 21, 10, 0.5, 0.5, M.silver); line(g, 17, 4, 12, 13, bn(5)); },
   consecrate: (g) => { g.strokeEllipse(3, 14, 18, 7, go(6)); g.strokeEllipse(5, 15, 14, 5, go(4)); rect(g, 11, 4, 2, 13, go(6)); rect(g, 8, 7, 8, 2, go(6)); px(g, 11, 4, go(7)); },
-  sanguine_lance: (g) => { rod(g, 4, 20, 17, 7, 1.3, 1.3, M.blood); polyX(g, [[16, 4], [21, 3], [20, 8]], M.blood, 0.6); px(g, 19, 5, bl(7)); drops(g, [[6, 14], [9, 20]]); },
+  sanguine_lance: (g) => { rod(g, 4, 20, 17, 7, 1.4, 1.2, { ramp: 'blood', base: 6, shadow: 2, light: 1 }); polyX(g, [[15, 5], [21, 3], [19, 9]], { ramp: 'blood', base: 6, shadow: 2, light: 1 }, 0.6); line(g, 5, 19, 16, 8, bl(7)); drops(g, [[6, 14], [9, 20]]); },
   hemoplague: (g) => { for (const [x, y] of [[7, 7], [16, 8], [11, 15]] as const) { polyX(g, [[x, y - 4], [x + 3, y + 1], [x, y + 4], [x - 3, y + 1]], M.blood, 0.3); px(g, x - 1, y, bl(7)); } pts(g, [[4, 19], [19, 18], [20, 14]], sk(6)); },
   blood_pact: (g) => { polyX(g, [[5, 6], [12, 4], [19, 6], [19, 17], [5, 17]], M.parchment); for (let y = 8; y < 15; y += 2) line(g, 7, y, 16, y, bn(3)); drops(g, [[14, 14], [12, 18], [13, 20]]); orb(g, 15, 15, 2, 2, M.blood); },
   whispers_of_the_void: (g) => { g.fillEllipse(4, 9, 9, 6, vi(3)); line(g, 5, 12, 11, 12, INK); for (let i = 0; i < 3; i++) { arc(g, 11, 12, 4 + i * 3, -0.8, 0.8, 0.5, () => vi(6 - i)); } },

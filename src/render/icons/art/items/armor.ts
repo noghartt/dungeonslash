@@ -344,18 +344,24 @@ export const leather_gloves: Draw = (w, h) => {
   return finish(g);
 };
 
+/** A pair: the right glove drawn as a mirrored left one (thumbs facing each other), one step darker. */
+function pair(g: PixelBuffer, ramp2: 'rust' | 'steel', base: number, plate: boolean, chainTex: boolean): void {
+  const right = new PixelBuffer(g.w, g.h);
+  glove(right, 7, 12, { ramp: ramp2, base: base - 1 }, plate, chainTex);
+  g.blit(right, 0, 0, { flipX: true });
+  glove(g, 7, 8, { ramp: ramp2, base }, plate, chainTex);
+}
+
 export const chain_gauntlets: Draw = (w, h) => {
   const g = buf(w, h);
-  glove(g, 26, 12, { ramp: 'steel', base: 4 }, false, true);
-  glove(g, 7, 8, { ramp: 'steel', base: 5 }, false, true);
+  pair(g, 'steel', 5, false, true);
   return finish(g);
 };
 
 export const plate_gauntlets: Draw = (w, h) => {
   const g = buf(w, h);
-  glove(g, 26, 12, { ramp: 'steel', base: 4 }, true, false);
-  glove(g, 7, 8, { ramp: 'steel', base: 5 }, true, false);
-  for (const [x, y] of [[12, 22], [31, 26]] as const) {
+  pair(g, 'steel', 5, true, false);
+  for (const [x, y] of [[12, 22], [35, 26]] as const) {
     orb(g, x, y, 2, 2, M.steel);
     px(g, x - 1, y - 1, sl(8));
   }

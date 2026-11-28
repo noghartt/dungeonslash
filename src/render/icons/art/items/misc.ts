@@ -11,19 +11,20 @@ const buf = (w: number, h: number): PixelBuffer => new PixelBuffer(w, h);
 
 export const crypt_key: Draw = (w, h) => {
   const g = buf(w, h);
-  // skull bow, long shank, toothed bit (diagonal)
-  rod(g, 9, 13, 19, 21, 1.3, 1.3, M.iron);
-  polyX(g, [[16, 19], [19, 16], [21, 18], [20, 20], [22, 22], [20, 23], [18, 21]], M.iron);
-  skull5(g, 3, 3, 5);
-  g.strokeEllipse(2, 2, 9, 9, sl(5));
-  g.strokeEllipse(3, 3, 7, 7, sl(3));
+  // a skull bow, a long shank, a toothed bit (diagonal, bow top-left)
+  rod(g, 10, 11, 19, 20, 1.3, 1.3, M.iron);
+  polyX(g, [[15, 19], [18, 16], [21, 19], [19, 20], [21, 22], [19, 23], [17, 21]], M.iron);
   stamp(g, `
-    .ooo.
-    obbbo
-    okbko
-    .obo.
-  `, { o: sl(4), b: bn(5), k: st(0) }, 4, 4);
-  px(g, 10, 11, sl(6));
+    .oBBBBo.
+    oBWBBBbo
+    oBBBBBbo
+    oBkkBkko
+    oBkkBkko
+    .oBbkbo.
+    .oBbBbo.
+    ..obobo.
+  `, { o: sl(3), W: bn(7), B: bn(6), b: bn(4), k: st(0) }, 2, 2);
+  px(g, 10, 10, sl(6));
   return finish(g);
 };
 
@@ -190,12 +191,16 @@ export const vial_of_ichor: Draw = (w, h) => {
 export const cursed_idol: Draw = (w, h) => {
   const g = buf(w, h);
   // a squat black-stone figure with too many arms and violet eyes
-  orb(g, 12, 10, 6, 6, M.darkCloth);
-  polyX(g, [[6, 14], [18, 14], [20, 30], [19, 38], [5, 38], [4, 30]], M.darkCloth, 0.2);
-  for (const [x0, y0, x1, y1] of [[6, 18, 2, 26], [18, 18, 22, 26], [6, 24, 2, 32], [18, 24, 22, 32]] as const) rod(g, x0, y0, x1, y1, 1, 0.8, M.darkCloth);
-  pts(g, [[10, 9], [14, 9], [12, 12]], vi(6));
-  pts(g, [[9, 9], [13, 9]], vi(5));
-  line(g, 9, 26, 15, 26, st(1));
+  const idol = { ramp: 'stone', base: 4, shadow: 2, light: 2, specular: true } as const;
+  for (const [x0, y0, x1, y1] of [[6, 18, 2, 26], [18, 18, 22, 26], [6, 24, 2, 32], [18, 24, 22, 32]] as const) rod(g, x0, y0, x1, y1, 1.1, 0.8, idol);
+  polyX(g, [[6, 14], [18, 14], [20, 30], [19, 38], [5, 38], [4, 30]], idol, 0.2);
+  orb(g, 12, 10, 6, 6, idol);
+  // a gaping mouth and carved ribs
+  g.fillEllipse(10, 12, 5, 3, st(0));
+  for (const y of [20, 23, 26]) line(g, 8, y, 16, y, st(2));
+  pts(g, [[10, 8], [14, 8], [12, 5]], vi(6));
+  pts(g, [[9, 8], [13, 8]], vi(5));
+  line(g, 9, 31, 15, 31, st(2));
   // plinth
   cylH(g, 3, 38, 18, 5, M.stone);
   px(g, 12, 21, vi(6));
@@ -328,15 +333,18 @@ export const glass_eye: Draw = (w, h) => {
 
 export const eldritch_eye: Draw = (w, h) => {
   const g = buf(w, h);
-  orb(g, 12, 12, 8, 8, M.violet);
-  // several pupils, tendrils
-  g.fillEllipse(7, 8, 10, 8, sk(6));
-  for (const [x, y] of [[9, 10], [14, 11], [11, 14]] as const) {
-    px(g, x, y, st(0));
+  // a wet violet orb with a vertical slit pupil, a ring of tiny eyes and trailing nerves
+  for (const [x0, y0, x1, y1] of [[6, 17, 2, 21], [12, 19, 12, 23], [18, 17, 21, 21]] as const) rod(g, x0, y0, x1, y1, 1, 0.6, M.violet);
+  orb(g, 12, 11, 8, 8, M.violet);
+  g.fillEllipse(8, 6, 9, 11, sk(5));
+  g.fillEllipse(9, 7, 7, 9, sk(6));
+  rect(g, 12, 7, 1, 8, st(0));
+  rect(g, 11, 9, 3, 4, st(0));
+  px(g, 10, 8, sk(7));
+  for (const [x, y] of [[5, 8], [18, 7], [6, 15], [17, 15]] as const) {
+    px(g, x, y, bn(6));
     px(g, x + 1, y, st(0));
   }
-  pts(g, [[3, 18], [2, 20], [4, 21], [20, 18], [21, 20], [19, 21], [12, 21], [12, 22]], vi(5));
-  px(g, 8, 7, vi(6));
   return finish(g);
 };
 

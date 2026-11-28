@@ -329,8 +329,11 @@ export const war_scythe: Draw = (w, h, relic) => {
   cyl(g, c - 3, 4, 7, 10, M.iron);
   rivet(g, c - 1, 7);
   // nibs (side handles)
-  rod(g, c - 2, 50, c - 9, 46, 1.4, 1.2, M.wood);
-  rod(g, c - 2, 84, c - 9, 80, 1.4, 1.2, M.wood);
+  for (const y of [50, 82]) {
+    band(g, c, y - 1, 2, M.iron);
+    rod(g, c - 3, y, c - 10, y - 2, 1.5, 1.5, M.leather);
+    knob(g, c - 11, y - 2, 1, M.darkWood);
+  }
   grip(g, c, 96, 112, 2, 'leather');
   grime(g, c - 30, 10, 28, 26, 0.14, 21, true);
   if (maw) {

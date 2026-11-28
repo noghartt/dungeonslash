@@ -157,7 +157,7 @@ export function panelBone(): SkinFrame {
     T,
     lit: [0, INK, bn(6), bn(5), bn(5), bn(4), INK, st(1)],
     dark: [0, INK, bn(4), bn(3), bn(3), bn(2), INK, st(2)],
-    fill: (x, y) => (noise3(x, y, 9) < 0.1 ? ru(1) : st(1)),
+    fill: (x, y) => (noise3(x, y, 9) < 0.05 ? ru(1) : st(1)),
   });
   // knuckled joints: the band bulges 1 px at each tile seam
   for (let i = c; i <= c + T; i += T) {
@@ -537,7 +537,7 @@ export function ghost(id: GhostId): PixelBuffer {
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (!at(x, y)) continue;
-      const c = !at(x, y - 1) || !at(x - 1, y) ? st(1) : !at(x, y + 1) || !at(x + 1, y) ? st(4) : st(3);
+      const c = !at(x, y - 1) || !at(x - 1, y) ? st(2) : !at(x, y + 1) || !at(x + 1, y) ? st(5) : st(3);
       g.set(x + 1, y + 1, c);
     }
   }

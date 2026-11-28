@@ -118,10 +118,15 @@ export const blood_vial: Draw = (w, h) => {
 export const greater_blood_vial: Draw = (w, h) => {
   const g = buf(w, h);
   vial(g, 12, 1, 8, 'blood', 5, 'gold');
-  // gilt cage around the vial
-  for (const x of [6, 12, 18]) for (let y = 9; y < 23; y += 3) px(g, x, y, go(5));
-  line(g, 5, 15, 19, 15, go(4));
+  // gilt filigree: a band round the belly and claws gripping it
+  line(g, 4, 15, 20, 15, go(5));
+  line(g, 5, 16, 19, 16, go(3));
+  for (const x of [6, 12, 18]) {
+    px(g, x, 14, go(6));
+    px(g, x, 17, go(3));
+  }
   px(g, 8, 12, bl(7));
+  px(g, 9, 11, bl(7));
   return finish(g);
 };
 
