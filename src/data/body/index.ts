@@ -42,7 +42,7 @@ const WOUND_LIST: WoundDef[] = [
     description: 'A broken bone grinds under the skin. Splint it before it festers.',
     bonus: {},
     treatedBy: ['splint'],
-    infectsAfterRooms: 4,
+    infectsAfterRooms: 3,
     surgeonCost: 60,
   },
   {

@@ -55,21 +55,6 @@ export function applyModifiers(base: number, modifiers: readonly Modifier[]): nu
   return (base + flat) * Math.max(0, 1 + inc / 100) * Math.max(0, more);
 }
 
-/**
- * Final value of a "percent bonus" stat (PERCENT_BONUS_STATS: damage, damageTaken, physDamage, spellPower,
- * healingReceived, …) with extra modifiers, e.g. combat folding in the conditionals that apply to one hit:
- * `(100 + value + Σflat + Σincreased) × Π(1 + more / 100) − 100`. Multiply by `1 + result / 100`.
- */
-export function applyPercentModifiers(value: number, modifiers: readonly Modifier[]): number {
-  let add = 0;
-  let more = 1;
-  for (const m of modifiers) {
-    if (m.kind === 'more') more *= 1 + m.value / 100;
-    else add += m.value;
-  }
-  return (100 + value + add) * Math.max(0, more) - 100;
-}
-
 /** Missing attribute minimums (empty = met). */
 export function unmetRequirements(attributes: Attributes, requirements: Partial<Attributes>): AttributeId[] {
   const out: AttributeId[] = [];
@@ -180,6 +165,40 @@ function addToLayer(l: Layer, m: Modifier): void {
   else l.more *= 1 + m.value / 100;
 }
 
+/** Layers → clamp → rounding of one stat (shared by computeStats and contextualStat). */
+function finishStat(k: StatKey, base: number, l: Layer | undefined): number {
+  let v = !l ? base : PERCENT_BONUS_STATS.has(k) ? percentLayerValue(base, l) : layerValue(base, l);
+  const c = STAT_CLAMPS[k];
+  if (c) v = clamp(v, c[0], c[1]);
+  if (k === 'scrollSlots') v = Math.floor(v + 1e-9);
+  else if (INTEGER_STATS.has(k)) v = Math.round(v);
+  else v = roundTo(v, 0.01);
+  return v + 0;
+}
+
+/**
+ * A stat in a context: the unconditional layers of `computed` (re-built from `breakdown`, so `more` multipliers
+ * stay separate) plus the conditional modifiers that apply right now (the caller decides which `when` holds:
+ * target tags, light band, own HP%…), then the usual clamps and rounding. With no extra modifiers it equals
+ * `computed.stats[stat]`. Example: glass_cannon (40% more damage) + beast_slayer (20% increased damage vs beasts)
+ * against a beast → (100 + 20) × 1.4 − 100 = 68.
+ */
+export function contextualStat(computed: ComputedStats, stat: StatKey, conditionals: readonly Modifier[] = []): number {
+  const l = zeroLayer();
+  let any = false;
+  for (const m of computed.breakdown) {
+    if (m.target !== stat) continue;
+    addToLayer(l, m);
+    any = true;
+  }
+  for (const m of conditionals) {
+    if (m.target !== stat) continue;
+    addToLayer(l, m);
+    any = true;
+  }
+  return finishStat(stat, 0, any ? l : undefined);
+}
+
 const BASE_SOURCE: ModSource = { kind: 'base', id: 'base', label: 'Base' };
 
 /** The hero's final attributes, stats, per-part armour, rules and triggers. Pure; never stored. */
@@ -244,17 +263,7 @@ export function computeStats(hero: Hero, ctx?: StatContext): ComputedStats {
   }
 
   const stats = {} as StatBlock;
-  for (const k of STAT_KEYS) {
-    const l = layers.get(k);
-    const base = derived.get(k) ?? 0;
-    let v = !l ? base : PERCENT_BONUS_STATS.has(k) ? percentLayerValue(base, l) : layerValue(base, l);
-    const c = STAT_CLAMPS[k];
-    if (c) v = clamp(v, c[0], c[1]);
-    if (k === 'scrollSlots') v = Math.floor(v + 1e-9);
-    else if (INTEGER_STATS.has(k)) v = Math.round(v);
-    else v = roundTo(v, 0.01);
-    stats[k] = v + 0;
-  }
+  for (const k of STAT_KEYS) stats[k] = finishStat(k, derived.get(k) ?? 0, layers.get(k));
 
   // Per-part armour: coverage of equipped armour, then the `armor` stat's layers on top.
   const coverage = {} as Record<BodyPartId, number>;

@@ -89,9 +89,12 @@ Non-integer stats are rounded to 0.01.
 stressDealt, magicFind, goldFind, xpGain) are used elsewhere as a factor `×(1 + V/100)`. For them `increased` adds
 percent points like `flat` (all "increased" are additive, PoE) and `more` multiplies the whole factor:
 `V = (100 + base + Σflat + Σincreased) × Π(1 + more/100) − 100`. Example: Powerful (25% increased damage) +
-Glass Cannon (40% more damage) → damage = 125 × 1.4 − 100 = 75. Combat folds the conditional modifiers that
-apply to one hit in the same way with `applyPercentModifiers(stats.damage, matchingConditionals)`. Every other
-stat uses the plain layers.
+Glass Cannon (40% more damage) → damage = 125 × 1.4 − 100 = 75. Every other stat uses the plain layers.
+
+**Conditionals in context**: `contextualStat(computed, stat, matchingConditionals)` rebuilds the stat's
+unconditional layers from `computed.breakdown` (so `more` stays multiplicative), adds the conditional modifiers
+the caller found to apply (target tags, light band, own HP%…), then clamps and rounds. Glass Cannon + Beast Slayer
+vs a beast: (100 + 20) × 1.4 − 100 = 68. Without extra modifiers it equals `computed.stats[stat]` for every stat.
 
 **Light bands** (GDD §9.1; band of effective light = run light + `lightBonus`). Loot quality by light is
 `rollLoot`'s (sim/items), darkness stress and enemy scaling are sim-world/sim-combat's.
@@ -132,7 +135,7 @@ At level 60 XP stays 0.
 
 ## 6. Passive tree (GDD §8; src/data/tree)
 
-208 nodes: 4 starts, 172 small, 32 notables, 12 keystones. Generated deterministically by
+208 nodes: 4 starts, 160 small, 32 notables, 12 keystones. Generated deterministically by
 `src/data/tree/index.ts` from `content.ts`. Layout in tree units (+x east, +y south, centre 0,0):
 
 * starts at r = 110 on the axes (templar N, hunter E, occultist S, gravedigger W), each linked to 3 nodes of
@@ -334,7 +337,7 @@ A fitted limb prosthetic replaces the limb-wound penalty above with its own modi
 
 | id | name | effect (per wound) | treated by | → | infects after (rooms untreated) | Surgeon |
 |---|---|---|---|---|---|---|
-| `fracture` | Fracture | — | splint |  | 4 | 60 |
+| `fracture` | Fracture | — | splint |  | 3 | 60 |
 | `mangled` | Mangled | −5% Stress Resistance | field_surgery_kit | fracture | 3 | 140 |
 | `severed` | Severed | −5% Stress Resistance | tourniquet |  | 3 | no |
 | `concussion` | Concussion | −10% Accuracy; 20% reduced Spell Power; −2 Intellect; −10% Stress Resistance | smelling_salts |  | — | 40 |

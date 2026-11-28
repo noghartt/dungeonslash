@@ -8,7 +8,7 @@
  * Content: src/data/origins (getOrigin), src/data/tree (getTreeNode).
  * Queries are pure; actions mutate their first argument and return a Result (see src/sim/types.ts, rule 4).
  */
-export { applyModifiers, applyPercentModifiers, collectBonuses, collectModifiers, computeStats, effectiveEquipment, statBreakdown, unmetRequirements } from './compute';
+export { applyModifiers, collectBonuses, collectModifiers, computeStats, contextualStat, effectiveEquipment, statBreakdown, unmetRequirements } from './compute';
 export type { BonusSource } from './compute';
 export { createHero, grantXp, originAttributes, totalXpForLevel, xpToNext } from './hero';
 export { allocatableNodes, allocateNode, allocatePath, canAllocate, canRefund, pathToNode, refundNode } from './tree';

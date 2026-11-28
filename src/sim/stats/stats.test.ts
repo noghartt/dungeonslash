@@ -7,7 +7,7 @@ import { blankHero } from '../defaults';
 import type { GenContext, Hero, Modifier } from '../types';
 import {
   applyModifiers,
-  applyPercentModifiers,
+  contextualStat,
   collectModifiers,
   computeStats,
   grantXp,
@@ -215,11 +215,25 @@ describe('computeStats', () => {
   });
 });
 
-describe('applyPercentModifiers', () => {
-  it('adds flat and increased, multiplies more', () => {
-    expect(applyPercentModifiers(10, [])).toBe(10);
-    expect(applyPercentModifiers(10, [{ target: 'damage', kind: 'increased', value: 20 }, { target: 'damage', kind: 'flat', value: 5 }])).toBe(35);
-    expect(applyPercentModifiers(0, [{ target: 'damage', kind: 'more', value: 50 }, { target: 'damage', kind: 'more', value: 20 }])).toBeCloseTo(80);
+describe('contextualStat', () => {
+  it('equals the computed stat without conditionals, for every stat', () => {
+    const h = hero((x) => {
+      x.tree.allocated.push('glass_cannon', 'bastion_of_iron', 'deadeye', 'iron_flesh', 'the_black_library');
+      x.mind.virtue = 'powerful';
+      x.level = 7;
+    });
+    const s = computeStats(h, { light: 10 });
+    for (const k of STAT_KEYS) expect(contextualStat(s, k), k).toBe(s.stats[k]);
+  });
+
+  it('folds conditionals into the uncollapsed layers (more stays multiplicative)', () => {
+    const s = computeStats(hero((h) => h.tree.allocated.push('glass_cannon', 'beast_slayer')));
+    expect(s.stats.damage).toBe(40);
+    const vsBeast = s.conditional.filter((m) => m.when?.versusTags?.includes('beast'));
+    expect(contextualStat(s, 'damage', vsBeast)).toBe(68);
+    expect(contextualStat(s, 'maxHp', vsBeast)).toBe(s.stats.maxHp);
+    const dodge = computeStats(hero((h) => h.tree.allocated.push('iron_flesh')));
+    expect(contextualStat(dodge, 'dodge', [{ target: 'dodge', kind: 'flat', value: 5 }])).toBe(7); // (5 + 5) × 0.7
   });
 });
 
