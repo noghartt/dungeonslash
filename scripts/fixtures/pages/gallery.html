@@ -57,6 +57,7 @@ const variantName = q.get('variant');
 if (variantName === 'empty') { assets.length = 0; groups = []; }
 if (variantName === 'nopalette') manifestPalette = [];
 if (variantName === 'emptygroup') groups.push('ghost');
+if (variantName === 'dots') { assets.length = 0; for (const id of ['..', 'a/../b']) def('..', id, 8, 8, (ctx) => { ctx.fillStyle = PALETTE[2]; ctx.fillRect(0, 0, 8, 4); ctx.fillStyle = PALETTE[4]; ctx.fillRect(0, 4, 8, 4); }); groups = ['..']; }
 if (variantName === 'badsize') assets[0].w = 0;
 const wanted = location.hash.slice(1);
 const app = document.getElementById('app');

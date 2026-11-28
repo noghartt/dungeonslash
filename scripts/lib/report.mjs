@@ -16,4 +16,5 @@ export function table(header, rows) {
 
 export const fmt = (n, d = 1) => (Number.isFinite(n) ? n.toFixed(d) : String(n));
 export const pct = (f, d = 1) => `${(f * 100).toFixed(d)}%`;
-export const slug = (s) => String(s).replace(/[^a-z0-9._-]+/gi, '_').replace(/^_+|_+$/g, '') || 'x';
+/** Safe single path segment: only [a-z0-9._-], no leading dots (so never '.' or '..'), never empty. */
+export const slug = (s) => String(s).replace(/[^a-z0-9._-]+/gi, '_').replace(/^[_.]+|_+$/g, '') || 'x';

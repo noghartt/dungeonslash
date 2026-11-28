@@ -185,11 +185,13 @@ function analyse(item, declaredMap, palette) {
 let base, browser;
 const report = { url: null, page: values.page, t: Number(values.t), palette: 0, groups: [], assets: [], pageErrors: [], summary: {} };
 let hardFail = false;
+let outReady = false; // report.json is only written into a directory that prepareOutDir accepted
 try {
+  prepareOutDir(values.out); // first: a refused --out must stop everything before any file is written
+  outReady = true;
   base = await resolveBase(values.url, process.cwd());
   report.url = base.url;
   browser = await launchBrowser();
-  prepareOutDir(values.out);
 
   // 1. manifest from the un-filtered page
   const first = await openGroup(browser, base.url, null);
@@ -223,12 +225,16 @@ try {
       await again.page.close();
     }
     const dir = join(values.out, slug(group));
+    const used = new Set();
     for (const [i, r] of results.entries()) {
       if (!r._png) continue;
       const m = Math.max(r.w, r.h);
       const k = values.scale ? Number(values.scale) : Math.max(1, Math.min(16, Math.floor(384 / m)));
       const up = k > 1 ? scaleNearest(r._png.data, r.w, r.h, k) : { width: r.w, height: r.h, data: r._png.data };
-      writePng(join(dir, `${r.key.slice(r.key.indexOf('/') + 1).replace(/[^a-z0-9._-]+/gi, '__')}.png`), up.width, up.height, up.data);
+      let file = slug(r.key.slice(r.key.indexOf('/') + 1));
+      for (let n = 2; used.has(file); n++) file = `${slug(r.key.slice(r.key.indexOf('/') + 1))}-${n}`; // distinct ids that slug alike
+      used.add(file);
+      writePng(join(dir, `${file}.png`), up.width, up.height, up.data);
     }
     const levels = items.map((it) => {
       const r = results.find((x) => x.key === it.key);
@@ -267,8 +273,7 @@ for (const e of [...new Set(report.pageErrors)]) console.log(c.red(`page error: 
 const errors = report.assets.filter((r) => r.flags.some((f) => f.level === 'error')).length;
 const warnings = report.assets.filter((r) => r.flags.some((f) => f.level === 'warn')).length;
 report.summary = { assets: report.assets.length, errors, warnings, pageErrors: report.pageErrors.length };
-mkdirSync(values.out, { recursive: true });
-writeFileSync(join(values.out, 'report.json'), JSON.stringify(report, null, 2));
+if (outReady) writeFileSync(join(values.out, 'report.json'), JSON.stringify(report, null, 2));
 const fail = hardFail || errors > 0 || report.pageErrors.length > 0 || (values.strict && warnings > 0);
 console.log(`\nart:check ${fail ? c.red('FAILED') : c.green('ok')}: ${report.assets.length} assets, ${errors} with errors, ${warnings} with warnings, ${report.pageErrors.length} page errors -> ${values.out}/ (report.json, <group>/_sheet.png)`);
 process.exit(fail ? 1 : 0);

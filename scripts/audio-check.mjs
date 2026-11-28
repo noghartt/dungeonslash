@@ -16,7 +16,7 @@
 // (first-pass offset). One render of intro + loop + 0.5 s is made and the sample step / level across the barline at
 // t = intro + loop is compared with the local step (the sequencer schedules continuously across wraps, so the seam is
 // measured inside a single render, not between the start and end of a truncated capture).
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseCli } from './lib/args.mjs';
 import { f32FromBase64, measure, renderPlot, seamAt } from './lib/audio.mjs';
@@ -63,11 +63,13 @@ const renderInPage = (page, kind, id, secs, intensity) => page.evaluate(async (k
 let base, browser;
 const report = { url: null, page: values.page, seconds, items: [], pageErrors: [], summary: {} };
 let hardFail = false;
+let outReady = false; // report.json is only written into a directory that prepareOutDir accepted
 try {
+  prepareOutDir(values.out); // first: a refused --out must stop everything before any file is written
+  outReady = true;
   base = await resolveBase(values.url, process.cwd());
   report.url = base.url;
   browser = await launchBrowser();
-  prepareOutDir(values.out);
   const page = await browser.newPage();
   const sink = watchPage(page);
   await page.goto(base.url + values.page, { waitUntil: 'load' });
@@ -166,8 +168,7 @@ for (const e of [...new Set(report.pageErrors)]) console.log(c.red(`page error: 
 const errors = report.items.filter((i) => lvl(i) === 'error').length;
 const warnings = report.items.filter((i) => lvl(i) === 'warn').length + (report.balance ? 1 : 0);
 report.summary = { items: report.items.length, errors, warnings, pageErrors: report.pageErrors.length };
-mkdirSync(values.out, { recursive: true });
-writeFileSync(join(values.out, 'report.json'), JSON.stringify(report, (k, v) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : v), 2));
+if (outReady) writeFileSync(join(values.out, 'report.json'), JSON.stringify(report, (k, v) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : v), 2));
 const fail = hardFail || errors > 0 || report.pageErrors.length > 0 || (values.strict && warnings > 0);
 console.log(`\naudio:check ${fail ? c.red('FAILED') : c.green('ok')}: ${report.items.length} items, ${errors} with errors, ${warnings} warnings, ${report.pageErrors.length} page errors -> ${values.out}/ (report.json, tracks/*.png, sfx/*.png)`);
 process.exit(fail ? 1 : 0);

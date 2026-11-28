@@ -5,9 +5,8 @@
 // Usage: pnpm tools:selftest
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
 import { BOUNDARY_FIXTURES } from './fixtures/boundaries.mjs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { measure, seamAt } from './lib/audio.mjs';
 import { prepareOutDir } from './lib/outdir.mjs';
 import { Canvas, imageStats, scaleNearest } from './lib/image.mjs';
@@ -29,11 +28,12 @@ const check = async (name, fn) => {
   try { await fn(); results.push({ name, ok: true }); } catch (e) { results.push({ name, ok: false, msg: e.message }); }
 };
 const must = (cond, msg) => { if (!cond) throw new Error(msg); };
-const sh = (args) => new Promise((resolve) => {
-  const p = spawn(process.execPath, args, { env: { ...process.env, NO_COLOR: '1' } });
+const REPO = process.cwd();
+const sh = (args, { cwd } = {}) => new Promise((done) => {
+  const p = spawn(process.execPath, args, { cwd, env: { ...process.env, NO_COLOR: '1' } });
   let out = '';
   p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
-  p.on('close', (code) => resolve({ code, out }));
+  p.on('close', (code) => done({ code, out }));
 });
 const json = (p) => JSON.parse(readFileSync(p, 'utf8'));
 
@@ -133,19 +133,28 @@ try {
     const u = await sh(['scripts/audio-check.mjs', '--url', U, '--out', `${OUT}/audio-unknown`, 'nope']);
     must(u.code === 1 && u.out.includes('unknown id'), 'unknown id selection must fail');
   });
-  await check('tools never delete a directory they do not own (--out src, sentinel files, cwd)', async () => {
-    const sentinel = `${OUT}/sentinel`;
-    mkdirSync(sentinel, { recursive: true });
-    writeFileSync(`${sentinel}/keep.txt`, 'precious');
-    const probes = [['scripts/art-check.mjs'], ['scripts/audio-check.mjs'], ['scripts/e2e.mjs', ...scen, 'flow']];
+  await check('tools never write into or delete a directory they do not own (temp project: --out src|.|..|scripts|/|sentinel)', async () => {
+    // a throw-away "project" with files that must survive; tools run with it as cwd (never probe the real repository)
+    const proj = resolve(`${OUT}/proj`);
+    const files = { 'package.json': '{}', 'src/main.tsx': 'x', 'scripts/tool.mjs': 'y', 'report.json': 'precious', 'src/report.json': 'precious', 'scripts/report.json': 'precious', 'sentinel/keep.txt': 'precious' };
+    for (const [f, text] of Object.entries(files)) { mkdirSync(dirname(join(proj, f)), { recursive: true }); writeFileSync(join(proj, f), text); }
+    const T = (n) => join(REPO, 'scripts', n);
+    const scenAbs = ['--scenarios', join(REPO, 'scripts/fixtures/scenarios')];
+    const probes = [[T('art-check.mjs')], [T('audio-check.mjs')], [T('e2e.mjs'), ...scenAbs, 'flow']];
     for (const [tool, ...rest] of probes) {
-      for (const out of [sentinel, 'src', '.', 'scripts']) {
-        const r = await sh([tool, '--url', U, '--out', out, ...rest]);
+      for (const out of ['sentinel', 'src', '.', '..', 'scripts', '/']) {
+        const r = await sh([tool, '--url', U, '--out', out, ...rest], { cwd: proj });
         must(r.code !== 0 && /refusing/.test(r.out), `${tool} --out ${out} should refuse:\n${r.out}`);
       }
     }
-    must(readFileSync(`${sentinel}/keep.txt`, 'utf8') === 'precious', 'sentinel file was touched');
-    must(existsSync('src/main.tsx') && existsSync('scripts/e2e.mjs'), 'source files were deleted!');
+    for (const [f, text] of Object.entries(files)) must(readFileSync(join(proj, f), 'utf8') === text, `${f} was modified`);
+    must(!existsSync(join(proj, 'src/.ds-tool-output')) && !existsSync(join(proj, 'sentinel/.ds-tool-output')), 'marker written into a refused directory');
+    // a group named '..' must not escape --out
+    const esc = await sh([T('art-check.mjs'), '--url', U, '--page', '/gallery.html?variant=dots', '--out', 'out/art'], { cwd: proj });
+    must(esc.code === 0, `dots variant should run:\n${esc.out}`);
+    must(existsSync(join(proj, 'out/art/x/_sheet.png')), 'sheet of group ".." should land in out/art/x/');
+    must(!existsSync(join(proj, 'out/_sheet.png')) && !existsSync(join(proj, '_sheet.png')), 'a dot-segment group escaped --out');
+    must(readFileSync(join(proj, 'report.json'), 'utf8') === 'precious', 'report.json outside --out was overwritten');
     // an owned directory is reused and cleared; unrelated siblings of an e2e scenario survive
     const owned = `${OUT}/owned`;
     const a = await sh(['scripts/art-check.mjs', '--url', U, '--out', owned]);
