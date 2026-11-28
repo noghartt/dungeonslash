@@ -8,14 +8,37 @@ export const fail = <T = never>(reason: Extract<Result<T>, { ok: false }>['reaso
 
 /**
  * Run a multi-step action in place and roll the whole state back when it fails (or throws), so failing actions
- * leave the state untouched (types.ts rule 4). On success references into the state stay valid; on failure the
- * top-level fields are restored from a snapshot.
+ * leave the state untouched (types.ts rule 4). The rollback is a journal of every object and array reachable from
+ * the state before the action (identity → its own fields): on failure each one gets its fields back, so the graph is
+ * restored with the ORIGINAL objects in their original places (references callers hold stay valid and keep their
+ * meaning, even after splices); objects the action created simply become unreachable.
  */
 export function transact<T>(state: GameState, fn: (draft: GameState) => Result<T>): Result<T> {
-  const snapshot = structuredClone(state);
+  const journal = new Map<object, unknown[] | Record<string, unknown>>();
+  const record = (value: unknown): void => {
+    if (typeof value !== 'object' || value === null || journal.has(value)) return;
+    if (Array.isArray(value)) {
+      journal.set(value, value.slice());
+      for (const v of value) record(v);
+    } else {
+      const own = { ...(value as Record<string, unknown>) };
+      journal.set(value, own);
+      for (const v of Object.values(own)) record(v);
+    }
+  };
+  record(state);
   const restore = (): void => {
-    for (const key of Object.keys(state) as (keyof GameState)[]) delete state[key];
-    Object.assign(state, snapshot);
+    for (const [obj, fields] of journal) {
+      if (Array.isArray(obj)) {
+        const saved = fields as unknown[];
+        obj.length = saved.length;
+        for (let i = 0; i < saved.length; i++) obj[i] = saved[i];
+      } else {
+        const o = obj as Record<string, unknown>;
+        for (const key of Object.keys(o)) if (!(key in (fields as Record<string, unknown>))) delete o[key];
+        Object.assign(o, fields);
+      }
+    }
   };
   let result: Result<T>;
   try {

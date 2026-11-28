@@ -86,5 +86,9 @@ export async function run(t) {
   await t.click('body-part-legR');
   await t.assert(await t.exists('body-wound-w2'), 'leg fracture still listed');
   await t.assert(!(await t.exists('body-wound-w1')), 'arm wound filtered out');
+  await t.assert(!(await t.exists('body-status-bleed')), 'the arm bleed is filtered out too');
+  await t.click('body-part-armL');
+  await t.assert(await t.exists('body-wound-w1'), 'mangled arm listed for the left arm');
+  await t.assert(await t.exists('body-status-bleed'), 'the bleeding limb shows its bleed (and its treatment) when selected');
   await t.screenshot('body-leg');
 }

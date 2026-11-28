@@ -14,6 +14,7 @@ import {
   VAULT_UPGRADE_COSTS,
 } from '../../data/shops';
 import {
+  BODY_PARTS,
   STASH_BASE_ROWS,
   STASH_MAX_ROWS,
   STASH_ROWS_PER_UPGRADE,
@@ -25,7 +26,7 @@ import {
   type RuneId,
   type ServiceId,
 } from '../../data/ids';
-import { addStress, cureAffliction, fitProsthetic, healBody, healWound, removeTrauma } from '../body';
+import { addStress, cureAffliction, partMaxHp, fitProsthetic, healBody, healWound, removeTrauma } from '../body';
 import { createItem } from '../items';
 import { autoPlace, carriedItems, discard, stow } from '../inventory';
 import { computeStats } from '../stats';
@@ -90,7 +91,18 @@ function heroMaxHp(hero: Hero): number {
   return computeStats(hero).stats.maxHp;
 }
 
-const stressReliefPrice = (stress: number): number => STRESS_RELIEF_BASE + Math.ceil(stress * STRESS_RELIEF_PER_POINT);
+/** Chapel price for relieving `stress` points (the Vigil of Ash relieves everything). */
+export const stressReliefPrice = (stress: number): number => STRESS_RELIEF_BASE + Math.ceil(stress * STRESS_RELIEF_PER_POINT);
+
+/**
+ * Is there anything for a full treatment to do? A wound the Surgeon heals, or HP missing from a part that can heal
+ * (intact parts below their maximum; a severed limb's 0 HP is not missing, it is gone).
+ */
+export function somethingToHeal(hero: Hero): boolean {
+  if (hero.body.wounds.some((w) => woundSurgeonCost(w.type) !== undefined)) return true;
+  const maxHp = heroMaxHp(hero);
+  return BODY_PARTS.some((p) => hero.body.parts[p].condition === 'ok' && hero.body.parts[p].hp < partMaxHp(maxHp, p));
+}
 
 function healAllPrice(hero: Hero): number {
   let price = 0;
@@ -170,9 +182,7 @@ export function listServices(state: GameState, building: BuildingId): ServiceOff
     }
     case 'surgeon': {
       const wounds = hero.body.wounds.filter((w) => woundSurgeonCost(w.type) !== undefined);
-      const maxHp = heroMaxHp(hero);
-      const hurt = Object.values(hero.body.parts).reduce((s, p) => s + p.hp, 0) < maxHp;
-      out.push(offer('heal_wounds', { kind: 'none' }, 'Full treatment', 'Every wound the Surgeon can mend, mended; every part stitched to full.', healAllPrice(hero), gold, away ?? (wounds.length === 0 && !hurt ? 'unavailable' : undefined)));
+      out.push(offer('heal_wounds', { kind: 'none' }, 'Full treatment', 'Every wound the Surgeon can mend, mended; every part stitched to full.', healAllPrice(hero), gold, away ?? (somethingToHeal(hero) ? undefined : 'unavailable')));
       for (const w of wounds) {
         const where = w.part ?? w.eye ?? '';
         out.push(offer('treat_wound', { kind: 'wound', woundId: w.id }, `Treat ${w.type}${where ? ` (${where})` : ''}`, 'Remove this wound.', woundSurgeonCost(w.type) ?? 0, gold, away));
@@ -223,6 +233,7 @@ export function treat(state: GameState, service: ServiceId, target: ServiceTarge
     default:
       break;
   }
+  if (service === 'heal_wounds' && !somethingToHeal(state.hero!)) return fail('unavailable', 'nothing the Surgeon can mend');
   const result = transact(state, (draft) => {
     const hero = draft.hero as Hero;
     switch (service) {

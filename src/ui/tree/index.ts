@@ -9,6 +9,7 @@ export {
   ZOOMS,
   conditionalLines,
   diffStats,
+  fightInProgress,
   kindLabel,
   nodeStates,
   nodeText,
