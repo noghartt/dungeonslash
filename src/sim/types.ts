@@ -271,7 +271,13 @@ export type TriggerEvent =
   | 'spellCast'
   | 'corpseCreated'
   | 'roomEntered'
-  | 'deathsDoor';
+  | 'deathsDoor'
+  // contract-2 (bloodlust, hemophobia, martyrdom-style bonuses without hard-coded ids)
+  | 'dismember' // own attack severs, decapitates or gibs a part
+  | 'goreSeen' // any dismember / gib event happens on the field, whoever caused it
+  | 'woundTaken' // the owner receives a persistent wound
+  | 'afflicted' // the owner's resolve test ends in an affliction
+  | 'virtuous'; // … or in a virtue
 
 /** "On X, (chance) do effects". Effects default to the trigger's natural target (see `Effect.to`). */
 export interface TriggeredEffect {
@@ -287,6 +293,13 @@ export interface TriggeredEffect {
  * afflictions, virtues, wounds, statuses, prosthetics, temporary buffs.
  */
 export interface Bonus {
+  /**
+   * contract-2, IN-FIGHT RULE: a bonus that starts and ends inside a fight (`StatusDef.bonus`, `buff` effects with
+   * `turns`, `EnemyPartDef.lostBonus`, `BossPhaseDef.bonus`) may target StatKeys ONLY. Attribute targets there are
+   * a data error (registries test for it) and are ignored by the engine: attributes are folded into stats once,
+   * by `computeStats`, before the fight. Everything that lives outside a fight (tree, items, wounds, traumas,
+   * afflictions, run buffs with `rooms` / `fights`) may target attributes freely.
+   */
   modifiers?: Modifier[];
   /** Rule flags (keystones and friends) the sim checks by id. */
   rules?: RuleFlagId[];
@@ -630,6 +643,12 @@ export type Equipment = Record<EquipSlot, ItemInstance | null>;
  *    (village or Rest room only) and is the only place spells can be cast from. Length = `scrollSlots` stat;
  *    `syncScrollSlots` (sim/inventory) resizes it and returns overflow to the inventory.
  *  - Hands: `mainHand` is held by `armR`, `offHand` by `armL` (choice; GDD §4.1 "items in that hand unusable").
+ *  - contract-2, the secure pouch: there is exactly ONE pouch per save, created by `createHero` and equipped in the
+ *    `pouch` slot for good. It cannot be unequipped, moved, stowed, sold or discarded (`slot_blocked`), no other
+ *    item fits the slot, shops never stock pouch bases and loot never drops them; `loseCarried` keeps it and its
+ *    contents. Its SIZE is owned by `VillageState.pouchLevel`: `createItem` always makes the 2×2 grid, and
+ *    `upgradePouch` (sim/village) raises the level and resizes the equipped pouch's `contents` grid to 3×3 in the
+ *    same action (items keep their cells). A nested container still obeys the nesting rule inside the pouch.
  */
 export interface HeroInventory {
   equipment: Equipment;
@@ -712,6 +731,13 @@ export interface ContainerProps {
   filter?: ItemFilter;
   /** Can only be placed in the stash (`relic_case`). */
   stashOnly?: boolean;
+  /**
+   * contract-2: stack cap for items INSIDE this container, replacing the item base's `maxStack` when larger
+   * (`coin_purse`: "coins only, huge stack", GDD §7.1). Grid-level code finds it through `Grid.owner.baseId`.
+   * Taking a stack out into a grid with a smaller cap splits it (`moveItem` moves at most what fits; `autoPlace`
+   * / `stow` spread the rest over further stacks).
+   */
+  stackLimit?: number;
 }
 
 export type UseContext = 'combat' | 'dungeon' | 'village';
@@ -962,8 +988,8 @@ export type Effect = EffectBase &
       }
     /** Remove statuses. For `bleed`, `maxSeverity` 'light' leaves heavy bleeds (bandage vs tourniquet). */
     | { kind: 'cleanse'; statuses: StatusId[] | 'negative'; maxSeverity?: BleedSeverity }
-    /** Inflict a persistent wound, reduced by `injuryResist`. */
-    | { kind: 'wound'; wound: WoundId; part?: PartSelector }
+    /** Inflict a persistent wound, reduced by `injuryResist`. `eye` (contract-2) picks the eye of eye wounds. */
+    | { kind: 'wound'; wound: WoundId; part?: PartSelector; eye?: EyeId }
     /** Field-treat one wound of this type (see `WoundDef.treatedBy` / `treatedInto`). */
     | { kind: 'treatWound'; wound: WoundId }
     /** Push (positive) or pull (negative) the receiver by ranks; on `self`, step back / forward. */
@@ -988,8 +1014,16 @@ export type Effect = EffectBase &
     | { kind: 'loot'; table: LootTableId }
     | { kind: 'removeItem'; baseId: ItemBaseId; count?: number }
     | { kind: 'trauma'; trauma: TraumaId | 'randomNegative' | 'randomPositive'; remove?: boolean }
-    /** Starts a fight (events, mimics, ambush curios). */
+    /**
+     * Starts a fight (events, mimics, ambush curios). contract-2: `encounterId` is an id of ENCOUNTERS
+     * (src/data/enemies) or a CreatureId, meaning a lone creature of that kind at the current depth.
+     */
     | { kind: 'combat'; encounterId: EncounterId }
+    /**
+     * contract-2: push the receiver's ATB gauge by `amount` points (ATB_GAUGE_MAX = one action; negative delays:
+     * the "interrupts / staggers" of `shoot`, GDD §5.1; positive hastens). Clamped to 0..ATB_GAUGE_MAX.
+     */
+    | { kind: 'gauge'; amount: number }
     /** Sets a story flag in `GameState.flags`. */
     | { kind: 'flag'; key: string; value: boolean | number | string }
   );
@@ -1171,6 +1205,8 @@ export interface EnemyDef {
   size: 1 | 2;
   /** Base stats at depth 1; missing keys are 0 (critMult 150, speed 100). */
   stats: Partial<StatBlock>;
+  /** contract-2: attributes for `Amount.attr` and checks; missing ones are 10. Usually omitted. */
+  attributes?: Partial<Attributes>;
   /** Per depth beyond 1: % more HP and damage. */
   scaling: { hpPct: number; damagePct: number };
   /** Parts; for non-boss plans the ids must be BODY_PLAN_PARTS[bodyPlan]. */
@@ -1226,6 +1262,11 @@ export type TacticCondition =
   | { kind: 'selfPartCondition'; part: BodyPartId; condition: PartCondition }
   | { kind: 'selfStatus'; status: StatusId; present: boolean }
   | { kind: 'selfDeathsDoor'; present: boolean }
+  /** contract-2: permanently Blind or under the `blind` status (cannot read most scrolls). */
+  | { kind: 'selfBlind'; present: boolean }
+  /** contract-2: an affliction / a virtue is active. */
+  | { kind: 'selfAffliction'; present: boolean }
+  | { kind: 'selfVirtue'; present: boolean }
   | { kind: 'selfEssencePct'; op: Comparison; value: number }
   | { kind: 'stress'; op: Comparison; value: number }
   | { kind: 'enemyCount'; op: Comparison; value: number }
@@ -1312,8 +1353,22 @@ export interface Combatant {
   level: number;
   tier: EnemyTier;
   tags: CreatureTag[];
-  /** Front rank it stands in; a size-2 creature also fills `rank + 1`. The hero is always rank 1. */
+  /**
+   * Front rank it stands in; a size-2 creature also fills `rank + 1`.
+   * contract-2, the hero's side: it has ranks like the enemy side. Alone, the hero stands in rank 1. A summon on
+   * the hero's side (`summoned_bone_thrall`; at most one at a time) stands IN FRONT: it takes rank 1 and the hero
+   * steps back to rank 2 (`move` events), and returns to rank 1 when the summon dies or expires. Enemy skills aim
+   * at hero-side ranks through their `TargetSpec.ranks` exactly as hero skills aim at enemy ranks: a melee skill
+   * (ranks [1]) hits the thrall, a ranged one ([1, 2] …) can pick the hero. The hero's own skills ignore the
+   * hero's rank (`SkillDef.userRanks` is for enemies).
+   */
   rank: Rank;
+  /**
+   * contract-2: attributes for the fight (`Amount.attr`, spell attribute requirements, flee checks): the hero's
+   * final attributes from `computeStats` at fight start (refreshed when the engine recomputes the hero's stats),
+   * an enemy's `EnemyDef.attributes` with 10 for missing ones. Omitted = all 10.
+   */
+  attributes?: Attributes;
   size: 1 | 2;
   parts: CombatantPart[];
   /** Hero only. */
@@ -1359,6 +1414,11 @@ export type CombatOutcome = 'victory' | 'defeat' | 'fled';
 
 /** Inputs of `createCombat`. */
 export interface CombatContext {
+  /**
+   * contract-2: the ONLY source of the fight's randomness. `createCombat` seeds `CombatState.rng` from it
+   * (`seedRng(seed)`); sim/run derives it from the run seed and the room (`hashSeed(run.seed, depth, nodeId,
+   * 'fight', attempt)`), never from `run.rng`.
+   */
   seed: number;
   /** Run light 0–100 at fight start. */
   light: number;
@@ -1378,6 +1438,11 @@ export interface CombatContext {
  */
 export interface CombatState {
   id: InstanceId;
+  /**
+   * contract-2: EVERY roll of the fight draws from this stream and from nothing else (ADR 0004: same state +
+   * same commands ⇒ same events, also after a save / load in mid-fight). Calls the engine makes into other areas
+   * (sim/body, sim/items loot) get `{ rng: state.rng, ids }`.
+   */
   rng: RngState;
   context: CombatContext;
   /** Actions resolved so far (all sides). */
@@ -1571,6 +1636,8 @@ export type CombatEvent =
   | { type: 'death'; target: CombatantId; killer?: CombatantId; cause: DeathCause; leavesCorpse: boolean }
   | { type: 'corpseConsumed'; target: CombatantId; by: CombatantId }
   | { type: 'move'; target: CombatantId; from: Rank; to: Rank }
+  /** contract-2: a `gauge` effect moved a combatant on the turn-order strip (stagger / haste). `gauge` is the value after. */
+  | { type: 'gauge'; actor?: CombatantId; target: CombatantId; delta: number; gauge: number }
   | { type: 'summon'; actor?: CombatantId; combatant: Combatant }
   /** A boss changes form (`vicar_sanguis` → beast). */
   | { type: 'phaseChange'; target: CombatantId; phase: number; form: string; text: string }
@@ -1706,13 +1773,41 @@ export interface StatCheck {
 
 /** A requirement to pick a choice. */
 export interface ChoiceRequirement {
+  /** The hero carries at least one of this item (kept unless `consumesItem`). */
   item?: ItemBaseId;
   /** The item is spent when chosen. */
   consumesItem?: boolean;
+  /**
+   * A PRICE in carried `gold_coins`: the choice is enabled only when the hero carries that many, and they are
+   * taken when the choice is picked (before any check is rolled). Outcomes therefore never repeat the cost as a
+   * negative `gold` effect (`gold` effects only ever give coins).
+   */
   gold?: number;
+  /**
+   * A PRICE in HP, paid when the choice is picked (from the torso first; it can put the hero on Death's Door but
+   * the choice is disabled when total HP ≤ the price). Outcomes never repeat it as a `damage` effect.
+   */
   hp?: number;
   attributes?: Partial<Attributes>;
+  /** The story flag must be set (truthy). */
   flag?: string;
+  // --- contract-2 (all optional; every given field must hold) ---
+  /**
+   * contract-3 (settles #51 / #62 / #64): `gold` is paid by default, like `hp`. Set this to `false` for the rare
+   * choice that only wants to SEE the purse (a minimum that is not spent); `true` is the default and may be
+   * written out for clarity.
+   */
+  consumesGold?: boolean;
+  /** The story flag must be unset / falsy. */
+  notFlag?: string;
+  /** The hero has this trauma / is of this origin. */
+  trauma?: TraumaId;
+  origin?: OriginId;
+  /** The run's light band is one of these. */
+  lightBands?: LightBand[];
+  /** Stress window, inclusive. */
+  stressMin?: number;
+  stressMax?: number;
 }
 
 export interface EventOutcomeDef {
@@ -1752,6 +1847,9 @@ export interface EventDef {
   weight: number;
   /** At most once per expedition. */
   once?: boolean;
+  /** contract-2: spawn gates on story flags (`GameState.flags`): only offered when set / when not set. */
+  requiresFlag?: string;
+  excludesFlag?: string;
   choices: EventChoiceDef[];
 }
 
@@ -1793,6 +1891,21 @@ export type RoomDetail =
  * `loot`: the loot grid is open · `done`: nothing left, the player may move on.
  */
 export type RoomPhase = 'prompt' | 'combat' | 'loot' | 'done';
+
+/**
+ * contract-2, AFTER A FIGHT (applied by `advanceCombat` in sim/run on the call that returns `combatEnd`):
+ *  - `victory`: XP, `room.loot` filled, `room.phase` 'loot' (or 'done' when there is none); a boss sets
+ *    `run.status` 'aftermath' once the room is left.
+ *  - `defeat`: `die(state, cause)` is called by `advanceCombat` itself: `run.status` 'dead', `lastRun` filled.
+ *    Callers never call `die` after a fight.
+ *  - `fled`: the hero backs out the way they came. `run.room` is cleared, `run.status` is 'map',
+ *    `run.position` goes back to `run.previous` (null on the first row) and the node is NOT marked visited.
+ *    The room can be entered again (or another path taken): entering pays light and hunger again and the fight
+ *    starts over from the room's seed with the enemies at full strength (attempt counter + 1 in the fight
+ *    seed). Wounds, stress, spent items and the light burnt are kept. Fleeing is refused (`cannot_flee`) where
+ *    `CombatContext.canFlee` is false (bosses).
+ */
+export type AfterFight = CombatOutcome;
 
 /** The room the hero is in. Generated on entry from the node's seed. */
 export interface RoomState {
@@ -1863,6 +1976,10 @@ export interface RunState {
   map: LevelMap;
   /** Node the hero is in / last visited; null before the first room of a level. */
   position: RoomId | null;
+  /** contract-2: the node the hero stood in before entering `position` (where a fled fight returns to). */
+  previous?: RoomId | null;
+  /** contract-2: times each room's fight was started (fled fights restart with a new seed). Missing = 0. */
+  attempts?: Record<RoomId, number>;
   room: RoomState | null;
   /** 0–100 (GDD §9.1). */
   light: number;
@@ -2010,7 +2127,10 @@ export interface VillageState {
   stash: Grid;
   /** Vault upgrades bought (0–7). */
   vaultLevel: number;
-  /** Secure pouch upgrades bought (0 = 2×2, 1 = 3×3). */
+  /**
+   * Secure pouch upgrades bought (0 = 2×2, 1 = 3×3). contract-2: this is the source of truth for the pouch
+   * size; `upgradePouch` resizes the equipped pouch's grid with it (see `HeroInventory`).
+   */
   pouchLevel: number;
   shops: Partial<Record<ShopId, ShopState>>;
   unlockedDungeons: DungeonId[];
@@ -2043,6 +2163,29 @@ export interface Hero {
   statuses: StatusInstance[];
   inventory: HeroInventory;
   tactics: TacticRule[];
+}
+
+/**
+ * contract-2: what a consumable used outside combat is applied to (`useItem` in sim/run). Which field is needed
+ * depends on the item's effects: `treatWound` → `woundId`; `coatWeapon` → `weaponId` (default: main hand);
+ * `respec` (`lethe_water`) → `nodeId`, the tree node to refund: `useItem` checks `canRefund`, calls `refundNode`
+ * and only then spends the item, so the lethe rule lives in the sim, not in the UI.
+ */
+export interface UseItemTarget {
+  woundId?: InstanceId;
+  weaponId?: InstanceId;
+  combatantId?: CombatantId;
+  nodeId?: TreeNodeId;
+}
+
+/** contract-2: a problem `validateTactics` (sim/combat) found in one rule. */
+export interface TacticProblem {
+  /** Index of the rule in the list. */
+  index: number;
+  ruleId: InstanceId;
+  /** `error`: the rule can never work (unknown id, malformed); `warning`: not usable with the current loadout. */
+  severity: 'error' | 'warning';
+  message: string;
 }
 
 /** Options of a new game (title screen, `__ds.newGame`). */
