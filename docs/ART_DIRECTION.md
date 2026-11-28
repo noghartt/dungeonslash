@@ -80,10 +80,10 @@ show: actors are big enough that equipment pieces, a missing arm, a lost eye or 
 | Item grid cell | **24×24** | icon canvas = 24·w × 24·h (1×1 24², 1×2 24×48, 2×2 48², 3×2 72×48); 1 px clear margin inside the cell, outline included |
 | Status / wound icons | 12×12 | 1 px ink outline, readable at 1× |
 | Skill / spell icons | 24×24 | |
-| Portrait | 48×48 | bust from the hero rig, framed |
+| Portrait | 32 / 48 / 64 | `heroPortrait(look, { size, frame })`: a bust drawn for its size (not a scaled sprite), same look as the doll |
 | Body diagram | 48×96 | parts coloured by condition |
 | UI frames | corner 9, border 5 (iron) / 7 (bone), padding ≥ 3 | `frames.ts`; buttons ≥ 16 tall |
-| Fonts | canvas: 3×5 (`font.ts`, ×2 for damage numbers); DOM: Silkscreen / Tiny5 body, Jacquard 12/24 + Jacquarda Bastarda 9 titles | text never smaller than the 3×5 font |
+| Fonts | canvas: 3×5 (`font.ts`, ×2 for damage numbers); DOM: VT323 headings/names/buttons, Tiny5 body, Silkscreen caps; blackletter for the logo and ceremony banners only (§11) | text never smaller than the 3×5 font |
 
 ### 4.1 Screen layout and staging (one room, one framing)
 
@@ -263,9 +263,29 @@ Gothic tracery, bone and wrought iron, wax seals, candle-lit parchment (`frames.
   scrolls, lore, the level map.
 * **Wax seal** (`waxSeal()`): `blood` wax with a stamped sigil; recolour with `swapRamp` for factions/rarity.
 * **Tracery dividers** (`divider(width, 'iron' | 'bone')`): quatrefoil bosses, dithered tapering ends.
-* Titles in blackletter (Jacquard / Jacquarda Bastarda), body in Silkscreen/Tiny5, numbers in the 3×5 canvas font
-  with an ink outline (`textBuffer`). Text colours from §3. Hover = 1-step lighter frame + `gold[3]` inner glow line;
-  pressed = 1 px down; disabled = `stone` ramp only.
+* Numbers on the canvas in the 3×5 font with an ink outline (`textBuffer`; ×2 for damage numbers). Text colours
+  from §3. Hover = 1-step lighter frame + `gold[3]` inner glow line; pressed = 1 px down; disabled = `stone` ramp
+  only.
+
+**Text rules (DOM).** The font roles live in `src/ui/theme.css` (`--ds-font-*` / `--ds-text-*`, enforced by
+`src/ui/theme.test.ts`); use the role, never a face name. The rule is legibility first: blackletter capitals misread
+at UI sizes (T→V, O→D, U→N: "Vemplar", "YON DIED"), so **anything the player must read is set in a plain pixel
+face, and blackletter is ceremony only.**
+
+| Role (`--ds-font-…`) | Face, size | Use |
+|---|---|---|
+| `heading` | VT323 16 px | headings, panel and tooltip titles, buttons, names (heroes, items, creatures) |
+| `body` | Tiny5 8 px | body text, descriptions, choice labels, event prose in panels |
+| `caps` | Silkscreen 8 px | caps labels, tabs, counters, stat keys |
+| `prose` | VT323 16 px | the combat log and longer narrative lines |
+| `big` | Pixelify Sans 16 px | large friendly text (never digits below 16 px) |
+| `display` | Jacquarda Bastarda 9, 36 px (18 px for `title`) | ceremony banners only: YOU DIED, VICTORY, phase banners |
+| `script` | Jacquarda Bastarda 9, 18 px | ceremonial flourishes, never information |
+| `logo` | Jacquard 24, 48 px | the game's logo only |
+| `ornament` | Jacquard 12 | drop caps and seals; never information |
+
+Each face is crisp only at whole multiples of its design size; do not set intermediate sizes. A new screen picks a
+role; a readable role must never name a blackletter face (the theme test fails).
 
 ## 12. Do / Don't
 
