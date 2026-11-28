@@ -249,7 +249,7 @@ sim-world's bench): the two should agree within sampling noise — a persistent 
 ## `pnpm verify`
 
 Runs typecheck, test, boundaries, build, smoke (`/`, `/gallery.html`, `/jukebox.html`) and `pnpm e2e` (all scenarios); prints one line
-per step and a final table; failing steps show the first failure (25 lines of context). `--full` adds `art:check`, `audio:check` and a short `sim:fuzz` (a step that exits 3 = "not implemented yet": sim stubs throw, or `/gallery.html` still has no `window.__gallery`, is *skipped*; `--require-all` turns the skip into a failure — use it once everything has landed);
+per step and a final table; failing steps show the first failure (25 lines of context). `--full` adds `art:check`, `audio:check` and a short `sim:fuzz` (a step that exits 3 = "not implemented yet": sim stubs throw, or `/gallery.html` still has no `window.__gallery`, is *skipped*; `--require-all` turns the skip into a failure; **implied by `--full`** now that nothing is stubbed, `--allow-skip` opts out);
 `--only a,b`, `--skip a,b`, `--bail` are available. smoke/e2e/art/audio are skipped when the build failed. This is the
 gate before every merge.
 
