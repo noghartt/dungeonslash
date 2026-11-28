@@ -1,0 +1,107 @@
+import { useState } from 'preact/hooks';
+import { game, navigate } from '../../app/game';
+import { hero } from '../../app/store';
+import type { ScreenProps } from '../../app/router';
+import { ORIGINS } from '../../data/ids';
+import type { OriginId } from '../../data/ids';
+import { Button, Modal, Tooltip } from '../base';
+
+/** Shown until src/data/origins exists (GDD §3.2). */
+const ORIGIN_BLURB: Record<OriginId, { name: string; bias: string; kit: string }> = {
+  templar: { name: 'Templar', bias: 'STR / VIT', kit: 'Longsword, kite shield, chainmail, iron sallet.' },
+  hunter: { name: 'Hunter', bias: 'AGI / PER', kit: 'Serrated cleaver, flintlock pistol, hunter coat, quicksilver bullets.' },
+  occultist: { name: 'Occultist', bias: 'INT / WIL', kit: 'Ritual dagger, grimoire catalyst, occult vestments, two scrolls.' },
+  gravedigger: { name: 'Gravedigger', bias: 'PER / LCK', kit: "Gravedigger's shovel, lantern, leather jerkin, crypt key." },
+};
+
+/** Title: new game (name + origin), continue, settings (GDD §11). */
+export function TitleScreen(_props: ScreenProps) {
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState('');
+  const [origin, setOrigin] = useState<OriginId>('templar');
+  const existing = hero.value;
+
+  const begin = (): void => {
+    setCreating(false);
+    game.newGame({ name: name.trim() || 'Nameless', origin });
+  };
+
+  return (
+    <div class="ds-screen ds-title-screen">
+      <h1 class="ds-display" data-testid="title-logo">
+        DungeonSlash
+      </h1>
+      <p class="ds-title-screen__sub">Beneath Gravenhold, the dead keep what they take</p>
+      <div class="ds-col ds-title-screen__menu">
+        <Button testid="title-new-game" variant="primary" size="large" block onClick={() => setCreating(true)}>
+          New Hunt
+        </Button>
+        <Button testid="title-continue" size="large" block disabled={!existing} onClick={() => game.continueGame()}>
+          Continue
+        </Button>
+        <Button testid="title-settings" size="large" block onClick={() => navigate('settings')}>
+          Settings
+        </Button>
+      </div>
+      {existing && (
+        <p class="ds-dim" data-testid="title-save-info">
+          {existing.name}, level {existing.level} {ORIGIN_BLURB[existing.origin].name}
+        </p>
+      )}
+      <p class="ds-title-screen__foot">v0.0.1 · every pixel and every note is generated in code</p>
+
+      <Modal
+        open={creating}
+        title="Who goes down?"
+        testid="newgame"
+        width={280}
+        onClose={() => setCreating(false)}
+        footer={
+          <>
+            <Button testid="newgame-cancel" onClick={() => setCreating(false)} sfx="ui_close">
+              Cancel
+            </Button>
+            <Button testid="newgame-begin" variant="primary" onClick={begin}>
+              Begin
+            </Button>
+          </>
+        }
+      >
+        <form
+          class="ds-col"
+          onSubmit={(e) => {
+            e.preventDefault();
+            begin();
+          }}
+        >
+          <label class="ds-field">
+            <span class="ds-label">Name</span>
+            <input
+              class="ds-input ds-grow"
+              data-testid="newgame-name"
+              maxLength={16}
+              placeholder="Nameless"
+              value={name}
+              onInput={(e) => setName(e.currentTarget.value)}
+            />
+          </label>
+          <div class="ds-divider" />
+          <span class="ds-label">Origin</span>
+          <div class="ds-row ds-wrap">
+            {ORIGINS.map((id) => (
+              <Tooltip key={id} title={ORIGIN_BLURB[id].name} content={`${ORIGIN_BLURB[id].bias}\n${ORIGIN_BLURB[id].kit}`}>
+                <Button testid={`newgame-origin-${id}`} class="ds-origin" selected={origin === id} onClick={() => setOrigin(id)}>
+                  {ORIGIN_BLURB[id].name}
+                  <span class="ds-caps ds-dim">{ORIGIN_BLURB[id].bias}</span>
+                </Button>
+              </Tooltip>
+            ))}
+          </div>
+          <p class="ds-dim" data-testid="newgame-kit">
+            {ORIGIN_BLURB[origin].kit}
+          </p>
+        </form>
+      </Modal>
+    </div>
+  );
+}
