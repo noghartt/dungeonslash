@@ -9,7 +9,7 @@
  * `bot.memory` remembers failed attempts so a refused action is not retried forever.
  */
 import { rngFrom, seedRng, type RngState } from '../../core/rng';
-import { BODY_PARTS, MVP_DUNGEONS, type ItemBaseId, type ShopId } from '../../data/ids';
+import { BODY_PARTS, LIGHT_BAND_MIN, MVP_DUNGEONS, RULE_FLAGS, type ItemBaseId, type ShopId } from '../../data/ids';
 import { partMaxHp } from '../body';
 import { findDungeon, getDungeon } from '../../data/dungeons';
 import { allocatableNodes, allocateNodeIn, computeStats } from '../stats';
@@ -49,7 +49,7 @@ export const DEFAULT_POLICY: BotPolicy = {
   maxDepth: 3,
   extractBelowHpPct: 50,
   greed: 0.5,
-  supplies: { ration: 2, return_bell: 1, torch_bundle: 2, blood_vial: 3, field_surgery_kit: 1, bandage: 2 },
+  supplies: { ration: 2, return_bell: 1, torch_bundle: 3, blood_vial: 3, field_surgery_kit: 1, bandage: 2, splint: 1, antiseptic: 2 },
   reserveGold: 40,
   bossMinLevel: 1,
   bossMinHpPct: 90,
@@ -122,7 +122,10 @@ function buySupplies(state: GameState, bot: Bot, supplies: Partial<Record<ItemBa
 function spendPoints(state: GameState, bot: Bot): BotStep | null {
   const hero = state.hero!;
   if (hero.skillPoints <= 0) return null;
-  const nodes = allocatableNodes(hero);
+  const all = allocatableNodes(hero);
+  // like sim-combat's reference veterans: plain nodes first, keystones (rule changers with a price) only when nothing else
+  const plain = all.filter((id) => !(RULE_FLAGS as readonly string[]).includes(id));
+  const nodes = plain.length > 0 ? plain : all;
   const key = `alloc:${hero.skillPoints}:${hero.tree.allocated.length}`;
   if (nodes.length === 0 || tried(bot, key)) return null;
   const id = rngFrom(bot.rng).pick(nodes);
@@ -256,8 +259,12 @@ function maintenance(state: GameState, bot: Bot): BotStep | null {
     const r = tryUse(item, `wound:${w.id}`, { woundId: w.id });
     if (r) return r;
   }
-  if (run.light < 50) {
-    const r = tryUse('torch_bundle', 'light');
+  // light (sim-combat #890: the shadowy band costs ~14 points of boss win): keep one bundle for the boss door and
+  // walk in radiant; between rooms relight below dim, spending the last bundle only when it gets dark
+  const bossNext = run.position !== null && availableMoves(run.map, run.position).some((id) => getNode(run.map, id).type === 'boss');
+  const torches = countItems(hero, 'torch_bundle');
+  if (bossNext ? run.light < LIGHT_BAND_MIN.radiant : run.light < LIGHT_BAND_MIN.dim && (torches > 1 || run.light < LIGHT_BAND_MIN.shadowy)) {
+    const r = tryUse('torch_bundle', bossNext ? 'boss-light' : 'light');
     if (r) return r;
   }
   if (run.hunger.starving) {

@@ -305,6 +305,16 @@ heroes seeing the Warden is good), veteran boss kill 45–60% (was 50–60) and 
 in band on the balance-2 tip; veteran boss kill 45% sits on the edge — EDGE, WATCH (level-4 arrivals win 64%, the
 gap is reach: 72%, with depth-2 standard deaths of the gravedigger, depth 2 being tuned for level 8).
 
+Boss door (sim-combat #890, after balance-2): the gap between sim-combat's fixture (level-3 starter wins the Warden
+59%) and the expedition (44%) was the arrival state. Light costs ~14 points in the shadowy band. Untreated wounds
+cost more: of 114 level-3 arrivals, 41 carried an unsplinted fracture, 16 an infection and 23 sepsis, and clearing
+the wounds alone took the win from 47% to 56%. The bot now keeps a torch bundle for the boss door and walks in
+radiant (mean light 85, it was ≈45). Between rooms it relights below dim, and spends its last bundle only below
+shadowy. It also buys a splint and two antiseptics after its vials, kit and bandages. Result over 1 200 first
+expeditions: level-3 arrivals win 253 of 466 = 54% (was 44%). `sim:expeditions --runs 160`: first 66% survive /
+58% reach / 29% kill (survive one point over its band: the careful proxy), veteran 65% / 72% / 51% kill / 17%
+extracted from depth 2 — the veteran kill is off the edge now.
+
 Interim numbers (before sim-combat's pass 2), sim-world levers so far: the return bell affordable (sim-items: value
 45), the bot plans its path (cheapest danger path to the boss over the DAG, unrevealed rooms at the dungeon's expected
 danger: fights cost, elites a lot unless fresh, rests/exits welcome when hurt), flees a losing
