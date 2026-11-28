@@ -13,7 +13,7 @@ import { Button, Modal } from '../base';
 import { inv } from './actions';
 import { openContainer } from './containers-state';
 import { beginDrag, splitRequest } from './drag';
-import { pointerClient, toView } from './feedback';
+import { feedback, pointerClient, toView } from './feedback';
 
 export interface MenuState {
   itemId: InstanceId;
@@ -27,6 +27,7 @@ export const discardRequest = signal<InstanceId | null>(null);
 /** Open the context menu of an owned item at a client point. */
 export function openMenu(itemId: InstanceId, clientX: number, clientY: number): void {
   const p = toView(clientX, clientY);
+  feedback.value = null;
   menu.value = { itemId, x: Math.round(p.x), y: Math.round(p.y) };
 }
 

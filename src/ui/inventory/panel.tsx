@@ -5,10 +5,14 @@
 import type { ComponentChildren } from 'preact';
 import { hero as heroSignal, state } from '../../app/store';
 import { uiSound } from '../../app/ui-sound';
-import { findGrid, quickMove } from '../../sim/inventory';
+import { countItems, findGrid, quickMove } from '../../sim/inventory';
+import { uiIcon } from '../../render/icons';
+import type { UiIconName } from '../../render/icons';
+import type { ItemBaseId } from '../../data/ids';
+import type { Hero } from '../../sim/types';
 import { baseOf, itemName } from '../../sim/items';
 import type { GridId, ItemInstance } from '../../sim/types';
-import { Button, Panel } from '../base';
+import { Button, Icon, Panel } from '../base';
 import { perform } from './actions';
 import { BeltSlots, EquipmentDoll, Pockets, ScrollSlots } from './equipment';
 import { GridView } from './grid-view';
@@ -64,9 +68,12 @@ export function InventoryPanel({ title, actions, match, bare = false, class: cls
               {pouch?.contents ? <GridView gridId={pouch.contents.id} testid="pouch" match={m} /> : <div class="inv-none">None</div>}
             </Well>
           </div>
-          <Well label="Prepared scrolls" extra={`${h.inventory.scrolls.filter(Boolean).length}/${h.inventory.scrolls.length}`}>
-            <ScrollSlots />
-          </Well>
+          <div class="inv-panel__row">
+            <Well label="Prepared scrolls" extra={`${h.inventory.scrolls.filter(Boolean).length}/${h.inventory.scrolls.length}`}>
+              <ScrollSlots />
+            </Well>
+          </div>
+          <Supplies hero={h} />
         </div>
       </div>
   );
@@ -81,6 +88,32 @@ export function InventoryPanel({ title, actions, match, bare = false, class: cls
     <Panel title={title ?? h.name} actions={actions} class={`inv-panel ${cls ?? ''}`} testid="inventory-panel">
       {body}
     </Panel>
+  );
+}
+
+const SUPPLIES: { label: string; icon: UiIconName; bases: ItemBaseId[] }[] = [
+  { label: 'Rations', icon: 'ration', bases: ['ration'] },
+  { label: 'Torches', icon: 'torch', bases: ['torch_bundle'] },
+  { label: 'Healing', icon: 'heart', bases: ['blood_vial', 'greater_blood_vial'] },
+  { label: 'Dressings', icon: 'plus', bases: ['bandage', 'tourniquet', 'splint', 'antiseptic'] },
+  { label: 'Keys', icon: 'key', bases: ['crypt_key'] },
+  { label: 'Coins', icon: 'gold', bases: ['gold_coins'] },
+];
+
+/** What keeps the hero alive down there, counted over everything carried (sim `countItems`). */
+export function Supplies({ hero }: { hero: Hero }) {
+  return (
+    <div class="inv-supplies" data-testid="inv-supplies">
+      {SUPPLIES.map((s) => {
+        const n = s.bases.reduce((sum, b) => sum + countItems(hero, b), 0);
+        return (
+          <span key={s.label} class={`inv-supply ${n ? '' : 'inv-supply--none'}`} title={s.label} data-testid={`inv-supply-${s.icon}`} data-count={n}>
+            <Icon source={uiIcon(s.icon)} />
+            <span>{n}</span>
+          </span>
+        );
+      })}
+    </div>
   );
 }
 

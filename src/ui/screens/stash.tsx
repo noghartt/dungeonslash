@@ -79,7 +79,7 @@ export function StashScreen(_props: ScreenProps) {
             Sort
           </Button>
           <Button testid="stash-sort-by" size="small" variant="ghost" title="Sort order" onClick={() => setSortBy((n) => (n + 1) % SORT_KEYS.length)}>
-            {sortKey.label}
+            by {sortKey.label.toLowerCase()}
           </Button>
           <span class="stash-count" data-testid="stash-count">
             {active ? `${hits} found` : `${stash.items.length} items`}
