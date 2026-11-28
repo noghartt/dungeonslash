@@ -122,7 +122,7 @@ function HpBar({ c, marks }: { c: ViewCombatant; marks?: readonly number[] }) {
 }
 
 function Plate({ c, view, x, height }: { c: ViewCombatant; view: BattleView; x: number; height: number }) {
-  const pos = platePosition(x, height, PLATE_W);
+  const pos = platePosition(x, height, PLATE_W, 26, c.side === 'enemy' ? c.rank : 1);
   const now = view.active === c.id;
   const kind = c.side === 'hero' ? 'ally' : c.tier;
   return (

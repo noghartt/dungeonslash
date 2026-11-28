@@ -21,6 +21,9 @@ export const STAGE = {
   wallFootY: 205,
 } as const;
 
+/** How much higher the plates of even ranks float than their neighbours'. */
+export const PLATE_STAGGER = 14;
+
 /** With an ally in front (the bone thrall) the hero's side stands in two ranks. */
 const HERO_SIDE_PAIR = [188, 96] as const;
 
@@ -63,10 +66,11 @@ export function strikeX(attackerSide: CombatSide, targetX: number, attackerSize:
  * (plates grow upwards with a second line of name). Kept on screen and clear of the top strip (`minH`: the
  * shortest a plate can be).
  */
-export function platePosition(x: number, height: number, w: number, minH = 26): { left: number; bottom: number } {
+export function platePosition(x: number, height: number, w: number, minH = 26, rank = 1): { left: number; bottom: number } {
   const headTop = STAGE.floorY - height;
-  // damage numbers rise for ~26 px right above the head; the plate sits above that band
-  const bottom = Math.max(STAGE.hudTop + 2 + minH, headTop - 40);
+  // damage numbers rise for ~26 px right above the head; the plate sits above that band. Neighbours are staggered
+  // (even ranks a step higher), so a second line of name or a row of statuses never runs into the next plate.
+  const bottom = Math.max(STAGE.hudTop + 2 + minH, headTop - 40 - (rank % 2 === 0 ? PLATE_STAGGER : 0));
   const left = Math.max(1, Math.min(STAGE.w - w - 1, Math.round(x - w / 2)));
   return { left, bottom };
 }

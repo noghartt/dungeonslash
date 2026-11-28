@@ -85,10 +85,22 @@
 .bt-order__chip--first {
   margin-right: 3px;
 }
-.bt-top__grow {
+.bt-rule {
   flex: 1;
-  display: flex;
-  justify-content: center;
+  min-width: 0;
+  height: 12px;
+  padding: 1px 4px 2px;
+  margin: 0 2px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ds-bone-dim);
+  cursor: help;
+}
+.bt-rule b {
+  font-weight: 400;
+  color: var(--ds-gold);
 }
 .bt-light {
   display: flex;
@@ -425,10 +437,10 @@
 }
 .bt-hero__portrait {
   position: absolute;
-  left: 3px;
-  top: 3px;
+  left: 2px;
+  top: 1px;
   width: 48px;
-  height: 43px;
+  height: 48px;
   background: var(--ds-coal);
   box-shadow: inset 0 0 0 1px var(--ds-stone-500);
   overflow: hidden;
@@ -530,8 +542,8 @@
   position: absolute;
   left: 3px;
   right: 3px;
-  top: 48px;
-  height: 13px;
+  top: 50px;
+  height: 12px;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -569,7 +581,10 @@
   top: 3px;
   width: 152px;
   height: 65px;
-  padding: 2px;
+  padding: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 .bt-slots {
   display: flex;
@@ -666,22 +681,6 @@
   color: var(--ds-bone-dark);
   pointer-events: none;
 }
-.bt-rule {
-  height: 11px;
-  margin-top: 1px;
-  padding: 1px 2px;
-  background: var(--ds-ink);
-  box-shadow: inset 0 0 0 1px var(--ds-stone-700);
-  white-space: nowrap;
-  overflow: hidden;
-  color: var(--ds-bone-dim);
-  cursor: help;
-}
-.bt-rule b {
-  font-weight: 400;
-  color: var(--ds-gold);
-}
-
 /* combat log */
 .bt-log {
   left: 364px;
@@ -952,6 +951,13 @@
   border: 0 solid transparent;
   border-image: var(--ds-skin-panel, none);
   box-shadow: none;
+}
+:root[data-skin] .bt-box.bt-body {
+  /* the bay of the body diagram is the deck's own iron, rising at its left end */
+  background: var(--ds-ink);
+  border: 2px solid transparent;
+  border-image: var(--ds-skin-panel, none);
+  border-image-outset: 1px;
 }
 :root[data-skin] .bt-box {
   background: none;

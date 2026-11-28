@@ -10,13 +10,13 @@
  */
 import { LIGHT_BANDS, LIGHT_BAND_MIN } from '../../data/ids';
 import { battle, heroOfView } from '../../render/scenes/battle';
-import type { BattleView } from '../../render/scenes/battle';
+import type { BattleView, Snapshot } from '../../render/scenes/battle';
 import { Icon } from '../base';
 import { Tip } from './tip';
 import './battle.css';
 import { Deck } from './deck';
 import { Plates } from './plates';
-import { LIGHT_BAND_LABEL, LIGHT_BAND_NOTE, bannerText, lightBandOf } from './text';
+import { LIGHT_BAND_LABEL, LIGHT_BAND_NOTE, bannerText, lightBandOf, ruleLine } from './text';
 
 const cap = (s: string): string => (s ? s[0]?.toUpperCase() + s.slice(1) : s);
 
@@ -41,6 +41,28 @@ function TurnOrder({ view }: { view: BattleView }) {
         );
       })}
     </div>
+  );
+}
+
+/** Which tactic rule decided the hero's last action: "Rule 3: when my HP is below 35% → use Blood Vial from the belt". */
+function RuleLine({ snap }: { snap: Snapshot }) {
+  const fired = battle.rule.value;
+  const rule = ruleLine(fired, snap.combat.tactics);
+  return (
+    <Tip
+      title={rule ? rule.label : 'Tactics'}
+      content={<div class="bt-tip">{rule ? rule.text || 'The rule that decided your last action.' : 'The rule that decides your action shows here once you have acted.'}</div>}
+    >
+      <div class="bt-rule" data-testid="battle-rule" data-index={fired?.index ?? ''}>
+        {rule ? (
+          <>
+            <b>{rule.label}:</b> {rule.text}
+          </>
+        ) : (
+          'Your tactics await your turn'
+        )}
+      </div>
+    </Tip>
   );
 }
 
@@ -91,13 +113,12 @@ export function BattleHud() {
     >
       <div class="bt-top" data-testid="battle-top">
         <TurnOrder view={view} />
-        <span class="bt-top__grow">
-          {paused && (
-            <span class="bt-paused" data-testid="battle-paused">
-              Paused
-            </span>
-          )}
-        </span>
+        <RuleLine snap={snap} />
+        {paused && (
+          <span class="bt-paused" data-testid="battle-paused">
+            Paused
+          </span>
+        )}
         <LightMeter light={view.light} />
         <span class="bt-turn" data-testid="battle-turn-count">
           Turn {view.turn}

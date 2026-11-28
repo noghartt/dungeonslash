@@ -6,13 +6,15 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { navigate } from '../../app/game';
-import { updateSettings } from '../../app/settings';
+import { settings, updateSettings } from '../../app/settings';
 import { uiSound } from '../../app/ui-sound';
 import { BODY_PARTS, COMBAT_SPEEDS } from '../../data/ids';
 import type { BodyPartId, CombatSpeed } from '../../data/ids';
 import { findItemBase } from '../../data/items';
 import { bodyDiagram, bodyPartRect, itemIcon, spellIcon, uiIcon } from '../../render/icons';
 import { battle } from '../../render/scenes/battle';
+import { heroLook, heroPortraitCanvas } from '../../render/sprites';
+import type { HeroLook } from '../../render/sprites';
 import type { BattleView, Snapshot, ViewCombatant } from '../../render/scenes/battle';
 import type { Body, ItemInstance } from '../../sim/types';
 import { Button, Icon, Tooltip } from '../base';
@@ -20,7 +22,7 @@ import { Tip } from './tip';
 import { ItemTooltip } from '../inventory';
 import { StatusIcons } from './plates';
 import { scrollSlots } from './scrolls';
-import { PART_NAMES, STRESS_MAX, STRESS_RESOLVE, commandLine, itemName, mindLine, partLine, partState, ruleLine, spellName, stressNote, toneClass } from './text';
+import { PART_NAMES, STRESS_MAX, STRESS_RESOLVE, commandLine, itemName, mindLine, partLine, partState, spellName, stressNote, toneClass } from './text';
 
 // ---- body diagram ---------------------------------------------------------------------------------------------------
 
@@ -112,14 +114,26 @@ function Meter({ kind, value, max, label, marks, thin, testid, title, note }: { 
   );
 }
 
+/** The hero's look for the portrait: the build from the hero at rest, the state of body and mind as presented. */
+function portraitLook(snap: Snapshot, hero: ViewCombatant, view: BattleView): HeroLook {
+  const look = heroLook(snap.hero, { bloodied: hero.maxHp > 0 ? Math.max(0, Math.min(1, 1 - hero.hp / hero.maxHp)) : 0 });
+  const eyes = hero.eyes;
+  return {
+    ...look,
+    eyes: eyes ? { eyeL: look.eyes.eyeL === 'intact' || look.eyes.eyeL === 'injured' ? eyes.eyeL : look.eyes.eyeL, eyeR: look.eyes.eyeR === 'intact' || look.eyes.eyeR === 'injured' ? eyes.eyeR : look.eyes.eyeR } : look.eyes,
+    condition: { ...look.condition, deathsDoor: hero.deathsDoor, mind: view.affliction ? 'afflicted' : view.virtue ? 'virtuous' : 'steady', gore: settings.value.gore },
+  };
+}
+
 function HeroPanel({ hero, view, snap }: { hero: ViewCombatant; view: BattleView; snap: Snapshot }) {
-  const faces = battle.faces.value;
   const mind = mindLine(view.affliction, view.virtue);
   const hp = Math.max(0, hero.hp);
   const worst = hero.parts.filter((p) => partState(p) !== 'healthy').map((p) => partLine(p, PART_NAMES[p.id as BodyPartId] ?? p.name));
   return (
     <div class={`bt-box bt-hero ${hero.deathsDoor ? 'bt-hero--door' : ''}`} data-testid="battle-hero" data-deathsdoor={hero.deathsDoor ? 'true' : 'false'}>
-      <div class="bt-hero__portrait">{faces[hero.id] && <Icon source={faces[hero.id]!.bust} scale={2} />}</div>
+      <div class="bt-hero__portrait" data-testid="battle-hero-portrait">
+        <Icon source={heroPortraitCanvas(portraitLook(snap, hero, view), { size: 48 })} />
+      </div>
       <div class="bt-hero__name">
         <span>{snap.hero.name}</span>
         <span class="bt-hero__lvl">Lv {snap.hero.level}</span>
@@ -188,7 +202,6 @@ function beltSlots(snap: Snapshot): { slots: (ItemInstance | null)[]; has: boole
 function Kit({ hero, snap, over }: { hero: ViewCombatant; snap: Snapshot; over: boolean }) {
   const queue = battle.queue.value;
   const spent = battle.spent.value;
-  const rule = ruleLine(battle.rule.value, snap.combat.tactics);
   const belt = beltSlots(snap);
   const act = (ok: boolean): void => {
     if (!ok) uiSound('error');
@@ -294,20 +307,6 @@ function Kit({ hero, snap, over }: { hero: ViewCombatant; snap: Snapshot; over: 
           );
         })}
       </div>
-      <Tip
-        title={rule ? rule.label : 'Tactics'}
-        content={<div class="bt-tip">{rule ? rule.text || 'The rule that decided your last action.' : 'The rule that decides your action shows here once you have acted.'}</div>}
-      >
-        <div class="bt-rule" data-testid="battle-rule" data-index={battle.rule.value?.index ?? ''}>
-          {rule ? (
-            <>
-              <b>{rule.label}:</b> {rule.text}
-            </>
-          ) : (
-            'Awaiting your turn…'
-          )}
-        </div>
-      </Tip>
     </div>
   );
 }

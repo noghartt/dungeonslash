@@ -557,6 +557,8 @@ export class BattleScene implements Scene, Stage {
     for (const d of fxForCombatEvent(e, look)) {
       const at = this.locate(d, view);
       if (!at) continue;
+      // the banner under the boss bar names the new form: no second caption over the boss's head
+      if (d.op === 'text' && e.type === 'phaseChange') continue;
       // the words that tell how a blow went are read at the size of the numbers, not lost on the bone wall
       if (d.op === 'text' && OUTCOME_WORDS.has(d.text)) fx.caption(d.text, at.x, at.feet - at.height - 15, d.color, true);
       else playFx(fx, d, at);
