@@ -49,7 +49,7 @@ const SPEC: Record<FireKind, FireSpec> = {
   torch: { cols: 11, rows: 20, w: 0.13, h: 0.25, heat: 1.25, rough: 0.5, sway: 0.5, cool: 0.026, taper: 0.1, foot: 0.24, light: { radius: 4.2, color: LIGHT.torch, intensity: 1, flicker: 0.16, dz: 0.3 } },
   candle: { cols: 7, rows: 13, w: 0.04, h: 0.08, heat: 1.25, rough: 0.12, sway: 0.3, cool: 0.034, taper: 0.15, foot: 0.34, light: { radius: 1.4, color: LIGHT.candle, intensity: 0.6, flicker: 0.1, dz: 0.13 } },
   brazier: { cols: 19, rows: 18, w: 0.3, h: 0.3, heat: 1.2, rough: 0.9, sway: 0.4, cool: 0.026, taper: 0.1, foot: 0.12, light: { radius: 4.8, color: LIGHT.torch, intensity: 1.05, flicker: 0.2, dz: 0.5 } },
-  campfire: { cols: 21, rows: 22, w: 0.36, h: 0.42, heat: 1.3, rough: 0.95, sway: 0.45, cool: 0.02, taper: 0.13, foot: 0.14, light: { radius: 5.5, color: LIGHT.torch, intensity: 1.1, flicker: 0.22, dz: 0.3 } },
+  campfire: { cols: 21, rows: 22, w: 0.44, h: 0.44, heat: 1.3, rough: 0.95, sway: 0.45, cool: 0.02, taper: 0.2, foot: 0.1, light: { radius: 5.5, color: LIGHT.torch, intensity: 1.1, flicker: 0.22, dz: 0.3 } },
 };
 
 export interface FireOptions {

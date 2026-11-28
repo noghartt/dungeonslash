@@ -52,6 +52,8 @@ const FREEZE = SAND_AGE.dried;
 const CAP_WALL = 4;
 /** A bead running over dry stone loses one unit of volume per this many cells (on average). */
 const FILM_LEN = 5;
+/** wall: more than this in one deposit keeps welling out over time instead of landing at once */
+const WALL_GUSH = 16;
 const CH = 16;
 /** floor: most volume one cell passes to one neighbour per step */
 const FLOW = 6;
@@ -348,7 +350,13 @@ export class SandGrid {
     }
     const ichor = id === ICHOR;
     if (!o.plain) this.splat(x, y, amount, ichor, o.vx ?? 0, o.vy ?? 0, key);
-    this.pour(x, y, id, Math.round(amount));
+    amount = Math.round(amount);
+    if (this.mode === 'wall' && amount > WALL_GUSH) {
+      // a gush does not sit on the wall as a slab: it keeps welling from the wound of the splat as one stream
+      this.emitters.push({ x, y, mat: id, rate: 0.7, left: amount - WALL_GUSH, acc: 0, jitter: 0, from: this.steps });
+      amount = WALL_GUSH;
+    }
+    this.pour(x, y, id, amount);
   }
 
   /** A source that keeps adding material: `rate` units per step until `total` is spent (a corpse bleeding out, a
@@ -653,7 +661,7 @@ export class SandGrid {
       if (r1 >= p) return;
       const g = this.groove;
       // in a bed joint: run along the groove for a bit before dripping off its lip
-      if (g[i] && !g[b] && v >= 2 && ((r >>> 18) & 7) < 3) {
+      if (g[i] && !g[b] && v >= 2 && ((r >>> 18) & 7) < 2) {
         const dir = hash3(y, x >> 3, this.seed + 91) & 1 ? 1 : -1;
         for (const d of [dir, -dir]) {
           const nx = x + d;
@@ -667,7 +675,7 @@ export class SandGrid {
       }
       let t = b;
       let tx = x;
-      let best = 1 + (this.field[b]! / 255) * MEANDER + (wet ? 0.7 : 0) + (g[b] ? 0.6 : 0);
+      let best = 1 + (this.field[b]! / 255) * MEANDER + (wet ? 1.7 : 0) + (g[b] ? 0.6 : 0);
       // the face is not flat: patches of it lean the flow left or right for a while
       const lean = this.lean[b]!;
       for (let d = -1; d <= 1; d += 2) {
@@ -675,7 +683,7 @@ export class SandGrid {
         if (nx < 0 || nx >= w) continue;
         const j = b + d;
         if (this.mat[j] !== EMPTY || this.mat[i + d]! >= CHIP) continue;
-        const sc = (lean === d && ((r >>> 28) & 3) !== 0 ? 1.25 : 0.25) + (this.field[j]! / 255) * MEANDER + ((this.stain[j]! & 3) >= 2 ? 0.7 : 0) + (g[j] ? 0.6 : 0) + ((r >>> (d < 0 ? 21 : 24)) & 7) * 0.02;
+        const sc = (lean === d && ((r >>> 28) & 7) < 3 ? 1.25 : 0.25) + (this.field[j]! / 255) * MEANDER + ((this.stain[j]! & 3) >= 2 ? 0.7 : 0) + (g[j] ? 0.6 : 0) + ((r >>> (d < 0 ? 21 : 24)) & 7) * 0.02;
         if (sc > best) {
           best = sc;
           t = j;
@@ -708,9 +716,9 @@ export class SandGrid {
     this.sideways(x, y, i, m, v, r, clot);
   }
 
-  /** A supported wall-mode liquid cell levels out sideways (limited flow; a 1-unit film stays put). */
+  /** A supported wall-mode liquid cell levels out sideways (limited flow; blood is thick: a shallow cell stays put). */
   private sideways(x: number, y: number, i: number, m: number, v: number, r: number, clot: number): void {
-    if (v < 2) return;
+    if (v < 3) return;
     if (((r >>> 16) & 255) / 256 >= 0.55 * clot) return;
     const first = (r >>> 27) & 1 ? 1 : -1;
     for (const d of [first, -first]) {

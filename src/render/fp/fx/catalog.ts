@@ -20,6 +20,7 @@ import {
   embersFrame,
   fireDemoFrame,
   fireRanksFrame,
+  fireRanksLayout,
   floorPoolFilmstrip,
   floorPoolFrame,
   fogFrame,
@@ -152,8 +153,8 @@ export const fpCatalogEntries: GalleryEntry[] = [
   {
     id: 'fire_rank_scales',
     group,
-    w: 360,
-    h: 150,
+    w: fireRanksLayout().w,
+    h: fireRanksLayout().h,
     scale: 2,
     animated: true,
     label: 'torch / candle / brazier / campfire generated natively at the pxPerUnit of ranks 1–4 (no resampling)',

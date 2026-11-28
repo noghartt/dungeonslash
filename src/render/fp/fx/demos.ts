@@ -81,7 +81,7 @@ export function wallDemoSim(seed = 7): SandGrid {
     const along = (i + rng.range(0.1, 0.9)) / 7;
     const x = 8 + along * 48;
     const y = 43 - Math.sin(along * Math.PI * 0.85) * 28 + rng.jitter(2);
-    g.deposit(x, y, 'blood', rng.int(14, 30), { vx: rng.range(0.4, 1.2), vy: rng.range(-0.3, 0.5) });
+    g.deposit(x, y, 'blood', i === 1 || i === 4 ? rng.int(150, 190) : rng.int(12, 26), { vx: rng.range(0.4, 1.2), vy: rng.range(-0.3, 0.5) });
   }
   // fine mist around it
   for (let i = 0; i < 70; i++) g.addStain(Math.round(rng.range(2, 62)), Math.round(8 + rng.range(0, 1) ** 1.5 * 60), 1);
@@ -228,18 +228,37 @@ export function fireDemoFrame(kind: FireKind, tMs: number, o: FireOptions = {}):
   return quantize(scene);
 }
 
-/** The four fires at the four rank scales (native generation at each pxPerUnit, no resampling). */
-export function fireRanksFrame(tMs: number): PixelBuffer {
-  const out = new PixelBuffer(360, 150).clear(PAL.stone[1]!);
+const RANK_FIRES = ['torch', 'candle', 'brazier', 'campfire'] as const;
+let fireRanks: { w: number; h: number; at: { kind: FireKind; ppu: number; x: number }[] } | undefined;
+
+/** Layout of fire_rank_scales (sprite sizes do not change over time, so it is computed once). */
+export function fireRanksLayout(): { w: number; h: number; at: { kind: FireKind; ppu: number; x: number }[] } {
+  if (fireRanks) return fireRanks;
+  const at: { kind: FireKind; ppu: number; x: number }[] = [];
   let x = 4;
+  let h = 0;
   for (let r = 0; r < 4; r++) {
     const ppu = RANK_PX_PER_UNIT[r as 0 | 1 | 2 | 3];
-    for (const kind of ['torch', 'candle', 'brazier', 'campfire'] as const) {
-      const s = fireSprite(kind, tMs, ppu, { seed: 3 });
-      if (r > 0 || kind !== 'campfire') out.blit(s.buf, x, 146 - s.buf.h);
-      x += (r > 0 || kind !== 'campfire' ? s.buf.w : 0) + 3;
+    for (const kind of RANK_FIRES) {
+      const s = fireSprite(kind, 0, ppu, { seed: 3 });
+      at.push({ kind, ppu, x });
+      x += s.buf.w + 3;
+      h = Math.max(h, s.buf.h);
     }
-    x += 6;
+    x += 8;
+  }
+  fireRanks = { w: x, h: h + 8, at };
+  return fireRanks;
+}
+
+/** The four fires at the four rank scales (native generation at each pxPerUnit, no resampling). */
+export function fireRanksFrame(tMs: number): PixelBuffer {
+  const L = fireRanksLayout();
+  const out = new PixelBuffer(L.w, L.h).clear(PAL.stone[1]!);
+  out.hline(0, L.w - 1, L.h - 4, PAL.stone[3]!);
+  for (const f of L.at) {
+    const s = fireSprite(f.kind, tMs, f.ppu, { seed: 3 });
+    out.blit(s.buf, f.x, L.h - 3 - s.buf.h);
   }
   return out;
 }
@@ -506,7 +525,7 @@ export function fogFrame(tMs: number): PixelBuffer {
   for (const mode of ['alpha', 'dither'] as const) {
     const x0 = mode === 'alpha' ? 0 : half;
     const layer = mode === 'alpha' ? out : new PixelBuffer(D.w, D.h);
-    const wisps = fogWisps({ seed: 5, tMs: tMs + 4000, area: { x0: -0.3, y0: 0, x1: half / D.ppu + 0.3, y1: 1 }, count: 5, pxPerUnit: D.ppu, mode, z: 0.3, density: mode === 'alpha' ? 0.75 : 0.6 });
+    const wisps = fogWisps({ seed: 5, tMs: tMs + 4000, area: { x0: -0.3, y0: 0, x1: half / D.ppu + 0.3, y1: 1 }, count: 4, pxPerUnit: D.ppu, mode, z: 0.34, zSpread: 0.62, density: mode === 'alpha' ? 0.7 : 0.55 });
     for (const w of wisps) {
       const sx = x0 + w.x * D.ppu;
       const sy = 86 - w.z * D.ppu + (w.y - 0.5) * 18;
@@ -609,12 +628,14 @@ export function goreVariantsFrame(): PixelBuffer {
 // ---- gore_world_decals -----------------------------------------------------------------------------------------
 
 const WORLD_WALL_H = Math.round(GORE_DEMO.wallH * TEX);
-export const WORLD_DEMO = { w: GORE_MAP.w * TEX, h: WORLD_WALL_H + 2 + TEX } as const;
+export const WORLD_DEMO = { w: GORE_MAP.w * TEX, h: WORLD_WALL_H + 2 + TEX, t0Ms: 3600 } as const;
+let decalWorld: GoreWorld | undefined;
 
 /** The decal buffers of the gore demo world, unfolded: the back wall faces on top, the floor row below. */
 export function goreWorldDecalsFrame(tMs: number): PixelBuffer {
-  goreWorld ??= goreDemoWorld();
-  const frame = goreWorld.at((tMs + GORE_DEMO.t0Ms) % GORE_DEMO.loopMs);
+  // its own world (same seed and events as the side view) so the two entries can show different moments
+  decalWorld ??= goreDemoWorld();
+  const frame = decalWorld.at((tMs + WORLD_DEMO.t0Ms) % GORE_DEMO.loopMs);
   const { wall, floor } = goreBackdrops();
   const out = new PixelBuffer(WORLD_DEMO.w, WORLD_DEMO.h).clear(PAL.stone[0]!);
   out.blit(wall.buf, 0, 0);

@@ -64,7 +64,7 @@ export function fogWispSprite(o: FogWispOptions): FpSprite {
       const env = ax * ay;
       if (env <= 0) continue;
       const wx = u * wU * 2.2;
-      const wy = v * hU * 5;
+      const wy = v * hU * 8;
       const warp = valueNoise2(wx * 0.7 + t * 0.05, wy * 0.6 - t * 0.03, o.seed + 3) - 0.5;
       const n = fbm2(wx + t * 0.16 + warp * 1.1, wy + warp * 0.8 + t * 0.02, o.seed, 3);
       // tendrils: ridged, stretched along x
@@ -129,8 +129,9 @@ export interface FogFieldOptions {
   area: { x0: number; y0: number; x1: number; y1: number };
   count: number;
   pxPerUnit: number;
-  /** height of the wisp centres above the floor (default 0.22: knee-high) */
+  /** height of the wisp centres above the floor (default 0.22: knee-high) and how much they vary (default 0.12) */
   z?: number;
+  zSpread?: number;
   mode?: FogMode;
   density?: number;
   /** drift in cells / s (default [0.05, 0.012]) */
@@ -154,7 +155,7 @@ export function fogWisps(o: FogFieldOptions): FogWisp[] {
       sprite: fogWispSprite({ seed: o.seed * 31 + k, tMs: o.tMs + k * 137, pxPerUnit: o.pxPerUnit, mode: o.mode, density: o.density, w: 1.3 + (hash3(k, 4, o.seed) % 100) / 110, h: 0.42 + (hash3(k, 5, o.seed) % 100) / 400 }),
       x: x0 + wrap(hx * w + dx * sp * t, w),
       y: y0 + wrap(hy * h + dy * sp * t, h),
-      z: (o.z ?? 0.22) + ((hash3(k, 6, o.seed) % 100) / 100 - 0.5) * 0.12,
+      z: (o.z ?? 0.22) + ((hash3(k, 6, o.seed) % 100) / 100 - 0.5) * (o.zSpread ?? 0.12),
     });
   }
   return out;
