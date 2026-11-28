@@ -7,7 +7,7 @@
 
 import type { CreatureId } from '../../../data/ids';
 import type { ActorFactory } from '../types';
-import { OssuaryActor } from './actor';
+import { FRAMES, OssuaryActor } from './actor';
 import { MODELS } from './models';
 
 /** Creatures that stand on the hero's side: authored facing right like everything else, and shown that way. */
@@ -16,5 +16,13 @@ const HERO_SIDE = new Set<string>(['summoned_bone_thrall']);
 export const actors: Partial<Record<CreatureId, ActorFactory>> = Object.fromEntries(
   MODELS.map((m) => [m.id, ((opts) => new OssuaryActor(m, opts, HERO_SIDE.has(m.id) ? 'right' : 'left')) satisfies ActorFactory]),
 );
+
+/**
+ * Drop the shared frame cache (up to 48 MB of rendered frames; see actor.ts `FRAMES`). Call it when a fight or a
+ * biome is left; actors still alive simply render again.
+ */
+export function clearOssuaryFrames(): void {
+  FRAMES.clear();
+}
 
 export { OssuaryActor };

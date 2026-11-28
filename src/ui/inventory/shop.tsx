@@ -9,7 +9,9 @@
  * `shop-sell` (the sell counter), `shop-service-<i>`, `shop-closed`.
  */
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { INTERIOR_H, INTERIOR_W, renderInterior } from '../../render/env';
+import { putBuffer } from '../../render/pixel/canvas';
 import { state } from '../../app/store';
 import type { BuildingId, ShopId } from '../../data/ids';
 import { getShop } from '../../data/shops';
@@ -108,6 +110,43 @@ function ServiceRow({ offer, index, purse }: { offer: ServiceOffer; index: numbe
   );
 }
 
+const VIGNETTE_W = 252;
+const VIGNETTE_H = 78;
+
+/**
+ * A window into the building (art-env's interior, 1:1 pixels, cropped around the counter), with the candles
+ * flickering a few times a second. The keeper's bark sits on it.
+ */
+function ShopVignette({ building, bark }: { building: BuildingId; bark: ComponentChildren }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const full = document.createElement('canvas');
+    full.width = INTERIOR_W;
+    full.height = INTERIOR_H;
+    const fctx = full.getContext('2d');
+    let t = 0;
+    const draw = (): void => {
+      const g = ref.current?.getContext('2d');
+      if (!g || !fctx) return;
+      putBuffer(fctx, renderInterior(building, t));
+      g.imageSmoothingEnabled = false;
+      const sx = Math.round((INTERIOR_W - VIGNETTE_W) / 2);
+      const sy = Math.round(INTERIOR_H - VIGNETTE_H - 34);
+      g.drawImage(full, sx, sy, VIGNETTE_W, VIGNETTE_H, 0, 0, VIGNETTE_W, VIGNETTE_H);
+      t += 150;
+    };
+    draw();
+    const timer = setInterval(draw, 150);
+    return () => clearInterval(timer);
+  }, [building]);
+  return (
+    <div class="shop-vignette" data-testid="shop-vignette">
+      <canvas ref={ref} width={VIGNETTE_W} height={VIGNETTE_H} class="inv-art" />
+      {bark && <div class="shop-vignette__bark">{bark}</div>}
+    </div>
+  );
+}
+
 export interface ShopPanelProps {
   shopId: ShopId;
   /** The building for services (village shops; default = the shop id). */
@@ -161,10 +200,23 @@ export function ShopPanel({ shopId, building, actions, class: cls }: ShopPanelPr
         </div>
       ) : (
         <>
-          {bark && (
-            <div class="shop-keeper" data-testid="shop-keeper">
-              <span class="shop-keeper__name">{def.keeper}:</span> “{bark}”
-            </div>
+          {building && building !== 'gate' ? (
+            <ShopVignette
+              building={building}
+              bark={
+                bark ? (
+                  <span data-testid="shop-keeper">
+                    <span class="shop-keeper__name">{def.keeper}:</span> “{bark}”
+                  </span>
+                ) : null
+              }
+            />
+          ) : (
+            bark && (
+              <div class="shop-keeper" data-testid="shop-keeper">
+                <span class="shop-keeper__name">{def.keeper}:</span> “{bark}”
+              </div>
+            )
           )}
           {tabs.length > 1 && <Tabs testid="shop-tab" tabs={tabs} active={active} onChange={(id) => setTab(id)} />}
           <div class="shop-list ds-scroll" data-testid="shop-list">
