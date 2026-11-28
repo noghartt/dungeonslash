@@ -126,7 +126,10 @@ export function checkGrids(state, env) {
       if (!isInt(p.x) || !isInt(p.y) || p.x < 0 || p.y < 0) { out.push(`inventory: ${it.baseId}#${it.id} at non-integer/negative cell ${p.x},${p.y} in ${at}`); continue; }
       let base;
       try { base = env.baseOf(it); } catch (e) { out.push(`inventory: ${it.baseId}#${it.id} has no base def (${e.message})`); continue; }
-      if (!isInt(it.stack) || it.stack < 1 || it.stack > (base.maxStack ?? 1)) out.push(`inventory: ${it.baseId}#${it.id} stack ${it.stack} outside 1..${base.maxStack} in ${at}`);
+      // contract-2 G3: a container's `stackLimit` (coin_purse) replaces the base `maxStack` for stacks inside it
+      let maxStack = base.maxStack ?? 1;
+      if (parentItem) { try { const lim = env.baseOf(parentItem).container?.stackLimit; if (lim && maxStack > 1) maxStack = Math.max(maxStack, lim); } catch { /* reported elsewhere */ } }
+      if (!isInt(it.stack) || it.stack < 1 || it.stack > maxStack) out.push(`inventory: ${it.baseId}#${it.id} stack ${it.stack} outside 1..${maxStack} in ${at}`);
       if (grid.mode === 'slots') {
         if (it.rotated) out.push(`inventory: ${it.baseId}#${it.id} is rotated in slot grid ${at}`);
         if (p.x >= grid.w || p.y >= grid.h) out.push(`inventory: ${it.baseId}#${it.id} outside slot grid ${at} (${p.x},${p.y})`);
