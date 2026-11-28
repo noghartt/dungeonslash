@@ -3,10 +3,15 @@
  * Owner: sim-items (Phase 2).
  *
  * STUB: signatures are the contract; bodies arrive in Phase 2.
- * Two levels:
- *  - GRID level: pure-ish functions on one `Grid` (queries are pure, actions mutate the grid).
- *  - STATE level: functions on `GameState` that find items anywhere (hero, stash, room loot, containers) and
- *    move them between places. The drag-and-drop UI uses `canPlace` for feedback and `moveItem` to commit.
+ * Three levels:
+ *  - GRID level: functions on one `Grid` (queries are pure, actions mutate the grid). They know placement rules
+ *    (bounds, overlap, filter, container nesting, stash-only) but nothing about where the grid is.
+ *  - HERO level: helpers over everything a hero carries. Used by other sim areas (combat consumes belt items,
+ *    the run eats rations); they do not check access.
+ *  - STATE level: functions on `GameState` that find PLAYER-OWNED items (hero, stash, room loot, containers) and
+ *    move them between places. They enforce access (`canAccess`: no stash in a run, nothing during a fight) and
+ *    never see shop stock — trade is `buy` / `sell` in sim/village. The drag-and-drop UI uses `canPlace` for
+ *    feedback and `moveItem` to commit.
  */
 import { notImplemented } from '../../core/errors';
 import type { EquipSlot, ItemBaseId } from '../../data/ids';
@@ -17,6 +22,7 @@ import type {
   GridMode,
   Hero,
   InstanceId,
+  InventoryAccess,
   ItemFilter,
   ItemInstance,
   ItemLocation,
@@ -45,7 +51,12 @@ export function occupancy(grid: Grid): (InstanceId | null)[][] {
 
 /**
  * Can `item` go at (x, y) with this rotation? Checks bounds, overlap (ignoring `item` itself when it is already in
- * this grid), filter, the container-in-container rule and `stashOnly`; reports stack merges and slot swaps.
+ * this grid), the filter, and the container rules, all decidable from the grid and the item alone:
+ *  - nesting: when `grid.owner` is set and `item` is a container, the item's outer area must be strictly smaller
+ *    than the outer area of `grid.owner.baseId` (see `Grid.owner`); an item never goes into its own grid;
+ *  - `stashOnly` containers (`relic_case`) are accepted only by the grid with id `stash`.
+ * Reports stack merges and slot swaps. Access rules (village / run / combat) are NOT checked here: that is
+ * `canAccess` at state level. `findSpace`, `autoPlace`, `placeInGrid` and `stow` all go through this check.
  */
 export function canPlaceInGrid(grid: Grid, item: ItemInstance, x: number, y: number, rotated?: boolean): PlacementCheck {
   return todo('canPlaceInGrid');
@@ -120,17 +131,36 @@ export function loseCarried(hero: Hero): ItemInstance[] {
 
 // --- state level ------------------------------------------------------------------------------------------------
 
-/** Find a grid by id anywhere in the state (hero, stash, room loot, any container item). */
+/**
+ * Find a grid by id among the player's places: hero grids, stash, room loot and any container item inside them.
+ * Shop stock is not searched (see `ItemLocation`).
+ */
 export function findGrid(state: GameState, gridId: GridId): Grid | null {
   return todo('findGrid');
 }
 
-/** Find an item by id anywhere in the state and say where it is. */
+/**
+ * Find a player-owned item by id and say where it is: equipment, prepared scrolls, hero grids, stash, room loot,
+ * nested containers. Items in shop stock / buyback are NOT found: use `getShopState` (sim/village).
+ */
 export function findItem(state: GameState, itemId: InstanceId): { item: ItemInstance; location: ItemLocation } | null {
   return todo('findItem');
 }
 
-/** Drag-and-drop validity of moving an existing item to a target (grid cell, equipment slot, scroll slot). */
+/**
+ * May inventory actions touch this place right now? Implements the table on `InventoryAccess` (types.ts):
+ * stash only in the village, room loot only while the room has a loot pile, scroll slots only in the village or
+ * a Rest room, nothing during a fight or after the run ended. A nested container inherits the rule of the place
+ * its outermost holder is in. EVERY state-level action below checks source and target with this first.
+ */
+export function canAccess(state: GameState, place: ItemLocation | GridId): InventoryAccess {
+  return todo('canAccess');
+}
+
+/**
+ * Drag-and-drop validity of moving an existing item to a target (grid cell, equipment slot, scroll slot):
+ * `canAccess` for source and target, then the placement rules.
+ */
 export function canPlace(state: GameState, itemId: InstanceId, target: ItemTarget): PlacementCheck {
   return todo('canPlace');
 }

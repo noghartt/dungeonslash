@@ -25,7 +25,8 @@ const todo = (fn: string): never => notImplemented(`sim/items.${fn}`);
 
 /**
  * A plain `common` instance of a base: `stack` = count (clamped to maxStack), scroll charges, empty sockets, and
- * for containers / belts / backpacks / pouches an empty inner grid with id `item:<id>`.
+ * for containers / belts / backpacks / pouches an empty inner grid with id `item:<id>` and
+ * `owner: { itemId, baseId }` (see `Grid.owner`).
  */
 export function createItem(baseId: ItemBaseId, ctx: GenContext, opts?: { count?: number; ilvl?: number }): ItemInstance {
   return todo('createItem');

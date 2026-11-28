@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { seedRng } from '../core/rng';
-import { isNotImplemented } from '../core/errors';
+import { NotImplementedError, isNotImplemented, notImplemented } from '../core/errors';
 import { BODY_PARTS, EQUIP_SLOTS, STAT_KEYS } from '../data/ids';
 import {
   blankHero,
@@ -64,6 +64,7 @@ const belt: ItemInstance = {
   rotated: false,
   contents: {
     ...emptyGrid('item:i2', 3, 1, 'slots', { kinds: ['consumable', 'ammo', 'oil'], baseIds: ['torch'] }),
+    owner: { itemId: 'i2', baseId: 'leather_belt' },
     items: [{ x: 0, y: 0, item: { id: 'i3', baseId: 'bandage', ilvl: 1, rarity: 'common', affixes: [], stack: 3, rotated: false } }],
   },
 };
@@ -245,7 +246,7 @@ describe('contract', () => {
       name: 'Eldritch Gaze',
       description: '',
       tags: ['void'],
-      requirements: { attributes: { INT: 14 }, sight: true, stressMin: 100 },
+      requirements: { attributes: { INT: 14 }, sight: true, freeHand: true, stressMin: 100 },
       target: { side: 'enemy', ranks: [1, 2, 3, 4], scope: 'all' },
       effects: [{ kind: 'damage', damageType: 'occult', amount: { min: 6, max: 10, scale: 'spell' } }],
       scrollCharges: 2,
@@ -297,22 +298,34 @@ describe('contract', () => {
     expect([runEvents.length, skill.id, spell.id, enemy.id, base.id, node.id]).toBeTruthy();
   });
 
-  it('every sim stub export throws NotImplementedError until Phase 2 replaces it', () => {
-    const areas = { stats, body, items, inventory, combat, dungeon, run, village };
-    let count = 0;
-    for (const [area, mod] of Object.entries(areas)) {
-      for (const [name, fn] of Object.entries(mod)) {
-        if (typeof fn !== 'function') continue;
-        count++;
-        try {
-          (fn as (...a: unknown[]) => unknown)();
-          throw new Error(`${area}.${name} did not throw`);
-        } catch (e) {
-          // implemented functions may throw anything else or succeed; a stub must say which function it is
-          if (isNotImplemented(e)) expect((e as Error).message).toContain(`sim/${area}.${name}`);
-        }
-      }
+  it('the sim API surface exists: every contracted function is exported by its area', () => {
+    // Phase 2 owners replace the bodies; these names are what UI and other areas import. Add, never remove.
+    const surface: Record<string, [Record<string, unknown>, string[]]> = {
+      stats: [stats, ['xpToNext', 'originAttributes', 'createHero', 'grantXp', 'applyModifiers', 'collectModifiers', 'computeStats', 'unmetRequirements', 'allocatableNodes', 'canAllocate', 'allocateNode', 'canRefund', 'refundNode', 'pathToNode']],
+      body: [body, ['partMaxHp', 'createBody', 'totalHp', 'clampBody', 'applyDamageToPart', 'healBody', 'severLimb', 'damageEye', 'isBlind', 'eyeState', 'usableHands', 'canFlee', 'addWound', 'treatWoundWithItem', 'healWound', 'tickWounds', 'fitProsthetic', 'validateBody', 'addStress', 'virtueChance', 'cureAffliction', 'addTrauma', 'removeTrauma', 'bodyModifiers', 'tickPersistentStatuses']],
+      items: [items, ['createItem', 'generateItem', 'rollLoot', 'baseOf', 'itemSize', 'itemName', 'itemTags', 'itemBonus', 'itemValue', 'describeItem', 'canStack', 'equipmentSynergies', 'equipmentBonuses']],
+      inventory: [inventory, ['createGrid', 'acceptsItem', 'occupancy', 'canPlaceInGrid', 'placeInGrid', 'removeFromGrid', 'findSpace', 'autoPlace', 'rotateInGrid', 'heroGrids', 'carriedItems', 'countItems', 'consumeItems', 'canEquip', 'stow', 'syncScrollSlots', 'loseCarried', 'findGrid', 'findItem', 'canAccess', 'canPlace', 'moveItem', 'equip', 'unequip', 'rotate', 'splitStack', 'quickMove', 'discard', 'prepareScroll', 'unprepareScroll']],
+      combat: [combat, ['createCombat', 'next', 'command', 'isOver', 'createEngine', 'simulateFight', 'previewTurnOrder', 'heroCombatant', 'livingEnemies', 'availableSkills', 'checkSpellRequirements', 'evaluateTactics', 'fleeChance']],
+      dungeon: [dungeon, ['generateLevel', 'validateLevel', 'getNode', 'availableMoves', 'lightBand', 'rollEncounter', 'generateRoom', 'roomPrompt', 'ambushChance']],
+      run: [run, ['newGame', 'loadoutWarnings', 'enterDungeon', 'moveTo', 'resolveRoom', 'advanceCombat', 'commandCombat', 'useItem', 'leaveRoom', 'canExtract', 'descend', 'extract', 'die', 'returnToVillage']],
+      village: [village, ['createVillage', 'stockShop', 'restockShops', 'getShopState', 'buyPrice', 'sellPrice', 'buy', 'sell', 'vaultUpgrade', 'upgradeVault', 'upgradePouch', 'listServices', 'treat', 'depositCoins', 'withdrawCoins']],
+    };
+    for (const [area, [mod, names]] of Object.entries(surface)) {
+      for (const name of names) expect(typeof mod[name], `sim/${area}.${name}`).toBe('function');
     }
-    expect(count).toBeGreaterThan(100);
+  });
+
+  it('an unimplemented stub fails loudly and names itself', () => {
+    // `notImplemented` is what every stub body calls; this is the error Phase 1 callers (the app shell) handle.
+    let thrown: unknown;
+    try {
+      notImplemented('sim/stats.computeStats');
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toBeInstanceOf(NotImplementedError);
+    expect(isNotImplemented(thrown)).toBe(true);
+    expect((thrown as Error).message).toBe('not implemented: sim/stats.computeStats');
+    expect(isNotImplemented(new TypeError('x'))).toBe(false);
   });
 });

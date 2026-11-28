@@ -180,6 +180,9 @@ describe('rng', () => {
     expect(isRngState(null)).toBe(false);
     expect(isRngState({ a: 1, b: 2, c: 3 })).toBe(false);
     expect(isRngState({ a: 1, b: 2, c: 3, d: 1.5 })).toBe(false);
+    expect(isRngState({ a: 1, b: 2, c: 3, d: -1 })).toBe(false);
+    expect(isRngState({ a: 1, b: 2, c: 3, d: 0x100000000 })).toBe(false);
+    expect(isRngState({ a: 0, b: 0xffffffff, c: 3, d: 4 })).toBe(true);
     expect(isRngState(seedRng(1))).toBe(true);
   });
 });

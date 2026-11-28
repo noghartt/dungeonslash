@@ -105,7 +105,10 @@ export function seedRng(seed: Seed): RngState {
 export function isRngState(value: unknown): value is RngState {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
-  return ['a', 'b', 'c', 'd'].every((k) => typeof v[k] === 'number' && Number.isInteger(v[k]) && (v[k] as number) >= 0);
+  return ['a', 'b', 'c', 'd'].every((k) => {
+    const word = v[k];
+    return typeof word === 'number' && Number.isInteger(word) && word >= 0 && word <= 0xffffffff;
+  });
 }
 
 /** Bind a generator to `state`. The generator mutates `state` as numbers are drawn. */

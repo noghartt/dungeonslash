@@ -556,6 +556,14 @@ export interface Grid {
   h: number;
   mode: GridMode;
   filter?: ItemFilter;
+  /**
+   * Set on the inner grid of a container item (id `item:<itemId>`), absent on pockets / stash / loot. It lets
+   * grid-level checks apply the nesting rule without a lookup: a container item may go into this grid only when
+   * its outer AREA (w × h cells of its base) is strictly smaller than the outer area of `owner.baseId`
+   * (GDD §7.1 "cannot hold a container with an equal or larger outer size"; choice: sizes compare by area, which
+   * also makes cycles impossible). Written by `createItem` (sim/items), never changed afterwards.
+   */
+  owner?: { itemId: InstanceId; baseId: ItemBaseId };
   items: Placement[];
 }
 
@@ -629,15 +637,33 @@ export interface HeroInventory {
   scrolls: (ItemInstance | null)[];
 }
 
-/** Where an item is or should go. */
+/**
+ * Where a PLAYER-OWNED item is or should go: a grid cell (hero grids, stash, room loot, any nested container), an
+ * equipment slot or a prepared scroll slot. Shop stock and buyback are NOT locations: goods change hands only
+ * through `buy` / `sell` (sim/village), never through inventory moves.
+ */
 export type ItemLocation =
   | { kind: 'grid'; gridId: GridId; x: number; y: number }
   | { kind: 'equip'; slot: EquipSlot }
-  | { kind: 'scroll'; index: number }
-  | { kind: 'shop'; shopId: ShopId };
+  | { kind: 'scroll'; index: number };
 
 /** A drop target for `canPlace` / `moveItem`: a location plus the rotation to use in `cells` grids. */
 export type ItemTarget = ItemLocation & { rotated?: boolean };
+
+/**
+ * Which places inventory actions may touch right now. Every state-level action of sim/inventory checks BOTH the
+ * source and the target with `canAccess` and fails with the given reason; the UI greys out the rest.
+ *
+ * | situation                                   | hero grids, equipment | scroll slots | stash (and containers in it) | room loot |
+ * |---------------------------------------------|-----------------------|--------------|------------------------------|-----------|
+ * | village (`run` null)                        | yes                   | yes          | yes                          | —         |
+ * | run, on the map / in a room, no fight       | yes                   | Rest room only (`unavailable`) | no (`not_in_village`) | when `room.loot` exists |
+ * | run, fight in progress (`room.phase` 'combat') | no (`in_combat`)   | no           | no                           | no        |
+ * | run finished (`dead` / `extracted`)         | no (`not_in_run`)     | no           | no                           | no        |
+ *
+ * In a fight the inventory changes only through the combat engine (belt items, scroll charges, ammo).
+ */
+export type InventoryAccess = Result;
 
 /** Answer of `canPlace` for drag-and-drop feedback (ADR 0005: green / red cells). */
 export interface PlacementCheck {
@@ -1047,9 +1073,11 @@ export interface SpellRequirements {
   attributes?: Partial<Attributes>;
   /** Needs sight: fails when Blind (both eyes lost or `blind` status) unless a rule says otherwise. */
   sight?: boolean;
-  /** Usable hands needed that hold no weapon/shield: 1 = a free hand, 2 = both arms. */
-  freeHands?: 0 | 1 | 2;
-  /** Catalyst in the off hand. */
+  /** A free hand: at least one usable arm whose hand slot (mainHand / offHand) holds nothing. */
+  freeHand?: boolean;
+  /** Both arms usable (neither mangled nor severed without a prosthetic), whatever they hold. */
+  bothArms?: boolean;
+  /** Catalyst in the off hand (and the arm holding it usable). */
   catalyst?: boolean;
   /** Stress window, inclusive (eldritch spells: min 100). */
   stressMin?: number;
