@@ -96,14 +96,15 @@ export function buildVillageNotices(state: GameState): VillageNotice[] {
       });
     }
 
-    // 4. Affliction or high stress
+    // 4. Affliction or high stress (R3: the Gravedigger does not cure the mind after death)
     if (h.mind.affliction) {
       const def = getAfflictionDef(h.mind.affliction);
+      const afterDeath = last?.outcome === 'dead';
       notices.push({
         id: 'affliction',
         tone: 'danger',
-        text: `Afflicted: ${def.name} — Chapel`,
-        detail: def.description,
+        text: afterDeath ? `Still ${def.name} — the Chapel can lift it` : `Afflicted: ${def.name} — Chapel`,
+        detail: afterDeath ? `The Gravedigger does not cure the mind. ${def.description}` : def.description,
         building: 'chapel',
       });
     } else if (h.mind.stress >= STRESS_RESOLVE_THRESHOLD) {

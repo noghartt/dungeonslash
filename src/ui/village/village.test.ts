@@ -5,7 +5,7 @@ import { seedRng } from '../../core/rng';
 import { blankHero, emptyGameState, emptyRunCounters } from '../../sim/defaults';
 import { createItem } from '../../sim/items';
 import { BUILDING_META, STREET_ORDER, buildingAlert } from './buildings';
-import { LOCKED_HINT, SEALED_HINT, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot } from './dungeons';
+import { LOCKED_HINT, SEALED_HINT, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot, toDungeonCardInfo } from './dungeons';
 import { buildVillageNotices } from './notices';
 
 describe('ui/village helpers', () => {
@@ -43,6 +43,17 @@ describe('ui/village helpers', () => {
     const abbey = list.find((d) => d.id === 'drowned_abbey')!;
     expect(abbey.available).toBe(false);
     expect(abbey.enemyFamilies).toEqual([]); // post-MVP creatures have no EnemyDefs yet
+
+    // Additive DungeonDef dangerTier & recommendedLevel fields (contract-6 number + contract-7 IntRange)
+    const rawCathedral = DUNGEON_DEFS.find((d) => d.id === 'crimson_cathedral')!;
+    const withNumTier = toDungeonCardInfo({ ...rawCathedral, dangerTier: 2, recommendedLevel: 4 });
+    expect(withNumTier.dangerTier).toBe('Tier II');
+    expect(withNumTier.recommendedLevel).toBe(4);
+    expect(withNumTier.recommendedLevelLabel).toBe('Lv 4+');
+    const withRange = toDungeonCardInfo({ ...rawCathedral, dangerTier: 3, recommendedLevel: [4, 6] });
+    expect(withRange.dangerTier).toBe('Tier III');
+    expect(withRange.recommendedLevel).toBe(4);
+    expect(withRange.recommendedLevelLabel).toBe('Lv 4–6');
   });
 
   it('builds notices strictly from state (shops restocked requires matching shop record)', () => {
@@ -104,6 +115,7 @@ describe('ui/village helpers', () => {
     expect(fixForWarning(byId.get('no_weapon')!)).toEqual({ label: 'Hero', kind: 'character', tab: 'gear' });
     expect(fixForWarning(byId.get('no_rations')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
     expect(fixForWarning(byId.get('no_light')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
+    expect(fixForWarning(byId.get('no_backpack')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
     expect(fixForWarning(byId.get('wounded')!)).toEqual({ label: 'Surgeon', kind: 'shop', building: 'surgeon' });
     expect(fixForWarning(byId.get('afflicted')!)).toEqual({ label: 'Chapel', kind: 'shop', building: 'chapel' });
     expect(fixForWarning(byId.get('unspent_points')!)).toEqual({ label: 'Tree', kind: 'tree' });
@@ -125,5 +137,28 @@ describe('ui/village helpers', () => {
 
     s.hero.inventory.equipment.offHand = createItem('torch', ctx);
     expect(loadoutSnapshot(s).torches).toBe(1);
+  });
+
+  it('explains lingering affliction after death (R3: Gravedigger does not cure the mind)', () => {
+    const s = emptyGameState(7);
+    s.hero = blankHero({ name: 'Aldric', origin: 'templar' });
+    s.hero.mind = { stress: 50, affliction: 'fearful', virtue: null, traumas: [] };
+    s.lastRun = {
+      outcome: 'dead',
+      dungeon: 'crimson_cathedral',
+      depth: 1,
+      killer: 'Blood Cultist',
+      counters: { ...emptyRunCounters(), kills: 2, roomsCleared: 1 },
+      gold: 0,
+      items: [],
+      itemsValue: 0,
+      levelsGained: 0,
+      traumasGained: [],
+      wounds: [],
+    };
+    const notice = buildVillageNotices(s).find((n) => n.id === 'affliction');
+    expect(notice?.text).toBe('Still Fearful — the Chapel can lift it');
+    expect(notice?.detail).toContain('Gravedigger does not cure the mind');
+    expect(notice?.building).toBe('chapel');
   });
 });
