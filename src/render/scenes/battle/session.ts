@@ -19,6 +19,7 @@ import { route } from '../../../app/router';
 import { settings } from '../../../app/settings';
 import { gameStore } from '../../../app/store';
 import type { CombatSpeed } from '../../../data/ids';
+import * as simCombat from '../../../sim/combat';
 import { fleeChance, previewTurnOrder } from '../../../sim/combat';
 import type { CombatCommand, CombatEvent, CombatEventType, CombatOutcome, CombatState, CombatantId, GameState, Hero, LogTone } from '../../../sim/types';
 import type { ActorAnim, AnimTiming } from '../../sprites/types';
@@ -82,6 +83,26 @@ const LOG_LIMIT = 200;
 const NO_EVENTS: readonly CombatEvent[] = [];
 /** between the last cue of a fight and leaving the screen */
 const LEAVE_DELAY_MS = 150;
+const ESCALATION_BANNER_MS = 1800;
+
+/**
+ * "The dark loses patience" (ruling R5): from the hero's `startsAtTurn`-th own turn every blow of either side lands
+ * harder by `damageBonus` (0.3 = +30%) and nothing regenerates. `heroTurn` is the hero's turn in progress or next.
+ */
+export interface Escalation {
+  active: boolean;
+  damageBonus: number;
+  startsAtTurn: number;
+  heroTurn: number;
+  regenStopped: boolean;
+}
+
+/** The sim's own answer, where sim/combat gives one (`escalation(state)`); null in a sim without the rule. */
+function simEscalation(combat: CombatState): Escalation | null {
+  const read = (simCombat as { escalation?: (state: CombatState) => Escalation }).escalation;
+  return typeof read === 'function' ? read(combat) : null;
+}
+
 const COMMAND_TYPES: ReadonlySet<CombatEventType> = new Set<CombatEventType>(['commandQueued', 'commandRejected']);
 
 export class BattleSession {
@@ -98,6 +119,10 @@ export class BattleSession {
   /** next actors in ATB order, at rest */
   readonly order = signal<CombatantId[]>([]);
   readonly fleeChance = signal(0);
+  /** how far the fight has escalated (R5), at rest; null when the sim has no such rule */
+  readonly escalation = signal<Escalation | null>(null);
+  /** where the escalation is read from: the sim; a test may put its own reader here */
+  readEscalation: (combat: CombatState) => Escalation | null = simEscalation;
   /** commands waiting for the hero's turn */
   readonly queue = signal<CombatCommand[]>([]);
   readonly outcome = signal<CombatOutcome | null>(null);
@@ -180,6 +205,7 @@ export class BattleSession {
     this.spent.value = {};
     this.lastGore.value = '';
     this.log.value = [];
+    this.escalation.value = null;
     const state = gameStore.get();
     const combat = state.run?.room?.combat ?? null;
     const hero = state.hero;
@@ -344,6 +370,14 @@ export class BattleSession {
     if (Object.keys(this.spent.peek()).length > 0) this.spent.value = {};
     this.order.value = previewTurnOrder(combat, 8);
     this.fleeChance.value = fleeChance(combat, hero);
+    const before = this.escalation.peek();
+    const now = combat.outcome ? before : this.readEscalation(combat);
+    this.escalation.value = now;
+    // the turn the dark loses patience: said once, when it is seen to begin (not when a fight is picked up later)
+    if (now?.active && before && !before.active) {
+      this.banner.value = { id: this.ids++, tone: 'dark', text: 'The dark loses patience', sub: 'Every blow lands harder. Nothing mends.' };
+      this.bannerLeft = ESCALATION_BANNER_MS;
+    }
     this.queue.value = [...(liveCombat?.queue ?? combat.queue)];
     this.outcome.value = combat.outcome;
     this.stage?.sync(this.working, hero);
