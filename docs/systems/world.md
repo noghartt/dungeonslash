@@ -114,6 +114,19 @@ legs, arms and head kept at ≥ 1 HP while possible; no wound, no deathblow roll
 `stressMin` / `stressMax`. Events can also be gated at spawn time with `requiresFlag` / `excludesFlag`; `once`
 events appear at most once per expedition.
 
+A disabled choice always carries `disabledText` (contract-10): the missing requirement in the player's words,
+"Needs a Crypt Key", "Needs 30 coin on you (you carry 12)", "Needs WIL 13 (you have 10)", and for story tokens
+the words of `FLAG_NEEDS` (src/data/events/flags.ts), "Needs the dying hunter's wax-sealed tin". It never says "Not here".
+
+**Risk is telegraphed** (R8, #907, contract-10). `RoomChoice.risks` lists what the choice's outcomes can do:
+`fight` (a `combat` effect), `wound` (damage, a wound, a harmful status), `stress` (positive stress), `loss`
+(items taken, light lost) and `curse` (a negative trauma or buff). For a chained event, its risks count only when
+every choice of the chained event carries them, because otherwise the player can still avoid them there.
+`risksOnFailureOnly` is set when only the failure branch is risky, so the UI can say "On failure: a fight". Content
+rule (data test `depth-risk.test.ts`): no event that can be rolled at depth 1 may start an elite-tier or mimic fight.
+The Quicksilver Trail (mimic) and the Toll-Keeper of the Charnel Arch (grave knight) therefore have `minDepth: 2`.
+The treasure-room mimic is a separate case and is kept. src/data/events is owned by sim-world now.
+
 ### 4.3 Room table
 
 | Room | Generated | Choices and rules |
