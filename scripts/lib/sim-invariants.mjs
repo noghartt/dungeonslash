@@ -191,7 +191,8 @@ export function checkGrids(state, env) {
     });
     if (env.scrollSlots) {
       const want = env.scrollSlots(hero, state);
-      if (isInt(want) && (hero.inventory.scrolls?.length ?? 0) !== want) out.push(`inventory: ${hero.inventory.scrolls?.length} scroll slots but the scrollSlots stat is ${want}`);
+      // contract-5 (sealed slots): nothing is forced out when the stat drops, so scrolls.length may EXCEED the stat; it may never fall short
+      if (isInt(want) && (hero.inventory.scrolls?.length ?? 0) < want) out.push(`inventory: ${hero.inventory.scrolls?.length} scroll slots but the scrollSlots stat is ${want} (the array must grow to the stat)`);
     }
   }
   // shop stock items: unique ids too (a bought item must leave the stock)

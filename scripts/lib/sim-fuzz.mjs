@@ -282,6 +282,8 @@ export function playSeed(api, env, seed, opts = {}) {
       api.body.healBody(hero.body, 9999, env.maxHp(hero, state), ctx);
       for (const w of [...hero.body.wounds]) if (hasFn('body', 'healWound')) api.body.healWound(hero.body, w.id);
       hero.mind.stress = 0;
+      // the removed wounds changed the stats (a concussion costs INT): grow the scroll slots to the stat like the village does
+      if (hasFn('inventory', 'syncScrollSlots') && env.scrollSlots) api.inventory.syncScrollSlots(hero, env.scrollSlots(hero, state));
       return { ok: true, value: undefined };
     });
   };
