@@ -46,6 +46,7 @@ HTTP ≥ 400, anything pushed to `window.__ds.errors`), checked after every driv
 | `t.assertState(label, fn(state, screen))` | immediate assertion on the current state |
 | `t.state()` / `t.screen()` | current `GameState` JSON / screen name |
 | `t.newGame(opts)` / `t.navigate(screen, params)` / `t.loadState(state)` | `window.__ds` shortcuts for setup (skip UI you are not testing) |
+| `t.clickIfPresent(testid, {timeout})` | click an optional element (confirm modal) if it appears, return whether it did |
 | `t.exists(testid)` / `t.text(testid)` / `t.testIds()` | DOM queries via `data-testid` |
 | `t.screenshot(name, {selector, allowBlank})` | `NN-name.png`; **fails if the image is one flat colour** |
 | `t.assertCanvasPainted(selector='canvas')` | canvas has more than one colour |
