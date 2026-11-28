@@ -330,8 +330,9 @@ export function die(state, cause) {
   if (BUG === 'hidden_fn') Object.defineProperty(state, 'rngf', { value: () => 1, enumerable: false });
   if (BUG === 'undefined_prop') state.lastRun.note = undefined;
   // the burial kit (R4b): the Gravedigger leaves charity in the stash when the hero dies; it may only ADD
-  if (BUG === 'stash_burial') place(state.village.stash, item(state, 'ruby'));
-  if (BUG === 'stash_burial_displace') { const it = state.village.stash.items.shift(); if (!it) place(state.village.stash, item(state, 'ruby')); else state.village.stash.items.push({ x: it.x, y: it.y, item: { ...it.item, id: it.item.id + 'x' } }); }
+  if (BUG === 'stash_burial') { const kit = item(state, 'ruby'); kit.charity = true; place(state.village.stash, kit); }
+  if (BUG === 'stash_burial_loot') place(state.village.stash, item(state, 'ruby')); // real loot appearing is not charity
+  if (BUG === 'stash_burial_displace') { const it = state.village.stash.items.shift(); if (!it) { const kit = item(state, 'ruby'); kit.charity = true; place(state.village.stash, kit); } else state.village.stash.items.push({ x: it.x, y: it.y, item: { ...it.item, id: it.item.id + 'x', charity: true } }); }
   return events;
 }
 export function returnToVillage(state) {

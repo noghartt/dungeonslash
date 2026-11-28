@@ -169,8 +169,16 @@ export function playSeed(api, env, seed, opts = {}) {
             // existing stacks may GROW (the kit's ration joins yours), nothing may move, shrink or vanish
             const moved = was.filter((p) => { const q = nowById.get(p.item.id); return !q || sansStack(q) !== sansStack(p) || q.item.stack < p.item.stack; });
             if (moved.length) fail('invariant', [`${label}: the death changed or removed ${moved.length} item(s) already in the stash (${moved.slice(0, 3).map((p) => p.item.baseId).join(', ')}); the burial kit may only ADD (new items or taller stacks)`], before);
-            const wasIds = new Set(was.map((p) => p.item.id));
-            const added = now.filter((p) => !wasIds.has(p.item.id)).length + now.filter((p) => wasIds.has(p.item.id)).reduce((a, p) => a + p.item.stack - was.find((w) => w.item.id === p.item.id).item.stack, 0);
+            // only CHARITY units (`item.charity`) may appear: the burial kit, never real loot or a copy of the hero's gear
+            const wasById = new Map(was.map((p) => [p.item.id, p]));
+            let added = 0;
+            for (const p of now) {
+              const before0 = wasById.get(p.item.id);
+              const grown = before0 ? p.item.stack - before0.item.stack : p.item.stack;
+              if (grown <= 0) continue;
+              if (!p.item.charity) fail('invariant', [`${label}: ${grown} unit(s) of ${p.item.baseId} appeared in the stash at death and are not charity (the burial kit is \`charity: true\`)`], before);
+              added += grown;
+            }
             if (added > 12) fail('invariant', [`${label}: the burial kit added ${added} units to the stash (a small charity kit is expected)`], before);
             runFrozen.stash = stashNow;
           }

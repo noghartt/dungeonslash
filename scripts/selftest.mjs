@@ -219,6 +219,8 @@ await check('sim:fuzz allows the burial kit to ADD to the stash at death (stash_
   must(ok.code === 0, ok.out);
   const bad = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '30'], { env: { MINI_BUG: 'stash_burial_displace' } });
   must(bad.code === 1 && /changed or removed/.test(bad.out), bad.out);
+  const loot = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '30'], { env: { MINI_BUG: 'stash_burial_loot' } });
+  must(loot.code === 1 && /not charity/.test(loot.out), loot.out);
 });
 await check('sim:fuzz validates its arguments and turns a stub thrown by an env check into "not implemented" (exit 3)', async () => {
   for (const bad of [['--seeds', '0'], ['--seeds', 'abc'], ['--expeditions', '0']]) must((await sh(['scripts/sim-fuzz.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
