@@ -110,11 +110,13 @@ vs a beast: (100 + 20) × 1.4 − 100 = 68. Without extra modifiers it equals `c
 
 ## 4. Armour per body part
 
-`armorByPart[p] = round(layers_armor(Σ_equipped baseOf(item).armor.armor × covers[p]))`: the coverage of each
+`armorByPart[p] = round(layers_armor(Σ_equipped itemArmor(item) × covers[p]))`: the coverage of each
 equipped armour piece (GDD §4.1: helmet → head; chest → torso 1, arms 0.5; gloves → arms; legs → legs;
 boots → legs 0.5) is the per-part base, and the `armor` stat's flat / increased / more modifiers are applied on
-top of every part (so "+3 armour" adds 3 to each part and "20% increased armour" scales coverage too). Items
-must NOT put their base armour into `itemBonus` as an `armor` modifier.
+top of every part (so "+3 armour" adds 3 to each part and "20% increased armour" scales coverage too).
+`itemArmor(item)` (sim/items) is the piece's armour INCLUDING its local armour affixes (`iron_bound`,
+`reinforced`: they raise only that piece, spread over the parts it covers); those are not in `itemBonus`.
+Global `armor` modifiers (jewellery / belt affixes, tree, buffs) are the `armor` stat.
 
 ## 5. Levels and XP (GDD §3.4)
 
