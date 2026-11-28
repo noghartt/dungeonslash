@@ -356,7 +356,7 @@ Table ids (agreed with sim-world and sim-combat):
 | of_the_crusade | of the Crusade | versus_undead | weapon/offhand | holy | +10–15% damage against undead, eldritch | T5 (ilvl 9): +41–52% damage against undead, eldritch |
 | of_the_executioner | of the Executioner | low_hp_damage | weapon | iron | +12–18% damage against elite and boss foes | T5 (ilvl 9): +47–58% damage against elite and boss foes |
 
-### cursees (13)
+### curses (13)
 
 | id | name | group | rolls on | tag | T1 | top tier |
 |---|---|---|---|---|---|---|
