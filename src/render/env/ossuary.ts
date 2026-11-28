@@ -1232,6 +1232,17 @@ function ratNest(b: Build): void {
         }
       }
     }
+    // eyes in the dark of the culvert: the brood watching (emissive glints)
+    const eyeRng = prng(cx * 13 + 1);
+    for (let i = 0; i < (w > 80 ? 14 : 4); i++) {
+      const ex = Math.round(cx + eyeRng.jitter(w / 2 - 8));
+      const ey = Math.round(spring + eyeRng.range(-w * 0.25, w * 0.4));
+      if (!roundArch(ex, ey, x0 + 3, x1 - 4, spring) || ey > WALL - 12 || g.get(ex, ey) !== S[0]) continue;
+      for (const dx of [0, 3]) {
+        g.set(ex + dx, ey, eyeRng.chance(0.3) ? BL[7]! : BL[6]!);
+        b.emissive[ey * ROOM_W + ex + dx] = 1;
+      }
+    }
     // a grate in the side culverts
     if (w < 80) for (let x = x0 + 4; x < x1 - 2; x += 6) g.vline(x, spring - w / 2 + 4, WALL - 2, ST[2]!);
     // filth spill down onto the floor (animated flow in the albedo)
@@ -1550,7 +1561,8 @@ function dressRoomType(b: Build, style: OssuaryStyle): void {
   }
 }
 
-function goldHeap(g: PixelBuffer, cx: number, baseY: number, seed: number): void {
+/** A heap of grave goods: tarnished coins, a goblet, a skull. */
+export function goldHeap(g: PixelBuffer, cx: number, baseY: number, seed: number): void {
   const rng = prng(seed);
   for (let y = baseY - 12; y <= baseY; y++) {
     for (let x = cx - 22; x <= cx + 22; x++) {

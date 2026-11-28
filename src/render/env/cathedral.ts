@@ -47,6 +47,7 @@ import {
   type Spot,
 } from './draw';
 import { defaultAnchors, glassWindow, moonWindow, type ResolvedSpec, type RoomArt } from './room';
+import { goldHeap } from './ossuary';
 import { PROP_ANCHOR, ROOM_H, ROOM_W, STAGE, floorRowY, floorX } from './stage';
 
 const K: number = STAGE.k;
@@ -1158,12 +1159,13 @@ function dressRoomType(b: Build, style: CathedralStyle): void {
       break;
     }
     case 'treasure': {
-      // tithe chests and gilt plate stacked at the wall foot
-      for (const cx of [rng.int(190, 230), rng.int(430, 470)]) {
-        g.fillRect(cx - 14, WALL - 8, 28, 14, (x, y) => ramp('gold', 2.6 - (x - cx) / 28 + (bayer4(x, y) - 0.5) * 0.6));
-        g.fillEllipse(cx - 10, WALL - 16, 10, 10, G[3]!);
-        g.fillRect(cx + 2, WALL - 18, 5, 10, G[2]!);
-        g.hline(cx + 1, cx + 7, WALL - 18, G[4]!);
+      // tithes heaped at the wall foot on crimson cloth: coins, chalices, a candlestick
+      for (const cx of [rng.int(190, 230), rng.int(540, 580)]) {
+        g.fillEllipse(cx - 30, WALL + 2, 60, 12, (x, y) => ramp('blood', 2 + Math.sin(x / 3) * 0.5 + (bayer4(x, y) - 0.5) * 0.5));
+        goldHeap(g, cx, WALL + 8, rng.int(0, 1e6));
+        g.vline(cx - 18, WALL - 14, WALL + 4, G[3]!);
+        g.hline(cx - 21, cx - 15, WALL + 4, G[3]!);
+        g.fillRect(cx - 19, WALL - 20, 3, 6, B[5]!);
       }
       b.anchors = defaultAnchors();
       break;
