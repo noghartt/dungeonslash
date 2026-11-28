@@ -72,7 +72,12 @@ describe('ui/village helpers', () => {
 
     // Once a shop actually restocks at expedition 2, the notice and building alert appear
     s.village.shops.market = { id: 'market', offers: [], buyback: [], restockedAt: 2 };
-    expect(buildVillageNotices(s).map((n) => n.id)).toEqual(['last-run', 'restocked', 'wounds', 'affliction']);
+    s.village.debt = 65;
+    s.lastRun.debtRepaid = 35;
+    const notices = buildVillageNotices(s);
+    expect(notices.map((n) => n.id)).toEqual(['last-run', 'debt', 'restocked', 'wounds', 'affliction']);
+    expect(notices[0]?.text).toContain('-35g debt');
+    expect(notices[1]?.text).toContain('65g');
     expect(buildingAlert(s, 'surgeon')?.kind).toBe('danger');
     expect(buildingAlert(s, 'chapel')?.kind).toBe('danger');
     expect(buildingAlert(s, 'market')?.kind).toBe('info');
@@ -102,10 +107,10 @@ describe('ui/village helpers', () => {
     expect(fixForWarning(byId.get('afflicted')!)).toEqual({ label: 'Chapel', kind: 'shop', building: 'chapel' });
     expect(fixForWarning(byId.get('unspent_points')!)).toEqual({ label: 'Tree', kind: 'tree' });
 
-    // A fresh Hunter starts without light: real sim emits `no_light` (severe) -> Market
+    // A fresh Hunter starts without torch bundles: real sim emits non-severe `no_light` -> Market
     const hunter = newGame({ seed: 3, origin: 'hunter', name: 'Vesna' });
     const noLight = getLoadoutWarnings(hunter).find((w) => w.id === 'no_light');
-    expect(noLight?.severe).toBe(true);
+    expect(noLight?.severe).toBe(false);
     expect(fixForWarning(noLight!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
   });
 
