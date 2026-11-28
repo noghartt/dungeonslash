@@ -160,8 +160,9 @@ new map, keep everything) or `extract(state, 'boss')`.
 ## 6. Economy (`src/data/shops`, `sim/village`)
 
 Prices come from `itemValue` (sim-items): **buy** = ⌈value(1 unit) × buyPct⌉ × (1 + priceMod%), **sell** =
-⌊value(stack) × sellPct⌋ (≥ 1), 0 when the shop does not buy that kind. Sold items become **buyback** offers at the
-price paid for them until the next restock (last 12). Village shops use banked gold and only work in the village;
+⌊value(stack) × sellPct⌋ (≥ 1), 0 when the shop does not buy that kind. Sold items become **buyback** lots until the next restock (last 12): bought back whole, at the sale price per unit
+rounded up, so selling and buying back never makes gold. A purchase must land whole (a partial stack merge is
+`no_space`). Village shops use banked gold and only work in the village;
 the peddler trades in carried `gold_coins` inside its room.
 
 | Shop | buy % | sell % | Buys | Staples (unlimited) | Random stock per restock |
@@ -195,7 +196,8 @@ seed and `meta.expeditions`). Starting gold: 250 (`STARTING_GOLD`).
 | surgeon | `treat_wound`: one wound | its `surgeonCost` (severed limbs need a prosthetic) |
 | surgeon | `fit_prosthetic` (severed limb) / `eye_transplant` (lost eye): spends the prosthetic item | `ProstheticProps.fitCost` (fallback 200) |
 
-`depositCoins` moves carried coins into banked gold (automatic on return); `withdrawCoins` turns banked gold into
+`depositCoins` moves carried coins into banked gold — village only (extraction and the return bank them through
+the internal `bankCarriedCoins`; in a dungeon coins stay at risk); `withdrawCoins` turns banked gold into
 `gold_coins` for the peddler. Every multi-step village action runs on a copy and commits only on success
 (`transact`), so a failed action leaves the state untouched.
 

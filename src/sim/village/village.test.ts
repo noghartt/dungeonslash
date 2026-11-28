@@ -169,6 +169,45 @@ describe('village', () => {
     expect(countItems(state.hero!, 'gold_coins')).toBe(0);
   });
 
+  it('a buy must land whole: partial merges are refused, full merges return the stack id', () => {
+    state.village.gold = 1000;
+    const offer = getShopState(state, 'apothecary')!.offers.find((o) => o.item.baseId === 'bandage')!;
+    // a bandage stack of 4 in the stash (max 5): buying 2 onto it would overflow
+    const stack = createItem('bandage', ctxOf(state), { count: 4 });
+    autoPlace(state.village.stash, stack);
+    const at = state.village.stash.items.find((p) => p.item.id === stack.id)!;
+    const before = JSON.stringify(state);
+    expect(buy(state, 'apothecary', offer.item.id, 2, { kind: 'grid', gridId: 'stash', x: at.x, y: at.y })).toMatchObject({ ok: false });
+    expect(JSON.stringify(state)).toBe(before);
+    const r = buy(state, 'apothecary', offer.item.id, 1, { kind: 'grid', gridId: 'stash', x: at.x, y: at.y });
+    expect(r).toMatchObject({ ok: true, value: { itemId: stack.id } });
+    expect(stack.stack).toBe(5);
+  });
+
+  it('selling and buying back can never make gold', () => {
+    state.village.gold = 1000;
+    for (const baseId of ['ration', 'bandage', 'torch_bundle', 'blood_vial'] as const) {
+      for (let n = 1; n <= 3; n++) {
+        const item = createItem(baseId, ctxOf(state), { count: n });
+        autoPlace(state.village.stash, item);
+        const gold0 = state.village.gold;
+        const sold = sell(state, 'market', item.id);
+        expect(sold.ok).toBe(true);
+        const lot = getShopState(state, 'market')!.buyback.at(-1)!;
+        if (n > 1) expect(buy(state, 'market', lot.item.id, 1)).toMatchObject({ ok: false, reason: 'invalid' });
+        expect(buy(state, 'market', lot.item.id, n).ok).toBe(true);
+        expect(state.village.gold).toBeLessThanOrEqual(gold0);
+      }
+    }
+  });
+
+  it('coins can only be banked in the village', () => {
+    expect(withdrawCoins(state, 30).ok).toBe(true);
+    state.run = { status: 'map' } as never;
+    expect(depositCoins(state)).toBe(0);
+    expect(countItems(state.hero!, 'gold_coins')).toBe(30);
+  });
+
   it('restocks every building and clears buyback', () => {
     const offer = getShopState(state, 'market')!.offers[0]!;
     expect(buy(state, 'market', offer.item.id).ok).toBe(true);

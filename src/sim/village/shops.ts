@@ -14,7 +14,7 @@ import { getShop, SHOP_DEFS } from '../../data/shops';
 import { createItem, generateItem, itemValue } from '../items';
 import { autoPlace, canAccess, carriedItems, canPlaceInGrid, consumeItems, countItems, discard, findGrid, findItem, placeInGrid, stow } from '../inventory';
 import { computeStats } from '../stats';
-import type { GameState, GenContext, InstanceId, ItemBaseDef, ItemInstance, ItemTarget, Result, ShopDef, ShopOffer, ShopState } from '../types';
+import type { GameState, GenContext, InstanceId, ItemBaseDef, ItemInstance, ItemLocation, ItemTarget, Result, ShopDef, ShopOffer, ShopState } from '../types';
 import { findItemBase, itemBaseList } from './registry';
 import { fail, ok, transact, villageCtx, villageTier } from './util';
 
@@ -168,7 +168,10 @@ function receive(state: GameState, shopId: ShopId, amount: number): Result {
   return r.ok ? ok(undefined) : (r as Result);
 }
 
-/** Stow `amount` gold_coins on the hero (pockets, belt, backpack, coin purses). Returns the id of a coin stack. */
+/**
+ * Stow `amount` gold_coins on the hero (pockets, belt, backpack, coin purses). Returns the id of a coin stack.
+ * INTERNAL: may leave part of the coins placed on `no_space`; callers run inside `transact` (sell, withdraw).
+ */
 export function giveCoins(state: GameState, amount: number): Result<InstanceId> {
   const hero = state.hero;
   if (!hero) return fail('invalid');
@@ -187,21 +190,45 @@ export function giveCoins(state: GameState, amount: number): Result<InstanceId> 
   return ok(lastId);
 }
 
-/** Place a newly bought item: at `target` (a grid cell), else stowed on the hero, else (village) in the stash. */
-function placeBought(state: GameState, shopId: ShopId, item: ItemInstance, target?: ItemTarget): Result {
+/** Id of the item at a grid cell (the stack a merge went into). */
+function itemAt(state: GameState, location: ItemLocation): InstanceId | null {
+  if (location.kind !== 'grid') return null;
+  const grid = findGrid(state, location.gridId);
+  const p = grid?.items.find((x) => x.x === location.x && x.y === location.y);
+  return p ? p.item.id : null;
+}
+
+/**
+ * Place a newly bought item: at `target` (a grid cell), else stowed on the hero, else (village) in the stash.
+ * Every unit must land (a partial merge is `no_space`); returns the id of the item or stack that holds them.
+ */
+function placeBought(state: GameState, shopId: ShopId, item: ItemInstance, target?: ItemTarget): Result<InstanceId> {
+  const id = item.id;
+  const resolve = (location: ItemLocation): Result<InstanceId> => {
+    if (findItem(state, id)) return ok(id);
+    const at = itemAt(state, location);
+    return at ? ok(at) : fail('no_space');
+  };
   if (target) {
     if (target.kind !== 'grid') return fail('invalid', 'buy into a grid cell');
     const access = canAccess(state, target.gridId);
-    if (!access.ok) return access;
+    if (!access.ok) return access as Result<never>;
     const grid = findGrid(state, target.gridId);
     if (!grid) return fail('not_found');
     const check = canPlaceInGrid(grid, item, target.x, target.y, target.rotated);
     if (!check.ok) return fail(check.reason ?? 'invalid');
     const r = placeInGrid(grid, item, target.x, target.y, target.rotated);
-    return r.ok ? ok(undefined) : r;
+    if (!r.ok) return r as Result<never>;
+    if (r.value.leftover > 0) return fail('no_space', 'not all of it fits there');
+    if (r.value.merged && check.mergeInto) return ok(check.mergeInto);
+    return resolve({ kind: 'grid', gridId: target.gridId, x: target.x, y: target.y });
   }
-  if (stow(state.hero!, item).ok) return ok(undefined);
-  if (shopId !== 'peddler' && autoPlace(state.village.stash, item).ok) return ok(undefined);
+  const stowed = stow(state.hero!, item);
+  if (stowed.ok) return resolve(stowed.value);
+  if (shopId !== 'peddler') {
+    const placed = autoPlace(state.village.stash, item);
+    if (placed.ok) return resolve({ kind: 'grid', gridId: 'stash', x: placed.value.x, y: placed.value.y });
+  }
   return fail('no_space');
 }
 
@@ -222,6 +249,7 @@ export function buy(state: GameState, shopId: ShopId, offerItemId: InstanceId, c
     const n = Math.floor(count);
     const base = findItemBase(offer.item.baseId);
     if (n < 1 || (offer.stock >= 0 && n > offer.stock)) return fail('invalid', 'not that many in stock');
+    if (fromBuyback && n !== offer.stock) return fail('invalid', 'a buyback lot is bought back whole');
     if (n > 1 && (base?.maxStack ?? 1) < n) return fail('stack_full');
     const unit = fromBuyback ? offer.price : buyPrice(draft, shopId, offer.item);
     const price = unit * n;
@@ -243,7 +271,7 @@ export function buy(state: GameState, shopId: ShopId, offerItemId: InstanceId, c
     if (!paid.ok) return paid as Result<never>;
     const placed = placeBought(draft, shopId, item, target);
     if (!placed.ok) return placed as Result<never>;
-    return ok({ itemId: item.id, paid: price });
+    return ok({ itemId: placed.value, paid: price });
   });
 }
 
@@ -263,7 +291,8 @@ export function sell(state: GameState, shopId: ShopId, itemId: InstanceId, count
     if (n < 1 || n > item.stack) return fail('invalid');
     const whole = sellPrice(draft, shopId, item);
     const gained = n === item.stack ? whole : Math.max(1, Math.floor((whole * n) / item.stack));
-    const unit = Math.max(1, Math.floor(gained / n));
+    // buyback: the whole lot, at a unit price rounded UP, so selling and buying back can never mint gold
+    const unit = Math.max(1, Math.ceil(gained / n));
     let sold: ItemInstance;
     if (n === item.stack) {
       const r = discard(draft, itemId);

@@ -16,7 +16,7 @@ import { lightBand, lightEffects } from '../dungeon/light';
 import { effectiveLight } from '../dungeon/checks';
 import { generateRoom } from '../dungeon/rooms';
 import { lookupEvent } from '../dungeon/events';
-import { depositCoins, restockShops } from '../village';
+import { bankCarriedCoins, restockShops } from '../village';
 import { fail, gridItems, ok } from '../village/util';
 import { damageHero, genCtx, heroOf, heroStress, statsOf, totalHp, xpHero } from './hero';
 import { startFight } from './fight';
@@ -318,7 +318,7 @@ export function performExtract(state: GameState, method: ExtractionMethod, event
     events.push({ type: 'log', text: 'The bell tolls once. Hands you cannot see drag you upward through the earth.', tone: 'info' });
   }
   const found = tally(carriedItems(hero).filter((i) => i.foundThisRun));
-  const gold = depositCoins(state);
+  const gold = bankCarriedCoins(state);
   if (gold > 0) events.push({ type: 'gold', delta: gold, reason: 'deposited' });
   run.room = null;
   run.status = 'extracted';
@@ -390,7 +390,7 @@ export function returnToVillage(state: GameState): Result {
   if (!run) return fail('not_in_run');
   if (run.status !== 'dead' && run.status !== 'extracted') return fail('invalid', 'the expedition is not over');
   const hero = heroOf(state);
-  depositCoins(state);
+  bankCarriedCoins(state);
   for (const item of carriedItems(hero)) delete item.foundThisRun;
   for (const item of gridItems(state.village.stash)) delete item.foundThisRun;
   // a night in Gravenhold: HP back (mangled limbs stay at 0 until treated), fight-born statuses gone,
