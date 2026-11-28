@@ -1,0 +1,233 @@
+/**
+ * Room generation and prompts (GDD §9.3). Every room is a `RoomPrompt` of `RoomChoice`s the UI renders
+ * generically; resolution lives in sim/run (`resolveRoom`).
+ */
+import { createRng, hashSeed } from '../../core/rng';
+import { clamp } from '../../core/math';
+import type { ItemBaseId } from '../../data/ids';
+import { bossForDepth } from '../../data/dungeons';
+import { countItems } from '../inventory';
+import { stockShop } from '../village';
+import type {
+  ChoiceRequirement,
+  ComputedStats,
+  EventChoiceDef,
+  EventDef,
+  GameState,
+  RoomChoice,
+  RoomDetail,
+  RoomId,
+  RoomPrompt,
+  RoomState,
+  RunState,
+  StatCheck,
+} from '../types';
+import { getNode } from './level';
+import { ambushChance, rollEncounter, surpriseChance } from './encounter';
+import { lightBand } from './light';
+import { checkChance, effectiveLight, heroStats } from './checks';
+import { lookupEvent, pickEvent } from './events';
+import { creatureName } from './enemy-data';
+
+/** Choice ids starting with `_` are triggered by the run, never shown. */
+export const isInternalChoice = (id: string): boolean => id.startsWith('_');
+
+/** Trap detection check on entering a trap room: PER + trapSense against 11 + depth/2, harder in the dark. */
+export function trapDetectCheck(run: RunState, light?: number): StatCheck {
+  const dark = { radiant: 0, dim: 0, shadowy: 1, dark: 2, pitch_black: 4 }[lightBand(light ?? run.light)];
+  return { attributes: ['PER'], stat: 'trapSense', difficulty: 11 + Math.floor(run.depth / 2) + dark };
+}
+
+/** Mimic chance of an unlocked chest at a depth (0..1). */
+export const mimicChance = (depth: number): number => clamp(0.1 + 0.02 * (depth - 1), 0, 0.25);
+/** Locked chance of a chest (0..1). */
+export const lockedChance = (depth: number): number => clamp(0.25 + 0.03 * (depth - 1), 0, 0.45);
+
+export function roomSeed(run: RunState, nodeId: RoomId): number {
+  return hashSeed(run.seed, 'room', run.dungeon, run.depth, nodeId);
+}
+
+export function generateRoom(state: GameState, nodeId: RoomId): RoomState {
+  const run = state.run;
+  if (!run) throw new Error('generateRoom: no run');
+  const node = getNode(run.map, nodeId);
+  const seed = roomSeed(run, nodeId);
+  const rng = createRng(seed);
+  const variant = rng.int(0, 7);
+  const pick = (kind: EventDef['kind']): EventDef => {
+    const def = pickEvent(kind, run.dungeon, run.depth, rng, run.seenEvents);
+    if (!def) throw new Error(`no ${kind} event for ${run.dungeon}`);
+    return def;
+  };
+  let detail: RoomDetail;
+  let phase: RoomState['phase'] = 'prompt';
+  switch (node.type) {
+    case 'combat':
+    case 'elite':
+    case 'boss': {
+      const encounter = rollEncounter(run.dungeon, run.depth, node.type, effectiveLight(state), rng.forkState('encounter'));
+      let ambush: 'none' | 'heroSurprised' | 'enemySurprised' = 'none';
+      if (node.type !== 'boss' && state.hero) {
+        const roll = rng.int(0, 99);
+        const a = ambushChance(state, node.type);
+        if (roll < a) ambush = 'heroSurprised';
+        else if (roll < a + surpriseChance(state, node.type)) ambush = 'enemySurprised';
+      }
+      detail = { type: node.type, encounter, ambush };
+      phase = node.type === 'boss' ? 'prompt' : 'combat';
+      break;
+    }
+    case 'treasure': {
+      const def = pick('treasure');
+      const locked = rng.chance(lockedChance(run.depth));
+      const mimic = !locked && rng.chance(mimicChance(run.depth));
+      detail = { type: 'treasure', eventId: def.id, locked, mimic, mimicRevealed: false, opened: false };
+      break;
+    }
+    case 'curio': {
+      const def = pick('curio');
+      detail = { type: 'curio', eventId: def.id, curio: def.curio ?? 'coffin', searched: false };
+      break;
+    }
+    case 'trap': {
+      const def = pick('trap');
+      let detected = false;
+      if (state.hero) {
+        const chance = checkChance(heroStats(state), trapDetectCheck(run, effectiveLight(state)));
+        detected = rng.int(0, 99) < chance;
+      }
+      detail = { type: 'trap', eventId: def.id, detected, sprung: false };
+      break;
+    }
+    case 'shrine':
+      detail = { type: 'shrine', eventId: pick('shrine').id, used: null };
+      break;
+    case 'rest':
+      detail = { type: 'rest', eventId: pick('rest').id, rested: false };
+      break;
+    case 'merchant':
+      detail = { type: 'merchant', shop: stockShop('peddler', { rng: rng.forkState('peddler'), ids: state.ids }, { depth: run.depth, expedition: state.meta.expeditions }) };
+      break;
+    case 'event':
+      detail = { type: 'event', eventId: pick('event').id };
+      break;
+    case 'exit':
+      detail = { type: 'exit', eventId: pick('exit').id };
+      break;
+  }
+  const room: RoomState = { nodeId, type: node.type, seed, variant, phase, detail, prompt: null, combat: null, loot: null, log: [], used: [] };
+  room.prompt = roomPrompt(state, room);
+  return room;
+}
+
+// --- prompts ----------------------------------------------------------------------------------------------------
+
+const itemLabel = (id: ItemBaseId): string => id.replace(/_/g, ' ');
+
+/** Can the hero pick a choice with these requirements right now? */
+export function requirementProblem(state: GameState, stats: ComputedStats | null, req: ChoiceRequirement | undefined): RoomChoice['disabledReason'] | null {
+  if (!req) return null;
+  const hero = state.hero;
+  if (!hero) return 'invalid';
+  if (req.item && countItems(hero, req.item) < 1) return req.item === 'ration' ? 'no_ration' : req.item === 'crypt_key' ? 'locked' : 'unavailable';
+  if (req.gold && countItems(hero, 'gold_coins') < req.gold) return 'not_enough_gold';
+  if (req.hp && hero.body.parts.torso.hp <= req.hp) return 'unavailable';
+  if (req.attributes && stats) {
+    for (const [attr, min] of Object.entries(req.attributes)) if ((stats.attributes[attr as keyof typeof stats.attributes] ?? 0) < (min ?? 0)) return 'requirements';
+  }
+  if (req.flag && !state.flags[req.flag]) return 'unavailable';
+  return null;
+}
+
+function requirementHint(req: ChoiceRequirement | undefined): string | undefined {
+  if (!req) return undefined;
+  const parts: string[] = [];
+  if (req.item) parts.push(`${req.consumesItem ? 'Uses' : 'Needs'} ${itemLabel(req.item)}`);
+  if (req.gold) parts.push(`Costs ${req.gold} gold`);
+  if (req.hp) parts.push(`Costs ${req.hp} HP`);
+  if (req.attributes) parts.push(`Needs ${Object.entries(req.attributes).map(([a, v]) => `${a} ${v}`).join(', ')}`);
+  return parts.length > 0 ? parts.join(' · ') : undefined;
+}
+
+function checkHint(check: StatCheck | undefined): string | undefined {
+  if (!check) return undefined;
+  const attrs = check.attributes.join(check.mode === 'best' ? '/' : '+');
+  return `${attrs}${check.stat ? ` (+${check.stat})` : ''} check`;
+}
+
+/** A RoomChoice from an EventChoiceDef. */
+export function choiceFromDef(state: GameState, stats: ComputedStats | null, c: EventChoiceDef, used: readonly string[] = []): RoomChoice {
+  const problem = used.includes(c.id) ? 'unavailable' : requirementProblem(state, stats, c.requires);
+  const hint = [requirementHint(c.requires), checkHint(c.check)].filter(Boolean).join(' · ');
+  const out: RoomChoice = { id: c.id, label: c.label, enabled: problem === null };
+  if (hint) out.hint = hint;
+  if (c.check && stats) out.chance = checkChance(stats, c.check);
+  if (problem) out.disabledReason = problem;
+  return out;
+}
+
+const simple = (id: string, label: string, hint?: string): RoomChoice => (hint ? { id, label, hint, enabled: true } : { id, label, enabled: true });
+
+function eventPrompt(state: GameState, stats: ComputedStats | null, def: EventDef, room: RoomState, filter?: (c: EventChoiceDef) => boolean): RoomPrompt {
+  const choices = def.choices.filter((c) => !isInternalChoice(c.id) && (!filter || filter(c))).map((c) => choiceFromDef(state, stats, c, room.used ?? []));
+  const prompt: RoomPrompt = { title: def.title, text: def.text, choices };
+  if (def.art) prompt.art = def.art;
+  return prompt;
+}
+
+export function roomPrompt(state: GameState, room: RoomState): RoomPrompt | null {
+  if (room.phase !== 'prompt') return null;
+  const stats = state.hero ? heroStats(state) : null;
+  const d = room.detail;
+  switch (d.type) {
+    case 'combat':
+    case 'elite':
+      return null;
+    case 'boss': {
+      const run = state.run;
+      const boss = d.encounter.enemies[0]?.id ?? (run ? bossForDepth(run.dungeon, run.depth) : 'bone_warden');
+      return {
+        title: creatureName(boss),
+        text: 'The air thickens. Whatever rules this level knows you are here, and it is not afraid. Bind your wounds, trim your torch: there is no way past but through.',
+        art: `boss_${boss}`,
+        choices: [simple('fight', 'Face it')],
+      };
+    }
+    case 'treasure': {
+      if (d.opened) return null;
+      const def = lookupEvent(d.eventId);
+      const used = room.used ?? [];
+      if (d.mimicRevealed) {
+        return {
+          title: def.title,
+          text: `${def.text} The wood breathes. There are teeth in the seam of the lid.`,
+          art: 'mimic',
+          choices: [simple('fight', 'Strike first', 'Fight the mimic with the advantage'), simple('leave', 'Back away')],
+        };
+      }
+      const allowedIds = d.locked ? ['inspect', 'unlock', 'force', 'leave'] : ['inspect', 'open', 'leave'];
+      const p = eventPrompt(state, stats, def, room, (c) => allowedIds.includes(c.id));
+      if (d.locked) p.text = `${def.text} It is locked.`;
+      p.choices = p.choices.map((c) => (c.id === 'inspect' && used.includes('inspect') ? { ...c, enabled: false, disabledReason: 'unavailable' } : c));
+      return p;
+    }
+    case 'curio':
+      return d.searched ? null : eventPrompt(state, stats, lookupEvent(d.eventId), room);
+    case 'trap':
+      return d.sprung || !d.detected ? null : eventPrompt(state, stats, lookupEvent(d.eventId), room);
+    case 'shrine':
+      return d.used ? null : eventPrompt(state, stats, lookupEvent(d.eventId), room);
+    case 'rest': {
+      const def = lookupEvent(d.eventId);
+      if (d.rested) return { title: def.title, text: 'The fire is low. You may prepare your scrolls before moving on.', art: def.art ?? 'rest', choices: [simple('leave', 'Move on')] };
+      return eventPrompt(state, stats, def, room);
+    }
+    case 'merchant': {
+      const text = 'A hunched peddler squats by a shuttered lantern, wares spread on a stained cloth. "Coin, hunter. Only coin. The dark takes credit badly."';
+      return { title: 'A Wandering Peddler', text, art: 'peddler', choices: [simple('leave', 'Move on')] };
+    }
+    case 'event':
+    case 'exit':
+      return eventPrompt(state, stats, lookupEvent(d.eventId), room);
+  }
+}

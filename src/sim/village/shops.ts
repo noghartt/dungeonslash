@@ -1,0 +1,287 @@
+/**
+ * Shops: stock, prices, buy / sell / buyback (GDD §10, §9.3 peddler). Tables in docs/systems/world.md "Economy".
+ *
+ * - Offers store the shop's list price (no hero modifiers); `buyPrice` adds the hero's `priceMod`.
+ * - Unlimited staples (stock −1) are created fresh on each purchase; limited stock is handed over as the very
+ *   instance on offer (affixes and all) when the last unit goes, otherwise fresh units are created.
+ * - Village shops trade in banked gold and only while no run is active; the peddler trades in carried
+ *   `gold_coins` and only inside its merchant room.
+ */
+import { rngFrom } from '../../core/rng';
+import { clamp } from '../../core/math';
+import type { ItemBaseId, Rarity, ShopId } from '../../data/ids';
+import { getShop, SHOP_DEFS } from '../../data/shops';
+import { createItem, generateItem, itemValue } from '../items';
+import { autoPlace, canAccess, carriedItems, canPlaceInGrid, consumeItems, countItems, discard, findGrid, findItem, placeInGrid, stow } from '../inventory';
+import { computeStats } from '../stats';
+import type { GameState, GenContext, InstanceId, ItemBaseDef, ItemInstance, ItemTarget, Result, ShopDef, ShopOffer, ShopState } from '../types';
+import { findItemBase, itemBaseList } from './registry';
+import { fail, ok, transact, villageCtx, villageTier } from './util';
+
+export const BUYBACK_LIMIT = 12;
+
+/** Rarity weights of a stock entry at a tier: magic +15% and rare +30% per tier above 1. */
+export function rarityWeights(base: Partial<Record<Rarity, number>> | undefined, tier: number): Partial<Record<Rarity, number>> {
+  if (!base) return { common: 1 };
+  const t = Math.max(0, tier - 1);
+  return {
+    common: base.common ?? 0,
+    magic: (base.magic ?? 0) * (1 + 0.15 * t),
+    rare: (base.rare ?? 0) * (1 + 0.3 * t),
+    cursed: base.cursed ?? 0,
+  };
+}
+
+function candidates(entry: ShopDef['stock'][number], depth: number): ItemBaseDef[] {
+  const out: ItemBaseDef[] = [];
+  for (const id of entry.baseIds ?? []) {
+    const b = findItemBase(id);
+    if (b && (b.minIlvl ?? 1) <= Math.max(depth, 1)) out.push(b);
+  }
+  if (entry.kinds) for (const b of itemBaseList()) if (entry.kinds.includes(b.kind) && b.dropWeight > 0 && (b.minIlvl ?? 1) <= depth && !out.includes(b)) out.push(b);
+  return out;
+}
+
+/** List price of one unit (no hero modifiers): value × buyPct, at least 1. */
+export function listPrice(def: ShopDef, item: ItemInstance): number {
+  return Math.max(1, Math.ceil((itemValue({ ...item, stack: 1 }) * def.buyPct) / 100));
+}
+
+export function stockShop(shopId: ShopId, ctx: GenContext, opts: { depth: number; expedition: number }): ShopState {
+  const def = getShop(shopId);
+  const rng = rngFrom(ctx.rng);
+  const depth = clamp(Math.floor(opts.depth), 1, 99);
+  const offers: ShopOffer[] = [];
+  for (const id of def.staples) {
+    if (!findItemBase(id)) continue;
+    const item = createItem(id, ctx, { count: 1, ilvl: 1 });
+    offers.push({ item, price: listPrice(def, item), stock: -1 });
+  }
+  for (const entry of def.stock) {
+    const pool = candidates(entry, depth);
+    if (pool.length === 0) continue;
+    const n = rng.int(entry.count[0], entry.count[1]) + (depth >= 3 && entry.count[1] > 1 ? 1 : 0);
+    const weights = rarityWeights(entry.rarities, depth);
+    for (let i = 0; i < n; i++) {
+      const base = rng.weighted(pool, (b) => Math.max(1, b.dropWeight));
+      if (base.maxStack > 1) {
+        const existing = offers.find((o) => o.stock > 0 && o.item.baseId === base.id);
+        const units = rng.int(2, 4);
+        if (existing) {
+          existing.stock += units;
+          continue;
+        }
+        const item = createItem(base.id, ctx, { count: 1, ilvl: depth });
+        offers.push({ item, price: listPrice(def, item), stock: units });
+        continue;
+      }
+      const rarities = Object.entries(weights).filter(([, w]) => (w ?? 0) > 0) as [Rarity, number][];
+      const rarity: Rarity = base.canHaveAffixes && rarities.length > 0 ? rng.weighted(rarities, ([, w]) => w)[0] : 'common';
+      const item = rarity === 'common' ? createItem(base.id, ctx, { count: 1, ilvl: depth }) : generateItem(base.id, ctx, { ilvl: depth, rarity });
+      offers.push({ item, price: listPrice(def, item), stock: 1 });
+    }
+  }
+  return { id: shopId, offers, buyback: [], restockedAt: opts.expedition };
+}
+
+export function restockShops(state: GameState): void {
+  const ctx = villageCtx(state, 'restock', state.meta.expeditions);
+  const depth = villageTier(state);
+  for (const def of SHOP_DEFS) {
+    if (!def.building) continue;
+    state.village.shops[def.id] = stockShop(def.id, ctx, { depth, expedition: state.meta.expeditions });
+  }
+}
+
+export function getShopState(state: GameState, shopId: ShopId): ShopState | null {
+  if (shopId === 'peddler') {
+    const d = state.run?.room?.detail;
+    return d && d.type === 'merchant' ? d.shop : null;
+  }
+  return state.village.shops[shopId] ?? null;
+}
+
+function heroPriceMod(state: GameState): number {
+  return state.hero ? (computeStats(state.hero).stats.priceMod ?? 0) : 0;
+}
+
+export function buyPrice(state: GameState, shopId: ShopId, item: ItemInstance): number {
+  const mod = clamp(heroPriceMod(state), -75, 300);
+  return Math.max(1, Math.ceil(listPrice(getShop(shopId), item) * (1 + mod / 100)));
+}
+
+function baseKind(item: ItemInstance): ItemBaseDef['kind'] | null {
+  return findItemBase(item.baseId)?.kind ?? null;
+}
+
+export function shopBuys(def: ShopDef, item: ItemInstance): boolean {
+  const kind = baseKind(item);
+  if (!kind || kind === 'currency') return false;
+  return def.buys === 'all' || (def.buys ?? []).includes(kind);
+}
+
+export function sellPrice(state: GameState, shopId: ShopId, item: ItemInstance): number {
+  void state;
+  const def = getShop(shopId);
+  if (!shopBuys(def, item)) return 0;
+  const value = itemValue(item);
+  if (value <= 0) return 0;
+  return Math.max(1, Math.floor((value * def.sellPct) / 100));
+}
+
+/** Why the player cannot trade with this shop right now, or null. */
+export function tradeProblem(state: GameState, shopId: ShopId): Result | null {
+  if (!state.hero) return fail('invalid', 'no hero');
+  if (shopId === 'peddler') {
+    const room = state.run?.room;
+    if (!state.run || state.run.status !== 'room' || !room || room.detail.type !== 'merchant') return fail('unavailable', 'no peddler here');
+    if (room.phase === 'combat') return fail('in_combat');
+    return null;
+  }
+  if (state.run) return fail('not_in_village');
+  if (!state.village.shops[shopId]) return fail('not_found', `shop ${shopId} not stocked`);
+  return null;
+}
+
+/** Spendable money for this shop: banked gold, or carried coins for the peddler. */
+export function purse(state: GameState, shopId: ShopId): number {
+  if (shopId === 'peddler') return state.hero ? countItems(state.hero, 'gold_coins') : 0;
+  return state.village.gold;
+}
+
+function pay(state: GameState, shopId: ShopId, amount: number): Result {
+  if (amount <= 0) return ok(undefined);
+  if (shopId === 'peddler') return consumeItems(state.hero!, 'gold_coins', amount);
+  if (state.village.gold < amount) return fail('not_enough_gold');
+  state.village.gold -= amount;
+  return ok(undefined);
+}
+
+/** Give coins: banked gold, or `gold_coins` stowed on the hero for the peddler. */
+function receive(state: GameState, shopId: ShopId, amount: number): Result {
+  if (amount <= 0) return ok(undefined);
+  if (shopId !== 'peddler') {
+    state.village.gold += amount;
+    return ok(undefined);
+  }
+  const r = giveCoins(state, amount);
+  return r.ok ? ok(undefined) : (r as Result);
+}
+
+/** Stow `amount` gold_coins on the hero (pockets, belt, backpack, coin purses). Returns the id of a coin stack. */
+export function giveCoins(state: GameState, amount: number): Result<InstanceId> {
+  const hero = state.hero;
+  if (!hero) return fail('invalid');
+  const max = findItemBase('gold_coins')?.maxStack ?? 9999;
+  let left = amount;
+  let lastId: InstanceId = '';
+  while (left > 0) {
+    const n = Math.min(left, max);
+    const coins = createItem('gold_coins', villageCtx(state, 'coins', state.ids.next), { count: n });
+    const r = stow(hero, coins);
+    if (!r.ok) return fail('no_space', 'no room for the coins');
+    lastId = coins.id;
+    left -= n;
+  }
+  if (!carriedItems(hero).some((i) => i.id === lastId)) lastId = carriedItems(hero).find((i) => i.baseId === 'gold_coins')?.id ?? lastId;
+  return ok(lastId);
+}
+
+/** Place a newly bought item: at `target` (a grid cell), else stowed on the hero, else (village) in the stash. */
+function placeBought(state: GameState, shopId: ShopId, item: ItemInstance, target?: ItemTarget): Result {
+  if (target) {
+    if (target.kind !== 'grid') return fail('invalid', 'buy into a grid cell');
+    const access = canAccess(state, target.gridId);
+    if (!access.ok) return access;
+    const grid = findGrid(state, target.gridId);
+    if (!grid) return fail('not_found');
+    const check = canPlaceInGrid(grid, item, target.x, target.y, target.rotated);
+    if (!check.ok) return fail(check.reason ?? 'invalid');
+    const r = placeInGrid(grid, item, target.x, target.y, target.rotated);
+    return r.ok ? ok(undefined) : r;
+  }
+  if (stow(state.hero!, item).ok) return ok(undefined);
+  if (shopId !== 'peddler' && autoPlace(state.village.stash, item).ok) return ok(undefined);
+  return fail('no_space');
+}
+
+export function buy(state: GameState, shopId: ShopId, offerItemId: InstanceId, count = 1, target?: ItemTarget): Result<{ itemId: InstanceId; paid: number }> {
+  const problem = tradeProblem(state, shopId);
+  if (problem) return problem as Result<never>;
+  return transact(state, (draft) => {
+    const shop = getShopState(draft, shopId) as ShopState;
+    let list = shop.offers;
+    let index = list.findIndex((o) => o.item.id === offerItemId);
+    const fromBuyback = index < 0;
+    if (fromBuyback) {
+      list = shop.buyback;
+      index = list.findIndex((o) => o.item.id === offerItemId);
+    }
+    const offer = list[index];
+    if (!offer) return fail('not_found', 'no such offer');
+    const n = Math.floor(count);
+    const base = findItemBase(offer.item.baseId);
+    if (n < 1 || (offer.stock >= 0 && n > offer.stock)) return fail('invalid', 'not that many in stock');
+    if (n > 1 && (base?.maxStack ?? 1) < n) return fail('stack_full');
+    const unit = fromBuyback ? offer.price : buyPrice(draft, shopId, offer.item);
+    const price = unit * n;
+    if (purse(draft, shopId) < price) return fail('not_enough_gold');
+    let item: ItemInstance;
+    if (offer.stock >= 0 && n === offer.stock) {
+      item = offer.item;
+      item.stack = n;
+      list.splice(index, 1);
+    } else {
+      item = createItem(offer.item.baseId, { rng: villageCtx(draft, 'buy', draft.ids.next).rng, ids: draft.ids }, { count: n, ilvl: offer.item.ilvl });
+      if (offer.stock > 0) {
+        offer.stock -= n;
+        if (fromBuyback) offer.item.stack = offer.stock;
+      }
+    }
+    if (shopId === 'peddler') item.foundThisRun = true;
+    const paid = pay(draft, shopId, price);
+    if (!paid.ok) return paid as Result<never>;
+    const placed = placeBought(draft, shopId, item, target);
+    if (!placed.ok) return placed as Result<never>;
+    return ok({ itemId: item.id, paid: price });
+  });
+}
+
+export function sell(state: GameState, shopId: ShopId, itemId: InstanceId, count?: number): Result<{ gained: number }> {
+  const problem = tradeProblem(state, shopId);
+  if (problem) return problem as Result<never>;
+  return transact(state, (draft) => {
+    const found = findItem(draft, itemId);
+    if (!found) return fail('not_found');
+    const access = canAccess(draft, found.location);
+    if (!access.ok) return access as Result<never>;
+    const item = found.item;
+    const def = getShop(shopId);
+    if (!shopBuys(def, item)) return fail('unavailable', `${def.name} does not buy that`);
+    if (item.contents && item.contents.items.length > 0) return fail('invalid', 'empty it first');
+    const n = Math.floor(count ?? item.stack);
+    if (n < 1 || n > item.stack) return fail('invalid');
+    const whole = sellPrice(draft, shopId, item);
+    const gained = n === item.stack ? whole : Math.max(1, Math.floor((whole * n) / item.stack));
+    const unit = Math.max(1, Math.floor(gained / n));
+    let sold: ItemInstance;
+    if (n === item.stack) {
+      const r = discard(draft, itemId);
+      if (!r.ok) return r as Result<never>;
+      sold = item;
+    } else {
+      item.stack -= n;
+      sold = createItem(item.baseId, { rng: villageCtx(draft, 'sell', draft.ids.next).rng, ids: draft.ids }, { count: n, ilvl: item.ilvl });
+    }
+    delete sold.foundThisRun;
+    const shop = getShopState(draft, shopId) as ShopState;
+    shop.buyback.push({ item: sold, price: unit, stock: n });
+    while (shop.buyback.length > BUYBACK_LIMIT) shop.buyback.shift();
+    const got = receive(draft, shopId, gained);
+    if (!got.ok) return got as Result<never>;
+    return ok({ gained });
+  });
+}
+
+/** Ids of base items a shop def sells as staples (for tests / UI). */
+export const staplesOf = (shopId: ShopId): readonly ItemBaseId[] => getShop(shopId).staples;

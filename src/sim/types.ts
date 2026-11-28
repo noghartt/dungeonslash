@@ -1809,6 +1809,9 @@ export interface RoomState {
   loot: Grid | null;
   /** Narrative lines so far (event outcomes, check results), oldest first. */
   log: { text: string; tone: LogTone }[];
+  // --- sim-world addition (Phase 2) ---
+  /** Choice ids already taken in this room (a chest inspected once, a tried choice greyed out). */
+  used?: string[];
 }
 
 export interface HungerState {
@@ -1870,6 +1873,9 @@ export interface RunState {
   seenEvents: EventId[];
   /** How the run ended, once it has. */
   ended?: { outcome: 'extracted'; method: ExtractionMethod } | { outcome: 'dead'; cause: DeathCause; killer?: CreatureId };
+  // --- sim-world addition (Phase 2) ---
+  /** The hero when the expedition started, for the summary (levels gained, traumas gained). */
+  start?: { level: number; traumas: TraumaId[] };
 }
 
 /**
