@@ -10,8 +10,9 @@ import { createStage } from '../render/stage';
 import type { Stage } from '../render/stage';
 import { loadFonts } from '../ui/fonts';
 import { hideTooltip } from '../ui/base';
+import { audio as audioEngine } from '../audio';
 import { App } from './app';
-import { audio } from './audio-port';
+import { audio, connectAudio } from './audio-port';
 import { installDebug } from './debug';
 import type { DebugHook } from './debug';
 import { PHASE_MUSIC } from './flow';
@@ -50,6 +51,8 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   if (seedParam !== null && seedParam !== '' && Number.isFinite(Number(seedParam))) defaultSeed.value = Math.floor(Number(seedParam)) >>> 0;
   const fresh = query.get('fresh') === '1';
 
+  // the engine stays silent until `audio.init()` runs on the first user gesture (see `unlock` below)
+  connectAudio(audioEngine);
   loadSettings();
 
   const stage = createStage({ parent, onError: (error) => reportError(error) });

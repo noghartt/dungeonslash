@@ -1,11 +1,11 @@
 /**
  * The seam between the app and the audio engine (ADR 0003, engine owned by `audio` in src/audio).
  *
- * App and UI code call `audio.sfx('ui_click')`, `audio.playMusic('village')` on this module only. Until an engine
- * is connected the calls are remembered (volumes, intensity, current track) and otherwise do nothing; connecting
- * replays them. Integration is one line in src/app/bootstrap.ts:
- *
- *   import { audio as engine } from '../audio';   connectAudio(engine);
+ * App and UI code call `audio.sfx('ui_click')`, `audio.playMusic('village')` on this module only, never on
+ * src/audio directly. Until an engine is connected the calls are remembered (volumes, intensity, current track)
+ * and otherwise do nothing; connecting replays them. The engine is plugged in by one line in
+ * src/app/bootstrap.ts (`connectAudio(audioEngine)`); tests and the node environment run without one.
+ * A failing engine never breaks the game: errors are logged as warnings and swallowed here.
  */
 import type { AudioBus, MusicTrackId, SfxId } from '../data/ids';
 
