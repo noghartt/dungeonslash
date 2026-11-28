@@ -1,19 +1,21 @@
 /**
  * ICONS — the seam between the UI and the icon art.
  *
- * Owner: art-ui (Phase 2). PLACEHOLDER bodies by foundation: every function below already returns a deterministic
- * canvas of the final size (flat tile, 1 px ink outline, a 2–3 letter glyph or a simple shape derived from the
- * id), so UI code can be written and tested now; art-ui replaces the drawing, NOT the signatures.
+ * Owner: art-ui. The seam (names, parameters, sizes, caching) was laid down by foundation; the drawing is real
+ * pixel art generated in code (ADR 0002): DOM-free generators in ./art/ return master-palette PixelBuffers, this
+ * module turns them into cached canvases. Gallery: `gallery.html#icons` (every icon) and `#ui` (the skin).
  *
  * STABLE API (do not change names, parameters or sizes without the coordinator):
  *
  *   CELL = 24                                                    one inventory cell, in pixels
- *   itemIcon(baseId, { rarity? })      (w·24) × (h·24)           w, h = the item base size, UNROTATED
+ *   itemIcon(baseId, { rarity?, relicId? })  (w·24) × (h·24)     w, h = the item base size, UNROTATED; a relic
+ *                                                                with its `relicId` gets its unique variant
  *   skillIcon(id) · spellIcon(id)      24 × 24
  *   statusIcon(id) · woundIcon(id) · mindIcon(traumaId | afflictionId | virtueId)
  *   attributeIcon(id) · uiIcon(name)   12 × 12
  *   treeNodeIcon(node, state)          small 12 · notable / start 20 · keystone 28; state locked|available|allocated
- *   bodyDiagram(body, { w?, h?, maxHp? })   48 × 96 by default; front view, the hero's RIGHT arm is on the LEFT
+ *   bodyDiagram(body, { w?, h?, maxHp? })   48 × 96 by default (96 × 192 large); front view, the hero's RIGHT arm
+ *                                            is on the LEFT; bodyPartRect(part, w, h) = its clickable areas
  *
  * Contract for every implementation:
  *  - Returns an `HTMLCanvasElement` that is CACHED per key and shared: never draw on it or resize it; show it
@@ -37,10 +39,17 @@ import type {
   VirtueId,
   WoundId,
 } from '../../data/ids';
-import { AFFLICTIONS, BODY_PARTS, POSITIVE_TRAUMAS, VIRTUES } from '../../data/ids';
+import { BODY_PARTS } from '../../data/ids';
 import { findItemBase } from '../../data/items';
 import { partHpSplit } from '../../sim/defaults';
 import type { Body, TreeNodeDef } from '../../sim/types';
+import type { PixelBuffer } from '../pixel/buffer';
+import { u32ToHex } from '../pixel/palette';
+import { bodyArt, partBounds } from './art/body';
+import { itemArt } from './art/items';
+import { skillArt, spellArt } from './art/skills';
+import { attributeIconArt, mindIconArt, statusArt, uiIconArt, woundArt } from './art/small';
+import { treeNodeArt } from './art/tree';
 
 /** One inventory cell in pixels. */
 export const CELL = 24;
@@ -91,8 +100,21 @@ export type UiIconName =
 
 export type TreeNodeState = 'locked' | 'available' | 'allocated';
 
-/** How a body part is drawn. `prosthetic`: severed with a fitted prosthetic. */
-export type BodyPartLook = 'ok' | 'hurt' | 'critical' | 'mangled' | 'severed' | 'prosthetic';
+/**
+ * How a body part is drawn — the alarm scale shared with the character screen and the battle HUD, least to most
+ * alarming (ui/character `partTone`):
+ *
+ * | look        | when                                          | diagram                                    |
+ * |-------------|-----------------------------------------------|--------------------------------------------|
+ * | ok          | HP > 66 % of the part's max                   | bone parchment                             |
+ * | hurt        | 25 % < HP ≤ 66 %                              | amber (gold ramp)                          |
+ * | critical    | 0 < HP ≤ 25 %                                 | red (blood 3–6)                            |
+ * | mangled     | limb at 0 HP / `mangled`                      | dark meat, a bone gash, drips              |
+ * | severed     | limb cut off                                  | dotted ghost + stump with a bone end       |
+ * | prosthetic  | severed with a fitted prosthetic              | the hook / clockwork arm / peg / iron leg  |
+ * | deathsDoor  | head or torso at 0 HP (Death's Door)          | arterial red, ringed in blood              |
+ */
+export type BodyPartLook = 'ok' | 'hurt' | 'critical' | 'mangled' | 'severed' | 'prosthetic' | 'deathsDoor';
 
 export interface BodyDiagramOptions {
   /** Size in pixels; default 48 × 96. */
@@ -106,124 +128,115 @@ export interface BodyDiagramOptions {
 // Public API
 // ===============================================================================================================
 
-/** Icon of an item base at its unrotated size; `rarity` tints the frame (GDD §7.3). */
-export function itemIcon(baseId: ItemBaseId, opts: { rarity?: Rarity } = {}): HTMLCanvasElement {
+/**
+ * Icon of an item base at its unrotated size. `rarity` adds the rarity cue (ART_DIRECTION §3: magic teal glow,
+ * rare gold glow + iron corners, cursed violet glow + thorns, relic copper glow + bone corners); a `relic`
+ * with its `relicId` (ItemInstance.relicId) shows that relic's unique variant of the base.
+ */
+export function itemIcon(baseId: ItemBaseId, opts: { rarity?: Rarity; relicId?: string } = {}): HTMLCanvasElement {
   const rarity = opts.rarity ?? 'common';
-  return cached(`item:${baseId}:${rarity}`, () => {
-    const { w, h } = itemIconSize(baseId);
-    const kind = findItemBase(baseId)?.kind;
-    return tile(w, h, { fill: kind ? KIND_COLOR[kind] : INK_SOFT, rim: RARITY_COLOR[rarity], glyph: glyphOf(baseId, 3), shade: shadeOf(baseId) });
-  });
+  const relic = rarity === 'relic' && opts.relicId ? opts.relicId : '';
+  return cached(`item:${baseId}:${rarity}:${relic}`, () => toCanvas(itemArt(baseId, rarity, relic || undefined)));
 }
 
+/** 24×24 skill icon: square iron plate (blood-iron for enemy skills) with a pictogram of the action. */
 export function skillIcon(id: SkillId): HTMLCanvasElement {
-  return cached(`skill:${id}`, () => tile(CELL, CELL, { fill: pick(SKILL_COLORS, id), rim: BONE_DIM, glyph: glyphOf(id.replace(/^(enemy|tree)_/, ''), 3), shape: 'diamond' }));
+  return cached(`skill:${id}`, () => toCanvas(skillArt(id)));
 }
 
+/** 24×24 spell icon: a round seal in the spell school's colour, its sigil in the field, a pictogram in front. */
 export function spellIcon(id: SpellId): HTMLCanvasElement {
-  return cached(`spell:${id}`, () => tile(CELL, CELL, { fill: pick(SPELL_COLORS, id), rim: GOLD, glyph: glyphOf(id, 3), shape: 'round' }));
+  return cached(`spell:${id}`, () => toCanvas(spellArt(id)));
 }
 
 export function statusIcon(id: StatusId): HTMLCanvasElement {
-  return cached(`status:${id}`, () => tile(SMALL, SMALL, { fill: STATUS_COLOR[id] ?? INK_SOFT, rim: INK, glyph: glyphOf(id, 2) }));
+  return cached(`status:${id}`, () => toCanvas(statusArt(id)));
 }
 
 export function woundIcon(id: WoundId): HTMLCanvasElement {
-  return cached(`wound:${id}`, () => tile(SMALL, SMALL, { fill: BLOOD_DARK, rim: BLOOD, glyph: glyphOf(id, 2) }));
+  return cached(`wound:${id}`, () => toCanvas(woundArt(id)));
 }
 
-/** Traumas (positive / negative), afflictions and virtues share one icon family. */
+/** Traumas (positive / negative), afflictions and virtues share one icon family (a symbol on a category disc). */
 export function mindIcon(id: TraumaId | AfflictionId | VirtueId): HTMLCanvasElement {
-  return cached(`mind:${id}`, () => tile(SMALL, SMALL, { fill: mindColor(id), rim: INK, glyph: glyphOf(id, 2), shape: 'round' }));
+  return cached(`mind:${id}`, () => toCanvas(mindIconArt(id)));
 }
 
 export function attributeIcon(id: AttributeId): HTMLCanvasElement {
-  return cached(`attr:${id}`, () => tile(SMALL, SMALL, { fill: ATTRIBUTE_COLOR[id], rim: BONE_DIM, glyph: id.slice(0, 2) }));
+  return cached(`attr:${id}`, () => toCanvas(attributeIconArt(id)));
 }
 
-/** Small monochrome symbols for HUD counters and buttons. Transparent background. */
+/** Small symbols for HUD counters and buttons. Transparent background, 1 px ink outline. */
 export function uiIcon(name: UiIconName): HTMLCanvasElement {
-  return cached(`ui:${name}`, () => {
-    const canvas = createCanvas(SMALL, SMALL);
-    const g = context(canvas);
-    const color = UI_COLOR[name] ?? BONE;
-    const bitmap = UI_BITMAPS[name];
-    if (bitmap) {
-      drawBitmap(g, bitmap, 3, 3, INK); // 1 px drop shadow
-      drawBitmap(g, bitmap, 2, 2, color);
-    } else {
-      const text = glyphOf(name, 2);
-      drawText(g, text, Math.floor((SMALL - textWidth(text)) / 2) + 1, 5, INK);
-      drawText(g, text, Math.floor((SMALL - textWidth(text)) / 2), 4, color);
-    }
-    return canvas;
-  });
+  return cached(`ui:${name}`, () => toCanvas(uiIconArt(name)));
 }
 
 /** A passive tree node: 12 px small, 20 px notable / start, 28 px keystone (GDD §8). */
 export function treeNodeIcon(node: TreeNodeDef, state: TreeNodeState): HTMLCanvasElement {
-  return cached(`tree:${node.id}:${node.kind}:${state}`, () => {
-    const size = treeNodeSize(node.kind);
-    const look = TREE_LOOK[state];
-    const label = node.kind === 'small' ? glyphOf(node.bonus.modifiers?.[0]?.target ?? node.name, 2) : glyphOf(node.keystone ?? node.name, 3);
-    return tile(size, size, { fill: look.fill, rim: look.rim, glyph: label, glyphColor: look.glyph, shape: node.kind === 'small' ? 'round' : node.kind === 'keystone' ? 'octagon' : 'diamond', doubleRim: node.kind === 'keystone' });
-  });
+  return cached(`tree:${node.id}:${node.kind}:${state}`, () => toCanvas(treeNodeArt(node, state, treeNodeSize(node.kind))));
 }
 
 /**
- * Tarkov-style body silhouette coloured per part (GDD §4.1, §11): green ok, amber hurt, orange critical, dark red
- * mangled, hollow severed, steel prosthetic; the eyes are two pixels (bright intact, amber injured, black lost,
- * steel prosthetic). Front view: the hero's right arm and leg are on the LEFT of the image.
+ * Tarkov-style body silhouette in the manner of an anatomical woodcut (GDD §4.1, §11): each part engraved and
+ * coloured by condition — bone parchment ok, amber hurt, red critical, dark meat with a bone gash mangled, a dotted
+ * ghost with a stump severed, the fitted limb itself prosthetic; eyes bone white / bloodshot / an empty socket /
+ * glass or eldritch; wound markers (fracture crack, infection spots, concussion stars); Death's Door rings head and
+ * torso in blood. 48 × 96 by default, 96 × 192 for the large variant (any size works). Front view: the hero's
+ * right arm and leg are on the LEFT of the image.
  */
 export function bodyDiagram(body: Body, opts: BodyDiagramOptions = {}): HTMLCanvasElement {
   const w = Math.max(12, Math.round(opts.w ?? 48));
   const h = Math.max(24, Math.round(opts.h ?? 96));
   const looks = BODY_PARTS.map((part) => bodyPartLook(body, part, opts.maxHp));
-  const eyes = (['eyeL', 'eyeR'] as const).map((eye) => eyeLook(body, eye));
-  return cached(`body:${w}x${h}:${looks.join(',')}:${eyes.join(',')}`, () => {
-    const canvas = createCanvas(w, h);
-    const g = context(canvas);
-    const sx = w / 48;
-    const sy = h / 96;
-    const box = (x: number, y: number, bw: number, bh: number, look: BodyPartLook): void => {
-      const rx = Math.round(x * sx);
-      const ry = Math.round(y * sy);
-      const rw = Math.max(2, Math.round(bw * sx));
-      const rh = Math.max(2, Math.round(bh * sy));
-      rect(g, rx - 1, ry - 1, rw + 2, rh + 2, INK);
-      if (look === 'severed') {
-        // a hollow outline and a bloody stump at the top
-        rect(g, rx, ry, rw, rh, PART_COLOR.severed);
-        rect(g, rx + 1, ry + 1, Math.max(0, rw - 2), Math.max(0, rh - 2), INK);
-        rect(g, rx, ry, rw, Math.max(1, Math.round(2 * sy)), BLOOD);
-      } else {
-        rect(g, rx, ry, rw, rh, PART_COLOR[look]);
-        rect(g, rx, ry, rw, 1, lighten(PART_COLOR[look]));
-      }
-    };
-    const lookOf = (part: BodyPartId): BodyPartLook => looks[BODY_PARTS.indexOf(part)] ?? 'ok';
-    for (const part of BODY_PARTS) {
-      const [x, y, bw, bh] = BODY_LAYOUT[part];
-      box(x, y, bw, bh, lookOf(part));
-    }
-    // eyes on the head: the hero's right eye is on the left
-    const [hx, hy] = BODY_LAYOUT.head;
-    const eyeSize = Math.max(1, Math.round(2 * sx));
-    rect(g, Math.round((hx + 3) * sx), Math.round((hy + 5) * sy), eyeSize, eyeSize, EYE_COLOR[eyes[1] ?? 'intact']);
-    rect(g, Math.round((hx + 7) * sx), Math.round((hy + 5) * sy), eyeSize, eyeSize, EYE_COLOR[eyes[0] ?? 'intact']);
-    return canvas;
-  });
+  const eyes = (['eyeR', 'eyeL'] as const).map((eye) => eyeLook(body, eye)) as [EyeLookId, EyeLookId];
+  const pros = (['armL', 'armR', 'legL', 'legR', 'eyeL', 'eyeR'] as const).map((p) => body.prosthetics[p] ?? '-');
+  // wound markers in a canonical order (deduplicated): the same body always paints the same pixels
+  const marks = [
+    ...new Set(
+      body.wounds
+        .filter((x) => x.type === 'fracture' || x.type === 'infection' || x.type === 'sepsis' || x.type === 'concussion')
+        .map((x) => `${x.type}@${x.part ?? ''}`),
+    ),
+  ].sort();
+  const key = `body:${w}x${h}:${looks.join(',')}:${eyes.join(',')}:${pros.join(',')}:${marks.join(',')}:${body.deathsDoor ? 'dd' : ''}`;
+  const hit = bodyCache.get(key);
+  if (hit) {
+    // refresh its place in the LRU order
+    bodyCache.delete(key);
+    bodyCache.set(key, hit);
+    return hit;
+  }
+  const lookOf = Object.fromEntries(BODY_PARTS.map((p, i) => [p, looks[i] ?? 'ok'])) as Record<BodyPartId, BodyPartLook>;
+  const canvas = toCanvas(
+    bodyArt({
+      w,
+      h,
+      looks: lookOf,
+      eyes,
+      prosthetics: body.prosthetics,
+      wounds: marks.map((m) => {
+        const [type, part] = m.split('@') as [WoundId, string];
+        return part ? { type, part: part as BodyPartId } : { type };
+      }),
+      deathsDoor: body.deathsDoor,
+    }),
+  );
+  bodyCache.set(key, canvas);
+  if (bodyCache.size > BODY_CACHE_LIMIT) bodyCache.delete(bodyCache.keys().next().value as string);
+  return canvas;
 }
 
 /** Drop every cached canvas (art hot-reload, tests). */
 export function clearIconCache(): void {
   cache.clear();
+  bodyCache.clear();
 }
 
 /** Replace how canvases are made (tests under node pass a fake); null restores `document.createElement`. */
 export function setIconCanvasFactory(factory: ((w: number, h: number) => HTMLCanvasElement) | null): void {
   canvasFactory = factory;
   cache.clear();
+  bodyCache.clear();
 }
 
 // ===============================================================================================================
@@ -254,186 +267,50 @@ export function glyphOf(id: string, max = 3): string {
   return text.toUpperCase();
 }
 
-/** How a body part should be drawn. Without `maxHp` only the structural states are known. */
+/** How a body part should be drawn (table on `BodyPartLook`). Without `maxHp` only the structural states are known. */
 export function bodyPartLook(body: Body, part: BodyPartId, maxHp?: number): BodyPartLook {
   const state = body.parts[part];
-  if (state.condition === 'severed') return part !== 'head' && part !== 'torso' && body.prosthetics[part] ? 'prosthetic' : 'severed';
+  const vital = part === 'head' || part === 'torso';
+  if (state.condition === 'severed') return !vital && body.prosthetics[part] ? 'prosthetic' : 'severed';
   if (state.condition === 'mangled') return 'mangled';
-  if (maxHp === undefined || maxHp <= 0) return state.hp <= 0 ? 'critical' : 'ok';
+  if (state.hp <= 0) return vital ? 'deathsDoor' : 'mangled';
+  if (maxHp === undefined || maxHp <= 0) return 'ok';
   const max = partHpSplit(maxHp)[part];
-  const ratio = max > 0 ? state.hp / max : 0;
-  return ratio <= 0.34 ? 'critical' : ratio <= 0.67 ? 'hurt' : 'ok';
+  const ratio = max > 0 ? Math.min(1, state.hp / max) : 0;
+  return ratio > 0.66 ? 'ok' : ratio > 0.25 ? 'hurt' : 'critical';
 }
 
-function eyeLook(body: Body, eye: EyeId): 'intact' | 'injured' | 'lost' | 'prosthetic' {
+/**
+ * Clickable area of a body part in a `bodyDiagram` of size w × h (same scaling as the art), in whole pixels.
+ * Rectangles of neighbouring parts may overlap slightly (arms beside the torso); test the smaller part first.
+ */
+export function bodyPartRect(part: BodyPartId, w = 48, h = 96): { x: number; y: number; w: number; h: number } {
+  const b = partBounds(part);
+  const sx = w / 48;
+  const sy = h / 96;
+  const x0 = Math.floor(b.x * sx);
+  const y0 = Math.floor(b.y * sy);
+  return { x: x0, y: y0, w: Math.ceil((b.x + b.w) * sx) - x0, h: Math.ceil((b.y + b.h) * sy) - y0 };
+}
+
+type EyeLookId = 'intact' | 'injured' | 'lost' | 'prosthetic';
+
+function eyeLook(body: Body, eye: EyeId): EyeLookId {
   const state = body.eyes[eye];
   return state === 'lost' && body.prosthetics[eye] ? 'prosthetic' : state;
 }
 
 // ===============================================================================================================
-// Placeholder drawing — art-ui replaces everything below
+// Canvas plumbing
 // ===============================================================================================================
 
-const INK = '#050408';
-const INK_SOFT = '#2d2836';
-const BONE = '#d9ceb5';
-const BONE_BRIGHT = '#f1e9d2';
-const BONE_DIM = '#9b917f';
-const GOLD = '#c8a149';
-const BLOOD = '#9f1b22';
-const BLOOD_DARK = '#4a0c12';
-
-const RARITY_COLOR: Record<Rarity, string> = { common: '#6a6256', magic: '#5f8fd6', rare: '#e0bb4c', cursed: '#9a58c4', relic: '#e0703a' };
-
-const KIND_COLOR: Record<ItemKind, string> = {
-  weapon: '#4b5563',
-  offhand: '#5c5142',
-  armor: '#3f4a55',
-  jewelry: '#7a5c22',
-  belt: '#5a4129',
-  backpack: '#4d3a26',
-  pouch: '#5a2f2f',
-  container: '#4a4030',
-  consumable: '#6f2327',
-  ammo: '#5c5c44',
-  oil: '#77551c',
-  rune: '#43357a',
-  scroll: '#7d6f4c',
-  tome: '#47264a',
-  key: '#6f6638',
-  valuable: '#7d6427',
-  currency: '#94792a',
-  prosthetic: '#3f6068',
-};
-
-const SKILL_COLORS = ['#5a2a2a', '#3d4a5c', '#4a4a32', '#5a3d22', '#3a3a5a'] as const;
-const SPELL_COLORS = ['#6a2f1c', '#2f5a6a', '#5a5a22', '#6a5a2f', '#5a1f2a', '#3d2a6a'] as const;
-
-const STATUS_COLOR: Partial<Record<StatusId, string>> = {
-  bleed: '#8a1a1f',
-  blight: '#5d7330',
-  burn: '#b55a1f',
-  frostbite: '#4f8a9c',
-  shocked: '#a89a2f',
-  stun: '#6a6256',
-  blind: '#1a1721',
-  marked: '#8a2f5a',
-  guard: '#4b5563',
-  riposte: '#5c5c7a',
-  regen: '#4f7a3d',
-  hallowed: '#a8994f',
-  frenzy: '#a8321f',
-};
-
-const ATTRIBUTE_COLOR: Record<AttributeId, string> = {
-  STR: '#7a2a22',
-  AGI: '#4f7a3d',
-  VIT: '#8a1a1f',
-  INT: '#2f5a8a',
-  WIL: '#5a3d8a',
-  PER: '#8a6a22',
-  LCK: '#2f7a6a',
-};
-
-const PART_COLOR: Record<BodyPartLook, string> = {
-  ok: '#6f9a52',
-  hurt: '#c8a149',
-  critical: '#c2562f',
-  mangled: '#7a1218',
-  severed: '#2a2530',
-  prosthetic: '#5f8a96',
-};
-
-const EYE_COLOR = { intact: BONE_BRIGHT, injured: '#c8a149', lost: INK, prosthetic: '#5f8a96' } as const;
-
-const UI_COLOR: Partial<Record<UiIconName, string>> = {
-  gold: GOLD,
-  light: '#e17a2d',
-  torch: '#e17a2d',
-  heart: '#d2332f',
-  skull: BONE_BRIGHT,
-  essence: '#4b8db1',
-  stress: '#a98fd6',
-  warn: '#e0bb4c',
-  check: '#6f9a52',
-  close: '#d2332f',
-  xp: GOLD,
-  level: GOLD,
-  key: GOLD,
-  bell: GOLD,
-};
-
-const TREE_LOOK: Record<TreeNodeState, { fill: string; rim: string; glyph: string }> = {
-  locked: { fill: '#1a1721', rim: '#3b3546', glyph: '#6a6256' },
-  available: { fill: '#2d2836', rim: GOLD, glyph: BONE },
-  allocated: { fill: '#6f1219', rim: BONE_BRIGHT, glyph: BONE_BRIGHT },
-};
-
-/** x, y, w, h of each part in the 48 × 96 layout. */
-const BODY_LAYOUT: Record<BodyPartId, readonly [number, number, number, number]> = {
-  head: [18, 4, 12, 14],
-  torso: [14, 21, 20, 33],
-  armR: [5, 22, 7, 32],
-  armL: [36, 22, 7, 32],
-  legR: [14, 57, 9, 35],
-  legL: [25, 57, 9, 35],
-};
-
-/** 3 × 5 pixel font, one row per digit, bit 4 = left column… stored as five 3-bit rows. */
-const FONT: Record<string, readonly number[]> = {
-  A: [2, 5, 7, 5, 5], B: [6, 5, 6, 5, 6], C: [3, 4, 4, 4, 3], D: [6, 5, 5, 5, 6], E: [7, 4, 6, 4, 7], F: [7, 4, 6, 4, 4],
-  G: [3, 4, 5, 5, 3], H: [5, 5, 7, 5, 5], I: [7, 2, 2, 2, 7], J: [1, 1, 1, 5, 2], K: [5, 5, 6, 5, 5], L: [4, 4, 4, 4, 7],
-  M: [5, 7, 7, 5, 5], N: [6, 5, 5, 5, 5], O: [2, 5, 5, 5, 2], P: [6, 5, 6, 4, 4], Q: [2, 5, 5, 6, 3], R: [6, 5, 6, 5, 5],
-  S: [3, 4, 2, 1, 6], T: [7, 2, 2, 2, 2], U: [5, 5, 5, 5, 7], V: [5, 5, 5, 5, 2], W: [5, 5, 7, 7, 5], X: [5, 5, 2, 5, 5],
-  Y: [5, 5, 2, 2, 2], Z: [7, 1, 2, 4, 7],
-  '0': [7, 5, 5, 5, 7], '1': [2, 6, 2, 2, 7], '2': [6, 1, 2, 4, 7], '3': [6, 1, 2, 1, 6], '4': [5, 5, 7, 1, 1],
-  '5': [7, 4, 6, 1, 6], '6': [3, 4, 6, 5, 2], '7': [7, 1, 2, 2, 2], '8': [2, 5, 2, 5, 2], '9': [2, 5, 3, 1, 6],
-  '?': [6, 1, 2, 0, 2],
-};
-
-const ARROW_UP = ['...##...', '..####..', '.######.', '########', '...##...', '...##...', '...##...', '...##...'];
-const transpose = (rows: readonly string[]): string[] => rows.map((_, x) => rows.map((row) => row[x]).join(''));
-
-/** 8 × 8 shapes; names without one fall back to a two-letter glyph. */
-const UI_BITMAPS: Partial<Record<UiIconName, readonly string[]>> = {
-  arrow_up: ARROW_UP,
-  arrow_down: [...ARROW_UP].reverse(),
-  arrow_left: transpose(ARROW_UP),
-  arrow_right: transpose([...ARROW_UP].reverse()),
-  close: ['##....##', '###..###', '.######.', '..####..', '..####..', '.######.', '###..###', '##....##'],
-  check: ['.......#', '......##', '.....##.', '#...##..', '##.##...', '.###....', '..#.....', '........'],
-  pause: ['.##..##.', '.##..##.', '.##..##.', '.##..##.', '.##..##.', '.##..##.', '.##..##.', '.##..##.'],
-  play: ['##......', '####....', '######..', '########', '########', '######..', '####....', '##......'],
-  speed: ['#...#...', '##..##..', '###.###.', '########', '###.###.', '##..##..', '#...#...', '........'],
-  heart: ['.##..##.', '########', '########', '########', '.######.', '..####..', '...##...', '........'],
-  skull: ['.######.', '########', '#..##..#', '#..##..#', '########', '.##..##.', '.######.', '.#.##.#.'],
-  gold: ['..####..', '.######.', '###.####', '###.####', '###.####', '###.####', '.######.', '..####..'],
-  light: ['...#....', '..##....', '..###...', '.####.#.', '.######.', '.######.', '..####..', '........'],
-  torch: ['...#....', '..###...', '..###...', '...#....', '..###...', '...#....', '...#....', '...#....'],
-  lock: ['..####..', '.#....#.', '.#....#.', '########', '########', '###..###', '########', '########'],
-  key: ['.##.....', '#..#....', '#..#####', '.##..#.#', '........', '........', '........', '........'],
-  eye: ['........', '..####..', '.#.##.#.', '#..##..#', '.#.##.#.', '..####..', '........', '........'],
-  warn: ['...##...', '..####..', '..#..#..', '.##..##.', '.##..##.', '########', '###..###', '########'],
-  plus: ['...##...', '...##...', '...##...', '########', '########', '...##...', '...##...', '...##...'],
-  minus: ['........', '........', '........', '########', '########', '........', '........', '........'],
-  essence: ['...#....', '..###...', '..###...', '.#####..', '.#####..', '.#####..', '..###...', '........'],
-  stress: ['#..#..#.', '.#.#.#..', '..###...', '#######.', '..###...', '.#.#.#..', '#..#..#.', '........'],
-};
-
-interface TileOptions {
-  fill: string;
-  rim: string;
-  glyph: string;
-  glyphColor?: string;
-  /** 0..2: nudges the fill so neighbours of one kind differ a little. */
-  shade?: number;
-  shape?: 'square' | 'round' | 'diamond' | 'octagon';
-  doubleRim?: boolean;
-}
-
-type Ctx = Pick<CanvasRenderingContext2D, 'fillRect' | 'fillStyle'>;
-
+/**
+ * Icon canvases: a finite set (items × rarities × relics, skills, spells, small icons, tree nodes), kept for the
+ * session. Body diagrams depend on the hero's state and size, so they live in a small LRU of their own.
+ */
 const cache = new Map<string, HTMLCanvasElement>();
+const bodyCache = new Map<string, HTMLCanvasElement>();
+const BODY_CACHE_LIMIT = 48;
 let canvasFactory: ((w: number, h: number) => HTMLCanvasElement) | null = null;
 
 function cached(key: string, make: () => HTMLCanvasElement): HTMLCanvasElement {
@@ -453,139 +330,34 @@ function createCanvas(w: number, h: number): HTMLCanvasElement {
   return canvas;
 }
 
-function context(canvas: HTMLCanvasElement): Ctx {
-  const g = canvas.getContext('2d');
+type Ctx = Pick<CanvasRenderingContext2D, 'fillRect' | 'fillStyle'> & Partial<Pick<CanvasRenderingContext2D, 'putImageData'>>;
+
+/**
+ * A finished PixelBuffer as a canvas. Browsers get one putImageData; contexts without it (the node test fake)
+ * get run-length fillRects of the same pixels, so both paths paint identical colours.
+ */
+function toCanvas(buf: PixelBuffer): HTMLCanvasElement {
+  const canvas = createCanvas(buf.w, buf.h);
+  const g = canvas.getContext('2d') as Ctx | null;
   if (!g) throw new Error('icons: Canvas2D is not available');
-  return g;
-}
-
-function rect(g: Ctx, x: number, y: number, w: number, h: number, color: string): void {
-  if (w <= 0 || h <= 0) return;
-  g.fillStyle = color;
-  g.fillRect(x, y, w, h);
-}
-
-/** Is pixel (x, y) inside the shape that fills a w × h box? */
-function inside(shape: NonNullable<TileOptions['shape']>, x: number, y: number, w: number, h: number): boolean {
-  if (shape === 'square') return true;
-  const dx = Math.abs(x + 0.5 - w / 2) / (w / 2);
-  const dy = Math.abs(y + 0.5 - h / 2) / (h / 2);
-  if (shape === 'round') return dx * dx + dy * dy <= 1.02;
-  if (shape === 'diamond') return dx + dy <= 1.3;
-  return dx + dy <= 1.45; // octagon: a square with cut corners
-}
-
-/** The placeholder tile: ink outline, rim, flat fill with a top highlight, centred glyph. */
-function tile(w: number, h: number, o: TileOptions): HTMLCanvasElement {
-  const canvas = createCanvas(w, h);
-  const g = context(canvas);
-  const shape = o.shape ?? 'square';
-  const fill = o.shade ? shadeColor(o.fill, o.shade) : o.fill;
-  const rimWidth = o.doubleRim ? 2 : 1;
-  const cap = rimWidth + 2;
-  // colour of one pixel: transparent outside, ink outline, rim, then the fill with a highlight along the top edge
-  const colorAt = (x: number, y: number): string | null => {
-    const d = depth(shape, x, y, w, h, cap);
-    if (d === 0) return null;
-    if (d === 1) return INK;
-    if (d <= 1 + rimWidth) return o.rim;
-    if (d === 2 + rimWidth && depth(shape, x, y - 1, w, h, cap) < d) return lighten(fill);
-    return fill;
-  };
-  for (let y = 0; y < h; y++) {
+  if (typeof g.putImageData === 'function' && typeof ImageData !== 'undefined') {
+    const bytes = new Uint8ClampedArray(buf.w * buf.h * 4);
+    bytes.set(new Uint8Array(buf.data.buffer, buf.data.byteOffset, buf.w * buf.h * 4));
+    g.putImageData(new ImageData(bytes, buf.w, buf.h), 0, 0);
+    return canvas;
+  }
+  for (let y = 0; y < buf.h; y++) {
     let x = 0;
-    while (x < w) {
-      const color = colorAt(x, y);
-      // run-length: paint equal neighbours in one rect
+    while (x < buf.w) {
+      const c = buf.data[y * buf.w + x]!;
       let run = 1;
-      while (x + run < w && colorAt(x + run, y) === color) run++;
-      if (color) rect(g, x, y, run, 1, color);
+      while (x + run < buf.w && buf.data[y * buf.w + x + run] === c) run++;
+      if (c >>> 24 !== 0) {
+        g.fillStyle = u32ToHex(c);
+        g.fillRect(x, y, run, 1);
+      }
       x += run;
     }
   }
-  const scale = Math.min(w, h) >= 48 ? 2 : 1;
-  let text = o.glyph;
-  while (text.length > 1 && textWidth(text) * scale > w - 4) text = text.slice(0, -1);
-  const tx = Math.floor((w - textWidth(text) * scale) / 2);
-  const ty = Math.floor((h - 5 * scale) / 2);
-  drawText(g, text, tx + 1, ty + 1, INK, scale);
-  drawText(g, text, tx, ty, o.glyphColor ?? BONE_BRIGHT, scale);
   return canvas;
-}
-
-/** Distance in pixels from the border of the shape, capped at `cap` (0 = outside). */
-function depth(shape: NonNullable<TileOptions['shape']>, x: number, y: number, w: number, h: number, cap: number): number {
-  if (!inside(shape, x, y, w, h)) return 0;
-  for (let d = 1; d <= cap; d++) {
-    if (x - d < 0 || y - d < 0 || x + d >= w || y + d >= h) return d;
-    if (shape !== 'square' && (!inside(shape, x - d, y, w, h) || !inside(shape, x + d, y, w, h) || !inside(shape, x, y - d, w, h) || !inside(shape, x, y + d, w, h))) return d;
-  }
-  return cap + 1;
-}
-
-function textWidth(text: string): number {
-  return text.length * 4 - 1;
-}
-
-function drawText(g: Ctx, text: string, x: number, y: number, color: string, scale = 1): void {
-  g.fillStyle = color;
-  for (let i = 0; i < text.length; i++) {
-    const rows = FONT[text[i] as string] ?? (FONT['?'] as readonly number[]);
-    for (let row = 0; row < 5; row++) {
-      const bits = rows[row] ?? 0;
-      for (let col = 0; col < 3; col++) {
-        if (bits & (4 >> col)) g.fillRect(x + (i * 4 + col) * scale, y + row * scale, scale, scale);
-      }
-    }
-  }
-}
-
-function drawBitmap(g: Ctx, rows: readonly string[], x: number, y: number, color: string): void {
-  g.fillStyle = color;
-  for (let row = 0; row < rows.length; row++) {
-    const line = rows[row] as string;
-    for (let col = 0; col < line.length; col++) if (line[col] === '#') g.fillRect(x + col, y + row, 1, 1);
-  }
-}
-
-/** Stable small hash of an id (FNV-1a). */
-function hashOf(id: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < id.length; i++) {
-    h ^= id.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return h >>> 0;
-}
-
-function pick<T>(list: readonly T[], id: string): T {
-  return list[hashOf(id) % list.length] as T;
-}
-
-function shadeOf(id: string): number {
-  return hashOf(id) % 3;
-}
-
-function channel(hex: string, index: number): number {
-  return Number.parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16);
-}
-
-function toHex(r: number, g: number, b: number): string {
-  const c = (v: number): string => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
-  return `#${c(r)}${c(g)}${c(b)}`;
-}
-
-function lighten(hex: string, amount = 28): string {
-  return toHex(channel(hex, 0) + amount, channel(hex, 1) + amount, channel(hex, 2) + amount);
-}
-
-function shadeColor(hex: string, shade: number): string {
-  const k = shade === 1 ? 12 : shade === 2 ? -10 : 0;
-  return toHex(channel(hex, 0) + k, channel(hex, 1) + k, channel(hex, 2) + k);
-}
-
-function mindColor(id: TraumaId | AfflictionId | VirtueId): string {
-  if ((AFFLICTIONS as readonly string[]).includes(id)) return '#5a1f4a';
-  if ((VIRTUES as readonly string[]).includes(id)) return '#8a6a22';
-  return (POSITIVE_TRAUMAS as readonly string[]).includes(id) ? '#3d6a3d' : '#3d2a6a';
 }

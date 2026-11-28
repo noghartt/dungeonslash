@@ -8,9 +8,9 @@ import { BODY_PARTS, ORIGINS } from '../../data/ids';
 import { getEncounter, instantiateEncounter } from '../../data/enemies';
 import { totalHp, validateBody } from '../body';
 import { ATB_GAUGE_MAX, HERO_COMBATANT_ID } from '../types';
-import type { CombatEvent, CombatState, Hero } from '../types';
+import type { CombatContext, CombatEvent, CombatState, Hero } from '../types';
 import { command, createCombat, createEngine, heroCombatant, isOver, livingEnemies, next, previewTurnOrder, simulateFight } from './index';
-import { encounterOf, eventsOf, makeHero, startFight } from './testkit';
+import { encounterOf, eventsOf, makeHero, sharedReferences, startFight } from './testkit';
 
 describe('combat protocol', () => {
   it('createCombat builds a serializable state and never touches ctx.rng', () => {
@@ -133,6 +133,43 @@ describe('combat protocol', () => {
       }
       expect(got).toEqual(expected);
       expect(hero).toEqual(straight.hero);
+    }
+  });
+
+  it('holds no object twice: nothing shared inside the state, with the Hero, or with what the caller passed in', () => {
+    for (const origin of ORIGINS) {
+      const hero = makeHero(origin, { level: 5 });
+      // What computeStats hands out does share objects between entries, and content shares a bonus between
+      // buffs; the state must not keep them that way, nor keep what the caller passed in.
+      const bonus = { modifiers: [{ target: 'accuracy' as const, kind: 'flat' as const, value: 5 }] };
+      const context: CombatContext = {
+        seed: 3,
+        light: 60,
+        dungeon: 'ossuary',
+        depth: 1,
+        roomType: 'combat',
+        ambush: 'none',
+        canFlee: true,
+        buffs: [
+          { id: 'b1', name: 'Blessing', bonus, fightsLeft: 2, positive: true },
+          { id: 'b2', name: 'Blessing again', bonus, fightsLeft: 1, positive: true },
+        ],
+      };
+      const encounter = instantiateEncounter(getEncounter('oss_tended_dead'), 2);
+      const ctx = { rng: seedRng(1), ids: { next: 100 } };
+      const state = createCombat(hero, encounter, context, ctx);
+      expect(state.context.buffs).toEqual(context.buffs);
+      expect(state.context.buffs).not.toBe(context.buffs);
+      const world = (): unknown => ({ state, hero, encounter });
+      expect(sharedReferences(world())).toEqual([]);
+      // The walk does see sharing where there is some (the caller's two buffs), and none of it reaches the state.
+      expect(sharedReferences({ state, buffs: context.buffs })).toEqual(['$.buffs[1].bonus: shared with $.buffs[0].bonus']);
+      for (let i = 0; i < 400 && !isOver(state); i++) {
+        next(state, hero, ctx);
+        expect(sharedReferences(world())).toEqual([]);
+      }
+      // So a save taken at any point is the same fight: the round trip changes nothing a walk can see.
+      expect(JSON.parse(JSON.stringify(state))).toEqual(state);
     }
   });
 

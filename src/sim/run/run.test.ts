@@ -8,9 +8,9 @@ import { countItems, carriedItems, findItem, heroGrids } from '../inventory';
 import { createItem } from '../items';
 import { stow } from '../inventory';
 import type { RoomType } from '../../data/ids';
-import type { CombatOutcome, GameState, RunEvent } from '../types';
+import type { CombatOutcome, Effect, GameState, RunEvent } from '../types';
 import { availableMoves, getNode } from '../dungeon/level';
-import { checkInvariants } from './invariants';
+import { checkInvariants, jsonProblems } from './invariants';
 import { applyEffects, newEnv } from './effects';
 import {
   advanceCombat,
@@ -139,6 +139,18 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     const left = ok(leaveRoom(state));
     expect(left.some((e) => e.type === 'roomCleared')).toBe(true);
     expect(state.run?.status).toBe('map');
+  });
+
+  it('shares no object between the run and its fight (buffs, encounter) or with content (buff bonuses)', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    enter(state, 'merchant');
+    const env = newEnv('event');
+    const effect: Effect = { kind: 'buff', name: 'Test Boon', bonus: { modifiers: [{ target: 'dodge', kind: 'flat', value: 5 }] }, fights: 2 };
+    applyEffects(state, [effect, effect], env);
+    expect(state.run!.buffs[0]!.bonus).not.toBe(effect.bonus);
+    ok(leaveRoom(state));
+    enter(state, 'combat');
+    expect(jsonProblems(state)).toEqual([]);
   });
 
   it('a fled fight returns to the previous node and restarts with a new seed', () => {
