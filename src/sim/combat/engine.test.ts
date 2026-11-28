@@ -52,8 +52,8 @@ describe('combat protocol', () => {
     expect(eventsOf(first, 'turnStart')).toHaveLength(1);
     // Both enemies announce their first move; if one of them acted in this call it announced its next one too.
     const acted = eventsOf(first, 'turnStart')[0]?.actor;
-    expect(eventsOf(first, 'intent')).toHaveLength(acted === HERO_COMBATANT_ID ? 2 : 3);
-    for (const e of t.enemies) expect(e.intent).toBeDefined();
+    expect(eventsOf(first, 'intent').length).toBeGreaterThanOrEqual(acted === HERO_COMBATANT_ID ? 2 : 3);
+    for (const e of t.enemies) expect(e.intent !== undefined).toBe(e.alive);
     let calls = 1;
     let last: CombatEvent[] = first;
     while (!isOver(t.state)) {

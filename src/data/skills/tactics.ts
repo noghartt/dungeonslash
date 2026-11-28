@@ -25,12 +25,12 @@ const SURVIVAL: readonly Omit<TacticRule, 'id'>[] = [
 ];
 
 const ORIGIN_RULES: Record<OriginId, readonly Omit<TacticRule, 'id'>[]> = {
-  /** Sword and board: stun what hits hardest, answer elites with the riposte, otherwise slash and lunge. */
+  /** Sword and board: answer elites and bosses with the riposte, bash elites off their feet, otherwise lunge and slash. */
   templar: [
     { enabled: true, when: [{ kind: 'selfHpPct', op: 'lt', value: 40 }, { kind: 'selfStatus', status: 'guard', present: false }, { kind: 'enemyCount', op: 'gte', value: 2 }], do: { kind: 'skill', skillId: 'brace' } },
     { enabled: true, when: [{ kind: 'enemyTier', tier: 'elite', present: true }, { kind: 'selfStatus', status: 'riposte', present: false }], do: { kind: 'skill', skillId: 'riposte_stance' } },
     { enabled: true, when: [{ kind: 'enemyTier', tier: 'boss', present: true }, { kind: 'selfStatus', status: 'riposte', present: false }], do: { kind: 'skill', skillId: 'riposte_stance' } },
-    { enabled: true, when: [{ kind: 'enemyStatus', who: 'target', status: 'stun', present: false }, { kind: 'enemyTier', tier: 'boss', present: false }], do: { kind: 'skill', skillId: 'shield_bash', prefer: 'highestHp' } },
+    { enabled: true, when: [{ kind: 'enemyStatus', who: 'target', status: 'stun', present: false }, { kind: 'enemyTier', tier: 'elite', present: true }], do: { kind: 'skill', skillId: 'shield_bash', prefer: 'elite' } },
     { enabled: true, when: [{ kind: 'enemyAtRank', rank: 2, present: true }], do: { kind: 'skill', skillId: 'lunge', prefer: 'lowestHp' } },
     // No closing "always slash": the fallback already alternates lunge (when it is ready) and slash.
   ],
