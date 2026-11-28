@@ -258,7 +258,7 @@ export function dodgeAnim(st: HStyle, k = 1, duration = 520): HAnim {
 }
 
 /** The loops and reactions every humanoid shares: walk, advance, retreat, hit, stagger, dodge, death, dead. */
-export function stockAnims(st: HStyle, o: { walk?: Parameters<typeof walkAnim>[1]; recoil?: number; death?: Parameters<typeof deathAnims>[1] } = {}): Record<string, HAnim> {
+export function stockAnims(st: HStyle, o: { walk?: Parameters<typeof walkAnim>[1]; recoil?: number; death?: Parameters<typeof deathAnims>[1]; staggerLimbs?: Angles } = {}): Record<string, HAnim> {
   const w = o.walk ?? {};
   const period = w.period ?? 720;
   return {
@@ -266,14 +266,14 @@ export function stockAnims(st: HStyle, o: { walk?: Parameters<typeof walkAnim>[1
     advance: walkAnim(st, { ...w, period: Math.round(period * 0.72), lean: (w.lean ?? 0.08) + 0.1, stride: (w.stride ?? 0.5) + 0.08 }),
     retreat: walkAnim(st, { ...w, period: Math.round(period * 0.9), lean: -0.06, reverse: true }),
     hit: hitAnim(st, o.recoil ?? 1),
-    stagger: staggerAnim(st, o.recoil ?? 1),
+    stagger: staggerAnim(st, o.recoil ?? 1, 1100, o.staggerLimbs),
     dodge: dodgeAnim(st, o.recoil ?? 1),
     ...deathAnims(st, o.death),
   };
 }
 
 /** Reeling: a long loss of balance (stuns, heavy crits): two steps back, weapon low, head lolling, then back. */
-export function staggerAnim(st: HStyle, k = 1, duration = 1100): HAnim {
+export function staggerAnim(st: HStyle, k = 1, duration = 1100, low: Angles = {}): HAnim {
   const L = st.limbs;
   return clip(
     st,
@@ -290,14 +290,14 @@ export function staggerAnim(st: HStyle, k = 1, duration = 1100): HAnim {
         at: 0.38,
         ease: ease.inOut,
         trunk: { torso: 0.35 * k, head: 0.5 * k, neck: 0.2, jaw: -0.3 },
-        limbs: { armF: 0.1, foreF: 0.3, weaponF: 0.5, armB: 0.2, foreB: 0.4, thighF: 0.5, shinF: -0.5, thighB: -0.1, shinB: -0.6 },
+        limbs: { armF: 0.1, foreF: 0.3, weaponF: 0.95, armB: 0.2, foreB: 0.4, thighF: 0.5, shinF: -0.5, thighB: -0.1, shinB: -0.6, ...low },
         root: [-9 * k, 0],
       },
       {
         at: 0.62,
         ease: ease.inOut,
         trunk: { torso: 0.45 * k, head: 0.6 * k, neck: 0.25, jaw: -0.15 },
-        limbs: { armF: 0.2, foreF: 0.35, weaponF: 0.35, armB: 0.3, foreB: 0.5, thighF: 0.45, shinF: -0.55, thighB: 0, shinB: -0.55 },
+        limbs: { armF: 0.2, foreF: 0.35, weaponF: 0.85, armB: 0.3, foreB: 0.5, thighF: 0.45, shinF: -0.55, thighB: 0, shinB: -0.55, ...low },
         root: [-8 * k, 0],
       },
       { at: 1, ease: ease.inOut },
@@ -317,7 +317,7 @@ export function deathAnims(st: HStyle, o: { duration?: number; arms?: Angles; tr
     abs: true,
     ease: ease.in,
     trunk: { pelvis: -1.5, torso: -0.04, neck: -0.12, head: -0.3, jaw: -0.6, ...(o.trunk ?? {}) },
-    limbs: { thighF: FWD + 0.04, shinF: FWD - 0.05, footF: FWD + 1.0, thighB: FWD - 0.02, shinB: FWD + 0.1, footB: FWD + 0.8, armF: BACK - 0.2, foreF: BACK + 0.3, weaponF: BACK - 0.1, armB: BACK + 0.15, foreB: BACK - 0.5, weaponB: BACK, ...(o.arms ?? {}) },
+    limbs: { thighF: FWD + 0.04, shinF: FWD + 0.02, footF: FWD + 1.0, thighB: FWD + 0.02, shinB: FWD + 0.1, footB: FWD + 0.8, armF: BACK - 0.2, foreF: BACK - 0.05, weaponF: BACK - 0.1, armB: BACK - 0.05, foreB: BACK - 0.5, weaponB: BACK, ...(o.arms ?? {}) },
     root: [-10, lieY],
   };
   const duration = o.duration ?? 900;
@@ -340,6 +340,15 @@ export function deathAnims(st: HStyle, o: { duration?: number; arms?: Angles; tr
         trunk: { pelvis: -0.45, torso: -0.5, head: -0.5, jaw: -0.9 },
         limbs: { thighF: 1.1, shinF: -0.5, thighB: 0.8, shinB: -0.8, armF: -1.0, foreF: -0.6, armB: -1.3, foreB: -0.9, weaponF: 0.4 },
         root: [-8, 0],
+      },
+      // sat down hard, legs out in front, the trunk still going over
+      {
+        at: 0.68,
+        abs: true,
+        ease: ease.in,
+        trunk: { pelvis: -0.75, torso: -0.3, neck: -0.2, head: -0.4, jaw: -0.9 },
+        limbs: { thighF: FWD + 0.1, shinF: FWD - 0.02, footF: FWD + 1.0, thighB: FWD + 0.04, shinB: FWD + 0.12, footB: FWD + 0.8, armF: -1.1, foreF: -0.7, weaponF: 0.9, armB: -1.4, foreB: -1.0, weaponB: BACK },
+        root: [-9, lieY],
       },
       { ...flat, at: 0.82 },
       // one bounce of the limbs as it settles

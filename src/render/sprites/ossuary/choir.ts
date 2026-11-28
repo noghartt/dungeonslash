@@ -490,7 +490,7 @@ interface CH {
 }
 
 const T_REST = [-0.5, -0.5, 0.1, 0.5, 0.6, 0.4];
-const T_LIMP = [-0.7, -0.6, -0.2, 0.1, 0.2, 0.1];
+const T_LIMP = [-0.9, -0.5, 0.4, 0.7, 0.3, 0.0];
 const SOP_REST: readonly (readonly [number, number])[] = [[0, 0], [0.1, 0.1], [-0.1, 0]];
 const ARM_F: readonly [number, number, number] = [1.2, 1.1, 0.2];
 const ARM_B: readonly [number, number] = [0.9, 1.3];
@@ -681,9 +681,10 @@ ANIMS.retreat = { ...ANIMS.walk!, pose: (t, s) => ANIMS.walk!.pose(960 - (t % 96
 
 export const choirOfTeeth: CreatureModel = {
   id: 'choir_of_teeth',
-  w: 432,
+  w: 480,
   h: 264,
-  origin: [176, 252],
+  origin: [176, 254],
+  anchorBone: { hand: 'tn0', weapon: 'tn0' },
   rig: RIG,
   partBone: { tentacle: 'tn0' },
   parts: ['maw', 'head', 'extraHead', 'tentacle', 'mass'],
@@ -716,7 +717,8 @@ export const choirOfTeeth: CreatureModel = {
     if (s.anim === 'dead') return [];
     const x = (xf.mawUp!.x0 + xf.mawLow!.x0) / 2 + 6;
     const y = (xf.mawUp!.y0 + xf.mawLow!.y0) / 2;
-    return [{ x, y, radius: s.form === 'crescendo' ? 90 : 60, color: LIGHT.eldritch, intensity: s.form === '' ? 0.4 : 0.65, flicker: 0.15, seed: 23 }];
+    // a low glow in the throat: strong enough to stain the fangs, not to repaint the jaw
+    return [{ x, y, radius: s.form === 'crescendo' ? 46 : 34, color: LIGHT.eldritch, intensity: s.form === '' ? 0.22 : 0.32, flicker: 0.15, seed: 23 }];
   },
   gibPose: ch({ tongue: [0, 0, 0, 0, 0, 0] }),
   sheetStep: 250,

@@ -81,6 +81,8 @@ export interface CreatureModel {
   blood: 'fresh' | 'undead' | 'sick' | 'violet';
   /** named points in rig space for the pose of a frame (head, chest, hand, muzzle...) */
   anchors?(xf: Record<string, BoneXf>, s: AnimContext): Record<string, readonly [number, number]>;
+  /** anchor name -> the bone it rides on: the anchor is gone when that bone is (a weapon tip without its arm) */
+  anchorBone?: Readonly<Record<string, string>>;
   /** lights the creature carries (candle, marrow lantern, ghost eyes), in rig space relative to the anchor */
   lights?(xf: Record<string, BoneXf>, s: AnimContext): Light[];
   /** forms (boss phases) this model draws, '' first */
@@ -171,7 +173,26 @@ export function renderFrame(m: CreatureModel, s: FrameState): PixelBuffer {
       flipX,
     });
   }
+  sinkClip(g, m.origin[1] + FLOOR_DEPTH);
   return g;
+}
+
+/** How far below the anchor row art may reach (the near foot of a figure standing in depth). */
+export const FLOOR_DEPTH = 2;
+
+/**
+ * Nothing sinks into the floor: rows below `floor` are cut, and the cut edge is inked so the silhouette stays
+ * closed (a blade biting the flags, a tongue lying on them).
+ */
+function sinkClip(g: PixelBuffer, floor: number): void {
+  if (floor + 1 >= g.h) return;
+  const { w, h, data } = g;
+  const INK = PAL.stone[0]!;
+  for (let x = 0; x < w; x++) {
+    const i = (floor + 1) * w + x;
+    if (data[i]! >>> 24 !== 0 && data[i + w]! >>> 24 !== 0) data[i] = INK;
+  }
+  for (let y = floor + 2; y < h; y++) data.fill(0, y * w, (y + 1) * w);
 }
 
 /** Bone transforms of a frame in rig space (origin 0,0; facing right). */

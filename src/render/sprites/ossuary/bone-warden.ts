@@ -236,8 +236,9 @@ function pillar(shift: number, r: number, knee: boolean): NonNullable<Part['draw
 
 function foot(shift: number): NonNullable<Part['draw']> {
   return (g, b, c) => {
-    // a plinth of three skulls under each pillar
-    const [x, y] = rd([b.x0, b.y0]);
+    // a plinth of three skulls under each pillar (the ankle rides 9 px above the floor)
+    const x = Math.round(b.x0);
+    const y = Math.round(b.y0) + 6;
     const sh = shift < 0 ? -2 : -1;
     g.fillRect(x - 11, y - 3, 25, 6, (px, py) => boneMass(px - x, py - y, py < y - 1 ? 0.5 : -0.3, 9, 5));
     miniSkull(g, x - 12, y - 8, 9, sh, 0, c.light[0]);
@@ -405,7 +406,7 @@ const WARDEN: HStyle = {
   limbs: { armF: -0.3, foreF: 1.05, weaponF: 2.25, armB: 0.3, foreB: 1.25, weaponB: FWD, thighF: 0.4, shinF: -0.1, footF: FWD, thighB: -0.36, shinB: -0.06, footB: FWD },
   breath: 2400,
   hip: 80,
-  floor: -4,
+  floor: -9,
 };
 
 const flareIn = (duration: number, from: number, to: number) => (t: number) => ({ flare: t < duration * from ? 0 : t < duration * to ? (t - duration * from) / (duration * (to - from)) : Math.max(0, 1 - (t - duration * to) / 260) });
@@ -541,7 +542,7 @@ function collapse(st: HStyle): { death: HAnim; dead: HAnim } {
     ease: ease.in,
     trunk: { pelvis: 0.5, torso: 0.95, neck: 0.2, head: 0.5, jaw: -0.5 },
     limbs: { thighF: FWD + 0.25, shinF: BACK + 0.2, footF: BACK, thighB: FWD - 0.05, shinB: BACK + 0.35, footB: BACK, armF: 1.2, foreF: 1.45, weaponF: 1.52, armB: 0.9, foreB: 1.3, weaponB: FWD },
-    root: [-4, 68],
+    root: [-4, 64],
   };
   const duration = 1700;
   const death = clip(
@@ -553,7 +554,7 @@ function collapse(st: HStyle): { death: HAnim; dead: HAnim } {
       { at: 0.42, ease: ease.in, trunk: { pelvis: 0.0, torso: 0.1, head: 0.3, jaw: -0.6 }, limbs: { thighF: 1.25, shinF: -1.2, footF: BACK, thighB: 0.9, shinB: -1.35, footB: BACK, armF: 0.2, foreF: 0.7, weaponF: 1.7, armB: 0.1, foreB: 0.5 }, root: [-2, 0] },
       { at: 0.56, ease: ease.out, trunk: { pelvis: 0.0, torso: 0.0, head: 0.35, jaw: -0.6 }, limbs: { thighF: 1.25, shinF: -1.2, footF: BACK, thighB: 0.9, shinB: -1.35, footB: BACK, armF: 0.1, foreF: 0.5, weaponF: 1.6, armB: 0.0, foreB: 0.4 }, root: [-2, 0] },
       { ...heap, at: 0.84 },
-      { ...heap, at: 0.9, root: [-4, 66], ease: ease.out },
+      { ...heap, at: 0.9, root: [-4, 62], ease: ease.out },
       heap,
     ],
     { duration, marks: { kneel: 0.42, collapse: 0.84 }, free: true, flash: (t) => (t < 70 ? 1 : t < 140 ? 0.5 : 0), state: (t) => ({ flare: t < duration * 0.5 ? 0.6 : 0, grasp: 0.9, out: t > duration * 0.84 ? 1 : 0 }) },
@@ -564,9 +565,10 @@ function collapse(st: HStyle): { death: HAnim; dead: HAnim } {
 
 export const boneWarden: CreatureModel = {
   id: 'bone_warden',
-  w: 400,
-  h: 288,
-  origin: [176, 276],
+  w: 408,
+  h: 296,
+  origin: [180, 286],
+  anchorBone: { head: 'head', eye: 'head', mouth: 'head', hand: 'handF', weapon: 'weaponF', offhand: 'handB' },
   rig: RIG,
   partBone: { head: 'head', armR: 'armF', armL: 'armB', legR: 'thighF', legL: 'thighB' },
   parts: ['head', 'armL', 'armR', 'legL', 'legR'],

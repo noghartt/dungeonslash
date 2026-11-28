@@ -146,14 +146,17 @@ export function ratsFor(hp: number): number {
 function nest(g: PixelBuffer, ox: number, oy: number, scattered: boolean): void {
   // a broken ribcage half sunk in filth: five ribs arcing over the nest, the spine along the floor
   if (!scattered) {
-    for (let i = 0; i < 5; i++) {
-      const x0 = -20 + i * 8;
+    for (let i = 0; i < 4; i++) {
+      const x0 = -22 + i * 10;
       let prev: [number, number] | undefined;
       for (let k = 0; k <= 12; k++) {
         const a = (k / 12) * Math.PI * 0.62;
         const px = ox + Math.round(x0 + Math.sin(a) * 9);
         const py = oy + Math.round(-1 - (1 - Math.cos(a)) * 14 - Math.sin(a) * 9);
-        if (prev) g.line(prev[0], prev[1], px, py, k > 9 ? B[4]! : k > 4 ? B[3]! : B[2]!);
+        if (prev) {
+          g.line(prev[0], prev[1], px, py, k > 9 ? B[5]! : k > 4 ? B[4]! : B[3]!);
+          g.line(prev[0] + 1, prev[1], px + 1, py, k > 9 ? B[3]! : B[2]!);
+        }
         prev = [px, py];
       }
     }

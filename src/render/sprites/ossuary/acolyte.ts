@@ -285,9 +285,11 @@ function castAnim(st: HStyle, duration = 920): HAnim {
 
 export const cryptAcolyte: CreatureModel = {
   id: 'crypt_acolyte',
-  w: 160,
+  w: 216,
   h: 128,
-  origin: [80, 120],
+  origin: [108, 120],
+  sheetStep: 106,
+  anchorBone: { head: 'head', mouth: 'head', hand: 'handF', muzzle: 'handF', offhand: 'handB' },
   rig: RIG,
   partBone: { head: 'head', armR: 'armF', armL: 'armB', legR: 'thighF', legL: 'thighB' },
   parts: ['head', 'armL', 'armR', 'legL', 'legR'],

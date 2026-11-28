@@ -408,9 +408,9 @@ const ANIMS: Record<string, Anim> = {
 
 export const mimic: CreatureModel = {
   id: 'mimic',
-  w: 256,
-  h: 120,
-  origin: [80, 110],
+  w: 296,
+  h: 128,
+  origin: [116, 118],
   rig: RIG,
   partBone: {},
   parts: ['mass'],
@@ -434,7 +434,7 @@ export const mimic: CreatureModel = {
       feet: [b.x0, 0],
     };
   },
-  sheetStep: 150,
+  sheetStep: 160,
   slots: 1,
   height: 52,
 };

@@ -285,18 +285,21 @@ export class OssuaryActor implements ActorSprite {
     if (point === 'anchor') return [0, 0];
     const flip = this.flipFor(opts);
     const { xf, ctx } = this.solved(flip);
-    const named = this.model.anchors?.(xf, ctx) ?? {};
-    let p: readonly [number, number] | undefined = named[point];
     const bone = this.model.partBone[point as CreaturePartId];
-    if (bone && ctx.gone.has(bone)) return undefined;
-    if (this.lost.has(point as CreaturePartId)) return undefined;
+    if ((bone && ctx.gone.has(bone)) || this.lost.has(point as CreaturePartId)) return undefined;
+    const named = this.model.anchors?.(xf, ctx) ?? {};
+    let p: readonly [number, number] | undefined;
+    // the point itself, then its stand-ins; a point riding on a lost bone is gone
+    for (const name of [point, ...(ALIASES[point] ?? [])]) {
+      if (!named[name]) continue;
+      const rides = this.model.anchorBone?.[name];
+      if (rides && ctx.gone.has(rides)) continue;
+      p = named[name];
+      break;
+    }
     if (!p && bone && xf[bone]) {
       const b = xf[bone]!;
       p = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
-    }
-    if (!p) {
-      const alias = ALIASES[point];
-      for (const a of alias ?? []) if (named[a]) p = named[a];
     }
     if (!p) return undefined;
     return [Math.round(flip ? -p[0] : p[0]), Math.round(p[1])];

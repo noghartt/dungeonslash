@@ -118,43 +118,73 @@ export function applyLook(buf: PixelBuffer, m: CreatureModel, s: FrameState, loo
     }
   }
 
-  // ---- frostbite: rime on everything that faces up, a cold bloom elsewhere
+  // ---- frostbite: rime on everything that faces up, ice creeping over the rest in sheets (no stipple)
   if (has('frostbite')) {
     const T = PAL.teal;
+    const src = data.slice();
+    const up = (x: number, y: number, n: number): boolean => {
+      for (let k = 1; k <= n; k++) {
+        if (y - k < 0) return true;
+        const u = src[(y - k) * w + x]!;
+        if (u >>> 24 === 0 || u === INK) return true;
+      }
+      return false;
+    };
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = y * w + x;
-        const c = data[i]!;
+        const c = src[i]!;
         if (keep(c)) continue;
-        const top = topFacing(x, y);
-        if (!top && bayer4(x, y) > 0.34) continue;
+        const sx = flip ? w - x : x;
+        const rime = up(x, y, 1);
+        const crust = up(x, y, 3);
+        const sheet = valueNoise2(sx / 5, y / 4, look.seed + 61) > 0.52;
+        if (!rime && !crust && !sheet) continue;
         const ref = rampOf(c);
         const k = ref ? ref.index / (PAL[ref.ramp].length - 1) : 0.5;
-        data[i] = top ? T[7]! : T[Math.max(2, Math.min(6, Math.round(2 + k * 4)))]!;
+        data[i] = rime ? T[7]! : crust ? T[6]! : T[Math.max(2, Math.min(5, Math.round(1 + k * 4)))]!;
+      }
+    }
+    // icicles under the arms and the jaw: short teeth of ice hanging from undersides
+    for (let y = 1; y < h - 3; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (src[i]! !== INK || src[i + w]! >>> 24 !== 0 || src[i - w]! >>> 24 === 0) continue;
+        if (hash3(flip ? w - x : x, y >> 2, look.seed + 67) % 7 !== 0) continue;
+        data[i + w] = T[6]!;
+        if (hash3(x, y, 3) % 2) data[i + 2 * w] = T[7]!;
       }
     }
     if (!glow.has(T[7]!)) emissive.push(T[7]!);
   }
 
-  // ---- burn: embers crawling along the top edges (the flames themselves are FX)
+  // ---- burn: the top edges are alight (the flames themselves are FX), the rest is charring
   if (has('burn')) {
     const G = PAL.gold;
     const f = Math.floor(look.clock / 100);
+    const src = data.slice();
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = y * w + x;
-        const c = data[i]!;
+        const c = src[i]!;
         if (keep(c)) continue;
-        if (!topFacing(x, y)) {
-          // char: everything else sinks a step where the fire has been
-          if (hash3(x >> 1, y >> 1, 77) % 5 === 0) data[i] = shiftColor(c, -1);
+        const above = y > 0 ? src[i - w]! : 0;
+        const top = above >>> 24 === 0 || above === INK;
+        if (top) {
+          const n = hash3(x, f + (y >> 2), 41) % 5;
+          data[i] = n === 0 ? G[7]! : n < 3 ? G[6]! : G[4]!;
           continue;
         }
-        const n = hash3(x, f + (y >> 2), 41) % 4;
-        if (n < 2) data[i] = n === 0 ? G[6]! : G[4]!;
+        const above2 = y > 1 ? src[i - 2 * w]! : 0;
+        if ((above2 >>> 24 === 0 || above2 === INK) && hash3(x, f, 43) % 3) {
+          data[i] = G[4]!;
+          continue;
+        }
+        // char: scorched patches a step or two down their own ramp
+        if (valueNoise2(x / 4, y / 4, look.seed + 71) > 0.5) data[i] = shiftColor(c, -2);
       }
     }
-    emissive.push(G[6]!, G[4]!);
+    emissive.push(G[7]!, G[6]!, G[4]!);
   }
 
   // ---- shocked: the body flickers white for two frames out of six

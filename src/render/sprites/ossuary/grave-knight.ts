@@ -368,9 +368,11 @@ function presenceAnim(st: HStyle, duration = 1100): HAnim {
 
 export const graveKnight: CreatureModel = {
   id: 'grave_knight',
-  w: 240,
-  h: 184,
-  origin: [120, 174],
+  w: 320,
+  h: 192,
+  origin: [160, 182],
+  sheetStep: 150,
+  anchorBone: { head: 'head', eye: 'head', mouth: 'head', hand: 'handF', weapon: 'weaponF', offhand: 'handB', muzzle: 'handF' },
   rig: RIG,
   partBone: { head: 'head', armR: 'armF', armL: 'armB', legR: 'thighF', legL: 'thighB' },
   parts: ['head', 'armL', 'armR', 'legL', 'legR'],

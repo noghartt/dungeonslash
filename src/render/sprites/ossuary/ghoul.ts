@@ -257,9 +257,11 @@ const twitch = (t: number): number => (Math.floor(t / 125) % 19 === 0 ? 0.25 : 0
 
 export const ghoul: CreatureModel = {
   id: 'ghoul',
-  w: 160,
+  w: 216,
   h: 128,
-  origin: [80, 120],
+  origin: [108, 120],
+  sheetStep: 110,
+  anchorBone: { head: 'head', eye: 'head', mouth: 'head', hand: 'handF', weapon: 'weaponF', offhand: 'handB', muzzle: 'handF' },
   rig: RIG,
   partBone: { head: 'head', armR: 'armF', armL: 'armB', legR: 'thighF', legL: 'thighB' },
   parts: ['head', 'armL', 'armR', 'legL', 'legR'],
@@ -267,8 +269,10 @@ export const ghoul: CreatureModel = {
   anims: finishAnims(GHOUL, {
     idle: idleAnim(GHOUL, (t) => ({ head: twitch(t), jaw: -0.25 + 0.15 * Math.sin(t / 180) + twitch(t), neck: -twitch(t) * 0.5 }), 1.6),
     ...stockAnims(GHOUL, {
-      walk: { period: 620, stride: 0.55, lean: 0.12, armSwing: 0.45, lift: 2 },
+      walk: { period: 620, stride: 0.55, lean: 0.04, armSwing: 0.3, lift: 2 },
       recoil: 0.8,
+      // arms that long go to the floor: it catches itself on its knuckles
+      staggerLimbs: { armF: 0.85, foreF: 1.25, armB: 0.7, foreB: 1.15 },
       death: { trunk: { jaw: -1.0, head: -0.5 }, arms: { armF: FWD + 0.25, foreF: FWD - 0.2, armB: FWD - 0.1, foreB: FWD + 0.3 }, lie: 5 },
     }),
     claw: clawAnim(GHOUL),

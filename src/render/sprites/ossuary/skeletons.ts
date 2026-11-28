@@ -575,7 +575,8 @@ function commonAnims(st: HStyle): Record<string, HAnim> {
   };
 }
 
-const SIZE = { w: 160, h: 128, origin: [80, 120] as const };
+const SIZE = { w: 216, h: 128, origin: [108, 120] as const, sheetStep: 106 };
+const ANCHOR_BONE = { head: 'head', eye: 'head', mouth: 'head', hand: 'handF', weapon: 'weaponF', offhand: 'handB', muzzle: 'weaponB' } as const;
 
 const GIB_POSE = key(SOLDIER, { abs: true, limbs: { foreF: 0.15, weaponF: 0.5, foreB: 0.2, weaponB: 0.4, footF: FWD, footB: FWD } });
 
@@ -608,6 +609,7 @@ export const skeletonSoldier: CreatureModel = {
   emissive: [T[7]!],
   blood: 'undead',
   anchors: humanoidAnchors,
+  anchorBone: ANCHOR_BONE,
   variants: 3,
   gibPose: GIB_POSE,
   slots: 1,
@@ -669,6 +671,7 @@ export const skeletonArcher: CreatureModel = {
   emissive: [T[7]!],
   blood: 'undead',
   anchors: (xf, s) => ({ ...humanoidAnchors!(xf, s), muzzle: [xf.weaponB!.x0 + 12, xf.weaponB!.y0] }),
+  anchorBone: ANCHOR_BONE,
   gibPose: GIB_POSE,
   slots: 1,
   height: 86,
@@ -714,6 +717,7 @@ export const boneThrall: CreatureModel = {
   emissive: [V[6]!, V[5]!],
   blood: 'violet',
   anchors: humanoidAnchors,
+  anchorBone: ANCHOR_BONE,
   gibPose: GIB_POSE,
   slots: 1,
   height: 84,

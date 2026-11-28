@@ -71,7 +71,8 @@ function hide(cx: number, cy: number, rx: number, ry: number, light: readonly [n
     }
     // fur: strokes lying along the body
     const stroke = hash3(x + (y >> 1), y >> 2, seed + 1) % 9 === 0;
-    return S[Math.max(2, Math.min(8, band + 4 + (stroke ? -1 : 0)))]!;
+    // brown-black fur: warm against the cold stone of the room
+    return R[Math.max(0, Math.min(6, band + 2 + (stroke ? -1 : 0)))]!;
   };
 }
 
@@ -172,17 +173,17 @@ function drawChest(g: PixelBuffer, ctx: RigContext): void {
   // the spine showing through the hide along her back
   for (let d = 6; d < 60; d += 6) {
     const [x, y] = rd(along(b, d, -25 + Math.abs(d - 34) * 0.16));
-    g.plot(x, y, S[8]!);
-    g.plot(x + 1, y, S[7]!);
-    g.plot(x, y + 1, S[4]!);
+    g.plot(x, y, R[6]!);
+    g.plot(x + 1, y, R[5]!);
+    g.plot(x, y + 1, R[1]!);
   }
 }
 
 function drawNeck(g: PixelBuffer, ctx: RigContext): void {
   const b = ctx.xf.neck!;
   g.capsule(b.x0 - 4, b.y0 + 5, b.x1, b.y1 + 2, 21, 16, (s, _t, x, y) => {
-    const fur = hash3(x + (y >> 1), y >> 2, 21) % 5 === 0;
-    return S[Math.max(2, Math.min(8, (s > 0.5 ? 7 : s > 0 ? 6 : s > -0.5 ? 5 : 4) - (fur ? 1 : 0)))]!;
+    const fur = hash3(x + (y >> 1), y >> 2, 21) % 9 === 0;
+    return R[Math.max(0, Math.min(6, (s > 0.5 ? 5 : s > 0 ? 4 : s > -0.5 ? 3 : 2) - (fur ? 1 : 0)))]!;
   }, ctx.light);
 }
 
@@ -207,8 +208,8 @@ function drawHead(g: PixelBuffer, ctx: RigContext): void {
     const mange = valueNoise2(x / 5, y / 5, 31) > 0.62;
     if (d > 36) return side > 2 ? F[4]! : F[3]!; // the bare snout
     if (mange) return s > 0.4 ? F[4]! : s > -0.2 ? F[3]! : F[2]!;
-    const stroke = hash3(x + (y >> 1), y >> 2, 33) % 5 === 0;
-    return S[Math.max(2, Math.min(8, (s > 0.75 ? 8 : s > 0.3 ? 7 : s > -0.3 ? 6 : 5) - (stroke ? 1 : 0)))]!;
+    const stroke = hash3(x + (y >> 1), y >> 2, 33) % 9 === 0;
+    return R[Math.max(0, Math.min(6, (s > 0.75 ? 6 : s > 0.3 ? 5 : s > -0.3 ? 4 : 3) - (stroke ? 1 : 0)))]!;
   });
   // nose, whiskers
   const [nx, ny] = rd(A(48, 2));
@@ -236,9 +237,9 @@ function drawHead(g: PixelBuffer, ctx: RigContext): void {
       if (hash3(x >> 1, y >> 1, 35) % 23 === 0) return 0; // holes
       return (x + y) % 3 === 0 ? F[2 + shade]! : F[3 + shade]!;
     });
-    g.line(...rd(e[0]!), ...rd(e[5]!), S[5 + shade]!);
-    g.line(...rd(e[5]!), ...rd(e[4]!), S[6 + shade]!);
-    g.line(...rd(e[4]!), ...rd(e[3]!), S[6 + shade]!);
+    g.line(...rd(e[0]!), ...rd(e[5]!), R[3 + shade]!);
+    g.line(...rd(e[5]!), ...rd(e[4]!), R[4 + shade]!);
+    g.line(...rd(e[4]!), ...rd(e[3]!), R[4 + shade]!);
     g.line(...rd(A(d, side + 2)), ...rd(A(d + 2, side + h * 0.8)), BL[3]!);
   };
   ear(-6, 6, 22, -1);
@@ -303,8 +304,8 @@ function drawJaw(g: PixelBuffer, ctx: RigContext): void {
 function foreleg(shift: number): NonNullable<Part['draw']> {
   return (g, b, c) => {
     g.capsule(b.x0, b.y0, b.x1, b.y1, 8, 5.5, (s, _t, x, y) => {
-      const fur = hash3(x + (y >> 1), y >> 2, 51) % 5 === 0;
-      return S[Math.max(2, Math.min(8, (s > 0.5 ? 7 : s > 0 ? 6 : s > -0.5 ? 5 : 4) + shift - (fur ? 1 : 0)))]!;
+      const fur = hash3(x + (y >> 1), y >> 2, 51) % 9 === 0;
+      return R[Math.max(0, Math.min(6, (s > 0.5 ? 5 : s > 0 ? 4 : s > -0.5 ? 3 : 2) + shift - (fur ? 1 : 0)))]!;
     }, c.light);
   };
 }
@@ -596,9 +597,10 @@ parts.push(spew);
 
 export const ratMother: CreatureModel = {
   id: 'rat_mother',
-  w: 432,
-  h: 232,
-  origin: [200, 220],
+  w: 488,
+  h: 248,
+  origin: [236, 238],
+  anchorBone: { head: 'head', eye: 'head', mouth: 'head', muzzle: 'head', hand: 'pawR', offhand: 'pawL', weapon: 'tail0', tail: 'tail0' },
   rig: RIG,
   partBone: { head: 'head', foreR: 'foreR', foreL: 'foreL', tail: 'tail0' },
   parts: ['head', 'foreL', 'foreR', 'tail', 'mass'],
