@@ -30,7 +30,7 @@ All tooling lives in `scripts/` as dependency-free Node ESM on top of `puppeteer
   barline) and plots waveform + spectrogram PNGs. Silence, clipping, NaN, wrong duration and page errors fail the run.
 * **`pnpm check:boundaries`**: a dependency-free static scan enforcing the layer rules of `docs/ARCHITECTURE.md`
   (sim/data DOM-free and deterministic, no default exports outside page roots), reporting `file:line`.
-* **`pnpm verify`** is the merge gate: typecheck, test, boundaries, build, smoke of the three pages, `e2e boot`;
+* **`pnpm verify`** is the merge gate: typecheck, test, boundaries, build, smoke of the three pages, every e2e scenario;
   `--full` adds art/audio checks. **`pnpm tools:selftest`** proves each tool against synthetic fixture pages that contain
   deliberately broken inputs, so a tool that silently stops catching defects is itself caught.
 * **`pnpm sim:fuzz`** and **`pnpm sim:balance`** (Phase 2): the TypeScript sim is loaded through Vite's SSR loader (no build,

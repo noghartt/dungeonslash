@@ -8,8 +8,8 @@
  * container · Delete discard. While carrying: R or right click rotates, Esc puts it back. Shift: compare tooltips.
  */
 import { signal } from '@preact/signals';
-import { render } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { createContext, render } from 'preact';
+import { useContext, useEffect, useRef } from 'preact/hooks';
 import { gameStore, state } from '../../app/store';
 import { findItem } from '../../sim/inventory';
 import { baseOf } from '../../sim/items';
@@ -118,12 +118,16 @@ function useKeys(): void {
   }, []);
 }
 
+/** True inside the layer's own tree: grids in container windows must not keep the layer alive themselves. */
+const InsideLayer = createContext(false);
+
 /** The layer itself (normally mounted by `useInventoryLayer`). */
 export function InventoryLayer() {
   useKeys();
   // read the state so open windows / menus follow every commit
   void state.value;
   return (
+    <InsideLayer.Provider value={true}>
     <div class="inv-layer" data-testid="inv-layer">
       <ContainerWindows />
       <ContextMenu />
@@ -132,6 +136,7 @@ export function InventoryLayer() {
       <Ghost />
       <Note />
     </div>
+    </InsideLayer.Provider>
   );
 }
 
@@ -167,9 +172,12 @@ function resetTransient(): void {
  * Returns nothing to render (kept as a value so callers can place `{layer}` harmlessly).
  */
 export function useInventoryLayer(): null {
+  const inside = useContext(InsideLayer);
   const token = useRef(0);
   if (!token.current) token.current = nextToken++;
   useEffect(() => {
+    // components rendered BY the layer (container windows) are not screen owners
+    if (inside) return;
     const t = token.current;
     const before = owners.peek();
     owners.value = [...before, t];

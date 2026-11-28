@@ -15,12 +15,16 @@ describe('tactics model', () => {
     }
   });
 
-  it('summarizes the origin defaults in plain language', () => {
-    const rules = getOrigin('templar').tactics;
-    expect(summarizeRule(rules[0] as TacticRule)).toBe('When my HP is below 35%: use Blood Vial from the belt.');
-    expect(summarizeRule(rules[rules.length - 1] as TacticRule)).toMatch(/^Otherwise: use Slash, aiming at the most wounded\.$/);
-    for (const o of ORIGINS) for (const r of getOrigin(o).tactics) expect(summarizeRule(r)).toMatch(/\.$/);
-    expect(summarizeRule({ ...(rules[0] as TacticRule), enabled: false })).toMatch(/^\(Off\)/);
+  it('summarizes rules in plain language', () => {
+    const heal: TacticRule = { id: 'r1', enabled: true, when: [{ kind: 'selfHpPct', op: 'lt', value: 35 }], do: { kind: 'item', baseId: 'blood_vial' } };
+    expect(summarizeRule(heal)).toBe('When my HP is below 35%: use Blood Vial from the belt.');
+    const slash: TacticRule = { id: 'r2', enabled: true, when: [{ kind: 'always' }], do: { kind: 'skill', skillId: 'slash', prefer: 'lowestHpPct' } };
+    expect(summarizeRule(slash)).toBe('Otherwise: use Slash, aiming at the most wounded.');
+    const door: TacticRule = { id: 'r3', enabled: true, when: [{ kind: 'selfDeathsDoor', present: true }, { kind: 'enemyAtRank', rank: 2, present: true }], do: { kind: 'defend' } };
+    expect(summarizeRule(door)).toBe("When I stand at Death's Door and a foe stands in rank 2: defend.");
+    expect(summarizeRule({ ...heal, enabled: false })).toMatch(/^\(Off\)/);
+    // every origin's defaults read as sentences
+    for (const o of ORIGINS) for (const r of getOrigin(o).tactics) expect(summarizeRule(r)).toMatch(/^(When|Otherwise).*\.$/);
   });
 
   it('edits fields with clamping and typed values', () => {

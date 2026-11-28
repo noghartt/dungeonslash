@@ -24,6 +24,7 @@ import {
 import { AFFIXES } from '../affixes';
 import { findTreeNode } from '../tree';
 import { WOUND_DEFS } from '../body';
+import { getSpell } from '../spells';
 import { SET_DEFS, SYNERGIES, getSet, getSynergy } from '../sets';
 import {
   ITEM_BASE_DEFS,
@@ -147,6 +148,15 @@ describe('item bases', () => {
     }
     for (const d of ITEM_BASE_DEFS) {
       for (const e of d.consumable?.effects ?? []) if (e.kind === 'treatWound') expect(WOUND_DEFS[e.wound].treatedBy, `${d.id} → ${e.wound}`).toContain(d.id);
+    }
+  });
+
+  it('scroll charges and school tags agree with the spell registry (SPELL_DEFS)', () => {
+    for (const spell of SPELLS) {
+      const def = getSpell(spell);
+      expect(SPELL_ITEM_INFO[spell].charges, spell).toBe(def.scrollCharges);
+      expect([...getItemBase(scrollBaseId(spell)).tags].sort(), spell).toEqual([...def.tags].sort());
+      expect([...getItemBase(tomeBaseId(spell)).tags].sort(), spell).toEqual([...def.tags].sort());
     }
   });
 

@@ -7,7 +7,76 @@ import { ORIGINS, TREE_START_NODES } from '../ids';
 import type { OriginId } from '../ids';
 import type { OriginDef, TacticRule } from '../../sim/types';
 
-const rule = (id: string, when: TacticRule['when'], action: TacticRule['do']): TacticRule => ({ id, enabled: true, when, do: action });
+// --- default tactics -----------------------------------------------------------------------------------------
+// VERBATIM COPY of src/data/skills/tactics.ts (owner sim-combat, balance-tuned). Registries may not import each
+// other, so the lists are duplicated; src/data/origins/tactics-drift.test.ts fails when they differ. Change them
+// there first, then copy here.
+/** Stay alive: shared by every origin, always first. */
+const SURVIVAL_RULES: readonly Omit<TacticRule, 'id'>[] = [
+  // Death's Door comes from a head or torso at 0, whatever the total says: get off it before anything else.
+  { enabled: true, when: [{ kind: 'selfDeathsDoor', present: true }], do: { kind: 'item', baseId: 'greater_blood_vial' } },
+  { enabled: true, when: [{ kind: 'selfDeathsDoor', present: true }], do: { kind: 'item', baseId: 'blood_vial' } },
+  { enabled: true, when: [{ kind: 'selfDeathsDoor', present: true }], do: { kind: 'spell', spellId: 'rite_of_mending' } },
+  { enabled: true, when: [{ kind: 'selfHpPct', op: 'lt', value: 30 }], do: { kind: 'item', baseId: 'greater_blood_vial' } },
+  { enabled: true, when: [{ kind: 'selfHpPct', op: 'lt', value: 35 }], do: { kind: 'item', baseId: 'blood_vial' } },
+  // A turn spent on a dressing is a turn not spent killing: only when it is bad, and never for a scratch in a melee.
+  { enabled: true, when: [{ kind: 'selfStatus', status: 'bleed', present: true }, { kind: 'selfHpPct', op: 'lt', value: 55 }], do: { kind: 'item', baseId: 'tourniquet' } },
+  { enabled: true, when: [{ kind: 'selfStatus', status: 'bleed', present: true }, { kind: 'selfHpPct', op: 'lt', value: 40 }, { kind: 'enemyCount', op: 'lte', value: 1 }], do: { kind: 'item', baseId: 'bandage' } },
+  { enabled: true, when: [{ kind: 'selfStatus', status: 'blight', present: true }, { kind: 'selfHpPct', op: 'lt', value: 50 }], do: { kind: 'item', baseId: 'antidote' } },
+  { enabled: true, when: [{ kind: 'stress', op: 'gte', value: 85 }], do: { kind: 'item', baseId: 'laudanum' } },
+];
+
+const ORIGIN_RULES: Record<OriginId, readonly Omit<TacticRule, 'id'>[]> = {
+  /** Sword and board: answer elites and bosses with the riposte, bash elites off their feet, otherwise lunge and slash. */
+  templar: [
+    { enabled: true, when: [{ kind: 'selfHpPct', op: 'lt', value: 40 }, { kind: 'selfStatus', status: 'guard', present: false }, { kind: 'enemyCount', op: 'gte', value: 2 }], do: { kind: 'skill', skillId: 'brace' } },
+    { enabled: true, when: [{ kind: 'enemyTier', tier: 'elite', present: true }, { kind: 'selfStatus', status: 'riposte', present: false }], do: { kind: 'skill', skillId: 'riposte_stance' } },
+    { enabled: true, when: [{ kind: 'enemyTier', tier: 'boss', present: true }, { kind: 'selfStatus', status: 'riposte', present: false }], do: { kind: 'skill', skillId: 'riposte_stance' } },
+    { enabled: true, when: [{ kind: 'enemyStatus', who: 'target', status: 'stun', present: false }, { kind: 'enemyTier', tier: 'elite', present: true }], do: { kind: 'skill', skillId: 'shield_bash', prefer: 'elite' } },
+    { enabled: true, when: [{ kind: 'enemyAtRank', rank: 2, present: true }], do: { kind: 'skill', skillId: 'lunge', prefer: 'lowestHp' } },
+    // No closing "always slash": the fallback already alternates lunge (when it is ready) and slash.
+  ],
+  /** Cleaver and pistol: shoot what hides in the back, save the point-blank shot for what deserves it. */
+  hunter: [
+    { enabled: true, when: [{ kind: 'enemyTier', tier: 'elite', present: true }], do: { kind: 'skill', skillId: 'point_blank', prefer: 'elite' } },
+    { enabled: true, when: [{ kind: 'enemyTier', tier: 'boss', present: true }], do: { kind: 'skill', skillId: 'point_blank', prefer: 'elite' } },
+    { enabled: true, when: [{ kind: 'enemyAtRank', rank: 2, present: true }], do: { kind: 'skill', skillId: 'shoot', prefer: 'caster' } },
+    { enabled: true, when: [{ kind: 'enemyHpPct', who: 'target', op: 'lte', value: 35 }], do: { kind: 'skill', skillId: 'shoot', prefer: 'lowestHp' } },
+    { enabled: true, when: [{ kind: 'always' }], do: { kind: 'skill', skillId: 'saw', prefer: 'front' } },
+  ],
+  /** Dagger and catalyst: scrolls for crowds and for what will not die, the knife for the rest. */
+  occultist: [
+    { enabled: true, when: [{ kind: 'selfHpPct', op: 'lt', value: 55 }], do: { kind: 'spell', spellId: 'rite_of_mending' } },
+    { enabled: true, when: [{ kind: 'selfHpPct', op: 'lt', value: 40 }, { kind: 'selfStatus', status: 'guard', present: false }], do: { kind: 'spell', spellId: 'sanctuary' } },
+    { enabled: true, when: [{ kind: 'corpsePresent', present: true }, { kind: 'enemyCount', op: 'gte', value: 2 }], do: { kind: 'spell', spellId: 'corpse_explosion' } },
+    { enabled: true, when: [{ kind: 'corpsePresent', present: true }, { kind: 'enemyCount', op: 'gte', value: 2 }], do: { kind: 'spell', spellId: 'bone_thrall' } },
+    { enabled: true, when: [{ kind: 'enemyCount', op: 'gte', value: 2 }], do: { kind: 'spell', spellId: 'ember_volley' } },
+    { enabled: true, when: [{ kind: 'enemyTier', tier: 'elite', present: true }], do: { kind: 'spell', spellId: 'ember_volley' } },
+    { enabled: true, when: [{ kind: 'enemyTier', tier: 'boss', present: true }], do: { kind: 'spell', spellId: 'ember_volley' } },
+    { enabled: true, when: [{ kind: 'enemyCount', op: 'gte', value: 3 }], do: { kind: 'spell', spellId: 'grave_chill' } },
+    { enabled: true, when: [{ kind: 'enemyTier', tier: 'elite', present: true }], do: { kind: 'spell', spellId: 'pyre', prefer: 'elite' } },
+    { enabled: true, when: [{ kind: 'enemyTier', tier: 'boss', present: true }], do: { kind: 'spell', spellId: 'pyre', prefer: 'elite' } },
+    { enabled: true, when: [{ kind: 'enemyHpPct', who: 'target', op: 'gte', value: 60 }], do: { kind: 'spell', spellId: 'sanguine_lance', prefer: 'highestHp' } },
+    { enabled: true, when: [{ kind: 'enemyHpPct', who: 'target', op: 'gte', value: 60 }], do: { kind: 'spell', spellId: 'rime_shard', prefer: 'highestHp' } },
+    { enabled: true, when: [{ kind: 'enemyStatus', who: 'target', status: 'blind', present: false }, { kind: 'enemyHpPct', who: 'target', op: 'gte', value: 50 }], do: { kind: 'skill', skillId: 'gouge_eye', prefer: 'highestHp' } },
+    { enabled: true, when: [{ kind: 'always' }], do: { kind: 'skill', skillId: 'stab', prefer: 'lowestHp' } },
+  ],
+  /** The shovel: dig in when it gets bad, bury everything else. */
+  gravedigger: [
+    { enabled: true, when: [{ kind: 'selfHpPct', op: 'lt', value: 40 }, { kind: 'selfStatus', status: 'guard', present: false }, { kind: 'enemyCount', op: 'gte', value: 2 }], do: { kind: 'skill', skillId: 'dig_in' } },
+    { enabled: true, when: [{ kind: 'always' }], do: { kind: 'skill', skillId: 'bury', prefer: 'lowestHp' } },
+  ],
+};
+
+function defaultRules(origin: OriginId): TacticRule[] {
+  return [...SURVIVAL_RULES, ...ORIGIN_RULES[origin]].map((rule, i) => ({
+    id: `tac_${origin}_${i + 1}`,
+    enabled: rule.enabled,
+    when: rule.when.map((c) => ({ ...c })),
+    do: { ...rule.do },
+  }));
+}
+
 
 const ORIGIN_LIST: OriginDef[] = [
   {
@@ -31,12 +100,7 @@ const ORIGIN_LIST: OriginDef[] = [
       { baseId: 'torch_bundle', count: 1 },
     ],
     treeStart: TREE_START_NODES.templar,
-    tactics: [
-      rule('templar_heal', [{ kind: 'selfHpPct', op: 'lt', value: 35 }], { kind: 'item', baseId: 'blood_vial' }),
-      rule('templar_bandage', [{ kind: 'selfStatus', status: 'bleed', present: true }], { kind: 'item', baseId: 'bandage' }),
-      rule('templar_brace', [{ kind: 'enemyCount', op: 'gte', value: 3 }, { kind: 'selfHpPct', op: 'lt', value: 60 }], { kind: 'skill', skillId: 'brace' }),
-      rule('templar_slash', [{ kind: 'always' }], { kind: 'skill', skillId: 'slash', prefer: 'lowestHpPct' }),
-    ],
+    tactics: defaultRules('templar'),
   },
   {
     id: 'hunter',
@@ -58,11 +122,7 @@ const ORIGIN_LIST: OriginDef[] = [
       { baseId: 'ration', count: 2 },
     ],
     treeStart: TREE_START_NODES.hunter,
-    tactics: [
-      rule('hunter_heal', [{ kind: 'selfHpPct', op: 'lt', value: 35 }], { kind: 'item', baseId: 'blood_vial' }),
-      rule('hunter_shoot_elite', [{ kind: 'enemyTier', tier: 'elite', present: true }], { kind: 'skill', skillId: 'shoot', prefer: 'elite' }),
-      rule('hunter_saw', [{ kind: 'always' }], { kind: 'skill', skillId: 'saw', prefer: 'front' }),
-    ],
+    tactics: defaultRules('hunter'),
   },
   {
     id: 'occultist',
@@ -85,12 +145,7 @@ const ORIGIN_LIST: OriginDef[] = [
       { baseId: 'ration', count: 2 },
     ],
     treeStart: TREE_START_NODES.occultist,
-    tactics: [
-      rule('occultist_mend', [{ kind: 'selfHpPct', op: 'lt', value: 45 }], { kind: 'spell', spellId: 'rite_of_mending' }),
-      rule('occultist_heal', [{ kind: 'selfHpPct', op: 'lt', value: 30 }], { kind: 'item', baseId: 'blood_vial' }),
-      rule('occultist_volley', [{ kind: 'enemyCount', op: 'gte', value: 2 }], { kind: 'spell', spellId: 'ember_volley' }),
-      rule('occultist_stab', [{ kind: 'always' }], { kind: 'skill', skillId: 'stab', prefer: 'lowestHp' }),
-    ],
+    tactics: defaultRules('occultist'),
   },
   {
     id: 'gravedigger',
@@ -114,11 +169,7 @@ const ORIGIN_LIST: OriginDef[] = [
       { baseId: 'torch_bundle', count: 1 },
     ],
     treeStart: TREE_START_NODES.gravedigger,
-    tactics: [
-      rule('gravedigger_heal', [{ kind: 'selfHpPct', op: 'lt', value: 35 }], { kind: 'item', baseId: 'blood_vial' }),
-      rule('gravedigger_bury', [{ kind: 'enemyTag', tag: 'undead', present: true }], { kind: 'skill', skillId: 'bury' }),
-      rule('gravedigger_dig_in', [{ kind: 'selfHpPct', op: 'lt', value: 55 }, { kind: 'enemyCount', op: 'gte', value: 2 }], { kind: 'skill', skillId: 'dig_in' }),
-    ],
+    tactics: defaultRules('gravedigger'),
   },
 ];
 
