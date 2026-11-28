@@ -218,10 +218,18 @@ export function EquipmentDoll({ noSockets = false, class: cls }: EquipmentDollPr
 export function sealInfo(hero: Hero, ctx: Parameters<typeof computeStats>[1]): { slots: number; reason: string } {
   const computed = computeStats(hero, ctx);
   const slots = Math.max(0, Math.floor(computed.stats.scrollSlots));
-  const lowering = statBreakdown(computed, 'scrollSlots')
-    .filter((m) => m.value < 0)
-    .map((m) => m.source.label ?? m.source.id);
-  const why = lowering.length ? lowering.join(', ') : `Intellect ${computed.attributes.INT}`;
+  // a slot lost through Intellect names what lowers Intellect (a concussion, a curse…), not just "Intellect"
+  const lowering: string[] = [];
+  for (const m of statBreakdown(computed, 'scrollSlots')) {
+    if (m.value >= 0) continue;
+    if (m.source.kind === 'attribute' && m.source.id === 'INT') {
+      const int = statBreakdown(computed, 'INT').filter((x) => x.value < 0);
+      if (int.length) for (const x of int) lowering.push(`${x.source.label ?? x.source.id} ${x.value} INT`);
+      else lowering.push(`Intellect ${computed.attributes.INT}`);
+    } else lowering.push(m.source.label ?? m.source.id);
+  }
+  const unique = [...new Set(lowering)];
+  const why = unique.length ? unique.join(', ') : `Intellect ${computed.attributes.INT}`;
   return { slots, reason: `Sealed: only ${slots} scroll slot${slots === 1 ? '' : 's'} now (${why}). The scroll stays but cannot be cast; unprepare it, or it unseals when the stat recovers.` };
 }
 

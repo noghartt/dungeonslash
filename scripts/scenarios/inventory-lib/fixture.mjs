@@ -19,6 +19,7 @@ export async function buildState(opts = {}) {
     const items = await sim.load('src/sim/items/index');
     const inv = await sim.load('src/sim/inventory/index');
     const rng = await sim.load('src/core/rng');
+    const body = await sim.load('src/sim/body/index');
     const state = defaults.emptyGameState(opts.seed ?? 7);
     const ctx = { rng: rng.seedRng(opts.seed ?? 7), ids: state.ids };
     const hero = stats.createHero({ name: opts.name ?? 'Aldric', origin: opts.origin ?? 'templar' }, ctx);
@@ -49,7 +50,7 @@ export async function buildState(opts = {}) {
       ids[spec.key] = item.id;
     }
     for (const [slot, item] of Object.entries(hero.inventory.equipment)) if (item) ids[`equip:${slot}`] = item.id;
-    opts.edit?.({ state, hero, ids, made, items, inv, stats, defaults, ctx });
+    opts.edit?.({ state, hero, ids, made, items, inv, stats, defaults, body, ctx });
     return { state: JSON.parse(JSON.stringify(state)), ids };
   } finally {
     await sim.close();
