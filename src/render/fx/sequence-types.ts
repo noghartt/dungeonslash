@@ -35,6 +35,8 @@ export interface SignatureOrigin extends Aim {
   dir: 1 | -1;
   targets?: readonly Aim[];
   actorImage?: PartImage;
+  /** Current target pose + stage anchor; used only during a brief boss-body flash. */
+  subjectPose?:()=>({part:PartImage;x:number;feet:number}|undefined);
   fluid?: Fluid;
   /** False on a missed weapon strike: keep the swing, suppress on-body blood/debris. */
   contact?: boolean;
@@ -48,6 +50,7 @@ export interface Sequence extends SignatureOrigin {
   aims: readonly Aim[];
   fluid: Fluid;
   gory: boolean;
+  flashGain: number;
 }
 export function isSignatureSkill(s: string): s is SignatureSkill {
   return (signatureSkills as readonly string[]).includes(s);

@@ -2,7 +2,7 @@ import type { CombatEvent, CombatantId, Combatant } from '../../sim/types';
 import type { CreaturePartId, StatusId } from '../../data/ids';
 import type { RampName } from '../pixel/palette';
 import type { Fluid, PartImage } from './decals';
-import { isSignatureSkill, type SignatureId, type SignatureOrigin } from './sequence-types';
+import { isSignatureSkill, isSpellSignature, type SignatureId, type SignatureOrigin } from './sequence-types';
 import { statusColor, type Element, type Delivery } from './spells';
 import type { FxSystem, Impact } from './system';
 export interface CreatureLook {
@@ -38,6 +38,9 @@ export interface EventLook {
   combatants?: readonly (Pick<Combatant, 'id' | 'defId' | 'tags'> & Partial<Pick<Combatant, 'tier'>>)[];
   /** Set when playing damage for a skill whose signature already paints the weapon. */
   signatureActive?: boolean;
+  /** Optional original action batch. Suppresses on-hit spray on misses and a duplicate
+   * plain arc behind a named skill without coupling the renderer to CombatState. */
+  batch?: readonly CombatEvent[];
   fluid?(id: CombatantId): Fluid;
   /** Art-only anatomy override: sim's `undead` tag includes both fleshy ghouls and skeletons. */
   skeletal?(id: CombatantId): boolean;
@@ -45,7 +48,7 @@ export interface EventLook {
   isHero?(id: CombatantId): boolean;
 }
 type Command =
-  | { op: 'signature'; id: SignatureId; targets: readonly CombatantId[]; fluid: Fluid }
+  | { op: 'signature'; id: SignatureId; targets: readonly CombatantId[]; fluid: Fluid; contact?: boolean }
   | { op: 'text'; text: string; color: RampName; crit: boolean }
   | { op: 'cast'; element: Element; mode: Delivery }
   | { op: 'tick'; kind: 'bleed' | 'fire' | 'blight'; fluid: Fluid }
@@ -90,7 +93,21 @@ export function fxForCombatEvent(e: CombatEvent, ctx: EventLook = {}): Descripto
             ]
           : out;
       }
-      if ((e.source === 'skill' && !ctx.signatureActive) || e.source === 'item' || e.source === 'trigger') {
+      if (
+        (e.source === 'skill' &&
+          !(
+            ctx.signatureActive ??
+            ctx.batch?.some(
+              (v) =>
+                v.type === 'skillUsed' &&
+                v.actor === e.actor &&
+                v.targets.includes(e.target) &&
+                isSignatureSkill(v.skillId),
+            )
+          )) ||
+        e.source === 'item' ||
+        e.source === 'trigger'
+      ) {
         if (dt === 'slash' || dt === 'pierce' || dt === 'blunt') out.push(at({ op: 'hit', kind: dt, heavy: e.crit }));
         else out.push(at({ op: 'cast', element: dt, mode: 'area' }));
       }
@@ -100,11 +117,29 @@ export function fxForCombatEvent(e: CombatEvent, ctx: EventLook = {}): Descripto
     case 'skillUsed':
       if (isSignatureSkill(e.skillId)) {
         const id = e.targets[0] ?? e.actor;
-        return [at({ op: 'signature', id: e.skillId, targets: e.targets, fluid: fluid(id) }, id)];
+        const contact = ctx.batch?.some(
+          (v) => (v.type === 'hit' || v.type === 'damage') && v.actor === e.actor && v.target === id,
+        );
+        return [
+          at(
+            {
+              op: 'signature',
+              id: e.skillId,
+              targets: e.targets,
+              fluid: fluid(id),
+              ...(contact === undefined ? {} : { contact }),
+            },
+            id,
+          ),
+        ];
       }
       return e.anim === 'shoot' ? [at({ op: 'hit', kind: 'muzzle', heavy: false }, e.actor)] : [];
     case 'spellCast': {
-      const id = e.targets[0] ?? e.actor;
+      const consumed =
+        e.spellId === 'corpse_explosion'
+          ? ctx.batch?.find((v) => v.type === 'corpseConsumed' && v.by === e.actor)
+          : undefined;
+      const id = consumed?.type === 'corpseConsumed' ? consumed.target : (e.targets[0] ?? e.actor);
       return [at({ op: 'signature', id: e.spellId, targets: e.targets, fluid: fluid(id) }, id)];
     }
     case 'spellFailed':
@@ -225,7 +260,9 @@ export function playFx(f: FxSystem, d: Descriptor, p: AtJoint) {
   const a = dir > 0 ? -0.48 : Math.PI + 0.48;
   switch (d.op) {
     case 'signature':
-      return f.signature(d.id, { ...p, fluid: d.fluid });
+      return isSpellSignature(d.id)
+        ? f.spellFx(d.id, { ...p, fluid: d.fluid })
+        : f.signature(d.id, { ...p, fluid: d.fluid, contact: p.contact ?? d.contact });
     case 'cast':
       return f.cast(d.element, d.mode, sx, sy, x, y, feet);
     case 'shatter':

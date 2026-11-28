@@ -95,6 +95,39 @@ it('gore-off never leaves a sanguine streak, camera-off cancels boss shake, diss
   f.update(1500);
   expect(f.actorOpacity(151, 158)).toBe(1);
 });
+it('missed saws cannot produce on-body bleed and corpse explosions originate on the consumed corpse', () => {
+  const saw: CombatEvent = {
+    type: 'skillUsed',
+    actor: 'hero',
+    skillId: 'saw',
+    targets: ['rat'],
+    anim: 'swing_light',
+    source: 'tactic',
+  };
+  const miss: CombatEvent = { type: 'miss', target: 'rat', actor: 'hero' };
+  expect(fxForCombatEvent(saw, { batch: [saw, miss] })[0]).toMatchObject({
+    op: 'signature',
+    id: 'saw',
+    contact: false,
+  });
+  const f = new FxSystem();
+  f.signature('saw', { ...aim, contact: false });
+  f.update(620);
+  expect(f.particleCount).toBe(0);
+  const cast: CombatEvent = {
+    type: 'spellCast',
+    actor: 'hero',
+    spellId: 'corpse_explosion',
+    form: 'scroll',
+    slot: 0,
+    itemId: 's',
+    targets: ['rat'],
+    anim: 'cast',
+  };
+  expect(
+    fxForCombatEvent(cast, { batch: [cast, { type: 'corpseConsumed', target: 'oldbody', by: 'hero' }] })[0],
+  ).toMatchObject({ target: 'oldbody', targets: ['rat'] });
+});
 it('a boss death requires boss tier; primary skill damage can skip a duplicate arc', () => {
   const ctx = { combatants: [{ id: 'v', defId: 'vicar_sanguis' as const, tags: [], tier: 'boss' as const }] };
   expect(

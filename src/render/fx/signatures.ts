@@ -40,6 +40,7 @@ export class Signatures {
       aims,
       fluid: p.fluid ?? 'fresh',
       gory: f.gore !== 'off' && p.contact !== false,
+      flashGain: f.screenShake,
       duration: signatureDuration(id),
       age: 0,
       seed: f.rng.int(1, 65535),
@@ -223,7 +224,8 @@ export class Signatures {
       const u = s.age / s.duration;
       if (['eldritch_gaze', 'phase_change', 'vicar_transform', 'boss_death'].includes(s.id))
         dark = Math.max(dark, Math.sin(Math.PI * u) * (s.id === 'eldritch_gaze' ? 1 : 0.78));
-      if (s.id === 'storm_litany' && ((u >= 0.215 && u < 0.255) || (u >= 0.473 && u < 0.5))) flash = 0.42;
+      // A single short exposure, not a strobe. Shake-off also disables the flash.
+      if (s.id === 'storm_litany' && u >= 0.215 && u < 0.255) flash = Math.max(flash, s.flashGain);
     }
     if (dark > 0.01 || flash) veil(g, dark, flash);
     for (const s of this.active) {
@@ -239,8 +241,14 @@ function veil(g: PixelBuffer, dark: number, flash: number) {
     for (let x = 0; x < g.w; x++) {
       let i = y * g.w + x,
         threshold = bayer4(x, y);
-      if (flash && threshold < flash) {
-        g.data[i] = ramp('bone', 7);
+      if (flash) {
+        const c = g.data[i]!;
+        if (c === 0) continue;
+        // Print the room in pale silver, retaining the eye sockets and capital shadows.
+        // A uniform full-frame stipple over the actors reads as television static.
+        const v = c & 255,
+          step = Math.min(8, Math.round(2 + Math.sqrt(v / 255) * 7));
+        g.data[i] = flash >= 0.5 ? ramp('steel', step) : shiftColor(c, 1);
         continue;
       }
       if (threshold >= dark * 0.78) continue;

@@ -1,6 +1,6 @@
 import { Signatures } from './signatures';
 import type { SignatureId, SignatureOrigin } from './sequence-types';
-import type { GoreLevel, StatusId } from '../../data/ids';
+import type { GoreLevel, StatusId, SpellId } from '../../data/ids';
 import { PixelBuffer } from '../pixel/buffer';
 import { bayer4 } from '../pixel/dither';
 import { textBuffer } from '../pixel/font';
@@ -108,6 +108,9 @@ export class FxSystem {
   readonly screenShake: number;
   readonly rng: ReturnType<typeof prng>;
   private readonly signatures = new Signatures();
+  spellFx(spellId: SpellId, origin: SignatureOrigin) {
+    this.signature(spellId, origin);
+  }
   signature(id: SignatureId, origin: SignatureOrigin) {
     this.signatures.start(id, origin, this);
   }
@@ -201,6 +204,7 @@ export class FxSystem {
     if (this.gore === 'full' && f !== 'none')
       for (let i = 0; i < 1; i++) this.spawn('mist', x, y, dir + this.rng.jitter(0.6), this.rng.range(0.03, 0.08), f);
   }
+  dustBurst(x:number,y:number,dir:number,count=12){for(let j=0;j<count;j++)this.spawn('dust',x+this.rng.jitter(4),y,dir+this.rng.jitter(.65),this.rng.range(.03,.13),'none');}
   tick(kind: 'bleed' | 'fire' | 'blight', x: number, y: number, f: Fluid = 'fresh') {
     if (kind === 'bleed') {
       if (this.gore !== 'off' && f !== 'none') this.spawn('drop', x, y, 1.5, 0.035, f);
