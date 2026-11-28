@@ -69,6 +69,7 @@ export function validateGameState(data: unknown): string[] {
     if (!isCount(v['gold'])) problems.push('village.gold missing');
     if (!isGrid(v['stash'])) problems.push('village.stash missing');
     if (!isObject(v['shops'])) problems.push('village.shops missing');
+    if (v['debt'] !== undefined && (!isCount(v['debt']) || v['debt'] < 0)) problems.push('village.debt malformed');
   }
 
   const h = s['hero'];
