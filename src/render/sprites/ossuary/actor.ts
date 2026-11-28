@@ -422,8 +422,8 @@ export class OssuaryActor implements ActorSprite {
   }
 
   /**
-   * 0..1 share of HP left (not in the ActorSprite contract: an extension). The swarm draws 7 -> 3 bodies with
-   * it. A scene that only uses the contract gets the same from `setCondition({ bloodied })` (1 - bloodied).
+   * Share of max HP left, 0..1 (ActorSprite.setHealth). The swarm draws 7 -> 3 bodies with it. A scene that
+   * never calls it gets the same from `setCondition({ bloodied })` (1 - bloodied).
    */
   setHealth(pct: number): void {
     const v = Math.max(0, Math.min(1, pct));
