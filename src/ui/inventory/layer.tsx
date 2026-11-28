@@ -8,8 +8,8 @@
  * container · Delete discard. While carrying: R or right click rotates, Esc puts it back. Shift: compare tooltips.
  */
 import { signal } from '@preact/signals';
-import { createPortal } from 'preact/compat';
-import { useEffect, useRef } from 'preact/hooks';
+import { createContext, render } from 'preact';
+import { useContext, useEffect, useRef } from 'preact/hooks';
 import { gameStore, state } from '../../app/store';
 import { findItem } from '../../sim/inventory';
 import { baseOf } from '../../sim/items';
@@ -118,12 +118,16 @@ function useKeys(): void {
   }, []);
 }
 
+/** True inside the layer's own tree: grids in container windows must not keep the layer alive themselves. */
+const InsideLayer = createContext(false);
+
 /** The layer itself (normally mounted by `useInventoryLayer`). */
 export function InventoryLayer() {
   useKeys();
   // read the state so open windows / menus follow every commit
   void state.value;
   return (
+    <InsideLayer.Provider value={true}>
     <div class="inv-layer" data-testid="inv-layer">
       <ContainerWindows />
       <ContextMenu />
@@ -132,6 +136,7 @@ export function InventoryLayer() {
       <Ghost />
       <Note />
     </div>
+    </InsideLayer.Provider>
   );
 }
 
@@ -161,23 +166,33 @@ function resetTransient(): void {
 }
 
 /**
- * Called by every inventory component: the first one mounted renders the layer into the overlay; when the last
- * one unmounts (screen change) drags, menus and container windows are reset.
+ * Called by every inventory component. While at least one is mounted, the layer lives in its own small Preact
+ * root (a host div in the stage overlay; no preact/compat portal, which would remap `onChange` app-wide); when the
+ * last one unmounts (screen change) the layer goes and drags, menus and container windows are reset.
+ * Returns nothing to render (kept as a value so callers can place `{layer}` harmlessly).
  */
-export function useInventoryLayer() {
+export function useInventoryLayer(): null {
+  const inside = useContext(InsideLayer);
   const token = useRef(0);
   if (!token.current) token.current = nextToken++;
   useEffect(() => {
+    // components rendered BY the layer (container windows) are not screen owners
+    if (inside) return;
     const t = token.current;
-    owners.value = [...owners.peek(), t];
+    const before = owners.peek();
+    owners.value = [...before, t];
+    if (!before.length) {
+      const target = layerHost();
+      if (target) render(<InventoryLayer />, target);
+    }
     return () => {
       const rest = owners.peek().filter((x) => x !== t);
       owners.value = rest;
-      if (!rest.length) resetTransient();
+      if (!rest.length) {
+        resetTransient();
+        if (host) render(null, host);
+      }
     };
   }, []);
-  const first = owners.value[0] === token.current;
-  if (!first) return null;
-  const target = layerHost();
-  return target ? createPortal(<InventoryLayer />, target) : null;
+  return null;
 }

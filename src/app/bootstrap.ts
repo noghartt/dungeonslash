@@ -10,6 +10,7 @@ import { createStage } from '../render/stage';
 import type { Stage } from '../render/stage';
 import { loadFonts } from '../ui/fonts';
 import { hideTooltip } from '../ui/base';
+import { installSkin } from '../ui/art';
 import { audio as audioEngine } from '../audio';
 import { App } from './app';
 import { audio, connectAudio } from './audio-port';
@@ -47,6 +48,15 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   loadSettings();
 
   const stage = createStage({ parent, onError: (error) => reportError(error) });
+
+  // The pixel-art skin (src/ui/art): frames, bar strips and cursors as CSS variables. theme.css switches to them
+  // under `:root[data-skin]`; if generating it fails the flat fallback look stays and the game still runs.
+  try {
+    installSkin(doc.documentElement);
+    doc.documentElement.dataset.skin = '1';
+  } catch (error) {
+    reportError(error);
+  }
 
   // --- saved game ---------------------------------------------------------------------------------------------
   const saves = createGameSave();

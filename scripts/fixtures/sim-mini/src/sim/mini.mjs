@@ -25,8 +25,10 @@ export const acceptsItem = () => true;
 export const xpToNext = (level) => Math.round(80 * level ** 1.6);
 export const validateBody = (body) => { if (BUG === 'ni_validate') { const e = new Error('not implemented: sim/body.validateBody'); e.name = 'NotImplementedError'; throw e; } return validateBody0(body); };
 const validateBody0 = (body) => PARTS.filter((p) => !(body.parts[p].hp >= 0)).map((p) => `${p} hp ${body.parts[p].hp}`);
-export const partMaxHp = (max, part) => (part === 'head' || part === 'torso' ? max : Math.ceil(max / 2));
-export const computeStats = () => ({ stats: { maxHp: 60, scrollSlots: 0 } });
+export const partMaxHp = (max) => max;
+export const computeStats = () => ({ stats: { maxHp: 30, scrollSlots: 0, maxEssence: 0 } });
+export const createBody = (maxHp) => ({ parts: Object.fromEntries(PARTS.map((p) => [p, { hp: maxHp, condition: 'ok' }])), eyes: { eyeL: 'intact', eyeR: 'intact' }, wounds: [], prosthetics: {}, deathsDoor: false });
+export const clampBody = () => {};
 
 const nid = (state, prefix) => { const n = state.ids.next++; return prefix + n.toString(36); };
 const mkRng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -317,6 +319,7 @@ export function createHero(opts, ctx) {
   return hero;
 }
 export function grantXp(hero, amount) {
+  if (BUG === 'hurt_archetype') hero.body.parts.head.hp = 7;
   hero.xp += amount; let levelsGained = 0;
   while (hero.xp >= xpToNext(hero.level) && hero.level < 60) { hero.xp -= xpToNext(hero.level); hero.level++; hero.skillPoints++; levelsGained++; }
   return { levelsGained, level: hero.level };
@@ -333,10 +336,13 @@ export function generateItem(baseId, ctx, opts) {
   return it;
 }
 export function rollEncounter(dungeon, depth, kind, light, rng) {
+  // weighted: 'a' 80%, 'b' 15%, 'c' 5% (so the balance tool must NOT flatten distinct encounters to equal shares)
   rng.a = (rng.a + 0x6d2b79f5) >>> 0;
-  const n = rng.a % 4;
-  const level = depth + (kind === 'elite' ? 2 : kind === 'boss' ? 3 : 0) + (n === 3 ? 1 : 0);
-  return { encounterId: `${dungeon}_${kind}_${n}`, enemies: [{ id: kind === 'boss' ? 'boss_x' : 'ghoul', rank: 1, level }] };
+  let t = rng.a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  const u = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  const variant = u < 0.8 ? 'a' : u < 0.95 ? 'b' : 'c';
+  const level = depth + (kind === 'elite' ? 2 : kind === 'boss' ? 3 : 0) + (variant === 'c' ? 1 : 0);
+  return { encounterId: `${dungeon}_${kind}_${variant}`, enemies: [{ id: kind === 'boss' ? 'boss_x' : 'ghoul', rank: 1, level }] };
 }
 export function simulateFight(hero0, enc, seed, opts = {}) {
   const hero = JSON.parse(JSON.stringify(hero0));

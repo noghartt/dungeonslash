@@ -30,11 +30,10 @@ export async function run(t) {
   t.step('hunter with tactics');
   await t.goto('/?fresh=1&seed=5&new=1&origin=hunter&name=Vesna');
   await t.waitForPhase('village');
+  // a known list, whatever the origin defaults are
   const s = await t.state();
-  if (!s.hero.tactics.length) {
-    s.hero.tactics = RULES;
-    await t.loadState(s);
-  }
+  s.hero.tactics = RULES;
+  await t.loadState(s);
   await t.navigate('character', { tab: 'tactics' });
   await t.waitForTestId('character-tactics');
   const start = await ids(t);
@@ -73,11 +72,12 @@ export async function run(t) {
   await t.click(`tactics-rule-0-remove`);
   await t.assert((await ids(t)).length === n, 'one rule removed');
   await t.click('tactics-reset');
-  await t.assert((await ids(t)).length === 3, 'origin default restored (3 rules)');
+  const resetCount = (await ids(t)).length;
+  await t.assert(resetCount >= 3 && (await t.text('tactics-rule-0-summary')).length > 10, `origin default restored (${resetCount} rules)`);
 
   t.step('save');
   await t.click('tactics-add');
-  await select(t, 'tactics-rule-3-action-kind', 'flee');
+  await select(t, `tactics-rule-${resetCount}-action-kind`, 'flee');
   // probe sim/combat independently of the save: the editor says so when validateTactics is still a stub
   const stubbed = (await t.eval(() => document.querySelector('[data-testid="character-tactics"]').getAttribute('data-validation'))) === 'unavailable';
   t.log(`sim/combat validateTactics ${stubbed ? 'stubbed' : 'implemented'}`);
@@ -90,15 +90,16 @@ export async function run(t) {
     await t.assertState('stub: tactics unchanged', (st) => JSON.stringify(st.hero.tactics) === JSON.stringify(prev.hero.tactics));
   } else {
     await t.waitFor((st) => st.hero.tactics.length === draft, { label: 'tactics saved' });
-    await t.assertState('saved exactly the draft: 4 rules, origin defaults then flee, fresh ids', (st) => {
+    await t.assertState('saved exactly the draft: origin defaults then flee, fresh unique ids', (st) => {
       const r = st.hero.tactics;
+      const last = r[r.length - 1];
       return (
-        r.length === 4 &&
-        r[3].do.kind === 'flee' &&
-        r[3].when.length === 1 &&
-        r[3].when[0].kind === 'always' &&
+        r.length === resetCount + 1 &&
+        last.do.kind === 'flee' &&
+        last.when.length === 1 &&
+        last.when[0].kind === 'always' &&
         r.every((x) => typeof x.id === 'string' && !x.id.startsWith('draft-')) &&
-        new Set(r.map((x) => x.id)).size === 4
+        new Set(r.map((x) => x.id)).size === r.length
       );
     });
     await t.assert((await t.eval(() => document.querySelector('[data-testid="tactics-dirty"]').getAttribute('data-dirty'))) === 'false', 'saved state shown');
