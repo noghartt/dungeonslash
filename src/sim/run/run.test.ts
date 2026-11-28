@@ -1,0 +1,313 @@
+/**
+ * Run flow with a scripted fake combat engine (outcomes chosen by the test), on the real character, items and
+ * village code. The full-engine integration is expedition.test.ts.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { isNotImplemented } from '../../core/errors';
+import { countItems, carriedItems, heroGrids } from '../inventory';
+import { createItem } from '../items';
+import { stow } from '../inventory';
+import type { CombatOutcome, GameState, RoomType, RunEvent } from '../types';
+import { availableMoves, getNode } from '../dungeon/level';
+import { checkInvariants } from './invariants';
+import {
+  advanceCombat,
+  canExtract,
+  descend,
+  enterDungeon,
+  extract,
+  leaveRoom,
+  loadoutWarnings,
+  moveTo,
+  newGame,
+  resolveRoom,
+  returnToVillage,
+  useItem,
+} from './index';
+
+const fight = vi.hoisted(() => ({ outcome: 'victory' as CombatOutcome, xp: 20, created: [] as { seed: number; canFlee: boolean; ambush: string }[] }));
+
+vi.mock('../combat', () => ({
+  createCombat: (_hero: unknown, _enc: unknown, context: { light: number; seed: number; canFlee: boolean; ambush: string }) => {
+    fight.created.push({ seed: context.seed, canFlee: context.canFlee, ambush: context.ambush });
+    return { id: `c${fight.created.length}`, rng: { a: 1, b: 2, c: 3, d: 4 }, context, turn: 0, combatants: [], queue: [], light: Math.max(0, context.light - 2), tactics: [], outcome: null, result: null, started: false };
+  },
+  next: (s: { turn: number; outcome: CombatOutcome | null; result: unknown; combatants: unknown[] }) => {
+    s.turn++;
+    if (s.turn < 2) return [{ type: 'turnStart', actor: 'hero', turn: s.turn }];
+    const outcome = fight.outcome;
+    s.outcome = outcome;
+    s.result = { outcome, turns: s.turn, xp: outcome === 'victory' ? fight.xp : 0, loot: [], kills: outcome === 'victory' ? ['ghoul'] : [], woundsTaken: [], stressGained: 0 };
+    const events: unknown[] = [];
+    if (outcome === 'defeat') events.push({ type: 'death', target: 'hero', cause: 'damage', leavesCorpse: true });
+    events.push({ type: 'combatEnd', outcome, result: s.result });
+    return events;
+  },
+  isOver: (s: { outcome: CombatOutcome | null }) => s.outcome !== null,
+  command: () => [],
+}));
+
+const ready = (() => {
+  try {
+    newGame();
+    return true;
+  } catch (e) {
+    if (isNotImplemented(e)) return false;
+    throw e;
+  }
+})();
+
+function ok<T>(r: { ok: true; value: T } | { ok: false; reason: string; message?: string }): T {
+  if (!r.ok) throw new Error(`expected ok, got ${r.reason}${r.message ? `: ${r.message}` : ''}`);
+  return r.value;
+}
+
+/** Make the next reachable room a given type (test-only map surgery) and enter it. */
+function enter(state: GameState, type: RoomType): RunEvent[] {
+  const run = state.run!;
+  const id = availableMoves(run.map, run.position)[0]!;
+  getNode(run.map, id).type = type;
+  return ok(moveTo(state, id));
+}
+
+function fightToEnd(state: GameState): RunEvent[] {
+  for (let i = 0; i < 10; i++) {
+    const r = advanceCombat(state);
+    if (r.runEvents.length > 0) return r.runEvents;
+  }
+  throw new Error('fight did not end');
+}
+
+function expectValid(state: GameState): void {
+  expect(checkInvariants(state)).toEqual([]);
+}
+
+describe.skipIf(!ready)('run flow (fake combat)', () => {
+  let state: GameState;
+  beforeEach(() => {
+    fight.outcome = 'victory';
+    fight.created = [];
+    state = newGame({ seed: 11, origin: 'templar', name: 'Test' });
+  });
+
+  it('starts a new game in the village with 250 gold and stocked shops', () => {
+    expect(state.hero?.name).toBe('Test');
+    expect(state.village.gold).toBe(250);
+    expect(state.run).toBeNull();
+    for (const id of ['market', 'smithy', 'apothecary', 'scriptorium', 'vault', 'chapel', 'surgeon'] as const) expect(state.village.shops[id]?.offers.length).toBeGreaterThan(0);
+    expectValid(state);
+    expect(JSON.stringify(newGame({ seed: 11, origin: 'templar', name: 'Test' }))).toBe(JSON.stringify(state));
+    expect(Array.isArray(loadoutWarnings(state))).toBe(true);
+  });
+
+  it('enters a dungeon once, refuses locked or post-MVP ones', () => {
+    expect(enterDungeon(state, 'crimson_cathedral')).toMatchObject({ ok: false, reason: 'locked' });
+    expect(enterDungeon(state, 'drowned_abbey')).toMatchObject({ ok: false, reason: 'unavailable' });
+    const events = ok(enterDungeon(state, 'ossuary'));
+    expect(events[0]).toEqual({ type: 'runStarted', dungeon: 'ossuary', depth: 1 });
+    expect(state.run?.light).toBe(100);
+    expect(state.run?.status).toBe('map');
+    expect(enterDungeon(state, 'ossuary')).toMatchObject({ ok: false, reason: 'not_in_village' });
+    expectValid(state);
+  });
+
+  it('moves along edges only, burns light, and a failed move changes nothing', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    const before = JSON.stringify(state);
+    expect(moveTo(state, 'r5c0')).toMatchObject({ ok: false, reason: 'invalid' });
+    expect(JSON.stringify(state)).toBe(before);
+    const events = enter(state, 'curio');
+    expect(events).toContainEqual(expect.objectContaining({ type: 'light', light: 94 }));
+    expect(state.run?.room?.phase).toBe('prompt');
+    expect(state.run?.room?.prompt?.choices.length).toBeGreaterThan(0);
+    expectValid(state);
+  });
+
+  it('fights combat rooms at once; victory gives XP, a loot pile and a clear room', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    enter(state, 'combat');
+    expect(state.run?.room?.phase).toBe('combat');
+    expect(fight.created[0]?.canFlee).toBe(true);
+    const events = fightToEnd(state);
+    expect(events).toContainEqual({ type: 'combatEnded', outcome: 'victory' });
+    expect(events.some((e) => e.type === 'xp')).toBe(true);
+    expect(['loot', 'done']).toContain(state.run?.room?.phase);
+    expect(state.run?.counters.kills).toBe(1);
+    expectValid(state);
+    const left = ok(leaveRoom(state));
+    expect(left.some((e) => e.type === 'roomCleared')).toBe(true);
+    expect(state.run?.status).toBe('map');
+  });
+
+  it('a fled fight returns to the previous node and restarts with a new seed', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    enter(state, 'combat');
+    fightToEnd(state);
+    ok(leaveRoom(state));
+    const from = state.run!.position;
+    fight.outcome = 'fled';
+    const id = availableMoves(state.run!.map, from)[0]!;
+    getNode(state.run!.map, id).type = 'combat';
+    ok(moveTo(state, id));
+    fightToEnd(state);
+    expect(state.run?.status).toBe('map');
+    expect(state.run?.position).toBe(from);
+    expect(getNode(state.run!.map, id).visited).toBe(false);
+    expect(state.run?.room).toBeNull();
+    fight.outcome = 'victory';
+    ok(moveTo(state, id));
+    expect(fight.created[2]?.seed).not.toBe(fight.created[1]?.seed);
+    expectValid(state);
+  });
+
+  it('defeat kills the hero: only the pouch survives, a trauma is gained, the summary is filled', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    const hero = state.hero!;
+    const pouch = heroGrids(hero).pouch!;
+    const level = hero.level;
+    fight.outcome = 'defeat';
+    enter(state, 'combat');
+    const events = fightToEnd(state);
+    expect(events.some((e) => e.type === 'died')).toBe(true);
+    expect(state.run?.status).toBe('dead');
+    expect(state.lastRun?.outcome).toBe('dead');
+    expect(state.lastRun?.killer).toBeUndefined();
+    expect(hero.inventory.equipment.mainHand).toBeNull();
+    expect(hero.inventory.equipment.pouch).not.toBeNull();
+    expect(heroGrids(hero).pouch?.items.length).toBe(pouch.items.length);
+    expect(hero.level).toBe(level);
+    expect(hero.mind.traumas.length).toBe(1);
+    expect(hero.body.deathsDoor).toBe(false);
+    expect(state.meta.deaths).toBe(1);
+    expectValid(state);
+    const gold = state.village.gold;
+    ok(returnToVillage(state));
+    expect(state.run).toBeNull();
+    expect(state.meta.expeditions).toBe(1);
+    expect(state.village.gold).toBeGreaterThanOrEqual(gold);
+    expectValid(state);
+  });
+
+  it('boss → aftermath → descend, then extract after the next boss with coins deposited', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    const run = state.run!;
+    // walk to the boss
+    while (state.run?.status !== 'aftermath') {
+      const moves = availableMoves(run.map, run.position);
+      const target = moves[0]!;
+      const node = getNode(run.map, target);
+      if (node.type !== 'boss') node.type = 'merchant';
+      ok(moveTo(state, target));
+      if (node.type === 'boss') {
+        expect(state.run?.room?.phase).toBe('prompt');
+        expect(leaveRoom(state)).toMatchObject({ ok: false });
+        ok(resolveRoom(state, 'fight'));
+        expect(fight.created.at(-1)?.canFlee).toBe(false);
+        const ev = fightToEnd(state);
+        expect(ev.some((e) => e.type === 'bossDefeated')).toBe(true);
+      }
+      ok(leaveRoom(state));
+    }
+    expect(canExtract(state)).toBe('boss');
+    expect(state.village.progress.ossuary).toBe(1);
+    expect(state.village.unlockedDungeons).toContain('crimson_cathedral');
+    ok(descend(state));
+    expect(state.run?.depth).toBe(2);
+    expect(state.run?.counters.deepest).toBe(2);
+    expect(state.run?.status).toBe('map');
+    expectValid(state);
+    // coins carried come home
+    stow(state.hero!, createItem('gold_coins', { rng: state.run!.rng, ids: state.ids }, { count: 37 }));
+    state.run!.status = 'aftermath';
+    const gold = state.village.gold;
+    const events = ok(extract(state, 'boss'));
+    expect(events).toContainEqual({ type: 'gold', delta: 37, reason: 'deposited' });
+    expect(state.village.gold).toBe(gold + 37);
+    expect(state.lastRun?.outcome).toBe('extracted');
+    expectValid(state);
+    ok(returnToVillage(state));
+    expectValid(state);
+  });
+
+  it('hunger eats rations every 5–7 rooms and starves without them', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    const hero = state.hero!;
+    const rations = countItems(hero, 'ration');
+    state.run!.hunger.nextMealAt = 5;
+    state.run!.hunger.roomsSinceMeal = 4;
+    const events = enter(state, 'merchant');
+    if (rations > 0) {
+      expect(events).toContainEqual(expect.objectContaining({ type: 'hunger', ate: true }));
+      expect(countItems(hero, 'ration')).toBe(rations - 1);
+    }
+    ok(leaveRoom(state));
+    // no rations left
+    while (countItems(hero, 'ration') > 0) {
+      const r = carriedItems(hero).find((i) => i.baseId === 'ration')!;
+      ok(useItem(state, r.id));
+    }
+    state.run!.hunger.roomsSinceMeal = state.run!.hunger.nextMealAt - 1;
+    const hungry = enter(state, 'merchant');
+    expect(hungry).toContainEqual(expect.objectContaining({ type: 'hunger', ate: false, starving: true }));
+    expect(hungry.some((e) => e.type === 'damage')).toBe(true);
+    expectValid(state);
+  });
+
+  it('rest needs a ration; treasure locks need a key; exits extract', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    enter(state, 'rest');
+    const prompt = state.run!.room!.prompt!;
+    const rest = prompt.choices.find((c) => c.id === 'rest')!;
+    expect(rest.enabled).toBe(countItems(state.hero!, 'ration') > 0);
+    ok(leaveRoom(state));
+    enter(state, 'treasure');
+    const d = state.run!.room!.detail;
+    expect(d.type).toBe('treasure');
+    if (d.type === 'treasure') {
+      d.locked = true;
+      d.mimic = false;
+      state.run!.room!.prompt = null;
+      const keys = countItems(state.hero!, 'crypt_key');
+      const p = resolveRoom(state, 'unlock');
+      if (keys === 0) expect(p).toMatchObject({ ok: false, reason: 'locked' });
+      else ok(p);
+    }
+    ok(leaveRoom(state));
+    enter(state, 'exit');
+    expect(canExtract(state)).toBe('exit');
+    ok(resolveRoom(state, 'climb'));
+    expect(state.run?.status).toBe('extracted');
+    expect(state.run?.ended).toEqual({ outcome: 'extracted', method: 'exit' });
+    expectValid(state);
+  });
+
+  it('a hidden mimic bites when the chest is opened', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    enter(state, 'treasure');
+    const d = state.run!.room!.detail;
+    if (d.type !== 'treasure') throw new Error('no chest');
+    d.locked = false;
+    d.mimic = true;
+    ok(resolveRoom(state, 'open'));
+    expect(state.run?.room?.phase).toBe('combat');
+    expect(fight.created.at(-1)?.ambush).toBe('heroSurprised');
+    fightToEnd(state);
+    expect(d.opened).toBe(true);
+    expectValid(state);
+  });
+
+  it('uses consumables outside combat: torches add light, a splint needs a fracture', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    state.run!.light = 40;
+    const ctx = { rng: state.run!.rng, ids: state.ids };
+    ok(stow(state.hero!, createItem('torch_bundle', ctx, { count: 1 })));
+    const torch = carriedItems(state.hero!).find((i) => i.baseId === 'torch_bundle')!;
+    const r = ok(useItem(state, torch.id));
+    expect(state.run!.light).toBeGreaterThan(40);
+    expect(r.some((e) => e.type === 'light')).toBe(true);
+    ok(stow(state.hero!, createItem('splint', ctx, { count: 1 })));
+    const bandage = carriedItems(state.hero!).find((i) => i.baseId === 'splint')!;
+    if (!state.hero!.body.wounds.some((w) => w.type === 'fracture')) expect(useItem(state, bandage.id)).toMatchObject({ ok: false, reason: 'unavailable' });
+    expectValid(state);
+  });
+});
