@@ -1,6 +1,6 @@
 /**
- * The level map drawn as an unrolled parchment scroll: burnt edges, inked paths, sigils per room, fog over the
- * rows nobody has seen yet. `drawChart` paints the static chart (cached by the caller per state); the scene adds
+ * The level map drawn as a parchment unrolled left to right on the desk: burnt edges, inked paths, sigils per room,
+ * fog over the rows (columns) nobody has seen yet. `drawChart` paints the static chart (cached by the caller per state); the scene adds
  * the animated marks (pulsing rings, the hero's flame) and the candle-lit desk around it.
  *
  * Adapter seam: when art-env lands its level-map art, `drawChart` is the one function to replace.
@@ -13,15 +13,12 @@ import { nineSliceBuffer } from '../../pixel/nine-slice';
 import { INK, PAL } from '../../pixel/palette';
 import { fbm2, noise3, valueNoise2 } from '../../pixel/prng';
 import type { Chart, ChartEdge, ChartNode } from './model';
-import { glyph, nodeRadius } from './glyphs';
+import { glyph } from './glyphs';
 import type { GlyphKind } from './glyphs';
 
 const B = PAL.bone;
 const R = PAL.rust;
 const BL = PAL.blood;
-
-/** Margin of parchment around the chart's node area, left/right. */
-export const PARCH_PAD = 12;
 
 /** Points of a slightly wavering hand-drawn line from a to b (deterministic per edge). */
 function wobblyLine(x0: number, y0: number, x1: number, y1: number, seed: number): [number, number][] {
@@ -43,25 +40,29 @@ function wobblyLine(x0: number, y0: number, x1: number, y1: number, seed: number
   return pts;
 }
 
-function drawEdge(g: PixelBuffer, e: ChartEdge, ox: number): void {
+function drawEdge(g: PixelBuffer, e: ChartEdge, ox: number, oy: number): void {
   const a = e.from;
   const b = e.to;
-  const ra = nodeRadius(a.node.type === 'boss' ? 'boss' : a.node.type) + 2;
-  const rb = nodeRadius(b.node.type === 'boss' ? 'boss' : b.node.type) + 2;
+  const ra = a.r + 2;
+  const rb = b.r + 2;
   const seed = a.node.row * 31 + a.node.col * 7 + b.node.col * 3;
-  const pts = wobblyLine(a.x + ox, a.y, b.x + ox, b.y, seed);
+  const ax = a.x + ox;
+  const ay = a.y + oy;
+  const bx = b.x + ox;
+  const by = b.y + oy;
+  const pts = wobblyLine(ax, ay, bx, by, seed);
   pts.forEach(([x, y], i) => {
-    if (Math.hypot(x - a.x - ox, y - a.y) < ra || Math.hypot(x - b.x - ox, y - b.y) < rb) return;
+    if (Math.hypot(x - ax, y - ay) < ra || Math.hypot(x - bx, y - by) < rb) return;
     switch (e.state) {
       case 'walked':
         // the trail you bled along: a solid dark-red ink line with a darker shoulder
         g.set(x, y, BL[3]!);
-        g.set(x + 1, y, BL[2]!);
+        g.set(x, y + 1, BL[2]!);
         break;
       case 'open':
         if (i % 5 < 3) {
           g.set(x, y, R[1]!);
-          g.set(x + 1, y, R[2]!);
+          g.set(x, y + 1, R[2]!);
         }
         break;
       case 'known':
@@ -98,20 +99,21 @@ function parchment(g: PixelBuffer, seed: number): void {
 }
 
 /**
- * The fog: everything below what the hero has seen is smudged with soot — one continuous band from the first
- * unseen row down to the last, feathered at its top edge with an ordered dither (never noise).
+ * The fog: everything right of what the hero has seen is smudged with soot — one continuous band from the first
+ * unseen row (screen column) to the last, feathered at its left edge with an ordered dither (never noise).
  */
-function fog(g: PixelBuffer, chart: Chart): void {
+function fog(g: PixelBuffer, chart: Chart, ox: number): void {
   const rows = chart.fogRows.map((f, i) => (f ? i : -1)).filter((i) => i >= 0);
   if (!rows.length) return;
-  const y0 = (chart.rowY[rows[0]!] ?? 0) - 20;
-  const y1 = (chart.rowY[rows[rows.length - 1]!] ?? 0) + 18;
-  for (let y = Math.max(0, y0); y < Math.min(g.h, y1); y++) {
-    const edge = Math.min(1, (y - y0) / 22, (y1 - y) / 12);
-    for (let x = 0; x < g.w; x++) {
+  const pitch = chart.rowX.length > 1 ? chart.rowX[1]! - chart.rowX[0]! : 40;
+  const x0 = (chart.rowX[rows[0]!] ?? 0) + ox - Math.round(pitch * 0.6);
+  const x1 = (chart.rowX[rows[rows.length - 1]!] ?? 0) + ox + Math.round(pitch * 0.5);
+  for (let x = Math.max(0, x0); x < Math.min(g.w, x1); x++) {
+    const edge = Math.min(1, (x - x0) / 24, (x1 - x) / 10);
+    for (let y = 0; y < g.h; y++) {
       const c = g.get(x, y);
       if (c !== B[3] && c !== B[4] && c !== B[5] && c !== B[6]) continue;
-      const n = fbm2(x / 34, y / 13, 17);
+      const n = fbm2(x / 13, y / 34, 17);
       const d = edge * (0.55 + n * 0.5);
       const th = bayer4(x, y);
       if (d > th + 0.5) g.set(x, y, B[2]!);
@@ -121,28 +123,31 @@ function fog(g: PixelBuffer, chart: Chart): void {
 }
 
 /**
- * The static chart: parchment as tall as the chart, stains, fog, inked paths, node sigils, labels.
- * Coordinates: chart x + PARCH_PAD, chart y.
+ * The static chart: parchment the size of `chart.rect`, stains, fog, inked paths, node sigils, the boss label.
+ * Buffer coordinates = stage coordinates − rect origin.
  */
 export function drawChart(chart: Chart, opts: { seed: number; title?: string }): PixelBuffer {
-  const w = chart.w + PARCH_PAD * 2;
-  const h = chart.h;
-  const g = nineSliceBuffer(parchmentPanel(), w, h);
+  const { rect } = chart;
+  const ox = -rect.x;
+  const oy = -rect.y;
+  const g = nineSliceBuffer(parchmentPanel(), rect.w, rect.h);
   parchment(g, opts.seed);
-  fog(g, chart);
-  // faint row rules, like a ledger
-  chart.rowY.forEach((y, row) => {
+  fog(g, chart, ox);
+  // faint column rules, like a ledger turned on its side
+  chart.rowX.forEach((x, row) => {
     if (chart.fogRows[row]) return;
-    for (let x = 14; x < w - 14; x++) if ((x + row) % 7 === 0) g.set(x, y, B[4]!);
+    for (let y = 12; y < rect.h - 12; y++) if ((y + row) % 7 === 0) g.set(x + ox, y, B[4]!);
   });
-  for (const e of chart.edges) if (e.state !== 'walked') drawEdge(g, e, PARCH_PAD);
-  for (const e of chart.edges) if (e.state === 'walked') drawEdge(g, e, PARCH_PAD);
-  for (const n of chart.nodes) drawNode(g, n, PARCH_PAD);
-  // the master's name under the boss
+  for (const e of chart.edges) if (e.state !== 'walked') drawEdge(g, e, ox, oy);
+  for (const e of chart.edges) if (e.state === 'walked') drawEdge(g, e, ox, oy);
+  for (const n of chart.nodes) drawNode(g, n, ox, oy);
   const boss = chart.nodes.find((n) => n.node.type === 'boss');
   if (boss && opts.title) {
-    const tw = textWidth(opts.title);
-    drawText(g, opts.title, Math.round(boss.x + PARCH_PAD - tw / 2), boss.y + nodeRadius('boss') + 4, BL[3]!);
+    const words = opts.title.split(' ');
+    words.forEach((w, i) => {
+      const tw = textWidth(w);
+      drawText(g, w, Math.round(boss.x + ox - tw / 2), boss.y + oy + boss.r + 5 + i * 7, BL[3]!);
+    });
   }
   return g;
 }
@@ -153,34 +158,27 @@ export function glyphKind(n: ChartNode): GlyphKind {
   return n.node.revealed && !n.fogged ? n.node.type : 'unknown';
 }
 
-function drawNode(g: PixelBuffer, n: ChartNode, ox: number): void {
+function drawNode(g: PixelBuffer, n: ChartNode, ox: number, oy: number): void {
   const kind = glyphKind(n);
   const buf = glyph(kind, kind === 'unknown' && n.state !== 'reachable' ? 'unknown' : n.state);
-  g.blit(buf, n.x + ox - Math.floor(buf.w / 2), n.y - Math.floor(buf.h / 2));
+  g.blit(buf, n.x + ox - Math.floor(buf.w / 2), n.y + oy - Math.floor(buf.h / 2));
 }
 
-/** A rolled end of the scroll (top or bottom): a wooden rod with bone knobs, `w` wide. */
-export function scrollRoller(w: number): PixelBuffer {
-  const g = new PixelBuffer(w + 16, 9);
-  for (let x = 8; x < w + 8; x++) {
-    g.set(x, 0, INK);
-    g.set(x, 1, R[5]!);
-    g.set(x, 2, R[6]!);
-    g.set(x, 3, R[5]!);
-    g.set(x, 4, R[4]!);
-    g.set(x, 5, R[3]!);
-    g.set(x, 6, R[2]!);
-    g.set(x, 7, R[1]!);
-    g.set(x, 8, INK);
-    if (noise3(x, 0, 41) < 0.12) g.set(x, 4, R[3]!);
+/** A rolled end of the scroll (left or right): a wooden rod with bone knobs, `h` tall. */
+export function scrollRoller(h: number): PixelBuffer {
+  const g = new PixelBuffer(9, h + 16);
+  const band = [INK, R[3]!, R[5]!, R[6]!, R[5]!, R[4]!, R[2]!, R[1]!, INK];
+  for (let y = 8; y < h + 8; y++) {
+    band.forEach((c, x) => g.set(x, y, c));
+    if (noise3(0, y, 41) < 0.12) g.set(4, y, R[3]!);
   }
-  for (const cx of [4, w + 11]) {
-    g.fillCircle(cx, 4, 4, INK);
-    g.fillCircle(cx, 4, 3, B[4]!);
-    g.set(cx - 1, 2, B[6]!);
-    g.set(cx - 2, 3, B[5]!);
-    g.set(cx + 1, 6, B[2]!);
-    g.set(cx + 2, 5, B[3]!);
+  for (const cy of [4, h + 11]) {
+    g.fillCircle(4, cy, 4, INK);
+    g.fillCircle(4, cy, 3, B[4]!);
+    g.set(2, cy - 1, B[6]!);
+    g.set(3, cy - 2, B[5]!);
+    g.set(6, cy + 1, B[2]!);
+    g.set(5, cy + 2, B[3]!);
   }
   return g;
 }
