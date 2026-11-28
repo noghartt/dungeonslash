@@ -23,6 +23,21 @@ export async function run(t) {
   await t.waitForTestId('shop-list');
   await t.screenshot('market');
 
+  t.step('a long list says how many rows hide below and scrolls on a click');
+  await t.waitForTestId('shop-more');
+  const top0 = await t.eval(() => document.querySelector('[data-testid="shop-list"]').scrollTop);
+  await t.click('shop-more');
+  await t.sleep(80);
+  const top1 = await t.eval(() => document.querySelector('[data-testid="shop-list"]').scrollTop);
+  t.assert(top1 > top0, 'the "more below" cue scrolls the list');
+
+  t.step('an owned item says what this shop pays for it');
+  const s00 = await t.state();
+  const own = s00.hero.inventory.pockets.items[0]?.item ?? s00.hero.inventory.equipment.belt.contents.items[0].item;
+  await t.hover(`inv-item-${own.id}`);
+  await t.waitForTestId('item-tooltip-sells');
+  t.assert(/Sells here for \d+ gold|will not buy/.test(await t.text('item-tooltip-sells')), 'sell line in the tooltip');
+
   const s0 = await t.state();
   const offers = s0.village.shops.market.offers;
   const ration = offers.find((o) => o.item.baseId === 'ration');
@@ -41,13 +56,16 @@ export async function run(t) {
   await dragItem(t, `shop-item-${torch.item.id}`, 'backpack-cell-3-0', { holdShot: 'drag-buy' });
   await t.waitFor((s) => s.village.gold < gold1 && s.hero.inventory.equipment.backpack.contents.items.some((p) => p.item.baseId === torch.item.baseId && p.x === 3 && p.y === 0), { label: 'torch bought into the satchel at 3,0' });
 
-  t.step('sell the pocket ration by dragging it onto the counter');
+  t.step('sell the pocket ration by dragging it onto the counter; the layout does not move');
+  const sellBox = async () => t.eval(() => JSON.stringify(document.querySelector('[data-testid="shop-sell"]').getBoundingClientRect()));
+  const boxBefore = await sellBox();
   const s2 = await t.state();
   const pocket = s2.hero.inventory.pockets.items.find((p) => p.item.baseId === 'ration');
   t.assert(pocket, 'hunter carries a ration in a pocket');
   const gold2 = s2.village.gold;
   await dragItem(t, `inv-item-${pocket.item.id}`, 'shop-sell', { holdShot: 'sell-preview' });
   await t.waitFor((s) => s.village.gold > gold2 && where(s, pocket.item.id) === null && s.village.shops.market.buyback.length > 0, { label: 'sold, gold up, in buyback' });
+  t.assert((await sellBox()) === boxBefore, 'the sell counter moved after the first sale (buyback tab)');
 
   t.step('shift-drag a stack onto the counter: choose how many to sell');
   const s2b = await t.state();
@@ -102,4 +120,12 @@ export async function run(t) {
   await t.screenshot('chapel');
   await t.click('shop-service-0');
   await t.waitFor((s) => s.hero.mind.stress === 0 && s.village.gold < 500, { label: 'stress relieved and paid' });
+
+  t.step('a healthy hero at the Surgeon: nothing to treat reads as such');
+  await t.navigate('shop', { building: 'surgeon' });
+  await t.waitForTestId('shop-panel');
+  if (await t.exists('shop-service-row-0')) {
+    const off = await t.eval(() => document.querySelector('[data-testid="shop-service-0"]')?.disabled ?? false);
+    if (off) t.assert(/Nothing to mend/.test(await t.text('shop-service-row-0')), 'a disabled service with nothing to treat says "Nothing to mend"');
+  }
 }

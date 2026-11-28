@@ -42,7 +42,7 @@ happens, and extraction rules (ADR 0007) must not be bypassable through inventor
 * **`sortGrid(state, gridId, by)`** repacks a `cells` grid first-fit in a deterministic order (kind, footprint, name,
   rarity; or size/name/value), merging stacks, falling back to largest-first, `no_space` when neither fits.
 * Equipment changes recompute stats with the run context and cap HP/essence without refilling (ADR 0013); losing a
-  scroll slot with prepared scrolls fails with `no_space`.
+  scroll slot with a prepared scroll seals the slot instead of refusing or displacing anything (ADR 0022).
 
 ## Consequences
 

@@ -28,7 +28,8 @@ const STEPS = [
   { name: 'test', cmd: ['pnpm', 'test'] },
   { name: 'boundaries', cmd: ['pnpm', 'check:boundaries'] },
   { name: 'build', cmd: ['pnpm', 'build'] },
-  { name: 'smoke', cmd: ['pnpm', 'smoke', '/', '/gallery.html', '/jukebox.html'], needs: 'build' },
+  // the gallery smoke loads ONE group (the full page has 200+ assets and takes ~30 s); art:check covers every group in --full
+  { name: 'smoke', cmd: ['pnpm', 'smoke', '/', '/gallery.html#styleframe', '/jukebox.html'], needs: 'build' },
   { name: 'e2e', cmd: ['pnpm', 'e2e'], needs: 'build' }, // ALL scenarios in scripts/scenarios: a merge cannot hide a broken feature flow
   { name: 'art', cmd: ['pnpm', 'art:check'], needs: 'build', full: true, skipCode: 3 },
   { name: 'audio', cmd: ['pnpm', 'audio:check'], needs: 'build', full: true },

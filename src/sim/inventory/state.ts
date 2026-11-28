@@ -23,9 +23,9 @@ import type {
   PlacementCheck,
   Result,
 } from '../types';
-import { autoPlaceTx, checkGrid, placementOf, spreadTx, rotateInGrid, splitOff, stackCap, stackRoom } from './grid';
+import { autoPlaceTx, checkGrid, findSpace, mergeIntoGridTx, placeTx, placementOf, spreadTx, rotateInGrid, splitOff, stackCap, stackRoom } from './grid';
 import type { MintId } from './grid';
-import { canEquip, isScrollSlotSealed, isTwoHanded, scrollSlotsFor, stowTx } from './hero';
+import { canEquip, isScrollSlotSealed, isTwoHanded, scrollSlotsFor, stowTargets, stowTx } from './hero';
 import { Tx } from './tx';
 
 type Root = 'hero' | 'scrolls' | 'stash' | 'loot';
@@ -528,7 +528,10 @@ export function splitStack(state: GameState, itemId: InstanceId, count: number, 
   });
 }
 
-/** Quick-move (shift-click): loot / stash → hero, hero → stash (village) or loot pile (run). */
+/**
+ * Quick-move (shift-click / double-click): loot / stash → hero, hero → stash (village) or loot pile (run). When the
+ * whole stack does not fit, as many units as fit top up existing stacks and the rest stays (`topUpTx`).
+ */
 export function quickMove(state: GameState, itemId: InstanceId): Result<ItemLocation> {
   const hero = state.hero;
   if (!hero) return no('invalid');
@@ -541,10 +544,12 @@ export function quickMove(state: GameState, itemId: InstanceId): Result<ItemLoca
   if (root === 'loot' || root === 'stash') {
     const accHero = canAccess(state, 'pockets');
     if (!accHero.ok) return accHero;
-    return run(state, (tx) => {
+    const whole = run(state, (tx) => {
       detach(state, hero, found, tx);
       return stowTx(hero, found.item, tx, minter(state, tx));
     });
+    if (whole.ok || whole.reason !== 'no_space') return whole;
+    return run(state, (tx) => topUpTx(state, hero, found, stowTargets(hero, found.item), tx));
   }
   const dest: GridId | null = state.run ? (state.run.room?.loot ? 'loot' : null) : 'stash';
   if (!dest) return no('unavailable');
@@ -552,12 +557,52 @@ export function quickMove(state: GameState, itemId: InstanceId): Result<ItemLoca
   if (!accDest.ok) return accDest;
   const grid = findGrid(state, dest);
   if (!grid) return no('not_found');
-  return run(state, (tx) => {
+  const whole = run(state, (tx) => {
     detach(state, hero, found, tx);
     const placed = autoPlaceTx(grid, found.item, tx, minter(state, tx));
     if (!placed.ok) return placed;
     return ok<ItemLocation>({ kind: 'grid', gridId: dest, x: placed.value.x, y: placed.value.y });
   });
+  if (whole.ok || whole.reason !== 'no_space') return whole;
+  return run(state, (tx) => topUpTx(state, hero, found, [grid], tx));
+}
+
+/**
+ * Partial quick-move (play-opus #661: 43 coins, room for 41; rev-sim #676): when the whole stack has no place, move
+ * as many units as fit — top up existing stacks, then fill free cells with new stacks of at most the grid's cap
+ * (fresh ids, same provenance); the rest stays where it was. `no_space` when not a single unit fits. Returns where
+ * the last units went.
+ */
+function topUpTx(state: GameState, hero: Hero, found: Located, grids: readonly Grid[], tx: Tx): Result<ItemLocation> {
+  const item = found.item;
+  const before = item.stack;
+  const mint = minter(state, tx);
+  let last: ItemLocation | null = null;
+  for (const grid of grids) {
+    if (item.stack <= 0) break;
+    const at = mergeIntoGridTx(grid, item, tx);
+    if (at) last = { kind: 'grid', gridId: grid.id, ...at };
+  }
+  let placing = item.stack > 0 && baseOf(item).maxStack > 1;
+  while (placing && item.stack > 0) {
+    placing = false;
+    for (const grid of grids) {
+      const units = Math.min(item.stack, stackCap(grid, item));
+      if (units >= item.stack) continue; // the whole rest would have fitted: the whole move did not
+      const spot = findSpace(grid, { ...item, stack: units });
+      if (!spot) continue;
+      const piece = splitOff(item, mint(), units);
+      tx.set(item, 'stack', item.stack - units);
+      const placed = placeTx(grid, piece, spot.x, spot.y, spot.rotated, tx);
+      if (!placed.ok) return placed;
+      last = { kind: 'grid', gridId: grid.id, x: spot.x, y: spot.y };
+      placing = true;
+      break;
+    }
+  }
+  if (!last || item.stack === before) return no('no_space');
+  if (item.stack <= 0) detach(state, hero, found, tx);
+  return ok(last);
 }
 
 /** Destroy an item for good (drag out of the window + confirm). Containers go with their contents. */

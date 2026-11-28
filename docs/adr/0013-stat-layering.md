@@ -31,8 +31,8 @@ be a healing exploit. Rules and tables: `docs/systems/character.md` §2–§6.
   relic already gave it (two Vicar's Covenant rings count the keystone once).
 * **Build changes clamp, never refill** (`reconcileStatChange`, `src/sim/stats/reconcile.ts`): after any change of
   `maxHp`, `maxEssence` or `scrollSlots`, parts above their new maximum drop to it, essence is clamped, a higher
-  maximum heals nothing, prepared-scroll slots grow/shrink (empty ones first). More prepared scrolls than slots ⇒
-  `no_space` and the change is undone. Used by `allocateNode` / `refundNode` / `allocatePath`; equipment changes apply the same
+  maximum heals nothing, prepared-scroll slots grow at once and trim only trailing empty ones; an occupied slot beyond the new count is
+  *sealed*, never displaced (ADR 0022). The change always succeeds. Used by `allocateNode` / `refundNode` / `allocatePath`; equipment changes apply the same
   rule inside their own undo log (`src/sim/inventory/state.ts`, ADR 0014).
 * **Tree actions take the run's `StatContext`** (`{ light, buffs }`), so buffed maxima and scroll slots count when
   a node is refunded mid-expedition (`lethe_water` in `sim/run` must pass it). Without it the hero is judged unbuffed.

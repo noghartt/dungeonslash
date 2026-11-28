@@ -24,6 +24,7 @@ import {
   rotate,
   sortGrid,
   splitStack,
+  stow,
   unequip,
   unprepareScroll,
 } from '.';
@@ -320,13 +321,59 @@ describe('quickMove / splitStack / rotate / discard', () => {
   it('quickMove: stash ↔ hero in the village', () => {
     const k = villageKit();
     const gem = k.put(k.state.village.stash, k.make('ruby'), 4, 4);
-    expect(quickMove(k.state, gem.id)).toEqual({ ok: true, value: { kind: 'grid', gridId: 'pockets', x: 0, y: 0 } });
+    expect(quickMove(k.state, gem.id)).toEqual({ ok: true, value: { kind: 'grid', gridId: backpack(k).id, x: 0, y: 0 } });
     expect(quickMove(k.state, gem.id)).toEqual({ ok: true, value: { kind: 'grid', gridId: 'stash', x: 0, y: 0 } });
     const helm = k.wear('head', 'leather_hood');
     expect(quickMove(k.state, helm.id)).toMatchObject({ ok: true, value: { gridId: 'stash' } });
     enterRoom(k.state, { loot: false });
     const ration = k.put(k.hero.inventory.pockets, k.make('ration'), 0, 0);
     expect(quickMove(k.state, ration.id)).toMatchObject({ ok: false, reason: 'unavailable' });
+  });
+
+  it('quick-move of a stack that only partly fits tops up what it can and leaves the rest (#661: 43 coins, room for 41)', () => {
+    const k = villageKit();
+    // fill the bags so only existing coin stacks have room
+    const purse = k.put(backpack(k), k.make('coin_purse'), 0, 0);
+    const held = k.make('gold_coins', 100);
+    k.put(purse.contents as Grid, held, 0, 0);
+    held.stack = 959; // purse cap 1000 → 41 free in this slot
+    const other = k.make('gold_coins', 100);
+    k.put(purse.contents as Grid, other, 1, 0);
+    other.stack = 1000;
+    for (let i = 0; i < 60; i++) if (!stow(k.hero, k.make('saint_finger_bone')).ok) break;
+    const pile = k.put(k.state.village.stash, k.make('gold_coins', 43), 5, 5);
+    const before = unitTotals(k.state);
+    expect(quickMove(k.state, pile.id)).toEqual({ ok: true, value: { kind: 'grid', gridId: purse.contents?.id, x: 0, y: 0 } });
+    expect(held.stack).toBe(1000);
+    expect(pile.stack).toBe(2);
+    expect(findItem(k.state, pile.id)?.location).toMatchObject({ gridId: 'stash', x: 5, y: 5 });
+    expect(unitTotals(k.state)).toEqual(before);
+    // nothing at all fits: refused, unchanged
+    const snapBefore = snap(k.state);
+    expect(quickMove(k.state, pile.id)).toMatchObject({ ok: false, reason: 'no_space' });
+    expect(snap(k.state)).toBe(snapBefore);
+    expect(inventoryProblems(k.state)).toEqual([]);
+  });
+
+  it('partial quick-move also fills free cells with capped stacks (rev-sim #676)', () => {
+    const k = villageKit();
+    const purse = k.put(k.hero.inventory.pockets, k.make('coin_purse'), 0, 0);
+    const coins = k.make('gold_coins', 100);
+    k.put(purse.contents as Grid, coins, 0, 0);
+    coins.stack = 450;
+    const stash = k.state.village.stash;
+    for (let y = 0; y < stash.h; y++) for (let x = 0; x < stash.w; x++) if (x !== 4 || y !== 7) k.put(stash, k.make('saint_finger_bone'), x, y);
+    const before = unitTotals(k.state);
+    const next = k.state.ids.next;
+    expect(quickMove(k.state, coins.id)).toEqual({ ok: true, value: { kind: 'grid', gridId: 'stash', x: 4, y: 7 } });
+    expect(coins.stack).toBe(350);
+    const piece = findItem(k.state, `i${next.toString(36)}`)?.item;
+    expect(piece).toMatchObject({ baseId: 'gold_coins', stack: 100 });
+    expect(unitTotals(k.state)).toEqual(before);
+    expect(inventoryProblems(k.state)).toEqual([]);
+    const snapBefore = snap(k.state);
+    expect(quickMove(k.state, coins.id)).toMatchObject({ ok: false, reason: 'no_space' });
+    expect(snap(k.state)).toBe(snapBefore);
   });
 
   it('splitStack makes a new stack with a fresh id, or merges into a stack at the target', () => {

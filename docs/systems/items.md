@@ -95,9 +95,11 @@ Table ids (agreed with sim-world and sim-combat):
 * **Merges** move units out of the incoming item: a full merge leaves the incoming instance at `stack` 0 (used up);
   a partial one leaves the rest where it was.
 * **Hero**: pockets (4 slots, 1×1 only), belt (`slots`, consumables / ammo / oils / `torch` / `lantern`), backpack, pouch;
-  belt/backpack/pouch grids are the `contents` of the equipped items. `stow` order: belt (belt items) → nested
-  containers whose filter names the item (scroll case, apothecary box, coin purse) → pockets → backpack → other
-  nested containers → pouch and its containers; existing stacks are topped up first everywhere.
+  belt/backpack/pouch grids are the `contents` of the equipped items. `stow` order (play-opus #661): the belt only
+  for combat-usable items (consumables / oils usable in a fight, ammo) and the lantern → nested containers whose
+  filter names the item (scroll case, apothecary box, coin purse) → backpack → pockets → other nested containers;
+  existing stacks are topped up first everywhere. The secure pouch is filled only by hand. `quickMove` of a stack
+  that does not fit whole tops up existing stacks with what fits and leaves the rest where it was.
   `consumeItems` order: belt → pockets → backpack → their nested containers → pouch (never equipment or prepared
   scrolls).
 * **Equipment** (`canEquip`): the base lists the slot (`wrong_slot`); main hand needs a usable right arm, off hand a

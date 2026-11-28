@@ -25,6 +25,9 @@ export const feedback = signal<Feedback | null>(null);
 /** Item under the pointer (keyboard: R rotate, E equip, Q quick-move, Del discard, Space open). */
 export const hoveredItem = signal<InstanceId | null>(null);
 
+/** The shop whose counter is on screen (item tooltips then say what it pays). */
+export const activeShop = signal<import('../../data/ids').ShopId | null>(null);
+
 /** Shift held: item tooltips compare with the equipped item. */
 export const compareHeld = signal(false);
 

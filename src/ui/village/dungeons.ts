@@ -12,9 +12,18 @@ import { countItems, heroGrids } from '../../sim/inventory';
 import { loadoutWarnings } from '../../sim/run';
 import type { LoadoutWarning } from '../../sim/run';
 import { computeStats } from '../../sim/stats';
-import type { GameState } from '../../sim/types';
+import type { DungeonDef, GameState, IntRange } from '../../sim/types';
 
 export type { LoadoutWarning };
+
+/**
+ * Accepts both contract-6 (`recommendedLevel?: number`, `dangerTier?: 1..5`) and
+ * contract-7 (`recommendedLevel?: number | IntRange`).
+ */
+export interface DungeonTierFields {
+  readonly recommendedLevel?: number | IntRange;
+  readonly dangerTier?: 1 | 2 | 3 | 4 | 5 | string;
+}
 
 export interface DungeonCardInfo {
   readonly id: DungeonId;
@@ -26,6 +35,12 @@ export interface DungeonCardInfo {
   readonly enemyNames: readonly string[];
   readonly firstBossName: string | null;
   readonly favouredTags: readonly TagId[];
+  /** Danger tier label from `DungeonDef.dangerTier`, or null when omitted. */
+  readonly dangerTier: string | null;
+  /** Minimum recommended hero level from `DungeonDef.recommendedLevel` (used to flag under-levelled heroes). */
+  readonly recommendedLevel: number | null;
+  /** Display text for `DungeonDef.recommendedLevel` ("Lv 4+" or "Lv 4–6"), or null when omitted. */
+  readonly recommendedLevelLabel: string | null;
 }
 
 const CREATURE_TAG_LABEL: Readonly<Record<CreatureTag, string>> = {
@@ -38,6 +53,8 @@ const CREATURE_TAG_LABEL: Readonly<Record<CreatureTag, string>> = {
   swarm: 'Swarm',
   aquatic: 'Aquatic',
 };
+
+const ROMAN_TIERS = ['I', 'II', 'III', 'IV', 'V'] as const;
 
 /** Neutral in-world hints driven purely by `DungeonDef.available` and `village.unlockedDungeons`. */
 export const SEALED_HINT = 'The tide has not withdrawn. The seal holds.';
@@ -70,23 +87,59 @@ function deriveEnemyNames(enemyIds: readonly string[], eliteIds: readonly string
   });
 }
 
+function formatDangerTier(tier: DungeonTierFields['dangerTier']): string | null {
+  if (typeof tier === 'string') {
+    const trimmed = tier.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (typeof tier === 'number' && Number.isFinite(tier) && tier >= 1) {
+    const n = Math.floor(tier);
+    const roman = ROMAN_TIERS[n - 1];
+    return roman ? `Tier ${roman}` : `Tier ${n}`;
+  }
+  return null;
+}
+
+function parseRecommendedLevel(raw: DungeonTierFields['recommendedLevel']): { min: number | null; label: string | null } {
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 1) {
+    const n = Math.floor(raw);
+    return { min: n, label: `Lv ${n}+` };
+  }
+  if (Array.isArray(raw) && raw.length >= 2) {
+    const lo = Number(raw[0]);
+    const hi = Number(raw[1]);
+    if (Number.isFinite(lo) && lo >= 1) {
+      const min = Math.floor(lo);
+      const max = Number.isFinite(hi) && hi >= min ? Math.floor(hi) : min;
+      return { min, label: max > min ? `Lv ${min}–${max}` : `Lv ${min}` };
+    }
+  }
+  return { min: null, label: null };
+}
+
+export function toDungeonCardInfo(def: Omit<DungeonDef, 'recommendedLevel' | 'dangerTier'> & DungeonTierFields): DungeonCardInfo {
+  const allEnemyIds = [...def.enemies, ...def.elites];
+  const firstBossId = def.bosses[0];
+  const firstBossName = firstBossId ? (findEnemy(firstBossId)?.name ?? titleWords(firstBossId)) : null;
+  const rec = parseRecommendedLevel(def.recommendedLevel);
+  return {
+    id: def.id,
+    name: def.name,
+    subtitle: def.subtitle,
+    description: def.description,
+    available: def.available,
+    enemyFamilies: deriveFamilies(allEnemyIds),
+    enemyNames: deriveEnemyNames(allEnemyIds, def.elites),
+    firstBossName,
+    favouredTags: def.favouredTags,
+    dangerTier: formatDangerTier(def.dangerTier),
+    recommendedLevel: rec.min,
+    recommendedLevelLabel: rec.label,
+  };
+}
+
 export function listDungeons(): DungeonCardInfo[] {
-  return DUNGEON_DEFS.map((def) => {
-    const allEnemyIds = [...def.enemies, ...def.elites];
-    const firstBossId = def.bosses[0];
-    const firstBossName = firstBossId ? (findEnemy(firstBossId)?.name ?? titleWords(firstBossId)) : null;
-    return {
-      id: def.id,
-      name: def.name,
-      subtitle: def.subtitle,
-      description: def.description,
-      available: def.available,
-      enemyFamilies: deriveFamilies(allEnemyIds),
-      enemyNames: deriveEnemyNames(allEnemyIds, def.elites),
-      firstBossName,
-      favouredTags: def.favouredTags,
-    };
-  });
+  return DUNGEON_DEFS.map((def) => toDungeonCardInfo(def));
 }
 
 export function dungeonName(id: DungeonId): string {
@@ -109,7 +162,7 @@ const WARNING_FIX_BY_ID: Readonly<Record<string, WarningFix>> = {
   no_belt: { label: 'Market', kind: 'shop', building: 'market' },
   empty_belt: { label: 'Vault', kind: 'stash' },
   no_meds: { label: 'Apothecary', kind: 'shop', building: 'apothecary' },
-  no_backpack: { label: 'Vault', kind: 'stash' },
+  no_backpack: { label: 'Market', kind: 'shop', building: 'market' },
   unspent_points: { label: 'Tree', kind: 'tree' },
   unprepared_scrolls: { label: 'Hero', kind: 'character', tab: 'gear' },
   wounded: { label: 'Surgeon', kind: 'shop', building: 'surgeon' },
