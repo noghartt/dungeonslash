@@ -7,7 +7,8 @@
  *  2. Every other row gets 2–4 nodes (deeper levels lean wider).
  *  3. Edges between two consecutive rows are a monotone "staircase" walk over both rows: start at the two left
  *     nodes, repeatedly step right in the upper row, the lower row or both, linking the current pair each time.
- *     Every node gets at least one edge in and out, branches and merges appear naturally, and edges never cross.
+ *     Every node gets at least one edge in and out, branches and merges appear naturally, and crossings are kept few
+ *     (short adjacent crossings are allowed so every road can meet the variety rules; the fewest-crossing candidate wins).
  *  4. Room types are rolled row by row from the dungeon's weights, filtered by placement rules that look at the
  *     row and at the node's parents (no elite on elite, no two merchants in a row, rare single exit…).
  */
