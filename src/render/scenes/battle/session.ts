@@ -60,6 +60,8 @@ export interface Snapshot {
 export interface Stage {
   /** timing of an actor's animation (for planning a timeline) */
   timing(actor: CombatantId, anim: ActorAnim): AnimTiming;
+  /** ms to each blow of a multi-hit animation, where the actor's clip marks them */
+  beats?(actor: CombatantId, anim: ActorAnim): readonly number[];
   /** carry out a cue; for `event` cues the view has already been moved forward. `batch`: the action it belongs to */
   run(op: Op, instant: boolean, view: BattleView, batch: readonly CombatEvent[]): void;
   /** build / rebuild every actor from a view at rest (entering, resuming, a loaded state) */
@@ -293,6 +295,7 @@ export class BattleSession {
     this.current = batch;
     const ctx: TimelineContext = {
       timing: (actor, anim) => stage.timing(actor, anim),
+      beats: (actor, anim) => stage.beats?.(actor, anim) ?? [],
       side: (id) => {
         const known = findCombatant(view, id);
         if (known) return known.side;

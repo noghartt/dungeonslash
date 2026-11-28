@@ -155,6 +155,27 @@ describe('battle timeline', () => {
     expect(tl.cues.filter((c) => c.op.kind === 'anim' && c.op.actor === 'hero' && c.op.anim === 'hit').length).toBe(2);
   });
 
+  it('a flurry clip that marks its beats lands every blow on its own frame', () => {
+    const events: CombatEvent[] = [
+      { type: 'skillUsed', actor: 'e1', skillId: 'enemy_swarm_overrun', targets: ['hero'], anim: 'bite', source: 'ai' },
+      { type: 'hit', actor: 'e1', target: 'hero', part: 'legL', crit: false },
+      { type: 'damage', actor: 'e1', target: 'hero', part: 'legL', amount: 1, mitigated: 0, damageType: 'pierce', crit: false, hp: 70, source: 'skill' },
+      { type: 'miss', actor: 'e1', target: 'hero' },
+      { type: 'hit', actor: 'e1', target: 'hero', part: 'torso', crit: false },
+      { type: 'damage', actor: 'e1', target: 'hero', part: 'torso', amount: 2, mitigated: 0, damageType: 'pierce', crit: false, hp: 68, source: 'skill' },
+      { type: 'hit', actor: 'e1', target: 'hero', part: 'head', crit: false },
+    ];
+    const ctx = { ...context(), beats: () => [300, 520, 760] };
+    const tl = buildTimeline(events, ctx);
+    wellFormed(events, tl);
+    const start = at(tl, (op) => op.kind === 'anim' && op.anim === 'bite');
+    // the first blow on the clip's impact mark (600 × 0.5), the next two on their own beats, a fourth after the last
+    expect(eventAt(tl, 'hit', 0)).toBe(start + 300);
+    expect(eventAt(tl, 'miss')).toBe(start + 520);
+    expect(eventAt(tl, 'hit', 1)).toBe(start + 760);
+    expect(eventAt(tl, 'hit', 2)).toBe(start + 760 + PACE.stagger);
+  });
+
   it('a riposte answers after the blow with its own swing; the attacker walks home after it', () => {
     const events: CombatEvent[] = [
       { type: 'turnStart', actor: 'e1', turn: 2 },
