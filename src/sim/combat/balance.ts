@@ -389,12 +389,10 @@ export const KNOWN_MISSES: readonly string[] = [
   'ossuary L1 combat, starter: hunter never lost',
   'ossuary L1 combat, starter: gravedigger never lost',
   // The Cathedral's third level is fought one tier under-levelled by the best hero the yardstick has: its rooms
-  // run a little long, and the spread opens — the occultist's Volley and Rite carry her above the rest, the
-  // templar cannot reach the tribunal's priest, the gravedigger works one target at a time.
+  // run a little long and the gravedigger, who works one target at a time, trails; at the Bride the occultist's
+  // Volley and Rite carry her above the rest.
   'crimson_cathedral L3 combat, l12 (one tier under): actions',
   'crimson_cathedral L3 combat, l12 (one tier under): gravedigger',
-  'crimson_cathedral L3 elite, l12 (one tier under): templar',
-  'crimson_cathedral L3 elite, l12 (one tier under): occultist',
   'crimson_cathedral L3 boss, l12 (one tier under): occultist',
   'crimson_cathedral L3 boss, l12 (one tier under): gravedigger',
 ];

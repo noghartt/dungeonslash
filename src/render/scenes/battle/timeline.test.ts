@@ -5,7 +5,7 @@ import { genContext, makeHero } from '../../../sim/combat/testkit';
 import type { CombatContext, CombatEvent, CombatEventType, CombatResult, CombatState, EncounterInstance } from '../../../sim/types';
 import type { ActorAnim, AnimTiming } from '../../sprites/types';
 import { Presenter } from './presenter';
-import { MELEE_ANIMS, PACE, buildTimeline, eventCues } from './timeline';
+import { MELEE_ANIMS, PACE, SKIP_WORDS, buildTimeline, eventCues } from './timeline';
 import type { Op, Timeline, TimelineContext } from './timeline';
 
 const TIMINGS: Partial<Record<ActorAnim, AnimTiming>> = {
@@ -426,5 +426,16 @@ describe('presenter', () => {
     const p = new Presenter({ run: () => undefined });
     p.load({ cues: [], duration: 0 });
     expect(p.busy).toBe(false);
+  });
+});
+
+describe('words over a lost turn', () => {
+  it('are words, never the reason id (a playtest read "FLEEFAILED")', () => {
+    for (const [reason, word] of Object.entries(SKIP_WORDS)) {
+      expect(word).toMatch(/^[A-Z]+( [A-Z]+)*$/);
+      // a camelCase id is not a word
+      if (/[A-Z]/.test(reason)) expect(word.replace(/ /g, '')).not.toBe(reason.toUpperCase());
+    }
+    expect(SKIP_WORDS.fleeFailed).toBe('NO WAY OUT');
   });
 });
