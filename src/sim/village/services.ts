@@ -132,19 +132,27 @@ function fitPrice(item: ItemInstance): number {
 const SLOT_WORDS: Record<string, string> = { mainHand: 'main hand', offHand: 'off hand' };
 const GRID_WORDS: Record<string, string> = { stash: 'stash', pockets: 'pockets', loot: 'loot pile' };
 
-/** Where an owned item is, in words: "main hand", "stash 3,2", "pack 1,1", "belt 2,1", "pouch 1,1", "a container 1,1". */
-export function whereIs(state: GameState, itemId: string): string {
+/**
+ * Where an owned item is, in words: "main hand", "stash 3,2", "pack 1,1", "belt 2,1", "pouch 1,1", and for nested
+ * containers the holder's own place too ("Satchel at stash 3,2 · 1,1"), so two identical items never read the same.
+ */
+export function whereIs(state: GameState, itemId: string, depth = 0): string {
   const found = findItem(state, itemId);
-  if (!found) return 'unknown';
+  if (!found || depth > 8) return 'unknown';
   const loc = found.location;
   if (loc.kind === 'equip') return SLOT_WORDS[loc.slot] ?? loc.slot;
   if (loc.kind === 'scroll') return 'prepared';
+  const cell = `${loc.x + 1},${loc.y + 1}`;
+  const top = GRID_WORDS[loc.gridId];
+  if (top) return `${top} ${cell}`;
+  const holderId = /^item:(.+)$/.exec(loc.gridId)?.[1];
+  const holder = holderId ? findItem(state, holderId) : null;
+  if (!holder || !holderId) return `a container ${cell}`;
   const eq = state.hero?.inventory.equipment;
-  const grid =
-    GRID_WORDS[loc.gridId] ??
-    (eq?.backpack && loc.gridId === `item:${eq.backpack.id}` ? 'pack' : eq?.belt && loc.gridId === `item:${eq.belt.id}` ? 'belt' : eq?.pouch && loc.gridId === `item:${eq.pouch.id}` ? 'pouch' : 'a container');
-  // the cell tells two identical items apart (column, row, 1-based)
-  return `${grid} ${loc.x + 1},${loc.y + 1}`;
+  for (const [slot, word] of [['backpack', 'pack'], ['belt', 'belt'], ['pouch', 'pouch']] as const) {
+    if (eq?.[slot]?.id === holderId) return `${word} ${cell}`;
+  }
+  return `${itemName(holder.item)} at ${whereIs(state, holderId, depth + 1)} · ${cell}`;
 }
 
 const offer = (service: ServiceId, target: ServiceTarget, label: string, description: string, price: number, gold: number, blocked?: ServiceOffer['disabledReason']): ServiceOffer => {

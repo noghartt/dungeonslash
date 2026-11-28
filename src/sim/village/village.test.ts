@@ -3,6 +3,7 @@ import { seedRng } from '../../core/rng';
 import { createItem } from '../items';
 import { autoPlace, carriedItems, countItems, heroGrids, stow } from '../inventory';
 import { addStress, addWound } from '../body';
+import { whereIs } from './services';
 import { newGame } from '../run';
 import { checkInvariants } from '../run/invariants';
 import type { GameState, ItemInstance } from '../types';
@@ -218,6 +219,23 @@ describe('village', () => {
       expect(listServices(state, 'smithy').some((o) => o.service === 'unsocket_rune' && o.label.includes('(main hand)'))).toBe(true);
     }
     for (const o of removals) expect(o.label).toMatch(/^Remove .+ from .+ \(.+\)$/);
+  });
+
+  it('a weapon nested in a container names the container and its place (rev-sim #800)', () => {
+    const fresh = newGame({ seed: 9, origin: 'templar' });
+    const satchels = [0, 1].map(() => {
+      const sat = createItem('satchel', ctxOf(fresh), {});
+      const sword = createItem('stiletto', ctxOf(fresh), {});
+      sword.sockets = ['rune_storm'];
+      expect(autoPlace(sat.contents!, sword).ok).toBe(true);
+      expect(autoPlace(fresh.village.stash, sat).ok).toBe(true);
+      return sat;
+    });
+    const labels = listServices(fresh, 'smithy').filter((o) => o.service === 'unsocket_rune').map((o) => o.label);
+    const nested = labels.filter((l) => l.includes(' at stash ') && l.includes(' · 1,1'));
+    expect(nested.length).toBe(2);
+    expect(new Set(nested).size).toBe(2);
+    expect(whereIs(fresh, satchels[0]!.contents!.items[0]!.item.id)).toMatch(/^.+ at stash \d+,\d+ · 1,1$/);
   });
 
   it('upgrades the pouch once to 3×3', () => {

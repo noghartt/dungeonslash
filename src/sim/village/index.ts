@@ -28,7 +28,7 @@ export {
   rarityWeights,
   BUYBACK_LIMIT,
 } from './shops';
-export { vaultUpgrade, upgradeVault, upgradePouch, listServices, treat, ownedItems, MAX_VAULT_LEVEL } from './services';
+export { vaultUpgrade, upgradeVault, upgradePouch, listServices, treat, ownedItems, whereIs, MAX_VAULT_LEVEL } from './services';
 export { transact, villageTier, gridItems } from './util';
 
 /** Starting village: 250 gold, empty 10×12 stash, shops stocked. */
