@@ -272,8 +272,7 @@ Print: `EXPEDITIONS=1 EXP_SEEDS=200 pnpm vitest run src/sim/run/expeditions.benc
  {"tier": "l4", "killBoss": [0.5, 0.6], "extractFromD2": [0.05, 1], "healthyDeaths": [0, 0.25], "note": "level 4, worn gear one tier up, rested, +300 gold, may descend to depth 2"}]
 ```
 
-Split of the levers: sim-world — escape and recovery (bot realism, return bell price, rests, room-clear regeneration
-`ROOM_CLEAR_REGEN_PCT`, room mix and elite placement, treatment prices); sim-combat — in-fight lethality (deathblows on
+Split of the levers: sim-world — escape and recovery (bot realism, return bell price, rests, room mix and elite placement, treatment prices); sim-combat — in-fight lethality (deathblows on
 healthy heroes, depth-1 elites and bosses).
 
 | run (120 seeds) | survived | reached boss | killed boss | depth 2 | extracted from d2 | healthy standard deaths |
@@ -282,12 +281,20 @@ healthy heroes, depth-1 elites and bosses).
 | veteran, before pass 2 | 24% | 54% | 30% | 19% | 3% | 33 of 91 deaths |
 | first, sim-world levers, interim (160 seeds) | 35% | 51% | 15% | – | – | 18 of 104 deaths |
 | veteran, sim-world levers, interim (160 seeds) | 36% | 64% | 34% | 18% | 5% | 26 of 103 deaths |
+| first, bot + sim-combat pass 2 (e819aed), `sim:expeditions` 640 | 52% | 64% | 25% | – | – | 15 of 307 deaths |
+| veteran, bot + sim-combat pass 2 (e819aed), `sim:expeditions` 640 | 51% | 82% | 51% | 31% | 16% | 65 of 312 deaths |
+
+OPEN TARGETS (rev-sim #796): the first expedition is still outside its band — survived 52% < 55%, reached boss
+64% > 55% — because the depth-1 boss wins only ~39% of the time against a healthy level-1–2 hero (the band needs
+~55–60%: a gentler first boss or more levels before it, sim-combat / a ruling). `greedDeathShare ≥ 50%` needs a
+ruling: a careful proxy never pushes on hurt, so its deaths are boss fights, not greed (measure it with a greedy
+persona or drop it). The veteran tier is in band.
 
 Interim numbers (before sim-combat's pass 2), sim-world levers so far: the return bell affordable (sim-items: value
 45), the bot plans its path (cheapest danger path to the boss over the DAG, unrevealed rooms at the dungeon's expected
 danger: fights cost, elites a lot unless fresh, rests/exits welcome when hurt), flees a losing
 non-boss fight below 40% HP, rings the bell below 50% HP, with a crippled leg or weapon arm (sim-combat #481: limbs decide
-fights), or before a boss when below 80% HP, carries a field surgery kit, and fights the boss when
+fights), or before a boss when below 90% HP, carries a field surgery kit, and fights the boss when
 healthy. Deaths now come mostly from the depth-1 boss (63 of 112 first-expedition deaths; boss win ≈ 25% at level
-1–2) and from deathblows in standard rooms — both in-fight lethality (sim-combat). Room-clear regeneration
-(`ROOM_CLEAR_REGEN_PCT`, tested at 10%) moved nothing measurable and stays off.
+1–2) and from deathblows in standard rooms — both in-fight lethality (sim-combat).  A room-clear part regeneration was tried
+(+10% per room) and moved nothing measurable; it is not in the game.
