@@ -191,8 +191,15 @@ export function checkGrids(state, env) {
     });
     if (env.scrollSlots) {
       const want = env.scrollSlots(hero, state);
-      // contract-5 (sealed slots): nothing is forced out when the stat drops, so scrolls.length may EXCEED the stat; it may never fall short
-      if (isInt(want) && (hero.inventory.scrolls?.length ?? 0) < want) out.push(`inventory: ${hero.inventory.scrolls?.length} scroll slots but the scrollSlots stat is ${want} (the array must grow to the stat)`);
+      // contract-5 / ruling #476 + #477 (sealed slots): nothing is ever forced out of a slot, so `scrolls.length` may EXCEED the stat
+      // (the scrolls past it are sealed) but never fall short; outside a fight only TRAILING empty slots beyond the stat are trimmed:
+      // length === stat, or length > stat with an occupied last slot (empty holes before a sealed scroll are fine)
+      const len = hero.inventory.scrolls?.length ?? 0;
+      const inFight = state.run?.room?.phase === 'combat';
+      if (isInt(want)) {
+        if (len < want) out.push(`inventory: ${len} scroll slots but the scrollSlots stat is ${want} (the array must grow to the stat)`);
+        else if (!inFight && len > want && hero.inventory.scrolls[len - 1] == null) out.push(`inventory: ${len} scroll slots for a scrollSlots stat of ${want} and the last one is empty (only trailing empty slots beyond the stat are trimmed; sealed slots hold a scroll)`);
+      }
     }
   }
   // shop stock items: unique ids too (a bought item must leave the stock)
