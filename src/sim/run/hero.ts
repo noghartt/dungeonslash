@@ -4,7 +4,7 @@
  */
 import { rngFrom } from '../../core/rng';
 import { clamp } from '../../core/math';
-import { BODY_PARTS, HIT_LOCATION_WEIGHT, type BodyPartId, type DamageType, type TraumaId, type WoundId } from '../../data/ids';
+import { BODY_PARTS, HIT_LOCATION_WEIGHT, NEGATIVE_TRAUMAS, type BodyPartId, type DamageType, type TraumaId, type WoundId } from '../../data/ids';
 import { addStress, addTrauma, addWound, applyDamageToPart, clampBody, damageEye, healBody, heartAttack, heroVirtueChance, removeTrauma } from '../body';
 import { computeStats, grantXp } from '../stats';
 import type { ComputedStats, GameState, GenContext, Hero, PartSelector, RunEvent, StressReason } from '../types';
@@ -133,8 +133,14 @@ export function woundHero(state: GameState, wound: WoundId, events: RunEvent[], 
 export function traumaHero(state: GameState, trauma: TraumaId | 'randomNegative' | 'randomPositive', remove: boolean, events: RunEvent[]): void {
   const hero = heroOf(state);
   if (remove) {
-    if (trauma === 'randomNegative' || trauma === 'randomPositive') return;
-    if (removeTrauma(hero.mind, trauma).ok) events.push({ type: 'trauma', trauma, gained: false });
+    let target: TraumaId | undefined = trauma === 'randomNegative' || trauma === 'randomPositive' ? undefined : trauma;
+    if (!target) {
+      // a seeded pick among the held traumas of that polarity; nothing to cure is a no-op
+      const pool = hero.mind.traumas.filter((t) => (NEGATIVE_TRAUMAS as readonly string[]).includes(t) === (trauma === 'randomNegative'));
+      if (pool.length === 0) return;
+      target = rngFrom(genCtx(state).rng).pick(pool);
+    }
+    if (removeTrauma(hero.mind, target).ok) events.push({ type: 'trauma', trauma: target, gained: false });
     return;
   }
   const t = addTrauma(hero.mind, trauma, genCtx(state).rng);

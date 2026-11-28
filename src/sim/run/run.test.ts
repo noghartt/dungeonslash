@@ -364,6 +364,29 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     expect(state.hero!.inventory.equipment.mainHand?.coating?.oil).toBe('fire_oil');
   });
 
+  it('the extraction summary lists only what was found this run, not old gear packed into a found bag', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    const ctx = { rng: state.run!.rng, ids: state.ids };
+    const box = createItem('apothecary_box', ctx, {});
+    box.foundThisRun = true;
+    box.contents!.items.push({ x: 0, y: 0, item: createItem('bandage', ctx, { count: 2 }) });
+    ok(stow(state.hero!, box));
+    state.run!.status = 'aftermath';
+    ok(extract(state, 'boss'));
+    expect(state.lastRun!.items.map((i) => i.baseId)).toEqual(['apothecary_box']);
+  });
+
+  it('a trauma cure without a name removes a held trauma of that polarity', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    state.hero!.mind.traumas.push('nyctophobia', 'lucky');
+    const env = newEnv('event');
+    applyEffects(state, [{ kind: 'trauma', trauma: 'randomNegative', remove: true }], env);
+    expect(state.hero!.mind.traumas).toEqual(['lucky']);
+    expect(env.events).toContainEqual({ type: 'trauma', trauma: 'nyctophobia', gained: false });
+    applyEffects(state, [{ kind: 'trauma', trauma: 'randomNegative', remove: true }], env);
+    expect(state.hero!.mind.traumas).toEqual(['lucky']);
+  });
+
   it('uses consumables outside combat: torches add light, a splint needs a fracture', () => {
     ok(enterDungeon(state, 'ossuary'));
     state.run!.light = 40;

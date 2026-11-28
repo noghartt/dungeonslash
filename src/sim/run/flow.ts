@@ -282,10 +282,10 @@ export function flatten(items: readonly ItemInstance[]): ItemInstance[] {
   return out;
 }
 
-function tally(items: readonly ItemInstance[]): Tally {
+function tally(items: readonly ItemInstance[], expand = true): Tally {
   const map = new Map<string, RunSummary['items'][number]>();
   let value = 0;
-  for (const i of flatten(items)) {
+  for (const i of expand ? flatten(items) : items) {
     if (i.baseId === 'gold_coins') continue;
     value += itemValue(i);
     const key = `${i.baseId}|${i.rarity}`;
@@ -334,7 +334,7 @@ export function performExtract(state: GameState, method: ExtractionMethod, event
     events.push({ type: 'itemLost', baseId: 'return_bell', count: 1, reason: 'used' });
     events.push({ type: 'log', text: 'The bell tolls once. Hands you cannot see drag you upward through the earth.', tone: 'info' });
   }
-  const found = tally(carriedItems(hero).filter((i) => i.foundThisRun));
+  const found = tally(flatten(carriedItems(hero)).filter((i) => i.foundThisRun), false);
   const gold = bankCarriedCoins(state);
   if (gold > 0) events.push({ type: 'gold', delta: gold, reason: 'deposited' });
   run.room = null;
