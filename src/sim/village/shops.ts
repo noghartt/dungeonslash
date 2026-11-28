@@ -50,12 +50,12 @@ export function listPrice(def: ShopDef, item: ItemInstance): number {
 
 /**
  * R4a (#709): the market always sells the cheapest base of every weapon type and of every armour slot, derived from
- * the item data (so a new base never breaks the rule).
+ * the item data (so a new base never breaks the rule); a class whose only base drops deeper (the scythe) is sold too,
+ * at that base's item level.
  */
 export function cheapestPerClass(): ItemBaseId[] {
   const best = new Map<string, ItemBaseDef>();
   for (const b of itemBaseList()) {
-    if (b.minIlvl && b.minIlvl > 1) continue;
     const key = b.weapon ? `weapon:${b.weapon.type}` : b.armor && b.slots?.[0] ? `armor:${b.slots[0]}` : null;
     if (!key) continue;
     const cur = best.get(key);
@@ -71,8 +71,10 @@ export function stockShop(shopId: ShopId, ctx: GenContext, opts: { depth: number
   const offers: ShopOffer[] = [];
   const staples = shopId === 'market' ? [...new Set([...def.staples, ...cheapestPerClass()])] : def.staples;
   for (const id of staples) {
-    if (!findItemBase(id)) continue;
-    const item = createItem(id, ctx, { count: 1, ilvl: 1 });
+    const base = findItemBase(id);
+    if (!base) continue;
+    // a base that only drops from a deeper level (war_scythe) is sold at its own item level
+    const item = createItem(id, ctx, { count: 1, ilvl: Math.max(1, base.minIlvl ?? 1) });
     offers.push({ item, price: listPrice(def, item), stock: -1 });
   }
   for (const entry of def.stock) {

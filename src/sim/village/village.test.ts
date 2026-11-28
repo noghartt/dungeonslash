@@ -306,11 +306,11 @@ describe('village', () => {
     const offered = new Set(getShopState(state, 'market')!.offers.map((o) => o.item.baseId));
     const classes = new Map<string, number>();
     for (const b of ITEM_BASE_DEFS) {
-      if (b.minIlvl && b.minIlvl > 1) continue;
       const key = b.weapon ? `weapon:${b.weapon.type}` : b.armor && b.slots?.[0] ? `armor:${b.slots[0]}` : null;
       if (key) classes.set(key, Math.min(classes.get(key) ?? Infinity, b.value));
     }
     expect(classes.size).toBeGreaterThan(10);
+    expect(classes.has('weapon:scythe')).toBe(true);
     for (const [key, cheapest] of classes) {
       const hit = ITEM_BASE_DEFS.some((b) => offered.has(b.id) && b.value === cheapest && (b.weapon ? `weapon:${b.weapon.type}` : `armor:${b.slots?.[0]}`) === key);
       expect(hit, key).toBe(true);

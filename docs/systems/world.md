@@ -171,7 +171,8 @@ new map, keep everything) or `extract(state, 'boss')`.
   charity); a piece that does not fit the stash is put on the naked hero instead (equipment slots, pockets) and the
   log says so — nothing in the stash is ever displaced. A dead-broke hero of any origin can walk back in armed. Every
   origin's kit tools are shop staples, and the market always sells the cheapest base of every weapon type and armour
-  slot (`cheapestPerClass`, derived from the item data) (R4a).
+  slot (`cheapestPerClass`, derived from the item data; a class whose only base drops deeper — the scythe — is sold at
+  that base's item level) (R4a).
 * **Death debt** (ruling #376, contract-4): the patch-up is not free. The Gravedigger bills `DEATH_FEE_PCT` = 50 % of
   what the Surgeon (each mended wound's `surgeonCost`) and the Chapel (`stressReliefPrice` of the stress taken off)
   would have charged, at least `DEATH_FEE_MIN` = 25 gold, from banked gold at once (`gold` event `deathFee`); what
