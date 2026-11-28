@@ -5,7 +5,7 @@ import { PixelBuffer } from '../../pixel/buffer';
 import { LIGHT, type Light } from '../../pixel/light';
 import { tone, type Material } from '../../pixel/materials';
 import { INK, PAL } from '../../pixel/palette';
-import { stepTime, type BoneXf, type Part, type RigContext, type RigDef, type StumpFn } from '../../pixel/rig';
+import { dressedStump, stepTime, type BoneXf, type Part, type RigContext, type RigDef, type StumpFn } from '../../pixel/rig';
 import { HERO_SKELETON } from '../../pixel/styleframe/hero';
 import { along, HUMANOID_ATTACH, HUMANOID_PART_BONES, limb } from '../humanoid';
 import { RigActor, type RigActorDef, type RigActorState } from '../rig-actor';
@@ -57,6 +57,7 @@ function mangle(g: PixelBuffer, b: BoneXf, r: number): void {
 
 /** Living stump: wet torn ring, white bone end, fresh blood running off it. */
 const freshStump: StumpFn = (g, b, ctx) => {
+  if (dressedStump(g, b, ctx, 3)) return;
   const x = Math.round(b.x0);
   const y = Math.round(b.y0);
   g.fillEllipse(x - 3, y - 2, 6, 5, BL[4]!);
@@ -64,6 +65,7 @@ const freshStump: StumpFn = (g, b, ctx) => {
   g.plot(x - 2, y - 2, BL[6]!);
   g.plot(x, y - 1, B[7]!);
   g.plot(x + 1, y - 1, B[5]!);
+  if (ctx.gore === 'reduced') return;
   const drip = 2 + (Math.floor(stepTime(ctx.t, 8) / 125) % 4);
   for (let i = 2; i < 2 + drip; i++) g.plot(x, y + i, i < 4 ? BL[5]! : BL[3]!);
 };
@@ -230,7 +232,8 @@ export function heroDef(look: HeroLook): RigActorDef {
         ...c!,
         overlay: (buf: PixelBuffer, t: number, origin: readonly [number, number], st: RigActorState) => {
           c!.overlay?.(buf, t, origin, st);
-          soak(buf, st.condition.bloodied ?? 0);
+          const gore = st.condition.gore ?? 'full';
+          soak(buf, gore === 'off' ? 0 : (st.condition.bloodied ?? 0) * (gore === 'reduced' ? 0.5 : 1));
           aura(buf, st);
         },
       },
