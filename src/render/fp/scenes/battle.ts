@@ -59,6 +59,11 @@ const SWING_LEAD = 150;
 const CORPSE = { x: BATTLE_CAMERA.x + RANK_DIST[1], y: 4.45 };
 
 const LINEUP: readonly SceneEnemyId[] = ['skeleton_soldier', 'ghoul', 'skeleton_soldier', 'bone_rat_swarm'];
+/**
+ * The swarm is ~1.5 units wide with its tails: at RANK_LANE[3] (+0.28) it would lie behind the ghoul and run its
+ * left end into the pier line, so it takes the open south half of the nave instead.
+ */
+const RANK4_LANE: Partial<Record<SceneEnemyId, number>> = { bone_rat_swarm: 0.8 };
 
 // ---- gore: the old stains of the room (simulated once) and the blow (replayed every loop) ----------------------
 
@@ -119,7 +124,8 @@ function battleHud(light: number, clock: number, foes: readonly StageEnemy[]): B
   const names = ['Skeleton Soldier', 'Ghoul', 'Skeleton Soldier', 'Bone Rat Swarm'];
   const plates: EnemyPlate[] = foes.map((f, r) => ({
     // the struck soldier's plate steps aside: what happens over its shoulders is the frame
-    x: f.plate.x + (r === 0 && struck ? 34 : 0),
+    // … and the swarm's hangs over the half of it the ghoul does not hide
+    x: f.plate.x + (r === 0 && struck ? 34 : r === 3 ? 22 : 0),
     y: f.plate.y,
     rank: r,
     name: names[r]!,
@@ -196,7 +202,7 @@ function battle(light: number, tMs: number): ComposedScene {
 
   // the enemies by rank; rank 1 loses its head at BLOW
   const states: FpEnemyState[] = [struck ? 'decapitated' : 'idle', 'idle', 'idle', 'idle'];
-  const foes = LINEUP.map((id, r) => st.enemy(id, r as 0 | 1 | 2 | 3, states[r]!, { seed: r * 5 + 1 }));
+  const foes = LINEUP.map((id, r) => st.enemy(id, r as 0 | 1 | 2 | 3, states[r]!, { seed: r * 5 + 1, lane: RANK4_LANE[id] !== undefined && r === 3 ? RANK4_LANE[id] : undefined }));
   // the one that fell earlier
   const corpse = sceneEnemy('ghoul', 1, 'dead', 0);
   st.sprites.push({ sprite: corpse.sprite, x: CORPSE.x, y: CORPSE.y, actor: true, flipX: true });
