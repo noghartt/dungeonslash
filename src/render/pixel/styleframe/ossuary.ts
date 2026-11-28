@@ -1263,7 +1263,7 @@ function decapitation(g: PixelBuffer, ex: Exchange, vx: number, floor: number): 
   const gibT = ex.ct - IMPACT;
   drawBurst(g, burst, gibT, g);
   const skull = skullGib();
-  const f = gibFlight(gibT, cut[0], cut[1] - 6, 0.06, -0.22, 0.012, floor - 6);
+  const f = gibFlight(gibT, cut[0], cut[1] - 6, 0.035, -0.13, 0.012, floor - 6, 0.0009);
   g.blitRotated(skull.buf, skull.pivot[0], skull.pivot[1], Math.round(f.x), Math.round(f.y), f.angle);
 }
 

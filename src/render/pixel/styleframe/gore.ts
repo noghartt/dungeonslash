@@ -268,9 +268,10 @@ export interface GibFlight {
 /**
  * Deterministic gib trajectory: launched from (x0, y0) with velocity (vx, vy) px/ms and spin (rad/ms), lands on
  * `floorY` (the gib's resting centre line), bounces once (30 %), rolls with friction, then rests. Pure function of t.
+ * Heavy gibs read better with ~2x droplet gravity (they must land within ~0.6 s).
  */
-export function gibFlight(t: number, x0: number, y0: number, vx: number, vy: number, spin: number, floorY: number): GibFlight {
-  const g = GRAV;
+export function gibFlight(t: number, x0: number, y0: number, vx: number, vy: number, spin: number, floorY: number, gravity = GRAV): GibFlight {
+  const g = gravity;
   const snap = (a: number) => Math.round(a / (Math.PI / 4)) * (Math.PI / 4);
   t = Math.max(0, t);
   // first contact: y0 + vy t + g t^2 / 2 = floorY
