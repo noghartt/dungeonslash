@@ -360,7 +360,7 @@ export function muzzleLight(hands: readonly ViewModelFrame[], camera: FpCamera):
   const f = hands.find((h) => h.flash)?.flash;
   if (!f) return null;
   const p = ahead(camera, 0.35, -0.12);
-  return { x: p.x, y: p.y, z: 0.42, radius: 7.5, color: f.color, intensity: 1.5 * f.intensity, falloff: 1.1, shadow: false };
+  return { x: p.x, y: p.y, z: 0.42, radius: 6, color: f.color, intensity: 1.15 * f.intensity, falloff: 1.25, shadow: false };
 }
 
 /** Clamp a finished frame to the palette (HUD veils and blends may leave it). */

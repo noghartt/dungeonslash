@@ -7,12 +7,15 @@
 // Every scene is a pure function of tMs (t = 0 is the most telling frame).
 
 import { BATTLE_SCENES } from './battle';
+import { CATHEDRAL_SCENES } from './cathedral';
 import { CORRIDOR_SCENES } from './corridor';
+import { INVENTORY_SCENES } from './inventory';
+import { ROOM_SCENES } from './rooms';
 import type { FpSceneDef } from './scene';
 
 export { renderScene, renderSceneTimed, type ComposedScene, type FpSceneDef } from './scene';
 
-export const FP_SCENES: readonly FpSceneDef[] = [...CORRIDOR_SCENES, ...BATTLE_SCENES];
+export const FP_SCENES: readonly FpSceneDef[] = [...CORRIDOR_SCENES, BATTLE_SCENES[0]!, ...ROOM_SCENES, ...CATHEDRAL_SCENES, ...INVENTORY_SCENES, ...BATTLE_SCENES.slice(1)];
 
 export function fpScene(id: string): FpSceneDef {
   const s = FP_SCENES.find((d) => d.id === id);
