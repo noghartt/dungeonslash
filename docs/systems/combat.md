@@ -223,6 +223,13 @@ re-announced, so the plates stay honest. A flurry (`random` scope) announces its
   an eyeless hero for exactly that long: `tally.heroBlind`); `freeHand` (a usable arm whose hand
   holds nothing; a two-hander fills both); `bothArms`; `catalyst` in a usable off hand; the stress window; `blood`
   (torso HP > the price); `corpse` on the field (never outside a fight).
+* **Sealed slots** (contract-5): a prepared slot whose index is at or beyond the `scrollSlots` stat cannot be
+  cast from, in or out of a fight, and the stat is read at that moment (a concussion taken mid-fight seals the
+  slot at once; nothing is moved). Tactic rules skip a sealed copy and use another copy in an open slot if there
+  is one; `castScroll` on a sealed slot is rejected with `requirements` (at the command, and again when its turn
+  comes: `spellFailed` with `attribute`); `checkSpellRequirements(hero, spell, form, state?, slot?)` reports the
+  seal as `attribute` — for that slot when `slot` is given, otherwise when every prepared copy of the spell in
+  that form is sealed; `validateTactics` warns "its scroll slot is sealed".
 * **Belt items**: only consumables usable in combat; a stack shrinks by one (`uses > 1`: counted in
   `ItemInstance.charges`); a lantern hanging on the belt is not an action. Run-level effects (feed, extract,
   gold…) do nothing in a fight; `coatWeapon` coats the main hand (the coating loses one fight at the end of each
