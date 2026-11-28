@@ -29,7 +29,7 @@ sim area. Every later conflict (a UI that needs a field, a rule that needs a new
 * **`src/sim/<area>/index.ts` stubs** exported the final signatures from day one and threw
   `notImplemented('sim/<area>.<fn>')` (`src/core/errors.ts`); owners replaced bodies without changing signatures.
   `sim/defaults.ts` supplies neutral constructors (`emptyGameState`, `blankHero`, `healthyBody`…) for tests and the
-  shell. `sim/dungeon`, `sim/run` and `sim/village` are still stubs at the time of writing (world work in progress).
+  shell. Every area is implemented now (sim-world was last, `426b9c4`); the signatures never changed.
 * **Change process (additive only).** Owners may add a type, an optional field or an id at the end, in a clearly
   separate block, and must report it in their `[done]` post; they never rename or delete. Gaps found by reviewers
   are batched into numbered rounds landed by `foundation`, then everyone merges main:
@@ -37,6 +37,7 @@ sim area. Every later conflict (a UI that needs a field, a rule that needs a new
   pouch rules, hero-side ranks, `AfterFight`/`previous`/`attempts`, event gates, tactic conditions) and contract-3
   (`e5b9874`: comment-only ruling that event prices are paid on choice, ADR 0016). Comments tagged `contract-N` in
   `types.ts` mark each addition and its rule.
+* Later additions follow the same rule and are marked in place (`RoomState.used?`, `RunState.start?` by sim-world).
 * `scripts/check-boundaries.mjs` keeps `sim/` and `data/` DOM-free and deterministic (ADR 0010).
 
 ## Consequences
@@ -44,8 +45,8 @@ sim area. Every later conflict (a UI that needs a field, a rule that needs a new
 * All areas could be written and reviewed against fixed signatures; the UI could be built before the sim existed.
 * `types.ts` (≈2300 lines) is a merge hot spot and a reading burden; its comments carry rules that
   `docs/systems/*.md` repeat, so the two must be updated together.
-* Contract comments sometimes describe behaviour whose implementation has not landed (`AfterFight` and the flee
-  flow, ADR 0015, belong to `sim/run`). The migrations table is `GAME_MIGRATIONS` in `src/app/store.ts`
+* Contract comments carry rules that the implementation must honour and the docs repeat (`AfterFight` and the flee
+  flow, ADR 0015, are implemented in `sim/run/fight.ts`). The migrations table is `GAME_MIGRATIONS` in `src/app/store.ts`
   (the `GAME_STATE_VERSION` comment still names `core/save.ts`).
 * Additive-only means superseded shapes stay: `createCombat` still takes a `GenContext` whose `rng` is never used
   (contract-2 moved the fight's randomness to `CombatState.rng`).
