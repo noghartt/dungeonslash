@@ -133,14 +133,14 @@ export function DungeonSelectScreen(_props: ScreenProps) {
                       {deepest > 0 ? `Depth ${deepest}` : 'Unexplored'}
                     </span>
                   </div>
-                  {(d.dangerTier !== null || d.recommendedLevel !== null) && (
+                  {(d.dangerTier !== null || d.recommendedLevelLabel !== null) && (
                     <div
                       class={`ds-dungeon-card__danger ${underLeveled ? 'ds-dungeon-card__danger--high' : ''}`}
                       data-testid={`dungeon_select-danger-${d.id}`}
                       data-underleveled={String(underLeveled)}
                     >
                       <span>{d.dangerTier ? `Danger: ${d.dangerTier}` : 'Danger'}</span>
-                      {d.recommendedLevel !== null && <span>Rec. Lv {d.recommendedLevel}+</span>}
+                      {d.recommendedLevelLabel !== null && <span>Rec. {d.recommendedLevelLabel}</span>}
                     </div>
                   )}
                 </div>

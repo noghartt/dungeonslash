@@ -12,15 +12,17 @@ import { countItems, heroGrids } from '../../sim/inventory';
 import { loadoutWarnings } from '../../sim/run';
 import type { LoadoutWarning } from '../../sim/run';
 import { computeStats } from '../../sim/stats';
-import type { DungeonDef, GameState } from '../../sim/types';
+import type { DungeonDef, GameState, IntRange } from '../../sim/types';
 
 export type { LoadoutWarning };
 
-/** Additive danger/tier fields accepted from `DungeonDef` once sim-world/foundation add them (#661). */
+/**
+ * Accepts both contract-6 (`recommendedLevel?: number`, `dangerTier?: 1..5`) and
+ * contract-7 (`recommendedLevel?: number | IntRange`).
+ */
 export interface DungeonTierFields {
-  readonly recommendedLevel?: number;
-  readonly tier?: number | string;
-  readonly dangerTier?: string;
+  readonly recommendedLevel?: number | IntRange;
+  readonly dangerTier?: 1 | 2 | 3 | 4 | 5 | string;
 }
 
 export interface DungeonCardInfo {
@@ -33,10 +35,12 @@ export interface DungeonCardInfo {
   readonly enemyNames: readonly string[];
   readonly firstBossName: string | null;
   readonly favouredTags: readonly TagId[];
-  /** Danger tier label from `DungeonDef` (`dangerTier` or `tier`), or null when not declared in data. */
+  /** Danger tier label from `DungeonDef.dangerTier`, or null when omitted. */
   readonly dangerTier: string | null;
-  /** Recommended hero level from `DungeonDef.recommendedLevel`, or null when not declared in data. */
+  /** Minimum recommended hero level from `DungeonDef.recommendedLevel` (used to flag under-levelled heroes). */
   readonly recommendedLevel: number | null;
+  /** Display text for `DungeonDef.recommendedLevel` ("Lv 4+" or "Lv 4–6"), or null when omitted. */
+  readonly recommendedLevelLabel: string | null;
 }
 
 const CREATURE_TAG_LABEL: Readonly<Record<CreatureTag, string>> = {
@@ -83,27 +87,41 @@ function deriveEnemyNames(enemyIds: readonly string[], eliteIds: readonly string
   });
 }
 
-function formatDangerTier(raw: DungeonTierFields): string | null {
-  const candidate = raw.dangerTier ?? raw.tier;
-  if (typeof candidate === 'string') {
-    const trimmed = candidate.trim();
+function formatDangerTier(tier: DungeonTierFields['dangerTier']): string | null {
+  if (typeof tier === 'string') {
+    const trimmed = tier.trim();
     return trimmed.length > 0 ? trimmed : null;
   }
-  if (typeof candidate === 'number' && Number.isFinite(candidate) && candidate >= 1) {
-    const n = Math.floor(candidate);
+  if (typeof tier === 'number' && Number.isFinite(tier) && tier >= 1) {
+    const n = Math.floor(tier);
     const roman = ROMAN_TIERS[n - 1];
     return roman ? `Tier ${roman}` : `Tier ${n}`;
   }
   return null;
 }
 
-export function toDungeonCardInfo(def: DungeonDef & DungeonTierFields): DungeonCardInfo {
+function parseRecommendedLevel(raw: DungeonTierFields['recommendedLevel']): { min: number | null; label: string | null } {
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 1) {
+    const n = Math.floor(raw);
+    return { min: n, label: `Lv ${n}+` };
+  }
+  if (Array.isArray(raw) && raw.length >= 2) {
+    const lo = Number(raw[0]);
+    const hi = Number(raw[1]);
+    if (Number.isFinite(lo) && lo >= 1) {
+      const min = Math.floor(lo);
+      const max = Number.isFinite(hi) && hi >= min ? Math.floor(hi) : min;
+      return { min, label: max > min ? `Lv ${min}–${max}` : `Lv ${min}` };
+    }
+  }
+  return { min: null, label: null };
+}
+
+export function toDungeonCardInfo(def: Omit<DungeonDef, 'recommendedLevel' | 'dangerTier'> & DungeonTierFields): DungeonCardInfo {
   const allEnemyIds = [...def.enemies, ...def.elites];
   const firstBossId = def.bosses[0];
   const firstBossName = firstBossId ? (findEnemy(firstBossId)?.name ?? titleWords(firstBossId)) : null;
-  const rec = typeof def.recommendedLevel === 'number' && Number.isFinite(def.recommendedLevel) && def.recommendedLevel >= 1
-    ? Math.floor(def.recommendedLevel)
-    : null;
+  const rec = parseRecommendedLevel(def.recommendedLevel);
   return {
     id: def.id,
     name: def.name,
@@ -114,13 +132,14 @@ export function toDungeonCardInfo(def: DungeonDef & DungeonTierFields): DungeonC
     enemyNames: deriveEnemyNames(allEnemyIds, def.elites),
     firstBossName,
     favouredTags: def.favouredTags,
-    dangerTier: formatDangerTier(def),
-    recommendedLevel: rec,
+    dangerTier: formatDangerTier(def.dangerTier),
+    recommendedLevel: rec.min,
+    recommendedLevelLabel: rec.label,
   };
 }
 
 export function listDungeons(): DungeonCardInfo[] {
-  return DUNGEON_DEFS.map((def) => toDungeonCardInfo(def as DungeonDef & DungeonTierFields));
+  return DUNGEON_DEFS.map((def) => toDungeonCardInfo(def));
 }
 
 export function dungeonName(id: DungeonId): string {

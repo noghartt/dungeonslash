@@ -44,14 +44,16 @@ describe('ui/village helpers', () => {
     expect(abbey.available).toBe(false);
     expect(abbey.enemyFamilies).toEqual([]); // post-MVP creatures have no EnemyDefs yet
 
-    // Additive DungeonDef danger tier & recommendedLevel fields (#661)
+    // Additive DungeonDef dangerTier & recommendedLevel fields (contract-6 number + contract-7 IntRange)
     const rawCathedral = DUNGEON_DEFS.find((d) => d.id === 'crimson_cathedral')!;
-    const withNumTier = toDungeonCardInfo({ ...rawCathedral, tier: 2, recommendedLevel: 4 });
+    const withNumTier = toDungeonCardInfo({ ...rawCathedral, dangerTier: 2, recommendedLevel: 4 });
     expect(withNumTier.dangerTier).toBe('Tier II');
     expect(withNumTier.recommendedLevel).toBe(4);
-    const withStrTier = toDungeonCardInfo({ ...rawCathedral, dangerTier: 'High', recommendedLevel: 5 });
-    expect(withStrTier.dangerTier).toBe('High');
-    expect(withStrTier.recommendedLevel).toBe(5);
+    expect(withNumTier.recommendedLevelLabel).toBe('Lv 4+');
+    const withRange = toDungeonCardInfo({ ...rawCathedral, dangerTier: 3, recommendedLevel: [4, 6] });
+    expect(withRange.dangerTier).toBe('Tier III');
+    expect(withRange.recommendedLevel).toBe(4);
+    expect(withRange.recommendedLevelLabel).toBe('Lv 4–6');
   });
 
   it('builds notices strictly from state (shops restocked requires matching shop record)', () => {
