@@ -616,19 +616,21 @@ export function unprepareScroll(state: GameState, index: number): Result {
 export type SortKey = 'kind' | 'size' | 'name' | 'value';
 
 const area = (item: ItemInstance): number => baseOf(item).size.w * baseOf(item).size.h;
+/** Locale-independent string order (code units), so sorting is the same on every machine. */
+const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 function sortOrder(by: SortKey): (a: ItemInstance, b: ItemInstance) => number {
   const kind = (i: ItemInstance): number => ITEM_KINDS.indexOf(baseOf(i).kind);
   const rarity = (i: ItemInstance): number => RARITIES.indexOf(i.rarity);
   const tie = (a: ItemInstance, b: ItemInstance): number =>
-    area(b) - area(a) || baseOf(b).size.h - baseOf(a).size.h || itemName(a).localeCompare(itemName(b)) || a.baseId.localeCompare(b.baseId) || rarity(b) - rarity(a) || b.stack - a.stack || a.id.localeCompare(b.id);
+    area(b) - area(a) || baseOf(b).size.h - baseOf(a).size.h || cmp(itemName(a), itemName(b)) || cmp(a.baseId, b.baseId) || rarity(b) - rarity(a) || b.stack - a.stack || cmp(a.id, b.id);
   switch (by) {
     case 'kind':
       return (a, b) => kind(a) - kind(b) || tie(a, b);
     case 'size':
       return tie;
     case 'name':
-      return (a, b) => itemName(a).localeCompare(itemName(b)) || tie(a, b);
+      return (a, b) => cmp(itemName(a), itemName(b)) || tie(a, b);
     case 'value':
       return (a, b) => itemValue(b) - itemValue(a) || tie(a, b);
   }

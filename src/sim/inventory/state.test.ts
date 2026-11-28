@@ -630,3 +630,27 @@ describe('sortGrid', () => {
     expect(sortGrid(k.state, bag.id)).toMatchObject({ ok: false, reason: 'in_combat' });
   });
 });
+
+describe('sortGrid when the re-pack does not fit (rev-sim #181)', () => {
+  it('returns no_space and leaves the whole state unchanged', () => {
+    const k = villageKit();
+    const bag = backpack(k); // 4×3, packed by hand in a way first-fit cannot reproduce
+    k.put(bag, k.make('bearded_axe'), 1, 0, true);
+    k.put(bag, k.make('longsword'), 0, 2, true);
+    k.put(bag, k.make('ruby'), 0, 0);
+    const before = snap(k.state);
+    for (const by of ['kind', 'size', 'name', 'value'] as const) {
+      expect(sortGrid(k.state, bag.id, by)).toMatchObject({ ok: false, reason: 'no_space' });
+      expect(snap(k.state)).toBe(before);
+    }
+  });
+
+  it('orders names by code units, independent of the system locale', () => {
+    const k = villageKit();
+    const stash = k.state.village.stash;
+    k.put(stash, k.make('cursed_idol'), 5, 5);
+    k.put(stash, k.make('chainmail'), 0, 6);
+    expect(sortGrid(k.state, 'stash', 'name')).toMatchObject({ ok: true });
+    expect(stash.items.map((p) => p.item.baseId)).toEqual(['chainmail', 'cursed_idol']);
+  });
+});
