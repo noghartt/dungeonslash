@@ -111,6 +111,20 @@ export interface StageEnemy extends SceneEnemy {
   billboard: FpBillboard;
 }
 
+/**
+ * A geometric ladder of sprite scales (six rungs per octave, so a snapped sprite is drawn within ±6 % of its
+ * size). A camera that MOVES asks for props on the ladder: a few scales per prop instead of a new sprite at every
+ * step (fp/env re-renders a prop for every new scale). A camera standing in a cell keeps the exact scale: 1:1 blits.
+ */
+export function ladderScale(pxPerUnit: number): number {
+  return 2 ** (Math.round(Math.log2(pxPerUnit) * 6) / 6);
+}
+
+export interface StageOptions {
+  /** generate props and flames on the `ladderScale` rungs instead of exactly for their distance (moving camera) */
+  snapScales?: boolean;
+}
+
 export class Stage {
   readonly sprites: FpBillboard[] = [];
   readonly points: FpPoint[] = [];
@@ -126,6 +140,7 @@ export class Stage {
     /** light meter 0..100 */
     readonly light: number,
     readonly tMs: number,
+    readonly options: StageOptions = {},
   ) {
     this.band = lightBand(light);
     this.fx = Math.cos(camera.angle);
@@ -137,9 +152,10 @@ export class Stage {
     return (x - this.camera.x) * this.fx + (y - this.camera.y) * this.fy;
   }
 
-  /** Sprite density that blits 1:1 at (x, y). */
+  /** Sprite density that blits 1:1 at (x, y) (the nearest `ladderScale` rung when the stage snaps scales). */
   ppu(x: number, y: number): number {
-    return FP_FOCAL / Math.max(0.3, this.depth(x, y));
+    const exact = FP_FOCAL / Math.max(0.3, this.depth(x, y));
+    return this.options.snapScales ? ladderScale(exact) : exact;
   }
 
   /** (x, y) moved `right` along the camera's right axis and `toward` the camera (world units). */

@@ -10,7 +10,7 @@ import { dustMotes } from '../fx';
 import { drawExplorationHud, type ExplorationHud, type Minimap } from '../hud/exploration';
 import { ossuaryTex } from './assets';
 import { lightShaft } from './dressing';
-import { Stage, drawHands, handsOf, handsTint } from './kit';
+import { Stage, drawHands, handsOf, handsTint, type StageOptions } from './kit';
 import type { ComposedScene, FpSceneDef } from './scene';
 
 // Layout (north up; the camera stands at C looking east):
@@ -114,11 +114,11 @@ export function explorationHud(light: number, where = 'OSSUARY'): ExplorationHud
 }
 
 /** Stage the corridor (shared by the three light variants and the inventory scene). */
-export function stageCorridor(light: number, tMs: number, camera: FpCamera = CORRIDOR_CAMERA): Stage {
+export function stageCorridor(light: number, tMs: number, camera: FpCamera = CORRIDOR_CAMERA, options: StageOptions = {}): Stage {
   const band = lightBand(light);
   const map = ossuaryCorridorMap(band);
   const t = ossuaryTex();
-  const st = new Stage(map, camera, light, tMs);
+  const st = new Stage(map, camera, light, tMs, options);
   st.hero(LIGHT.lantern);
 
   // sconces: the gallery (right, then left in the fog), the chamber behind the gate
@@ -204,7 +204,8 @@ export function walkCamera(tMs: number): FpCamera {
 function walk(tMs: number): ComposedScene {
   const light = 100;
   const camera = walkCamera(tMs);
-  const st = stageCorridor(light, tMs, camera);
+  // between cells the props come off the scale ladder; standing in a cell they are exact (1:1)
+  const st = stageCorridor(light, tMs, camera, { snapScales: (camera.x - CORRIDOR_CAMERA.x) % 1 !== 0 });
   const hands = handsOf({ origin: 'gravedigger', light, tMs });
   const bob = (camera.horizon ?? 128) - 128;
   return {

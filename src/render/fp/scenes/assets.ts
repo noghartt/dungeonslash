@@ -13,7 +13,8 @@ import { PixelBuffer } from '../../pixel/buffer';
 import { INK, PAL } from '../../pixel/palette';
 import { TEX, type FpSprite, type FpTexture } from '../types';
 import { fpEnemyBlood, fpEnemyDistance, fpEnemyHeight, renderFpEnemy, renderFpGib, type FpEnemyId, type FpEnemyState, type FpGibPart, type FpRank } from '../actors';
-import { cathedralTextures, ossuaryTextures, renderProp, type PropId } from '../env';
+import { ArtCache } from '../../pixel/cache';
+import { PROP_INFO, TEXTURE_FLAMES, cathedralTextures, ossuaryTextures, renderProp, type PropId } from '../env';
 import { dressing, type DressingId } from './dressing';
 
 // ---- textures ---------------------------------------------------------------------------------------------------
@@ -52,10 +53,12 @@ export interface OssuaryTextures {
 }
 
 export interface CathedralTextures {
-  /** wainscot, red marble ashlar */
+  /**
+   * The plain bay: carved wainscot under grey ashlar run with old blood. (Red marble is fp/env's most saturated
+   * surface: the scenes keep it to what fp/env built it into — the glass surrounds, the wainscot's top course,
+   * the checker of the aisle — and use no plain `red_marble_ashlar` bay, so blood stays the reddest thing.)
+   */
   wall: WallStack;
-  /** the same with old blood down the ashlar */
-  wallBloody: WallStack;
   /** a bay with a stained-glass lancet (emissive), two tiles tall over the wainscot */
   window: WallStack;
   /** clustered column */
@@ -65,9 +68,12 @@ export interface CathedralTextures {
   /** crimson banners hung on the wall / rows of flagellant hooks */
   banners: WallStack;
   hooks: WallStack;
+  /** checker marble (the aisle and the altar dais) */
   floor: FpTexture;
   /** checker marble with the blood channel running east–west (along x) */
   channel: FpTexture;
+  /** plain flagstones under the pews */
+  floorPlain: FpTexture;
   ceiling: FpTexture;
   wallHeight: number;
 }
@@ -119,6 +125,12 @@ function quarterTurn(t: FpTexture): FpTexture {
   return tileOf(`${t.id}_ew`, buf, em);
 }
 
+/** Where fp/env baked the niche's candle flame (TEXTURE_FLAMES), as a place on a 1.25-unit wall face. */
+function nicheFlameOf(): { u: number; z: number } {
+  const f = TEXTURE_FLAMES.skull_niche?.[0] ?? { u: TEX / 2, v: 14 };
+  return { u: f.u / TEX, z: 1.25 - f.v / TEX };
+}
+
 let ossuary: OssuaryTextures | undefined;
 let cathedral: CathedralTextures | undefined;
 
@@ -141,8 +153,8 @@ export function ossuaryTex(): OssuaryTextures {
     ceiling: t.barrel_vault,
     ceilingAlt: t.ceiling_bones,
     wallHeight: 1.25,
-    // env TEXTURE_FLAMES.skull_niche: texel (32, 14) of the feature tile, which stands on the 0.25 course
-    nicheFlame: { u: 32 / TEX, z: 1.25 - 14 / TEX },
+    // env TEXTURE_FLAMES.skull_niche: a texel of the feature tile, which stands on the 0.25 course
+    nicheFlame: nicheFlameOf(),
   };
   return ossuary;
 }
@@ -151,15 +163,15 @@ export function cathedralTex(): CathedralTextures {
   if (cathedral) return cathedral;
   const t = cathedralTextures();
   cathedral = {
-    wall: [t.wainscot, t.red_marble_ashlar],
-    wallBloody: [t.wainscot, t.blood_stained_ashlar, t.red_marble_ashlar],
+    wall: [t.wainscot, t.blood_stained_ashlar],
     window: [t.wainscot, t.lancet_window],
     column: [t.column_cluster],
     apse: [t.wainscot, t.blood_stained_ashlar, t.rose_window],
-    banners: [t.wainscot, t.banner_wall, t.red_marble_ashlar],
-    hooks: [t.wainscot, t.flagellant_hooks, t.red_marble_ashlar],
+    banners: [t.wainscot, t.banner_wall, t.blood_stained_ashlar],
+    hooks: [t.wainscot, t.flagellant_hooks, t.blood_stained_ashlar],
     floor: t.checker_marble,
     channel: quarterTurn(t.blood_channel),
+    floorPlain: ossuaryTextures().flagstone,
     ceiling: t.rib_vault,
     wallHeight: 3,
   };
@@ -222,9 +234,14 @@ export function hasFlames(id: ScenePropId): boolean {
  */
 export function sceneProp(id: ScenePropId, pxPerUnit: number, tMs = 0, seed = 1): FpSprite {
   const env = ENV_PROP[id];
-  if (env) return renderProp(env, pxPerUnit, tMs);
-  return dressing(id as DressingId, pxPerUnit, tMs, seed);
+  if (!env) return dressing(id as DressingId, pxPerUnit, tMs, seed);
+  // Props that sway or glint are re-rendered by fp/env per animation frame (its cache holds them). Everything that
+  // does not move is kept here, so that churn never evicts a static prop (some cost several ms to repaint).
+  if (PROP_INFO[env].animated && tMs !== 0) return renderProp(env, pxPerUnit, tMs);
+  return still.get(`${env}:${pxPerUnit.toFixed(2)}`, () => renderProp(env, pxPerUnit, 0));
 }
+
+const still = new ArtCache<FpSprite>(1024);
 
 export interface Wick {
   /** flame base relative to the prop's origin, world units */

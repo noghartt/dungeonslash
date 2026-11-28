@@ -7,7 +7,7 @@ import { FP_ENEMY_IDS, fpEnemyDistance, fpEnemyHeight, renderFpEnemy, renderFpGi
 import { cathedralTex, flameProp, ossuaryTex, sceneProp, splitFlames } from './assets';
 import { nicheRows, walkCamera } from './corridor';
 import { DRESSING_IDS, dressing } from './dressing';
-import { Stage, candleLevel, mergeDecals, sconceLevel, stackPlates, wispToLayers } from './kit';
+import { Stage, candleLevel, ladderScale, mergeDecals, sconceLevel, stackPlates, wispToLayers } from './kit';
 
 const plain = (): PixelBuffer => new PixelBuffer(TEX, TEX).clear(PAL.stone[5]!);
 const map = () =>
@@ -47,6 +47,23 @@ describe('Stage', () => {
     const b = st.put((ppu) => ({ buf: new PixelBuffer(2, 2).clear(INK), ox: 1, oy: 1, pxPerUnit: ppu }), 4, 1.5);
     expect(st.depth(4, 1.5)).toBeCloseTo(2.5);
     expect(b.sprite.pxPerUnit).toBeCloseTo(FP_FOCAL / 2.5);
+  });
+
+  it('a moving camera takes its props off the scale ladder: few scales, each within 6 % of the exact one', () => {
+    const rungs = new Set<number>();
+    for (let d = 0.6; d < 12; d += 0.01) {
+      const exact = FP_FOCAL / d;
+      const snapped = ladderScale(exact);
+      expect(Math.abs(snapped / exact - 1)).toBeLessThan(0.06);
+      rungs.add(Math.round(snapped * 1000));
+    }
+    expect(rungs.size).toBeLessThan(28);
+    const st = new Stage(map(), camera, 100, 0, { snapScales: true });
+    expect(st.ppu(4.03, 1.5)).toBe(st.ppu(4.1, 1.5));
+    expect(st.ppu(4.03, 1.5)).toBe(ladderScale(FP_FOCAL / 2.53));
+    // the sprite keeps its own scale, so the renderer still draws it at the right size
+    const b = st.put((ppu) => ({ buf: new PixelBuffer(2, 2).clear(INK), ox: 1, oy: 1, pxPerUnit: ppu }), 4.03, 1.5);
+    expect(b.sprite.pxPerUnit).toBe(st.ppu(4.03, 1.5));
   });
 
   it('shift moves along the camera right axis and toward the camera', () => {

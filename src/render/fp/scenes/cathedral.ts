@@ -17,16 +17,17 @@ import { hookChain } from './dressing';
 import { Stage, drawHands, handsOf, handsTint, mergeDecals, muzzleLight, type StageEnemy } from './kit';
 import type { ComposedScene, FpSceneDef } from './scene';
 
-// The nave runs east: rows 2–4 are the nave (3 wide), W = a window bay, A = the apse wall behind the altar. It is
+// The nave runs east: rows 2–4 are the nave (3 wide; marble aisle with the blood channel, flagstones under the pews,
+// a marble dais before the altar), W = a window bay, b / h = banner and hook bays, A = the apse wall. It is
 // kept short on purpose: the apse wall stands 6.4 cells from the camera so it fills the frame's height, and the
 // vicar at the altar steps is exactly at rank-4 distance (his sprite blits 1:1).
 const ROWS = [
   '#########',
-  '##kWbWhWk',
-  '#.......P',
+  '####WbWh#',
+  '#ssssss.P',
   '#cccccc.A',
-  '#.......P',
-  '##kWhWbWk',
+  '#ssssss.P',
+  '####WhWb#',
   '#########',
 ];
 const NAVE_Y = 3.5;
@@ -44,13 +45,13 @@ export function cathedralNaveMap(): FpMap {
     rows: ROWS,
     legend: {
       '#': { wall: t.wall },
-      k: { wall: t.wallBloody },
       W: { wall: t.window },
       b: { wall: t.banners },
       h: { wall: t.hooks },
       A: { wall: t.apse },
       P: { wall: t.column },
       c: { floor: t.channel },
+      s: { floor: t.floorPlain },
     },
     floor: t.floor,
     ceiling: t.ceiling,
@@ -91,11 +92,11 @@ function dressNave(st: Stage, o: { pews?: readonly number[]; hooks?: boolean } =
   // the glass: a blood-red pool inside every lancet (the north ones lean violet)
   for (const w of fpCells(map, 'W')) {
     const north = w.cy < 3;
-    const l: FpLightEx = { x: w.x, y: north ? w.cy + 1.24 : w.cy - 0.24, z: 1.7, radius: 2.7, color: north ? [0.8, 0.35, 0.75] : LIGHT.blood, intensity: 0.75, falloff: 1.5 };
+    const l: FpLightEx = { x: w.x, y: north ? w.cy + 1.24 : w.cy - 0.24, z: 1.7, radius: 2.5, color: north ? [0.8, 0.35, 0.75] : LIGHT.blood, intensity: 0.65, falloff: 1.5 };
     st.lights.push(l);
   }
   // the rose over the altar
-  const rose: FpLightEx = { x: 7.76, y: NAVE_Y, z: 2.2, radius: 3.4, color: LIGHT.blood, intensity: 0.85, falloff: 1.4 };
+  const rose: FpLightEx = { x: 7.76, y: NAVE_Y, z: 2.2, radius: 3.2, color: LIGHT.blood, intensity: 0.75, falloff: 1.4 };
   st.lights.push(rose);
   // pews in rows either side of the aisle
   for (const d of o.pews ?? [2.25, 3.15]) {
