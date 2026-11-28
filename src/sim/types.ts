@@ -2293,8 +2293,13 @@ export interface TacticProblem {
   /** Index of the rule in the list. */
   index: number;
   ruleId: InstanceId;
-  /** `error`: the rule can never work (unknown id, malformed); `warning`: not usable with the current loadout. */
-  severity: 'error' | 'warning';
+  /**
+   * `error`: the rule can never work (unknown id, malformed); `warning`: not usable with the current loadout (no
+   * weapon grants the skill, the hand is gone, the scroll slot is sealed); `info` (sim-combat addition, additive):
+   * the rule only WAITS for something the hero does not carry yet — an item that is not on the belt, a spell
+   * that is not prepared. Default rule lists name such things on purpose; show them muted, not as a fault.
+   */
+  severity: 'error' | 'warning' | 'info';
   message: string;
 }
 
