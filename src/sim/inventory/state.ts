@@ -1,0 +1,548 @@
+/**
+ * State level: find player-owned items and grids in a `GameState` and move them between places, enforcing the
+ * access table on `InventoryAccess` (types.ts) for source and target. Every action runs inside a `Tx` and rolls
+ * back on failure, so `{ ok: false }` leaves the state untouched; `canPlace` is a dry run of `moveItem`.
+ */
+import { nextId } from '../../core/ids';
+import { EQUIP_SLOTS } from '../../data/ids';
+import type { EquipSlot } from '../../data/ids';
+import { baseOf } from '../items/query';
+import type {
+  FailReason,
+  GameState,
+  Grid,
+  GridId,
+  Hero,
+  InstanceId,
+  InventoryAccess,
+  ItemInstance,
+  ItemLocation,
+  ItemTarget,
+  PlacementCheck,
+  Result,
+} from '../types';
+import { autoPlaceTx, checkGrid, placementOf, rotateInGrid, stackRoom } from './grid';
+import { canEquip, isTwoHanded, stowTx } from './hero';
+import { Tx } from './tx';
+
+type Root = 'hero' | 'scrolls' | 'stash' | 'loot';
+
+const ok = <T>(value: T): Result<T> => ({ ok: true, value });
+const no = <T = never>(reason: FailReason, message?: string): Result<T> => (message ? { ok: false, reason, message } : { ok: false, reason });
+
+interface Located {
+  item: ItemInstance;
+  location: ItemLocation;
+  /** The grid holding it (grid locations). */
+  grid: Grid | null;
+}
+
+function searchGrid(grid: Grid, itemId: InstanceId): Located | null {
+  for (const p of grid.items) {
+    if (p.item.id === itemId) return { item: p.item, location: { kind: 'grid', gridId: grid.id, x: p.x, y: p.y }, grid };
+    if (p.item.contents) {
+      const inner = searchGrid(p.item.contents, itemId);
+      if (inner) return inner;
+    }
+  }
+  return null;
+}
+
+/** Find a player-owned item and its immediate location (equipment, scroll slots, hero grids, stash, loot). */
+export function locate(state: GameState, itemId: InstanceId): Located | null {
+  const hero = state.hero;
+  if (hero) {
+    for (const slot of EQUIP_SLOTS) {
+      const item = hero.inventory.equipment[slot];
+      if (!item) continue;
+      if (item.id === itemId) return { item, location: { kind: 'equip', slot }, grid: null };
+      if (item.contents) {
+        const inner = searchGrid(item.contents, itemId);
+        if (inner) return inner;
+      }
+    }
+    const scrolls = hero.inventory.scrolls;
+    for (let index = 0; index < scrolls.length; index++) {
+      const s = scrolls[index];
+      if (s && s.id === itemId) return { item: s, location: { kind: 'scroll', index }, grid: null };
+    }
+    const inPockets = searchGrid(hero.inventory.pockets, itemId);
+    if (inPockets) return inPockets;
+  }
+  const inStash = searchGrid(state.village.stash, itemId);
+  if (inStash) return inStash;
+  const loot = state.run?.room?.loot;
+  if (loot) return searchGrid(loot, itemId);
+  return null;
+}
+
+/**
+ * Find a grid by id among the player's places: hero grids, stash, room loot and any container item inside them.
+ * Shop stock is not searched (see `ItemLocation`).
+ */
+export function findGrid(state: GameState, gridId: GridId): Grid | null {
+  if (gridId === 'pockets') return state.hero?.inventory.pockets ?? null;
+  if (gridId === 'stash') return state.village.stash;
+  if (gridId === 'loot') return state.run?.room?.loot ?? null;
+  const m = /^item:(.+)$/.exec(gridId);
+  if (!m || m[1] === undefined) return null;
+  return locate(state, m[1])?.item.contents ?? null;
+}
+
+/**
+ * Find a player-owned item by id and say where it is: equipment, prepared scrolls, hero grids, stash, room loot,
+ * nested containers. Items in shop stock / buyback are NOT found: use `getShopState` (sim/village).
+ */
+export function findItem(state: GameState, itemId: InstanceId): { item: ItemInstance; location: ItemLocation } | null {
+  const found = locate(state, itemId);
+  return found ? { item: found.item, location: found.location } : null;
+}
+
+function rootOfGrid(state: GameState, gridId: GridId): Root | null {
+  if (gridId === 'pockets') return state.hero ? 'hero' : null;
+  if (gridId === 'stash') return 'stash';
+  if (gridId === 'loot') return state.run?.room?.loot ? 'loot' : null;
+  const m = /^item:(.+)$/.exec(gridId);
+  if (!m || m[1] === undefined) return null;
+  const holder = locate(state, m[1]);
+  if (!holder || !holder.item.contents) return null;
+  return rootOfLocation(state, holder.location);
+}
+
+function rootOfLocation(state: GameState, loc: ItemLocation): Root | null {
+  if (loc.kind === 'grid') return rootOfGrid(state, loc.gridId);
+  if (!state.hero) return null;
+  return loc.kind === 'equip' ? 'hero' : 'scrolls';
+}
+
+function refersToLoot(place: ItemLocation | GridId): boolean {
+  return place === 'loot' || (typeof place === 'object' && place.kind === 'grid' && place.gridId === 'loot');
+}
+
+/**
+ * May inventory actions touch this place right now? Implements the table on `InventoryAccess` (types.ts):
+ * stash only in the village, room loot only while the room has a loot pile, scroll slots only in the village or
+ * a Rest room, nothing during a fight or after the run ended. A nested container inherits the rule of the place
+ * its outermost holder is in.
+ */
+export function canAccess(state: GameState, place: ItemLocation | GridId): InventoryAccess {
+  if (!state.hero) return no('invalid');
+  const run = state.run;
+  if (run) {
+    if (run.status === 'dead' || run.status === 'extracted') return no('not_in_run');
+    if (run.room?.phase === 'combat') return no('in_combat');
+  }
+  const root = typeof place === 'string' ? rootOfGrid(state, place) : rootOfLocation(state, place);
+  if (!root) {
+    if (refersToLoot(place)) return no(run ? 'unavailable' : 'not_in_run');
+    return no('not_found');
+  }
+  switch (root) {
+    case 'hero':
+    case 'loot':
+      return ok(undefined);
+    case 'scrolls':
+      return !run || run.room?.type === 'rest' ? ok(undefined) : no('unavailable');
+    case 'stash':
+      return run ? no('not_in_village') : ok(undefined);
+  }
+}
+
+// --- move engine -------------------------------------------------------------------------------------------------
+
+function stripTarget(target: ItemTarget): ItemLocation {
+  if (target.kind === 'grid') return { kind: 'grid', gridId: target.gridId, x: target.x, y: target.y };
+  if (target.kind === 'equip') return { kind: 'equip', slot: target.slot };
+  return { kind: 'scroll', index: target.index };
+}
+
+const isPouch = (loc: ItemLocation): boolean => loc.kind === 'equip' && loc.slot === 'pouch';
+const isSpellItem = (item: ItemInstance): boolean => {
+  const kind = baseOf(item).kind;
+  return kind === 'scroll' || kind === 'tome';
+};
+
+/** Remove an item from where it is. */
+function detach(state: GameState, hero: Hero, found: Located, tx: Tx): void {
+  const loc = found.location;
+  if (loc.kind === 'grid' && found.grid) tx.remove(found.grid, found.item.id);
+  else if (loc.kind === 'equip') tx.set(hero.inventory.equipment, loc.slot, null);
+  else if (loc.kind === 'scroll') tx.set(hero.inventory.scrolls, loc.index, null);
+}
+
+/**
+ * Put an item that was displaced (swap occupant, off hand pushed out by a two-hander) somewhere: its preferred
+ * location (where the incoming item came from), else stowed on the hero, else the stash (village) or the room's
+ * loot pile (run).
+ */
+function relocate(state: GameState, hero: Hero, item: ItemInstance, preferred: ItemLocation | null, tx: Tx): Result {
+  if (preferred?.kind === 'grid') {
+    const grid = findGrid(state, preferred.gridId);
+    if (grid) {
+      const check = checkGrid(grid, item, preferred.x, preferred.y, item.rotated, new Set([item.id]));
+      if (check.ok && !check.mergeInto) {
+        tx.add(grid, { x: preferred.x, y: preferred.y, item });
+        if (grid.mode === 'slots' && item.rotated) tx.set(item, 'rotated', false);
+        return ok(undefined);
+      }
+    }
+  } else if (preferred?.kind === 'equip') {
+    if (!hero.inventory.equipment[preferred.slot] && canEquip(hero, item, preferred.slot).ok) {
+      tx.set(hero.inventory.equipment, preferred.slot, item);
+      return ok(undefined);
+    }
+  } else if (preferred?.kind === 'scroll') {
+    if (isSpellItem(item) && preferred.index < hero.inventory.scrolls.length && !hero.inventory.scrolls[preferred.index]) {
+      tx.set(hero.inventory.scrolls, preferred.index, item);
+      return ok(undefined);
+    }
+  }
+  if (stowTx(hero, item, tx).ok) return ok(undefined);
+  if (!state.run) {
+    if (autoPlaceTx(state.village.stash, item, tx).ok) return ok(undefined);
+  } else if (state.run.room?.loot) {
+    if (autoPlaceTx(state.run.room.loot, item, tx).ok) return ok(undefined);
+  }
+  return no('no_space');
+}
+
+interface MoveOutcome {
+  swapped?: InstanceId;
+  merged: boolean;
+  newItemId?: InstanceId;
+  check: PlacementCheck;
+}
+
+type MoveResult = { ok: true; value: MoveOutcome } | { ok: false; reason: FailReason; message?: string; check?: PlacementCheck };
+
+function cloneForSplit(item: ItemInstance, id: InstanceId, stack: number): ItemInstance {
+  const copy = JSON.parse(JSON.stringify(item)) as ItemInstance;
+  copy.id = id;
+  copy.stack = stack;
+  delete copy.contents;
+  return copy;
+}
+
+function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count: number | undefined, tx: Tx): MoveResult {
+  const hero = state.hero;
+  if (!hero) return no('invalid');
+  const src = locate(state, itemId);
+  if (!src) return no('not_found');
+  const dest = stripTarget(target);
+  const accSrc = canAccess(state, src.location);
+  if (!accSrc.ok) return accSrc;
+  const accDst = canAccess(state, dest);
+  if (!accDst.ok) return accDst;
+  if (state.run && (isPouch(src.location) || isPouch(dest))) return no('not_in_village', 'the secure pouch is changed in the village');
+
+  const item = src.item;
+  const units = count ?? item.stack;
+  if (!Number.isInteger(units) || units < 1 || units > item.stack) return no('invalid');
+  const partial = units < item.stack;
+  const srcRoot = rootOfLocation(state, src.location);
+  const dstRoot = rootOfLocation(state, dest);
+  const markFound = (it: ItemInstance): void => {
+    if (state.run && srcRoot === 'loot' && (dstRoot === 'hero' || dstRoot === 'scrolls') && !it.foundThisRun) tx.set(it, 'foundThisRun', true);
+  };
+
+  if (target.kind === 'grid') {
+    const grid = findGrid(state, target.gridId);
+    if (!grid) return no('not_found');
+    const rotated = grid.mode === 'slots' ? false : (target.rotated ?? item.rotated);
+
+    if (partial) {
+      const phantom: ItemInstance = { ...item, id: '\u0000split', stack: units };
+      const check = checkGrid(grid, phantom, target.x, target.y, rotated, new Set());
+      if (check.ok && check.mergeInto) {
+        if (check.mergeInto === item.id) return { ok: false, reason: 'invalid', check };
+        const into = placementOf(grid, check.mergeInto)?.item;
+        if (!into) return no('not_found');
+        const moved = Math.min(units, stackRoom(into));
+        tx.set(into, 'stack', into.stack + moved);
+        tx.set(item, 'stack', item.stack - moved);
+        return ok({ merged: true, newItemId: into.id, check });
+      }
+      if (!check.ok) return { ok: false, reason: check.reason ?? 'invalid', check };
+      const before = state.ids.next;
+      const id = nextId(state.ids, 'i');
+      const after = state.ids.next;
+      state.ids.next = before;
+      tx.set(state.ids, 'next', after);
+      const piece = cloneForSplit(item, id, units);
+      piece.rotated = rotated;
+      tx.set(item, 'stack', item.stack - units);
+      tx.add(grid, { x: target.x, y: target.y, item: piece });
+      markFound(piece);
+      return ok({ merged: false, newItemId: id, check });
+    }
+
+    const check = checkGrid(grid, item, target.x, target.y, rotated, new Set([item.id]));
+    if (check.ok && check.mergeInto) {
+      const into = placementOf(grid, check.mergeInto)?.item;
+      if (!into) return no('not_found');
+      const moved = Math.min(item.stack, stackRoom(into));
+      tx.set(into, 'stack', into.stack + moved);
+      if (moved === item.stack) detach(state, hero, src, tx);
+      else tx.set(item, 'stack', item.stack - moved);
+      return ok({ merged: true, check });
+    }
+    if (check.ok) {
+      const own = src.grid === grid ? placementOf(grid, item.id) : undefined;
+      if (own) {
+        if (own.x !== target.x) tx.set(own, 'x', target.x);
+        if (own.y !== target.y) tx.set(own, 'y', target.y);
+      } else {
+        detach(state, hero, src, tx);
+        tx.add(grid, { x: target.x, y: target.y, item });
+      }
+      if (item.rotated !== rotated) tx.set(item, 'rotated', rotated);
+      markFound(item);
+      return ok({ merged: false, check });
+    }
+    if (check.swapWith) {
+      const occupant = placementOf(grid, check.swapWith)?.item;
+      if (!occupant) return { ok: false, reason: check.reason ?? 'overlap', check };
+      detach(state, hero, src, tx);
+      tx.remove(grid, occupant.id);
+      tx.add(grid, { x: target.x, y: target.y, item });
+      if (item.rotated) tx.set(item, 'rotated', false);
+      const back = relocate(state, hero, occupant, src.location, tx);
+      if (!back.ok) return { ok: false, reason: check.reason ?? 'overlap', check };
+      markFound(item);
+      return ok({ swapped: occupant.id, merged: false, check: { ...check, ok: true, reason: undefined } as PlacementCheck });
+    }
+    return { ok: false, reason: check.reason ?? 'invalid', check };
+  }
+
+  if (partial) return no('invalid');
+  const empty: PlacementCheck = { ok: true, cells: [] };
+
+  if (target.kind === 'equip') {
+    const slot = target.slot;
+    if (src.location.kind === 'equip' && src.location.slot === slot) return ok({ merged: false, check: empty });
+    const can = canEquip(hero, item, slot);
+    if (!can.ok) return { ok: false, reason: can.reason, ...(can.message ? { message: can.message } : {}), check: { ok: false, reason: can.reason, cells: [] } };
+    detach(state, hero, src, tx);
+    const occupant = hero.inventory.equipment[slot];
+    tx.set(hero.inventory.equipment, slot, item);
+    if (item.rotated) tx.set(item, 'rotated', false);
+    if (occupant) {
+      const back = relocate(state, hero, occupant, src.location, tx);
+      if (!back.ok) return no('no_space');
+    }
+    if (slot === 'mainHand' && isTwoHanded(item)) {
+      const off = hero.inventory.equipment.offHand;
+      if (off) {
+        tx.set(hero.inventory.equipment, 'offHand', null);
+        const moved = relocate(state, hero, off, null, tx);
+        if (!moved.ok) return no('two_handed', 'no room for the off-hand item');
+      }
+    }
+    markFound(item);
+    const check: PlacementCheck = occupant ? { ok: true, cells: [], swapWith: occupant.id } : empty;
+    return ok({ merged: false, check, ...(occupant ? { swapped: occupant.id } : {}) });
+  }
+
+  // prepared scroll slot
+  const index = target.index;
+  if (!isSpellItem(item)) return { ok: false, reason: 'wrong_slot', check: { ok: false, reason: 'wrong_slot', cells: [] } };
+  if (!Number.isInteger(index) || index < 0 || index >= hero.inventory.scrolls.length) {
+    return { ok: false, reason: 'out_of_bounds', check: { ok: false, reason: 'out_of_bounds', cells: [] } };
+  }
+  if (src.location.kind === 'scroll' && src.location.index === index) return ok({ merged: false, check: empty });
+  detach(state, hero, src, tx);
+  const occupant = hero.inventory.scrolls[index] ?? null;
+  tx.set(hero.inventory.scrolls, index, item);
+  if (item.rotated) tx.set(item, 'rotated', false);
+  if (occupant) {
+    const back = relocate(state, hero, occupant, src.location, tx);
+    if (!back.ok) return no('no_space');
+  }
+  markFound(item);
+  const check: PlacementCheck = occupant ? { ok: true, cells: [], swapWith: occupant.id } : empty;
+  return ok({ merged: false, check, ...(occupant ? { swapped: occupant.id } : {}) });
+}
+
+function run<T>(fn: (tx: Tx) => Result<T>): Result<T> {
+  const tx = new Tx();
+  let res: Result<T>;
+  try {
+    res = fn(tx);
+  } catch (error) {
+    tx.rollback();
+    throw error;
+  }
+  if (!res.ok) tx.rollback();
+  return res;
+}
+
+/**
+ * Drag-and-drop validity of moving an existing item to a target (grid cell, equipment slot, scroll slot):
+ * `canAccess` for source and target, then the placement rules. A dry run of `moveItem`: ok here ⇔ `moveItem`
+ * succeeds. `mergeInto` / `swapWith` say what the drop would do.
+ */
+export function canPlace(state: GameState, itemId: InstanceId, target: ItemTarget): PlacementCheck {
+  const tx = new Tx();
+  let res: MoveResult;
+  try {
+    res = doMove(state, itemId, target, undefined, tx);
+  } finally {
+    tx.rollback();
+  }
+  if (res.ok) {
+    const c = res.value.check;
+    const out: PlacementCheck = { ok: true, cells: c.cells };
+    if (c.mergeInto) out.mergeInto = c.mergeInto;
+    if (res.value.swapped) out.swapWith = res.value.swapped;
+    return out;
+  }
+  const out: PlacementCheck = { ok: false, reason: res.reason, cells: res.check?.cells ?? [] };
+  if (res.check?.swapWith) out.swapWith = res.check.swapWith;
+  return out;
+}
+
+/**
+ * Move an item (or `count` units of a stack) to a target: grid cell (with rotation; dropping onto a stack of the
+ * same base merges, onto an occupied slot swaps), equipment slot (the occupant goes where the item came from,
+ * else is stowed; a two-hander pushes the off-hand item out) or prepared scroll slot (village / Rest room only).
+ * The secure pouch slot only changes in the village. Moving units out of the loot pile marks them found this run.
+ */
+export function moveItem(state: GameState, itemId: InstanceId, target: ItemTarget, count?: number): Result<{ swapped?: InstanceId; merged: boolean }> {
+  return run((tx) => {
+    const res = doMove(state, itemId, target, count, tx);
+    if (!res.ok) return res.message ? no(res.reason, res.message) : no(res.reason);
+    return ok({ merged: res.value.merged, ...(res.value.swapped ? { swapped: res.value.swapped } : {}) });
+  });
+}
+
+/** Equip from anywhere into `slot` (default: the first fitting empty slot, else the first fitting slot). */
+export function equip(state: GameState, itemId: InstanceId, slot?: EquipSlot): Result<{ slot: EquipSlot; swapped?: InstanceId }> {
+  const hero = state.hero;
+  if (!hero) return no('invalid');
+  const found = locate(state, itemId);
+  if (!found) return no('not_found');
+  let chosen = slot;
+  if (!chosen) {
+    const slots = baseOf(found.item).slots ?? [];
+    if (!slots.length) return no('wrong_slot');
+    if (found.location.kind === 'equip' && slots.includes(found.location.slot)) return ok({ slot: found.location.slot });
+    const fitting = slots.filter((s) => canEquip(hero, found.item, s).ok);
+    chosen = fitting.find((s) => !hero.inventory.equipment[s]) ?? fitting[0] ?? slots[0];
+  }
+  if (!chosen) return no('wrong_slot');
+  const slotFinal = chosen;
+  const res = moveItem(state, itemId, { kind: 'equip', slot: slotFinal });
+  if (!res.ok) return res;
+  return ok({ slot: slotFinal, ...(res.value.swapped ? { swapped: res.value.swapped } : {}) });
+}
+
+/** Take off the item in `slot` and stow it (or put it at `target`); in the village it falls back to the stash. */
+export function unequip(state: GameState, slot: EquipSlot, target?: ItemTarget): Result {
+  const hero = state.hero;
+  if (!hero) return no('invalid');
+  const item = hero.inventory.equipment[slot];
+  if (!item) return no('not_found');
+  if (target) {
+    const res = moveItem(state, item.id, target);
+    return res.ok ? ok(undefined) : res;
+  }
+  const acc = canAccess(state, { kind: 'equip', slot });
+  if (!acc.ok) return acc;
+  if (state.run && slot === 'pouch') return no('not_in_village');
+  return run((tx) => {
+    tx.set(hero.inventory.equipment, slot, null);
+    if (stowTx(hero, item, tx).ok) return ok(undefined);
+    if (!state.run && autoPlaceTx(state.village.stash, item, tx).ok) return ok(undefined);
+    return no('no_space');
+  });
+}
+
+/** Rotate an item wherever it is (only items in `cells` grids can rotate). */
+export function rotate(state: GameState, itemId: InstanceId): Result {
+  const found = locate(state, itemId);
+  if (!found) return no('not_found');
+  const acc = canAccess(state, found.location);
+  if (!acc.ok) return acc;
+  if (!found.grid) return no('invalid');
+  return rotateInGrid(found.grid, itemId);
+}
+
+/** Split `count` units off a stack into a target cell (merging when the cell holds a stack of the same base). */
+export function splitStack(state: GameState, itemId: InstanceId, count: number, target: ItemTarget): Result<{ newItemId: InstanceId }> {
+  const found = locate(state, itemId);
+  if (!found) return no('not_found');
+  if (target.kind !== 'grid' || !Number.isInteger(count) || count < 1 || count >= found.item.stack) return no('invalid');
+  return run((tx) => {
+    const res = doMove(state, itemId, target, count, tx);
+    if (!res.ok) return no(res.reason);
+    return res.value.newItemId ? ok({ newItemId: res.value.newItemId }) : no('invalid');
+  });
+}
+
+/** Quick-move (shift-click): loot / stash → hero, hero → stash (village) or loot pile (run). */
+export function quickMove(state: GameState, itemId: InstanceId): Result<ItemLocation> {
+  const hero = state.hero;
+  if (!hero) return no('invalid');
+  const found = locate(state, itemId);
+  if (!found) return no('not_found');
+  const acc = canAccess(state, found.location);
+  if (!acc.ok) return acc;
+  const root = rootOfLocation(state, found.location);
+  if (state.run && isPouch(found.location)) return no('not_in_village');
+  if (root === 'loot' || root === 'stash') {
+    const accHero = canAccess(state, 'pockets');
+    if (!accHero.ok) return accHero;
+    return run((tx) => {
+      detach(state, hero, found, tx);
+      if (state.run && root === 'loot' && !found.item.foundThisRun) tx.set(found.item, 'foundThisRun', true);
+      return stowTx(hero, found.item, tx);
+    });
+  }
+  const dest: GridId | null = state.run ? (state.run.room?.loot ? 'loot' : null) : 'stash';
+  if (!dest) return no('unavailable');
+  const accDest = canAccess(state, dest);
+  if (!accDest.ok) return accDest;
+  const grid = findGrid(state, dest);
+  if (!grid) return no('not_found');
+  return run((tx) => {
+    detach(state, hero, found, tx);
+    const placed = autoPlaceTx(grid, found.item, tx);
+    if (!placed.ok) return placed;
+    return ok<ItemLocation>({ kind: 'grid', gridId: dest, x: placed.value.x, y: placed.value.y });
+  });
+}
+
+/** Destroy an item for good (drag out of the window + confirm). Containers go with their contents. */
+export function discard(state: GameState, itemId: InstanceId): Result {
+  const hero = state.hero;
+  if (!hero) return no('invalid');
+  const found = locate(state, itemId);
+  if (!found) return no('not_found');
+  const acc = canAccess(state, found.location);
+  if (!acc.ok) return acc;
+  if (state.run && isPouch(found.location)) return no('not_in_village');
+  detach(state, hero, found, new Tx());
+  return ok(undefined);
+}
+
+/** Prepare a scroll / tome into a scroll slot. `unavailable` outside the village and Rest rooms (GDD §6). */
+export function prepareScroll(state: GameState, itemId: InstanceId, index: number): Result {
+  const res = moveItem(state, itemId, { kind: 'scroll', index });
+  return res.ok ? ok(undefined) : res;
+}
+
+/** Take a prepared scroll back into the inventory (stowed; in the village the stash is the fallback). */
+export function unprepareScroll(state: GameState, index: number): Result {
+  const hero = state.hero;
+  if (!hero) return no('invalid');
+  const item = hero.inventory.scrolls[index];
+  if (!item) return no('not_found');
+  const acc = canAccess(state, { kind: 'scroll', index });
+  if (!acc.ok) return acc;
+  return run((tx) => {
+    tx.set(hero.inventory.scrolls, index, null);
+    if (stowTx(hero, item, tx).ok) return ok(undefined);
+    if (!state.run && autoPlaceTx(state.village.stash, item, tx).ok) return ok(undefined);
+    return no('no_space');
+  });
+}
