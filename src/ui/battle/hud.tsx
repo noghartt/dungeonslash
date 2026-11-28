@@ -1,0 +1,111 @@
+/**
+ * The battle HUD (GDD §11) over the battle scene: turn order and light in the top strip, plates over the heads,
+ * banners across the stage, the deck at the bottom. It shows the fight as PRESENTED by the battle session
+ * (src/render/scenes/battle): numbers change when the blow lands, not when the sim resolved it.
+ *
+ * Test ids: battle-hud (data-busy / -paused / -speed / -turn / -outcome), battle-turn-<i>, battle-light,
+ * battle-enemy-<combatantId>, battle-hero-hp / -essence / -stress, battle-hero-part-<part>, battle-belt-<i>,
+ * battle-scroll-<i>, battle-rule, battle-log (+ -expand), battle-speed-<n>, battle-pause, battle-skip,
+ * battle-flee, battle-tactics, battle-queue, battle-cancel, battle-banner.
+ */
+import { LIGHT_BANDS, LIGHT_BAND_MIN } from '../../data/ids';
+import { battle, heroOfView } from '../../render/scenes/battle';
+import type { BattleView } from '../../render/scenes/battle';
+import { Icon } from '../base';
+import { Tip } from './tip';
+import './battle.css';
+import { Deck } from './deck';
+import { Plates } from './plates';
+import { LIGHT_BAND_LABEL, LIGHT_BAND_NOTE, bannerText, lightBandOf } from './text';
+
+const cap = (s: string): string => (s ? s[0]?.toUpperCase() + s.slice(1) : s);
+
+function TurnOrder({ view }: { view: BattleView }) {
+  const faces = battle.faces.value;
+  const busy = battle.busy.value;
+  // the forecast made at rest; while its first action plays, the first chip is the one acting
+  const order = view.outcome ? [] : battle.order.value.filter((id) => view.combatants.find((c) => c.id === id)?.alive).slice(0, 8);
+  return (
+    <div class="bt-order" data-testid="battle-order" data-count={order.length}>
+      <span class="bt-top__label">Turn</span>
+      {order.map((id, i) => {
+        const c = view.combatants.find((x) => x.id === id);
+        if (!c) return null;
+        const now = i === 0 && busy && view.active === id;
+        return (
+          <Tip key={`${i}:${id}`} title={c.kind === 'hero' ? 'You' : cap(c.name)} content={<div class="bt-tip bt-tip__dim">{now ? 'Acting now.' : i === 0 ? 'Acts next.' : `Acts in ${i + 1} turns, as things stand.`}</div>}>
+            <span class={`bt-order__chip bt-order__chip--${c.side} ${now ? 'bt-order__chip--now' : ''} ${i === 0 ? 'bt-order__chip--first' : ''}`} data-testid={`battle-turn-${i}`} data-combatant={id} data-now={now ? 'true' : 'false'}>
+              {faces[id] && <Icon source={faces[id]!.face} />}
+            </span>
+          </Tip>
+        );
+      })}
+    </div>
+  );
+}
+
+function LightMeter({ light }: { light: number }) {
+  const band = lightBandOf(light);
+  return (
+    <Tip title={`Light ${Math.round(light)} — ${LIGHT_BAND_LABEL[band]}`} content={<div class="bt-tip bt-tip__dim">{LIGHT_BAND_NOTE[band]} The torch loses a point every three of your turns.</div>}>
+      <div class="bt-light" data-testid="battle-light" data-value={Math.round(light)} data-band={band}>
+        <span class={`bt-light__band bt-light__band--${band}`}>{LIGHT_BAND_LABEL[band]}</span>
+        <div class="bt-light__bar">
+          <div class="bt-light__fill" style={{ width: `${Math.max(0, Math.min(100, light))}%` }} />
+          {LIGHT_BANDS.filter((b) => LIGHT_BAND_MIN[b] > 1).map((b) => (
+            <div key={b} class="bt-light__tick" style={{ left: `${LIGHT_BAND_MIN[b]}%` }} />
+          ))}
+        </div>
+        <span class="bt-light__num">{Math.round(light)}</span>
+      </div>
+    </Tip>
+  );
+}
+
+function BannerLine() {
+  const banner = battle.banner.value;
+  if (!banner) return null;
+  return (
+    <div key={banner.id} class={`bt-banner bt-banner--${banner.tone}`} data-testid="battle-banner" data-tone={banner.tone}>
+      <div class="bt-banner__text">{bannerText(banner.tone, banner.text)}</div>
+      {banner.sub && <div class="bt-banner__sub">{banner.sub}</div>}
+    </div>
+  );
+}
+
+export function BattleHud() {
+  const view = battle.view.value;
+  const snap = battle.snapshot.value;
+  if (!view || !snap) return null;
+  const hero = heroOfView(view);
+  const paused = battle.paused.value;
+  return (
+    <div
+      class="bt-hud"
+      data-testid="battle-hud"
+      data-busy={battle.busy.value ? 'true' : 'false'}
+      data-paused={paused ? 'true' : 'false'}
+      data-speed={battle.speed.value}
+      data-turn={view.turn}
+      data-outcome={battle.outcome.value ?? ''}
+    >
+      <div class="bt-top" data-testid="battle-top">
+        <TurnOrder view={view} />
+        <span class="bt-top__grow">
+          {paused && (
+            <span class="bt-paused" data-testid="battle-paused">
+              Paused
+            </span>
+          )}
+        </span>
+        <LightMeter light={view.light} />
+        <span class="bt-turn" data-testid="battle-turn-count">
+          Turn {view.turn}
+        </span>
+      </div>
+      <Plates view={view} />
+      <BannerLine />
+      {hero && <Deck view={view} snap={snap} hero={hero} />}
+    </div>
+  );
+}

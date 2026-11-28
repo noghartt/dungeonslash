@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { SPELL_REQUIREMENT_KINDS, STATUSES } from '../../data/ids';
+import { defaultTactics, getSkill, getStatusDef } from '../../data/skills';
+import type { ViewPart } from '../../render/scenes/battle';
+import type { Intent } from '../../sim/types';
+import {
+  INTENT_WORD,
+  LIGHT_BAND_LABEL,
+  REQUIREMENT_TEXT,
+  commandLine,
+  intentLine,
+  lightBandOf,
+  mindLine,
+  partLine,
+  partState,
+  ruleLine,
+  spellBlock,
+  statusBadge,
+  statusLine,
+  statusName,
+  stressNote,
+} from './text';
+
+const part = (over: Partial<ViewPart>): ViewPart => ({ id: 'armL', role: 'arm', name: 'left claw', hp: 3, maxHp: 3, condition: 'ok', vital: false, ...over });
+
+describe('battle HUD words', () => {
+  it('names every status and tells how long it lasts', () => {
+    for (const status of STATUSES) expect(statusName({ status }).length).toBeGreaterThan(2);
+    expect(statusName({ status: 'bleed', severity: 'heavy' })).toBe(`Heavy ${getStatusDef('bleed').name.toLowerCase()}`);
+    expect(statusLine({ status: 'guard', duration: 1, stacks: 1 })).toBe(`${getStatusDef('guard').name} — 1 turn`);
+    expect(statusLine({ status: 'burn', duration: 3, stacks: 2 })).toMatch(/×2 — 3 turns$/);
+    expect(statusLine({ status: 'bleed', severity: 'heavy', duration: -1, stacks: 1 })).toMatch(/^Heavy .* — until treated$/);
+    expect(statusLine({ status: 'marked', duration: -1, stacks: 1 })).toMatch(/ — until the fight ends$/);
+    expect(statusBadge({ status: 'burn', duration: 3, stacks: 2 })).toBe('3');
+    expect(statusBadge({ status: 'blight', duration: -1, stacks: 3 })).toBe('×3');
+    expect(statusBadge({ status: 'bleed', duration: -1, stacks: 1 })).toBe('');
+  });
+
+  it('grades a part from sound to gone, the scale of the body diagram', () => {
+    expect(partState(part({ hp: 3 }))).toBe('healthy');
+    expect(partState(part({ hp: 2, maxHp: 4 }))).toBe('hurt');
+    expect(partState(part({ hp: 1, maxHp: 8 }))).toBe('critical');
+    expect(partState(part({ hp: 0 }))).toBe('mangled');
+    expect(partState(part({ hp: 0, vital: true }))).toBe('deathsdoor');
+    expect(partState(part({ hp: 0, condition: 'mangled' }))).toBe('mangled');
+    expect(partState(part({ hp: 0, condition: 'severed' }))).toBe('severed');
+    expect(partLine(part({ hp: 0, condition: 'mangled' }))).toBe('Left Claw 0/3 — mangled');
+    expect(partLine(part({ condition: 'severed', hp: 0 }))).toBe('Left Claw — severed');
+    // HP above a lowered maximum is never shown as such
+    expect(partLine(part({ hp: 13, maxHp: 12 }), 'Head')).toBe('Head 12/12');
+  });
+
+  it('says what an enemy is about to do and to whom', () => {
+    const names: Record<string, string> = { e2: 'crypt acolyte' };
+    const line = (intent: Intent, self = 'e1'): string => intentLine(intent, { id: self }, (id) => names[id]);
+    expect(line({ skillId: 'enemy_ghoul_claw', targets: ['hero'], kind: 'attack' })).toBe(`${getSkill('enemy_ghoul_claw').name} → you`);
+    expect(line({ skillId: 'enemy_swarm_overrun', targets: ['hero', 'hero', 'hero'], kind: 'attack' })).toMatch(/→ you ×3$/);
+    expect(line({ skillId: 'enemy_bone_mend', targets: ['e2'], kind: 'heal' })).toMatch(/→ crypt acolyte$/);
+    expect(line({ skillId: 'enemy_shield_wall', targets: ['e1'], kind: 'guard' })).toMatch(/→ itself$/);
+    for (const kind of Object.keys(INTENT_WORD)) expect(INTENT_WORD[kind as Intent['kind']].length).toBeGreaterThan(2);
+  });
+
+  it('light bands follow GDD §9.1', () => {
+    expect([100, 76, 75, 51, 50, 26, 25, 1, 0].map(lightBandOf)).toEqual(['radiant', 'radiant', 'dim', 'dim', 'shadowy', 'shadowy', 'dark', 'dark', 'pitch_black']);
+    expect(LIGHT_BAND_LABEL.pitch_black).toBe('Pitch black');
+  });
+
+  it('spells out the tactic rule that fired', () => {
+    const tactics = defaultTactics('templar');
+    expect(ruleLine(null, tactics)).toBeNull();
+    expect(ruleLine({ index: -1, ruleId: null, turn: 3 }, tactics)).toEqual({ label: 'Fallback', text: 'no rule matched: best weapon skill' });
+    const vial = tactics.findIndex((r) => r.do.kind === 'item' && r.do.baseId === 'blood_vial' && r.when.some((c) => c.kind === 'selfHpPct'));
+    expect(vial).toBeGreaterThanOrEqual(0);
+    const line = ruleLine({ index: vial, ruleId: tactics[vial]!.id, turn: 3 }, tactics);
+    expect(line?.label).toBe(`Rule ${vial + 1}`);
+    expect(line?.text).toMatch(/^when .*HP.*35.* → use Blood Vial from the belt$/);
+    // every default rule of every origin reads as a sentence
+    for (const origin of ['templar', 'hunter', 'occultist', 'gravedigger'] as const) {
+      defaultTactics(origin).forEach((rule, index) => {
+        const text = ruleLine({ index, ruleId: rule.id, turn: 1 }, defaultTactics(origin))?.text ?? '';
+        expect(text).toMatch(/^(always|when .+) → \w/);
+        expect(text).not.toMatch(/undefined|\[object/);
+      });
+    }
+  });
+
+  it('gives the reason a prepared spell cannot be cast', () => {
+    for (const kind of SPELL_REQUIREMENT_KINDS) expect(REQUIREMENT_TEXT[kind].length).toBeGreaterThan(8);
+    const ok = { failed: [], charges: 2, cooldown: 0, essence: 20, cost: 0 } as const;
+    expect(spellBlock(ok)).toBe('');
+    expect(spellBlock({ ...ok, charges: 0 })).toBe('No charges left.');
+    expect(spellBlock({ ...ok, charges: null, cooldown: 2 })).toBe('Ready in 2 turns.');
+    expect(spellBlock({ ...ok, failed: ['sight', 'corpse'] })).toBe('Cannot cast: you cannot see to read it; there is no corpse on the field.');
+    expect(spellBlock({ ...ok, charges: null, cost: 24 })).toBe('Needs 24 essence (you have 20).');
+  });
+
+  it('names orders, minds and the state of the nerves', () => {
+    expect(commandLine({ kind: 'useBeltItem', slot: 1 }, () => 'Blood Vial', () => undefined)).toBe('Blood Vial');
+    expect(commandLine({ kind: 'castScroll', slot: 0 }, () => undefined, () => undefined)).toBe('Scroll 1');
+    expect(commandLine({ kind: 'flee' }, () => undefined, () => undefined)).toBe('Flee');
+    expect(mindLine(null, null)).toBeNull();
+    expect(mindLine('paranoid', null)).toMatchObject({ kind: 'affliction', name: 'Paranoid' });
+    expect(mindLine(null, 'stalwart')).toMatchObject({ kind: 'virtue', name: 'Stalwart' });
+    expect(stressNote(20, null, null)).toMatch(/100.*200/);
+    expect(stressNote(120, 'paranoid', null)).toMatch(/200/);
+  });
+});
