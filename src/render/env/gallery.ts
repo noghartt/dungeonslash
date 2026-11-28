@@ -10,13 +10,13 @@ import type { RoomType } from '../../data/ids';
 import { createBackdrop } from './backdrops';
 import type { BackdropFrame, BackdropSpec } from './room';
 import { contactShadow } from './draw';
+import { poolDecal, splatDecal } from '../pixel/styleframe/gore';
 import { ROOM_H, ROOM_W, SLOTS, STAGE } from './stage';
 import { drawText, textWidth } from '../pixel/font';
 import { PAL } from '../pixel/palette';
 import { bayer4 } from '../pixel/dither';
 import { EVENT_ART, drawRoomProps, propsForRoom, renderProp, type PropSpec } from './props';
-import type { LevelMap, RoomState } from '../../sim/types';
-import { renderLevelMap, sampleLevelMap, type LevelMapState } from './levelmap';
+import type { RoomState } from '../../sim/types';
 import { renderVillage, villageLayout } from './village';
 import { INTERIOR_H, INTERIOR_W, renderInterior } from './interiors';
 import { renderTitle } from './title';
@@ -30,6 +30,10 @@ function cast(f: BackdropFrame, roomType: RoomType): void {
   const t = f.t;
   const [ox, oy] = SKELETON_SIZE.origin;
   if (COMBAT.includes(roomType)) {
+    // the fight so far: a fresh pool under rank 1, a splat thrown back toward the hunter, ichor under rank 2
+    f.g.blit(poolDecal(5, 64, 11, 'fresh'), SLOTS.ranks[0] - 34, y - 6);
+    f.g.blit(splatDecal(31, 6, { dir: Math.PI * 0.95 }), SLOTS.heroStrike - 20, y - 4);
+    f.g.blit(poolDecal(6, 70, 12, 'undead'), SLOTS.ranks[1] - 40, y - 7);
     const ranks = roomType === 'boss' ? [] : SLOTS.ranks;
     for (const x of ranks) contactShadow(f.g, x, y, 17);
     ranks.forEach((x, i) => f.put(i === 3 ? shade(renderSkeleton('idle', t + 900), -1) : renderSkeleton('idle', t + i * 300), x - ox, y - oy, SKELETON_EMISSIVE));
@@ -158,39 +162,6 @@ function biomeRooms(dungeon: 'ossuary' | 'crimson_cathedral'): GalleryEntry[] {
   return out;
 }
 
-/** A sample run partway through a level: a path walked, the current room, the open moves. */
-function midRun(seed: number, dungeon: LevelMap['dungeon'], depth: number, steps: number): { map: LevelMap; state: LevelMapState } {
-  const map = sampleLevelMap(seed, 11, dungeon, depth);
-  const byId = new Map(map.nodes.map((n) => [n.id, n] as const));
-  let cur = map.nodes.find((n) => n.row === 0)!;
-  cur.visited = true;
-  for (let i = 0; i < steps; i++) {
-    const nx = byId.get(cur.next[(i * 7 + seed) % cur.next.length]!)!;
-    nx.visited = true;
-    cur = nx;
-  }
-  for (const n of map.nodes) n.revealed = n.row <= cur.row + 2 || n.visited;
-  const reachable = cur.next;
-  return { map, state: { position: cur.id, reachable, hover: reachable[0] ?? null } };
-}
-
-function mapEntry(id: string, label: string, make: () => { map: LevelMap; state: LevelMapState }): GalleryEntry {
-  let made: { map: LevelMap; state: LevelMapState } | undefined;
-  return {
-    id,
-    group: 'env',
-    w: ROOM_W,
-    h: ROOM_H,
-    scale: 2,
-    animated: true,
-    label,
-    draw(ctx, t) {
-      made ??= make();
-      putBuffer(ctx, renderLevelMap(made.map, { ...made.state, t }));
-    },
-  };
-}
-
 export const galleryEntries: GalleryEntry[] = [
   {
     id: 'title',
@@ -255,12 +226,6 @@ export const galleryEntries: GalleryEntry[] = [
       putBuffer(ctx, g);
     },
   },
-  mapEntry('map_start', 'level map at the entrance: nothing walked, row 0 open, fog beyond row 4', () => {
-    const map = sampleLevelMap(7, 11, 'ossuary', 1);
-    return { map, state: { position: null, reachable: map.nodes.filter((n) => n.row === 0).map((n) => n.id) } };
-  }),
-  mapEntry('map_midrun', 'level map mid-run: the path walked in red ink, current room pinned, open moves in gold (one hovered)', () => midRun(7, 'ossuary', 2, 4)),
-  mapEntry('map_cathedral_deep', 'cathedral, depth 3, near the boss', () => midRun(12, 'crimson_cathedral', 3, 8)),
   propSheet(
     'props_chests',
     'chests: iron and tithe, closed / open / locked; sarcophagus closed / open',

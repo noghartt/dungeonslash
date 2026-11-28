@@ -13,7 +13,7 @@ import { PAL } from '../pixel/palette';
 import { lightLevel } from '../pixel/styleframe/ossuary';
 import type { BossId, CurioId, DungeonId, RoomType } from '../../data/ids';
 import { drawFlame, drawFog, drawMotes, drawShaft, embers, halo, occlude, rimFrom, G, T, type FogSpec, type RimFn, type Shaft } from './draw';
-import { ROOM_H, ROOM_W, SLOTS, STAGE, type StagePoint } from './stage';
+import { PROP_ANCHOR, ROOM_H, ROOM_W, SLOTS, STAGE, type StagePoint } from './stage';
 
 // ---- spec ------------------------------------------------------------------------------------------------------
 
@@ -127,13 +127,32 @@ export function fixtureLit(f: Fixture, i: number, n: number, meter: number): boo
   }
 }
 
+/** The light meter as the backdrop uses it: an integer 0..100 (lights, light maps and caches all key on it). */
+export function meterOf(light: number): number {
+  return Math.max(0, Math.min(100, Math.round(Number.isFinite(light) ? light : 100)));
+}
+
+/** Fixtures burning at a meter, with their index in the room's list (stable seeds). Cached per fixture list. */
+const litCache = new WeakMap<readonly Fixture[], Map<number, { f: Fixture; idx: number }[]>>();
+function litFixtures(fixtures: readonly Fixture[], meter: number): { f: Fixture; idx: number }[] {
+  let perMeter = litCache.get(fixtures);
+  if (!perMeter) litCache.set(fixtures, (perMeter = new Map()));
+  let lit = perMeter.get(meter);
+  if (!lit) {
+    const candles = fixtures.filter((f) => f.kind === 'candle' || f.kind === 'censer');
+    lit = [];
+    fixtures.forEach((f, idx) => {
+      if (fixtureLit(f, candles.indexOf(f), candles.length, meter)) lit!.push({ f, idx });
+    });
+    perMeter.set(meter, lit);
+  }
+  return lit;
+}
+
 function fixtureLights(fixtures: readonly Fixture[], meter: number, t: number): Light[] {
   const lv = lightLevel(meter);
   const out: Light[] = [];
-  const candles = fixtures.filter((f) => f.kind === 'candle' || f.kind === 'censer');
-  fixtures.forEach((f, idx) => {
-    const ci = candles.indexOf(f);
-    if (!fixtureLit(f, ci, candles.length, meter)) return;
+  for (const { f, idx } of litFixtures(fixtures, meter)) {
     const p = f.at ? f.at(t) : f;
     switch (f.kind) {
       case 'torch':
@@ -162,7 +181,7 @@ function fixtureLights(fixtures: readonly Fixture[], meter: number, t: number): 
       default:
         break;
     }
-  });
+  }
   return out;
 }
 
@@ -262,12 +281,13 @@ export class Backdrop {
 
   /** Dynamic lights of the room at this meter and time (torches, candles, censers, lamps). */
   lights(meter: number, t: number): Light[] {
-    return fixtureLights(this.art.fixtures, meter, t);
+    return fixtureLights(this.art.fixtures, meterOf(meter), t);
   }
 
   /** Light map for this meter with the static lights (windows, stage fill, ambient, vignette) baked in. */
-  lightMap(meter: number): LightMap {
-    const key = `${this.key}|${Math.round(meter)}`;
+  lightMap(light: number): LightMap {
+    const meter = meterOf(light);
+    const key = `${this.key}|${meter}`;
     const hit = LM_POOL.findIndex((e) => e.key === key);
     if (hit >= 0) {
       const [e] = LM_POOL.splice(hit, 1);
@@ -275,7 +295,7 @@ export class Backdrop {
       return e!.lm;
     }
     const lv = lightLevel(meter);
-    const m = Math.max(0, Math.min(100, meter)) / 100;
+    const m = meter / 100;
     const a = Math.min(1, m / 0.4);
     const { crypt, pitch } = this.art.ambient;
     const ambient: RGB = [0, 1, 2].map((i) => pitch[i]! + (crypt[i]! - pitch[i]!) * a) as unknown as RGB;
@@ -293,7 +313,7 @@ export class Backdrop {
 
   /** Start a frame: static albedo + animated back pieces + wall-foot fog, fixture lights added. */
   begin(t: number, opts: BeginOptions = {}): BackdropFrame {
-    const light = opts.light ?? 100;
+    const light = meterOf(opts.light ?? 100);
     const g = opts.into ? opts.into.copyFrom(this.art.albedo) : this.art.albedo.clone();
     for (const a of this.art.animated) a(g, t);
     if (opts.fog !== false) drawFog(g, this.art.fog, t, 'back');
@@ -332,14 +352,29 @@ export class Backdrop {
     return opts.noQuantize ? g : quantize(g);
   }
 
-  /** After lighting: shafts (behind actors), flames, halos, embers, motes and the biome's own glow. */
-  drawGlow(g: PixelBuffer, lm: LightMap, t: number, meter: number, occ?: Uint8Array): void {
-    for (const s of this.art.shafts) drawShaft(g, s, t, occ);
-    const fx = this.art.fixtures;
-    const candles = fx.filter((f) => f.kind === 'candle' || f.kind === 'censer');
-    fx.forEach((f, i) => {
-      const ci = candles.indexOf(f);
-      if (!fixtureLit(f, ci, candles.length, meter)) return;
+  /**
+   * After lighting: shafts, flames, halos, embers, motes and the biome's own glow. All of it belongs to the room
+   * behind the actors: with `occ` (the frame's actor mask) the actors' pixels are kept on top.
+   */
+  drawGlow(g: PixelBuffer, lm: LightMap, t: number, light: number, occ?: Uint8Array): void {
+    const meter = meterOf(light);
+    let saved: { idx: Uint32Array; col: Uint32Array } | undefined;
+    if (occ) {
+      let n = 0;
+      for (let i = 0; i < occ.length; i++) if (occ[i]) n++;
+      if (n > 0) {
+        const idx = new Uint32Array(n);
+        const col = new Uint32Array(n);
+        for (let i = 0, k = 0; i < occ.length; i++) {
+          if (!occ[i]) continue;
+          idx[k] = i;
+          col[k++] = g.data[i]!;
+        }
+        saved = { idx, col };
+      }
+    }
+    for (const s of this.art.shafts) drawShaft(g, s, t);
+    for (const { f, idx: i } of litFixtures(this.art.fixtures, meter)) {
       const p = f.at ? f.at(t) : f;
       switch (f.kind) {
         case 'torch':
@@ -374,9 +409,10 @@ export class Backdrop {
         default:
           break;
       }
-    });
+    }
     drawMotes(g, lm, t);
     for (const gl of this.art.glow) gl(g, lm, t);
+    if (saved) for (let k = 0; k < saved.idx.length; k++) g.data[saved.idx[k]!] = saved.col[k]!;
   }
 
   /** Foreground silhouettes (ink with rims from the light map). Call after lighting. */
@@ -400,7 +436,7 @@ export class Backdrop {
 // ---- defaults --------------------------------------------------------------------------------------------------
 
 /** Default anchors on the shared staging; builders override `prop` / `exit` per room. */
-export function defaultAnchors(prop: StagePoint = { x: 400, y: STAGE.floorY - 10 }, exit: StagePoint = { x: 600, y: STAGE.wallY + 6 }): Anchors {
+export function defaultAnchors(prop: StagePoint = { ...PROP_ANCHOR }, exit: StagePoint = { x: 600, y: STAGE.wallY + 6 }): Anchors {
   return {
     hero: { x: SLOTS.heroHome, y: STAGE.floorY },
     heroStrike: { x: SLOTS.heroStrike, y: STAGE.floorY },

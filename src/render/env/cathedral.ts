@@ -32,6 +32,8 @@ import {
   candleCluster,
   cobweb,
   dimBone,
+  fgCandelabrum,
+  fgCenser,
   fgChains,
   fgColumn,
   fgCurtain,
@@ -45,7 +47,7 @@ import {
   type Spot,
 } from './draw';
 import { defaultAnchors, glassWindow, moonWindow, type ResolvedSpec, type RoomArt } from './room';
-import { ROOM_H, ROOM_W, STAGE, floorRowY, floorX } from './stage';
+import { PROP_ANCHOR, ROOM_H, ROOM_W, STAGE, floorRowY, floorX } from './stage';
 
 const K: number = STAGE.k;
 const WALL: number = STAGE.wallY;
@@ -465,13 +467,17 @@ function cathedralFloor(b: Build, kind: 'checker' | 'aisle' | 'channels' = 'chec
     g,
     44,
     (x, y, t) => {
+      // dark stone checker veined with old blood: value contrast, low saturation, so fresh blood reads on it
       const col = Math.round(t.X / 44);
-      const red = (t.r + col) % 2 === 0;
+      const veined = (t.r + col) % 2 === 0;
       const wear = (valueNoise2(x / 7, y / 3, t.seed % 89) - 0.5) * 0.6;
-      if (red) return marble(x, y * 2, 1.5 + wear + (t.r / 16) * 0.4, 21);
-      return ramp('stone', 2.6 + wear + (t.r / 16) * 0.6 + (bayer4(x, y) - 0.5) * 0.5);
+      if (veined) {
+        const vein = Math.abs(Math.sin((x * 0.21 + y * 0.5 + fbm2(x / 18, y / 9, 21, 2) * 7) * 1.3)) < 0.07;
+        return vein ? (noise3(x >> 1, y, 5) < 0.5 ? BL[1]! : BL[2]!) : ramp('stone', 1.9 + wear + (t.r / 16) * 0.4 + (bayer4(x, y) - 0.5) * 0.5);
+      }
+      return ramp('stone', 3 + wear + (t.r / 16) * 0.6 + (bayer4(x, y) - 0.5) * 0.5);
     },
-    { bond: false, mortar: S[1]!, lip: (t) => ((t.r + Math.round(t.X / 44)) % 2 === 0 ? BL[2]! : S[4]!) },
+    { bond: false, mortar: S[1]!, lip: (t) => ((t.r + Math.round(t.X / 44)) % 2 === 0 ? S[3]! : S[5]!) },
   );
   if (kind === 'aisle') {
     // a red carpet down the aisle, in perspective toward the vanishing point
@@ -538,6 +544,28 @@ function damask(b: Build, x0: number, y0: number, x1: number, y1: number): void 
 
 function cathedralFront(b: Build, opts: { column?: 'left' | 'right' | 'none'; curtain?: 'left' | 'right' | 'none' } = {}): void {
   const rng = b.fork('front');
+  // the Cathedral's own foreground: a drapery fall, a great candelabrum burning close, a censer swinging past
+  const kind = opts.column !== undefined || opts.curtain !== undefined ? 'mixed' : (['mixed', 'candelabrum', 'censer', 'curtain'] as const)[(b.spec.variant + b.spec.seed) % 4]!;
+  if (kind !== 'mixed') {
+    const side: 'left' | 'right' = rng.chance(0.5) ? 'left' : 'right';
+    const seed = rng.int(0, 1e6);
+    const x = side === 'left' ? rng.int(22, 40) : rng.int(600, 618);
+    const len = rng.int(120, 170);
+    b.front.push((g, rim, t) => {
+      if (kind === 'candelabrum') {
+        fgCandelabrum(g, x, rim, t);
+        fgCurtain(g, side === 'left' ? 'right' : 'left', 40, 90, rim, t, seed % 7);
+      } else if (kind === 'censer') {
+        fgCenser(g, x, len, rim, t, seed % 5);
+        fgColumn(g, side === 'left' ? 'right' : 'left', 34, 90, rim, seed);
+      } else {
+        fgCurtain(g, side, 70, 150, rim, t, seed % 7);
+        fgCurtain(g, side === 'left' ? 'right' : 'left', 36, 70, rim, t, (seed >> 3) % 7);
+      }
+      fgRubble(g, rim, seed + 3, 10, 0.1, 580);
+    });
+    return;
+  }
   const side = opts.column ?? (rng.chance(0.5) ? 'left' : 'right');
   const curtain = opts.curtain ?? (side === 'left' ? 'right' : 'left');
   const width = rng.int(36, 46);
@@ -570,7 +598,7 @@ function nave(b: Build): void {
   const exit = b.spec.roomType === 'exit';
   for (let i = 0; i < 3; i++) {
     const cx = Math.round((cols[i]! + cols[i + 1]!) / 2);
-    if (exit && i === 1) continue;
+    if (exit && i === 2) continue;
     stainedLancet(b, cx, 26, i === 1 ? 56 : 44, i === 1 ? 104 : 92, designs[i]!, { shaft: i === 1 || rng.chance(0.4) });
   }
   wainscot(b, 0, ROOM_W, 156);
@@ -583,7 +611,7 @@ function nave(b: Build): void {
     [rng.int(150, 180), 0.4],
     [rng.int(460, 500), 2.1],
   ] as const) censer(b, x, rng.int(70, 96), ph);
-  if (exit) collapsedVault(b, 320);
+  if (exit) collapsedVault(b, PROP_ANCHOR.x);
   cathedralFront(b);
 }
 
@@ -906,7 +934,7 @@ function sanctuary(b: Build): void {
   for (const f of flames) b.fixture('candle', f.x, f.y);
   for (const x of [110, 530]) candelabrum(b, x, WALL + 4, 56, 5);
   b.take(140, 500);
-  b.anchors = defaultAnchors({ x: 320, y: STAGE.floorY - 8 }, { x: 320, y: WALL });
+  b.anchors = defaultAnchors(undefined, { x: 320, y: WALL });
   b.g.blit(poolDecal(77, 140, 16, 'fresh'), 250, WALL + 12);
   cathedralFront(b, { column: 'left', curtain: 'right' });
 }
@@ -1003,7 +1031,7 @@ function martyrium(b: Build): void {
     [522, 1.9],
   ] as const) b.animated.push((gg, t) => banner(gg, x, 120, 56, 20, t, ph, 'flayed'));
   b.take(140, 500);
-  b.anchors = defaultAnchors({ x: 320, y: STAGE.floorY - 8 }, { x: 320, y: WALL });
+  b.anchors = defaultAnchors(undefined, { x: 320, y: WALL });
   void rng;
   cathedralFront(b, { column: 'right', curtain: 'left' });
 }
@@ -1058,7 +1086,7 @@ function wedding(b: Build): void {
     g.line(x + 1, y + 3, 320, WALL - 16, PAL_SICK2);
   }
   b.take(200, 440);
-  b.anchors = defaultAnchors({ x: 320, y: STAGE.floorY - 8 }, { x: 320, y: WALL });
+  b.anchors = defaultAnchors(undefined, { x: 320, y: WALL });
   // petals strewn
   for (let i = 0; i < 40; i++) {
     const y = rng.int(WALL + 6, ROOM_H - 10);
@@ -1093,7 +1121,7 @@ function collapsedVault(b: Build, hx: number): void {
     const s = rng.int(3, 8);
     g.fillRect(Math.round(x), Math.round(y), s, Math.round(s * 0.7), (px, py) => ramp('stone', (py === Math.round(y) ? 6 : 4) + (bayer4(px, py) - 0.5) * 0.5));
   }
-  b.anchors = defaultAnchors({ x: hx, y: STAGE.floorY - 10 }, { x: hx, y: STAGE.floorY - 10 });
+  b.anchors = defaultAnchors(undefined, { ...PROP_ANCHOR });
 }
 
 // ================================================================================================================
@@ -1137,43 +1165,43 @@ function dressRoomType(b: Build, style: CathedralStyle): void {
         g.fillRect(cx + 2, WALL - 18, 5, 10, G[2]!);
         g.hline(cx + 1, cx + 7, WALL - 18, G[4]!);
       }
-      b.anchors = defaultAnchors({ x: 360, y: STAGE.floorY - 14 });
+      b.anchors = defaultAnchors();
       break;
     }
     case 'curio':
-      b.anchors = defaultAnchors({ x: 380, y: STAGE.floorY - 12 });
+      b.anchors = defaultAnchors();
       break;
     case 'event':
-      b.anchors = defaultAnchors({ x: 384, y: STAGE.floorY - 12 });
+      b.anchors = defaultAnchors();
       break;
     case 'trap': {
       for (let i = 0; i < 6; i++) {
         const z = 0.62 + (i % 2) * 0.12;
         const y = Math.round(floorRowY(z));
-        const x = 230 + i * 46 + rng.int(-6, 6);
+        const x = 330 + i * 46 + rng.int(-6, 6);
         g.fillRect(x - 10, y, 20, 5, (px, py) => (py === y ? S[1]! : py === y + 4 ? BL[4]! : S[3]!));
       }
-      g.blit(poolDecal(rng.int(0, 1e6), 60, 10, 'fresh'), rng.int(260, 330), STAGE.floorY - 18);
-      drawSmear(g, [[200, STAGE.floorY - 12], [240, STAGE.floorY - 8], [290, STAGE.floorY - 10]], 2, rng.int(0, 1e6), 'fresh');
-      b.anchors = defaultAnchors({ x: 400, y: STAGE.floorY - 10 });
+      g.blit(poolDecal(rng.int(0, 1e6), 60, 10, 'fresh'), rng.int(380, 420), STAGE.floorY - 14);
+      drawSmear(g, [[250, STAGE.floorY - 8], [300, STAGE.floorY - 4], [370, STAGE.floorY - 6]], 2, rng.int(0, 1e6), 'fresh');
+      b.anchors = defaultAnchors();
       break;
     }
     case 'shrine': {
       const flames: Spot[] = [];
-      candleCluster(g, 330, WALL + 30, 3, 501, flames, { wax: 'blood' });
-      candleCluster(g, 470, WALL + 32, 4, 502, flames, { wax: 'blood' });
+      candleCluster(g, 400, WALL + 30, 3, 501, flames, { wax: 'blood' });
+      candleCluster(g, 534, WALL + 32, 4, 502, flames, { wax: 'blood' });
       for (const f of flames) b.fixture('candle', f.x, f.y);
-      b.anchors = defaultAnchors({ x: 400, y: STAGE.floorY - 16 });
+      b.anchors = defaultAnchors();
       break;
     }
     case 'rest': {
-      g.fillEllipse(208, WALL + 34, 56, 12, (px, py) => ramp('blood', 1.8 + (py < WALL + 38 ? 0.8 : 0) + (bayer4(px, py) - 0.5) * 0.6));
-      b.anchors = defaultAnchors({ x: 330, y: STAGE.floorY - 8 });
+      g.fillEllipse(352, WALL + 34, 56, 12, (px, py) => ramp('blood', 1.8 + (py < WALL + 38 ? 0.8 : 0) + (bayer4(px, py) - 0.5) * 0.6));
+      b.anchors = defaultAnchors();
       break;
     }
     case 'merchant': {
       for (let i = 0; i < 4; i++) {
-        const x = 330 + i * 52;
+        const x = 388 + i * 50;
         const y = 120 + (i % 2) * 8;
         g.fillRect(x - 3, y, 7, 9, (px) => (px === x - 3 ? G[4]! : G[3]!));
         g.hline(x - 4, x + 4, y - 1, ST[3]!);
@@ -1181,8 +1209,8 @@ function dressRoomType(b: Build, style: CathedralStyle): void {
         b.emissiveWhere(x - 3, y, x + 4, y + 9, (c) => c === G[4] || c === G[3]);
         b.fixture('lamp', x, y + 4);
       }
-      g.line(300, 112, 520, 118, R[2]!);
-      b.anchors = defaultAnchors({ x: 430, y: STAGE.floorY - 10 });
+      g.line(366, 112, 560, 118, R[2]!);
+      b.anchors = defaultAnchors();
       break;
     }
     default:

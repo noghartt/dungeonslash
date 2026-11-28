@@ -41,6 +41,8 @@ import {
   crack,
   debris,
   dimBone,
+  fgBonePile,
+  fgCage,
   fgChains,
   fgColumn,
   fgRubble,
@@ -55,7 +57,7 @@ import {
   type Spot,
 } from './draw';
 import { defaultAnchors, moonWindow, type ResolvedSpec, type RoomArt } from './room';
-import { ROOM_H, ROOM_W, STAGE, floorRowY } from './stage';
+import { PROP_ANCHOR, ROOM_H, ROOM_W, STAGE, floorRowY } from './stage';
 
 const K: number = STAGE.k;
 const WALL: number = STAGE.wallY;
@@ -465,6 +467,24 @@ function oldBlood(b: Build, style: string): void {
 /** Foreground: a broken column on one side, chains on the other, rubble and skulls along the bottom. */
 function ossuaryFront(b: Build, opts: { column?: 'left' | 'right' | 'none'; chains?: boolean } = {}): void {
   const rng = b.fork('front');
+  // the foreground varies with the room: a broken column, a heap of the dead, or a gibbet cage hanging close
+  const kind = opts.column !== undefined ? 'column' : (['column', 'pile', 'cage', 'column', 'pile', 'cage', 'column', 'cage'] as const)[(b.spec.variant + b.spec.seed) % 8]!;
+  if (kind !== 'column') {
+    const sideK: 'left' | 'right' = rng.chance(0.5) ? 'left' : 'right';
+    const seedK = rng.int(0, 1e6);
+    const chainLen = rng.int(40, 80);
+    const cx = sideK === 'left' ? rng.int(26, 48) : rng.int(592, 614);
+    const ph = rng.range(0, 3);
+    const otherChains: [number, number, number, 'hook' | 'bones' | 'none'][] =
+      opts.chains === false ? [] : [[sideK === 'left' ? rng.int(600, 630) : rng.int(10, 40), rng.int(150, 210), rng.range(0, 3), 'hook']];
+    b.front.push((g, rim, t) => {
+      if (kind === 'pile') fgBonePile(g, sideK, rim, seedK);
+      else fgCage(g, cx, chainLen, rim, t, ph);
+      fgRubble(g, rim, seedK + 3, kind === 'pile' && sideK === 'left' ? 0 : 24, kind === 'pile' && sideK === 'right' ? 0 : 0.2);
+      fgChains(g, otherChains, rim, t);
+    });
+    return;
+  }
   const side = opts.column ?? (rng.chance(0.6) ? 'left' : 'right');
   const width = rng.int(38, 50);
   const top = rng.int(86, 120);
@@ -871,10 +891,11 @@ function collapsedCrypt(b: Build): void {
   const g = b.g;
   const rng = b.fork('collapsed');
   farVault(b);
-  const holeX = b.spec.roomType === 'exit' ? 210 : rng.int(170, 250);
-  // the breach polygon on the right side of the wall
-  const bx0 = rng.int(370, 410);
-  const bx1 = rng.int(540, 580);
+  const exit = b.spec.roomType === 'exit';
+  const holeX = exit ? PROP_ANCHOR.x : rng.int(170, 250);
+  // the breach on the right side of the wall (left of the stage when the ladder hangs on the right)
+  const bx0 = exit ? rng.int(120, 150) : rng.int(370, 410);
+  const bx1 = exit ? rng.int(290, 320) : rng.int(540, 580);
   // the breach follows the masonry: whole blocks knocked out of a smooth region, so its edge is stepped brick
   const shape = (x: number, y: number) => {
     if (x < bx0 - 30 || x > bx1 + 30) return false;
@@ -899,8 +920,8 @@ function collapsedCrypt(b: Build): void {
   };
   // masonry everywhere else, a bone wall bay on the left
   wallMasonryRect(b, 0, 0, ROOM_W, WALL, (x, y) => breach(x, y), 3.9, 8);
-  const pL = rng.int(54, 70);
-  const pM = rng.int(300, 330);
+  const pL = exit ? rng.int(370, 390) : rng.int(54, 70);
+  const pM = exit ? rng.int(560, 590) : rng.int(300, 330);
   boneWall(b, Math.round(pL + 26), Math.round(pM - 26), LEDGE + 9, WALL - 15, b.spec.seed + 31, rng.chance(0.5) ? 'cross' : 'none', 1);
   ledge(b, LEDGE, Math.round(pL + 26), Math.round(pM - 26));
   // earth behind the wall: strata of packed soil, stones, a shadow under the broken course above
@@ -973,7 +994,7 @@ function collapsedCrypt(b: Build): void {
   // a pillar snapped mid-height, its drum lying on the floor
   pillar(b, pM, 52, { broken: rng.int(60, 90) });
   pillar(b, pL, 52, { capital: LEDGE, sconceY: 146 });
-  const dx = rng.int(430, 500);
+  const dx = exit ? rng.int(40, 80) : rng.int(430, 500);
   drumOnFloor(g, dx, WALL + 6);
   // rubble at the foot of the breach
   rubbleHeap(g, Math.round((bx0 + bx1) / 2), WALL + 2, bx1 - bx0 + 30, 26, rng.int(0, 1e6));
@@ -998,7 +1019,7 @@ function collapsedCrypt(b: Build): void {
     }
   });
   cobweb(g, Math.round(pL + 27), LEDGE + 10, 12, 'tl', rng.int(0, 1e6), S[5]!);
-  ossuaryFront(b, { column: 'right' });
+  ossuaryFront(b, { column: exit ? 'left' : 'right' });
 }
 
 function drumOnFloor(g: PixelBuffer, cx: number, y: number): void {
@@ -1034,7 +1055,7 @@ function rubbleHeap(g: PixelBuffer, cx: number, baseY: number, w: number, h: num
 
 // ---- boss arenas -----------------------------------------------------------------------------------------------
 
-/** Hall of the Bone Warden: an arch of bone voussoirs, the empty mould in the skull wall where the warden tore free. */
+/** Hall of the Bone Warden: an arch of bone voussoirs over a skull-packed alcove and the warden's empty throne. */
 function wardenHall(b: Build): void {
   const g = b.g;
   const rng = b.fork('warden');
@@ -1045,48 +1066,20 @@ function wardenHall(b: Build): void {
   const spring = 138;
   const ratio = 0.52;
   const apex = archApex(xa, xb, spring, ratio);
-  // the warden's mould: a hulking, long-armed giant torn out of the skull wall (feet on the wall foot)
-  const mcx = 320;
-  const mould = (x: number, y: number) => {
-    const dx = x - mcx;
-    const ax = Math.abs(dx);
-    const head = (dx / 12) ** 2 + ((y - 58) / 14) ** 2 < 1 || (ax > 6 && ax < 20 && y > 40 && y < 52 && ax - 6 > (52 - y) * 0.7);
-    const shoulders = (dx / 58) ** 2 + ((y - 92) / 18) ** 2 < 1;
-    const ribs = ax < 30 - Math.max(0, (y - 120) * 0.35) && y > 80 && y < 150;
-    const spine = ax < 7 && y >= 140 && y < 160;
-    const pelvis = (dx / 26) ** 2 + ((y - 160) / 9) ** 2 < 1;
-    const legs = ax > 8 && ax < 24 - (y - 166) * 0.05 && y > 160 && y < WALL - 2;
-    const armX = 46 + (y - 96) * 0.12;
-    const arms = y > 92 && y < 184 && Math.abs(ax - armX) < 9 - (y - 92) * 0.03;
-    const hands = (Math.abs(ax - 57) / 10) ** 2 + ((y - 188) / 9) ** 2 < 1;
-    return head || shoulders || ribs || spine || pelvis || legs || arms || hands;
-  };
   // the alcove behind: densely stacked skulls, darker than the side walls
+  const mcx = 320;
   fillPointedArea(b, xa, xb, spring, ratio, S[1]!);
   for (let y = Math.floor(apex) + 4; y < WALL - 8; y += 10) {
     for (let x = xa + ((y / 10) % 2 ? 5 : 0); x < xb - 8; x += 11) {
       if (!pointedArch(x, y, xa, xb, spring, ratio) || !pointedArch(x + 10, y, xa, xb, spring, ratio)) continue;
-      if (mould(x + 2, y + 2) && mould(x + 8, y + 8)) continue;
+      // a dark recess behind the throne so its silhouette stands clear of the skull wall
+      if (x + 10 > mcx - 52 && x < mcx + 52 && y > 50) continue;
       g.blit(SKULLS_M[Math.abs(x * 7 + y) % 3]!, x, y + rng.int(-1, 1), { map: dimBone(y < 70 ? 3 : 2), flipX: (x + y) % 2 === 0 });
     }
   }
-  // the mould: torn bone edges catching the light, a void inside with a few shards still hanging
-  for (let y = 36; y < WALL; y++) {
-    for (let x = mcx - 72; x < mcx + 72; x++) {
-      if (!mould(x, y)) continue;
-      const edge = !mould(x - 2, y) || !mould(x + 2, y) || !mould(x, y - 2) || !mould(x, y + 2);
-      const lit = !mould(x - 2, y) || !mould(x, y - 2);
-      if (edge) g.set(x, y, lit ? (noise3(x, y, 5) < 0.45 ? B[4]! : B[3]!) : noise3(x, y, 6) < 0.5 ? B[2]! : B[1]!);
-      else g.set(x, y, bayer8(x, y) < 0.12 + (y - 36) / 900 ? S[2]! : S[0]!);
-    }
-  }
-  for (let i = 0; i < 9; i++) {
-    const x = mcx + rng.int(-40, 40);
-    const y = rng.int(60, 170);
-    if (!mould(x, y) || !mould(x, y + 8)) continue;
-    g.vline(x, y, y + rng.int(3, 8), B[2]!);
-    g.set(x, y, B[3]!);
-  }
+  g.fillRect(mcx - 52, 50, 104, WALL - 50, (x, y) => ramp('stone', 0.6 + (y - 50) / 220 + (bayer4(x, y) - 0.5) * 0.5));
+  // the warden's throne, empty: a colossal seat of bone the boss rose from (architecture: static, dimmed, cracked)
+  wardenThrone(g, mcx, WALL - 2);
   // bones that fell out of the wall
   bonePile(g, mcx - 30, WALL + 8, 90, 16, rng.int(0, 1e6), 1);
   bonePile(g, mcx + 52, WALL + 6, 60, 12, rng.int(0, 1e6), 1);
@@ -1122,10 +1115,54 @@ function wardenHall(b: Build): void {
   cageAndBanners(b, { banners: 2, bannerXs: [146, 474], style: 'skull' });
   b.animated.push((gg, t) => cage(gg, 176, -4, 56, t, 1.2, 'skeleton'));
   b.animated.push((gg, t) => cage(gg, 466, -4, 44, t, 0.4, 'corpse'));
-  b.windows.push(...moonWindow(320, -10, 320, 220, 0.34));
-  b.shafts.push({ x0: 320, y0: 0, slope: 0, w0: 40, spread: 0.1, tint: 'moon', strength: 0.24 });
-  b.anchors = defaultAnchors({ x: 320, y: STAGE.floorY - 8 }, { x: 320, y: WALL });
+  b.windows.push(...moonWindow(200, -10, 260, 220, 0.3));
+  b.shafts.push({ x0: 170, y0: 0, slope: 0.35, w0: 18, spread: 0.08, tint: 'moon', strength: 0.22 });
+  b.anchors = defaultAnchors(undefined, { x: 320, y: WALL });
   ossuaryFront(b, { column: 'left' });
+}
+
+/** The Bone Warden's empty throne: a dais of skulls, a seat, armrests ending in great skulls, a femur-pillared back. */
+function wardenThrone(g: PixelBuffer, cx: number, base: number): void {
+  const bone = (v: number, x: number, y: number) => ramp('bone', v + 0.6 + (bayer4(x, y) - 0.5) * 0.5);
+  // dais: three steps of packed skulls
+  for (let s = 0; s < 3; s++) {
+    const w = 150 - s * 26;
+    const y1 = base - s * 9;
+    g.fillRect(cx - w / 2, y1 - 9, w, 9, (x, y) => (y === y1 - 9 ? B[3]! : bone(1.4 - (x - cx) / w, x, y)));
+    for (let x = cx - w / 2 + 2; x < cx + w / 2 - 9; x += 10) g.blit(SKULLS[(x + s) % 3]!, x, y1 - 8, { map: dimBone(2) });
+  }
+  const seatY = base - 30;
+  // the back: a fan of great femurs rising behind the seat, a rosette of skulls, a crowned skull crest
+  for (let i = -5; i <= 5; i++) {
+    const x = cx + i * 7;
+    const top = seatY - 92 + Math.abs(i) * 6;
+    for (let y = top; y < seatY; y++) {
+      g.set(x - 1, y, bone(1, x, y));
+      g.set(x, y, bone(i <= 0 ? 2.6 : 1.8, x, y));
+      g.set(x + 1, y, bone(i <= 0 ? 2 : 1.4, x, y));
+      g.set(x + 2, y, B[0]!);
+    }
+    g.fillRect(x - 2, top - 3, 5, 4, (px, py) => bone(px < x ? 3 : 2, px, py));
+    g.set(x - 1, top - 3, B[4]!);
+  }
+  const ry = seatY - 58;
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2;
+    g.blit(SKULLS_M[k % 3]!, Math.round(cx + Math.cos(a) * 18 - 5), Math.round(ry + Math.sin(a) * 15 - 5), { map: dimBone(2) });
+  }
+  g.blit(SKULL_BIG, cx - 6, ry - 5, { map: dimBone(1) });
+  for (let i = -2; i <= 2; i++) g.vline(cx + i * 3, seatY - 112 - (i % 2 === 0 ? 4 : 0), seatY - 104, B[2]!);
+  // seat and armrests ending in great skulls
+  g.fillRect(cx - 44, seatY, 88, 8, (x, y) => (y === seatY ? B[3]! : bone(1.6 - (x - cx) / 120, x, y)));
+  for (const side of [-1, 1]) {
+    const ax = cx + side * 50;
+    g.fillRect(Math.min(ax, ax - side * 14) - (side > 0 ? 0 : 0), seatY - 18, 14, 28, (x, y) => bone(side < 0 ? 2.2 : 1.4, x, y));
+    g.blit(SKULL_BIG, ax - 6 + (side > 0 ? 1 : -1), seatY - 30, { map: dimBone(1), flipX: side > 0 });
+  }
+  // cracks and a few bones fallen from the seat
+  g.line(cx - 10, seatY - 80, cx - 4, seatY - 40, B[0]!);
+  g.line(cx - 4, seatY - 40, cx - 8, seatY - 10, B[0]!);
+  g.line(cx + 22, seatY - 70, cx + 18, seatY - 30, B[0]!);
 }
 
 function fillPointedArea(b: Build, xa: number, xb: number, spring: number, ratio: number, c: number): void {
@@ -1281,7 +1318,7 @@ function ratNest(b: Build): void {
   }
   sconce(g, 30, 140);
   b.fixture('torch', 30, 138);
-  b.anchors = defaultAnchors({ x: 320, y: STAGE.floorY - 8 }, { x: 320, y: WALL });
+  b.anchors = defaultAnchors(undefined, { x: 320, y: WALL });
   ossuaryFront(b, { column: 'right' });
 }
 
@@ -1393,7 +1430,7 @@ function toothChoir(b: Build): void {
     g.vline(x, 144, 152, ST[2]!);
     b.fixture('ghostfire', x, 138, 2);
   }
-  b.anchors = defaultAnchors({ x: 320, y: STAGE.floorY - 8 }, { x: 320, y: WALL });
+  b.anchors = defaultAnchors(undefined, { x: 320, y: WALL });
   ossuaryFront(b, { column: rng.chance(0.5) ? 'left' : 'right' });
 }
 
@@ -1426,21 +1463,21 @@ function dressRoomType(b: Build, style: OssuaryStyle): void {
     }
     case 'treasure': {
       // grave goods heaped at the wall foot, glinting tarnished gold
-      for (const cx of [rng.int(200, 240), rng.int(430, 470)]) goldHeap(g, cx, WALL + 8, rng.int(0, 1e6));
-      b.anchors = defaultAnchors({ x: 360, y: STAGE.floorY - 14 });
+      for (const cx of [rng.int(200, 240), rng.int(540, 580)]) goldHeap(g, cx, WALL + 8, rng.int(0, 1e6));
+      b.anchors = defaultAnchors();
       floorCandles(b, [
-        [300, WALL + 28, 2],
-        [430, WALL + 30, 3],
+        [404, WALL + 28, 2],
+        [526, WALL + 30, 3],
       ]);
       break;
     }
     case 'curio': {
-      b.anchors = defaultAnchors({ x: 380, y: STAGE.floorY - 12 });
-      floorCandles(b, [[rng.int(450, 470), WALL + 26, 2]]);
+      b.anchors = defaultAnchors();
+      floorCandles(b, [[rng.int(520, 540), WALL + 26, 2]]);
       break;
     }
     case 'event': {
-      b.anchors = defaultAnchors({ x: 384, y: STAGE.floorY - 12 });
+      b.anchors = defaultAnchors();
       break;
     }
     case 'trap': {
@@ -1448,7 +1485,7 @@ function dressRoomType(b: Build, style: OssuaryStyle): void {
       for (let i = 0; i < 6; i++) {
         const z = 0.62 + (i % 2) * 0.12;
         const y = Math.round(floorRowY(z));
-        const x = 230 + i * 46 + rng.int(-6, 6);
+        const x = 330 + i * 46 + rng.int(-6, 6);
         g.fillRect(x - 10, y, 20, 5, (px, py) => (py === y ? S[2]! : py === y + 4 ? S[6]! : S[4]!));
         g.hline(x - 11, x + 10, y - 1, S[1]!);
       }
@@ -1458,32 +1495,32 @@ function dressRoomType(b: Build, style: OssuaryStyle): void {
         g.fillRect(x - 6, 176, 12, 3, S[0]!);
         g.hline(x - 6, x + 5, 179, S[6]!);
       }
-      g.blit(poolDecal(rng.int(0, 1e6), 60, 10, 'fresh'), rng.int(260, 330), STAGE.floorY - 18);
-      drawSmear(g, [[200, STAGE.floorY - 12], [240, STAGE.floorY - 8], [290, STAGE.floorY - 10]], 2, rng.int(0, 1e6), 'fresh');
-      b.anchors = defaultAnchors({ x: 400, y: STAGE.floorY - 10 });
+      g.blit(poolDecal(rng.int(0, 1e6), 60, 10, 'fresh'), rng.int(380, 420), STAGE.floorY - 14);
+      drawSmear(g, [[250, STAGE.floorY - 8], [300, STAGE.floorY - 4], [370, STAGE.floorY - 6]], 2, rng.int(0, 1e6), 'fresh');
+      b.anchors = defaultAnchors();
       break;
     }
     case 'shrine': {
       // offerings on the floor around the shrine anchor, many candles
       floorCandles(b, [
-        [330, WALL + 30, 3],
-        [470, WALL + 32, 4],
-        [300, WALL + 46, 2],
+        [400, WALL + 30, 3],
+        [534, WALL + 32, 4],
+        [380, WALL + 46, 2],
       ]);
-      for (let i = 0; i < 5; i++) g.blit(SKULLS_M[i % 3]!, 340 + i * 22 + rng.int(-4, 4), WALL + 22 + rng.int(0, 6), { map: dimBone(1) });
-      b.anchors = defaultAnchors({ x: 400, y: STAGE.floorY - 16 });
+      for (let i = 0; i < 5; i++) g.blit(SKULLS_M[i % 3]!, 410 + i * 22 + rng.int(-4, 4), WALL + 20 + rng.int(0, 6), { map: dimBone(1) });
+      b.anchors = defaultAnchors();
       break;
     }
     case 'rest': {
       // a quiet corner: no fresh blood, a bedroll and a hung cloak
-      bedroll(g, 236, WALL + 40);
-      b.anchors = defaultAnchors({ x: 330, y: STAGE.floorY - 8 });
+      bedroll(g, 380, WALL + 40);
+      b.anchors = defaultAnchors();
       break;
     }
     case 'merchant': {
       // lanterns strung on a line, crates and sacks
       for (let i = 0; i < 4; i++) {
-        const x = 330 + i * 52;
+        const x = 388 + i * 50;
         const y = 120 + (i % 2) * 8;
         g.fillRect(x - 3, y, 7, 9, (px) => (px === x - 3 ? G[4]! : G[3]!));
         g.hline(x - 4, x + 4, y - 1, ST[3]!);
@@ -1491,15 +1528,15 @@ function dressRoomType(b: Build, style: OssuaryStyle): void {
         b.emissiveWhere(x - 3, y, x + 4, y + 9, (c) => c === G[4] || c === G[3]);
         b.fixture('lamp', x, y + 4);
       }
-      g.line(300, 112, 520, 118, R[2]!);
-      crate(g, 524, WALL + 26, 26, 22);
-      crate(g, 552, WALL + 20, 20, 18);
-      sack(g, 506, WALL + 30);
-      b.anchors = defaultAnchors({ x: 430, y: STAGE.floorY - 10 });
+      g.line(366, 112, 560, 118, R[2]!);
+      crate(g, 576, WALL + 26, 26, 22);
+      crate(g, 604, WALL + 20, 20, 18);
+      sack(g, 336, WALL + 30);
+      b.anchors = defaultAnchors();
       break;
     }
     case 'exit': {
-      b.anchors = defaultAnchors({ x: 210, y: STAGE.floorY - 10 }, { x: 210, y: STAGE.floorY - 10 });
+      b.anchors = defaultAnchors(undefined, { ...PROP_ANCHOR });
       break;
     }
     case 'boss':

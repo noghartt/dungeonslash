@@ -29,6 +29,13 @@ export const HUD_SAFE = { top: 16, bottom: 290 } as const;
 /** Stage slots on the floor line: hero home x, where a melee attacker strikes, enemy ranks 1..4 (80 px apart). */
 export const SLOTS = { heroHome: 140, heroStrike: 236, ranks: [332, 412, 492, 572] } as const;
 
+/**
+ * Where every room's interactable stands (chest, curio, shrine, campfire, trap, event prop, the peddler's stall,
+ * the exit ladder): between ranks 2 and 3, behind the floor line, so a room that turns into a fight (mimic,
+ * ambush) keeps its prop behind the actors. The room scene and the battle scene both read it from here.
+ */
+export const PROP_ANCHOR = { x: 460, y: 258 } as const;
+
 /** Screen y of the floor row at depth z (1 = the wall foot, smaller = nearer). */
 export const floorRowY = (z: number): number => STAGE.horizon + (STAGE.wallY - STAGE.horizon) / z;
 /** Screen x of world X at depth z. */

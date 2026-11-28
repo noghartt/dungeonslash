@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isOnPalette } from '../pixel/palette';
+import { PAL, isOnPalette } from '../pixel/palette';
+import { PixelBuffer } from '../pixel/buffer';
 import { HUD_SAFE as SF_HUD, OSSUARY_LAYOUT, SLOTS as SF_SLOTS } from '../pixel/styleframe/ossuary';
 import { BUILDINGS, ROOM_TYPES, type RoomType } from '../../data/ids';
 import type { RoomState } from '../../sim/types';
@@ -11,14 +12,10 @@ import {
   SLOTS,
   STAGE,
   createBackdrop,
-  levelMapHit,
-  levelMapLayout,
   propsForRoom,
   renderInterior,
-  renderLevelMap,
   renderProp,
   renderRoom,
-  sampleLevelMap,
   villageHit,
   villageLayout,
   type PropSpec,
@@ -80,6 +77,23 @@ describe('room backdrops', () => {
     for (const light of [100, 40, 0]) expect(offPalette(bd.render(1234, { light }).data)).toBe(0);
   });
 
+  it('depths past 6 share the depth-6 art; the default boss follows the real depth', () => {
+    const a = createBackdrop({ dungeon: 'ossuary', roomType: 'combat', variant: 1, seed: 4, depth: 6 });
+    const b = createBackdrop({ dungeon: 'ossuary', roomType: 'combat', variant: 1, seed: 4, depth: 9 });
+    expect(b).toBe(a);
+    expect(createBackdrop({ dungeon: 'ossuary', roomType: 'boss', depth: 7 }).spec.boss).toBe('bone_warden');
+    expect(createBackdrop({ dungeon: 'ossuary', roomType: 'boss', depth: 6 }).spec.boss).toBe('choir_of_teeth');
+  });
+
+  it('room glow (torch flames, halos) stays behind the actors', () => {
+    const bd = createBackdrop({ dungeon: 'ossuary', roomType: 'combat', variant: 0, seed: 1 });
+    const torch = bd.fixtures.find((f) => f.kind === 'torch')!;
+    const actor = new PixelBuffer(30, 40).fillRect(0, 0, 30, 40, PAL.stone[3]!);
+    const out = bd.render(0, { light: 100, compose: (f) => f.put(actor, torch.x - 15, torch.y - 20) });
+    const flames = new Set([PAL.gold[5], PAL.gold[6], PAL.gold[7], PAL.gold[4], PAL.gold[2]]);
+    for (let y = torch.y - 20; y < torch.y + 20; y++) for (let x = torch.x - 15; x < torch.x + 15; x++) expect(flames.has(out.get(x, y))).toBe(false);
+  });
+
   it('the light meter gutters the fixtures', () => {
     const bd = createBackdrop({ dungeon: 'ossuary', roomType: 'combat', variant: 0, seed: 1 });
     const lit = bd.lights(100, 0);
@@ -128,6 +142,16 @@ describe('props', () => {
     expect(propsForRoom(r({ type: 'merchant', shop: {} as never }), 'ossuary').map((p) => p.spec.kind)).toEqual(['stall', 'peddler']);
   });
 
+  it('keeps the canonical art once the prompt is cleared (resolved / looted rooms)', () => {
+    const r = <T extends RoomState['detail']>(detail: T) => ({ type: detail.type, detail, prompt: null }) as Pick<RoomState, 'type' | 'detail'> & { prompt: null };
+    expect(propsForRoom(r({ type: 'treasure', eventId: 'treasure_sarcophagus', locked: false, mimic: false, mimicRevealed: false, opened: true }), 'ossuary')[0]!.spec).toEqual({ kind: 'sarcophagus', state: 'open' });
+    expect(propsForRoom(r({ type: 'trap', eventId: 'trap_pendulum', detected: false, sprung: true }), 'ossuary')[0]!.spec).toEqual({ kind: 'trap', trap: 'pendulum', state: 'sprung' });
+    expect(propsForRoom(r({ type: 'shrine', eventId: 'shrine_hooded_idol', used: 'pray' }), 'crimson_cathedral')[0]!.spec).toEqual({ kind: 'shrine', shrine: 'idol', state: 'pray' });
+    expect(propsForRoom(r({ type: 'event', eventId: 'weeping_statue' }), 'ossuary')[0]!.spec).toEqual({ kind: 'event', art: 'statue' });
+    // an explicit art key still wins
+    expect(propsForRoom(r({ type: 'event', eventId: 'weeping_statue' }), 'ossuary', 'mirror')[0]!.spec).toEqual({ kind: 'event', art: 'mirror' });
+  });
+
   it('a room with its props renders on-palette', { timeout: 20000 }, () => {
     const out = renderRoom({ dungeon: 'ossuary', roomType: 'merchant', variant: 3, seed: 2 }, { type: 'merchant', detail: { type: 'merchant', shop: {} as never } }, 500, { light: 60 });
     expect(offPalette(out.data)).toBe(0);
@@ -172,26 +196,5 @@ describe('village', () => {
       expect([g.w, g.h]).toEqual([INTERIOR_W, INTERIOR_H]);
       expect(offPalette(g.data)).toBe(0);
     }
-  });
-});
-
-describe('level map', () => {
-  const map = sampleLevelMap(3, 10);
-  it('lays nodes inside the chart and hit-tests them', () => {
-    const pos = levelMapLayout(map);
-    for (const n of map.nodes) {
-      const p = pos.get(n.id)!;
-      expect(p.x).toBeGreaterThan(30);
-      expect(p.x).toBeLessThan(610);
-      expect(p.y).toBeGreaterThan(40);
-      expect(p.y).toBeLessThan(290);
-      expect(levelMapHit(map, p.x + 2, p.y - 1)).toBe(n.id);
-    }
-    expect(levelMapHit(map, 2, 2)).toBeNull();
-  });
-  it('renders on-palette in every state', () => {
-    map.nodes[0]!.visited = true;
-    const g = renderLevelMap(map, { position: map.nodes[0]!.id, reachable: map.nodes[0]!.next, hover: map.nodes[0]!.next[0], t: 400 });
-    expect(offPalette(g.data)).toBe(0);
   });
 });

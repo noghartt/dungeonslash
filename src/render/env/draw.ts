@@ -905,6 +905,119 @@ export function fgCurtain(g: PixelBuffer, side: 'left' | 'right', width: number,
   }
 }
 
+/** A gibbet cage hanging in the foreground from the top edge (ink, rim-lit bars, a dangling arm). */
+export function fgCage(g: PixelBuffer, cx: number, chain: number, rim: RimFn, t: number, ph = 0): void {
+  const sway = Math.round(osc(stepTime(t, 6), 5600, 2, ph));
+  const x = cx + sway;
+  for (let y = 0; y < chain; y++) {
+    const xx = Math.round(cx + (sway * y) / chain);
+    g.set(xx, y, INK);
+    g.set(xx + 1, y, Math.floor(y / 3) % 2 ? INK : rim(xx - 4, y));
+  }
+  const w = 34;
+  const h = 52;
+  const y0 = chain;
+  g.fillEllipse(x - w / 2, y0 - 6, w, 12, INK);
+  for (let i = 0; i <= 7; i++) {
+    const bx = x - w / 2 + Math.round((i * (w - 1)) / 7);
+    g.vline(bx, y0, y0 + h, INK);
+    g.vline(bx + 1, y0, y0 + h, INK);
+    if (i < 3) for (let y = y0 + 2; y < y0 + h; y += 2) g.set(bx, y, rim(bx - 6, y));
+  }
+  g.fillRect(x - w / 2, y0 + h, w + 1, 3, INK);
+  g.hline(x - w / 2, x + w / 2, y0 + 20, INK);
+  // what is left inside: a slumped shape and an arm through the bars
+  g.fillEllipse(x - 8, y0 + 18, 16, 30, INK);
+  g.line(x - 12, y0 + 30, x - 24, y0 + 56, INK);
+  g.line(x - 11, y0 + 30, x - 23, y0 + 56, INK);
+  g.set(x - 24, y0 + 57, rim(x - 30, y0 + 56));
+}
+
+/** A heap of bones and skulls in a bottom corner of the frame (ink with rim-lit tops). */
+export function fgBonePile(g: PixelBuffer, side: 'left' | 'right', rim: RimFn, seed: number): void {
+  const rng = prng(seed);
+  const w = 150;
+  for (let u = 0; u < w; u++) {
+    const x = side === 'left' ? u : ROOM_W - 1 - u;
+    const h = Math.round(Math.max(0, 70 * Math.cos((u / w) * Math.PI * 0.5)) + fbm2(u / 7, 0, seed) * 12 - 4);
+    for (let y = ROOM_H - h; y < ROOM_H; y++) g.set(x, y, y === ROOM_H - h ? rim(x, y - 6) : INK);
+  }
+  for (let i = 0; i < 9; i++) {
+    const u = rng.int(6, w - 30);
+    const x = side === 'left' ? u : ROOM_W - 1 - u - 12;
+    const top = ROOM_H - Math.round(70 * Math.cos((u / w) * Math.PI * 0.5));
+    fgSprite(g, SKULL_BIG, x, top - 4 + rng.int(0, 10), rim);
+  }
+  for (let i = 0; i < 6; i++) {
+    const u = rng.int(10, w - 20);
+    const x = side === 'left' ? u : ROOM_W - 1 - u;
+    const top = ROOM_H - Math.round(70 * Math.cos((u / w) * Math.PI * 0.5)) + 6;
+    const a = rng.range(-2.6, -0.4);
+    const ex = Math.round(x + Math.cos(a) * 22);
+    const ey = Math.round(top + Math.sin(a) * 14);
+    g.line(x, top, ex, ey, INK);
+    g.line(x, top + 1, ex, ey + 1, INK);
+    g.fillRect(ex - 2, ey - 1, 4, 3, INK);
+    g.set(ex - 1, ey - 2, rim(ex - 4, ey - 4));
+  }
+}
+
+/** A tall iron candelabrum in the foreground (ink, its candle flames still burning: emissive gold). */
+export function fgCandelabrum(g: PixelBuffer, x: number, rim: RimFn, t: number): void {
+  const top = 120;
+  g.fillRect(x - 1, top, 4, ROOM_H - top, INK);
+  g.fillPolygon(
+    [
+      [x - 16, ROOM_H],
+      [x + 1, ROOM_H - 30],
+      [x + 18, ROOM_H],
+    ],
+    () => INK,
+  );
+  for (let y = top + 8; y < ROOM_H - 30; y += 46) g.fillEllipse(x - 4, y, 10, 6, INK);
+  for (let i = -2; i <= 2; i++) {
+    const cx = x + 1 + i * 11;
+    const cy = top - 4 - (i === 0 ? 8 : Math.abs(i) === 1 ? 3 : 0);
+    g.line(x + 1, top + 10, cx, cy + 6, INK);
+    g.fillRect(cx - 3, cy + 5, 7, 2, INK);
+    g.fillRect(cx - 1, cy - 6, 4, 11, INK);
+    g.set(cx - 1, cy - 4, rim(cx - 4, cy));
+    drawFlame(g, cx + 1, cy - 8, 1, t, 90 + i);
+  }
+  g.vline(x - 1, top, ROOM_H - 30, rim(x - 6, top + 40));
+}
+
+/** A great censer swinging on its chain in the foreground, trailing smoke (ink, a coal glowing through). */
+export function fgCenser(g: PixelBuffer, x: number, len: number, rim: RimFn, t: number, ph = 0): void {
+  const a = osc(stepTime(t, 10), 4200, 0.18, ph);
+  const px = Math.round(x + Math.sin(a) * len);
+  const py = Math.round(Math.cos(a) * len);
+  for (let k = 0; k < len; k++) {
+    const cx = Math.round(x + (Math.sin(a) * len * k) / len);
+    const cy = Math.round((py * k) / len);
+    g.set(cx, cy, INK);
+    if (Math.floor(k / 3) % 2) g.set(cx + 1, cy, rim(cx - 4, cy));
+  }
+  g.fillEllipse(px - 12, py, 24, 22, INK);
+  g.fillPolygon([[px - 8, py + 2], [px, py - 10], [px + 8, py + 2]], () => INK);
+  for (const [dx, dy] of [
+    [-5, 8],
+    [0, 12],
+    [5, 8],
+  ] as const) {
+    g.set(px + dx, py + dy, G[5]!);
+    g.set(px + dx, py + dy + 1, G[4]!);
+  }
+  g.set(px - 9, py + 6, rim(px - 14, py + 4));
+  g.set(px - 10, py + 9, rim(px - 14, py + 8));
+  for (let i = 0; i < 30; i++) {
+    const sx = px + Math.round(Math.sin(i * 0.45 + t / 600) * (i * 0.4));
+    const sy = py - 4 - i * 3;
+    if (sy < 0) break;
+    if (bayer4(sx, sy) < 0.55 - i / 60) g.set(sx, sy, S[2]!);
+  }
+}
+
 /** Seeded helper: integer jitter around a value. */
 export function jit(rng: ReturnType<typeof prng>, v: number, a: number): number {
   return Math.round(v + rng.jitter(a));

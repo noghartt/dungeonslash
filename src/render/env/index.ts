@@ -24,7 +24,7 @@
 //            propsForRoom(room, dungeon, art?) maps the sim's RoomState.detail (+ the prompt's `art` key) to props.
 // VILLAGE    renderVillage(t, { hover, camX }) 640×360; villageHit(x, y) -> BuildingId | null; villageLayout()
 //            renderInterior(buildingId, t) 320×180 shop vignettes
-// LEVEL MAP  drawLevelMap(ctx, map, { position, reachable, hover, t }); levelMapHit(map, x, y); levelMapLayout(map)
+// LEVEL MAP  drawn by the map scene (src/render/scenes/map, ui-run): one chart, top (entrance) to bottom (boss)
 // TITLE      renderTitle(t) / drawTitle(ctx, t); TITLE_LOGO_AREA keeps the logo's corner quiet
 
 export { createBackdrop, resolveSpec, backdropKey } from './backdrops';
@@ -42,7 +42,7 @@ export {
   type FixtureKind,
   type ResolvedSpec,
 } from './room';
-export { HUD_SAFE, ROOM_H, ROOM_W, SLOTS, STAGE, floorRowY, floorX, floorZ, type StagePoint } from './stage';
+export { HUD_SAFE, PROP_ANCHOR, ROOM_H, ROOM_W, SLOTS, STAGE, floorRowY, floorX, floorZ, type StagePoint } from './stage';
 export type { FogSpec } from './draw';
 export { ossuaryStyle, type OssuaryStyle } from './ossuary';
 export { cathedralStyle, type CathedralStyle } from './cathedral';
@@ -55,6 +55,7 @@ export {
   propAnimated,
   propsForRoom,
   renderProp,
+  roomArtKey,
   type CampfireState,
   type ChestState,
   type ChestStyle,
@@ -72,18 +73,6 @@ export {
 
 export { drawVillage, gravenholdArt, renderVillage, villageHit, villageLayout, type GravenholdRect, type VillageBuilding, type VillageOptions } from './village';
 export { INTERIOR_H, INTERIOR_W, drawInterior, renderInterior } from './interiors';
-export {
-  MAP_RECT,
-  drawLevelMap,
-  levelMapHit,
-  levelMapLayout,
-  nodeVisual,
-  renderLevelMap,
-  sampleLevelMap,
-  type LevelMapState,
-  type MapRect,
-  type NodeVisual,
-} from './levelmap';
 export { TITLE_LOGO_AREA, drawTitle, renderTitle } from './title';
 
 import type { RoomState } from '../../sim/types';

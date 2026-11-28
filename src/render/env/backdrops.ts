@@ -8,9 +8,11 @@ import { Backdrop, type BackdropSpec, type ResolvedSpec } from './room';
 
 export function resolveSpec(spec: BackdropSpec): ResolvedSpec {
   const dungeon = spec.dungeon === 'crimson_cathedral' ? 'crimson_cathedral' : 'ossuary';
-  const depth = Math.max(1, Math.floor(spec.depth ?? 1));
+  // the art only distinguishes depths 1..6 (deeper repeats the look); clamp so the cache key is the whole input
+  const rawDepth = Math.max(1, Math.floor(spec.depth ?? 1));
+  const depth = Math.min(6, rawDepth);
   const bosses = DUNGEON_BOSSES[dungeon] as readonly BossId[];
-  const boss = spec.roomType === 'boss' ? (spec.boss && bosses.includes(spec.boss) ? spec.boss : bosses[(depth - 1) % bosses.length]!) : null;
+  const boss = spec.roomType === 'boss' ? (spec.boss && bosses.includes(spec.boss) ? spec.boss : bosses[(rawDepth - 1) % bosses.length]!) : null;
   return {
     dungeon,
     roomType: spec.roomType,
@@ -23,7 +25,7 @@ export function resolveSpec(spec: BackdropSpec): ResolvedSpec {
 }
 
 export function backdropKey(r: ResolvedSpec): string {
-  return `${r.dungeon}|${r.roomType}|${r.variant}|${r.seed}|${Math.min(r.depth, 6)}|${r.boss ?? ''}|${r.curio ?? ''}`;
+  return `${r.dungeon}|${r.roomType}|${r.variant}|${r.seed}|${r.depth}|${r.boss ?? ''}|${r.curio ?? ''}`;
 }
 
 const cache = new Map<string, Backdrop>();

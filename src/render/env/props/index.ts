@@ -3,6 +3,7 @@
 
 import type { CurioId, DungeonId } from '../../../data/ids';
 import type { RoomState } from '../../../sim/types';
+import { findAnyEvent } from '../../../sim/dungeon/events';
 import { stepTime } from '../../pixel/rig';
 import { contactShadow } from '../draw';
 import type { BackdropFrame } from '../room';
@@ -161,14 +162,25 @@ export interface PropPlacement {
 }
 
 /**
- * What stands in this room, from the sim's room state (and the prompt's `art` key when there is one):
+ * The art key of a room: an explicit override, else the prompt's, else the canonical one of the room's event
+ * definition (`detail.eventId`) — the prompt is cleared once the room is resolved, the event id stays.
+ */
+export function roomArtKey(room: Pick<RoomState, 'detail'> & { prompt?: { art?: string } | null }, art?: string): string | undefined {
+  if (art) return art;
+  if (room.prompt?.art) return room.prompt.art;
+  const id = 'eventId' in room.detail ? room.detail.eventId : undefined;
+  return id ? findAnyEvent(id)?.art : undefined;
+}
+
+/**
+ * What stands in this room, from the sim's room state (and its `art` key, see `roomArtKey`):
  * treasure → chest / sarcophagus (opened, locked; a revealed mimic draws nothing — it is an actor), curio → its
  * vessel (searched), trap → its kind (sprung), shrine → bone / blood / idol by art key or biome (used action →
  * state), rest → campfire (rested → embers), merchant → stall + peddler, event → the art key's illustration,
  * exit → rope ladder. Combat rooms → none.
  */
 export function propsForRoom(room: Pick<RoomState, 'type' | 'detail'> & { prompt?: { art?: string } | null }, dungeon: DungeonId, art?: string): PropPlacement[] {
-  const key = art ?? room.prompt?.art;
+  const key = roomArtKey(room, art);
   const d = room.detail;
   switch (d.type) {
     case 'treasure':
