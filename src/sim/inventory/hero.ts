@@ -213,27 +213,35 @@ export function stackRoomFor(hero: Hero, item: ItemInstance): number {
 }
 
 /**
- * Resize prepared scroll slots to `slots`. Prepared scrolls keep their slot when it still exists; scrolls from
- * removed slots move into free remaining slots, then are stowed; those that fit nowhere are returned (the caller
- * drops them into the stash / loot).
+ * The prepared scroll slots for a `scrollSlots` stat of `slots` (coordinator ruling #476): GROW to the stat with
+ * empty slots at the end; TRIM only EMPTY slots beyond the stat; never displace a prepared scroll. Slots at index
+ * ≥ the stat that still hold a scroll are SEALED (kept, not castable — sim/combat — until the stat recovers or the
+ * player unprepares them). Result: `length ≥ slots` and every slot at index ≥ `slots` is occupied.
+ */
+export function scrollSlotsFor(scrolls: readonly (ItemInstance | null)[], slots: number): (ItemInstance | null)[] {
+  const n = Math.max(0, Math.floor(slots));
+  const next = scrolls.slice();
+  while (next.length < n) next.push(null);
+  for (let i = next.length - 1; i >= n; i--) if (next[i] === null) next.splice(i, 1);
+  return next;
+}
+
+/** Is prepared scroll slot `index` sealed for a `scrollSlots` stat of `slots`? */
+export function isScrollSlotSealed(index: number, slots: number): boolean {
+  return index >= Math.max(0, Math.floor(slots));
+}
+
+/**
+ * Resize prepared scroll slots to the `scrollSlots` stat (`scrollSlotsFor`: grow, trim empty excess, seal
+ * occupied excess). Mutates `hero.inventory.scrolls` in place. Nothing is ever displaced, so it returns `[]`
+ * (the return value is kept for the contract signature).
  */
 export function syncScrollSlots(hero: Hero, slots: number): ItemInstance[] {
-  const n = Math.max(0, Math.floor(slots));
   const scrolls = hero.inventory.scrolls;
-  const overflow = scrolls.slice(n).filter((s): s is ItemInstance => s !== null);
-  const kept = scrolls.slice(0, n);
-  while (kept.length < n) kept.push(null);
-  const toStow: ItemInstance[] = [];
-  for (const s of overflow) {
-    const free = kept.indexOf(null);
-    if (free >= 0) kept[free] = s;
-    else toStow.push(s);
-  }
+  const next = scrollSlotsFor(scrolls, slots);
   scrolls.length = 0;
-  scrolls.push(...kept);
-  const returned: ItemInstance[] = [];
-  for (const s of toStow) if (!stow(hero, s).ok) returned.push(s);
-  return returned;
+  scrolls.push(...next);
+  return [];
 }
 
 /**

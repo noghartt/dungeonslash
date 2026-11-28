@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Grid } from '../types';
-import { canEquip, carriedItems, consumeItems, countItems, heroGrids, loseCarried, stow, stowTargets, syncScrollSlots } from '.';
+import { canEquip, carriedItems, consumeItems, countItems, heroGrids, isScrollSlotSealed, loseCarried, scrollSlotsFor, stow, stowTargets, syncScrollSlots } from '.';
 import { villageKit } from './testkit';
 
 describe('hero grids and carried items', () => {
@@ -133,23 +133,24 @@ describe('canEquip', () => {
   });
 });
 
-describe('syncScrollSlots', () => {
-  it('grows with empty slots, shrinks by compacting then stowing, returns what fits nowhere', () => {
+describe('syncScrollSlots (sealed slots, coordinator #476)', () => {
+  it('grows with empty slots, trims only empty excess, never displaces a prepared scroll', () => {
     const k = villageKit();
     const [a, b, c] = [k.make('scroll_pyre'), k.make('scroll_rime_shard'), k.make('tome_pyre')];
     k.hero.inventory.scrolls = [null, a, null, b, c];
     expect(syncScrollSlots(k.hero, 6)).toEqual([]);
     expect(k.hero.inventory.scrolls).toEqual([null, a, null, b, c, null]);
-    expect(syncScrollSlots(k.hero, 3)).toEqual([]);
-    expect(k.hero.inventory.scrolls).toEqual([b, a, c]);
-    // satchel 4×3 holds the tome (2×2) and a scroll (1×2)
+    expect(syncScrollSlots(k.hero, 2)).toEqual([]);
+    // index ≥ 2 keeps only occupied (sealed) slots; nothing moved into the free slot 0
+    expect(k.hero.inventory.scrolls).toEqual([null, a, b, c]);
+    expect(isScrollSlotSealed(2, 2)).toBe(true);
+    expect(isScrollSlotSealed(1, 2)).toBe(false);
     expect(syncScrollSlots(k.hero, 0)).toEqual([]);
-    expect(countItems(k.hero, 'tome_pyre')).toBe(1);
-    const k2 = villageKit(2, { bare: true });
-    const lone = k2.make('tome_pyre');
-    k2.hero.inventory.scrolls = [lone];
-    expect(syncScrollSlots(k2.hero, 0)).toEqual([lone]);
-    expect(k2.hero.inventory.scrolls).toEqual([]);
+    expect(k.hero.inventory.scrolls).toEqual([a, b, c]);
+    k.hero.inventory.scrolls = [a, null, null];
+    syncScrollSlots(k.hero, 1);
+    expect(k.hero.inventory.scrolls).toEqual([a]);
+    expect(scrollSlotsFor([null, a, null], 0)).toEqual([a]);
   });
 });
 
