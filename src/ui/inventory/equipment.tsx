@@ -41,22 +41,22 @@ export function Blit({ source, scale = 1, class: cls }: { source: HTMLCanvasElem
 
 /** Slot boxes of the doll (view px): x, y, w, h. */
 const DOLL: Record<EquipSlot, [number, number, number, number]> = {
-  backpack: [0, 0, 40, 40],
-  head: [46, 0, 44, 40],
-  neck: [96, 0, 18, 18],
-  medallion: [118, 0, 18, 18],
-  ring1: [96, 22, 18, 18],
-  ring2: [118, 22, 18, 18],
-  mainHand: [0, 46, 40, 84],
-  chest: [46, 46, 44, 56],
-  offHand: [96, 46, 40, 84],
-  belt: [46, 106, 44, 24],
-  hands: [0, 136, 40, 40],
-  legs: [46, 136, 44, 44],
-  pouch: [96, 136, 40, 40],
-  feet: [46, 186, 44, 34],
+  backpack: [0, 0, 38, 40],
+  head: [42, 0, 42, 40],
+  neck: [88, 0, 18, 18],
+  medallion: [108, 0, 18, 18],
+  ring1: [88, 22, 18, 18],
+  ring2: [108, 22, 18, 18],
+  mainHand: [0, 46, 38, 84],
+  chest: [42, 46, 42, 56],
+  offHand: [88, 46, 38, 84],
+  belt: [42, 106, 42, 24],
+  hands: [0, 136, 38, 40],
+  legs: [42, 136, 42, 44],
+  pouch: [88, 136, 38, 40],
+  feet: [42, 186, 42, 34],
 };
-export const DOLL_W = 136;
+export const DOLL_W = 126;
 export const DOLL_H = 248;
 
 function hint(el: Element, title: string, text: string): void {
@@ -239,7 +239,7 @@ export function ScrollSlots({ class: cls }: { class?: string }) {
             }}
             onPointerLeave={(e) => hideTooltip(e.currentTarget)}
           >
-            {it ? <ItemTile item={it} slot w={26} h={26} /> : <Blit source={silhouette('scroll')} />}
+            {it ? <ItemTile item={it} slot w={26} h={26} /> : <Blit source={silhouette('scroll')} class="inv-slot__sil" />}
           </div>
         );
       })}

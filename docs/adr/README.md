@@ -1,0 +1,28 @@
+# Architecture decision records
+
+One file per decision, format in [`0000-template.md`](0000-template.md) (Status / Date / Context / Decision /
+Consequences). Decisions are recorded as built: an ADR describes what the code does, and names its known costs.
+Read these with `docs/GDD.md` and `docs/ARCHITECTURE.md` before changing code.
+
+| # | Title | Status | Summary |
+|---|---|---|---|
+| [0001](0001-tech-stack.md) | Tech stack | accepted | Vite + TypeScript + Preact DOM overlay + Canvas2D at 640×360; no game engine. |
+| [0002](0002-procedural-art.md) | Procedural art | accepted | All art is generated in code: master palette, sprite DSL, rigs, post passes, gallery page. |
+| [0003](0003-procedural-audio.md) | Procedural audio | accepted | WebAudio synth, sequencer and SFX generated in code behind a small stable API (see 0017). |
+| [0004](0004-deterministic-sim.md) | Deterministic, DOM-free sim | accepted | Pure seeded sim; combat resolved step by step into typed events (refined by 0015). |
+| [0005](0005-inventory-model.md) | Inventory model | accepted | Grid inventory with nested containers, belt-only combat use and a secure pouch (rules in 0014). |
+| [0006](0006-body-and-mind.md) | Body and mind | accepted | Per-part HP, persistent wounds, stress, afflictions and traumas. |
+| [0007](0007-death-and-extraction.md) | Death and extraction | accepted | Death loses carried gear, keeps pouch, stash and progression; permadeath mode open. |
+| [0008](0008-multi-agent-workflow.md) | Multi-agent workflow | accepted | Coordinator, isolated workers, cross-family reviewers (as practised: 0019). |
+| [0009](0009-rendering.md) | Rendering | accepted | 640×360 2.5D dioramas lit by a dithered light map (implemented per 0018). |
+| [0010](0010-verification-tooling.md) | Verification tooling | accepted | Measure what agents cannot see or hear: e2e, art/audio checks, boundaries, fuzz, balance, `verify`. |
+| [0011](0011-shared-sim-contract.md) | Shared sim contract | accepted | `ids.ts` + `types.ts` + per-area stubs; JSON state, mutating actions and pure queries; additive numbered rounds. |
+| [0012](0012-app-shell.md) | App shell | accepted | Clone-on-update store with poisoned nested transactions, guarded quarantining save, pure flow machine, `window.__ds`. |
+| [0013](0013-stat-layering.md) | Stat layering | accepted | flat → increased → more, percent-bonus stats, `contextualStat`, deduplicated relic keystones, build changes never refill. |
+| [0014](0014-inventory-rules.md) | Inventory rules | accepted | Undo-log transactions, `canPlace` as exact dry run, access table, stack caps, local armour, locked pouch, belt lantern. |
+| [0015](0015-combat-rules.md) | Combat rules of record | accepted | One call = one turn, one rng stream, vital parts and Death's Door, truthful intents, flee flow, default tactics, balance targets. |
+| [0016](0016-text-events-as-data.md) | Text events as data | accepted | Prices paid on choice, flags cleared on payoff, once per expedition, closed effect vocabulary, shared art props. |
+| [0017](0017-audio-implementation.md) | Audio implementation | accepted | Sampled rank bank with phase-locked loops, one reverb, voice caps, loudness tiers, a single audio director. |
+| [0018](0018-art-pipeline.md) | Art pipeline of record | accepted | One palette and relight on the albedo's ramp, one staging, light meter, gallery globs, actor and icon contracts. |
+| [0019](0019-workflow-as-practised.md) | Workflow as practised | accepted | Owners, cross-family code and look reviews, approval before landing, standby owners, `verify` gate. |
+| [0020](0020-world-simulation.md) | World simulation | accepted | Label-seeded non-crossing level DAGs, one expedition flow, ordered room ticks, atomic village actions, patched-up death. |

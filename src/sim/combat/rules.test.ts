@@ -227,14 +227,14 @@ describe('review findings (rev-sim #231–#252)', () => {
     const head = part(foe, 'head');
     head.hp = 1;
     foe.hp = foe.parts.reduce((n, p) => n + p.hp, 0);
-    const trunk = part(foe, 'torso').hp;
     setHeroStat(t, 'lifesteal', 100);
     t.hero.body.parts.torso.hp -= 30;
     part(t.heroC, 'torso').hp -= 30;
     t.heroC.hp -= 30;
     const out = inflict(t.f, { actor: t.heroC, target: foe, amount: 40, damageType: 'pierce', part: head, crit: false, source: 'skill', raw: true });
     expect(out).toEqual({ dealt: 1, killed: true });
-    expect(part(foe, 'torso').hp).toBe(trunk);
+    // The corpse has nothing left (hp is Σ parts), but none of that was damage: one point was dealt, one reported.
+    expect([foe.hp, foe.parts.reduce((n, p) => n + p.hp, 0)]).toEqual([0, 0]);
     expect(eventsOf(t.f.out, 'damage').map((e) => [e.part, e.amount, e.source])).toEqual([['head', 1, 'skill']]);
   });
 

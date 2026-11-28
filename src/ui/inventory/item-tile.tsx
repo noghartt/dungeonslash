@@ -21,7 +21,7 @@ import type { ItemTooltipProps } from './tooltip';
 export { fitScale };
 
 export interface ItemArtProps {
-  item: Pick<ItemInstance, 'baseId' | 'rarity'>;
+  item: Pick<ItemInstance, 'baseId' | 'rarity' | 'relicId'>;
   rotated?: boolean;
   scale?: number;
   class?: string;
@@ -32,7 +32,7 @@ export interface ItemArtProps {
  * `<Icon>` (ui/base); a smaller fit (equipment slots) is blitted down nearest-neighbour here.
  */
 export function ItemArt({ item, rotated = false, scale = 1, class: cls }: ItemArtProps) {
-  const src = itemArt(item.baseId, item.rarity);
+  const src = itemArt(item.baseId, item.rarity, item.relicId);
   if (scale >= 1) return <Icon source={src} rotated={rotated} scale={Math.round(scale)} class={`inv-art ${cls ?? ''}`} />;
   return <ScaledArt src={src} rotated={rotated} scale={scale} {...(cls ? { cls } : {})} />;
 }
@@ -100,7 +100,7 @@ export function ItemTile({ item, source, w, h, slot = false, dim = false, mark =
     .join(' ');
   const showTip = (el: HTMLElement): void => {
     if (drag.peek()) return;
-    showTooltip(el, owned ? <ItemTooltip itemId={item.id} {...tip} /> : <ItemTooltip item={item} {...tip} />, undefined, el);
+    showTooltip(el, owned ? <ItemTooltip itemId={item.id} {...tip} /> : <ItemTooltip item={item} {...tip} />, undefined, el, { rarity: item.rarity });
   };
   return (
     <div

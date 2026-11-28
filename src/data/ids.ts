@@ -764,6 +764,15 @@ export type BuildingId = (typeof BUILDINGS)[number];
 
 export const STARTING_GOLD = 250;
 
+/**
+ * contract-4, death debt (ruling #376; see `VillageState.debt` in types.ts): the Gravedigger's fee is this
+ * percentage of the Surgeon / Chapel price of what he mended, never less than the minimum; while in debt,
+ * village shops charge this much more.
+ */
+export const DEATH_FEE_PCT = 50;
+export const DEATH_FEE_MIN = 25;
+export const DEBT_PRICE_PCT = 10;
+
 /** GDD §7.1 stash: 10 wide, 12 rows, +4 rows per Vault upgrade up to 40 rows. */
 export const STASH_WIDTH = 10;
 export const STASH_BASE_ROWS = 12;

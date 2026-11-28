@@ -471,6 +471,9 @@ describe('game save', () => {
     expect(broken((s) => (s.hero = null))).toContain('run without a hero');
     expect(broken((s) => (s.village.stash = { w: 10 }))).toContain('village.stash');
     expect(broken((s) => (s.lastRun = 7))).toContain('lastRun');
+    expect(broken((s) => (s.village.debt = -5))).toContain('village.debt');
+    expect(broken((s) => (s.village.debt = 'lots'))).toContain('village.debt');
+    expect(broken((s) => delete s.village.debt)).toBe(''); // saves from before the death debt: no debt
     expect(broken((s) => (s.run.room = { phase: 'prompt', type: 'event', prompt: { title: 'x' }, loot: null }))).toContain('prompt malformed');
     expect(broken((s) => (s.run.room = { phase: 'loot', type: 'treasure', prompt: null, loot: { w: 4 } }))).toContain('loot malformed');
 

@@ -33,6 +33,22 @@
  */
 export * from './system';
 export * from './events';
+/** Bespoke spell release; copy all destination joint positions into origin.targets once,
+ * and pass the actor sprite + floor pivot for the umbral dissolve/afterimage. Pass
+ * fx.actorOpacity(rootX, feet) into the actor blit coverage during that signature.
+ * fx.signature accepts signatureSkills and phase_change/vicar_transform/boss_death too.
+ * While a skill's own signature is painting a weapon, set EventLook.signatureActive for
+ * its primary damage event to avoid a second generic arc. All scene coordinates are px.
+ */
+export { spellFx } from './signatures';
+export {
+  signatureSkills,
+  signatureDuration,
+  isSignatureSkill,
+  type SignatureId,
+  type SignatureOrigin,
+  type Aim,
+} from './sequence-types';
 export { lightingPreset, flickerAt, type Atmosphere, type Fixture } from './air';
 export type { Fluid, PartImage, Mark } from './decals';
 export { spells, type Element, type Delivery } from './spells';

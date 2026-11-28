@@ -1,0 +1,116 @@
+/**
+ * Compact hero summary panel for the Gravenhold hub overlay:
+ * origin portrait, name, origin, level, XP bar, HP bar, Stress bar, wounds/traumas counts, banked gold.
+ */
+import { navigate } from '../../app/game';
+import { getAfflictionDef, isNegativeTrauma } from '../../data/body';
+import { DEBT_PRICE_PCT, MAX_LEVEL, STRESS_MAX, STRESS_RESOLVE_THRESHOLD } from '../../data/ids';
+import { getOrigin } from '../../data/origins';
+import { uiIcon } from '../../render/icons';
+import { totalHp } from '../../sim/body';
+import { computeStats, xpToNext } from '../../sim/stats';
+import type { Hero, VillageState } from '../../sim/types';
+import { Bar, Icon, Panel } from '../base';
+import { Portrait } from '../character/portrait';
+
+export interface HeroSummaryProps {
+  hero: Hero;
+  village: VillageState;
+}
+
+export function HeroSummary({ hero, village }: HeroSummaryProps) {
+  const origin = getOrigin(hero.origin);
+  const computed = computeStats(hero);
+  const maxHp = Math.max(1, computed.stats.maxHp);
+  const hp = totalHp(hero.body);
+  const toNext = hero.level >= MAX_LEVEL ? 0 : xpToNext(hero.level);
+  const woundsCount = hero.body.wounds.length;
+  const untreatedCount = hero.body.wounds.filter((w) => !w.treated).length;
+  const negTraumas = hero.mind.traumas.filter((t) => isNegativeTrauma(t)).length;
+  const totalTraumas = hero.mind.traumas.length;
+  const affliction = hero.mind.affliction ? getAfflictionDef(hero.mind.affliction) : null;
+  const debt = village.debt ?? 0;
+
+  return (
+    <Panel variant="dark" class="ds-village-hero" testid="village-hero-panel">
+      <div class="ds-village-hero__top">
+        <button
+          type="button"
+          class="ds-village-hero__portrait-btn"
+          data-testid="village-hero-portrait"
+          title="Open Character Sheet (C)"
+          onClick={() => navigate('character')}
+        >
+          <Portrait origin={hero.origin} />
+        </button>
+        <div class="ds-village-hero__info">
+          <div class="ds-row ds-between ds-village-hero__head">
+            <span class="ds-heading ds-village-hero__name" data-testid="village-hero-name">
+              {hero.name}
+            </span>
+            <span class="ds-village-hero__gold" data-testid="village-gold" title="Banked gold in Gravenhold (never lost on death)">
+              <Icon source={uiIcon('gold')} />
+              <span>{village.gold}</span>
+            </span>
+          </div>
+          <div class="ds-row ds-between ds-village-hero__sub">
+            <span class="ds-label" data-testid="village-hero-origin">
+              Lv {hero.level} {origin.name}
+            </span>
+            {affliction && (
+              <span class="ds-village-hero__afflict" data-testid="village-hero-affliction">
+                {affliction.name}
+              </span>
+            )}
+          </div>
+          <div class="ds-village-hero__bars">
+            <Bar testid="village-hero-hp" kind="hp" value={hp} max={maxHp} label={`HP ${hp}/${maxHp}`} size="tall" />
+            <Bar
+              testid="village-hero-stress"
+              kind="stress"
+              value={hero.mind.stress}
+              max={STRESS_MAX}
+              marker={STRESS_RESOLVE_THRESHOLD}
+              label={`STRESS ${hero.mind.stress}/${STRESS_MAX}`}
+              size="tall"
+            />
+            <Bar
+              testid="village-hero-xp"
+              kind="xp"
+              value={toNext ? hero.xp : 1}
+              max={toNext || 1}
+              label={toNext ? `XP ${hero.xp}/${toNext}` : 'MAX LEVEL'}
+              size="tall"
+            />
+          </div>
+        </div>
+      </div>
+      <div class="ds-village-hero__foot">
+        <span
+          class={`ds-village-chip ${untreatedCount > 0 || hero.body.deathsDoor ? 'ds-village-chip--danger' : woundsCount > 0 ? 'ds-village-chip--warn' : ''}`}
+          data-testid="village-hero-wounds"
+          title="Persistent wounds on the hero"
+        >
+          Wounds: {woundsCount}
+          {untreatedCount > 0 ? ` (${untreatedCount} open)` : ''}
+        </span>
+        <span
+          class={`ds-village-chip ${negTraumas > 0 ? 'ds-village-chip--stress' : ''}`}
+          data-testid="village-hero-traumas"
+          title="Persistent traumas & quirks"
+        >
+          Traumas: {totalTraumas}
+        </span>
+        {debt > 0 && (
+          <span
+            class="ds-village-chip ds-village-chip--danger"
+            data-testid="village-debt"
+            title={`Gravedigger's debt: deposits & shop sales repay it first; village shop prices +${DEBT_PRICE_PCT}%`}
+          >
+            Debt: {debt}g
+          </span>
+        )}
+      </div>
+    </Panel>
+  );
+}
