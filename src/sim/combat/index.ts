@@ -11,6 +11,11 @@
  * `command` queues player interventions. `next` keeps the passed `Hero` in sync with the hero combatant (body,
  * mind, essence, persistent statuses) and consumes belt items / scroll charges / ammo from `hero.inventory`.
  * Same state + same commands ⇒ same events.
+ *
+ * RANDOMNESS (contract-2): every roll of a fight draws from `CombatState.rng`, which `createCombat` seeds from
+ * `CombatContext.seed`. The `ctx: GenContext` parameters exist to mint instance ids: only `ctx.ids` is used;
+ * `ctx.rng` is never read or advanced by `createCombat`, `next` or `createEngine`. When the engine calls into
+ * sim/body or sim/items it passes `{ rng: state.rng, ids: ctx.ids }`.
  */
 import { notImplemented } from '../../core/errors';
 import type { SkillId, SpellForm, SpellId } from '../../data/ids';
@@ -28,7 +33,9 @@ import type {
   Hero,
   InstanceId,
   RequirementCheck,
+  Result,
   TacticAction,
+  TacticProblem,
   TacticRule,
 } from '../types';
 
@@ -107,6 +114,23 @@ export function checkSpellRequirements(hero: Hero, spellId: SpellId, form: Spell
 /** Which tactic rule would fire now and what it would do (index −1 = fallback). For the tactics editor preview. */
 export function evaluateTactics(state: CombatState, hero: Hero, tactics: readonly TacticRule[]): { index: number; action: TacticAction } {
   return todo('evaluateTactics');
+}
+
+/**
+ * contract-2: check tactic rules against the contract and the hero's loadout: unknown skill / spell / item ids
+ * and malformed conditions are errors; a skill the current weapons do not grant, a spell that is not prepared or
+ * a belt item that is not carried are warnings (the rule is skipped at runtime). Empty = fine.
+ */
+export function validateTactics(hero: Hero, tactics: readonly TacticRule[]): TacticProblem[] {
+  return todo('validateTactics');
+}
+
+/**
+ * contract-2: replace the hero's tactics outside a fight (character screen editor). Rejects lists with errors
+ * (`invalid`); warnings are allowed. In a fight use the `setTactics` command instead.
+ */
+export function setTactics(hero: Hero, tactics: TacticRule[]): Result {
+  return todo('setTactics');
 }
 
 /** Flee chance in percent right now (0 when fleeing is impossible). */
