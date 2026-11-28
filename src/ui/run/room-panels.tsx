@@ -49,6 +49,17 @@ const RISK_WORDS: Record<string, string> = {
 export function ChoiceButton({ c, room, onPick }: { c: RoomChoice; room: RoomState; onPick: (id: string) => void }) {
   const reason = choiceReason(c, room);
   const risks: string[] = c.risks ?? [];
+  // a disabled choice states its missing requirement below; do not say "Needs …" twice
+  const hint = c.hint
+    ? humanizeHint(
+        c.enabled || !c.disabledText
+          ? c.hint
+          : c.hint
+              .split(' · ')
+              .filter((part) => !/^Needs /.test(part))
+              .join(' · '),
+      )
+    : '';
   return (
     <button
       type="button"
@@ -64,7 +75,7 @@ export function ChoiceButton({ c, room, onPick }: { c: RoomChoice; room: RoomSta
         <span class="room-choice__label">{c.label}</span>
         {c.chance !== undefined && <span class={`room-choice__odds room-choice__odds--${oddsTone(c.chance)}`}>{`${c.chance}%`}</span>}
       </span>
-      {c.hint && <span class="room-choice__hint">{humanizeHint(c.hint)}</span>}
+      {hint && <span class="room-choice__hint">{hint}</span>}
       {risks.length > 0 && (
         <span class="room-choice__risk" data-testid={`room-choice-${c.id}-risks`} data-risks={risks.join(' ')}>
           {`${c.risksOnFailureOnly ? 'On failure' : 'Risk'}: ${risks.map((r) => RISK_WORDS[r] ?? r).join(', ')}`}
