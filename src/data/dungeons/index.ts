@@ -22,7 +22,7 @@ const isElite = (id: string): boolean => (ELITES as readonly string[]).includes(
 
 /** Default room-type weights (boss is placed, never rolled). */
 const BASE_WEIGHTS: Partial<Record<RoomType, number>> = {
-  combat: 40,
+  combat: 34,
   elite: 8,
   treasure: 9,
   curio: 12,
@@ -45,7 +45,7 @@ export const DUNGEON_DEFS: readonly DungeonDef[] = [
     enemies: DUNGEON_ENEMIES.ossuary.filter((e) => !isElite(e)),
     elites: DUNGEON_ENEMIES.ossuary.filter(isElite),
     bosses: [...DUNGEON_BOSSES.ossuary],
-    roomWeights: { ...BASE_WEIGHTS, curio: 14, trap: 8, event: 9 },
+    roomWeights: { ...BASE_WEIGHTS, curio: 14, trap: 8, event: 10 },
     rows: [9, 12],
     nodesPerRow: [2, 4],
     music: 'dungeon_ossuary',
@@ -62,7 +62,7 @@ export const DUNGEON_DEFS: readonly DungeonDef[] = [
     enemies: DUNGEON_ENEMIES.crimson_cathedral.filter((e) => !isElite(e)),
     elites: DUNGEON_ENEMIES.crimson_cathedral.filter(isElite),
     bosses: [...DUNGEON_BOSSES.crimson_cathedral],
-    roomWeights: { ...BASE_WEIGHTS, combat: 42, elite: 9, shrine: 7, event: 11, curio: 10 },
+    roomWeights: { ...BASE_WEIGHTS, combat: 36, elite: 9, shrine: 7, event: 12, curio: 11 },
     rows: [10, 12],
     nodesPerRow: [2, 4],
     music: 'dungeon_cathedral',

@@ -22,6 +22,7 @@ export {
   STARVATION_HP_PCT,
   STARVATION_STRESS,
   DEATH_PATCH_HP_PCT,
+  DEATH_STRESS_CAP,
 } from './flow';
 export { resolveRoom } from './rooms';
 export { advanceCombat, commandCombat } from './fight';

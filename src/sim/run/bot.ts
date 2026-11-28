@@ -13,9 +13,11 @@ import { BODY_PARTS, MVP_DUNGEONS, type ItemBaseId, type ShopId } from '../../da
 import { partMaxHp } from '../body';
 import { findDungeon } from '../../data/dungeons';
 import { allocatableNodes, allocateNode, computeStats } from '../stats';
-import { carriedItems, countItems, quickMove } from '../inventory';
+import { carriedItems, countItems, equip, quickMove } from '../inventory';
 import { baseOf } from '../items';
 import type { GameState, ItemInstance, Result, RunEvent } from '../types';
+import { setTactics } from '../combat';
+import { defaultTactics } from '../../data/skills';
 import { availableMoves, getNode } from '../dungeon/level';
 import { roomPrompt } from '../dungeon/rooms';
 import { buy, buyPrice, getShopState, listServices, sell, sellPrice, treat } from '../village';
@@ -33,14 +35,20 @@ export interface BotPolicy {
   supplies: Partial<Record<ItemBaseId, number>>;
   /** Gold kept in reserve in the village. */
   reserveGold: number;
+  /** Ring the return bell instead of facing a boss below this hero level (+ depth − 1). */
+  bossMinLevel: number;
+  /** Use the origin's default tactics (sim/combat `setTactics`) once in the village. */
+  defaultTactics: boolean;
 }
 
 export const DEFAULT_POLICY: BotPolicy = {
   maxDepth: 3,
   extractBelowHpPct: 30,
   greed: 0.5,
-  supplies: { ration: 2, blood_vial: 4, bandage: 2, torch_bundle: 1, return_bell: 1 },
+  supplies: { ration: 2, torch_bundle: 3, blood_vial: 4, bandage: 2, return_bell: 1 },
   reserveGold: 40,
+  bossMinLevel: 3,
+  defaultTactics: true,
 };
 
 export interface Bot {
@@ -80,46 +88,12 @@ function done(action: string, args: unknown[], r: Result<RunEvent[]> | Result<un
 
 const tried = (bot: Bot, key: string): boolean => bot.memory.includes(key);
 
+const REKIT_SLOTS = ['belt', 'backpack', 'mainHand', 'chest', 'offHand', 'head', 'legs', 'feet', 'hands'] as const;
 const SELL_FROM_STASH: readonly string[] = ['valuable', 'jewelry', 'weapon', 'armor', 'offhand', 'rune', 'scroll', 'tome'];
 
-// --- village ------------------------------------------------------------------------------------------------------
-
-function villageStep(state: GameState, bot: Bot): BotStep {
+function buySupplies(state: GameState, bot: Bot, supplies: Partial<Record<ItemBaseId, number>>): BotStep | null {
   const hero = state.hero!;
-  const rng = rngFrom(bot.rng);
-  // 1. spend skill points
-  if (hero.skillPoints > 0) {
-    const nodes = allocatableNodes(hero);
-    const key = `alloc:${hero.skillPoints}:${hero.tree.allocated.length}`;
-    if (nodes.length > 0 && !tried(bot, key)) {
-      const id = rng.pick(nodes);
-      return done('allocateNode', [id], allocateNode(hero, id), bot, key);
-    }
-  }
-  // 2. sell loot (carried and stashed, never what is worn) at the market
-  const equipped = new Set(Object.values(hero.inventory.equipment).filter((i): i is ItemInstance => i !== null).map((i) => i.id));
-  const sellable: ItemInstance[] = [
-    ...carriedItems(hero).filter((i) => SELL_FROM_STASH.includes(baseOf(i).kind) && !equipped.has(i.id) && !hero.inventory.scrolls.includes(i)),
-    ...gridItems(state.village.stash).filter((i) => SELL_FROM_STASH.includes(baseOf(i).kind) && (!i.contents || i.contents.items.length === 0)),
-  ];
-  for (const item of sellable) {
-    const key = `sell:${item.id}`;
-    if (tried(bot, key) || sellPrice(state, 'market', item) <= 0) continue;
-    return done('sell', ['market', item.id], sell(state, 'market', item.id), bot, key);
-  }
-  // 3. surgeon and chapel
-  for (const [building, service] of [['surgeon', 'heal_wounds'], ['chapel', 'cure_affliction'], ['chapel', 'stress_relief']] as const) {
-    const offer = listServices(state, building).find((o) => o.service === service && o.enabled);
-    if (!offer) continue;
-    if (service === 'stress_relief' && hero.mind.stress < 40) continue;
-    if (service === 'heal_wounds' && hero.body.wounds.length === 0) continue;
-    const key = `treat:${service}:${state.meta.expeditions}`;
-    if (tried(bot, key) || state.village.gold - offer.price < bot.policy.reserveGold) continue;
-    bot.memory.push(key);
-    return done('treat', [service], treat(state, service, offer.target), bot);
-  }
-  // 4. supplies
-  for (const [baseId, want] of Object.entries(bot.policy.supplies) as [ItemBaseId, number][]) {
+  for (const [baseId, want] of Object.entries(supplies) as [ItemBaseId, number][]) {
     if (countItems(hero, baseId) >= want) continue;
     for (const shopId of ['apothecary', 'market'] as ShopId[]) {
       const shop = getShopState(state, shopId);
@@ -133,7 +107,93 @@ function villageStep(state: GameState, bot: Bot): BotStep {
       return step;
     }
   }
-  // 5. enter
+  return null;
+}
+
+// --- village ------------------------------------------------------------------------------------------------------
+
+function villageStep(state: GameState, bot: Bot): BotStep {
+  const hero = state.hero!;
+  const rng = rngFrom(bot.rng);
+  // 0. sensible tactics
+  if (bot.policy.defaultTactics && !tried(bot, 'tactics')) {
+    bot.memory.push('tactics');
+    return done('setTactics', [hero.origin], setTactics(hero, defaultTactics(hero.origin)), bot);
+  }
+  // 1. spend skill points
+  if (hero.skillPoints > 0) {
+    const nodes = allocatableNodes(hero);
+    const key = `alloc:${hero.skillPoints}:${hero.tree.allocated.length}`;
+    if (nodes.length > 0 && !tried(bot, key)) {
+      const id = rng.pick(nodes);
+      return done('allocateNode', [id], allocateNode(hero, id), bot, key);
+    }
+  }
+  const equipped = new Set(Object.values(hero.inventory.equipment).filter((i): i is ItemInstance => i !== null).map((i) => i.id));
+  // 1b. a severed limb: buy the cheap prosthetic and have it fitted
+  for (const [limb, baseId] of [['armR', 'hook_hand'], ['armL', 'hook_hand'], ['legL', 'peg_leg'], ['legR', 'peg_leg']] as const) {
+    if (hero.body.parts[limb].condition !== 'severed' || hero.body.prosthetics[limb]) continue;
+    const fit = listServices(state, 'surgeon').find((o) => o.service === 'fit_prosthetic' && o.target.kind === 'prosthetic' && o.target.socket === limb);
+    if (fit) {
+      const key = `fit:${limb}`;
+      if (!tried(bot, key) && fit.enabled) return done('treat', ['fit_prosthetic', limb], treat(state, 'fit_prosthetic', fit.target), bot, key);
+      continue;
+    }
+    const offer = getShopState(state, 'surgeon')?.offers.find((o) => o.item.baseId === baseId);
+    const key = `prosthetic:${limb}:${countItems(hero, baseId)}`;
+    if (offer && !tried(bot, key)) return done('buy', ['surgeon', offer.item.id], buy(state, 'surgeon', offer.item.id, 1), bot, key);
+  }
+  // 1c. food first (a starving hero dies on the road)
+  const food = buySupplies(state, bot, { ration: Math.min(2, bot.policy.supplies.ration ?? 2) });
+  if (food) return food;
+  // 2. gear lost on death: re-kit empty slots from the shops (cheapest fitting offer), belt and backpack first
+  for (const slot of REKIT_SLOTS) {
+    if (hero.inventory.equipment[slot]) continue;
+    if (slot === 'offHand' && hero.inventory.equipment.mainHand && baseOf(hero.inventory.equipment.mainHand).weapon?.hands === 2) continue;
+    const owned = [...carriedItems(hero), ...gridItems(state.village.stash)].find((i) => (baseOf(i).slots ?? []).includes(slot) && !equipped.has(i.id) && !tried(bot, `equip:${i.id}`));
+    if (owned) return done('equip', [owned.id, slot], equip(state, owned.id, slot), bot, `equip:${owned.id}`);
+    let best: { shop: ShopId; id: string; price: number } | null = null;
+    for (const shopId of ['market', 'smithy', 'vault'] as ShopId[]) {
+      for (const o of getShopState(state, shopId)?.offers ?? []) {
+        const base = baseOf(o.item);
+        if (!(base.slots ?? []).includes(slot) || (slot === 'offHand' && base.weapon?.type !== 'torch' && base.weapon?.type !== 'lantern' && base.weapon?.type !== 'shield')) continue;
+        if (Object.entries(base.requirements ?? {}).some(([a, v]) => (computeStats(hero).attributes[a as 'STR'] ?? 0) < (v ?? 0))) continue;
+        const price = buyPrice(state, shopId, o.item);
+        if (state.village.gold - price < bot.policy.reserveGold / 2) continue;
+        if (!best || price < best.price) best = { shop: shopId, id: o.item.id, price };
+      }
+    }
+    const key = `rekit:${slot}`;
+    if (best && !tried(bot, key)) {
+      bot.memory.push(key);
+      return done('buy', [best.shop, best.id], buy(state, best.shop, best.id, 1), bot);
+    }
+  }
+  // 3. sell loot (carried and stashed, never what is worn) at the market
+  const sellable: ItemInstance[] = [
+    ...carriedItems(hero).filter((i) => SELL_FROM_STASH.includes(baseOf(i).kind) && !equipped.has(i.id) && !hero.inventory.scrolls.includes(i)),
+    ...gridItems(state.village.stash).filter((i) => SELL_FROM_STASH.includes(baseOf(i).kind) && (!i.contents || i.contents.items.length === 0)),
+  ];
+  for (const item of sellable) {
+    const key = `sell:${item.id}`;
+    if (tried(bot, key) || sellPrice(state, 'market', item) <= 0) continue;
+    return done('sell', ['market', item.id], sell(state, 'market', item.id), bot, key);
+  }
+  // 4. surgeon and chapel
+  for (const [building, service] of [['surgeon', 'heal_wounds'], ['chapel', 'cure_affliction'], ['chapel', 'stress_relief']] as const) {
+    const offer = listServices(state, building).find((o) => o.service === service && o.enabled);
+    if (!offer) continue;
+    if (service === 'stress_relief' && hero.mind.stress < 40) continue;
+    if (service === 'heal_wounds' && hero.body.wounds.length === 0) continue;
+    const key = `treat:${service}:${state.meta.expeditions}`;
+    if (tried(bot, key) || state.village.gold - offer.price < bot.policy.reserveGold) continue;
+    bot.memory.push(key);
+    return done('treat', [service], treat(state, service, offer.target), bot);
+  }
+  // 5. supplies
+  const extra = buySupplies(state, bot, bot.policy.supplies);
+  if (extra) return extra;
+  // 6. enter
   const open = state.village.unlockedDungeons.filter((d) => findDungeon(d)?.available && (MVP_DUNGEONS as readonly string[]).includes(d));
   const dungeon = rng.pick(open.length > 0 ? open : ['ossuary' as const]);
   bot.memory = [];
@@ -185,7 +245,7 @@ function maintenance(state: GameState, bot: Bot): BotStep | null {
     const r = tryUse(item, `wound:${w.id}`, { woundId: w.id });
     if (r) return r;
   }
-  if (run.light < 30) {
+  if (run.light < 50) {
     const r = tryUse('torch_bundle', 'light');
     if (r) return r;
   }
@@ -262,7 +322,9 @@ function dungeonStep(state: GameState, bot: Bot): BotStep {
     case 'map': {
       const m = maintenance(state, bot);
       if (m) return m;
-      if (hpPct(state) < bot.policy.extractBelowHpPct && extractionMethods(state).includes('return_bell')) {
+      const bossNext = availableMoves(run.map, run.position).some((id) => getNode(run.map, id).type === 'boss');
+      const tooWeak = bossNext && (state.hero!.level < bot.policy.bossMinLevel + run.depth - 1 || hpPct(state) < 75);
+      if ((tooWeak || hpPct(state) < bot.policy.extractBelowHpPct) && extractionMethods(state).includes('return_bell')) {
         const bell = carriedItems(state.hero!).find((i) => i.baseId === 'return_bell');
         if (bell && !tried(bot, `bell:${run.counters.roomsEntered}`)) return done('useItem', [bell.id], useItem(state, bell.id), bot, `bell:${run.counters.roomsEntered}`);
       }

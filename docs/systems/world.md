@@ -24,15 +24,15 @@ Room types of rows 1 … rows − 3 are rolled from `DungeonDef.roomWeights`, fi
 
 | Type | Ossuary w | Cathedral w | Placement rules |
 |---|---|---|---|
-| combat | 40 | 42 | row 0 is always combat |
+| combat | 34 | 36 | row 0 is always combat |
 | elite | 8 | 9 | from row ⌊0.35 · rows⌋; never below an elite; ≤ 2 + ⌊depth/2⌋ per level; **at least one per level** (forced on a mid-level combat node when none was rolled) |
 | treasure | 9 | 9 | from row 1; never below a treasure; ≤ 1 per row |
-| curio | 14 | 10 | from row 1 |
+| curio | 14 | 11 | from row 1 |
 | trap | 8 | 7 | from row 1 |
 | shrine | 5 | 7 | from row 2; ≤ 1 per row |
 | rest | 6 | 6 | from row 3; never below a rest; not in the row before the camp row |
 | merchant | 4 | 4 | from row 2; never below a merchant ("no two merchants in a row"); ≤ 2 per level, ≤ 1 per row |
-| event | 9 | 11 | from row 1 |
+| event | 10 | 12 | from row 1 |
 | exit | 2 | 2 | from the middle row; ≤ 1 per level; not in the two rows before the camp (rare: ≈ 15–25% of maps) |
 
 `validateLevel(map)` returns problems: duplicate ids, rows out of range / empty / > 4 nodes, columns not 0..n−1, boss
@@ -149,7 +149,10 @@ new map, keep everything) or `extract(state, 'boss')`.
 * **Extraction** (`canExtract` / `extract`): `boss` in the aftermath, `exit` inside an exit room, `return_bell`
   anywhere outside a fight (spends the bell). Carried coins are deposited; the summary lists items found this run.
 * **Death** (ADR 0007): `loseCarried` (everything but the pouch), carried coins lost, a random negative trauma, the
-  hero is patched up (statuses cleared, 25% HP to the torso, some to the head, 25% spread) — level, XP and tree kept.
+  hero is patched up by the Gravedigger: every wound the Surgeon could heal is healed (severed limbs and lost eyes stay
+  — prosthetics), stress is wrung down to at most 50 (`DEATH_STRESS_CAP`), statuses cleared, HP 25% to the torso,
+  some to the head, 25% spread — level, XP and tree kept. Without this a single death (three mangled limbs, stress
+  130, no gold for the Surgeon) locked the hero out of the game: the bot never recovered from its first death.
 * **returnToVillage**: deposit coins (pouch coins after a death), clear `foundThisRun`, full HP (mangled limbs stay
   at 0 until treated), statuses and the Death's Door recovery cleared, the virtue fades, `meta.expeditions` + 1,
   shops restocked.
@@ -165,7 +168,7 @@ the peddler trades in carried `gold_coins` inside its room.
 |---|---|---|---|---|---|
 | market (Pale Market) | 100 | 35 | everything | ration, torch_bundle, bandage, torch, rope_belt, satchel, basic armour | 1–2 armour, 0–1 jewellery, 1–2 of coin_purse / crypt_key / lantern |
 | smithy (Iron & Ichor) | 110 | 45 | weapon, offhand, armour, jewellery, rune | rusted_shortsword, hatchet, mace, spear, wooden_buckler, leather_jerkin, leather_greaves | 3–5 weapons, 1–2 off-hands, 3–4 armour (common 60 / magic 32 / rare 8), 0–1 rune |
-| apothecary | 110 | 45 | consumable, ammo, oil | bandage, tourniquet, splint, antiseptic, smelling_salts, blood_vial, antidote, ration, torch_bundle, quicksilver_bullets | 2–4 of greater_blood_vial / laudanum / field_surgery_kit / fire_bomb / throwing_knives / return_bell, 1–3 oils, 0–1 apothecary_box |
+| apothecary | 110 | 45 | consumable, ammo, oil | bandage, tourniquet, splint, antiseptic, smelling_salts, blood_vial, antidote, ration, torch_bundle, quicksilver_bullets, **return_bell** (the one sure way out, always for sale) | 2–4 of greater_blood_vial / laudanum / field_surgery_kit / fire_bomb / throwing_knives, 1–3 oils, 0–1 apothecary_box |
 | scriptorium | 115 | 45 | scroll, tome | scroll_case | 3–5 scrolls, 0–1 tome |
 | vault | 110 | 40 | container, belt, backpack | containers, leather_belt, rucksack | 0–2 of bandolier / gravedigger_pack / pilgrim_reliquary |
 | chapel (Chapel of Ash) | 100 | 40 | valuable | lethe_water | 1–2 holy_water |
@@ -204,4 +207,12 @@ item ids across hero, stash, loot and shops, gold / HP / stress / light / hunger
 status ⇔ room. The integration test (`sim/run/expedition.test.ts`) plays many seeded expeditions and asserts the
 invariants after every step; the statistics are below.
 
-<!-- bot statistics: filled in once character, items and combat have landed -->
+### 7.1 Bot statistics (main @ sim-combat merge, 40 seeds × 4 expeditions, 4 origins, depth policy 1–3)
+
+`[expeditions] n=160 deaths=148 extractions=12 meanDepth=1.00 maxDepth=1 bossKills=6 meanFinalLevel=2.15`, no invariant
+broken, no stuck run, same seed ⇒ same final state. First expeditions alone (80 seeds): 17 extracted, 11 killed the
+first boss. Per fight in a first expedition: fights 1–2 are won 97–100%, fight 3 ~70%, fight 4+ ~60%: deaths are
+deathblows on head/torso while total HP is still 20–60, after elites, ambushes or the third 3-enemy group in falling
+light. The bot is simple (no gear upgrades beyond re-kitting, rings the bell before a boss below level 3); the numbers
+describe the run flow working end to end, not the intended difficulty — balance belongs to the combat bands
+(docs/systems/combat.md).

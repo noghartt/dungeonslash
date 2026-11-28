@@ -8,7 +8,7 @@ import { LIGHT_DECAY_PER_ROOM, LIGHT_MAX, MVP_DUNGEONS, type DungeonId, type Tra
 import { findDungeon } from '../../data/dungeons';
 import { baseOf, itemValue } from '../items';
 import { carriedItems, consumeItems, countItems, loseCarried } from '../inventory';
-import { addTrauma, clearVirtue, healBody, healWound, tickPersistentStatuses, tickWounds } from '../body';
+import { addStress, addTrauma, clearVirtue, healBody, healWound, tickPersistentStatuses, tickWounds } from '../body';
 import { emptyRunCounters, freshHunger } from '../defaults';
 import type { DeathCause, ExtractionMethod, GameState, ItemInstance, Result, RoomId, RunEvent, RunState, RunSummary } from '../types';
 import { availableMoves, generateLevel, getNode, revealAhead } from '../dungeon/level';
@@ -31,6 +31,8 @@ export const STARVATION_HP_PCT = 5;
 export const STARVATION_STRESS = 8;
 /** HP the Gravedigger patches a dead hero up to (percent of max). */
 export const DEATH_PATCH_HP_PCT = 25;
+/** Stress a dead hero comes back with at most. */
+export const DEATH_STRESS_CAP = 50;
 
 export const runSeed = (state: GameState): number => hashSeed(state.seed, 'run', state.meta.expeditions);
 export const levelSeed = (run: RunState, depth: number): number => hashSeed(run.seed, 'level', run.dungeon, depth);
@@ -346,6 +348,10 @@ export function die(state: GameState, cause: DeathCause): RunEvent[] {
   addTrauma(hero.mind, 'randomNegative', ctx.rng);
   const gained = hero.mind.traumas.filter((x) => !before.includes(x));
   for (const g of gained) events.push({ type: 'trauma', trauma: g, gained: true });
+  // the Gravedigger's back-alley stitching: every wound the Surgeon could mend is mended (severed limbs and lost
+  // eyes stay: prosthetics); the mind is wrung out to at most DEATH_STRESS_CAP — the trauma is what remains
+  for (const w of [...hero.body.wounds]) if (w.type !== 'deathsDoorRecovery') healWound(hero.body, w.id);
+  if (hero.mind.stress > DEATH_STRESS_CAP) addStress(hero.mind, DEATH_STRESS_CAP - hero.mind.stress, { stressResist: 0, virtueChance: 0, reason: 'relief' }, ctx.rng);
   // patched up to walk: Death's Door cleared by healing head and torso above 0
   const maxHp = statsOf(state).stats.maxHp;
   hero.statuses = [];
