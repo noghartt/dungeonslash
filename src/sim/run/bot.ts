@@ -12,7 +12,7 @@ import { rngFrom, seedRng, type RngState } from '../../core/rng';
 import { BODY_PARTS, MVP_DUNGEONS, type ItemBaseId, type ShopId } from '../../data/ids';
 import { partMaxHp } from '../body';
 import { findDungeon, getDungeon } from '../../data/dungeons';
-import { allocatableNodes, allocateNode, computeStats } from '../stats';
+import { allocatableNodes, allocateNodeIn, computeStats } from '../stats';
 import { carriedItems, countItems, equip, quickMove } from '../inventory';
 import { baseOf } from '../items';
 import type { GameState, ItemInstance, Result, RunEvent } from '../types';
@@ -118,6 +118,17 @@ function buySupplies(state: GameState, bot: Bot, supplies: Partial<Record<ItemBa
 
 // --- village ------------------------------------------------------------------------------------------------------
 
+/** Spend a skill point (village, or the dungeon map between fights — a player levels up as he goes). */
+function spendPoints(state: GameState, bot: Bot): BotStep | null {
+  const hero = state.hero!;
+  if (hero.skillPoints <= 0) return null;
+  const nodes = allocatableNodes(hero);
+  const key = `alloc:${hero.skillPoints}:${hero.tree.allocated.length}`;
+  if (nodes.length === 0 || tried(bot, key)) return null;
+  const id = rngFrom(bot.rng).pick(nodes);
+  return done('allocateNode', [id], allocateNodeIn(state, id), bot, key);
+}
+
 function villageStep(state: GameState, bot: Bot): BotStep {
   const hero = state.hero!;
   const rng = rngFrom(bot.rng);
@@ -127,14 +138,8 @@ function villageStep(state: GameState, bot: Bot): BotStep {
     return done('setTactics', [hero.origin], setTactics(hero, defaultTactics(hero.origin)), bot);
   }
   // 1. spend skill points
-  if (hero.skillPoints > 0) {
-    const nodes = allocatableNodes(hero);
-    const key = `alloc:${hero.skillPoints}:${hero.tree.allocated.length}`;
-    if (nodes.length > 0 && !tried(bot, key)) {
-      const id = rng.pick(nodes);
-      return done('allocateNode', [id], allocateNode(hero, id), bot, key);
-    }
-  }
+  const spent = spendPoints(state, bot);
+  if (spent) return spent;
   const equipped = new Set(Object.values(hero.inventory.equipment).filter((i): i is ItemInstance => i !== null).map((i) => i.id));
   // 1b. a severed limb: buy the cheap prosthetic and have it fitted
   for (const [limb, baseId] of [['armR', 'hook_hand'], ['armL', 'hook_hand'], ['legL', 'peg_leg'], ['legR', 'peg_leg']] as const) {
@@ -346,6 +351,8 @@ function dungeonStep(state: GameState, bot: Bot): BotStep {
       return deeper ? done('descend', [], descend(state), bot) : done('extract', ['boss'], extract(state, 'boss'), bot);
     }
     case 'map': {
+      const spent = spendPoints(state, bot);
+      if (spent) return spent;
       const m = maintenance(state, bot);
       if (m) return m;
       // a crippled leg or weapon arm (no prosthetic) decides more fights than total HP (sim-combat #481): leave

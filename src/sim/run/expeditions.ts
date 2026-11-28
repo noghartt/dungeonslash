@@ -27,6 +27,9 @@ export interface ExpeditionStats {
   /** Deaths in a standard combat room the hero entered with ≥ 70% HP: "a healthy hero deathblown". */
   healthyStandardDeaths: number;
   deaths: number;
+  /** Mean hero level (fractional: XP into the level counts) and rooms entered when walking into the depth-1 boss. */
+  meanLevelAtBoss: number;
+  meanRoomsAtBoss: number;
   /** Expeditions that ran out of steps or got stuck (neither dead nor extracted). */
   stuck: number;
   deathCauses: Partial<Record<DeathCause, number>>;
@@ -80,6 +83,8 @@ export function measureExpeditions(opts: { seeds: number; scenario: ExpeditionSc
     healthyStandardDeaths: 0,
     deaths: 0,
     stuck: 0,
+    meanLevelAtBoss: 0,
+    meanRoomsAtBoss: 0,
     deathCauses: {},
     deathRooms: {},
     meanRooms: 0,
@@ -107,7 +112,12 @@ export function measureExpeditions(opts: { seeds: number; scenario: ExpeditionSc
         if (entered && entered.type === 'roomEntered') {
           roomType = entered.roomType;
           enteredAt = enteredHp;
-          if (entered.roomType === 'boss' && run.depth === 1) reachedBoss = true;
+          if (entered.roomType === 'boss' && run.depth === 1 && !reachedBoss) {
+            reachedBoss = true;
+            const h = s.hero!;
+            out.meanLevelAtBoss += h.level + h.xp / xpToNext(h.level);
+            out.meanRoomsAtBoss += run.counters.roomsEntered;
+          }
         }
         if (step.action !== 'moveTo') enteredHp = hpPct(s);
         if (step.runEvents.some((e) => e.type === 'died')) {
@@ -140,6 +150,9 @@ export function measureExpeditions(opts: { seeds: number; scenario: ExpeditionSc
     out.meanFights += last?.counters.fights ?? 0;
   }
   const n = Math.max(1, out.n);
+  const atBoss = Math.max(1, Math.round(out.reachedBoss));
+  out.meanLevelAtBoss = Math.round((100 * out.meanLevelAtBoss) / atBoss) / 100;
+  out.meanRoomsAtBoss = Math.round((10 * out.meanRoomsAtBoss) / atBoss) / 10;
   for (const k of ['survived', 'reachedBoss', 'killedBoss', 'reachedDepth2', 'extractedFromDepth2'] as const) out[k] = Math.round((1000 * out[k]) / n) / 1000;
   out.meanRooms = Math.round((10 * out.meanRooms) / n) / 10;
   out.meanFights = Math.round((10 * out.meanFights) / n) / 10;
@@ -153,7 +166,7 @@ export function formatExpeditionStats(s: ExpeditionStats): string {
     .join(' · ');
   return [
     `${s.scenario}: n=${s.n} survived ${pct(s.survived)} · reached boss ${pct(s.reachedBoss)} · killed boss ${pct(s.killedBoss)} · depth 2 ${pct(s.reachedDepth2)} · extracted from depth 2 ${pct(s.extractedFromDepth2)}`,
-    `  deaths ${s.deaths}, stuck ${s.stuck} (healthy hero in a standard room: ${s.healthyStandardDeaths}) causes ${JSON.stringify(s.deathCauses)} rooms ${JSON.stringify(s.deathRooms)} · rooms/run ${s.meanRooms} fights/run ${s.meanFights}`,
+    `  deaths ${s.deaths}, stuck ${s.stuck} (healthy hero in a standard room: ${s.healthyStandardDeaths}) causes ${JSON.stringify(s.deathCauses)} rooms ${JSON.stringify(s.deathRooms)} · rooms/run ${s.meanRooms} fights/run ${s.meanFights} · at the boss: level ${s.meanLevelAtBoss} after ${s.meanRoomsAtBoss} rooms`,
     `  ${origins}`,
   ].join('\n');
 }

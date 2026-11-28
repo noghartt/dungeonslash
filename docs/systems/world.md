@@ -157,7 +157,9 @@ new map, keep everything) or `extract(state, 'boss')`.
   * fled (contract-6, ruling R1) → the hero slips PAST the fight: he stays on the node, marked `visited` + `fled`
     (passed for movement, never fought again), no loot, no XP, `FLEE_STRESS` (10) stress; events `combatEnded
     { outcome: 'fled', fledNode }` then `stress { reason: 'fled' }`. Bosses cannot be fled.
-* **Room XP**: 3 × depth per room left (`ROOM_XP_PER_DEPTH`).
+* **Room XP**: 30 × depth per room left (`ROOM_XP_PER_DEPTH`; ruling #801: a depth-1 clear brings a new hero to
+  about level 3 by the boss room — the bot arrives at level 2.97 on average). The hero spends skill points between
+  rooms (the build is locked only during a fight).
 * **useItem** outside combat (map, rooms, village where allowed): meds need something to treat, `torch_bundle` adds
   light, `ration` feeds, oils coat the main hand (or `target.weaponId`; refused without a striking weapon — not a shield, catalyst or lantern), `return_bell` extracts, `lethe_water` refunds `target.nodeId`
   (checked with `canRefund`, then spent).
@@ -268,7 +270,7 @@ depth 2. Fractions of expeditions; `healthyStandardDeaths` = share of deaths in 
 Print: `EXPEDITIONS=1 EXP_SEEDS=200 pnpm vitest run src/sim/run/expeditions.bench.test.ts`.
 
 ```expedition-targets
-[{"tier": "fresh", "survive": [0.55, 0.65], "reachBoss": [0.45, 0.55], "killBoss": [0.25, 0.35], "greedDeaths": [0.5, 1], "healthyDeaths": [0, 0.2], "note": "a new hero's first expedition, stopping after the depth-1 boss"},
+[{"tier": "fresh", "survive": [0.55, 0.65], "reachBoss": [0.45, 0.55], "killBoss": [0.25, 0.35], "healthyDeaths": [0, 0.2], "note": "a new hero's first expedition, stopping after the depth-1 boss"},
  {"tier": "l4", "killBoss": [0.5, 0.6], "extractFromD2": [0.05, 1], "healthyDeaths": [0, 0.25], "note": "level 4, worn gear one tier up, rested, +300 gold, may descend to depth 2"}]
 ```
 
@@ -284,11 +286,19 @@ healthy heroes, depth-1 elites and bosses).
 | first, bot + sim-combat pass 2 (e819aed), `sim:expeditions` 640 | 52% | 64% | 25% | – | – | 15 of 307 deaths |
 | veteran, bot + sim-combat pass 2 (e819aed), `sim:expeditions` 640 | 51% | 82% | 51% | 31% | 16% | 65 of 312 deaths |
 
-OPEN TARGETS (rev-sim #796): the first expedition is still outside its band — survived 52% < 55%, reached boss
-64% > 55% — because the depth-1 boss wins only ~39% of the time against a healthy level-1–2 hero (the band needs
-~55–60%: a gentler first boss or more levels before it, sim-combat / a ruling). `greedDeathShare ≥ 50%` needs a
-ruling: a careful proxy never pushes on hurt, so its deaths are boss fights, not greed (measure it with a greedy
-persona or drop it). The veteran tier is in band.
+| first, balance-2 tip (room XP 30×depth, points spent in the dungeon), `sim:expeditions` 640 | 57% | 59% | 24% | – | – | 16 of 272 deaths |
+| veteran, balance-2 tip, `sim:expeditions` 640 | 57% | 72% | 45% | 28% | 14% | 62 of 277 deaths |
+
+Rulings #801: (1) a fresh starter's first standard room may read 97–100% (sim-combat); (2) XP: a depth-1 clear brings
+a new hero to about level 3 by the boss — room XP 30 × depth, the bot arrives at level 2.97 on average after ~9
+rooms (it was 1.97) — and the Bone Warden is tuned by sim-combat so a healthy level-3 starter wins ~55%; (3)
+`greedDeathShare` is no target: the careful proxy never pushes on hurt. Information only, a greedy persona
+(`--policy '{"greed":1,"extractBelowHpPct":15,"bossMinHpPct":40,"fleeBelowHpPct":15}'`, 320 runs): 46% survive,
+78% reach the boss, 31% kill it; 5 of 173 deaths are "greed" by tools' class, 144 are the boss.
+
+OPEN TARGETS (rev-sim #796): first expedition reach 59% > 55% and kill 24% < 25% until the Warden is gentler for a
+level-3 starter (it wins ~41% of attempts now); veteran kill 45% < 50% (the state the veteran arrives in: 62
+healthy-standard deaths, most of them the gravedigger at depth 2, tuned for level 8).
 
 Interim numbers (before sim-combat's pass 2), sim-world levers so far: the return bell affordable (sim-items: value
 45), the bot plans its path (cheapest danger path to the boss over the DAG, unrevealed rooms at the dungeon's expected
