@@ -145,6 +145,38 @@ export async function run(t) {
   await press(t, 'b');
   await t.waitForScreen('village');
 
+  t.step('smithy (durability, ADR 0031): the pad reaches a repair row and A mends the piece');
+  await t.eval(() => {
+    const s = JSON.parse(JSON.stringify(window.__ds.state()));
+    s.hero.inventory.equipment.chest.wear = 45;
+    s.village.gold = Math.max(s.village.gold, 300);
+    window.__ds.loadState(s);
+  });
+  await t.waitFor((s) => s.hero.inventory.equipment.chest.wear === 45, { label: 'chest worn' });
+  await padGoto(t, 'village-building-smithy');
+  await press(t, 'a');
+  await t.waitForScreen('shop');
+  await t.waitForTestId('shop-panel');
+  if (await t.exists('shop-tab-services')) {
+    // RB steps the tab rows: walk until the services tab is the active one
+    for (let i = 0; i < 4 && !(await t.exists('shop-service-row-0')); i++) {
+      await padGoto(t, 'shop-tab-services');
+      await press(t, 'a');
+    }
+  }
+  await t.waitForTestId('shop-service-row-0');
+  const repair = await t.eval(() => {
+    const row = [...document.querySelectorAll('[data-testid^="shop-service-row-"]')].find((r) => r.getAttribute('data-service') === 'repair_item');
+    return row ? row.getAttribute('data-testid').replace('shop-service-row-', '') : null;
+  });
+  t.assert(repair !== null, 'a repair row for the worn chest');
+  await padGoto(t, `shop-service-${repair}`, { max: 40 });
+  await t.screenshot('smithy-repair-focus');
+  await press(t, 'a');
+  await t.waitFor((s) => !s.hero.inventory.equipment.chest.wear, { label: 'the chest is mended by the pad' });
+  await press(t, 'b');
+  await t.waitForScreen('village');
+
   t.step('battle: Start pauses, RT speeds up, Start resumes');
   await enterFirstFight(t);
   await t.waitForScreen('battle');
