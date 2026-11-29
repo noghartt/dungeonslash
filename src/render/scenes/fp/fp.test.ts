@@ -11,7 +11,7 @@ import { FP_FOCAL, RANK_DIST } from '../../fp/types';
 import { billboardOf, enemyBlood, enemyBody, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemySprite, partAnchor } from './actors';
 import { applyMind, edgePulse, mindOf, mindSway } from './common';
 import { EffectLayer, SPELL_IMPACT_MS, SPELL_RELEASE_MS, flightMs, hitEffect, spellEffect, statusEffect } from './effects';
-import { BATTLE_DECK_TOP, BATTLE_HANDS_LIFT, GAME_H, GAME_HORIZON, GAME_W, GameFrame, ROOM_HORIZON } from './frame';
+import { BATTLE_DECK_TOP, BATTLE_HANDS_LIFT, BATTLE_HANDS_REST, GAME_H, GAME_HORIZON, GAME_W, GameFrame, ROOM_HORIZON } from './frame';
 import { addHeroLight, clipRuns, drawHeroView, heroAction, heroClip, heroLookOf, heroView, viewLight } from './hero';
 import { placeCamera, placeFog, placeGore, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from './place';
 import { creatureWarmSteps, creaturesOf, dungeonWarmSteps, heroWarmSteps, placeWarmSteps, splitWarm } from './warmup';
@@ -582,7 +582,7 @@ describe('warm-up', () => {
     for (const s of heroWarmSteps(hero, 'battle')) s.run();
     const look = heroLookOf(hero);
     const t1 = performance.now();
-    for (let t = 0; t < 4000; t += 100) heroView(look, { tMs: t, light: 100, raise: BATTLE_HANDS_LIFT });
+    for (let t = 0; t < 4000; t += 100) heroView(look, { tMs: t, light: 100, raise: BATTLE_HANDS_REST });
     expect(performance.now() - t1).toBeLessThan(60);
   }, 60000);
 });

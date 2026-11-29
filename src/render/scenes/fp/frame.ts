@@ -35,6 +35,8 @@ export const BATTLE_DECK_TOP = 290;
  * behind it) — but only so far: what is held must frame the enemy fan, not cover it.
  */
 export const BATTLE_HANDS_LIFT = GAME_H - BATTLE_DECK_TOP - 30;
+/** … and at rest in a fight they hang as in a room: the deck hides the wrists, the enemy fan stays clear. */
+export const BATTLE_HANDS_REST = 0;
 
 export class GameFrame {
   readonly renderer = new FpRenderer(GAME_W, GAME_H);

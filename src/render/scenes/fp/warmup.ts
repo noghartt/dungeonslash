@@ -11,7 +11,7 @@ import type { DungeonId, RoomType } from '../../../data/ids';
 import type { Hero } from '../../../sim/types';
 import { cathedralTex, ossuaryTex } from '../../fp/scenes/assets';
 import { enemyClip, enemyFace, enemyGib, enemySprite, type EnemyPose } from './actors';
-import { BATTLE_HANDS_LIFT, ROOM_HORIZON, gameFrame } from './frame';
+import { BATTLE_HANDS_LIFT, BATTLE_HANDS_REST, ROOM_HORIZON, gameFrame } from './frame';
 import { heroClip, heroLookOf, heroView, type HeroAction } from './hero';
 import { placeFog, stagePlace, type PlaceSpec } from './place';
 
@@ -130,7 +130,8 @@ const HANDS_NOW = 6;
  */
 export function heroWarmSteps(hero: Hero, where: 'room' | 'battle' = 'battle', light = 100): WarmStep[] {
   const look = heroLookOf(hero);
-  const raise = where === 'battle' ? BATTLE_HANDS_LIFT : 0;
+  const lift = where === 'battle' ? BATTLE_HANDS_LIFT : 0;
+  const rest = where === 'battle' ? BATTLE_HANDS_REST : 0;
   const horizon = where === 'battle' ? undefined : ROOM_HORIZON;
   const steps: WarmStep[] = [];
   // a room only ever shows the hands at rest and flinching
@@ -146,8 +147,8 @@ export function heroWarmSteps(hero: Hero, where: 'room' | 'battle' = 'battle', l
         label: 'Steadying your hands',
         later: clip.loop ? (t < HANDS_NOW * 100 && where === 'room' ? 0 : where === 'room' ? 1 : 2) : 2 + k,
         run: () => {
-          if (clip.loop) heroView(look, { tMs: t, light, raise, ...(horizon !== undefined ? { horizon } : {}) });
-          else heroView(look, { tMs: 0, light, clip: { clip, tMs: t }, raise, ...(horizon !== undefined ? { horizon } : {}) });
+          if (clip.loop) heroView(look, { tMs: t, light, raise: rest, ...(horizon !== undefined ? { horizon } : {}) });
+          else heroView(look, { tMs: 0, light, clip: { clip, tMs: t }, raise: lift, ...(horizon !== undefined ? { horizon } : {}) });
         },
       });
     }
