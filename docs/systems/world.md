@@ -561,7 +561,7 @@ time and dies elsewhere about 2 % of the time survives `98 − (R − kills)`, s
 46–53 % kills. The road is where a company helps most (fewer ruined limbs, fewer bells), and every door reached is
 a gamble the matched proxy takes.
 
-**The one place it does not hold: a matched veteran who descends with two or three hirelings** (52–53 % against
+**The one place it does not hold, accepted as is (ADR 0030): a matched veteran who descends with two or three hirelings** (52–53 % against
 62 %; with one hireling 65–67 %). They kill the first boss 76–78 % of the time and so go down twice as often
 (52–53 % against 26 %), to a level tuned for level 8 with a level-5 hero. Of those descents, 30–33 % die in its
 rooms (alone: 42 %; the rooms are *safer* with a company) and 25–32 % walk healthy into its boss and die there

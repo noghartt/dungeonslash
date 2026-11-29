@@ -95,12 +95,14 @@ had to be added without moving a single number of the single-hero game (ADR 0023
   time survives about `98 − (R − kills)`: at a reach of 77–84 %, equal survival *is* 46–53 % kills, far above the
   single-hero band (25–35 %). The road is where a company helps most. The bands of world.md §8 stay the single-hero
   game's; a company is measured against "alone" under the same rule.
-* **Known miss: a matched veteran who descends with two or three hirelings survives 52–53 % against 62 %.** They kill
+* **Accepted miss: a matched veteran who descends with two or three hirelings survives 52–53 % against 62 %.** They kill
   the first boss 76–78 % of the time, go down twice as often, four levels under the second level's tuning; its
   rooms are safer with a company (30–33 % of descents die there against 42 % alone) but 25–32 % of descents walk
   healthy into its boss and die (2 % alone). With one hireling the same veteran survives 65–67 %, and the prudent
   proxy 73–77 % with any company. Not fixed by the answer: any setting that makes that boss winnable four levels
   under makes the second level easier with a company than the first.
+  **Accepted as is** (coordinator ruling): the matched rule is a stress test, not a player — it descends on the
+  hero's health alone, and a player sees the level a place is tuned for before taking the stairs.
 * The answer and its four weights are tuned on four bot policies in the Ossuary's first two levels; other mixes
   (three back-liners, a level-10 company in the Cathedral) are extrapolation. It makes fights longer while the
   company stands, so the escalation ("the dark loses patience") decides more company fights than solo ones.
