@@ -36,6 +36,13 @@ const gestures = {
   use_item: 'item_equip',
   flee: 'footsteps_stone',
 } satisfies Record<SkillAnim, SfxId>;
+const abbeyGestures: Partial<Record<NonNullable<StageActor['defId']>, SfxId>> = {
+  eel_horror: 'sfx_eel_lash',
+  fishman: 'sfx_splash_step',
+  drowned_monk: 'sfx_drown_gurgle',
+  abyssal_priest: 'sfx_tide_bell',
+  tidebound_abbess: 'sfx_tide_bell',
+};
 const spells = {
   ember_volley: 'spell_fire',
   pyre: 'spell_fire',
@@ -65,7 +72,8 @@ export function combatCue(e: CombatEvent, actors: readonly StageActor[] = []): C
     hero = actor?.kind === 'hero' || who === 'hero',
     left = actor?.side === 'hero' || hero,
     bone = /^skeleton_|^(grave_knight|bone_warden|summoned_bone_thrall)$/.test(actor?.defId ?? ''),
-    cry = bone
+    abbeyGesture = actor?.defId && abbeyGestures[actor.defId],
+    cry = abbeyGesture ? 'sfx_drown_gurgle' : bone
       ? 'skeleton_rattle'
       : /rat_swarm|rat_mother/.test(actor?.defId ?? '')
         ? 'rat_squeal'
@@ -96,7 +104,7 @@ export function combatCue(e: CombatEvent, actors: readonly StageActor[] = []): C
     case 'skillUsed':
       return e.anim === 'shoot'
         ? [at(e.sfx ?? 'gunshot'), at('reload', 0.48, 1, 400)]
-        : [at(e.sfx ?? gestures[e.anim])];
+        : [at(e.sfx ?? abbeyGesture ?? gestures[e.anim])];
     case 'spellCast':
       return [at(e.sfx ?? spells[e.spellId])];
     case 'spellFailed':
@@ -209,6 +217,7 @@ export function combatCue(e: CombatEvent, actors: readonly StageActor[] = []): C
     case 'summon':
       return [at('monster_growl', 0.68)];
     case 'phaseChange':
+      if (actor?.defId === 'tidebound_abbess') return [at('sfx_tide_bell', 0.94), at('sfx_drown_gurgle', 0.62, 0.83, 280)];
       return [at('boss_roar', 1, 0.85), at('death_bell', 0.56, 0.92, 260)];
     case 'fleeAttempt':
       return [at(e.success ? 'footsteps_stone' : 'ui_error')];
@@ -222,13 +231,14 @@ export function combatCue(e: CombatEvent, actors: readonly StageActor[] = []): C
       return e satisfies never;
   }
 }
-export function runCue(e: RunEvent, room?: RoomType): Cue[] {
+export function runCue(e: RunEvent, room?: RoomType, dungeon?: DungeonId): Cue[] {
   const one = (id: SfxId, v = 0.7) => [cue(id, v)];
   switch (e.type) {
     case 'runStarted':
       return one('door_creak');
     case 'roomEntered': {
-      const cs = one('footsteps_stone', 0.49);
+      const cs = one(dungeon === 'drowned_abbey' ? 'sfx_splash_step' : 'footsteps_stone', 0.49);
+      if (dungeon === 'drowned_abbey') cs.push(cue('sfx_water_drip', 0.32, 0.28, 0.92, 180));
       if (e.roomType === 'exit') cs.push(cue('door_creak', 0.63, 0.12, 1, 240));
       return cs;
     }
@@ -336,6 +346,7 @@ export function musicFor(screen: ScreenId, where: Location = {}): TrackId | null
       return 'village';
     case 'level_map':
     case 'room':
+      if (where.dungeon === 'drowned_abbey') return 'dungeon_abbey';
       return where.dungeon === 'crimson_cathedral' ? 'dungeon_cathedral' : 'dungeon_ossuary';
     case 'battle':
       return where.outcome === 'defeat'
@@ -427,7 +438,8 @@ export function attachAudio(
         for (const e of es) combatCue(e, actors ?? state?.combatants).forEach(play);
     }),
     bus.on('run', (es) => {
-      for (const e of es) runCue(e, snapshot().room).forEach(play);
+      const { room, dungeon } = snapshot();
+      for (const e of es) runCue(e, room, dungeon).forEach(play);
     }),
     bus.on('navigate', ({ screen }) => {
       clear();

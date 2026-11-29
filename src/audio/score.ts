@@ -1,4 +1,5 @@
 import type { TrackId } from './ids';
+import { abbey } from './abbey';
 import { battle, boss } from './combat';
 import { ossuary, cathedral } from './crypts';
 import { title, village, victory, death } from './hymns';
@@ -9,6 +10,7 @@ export const scores: Record<TrackId, Part> = {
   village: village(),
   victory: victory(),
   death: death(),
+  dungeon_abbey: abbey(),
   dungeon_ossuary: ossuary(),
   dungeon_cathedral: cathedral(),
   battle: battle(),
