@@ -12,7 +12,7 @@ import { add3, B, deepen, lerp, lightOf, N, norm3, R, rot3, S, ST, sub3, T, tone
 import { barnacles, chainLinks, drape, kelp, skinShade, sleeve, waterDrip } from './cloth';
 import { SX, type Build, type Joints, type Side } from './rig';
 import type { Ctx, HumanoidDef } from './humanoid';
-import { stain } from './gore';
+import { mangle, stain } from './gore';
 
 const BUILD: Build = { H: 86, head: 11.4, sw: 9.0, hw: 5, upper: 15, fore: 13.5, thigh: 21, shin: 20.5, stoop: 0.03, neckFwd: 1 };
 const CHASUBLE: Mat = { ramp: 'violet', base: 1, shadow: 1, light: 1, soft: true };
@@ -46,7 +46,7 @@ function leg(p: Painter, J: Joints, s: Side, c: Ctx, cut?: V3): void {
   p.limb(ankle[0], ankle[1] + 0.5, toe[0], fy - 0.3, c.R(2.1, J.ankle[s]), c.R(1.8, J.toe[s]), sh);
   p.line(ankle[0] - 2, ankle[1] + 1.2, ankle[0] + 2, ankle[1] + 1.2, S[1]!);
   p.line(toe[0] - 1.8, fy - 1, toe[0] + 1.8, fy - 1.3, S[1]!);
-  if (c.legMangled(s)) stain(p, [[knee[0], knee[1]], [ankle[0], ankle[1]]], 1.3, 'fresh', 4 + s);
+  if (c.legMangled(s)) mangle(p, knee, ankle, c.R(2.4, J.knee[s]), 'fresh', c.frame, 3 + s);
 }
 
 /** The alb falls to the ankles; the chasuble's bell hangs over it to the knees, orphrey down its centre. */
@@ -81,7 +81,9 @@ function skirt(p: Painter, J: Joints, c: Ctx): void {
   const ch = lerp(waistY, bottom, crawl ? 0.6 : 0.55);
   const cw = 13;
   const bell: Pt[] = [[pel[0] - 10, waistY - 1], [pel[0] + 10, waistY - 1], [pel[0] + cw, ch - 2], [pel[0] + cw * 0.6, ch + 1.5], [pel[0], ch + 3], [pel[0] - cw * 0.6, ch + 1.5], [pel[0] - cw, ch - 2]];
-  drape(p, bell, pel[0], 13, CHASUBLE, { folds: 2, pull: [pel[0], waistY - 6], seed: 8, top: waistY, bottom: ch, sheen: true, wear });
+  drape(p, bell, pel[0], 13, CHASUBLE, { folds: 4, pull: [pel[0], waistY - 6], seed: 8, top: waistY, bottom: ch, sheen: true, wear });
+  // a darker, sodden hem band on the chasuble's bell
+  p.tint(pel[0] - cw - 1, ch - 6, pel[0] + cw + 1, ch + 4, (u, v) => v > ch - 4 + Math.abs(u - pel[0]) * -0.25 + Math.sin(u * 0.9) * 0.6, (col) => deepen(col, 1));
   orphrey(p, pel[0], waistY - 1, ch + 2.6, 2.6, c);
   // tassels at the bell's points
   for (const sx of [-1, 1]) {
@@ -117,16 +119,28 @@ function torso(p: Painter, J: Joints, c: Ctx): void {
   const waistY = pel[1] - 3;
   const cx = (s0[0] + s1[0]) / 2;
   const pts: Pt[] = [
-    [s0[0] - 2.4, s0[1] + 1],
-    [nk[0] - 3.5, nk[1] - 0.5],
-    [nk[0] + 3.5, nk[1] - 0.5],
-    [s1[0] + 2.4, s1[1] + 1],
+    [s0[0] - 2, s0[1] + 2.8],
+    [lerp(s0[0], nk[0], 0.55), nk[1] + 0.6],
+    [nk[0] - 3.5, nk[1] - 0.8],
+    [nk[0] + 3.5, nk[1] - 0.8],
+    [lerp(s1[0], nk[0], 0.55), nk[1] + 0.6],
+    [s1[0] + 2, s1[1] + 2.8],
     [s1[0] + 2.2, lerp(s1[1], waistY, 0.6)],
     [pel[0] + 10, waistY + 0.5],
     [pel[0] - 10, waistY + 0.5],
     [s0[0] - 2.2, lerp(s0[1], waistY, 0.6)],
   ];
-  drape(p, pts, cx, 12, CHASUBLE, { folds: 1, pull: [cx, nk[1]], seed: 2, top: nk[1], bottom: waistY, sheen: true, wear });
+  drape(p, pts, cx, 12, CHASUBLE, { folds: 3, pull: [cx, nk[1]], seed: 2, top: nk[1], bottom: waistY, sheen: true, wear });
+  // the stole: two bands hanging from the neck either side of the orphrey, folded, fringed, darker crevices beside
+  for (const sx of [-1, 1]) {
+    const a: Pt = [nk[0] + sx * 3.2, nk[1] + 0.5];
+    const b: Pt = [pel[0] + sx * 5.6, waistY + 14];
+    const band: Pt[] = [[a[0] - 1.3, a[1]], [a[0] + 1.3, a[1]], [b[0] + 1.6, b[1]], [b[0] - 1.6, b[1]]];
+    p.poly([[a[0] - 2, a[1]], [a[0] + 2, a[1]], [b[0] + 2.4, b[1]], [b[0] - 2.4, b[1]]], () => V[0]!);
+    drape(p, band, (a[0] + b[0]) / 2, 2.2, { ramp: 'violet', base: 2, shadow: 1, light: 2, soft: true }, { folds: 1, seed: sx + 3, top: a[1], bottom: b[1], sheen: true });
+    for (let i = 0; i < 4; i++) p.line(b[0] - 1.2 + i * 0.8, b[1], b[0] - 1.2 + i * 0.8, b[1] + 1.6, ST[4]!);
+    p.poly([[b[0] - 1.5, b[1] - 4], [b[0] + 1.5, b[1] - 4], [b[0], b[1] - 1.5]], ST[5]!);
+  }
   // high collar of the alb (amice) and the orphrey down the chest
   p.limb(nk[0] - 4, nk[1] + 0.5, nk[0] + 4, nk[1] + 0.5, 1.5, 1.5, (nx, ny, nz, _t, x, y) => toneOf(ALB, lightOf(nx, ny, nz), x, y));
   orphrey(p, (nk[0] + pel[0]) / 2, nk[1] + 1.5, waistY + 0.5, 2.6, c);
@@ -169,7 +183,21 @@ function arm(p: Painter, J: Joints, s: Side, c: Ctx, cut?: V3): void {
   const sk = skinShade(p, PALE, 7 + s);
   p.blob(hp[0], hp[1], hr, hr * 1.15, (nx, ny, nz, x, y) => sk(nx, ny, nz, 0, x, y));
   const grip = s === 0 && c.armOk(0);
-  if (!grip) {
+  const palmOut = s === 1 && c.pose === 'cast' && c.frame >= 7 && c.frame <= 8;
+  if (palmOut) {
+    // the release: the palm turned to the camera, five long fingers splayed (it grows with the perspective)
+    const pr = hr * 1.35;
+    p.blob(hp[0], hp[1], pr, pr * 1.1, (nx, ny, nz, x, y) => sk(nx, ny, nz, 0, x, y));
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + (i - 2) * 0.42 + (i === 0 ? -0.35 : 0);
+      const L = pr * (i === 0 ? 1.4 : i === 2 ? 2.3 : 2);
+      const fx = hp[0] + Math.cos(a) * L;
+      const fy = hp[1] + Math.sin(a) * L;
+      p.limb(hp[0] + Math.cos(a) * pr * 0.6, hp[1] + Math.sin(a) * pr * 0.6, fx, fy, pr * 0.24, pr * 0.16, sk);
+      p.dot(fx, fy, S[1]!);
+    }
+    p.dot(hp[0], hp[1], N[3]!);
+  } else if (!grip) {
     const d2 = c.P(add3(hand, [dir[0] * 5, dir[1] * 5, dir[2] * 5]));
     for (let i = 0; i < 4; i++) {
       const spread = (i - 1.5) * 0.24;
@@ -183,7 +211,16 @@ function arm(p: Painter, J: Joints, s: Side, c: Ctx, cut?: V3): void {
   }
   if (p.detail >= 2) p.dot(hp[0] + SX[s] * hr * 0.4, hp[1] - hr * 0.3, T[6]!);
   // casting: the empty hand smoulders with violet glow
-  if (s === 1 && c.pose === 'cast' && c.frame >= 2 && c.frame <= 8) {
+  if (palmOut) {
+    p.glow(() => {
+      const R0 = hr * (c.frame === 7 ? 3.4 : 4.6);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        p.line(hp[0] + Math.cos(a) * R0 * 0.6, hp[1] + Math.sin(a) * R0 * 0.6, hp[0] + Math.cos(a) * R0, hp[1] + Math.sin(a) * R0, i % 2 ? V[5]! : V[6]!);
+      }
+    });
+  }
+  if (s === 1 && c.pose === 'cast' && c.frame >= 2 && c.frame <= 6) {
     p.glow(() => {
       const r = hr * (1.6 + (c.frame % 2) * 0.3);
       for (let i = 0; i < 10; i++) {
@@ -192,10 +229,7 @@ function arm(p: Painter, J: Joints, s: Side, c: Ctx, cut?: V3): void {
       }
     });
   }
-  if (c.armMangled(s)) {
-    stain(p, [[el[0], el[1]], [wr[0], wr[1]], [hp[0], hp[1] + hr]], 1.2, 'fresh', 3 + s);
-    p.line(el[0] - 1, el[1] + 1, el[0] + 1.5, el[1] - 1.5, B[6]!);
-  }
+  if (c.armMangled(s)) mangle(p, el, wr, c.R(2.6, J.elbow[s]), 'fresh', c.frame, 7 + s);
 }
 
 function head(p: Painter, J: Joints, c: Ctx): void {
@@ -229,16 +263,17 @@ function head(p: Painter, J: Joints, c: Ctx): void {
   // violet burning eyes in deep sockets, veins crawling out
   for (const s of [0, 1] as const) {
     const e = H([SX[s] * 1.75, -0.6, 3.9]);
-    p.blob(e[0], e[1], 1.5 * k, 1.1 * k, () => N[1]!);
+    p.blob(e[0], e[1], 1.6 * k, 1.25 * k, (nx, ny) => (ny < -0.35 ? N[2]! : N[1]!));
     if (c.eye[s] !== 'ok') continue;
     if (p.detail >= 1) {
       p.polyline([[e[0] + SX[s] * 1.2 * k, e[1] + 0.3 * k], [e[0] + SX[s] * 2.1 * k, e[1] + 1.4 * k], [e[0] + SX[s] * 2.4 * k, e[1] + 2.8 * k]], V[2]!);
       p.polyline([[e[0], e[1] - 1 * k], [e[0] + SX[s] * 0.8 * k, e[1] - 2.2 * k]], V[2]!);
     }
+    // hollow sockets with a pinpoint violet glint deep inside (brighter while he casts)
+    p.blob(e[0], e[1] + 0.1 * k, 1.1 * k, 0.8 * k, () => S[0]!);
     p.glow(() => {
-      p.blob(e[0], e[1], 0.85 * k, 0.6 * k, () => V[5]!);
-      p.dot(e[0], e[1], V[6]!);
-      if (c.pose === 'cast' && c.frame >= 2 && c.frame <= 8) p.dot(e[0], e[1] - 1 / p.s, B[7]!);
+      p.dot(e[0] + SX[s] * 0.15, e[1] + 0.1, V[6]!);
+      if (c.pose === 'cast' && c.frame >= 2 && c.frame <= 8) p.dot(e[0] + SX[s] * 0.15 + 1 / p.s, e[1] + 0.1, V[5]!);
     });
   }
   // thin lips pressed; barbels hang from the jaw and sway

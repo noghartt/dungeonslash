@@ -8,13 +8,13 @@
 // Living: bleeds fresh red. Design units: 1 u = 1/100 world unit; 0.9 tall to the crest.
 
 import { fbm2, hash3 } from '../../../pixel/prng';
-import { add3, B, BL, K, lerp, lightOf, N, norm3, R, rot3, S, ST, sub3, T, toneOf, type Mat, type Painter, type Pt, type V3 } from './kit';
+import { add3, B, BL, EYE_Y, F, K, lerp, lightOf, N, norm3, R, rot3, S, ST, sub3, T, toneOf, type Mat, type Painter, type Pt, type V3 } from './kit';
 import { barnacles, chainLinks, waterDrip } from './cloth';
 import { SX, type Build, type Joints, type Side } from './rig';
 import type { Ctx, HumanoidDef } from './humanoid';
-import { stain } from './gore';
+import { mangle, stain } from './gore';
 
-const BUILD: Build = { H: 88, head: 14, sw: 10.2, hw: 5.4, upper: 16, fore: 15, thigh: 19.5, shin: 20.5, stoop: 0.16, neckFwd: 4 };
+const BUILD: Build = { H: 88, head: 14, sw: 9.2, hw: 5.4, upper: 16, fore: 15, thigh: 19.5, shin: 20.5, stoop: 0.22, neckFwd: 6, crouch: 4 };
 const HIDE: Mat = { ramp: 'teal', base: 2, shadow: 1, light: 1, spec: true, coldRamp: 'night', coldIndex: 1 };
 const BELLY: Mat = { ramp: 'bone', base: 1, shadow: 1, light: 2 };
 const FIN: Mat = { ramp: 'teal', base: 2, shadow: 1, light: 1 };
@@ -34,16 +34,17 @@ function hideShade(p: Painter, mat: Mat = HIDE, seed = 0, bellyAxis?: number) {
     const [u, w] = p.U(x + 0.5, y + 0.5);
     let m = mat;
     if (bellyAxis !== undefined && Math.abs(nx) < 0.38 && ny > -0.6) m = BELLY;
-    if (p.detail >= 1 && m === mat && v > 0.05) {
-      // scales: a small arc grid, the lower rim of each one step darker, a lit sliver on the top (±1 step)
-      const sz = 1.6;
-      const row = Math.floor(w / sz);
-      const col = Math.floor((u + (row % 2) * sz * 0.5) / sz);
-      const fy = w / sz - row;
-      const fx = (u + (row % 2) * sz * 0.5) / sz - col;
-      const edge = fy > 0.86 - Math.abs(fx - 0.5) * 0.9 && fy < 0.99;
-      if (edge && hash3(col, row, seed) % 3 !== 0) return toneOf(m, v * 1.12 - 0.5, x, y);
-      if (fy < 0.3 && fx > 0.35 && fx < 0.6 && v > 0.62) return toneOf(m, 1, x, y);
+    if (p.detail >= 1 && m === mat && v > -0.2) {
+      // scales: offset 3×2 px cells in design space (they ride the moving part), the lower edge of each one a
+      // step darker, a lit pixel on the upper-left of the lit ones (±1 step, clustered)
+      const cw = 3 / p.s;
+      const ch = 2 / p.s;
+      const row = Math.floor(w / ch);
+      const ux = u / cw + (row % 2) * 0.5;
+      const fx = ux - Math.floor(ux);
+      const fy = w / ch - row;
+      if (fy > 0.5 && fx > 0.6) return toneOf(m, v * 1.12 - 0.55, x, y);
+      if (fy < 0.5 && fx < 0.34 && v > 0.42) return toneOf(m, 1, x, y);
     }
     if (p.detail >= 1 && m === mat) {
       const blot = fbm2(u * 0.22 + seed, w * 0.22, 44);
@@ -84,10 +85,7 @@ function leg(p: Painter, J: Joints, s: Side, c: Ctx, cut?: V3): void {
     p.limb(ankle[0], ankle[1] + 0.5, t[0], t[1], c.R(1.15, J.ankle[s]), c.R(0.7, J.toe[s]), sh);
     p.line(t[0], t[1], t[0] + SX[s] * 0.6, t[1] + 1, B[3]!);
   }
-  if (c.legMangled(s)) {
-    stain(p, [[knee[0], knee[1] - 2], [lerp(knee[0], ankle[0], 0.6), lerp(knee[1], ankle[1], 0.6)]], 1.5, 'fresh', 5 + s);
-    p.line(knee[0] - 1.5, knee[1] + 1, knee[0] + 1.6, knee[1] + 4, B[6]!);
-  }
+  if (c.legMangled(s)) mangle(p, knee, ankle, c.R(2.8, J.knee[s]), 'fresh', c.frame, 3 + s);
 }
 
 /** A spined fin: rays radiating from `at` along `dir`, webbed membrane between them. */
@@ -136,15 +134,35 @@ function torso(p: Painter, J: Joints, c: Ctx): void {
     const nz = Math.sqrt(Math.max(0, 1 - nx * nx));
     return sh(nx, ny, nz, 0, x, y);
   });
-  // belly plates and pectoral shelf
-  if (p.detail >= 1) {
-    for (let i = 0; i < 5; i++) {
-      const y = lerp(top + 6, pel[1] - 2, i / 5);
-      const w = lerp(hw * 0.5, hw * 0.34, i / 5);
-      p.line(lerp(cx, pel[0], i / 5) - w, y, lerp(cx, pel[0], i / 5) + w, y + 0.4, B[1]!);
+  // trapezius hump rising into the thick neck, pectorals, banded belly plates, obliques
+  const bs = hideShade(p, BELLY, 4);
+  p.blob(cx, top - 3, hw * 0.8, 6.5, (nx, ny, nz, x, y) => sh(nx, ny - 0.4, nz, 0, x, y));
+  for (const sx of [-1, 1]) p.poly([[cx + sx * hw * 0.25, top - 8], [cx + sx * (hw + 1.5), top + 1.5], [cx + sx * hw * 0.5, top + 3]], (x, y) => sh(sx * 0.5, -0.6, 0.6, 0, x, y));
+  for (const sx of [-1, 1]) {
+    p.blob(cx + sx * hw * 0.42, top + 6, hw * 0.48, 4.6, (nx, ny, nz, x, y) => sh(nx, ny, nz + 0.2, 0, x, y));
+    p.line(cx + sx * hw * 0.1, top + 10.2, cx + sx * hw * 0.85, top + 9.4, N[1]!);
+  }
+  const bTop = top + 10.5;
+  const bBot = pel[1] - 2;
+  for (let r = 0; r < 4; r++) {
+    const y0 = lerp(bTop, bBot, r / 4);
+    const y1 = lerp(bTop, bBot, (r + 1) / 4) - 0.6;
+    const xc = lerp(cx, pel[0], (r + 0.5) / 4);
+    const w = lerp(hw * 0.42, hw * 0.3, r / 3);
+    for (const sx of [-1, 1]) {
+      p.polyU([[xc + sx * 0.4, y0], [xc + sx * w, y0 + 0.4], [xc + sx * w * 0.92, y1], [xc + sx * 0.4, y1]], (x, y, u, v) => {
+        const nx = (u - xc) / (w * 1.4);
+        const ny = (v - (y0 + y1) / 2) / ((y1 - y0) * 1.2);
+        return bs(nx, ny, Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), 0, x, y);
+      });
     }
-    p.line(cx - hw * 0.8, top + 5.5, cx - 1, top + 7, N[1]!);
-    p.line(cx + 1, top + 7, cx + hw * 0.8, top + 5.5, N[1]!);
+  }
+  if (p.detail >= 1) {
+    // a healed harpoon scar and two lamprey bites on the belly
+    p.polyline([[cx - hw * 0.6, top + 14], [cx - hw * 0.35, top + 17], [cx - hw * 0.4, top + 21]], F[2]!);
+    for (const [bx, by] of [[cx + hw * 0.55, top + 18], [pel[0] - hw * 0.5, pel[1] - 8]] as const) {
+      p.blob(bx, by, 1.3, 1.3, (nx, ny) => (nx * nx + ny * ny < 0.3 ? BL[1]! : F[2]!));
+    }
   }
   // gills on the neck, flaring with the breath
   const flare = c.pose === 'attack' || c.pose === 'hit' ? 1 : Math.sin(c.phase * Math.PI * 2) > 0.3 ? 1 : 0;
@@ -152,7 +170,7 @@ function torso(p: Painter, J: Joints, c: Ctx): void {
     for (let i = 0; i < 3; i++) {
       const gx = nk[0] + s * (3.2 + i * 1.1);
       const gy = nk[1] + 1.5 + i * 0.6;
-      p.limb(gx, gy - 1.5, gx + s * 0.4, gy + 2, flare ? 0.6 : 0.35, flare ? 0.45 : 0.3, () => (flare ? BL[3]! : S[1]!), 0.5);
+      p.limb(gx, gy - 1.5, gx + s * 0.4, gy + 2, flare ? 0.55 : 0.3, flare ? 0.4 : 0.25, (nx) => (flare ? (nx * s > 0.2 ? BL[2]! : BL[3]!) : nx * s > 0 ? T[1]! : T[3]!), 0.5);
     }
   }
   // rotten fishing net over the left shoulder, cork floats, a dead fish caught
@@ -236,10 +254,7 @@ function arm(p: Painter, J: Joints, s: Side, c: Ctx, cut?: V3): void {
     p.line(t[0], t[1], t[0] + fdx * 0.18 - SX[s] * 0.4, t[1] + fdy * 0.18 + 0.4, B[4]!);
   }
   waterDrip(p, tips[1]![0], tips[1]![1] + 1, c.frame + s * 3, 7 + s, 10);
-  if (c.armMangled(s)) {
-    stain(p, [[el[0], el[1]], [wr[0], wr[1]], [hp[0], hp[1] + 1]], 1.4, 'fresh', 9 + s);
-    p.line(el[0] - 1.2, el[1] + 0.5, el[0] + 1.4, el[1] - 2, B[6]!);
-  }
+  if (c.armMangled(s)) mangle(p, el, wr, c.R(2.6, J.elbow[s]), 'fresh', c.frame, 7 + s);
 }
 
 function head(p: Painter, J: Joints, c: Ctx): void {
@@ -267,46 +282,52 @@ function head(p: Painter, J: Joints, c: Ctx): void {
     const nz = Math.sqrt(Math.max(0, 1 - nx * nx * 0.85 - Math.max(0, -ny) * ny * -0.6));
     return sk(nx, ny * 0.8, nz, 0, x, y);
   });
-  // the mouth: a lipless gash across the face, needle teeth, the lower jaw jutting forward
-  const open = 0.6 + J.jawOpen * 2.6;
+  // the mouth: a wide DOWNTURNED lipless slit across the face, needle teeth, an ink gullet; it gapes on attack
+  const open = 0.35 + J.jawOpen * 2.4;
   if (!c.jaw) {
-    const m0 = H([-6.4, 3.2, 3]);
-    const m1 = H([6.4, 3.2, 3]);
-    const mc = H([0, 3.6 + open * 0.45, 5]);
-    p.poly([m0, [mc[0], mc[1] - open * 0.6 * k], m1, [mc[0], mc[1] + open * 0.75 * k]], () => S[0]!);
-    // throat glow-less red inside
-    p.blob(mc[0], mc[1] + open * 0.2 * k, 2.4 * k, Math.max(0.4, open * 0.35) * k, () => BL[2]!);
-    // needle teeth, upper and lower rows
-    const nT = Math.max(6, Math.round(9 * k * Math.min(1, p.s)));
+    const m0 = H([-6.6, 4.4, 2.6]);
+    const m1 = H([6.6, 4.4, 2.6]);
+    const mc = H([0, 2.9, 5]);
+    const lowerC: Pt = [mc[0], mc[1] + open * 0.9 * k];
+    // the slit: corners pulled down, the upper lip an arch
+    p.poly([m0, [lerp(m0[0], mc[0], 0.5), mc[1] - 0.2 * k], mc, [lerp(m1[0], mc[0], 0.5), mc[1] - 0.2 * k], m1, [lerp(m1[0], lowerC[0], 0.5), lowerC[1] - 0.1 * k], lowerC, [lerp(m0[0], lowerC[0], 0.5), lowerC[1] - 0.1 * k]], () => S[0]!);
+    if (open > 1) p.blob(lowerC[0], (mc[1] + lowerC[1]) / 2, 1.8 * k, open * 0.3 * k, () => BL[1]!);
+    // needle teeth: long thin upper fangs, shorter lower ones, interlocking
+    const nT = Math.max(7, Math.round(11 * Math.min(1.3, k * Math.min(1, p.s))));
     for (let i = 0; i < nT; i++) {
-      const t = i / (nT - 1);
-      const x = lerp(m0[0], m1[0], t);
-      const yU = lerp(m0[1], m1[1], t) - Math.sin(t * Math.PI) * open * 0.6 * k;
-      const yL = lerp(m0[1], m1[1], t) + Math.sin(t * Math.PI) * open * 0.75 * k;
-      const L = (1.1 + (i % 2) * 0.6) * k;
-      p.line(x, yU, x + (t - 0.5) * 0.4, yU + L, i % 2 ? B[5]! : B[4]!);
-      p.line(x + 0.3, yL, x + 0.3 + (t - 0.5) * 0.4, yL - L, i % 2 ? B[4]! : B[3]!);
+      const t = (i + 0.5) / nT;
+      const ux = t < 0.5 ? lerp(m0[0], mc[0], t * 2) : lerp(mc[0], m1[0], t * 2 - 1);
+      const uy = t < 0.5 ? lerp(m0[1], mc[1], t * 2) : lerp(mc[1], m1[1], t * 2 - 1);
+      const lx = t < 0.5 ? lerp(m0[0], lowerC[0], t * 2) : lerp(lowerC[0], m1[0], t * 2 - 1);
+      const ly = t < 0.5 ? lerp(m0[1], lowerC[1], t * 2) : lerp(lowerC[1], m1[1], t * 2 - 1);
+      const L = (0.9 + (i % 2) * 0.8 + Math.sin(t * Math.PI) * 0.5) * k;
+      p.line(ux, uy, ux + (t - 0.5) * 0.6, uy + L, i % 2 ? B[5]! : B[4]!);
+      if (i % 2 === 0) p.line(lx + 0.2, ly, lx + 0.2 + (t - 0.5) * 0.4, ly - L * 0.7, B[3]!);
     }
-    // lower jaw rim (lit)
-    p.polyline([m0, [mc[0], mc[1] + open * 0.75 * k + 0.6 * k], m1], T[4]!);
+    // the jaw's rim and the heavy underbite chin
+    p.polyline([m0, [lerp(m0[0], lowerC[0], 0.5), lowerC[1] + 0.5 * k], [lowerC[0], lowerC[1] + 0.6 * k], [lerp(m1[0], lowerC[0], 0.5), lowerC[1] + 0.5 * k], m1], T[3]!);
   }
-  // bulging eyes set wide on the sides: sick-gold iris, wet black pupil, glint
-  for (const s of [0, 1] as const) {
-    const e = H([SX[s] * 5.6, -1.6, 3.2]);
-    const r = 2.1 * k;
-    if (c.eye[s] === 'ok') {
-      p.blob(e[0], e[1], r * 1.15, r * 1.15, (nx, ny, nz) => (lightOf(nx, ny, nz) > 0.2 ? T[3]! : N[1]!));
-      p.blob(e[0], e[1], r, r, (nx, ny, nz) => {
-        const v = lightOf(nx, ny, nz);
-        const d = nx * nx + ny * ny;
-        if (d < 0.22) return S[0]!;
-        return v > 0.5 ? K[6]! : v > 0 ? K[5]! : K[3]!;
-      });
-      p.glow(() => p.dot(e[0] - r * 0.35, e[1] - r * 0.4, B[7]!));
-    }
+  // deep-set flat fish eyes on the sides of the skull: a dark socket rim, a teal disc, an ink slit pupil, a wet glint
+  for (const s2 of [0, 1] as const) {
+    const e = H([SX[s2] * 5.2, -2, 3.4]);
+    const r = 1.35 * k;
+    p.blob(e[0], e[1] + 0.2 * k, r * 1.35, r * 1.2, (nx, ny) => (ny < -0.2 ? N[1]! : S[0]!));
+    if (c.eye[s2] !== 'ok') continue;
+    p.blob(e[0], e[1], r, r * 0.95, (nx, ny, nz) => {
+      const v = lightOf(nx, ny, nz);
+      return v > 0.55 ? N[8]! : v > 0.1 ? N[7]! : v > -0.3 ? T[4]! : T[2]!;
+    });
+    // the brow ridge overhangs the upper half of the eye
+    p.limb(e[0] - r * 1.3, e[1] - r * 0.7, e[0] + r * 1.3, e[1] - r * 0.85, r * 0.45, r * 0.4, sk);
+    p.line(e[0], e[1] - r * 0.4, e[0], e[1] + r * 0.75, S[0]!);
+    if (r * p.s > 4) p.line(e[0] + 1 / p.s, e[1] - r * 0.2, e[0] + 1 / p.s, e[1] + r * 0.5, S[0]!);
+    p.glow(() => p.dot(e[0] - r * 0.45, e[1] - r * 0.05, T[7]!));
   }
+  // a tapered snout pushing forward between the eyes and over the mouth
+  const sn = H([0, 0.6, 6.4]);
+  p.blob(sn[0], sn[1], 3.6 * k, 3.2 * k, (nx, ny, nz, x, y) => sk(nx * 0.9, ny, nz + 0.25, 0, x, y));
   // nostril slits, a scar, barnacles on the skull
-  const no = H([0, -0.2, 6.2]);
+  const no = H([0, 0.2, 8.2]);
   p.line(no[0] - 1.2 * k, no[1], no[0] - 0.5 * k, no[1] + 0.8 * k, N[0]!);
   p.line(no[0] + 1.2 * k, no[1], no[0] + 0.5 * k, no[1] + 0.8 * k, N[0]!);
   if (p.detail >= 1) {
@@ -323,14 +344,17 @@ function head(p: Painter, J: Joints, c: Ctx): void {
 function weapon(p: Painter, J: Joints, c: Ctx): void {
   const w = J.wrist[0];
   const o = J.wrist[1];
-  const twoHands = c.armOk(1) && (c.pose === 'attack' || c.pose === 'block');
+  const thrust = c.pose === 'attack' && c.frame >= 4 && c.frame <= 7;
+  const cocked = c.pose === 'attack' && c.frame >= 1 && c.frame <= 3;
+  const twoHands = c.armOk(1) && (thrust || c.pose === 'block');
   let dir: V3;
   let grip: V3 = w;
   if (twoHands) {
-    // the off hand leads: the tip lies beyond it
-    dir = norm3(c.pose === 'block' ? sub3(w, o) : sub3(o, w));
+    // the off hand leads: the tip lies beyond it; a thrust aims straight at the viewer's eye
     grip = c.pose === 'block' ? w : o;
-  } else if (c.pose === 'attack') dir = norm3(sub3(w, J.shoulder[0]));
+    dir = c.pose === 'block' ? norm3(sub3(w, o)) : norm3(sub3([grip[0] - 24, EYE_Y + 10, grip[2] + 30], grip));
+  } else if (thrust) dir = norm3(sub3(w, J.shoulder[0]));
+  else if (cocked) dir = norm3([SX[0] * 0.25, -1, 0.45]); // raised and cocked at the side, tines up and forward
   else dir = norm3([0.12, -1, 0.15]);
   const fw = grip;
   const tip = add3(fw, [dir[0] * 34, dir[1] * 34, dir[2] * 34]);
@@ -369,10 +393,13 @@ function weapon(p: Painter, J: Joints, c: Ctx): void {
   }
   // thrust smear: speed streaks trailing the tines on the strike frames
   if (c.pose === 'attack' && (c.frame === 4 || c.frame === 5)) {
+    // a smear cone trailing the tines: an opaque steel band, bone-white leading edges, gone after 2 frames
+    // streaks trailing each tine along the thrust: a steel band on the strike frame, bone-white lead lines
     for (const off of [-4.6, 0, 4.6]) {
-      const end = P2(add3(head, [side[0] * off + dir[0] * 10, side[1] * off + dir[1] * 10, dir[2] * 10]));
-      const back = P2(add3(head, [side[0] * off - dir[0] * 16, side[1] * off - dir[1] * 16, -dir[2] * 16]));
-      p.line(back[0], back[1], end[0], end[1], off === 0 ? B[7]! : ST[7]!);
+      const tip = P2(add3(head, [side[0] * off + dir[0] * 10, side[1] * off + dir[1] * 10, dir[2] * 10]));
+      const tail = P2(add3(head, [side[0] * off * 0.6 - dir[0] * 18, side[1] * off * 0.6 - dir[1] * 18, -dir[2] * 18]));
+      if (c.frame === 4) p.limb(tail[0], tail[1], tip[0], tip[1], 0.3, 0.9 * c.proj.k(head[2]), () => ST[7]!, 0.5);
+      p.line(tail[0], tail[1], tip[0], tip[1], B[7]!);
     }
   }
   // a rag of something torn off its last victim hangs from the crossbar

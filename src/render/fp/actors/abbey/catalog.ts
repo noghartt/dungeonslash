@@ -1,7 +1,10 @@
 // Catalog (group `abbey`) of the Drowned Abbey billboards: per creature its rank line-up, every pose clip, the
 // body-state (gore) matrix at ranks 1 and 2, a combined-gore attack, dying → dead, gibs and the pitch-black read.
 
+import { putBuffer } from '../../../pixel/canvas';
 import type { GalleryEntry } from '../../../pixel/gallery-types';
+import { FP_H, FP_W } from '../../types';
+import { abbessBossFrame, abbeyBattleFrame } from './staged';
 import type { FpBodyState } from '../look';
 import { creatureEntries, HUMANOID_GORE, type CatalogSubject } from './catalog-kit';
 import { ABBEY_ENEMY_IDS, fpActorClip, renderFpActor, renderFpGib, type AbbeyEnemyId } from './index';
@@ -56,4 +59,27 @@ function subject(id: AbbeyEnemyId): CatalogSubject {
   };
 }
 
-export const fpCatalogEntries: GalleryEntry[] = ABBEY_ENEMY_IDS.flatMap((id) => creatureEntries(subject(id)));
+const staged: GalleryEntry[] = [
+  ...([100, 10] as const).map((light) => ({
+    id: `abbey_battle_light${light}`,
+    group: 'abbey',
+    w: FP_W,
+    h: FP_H,
+    scale: 2,
+    animated: true,
+    label: `drowned-abbey combat room (@env stagePlace) lit by the fp renderer at light ${light}: fishman thrusting (rank 1), one-armed bleeding monk (2), priest casting (3), eel (4)`,
+    draw: (ctx: CanvasRenderingContext2D, tMs: number) => putBuffer(ctx, abbeyBattleFrame(light, tMs)),
+  })),
+  {
+    id: 'abbey_boss_light60',
+    group: 'abbey',
+    w: FP_W,
+    h: FP_H,
+    scale: 2,
+    animated: true,
+    label: 'the Tidebound Abbess (size 2, distance 2.0) in the drowned-abbey boss room at light 60, swinging her anchor',
+    draw: (ctx: CanvasRenderingContext2D, tMs: number) => putBuffer(ctx, abbessBossFrame(60, tMs)),
+  },
+];
+
+export const fpCatalogEntries: GalleryEntry[] = [...staged, ...ABBEY_ENEMY_IDS.flatMap((id) => creatureEntries(subject(id)))];
