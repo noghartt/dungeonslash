@@ -81,7 +81,9 @@ function skirt(p: Painter, J: Joints, c: Ctx): void {
   const ch = lerp(waistY, bottom, crawl ? 0.6 : 0.55);
   const cw = 13;
   const bell: Pt[] = [[pel[0] - 10, waistY - 1], [pel[0] + 10, waistY - 1], [pel[0] + cw, ch - 2], [pel[0] + cw * 0.6, ch + 1.5], [pel[0], ch + 3], [pel[0] - cw * 0.6, ch + 1.5], [pel[0] - cw, ch - 2]];
-  drape(p, bell, pel[0], 13, CHASUBLE, { folds: 2, pull: [pel[0], waistY - 6], seed: 8, top: waistY, bottom: ch, sheen: true, wear });
+  drape(p, bell, pel[0], 13, CHASUBLE, { folds: 4, pull: [pel[0], waistY - 6], seed: 8, top: waistY, bottom: ch, sheen: true, wear });
+  // a darker, sodden hem band on the chasuble's bell
+  p.tint(pel[0] - cw - 1, ch - 6, pel[0] + cw + 1, ch + 4, (u, v) => v > ch - 4 + Math.abs(u - pel[0]) * -0.25 + Math.sin(u * 0.9) * 0.6, (col) => deepen(col, 1));
   orphrey(p, pel[0], waistY - 1, ch + 2.6, 2.6, c);
   // tassels at the bell's points
   for (const sx of [-1, 1]) {
@@ -128,7 +130,7 @@ function torso(p: Painter, J: Joints, c: Ctx): void {
     [pel[0] - 10, waistY + 0.5],
     [s0[0] - 2.2, lerp(s0[1], waistY, 0.6)],
   ];
-  drape(p, pts, cx, 12, CHASUBLE, { folds: 1, pull: [cx, nk[1]], seed: 2, top: nk[1], bottom: waistY, sheen: true, wear });
+  drape(p, pts, cx, 12, CHASUBLE, { folds: 3, pull: [cx, nk[1]], seed: 2, top: nk[1], bottom: waistY, sheen: true, wear });
   // the stole: two bands hanging from the neck either side of the orphrey, folded, fringed, darker crevices beside
   for (const sx of [-1, 1]) {
     const a: Pt = [nk[0] + sx * 3.2, nk[1] + 0.5];
@@ -181,7 +183,21 @@ function arm(p: Painter, J: Joints, s: Side, c: Ctx, cut?: V3): void {
   const sk = skinShade(p, PALE, 7 + s);
   p.blob(hp[0], hp[1], hr, hr * 1.15, (nx, ny, nz, x, y) => sk(nx, ny, nz, 0, x, y));
   const grip = s === 0 && c.armOk(0);
-  if (!grip) {
+  const palmOut = s === 1 && c.pose === 'cast' && c.frame >= 7 && c.frame <= 8;
+  if (palmOut) {
+    // the release: the palm turned to the camera, five long fingers splayed (it grows with the perspective)
+    const pr = hr * 1.35;
+    p.blob(hp[0], hp[1], pr, pr * 1.1, (nx, ny, nz, x, y) => sk(nx, ny, nz, 0, x, y));
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + (i - 2) * 0.42 + (i === 0 ? -0.35 : 0);
+      const L = pr * (i === 0 ? 1.4 : i === 2 ? 2.3 : 2);
+      const fx = hp[0] + Math.cos(a) * L;
+      const fy = hp[1] + Math.sin(a) * L;
+      p.limb(hp[0] + Math.cos(a) * pr * 0.6, hp[1] + Math.sin(a) * pr * 0.6, fx, fy, pr * 0.24, pr * 0.16, sk);
+      p.dot(fx, fy, S[1]!);
+    }
+    p.dot(hp[0], hp[1], N[3]!);
+  } else if (!grip) {
     const d2 = c.P(add3(hand, [dir[0] * 5, dir[1] * 5, dir[2] * 5]));
     for (let i = 0; i < 4; i++) {
       const spread = (i - 1.5) * 0.24;
@@ -195,7 +211,16 @@ function arm(p: Painter, J: Joints, s: Side, c: Ctx, cut?: V3): void {
   }
   if (p.detail >= 2) p.dot(hp[0] + SX[s] * hr * 0.4, hp[1] - hr * 0.3, T[6]!);
   // casting: the empty hand smoulders with violet glow
-  if (s === 1 && c.pose === 'cast' && c.frame >= 2 && c.frame <= 8) {
+  if (palmOut) {
+    p.glow(() => {
+      const R0 = hr * (c.frame === 7 ? 3.4 : 4.6);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        p.line(hp[0] + Math.cos(a) * R0 * 0.6, hp[1] + Math.sin(a) * R0 * 0.6, hp[0] + Math.cos(a) * R0, hp[1] + Math.sin(a) * R0, i % 2 ? V[5]! : V[6]!);
+      }
+    });
+  }
+  if (s === 1 && c.pose === 'cast' && c.frame >= 2 && c.frame <= 6) {
     p.glow(() => {
       const r = hr * (1.6 + (c.frame % 2) * 0.3);
       for (let i = 0; i < 10; i++) {

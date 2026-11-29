@@ -290,8 +290,8 @@ function head(p: Painter, c: Pt, k: number, ep: EelPose, o: EelPaintOptions, sh:
       continue;
     }
     p.blob(ex, ey, 1.8 * k, 1.6 * k, () => N[1]!);
-    p.blob(ex, ey, 1.35 * k, 1.2 * k, (nx, ny, nz) => (lightOf(nx, ny, nz) > 0.4 ? N[8]! : N[6]!));
-    p.glow(() => p.dot(ex, ey, T[6]!));
+    p.blob(ex, ey, 1.3 * k, 1.15 * k, (nx, ny, nz) => (lightOf(nx, ny, nz) > 0.4 ? N[6]! : N[5]!));
+    p.glow(() => p.dot(ex - 0.4 * k, ey - 0.4 * k, T[7]!));
   }
   // the maw: a round sucking disk with rings of hooked teeth, the throat a black hole
   const mr = 9.4 * k * (0.75 + ep.maw * 0.32);
