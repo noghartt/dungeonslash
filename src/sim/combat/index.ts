@@ -408,10 +408,11 @@ export { effectiveLight } from './fight';
 
 /**
  * How far a fight has escalated (rulings #709, #939), for the HUD: from the hero's `startsAtTurn`-th own turn (it
- * depends on the fight: standard 9, elite 17, boss 20) every packet of HP damage from either side is raised by
- * `damageBonus` (0.15 = +15%, one more step per hero turn),
- * creatures no longer heal and `regen` does nothing. `heroTurn` is the hero turn in progress or about to start
- * (1-based). The engine says a log line on the turn it begins; there is no event for it.
+ * depends on the fight: standard 10, elite 13, boss 15; `ESCALATION_START`) every packet of HP damage from either
+ * side is raised by `damageBonus` (0.25 = +25%, one more step per hero turn), and a hero at Death's Door refuses
+ * a deathblow 10 points less often per step. `regenStopped`: CREATURES no longer heal or regenerate; what the
+ * hero does for himself (vials, spells, his own `regen`) still works. `heroTurn` is the hero turn in progress or
+ * about to start (1-based). The engine says a log line on the turn it begins; there is no event for it.
  */
 export function escalation(state: CombatState): { active: boolean; damageBonus: number; startsAtTurn: number; heroTurn: number; regenStopped: boolean } {
   const e = escalationOf(state);
