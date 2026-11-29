@@ -74,6 +74,18 @@ fire; crimson only for blood and the sacred.
     aimed toward the vanishing point (± 20°), foreshortened (hand and pommel big and detailed, tip thin). Lit warm
     by the hero's light from below-right plus a cold rim from the scene; glove / leather ≤ `stone[5]` / `rust[3]`;
     a blade is a dark core with a 1 px bright edge streak.
+19. **Detail density — enriched, highly detailed.** Nothing is a flat fill: every surface, prop, actor, item and
+    UI frame carries three tiers of detail — *big shapes* (silhouette, value groups) → *medium* (blocks, plates,
+    folds, straps, planks) → *micro* (1–2 px cracks, chips, moss, grime, soot, rivets, nail heads, engravings,
+    stitching, drips, rust flecks, wax runs, scratches on blades). Minimum budget: no 8×8 px area of a near wall /
+    floor texture, prop or rank-1–2 actor without a feature; every costume part has a secondary detail (buckle,
+    rivet row, hem tear, embroidery, blood stain); every item icon has wear (edge chips, engraving, patina).
+    Detail must never break the value grouping (#1): inside a group micro-detail stays within ±1 ramp step in
+    shadow and ±2 steps in light; it concentrates where the light falls and on the focal subject, and fades with
+    distance (#6). Detail is clusters oriented to the form (cracks follow mortar and stress, moss on top edges and
+    in the damp at the floor, grime collects low and in corners, drips run down, folds radiate from pull points),
+    never random single-pixel noise; leave ~30 % calm rest areas so the busy parts read. Reference: the user's
+    images (`local/design-ref`) — dense brick, moss and rubble, but every area still reads as one value.
 
 Sources the numbers come from: Slynyrd Pixelblog 6, 11, 17, 62 (light, atmospheric perspective, anatomy); Pixeli
 rules 13, 24, 44 (dither, lighting scenarios, attacks and impacts); Saint11 animation articles; Pirat, "Gun modeling

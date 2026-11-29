@@ -7,7 +7,7 @@ Code: `src/render/fp/**`, page `/fp-catalog.html` (`src/dev/fp-catalog.ts`).
 
 ## 0. Style rules v2 (binding)
 
-All first-person art follows **`docs/ART_DIRECTION.md` §0 "Style rules v2"** (18 numbered rules; reviews cite them as
+All first-person art follows **`docs/ART_DIRECTION.md` §0 "Style rules v2"** (19 numbered rules; reviews cite them as
 "v2 #n"). In short, for this renderer:
 
 * **Values**: 4 planes (dark near frame → full-contrast subject → mid masonry → fog), ≥ 60 % of the frame in the
@@ -21,6 +21,9 @@ All first-person art follows **`docs/ART_DIRECTION.md` §0 "Style rules v2"** (1
   `FP_FOCAL / dist`; ranks 3–4 outline in `night[1]` / `stone[1]` instead of ink; 1 px cold or warm rim.
 * **View models** ≤ ¼ of the screen, aimed at the vanishing point, foreshortened, warm-lit from below-right with
   a cold rim; ≤ 1 wind-up frame.
+* **Detail density** (#19): enriched, highly detailed art everywhere — big shapes → medium → micro detail
+  (cracks, moss, grime, rivets, engravings, drips, cloth folds), grouped inside clear value planes, fading with
+  distance, with calm rest areas.
 * **Palette**: §4's "no new colours" is superseded by one additive ramp, `night` 0–9 (cold indigo-slate).
 
 ## 1. The idea
