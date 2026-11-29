@@ -4,7 +4,7 @@
  */
 import { hashSeed, rngFrom, seedRng } from '../../core/rng';
 import { nextId } from '../../core/ids';
-import { DEATH_FEE_MIN, DEATH_FEE_PCT, LIGHT_DECAY_PER_ROOM, LIGHT_MAX, MVP_DUNGEONS, type DungeonId, type ItemBaseId, type TraumaId } from '../../data/ids';
+import { DEATH_FEE_BANK_SHARE_PCT, DEATH_FEE_MIN, DEATH_FEE_PCT, DEBT_CAP, LIGHT_DECAY_PER_ROOM, LIGHT_MAX, MVP_DUNGEONS, type DungeonId, type ItemBaseId, type TraumaId } from '../../data/ids';
 import { findDungeon } from '../../data/dungeons';
 import { baseOf, createItem, itemValue } from '../items';
 import { autoPlace, canEquip, carriedItems, consumeItems, countItems, loseCarried, stow } from '../inventory';
@@ -17,7 +17,7 @@ import { effectiveLight } from '../dungeon/checks';
 import { generateRoom } from '../dungeon/rooms';
 import { lookupEvent } from '../dungeon/events';
 import { restockShops } from '../village';
-import { bankCarriedCoins, debtEvent } from '../village/coins';
+import { bankCarriedCoins, debtEvent, normalizeDebt } from '../village/coins';
 import { woundSurgeonCost } from '../village/registry';
 import { stressReliefPrice } from '../village/services';
 import { fail, gridItems, ok } from '../village/util';
@@ -420,14 +420,22 @@ export function die(state: GameState, cause: DeathCause): RunEvent[] {
     treatments += stressReliefPrice(hero.mind.stress - DEATH_STRESS_CAP);
     addStress(hero.mind, DEATH_STRESS_CAP - hero.mind.stress, { stressResist: 0, virtueChance: 0, reason: 'relief' }, ctx.rng);
   }
-  const fee = deathFee(treatments);
-  const paid = Math.min(fee, Math.max(0, state.village.gold));
+  // contract-10 (R7, #907): he takes at most DEATH_FEE_BANK_SHARE_PCT % of the Vault, the rest becomes debt, and the
+  // debt never exceeds DEBT_CAP — beyond it he writes the rest off (the trauma and the dearer prices remain)
+  normalizeDebt(state); // an older save's debt beyond the cap is written off first
+  const billed = deathFee(treatments);
+  const paid = Math.min(billed, Math.floor((Math.max(0, state.village.gold) * DEATH_FEE_BANK_SHARE_PCT) / 100));
   state.village.gold -= paid;
   if (paid > 0) events.push(debtEvent(-paid, 'deathFee', state.village.debt ?? 0));
-  const added = fee - paid;
-  state.village.debt = (state.village.debt ?? 0) + added;
+  const owed = state.village.debt ?? 0;
+  const added = Math.min(billed - paid, DEBT_CAP - owed);
+  const writtenOff = billed - paid - added;
+  const fee = paid + added;
+  state.village.debt = owed + added;
   if (added > 0) events.push(debtEvent(added, 'debtAdded', state.village.debt));
-  events.push({ type: 'log', text: `The Gravedigger stitches you up and bills ${fee} gold${added > 0 ? `; ${added} of it is owed` : ''}.`, tone: 'info' });
+  const owedText = added > 0 ? `; ${added} of it is owed` : '';
+  const offText = writtenOff > 0 ? `; he writes off ${writtenOff} he knows you will never pay` : '';
+  events.push({ type: 'log', text: `The Gravedigger stitches you up and bills ${billed} gold${paid > 0 ? `, takes ${paid} from the Vault` : ''}${owedText}${offText}.`, tone: 'info' });
   // patched up to walk: Death's Door cleared by healing head and torso above 0
   const maxHp = statsOf(state).stats.maxHp;
   hero.statuses = [];

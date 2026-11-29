@@ -83,14 +83,15 @@ export async function run(t) {
   const L = dead.lastRun;
   t.assert((L.deathFee ?? 0) >= 25, `a death costs a fee of at least 25 gold (DEATH_FEE_MIN), got ${L.deathFee}`);
   t.assert((L.feePaid ?? 0) + (L.debtAdded ?? 0) === L.deathFee, `fee = paid + debt (${L.feePaid} + ${L.debtAdded} vs ${L.deathFee})`);
-  t.assert(L.feePaid === Math.min(goldBefore, L.deathFee), `the Vault pays what it holds (${goldBefore} banked → paid ${L.feePaid})`);
+  t.assert(L.feePaid === Math.min(L.deathFee, Math.floor((goldBefore * 50) / 100)), `the Vault pays at most half of what it holds (${goldBefore} banked → paid ${L.feePaid}, R7)`);
+  t.assert((L.debt ?? 0) <= 300, `the debt never exceeds DEBT_CAP (${L.debt})`);
   t.assert((L.debtAdded ?? 0) > 0 && dead.village.debt === L.debt, `the rest is owed: debt ${dead.village.debt} = summary ${L.debt}`);
   const fee = await t.eval(() => {
     const e = document.querySelector('[data-testid="death-fee"]');
     return e ? { fee: Number(e.getAttribute('data-fee')), paid: Number(e.getAttribute('data-paid')), debt: Number(e.getAttribute('data-debt')), text: e.textContent } : null;
   });
   t.assert(fee && fee.fee === L.deathFee && fee.paid === L.feePaid && fee.debt === L.debt, `the death screen shows fee, paid and debt: ${JSON.stringify(fee)}`);
-  t.assert(/owed/i.test(fee.text) && /\+10%/.test(fee.text), `the debt line says what is owed and what it costs: "${fee.text}"`);
+  t.assert(/owed/i.test(fee.text) && /\+10%/.test(fee.text) && /half/i.test(fee.text), `the debt line says what is owed, how it is repaid and what it costs: "${fee.text}"`);
   await t.sleep(4500); // the slow reveal
   await t.screenshot('you-died');
 
@@ -100,9 +101,10 @@ export async function run(t) {
   // the Gravedigger's fee (contract-4) comes out of the bank, the rest is debt that the pouch coins repay first:
   // bank − debt moves by exactly +40 coins − fee
   const owed = L.debt ?? 0;
-  await t.assertState('home: the pouch coins pay the debt first, the rest is banked; the ruby still in the pouch', (s) => {
+  // R7: half of the 40 pouch coins repay the debt, the other half reaches the Vault
+  await t.assertState('home: half of the pouch coins repay the debt, half is banked; the ruby still in the pouch', (s) => {
     const pouch = s.hero.inventory.equipment.pouch.contents.items;
-    const repay = Math.min(40, owed);
+    const repay = Math.min(owed, Math.ceil((40 * 50) / 100));
     return s.run === null && (s.village.debt ?? 0) === owed - repay && s.village.gold === goldBefore - L.feePaid + 40 - repay && pouch.some((p) => p.item.baseId === 'ruby') && s.meta.deaths === 1;
   });
 }
