@@ -18,7 +18,7 @@ import { clamp } from '../../core/math';
 import { VIEW_H, VIEW_W } from '../../data/ids';
 import type { BuildingId } from '../../data/ids';
 import { getVillageArt, getVillageLayout, type VillageBuilding } from '../../render/scenes/village';
-import { Button, clickFromTouch, focusFromTouch, hintSuffix, inputKind, isTouch, pressGesture } from '../base';
+import { Button, clickFromTouch, focusFromTouch, hintSuffix, hintText, inputKind, isTouch, pressGesture } from '../base';
 import { BUILDING_META, HeroSummary, STREET_ORDER, buildingAlert, buildVillageNotices, openBuilding, registerVillageScene, villageHovered } from '../village';
 import '../village/village.css';
 
@@ -274,10 +274,10 @@ export function VillageScreen(_props: ScreenProps) {
 
         <nav class="ds-village__nav" data-testid="nav">
           <Button testid="nav-character" size="small" title={`Character sheet, gear, body & tactics${hintSuffix('character')}`} onClick={() => navigate('character')}>
-            {inputKind.value === 'touch' ? 'Hero' : 'Hero [C]'}
+            {inputKind.value === 'touch' || !hintText('character') ? 'Hero' : `Hero [${hintText('character')}]`}
           </Button>
           <Button testid="nav-tree" size="small" title={`Passive skill tree${hintSuffix('tree')}`} onClick={() => navigate('tree')}>
-            <span>{inputKind.value === 'touch' ? 'Tree' : 'Tree [T]'}</span>
+            <span>{inputKind.value === 'touch' || !hintText('tree') ? 'Tree' : `Tree [${hintText('tree')}]`}</span>
             {h && h.skillPoints > 0 && (
               <span class="ds-village__badge" data-testid="village-tree-badge">
                 +{h.skillPoints}

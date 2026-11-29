@@ -8,7 +8,8 @@
  */
 import { computed } from '@preact/signals';
 import { settings, updateSettings } from '../settings';
-import { keyName, overridesOf, resolveBindings } from './actions';
+import { route } from '../router';
+import { actionLive, keyName, overridesOf, resolveBindings } from './actions';
 import type { ActionId, InputDevice, ResolvedBindings } from './actions';
 
 /** The resolved bindings of the current settings. */
@@ -31,23 +32,47 @@ export interface ActionKeyEvent extends KeyboardEvent {
   dsDevice?: InputDevice;
 }
 
-/** The actions an event stands for: a pad event's list, else every action bound to its key. */
+/** A key press that is part of an IME composition (or the Escape that cancels one): never an action. */
+export function composing(event: KeyboardEvent): boolean {
+  return event.isComposing === true || event.keyCode === 229;
+}
+
+/** Is the event's target a place where keys are text (a field, a select, contenteditable)? */
+export function editableTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el || typeof el.tagName !== 'string') return false;
+  if (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
+  if (el.tagName !== 'INPUT') return false;
+  const type = ((el as HTMLInputElement).type || 'text').toLowerCase();
+  return !['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file', 'image'].includes(type);
+}
+
+/**
+ * Does a real key mean `action`, as bound? Never while composing; in a text field only the native Escape counts,
+ * as `back` (rebound shortcuts are typing there); only where the action listens (`actionLive`).
+ */
+function keyMeans(event: KeyboardEvent, action: ActionId): boolean {
+  if (!event.key || composing(event)) return false;
+  if (editableTarget(event.target)) return event.key === 'Escape' && action === 'back';
+  return bindings.peek().keyboard[action].includes(keyName(event.key));
+}
+
+const live = (action: ActionId): boolean => actionLive(action, route.peek().screen);
+
+/** The actions an event stands for (and that listen on this screen): a pad event's list, else the key's actions. */
 export function actionsOf(event: KeyboardEvent): readonly ActionId[] {
   const own = (event as ActionKeyEvent).dsActions;
-  if (own) return own;
-  const k = keyName(event.key);
+  if (own) return own.filter(live);
   const table = bindings.peek().keyboard;
-  const out: ActionId[] = [];
-  for (const id of Object.keys(table) as ActionId[]) if (table[id].includes(k)) out.push(id);
-  return out;
+  return (Object.keys(table) as ActionId[]).filter((id) => live(id) && keyMeans(event, id));
 }
 
 /** Does this key event mean `action`? (Pad events: by their action list; keys: by the current bindings.) */
 export function isAction(event: KeyboardEvent, action: ActionId): boolean {
+  if (!live(action)) return false;
   const own = (event as ActionKeyEvent).dsActions;
   if (own) return own.includes(action);
-  if (!event.key) return false;
-  return bindings.peek().keyboard[action].includes(keyName(event.key));
+  return keyMeans(event, action);
 }
 
 /** Made by a gamepad (not a key)? */

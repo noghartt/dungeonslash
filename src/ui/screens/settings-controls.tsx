@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ACTION_DEFS, GROUP_LABELS, MAX_BINDINGS, actionDef, allConflicts, keyLabel, keyName, padLabel, rebind, validBinding } from '../../app/input/actions';
 import type { ActionGroup, ActionId, InputDevice, PadInput } from '../../app/input/actions';
-import { bindings, resetBindings, saveBindings } from '../../app/input/bindings';
+import { bindings, composing, resetBindings, saveBindings } from '../../app/input/bindings';
 import { capturePad, padCount } from '../../app/input';
 import { uiSound } from '../../app/ui-sound';
 import { Button, Icon, Modal, padGlyph } from '../base';
@@ -50,12 +50,15 @@ function Slot({ action, device, slot, onPick }: { action: ActionId; device: Inpu
 function CaptureModal({ capture, onDone }: { capture: Capture; onDone: (value: string | null | undefined) => void }) {
   const done = useRef(onDone);
   done.current = onDone;
+  const dialog = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (capture.device === 'keyboard') {
       const onKey = (e: KeyboardEvent): void => {
         // the capture hears every key first and lets none through to the game
         e.preventDefault();
         e.stopImmediatePropagation();
+        if (e.type !== 'keydown') return;
+        if (composing(e)) return; // an IME at work: its keys are not bindings
         if (!e.isTrusted && !e.key) return; // a pad's synthetic press is not a key
         if (e.key === 'Escape') {
           done.current(undefined);
@@ -65,20 +68,44 @@ function CaptureModal({ capture, onDone }: { capture: Capture; onDone: (value: s
         if (validBinding('keyboard', value)) done.current(value);
         else uiSound('error');
       };
-      window.addEventListener('keydown', onKey, true);
-      return () => window.removeEventListener('keydown', onKey, true);
+      for (const type of ['keydown', 'keyup', 'keypress'] as const) window.addEventListener(type, onKey, true);
+      return () => {
+        for (const type of ['keydown', 'keyup', 'keypress'] as const) window.removeEventListener(type, onKey, true);
+      };
     }
+    // a pad capture: every pad press is the capture's (capturePad); the keyboard reaches only the dialog's own
+    // controls (Tab between them, Enter / Space on them, Esc cancels) and never the game behind it
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
       e.stopImmediatePropagation();
-      done.current(undefined);
+      if (composing(e)) {
+        e.preventDefault();
+        return;
+      }
+      const win = dialog.current?.closest('.ds-modal__window') as HTMLElement | null;
+      const inside = !!win && win.contains(e.target as Node | null);
+      if (e.type === 'keydown' && e.key === 'Escape') {
+        e.preventDefault();
+        done.current(undefined);
+        return;
+      }
+      if (e.type === 'keydown' && e.key === 'Tab' && win) {
+        e.preventDefault();
+        const list = [...win.querySelectorAll<HTMLElement>('button:not(:disabled)')];
+        if (!list.length) return;
+        const at = list.indexOf(document.activeElement as HTMLElement);
+        const next = e.shiftKey ? (at <= 0 ? list.length - 1 : at - 1) : at < 0 || at >= list.length - 1 ? 0 : at + 1;
+        list[next]?.focus();
+        return;
+      }
+      // Enter / Space keep their native press only on the dialog's own buttons
+      if (inside && (e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).tagName === 'BUTTON') return;
+      e.preventDefault();
     };
-    window.addEventListener('keydown', onKey, true);
+    for (const type of ['keydown', 'keyup', 'keypress'] as const) window.addEventListener(type, onKey, true);
     const cancel = capturePad((input) => done.current(input));
     const timer = setTimeout(() => done.current(undefined), PAD_CAPTURE_MS);
     return () => {
-      window.removeEventListener('keydown', onKey, true);
+      for (const type of ['keydown', 'keyup', 'keypress'] as const) window.removeEventListener(type, onKey, true);
       cancel();
       clearTimeout(timer);
     };
@@ -100,7 +127,9 @@ function CaptureModal({ capture, onDone }: { capture: Capture; onDone: (value: s
         </>
       }
     >
-      <p class="ds-prose ds-capture__ask" data-testid="settings-capture-ask">
+      <p ref={(el) => {
+        dialog.current = el;
+      }} class="ds-prose ds-capture__ask" data-testid="settings-capture-ask">
         {capture.device === 'keyboard' ? 'Press a key…' : padCount.value > 0 ? 'Press a button or push a stick on the pad…' : 'Press a button on the pad… (none is connected yet)'}
       </p>
       <p class="ds-dim">{capture.device === 'keyboard' ? 'Esc cancels.' : 'Esc cancels; waits a few seconds.'}</p>
@@ -122,7 +151,9 @@ export function ControlsSection() {
     saveBindings(res.bindings);
     uiSound('click');
     const shown = value === null ? 'nothing' : c.device === 'keyboard' ? keyLabel(value) : padLabel(value);
-    if (res.swapped.length) {
+    if (res.unbound.length) {
+      setNote(`${shown} was taken from ${res.unbound.map(label).join(', ')}: the old binding would clash there, so that slot is now empty.`);
+    } else if (res.swapped.length) {
       const other = res.swapped.map((id) => {
         const now = res.bindings[c.device][id];
         return `${label(id)} (now ${now.length ? now.map((v) => (c.device === 'keyboard' ? keyLabel(v) : padLabel(v))).join(' / ') : 'unbound'})`;

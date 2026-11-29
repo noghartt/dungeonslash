@@ -15,8 +15,52 @@ import type { ControlBindings } from '../../sim/types';
 
 export type InputDevice = 'keyboard' | 'gamepad';
 
-/** Where an action listens. `global` meets every other context. */
-export type InputContext = 'global' | 'village' | 'dungeon' | 'battle' | 'inventory' | 'tree' | 'inspect';
+/**
+ * Where an action listens. `global` meets every other context. Screen contexts (`title`, `village`, `dungeon`,
+ * `battle`, `tree`, `settings`, `sheet`) are where the player is (`screenContexts`); `inventory` and `inspect`
+ * travel with the item grids and the focus and are live on every screen.
+ */
+export type InputContext = 'global' | 'title' | 'village' | 'dungeon' | 'battle' | 'tree' | 'settings' | 'sheet' | 'inventory' | 'inspect';
+
+/** Contexts that are not tied to a screen: live everywhere (their handlers exist only where they make sense). */
+const EVERYWHERE: readonly InputContext[] = ['global', 'inventory', 'inspect'];
+
+/**
+ * The screen contexts of a screen. Side screens with their own UI (character, stash, shop) are `sheet`; the tree is
+ * only `tree` and the settings only `settings`, so a binding shared with a village or dungeon shortcut never fires
+ * there.
+ */
+export function screenContexts(screen: string): readonly InputContext[] {
+  switch (screen) {
+    case 'title':
+      return ['title'];
+    case 'village':
+    case 'dungeon_select':
+      return ['village'];
+    case 'level_map':
+    case 'room':
+    case 'aftermath':
+    case 'death':
+    case 'extraction':
+      return ['dungeon'];
+    case 'battle':
+      return ['battle'];
+    case 'tree':
+      return ['tree'];
+    case 'settings':
+      return ['settings'];
+    default:
+      return ['sheet'];
+  }
+}
+
+/** Does `action` listen on `screen`? (The same contexts the conflict check uses.) */
+export function actionLive(action: string, screen: string): boolean {
+  const ctx = BY_ID.get(action)?.contexts ?? [];
+  if (ctx.some((c) => EVERYWHERE.includes(c))) return true;
+  const here = screenContexts(screen);
+  return ctx.some((c) => here.includes(c));
+}
 
 /** Standard-mapping buttons by index (W3C Gamepad "standard" layout), then the stick directions. */
 export const PAD_BUTTONS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'select', 'start', 'ls', 'rs', 'up', 'down', 'left', 'right', 'home'] as const;
@@ -47,7 +91,7 @@ const def = <I extends string>(id: I, label: string, group: ActionGroup, context
 export const ACTION_DEFS = [
   def('confirm', 'Confirm / press', 'general', ['global'], [], ['a']),
   def('back', 'Back / close', 'general', ['global'], ['Escape'], ['b']),
-  def('menu', 'Settings menu', 'general', ['village', 'dungeon'], [], ['start']),
+  def('menu', 'Settings menu', 'general', ['title', 'village', 'dungeon', 'settings'], [], ['start']),
   def('sheet', 'Equipment sheet', 'general', ['global'], ['i'], ['select']),
   def('tabPrev', 'Previous tab', 'general', ['global'], [], ['lb']),
   def('tabNext', 'Next tab', 'general', ['global'], [], ['rb']),
@@ -133,8 +177,10 @@ export function keyName(key: string): string {
 export function validBinding(device: InputDevice, value: unknown): value is string {
   if (typeof value !== 'string' || value === '') return false;
   if (device === 'gamepad') return (PAD_INPUTS as readonly string[]).includes(value);
-  // a key name: one character, or a named key (letters only, as the browser names them), never a dead key
-  return value.length === 1 ? value === value.toLowerCase() && value !== ' ' : /^[A-Za-z][A-Za-z0-9]*$/.test(value) && value !== 'Dead' && value !== 'Unidentified';
+  // a key name: one character, or a named key as the browser names them (`ArrowUp`, `F5`, `Escape`: a capital, then
+  // letters and digits, at most 24), never a dead / unknown key or a name inherited from Object
+  if (value.length === 1) return value === value.toLowerCase() && value !== ' ';
+  return value.length <= 24 && /^[A-Z][A-Za-z0-9]*$/.test(value) && value !== 'Dead' && value !== 'Unidentified' && value !== 'Process';
 }
 
 /** Sanitise stored overrides: unknown actions, foreign values and duplicates go; at most MAX_BINDINGS each. */
@@ -217,6 +263,8 @@ export interface RebindResult {
   bindings: ResolvedBindings;
   /** Actions that lost `value` to the rebound action; each got the action's old binding of that slot, if any. */
   swapped: ActionId[];
+  /** Of `swapped`: those that could not take the old binding (it would clash for them) and lost the slot instead. */
+  unbound: ActionId[];
 }
 
 /**
@@ -233,24 +281,36 @@ export function rebind(r: ResolvedBindings, device: InputDevice, action: ActionI
   if (value === null) {
     if (index < own.length) own.splice(index, 1);
     table[action] = own;
-    return { bindings: next, swapped: [] };
+    return { bindings: next, swapped: [], unbound: [] };
   }
   if (own.includes(value) && own[index] !== value) {
     // already bound in the other slot: move it here
     own.splice(own.indexOf(value), 1);
   }
   const swapped = conflicts(r, device, action, value);
+  const gets: ActionId[] = [];
   for (const other of swapped) {
     const list = [...table[other]];
     const at = list.indexOf(value);
-    if (old !== null && !list.includes(old)) list[at] = old;
-    else list.splice(at, 1);
+    if (old !== null && !list.includes(old)) {
+      list[at] = old;
+      gets.push(other);
+    } else list.splice(at, 1);
     table[other] = list;
   }
   if (index < own.length) own[index] = value;
   else own.push(value);
   table[action] = own.slice(0, MAX_BINDINGS);
-  return { bindings: next, swapped };
+  // the displaced binding must be safe where it lands: checked against the resulting table, else that slot goes
+  const unbound: ActionId[] = [];
+  if (old !== null) {
+    for (const other of gets) {
+      if (conflicts(next, device, other, old).length === 0) continue;
+      table[other] = table[other].filter((v) => v !== old);
+      unbound.push(other);
+    }
+  }
+  return { bindings: next, swapped, unbound };
 }
 
 /** Actions bound to a key / pad input. */
@@ -260,7 +320,7 @@ export function actionsFor(r: ResolvedBindings, device: InputDevice, value: stri
 
 // --- names for hints -----------------------------------------------------------------------------------------
 
-const KEY_LABELS: Record<string, string> = {
+const KEY_LABELS = new Map<string, string>(Object.entries({
   Escape: 'Esc',
   Space: 'Space',
   Enter: 'Enter',
@@ -273,11 +333,13 @@ const KEY_LABELS: Record<string, string> = {
   Control: 'Ctrl',
   PageUp: 'PgUp',
   PageDown: 'PgDn',
-};
+}));
 
 /** A key's name on a hint ("R", "Esc", "Space"). */
 export function keyLabel(value: string): string {
-  return KEY_LABELS[value] ?? (value.length === 1 ? value.toUpperCase() : value);
+  const named = KEY_LABELS.get(value);
+  if (named !== undefined) return named;
+  return value.length === 1 ? value.toUpperCase() : String(value).slice(0, 24);
 }
 
 const PAD_LABELS: Record<PadInput, string> = {
@@ -289,5 +351,5 @@ const PAD_LABELS: Record<PadInput, string> = {
 
 /** A pad input's name ("A", "LB", "D-pad up"). */
 export function padLabel(value: string): string {
-  return PAD_LABELS[value as PadInput] ?? value;
+  return Object.prototype.hasOwnProperty.call(PAD_LABELS, value) ? PAD_LABELS[value as PadInput] : String(value).slice(0, 24);
 }

@@ -153,6 +153,8 @@ function useKeys(): void {
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('blur', onBlur);
+      // a held compare (key or pad button) never outlives the layer
+      compareHeld.value = false;
     };
   }, []);
 }
@@ -168,7 +170,7 @@ export function InventoryLayer() {
   void state.value;
   return (
     <InsideLayer.Provider value={true}>
-    <div class="inv-layer" data-testid="inv-layer">
+    <div class="inv-layer" data-testid="inv-layer" data-compare={compareHeld.value ? 'true' : 'false'}>
       <ContainerWindows />
       <ContextMenu />
       <DiscardConfirm />
@@ -205,6 +207,7 @@ function resetTransient(): void {
   openContainers.value = [];
   hoveredItem.value = null;
   pointedItem.value = null;
+  compareHeld.value = false;
 }
 
 /**

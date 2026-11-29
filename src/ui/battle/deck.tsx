@@ -528,7 +528,9 @@ export function Deck({ view, snap, hero }: { view: BattleView; snap: Snapshot; h
         updateSettings({ combatSpeed: next });
       } else if (isAction(event, 'flee')) {
         event.preventDefault();
-        document.querySelector<HTMLButtonElement>('[data-testid="battle-flee"]:not(:disabled)')?.click() ?? uiSound('error');
+        const flee = document.querySelector<HTMLButtonElement>('[data-testid="battle-flee"]:not(:disabled)');
+        if (flee) flee.click();
+        else uiSound('error');
       }
     };
     window.addEventListener('keydown', onKey);

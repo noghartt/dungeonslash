@@ -62,6 +62,13 @@ function runDirect(actions: readonly ActionId[], repeat: boolean): ActionId[] {
 
 /** A pad press: what the game does with it. Exposed for tests and the debug hook. */
 export function handlePadPress(press: PadPress): void {
+  if (press.release) {
+    // hold actions (compare) end when their button is let go: a synthetic keyup carrying the actions
+    if (capture) return;
+    const held = actionsFor(bindings.peek(), 'gamepad', press.input).filter((a) => !DIRECT.includes(a));
+    if (held.length) dispatchActions(held, document, 'keyup');
+    return;
+  }
   if (capture) {
     if (!press.repeat) capture(press.input);
     return;
@@ -111,13 +118,16 @@ export function installInput(win: Window = window): void {
   // keys bound to the pad-only actions, and inspect (pad or key) once nothing else took the press
   win.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    const pad = !!(event as { dsActions?: unknown }).dsActions;
+    // a text field types its keys (actionsOf already keeps only Escape there); nothing here acts on it
+    if (!pad && typing(event.target)) return;
     const actions = actionsOf(event);
     if (!actions.length) return;
     if (actions.includes('inspect')) {
       inspect();
       return;
     }
-    if (typing(event.target) || (event as { dsActions?: unknown }).dsActions) return;
+    if (pad) return;
     const direct = actions.filter((a) => DIRECT.includes(a));
     if (!direct.length) return;
     event.preventDefault();

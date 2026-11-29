@@ -10,7 +10,7 @@ import { appEvents, applyHash, back, defaultSeed, errors, game, navigate, phase,
 import { formatRoute, parseRoute, route, setRoute } from './router';
 import { SETTINGS_KEY, loadSettings, resetSettings, sanitizeSettings, settings, updateSettings } from './settings';
 import { rebind } from './input/actions';
-import { beltSlotOf, bindings, isAction, resetBindings, saveBindings } from './input/bindings';
+import { actionsOf, beltSlotOf, bindings, isAction, resetBindings, saveBindings } from './input/bindings';
 import { createGameSave, gameStore, hero, validateGameState } from './store';
 
 /**
@@ -182,6 +182,7 @@ describe('settings', () => {
 
   it('answers key events by action through the bindings, and pad events by their own actions', () => {
     settings.value = defaultSettings();
+    setRoute('battle', {});
     const key = (k: string): KeyboardEvent => ({ key: k }) as KeyboardEvent;
     expect(isAction(key('R'), 'rotate')).toBe(true);
     expect(isAction(key('Escape'), 'back')).toBe(true);
@@ -196,6 +197,36 @@ describe('settings', () => {
     expect(isAction(key('r'), 'rotate')).toBe(false);
     expect(isAction(key('G'), 'rotate')).toBe(true);
     settings.value = defaultSettings();
+    setRoute('title', {});
+  });
+
+  it('never takes a composing key, a typed key in a field, or an action off its screens', () => {
+    settings.value = { ...defaultSettings(), controls: { keyboard: { back: ['r'] } } };
+    setRoute('title', {});
+    const field = { tagName: 'INPUT', type: 'text', isContentEditable: false };
+    const ev = (k: string, extra: Record<string, unknown> = {}): KeyboardEvent => ({ key: k, ...extra }) as unknown as KeyboardEvent;
+    // Back on r: typing a name with r in the New Hunt field is typing
+    expect(isAction(ev('r'), 'back')).toBe(true);
+    expect(isAction(ev('r', { target: field }), 'back')).toBe(false);
+    // the native Escape still closes from a field ...
+    expect(isAction(ev('Escape', { target: field }), 'back')).toBe(true);
+    // ... unless it cancels an IME composition
+    expect(isAction(ev('Escape', { target: field, isComposing: true }), 'back')).toBe(false);
+    expect(isAction(ev('Escape', { target: field, keyCode: 229 }), 'back')).toBe(false);
+    expect(isAction(ev('r', { isComposing: true }), 'back')).toBe(false);
+    // a range slider is not a text field
+    expect(isAction(ev('r', { target: { tagName: 'INPUT', type: 'range', isContentEditable: false } }), 'back')).toBe(true);
+    expect(actionsOf(ev('r', { target: field }))).toEqual([]);
+    // Menu on + : the tree's zoom key never opens the settings there
+    settings.value = { ...defaultSettings(), controls: { keyboard: { menu: ['+'] } } };
+    setRoute('tree', {});
+    expect(isAction(ev('+'), 'menu')).toBe(false);
+    expect(isAction(ev('+'), 'zoomIn')).toBe(true);
+    expect(isAction({ key: '', dsActions: ['menu'] } as unknown as KeyboardEvent, 'menu')).toBe(false);
+    setRoute('village', {});
+    expect(isAction(ev('+'), 'menu')).toBe(true);
+    settings.value = defaultSettings();
+    setRoute('title', {});
   });
 });
 

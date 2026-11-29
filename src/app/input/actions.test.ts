@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTION_DEFS, ACTION_IDS, actionsFor, allConflicts, conflicts, contextsMeet, defaultBindings, keyName, keyLabel, overridesOf, padLabel, rebind, resolveBindings, sanitizeControls, validBinding } from './actions';
+import { ACTION_DEFS, ACTION_IDS, actionLive, actionsFor, screenContexts, allConflicts, conflicts, contextsMeet, defaultBindings, keyName, keyLabel, overridesOf, padLabel, rebind, resolveBindings, sanitizeControls, validBinding } from './actions';
 
 describe('input actions', () => {
   it('have unique ids and keyboard defaults that are the keys the game always used', () => {
@@ -123,7 +123,9 @@ describe('input actions', () => {
     // a pad clash is per device
     const pad = rebind(d, 'gamepad', 'flee', 0, 'a');
     expect(pad.swapped).toEqual(['confirm']);
-    expect(pad.bindings.gamepad.confirm).toEqual(['y']);
+    // global Confirm cannot take Y (the item menu's and flee's): its slot is emptied, not made to clash
+    expect(pad.unbound).toEqual(['confirm']);
+    expect(pad.bindings.gamepad.confirm).toEqual([]);
     expect(pad.bindings.keyboard).toEqual(d.keyboard);
   });
 
@@ -132,5 +134,48 @@ describe('input actions', () => {
       expect(a.label.length).toBeGreaterThan(0);
       expect(a.contexts.length).toBeGreaterThan(0);
     }
+  });
+
+  it('a displaced binding that would clash where it lands unbinds that slot instead (and says so)', () => {
+    // Pause (Space) takes I from the global Sheet: Sheet would get Space, which clashes with Open container
+    const { bindings, swapped, unbound } = rebind(defaultBindings(), 'keyboard', 'pause', 0, 'i');
+    expect(swapped).toEqual(['sheet']);
+    expect(unbound).toEqual(['sheet']);
+    expect(bindings.keyboard.pause).toEqual(['i']);
+    expect(bindings.keyboard.sheet).toEqual([]);
+    expect(allConflicts(bindings)).toEqual([]);
+    // a safe displacement is still a swap
+    expect(rebind(defaultBindings(), 'keyboard', 'rotate', 0, 'q').unbound).toEqual([]);
+  });
+
+  it('actions listen only on the screens of their contexts (the same contexts the conflict check uses)', () => {
+    expect(screenContexts('tree')).toEqual(['tree']);
+    expect(screenContexts('level_map')).toEqual(['dungeon']);
+    expect(screenContexts('shop')).toEqual(['sheet']);
+    expect(actionLive('menu', 'village')).toBe(true);
+    expect(actionLive('menu', 'title')).toBe(true);
+    expect(actionLive('menu', 'tree')).toBe(false);
+    expect(actionLive('menu', 'battle')).toBe(false);
+    expect(actionLive('zoomIn', 'tree')).toBe(true);
+    expect(actionLive('zoomIn', 'village')).toBe(false);
+    expect(actionLive('pause', 'battle')).toBe(true);
+    expect(actionLive('pause', 'village')).toBe(false);
+    // global, inventory and inspect actions are live everywhere
+    expect(actionLive('back', 'tree')).toBe(true);
+    expect(actionLive('rotate', 'shop')).toBe(true);
+    // menu on + would clash with nothing it meets: it never fires on the tree
+    expect(conflicts(defaultBindings(), 'keyboard', 'menu', '+')).toEqual([]);
+  });
+
+  it('key names are bounded and never read inherited properties', () => {
+    expect(validBinding('keyboard', 'constructor')).toBe(false);
+    expect(validBinding('keyboard', '__proto__')).toBe(false);
+    expect(validBinding('keyboard', 'A'.repeat(30))).toBe(false);
+    expect(validBinding('keyboard', 'F5')).toBe(true);
+    expect(validBinding('keyboard', 'ArrowUp')).toBe(true);
+    expect(keyLabel('constructor')).toBe('constructor');
+    expect(typeof keyLabel('toString')).toBe('string');
+    expect(padLabel('constructor')).toBe('constructor');
+    expect(sanitizeControls({ keyboard: { rotate: ['constructor', 'toString'] } })).toEqual({ keyboard: { rotate: [] } });
   });
 });

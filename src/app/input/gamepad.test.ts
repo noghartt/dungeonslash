@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REPEAT_DELAY_MS, REPEAT_MS, newPadMemory, padPresses, readPad } from './gamepad';
+import { REPEAT_DELAY_MS, REPEAT_MS, newPadMemory, padPresses, readPad, releaseAll } from './gamepad';
 import type { PadInput } from './actions';
 
 const pad = (pressed: number[], axes: number[] = [0, 0, 0, 0]) => ({
@@ -30,8 +30,25 @@ describe('gamepad readings', () => {
     expect(padPresses(m, r(['a', 'down']), REPEAT_DELAY_MS)).toEqual([{ input: 'down', repeat: true }]);
     expect(padPresses(m, r(['a', 'down']), REPEAT_DELAY_MS + 10)).toEqual([]);
     expect(padPresses(m, r(['a', 'down']), REPEAT_DELAY_MS + REPEAT_MS)).toEqual([{ input: 'down', repeat: true }]);
-    // released and pressed again: a new press
-    expect(padPresses(m, r([]), 1000)).toEqual([]);
+    // released (both reported, so hold actions end) and pressed again: a new press
+    expect(padPresses(m, r([]), 1000)).toEqual([
+      { input: 'a', repeat: false, release: true },
+      { input: 'down', repeat: false, release: true },
+    ]);
     expect(padPresses(m, r(['a']), 1010)).toEqual([{ input: 'a', repeat: false }]);
+  });
+
+  it('lets go of everything on hide / disconnect: no repeat deadline survives, the next reading is a fresh press', () => {
+    const m = newPadMemory();
+    const r = (inputs: PadInput[]) => new Set<PadInput>(inputs);
+    padPresses(m, r(['down', 'x']), 0);
+    expect(releaseAll(m)).toEqual([
+      { input: 'down', repeat: false, release: true },
+      { input: 'x', repeat: false, release: true },
+    ]);
+    expect(m.held.size).toBe(0);
+    // long after (the page was hidden), still held: one press, no burst of overdue repeats
+    expect(padPresses(m, r(['down']), 60000)).toEqual([{ input: 'down', repeat: false }]);
+    expect(padPresses(m, r(['down']), 60016)).toEqual([]);
   });
 });

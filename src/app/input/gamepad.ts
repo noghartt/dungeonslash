@@ -48,9 +48,11 @@ export interface PadPress {
   input: PadInput;
   /** A held direction's auto-repeat (not a new press). */
   repeat: boolean;
+  /** The input was let go (hold actions such as compare end on it). */
+  release?: boolean;
 }
 
-/** New presses (and repeats of held directions) between the memory and a reading at `now`; updates the memory. */
+/** New presses, repeats of held directions and releases between the memory and a reading at `now`; updates the memory. */
 export function padPresses(memory: PadMemory, reading: PadReading, now: number): PadPress[] {
   const out: PadPress[] = [];
   for (const input of reading) {
@@ -66,7 +68,18 @@ export function padPresses(memory: PadMemory, reading: PadReading, now: number):
       }
     }
   }
-  for (const input of [...memory.held.keys()]) if (!reading.has(input)) memory.held.delete(input);
+  for (const input of [...memory.held.keys()]) {
+    if (reading.has(input)) continue;
+    memory.held.delete(input);
+    out.push({ input, repeat: false, release: true });
+  }
+  return out;
+}
+
+/** Let go of everything a memory holds (hide, disconnect): the releases to report; the memory is emptied. */
+export function releaseAll(memory: PadMemory): PadPress[] {
+  const out = [...memory.held.keys()].map((input) => ({ input, repeat: false, release: true }));
+  memory.held.clear();
   return out;
 }
 
@@ -84,6 +97,8 @@ export function startPadPolling({ win = window, onPress, onPads }: PadPollerOpti
   const memories = new Map<number, PadMemory>();
   let frame = 0;
   let stopped = false;
+  /** The page is hidden: no polling; held inputs were released and pads are read afresh when it shows again. */
+  let asleep = win.document?.visibilityState === 'hidden';
 
   const pads = (): Gamepad[] => {
     try {
@@ -93,14 +108,25 @@ export function startPadPolling({ win = window, onPress, onPads }: PadPollerOpti
     }
   };
 
+  const dropAll = (padFor: (index: number) => Gamepad | null): void => {
+    for (const [index, m] of memories) {
+      const pad = padFor(index);
+      for (const press of releaseAll(m)) if (pad) onPress(press, pad);
+    }
+    memories.clear();
+  };
+  const lastPads = new Map<number, Gamepad>();
+
   const tick = (): void => {
     frame = 0;
-    if (stopped) return;
+    if (stopped || asleep) return;
     const list = pads();
     if (list.length === 0) {
-      memories.clear();
+      dropAll((i) => lastPads.get(i) ?? null);
+      lastPads.clear();
       return; // no pad: the loop ends until the next `gamepadconnected`
     }
+    for (const pad of list) lastPads.set(pad.index, pad);
     const now = win.performance.now();
     for (const pad of list) {
       let m = memories.get(pad.index);
@@ -118,15 +144,39 @@ export function startPadPolling({ win = window, onPress, onPads }: PadPollerOpti
 
   const wake = (): void => {
     onPads?.(pads().length);
-    if (!frame && !stopped) frame = win.requestAnimationFrame(tick);
+    if (!frame && !stopped && !asleep) frame = win.requestAnimationFrame(tick);
   };
   const onDisconnect = (e: Event): void => {
     const pad = (e as GamepadEvent).gamepad;
-    if (pad) memories.delete(pad.index);
+    if (pad) {
+      const m = memories.get(pad.index);
+      if (m) for (const press of releaseAll(m)) onPress(press, pad);
+      memories.delete(pad.index);
+      lastPads.delete(pad.index);
+    }
     onPads?.(pads().length);
   };
+  // hidden: stop polling and let go of everything held (no repeat deadlines survive); shown: start over, reading
+  // every pad as new (what is held then is not a press)
+  const sleep = (): void => {
+    if (asleep) return;
+    asleep = true;
+    if (frame) win.cancelAnimationFrame(frame);
+    frame = 0;
+    dropAll((i) => lastPads.get(i) ?? null);
+  };
+  const resume = (): void => {
+    if (win.document?.visibilityState === 'hidden') return;
+    asleep = false;
+    memories.clear();
+    wake();
+  };
+  const onVisibility = (): void => (win.document?.visibilityState === 'hidden' ? sleep() : resume());
   win.addEventListener('gamepadconnected', wake);
   win.addEventListener('gamepaddisconnected', onDisconnect);
+  win.document?.addEventListener('visibilitychange', onVisibility);
+  win.addEventListener('pagehide', sleep);
+  win.addEventListener('pageshow', resume);
   // a pad connected before the page loaded is announced on its first press in most browsers; ask once anyway
   if (pads().length > 0) wake();
   return () => {
@@ -134,5 +184,8 @@ export function startPadPolling({ win = window, onPress, onPads }: PadPollerOpti
     if (frame) win.cancelAnimationFrame(frame);
     win.removeEventListener('gamepadconnected', wake);
     win.removeEventListener('gamepaddisconnected', onDisconnect);
+    win.document?.removeEventListener('visibilitychange', onVisibility);
+    win.removeEventListener('pagehide', sleep);
+    win.removeEventListener('pageshow', resume);
   };
 }

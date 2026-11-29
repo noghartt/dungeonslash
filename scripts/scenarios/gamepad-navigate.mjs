@@ -2,7 +2,7 @@
 // and the village, into the market, an item moved and rotated in the pack and an offer bought by carrying it into
 // the pack, then a fight paused and sped up with Start and RT. The focus ring follows the pad; no ring for the mouse.
 import { enterFirstFight } from './battle-lib/fixture.mjs';
-import { connectPad, focused, padGoto, press } from './pad-lib/pad.mjs';
+import { connectPad, focused, hold, padGoto, press, release } from './pad-lib/pad.mjs';
 
 export const description = 'gamepad: title → new hunt → village → market (move, rotate, buy by carrying) → battle pause / speed';
 export const timeoutMs = 90000;
@@ -29,6 +29,27 @@ export async function run(t) {
   t.assert((await t.eval(() => document.documentElement.dataset.modality)) === 'pad', 'modality is pad');
   await t.screenshot('title-focus');
 
+  t.step('confirm checks its target again: a control that became unavailable is not pressed');
+  await padGoto(t, 'title-settings');
+  await t.eval(() => document.querySelector('[data-testid="title-settings"]').setAttribute('aria-disabled', 'true'));
+  await press(t, 'a');
+  t.assert((await t.screen()) === 'title', 'the unavailable Settings button was not pressed');
+  t.assert((await focused(t))?.testid !== 'title-settings', 'the focus moved to a control that can be pressed');
+  await t.eval(() => document.querySelector('[data-testid="title-settings"]').removeAttribute('aria-disabled'));
+
+  t.step('a direction held across a hidden page: no burst of repeats after it shows again');
+  await padGoto(t, 'title-new-game');
+  await hold(t, 'down');
+  await t.eval(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  const hiddenAt = (await focused(t))?.testid;
+  await t.sleep(900);
+  t.assert((await focused(t))?.testid === hiddenAt, 'nothing moved while hidden');
+  await t.eval(() => window.dispatchEvent(new PageTransitionEvent('pageshow')));
+  await t.sleep(900);
+  t.assert((await focused(t))?.testid === hiddenAt, 'the still-held direction is not a press after the page shows again');
+  await release(t, 'down');
+  await padGoto(t, 'title-new-game');
+
   t.step('A opens the new hunt; B closes it; A again and Begin');
   await press(t, 'a');
   await t.waitForTestId('newgame');
@@ -37,10 +58,16 @@ export async function run(t) {
   await press(t, 'a');
   await t.waitForTestId('newgame');
   // the window traps the focus: walk to Begin
+  t.step('the die names the hunter (a pad cannot type)');
+  await padGoto(t, 'newgame-random-name');
+  await press(t, 'a');
+  const rolled = await t.eval(() => document.querySelector('[data-testid="newgame-name"]').value);
+  t.assert(rolled.length > 0, `the die gave a name: ${rolled}`);
   await padGoto(t, 'newgame-begin');
   await t.screenshot('newgame-begin');
   await press(t, 'a');
   await t.waitForScreen('village');
+  t.assert((await t.state()).hero.name === rolled, `the hunter is called ${rolled}`);
 
   t.step('village: walk the dock to the market and open it');
   await padGoto(t, 'village-building-market');
@@ -116,8 +143,45 @@ export async function run(t) {
   await press(t, 'rb');
   await t.waitForTestId('settings-controls');
   await t.screenshot('settings-controls-pad');
+
+  t.step('a pad capture: the keyboard reaches only the capture window, the next pad press is the binding');
+  await padGoto(t, 'settings-bind-compare-pad-0', { max: 60 });
+  await press(t, 'a');
+  await t.waitForTestId('settings-capture');
+  for (let i = 0; i < 5; i++) {
+    await t.press('Tab');
+    t.assert(await t.eval(() => !!document.activeElement?.closest('.ds-modal__window')), 'Tab stays in the capture window');
+  }
+  await t.press('i');
+  await t.press('c');
+  t.assert((await t.screen()) === 'settings' && (await t.exists('settings-capture')), 'game keys do nothing during a pad capture');
+  await press(t, 'ls');
+  await t.waitFor(async () => !(await t.exists('settings-capture')), { label: 'captured' });
+  t.assert(JSON.stringify(await t.eval(() => window.__ds.settings().controls?.gamepad?.compare)) === '["ls"]', 'compare is on L3');
+  await padGoto(t, 'settings-tab-controls', { max: 60 });
   await press(t, 'lb');
   await t.waitFor(async () => !(await t.exists('settings-controls')), { label: 'back on General' });
+  await press(t, 'b');
+  await t.waitForScreen('village');
+
+  t.step('compare held on a pad button: on while held, off on release and when the page hides');
+  await padGoto(t, 'village-building-market');
+  await press(t, 'a');
+  await t.waitForScreen('shop');
+  await t.waitForTestId('inv-layer');
+  const compare = () => t.eval(() => document.querySelector('[data-testid="inv-layer"]')?.dataset.compare);
+  t.assert((await compare()) === 'false', 'compare off');
+  await hold(t, 'ls');
+  await t.waitFor(async () => (await compare()) === 'true', { label: 'compare on while L3 is held' });
+  await release(t, 'ls');
+  await t.waitFor(async () => (await compare()) === 'false', { label: 'compare off on release' });
+  await hold(t, 'ls');
+  await t.waitFor(async () => (await compare()) === 'true', { label: 'compare on again' });
+  await t.eval(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  await t.waitFor(async () => (await compare()) === 'false', { label: 'compare off when the page hides' });
+  await release(t, 'ls');
+  await t.eval(() => window.dispatchEvent(new PageTransitionEvent('pageshow')));
+  await t.sleep(100);
   await press(t, 'b');
   await t.waitForScreen('village');
 
@@ -192,6 +256,15 @@ export async function run(t) {
   await t.screenshot('battle-paused');
   await press(t, 'start');
   await t.waitFor(async () => (await t.eval(() => window.__dsBattle.state().paused)) === paused0, { label: 'Start toggled it back' });
+
+  t.step('Y orders the flight (the flee button pressed once, through the same guard)');
+  await press(t, 'start');
+  await t.waitFor(async () => (await t.eval(() => window.__dsBattle.state().paused)) === true, { label: 'paused for the order' });
+  const canFlee = await t.eval(() => !document.querySelector('[data-testid="battle-flee"]')?.disabled);
+  if (canFlee) {
+    await press(t, 'y');
+    await t.waitFor(async () => (await t.eval(() => document.querySelector('[data-testid="battle-flee"]')?.getAttribute('aria-pressed'))) === 'true', { label: 'flee queued' });
+  } else t.log('flight not possible in this fight: Y only sounds the refusal');
 
   t.step('the mouse takes over: the ring goes');
   await t.hover('battle-pause');

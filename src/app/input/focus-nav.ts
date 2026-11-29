@@ -47,8 +47,10 @@ export function topLayer(doc: Document = document): HTMLElement | null {
   const rotate = doc.querySelector<HTMLElement>('[data-testid="shell-rotate"]');
   // the rotate layer is position: fixed (no offsetParent): it is up when it is displayed
   if (rotate && rotate.style.display !== 'none' && rotate.getBoundingClientRect().width > 0) return rotate;
-  const modals = doc.querySelectorAll<HTMLElement>('.ds-modal');
-  if (modals.length) return modals[modals.length - 1] as HTMLElement;
+  // the top of the modal stack (the window opened last), not the last one in document order
+  let top: HTMLElement | null = null;
+  for (const m of doc.querySelectorAll<HTMLElement>('.ds-modal')) if (!top || Number(m.dataset['modalSeq'] ?? 0) >= Number(top.dataset['modalSeq'] ?? 0)) top = m;
+  if (top) return top;
   const veil = doc.querySelector<HTMLElement>('.inv-menu-veil');
   if (veil) return veil;
   return doc.querySelector<HTMLElement>('.ds-stage__ui') ?? doc.body;
@@ -212,6 +214,14 @@ export function spatialMove(current: HTMLElement, dir: Direction, filter?: (el: 
 /** Confirm on the focused element: handlers first, else click it (or find a focus first). */
 export function confirmFocus(doc: Document = document): void {
   const current = focusedInLayer(doc);
+  // the target is checked again at the press: a control that became disabled, aria-disabled, hidden or covered
+  // since the focus landed is never activated; the focus moves to one that can be (without activating it)
+  if (current && !navigable(current)) {
+    const el = doc.activeElement as HTMLElement | null;
+    el?.blur?.();
+    ensureFocus(doc);
+    return;
+  }
   for (const h of [...handlers]) if (h.confirm?.(current)) return;
   if (!current) {
     ensureFocus(doc);

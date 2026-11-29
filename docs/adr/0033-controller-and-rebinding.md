@@ -32,11 +32,18 @@ had its own complete path (ADR 0027) that must keep working, and the mouse path 
   battle, zoom out / in on the tree. Stick directions count past 0.5; held directions repeat after 380 ms every
   110 ms.
 * **Contexts and conflicts**: two actions may share a binding only when their contexts never meet (`global` meets
-  all). So Space is both pause (battle) and open container (inventory), E both equipment (dungeon) and equip item
+  all). The same contexts **gate dispatch**: a screen has screen contexts (`screenContexts`: title, village (+ gate),
+  dungeon (map, room, aftermath, death, extraction), battle, tree, settings, and `sheet` for character / stash /
+  shop); an action fires only where one of its contexts is live (`actionLive`; `global`, `inventory` and `inspect`
+  are live everywhere). So Menu (title, village, dungeon, settings) on `+` never fires on the tree where `+` zooms. So Space is both pause (battle) and open container (inventory), E both equipment (dungeon) and equip item
   (inventory), Start both menu and pause, as they always were. `conflicts` / `allConflicts` find clashes (the
   defaults have none, unit-tested).
 * **Rebinding** (`rebind`): two slots per action per device; a new binding that clashes is **swapped**: the action
   that had it gets the slot's previous binding (or loses it when the slot was empty), and the Controls page says so.
+  The displaced binding is checked against the resulting table: where it would clash for the action that receives
+  it (Pause's Space handed to the global Sheet would meet Open container), that slot is emptied instead and the page
+  names the action left without it (`unbound`). Stored key names are bounded (one character, or a capitalised name
+  of ≤ 24 letters / digits) and labels are looked up in a `Map` / own properties, never inherited ones.
 * **Persistence**: `Settings.controls?: ControlBindings` (optional; `sim/types.ts`, additive), only the actions
   that differ from the defaults, sanitised on load (unknown actions, foreign values, duplicates and extra slots
   dropped). Old settings load unchanged; `SETTINGS_VERSION` is unchanged. The General tab's Defaults keeps the
@@ -45,7 +52,10 @@ had its own complete path (ADR 0027) that must keep working, and the mouse path 
 ### One press path (`src/app/input/bindings.ts`, `index.ts`)
 
 * Every handler asks `isAction(event, id)` instead of comparing keys, reading the live binding table (a computed
-  signal of the settings), so a rebinding applies everywhere at once.
+  signal of the settings), so a rebinding applies everywhere at once. A real key is **never an action while an IME
+  composes** (`isComposing`, keyCode 229 — also the Escape that cancels a composition), and **in a text field (input,
+  textarea, select, contenteditable) only the native Escape counts, as Back**: rebound shortcuts there are typing
+  (Back on R does not close the New Hunt window while a name is typed).
 * A **pad press** becomes, for the actions of the pressed input: the directions move the focus, confirm clicks the
   focused element, the tab actions step the nearest tab row — and **every other action is dispatched as a synthetic
   `keydown`** on the focused element carrying the action list (`dsActions`) and an empty `key`. The existing
@@ -59,7 +69,11 @@ had its own complete path (ADR 0027) that must keep working, and the mouse path 
 
 Gamepads have no button events: a `requestAnimationFrame` loop polls `navigator.getGamepads()` **only while a pad is
 connected** (started by `gamepadconnected`, and at boot if one is already there; it ends itself when none is left).
-`readPad` / `padPresses` are pure (edges, repeats; buttons held when a pad appears are not presses). It is its own
+`readPad` / `padPresses` are pure (edges, repeats, **releases**; buttons held when a pad appears are not presses).
+A release sends a synthetic `keyup` with the button's actions, so **hold actions** (compare) end with the button.
+When the page is hidden (`visibilitychange`, `pagehide`) polling stops and everything held is released; when it
+shows again every pad is read afresh (what is still held is not a press, no overdue repeats). A disconnect releases
+that pad's inputs; the inventory layer drops compare when it unmounts. It is its own
 loop, not the stage's: input must work while the stage is held or behind the loading screen, and it costs nothing
 without a pad.
 
@@ -84,8 +98,28 @@ without a pad.
   cell; the directions then move it with the focus (only across drop places); A drops it through the mouse's own
   `finishDrag` (same sim checks, tints and ghost); X rotates (the rotate action reaches the drag's key handler);
   B puts it back; Y opens the item menu at the item. Shop offers are bought by carrying them into a bag.
-* **Confirm** = `click()` on the focused element (a keyboard-style click, `detail` 0: tree nodes allocate, map rooms
+* **Confirm** re-checks its target at the press: a focused control that became disabled, `aria-disabled`, hidden or
+  covered is never activated — the focus moves to one that can be, without pressing it. Otherwise confirm =
+  `click()` on the focused element (a keyboard-style click, `detail` 0: tree nodes allocate, map rooms
   enter, buildings open as for the keyboard).
+
+### The modal stack (`src/ui/base/modal.tsx`, rules in `modal-stack.ts`)
+
+Open `Modal`s form a stack with one document listener: **only the top window owns Back** (it closes, or — when it
+must be answered — swallows the press, so nothing behind it closes), **Tab / Shift+Tab cycle inside it**, and when the
+top window closes the focus returns to the element that opened it (a window closing under another leaves the focus
+alone). The pad's layer is the top of that stack (`data-modal-seq`), not the last window in document order.
+
+### Rebinding capture
+
+A keyboard capture takes every key (keydown, keyup, keypress) first and lets none through. A pad capture takes every
+pad press (`capturePad`); the keyboard then reaches only the capture window's own controls — Tab cycles its buttons,
+Enter / Space press them, Esc cancels — and nothing reaches the game behind it. IME keys are never captured.
+
+### New Hunt name
+
+A pad cannot type: a small die button beside the name field (`newgame-random-name`, pixel die drawn in code) rolls a
+name from a short list (`src/ui/screens/hunter-names.ts`; cosmetic, outside the seeded game).
 
 ### Modality, focus ring, glyphs
 
@@ -108,11 +142,16 @@ inventory and tree pad handlers) live in `src/ui/`.
 
 ### Tests
 
-Unit: `actions.test.ts` (defaults, sanitising, resolution, conflicts, swaps), `spatial.test.ts` (geometry),
-`gamepad.test.ts` (readings, edges, repeats), `app.test.ts` (persistence, old settings, `isAction`). e2e:
-`input-rebind` (rebind rotate, use it in the stash, reload, swap, cancel, reset) and `gamepad-navigate` (a stub
+Unit: `actions.test.ts` (defaults, sanitising, resolution, conflicts, swaps, unsafe displacements, screen gating,
+bounded names), `spatial.test.ts` (geometry), `gamepad.test.ts` (readings, edges, repeats, releases, release-all on
+hide), `modal-stack.test.ts` (top-only Back, mandatory windows, Tab cycling), `hunter-names.test.ts`, `app.test.ts`
+(persistence, old settings, `isAction`, composition, text fields, gating). e2e:
+`input-rebind` (rebind rotate, use it in the stash, reload, swap, cancel, reset; Back on R while typing a name,
+Tab trapped in the window, IME Escape, focus back to the opener, a rebound key on the village's Hero button) and `gamepad-navigate` (a stub
 standard pad from `scripts/scenarios/pad-lib/pad.mjs`: title → new hunt → village, a shop, an item moved and
-rotated, a battle paused and sped up).
+rotated, a battle paused and sped up; plus confirm on a control that became unavailable, a direction held across a hidden
+page, the die's name, a pad capture with the keyboard fenced off, compare held on L3 and dropped on release and on
+hide, the smithy's repair row, Y queueing the flight).
 
 ## Consequences
 
@@ -122,7 +161,8 @@ rotated, a battle paused and sped up).
   clicking a button) never fire for them; confirm is done by `click()` instead.
 * Hover emulation dispatches synthetic pointer events; a handler that relies on `pointerenter` coordinates gets
   the element's centre.
-* The pad cannot type: the name field of a new hunt keeps its default name; text fields are skipped by confirm.
+* The pad cannot type: the die names a new hunter; other text fields (tree search, tactics numbers) are not reachable
+  by typing with a pad.
 * Pads without the standard mapping are read as if they had it (button indices); remapping them is the player's
   job in Controls. No vibration, no per-pad profiles, one shared binding table for all pads.
 * Not verified on real hardware: the pad is a stub in headless Chrome (`gamepad-navigate`).

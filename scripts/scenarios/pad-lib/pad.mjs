@@ -7,6 +7,7 @@
 //   await press(t, 'down');            // a, b, x, y, lb, rb, lt, rt, select, start, ls, rs, up, down, left, right
 //   await padGoto(t, 'title-new-game'); // walk the focus there with the D-pad (fails if it cannot)
 //   await press(t, 'a');
+//   await hold(t, 'ls'); …; await release(t, 'ls');   // hold actions
 
 export const BUTTONS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, select: 8, start: 9, ls: 10, rs: 11, up: 12, down: 13, left: 14, right: 15, home: 16 };
 
@@ -51,6 +52,24 @@ export async function press(t, button, { times = 1, hold = 70, gap = 70 } = {}) 
     );
     await t.sleep(gap);
   }
+}
+
+/** Hold a button down (until `release`): hold actions (compare) and held directions (repeats). */
+export async function hold(t, button) {
+  await t.eval((index) => {
+    window.__dsPad.buttons[index] = { pressed: true, touched: true, value: 1 };
+    window.__dsPad.timestamp += 1;
+  }, BUTTONS[button]);
+  await t.sleep(70);
+}
+
+/** Let a held button go. */
+export async function release(t, button) {
+  await t.eval((index) => {
+    window.__dsPad.buttons[index] = { pressed: false, touched: false, value: 0 };
+    window.__dsPad.timestamp += 1;
+  }, BUTTONS[button]);
+  await t.sleep(70);
 }
 
 /** The focused element: its test id (or a cell's), its view rectangle, whether the focus ring is on it. */
