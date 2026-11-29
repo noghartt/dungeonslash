@@ -64,3 +64,35 @@ export function withdrawCoins(state: GameState, amount: number): Result<{ itemId
     return r.ok ? ok({ itemId: r.value }) : (r as Result<never>);
   });
 }
+
+// --- post-MVP flea market (ADR 0032) ---
+export {
+  marketOf,
+  marketPressure,
+  priceTrend,
+  fairValue,
+  listingFee,
+  saleChance,
+  demandPremium,
+  quoteListing,
+  presetAsk,
+  maxAsk,
+  listings,
+  listingProblem,
+  listItem,
+  withdrawListing,
+  relistListing,
+  dismissMarketReport,
+  tickMarket,
+  foldPressure,
+  recordTrade,
+  ASK_PRESETS,
+  MAX_LISTINGS,
+  FLEA_FAIR_PCT,
+  PRESSURE_STEP,
+  PRESSURE_MIN,
+  PRESSURE_MAX,
+  HISTORY_LEN,
+} from './market';
+export type { ListingQuote } from './market';
+export { isFixedPrice } from './shops';

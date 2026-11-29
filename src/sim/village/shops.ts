@@ -11,6 +11,7 @@ import { rngFrom } from '../../core/rng';
 import { clamp } from '../../core/math';
 import { DEBT_PRICE_PCT, type ItemBaseId, type Rarity, type ShopId } from '../../data/ids';
 import { bankGold } from './coins';
+import { marketPressure, pressured, recordTrade, tickMarket } from './market';
 import { getShop, SHOP_DEFS } from '../../data/shops';
 import { createItem, generateItem, itemValue } from '../items';
 import { autoPlace, canAccess, carriedItems, canPlaceInGrid, consumeItems, countItems, discard, findGrid, findItem, placeInGrid, stow } from '../inventory';
@@ -105,6 +106,8 @@ export function stockShop(shopId: ShopId, ctx: GenContext, opts: { depth: number
 }
 
 export function restockShops(state: GameState): void {
+  // time passes on the flea board first (ADR 0032): buyers come, then the visit's trades become prices
+  tickMarket(state);
   const ctx = villageCtx(state, 'restock', state.meta.expeditions);
   const depth = villageTier(state);
   for (const def of SHOP_DEFS) {
@@ -125,11 +128,31 @@ function heroPriceMod(state: GameState): number {
   return state.hero ? (computeStats(state.hero).stats.priceMod ?? 0) : 0;
 }
 
+/**
+ * A shop's own common staples (rations, the basic kit) are sold at list whatever the market does, and buying them
+ * is not demand (ADR 0032): the guild fixes their price.
+ */
+let cheapestCache: Set<ItemBaseId> | null = null;
+
+export function isFixedPrice(shopId: ShopId, item: ItemInstance): boolean {
+  if (item.rarity !== 'common' || item.affixes.length > 0) return false;
+  const def = getShop(shopId);
+  return def.staples.includes(item.baseId) || (shopId === 'market' && (cheapestCache ??= new Set(cheapestPerClass())).has(item.baseId));
+}
+
+/** List price under market pressure: a glut never makes a merchant sell below list (ADR 0032). */
+function pressuredListPrice(state: GameState, shopId: ShopId, item: ItemInstance): number {
+  const def = getShop(shopId);
+  const p = isFixedPrice(shopId, item) ? 0 : Math.max(0, marketPressure(state, item.baseId));
+  if (p === 0) return listPrice(def, item);
+  return Math.max(1, Math.ceil(pressured(itemValue({ ...item, stack: 1 }) * def.buyPct, p)));
+}
+
 export function buyPrice(state: GameState, shopId: ShopId, item: ItemInstance): number {
   const mod = clamp(heroPriceMod(state), -75, 300);
   // in debt to the Gravedigger, the village charges more (contract-4); the peddler does not care
   const debt = shopId !== 'peddler' && (state.village.debt ?? 0) > 0 ? DEBT_PRICE_PCT : 0;
-  return Math.max(1, Math.ceil(listPrice(getShop(shopId), item) * (1 + mod / 100) * (1 + debt / 100)));
+  return Math.max(1, Math.ceil(pressuredListPrice(state, shopId, item) * (1 + mod / 100) * (1 + debt / 100)));
 }
 
 function baseKind(item: ItemInstance): ItemBaseDef['kind'] | null {
@@ -142,21 +165,24 @@ export function shopBuys(def: ShopDef, item: ItemInstance): boolean {
   return def.buys === 'all' || (def.buys ?? []).includes(kind);
 }
 
-/** What the shop pays for ONE unit of the item (whole gold, at least 1 when it has any value); 0 when it does not buy it. */
-export function sellUnitPrice(shopId: ShopId, item: ItemInstance): number {
+/**
+ * What the shop pays for ONE unit of the item (whole gold, at least 1 when it has any value); 0 when it does not buy
+ * it. With a state, the market pressure of the base applies (ADR 0032; pressure 0 = the plain price).
+ */
+export function sellUnitPrice(shopId: ShopId, item: ItemInstance, state?: GameState): number {
   const def = getShop(shopId);
   if (!shopBuys(def, item)) return 0;
   const value = itemValue({ ...item, stack: 1 });
   if (value <= 0) return 0;
   // the Gravedigger's charity is worth nothing to a merchant (contract-8): at most 1 gold a unit
   if (item.charity) return 1;
-  return Math.max(1, Math.floor((value * def.sellPct) / 100));
+  const p = state ? marketPressure(state, item.baseId) : 0;
+  return Math.max(1, Math.floor(pressured(value * def.sellPct, p)));
 }
 
 /** What the shop pays for the whole stack: the unit price × units, so any part of a stack sells pro rata exactly. */
 export function sellPrice(state: GameState, shopId: ShopId, item: ItemInstance): number {
-  void state;
-  return sellUnitPrice(shopId, item) * item.stack;
+  return sellUnitPrice(shopId, item, state) * item.stack;
 }
 
 /** Why the player cannot trade with this shop right now, or null. */
@@ -312,6 +338,8 @@ export function buy(state: GameState, shopId: ShopId, offerItemId: InstanceId, c
     }
     const paid = pay(draft, shopId, price);
     if (!paid.ok) return paid as Result<never>;
+    // demand for the base (counted at the next restock); a buyback undoes a sale and a staple is fixed: neither counts
+    if (!fromBuyback && !isFixedPrice(shopId, offer.item)) recordTrade(draft, offer.item, 1);
     const placed = placeBought(draft, shopId, item, target);
     if (!placed.ok) return placed as Result<never>;
     return ok({ itemId: placed.value, paid: price });
@@ -333,8 +361,9 @@ export function sell(state: GameState, shopId: ShopId, itemId: InstanceId, count
     const n = count ?? item.stack;
     if (!Number.isSafeInteger(n) || n < 1 || n > item.stack) return fail('invalid', 'count must be a whole number of units held');
     // whole-gold unit price × units: buying back any number of them costs exactly what they sold for
-    const unit = sellUnitPrice(shopId, item);
+    const unit = sellUnitPrice(shopId, item, draft);
     const gained = unit * n;
+    recordTrade(draft, item, -1); // supply: the base's price falls at the next restock (ADR 0032)
     let sold: ItemInstance;
     if (n === item.stack) {
       const r = discard(draft, itemId);

@@ -2411,7 +2411,61 @@ export interface VillageState {
    * `RunSummary.deathFee` is the fee actually charged (`feePaid + debtAdded`, i.e. after the write-off).
    */
   debt?: number;
+  // --- post-MVP flea market (ADR 0032) ---
+  /** The Pale Market's flea board and price memory (sim/village/market.ts); missing = an untouched market. */
+  market?: MarketState;
+  // --- end post-MVP flea market ---
 }
+
+// --- post-MVP flea market (ADR 0032) ---------------------------------------------------------------------------
+
+/**
+ * A stash item put up on the flea board at an asking price (escrow: it is in no grid while listed). Buyers come
+ * once per expedition (`tickMarket`, at the restock): sold, the gold is banked (debt share first); not sold, the
+ * listing turns `unsold` and stays on the board until it is relisted (a new fee) or withdrawn.
+ */
+export interface FleaListing {
+  /** = the item's id. */
+  id: InstanceId;
+  item: ItemInstance;
+  /** Asking price for the whole stack, whole gold. */
+  ask: number;
+  /** Fee paid when listed (never refunded). */
+  fee: number;
+  /** `meta.expeditions` when listed. */
+  listedAt: number;
+  status: 'listed' | 'unsold';
+}
+
+/** One line of the "sold while you were away" notice. */
+export interface FleaSaleNotice {
+  baseId: ItemBaseId;
+  name: string;
+  rarity: Rarity;
+  stack: number;
+  /** The asking price the buyer paid. */
+  price: number;
+  /** Of it: paid to the Gravedigger's debt, and banked. */
+  repaid: number;
+  banked: number;
+}
+
+export interface MarketState {
+  /**
+   * Price pressure per item base in percent points (−50 … +20; missing = 0): what merchants pay and the flea
+   * market's fair value are × (100 + p) %, merchants sell at × (100 + max(0, p)) %. Set at each restock.
+   */
+  pressure?: Partial<Record<ItemBaseId, number>>;
+  /** Trades since the last restock per base (sales −1, purchases of non-staples +1); folded into `pressure`. */
+  pending?: Partial<Record<ItemBaseId, number>>;
+  /** The last pressures (oldest first, at most 8) of bases that moved, for the trend shown at the market. */
+  history?: Partial<Record<ItemBaseId, number[]>>;
+  listings?: FleaListing[];
+  /** What the buyers did at the last restock; `seen` once the player dismissed it. */
+  report?: { expedition: number; sold: FleaSaleNotice[]; unsold: number; seen?: boolean };
+}
+
+// --- end post-MVP flea market ----------------------------------------------------------------------------------
 
 // ===============================================================================================================
 // The hero

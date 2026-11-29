@@ -72,6 +72,9 @@ export function validateGameState(data: unknown): string[] {
     if (!isObject(v['shops'])) problems.push('village.shops missing');
     // no upper check against DEBT_CAP: a save from before the cap may owe more; the sim clamps when it next settles
     if (v['debt'] !== undefined && (!isCount(v['debt']) || v['debt'] < 0)) problems.push('village.debt malformed');
+    // --- post-MVP flea market (ADR 0032): optional; listings hold real items ---
+    const m = v['market'];
+    if (m !== undefined && (!isObject(m) || (m['listings'] !== undefined && !(Array.isArray(m['listings']) && m['listings'].every((l) => isObject(l) && isObject(l['item']) && isCount(l['ask'])))))) problems.push('village.market malformed');
   }
 
   const h = s['hero'];

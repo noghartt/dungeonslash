@@ -1,0 +1,371 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { seedRng } from '../../core/rng';
+import { createItem, generateItem, itemValue } from '../items';
+import { autoPlace, discard, findItem } from '../inventory';
+import { newGame } from '../run';
+import { checkInvariants } from '../run/invariants';
+import type { GameState, ItemInstance } from '../types';
+import type { ItemBaseId, Rarity } from '../../data/ids';
+import { gridItems } from './util';
+import { itemBaseList } from './registry';
+import {
+  buy,
+  buyPrice,
+  dismissMarketReport,
+  fairValue,
+  getShopState,
+  isFixedPrice,
+  listItem,
+  listingFee,
+  marketPressure,
+  maxAsk,
+  presetAsk,
+  priceTrend,
+  quoteListing,
+  relistListing,
+  restockShops,
+  saleChance,
+  sell,
+  sellPrice,
+  sellUnitPrice,
+  withdrawListing,
+  MAX_LISTINGS,
+  PRESSURE_MAX,
+  PRESSURE_MIN,
+} from './index';
+import { curveChance, FLEA_FAIR_PCT, SET_PREMIUM } from './market';
+
+const ctxOf = (state: GameState, seed = 99) => ({ rng: seedRng(seed), ids: state.ids });
+
+/** Put an item in the Vault and return it. */
+function stash(state: GameState, baseId: ItemBaseId, opts: { count?: number; rarity?: Rarity; seed?: number } = {}): ItemInstance {
+  const item =
+    opts.rarity && opts.rarity !== 'common'
+      ? generateItem(baseId, ctxOf(state, opts.seed), { ilvl: 3, rarity: opts.rarity })
+      : createItem(baseId, ctxOf(state, opts.seed), { count: opts.count ?? 1 });
+  const r = autoPlace(state.village.stash, item);
+  if (!r.ok) throw new Error('no room');
+  return item;
+}
+
+/** One night passes: the expedition counter moves and the shops restock (the flea board's hook). */
+function night(state: GameState): void {
+  state.meta.expeditions += 1;
+  restockShops(state);
+}
+
+describe('flea market: pressure 0 is today', () => {
+  it('a save that never traded prices everything as before (sell with or without the market, buy at list)', () => {
+    const state = newGame({ seed: 3, origin: 'templar' });
+    expect(state.village.market).toBeUndefined();
+    for (const shop of Object.values(state.village.shops)) {
+      for (const o of shop!.offers) {
+        expect(sellUnitPrice(shop!.id, o.item, state)).toBe(sellUnitPrice(shop!.id, o.item));
+        expect(buyPrice(state, shop!.id, o.item)).toBe(o.price);
+      }
+    }
+  });
+
+  it('restocking an untouched market creates nothing', () => {
+    const state = newGame({ seed: 3, origin: 'templar' });
+    night(state);
+    night(state);
+    expect(state.village.market).toBeUndefined();
+  });
+});
+
+describe('flea market: pressure', () => {
+  let state: GameState;
+  beforeEach(() => {
+    state = newGame({ seed: 7, origin: 'hunter' });
+  });
+
+  it('sales lower the base price at the next restock, not during the visit; buying staples does not count', () => {
+    const a = stash(state, 'silver_ring');
+    const b = stash(state, 'silver_ring', { seed: 5 });
+    const before = sellPrice(state, 'market', b);
+    expect(sell(state, 'market', a.id).ok).toBe(true);
+    expect(sellPrice(state, 'market', b)).toBe(before); // no feedback inside a visit
+    night(state);
+    expect(marketPressure(state, 'silver_ring')).toBe(-8);
+    expect(sellPrice(state, 'market', b)).toBeLessThan(before);
+    // staples: fixed, not demand
+    const ration = getShopState(state, 'market')!.offers.find((o) => o.item.baseId === 'ration')!;
+    expect(isFixedPrice('market', ration.item)).toBe(true);
+    for (let i = 0; i < 3; i++) expect(buy(state, 'market', ration.item.id, 1).ok).toBe(true);
+    expect(state.village.market?.pending?.ration).toBeUndefined();
+  });
+
+  it('decays toward neutral by halves, clamps, and forgets a neutral base', () => {
+    const m = (state.village.market = { pending: { silver_ring: -10 } as Partial<Record<ItemBaseId, number>> });
+    void m;
+    night(state);
+    expect(marketPressure(state, 'silver_ring')).toBe(PRESSURE_MIN);
+    const seq: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      night(state);
+      seq.push(marketPressure(state, 'silver_ring'));
+    }
+    expect(seq).toEqual([-25, -12, -6, -3, -1, 0, 0, 0]);
+    expect(priceTrend(state, 'silver_ring').history.length).toBeLessThanOrEqual(8);
+    // eight neutral points later the base is forgotten (pruned)
+    for (let i = 0; i < 8; i++) night(state);
+    expect(state.village.market?.history?.silver_ring).toBeUndefined();
+    state.village.market = { pending: { silver_ring: 9 } };
+    night(state);
+    expect(marketPressure(state, 'silver_ring')).toBe(PRESSURE_MAX);
+    expect(priceTrend(state, 'silver_ring').dir).toBe(1);
+  });
+
+  it('a glut makes merchants pay less but never sell below list; demand raises both', () => {
+    const ring = stash(state, 'silver_ring');
+    const listBuy = buyPrice(state, 'market', ring);
+    const listSell = sellPrice(state, 'market', ring);
+    state.village.market = { pressure: { silver_ring: -40 } };
+    expect(buyPrice(state, 'market', ring)).toBe(listBuy);
+    expect(sellPrice(state, 'market', ring)).toBeLessThan(listSell);
+    state.village.market = { pressure: { silver_ring: 20 } };
+    expect(buyPrice(state, 'market', ring)).toBeGreaterThan(listBuy);
+    expect(sellPrice(state, 'market', ring)).toBeGreaterThanOrEqual(listSell);
+  });
+
+  it('a buyback undoes a sale: it does not count as demand', () => {
+    const ring = stash(state, 'silver_ring');
+    expect(sell(state, 'market', ring.id).ok).toBe(true);
+    const lot = getShopState(state, 'market')!.buyback[0]!;
+    expect(buy(state, 'market', lot.item.id, 1).ok).toBe(true);
+    expect(state.village.market?.pending?.silver_ring).toBe(-1);
+  });
+});
+
+describe('flea market: listings', () => {
+  let state: GameState;
+  beforeEach(() => {
+    state = newGame({ seed: 11, origin: 'occultist' });
+  });
+
+  it('lists only stash items, charges the fee, escrows the item and withdraws it (fee kept)', () => {
+    const ring = stash(state, 'silver_ring');
+    const fair = fairValue(state, ring);
+    expect(fair).toBe(Math.max(1, Math.round((itemValue(ring) * FLEA_FAIR_PCT) / 100)));
+    const carried = gridItems(state.hero!.inventory.pockets)[0] ?? state.hero!.inventory.equipment.mainHand!;
+    expect(listItem(state, carried.id, 5).ok).toBe(false);
+    const gold = state.village.gold;
+    const ask = presetAsk(fair, 120);
+    const fee = listingFee(fair, ask);
+    const r = listItem(state, ring.id, ask);
+    expect(r.ok && r.value.fee).toBe(fee);
+    expect(state.village.gold).toBe(gold - fee);
+    expect(findItem(state, ring.id)).toBeNull();
+    expect(checkInvariants(state)).toEqual([]);
+    const w = withdrawListing(state, ring.id);
+    expect(w.ok).toBe(true);
+    expect(findItem(state, ring.id)?.location).toMatchObject({ gridId: 'stash' });
+    expect(state.village.gold).toBe(gold - fee);
+    expect(state.village.market?.listings).toBeUndefined();
+  });
+
+  it('refuses bad asks, charity, coins, a full board and leaves the state untouched', () => {
+    const ring = stash(state, 'silver_ring');
+    const fair = fairValue(state, ring);
+    const snap = JSON.stringify(state);
+    expect(listItem(state, ring.id, 0).ok).toBe(false);
+    expect(listItem(state, ring.id, maxAsk(fair) + 1).ok).toBe(false);
+    expect(listItem(state, ring.id, 1.5).ok).toBe(false);
+    state.village.gold = 0;
+    expect(listItem(state, ring.id, fair)).toMatchObject({ ok: false, reason: 'not_enough_gold' });
+    state.village.gold = JSON.parse(snap).village.gold;
+    expect(JSON.stringify(state)).toBe(snap);
+    const charity = stash(state, 'tattered_robe');
+    charity.charity = true;
+    expect(listItem(state, charity.id, 1).ok).toBe(false);
+    const coins = stash(state, 'gold_coins', { count: 20 });
+    expect(listItem(state, coins.id, 5).ok).toBe(false);
+    state.village.gold = 100000;
+    for (let i = 0; i < MAX_LISTINGS; i++) expect(listItem(state, stash(state, 'bandage', { seed: 100 + i }).id, 1).ok).toBe(true);
+    expect(listItem(state, ring.id, fair)).toMatchObject({ ok: false, reason: 'unavailable' });
+  });
+
+  it('nobody lists from a dungeon', () => {
+    const ring = stash(state, 'silver_ring');
+    state.run = {} as GameState['run'];
+    expect(listItem(state, ring.id, 5)).toMatchObject({ ok: false, reason: 'not_in_village' });
+  });
+
+  it('fee grows with the ask: cheap at fair, ruinous far above it', () => {
+    expect(listingFee(100, 80)).toBe(2);
+    expect(listingFee(100, 100)).toBe(4);
+    expect(listingFee(100, 150)).toBe(21);
+    expect(listingFee(100, 250)).toBe(157);
+    expect(listingFee(1, 1)).toBe(1);
+    let prev = 0;
+    for (let ask = 1; ask <= 300; ask++) {
+      const f = listingFee(100, ask);
+      expect(f).toBeGreaterThanOrEqual(prev);
+      prev = f;
+    }
+  });
+
+  it('buyers come at the restock with chances that fall with the ask (many seeds)', () => {
+    const rate = (pct: number): number => {
+      let sold = 0;
+      const n = 400;
+      for (let seed = 1; seed <= n; seed++) {
+        const s = newGame({ seed, origin: 'templar' });
+        s.village.gold = 10000;
+        const ring = stash(s, 'silver_ring');
+        expect(listItem(s, ring.id, presetAsk(fairValue(s, ring), pct)).ok).toBe(true);
+        night(s);
+        if (s.village.market?.report?.sold.length) sold += 1;
+      }
+      return sold / n;
+    };
+    expect(rate(80)).toBeGreaterThan(0.84);
+    expect(Math.abs(rate(100) - 0.55)).toBeLessThan(0.08);
+    expect(Math.abs(rate(150) - 0.2)).toBeLessThan(0.07);
+    expect(rate(250)).toBe(0);
+    expect(curveChance(2.5)).toBe(0);
+  });
+
+  it('rare, relic and set pieces sell more readily; cursed ones less', () => {
+    const s = newGame({ seed: 2, origin: 'templar' });
+    const common = createItem('silver_ring', ctxOf(s), {});
+    expect(saleChance({ ...common, rarity: 'relic' }, 150, 100)).toBeGreaterThan(saleChance(common, 150, 100));
+    expect(saleChance({ ...common, rarity: 'rare' }, 150, 100)).toBeGreaterThan(saleChance(common, 150, 100));
+    expect(saleChance({ ...common, rarity: 'cursed' }, 150, 100)).toBeLessThan(saleChance(common, 150, 100));
+    const setBase = itemBaseList().find((b) => b.set)!;
+    const piece = createItem(setBase.id, ctxOf(s), {});
+    expect(saleChance(piece, 150, 100)).toBeCloseTo(curveChance(1.5 / SET_PREMIUM), 6);
+  });
+
+  it('a sale banks the ask, half of it to a death debt; notice, supply and determinism', () => {
+    const run = (): GameState => {
+      const s = newGame({ seed: 21, origin: 'gravedigger' });
+      s.village.debt = 100;
+      const ring = stash(s, 'silver_ring');
+      const fair = fairValue(s, ring);
+      // a cheap ask nearly always sells; try seeds until it does
+      expect(listItem(s, ring.id, presetAsk(fair, 50)).ok).toBe(true);
+      night(s);
+      return s;
+    };
+    const a = run();
+    const b = run();
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+    const report = a.village.market!.report!;
+    expect(report.sold.length + report.unsold).toBe(1);
+    if (report.sold.length) {
+      const line = report.sold[0]!;
+      expect(line.repaid).toBe(Math.ceil(line.price / 2));
+      expect(line.repaid + line.banked).toBe(line.price);
+      expect(a.village.debt).toBe(100 - line.repaid);
+      expect(marketPressure(a, 'silver_ring')).toBe(-8);
+    }
+    expect(dismissMarketReport(a).ok).toBe(true);
+    expect(a.village.market!.report!.seen).toBe(true);
+    expect(checkInvariants(a)).toEqual([]);
+  });
+
+  it('an unsold listing stays on the board for relisting (a new fee) or withdrawal', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const s = newGame({ seed, origin: 'templar' });
+      const ring = stash(s, 'silver_ring');
+      const fair = fairValue(s, ring);
+      expect(listItem(s, ring.id, presetAsk(fair, 200)).ok).toBe(true);
+      night(s);
+      const l = s.village.market?.listings?.[0];
+      if (!l) continue;
+      expect(l.status).toBe('unsold');
+      night(s); // no buyers for an unsold listing
+      expect(s.village.market?.listings?.[0]?.status).toBe('unsold');
+      const gold = s.village.gold;
+      const r = relistListing(s, ring.id, fair);
+      expect(r.ok).toBe(true);
+      expect(s.village.gold).toBe(gold - listingFee(fairValue(s, ring), fair));
+      expect(s.village.market?.listings?.[0]?.status).toBe('listed');
+      return;
+    }
+    throw new Error('no seed left the listing unsold');
+  });
+});
+
+describe('flea market: no arbitrage', () => {
+  /** The cheapest any merchant could sell this item at: list (value × 100 %) under the best price modifier (−25 %). */
+  const cheapestBuy = (value: number, p: number): number => 0.75 * value * (100 + Math.max(0, p)) / 100;
+
+  it('no ask on any base, rarity and pressure has an expected flea income above what buying it costs', () => {
+    const s = newGame({ seed: 1, origin: 'templar' });
+    const rarities: Rarity[] = ['common', 'magic', 'rare', 'cursed', 'relic'];
+    let checked = 0;
+    const bad: string[] = [];
+    let worst = 0;
+    for (const base of itemBaseList()) {
+      if (base.kind === 'currency' || base.value <= 0) continue;
+      for (const rarity of rarities) {
+        const item = { ...createItem(base.id, ctxOf(s), { count: 1 }), rarity };
+        const value = itemValue(item);
+        for (let p = PRESSURE_MIN; p <= PRESSURE_MAX; p += 5) {
+          s.village.market = p ? { pressure: { [base.id]: p } } : {};
+          const fair = fairValue(s, item);
+          const cost = cheapestBuy(value, p);
+          for (let ask = 1; ask <= maxAsk(fair); ask += Math.max(1, Math.floor(fair / 40))) {
+            const q = quoteListing(s, item, ask);
+            // the pressure at listing is the one the buyers see (prices fold only after they came)
+            const expected = q.chance * ask - q.fee;
+            worst = Math.max(worst, expected / cost);
+            if (expected >= cost && bad.length < 5) bad.push(`${base.id} ${rarity} p=${p} ask=${ask}/${fair}`);
+            checked += 1;
+          }
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(worst).toBeLessThan(1);
+    expect(checked).toBeGreaterThan(10000);
+  }, 30000);
+
+  it('buying from merchants and listing it (any preset, withdraw-and-sell when unsold) never prints gold', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = newGame({ seed, origin: 'hunter' });
+      s.village.gold = 50000;
+      const worth0 = gridItems(s.village.stash).reduce((sum, it) => sum + sellPrice(s, 'market', it), 0);
+      const start = s.village.gold + worth0;
+      const presets = [80, 100, 120, 150, 200, 300];
+      for (let round = 0; round < 12; round++) {
+        // the priciest non-staple the market and the smithy have, bought into the Vault, listed
+        const offers = (['smithy', 'market'] as const).flatMap((id) => getShopState(s, id)!.offers.filter((o) => !isFixedPrice(id, o.item) && o.stock !== 0).map((o) => ({ id, o })));
+        if (!offers.length) {
+          night(s);
+          continue;
+        }
+        const { id, o } = offers[(seed + round) % offers.length]!;
+        const bought = buy(s, id, o.item.id, 1);
+        const got = bought.ok ? bought.value.itemId : null;
+        if (!got) {
+          night(s);
+          continue;
+        }
+        const item = findItem(s, got)!.item;
+        if (findItem(s, got)!.location.kind !== 'grid' || (findItem(s, got)!.location as { gridId: string }).gridId !== 'stash') {
+          expect(discard(s, got).ok).toBe(true);
+          expect(autoPlace(s.village.stash, item).ok).toBe(true);
+        }
+        const fair = fairValue(s, item);
+        const pct = presets[(seed * 7 + round) % presets.length]!;
+        const listed = listItem(s, got, presetAsk(fair, pct));
+        night(s);
+        if (listed.ok) {
+          const left = s.village.market?.listings?.find((l) => l.id === got);
+          if (left && withdrawListing(s, got).ok) sell(s, 'market', got);
+        } else {
+          sell(s, 'market', got);
+        }
+      }
+      // whatever is left over is valued at what the market would pay
+      const leftover = gridItems(s.village.stash).reduce((sum, it) => sum + sellPrice(s, 'market', it), 0);
+      const listed = (s.village.market?.listings ?? []).reduce((sum, l) => sum + l.ask, 0);
+      expect(s.village.gold + leftover + listed - start, `seed ${seed}`).toBeLessThan(0);
+      expect(checkInvariants(s)).toEqual([]);
+    }
+  });
+});
