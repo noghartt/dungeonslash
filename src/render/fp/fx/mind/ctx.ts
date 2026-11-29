@@ -11,6 +11,8 @@ export interface Fx {
   f: MindFrame;
   w: number;
   h: number;
+  /** pixel sizes are authored for a 270-row frame: multiply them by `u` (1 at 480 × 270, 1.33 at 640 × 360) */
+  u: number;
   mind: MindFxState;
   /** light meter 0..100 and its band */
   level: number;

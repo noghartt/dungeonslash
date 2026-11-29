@@ -17,7 +17,14 @@ interface RimField {
   thick: Uint8Array;
   /** clot / glint noise 0..255 */
   clot: Uint8Array;
+  /** per row: the columns [0, left) and [right, w) are the only ones the rim (at up to MAX_GROW) can touch */
+  left: Int16Array;
+  right: Int16Array;
 }
+
+/** The rim is never drawn thicker than this many times its resting thickness (plus the film). */
+const MAX_GROW = 3.6;
+const FILM = 20;
 
 const rimFields = new Map<string, RimField>();
 
@@ -61,7 +68,26 @@ function rimField(w: number, h: number, seed: number): RimField {
       clot[y * w + x] = Math.floor(fbm2(x / 5, y / 4, seed + 77, 3) * 256);
     }
   }
-  rimFields.set(key, (rf = { thick, clot }));
+  const left = new Int16Array(h);
+  const right = new Int16Array(h).fill(w);
+  for (let y = 0; y < h; y++) {
+    const ey = Math.min(y, h - 1 - y);
+    let l = 0;
+    let r2 = w;
+    for (let x = 0; x < w; x++) {
+      const t = thick[y * w + x]!;
+      if (t === 0) continue;
+      const ex = Math.min(x, w - 1 - x);
+      const dist = y < h / 2 && ey <= ex ? y : Math.min(ex, ey);
+      if (dist <= t * MAX_GROW + FILM) {
+        if (x < w / 2) l = x + 1;
+        else if (r2 === w) r2 = x;
+      }
+    }
+    left[y] = l;
+    right[y] = Math.max(l, r2);
+  }
+  rimFields.set(key, (rf = { thick, clot, left, right }));
   return rf;
 }
 
@@ -77,33 +103,33 @@ export function bloodRim(fx: Fx, amount: number, pulse: number): void {
   if (amount <= 0) return;
   const { f, w, h } = fx;
   const rf = rimField(w, h, fx.seed & 7);
-  const grow = amount * (1 + pulse * 0.22);
-  const add = pulse * 3 * amount;
+  const grow = Math.min(MAX_GROW, amount * (1 + pulse * 0.22) * fx.u);
+  const add = Math.min(8, pulse * 3 * amount * fx.u);
   const film = tint('blood', 0, 4);
+  const filmW = Math.min(FILM - 3, 9 + 8 * pulse);
   const idx = f.idx;
-  const reach = Math.min(255, Math.ceil(110 * grow + add + 14));
   for (let y = 0; y < h; y++) {
     const row = y * w;
     const ey = Math.min(y, h - 1 - y);
     const by = (y & 3) << 2;
+    const xl = rf.left[y]!;
+    const xr = rf.right[y]!;
     for (let x = 0; x < w; x++) {
-      const ex = Math.min(x, w - 1 - x);
-      const e = ex < ey ? ex : ey;
-      if (e > reach) {
-        // jump over the untouched middle of the row
-        if (ex < ey || ey > reach) x = w - 1 - x > x ? Math.max(x, w - 1 - reach - 1) : x;
-        continue;
+      if (x === xl) {
+        x = xr;
+        if (x >= w) break;
       }
       const t0 = rf.thick[row + x]!;
       if (t0 === 0) continue;
+      const ex = Math.min(x, w - 1 - x);
       const t = t0 * grow + add;
       // drips are measured from the top, the rest from the nearest edge
-      const dist = y < h / 2 && ey <= ex ? y : e;
+      const dist = y < h / 2 && ey <= ex ? y : ex < ey ? ex : ey;
       const bay = BAYER4[by | (x & 3)]!;
       const r = dist / t + (bay - 7.5) * 0.006;
       if (r >= 1) {
         // the film beyond the lip
-        const over = (dist - t) / (9 + 8 * pulse);
+        const over = (dist - t) / filmW;
         if (over < 1 && bay > over * 16 + 5) idx[row + x] = film[idx[row + x]!]!;
         continue;
       }

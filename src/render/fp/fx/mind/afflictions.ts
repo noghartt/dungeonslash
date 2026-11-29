@@ -169,8 +169,8 @@ function lash(fx: Fx, i: number, age: number): void {
   const cx = w / 2 + side * (0.2 + rnd(fx, i, 0, 112) * 0.26) * w;
   const cy = h * (0.18 + rnd(fx, i, 0, 113) * 0.62);
   const ang = (rnd(fx, i, 0, 114) - 0.5) * 1.3 + (side > 0 ? 0.5 : -0.5) + Math.PI / 2;
-  const len = 70 + rnd(fx, i, 0, 115) * 90;
-  const bow = (rnd(fx, i, 0, 116) - 0.5) * 34;
+  const len = (70 + rnd(fx, i, 0, 115) * 90) * fx.u;
+  const bow = (rnd(fx, i, 0, 116) - 0.5) * 34 * fx.u;
   // age 0..1: it is laid on in a few frames, then dries
   const drawn = clamp01(age / 0.06);
   const fresh = age < 0.2 ? 2 : age < 0.5 ? 1 : 0;

@@ -45,7 +45,7 @@ export function stressFx(fx: Fx): void {
 export function lightRing(fx: Fx): { cx: number; cy: number; rx: number; ry: number } {
   const lv = fx.level;
   const gutter = fx.still ? 0 : (smoothNoise(fx.step / 2.5, fx.seed + 3) - 0.5) * 0.09;
-  const rx = (lv <= 25 ? 118 + lv * 3.6 : 208 + (lv - 25) * 4.4) * (1 + gutter);
+  const rx = (lv <= 25 ? 118 + lv * 3.6 : 208 + (lv - 25) * 4.4) * (1 + gutter) * (fx.w / 480);
   return { cx: fx.lx, cy: fx.ly, rx, ry: rx * 0.6 };
 }
 

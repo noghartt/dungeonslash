@@ -65,5 +65,5 @@ describe.runIf(!!filter)('mind shots', () => {
       writeFileSync(`${dir}/${e.id}${t ? `_${t}` : ''}${crop ? '_crop' : ''}.png`, png(b, crop ? scale : e.w > 700 ? 1 : scale));
     }
     expect(wanted.length).toBeGreaterThan(0);
-  });
+  }, 300_000);
 });

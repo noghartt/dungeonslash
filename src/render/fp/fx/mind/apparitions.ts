@@ -326,7 +326,7 @@ export function edgeThings(fx: Fx, ring: RingShape, o: { crawlers: number; arms:
     const rr = 0.98 + 0.08 * Math.sin(q * Math.PI);
     const x = ring.cx + Math.cos(a) * ring.rx * rr;
     const y = Math.max(fx.horizon + 14, ring.cy + Math.sin(a) * ring.ry * rr);
-    const hh = Math.round(16 + ((y - fx.horizon) / (fx.h - fx.horizon)) * 30);
+    const hh = Math.round((16 + ((y - fx.horizon) / (fx.h - fx.horizon)) * 30) * fx.u);
     const sp = crawler(hh, Math.floor(fx.tMs / 140) & 3);
     const amount = q < 0.1 ? 0.5 : q > 0.88 ? 0.5 : 1;
     blitRoles(fx, sp, Math.round(x - sp.w / 2), Math.round(y - sp.h), SHADOW_ROLES, { amount, flipX: dir < 0 });
@@ -340,7 +340,7 @@ export function edgeThings(fx: Fx, ring: RingShape, o: { crawlers: number; arms:
     const q = p / 0.5;
     const fromLeft = rnd(fx, i, cyc + salt, 63) < 0.5;
     const y = Math.round(ring.cy + (rnd(fx, i, cyc + salt, 64) - 0.35) * ring.ry * 1.1);
-    const len = Math.round(60 + rnd(fx, i, cyc + salt, 65) * 50);
+    const len = Math.round((60 + rnd(fx, i, cyc + salt, 65) * 50) * fx.u);
     // reach in, hold with the fingers working, snatch back
     const out = q < 0.35 ? q / 0.35 : q > 0.8 ? 1 - (q - 0.8) / 0.2 : 1;
     const dyy = (y - ring.cy) / ring.ry;
@@ -368,7 +368,7 @@ export function teethRing(fx: Fx, ring: RingShape, bite: number, count = 46): vo
   const steps = Math.ceil((ring.rx + ring.ry) * 4);
   for (let i = 0; i < steps; i++) {
     const a = (i / steps) * TAU;
-    const swell = 2.2 + 1.6 * Math.sin(a * count * 0.5) + bite;
+    const swell = (2.2 + 1.6 * Math.sin(a * count * 0.5) + bite) * fx.u;
     const bx = ring.cx + Math.cos(a) * ring.rx;
     const by = ring.cy + Math.sin(a) * ring.ry;
     if (bx < 0 || by < 0 || bx >= fx.w || by >= fx.h || f.lum(bx, by) > 22) continue;
@@ -386,8 +386,8 @@ export function teethRing(fx: Fx, ring: RingShape, bite: number, count = 46): vo
     const jaw = Math.pow(Math.abs(sin), 0.6);
     const long = (8 + rnd(fx, i, 0, 72) * 10 + (i % 5 === 0 ? 10 : 0)) * (0.45 + jaw * 0.9);
     const gnash = 1 + bite * 0.5 + 0.12 * Math.sin(fx.tMs / 380 + i * 1.7);
-    const len = long * gnash;
-    const half = 2.6 + rnd(fx, i, 0, 73) * 2.6;
+    const len = long * gnash * fx.u;
+    const half = (2.6 + rnd(fx, i, 0, 73) * 2.6) * fx.u;
     const bx = ring.cx + cos * ring.rx;
     const by = ring.cy + sin * ring.ry;
     if (bx < -20 || by < -20 || bx > fx.w + 20 || by > fx.h + 20) continue;

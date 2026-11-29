@@ -116,12 +116,33 @@ export class MindFrame {
     const kq = 256 / (MAXD * MAXD);
     const irx = 1 / shape.rx;
     const iry = 1 / shape.ry;
+    // the untouched middle (a vignette's clear centre) is skipped row by row: find the first distance that does anything
+    let qFirst = 0;
+    while (qFirst < 256 && lut[qFirst] === 0) qFirst++;
+    let qLast = 255;
+    while (qLast >= 0 && lut[qLast] === 0) qLast--;
+    const centreClear = qFirst > 0 && qLast === 255;
+    const qSafe = Math.max(0, qFirst - (ragged >> 1) - 2);
     for (let y = 0; y < h; y++) {
       const dy = (y + 0.5 - shape.cy) * iry;
       const dy2 = dy * dy;
       const row = y * w;
       const by = (y & 3) << 2;
+      let skip0 = w;
+      let skip1 = w;
+      if (centreClear) {
+        const d2 = qSafe / kq - dy2;
+        if (d2 > 0) {
+          const half = Math.sqrt(d2) * shape.rx;
+          skip0 = Math.ceil(shape.cx - half);
+          skip1 = Math.floor(shape.cx + half);
+        }
+      }
       for (let x = 0; x < w; x++) {
+        if (x === skip0) {
+          x = skip1;
+          if (x >= w) break;
+        }
         const dx = (x + 0.5 - shape.cx) * irx;
         let q = ((dx * dx + dy2) * kq) | 0;
         if (ragged) q += ((noise[row + x]! - 128) * ragged) >> 8;
@@ -186,22 +207,26 @@ export class MindFrame {
     if (strength <= 0) return;
     const { w, h, idx, tmp } = this;
     tmp.set(idx);
+    // columns by reach: none in the middle, 1 px further out, 2 px at the sides (mirrored)
     const cx = w / 2;
-    const reachOf = new Uint8Array(w);
-    for (let x = 2; x < w - 2; x++) {
-      const far = (Math.abs(x - cx) / cx) * strength;
-      reachOf[x] = far > 1.2 ? 2 : far > 0.4 ? 1 : 0;
-    }
+    const x1 = Math.min(cx, Math.ceil((0.4 / strength) * cx));
+    const x2 = Math.min(cx, Math.ceil((1.2 / strength) * cx));
+    const spans: readonly (readonly [number, number, number])[] = [
+      [2, Math.floor(cx - x2), 2],
+      [Math.max(2, Math.floor(cx - x2)), Math.floor(cx - x1), 1],
+      [Math.ceil(cx + x1), Math.min(w - 2, Math.ceil(cx + x2)), 1],
+      [Math.ceil(cx + x2), w - 2, 2],
+    ];
     for (let y = 0; y < h; y++) {
       const row = y * w;
-      for (let x = 2; x < w - 2; x++) {
-        const reach = reachOf[x]!;
-        if (reach === 0) continue;
-        const l = LUM[tmp[row + x]!]!;
-        const a = tmp[row + x - reach]!;
-        const b = tmp[row + x + reach]!;
-        if (LUM[a]! - l > contrast) idx[row + x] = left[a]!;
-        else if (LUM[b]! - l > contrast) idx[row + x] = right[b]!;
+      for (const [xa, xb, reach] of spans) {
+        let lPrev = LUM[tmp[row + xa - reach]!]!;
+        for (let k = row + xa; k < row + xb; k++) {
+          const l = LUM[tmp[k]!]!;
+          if (lPrev - l > contrast) idx[k] = left[tmp[k - reach]!]!;
+          else if (LUM[tmp[k + reach]!]! - l > contrast) idx[k] = right[tmp[k + reach]!]!;
+          lPrev = reach === 1 ? l : LUM[tmp[k + 1 - reach]!]!;
+        }
       }
     }
   }

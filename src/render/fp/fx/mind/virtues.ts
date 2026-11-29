@@ -205,7 +205,7 @@ function powerful(fx: Fx): void {
   const ramp = [pi('gold', 1), pi('gold', 2), pi('gold', 3), pi('gold', 4), pi('gold', 5), pi('gold', 6)];
   for (let x = 0; x < w; x++) {
     const edge = Math.abs(x - w / 2) / (w / 2);
-    const tall = (4 + 74 * Math.pow(edge, 3)) * (0.5 + 1.0 * fbm2(x / 11, t * 0.3, 5, 3));
+    const tall = (4 + 74 * Math.pow(edge, 3)) * (0.5 + 1.0 * fbm2(x / 11, t * 0.3, 5, 3)) * fx.u;
     const lick = tall * (0.75 + 0.5 * noise3(x >> 1, t, 151));
     for (let d = 0; d < lick; d++) {
       const y = h - 1 - d;

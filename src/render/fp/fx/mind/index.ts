@@ -11,7 +11,8 @@
 // output pixel is a master-palette colour (the passes work on palette indices). Cost: 0.3–3 ms at 480 × 270.
 
 import { AFFLICTIONS, LIGHT_BANDS, TRAUMAS, VIRTUES, type AfflictionId, type LightBand, type TraumaId, type VirtueId } from '../../../../data/ids';
-import type { Mind } from '../../../../sim/types';
+import type { Hero, Mind } from '../../../../sim/types';
+import { hashString } from '../../../pixel/prng';
 import type { PixelBuffer } from '../../../pixel/buffer';
 import { HORIZON_Y } from '../../types';
 import { afflictionFx, afflictionWarp } from './afflictions';
@@ -21,7 +22,7 @@ import { clamp01, hasTrauma, lightLevelOf, mindMotion, stepOf, stingerPhase, str
 import { darknessFx, stressFx } from './stress';
 import { deathsDoorFx, stingerFx } from './stingers';
 import { traumaGrade, traumaOverlay, traumaWarp } from './traumas';
-import { MIND_STINGERS, type MindCues, type MindFxId, type MindFxInfo, type MindFxLight, type MindFxOptions, type MindFxState, type MindStinger, type MindStingerId } from './types';
+import { MIND_STINGERS, MIND_STINGER_MS, type MindCues, type MindFxId, type MindFxInfo, type MindFxLight, type MindFxOptions, type MindFxState, type MindStinger, type MindStingerId } from './types';
 import { virtueFx } from './virtues';
 
 export * from './types';
@@ -35,6 +36,60 @@ export function mindLightBand(level: number): LightBand {
 /** The renderer's mind state from the sim's `Mind` (plus what the scene knows). */
 export function mindFxFromSim(mind: Mind, extra: { deathsDoor?: boolean; hpPct?: number; stingers?: readonly MindStinger[]; cues?: MindCues; seed?: number } = {}): MindFxState {
   return { stress: mind.stress, affliction: mind.affliction, virtue: mind.virtue, traumas: mind.traumas, ...extra };
+}
+
+/**
+ * The renderer's mind state straight from a hero (the integration seam): mind, Death's Door, the arm that is gone
+ * (for the phantom limb), bleeding; `live` overrides what a fight has changed since and adds what only the scene
+ * knows (hit points left, stingers, cues).
+ */
+export function mindFxOf(
+  hero: Pick<Hero, 'mind' | 'body'> & Partial<Pick<Hero, 'id' | 'statuses'>>,
+  live: { stress?: number; deathsDoor?: boolean; affliction?: AfflictionId | null; virtue?: VirtueId | null; hpPct?: number; stingers?: readonly MindStinger[]; cues?: MindCues; seed?: number } = {},
+): MindFxState {
+  const gone = (id: 'armL' | 'armR'): boolean => hero.body.parts[id]?.condition === 'severed';
+  return {
+    stress: live.stress ?? hero.mind.stress,
+    affliction: live.affliction === undefined ? hero.mind.affliction : live.affliction,
+    virtue: live.virtue === undefined ? hero.mind.virtue : live.virtue,
+    traumas: hero.mind.traumas,
+    deathsDoor: live.deathsDoor ?? hero.body.deathsDoor,
+    hpPct: live.hpPct,
+    stingers: live.stingers,
+    // the main hand (armR) is on the right of the view, the off hand (armL) on the left
+    cues: { lostArm: gone('armL') ? 'left' : gone('armR') ? 'right' : null, bleeding: hero.statuses?.some((st) => st.status === 'bleed'), ...live.cues },
+    seed: live.seed ?? (hero.id ? hashString(String(hero.id)) & 0xffff : 0),
+  };
+}
+
+/** The view-model / camera offset of the hero's breath and nerves at tMs, as `{ dx, dy }` whole pixels (see `mindMotion`). */
+export function mindSway(mind: MindFxState, tMs: number, light: MindFxLight | number = 100): { dx: number; dy: number } {
+  const m = mindMotion(mind, light, tMs);
+  return { dx: m.swayX, dy: m.swayY };
+}
+
+/** Sim moments that fire a stinger. */
+export type MindStingerKind = 'stress_spike' | 'affliction' | 'virtue' | 'deaths_door' | 'heart_attack' | 'resolve_test' | 'flashback' | 'whisper';
+const STINGER_OF: Record<MindStingerKind, MindStingerId> = {
+  stress_spike: 'horror',
+  affliction: 'affliction_onset',
+  virtue: 'virtue_onset',
+  deaths_door: 'deaths_door',
+  heart_attack: 'heart_attack',
+  resolve_test: 'resolve_test',
+  flashback: 'flashback',
+  whisper: 'whisper',
+};
+
+/**
+ * The state with a stinger that started `sinceMs` ago at time `tMs` (the integration seam: keep the event's start
+ * time and call this every frame, or put `{ id, t0 }` into `stingers` yourself). Stingers that are over are dropped.
+ */
+export function mindStinger(mind: MindFxState, kind: MindStingerKind, sinceMs: number, tMs: number, seed = 0): MindFxState {
+  const id = STINGER_OF[kind];
+  const live = (mind.stingers ?? []).filter((st) => stingerPhase(st, tMs) >= 0);
+  if (sinceMs < 0 || sinceMs >= MIND_STINGER_MS[id]) return live.length === (mind.stingers ?? []).length ? mind : { ...mind, stingers: live };
+  return { ...mind, stingers: [...live, { id, t0: tMs - sinceMs, seed }] };
 }
 
 /** Stress as the view feels it (0..2): `hardened` dulls it, a virtue all but silences it. */
@@ -83,6 +138,7 @@ export function applyMindFx(frame: PixelBuffer, mind: MindFxState, light: MindFx
     f,
     w,
     h,
+    u: h / 270,
     mind,
     level,
     band,

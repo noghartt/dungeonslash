@@ -206,7 +206,7 @@ const STINGERS: MindCatalogEntry[] = MIND_STINGERS.flatMap((id) => {
 
 function sheetFx(buf: PixelBuffer): Fx {
   const f = mindFrame(buf.w, buf.h).load(buf);
-  return { f, w: buf.w, h: buf.h } as Fx;
+  return { f, w: buf.w, h: buf.h, u: 1 } as Fx;
 }
 
 const SHEET_W = 640;

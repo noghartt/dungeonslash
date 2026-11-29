@@ -14,8 +14,11 @@ import {
   applyMindFx,
   heartRate,
   mindFxFromSim,
+  mindFxOf,
   mindLightBand,
   mindMotion,
+  mindStinger,
+  mindSway,
   type MindFxLight,
   type MindFxState,
 } from './index';
@@ -152,10 +155,29 @@ describe('applyMindFx', () => {
     expect(moved).toBeLessThan(200);
   });
 
-  it('works at other frame sizes', () => {
-    const b = new PixelBuffer(320, 180);
-    b.fillRect(0, 0, 320, 180, PAL.stone[5]!);
-    expect(onPalette(applyMindFx(b, WORST, 10, 300))).toBe(true);
+  it('works at any frame size (the game renders 640 × 360)', () => {
+    for (const [w, h] of [
+      [320, 180],
+      [640, 360],
+    ] as const) {
+      const make = (): PixelBuffer => {
+        const b = new PixelBuffer(w, h);
+        b.fillRect(0, 0, w, h, (x, y) => PAL.stone[2 + ((x >> 3) + (y >> 3)) % 6]!);
+        b.fillRect(w >> 2, h >> 2, 40, 30, PAL.blood[5]!);
+        return b;
+      };
+      for (const mind of [WORST, { stress: 130, affliction: 'irrational' } as MindFxState, { stress: 100, virtue: 'powerful' } as MindFxState, { stress: 60, stingers: MIND_STINGERS.map((id) => ({ id, t0: 100 })) } as MindFxState]) {
+        const out = applyMindFx(make(), mind, 10, 300);
+        expect(onPalette(out)).toBe(true);
+        expect(same(out, applyMindFx(make(), mind, 10, 300))).toBe(true);
+        expect(diff(out, make())).toBeGreaterThan(w * h * 0.1);
+      }
+      // the dark's pool of light scales with the frame: its lit middle is the same share of the view
+      const lit = (b: PixelBuffer): number => b.data.reduce((n, c) => n + (c !== PAL.stone[0] ? 1 : 0), 0) / (b.w * b.h);
+      const dark = applyMindFx(make(), { stress: 0 }, 10, 300, { reducedMotion: true });
+      expect(lit(dark)).toBeGreaterThan(0.1);
+      expect(lit(dark)).toBeLessThan(0.6);
+    }
   });
 
   it('is cheap: a few milliseconds per frame at 480 × 270 (logged; only a runaway pass fails)', () => {
@@ -195,6 +217,28 @@ describe('mind state helpers', () => {
   it('builds the renderer state from the sim mind', () => {
     const s = mindFxFromSim({ stress: 120, affliction: 'fearful', virtue: null, traumas: ['tremors'] }, { deathsDoor: true, hpPct: 0.2 });
     expect(s).toMatchObject({ stress: 120, affliction: 'fearful', traumas: ['tremors'], deathsDoor: true, hpPct: 0.2 });
+  });
+
+  it('adapts a hero: lost arm, bleeding, live overrides, sway and stingers (the integration seam)', () => {
+    const part = (condition: string) => ({ hp: 1, condition });
+    const hero = {
+      id: 'hero-1',
+      mind: { stress: 80, affliction: null, virtue: null, traumas: ['phantom_limb'] },
+      body: { deathsDoor: false, parts: { head: part('ok'), torso: part('ok'), armL: part('ok'), armR: part('severed'), legL: part('ok'), legR: part('ok') } },
+      statuses: [{ status: 'bleed' }],
+    } as never;
+    const s = mindFxOf(hero, { stress: 120, deathsDoor: true, hpPct: 0.1 });
+    expect(s).toMatchObject({ stress: 120, deathsDoor: true, hpPct: 0.1, traumas: ['phantom_limb'], cues: { lostArm: 'right', bleeding: true } });
+    expect(mindFxOf(hero).stress).toBe(80);
+    expect(mindFxOf(hero).seed).toBe(mindFxOf(hero).seed);
+    const sway = mindSway(s, 400);
+    expect(Number.isInteger(sway.dx) && Number.isInteger(sway.dy)).toBe(true);
+    const st = mindStinger(s, 'affliction', 200, 5000);
+    expect(st.stingers).toEqual([{ id: 'affliction_onset', t0: 4800, seed: 0 }]);
+    expect(activeMindFx(st, 100, 5000)).toContain('stinger_affliction_onset');
+    // over: nothing is added, and stale ones are dropped
+    expect(mindStinger(s, 'affliction', 99999, 5000).stingers ?? []).toEqual([]);
+    expect(mindStinger(st, 'virtue', 99999, 99999).stingers).toEqual([]);
   });
 
   it('lists what is active, in drawing order', () => {
