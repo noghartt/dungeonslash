@@ -15,7 +15,10 @@ index.html → src/main.tsx → app/bootstrap.ts boot()
 | `flow.ts` | pure flow machine: phases, transitions, screen guards (`screenAllowed`), `phaseOfState` |
 | `router.ts` | `route` signal, hash format `#/shop?building=market`, `ScreenProps` |
 | `screens.tsx` | `ScreenId → component` table (one file per screen in `src/ui/screens/`) |
-| `scenes/` | `registerScene(screen, factory)`; placeholder backdrops until real scenes exist |
+| `scenes/` | `registerScene(screen, factory)`; placeholder backdrops until real scenes exist; `loading.ts`: the loading scene |
+| `loading.ts` | `loading` signal + `runLoading(job)`: asset warm-up in ≤ 10 ms slices behind the loading screen; `runBackground(steps)`: the rest, 5 ms per frame, behind play |
+| `warm.ts` | which warm-up runs when (boot; a dungeon level whose art was not made this session) |
+| `loading-view.tsx` | the words of the loading screen (title, step, flavour) and its accessible progress bar |
 | `settings.ts` | `settings` signal, `updateSettings(patch)` (persisted, pushes volumes to audio) |
 | `audio-port.ts` | `audio`: the only exit to the audio engine (remembers volumes / track until a gesture unlocks sound) |
 | `sound.ts` | attaches the audio director: it alone owns music, battle intensity, exploration cues, the error sound |
@@ -78,6 +81,11 @@ export function VillageScreen({ params }: ScreenProps) {
 
 ## Writing a scene
 
+The dungeon is first-person (ADR 0025): room, aftermath, death and battle scenes draw the fp renderer's 640×360
+frame through `src/render/scenes/fp/` (`gameFrame()`, the place / actors / hero / effects adapters). While a
+loading job runs (`loadingActive`) the stage shows the loading scene and the screen is mounted but hidden; the
+screen's own scene is entered when the job ends.
+
 Implement `Scene` (`render/stage.ts`: `enter(ctx)`, fixed-step `update(dtMs)`, `render(g)` drawing the full
 640×360 frame, `exit()`) and register it: `registerScene('battle', () => new BattleScene())` (call it from the
 module that owns the scene, imported by `bootstrap.ts`). Scenes read `gameStore.get()` / `settings.value`, listen to
@@ -87,10 +95,16 @@ module that owns the scene, imported by `bootstrap.ts`). Scenes read `gameStore.
 
 `window.__ds`: `ready`, `screen()`, `params()`, `phase()`, `state()`, `settings()`, `navigate(screen, params?)`,
 `back()`, `newGame({ name?, origin?, seed? })`, `loadState(state)`, `save()`, `clearSave()`, `simReady()`,
-`audio()`, `stage.{scale(),frame(),timeMs(),advance(ms)}`, `game` (the controller), `errors: string[]`.
+`audio()`, `stage.{scale(),frame(),timeMs(),advance(ms)}`, `game` (the controller), `loading()` (the loading job
+in progress or null), `errors: string[]`. `ready` turns true after the boot warm-up (and the dungeon's, when the
+save resumes inside one).
 
 URL: `?seed=N` (seed of new games) · `?fresh=1` (ignore the saved game at boot) · `?new=1[&name=…&origin=…]`
-(create a game at boot) · hash `#/<screen>?k=v` (deep link, guarded). Example:
+(create a game at boot) · `?dungeon=<id>[&room=<type|any>[&choice=<id>]]` (walk the game into a dungeon, the
+first room of that type and one prompt choice: `choice=fight` starts the fight) · `?loading=<0..100>` (pin the
+loading screen) · hash `#/<screen>?k=v` (deep link, guarded). Example:
 `/?fresh=1&seed=1&new=1#/shop?building=market`.
+
+Keys: `Esc` closes a side screen · `I` opens / closes the character sheet on its Equipment tab.
 
 Storage keys: `ds.save` (game, versioned + migrations in `store.ts`), `ds.settings`.

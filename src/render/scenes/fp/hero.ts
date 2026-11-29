@@ -1,0 +1,244 @@
+/**
+ * The hero in first person: what the game scenes need to draw the hands, what they hold, the light they carry
+ * and the clips of the hero's actions — derived from the sim hero (and the limbs / statuses a fight presents)
+ * every time something changes, never stored.
+ *
+ * ADAPTER over fp/viewmodels: `deriveHeroAppearance` (items by base / rarity / relic, sleeves and gloves by
+ * armour, enchants, arms intact / mangled / stump / prosthetic, the light source, the mind's tremor),
+ * `heroClip` (which clip an action is, with what this body still has) and `renderHeroView` (the layers for the
+ * game's 640 × 360 frame, the lights the view model casts, the camera's part in a clip). The scenes speak sim:
+ * `SkillAnim`, `skillUsed.bodyAnim / limb`, spell and item ids.
+ */
+import type { CombatEvent, Hero, PartCondition, StatusInstance } from '../../../sim/types';
+import type { StatusId } from '../../../data/ids';
+import type { PixelBuffer } from '../../pixel/buffer';
+import type { RGB } from '../../pixel/light';
+import { heroLightRadius, unproject, type FpCamera, type FpLightEx } from '../../fp/core';
+import { drawHands, handsTint, type Stage } from '../../fp/scenes/kit';
+import { VIEW_ANIMS, deriveHeroAppearance, heroClip as viewClip, heroLightOf, renderHeroView, type HeroAction, type HeroAppearance, type HeroClip, type HeroViewFrame, type ViewAnimId } from '../../fp/viewmodels';
+import { GAME_H, GAME_HORIZON, GAME_W } from './frame';
+
+export type { HeroAction, HeroClip };
+
+/** The hero as the first person shows them (pure data, a function of the sim hero and the presented fight). */
+export interface HeroLook {
+  ap: HeroAppearance;
+  /** changes when anything visible does */
+  key: string;
+}
+
+export interface HeroLive {
+  /** the hero's parts as PRESENTED by a fight (a limb lost in the action on screen) */
+  parts?: readonly { id: string; condition: PartCondition }[];
+  /** statuses and buffs of the hero's combatant (weapon enchants from buffs, bleeding arms) */
+  statuses?: readonly (StatusId | StatusInstance)[];
+  buffs?: readonly (string | { name: string; positive?: boolean })[];
+  /** light meter 0..100: at 0 nothing burns */
+  light?: number;
+}
+
+const keys = new WeakMap<HeroAppearance, string>();
+
+export function heroLookOf(hero: Hero, live: HeroLive = {}): HeroLook {
+  const ap = deriveHeroAppearance(hero, {
+    ...(live.parts ? { parts: live.parts } : {}),
+    ...(live.statuses ? { statuses: live.statuses } : {}),
+    ...(live.buffs ? { buffs: live.buffs } : {}),
+    // the meter decides only whether anything burns: the look must not change with every point of light spent
+    light: (live.light ?? 100) > 0 ? 100 : 0,
+  });
+  let key = keys.get(ap);
+  if (!key) {
+    key = JSON.stringify(ap);
+    keys.set(ap, key);
+  }
+  return { ap, key };
+}
+
+// ---- actions and clips ----------------------------------------------------------------------------------------
+
+/**
+ * What the hero does, in the view models' terms, for a timeline animation of the hero (`anim`: a sim `SkillAnim`
+ * or one of the actor animations the timeline plays on a target: hit, dodge, death…) and the action's events
+ * (`skillUsed` carries @mech's `bodyAnim` / `limb`; `spellCast` and `itemUsed` name what is cast or used).
+ */
+export function heroAction(anim: string, batch: readonly CombatEvent[] = [], actor?: string): HeroAction {
+  const mine = <T extends CombatEvent['type']>(type: T): Extract<CombatEvent, { type: T }> | undefined =>
+    batch.find((e): e is Extract<CombatEvent, { type: T }> => e.type === type && (!actor || (e as { actor?: string }).actor === actor));
+  switch (anim) {
+    case 'hit':
+    case 'stagger':
+      return { kind: 'hit' };
+    case 'dodge':
+      return { kind: 'dodge' };
+    case 'guard':
+      return { kind: 'defend' };
+    case 'death':
+    case 'dead':
+      return { kind: 'death' };
+    case 'cast':
+    case 'breath':
+    case 'shriek': {
+      const spell = mine('spellCast');
+      return { kind: 'cast', ...(spell ? { spellId: spell.spellId } : {}) };
+    }
+    case 'use_item': {
+      const item = mine('itemUsed');
+      return { kind: 'use_item', ...(item ? { itemBase: item.baseId } : {}) };
+    }
+    case 'buff': {
+      // a prayer, a stance, a draught: what was used decides
+      const item = mine('itemUsed');
+      if (item) return { kind: 'use_item', itemBase: item.baseId };
+      return mine('spellCast') ? { kind: 'cast', spellId: mine('spellCast')!.spellId } : { kind: 'heal' };
+    }
+    default: {
+      const used = mine('skillUsed');
+      return { kind: 'attack', ...(used ? { skillId: used.skillId } : {}), anim: used?.bodyAnim ?? anim, ...(used?.limb ? { limb: used.limb } : {}) };
+    }
+  }
+}
+
+/** The clip an action plays for this hero: which arm (or the body), how long, when the blow lands. */
+export function heroClip(look: HeroLook, action: HeroAction): HeroClip {
+  return viewClip(look.ap, action);
+}
+
+export interface PlayingClip {
+  clip: HeroClip;
+  /** ms since it started (fight clock) */
+  tMs: number;
+}
+
+/** Is the clip still on screen at its time? (a death holds its last frame) */
+export function clipRuns(c: PlayingClip | null | undefined): c is PlayingClip {
+  return !!c && c.tMs >= 0 && (c.clip.loop || c.tMs < c.clip.ms || c.clip.anim === 'death');
+}
+
+// ---- the view ---------------------------------------------------------------------------------------------------
+
+export interface HeroPose {
+  /** ambient time (idle sway, flames) */
+  tMs: number;
+  /** light meter 0..100 */
+  light: number;
+  clip?: PlayingClip | null;
+  /** screen row of the horizon of the scene (default the game's) */
+  horizon?: number;
+  /**
+   * In a fight: the screen row of the top of the HUD deck. The view models then take their fight stance — hands in
+   * the bottom corners just above the deck, smaller, weapons pointing down the hall under the enemy lanes, a
+   * shield edge-on, a book half shut — and every clip rises from that guard. Omit in a room (the larger carry).
+   */
+  deckTop?: number;
+}
+
+/**
+ * The light value the view model is rendered for. The view-model cache is keyed by it, and a cel costs
+ * milliseconds to make, so the hands step with the light in six grades instead of re-rendering forty idle cels
+ * for every point the torch burns down.
+ */
+export function viewLight(light: number): number {
+  return light <= 0 ? 0 : Math.max(20, Math.min(100, Math.round(light / 20) * 20));
+}
+
+/** The view model's frame for a pose in the game's frame: layers, its lights, the camera's part, events. */
+export function heroView(look: HeroLook, pose: HeroPose): HeroViewFrame {
+  const playing = clipRuns(pose.clip) ? pose.clip : null;
+  const last = playing && !playing.clip.loop ? Math.min(playing.tMs, playing.clip.ms - 1) : (playing?.tMs ?? 0);
+  return renderHeroView(look.ap, {
+    tMs: pose.tMs,
+    sceneMs: pose.tMs,
+    ...(playing ? { clips: [{ anim: playing.clip.anim, tMs: last, ...(playing.clip.hand === 'main' || playing.clip.hand === 'off' ? { hand: playing.clip.hand } : {}), ...(playing.clip.prop ? { prop: playing.clip.prop } : {}) }] } : {}),
+    light: viewLight(pose.light),
+    frameW: GAME_W,
+    frameH: GAME_H,
+    horizonY: pose.horizon ?? GAME_HORIZON,
+    ...(pose.deckTop !== undefined ? { stance: 'fight' as const, floor: pose.deckTop } : {}),
+  });
+}
+
+/** Blit the view's layers over a rendered game frame, sunk toward the room's half-light when the meter is low. */
+export function drawHeroView(frame: PixelBuffer, view: HeroViewFrame, light: number, sway: { dx: number; dy: number } = { dx: 0, dy: 0 }): void {
+  drawHands(
+    frame,
+    view.layers,
+    handsTint(light),
+    view.layers.map(() => [sway.dx, sway.dy] as const),
+  );
+}
+
+/** World point of a screen point of the frame, `depth` cells in front of the camera (a hand, a muzzle, a book). */
+export function viewPoint(camera: FpCamera, sx: number, sy: number, depth = 0.4): { x: number; y: number; z: number } {
+  const p = unproject(sx, sy, depth, camera);
+  return { x: p.x, y: p.y, z: Math.max(0.05, p.z) };
+}
+
+/**
+ * The hero's light in the room (the place does not add one: the light is the hero's). At light 0 nothing burns.
+ *  - the pool at the eye: its radius follows the light meter, its colour, reach and steadiness the light source
+ *    carried (a lantern burns wider and steadier than a torch; with no source at all a weaker belt glow);
+ *  - what the view model itself casts, where it is on screen: the flame in the hand, an enchanted blade's glow, a
+ *    spell gathering in the palm (their colours relight the walls beside them);
+ *  - the flash of a shot or a release, for its frames.
+ */
+export function addHeroLight(st: Stage, look: HeroLook, view: HeroViewFrame | null): void {
+  const meter = st.light;
+  if (!(meter > 0)) return;
+  const src = heroLightOf(look.ap);
+  const carried = src && look.ap.light.kind !== 'weapon' ? src : null;
+  const color: RGB = carried?.color ?? [1.25, 0.86, 0.55];
+  const reach = carried ? look.ap.light.radiusMul : 0.85;
+  const power = carried ? 0.75 + 0.5 * carried.intensity : 0.8;
+  const cam = st.camera;
+  const fx = Math.cos(cam.angle);
+  const fy = Math.sin(cam.angle);
+  const eye = cam.eye ?? 0.5;
+  // A pool, not a floodlight: it has fallen to the room's night four or five cells out even at radiant. And the
+  // hero's light WARMS the stone beside it but never bleaches it: the pool and the flame together stay under
+  // HOT_STONE (fp/core), the level where fire-lit stone turns to limestone tan — the mark of a fixture's hot core
+  // (a sconce, a campfire), which is how a room's own fires read against the light carried through it.
+  const pool: FpLightEx = {
+    x: cam.x + fx * 0.04 - fy * 0.16,
+    y: cam.y + fy * 0.04 + fx * 0.16,
+    z: Math.max(0.05, eye - 0.12),
+    radius: heroLightRadius(meter) * reach,
+    color,
+    intensity: 0.95 * power,
+    flicker: carried?.flicker ?? 0.1,
+    seed: 7,
+    falloff: 1.7,
+    shadow: false,
+  };
+  st.lights.push(pool);
+  const k = Math.min(1, meter / 50);
+  let flame = false;
+  for (const l of view?.lights ?? []) {
+    const at = viewPoint(cam, l.sx, l.sy, 0.35);
+    if (l.hero) flame = true;
+    const lit: FpLightEx = {
+      ...at,
+      radius: l.hero ? (1.6 + 1.8 * k) * reach : l.radius,
+      color: l.color,
+      intensity: l.hero ? (0.45 + 0.4 * k) * power : l.intensity,
+      flicker: l.flicker,
+      seed: 2 + Math.round(l.sx),
+      falloff: 1.3,
+      shadow: false,
+    };
+    st.lights.push(lit);
+  }
+  if (!flame) {
+    // no flame in a hand: the expedition's torch burns at the belt, low on the left
+    const belt: FpLightEx = { x: cam.x + fx * 0.3 + fy * 0.45, y: cam.y + fy * 0.3 - fx * 0.45, z: 0.3, radius: (1.6 + 1.8 * k) * reach, color, intensity: (0.45 + 0.4 * k) * power * 0.7, flicker: 0.12, seed: 2, falloff: 1.3, shadow: false };
+    st.lights.push(belt);
+  }
+  if (view?.flash) {
+    const at = viewPoint(cam, GAME_W / 2, GAME_H * 0.7, 0.35);
+    const flash: FpLightEx = { ...at, radius: 6, color: view.flash.color, intensity: 1.15 * view.flash.intensity, falloff: 1.25, shadow: false };
+    st.lights.push(flash);
+  }
+}
+
+/** Every clip of the view models that a fight can ask of the hero (warm-up). */
+export const HERO_ANIMS: readonly ViewAnimId[] = Object.keys(VIEW_ANIMS) as ViewAnimId[];

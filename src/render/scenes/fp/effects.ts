@@ -1,0 +1,171 @@
+/**
+ * Combat effects of the first-person fight: what is playing, where, since when. The art and its choreography are
+ * fp/fx's (`fxFrame`, `fxAreaFrame`, `drawScreenFx` of src/render/fp/fx/combat: every spell, physical and
+ * improvised hits, heal / block / dodge, status and enchant auras, death dissolves — pure functions of the time
+ * since an effect began). This layer is the scene's side of that seam: the battle scene says WHAT happened WHERE
+ * (`add`, `aura`, `screen`), the layer samples each effect on the fight clock every composed frame and adds its
+ * billboards, points and tinted lights to the stage, so a spell lights the walls it passes.
+ */
+import type { DamageType, GoreLevel, SpellId, StatusId } from '../../../data/ids';
+import type { PixelBuffer } from '../../pixel/buffer';
+import { drawScreenFx, fxClip, fxForBlock, fxForDeath, fxForDodge, fxForHeal, fxForHit, fxForSpell, fxForStatus, fxFrame, type FxId } from '../../fp/fx/combat';
+import { fxAreaFrame } from '../../fp/fx/combat/field';
+import { SPELL_ATTACK, spellAttackFrame } from '../../fp/fx/combat/sequence';
+import type { Stage } from '../../fp/scenes/kit';
+import type { FpSprite } from '../../fp/types';
+
+export type { FxId };
+
+export interface World {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface EffectSpec {
+  id: FxId;
+  /**
+   * The whole of a spell, played as one sequence from `t0`: the sign gathering at `from` (the caster's hand) until
+   * SPELL_RELEASE_MS, its carrier crossing the hall to `at` and lighting what it passes, the impact (a field over
+   * `area` for spells that take the whole line). `id` is then the spell's own effect.
+   */
+  spell?: SpellId;
+  at: World;
+  /** a bolt flies from here to `at` */
+  from?: World;
+  /** a field across several targets, front to back (replaces `at`) */
+  area?: readonly World[];
+  /** fight-clock time it starts (may lie ahead: an impact scheduled for when its bolt lands) */
+  t0: number;
+  seed?: number;
+  scale?: number;
+  /** the struck figure, for afterimages and dissolves made of its own pixels (`at` = its feet) */
+  subject?: FpSprite;
+}
+
+/** Effects of the hero's own body play at the frame's edges and near the hands, not in the world. */
+export interface ScreenEffect {
+  id: FxId;
+  /** ambient time it started */
+  t0: number;
+  strength: number;
+}
+
+/** Statuses whose aura is blood. */
+const BLOODY_STATUSES: ReadonlySet<StatusId> = new Set<StatusId>(['bleed']);
+
+const IMPROVISED: ReadonlySet<string> = new Set(['kick', 'punch', 'headbutt', 'stump_bash', 'bite', 'shoulder_charge']);
+
+/** The effect of a blow landing: by damage type, or the improvised attack that dealt it. */
+export function hitEffect(type: DamageType, crit: boolean, bodyAnim?: string): FxId {
+  return bodyAnim && IMPROVISED.has(bodyAnim) ? (bodyAnim as FxId) : fxForHit(type, { crit });
+}
+
+export const spellEffect = (id: SpellId): ReturnType<typeof fxForSpell> => fxForSpell(id);
+export const statusEffect = (id: StatusId): { aura?: FxId; screen?: FxId } => fxForStatus(id);
+export const healEffect = (): FxId => fxForHeal();
+export const blockEffect = (): FxId => fxForBlock();
+export const dodgeEffect = (): FxId => fxForDodge();
+export const deathEffect = (tags: readonly string[]): FxId => fxForDeath(tags as never);
+/** A spell sequence: ms from its start to the release from the hand, and to the impact. */
+export const SPELL_RELEASE_MS = SPELL_ATTACK.releaseMs;
+export const SPELL_IMPACT_MS = SPELL_ATTACK.impactMs;
+/** ms from the start of a flying effect to its landing (0: it does not fly). */
+export const flightMs = (id: FxId): number => fxClip(id).impactMs;
+
+export class EffectLayer {
+  private playing: EffectSpec[] = [];
+  private auras = new Map<string, { id: FxId; at: World; rank: 1 | 2 | 3 | 4 }>();
+  private screens: ScreenEffect[] = [];
+  private readonly seen = new Set<string>();
+  private serial = 1;
+  /**
+   * The player's gore setting. Every sample passes it to the fx layer (which then plays the dry variant of a
+   * bloody effect: a blow without spray, no dripping aura), and at `off` the hero's own bleeding is not painted
+   * on the edges of the view.
+   */
+  gore: GoreLevel = 'full';
+
+  add(e: EffectSpec): void {
+    this.playing.push({ ...e, seed: e.seed ?? this.serial++ * 7919 });
+    if (this.playing.length > 40) this.playing.splice(0, this.playing.length - 40);
+  }
+
+  /**
+   * The looping auras of this frame (statuses on bodies): between `beginAuras()` and `endAuras()` name every aura
+   * that still lasts; the ones not named are dropped.
+   */
+  beginAuras(): void {
+    this.seen.clear();
+  }
+  keepAura(key: string, id: FxId, at: World, rank = 1): void {
+    this.seen.add(key);
+    // the fx layer paints auras natively for each rank distance
+    this.auras.set(key, { id, at, rank: Math.max(1, Math.min(4, Math.round(rank))) as 1 | 2 | 3 | 4 });
+  }
+  endAuras(): void {
+    for (const key of [...this.auras.keys()]) if (!this.seen.has(key)) this.auras.delete(key);
+  }
+
+  /** A one-shot effect of the hero's own body (heal, block, parry, potion) at ambient time `t0`. */
+  screen(id: FxId, t0: number, strength = 1): void {
+    this.screens.push({ id, t0, strength });
+    if (this.screens.length > 8) this.screens.shift();
+  }
+
+  clear(): void {
+    this.playing = [];
+    this.auras.clear();
+    this.screens = [];
+  }
+
+  get count(): number {
+    return this.playing.length + this.auras.size;
+  }
+
+  /** Add what is playing at fight-clock `clock` (auras: ambient `tMs`) to the stage; forget what is over. */
+  stage(st: Stage, clock: number, tMs: number = clock): void {
+    const keep: EffectSpec[] = [];
+    for (const e of this.playing) {
+      const t = clock - e.t0;
+      if (t < 0) {
+        keep.push(e);
+        continue;
+      }
+      const o = { gore: this.gore, seed: e.seed, ...(e.from ? { from: e.from } : {}), ...(e.scale !== undefined ? { scale: e.scale } : {}), ...(e.subject ? { subject: e.subject } : {}) };
+      const f = e.spell
+        ? spellAttackFrame(e.spell, t, { ...o, from: e.from ?? e.at, target: e.at, ...(e.area && e.area.length > 1 ? { targets: e.area } : {}) })
+        : e.area && e.area.length > 0
+          ? fxAreaFrame(e.id, t, e.area, o)
+          : fxFrame(e.id, t, e.at, o);
+      // a field has no end of its own: it lasts its clip
+      if (!f || t >= (e.spell ? SPELL_ATTACK.durationMs : fxClip(e.id).ms)) continue;
+      keep.push(e);
+      for (const b of f.billboards) st.sprites.push(b);
+      for (const p of f.points) st.points.push(p);
+      for (const l of f.lights) st.lights.push(l);
+    }
+    this.playing = keep;
+    for (const a of this.auras.values()) {
+      const f = fxFrame(a.id, tMs, a.at, { rank: a.rank, gore: this.gore });
+      if (!f) continue;
+      for (const b of f.billboards) st.sprites.push(b);
+      for (const p of f.points) st.points.push(p);
+      // an aura glows on its bearer; a light per status per enemy would not fit the frame budget
+    }
+  }
+
+  /**
+   * The hero's side, over the finished frame: one-shots near the hands, and a looping aura at the frame's edges
+   * for every status the hero carries (`statuses`), at ambient time `tMs`.
+   */
+  drawScreen(frame: PixelBuffer, tMs: number, statuses: readonly StatusId[] = []): void {
+    for (const s of statuses) {
+      if (this.gore === 'off' && BLOODY_STATUSES.has(s)) continue;
+      const id = fxForStatus(s).screen;
+      if (id) drawScreenFx(frame, id, tMs, this.gore === 'reduced' && BLOODY_STATUSES.has(s) ? 0.4 : 0.8);
+    }
+    this.screens = this.screens.filter((s) => tMs - s.t0 < fxClip(s.id).ms);
+    for (const s of this.screens) drawScreenFx(frame, s.id, tMs - s.t0, s.strength);
+  }
+}

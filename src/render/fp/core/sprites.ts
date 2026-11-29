@@ -205,22 +205,40 @@ export function drawPoints(g: FpGBuffer, view: FpView, points: readonly FpPoint[
         let y0 = Math.floor(view.horizon + (view.eye - (p.z - p.streak[2])) * tk);
         const x1 = Math.floor(sx);
         const y1 = Math.floor(sy);
+        // A drop in flight is stretched along its way (style rules v2 #15), never a square: its streak is at least
+        // 3 px long on screen (4 for a near, 2 px wide drop); one coming straight at the eye hangs as it falls.
+        const want = size >= 2 ? 3 : 2;
+        const run = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+        if (run < want) {
+          if (run === 0) y0 = y1 - want;
+          else {
+            x0 = x1 - Math.round(((x1 - x0) * want) / run);
+            y0 = y1 - Math.round(((y1 - y0) * want) / run);
+          }
+        }
         const adx = Math.abs(x1 - x0);
         const ady = -Math.abs(y1 - y0);
+        // a near drop's streak is two pixels wide, across its run
+        const wide = size >= 2;
+        const steep = -ady > adx;
         if (adx - ady <= 96) {
           const stx = x0 < x1 ? 1 : -1;
           const sty = y0 < y1 ? 1 : -1;
           let err = adx + ady;
           for (;;) {
-            if (x0 >= 0 && y0 >= 0 && x0 < W && y0 < H) {
-              const i = y0 * W + x0;
-              const nc = nrm[i]!;
-              if (!(nc !== 0 && (nc < FLOOR ? depth[i]! <= d : nc === BILL && depth[i]! < d))) {
-                alb[i] = c;
-                depth[i] = d;
-                nrm[i] = BILL;
-                emi[i] = e;
-                act[i] = 0;
+            for (let k = wide ? 1 : 0; k >= 0; k--) {
+              const px = steep ? x0 + k : x0;
+              const py = steep ? y0 : y0 + k;
+              if (px >= 0 && py >= 0 && px < W && py < H) {
+                const i = py * W + px;
+                const nc = nrm[i]!;
+                if (!(nc !== 0 && (nc < FLOOR ? depth[i]! <= d : nc === BILL && depth[i]! < d))) {
+                  alb[i] = c;
+                  depth[i] = d;
+                  nrm[i] = BILL;
+                  emi[i] = e;
+                  act[i] = 0;
+                }
               }
             }
             if (x0 === x1 && y0 === y1) break;

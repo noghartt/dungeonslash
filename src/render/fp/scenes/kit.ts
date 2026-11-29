@@ -7,7 +7,7 @@ import type { PixelBuffer } from '../../pixel/buffer';
 import { LIGHT, type RGB } from '../../pixel/light';
 import { quantize } from '../../pixel/post';
 import { relightColor } from '../../pixel/relight';
-import { FP_FOCAL, RANK_DIST, RANK_LANE, TEX, lightBand, type FpDecals, type FpLight, type FpLightBand, type FpPoint, type FpSprite, type WallSide } from '../types';
+import { FP_FOCAL, FP_H, HORIZON_Y, RANK_DIST, RANK_LANE, TEX, lightBand, type FpDecals, type FpLight, type FpLightBand, type FpPoint, type FpSprite, type WallSide } from '../types';
 import { ahead, ambientFor, heroLight, project, type FpBillboard, type FpCamera, type FpFog, type FpLightEx, type FpMap, type FpScene } from '../core';
 import { fireEmbers, fireFlameOffset, fireLight, fireSprite, fogWisps, wallFacePoint, type FireKind, type GoreFrame } from '../fx';
 import { renderViewModel, VIEWMODEL_LOADOUTS, type Origin, type ViewModelAnim, type ViewModelFrame, type ViewModelId } from '../viewmodels';
@@ -134,17 +134,32 @@ export class Stage {
   private readonly fx: number;
   private readonly fy: number;
 
+  /** the camera the stage was built for; `reframe` replaces it (same place and gaze, another frame size) */
+  camera: FpCamera;
+
   constructor(
     readonly map: FpMap,
-    readonly camera: FpCamera,
+    camera: FpCamera,
     /** light meter 0..100 */
     readonly light: number,
     readonly tMs: number,
     readonly options: StageOptions = {},
   ) {
+    this.camera = camera;
     this.band = lightBand(light);
     this.fx = Math.cos(camera.angle);
     this.fy = Math.sin(camera.angle);
+  }
+
+  /**
+   * Show the same staging in a frame of another size (the game renders 640 × 360 with the catalog's focal length:
+   * a wider field of view, every sprite still 1:1). Only the screen centre and the horizon row move; nothing that
+   * was placed depends on either, so this may be called at any time before `enemy()` / `scene()`.
+   */
+  reframe(w: number, h: number, horizon?: number): this {
+    const base = this.camera.horizon ?? HORIZON_Y;
+    this.camera = { ...this.camera, cx: w / 2, horizon: horizon ?? Math.round(base + (h - FP_H) / 2) };
+    return this;
   }
 
   /** Perpendicular distance of a world point from the camera plane. */
@@ -267,10 +282,9 @@ export class Stage {
     const p = ahead(this.camera, e.dist, o.lane ?? (e.dist === RANK_DIST[rank] ? RANK_LANE[rank] : 0));
     const billboard: FpBillboard = { sprite: e.sprite, x: p.x, y: p.y, actor: true, flipX: o.flipX };
     this.sprites.push(billboard);
-    const cam = this.camera;
     const at = (frac: number, right = 0): { x: number; y: number } => {
       const q = this.shift(p.x, p.y, right);
-      const s = project(q.x, q.y, e.height * frac, cam)!;
+      const s = project(q.x, q.y, e.height * frac, this.camera)!;
       return { x: Math.round(s.sx), y: Math.round(s.sy) };
     };
     const head = at(1);

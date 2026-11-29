@@ -18,6 +18,12 @@ export interface FpCamera {
   eye?: number;
   /** screen row of the horizon (default HORIZON_Y) */
   horizon?: number;
+  /**
+   * screen column of the view axis for `project` / `unproject` (default FP_W / 2). The renderer itself always
+   * centres on its own buffer; a frame of another width (the game's 640 × 360) says so here so plates and effects
+   * pinned with `project` land where the renderer draws.
+   */
+  cx?: number;
 }
 
 /** Compass angles for grid crawling. */
@@ -80,14 +86,14 @@ export function project(worldX: number, worldY: number, worldZ: number, camera: 
   if (d < NEAR) return null;
   const lat = -dx * fy + dy * fx;
   const k = FP_FOCAL / d;
-  return { sx: FP_W / 2 + lat * k, sy: (camera.horizon ?? HORIZON_Y) + ((camera.eye ?? EYE_HEIGHT) - worldZ) * k, d };
+  return { sx: (camera.cx ?? FP_W / 2) + lat * k, sy: (camera.horizon ?? HORIZON_Y) + ((camera.eye ?? EYE_HEIGHT) - worldZ) * k, d };
 }
 
 /** World point seen at screen (sx, sy) at depth d (the inverse of `project`). */
 export function unproject(sx: number, sy: number, d: number, camera: FpCamera): { x: number; y: number; z: number } {
   const fx = Math.cos(camera.angle);
   const fy = Math.sin(camera.angle);
-  const lat = ((sx - FP_W / 2) * d) / FP_FOCAL;
+  const lat = ((sx - (camera.cx ?? FP_W / 2)) * d) / FP_FOCAL;
   return {
     x: camera.x + fx * d - fy * lat,
     y: camera.y + fy * d + fx * lat,

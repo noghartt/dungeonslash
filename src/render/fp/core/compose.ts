@@ -36,12 +36,22 @@ export function createComposeScratch(w: number): FpComposeScratch {
 const luma = (c: number): number => (c & 255) * 0.3 + ((c >>> 8) & 255) * 0.59 + ((c >>> 16) & 255) * 0.11;
 
 /**
- * The relight table of src/render/pixel/relight.ts in palette-index form, with one fix for first-person pools:
+ * The relight table of src/render/pixel/relight.ts in palette-index form, with two first-person rules:
+ *
+ * COLD STONE IS NIGHT (style rules v2 #2: shadows take the other light's colour, never neutral grey). Stone under
+ * cold light — the moon through a grate, and the crypt's own blue-violet ambient, which is all an unlit wall has —
+ * resolves to the `night` ramp (cold indigo-slate) at the same value instead of to a darker grey of its own ramp.
+ * So a torch pool is warm tan on indigo stone, which is the frame the art direction asks for.
+ *
+ * WARM POOLS HAVE NO COLD CORE:
  * in hot warm light (the "fire-lit limestone" hop) relight.ts falls back to pale grey stone whenever the nearest tan
  * is a hair darker than the lit stone step, which punches a cold grey core into the middle of a warm torch pool
  * (a pool seen close up reaches much higher light levels than in the side view). Here the hop then takes the next
  * tan up (bone[2..4], still never darker than the stone step it replaces), so pools grade tan → pale tan to the core.
  */
+/** Light level from which warm light turns stone to fire-lit limestone (a fixture's hot core). */
+export const HOT_STONE = 1.42;
+
 export function relightIndexTable(): Uint8Array {
   const t = relightTable();
   const idx = paletteIndexLut();
@@ -60,6 +70,62 @@ export function relightIndexTable(): Uint8Array {
       if (!stone.includes(lit)) continue; // already tan
       const tan = tans.find((c) => luma(c) >= luma(lit)) ?? tans[2]!;
       out[at] = idx[quantizeKey(tan)]!;
+    }
+  }
+  // ONLY A FIRE'S HOT CORE BLEACHES STONE. The side view's hop to limestone starts just above full light (1.08),
+  // which in first person — where a wall is a cell from the light carried past it — turns whole walls flat tan.
+  // Here stone keeps its warm, darker self (the step it shows just under the hop) until the light is truly hot
+  // (HOT_STONE: the core of a sconce, a campfire, a spell), so a fire's pool is tan at its heart, warm stone
+  // around it, and night beyond.
+  const firstHop = Math.ceil((1.08 / RELIGHT_MAX) * RELIGHT_BINS - 0.5);
+  for (let step = 1; step < stone.length; step++) {
+    const p = idx[quantizeKey(stone[step]!)]!;
+    const below = out[(p * RELIGHT_BINS + Math.max(0, firstHop - 1)) * RELIGHT_CLASSES + WARM]!;
+    for (let bin = firstHop; bin < RELIGHT_BINS; bin++) {
+      const l = ((bin + 0.5) / RELIGHT_BINS) * RELIGHT_MAX;
+      if (l >= HOT_STONE) break;
+      out[(p * RELIGHT_BINS + bin) * RELIGHT_CLASSES + WARM] = below;
+    }
+  }
+  // cold stone → night, value for value
+  const night = PAL.night;
+  const COLD = 2;
+  const nightOf = (c: number): number => {
+    const l = luma(c);
+    let best = night[0]!;
+    let bestD = Infinity;
+    for (const n of night) {
+      const d = Math.abs(luma(n) - l);
+      if (d < bestD) {
+        bestD = d;
+        best = n;
+      }
+    }
+    return best;
+  };
+  for (let step = 1; step < stone.length; step++) {
+    const p = idx[quantizeKey(stone[step]!)]!;
+    for (let bin = 0; bin < RELIGHT_BINS; bin++) {
+      const at = (p * RELIGHT_BINS + bin) * RELIGHT_CLASSES + COLD;
+      const lit = t[at]!;
+      // ink stays ink (outlines, voids)
+      if (lit === stone[0] || !stone.includes(lit)) continue;
+      out[at] = idx[quantizeKey(nightOf(lit))]!;
+    }
+  }
+  // WARM LIGHT WARMS NIGHT STONE (style rules v2 #2): masonry painted on the night ramp answers a torch, a
+  // campfire or a muzzle flash the way stone of the same value does (rust in the pool's skirt, tan in its core)
+  // instead of staying cold blue beside the fire. Its shadows and its cold light stay night.
+  for (let step = 1; step < night.length; step++) {
+    const p = idx[quantizeKey(night[step]!)]!;
+    const l0 = luma(night[step]!);
+    let twin = 1;
+    for (let k = 1; k < stone.length; k++) if (Math.abs(luma(stone[k]!) - l0) < Math.abs(luma(stone[twin]!) - l0)) twin = k;
+    const q = idx[quantizeKey(stone[twin]!)]!;
+    for (let bin = 0; bin < RELIGHT_BINS; bin++) {
+      const l = ((bin + 0.5) / RELIGHT_BINS) * RELIGHT_MAX;
+      if (l < 0.5) continue;
+      out[(p * RELIGHT_BINS + bin) * RELIGHT_CLASSES + WARM] = out[(q * RELIGHT_BINS + bin) * RELIGHT_CLASSES + WARM]!;
     }
   }
   return out;

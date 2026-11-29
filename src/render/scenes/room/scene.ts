@@ -1,32 +1,33 @@
 /**
- * The room diorama outside a fight (screen `room`): the backdrop for the dungeon and room type, the room's prop,
- * the hero walking in and idling, torchlight from the run's light meter. RunEvents of the room flash it: damage
- * makes the hero recoil with a red pulse, a sprung trap shakes the frame, a healed hero glows briefly.
+ * The room outside a fight (screens `room`, `aftermath`), in first person (ADR 0025): the place of the run's
+ * dungeon and room type seen through the hunter's eyes — its dressing in the room's current state (chest opened,
+ * shrine used, fire burnt down), the hero's hands with what they hold, the light of the run's light meter in the
+ * colour of the light source carried. Entering a room is a step forward with a head bob. RunEvents flash it:
+ * damage makes the view flinch with a blood pulse at the edges, a sprung trap shakes the frame, healing glows.
  *
- * Reads the store and `appEvents`, never changes state. Recomposes at ~12 fps and presents the cached frame
+ * Reads the store and `appEvents`, never changes state. Recomposes at COMPOSE_FPS and presents the cached frame
  * in between (ART_DIRECTION §7).
  */
 import { appEvents } from '../../../app/game';
+import { settings } from '../../../app/settings';
 import { gameStore } from '../../../app/store';
-import type { GameState, RoomState, RunEvent } from '../../../sim/types';
-import { PixelBuffer } from '../../pixel/buffer';
-import { putBuffer } from '../../pixel/canvas';
-import { bayer4 } from '../../pixel/dither';
+import type { GameState, RunEvent } from '../../../sim/types';
 import { PAL } from '../../pixel/palette';
-import { drawRoomProps, propsForRoom } from '../../env';
-import type { Backdrop, PropPlacement } from '../../env';
-import { createEnemyActor, createHeroActor, heroLook } from '../../sprites';
-import type { ActorSprite } from '../../sprites';
 import type { Scene, SceneContext } from '../../stage';
-import { roomBackdrop } from './backdrop';
+import { PRISTINE, enemyDistance, enemySprite } from '../fp/actors';
+import { applyMind, edgePulse, mindOf, mindSway, sceneLook } from '../fp/common';
+import { COMPOSE_MS, ROOM_HORIZON, gameFrame } from '../fp/frame';
+import { addHeroLight, drawHeroView, heroClip, heroLookOf, heroView, type HeroLook, type PlayingClip } from '../fp/hero';
+import { placeFog, placeKey, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
 
-const FRAME_MS = 1000 / 12;
-const WALK_MS = 1100;
-/** The hero's spot in a room (the staging's hero home, facing the prop at art-env's PROP_ANCHOR). */
-export const HERO_X = 140;
-const WALK_FROM = -50;
+const WALK_MS = 900;
+/** how far back (cells) the step into a room starts */
+const WALK_BACK = 0.28;
+const HURT_MS = 380;
+const HEAL_MS = 500;
+const SHAKE_MS = 300;
 
-/** Rooms the hero has already walked into this session: coming back from a fight or a side screen skips the walk. */
+/** Rooms the hero has already walked into this session: coming back from a fight or a side screen skips the step. */
 const walkedIn = new Set<string>();
 
 function roomKey(s: GameState): string | null {
@@ -35,37 +36,30 @@ function roomKey(s: GameState): string | null {
   return `${r.id}|${r.depth}|${r.room.nodeId}`;
 }
 
-/** The paper doll is rebuilt only when what it draws changes (gear, rarity, limbs, eyes, prostheses, condition). */
-function heroKey(s: GameState): string {
-  return s.hero ? JSON.stringify(heroLook(s.hero)) : '';
-}
-
-function propKey(room: RoomState): string {
-  const d = room.detail;
-  return `${room.nodeId}|${room.phase}|${JSON.stringify(d.type === 'merchant' ? { t: 'merchant' } : d)}|${room.prompt?.art ?? ''}`;
-}
-
 export class RoomScene implements Scene {
   private t = 0;
-  private frame: PixelBuffer | null = null;
-  private frameStep = -1;
-  private hero: ActorSprite | null = null;
-  private heroLookKey = '';
-  private heroX = HERO_X;
-  private walkStart = 0;
-  private walking = false;
+  private lastCompose = Number.NEGATIVE_INFINITY;
+  private dirty = true;
   private room = '';
-  private prop: { key: string; placements: PropPlacement[]; mimic: ActorSprite | null } | null = null;
-  private backdrop: Backdrop | null = null;
-  private hurtUntil = 0;
+  private place: PlaceSpec | null = null;
+  private placeId = '';
+  private look: HeroLook | null = null;
+  private walkStart = Number.NEGATIVE_INFINITY;
+  private hurtAt = Number.NEGATIVE_INFINITY;
+  private healAt = Number.NEGATIVE_INFINITY;
   private shakeUntil = 0;
-  private healUntil = 0;
   private off: (() => void) | null = null;
+  /** composed frames so far (tests, profiling) */
+  paints = 0;
 
   enter(_ctx: SceneContext): void {
     this.t = 0;
-    this.frame = null;
-    this.frameStep = -1;
+    this.lastCompose = Number.NEGATIVE_INFINITY;
+    this.dirty = true;
+    this.walkStart = Number.NEGATIVE_INFINITY;
+    this.hurtAt = Number.NEGATIVE_INFINITY;
+    this.healAt = Number.NEGATIVE_INFINITY;
+    this.shakeUntil = 0;
     this.off = appEvents.on('run', (events) => this.onRun(events));
     this.sync(gameStore.get());
   }
@@ -73,22 +67,21 @@ export class RoomScene implements Scene {
   exit(): void {
     this.off?.();
     this.off = null;
-    this.frame = null;
-    this.hero = null;
+    this.place = null;
+    this.look = null;
+    this.room = '';
   }
 
   private onRun(events: readonly RunEvent[]): void {
     for (const e of events) {
-      if (e.type === 'damage' && e.damageType !== 'stress') {
-        this.hurtUntil = this.t + 380;
-        this.hero?.play('hit');
-      }
-      if (e.type === 'trapSprung' && !e.avoided) this.shakeUntil = this.t + 300;
-      if (e.type === 'heal') this.healUntil = this.t + 500;
+      if (e.type === 'damage' && e.damageType !== 'stress') this.hurtAt = this.t;
+      if (e.type === 'trapSprung' && !e.avoided && settings.peek().screenShake) this.shakeUntil = this.t + SHAKE_MS;
+      if (e.type === 'heal') this.healAt = this.t;
     }
+    this.dirty = true;
   }
 
-  /** Follow the store: a new room starts a walk-in, new gear rebuilds the hero, a changed room state the prop. */
+  /** Follow the store: a new room starts a step in, new gear or a lost limb changes the hands, the room its dressing. */
   private sync(s: GameState): void {
     const key = roomKey(s);
     if (key && key !== this.room) {
@@ -96,121 +89,88 @@ export class RoomScene implements Scene {
       if (!walkedIn.has(key)) {
         walkedIn.add(key);
         if (walkedIn.size > 64) walkedIn.clear();
-        this.walking = true;
         this.walkStart = this.t;
-        this.heroX = WALK_FROM;
-      } else {
-        this.walking = false;
-        this.heroX = HERO_X;
       }
     }
-    const hk = heroKey(s);
-    if (s.hero && (hk !== this.heroLookKey || !this.hero)) {
-      this.heroLookKey = hk;
-      this.hero = createHeroActor(heroLook(s.hero));
-      this.hero.play(this.walking ? 'walk' : 'idle', { loop: true });
-    }
-    const room = s.run?.room;
-    if (room) {
-      const pk = propKey(room);
-      if (this.prop?.key !== pk) {
-        const d = room.detail;
-        // a revealed mimic is no prop but a creature: it squats on the anchor, waiting (its fight is ui-battle's)
-        const mimic = d.type === 'treasure' && d.mimic && d.mimicRevealed && room.phase === 'prompt' ? createEnemyActor('mimic', { seed: room.seed }) : null;
-        mimic?.play('idle', { loop: true });
-        this.prop = { key: pk, placements: propsForRoom(room, s.run!.dungeon), mimic };
-      }
-    } else if (this.prop) this.prop = null;
     if (s.run) {
-      const bd = roomBackdrop(s, 'boss');
-      if (bd !== this.backdrop) this.backdrop = bd;
+      const place = placeOf(s, 'boss');
+      const id = placeKey(place);
+      if (id !== this.placeId) {
+        this.placeId = id;
+        this.place = place;
+      }
+    }
+    if (s.hero) {
+      const look = heroLookOf(s.hero, { light: s.run?.light ?? 100 });
+      if (look.key !== this.look?.key) this.look = look;
     }
   }
 
   update(dtMs: number): void {
     this.t += dtMs;
-    this.hero?.update(dtMs);
-    this.prop?.mimic?.update(dtMs);
-    if (this.walking) {
-      const p = Math.min(1, (this.t - this.walkStart) / WALK_MS);
-      this.heroX = Math.round(WALK_FROM + (HERO_X - WALK_FROM) * p);
-      if (p >= 1) {
-        this.walking = false;
-        this.hero?.play('idle', { loop: true });
-      }
-    }
   }
 
-  render(ctx: CanvasRenderingContext2D): void {
-    const step = Math.floor(this.t / FRAME_MS);
-    if (!this.frame || step !== this.frameStep) {
-      this.frameStep = step;
+  render(g: CanvasRenderingContext2D): void {
+    const frame = gameFrame();
+    const walking = this.t - this.walkStart < WALK_MS;
+    if (this.dirty || this.t - this.lastCompose >= COMPOSE_MS - 0.5) {
       this.sync(gameStore.get());
-      this.frame = this.compose();
+      this.compose(walking);
+      this.lastCompose = this.t;
+      this.dirty = false;
     }
     if (this.t < this.shakeUntil) {
       const k = Math.floor(this.t / 40) % 4;
-      putBuffer(ctx, this.frame, k === 0 ? 2 : k === 2 ? -2 : 0, k === 1 ? 1 : 0);
-    } else putBuffer(ctx, this.frame);
+      frame.present(g, k === 0 ? 2 : k === 2 ? -2 : 0, k === 1 ? 1 : 0);
+    } else frame.present(g);
   }
 
-  private compose(): PixelBuffer {
+  private compose(walking: boolean): void {
     const s = gameStore.get();
+    const place = this.place;
+    const frame = gameFrame();
+    if (!place) {
+      frame.buf.clear(PAL.stone[0]!);
+      frame.commit();
+      return;
+    }
     const run = s.run;
-    const bd = this.backdrop ?? roomBackdrop(s, 'boss');
     const light = run?.light ?? 60;
-    const f = bd.begin(this.t, { light });
-    const floor = bd.stage.floorY;
-    // the room's props in their current state (art-env: chest opened, curio searched, shrine used, trap sprung …)
-    const prop = this.prop;
-    if (prop) {
-      drawRoomProps(f, prop.placements, bd.anchors.prop);
-      if (prop.mimic) {
-        this.shadow(f.g, bd.anchors.prop.x, floor, 20);
-        prop.mimic.draw(f.g, bd.anchors.prop.x, floor, { emissive: f.emissive, occlusion: f.occ });
-      }
-    }
-    // the hero
-    const hero = this.hero;
-    if (hero) {
-      const hx = this.heroX;
-      this.shadow(f.g, hx + 2, floor, 22);
-      hero.draw(f.g, hx, floor, { emissive: f.emissive, occlusion: f.occ });
-      const lantern = hero.attach('offhand') ?? hero.attach('chest') ?? [10, -50];
-      f.addHeroLight(hx + lantern[0], floor + lantern[1]);
-    }
     const t = this.t;
-    const hurt = t < this.hurtUntil;
-    const heal = t < this.healUntil;
-    return bd.finish(f, {
-      after: (g) => {
-        if (hurt) this.vignette(g, PAL.blood[3]!, 1 - (this.hurtUntil - t) / 380);
-        else if (heal) this.vignette(g, PAL.sick[3]!, 1 - (this.healUntil - t) / 500);
-      },
-    });
-  }
+    const look = this.look;
+    const st = stagePlace(place, light, t, { ...(look ? { heroColor: look.ap.light.color } : {}), goreLevel: settings.peek().gore });
 
-  /** Dithered contact shadow on the floor. */
-  private shadow(g: PixelBuffer, cx: number, cy: number, w: number): void {
-    for (let y = -3; y <= 3; y++) {
-      for (let x = -w; x <= w; x++) {
-        const d = (x / w) ** 2 + (y / 3) ** 2;
-        if (d < 1 && 1 - d > bayer4(cx + x, cy + y) * 0.8) g.set(cx + x, cy + y, PAL.stone[0]!);
-      }
+    // a creature that was a chest squats where the chest stood, waiting (its fight is the battle scene's)
+    const d = run?.room?.detail;
+    if (d?.type === 'treasure' && d.mimic && d.mimicRevealed && run?.room?.phase === 'prompt') {
+      const dist = enemyDistance('mimic', 2);
+      st.sprites.push({ sprite: enemySprite('mimic', { rank: 2, pose: 'idle', tMs: t, body: PRISTINE }), x: st.camera.x + dist, y: st.camera.y, actor: true });
     }
-  }
 
-  /** A stepped vignette pulse at the frame edges (hurt red / heal green), fading with `p` 0..1. */
-  private vignette(g: PixelBuffer, color: number, p: number): void {
-    const strength = 1 - p;
-    for (let y = 0; y < g.h; y++) {
-      for (let x = 0; x < g.w; x++) {
-        const dx = Math.abs(x - 320) / 320;
-        const dy = Math.abs(y - 180) / 180;
-        const d = Math.max(dx, dy);
-        if (d < 0.78) continue;
-        if ((d - 0.78) * 4.5 * strength > bayer4(x, y)) g.set(x, y, color);
-      }
+    st.camera = { ...st.camera, horizon: ROOM_HORIZON };
+    // the step into the room: the camera comes forward with a head bob
+    if (walking) {
+      const p = Math.min(1, (t - this.walkStart) / WALK_MS);
+      const ease = 1 - (1 - p) * (1 - p);
+      const back = WALK_BACK * (1 - ease);
+      const bob = Math.round(Math.sin(p * Math.PI * 3) * 2 * (1 - p));
+      st.camera = { ...st.camera, x: st.camera.x - Math.cos(st.camera.angle) * back, y: st.camera.y - Math.sin(st.camera.angle) * back, horizon: ROOM_HORIZON + bob };
     }
+
+    const hurt = t - this.hurtAt < HURT_MS;
+    const still = !settings.peek().screenShake;
+    // a blow taken outside a fight (a trap, hunger): the hands flinch
+    const clip: PlayingClip | null = hurt && look ? { clip: heroClip(look, { kind: 'hit' }), tMs: t - this.hurtAt } : null;
+    const hero = look ? heroView(look, { tMs: t, light, clip, horizon: ROOM_HORIZON }) : null;
+    if (look) addHeroLight(st, look, hero);
+    const mind = s.hero ? mindOf(s.hero, { resting: run?.room?.type === 'rest', inCombat: false }, t) : null;
+    const buf = frame.render(st.scene(placeFog(place), sceneLook(light)));
+    if (hero) drawHeroView(buf, hero, light, mindSway(mind, light, t));
+    // the mind and the dark, over the world and the hands
+    if (mind) applyMind(buf, mind, light, t, { depth: frame.renderer.g.depth, horizon: st.camera.horizon ?? ROOM_HORIZON, still });
+    if (hurt) edgePulse(buf, PAL.blood[3]!, 0.7 * (1 - (t - this.hurtAt) / HURT_MS), 0.88);
+    else if (t - this.healAt < HEAL_MS) edgePulse(buf, PAL.sick[3]!, 0.7 * (1 - (t - this.healAt) / HEAL_MS), 0.86);
+    frame.commit();
+    this.paints += 1;
   }
 }

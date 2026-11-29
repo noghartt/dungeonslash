@@ -1,31 +1,36 @@
 /**
- * Battle staging (docs/ART_DIRECTION.md §4.1): where everybody stands and where the HUD may be. Pure numbers, shared
- * by the scene (actors, FX) and the HUD (plates above the heads), so the two can never disagree.
+ * Battle staging in first person (ADR 0025, STYLE.md §6): the hero never moves, the four enemy ranks stand at four
+ * distances in front of the camera, fanned sideways so all read at once. Pure numbers shared by the scene (where a
+ * billboard stands) and the HUD (where its plate floats), so the two can never disagree.
+ *
+ * The exports keep the names and signatures the HUD was written against in the side view (`STAGE`, `slotX`,
+ * `platePosition`): they now answer with the PROJECTED spots — `slotX` is the screen column of a rank's lane and
+ * the `height` the HUD passes to `platePosition` is how far the head is above `STAGE.floorY` on screen (the scene
+ * publishes it in `battle.heights`).
  */
 import type { CombatSide } from '../../../sim/types';
+import { FP_FOCAL, RANK_DIST, RANK_LANE } from '../../fp/types';
+import { BATTLE_DECK_TOP, GAME_H, GAME_HORIZON, GAME_W } from '../fp/frame';
 
 export const STAGE = {
-  w: 640,
-  h: 360,
-  /** every combatant's feet */
-  floorY: 270,
+  w: GAME_W,
+  h: GAME_H,
+  /** the screen row "heights" are measured from: where the rank-1 enemy's feet stand (horizon + ½ unit at 1.5) */
+  floorY: Math.round(GAME_HORIZON + (0.5 * FP_FOCAL) / RANK_DIST[0]),
   /** HUD-safe strips: top 0..hudTop (turn order, light), bottom hudBottom..360 (deck) */
   hudTop: 16,
-  hudBottom: 290,
-  heroHome: 140,
-  /** where a hero-side melee attacker stops in front of the enemy line */
-  heroStrike: 236,
-  ranks: [332, 412, 492, 572],
-  /** distance between a melee attacker's feet and its target's */
-  reach: 96,
-  wallFootY: 205,
+  hudBottom: BATTLE_DECK_TOP,
+  horizon: GAME_HORIZON,
 } as const;
 
-/** How much higher the plates of even ranks float than their neighbours'. */
-export const PLATE_STAGGER = 14;
-
-/** With an ally in front (the bone thrall) the hero's side stands in two ranks. */
-const HERO_SIDE_PAIR = [188, 96] as const;
+/**
+ * Where an ally of the hero (the bone thrall, drawn from behind) stands: close in front, left of the view axis
+ * (fp/actors/extra `THRALL_STANCE`; the numbers are repeated here so the HUD's layout stays free of art imports,
+ * and a test holds them equal).
+ */
+export const ALLY_SPOT = { dist: 1.15, lane: -0.38 } as const;
+/** A melee attacker steps this near to the camera to strike (cells). */
+export const STRIKE_DIST = 1.05;
 
 export interface Standing {
   side: CombatSide;
@@ -33,44 +38,54 @@ export interface Standing {
   size: 1 | 2;
 }
 
+const rankIndex = (rank: number): 0 | 1 | 2 | 3 => Math.max(0, Math.min(3, Math.round(rank) - 1)) as 0 | 1 | 2 | 3;
+
+/** Distance and lane (world units ahead / to the right of the camera) of a combatant's slot. */
+export function slotSpot(c: Standing, centred = false): { dist: number; lane: number } {
+  if (c.side === 'hero') return { dist: ALLY_SPOT.dist + (c.rank >= 2 ? 0.35 : 0), lane: ALLY_SPOT.lane };
+  const i = rankIndex(c.rank);
+  // a creature that fills two ranks stands on the axis
+  if (c.size === 2 || centred) return { dist: Math.max(2, RANK_DIST[i]), lane: 0 };
+  return { dist: RANK_DIST[i], lane: RANK_LANE[i] };
+}
+
+/** Screen column of a combatant's slot (the middle of its billboard). */
+export function slotX(c: Standing, _heroSideCount = 1): number {
+  const s = slotSpot(c);
+  return Math.round(GAME_W / 2 + (s.lane * FP_FOCAL) / s.dist);
+}
+
+/** Screen row of a point `z` world units above the floor at a slot. */
+export function slotY(c: Standing, z: number): number {
+  const s = slotSpot(c);
+  return Math.round(GAME_HORIZON + ((0.5 - z) * FP_FOCAL) / s.dist);
+}
+
+/** What `battle.heights` carries for a head at screen row `headY`. */
+export function heightOnScreen(headY: number): number {
+  return Math.max(0, STAGE.floorY - Math.round(headY));
+}
+
 /**
- * Feet x of a combatant. `heroSideCount` = how many stand on the hero's side (alone: the hero's home; two: the
- * summon in front, the hero a step behind).
+ * How much higher than its own head a rank's plate floats: the far ranks stand close together on screen (rank 3
+ * and 4 are ~60 px apart), so rank 4's plate rides a plate's height above rank 3's.
  */
-export function slotX(c: Standing, heroSideCount = 1): number {
-  if (c.side === 'hero') {
-    // whoever has stepped back to rank 2 stands back, whether or not the one in front has arrived yet
-    if (c.rank >= 2) return HERO_SIDE_PAIR[1];
-    return heroSideCount <= 1 ? STAGE.heroHome : HERO_SIDE_PAIR[0];
-  }
-  const i = Math.max(0, Math.min(STAGE.ranks.length - 1, Math.round(c.rank) - 1));
-  const x = STAGE.ranks[i] as number;
-  if (c.size === 2) {
-    // a two-rank creature stands between its ranks (the room's boss anchor)
-    const next = STAGE.ranks[Math.min(STAGE.ranks.length - 1, i + 1)] as number;
-    return Math.round((x + next) / 2) + 8;
-  }
-  return x;
-}
-
-/** Where a melee attacker stands to strike a target whose feet are at `targetX`. */
-export function strikeX(attackerSide: CombatSide, targetX: number, attackerSize: 1 | 2 = 1): number {
-  const reach = STAGE.reach + (attackerSize === 2 ? 28 : 0);
-  // the hero's side never walks through the enemy front; the enemy never walks past the hero's back
-  if (attackerSide === 'hero') return Math.min(targetX - reach, STAGE.ranks[0] - reach);
-  return Math.max(targetX + reach, STAGE.heroHome + 40);
-}
+const RANK_LIFT = [0, 0, 0, 38] as const;
 
 /**
- * Where an enemy plate of width `w` floats above a head at `x`, `height` px tall: its left edge and its BOTTOM edge
- * (plates grow upwards with a second line of name). Kept on screen and clear of the top strip (`minH`: the
- * shortest a plate can be).
+ * Where an enemy plate of width `w` floats above a head `height` px above `STAGE.floorY`: its left edge and its
+ * BOTTOM edge (plates grow upwards with a second line of name). Kept on screen and clear of the top strip
+ * (`minH`: the shortest a plate can be).
  */
 export function platePosition(x: number, height: number, w: number, minH = 26, rank = 1): { left: number; bottom: number } {
   const headTop = STAGE.floorY - height;
-  // damage numbers rise for ~26 px right above the head; the plate sits above that band. Neighbours are staggered
-  // (even ranks a step higher), so a second line of name or a row of statuses never runs into the next plate.
-  const bottom = Math.max(STAGE.hudTop + 2 + minH, headTop - 40 - (rank % 2 === 0 ? PLATE_STAGGER : 0));
+  const lift = RANK_LIFT[rankIndex(rank)];
+  const bottom = Math.max(STAGE.hudTop + 2 + minH, headTop - 7 - lift);
   const left = Math.max(1, Math.min(STAGE.w - w - 1, Math.round(x - w / 2)));
   return { left, bottom };
+}
+
+/** Kept for callers of the side-view staging: a melee attacker's screen column when it strikes (it steps in). */
+export function strikeX(_attackerSide: CombatSide, targetX: number, _attackerSize: 1 | 2 = 1): number {
+  return targetX;
 }

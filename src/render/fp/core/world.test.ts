@@ -123,7 +123,7 @@ describe('floor and ceiling casting', () => {
     expect(g.normal[250 * FP_W + 240]).toBe(NC_FLOOR);
     expect(g.normal[(HORIZON_Y + 3) * FP_W + 240]).toBe(NC_VOID); // far beyond the map edge
     const { frame } = R.render({ map: open, camera: { x: 0.5, y: 1, angle: FACING.e }, sprites: [], lights: [], ambient: AMBIENT.crypt, fog: FOG.ossuary, tMs: 0 });
-    expect(frame.data[10 * FP_W + 240]).toBe(PAL.stone[1]!);
+    expect(frame.data[10 * FP_W + 240]).toBe(PAL.night[1]!);
   });
 });
 
