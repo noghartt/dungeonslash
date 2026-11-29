@@ -8,6 +8,20 @@ describe('room atlas', () => {
   it('covers every room type in each of the three dungeon art sets', () => {
     expect(ATLAS_SCENES.map((s) => s.id)).toEqual(PLACE_BIOMES.flatMap((b) => ROOM_TYPES.map((r) => `${b}_${r}`)));
   });
+  it('leaves the four-rank battle lane open even in short vaults and ambush rooms', () => {
+    for (const room of ROOM_TYPES) {
+      const st = stagePlace('ossuary', room, 60, 0, { heroLight: false, variant: 1 });
+      const { x, y } = st.camera;
+      for (const s of st.sprites) {
+        if (s.alpha !== undefined || s.x > x + 5.2) continue;
+        const half = s.sprite.buf.w / s.sprite.pxPerUnit / 2;
+        expect(Math.abs(s.y - y) - half, room).toBeGreaterThan(0.95);
+      }
+      for (let cx = Math.floor(x); cx <= Math.floor(x + 5.2); cx++)
+        for (let cy = Math.floor(y - 0.95); cy <= Math.floor(y + 0.95); cy++) expect(st.map.walls[cy * st.map.w + cx]).toBe(0);
+      expect(st.lights.some((l) => l.x < x + 0.5)).toBe(false);
+    }
+  });
   it('reuses immutable tide textures and separates moon glass from the wet albedo', () => {
     const a = abbeyTextures();
     expect(abbeyTextures()).toBe(a);
