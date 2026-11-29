@@ -53,4 +53,10 @@ describe('never stranded (R4, #709)', () => {
       }
     }
   });
+
+  it('#1109: the field surgery kit is a staple where supplies are sold (Apothecary) and at the Surgeon', () => {
+    expect(getShop('apothecary').staples).toContain('field_surgery_kit');
+    const surgeon = SHOP_DEFS.find((d) => d.id === 'surgeon');
+    if (surgeon) expect(surgeon.staples).toContain('field_surgery_kit');
+  });
 });
