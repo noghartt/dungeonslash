@@ -153,6 +153,25 @@ export async function run(t) {
     t.assert(off === true, 'without a ration the rest choice is disabled');
   }
 
+  t.step('rest site with a mangled leg and no surgery kit: the panel says the rest will not mend it (#1059)');
+  const crippled = await roomFixture({
+    type: 'rest',
+    seed: 1,
+    minRow: 2,
+    edit: ({ state, sim }) => {
+      const hero = state.hero;
+      const kits = sim.inv.countItems(hero, 'field_surgery_kit');
+      if (kits) sim.inv.consumeItems(hero, 'field_surgery_kit', kits);
+      hero.body.parts.legR.hp = 0;
+      hero.body.parts.legR.condition = 'mangled';
+      hero.body.wounds.push({ id: 'w-test-legR', type: 'mangled', part: 'legR', roomsUntreated: 0, treated: false });
+    },
+  });
+  await enter(t, crippled, 'rest, mangled leg');
+  const notes = await t.eval(() => [...document.querySelectorAll('[data-testid="room-prompt-note"]')].map((e) => e.textContent));
+  t.assert(notes.some((n) => /leg mangled/i.test(n) && /Field Surgery Kit/i.test(n)), `the rest prompt names the mangled leg and what would set it: ${JSON.stringify(notes)}`);
+  await t.screenshot('rest-wound-notes');
+
   t.step('rest site without a ration: the sim decides now, not when the room was entered');
   const hungry = await roomFixture({
     type: 'rest',
