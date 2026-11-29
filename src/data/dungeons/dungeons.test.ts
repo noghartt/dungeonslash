@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CURIOS, DUNGEON_BOSSES, DUNGEONS, MVP_DUNGEONS, SHRINE_ACTIONS, isCreatureId, isItemBaseId, ROOM_TYPES } from '../ids';
-import { DUNGEON_DEFS, ROOM_EVENTS, bossForDepth, findDungeon, getDungeon } from './index';
+import { ABBEY_ROOM_EVENTS, DUNGEON_DEFS, ROOM_EVENTS, bossForDepth, findDungeon, getDungeon } from './index';
 import type { Effect, EventDef } from '../../sim/types';
 
 /** Loot table ids agreed with sim-items (#49). */
@@ -89,6 +89,22 @@ describe('room events', () => {
       }
     }
     for (const c of CURIOS) expect(ROOM_EVENTS.some((e) => e.curio === c), c).toBe(true);
+  });
+
+  it('the Drowned Abbey has rooms of its own of every kind, and they are only ever its own (ADR 0029)', () => {
+    for (const e of ABBEY_ROOM_EVENTS) expect(e.dungeons, e.id).toEqual(['drowned_abbey']);
+    expect([...new Set(ABBEY_ROOM_EVENTS.map((e) => e.kind))].sort()).toEqual(['curio', 'rest', 'shrine', 'trap', 'treasure']);
+    expect(ABBEY_ROOM_EVENTS.filter((e) => e.kind === 'curio').length).toBeGreaterThanOrEqual(3);
+    expect(ABBEY_ROOM_EVENTS.filter((e) => e.kind === 'trap').length).toBeGreaterThanOrEqual(2);
+    // what is the abbey's: water takes the torch (every trap of its own can cost light)
+    for (const e of ABBEY_ROOM_EVENTS.filter((x) => x.kind === 'trap')) {
+      const fails = e.choices.flatMap((c) => c.failure ?? []).flatMap((o) => o.effects);
+      if (e.id === 'trap_sluice') expect(fails.some((f) => f.kind === 'light' && f.amount < 0), e.id).toBe(true);
+    }
+    // appended after everything else: the pools of the other dungeons are the same lists in the same order
+    const others = ROOM_EVENTS.filter((e) => !ABBEY_ROOM_EVENTS.includes(e));
+    expect(ROOM_EVENTS.slice(0, others.length)).toEqual(others);
+    expect(others.every((e) => !e.dungeons?.includes('drowned_abbey'))).toBe(true);
   });
 
   it('follow the built-in choice conventions', () => {

@@ -157,6 +157,28 @@ export async function run(t) {
   await t.eval(() => window.__ds.stage.advance(1200));
   await t.screenshot('fight-abbess-high-tide');
 
+  t.step('death in the abbey: the eel takes a hero who walked in half dead; You Died names it');
+  const doomed = await abbeyFight({ enemies: ['eel_horror'], context: { roomType: 'elite' }, edit: ({ hero }) => {
+    hero.body.parts.torso.hp = 2;
+    hero.body.parts.head.hp = 1;
+  }, pick: (events) => events.some((e) => e.type === 'death' && e.target === 'hero') });
+  t.assert(doomed.final.outcome === 'defeat', `the fixture's fight is lost (${doomed.final.outcome})`);
+  await t.loadState(doomed.state);
+  await t.waitForScreen('battle');
+  await t.eval(() => {
+    for (let k = 0; k < 3000; k++) {
+      const st = window.__ds.state();
+      if (!st.run?.room || st.run.room.phase !== 'combat') break;
+      window.__ds.game.advanceCombat();
+    }
+    window.__ds.game.finishBattle();
+  });
+  await t.waitForScreen('death');
+  await t.waitForTestId('death-title');
+  await t.assertState('dead in the Drowned Abbey', (st) => st.run?.status === 'dead' && st.lastRun?.dungeon === ABBEY && st.lastRun.outcome === 'dead');
+  await t.sleep(1500);
+  await t.screenshot('death');
+
   const errors = await t.eval(() => window.__ds.errors.slice());
   t.assert(errors.length === 0, `__ds.errors not empty: ${JSON.stringify(errors)}`);
 }
