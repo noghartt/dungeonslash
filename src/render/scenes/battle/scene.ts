@@ -82,6 +82,7 @@ interface FpActor {
   size: 1 | 2;
   /** boss form the billboard shows (the combatant's `form`) */
   form: string | undefined;
+  /** phase of its idle (each breathes in its own time); the paint itself is shared (ENEMY_PAINT_SEED) */
   seed: number;
   /** where it stands now: cells ahead of the camera and to its right */
   dist: number;
@@ -971,7 +972,7 @@ export class BattleScene implements Scene, Stage {
 
   /** The billboard an actor shows now (what an afterimage or a dissolve is made of). */
   private spriteOf(a: FpActor, c: ViewCombatant, pose: EnemyPose): FpSprite {
-    return enemySprite(a.defId, { rank: a.rank, pose, tMs: pose === 'idle' ? this.t + a.seed * 37 : 120, body: bodyOf(c), ...(a.form ? { form: a.form } : {}), seed: a.seed });
+    return enemySprite(a.defId, { rank: a.rank, pose, tMs: pose === 'idle' ? this.t + a.seed * 37 : 120, body: bodyOf(c), ...(a.form ? { form: a.form } : {}) });
   }
 
   private handPoint(): { x: number; y: number; z: number } | null {
@@ -1104,7 +1105,7 @@ export class BattleScene implements Scene, Stage {
     // whoever stands and breathes keeps breathing through a pause, each in their own time
     if (pose === 'idle' || pose === 'dead') tPose = this.t + a.seed * 37;
     const body = c ? bodyOf(c) : undefined;
-    const sprite = enemySprite(a.defId, { rank: a.rank, pose, tMs: tPose, ...(body ? { body } : {}), ...(a.form ? { form: a.form } : {}), seed: a.seed });
+    const sprite = enemySprite(a.defId, { rank: a.rank, pose, tMs: tPose, ...(body ? { body } : {}), ...(a.form ? { form: a.form } : {}) });
     const p = ahead(st.camera, a.dist, a.lane);
     // fading out: a corpse eaten, a body turned to dust, a creature fleeing into the dark
     let dither: number | undefined;

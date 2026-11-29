@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { getDungeon } from '../../../data/dungeons';
 import { CREATURES, DUNGEONS, ROOM_TYPES } from '../../../data/ids';
 import { getItemBase } from '../../../data/items';
+import { seedRng } from '../../../core/rng';
+import { createCombat } from '../../../sim/combat';
 import { newGame } from '../../../sim/run';
 import type { Hero, ItemInstance } from '../../../sim/types';
 import { PixelBuffer } from '../../pixel/buffer';
 import { PAL, isOnPalette } from '../../pixel/palette';
 import { project } from '../../fp/core';
 import { FP_FOCAL, RANK_DIST } from '../../fp/types';
-import { billboardOf, enemyBlood, enemyBody, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemySprite, partAnchor } from './actors';
+import { PRISTINE, billboardOf, enemyBlood, enemyBody, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemySprite, partAnchor } from './actors';
 import { applyMind, edgePulse, mindOf, mindSway } from './common';
 import { EffectLayer, SPELL_IMPACT_MS, SPELL_RELEASE_MS, flightMs, hitEffect, spellEffect, statusEffect } from './effects';
 import { BATTLE_DECK_TOP, BATTLE_HANDS_LIFT, BATTLE_HANDS_REST, GAME_H, GAME_HORIZON, GAME_W, GameFrame, ROOM_HORIZON } from './frame';
@@ -570,14 +572,50 @@ describe('warm-up', () => {
     // every creature of the level stands ready at every rank after the waited part
     for (const s of now) s.run();
     const t0 = performance.now();
-    for (const id of creaturesOf('ossuary', 1)) for (const rank of [1, 2, 3, 4]) enemySprite(id, { rank, pose: 'idle', tMs: 0, seed: 0 });
+    for (const id of creaturesOf('ossuary', 1)) for (const rank of [1, 2, 3, 4]) enemySprite(id, { rank, pose: 'idle', tMs: 0, body: PRISTINE });
     expect(performance.now() - t0).toBeLessThan(40);
   }, 60000);
+
+  it('what the warm-up makes is what the fight asks for: a presented actor hits the warmed cels (same object)', () => {
+    // a real fight's combatant, as the battle scene passes it to the adapter
+    const state = newGame({ seed: 7, origin: 'templar' });
+    const hero = state.hero!;
+    const fight = createCombat(hero, { enemies: [{ id: 'skeleton_soldier', rank: 1, level: 1 }, { id: 'ghoul', rank: 2, level: 1 }] }, { light: 100, dungeon: 'ossuary', depth: 1, roomType: 'combat', ambush: 'none', canFlee: true, seed: 7 } as never, { rng: seedRng(7), ids: state.ids });
+    for (const c of fight.combatants.filter((x) => x.kind !== 'hero')) {
+      const live = { parts: c.parts, ...(c.eyes ? { eyes: c.eyes } : {}), statuses: c.statuses, hp: c.hp, maxHp: c.maxHp };
+      for (const pose of ['idle', 'attack', 'hit', 'dying'] as const) {
+        const frames = enemyClip(c.defId, pose).frames;
+        for (const f of [0, Math.min(frames - 1, 3)]) {
+          const warmed = enemySprite(c.defId, { rank: c.rank, pose, tMs: f * 100, body: PRISTINE });
+          const shown = enemySprite(c.defId, { rank: c.rank, pose, tMs: f * 100 + 37, body: live });
+          expect(shown, `${c.defId} ${pose} cel ${f}`).toBe(warmed);
+        }
+      }
+      // lightly hurt: still the warmed art (cuts come in quarters of the hit points)
+      const scratched = { ...live, hp: Math.ceil(c.maxHp * 0.9) };
+      expect(enemySprite(c.defId, { rank: c.rank, pose: 'idle', tMs: 0, body: scratched })).toBe(enemySprite(c.defId, { rank: c.rank, pose: 'idle', tMs: 0, body: PRISTINE }));
+    }
+  });
+
+  it('the hands the warm-up makes are the hands a fight shows (same look, same cached frame)', () => {
+    const state = newGame({ seed: 7, origin: 'templar' });
+    const hero = state.hero!;
+    const fight = createCombat(hero, { enemies: [{ id: 'ghoul', rank: 1, level: 1 }] }, { light: 94, dungeon: 'ossuary', depth: 1, roomType: 'combat', ambush: 'none', canFlee: true, seed: 7 } as never, { rng: seedRng(7), ids: state.ids });
+    const me = fight.combatants.find((c) => c.kind === 'hero')!;
+    const warm = heroLookOf(hero);
+    // as the battle scene derives it from the presented combatant
+    const live = heroLookOf(hero, { parts: me.parts, statuses: me.statuses.map((x) => x.status), buffs: me.buffs, light: 94 });
+    expect(live.key).toBe(warm.key);
+    const a = heroView(warm, { tMs: 300, light: 94, raise: BATTLE_HANDS_REST });
+    const b = heroView(live, { tMs: 300, light: 94, raise: BATTLE_HANDS_REST });
+    expect(b.layers.length).toBe(a.layers.length);
+    b.layers.forEach((l, i) => expect(l.buf).toBe(a.layers[i]!.buf));
+  });
 
   it('after its steps a creature costs nothing to draw', () => {
     for (const s of creatureWarmSteps('skeleton_soldier')) s.run();
     const t0 = performance.now();
-    for (let i = 0; i < 12; i++) for (const rank of [1, 2, 3, 4]) enemySprite('skeleton_soldier', { rank, pose: 'idle', tMs: i * 100, seed: 0 });
+    for (let i = 0; i < 12; i++) for (const rank of [1, 2, 3, 4]) enemySprite('skeleton_soldier', { rank, pose: 'idle', tMs: i * 100, body: PRISTINE });
     expect(performance.now() - t0).toBeLessThan(60);
     // and the hero's hands after theirs
     const hero = heroOf();

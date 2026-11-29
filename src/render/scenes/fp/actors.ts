@@ -57,6 +57,16 @@ export function enemyBody(body: EnemyBody | undefined): FpBodyState | undefined 
   return body ? fpBodyFromCombatant(body) : undefined;
 }
 
+/**
+ * The paint seed of every billboard in the game. The registry's cel caches are keyed by it, so the warm-up and the
+ * live scene must ask with the same one or nothing made ahead is ever used; actors differ by the phase of their
+ * idle (the scene offsets their clocks), not by repainting each one.
+ */
+export const ENEMY_PAINT_SEED = 0;
+
+/** A body without a scratch, as the fight presents a fresh creature (what the warm-up asks for: the same cache key). */
+export const PRISTINE: EnemyBody = { parts: [], hp: 1, maxHp: 1 };
+
 export interface EnemySpriteOptions {
   /** battle rank 1..4 */
   rank: number;
@@ -66,12 +76,11 @@ export interface EnemySpriteOptions {
   body?: EnemyBody;
   /** boss phase form (the combatant's `form`) */
   form?: string;
-  seed?: number;
 }
 
 export function enemySprite(defId: string | undefined, o: EnemySpriteOptions): FpSprite {
   const body = enemyBody(o.body);
-  return renderFpActor(billboardOf(defId, o.form), { rank: rankIndex(o.rank), pose: o.pose, tMs: o.tMs, ...(body ? { body } : {}), ...(o.form ? { form: o.form } : {}), seed: o.seed ?? 0 });
+  return renderFpActor(billboardOf(defId, o.form), { rank: rankIndex(o.rank), pose: o.pose, tMs: o.tMs, ...(body ? { body } : {}), ...(o.form ? { form: o.form } : {}), seed: ENEMY_PAINT_SEED });
 }
 
 export interface EnemyClip {
@@ -138,7 +147,7 @@ export function enemyDistance(defId: string | undefined, rank: number, form?: st
   if (d === undefined) {
     let ppu = 0;
     try {
-      ppu = renderFpActor(id, { rank: r, pose: 'idle', tMs: 0, ...(form ? { form } : {}), seed: 0 }).pxPerUnit;
+      ppu = renderFpActor(id, { rank: r, pose: 'idle', tMs: 0, body: enemyBody(PRISTINE)!, ...(form ? { form } : {}), seed: ENEMY_PAINT_SEED }).pxPerUnit;
     } catch {
       ppu = 0;
     }
@@ -184,7 +193,7 @@ export function enemyGib(defId: string | undefined, part: string, rank: number, 
 export function enemyFace(defId: string | undefined, size: number, form?: string): FpSprite['buf'] {
   // the far rank's figure is ~65 px tall: its head fills a 16 px chip the way the side view's did
   const id = billboardOf(defId, form);
-  const s = renderFpActor(id, { rank: 3, pose: 'idle', tMs: 0, ...(form ? { form } : {}), seed: 0 });
+  const s = renderFpActor(id, { rank: 3, pose: 'idle', tMs: 0, body: enemyBody(PRISTINE)!, ...(form ? { form } : {}), seed: ENEMY_PAINT_SEED });
   const head = fpEnemyAnchor(id, 3, 'head');
   const cx = s.ox + head.right * s.pxPerUnit;
   const cy = s.oy - head.up * s.pxPerUnit + size * 0.08;

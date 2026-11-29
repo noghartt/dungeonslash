@@ -10,7 +10,7 @@ import { getDungeon } from '../../../data/dungeons';
 import type { DungeonId, RoomType } from '../../../data/ids';
 import type { Hero } from '../../../sim/types';
 import { cathedralTex, ossuaryTex } from '../../fp/scenes/assets';
-import { enemyClip, enemyFace, enemyGib, enemySprite, type EnemyPose } from './actors';
+import { PRISTINE, enemyClip, enemyFace, enemyGib, enemySprite, type EnemyPose } from './actors';
 import { BATTLE_HANDS_LIFT, BATTLE_HANDS_REST, ROOM_HORIZON, gameFrame } from './frame';
 import { heroClip, heroLookOf, heroView, type HeroAction } from './hero';
 import { placeFog, stagePlace, type PlaceSpec } from './place';
@@ -62,7 +62,7 @@ export function creatureWarmSteps(id: string): WarmStep[] {
   const steps: WarmStep[] = [];
   const label = `Waking the ${pretty(id)}`;
   // standing at every rank, its first cel and its face: what the first frame of a fight needs
-  for (const rank of [1, 2, 3, 4]) steps.push({ label, later: 0, run: () => void enemySprite(id, { rank, pose: 'idle', tMs: 0, seed: 0 }) });
+  for (const rank of [1, 2, 3, 4]) steps.push({ label, later: 0, run: () => void enemySprite(id, { rank, pose: 'idle', tMs: 0, body: PRISTINE }) });
   steps.push({
     label,
     later: 0,
@@ -80,7 +80,7 @@ export function creatureWarmSteps(id: string): WarmStep[] {
           label,
           later: 1 + k,
           run: () => {
-            for (let f = f0; f < Math.min(frames, f0 + 2); f++) enemySprite(id, { rank, pose, tMs: f * 100, seed: 0 });
+            for (let f = f0; f < Math.min(frames, f0 + 2); f++) enemySprite(id, { rank, pose, tMs: f * 100, body: PRISTINE });
           },
         });
       }

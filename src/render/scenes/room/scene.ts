@@ -14,7 +14,7 @@ import { gameStore } from '../../../app/store';
 import type { GameState, RunEvent } from '../../../sim/types';
 import { PAL } from '../../pixel/palette';
 import type { Scene, SceneContext } from '../../stage';
-import { enemyDistance, enemySprite } from '../fp/actors';
+import { PRISTINE, enemyDistance, enemySprite } from '../fp/actors';
 import { applyMind, edgePulse, mindOf, mindSway, sceneLook } from '../fp/common';
 import { COMPOSE_MS, ROOM_HORIZON, gameFrame } from '../fp/frame';
 import { addHeroLight, drawHeroView, heroClip, heroLookOf, heroView, type HeroLook, type PlayingClip } from '../fp/hero';
@@ -144,7 +144,7 @@ export class RoomScene implements Scene {
     const d = run?.room?.detail;
     if (d?.type === 'treasure' && d.mimic && d.mimicRevealed && run?.room?.phase === 'prompt') {
       const dist = enemyDistance('mimic', 2);
-      st.sprites.push({ sprite: enemySprite('mimic', { rank: 2, pose: 'idle', tMs: t, seed: run.room.seed }), x: st.camera.x + dist, y: st.camera.y, actor: true });
+      st.sprites.push({ sprite: enemySprite('mimic', { rank: 2, pose: 'idle', tMs: t, body: PRISTINE }), x: st.camera.x + dist, y: st.camera.y, actor: true });
     }
 
     st.camera = { ...st.camera, horizon: ROOM_HORIZON };
