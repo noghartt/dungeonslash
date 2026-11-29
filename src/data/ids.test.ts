@@ -50,8 +50,8 @@ describe('canonical ids', () => {
     expect(ids.BUILDINGS).toHaveLength(8);
     expect(ids.KEYSTONES).toHaveLength(8);
     expect(ids.SCREENS).toHaveLength(14);
-    expect(ids.MUSIC_TRACKS).toHaveLength(8);
-    expect(ids.SFX_IDS).toHaveLength(58);
+    expect(ids.MUSIC_TRACKS).toHaveLength(9);
+    expect(ids.SFX_IDS).toHaveLength(63);
     expect(ids.ENEMIES).toHaveLength(16);
     expect(ids.BOSSES).toHaveLength(7);
   });

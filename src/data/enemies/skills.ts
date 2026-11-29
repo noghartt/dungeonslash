@@ -108,12 +108,14 @@ const stress = (amount: number): Effect => ({ kind: 'stress', amount });
 /** ADR 0029: held under water for two own turns (suffocation `potency` and panic every turn). */
 const drown = (chance: number, potency?: number): Effect => (potency === undefined ? { kind: 'status', status: 'drowning', duration: 2, chance } : { kind: 'status', status: 'drowning', duration: 2, potency, chance });
 const frostbite = (chance: number): Effect => ({ kind: 'status', status: 'frostbite', duration: 2, chance });
+/** post-MVP item durability (ADR 0031): rust, acid and crushing blows wear the hero's gear beyond the blow itself. */
+const wears = (amount: number, what: 'armor' | 'weapon' | 'all' = 'armor'): Effect => ({ kind: 'wearGear', amount, what });
 const selfHeal = (min: number, max: number): Effect => ({ kind: 'heal', to: 'self', amount: { min, max, scale: 'none' } });
 
 export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   // === Ossuary ===================================================================================================
   atk('enemy_rusty_slash', 'Rusty Slash', 'slash', 4, 7, {
-    then: [bleed(0.2)],
+    then: [bleed(0.2), wears(1)],
     sfx: 'swing_light',
     log: ['{actor} drags a rusted edge across {target\'s} {part}.', '{actor\'s} notched blade chews into {target\'s} {part}.', 'Rust and bone-dust grind into {target\'s} {part} as {actor} cuts.'],
   }),
@@ -226,7 +228,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   atk('enemy_crushing_blow', 'Crushing Blow', 'blunt', 12, 17, {
     acc: 80,
     pierce: 0.3,
-    then: [stun(0.3), { kind: 'wound', wound: 'fracture', chance: 0.25 }],
+    then: [stun(0.3), { kind: 'wound', wound: 'fracture', chance: 0.25 }, wears(3)],
     cd: 3,
     anim: 'swing_heavy',
     sfx: 'bone_crunch',
@@ -491,7 +493,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   }),
   atk('enemy_swallow', 'Swallow', 'blunt', 11, 15, {
     acc: 78,
-    then: [stun(0.3), stress(4)],
+    then: [stun(0.3), stress(4), wears(2)],
     cd: 4,
     anim: 'bite',
     sfx: 'gore_squelch',
@@ -703,7 +705,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   atk('enemy_mimic_spit', 'Digestive Spit', 'blight', 5, 8, {
     target: FOE,
     acc: 88,
-    then: [blight(0.6, 2)],
+    then: [blight(0.6, 2), wears(3, 'all')],
     cd: 3,
     anim: 'breath',
     sfx: 'gore_squelch',
@@ -759,6 +761,8 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   // === Drowned Abbey (post-MVP, ADR 0029) ========================================================================
   // The abbey's own verbs: `drowning` (held under: suffocation and panic every turn), nets and coils that hamper
   // (negative buffs), tides that chill and DOUSE THE TORCH (`light` effects), and salt-water mending.
+  // Sounds: an explicit `sfx` wins over the audio director's cue by creature, so the abbey's own cues are named
+  // here where they fit (the gurgle of a drowning, the bell under water, the eel's lash, a net hitting the water).
   // --- drowned monk ---
   atk('enemy_bell_flail', 'Bell Flail', 'blunt', 8, 11, {
     anim: 'swing_heavy',
@@ -770,13 +774,13 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     then: [drown(0.75, 3), stress(4)],
     cd: 3,
     anim: 'slam',
-    sfx: 'gore_squelch',
+    sfx: 'sfx_drown_gurgle',
     log: ['{actor} folds swollen arms around {target} and bears down into the black water.', '{actor} takes {target} by the {part} and walks into the flood, as it once walked in itself.'],
   }),
   dread('enemy_drowned_toll', 'Drowned Toll', 6, 9, {
     cd: 4,
     anim: 'cast',
-    sfx: 'death_bell',
+    sfx: 'sfx_tide_bell',
     log: ['{actor} tolls its bell. The note comes up through the water, late, from far below.', 'The cracked bell rings once for {target}. Something under the floor counts it.'],
   }),
   // --- fishman ---
@@ -800,7 +804,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     'Cast Net',
     FOE,
     [{ kind: 'buff', name: 'Netted', turns: 2, positive: false, bonus: { modifiers: [{ target: 'dodge', kind: 'flat', value: -12 }, { target: 'speed', kind: 'more', value: -10 }] } }],
-    { cd: 4, anim: 'throw', sfx: 'debuff', log: ['{actor} throws a rotten net, corks and all, over {target}.', 'Wet cord and dead fish drop over {target\'s} shoulders; {actor} pulls the line tight.'] },
+    { cd: 4, anim: 'throw', sfx: 'sfx_splash_step', log: ['{actor} throws a rotten net, corks and all, over {target}.', 'Wet cord and dead fish drop over {target\'s} shoulders; {actor} pulls the line tight.'] },
   ),
   // --- abyssal priest ---
   atk('enemy_brine_bolt', 'Brine Bolt', 'frost', 6, 9, {
@@ -850,7 +854,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     ],
     cd: 3,
     anim: 'slam',
-    sfx: 'bone_crunch',
+    sfx: 'sfx_eel_lash',
     log: ['{actor} throws a loop of itself round {target\'s} {part} and tightens until something gives.', 'A coil thick as a thigh winds {target\'s} {part} and binds it to the body.'],
   }),
   atk('enemy_pull_under', 'Pull Under', 'blunt', 5, 8, {
@@ -858,7 +862,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     then: [drown(0.8, 3), stress(5)],
     cd: 4,
     anim: 'bite',
-    sfx: 'gore_squelch',
+    sfx: 'sfx_drown_gurgle',
     log: ['{actor} takes {target} by the {part} and sinks back into its hole, and {target} goes with it.', 'The eel drops like a rope let go. {target} is dragged down by the {part} into black water.'],
   }),
   atk('enemy_eel_thrash', 'Thrash', 'blunt', 5, 7, {
@@ -867,7 +871,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     then: [stun(0.15)],
     cd: 4,
     anim: 'slam',
-    sfx: 'hit_flesh',
+    sfx: 'sfx_eel_lash',
     log: ['{actor\'s} tail breaks the water and comes across {target\'s} {part} like a wet beam.', 'The whole length of {actor} whips round the chamber; {target\'s} {part} is in its way.'],
   }),
   // --- the Tidebound Abbess ---
@@ -883,14 +887,14 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     then: [drown(0.75, 3), stress(4)],
     cd: 3,
     anim: 'slam',
-    sfx: 'gore_squelch',
+    sfx: 'sfx_drown_gurgle',
     log: ['The skirt of {actor} opens into arms; they take {target} by the {part} and pull down.', '{actor\'s} tentacles close on {target\'s} {part}. "Kneel," she says, and the water rises to help.'],
   }),
   dread('enemy_bells_beneath', 'Bells Beneath', 8, 11, {
     target: FOES,
     cd: 4,
     anim: 'cast',
-    sfx: 'death_bell',
+    sfx: 'sfx_tide_bell',
     log: ['The little bells on {actor\'s} circlet ring, and under the floor the great ones answer.', '{actor} shakes her drowned bells. Every one of them is a name; one of them is {target\'s}.'],
   }),
   atk('enemy_flood_the_nave', 'Flood the Nave', 'frost', 5, 8, {
@@ -905,7 +909,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   util('enemy_call_the_drowned', 'Call the Drowned', SELF, [{ kind: 'summon', creature: 'drowned_monk', side: 'enemy', turns: 4 }], {
     cd: 6,
     anim: 'cast',
-    sfx: 'death_bell',
+    sfx: 'sfx_tide_bell',
     log: ['{actor} rings for compline. A brother stands up out of the flood, streaming, to keep the office.', 'One of her monks rises through the floor at {actor\'s} bell, bringing the water with him.'],
   }),
   atk('enemy_riptide', 'Riptide', 'slash', 4, 7, {
@@ -914,7 +918,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     then: [bleed(0.3)],
     cd: 2,
     anim: 'claw',
-    sfx: 'hit_flesh',
+    sfx: 'sfx_eel_lash',
     log: ['A tentacle lashes out of the water and its sucker-hooks open {target\'s} {part}.', '{actor\'s} skirt unravels across the nave; one arm of it flays {target\'s} {part}.'],
   }),
   atk('enemy_pearl_gaze', 'The Pearl Looks Back', 'occult', 9, 13, {

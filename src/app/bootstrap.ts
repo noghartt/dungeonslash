@@ -6,6 +6,7 @@ import { effect } from '@preact/signals';
 import { h, render } from 'preact';
 import { isDungeonId, isOriginId } from '../data/ids';
 import type { ScreenId } from '../data/ids';
+import type { GameState } from '../sim/types';
 import { createStage } from '../render/stage';
 import type { Stage } from '../render/stage';
 import { loadFonts } from '../ui/fonts';
@@ -18,6 +19,7 @@ import { installDebug } from './debug';
 import type { DebugHook } from './debug';
 import { PHASE_SCREEN } from './flow';
 import { applyHash, back, defaultSeed, game, navigate, phase, probeSim, reportError } from './game';
+import { installInput, isAction } from './input';
 import { installLifecycle } from './lifecycle';
 import { LOADING_FLAVOUR, loading, loadingActive, onLoadingError, runLoading } from './loading';
 import { installMobileShell } from './mobile';
@@ -26,7 +28,9 @@ import { pickScene } from './scenes';
 import { LoadingScene } from './scenes/loading';
 import { loadSettings, settings } from './settings';
 import { attachSound } from './sound';
-import { createGameSave, gameStore, run } from './store';
+import { GAME_SAVE_KEY, createGameSave, gameStore, run } from './store';
+import { GRAVEYARD_KEY, createGraveyard, createPermadeathGuard, graveyard, localDate, readSaveSlot } from './graveyard';
+import { defaultStorage } from '../core/save';
 import { bootJob, dungeonJob } from './warm';
 
 const AUTOSAVE_DELAY_MS = 250;
@@ -70,7 +74,14 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   }
 
   // --- saved game ---------------------------------------------------------------------------------------------
-  const saves = createGameSave();
+  const storage = defaultStorage();
+  const saves = createGameSave(storage);
+  // permadeath (ADR 0028): a fallen hunt is buried — tombstone + Graveyard entry written, then its save erased — and
+  // no tab ever saves a buried hunt again (graveyard.ts)
+  const graves = createGraveyard(storage);
+  graveyard.value = graves.load();
+  const guard = createPermadeathGuard({ graves, storage, today: () => localDate() });
+  const bury = (s: GameState): boolean => guard.bury(s);
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
   const saveNow = (): boolean => {
     if (saveTimer !== null) {
@@ -78,19 +89,32 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
       saveTimer = null;
     }
     const current = gameStore.get();
+    if (bury(current) || !guard.maySave(current)) return false;
     return current.hero ? saves.save(current) : false;
   };
 
   const debug = installDebug(win, { stage, save: saveNow, clearSave: () => saves.clear(), mobile });
 
   if (!fresh) {
-    const loaded = saves.load();
-    if (loaded.ok) gameStore.set(loaded.data);
+    // a tombstone in the slot (a buried permadeath hunt, ADR 0028) is no save: nothing to load, nothing to quarantine
+    const loaded = readSaveSlot(storage).kind === 'tombstone' ? ({ ok: false, reason: 'empty', message: 'a buried hunt' } as const) : saves.load();
+    // a permadeath hunt buried in another tab (or session) is never resumed
+    if (loaded.ok && guard.maySave(loaded.data)) gameStore.set(loaded.data);
+    else if (loaded.ok) console.warn('[save] not loaded: that permadeath hunt is buried');
     else if (loaded.reason !== 'empty') console.warn(`[save] not loaded (${loaded.reason}): ${loaded.message}`);
   }
-  gameStore.subscribe(() => {
+  bury(gameStore.get());
+  gameStore.subscribe((next) => {
+    // at once, not debounced: a reload or a killed tab right after the death must not find the hunt still saved
+    bury(next);
     if (saveTimer !== null) clearTimeout(saveTimer);
     saveTimer = setTimeout(saveNow, AUTOSAVE_DELAY_MS);
+  });
+  // another tab buried a hunt (or wrote the Graveyard): show it, and leave a living copy of a buried hunt
+  win.addEventListener('storage', (event) => {
+    if (event.key !== null && event.key !== GRAVEYARD_KEY && event.key !== GAME_SAVE_KEY) return;
+    graveyard.value = graves.load();
+    if (guard.buriedElsewhere(gameStore.get())) game.forgetHunt();
   });
   // saved when the page is hidden or left, silent while hidden, and audio unlocked by the first accepted gesture
   // (lifecycle.ts; a locked phone often never fires `pagehide`)
@@ -181,16 +205,24 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
     doc.documentElement.dataset.gore = settings.value.gore;
   });
 
+  // actions, rebinding, the gamepad and its focus navigation (ADR 0033)
+  installInput(win);
   win.addEventListener('keydown', (event) => {
-    // Escape closes a side screen, unless a modal is open (it handles Escape itself)
-    if (event.key === 'Escape' && !doc.querySelector('.ds-modal')) back();
-    // I: the hunter's equipment (the character sheet's Equipment tab) from any screen of a game; again closes it.
+    // back (Escape) closes a side screen, unless a modal is open (it handles back itself)
+    if (isAction(event, 'back') && !doc.querySelector('.ds-modal')) back();
+    // sheet (I): the hunter's equipment (the character sheet's Equipment tab) from any screen of a game; again closes it.
     // (C in the village and E in the dungeon HUDs are the UI's own keys for the same sheet.)
     const target = event.target as HTMLElement | null;
     const typing = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
-    if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat && (event.key === 'i' || event.key === 'I') && !doc.querySelector('.ds-modal') && !loadingActive.peek()) {
+    if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat && !event.defaultPrevented && isAction(event, 'sheet') && !doc.querySelector('.ds-modal') && !loadingActive.peek()) {
       if (route.peek().screen === 'character') back();
       else if (gameStore.get().hero) navigate('character', { tab: 'equipment' });
+    }
+    // menu (the pad's Start outside a fight): the settings, again closes them
+    if (!typing && isAction(event, 'menu') && !event.defaultPrevented && !doc.querySelector('.ds-modal') && !loadingActive.peek()) {
+      const screen = route.peek().screen;
+      if (screen === 'settings') back();
+      else if (screen !== 'battle') navigate('settings');
     }
   });
 

@@ -247,6 +247,12 @@ new map, keep everything) or `extract(state, 'boss')`.
 
   So a death still costs half a proper treatment, the lost kit and a trauma. It never beats paying the Surgeon, a
   broke hero is never stuck, and one death never empties the Vault.
+* **Permadeath** (post-MVP, ADR 0028; `GameState.mode === 'permadeath'`, set only by `newGame({ mode })`, missing =
+  standard): `die` loses the carried gear and coins as above, then stops — no trauma, no patch-up, no fee or debt, no
+  burial kit (`dieForGood`). The run ends `dead` with `RunSummary.permadeath = true` and the log line "No one comes
+  down for you. The dead stay dead."; `returnToVillage` refuses (`invalid`). `isFallen(state)` and
+  `fallenRecord(state)` (`src/sim/run/permadeath.ts`) give the app what it needs to erase the save and write the
+  Graveyard entry (`src/app/graveyard.ts`). The bot, `sim:fuzz`, `sim:balance` and `sim:expeditions` play standard.
 * **returnToVillage**: deposit coins (pouch coins after a death), clear `foundThisRun`, full HP (mangled limbs stay
   at 0 until treated), statuses and the Death's Door recovery cleared, the virtue fades, `meta.expeditions` + 1,
   shops restocked.
@@ -262,7 +268,8 @@ Invariant outside fights: `scrolls.length === scrollSlots`, or longer only up to
 ## 6. Economy (`src/data/shops`, `sim/village`)
 
 Prices come from `itemValue` (sim-items): **buy** = ⌈value(1 unit) × buyPct⌉ × (1 + priceMod%), **sell** =
-⌊value(1 unit) × sellPct⌋ (≥ 1) per unit × units, 0 when the shop does not buy that kind. Sold items become **buyback** offers until the next restock (last 12) at exactly the sale price per unit (any
+⌊value(1 unit) × sellPct⌋ (≥ 1) per unit × units, 0 when the shop does not buy that kind; both at market pressure 0
+(a base the hero traded moves them, §6.2). Sold items become **buyback** offers until the next restock (last 12) at exactly the sale price per unit (any
 number of the units): selling and buying back is gold-neutral. A purchase must land whole (a partial stack merge is
 `no_space`). Village shops use banked gold and only work in the village;
 the peddler trades in carried `gold_coins` inside its room.
@@ -270,8 +277,8 @@ the peddler trades in carried `gold_coins` inside its room.
 | Shop | buy % | sell % | Buys | Staples (unlimited) | Random stock per restock |
 |---|---|---|---|---|---|
 | market (Pale Market) | 100 | 35 | everything | ration, torch_bundle, bandage, torch, lantern, rope_belt, satchel, the cheapest weapon and armour of each class (rusted_shortsword, hatchet, wooden_buckler, tattered_robe, hood, trousers, boots, gloves) | 1–2 armour, 0–1 jewellery, 1–2 of coin_purse / crypt_key / lantern |
-| smithy (Iron & Ichor) | 110 | 45 | weapon, offhand, armour, jewellery, rune | every origin kit (R4: longsword, kite_shield, chainmail, serrated_cleaver, flintlock_pistol, hunter_coat, ritual_dagger, grimoire_catalyst, gravedigger_shovel, lantern) + rusted_shortsword, hatchet, mace, spear, wooden_buckler, leather_jerkin, leather_greaves | 3–5 weapons, 1–2 off-hands, 3–4 armour (common 60 / magic 32 / rare 8), 0–1 rune |
-| apothecary | 110 | 45 | consumable, ammo, oil | bandage, tourniquet, splint, antiseptic, smelling_salts, blood_vial, antidote, ration, torch_bundle, quicksilver_bullets, **return_bell** (the one sure way out, always for sale) | 2–4 of greater_blood_vial / laudanum / field_surgery_kit / fire_bomb / throwing_knives, 1–3 oils, 0–1 apothecary_box |
+| smithy (Iron & Ichor) | 110 | 45 | weapon, offhand, armour, jewellery, rune | every origin kit (R4: longsword, kite_shield, chainmail, serrated_cleaver, flintlock_pistol, hunter_coat, ritual_dagger, grimoire_catalyst, gravedigger_shovel, lantern) + rusted_shortsword, hatchet, mace, spear, wooden_buckler, leather_jerkin, leather_greaves, repair_kit | 3–5 weapons, 1–2 off-hands, 3–4 armour (common 60 / magic 32 / rare 8), 0–1 rune |
+| apothecary | 110 | 45 | consumable, ammo, oil | bandage, tourniquet, splint, antiseptic, smelling_salts, blood_vial, antidote, ration, torch_bundle, quicksilver_bullets, **return_bell** (the one sure way out, always for sale), field_surgery_kit, repair_kit | 2–4 of greater_blood_vial / laudanum / field_surgery_kit / fire_bomb / throwing_knives, 1–3 oils, 0–1 apothecary_box |
 | scriptorium | 115 | 45 | scroll, tome | scroll_case, grimoire_catalyst, ritual_dagger, occult_vestments | 3–5 scrolls, 0–1 tome |
 | vault | 110 | 40 | container, belt, backpack | containers, leather_belt, rucksack | 0–2 of bandolier / gravedigger_pack / pilgrim_reliquary |
 | chapel (Chapel of Ash) | 100 | 40 | valuable | lethe_water | 1–2 holy_water |
@@ -291,6 +298,7 @@ seed and `meta.expeditions`). Starting gold: 250 (`STARTING_GOLD`).
 | vault | `pouch_upgrade`: secure pouch 2×2 → 3×3 (`VillageState.pouchLevel` owns the size) | 600 |
 | smithy | `socket_rune` (spends the rune item) | 75 |
 | smithy | `unsocket_rune` (the rune comes back as an item) | 120 |
+| smithy | `repair_all` / `repair_item` (post-MVP, ADR 0031): mend every damaged owned item / one | Σ ⌈ whole value × missing fraction × 0.5 ⌉ (`repairPrice`) |
 | chapel | `stress_relief`: stress → 0 | 40 + stress |
 | chapel | `cure_affliction` | 250 |
 | chapel | `cure_trauma` (negative traumas) | `TraumaDef.cureCost` (fallback 300) |
@@ -303,9 +311,44 @@ the internal `bankCarriedCoins`; in a dungeon coins stay at risk); `withdrawCoin
 `gold_coins` for the peddler. Every multi-step village action runs on a copy and commits only on success
 (`transact`), so a failed action leaves the state untouched.
 
+### 6.2 The flea market and price pressure (`sim/village/market.ts`, ADR 0032)
+
+**Pressure** per item base, −50 … +20 percent points (`VillageState.market.pressure`, missing = 0). During a visit
+trades are counted in `pending`: a sale to any merchant (peddler included) or on the flea board −1 per sale (a stack
+is one sale), a purchase of a non-staple +1; a shop's common staples count nothing, and buying a sold lot back in
+full cancels its −1. At every restock
+(`restockShops` → `tickMarket`): buyers first, then `p ← trunc(p / 2) + 8 × pending`, clamped; the last 8 values of a
+base that moved are kept in `history` (a base whose points are all 0 is forgotten). Prices never change inside a visit.
+
+| Price | Formula (p = pressure of the base) |
+|---|---|
+| merchant pays (sell) | ⌊value × sellPct × (100 + p) / 10 000⌋ (≥ 1) per unit; charity 1 |
+| merchant asks (buy) | ⌈value × buyPct × (100 + max(0, p)) / 10 000⌉ × (1 + priceMod %) × debt; a shop's common staples at list |
+| flea fair value | round(value × 55 % × (100 + p) %), ≥ 1, whole stack (value includes durability, ADR 0031) |
+| listing fee | ⌈fair × 4 % × (ask / fair)⁴⌉, ≥ 1 (−20 %: 2 %, fair 4 %, +20 % 8 %, +50 % 20 %, +150 % 157 %) |
+| buyer chance per restock | curve at ask / (fair × premium): 0.5 → 98 %, 0.8 → 90 %, 1 → 55 %, 1.2 → 36 %, 1.5 → 20 %, 2 → 6 %, ≥ 2.5 → 0 (linear between) |
+| premium | rare 1.1, relic 1.25, set piece ≥ 1.15, cursed 0.85, else 1 |
+
+**The board** (Pale Market, village only): `listItem(state, itemId, ask)` takes a Vault item (nested containers in the
+Vault too; not charity or coin; containers empty), ask 1 … 3 × fair, pays the fee from banked gold and holds the item
+in `market.listings` (≤ 12). `withdrawListing` puts it back in the Vault (fee kept) through `placeInStash` (merge, then split into Vault-sized
+stacks with fresh ids, all or nothing); `relistListing` sets a new ask
+for a new fee. At the restock each `listed` listing rolls once (seed: save seed, `flea`, expedition, listing id): sold,
+the ask is banked through `bankGold` (half to a death debt, ADR 0007) and counts as a sale; not sold, it becomes
+`unsold` until relisted or withdrawn. `market.report` (sold lines, unsold count, `seen`) feeds the board's "while you
+were away" box and a village notice until `dismissMarketReport`.
+
+**No arbitrage**: the expected flea income of any ask is below what buying the item from a merchant costs at a −25 %
+price modifier (worst case 64 %), and so is relisting until it sells, `ask − fee / chance` (worst 95 %, a relic),
+also for a staple bought at list before its pressure rose (`market.test.ts`).
+
 ## 7. Bot and invariants (`sim/run/bot.ts`, `sim/run/invariants.ts`)
 
-`createBot(seed, policy?)`, `botStep(state, bot)` (exactly one public-API action), `playExpedition(state, bot)`;
+`createBot(seed, policy?)`, `botStep(state, bot)` (exactly one public-API action), `playExpedition(state, bot)`.
+Durability (ADR 0031): in the village the bot has everything repaired when it keeps its reserve, else the most worn
+equipped pieces below 70 % one by one (`BOT_REPAIR_BELOW`); its supplies end with one `repair_kit`, used on the road
+when a piece it wears turns worn or broken. A sprung trap that is not dodged wears every armour piece by 4
+(`springTrap`);
 `checkInvariants(state)`: JSON safety + round trip, `validateBody`, `validateLevel`, grid bounds / overlap, unique
 item ids across hero, stash, loot and shops, gold / HP / stress / light / hunger ranges, room phase ⇔ fight, run
 status ⇔ room. The integration test (`sim/run/expedition.test.ts`) plays many seeded expeditions and asserts the

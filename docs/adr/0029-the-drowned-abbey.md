@@ -154,7 +154,9 @@ of the Tide; they drop only from the abbey's own tables, so no other loot roll c
   heroes that moves the level-16 tier will show here first.
 * The Abbess's art has one form. Her phases change her name, her skills and her numbers, not her billboard; a
   phase art (`tidebound_abbess_<form>`, which `billboardOf` would pick up by itself) is open.
-* Music: the abbey has no track of its own in this change (`DungeonDef.music` is still the Ossuary's id, and the
-  audio director picks the track by dungeon id, not from the def). The audio work adds `dungeon_abbey`.
+* Sound is the audio work's (`dungeon_abbey`, five `sfx_*` cues): the director picks the track by dungeon id and
+  a skill cue by creature; `DungeonDef.music` names the track, and the abbey's skills name a cue of their own
+  where one fits (`sfx_drown_gurgle` for the three that drown, `sfx_tide_bell` for the bells, `sfx_eel_lash` for
+  coil, thrash and riptide, `sfx_splash_step` for the net), since an explicit `sfx` wins over the creature's.
 * Flooded rooms have no upside. A reason to walk through water (better loot in it, as in the dark) would make the
   marks on the map a choice rather than a warning.

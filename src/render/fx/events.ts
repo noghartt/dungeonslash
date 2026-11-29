@@ -235,6 +235,7 @@ export function fxForCombatEvent(e: CombatEvent, ctx: EventLook = {}): Descripto
     case 'light':
     case 'xp':
     case 'loot':
+    case 'itemWorn': // post-MVP item durability: the log line and the sound carry it
     case 'combatEnd':
     case 'log':
       return [];

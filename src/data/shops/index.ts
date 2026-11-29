@@ -32,7 +32,7 @@ export const SHOP_DEFS: readonly ShopDef[] = [
     keeper: 'Brother Anvil',
     barks: ['Steel remembers every skull it split.', 'Bring me runes and I will wake your blade.', 'That edge is a disgrace. Buy another.'],
     // R4 (#709): every origin's kit tools are always in stock (templar, hunter, occultist, gravedigger)
-    staples: ['rusted_shortsword', 'hatchet', 'mace', 'spear', 'longsword', 'kite_shield', 'serrated_cleaver', 'flintlock_pistol', 'ritual_dagger', 'grimoire_catalyst', 'gravedigger_shovel', 'lantern', 'wooden_buckler', 'leather_jerkin', 'leather_greaves', 'chainmail', 'hunter_coat'],
+    staples: ['rusted_shortsword', 'hatchet', 'mace', 'spear', 'longsword', 'kite_shield', 'serrated_cleaver', 'flintlock_pistol', 'ritual_dagger', 'grimoire_catalyst', 'gravedigger_shovel', 'lantern', 'wooden_buckler', 'leather_jerkin', 'leather_greaves', 'chainmail', 'hunter_coat', 'repair_kit'], // repair_kit: post-MVP item durability
     stock: [
       { kinds: ['weapon'], count: [3, 5], rarities: { common: 60, magic: 32, rare: 8 } },
       { kinds: ['offhand'], count: [1, 2], rarities: { common: 65, magic: 30, rare: 5 } },
@@ -50,7 +50,7 @@ export const SHOP_DEFS: readonly ShopDef[] = [
     name: 'The Apothecary',
     keeper: 'Mistress Hollow',
     barks: ['A tincture for every wound. Mostly.', 'Do not drink the green one before supper.', 'Bleeding? Splendid. I have just the thing.'],
-    staples: ['bandage', 'tourniquet', 'splint', 'antiseptic', 'smelling_salts', 'blood_vial', 'antidote', 'ration', 'torch_bundle', 'quicksilver_bullets', 'return_bell', 'field_surgery_kit'],
+    staples: ['bandage', 'tourniquet', 'splint', 'antiseptic', 'smelling_salts', 'blood_vial', 'antidote', 'ration', 'torch_bundle', 'quicksilver_bullets', 'return_bell', 'field_surgery_kit', 'repair_kit'], // repair_kit: post-MVP item durability
     stock: [
       { baseIds: ['greater_blood_vial', 'laudanum', 'field_surgery_kit', 'fire_bomb', 'throwing_knives'], count: [2, 4] },
       { kinds: ['oil'], count: [1, 3] },

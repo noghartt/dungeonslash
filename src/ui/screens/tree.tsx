@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isNotImplemented } from '../../core/errors';
 import { appEvents, back, game, navigate } from '../../app/game';
+import { isAction } from '../../app/input/bindings';
 import type { ScreenProps } from '../../app/router';
 import { hero as heroSignal, run as runSignal, state as stateSignal } from '../../app/store';
 import { uiSound } from '../../app/ui-sound';
@@ -18,7 +19,7 @@ import { carriedItems } from '../../sim/inventory';
 import { useItem } from '../../sim/run';
 import { allocateNodeIn, allocatePathIn, buildAccess, canAllocate, canRefundIn, pathToNode, runStatContext } from '../../sim/stats';
 import type { FailReason, Hero, Result, StatContext, TreeNodeId } from '../../sim/types';
-import { Button, Modal, Panel, hideTooltip, showTooltip, viewRect } from '../base';
+import { Button, Modal, Panel, hideTooltip, hintSuffix, showTooltip, viewRect } from '../base';
 import { DEFAULT_ZOOM, NodeTooltip, TreeLegend, TreeView, ZOOMS, conditionalLines, nodeStates, reasonText, searchNodes, treeDelta } from '../tree';
 import type { TreeViewControl } from '../tree';
 import '../tree/tree.css';
@@ -229,9 +230,9 @@ export function TreeScreen({ params }: ScreenProps) {
   return (
     <div class="ds-screen ds-tree-screen" data-testid="tree-screen" onKeyDown={(e) => {
       const target = e.target as HTMLElement;
-      if (target.tagName === 'INPUT') return;
-      if (e.key === '+' || e.key === '=') control.current?.zoomBy(1);
-      else if (e.key === '-') control.current?.zoomBy(-1);
+      if (target.tagName === 'INPUT' || e.defaultPrevented) return;
+      if (isAction(e, 'zoomIn')) control.current?.zoomBy(1);
+      else if (isAction(e, 'zoomOut')) control.current?.zoomBy(-1);
     }}>
       <TreeView
         states={states}
@@ -297,10 +298,10 @@ export function TreeScreen({ params }: ScreenProps) {
         <Button testid="tree-refund" size="small" disabled={locked} selected={refund && !locked} onClick={() => setRefund(!refund)} title="Forget allocated nodes with Lethe Water">
           Forget ×{letheCount}
         </Button>
-        <Button testid="tree-zoom-out" size="small" disabled={zoom <= 0} onClick={() => control.current?.zoomBy(-1)} title="Zoom out (-)">
+        <Button testid="tree-zoom-out" size="small" disabled={zoom <= 0} onClick={() => control.current?.zoomBy(-1)} title={`Zoom out${hintSuffix('zoomOut')}`}>
           −
         </Button>
-        <Button testid="tree-zoom-in" size="small" disabled={zoom >= ZOOMS.length - 1} onClick={() => control.current?.zoomBy(1)} title="Zoom in (+)">
+        <Button testid="tree-zoom-in" size="small" disabled={zoom >= ZOOMS.length - 1} onClick={() => control.current?.zoomBy(1)} title={`Zoom in${hintSuffix('zoomIn')}`}>
           +
         </Button>
         <Button testid="tree-legend-toggle" size="small" selected={legend} onClick={() => setLegend(!legend)} title="Show / hide the legend">

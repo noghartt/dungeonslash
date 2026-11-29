@@ -587,6 +587,11 @@ export const UNIQUE_ITEM_BASES = [
 ] as const;
 export type UniqueItemBaseId = (typeof UNIQUE_ITEM_BASES)[number];
 
+// --- post-MVP item durability (ADR 0031): the field repair kit (a consumable, `repairGear`) ---
+export const REPAIR_BASES = ['repair_kit'] as const;
+export type RepairBaseId = (typeof REPAIR_BASES)[number];
+// --- end post-MVP item durability ---
+
 /** `scroll_<spellId>` / `tome_<spellId>` (GDD §7.5 "Spells"). */
 export type ScrollBaseId = `scroll_${SpellId}`;
 export type TomeBaseId = `tome_${SpellId}`;
@@ -620,6 +625,7 @@ export const ITEM_BASES = [
   ...VALUABLE_BASES,
   ...PROSTHETICS,
   ...UNIQUE_ITEM_BASES,
+  ...REPAIR_BASES, // post-MVP item durability
 ] as const;
 export type ItemBaseId =
   | MainHandBaseId
@@ -643,7 +649,8 @@ export type ItemBaseId =
   | KeyBaseId
   | ValuableBaseId
   | ProstheticId
-  | UniqueItemBaseId;
+  | UniqueItemBaseId
+  | RepairBaseId; // post-MVP item durability
 
 // ---------------------------------------------------------------------------------------------------------------
 // §8 Passive tree
@@ -863,6 +870,8 @@ export const MUSIC_TRACKS = [
   'boss',
   'victory',
   'death',
+  // --- post-MVP drowned abbey audio ---
+  'dungeon_abbey',
 ] as const;
 export type MusicTrackId = (typeof MUSIC_TRACKS)[number];
 
@@ -926,6 +935,12 @@ export const SFX_IDS = [
   'boss_roar',
   'victory_sting',
   'descend',
+  // --- post-MVP drowned abbey audio ---
+  'sfx_water_drip',
+  'sfx_splash_step',
+  'sfx_eel_lash',
+  'sfx_drown_gurgle',
+  'sfx_tide_bell',
 ] as const;
 export type SfxId = (typeof SFX_IDS)[number];
 
@@ -1099,6 +1114,10 @@ export const SERVICES = [
   'treat_wound',
   'fit_prosthetic',
   'eye_transplant',
+  // --- post-MVP item durability (ADR 0031) ---
+  'repair_item',
+  'repair_all',
+  // --- end post-MVP item durability ---
 ] as const;
 export type ServiceId = (typeof SERVICES)[number];
 
@@ -1114,6 +1133,10 @@ export const SERVICE_BUILDING = {
   treat_wound: 'surgeon',
   fit_prosthetic: 'surgeon',
   eye_transplant: 'surgeon',
+  // --- post-MVP item durability (ADR 0031) ---
+  repair_item: 'smithy',
+  repair_all: 'smithy',
+  // --- end post-MVP item durability ---
 } as const satisfies Record<ServiceId, BuildingId>;
 
 /** Tabs of the character screen (GDD §11). */

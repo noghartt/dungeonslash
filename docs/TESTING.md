@@ -109,6 +109,15 @@ gated browser: finger down does not start the context, finger up does), the mani
 `mobile-touch-tree` (pinch, pan, pick, allocate) and `mobile-touch-run` (map, battle) — they set up the phone
 themselves and use `scripts/scenarios/touch-lib/` (CDP touches, pinch); any mouse or keyboard input fails them.
 
+**Gamepad** (ADR 0033): headless Chrome has no pad, so `scripts/scenarios/pad-lib/pad.mjs` stubs one in the page —
+`connectPad(t)` replaces `navigator.getGamepads()` with a standard-mapping pad and fires `gamepadconnected`;
+`press(t, 'a' | 'b' | 'x' | 'y' | 'lb' | 'rb' | 'lt' | 'rt' | 'select' | 'start' | 'up' | 'down' | 'left' | 'right')`
+holds a button for a few frames (the game polls once per animation frame) and releases it; `focused(t)` reads the
+focused element and whether the focus ring is up; `padGoto(t, testid)` walks the focus there with the D-pad and fails
+if it cannot. `gamepad-navigate` drives title → new hunt → village → market (pick / carry / rotate / drop, buy by
+carrying, item menu) → settings tabs → tree nodes → battle pause and speed with it; `input-rebind` covers Settings →
+Controls with the keyboard.
+
 Rule for UI workers: **ship one scenario per feature** with your feature, add `data-testid` to every interactive
 element, keep scenarios seeded (`?seed=N`, `t.newGame({seed})`, `t.loadState(state)` to jump into a situation).
 `pnpm verify` runs **all** non-slow scenarios in `scripts/scenarios/` (a scenario exporting `slow = true` is skipped by default; `pnpm e2e --slow | --only-slow | <name>` runs it) (so a merge cannot hide a broken feature flow; keep each scenario fast and deterministic): `boot`, `playthrough` (the whole loop as a player: shop → Gate → Ossuary → every room, fights through the real battle scene at 4× → boss/death/extraction → sell + treat → a second expedition; asserts the run and battle HUDs equal the state at checkpoints and no `__ds.errors`; `PLAYTHROUGH_SEED` / `PLAYTHROUGH_ORIGIN` soak other games), `shell-walk` (new game → village → settings → gate → dungeon, the placeholder flow while the sim is stubbed, save + reload + Continue) and every feature scenario (`run-abbey`: the Drowned Abbey from the locked Gate to the Abbess's High Tide, ADR 0029); run one by name with `pnpm e2e <name>`. Driver helpers for the shell: `t.phase()`, `t.waitForPhase(name)`, `t.reload()`.

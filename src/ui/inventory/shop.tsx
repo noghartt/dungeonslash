@@ -6,7 +6,7 @@
  *
  * Test ids: `shop-panel`, `shop-gold`, `shop-tab-<stock|buyback|services>`, `shop-offer-<itemId>`,
  * `shop-item-<itemId>` (the draggable offer), `shop-buy-<itemId>`, `shop-buyback-<itemId>`, `shop-rebuy-<itemId>`,
- * `shop-sell` (the sell counter), `shop-service-<i>`, `shop-closed`.
+ * `shop-sell` (the sell counter), `shop-service-<i>`, `shop-closed`; the market's `shop-tab-flea` (flea.tsx).
  */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -16,7 +16,7 @@ import { state } from '../../app/store';
 import type { BuildingId, ShopId } from '../../data/ids';
 import { getShop } from '../../data/shops';
 import { countItems, findItem } from '../../sim/inventory';
-import { baseOf, itemName, itemValue } from '../../sim/items';
+import { baseOf, durabilityOf, itemName, itemValue, maxDurability, wearState } from '../../sim/items';
 import { buy, buyPrice, getShopState, listServices, sell, sellPrice, treat } from '../../sim/village';
 import type { GameState, ItemInstance, ServiceOffer, ShopOffer, ShopState } from '../../sim/types';
 import { Button, Modal, Panel, Tabs, isTouch } from '../base';
@@ -30,6 +30,7 @@ import { CELL } from './icon-source';
 import { ItemTile } from './item-tile';
 import { KIND_LABELS, reasonText } from './labels';
 import { useInventoryLayer } from './layer';
+import { FleaBoard, FleaZone } from './flea';
 
 
 /** Money this shop takes: banked gold in the village, carried coins for the peddler. */
@@ -201,6 +202,8 @@ export function serviceTargetText(s: GameState, offer: ServiceOffer): { itemId: 
 function ServiceRow({ offer, index, purse }: { offer: ServiceOffer; index: number; purse: number }) {
   const poor = offer.price > purse;
   const target = serviceTargetText(state.value, offer);
+  // post-MVP item durability (ADR 0031): a repair row shows how worn its item is
+  const repairing = offer.service === 'repair_item' && target ? (findItem(state.value, target.itemId)?.item ?? null) : null;
   return (
     <div
       class={`shop-service ${offer.enabled ? '' : 'shop-service--off'}`}
@@ -226,6 +229,7 @@ function ServiceRow({ offer, index, purse }: { offer: ServiceOffer; index: numbe
           </div>
         )}
         <div class="shop-offer__sub">{offer.enabled ? partWords(offer.description) : offer.disabledReason === 'unavailable' || !offer.disabledReason ? 'Nothing to mend' : reasonText(offer.disabledReason)}</div>
+        {repairing && <RepairBar item={repairing} />}
       </div>
       <span class={`shop-offer__price ${poor ? 'inv-unmet' : 'inv-gold'}`}>{offer.price}g</span>
       <Button testid={`shop-service-${index}`} size="small" disabled={!offer.enabled || poor} sound={null} onClick={() => perform('treat', (s) => treat(s, offer.service, offer.target), 'purchase', true)}>
@@ -317,7 +321,7 @@ export interface ShopPanelProps {
   class?: string;
 }
 
-type ShopTab = 'stock' | 'buyback' | 'services';
+type ShopTab = 'stock' | 'buyback' | 'services' | 'flea';
 
 export function ShopPanel({ shopId, building, actions, class: cls }: ShopPanelProps) {
   const layer = useInventoryLayer();
@@ -336,8 +340,13 @@ export function ShopPanel({ shopId, building, actions, class: cls }: ShopPanelPr
     tabs.push({ id: 'buyback', label: `Buy back ${shop.buyback.length}`, disabled: shop.buyback.length === 0 });
   }
   if (services.length) tabs.push({ id: 'services', label: 'Services' });
+  // post-MVP flea market (ADR 0032): the Pale Market's board, village only
+  const flea = shopId === 'market' && !!shop && !s.run;
+  if (flea) tabs.push({ id: 'flea', label: 'Flea' });
   const serviceFirst = services.length > 0 && (building === 'chapel' || building === 'surgeon' || !shop?.offers.length);
-  const [tab, setTab] = useState<ShopTab>(serviceFirst ? 'services' : 'stock');
+  const report = s.village.market?.report;
+  const fleaFirst = flea && !!report && !report.seen;
+  const [tab, setTab] = useState<ShopTab>(fleaFirst ? 'flea' : serviceFirst ? 'services' : 'stock');
   const active = tabs.find((x) => x.id === tab && !x.disabled)?.id ?? tabs[0]?.id ?? 'stock';
   const zoneId = `sell:${shopId}`;
   const [quote, setQuote] = useState<SaleQuote | null>(null);
@@ -398,9 +407,11 @@ export function ShopPanel({ shopId, building, actions, class: cls }: ShopPanelPr
             {active === 'stock' && shop && !shop.offers.length && <div class="inv-none">Sold out until the next expedition.</div>}
             {active === 'buyback' && shop && shop.buyback.map((o) => <OfferRow key={o.item.id} shopId={shopId} offer={o} buyback purse={purse} />)}
             {active === 'services' && services.map((o, i) => <ServiceRow key={`${o.service}-${i}`} offer={o} index={i} purse={purse} />)}
+            {active === 'flea' && flea && <FleaBoard />}
             {!hasStock && !services.length && <div class="inv-none">Nothing for sale.</div>}
           </ScrollList>
-          {shop !== undefined && shop !== null && (
+          {active === 'flea' && flea && <FleaZone />}
+          {shop !== undefined && shop !== null && active !== 'flea' && (
             <div
               class={`shop-sell ${selling ? 'shop-sell--armed' : ''} ${over ? (over.ok ? 'shop-sell--ok' : 'shop-sell--bad') : ''}`}
               data-drop="zone"
@@ -415,5 +426,19 @@ export function ShopPanel({ shopId, building, actions, class: cls }: ShopPanelPr
       {quote && quote.shopId === shopId && <SaleConfirmModal quote={quote} onClose={() => setQuote(null)} />}
       {layer}
     </Panel>
+  );
+}
+
+/** post-MVP item durability (ADR 0031): the durability left on a repair row's item. */
+function RepairBar({ item }: { item: ItemInstance }) {
+  const max = maxDurability(item);
+  if (max <= 0) return null;
+  const current = durabilityOf(item);
+  return (
+    <div class={`shop-repair inv-dur--${wearState(item) ?? 'whole'}`} data-testid={`shop-repair-bar-${item.id}`} data-durability={current} data-max={max}>
+      <div class="inv-dur__bar">
+        <div class="inv-dur__fill" style={{ width: `${Math.round((100 * current) / max)}%` }} />
+      </div>
+    </div>
   );
 }

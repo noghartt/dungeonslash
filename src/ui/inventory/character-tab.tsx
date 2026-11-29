@@ -8,7 +8,8 @@ import { TAGS } from '../../data/ids';
 import { getItemBase } from '../../data/items';
 import { SET_DEFS, SYNERGIES } from '../../data/sets';
 import { equipmentSynergies } from '../../sim/items';
-import { inputKind } from '../base';
+import { modality } from '../../app/input/modality';
+import { hintText, inputKind } from '../base';
 import { InventoryPanel, Well } from './panel';
 
 function Bonds() {
@@ -66,7 +67,9 @@ function GearTab() {
       <div class="inv-gear-tab__help">
         {inputKind.value === 'touch'
           ? 'Drag to equip or swap · tap for details · hold for more (rotate, send away, split)'
-          : 'Drag to equip or swap · R rotates · double click sends it away · right click for more · Shift compares'}
+          : modality.value === 'pad'
+            ? `${hintText('confirm')} picks up and puts down · ${hintText('rotate')} rotates · ${hintText('back')} puts back · ${hintText('itemMenu')} for more`
+            : `Drag to equip or swap · ${hintText('rotate') || 'the menu'} rotates · double click sends it away · right click for more · ${hintText('compare') || 'the menu'} compares`}
       </div>
     </div>
   );

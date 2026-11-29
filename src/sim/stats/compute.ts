@@ -12,7 +12,7 @@ import { getOrigin } from '../../data/origins';
 import { findTreeNode } from '../../data/tree';
 import { BLIND_SOURCE, bodyBonuses, usableHands } from '../body';
 import { carriedItems } from '../inventory';
-import { baseOf, equipmentBonuses, equipmentSynergies, itemArmor } from '../items';
+import { baseOf, equipmentBonuses, equipmentSynergies, isBroken, itemArmor } from '../items';
 import type {
   Attributes,
   Bonus,
@@ -77,10 +77,18 @@ function hasEquipment(eq: Equipment): boolean {
 
 /**
  * The equipment whose bonuses apply: items held by an unusable hand do not count (GDD §4.1: "items in that hand
- * unusable"; a two-hander needs both hands). Returns the hero's own object when nothing is dropped.
+ * unusable"; a two-hander needs both hands), nor do broken items (ADR 0031). Returns the hero's own object when
+ * nothing is dropped.
  */
 export function effectiveEquipment(hero: Hero): Equipment {
-  const eq = hero.inventory.equipment;
+  const all = hero.inventory.equipment;
+  // post-MVP durability (ADR 0031): a broken piece stays in its slot but gives nothing until repaired.
+  let eq = all;
+  for (const slot of EQUIP_SLOTS) {
+    if (!isBroken(all[slot])) continue;
+    if (eq === all) eq = { ...all };
+    eq[slot] = null;
+  }
   const main = eq.mainHand;
   const off = eq.offHand;
   if (!main && !off) return eq;

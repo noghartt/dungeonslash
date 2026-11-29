@@ -666,7 +666,9 @@ export type UiName =
   | 'gold' | 'light' | 'ration' | 'torch' | 'lock' | 'key' | 'rotate' | 'weight' | 'skull' | 'heart' | 'essence' | 'stress'
   | 'eye' | 'hand' | 'search' | 'flee' | 'pause' | 'play' | 'speed' | 'close' | 'check' | 'warn' | 'arrow_up' | 'arrow_down'
   | 'arrow_left' | 'arrow_right' | 'plus' | 'minus' | 'info' | 'sort' | 'trash' | 'bag' | 'sword' | 'shield' | 'scroll'
-  | 'level' | 'xp' | 'depth' | 'hunger' | 'bell';
+  | 'level' | 'xp' | 'depth' | 'hunger' | 'bell'
+  // post-MVP title extras (ADR 0028)
+  | 'github';
 
 const ARROW = `
     ....W.....
@@ -1003,6 +1005,18 @@ const UI_ROWS: Record<UiName, string> = {
     .ZZZYYYy..
     ZZZZYYYyy.
     ....Y.....`,
+  // post-MVP title extras (ADR 0028): the GitHub mark, a bone disc with the cat cut out (ears, head, neck, tail)
+  github: `
+    ...WWWW...
+    .WoWWWWoB.
+    .WooooooB.
+    WWooooooBB
+    WBooooooBb
+    WBooooooBb
+    WBBooooBBb
+    .BoBooBBb.
+    .BBoooBbb.
+    ...BooBb..`,
 };
 
 function rotate90(src: PixelBuffer, turns: number): PixelBuffer {

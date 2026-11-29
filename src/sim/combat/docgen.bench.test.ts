@@ -59,6 +59,8 @@ function effect(e: Effect): string {
       return 'consumes a corpse';
     case 'reveal':
       return `reveal ${e.what}`;
+    case 'wearGear': // post-MVP item durability (ADR 0031)
+      return `wear gear ${e.amount}${e.what === 'all' ? ' (armour and weapon)' : e.what === 'weapon' ? ' (weapon)' : ''}`;
     default:
       return e.kind;
   }

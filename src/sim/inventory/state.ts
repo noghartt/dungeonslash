@@ -696,3 +696,20 @@ export function sortGrid(state: GameState, gridId: GridId, by: SortKey = 'kind')
   }
   return no('no_space');
 }
+
+// --- post-MVP flea market (ADR 0032) ---
+/**
+ * Put an item that is in no grid (an escrowed flea listing) into the Vault: merges into matching stacks first, then
+ * splits into stacks the stash may hold with fresh ids, all inside one transaction (`no_space` changes nothing).
+ * Returns the id of the stack at the last placement (the item itself, or the stack it fully merged into).
+ */
+export function placeInStash(state: GameState, item: ItemInstance): Result<{ itemId: InstanceId }> {
+  const grid = state.village.stash;
+  return run(state, (tx) => {
+    const res = spreadTx([grid], item, tx, minter(state, tx));
+    if (!res.ok) return res;
+    if (placementOf(grid, item.id)) return ok({ itemId: item.id });
+    const at = grid.items.find((p) => p.x === res.value.x && p.y === res.value.y);
+    return at ? ok({ itemId: at.item.id }) : no('no_space');
+  });
+}

@@ -25,7 +25,10 @@ index.html → src/main.tsx → app/bootstrap.ts boot()
 | `ui-sound.ts` | `uiSound('click' \| 'hover' \| 'open' \| 'close' \| 'error' \| 'pickup' \| 'drop' \| 'rotate' \| 'equip' \| 'purchase' \| 'sell')` |
 | `debug.ts` | `window.__ds` (tests, tools, playtests) and the URL parameters |
 | `lifecycle.ts` | the page's life on a phone: save + stage hold + audio suspend when hidden, audio unlock on every accepted gesture (ADR 0027) |
+| `graveyard.ts` | permadeath (ADR 0028): `buryIfFallen` (Graveyard entry + save erased, on every commit and before every save), `graveyard` signal |
+| `changelog.ts` | the changelog data, newest first; `APP_VERSION` (= package.json `version`, tested) |
 | `mobile.ts` | the shell's chrome outside the game rect: the rotate-your-device layer and the fullscreen toggle (ADR 0027) |
+| `input/` | input actions + default keys / pad buttons, rebinding (`settings.controls`), `isAction(event, id)`, gamepad polling, spatial focus navigation, modality (ADR 0033) |
 
 ## Rules
 
@@ -37,7 +40,8 @@ index.html → src/main.tsx → app/bootstrap.ts boot()
    nothing, plays `ui_error` and emits `appEvents 'rejected'`. Never reimplement a rule in the UI: ask the sim
    (`canPlace`, `canAllocate`, `listServices`, `roomPrompt` …).
 3. **Flow actions move the screen for you:** `game.newGame`, `continueGame`, `openGate`, `enterDungeon`, `moveTo`,
-   `resolveRoom`, `leaveRoom`, `descend`, `extract`, `returnToVillage`, `quitToTitle`. After them the screen is
+   `resolveRoom`, `leaveRoom`, `descend`, `extract`, `returnToVillage`, `buryHero` (permadeath: a fallen hunt → title),
+   `quitToTitle`. After them the screen is
    whatever `phaseOfState(state)` says. A battle is different: call `game.advanceCombat()` per action, animate the
    returned events, and call `game.finishBattle()` only when the `combatEnd` animation is done.
 4. **Open side screens with `navigate`**, close with `back()`:
@@ -110,5 +114,9 @@ loading screen) · hash `#/<screen>?k=v` (deep link, guarded). Example:
 `/?fresh=1&seed=1&new=1#/shop?building=market`.
 
 Keys: `Esc` closes a side screen · `I` opens / closes the character sheet on its Equipment tab.
+Keys are **actions** (`src/app/input`, ADR 0033): never compare `event.key` in a handler, ask
+`isAction(event, 'back')` — that is what makes rebinding and the gamepad (whose presses arrive as synthetic `keydown`s
+carrying their actions) reach your screen. New shortcut = new action in `input/actions.ts` with its default key.
 
-Storage keys: `ds.save` (game, versioned + migrations in `store.ts`), `ds.settings`.
+Storage keys: `ds.save` (game, versioned + migrations in `store.ts`), `ds.settings`, `ds.graveyard` (the Fallen of
+permadeath, ADR 0028; outlives every save).

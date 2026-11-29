@@ -13,7 +13,7 @@ import { canOpenSide } from '../../app/flow';
 import { state } from '../../app/store';
 import { uiIcon, woundIcon } from '../../render/icons';
 import type { UiIconName } from '../../render/icons';
-import { Button, Icon, Tooltip, inputKind } from '../base';
+import { Button, Icon, Tooltip, hintSuffix, inputKind } from '../base';
 import { openEquipment, useEquipmentHotkey } from '../equipment/hotkey';
 import { BAND_NAMES, BAND_STEPS, afflictionName, bandLines, dungeonName, partName, plural, virtueName, woundName } from './labels';
 import { hudModel } from './model';
@@ -191,12 +191,12 @@ export function RunHud({ extra }: { extra?: ComponentChildren }) {
         </span>
         {extra}
         {canOpenSide('character', p) && (
-          <Button testid="hud-equipment" size="small" onClick={openEquipment} title="Equipment, body and boons (E)">
+          <Button testid="hud-equipment" size="small" onClick={openEquipment} title={`Equipment, body and boons${hintSuffix('equipment')}`}>
             Equip
           </Button>
         )}
         {canOpenSide('character', p) && (
-          <Button testid="hud-pack" size="small" onClick={() => navigate('character', { tab: 'gear' })} title="Gear and pack (I)">
+          <Button testid="hud-pack" size="small" onClick={() => navigate('character', { tab: 'gear' })} title={`Gear and pack${hintSuffix('sheet')}`}>
             Pack
           </Button>
         )}

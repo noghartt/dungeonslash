@@ -14,7 +14,7 @@ import { partMaxHp } from '../body';
 import { findDungeon, getDungeon } from '../../data/dungeons';
 import { allocatableNodes, allocateNodeIn, computeStats } from '../stats';
 import { carriedItems, countItems, equip, quickMove } from '../inventory';
-import { baseOf } from '../items';
+import { baseOf, durabilityFraction, wearState } from '../items';
 import type { GameState, ItemInstance, Result, RunEvent } from '../types';
 import { setTactics } from '../combat';
 import { defaultTactics } from '../../data/skills';
@@ -57,7 +57,8 @@ export const DEFAULT_POLICY: BotPolicy = {
   maxDepth: 3,
   extractBelowHpPct: 50,
   greed: 0.5,
-  supplies: { ration: 2, return_bell: 1, torch_bundle: 3, blood_vial: 3, field_surgery_kit: 1, bandage: 2, splint: 1, antiseptic: 2 },
+  // repair_kit: post-MVP item durability (ADR 0031), bought last with what is left
+  supplies: { ration: 2, return_bell: 1, torch_bundle: 3, blood_vial: 3, field_surgery_kit: 1, bandage: 2, splint: 1, antiseptic: 2, repair_kit: 1 },
   reserveGold: 40,
   bossMinLevel: 1,
   bossMinHpPct: 90,
@@ -212,6 +213,10 @@ function villageStep(state: GameState, bot: Bot): BotStep {
     bot.memory.push(key);
     return done('treat', [service], treat(state, service, offer.target), bot);
   }
+  // 4b. post-MVP item durability (ADR 0031): the smithy mends worn gear. Everything when it can be afforded and
+  // something worn is below 70 %, else the most worn equipped pieces one by one.
+  const repairs = repairStep(state, bot);
+  if (repairs) return repairs;
   // 5. supplies
   const extra = buySupplies(state, bot, bot.policy.supplies);
   if (extra) return extra;
@@ -221,6 +226,32 @@ function villageStep(state: GameState, bot: Bot): BotStep {
   const dungeon = wanted && findDungeon(wanted)?.available && isDungeonUnlocked(state, wanted) ? wanted : rng.pick(open.length > 0 ? open : ['ossuary' as const]);
   bot.memory = [];
   return done('enterDungeon', [dungeon], enterDungeon(state, dungeon), bot);
+}
+
+/** Below this durability fraction an equipped piece is worth the smith's hammer before the next expedition. */
+export const BOT_REPAIR_BELOW = 0.7;
+
+function repairStep(state: GameState, bot: Bot): BotStep | null {
+  const hero = state.hero!;
+  const worn = Object.values(hero.inventory.equipment)
+    .filter((i): i is ItemInstance => !!i && wearState(i) !== null && durabilityFraction(i) < BOT_REPAIR_BELOW)
+    .sort((a, b) => durabilityFraction(a) - durabilityFraction(b));
+  if (worn.length === 0) return null;
+  const offers = listServices(state, 'smithy');
+  const all = offers.find((o) => o.service === 'repair_all' && o.enabled);
+  const allKey = `repair:all:${state.meta.expeditions}`;
+  if (all && !tried(bot, allKey) && state.village.gold - all.price >= bot.policy.reserveGold) {
+    bot.memory.push(allKey);
+    return done('treat', ['repair_all'], treat(state, 'repair_all', all.target), bot);
+  }
+  for (const item of worn) {
+    const offer = offers.find((o) => o.service === 'repair_item' && o.enabled && o.target.kind === 'item' && o.target.itemId === item.id);
+    const key = `repair:${item.id}:${state.meta.expeditions}`;
+    if (!offer || tried(bot, key) || state.village.gold - offer.price < bot.policy.reserveGold / 2) continue;
+    bot.memory.push(key);
+    return done('treat', ['repair_item', item.id], treat(state, 'repair_item', offer.target), bot);
+  }
+  return null;
 }
 
 // --- dungeon ------------------------------------------------------------------------------------------------------
@@ -278,6 +309,11 @@ function maintenance(state: GameState, bot: Bot): BotStep | null {
   }
   if (run.hunger.starving) {
     const r = tryUse('ration', 'food');
+    if (r) return r;
+  }
+  // post-MVP item durability (ADR 0031): a worn or broken piece gets the repair kit (the kit picks the most worn)
+  if (Object.values(hero.inventory.equipment).some((i) => !!i && (wearState(i) === 'worn' || wearState(i) === 'broken'))) {
+    const r = tryUse('repair_kit', 'gear');
     if (r) return r;
   }
   return null;

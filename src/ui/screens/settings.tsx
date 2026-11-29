@@ -4,7 +4,9 @@ import { resetSettings, settings, updateSettings } from '../../app/settings';
 import { audio } from '../../app/audio-port';
 import { COMBAT_SPEEDS, GORE_LEVELS } from '../../data/ids';
 import type { AudioBus } from '../../data/ids';
-import { Button, Panel } from '../base';
+import { Button, Panel, Tabs } from '../base';
+import { useState } from 'preact/hooks';
+import { ControlsSection } from './settings-controls';
 
 const BUSES: { bus: AudioBus; label: string }[] = [
   { bus: 'master', label: 'Master volume' },
@@ -37,11 +39,41 @@ function Slider(props: { testid: string; label: string; value: number; onChange:
 }
 
 /** Settings: volumes, gore level, screen shake, default combat speed (GDD §11). Persisted on every change. */
-export function SettingsScreen(_props: ScreenProps) {
+export function SettingsScreen({ params }: ScreenProps) {
   const s = settings.value;
+  // --- post-MVP controller support and input rebinding: a Controls tab beside the general settings (ADR 0033) ---
+  const [tab, setTab] = useState<'general' | 'controls'>(params['tab'] === 'controls' ? 'controls' : 'general');
+  const tabs = (
+    <Tabs
+      testid="settings-tab"
+      tabs={[
+        { id: 'general', label: 'General' },
+        { id: 'controls', label: 'Controls' },
+      ]}
+      active={tab}
+      onChange={setTab}
+    />
+  );
+  if (tab === 'controls') {
+    return (
+      <div class="ds-screen ds-center">
+        <Panel title="Settings" testid="settings-panel" style={{ width: '440px' }}>
+          {tabs}
+          <ControlsSection />
+          <div class="ds-row ds-between ds-controls__foot">
+            <span />
+            <Button testid="settings-back" variant="primary" sound="close" onClick={() => back()}>
+              Done
+            </Button>
+          </div>
+        </Panel>
+      </div>
+    );
+  }
   return (
     <div class="ds-screen ds-center">
       <Panel title="Settings" testid="settings-panel" style={{ width: '250px' }}>
+        {tabs}
         <div class="ds-col">
           {BUSES.map(({ bus, label }) => (
             <Slider
@@ -77,7 +109,7 @@ export function SettingsScreen(_props: ScreenProps) {
           </div>
           <div class="ds-divider" />
           <div class="ds-row ds-between">
-            <Button testid="settings-reset" onClick={() => resetSettings()}>
+            <Button testid="settings-reset" onClick={() => resetSettings({ keepControls: true })}>
               Defaults
             </Button>
             <Button testid="settings-back" variant="primary" sound="close" onClick={() => back()}>

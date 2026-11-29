@@ -89,8 +89,7 @@ export const DUNGEON_DEFS: readonly DungeonDef[] = [
     roomWeights: { ...BASE_WEIGHTS, combat: 36, elite: 9, curio: 11, trap: 8, shrine: 6, event: 12 },
     rows: [10, 12],
     nodesPerRow: [2, 4],
-    // the abbey's own track (`dungeon_abbey`) is the audio worker's; the director picks the track by dungeon id
-    music: 'dungeon_ossuary',
+    music: 'dungeon_abbey',
     loot: lootFor('drowned_abbey'),
     favouredTags: ['frost', 'void'],
     unlock: { dungeon: 'crimson_cathedral', depth: 1, hint: 'The tide has not withdrawn. It will, for whoever has put down the shepherd of the Crimson Cathedral.' },

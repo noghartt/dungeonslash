@@ -207,6 +207,15 @@ Two-handed weapons occupy `mainHand` and block `offHand`.
 `common` (0 affixes) · `magic` (1–2) · `rare` (3–4) · `cursed` (2 strong affixes + 1 curse) · `relic` (fixed unique).
 Item level = dungeon depth tier. Affixes are prefixes/suffixes with tiers by item level (PoE-like).
 
+### 7.3b Durability (post-MVP, ADR 0031)
+
+Weapons, shields, firearms and armour wear: a point for every blow struck with them (a firearm per shot), a point
+for every blow landing on a part an armour piece covers, more for traps and for rust, acid and crushing blows. Below
+25 % an item is **worn** (−10 % damage or armour); at 0 it is **broken**: it stays in its slot but gives nothing, and
+a broken weapon leaves the hero to fight with what is left (§4.1). Relics are sturdy; jewellery, bags, catalysts,
+lights and consumables never wear. Iron & Ichor repairs one piece or everything for gold (the missing share of the
+item's value); a **repair kit** mends the most worn piece by 40 % between rooms. Damaged gear sells for less.
+
 ### 7.4 Tags, synergies and sets (combos)
 
 Items carry **tags**: `blood, holy, silver, bone, flame, frost, storm, void, hunter, iron`. Counting tags across
@@ -232,7 +241,8 @@ equipped items unlocks **synergies** (e.g. *silver ×2: +25% damage vs beasts an
 * Containers: `scroll_case, apothecary_box, coin_purse, relic_case`
 * Consumables: `bandage, tourniquet, splint, antiseptic, field_surgery_kit, smelling_salts, blood_vial,
   greater_blood_vial, laudanum, antidote, ration, torch_bundle` (refuels light), `lethe_water` (respec 1 point),
-  `return_bell` (escape), `fire_oil, holy_water, frost_resin, quicksilver_bullets, fire_bomb, throwing_knives`
+  `return_bell` (escape), `fire_oil, holy_water, frost_resin, quicksilver_bullets, fire_bomb, throwing_knives`,
+  `repair_kit` (post-MVP, mends worn gear)
 * Runes: `rune_flame, rune_frost, rune_storm, rune_blood, rune_holy, rune_void`
 * Spells: `scroll_<spellId>`, `tome_<spellId>`
 * Keys: `crypt_key`
@@ -269,7 +279,10 @@ the same seed gives the same map and the same rolls.
 * **Extraction**: only after a boss, at an `exit` room (rope ladder up; rare), or with `return_bell`.
 * **Death**: lose everything equipped and carried except the secure pouch and its contents; gold found this run lost.
   The hero survives (dragged back by the Gravedigger), keeps level and tree, gains a negative trauma.
-  (`permadeath` mode = TODO, see TODO.md "Open decisions".)
+* **Permadeath** (opt-in per hunt at New Hunt, default off; [ADR 0028](adr/0028-permadeath-and-title-extras.md)):
+  death ends the hunt. No Gravedigger, no fee, no burial kit; the save is erased the moment the hero dies and the hero
+  is laid in the **Graveyard** (title screen: name, origin, level, where and how they fell). A skull marks a
+  permadeath hunt on the title and in the village.
 
 ### 9.2 Biomes (canonical IDs)
 
@@ -308,7 +321,7 @@ A gothic hamlet beneath a blood moon. Hub screen (pixel-art night scene, clickab
 |---|---|---|
 | `vault` | The Vault | stash; buy stash rows and containers; secure-pouch upgrade |
 | `market` | The Pale Market | buy basics, **sell anything** (junk/valuables economy) |
-| `smithy` | Iron & Ichor | weapons/armour; socket/unsocket runes |
+| `smithy` | Iron & Ichor | weapons/armour; socket/unsocket runes; repairs (§7.3b) |
 | `apothecary` | Apothecary | consumables, meds, ammo, oils |
 | `scriptorium` | Scriptorium | scrolls and tomes |
 | `chapel` | Chapel of Ash | stress relief, cure afflictions and traumas, `lethe_water` |
@@ -317,9 +330,16 @@ A gothic hamlet beneath a blood moon. Hub screen (pixel-art night scene, clickab
 
 Shops restock after each expedition. Prices scale with rarity/affixes. Starting gold: 250.
 
+**Flea market** (post-MVP, ADR 0032): at the Pale Market the hero lists Vault items at his own price (fair value
+suggested; a listing fee that grows steeply with overpricing); a simulated crowd buys while he is away, more readily
+when cheap and for rare, relic and set pieces, and a "sold while you were away" note greets him (flea income repays a
+death debt like any income). The market remembers: selling many of one base gluts it (−8 % a sale, to half), buying
+raises it, and the memory fades each expedition; every merchant prices by it, never below list. Tooltips at the
+market show the fair value and its trend.
+
 ## 11. Screens and HUD
 
-Title (new/continue/settings) · Village hub · Character (equipment paper doll, **body diagram**, stats, traumas,
+Title (new/continue/settings; Graveyard when someone fell in permadeath; changelog and source link, ADR 0028) · Village hub · Character (equipment paper doll, **body diagram**, stats, traumas,
 inventory, prepared scrolls, tactics) · Stash (side by side with inventory) · Shops · Skill tree · Dungeon select ·
 Level map · Room (2.5D diorama + event/loot panels) · **Battle** · Boss aftermath (Descend/Return) · Death
 ("YOU DIED") · Extraction summary · Settings (volumes, gore level, screen shake, default combat speed).
@@ -330,6 +350,14 @@ intent), turn-order strip, combat log, speed controls, pause, flee, tactics edit
 
 **Exploration HUD**: light meter, rations/torches count, gold carried, depth/level, minimap of the level DAG.
 
+**Input** (ADR 0033): mouse, touch (ADR 0027), keyboard and gamepad all play the whole game. What a player does is a
+named action (confirm, back, rotate, pause, belt 1–6, …) with default keys (the game's original ones) and default
+standard-pad buttons (A confirm, B back, X rotate / inspect, Y item menu / flee, LB / RB tabs, Start pause / menu,
+View the equipment sheet, D-pad and left stick move the focus, triggers battle speed or tree zoom). Settings → Controls
+rebinds any action on either device (swapping a clash) and resets to the defaults. With a pad the focus walks the UI
+spatially (grids cell by cell, the tree node by node, modals trap it) under a pixel focus ring shown only to keyboard
+and pad players; hints show the pad's glyphs while a pad is in use.
+
 ## 12. Presentation
 
 * Internal resolution **640×360**, integer-scaled, nearest-neighbour. Everything art-wise is **generated in code**
@@ -339,4 +367,5 @@ intent), turn-order strip, combat log, speed controls, pause, flee, tactics edit
 * **Gore**: blood particles, sprays, pools/decals that persist for the fight, flying limbs and gibs, decapitations,
   hit-stop, screen shake, red flashes. Settings: gore `off | reduced | full`.
 * **Audio**: procedural WebAudio — gothic organ, choir pads, harpsichord, bells, low strings, drums. Tracks:
-  `title, village, dungeon_ossuary, dungeon_cathedral, battle, boss, victory, death`. SFX list in ADR 0003.
+  `title, village, dungeon_ossuary, dungeon_cathedral, dungeon_abbey, battle, boss, victory, death`.
+  In the Drowned Abbey a low choir and submerged organ swell between tolls and water drops. SFX list in ADR 0003.

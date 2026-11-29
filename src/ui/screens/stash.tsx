@@ -9,7 +9,7 @@ import type { SortKey } from '../../sim/inventory';
 import { baseOf, itemName, itemTags } from '../../sim/items';
 import { depositCoins, listServices, upgradePouch, upgradeVault, vaultUpgrade } from '../../sim/village';
 import type { ItemInstance } from '../../sim/types';
-import { Button, Panel } from '../base';
+import { Button, Panel, hintSuffix } from '../base';
 import { GridView, InventoryPanel, KIND_LABELS, ask, flash, perform, reasonText } from '../inventory';
 
 const FILTERS: { id: string; label: string; kinds: ItemKind[] | null }[] = [
@@ -144,7 +144,7 @@ export function StashScreen(_props: ScreenProps) {
         match={match}
         title={h ? `${h.name}` : 'Hero'}
         actions={
-          <Button testid="stash-back" size="small" variant="ghost" sound="close" onClick={() => back()} title="Back to Gravenhold (Esc)">
+          <Button testid="stash-back" size="small" variant="ghost" sound="close" onClick={() => back()} title={`Back to Gravenhold${hintSuffix('back')}`}>
             Leave
           </Button>
         }

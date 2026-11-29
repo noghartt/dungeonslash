@@ -133,6 +133,7 @@ const combat = {
   light: [{ light: 38, delta: 12 }, ['torch_ignite']],
   xp: [{ amount: 8 }, []],
   loot: [{ items: [] }, []],
+  itemWorn: [{ actor, itemId: 'i1', baseId: 'longsword', slot: 'mainHand', durability: 0, max: 260, condition: 'broken' }, ['hit_armor']],
   combatEnd: [
     { outcome, result: { outcome, turns: 1, xp: 3, loot: [], kills: [], woundsTaken: [], stressGained: 2 } },
     ['victory_sting'],
@@ -201,6 +202,19 @@ describe('sound direction', () => {
     expect(musicFor('battle', { boss: true })).toBe('boss');
     expect(musicFor('battle', { boss: true, outcome: 'defeat' })).toBe('death');
     expect(musicFor('settings')).toBeNull();
+  });
+  it('scores the flooded map and rooms, retaining shared battle music', () => {
+    const where = { dungeon: 'drowned_abbey' } as const;
+    expect(musicFor('level_map', where)).toBe('dungeon_abbey');
+    expect(musicFor('room', where)).toBe('dungeon_abbey');
+    expect(musicFor('battle', { ...where, boss: true })).toBe('boss');
+    expect(runCue({ type: 'roomEntered', ...run.roomEntered[0] }, undefined, where.dungeon)[0]?.id).toBe('sfx_splash_step');
+  });
+  it('gives unnamed eel gestures a lash but honours explicit skill sound', () => {
+    const eel = { ...beast, defId: 'eel_horror' } as const;
+    const event = { ...combat.skillUsed[0], type: 'skillUsed', anim: 'thrust' } as const;
+    expect(combatCue(event, [eel])[0]?.id).toBe('sfx_eel_lash');
+    expect(combatCue({ ...event, sfx: 'spell_shock' }, [eel])[0]?.id).toBe('spell_shock');
   });
   it('layers with pressure, not corpse count', () => {
     const level = (...combatants: Combatant[]) => intensityFor({ combatants });

@@ -1,11 +1,19 @@
 import { useState } from 'preact/hooks';
 import { game, navigate } from '../../app/game';
-import { hero } from '../../app/store';
+import { state } from '../../app/store';
 import type { ScreenProps } from '../../app/router';
+import { APP_VERSION } from '../../app/changelog';
+import { graveyard } from '../../app/graveyard';
 import { ORIGINS } from '../../data/ids';
 import type { OriginId } from '../../data/ids';
-import { Button, Modal, Tooltip } from '../base';
+import { uiIcon } from '../../render/icons';
+import { isFallen, isPermadeath } from '../../sim/run/permadeath';
+import type { GameMode } from '../../sim/types';
+import { Button, Icon, Modal, Tooltip } from '../base';
+import { diceIcon } from '../base/dice';
+import { randomName } from './hunter-names';
 import { TITLE_LOGO_AREA } from '../../render/env';
+import { ChangelogModal, GithubLink, GraveyardModal } from './title-extras';
 
 /** Shown until src/data/origins exists (GDD §3.2). */
 const ORIGIN_BLURB: Record<OriginId, { name: string; bias: string; kit: string }> = {
@@ -15,18 +23,36 @@ const ORIGIN_BLURB: Record<OriginId, { name: string; bias: string; kit: string }
   gravedigger: { name: 'Gravedigger', bias: 'PER / LCK', kit: "Gravedigger's shovel, lantern, leather jerkin, crypt key." },
 };
 
-/** Title: new game (name + origin), continue, settings (GDD §11). */
+/** The two ways a hunt can end in death (ADR 0007 / ADR 0028), as the new-game modal explains them. */
+const MODE_TEXT: Record<GameMode, { name: string; line: string }> = {
+  standard: { name: 'Mortal', line: 'The Gravedigger drags you home. You lose what you carried, keep your level, tree and stash, and pay his bill.' },
+  permadeath: { name: 'Permadeath', line: 'The dead stay dead. One death ends the hunt: the save is erased and your name goes to the Graveyard.' },
+};
+
+/** Title: new game (name + origin + mode), continue, settings, graveyard, changelog, source link (GDD §11). */
 export function TitleScreen(_props: ScreenProps) {
   const [creating, setCreating] = useState(false);
   // a new hunt replaces the saved one for good: with a save, ask first
   const [confirming, setConfirming] = useState(false);
   const [name, setName] = useState('');
   const [origin, setOrigin] = useState<OriginId>('templar');
-  const existing = hero.value;
+  const [mode, setMode] = useState<GameMode>('standard');
+  const [changelog, setChangelog] = useState(false);
+  const [graves, setGraves] = useState(false);
+  const s = state.value;
+  // a fallen permadeath hunt is no save: it was erased when the hero died (app/graveyard.ts)
+  const existing = s.hero && !isFallen(s) ? s.hero : null;
+  const permadeath = isPermadeath(s);
+  const fallen = graveyard.value;
+
+  const create = (): void => {
+    setMode('standard'); // permadeath is chosen anew for every hunt, never carried over
+    setCreating(true);
+  };
 
   const begin = (): void => {
     setCreating(false);
-    game.newGame({ name: name.trim() || 'Nameless', origin });
+    game.newGame({ name: name.trim() || 'Nameless', origin, ...(mode === 'permadeath' ? { mode } : {}) });
   };
 
   return (
@@ -44,7 +70,7 @@ export function TitleScreen(_props: ScreenProps) {
               Continue
             </Button>
           )}
-          <Button testid="title-new-game" variant={existing ? 'default' : 'primary'} size="large" block onClick={() => (existing ? setConfirming(true) : setCreating(true))}>
+          <Button testid="title-new-game" variant={existing ? 'default' : 'primary'} size="large" block onClick={() => (existing ? setConfirming(true) : create())}>
             New Hunt
           </Button>
           {!existing && (
@@ -55,14 +81,35 @@ export function TitleScreen(_props: ScreenProps) {
           <Button testid="title-settings" size="large" block onClick={() => navigate('settings')}>
             Settings
           </Button>
+          {fallen.length > 0 && (
+            <Button testid="title-graveyard" block onClick={() => setGraves(true)}>
+              {`The Graveyard (${fallen.length})`}
+            </Button>
+          )}
         </div>
         {existing && (
-          <p class="ds-title-screen__save" data-testid="title-save-info">
+          <p class="ds-title-screen__save" data-testid="title-save-info" data-mode={permadeath ? 'permadeath' : 'standard'}>
             {existing.name}, level {existing.level} {ORIGIN_BLURB[existing.origin]?.name ?? existing.origin}
+            {permadeath && (
+              <span class="ds-title-screen__mode">
+                <Icon source={uiIcon('skull')} />
+                Permadeath
+              </span>
+            )}
           </p>
         )}
       </div>
-      <p class="ds-title-screen__foot">v0.0.1 · every pixel and every note is generated in code</p>
+      <p class="ds-title-screen__foot">
+        <button type="button" class="ds-title-screen__version" data-testid="title-changelog" aria-label={`Version ${APP_VERSION}: changelog`} onClick={() => setChangelog(true)}>
+          {`v${APP_VERSION} · Changelog`}
+        </button>
+        {' · every pixel and every note is generated in code'}
+      </p>
+      <div class="ds-title-screen__corner">
+        <GithubLink />
+      </div>
+      <ChangelogModal open={changelog} onClose={() => setChangelog(false)} />
+      <GraveyardModal open={graves && fallen.length > 0} onClose={() => setGraves(false)} fallen={fallen} />
 
       <Modal
         open={confirming && !!existing}
@@ -81,7 +128,7 @@ export function TitleScreen(_props: ScreenProps) {
               variant="danger"
               onClick={() => {
                 setConfirming(false);
-                setCreating(true);
+                create();
               }}
             >
               Start anew
@@ -128,6 +175,10 @@ export function TitleScreen(_props: ScreenProps) {
               value={name}
               onInput={(e) => setName(e.currentTarget.value)}
             />
+            {/* post-MVP controller support (ADR 0033): a pad cannot type, the die names the hunter */}
+            <Button testid="newgame-random-name" size="small" title="A random name" onClick={() => setName(randomName(name))}>
+              <Icon source={diceIcon()} />
+            </Button>
           </label>
           <div class="ds-divider" />
           <span class="ds-label">Origin</span>
@@ -143,6 +194,19 @@ export function TitleScreen(_props: ScreenProps) {
           </div>
           <p class="ds-dim" data-testid="newgame-kit">
             {ORIGIN_BLURB[origin].kit}
+          </p>
+          <div class="ds-divider" />
+          <span class="ds-label">When you die</span>
+          <div class="ds-row ds-newgame-modes" role="radiogroup" aria-label="When you die">
+            {(['standard', 'permadeath'] as const).map((id) => (
+              <Button key={id} testid={`newgame-mode-${id}`} class="ds-newgame-mode" selected={mode === id} onClick={() => setMode(id)}>
+                {id === 'permadeath' && <Icon source={uiIcon('skull')} />}
+                {MODE_TEXT[id].name}
+              </Button>
+            ))}
+          </div>
+          <p class={mode === 'permadeath' ? 'ds-blood' : 'ds-dim'} data-testid="newgame-mode-text" data-mode={mode}>
+            {MODE_TEXT[mode].line}
           </p>
         </form>
       </Modal>
