@@ -12,6 +12,9 @@
 
 import { FP_FOCAL, type FpSprite } from '../../types';
 import { BLOOD_CULTIST } from './cultist';
+import { EXECUTIONER } from './executioner';
+import { VICAR_SANGUIS } from './vicar';
+import { VICAR_BEAST } from './vicar_beast';
 import type { CreatureDef, GibPart } from './def';
 import { distanceOf, renderActor, renderGib, type Rank } from './render';
 import { FRAME_MS } from './rig';
@@ -27,9 +30,9 @@ const DEFS = {
   beast_hound: BLOOD_CULTIST,
   crimson_priest: BLOOD_CULTIST,
   vampire_thrall: BLOOD_CULTIST,
-  executioner: BLOOD_CULTIST,
-  vicar_sanguis: BLOOD_CULTIST,
-  vicar_sanguis_beast: BLOOD_CULTIST,
+  executioner: EXECUTIONER,
+  vicar_sanguis: VICAR_SANGUIS,
+  vicar_sanguis_beast: VICAR_BEAST,
   bleeding_saint: BLOOD_CULTIST,
   red_bride: BLOOD_CULTIST,
 } as const satisfies Record<string, CreatureDef>;

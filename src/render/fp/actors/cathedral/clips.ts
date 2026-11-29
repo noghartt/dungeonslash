@@ -83,17 +83,21 @@ export function attackClip(st: ClipStyle): Clip {
         ],
       };
     case 'chop':
+      // two-handed headsman's swing: gather, wind up over the right shoulder (held), sweep across, bite, recover
       return {
         n: 13,
         impact: 6,
         keys: [
           [0, b],
-          [2, P({ hy: -1.5, y: -1, lean: -0.04, arm: [{ a: 2.6, b: -0.6, fu: 0.9, z: -1 }, { a: 2.5, b: -0.65, fu: 0.9, z: -1 }], leg: legs({ a: 0.12 }) })],
-          [4, P({ hy: -2, y: -2, lean: -0.06, tilt: -0.08, arm: [{ a: 2.85, b: -0.55, fu: 0.85, z: -1 }, { a: 2.75, b: -0.6, fu: 0.85, z: -1 }], leg: legs({ a: 0.12 }) })],
-          [5, P({ bow: 0.3, arm: [{ a: 1.9, b: 0.9, s: 1.15 }, { a: 1.8, b: 0.95, s: 1.15 }] })],
-          [6, P({ bow: 0.6, y: 2, arm: [{ a: 0.5, b: 1.35, fu: 0.75, fl: 0.7, s: 1.35 }, { a: 0.45, b: 1.4, fu: 0.75, fl: 0.7, s: 1.35 }], leg: legs({ a: 0.22, b: 0.2 }) })],
-          [7, P({ bow: 0.62, y: 2, arm: [{ a: 0.48, b: 1.35, fu: 0.75, fl: 0.7, s: 1.35 }, { a: 0.43, b: 1.4, fu: 0.75, fl: 0.7, s: 1.35 }], leg: legs({ a: 0.22, b: 0.2 }) })],
-          [9, P({ bow: 0.35, y: 1, arm: [{ a: 0.35, b: 1.0 }, { a: 0.3, b: 1.05 }] })],
+          [1, P({ turn: -0.15, twoHand: 12, arm: [{ a: 0.7, b: 1.5, fu: 0.8 }, { fu: 0.9 }] })],
+          [2, P({ turn: -0.4, lean: -0.06, twoHand: 9, arm: [{ a: 2.0, b: -0.25, fu: 0.85, z: -1 }, { fu: 0.9, z: -1 }] })],
+          [3, P({ turn: -0.65, lean: -0.1, hy: -1, y: -1, tilt: -0.06, twoHand: 7, arm: [{ a: 2.25, b: -0.5, fu: 0.9, z: -1 }, { fu: 0.9, z: -1 }], leg: [{ a: 0.14 }, { a: 0.1 }] })],
+          [4, P({ turn: -0.7, lean: -0.12, hy: -1, y: -1, tilt: -0.07, twoHand: 7, arm: [{ a: 2.32, b: -0.5, fu: 0.9, z: -1 }, { fu: 0.9, z: -1 }], leg: [{ a: 0.14 }, { a: 0.1 }] })],
+          [5, P({ turn: 0.15, bow: 0.2, twoHand: 12, arm: [{ a: 1.0, b: 1.8, s: 1.1 }, {}] })],
+          [6, P({ turn: 0.55, bow: 0.3, lean: 0.1, y: 1, twoHand: 16, arm: [{ a: 0.55, b: 1.9, fu: 0.85 }, {}], leg: [{ a: 0.1 }, { a: 0.22, b: 0.15 }] })],
+          [7, P({ turn: 0.58, bow: 0.32, lean: 0.11, y: 1, twoHand: 16, arm: [{ a: 0.55, b: 1.95, fu: 0.85 }, {}], leg: [{ a: 0.1 }, { a: 0.22, b: 0.15 }] })],
+          [9, P({ turn: 0.3, bow: 0.2, twoHand: 14, arm: [{ a: 0.35, b: 1.3 }, {}] })],
+          [11, P({ turn: 0.1, arm: [{ a: 0.25, b: 0.6 }, { a: 0.3, b: 0.2 }] })],
           [12, b],
         ],
       };

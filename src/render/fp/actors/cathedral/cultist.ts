@@ -4,7 +4,7 @@
 
 import type { Frame } from './def';
 import { arm, face, headBox, leg, neck, onTrunk, robe, trunk, type Look } from './human';
-import { grip, handAngle, humanoid, skelAt, smear } from './humanoid';
+import { grip, handAngle, humanoid, smear } from './humanoid';
 import { K, M } from './mats';
 import { add, along, type Painter, type Pt } from './paint';
 import { humanBuild, type Skel } from './rig';
@@ -211,7 +211,7 @@ export const BLOOD_CULTIST = humanoid({
     restless: 1.2,
   },
   look,
-  over(p, sk, f, clip) {
+  over(p, sk, f, clip, at) {
     // dark chant: a clot of blood light between the raised hands
     if (f.pose === 'cast' && f.frame >= 3 && f.frame <= 9) {
       const c = along(sk.hand[0], sk.hand[1], 0.5);
@@ -224,7 +224,7 @@ export const BLOOD_CULTIST = humanoid({
     }
     if (f.pose === 'attack' && clip.impact !== undefined && (f.frame === clip.impact - 1 || f.frame === clip.impact) && f.gore.arm[0] === 'ok') {
       const tip = (fr: number) => {
-        const s = skelAt(build, clip, fr, f.gore);
+        const s = at(fr);
         const a = handAngle(s, 0);
         const g = grip(s, 0);
         return [g[0] + Math.cos(a) * 15, g[1] + Math.sin(a) * 15] as Pt;

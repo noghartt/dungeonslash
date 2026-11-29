@@ -14,7 +14,7 @@ export const M = {
   /** undyed sackcloth / hessian (flagellants) */
   sack: [c('stone', 1), c('stone', 3), c('rust', 1), c('rust', 2), c('rust', 3), c('bone', 2), c('bone', 3)],
   /** white linen / surplice / wedding silk, aged */
-  linen: [c('stone', 2), c('violet', 1), c('stone', 5), c('stone', 7), c('bone', 3), c('bone', 4), c('bone', 5)],
+  linen: [c('stone', 2), c('stone', 4), c('stone', 6), c('stone', 8), c('bone', 4), c('bone', 5), c('bone', 6)],
   /** pale living skin */
   skin: [c('violet', 0), c('blood', 1), c('flesh', 0), c('flesh', 1), c('flesh', 2), c('flesh', 3), c('flesh', 4)],
   /** sun-starved, ruddy skin of the zealot / executioner (more blood in it) */

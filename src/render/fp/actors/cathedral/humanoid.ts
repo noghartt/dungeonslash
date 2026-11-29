@@ -7,6 +7,7 @@ import { humanClips, type ClipStyle } from './clips';
 import { K, M } from './mats';
 import { add, along, type Painter, type Pt } from './paint';
 import { sample, solve, type Build, type Clip, type Pose, type Skel } from './rig';
+export type { Build };
 import type { ActorPose } from './state';
 
 export interface HumanoidSpec {
@@ -22,8 +23,11 @@ export interface HumanoidSpec {
   look(f: Frame): Look;
   /** a different style per form (the Bride's feast) */
   styleFor?(form: string): ClipStyle;
-  /** unlit layer of the creature (glows, smears, censer smoke) drawn in the figure's transform */
-  over?(p: Painter, sk: Skel, f: Frame, clip: Clip): void;
+  /** per-creature pose tweaks after sampling a clip (weapon angles, a limp…) */
+  adjust?(pose: ActorPose, frame: number, p: Pose, form: string): Pose;
+  /** unlit layer of the creature (glows, smears, censer smoke) drawn in the figure's transform; `at(frame)` is
+   * the skeleton at a fractional frame of the current clip (for smears) */
+  over?(p: Painter, sk: Skel, f: Frame, clip: Clip, at: (frame: number) => Skel): void;
   /** gib extras (a mitre on the head…) */
   gib?(p: Painter, part: GibPart, sk: Skel, f: Frame, look: Look): boolean;
 }
@@ -44,11 +48,14 @@ export function humanoid(spec: HumanoidSpec): CreatureDef {
     }
     return s;
   };
+  const poseAt = (f: Frame, clip: Clip, frame: number): Pose => {
+    let pose: Pose = sample(clip, frame);
+    if (spec.adjust) pose = spec.adjust(f.pose, Math.round(frame), pose, f.form);
+    return goreAdjust(pose, f.gore, f.n > 1 ? frame / f.n : 0);
+  };
   const skelOf = (f: Frame): { sk: Skel; clip: Clip } => {
     const clip = clipsFor(f.form)[f.pose];
-    let pose: Pose = sample(clip, f.frame);
-    pose = goreAdjust(pose, f.gore, f.n > 1 ? f.frame / f.n : 0);
-    return { sk: solve(spec.build, pose), clip };
+    return { sk: solve(spec.build, poseAt(f, clip, f.frame)), clip };
   };
   const H = spec.build.H;
   const box = spec.box ?? [-H * 0.6, -spec.height * 100 - 6, H * 0.6, 8];
@@ -71,7 +78,7 @@ export function humanoid(spec: HumanoidSpec): CreatureDef {
       const look = spec.look(f);
       p.with(fallXf(sk), () => {
         overHumanoid(p, sk, f, look);
-        spec.over?.(p, sk, f, clip);
+        spec.over?.(p, sk, f, clip, (fr) => solve(spec.build, poseAt(f, clip, fr)));
       });
     },
     under(p, f) {
@@ -128,7 +135,11 @@ export function handAngle(sk: Skel, i: 0 | 1): number {
 export function smear(p: Painter, tip: (frame: number) => Pt, from: number, to: number, width: number, o: { hot?: number; body?: number } = {}): void {
   const n = 8;
   const pts: Pt[] = [];
-  for (let i = 0; i <= n; i++) pts.push(tip(from + ((to - from) * i) / n));
+  from = from + (to - from) * 0.35;
+  for (let i = 0; i <= n; i++) {
+    const q = tip(from + ((to - from) * i) / n);
+    pts.push([q[0], Math.min(-1, q[1])]);
+  }
   const body = o.body ?? M.steel[6]!;
   const hot = o.hot ?? M.bone[7]!;
   for (let i = 0; i < n; i++) {
@@ -140,7 +151,3 @@ export function smear(p: Painter, tip: (frame: number) => Pt, from: number, to: 
   p.dot(K.boneTip, pts[n]![0], pts[n]![1]);
 }
 
-/** Skeleton of a humanoid def at a fractional frame of a clip (for smears). */
-export function skelAt(build: Build, clip: Clip, frame: number, g: Frame['gore']): Skel {
-  return solve(build, goreAdjust(sample(clip, frame), g, 0));
-}

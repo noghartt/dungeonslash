@@ -320,14 +320,18 @@ export function arm(p: Painter, sk: Skel, i: 0 | 1, o: ArmLook): void {
   const w = sk.wr[i];
   const hs = sk.handS[i];
   if (o.bare) {
-    p.limb(o.skin, s, e, r0 * 1.05, r1 * 1.02, { mid: 4 });
-    // biceps belly and deltoid cap
-    const mid = along(s, e, 0.42, -side * r0 * 0.15);
-    p.ball(o.skin, mid[0], mid[1], r0 * 1.0, dist2(s, e) * 0.3, { rot: Math.atan2(e[1] - s[1], e[0] - s[0]) - Math.PI / 2, mid: 4 });
-    p.ball(o.skin, s[0] + side * r0 * 0.2, s[1] + r0 * 0.3, r0 * 1.25, r0 * 1.2, { mid: 4 });
-    p.limb(o.skin, e, w, r1 * 1.05, r2 * hs, { mid: 4 });
-    const fm = along(e, w, 0.3);
-    p.ball(o.skin, fm[0], fm[1], r1 * 1.05, dist2(e, w) * 0.28, { rot: Math.atan2(w[1] - e[1], w[0] - e[0]) - Math.PI / 2, mid: 4 });
+    // deltoid cap sloping off the shoulder, the upper arm swelling at the biceps, a forearm tapering to the wrist
+    p.limb(o.skin, along(s, e, 0.35), e, r0 * 1.12, r1 * 1.0, { mid: 4 });
+    p.limb(o.skin, add(s, -side * r0 * 0.5, -r0 * 0.25), along(s, e, 0.45), r0 * 1.2, r0 * 1.0, { mid: 4 });
+    p.limb(o.skin, e, w, r1 * 1.08, r2 * hs, { mid: 4 });
+    p.limb(o.skin, along(e, w, 0.05), along(e, w, 0.5), r1 * 1.18, r1 * 0.95, { mid: 4 });
+    if (p.detail >= 2) {
+      // muscle separations: deltoid / biceps, the forearm's ridge
+      const d1 = along(s, e, 0.42, side * r0 * 0.5);
+      p.line(o.skin[2]!, along(s, e, 0.3, -side * r0 * 0.9), d1);
+      p.line(o.skin[6]!, along(e, w, 0.12, -side * r1 * 0.7), along(e, w, 0.45, -side * r1 * 0.6));
+      p.line(o.skin[6]!, along(s, e, 0.5, -side * r0 * 0.75), along(s, e, 0.85, -side * r0 * 0.6));
+    }
   } else if (o.sleeve) {
     const bell = o.bell ?? 1.3;
     // the shoulder seam sits inside the trunk; the sleeve hangs from it
@@ -451,21 +455,18 @@ export function neck(p: Painter, sk: Skel, skin: Mat, r?: number): void {
  * Anatomy on a bare trunk: collarbones, pectorals, sternum, ribs, abdominals, navel (by detail level).
  * `lean` 0..1 = how starved (ribs show more).
  */
-export function anatomy(p: Painter, sk: Skel, skin: Mat, o: { lean?: number; bulk?: number } = {}): void {
+export function anatomy(p: Painter, sk: Skel, skin: Mat, o: { lean?: number; bulk?: number; gut?: boolean; hair?: Mat } = {}): void {
   const b = sk.b;
   const lean = o.lean ?? 0.3;
   const bulk = o.bulk ?? 1;
   const det = p.detail;
-  // pectorals
+  // pectorals: flattened domes with a cast shadow under their lower edge
   for (const s of [-1, 1]) {
-    const c = onTrunk(sk, 0.72, s * b.chest * 0.45);
-    p.ball(skin, c[0], c[1], b.chest * 0.5 * bulk, b.chest * 0.34 * bulk, { mid: 4, rot: s * 0.15 });
-  }
-  // lower pec shadow lines
-  for (const s of [-1, 1]) {
-    const a = onTrunk(sk, 0.6, s * b.chest * 0.1);
-    const c = onTrunk(sk, 0.63, s * b.chest * 0.85);
-    p.line(skin[2]!, a, mix2(a, c, 0.5), c);
+    const lo0 = onTrunk(sk, 0.6, s * b.chest * 0.05);
+    const lo1 = onTrunk(sk, 0.62, s * b.chest * 0.95);
+    p.shade([lo0, lo1, add(lo1, 0, b.chest * 0.18), add(lo0, 0, b.chest * 0.22)], -1);
+    const c = onTrunk(sk, 0.72, s * b.chest * 0.47);
+    p.ball(skin, c[0], c[1], b.chest * 0.5 * bulk, b.chest * 0.3 * bulk, { mid: 4, rot: s * 0.12, flat: 0.6, bounce: false });
   }
   // collarbones
   if (det >= 1) {
@@ -491,17 +492,32 @@ export function anatomy(p: Painter, sk: Skel, skin: Mat, o: { lean?: number; bul
       }
     }
   }
-  // abdominals
-  if (det >= 1) {
-    p.line(skin[2]!, onTrunk(sk, 0.48), onTrunk(sk, 0.12));
-    if (bulk > 0.95 && det >= 2) {
+  // belly: a gut on the big ones, a cord of abdominals on the lean
+  if (o.gut) {
+    const g = onTrunk(sk, 0.28, b.waist * 0.05);
+    p.ball(skin, g[0], g[1], b.waist * 1.05, b.waist * 0.85, { mid: 4, flat: 0.3 });
+    p.shade([onTrunk(sk, 0.08, -b.waist), onTrunk(sk, 0.08, b.waist), onTrunk(sk, -0.05, b.waist), onTrunk(sk, -0.05, -b.waist)], -1);
+  } else if (det >= 1) {
+    p.line(skin[3]!, onTrunk(sk, 0.48), onTrunk(sk, 0.14));
+    if (det >= 2) {
       for (let r = 0; r < 3; r++) {
-        const t = 0.42 - r * 0.1;
-        p.line(skin[2]!, onTrunk(sk, t, -b.waist * 0.55), onTrunk(sk, t, b.waist * 0.55));
+        const t = 0.44 - r * 0.1;
+        for (const s of [-1, 1]) p.shade([onTrunk(sk, t, s * b.waist * 0.1), onTrunk(sk, t, s * b.waist * 0.5), onTrunk(sk, t - 0.025, s * b.waist * 0.5), onTrunk(sk, t - 0.02, s * b.waist * 0.1)], -1);
       }
     }
+  }
+  if (det >= 1) {
     const nv = onTrunk(sk, 0.16);
     p.disc(skin[1]!, nv[0], nv[1], b.waist * 0.08, b.waist * 0.1);
+  }
+  // chest hair
+  if (o.hair && det >= 2) {
+    for (let k = 0; k < 18; k++) {
+      const t = 0.62 + noise3(k, 3, 9) * 0.3;
+      const off = (noise3(k, 4, 9) - 0.5) * b.chest * 0.9;
+      const q = onTrunk(sk, t, off);
+      p.dot(o.hair[2]!, q[0], q[1]);
+    }
   }
 }
 

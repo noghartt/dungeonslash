@@ -103,6 +103,8 @@ export interface Pose {
   leg?: readonly [Limb, Limb];
   /** legs hidden behind a crawling torso */
   crawl?: boolean;
+  /** two-handed grip: arm 1 reaches (IK) for the point this far along arm 0's hand (a haft) */
+  twoHand?: number;
   /** don't ground the figure (hops, lunges in the air) */
   air?: boolean;
 }
@@ -232,6 +234,35 @@ export function solve(b: Build, p: Pose): Skel {
     handS[i] = A.s ?? 1;
     armZ[i] = A.z ?? 1;
   }
+  if (p.twoHand) {
+    // 2-bone IK: hand 1 grips the haft held by hand 0
+    const d0x = hand[0]![0] - wr[0]![0];
+    const d0y = hand[0]![1] - wr[0]![1];
+    const dl = Math.hypot(d0x, d0y) || 1;
+    const T: [number, number] = [wr[0]![0] + (d0x / dl) * p.twoHand, wr[0]![1] + (d0y / dl) * p.twoHand];
+    const S = sh[1]!;
+    const u = b.upper * (p.arm?.[1]?.fu ?? 1);
+    const f = b.fore * (p.arm?.[1]?.fl ?? 1);
+    let dx = T[0] - S[0];
+    let dy = T[1] - S[1];
+    let d = Math.hypot(dx, dy);
+    const maxD = (u + f) * 0.999;
+    if (d > maxD) {
+      dx *= maxD / d;
+      dy *= maxD / d;
+      d = maxD;
+    }
+    const a = Math.acos(Math.max(-1, Math.min(1, (u * u + d * d - f * f) / (2 * u * d))));
+    const base = Math.atan2(dy, dx);
+    // elbow bends down / outward (screen right for arm 1)
+    const e1: [number, number] = [S[0] + Math.cos(base - a) * u, S[1] + Math.sin(base - a) * u];
+    const e2: [number, number] = [S[0] + Math.cos(base + a) * u, S[1] + Math.sin(base + a) * u];
+    const e = e1[0] + e1[1] * 0.3 > e2[0] + e2[1] * 0.3 ? e1 : e2;
+    const w: [number, number] = [S[0] + dx, S[1] + dy];
+    el[1] = e;
+    wr[1] = w;
+    hand[1] = [w[0] + (d0x / dl) * b.hand, w[1] + (d0y / dl) * b.hand];
+  }
   const sk: Skel = {
     b,
     pelvis,
@@ -330,6 +361,7 @@ export function lerpPose(a: Pose, b: Pose, t: number): Pose {
   out.arm = [0, 1].map((i) => lerpLimb(a.arm?.[i] ?? {}, b.arm?.[i] ?? {}, t));
   out.leg = [0, 1].map((i) => lerpLeg(a.leg?.[i] ?? {}, b.leg?.[i] ?? {}, t));
   out.crawl = t < 0.5 ? a.crawl : b.crawl;
+  out.twoHand = (a.twoHand ?? 0) && (b.twoHand ?? 0) ? lerp(a.twoHand!, b.twoHand!, t) : t < 0.5 ? a.twoHand : b.twoHand;
   out.air = t < 0.5 ? a.air : b.air;
   return out as Pose;
 }
