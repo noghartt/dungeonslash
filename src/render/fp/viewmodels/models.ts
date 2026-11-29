@@ -26,6 +26,8 @@ export interface ModelCtx {
   charge: number;
   /** pistol: 0 = at rest, 1 = cock forward on the pan (just fired) */
   fired: number;
+  /** books: 0 = shut, 1 = lying open (default 1) */
+  open?: number;
 }
 
 export interface ModelMarks {
@@ -608,7 +610,7 @@ const morningStar: ModelSpec = {
       s.ball(chain(W, translate(0, 0.4, 0)), silver, 1.7, { seg: 7 });
       const sway = Math.sin(c.tMs / 520) * 2.2;
       const d = downIn(W);
-      const end: V3 = [d[0] * 26 + sway, 19.5 + d[1] * 26 + 9, d[2] * 26];
+      const end: V3 = [d[0] * 17 + sway, 19.5 + d[1] * 17 + 7, d[2] * 17];
       chainLinks(s, W, [0, 19.5, 0], [end[0] * 0.5 + 4, end[1] * 0.5 + 14, end[2] * 0.5], 2.5, RAMP.silver, 1.3, 1.9);
       chainLinks(s, W, [end[0] * 0.5 + 4, end[1] * 0.5 + 14, end[2] * 0.5], end, 1.5, RAMP.silver, 1.3, 1.9);
       const head = mat(RAMP.silver, { spec: 18, tag: item.enchant ? TAG_ENCHANT : 0 });
@@ -845,8 +847,9 @@ const gravediggerShovel: ModelSpec = {
       rows.push({ y: y0 + L * t, xl: -hw, xr: hw, t: 0.5, z: -scoop * 0.4, zl: -scoop * 0.4 - hw * 0.22, zr: -scoop * 0.4 - hw * 0.22 });
     }
     const glow = item.enchant ? glowRamp('gold') : null;
-    const m = mat(RAMP.iron, {
-      spec: 8,
+    const m = mat(RAMP.steel, {
+      spec: 12,
+      gain: 0.95,
       tag: item.enchant ? TAG_ENCHANT : 0,
       mask: (u, v) => {
         const t = (v - y0) / L;
@@ -858,9 +861,11 @@ const gravediggerShovel: ModelSpec = {
       paint: (p) => {
         const t = (p.v - y0) / L;
         const d = half(Math.max(0, Math.min(1, t))) - Math.abs(p.u);
-        rust(p, 0.25 + item.wear * 0.7, item.seed + 19);
+        rust(p, 0.2 + item.wear * 0.6, item.seed + 19);
         p.l += (fbm2(p.u * 0.5, p.v * 0.5, item.seed, 2) - 0.5) * 0.2;
-        if (line(p.u, 0.12, p.px) && t < 0.75) p.l += 0.16;
+        // hammer marks across the pan, a pressed medial rib, a worn bright rim
+        if (lod(1.2, p.px, 2) > 0.4 && rep(p.v + Math.sin(p.u) * 0.6, 2.4) < 0.3) p.l -= 0.08;
+        if (line(p.u, 0.12, p.px) && t < 0.75) p.l += 0.22;
         if (line(Math.abs(p.u) - 0.5, 0.08, p.px) && t < 0.75) p.l -= 0.12;
         // grave dirt caked toward the lip, and what was under it
         const dirt = fbm2(p.u * 0.35 + 5, p.v * 0.3, item.seed + 23, 3) + t * 0.5;
@@ -889,7 +894,8 @@ const gravediggerShovel: ModelSpec = {
             return;
           }
         }
-        if (d < Math.max(0.2, 0.9 / p.px) && t > 0.25) p.l += 0.3;
+        if (d < Math.max(0.2, 0.9 / p.px) && t > 0.12) p.color = PAL.steel[t > 0.6 ? 7 : 5]!;
+        else if (d < Math.max(0.5, 2 / p.px) && t > 0.12) p.l += 0.14;
       },
     });
     s.part();
@@ -1324,7 +1330,7 @@ const grimoire: ModelSpec = {
     const halfH = 8.6;
     const halfW = 6.4;
     for (const sx of [-1, 1]) {
-      const tilt = sx * (16 + Math.sin(c.tMs / 900) * 1.2);
+      const tilt = sx * (16 + (1 - (c.open ?? 1)) * 66 + Math.sin(c.tMs / 900) * 1.2);
       const C = chain(W, translate(0, 0, 0), euler(0, tilt, 0), translate(sx * (halfW + 0.3), 0, 0));
       s.part();
       s.box(chain(C, translate(0, 0, 1.25)), cover, halfW + 0.5, halfH + 0.5, 0.3, 0.1);

@@ -12,6 +12,7 @@ import type { SkillAnim } from '../../../sim/types';
 import type { FpElement, HeroAppearance, ImprovisedAttack } from './appearance';
 import { POSE, blendPose, type HandPose } from './hand';
 import type { Carry } from './models';
+import { FP_FOCAL, FP_W, HORIZON_Y } from '../types';
 import { type V3, lerp, lerp3, norm } from './solid';
 
 export interface ArmPose {
@@ -58,6 +59,32 @@ export const IDLE: Record<Carry | 'empty' | 'stump', ArmPose> = {
   small: P([11, -12, 36], [-0.1, 0.9, 0.42], [-0.8, 0, 0.6], [30, -34, 20]),
   empty: P([16, -23, 38], [-0.45, 0.62, 0.64], [-0.62, -0.1, 0.78], [32, -40, 22], blendPose(POSE.fist, POSE.open, 0.35)),
   stump: P([5, -1, 50], [-0.45, 0.62, 0.64], [-0.62, -0.1, 0.78], [25, -25, 30]),
+};
+
+/** View-space point (cm) that lands on pixel (x, y) of the 480 × 270 layout at depth z. */
+const S = (x: number, y: number, z: number): V3 => [((x - FP_W / 2) * z) / FP_FOCAL, (-(y - HORIZON_Y) * z) / FP_FOCAL, z];
+/** A pose whose grip is at `hand` and whose thing points at `tip` (both from `S`). */
+const toward = (hand: V3, tip: V3, knuckles: V3, elbow: V3, pose?: HandPose): ArmPose => P(hand, [tip[0] - hand[0], tip[1] - hand[1], tip[2] - hand[2]], knuckles, elbow, pose);
+
+/**
+ * The fighting stance: a low guard. The hands hang in the bottom corners, just above where a HUD deck would be,
+ * and what they hold points down the hall, strongly foreshortened, so the enemy lanes stay clear (view models
+ * ≤ ¼ of the frame, STYLE RULES v2 §18). They come up into the view only for a clip.
+ */
+export const FIGHT: Record<Carry | 'empty' | 'stump', ArmPose> = {
+  blade: toward(S(425, 252, 58), S(342, 184, 144), [-0.97, -0.2, 0.1], [46, -44, 30]),
+  dagger: toward(S(420, 251, 52), S(352, 196, 88), [-0.97, -0.2, 0.1], [44, -44, 26]),
+  haft: toward(S(425, 253, 58), S(348, 160, 104), [-0.97, -0.2, 0.1], [46, -44, 30]),
+  two_hand: toward(S(402, 247, 56), S(318, 170, 170), [-0.96, -0.2, 0.2], [44, -44, 30]),
+  pole: toward(S(416, 251, 54), S(322, 172, 170), [-0.9, -0.4, 0.2], [44, -44, 28]),
+  pistol: P(S(436, 262, 56), [0.1, 0.97, -0.2], [-0.2, 0.2, 0.96], [46, -46, 28]),
+  shield: P(S(446, 247, 60), [0.02, 0.93, 0.36], [-0.99, 0, 0.14], [50, -42, 32]),
+  book: P(S(428, 265, 56), [0.98, 0.12, 0.1], [-0.15, 0.78, 0.6], [46, -46, 30], POSE.open),
+  hang: P(S(446, 204, 66), [-0.9, 0.1, 0.42], [0.05, 0.42, 0.9], [52, -34, 36]),
+  torch: P(S(436, 251, 58), [0.16, 0.8, 0.58], [-0.8, 0, 0.6], [48, -44, 30]),
+  small: P(S(424, 255, 50), [-0.1, 0.9, 0.42], [-0.8, 0, 0.6], [44, -46, 26]),
+  empty: P(S(436, 292, 50), [-0.45, 0.62, 0.64], [-0.62, -0.1, 0.78], [46, -52, 28], blendPose(POSE.fist, POSE.open, 0.35)),
+  stump: P([12, -8, 62], [-0.45, 0.62, 0.64], [-0.62, -0.1, 0.78], [40, -36, 34]),
 };
 
 /** Fully below the frame (the arm is away: stowed, or the clip took it off screen). */
@@ -216,7 +243,7 @@ const slash: Clip = (c, f) => {
   const wide = c.twoHanded;
   const x = wide ? -4 : 0;
   // 0: the top of the cut (blade up over the shoulder) · 1: the cut has crossed the frame · 2: held · 3: through
-  const up = P([15 + x, -1, 40], [0.4, 0.86, -0.3], [-0.75, 0.3, 0.6], [34, -28, 20]);
+  const up = P([16 + x, -2, 40], [0.5, 0.72, 0.48], [-0.6, 0.66, 0.45], [34, -28, 20]);
   const hit = P([7 + x, -9.5, 43], [-0.76, -0.04, 0.65], [-0.12, -0.78, 0.61], [30, -34, 24]);
   const held = nudge(hit, [-0.5, -0.4, 0.4], [0, 0, 0]);
   const through = P([3 + x, -13.5, 41], [-0.8, -0.34, 0.5], [0.05, -0.72, 0.69], [28, -36, 24]);
