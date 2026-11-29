@@ -55,7 +55,7 @@ function motes(fx: Fx, count: number, speed: number, hue: 'gold' | 'sick' = 'gol
  * A shaft of light: a solid wedge one step brighter with a narrow dithered skirt (no stipple haze). `table` is how
  * the lit pixels change.
  */
-function shaft(fx: Fx, ox: number, oy: number, ang: number, half: number, len: number, table: Uint8Array, skirt = 0.35): void {
+export function shaft(fx: Fx, ox: number, oy: number, ang: number, half: number, len: number, table: Uint8Array, skirt = 0.35): void {
   const tri = (hw: number, amount: number): void => {
     const ax = ox + Math.cos(ang - hw) * len;
     const ay = oy + Math.sin(ang - hw) * len;
@@ -103,7 +103,7 @@ function table(fn: (i: number) => number): Uint8Array {
 /** Warm light on stone: grey stone turns to candle-lit limestone a step brighter, everything else goes up its own ramp. */
 const WARM_LIFT = table((i) => (RAMP_OF[i] === RAMP_ID.stone && STEP_OF[i]! >= 3 ? tint('bone', 14, 5)[i]! : UP1[i]!));
 /** Applied once more it must not climb again (the skirt and the core of a shaft overlap). */
-const WARM_ONCE = table((i) => (RAMP_OF[i] === RAMP_ID.bone && STEP_OF[i]! <= 5 ? i : WARM_LIFT[i]!));
+export const WARM_ONCE = table((i) => (RAMP_OF[i] === RAMP_ID.bone && STEP_OF[i]! <= 5 ? i : WARM_LIFT[i]!));
 /** The gilded dark at the rim of a calm view. */
 const GILD = tint('gold', 4, 3);
 

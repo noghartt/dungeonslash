@@ -12,6 +12,9 @@ const B4 = Uint8Array.from(BAYER4);
 const B8 = Uint8Array.from(BAYER8);
 const PAL32 = Uint32Array.from(PALETTE_U32);
 
+/** Share of every level of a radial pass that stays flat before it starts to dither into the next (ART_DIRECTION §7: stepped bands, narrow Bayer edges). */
+const BAND_HOLD = 0.62;
+
 /** Transparent in an `IndexSprite`. */
 export const CLEAR = 255;
 
@@ -94,8 +97,8 @@ export class MindFrame {
   // ---- colour passes ---------------------------------------------------------------------------------------------
 
   /**
-   * Remap by distance from a centre: `level(d)` gives a (fractional) level per distance (1 = on the ellipse), the
-   * fraction is Bayer-dithered, and `tables[level]` remaps the pixel. With `SHADE` this is a stepped, dithered
+   * Remap by distance from a centre: `level(d)` gives a (fractional) level per distance (1 = on the ellipse), each
+   * level holds flat and only its last third is Bayer-dithered into the next, and `tables[level]` remaps the pixel. With `SHADE` this is a stepped, dithered
    * vignette; with `[SAME, GREY]` a drain of colour that grows outward.
    */
   radial(shape: RadialShape, level: (d: number) => number, tables: readonly Uint8Array[] = SHADE): void {
@@ -106,7 +109,11 @@ export class MindFrame {
     let any = false;
     for (let q = 0; q < 256; q++) {
       const d = Math.sqrt((q + 0.5) / 256) * MAXD;
-      const l = Math.max(0, Math.min(maxLevel, level(d)));
+      let l = Math.max(0, Math.min(maxLevel, level(d)));
+      // stepped like the world's light: each level holds flat, and only the last third of it dithers into the next
+      const whole = Math.floor(l);
+      const frac = l - whole;
+      l = whole + (frac <= BAND_HOLD ? 0 : (frac - BAND_HOLD) / (1 - BAND_HOLD));
       const v = Math.round(l * 16);
       lut[q] = v > 255 ? 255 : v;
       if (v > 0) any = true;

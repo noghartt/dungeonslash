@@ -9,6 +9,7 @@ import { toIndexSprite } from './frame';
 import { stingerPhase } from './motion';
 import { COLD, CONTRAST, GREY, LUM, SAME, SHADE, UP1, UP2, UP3, pi, tint } from './pal';
 import { bloodRim, veins } from './rims';
+import { WARM_ONCE, shaft } from './virtues';
 import type { MindStinger, MindStingerId } from './types';
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -188,21 +189,44 @@ function afflictionOnset(fx: Fx, p: number, seed: number): void {
   void h;
 }
 
-/** Virtue onset: the dread breaks instead. A ring of gold opens from the middle, shafts stand out from it, and the view lifts a step. */
+/**
+ * Virtue onset: the dread breaks instead. The view lifts a step, clean shafts of warm light stand out from the
+ * middle, a ring of gold (a bright core line, a dimmer one each side, a dithered outer edge) opens to the rim, and
+ * motes are thrown outward.
+ */
 function virtueOnset(fx: Fx, p: number): void {
   const { f, w, h } = fx;
   const k = 1 - p;
-  f.mix(UP1, k * 0.8);
+  if (p < 0.08 && !fx.still) f.remap(UP1);
+  f.radial(view(fx), (d) => (0.5 + 0.9 * k - d) * 6, [SAME, UP1]);
   const r = Math.pow(p, 0.6) * 1.5;
-  const rays = tint('gold', 40, 6);
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2 + 0.13;
-    const half = 0.05 + 0.03 * (i % 3);
-    const len = 40 + r * 300;
-    mapTriangle(fx, w / 2, h / 2, w / 2 + Math.cos(a - half) * len, h / 2 + Math.sin(a - half) * len, w / 2 + Math.cos(a + half) * len, h / 2 + Math.sin(a + half) * len, i & 1 ? UP2 : rays, k * 0.75);
+  if (k > 0.25) {
+    const reach = (40 + r * 320) * fx.u;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.39;
+      shaft(fx, w / 2, h / 2, a, 0.035 + 0.02 * (i % 2), reach, WARM_ONCE, 0.5);
+    }
   }
-  f.radial(view(fx), (d) => clamp01(1 - Math.abs(d - r) / 0.12) * k * 1.2, [SAME, tint('gold', 70, 7)]);
-  f.radial(view(fx), (d) => clamp01((d - 0.75) * 2) * 0.8 * k, [SAME, tint('gold', 16, 5)]);
+  // the ring: three lines, one step apart, the outermost dithered
+  const ringC = [pi('gold', 6), pi('gold', 5), pi('gold', 4), pi('gold', 3)];
+  const fade = Math.round(Math.min(1, k * 2.2) * 16);
+  const rx = (w / 2) * r;
+  const ry = (h / 2) * 1.15 * r;
+  const n = Math.ceil((rx + ry) * 4);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    for (let t = -3; t <= 3; t++) {
+      const x = Math.round(w / 2 + cos * (rx + t));
+      const y = Math.round(h / 2 + sin * (ry + t));
+      if (!f.inside(x, y)) continue;
+      const bay = BAYER4[((y & 3) << 2) | (x & 3)]!;
+      if (bay >= fade || (Math.abs(t) === 3 && bay > 7)) continue;
+      f.put(x, y, ringC[Math.abs(t)]!);
+    }
+  }
+  f.radial(view(fx), (d) => (d - 1.02) * 9 * k, [SAME, tint('gold', 4, 3)]);
   // a burst of motes thrown outward
   for (let i = 0; i < 60; i++) {
     const a = rnd(fx, i, 0, 251) * Math.PI * 2;

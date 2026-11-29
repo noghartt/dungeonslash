@@ -255,7 +255,7 @@ function tremors(fx: Fx): void {
       const p = src[row + x]!;
       const q = src[row + x - dir * off]!;
       // a bright neighbour leaves its ghost on a darker pixel
-      if (LUM[q]! - LUM[p]! > 34 && BAYER4[((y & 3) << 2) | (x & 3)]! < 4 + burst * 8) idx[row + x] = UP2[p]!;
+      if (LUM[q]! - LUM[p]! > 34 && (burst > 0.5 || BAYER4[((y & 3) << 2) | (x & 3)]! < 6)) idx[row + x] = UP2[p]!;
     }
   }
   void h;

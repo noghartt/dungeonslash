@@ -5,9 +5,17 @@ import type { RGB } from '../../../pixel/light';
 import { smoothNoise } from '../../../pixel/prng';
 import { edgeThings, eyesInTheDark, teethRing } from './apparitions';
 import type { Fx } from './ctx';
-import { DOWN1, DRAIN, SAME, SHADE, SHADE_KEEP, UP1, UP2, pi, tint } from './pal';
+import { DOWN1, DRAIN, LUM, SAME, SHADE, SHADE_KEEP, UP1, UP2, pi, tint } from './pal';
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+/** The heartbeat's flush: only what the vignette has already darkened turns to blood; lights keep their own colour. */
+const FLUSH = (() => {
+  const red = tint('blood', 6, 5);
+  const t = new Uint8Array(red.length);
+  for (let i = 0; i < t.length; i++) t[i] = LUM[i]! < 62 ? red[i]! : i;
+  return t;
+})();
 
 /**
  * Stress: the view closes in (a stepped, dithered vignette that tightens with stress), colour drains from the
@@ -37,7 +45,7 @@ export function stressFx(fx: Fx): void {
   if (fx.on('stress_heartbeat') && beat > 0.08 && s >= 0.6) {
     // the pulse shows as blood behind the eyes: the dark of the vignette flushes red on the beat
     const edge = r0 + 0.24 - 0.1 * beat * Math.min(1, s - 0.35);
-    f.radial(shape, (d) => (d - edge) * 9, [SAME, tint('blood', 6, 5)]);
+    f.radial(shape, (d) => (d - edge) * 9, [SAME, FLUSH]);
   }
 }
 
