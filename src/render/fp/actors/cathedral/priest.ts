@@ -10,6 +10,7 @@ import { K, M } from './mats';
 import { add, lerp, type Pt } from './paint';
 import { humanBuild } from './rig';
 import { eyeSigil, lace, missal, mitre } from './vestments';
+import { band, buttons, spatter } from './detail';
 
 const build = humanBuild(84, { bulk: 0.92, lank: 0.88 });
 
@@ -30,6 +31,13 @@ const look = (f: Frame): Look => ({
     const pts: Pt[] = [add(top, -sk.b.waist * 1.35, 0), add(top, sk.b.waist * 1.35, 0), [cx + 9, kneeY - 3], [cx, kneeY + 3], [cx - 9, kneeY - 3]];
     p.cloth(M.crimson, pts, { folds: 3, depth: 0.6, mid: 4, seed: 3 });
     lace(p, [[cx - 9, kneeY - 3], [cx, kneeY + 3], [cx + 9, kneeY - 3]], 0.7, M.gilt);
+    band(p, [add(top, -sk.b.waist * 1.25, 1), [cx - 8.5, kneeY - 4]], 0.9);
+    band(p, [add(top, sk.b.waist * 1.25, 1), [cx + 8.5, kneeY - 4]], 0.9);
+    // the cassock buttoned to the hem below the chasuble, a rosary of garnets swinging from the girdle
+    buttons(p, [cx, kneeY + 5], [cx + sk.sway * 0.5, Math.max(sk.an[0][1], sk.an[1][1]) - 2], 4, M.iron, 0.6);
+    const rs = onTrunk(sk, 0.3, sk.b.waist * 0.9);
+    for (let k = 0; k < 7; k++) p.ball(k === 6 ? M.gilt : M.blood, rs[0] + Math.sin(k * 0.6) * 1.2 + sk.sway * k * 0.15, rs[1] + 1.5 + k * 1.6, 0.6, 0.6, { mid: 4, gloss: true });
+    spatter(p, add(top, 2, 6), [0.3, 1], 7, 12, 6, true);
     // gilt orphrey cross down the panel
     p.cloth(M.gilt, [add(top, -1.4, 0), add(top, 1.4, 0), [cx + 1.4, kneeY - 1], [cx - 1.4, kneeY - 1]], { mid: 3, cyl: 1 });
   },
@@ -38,13 +46,13 @@ const look = (f: Frame): Look => ({
     p.cloth(M.black, trunk(sk, { chest: sk.b.chest * 1.0, waist: sk.b.waist * 1.1, hip: sk.b.hipW * 1.05 }), { folds: 3, depth: 0.5, mid: 4, seed: 2 });
     // chasuble yoke over the shoulders, the orphrey cross bar with the eye
     const [s0, s1] = sk.sh;
-    p.cloth(M.crimson, [add(s0, -2, -2), add(s1, 2, -2), add(s1, 1, 8), onTrunk(sk, 0.35, sk.b.waist * 1.35), onTrunk(sk, 0.35, -sk.b.waist * 1.35), add(s0, -1, 8)], { folds: 3, depth: 0.5, mid: 4, seed: 4 });
+    p.cloth(M.crimson, [add(sk.chest, -4, -1.2), add(sk.chest, 4, -1.2), add(s1, 1.5, 0.5), add(s1, 1, 8), onTrunk(sk, 0.35, sk.b.waist * 1.35), onTrunk(sk, 0.35, -sk.b.waist * 1.35), add(s0, -1, 8), add(s0, -1.5, 0.5)], { folds: 3, depth: 0.5, mid: 4, seed: 4, pull: add(sk.chest, 0, -2) });
     const c = onTrunk(sk, 0.7, 0);
     p.cloth(M.gilt, [add(c, -9, -1.4), add(c, 9, -1.4), add(c, 9, 1.4), add(c, -9, 1.4)], { mid: 3, cyl: 1 });
     p.cloth(M.gilt, [add(sk.chest, -1.4, 0), add(sk.chest, 1.4, 0), onTrunk(sk, 0.35, 1.4), onTrunk(sk, 0.35, -1.4)], { mid: 3, cyl: 1 });
     eyeSigil(p, c, 3.2);
     // white collar band
-    p.limb(M.linen, add(sk.chest, -3.5, -0.5), add(sk.chest, 3.5, -0.5), 1.1, 1.1, { mid: 4 });
+    p.limb(M.linen, add(sk.chest, -2.4, -0.8), add(sk.chest, 2.4, -0.8), 0.7, 0.7, { mid: 4 });
     // a phial of the good blood at the girdle
     const ph = onTrunk(sk, 0.3, -sk.b.waist * 0.9);
     p.limb(M.linen, add(ph, 0, -2), add(ph, 0, 3), 1.1, 1.3, { mid: 5, gloss: true });

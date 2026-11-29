@@ -70,6 +70,8 @@ export const GORE_BODIES: readonly (readonly [string, BodyState])[] = [
   ['burned', { burn: 1 }],
   ['one arm + eye', { parts: { armL: 'severed' }, eyes: { eyeR: 'lost' }, bleed: true }],
   ['wreck', { parts: { armR: 'severed', legL: 'severed', torso: 'mangled' }, eyes: { eyeL: 'lost' }, jaw: true, bleed: true }],
+  ['cut up (hp 20%)', { hpFrac: 0.2, bleed: true }],
+  ['skull pulped', { pulped: true }],
 ];
 const BEAST_BODIES: readonly (readonly [string, BodyState])[] = [
   ['right foreleg severed', { parts: { foreR: 'severed' }, bleed: true }],
@@ -138,7 +140,7 @@ function entries(id: EnemyId): GalleryEntry[] {
       }),
     );
   }
-  const combo = bodies[bodies.length - 2]![1];
+  const combo = bodies.find(([label]) => label.includes('+'))![1];
   out.push(
     grid(`${id}_gore_ranks`, group, id, 0, ([0, 1, 2, 3] as Rank[]).map((rank) => ({ label: `rank ${rank + 1}`, sprite: (t) => renderFpActor(id, { rank, pose: 'idle', tMs: t, body: combo }) })), 4, {
       animated: true,

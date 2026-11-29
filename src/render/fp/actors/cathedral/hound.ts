@@ -44,7 +44,7 @@ function sampleH(c: HClip, fr: number): HP {
 const idleKeys: [number, HP][] = [];
 for (let f = 0; f <= 12; f++) {
   const ph = (f / 12) * Math.PI * 2;
-  idleKeys.push([f, P({ crouch: 0.15 + Math.sin(ph) * 0.04, hy: Math.sin(ph) * 0.6, jaw: 0.3 + Math.max(0, Math.sin(ph * 2)) * 0.15, tail: Math.sin(ph * 2) * 0.6, hx: Math.sin(ph * 0.5) * 0.8 })]);
+  idleKeys.push([f, P({ crouch: 0.38 + Math.sin(ph) * 0.04, hy: Math.sin(ph) * 0.6, jaw: 0.3 + Math.max(0, Math.sin(ph * 2)) * 0.15, tail: Math.sin(ph * 2) * 0.6, hx: Math.sin(ph * 0.5) * 0.8 })]);
 }
 const DEAD = P({ fall: Math.PI / 2, jaw: 0.6, crouch: 0.2, fl: 0.4, fr: -0.2, hl: 0.3, hr: -0.3, ears: 1 });
 const CLIPS: Record<ActorPose, HClip> = {
@@ -73,11 +73,10 @@ const CLIPS: Record<ActorPose, HClip> = {
     [6, P({ crouch: 0.15 })],
   ]),
   block: clip(8, [
-    [0, P({ crouch: 0.15 })],
-    [2, P({ crouch: 0.8, hy: 4, jaw: 0.7, ears: 1, tail: -1 })],
-    [6, P({ crouch: 0.85, hy: 4.5, jaw: 0.75, ears: 1, tail: -1 })],
-    [7, P({ crouch: 0.8, hy: 4, jaw: 0.7, ears: 1, tail: -1 })],
-  ]),
+    [0, P({ crouch: 0.8, hy: 4, jaw: 0.7, ears: 1, tail: -1 })],
+    [4, P({ crouch: 0.86, hy: 4.5, jaw: 0.8, ears: 1, tail: -1 })],
+    [8, P({ crouch: 0.8, hy: 4, jaw: 0.7, ears: 1, tail: -1 })],
+  ], { loop: true }),
   dodge: clip(8, [
     [0, P({ crouch: 0.4 })],
     [1, P({ x: -14, y: -6, lean: -0.3, fl: 0.6, fr: 0.6, hl: 0.4, hr: 0.4 })],
@@ -140,12 +139,15 @@ function paintHound(p: Painter, f: Frame, hp: HP): void {
           gore.stump(p, hip, [s * 12, hip[1] + 7], 3.2, { skin: hide, seed: 20 + i });
           continue;
         }
+        // the haunch: a heavy rounded thigh bunched behind the shoulders
+        p.ball(hide, hip[0] + s * 2, hip[1] + 3, 6.5, 7.5, { mid: 3 });
+        tufts(p, [hip[0] + s * 7, hip[1] - 2], [hip[0] + s * 8, hip[1] + 8], 2.5, -s, { mat: furM, seed: 33 + i, mid: 2 });
         furLimb(p, hip, hock, 5, 2.6, { mat: furM, mid: 2, seed: 30 + i });
         p.limb(hide, hock, paw, 2.2, 1.6, { mid: 2 });
         p.ball(furM, paw[0], paw[1] + 1, 2.6, 1.5, { mid: 2 });
       }
       // the back seen over the shoulders: hackles raised
-      p.cloth(furM, [[-11, chestY - 4], [-8, backY - 3], [0, backY - 5], [8, backY - 3], [11, chestY - 4], [0, chestY + 2]], { folds: 4, depth: 0.6, mid: 3, seed: 2 });
+      p.cloth(hide, [[-11, chestY - 4], [-8, backY - 3], [0, backY - 5], [8, backY - 3], [11, chestY - 4], [0, chestY + 2]], { folds: 4, depth: 0.6, mid: 4, seed: 2 });
       tufts(p, [-10, backY - 2], [10, backY - 2], 2.2, 1, { mat: hide, len: 4.5, seed: 4, mid: 3 });
       // chest and belly
       p.ball(furM, 0, chestY + 2, 11.5, 13, { mid: 3 });
@@ -158,11 +160,18 @@ function paintHound(p: Painter, f: Frame, hp: HP): void {
       p.ball(M.meat, -6.5, chestY + 6, 2.5, 3.5, { mid: 2 });
       // belly line with guts if opened
       if (g.torso === 'mangled') gore.disembowel(p, 0, chestY + 6, chestY + 13, 7, -1);
+      // gashes as its hit points drop
+      const spots: [number, number, number][] = [[-5, -2, 0.6], [6, 4, -0.5], [-2, 8, 0.4], [7, -4, 0.7], [-8, 5, -0.3], [2, 0, -0.8]];
+      for (let k = 0; k < g.cuts; k++) {
+        const [cx, cy, sl] = spots[k]!;
+        gore.cut(p, [cx - 2, chestY + cy - sl * 2], [cx + 2, chestY + cy + sl * 2], 0.6, k);
+      }
       // forelegs: planted wide (or a stump, or broken)
       for (const [i, lift] of [[0, hp.fl], [1, hp.fr]] as const) {
         const s = i === 0 ? -1 : 1;
         const sh: Pt = [s * 8, chestY - 1];
-        const el: Pt = [s * 10, chestY + 11 - lift * 6];
+        // elbows out, forearms raked back under the chest: a crouch ready to spring
+        const el: Pt = [s * (11.5 + c * 3), chestY + 10 - lift * 6];
         const paw: Pt = [s * 9.5 + lift * s * 2, -2 - lift * 12 + c * 1];
         if (g.arm[i] === 'severed') {
           gore.stump(p, sh, [s * 10, chestY + 8], 3.6, { skin: hide, seed: 40 + i });
@@ -235,6 +244,7 @@ export const BEAST_HOUND: CreatureDef = {
   caster: true,
   plan: 'beast',
   blood: 'fresh',
+  moonRim: true,
   forms: [''],
   clip: (pose) => CLIPS[pose],
   paint(p, f) {

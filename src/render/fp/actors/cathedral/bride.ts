@@ -4,39 +4,68 @@
 // until it isn't. Left hand: talons; right hand: the ring, and a bouquet of dead roses.
 // Forms: '' veiled · 'unveiled' (veil thrown back, the eyes) · 'feast' (soaked hem to throat, mouth to the ears).
 
-import { bayer4 } from '../../../pixel/dither';
 import { noise3 } from '../../../pixel/prng';
 import type { ClipStyle } from './clips';
 import type { Frame } from './def';
 import * as gore from './gore';
-import { arm, face, headBox, leg, neck, onTrunk, robe, trunk, type Look } from './human';
+import { arm, face, headBox, leg, neck, onTrunk, trunk, type Look } from './human';
 import { grip, humanoid, smear } from './humanoid';
 import { K, M } from './mats';
-import { add, c, lerp, type Painter, type Pt } from './paint';
+import { add, along, c, lerp, type Painter, type Pt } from './paint';
 import { humanBuild, type Skel } from './rig';
-import { lace } from './vestments';
+import { scallops, spatter, tear } from './detail';
 
 const build = { ...humanBuild(88, { bulk: 0.86, lank: 0.82 }), sh: 9.2, chest: 8.2, waist: 5.2, hipW: 8 };
 
 /** Gown cloth per form: ivory gone to rust, or soaked through. */
 const gown = (form: string) => (form === 'feast' ? M.soaked : M.linen);
 
-/** The veil: sheer (stippled) linen from the tiara down over the face and shoulders. */
+/** Veil tulle: a pale single tone with soft folds (no dither over the face). */
+const TULLE = [c('stone', 4), c('stone', 5), c('stone', 6), c('stone', 7), c('bone', 3), c('bone', 4)] as const;
+
+/**
+ * The veil from the tiara: over the face (veiled form) an opaque pale tulle with the eyes and mouth showing
+ * through as shadows, lace only as sparse dots along its edge; thrown back (other forms) it hangs behind.
+ */
 function veil(p: Painter, sk: Skel, back: boolean): void {
   const { x, y, hd, hw } = headBox(sk);
-  const pts: Pt[] = back
-    ? [[x - hw * 1.2, y - hd * 0.45], [x + hw * 1.2, y - hd * 0.45], [x + hw * 2.4 + sk.sway, y + hd * 2.4], [x - hw * 2.4 + sk.sway, y + hd * 2.4]]
-    : [[x - hw * 1.15, y - hd * 0.42], [x + hw * 1.15, y - hd * 0.42], [x + hw * 1.6 + sk.sway, y + hd * 0.9], [x + hw * 2.0 + sk.sway, y + hd * 1.9], [x - hw * 2.0 + sk.sway, y + hd * 1.9], [x - hw * 1.6 + sk.sway, y + hd * 0.9]];
-  const scr = pts.map((q) => p.P(q[0], q[1]));
-  const cv = p.c;
-  const keep = back ? 0.55 : 0.45;
-  cv.fillPolygon(scr, (px, py) => {
-    const v = (py - scr[0]![1]) / Math.max(1, scr[3]![1] - scr[0]![1]);
-    if (bayer4(px, py) > keep - v * 0.15) return 0;
-    return M.linen[(px + py) % 5 === 0 ? 5 : 4]!;
-  });
-  // the hem of the veil, a lace edge
-  if (!back && p.detail >= 1) lace(p, [pts[5]!, pts[4]!, pts[3]!, pts[2]!].slice(1, 3), 0.6);
+  if (back) {
+    p.cloth(TULLE, [[x - hw * 1.2, y - hd * 0.45], [x + hw * 1.2, y - hd * 0.45], [x + hw * 2.4 + sk.sway, y + hd * 2.4], [x - hw * 2.4 + sk.sway, y + hd * 2.4]], { folds: 5, depth: 0.6, mid: 2, seed: 4, pull: [x, y - hd * 0.45] });
+    return;
+  }
+  // the tulle follows the skull (tight over the crown and cheeks), then falls wide over the shoulders
+  const pts: Pt[] = [
+    [x - hw * 0.9, y - hd * 0.42],
+    [x + hw * 0.9, y - hd * 0.42],
+    [x + hw * 1.1, y - hd * 0.1],
+    [x + hw * 1.05, y + hd * 0.35],
+    [x + hw * 1.5 + sk.sway, y + hd * 0.9],
+    [x + hw * 2.3 + sk.sway, y + hd * 1.9],
+    [x - hw * 2.3 + sk.sway, y + hd * 1.9],
+    [x - hw * 1.5 + sk.sway, y + hd * 0.9],
+    [x - hw * 1.05, y + hd * 0.35],
+    [x - hw * 1.1, y - hd * 0.1],
+  ];
+  p.cloth(TULLE, pts, { folds: 5, depth: 0.55, mid: 2, seed: 5, pull: [x, y - hd * 0.42] });
+  // over the face it lies on the skin: two tones lighter, the bones showing through
+  p.ball(TULLE, x, y + hd * 0.02, hw * 0.95, hd * 0.47, { taper: 0.4, mid: 4, flat: 0.2 });
+  // what shows through: the sockets, the dark lips, the line of the jaw
+  const fx = x + sk.face * hw * 0.32;
+  for (const s of [-1, 1]) p.shadeDisc(fx + s * hw * 0.43, y + hd * 0.05, hw * 0.3, hd * 0.08, -3);
+  p.shadeDisc(fx, y + hd * 0.34, hw * 0.32, hd * 0.035, -3);
+  p.shadeDisc(fx + hw * 0.1, y + hd * 0.2, hw * 0.12, hd * 0.06, -1);
+  p.shade([[x - hw * 0.9, y + hd * 0.25], [x - hw * 0.5, y + hd * 0.48], [x + hw * 0.5, y + hd * 0.48], [x + hw * 0.9, y + hd * 0.25], [x + hw * 0.7, y + hd * 0.55], [x - hw * 0.7, y + hd * 0.55]], -1);
+  // sparse lace at the edge
+  if (p.detail >= 1) {
+    const e0 = pts[4]!;
+    const e1 = pts[3]!;
+    const n = p.detail >= 2 ? 9 : 5;
+    for (let k = 0; k < n; k++) {
+      const q: Pt = [lerp(e0[0], e1[0], (k + 0.5) / n), lerp(e0[1], e1[1], (k + 0.5) / n) - 0.8];
+      p.dot(TULLE[5]!, q[0], q[1]);
+      if (p.detail >= 2 && k % 2) p.dot(TULLE[1]!, q[0], q[1] - 1.4);
+    }
+  }
 }
 
 function tiara(p: Painter, sk: Skel): void {
@@ -88,7 +117,14 @@ const look = (f: Frame): Look => {
       const spread = 42;
       if (!torn) {
         p.cloth(g, [add(hip, -8, 0), add(hip, 8, 0), [hip[0] + spread + sk.sway * 2, -1], [hip[0] + spread * 0.4, 2], [hip[0] - spread * 0.4, 2], [hip[0] - spread + sk.sway * 2, -1]], { folds: 7, depth: 0.8, fan: 1.2, mid: 3, seed: 3 });
-        lace(p, [[hip[0] - spread + sk.sway * 2, -1], [hip[0] - spread * 0.4, 1.5], [hip[0] + spread * 0.4, 1.5], [hip[0] + spread + sk.sway * 2, -1]], 1.1);
+        // the train's lace hem, tattered: scallops of uneven size with gaps
+        for (let k = 0; k < 16; k++) {
+          if (noise3(k, 5, 5) < 0.25) continue;
+          const t = (k + 0.5) / 16;
+          const x = lerp(hip[0] - spread + sk.sway * 2, hip[0] + spread + sk.sway * 2, t);
+          const r = 0.7 + noise3(k, 6, 5) * 0.8;
+          p.ball(g, x, 0.6 - Math.sin(t * Math.PI) * 2, r * 1.4, r, { mid: 4 });
+        }
       } else {
         for (let k = 0; k < 7; k++) {
           const x = lerp(-spread, spread, k / 6) * 0.8;
@@ -102,27 +138,62 @@ const look = (f: Frame): Look => {
       leg(p, sk, i, { mat: M.pallid, boot: M.black });
     },
     skirt(p, sk) {
-      robe(p, sk, g, { top: 0.32, flare: 10, lift: 0, folds: 8, seed: 4, mid: 3, phase: 0.3 });
-      // the blood climbing the gown from the hem (all of it at the feast)
-      if (f.form !== 'feast') {
-        // wicked up the silk from the floor: a ragged tide line, darker and wetter toward the hem
-        const kn = Math.max(sk.kn[0][1], sk.kn[1][1]);
-        const tide = (off: number): Pt[] => {
-          const pts: Pt[] = [];
-          for (let k = 0; k <= 16; k++) {
-            const x = lerp(-60, 60, k / 16);
-            const n = noise3(k, 3, 3) * 9 + noise3(k * 3, 5, 3) * 4;
-            pts.push([x, kn + 4 + off + n - 7 + Math.abs(x) * 0.08]);
-          }
-          return [...pts, [60, 3], [-60, 3]];
-        };
-        p.clipped((px, py) => p.c.data[py * p.c.w + px]! >>> 24 !== 0, () => {
-          p.fill(M.blood[3]!, tide(0));
-          p.fill(M.blood[2]!, tide(4));
-          p.fill(M.blood[1]!, tide(10));
-        });
+      // a bell of silk over petticoats: swells from the waist, falls in weighted pleats, the hem torn in tatters
+      const w0 = onTrunk(sk, 0.32, -sk.b.waist * 1.1);
+      const w1 = onTrunk(sk, 0.32, sk.b.waist * 1.1);
+      const cx = sk.pelvis[0] + sk.sway * 1.5;
+      const hem = -0.5;
+      const half = 34;
+      const pts: Pt[] = [w0];
+      for (let k = 1; k <= 6; k++) {
+        const t = k / 6;
+        const bell = Math.sin(t * Math.PI * 0.5) ** 0.7;
+        pts.push([cx - lerp(sk.b.waist * 1.1, half, bell) - Math.sin(t * Math.PI) * 2, lerp(w0[1], hem, t)]);
       }
-      lace(p, [[sk.kn[0][0] - 18, -1], [sk.kn[1][0] + 18, -1]], 1.0, f.form === 'feast' ? M.soaked : M.linen);
+      const n = 18;
+      for (let k = 0; k <= n; k++) {
+        const t = k / n;
+        const torn = noise3(k, 7, 3);
+        const drop = torn > 0.78 ? 3 + torn * 4 : torn < 0.2 ? -4 : 0;
+        pts.push([cx - half + t * half * 2, hem - 1 + drop - (k % 2) * 1.2]);
+      }
+      for (let k = 5; k >= 1; k--) {
+        const t = k / 6;
+        const bell = Math.sin(t * Math.PI * 0.5) ** 0.7;
+        pts.push([cx + lerp(sk.b.waist * 1.1, half, bell) + Math.sin(t * Math.PI) * 2, lerp(w1[1], hem, t)]);
+      }
+      pts.push(w1);
+      p.cloth(g, pts, { folds: 7, depth: 1.0, mid: 3, seed: 4, phase: 0.3 + sk.pelvis[0] * 0.08, pull: onTrunk(sk, 0.5, 0) });
+      const kn = Math.max(sk.kn[0][1], sk.kn[1][1]);
+      p.clipped((px, py) => p.c.data[py * p.c.w + px]! >>> 24 !== 0, () => {
+        if (f.form !== 'feast') {
+          // the blood wicks up the silk from the floor in capillary fingers that climb the pleat creases
+          const tide = (off: number, reach: number): Pt[] => {
+            const out: Pt[] = [];
+            for (let k = 0; k <= 70; k++) {
+              const x = cx - half - 4 + (k / 70) * (half * 2 + 8);
+              // a few thin capillary runs climbing the creases, of very different heights
+              // irregular wicking: broad stains of different heights, a few thin runs climbing the creases
+              const stainH = (Math.sin(k * 0.17 + 1.3) * 0.5 + 0.5) * 7 + (Math.sin(k * 0.071 + 0.4) * 0.5 + 0.5) * 6;
+              const finger = Math.max(0, Math.sin(k * 0.61 + 0.6)) ** 24 * reach * noise3(Math.round(k / 5), 11, 3) ** 2;
+              out.push([x, kn + 8 + off - finger - stainH * (reach / 26) - noise3(k, 12, 3) * 1.2]);
+            }
+            return [...out, [cx + half + 6, 4], [cx - half - 6, 4]];
+          };
+          p.fill(M.blood[2]!, tide(0, 26));
+          p.fill(M.blood[3]!, tide(5, 14));
+          p.fill(M.blood[1]!, tide(13, 6));
+          // wet glints along the soaked hem, on the lit side
+          for (let k = 0; k < 6; k++) p.dot(K.glint, cx - half * 0.8 + k * 5 + noise3(k, 2, 2) * 3, -4 - noise3(k, 3, 2) * 4);
+        }
+        // tears with the petticoat showing
+        tear(p, [cx + half * 0.45, kn - 2], 2.8, M.linen[2]!, g[5]!, 8);
+        tear(p, [cx - half * 0.3, kn + 6], 2.0, K.void, g[5]!, 9);
+      });
+      // a waist sash of tarnished lace, the bow at the back dropping two tails
+      const sash = onTrunk(sk, 0.32, 0);
+      p.limb(g, add(sash, -sk.b.waist * 1.15, 0), add(sash, sk.b.waist * 1.15, 0), 1.4, 1.4, { mid: 4 });
+      scallops(p, add(sash, -sk.b.waist * 1.1, 1.6), add(sash, sk.b.waist * 1.1, 1.6), 0.6, g);
     },
     torso(p, sk, fr) {
       neck(p, sk, M.pallid, sk.b.headW * 0.34);
@@ -137,6 +208,12 @@ const look = (f: Frame): Look => {
         p.line(M.gilt[3]!, add(q, 1.6, 0), add(q, -1.6, 1.2));
       }
       for (const s of [-1, 1]) p.line(g[1]!, onTrunk(sk, 0.75, s * 5), onTrunk(sk, 0.32, s * 3.5));
+      // seed pearls along the neckline
+      if (fr.detail >= 2) for (let k = 0; k < 7; k++) {
+        const q = along(add(sk.chest, -5, 0.5), add(sk.chest, 5, 0.5), k / 6);
+        p.dot(M.linen[6]!, q[0], q[1] + Math.sin((k / 6) * Math.PI) * 2.6);
+      }
+      if (fr.form) spatter(p, add(sk.chin, 0, 3), [0, 1], 10, 14, 9);
       // a choker with a blood-red stone
       p.limb(M.black, add(sk.chin, -2.6, 2), add(sk.chin, 2.6, 2), 0.7, 0.7, { mid: 4 });
       p.disc(K.fresh, sk.chin[0], sk.chin[1] + 2.8, 0.8, 0.9);

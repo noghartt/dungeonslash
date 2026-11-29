@@ -294,19 +294,48 @@ export function solve(b: Build, p: Pose): Skel {
     crawl: p.crawl ?? false,
     ground: [0, 0],
   };
-  // ground: the lowest support lands on the floor
+  // ground: the lowest support lands on the floor (a crawler drags its hips on it)
   let low = -Infinity;
   if (!p.crawl) {
     for (let i = 0; i < 2; i++) {
       low = Math.max(low, an[i]![1] + ankleH, kn[i]![1] + b.rLeg[1]);
     }
-  } else {
-    for (let i = 0; i < 2; i++) low = Math.max(low, hand[i]![1] + b.rArm[2]);
-  }
+  } else low = pelvis[1] + b.hipW * 0.55;
   const dy = p.air ? 0 : -low;
   shift(sk, (p.x ?? 0), dy + (p.y ?? 0));
   sk.ground = [p.x ?? 0, 0];
+  if (p.crawl && !p.air) {
+    // the hands planted on the floor in front, elbows out (IK)
+    for (let i = 0; i < 2; i++) {
+      const sg = SIDE[i]!;
+      const A = p.arm?.[i] ?? {};
+      const T: Pt = [sk.sh[i]![0] + sg * b.sh * 0.6, -b.rArm[2] * 1.2];
+      const [e, w] = ik(sk.sh[i]!, T, b.upper * (A.fu ?? 1), b.fore * (A.fl ?? 1), sg);
+      sk.el[i] = e;
+      sk.wr[i] = w;
+      sk.hand[i] = [w[0] + sg * b.hand * 0.8, w[1] + b.hand * 0.15];
+    }
+  }
   return sk;
+}
+
+/** 2-bone IK from S toward T (segment lengths u, f); the elbow bends outward on side `sg` (−1 / +1). */
+export function ik(S: Pt, T: Pt, u: number, f: number, sg: number): [[number, number], [number, number]] {
+  let dx = T[0] - S[0];
+  let dy = T[1] - S[1];
+  let d = Math.hypot(dx, dy) || 1e-6;
+  const maxD = (u + f) * 0.999;
+  if (d > maxD) {
+    dx *= maxD / d;
+    dy *= maxD / d;
+    d = maxD;
+  }
+  const a = Math.acos(Math.max(-1, Math.min(1, (u * u + d * d - f * f) / (2 * u * d))));
+  const base = Math.atan2(dy, dx);
+  const e1: [number, number] = [S[0] + Math.cos(base - a) * u, S[1] + Math.sin(base - a) * u];
+  const e2: [number, number] = [S[0] + Math.cos(base + a) * u, S[1] + Math.sin(base + a) * u];
+  const e = (e1[0] - e2[0]) * sg > 0 ? e1 : e2;
+  return [e, [S[0] + dx, S[1] + dy]];
 }
 
 function shift(sk: Skel, dx: number, dy: number): void {
