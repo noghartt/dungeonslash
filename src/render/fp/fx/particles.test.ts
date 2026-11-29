@@ -198,3 +198,32 @@ describe('sprites', () => {
     expect(count(MIST_FRAMES - 1) / mistSprite('fresh', MIST_FRAMES - 1).buf.data.length).toBeLessThan(count(1) / mistSprite('fresh', 1).buf.data.length);
   });
 });
+
+describe('mist painted for its distance', () => {
+  it('mistAt gives the same puff at another scale: bigger, still a one-pixel stipple, the default unchanged', async () => {
+    const { mistAt, mistSprite, MIST_PX_PER_UNIT } = await import('./particles');
+    const base = mistSprite('fresh', 2, 1);
+    expect(base.pxPerUnit).toBe(MIST_PX_PER_UNIT);
+    expect(mistSprite('fresh', 2, 1)).toBe(base);
+    const near = mistAt(base, MIST_PX_PER_UNIT * 2);
+    expect(near.pxPerUnit).toBe(MIST_PX_PER_UNIT * 2);
+    expect(near.buf.w).toBeGreaterThan(base.buf.w * 1.7);
+    // the same size in the world
+    expect(near.buf.w / near.pxPerUnit).toBeCloseTo(base.buf.w / base.pxPerUnit, 1);
+    // a stipple, not blown-up blocks: set pixels with an empty neighbour to the right are common
+    let lone = 0;
+    let set = 0;
+    for (let y = 0; y < near.buf.h; y++) {
+      for (let x = 0; x < near.buf.w - 1; x++) {
+        if (near.buf.data[y * near.buf.w + x]! >>> 24 === 0) continue;
+        set++;
+        if (near.buf.data[y * near.buf.w + x + 1]! >>> 24 === 0) lone++;
+      }
+    }
+    expect(set).toBeGreaterThan(40);
+    expect(lone / set).toBeGreaterThan(0.3);
+    // something that is not a mist puff comes back as it is
+    const other = { buf: base.buf.clone(), ox: 0, oy: 0, pxPerUnit: 10 };
+    expect(mistAt(other, 99)).toBe(other);
+  });
+});

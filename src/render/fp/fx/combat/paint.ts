@@ -299,20 +299,33 @@ export function paintEffect(id: EffectId, frame: number): FpSprite {
         if (mat === 'blood' || gesture === 'splash') {
           // Gravity acts on each jet, not on a star-shaped decal. Broad meniscus near
           // the wound separates into beads; only the upper lip catches a wet glint.
-          for (let j = 0; j < (gesture === 'splash' ? 14 : 19); j++) {
+          // (Style rules v2 #15: a drop in flight is stretched along its way, never a ball; the spray is thick at
+          // the wound and thins outward. The sprite is seen magnified two to three times on a near enemy, so a jet
+          // is a hair here — about a pixel wide at its root, half that at its tip — and most jets are short.)
+          const jets = gesture === 'splash' ? 14 : 26;
+          for (let j = 0; j < jets; j++) {
+            const far = j % 3 === 0;
             const ray = a + rng.jitter(gesture === 'splash' ? 2 : gesture === 'cut' ? 0.99 : 0.53),
-              speed = rng.range(23, 53),
+              speed = far ? rng.range(34, 60) : rng.range(12, 30),
               u = (p * 0.8 + rng.next() * 0.65) % 1;
             let last: XY = [C, C];
+            let before: XY = last;
             for (let k = 0; k < 7; k++) {
               const v = (u * (k + 1)) / 7,
                 xy: XY = [C + Math.cos(ray) * v * speed, C + Math.sin(ray) * v * speed + 19 * v * v];
-              if (k < 4 || k === 6)
-                b.capsule(...last, ...xy, 1.8 - k * 0.18, 1.5 - k * 0.13, (s) => (s > 0.64 ? lit : s > -0.25 ? mid : dark));
+              // the jet breaks into beads on its way: every other stretch of it is air
+              if (k < 3 || k === 5)
+                b.capsule(...last, ...xy, Math.max(0.35, 1.05 - k * 0.14), Math.max(0.3, 0.9 - k * 0.12), (s) => (s > 0.64 ? lit : s > -0.25 ? mid : dark));
+              before = last;
               last = xy;
             }
-            b.fillCircle(...last, j % 4 === 0 ? 2 : 1, mid);
-            b.plot(Math.round(last[0]) - 1, Math.round(last[1]) - 1, hi);
+            // the leading drop: a short streak along its flight with a wet point at its head
+            const dx = last[0] - before[0],
+              dy = last[1] - before[1],
+              len = Math.hypot(dx, dy) || 1,
+              reach = far ? 3.2 : 2;
+            b.capsule(last[0] - (dx / len) * reach, last[1] - (dy / len) * reach, ...last, 0.3, far ? 0.75 : 0.55, (s) => (s > 0.3 ? lit : mid));
+            if (j % 4 === 0) b.plot(Math.round(last[0]), Math.round(last[1]), hi);
           }
         } else if (id === 'kick' || id === 'shoulder_charge') {
           const dir = id === 'kick' ? -1.17 : -0.24;

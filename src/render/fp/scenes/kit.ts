@@ -9,7 +9,7 @@ import { quantize } from '../../pixel/post';
 import { relightColor } from '../../pixel/relight';
 import { FP_FOCAL, FP_H, HORIZON_Y, RANK_DIST, RANK_LANE, TEX, lightBand, type FpDecals, type FpLight, type FpLightBand, type FpPoint, type FpSprite, type WallSide } from '../types';
 import { ahead, ambientFor, heroLight, project, type FpBillboard, type FpCamera, type FpFog, type FpLightEx, type FpMap, type FpScene } from '../core';
-import { fireEmbers, fireFlameOffset, fireLight, fireSprite, fogWisps, wallFacePoint, type FireKind, type GoreFrame } from '../fx';
+import { fireEmbers, fireFlameOffset, fireLight, fireSprite, fogWisps, mistAt, wallFacePoint, type FireKind, type GoreFrame } from '../fx';
 import { renderViewModel, VIEWMODEL_LOADOUTS, type Origin, type ViewModelAnim, type ViewModelFrame, type ViewModelId } from '../viewmodels';
 import type { FpEnemyState, FpRank } from '../actors';
 import { flameProp, hasFlames, sceneEnemy, sceneProp, type SceneEnemy, type SceneEnemyId, type ScenePropId, type Wick } from './assets';
@@ -302,12 +302,21 @@ export class Stage {
     }
   }
 
-  /** The fx layer's gore frame: points, gib / mist billboards and the decals. */
+  /**
+   * The fx layer's gore frame: points, gib / mist billboards and the decals. The gore's stains lie OVER what the
+   * place painted on its floor and walls (seam shadows, footprints, old blood stay under them), and their edges
+   * are worked where they are seen close (`FpDecals.soft`).
+   */
   gore(g: GoreFrame, decals: FpDecals = g.decals): void {
     for (const p of g.points) this.points.push(p);
     // severed parts are game information: they keep the actor light floor (mist does not)
-    for (const b of g.billboards) this.sprites.push({ sprite: b.sprite, x: b.x, y: b.y, z: b.z, dither: b.opacity, actor: b.kind === 'gib' });
-    this.decals = decals;
+    for (const b of g.billboards) {
+      // a mist puff is painted for where it hangs (on the scale ladder): blown up, its stipple would show as squares
+      const sprite = b.kind === 'mist' ? mistAt(b.sprite, ladderScale(Math.min(420, this.ppu(b.x, b.y)))) : b.sprite;
+      this.sprites.push({ sprite, x: b.x, y: b.y, z: b.z, dither: b.opacity, actor: b.kind === 'gib' });
+    }
+    const under = this.decals && this.decals !== decals ? this.decals : undefined;
+    this.decals = { ...decals, soft: true, ...(under ? { under } : {}) };
   }
 
   /** The hero's own light for the stage's light value (none at 0). */

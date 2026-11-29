@@ -39,11 +39,15 @@ export function rasterWalls(
   const hor = view.horizon;
   const focal = view.focal;
   const wallDecals = decals?.wall && decals.wall.size > 0 ? decals.wall : undefined;
+  const underWalls = decals?.under?.wall && decals.under.wall.size > 0 ? decals.under.wall : undefined;
+  const soft = decals?.soft === true;
   let lastCx = -1;
   let lastCy = -1;
   let lastSide = -1;
   let dec: Uint32Array | null = null;
   let decH = 0;
+  let und: Uint32Array | null = null;
+  let undH = 0;
   const FAR = FAR_DEPTH;
   for (let x = 0; x < W; x++) {
     const n = castRay(map, cm, view.x, view.y, rayDx[x]!, rayDy[x]!, hits);
@@ -66,22 +70,28 @@ export function rasterWalls(
       if (y1 > H - 1) y1 = H - 1;
       if (y1 < y0) continue;
       const side = hits.side[k]!;
-      if (wallDecals) {
+      if (wallDecals || underWalls) {
         const cx = hits.cx[k]!;
         const cy = hits.cy[k]!;
         if (cx !== lastCx || cy !== lastCy || side !== lastSide) {
           lastCx = cx;
           lastCy = cy;
           lastSide = side;
-          const buf = wallDecals.get(wallKey(cx, cy, SIDE_NAMES[side]!));
+          const key = wallKey(cx, cy, SIDE_NAMES[side]!);
+          const buf = wallDecals?.get(key);
           dec = buf && buf.w === T ? buf.data : null;
           decH = buf ? buf.h : 0;
+          const ub = underWalls?.get(key);
+          und = ub && ub.w === T ? ub.data : null;
+          undH = ub ? ub.h : 0;
         }
       }
       const data = stack.data;
       const em = stack.emissive;
       const maxV = stack.h - 1;
       const dv = T / scale;
+      const near = soft && dec !== null && d < DECAL_NEAR;
+      const fu = hits.u[k]! * T - ucol;
       // texel row (from the top of the stack) at the centre of screen row y0
       let v = (wallH + zBot - eye - (hor - (y0 + 0.5)) / scale) * T;
       let i = y0 * W + x;
@@ -94,9 +104,16 @@ export function rasterWalls(
         let c = data[t]!;
         if (c >>> 24 === 0) continue;
         let e = em !== null ? em[t]! : 0;
+        if (und !== null && vi < undH) {
+          const uc = und[t]!;
+          if (uc >>> 24 !== 0) {
+            c = uc;
+            e = 0;
+          }
+        }
         if (dec !== null && vi < decH) {
           const dc = dec[t]!;
-          if (dc >>> 24 !== 0) {
+          if (dc >>> 24 !== 0 && !(near && decalEdge(dec, T, decH, ucol, vi, fu, v - vi))) {
             c = dc;
             e = 0;
           }
@@ -109,6 +126,38 @@ export function rasterWalls(
     }
     colDepth[x] = closed;
   }
+}
+
+/** Distance (cells) under which a decal texel is big enough on screen to show its square: its edges are worked. */
+const DECAL_NEAR = 2.8;
+
+/**
+ * Close to the eye a decal texel is several pixels wide, and a splash of blood shows as squares. So the EDGE of a
+ * decal is worked where it is seen magnified: an exposed corner of a texel is rounded off and an exposed side gets
+ * an uneven bite (by a hash of the texel, so it does not swim), which turns stair-steps into the irregular lip of
+ * a stain. Only pixels of set texels are dropped, never added; the inside of a pool is untouched.
+ * `fu`, `fv`: where the pixel falls inside the texel (0..1).
+ */
+function decalEdge(dec: Uint32Array, w: number, h: number, tx: number, ty: number, fu: number, fv: number): boolean {
+  const left = fu < 0.5;
+  const up = fv < 0.5;
+  const nx = left ? tx - 1 : tx + 1;
+  const ny = up ? ty - 1 : ty + 1;
+  // beyond the buffer counts as stained: the seam between two faces must not grow a lip
+  const openX = nx >= 0 && nx < w && dec[ty * w + nx]! >>> 24 === 0;
+  const openY = ny >= 0 && ny < h && dec[ny * w + tx]! >>> 24 === 0;
+  if (!openX && !openY) return false;
+  const ax = left ? fu : 1 - fu;
+  const ay = up ? fv : 1 - fv;
+  const k = ((Math.imul(tx, 73856093) ^ Math.imul(ty, 19349663)) >>> 8) & 255;
+  if (openX && openY) {
+    const rx = 0.5 - ax;
+    const ry = 0.5 - ay;
+    const r = 0.36 + (k / 255) * 0.12;
+    return rx * rx + ry * ry > r * r;
+  }
+  const bite = 0.06 + (k / 255) * 0.24;
+  return openX ? ax < bite : ay < bite;
 }
 
 /**
@@ -135,7 +184,10 @@ export function rasterFlats(g: FpGBuffer, map: FpMap, cm: FpCompiledMap, view: F
   const T = TEX;
   const FAR = FAR_DEPTH;
   const floorDecal = decals?.floor && decals.floor.w === mw * T && decals.floor.h === mh * T ? decals.floor.data : null;
+  const underFloor = decals?.under?.floor && decals.under.floor.w === mw * T && decals.under.floor.h === mh * T ? decals.under.floor.data : null;
+  const soft = decals?.soft === true;
   const decW = mw * T;
+  const decH = mh * T;
   const floorCells = map.floors;
   const ceilCells = map.ceilings;
   const dx0 = rayDx[0]!;
@@ -160,6 +212,8 @@ export function rasterFlats(g: FpGBuffer, map: FpMap, cm: FpCompiledMap, view: F
     const cells = isFloor ? floorCells : ceilCells;
     const cls = isFloor ? NC_FLOOR : NC_CEILING;
     const decal = isFloor ? floorDecal : null;
+    const under = isFloor ? underFloor : null;
+    const near = soft && d < DECAL_NEAR;
     for (let x = 0; x < W; x++) {
       const i = row + x;
       if (alb[i] !== 0) continue;
@@ -184,9 +238,18 @@ export function rasterFlats(g: FpGBuffer, map: FpMap, cm: FpCompiledMap, view: F
       let e = 0;
       const fe = flatEm[m];
       if (fe) e = fe[t]!;
+      if (under !== null) {
+        const uc = under[(cy * T + ty) * decW + cx * T + tx]!;
+        if (uc >>> 24 !== 0) {
+          c = uc;
+          e = 0;
+        }
+      }
       if (decal !== null) {
-        const dc = decal[(cy * T + ty) * decW + cx * T + tx]!;
-        if (dc >>> 24 !== 0) {
+        const gx = cx * T + tx;
+        const gy = cy * T + ty;
+        const dc = decal[gy * decW + gx]!;
+        if (dc >>> 24 !== 0 && !(near && decalEdge(decal, decW, decH, gx, gy, (wx - cx) * T - tx, (wy - cy) * T - ty))) {
           c = dc;
           e = 0;
         }

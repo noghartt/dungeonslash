@@ -789,7 +789,10 @@ export class BattleScene implements Scene, Stage {
         if (!at || e.source === 'cost' || e.source === 'overflow' || e.source === 'status') break;
         // @mech's improvised attacks land as what they are (a kick's dust, a bite)
         const used = batch.find((b): b is Extract<CombatEvent, { type: 'skillUsed' }> => b.type === 'skillUsed' && b.actor === e.actor);
-        this.effect({ id: hitEffect(e.damageType, e.crit, used?.bodyAnim), at, scale: e.crit ? 1.25 : 1 });
+        // the fx art is painted for the middle ranks: on a near body it is drawn at most 1.6× (a splash the size
+        // of the wound, its jets still fine), a heavy blow a little larger
+        const d = this.depthOf(at);
+        this.effect({ id: hitEffect(e.damageType, e.crit, used?.bodyAnim), at, scale: Math.min(1, 0.59 * Math.max(0.6, d)) * (e.crit ? 1.15 : 1) });
         const a = this.actors.get(e.target);
         if (a && !a.dead && a.pose !== 'hit') this.pose(a, 'hit');
         if (e.crit && heroIs(e.actor)) this.impact(110, 2);
