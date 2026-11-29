@@ -147,12 +147,15 @@ export async function run(t) {
   const boss = await abbeyFight({ enemies: ['tidebound_abbess'], context: { roomType: 'boss', canFlee: false }, pick: (events) => events.some((e) => e.type === 'phaseChange') });
   const bossFoes = await showFight(t, boss, 'boss');
   t.assert(bossFoes[0].tier === 'boss' && bossFoes[0].size === 2, 'the Abbess fills two ranks');
+  // on the first level she has one phase: her plate marks one threshold, not the three of her def
+  t.assert((await t.eval(() => document.querySelector('[data-def="tidebound_abbess"]')?.getAttribute('data-marks'))) === '55', 'one phase mark on a level-1 Abbess (High Tide at 55%)');
   await t.screenshot('fight-abbess');
   await t.click('battle-speed-4');
   // the fixture's fight seed reaches her first phase: play until her plate says so
   const phase = () => t.eval(() => Number(document.querySelector('[data-def="tidebound_abbess"]')?.getAttribute('data-phase') ?? -1));
   await advanceUntil(t, async (s, screen) => screen !== 'battle' || !s?.active || (await phase()) >= 0, { step: 300, max: 240000, label: 'the Abbess changes' });
   t.assert((await phase()) === 0, 'the Abbess is at High Tide on her plate');
+  t.assert((await t.eval(() => document.querySelector('[data-def="tidebound_abbess"]')?.getAttribute('data-marks'))) === '', 'no further phase waits on the first level');
   await t.assertState('her form in the sim is the high tide', (st) => st.run.room.combat.combatants.find((c) => c.tier === 'boss')?.form === 'high_tide' || st.run.room.combat.outcome !== null);
   await t.eval(() => window.__ds.stage.advance(1200));
   await t.screenshot('fight-abbess-high-tide');
