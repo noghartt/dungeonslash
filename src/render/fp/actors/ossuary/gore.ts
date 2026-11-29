@@ -2,7 +2,7 @@
 // pools. Living things bleed fresh red, undead clotted ichor (`blood[1–4]`, glint `blood[6]`).
 
 import { fbm2, hash3 } from '../../../pixel/prng';
-import { PAL } from '../../../pixel/palette';
+import { PAL, rampOf } from '../../../pixel/palette';
 import { clamp, type Painter, type Pt } from './paint';
 
 const BL = PAL.blood;
@@ -222,24 +222,33 @@ export function spurt(p: Painter, x: number, y: number, dx: number, dy: number, 
 export function burnOver(p: Painter, x0: number, y0: number, x1: number, y1: number, amount: number, frame: number, seed = 0): void {
   if (amount <= 0) return;
   const thr = 0.84 - amount * 0.3;
-  const embers: [number, number][] = [];
+  const embers: [number, number, number][] = [];
   p.tint(x0, y0, x1, y1, () => true, (c, x, y) => {
     const [u, v] = p.U(x + 0.5, y + 0.5);
     const n = fbm2(u * 0.22 + seed, v * 0.22, 91);
     if (n < thr - 0.08) return c;
+    const ref = rampOf(c);
+    const idx = ref ? ref.index / Math.max(1, (PAL[ref.ramp].length - 1)) : 0.4;
     if (n < thr) {
-      // seared edge: warm and dark
-      return hash3(x, y, seed) % 3 ? PAL.rust[2]! : PAL.rust[1]!;
+      // seared edge: the material browned, a step darker and warm
+      return idx > 0.55 ? PAL.rust[3]! : idx > 0.3 ? PAL.rust[2]! : PAL.rust[1]!;
     }
-    if (n > thr + 0.12 && hash3(x, y, seed + 7) % 41 === 0) embers.push([x, y]);
-    const lift = (n - thr) * 10;
-    return lift > 1.4 ? PAL.stone[1]! : hash3(x, y, 3) % 4 === 0 ? PAL.stone[3]! : PAL.stone[2]!;
+    // the crust keeps the form: its light value survives in ash greys over black, cracked by ember fissures
+    const fiss = Math.abs(fbm2(u * 0.32 + seed, v * 0.32, 93) - 0.5) < 0.018;
+    if (fiss && n > thr + 0.05) {
+      embers.push([x, y, hash3(x, y, seed) % 3]);
+      return PAL.rust[2]!;
+    }
+    if (idx > 0.75) return PAL.stone[5]!; // ash on the lit ridges
+    if (idx > 0.5) return PAL.stone[3]!;
+    if (idx > 0.25) return PAL.stone[2]!;
+    return PAL.stone[1]!;
   });
   p.glow(() => {
-    for (const [x, y] of embers) {
+    for (const [x, y, k] of embers) {
       const fl = (hash3(x, y, frame) % 4);
       if (fl === 0) continue;
-      p.g.plot(x, y, fl === 3 ? PAL.gold[6]! : fl === 2 ? PAL.gold[5]! : PAL.gold[4]!);
+      p.g.plot(x, y, k === 0 && fl === 3 ? PAL.gold[5]! : fl >= 2 ? PAL.gold[4]! : PAL.gold[3]!);
     }
   });
 }

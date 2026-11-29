@@ -65,9 +65,9 @@ describe('ossuary fp enemies', () => {
           }
           expect(n, `${id} ${pose} r${rank}`).toBeGreaterThan(40);
           if (pose === 'idle' || pose === 'dead') {
-            // feet (or the heap) on the origin row, the contact shadow a sliver under them; a heap may spill blood
-            // and spatter onto the floor in front of it (nearer the camera = lower on screen)
-            const tol = Math.ceil((OSSUARY_ENEMY_SIZE[id] === 2 ? (pose === 'dead' ? 0.35 : 0.2) : 0.12) * sp.pxPerUnit);
+            // feet (or the heap) on the origin row, the contact shadow a sliver under them; a boss's paws, tongue or
+            // spilled blood may reach across the floor toward the camera (nearer = lower on screen)
+            const tol = Math.ceil((OSSUARY_ENEMY_SIZE[id] === 2 ? 0.35 : 0.12) * sp.pxPerUnit);
             expect(Math.abs(lowest(sp) - sp.oy), `${id} ${pose} r${rank}`).toBeLessThanOrEqual(tol);
           }
         }

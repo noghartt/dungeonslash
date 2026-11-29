@@ -328,9 +328,14 @@ export function kettleHelm(p: Painter, f: FrameCtx, dented = false): void {
     }
   }
   if (f.detail >= 2 || dented) {
-    p.ellipse(-3.3, -81.8, dented ? 2.4 : 1.25, dented ? 1.6 : 0.8, (_x, _y, nx, ny) => (nx + ny < -0.4 ? ST[2]! : nx + ny > 0.6 ? ST[7]! : ST[3]!));
+    p.ellipse(-3.3, -81.8, dented ? 2.8 : 1.25, dented ? 2.0 : 0.8, (_x, _y, nx, ny) => (nx + ny < -0.4 ? ST[1]! : nx + ny > 0.6 ? ST[7]! : ST[3]!));
     p.ellipse(3.4, -81.0, 0.55, 0.5, INK);
     p.dot(3.4, -80.2, R[3]!);
+  }
+  if (dented) {
+    // split from the dent to the brim, the edges peeled out
+    p.polyline([[-2.4, -83.2], [-1.6, -81.0], [-2.2, -79.6], [-1.4, -77.6]], INK);
+    p.polyline([[-1.9, -83.0], [-1.1, -81.0], [-1.7, -79.6], [-0.9, -77.6]], ST[7]!);
   }
   const brimTop = (u: number) => -77.9 + (Math.abs(u) / 9.8) ** 2 * 1.9;
   const brimBot = (u: number) => -76.9 + (Math.abs(u) / 9.8) ** 2 * 1.5 - (Math.abs(u) < 6 ? 0.2 : 0);
@@ -424,7 +429,9 @@ function paintSoldier(p: Painter, f: FrameCtx): void {
       onHead(p, r, () => p.withMatrix(headMap(D), () => {
         aventail(p, f);
         skull(p, f, { jaw: pose.jaw * 1.2, eye, body, jawState: body.jaw ? 'torn' : 'ok' });
-        kettleHelm(p, f, isMangled(body, 'head'));
+        // a mangled head wears its helm knocked askew, split and stove in
+        if (isMangled(body, 'head')) p.with({ pivot: [3, -80], angle: 0.32, dx: 1.2, dy: 0.8 }, () => kettleHelm(p, f, true));
+        else kettleHelm(p, f, false);
       }));
     } });
   }

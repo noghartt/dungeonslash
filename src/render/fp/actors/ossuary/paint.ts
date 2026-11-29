@@ -481,20 +481,23 @@ export function finish(g: GlowBuffer, ox: number, oy: number, o: FinishOptions =
     }
   }
   if (o.coldRim) {
-    // the back light catches vertical-ish edges on the right; horizontal runs and 1 px slivers stay unlit
+    // the cold back light catches every edge that faces right (the moon side, STYLE RULES v2 §12): a continuous 1 px
+    // line down the right of the silhouette and over its upper-right shoulders; ink, wounds and glow keep their colour
     const src = g.data.slice();
     const { w, h } = g;
     const op = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && src[y * w + x]! >>> 24 !== 0;
-    for (let y = 1; y < h - 1; y++) {
-      for (let x = 1; x < w - 1; x++) {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
         const i = y * w + x;
-        if (!op(x, y) || op(x + 1, y) || !op(x - 1, y) || g.glow[i]) continue;
-        if (!op(x, y - 1) || !op(x, y + 1)) continue;
-        if (op(x + 1, y - 1) && op(x + 1, y + 1)) continue;
+        if (!op(x, y) || g.glow[i]) continue;
+        const right = !op(x + 1, y);
+        const upRight = !op(x + 1, y - 1) && !op(x, y - 1);
+        if (!right && !upRight) continue;
+        if (!op(x - 1, y)) continue; // 1 px slivers stay as they are
         const c = src[i]!;
         if (c === INK) continue;
         const ref = rampOf(c);
-        if (ref && ref.ramp === 'blood') continue;
+        if (ref && (ref.ramp === 'blood' || ref.ramp === 'gold')) continue;
         g.data[i] = o.coldRim >>> 0;
       }
     }

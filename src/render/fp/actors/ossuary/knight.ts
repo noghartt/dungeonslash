@@ -28,7 +28,7 @@ const BL = PAL.blood;
 const INK = S[0]!;
 const KIND = 'undead' as const;
 
-const D = humanDims(92, 8, { shoulderW: (92 / 8) * 1.05 });
+const D = humanDims(92, 8, { shoulderW: (92 / 8) * 1.22, hipW: (92 / 8) * 0.5 });
 const H = D.head;
 
 /** Blackened plate: steel 1–5, the lit edge streak steel[6]. */
@@ -134,18 +134,35 @@ function plateTube(p: Painter, r: Rig, a: V3, b: V3, ra: number, rb: number, see
     const nx = -(by - ay) / L;
     const ny = (bx - ax) / L;
     const sgn = nx * -0.7 + ny * -0.7 > 0 ? 1 : -1;
-    p.line(ax + nx * sgn * ra * ka * 0.62, ay + ny * sgn * ra * ka * 0.62, bx + nx * sgn * rb * kb * 0.62, by + ny * sgn * rb * kb * 0.62, ST[5]!);
+    p.line(ax + nx * sgn * ra * ka * 0.62, ay + ny * sgn * ra * ka * 0.62, bx + nx * sgn * rb * kb * 0.62, by + ny * sgn * rb * kb * 0.62, ST[7]!);
+    // the plate's edge lames: thin dark seams across the tube
+    if (p.detail >= 2) for (const t of [0.33, 0.66]) {
+      const cx = ax + (bx - ax) * t;
+      const cy = ay + (by - ay) * t;
+      const r0 = (ra + (rb - ra) * t) * (ka + (kb - ka) * t);
+      p.line(cx - nx * r0 * 0.85, cy - ny * r0 * 0.85, cx + nx * r0 * 0.85, cy + ny * r0 * 0.85, ST[1]!);
+    }
   }
 }
 
-/** A cop (knee / elbow) with its fan, at a world point. */
+/** An articulated cop (poleyn / couter): lames above and below, a fluted cap with a ridge, a fan on the outside. */
 function cop(p: Painter, r: Rig, at: V3, rad: number, side: -1 | 1): void {
   const [x, y] = pr(r, at);
   const k = kOf(r, at);
-  p.ellipse(x + side * rad * 0.9 * k, y, rad * 0.8 * k, rad * 0.7 * k, (px, py, nx, ny) => plate(-nx * 0.6 - ny * 0.5 - 0.3, px, py, nx * 10, ny * 10, 3));
-  p.sphere(x, y, rad * k, rad * 0.9 * k, PLATE, 0.15);
-  if (p.detail >= 1) p.dot(x - rad * 0.3 * k, y - rad * 0.35 * k, ST[6]!);
-  if (p.detail >= 2) p.dot(x, y, ST[1]!);
+  const R0 = rad * k;
+  // the fan (wing) on the outside of the joint
+  p.poly([[x + side * R0 * 0.4, y - R0 * 0.9], [x + side * R0 * 1.9, y - R0 * 0.3], [x + side * R0 * 1.7, y + R0 * 0.7], [x + side * R0 * 0.5, y + R0 * 0.6]], (px, py) => plate(side < 0 ? 0.35 : -0.45, px, py, px, py, 3));
+  // lames above and below, each with a lit lip
+  for (const [dy, w] of [[-R0 * 1.05, 0.85], [R0 * 1.05, 0.8]] as const) {
+    p.ellipse(x, y + dy, R0 * w, R0 * 0.38, (px, py, nx, ny) => (ny < -0.45 ? ST[nx < 0 ? 6 : 4]! : plate(-nx * 0.8 - 0.1, px, py, px, py, 4)));
+  }
+  // the cap: a ridge down the middle, lit on the left
+  p.ellipse(x, y, R0, R0 * 0.85, (px, py, nx, ny) => {
+    if (Math.abs(nx) < 0.12) return ny < 0 ? ST[7]! : ST[5]!;
+    return plate(-nx * 0.9 - ny * 0.5 + 0.1, px, py, px, py, 5);
+  });
+  if (p.detail >= 1) p.dot(x - R0 * 0.45, y - R0 * 0.4, ST[8]!);
+  if (p.detail >= 2) for (const a of [0.6, 2.5]) p.dot(x + Math.cos(a) * R0 * 0.75, y + Math.sin(a) * R0 * 0.62, ST[6]!);
 }
 
 /** A plate leg: cuisse, poleyn, greave, a pointed sabaton toward the camera. */
@@ -184,11 +201,11 @@ function plateLeg(p: Painter, f: FrameCtx, r: Rig, l: Limb, side: -1 | 1, cond: 
 /** A plate arm: pauldron, rerebrace, couter, vambrace; the gauntlet is drawn by `hand`. */
 function plateArm(p: Painter, f: FrameCtx, r: Rig, l: Limb, side: -1 | 1, cond: 'ok' | 'mangled', hand: (w: Pt, dir: Pt, k: number) => void): void {
   const K = H / 11.5;
-  plateTube(p, r, l.a, l.b, 2.4 * K, 2.1 * K, 5);
+  plateTube(p, r, l.a, l.b, 3.0 * K, 2.6 * K, 5);
   let wrist = l.c;
   if (cond === 'mangled') wrist = add(lerp3(l.b, l.c, 0.5), [side * H * 0.25, H * 0.85, H * 0.1]);
-  plateTube(p, r, l.b, wrist, 2.1 * K, 1.8 * K, 6);
-  cop(p, r, l.b, 2.2 * K, side);
+  plateTube(p, r, l.b, wrist, 2.6 * K, 2.2 * K, 6);
+  cop(p, r, l.b, 2.5 * K, side);
   const [wx, wy] = pr(r, wrist);
   if (cond === 'mangled') {
     // the vambrace split, the forearm bones snapped inside, ichor
@@ -221,7 +238,7 @@ function gauntlet(p: Painter, w: Pt, gripDir: Pt, k: number): void {
 /** Pauldron: layered lames over a shoulder (world point), wide — the elite's two-head shoulders. */
 function pauldron(p: Painter, r: Rig, at: V3, side: -1 | 1): void {
   const [x, y] = pr(r, at);
-  const k = kOf(r, at) * (H / 11.5);
+  const k = kOf(r, at) * (H / 11.5) * 1.2;
   for (let i = 2; i >= 0; i--) {
     const cy = y + (i * 1.9 - 1.6) * k;
     const rx = (5.4 - i * 0.5) * k;
@@ -230,7 +247,7 @@ function pauldron(p: Painter, r: Rig, at: V3, side: -1 | 1): void {
       const nx = (u - x) / rx;
       const ny = (v - cy) / ry;
       const lip = cy + ry * 0.45 - v;
-      if (lip < 0.6 * k) return nx < 0 ? ST[5]! : ST[3]!;
+      if (lip < 0.6 * k) return nx < -0.3 ? ST[7]! : nx < 0.3 ? ST[5]! : ST[3]!;
       if (lip < 1.0 * k) return ST[0]!;
       return plate(-nx * 0.8 - ny * 0.6 + (i === 0 ? 0.2 : 0), px, py, u, v, 7 + i);
     });
@@ -246,7 +263,7 @@ function cuirass(p: Painter, f: FrameCtx, breath: number, caved: boolean): void 
   const top = -(D.shoulderY + H * 0.15);
   const waist = -(D.hipY + H * 0.75);
   const bot = -(D.hipY - H * 0.6);
-  const w = (v: number) => (v < waist ? lerp(D.shoulderW * 0.95, D.shoulderW * 0.72, (v - top) / (waist - top)) : lerp(D.shoulderW * 0.72, D.hipW * 2.5, (v - waist) / (bot - waist)));
+  const w = (v: number) => (v < waist ? lerp(D.shoulderW * 0.98, D.shoulderW * 0.74, (v - top) / (waist - top)) : lerp(D.shoulderW * 0.74, D.hipW * 2.4, (v - waist) / (bot - waist)));
   // gorget
   p.ellipse(0, top - H * 0.1, H * 0.5, H * 0.28, (x, y, nx, ny) => tone(PLATE, -nx * 0.8 - ny * 0.4, x, y));
   // the breastplate: a ridge down the middle, lit on the left
@@ -326,6 +343,11 @@ function greatHelm(p: Painter, f: FrameCtx, eye: number, cracked: boolean): void
     if (Math.abs(u) < 0.5 && v > cy) s += 0.4; // the ridge down the face plate
     return plate(s, x, y, u, v, 17);
   });
+  // crisp lit edges: the left side of the barrel and the flat top's rim
+  if (f.detail >= 1) {
+    p.line(-hw + 0.6, top + H * 0.2, -hw + 0.6, bot - H * 0.1, ST[7]!);
+    p.line(-hw * 0.7, top + 0.4, hw * 0.5, top + 0.4, ST[7]!);
+  }
   // the eye slit: ink with the ghost light behind it
   const sy = cy - H * 0.06;
   p.region(-hw * 0.82, sy - H * 0.06, hw * 0.82, sy + H * 0.06, (u, v) => Math.abs(v - sy) < H * 0.045 && Math.abs(u) < hw * 0.8 && Math.abs(u) > H * 0.035, () => INK);
@@ -401,7 +423,7 @@ function heater(p: Painter, f: FrameCtx, r: Rig, centre: V3, n: V3): void {
     p.region(-Wd - 1, -Ht, Wd + 1, Ht, (u, v) => shape(u + 0.8, v) && shape(u - 0.8, v), (x, y, u, v) => {
       const edge = !(shape(u + 2, v + 1.6) && shape(u - 2, v + 1.6) && shape(u, v - 1.6));
       const lit = -u / Wd * 0.8 - v / Ht * 0.4;
-      if (edge) return lit > 0.1 ? ST[5]! : ST[3]!;
+      if (edge) return lit > 0.3 ? ST[8]! : lit > 0 ? ST[6]! : ST[3]!;
       if (f.detail >= 1 && Math.abs(u) < H * 0.32 && Math.abs(v + Ht * 0.05) < H * 0.32) {
         // the device: a crowned skull in old bone paint
         const dx = u / (H * 0.3);

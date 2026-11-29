@@ -186,32 +186,77 @@ function projector(f: FrameCtx) {
 
 // ---- parts -------------------------------------------------------------------------------------------------------------------
 
-/** The back: a great hump with the spine bared along its crest in a ridge of vertebrae. */
+/** The back: a great hump, its outline broken by clumps of matted fur, the spine bared along it in bone (broken
+ * processes of every size), ribs pressing through bald flanks, and her young clinging in the fur. */
 function back(p: Painter, f: FrameCtx, m: MPose, P: (v: V3) => Pt, k: (z: number) => number): void {
   const [cx, cy] = P([m.dx, -84 + m.dy - m.heave * 2, -70]);
   const kk = k(-70);
   const rx = 84 * kk;
   const ry = 50 * kk;
-  p.ellipse(cx, cy, rx, ry, (x, y, nx, ny) => fur(p, -nx * 0.5 - ny * 0.8 - 0.35, x, y, 5));
-  // spine ridge: vertebrae from the shoulders back over the hump
-  const n = [7, 9, 12, 14][f.detail]!;
+  // a lopsided hump: higher over her right shoulder, the outline ragged with fur
+  const edge = (a: number) => 1 + 0.07 * Math.sin(a * 5 + 0.7) + 0.04 * Math.sin(a * 13) + (a < -1.9 && a > -2.8 ? 0.08 : 0);
+  p.region(cx - rx * 1.2, cy - ry * 1.3, cx + rx * 1.2, cy + ry * 1.1, (u, v) => {
+    const nx = (u - cx) / rx;
+    const ny = (v - cy) / ry;
+    const a = Math.atan2(ny, nx);
+    const e = edge(a);
+    return nx * nx + ny * ny <= e * e;
+  }, (x, y, u, v) => {
+    const nx = (u - cx) / rx;
+    const ny = (v - cy) / ry;
+    // the far flank sinks into the dark; the top catches the light
+    return fur(p, -nx * 0.45 - ny * 0.85 - 0.45 + (ny < -0.6 ? 0.3 : 0), x, y, 5);
+  });
+  // clumps of matted fur breaking the silhouette: tufts pointing outward, darker roots, lit tips on the moon side
+  const n = [10, 14, 20, 24][f.detail]!;
   for (let i = 0; i < n; i++) {
-    const t = i / (n - 1);
-    const x = cx + (t - 0.5) * rx * 1.2;
-    const y = cy - ry * 0.92 * Math.sqrt(Math.max(0, 1 - ((t - 0.5) * 1.2) ** 2)) + 2;
-    p.sphere(x, y, 3.2 * kk, 2.4 * kk, BONE);
-    p.capsule(x, y - 1.5 * kk, x + (t - 0.5) * 2, y - 5 * kk, 1.0 * kk, 0.6 * kk, BONE);
+    const a = -Math.PI + 0.15 + (i / (n - 1)) * (Math.PI - 0.3) + ((hash3(i, 4, 5) % 10) - 5) * 0.01;
+    const e = edge(a);
+    const bx = cx + Math.cos(a) * rx * e * 0.95;
+    const by = cy + Math.sin(a) * ry * e * 0.95;
+    const l = (5 + (hash3(i, 5, 5) % 4) * 2) * kk;
+    const tx = bx + Math.cos(a + ((i % 3) - 1) * 0.25) * l;
+    const ty = by + Math.sin(a + ((i % 3) - 1) * 0.25) * l;
+    p.capsule(bx, by, tx, ty, 2.4 * kk, 0.3, (sh) => (sh > 0.5 ? (Math.cos(a) > 0.3 ? S[5]! : FUR[4]!) : sh > -0.2 ? FUR[2]! : FUR[0]!));
+  }
+  // the spine: vertebrae of every size along the crest, processes broken off, the bone yellowed
+  const nv = [7, 9, 12, 15][f.detail]!;
+  for (let i = 0; i < nv; i++) {
+    const t = i / (nv - 1);
+    const a = -Math.PI + 0.35 + t * (Math.PI - 0.7);
+    const e = edge(a);
+    const x = cx + Math.cos(a) * rx * e * 0.86;
+    const y = cy + Math.sin(a) * ry * e * 0.86;
+    const big = 0.7 + Math.sin(t * Math.PI) * 0.6 + (hash3(i, 7, 3) % 3) * 0.12;
+    p.sphere(x, y, 3.4 * kk * big, 2.4 * kk * big, BONE);
+    const spine = (hash3(i, 8, 3) % 4) === 0 ? 2.5 : 7 + (hash3(i, 9, 3) % 5) * 1.5;
+    const ox = Math.cos(a) * spine * kk * big;
+    const oy = Math.sin(a) * spine * kk * big;
+    p.capsule(x, y, x + ox, y + oy, 1.2 * kk * big, 0.4, BONE);
     if (p.detail >= 1) p.dot(x - 1, y - 1, B[6]!);
+    // the raw skin round each bared bone
+    if (p.detail >= 1) p.dot(x + 1.5 * kk, y + 1.8 * kk, BL[2]!);
   }
   // ribs pressing through the bald flanks
   if (f.detail >= 1) {
-    for (const s of [-1, 1] as const) {
+    for (const sd of [-1, 1] as const) {
       for (let i = 0; i < 4; i++) {
-        const x = cx + s * rx * (0.55 + i * 0.1);
-        p.chain([[x, cy - ry * 0.3], [x + s * 4, cy + ry * 0.1], [x + s * 3, cy + ry * 0.45]], 1.2 * kk, 0.9 * kk, (sh) => (sh > 0.2 ? F[2]! : F[1]!));
+        const x = cx + sd * rx * (0.55 + i * 0.1);
+        p.chain([[x, cy - ry * 0.3], [x + sd * 4, cy + ry * 0.1], [x + sd * 3, cy + ry * 0.45]], 1.2 * kk, 0.9 * kk, (sh) => (sh > 0.2 ? F[2]! : F[1]!));
       }
     }
   }
+  // her young, clinging in the fur of her back: dark little shapes with red pin eyes
+  const pups: [number, number, number][] = [[-0.55, -0.55, 1], [0.35, -0.72, -1], [0.7, -0.3, -1], [-0.25, -0.2, 1]];
+  pups.slice(0, f.detail >= 2 ? 4 : f.detail === 1 ? 3 : 2).forEach(([px, py, dir], i) => {
+    const x = cx + px * rx;
+    const y = cy + py * ry + ((f.frame + i * 3) % 6 < 3 ? 0 : -1);
+    const s = 5 * kk;
+    p.ellipse(x, y, s * 1.6, s * 0.9, (_x, _y, nx, ny) => (-nx - ny > 0.5 ? FUR[2]! : FUR[0]!));
+    p.ellipse(x + dir * s * 1.5, y - s * 0.3, s * 0.8, s * 0.65, (_x, _y, nx, ny) => (-nx - ny > 0.4 ? FUR[3]! : FUR[1]!));
+    p.chain([[x - dir * s * 1.4, y], [x - dir * s * 2.6, y + s * 0.6], [x - dir * s * 3.2, y + s * 1.6]], 0.5 * kk, 0.3, () => F[1]!);
+    p.glow(() => p.dot(x + dir * s * 1.8, y - s * 0.45, BL[5]!));
+  });
 }
 
 /** A naked ringed tail curling round the left flank onto the floor toward the camera. */
@@ -247,9 +292,11 @@ function tail(p: Painter, f: FrameCtx, m: MPose, P: (v: V3) => Pt, k: (z: number
 
 /** A foreleg: a furred arm from the shoulder to a long-fingered paw spread on the floor (lift 0..1). */
 function foreleg(p: Painter, f: FrameCtx, m: MPose, P: (v: V3) => Pt, k: (z: number) => number, side: -1 | 1, cond: 'ok' | 'mangled' | 'severed', lift: number): void {
+  // asymmetric crouch: her right forepaw reaches forward, the left is planted wide and back
+  const reach = side < 0 ? 1 : 0;
   const sh: V3 = [m.dx + side * 46, -62 + m.dy, -6];
-  const el: V3 = [m.dx + side * 58, -32 + m.dy * 0.6 - lift * 14, 8 + lift * 6];
-  const wr: V3 = [m.dx + side * 52, -4 - lift * 34, 22 + lift * 16];
+  const el: V3 = [m.dx + side * (60 + reach * 4), -34 + m.dy * 0.6 - lift * 14 + reach * 4, 8 + lift * 6 + reach * 10];
+  const wr: V3 = [m.dx + side * (54 - reach * 14 + (1 - reach) * 8), -4 - lift * 34, 22 + lift * 16 + reach * 26 - (1 - reach) * 8];
   const [sx, sy] = P(sh);
   const [ex, ey] = P(el);
   const [wx, wy] = P(wr);
@@ -266,6 +313,8 @@ function foreleg(p: Painter, f: FrameCtx, m: MPose, P: (v: V3) => Pt, k: (z: num
   }
   p.capsule(sx, sy, ex, ey, 13 * ks, 9 * k(el[2]), (s, _t, x, y) => fur(p, s, x, y, 9 + side));
   p.capsule(ex, ey, wx, wy, 8.5 * k(el[2]), 5.5 * k(wr[2]), (s, _t, x, y) => fur(p, s - 0.1, x, y, 11 + side));
+  // a ruff of matted fur on the elbow
+  if (p.detail >= 1) for (let i = 0; i < 5; i++) p.capsule(ex + side * 4, ey - 3 + i * 2.5, ex + side * (12 + (i % 2) * 3), ey + i * 3, 2.2, 0.4, (sh) => furTone(sh - 0.2));
   // the paw: a bald grey palm, long fingers splayed toward us, black hooked claws
   const kw = k(wr[2]);
   p.ellipse(wx, wy, 7 * kw, 4.5 * kw, (_x, _y, nx, ny) => (-nx * 0.6 - ny * 0.6 > 0.2 ? F[3]! : F[2]!));
@@ -294,7 +343,7 @@ const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], 
 function chest(p: Painter, f: FrameCtx, m: MPose, P: (v: V3) => Pt, k: (z: number) => number, torn: boolean): void {
   const [cx, cy] = P([m.dx, -58 + m.dy - m.heave * 1.5, -14]);
   const kk = k(-14);
-  p.ellipse(cx, cy, 62 * kk, 36 * kk, (x, y, nx, ny) => fur(p, -nx * 0.7 - ny * 0.6 + 0.05, x, y, 3));
+  p.ellipse(cx, cy, 62 * kk, 36 * kk, (x, y, nx, ny) => fur(p, -nx * 0.7 - ny * 0.6 - 0.25, x, y, 3));
   // shaggy ruff at the bottom edge
   if (f.detail >= 1) {
     for (let i = 0; i < 16; i++) {
@@ -344,13 +393,15 @@ function broodSac(p: Painter, f: FrameCtx, m: MPose, P: (v: V3) => Pt, k: (z: nu
       const py = Math.cos(i * 1.7 + f.frame * 0.2) * 0.4;
       if ((nx - px) ** 2 / 0.06 + (ny - py) ** 2 / 0.035 < 1) return s > 0 ? F[1]! : F[0]!;
     }
-    // veins
-    if (p.detail >= 1 && Math.abs(Math.sin(nx * 7 + ny * 3) + Math.sin(ny * 9)) < 0.12) return PAL.violet[2]!;
-    if (d > 0.82) return s > 0 ? F[2]! : F[1]!;
-    if (s > 0.55 && d < 0.4) return F[4]!;
-    return s > 0 ? F[3]! : F[2]!;
+    // veins, dark and swollen
+    if (p.detail >= 1 && Math.abs(Math.sin(nx * 7 + ny * 3) + Math.sin(ny * 9)) < 0.14) return ny > 0.2 ? BL[1]! : PAL.violet[2]!;
+    // the underside sinks into her own shadow; the taut skin is bruised and blood-dark at the bottom
+    if (ny > 0.45) return d > 0.75 ? BL[1]! : s > 0 ? F[1]! : BL[2]!;
+    if (d > 0.82) return s > 0 ? F[1]! : F[0]!;
+    if (s > 0.6 && d < 0.35) return F[3]!;
+    return s > 0.1 ? F[2]! : F[1]!;
   });
-  p.dot(cx - rx * 0.4, cy - ry * 0.45, F[5]!);
+  p.dot(cx - rx * 0.4, cy - ry * 0.45, F[4]!);
   // teats along the sac and a drip of milk-blood
   if (f.detail >= 1) for (let i = 0; i < 4; i++) p.ellipse(cx + (i - 1.5) * 12 * kk, cy + ry * 0.95, 1.6, 2.2, F[2]!);
   drip(p, cx + 4, cy + ry, 3, f.frame, KIND, 5, 0.6, true, 0);
@@ -379,18 +430,38 @@ function head(p: Painter, f: FrameCtx, m: MPose, P: (v: V3) => Pt, k: (z: number
       return (u - ex) ** 2 + (v - ey) ** 2 <= (er * notch) ** 2;
     }, (_x, _y, u, v) => {
       const d = Math.hypot(u - ex, v - ey) / er;
-      if (d < 0.68) return (u - ex) * sd < 0 ? F[2]! : F[1]!;
+      // a cupped ear: dark in the bowl, a pink crescent where the light gets in, the rim lit on the left
+      if (d < 0.7) return (v - ey) / er > 0.05 ? S[1]! : (u - ex) * sd < 0 ? F[2]! : F[0]!;
       return -(u - ex) / er * 0.6 - (v - ey) / er * 0.6 > 0.1 ? F[3]! : F[1]!;
     });
   }
-  // the head mass: wide at the cheeks, fur; a dark seam where it meets the chest behind
-  p.ellipse(hx, hy + 1.5 * kh, 32 * kh, 26 * kh, S[1]!);
-  p.ellipse(hx, hy, 30 * kh, 24 * kh, (x, y, ex, ey) => fur(p, -ex * 0.7 - ey * 0.7 + 0.3, x, y, 23));
+  // the head: a rounded wedge, broad across the cheeks and the brow, narrowing to the nose that points at us; the
+  // top plane of the snout catches the light, the cheeks turn away into shadow
+  const cheekY = hy + 2 * kh;
+  const noseY = ny + 4 * kn;
+  const halfW = (v: number): number => {
+    if (v < cheekY) {
+      const t = (cheekY - v) / (22 * kh);
+      return t >= 1 ? 0 : 29 * kh * Math.sqrt(1 - t * t) * (1 - t * 0.15);
+    }
+    const t = (v - cheekY) / Math.max(1, noseY - cheekY);
+    return t > 1.25 ? 0 : lerp(29 * kh, 8 * kn, Math.min(1, t) ** 0.8) * (t > 1 ? 1 - (t - 1) * 3 : 1);
+  };
+  p.region(hx - 32 * kh, hy - 22 * kh, hx + 32 * kh, noseY + 6 * kn, (u, v) => Math.abs(u - (hx + (nx - hx) * Math.max(0, Math.min(1, (v - cheekY) / Math.max(1, noseY - cheekY))))) < halfW(v), (x, y, u, v) => {
+    const t = Math.max(0, Math.min(1, (v - cheekY) / Math.max(1, noseY - cheekY)));
+    const mid = hx + (nx - hx) * t;
+    const across = (u - mid) / Math.max(1, halfW(v));
+    let sh = -across * 0.6 + 0.3;
+    if (Math.abs(across) < 0.3) sh += 0.35; // the bridge
+    if (v < cheekY - 12 * kh) sh += 0.2; // the brow
+    if (Math.abs(across) > 0.75) sh -= 0.45; // cheeks turning away
+    return fur(p, sh, x, y, 23);
+  });
   // scabs on the bald crown
   for (let i = 0; i < 6; i++) {
     const a = (hash3(i, 5, 3) % 100) / 100 - 0.5;
     const b = (hash3(i, 6, 3) % 100) / 100;
-    p.ellipse(hx + a * 22 * kh, hy - (6 + b * 12) * kh, 2.2 * kh, 1.6 * kh, (_x, _y, ex) => (ex < 0 ? BL[3]! : BL[2]!));
+    p.ellipse(hx + a * 26 * kh, hy - (8 + b * 10) * kh, 1.2 * kh, 0.9 * kh, (_x, _y, ex) => (ex < 0 ? BL[3]! : BL[1]!));
   }
   // cheek tufts
   if (f.detail >= 1) for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) p.capsule(hx + sd * 24 * kh, hy + (2 + i * 4) * kh, hx + sd * (32 + i) * kh, hy + (6 + i * 5) * kh, 2.2 * kh, 0.6, (s2) => furTone(s2 - 0.2));
@@ -405,18 +476,24 @@ function head(p: Painter, f: FrameCtx, m: MPose, P: (v: V3) => Pt, k: (z: number
       stain(p, [[ex, ey + 2], [ex - sd, ey + 10 * kh]], 1.2, KIND, 4 + sd);
       continue;
     }
-    p.ellipse(ex, ey, 6 * kh, 3.8 * kh, (_x, _y, ex2, ey2) => (ey2 < -0.3 ? F[3]! : -ex2 * 0.5 > 0.2 ? F[2]! : F[1]!));
-    p.line(ex - 5 * kh, ey + 0.4, ex + 5 * kh, ey + sd * 0.6, st === 'injured' ? BL[4]! : INK);
-    p.line(ex - 4 * kh, ey + 1.6, ex + 4 * kh, ey + 1.4 + sd * 0.4, F[0]!);
+    // sunk deep in a pit of the skull, sealed under puckered scar
+    p.ellipse(ex, ey, 7 * kh, 5 * kh, (_x, _y, ex2, ey2) => (ey2 < -0.5 ? S[2]! : S[1]!));
+    p.ellipse(ex, ey + 0.6 * kh, 5 * kh, 2.8 * kh, (_x, _y, ex2, ey2) => (ey2 < -0.3 ? F[2]! : -ex2 * 0.5 > 0.2 ? F[1]! : F[0]!));
+    p.line(ex - 4.4 * kh, ey + 0.8 * kh, ex + 4.4 * kh, ey + sd * 0.5 + 0.8 * kh, st === 'injured' ? BL[4]! : INK);
+    if (p.detail >= 1) for (const o of [-2.5, 0, 2.5]) p.line(ex + o * kh, ey - 0.6 * kh, ex + o * kh * 1.2, ey + 2.2 * kh, F[0]!);
     p.dot(ex - sd * 3.4 * kh, ey + 1, st === 'injured' ? BL[5]! : PAL.steel[6]!);
     if (st === 'injured') stain(p, [[ex, ey + 1], [ex, ey + 8 * kh]], 0.9, KIND, 6 + sd);
   }
-  // the snout: a rounded wedge from between the eyes to the nose, lit along its top
-  const sx = (hx + nx) / 2;
-  const sy = (hy + ny) / 2 + 2 * kn;
-  p.ellipse(sx, sy, 17 * (kh + kn) / 2, 16 * (kh + kn) / 2, (x, y, ex, ey) => fur(p, -ex * 0.6 - ey * 0.8 + 0.45, x, y, 25));
-  // the bridge of the snout catching the light
-  p.capsule(sx - 2 * kn, sy - 10 * kn, nx - 1.5 * kn, ny - 3 * kn, 2.2 * kn, 1.6 * kn, () => furTone(0.95));
+  // the snarl: the muzzle wrinkled up in deep folds over the nose
+  if (p.detail >= 1) {
+    for (let i = 0; i < 4; i++) {
+      const t = 0.35 + i * 0.13;
+      const y = hy + (ny - hy) * t;
+      const w = (14 - i * 2.4) * (kh + kn) / 2;
+      p.polyline([[nx - w, y + 1.2], [nx - w * 0.4, y - 0.6], [nx, y + 0.2], [nx + w * 0.4, y - 0.6], [nx + w, y + 1.2]], S[1]!);
+      p.polyline([[nx - w * 0.8, y + 0.2], [nx - w * 0.35, y - 1.4], [nx + w * 0.35, y - 1.4], [nx + w * 0.8, y + 0.2]], FUR[4]!);
+    }
+  }
   // the whisker pads either side of the nose
   for (const sd of [-1, 1]) p.ellipse(nx + sd * 5.5 * kn, ny + 4.5 * kn, 6.5 * kn, 5.5 * kn, (x, y, ex, ey) => fur(p, -ex * 0.6 - ey * 0.7 + (sd < 0 ? 0.2 : -0.1), x, y, 27));
   // the mouth below the pads: open jaws, the long incisors hanging nearest
@@ -432,13 +509,20 @@ function head(p: Painter, f: FrameCtx, m: MPose, P: (v: V3) => Pt, k: (z: number
     p.capsule(nx, mouthY + 4 * kn, nx + 1, mouthY + 18 * kn, 3 * kn, 2 * kn, (s2) => (s2 > 0.3 ? F[3]! : t.dark));
     drip(p, nx + 1, mouthY + 19 * kn, 4, f.frame, KIND, 13, 0.6, true, ny + 30 * kn);
   }
-  // upper incisors: two long yellowed chisels
-  p.poly([[nx - 3.6 * kn, mouthY - 2 * kn], [nx + 3.6 * kn, mouthY - 2 * kn], [nx + 2.6 * kn, mouthY + 9 * kn], [nx - 2.6 * kn, mouthY + 9 * kn]], (x, y) => {
-    const [u, v] = p.U(x + 0.5, y + 0.5);
-    if (Math.abs(u - nx) < 0.45 * kn) return INK;
-    if (v > mouthY + 7.5 * kn) return B[3]!;
-    return u < nx - 1.2 * kn ? B[5]! : u < nx ? B[4]! : PAL.gold[2]!;
-  });
+  // the lips peeled back off raw gums
+  p.ellipse(nx, mouthY - 1.6 * kn, 8.5 * kn, 2.6 * kn, (x, y, _ex, ey) => (ey < -0.3 ? F[1]! : hash3(x, y, 2) % 3 ? BL[3]! : F[2]!));
+  // upper incisors: two long yellowed chisels, chipped, stained at the root
+  for (const sd of [-1, 1]) {
+    const x0 = nx + sd * 1.7 * kn;
+    const len = (11 + (sd < 0 ? 1.5 : 0)) * kn;
+    p.poly([[x0 - 1.7 * kn, mouthY - 2 * kn], [x0 + 1.7 * kn, mouthY - 2 * kn], [x0 + 1.3 * kn, mouthY + len - 1.2 * kn], [x0 + (sd < 0 ? -0.2 : 0.6) * kn, mouthY + len], [x0 - 1.3 * kn, mouthY + len - 0.6 * kn]], (x, y) => {
+      const [u, v] = p.U(x + 0.5, y + 0.5);
+      if (v < mouthY + 1.5 * kn) return PAL.rust[2]!;
+      if (v > mouthY + len - 2.5 * kn) return B[3]!;
+      return u < x0 - 0.4 * kn ? B[5]! : u < x0 + 0.6 * kn ? B[4]! : PAL.gold[2]!;
+    });
+  }
+  p.line(nx, mouthY - 1 * kn, nx, mouthY + 10 * kn, INK);
   if (opts.ravenous) {
     stain(p, [[nx - 5, mouthY + 4], [nx - 7, mouthY + 14], [nx - 5, mouthY + 24]], 1.8 * kn, KIND, 41);
     stain(p, [[nx + 6, mouthY + 2], [nx + 7, mouthY + 10]], 1.3 * kn, KIND, 42);

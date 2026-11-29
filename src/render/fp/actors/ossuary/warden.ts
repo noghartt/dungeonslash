@@ -235,8 +235,21 @@ function lantern(p: Painter, f: FrameCtx, pulse: number, cracked: boolean, unbou
   }
   // the spine column down the middle, in silhouette against the core
   for (let i = 0; i < 7; i++) p.sphere(0, cy - ry * 0.85 + i * ry * 0.28, 2.6, 1.5, BONE_D);
+  // the furnace bounces warm light onto the bars nearest it, strongest on their inner, lower faces
+  const reach = coreR * 2.6;
+  p.tint(-rx, cy - ry, rx, cy + ry, (u, v) => Math.hypot(u, (v - cy) * 1.1) < reach, (c, x, y) => {
+    const ref = PAL.bone.indexOf(c);
+    if (ref < 0) return c;
+    const [u, v] = p.U(x + 0.5, y + 0.5);
+    const d = Math.hypot(u, (v - cy) * 1.1) / reach;
+    const toward = d < 0.55 || (hash3(x, y, 3) % 3 === 0 && d < 0.8);
+    if (!toward) return c;
+    return ref >= 5 ? G[4]! : ref >= 3 ? G[3]! : PAL.rust[3]!;
+  });
   // skulls fused over the shoulders and the hip girdle
-  const sk: [number, number, number][] = [[-rx * 0.9, cy - ry * 0.95, 4.6], [rx * 0.9, cy - ry * 0.95, 4.6], [-rx * 0.55, cy - ry * 1.15, 4.0], [rx * 0.55, cy - ry * 1.12, 4.0], [-rx * 0.5, cy + ry * 1.05, 4.2], [0, cy + ry * 1.15, 4.6], [rx * 0.5, cy + ry * 1.05, 4.2]];
+  const sk: [number, number, number][] = [[-rx * 0.8, cy - ry * 0.78, 4.6], [rx * 0.8, cy - ry * 0.78, 4.6], [-rx * 0.48, cy - ry * 0.98, 4.0], [rx * 0.48, cy - ry * 0.96, 4.0], [-rx * 0.45, cy + ry * 0.92, 4.2], [0, cy + ry * 1.0, 4.6], [rx * 0.45, cy + ry * 0.92, 4.2]];
+  // the skulls are wedged into the cage: bone packed round them
+  for (const [x, y, r0] of sk) p.ellipse(x, y + r0 * 0.3, r0 * 1.35, r0 * 1.1, (px, py, nx, ny) => tone(BONE_D, -nx * 0.6 - ny * 0.6 - 0.2, px, py));
   sk.forEach(([x, y, r0], i) => smallSkull(p, x, y, r0, i < 2, (i % 3 - 1) * 0.2));
   if (cracked) {
     stain(p, [[rx * 0.4, cy], [rx * 0.45, cy + ry * 0.6], [rx * 0.4, cy + ry * 1.2]], 1.2, KIND, 21);
@@ -381,7 +394,19 @@ function paintWarden(p: Painter, f: FrameCtx): void {
       stain(p, [[x - 2, y + 2], [x - 3, y + 10 * k], [x - 2, y + 20 * k]], 1.2 * k, KIND, 4);
     } });
   } else {
-    items.push({ z: depth(r.neck) + 3, shadow: true, draw: () => p.with({ dy: unbound ? -5 : 0 }, () => onHead(p, r, () => crown(p, f, pose.jaw))) });
+    items.push({ z: depth(r.neck) + 3, shadow: true, draw: () => p.with({ dy: unbound ? -5 : 0 }, () => {
+      // thick gnarled cervical vertebrae from the cage up into the skull
+      const base3 = torsoPt(r, [0, -W.shoulderY + H * 0.1, 0]);
+      for (let i = 0; i < 4; i++) {
+        const c = lerp3(base3, r.neck, (i + 0.3) / 4);
+        const [x, y] = pr(r, c);
+        const k = kOf(r, c);
+        p.sphere(x, y, H * 0.2 * k, H * 0.1 * k, i % 2 ? BONE : BONE_D);
+        p.capsule(x - H * 0.24 * k, y, x - H * 0.34 * k, y + H * 0.05 * k, H * 0.05 * k, H * 0.03 * k, BONE_D);
+        p.capsule(x + H * 0.24 * k, y, x + H * 0.34 * k, y + H * 0.05 * k, H * 0.05 * k, H * 0.03 * k, BONE_D);
+      }
+      onHead(p, r, () => crown(p, f, pose.jaw));
+    }) });
   }
   for (const side of [-1, 1] as const) {
     const l = side < 0 ? r.armR : r.armL;
@@ -399,6 +424,21 @@ function paintWarden(p: Painter, f: FrameCtx): void {
       continue;
     }
     const lr: Limb = cond === 'mangled' ? { ...l, c: add(lerp3(l.b, l.c, 0.4), [side * 4, 22, 2]) } : l;
+    if (!unbound) {
+      // rusted chains and tendons binding the shoulder to the cage
+      items.push({ z: depth(l.a) + 0.5, draw: () => {
+        const [sx, sy] = pr(r, l.a);
+        const [cx, cy] = pr(r, torsoPt(r, [side * W.shoulderW * 0.55, -W.shoulderY + H * 0.6, H * 0.2]));
+        const n = 6;
+        for (let i = 0; i < n; i++) {
+          const t = (i + 0.5) / n;
+          const x = sx + (cx - sx) * t;
+          const y = sy + (cy - sy) * t + Math.sin(t * Math.PI) * 3;
+          p.ellipse(x, y, i % 2 ? 1.6 : 1.0, i % 2 ? 1.0 : 1.6, (_x, _y, nx, ny) => (Math.hypot(nx, ny) < 0.45 ? INK : -nx - ny > 0.2 ? PAL.rust[5]! : PAL.rust[2]!));
+        }
+        sinewLine(p, [[sx, sy + 3], [(sx + cx) / 2, (sy + cy) / 2 + 6], [cx, cy + 3]]);
+      } });
+    }
     items.push({ z: depth(l.b, l.c) + 1, shadow: true, draw: () => p.with({ dx: off[0], dy: off[1] }, () => {
       if (side < 0) {
         if (f.pose === 'attack' && (f.frame === 5 || f.frame === 6) && cond === 'ok') {

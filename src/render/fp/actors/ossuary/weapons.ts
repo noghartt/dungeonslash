@@ -177,7 +177,7 @@ export function roundShield(p: Painter, r: Rig, centre: V3, normal: V3, radius: 
       if (d > 0.78) s -= 0.4;
       if (d < 0.33) s -= 0.3;
       if (o.device === 'cross' && p.detail >= 1 && ((Math.abs(du) < 0.1 && Math.abs(dv) < 0.72) || (Math.abs(dv + 0.08) < 0.1 && Math.abs(du) < 0.55)) && rot < 0.6) {
-        return s > 0.3 ? BL[3]! : s > -0.3 ? BL[2]! : BL[1]!;
+        return s > 0.3 ? BL[2]! : s > -0.3 ? R[2]! : BL[1]!;
       }
       if (rot > 0.7) return s > 0.1 ? PAL.sick[2]! : PAL.sick[1]!;
       return s > 0.45 ? R[5]! : s > 0 ? R[4]! : s > -0.45 ? R[3]! : R[2]!;

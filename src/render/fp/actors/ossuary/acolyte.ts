@@ -33,6 +33,11 @@ function wool(s: number): number {
   return s > 0.62 ? S[5]! : s > 0.15 ? S[4]! : s > -0.35 ? V[1]! : S[1]!;
 }
 
+/** The skirt's wool a step darker so the glowing hand and the candle carry the figure. */
+function woolLow(s: number): number {
+  return s > 0.7 ? S[4]! : s > 0.1 ? S[3]! : s > -0.4 ? V[1]! : S[1]!;
+}
+
 /** Pale living skin in the hood's shadow: flesh 1–4. */
 function skin(s: number): number {
   return s > 0.6 ? F[3]! : s > 0.1 ? F[2]! : s > -0.4 ? F[1]! : F[0]!;
@@ -145,7 +150,7 @@ function skirt(p: Painter, f: FrameCtx, r: Rig, front: boolean): void {
     const grime = fbm2(u * 0.3, v * 0.3, 71);
     if (tv > 0.86 && grime > 0.5 + (1 - tv) * 2) return s > 0 ? PAL.rust[1]! : S[1]!; // grave mud on the hem
     if (bloodySide && (tx - 0.5) * bloodySide > 0.05 && tv > 0.35 && grime > 0.35) return s > 0 ? BL[3]! : BL[2]!;
-    return wool(s);
+    return woolLow(s);
   });
 }
 
@@ -176,7 +181,7 @@ function bodice(p: Painter, f: FrameCtx, breath: number): void {
   // the stole: two bands down from the neck, faded bone thread glyphs
   for (const k of [-1, 1] as const) {
     const x0 = k * H * 0.32;
-    p.region(x0 - H * 0.2, top, x0 + H * 0.2, bot + H * 0.6, (u, v) => Math.abs(u - x0 - k * (v - top) * 0.03) < H * 0.15 && v > top + H * 0.05, (x, y, u, v) => {
+    p.region(x0 - H * 0.2, top, x0 + H * 0.2, bot, (u, v) => Math.abs(u - x0 - k * (v - top) * 0.03) < H * 0.15 && v > top + H * 0.05 && v < bot - 0.5, (x, y, u, v) => {
       const du = u - x0 - k * (v - top) * 0.03;
       // bone-thread borders and small glyphs (a cross, a ring, a bar) stitched down the band
       if (f.detail >= 1 && Math.abs(Math.abs(du) - H * 0.12) < 0.5 / p.s) return k < 0 ? B[2]! : B[1]!;
