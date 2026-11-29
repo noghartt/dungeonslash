@@ -171,6 +171,19 @@ halves(
   'gloves by equipped hands armour; trims by rarity',
 );
 halves(
+  'uniques_armour',
+  viewmodels,
+  [
+    { label: 'rat kings mantle', hero: { origin: 'gravedigger' as const, main: 'hatchet', off: null, chest: { base: 'tattered_robe', relic: 'rat_kings_mantle' }, hands: null }, side: 'main' as const },
+    { label: 'the stitched saint', hero: { origin: 'templar' as const, main: 'mace', off: null, chest: { base: 'chainmail', relic: 'the_stitched_saint' } }, side: 'main' as const },
+    { label: 'the wardens ribs', hero: { origin: 'hunter' as const, main: 'hatchet', off: null, chest: { base: 'leather_jerkin', relic: 'the_wardens_ribs' } }, side: 'main' as const },
+    { label: 'robes of the unwritten', hero: { origin: 'occultist' as const, off: null, chest: { base: 'occult_vestments', relic: 'robes_of_the_unwritten' } }, side: 'main' as const },
+    { label: 'surgeons last gloves', hero: { origin: 'hunter' as const, main: 'stiletto', off: null, hands: { base: 'leather_gloves', relic: 'the_surgeons_last_gloves' } }, side: 'main' as const },
+    { label: 'fist of the penitent', hero: { origin: 'templar' as const, main: 'mace', off: null, chest: 'plate_cuirass', hands: { base: 'plate_gauntlets', relic: 'fist_of_the_penitent' } }, side: 'main' as const },
+  ],
+  'unique armour on the arm: sleeves and gloves of their own',
+);
+halves(
   'limb_states',
   viewmodels,
   [
@@ -180,6 +193,9 @@ halves(
     { label: 'stump', hero: { origin: 'templar' as const, off: null, armMain: 'stump' as const }, side: 'main' as const },
     { label: 'stump bandaged', hero: { origin: 'templar' as const, off: null, armMain: 'stump_bandaged' as const }, side: 'main' as const },
     { label: 'off hand stump', hero: { origin: 'templar' as const, armOff: 'stump' as const }, side: 'off' as const },
+    { label: 'hook hand', hero: { origin: 'hunter' as const, off: null, armMain: 'prosthetic' as const, prosthetic: 'hook_hand' as const }, side: 'main' as const },
+    { label: 'hook, empty', hero: { origin: 'hunter' as const, main: null, off: null, armMain: 'prosthetic' as const, prosthetic: 'hook_hand' as const }, side: 'main' as const },
+    { label: 'clockwork arm', hero: { origin: 'templar' as const, off: null, armMain: 'prosthetic' as const, prosthetic: 'clockwork_arm' as const }, side: 'main' as const },
   ],
   'arm states (the weapon is dropped when the arm cannot hold it)',
   true,

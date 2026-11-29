@@ -339,8 +339,9 @@ export function smear(t: FxTarget, segs: readonly (readonly [number, number, num
     });
     // the tip's path is always a stroke of its own, swelling from a point at the tail to a few px at the head,
     // so an arc seen edge-on (an overhead cut) still reads
-    const r0 = 0.4 + 2.6 * Math.pow(i / (n - 1), 1.1);
-    const r1 = 0.4 + 2.6 * Math.pow((i + 1) / (n - 1), 1.1);
+    // 1 px at the very tail, 3–4 px through the middle, 6 px at the head
+    const r0 = 0.5 + 2.6 * Math.pow(i / (n - 1), 0.6);
+    const r1 = 0.5 + 2.6 * Math.pow((i + 1) / (n - 1), 0.6);
     const steps = Math.max(1, Math.ceil(Math.hypot(b[2] - a[2], b[3] - a[3])));
     for (let k = 0; k <= steps; k++) {
       const u = k / steps;

@@ -5,9 +5,9 @@
 // gives its frame. The left arm is the same model drawn with `Solid.mirror`.
 
 import { PAL } from '../../pixel/palette';
-import type { OriginId } from '../../../data/ids';
+import type { OriginId, ProstheticId } from '../../../data/ids';
 import type { FpElement, GloveKind, LimbVisualState, SleeveKind } from './appearance';
-import { RAMP, bloodStain, clothFolds, fbm2, hash3, leatherGrain, line, lod, mail, mat, noise3, rep, rivet, stitch, wraps } from './mats';
+import { RAMP, bloodStain, clothFolds, fbm2, hash3, leatherGrain, line, lod, mail, mat, noise3, r, rep, rivet, stitch, wraps } from './mats';
 import { type Mat, type Material, type Paint, type Solid, type V3, add, chain, cross, dot, len, lerp, lerp3, norm, rotX, scale, sub, translate, xf, xfDir } from './solid';
 
 const D = Math.PI / 180;
@@ -236,6 +236,11 @@ export interface ArmLook {
   wrapped?: number;
   /** the sleeve is cut off at this many cm from the elbow (a stump): blood soaks its last hand's breadth */
   cutAt?: number;
+  /** unique chest / hands armour: its own sleeve and glove */
+  chestRelic?: string | null;
+  handsRelic?: string | null;
+  /** a fitted prosthetic (state 'prosthetic'): hook_hand, clockwork_arm */
+  prosthetic?: ProstheticId | null;
 }
 
 export const DEFAULT_LOOK: ArmLook = {
@@ -672,9 +677,105 @@ function skinFor(look: ArmLook): GloveSkin {
     default:
       s = bareSkin(look, look.origin === 'gravedigger' ? 0.6 : look.origin === 'occultist' ? 0 : 0.25);
   }
+  if (look.handsRelic === 'the_surgeons_last_gloves') s = surgeonGlove(look);
+  if (look.state === 'prosthetic' && look.prosthetic === 'clockwork_arm') s = clockworkSkin(look);
   if (look.state === 'bandaged') return bandagedSkin(look);
   if (look.state === 'mangled') return mangledSkin({ ...look, bloody: 0.35 }, skinFor({ ...look, state: 'intact', bloody: 0.35 }));
   return s;
+}
+
+/** The Surgeon's Last Gloves: pale kid leather gone grey, old blood to the wrist, fingertips black with it. */
+function surgeonGlove(look: ArmLook): GloveSkin {
+  const kid = RAMP.dirtyLinen;
+  const stain = (p: Paint, tipward: number): void => {
+    leatherGrain(p, look.seed);
+    const n = fbm2(p.u * 0.7, p.v * 0.5, look.seed + 61, 3);
+    // old blood: black-brown to the second knuckle, a fresher edge only at the very tips
+    const k = tipward * 0.8 + n * 0.3;
+    if (k > 0.8) {
+      p.ramp = k > 0.97 ? RAMP.blood : RAMP.driedBlood;
+      p.l *= 0.85;
+    }
+  };
+  return {
+    pad: 0.1,
+    finger: (_i, lens) =>
+      mat(kid, {
+        gain: 0.85,
+        paint: (p) => {
+          const tip = lens[0]! + lens[1]! + lens[2]!;
+          stain(p, 0.35 + (p.v / tip) * 0.6);
+          if (line(Math.abs(Math.sin(p.u / p.w)) - 0.94, 0.03, p.px)) p.l -= 0.2;
+          for (const j of [lens[0]!, lens[0]! + lens[1]!]) if (line(p.v - j, 0.06, p.px)) p.l -= 0.28;
+        },
+      }),
+    thumb: mat(kid, { gain: 0.85, paint: (p) => {
+      stain(p, 0.35 + (p.v / 9.3) * 0.6);
+      if (line(p.v - 6.7, 0.07, p.px) || line(p.v - 3.6, 0.08, p.px)) p.l -= 0.28;
+    } }),
+    palm: mat(kid, {
+      gain: 0.85,
+      paint: (p) => {
+        stain(p, 0.1 + (p.v / 9) * 0.4);
+        const a = p.u / p.w;
+        const x = Math.cos(a) * 4;
+        // three points on the back, a buttoned wrist vent
+        if (-Math.sin(a) > 0.2) for (const tx of [1.9, 0, -1.9]) if (p.v > 3.5 && p.v < 8 && line(x - tx * (0.6 + p.v / 24), 0.06, p.px)) p.l -= 0.22;
+        if (p.v < 1.2) {
+          if (line(p.v - 1.15, 0.06, p.px)) p.l -= 0.25;
+          rivet(p, p.u - rep(p.u, 2.4) + 1.2, 0.5, 0.18, RAMP.bone);
+        }
+      },
+    }),
+    knuckle: mat(kid, { gain: 0.85, paint: (p) => stain(p, 0.5) }),
+  };
+}
+
+/** A clockwork hand: brass lames over catgut, pinned joints, a wound spring housing on the back. */
+function clockworkSkin(look: ArmLook): GloveSkin {
+  const joint = (p: Paint, lens: readonly number[]): void => {
+    p.l += (fbm2(p.u * 1.4, p.v * 1.4, look.seed + 3, 2) - 0.5) * 0.12;
+    let v0 = 0;
+    for (const l of lens) {
+      // each phalanx a sleeve with a dark gap at the joint and a pin head on its side
+      if (p.v > v0 + l - 0.45 && p.v < v0 + l) p.ramp = RAMP.iron;
+      else if (p.v > v0 && p.v < v0 + 0.3) p.l += 0.22;
+      if (Math.abs(Math.sin(p.u / p.w)) > 0.8 && Math.abs(p.v - (v0 + l - 0.22)) < Math.max(0.22, 0.9 / p.px)) {
+        p.ramp = RAMP.steel;
+        p.l += 0.35;
+      }
+      v0 += l;
+    }
+  };
+  return {
+    pad: 0.22,
+    finger: (_i, lens) => mat(RAMP.brass, { spec: 14, paint: (p) => joint(p, lens) }),
+    thumb: mat(RAMP.brass, { spec: 14, paint: (p) => joint(p, [3.6, 3.1, 2.6]) }),
+    palm: mat(RAMP.brass, {
+      spec: 14,
+      paint: (p) => {
+        p.l += (fbm2(p.u * 1.2, p.v * 1.2, look.seed + 5, 2) - 0.5) * 0.12;
+        const a = p.u / p.w;
+        const x = Math.cos(a) * 4;
+        if (-Math.sin(a) > 0.2) {
+          // the spring housing: a drum with a winding square, four tendon rods fanning to the knuckles
+          const d = Math.hypot(x, p.v - 3.4);
+          if (d < 1.9) {
+            p.l += d < 0.45 ? -0.4 : line(d - 1.85, 0.08, p.px) ? -0.3 : Math.floor((Math.atan2(p.v - 3.4, x) + 3.2) * 2.6) % 2 ? 0.14 : -0.06;
+            if (d < 0.45) p.ramp = RAMP.iron;
+          } else for (const tx of [2.6, 0.9, -0.8, -2.4]) if (p.v > 5.2 && line(x - tx * (0.6 + p.v / 22), 0.09, p.px)) {
+            p.ramp = RAMP.steel;
+            p.l += 0.2;
+          }
+        } else p.ramp = RAMP.darkLeather;
+        if (p.v < 1.1) {
+          p.ramp = RAMP.iron;
+          if (rivet(p, p.u - rep(p.u, 1.7) + 0.85, 0.5, 0.15, RAMP.brass)) return;
+        }
+      },
+    }),
+    knuckle: mat(RAMP.iron, { spec: 12 }),
+  };
 }
 
 // ---- drawing ------------------------------------------------------------------------------------------------------
@@ -714,9 +815,133 @@ export function drawHand(s: Solid, H: Mat, pose: HandPose, look: ArmLook): void 
   const t = thumbJoints(pose);
   s.part();
   s.tube(H, skin.thumb, t, [1.45 + pad, 1.18 + pad, 1.05 + pad, 0.9 + pad], { seg: 9, up: [0, 1, 0] });
+  if (look.handsRelic === 'fist_of_the_penitent') {
+    // a spike on every knuckle, a rosary wound twice round the wrist with its cross on the back of the hand
+    const spike = mat(RAMP.steel, { spec: 16 });
+    s.part();
+    for (let i = 0; i < 4; i++) s.lathe(chain(H, translate(MCP_X[i]!, MCP_Y[i]! + 0.5, 0.7 + pad), rotX(0.45)), spike, [[0, 0.66], [0.4, 0.55], [2.6, 0.01]], { seg: 5, flat: true });
+    const bead = mat(RAMP.bone, { spec: 8 });
+    s.part();
+    for (let k = 0; k < 22; k++) {
+      const a = (k / 11) * Math.PI * 2;
+      const y = -2.2 + (k >= 11 ? 1.0 : 0) + Math.cos(a) * 0.5;
+      s.ball(chain(H, translate(Math.cos(a) * (4.5 + pad), y, Math.sin(a) * (1.85 + pad) - 0.2)), bead, 0.42, { seg: 5 });
+    }
+    const cross = mat(RAMP.gilt, { spec: 12 });
+    s.box(chain(H, translate(0.4, -1.2, 1.55 + pad)), cross, 0.22, 1.2, 0.14);
+    s.box(chain(H, translate(0.4, -0.8, 1.55 + pad)), cross, 0.7, 0.2, 0.14);
+  }
+  if (look.handsRelic === 'the_surgeons_last_gloves') {
+    // a scalpel tucked in the cuff, edge out
+    s.part();
+    s.box(chain(H, translate(-1.2, -5.4, 1.5 + pad), rotX(0.1)), mat(RAMP.steel, { spec: 18 }), 0.22, 2.6, 0.12);
+    s.sheet(chain(H, translate(-1.2, -2.8, 1.5 + pad)), mat(RAMP.blade, { spec: 20, paint: (p) => {
+      if (p.u > 0.25) p.color = PAL.steel[8]!;
+    } }), [
+      { y: 0, xl: -0.25, xr: 0.3, t: 0.1 },
+      { y: 1.2, xl: -0.25, xr: 0.55, t: 0.1 },
+      { y: 2.4, xl: -0.2, xr: -0.1, t: 0.05 },
+    ]);
+  }
 }
 
-function sleeveMaterial(look: ArmLook, lenCm: number): { m: Material; r0: number; r1: number; cuff?: Material; cuffAt?: number; open?: boolean; under?: Material } {
+type Sleeve = { m: Material; r0: number; r1: number; cuff?: Material; cuffAt?: number; open?: boolean; under?: Material };
+
+/** The sleeve of the equipped chest piece; unique chest armour paints its own over the base's cut. */
+function sleeveMaterial(look: ArmLook, lenCm: number): Sleeve {
+  const base = baseSleeve(look, lenCm);
+  const seed = look.seed;
+  switch (look.chestRelic) {
+    case 'rat_kings_mantle':
+      // pelts of many rats sewn edge to edge: fur lying every which way, bald seams, a mangy patch
+      return {
+        ...base,
+        m: mat(r('night.0', 'night.1', 'stone.2', 'rust.1', 'stone.4', 'rust.3'), {
+          mask: base.m.mask,
+          paint: (p) => {
+            const cu = Math.floor(p.u / 3.4);
+            const cv = Math.floor((p.v + (cu & 1) * 2.6) / 5.2);
+            const h = hash3(cu, cv, seed);
+            const fu = rep(p.u, 3.4);
+            const fv = rep(p.v + (cu & 1) * 2.6, 5.2);
+            p.l += ((h % 7) - 3) * 0.035;
+            // hairs: short strokes along each pelt's own lie
+            const lie = ((h >>> 4) % 5) * 0.25 - 0.5;
+            if (lod(0.3, p.px, 1.4) > 0.4 && rep(p.u + p.v * lie, 0.42) < 0.14) p.l += rep(p.v * 1.7 + (h % 3), 1) < 0.5 ? 0.16 : -0.14;
+            if (fu < Math.max(0.14, 0.8 / p.px) || fv < Math.max(0.14, 0.8 / p.px)) {
+              p.ramp = RAMP.flesh;
+              p.l = 0.35;
+              if (rep(p.u + p.v, 0.7) < 0.3) p.l -= 0.2;
+            }
+            if (h % 11 === 0 && Math.hypot(fu - 1.7, fv - 2.6) < 1) p.ramp = RAMP.deadFlesh;
+            if (look.bloody > 0.05) bloodStain(p, 0.25 + (p.v / lenCm) * 0.75, look.bloody * 0.4, seed + 17);
+          },
+        }),
+      };
+    case 'the_stitched_saint':
+      // mail patched with squares of skin, whip-stitched in, and little saints' medals riveted through
+      return {
+        ...base,
+        m: mat(base.m.ramp, {
+          ...base.m,
+          paint: (p) => {
+            const cu = Math.floor(p.u / 5.2);
+            const cv = Math.floor(p.v / 6.4);
+            const h = hash3(cu, cv, seed + 9);
+            const fu = rep(p.u, 5.2) - 2.6;
+            const fv = rep(p.v, 6.4) - 3.2;
+            if (h % 3 === 0 && Math.abs(fu) < 1.9 && Math.abs(fv) < 2.3) {
+              p.ramp = h % 2 ? RAMP.flesh : RAMP.deadFlesh;
+              p.l = p.l * 0.8 + (fbm2(p.u, p.v, seed, 2) - 0.5) * 0.2;
+              const edge = Math.min(1.9 - Math.abs(fu), 2.3 - Math.abs(fv));
+              if (edge < Math.max(0.3, 1.4 / p.px) && rep(p.u + p.v, 0.7) < 0.32) {
+                p.ramp = RAMP.driedBlood;
+                p.l = 0.5;
+              }
+              // a vein or two under the dead skin
+              if (line(fu - Math.sin(p.v * 1.3) * 0.5, 0.05, p.px)) p.ramp = RAMP.violetSilk;
+              return;
+            }
+            base.m.paint?.(p);
+            if (h % 5 === 1 && Math.hypot(fu, fv) < Math.max(0.75, 2 / p.px)) {
+              p.ramp = RAMP.gilt;
+              p.l = Math.hypot(fu, fv) < 0.3 ? 0.3 : fu - fv > 0.2 ? 0.9 : 0.6;
+            }
+          },
+        }),
+      };
+    case 'robes_of_the_unwritten':
+      // blank pages sewn to the silk, a few of them filling with writing that glows
+      return {
+        ...base,
+        m: mat(base.m.ramp, {
+          ...base.m,
+          paint: (p) => {
+            const cu = Math.floor(p.u / 4.6);
+            const cv = Math.floor((p.v + (cu & 1) * 3) / 6.2);
+            const h = hash3(cu, cv, seed + 5);
+            const fu = rep(p.u, 4.6) - 2.3;
+            const fv = rep(p.v + (cu & 1) * 3, 6.2) - 3.1;
+            if (h % 2 === 0 && Math.abs(fu) < 1.7 && Math.abs(fv) < 2.5) {
+              p.ramp = RAMP.parchment;
+              p.l = p.l * 0.75 + 0.05;
+              if (h % 6 === 0 && rep(fv, 0.8) < 0.3 && Math.abs(fu) < 1.3 && hash3(Math.floor(p.u * 3), Math.floor(p.v / 0.8), seed) % 4) {
+                p.color = PAL.violet[5]!;
+                p.emissive = true;
+              }
+              if (Math.abs(fu) > 1.45 && rep(p.v, 0.6) < 0.25) p.l -= 0.3;
+              return;
+            }
+            base.m.paint?.(p);
+          },
+        }),
+      };
+    default:
+      return base;
+  }
+}
+
+function baseSleeve(look: ArmLook, lenCm: number): Sleeve {
   const trim = look.sleeveTrim;
   const g = (p: Paint): boolean => {
     if (look.cutAt !== undefined) {
@@ -1021,6 +1246,42 @@ export function drawForearm(s: Solid, H: Mat, elbow: V3, look: ArmLook, cut = 1)
   } else {
     s.tube({ r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }, sl.m, pts, radii, { seg: 14, up, squash: 0.8, capA: false, capB: false });
   }
+  if (look.chestRelic === 'the_wardens_ribs' && cut >= 1) {
+    // a dead warden's ribs strapped along the forearm: four curved bones over the sleeve, lashed with cord
+    const bone = mat(RAMP.bone, { spec: 8, paint: (p) => {
+      p.l += (fbm2(p.u * 1.3, p.v * 0.8, look.seed + 33, 2) - 0.5) * 0.2;
+      if (line(rep(p.v, 2.6) - 0.4, 0.06, p.px)) p.l -= 0.2;
+    } });
+    const side = norm(cross(dir, up));
+    s.part();
+    for (let k = 0; k < 4; k++) {
+      const t = 0.5 + k * 0.11;
+      const c = add(elbow, scale(dir, L * t));
+      const rr = lerp(sl.r0, sl.r1, t) + 0.75;
+      const arc: V3[] = [];
+      for (let q = 0; q <= 6; q++) {
+        const a = -1.25 + (q / 6) * 2.5;
+        arc.push(add(add(c, scale(up, Math.cos(a) * rr * 0.86)), add(scale(side, Math.sin(a) * rr), scale(dir, Math.sin(a) * Math.sin(a) * -1.2))));
+      }
+      s.tube({ r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }, bone, arc, [0.3, 0.5, 0.58, 0.6, 0.58, 0.5, 0.3], { seg: 5, squash: 0.7 });
+    }
+    s.part();
+    s.tube({ r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }, mat(RAMP.darkLeather), [add(add(elbow, scale(dir, L * 0.46)), scale(up, sl.r0 * 0.8)), add(add(elbow, scale(dir, L * 0.88)), scale(up, sl.r1 * 0.95 + 0.7))], 0.28, { seg: 4 });
+  }
+  if (look.chestRelic === 'rat_kings_mantle' && cut >= 1) {
+    // tails left on at the hem
+    const tail = mat(RAMP.flesh, { paint: (p) => {
+      if (rep(p.v, 0.7) < 0.22) p.l -= 0.2;
+    } });
+    const side = norm(cross(dir, up));
+    s.part();
+    for (let k = 0; k < 4; k++) {
+      const a = k * 1.7 + 0.4;
+      const c = add(add(elbow, scale(dir, L * 0.8)), add(scale(side, Math.cos(a) * sl.r1), scale(up, Math.sin(a) * sl.r1 * 0.8)));
+      const len2 = 6 + (k % 3) * 2.5;
+      s.tube({ r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }, tail, [c, add(c, [Math.cos(a) * 1.2, -len2 * 0.5, 0.5]), add(c, [Math.cos(a) * 2 + (k & 1 ? 1 : -1), -len2, 0.2])], [0.36, 0.26, 0.1], { seg: 4 });
+    }
+  }
   if (look.wrapped && look.wrapped > 0.02) {
     // a dressing being wound on: turns of linen from the wrist back, the newest edge still loose
     const w0 = 0.96;
@@ -1187,6 +1448,73 @@ export function drawArm(s: Solid, H: Mat, elbow: V3, pose: HandPose, look: ArmLo
     const { end, dir, radius } = drawForearm(s, H, elbow, look, 0.6);
     drawStump(s, end, dir, look, tMs, radius);
     return end;
+  }
+  if (look.state === 'prosthetic' && look.prosthetic !== 'clockwork_arm') {
+    // a hook: the forearm ends in a boiled-leather cup strapped on, an iron hook screwed into its cap
+    const { end, dir, radius } = drawForearm(s, H, elbow, { ...look, cutAt: undefined }, 0.86);
+    const M = { r: aimR(dir), t: end };
+    const cup = mat(RAMP.leather, { paint: (p) => {
+      leatherGrain(p, look.seed);
+      if (line(p.v + 2.4, 0.4, p.px) || line(p.v - 0.6, 0.4, p.px)) {
+        p.l -= 0.16;
+        if (rep(p.u, 6) < 1.1) {
+          p.ramp = RAMP.iron;
+          p.l += 0.4;
+        }
+      }
+      if (stitch(p, rep(p.u, 9) - 4.5, p.v, RAMP.ash, 0.6)) return;
+    } });
+    s.part();
+    s.lathe(M, cup, [[-4.6, radius + 0.5], [-4.2, radius + 0.75], [1.6, radius + 0.45], [3.4, radius * 0.7], [4.2, 1.5], [4.5, 1.3]], { seg: 12 });
+    const iron = mat(RAMP.steel, { spec: 16, paint: (p) => {
+      p.l += (fbm2(p.u * 1.5, p.v * 0.7, look.seed + 3, 2) - 0.5) * 0.14;
+      if (look.bloody > 0.3 && p.v > 9 && fbm2(p.u, p.v * 0.5, look.seed, 2) > 0.5) p.ramp = RAMP.driedBlood;
+    } });
+    s.part();
+    s.lathe(M, iron, [[4.3, 1.5], [4.9, 1.7], [5.5, 1.1], [6.2, 0.7]], { seg: 8 });
+    // the hook: a stem out of the cap to where a palm would be, then a curl round whatever a fist would hold
+    const c = gripCentre(1.5);
+    const R = 2.45;
+    const hook: V3[] = [add(end, scale(dir, 5.6)), xf(H, [0, c[1] + R * Math.cos(3.6), c[2] + R * Math.sin(3.6) + 0.4])];
+    for (let q = 0; q <= 9; q++) {
+      const a = 3.6 - (q / 9) * 4.9;
+      hook.push(xf(H, [q * 0.12, c[1] + R * Math.cos(a), c[2] + R * Math.sin(a)]));
+    }
+    s.tube({ r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }, iron, hook, [0.75, 0.72, 0.7, 0.68, 0.66, 0.64, 0.6, 0.56, 0.5, 0.42, 0.3, 0.1], { seg: 6, capB: false });
+    return null;
+  }
+  if (look.state === 'prosthetic') {
+    // a clockwork arm: brass plates over rods from the elbow, the wound hand at its end
+    const brassLook: ArmLook = { ...look, sleeve: 'plate', sleeveTrim: 1, chestRelic: null };
+    const wrist = xf(H, WRIST);
+    const full = sub(wrist, elbow);
+    const L2 = len(full);
+    const dir = norm(full);
+    const up = norm(xfDir(H, [0, 0, 1]));
+    const side = norm(cross(dir, up));
+    const I: Mat = { r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
+    const plate = mat(RAMP.brass, { spec: 14, paint: (p) => {
+      p.l += (fbm2(p.u * 1.2, p.v * 0.6, look.seed + 3, 2) - 0.5) * 0.12;
+      if (rep(p.v, 6.5) < 0.4) p.l -= 0.3;
+      else if (rep(p.v, 6.5) < 0.9) p.l += 0.16;
+      if (rivet(p, p.u - rep(p.u, 2.6) + 1.3, p.v - rep(p.v, 6.5) + 1.6, 0.16, RAMP.steel)) return;
+    } });
+    s.part();
+    // two rods (radius and ulna) with a plate between them and a piston alongside
+    for (const sx of [-1, 1]) s.tube(I, mat(RAMP.steel, { spec: 16 }), [add(elbow, scale(side, sx * 2.6)), add(wrist, scale(side, sx * 2.0))], 0.75, { seg: 6, capA: false });
+    s.tube(I, plate, [add(elbow, scale(dir, L2 * 0.08)), add(elbow, scale(dir, L2 * 0.55))], [4.1, 3.3], { seg: 10, squash: 0.62, up, capA: false });
+    s.part();
+    s.tube(I, mat(RAMP.iron, { spec: 12 }), [add(add(elbow, scale(dir, L2 * 0.5)), scale(up, 1.6)), add(add(elbow, scale(dir, L2 * 0.92)), scale(up, 1.3))], 0.5, { seg: 5 });
+    // a cog at the wrist and the winding key
+    const G: Mat = { r: aimR(up), t: add(add(elbow, scale(dir, L2 * 0.72)), scale(up, 1.9)) };
+    s.part();
+    s.lathe(G, mat(RAMP.brass, { spec: 14, mask: (u) => rep(u, 1.5) < 1.0, paint: (p) => {
+      if (p.w < 0.6) p.ramp = RAMP.iron;
+    } }), [[0, 2.3], [0.5, 2.3], [0.55, 0.01]], { seg: 14, uScale: 2.3 });
+    s.lathe(G, mat(RAMP.brass, { spec: 14 }), [[0, 1.6], [0.6, 1.6], [0.7, 0.01]], { seg: 10 });
+    void brassLook;
+    drawHand(s, H, pose, look);
+    return null;
   }
   drawForearm(s, H, elbow, look);
   drawHand(s, H, look.state === 'mangled' ? POSE.limp : pose, look);

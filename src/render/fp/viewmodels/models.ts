@@ -573,7 +573,9 @@ const mace: ModelSpec = {
       tag: item.enchant ? TAG_ENCHANT : 0,
       paint: (p) => {
         rust(p, item.wear, item.seed + 13);
-        const d = 3.6 * Math.sin(Math.max(0, Math.min(1, (p.v - 35) / 11)) * Math.PI) + 1.9 - p.u;
+        const ff = Math.max(0, Math.min(1, (p.v - 35) / 11));
+        const d = 1.9 + 3.6 * Math.sin(ff * Math.PI) * (ff > 0.5 ? 1 : 0.85) - p.u;
+        p.l -= 0.12;
         if (d < Math.max(0.18, 0.9 / p.px)) p.color = PAL.steel[item.wear > 0.6 ? 6 : 8]!;
         else if (item.bloodied > 0.1 && d < item.bloodied * 3.2 * (0.5 + fbm2(p.v, p.u, item.seed, 2))) p.ramp = item.bloodied > 0.5 ? RAMP.blood : RAMP.driedBlood;
         else if (line(d - 0.9, 0.06, p.px)) p.l -= 0.2;

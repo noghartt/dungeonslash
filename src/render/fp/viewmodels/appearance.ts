@@ -150,6 +150,9 @@ export interface ArmVisual {
   handsBase: ItemBaseId | null;
   chestRarity: Rarity | null;
   handsRarity: Rarity | null;
+  /** relic ids of the chest / hands item (uniques have their own sleeve and glove) */
+  chestRelic: string | null;
+  handsRelic: string | null;
   /** 0..1 fresh blood on the limb: its missing HP, a bleed on it, an undressed stump */
   bloody: number;
   bleeding: boolean;
@@ -483,6 +486,8 @@ function armVisual(hero: Hero, arm: ArmId, canHold: boolean, statuses: readonly 
     handsBase: hands?.baseId ?? null,
     chestRarity: chest?.rarity ?? null,
     handsRarity: hands?.rarity ?? null,
+    chestRelic: chest?.relicId ?? null,
+    handsRelic: hands?.relicId ?? null,
     bloody,
     bleeding,
     fractured: body.wounds.some((w) => w.type === 'fracture' && w.part === arm),
