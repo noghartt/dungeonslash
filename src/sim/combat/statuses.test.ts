@@ -590,6 +590,8 @@ describe('drowning (ADR 0029)', () => {
     runAction(t.f, priest, skillAction(tide), [t.heroC], 'skill');
     expect(t.state.light).toBe(before - 5);
     expect(eventsOf(t.f.out, 'light').at(-1)).toMatchObject({ delta: -5, light: before - 5 });
+    // and the brine gets into what he holds (ADR 0031: a fixed point of wear, no roll)
+    expect(t.hero.inventory.equipment.mainHand?.wear ?? 0).toBeGreaterThanOrEqual(1);
     // a tide that misses everyone wets nothing (a fresh fight: the light change above recomputed the hero)
     const dry = startFight('templar', ['abyssal_priest'], { context: { dungeon: 'drowned_abbey', light: 80 } });
     let casts = 0;

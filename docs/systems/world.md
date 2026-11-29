@@ -395,7 +395,7 @@ Crimson Cathedral dead — and its bot is told where to go (`dungeon: 'drowned_a
 
 | run (640 seeds) | survived | reached boss | killed boss | deaths: greed / boss / elite / healthy / hazard | by origin: survived, killed (templar · hunter · occultist · gravedigger) |
 |---|---|---|---|---|---|
-| abbey, as landed | 57% | 30% | 17% | 274: 3 / 84 / 1 / 186 / 0 | 53%, 14% · 71%, 30% · 54%, 6% · 51%, 16% |
+| abbey, as landed | 57% | 30% | 16% | 275: 3 / 84 / 1 / 187 / 0 | 53%, 14% · 71%, 30% · 54%, 6% · 50%, 15% |
 
 * **It is the hardest dungeon, and the measure says so**: a hero exactly at its tier, in kit bases, brings home the
   Abbess's head one time in six and comes home at all a little more than one time in two.

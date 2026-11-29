@@ -50,6 +50,12 @@ describe('enemy registry (GDD §9.2)', () => {
     }
     for (const id of ['enemy_call_the_tide', 'enemy_flood_the_nave', 'enemy_deluge']) {
       expect(effectsOf(id).some((e) => e.kind === 'light' && e.amount < 0 && e.to === 'self'), id).toBe(true);
+      // salt water gets into everything: armour and what is held (ADR 0031)
+      expect(effectsOf(id).some((e) => e.kind === 'wearGear' && e.what === 'all' && e.amount > 0), id).toBe(true);
+    }
+    // an anchor and a coil crush the plate they land on
+    for (const id of ['enemy_anchor_flail', 'enemy_constrict']) {
+      expect(effectsOf(id).some((e) => e.kind === 'wearGear' && (e.what ?? 'armor') === 'armor' && e.amount > 0), id).toBe(true);
     }
   });
 

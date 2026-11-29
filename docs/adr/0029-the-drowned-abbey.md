@@ -39,6 +39,11 @@ Four things had to be decided, because the data that existed did not answer them
 * What is the abbey's own in a fight: `drowning`, curses that hamper (`buff` effects with `positive: false`),
   and `light` effects with a negative amount on `to: 'self'` — a tide that lands douses the torch once, a tide that
   misses everyone wets nothing.
+* **Salt and iron on the gear** (the `wearGear` hook of ADR 0031, added when durability landed): the three tides
+  wear the armour on the part they strike and what the hero holds (Call the Tide and Flood the Nave 1, the Deluge
+  2, `what: 'all'`), the Abbess's anchor and the eel's coil crush the armour they land on (2). Fixed amounts, no
+  roll: no cell of either fight yardstick and no record of the abbey's expedition measure changed with them. It is
+  a cost across expeditions: the abbey sends a hero to the smithy sooner.
 
 ### `drowning`, a fourteenth status
 

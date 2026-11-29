@@ -1158,14 +1158,14 @@ condition.
 | `enemy_call_groom` | self | – | 7 | summon vampire_thrall 4t |
 | `enemy_bride_shriek` | all enemies, any rank | – | 4 | 8–11 stress; shocked 2t 40% |
 | `enemy_wedding_feast` | one enemy, rank 1 | 82 | 4 | 12–16 pierce; heal 8–12 (self); heavy bleed 40%; stress +5 |
-| `enemy_anchor_flail` | one enemy, rank 1–2 | 85 | – | 10–14 blunt; fracture 15% |
+| `enemy_anchor_flail` | one enemy, rank 1–2 | 85 | – | 10–14 blunt; fracture 15%; wear gear 2 |
 | `enemy_undertow` | one enemy, rank 1 | 84 | 3 | 6–9 blunt; drowning 2t (3) 75%; stress +4 |
 | `enemy_bells_beneath` | all enemies, any rank | – | 4 | 8–11 stress |
-| `enemy_flood_the_nave` | all enemies, any rank | 92 | 4 | 5–8 frost; frostbite 2t 40%; light −8 (self) |
+| `enemy_flood_the_nave` | all enemies, any rank | 92 | 4 | 5–8 frost; frostbite 2t 40%; wear gear 1 (armour and weapon); light −8 (self) |
 | `enemy_call_the_drowned` | self | – | 6 | summon drowned_monk 4t |
 | `enemy_riptide` | 3 random hits, rank 1 | 86 | 2 | 4–7 slash; light bleed 3t 30% |
 | `enemy_pearl_gaze` | one enemy, any rank | 92 | 3 | 9–13 occult; stress +5; marked 2t 50% |
-| `enemy_deluge` | all enemies, any rank | 95 | 4 | 8–11 frost; drowning 2t (3) 60%; stress +4; light −10 (self) |
+| `enemy_deluge` | all enemies, any rank | 95 | 4 | 8–11 frost; drowning 2t (3) 60%; stress +4; wear gear 2 (armour and weapon); light −10 (self) |
 | `enemy_mimic_chomp` | one enemy, rank 1 | 85 | – | called arm ×4; 9–13 pierce (sever +20%); light bleed 3t 40% |
 | `enemy_mimic_tongue` | one enemy, rank 1–2 | 85 | 3 | 5–8 blunt; stun 1t 35% |
 | `enemy_mimic_spit` | one enemy, any rank | 88 | 3 | 5–8 blight; blight 3t ×2 60%; wear gear 3 (armour and weapon) |
@@ -1178,11 +1178,11 @@ condition.
 | `enemy_gaff_hook` | one enemy, rank 1 | 85 | 2 | called leg ×2.5; 5–8 slash; light bleed 3t 40%; heavy bleed 15%; gauge -150 30% |
 | `enemy_cast_net` | one enemy, any rank | – | 4 | buff "Netted" 2t: dodge -12, speed -10% more |
 | `enemy_brine_bolt` | one enemy, any rank | 88 | – | 6–9 frost; frostbite 2t 20% |
-| `enemy_call_the_tide` | all enemies, any rank | 92 | 4 | 4–6 frost; frostbite 2t 30%; light −5 (self) |
+| `enemy_call_the_tide` | all enemies, any rank | 92 | 4 | 4–6 frost; frostbite 2t 30%; wear gear 1 (armour and weapon); light −5 (self) |
 | `enemy_benediction_of_salt` | one ally, any rank | – | 3 | heal 8–11 |
 | `enemy_litany_of_the_deep` | one enemy, any rank | – | 3 | 8–11 stress |
 | `enemy_lamprey_bite` | one enemy, rank 1 | 85 | – | called torso ×3; 10–14 pierce; light bleed 3t 40% |
-| `enemy_constrict` | one enemy, rank 1 | 84 | 3 | called leg ×2; 6–9 blunt; buff "Coiled" 2t: accuracy -15, dodge -15; fracture 15% |
+| `enemy_constrict` | one enemy, rank 1 | 84 | 3 | called leg ×2; 6–9 blunt; buff "Coiled" 2t: accuracy -15, dodge -15; fracture 15%; wear gear 2 |
 | `enemy_pull_under` | one enemy, rank 1 | 80 | 4 | 5–8 blunt; drowning 2t (3) 80%; stress +5 |
 | `enemy_eel_thrash` | all enemies, any rank | 82 | 4 | 5–7 blunt; stun 1t 15% |
 

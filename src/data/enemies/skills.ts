@@ -761,6 +761,8 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   // === Drowned Abbey (post-MVP, ADR 0029) ========================================================================
   // The abbey's own verbs: `drowning` (held under: suffocation and panic every turn), nets and coils that hamper
   // (negative buffs), tides that chill and DOUSE THE TORCH (`light` effects), and salt-water mending.
+  // Gear (ADR 0031): salt water gets into everything (`wears(n, 'all')` on the tides: the armour on the part struck
+  // and what is held), and an anchor or a coil crushes plate (`wears(2)`). Fixed amounts, never rolled.
   // Sounds: an explicit `sfx` wins over the audio director's cue by creature, so the abbey's own cues are named
   // here where they fit (the gurgle of a drowning, the bell under water, the eel's lash, a net hitting the water).
   // --- drowned monk ---
@@ -818,7 +820,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   atk('enemy_call_the_tide', 'Call the Tide', 'frost', 4, 6, {
     target: FOES,
     acc: 92,
-    then: [frostbite(0.3), { kind: 'light', amount: -5, to: 'self' }],
+    then: [frostbite(0.3), wears(1, 'all'), { kind: 'light', amount: -5, to: 'self' }],
     cd: 4,
     anim: 'cast',
     sfx: 'spell_frost',
@@ -851,6 +853,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     then: [
       { kind: 'buff', name: 'Coiled', turns: 2, positive: false, bonus: { modifiers: [{ target: 'accuracy', kind: 'flat', value: -15 }, { target: 'dodge', kind: 'flat', value: -15 }] } },
       { kind: 'wound', wound: 'fracture', chance: 0.15 },
+      wears(2),
     ],
     cd: 3,
     anim: 'slam',
@@ -877,7 +880,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   // --- the Tidebound Abbess ---
   atk('enemy_anchor_flail', 'Anchor Flail', 'blunt', 10, 14, {
     target: REACH,
-    then: [{ kind: 'wound', wound: 'fracture', chance: 0.15 }],
+    then: [{ kind: 'wound', wound: 'fracture', chance: 0.15 }, wears(2)],
     anim: 'swing_heavy',
     sfx: 'swing_heavy',
     log: ['{actor} swings a ship\'s anchor on its chain into {target\'s} {part}.', 'Rusted flukes come round out of the dark and bury themselves in {target\'s} {part}.', 'The anchor falls on {target\'s} {part} with the weight of the hull it once held.'],
@@ -900,7 +903,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   atk('enemy_flood_the_nave', 'Flood the Nave', 'frost', 5, 8, {
     target: FOES,
     acc: 92,
-    then: [frostbite(0.4), { kind: 'light', amount: -8, to: 'self' }],
+    then: [frostbite(0.4), wears(1, 'all'), { kind: 'light', amount: -8, to: 'self' }],
     cd: 4,
     anim: 'cast',
     sfx: 'spell_frost',
@@ -933,7 +936,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   atk('enemy_deluge', 'Deluge', 'frost', 8, 11, {
     target: FOES,
     acc: 95,
-    then: [drown(0.6, 3), stress(4), { kind: 'light', amount: -10, to: 'self' }],
+    then: [drown(0.6, 3), stress(4), wears(2, 'all'), { kind: 'light', amount: -10, to: 'self' }],
     cd: 4,
     anim: 'cast',
     sfx: 'boss_roar',
