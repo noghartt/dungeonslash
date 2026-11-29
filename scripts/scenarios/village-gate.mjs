@@ -1,4 +1,4 @@
-// Gravedigger's Gate (dungeon select) against the real sim: dungeon cards (locked/unlocked/sealed, enemy families,
+// Gravedigger's Gate (dungeon select) against the real sim: dungeon cards (locked/unlocked, enemy families,
 // deepest depth), real `loadoutWarnings(state)` with fix shortcuts (Vault, Market, Character), severe warning
 // confirmation modal, and real `enterDungeon` creating an Ossuary Depth 1 run.
 export const description = 'dungeon select gate: cards, depth/lock state, real loadoutWarnings + fix shortcuts, severe confirm modal & enter';
@@ -14,13 +14,17 @@ export async function run(t) {
   await t.waitForTestId('dungeon_select-cards');
   await t.waitForTestId('dungeon_select-loadout');
 
-  t.step('verify dungeon cards: Ossuary unlocked, Crimson Cathedral locked, Drowned Abbey sealed');
+  t.step('verify dungeon cards: Ossuary unlocked, Crimson Cathedral locked, Drowned Abbey locked behind the Cathedral (ADR 0029)');
   const ossuaryOpen = await t.eval(() => document.querySelector('[data-testid="dungeon_select-state-ossuary"]')?.getAttribute('data-unlocked'));
   const cathedralOpen = await t.eval(() => document.querySelector('[data-testid="dungeon_select-state-crimson_cathedral"]')?.getAttribute('data-unlocked'));
   const abbeyOpen = await t.eval(() => document.querySelector('[data-testid="dungeon_select-state-drowned_abbey"]')?.getAttribute('data-unlocked'));
   await t.assert(ossuaryOpen === 'true', `ossuary should be unlocked (got ${ossuaryOpen})`);
   await t.assert(cathedralOpen === 'false', `crimson_cathedral should start locked (got ${cathedralOpen})`);
-  await t.assert(abbeyOpen === 'false', `drowned_abbey should be sealed (got ${abbeyOpen})`);
+  await t.assert(abbeyOpen === 'false', `drowned_abbey should be locked (got ${abbeyOpen})`);
+  const abbeyNote = await t.text('dungeon_select-locknote-drowned_abbey');
+  await t.assert(/Crimson Cathedral/.test(abbeyNote), `the abbey's lock note names its own rule (got "${abbeyNote}")`);
+  const cathedralNote = await t.text('dungeon_select-locknote-crimson_cathedral');
+  await t.assert(/Clear an open dungeon/i.test(cathedralNote), `the Cathedral keeps the common lock note (got "${cathedralNote}")`);
   const enemiesText = await t.text('dungeon_select-enemies-ossuary');
   await t.assert(/Undead/i.test(enemiesText), `ossuary enemies should list Undead (got "${enemiesText}")`);
   const vitalDefault = await t.text('dungeon_select-vital');
@@ -108,6 +112,9 @@ export async function run(t) {
   await t.assert(/Depth 2/.test(depthText), `ossuary should show Depth 2 (got "${depthText}")`);
   const catUnlocked = await t.eval(() => document.querySelector('[data-testid="dungeon_select-state-crimson_cathedral"]')?.getAttribute('data-unlocked'));
   await t.assert(catUnlocked === 'true', 'crimson_cathedral should now be unlocked');
+  // an open Cathedral is not a beaten one: the abbey waits for its first boss
+  const abbeyStill = await t.eval(() => document.querySelector('[data-testid="dungeon_select-state-drowned_abbey"]')?.getAttribute('data-unlocked'));
+  await t.assert(abbeyStill === 'false', 'drowned_abbey stays locked until the Cathedral\'s first boss is dead');
   const catWarn = await t.text('dungeon_select-tuned-warn-crimson_cathedral');
   await t.assert(/Tuned for level 8\..*You are level 1\./.test(catWarn), `expected explicit tuned-level warning on unlocked Cathedral (got "${catWarn}")`);
 

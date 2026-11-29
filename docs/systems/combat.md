@@ -209,6 +209,11 @@ that would kill it triggers the next phase instead (vital parts back to ≥ 25%,
 frostbite / shock / blind shaken off, cooldowns cleared, new skills and intent, cumulative phase bonuses).
 `phaseChange` carries the form key (`vicar_sanguis` → `beast`) and the text.
 
+**A boss that returns** (ADR 0029). `BossPhaseDef.minLevel` says from which boss level (= depth) a phase exists;
+`phasesAt(def, level)` is the list in force, always a prefix of the def's (gated phases come last: data test). The
+Tidebound Abbess is the boss of every level of the Drowned Abbey: one phase on the first, two on the second, three
+from the third, and the killing blow is refused once per phase she has at that level.
+
 ## 5. Statuses
 
 Durations count the bearer's own turns: start-of-turn work first (ticks, regen, the shocked roll), countdown at
@@ -218,6 +223,14 @@ the target resists with the status's resist stat (the applier's `statusChance` w
 0.7 / 0.4 for normal / elite / boss and never twice in a row (2 own turns of immunity after one ends).
 Light bleeds do not stack; heavy bleeds (until treated) and blight do. DoT potency scales with the applier's
 `damage`%. `bleed` and `blight` are persistent on the hero. Table in §11.
+
+**`drowning`** (ADR 0029, the creatures of the Drowned Abbey): two own turns, never resisted. At the start of each
+of them its potency goes to the trunk as raw damage (no armour, no guard, no deathblow roll, like every tick) and
+the hero gains `StatusDef.tickStress` (3) — counted against the measure of whoever holds him under and against the
+fight's budget; creatures have no stress bar. While it lasts: accuracy −10, dodge −10. The skills that drown carry a
+`when` (not while a foe is already drowning). Two more things the abbey's skills do with existing effects: curses
+(`buff` with `positive: false` on the target: the net, the coil) and `light` with a negative amount on `to: 'self'`,
+which takes the torch down once per cast that connected (the tide).
 
 ## 6. Stress and the mind (through sim/body)
 
@@ -334,16 +347,19 @@ block with its own hero builder.
 **Archetypes.** *Starter*: level 1, the origin's kit exactly as `createHero` packs it. *Challenger* (`l4`):
 level 4 (three tree points on the first allocatable nodes), the same kit, belt refilled at the Apothecary
 (templar +3 vials +2 bandages +2 fire bombs; hunter +3 vials +2 bandages +6 bullets; occultist +4 vials
-+2 bandages; gravedigger +4 vials +2 bandages +2 fire bombs). *Veteran* (`veteran(origin, 'l8' | 'l12')`, the
-recipe of the `l8` / `l12` tiers of `sim:balance`): the challenger raised to level 8 or 12, its points on seeded
-non-keystone nodes, **the kit's own bases** re-rolled as ilvl-4 magic or ilvl-6 rare items; six differently
++2 bandages; gravedigger +4 vials +2 bandages +2 fire bombs). *Veteran* (`veteran(origin, 'l8' | 'l12' | 'l16')`, the
+recipe of the `l8` / `l12` / `l16` tiers of `sim:balance`): the challenger raised to level 8, 12 or 16 (the last for
+the Drowned Abbey, ADR 0029), its points on seeded
+non-keystone nodes, **the kit's own bases** re-rolled as ilvl-4 magic, ilvl-6 rare or ilvl-8 rare items; six differently
 rolled heroes per cell, so one lucky ring does not decide it. *3 in a row*: three depth-1 fights without a rest
 room, with `fieldCare` between them (a bandage on a light bleed or a part below half, a vial on Death's Door,
 below 65% HP or with a part below 40%); the numbers are per fight.
 
 **The targets** (#338). Intended progression: Ossuary depth 1 ≈ levels 1–4, depth 2 ≈ level 8, depth 3 ≈
 level 12; the Crimson Cathedral one tier later at equal depth, so its third level is fought one tier
-under-levelled by the best hero the yardstick has. At the intended tier a standard fight is won 85–95%, an elite
+under-levelled by the level-12 hero; the Drowned Abbey (ADR 0029) one tier later again (12 / 16 / 20), measured with
+a level-16 veteran (`l16`: the kit's bases as rare items of item level 8) whom its third level meets one tier
+under-levelled. At the intended tier a standard fight is won 85–95%, an elite
 60–75%, a boss 45–65%; one tier under-levelled 20 points less; every origin within 15 points of its cell's
 mean; standard fights 8–20 actions, bosses ≤ 35; no cell never lost or never won.
 
@@ -408,6 +424,15 @@ win per origin, mean, mean actions.
 | crimson_cathedral L3 combat, l12 (one tier under) | 74% | 80% | 84% | 65% | 76% | 20 |
 | crimson_cathedral L3 elite, l12 (one tier under) | 56% | 43% | 55% | 42% | 49% | 26 |
 | crimson_cathedral L3 boss, l12 (one tier under) | 48% | 38% | 45% | 39% | 42% | 30 |
+| drowned_abbey L1 combat, l12 | 93% | 95% | 92% | 90% | 93% | 17 |
+| drowned_abbey L1 elite, l12 | 70% | 67% | 67% | 62% | 66% | 20 |
+| drowned_abbey L1 boss, l12 | 59% | 62% | 60% | 55% | 59% | 28 |
+| drowned_abbey L2 combat, l16 | 85% | 95% | 88% | 87% | 89% | 17 |
+| drowned_abbey L2 elite, l16 | 69% | 75% | 75% | 65% | 71% | 20 |
+| drowned_abbey L2 boss, l16 | 48% | 59% | 43% | 49% | 50% | 31 |
+| drowned_abbey L3 combat, l16 (one tier under) | 66% | 82% | 77% | 58% | 71% | 19 |
+| drowned_abbey L3 elite, l16 (one tier under) | 46% | 53% | 47% | 38% | 46% | 24 |
+| drowned_abbey L3 boss, l16 (one tier under) | 29% | 43% | 27% | 33% | 33% | 34 |
 
 ### What misses the targets
 
@@ -509,6 +534,60 @@ and 71% at level 8, and nothing changes against the grave knight or the Warden; 
 default list. The rest is the matchup, at a level the room is not meant for: without the riposte rules he wins
 3%.
 
+
+### The Drowned Abbey (ADR 0029)
+
+The third dungeon, tuned to the Cathedral's shape one tier higher: its first level at level 12, its second at level
+16, its third at level 16 one tier under (targets 20 points lower). Both yardsticks; `sim:balance` at 200 fights per
+origin and cell:
+
+| level, kind @ tier | reference (`deepTable`): mean (templar / hunter / occultist / gravedigger), actions | `sim:balance`: mean (origin range), actions | band |
+|---|---|---|---|
+| drowned_abbey L1 combat @ l12 | **93%** (93 / 95 / 92 / 90), 17 | **91%** (86–96), 18 | 85–95%, 8–20 |
+| drowned_abbey L1 elite @ l12 | **66%** (70 / 67 / 67 / 62), 20 | **65%** (60–71), 20 | 60–75% |
+| drowned_abbey L1 boss @ l12 | **59%** (59 / 62 / 60 / 55), 28 | **53%** (48–65), 28 | 45–65%, ≤ 35 |
+| drowned_abbey L2 combat @ l16 | **89%** (85 / 95 / 88 / 87), 17 | **88%** (83–96), 17 | 85–95%, 8–20 |
+| drowned_abbey L2 elite @ l16 | **71%** (69 / 75 / 75 / 65), 20 | **70%** (64–76), 20 | 60–75% |
+| drowned_abbey L2 boss @ l16 | **50%** (48 / 59 / 43 / 49), 31 | **52%** (40–69), 31 | 45–65%, ≤ 35 |
+| drowned_abbey L3 combat @ l16 (one tier under) | **71%** (66 / 82 / 77 / 58), 19 | **72%** (62–85), 19 | 65–75%, 8–20 |
+| drowned_abbey L3 elite @ l16 (one tier under) | **46%** (46 / 53 / 47 / 38), 24 | **49%** (46–55), 23 | 40–55% |
+| drowned_abbey L3 boss @ l16 (one tier under) | **33%** (29 / 43 / 27 / 33), 34 | **33%** (23–47), 34 | 25–45%, ≤ 35 |
+
+Every cell is inside its band with every origin within 15 points of the mean: no entry was added to
+`KNOWN_MISSES`, and `sim:balance` reads 0 errors and the one warning it read before (the Cathedral's under-levelled
+rooms at 20+ actions). The Ossuary's and the Cathedral's cells did not move: the reference rows are measured on
+their own seeded streams (the abbey's rows are appended to `TIER_ROWS`), and `sim:balance` fights what was added
+after the MVP — the abbey, the `l16` tier — in a second pass, so the 90 rows and 360 cells of the older matrix keep
+their fight seeds and are identical bit for bit.
+
+How it was brought there (each step measured, 240–300 fights per origin):
+
+* **Depth grows gently.** Four levels and two item levels on kit bases move the yardstick's hero less than a level
+  of the abbey can be allowed to: the level-16 veteran is 5 points ahead of the level-12 one in the first level's
+  rooms (96 / 91 %), 14 against the eel, 20 against the Abbess. With the first attempt (+30 % damage a level, a
+  fourth body from the second level, an escort for the eel) the second level read 54 / 36 / 56 % and the third
+  17 / 7 / 22 %. Now: three bodies in every standard room of levels 1–3 (a fourth body costs about 40 points and
+  five more actions; four stand from level 4), +27 % damage a level, no HP.
+* **One body, one weight.** The first rooms ranged from 100 % in seven actions (two monks) to 59 % for the
+  gravedigger (three fishmen). The monk hits harder now (8–11, 34 HP), the fishman is a little slower and thinner
+  (speed 110, 24 HP, a weaker net), and no room of the first level has two bodies: the six tables read 83–92 %.
+* **The eel horror.** Its self-healing bite was worth 13 points and all of them against slow heroes: removed. A bite
+  that takes limbs takes a two-hander first: it is aimed at the trunk (`calledShot` torso ×3: the gravedigger +11,
+  the others +1 to +5). A slow, heavy eel (speed 84, +35 % damage) suits a hero who digs in better than a quick one
+  (his gap to the mean −14 → −7). Slime that closes cuts (bleed 90) and a wet hide (fire 20) take the hunter and
+  the occultist from the top of the cell to its middle: 70 / 67 / 67 / 62. Alone on the first two levels; any
+  escort costs about 25 points, so the third level mixes a lone eel with an eel and a fishman.
+* **A wet hide** (fire 25 on the three of the rank and file) is what brought the occultist's Volley in: the
+  third-level rooms read 65 / 83 / 88 / 59 without it.
+* **The Abbess** does not scale with level (`scaling` 0 / 0): her phases are the growth (`minLevel`). The second
+  phase costs the level-16 hero about 15 points against the first level's fight, the third about 17 more.
+* **The gravedigger** is the low origin throughout at level 16 (one shovel base for life, see "Open balance
+  questions"): −13 in the under-levelled third-level rooms is the thinnest margin of the nine cells. He does best
+  against monks (undead: `bury` makes them falter) and worst against fishmen, so the third level's tables lean on
+  monks.
+* **Flooded rooms** (sim-world, `DungeonDef.flood`: speed −6 % more, dodge −6 for the fight) are not in these cells:
+  a flooded standard room at tier reads 87 % (93 dry), a flooded elite room 57 % (66), the under-levelled third level
+  58 % (71) and 36 % (46). The first numbers tried (−10 %, −8) cost twice that.
 
 ### What pass 2 changed
 
@@ -730,7 +809,16 @@ The strict targets for `pnpm sim:balance` (out-of-band cells are its warnings; `
   {"tier": "l12", "dungeon": "crimson_cathedral", "depth": 2, "kind": "boss", "win": [0.45, 0.65], "turns": [8, 35], "note": "#338 target at the intended tier"},
   {"tier": "l12", "dungeon": "crimson_cathedral", "depth": 3, "kind": "combat", "win": [0.65, 0.75], "turns": [8, 20], "note": "one tier under-levelled: 20 points below the #338 target"},
   {"tier": "l12", "dungeon": "crimson_cathedral", "depth": 3, "kind": "elite", "win": [0.4, 0.55], "note": "one tier under-levelled: 20 points below the #338 target"},
-  {"tier": "l12", "dungeon": "crimson_cathedral", "depth": 3, "kind": "boss", "win": [0.25, 0.45], "turns": [8, 35], "note": "one tier under-levelled: 20 points below the #338 target"}
+  {"tier": "l12", "dungeon": "crimson_cathedral", "depth": 3, "kind": "boss", "win": [0.25, 0.45], "turns": [8, 35], "note": "one tier under-levelled: 20 points below the #338 target"},
+  {"tier": "l12", "dungeon": "drowned_abbey", "depth": 1, "kind": "combat", "win": [0.85, 0.95], "turns": [8, 20], "note": "#338 target at the intended tier (ADR 0029)"},
+  {"tier": "l12", "dungeon": "drowned_abbey", "depth": 1, "kind": "elite", "win": [0.6, 0.75], "note": "#338 target at the intended tier (ADR 0029)"},
+  {"tier": "l12", "dungeon": "drowned_abbey", "depth": 1, "kind": "boss", "win": [0.45, 0.65], "turns": [8, 35], "note": "#338 target at the intended tier (ADR 0029)"},
+  {"tier": "l16", "dungeon": "drowned_abbey", "depth": 2, "kind": "combat", "win": [0.85, 0.95], "turns": [8, 20], "note": "#338 target at the intended tier (ADR 0029)"},
+  {"tier": "l16", "dungeon": "drowned_abbey", "depth": 2, "kind": "elite", "win": [0.6, 0.75], "note": "#338 target at the intended tier (ADR 0029)"},
+  {"tier": "l16", "dungeon": "drowned_abbey", "depth": 2, "kind": "boss", "win": [0.45, 0.65], "turns": [8, 35], "note": "#338 target at the intended tier (ADR 0029)"},
+  {"tier": "l16", "dungeon": "drowned_abbey", "depth": 3, "kind": "combat", "win": [0.65, 0.75], "turns": [8, 20], "note": "one tier under-levelled: 20 points below the #338 target (ADR 0029)"},
+  {"tier": "l16", "dungeon": "drowned_abbey", "depth": 3, "kind": "elite", "win": [0.4, 0.55], "note": "one tier under-levelled: 20 points below the #338 target (ADR 0029)"},
+  {"tier": "l16", "dungeon": "drowned_abbey", "depth": 3, "kind": "boss", "win": [0.25, 0.45], "turns": [8, 35], "note": "one tier under-levelled: 20 points below the #338 target (ADR 0029)"}
 ]
 ```
 
@@ -748,7 +836,8 @@ nothing (contract-6): no `xp` event, `CombatResult.xp` 0, whatever fell before t
 `ENEMY_HP_MULT` 1 / 1 / 1.25 / 1 and `ENEMY_DAMAGE_MULT` 1.15 / 1.25 / 1.62 / 1.6 (minion / normal / elite /
 boss; elite and boss were 1.45 / 1.55 until ADR 0024, which moved win chance from intact heroes to maimed ones)
 multiply every creature of a tier; `EnemyDef.scaling` adds HP and damage per level beyond the first (see
-"Enemies" above; per creature in the tables of §11), stress attacks half the damage rate. Level = dungeon depth
+"Enemies" above; per creature in the tables of §11; the Drowned Abbey: +0 % / +27 % for its rank and file with +63 %
+damage at level 1, +4 % / +12 % for the eel horror, nothing for the Abbess, whose phases grow instead), stress attacks half the damage rate. Level = dungeon depth
 (+ what `rollEncounter` adds in darkness).
 
 ### Open balance questions
@@ -791,6 +880,12 @@ Additive changes to the shared contract made by sim-combat:
   `src/sim/types.ts` the type `BodyAnim`, `SkillDef.bodyAnim?`, and `skillUsed.bodyAnim?` / `skillUsed.limb?`
   (a `CreaturePartId`). New exports of sim/combat: `mainGrip`, `isDisarmed`, `improvisedSkills`.
 
+* ADR 0029 (the Drowned Abbey): `STATUSES` + `drowning`, `ELITES` + `eel_horror` (appended in `src/data/ids.ts`);
+  in `src/sim/types.ts` `StatusDef.tickStress?` and `BossPhaseDef.minLevel?` (sim-combat's), `DungeonDef.unlock?`,
+  `DungeonDef.flood?` / `FloodDef` and `MapNode.flooded?` (sim-world's). `phasesAt(def, level)` in
+  `sim/combat/damage.ts` is the list of phases in force. `VETERAN_TIERS.l16` and three rows of `TIER_ROWS` in
+  `balance.ts`.
+
 Decisions worth an ADR (all implemented and tested):
 
 1. **One call = one combatant's turn**, status ticks included; the opening rides on the first call; a fight may
@@ -829,6 +924,7 @@ Decisions worth an ADR (all implemented and tested):
     |---|---|---|---|---|
     | Ossuary | 1 (its boss: 4) | 8 | 12 | +4 per depth |
     | Crimson Cathedral | 8 | 12 | 16 | +4 per depth |
+    | Drowned Abbey | 12 | 16 | 20 | +4 per depth |
 
     `'rooms'` and `'boss'` differ only on the first level of the Ossuary: a fresh hero enters it at level 1 and
     wins its standard rooms, and its Warden expects the level-3-to-4 hero those rooms make of him. A hero one
@@ -861,6 +957,7 @@ condition.
 | `regen` | buff | refresh | – | heals potency | – | 3 |
 | `hallowed` | buff | refresh | – | – | stressResist +30, resistOccult +30, resistHoly +30, damage +25% inc (cond.) | 1 |
 | `frenzy` | buff | refresh | – | – | damage +30% inc, speed +15% inc, damageTaken +20% inc, accuracy -5 | 1 |
+| `drowning` | debuff | refresh | – | potency × stacks blunt, +3 stress (hero) | accuracy -10, dodge -10 | 2 |
 
 ### Hero skills
 
@@ -915,7 +1012,7 @@ condition.
 | `rime_shard` | one enemy, any rank | 92 | 7–10 + 0.2×INT frost; frostbite 2t 90% | sight | 3 charges | 12 essence, cd 1 (+ INT ≥ 12) |
 | `grave_chill` | all enemies, any rank | – | 4–6 + 0.15×INT frost; frostbite 2t 70% | INT ≥ 13 | 2 charges | 27 essence, cd 4 (+ INT ≥ 16) |
 | `storm_litany` | 2 random hits, any rank | 95 | 7–10 + 0.2×INT shock; shocked 2t 60% | both arms | 2 charges | 21 essence, cd 3 (+ INT ≥ 14) |
-| `lux_benedicta` | all enemies, any rank | – | light +25; 3–5 + 0.2×WIL holy (vs undead ×2.5, vampire ×2.5); blind 2t 40% | WIL ≥ 12 | 2 charges | 18 essence, cd 4 (+ WIL ≥ 14) |
+| `lux_benedicta` | all enemies, any rank | – | light +25 (self); 3–5 + 0.2×WIL holy (vs undead ×2.5, vampire ×2.5); blind 2t 40% | WIL ≥ 12 | 2 charges | 18 essence, cd 4 (+ WIL ≥ 14) |
 | `rite_of_mending` | self | – | heal 10–14 + 0.3×WIL; cleanse bleed | – | 3 charges | 24 essence, cd 4 (+ WIL ≥ 14, catalyst) |
 | `consecrate` | all enemies, any rank | – | hallowed 4t (self); 2–4 + 0.15×WIL holy (vs undead ×3, vampire ×3, eldritch ×2) | WIL ≥ 13, stress ≤ 99 | 2 charges | 21 essence, cd 5 (+ WIL ≥ 15) |
 | `sanguine_lance` | one enemy, any rank | 94 | 12–16 + 0.25×INT pierce (pierce 60%); light bleed 3t 50% | sight | 3 charges, 5 HP | 7 HP, cd 1 (+ INT ≥ 12) |
@@ -951,8 +1048,13 @@ condition.
 | `vicar_sanguis` | boss | boss | human, cultist | 132 | 98 | 6 | 1–2 | occult 30, bleed 30 | censer_swing, crimson_bolt, blood_sermon, sanguine_blessing* | 160 | boss_vicar_sanguis |
 | `bleeding_saint` | boss | boss (2 ranks) | eldritch, cultist | 80 | 92 | 0 | 1–2–3–5 | bleed 100, occult 40, holy 30, fire 45 | stigmata, martyr_embrace, saint_tears, call_pilgrims, false_miracle* | 280 | boss_bleeding_saint |
 | `red_bride` | boss | boss | vampire, undead | 118 | 106 | 10 | 0–2 | bleed 70, occult 30, holy -30, fire -8, frost 20 | talon_waltz, bridal_kiss, veil_dance, bride_mesmerize, call_groom* | 420 | boss_red_bride |
+| `tidebound_abbess` | boss | boss (2 ranks) | undead, aquatic | 165 | 96 | 2 | 1–2–3 | bleed 80, blight 60, frost 50, occult 30, holy -20, shock -20 | anchor_flail, undertow*, bells_beneath, flood_the_nave, call_the_drowned* | 300 | boss_tidebound_abbess |
 | `mimic` | elite | amorphous | eldritch, beast | 55 | 96 | 0 | 3–4 | blight 60 | mimic_chomp, mimic_tongue, mimic_spit | 40 | mimic |
 | `summoned_bone_thrall` | minion | humanoid | undead | 26 | 100 | 5 | 1 | bleed 100, blight 100, holy -30, occult 25 | thrall_strike, thrall_shove | 0 | – |
+| `drowned_monk` | normal | humanoid | undead, aquatic | 34 | 94 | 3 | 1 | bleed 70, blight 100, fire 25, frost 50, shock -25, holy -25, occult 20 | bell_flail, drag_under*, drowned_toll | 22 | enemy_normal |
+| `fishman` | normal | humanoid | beast, aquatic | 24 | 110 | 10 | 0–1 | bleed 30, fire 25, frost 40, shock -25 | trident_thrust, gaff_hook, cast_net | 22 | enemy_normal |
+| `abyssal_priest` | normal | humanoid | human, cultist, aquatic | 21 | 98 | 6 | 0 | fire 25, frost 50, occult 30, shock -25 | brine_bolt, call_the_tide, benediction_of_salt, litany_of_the_deep | 25 | enemy_normal |
+| `eel_horror` | elite | boss | beast, aquatic | 120 | 84 | 6 | 0–1–2 | bleed 90, fire 20, frost 40, blight 30, shock -25 | lamprey_bite, constrict, pull_under*, eel_thrash | 60 | enemy_elite |
 
 ### Boss phases
 
@@ -966,6 +1068,9 @@ condition.
 | `bleeding_saint` | haloed head 14*, pierced heart 38*, left nailed hand 12, right nailed hand 12, thorned embrace 12, reliquary frame 12 | `unbound` — The Bleeding Saint, Unnailed | 50 | 15% | speed +20%, damage +20% | rain_of_blood, martyr_embrace, stigmata, saint_tears, false_miracle |
 | `red_bride` | veiled face 13*, bodice 37*, left talon 11, ring hand 11, left leg 9, right leg 9, train of the gown 10 | `unveiled` — The Red Bride, Unveiled | 66 | 0% | critChance +10, stressDealt +30%, speed +8% | talon_waltz, bridal_kiss, bride_shriek, bride_mesmerize, veil_dance, call_groom |
 |  |  | `feast` — The Red Bride, at Her Feast | 33 | 12% | damage +25%, speed +12%, dodge -6 | wedding_feast, talon_waltz, bridal_kiss, bride_shriek, bride_mesmerize |
+| `tidebound_abbess` | drowned face 13*, sodden habit 35*, Pearl of the Tide 14, anchor arm 11, bell hand 11, skirt of tentacles 16 | `high_tide` — The Tidebound Abbess, at High Tide | 55 | 10% | speed +15%, damage +15% | anchor_flail, riptide, undertow, flood_the_nave, bells_beneath, call_the_drowned |
+|  |  | `pearl` — The Tidebound Abbess, Unveiled (from level 2) | 30 | 8% | stressDealt +25%, damage +10% | anchor_flail, pearl_gaze, riptide, undertow, flood_the_nave, bells_beneath |
+|  |  | `deluge` — The Tidebound Abbess, Called Home (from level 3) | 12 | 6% | damage +15%, speed +10% | anchor_flail, deluge, pearl_gaze, riptide, undertow |
 
 ### Enemy skills
 
@@ -1047,11 +1152,33 @@ condition.
 | `enemy_call_groom` | self | – | 7 | summon vampire_thrall 4t |
 | `enemy_bride_shriek` | all enemies, any rank | – | 4 | 8–11 stress; shocked 2t 40% |
 | `enemy_wedding_feast` | one enemy, rank 1 | 82 | 4 | 12–16 pierce; heal 8–12 (self); heavy bleed 40%; stress +5 |
+| `enemy_anchor_flail` | one enemy, rank 1–2 | 85 | – | 10–14 blunt; fracture 15% |
+| `enemy_undertow` | one enemy, rank 1 | 84 | 3 | 6–9 blunt; drowning 2t (3) 75%; stress +4 |
+| `enemy_bells_beneath` | all enemies, any rank | – | 4 | 8–11 stress |
+| `enemy_flood_the_nave` | all enemies, any rank | 92 | 4 | 5–8 frost; frostbite 2t 40%; light −8 (self) |
+| `enemy_call_the_drowned` | self | – | 6 | summon drowned_monk 4t |
+| `enemy_riptide` | 3 random hits, rank 1 | 86 | 2 | 4–7 slash; light bleed 3t 30% |
+| `enemy_pearl_gaze` | one enemy, any rank | 92 | 3 | 9–13 occult; stress +5; marked 2t 50% |
+| `enemy_deluge` | all enemies, any rank | 95 | 4 | 8–11 frost; drowning 2t (3) 60%; stress +4; light −10 (self) |
 | `enemy_mimic_chomp` | one enemy, rank 1 | 85 | – | called arm ×4; 9–13 pierce (sever +20%); light bleed 3t 40% |
 | `enemy_mimic_tongue` | one enemy, rank 1–2 | 85 | 3 | 5–8 blunt; stun 1t 35% |
 | `enemy_mimic_spit` | one enemy, any rank | 88 | 3 | 5–8 blight; blight 3t ×2 60% |
 | `enemy_thrall_strike` | one enemy, rank 1 | 88 | – | 5–8 slash |
 | `enemy_thrall_shove` | one enemy, rank 1 | 85 | 3 | 3–5 blunt; stun 1t 25% |
+| `enemy_bell_flail` | one enemy, rank 1 | 85 | – | 8–11 blunt |
+| `enemy_drag_under` | one enemy, rank 1 | 82 | 3 | 3–5 blunt; drowning 2t (3) 75%; stress +4 |
+| `enemy_drowned_toll` | one enemy, any rank | – | 4 | 6–9 stress |
+| `enemy_trident_thrust` | one enemy, rank 1–2 | 85 | – | 5–8 pierce (pierce 20%) |
+| `enemy_gaff_hook` | one enemy, rank 1 | 85 | 2 | called leg ×2.5; 5–8 slash; light bleed 3t 40%; heavy bleed 15%; gauge -150 30% |
+| `enemy_cast_net` | one enemy, any rank | – | 4 | buff "Netted" 2t: dodge -12, speed -10% more |
+| `enemy_brine_bolt` | one enemy, any rank | 88 | – | 6–9 frost; frostbite 2t 20% |
+| `enemy_call_the_tide` | all enemies, any rank | 92 | 4 | 4–6 frost; frostbite 2t 30%; light −5 (self) |
+| `enemy_benediction_of_salt` | one ally, any rank | – | 3 | heal 8–11 |
+| `enemy_litany_of_the_deep` | one enemy, any rank | – | 3 | 8–11 stress |
+| `enemy_lamprey_bite` | one enemy, rank 1 | 85 | – | called torso ×3; 10–14 pierce; light bleed 3t 40% |
+| `enemy_constrict` | one enemy, rank 1 | 84 | 3 | called leg ×2; 6–9 blunt; buff "Coiled" 2t: accuracy -15, dodge -15; fracture 15% |
+| `enemy_pull_under` | one enemy, rank 1 | 80 | 4 | 5–8 blunt; drowning 2t (3) 80%; stress +5 |
+| `enemy_eel_thrash` | all enemies, any rank | 82 | 4 | 5–7 blunt; stun 1t 15% |
 
 ### Encounters
 
@@ -1110,3 +1237,28 @@ condition.
 | `mimic_cathedral` | crimson_cathedral | special | 1+ | 1 | mimic |
 | `ambush_grave_robbers` | ossuary | special | 1+ | 1 | ghoul, ghoul |
 | `ambush_cult_cell` | crimson_cathedral | special | 1+ | 1 | blood_cultist, blood_cultist, flagellant_zealot |
+| `abb_pall_bearers` | drowned_abbey | combat | 1 | 10 | drowned_monk, drowned_monk, fishman |
+| `abb_vespers` | drowned_abbey | combat | 1 | 8 | drowned_monk, fishman, abyssal_priest |
+| `abb_low_mass` | drowned_abbey | combat | 1 | 7 | drowned_monk, drowned_monk, abyssal_priest |
+| `abb_three_brothers` | drowned_abbey | combat | 1 | 7 | drowned_monk, drowned_monk, drowned_monk |
+| `abb_fishers` | drowned_abbey | combat | 1 | 4 | fishman, fishman, abyssal_priest |
+| `abb_shoal` | drowned_abbey | combat | 1 | 4 | fishman, fishman, fishman |
+| `abb_procession` | drowned_abbey | combat | 2 | 8 | drowned_monk, drowned_monk, abyssal_priest |
+| `abb_catch` | drowned_abbey | combat | 2 | 8 | drowned_monk, fishman, abyssal_priest |
+| `abb_hunting_party` | drowned_abbey | combat | 2 | 6 | fishman, fishman, drowned_monk |
+| `abb_deep_shoal` | drowned_abbey | combat | 2 | 6 | fishman, fishman, fishman |
+| `abb_net_menders` | drowned_abbey | combat | 2 | 6 | fishman, fishman, abyssal_priest |
+| `abb_undertow` | drowned_abbey | combat | 3+ | 8 | drowned_monk, drowned_monk, fishman |
+| `abb_compline` | drowned_abbey | combat | 3+ | 6 | drowned_monk, drowned_monk, abyssal_priest |
+| `abb_reef` | drowned_abbey | combat | 3+ | 8 | drowned_monk, fishman, abyssal_priest |
+| `abb_spawning` | drowned_abbey | combat | 3+ | 5 | fishman, fishman, drowned_monk |
+| `abb_chapter` | drowned_abbey | combat | 3+ | 5 | drowned_monk, drowned_monk, drowned_monk |
+| `abb_high_water` | drowned_abbey | combat | 4+ | 6 | drowned_monk, drowned_monk, fishman, abyssal_priest |
+| `abb_black_tide` | drowned_abbey | combat | 4+ | 4 | fishman, fishman, fishman, drowned_monk |
+| `abb_eel_horror` | drowned_abbey | elite | 1 | 10 | eel_horror |
+| `abb_eel_risen` | drowned_abbey | elite | 2 | 10 | eel_horror |
+| `abb_eel_deep` | drowned_abbey | elite | 3+ | 6 | eel_horror |
+| `abb_eel_and_fisher` | drowned_abbey | elite | 3+ | 10 | eel_horror, fishman |
+| `abb_eel_pool` | drowned_abbey | elite | 4+ | 6 | eel_horror, fishman, abyssal_priest |
+| `abb_two_eels` | drowned_abbey | elite | 4+ | 4 | eel_horror, eel_horror |
+| `boss_tidebound_abbess` | drowned_abbey | boss | 1+ | 1 | tidebound_abbess |

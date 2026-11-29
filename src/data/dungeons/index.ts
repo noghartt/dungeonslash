@@ -104,8 +104,8 @@ export const DUNGEON_DEFS: readonly DungeonDef[] = [
       text: 'Black water stands knee-deep here. It drags at your legs, and the torch spits in the spray.',
       bonus: {
         modifiers: [
-          { target: 'speed', kind: 'more', value: -10 },
-          { target: 'dodge', kind: 'flat', value: -8 },
+          { target: 'speed', kind: 'more', value: -6 },
+          { target: 'dodge', kind: 'flat', value: -6 },
         ],
       },
     },

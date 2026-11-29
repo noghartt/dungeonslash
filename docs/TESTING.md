@@ -111,7 +111,7 @@ themselves and use `scripts/scenarios/touch-lib/` (CDP touches, pinch); any mous
 
 Rule for UI workers: **ship one scenario per feature** with your feature, add `data-testid` to every interactive
 element, keep scenarios seeded (`?seed=N`, `t.newGame({seed})`, `t.loadState(state)` to jump into a situation).
-`pnpm verify` runs **all** non-slow scenarios in `scripts/scenarios/` (a scenario exporting `slow = true` is skipped by default; `pnpm e2e --slow | --only-slow | <name>` runs it) (so a merge cannot hide a broken feature flow; keep each scenario fast and deterministic): `boot`, `playthrough` (the whole loop as a player: shop → Gate → Ossuary → every room, fights through the real battle scene at 4× → boss/death/extraction → sell + treat → a second expedition; asserts the run and battle HUDs equal the state at checkpoints and no `__ds.errors`; `PLAYTHROUGH_SEED` / `PLAYTHROUGH_ORIGIN` soak other games), `shell-walk` (new game → village → settings → gate → dungeon, the placeholder flow while the sim is stubbed, save + reload + Continue) and every feature scenario; run one by name with `pnpm e2e <name>`. Driver helpers for the shell: `t.phase()`, `t.waitForPhase(name)`, `t.reload()`.
+`pnpm verify` runs **all** non-slow scenarios in `scripts/scenarios/` (a scenario exporting `slow = true` is skipped by default; `pnpm e2e --slow | --only-slow | <name>` runs it) (so a merge cannot hide a broken feature flow; keep each scenario fast and deterministic): `boot`, `playthrough` (the whole loop as a player: shop → Gate → Ossuary → every room, fights through the real battle scene at 4× → boss/death/extraction → sell + treat → a second expedition; asserts the run and battle HUDs equal the state at checkpoints and no `__ds.errors`; `PLAYTHROUGH_SEED` / `PLAYTHROUGH_ORIGIN` soak other games), `shell-walk` (new game → village → settings → gate → dungeon, the placeholder flow while the sim is stubbed, save + reload + Continue) and every feature scenario (`run-abbey`: the Drowned Abbey from the locked Gate to the Abbess's High Tide, ADR 0029); run one by name with `pnpm e2e <name>`. Driver helpers for the shell: `t.phase()`, `t.waitForPhase(name)`, `t.reload()`.
 
 ## `pnpm art:check [group…]`
 
@@ -219,11 +219,15 @@ yet (the contract stubs throw): it prints `area not implemented: sim/<area>.<fn>
 ## `pnpm sim:balance [--fights N]`
 
 Matrix of hero **archetypes** (`scripts/lib/sim-archetypes.mjs`: 4 origins × tiers `starter` (origin kit, L1), `l2` (level 2 + supplies), `l4` (level 4 + shop
-supplies = sim-combat's `challenger`), `l8`, `l12` (the challenger levelled with `stats.grantXp`, points spent on seeded random
+supplies = sim-combat's `challenger`), `l8`, `l12`, `l16` (the challenger levelled with `stats.grantXp`, points spent on seeded random
 allocatable tree nodes, gear = the kit's base ids regenerated with `items.generateItem` at the tier's ilvl/rarity); `starter`/
 `challenger` come from `src/sim/combat/balance.ts` — the builders the bands are written for — with a generic fallback) × **encounters** (every fight index rolls its own encounter — `dungeon.rollEncounter`, so the table weights hold — and all archetypes face the same rolls; until sim-world's lands, the weighted `data/enemies` tables instantiated at the depth) run through `combat.simulateFight(hero, encounter, seed, {keepEvents: true})`.
 Flags: `--fights N` per cell (default 100), `--heroes K` (heroes built per origin × tier with different tree picks / gear rolls, fights spread over them; default 6 — levelled tiers vary, `starter`/`l4` are deterministic and collapse to one), `--depths 1,2,3`, `--tiers`, `--origins`, `--kinds
-combat,elite,boss`, `--dungeons`, `--light` (80), `--max-turns` (500), `--detail` (every cell), `--strict`, `--seed`.
+combat,elite,boss`, `--dungeons` (default all three: `ossuary,crimson_cathedral,drowned_abbey`), `--light` (80), `--max-turns` (500), `--detail` (every cell), `--strict`, `--seed`.
+
+Fight seeds are numbered in the order the cells are fought. What was added after the MVP (the Drowned Abbey, the `l16` tier; ADR 0029)
+is fought in a **second pass**, so every cell of the older matrix keeps its seeds and reads the same numbers as before the addition
+(`LATE_DUNGEONS` / `LATE_TIERS` in the script; keep `l16` the last key of `TIERS`). A later addition goes into the late lists too.
 
 The table aggregates over the 4 origins (one row per tier × dungeon × depth × kind): **win** (and the min–max range across origins), mean/p90 **turns**
 (= actions), **HP lost** (% of max), **stress** gained, **wounds**, **severed** limbs, consumables used and **deaths by
@@ -249,8 +253,9 @@ them): balance is a judgement, not a gate. Exit 3 = area not implemented, as for
 The expedition-level yardstick (per-fight balance is `sim:balance`) is a **reporter of one measurement**: sim-world's
 `measureExpeditions` (`src/sim/run/expeditions.ts`) — its bot, its veteran builder (`makeVeteran`: level 4, one gear tier, +300 gold,
 depth limit 2) and its death classification live THERE, so there is a single number (ruling #914; the old per-run CLI with its own
-`advanceHero` veteran and classifier is gone). The tool runs the scenarios `first` (a new hero, depth limit 1) and `veteran`
-(`--scenarios first,veteran`, aliases `fresh`/`l4`) for `--seeds N` expeditions each (default 640, spread over the four origins; `--runs M`
+`advanceHero` veteran and classifier is gone). The tool runs every scenario the sim knows (`EXPEDITION_SCENARIOS`): `first` (a new hero,
+depth limit 1), `veteran` and `abbey` (ADR 0029: `makeAbbeyVeteran`, level 12 in rare ilvl-6 gear, sent to the Drowned Abbey, depth limit 1)
+(`--scenarios first,veteran,abbey`, aliases `fresh`/`l4`) for `--seeds N` expeditions each (default 640, spread over the four origins; `--runs M`
 = M per origin), prints survived / reached boss / killed boss / depth 2 / extracted from d2 / deaths with the healthy-standard share /
 per-origin survival and boss kills / death causes and rooms, and compares them with the bands.
 

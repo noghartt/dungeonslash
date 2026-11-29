@@ -139,10 +139,6 @@ export const ENCOUNTERS: readonly EncounterDef[] = [
   enc('abb_two_eels', A, 'elite', [4], 4, ['eel_horror', 'eel_horror']),
   // --- the boss of every level ---
   enc('boss_tidebound_abbess', A, 'boss', [1], 1, ['tidebound_abbess']),
-  // --- specials (events) ---
-  enc('mimic_abbey', A, 'special', [1], 1, ['mimic']),
-  enc('ambush_drowned_brothers', A, 'special', [1], 1, ['drowned_monk', 'drowned_monk']),
-  enc('ambush_wreckers', A, 'special', [1], 1, ['fishman', 'fishman', 'fishman']),
 ];
 
 const ENCOUNTER_BY_ID = new Map<string, EncounterDef>(ENCOUNTERS.map((e) => [e.id, e]));
