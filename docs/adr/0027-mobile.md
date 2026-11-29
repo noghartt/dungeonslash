@@ -119,7 +119,23 @@ CDP), `pnpm smoke --device <name>`, e2e `export const device`, driver `tap` / `l
 
 ## Touch input (src/ui)
 
-_To be filled by the touch-input work: long-press menus, tap tooltips, touch drag, on-screen alternatives to keys._
+Touch input lives in `src/ui/base/touch.ts`; the mouse path is unchanged. A press is a finger when
+`e.pointerType === 'touch'` (or, for events without one, when the last pointerdown was); `inputKind` and
+`<html data-input>` mirror it for hints and CSS, and `(pointer: coarse)` is only a layout hint. The rule for every
+element: **a tap acts; a tap on something that does nothing shows its tooltip; a long press (500 ms, cancelled by
+8 CSS px of movement) is the right click** — the item menu on items, the tooltip on buttons. The click after a long
+press is swallowed and the browser's callout and context menu are suppressed. Touch tooltips (`touchTip`,
+`tipHandlers`) sit above or beside the finger, never under it (`placeTip`), and a press elsewhere dismisses them.
+Things that act (village buildings, map rooms, tree nodes) are picked by the first tap and act on a second tap or an
+explicit button (nameplate button, tree pick bar), so nothing is reachable only by hover and nothing important happens
+by accident. A dragged item follows only its own finger, drawn 12 view px above it, and the drop target is read at the
+item, not at the fingertip; a second finger can press Rotate (R) or Put back (Esc) on the touch bar, and menu entries
+cover double click (Take / To the Vault), shift-drag (Split…), R (Rotate) and the other item keys. The tree pans with
+one finger and pinches between its discrete zoom levels. Small controls keep their look: a finger tap that lands on
+nothing interactive presses the nearest small control within 6 view px. Hover styles sit behind
+`@media (hover: hover)`; items, the tree and window handles set `touch-action: none` while `.ds-scroll` lists still
+pan. `scripts/scenarios/mobile-touch*.mjs` (helpers in `scripts/scenarios/touch-lib/`) cover all of this with CDP
+touch events, with the mouse and keyboard fenced off.
 
 ## Consequences
 

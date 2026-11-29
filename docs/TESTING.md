@@ -101,7 +101,10 @@ emulation, a mobile user agent and safe-area insets; the driver then offers real
 click that follows it) are in `scripts/scenarios/README.md` § Touch devices. `mobile-layout` is the shell's scenario:
 seven devices in landscape and upright — the game inside the window and the safe area, no page scroll, the rotate layer
 exactly on phones held upright, a new hunt started by taps, the keyboard not squeezing the game, the fullscreen
-toggle, hidden-page save / pause / audio suspend, the manifest and its icons.
+toggle, hidden-page save / pause / audio suspend, the manifest and its icons. The UI's touch input is covered by
+`mobile-touch` (title → village, item tooltip, long-press menu, touch drag with on-screen rotate, character sheet),
+`mobile-touch-tree` (pinch, pan, pick, allocate) and `mobile-touch-run` (map, battle) — they set up the phone
+themselves and use `scripts/scenarios/touch-lib/` (CDP touches, pinch); any mouse or keyboard input fails them.
 
 Rule for UI workers: **ship one scenario per feature** with your feature, add `data-testid` to every interactive
 element, keep scenarios seeded (`?seed=N`, `t.newGame({seed})`, `t.loadState(state)` to jump into a situation).
