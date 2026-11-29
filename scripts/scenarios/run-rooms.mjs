@@ -107,6 +107,17 @@ export async function run(t) {
     const isDisabled = await t.eval((id) => document.querySelector(`[data-testid="room-choice-${id}"]`)?.disabled, c.id);
     t.assert(isDisabled === true, `disabled choice ${c.id} is not clickable`);
   }
+  // R8 (contract-10): what a choice can end in is printed on it, and a disabled one names what is missing
+  for (const c of es.run.room.prompt.choices) {
+    if (c.risks?.length) {
+      const shown = await t.eval((id) => document.querySelector(`[data-testid="room-choice-${id}-risks"]`)?.getAttribute('data-risks'), c.id);
+      t.assert(shown === c.risks.join(' '), `choice ${c.id} shows its risks ${c.risks} (got ${shown})`);
+    }
+    if (!c.enabled && c.disabledText) {
+      const txt = await t.text(`room-choice-${c.id}`);
+      t.assert(txt.includes(c.disabledText) && !/Not here/.test(txt), `disabled ${c.id} says "${c.disabledText}"`);
+    }
+  }
   const checked = es.run.room.prompt.choices.find((c) => c.enabled && c.chance !== undefined);
   await t.click(`room-choice-${checked.id}`);
   await t.waitFor((st) => !st.run?.room || st.run.room.log.length > es.run.room.log.length || st.run.status !== 'room', { label: 'event resolved' });

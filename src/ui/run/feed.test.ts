@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RunEvent, RunSummary } from '../../sim/types';
 import { describeRunEvent, describeRunEvents } from './feed';
-import { deathLine, humanizeHint, hungerText } from './labels';
+import { deathFeeText, deathLine, humanizeHint, hungerText, repaymentText } from './labels';
 
 const summary: RunSummary = {
   outcome: 'dead',
@@ -84,6 +84,26 @@ describe('run feed', () => {
     expect(humanizeHint('Uses ration · WIL check')).toBe('Uses ration · Willpower check');
     expect(humanizeHint('Needs STR 14, AGI 12')).toBe('Needs Strength 14, Agility 12');
     expect(humanizeHint('STR/AGI check')).toBe('Strength or Agility check');
+  });
+
+  it('the Gravedigger\'s receipt (R7): normal, capped slate, nothing owed', () => {
+    const normal = deathFeeText({ deathFee: 191, feePaid: 5, debtAdded: 186, debt: 186 })!;
+    expect(normal.bill).toMatch(/bills 191 gold .* half of what the Vault holds: 5 paid, 186 owed\./);
+    expect(normal.owed).toMatch(/^Debt 186 \(never more than 300\): half of every later income repays it/);
+    // the cap wrote the fee off (fee 0) but the debt stands: the receipt must still show it
+    const capped = deathFeeText({ deathFee: 0, feePaid: 0, debtAdded: 0, debt: 300 })!;
+    expect(capped.bill).toMatch(/already at the most he lets you owe \(300\)/);
+    expect(capped.owed).toMatch(/^Debt 300/);
+    // the debt is taken from the summary, not inferred from what was added
+    expect(deathFeeText({ deathFee: 40, feePaid: 40, debtAdded: 0, debt: 120 })!.owed).toMatch(/^Debt 120/);
+    expect(deathFeeText({ deathFee: 40, feePaid: 40, debtAdded: 0, debt: 0 })!.owed).toBeNull();
+    expect(deathFeeText({})).toBeNull();
+  });
+
+  it('the repayment line never promises a share that was not taken', () => {
+    expect(repaymentText({ debtRepaid: 1, debt: 0 })).toBe('1 repaid · debt cleared');
+    expect(repaymentText({ debtRepaid: 50, debt: 70 })).toBe('50 repaid (half of what came home) · 70 still owed');
+    expect(repaymentText({ debtRepaid: 0, debt: 70 })).toBeNull();
   });
 
   it('labels: death line and hunger clock', () => {

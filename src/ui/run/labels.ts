@@ -5,7 +5,7 @@
 import { getAfflictionDef, getTraumaDef, getVirtueDef, getWoundDef } from '../../data/body';
 import { getDungeon } from '../../data/dungeons';
 import { getEnemy } from '../../data/enemies';
-import { LIGHT_BAND_MIN, LIGHT_BANDS } from '../../data/ids';
+import { DEATH_FEE_BANK_SHARE_PCT, DEBT_CAP, DEBT_PRICE_PCT, DEBT_REPAY_SHARE_PCT, LIGHT_BAND_MIN, LIGHT_BANDS } from '../../data/ids';
 import type { AfflictionId, CreatureId, DungeonId, ItemBaseId, LightBand, RoomType, StatusId, TraumaId, VirtueId, WoundId } from '../../data/ids';
 import { getItemBase } from '../../data/items';
 import { getStatusDef } from '../../data/skills';
@@ -168,4 +168,41 @@ export function conditionName(id: string): string {
   } catch {
     return statusName(id as StatusId);
   }
+}
+
+/** A share in words: 50 → "half", 25 → "a quarter", else "40%". */
+export function shareWords(pct: number): string {
+  return pct === 50 ? 'half' : pct === 25 ? 'a quarter' : pct === 75 ? 'three quarters' : pct === 100 ? 'all' : `${pct}%`;
+}
+
+/** The Gravedigger's receipt on the death screen (R7), or null when he billed nothing and nothing is owed. */
+export function deathFeeText(last: { deathFee?: number; feePaid?: number; debtAdded?: number; debt?: number }): { bill: string; owed: string | null } | null {
+  const fee = last.deathFee ?? 0;
+  const paid = last.feePaid ?? 0;
+  const added = last.debtAdded ?? 0;
+  const debt = last.debt ?? 0;
+  if (fee <= 0 && debt <= 0) return null;
+  let bill: string;
+  if (fee > 0) {
+    bill = `The Gravedigger bills ${fee} gold for the patching and takes at most ${shareWords(DEATH_FEE_BANK_SHARE_PCT)} of what the Vault holds: ${paid} paid`;
+    bill += added > 0 ? `, ${added} owed.` : '.';
+  } else {
+    // the slate is full: the cap wrote this patching off, the debt stands
+    bill = `The Gravedigger patches you up for nothing more: your debt is already at the most he lets you owe (${DEBT_CAP}).`;
+  }
+  const owed =
+    debt > 0
+      ? `Debt ${debt} (never more than ${DEBT_CAP}): ${shareWords(DEBT_REPAY_SHARE_PCT)} of every later income repays it, village prices +${DEBT_PRICE_PCT}% until it is paid.`
+      : null;
+  return { bill, owed };
+}
+
+/** What went to the debt from an extraction's income (R7): exact, never promising a share that was not taken. */
+export function repaymentText(last: { debtRepaid?: number; debt?: number }): string | null {
+  const repaid = last.debtRepaid ?? 0;
+  if (repaid <= 0) return null;
+  const debt = last.debt ?? 0;
+  return debt > 0
+    ? `${repaid} repaid (${shareWords(DEBT_REPAY_SHARE_PCT)} of what came home) · ${debt} still owed`
+    : `${repaid} repaid · debt cleared`;
 }

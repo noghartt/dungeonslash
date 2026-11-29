@@ -24,18 +24,42 @@ const REASONS: Record<string, string> = {
 
 export function choiceReason(c: RoomChoice, room: RoomState): string {
   if (c.enabled) return '';
+  // contract-10: the sim states the missing requirement in the player's words; print it verbatim
+  if (c.disabledText) return c.disabledText;
   if (room.used?.includes(c.id)) return 'Already tried';
   if (c.disabledReason && REASONS[c.disabledReason]) return REASONS[c.disabledReason]!;
   // an item requirement the hero does not meet comes back as plain `unavailable`: say what is missing
   if (c.disabledReason === 'unavailable' && c.hint && /^(Needs|Uses) [a-z]/.test(c.hint)) return 'You do not carry it';
-  return reasonText(c.disabledReason ?? 'unavailable');
+  if (!c.disabledReason || c.disabledReason === 'unavailable') return 'Not possible now';
+  return reasonText(c.disabledReason);
 }
 
 /** Odds tone: good ≥ 70, even ≥ 40, grim below. */
 const oddsTone = (chance: number): string => (chance >= 70 ? 'good' : chance >= 40 ? 'even' : 'grim');
 
+/** R8: what a choice can lead to, as the sim derives it from the event's outcomes (`RoomChoice.risks`). */
+const RISK_WORDS: Record<string, string> = {
+  fight: 'a fight',
+  wound: 'a wound',
+  stress: 'dread',
+  loss: 'losing things',
+  curse: 'a curse',
+};
+
 export function ChoiceButton({ c, room, onPick }: { c: RoomChoice; room: RoomState; onPick: (id: string) => void }) {
   const reason = choiceReason(c, room);
+  const risks: string[] = c.risks ?? [];
+  // a disabled choice states its missing requirement below; do not say "Needs …" twice
+  const hint = c.hint
+    ? humanizeHint(
+        c.enabled || !c.disabledText
+          ? c.hint
+          : c.hint
+              .split(' · ')
+              .filter((part) => !/^Needs /.test(part))
+              .join(' · '),
+      )
+    : '';
   return (
     <button
       type="button"
@@ -51,7 +75,12 @@ export function ChoiceButton({ c, room, onPick }: { c: RoomChoice; room: RoomSta
         <span class="room-choice__label">{c.label}</span>
         {c.chance !== undefined && <span class={`room-choice__odds room-choice__odds--${oddsTone(c.chance)}`}>{`${c.chance}%`}</span>}
       </span>
-      {c.hint && <span class="room-choice__hint">{humanizeHint(c.hint)}</span>}
+      {hint && <span class="room-choice__hint">{hint}</span>}
+      {risks.length > 0 && (
+        <span class="room-choice__risk" data-testid={`room-choice-${c.id}-risks`} data-risks={risks.join(' ')}>
+          {`${c.risksOnFailureOnly ? 'On failure' : 'Risk'}: ${risks.map((r) => RISK_WORDS[r] ?? r).join(', ')}`}
+        </span>
+      )}
       {reason && <span class="room-choice__reason">{reason}</span>}
     </button>
   );
