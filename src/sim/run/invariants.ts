@@ -6,7 +6,33 @@ import { computeStats } from '../stats';
 import { itemSize } from '../items';
 import type { GameState, Grid, ItemInstance } from '../types';
 import { validateLevel } from '../dungeon/level';
-import { BODY_PARTS, STRESS_MAX } from '../../data/ids';
+import { BODY_PARTS, HIRELINGS_MAX, HIRELING_MAX_LEVEL, HIRELING_STRESS_MAX, STRESS_MAX, isHirelingClassId } from '../../data/ids';
+import { hirelingPartMax, normalizedOrder } from '../party';
+import { HERO_COMBATANT_ID } from '../types';
+import type { Hireling } from '../types';
+
+/** ADR 0030: a hireling as stored (in the company or on the roster) is sound. */
+function hirelingProblems(h: Hireling, where: string, out: string[], inFight = false): void {
+  if (!isHirelingClassId(h.classId)) {
+    out.push(`${where}: unknown class ${String(h.classId)}`);
+    return;
+  }
+  if (!Number.isInteger(h.level) || h.level < 1 || h.level > HIRELING_MAX_LEVEL) out.push(`${where}: level ${h.level}`);
+  if (!Number.isInteger(h.xp) || h.xp < 0) out.push(`${where}: xp ${h.xp}`);
+  if (!Number.isInteger(h.stress) || h.stress < 0 || h.stress > HIRELING_STRESS_MAX) out.push(`${where}: stress ${h.stress}`);
+  const max = hirelingPartMax(h);
+  for (const part of BODY_PARTS) {
+    const p = h.parts[part];
+    if (!p) {
+      out.push(`${where}: no ${part}`);
+      continue;
+    }
+    if (!Number.isInteger(p.hp) || p.hp < 0 || p.hp > max[part]) out.push(`${where}: ${part} hp ${p.hp} of ${max[part]}`);
+    if (p.condition !== 'ok' && p.hp !== 0) out.push(`${where}: ${part} ${p.condition} with ${p.hp} HP`);
+    // (during a fight the dead stay listed until it ends: a head may be off)
+    if (!inFight && p.condition !== 'ok' && (part === 'torso' || part === 'head')) out.push(`${where}: ${part} ${p.condition} on the living`);
+  }
+}
 
 /**
  * NaN / Infinity / undefined / non-plain objects / SHARED references (the same object reachable twice: a JSON round
@@ -121,6 +147,30 @@ export function checkInvariants(state: GameState): string[] {
     for (const o of [...(shop?.offers ?? []), ...(shop?.buyback ?? [])]) {
       trackId(o.item, `shop.${id}`, out, ids);
       if (!(o.price >= 0)) out.push(`shop.${id}: price ${o.price}`);
+    }
+  }
+  // ADR 0030: the company
+  const party = state.party;
+  if (party) {
+    if (party.members.length > HIRELINGS_MAX) out.push(`company of ${party.members.length}`);
+    const seen = new Set<string>();
+    for (const m of party.members) {
+      if (seen.has(m.id)) out.push(`hireling ${m.id} twice`);
+      seen.add(m.id);
+      hirelingProblems(m, `party.${m.id}`, out, state.run?.room?.phase === 'combat');
+      // outside a fight nobody in the company is a corpse (the dead leave it when the fight ends)
+      if (state.run?.room?.phase !== 'combat' && (m.parts.torso.hp <= 0 || m.parts.head.hp <= 0)) out.push(`party.${m.id}: dead but in the company`);
+    }
+    const want = normalizedOrder(party);
+    if (party.order.length !== want.length || party.order.some((id, i) => id !== want[i])) out.push(`formation ${party.order.join(',')} for ${want.join(',')}`);
+    if (!party.order.includes(HERO_COMBATANT_ID)) out.push('formation without the hero');
+  }
+  const roster = state.village.roster;
+  if (roster) {
+    if (!Number.isInteger(roster.rolledAt) || roster.rolledAt < 0) out.push(`roster.rolledAt ${roster.rolledAt}`);
+    for (const o of roster.offers) {
+      hirelingProblems(o, `roster.${o.id}`, out);
+      if (party?.members.some((m) => m.id === o.id)) out.push(`roster.${o.id}: hired and still offered`);
     }
   }
   const run = state.run;

@@ -9,7 +9,8 @@
  * `bot.memory` remembers failed attempts so a refused action is not retried forever.
  */
 import { rngFrom, seedRng, type RngState } from '../../core/rng';
-import { BODY_PARTS, LIGHT_BAND_MIN, MVP_DUNGEONS, RULE_FLAGS, type ItemBaseId, type ShopId } from '../../data/ids';
+import { BODY_PARTS, LIGHT_BAND_MIN, MVP_DUNGEONS, RULE_FLAGS, type HirelingClassId, type ItemBaseId, type ShopId } from '../../data/ids';
+import { companyRoster, hire, hireFee, hirelingHp, hirelingMaxHp, hirelingTreatments, partyMembers, treatHireling, wageOf, wagesDue } from '../party';
 import { partMaxHp } from '../body';
 import { findDungeon, getDungeon } from '../../data/dungeons';
 import { allocatableNodes, allocateNodeIn, computeStats } from '../stats';
@@ -45,6 +46,13 @@ export interface BotPolicy {
   defaultTactics: boolean;
   /** A fight-avoiding player (#935): standard and elite rooms cost this much more on the path (0 = default). */
   fightAversion?: number;
+  /**
+   * post-MVP hirelings (ADR 0030). Omitted = the bot never hires (the measured single-hero proxy, unchanged).
+   * With it, in the village it signs up to `max` hirelings of these classes in this order of preference whenever
+   * the fee and one expedition's wages leave `reserve` gold (default 60) for supplies; it carries a ration more per
+   * hireling and meal, and in the dungeon it gives a vial to a hireling below half HP when it has one to spare.
+   */
+  hire?: { classes: HirelingClassId[]; max: number; reserve?: number };
 }
 
 export const DEFAULT_POLICY: BotPolicy = {
@@ -206,9 +214,36 @@ function villageStep(state: GameState, bot: Bot): BotStep {
     bot.memory.push(key);
     return done('treat', [service], treat(state, service, offer.target), bot);
   }
-  // 5. supplies
-  const extra = buySupplies(state, bot, bot.policy.supplies);
-  if (extra) return extra;
+  // 4b. the company (ADR 0030; only a bot told to hire)
+  const hiring = bot.policy.hire;
+  if (hiring) {
+    const members = partyMembers(state);
+    if (members.length < hiring.max) {
+      const roster = companyRoster(state);
+      for (const classId of hiring.classes) {
+        const offer = roster.find((o) => o.classId === classId && !members.some((m) => m.classId === classId));
+        if (!offer) continue;
+        const key = `hire:${offer.id}`;
+        if (tried(bot, key) || state.village.gold - hireFee(offer) - wageOf(offer) - wagesDue(state) < (hiring.reserve ?? 60)) continue;
+        return done('hire', [offer.id], hire(state, offer.id), bot, key);
+      }
+    }
+  }
+  // 5. supplies (every hireling eats when the hero does: a ration more each per meal carried)
+  const company = partyMembers(state).length;
+  const supplies = company > 0 ? { ...bot.policy.supplies, ration: (bot.policy.supplies.ration ?? 2) * (1 + company) } : bot.policy.supplies;
+  // wages come first: gold that pays the company at the Gate is not spent on supplies
+  const wages = wagesDue(state);
+  if (wages > 0) {
+    const saved = bot.policy.reserveGold;
+    bot.policy.reserveGold = saved + wages;
+    const kept = buySupplies(state, bot, supplies);
+    bot.policy.reserveGold = saved;
+    if (kept) return kept;
+  } else {
+    const extra = buySupplies(state, bot, supplies);
+    if (extra) return extra;
+  }
   // 6. enter
   const open = state.village.unlockedDungeons.filter((d) => findDungeon(d)?.available && (MVP_DUNGEONS as readonly string[]).includes(d));
   const dungeon = rng.pick(open.length > 0 ? open : ['ossuary' as const]);
@@ -240,6 +275,14 @@ function maintenance(state: GameState, bot: Bot): BotStep | null {
   if (hero.body.deathsDoor || hpPct(state) < 65 || worst < 40) {
     const r = tryUse('greater_blood_vial', 'hp') ?? tryUse('blood_vial', 'hp');
     if (r) return r;
+  }
+  // the company (ADR 0030): a vial for a hireling below half HP, while one is left for the hero himself
+  for (const m of partyMembers(state)) {
+    if (hirelingHp(m) * 2 >= hirelingMaxHp(m)) continue;
+    const vial = hirelingTreatments(state, m.id).find((t) => (t.baseId === 'blood_vial' || t.baseId === 'greater_blood_vial') && t.count > 1);
+    const key = `tend:${m.id}:${run.counters.roomsEntered}`;
+    if (!vial || tried(bot, key)) continue;
+    return done('treatHireling', [vial.itemId, m.id], treatHireling(state, vial.itemId, m.id), bot, key);
   }
   const bleed = hero.statuses.find((s) => s.status === 'bleed');
   if (bleed?.severity === 'heavy') {

@@ -3,7 +3,7 @@
  * rule whose conditions hold AND whose action is possible right now wins; otherwise the best usable weapon skill.
  * Planning never touches the rng (so `evaluateTactics` is a pure preview); random picks happen at execution.
  */
-import { BASIC_SKILLS, ENEMY_TIERS, RUNE_SKILL, WEAPON_TYPE_SKILLS, spellOfBase } from '../../data/ids';
+import { BASIC_SKILLS, ENEMY_TIERS, PARTY_MAX, RUNE_SKILL, WEAPON_TYPE_SKILLS, spellOfBase } from '../../data/ids';
 import type { ItemBaseId, Rank, RuneId, SkillId, SpellForm, SpellId, SpellRequirementKind } from '../../data/ids';
 import { findEnemy } from '../../data/enemies';
 import { findSkill, getSkill, getStatusDef } from '../../data/skills';
@@ -414,7 +414,8 @@ function effectUseful(state: CombatState, hero: Hero, receiver: Combatant, e: Ef
       return !!weapon && weapon.coating?.oil !== e.oil;
     }
     case 'summon':
-      return true;
+      // ADR 0030: a full line (hero + three) has no room for a summon; alone or with a thrall this is always true
+      return e.side !== 'hero' || living(state, 'hero').filter((c) => c.kind !== 'summon').length < PARTY_MAX;
     case 'gauge':
       return e.amount > 0;
     default:

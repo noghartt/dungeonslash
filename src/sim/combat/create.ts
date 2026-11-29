@@ -4,9 +4,10 @@
  */
 import { nextId } from '../../core/ids';
 import { seedRng } from '../../core/rng';
-import { ATTRIBUTES, BODY_PARTS, BODY_PART_ROLE, EYES, MAX_ENEMIES } from '../../data/ids';
+import { ATTRIBUTES, BODY_PARTS, BODY_PART_ROLE, EYES, HIRELINGS_MAX, HIRELING_STRESS_MAX, MAX_ENEMIES } from '../../data/ids';
 import type { BodyPartId, CreatureId, Rank, SkillId } from '../../data/ids';
 import { getEnemy } from '../../data/enemies';
+import { findHirelingClass } from '../../data/hirelings';
 import { getStatusDef } from '../../data/skills';
 import { zeroStats } from '../defaults';
 import { ATB_GAUGE_MAX, HERO_COMBATANT_ID } from '../types';
@@ -20,8 +21,10 @@ import type {
   ComputedStats,
   EncounterInstance,
   EnemyDef,
+  FighterDef,
   GenContext,
   Hero,
+  Hireling,
   IdSource,
   StatusInstance,
 } from '../types';
@@ -29,7 +32,7 @@ import { emit, heroOf, partOf, rngOf, sumHp, trunkOf } from './fight';
 import type { Fight } from './fight';
 import { blindPenalty, clampHeroBody, heroHitWeight, heroPartMaxHp, heroStats, heroTotalHp } from './peers';
 import { layersOf, speedOf } from './stats';
-import { ENEMY_DAMAGE_MULT, ENEMY_HP_MULT, START_GAUGE_ROLL } from './tuning';
+import { COMPANY_ENEMY_HP_PCT, ENEMY_DAMAGE_MULT, ENEMY_HP_MULT, HIRELING_ATTRIBUTE_PER_LEVEL, HIRELING_BROKEN, START_GAUGE_ROLL } from './tuning';
 
 /** Names of the hero's parts in logs and on plates. */
 export const HERO_PART_NAMES: Record<BodyPartId, string> = {
@@ -148,14 +151,150 @@ export function buildHeroCombatant(hero: Hero, cs: ComputedStats): Combatant {
   return c;
 }
 
-function baseAttributes(def: EnemyDef): Attributes {
+function baseAttributes(def: EnemyDef | FighterDef): Attributes {
   const out = {} as Attributes;
   for (const a of ATTRIBUTES) out[a] = def.attributes?.[a] ?? 10;
   return out;
 }
 
+// --- post-MVP hirelings (ADR 0030) --------------------------------------------------------------------------------
+
+/** Max HP of a hireling of this fighter at `level`: the class's level-1 HP grown by `scaling.hpPct` per level. */
+export function hirelingMaxHp(def: FighterDef, level: number): number {
+  const lvl = Math.max(1, Math.floor(level));
+  return Math.max(1, Math.round((def.stats.maxHp ?? 1) * (1 + (def.scaling.hpPct / 100) * (lvl - 1))));
+}
+
+/** Max HP of each part of a hireling (the trunk takes the rounding error, as for creatures). */
+export function hirelingPartMaxHp(def: FighterDef, level: number): Record<string, number> {
+  const maxHp = hirelingMaxHp(def, level);
+  const out: Record<string, number> = {};
+  let total = 0;
+  for (const p of def.parts) {
+    out[p.id] = Math.max(1, Math.round((maxHp * p.hpShare) / 100));
+    total += out[p.id] as number;
+  }
+  const trunk = def.parts.find((p) => p.vital && p.role === 'torso') ?? def.parts[0];
+  if (trunk) out[trunk.id] = Math.max(1, (out[trunk.id] as number) + (maxHp - total));
+  return out;
+}
+
+/**
+ * A hireling as a combatant: the class's fighter at the hireling's level, wearing the body the hireling walked in
+ * with (part HP and conditions) and their stress. No tier multipliers: those are the bestiary's balance knobs.
+ */
+export function buildHireling(h: Hireling, rank: Rank): Combatant | null {
+  const def = findHirelingClass(h.classId)?.fighter;
+  if (!def) return null;
+  const lvl = Math.max(1, Math.floor(h.level));
+  const stats = zeroStats();
+  stats.speed = 100;
+  stats.critMult = 150;
+  for (const [key, value] of Object.entries(def.stats)) {
+    if (typeof value === 'number') stats[key as keyof typeof stats] = value;
+  }
+  stats.damage += def.scaling.damagePct * (lvl - 1);
+  const maxByPart = hirelingPartMaxHp(def, lvl);
+  const parts: CombatantPart[] = def.parts.map((p) => {
+    const own = h.parts[p.id as BodyPartId];
+    const maxHp = maxByPart[p.id] ?? 1;
+    const condition = own?.condition ?? 'ok';
+    // a vital part never starts a fight at 0 (the hireling would be a corpse that walks in)
+    const floor = p.vital ? 1 : 0;
+    return {
+      id: p.id,
+      role: p.role,
+      name: p.name,
+      hp: condition === 'ok' ? Math.max(floor, Math.min(maxHp, Math.round(own?.hp ?? maxHp))) : 0,
+      maxHp,
+      armor: p.armor,
+      hitWeight: p.hitWeight,
+      condition,
+      vital: p.vital,
+      severable: p.severable,
+    };
+  });
+  let total = 0;
+  let max = 0;
+  for (const p of parts) {
+    total += p.hp;
+    max += p.maxHp;
+  }
+  stats.maxHp = max;
+  const attributes = baseAttributes(def);
+  for (const a of ATTRIBUTES) if ((def.attributes?.[a] ?? 10) > 10) attributes[a] += HIRELING_ATTRIBUTE_PER_LEVEL * (lvl - 1);
+  const stress = Math.max(0, Math.min(HIRELING_STRESS_MAX, Math.round(h.stress)));
+  return {
+    id: h.id,
+    side: 'hero',
+    kind: 'hireling',
+    classId: h.classId,
+    name: h.name,
+    level: lvl,
+    tier: def.tier,
+    tags: def.tags.slice(),
+    rank,
+    size: 1,
+    parts,
+    hp: total,
+    maxHp: max,
+    essence: 0,
+    maxEssence: 0,
+    stress,
+    stats,
+    conditional: [],
+    rules: [],
+    triggers: [],
+    statuses: [],
+    // whoever walks in with the nerve already gone (a hungry march after a bad fight) fights broken from the start
+    buffs: stress >= HIRELING_STRESS_MAX ? [{ name: HIRELING_BROKEN.name, bonus: { modifiers: HIRELING_BROKEN.modifiers.map((m) => ({ ...m })) }, turnsLeft: -1, positive: false }] : [],
+    gauge: 0,
+    turns: 0,
+    cooldowns: {},
+    alive: true,
+    deathsDoor: false,
+    corpse: false,
+    attributes,
+  };
+}
+
+/** The hero's side of a new fight in formation order: who stands in which rank (the hero's combatant included). */
+function placeParty(state: CombatState, heroC: Combatant, context: CombatContext): void {
+  const party = context.party;
+  if (!party || party.members.length === 0) return;
+  const members = party.members.slice(0, HIRELINGS_MAX);
+  const order = party.order.filter((id, i, all) => all.indexOf(id) === i && (id === heroC.id || members.some((m) => m.id === id)));
+  if (!order.includes(heroC.id)) order.push(heroC.id);
+  for (const m of members) if (!order.includes(m.id)) order.push(m.id);
+  let rank = 1;
+  const built: Combatant[] = [];
+  for (const id of order) {
+    if (id === heroC.id) {
+      heroC.rank = Math.min(4, rank) as Rank;
+      rank += 1;
+      continue;
+    }
+    const h = members.find((m) => m.id === id);
+    const c = h ? buildHireling(h, Math.min(4, rank) as Rank) : null;
+    if (!c) continue;
+    built.push(c);
+    rank += 1;
+  }
+  // hero first (contract), then the company in formation order, then the enemies
+  for (const c of built) state.combatants.push(c);
+}
+
+/**
+ * ADR 0030: how much more HP a creature of the dungeon has because of the company that walked in (1 = none).
+ * Counted once, from the hirelings the fight began with (`CombatContext.party`), so it never moves in mid-fight.
+ */
+export function companyHpMult(context: CombatContext, def: EnemyDef): number {
+  const n = Math.min(HIRELINGS_MAX, context.party?.members.length ?? 0);
+  return n > 0 ? 1 + (COMPANY_ENEMY_HP_PCT[def.tier] * n) / 100 : 1;
+}
+
 /** A creature of `def` at `level`: HP and damage scaled by `EnemyDef.scaling`, parts split by `hpShare`. */
-export function buildCreature(def: EnemyDef, level: number, rank: Rank, side: CombatSide, kind: 'enemy' | 'summon', ids: IdSource): Combatant {
+export function buildCreature(def: EnemyDef, level: number, rank: Rank, side: CombatSide, kind: 'enemy' | 'summon', ids: IdSource, hpMult = 1): Combatant {
   const lvl = Math.max(1, Math.floor(level));
   const stats = zeroStats();
   stats.speed = 100;
@@ -163,7 +302,7 @@ export function buildCreature(def: EnemyDef, level: number, rank: Rank, side: Co
   for (const [key, value] of Object.entries(def.stats)) {
     if (typeof value === 'number') stats[key as keyof typeof stats] = value;
   }
-  const hpScale = ENEMY_HP_MULT[def.tier] * (1 + (def.scaling.hpPct / 100) * (lvl - 1));
+  const hpScale = ENEMY_HP_MULT[def.tier] * (1 + (def.scaling.hpPct / 100) * (lvl - 1)) * hpMult;
   const dmgScale = ENEMY_DAMAGE_MULT[def.tier] * (1 + (def.scaling.damagePct / 100) * (lvl - 1));
   const maxHp = Math.max(1, Math.round((def.stats.maxHp ?? 1) * hpScale));
   stats.maxHp = maxHp;
@@ -287,6 +426,7 @@ export function buildCombat(hero: Hero, encounter: EncounterInstance, context: C
   };
   if (state.tally) setBlindPenalty(state.tally, cs);
   bonusSkillCache.set(state, cs.bonusSkills);
+  placeParty(state, heroC, context);
 
   // Enemies in rank order; whoever does not fit into four ranks stays out.
   const wanted = encounter.enemies.map((e, i) => ({ ...e, i })).sort((a, b) => a.rank - b.rank || a.i - b.i);
@@ -295,7 +435,7 @@ export function buildCombat(hero: Hero, encounter: EncounterInstance, context: C
   for (const e of wanted) {
     const def = getEnemy(e.id as CreatureId);
     if (count >= MAX_ENEMIES || rank + def.size - 1 > 4) continue;
-    state.combatants.push(buildCreature(def, e.level, rank as Rank, 'enemy', 'enemy', ctx.ids));
+    state.combatants.push(buildCreature(def, e.level, rank as Rank, 'enemy', 'enemy', ctx.ids, companyHpMult(context, def)));
     rank += def.size;
     count += 1;
   }

@@ -8,7 +8,7 @@
 import { createSaveManager } from '../core/save';
 import type { KeyValueStorage, SaveManager } from '../core/save';
 import { createStore } from '../core/store';
-import { BODY_PARTS, isDungeonId, isOriginId } from '../data/ids';
+import { BODY_PARTS, isDungeonId, isHirelingClassId, isOriginId } from '../data/ids';
 import { emptyGameState } from '../sim/defaults';
 import { GAME_STATE_VERSION } from '../sim/types';
 import type { GameState, RoomPhase, RunState } from '../sim/types';
@@ -72,6 +72,15 @@ export function validateGameState(data: unknown): string[] {
     if (!isObject(v['shops'])) problems.push('village.shops missing');
     // no upper check against DEBT_CAP: a save from before the cap may owe more; the sim clamps when it next settles
     if (v['debt'] !== undefined && (!isCount(v['debt']) || v['debt'] < 0)) problems.push('village.debt malformed');
+  }
+
+  // post-MVP hirelings (ADR 0030): optional; when present, what the screens dereference must be there
+  const isHireling = (x: unknown): boolean => isObject(x) && typeof x['id'] === 'string' && typeof x['classId'] === 'string' && isHirelingClassId(x['classId']) && typeof x['name'] === 'string' && isCount(x['level']) && isCount(x['stress']) && isObject(x['parts']) && BODY_PARTS.every((p) => isObject((x['parts'] as Record<string, unknown>)[p]));
+  const party = s['party'];
+  if (party !== undefined && (!isObject(party) || !Array.isArray(party['members']) || !Array.isArray(party['order']) || !party['members'].every(isHireling))) problems.push('party malformed');
+  if (isObject(v) && v['roster'] !== undefined) {
+    const roster = v['roster'];
+    if (!isObject(roster) || !isCount(roster['rolledAt']) || !Array.isArray(roster['offers']) || !roster['offers'].every(isHireling)) problems.push('village.roster malformed');
   }
 
   const h = s['hero'];

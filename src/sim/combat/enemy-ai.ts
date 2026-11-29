@@ -6,12 +6,14 @@ import type { SkillId } from '../../data/ids';
 import { findSkill, getSkill } from '../../data/skills';
 import type { Combatant, EnemySkillUse, Intent, SkillDef } from '../types';
 import { freeEnemyRanks } from './create';
-import { allies, defOf, emit, escalationOf, fightKind, hasStatus, hpPct, isHero, occupies, opponents } from './fight';
+import { allies, defOf, emit, escalationOf, fightKind, hasStatus, hpPct, isHero, isHireling, occupies, opponents } from './fight';
 import type { Fight } from './fight';
 import { conditionHolds } from './tactics';
 import { FIGHT_STRESS_BUDGET, HERO_TARGET_WEIGHT, IMPROVISED_FOE_SHARE, MAX_SUMMONS, STRESS_CAP_PER_ENEMY } from './tuning';
 
 const FLAIL: SkillId = 'enemy_flail';
+/** How much more a hireling's single-target attack is drawn to an enemy at 0% HP than to one at full HP. */
+const HIRELING_FOCUS = 3;
 
 /**
  * ADR 0024: a creature whose every arm is ruined cannot use what needs hands (blades, bows, claws); it kicks,
@@ -105,7 +107,7 @@ function candidates(f: Fight, c: Combatant, skill: SkillDef): Combatant[] {
 function wouldDoSomething(f: Fight, c: Combatant, skill: SkillDef, targets: readonly Combatant[]): boolean {
   let useful = false;
   // R5: once the dark has lost patience no creature heals or regenerates, so mending one is a wasted turn.
-  const mends = (t: Combatant): boolean => isHero(t) || !escalationOf(f.state).active;
+  const mends = (t: Combatant): boolean => isHero(t) || isHireling(t) || !escalationOf(f.state).active;
   for (const e of skill.effects) {
     const self = e.to === 'self' || skill.target.side === 'self';
     switch (e.kind) {
@@ -130,6 +132,17 @@ function wouldDoSomething(f: Fight, c: Combatant, skill: SkillDef, targets: read
         break;
       case 'buff':
         if (self ? !c.buffs.some((b) => b.name === e.name) : true) useful = true;
+        break;
+      // ADR 0030 (hireling skills; no creature of the bestiary cleanses or soothes): worth a turn only when
+      // somebody carries what it removes / is frightened at all.
+      case 'cleanse': {
+        const has = (t: Combatant): boolean => t.statuses.some((s) => (e.statuses === 'negative' ? true : e.statuses.includes(s.status)));
+        if (self ? has(c) : targets.some(has)) useful = true;
+        break;
+      }
+      case 'stress':
+        if (e.amount >= 0) useful = true;
+        else if (self ? c.stress > 0 : targets.some((t) => t.stress > 0)) useful = true;
         break;
       case 'damage':
         // Dread that can no longer land is not worth a turn: its own measure of this hero is spent
@@ -211,6 +224,8 @@ function pickTargets(f: Fight, c: Combatant, skill: SkillDef, pool: Combatant[])
     }
     return [f.rng.pick(pool)];
   }
+  // ADR 0030: a hireling leans toward whoever is already hurt (a company finishes what it started)
+  if (isHireling(c)) return [f.rng.weighted(pool, (t) => 1 + HIRELING_FOCUS * (1 - Math.max(0, Math.min(100, hpPct(t))) / 100))];
   return [f.rng.weighted(pool, (t) => (isHero(t) ? HERO_TARGET_WEIGHT : 1))];
 }
 

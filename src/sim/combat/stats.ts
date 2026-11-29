@@ -70,7 +70,7 @@ function forEachBonus(c: Combatant, fn: (bonus: Bonus, times: number) => void): 
     fn(def.bonus, def.stacking === 'stack' ? Math.max(1, s.stacks) : 1);
   }
   for (const b of c.buffs) fn(b.bonus, 1);
-  if (c.defId) {
+  if (c.defId || c.classId) {
     const def = defOf(c);
     if (!def) return;
     for (const p of c.parts) {
@@ -130,7 +130,7 @@ export function effStat(state: CombatState, c: Combatant, key: StatKey, cond?: S
   });
   for (const m of c.conditional) add(m, 1);
 
-  if (c.defId) {
+  if (c.defId || c.classId) {
     // Lost parts without a `lostBonus` of their own cost what their role costs.
     const def = defOf(c);
     for (const p of c.parts) {

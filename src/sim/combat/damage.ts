@@ -3,12 +3,12 @@
  * the hero, dismemberment, death, boss phases, stress and healing. Rules: docs/systems/combat.md.
  */
 import { clamp } from '../../core/math';
-import { DAMAGE_RESIST, PHYSICAL_DAMAGE_TYPES, RESIST_STAT, STRESS_MAX } from '../../data/ids';
+import { DAMAGE_RESIST, HIRELING_STRESS_MAX, PHYSICAL_DAMAGE_TYPES, RESIST_STAT, STRESS_MAX } from '../../data/ids';
 import type { BodyPartId, CreaturePartId, DamageType, ElementalDamageType, PartRole, StatKey } from '../../data/ids';
 import { ATB_GAUGE_MAX } from '../types';
 import type { Attributes, CombatEventOf, Combatant, CombatantPart, DeathCause, GoreIntensity, SkillDef, StressReason, Wound } from '../types';
 import { closeRanks, refreshHero, syncHeroBody } from './create';
-import { defOf, emit, emitExpired, escalationOf, fightKind, hpPct, isHero, living, partOf, roll, sumHp, trunkOf } from './fight';
+import { defOf, emit, emitExpired, escalationOf, fightKind, hirelings, hpPct, isHero, isHireling, living, partOf, roll, sumHp, trunkOf } from './fight';
 import type { Fight } from './fight';
 import { afflictionDef, damageHeroPart, healHero, heroHeartAttack, stressAfterHeroResist, stressHero, virtueDef } from './peers';
 import * as P from './prose';
@@ -26,6 +26,9 @@ import {
   PER_HEAD_WEIGHT,
   ESCALATION_DOOR_STEP,
   FIGHT_STRESS_BUDGET,
+  HERO_STRESS_HIRELING_FELL,
+  HIRELING_BROKEN,
+  HIRELING_STRESS,
   SEVER,
   STRESS,
   STRESS_CAP_PER_ENEMY,
@@ -145,7 +148,7 @@ export function inflict(f: Fight, given: DamageSpec): DamageOutcome {
   const m = mitigate(f, spec);
   if (m.absorbed > 0 && spec.actor) {
     emit(f, { type: 'block', actor: spec.actor.id, target: target.id, absorbed: m.absorbed });
-    say(f, 'info', isHero(target) ? P.BLOCK.hero : P.BLOCK.foe, { target });
+    say(f, 'info', P.voiceOf(target, P.BLOCK), { target });
     fireTriggers(f, target, 'block', spec.actor);
   }
   const outcome = isHero(target) ? hurtHero(f, spec, m.amount, m.mitigated) : hurtCreature(f, spec, m.amount, m.mitigated);
@@ -238,11 +241,16 @@ function hurtCreature(f: Fight, spec: DamageSpec, amount: number, mitigated: num
     emit(f, ev);
     emit(f, { type: 'partDamaged', target: target.id, part: part.id, hp: 0, maxHp: part.maxHp, condition: 'severed', previous: before === 'ok' ? 'mangled' : before });
     const dry = !bleeds(target);
-    if (part.role === 'head') say(f, 'gore', dry ? P.DECAPITATED.foeDry : P.DECAPITATED.foe, { target, part: part.name });
-    else say(f, 'gore', dry ? P.SEVERED.foeDry : P.SEVERED.foe, { target, part: part.name });
+    // a blow struck by (or at) a hireling is not told as the hero's own (ADR 0030)
+    const company = isHireling(target) || (!!spec.actor && isHireling(spec.actor));
+    const told = (pool: readonly string[]): readonly string[] => (company ? P.forCompany(pool) : pool);
+    if (part.role === 'head') say(f, 'gore', isHireling(target) ? P.COMPANY.decapitated : told(dry ? P.DECAPITATED.foeDry : P.DECAPITATED.foe), { target, part: part.name });
+    else say(f, 'gore', told(dry ? P.SEVERED.foeDry : P.SEVERED.foe), { target, part: part.name });
     onDismember(f, spec.actor, target);
+    if (isHireling(target) && target.alive && !died) stressHireling(f, target, HIRELING_STRESS.severed, 'wound');
   } else if (part.condition === 'mangled' && before === 'ok') {
     say(f, 'gore', P.MANGLED.foe, { target, part: part.name });
+    if (isHireling(target) && !died) stressHireling(f, target, HIRELING_STRESS.mangled, 'wound');
   }
 
   // Overflow only counts when it is written: a blow that already killed through a vital part spills nothing.
@@ -263,7 +271,7 @@ function hurtCreature(f: Fight, spec: DamageSpec, amount: number, mitigated: num
       const ev: CombatEventOf<'dismember'> = { type: 'dismember', target: target.id, part: part.id, role: part.role, kind: 'gib', intensity: 2 };
       if (actorId) ev.actor = actorId;
       emit(f, ev);
-      say(f, 'gore', P.HEAD_PULPED, { target, part: part.name });
+      say(f, 'gore', isHireling(target) || (!!spec.actor && isHireling(spec.actor)) ? P.forCompany(P.HEAD_PULPED) : P.HEAD_PULPED, { target, part: part.name });
       part.condition = 'severed';
       onDismember(f, spec.actor, target);
     }
@@ -391,7 +399,10 @@ export function kill(f: Fight, target: Combatant, opts: { killer?: Combatant | u
     return;
   }
   if (opts.gib) say(f, 'gore', P.GIBBED, { target });
-  else if (cause === 'executed' || cause === 'bleed' || cause === 'burn' || cause === 'blight' || cause === 'expired') {
+  else if (isHireling(target)) {
+    // one of the company (ADR 0030): told by name, never as a thing
+    if (cause !== 'decapitated') say(f, 'death', cause === 'bleed' || cause === 'burn' || cause === 'blight' ? P.COMPANY.deathSlow : P.COMPANY.death, { target });
+  } else if (cause === 'executed' || cause === 'bleed' || cause === 'burn' || cause === 'blight' || cause === 'expired') {
     say(f, 'death', P.FOE_DEATH[cause], { target });
   } else if (cause !== 'decapitated') {
     const pool = target.tags.includes('swarm')
@@ -418,6 +429,12 @@ export function kill(f: Fight, target: Combatant, opts: { killer?: Combatant | u
     if (isHero(killer) && target.side === 'enemy') {
       stressHeroBy(f, target.tier === 'boss' ? STRESS.killBoss : target.tier === 'elite' ? STRESS.killElite : STRESS.kill, 'kill');
     }
+    if (isHireling(killer) && target.side === 'enemy') stressHireling(f, killer, HIRELING_STRESS.kill, 'kill');
+  }
+  // ADR 0030: a comrade down shakes whoever is left of the company, the hero included
+  if (isHireling(target)) {
+    for (const c of hirelings(f.state)) stressHireling(f, c, HIRELING_STRESS.comradeFell, 'gore', killer && killer.side !== target.side ? killer : undefined);
+    if (heroCombatant(f).alive) stressHeroBy(f, HERO_STRESS_HIRELING_FELL, 'gore');
   }
   // (A `kill` trigger may already have devoured it: `ghoul_hunger`.)
   if (leavesCorpse && target.corpse) {
@@ -533,6 +550,8 @@ function hurtHero(f: Fight, spec: DamageSpec, amount: number, mitigated: number)
   if (!wasOnDoor && hero.body.deathsDoor && c.alive) {
     stressHeroBy(f, STRESS.deathsDoor, 'deathsDoor');
     if (c.alive) fireTriggers(f, c, 'deathsDoor');
+    // ADR 0030: the company sees its paymaster go down on one knee
+    for (const h of hirelings(f.state)) stressHireling(f, h, HIRELING_STRESS.heroAtDeathsDoor, 'horror');
   }
   if (f.heroDirty && c.alive) refreshHero(f);
   return { dealt: total, killed: false };
@@ -616,6 +635,37 @@ function defaultAttributes(): Attributes {
   return { STR: 10, AGI: 10, VIT: 10, INT: 10, WIL: 10, PER: 10, LCK: 10 };
 }
 
+const heroCombatant = (f: Fight): Combatant => f.state.combatants[0] as Combatant;
+
+/**
+ * post-MVP hirelings (ADR 0030): stress on a hired fighter. One bar, 0..HIRELING_STRESS_MAX, one consequence: at
+ * the top the nerve breaks (`HIRELING_BROKEN` until the fight ends; sim/party lets them go when it does). Positive
+ * amounts go through the dealer's `stressDealt` and the class's `stressResist`; relief is taken as given.
+ * No budget and no per-enemy cap: those protect the hero's 200-point bar and its heart attack, which a hireling
+ * does not have. Draws nothing from the rng.
+ */
+export function stressHireling(f: Fight, c: Combatant, amount: number, reason: StressReason, actor?: Combatant): void {
+  if (!c.alive || !isHireling(c) || amount === 0) return;
+  let value = amount;
+  if (value > 0) {
+    if (actor) value *= Math.max(0, 1 + effStat(f.state, actor, 'stressDealt') / 100);
+    value *= Math.max(0, 1 - clamp(effStat(f.state, c, 'stressResist'), -100, 90) / 100);
+    value = Math.max(1, Math.round(value));
+  } else value = Math.round(value);
+  const before = c.stress;
+  c.stress = clamp(before + value, 0, HIRELING_STRESS_MAX);
+  const delta = c.stress - before;
+  if (delta === 0) return;
+  const ev: CombatEventOf<'stress'> = { type: 'stress', target: c.id, delta, stress: c.stress, reason };
+  if (actor && actor !== c) ev.actor = actor.id;
+  emit(f, ev);
+  if (before < HIRELING_STRESS_MAX && c.stress >= HIRELING_STRESS_MAX && !c.buffs.some((b) => b.name === HIRELING_BROKEN.name)) {
+    c.buffs.push({ name: HIRELING_BROKEN.name, bonus: { modifiers: HIRELING_BROKEN.modifiers.map((m) => ({ ...m })) }, turnsLeft: -1, positive: false });
+    emit(f, { type: 'buffApplied', target: c.id, name: HIRELING_BROKEN.name, turns: -1, positive: false });
+    say(f, 'stress', P.COMPANY.broken, { target: c });
+  }
+}
+
 /** Stress "damage" against a creature: it has no mind to break, so it loses its moment instead (ATB gauge). */
 export function falter(f: Fight, actor: Combatant | undefined, target: Combatant, amount: number): void {
   if (!target.alive || amount <= 0) return;
@@ -626,7 +676,7 @@ export function falter(f: Fight, actor: Combatant | undefined, target: Combatant
   const ev: CombatEventOf<'gauge'> = { type: 'gauge', target: target.id, delta, gauge: Math.round(target.gauge) };
   if (actor) ev.actor = actor.id;
   emit(f, ev);
-  say(f, 'status', P.FALTER, { target });
+  say(f, 'status', isHireling(target) ? P.forCompany(P.FALTER) : P.FALTER, { target });
 }
 
 // --- healing ----------------------------------------------------------------------------------------------------
@@ -642,7 +692,8 @@ export function heal(
 ): number {
   if (!target.alive || amount <= 0) return 0;
   // R5: creatures stop mending once the dark has lost patience (the hero's vials and prayers still work).
-  if (!isHero(target) && escalationOf(f.state).active) return 0;
+  // (ADR 0030: a hireling is of the hero's making too — what mends them keeps working.)
+  if (!isHero(target) && !isHireling(target) && escalationOf(f.state).active) return 0;
   let healed = 0;
   if (isHero(target)) {
     const scaled = amount * Math.max(0, 1 + effStat(f.state, target, 'healingReceived') / 100);

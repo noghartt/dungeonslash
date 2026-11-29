@@ -171,6 +171,52 @@ export const IMPROVISED_LEVEL_STEP = 0.02;
  */
 export const IMPROVISED_FOE_SHARE = 0.8;
 
+// --- post-MVP hirelings (ADR 0030) --------------------------------------------------------------------------------
+/** A hireling's above-average attributes (those its class lists over 10) grow by this per level beyond the first. */
+export const HIRELING_ATTRIBUTE_PER_LEVEL = 0.5;
+/**
+ * The hero striking from behind the line: a MELEE skill used from rank 3 or 4 of the party (two fighters in front)
+ * reaches past their shoulders at this accuracy offset and damage multiplier. Ranks 1–2 fight as ever (the hero
+ * behind a bone thrall or one front-liner loses nothing); missiles and spells do not care where the hero stands.
+ */
+export const BACK_RANK_MELEE = { fromRank: 3, accuracy: -15, damageMult: 0.75 } as const;
+/**
+ * Hireling stress (0..HIRELING_STRESS_MAX), before the class's `stressResist`. Dread aimed at a hireling lands as
+ * rolled; the rest are the fight's own shocks. At the maximum the nerve breaks: `HIRELING_BROKEN` for the rest of
+ * the fight, and the hireling is gone when it ends (sim/party).
+ */
+export const HIRELING_STRESS = {
+  critTaken: 5,
+  mangled: 8,
+  severed: 12,
+  comradeFell: 12,
+  heroAtDeathsDoor: 8,
+  kill: -3,
+  /** per own turn, by light band */
+  dark: 1,
+  pitchBlack: 2,
+} as const;
+/** What a broken nerve costs a hireling until the fight ends. */
+export const HIRELING_BROKEN = {
+  name: 'Broken',
+  modifiers: [
+    { target: 'accuracy', kind: 'flat', value: -15 },
+    { target: 'damage', kind: 'more', value: -25 },
+    { target: 'damageTaken', kind: 'increased', value: 15 },
+  ],
+} as const;
+/**
+ * The dungeon answers numbers with numbers: every hireling who walks into a fight raises the HP of every creature in
+ * it (and of what they summon) by this share, by tier. Measured (`pnpm sim:expeditions --policy '{"hire":…}'`,
+ * docs/systems/world.md §8): without it one sellsword took the first boss from 32% to 60%; a hireling deals about
+ * half a hero's damage, and this takes roughly that back, so what a company buys is bodies in front and hands that
+ * mend — at the price of longer fights, wages and rations. Damage is not raised: it is spread over more bodies.
+ */
+export const COMPANY_ENEMY_HP_PCT: Record<EnemyTier, number> = { minion: 40, normal: 40, elite: 45, boss: 48 };
+/** Stress the hero takes when one of the company falls beside him (reason `gore`), and when one breaks (`horror`). */
+export const HERO_STRESS_HIRELING_FELL = 8;
+// --- end post-MVP hirelings ---------------------------------------------------------------------------------------
+
 /** In-fight buffs given without a turn count last this many own turns. */
 export const DEFAULT_BUFF_TURNS = 3;
 /** Weight of the hero against a summon when an enemy may pick either. */

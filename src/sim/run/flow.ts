@@ -26,6 +26,7 @@ import { startFight } from './fight';
 import { applyEffects, newEnv } from './effects';
 import { stowOrDrop } from './loot';
 import { springTrap } from './rooms';
+import { companyAtExtraction, companyHome, companyWhenHeroFalls, feedCompany, hasCompany, payWages } from '../party';
 
 /** XP for every room left: 18 × depth (with sim-combat's XP_MULT 4 on fights) — a depth-1 clear brings a new hero to about level 3 by the boss (ruling #801). */
 export const ROOM_XP_PER_DEPTH = 18;
@@ -84,10 +85,13 @@ export function enterDungeon(state: GameState, dungeon: DungeonId): Result<RunEv
     start: { level: state.hero.level, traumas: [...state.hero.mind.traumas] },
   };
   state.run = run;
-  return ok([
+  const events: RunEvent[] = [
     { type: 'runStarted', dungeon, depth: 1 },
     { type: 'light', delta: 0, light: run.light, band: lightBand(run.light) },
-  ]);
+  ];
+  // ADR 0030: the company is paid when it marches; whoever is not paid leaves
+  payWages(state, events);
+  return ok(events);
 }
 
 // --- move ---------------------------------------------------------------------------------------------------------
@@ -129,6 +133,8 @@ function enterRoomTicks(state: GameState, events: RunEvent[]): DeathCause | null
       if (!h.starving) events.push({ type: 'hunger', ate: false, starving: true, rationsLeft: 0 });
       h.starving = true;
     }
+    // ADR 0030: the company eats when the hero does (or goes hungry)
+    feedCompany(state, events);
   }
   if (h.starving) {
     const maxHp = statsOf(state).stats.maxHp;
@@ -376,6 +382,7 @@ export function performExtract(state: GameState, method: ExtractionMethod, event
   run.ended = { outcome: 'extracted', method };
   state.meta.extractions += 1;
   const extra: Partial<RunSummary> = { method };
+  if (hasCompany(state) || (run.fallen?.length ?? 0) > 0) extra.company = companyAtExtraction(state);
   if (settled.repaid > 0) extra.debtRepaid = settled.repaid;
   if ((state.village.debt ?? 0) > 0 || settled.repaid > 0) extra.debt = state.village.debt ?? 0;
   const s = summary(state, 'extracted', gold, found, extra);
@@ -469,11 +476,13 @@ export function die(state: GameState, cause: DeathCause): RunEvent[] {
   if (onHero.length > 0) parts.push(`on you, the stash being full: ${onHero.join(', ')}`);
   if (nowhere.length > 0) parts.push(`nowhere for ${nowhere.join(', ')}`);
   events.push({ type: 'log', text: `The Gravedigger leaves a burial kit ${parts.join('; ')}.`, tone: 'info' });
+  // ADR 0030: the company breaks when its captain falls — some get out, some do not
+  const company = companyWhenHeroFalls(state, events);
   run.room = null;
   run.status = 'dead';
   run.ended = { outcome: 'dead', cause };
   state.meta.deaths += 1;
-  const s = summary(state, 'dead', coins, t, { cause, deathFee: fee, feePaid: paid, debtAdded: added, debt: state.village.debt });
+  const s = summary(state, 'dead', coins, t, { cause, deathFee: fee, feePaid: paid, debtAdded: added, debt: state.village.debt, ...(company.length > 0 ? { company } : {}) });
   state.lastRun = s;
   events.push({ type: 'died', cause, summary: s });
   return events;
@@ -516,6 +525,8 @@ export function returnToVillage(state: GameState): Result {
   state.run = null;
   state.meta.expeditions += 1;
   restockShops(state);
+  // ADR 0030: the company mends and a new roster waits at the Gate
+  companyHome(state, true);
   return ok(undefined);
 }
 

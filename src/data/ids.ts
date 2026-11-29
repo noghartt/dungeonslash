@@ -970,7 +970,7 @@ export type HeroSkillId = WeaponSkillId | RuneSkillId | BasicSkillId;
  */
 export type EnemySkillId = `enemy_${string}`;
 export type TreeSkillId = `tree_${string}`;
-export type SkillId = HeroSkillId | EnemySkillId | TreeSkillId | ImprovisedSkillId;
+export type SkillId = HeroSkillId | EnemySkillId | TreeSkillId | ImprovisedSkillId | HirelingSkillId;
 
 // --- additions (sim-combat, ADR 0024 "the limb cliff"): improvised attacks --------------------------------------
 /**
@@ -1152,3 +1152,20 @@ export function spellOfBase(base: string): SpellId | null {
   const m = /^(?:scroll|tome)_(.+)$/.exec(base);
   return m && m[1] !== undefined && isSpellId(m[1]) ? m[1] : null;
 }
+
+// --- post-MVP hirelings (ADR 0030) -----------------------------------------------------------------------------
+/**
+ * Hirelings: up to `HIRELINGS_MAX` hired fighters beside the hero (a party of `PARTY_MAX`). Class definitions
+ * live in src/data/hirelings; their skills are `hireling_*` (used by the creature AI, never by hero tactics).
+ */
+export const HIRELING_CLASSES = ['sellsword', 'marksman', 'flagellant', 'plague_doctor'] as const;
+export type HirelingClassId = (typeof HIRELING_CLASSES)[number];
+export type HirelingSkillId = `hireling_${string}`;
+/** The hero plus hirelings. */
+export const PARTY_MAX = 4;
+export const HIRELINGS_MAX = PARTY_MAX - 1;
+/** A hireling's stress runs 0..this; at the top their nerve breaks (they desert after the fight). */
+export const HIRELING_STRESS_MAX = 100;
+export const HIRELING_MAX_LEVEL = 12;
+export const isHirelingClassId = (id: string): id is HirelingClassId => has(HIRELING_CLASSES, id);
+// --- end post-MVP hirelings ------------------------------------------------------------------------------------

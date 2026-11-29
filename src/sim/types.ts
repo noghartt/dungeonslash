@@ -81,6 +81,9 @@ import type {
   WoundId,
 } from '../data/ids';
 
+// --- post-MVP hirelings (ADR 0030) ---
+import type { HirelingClassId } from '../data/ids';
+
 export type { RngState } from '../core/rng';
 
 // ===============================================================================================================
@@ -1472,9 +1475,12 @@ export interface Intent {
 export interface Combatant {
   id: CombatantId;
   side: CombatSide;
-  kind: 'hero' | 'enemy' | 'summon';
+  /** post-MVP hirelings (ADR 0030): `'hireling'` is a hired fighter of the hero's party (`classId` set, no `defId`). */
+  kind: 'hero' | 'enemy' | 'summon' | 'hireling';
   /** The creature definition; omitted for the hero. */
   defId?: CreatureId;
+  /** post-MVP hirelings: the class of a `'hireling'` (its fighter def: src/data/hirelings). Its `id` is the `Hireling.id`. */
+  classId?: HirelingClassId;
   name: string;
   level: number;
   tier: EnemyTier;
@@ -1556,6 +1562,12 @@ export interface CombatContext {
   canFlee: boolean;
   /** Run buffs that apply to the hero. */
   buffs?: TimedBonus[];
+  // --- post-MVP hirelings (ADR 0030) ---
+  /**
+   * The hero's party going into the fight (a copy): the hirelings and the formation (`order`, front rank first,
+   * `HERO_COMBATANT_ID` among the hireling ids). Omitted or empty = the hero fights alone, exactly as before.
+   */
+  party?: PartyState;
 }
 
 /**
@@ -2218,6 +2230,9 @@ export interface RunState {
   // --- sim-world addition (Phase 2) ---
   /** The hero when the expedition started, for the summary (levels gained, traumas gained). */
   start?: { level: number; traumas: TraumaId[] };
+  // --- post-MVP hirelings (ADR 0030) ---
+  /** Hirelings who left the company during this expedition (dead, deserted), for the summary. Missing = none. */
+  fallen?: CompanyFate[];
 }
 
 /**
@@ -2314,6 +2329,9 @@ export interface RunSummary {
   debtRepaid?: number;
   /** The debt after this run was settled. */
   debt?: number;
+  // --- post-MVP hirelings (ADR 0030) ---
+  /** What became of each hireling who marched (missing = the hero went alone). */
+  company?: CompanyFate[];
 }
 
 // ===============================================================================================================
@@ -2411,6 +2429,12 @@ export interface VillageState {
    * `RunSummary.deathFee` is the fee actually charged (`feePaid + debtAdded`, i.e. after the write-off).
    */
   debt?: number;
+  // --- post-MVP hirelings (ADR 0030) ---
+  /**
+   * Hirelings for hire at the Gravedigger's Gate, re-rolled after every expedition from the save seed. Missing or
+   * stale (`rolledAt !== meta.expeditions`) = read through `companyRoster` (sim/party), which derives it.
+   */
+  roster?: HirelingRoster;
 }
 
 // ===============================================================================================================
@@ -2525,7 +2549,92 @@ export interface GameState {
   meta: GameMeta;
   /** Story flags set by events. */
   flags: Record<string, boolean | number | string>;
+  // --- post-MVP hirelings (ADR 0030) ---
+  /** The hero's company: hired fighters and the formation. Missing = nobody hired (read through `partyOf`, sim/party). */
+  party?: PartyState;
 }
+
+// ===============================================================================================================
+// --- post-MVP hirelings (ADR 0030): a party of up to PARTY_MAX — the hero and hired fighters ---------------------
+// ===============================================================================================================
+
+/** One part of a hireling's body between fights (ids: BODY_PARTS; maxima come from class and level). */
+export interface HirelingPart {
+  hp: number;
+  condition: PartCondition;
+}
+
+/**
+ * A hired fighter (or one offered for hire). Plain JSON. In a fight it is a `Combatant` of kind `'hireling'` with
+ * the same `id`, driven by the creature AI over its class's skills; sim/run mirrors HP, part conditions and stress
+ * back here after every action, so a save in mid-fight is valid.
+ * Simplified against the hero on purpose: no equipment grid (a fixed kit, lost with the body), no persistent
+ * wounds beyond a part's `condition`, no Death's Door (a vital part at 0 kills), stress 0..HIRELING_STRESS_MAX
+ * with one consequence (the nerve breaks: weaker for the rest of the fight, gone after it).
+ */
+export interface Hireling {
+  /** Deterministic: `hl_<expedition>_<index>` of the roster roll that offered it. */
+  id: InstanceId;
+  classId: HirelingClassId;
+  name: string;
+  /** 1..HIRELING_MAX_LEVEL. */
+  level: number;
+  /** XP into the current level (`xpToNext`, as the hero). */
+  xp: number;
+  parts: Record<BodyPartId, HirelingPart>;
+  stress: number;
+  /** Expeditions marched and kills made in this company (the record on the company screen). */
+  expeditions: number;
+  kills: number;
+}
+
+/** The company. `order` is the formation, front rank first: hireling ids and `HERO_COMBATANT_ID`. */
+export interface PartyState {
+  members: Hireling[];
+  order: CombatantId[];
+}
+
+export interface HirelingRoster {
+  /** `GameState.meta.expeditions` when it was rolled. */
+  rolledAt: number;
+  offers: Hireling[];
+}
+
+/** What became of a hireling on an expedition (run summary, death and extraction screens). */
+export interface CompanyFate {
+  name: string;
+  classId: HirelingClassId;
+  level: number;
+  /**
+   * `returned`: came home with the hero · `dead`: fell in the dungeon · `deserted`: nerve broke, slipped away ·
+   * `escaped`: got out alive when the hero fell (still under contract) · `lost`: did not get out when the hero fell.
+   */
+  fate: 'returned' | 'dead' | 'deserted' | 'escaped' | 'lost';
+}
+
+/**
+ * The fighter of a hireling class in the shape the creature engine reads (parts, weighted skills, stats at level 1,
+ * scaling per level). It is an `EnemyDef` without an id: a hireling is not a creature of the bestiary.
+ */
+export type FighterDef = Omit<EnemyDef, 'id'>;
+
+/** Registry: src/data/hirelings (`HIRELING_CLASS_DEFS`, `getHirelingClass`). */
+export interface HirelingClassDef {
+  id: HirelingClassId;
+  name: string;
+  description: string;
+  /** Where the class wants to stand: `front` = ranks 1–2, `back` = behind them (default formation, roster hint). */
+  line: 'front' | 'back';
+  /** One line for the roster: what it does in a fight. */
+  role: string;
+  /** Signing fee and wage per expedition at level 1 (gold); both grow with level (`hireFee`, `wageOf`: sim/party). */
+  fee: number;
+  wage: number;
+  /** The fixed kit (shown read-only; it is theirs and is lost with them). Slots it fills are the bases' own. */
+  kit: ItemBaseId[];
+  fighter: FighterDef;
+}
+// --- end post-MVP hirelings ------------------------------------------------------------------------------------
 
 // ===============================================================================================================
 // Registry map — where content lives (each `index.ts` exports the list, a `getX(id)` that throws on unknown ids,
