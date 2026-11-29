@@ -19,6 +19,7 @@ import { FLAGELLANT_ZEALOT } from './zealot';
 import { CRIMSON_PRIEST } from './priest';
 import { VAMPIRE_THRALL } from './thrall';
 import { BEAST_HOUND } from './hound';
+import { RED_BRIDE } from './bride';
 import type { CreatureDef, GibPart } from './def';
 import { distanceOf, renderActor, renderGib, type Rank } from './render';
 import { FRAME_MS } from './rig';
@@ -38,7 +39,7 @@ const DEFS = {
   vicar_sanguis: VICAR_SANGUIS,
   vicar_sanguis_beast: VICAR_BEAST,
   bleeding_saint: BLOOD_CULTIST,
-  red_bride: BLOOD_CULTIST,
+  red_bride: RED_BRIDE,
 } as const satisfies Record<string, CreatureDef>;
 
 export type EnemyId = keyof typeof DEFS;

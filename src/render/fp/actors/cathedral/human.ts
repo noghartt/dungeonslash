@@ -65,14 +65,18 @@ export function face(p: Painter, sk: Skel, f: Frame, o: FaceOpts): HeadMarks {
   const det = f.detail;
   // hair behind the head
   if (o.hair && (o.hairStyle === 'long' || o.hairStyle === 'wild')) {
-    p.cloth(o.hair, [
+    // two curtains of hair beside the face, falling behind the shoulders (the neck stays in front)
+    const cx = p.P(x, y)[0];
+    const half = hw * 0.8 * p.s;
+    const below = p.P(x, y + hd * 0.12)[1];
+    p.clipped((px, py) => py < below || Math.abs(px + 0.5 - cx) > half, () => p.cloth(o.hair!, [
       [x - hw * 1.15, y - hd * 0.3],
       [x - hw * 1.3, y + hd * 0.9],
       [x - hw * 0.4, y + hd * 0.75],
       [x + hw * 0.4, y + hd * 0.75],
       [x + hw * 1.3, y + hd * 0.9],
       [x + hw * 1.15, y - hd * 0.3],
-    ], { folds: 5, depth: 0.6, mid: 2 });
+    ], { folds: 5, depth: 0.6, mid: 2 }));
   }
   // ears
   if (o.ears !== false) {
