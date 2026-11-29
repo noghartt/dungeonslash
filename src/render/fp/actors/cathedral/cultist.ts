@@ -142,7 +142,7 @@ const look = (f: Frame): Look => {
     },
     torso(p, sk) {
       neck(p, sk, M.skin);
-      p.cloth(crimson, trunk(sk, { chest: sk.b.chest * 1.02, waist: sk.b.waist * 1.08, hip: sk.b.hipW * 1.05 }), { folds: 3, depth: 0.6, fan: 0.3, mid: 4 });
+      p.cloth(crimson, trunk(sk, { chest: sk.b.chest * 1.18, waist: sk.b.waist * 1.12, hip: sk.b.hipW * 1.05 }), { folds: 3, depth: 0.6, fan: 0.3, mid: 4 });
       // the robe is open at the throat: a wedge of pale bled-white chest with cuts
       const t0 = onTrunk(sk, 0.98, 0);
       const t1 = onTrunk(sk, 0.66, 0);
@@ -189,7 +189,7 @@ const look = (f: Frame): Look => {
       cowlFront(p, sk, crimson);
     },
     arm(p, sk, fr, i) {
-      arm(p, sk, i, { skin: M.skin, sleeve: crimson, bell: 1.9, hand: i === 0 ? 'fist' : fr.pose === 'cast' ? 'open' : 'claw' });
+      arm(p, sk, i, { skin: M.skin, sleeve: crimson, bell: 1.9, hand: i === 0 ? 'fist' : fr.pose === 'cast' ? 'open' : 'claw', handScale: i === 1 ? 0.82 : 1 });
       // self-inflicted cuts on the bared forearm
       if (fr.detail >= 2) {
         const e = sk.el[i];

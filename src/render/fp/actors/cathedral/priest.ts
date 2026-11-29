@@ -46,13 +46,13 @@ const look = (f: Frame): Look => ({
     p.cloth(M.black, trunk(sk, { chest: sk.b.chest * 1.0, waist: sk.b.waist * 1.1, hip: sk.b.hipW * 1.05 }), { folds: 3, depth: 0.5, mid: 4, seed: 2 });
     // chasuble yoke over the shoulders, the orphrey cross bar with the eye
     const [s0, s1] = sk.sh;
-    p.cloth(M.crimson, [add(s0, -2, -2), add(s1, 2, -2), add(s1, 1, 8), onTrunk(sk, 0.35, sk.b.waist * 1.35), onTrunk(sk, 0.35, -sk.b.waist * 1.35), add(s0, -1, 8)], { folds: 3, depth: 0.5, mid: 4, seed: 4 });
+    p.cloth(M.crimson, [add(sk.chest, -4, -1.2), add(sk.chest, 4, -1.2), add(s1, 1.5, 0.5), add(s1, 1, 8), onTrunk(sk, 0.35, sk.b.waist * 1.35), onTrunk(sk, 0.35, -sk.b.waist * 1.35), add(s0, -1, 8), add(s0, -1.5, 0.5)], { folds: 3, depth: 0.5, mid: 4, seed: 4, pull: add(sk.chest, 0, -2) });
     const c = onTrunk(sk, 0.7, 0);
     p.cloth(M.gilt, [add(c, -9, -1.4), add(c, 9, -1.4), add(c, 9, 1.4), add(c, -9, 1.4)], { mid: 3, cyl: 1 });
     p.cloth(M.gilt, [add(sk.chest, -1.4, 0), add(sk.chest, 1.4, 0), onTrunk(sk, 0.35, 1.4), onTrunk(sk, 0.35, -1.4)], { mid: 3, cyl: 1 });
     eyeSigil(p, c, 3.2);
     // white collar band
-    p.limb(M.linen, add(sk.chest, -3.5, -0.5), add(sk.chest, 3.5, -0.5), 1.1, 1.1, { mid: 4 });
+    p.limb(M.linen, add(sk.chest, -2.4, -0.8), add(sk.chest, 2.4, -0.8), 0.7, 0.7, { mid: 4 });
     // a phial of the good blood at the girdle
     const ph = onTrunk(sk, 0.3, -sk.b.waist * 0.9);
     p.limb(M.linen, add(ph, 0, -2), add(ph, 0, 3), 1.1, 1.3, { mid: 5, gloss: true });

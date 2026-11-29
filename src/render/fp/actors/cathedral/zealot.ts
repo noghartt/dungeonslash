@@ -106,18 +106,17 @@ function capirote(p: Painter, sk: Skel, f: Frame): HeadMarks {
   ];
   const er = hw * 0.24;
   for (const [i, e] of eyes.entries()) {
-    p.disc(K.dried, e[0], e[1], er * 1.5, er * 1.1);
-    p.disc(K.ink, e[0], e[1], er * 1.15, er * 0.8);
-    if (f.gore.eye[i] === 'intact') {
-      p.disc(M.bone[4]!, e[0], e[1], er * 0.75, er * 0.45);
-      p.dot(K.void, e[0] + er * 0.1, e[1]);
-      p.dot(K.fresh, e[0] - er * 0.6, e[1] + er * 0.3);
-    }
+    // slits cut in the sackcloth, sunk in its shadow, a wet glint of an eye deep inside
+    p.shadeDisc(e[0], e[1] - er * 0.2, er * 1.9, er * 1.3, -2);
+    p.fill(K.ink, [add(e, -er * 1.3, -er * 0.15), add(e, er * 1.2, -er * 0.4), add(e, er * 1.1, er * 0.3), add(e, -er * 1.2, er * 0.35)]);
+    p.line(K.dried, add(e, -er * 1.2, er * 0.5), add(e, er * 1.0, er * 0.45));
+    if (f.gore.eye[i] === 'intact') p.dot(M.bone[3]!, e[0] - er * 0.2, e[1]);
   }
-  // a mouth slit, wet from the wailing
+  // no mouth hole: the sackcloth is wet where he wails through it
   const my = y + hd * 0.32;
   const open = sk.jaw;
-  p.disc(K.ink, x, my + open * hd * 0.06, hw * 0.35, hd * 0.03 + open * hd * 0.09);
+  p.shadeDisc(x, my + open * hd * 0.05, hw * 0.4, hd * 0.05 + open * hd * 0.06, -2);
+  if (open > 0.3) p.disc(K.ink, x, my + hd * 0.05, hw * 0.18, hd * 0.03 + open * hd * 0.05);
   return { eyes, er, mouth: [x, my], mw: hw * 0.4, mh: hd };
 }
 
@@ -144,7 +143,7 @@ const look = (f: Frame): Look => ({
     const hy = Math.max(sk.an[0][1], sk.an[1][1]) - 6;
     tear(p, [sk.kn[0][0] - 2, hy - 8], 2.2, M.ruddy[2]!, M.sack[5]!, 5);
     tear(p, [sk.kn[1][0] + 3, hy - 14], 1.6, K.void, M.sack[5]!, 6);
-    stain(p, [lerp(sk.kn[0][0], sk.kn[1][0], 0.5), hy - 18], 5, 1, 7);
+    stain(p, [lerp(sk.kn[0][0], sk.kn[1][0], 0.5), hy - 18], 2.6, 1, 7);
     stitches(p, [onTrunk(sk, 0.2, -sk.b.waist), [sk.kn[0][0] - 6, hy]], M.sack[1]!, 2.4);
   },
   torso(p, sk, fr) {
@@ -165,7 +164,7 @@ const look = (f: Frame): Look => ({
     return capirote(p, sk, fr);
   },
   arm(p, sk, fr, i) {
-    arm(p, sk, i, { skin: M.ruddy, bare: true, hand: i === 0 ? 'fist' : 'claw', thick: 0.92 });
+    arm(p, sk, i, { skin: M.ruddy, bare: true, hand: i === 0 ? 'fist' : 'claw', thick: 1.12 });
     if (fr.detail >= 1) {
       // welts on the arms too
       const q = along(sk.sh[i], sk.el[i], 0.5);

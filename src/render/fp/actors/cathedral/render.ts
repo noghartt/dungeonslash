@@ -119,7 +119,7 @@ function finishBody(c: Canvas, f: Frame, ox: number, oy: number, s: number, moon
       else if (cold) {
         const r2 = rampOf(col);
         const k = r2 ? r2.index / Math.max(1, PAL[r2.ramp].length - 1) : 0.3;
-        col = PAL.night[k < 0.25 ? 4 : k < 0.55 ? 5 : 6]!;
+        col = PAL.night[k < 0.25 ? 5 : k < 0.55 ? 6 : 7]!;
       }
       if (f.flash > 0 && (lit || bayer4(x, y) < f.flash)) col = PAL.bone[f.flash > 0.3 ? 7 : 6]!;
       data[i] = col;

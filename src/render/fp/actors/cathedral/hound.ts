@@ -44,7 +44,7 @@ function sampleH(c: HClip, fr: number): HP {
 const idleKeys: [number, HP][] = [];
 for (let f = 0; f <= 12; f++) {
   const ph = (f / 12) * Math.PI * 2;
-  idleKeys.push([f, P({ crouch: 0.15 + Math.sin(ph) * 0.04, hy: Math.sin(ph) * 0.6, jaw: 0.3 + Math.max(0, Math.sin(ph * 2)) * 0.15, tail: Math.sin(ph * 2) * 0.6, hx: Math.sin(ph * 0.5) * 0.8 })]);
+  idleKeys.push([f, P({ crouch: 0.38 + Math.sin(ph) * 0.04, hy: Math.sin(ph) * 0.6, jaw: 0.3 + Math.max(0, Math.sin(ph * 2)) * 0.15, tail: Math.sin(ph * 2) * 0.6, hx: Math.sin(ph * 0.5) * 0.8 })]);
 }
 const DEAD = P({ fall: Math.PI / 2, jaw: 0.6, crouch: 0.2, fl: 0.4, fr: -0.2, hl: 0.3, hr: -0.3, ears: 1 });
 const CLIPS: Record<ActorPose, HClip> = {
@@ -140,6 +140,9 @@ function paintHound(p: Painter, f: Frame, hp: HP): void {
           gore.stump(p, hip, [s * 12, hip[1] + 7], 3.2, { skin: hide, seed: 20 + i });
           continue;
         }
+        // the haunch: a heavy rounded thigh bunched behind the shoulders
+        p.ball(furM, hip[0] + s * 2, hip[1] + 3, 6.5, 7.5, { mid: 2 });
+        tufts(p, [hip[0] + s * 7, hip[1] - 2], [hip[0] + s * 8, hip[1] + 8], 2.5, -s, { mat: furM, seed: 33 + i, mid: 2 });
         furLimb(p, hip, hock, 5, 2.6, { mat: furM, mid: 2, seed: 30 + i });
         p.limb(hide, hock, paw, 2.2, 1.6, { mid: 2 });
         p.ball(furM, paw[0], paw[1] + 1, 2.6, 1.5, { mid: 2 });
@@ -162,7 +165,8 @@ function paintHound(p: Painter, f: Frame, hp: HP): void {
       for (const [i, lift] of [[0, hp.fl], [1, hp.fr]] as const) {
         const s = i === 0 ? -1 : 1;
         const sh: Pt = [s * 8, chestY - 1];
-        const el: Pt = [s * 10, chestY + 11 - lift * 6];
+        // elbows out, forearms raked back under the chest: a crouch ready to spring
+        const el: Pt = [s * (11.5 + c * 3), chestY + 10 - lift * 6];
         const paw: Pt = [s * 9.5 + lift * s * 2, -2 - lift * 12 + c * 1];
         if (g.arm[i] === 'severed') {
           gore.stump(p, sh, [s * 10, chestY + 8], 3.6, { skin: hide, seed: 40 + i });

@@ -7,7 +7,9 @@ import type { Frame } from './def';
 import { arm, face, leg, neck, onTrunk, trunk, type Look } from './human';
 import { humanoid, smear } from './humanoid';
 import { K, M } from './mats';
-import { add, along, lerp } from './paint';
+import { add, along, lerp, type Pt } from './paint';
+
+const lerp2 = (a: Pt, b: Pt, t: number, dy: number): Pt => [lerp(a[0], b[0], t), lerp(a[1], b[1], t) + dy];
 import { humanBuild } from './rig';
 import { buttons, spatter, tear } from './detail';
 
@@ -24,7 +26,11 @@ const look = (f: Frame): Look => ({
     // coat tails behind the legs, torn
     const h = onTrunk(sk, 0.2, 0);
     for (const s of [-1, 1]) {
-      p.cloth(M.black, [add(h, s * 2, 0), add(h, s * sk.b.hipW * 1.3, 0), [h[0] + s * (sk.b.hipW * 1.6) + sk.sway * 2, -14], [h[0] + s * 4 + sk.sway * 2, -9]], { folds: 2, depth: 0.6, mid: 4, seed: 5 + s });
+      const t0 = add(h, s * 3, 0);
+      const t1 = add(h, s * sk.b.hipW * 1.2, 0);
+      const b0: Pt = [h[0] + s * (sk.b.hipW * 1.35) + sk.sway * 2, -15];
+      const b1: Pt = [h[0] + s * 5 + sk.sway * 2, -12];
+      p.cloth(M.black, [t0, t1, b0, lerp2(b0, b1, 0.35, 3), lerp2(b0, b1, 0.65, -1), b1], { folds: 2, depth: 0.6, mid: 4, seed: 5 + s, pull: t0 });
     }
   },
   leg(p, sk, _f, i) {
@@ -74,7 +80,7 @@ const look = (f: Frame): Look => ({
     return face(p, sk, fr, { skin: M.pallid, gaunt: 1, eyes: 'glow', glow: K.eyeRed, mouth, bloodMouth: true, hair: M.black, hairStyle: 'wild', ears: true });
   },
   arm(p, sk, _fr, i) {
-    arm(p, sk, i, { skin: M.pallid, sleeve: M.black, bell: 1.0, hand: 'talon', nails: M.bone });
+    arm(p, sk, i, { skin: M.pallid, sleeve: M.black, bell: 1.25, hand: 'talon', nails: M.bone, handScale: 0.92 });
     // shredded shirt cuff
     const w = sk.wr[i];
     p.limb(M.linen, along(sk.el[i], w, 0.88), add(w, 0, 1), sk.b.rArm[2] * 1.7, sk.b.rArm[2] * 2.1, { mid: 3 });

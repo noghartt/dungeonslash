@@ -84,7 +84,11 @@ const look = (f: Frame): Look => ({
     }
     // mange: the hide split over the ribs, red meat and rib bones showing
     const r0 = onTrunk(sk, 0.62, sk.b.chest * 0.38);
-    p.ball(M.meat, r0[0], r0[1], 8, 11, { mid: 2 });
+    // the chest torn open where the vestments split: a dark cavity, meat lips, the ribs bridging it
+    p.fill(K.void, [add(r0, -8, -12), add(r0, 1, -14), add(r0, 9, -9), add(r0, 10, 4), add(r0, 6, 13), add(r0, -3, 12), add(r0, -9, 5)]);
+    p.ball(M.meat, r0[0] + 1, r0[1] + 1, 6, 9, { mid: 1, bounce: false });
+    for (const [a, b] of [[[-8, -12], [1, -14]], [[1, -14], [9, -9]], [[9, -9], [10, 4]], [[10, 4], [6, 13]], [[6, 13], [-3, 12]], [[-3, 12], [-9, 5]], [[-9, 5], [-8, -12]]] as const)
+      p.limb(M.meat, add(r0, a[0], a[1]), add(r0, b[0], b[1]), 1.6, 1.4, { mid: 3 });
     for (let k = 0; k < 4; k++) {
       // ribs arching round the flank under the split hide
       const q = onTrunk(sk, 0.74 - k * 0.085, sk.b.chest * 0.38);
@@ -114,8 +118,10 @@ const look = (f: Frame): Look => ({
     const sh = sk.sh[i];
     const e = sk.el[i];
     const w = sk.wr[i];
-    furLimb(p, add(sh, -s * 3, -2), e, 9.5, 7.5, { mat: M.fur, seed: 20 + i });
-    furLimb(p, e, w, 7.5, 5, { mat: M.hide, seed: 30 + i, mid: 3 });
+    p.limb(M.fur, add(sh, -s * 3, -2), e, 9.5, 7.5, { mid: 3 });
+    tufts(p, add(sh, -s * 3, -2), e, 8.5, -s, { mat: M.fur, seed: 20 + i });
+    p.limb(M.hide, e, w, 7.5, 5, { mid: 3 });
+    tufts(p, e, w, 6, -s, { mat: M.hide, seed: 30 + i, n: 4 });
     // a lace cuff torn round the forearm
     if (fr.detail >= 1) p.limb(M.linen, along(e, w, 0.55), along(e, w, 0.7), 6, 5.5, { mid: 3 });
     hand(p, w, sk.hand[i], sk.b.hand * 1.25 * sk.handS[i], 'talon', M.hide, s, { nails: M.bone, rings: true });
@@ -136,7 +142,8 @@ export const VICAR_BEAST = humanoid({
     attack: 'claw',
     cast: 'scream',
     block: 'arms',
-    base: { bow: 0.38, nod: -0.2, jaw: 0.3, hip: -2, turn: 0.1, arm: [{ a: 0.42, b: -0.15, w: 0.2 }, { a: 0.36, b: 0.05, w: 0.1 }], leg: [{ a: 0.22, b: 0.25, fl: 0.85 }, { a: 0.26, b: 0.3, fl: 0.85 }] },
+    // the Cleric-Beast's hunch: one ringed claw dragging by the knee, the other raised before the chest
+    base: { bow: 0.42, nod: -0.25, jaw: 0.3, hip: -2.5, turn: 0.18, lean: -0.06, arm: [{ a: 0.22, b: -0.25, w: 0.15, fu: 1.05 }, { a: 0.95, b: 2.05, fu: 0.8, fl: 0.9, s: 1.15, w: -0.3 }], leg: [{ a: 0.22, b: 0.25, fl: 0.85 }, { a: 0.3, b: 0.35, fl: 0.8 }] },
     restless: 1.3,
   },
   look,

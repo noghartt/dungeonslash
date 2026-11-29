@@ -311,6 +311,8 @@ export interface ArmLook {
   thick?: number;
   /** extra: draw a leather bracer / cuff on the forearm */
   bracer?: Mat;
+  /** hand size multiplier */
+  handScale?: number;
 }
 
 /** A whole arm on the rig, shoulder to fingertips. */
@@ -364,7 +366,7 @@ export function arm(p: Painter, sk: Skel, i: 0 | 1, o: ArmLook): void {
     p.disc(K.void, w[0] + d.dx * r2 * 0.5, w[1] + d.dy * r2 * 0.5 + r2 * 0.4, wr, wr * 0.55);
   }
   if (!o.bare && !o.sleeve) p.limb(o.skin, e, w, r1, r2, { mid: 4 });
-  hand(p, w, sk.hand[i], b.hand * hs, o.hand ?? 'open', o.skin, side, { ...(o.nails ? { nails: o.nails } : {}), ...(o.rings ? { rings: true } : {}) });
+  hand(p, w, sk.hand[i], b.hand * hs * (o.handScale ?? 1), o.hand ?? 'open', o.skin, side, { ...(o.nails ? { nails: o.nails } : {}), ...(o.rings ? { rings: true } : {}) });
 }
 const dist2 = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
@@ -416,7 +418,7 @@ export function trunk(sk: Skel, o: { neck?: number; chest?: number; waist?: numb
   const ch = sk.chest;
   const up = dir(pel, ch);
   const L = up.len;
-  const at = (t: number, off: number): Pt => [pel[0] + up.dx * L * t + up.nx * off * -1, pel[1] + up.dy * L * t + up.ny * off * -1];
+  const at = (t: number, off: number): Pt => [pel[0] + up.dx * L * t + up.nx * off, pel[1] + up.dy * L * t + up.ny * off];
   const neck = o.neck ?? b.headW * 0.55;
   const chest = o.chest ?? b.chest;
   const waist = o.waist ?? b.waist;
@@ -445,7 +447,7 @@ export function trunk(sk: Skel, o: { neck?: number; chest?: number; waist?: numb
 export function onTrunk(sk: Skel, t: number, off = 0): Pt {
   const up = dir(sk.pelvis, sk.chest);
   const L = up.len;
-  return [sk.pelvis[0] + up.dx * L * t - up.nx * off, sk.pelvis[1] + up.dy * L * t - up.ny * off];
+  return [sk.pelvis[0] + up.dx * L * t + up.nx * off, sk.pelvis[1] + up.dy * L * t + up.ny * off];
 }
 
 /** Neck: a cylinder from inside the trunk up under the chin, with the chin's cast shadow on it. */
