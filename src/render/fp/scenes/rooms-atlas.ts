@@ -38,8 +38,8 @@ const length: Record<RoomType, number> = {
   exit: 8,
   boss: 9,
 };
-function placeMap(b: PlaceBiome, r: RoomType) {
-  const key = `${b}:${r}`,
+function placeMap(b: PlaceBiome, r: RoomType, w: number, variant: number) {
+  const key = `${b}:${r}:${w}:${variant}`,
     old = maps.get(key);
   if (old) return old;
   const o = ossuaryTex(),
@@ -51,21 +51,20 @@ function placeMap(b: PlaceBiome, r: RoomType) {
     window = oss ? o.loculi : cat ? c.window : [a.limpet_course, a.choir_grille];
   const apse = oss ? (r === 'exit' || r === 'treasure' ? o.door : o.niche) : cat ? c.apse : window,
     pier = oss ? o.bones : cat ? c.column : [a.limpet_course, a.tidal_ashlar];
-  const w = length[r],
-    rows = Array.from({ length: 7 }, (_, y) =>
-      Array.from({ length: w + 1 }, (_, x) => {
-        if (x === 0 || y === 0 || y === 6) return '#';
-        if (x === w) return y === 3 ? 'A' : y % 2 === 0 ? 'P' : 'W';
-        if (y === 1 || y === 5) {
-          if (x === 2 || x === w - 2) return 'P';
-          if (x % 2 === 1) return 'W';
-          if (r !== 'boss' && r !== 'shrine' && r !== 'event') return '#';
-        }
-        if (r === 'exit' && x === w - 1 && y === 3) return 'u';
-        if (x === w - 1 && y === 4) return 'o';
-        return y === 3 ? 'c' : '.';
-      }).join(''),
-    );
+  const rows = Array.from({ length: 7 }, (_, y) =>
+    Array.from({ length: w + 1 }, (_, x) => {
+      if (x === 0 || y === 0 || y === 6) return '#';
+      if (x === w) return y === 3 ? 'A' : y % 2 === 0 ? 'P' : 'W';
+      if (y === 1 || y === 5) {
+        if (x === 2 || x === w - 2) return 'P';
+        if ((x + variant + (y === 1 ? 0 : variant >> 1)) % 2 === 1) return 'W';
+        if (r !== 'boss' && r !== 'shrine' && r !== 'event') return '#';
+      }
+      if (r === 'exit' && x === w - 1 && y === 3) return 'u';
+      if (x === w - 1 && y === 4) return 'o';
+      return y === 3 ? 'c' : '.';
+    }).join(''),
+  );
   const floor = aged(oss ? o.floor : cat ? c.floor : a.flooded_flags, cat ? 2 : 1),
     ceiling = aged(oss ? o.ceiling : cat ? c.ceiling : a.cistern_vault, 2);
   const map = buildFpMap({
@@ -100,6 +99,13 @@ const titles: Record<RoomType, string> = {
   boss: 'Throne of the last sacrament',
 };
 export interface PlaceState {
+  seed?: number;
+  variant?: number;
+  detail?: { opened?: boolean; used?: boolean; sprung?: boolean; cleared?: boolean; boss?: string; curio?: string };
+  /** The game supplies its carried light after staging. */
+  heroLight?: false;
+  /** Default reserves all four battle ranks; galleries can move dressing forward. */
+  combatLane?: boolean;
   heroColor?: RGB;
   /** cumulative blood, normalized 0..1 */ gore?: number;
 }
@@ -164,29 +170,39 @@ function grounded(st: Stage, key: string, blood: number, footprints: readonly Fo
   decalCache.set(k, st.decals);
 }
 export function stagePlace(b: PlaceBiome, r: RoomType, light: number, tMs: number, state: PlaceState = {}): Stage {
-  const map = placeMap(b, r),
+  const battle = state.combatLane !== false,
+    detail = state.detail ?? {};
+  let motif = 0;
+  for (const ch of `${detail.boss ?? ''}:${detail.curio ?? ''}`) motif = (motif * 31 + ch.charCodeAt(0)) | 0;
+  const variant =
+    state.variant === undefined && state.seed === undefined && !detail.boss && !detail.curio
+      ? 0
+      : (state.variant ?? hash3(state.seed ?? 0, motif, 31)) & 3;
+  const width = battle ? Math.max(9, length[r]) : length[r];
+  const map = placeMap(b, r, width, variant),
     st = new Stage(map, PLACE_CAMERA, light, tMs),
-    end = length[r] - 0.64,
+    end = width - 0.64,
     y = 3.5;
   const oss = b === 'ossuary',
     cat = b === 'crimson_cathedral',
     tide = !oss && !cat,
     h = map.wallHeight;
-  st.hero(state.heroColor ?? LIGHT.lantern, { power: 0.45 });
+  if (state.heroLight !== false) st.hero(state.heroColor ?? LIGHT.lantern, { power: 0.45 });
   const object = (id: Carving, x: number, lane = 0) => st.put((p) => carving(id, p, h * 100), x, y + lane);
   const arch = (x: number) => st.put((p) => choirScreen(p, cat ? 'rust' : oss ? 'stone' : 'teal', Math.min(220, h * 100)), x, y);
-  const debrisLane = ROOM_TYPES.indexOf(r) % 2 ? -1.05 : 1.07;
-  object('fallen_masonry', 3.53, debrisLane);
-  arch(3.05);
+  const debrisLane = ((ROOM_TYPES.indexOf(r) + variant) % 2 ? -1 : 1) * (battle ? 1.55 : 1.06);
+  const debrisX = battle ? 4.35 : 3.53;
+  object('fallen_masonry', debrisX, debrisLane);
+  if (!battle) arch(3.05);
   arch(end - 0.15);
   // Each church has a different liturgical focus, framing the room's own activity.
   if (tide && r !== 'boss') object('tide_bell', end, 0.89);
   if (cat) st.prop('banner', end + 0.4, y + 0.92, h - 0.18);
   if (oss) st.prop('coffin_upright', end, y + 0.91);
-  const x = Math.min(4.28, end - 1.15);
+  const x = battle ? 7.09 + variant * 0.065 : Math.min(4.28, end - 1.15);
   switch (r) {
     case 'combat':
-      st.prop('coffin_broken', x, y - 0.67);
+      st.prop(detail.cleared ? 'coffin_lying' : 'coffin_broken', x, y - 0.67);
       st.prop('bone_pile', x + 0.4, y + 0.48);
       break;
     case 'elite':
@@ -194,8 +210,8 @@ export function stagePlace(b: PlaceBiome, r: RoomType, light: number, tMs: numbe
       object('stake_bed', x + 0.3, 0.58);
       break;
     case 'treasure':
-      st.prop('chest_open', x, y);
-      st.prop('coin_pile', x - 0.24, y - 0.28);
+      st.prop((detail.opened ?? !battle) ? 'chest_open' : 'chest', x, y);
+      if (detail.opened ?? !battle) st.prop('coin_pile', x - 0.24, y - 0.28);
       st.prop('chalice', x - 0.31, y + 0.32);
       st.prop('chest', end, y - 0.75);
       break;
@@ -205,15 +221,16 @@ export function stagePlace(b: PlaceBiome, r: RoomType, light: number, tMs: numbe
       st.prop('skull', x - 0.16, y - 0.36, 1.12);
       break;
     case 'trap':
-      for (let i = 0; i < 3; i++) object('stake_bed', x - 0.45 + i * 0.83, i % 2 ? 0.51 : -0.51);
+      for (let i = 0; i < 3; i++)
+        object(detail.sprung ? 'fallen_masonry' : 'stake_bed', x - 0.45 + i * 0.83, i % 2 ? 0.51 : -0.51);
       st.prop('hook', x + 0.3, y, h - 0.18);
       break;
     case 'shrine':
       st.fixture('weeping_saint', x + 0.25, y, 0, { guttering: true });
-      st.prop('blood_bowl', x - 0.16, y - 0.57);
+      st.prop(detail.used ? 'skull' : 'blood_bowl', x - 0.16, y - 0.57);
       break;
     case 'rest':
-      st.flame('campfire', x, y - 0.22, 0, { pot: true, power: 1.4 });
+      if (!detail.used) st.flame('campfire', x, y - 0.22, 0, { pot: true, power: 1.4 });
       st.prop('bedroll', x + 0.15, y + 0.56);
       st.prop('ration', x - 0.33, y + 0.42);
       break;
@@ -306,14 +323,27 @@ export function stagePlace(b: PlaceBiome, r: RoomType, light: number, tMs: numbe
       [x, y - 0.65, 7],
     ],
   };
-  grounded(st, `${b}:${r}`, state.gore ?? 0, [
+  grounded(st, `${b}:${r}:${battle}:${variant}`, state.gore ?? 0, [
     [end, y + 0.91, tide ? 29 : oss ? 13 : 3],
     [x - 0.12, y + (r === 'rest' ? 0.81 : -0.82), 8],
-    [3.53, y + debrisLane, 25],
+    [debrisX, y + debrisLane, 25],
     ...contacts[r],
   ]);
   return st;
 }
+export const BATTLE_LANE_STUDY: FpSceneDef = {
+  id: 'abbey_watch_crossing',
+  label: 'Drowned Abbey · cleared watch station · battle staging with four unobstructed ranks',
+  animated: false,
+  compose(t) {
+    return {
+      scene: stagePlace('drowned_abbey', 'combat', 68, t, { detail: { cleared: true }, variant: 1 }).scene(
+        placeFog('drowned_abbey'),
+      ),
+      overlay() {},
+    };
+  },
+};
 export const AMBIENCE_STUDIES: FpSceneDef[] = (
   [
     ['witchlight', 25, LIGHT.ghost, 0.35],
@@ -326,7 +356,9 @@ export const AMBIENCE_STUDIES: FpSceneDef[] = (
   animated: false,
   compose(t) {
     return {
-      scene: stagePlace('drowned_abbey', 'combat', light, t, { heroColor, gore }).scene(placeFog('drowned_abbey')),
+      scene: stagePlace('drowned_abbey', 'combat', light, t, { heroColor, gore, combatLane: false }).scene(
+        placeFog('drowned_abbey'),
+      ),
       overlay() {},
     };
   },
@@ -337,7 +369,7 @@ export const ATLAS_SCENES: FpSceneDef[] = PLACE_BIOMES.flatMap((b) =>
     label: `${b.replaceAll('_', ' ')} · ${titles[r]}`,
     animated: false,
     compose(t: number) {
-      const st = stagePlace(b, r, 55, t, { gore: ['elite', 'trap', 'boss'].includes(r) ? 0.85 : 0.09 });
+      const st = stagePlace(b, r, 55, t, { combatLane: false, gore: ['elite', 'trap', 'boss'].includes(r) ? 0.85 : 0.09 });
       return { scene: st.scene(placeFog(b)), overlay() {} };
     },
   })),

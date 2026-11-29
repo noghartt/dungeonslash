@@ -25,7 +25,7 @@ import {
 } from './index';
 
 import { gravenholdCauseway } from './causeway';
-import { ATLAS_SCENES, AMBIENCE_STUDIES } from '../scenes/rooms-atlas';
+import { ATLAS_SCENES, AMBIENCE_STUDIES, BATTLE_LANE_STUDY } from '../scenes/rooms-atlas';
 import { renderScene } from '../scenes/scene';
 import { abbeyTextures, ABBEY_TEXTURE_IDS } from './abbey';
 import { carving } from '../scenes/rooms-carvings';
@@ -138,7 +138,7 @@ const CAT_LIT = CATHEDRAL_TEXTURE_IDS;
 
 export const fpCatalogEntries: GalleryEntry[] = [
   {id:'gravenhold_causeway',label:'Gravenhold · the drowned road to the candle gate',group:'rooms',w:FP_W,h:FP_H,scale:1,draw:ctx=>putBuffer(ctx,gravenholdCauseway())},
-  ...[...ATLAS_SCENES,...AMBIENCE_STUDIES].map((s): GalleryEntry => ({id:s.id,label:s.label,group:'rooms',w:FP_W,h:FP_H,scale:1,draw:(ctx,t)=>putBuffer(ctx,renderScene(s,t))})),
+  ...[...ATLAS_SCENES,...AMBIENCE_STUDIES,BATTLE_LANE_STUDY].map((s): GalleryEntry => ({id:s.id,label:s.label,group:'rooms',w:FP_W,h:FP_H,scale:1,draw:(ctx,t)=>putBuffer(ctx,renderScene(s,t))})),
   ...(['tide_bell','stake_bed','scriptorium','pilgrim_ladder','fallen_masonry'] as const).map((id): GalleryEntry => {const buf=carving(id,120).buf;return {id,label:id.replaceAll('_',' '),group:'props',w:buf.w,h:buf.h,scale:2,draw:ctx=>putBuffer(ctx,buf)};}),
   {
     id: 'ossuary_sample_wall',
