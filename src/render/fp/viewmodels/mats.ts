@@ -24,30 +24,34 @@ export function r(...refs: string[]): readonly number[] {
 }
 
 export const RAMP = {
-  steel: r('night.0', 'night.1', 'steel.1', 'steel.2', 'steel.3', 'steel.4', 'steel.5', 'steel.6', 'steel.7'),
+  steel: r('night.0', 'night.1', 'night.2', 'steel.2', 'steel.3', 'steel.4', 'steel.5', 'steel.6'),
   /** a blade: dark core, the bright steps only come from the edge streak */
-  blade: r('night.1', 'night.2', 'steel.2', 'steel.3', 'steel.4', 'steel.5', 'steel.6'),
+  blade: r('night.0', 'night.1', 'night.2', 'steel.2', 'steel.3', 'steel.4', 'steel.5'),
+  mail: r('night.0', 'night.1', 'night.2', 'night.3', 'night.4', 'steel.4'),
+  blackened: r('night.0', 'night.0', 'night.1', 'stone.2', 'stone.3', 'night.4', 'night.6'),
+  moonglass: r('night.1', 'teal.1', 'teal.2', 'teal.3', 'teal.4', 'teal.5', 'teal.6'),
+  bloodSteel: r('night.0', 'blood.0', 'blood.1', 'steel.2', 'steel.3', 'steel.4', 'steel.5'),
   iron: r('night.0', 'night.1', 'stone.2', 'steel.1', 'steel.2', 'steel.3', 'steel.4'),
   rustIron: r('night.0', 'rust.0', 'rust.1', 'rust.2', 'rust.3', 'rust.4'),
   silver: r('night.1', 'night.2', 'night.4', 'steel.4', 'steel.5', 'steel.6', 'steel.7', 'steel.8'),
-  brass: r('rust.0', 'gold.0', 'gold.1', 'gold.2', 'gold.3', 'gold.4'),
-  gilt: r('rust.0', 'gold.0', 'gold.1', 'gold.2', 'gold.3', 'gold.4', 'gold.5'),
-  leather: r('night.0', 'stone.1', 'rust.0', 'rust.1', 'rust.2', 'rust.3'),
-  darkLeather: r('night.0', 'night.1', 'stone.2', 'stone.3', 'stone.4', 'stone.5'),
-  hunterLeather: r('night.0', 'night.1', 'stone.2', 'rust.1', 'rust.2', 'rust.3'),
+  brass: r('night.0', 'rust.0', 'rust.1', 'gold.1', 'rust.4', 'gold.2', 'gold.3'),
+  gilt: r('night.0', 'rust.0', 'gold.0', 'gold.1', 'gold.2', 'gold.3', 'gold.4'),
+  leather: r('night.0', 'night.1', 'stone.1', 'rust.0', 'rust.1', 'rust.2', 'rust.3'),
+  darkLeather: r('night.0', 'night.1', 'stone.1', 'stone.2', 'stone.3', 'stone.4'),
+  hunterLeather: r('night.0', 'night.1', 'stone.1', 'stone.2', 'stone.3', 'rust.1', 'rust.2'),
   redLeather: r('night.0', 'blood.0', 'blood.1', 'blood.2', 'blood.3'),
   wood: r('night.0', 'rust.0', 'rust.1', 'rust.2', 'rust.3', 'rust.4'),
   darkWood: r('night.0', 'stone.1', 'rust.0', 'rust.1', 'rust.2'),
   ash: r('rust.0', 'rust.1', 'bone.0', 'bone.1', 'bone.2', 'bone.3'),
   bone: r('stone.2', 'bone.0', 'bone.1', 'bone.2', 'bone.3', 'bone.4', 'bone.5', 'bone.6'),
-  flesh: r('violet.0', 'flesh.0', 'flesh.1', 'flesh.2', 'flesh.3', 'flesh.4'),
+  flesh: r('night.0', 'violet.0', 'flesh.0', 'flesh.1', 'flesh.2', 'flesh.3', 'flesh.4'),
   deadFlesh: r('night.1', 'stone.3', 'flesh.0', 'flesh.1', 'stone.7', 'flesh.3'),
   meat: r('blood.0', 'blood.1', 'blood.2', 'flesh.1', 'blood.4', 'flesh.2'),
   linen: r('stone.2', 'bone.0', 'bone.1', 'bone.2', 'bone.3', 'bone.4', 'bone.5'),
   dirtyLinen: r('stone.2', 'bone.0', 'bone.1', 'bone.2', 'bone.3', 'bone.4'),
   canvas: r('night.0', 'rust.0', 'rust.1', 'bone.1', 'bone.2', 'bone.3'),
-  wool: r('night.0', 'night.1', 'stone.2', 'stone.3', 'stone.4', 'stone.5', 'stone.6'),
-  coat: r('night.0', 'night.1', 'night.2', 'stone.3', 'stone.4', 'stone.5'),
+  wool: r('night.0', 'night.1', 'stone.1', 'stone.2', 'stone.3', 'stone.4', 'stone.5'),
+  coat: r('night.0', 'night.1', 'night.2', 'stone.2', 'stone.3', 'stone.4'),
   violetSilk: r('night.0', 'violet.0', 'violet.1', 'violet.2', 'violet.3', 'violet.4'),
   crimson: r('night.0', 'blood.0', 'blood.1', 'blood.2', 'blood.3', 'blood.4'),
   rags: r('night.0', 'stone.1', 'rust.0', 'bone.0', 'bone.1', 'bone.2'),
@@ -173,12 +177,20 @@ export function stitch(p: Paint, d: number, along: number, ramp: readonly number
 /** Rust and pitting on metal: `amount` 0..1. Swaps to the rust ramp in blotches, pits elsewhere. */
 export function rust(p: Paint, amount: number, seed: number): void {
   if (amount <= 0.02) return;
-  const n = fbm2(p.u * 0.9 + seed * 0.13, p.v * 0.45, seed, 3);
-  if (n > 1 - amount * 0.62) {
+  // rust gathers in a few patches (a low-frequency mask) and eats outward from their middles
+  const patch = fbm2(p.u * 0.35 + seed * 0.13, p.v * 0.16, seed, 2);
+  // nowhere near a patch: skip the fine noise (most pixels)
+  const n = patch * 0.65 + 0.35 < 0.96 - amount * 0.62 ? 0 : fbm2(p.u * 1.1 + seed * 0.7, p.v * 0.6, seed + 7, 3);
+  const k = patch * 0.65 + n * 0.35;
+  if (k > 1.02 - amount * 0.62) {
     p.ramp = RAMP.rustIron;
     p.l = p.l * 0.85 + (n - 0.5) * 0.3;
-  } else if (n > 1 - amount * 0.78) p.l -= 0.14;
-  if (amount > 0.3 && hash3(Math.floor(p.u * p.px), Math.floor(p.v * p.px), seed) % 23 === 0) p.l -= 0.22;
+  } else if (k > 0.96 - amount * 0.62) p.l -= 0.16;
+  // pitting: scattered dark pocks, each with a lit lip
+  if (amount > 0.15) {
+    const h = hash3(Math.floor(p.u * p.px * 0.5), Math.floor(p.v * p.px * 0.5), seed);
+    if (h % 61 < amount * 8) p.l -= 0.22;
+  }
 }
 
 /** Scratches on a blade: short diagonal nicks, deterministic per seed. */
@@ -202,6 +214,8 @@ export function scratches(p: Paint, seed: number, density = 1): void {
  */
 export function bloodStain(p: Paint, t: number, amount: number, seed: number): boolean {
   if (amount <= 0.02) return false;
+  // far from the wet end no noise can reach it
+  if (t < 1 - amount * 1.15 - 0.2) return false;
   const n = fbm2(p.u * 0.8 + seed * 0.31, p.v * 0.28 - seed, seed + 11, 3);
   // runs: thin streaks trailing back from the wet end
   const run = valueNoise2(p.u * 2.6, seed * 0.7, seed + 2);

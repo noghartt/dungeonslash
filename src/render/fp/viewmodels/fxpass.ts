@@ -111,7 +111,8 @@ export function drips(t: FxTarget, x0: number, y0: number, x1: number, y1: numbe
 export function aura(t: FxTarget, tag: Uint8Array, which: number, ramp: readonly number[], strength: number, cel: number, seed: number): void {
   const { buf } = t;
   const { w, h } = buf;
-  const rings = strength > 0.75 ? 3 : strength > 0.4 ? 2 : 1;
+  // one ring hugging the metal, a second sparse one for a strong charge: the steel must still read
+  const rings = strength > 0.8 ? 2 : 1;
   // distance transform (chamfer, small radius) from tagged pixels through empty space
   const INF = 99;
   const d = new Uint8Array(w * h).fill(INF);
@@ -159,9 +160,9 @@ export function aura(t: FxTarget, tag: Uint8Array, which: number, ramp: readonly
       const wave = fbm2(x * 0.08 + cel * 0.11, y * 0.08 - cel * 0.07, seed, 2);
       const reach = rings * (0.55 + 0.75 * wave) * (0.6 + 0.4 * strength);
       if (dist > reach + 1) continue;
-      const last = dist >= reach;
-      if (last && bayer4(x, y) > 0.5) continue;
-      put(t, x, y, ramp[Math.max(1, 5 - dist)]!);
+      const last = dist >= reach || dist >= rings;
+      if (bayer4(x, y) > (last ? 0.34 : 0.72)) continue;
+      put(t, x, y, ramp[dist <= 1 ? 4 : 3]!);
     }
   }
 }
@@ -318,9 +319,9 @@ export function smear(t: FxTarget, segs: readonly (readonly [number, number, num
   for (let i = 0; i + 1 < n; i++) {
     const a = segs[i]!;
     const b = segs[i + 1]!;
-    // older steps keep only the outer part of the edge
-    const ka = Math.pow(1 - i / (n - 1), 1.3) * 0.88;
-    const kb = Math.pow(1 - (i + 1) / (n - 1), 1.3) * 0.88;
+    // a crescent: nothing at the tail, full width at the head; the tip side (outer edge) stays put
+    const ka = 1 - Math.pow(i / (n - 1), 0.8);
+    const kb = 1 - Math.pow((i + 1) / (n - 1), 0.8);
     const quad: [number, number][] = [
       [a[0] + (a[2] - a[0]) * ka, a[1] + (a[3] - a[1]) * ka],
       [a[2], a[3]],
@@ -328,18 +329,44 @@ export function smear(t: FxTarget, segs: readonly (readonly [number, number, num
       [b[0] + (b[2] - b[0]) * kb, b[1] + (b[3] - b[1]) * kb],
     ];
     const age = (i + 1) / (n - 1);
-    const c = age > 0.72 ? lead : age > 0.3 ? body : trail;
+    const c = age > 0.7 ? lead : age > 0.3 ? body : trail;
+    // the oldest third of the arc breaks up (ordered dither), the rest is opaque
+    const thin = age < 0.34 ? 0.3 + age * 1.6 : 2;
     buf.fillPolygon(quad.map(([x, y]): [number, number] => [Math.round(x), Math.round(y)]), (x, y) => {
+      if (thin < 1 && bayer4(x, y) > thin) return 0;
       if (x >= 0 && y >= 0 && x < buf.w && y < buf.h) t.emissive[y * buf.w + x] = 255;
       return c;
     });
+    // the tip's path is always a stroke of its own, swelling from a point at the tail to a few px at the head,
+    // so an arc seen edge-on (an overhead cut) still reads
+    const r0 = 0.4 + 2.6 * Math.pow(i / (n - 1), 1.1);
+    const r1 = 0.4 + 2.6 * Math.pow((i + 1) / (n - 1), 1.1);
+    const steps = Math.max(1, Math.ceil(Math.hypot(b[2] - a[2], b[3] - a[3])));
+    for (let k = 0; k <= steps; k++) {
+      const u = k / steps;
+      const cx = a[2] + (b[2] - a[2]) * u;
+      const cy = a[3] + (b[3] - a[3]) * u;
+      const rr = r0 + (r1 - r0) * u;
+      const R = Math.ceil(rr);
+      for (let dy = -R; dy <= R; dy++) {
+        for (let dx = -R; dx <= R; dx++) {
+          if (dx * dx + dy * dy > rr * rr + 0.3) continue;
+          const x = Math.round(cx + dx);
+          const y = Math.round(cy + dy);
+          if (x < 0 || y < 0 || x >= buf.w || y >= buf.h) continue;
+          if (thin < 1 && bayer4(x, y) > thin) continue;
+          buf.data[y * buf.w + x] = c;
+          t.emissive[y * buf.w + x] = 255;
+        }
+      }
+    }
   }
 }
 
 /** An orb of gathering power: ink or white core, rings, orbiting motes. `k` 0..1 = charge. */
 export function orb(t: FxTarget, x: number, y: number, k: number, cel: number, seed: number, el: FpElement): void {
   const ramp = glowRamp(ELEMENT_STYLE[el].ramp);
-  const r = 2 + k * 7;
+  const r = 3 + k * 11;
   const R = Math.ceil(r + 3);
   for (let dy = -R; dy <= R; dy++) {
     for (let dx = -R; dx <= R; dx++) {
@@ -360,9 +387,9 @@ export function orb(t: FxTarget, x: number, y: number, k: number, cel: number, s
       put(t, px, py, c);
     }
   }
-  for (let j = 0; j < 4 + Math.round(k * 5); j++) {
+  for (let j = 0; j < 5 + Math.round(k * 8); j++) {
     const a = cel * (0.5 + (j % 3) * 0.17) + j * 1.7 + seed;
-    const rr = r + 3 + (j % 4) * 2.2 * (1.2 - k * 0.5);
+    const rr = r + 4 + (j % 4) * 3.4 * (1.3 - k * 0.5);
     put(t, x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.7, ramp[j % 2 ? 6 : 5]!);
     put(t, x + Math.cos(a - 0.25) * rr, y + Math.sin(a - 0.25) * rr * 0.7, ramp[3]!, false);
   }
