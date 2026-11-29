@@ -36,7 +36,7 @@ export interface FpFog {
 
 /** Fog presets per biome (STYLE.md §5) and `none` for debug views. */
 export const FOG: { readonly ossuary: FpFog; readonly crimson_cathedral: FpFog; readonly none: FpFog } = {
-  ossuary: { color: PAL.stone[2]!, voidColor: PAL.stone[1]!, start: 3.2, end: 10.5, max: 0.88, floor: 0.3, floorHeight: 0.4, steps: 5, edge: 0.35 },
+  ossuary: { color: PAL.night[2]!, voidColor: PAL.night[1]!, start: 3.2, end: 10.5, max: 0.88, floor: 0.3, floorHeight: 0.4, steps: 5, edge: 0.35 },
   crimson_cathedral: { color: PAL.violet[0]!, voidColor: PAL.stone[1]!, start: 4, end: 13, max: 0.85, floor: 0.2, floorHeight: 0.5, steps: 5, edge: 0.35 },
   none: { start: 1e8, end: 2e8, max: 0, floor: 0 },
 };

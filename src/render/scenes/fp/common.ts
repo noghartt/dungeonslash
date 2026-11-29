@@ -20,16 +20,26 @@ export function addHeroLight(st: Stage, look: HeroLook, clip?: PlayingClip | nul
   const light = st.light;
   const l = heroLight(light, st.camera, st.tMs, look.light.color);
   if (l) {
-    const eye: FpLightEx = { ...l, radius: l.radius * look.light.reach, intensity: (l.intensity ?? 1) * 0.9 * look.light.power, flicker: look.light.flicker, falloff: 1.0 };
+    const eye: FpLightEx = { ...l, radius: l.radius * look.light.reach, intensity: (l.intensity ?? 1) * 1.15 * look.light.power, flicker: look.light.flicker, falloff: 1.0 };
     st.lights.push(eye);
-    const carriesLeft = look.off === 'torch' || look.off === 'lantern';
-    const carriesRight = look.main === 'torch' || look.main === 'lantern';
-    if (carriesLeft || carriesRight) {
-      const hand = ahead(st.camera, 0.3, carriesLeft ? -0.45 : 0.45);
-      const k = Math.min(1, light / 50);
-      const held: FpLightEx = { x: hand.x, y: hand.y, z: 0.5, radius: (1.6 + 1.8 * k) * look.light.reach, color: look.light.color, intensity: (0.55 + 0.5 * k) * look.light.power, flicker: look.light.flicker, seed: 2, falloff: 1.3, shadow: false };
-      st.lights.push(held);
-    }
+    // the flame itself: in the hand that holds a light source, else at the belt on the left
+    const carriesRight = (look.main === 'torch' || look.main === 'lantern') && !(look.off === 'torch' || look.off === 'lantern');
+    const held = look.off === 'torch' || look.off === 'lantern' || carriesRight;
+    const hand = ahead(st.camera, 0.3, carriesRight ? 0.45 : -0.45);
+    const k = Math.min(1, light / 50);
+    const flame: FpLightEx = {
+      x: hand.x,
+      y: hand.y,
+      z: held ? 0.5 : 0.3,
+      radius: (1.6 + 1.8 * k) * look.light.reach,
+      color: look.light.color,
+      intensity: (0.55 + 0.5 * k) * look.light.power * (held ? 1 : 0.7),
+      flicker: look.light.flicker,
+      seed: 2,
+      falloff: 1.3,
+      shadow: false,
+    };
+    st.lights.push(flame);
   }
   // an oiled / blessed blade throws its own colour on the room while it swings
   const glow = enchantLight(look);

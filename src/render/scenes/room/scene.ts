@@ -20,6 +20,11 @@ import { drawHero, heroLookOf, type HeroLook, type PlayingClip } from '../fp/her
 import { placeFog, placeKey, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
 
 const WALK_MS = 900;
+/**
+ * Outside a fight the view is framed a little lower in the screen: the prompt panel hangs in the upper half, the
+ * room's centrepiece stands on the floor just under it.
+ */
+const ROOM_HORIZON = GAME_HORIZON + 14;
 /** how far back (cells) the step into a room starts */
 const WALK_BACK = 0.28;
 const HURT_MS = 380;
@@ -146,13 +151,14 @@ export class RoomScene implements Scene {
       st.sprites.push({ sprite: enemySprite('mimic', { rank: 2, pose: 'idle', tMs: t, seed: run.room.seed }), x: st.camera.x + dist, y: st.camera.y, actor: true });
     }
 
+    st.camera = { ...st.camera, horizon: ROOM_HORIZON };
     // the step into the room: the camera comes forward with a head bob
     if (walking) {
       const p = Math.min(1, (t - this.walkStart) / WALK_MS);
       const ease = 1 - (1 - p) * (1 - p);
       const back = WALK_BACK * (1 - ease);
       const bob = Math.round(Math.sin(p * Math.PI * 3) * 2 * (1 - p));
-      st.camera = { ...st.camera, x: st.camera.x - Math.cos(st.camera.angle) * back, y: st.camera.y - Math.sin(st.camera.angle) * back, horizon: (st.camera.horizon ?? GAME_HORIZON) + bob };
+      st.camera = { ...st.camera, x: st.camera.x - Math.cos(st.camera.angle) * back, y: st.camera.y - Math.sin(st.camera.angle) * back, horizon: ROOM_HORIZON + bob };
     }
 
     const hurt = t - this.hurtAt < HURT_MS;

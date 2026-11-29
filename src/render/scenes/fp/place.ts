@@ -11,9 +11,9 @@ import { bossForDepth } from '../../../data/dungeons';
 import type { DungeonId, RoomType } from '../../../data/ids';
 import type { GameState } from '../../../sim/types';
 import type { RGB } from '../../pixel/light';
-import type { FpCamera, FpFog, FpLightEx, FpMap } from '../../fp/core';
+import type { FpCamera, FpFog, FpMap } from '../../fp/core';
 import type { Stage } from '../../fp/scenes/kit';
-import { PLACE_BIOMES, PLACE_CAMERA, placeFog as atlasFog, stagePlace as atlasPlace, type PlaceBiome } from '../../fp/scenes/rooms-atlas';
+import { PLACE_BIOMES, PLACE_CAMERA, placeFog as atlasFog, stagePlace as atlasPlace, type PlaceBiome, type PlaceState } from '../../fp/scenes/rooms-atlas';
 import { GAME_H, GAME_HORIZON, GAME_W } from './frame';
 
 export interface PlaceSpec {
@@ -29,6 +29,11 @@ export interface PlaceSpec {
   cleared?: boolean;
   curio?: string;
   boss?: string;
+  /**
+   * A fight is (or may be) staged here: the floor down the middle is kept free for the battle fan (RANK_DIST /
+   * RANK_LANE) and the room's dressing stands beyond it. Rooms without a fight bring their centrepiece close.
+   */
+  lane?: boolean;
 }
 
 /** The place of the room the hero is in (between rooms: a corridor of the run's dungeon). */
@@ -52,6 +57,8 @@ export function placeOf(s: GameState, fallbackType: RoomType = 'combat'): PlaceS
   if (d?.type === 'shrine') spec.used = d.used !== null;
   if (d?.type === 'rest') spec.used = d.rested;
   if (room && (room.phase === 'loot' || room.phase === 'done') && (room.type === 'combat' || room.type === 'elite' || room.type === 'boss')) spec.cleared = true;
+  // the room looks the same before, during and after its fight
+  spec.lane = !!room?.combat || FIGHT_ROOMS.has(roomType) || (d?.type === 'treasure' && d.mimic && d.mimicRevealed);
   if (roomType === 'boss') {
     try {
       spec.boss = bossFight ?? bossForDepth(dungeon, depth);
@@ -63,7 +70,7 @@ export function placeOf(s: GameState, fallbackType: RoomType = 'combat'): PlaceS
 }
 
 export function placeKey(p: PlaceSpec): string {
-  return `${p.dungeon}|${p.roomType}|${p.depth}|${p.variant}|${p.seed}|${p.opened ? 1 : 0}${p.used ? 1 : 0}${p.sprung ? 1 : 0}${p.cleared ? 1 : 0}|${p.curio ?? ''}|${p.boss ?? ''}`;
+  return `${p.dungeon}|${p.roomType}|${p.depth}|${p.variant}|${p.seed}|${p.opened ? 1 : 0}${p.used ? 1 : 0}${p.sprung ? 1 : 0}${p.cleared ? 1 : 0}${p.lane ? 1 : 0}|${p.curio ?? ''}|${p.boss ?? ''}`;
 }
 
 export interface PlaceOptions {
@@ -73,12 +80,12 @@ export interface PlaceOptions {
   gore?: number;
 }
 
-const biomeOf = (d: DungeonId): PlaceBiome => (PLACE_BIOMES as readonly string[]).includes(d) ? (d as PlaceBiome) : 'ossuary';
+const biomeOf = (d: DungeonId): PlaceBiome => ((PLACE_BIOMES as readonly string[]).includes(d) ? (d as PlaceBiome) : 'ossuary');
 
-/** Rooms where a fight is staged: the battle fan (RANK_DIST / RANK_LANE) needs the floor down the middle. */
+/** Rooms where a fight is staged. */
 const FIGHT_ROOMS: ReadonlySet<RoomType> = new Set<RoomType>(['combat', 'elite', 'boss']);
 /** The lane the fan stands in: this far ahead of the camera, this far to either side of its axis (cells). */
-export const LANE = { ahead: 5.3, side: 0.95 } as const;
+export const LANE = { ahead: 5.2, side: 0.95 } as const;
 
 /** Distance fog of the place. */
 export function placeFog(p: PlaceSpec): FpFog {
@@ -90,45 +97,35 @@ export function placeCamera(_p: PlaceSpec): FpCamera {
   return { ...PLACE_CAMERA, horizon: GAME_HORIZON, cx: GAME_W / 2 };
 }
 
-const maps = new Map<string, FpMap>();
+function atlasState(p: PlaceSpec, o: PlaceOptions): PlaceState {
+  const detail: NonNullable<PlaceState['detail']> = {};
+  if (p.opened !== undefined) detail.opened = p.opened;
+  if (p.used !== undefined) detail.used = p.used;
+  if (p.sprung !== undefined) detail.sprung = p.sprung;
+  if (p.cleared !== undefined) detail.cleared = p.cleared;
+  if (p.boss !== undefined) detail.boss = p.boss;
+  if (p.curio !== undefined) detail.curio = p.curio;
+  return {
+    seed: p.seed,
+    variant: p.variant,
+    detail,
+    // the scene adds the light of what the hero really carries
+    heroLight: false,
+    combatLane: p.lane === true,
+    ...(o.heroColor ? { heroColor: o.heroColor } : {}),
+    gore: o.gore ?? (p.cleared ? 0.5 : 0),
+  };
+}
 
 /** The map of the place (the gore world of a fight is built on it). */
 export function placeMap(p: PlaceSpec): FpMap {
-  const key = `${biomeOf(p.dungeon)}|${p.roomType}`;
-  let m = maps.get(key);
-  if (!m) {
-    m = atlasPlace(biomeOf(p.dungeon), p.roomType, 50, 0).map;
-    maps.set(key, m);
-  }
-  return m;
+  return atlasPlace(biomeOf(p.dungeon), p.roomType, 50, 0, atlasState(p, {})).map;
 }
 
 /**
  * The place staged for one frame: dressing and fixtures for the light band, framed for the game. The hero's own
  * light, enemies, gore and effects are added by the scene.
- *
- * Two things the atlas does for its catalog frames are undone here, because in the game they are the scene's:
- * its stand-in hero light (the scene adds the light of what the hero really carries), and, in rooms where a fight
- * is staged, floor dressing that stands in the lane of the battle fan.
  */
 export function stagePlace(p: PlaceSpec, light: number, tMs: number, o: PlaceOptions = {}): Stage {
-  const st = atlasPlace(biomeOf(p.dungeon), p.roomType, light, tMs, { ...(o.heroColor ? { heroColor: o.heroColor } : {}), gore: o.gore ?? (p.cleared ? 0.5 : 0) });
-  // the atlas's hero light is the first light it pushes (none at light 0)
-  if (light > 0 && st.lights.length > 0 && (st.lights[0] as FpLightEx).shadow === false && st.lights[0]!.seed === 7) st.lights.shift();
-  st.reframe(GAME_W, GAME_H, GAME_HORIZON);
-  if (FIGHT_ROOMS.has(p.roomType)) {
-    const cam = st.camera;
-    const fx = Math.cos(cam.angle);
-    const fy = Math.sin(cam.angle);
-    for (let i = st.sprites.length - 1; i >= 0; i--) {
-      const b = st.sprites[i]!;
-      // fog wisps drift through; what hangs from the vault or spans the hall as an arch stays
-      if (b.alpha !== undefined || (b.z ?? 0) > 0.45) continue;
-      const ahead = (b.x - cam.x) * fx + (b.y - cam.y) * fy;
-      const side = Math.abs(-(b.x - cam.x) * fy + (b.y - cam.y) * fx);
-      const halfWidth = (Math.max(b.sprite.ox, b.sprite.buf.w - b.sprite.ox) / b.sprite.pxPerUnit) * (b.scale ?? 1);
-      if (ahead > 0.4 && ahead < LANE.ahead && side < LANE.side && halfWidth < 1.2) st.sprites.splice(i, 1);
-    }
-  }
-  return st;
+  return atlasPlace(biomeOf(p.dungeon), p.roomType, light, tMs, atlasState(p, o)).reframe(GAME_W, GAME_H, GAME_HORIZON);
 }

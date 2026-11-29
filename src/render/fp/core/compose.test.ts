@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { PixelBuffer } from '../../pixel/buffer';
 import { AMBIENT, AMBIENT_ACTOR_FLOOR, LightMap } from '../../pixel/light';
-import { PAL, isOnPalette, rampOf } from '../../pixel/palette';
+import { PAL, PALETTE_U32, isOnPalette, quantizeKey, rampOf } from '../../pixel/palette';
+import { RELIGHT_BINS, RELIGHT_CLASSES, RELIGHT_MAX, paletteIndexLut, relightTable } from '../../pixel/relight';
+import { relightIndexTable } from './compose';
 import { quantize } from '../../pixel/post';
 import { FP_H, FP_W, TEX, type FpTexture } from '../types';
 import { FACING } from './camera';
@@ -123,15 +125,37 @@ describe('fog', () => {
     expect(ceilingSame).toBe(FP_W * 50);
   });
 
+  it('cold stone is night: stone in cold light resolves to the night ramp at its value; warm and neutral light do not', () => {
+    const t = relightIndexTable();
+    const idx = paletteIndexLut();
+    const at = (c: number, level: number, cls: number): number => PALETTE_U32[t[(idx[quantizeKey(c)]! * RELIGHT_BINS + Math.min(RELIGHT_BINS - 1, Math.floor((level / RELIGHT_MAX) * RELIGHT_BINS))) * RELIGHT_CLASSES + cls]!]!;
+    const COLD = 2;
+    for (const step of [3, 5, 7]) {
+      for (const level of [0.5, 0.9, 1.2]) {
+        const cold = at(PAL.stone[step]!, level, COLD);
+        expect(rampOf(cold)!.ramp, `stone[${step}] at ${level}`).toBe('night');
+        // the same value plane: within one ramp step of what the plain relight gives
+        const plain = relightTable()[(idx[quantizeKey(PAL.stone[step]!)]! * RELIGHT_BINS + Math.min(RELIGHT_BINS - 1, Math.floor((level / RELIGHT_MAX) * RELIGHT_BINS))) * RELIGHT_CLASSES + COLD]!;
+        expect(Math.abs(lum(cold) - lum(plain))).toBeLessThan(26);
+        expect(rampOf(at(PAL.stone[step]!, level, 0))!.ramp).toBe('stone');
+        expect(rampOf(at(PAL.stone[step]!, level, 1))!.ramp).not.toBe('night');
+      }
+    }
+    // ink stays ink, bone stays bone
+    expect(at(PAL.stone[0]!, 0.5, COLD)).toBe(PAL.stone[0]!);
+    expect(rampOf(at(PAL.bone[5]!, 0.4, COLD))!.ramp).not.toBe('night');
+  });
+
   it('fog tables: level 0 is the palette, the last level sits near the fog colour, and pitch-black ambient dims it', () => {
     const t = buildFogTable(PAL.stone[2]!, 0.9, 5);
     expect(t.table[rampIndex('bone', 5)]).toBe(PAL.bone[5]!);
     const far = t.table[5 * (t.table.length / 6) + rampIndex('bone', 5)]!;
     expect(rampOf(far)!.ramp).toBe('stone');
     expect(lum(far)).toBeLessThan(lum(PAL.stone[5]!));
-    expect(fogColorUnder(FOG.ossuary, AMBIENT.crypt)).toBe(PAL.stone[2]!);
-    expect(lum(fogColorUnder(FOG.ossuary, AMBIENT.pitch))).toBeLessThan(lum(PAL.stone[2]!) * 0.6);
-    expect(fogColorUnder(FOG.ossuary, AMBIENT.lit)).toBe(PAL.stone[2]!);
+    // the dungeon's fog is night (style rules v2 #5: distance moves to the fog colour, night[1–2])
+    expect(fogColorUnder(FOG.ossuary, AMBIENT.crypt)).toBe(PAL.night[2]!);
+    expect(lum(fogColorUnder(FOG.ossuary, AMBIENT.pitch))).toBeLessThan(lum(PAL.night[2]!) * 0.6);
+    expect(fogColorUnder(FOG.ossuary, AMBIENT.lit)).toBe(PAL.night[2]!);
   });
 });
 

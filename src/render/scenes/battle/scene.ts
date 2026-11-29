@@ -218,7 +218,7 @@ export class BattleScene implements Scene, Stage {
     const run = state.run;
     const room = run?.room;
     const s = settings.peek();
-    const place = placeOf(state, 'combat');
+    const place: PlaceSpec = { ...placeOf(state, 'combat'), lane: true };
     // while a fight runs the place does not change with the room's bookkeeping (cleared, opened…)
     const key = `${run?.id ?? ''}|${place.dungeon}|${place.depth}|${room?.nodeId ?? ''}|${place.roomType}|${place.variant}|${place.seed}|${place.boss ?? ''}|${room?.combat?.id ?? ''}|${s.gore}`;
     if (key === this.roomKey && this.place && this.gore) return;

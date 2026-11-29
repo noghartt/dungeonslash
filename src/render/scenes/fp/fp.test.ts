@@ -25,7 +25,7 @@ function heroOf(origin: 'templar' | 'hunter' | 'occultist' | 'gravedigger' = 'te
 
 const item = (baseId: string): ItemInstance => ({ id: `t_${baseId}`, baseId: getItemBase(baseId as never).id, ilvl: 1, rarity: 'common', affixes: [], stack: 1, rotated: false });
 
-const spec = (over: Partial<PlaceSpec> = {}): PlaceSpec => ({ dungeon: 'ossuary', roomType: 'combat', depth: 1, variant: 0, seed: 11, ...over });
+const spec = (over: Partial<PlaceSpec> = {}): PlaceSpec => ({ dungeon: 'ossuary', roomType: 'combat', depth: 1, variant: 0, seed: 11, lane: true, ...over });
 
 describe('game frame', () => {
   it('is the stage size, with the horizon a little below the middle', () => {
@@ -48,7 +48,7 @@ describe('places', () => {
     const frame = new GameFrame();
     for (const dungeon of DUNGEONS) {
       for (const roomType of ROOM_TYPES) {
-        const p = spec({ dungeon, roomType, seed: 3 + roomType.length });
+        const p = spec({ dungeon, roomType, seed: 3 + roomType.length, lane: roomType === 'combat' || roomType === 'elite' || roomType === 'boss' });
         const st = stagePlace(p, 70, 0);
         expect(st.map).toBe(placeMap(p));
         expect(st.camera.cx).toBe(GAME_W / 2);
@@ -79,7 +79,8 @@ describe('places', () => {
     const b = stagePlace(spec(), 70, 500);
     expect(b.sprites.length).toBe(a.sprites.length);
     expect(b.lights).toEqual(a.lights);
-    expect(placeMap(spec({ roomType: 'treasure' }))).not.toBe(placeMap(spec()));
+    expect(placeMap(spec({ roomType: 'treasure', lane: false }))).not.toBe(placeMap(spec()));
+    expect(placeMap(spec())).toBe(placeMap(spec()));
     expect(placeMap(spec({ dungeon: 'crimson_cathedral' }))).not.toBe(placeMap(spec()));
     expect(placeKey(spec({ opened: true }))).not.toBe(placeKey(spec()));
   });
@@ -101,7 +102,7 @@ describe('places', () => {
     expect(placeOf(s, 'boss').roomType).toBe('boss');
     s.run = { dungeon: 'crimson_cathedral', depth: 2, seed: 9, room: { nodeId: 'n', type: 'treasure', seed: 4, variant: 1, phase: 'prompt', detail: { type: 'treasure', eventId: 'e', locked: false, mimic: false, mimicRevealed: false, opened: true }, prompt: null, combat: null, loot: null, log: [] } } as never;
     const p = placeOf(s);
-    expect(p).toMatchObject({ dungeon: 'crimson_cathedral', depth: 2, roomType: 'treasure', seed: 4, variant: 1, opened: true });
+    expect(p).toMatchObject({ dungeon: 'crimson_cathedral', depth: 2, roomType: 'treasure', seed: 4, variant: 1, opened: true, lane: false });
   });
 });
 
@@ -223,7 +224,7 @@ describe('the hero in first person', () => {
     const st = stagePlace(spec(), 60, 0);
     const n = st.lights.length;
     addHeroLight(st, look);
-    expect(st.lights.length).toBe(n + 2); // the eye pool and the blade's glow
+    expect(st.lights.length).toBe(n + 3); // the eye pool, the flame and the blade's glow
   });
 
   it('clips: sim anims and limb-cliff hints map onto hero clips with a blow inside them', () => {
