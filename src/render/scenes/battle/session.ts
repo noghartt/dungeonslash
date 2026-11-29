@@ -107,6 +107,10 @@ function simEscalation(combat: CombatState): Escalation | null {
 }
 
 const COMMAND_TYPES: ReadonlySet<CombatEventType> = new Set<CombatEventType>(['commandQueued', 'commandRejected']);
+/** Animations that are a hireling DOING something (not flinching, walking or dying). */
+const COMPANY_ACTS: ReadonlySet<string> = new Set(['swing_light', 'swing_heavy', 'thrust', 'stab', 'shoot', 'throw', 'cast', 'guard', 'bite', 'claw', 'slam', 'breath', 'shriek', 'buff', 'use_item']);
+/** A hireling's stress gain is worth a log line from this many points on. */
+const COMPANY_STRESS_SAID = 5;
 
 export class BattleSession {
   /** the fight as presented; null when there is none */
@@ -140,6 +144,12 @@ export class BattleSession {
   readonly spent = signal<Record<string, number>>({});
   /** last gore event presented, `turn:kind:target` (tests) */
   readonly lastGore = signal('');
+  /**
+   * post-MVP hirelings (ADR 0030): what the company's plates animate, as counters per hireling that only go up —
+   * `act` (it struck, shot, tended: the plate lunges), `hurt` (a blow landed on it: the plate shakes), `mend` (it
+   * was healed). A plate re-runs its animation when its counter changes. Skipped actions count nothing.
+   */
+  readonly companyFx = signal<Record<CombatantId, { act: number; hurt: number; mend: number }>>({});
 
   private stage: Stage | null = null;
   private readonly presenter: Presenter;
@@ -207,6 +217,7 @@ export class BattleSession {
     this.outcome.value = null;
     this.spent.value = {};
     this.lastGore.value = '';
+    this.companyFx.value = {};
     this.log.value = [];
     this.escalation.value = null;
     const state = gameStore.get();
@@ -431,6 +442,9 @@ export class BattleSession {
         this.outcome.value = op.outcome;
         break;
       case 'anim':
+        // a hireling's own action: its plate lunges (the stage has no figure of it)
+        if (!instant && COMPANY_ACTS.has(op.anim) && findCombatant(view, op.actor)?.kind === 'hireling') this.companyBeat(op.actor, 'act');
+        break;
       case 'move':
         break;
       default:
@@ -450,7 +464,18 @@ export class BattleSession {
         if (e.delta > 0 && this.working && findCombatant(this.working, e.target)?.kind === 'hero') {
           const view = this.working;
           this.say(stressLine(e, stressSource(e, this.current?.events ?? NO_EVENTS, (id) => findCombatant(view, id)?.name ?? '')), 'stress', true);
+        } else if (e.delta >= COMPANY_STRESS_SAID && this.working) {
+          // the company's nerves too, when it is more than a twitch
+          const view = this.working;
+          const who = findCombatant(view, e.target);
+          if (who?.kind === 'hireling') this.say(`${who.name}: stress +${Math.round(e.delta)} (${stressSource(e, this.current?.events ?? NO_EVENTS, (id) => findCombatant(view, id)?.name ?? '').phrase}), now ${Math.round(e.stress)}.`, 'stress', true);
         }
+        break;
+      case 'damage':
+        if (!instant && e.amount > 0 && e.source !== 'cost' && this.working && findCombatant(this.working, e.target)?.kind === 'hireling') this.companyBeat(e.target, 'hurt');
+        break;
+      case 'heal':
+        if (!instant && e.amount > 0 && this.working && findCombatant(this.working, e.target)?.kind === 'hireling') this.companyBeat(e.target, 'mend');
         break;
       case 'tacticMatched':
         this.rule.value = { index: e.index, ruleId: e.ruleId, turn: this.working?.turn ?? 0 };
@@ -475,6 +500,12 @@ export class BattleSession {
       this.pauseIn = this.autoPause.ms;
       this.autoPause = null;
     }
+  }
+
+  private companyBeat(id: CombatantId, what: 'act' | 'hurt' | 'mend'): void {
+    const all = this.companyFx.peek();
+    const now = all[id] ?? { act: 0, hurt: 0, mend: 0 };
+    this.companyFx.value = { ...all, [id]: { ...now, [what]: now[what] + 1 } };
   }
 
   private noteCommand(e: CombatEvent): void {

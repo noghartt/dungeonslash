@@ -15,8 +15,9 @@ export type { BattleDebug, BattlePerf } from './scene';
 export { battle, BattleSession } from './session';
 export { ESCALATION_WARN_TURNS } from './timeline';
 export type { Banner, Escalation, LogLine, RuleFired, Snapshot } from './session';
-export { STAGE, platePosition, slotSpot, slotX, slotY, strikeX } from './layout';
-export { effectiveLight, findCombatant, heroOfView, onStage, standing, viewOf } from './view';
+export { COMPANY_PLATE, STAGE, companyFloatSpot, companyRows, platePosition, slotSpot, slotX, slotY, strikeX } from './layout';
+export type { CompanyRow } from './layout';
+export { companyOfView, companyRowsOf, effectiveLight, findCombatant, heroOfView, isStaged, onStage, standing, viewOf } from './view';
 export type { BattleView, ViewBuff, ViewCombatant, ViewPart, ViewStatus } from './view';
 export type { BannerTone } from './timeline';
 

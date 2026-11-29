@@ -110,6 +110,7 @@ export const COMPANY = {
   dread: ['{target} blanches.', '{target} mutters a prayer and misses a step.', 'The fear gets into {target}.'],
   noRoom: ['There is no room in the line for what you call.'],
   surprised: ['{actor} is caught flat-footed.'],
+  missRanged: ['{actor\'s} shot goes wide of {target}.', '{actor} misses {target} by a hand\'s breadth.', '{actor} lets fly and hits only stone.'],
   victory: ['It is over. The company counts itself.', 'Silence. Somebody laughs, too loudly.', 'The last of them is still. All of you remember to breathe.'],
 };
 

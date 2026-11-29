@@ -32,6 +32,43 @@ export const ALLY_SPOT = { dist: 1.15, lane: -0.38 } as const;
 /** A melee attacker steps this near to the camera to strike (cells). */
 export const STRIKE_DIST = 1.05;
 
+/**
+ * post-MVP hirelings (ADR 0030): the company is not on the stage. In first person your own people stand beside and
+ * behind you, so they are shown the way a dungeon crawler shows a party: plates down the left edge, front rank on
+ * top. `index` is the place in that column. What happens TO a hireling is shown where they stand, just out of
+ * sight at the left (`COMPANY_SPOT`: blood, sparks), and counted beside their plate (`companyFloatSpot`).
+ */
+export const COMPANY_PLATE = { left: 2, top: 22, w: 88, h: 31, gap: 2, heroH: 11 } as const;
+export const COMPANY_SPOT = { dist: 0.78, lane: -0.56, z: 0.42 } as const;
+
+/** One row of the column: a hireling's plate, or the slim marker of where the hero stands in the line. */
+export interface CompanyRow {
+  id: string;
+  hero: boolean;
+  top: number;
+  h: number;
+}
+
+/**
+ * The column, top to bottom = the line, front rank first: `line` is the living of the hero's side in rank order
+ * (the hero among them, as a slim "you" row), `fallen` the dead hirelings, listed below.
+ */
+export function companyRows(line: readonly { id: string; hero: boolean }[], fallen: readonly string[] = []): CompanyRow[] {
+  const rows: CompanyRow[] = [];
+  let top: number = COMPANY_PLATE.top;
+  for (const c of [...line, ...fallen.map((id) => ({ id, hero: false }))]) {
+    const h = c.hero ? COMPANY_PLATE.heroH : COMPANY_PLATE.h;
+    rows.push({ id: c.id, hero: c.hero, top, h });
+    top += h + COMPANY_PLATE.gap;
+  }
+  return rows;
+}
+
+/** Where numbers and words about the hireling of a row pop: just right of its plate, at its middle. */
+export function companyFloatSpot(row: Pick<CompanyRow, 'top' | 'h'>): { x: number; y: number } {
+  return { x: COMPANY_PLATE.left + COMPANY_PLATE.w + 18, y: row.top + Math.round(row.h / 2) + 4 };
+}
+
 export interface Standing {
   side: CombatSide;
   rank: number;

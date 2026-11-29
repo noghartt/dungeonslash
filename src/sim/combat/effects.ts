@@ -742,7 +742,7 @@ export function runAction(f: Fight, actor: Combatant, action: ActionDef, targets
           fireTriggers(f, target, 'dodge', actor);
         } else {
           emit(f, { type: 'miss', actor: actor.id, target: target.id });
-          say(f, 'miss', isHero(actor) ? (action.bare ? P.MISS.heroBare : P.MISS.hero) : P.MISS.foe, { actor, target });
+          say(f, 'miss', isHero(actor) ? (action.bare ? P.MISS.heroBare : P.MISS.hero) : isHireling(actor) && !action.melee ? P.COMPANY.missRanged : P.MISS.foe, { actor, target });
         }
         if (!noRiposte) tryRiposte(f, target, actor, action, riposted);
         continue;

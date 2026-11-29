@@ -12,6 +12,9 @@
  */
 import type { AfflictionId, BleedSeverity, CreatureId, CreaturePartId, CreatureTag, EnemyTier, EyeId, EyeState, PartRole, StatusId, VirtueId } from '../../../data/ids';
 import { LIGHT_MAX } from '../../../data/ids';
+import type { HirelingClassId } from '../../../data/ids';
+import { companyRows } from './layout';
+import type { CompanyRow } from './layout';
 import type { CombatEvent, CombatOutcome, CombatSide, CombatState, Combatant, CombatantId, Hero, Intent, PartCondition } from '../../../sim/types';
 
 type Rank = Combatant['rank'];
@@ -71,6 +74,8 @@ export interface ViewCombatant {
   phase?: number;
   form?: string;
   turnsLeft?: number;
+  /** post-MVP hirelings: the class of a hireling (its portrait and words) */
+  classId?: HirelingClassId;
 }
 
 export interface BattleView {
@@ -114,6 +119,7 @@ export function viewOfCombatant(c: Combatant): ViewCombatant {
     cooldowns: { ...c.cooldowns },
   };
   if (c.defId) out.defId = c.defId;
+  if (c.classId) out.classId = c.classId;
   if (c.eyes) out.eyes = { ...c.eyes };
   if (c.intent) out.intent = { ...c.intent, targets: [...c.intent.targets] };
   if (c.phase !== undefined) out.phase = c.phase;
@@ -151,6 +157,35 @@ export function findCombatant(view: BattleView, id: CombatantId | undefined | nu
 }
 
 export const heroOfView = (view: BattleView): ViewCombatant | undefined => view.combatants.find((c) => c.kind === 'hero');
+
+/**
+ * post-MVP hirelings (ADR 0030): the company as its plates list it — the living in formation order (front rank on
+ * top), then the fallen in the order they marched. The index in this list is the plate's place in the column.
+ */
+export function companyOfView(view: BattleView): ViewCombatant[] {
+  const all = view.combatants.filter((c) => c.kind === 'hireling');
+  return [...all.filter((c) => c.alive).sort((a, b) => a.rank - b.rank), ...all.filter((c) => !c.alive)];
+}
+
+/**
+ * The rows of the company column for a view: the line (hirelings and the hero's own slim row, by rank) and the
+ * fallen below it. Empty when no hireling marched: a hero alone has no column.
+ */
+export function companyRowsOf(view: BattleView): CompanyRow[] {
+  const all = view.combatants.filter((c) => c.kind === 'hireling');
+  if (all.length === 0) return [];
+  const line = view.combatants
+    .filter((c) => c.alive && (c.kind === 'hireling' || c.kind === 'hero'))
+    .sort((a, b) => a.rank - b.rank)
+    .map((c) => ({ id: c.id, hero: c.kind === 'hero' }));
+  return companyRows(
+    line,
+    all.filter((c) => !c.alive).map((c) => c.id),
+  );
+}
+
+/** Does this combatant stand on the stage as a billboard? (The hero is the view itself; the company is plates.) */
+export const isStaged = (c: Pick<ViewCombatant, 'kind'>): boolean => c.kind !== 'hero' && c.kind !== 'hireling';
 
 /** Still standing on the given side, front rank first. */
 export function standing(view: BattleView, side: CombatSide): ViewCombatant[] {
