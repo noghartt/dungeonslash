@@ -11,6 +11,7 @@ import { countItems, stow } from '../inventory';
 import { createItem } from '../items';
 import { advanceCombat, checkInvariants, createBot, enterDungeon, extract, moveTo, newGame, playExpedition, resolveRoom, returnToVillage, botStep } from '../run';
 import { die } from '../run/flow';
+import { fallenRecord } from '../run/permadeath';
 import { HERO_COMBATANT_ID } from '../types';
 import type { GameState, Hireling, RunEvent } from '../types';
 import {
@@ -394,6 +395,27 @@ describe('fights', () => {
     const flat = all.flat();
     expect(flat.some((f) => f.endsWith(':escaped'))).toBe(true);
     expect(flat.some((f) => f.endsWith(':lost'))).toBe(true);
+  });
+});
+
+describe('permadeath (ADR 0028)', () => {
+  it('the company breaks as on any death, the summary says who got out, and the Graveyard record is the hero\'s as ever', () => {
+    const s = game(4);
+    s.mode = 'permadeath';
+    hireAll(s);
+    ok(enterDungeon(s, 'ossuary'));
+    enter(s, 'curio');
+    const events = die(s, 'trap');
+    expect(events.some((e) => e.type === 'died')).toBe(true);
+    expect(s.lastRun!.permadeath).toBe(true);
+    expect(s.lastRun!.company).toHaveLength(3);
+    for (const c of s.lastRun!.company!) expect(['escaped', 'lost']).toContain(c.fate);
+    const record = fallenRecord(s);
+    expect(record).toMatchObject({ name: 'Test', origin: 'templar', dungeon: 'ossuary', depth: 1, cause: 'trap' });
+    expect(JSON.parse(JSON.stringify(record))).toEqual(record);
+    expect(checkInvariants(s)).toEqual([]);
+    // the dead stay dead: no road home, with or without a company
+    expect(returnToVillage(s).ok).toBe(false);
   });
 });
 
