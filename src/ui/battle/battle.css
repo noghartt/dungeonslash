@@ -811,7 +811,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 2px 3px;
+  /* the right column belongs to the unfold arrow (and the scrollbar): no line runs under it */
+  padding: 2px 15px 2px 3px;
 }
 .bt-log__line {
   margin: 0 0 1px;
@@ -860,11 +861,17 @@
 .bt-log__line--old {
   opacity: 0.75;
 }
-.bt-log__toggle {
+.bt-log__toggle,
+.bt-log__toggle.ds-btn {
   position: absolute;
   right: 1px;
   top: 1px;
   z-index: 1;
+  /* no wider than its arrow: the text column beside it ends 15 px from the edge */
+  width: 14px;
+  min-width: 0;
+  padding: 0;
+  justify-content: center;
 }
 
 /* controls */

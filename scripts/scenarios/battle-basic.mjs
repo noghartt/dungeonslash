@@ -1,6 +1,6 @@
 // The fight runs to its end on its own. At every pause (the action on screen finished, nothing asked of the sim)
 // the HUD shows exactly what the sim state says. The screen after the fight is the one the state resumes in.
-import { advanceUntil, enterFirstFight, hudNumbers, simNumbers } from './battle-lib/fixture.mjs';
+import { advanceUntil, assertLogClear, enterFirstFight, hudNumbers, simNumbers } from './battle-lib/fixture.mjs';
 
 export const description = 'battle: a seeded first fight plays to its end; HUD HP / stress / plates equal the sim state at every pause';
 export const timeoutMs = 120000;
@@ -19,6 +19,7 @@ export async function run(t) {
   const enemies = (await t.state()).run.room.combat.combatants.filter((c) => c.kind !== 'hero');
   for (const e of enemies) t.assert(await t.exists(`battle-enemy-${e.id}`), `a plate for ${e.name}`);
   await t.eval(() => window.__ds.stage.advance(500));
+  await assertLogClear(t);
   await t.screenshot('opening');
 
   t.step('speed 4×: play, pausing every few actions to compare the HUD with the sim');
