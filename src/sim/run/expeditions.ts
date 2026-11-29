@@ -3,8 +3,8 @@
  * seeded expeditions through the public API and we count how many survive, reach and kill the boss, and how the
  * deaths happen. Pure and deterministic; used by expeditions.bench.test.ts and by tools' `sim:expeditions`.
  */
-import { seedRng } from '../../core/rng';
-import { ORIGINS, type DungeonId, type OriginId, type RoomType } from '../../data/ids';
+import { createRng, hashSeed, seedRng } from '../../core/rng';
+import { EQUIP_SLOTS, ORIGINS, RULE_FLAGS, type DungeonId, type OriginId, type RoomType } from '../../data/ids';
 import { allocatableNodes, allocateNode, grantXp, xpToNext } from '../stats';
 import { tunedLevel } from '../combat';
 import { generateItem } from '../items';
@@ -97,7 +97,9 @@ export interface ExpeditionRun {
   deathRoom: RoomType | 'map' | null;
 }
 
-export type ExpeditionScenario = 'first' | 'veteran';
+export type ExpeditionScenario = 'first' | 'veteran' | 'abbey';
+/** Every scenario `measureExpeditions` knows, in the order reporters print them (tools' `sim:expeditions` reads it). */
+export const EXPEDITION_SCENARIOS: readonly ExpeditionScenario[] = ['first', 'veteran', 'abbey'];
 
 export interface ExpeditionStats {
   scenario: ExpeditionScenario;
@@ -163,6 +165,46 @@ export function makeVeteran(state: GameState, seed: number): void {
   state.village.gold += 300;
 }
 
+/** The hero the Drowned Abbey's first level is tuned for (ADR 0029): `tunedLevel('drowned_abbey', 1)`, gear two tiers up. */
+export const ABBEY_PROXY = { ilvl: 6, rarity: 'rare', gold: 600 } as const;
+/** What a level-12 hunter packs for the third dungeon (the bot buys it from the proxy's savings). */
+export const ABBEY_SUPPLIES: BotPolicy['supplies'] = { ration: 3, return_bell: 1, torch_bundle: 4, blood_vial: 5, field_surgery_kit: 1, bandage: 3, splint: 1, antiseptic: 2, tourniquet: 1 };
+
+/**
+ * The abbey's proxy: a hero at the level its first level is tuned for (12), the points on seeded nodes that are not
+ * keystones, everything worn but the containers regenerated as rare at item level 6 (the `l12` tier of the fight
+ * yardstick, sim/combat `veteran`), rested, with savings for supplies — and the first boss of the Crimson
+ * Cathedral dead, which is what opens the abbey at the Gate.
+ */
+export function makeAbbeyVeteran(state: GameState, seed: number): void {
+  const hero = state.hero!;
+  const level = tunedLevel('drowned_abbey', 1);
+  let need = 0;
+  for (let l = 1; l < level; l++) need += xpToNext(l);
+  grantXp(hero, need);
+  const rng = createRng(hashSeed(seed, 'abbey proxy'));
+  const keystones: readonly string[] = RULE_FLAGS;
+  for (let guard = 0; hero.skillPoints > 0 && guard < 200; guard++) {
+    const nodes = allocatableNodes(hero);
+    const plain = nodes.filter((id) => !keystones.includes(id));
+    const options = plain.length > 0 ? plain : nodes;
+    if (options.length === 0 || !allocateNode(hero, rng.pick(options)).ok) break;
+  }
+  const ctx = { rng: rng.state, ids: state.ids };
+  for (const slot of EQUIP_SLOTS) {
+    const item = hero.inventory.equipment[slot];
+    if (!item || item.contents) continue;
+    hero.inventory.equipment[slot] = generateItem(item.baseId, ctx, { ilvl: ABBEY_PROXY.ilvl, rarity: ABBEY_PROXY.rarity });
+  }
+  const stats = statsOf(state);
+  healBody(hero.body, stats.stats.maxHp * 2, stats.stats.maxHp, ctx);
+  hero.essence = Math.max(0, stats.stats.maxEssence);
+  settleHero(state);
+  state.village.gold += ABBEY_PROXY.gold;
+  state.village.progress = { ...state.village.progress, ossuary: Math.max(1, state.village.progress.ossuary ?? 0), crimson_cathedral: Math.max(1, state.village.progress.crimson_cathedral ?? 0) };
+  for (const d of ['crimson_cathedral', 'drowned_abbey'] as const) if (!state.village.unlockedDungeons.includes(d)) state.village.unlockedDungeons.push(d);
+}
+
 function hpPct(state: GameState): number {
   const max = statsOf(state).stats.maxHp;
   return max > 0 ? (100 * totalHp(state.hero!.body)) / max : 0;
@@ -216,7 +258,8 @@ export function measureExpeditions(opts: {
     const origin = origins[i % origins.length] as OriginId;
     const state = newGame({ seed, origin, name: `Proxy ${seed}` });
     if (opts.scenario === 'veteran') makeVeteran(state, seed);
-    const bot = createBot(seed * 31 + 7, { maxDepth: opts.scenario === 'veteran' ? 2 : 1, ...opts.policy });
+    if (opts.scenario === 'abbey') makeAbbeyVeteran(state, seed);
+    const bot = createBot(seed * 31 + 7, { maxDepth: opts.scenario === 'veteran' ? 2 : 1, ...(opts.scenario === 'abbey' ? { dungeon: 'drowned_abbey' as const, supplies: ABBEY_SUPPLIES } : {}), ...opts.policy });
     let reachedBoss = false;
     let levelAtBoss = 0;
     let healthyAtBoss = false;

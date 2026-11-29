@@ -9,7 +9,7 @@
  * `bot.memory` remembers failed attempts so a refused action is not retried forever.
  */
 import { rngFrom, seedRng, type RngState } from '../../core/rng';
-import { BODY_PARTS, LIGHT_BAND_MIN, MVP_DUNGEONS, RULE_FLAGS, type ItemBaseId, type ShopId } from '../../data/ids';
+import { BODY_PARTS, LIGHT_BAND_MIN, MVP_DUNGEONS, RULE_FLAGS, type DungeonId, type ItemBaseId, type ShopId } from '../../data/ids';
 import { partMaxHp } from '../body';
 import { findDungeon, getDungeon } from '../../data/dungeons';
 import { allocatableNodes, allocateNodeIn, computeStats } from '../stats';
@@ -22,7 +22,7 @@ import { availableMoves, getNode } from '../dungeon/level';
 import { roomPrompt } from '../dungeon/rooms';
 import { buy, buyPrice, getShopState, listServices, sell, sellPrice, treat } from '../village';
 import { gridItems } from '../village/util';
-import { advanceCombat, commandCombat, descend, enterDungeon, extract, extractionMethods, leaveRoom, moveTo, resolveRoom, returnToVillage, useItem } from './index';
+import { advanceCombat, commandCombat, descend, enterDungeon, extract, extractionMethods, isDungeonUnlocked, leaveRoom, moveTo, resolveRoom, returnToVillage, useItem } from './index';
 
 export interface BotPolicy {
   /** Descend after a boss only while depth < maxDepth. */
@@ -45,6 +45,12 @@ export interface BotPolicy {
   defaultTactics: boolean;
   /** A fight-avoiding player (#935): standard and elite rooms cost this much more on the path (0 = default). */
   fightAversion?: number;
+  /**
+   * Where to go, when the Gate has opened it (ADR 0029: the abbey's expedition measure). Omitted = a random open
+   * dungeon of the MVP, as always: a bot that was not told to never walks into the Drowned Abbey, so opening it
+   * moves no number of the Ossuary's and the Cathedral's measures.
+   */
+  dungeon?: DungeonId;
 }
 
 export const DEFAULT_POLICY: BotPolicy = {
@@ -210,8 +216,9 @@ function villageStep(state: GameState, bot: Bot): BotStep {
   const extra = buySupplies(state, bot, bot.policy.supplies);
   if (extra) return extra;
   // 6. enter
+  const wanted = bot.policy.dungeon;
   const open = state.village.unlockedDungeons.filter((d) => findDungeon(d)?.available && (MVP_DUNGEONS as readonly string[]).includes(d));
-  const dungeon = rng.pick(open.length > 0 ? open : ['ossuary' as const]);
+  const dungeon = wanted && findDungeon(wanted)?.available && isDungeonUnlocked(state, wanted) ? wanted : rng.pick(open.length > 0 ? open : ['ossuary' as const]);
   bot.memory = [];
   return done('enterDungeon', [dungeon], enterDungeon(state, dungeon), bot);
 }
