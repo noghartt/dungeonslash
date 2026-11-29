@@ -10,7 +10,7 @@
  */
 import { rngFrom, seedRng, type RngState } from '../../core/rng';
 import { BODY_PARTS, LIGHT_BAND_MIN, MVP_DUNGEONS, RULE_FLAGS, type HirelingClassId, type ItemBaseId, type ShopId } from '../../data/ids';
-import { companyRoster, hire, hireFee, hirelingHp, hirelingMaxHp, hirelingTreatments, partyMembers, treatHireling, wageOf, wagesDue } from '../party';
+import { companyRoster, hire, hireFee, hirelingHp, hirelingMaxHp, hirelingPartMax, hirelingTreatments, partyMembers, treatHireling, wageOf, wagesDue } from '../party';
 import { partMaxHp } from '../body';
 import { findDungeon, getDungeon } from '../../data/dungeons';
 import { allocatableNodes, allocateNodeIn, computeStats } from '../stats';
@@ -52,7 +52,7 @@ export interface BotPolicy {
    * the fee and one expedition's wages leave `reserve` gold (default 60) for supplies; it carries a ration more per
    * hireling and meal, and in the dungeon it gives a vial to a hireling below half HP when it has one to spare.
    */
-  hire?: { classes: HirelingClassId[]; max: number; reserve?: number };
+  hire?: { classes: HirelingClassId[]; max: number; reserve?: number; fitPct?: number };
 }
 
 export const DEFAULT_POLICY: BotPolicy = {
@@ -404,6 +404,22 @@ export function chooseRoom(state: GameState, bot: Bot): string | null {
   return rng.weighted(moves, (id) => Math.exp(-2 * ((best.get(id) ?? 0) - lo)));
 }
 
+/**
+ * post-MVP hirelings (ADR 0030; only a bot told to hire): is the company fit for a boss or a deeper level? Every
+ * hireling still marching has head and torso at half or better. A captain who walks a half-dead line up to a boss
+ * pays for it — every head counts for the dungeon — so the proxy rings the bell instead, as it does for its own wounds.
+ */
+function companyFit(state: GameState, bot: Bot, minPct?: number): boolean {
+  if (!bot.policy.hire) return true;
+  const fitPct = minPct ?? bot.policy.hire.fitPct ?? 65;
+  for (const m of partyMembers(state)) {
+    const max = hirelingPartMax(m);
+    if (m.parts.torso.hp * 2 < max.torso || m.parts.head.hp * 2 < max.head) return false;
+    if (hirelingHp(m) * 100 < fitPct * hirelingMaxHp(m)) return false;
+  }
+  return true;
+}
+
 function promptStep(state: GameState, bot: Bot): BotStep {
   const run = state.run!;
   const room = run.room!;
@@ -435,7 +451,7 @@ function dungeonStep(state: GameState, bot: Bot): BotStep {
       return done('returnToVillage', [], returnToVillage(state), bot);
     }
     case 'aftermath': {
-      const deeper = run.depth < bot.policy.maxDepth && hpPct(state) >= 60;
+      const deeper = run.depth < bot.policy.maxDepth && hpPct(state) >= 60 && companyFit(state, bot, 0);
       return deeper ? done('descend', [], descend(state), bot) : done('extract', ['boss'], extract(state, 'boss'), bot);
     }
     case 'map': {
@@ -447,7 +463,7 @@ function dungeonStep(state: GameState, bot: Bot): BotStep {
       const body = state.hero!.body;
       const crippled = (['legL', 'legR', 'armR'] as const).some((p) => body.parts[p].condition !== 'ok' && !body.prosthetics[p]);
       const bossNext = availableMoves(run.map, run.position).some((id) => getNode(run.map, id).type === 'boss');
-      const tooWeak = bossNext && (state.hero!.level < bot.policy.bossMinLevel + run.depth - 1 || hpPct(state) < bot.policy.bossMinHpPct);
+      const tooWeak = bossNext && (state.hero!.level < bot.policy.bossMinLevel + run.depth - 1 || hpPct(state) < bot.policy.bossMinHpPct || !companyFit(state, bot));
       if ((tooWeak || crippled || hpPct(state) < bot.policy.extractBelowHpPct) && extractionMethods(state).includes('return_bell')) {
         const bell = carriedItems(state.hero!).find((i) => i.baseId === 'return_bell');
         if (bell && !tried(bot, `bell:${run.counters.roomsEntered}`)) return done('useItem', [bell.id], useItem(state, bell.id), bot, `bell:${run.counters.roomsEntered}`);

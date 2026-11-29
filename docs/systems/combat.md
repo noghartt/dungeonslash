@@ -229,9 +229,11 @@ fight roll for roll (`company.test.ts` compares the event streams).
   would only delay a creature lands on a hireling's bar instead.
 * **Mending** works on hirelings after the escalation too (they are of the hero's making). Hero skills, spells
   and belt items still aim at `self` or the enemy.
-* **The dungeon answers numbers** (`COMPANY_ENEMY_HP_PCT`): every creature of a fight (and what it summons) has
-  +45 % (minion, normal) / +50 % (elite) / +60 % (boss) HP **per hireling** that walked in; damage is unchanged.
-  Measured in world.md §8.
+* **The dungeon answers numbers** (`COMPANY_ENEMY_HP_PCT`, `companyHpMult`): every creature of a fight (and what it
+  summons) has +45 % (minion, normal, boss) / +50 % (elite) HP **per head** that walked in; damage is unchanged. A
+  head is a hireling weighed by level, `1 + 0.09 × (level − 1)` (`COMPANY_LEVEL_STEP`), and at a boss a back-liner
+  is 0.65 of a head (`COMPANY_BOSS_BACK_SHARE`). Counted once, from the hirelings the fight began with. Set so that
+  hiring never costs survival: measured in world.md §8.1.
 * **After every `next`** sim/party mirrors HP, conditions and stress of the hirelings into `GameState.party` and
   credits kills (`companyReport`), so a save in mid-fight holds them. XP, loot, flee and escalation are the
   hero's, unchanged; a fled fight takes the whole company along.

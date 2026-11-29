@@ -8,7 +8,7 @@ import { getSkill } from '../../data/skills';
 import { createHireling } from '../party';
 import { HERO_COMBATANT_ID } from '../types';
 import type { CombatEvent, Hireling, PartyState } from '../types';
-import { BACK_RANK_MELEE, COMPANY_ENEMY_HP_PCT, HERO_STRESS_HIRELING_FELL, HIRELING_BROKEN, companyReport, createCombat, next, simulateFight } from './index';
+import { BACK_RANK_MELEE, COMPANY_BOSS_BACK_SHARE, COMPANY_ENEMY_HP_PCT, COMPANY_LEVEL_STEP, HERO_STRESS_HIRELING_FELL, HIRELING_BROKEN, companyReport, createCombat, next, simulateFight } from './index';
 import { inflict, stressHireling } from './damage';
 import { makeFight } from './fight';
 import { encounterOf, eventsOf, genContext, makeHero } from './testkit';
@@ -219,6 +219,23 @@ describe('the company fights', () => {
       expect(d.stats.damage).toBe(c.stats.damage);
       expect(d.parts.reduce((s, p) => s + p.hp, 0)).toBe(d.maxHp);
     });
+  });
+
+  it('a head is weighed: a seasoned hireling counts for more, a back-liner for less in a boss\'s way', () => {
+    const hpOf = (members: Hireling[], enemy: 'ghoul' | 'bone_warden'): number => {
+      const state = createCombat(makeHero('templar'), encounterOf([enemy]), { seed: 9, light: 100, dungeon: 'ossuary', depth: 1, roomType: enemy === 'ghoul' ? 'combat' : 'boss', ambush: 'none', canFlee: true, ...(members.length ? { party: { members, order: [HERO_COMBATANT_ID, ...members.map((m) => m.id)] } } : {}) }, genContext());
+      return state.combatants.find((c) => c.side === 'enemy')!.maxHp;
+    };
+    const ghoul = hpOf([], 'ghoul');
+    const warden = hpOf([], 'bone_warden');
+    // level: +9 % of a head per level beyond the first, on every tier
+    expect(hpOf([sellsword('a', 1)], 'ghoul') / ghoul).toBeCloseTo(1 + COMPANY_ENEMY_HP_PCT.normal / 100, 1);
+    expect(hpOf([sellsword('a', 5)], 'ghoul') / ghoul).toBeCloseTo(1 + (COMPANY_ENEMY_HP_PCT.normal * (1 + 4 * COMPANY_LEVEL_STEP)) / 100, 1);
+    // line: at a boss a back-liner is COMPANY_BOSS_BACK_SHARE of a head; on the road he is a whole one
+    expect(hpOf([sellsword('a')], 'bone_warden') / warden).toBeCloseTo(1 + COMPANY_ENEMY_HP_PCT.boss / 100, 2);
+    expect(hpOf([marksman('b')], 'bone_warden') / warden).toBeCloseTo(1 + (COMPANY_ENEMY_HP_PCT.boss * COMPANY_BOSS_BACK_SHARE) / 100, 2);
+    expect(hpOf([marksman('b')], 'ghoul')).toBe(hpOf([sellsword('a')], 'ghoul'));
+    expect(hpOf([sellsword('a'), marksman('b'), doctor('c')], 'bone_warden') / warden).toBeCloseTo(1 + (COMPANY_ENEMY_HP_PCT.boss * (1 + 2 * COMPANY_BOSS_BACK_SHARE)) / 100, 2);
   });
 
   it('a hireling walks in with the body it has: wounds, missing limbs and stress carry into the fight and out of it', () => {

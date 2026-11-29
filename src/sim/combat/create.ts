@@ -32,7 +32,7 @@ import { emit, heroOf, partOf, rngOf, sumHp, trunkOf } from './fight';
 import type { Fight } from './fight';
 import { blindPenalty, clampHeroBody, heroHitWeight, heroPartMaxHp, heroStats, heroTotalHp } from './peers';
 import { layersOf, speedOf } from './stats';
-import { COMPANY_ENEMY_HP_PCT, ENEMY_DAMAGE_MULT, ENEMY_HP_MULT, HIRELING_ATTRIBUTE_PER_LEVEL, HIRELING_BROKEN, START_GAUGE_ROLL } from './tuning';
+import { COMPANY_BOSS_BACK_SHARE, COMPANY_ENEMY_HP_PCT, COMPANY_LEVEL_STEP, ENEMY_DAMAGE_MULT, ENEMY_HP_MULT, HIRELING_ATTRIBUTE_PER_LEVEL, HIRELING_BROKEN, START_GAUGE_ROLL } from './tuning';
 
 /** Names of the hero's parts in logs and on plates. */
 export const HERO_PART_NAMES: Record<BodyPartId, string> = {
@@ -289,8 +289,13 @@ function placeParty(state: CombatState, heroC: Combatant, context: CombatContext
  * Counted once, from the hirelings the fight began with (`CombatContext.party`), so it never moves in mid-fight.
  */
 export function companyHpMult(context: CombatContext, def: EnemyDef): number {
-  const n = Math.min(HIRELINGS_MAX, context.party?.members.length ?? 0);
-  return n > 0 ? 1 + (COMPANY_ENEMY_HP_PCT[def.tier] * n) / 100 : 1;
+  let heads = 0;
+  for (const m of (context.party?.members ?? []).slice(0, HIRELINGS_MAX)) {
+    // a boss is answered by who stands in its way: a back-liner counts for less there (COMPANY_BOSS_BACK_SHARE)
+    const grown = 1 + COMPANY_LEVEL_STEP * (Math.max(1, Math.floor(m.level)) - 1);
+    heads += grown * (def.tier === 'boss' && findHirelingClass(m.classId)?.line === 'back' ? COMPANY_BOSS_BACK_SHARE : 1);
+  }
+  return heads > 0 ? 1 + (COMPANY_ENEMY_HP_PCT[def.tier] * heads) / 100 : 1;
 }
 
 /** A creature of `def` at `level`: HP and damage scaled by `EnemyDef.scaling`, parts split by `hpShare`. */

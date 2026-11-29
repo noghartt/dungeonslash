@@ -213,8 +213,18 @@ export const HIRELING_BROKEN = {
  * docs/systems/world.md §8): without it one sellsword took the first boss from 32% to 60%; a hireling deals about
  * half a hero's damage, and this takes roughly that back, so what a company buys is bodies in front and hands that
  * mend — at the price of longer fights, wages and rations. Damage is not raised: it is spread over more bodies.
+ *
+ * The share is per HEAD, and a head is weighed (`companyHpMult`, create.ts):
+ *  - by level: `1 + COMPANY_LEVEL_STEP × (level − 1)` — a hireling grows 9 % a level and the answer grows with it
+ *    (without it a veteran's level-3 company won the first boss 84 % of its arrivals against 68 % alone);
+ *  - at a BOSS a back-liner counts `COMPANY_BOSS_BACK_SHARE`: he adds a gun or a pair of hands, not a body in the
+ *    boss's way (at full weight a hero who hired only a marksman died more often than one who went alone).
+ * Set so that hiring is never a trap (coordinator ruling): with every measured hiring policy the proxy survives as
+ * often as alone or more (world.md §8.1). The boss share was 60 before that ruling.
  */
-export const COMPANY_ENEMY_HP_PCT: Record<EnemyTier, number> = { minion: 45, normal: 45, elite: 50, boss: 60 };
+export const COMPANY_ENEMY_HP_PCT: Record<EnemyTier, number> = { minion: 45, normal: 45, elite: 50, boss: 45 };
+export const COMPANY_BOSS_BACK_SHARE = 0.65;
+export const COMPANY_LEVEL_STEP = 0.09;
 /** Stress the hero takes when one of the company falls beside him (reason `gore`), and when one breaks (`horror`). */
 export const HERO_STRESS_HIRELING_FELL = 8;
 // --- end post-MVP hirelings ---------------------------------------------------------------------------------------

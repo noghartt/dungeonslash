@@ -150,7 +150,7 @@ Field treatment items: `bandage` (light bleed), `tourniquet` (heavy bleed, any l
 The hero and his company (up to four in a line, **ranks 1–4**, ordered by the player in Gravenhold, at the mouth
 of a level and at rests) vs **1–4 enemies** in ranks (`rank 1` front … `rank 4` back). Enemy blows reach by rank:
 whoever stands in front takes what is meant for the front; the hero may stand behind (from rank 3 his melee is
-weaker). Every hireling in a fight makes its enemies tougher (+45–60 % HP each). First person (ADR 0025): the
+weaker). Every hireling in a fight makes its enemies tougher (+45–50 % HP each, more for a seasoned one). First person (ADR 0025): the
 company is a column of plates at the left edge, the line top to bottom.
 
 * **Turn order** — ATB: each combatant fills a gauge by `speed`; the fullest acts. The sim resolves **one action at a
