@@ -104,15 +104,30 @@ function LightMeter({ view }: { view: BattleView }) {
   );
 }
 
-/** "The dark loses patience" (R5): the damage bonus on every blow once it runs, a short countdown before. */
+/** "The dark loses patience" (R5): a fuse of the hero's own turns before it starts, then what it does to every blow. */
 function EscalationTag() {
   const e = battle.escalation.value;
   const tag = escalationTag(e);
   if (!tag || !e) return null;
   return (
     <Tip title={tag.title} content={<div class="bt-tip bt-tip__dim">{tag.note}</div>}>
-      <span class={`bt-esc bt-esc--${tag.state}`} data-testid="battle-escalation" data-state={tag.state} data-bonus={Math.round(e.damageBonus * 100)} data-hero-turn={e.heroTurn}>
-        {tag.label}
+      <span
+        class={`bt-esc bt-esc--${tag.state}`}
+        data-testid="battle-escalation"
+        data-state={tag.state}
+        data-bonus={Math.round(e.damageBonus * 100)}
+        data-left={tag.left}
+        data-hero-turn={e.heroTurn}
+        aria-label={tag.state === 'soon' ? `The dark loses patience in ${tag.left} of your turns` : `${tag.label}: the dark has lost patience`}
+      >
+        <span class="bt-esc__label">{tag.label}</span>
+        {tag.state === 'soon' && (
+          <span class="bt-esc__fuse" aria-hidden="true">
+            {Array.from({ length: tag.of }, (_, i) => (
+              <i key={i} class={`bt-esc__pip ${i < tag.left ? 'bt-esc__pip--left' : ''}`} />
+            ))}
+          </span>
+        )}
       </span>
     </Tip>
   );

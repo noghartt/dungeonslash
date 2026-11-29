@@ -153,15 +153,29 @@
   width: 1px;
   background: var(--ds-void);
 }
+/* numbers the player decides by are set in the caps face: the body face's 3, 8 and 9 are a pixel apart at this size
+   (a playtest read "Turn 19" as "Turn 13") */
+.bt-num,
+.bt-turn,
+.bt-light__num,
+.bt-esc,
+.bt-hero__hp,
+.bt-plate__hpnum,
+.bt-meter__label > span:last-child {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  font-variant-numeric: tabular-nums;
+}
 .bt-light__num {
-  min-width: 14px;
+  min-width: 16px;
   text-align: right;
   color: var(--ds-bone-bright);
 }
 .bt-turn {
   color: var(--ds-bone-dim);
   white-space: nowrap;
-  min-width: 34px;
+  margin-left: 4px;
+  min-width: 40px;
   text-align: right;
 }
 
@@ -185,10 +199,24 @@
   box-shadow: inset 0 0 0 1px var(--ds-blood-bright);
   animation: bt-esc 0.8s steps(2) infinite;
 }
-.bt-esc .ds-icon,
-.bt-esc canvas {
-  width: 8px;
-  height: 8px;
+.bt-esc__label {
+  text-transform: uppercase;
+}
+/* the fuse: one pip per turn of the hero's own left before the dark loses patience */
+.bt-esc__fuse {
+  display: inline-flex;
+  gap: 1px;
+  margin-left: 2px;
+}
+.bt-esc__pip {
+  width: 3px;
+  height: 6px;
+  background: var(--ds-coal);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-600);
+}
+.bt-esc__pip--left {
+  background: var(--ds-ember);
+  box-shadow: inset 0 1px 0 var(--ds-gold);
 }
 @keyframes bt-esc {
   50% {
@@ -517,8 +545,16 @@
   gap: 3px;
 }
 .bt-hero__pair > .bt-meter {
-  flex: 1 1 0;
+  flex: 2 1 0;
   min-width: 0;
+}
+/* stress needs room for its word and three digits */
+.bt-hero__pair > .bt-meter--stress {
+  flex-grow: 3;
+}
+/* the limit's tick sits on the right edge: keep the value clear of it */
+.bt-hero__pair > .bt-meter--stress .bt-meter__label {
+  padding-right: 4px;
 }
 /* on a half-width bar a mark would cut through the label ("STRE$S"): two ticks on the frame, outside the bar */
 .bt-hero__pair .bt-meter__mark,
@@ -816,6 +852,10 @@
 }
 .bt-log__line--system {
   color: var(--ds-stone-400);
+}
+/* a line of account under the prose: "Stress +6: the dark." */
+.bt-log__line--tally {
+  padding-left: 6px;
 }
 .bt-log__line--old {
   opacity: 0.75;

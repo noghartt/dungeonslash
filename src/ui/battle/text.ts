@@ -8,6 +8,8 @@ import { getAfflictionDef, getVirtueDef } from '../../data/body';
 import { findItemBase } from '../../data/items';
 import { findSkill, getStatusDef } from '../../data/skills';
 import { findSpell } from '../../data/spells';
+// the pure module, not the scene's index: these words are also used where no stage exists (tests)
+import { ESCALATION_WARN_TURNS } from '../../render/scenes/battle/timeline';
 import type { BannerTone, Escalation, RuleFired, ViewCombatant, ViewPart, ViewStatus } from '../../render/scenes/battle';
 import type { CombatCommand, Intent, LogTone, TacticRule } from '../../sim/types';
 import { describeAction, describeCondition } from '../character';
@@ -180,20 +182,21 @@ export function bannerText(tone: BannerTone, text: string): string {
   return text;
 }
 
-/** How many of the hero's turns before the escalation tag starts counting down. */
-export const ESCALATION_WARN_TURNS = 3;
-
 /**
- * The tag beside the turn counter for "the dark loses patience" (R5): the bonus once it runs ("+30%"), a countdown
- * in the hero's own turns shortly before ("in 2"), nothing earlier. The counts are HERO turns, not the turn counter.
+ * The tag beside the turn counter for "the dark loses patience" (R5), readable without a hover:
+ * - shortly before: "PATIENCE" and one pip per hero turn left (no number: the counter beside it counts everybody's
+ *   actions, and two turn units side by side would read as one);
+ * - once it runs: what it does, "ALL BLOWS +30%".
  */
-export function escalationTag(e: Escalation | null): { state: 'active' | 'soon'; label: string; title: string; note: string } | null {
+export function escalationTag(e: Escalation | null): { state: 'active' | 'soon'; label: string; left: number; of: number; title: string; note: string } | null {
   if (!e) return null;
   const pct = Math.round(e.damageBonus * 100);
   if (e.active) {
     return {
       state: 'active',
-      label: `+${pct}%`,
+      label: `All blows +${pct}%`,
+      left: 0,
+      of: ESCALATION_WARN_TURNS,
       title: 'The dark loses patience',
       note: `Every blow lands ${pct}% harder, yours and theirs, and harder still with each of your turns.${e.regenStopped ? ' Nothing regenerates; vials and spells still mend.' : ''}`,
     };
@@ -202,15 +205,12 @@ export function escalationTag(e: Escalation | null): { state: 'active' | 'soon';
   if (left < 1 || left > ESCALATION_WARN_TURNS) return null;
   return {
     state: 'soon',
-    label: `in ${left}`,
+    label: 'Patience',
+    left,
+    of: ESCALATION_WARN_TURNS,
     title: 'The dark grows restless',
-    note: `In ${left} of your turns (your ${ordinal(e.startsAtTurn)}) every blow starts to land harder, yours and theirs, and nothing regenerates. End it, or run.`,
+    note: `In ${left} of your own turns every blow starts to land harder, yours and theirs, and nothing regenerates. End it, or run.`,
   };
-}
-
-function ordinal(n: number): string {
-  const tail = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
-  return `${n}${tail}`;
 }
 
 /** CSS modifier of a log line. */
