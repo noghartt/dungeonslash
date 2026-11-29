@@ -47,10 +47,10 @@ export async function run(t) {
   }
   // the list is a place of its own: down scrolls it to its last entry, then the focus may move on
   await padGoto(t, 'changelog-list', { max: 6 });
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 240; i++) {
     const end = await t.eval(() => {
       const l = document.querySelector('[data-testid="changelog-list"]');
-      return l.scrollTop + l.clientHeight >= l.scrollHeight - 1;
+      return Math.ceil(l.scrollTop) + l.clientHeight >= l.scrollHeight;
     });
     if (end) break;
     await press(t, 'down', { hold: 40, gap: 30 });
