@@ -478,7 +478,7 @@ export const OSSUARY_EVENTS: EventDef[] = [
     text: 'A rusted portcullis bisects a side vault, behind which a mummified sexton sits propped on a stool with a brass bowl across his knees. Through the bars you glimpse gilded reliquaries and sealed chests stacked like cordwood. The corpse lifts one stiff forefinger toward the bowl.',
     art: 'door',
     dungeons: ['ossuary'],
-    minDepth: 1,
+    minDepth: 2, // R8 (#907): can start an elite/mimic fight — never at depth 1
     weight: 8,
     once: true,
     choices: [
