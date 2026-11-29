@@ -823,23 +823,25 @@ function sconce(g: Grid, cx: number, cy: number, dir: 1 | -1, seed: number): Fra
   return light;
 }
 
-/** Iron pendant drop under a bottom corner block. */
+/** Iron pendant finial under a bottom corner block: a collar, a ball and a spike. */
 function cornerDrop(g: Grid, cx: number, topY: number): void {
   stamp(
     g,
     rowsOf(`
-      +#+
-      .+.
-      +#+
-      #+#
-      .+.
-      .#.
+      ..+#+..
+      .+###+.
+      +##+##+
+      +#+#+#+
+      .+###+.
+      ..+#+..
+      ...#...
+      ...+...
     `),
-    cx - 1,
+    cx - 3,
     topY,
     { '+': ['c', Mat.Iron, 2], '#': ['c', Mat.Iron, 3] },
   );
-  outlineBox(g, cx - 3, topY, cx + 3, topY + 7);
+  outlineBox(g, cx - 5, topY, cx + 5, topY + 9);
 }
 
 // ---- slim band and hairline -----------------------------------------------------------------------------------
@@ -865,14 +867,15 @@ function slimBand(g: Grid, geo: Geo): void {
       }
     }
   }
+  // corner blocks: iron, a tiny skull in a dark niche
   const corner = rowsOf(`
     oooooooo
-    o++++++o
-    o+#++#+o
-    o++--++o
-    o++--++o
-    o+#++#+o
-    o++++++o
+    o+----+o
+    o-6654-o
+    o-5k4k-o
+    o-4443-o
+    o-.o3.-o
+    o+----+o
     oooooooo
   `);
   for (const [cx, cy] of [
@@ -881,7 +884,17 @@ function slimBand(g: Grid, geo: Geo): void {
     [geo.x0 - F, geo.y1],
     [geo.x1, geo.y1],
   ] as const) {
-    stamp(g, corner, cx, cy, { o: ['i'], '+': ['c', Mat.Iron, 2], '#': ['c', Mat.Iron, 3], '-': ['c', Mat.Gilt, 3] });
+    stamp(g, corner, cx, cy, {
+      o: ['i'],
+      '+': ['c', Mat.Iron, 3],
+      '-': ['c', Mat.Iron, 2],
+      '.': ['c', Mat.Stone, 0],
+      k: ['p', 'stone', 0, 1],
+      '3': ['p', 'bone', 3],
+      '4': ['p', 'bone', 4],
+      '5': ['p', 'bone', 5],
+      '6': ['p', 'bone', 6],
+    });
   }
 }
 
