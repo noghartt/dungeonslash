@@ -9,6 +9,10 @@ class FakeContext implements SleepyContext {
   private waiting: { to: string; done: () => void }[] = [];
   /** settle at once (a desktop browser) instead of waiting for `flush()` */
   immediate = false;
+  /** change state without firing `statechange` (a browser that resolves the promise first, or forgets the event) */
+  mute = false;
+  /** the next request is refused: its promise rejects and the state stays */
+  refuse = false;
 
   addEventListener(_type: 'statechange', listener: () => void): void {
     this.listeners.add(listener);
@@ -17,6 +21,7 @@ class FakeContext implements SleepyContext {
     this.listeners.delete(listener);
   }
   private ask(to: string): Promise<void> {
+    if (this.refuse) return Promise.reject(new Error('not allowed'));
     return new Promise<void>((resolve) => {
       this.waiting.push({ to, done: resolve });
       if (this.immediate) this.flush();
@@ -42,7 +47,7 @@ class FakeContext implements SleepyContext {
   set(state: string): void {
     if (this.state === state) return;
     this.state = state;
-    for (const l of [...this.listeners]) l();
+    if (!this.mute) for (const l of [...this.listeners]) l();
   }
   take(): string[] {
     return this.calls.splice(0);
@@ -143,6 +148,93 @@ describe('SleepControl', () => {
     expect(c.take()).toEqual(['resume']);
     c.flush();
     expect(c.state).toBe('running');
+  });
+
+  // The same two races where the promise is the only news (no `statechange`), resolved by hand:
+  it('hide → suspend in flight → show → the suspend resolves: resumed then, not at the next tap', async () => {
+    const c = new FakeContext();
+    c.state = 'running';
+    c.mute = true;
+    const sleep = new SleepControl();
+    sleep.attach(c);
+    const hidden = sleep.sleep();
+    expect(c.take()).toEqual(['suspend']);
+    // shown again while the context still reads 'running': there is nothing to resume yet
+    const shown = sleep.wake();
+    expect(c.take()).toEqual([]);
+    expect(c.state).toBe('running');
+    // the suspend lands on the visible page
+    c.flush();
+    await tick();
+    expect(c.state).toBe('suspended');
+    expect(c.take()).toEqual(['resume']);
+    c.flush();
+    await hidden;
+    await shown;
+    expect(c.state).toBe('running');
+    expect(c.take()).toEqual([]);
+  });
+
+  it('show → resume in flight → hide → the resume resolves: suspended then', async () => {
+    const c = new FakeContext();
+    c.state = 'running';
+    c.mute = true;
+    const sleep = new SleepControl();
+    sleep.attach(c);
+    void sleep.sleep();
+    c.flush();
+    await tick();
+    c.take();
+    const shown = sleep.wake();
+    expect(c.take()).toEqual(['resume']);
+    const hidden = sleep.sleep(); // the context still reads 'suspended': nothing to suspend yet
+    expect(c.take()).toEqual([]);
+    c.flush(); // the resume lands on the hidden page
+    await tick();
+    expect(c.state).toBe('running');
+    expect(c.take()).toEqual(['suspend']);
+    c.flush();
+    await shown;
+    await hidden;
+    expect(c.state).toBe('suspended');
+    expect(c.take()).toEqual([]);
+  });
+
+  it("a gesture's own resume (the engine's, synchronous in the handler) is checked when it settles", async () => {
+    const c = new FakeContext(); // waiting for its first gesture
+    c.mute = true;
+    const sleep = new SleepControl();
+    sleep.attach(c);
+    const tapped = c.resume().then(() => sleep.check()); // what the engine's init() does
+    c.take();
+    void sleep.sleep(); // locked before the browser got to it
+    c.flush();
+    await tapped;
+    expect(c.take()).toEqual(['suspend']);
+    c.flush();
+    await tick();
+    expect(c.state).toBe('suspended');
+    void sleep.wake();
+    expect(c.take()).toEqual(['resume']);
+  });
+
+  it('a resume the browser refuses is asked once per wish, never in a loop', async () => {
+    const c = new FakeContext();
+    c.state = 'running';
+    const sleep = new SleepControl();
+    sleep.attach(c);
+    void sleep.sleep();
+    c.flush();
+    await tick();
+    c.take();
+    c.refuse = true; // iOS wants a gesture for this one
+    await sleep.wake();
+    await tick();
+    expect(c.take()).toEqual(['resume']);
+    expect(c.state).toBe('suspended');
+    // the next wish (or the next gesture's init) tries again
+    await sleep.wake();
+    expect(c.take()).toEqual(['resume']);
   });
 
   it('brings back a context iOS interrupted, also when a resume is refused until the next change', async () => {

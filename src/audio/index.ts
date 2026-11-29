@@ -116,7 +116,9 @@ export const audio = {
         mix = graph(live);
         for (const bus of ['master', 'music', 'sfx'] as const) mix[bus].gain.value = levels[bus];
         const all = prepareAll();
+        // (called synchronously in the gesture's handler: nothing above awaits)
         await live.resume();
+        sleeper.check();
         await prepareRanks();
         initialized = true;
         if (pending) audio.playMusic(pending.id, { fadeMs: pending.fadeMs });
@@ -139,7 +141,10 @@ export const audio = {
       // 'suspended' (created outside a gesture the browser accepts, or suspended while the page was hidden) or
       // 'interrupted' (iOS: a call, Siri, the app switched away): every further gesture tries again. (Should the
       // page be hidden by the time this resume lands, `sleeper` suspends the context again.)
-      return live.resume().then(() => boot!);
+      return live.resume().then(() => {
+        sleeper.check();
+        return boot!;
+      });
     }
     return boot;
   },
