@@ -270,7 +270,7 @@ export function VillageScreen(_props: ScreenProps) {
 
       {/* HUD overlay */}
       <div class="ds-village__hud">
-        {h && <HeroSummary hero={h} village={s.village} gore={settings.value.gore} />}
+        {h && <HeroSummary hero={h} village={s.village} gore={settings.value.gore} permadeath={s.mode === 'permadeath'} />}
 
         <nav class="ds-village__nav" data-testid="nav">
           <Button testid="nav-character" size="small" title="Character sheet, gear, body & tactics (C)" onClick={() => navigate('character')}>

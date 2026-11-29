@@ -54,7 +54,7 @@ beforeEach(() => {
 const UI_NAMES: UiIconName[] = [
   'gold', 'light', 'ration', 'torch', 'lock', 'key', 'rotate', 'weight', 'skull', 'heart', 'essence', 'stress', 'eye', 'hand',
   'search', 'flee', 'pause', 'play', 'speed', 'close', 'check', 'warn', 'arrow_up', 'arrow_down', 'arrow_left', 'arrow_right',
-  'plus', 'minus', 'info', 'sort', 'trash', 'bag', 'sword', 'shield', 'scroll', 'level', 'xp', 'depth', 'hunger', 'bell',
+  'plus', 'minus', 'info', 'sort', 'trash', 'bag', 'sword', 'shield', 'scroll', 'level', 'xp', 'depth', 'hunger', 'bell', 'github',
 ];
 
 const node = (kind: TreeNodeDef['kind'], id = 'n1'): TreeNodeDef => ({
