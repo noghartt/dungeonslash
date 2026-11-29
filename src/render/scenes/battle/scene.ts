@@ -40,7 +40,7 @@ import type { Scene, SceneContext } from '../../stage';
 import { enemyBlood, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemyPxPerUnit, enemySprite, partAnchor, type EnemyBody, type EnemyPose } from '../fp/actors';
 import { HERO_STATUS_AURAS, applyMind, edgePulse, mindOf, mindSway, sceneLook, type MindMoment } from '../fp/common';
 import { EffectLayer, SPELL_RELEASE_MS, blockEffect, deathEffect, dodgeEffect, healEffect, hitEffect, spellEffect, statusEffect, type EffectSpec, type World } from '../fp/effects';
-import { BATTLE_HANDS_LIFT, BATTLE_HANDS_REST, COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame } from '../fp/frame';
+import { COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame } from '../fp/frame';
 import { addHeroLight, clipRuns, drawHeroView, heroAction, heroClip, heroLookOf, heroView, viewPoint, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
 import { poolDecal } from '../fp/gore';
 import { placeFog, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
@@ -53,8 +53,6 @@ import { effectiveLight, findCombatant } from './view';
 import type { BattleView, ViewCombatant } from './view';
 
 const VANISH_MS = 420;
-const HANDS_LIFT = BATTLE_HANDS_LIFT;
-const HANDS_REST = BATTLE_HANDS_REST;
 const SLOT_MS = 260;
 const HURT_MS = 380;
 const NUMBER_MS = 1100;
@@ -1027,10 +1025,8 @@ export class BattleScene implements Scene, Stage {
         )
       : null;
     const sway = mindSway(mind, meter, this.t);
-    // the hands are raised above the deck; a fallen hero's lie where they fell
-    // (at rest they hang low, so what is held frames the enemy fan instead of covering it; they come up to act)
-    const acting = clipRuns(playing);
-    const hero = look ? heroView(look, { tMs: this.t, light: meter, clip: acting ? playing : null, raise: acting ? HANDS_LIFT : HANDS_REST }) : null;
+    // the hands in their fight stance: in the corners above the deck, clear of the enemy fan; clips rise from it
+    const hero = look ? heroView(look, { tMs: this.t, light: meter, clip: clipRuns(playing) ? playing : null, deckTop: STAGE.hudBottom }) : null;
     if (hero?.events.release) this.release = hero.events.release;
     if (look) addHeroLight(st, look, hero);
 

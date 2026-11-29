@@ -30,14 +30,6 @@ export const COMPOSE_MS = 1000 / COMPOSE_FPS;
 export const ROOM_HORIZON = GAME_HORIZON + 14;
 /** Top row of the battle HUD's deck: what stands below it is covered. */
 export const BATTLE_DECK_TOP = 290;
-/**
- * In a fight the hands are raised so glove and guard stand above the deck (the sleeve's cut edge stays hidden
- * behind it) — but only so far: what is held must frame the enemy fan, not cover it.
- */
-export const BATTLE_HANDS_LIFT = GAME_H - BATTLE_DECK_TOP - 30;
-/** … and at rest in a fight they hang as in a room: the deck hides the wrists, the enemy fan stays clear. */
-export const BATTLE_HANDS_REST = 0;
-
 export class GameFrame {
   readonly renderer = new FpRenderer(GAME_W, GAME_H);
   /** the composed picture (palette colours) */

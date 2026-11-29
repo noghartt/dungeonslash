@@ -125,8 +125,12 @@ export interface HeroPose {
   clip?: PlayingClip | null;
   /** screen row of the horizon of the scene (default the game's) */
   horizon?: number;
-  /** lift the hands by this many px (a HUD deck covers the bottom of the frame) */
-  raise?: number;
+  /**
+   * In a fight: the screen row of the top of the HUD deck. The view models then take their fight stance — hands in
+   * the bottom corners just above the deck, smaller, weapons pointing down the hall under the enemy lanes, a
+   * shield edge-on, a book half shut — and every clip rises from that guard. Omit in a room (the larger carry).
+   */
+  deckTop?: number;
 }
 
 /**
@@ -150,7 +154,7 @@ export function heroView(look: HeroLook, pose: HeroPose): HeroViewFrame {
     frameW: GAME_W,
     frameH: GAME_H,
     horizonY: pose.horizon ?? GAME_HORIZON,
-    raise: pose.raise ?? 0,
+    ...(pose.deckTop !== undefined ? { stance: 'fight' as const, floor: pose.deckTop } : {}),
   });
 }
 

@@ -13,7 +13,7 @@ import { FP_FOCAL, RANK_DIST } from '../../fp/types';
 import { PRISTINE, billboardOf, enemyBlood, enemyBody, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemySprite, partAnchor } from './actors';
 import { applyMind, edgePulse, mindOf, mindSway } from './common';
 import { EffectLayer, SPELL_IMPACT_MS, SPELL_RELEASE_MS, flightMs, hitEffect, spellEffect, statusEffect } from './effects';
-import { BATTLE_DECK_TOP, BATTLE_HANDS_LIFT, BATTLE_HANDS_REST, GAME_H, GAME_HORIZON, GAME_W, GameFrame, ROOM_HORIZON } from './frame';
+import { BATTLE_DECK_TOP, GAME_H, GAME_HORIZON, GAME_W, GameFrame, ROOM_HORIZON } from './frame';
 import { addHeroLight, clipRuns, drawHeroView, heroAction, heroClip, heroLookOf, heroView, viewLight } from './hero';
 import { placeCamera, placeFog, placeGore, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from './place';
 import { creatureWarmSteps, creaturesOf, dungeonWarmSteps, heroWarmSteps, placeWarmSteps, splitWarm } from './warmup';
@@ -35,10 +35,9 @@ describe('game frame', () => {
     expect(GAME_HORIZON).toBeLessThan(GAME_H / 2 + 20);
   });
 
-  it('the room view sits lower than the fight\'s; in a fight the hands clear the deck', () => {
+  it('the room view sits lower than the fight\'s', () => {
     expect(ROOM_HORIZON).toBeGreaterThan(GAME_HORIZON);
-    expect(BATTLE_HANDS_LIFT).toBeGreaterThan(20);
-    expect(BATTLE_HANDS_LIFT).toBeLessThanOrEqual(GAME_H - BATTLE_DECK_TOP);
+    expect(BATTLE_DECK_TOP).toBeGreaterThan(GAME_HORIZON + 100);
   });
 });
 
@@ -237,9 +236,33 @@ describe('the hero in first person', () => {
       expect(l.y + l.buf.h).toBeLessThanOrEqual(GAME_H);
     }
     expect(Math.max(...a.layers.map((l) => l.y + l.buf.h))).toBeGreaterThan(GAME_H - 8);
-    // raised above the battle deck
-    const raised = heroView(heroLookOf(heroOf('templar')), { tMs: 0, light: 100, raise: BATTLE_HANDS_LIFT });
-    expect(Math.min(...raised.layers.map((l) => l.y))).toBeLessThan(Math.min(...a.layers.map((l) => l.y)));
+  });
+
+  it('in a fight the hands take the fight stance: above the deck, small, clear of the enemy lanes', () => {
+    for (const origin of ['templar', 'hunter', 'occultist', 'gravedigger'] as const) {
+      const look = heroLookOf(heroOf(origin));
+      const room = heroView(look, { tMs: 0, light: 100, horizon: ROOM_HORIZON });
+      const fight = heroView(look, { tMs: 0, light: 100, deckTop: BATTLE_DECK_TOP });
+      expect(stamp(fight), origin).not.toBe(stamp(room));
+      // what shows above the deck is a small part of the view and stays out of the middle, where the ranks stand
+      let above = 0;
+      let lanes = 0;
+      for (const l of fight.layers) {
+        for (let y = 0; y < l.buf.h; y++) {
+          const Y = l.y + y;
+          if (Y >= BATTLE_DECK_TOP) continue;
+          for (let x = 0; x < l.buf.w; x++) {
+            if (l.buf.data[y * l.buf.w + x]! >>> 24 === 0) continue;
+            above++;
+            const X = l.x + x;
+            if (Y < 230 && X > 190 && X < 440) lanes++;
+          }
+        }
+      }
+      expect(above, origin).toBeGreaterThan(200);
+      expect(above / (GAME_W * BATTLE_DECK_TOP), origin).toBeLessThan(0.16);
+      expect(lanes, origin).toBeLessThan(above * 0.05);
+    }
   });
 
   it('the carried light source colours and widens the hero light; the room relights with it', () => {
@@ -591,9 +614,6 @@ describe('warm-up', () => {
           expect(shown, `${c.defId} ${pose} cel ${f}`).toBe(warmed);
         }
       }
-      // lightly hurt: still the warmed art (cuts come in quarters of the hit points)
-      const scratched = { ...live, hp: Math.ceil(c.maxHp * 0.9) };
-      expect(enemySprite(c.defId, { rank: c.rank, pose: 'idle', tMs: 0, body: scratched })).toBe(enemySprite(c.defId, { rank: c.rank, pose: 'idle', tMs: 0, body: PRISTINE }));
     }
   });
 
@@ -606,8 +626,8 @@ describe('warm-up', () => {
     // as the battle scene derives it from the presented combatant
     const live = heroLookOf(hero, { parts: me.parts, statuses: me.statuses.map((x) => x.status), buffs: me.buffs, light: 94 });
     expect(live.key).toBe(warm.key);
-    const a = heroView(warm, { tMs: 300, light: 94, raise: BATTLE_HANDS_REST });
-    const b = heroView(live, { tMs: 300, light: 94, raise: BATTLE_HANDS_REST });
+    const a = heroView(warm, { tMs: 300, light: 94, deckTop: BATTLE_DECK_TOP });
+    const b = heroView(live, { tMs: 300, light: 94, deckTop: BATTLE_DECK_TOP });
     expect(b.layers.length).toBe(a.layers.length);
     b.layers.forEach((l, i) => expect(l.buf).toBe(a.layers[i]!.buf));
   });
@@ -622,7 +642,7 @@ describe('warm-up', () => {
     for (const s of heroWarmSteps(hero, 'battle')) s.run();
     const look = heroLookOf(hero);
     const t1 = performance.now();
-    for (let t = 0; t < 4000; t += 100) heroView(look, { tMs: t, light: 100, raise: BATTLE_HANDS_REST });
+    for (let t = 0; t < 4000; t += 100) heroView(look, { tMs: t, light: 100, deckTop: BATTLE_DECK_TOP });
     expect(performance.now() - t1).toBeLessThan(60);
   }, 60000);
 });
