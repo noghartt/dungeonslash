@@ -29,6 +29,7 @@ import type {
   TargetSpec,
 } from '../types';
 import { heroBonusSkills } from './create';
+import { improvisedSkills, mainGrip } from './improvised';
 import type { WeaponCtx } from './effects';
 import { effectiveLight, hasStatus, heroOf, hpPct, isHero, living, occupies, opponents, partOf } from './fight';
 import { beltPlacements, heroCanRun, heroHands, heroIsBlind, heroLegs, itemBase, runeElement } from './peers';
@@ -133,6 +134,11 @@ export interface SkillSource {
   itemId?: string;
   /** False when the hand that holds the weapon is unusable, ammo is missing, etc. */
   usable: boolean;
+  /**
+   * ADR 0024: a main-hand skill used with a makeshift grip: `off` (the weapon arm ruined, a one-hander taken up by
+   * the free other hand: `OFF_HAND_GRIP`) or `oneArm` (a two-hander swung with the one arm left: `ONE_ARM_GRIP`).
+   */
+  grip?: 'off' | 'oneArm';
 }
 
 function beltCount(hero: Hero, baseId: ItemBaseId): number {
@@ -162,26 +168,31 @@ export function skillSources(hero: Hero, bonusSkills: readonly SkillId[]): Skill
   };
   const hands = heroHands(hero);
   const eq = hero.inventory.equipment;
+  const grip = mainGrip(hero);
   for (const slot of ['mainHand', 'offHand'] as const) {
     const item = eq[slot];
     if (!item) continue;
     const base = itemBase(item);
     const w = base.weapon;
     if (!w) continue;
-    const handOk = slot === 'mainHand' ? hands.mainHand && (w.hands === 2 ? hands.twoHanded : true) : hands.offHand;
+    const handOk = slot === 'mainHand' ? grip !== 'none' : hands.offHand;
+    const makeshift = slot === 'mainHand' && (grip === 'off' || grip === 'oneArm') ? grip : undefined;
     for (const id of WEAPON_TYPE_SKILLS[w.type]) {
       const skill = getSkill(id);
       const ammo = ammoBaseOf(skill, base);
       const hasAmmo = !ammo || beltCount(hero, ammo) >= (skill.cost?.ammo?.count ?? 1);
-      push({ skillId: id, from: slot, itemId: item.id, usable: handOk && hasAmmo });
+      // A makeshift grip strikes; it cannot hold a stance or a guard (`riposte_stance`, `dig_in`).
+      push(makeshift ? { skillId: id, from: slot, itemId: item.id, usable: hasAmmo && skill.target.side !== 'self', grip: makeshift } : { skillId: id, from: slot, itemId: item.id, usable: handOk && hasAmmo });
     }
     for (const rune of item.sockets ?? []) {
       if (!rune) continue;
       const id = RUNE_SKILL[rune as RuneId];
-      if (id) push({ skillId: id, from: 'rune', itemId: item.id, usable: handOk });
+      if (id) push(makeshift ? { skillId: id, from: 'rune', itemId: item.id, usable: true, grip: makeshift } : { skillId: id, from: 'rune', itemId: item.id, usable: handOk });
     }
   }
   for (const id of bonusSkills) push({ skillId: id, from: 'tree', usable: true });
+  // ADR 0024: what the body still does when the weapon cannot (granted only while disarmed).
+  for (const id of improvisedSkills(hero)) push({ skillId: id, from: 'basic', usable: true });
   for (const id of BASIC_SKILLS) push({ skillId: id, from: 'basic', usable: id === 'flee' ? heroCanRun(hero) : true });
   return out;
 }

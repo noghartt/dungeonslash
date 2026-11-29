@@ -713,6 +713,33 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     sfx: 'hit_flesh',
     log: ['{actor} throws what is left of itself at {target\'s} {part}.', '{actor} batters at {target\'s} {part} with a ruined stump.'],
   }),
+  // ADR 0024 (the limb cliff, the creatures' side): what a creature with arms does once every arm is ruined. Its
+  // armed skills (blades, bows, claws) are dropped and these take their share of its choices (engine:
+  // src/sim/combat/enemy-ai.ts). They carry a `bodyAnim` for renderers.
+  { ...atk('enemy_kick', 'Kick', 'blunt', 2, 5, {
+    acc: 78,
+    called: { parts: ['leg'], weight: 2 },
+    then: [{ kind: 'gauge', amount: -150, chance: 0.3 }],
+    anim: 'slam',
+    sfx: 'hit_flesh',
+    log: ['{actor} kicks at {target\'s} {part}.', 'Armless, {actor} drives a foot into {target\'s} {part}.'],
+  }), bodyAnim: 'kick' },
+  { ...atk('enemy_headbutt', 'Headbutt', 'blunt', 3, 5, {
+    acc: 74,
+    called: { parts: ['head'], weight: 3 },
+    then: [stun(0.1)],
+    cd: 2,
+    anim: 'slam',
+    sfx: 'bone_crunch',
+    log: ['{actor} smashes its head into {target\'s} {part}.', '{actor} lunges forehead first at {target\'s} {part}.'],
+  }), bodyAnim: 'headbutt' },
+  { ...atk('enemy_bite', 'Bite', 'pierce', 2, 4, {
+    acc: 80,
+    then: [bleed(0.2)],
+    anim: 'bite',
+    sfx: 'gore_squelch',
+    log: ['With nothing left to strike with, {actor} bites {target\'s} {part}.', '{actor\'s} teeth find {target\'s} {part}.'],
+  }), bodyAnim: 'bite' },
   atk('enemy_thrall_strike', 'Bone Strike', 'slash', 5, 8, {
     acc: 88,
     sfx: 'hit_bone',

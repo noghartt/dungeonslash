@@ -2,13 +2,14 @@
  * Carrying out actions: the hero's plans (skills, prepared spells, belt items, flee), queued player commands,
  * affliction behaviour, and creature turns.
  */
-import type { ItemBaseId, SpellRequirementKind } from '../../data/ids';
-import { getSkill } from '../../data/skills';
-import type { CombatCommand, CombatEventOf, Combatant, FailReason, Hero, SkillDef } from '../types';
+import type { CreaturePartId, ImprovisedSkillId, ItemBaseId, SpellRequirementKind } from '../../data/ids';
+import { IMPROVISED_RULES, getSkill } from '../../data/skills';
+import type { BodyAnim, CombatCommand, CombatEventOf, Combatant, FailReason, Hero, SkillDef } from '../types';
 import { inflict, stressHeroBy } from './damage';
-import { fireTriggers, runAction, setRiposteProvider, skillAction } from './effects';
+import { applyStatus, fireTriggers, runAction, setRiposteProvider, skillAction } from './effects';
+import { creatureLimb, gripPenalty, heroBodyAnim, isImprovised } from './improvised';
 import type { ActionDef, WeaponCtx } from './effects';
-import { intendedPlan } from './enemy-ai';
+import { foeImprovisedMult, intendedPlan, isFoeImprovised } from './enemy-ai';
 import { byId, emit, heroOf, isHero, partOf, roll } from './fight';
 import type { Fight } from './fight';
 import { afflictionDef, beltPlacements, itemBase, spendBeltItem } from './peers';
@@ -31,8 +32,8 @@ import {
   spellCost,
   weaponFor,
 } from './tactics';
-import type { Plan } from './tactics';
-import { STRESS } from './tuning';
+import type { Plan, SkillSource } from './tactics';
+import { IMPROVISED_LEVEL_STEP, STRESS } from './tuning';
 
 // --- helpers ----------------------------------------------------------------------------------------------------
 
@@ -102,17 +103,67 @@ function spendAmmo(f: Fight, baseId: ItemBaseId, count: number): void {
 
 type ActionSource = CombatEventOf<'skillUsed'>['source'];
 
-function useSkill(f: Fight, actor: Combatant, skill: SkillDef, targets: Combatant[], source: ActionSource, weapon: WeaponCtx | undefined): void {
+/** How a skill is used this time (ADR 0024): the body animation, an off-hand grip's penalty, improvised scaling. */
+interface SkillUse {
+  bodyAnim?: BodyAnim | undefined;
+  limb?: CreaturePartId | undefined;
+  /** Added to the skill's accuracy (an off-hand grip). */
+  accuracy?: number;
+  /** Multiplies every damage amount (an off-hand grip; improvised attacks by level). */
+  damageMult?: number;
+}
+
+function useSkill(f: Fight, actor: Combatant, skill: SkillDef, targets: Combatant[], source: ActionSource, weapon: WeaponCtx | undefined, use: SkillUse = {}): void {
   const ev: CombatEventOf<'skillUsed'> = { type: 'skillUsed', actor: actor.id, skillId: skill.id, targets: uniqueIds(targets), anim: skill.anim, source };
   if (skill.sfx) ev.sfx = skill.sfx;
+  if (use.bodyAnim) ev.bodyAnim = use.bodyAnim;
+  if (use.limb) ev.limb = use.limb;
   emit(f, ev);
   const cost = costPaid(skill.cost, hasRule(actor, 'blood_magic'));
   if (cost.essence) payEssence(f, actor, cost.essence);
   if (cost.hp) payBlood(f, actor, cost.hp);
   setCooldown(actor, skill.id, cost.cooldown);
-  const action = skillAction(skill);
+  let action = skillAction(skill);
+  if (use.accuracy && action.accuracy !== undefined) action = { ...action, accuracy: Math.max(1, action.accuracy + use.accuracy) };
+  if (use.damageMult !== undefined && use.damageMult !== 1) action = { ...action, damageMult: use.damageMult };
   if (!hasHitProse(action) && skill.log && skill.log.length > 0) say(f, 'info', skill.log, { actor, target: targets[0] });
-  runAction(f, actor, action, targets, 'skill', weapon);
+  const result = runAction(f, actor, action, targets, 'skill', weapon);
+  if (isHero(actor) && isImprovised(skill.id) && result.hits > 0 && actor.alive) recoil(f, actor, skill.id, use.limb);
+}
+
+/** The price of an improvised blow that landed (ADR 0024): the stump opens, the head rings. Rolled once. */
+function recoil(f: Fight, actor: Combatant, id: ImprovisedSkillId, limb: CreaturePartId | undefined): void {
+  const r = IMPROVISED_RULES[id].recoil;
+  if (!r || !roll(f, r.chance)) return;
+  const part = (limb && partOf(actor, limb)) || partOf(actor, 'torso');
+  if (!part) return;
+  if (r.bleed) {
+    say(f, 'wound', P.RECOIL.stump);
+    applyStatus(f, undefined, actor, { status: 'bleed', severity: 'light', duration: 3, part: part.id });
+  }
+  if (r.damage) {
+    // Never below 1 HP, no wounds, no deathblow: a headbutt does not open Death's Door by itself.
+    const amount = Math.min(f.rng.int(r.damage[0], r.damage[1]), Math.floor(part.hp) - 1);
+    if (amount <= 0) return;
+    say(f, 'wound', P.RECOIL.head);
+    inflict(f, { actor, target: actor, amount, damageType: 'blunt', part, crit: false, source: 'cost', raw: true, noInjuries: true, noDeathblow: true });
+  }
+}
+
+/** The hero's skill as it is used now: off-hand grip, improvised scaling, the body animation and limb. */
+function heroUse(f: Fight, actor: Combatant, skill: SkillDef, src: SkillSource): SkillUse {
+  const use: SkillUse = {};
+  const body = heroBodyAnim(f.hero, skill.id, skill.bodyAnim, src.grip);
+  if (body) {
+    use.bodyAnim = body.bodyAnim;
+    use.limb = body.limb;
+  }
+  const penalty = gripPenalty(src.grip);
+  if (penalty) {
+    use.accuracy = penalty.accuracy;
+    use.damageMult = penalty.damageMult;
+  } else if (isImprovised(skill.id)) use.damageMult = 1 + IMPROVISED_LEVEL_STEP * Math.max(0, actor.level - 1);
+  return use;
 }
 
 function attemptFlee(f: Fight, actor: Combatant, source: ActionSource): void {
@@ -210,7 +261,7 @@ export function executePlan(f: Fight, actor: Combatant, plan: Plan, source: Acti
         const holder = plan.src.itemId === eq.offHand?.id ? eq.offHand : plan.src.itemId === eq.mainHand?.id ? eq.mainHand : null;
         spendAmmo(f, (holder && itemBase(holder).weapon?.ammo) || ammo.baseId, ammo.count);
       }
-      useSkill(f, actor, plan.skill, targets, source, weaponFor(f.hero, plan.src));
+      useSkill(f, actor, plan.skill, targets, source, weaponFor(f.hero, plan.src), heroUse(f, actor, plan.skill, plan.src));
       return;
     }
     case 'spell':
@@ -236,7 +287,10 @@ setRiposteProvider((f) => {
   }
   if (!best) return null;
   const weapon = weaponFor(f.hero, best.src);
-  const base = skillAction(best.skill);
+  let base = skillAction(best.skill);
+  const use = heroUse(f, heroOf(f.state), best.skill, best.src);
+  if (use.accuracy && base.accuracy !== undefined) base = { ...base, accuracy: Math.max(1, base.accuracy + use.accuracy) };
+  if (use.damageMult !== undefined && use.damageMult !== 1) base = { ...base, damageMult: use.damageMult };
   return weapon ? { action: { ...base, target: { ...base.target, scope: 'single' } }, weapon } : { action: base };
 });
 
@@ -396,6 +450,12 @@ export function creatureTurn(f: Fight, actor: Combatant): void {
     say(f, 'info', P.SKIPPED.noAction.foe, { actor });
     return;
   }
-  useSkill(f, actor, plan.skill, plan.targets, 'ai', undefined);
+  const use: SkillUse = {};
+  if (plan.skill.bodyAnim) {
+    use.bodyAnim = plan.skill.bodyAnim;
+    use.limb = creatureLimb(actor, plan.skill.bodyAnim);
+  }
+  if (isFoeImprovised(plan.skill.id)) use.damageMult = foeImprovisedMult(actor, plan.skill);
+  useSkill(f, actor, plan.skill, plan.targets, 'ai', undefined, use);
 }
 

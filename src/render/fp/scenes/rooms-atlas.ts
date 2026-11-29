@@ -73,6 +73,9 @@ function placeMap(b: PlaceBiome, r: RoomType, w: number, variant: number) {
       }
       if (r === 'exit' && x === w - 1 && y === 3) return 'u';
       if (grated(b, r, variant) && x === w - 1 && y === 4) return 'o';
+      // Pilgrims salvage only enough planks to keep the fire and blankets dry. Let the
+      // traveller approach over the native floor rather than a runway from the doorway.
+      if (r === 'rest') return x === w - 2 && y === 3 ? 'c' : '.';
       return y === 3 ? 'c' : '.';
     }).join(''),
   );

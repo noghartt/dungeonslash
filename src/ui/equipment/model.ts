@@ -11,6 +11,7 @@ import { getProstheticEffect } from '../../data/body';
 import { PART_LABELS, partMaxHp, usableHands } from '../../sim/body';
 import { baseOf, beltLantern, equipmentSynergies, itemName } from '../../sim/items';
 import { STAT_LABELS, computeStats, effectiveEquipment, formatBonus, unmetRequirements } from '../../sim/stats';
+import { OFF_HAND_GRIP, ONE_ARM_GRIP, mainGrip, oneArmFor } from '../../sim/combat';
 import { getSet } from '../../data/sets';
 import type { Body, CombatState, ComputedStats, Hero, ItemInstance, ModSourceKind, RunState, StatContext } from '../../sim/types';
 
@@ -67,9 +68,11 @@ const SLOT_PARTS: Partial<Record<EquipSlot, readonly BodyPartId[]>> = {
 
 /**
  * full: worn and working · empty · blocked: the off hand under a two-hander · unusable: held by a hand that
- * cannot use it (its bonuses do not apply) · lost: the limbs the slot dresses are all gone.
+ * cannot use it (its bonuses do not apply) · makeshift: the main-hand weapon is still swung in a fight with a
+ * makeshift grip (ADR 0024: taken up by the free off hand, or a two-hander one-armed) at a penalty, but its
+ * bonuses do not apply · lost: the limbs the slot dresses are all gone.
  */
-export type SlotState = 'full' | 'empty' | 'blocked' | 'unusable' | 'lost';
+export type SlotState = 'full' | 'empty' | 'blocked' | 'unusable' | 'makeshift' | 'lost';
 
 export interface SlotView {
   slot: EquipSlot;
@@ -107,6 +110,26 @@ function capital(s: string): string {
   return s ? s[0]!.toUpperCase() + s.slice(1) : s;
 }
 
+const signed = (n: number): string => (n < 0 ? `−${-n}` : `+${n}`);
+
+/**
+ * ADR 0024: how a main-hand weapon its own arm cannot hold is still swung in a fight (sim/combat `mainGrip`), or
+ * null. Its passive bonuses stay out (`effectiveEquipment`); only its attacks work, at the grip's penalty.
+ */
+export function makeshiftGrip(hero: Hero): string | null {
+  const item = hero.inventory.equipment.mainHand;
+  if (!item || effectiveEquipment(hero).mainHand) return null;
+  const grip = mainGrip(hero);
+  if (grip === 'off') {
+    return `Taken up by the off hand: the ${itemName(item)} still strikes in a fight (${signed(OFF_HAND_GRIP.accuracy)} accuracy, ×${OFF_HAND_GRIP.damageMult} damage, no stances); its bonuses do not count.`;
+  }
+  if (grip === 'oneArm') {
+    const arm = oneArmFor(hero) === 'armL' ? 'left' : 'right';
+    return `Swung one-armed (${arm}): ${signed(ONE_ARM_GRIP.accuracy)} accuracy, ×${ONE_ARM_GRIP.damageMult} damage, no stances; its bonuses do not count.`;
+  }
+  return null;
+}
+
 /** Why the main-hand / off-hand item cannot be used (null when it can). Mirrors sim/stats `effectiveEquipment`. */
 export function handReason(hero: Hero, slot: 'mainHand' | 'offHand'): string | null {
   const eq = hero.inventory.equipment;
@@ -137,6 +160,8 @@ export function slotView(hero: Hero, slot: EquipSlot, computed: ComputedStats): 
     if (slot === 'offHand' && !item && main && baseOf(main).weapon?.hands === 2) {
       return { slot, item, state: 'blocked', reason: `Held by the two-handed ${itemName(main)}.`, unmet, frame };
     }
+    const grip = slot === 'mainHand' ? makeshiftGrip(hero) : null;
+    if (grip) return { slot, item, state: 'makeshift', reason: grip, unmet, frame };
     const why = handReason(hero, slot);
     if (why) return { slot, item, state: 'unusable', reason: why, unmet, frame };
     const own = armProblem(hero.body, HAND_ARM[slot]);
@@ -231,6 +256,8 @@ export interface HandView {
   line: string;
   usable: boolean;
   reason?: string;
+  /** ADR 0024: swung with a makeshift grip (usable in a fight at a penalty, bonuses out). */
+  makeshift?: string;
   enchants: string[];
 }
 
@@ -250,8 +277,9 @@ export function handViews(hero: Hero): HandView[] {
         enchants.push(rune ? `${getItemBase(rune).name} socketed` : 'Empty rune socket');
       }
     }
-    const reason = handReason(hero, slot);
-    out.push({ slot, name: itemName(item), line, usable: !reason, ...(reason ? { reason } : {}), enchants });
+    const makeshift = slot === 'mainHand' ? makeshiftGrip(hero) : null;
+    const reason = makeshift ? null : handReason(hero, slot);
+    out.push({ slot, name: itemName(item), line, usable: !reason, ...(reason ? { reason } : {}), ...(makeshift ? { makeshift } : {}), enchants });
   }
   return out;
 }
