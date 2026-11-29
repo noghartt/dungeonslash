@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { enterDungeon, newGame } from './index';
 import { classifyDeath, healthyOnEntry, isUnderLevelled, measureExpeditions } from './expeditions';
+import { tunedLevel } from '../combat';
 import { statsOf } from './hero';
 import { partMaxHp } from '../body';
 
@@ -63,4 +64,19 @@ describe('classifyDeath (rev-sim #963, #958)', () => {
     expect(classifyDeath({ ...base, action: 'resolveRoom', room: 'event', healthyAtEntry: false })).toBe('greed');
     expect(classifyDeath({ ...base, action: 'resolveRoom', room: 'event' })).toBe('hazard');
   });
+});
+
+describe('the tuned level is sim/combat\'s (#958, #1117)', () => {
+  it('a level-5 hero at the Ossuary\'s depth 2 is under-levelled, a level-6 one is not; depth 1 rooms never are', () => {
+    const t2 = tunedLevel('ossuary', 2);
+    expect(isUnderLevelled({ action: 'advanceCombat', room: 'combat', healthyAtEntry: true, heroLevel: t2 - 3, tunedLevel: t2 })).toBe(true);
+    expect(isUnderLevelled({ action: 'advanceCombat', room: 'combat', healthyAtEntry: true, heroLevel: t2 - 2, tunedLevel: t2 })).toBe(false);
+    expect(isUnderLevelled({ action: 'advanceCombat', room: 'combat', healthyAtEntry: true, heroLevel: 1, tunedLevel: tunedLevel('ossuary', 1) })).toBe(false);
+  });
+
+  it('measureExpeditions uses it by default: veterans dying at depth 2 at level 5 are counted', () => {
+    const s = measureExpeditions({ seeds: 60, scenario: 'veteran' });
+    expect(s.underLevelledDeaths).toBeGreaterThan(0);
+    expect(s.underLevelledDeaths).toBeLessThanOrEqual(s.deaths);
+  }, 120_000);
 });
