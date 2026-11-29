@@ -764,3 +764,28 @@
 .ds-sheet-attr__icon {
   image-rendering: pixelated;
 }
+
+.ds-conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.ds-condition {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 4px 1px 1px;
+  background: var(--ds-stone-800);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-600);
+  color: var(--ds-bone);
+  flex-wrap: wrap;
+}
+.ds-condition--bad {
+  box-shadow: inset 0 0 0 1px var(--ds-blood);
+}
+.ds-condition--good {
+  box-shadow: inset 0 0 0 1px var(--ds-gold-dim);
+}
+.ds-condition__left {
+  color: var(--ds-ember);
+}
