@@ -2,7 +2,7 @@
  * Item durability in the UI (post-MVP, ADR 0031): the tooltip's durability bar and the small wear pip on item
  * tiles (grids, the paper doll, shop rows). Reads sim/items only; the rules live there.
  */
-import { baseOf, durabilityOf, maxDurability, wearState } from '../../sim/items';
+import { describeItem, durabilityOf, maxDurability, wearState } from '../../sim/items';
 import type { ItemInstance, WearState } from '../../sim/types';
 
 const STATE_WORDS: Record<WearState, string> = { whole: 'Sound', worn: 'Worn', broken: 'Broken' };
@@ -14,9 +14,8 @@ export function DurabilityBlock({ item }: { item: ItemInstance }) {
   if (max <= 0 || !state) return null;
   const current = durabilityOf(item);
   const pct = Math.round((100 * current) / max);
-  const base = baseOf(item);
-  const what = base.armor ? 'armour' : 'damage';
-  const note = state === 'broken' ? 'Broken: gives nothing until a smith mends it' : state === 'worn' ? `Worn: 10% less ${what}` : null;
+  // the sim's own words for the condition (describeItem: "Worn: 10% less armour and damage", "Broken: …")
+  const note = state === 'whole' ? null : (describeItem(item).lines.find((l) => l.startsWith('Worn:') || l.startsWith('Broken:')) ?? null);
   return (
     <div class={`inv-tip__lines inv-dur inv-dur--${state}`} data-testid="item-tooltip-durability" data-durability={current} data-max={max} data-state={state}>
       <div class="inv-dur__row">

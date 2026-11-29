@@ -4,9 +4,10 @@ import { addWear, durabilityOf, maxDurability, wearState } from '../items';
 import { computeStats } from '../stats';
 import type { CombatEvent } from '../types';
 import { simulateFight } from './index';
-import { skillSources } from './tactics';
+import { skillSources, weaponFor, weaponItemFor } from './tactics';
+import { heroBonusSkills } from './create';
 import { isDisarmed } from './improvised';
-import { eventsOf, logText, makeHero, startFight } from './testkit';
+import { actNext, eventsOf, logText, makeHero, startFight } from './testkit';
 import { wearFromHit, wearGearEffect, wearHeroItem } from './wear';
 
 const strip = (events: readonly CombatEvent[]) => events.filter((e) => e.type !== 'itemWorn' && e.type !== 'log');
@@ -89,5 +90,50 @@ describe('durability in a fight (ADR 0031)', () => {
     expect(sword.wear).toBeUndefined();
     wearGearEffect(t.f, t.heroC, head, 2, 'weapon');
     expect(maxDurability(sword) - durabilityOf(sword)).toBe(2);
+  });
+
+  it("a relic's own skill (Smite from Aldric's Oath, no rune) uses, softens and wears the Oath itself", () => {
+    const hero = makeHero('templar', {
+      tactics: [{ id: 'r1', enabled: true, when: [], do: { kind: 'skill', skillId: 'smite' } }],
+    });
+    const oath = hero.inventory.equipment.mainHand!;
+    oath.rarity = 'relic';
+    oath.relicId = 'aldrics_oath';
+    oath.sockets = [null];
+    const max = maxDurability(oath);
+    addWear(oath, max - 1);
+    expect(wearState(oath)).toBe('worn');
+    const t = startFight(hero, ['skeleton_soldier']);
+    const src = skillSources(hero, heroBonusSkills(t.state, hero)).find((x) => x.skillId === 'smite')!;
+    expect(src).toMatchObject({ from: 'tree', itemId: oath.id });
+    expect(weaponItemFor(hero, src)?.id).toBe(oath.id);
+    expect(weaponFor(hero, src)?.type).toBe('sword');
+    let smote = false;
+    for (let i = 0; i < 40 && !smote && !t.state.outcome; i++) {
+      const ev = t.step();
+      smote = eventsOf(ev, 'skillUsed').some((e) => e.actor === t.heroC.id && e.skillId === 'smite');
+      if (smote) expect(eventsOf(ev, 'itemWorn')).toMatchObject([{ itemId: oath.id, condition: 'broken' }]);
+    }
+    expect(smote).toBe(true);
+    expect(wearState(oath)).toBe('broken');
+    // broken, the relic grants nothing: no Smite any more
+    expect(skillSources(hero, heroBonusSkills(t.state, hero)).some((x) => x.skillId === 'smite')).toBe(false);
+  });
+
+  it('a weapon riposte wears the weapon once per counter; a 1-durability sword breaks on its counter', () => {
+    const hero = makeHero('templar');
+    const sword = hero.inventory.equipment.mainHand!;
+    const t = startFight(hero, ['skeleton_soldier']);
+    addWear(sword, maxDurability(sword) - 1);
+    t.heroC.statuses.push({ status: 'riposte', duration: -1, stacks: 1, potency: 60 });
+    const foe = t.enemies[0]!;
+    let counters = 0;
+    for (let i = 0; i < 12 && counters === 0 && !t.state.outcome; i++) {
+      actNext(t, foe);
+      const ev = t.step();
+      counters += eventsOf(ev, 'riposte').filter((e) => e.target === t.heroC.id).length;
+    }
+    expect(counters).toBe(1);
+    expect(wearState(sword)).toBe('broken');
   });
 });

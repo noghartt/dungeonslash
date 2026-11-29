@@ -5,7 +5,7 @@
 import { EQUIP_SLOTS } from '../../data/ids';
 import type { EquipSlot } from '../../data/ids';
 import { addWear, baseOf, durabilityFraction, itemName, maxDurability, missingDurability, restoreDurability, wearState } from '../items';
-import { findItem } from '../inventory';
+import { canAccess, findItem } from '../inventory';
 import type { GameState, Hero, ItemInstance, RunEvent } from '../types';
 
 const ARMOUR_SLOTS: readonly EquipSlot[] = ['head', 'chest', 'hands', 'legs', 'feet'];
@@ -56,8 +56,10 @@ export function mostWornEquipped(hero: Hero): ItemInstance | null {
 export function repairTarget(state: GameState, gearId?: string): ItemInstance | null {
   if (!state.hero) return null;
   if (gearId) {
-    const found = findItem(state, gearId)?.item;
-    return found && missingDurability(found) > 0 ? found : null;
+    // only what the hero can reach here: never the stash from a dungeon (the access table, ADR 0014)
+    const found = findItem(state, gearId);
+    if (!found || !canAccess(state, found.location).ok) return null;
+    return missingDurability(found.item) > 0 ? found.item : null;
   }
   return mostWornEquipped(state.hero);
 }

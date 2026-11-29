@@ -27,7 +27,7 @@ import {
 } from '../body';
 import type { PartDamageResult, StressResult } from '../body';
 import { heroGrids, removeFromGrid } from '../inventory';
-import { addWear, baseOf, isBroken, isWorn, itemName, rollLoot } from '../items';
+import { addWear, baseOf, isBroken, isWorn, itemBonusParts, itemName, rollLoot } from '../items';
 import type { WearChange } from '../items';
 import { computeStats } from '../stats';
 import type {
@@ -194,3 +194,5 @@ export const itemBroken = (item: ItemInstance | null | undefined): boolean => is
 export const itemWorn = (item: ItemInstance | null | undefined): boolean => isWorn(item);
 /** "longsword" for plain things, the given name for magic, rare and unique ones. */
 export const itemLogName = (item: ItemInstance): string => (item.rarity === 'common' ? baseOf(item).name.toLowerCase() : itemName(item));
+/** Does this item's own bonus (implicit, affixes, relic) grant the skill? */
+export const itemGrantsSkill = (item: ItemInstance, skillId: string): boolean => itemBonusParts(item).some((p) => (p.bonus.skills ?? []).includes(skillId as never));

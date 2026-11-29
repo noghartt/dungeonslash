@@ -30,7 +30,7 @@ import * as P from './prose';
 import { say } from './prose';
 import { conditionHolds, effStat, hasRule, resistOf, triggersOf } from './stats';
 import type { StatCond } from './stats';
-import { wearGearEffect } from './wear';
+import { wearFromUse, wearGearEffect } from './wear';
 import {
   DEFAULT_BUFF_TURNS,
   ELEMENT_RIDER_SHARE,
@@ -773,16 +773,18 @@ function tryRiposte(f: Fight, bearer: Combatant, attacker: Combatant, action: Ac
   emit(f, { type: 'riposte', actor: attacker.id, target: bearer.id });
   say(f, 'hit', isHero(bearer) ? P.RIPOSTE.hero : P.RIPOSTE.foe, { actor: bearer, target: attacker });
   runAction(f, bearer, { ...counter.action, damageMult: (counter.action.damageMult ?? 1) * (clamp(status.potency, 10, 200) / 100) }, [attacker], 'skill', counter.weapon, true);
+  // post-MVP durability (ADR 0031): the hero's weapon counter wears that weapon once
+  if (counter.itemId && isHero(bearer) && bearer.alive) wearFromUse(f, counter.itemId);
 }
 
 /** Set by actions.ts (the hero's weapon lives in the inventory): what a combatant ripostes with. */
-let riposteProvider: (f: Fight, bearer: Combatant) => { action: ActionDef; weapon?: WeaponCtx } | null = () => null;
+let riposteProvider: (f: Fight, bearer: Combatant) => { action: ActionDef; weapon?: WeaponCtx; itemId?: string } | null = () => null;
 
 export function setRiposteProvider(fn: typeof riposteProvider): void {
   riposteProvider = fn;
 }
 
-function riposteAction(f: Fight, bearer: Combatant): { action: ActionDef; weapon?: WeaponCtx } | null {
+function riposteAction(f: Fight, bearer: Combatant): { action: ActionDef; weapon?: WeaponCtx; itemId?: string } | null {
   if (isHero(bearer)) return riposteProvider(f, bearer);
   // A creature answers with its first plain melee attack.
   const def = bearer.defId ? getEnemy(bearer.defId) : undefined;

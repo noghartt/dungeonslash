@@ -85,6 +85,22 @@ describe('the field repair kit and traps (ADR 0031)', () => {
     expect(sword.wear).toBe(10);
   });
 
+  it('cannot reach into the stash from a dungeon: kit and stashed item stay as they are', () => {
+    const state = fresh();
+    const hero = state.hero!;
+    const kit = createItem('repair_kit', { rng: seedRng(1), ids: state.ids });
+    expect(stow(hero, kit).ok).toBe(true);
+    const spare = createItem('mace', { rng: seedRng(2), ids: state.ids });
+    addWear(spare, 20);
+    expect(autoPlace(state.village.stash, spare).ok).toBe(true);
+    addWear(hero.inventory.equipment.mainHand!, 5);
+    enterRoom(state);
+    expect(useItem(state, kit.id, { gearId: spare.id })).toMatchObject({ ok: false, reason: 'unavailable' });
+    expect(spare.wear).toBe(20);
+    expect(kit.stack).toBe(1);
+    expect(hero.inventory.equipment.mainHand!.wear).toBe(5);
+  });
+
   it('a sprung trap wears every armour piece by a fixed amount; jewellery and the off hand lantern never wear', () => {
     const state = fresh();
     const hero = state.hero!;
