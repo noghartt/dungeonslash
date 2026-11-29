@@ -6,6 +6,7 @@ import { effect } from '@preact/signals';
 import { h, render } from 'preact';
 import { isDungeonId, isOriginId } from '../data/ids';
 import type { ScreenId } from '../data/ids';
+import type { GameState } from '../sim/types';
 import { createStage } from '../render/stage';
 import type { Stage } from '../render/stage';
 import { loadFonts } from '../ui/fonts';
@@ -27,6 +28,7 @@ import { LoadingScene } from './scenes/loading';
 import { loadSettings, settings } from './settings';
 import { attachSound } from './sound';
 import { createGameSave, gameStore, run } from './store';
+import { buryIfFallen, createGraveyard, graveyard, localDate } from './graveyard';
 import { bootJob, dungeonJob } from './warm';
 
 const AUTOSAVE_DELAY_MS = 250;
@@ -71,6 +73,10 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
 
   // --- saved game ---------------------------------------------------------------------------------------------
   const saves = createGameSave();
+  // permadeath (ADR 0028): a fallen hunt is buried — Graveyard entry written, save erased — and never saved again
+  const graves = createGraveyard();
+  graveyard.value = graves.load();
+  const bury = (s: GameState): boolean => buryIfFallen(s, { graves, clearSave: () => saves.clear(), today: () => localDate() });
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
   const saveNow = (): boolean => {
     if (saveTimer !== null) {
@@ -78,6 +84,7 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
       saveTimer = null;
     }
     const current = gameStore.get();
+    if (bury(current)) return false;
     return current.hero ? saves.save(current) : false;
   };
 
@@ -88,7 +95,10 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
     if (loaded.ok) gameStore.set(loaded.data);
     else if (loaded.reason !== 'empty') console.warn(`[save] not loaded (${loaded.reason}): ${loaded.message}`);
   }
-  gameStore.subscribe(() => {
+  bury(gameStore.get());
+  gameStore.subscribe((next) => {
+    // at once, not debounced: a reload or a killed tab right after the death must not find the hunt still saved
+    bury(next);
     if (saveTimer !== null) clearTimeout(saveTimer);
     saveTimer = setTimeout(saveNow, AUTOSAVE_DELAY_MS);
   });

@@ -49,6 +49,8 @@ export function validateGameState(data: unknown): string[] {
   if (!isObject(s['ids']) || !isCount(s['ids']['next'])) problems.push('ids missing');
   if (!isObject(s['meta'])) problems.push('meta missing');
   if (!isObject(s['flags'])) problems.push('flags missing');
+  // post-MVP permadeath (ADR 0028): optional, missing = standard
+  if (s['mode'] !== undefined && s['mode'] !== 'standard' && s['mode'] !== 'permadeath') problems.push(`mode "${String(s['mode'])}" is not a game mode`);
   const last = s['lastRun'];
   if (last !== null) {
     if (!isObject(last)) problems.push('lastRun malformed');

@@ -218,6 +218,13 @@
   white-space: nowrap;
 }
 
+/* post-MVP permadeath (ADR 0028): the skull before the name */
+.ds-village-hero__mode {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 2px;
+}
+
 .ds-village-hero__gold {
   display: inline-flex;
   align-items: center;

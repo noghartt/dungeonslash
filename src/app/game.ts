@@ -265,6 +265,17 @@ export const game = {
     return show(PHASE_SCREEN[target]);
   },
 
+  /**
+   * Permadeath (ADR 0028): leave a fallen hunt for the title. Its Graveyard entry was written and its save erased
+   * the moment the death was committed (bootstrap.ts, graveyard.ts); here the session forgets it too.
+   */
+  buryHero(): ScreenId {
+    if (!simRun.isFallen(gameStore.get())) return route.peek().screen;
+    gameStore.set(emptyGameState());
+    setPhase('title');
+    return show('title');
+  },
+
   quitToTitle(): ScreenId {
     setPhase('title');
     return show('title');

@@ -2314,6 +2314,8 @@ export interface RunSummary {
   debtRepaid?: number;
   /** The debt after this run was settled. */
   debt?: number;
+  /** post-MVP permadeath (ADR 0028): the death ended the hunt (no Gravedigger, no fee, no burial kit). */
+  permadeath?: boolean;
 }
 
 // ===============================================================================================================
@@ -2473,6 +2475,8 @@ export interface NewGameOptions {
   name?: string;
   origin?: OriginId;
   seed?: number;
+  /** post-MVP permadeath (ADR 0028). Default 'standard'. */
+  mode?: GameMode;
 }
 
 // ===============================================================================================================
@@ -2525,7 +2529,33 @@ export interface GameState {
   meta: GameMeta;
   /** Story flags set by events. */
   flags: Record<string, boolean | number | string>;
+  /** post-MVP permadeath (ADR 0028): how death is resolved. Missing = 'standard' (every save before it). */
+  mode?: GameMode;
 }
+
+// --- post-MVP permadeath (ADR 0028) ---------------------------------------------------------------------------
+/** 'standard': the Gravedigger drags a dead hero home (ADR 0007). 'permadeath': death ends the hunt and the save. */
+export type GameMode = 'standard' | 'permadeath';
+
+/** One entry of the Graveyard (the Fallen): a permadeath hero whose hunt ended in death. Plain JSON. */
+export interface FallenHero {
+  /** Stable per hunt and death (seed + run id), so recording it twice keeps one entry. */
+  id: string;
+  name: string;
+  origin: OriginId;
+  level: number;
+  dungeon: DungeonId;
+  depth: number;
+  cause?: DeathCause;
+  /** Name of what killed the hero, when known. */
+  killer?: string;
+  /** Expeditions walked, the fatal one included. */
+  expeditions: number;
+  kills: number;
+  /** YYYY-MM-DD, set by the app when it records the death (the sim has no clock). */
+  date?: string;
+}
+// --- end post-MVP permadeath ---
 
 // ===============================================================================================================
 // Registry map — where content lives (each `index.ts` exports the list, a `getX(id)` that throws on unknown ids,

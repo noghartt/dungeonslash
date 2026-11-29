@@ -13,6 +13,8 @@ export function newGame(opts: NewGameOptions = {}): GameState {
   const ctx = { rng: seedRng(hashSeed(seed, 'new-game')), ids: state.ids };
   state.hero = createHero({ name: opts.name ?? 'Nameless', origin: opts.origin ?? 'templar' }, ctx);
   state.village = createVillage({ rng: seedRng(hashSeed(seed, 'village', 0)), ids: state.ids });
+  // post-MVP permadeath (ADR 0028): only a permadeath hunt carries the field, standard saves stay as they were
+  if (opts.mode === 'permadeath') state.mode = 'permadeath';
   return state;
 }
 

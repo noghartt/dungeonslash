@@ -97,7 +97,9 @@ export type UiIconName =
   | 'xp'
   | 'depth'
   | 'hunger'
-  | 'bell';
+  | 'bell'
+  // post-MVP title extras (ADR 0028)
+  | 'github';
 
 export type TreeNodeState = 'locked' | 'available' | 'allocated';
 

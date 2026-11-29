@@ -1,0 +1,125 @@
+/* Title extras (ADR 0028): version / changelog button, GitHub link, mode marker, new-game mode toggle,
+   changelog and graveyard modals. 640×360 virtual px, integer sizes, theme fonts only. */
+
+.ds-title-screen__foot {
+  pointer-events: none;
+}
+.ds-title-screen__version {
+  pointer-events: auto;
+  font: inherit;
+  color: var(--ds-bone-dim);
+  background: none;
+  border: 0;
+  padding: 2px 2px;
+  margin: -2px 0;
+  cursor: var(--ds-cursor-pointer, pointer);
+  text-decoration: underline;
+  text-decoration-color: var(--ds-stone-600);
+  text-underline-offset: 2px;
+}
+.ds-title-screen__version:hover,
+.ds-title-screen__version:focus-visible {
+  color: var(--ds-bone-bright);
+  outline: none;
+}
+
+.ds-title-screen__corner {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  display: flex;
+  gap: 2px;
+}
+.ds-title-github {
+  display: inline-flex;
+}
+.ds-title-github__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* a fingertip-sized target on phones (ADR 0027): 28 view px */
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px;
+  text-decoration: none;
+}
+
+.ds-title-screen__mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  color: var(--ds-blood-bright);
+  vertical-align: middle;
+}
+
+.ds-newgame-modes {
+  gap: 4px;
+}
+.ds-newgame-mode {
+  width: 130px;
+  gap: 3px;
+}
+
+/* ---- changelog ---- */
+.ds-changelog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 4px;
+}
+.ds-changelog__entry {
+  flex: none;
+}
+.ds-changelog__head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 3px;
+  border-bottom: 1px solid var(--ds-stone-600);
+  padding-bottom: 2px;
+}
+.ds-changelog__date {
+  margin-left: auto;
+}
+.ds-changelog__list {
+  margin: 0;
+  padding-left: 10px;
+  color: var(--ds-bone);
+}
+.ds-changelog__list > li {
+  margin: 0 0 2px;
+}
+
+/* ---- graveyard ---- */
+.ds-graveyard__intro {
+  margin: 0 0 4px;
+}
+.ds-graveyard {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ds-graveyard__row {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+  padding: 3px;
+  background: var(--ds-stone-800, var(--ds-stone-900));
+  box-shadow: inset 0 0 0 1px var(--ds-stone-600);
+}
+.ds-graveyard__skull {
+  flex: none;
+  margin-top: 1px;
+}
+.ds-graveyard__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
