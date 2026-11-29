@@ -48,6 +48,7 @@ src/
     village/   services: shops, vault upgrades, chapel, surgeon
   render/    Canvas2D pixel renderer (640x360 internal). The dungeon is first-person (ADR 0025)
     stage.ts   canvas, integer scaling, main loop, scene interface
+    frame/     where the game sits in the window (layout policy) and the gothic frame + wall around it (ADR 0026)
     pixel/     palette, sprite DSL, offscreen helpers, outline/dither/shade, 9-slice (art toolkit)
     fp/        the first-person 2.5D renderer and its art (docs/explore/first-person/STYLE.md):
       core/      grid map, DDA raycast, floor/ceiling casting, billboards, world-space stepped light, fog, relight

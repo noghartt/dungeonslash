@@ -71,6 +71,9 @@ export function LightMeter({ m }: { m: HudModel }) {
   );
 }
 
+/** Wound pips shown in the strip (the tooltip lists them all); more would push the shortcuts out of the view. */
+const MAX_PIPS = 2;
+
 function HeroSummary({ m }: { m: HudModel }) {
   const hpPct = Math.max(0, Math.min(100, (m.hp / m.maxHp) * 100));
   const stressPct = Math.max(0, Math.min(100, (m.stress / 200) * 100));
@@ -110,10 +113,10 @@ function HeroSummary({ m }: { m: HudModel }) {
           <span>{`${Math.min(m.hp, m.maxHp)}`}</span>
           <span class="run-hud__stress">{m.stress}</span>
         </span>
-        {m.wounds.slice(0, 4).map((w) => (
+        {m.wounds.slice(0, MAX_PIPS).map((w) => (
           <Icon key={w.id} source={woundIcon(w.type)} class={`run-hud__pip ${w.treated ? 'run-hud__pip--treated' : ''}`} />
         ))}
-        {m.wounds.length > 4 && <span class="run-hud__more">{`+${m.wounds.length - 4}`}</span>}
+        {m.wounds.length > MAX_PIPS && <span class="run-hud__more">{`+${m.wounds.length - MAX_PIPS}`}</span>}
       </button>
     </Tooltip>
   );

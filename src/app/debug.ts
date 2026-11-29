@@ -17,6 +17,7 @@
  */
 import { isScreenId } from '../data/ids';
 import type { ScreenId } from '../data/ids';
+import type { StageLayout } from '../render/frame';
 import type { Stage } from '../render/stage';
 import type { GameState, NewGameOptions, Settings } from '../sim/types';
 import { audioState } from './audio-port';
@@ -62,8 +63,11 @@ export interface DebugHook {
   clearSave(): void;
   /** What the app asked of the audio engine. */
   audio(): ReturnType<typeof audioState>;
-  /** Stage facts and manual stepping: `advance(ms)` runs fixed steps and renders once. */
-  stage: { scale(): number; frame(): number; timeMs(): number; advance(ms: number): void };
+  /**
+   * Stage facts and manual stepping: `advance(ms)` runs fixed steps and renders once; `layout()` is where the game
+   * sits in the window and which frame surrounds it (src/render/frame/layout.ts).
+   */
+  stage: { scale(): number; frame(): number; timeMs(): number; advance(ms: number): void; layout(): StageLayout };
   /** The whole game controller, for ad-hoc scripting (`__ds.game.enterDungeon('ossuary')`). */
   game: Game;
   /** The loading screen's job in progress (title, step, done / total), or null when nothing is being warmed. */
@@ -130,6 +134,7 @@ export function installDebug(target: Window, deps: DebugDeps): DebugHook {
       frame: () => deps.stage.frame,
       timeMs: () => deps.stage.timeMs,
       advance: (ms) => deps.stage.advance(ms),
+      layout: () => deps.stage.layout,
     },
     game,
   };
