@@ -1,6 +1,12 @@
 // Item icon generator for the first-person HUD and the inventory overlay. Every icon is drawn at its real grid size
 // (24 px per cell, W×H from docs/systems/items.md), light from the upper left, 1 px ink outline around the
-// silhouette, palette colours only. Rarity is shown by the slot (glow frame), not by the icon.
+// silhouette, palette colours only. See ../items/finish for the forge finishes and inspect engraving pass.
+import type { ItemBaseId } from '../../../data/ids';
+import { ITEM_BASE_DEFS } from '../../../data/items';
+import { curio } from '../items/curios';
+import { fitMargin, itemArtRaw } from '../../icons/art/items';
+import { finishItem, inspectItem, type ItemArtOptions } from '../items/finish';
+export type { ItemArtOptions } from '../items/finish';
 
 import { PixelBuffer, ellipsePixels } from '../../pixel/buffer';
 import { cachedBuffer } from '../../pixel/cache';
@@ -17,7 +23,7 @@ export const CELL = 24;
 export type Rarity = 'common' | 'magic' | 'rare' | 'cursed' | 'relic';
 
 /** Grid sizes (cells, W×H, unrotated) of every item this generator draws; from docs/systems/items.md. */
-export const ITEM_SIZES = {
+const HUD_SAMPLES = {
   rusted_shortsword: [1, 3],
   longsword: [1, 4],
   stiletto: [1, 2],
@@ -69,11 +75,15 @@ export const ITEM_SIZES = {
   oil_painting: [3, 2],
 } as const satisfies Record<string, readonly [number, number]>;
 
-export type HudItemId = keyof typeof ITEM_SIZES;
-export const HUD_ITEM_IDS = Object.keys(ITEM_SIZES) as HudItemId[];
+type SampleId = keyof typeof HUD_SAMPLES;
+export type HudItemId = ItemBaseId;
+/** Original HUD demonstration plate; the items catalog covers the full registry. */
+export const HUD_ITEM_IDS = Object.keys(HUD_SAMPLES) as SampleId[];
+export const ITEM_SIZES = Object.fromEntries(ITEM_BASE_DEFS.map(d => [d.id, [d.size.w, d.size.h] as const])) as Record<ItemBaseId, readonly [number, number]>;
 
 /** Display names (title case is rendered upper case by the 3×5 font). */
 export const ITEM_NAMES: Record<HudItemId, string> = {
+  ...Object.fromEntries(ITEM_BASE_DEFS.map(d => [d.id, d.name])) as Record<HudItemId, string>,
   rusted_shortsword: 'Rusted Shortsword', longsword: 'Longsword', stiletto: 'Stiletto', serrated_cleaver: 'Serrated Cleaver',
   mace: 'Mace', hatchet: 'Hatchet', gravedigger_shovel: "Gravedigger's Shovel", flintlock_pistol: 'Flintlock Pistol',
   lantern: 'Lantern', torch: 'Torch', wooden_buckler: 'Wooden Buckler', grimoire_catalyst: 'Grimoire',
@@ -148,7 +158,7 @@ function bloodDrops(g: PixelBuffer, pts: readonly (readonly [number, number])[],
   pts.forEach(([x, y], i) => g.set(x, y, undead ? BL[i % 2 ? 2 : 3]! : BL[i % 3 === 0 ? 6 : i % 3 === 1 ? 4 : 3]!));
 }
 
-const DRAW: Record<HudItemId, Drawer> = {
+const DRAW: Record<SampleId, Drawer> = {
   longsword(g) {
     blade(g, 12, 3, 64, 3, 9, { fuller: true });
     g.set(11, 26, ST[8]!);
@@ -880,20 +890,33 @@ function vial(g: PixelBuffer, liquid: 'blood' | 'rust' | 'teal' | 'sick', greate
 
 /** The icon of an item at its real grid size (24·W × 24·H), outlined. Cached. */
 export function itemIconBuffer(id: HudItemId, rotated = false): PixelBuffer {
-  const base = cachedBuffer(`fp/hud/icon/${id}`, () => {
+  return forged(id, { rotated });
+}
+
+function forged(id: ItemBaseId, opts: ItemArtOptions): PixelBuffer {
+  const key = `fp/forge/${id}/${opts.relicId ?? ''}/${opts.rarity ?? (opts.relicId ? 'relic' : 'common')}/${opts.affix ?? ''}/${opts.condition ?? ''}`;
+  const base = cachedBuffer(key, () => {
+    if (opts.relicId || !(id in DRAW)) return finishItem(fitMargin(curio(id) ?? itemArtRaw(id, opts.relicId)), id, opts);
     const { w, h } = itemSize(id);
     const g = new PixelBuffer(w * CELL, h * CELL);
-    DRAW[id](g);
+    DRAW[id as SampleId](g);
     // keep the 1 px clear margin: the outline lands inside the cell
     for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (x <= 1 || y <= 1 || x >= g.w - 2 || y >= g.h - 2) g.set(x, y, 0);
-    return outline(g);
+    return finishItem(outline(g), id, opts);
   });
-  return rotated ? cachedBuffer(`fp/hud/icon/${id}/r`, () => rot90(base)) : base;
+  return opts.rotated ? cachedBuffer(`${key}/r`, () => rot90(base)) : base;
 }
 
 /** Draw an item icon with its top-left at (x, y) (it covers itemSize(id, rotated) cells). */
-export function drawItemIcon(buf: PixelBuffer, itemId: HudItemId, x: number, y: number, rotated = false): void {
-  buf.blit(itemIconBuffer(itemId, rotated), x, y);
+export function drawItemIcon(id: ItemBaseId, opts?: ItemArtOptions): PixelBuffer;
+export function drawItemIcon(buf: PixelBuffer, itemId: HudItemId, x: number, y: number, rotated?: boolean): void;
+export function drawItemIcon(a: PixelBuffer | ItemBaseId, b: HudItemId | ItemArtOptions = {}, x = 0, y = 0, rotated = false): PixelBuffer | void {
+  if (typeof a === 'string') return forged(a, b as ItemArtOptions);
+  a.blit(forged(b as HudItemId, { rotated }), x, y);
+}
+
+export function drawItemInspect(id: ItemBaseId, opts: ItemArtOptions = {}): PixelBuffer {
+  return inspectItem(forged(id, { ...opts, rotated: false }), !!opts.rotated, id, opts);
 }
 
 /**

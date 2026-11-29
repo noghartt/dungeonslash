@@ -3,7 +3,7 @@
  */
 import { ATTRIBUTES } from '../../data/ids';
 import type { AttributeId, StatKey } from '../../data/ids';
-import type { ModCondition, Modifier, ModTarget } from '../types';
+import type { Effect, ModCondition, Modifier, ModTarget, TriggeredEffect, TriggerEvent } from '../types';
 
 const ATTRIBUTE_NAMES: Record<AttributeId, string> = {
   STR: 'Strength',
@@ -94,4 +94,61 @@ export function formatModifier(mod: Modifier): string {
   }
   const word = mod.kind === 'increased' ? (mod.value < 0 ? 'reduced' : 'increased') : mod.value < 0 ? 'less' : 'more';
   return `${abs}% ${word} ${label}${cond}`;
+}
+
+const TRIGGER_WORDS: Partial<Record<TriggerEvent, string>> = {
+  combatStart: 'At the start of a fight',
+  turnStart: 'At the start of your turn',
+  hit: 'On hit',
+  crit: 'On a critical hit',
+  kill: 'On a kill',
+  hitTaken: 'When hit',
+  critTaken: 'When critically hit',
+  dodge: 'On a dodge',
+  block: 'On a block',
+  spellCast: 'When you cast a spell',
+  corpseCreated: 'When a corpse falls',
+  roomEntered: 'On entering a room',
+  deathsDoor: "At Death's Door",
+  dismember: 'On a dismemberment',
+  goreSeen: 'When gore is seen',
+  woundTaken: 'When wounded',
+  afflicted: 'When afflicted',
+  virtuous: 'When virtuous',
+};
+
+function amountText(a: { min: number; max: number }): string {
+  return a.min === a.max ? `${a.min}` : `${a.min}–${a.max}`;
+}
+
+/** One effect as a short phrase ("stun the target 1 turn", "restore 4 essence"). */
+export function effectText(e: Effect): string {
+  const who = e.to === 'self' ? 'yourself' : 'the target';
+  switch (e.kind) {
+    case 'status':
+      return `${e.to === 'self' ? 'gain' : 'inflict'} ${e.severity === 'heavy' ? 'heavy ' : ''}${e.status}${e.duration > 0 ? ` (${e.duration} turn${e.duration === 1 ? '' : 's'})` : ''}`;
+    case 'heal':
+      return `heal ${amountText(e.amount)}`;
+    case 'essence':
+      return `${e.amount < 0 ? 'lose' : 'restore'} ${Math.abs(e.amount)} essence`;
+    case 'stress':
+      return e.amount < 0 ? `relieve ${-e.amount} stress` : `${e.to === 'self' ? 'gain' : 'deal'} ${e.amount} stress`;
+    case 'gauge':
+      return e.amount < 0 ? `stagger ${who}` : `hasten ${who}`;
+    case 'move':
+      return e.ranks < 0 ? `pull ${who} ${-e.ranks} rank${e.ranks === -1 ? '' : 's'} forward` : `push ${who} ${e.ranks} rank${e.ranks === 1 ? '' : 's'} back`;
+    case 'damage':
+      return `deal ${amountText(e.amount)} ${e.damageType === 'weapon' ? '' : `${e.damageType} `}damage`;
+    case 'light':
+      return `${e.amount < 0 ? 'dim' : 'brighten'} the light by ${Math.abs(e.amount)}`;
+    default:
+      return e.kind;
+  }
+}
+
+/** "On a critical hit: 40% chance to inflict stun (1 turn)". */
+export function formatTrigger(t: TriggeredEffect): string {
+  const head = TRIGGER_WORDS[t.on] ?? `On ${t.on}`;
+  const chance = t.chance !== undefined && t.chance < 1 ? `${Math.round(t.chance * 100)}% chance to ` : '';
+  return `${head}${conditionText(t.when)}: ${chance}${t.effects.map(effectText).join(', ')}`;
 }

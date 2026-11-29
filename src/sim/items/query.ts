@@ -8,7 +8,7 @@ import { getItemBase, getRelic, SPELL_ITEM_INFO } from '../../data/items';
 import { getSet } from '../../data/sets';
 import { findTreeNode } from '../../data/tree';
 import type { Bonus, ItemBaseDef, ItemInstance, ItemView, Modifier, ModSource, Size } from '../types';
-import { formatModifier } from './format';
+import { formatModifier, formatTrigger } from './format';
 
 /** The base definition of an instance. */
 export function baseOf(item: ItemInstance): ItemBaseDef {
@@ -280,7 +280,7 @@ export function describeItem(item: ItemInstance): ItemView {
     for (const mod of part.bonus.modifiers ?? []) lines.push(formatModifier(mod));
     for (const rule of part.bonus.rules ?? []) lines.push(`Grants ${rule.replace(/_/g, ' ')}`);
     for (const skill of part.bonus.skills ?? []) lines.push(`Grants the skill ${skill.replace(/_/g, ' ')}`);
-    for (const trig of part.bonus.triggers ?? []) lines.push(`On ${trig.on}: ${trig.effects.map((e) => e.kind).join(', ')}`);
+    for (const trig of part.bonus.triggers ?? []) lines.push(formatTrigger(trig));
   }
   if (base.weapon && base.weapon.sockets > 0) {
     const sockets = item.sockets ?? [];
@@ -305,5 +305,13 @@ export function describeItem(item: ItemInstance): ItemView {
   }
   if (base.set) lines.push(`Set: ${getSet(base.set).name}`);
   if (item.charity) lines.push('The Gravedigger’s charity: worth nothing to a merchant');
-  return { name: itemName(item), base, rarity: item.rarity, size: itemSize(item), tags: itemTags(item), lines, value: itemValue(item) };
+  const view: ItemView = { name: itemName(item), base, rarity: item.rarity, size: itemSize(item), tags: itemTags(item), lines, value: itemValue(item) };
+  const relic = item.rarity === 'relic' && item.relicId ? getRelic(item.relicId) : undefined;
+  const lore = relic ? relic.lore : base.lore;
+  const visual = relic ? relic.visual : base.visual;
+  if (lore) view.lore = lore;
+  if (visual) view.visual = visual;
+  if (relic?.easterEgg || base.easterEgg) view.easterEgg = true;
+  if (relic || base.unique) view.unique = true;
+  return view;
 }
