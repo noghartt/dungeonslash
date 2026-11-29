@@ -279,6 +279,42 @@
   box-shadow: inset 0 0 0 1px var(--ds-stress-dim);
 }
 
+.ds-village-chip--info {
+  color: var(--ds-frost);
+  background: var(--ds-essence-dim);
+  box-shadow: inset 0 0 0 1px var(--ds-essence);
+}
+
+.ds-village-chip--cond {
+  cursor: help;
+}
+
+.ds-village-chip--cond:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--ds-gold);
+}
+
+.ds-village-cond-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 196px;
+}
+
+.ds-village-cond-tip__effects {
+  margin: 0;
+  padding-left: 10px;
+  color: var(--ds-blood-bright);
+}
+
+.ds-village-cond-tip__dur {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-gold);
+}
+
 /* Top-right navigation bar */
 .ds-village__nav {
   position: absolute;

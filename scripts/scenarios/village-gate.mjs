@@ -60,6 +60,9 @@ export async function run(t) {
   await t.assert(/Tier I/i.test(await t.text('dungeon_select-danger-ossuary')), 'ossuary danger tier shown');
   await t.assert(/Tier II/i.test(await t.text('dungeon_select-danger-crimson_cathedral')), 'cathedral danger tier shown');
   await t.assert(/Tier III/i.test(await t.text('dungeon_select-danger-drowned_abbey')), 'abbey danger tier shown');
+  await t.assert(await t.exists('dungeon_select-warning-no_surgery_kit'), 'plain no_surgery_kit warning shown on fresh hero');
+  const kitFixLabel = await t.text('dungeon_select-fix-no_surgery_kit');
+  await t.assert(/Surgeon/i.test(kitFixLabel), `no_surgery_kit fix should point to Surgeon (staple, got "${kitFixLabel}")`);
   await t.screenshot('gate-default');
 
   t.step('fix shortcuts open Vault, Hero and Market cleanly');
