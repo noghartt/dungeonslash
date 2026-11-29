@@ -13,10 +13,18 @@
  */
 import { BOSSES, CURIOS, DUNGEONS } from '../ids';
 import type { BossId, CreatureId, CurioId, DungeonId, EnemyTier, ItemBaseId, ItemKind, RoomType } from '../ids';
-import type { IntRange, LootEntry, LootTableDef, LootTableId } from '../../sim/types';
+import type { IntRange, LootEntry, LootTableDef, LootTableId, RelicId } from '../../sim/types';
+import { RELIC_DEFS } from './relics';
+import { UNIQUE_RELIC_DEFS } from './uniques';
 
 const k = (kind: ItemKind, weight: number, extra: Partial<LootEntry> = {}): LootEntry => ({ kind, weight, ...extra });
 const b = (baseId: ItemBaseId, weight: number, extra: Partial<LootEntry> = {}): LootEntry => ({ baseId, weight, ...extra });
+/** An entry that drops exactly this unique (on its own base). */
+function u(relicId: RelicId, weight: number, extra: Partial<LootEntry> = {}): LootEntry {
+  const relic = [...RELIC_DEFS, ...UNIQUE_RELIC_DEFS].find((r) => r.id === relicId);
+  if (!relic) throw new Error(`loot: unknown relic ${relicId}`);
+  return { baseId: relic.baseId, relicId, weight, ...extra };
+}
 const favoured = (ids: readonly ItemBaseId[], weight: number): LootEntry[] => ids.map((id) => b(id, weight));
 
 function table(id: LootTableId, rolls: IntRange, entries: LootEntry[], gold?: IntRange): LootTableDef {
@@ -74,6 +82,26 @@ export const BOSS_FAVOURED: Record<BossId, readonly ItemBaseId[]> = {
 
 /** Room types that have a loot table (rest / exit / merchant have none; the peddler uses `_merchant_stock`). */
 export const LOOT_ROOM_TYPES = ['combat', 'elite', 'boss', 'treasure', 'curio', 'event', 'shrine', 'trap'] as const satisfies readonly RoomType[];
+
+/**
+ * Seed-based secret (`LootEntry.secret`): the grey cartridge exists only in saves whose master seed is 3 mod 7
+ * (rollLoot needs the save seed in `opts.seed`).
+ */
+export const CARTRIDGE_SECRET = { mod: 7, rem: 3 } as const;
+
+/** Uniques a boss drops (its own `boss_<id>` table), on top of BOSS_FAVOURED. */
+export const BOSS_UNIQUES: Record<BossId, LootEntry[]> = {
+  bone_warden: [u('the_wardens_ribs', 2)],
+  rat_mother: [u('rat_kings_mantle', 2)],
+  choir_of_teeth: [u('the_hymnal_of_teeth', 2), u('the_third_lid', 0.6), b('madmans_notes', 1)],
+  vicar_sanguis: [b('old_blood_ichor', 2), u('the_vael_scourge', 0.5), b('pile_of_secrets', 0.6)],
+  bleeding_saint: [u('the_weeping_censer', 2), b('saints_last_breath', 2)],
+  red_bride: [u('the_red_brides_veil', 2), u('the_vael_scourge', 0.8), b('pile_of_secrets', 0.6)],
+  tidebound_abbess: [u('tidecaller', 2)],
+};
+
+/** Moonlight shows itself only in the dark, deep down. */
+const MOONLIGHT = { minDepth: 3, lightBands: ['pitch_black'] } satisfies Partial<LootEntry>;
 
 function dungeonTables(d: DungeonId): LootTableDef[] {
   const fav = DUNGEON_FAVOURED[d];
@@ -136,6 +164,9 @@ function dungeonTables(d: DungeonId): LootTableDef[] {
         k('container', 3),
         b('greater_blood_vial', 4, { count: [1, 2] }),
         b('lethe_water', 1),
+        u('pale_moonlight', 0.8, MOONLIGHT),
+        ...(d === 'crimson_cathedral' ? [b('old_blood_ichor', 1)] : []),
+        ...(d === 'ossuary' ? [u('the_everburning_brand', 1)] : []),
         ...favoured(fav, 4),
       ],
       [50, 120],
@@ -172,6 +203,9 @@ function dungeonTables(d: DungeonId): LootTableDef[] {
         k('backpack', 2),
         b('return_bell', 2),
         b('lethe_water', 1),
+        u('pale_moonlight', 0.5, MOONLIGHT),
+        u('the_everburning_brand', 0.6, { minDepth: 2 }),
+        b('grey_cartridge', 2, { secret: CARTRIDGE_SECRET }),
         ...favoured(fav, 3),
       ],
       [50, 120],
@@ -188,6 +222,8 @@ function dungeonTables(d: DungeonId): LootTableDef[] {
         b('crypt_key', 4),
         k('weapon', 3),
         k('armor', 3),
+        u('take_this', 1.5, { maxDepth: 1 }),
+        b('wall_roast', 0.5),
         ...favoured(fav, 2),
       ],
       [5, 20],
@@ -219,12 +255,14 @@ function dungeonTables(d: DungeonId): LootTableDef[] {
         b('saint_finger_bone', 4),
         k('jewelry', 4),
         k('tome', 0.5, { minDepth: 2 }),
+        u('the_jolly_sun', 0.4),
+        b('saints_last_breath', 0.6),
       ],
     ),
     table(
       `${d}_trap`,
       [0, 1],
-      [k('consumable', 10), k('ammo', 5, { count: [2, 5] }), k('weapon', 3), k('valuable', 3), b('crypt_key', 2)],
+      [k('consumable', 10), k('ammo', 5, { count: [2, 5] }), k('weapon', 3), k('valuable', 3), b('crypt_key', 2), b('wall_roast', 0.6)],
       [0, 10],
     ),
     table(`${d}_merchant_stock`, [6, 9], [
@@ -256,20 +294,29 @@ const ENEMY_TABLES: LootTableDef[] = [
   table(
     'enemy_elite',
     [1, 2],
-    [k('weapon', 8), k('armor', 8), k('jewelry', 5), k('scroll', 5), k('rune', 2), k('valuable', 6), k('consumable', 6)],
+    [
+      k('weapon', 8),
+      k('armor', 8),
+      k('jewelry', 5),
+      k('scroll', 5),
+      k('rune', 2),
+      k('valuable', 6),
+      k('consumable', 6),
+      u('pyramid_of_penance', 0.3, { minDepth: 3, lightBands: ['dark', 'pitch_black'] }),
+    ],
     [10, 30],
   ),
   table(
     'mimic',
     [2, 4],
-    [k('valuable', 20), k('jewelry', 10), k('weapon', 6), k('armor', 6), k('rune', 3), k('scroll', 5), k('tome', 0.5)],
+    [k('valuable', 20), k('jewelry', 10), k('weapon', 6), k('armor', 6), k('rune', 3), k('scroll', 5), k('tome', 0.5), u('big_fearsome_gun', 0.8)],
     [30, 80],
   ),
   ...BOSSES.map((boss) =>
     table(
       `boss_${boss}`,
       [2, 3],
-      [k('weapon', 8), k('armor', 8), k('jewelry', 8), k('rune', 3), k('valuable', 6), k('tome', 1), ...favoured(BOSS_FAVOURED[boss], 6)],
+      [k('weapon', 8), k('armor', 8), k('jewelry', 8), k('rune', 3), k('valuable', 6), k('tome', 1), ...favoured(BOSS_FAVOURED[boss], 6), ...BOSS_UNIQUES[boss]],
       [40, 100],
     ),
   ),
@@ -278,8 +325,16 @@ const ENEMY_TABLES: LootTableDef[] = [
 const CURIO_FAVOURED: Record<CurioId, LootEntry[]> = {
   coffin: [k('jewelry', 10), k('valuable', 12), b('ancient_coin', 8, { count: [1, 4] }), k('weapon', 4), k('armor', 4)],
   altar: [k('scroll', 12), b('holy_water', 6), b('saint_finger_bone', 4), b('rune_holy', 2), k('jewelry', 3)],
-  bookshelf: [k('scroll', 20), k('tome', 1, { minDepth: 2 }), b('scroll_case', 3)],
-  corpse_pile: [k('consumable', 16, { count: [1, 2] }), b('ration', 6), b('ancient_coin', 4), k('weapon', 4), k('armor', 4), b('crypt_key', 3)],
+  bookshelf: [k('scroll', 20), k('tome', 1, { minDepth: 2 }), b('scroll_case', 3), b('madmans_notes', 1), b('grey_cartridge', 1.2, { secret: CARTRIDGE_SECRET })],
+  corpse_pile: [
+    k('consumable', 16, { count: [1, 2] }),
+    b('ration', 6),
+    b('ancient_coin', 4),
+    k('weapon', 4),
+    k('armor', 4),
+    b('crypt_key', 3),
+    b('the_lost_lunch', 1),
+  ],
   reliquary: [b('bone_reliquary', 4), b('saint_finger_bone', 6), b('silver_chalice', 6), k('jewelry', 6), b('rune_holy', 2)],
 };
 
@@ -296,10 +351,13 @@ const GENERIC_TABLES: LootTableDef[] = [
     b('antiseptic', 3),
     b('tourniquet', 3),
     b('antidote', 3),
+    b('the_lost_lunch', 0.3),
   ]),
   table('scrolls_any', [1, 1], [k('scroll', 20), k('tome', 1, { minDepth: 2 })]),
   table('valuables_any', [1, 2], [k('valuable', 20)], [5, 20]),
   table('gear_any', [1, 1], [k('weapon', 10), k('offhand', 4), k('armor', 12), k('jewelry', 6)]),
+  // the spoils of a desecrated shrine (shrine event `desecrate` success; sim-world wires it)
+  table('shrine_desecrated', [1, 2], [k('valuable', 20), b('ancient_coin', 6, { count: [1, 3] }), k('jewelry', 4), u('the_stolen_halo', 1.5)], [5, 20]),
 ];
 
 export const LOOT_TABLE_DEFS: LootTableDef[] = [...DUNGEONS.flatMap(dungeonTables), ...ENEMY_TABLES, ...CURIO_TABLES, ...GENERIC_TABLES];
