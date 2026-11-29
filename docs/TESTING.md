@@ -100,8 +100,11 @@ emulation, a mobile user agent and safe-area insets; the driver then offers real
 `t.setDevice(name)` to turn or swap the device in place. Details and caveats (no `contextmenu` on a long press, the
 click that follows it) are in `scripts/scenarios/README.md` § Touch devices. `mobile-layout` is the shell's scenario:
 seven devices in landscape and upright — the game inside the window and the safe area, no page scroll, the rotate layer
-exactly on phones held upright, a new hunt started by taps, the keyboard not squeezing the game, the fullscreen
-toggle, hidden-page save / pause / audio suspend, the manifest and its icons.
+exactly on phones held upright (a modal dialog: game inert, shortcuts deaf, focus restored), a new hunt started by
+taps, the keyboard not squeezing the game, the fullscreen toggle (its whole touch target clear of the game; absent
+without the Fullscreen API — the `iphone-*` presets — and in a home-screen app), hidden-page save / pause / audio
+suspend (also hidden → visible → hidden in one breath), the audio unlock under the real autoplay policy (a second,
+gated browser: finger down does not start the context, finger up does), the manifest and its icons.
 
 Rule for UI workers: **ship one scenario per feature** with your feature, add `data-testid` to every interactive
 element, keep scenarios seeded (`?seed=N`, `t.newGame({seed})`, `t.loadState(state)` to jump into a situation).

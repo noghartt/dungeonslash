@@ -184,6 +184,26 @@ export function rotateAdvised(l: StageLayout): boolean {
   return l.viewH > l.viewW && l.scale < ROTATE_BELOW - EPS;
 }
 
+/**
+ * Where a square touch target of `size` CSS px (drawing a `glyph`-px picture in its middle) sits in the window's
+ * top right corner: the picture `gap` px inside the safe area's corner, the target around it inside the window
+ * (it may reach under a notch). Null when the TARGET — not just the picture — would touch the game or its frame:
+ * a control of the shell must never take a touch that was meant for the game's edge.
+ */
+export function cornerTarget(l: StageLayout, size: number, glyph: number, gap = 4): { x: number; y: number; size: number } | null {
+  if (!(size > 0) || size > l.viewW || size > l.viewH) return null;
+  const pad = Math.max(0, (size - glyph) / 2);
+  const x = Math.min(l.viewW - size, Math.max(0, l.viewW - l.safe.right - gap - glyph - pad));
+  const y = Math.min(l.viewH - size, Math.max(0, l.safe.top + gap - pad));
+  const ext = frameExtent(l.frame);
+  const x0 = l.x - ext.x * l.scale;
+  const y0 = l.y - ext.y * l.scale;
+  const x1 = l.x + l.w + ext.x * l.scale;
+  const y1 = l.y + l.h + ext.y * l.scale;
+  const touches = x < x1 - EPS && x + size > x0 + EPS && y < y1 - EPS && y + size > y0 + EPS;
+  return touches ? null : { x, y, size };
+}
+
 /** What the browser reports about the window, CSS px (0 / undefined = unknown). */
 export interface ViewportProbe {
   innerW: number;

@@ -5,17 +5,20 @@
  *    thumb wide, so on a touch device in portrait with the game below 0.9 CSS px per view px (`rotateAdvised`) a
  *    layer covers the window — the wall, a candle-lit plaque (src/render/frame/shell-art.ts) and, as DOM text in the
  *    bundled pixel fonts on the plaque's own pixel grid, what to do: turn the device, go fullscreen (where the
- *    browser can; that also turns the view on Android), or play upright anyway. While it is up the stage loop is
- *    held (`stage.hold('rotate')`): nothing happens unseen.
+ *    browser can; that also turns the view on Android), or play upright anyway. While it is up it is a modal
+ *    dialog: the stage loop is held (`stage.hold('rotate')`, nothing happens unseen), the game under it is `inert`
+ *    (no focus, no clicks), the focus sits on a dialog action, key presses do not reach the game's shortcuts, and
+ *    the focus goes back where it was when the layer leaves.
  *  - the FULLSCREEN toggle (`[data-testid="shell-fullscreen"]`): a small iron plate in the window's top right
  *    corner, on the wall — shown on touch devices where the Fullscreen API exists (Android Chrome, iPadOS), where
- *    the page is not already a home-screen app and where the corner is free of the game and its frame. Entering
+ *    the page is not already a home-screen app and where its whole 44 px touch target is clear of the game and
+ *    its frame (`cornerTarget`). Entering
  *    fullscreen tries `screen.orientation.lock('landscape')` (Android only allows it in fullscreen; failures are
  *    ignored). iPhones have no Fullscreen API: there the web app manifest (Add to Home Screen) is the way.
  *  - page gestures: Safari's `gesturestart` (pinch) is cancelled; pan / zoom of the page itself is switched off in
  *    CSS (index.html, `touch-action` on the stage).
  */
-import { ROTATE_MIN_COLS, ROTATE_MIN_ROWS, ROTATE_PICTURE_H, frameExtent, fullscreenGlyph, rotateAdvised, rotateArt } from '../render/frame';
+import { ROTATE_MIN_COLS, ROTATE_MIN_ROWS, ROTATE_PICTURE_H, cornerTarget, fullscreenGlyph, rotateAdvised, rotateArt } from '../render/frame';
 import type { StageLayout } from '../render/frame';
 import { putBuffer } from '../render/pixel/canvas';
 import type { Stage } from '../render/stage';
@@ -138,6 +141,7 @@ export function installMobileShell({ stage, parent, onError }: MobileShellOption
   const layer = doc.createElement('div');
   layer.dataset.testid = 'shell-rotate';
   layer.setAttribute('role', 'dialog');
+  layer.setAttribute('aria-modal', 'true');
   layer.setAttribute('aria-label', TEXT_TITLE);
   Object.assign(layer.style, { position: 'fixed', left: '0', top: '0', width: '100%', height: '100%', display: 'none', overflow: 'hidden', background: '#050408', touchAction: 'none', zIndex: '10' });
   const art = doc.createElement('canvas');
@@ -198,6 +202,49 @@ export function installMobileShell({ stage, parent, onError }: MobileShellOption
   /** "Play upright": stays until the window stops being upright-and-small (then the question may come again). */
   let dismissed = false;
   let painted = '';
+  /** what had the focus when the layer came up */
+  let focusBefore: HTMLElement | null = null;
+  const stageRoot = stage.canvas.parentElement;
+
+  const focusAction = (): void => {
+    const action = goFullscreen.style.display === 'none' ? dismiss : goFullscreen;
+    action.focus({ preventScroll: true });
+  };
+  /** The layer is a modal dialog: the game under it cannot be focused, clicked or reached by its shortcuts. */
+  const setModal = (on: boolean): void => {
+    if (on) {
+      const active = doc.activeElement;
+      focusBefore = active instanceof win.HTMLElement && active !== doc.body ? active : null;
+      if (stageRoot) {
+        stageRoot.inert = true;
+        stageRoot.setAttribute('aria-hidden', 'true');
+      }
+      focusAction();
+      return;
+    }
+    if (stageRoot) {
+      stageRoot.inert = false;
+      stageRoot.removeAttribute('aria-hidden');
+    }
+    const back = focusBefore;
+    focusBefore = null;
+    if (layer.contains(doc.activeElement)) (doc.activeElement as HTMLElement).blur();
+    if (back && back.isConnected) back.focus({ preventScroll: true });
+  };
+  // Keys while the layer is up: the dialog's own (Tab between its actions, Enter / Space on them) pass; everything
+  // else stops here, before the game's shortcuts (Escape, I, the screens' own keys) hear it. Capture on the window,
+  // installed before any of them.
+  const DIALOG_KEYS = new Set(['Tab', 'Enter', ' ', 'Spacebar', 'Shift']);
+  const onKey = (event: KeyboardEvent): void => {
+    if (!rotating) return;
+    if (DIALOG_KEYS.has(event.key) && layer.contains(event.target as Node | null)) return;
+    event.stopImmediatePropagation();
+    // nothing to type into or scroll here; browser shortcuts (with a modifier) keep working
+    if (!event.ctrlKey && !event.metaKey && !event.altKey && !/^F\d+$/.test(event.key)) event.preventDefault();
+    if (event.type === 'keydown' && !layer.contains(doc.activeElement)) focusAction();
+  };
+  for (const type of ['keydown', 'keyup', 'keypress'] as const) win.addEventListener(type, onKey, true);
+
   let paintedPanel: { x: number; y: number; w: number; h: number } | null = null;
 
   const paintRotate = (l: StageLayout): void => {
@@ -245,22 +292,21 @@ export function installMobileShell({ stage, parent, onError }: MobileShellOption
       layer.style.display = show ? 'block' : 'none';
       doc.documentElement.dataset.rotate = show ? 'true' : 'false';
       stage.hold('rotate', show);
+      setModal(show);
+    } else if (show && !layer.contains(doc.activeElement)) {
+      // the focused action went away (Fullscreen is no longer offered): stay in the dialog
+      focusAction();
     }
 
-    // the fullscreen toggle: the window's top right corner (inside the safe area), if the wall is free there
+    // the fullscreen toggle: the window's top right corner, if its whole touch target is clear of game and frame
     const mDev = Math.max(1, Math.round((GLYPH_PX * l.dpr) / 15));
     const glyph = (15 * mDev) / l.dpr;
-    const need = glyph + 8;
-    const ext = frameExtent(l.frame);
-    const freeRight = l.viewW - l.safe.right - (l.x + l.w) - ext.x * l.scale;
-    const freeTop = l.y - l.safe.top - ext.y * l.scale;
-    const offered = !show && hasTouch() && (fullscreen || offer) && (freeRight >= need || freeTop >= need);
-    if (offered) {
+    const target = !show && hasTouch() && (fullscreen || offer) ? cornerTarget(l, Math.max(TOUCH_PX, glyph), glyph) : null;
+    const offered = target !== null;
+    if (target) {
       drawGlyph(fullscreen);
-      const pad = Math.max(0, (TOUCH_PX - glyph) / 2);
       Object.assign(fsCanvas.style, { width: `${glyph}px`, height: `${glyph}px` });
-      // the glyph 4 px from the safe corner of what is seen; its touch target is larger and may reach under a notch
-      Object.assign(fsButton.style, { left: `${Math.max(0, l.viewW - l.safe.right - 4 - glyph - pad)}px`, top: `${Math.max(0, l.safe.top + 4 - pad)}px` });
+      Object.assign(fsButton.style, { left: `${target.x}px`, top: `${target.y}px`, width: `${target.size}px`, height: `${target.size}px` });
     }
     if (offered !== fullscreenOffered) {
       fullscreenOffered = offered;
@@ -298,7 +344,11 @@ export function installMobileShell({ stage, parent, onError }: MobileShellOption
       doc.removeEventListener('fullscreenchange', onFullscreenChange);
       doc.removeEventListener('webkitfullscreenchange', onFullscreenChange);
       doc.removeEventListener('gesturestart', onGesture);
-      if (rotating) stage.hold('rotate', false);
+      for (const type of ['keydown', 'keyup', 'keypress'] as const) win.removeEventListener(type, onKey, true);
+      if (rotating) {
+        stage.hold('rotate', false);
+        setModal(false);
+      }
       delete doc.documentElement.dataset.rotate;
       layer.remove();
       fsButton.remove();

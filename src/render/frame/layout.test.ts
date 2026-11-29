@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMPACT_BELOW, FRAME_BANDS, FRAME_ORNAMENT, FULL_BAND, ROTATE_BELOW, VIEW_H, VIEW_W, backdropGrid, computeLayout, frameExtent, measureViewport, rotateAdvised } from './layout';
+import { COMPACT_BELOW, FRAME_BANDS, FRAME_ORNAMENT, FULL_BAND, ROTATE_BELOW, VIEW_H, VIEW_W, backdropGrid, computeLayout, cornerTarget, frameExtent, measureViewport, rotateAdvised } from './layout';
 
 /** Viewports of the shell's contract (docs/adr/0026): desktop, laptop, retina, tablet, phone, odd. */
 const SIZES: [number, number, number][] = [
@@ -300,6 +300,56 @@ describe('rotateAdvised', () => {
     expect(upright(576, 1000, 1)).toBe(false); // 0.9 exactly
     expect(upright(575, 1000, 1)).toBe(true);
     expect(ROTATE_BELOW).toBe(0.9);
+  });
+});
+
+describe('cornerTarget', () => {
+  const hits = (t: { x: number; y: number; size: number }, l: ReturnType<typeof computeLayout>): boolean => {
+    const ext = frameExtent(l.frame);
+    return t.x < l.x + l.w + ext.x * l.scale && t.x + t.size > l.x - ext.x * l.scale && t.y < l.y + l.h + ext.y * l.scale && t.y + t.size > l.y - ext.y * l.scale;
+  };
+
+  it('is the whole 44 px target that must clear the game, not the 30 px picture in it', () => {
+    // 640×440 @2: the game starts at y = 40. The picture (y 7–37) would clear it, the target (y 0–44) would not
+    const tight = computeLayout(640, 440, 2);
+    expect(tight).toMatchObject({ x: 0, y: 40, w: 640, h: 360 });
+    expect(cornerTarget(tight, 44, 30)).toBeNull();
+    // a little taller and the target fits above the game
+    const roomy = computeLayout(640, 450, 2);
+    expect(roomy.y).toBe(45);
+    expect(cornerTarget(roomy, 44, 30)).toEqual({ x: 640 - 44, y: 0, size: 44 });
+    expect(cornerTarget(computeLayout(740, 360, 4), 44, 30)).not.toBeNull(); // 50 px of wall beside the game
+    // an exact 16:9 window: no corner is free
+    expect(cornerTarget(computeLayout(640, 360, 3), 44, 30)).toBeNull();
+    expect(cornerTarget(computeLayout(667, 375, 2), 44, 30)).toBeNull(); // 13 px of margin
+  });
+
+  it('stays in the window, keeps the picture inside the safe area, and clears the frame with its ornaments', () => {
+    const safe = { top: 0, right: 47, bottom: 21, left: 47 };
+    const phone = computeLayout(844, 390, 3, { safe });
+    const t = cornerTarget(phone, 44, 30)!;
+    expect(t).not.toBeNull();
+    // the picture (centred in the target) ends 4 px inside the safe corner
+    expect(t.x + 7 + 30).toBeCloseTo(844 - 47 - 4, 6);
+    expect(t.y).toBe(0);
+    expect(hits(t, phone)).toBe(false);
+    // upright: below the notch
+    const up = computeLayout(390, 844, 3, { safe: { top: 47, bottom: 34 } });
+    expect(cornerTarget(up, 44, 30)).toEqual({ x: 390 - 44, y: 47 + 4 - 7, size: 44 });
+    for (const [w, h, dpr] of [...SIZES, ...BOTH_WAYS]) {
+      const l = computeLayout(w, h, dpr);
+      const c = cornerTarget(l, 44, 30);
+      if (!c) continue;
+      expect(c.x).toBeGreaterThanOrEqual(0);
+      expect(c.y).toBeGreaterThanOrEqual(0);
+      expect(c.x + c.size).toBeLessThanOrEqual(w + 1e-9);
+      expect(c.y + c.size).toBeLessThanOrEqual(h + 1e-9);
+      expect(hits(c, l), `${w}x${h}@${dpr}`).toBe(false);
+    }
+    // a framed tablet: free wall in the corner, beyond the candles
+    expect(cornerTarget(computeLayout(1180, 820, 2), 44, 30)).not.toBeNull();
+    // a window smaller than the target has none
+    expect(cornerTarget(computeLayout(40, 30, 1), 44, 30)).toBeNull();
   });
 });
 

@@ -65,7 +65,7 @@ A scenario that exports `device` runs as a phone or tablet instead of a 1280×72
 ```js
 export const device = 'iphone-landscape';   // a preset of scripts/lib/devices.mjs
 // or: export const device = { width: 844, height: 390, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: true,
-//                             userAgent: '…', safeArea: { top: 0, right: 47, bottom: 21, left: 47 } };
+//                             userAgent: '…', safeArea: { top: 0, right: 47, bottom: 21, left: 47 }, fullscreen: false, standalone: false };
 ```
 
 The runner applies the viewport and pixel ratio, **touch emulation** (the page sees `(pointer: coarse)`, `(hover: none)`,
@@ -75,6 +75,12 @@ The runner applies the viewport and pixel ratio, **touch emulation** (the page s
 `iphone-se-landscape` 667×375 @2, `android-landscape` 915×412 @2.625, `android-dense-landscape` 740×360 @4,
 `ipad-landscape` 1180×820 @2, `ipad-classic-landscape` 1024×768 @2. They are the whole screen (a home-screen app or
 fullscreen); for a browser tab with toolbars pass your own object. `pnpm smoke --device list` prints them.
+
+A device also carries what it **can do**: `fullscreen: false` takes the Fullscreen API away (`document.fullscreenEnabled`
+false, no `requestFullscreen`) — every `iphone-*` preset has it, as a real iPhone has none, so there the shell shows no
+fullscreen toggle and the rotate layer shows the Add-to-Home-Screen hint; `standalone: true` makes the page a home-screen
+app (`navigator.standalone`, `(display-mode: standalone)`). Capabilities are stubbed in every new document; taking one away
+works at once with `t.setDevice`, getting one back needs a `t.goto`.
 
 * `t.tap`, `t.longPress`, `t.touchDrag` send **real touches** (`page.touchscreen` → CDP `Input.dispatchTouchEvent`): the page
   gets `touchstart` / `touchmove` / `touchend` and pointer events with `pointerType: 'touch'`. After a tap Chrome adds the
@@ -90,6 +96,10 @@ fullscreen); for a browser tab with toolbars pass your own object. `pnpm smoke -
 * `t.setDevice('iphone-portrait')` turns the device as a player would (resize + orientation, no reload).
 * `t.screenshot` on a device scales the image to stay within 2000 px so image tools can open it (an iPhone at @3 is
   2532 px wide); `{ fullRes: true }` keeps device pixels.
+* **Audio and gestures**: the tool browser runs without the autoplay gate (`--autoplay-policy=no-user-gesture-required`),
+  and `page.evaluate` / `t.eval` count as a user gesture anyway — so "the audio context runs" proves nothing about the
+  unlock in an ordinary scenario. `mobile-layout` checks it in a second browser (`launchBrowser({ gatedAudio: true })`),
+  reading the page only through CDP `Runtime.evaluate` with `userGesture: false` until the finger is lifted.
 * The shell's own state: `__ds.stage.layout()` (`scale`, `compact`, `safe`, `frame`…), `__ds.stage.paused()`,
   `__ds.shell()` → `{ rotating, fullscreenOffered }`, `__ds.audio().context`; DOM: `[data-testid="shell-rotate"]`,
   `shell-rotate-dismiss`, `shell-rotate-fullscreen`, `shell-fullscreen`. In portrait on a phone preset the rotate layer

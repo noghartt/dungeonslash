@@ -3,6 +3,10 @@
 // sees `(pointer: coarse)`, `navigator.maxTouchPoints` and real touch events) + a mobile user agent + the safe-area
 // insets of the notch / home indicator (`env(safe-area-inset-*)`, through CDP).
 //
+// Capabilities the shell asks about are part of a device too: `fullscreen: false` takes the Fullscreen API away (an
+// iPhone has none — the iPhone presets say so), `standalone: true` makes the page a home-screen app
+// (`navigator.standalone`, `(display-mode: standalone)`).
+//
 // Sizes are CSS px of the whole screen, i.e. the game as a home-screen app or in fullscreen; a browser tab with its
 // toolbars is smaller (give a scenario its own `{ width, height, … }` object for that).
 
@@ -10,19 +14,19 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/
 const IPAD = 'Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
 
-/** @typedef {{width: number, height: number, deviceScaleFactor: number, isMobile?: boolean, hasTouch?: boolean, isLandscape?: boolean, userAgent?: string, safeArea?: {top?: number, right?: number, bottom?: number, left?: number}}} Device */
+/** @typedef {{width: number, height: number, deviceScaleFactor: number, isMobile?: boolean, hasTouch?: boolean, isLandscape?: boolean, userAgent?: string, safeArea?: {top?: number, right?: number, bottom?: number, left?: number}, fullscreen?: boolean, standalone?: boolean}} Device */
 
 /** @type {Record<string, Device>} */
 export const DEVICES = {
-  // iPhone 14 / 15 (390×844 @3): the notch on the short sides, the home indicator below
-  'iphone-landscape': { width: 844, height: 390, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: true, userAgent: IOS, safeArea: { top: 0, right: 47, bottom: 21, left: 47 } },
-  'iphone-portrait': { width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: false, userAgent: IOS, safeArea: { top: 47, right: 0, bottom: 34, left: 0 } },
+  // iPhone 14 / 15 (390×844 @3): the notch on the short sides, the home indicator below. No Fullscreen API on iPhones.
+  'iphone-landscape': { width: 844, height: 390, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: true, userAgent: IOS, fullscreen: false, safeArea: { top: 0, right: 47, bottom: 21, left: 47 } },
+  'iphone-portrait': { width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: false, userAgent: IOS, fullscreen: false, safeArea: { top: 47, right: 0, bottom: 34, left: 0 } },
   // iPhone 15 Pro Max (430×932 @3)
-  'iphone-max-landscape': { width: 932, height: 430, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: true, userAgent: IOS, safeArea: { top: 0, right: 59, bottom: 21, left: 59 } },
-  'iphone-max-portrait': { width: 430, height: 932, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: false, userAgent: IOS, safeArea: { top: 59, right: 0, bottom: 34, left: 0 } },
+  'iphone-max-landscape': { width: 932, height: 430, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: true, userAgent: IOS, fullscreen: false, safeArea: { top: 0, right: 59, bottom: 21, left: 59 } },
+  'iphone-max-portrait': { width: 430, height: 932, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: false, userAgent: IOS, fullscreen: false, safeArea: { top: 59, right: 0, bottom: 34, left: 0 } },
   // iPhone SE / 8 (375×667 @2): no notch
-  'iphone-se-landscape': { width: 667, height: 375, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true, userAgent: IOS },
-  'iphone-se-portrait': { width: 375, height: 667, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: false, userAgent: IOS },
+  'iphone-se-landscape': { width: 667, height: 375, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: true, userAgent: IOS, fullscreen: false },
+  'iphone-se-portrait': { width: 375, height: 667, deviceScaleFactor: 2, isMobile: true, hasTouch: true, isLandscape: false, userAgent: IOS, fullscreen: false },
   // a 1080×2400 Android phone (Pixel 7/8 class, 412×915 @2.625)
   'android-landscape': { width: 915, height: 412, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true, isLandscape: true, userAgent: ANDROID },
   'android-portrait': { width: 412, height: 915, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true, isLandscape: false, userAgent: ANDROID },
@@ -49,6 +53,20 @@ export function resolveDevice(device) {
 }
 
 const sessions = new WeakMap();
+const capScripts = new WeakMap();
+
+/** Runs in the page: what a device cannot do (no Fullscreen API) or is (a home-screen app). */
+function stubCapabilities(caps) {
+  if (!caps.fullscreen) {
+    // as on an iPhone: the document says no, and the methods do not exist
+    for (const key of ['fullscreenEnabled', 'webkitFullscreenEnabled']) Object.defineProperty(Document.prototype, key, { configurable: true, get: () => false });
+    for (const key of ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen']) {
+      try { delete Element.prototype[key]; } catch { /* not there */ }
+      try { delete HTMLElement.prototype[key]; } catch { /* not there */ }
+    }
+  }
+  if (caps.standalone) Object.defineProperty(Navigator.prototype, 'standalone', { configurable: true, get: () => true });
+}
 
 /**
  * Put `page` into the device (before navigating): viewport, pixel ratio, touch emulation, user agent, safe area.
@@ -73,6 +91,18 @@ export async function applyDevice(page, device) {
   const s = d.safeArea ?? {};
   // experimental CDP: an older Chrome without it leaves the insets at 0 (the layout then just has no notch)
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: s.top ?? 0, right: s.right ?? 0, bottom: s.bottom ?? 0, left: s.left ?? 0 } }).catch(() => {});
+  // capabilities: stubbed in every NEW document of the page, and in the current one as far as that is possible
+  // (taking a capability away works at once; a device that has it back needs a navigation)
+  const caps = { fullscreen: d.fullscreen !== false, standalone: d.standalone === true };
+  const previous = capScripts.get(page);
+  if (previous) await page.removeScriptToEvaluateOnNewDocument(previous).catch(() => {});
+  capScripts.delete(page);
+  if (!caps.fullscreen || caps.standalone) {
+    const { identifier } = await page.evaluateOnNewDocument(stubCapabilities, caps);
+    capScripts.set(page, identifier);
+    await page.evaluate(stubCapabilities, caps).catch(() => {});
+  }
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'display-mode', value: caps.standalone ? 'standalone' : '' }] }).catch(() => {});
   return d;
 }
 
