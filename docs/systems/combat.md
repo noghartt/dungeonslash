@@ -119,7 +119,8 @@ In-fight bonuses (statuses, buffs with turns, lost parts, boss phases) target St
 ### The hero (through sim/body)
 
 `applyDamageToPart` decides everything GDD §4.1 says: mangling at 0 (wound `mangled`; an arm takes its hand's
-weapon with it — the tactics fall back to what is left, in the end `unarmed_strike`), 50% overflow to the torso,
+weapon with it — the tactics fall back to what is left: a makeshift grip or the improvised attacks below, ADR
+0024), 50% overflow to the torso,
 fractures, eyes and concussions on head hits, severing a mangled limb (`iron_flesh`: never), Death's Door at
 head or torso 0, the deathblow roll on every later hit there. The engine adds events, prose and stress
 (mangled +6, severed +16, eye injured +6 / lost +14, fracture +4, concussion +4, Death's Door +15), recomputes
@@ -133,6 +134,44 @@ skill (`crushing_blow`: fracture 25%) loses the hero's `injuryResist` in percent
   there.
 * Blood costs come out of the torso, cause no wounds and cannot kill (a cost the torso cannot pay fails the
   `blood` requirement).
+
+### Fighting with what is left (ADR 0024, the limb cliff)
+
+Code: `src/sim/combat/improvised.ts` (who has what), `actions.ts` (grips, recoil, events), content
+`src/data/skills/improvised.ts`. Numbers in `tuning.ts`.
+
+* **Makeshift grips** (`mainGrip(hero)`, exported). A ONE-handed main-hand weapon whose arm is ruined is taken up
+  by the other hand when that hand works and holds nothing (`off`: `OFF_HAND_GRIP` −15 accuracy, ×0.8 damage). A
+  two-hander with only one arm left and nothing else in the hands is swung one-armed (`oneArm`: `ONE_ARM_GRIP`
+  −10 accuracy, ×0.75 damage). A makeshift grip strikes (its weapon's attacks, runes included) but holds no stance
+  or guard (`riposte_stance`, `dig_in`). A one-hander whose other hand is full (a shield, a pistol, a catalyst)
+  is out of reach: nothing is dropped or swapped in a fight.
+* **Disarmed** (`isDisarmed(hero)`): no grip at all on the main-hand weapon (none held, its arm ruined, the other
+  hand full or ruined too). Only then are the **improvised attacks** granted (`improvisedSkills(hero)`, from
+  `skillSources`), each by what the body still has (`IMPROVISED_RULES`):
+
+  | skill | needs | acc | damage (no `physDamage`) | riders | cd | prio |
+  |---|---|---|---|---|---|---|
+  | `punch` | an arm with a grip | 82 | 0–2 + 0.6×STR blunt | – | – | 2 |
+  | `stump_bash` | a mangled arm, or a severed one without a gripping prosthetic | 78 | 1–3 + 0.7×STR blunt | stun 10%; recoil 35%: light bleed on the stump | 2 | 4 |
+  | `kick` | both legs working | 78 | 0–3 + 0.65×STR blunt, called legs ×2 | stagger −150 40% | – | 3 |
+  | `headbutt` | always | 74 | 0–3 + 0.55×STR + 0.15×VIT blunt, called head ×3 | stun 20%; recoil 25%: 1–3 to the own head, never below 1 HP | 2 | 5 |
+  | `bite` | no arm with a grip | 80 | 0–2 + 0.5×STR pierce | light bleed 35% | – | 3 |
+  | `shoulder_charge` | both legs working | 72 | 0–3 + 0.6×STR + 0.2×VIT blunt | push 1 rank 50%, stagger −250 50% | 3 | 6 |
+
+  Their amounts are `scale: 'none'`: Strength (and a little Vitality) scales them, `physDamage` does not, plus
+  `IMPROVISED_LEVEL_STEP` (+2%) per level beyond the first. At the templar's 14 Strength they land about as hard
+  as his starting sword, at 10 like bare hands. The fallback picks by priority and cooldown, so a disarmed hero
+  rotates through them; `unarmed_strike` stays as the last resort. **Recoil** is rolled once after an action
+  that connected: the stump's bleed goes on the stump's part (it drains the torso once nothing is left there),
+  the head's damage is raw, wound-free and cannot open Death's Door. A tactic rule may name an improvised attack:
+  `validateTactics` answers `info` ("Waits until your weapon cannot be used") while the hero is armed.
+* **Events.** `skillUsed.bodyAnim` (`BodyAnim`: `punch`, `kick`, `headbutt`, `bite`, `stump_bash`,
+  `shoulder_charge`, `off_hand`) and `skillUsed.limb` (the part used: the ruined arm, the kicking leg, `head`,
+  `torso` for the charge, `armL` for a weapon in the left hand) are filled for improvised attacks, for
+  `unarmed_strike` (punch while an arm works, else kick, else headbutt) and for a weapon swung by the left hand
+  because the right arm is ruined (`off_hand`). `anim` stays the `SkillAnim` family (`slam`, `bite`) the battle
+  scene knows. A miss without a weapon reads "you lunge at … and find nothing", not "cut only air".
 
 ### Creatures
 
@@ -149,6 +188,14 @@ HP is split over the parts of the body plan by `hpShare`. A creature dies when a
   damage taken. `disablesSkills` removes the *special* skills that need the part (a shield shove, a summons); a
   plain attack never depends on a part (data test), except the archer's bow. With nothing usable left a
   creature flails (`enemy_flail`).
+* **Armless** (ADR 0024): a creature with arms, none of them `ok`, drops its armed skills (anims `swing_light`,
+  `swing_heavy`, `thrust`, `stab`, `shoot`, `throw`, `claw`) and kicks (`enemy_kick`, a working leg), butts
+  (`enemy_headbutt`, cd 2) or bites (`enemy_bite`) instead, those sharing the weight the armed skills had
+  (kick 2–5 blunt, called legs ×2, stagger −150 30%; headbutt 3–5 blunt, called head ×3, stun 10%; bite 2–4
+  pierce, light bleed 20%; before the multiplier below). They hit
+  for `IMPROVISED_FOE_SHARE` (0.8) of the lost skills' weighted mean damage (`foeImprovisedMult`; the arm-loss
+  penalties apply on top) and carry `bodyAnim` / `limb` on `skillUsed`. A creature does not riposte with a
+  disabled skill.
 * Undead and swarms do not bleed (resist 100 = immune, silently), swarms have one part and leave no corpse.
 * **Execute** (`executeBelowPct`): kills outright at or below the threshold (cause `executed`); bosses take
   double instead; never against the hero.
@@ -192,7 +239,8 @@ something is in reach that passes the target conditions; the item is on the belt
 charge and passes its requirements; a self-aimed action would change something (no vial at full health, no guard
 on a guard, no cure without the ill). Otherwise the **fallback**: the usable weapon skill with the best
 `priority` (+3 per target beyond two for area skills, +10 when an execute would trigger; skills with priority 0 —
-stances, guards, ammo skills — are never picked), in the end `unarmed_strike`. `tacticMatched` reports the rule
+stances, guards, ammo skills — are never picked); a disarmed hero's improvised attacks are in that list (§4), and
+in the end `unarmed_strike`. `tacticMatched` reports the rule
 (index −1 = fallback). Planning never touches the rng: `evaluateTactics` is a pure preview.
 
 A rule's `who: 'target'` conditions pick the target of an action aimed at an enemy; on an action without one
@@ -304,32 +352,35 @@ mean; standard fights 8–20 actions, bosses ≤ 35; no cell never lost or never
 | scenario | origin | win | fled | actions | in 8–20 | HP lost | stress | wounds | items | on Death's Door |
 |---|---|---|---|---|---|---|---|---|---|---|
 | ossuary L1 combat, fresh starter | templar | 100% | 0% | 9.2 | 52% | 18% | 3.4 | 0.13 | 0.12 | 0% |
-| ossuary L1 combat, 3 in a row | templar | 98% | 0% | 9.9 | 52% | 18% | 3.6 | 0.17 | 0.21 | 2% |
-| ossuary L1 elite, fresh starter | templar | 70% | 0% | 24.3 | 24% | 48% | 29.5 | 1.26 | 1.36 | 22% |
-| bone_warden, level 4 + supplies | templar | 51% | 0% | 36.6 | 6% | 53% | 32.3 | 1.43 | 2.67 | 15% |
-| bone_warden, level 2 + 3 vials, 3 bandages | templar | 39% | 0% | 36.8 | 6% | 54% | 37.8 | 1.59 | 2.90 | 18% |
-| ossuary L1 combat, fresh starter | hunter | 100% | 0% | 9.2 | 51% | 18% | 3.8 | 0.31 | 0.20 | 0% |
-| ossuary L1 combat, 3 in a row | hunter | 96% | 0% | 9.8 | 55% | 18% | 4.3 | 0.33 | 0.26 | 3% |
-| ossuary L1 elite, fresh starter | hunter | 56% | 0% | 22.0 | 28% | 40% | 31.9 | 1.38 | 1.30 | 22% |
-| bone_warden, level 4 + supplies | hunter | 55% | 0% | 29.8 | 25% | 38% | 26.4 | 1.26 | 1.70 | 4% |
-| bone_warden, level 2 + 3 vials, 3 bandages | hunter | 44% | 0% | 31.4 | 20% | 40% | 29.4 | 1.38 | 1.94 | 6% |
-| ossuary L1 combat, fresh starter | occultist | 100% | 0% | 9.0 | 47% | 17% | 4.4 | 0.32 | 0.09 | 0% |
-| ossuary L1 combat, 3 in a row | occultist | 98% | 0% | 9.8 | 48% | 16% | 4.8 | 0.33 | 0.08 | 1% |
-| ossuary L1 elite, fresh starter | occultist | 66% | 0% | 26.9 | 16% | 43% | 45.6 | 2.02 | 0.31 | 14% |
-| bone_warden, level 4 + supplies | occultist | 50% | 0% | 31.8 | 16% | 42% | 37.1 | 1.85 | 0.62 | 2% |
-| bone_warden, level 2 + 3 vials, 3 bandages | occultist | 40% | 0% | 34.1 | 10% | 47% | 47.3 | 2.10 | 0.98 | 9% |
-| ossuary L1 combat, fresh starter | gravedigger | 99% | 0% | 10.2 | 65% | 10% | 3.2 | 0.22 | 0.08 | 1% |
-| ossuary L1 combat, 3 in a row | gravedigger | 98% | 0% | 10.4 | 66% | 9% | 2.7 | 0.18 | 0.09 | 1% |
-| ossuary L1 elite, fresh starter | gravedigger | 75% | 0% | 19.7 | 52% | 18% | 13.9 | 0.86 | 0.29 | 4% |
-| bone_warden, level 4 + supplies | gravedigger | 65% | 0% | 29.5 | 28% | 22% | 12.1 | 0.64 | 0.47 | 1% |
-| bone_warden, level 2 + 3 vials, 3 bandages | gravedigger | 50% | 0% | 32.0 | 19% | 26% | 15.1 | 0.87 | 0.63 | 2% |
+| ossuary L1 combat, 3 in a row | templar | 98% | 0% | 9.9 | 52% | 18% | 3.6 | 0.17 | 0.22 | 2% |
+| ossuary L1 elite, fresh starter | templar | 66% | 0% | 23.8 | 25% | 51% | 32.4 | 1.48 | 1.45 | 26% |
+| bone_warden, level 4 + supplies | templar | 58% | 0% | 35.4 | 8% | 53% | 32.2 | 1.54 | 2.56 | 15% |
+| bone_warden, level 2 + 3 vials, 3 bandages | templar | 43% | 0% | 36.1 | 6% | 54% | 38.3 | 1.72 | 2.75 | 17% |
+| ossuary L1 combat, fresh starter | hunter | 100% | 0% | 9.1 | 52% | 18% | 3.7 | 0.31 | 0.20 | 0% |
+| ossuary L1 combat, 3 in a row | hunter | 96% | 0% | 9.7 | 55% | 18% | 4.4 | 0.33 | 0.26 | 3% |
+| ossuary L1 elite, fresh starter | hunter | 56% | 0% | 21.4 | 33% | 42% | 33.9 | 1.55 | 1.35 | 26% |
+| bone_warden, level 4 + supplies | hunter | 59% | 0% | 29.0 | 28% | 39% | 27.8 | 1.37 | 1.68 | 6% |
+| bone_warden, level 2 + 3 vials, 3 bandages | hunter | 46% | 0% | 30.7 | 22% | 42% | 30.3 | 1.46 | 1.90 | 6% |
+| ossuary L1 combat, fresh starter | occultist | 100% | 0% | 9.0 | 47% | 17% | 4.4 | 0.32 | 0.08 | 0% |
+| ossuary L1 combat, 3 in a row | occultist | 98% | 0% | 9.9 | 48% | 16% | 4.9 | 0.34 | 0.08 | 1% |
+| ossuary L1 elite, fresh starter | occultist | 61% | 0% | 26.4 | 17% | 45% | 46.9 | 2.09 | 0.35 | 17% |
+| bone_warden, level 4 + supplies | occultist | 53% | 0% | 31.3 | 18% | 42% | 37.2 | 1.88 | 0.60 | 3% |
+| bone_warden, level 2 + 3 vials, 3 bandages | occultist | 42% | 0% | 33.3 | 12% | 47% | 46.8 | 2.11 | 0.93 | 9% |
+| ossuary L1 combat, fresh starter | gravedigger | 100% | 0% | 10.1 | 66% | 10% | 3.2 | 0.22 | 0.08 | 0% |
+| ossuary L1 combat, 3 in a row | gravedigger | 98% | 0% | 10.2 | 67% | 9% | 2.6 | 0.18 | 0.08 | 1% |
+| ossuary L1 elite, fresh starter | gravedigger | 83% | 0% | 19.1 | 56% | 25% | 18.4 | 1.12 | 0.38 | 10% |
+| bone_warden, level 4 + supplies | gravedigger | 73% | 0% | 28.3 | 29% | 23% | 13.9 | 0.75 | 0.57 | 2% |
+| bone_warden, level 2 + 3 vials, 3 bandages | gravedigger | 57% | 0% | 31.2 | 20% | 28% | 17.9 | 1.06 | 0.73 | 3% |
 
 * A fresh starter does not lose a standard fight; the third in a row is won 96–98%, at the cost of about a fifth
   of max HP, 3–5 stress and some of the belt per fight.
-* The lone grave knight: 56–75%, mean 67%. The Bone Warden at level 4 with supplies: 50–65%, mean 55%; at
-  level 2 with three vials and three bandages: 39–50%, mean 43%; at level 3, 48%. These single fights carry a
-  thinner belt than a road brings: see "The first boss as a road reaches him" for the number he is tuned to.
-* Standard fights run 9–10 actions (all sides), the elite 23, the first boss 32–34.
+* The lone grave knight: 56–83%, mean 66% (the gravedigger keeps burying one-armed when the knight takes an arm,
+  ADR 0024). The Bone Warden at level 4 with supplies: 53–73%, mean 61%; at level 2 with three vials and three
+  bandages: 42–57%, mean 47%; at level 3, 53%. These single fights carry a thinner belt than a road brings: see
+  "The first boss as a road reaches him" for the number he is tuned to (57% for a healthy level-3 arrival).
+  Since ADR 0024 the Warden reads 4–6 points higher here than on the road: most of his long fights cost an arm,
+  and a maimed hero now fights on.
+* Standard fights run 9–10 actions (all sides), the elite 19–26, the first boss 28–36.
 * ≈ 1200 simulated fights per second with events kept (one core, these long fights included).
 
 ### Every level at its intended tier
@@ -340,23 +391,23 @@ win per origin, mean, mean actions.
 | scenario | templar | hunter | occultist | gravedigger | mean | actions |
 |---|---|---|---|---|---|---|
 | ossuary L1 combat, starter | 100% | 100% | 100% | 100% | 100% | 9 |
-| ossuary L1 elite, starter | 70% | 57% | 69% | 73% | 67% | 23 |
-| ossuary L1 boss, l4 | 48% | 50% | 48% | 65% | 53% | 32 |
-| ossuary L2 combat, l8 | 90% | 96% | 95% | 93% | 94% | 17 |
-| ossuary L2 elite, l8 | 75% | 73% | 70% | 72% | 72% | 28 |
-| ossuary L2 boss, l8 | 73% | 80% | 48% | 50% | 63% | 30 |
-| ossuary L3 combat, l12 | 96% | 98% | 97% | 83% | 93% | 19 |
-| ossuary L3 elite, l12 | 73% | 68% | 71% | 64% | 69% | 29 |
-| ossuary L3 boss, l12 | 57% | 64% | 65% | 52% | 60% | 23 |
-| crimson_cathedral L1 combat, l8 | 85% | 93% | 89% | 89% | 89% | 18 |
-| crimson_cathedral L1 elite, l8 | 64% | 85% | 74% | 65% | 72% | 23 |
-| crimson_cathedral L1 boss, l8 | 51% | 70% | 59% | 65% | 61% | 28 |
-| crimson_cathedral L2 combat, l12 | 91% | 94% | 95% | 78% | 89% | 18 |
-| crimson_cathedral L2 elite, l12 | 75% | 68% | 68% | 60% | 68% | 25 |
-| crimson_cathedral L2 boss, l12 | 60% | 68% | 60% | 65% | 63% | 30 |
-| crimson_cathedral L3 combat, l12 (one tier under) | 74% | 79% | 83% | 59% | 74% | 20 |
-| crimson_cathedral L3 elite, l12 (one tier under) | 56% | 45% | 55% | 40% | 49% | 26 |
-| crimson_cathedral L3 boss, l12 (one tier under) | 43% | 35% | 45% | 36% | 40% | 31 |
+| ossuary L1 elite, starter | 66% | 61% | 65% | 82% | 68% | 22 |
+| ossuary L1 boss, l4 | 53% | 57% | 52% | 73% | 59% | 32 |
+| ossuary L2 combat, l8 | 90% | 97% | 96% | 95% | 94% | 17 |
+| ossuary L2 elite, l8 | 82% | 72% | 66% | 78% | 74% | 27 |
+| ossuary L2 boss, l8 | 74% | 84% | 45% | 51% | 64% | 29 |
+| ossuary L3 combat, l12 | 96% | 97% | 98% | 85% | 94% | 18 |
+| ossuary L3 elite, l12 | 75% | 74% | 79% | 70% | 74% | 28 |
+| ossuary L3 boss, l12 | 60% | 63% | 65% | 55% | 61% | 23 |
+| crimson_cathedral L1 combat, l8 | 86% | 96% | 90% | 93% | 91% | 18 |
+| crimson_cathedral L1 elite, l8 | 62% | 87% | 73% | 68% | 72% | 22 |
+| crimson_cathedral L1 boss, l8 | 57% | 71% | 57% | 71% | 64% | 27 |
+| crimson_cathedral L2 combat, l12 | 93% | 95% | 95% | 83% | 92% | 17 |
+| crimson_cathedral L2 elite, l12 | 71% | 71% | 67% | 58% | 67% | 25 |
+| crimson_cathedral L2 boss, l12 | 65% | 72% | 66% | 73% | 69% | 29 |
+| crimson_cathedral L3 combat, l12 (one tier under) | 74% | 80% | 84% | 65% | 76% | 20 |
+| crimson_cathedral L3 elite, l12 (one tier under) | 56% | 43% | 55% | 42% | 49% | 26 |
+| crimson_cathedral L3 boss, l12 (one tier under) | 48% | 38% | 45% | 39% | 42% | 30 |
 
 ### What misses the targets
 
@@ -367,23 +418,31 @@ result: a new miss fails the test, and so does a listed one that no longer misse
 |---|---|---|---|
 | ossuary L1 combat, starter | templar never lost | 100% | no cell at 100% |
 | ossuary L1 combat, starter | hunter never lost | 100% | no cell at 100% |
+| ossuary L1 combat, starter | occultist never lost | 100% | no cell at 100% |
 | ossuary L1 combat, starter | gravedigger never lost | 100% | no cell at 100% |
 | ossuary L1 combat, starter | mean | 100% | 85–95% |
-| ossuary L2 boss, l8 | hunter | 80% | 48–78% (mean ± 15) |
-| crimson_cathedral L3 combat, l12 (one tier under) | actions | 20.2 | 8–20 |
+| ossuary L2 boss, l8 | hunter | 84% | 49–79% (mean ± 15) |
+| ossuary L2 boss, l8 | occultist | 45% | 49–79% (mean ± 15) |
+| crimson_cathedral L2 boss, l12 | mean | 69% | 45–65% |
+| crimson_cathedral L3 combat, l12 (one tier under) | mean | 76% | 65–75% |
 
-* **The fresh standard fight of the first level is never lost** (four entries: the mean and three origins at
-  100%). WAIVED by the coordinator (#801): a healthy new hero should not die in room one, so this cell may read
+* **The fresh standard fight of the first level is never lost** (five entries: the mean and every origin at
+  100%; the occultist joined with ADR 0024, who now kicks on when the dagger arm goes). WAIVED by the coordinator (#801): a healthy new hero should not die in room one, so this cell may read
   97–100%; "no cell at 100%" applies from the third fight of a run on, where attrition shows (96–98% as the third
   in a row, asserted below 99.5% for every origin in `balance.test.ts`).
 * **The Rat Mother and the level-8 hunter**: she lies behind her litter and he shoots over it; at speed 128 he
   gives her and her brood two turns for the three the others give them. Neither her damage (24 → 28: his number
   did not move) nor her brood's pace (a litter every 8 turns instead of 6: 82%) nor more HP (118: the templar
   lost 14 points, he 5) brings him in without taking the others out. He is the answer to this boss, a point or
-  two past the ±15; pinned.
+  two past the ±15; pinned. Since ADR 0024 the occultist is the other end of the same cell: at the edge before
+  (48% against 48–78), 45% with the boss tier's damage raised (1.55 → 1.6).
+* **The Bleeding Saint at level 12** (ADR 0024): 63% → 69% (band 45–65). She is the boss a maimed hero gains most
+  against (her embrace takes arms, and kicking on finishes her); the boss tier's knob is set for the Warden's
+  arrivals, not for her. Her own numbers are the next tuning step.
 * **The Cathedral's third level** is fought one tier under-levelled by the best hero the yardstick has; its
-  rooms run a fraction of an action over 20. The occultist and the gravedigger at the Bride, listed here until
-  pass 3, are inside now (the shovel scales and the Bride burns less readily, see below): 43 / 35 / 45 / 36.
+  rooms read 76% (band 65–75: +1.5 with ADR 0024, standard tiers were not compensated) and no longer run over
+  20 actions. The occultist and the gravedigger at the Bride, listed here until pass 3, are inside (the shovel
+  scales and the Bride burns less readily, see below): 48 / 38 / 45 / 39.
 * By tools' own yardstick (`sim:balance`, six hero sets per origin and tier with other tree picks and gear
   rolls) the same cells read within a few points: every mean in band except the Cathedral's second-level elites
   at 59% (target 60–75; 68% here) and the third-level rooms at 20.9 actions. In its hero sets the level-12
@@ -391,7 +450,12 @@ result: a new miss fails the test, and so does a listed one that no longer misse
   shovel scaling he reads 48–84% (the others 46–96%).
 
 Everything else is inside: every mean, every action count and every origin of the other intended-tier cells
-(standard 9–20 actions, bosses 23–31), the first room apart.
+(standard 9–20 actions, bosses 23–32), the first room apart.
+
+**After ADR 0024** `pnpm sim:balance --fights 200` reads 0 errors and 1 warning (the under-levelled Cathedral
+rooms at 20+ actions); the Cathedral's second-level elites are inside at 62%. Intended-tier means: Ossuary L1
+elite 65%, L1 boss (l4) 58%, L2 93 / 68 / 61%, L3 93 / 68 / 52%; Cathedral L1 89 / 67 / 62%, L2 87 / 62 / 63%,
+L3 (one tier under) elite 48%, boss 40% (combat / elite / boss). The table below is pass 3's.
 
 ### The same cells by `pnpm sim:balance` (200 fights per origin and cell)
 
@@ -421,14 +485,14 @@ origin and tier then), "after" this tip with the yardstick main has now (several
 below holds the strict targets (and the waived first room at 97–100%), so `sim:balance` warns on what it
 measures outside them.
 
-**Known open cells of `sim:balance`** (0 errors, 2 warnings at 200 fights per origin and cell):
+**Known open cells of `sim:balance`** (0 errors, 1 warning at 200 fights per origin and cell, after ADR 0024):
 
 | cell | reads | target | what it is |
 |---|---|---|---|
-| l12 crimson_cathedral d2 elite | win 59% | 60–75% | its level-12 gravediggers win 48% here (63 / 68 / 56 for the others); 68% in the reference run, where he reads 60% |
-| l12 crimson_cathedral d3 combat | 20.9 actions | 8–20 (one tier under) | the under-levelled row; 20.2 in the reference run, pinned in `KNOWN_MISSES` |
+| l12 crimson_cathedral d3 combat | 20.2 actions (win 74%) | 8–20 (one tier under) | the under-levelled row; 20.0 actions and 76% in the reference run, its mean pinned in `KNOWN_MISSES` |
 | starter / l4 crimson_cathedral d1 elite | the templar lowest | not an intended tier | a matchup, traced below |
 
+The Cathedral's second-level elites (59% before ADR 0024) read 62%.
 Pass 3 took this list from six warnings to two: the level-12 hunter and the gravedigger no longer stand 30
 points apart at the later bosses.
 
@@ -569,32 +633,41 @@ boss.
 The Warden is tuned on arrivals, not on the reference table: sim-world's `measureExpeditions` (640 first
 expeditions, its bot, its shops and rooms) records the level and health of every hero who opens the boss door.
 
-| Bone Warden | main before pass 3 | pass 3 rules, Warden unchanged | pass 3, Warden 116 HP and +14% |
-|---|---|---|---|
-| level-3 arrivals at ≥ 90% HP, default bot | 60% | 60% (194 of 321) | **57%** (182 of 321) |
-| the same, fight-avoiding bot | – | 59% (185 of 314) | 54% (168 of 314) |
-| level-2 arrivals (about one in eight) | – | 44% | 44% (19 of 43) |
-| first expedition: survive / reach / kill | 70 / 58 / 33 | 71 / 58 / 34 | 69 / 58 / 32 |
-| veteran: survive / reach / kill, extract from depth 2 | 65 / 73 / 51, 16% | 63 / 73 / 51, 14% | 60 / 73 / 47, 14% |
+| Bone Warden | main before pass 3 | pass 3 rules, Warden unchanged | pass 3, Warden 116 HP and +14% | ADR 0024: improvised attacks, boss tier ×1.6 |
+|---|---|---|---|---|
+| level-3 arrivals at ≥ 90% HP, default bot | 60% | 60% (194 of 321) | **57%** (182 of 321) | **57%** (182 of 318) |
+| the same, fight-avoiding bot | – | 59% (185 of 314) | 54% (168 of 314) | – |
+| level-2 arrivals (about one in eight) | – | 44% | 44% (19 of 43) | 47% (20 of 43) |
+| first expedition: survive / reach / kill | 70 / 58 / 33 | 71 / 58 / 34 | 69 / 58 / 32 | 70 / 58 / 32 |
+| veteran: survive / reach / kill, extract from depth 2 | 65 / 73 / 51, 16% | 63 / 73 / 51, 14% | 60 / 73 / 47, 14% | 62 / 73 / 49, 15% |
 
 The target is 55–58% for a healthy level-3 arrival. Pass 3 by itself left him where he was (the stress budget
 and the lists without a bandage rule give back what the earlier escalation takes); four HP and two points of
 damage bring him into the band. `sim:expeditions` reads 0 out of band and no edge on this tip (640 per tier).
+With ADR 0024 the boss tier's damage was set on this row: ×1.65 put healthy level-3 arrivals at 56%, ×1.7 at 49%
+(first expedition killing him 27%), ×1.6 at 57%. `sim:expeditions` reads 0 out of band; one edge, the veteran's
+healthy-standard death share at 27% (95% interval 22–33%, band ≤ 25%; 22% before).
 
-**The limb cliff** (information; a level-3 hero with three vials and three bandages, 600 fights per origin,
-templar / hunter / occultist / gravedigger):
+**The limb cliff** (ADR 0024; `limbCliffTable`, printed by `LIMBS=600 pnpm vitest run
+src/sim/combat/limbs.bench.test.ts`, asserted loosely in `balance.test.ts`; a level-3 hero with three vials and
+three bandages, 600 fights per origin, templar / hunter / occultist / gravedigger):
 
-| he arrives | wins | mean |
-|---|---|---|
-| whole | 43 / 50 / 45 / 55 | 48% |
-| with the right leg mangled | 25 / 16 / 12 / 17 | 18% |
-| with the weapon arm mangled | 0 / 34 / 20 / 0 | 14% |
+| he arrives | wins before ADR 0024 | mean | wins after | mean |
+|---|---|---|---|---|
+| whole | 44 / 50 / 40 / 55 | 47% | 53 / 53 / 46 / 60 | 53% |
+| with the right leg mangled | 25 / 14 / 14 / 15 | 17% | 31 / 17 / 12 / 17 | 19% |
+| with the weapon arm mangled | 0 / 35 / 19 / 0 | 14% | 13 / 44 / 27 / 7 | 23% |
 
 One ruined leg costs thirty points: at −25% speed the Warden takes four turns for the hero's three. A ruined
-weapon arm ends the templar's and the gravedigger's fight before it starts (their skills need the sword and the
-shovel: they punch), while the hunter and the occultist keep part of what they do. This is the state a player
-who lost a limb in room five reaches him in; the rest prompt and the gate warning now say what would mend it
-(sim-world, #1059).
+weapon arm used to end the templar's and the gravedigger's fight before it started (their skills need the sword
+and the shovel: they punched for 5–7). Now the templar clubs, butts, kicks and charges at his Strength and keeps
+his shield bash; the gravedigger swings the shovel one-armed (×0.75, no `dig_in`) and wins 7%. His fight is the
+planted shovel, and letting him dig in one-armed moved his whole-hero cells 15–20 points (he loses an arm in most
+long fights) for 6 points here, so it was not done. The hunter loses least: the pistol is in his other hand and
+his cleaver's bleeds mean nothing to a boss of bones. The whole hero gains six points because most of his long
+fights cost the arm; on the road (above) the boss tier's damage takes that back. This is the state a player who
+lost a limb in room five reaches him in; the rest prompt and the gate warning say what would mend it (sim-world,
+#1059).
 
 ### Why heroes died (the finding behind ruling #502)
 
@@ -672,21 +745,20 @@ nothing (contract-6): no `xp` event, `CombatResult.xp` 0, whatever fell before t
 
 ### Global knobs (`tuning.ts`)
 
-`ENEMY_HP_MULT` 1 / 1 / 1.25 / 1 and `ENEMY_DAMAGE_MULT` 1.15 / 1.25 / 1.45 / 1.55 (minion / normal / elite /
-boss) multiply every creature of a tier; `EnemyDef.scaling` adds HP and damage per level beyond the first (see
+`ENEMY_HP_MULT` 1 / 1 / 1.25 / 1 and `ENEMY_DAMAGE_MULT` 1.15 / 1.25 / 1.62 / 1.6 (minion / normal / elite /
+boss; elite and boss were 1.45 / 1.55 until ADR 0024, which moved win chance from intact heroes to maimed ones)
+multiply every creature of a tier; `EnemyDef.scaling` adds HP and damage per level beyond the first (see
 "Enemies" above; per creature in the tables of §11), stress attacks half the damage rate. Level = dungeon depth
 (+ what `rollEncounter` adds in darkness).
 
 ### Open balance questions
 
-* **OPEN DESIGN QUESTION, for the user (coordinator #1132): the limb cliff.** A hero who reaches the first boss
-  with one mangled leg wins 18% instead of 48%; with a mangled weapon arm the templar and the gravedigger win
-  0% (table under "The first boss as a road reaches him"). No rule was changed for it in pass 3. What would
-  soften it touches more than combat: an off-hand grip for one-handed weapons (combat, items, the hero sprite,
-  the HUD), a rest that sets a mangled limb, or a cheaper field kit. Until then the game says so before the
-  door: the rest prompt and the gate warning name the wound and what mends it.
-* The two pinned misses above: the level-8 hunter at the Rat Mother, and the Cathedral's third-level rooms a
-  fraction of an action long.
+* **DECIDED (user, ADR 0024): the limb cliff.** A maimed hero fights with what is left (§4 "Fighting with what is
+  left"); the weapon arm still costs most of a boss fight (mean 53% → 23%) but no origin is at 0. Still open: the
+  mangled leg (19%), and the gravedigger maimed (7%, see the table). A rest that sets a limb or a cheaper field
+  kit are sim-world's levers.
+* The pinned misses above: the Rat Mother's hunter and occultist, the Bleeding Saint at level 12, the Cathedral's
+  third-level rooms.
 * The hunter is the low origin as a starter (56% against the first elites, the others 69–73) and the high one
   at level 8; his speed and gear scale faster than the others' kits. A flatter curve is tree and item work.
 * The yardstick keeps kit bases at every tier. Real runs find better bases, so real heroes at level 8–12 are
@@ -714,6 +786,10 @@ Additive changes to the shared contract made by sim-combat:
   waits for an item or a spell).
 * `checkSpellRequirements(hero, spell, form, state?, slot?)`: the optional fifth argument answers for one
   prepared slot (sealed slots, contract-5).
+* ADR 0024 (the limb cliff): `IMPROVISED_SKILLS` / `ImprovisedSkillId` in `src/data/ids.ts` (a separate block;
+  `SkillId` now includes `ImprovisedSkillId`, `HeroSkillId` and `HERO_SKILLS` are unchanged); in
+  `src/sim/types.ts` the type `BodyAnim`, `SkillDef.bodyAnim?`, and `skillUsed.bodyAnim?` / `skillUsed.limb?`
+  (a `CreaturePartId`). New exports of sim/combat: `mainGrip`, `isDisarmed`, `improvisedSkills`.
 
 Decisions worth an ADR (all implemented and tested):
 
@@ -757,6 +833,10 @@ Decisions worth an ADR (all implemented and tested):
     `'rooms'` and `'boss'` differ only on the first level of the Ossuary: a fresh hero enters it at level 1 and
     wins its standard rooms, and its Warden expects the level-3-to-4 hero those rooms make of him. A hero one
     tier (four levels) below the tuned level wins about 20 points less often (the `under` row of the table).
+19. **A maimed hero fights with what is left** (ADR 0024): makeshift grips (a free hand takes up a one-hander, a
+    two-hander goes one-armed, no stances), improvised attacks while disarmed, armless creatures kick and bite;
+    `skillUsed.bodyAnim` / `limb` say what the body does. The elite and boss tiers hit harder in exchange, so the
+    difficulty moves from maimed heroes to whole ones instead of falling.
 
 ## 11. Content tables
 
@@ -819,6 +899,12 @@ condition.
 | `unarmed_strike` | basic | one enemy, rank 1 | 85 | – | 3–5 + 0.2×STR blunt | 1 |
 | `defend` | basic | self | – | – | guard 1t (40) (self); stress -1 (self) | 0 |
 | `flee` | basic | self | – | – | AGI check | 0 |
+| `punch` | improvised | one enemy, rank 1 | 82 | – | 0–2 + 0.6×STR blunt | 2 |
+| `stump_bash` | improvised | one enemy, rank 1 | 78 | cd 2 | 1–3 + 0.7×STR blunt; stun 1t 10% | 4 |
+| `kick` | improvised | one enemy, rank 1 | 78 | – | called leg ×2; 0–3 + 0.65×STR blunt; gauge -150 40% | 3 |
+| `headbutt` | improvised | one enemy, rank 1 | 74 | cd 2 | called head ×3; 0–3 + 0.55×STR + 0.15×VIT blunt; stun 1t 20% | 5 |
+| `bite` | improvised | one enemy, rank 1 | 80 | – | 0–2 + 0.5×STR pierce; light bleed 3t 35% | 3 |
+| `shoulder_charge` | improvised | one enemy, rank 1 | 72 | cd 3 | 0–3 + 0.6×STR + 0.2×VIT blunt; push 1 50%; gauge -250 50% | 6 |
 
 ### Spells
 
