@@ -99,8 +99,11 @@ phases and ownership.
 
 ## Open decisions (need the user)
 
-- Limb cliff: keep it (brutal: buy a field surgery kit, 60 gold and 2×2 cells), or soften it — e.g. a one-handed
-  weapon may be used in the other hand at a penalty when the weapon arm is ruined, or a rest sets one mangled limb.
+- FIRST: the limb cliff. Losing the weapon arm leaves the templar and the gravedigger with a 0 % fight (measured,
+  docs/systems/combat.md §9) and, in play, 30 turns of "cutting only air" with no lever (final playtest). Keep it
+  (brutal: carry a field surgery kit, 60 gold and 2×2 cells; it does not help mid-fight), or give a disarmed hero
+  something to do: a one-handed weapon in the other hand at a penalty, a shield bash or kick that scales, or a
+  faster stalemate fuse once the hero is disarmed. Balance is frozen until this is decided.
 - Death rule: default is Tarkov-style gear loss with hero survival plus the Gravedigger's debt (ADR 0007 and its
   addendum). Permadeath as an option?
 - Single hero vs. party: MVP is a single hero.
