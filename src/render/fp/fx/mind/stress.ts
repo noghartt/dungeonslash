@@ -30,7 +30,7 @@ export function stressFx(fx: Fx): void {
   if (fx.on('stress_desaturate') && s > 0.3) {
     // weak colours go first, blood and flame last: three steps, each with a narrow dithered edge
     const r0 = 0.95 - 0.42 * s;
-    const top = Math.min(3, (s - 0.2) * 2.6);
+    const top = Math.min(3, 0.75 + (s - 0.3) * 2.6);
     f.radial(shape, (d) => clamp01((d - r0) * 1.5) * top, DRAIN);
   }
   if (fx.on('stress_jitter') && s >= 0.7) {
@@ -92,7 +92,7 @@ export function darknessFx(fx: Fx, color?: RGB): void {
   if (band === 'dark') {
     // the light's own colour stains the penumbra
     const lr = rampOfLight(color);
-    if (lr) f.radial(shape, (d) => clamp01(1 - Math.abs(d - 0.86) / 0.2) * 0.6, [SAME, tint(lr)]);
+    if (lr) f.radial(shape, (d) => clamp01(1.4 - Math.abs(d - 0.84) / 0.12), [SAME, tint(lr)]);
     const maxL = (owl ? 4.4 : 6.6) * k;
     f.radial(shape, (d) => ((d - 0.74) / 0.34) * maxL, SHADE_KEEP);
     if (owl) nightSight(fx);

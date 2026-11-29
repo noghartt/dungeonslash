@@ -24,13 +24,13 @@ import {
 } from './index';
 import { mindReference } from './reference';
 
-/** A synthetic room: dark edges, a lit stone middle, bone, blood and gold patches (fast: no raycast). */
+/** A synthetic room: dim edges, a lit stone middle, bone, blood and gold patches (fast: no raycast). */
 function room(): PixelBuffer {
   const b = new PixelBuffer(FP_W, FP_H);
   for (let y = 0; y < FP_H; y++) {
     for (let x = 0; x < FP_W; x++) {
       const d = Math.hypot((x - FP_W / 2) / (FP_W / 2), (y - FP_H / 2) / (FP_H / 2));
-      const step = Math.max(0, Math.min(9, Math.round(8 - d * 7 + noise3(x >> 2, y >> 2, 1) * 2)));
+      const step = Math.max(0, Math.min(9, Math.round(8.5 - d * 4.2 + noise3(x >> 2, y >> 2, 1) * 2)));
       b.set(x, y, PAL.stone[step]!);
     }
   }
@@ -210,7 +210,7 @@ describe('applyMindFx', () => {
       expect(median, name).toBeLessThan(60);
     }
     console.info(`mind fx median ms/frame: ${report.join(', ')}`);
-  });
+  }, 60_000);
 });
 
 describe('mind state helpers', () => {

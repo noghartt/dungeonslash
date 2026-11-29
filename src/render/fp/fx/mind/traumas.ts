@@ -202,7 +202,7 @@ function nightTerrors(fx: Fx): void {
   const tt = fx.tMs + 260;
   const p = (tt % period) / period;
   const cyc = Math.floor(tt / period);
-  f.radial({ ...view(fx), ragged: 0.1 }, (d) => clamp01((d - 0.6) * 1.5) * 0.7, [SAME, tint('violet', 0, 3)]);
+  f.radial({ ...view(fx), ragged: 0.1 }, (d) => (d - 0.74) * 7, [SAME, tint('violet', 0, 3)]);
   f.radial({ ...view(fx), ragged: 0.1 }, (d) => (d - 0.72) * 6 * fx.k);
   const spike = (p * period) / 1000;
   if (spike > 0.62 || fx.still) return;
@@ -371,7 +371,7 @@ const DEAD_ROLES: Readonly<Record<number, number | Uint8Array>> = {
  */
 function survivorsGuilt(fx: Fx): void {
   const { f } = fx;
-  f.radial({ ...view(fx), ragged: 0.06 }, (d) => clamp01((d - 0.35) * 1.2) * 0.75, [SAME, COLD]);
+  f.radial({ ...view(fx), ragged: 0.06 }, (d) => (d - 0.45) * 6, [SAME, COLD]);
   f.radial({ ...view(fx), ragged: 0.06 }, (d) => (d - 0.8) * 5 * fx.k);
   watchers(fx, { slots: 6, period: 9, near: 2.2, far: 6.5, duty: 0.8, kind: 'mourner', roles: DEAD_ROLES, amount: 0.88, salt: 40 });
   watchers(fx, { slots: 2, period: 11, near: 2.6, far: 5.2, duty: 0.75, kind: 'hanged', roles: DEAD_ROLES, amount: 0.88, salt: 41 });
@@ -386,7 +386,7 @@ function flagellantUrge(fx: Fx): void {
   const { f, w, h } = fx;
   const hurt = 1 - clamp01(fx.mind.hpPct ?? 1);
   const beat = fx.still ? 0.3 : fx.beat;
-  f.radial({ ...view(fx), ragged: 0.08 }, (d) => clamp01((d - 0.62) * 1.6) * (0.35 + 0.5 * hurt + 0.15 * beat), [SAME, tint('blood', 4, 4)]);
+  f.radial({ ...view(fx), ragged: 0.08 }, (d) => (d - 1.0 + 0.22 * hurt + 0.06 * beat) * 8, [SAME, tint('blood', 4, 4)]);
   f.radial({ ...view(fx), ragged: 0.06 }, (d) => (d - 0.84) * 6 * fx.k);
   const th = thornCrown(w, h, fx.seed & 3);
   drawSparse(fx, th.art);
@@ -460,7 +460,7 @@ function bloodlust(fx: Fx): void {
       else if (beat > 0.3 && (near(src[row + x - 2]!) || near(src[row + x + 2]!)) && BAYER4[((y & 3) << 2) | (x & 3)]! < 8) idx[row + x] = glow[1]![p]!;
     }
   }
-  f.radial({ ...view(fx), ragged: 0.06 }, (d) => clamp01((d - 0.8) * 2) * (0.3 + 0.4 * beat) * much, [SAME, tint('blood', 10, 5)]);
+  f.radial({ ...view(fx), ragged: 0.06 }, (d) => (d - 1.12 + 0.14 * beat * much + 0.08 * much) * 8, [SAME, tint('blood', 10, 5)]);
 }
 
 /** Eagle eye — nothing escapes your notice. The far middle of the view is a step clearer and its small lights glint. */

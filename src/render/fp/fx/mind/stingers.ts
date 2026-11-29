@@ -7,7 +7,7 @@ import { ROLE, executioner, phantomArm, visage } from './art';
 import { rnd, type Fx } from './ctx';
 import { toIndexSprite } from './frame';
 import { stingerPhase } from './motion';
-import { COLD, CONTRAST, GREY, LUM, SAME, SHADE, UP1, UP2, UP3, pi, tint } from './pal';
+import { COLD, CONTRAST, DRAIN, GREY, LUM, SAME, SHADE, UP1, UP2, UP3, pi, tint } from './pal';
 import { bloodRim, veins } from './rims';
 import { WARM_ONCE, shaft } from './virtues';
 import type { MindStinger, MindStingerId } from './types';
@@ -22,7 +22,7 @@ const view = (fx: Fx): { cx: number; cy: number; rx: number; ry: number } => ({ 
 export function deathsDoorFx(fx: Fx, slam = 0): void {
   const { f } = fx;
   const beat = fx.still ? 0.25 : fx.beat;
-  f.radial({ ...view(fx), ragged: 0.06 }, (d) => clamp01((d - 0.2) * 1.2) * 0.9 * fx.k, [SAME, GREY]);
+  f.radial({ ...view(fx), ragged: 0.06 }, (d) => (d - 0.12) * 3.4 * fx.k, DRAIN);
   f.radial({ ...view(fx), ragged: 0.1 }, (d) => (d - 0.66 + beat * 0.1) * 6 * fx.k);
   if (beat > 0.15) f.mix(SHADE[1]!, beat * 0.8);
   veins(fx, (0.4 + 0.35 * beat) * fx.k, beat, 'blood', 22);
@@ -183,7 +183,7 @@ function afflictionOnset(fx: Fx, p: number, seed: number): void {
     const g = fx.step;
     f.shiftRows((y) => (noise3(y >> 2, g, seed + 241) < 0.22 * k ? Math.round((noise3(y >> 2, g, seed + 242) - 0.5) * 30 * k) : 0));
   }
-  f.radial({ ...view(fx), ragged: 0.1 }, (d) => clamp01((d - 0.55 + 0.3 * k) * 1.6) * k, [SAME, tint('blood', 10, 5)]);
+  f.radial({ ...view(fx), ragged: 0.1 }, (d) => (d - 1.25 + 0.75 * k) * 8, [SAME, tint('blood', 10, 5)]);
   f.radial({ ...view(fx), ragged: 0.1 }, (d) => (d - 0.9 + 0.45 * k) * 7);
   cracks(fx, clamp01(p / 0.22), p > 0.6 ? 1 - (p - 0.6) / 0.4 : 1, seed);
   void h;
@@ -254,7 +254,7 @@ function heartAttack(fx: Fx, p: number): void {
     const slam = within < 0.18 ? within / 0.18 : 1 - (within - 0.18) / 0.82;
     const r0 = 1.0 - slam * 0.86 - Math.floor(q) * 0.08;
     f.mix(GREY, 0.5 + 0.2 * Math.floor(q));
-    f.radial({ ...view(fx), ragged: 0.1 }, (d) => clamp01((d - r0 + 0.15) / 0.3) * slam, [SAME, tint('blood', 14, 5)]);
+    f.radial({ ...view(fx), ragged: 0.1 }, (d) => (d - r0 + 0.12 + (1 - slam) * 0.5) * 6, [SAME, tint('blood', 14, 5)]);
     f.radial({ ...view(fx), ragged: 0.1 }, (d) => ((d - r0) / 0.22) * 9);
     veins(fx, 0.5 + 0.5 * slam, slam, 'blood', 30);
   } else {

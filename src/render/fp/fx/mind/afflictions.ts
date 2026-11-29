@@ -264,7 +264,7 @@ function frenzied(fx: Fx): void {
   f.radial(shape, (d) => (d - 0.7 + beat * 0.1) * 6.5 * fx.k);
   veins(fx, (0.55 + 0.45 * beat) * fx.k, beat, 'blood', 30);
   // the hottest thing on screen is the pulse itself: a wet red arc at the very rim on the beat
-  if (beat > 0.25) f.radial(shape, (d) => clamp01((d - 1.02) * 5) * beat, [SAME, tint('blood', 40, 6)]);
+  if (beat > 0.25) f.radial(shape, (d) => (d - 1.2 + beat * 0.2) * 8, [SAME, tint('blood', 40, 6)]);
 }
 
 // ---- fearful ----------------------------------------------------------------------------------------------------
@@ -283,7 +283,7 @@ function fearful(fx: Fx): void {
   const cy = h / 2 - 4 + dart * Math.round((noise3(g, fx.seed, 132) - 0.5) * 22);
   const pant = fx.still ? 0 : fx.breath * 0.035 - fx.beat * 0.04;
   const shape = { cx, cy, rx: w / 2, ry: (h / 2) * 1.2, ragged: 0.12 };
-  f.radial(shape, (d) => clamp01((d - 0.3) * 2.4) * fx.k, [SAME, COLD]);
+  f.radial(shape, (d) => (d - 0.32) * 7 * fx.k, [SAME, COLD]);
   f.radial(shape, (d) => ((d - (0.47 + pant)) / 0.3) * 9 * fx.k);
   // what the tunnel hides: pale, quick, at its very edge
   eyesInTheDark(fx, { count: 7, maxLum: 12, minDist: 0.5, maxDist: 0.95, hues: ['bone', 'teal'], maxSize: 2, life: 1.3, salt: 3, cx, cy });
