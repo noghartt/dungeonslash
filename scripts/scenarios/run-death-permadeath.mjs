@@ -58,6 +58,21 @@ export async function run(t) {
   t.assert(/Permadeath/.test(await t.text('title-save-info')), 'in words');
   await t.screenshot('title-save-permadeath');
 
+  t.step('another tab buries this hunt: this tab leaves it and never saves it again');
+  await t.click('title-continue');
+  await t.waitForScreen('village');
+  const huntId = (await t.state()).huntId;
+  t.assert(typeof huntId === 'string' && huntId.length > 8, `the app gave the hunt an id: ${huntId}`);
+  await t.eval((id) => {
+    localStorage.setItem('ds.graveyard', JSON.stringify({ version: 1, fallen: [], buried: [id] }));
+    localStorage.removeItem('ds.save');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ds.graveyard' }));
+  }, huntId);
+  await t.waitForScreen('title');
+  await t.assertState('the buried hunt is gone from this tab', (s) => s.hero === null);
+  t.assert((await t.eval(() => window.__ds.save())) === false && (await t.eval(() => localStorage.getItem('ds.save'))) === null, 'nothing to save');
+  await t.eval(() => localStorage.removeItem('ds.graveyard'));
+
   t.step('a standard hunt still has no skull');
   await t.newGame({ seed: 21, name: 'Mortal' });
   await t.waitForScreen('village');

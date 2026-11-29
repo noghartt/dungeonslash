@@ -29,14 +29,28 @@ comes down for you. The dead stay dead." `returnToVillage` refuses a fallen hunt
 hero + run `dead`) and `fallenRecord(state)` (the Graveyard entry: name, origin, level, dungeon, depth, cause, killer,
 expeditions incl. the fatal one, kills; id = `seed:runId`) are pure.
 
-**Burial in the app** (`src/app/graveyard.ts`, wired in `bootstrap.ts`). `buryIfFallen(state)` writes the entry to
-the Graveyard (its own key `ds.graveyard`, `{ version: 1, fallen: FallenHero[] }`, newest first, at most 50, one entry
-per id, the first date kept) and **clears `ds.save`**. It runs synchronously on every store commit (so the save is
-gone in the same tick as the fatal `advanceCombat`, before the battle scene has even finished) and at the top of
-`saveNow` (autosave, page hide, `__ds.save()`), which then writes nothing. The death screen shows the permadeath variant
-(what stays below forever, the epitaph, "Rest in the dark" → `game.buryHero()`, which empties the session state and
-shows the title). A reload anywhere after the death finds no save: the title has no Continue. A fallen state that
-reaches the title in-session (via a guard) is treated as no save.
+**Hunt identity.** A permadeath hunt carries `GameState.huntId?: string`, made by the APP (`newHuntId()`:
+`crypto.randomUUID`, with a fallback) in `game.newGame` and passed to the sim through `NewGameOptions.huntId` (the sim
+stays deterministic; a seed is not an identity: `?seed=N` makes the same seed twice). `game.loadState` gives a
+permadeath state without one a fresh id. Burials and tombstones key on it (`huntKey`: `huntId`, fallback seed + run id).
+
+**Burial in the app** (`src/app/graveyard.ts`, wired in `bootstrap.ts`). The Graveyard key `ds.graveyard` holds
+`{ version: 1, fallen: FallenHero[], buried: string[] }`: entries newest first (at most 50, one per hunt, the first
+date kept) and tombstones (hunt ids, at most 500). `createPermadeathGuard` gives the shell three rules:
+* `bury(state)`, on every store commit (synchronously: the save is gone in the same tick as the fatal
+  `advanceCombat`, before the battle scene has finished) and at the top of `saveNow` (autosave, page hide,
+  `__ds.save()`): for a fallen hunt, write the entry AND its tombstone FIRST, then clear `ds.save` **only if the stored
+  save is that hunt** (same `huntId`), so a new hunt started in another tab is never erased by a tab sitting on an old
+  death screen.
+* `maySave(state)`: never a fallen hunt, never a permadeath hunt whose id has a tombstone. So a second tab still
+  holding the living hunt cannot write it back on page hide or autosave, and boot does not load a buried hunt.
+* `buriedElsewhere(state)`: on the `storage` event for the Graveyard key, a tab whose living hunt was buried elsewhere
+  drops it (`game.forgetHunt()`) and shows the title.
+A refused Graveyard write (quota) is kept in memory, merged into every read and retried with the next write.
+
+The death screen shows the permadeath variant (what stays below forever, the epitaph, "Rest in the dark" →
+`game.buryHero()`, which empties the session state and shows the title). A reload anywhere after the death finds no
+save: the title has no Continue. A fallen state that reaches the title in-session is treated as no save.
 
 **Where the mode shows.** A skull + "Permadeath" on the title's save line (`data-mode`), a skull with a tooltip before
 the hero's name in the village hero panel. The title shows **The Graveyard (N)** (`title-graveyard`) when anyone has

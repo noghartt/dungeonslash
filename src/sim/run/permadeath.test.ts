@@ -105,7 +105,13 @@ describe('permadeath mode', () => {
     dieInAFight(state);
     const rec = fallenRecord(state)!;
     expect(rec).toMatchObject({ name: 'Maud', origin: 'occultist', level: state.hero!.level, dungeon: 'ossuary', depth: 1, cause: 'damage', expeditions: 1 });
-    expect(rec.id).toBe(`${state.seed}:${state.run!.id}`);
+    expect(rec.id).toBe(`${state.seed}:${state.run!.id}`); // made without a huntId: the fallback
+    const withId = newGame({ seed: 13, mode: 'permadeath', huntId: 'hunt-a' });
+    expect(withId.huntId).toBe('hunt-a');
+    dieInAFight(withId);
+    expect(fallenRecord(withId)?.id).toBe('hunt-a');
+    // only a permadeath hunt keeps the id
+    expect('huntId' in newGame({ seed: 13, huntId: 'x' })).toBe(false);
     expect(rec.date).toBeUndefined();
     // plain JSON, stable
     expect(JSON.parse(JSON.stringify(rec))).toEqual(rec);

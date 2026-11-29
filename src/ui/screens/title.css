@@ -92,15 +92,24 @@
 }
 .ds-changelog__list {
   margin: 0;
-  padding-left: 10px;
+  padding: 0 0 0 2px;
   color: var(--ds-bone);
-  list-style: square;
-}
-.ds-changelog__list > li::marker {
-  color: var(--ds-blood-bright);
+  list-style: none;
 }
 .ds-changelog__list > li {
+  position: relative;
   margin: 0 0 2px;
+  padding-left: 8px;
+}
+/* a 3×3 blood pixel as the bullet (fonts may lack the glyph) */
+.ds-changelog__list > li::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 5px;
+  width: 3px;
+  height: 3px;
+  background: var(--ds-blood-bright);
 }
 
 /* ---- graveyard ---- */

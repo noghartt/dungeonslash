@@ -28,7 +28,7 @@ import { LoadingScene } from './scenes/loading';
 import { loadSettings, settings } from './settings';
 import { attachSound } from './sound';
 import { createGameSave, gameStore, run } from './store';
-import { buryIfFallen, createGraveyard, graveyard, localDate } from './graveyard';
+import { GRAVEYARD_KEY, createGraveyard, createPermadeathGuard, graveyard, localDate } from './graveyard';
 import { bootJob, dungeonJob } from './warm';
 
 const AUTOSAVE_DELAY_MS = 250;
@@ -73,10 +73,12 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
 
   // --- saved game ---------------------------------------------------------------------------------------------
   const saves = createGameSave();
-  // permadeath (ADR 0028): a fallen hunt is buried — Graveyard entry written, save erased — and never saved again
+  // permadeath (ADR 0028): a fallen hunt is buried — tombstone + Graveyard entry written, then its save erased — and
+  // no tab ever saves a buried hunt again (graveyard.ts)
   const graves = createGraveyard();
   graveyard.value = graves.load();
-  const bury = (s: GameState): boolean => buryIfFallen(s, { graves, clearSave: () => saves.clear(), today: () => localDate() });
+  const guard = createPermadeathGuard({ graves, saves, today: () => localDate() });
+  const bury = (s: GameState): boolean => guard.bury(s);
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
   const saveNow = (): boolean => {
     if (saveTimer !== null) {
@@ -84,7 +86,7 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
       saveTimer = null;
     }
     const current = gameStore.get();
-    if (bury(current)) return false;
+    if (bury(current) || !guard.maySave(current)) return false;
     return current.hero ? saves.save(current) : false;
   };
 
@@ -92,7 +94,9 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
 
   if (!fresh) {
     const loaded = saves.load();
-    if (loaded.ok) gameStore.set(loaded.data);
+    // a permadeath hunt buried in another tab (or session) is never resumed
+    if (loaded.ok && guard.maySave(loaded.data)) gameStore.set(loaded.data);
+    else if (loaded.ok) console.warn('[save] not loaded: that permadeath hunt is buried');
     else if (loaded.reason !== 'empty') console.warn(`[save] not loaded (${loaded.reason}): ${loaded.message}`);
   }
   bury(gameStore.get());
@@ -101,6 +105,12 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
     bury(next);
     if (saveTimer !== null) clearTimeout(saveTimer);
     saveTimer = setTimeout(saveNow, AUTOSAVE_DELAY_MS);
+  });
+  // another tab buried a hunt (or wrote the Graveyard): show it, and leave a living copy of a buried hunt
+  win.addEventListener('storage', (event) => {
+    if (event.key !== null && event.key !== GRAVEYARD_KEY) return;
+    graveyard.value = graves.load();
+    if (guard.buriedElsewhere(gameStore.get())) game.forgetHunt();
   });
   // saved when the page is hidden or left, silent while hidden, and audio unlocked by the first accepted gesture
   // (lifecycle.ts; a locked phone often never fires `pagehide`)

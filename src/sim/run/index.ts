@@ -58,7 +58,7 @@ export {
   DEATH_STRESS_CAP,
 } from './flow';
 export { depthDamageScale } from './effects';
-export { gameMode, isPermadeath, isFallen, fallenRecord } from './permadeath';
+export { gameMode, huntKey, isPermadeath, isFallen, fallenRecord } from './permadeath';
 export { RESOLVED_ROOM_XP_PER_DEPTH } from './rooms';
 export { createBot, botStep, playExpedition, DEFAULT_POLICY, type Bot, type BotPolicy, type BotStep, type ExpeditionResult } from './bot';
 export { checkInvariants, jsonProblems } from './invariants';

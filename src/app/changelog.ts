@@ -24,7 +24,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     title: 'Post-MVP',
     changes: [
       'Permadeath: choose it when a new hunt begins. The dead stay dead: no Gravedigger, no debt, the save is gone.',
-      'The Graveyard on the title remembers every permadeath hero who fell: name, origin, level, where and how.',
+      'The Graveyard on the title remembers the last 50 permadeath heroes who fell: name, origin, level, where and how.',
       'The title shows the changelog (this window) and links to the source on GitHub.',
     ],
   },
@@ -46,7 +46,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     date: '2026-11-29',
     title: 'The game in the window',
     changes: [
-      'The game is never cropped: it is drawn at the largest whole pixel scale the window allows.',
+      'The game is never cropped: on a desktop window it is drawn at the largest whole pixel scale that leaves room for its frame (phones later got fractional scales, 0.4.0).',
       'A gothic frame, generated in code, fills the margin around it: full, slim or hairline as space allows.',
       'Identical stackable items merge everywhere; what does not fit splits off.',
       'A trailer and README screenshots of the core loop, filmed from the game itself.',

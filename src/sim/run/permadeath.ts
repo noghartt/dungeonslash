@@ -13,6 +13,11 @@ export function isPermadeath(state: Pick<GameState, 'mode'>): boolean {
   return gameMode(state) === 'permadeath';
 }
 
+/** The id a hunt is buried under: its `huntId`, or (a state made without one) seed + run id. */
+export function huntKey(state: GameState): string {
+  return state.huntId ?? `${state.seed}:${state.run?.id ?? 'village'}`;
+}
+
 /** A permadeath hunt whose hero died: it can never be continued, only recorded and buried. */
 export function isFallen(state: GameState): boolean {
   return isPermadeath(state) && !!state.hero && state.run?.status === 'dead';
@@ -26,7 +31,7 @@ export function fallenRecord(state: GameState): FallenHero | null {
   const last = state.lastRun;
   const cause = last?.cause ?? (run.ended?.outcome === 'dead' ? run.ended.cause : undefined);
   return {
-    id: `${state.seed}:${run.id}`,
+    id: huntKey(state),
     name: hero.name,
     origin: hero.origin,
     level: hero.level,

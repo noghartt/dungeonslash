@@ -2477,6 +2477,8 @@ export interface NewGameOptions {
   seed?: number;
   /** post-MVP permadeath (ADR 0028). Default 'standard'. */
   mode?: GameMode;
+  /** post-MVP permadeath (ADR 0028): the hunt's unique id (made by the app), kept on a permadeath state only. */
+  huntId?: string;
 }
 
 // ===============================================================================================================
@@ -2531,6 +2533,12 @@ export interface GameState {
   flags: Record<string, boolean | number | string>;
   /** post-MVP permadeath (ADR 0028): how death is resolved. Missing = 'standard' (every save before it). */
   mode?: GameMode;
+  /**
+   * post-MVP permadeath (ADR 0028): a unique id of this hunt, made by the APP at creation (the sim stays
+   * deterministic: it only copies `NewGameOptions.huntId`). Burials, tombstones and conditional save erasure key on
+   * it. Only permadeath hunts carry it.
+   */
+  huntId?: string;
 }
 
 // --- post-MVP permadeath (ADR 0028) ---------------------------------------------------------------------------
@@ -2539,7 +2547,7 @@ export type GameMode = 'standard' | 'permadeath';
 
 /** One entry of the Graveyard (the Fallen): a permadeath hero whose hunt ended in death. Plain JSON. */
 export interface FallenHero {
-  /** Stable per hunt and death (seed + run id), so recording it twice keeps one entry. */
+  /** The hunt's `huntId` (fallback: seed + run id), so recording it twice keeps one entry. */
   id: string;
   name: string;
   origin: OriginId;

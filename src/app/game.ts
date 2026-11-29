@@ -18,6 +18,7 @@ import type { DungeonId, ScreenId } from '../data/ids';
 import { blankHero, emptyGameState } from '../sim/defaults';
 import * as simRun from '../sim/run';
 import { isFallen } from '../sim/run/permadeath';
+import { newHuntId } from './graveyard';
 import type {
   CombatCommand,
   CombatEvent,
@@ -225,6 +226,8 @@ export const game = {
   /** Create a game (title screen) and go to the village. Options default to `?seed=N` / a clock seed, templar. */
   newGame(opts: NewGameOptions = {}): GameState {
     const options: NewGameOptions = { ...opts, seed: opts.seed ?? defaultSeed.peek() ?? seedFromClock() };
+    // permadeath (ADR 0028): a unique hunt id, made here so the sim stays deterministic
+    if (options.mode === 'permadeath' && !options.huntId) options.huntId = newHuntId();
     let next: GameState;
     try {
       next = simRun.newGame(options);
@@ -250,7 +253,10 @@ export const game = {
   loadState(next: GameState): ScreenId {
     const problems = validateGameState(next);
     if (problems.length) throw new Error(`loadState: invalid game state: ${problems.join('; ')}`);
-    gameStore.set(structuredClone(next));
+    const copy = structuredClone(next);
+    // permadeath (ADR 0028): a hunt loaded without an id gets one, so burials and tombstones can tell hunts apart
+    if (copy.mode === 'permadeath' && !copy.huntId) copy.huntId = newHuntId();
+    gameStore.set(copy);
     const target = phaseOfState(gameStore.get());
     setPhase(target);
     const shown = show(PHASE_SCREEN[target]);
@@ -272,6 +278,14 @@ export const game = {
    */
   buryHero(): ScreenId {
     if (!isFallen(gameStore.get())) return route.peek().screen;
+    return game.forgetHunt();
+  },
+
+  /**
+   * Drop the session's game and show the title (a fallen hunt being buried; a permadeath hunt another tab buried).
+   * Writes no save: with no hero there is nothing to save.
+   */
+  forgetHunt(): ScreenId {
     gameStore.set(emptyGameState());
     setPhase('title');
     return show('title');
