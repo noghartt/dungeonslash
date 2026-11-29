@@ -186,8 +186,11 @@ export async function assertLogClear(t) {
     const lines = document.querySelector('[data-testid="battle-log"] .bt-log__lines');
     const arrow = document.querySelector('[data-testid="battle-log-expand"]');
     if (!lines || !arrow) return null;
-    const text = lines.getBoundingClientRect().right - parseFloat(getComputedStyle(lines).paddingRight);
-    return Math.round((arrow.getBoundingClientRect().left - text) * 100) / 100;
+    // the overlay is scaled to the window: measure in view pixels
+    const box = lines.getBoundingClientRect();
+    const scale = box.width / lines.offsetWidth || 1;
+    const text = box.right / scale - parseFloat(getComputedStyle(lines).paddingRight);
+    return Math.round((arrow.getBoundingClientRect().left / scale - text) * 100) / 100;
   });
-  t.assert(gap !== null && gap >= 0, `the log's text column ends before the unfold arrow (gap ${gap} px)`);
+  t.assert(gap !== null && gap >= 0, `the log's text column ends before the unfold arrow (gap ${gap} view px)`);
 }
