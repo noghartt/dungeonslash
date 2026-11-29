@@ -238,7 +238,7 @@ await check('sim:fuzz rejects NaN / negative / fractional --attrs and --hero-lev
 await check('sim:fuzz enforces the R7 debt rules read from src/data/ids.ts (--r7 on): shares, cap; auto stays off for a sim that does not use them', async () => {
   const ok = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '24', '--r7', 'on'], { env: { MINI_BUG: 'r7_ok' } });
   must(ok.code === 0 && /sim:fuzz ok/.test(ok.out), ok.out);
-  for (const [bug, needle] of [['r7_fee_too_big', 'DEATH_FEE_BANK_SHARE_PCT'], ['r7_no_cap', 'exceeds DEBT_CAP'], ['r7_repay_all', 'debt to repay first']]) {
+  for (const [bug, needle] of [['r7_fee_too_big', 'DEATH_FEE_BANK_SHARE_PCT'], ['r7_no_cap', 'exceeds DEBT_CAP'], ['r7_repay_all', 'debt to repay first'], ['r7_return_all_debt', 'DEBT_REPAY_SHARE_PCT']]) {
     const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '24', '--r7', 'on'], { env: { MINI_BUG: bug } });
     must(r.code === 1 && r.out.includes(needle), `${bug}: expected exit 1 mentioning ${needle}:\n${r.out}`);
   }

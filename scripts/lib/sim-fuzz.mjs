@@ -198,6 +198,13 @@ export function playSeed(api, env, seed, opts = {}) {
           const coinsBefore = carriedCoins(was), coinsAfter = carriedCoins(state);
           if (dGold < 0 || dDebt > 0) fail('invariant', [`${label}: an extraction must not take money from the bank or add debt (${bank})`], before);
           if (dGold + -dDebt > coinsBefore - coinsAfter) fail('invariant', [`${label}: ${bank}: ${dGold + -dDebt} gold appeared in the bank / was repaid but only ${coinsBefore - coinsAfter} coins left the hero's bags (money created)`], before);
+          // EXACT settlement of the coins that left the bags (extraction AND the return home, e.g. a dead hero's pouch): the debt takes
+          // min(debt, ceil(income × share)), the Vault gets the rest — from the actual state change, so it holds without visible events too
+          {
+            const income = coinsBefore - coinsAfter;
+            const wantRepay = Math.min(runFrozen.debt, Math.ceil((income * env.consts.repayShare) / 100));
+            if (-dDebt !== wantRepay || dGold !== income - wantRepay) fail('invariant', [`${label}: ${income} coins left the bags with ${runFrozen.debt} debt: ${-dDebt} went to the debt and ${dGold} to the Vault; DEBT_REPAY_SHARE_PCT (${env.consts.repayShare} %) says ${wantRepay} and ${income - wantRepay} (R7)`], before);
+          }
           if (extracted && evVisible) {
             const income = depositedEv + repaidEv; // what the deposit was worth before the debt took its share
             const wantRepay = Math.min(runFrozen.debt, Math.ceil((income * env.consts.repayShare) / 100));
