@@ -162,9 +162,8 @@ export async function run(t) {
       const hero = state.hero;
       const kits = sim.inv.countItems(hero, 'field_surgery_kit');
       if (kits) sim.inv.consumeItems(hero, 'field_surgery_kit', kits);
-      hero.body.parts.legR.hp = 0;
-      hero.body.parts.legR.condition = 'mangled';
-      hero.body.wounds.push({ id: 'w-test-legR', type: 'mangled', part: 'legR', roomsUntreated: 0, treated: false });
+      // the sim's own wound (sim-world #1069): addWound mangles the limb consistently
+      sim.body.addWound(hero.body, 'mangled', { rng: sim.rng.seedRng(9), ids: state.ids }, { part: 'legR' });
     },
   });
   await enter(t, crippled, 'rest, mangled leg');
