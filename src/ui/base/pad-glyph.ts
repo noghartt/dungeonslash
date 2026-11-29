@@ -159,10 +159,11 @@ function stick(side: 'L' | 'R', dir: 'up' | 'down' | 'left' | 'right' | null): H
   disc(g, 1, 1, 4, (dx, dy) => (dx + dy <= -3 ? BODY_LIGHT : BODY));
   disc(g, 3, 3, 2, () => BODY_DARK);
   g.fillStyle = dir ? LIT : LABEL;
-  if (dir === 'up') g.fillRect(5, 1, 1, 2);
-  else if (dir === 'down') g.fillRect(5, 8, 1, 2);
-  else if (dir === 'left') g.fillRect(1, 5, 2, 1);
-  else if (dir === 'right') g.fillRect(8, 5, 2, 1);
+  // a 3-pixel arrowhead on the rim, pointing out
+  if (dir === 'up') (g.fillRect(5, 1, 1, 1), g.fillRect(4, 2, 3, 1));
+  else if (dir === 'down') (g.fillRect(4, 8, 3, 1), g.fillRect(5, 9, 1, 1));
+  else if (dir === 'left') (g.fillRect(1, 5, 1, 1), g.fillRect(2, 4, 1, 3));
+  else if (dir === 'right') (g.fillRect(8, 4, 1, 3), g.fillRect(9, 5, 1, 1));
   else {
     // the click: the stick's letter in the middle
     text(g, side, 4, 3, LABEL);

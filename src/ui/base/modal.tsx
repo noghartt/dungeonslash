@@ -40,11 +40,18 @@ export function Modal({ open, title, onClose, footer, testid, width, variant = '
       }
     };
     document.addEventListener('keydown', onKey);
+    // where the focus was: it goes back there when the window closes (keyboard and pad players are not dropped
+    // onto the page body)
+    const before = document.activeElement as HTMLElement | null;
     // move focus into the window so keyboard users are not stranded behind it: a field first, else a button
     const body = windowRef.current;
     const first = body?.querySelector<HTMLElement>('input, select, textarea') ?? body?.querySelector<HTMLElement>('.ds-modal__body button, .ds-modal__footer button, button');
     first?.focus();
-    return () => document.removeEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      const now = document.activeElement;
+      if (before && before !== document.body && before.isConnected && (!now || now === document.body || !now.isConnected || body?.contains(now))) before.focus({ preventScroll: true });
+    };
   }, [open]);
 
   if (!open) return null;

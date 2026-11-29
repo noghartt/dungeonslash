@@ -18,7 +18,7 @@ import { clamp } from '../../core/math';
 import { VIEW_H, VIEW_W } from '../../data/ids';
 import type { BuildingId } from '../../data/ids';
 import { getVillageArt, getVillageLayout, type VillageBuilding } from '../../render/scenes/village';
-import { Button, clickFromTouch, focusFromTouch, inputKind, isTouch, pressGesture } from '../base';
+import { Button, clickFromTouch, focusFromTouch, hintSuffix, inputKind, isTouch, pressGesture } from '../base';
 import { BUILDING_META, HeroSummary, STREET_ORDER, buildingAlert, buildVillageNotices, openBuilding, registerVillageScene, villageHovered } from '../village';
 import '../village/village.css';
 
@@ -273,10 +273,10 @@ export function VillageScreen(_props: ScreenProps) {
         {h && <HeroSummary hero={h} village={s.village} gore={settings.value.gore} />}
 
         <nav class="ds-village__nav" data-testid="nav">
-          <Button testid="nav-character" size="small" title="Character sheet, gear, body & tactics (C)" onClick={() => navigate('character')}>
+          <Button testid="nav-character" size="small" title={`Character sheet, gear, body & tactics${hintSuffix('character')}`} onClick={() => navigate('character')}>
             {inputKind.value === 'touch' ? 'Hero' : 'Hero [C]'}
           </Button>
-          <Button testid="nav-tree" size="small" title="Passive skill tree (T)" onClick={() => navigate('tree')}>
+          <Button testid="nav-tree" size="small" title={`Passive skill tree${hintSuffix('tree')}`} onClick={() => navigate('tree')}>
             <span>{inputKind.value === 'touch' ? 'Tree' : 'Tree [T]'}</span>
             {h && h.skillPoints > 0 && (
               <span class="ds-village__badge" data-testid="village-tree-badge">
@@ -284,7 +284,7 @@ export function VillageScreen(_props: ScreenProps) {
               </span>
             )}
           </Button>
-          <Button testid="nav-settings" size="small" title="Audio, gore & combat settings (Esc)" onClick={() => navigate('settings')}>
+          <Button testid="nav-settings" size="small" title={`Audio, gore & combat settings${hintSuffix('back')}`} onClick={() => navigate('settings')}>
             Settings
           </Button>
           <Button testid="village-quit" size="small" sound="close" title="Return to title screen" onClick={() => game.quitToTitle()}>

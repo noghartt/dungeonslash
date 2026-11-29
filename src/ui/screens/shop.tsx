@@ -5,7 +5,7 @@ import { sceneForScreen, registerScene } from '../../app/scenes';
 import { gameStore, hero, run } from '../../app/store';
 import { SHOPS, isBuildingId } from '../../data/ids';
 import type { BuildingId, ShopId } from '../../data/ids';
-import { Button, Panel } from '../base';
+import { Button, Panel, hintSuffix } from '../base';
 import { GridView, InventoryPanel } from '../inventory';
 import { ShopPanel } from '../inventory/shop';
 import { ShopScene } from '../inventory/shop-scene';
@@ -44,7 +44,7 @@ export function ShopScreen({ params }: ScreenProps) {
           </Button>
         </>
       )}
-      <Button testid="shop-back" size="small" variant="ghost" sound="close" onClick={() => back()} title={inRun ? 'Back to the room (Esc)' : 'Back to Gravenhold (Esc)'}>
+      <Button testid="shop-back" size="small" variant="ghost" sound="close" onClick={() => back()} title={`${inRun ? 'Back to the room' : 'Back to Gravenhold'}${hintSuffix('back')}`}>
         Leave
       </Button>
     </>
