@@ -134,6 +134,9 @@ const lookOf = (ap: HeroAppearance, a: ArmVisual, seed: number): ArmLook => ({
   sleeveTrim: a.chestRarity === 'relic' ? 3 : a.chestRarity === 'rare' || a.chestRarity === 'cursed' ? 2 : a.chestRarity === 'magic' ? 1 : 0,
   afflictedBy: a.afflictedBy,
   seed,
+  chestRelic: a.chestRelic,
+  handsRelic: a.handsRelic,
+  prosthetic: a.prosthetic,
 });
 
 /** Hand frame of a pose: `at` is the grip point of a held thing, or the palm centre for a free hand. */
@@ -343,7 +346,7 @@ function drawSide(i: SideIn): SideOut {
     // the crescent is left by a short piece of the striking line: the tip when it stays in frame, else the
     // part of the edge that does (a long blade's tip passes above the screen in a cut)
     const eLen = Math.hypot(full[1][0] - full[0][0], full[1][1] - full[0][1], full[1][2] - full[0][2]);
-    const keep = Math.min(1, Math.max(3.5, eLen * 0.08) / Math.max(1, eLen));
+    const keep = Math.min(1, Math.max(5, eLen * 0.11) / Math.max(1, eLen));
     const at = (u: number): V3 => [full[0][0] + (full[1][0] - full[0][0]) * u, full[0][1] + (full[1][1] - full[0][1]) * u, full[0][2] + (full[1][2] - full[0][2]) * u];
     let head = 1;
     if (prevPose) {
