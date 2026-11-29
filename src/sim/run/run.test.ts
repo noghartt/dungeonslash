@@ -652,6 +652,30 @@ describe.skipIf(!ready)('death debt (contract-4)', () => {
     expect(checkInvariants(state)).toEqual([]);
   });
 
+  it('R7: an older save owing more than DEBT_CAP is capped at the next settlement (rev-sim #946)', () => {
+    // a deposit: cap first, then half of the income repays
+    state.village.debt = 600;
+    state.village.gold = 0;
+    ok(enterDungeon(state, 'ossuary'));
+    fight.outcome = 'victory';
+    ok(stow(state.hero!, createItem('gold_coins', { rng: state.run!.rng, ids: state.ids }, { count: 10 })));
+    state.run!.status = 'aftermath';
+    ok(extract(state, 'boss'));
+    expect(state.village).toMatchObject({ debt: DEBT_CAP - 5, gold: 5 });
+    ok(returnToVillage(state));
+    // a death: the events already carry the capped debt
+    state.village.debt = 600;
+    state.village.gold = 100;
+    fight.outcome = 'defeat';
+    ok(enterDungeon(state, 'ossuary'));
+    enter(state, 'combat');
+    const events = fightToEnd(state);
+    const fee = events.find((e) => e.type === 'gold' && e.reason === 'deathFee');
+    expect(fee).toMatchObject({ delta: -25, debt: DEBT_CAP });
+    expect(state.village.debt).toBe(DEBT_CAP);
+    expect(state.lastRun).toMatchObject({ feePaid: 25, debtAdded: 0, debt: DEBT_CAP });
+  });
+
   it('R7: a rich hero pays the whole fee when half of his Vault covers it', () => {
     state.village.gold = 400;
     ok(enterDungeon(state, 'ossuary'));

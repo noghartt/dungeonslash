@@ -1,6 +1,6 @@
 /** Internal coin and debt settlement of sim/village (not part of the public village API). */
 import { consumeItems, countItems } from '../inventory';
-import { DEBT_REPAY_SHARE_PCT } from '../../data/ids';
+import { DEBT_CAP, DEBT_REPAY_SHARE_PCT } from '../../data/ids';
 import type { GameState, RunEvent } from '../types';
 
 /**
@@ -10,6 +10,7 @@ import type { GameState, RunEvent } from '../types';
  */
 export function bankGold(state: GameState, amount: number, events?: RunEvent[], reason: 'deposited' | null = 'deposited'): { repaid: number; banked: number } {
   const n = Math.max(0, Math.floor(amount));
+  if (n > 0) normalizeDebt(state);
   const debt = state.village.debt ?? 0;
   const repaid = Math.min(debt, Math.ceil((n * DEBT_REPAY_SHARE_PCT) / 100));
   if (repaid > 0) {
@@ -31,6 +32,14 @@ export function bankCarriedCoins(state: GameState, events?: RunEvent[]): { coins
   const r = consumeItems(hero, 'gold_coins', n);
   if (!r.ok) return { coins: 0, repaid: 0, banked: 0 };
   return { coins: n, ...bankGold(state, n, events) };
+}
+
+/**
+ * contract-10: an older save may owe more than DEBT_CAP; the excess is written off at the next settlement (a gain
+ * of banked gold or a death), before anything else is computed.
+ */
+export function normalizeDebt(state: GameState): void {
+  if ((state.village.debt ?? 0) > DEBT_CAP) state.village.debt = DEBT_CAP;
 }
 
 /** A `gold` event of the debt reasons, carrying the debt after it (contract-4b field `debt`). */

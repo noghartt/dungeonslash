@@ -185,6 +185,7 @@ new map, keep everything) or `extract(state, 'boss')`.
   - He takes at most `DEATH_FEE_BANK_SHARE_PCT` = 50 % of the banked gold toward it, `floor`ed (`gold` event
     `deathFee`). The rest becomes `village.debt` (`debtAdded`).
   - The debt never exceeds `DEBT_CAP` = 300. Whatever would go beyond the cap is written off, and the log says so.
+    An older save that owes more is capped at its next settlement (a deposit, a sale or a death), before anything else.
     `RunSummary.deathFee` is the fee actually charged (`feePaid + debtAdded`).
   - Every later gain of banked gold pays `DEBT_REPAY_SHARE_PCT` = 50 % of it, rounded up, to the debt; the rest
     reaches the Vault. This covers coins deposited on extraction, on return or at the Vault (`debtRepaid` before

@@ -17,7 +17,7 @@ import { effectiveLight } from '../dungeon/checks';
 import { generateRoom } from '../dungeon/rooms';
 import { lookupEvent } from '../dungeon/events';
 import { restockShops } from '../village';
-import { bankCarriedCoins, debtEvent } from '../village/coins';
+import { bankCarriedCoins, debtEvent, normalizeDebt } from '../village/coins';
 import { woundSurgeonCost } from '../village/registry';
 import { stressReliefPrice } from '../village/services';
 import { fail, gridItems, ok } from '../village/util';
@@ -422,11 +422,12 @@ export function die(state: GameState, cause: DeathCause): RunEvent[] {
   }
   // contract-10 (R7, #907): he takes at most DEATH_FEE_BANK_SHARE_PCT % of the Vault, the rest becomes debt, and the
   // debt never exceeds DEBT_CAP — beyond it he writes the rest off (the trauma and the dearer prices remain)
+  normalizeDebt(state); // an older save's debt beyond the cap is written off first
   const billed = deathFee(treatments);
   const paid = Math.min(billed, Math.floor((Math.max(0, state.village.gold) * DEATH_FEE_BANK_SHARE_PCT) / 100));
   state.village.gold -= paid;
   if (paid > 0) events.push(debtEvent(-paid, 'deathFee', state.village.debt ?? 0));
-  const owed = Math.min(state.village.debt ?? 0, DEBT_CAP);
+  const owed = state.village.debt ?? 0;
   const added = Math.min(billed - paid, DEBT_CAP - owed);
   const writtenOff = billed - paid - added;
   const fee = paid + added;
