@@ -496,6 +496,13 @@ describe('game save', () => {
     expect(validateGameState({ ...state, version: 99 })[0]).toContain('version');
     expect(validateGameState({ ...state, village: { gold: 'lots' } }).length).toBeGreaterThan(0);
     expect(validateGameState({ ...state, hero: { name: 5 } }).join()).toContain('hero.name missing');
+    // post-MVP flea market (ADR 0032): an old save without a market loads; a malformed one is refused, not crashed on
+    expect(state.village.market).toBeUndefined();
+    const withMarket = (market: unknown) => validateGameState({ ...state, village: { ...state.village, market } });
+    expect(withMarket({ pressure: { silver_ring: -8 }, history: { silver_ring: [0, -8] }, report: { expedition: 1, sold: [], unsold: 0 } })).toEqual([]);
+    expect(withMarket({ report: {} }).join()).toContain('village.market.report malformed');
+    expect(withMarket({ history: { silver_ring: 'up' } }).join()).toContain('village.market.history malformed');
+    expect(withMarket({ listings: [{ id: 'x', ask: 3 }] }).join()).toContain('village.market.listings malformed');
     storage.setItem(saves.key, JSON.stringify({ app: 'dungeonslash', version: GAME_STATE_VERSION, savedAt: 0, data: { version: GAME_STATE_VERSION } }));
     expect(saves.load()).toMatchObject({ ok: false, reason: 'invalid' });
     expect(storage.getItem(`${saves.key}.corrupt`)).not.toBeNull();

@@ -21,7 +21,7 @@
 import { hashSeed, rngFrom, seedRng } from '../../core/rng';
 import { clamp } from '../../core/math';
 import type { ItemBaseId, Rarity } from '../../data/ids';
-import { autoPlace, findItem, discard } from '../inventory';
+import { findItem, discard, placeInStash } from '../inventory';
 import { itemName, itemValue } from '../items';
 import type { FleaListing, FleaSaleNotice, GameState, InstanceId, ItemInstance, MarketState, Result } from '../types';
 import { bankGold } from './coins';
@@ -56,6 +56,60 @@ export const SALE_CURVE: readonly (readonly [number, number])[] = [
 /** Demand premium by rarity (ask is divided by it before the curve); a set piece counts at least `SET_PREMIUM`. */
 export const RARITY_PREMIUM: Record<Rarity, number> = { common: 1, magic: 1, rare: 1.1, cursed: 0.85, relic: 1.25 };
 export const SET_PREMIUM = 1.15;
+
+// --- save validation ------------------------------------------------------------------------------------------
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isWhole = (v: unknown): v is number => isNum(v) && Number.isInteger(v) && v >= 0;
+
+/**
+ * Problems of a stored `VillageState.market` (the app's save validator calls it; `undefined` is fine: an old save or
+ * an untouched market). Checks every shape the sim and the UI read, so a malformed import is refused, not crashed on.
+ */
+export function marketProblems(m: unknown): string[] {
+  if (m === undefined) return [];
+  if (!isObj(m)) return ['village.market malformed'];
+  const out: string[] = [];
+  for (const key of ['pressure', 'pending'] as const) {
+    const rec = m[key];
+    if (rec !== undefined && (!isObj(rec) || !Object.values(rec).every(isNum))) out.push(`village.market.${key} malformed`);
+  }
+  const history = m['history'];
+  if (history !== undefined && (!isObj(history) || !Object.values(history).every((h) => Array.isArray(h) && h.every(isNum)))) out.push('village.market.history malformed');
+  const list = m['listings'];
+  if (list !== undefined) {
+    const okListing = (l: unknown): boolean =>
+      isObj(l) &&
+      typeof l['id'] === 'string' &&
+      isObj(l['item']) &&
+      l['item']['id'] === l['id'] &&
+      typeof l['item']['baseId'] === 'string' &&
+      isWhole(l['item']['stack']) &&
+      (l['item']['stack'] as number) >= 1 &&
+      Array.isArray(l['item']['affixes']) &&
+      isWhole(l['ask']) &&
+      isWhole(l['fee']) &&
+      isWhole(l['listedAt']) &&
+      (l['status'] === 'listed' || l['status'] === 'unsold');
+    if (!Array.isArray(list) || list.length > MAX_LISTINGS || !list.every(okListing)) out.push('village.market.listings malformed');
+  }
+  const report = m['report'];
+  if (report !== undefined) {
+    const okLine = (x: unknown): boolean =>
+      isObj(x) && typeof x['baseId'] === 'string' && typeof x['name'] === 'string' && typeof x['rarity'] === 'string' && isWhole(x['stack']) && isWhole(x['price']) && isWhole(x['repaid']) && isWhole(x['banked']);
+    if (
+      !isObj(report) ||
+      !isWhole(report['expedition']) ||
+      !isWhole(report['unsold']) ||
+      !Array.isArray(report['sold']) ||
+      !report['sold'].every(okLine) ||
+      (report['seen'] !== undefined && typeof report['seen'] !== 'boolean')
+    )
+      out.push('village.market.report malformed');
+  }
+  return out;
+}
 
 // --- pressure ------------------------------------------------------------------------------------------------------
 
@@ -241,7 +295,7 @@ export function listItem(state: GameState, itemId: InstanceId, ask: number): Res
   });
 }
 
-/** Take a listing back into the stash (the fee is not refunded). */
+/** Take a listing back into the stash (the fee is not refunded); returns the id of the stack it ended in. */
 export function withdrawListing(state: GameState, listingId: InstanceId): Result<{ itemId: InstanceId }> {
   if (state.run) return fail('not_in_village');
   const list = state.village.market?.listings ?? [];
@@ -250,11 +304,12 @@ export function withdrawListing(state: GameState, listingId: InstanceId): Result
   return transact(state, (draft) => {
     const m = draft.village.market as MarketState;
     const l = (m.listings as FleaListing[])[index] as FleaListing;
-    const placed = autoPlace(draft.village.stash, l.item);
-    if (!placed.ok) return fail('no_space', 'no room in the Vault');
     (m.listings as FleaListing[]).splice(index, 1);
     if (!m.listings?.length) delete m.listings;
-    return ok({ itemId: l.item.id });
+    // merges and splits like any stow (a purse-sized stack comes back as Vault-sized stacks with fresh ids)
+    const placed = placeInStash(draft, l.item);
+    if (!placed.ok) return fail('no_space', 'no room in the Vault');
+    return ok({ itemId: placed.value.itemId });
   });
 }
 

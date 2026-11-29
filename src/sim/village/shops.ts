@@ -315,6 +315,7 @@ export function buy(state: GameState, shopId: ShopId, offerItemId: InstanceId, c
     const base = findItemBase(offer.item.baseId);
     if (n < 1 || (offer.stock >= 0 && n > offer.stock)) return fail('invalid', 'not that many in stock');
     if (n > 1 && (base?.maxStack ?? 1) < n) return fail('stack_full');
+    const lotExhausted = fromBuyback && offer.stock >= 0 && n === offer.stock;
     const unit = fromBuyback ? offer.price : buyPrice(draft, shopId, offer.item);
     const price = unit * n;
     if (purse(draft, shopId) < price) return fail('not_enough_gold');
@@ -338,8 +339,9 @@ export function buy(state: GameState, shopId: ShopId, offerItemId: InstanceId, c
     }
     const paid = pay(draft, shopId, price);
     if (!paid.ok) return paid as Result<never>;
-    // demand for the base (counted at the next restock); a buyback undoes a sale and a staple is fixed: neither counts
-    if (!fromBuyback && !isFixedPrice(shopId, offer.item)) recordTrade(draft, offer.item, 1);
+    // demand for the base (counted at the next restock); a staple is fixed and counts nothing; buying back a whole lot
+    // undoes its sale, so its supply is cancelled (sell and buy back leaves the pressure where it was)
+    if (fromBuyback ? lotExhausted : !isFixedPrice(shopId, offer.item)) recordTrade(draft, offer.item, 1);
     const placed = placeBought(draft, shopId, item, target);
     if (!placed.ok) return placed as Result<never>;
     return ok({ itemId: placed.value, paid: price });

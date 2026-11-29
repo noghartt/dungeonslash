@@ -286,7 +286,8 @@ the internal `bankCarriedCoins`; in a dungeon coins stay at risk); `withdrawCoin
 
 **Pressure** per item base, −50 … +20 percent points (`VillageState.market.pressure`, missing = 0). During a visit
 trades are counted in `pending`: a sale to any merchant (peddler included) or on the flea board −1 per sale (a stack
-is one sale), a purchase of a non-staple +1; a buyback and a shop's common staples count nothing. At every restock
+is one sale), a purchase of a non-staple +1; a shop's common staples count nothing, and buying a sold lot back in
+full cancels its −1. At every restock
 (`restockShops` → `tickMarket`): buyers first, then `p ← trunc(p / 2) + 8 × pending`, clamped; the last 8 values of a
 base that moved are kept in `history` (a base whose points are all 0 is forgotten). Prices never change inside a visit.
 
@@ -301,14 +302,16 @@ base that moved are kept in `history` (a base whose points are all 0 is forgotte
 
 **The board** (Pale Market, village only): `listItem(state, itemId, ask)` takes a Vault item (nested containers in the
 Vault too; not charity or coin; containers empty), ask 1 … 3 × fair, pays the fee from banked gold and holds the item
-in `market.listings` (≤ 12). `withdrawListing` puts it back in the Vault (fee kept); `relistListing` sets a new ask
+in `market.listings` (≤ 12). `withdrawListing` puts it back in the Vault (fee kept) through `placeInStash` (merge, then split into Vault-sized
+stacks with fresh ids, all or nothing); `relistListing` sets a new ask
 for a new fee. At the restock each `listed` listing rolls once (seed: save seed, `flea`, expedition, listing id): sold,
 the ask is banked through `bankGold` (half to a death debt, ADR 0007) and counts as a sale; not sold, it becomes
 `unsold` until relisted or withdrawn. `market.report` (sold lines, unsold count, `seen`) feeds the board's "while you
 were away" box and a village notice until `dismissMarketReport`.
 
 **No arbitrage**: the expected flea income of any ask is below what buying the item from a merchant costs at a −25 %
-price modifier (worst case 64 %, `market.test.ts`).
+price modifier (worst case 64 %), and so is relisting until it sells, `ask − fee / chance` (worst 95 %, a relic),
+also for a staple bought at list before its pressure rose (`market.test.ts`).
 
 ## 7. Bot and invariants (`sim/run/bot.ts`, `sim/run/invariants.ts`)
 

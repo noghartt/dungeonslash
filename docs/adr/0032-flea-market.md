@@ -21,7 +21,8 @@ state plain JSON (ADR 0004, 0011); old saves load unchanged (no version bump); b
   neutral entries are pruned, so a save that never trades never grows one.
 * **Pressure** per base, percent points in −50 … +20. During a visit trades are only *counted* (`pending`: a sale to
   any merchant or on the board −1, a purchase of a non-staple +1; a buyback undoes a sale and counts nothing; a shop's
-  common staples are fixed-price and count nothing). At the restock (`restockShops`, after every expedition) the old
+  common staples are fixed-price and count nothing; buying a sold lot back in full cancels its sale, so selling and
+buying back leaves the pressure where it was). At the restock (`restockShops`, after every expedition) the old
   pressure halves toward 0 and 8 × pending is added. **Prices never move inside a visit**, which removes every
   pump-and-dump within one visit and, since `sim:expeditions` measures single expeditions from a fresh save, keeps the
   bot at pressure 0 throughout.
@@ -32,7 +33,9 @@ state plain JSON (ADR 0004, 0011); old saves load unchanged (no version bump); b
   are listed, at a whole-gold ask between 1 and 3 × fair; the item leaves the stash into the listing (escrow).
   *Fair value* = 55 % of `itemValue` × (100 + p) % (merchants pay 25–45 %). *Fee* = 4 % of fair × (ask / fair)⁴, at
   least 1, paid from banked gold and never refunded: 2 % at −20 %, 4 % at fair, 8 % at +20 %, 20 % at +50 %, 157 % at
-  +150 %. Withdrawal puts the item back in the Vault (`no_space` if it cannot).
+  +150 %. Withdrawal puts the item back in the Vault like a stow (`placeInStash`, sim/inventory): it merges into matching
+stacks and splits a stack larger than the Vault allows (one filled in a coin purse) into fresh-id stacks, wholly or
+not at all (`no_space` changes nothing), and returns the id of the stack it ended in.
 * **Buyers** come at the restock, once per listing, with a chance read linearly from a curve at ask / (fair × premium):
   0.5 → 98 %, 0.8 → 90 %, 1.0 → 55 %, 1.2 → 36 %, 1.5 → 20 %, 2.0 → 6 %, 2.5+ → 0. Premium: rare 1.1, relic 1.25,
   a set piece at least 1.15, cursed 0.85. The roll is seeded by `(save seed, 'village', 'flea', expedition, listing
@@ -50,13 +53,18 @@ state plain JSON (ADR 0004, 0011); old saves load unchanged (no version bump); b
 * **No arbitrage, shown by test** (`market.test.ts`): for every base, rarity, pressure and ask the expected flea income
   (chance × ask − fee) stays below the cheapest a merchant could sell the item for (list × 0.75, i.e. a −25 % price
   modifier; the best in the game is −12 %): the worst case is 64 % of the cost. A simulated loop of 40 seeds × 12
-  rounds (buy a non-staple, list at any preset, withdraw-and-sell the unsold) always loses gold. The bound rests on
+  rounds (buy a non-staple, list at any preset, withdraw-and-sell the unsold) always loses gold. The stronger bound —
+  relisting until it sells, expected `ask − fee / chance` — also stays below that cost for every case, including a
+  staple bought at list before its pressure rose to +20 % (worst 95 %, a relic at +20 %; relics are never sold by
+  merchants). The bound rests on
   merchants never selling below list and on a −25 % floor for `priceMod`; a stronger discount would need the test re-run.
 * `sim:expeditions` (640 per scenario) is byte-identical before and after: the bot never lists and pressure stays 0
   within a single measured expedition. A multi-expedition player who sells the same base repeatedly earns less for it
   (−8 % per sale, down to half), which is the point; that is not measured by any yardstick yet.
 * Merchants now price a base by the whole economy, so a tooltip's "Sells here for" can differ from the plain
   percentage of the value; `sellUnitPrice` without a state still gives the plain price (old callers).
+* The save validator (`marketProblems`, called by `validateGameState`) checks every market shape the sim and UI read
+  (pressure, pending, history, listings, report), so a malformed import is refused instead of crashing the village.
 * Listed items are in no grid: `findItem`, `ownedItems` and the run summary do not see them, and they survive death
   (they are in the village). A listing of a stack is sold whole.
 * Untuned: 55 %, the fee exponent, the curve and the step are first guesses; the premium for set pieces does not look
