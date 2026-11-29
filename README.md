@@ -83,4 +83,4 @@ combat, world: formulas and tables) · [`docs/adr/`](docs/adr) (decisions, with 
 ## License
 
 [CC BY-NC 4.0](LICENSE) © Guilherme Ananias ([noghartt](https://github.com/noghartt)): free to use, share and modify with
-credit and a link back; no commercial use.
+credit and a link back; no commercial use, by anyone, the author included (see the pledge in [LICENSE](LICENSE)).
