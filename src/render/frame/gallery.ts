@@ -49,7 +49,7 @@ export const galleryEntries: GalleryEntry[] = [
   wallEntry('full_sides', { band: 16, ornX: true, ornY: false }, 'full band + side sconces (wide window)'),
   wallEntry('slim', { band: 8, ornX: false, ornY: false }, 'slim band (8–15 px margin)'),
   wallEntry('hairline', { band: 3, ornX: false, ornY: false }, 'hairline (3–7 px margin)'),
-  cropEntry('corner_top_left', MARGIN_X - 34, MARGIN_Y - 34, 90, 60, 'top-left corner: skull block, candle'),
+  cropEntry('corner_top_left', MARGIN_X - 40, MARGIN_Y - 36, 100, 70, 'top-left corner: skull block, candle'),
   cropEntry('crest', MARGIN_X + VIEW_W / 2 - 40, MARGIN_Y - 34, 80, 44, 'crest and eye keystone'),
   cropEntry('plaque', MARGIN_X + VIEW_W / 2 - 45, MARGIN_Y + VIEW_H - 4, 90, 40, 'MEMENTO MORI plaque, skull pendant'),
   cropEntry('sconce_left', MARGIN_X - 40, MARGIN_Y + VIEW_H / 2 - 26, 60, 44, 'left sconce and rosette'),
