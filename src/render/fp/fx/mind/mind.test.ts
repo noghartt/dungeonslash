@@ -119,6 +119,15 @@ describe('applyMindFx', () => {
     expect(diff(apply({ stress: 0, traumas: ['nyctophobia'] }, 14, 1500), dark)).toBeGreaterThan(300);
   });
 
+  it('the chromatic fringe comes only near the heart attack and never touches the middle of the view', () => {
+    const jitterOnly = (stress: number): PixelBuffer => apply({ stress }, 100, 500, { only: ['stress_jitter'], reducedMotion: true });
+    const base = room();
+    expect(same(jitterOnly(150), base)).toBe(true);
+    const out = jitterOnly(199);
+    expect(diff(out, base)).toBeGreaterThan(50);
+    for (let y = 0; y < FP_H; y++) for (let x = Math.round(FP_W * 0.28); x < FP_W * 0.72; x++) expect(out.get(x, y)).toBe(base.get(x, y));
+  });
+
   it('hardened and virtue dull stress', () => {
     const base = room();
     const raw = diff(apply({ stress: 120 }), base);
@@ -244,7 +253,8 @@ describe('mind state helpers', () => {
   it('lists what is active, in drawing order', () => {
     expect(activeMindFx({ stress: 0 }, 100, 0)).toEqual([]);
     const ids = activeMindFx({ stress: 130, affliction: 'paranoid', traumas: ['tremors'], deathsDoor: true, stingers: [{ id: 'horror', t0: 0 }] }, 10, 100);
-    expect(ids).toEqual(['stress_desaturate', 'stress_jitter', 'stress_vignette', 'stress_heartbeat', 'dark_dark', 'paranoid', 'tremors', 'deaths_door', 'stinger_horror']);
+    expect(ids).toEqual(['stress_desaturate', 'stress_vignette', 'stress_heartbeat', 'dark_dark', 'paranoid', 'tremors', 'deaths_door', 'stinger_horror']);
+    expect(activeMindFx({ stress: 170 }, 100, 0)).toContain('stress_jitter');
     expect(activeMindFx({ stress: 0, stingers: [{ id: 'horror', t0: 0 }] }, 100, 5000)).toEqual([]);
   });
 

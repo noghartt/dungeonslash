@@ -8,7 +8,8 @@ import { rnd, type Fx } from './ctx';
 import { toIndexSprite } from './frame';
 import { stingerPhase } from './motion';
 import { COLD, CONTRAST, DRAIN, GREY, LUM, SAME, SHADE, UP1, UP2, UP3, pi, tint } from './pal';
-import { bloodRim, veins } from './rims';
+import { bloodDrips, bloodRim, veins } from './rims';
+import { PHANTOM_ROLES } from './traumas';
 import { WARM_ONCE, shaft } from './virtues';
 import type { MindStinger, MindStingerId } from './types';
 
@@ -25,8 +26,10 @@ export function deathsDoorFx(fx: Fx, slam = 0): void {
   f.radial({ ...view(fx), ragged: 0.06 }, (d) => (d - 0.12) * 3.4 * fx.k, DRAIN);
   f.radial({ ...view(fx), ragged: 0.1 }, (d) => (d - 0.66 + beat * 0.1) * 6 * fx.k);
   if (beat > 0.15) f.mix(SHADE[1]!, beat * 0.8);
-  veins(fx, (0.4 + 0.35 * beat) * fx.k, beat, 'blood', 22);
   bloodRim(fx, (1 + slam) * fx.k, beat);
+  bloodDrips(fx, (1 + slam) * fx.k, beat);
+  // fine veins lace the blackout and reach past it, surging on every toll
+  veins(fx, (0.34 + 0.3 * beat) * fx.k, 0.1 + beat, 'blood', 18);
 }
 
 // ---- cracks (affliction onset) ----------------------------------------------------------------------------------
@@ -372,7 +375,7 @@ function flashback(fx: Fx, p: number, seed: number): void {
   }
   // the hero's own arm, thrown up
   const arm = phantomArm(Math.round(h * 0.6), pose3(p));
-  blitRoles(fx, arm, Math.round(w * 0.12) - jx, h - arm.h + 20 - Math.round(clamp01(p / 0.3) * 14), { [ROLE.pale]: pi('teal', 4), [ROLE.fold]: pi('teal', 2), [ROLE.rim]: pi('teal', 6), [ROLE.core]: pi('teal', 7) }, { amount: Math.min(1, 1.1 * a) });
+  blitRoles(fx, arm, Math.round(w * 0.12) - jx, h - arm.h + 20 - Math.round(clamp01(p / 0.3) * 14), PHANTOM_ROLES, { amount: Math.min(1, 1.1 * a) });
   void LUM;
   void COLD;
 }
