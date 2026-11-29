@@ -10,6 +10,7 @@ import type { DamageType, SpellId, StatusId } from '../../../data/ids';
 import type { PixelBuffer } from '../../pixel/buffer';
 import { drawScreenFx, fxClip, fxForBlock, fxForDeath, fxForDodge, fxForHeal, fxForHit, fxForSpell, fxForStatus, fxFrame, type FxId } from '../../fp/fx/combat';
 import { fxAreaFrame } from '../../fp/fx/combat/field';
+import { SPELL_ATTACK, spellAttackFrame } from '../../fp/fx/combat/sequence';
 import type { Stage } from '../../fp/scenes/kit';
 import type { FpSprite } from '../../fp/types';
 
@@ -23,6 +24,12 @@ export interface World {
 
 export interface EffectSpec {
   id: FxId;
+  /**
+   * The whole of a spell, played as one sequence from `t0`: the sign gathering at `from` (the caster's hand) until
+   * SPELL_RELEASE_MS, its carrier crossing the hall to `at` and lighting what it passes, the impact (a field over
+   * `area` for spells that take the whole line). `id` is then the spell's own effect.
+   */
+  spell?: SpellId;
   at: World;
   /** a bolt flies from here to `at` */
   from?: World;
@@ -57,12 +64,15 @@ export const healEffect = (): FxId => fxForHeal();
 export const blockEffect = (): FxId => fxForBlock();
 export const dodgeEffect = (): FxId => fxForDodge();
 export const deathEffect = (tags: readonly string[]): FxId => fxForDeath(tags as never);
+/** A spell sequence: ms from its start to the release from the hand, and to the impact. */
+export const SPELL_RELEASE_MS = SPELL_ATTACK.releaseMs;
+export const SPELL_IMPACT_MS = SPELL_ATTACK.impactMs;
 /** ms from the start of a flying effect to its landing (0: it does not fly). */
 export const flightMs = (id: FxId): number => fxClip(id).impactMs;
 
 export class EffectLayer {
   private playing: EffectSpec[] = [];
-  private auras = new Map<string, { id: FxId; at: World; scale: number }>();
+  private auras = new Map<string, { id: FxId; at: World; rank: 1 | 2 | 3 | 4 }>();
   private screens: ScreenEffect[] = [];
   private readonly seen = new Set<string>();
   private serial = 1;
@@ -79,9 +89,10 @@ export class EffectLayer {
   beginAuras(): void {
     this.seen.clear();
   }
-  keepAura(key: string, id: FxId, at: World, scale = 1): void {
+  keepAura(key: string, id: FxId, at: World, rank = 1): void {
     this.seen.add(key);
-    this.auras.set(key, { id, at, scale });
+    // the fx layer paints auras natively for each rank distance
+    this.auras.set(key, { id, at, rank: Math.max(1, Math.min(4, Math.round(rank))) as 1 | 2 | 3 | 4 });
   }
   endAuras(): void {
     for (const key of [...this.auras.keys()]) if (!this.seen.has(key)) this.auras.delete(key);
@@ -113,9 +124,13 @@ export class EffectLayer {
         continue;
       }
       const o = { seed: e.seed, ...(e.from ? { from: e.from } : {}), ...(e.scale !== undefined ? { scale: e.scale } : {}), ...(e.subject ? { subject: e.subject } : {}) };
-      const f = e.area && e.area.length > 0 ? fxAreaFrame(e.id, t, e.area, o) : fxFrame(e.id, t, e.at, o);
+      const f = e.spell
+        ? spellAttackFrame(e.spell, t, { ...o, from: e.from ?? e.at, target: e.at, ...(e.area && e.area.length > 1 ? { targets: e.area } : {}) })
+        : e.area && e.area.length > 0
+          ? fxAreaFrame(e.id, t, e.area, o)
+          : fxFrame(e.id, t, e.at, o);
       // a field has no end of its own: it lasts its clip
-      if (!f || t >= fxClip(e.id).ms) continue;
+      if (!f || t >= (e.spell ? SPELL_ATTACK.durationMs : fxClip(e.id).ms)) continue;
       keep.push(e);
       for (const b of f.billboards) st.sprites.push(b);
       for (const p of f.points) st.points.push(p);
@@ -123,7 +138,7 @@ export class EffectLayer {
     }
     this.playing = keep;
     for (const a of this.auras.values()) {
-      const f = fxFrame(a.id, tMs, a.at, { scale: a.scale });
+      const f = fxFrame(a.id, tMs, a.at, { rank: a.rank });
       if (!f) continue;
       for (const b of f.billboards) st.sprites.push(b);
       for (const p of f.points) st.points.push(p);

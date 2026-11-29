@@ -13,13 +13,15 @@ import * as ids from '../../data/ids';
 import { BODY_PARTS, COMBAT_SPEEDS } from '../../data/ids';
 import type { BodyPartId, CombatSpeed } from '../../data/ids';
 import { findItemBase } from '../../data/items';
-import { bodyDiagram, bodyPartRect, itemIcon, spellIcon, uiIcon } from '../../render/icons';
+import { itemIcon, spellIcon, uiIcon } from '../../render/icons';
 import { battle } from '../../render/scenes/battle';
 import { heroLook, heroPortraitCanvas } from '../../render/sprites';
 import type { HeroLook } from '../../render/sprites';
 import type { BattleView, Snapshot, ViewCombatant } from '../../render/scenes/battle';
 import type { Body, ItemInstance } from '../../sim/types';
 import { Button, Icon, Tooltip } from '../base';
+import { dollThumb, dollThumbRect } from '../equipment/figure/doll-canvas';
+import { figureLook } from '../equipment/figure/look';
 import { useEquipmentHotkey } from '../equipment/hotkey';
 import { Tip } from './tip';
 import { ItemTooltip } from '../inventory';
@@ -38,13 +40,16 @@ function presentedBody(hero: ViewCombatant, snap: Snapshot): Body {
 
 function BodyFigure({ hero, snap }: { hero: ViewCombatant; snap: Snapshot }) {
   const body = presentedBody(hero, snap);
+  // the hunter as equipped and as wounded right now (the painted doll of the Equipment tab, at half size): in
+  // first person this bay is the one place the hero's own body is seen
+  const figure = dollThumb(figureLook({ ...snap.hero, body }, hero.maxHp));
   return (
     <div class={`bt-box bt-body ${hero.deathsDoor ? 'bt-body--door' : ''}`} data-testid="battle-hero-body">
-      <Icon source={bodyDiagram(body, { maxHp: hero.maxHp })} class="bt-body__figure" />
+      <Icon source={figure} class="bt-body__figure" style={{ left: '-1px', top: '-1px' }} />
       {BODY_PARTS.map((part) => {
         const p = hero.parts.find((x) => x.id === part);
         if (!p) return null;
-        const { x, y, w, h } = bodyPartRect(part);
+        const { x, y, w, h } = dollThumbRect(part);
         const wounds = body.wounds.filter((wd) => wd.part === part || (part === 'head' && wd.eye));
         const bleeding = hero.statuses.some((s) => s.status === 'bleed');
         const state = partState(p);
@@ -76,7 +81,7 @@ function BodyFigure({ hero, snap }: { hero: ViewCombatant; snap: Snapshot }) {
             <button
               type="button"
               class={`bt-body__part bt-body__part--${state}`}
-              style={{ left: `${x + 1}px`, top: `${y}px`, width: `${w + 2}px`, height: `${h + 2}px` }}
+              style={{ left: `${x - 1}px`, top: `${y - 1}px`, width: `${w}px`, height: `${h}px` }}
               data-testid={`battle-hero-part-${part}`}
               data-hp={p.hp}
               data-max={p.maxHp}

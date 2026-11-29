@@ -133,7 +133,8 @@ const ATTACK: HeroClip = { anim: 'attack', hand: 'main', ms: 600, impactMs: 250 
 const CLIPS: Record<HeroAnim, HeroClip> = {
   attack: ATTACK,
   shoot: { anim: 'shoot', hand: 'off', ms: 420, impactMs: 60 },
-  cast: { anim: 'cast', hand: 'off', ms: 700, impactMs: 420 },
+  // the release matches the fx layer's spell sequence (the sign gathers for 450 ms, then leaves the hand)
+  cast: { anim: 'cast', hand: 'off', ms: 750, impactMs: 450 },
   use_item: { anim: 'use_item', hand: 'off', ms: 620, impactMs: 360 },
   guard: { anim: 'guard', hand: 'main', ms: 520, impactMs: 200 },
   dodge: { anim: 'dodge', hand: 'body', ms: 420, impactMs: 120 },
@@ -284,7 +285,8 @@ export function handPlace(frame: ViewModelFrame, playing?: PlayingClip | null): 
   const busy = playing && playing.clip.hand === (right ? 'main' : 'off') && playing.tMs < playing.clip.ms;
   // 0 while the clip's strike is on screen, 1 at rest; eased over the last third of the clip
   const k = busy ? Math.max(0, (playing.tMs / playing.clip.ms - 0.66) / 0.34) : 1;
-  return [dx + Math.round((right ? 22 : -22) * k), dy + Math.round(12 * k)];
+  // the left hand keeps further out and lower: the rank-1 enemy stands on that side of the fan
+  return [dx + Math.round((right ? 22 : -52) * k), dy + Math.round((right ? 12 : 30) * k)];
 }
 
 /** Draw the hero's hands over a rendered game frame. Returns the frames drawn (their `flash` lights the room). */

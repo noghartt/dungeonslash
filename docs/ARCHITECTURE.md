@@ -45,17 +45,27 @@ src/
     dungeon/   level generation (DAG), rooms, events, traps, curios, light/hunger
     run/       expedition flow: enter, move, resolve room, boss, descend/extract, death
     village/   services: shops, vault upgrades, chapel, surgeon
-  render/    Canvas2D pixel renderer (640x360 internal)
+  render/    Canvas2D pixel renderer (640x360 internal). The dungeon is first-person (ADR 0025)
     stage.ts   canvas, integer scaling, main loop, scene interface
     pixel/     palette, sprite DSL, offscreen helpers, outline/dither/shade, 9-slice (art toolkit)
-    sprites/   procedural characters, monsters, bosses, equipment visuals, dismemberment, animation
-    env/       dungeon dioramas per biome, props, village scene, level-map art
-    fx/        lighting, particles (blood, gore, fog, embers, dust), decals, screen shake, hit-stop
+    fp/        the first-person 2.5D renderer and its art (docs/explore/first-person/STYLE.md):
+      core/      grid map, DDA raycast, floor/ceiling casting, billboards, world-space stepped light, fog, relight
+      env/       wall / floor / ceiling textures and props per biome
+      actors/    enemy billboards at the 4 rank distances (poses, wounds), gibs; registry in actors/index.ts
+      viewmodels/ the hero in first person: hands, weapons, light sources, clips; `HeroAppearance`
+      fx/        falling-sand blood, particles, gore world, fire, fog; combat/ spells, hits, auras; mind/ stress
+      items/, hud/ item icons and inspect portraits; canvas HUD widgets of the catalog
+      scenes/    staging kit (`Stage`), room atlas (`stagePlace`), composed catalog frames
+    sprites/   side-view characters and monsters (title, village, the hero's HUD portrait)
+    env/       side-view dioramas: title, village, level-map art
+    fx/        side-view particles and decals; `fxForCombatEvent` (what a combat event says in numbers and words)
     icons/     item icons, status/wound icons, UI ornaments
-    scenes/    battle scene (plays CombatEvents), room scene, village scene
+    scenes/    what the stage runs behind each screen: battle (plays CombatEvents: session, timeline, presenter,
+               first-person scene), room / death (first person), map, village; fp/ = the game frame (640x360)
+               and the adapters between scenes and fp art (place, actors, hero, effects, warm-up)
   audio/     WebAudio synth, instruments, sequencer, music tracks, SFX
   ui/        Preact components (HUD, screens, inventory grids, tree view, shops), theme.css
-  app/       bootstrap, screen router, game-flow state machine, settings
+  app/       bootstrap, screen router, game-flow state machine, settings, loading screen + asset warm-up
   dev/       dev pages: gallery.ts (all art), catalog/ (browsable art catalog + area progress), jukebox.ts (all audio)
 ```
 

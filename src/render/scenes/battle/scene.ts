@@ -33,13 +33,13 @@ import { GoreWorld, type BloodKind } from '../../fp/fx';
 import { drawDamageNumber, type DamageKind } from '../../fp/hud/battle';
 import { inkText } from '../../fp/hud/widgets';
 import type { Stage as FpStage } from '../../fp/scenes/kit';
-import { RANK_DIST, type FpSprite } from '../../fp/types';
+import type { FpSprite } from '../../fp/types';
 import { createHeroActor, heroLook } from '../../sprites';
 import type { ActorAnim, AnimTiming } from '../../sprites';
 import type { Scene, SceneContext } from '../../stage';
 import { billboardOf, enemyBlood, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemyPxPerUnit, enemySprite, partAnchor, type EnemyBody, type EnemyPose } from '../fp/actors';
 import { HERO_STATUS_AURAS, addHeroLight, addMuzzleFlash, applyMind, darknessEdges, edgePulse, mindSway, sceneLook } from '../fp/common';
-import { EffectLayer, blockEffect, deathEffect, dodgeEffect, flightMs, healEffect, hitEffect, spellEffect, statusEffect, type EffectSpec, type World } from '../fp/effects';
+import { EffectLayer, SPELL_RELEASE_MS, blockEffect, deathEffect, dodgeEffect, healEffect, hitEffect, spellEffect, statusEffect, type EffectSpec, type World } from '../fp/effects';
 import { COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame } from '../fp/frame';
 import { bodyLurch, handPlace, heroAnimOf, heroClip, heroFrames, heroLookOf, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
 import { placeFog, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
@@ -203,6 +203,8 @@ export class BattleScene implements Scene, Stage {
   private shake = { until: 0, amp: 0 };
   private camera: FpCamera | null = null;
   private serial = 1;
+  /** spells whose sequence already began with the cast gesture */
+  private readonly spellsBegun = new WeakSet<CombatEvent>();
 
   // ---- Scene -----------------------------------------------------------------------------------------------------
 
@@ -403,6 +405,15 @@ export class BattleScene implements Scene, Stage {
       case 'anim': {
         if (instant) break;
         const c = findCombatant(view, op.actor);
+        // a cast gesture begins its spell: the sign gathers in the hand while the hand moves, and leaves it at the
+        // clip's release (the fx sequence releases SPELL_RELEASE_MS in)
+        if (op.anim === 'cast') {
+          const spell = batch.find((e) => e.type === 'spellCast' && e.actor === op.actor && !this.spellsBegun.has(e));
+          if (spell?.type === 'spellCast') {
+            const tm = this.timing(op.actor, 'cast');
+            this.castSpell(spell, view, this.clock + tm.duration * (tm.release ?? tm.impact ?? 0.5) - SPELL_RELEASE_MS);
+          }
+        }
         if (c?.kind === 'hero') {
           if (this.heroDead && op.anim !== 'death') break;
           if (LOOPING.has(op.anim)) break;
@@ -891,32 +902,8 @@ export class BattleScene implements Scene, Stage {
         break;
       }
       case 'spellCast': {
-        const fx = spellEffect(e.spellId);
-        const fromHero = heroIs(e.actor);
-        const from = fromHero ? this.handPoint() : this.partPoint(view, e.actor);
-        // what the caster does to itself shows on the caster: the hero's at the hands, a creature's on its body
-        const others = e.targets.filter((id) => id !== e.actor);
-        if (others.length === 0) {
-          if (fromHero) this.effects.screen(fx.impact, this.t);
-          else if (from) this.effect({ id: fx.impact, at: from });
-          break;
-        }
-        const points = others
-          .map((id) => this.partPoint(view, id))
-          .filter((p): p is NonNullable<typeof p> => p !== null)
-          .sort((p, q) => this.depthOf(p) - this.depthOf(q));
-        if (points.length === 0) break;
-        if (fx.area) {
-          // one field across the ranks, not a copy per enemy
-          this.effect({ id: fx.area, at: points[0]!, area: points });
-          break;
-        }
-        for (const at of points) {
-          if (fx.projectile && from) {
-            this.effect({ id: fx.projectile, at, from });
-            this.effects.add({ id: fx.impact, at, t0: this.clock + flightMs(fx.projectile) });
-          } else this.effect({ id: fx.impact, at });
-        }
+        // the event is presented when the spell leaves the hand; its sequence began with the cast gesture
+        if (!this.spellsBegun.has(e)) this.castSpell(e, view, this.clock - SPELL_RELEASE_MS);
         break;
       }
       case 'phaseChange': {
@@ -933,6 +920,32 @@ export class BattleScene implements Scene, Stage {
       default:
         break;
     }
+  }
+
+  /**
+   * A spell from the gesture to what it does: the fx layer's sequence from the caster's hand (or body) to the
+   * target, a field over the line for spells that take all of it. What a caster does to itself shows on the
+   * caster: the hero's at the hands, a creature's on its body. `t0`: fight-clock time the gesture began.
+   */
+  private castSpell(e: Extract<CombatEvent, { type: 'spellCast' }>, view: BattleView, t0: number): void {
+    this.spellsBegun.add(e);
+    const fx = spellEffect(e.spellId);
+    const fromHero = findCombatant(view, e.actor)?.kind === 'hero';
+    const from = fromHero ? this.handPoint() : this.partPoint(view, e.actor);
+    const others = e.targets.filter((id) => id !== e.actor);
+    if (others.length === 0) {
+      if (fromHero) this.effects.screen(fx.impact, this.t + Math.max(0, t0 + SPELL_RELEASE_MS - this.clock));
+      else if (from) this.effects.add({ id: fx.impact, at: from, t0: t0 + SPELL_RELEASE_MS });
+      return;
+    }
+    const points = others
+      .map((id) => this.partPoint(view, id))
+      .filter((p): p is NonNullable<typeof p> => p !== null)
+      .sort((p, q) => this.depthOf(p) - this.depthOf(q));
+    if (points.length === 0 || !from) return;
+    // one sequence per spell: a field across the ranks, or the carrier to the first of them and impacts on the rest
+    this.effects.add({ id: fx.impact, spell: e.spellId, at: points[0]!, from, t0, ...(fx.area && points.length > 1 ? { area: points } : {}) });
+    if (!fx.area) for (const at of points.slice(1)) this.effects.add({ id: fx.impact, spell: e.spellId, at, from, t0 });
   }
 
   /** Distance of a world point down the hall. */
@@ -1049,11 +1062,9 @@ export class BattleScene implements Scene, Stage {
         const height = enemyHeight(a.defId, a.form);
         const feet = ahead(this.camera, a.dist - 0.04, a.lane);
         const at: World = { x: feet.x, y: feet.y, z: height * 0.55 };
-        // sized to the body: the fx art is authored for a man at rank 1
-        const scale = (RANK_DIST[0] / Math.max(0.8, a.dist)) * (height / 0.85);
         for (const s of c.statuses) {
           const id = statusEffect(s.status).aura;
-          if (id) this.effects.keepAura(`${c.id}:${s.status}`, id, at, scale);
+          if (id) this.effects.keepAura(`${c.id}:${s.status}`, id, at, a.rank);
         }
       }
     }

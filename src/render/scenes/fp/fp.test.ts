@@ -11,7 +11,7 @@ import { FP_ENEMY_IDS } from '../../fp/actors';
 import { FP_FOCAL, RANK_DIST } from '../../fp/types';
 import { billboardOf, enemyBlood, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemySprite, partAnchor } from './actors';
 import { addHeroLight, applyMind, darknessEdges, edgePulse, mindSway } from './common';
-import { EffectLayer, flightMs, hitEffect, spellEffect, statusEffect } from './effects';
+import { EffectLayer, SPELL_IMPACT_MS, SPELL_RELEASE_MS, flightMs, hitEffect, spellEffect, statusEffect } from './effects';
 import { GAME_H, GAME_HORIZON, GAME_W, GameFrame, handOffset } from './frame';
 import { bodyLurch, drawHero, handPlace, heroAnimOf, heroClip, heroFrames, heroLookOf } from './hero';
 import { placeCamera, placeFog, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from './place';
@@ -376,6 +376,28 @@ describe('effects', () => {
     expect(flightMs('ember_volley')).toBeGreaterThan(0);
     expect(spellEffect('consecrate').area).toBe('consecrate');
     expect(flightMs('consecrate')).toBe(0);
+  });
+
+  it('a spell plays as one sequence: gathering at the hand, crossing the hall, landing on the target', () => {
+    const fx = new EffectLayer();
+    const from = { x: 1.7, y: 3.7, z: 0.36 };
+    const at = { x: 3.8, y: 4.1, z: 0.5 };
+    fx.add({ id: spellEffect('sanguine_lance').impact, spell: 'sanguine_lance', at, from, t0: 0 });
+    const lightAt = (clock: number) => {
+      const st = stagePlace(spec(), 60, 0);
+      const n = st.lights.length;
+      fx.stage(st, clock);
+      return st.lights[n];
+    };
+    const gathering = lightAt(SPELL_RELEASE_MS - 100)!;
+    expect(Math.hypot(gathering.x - from.x, gathering.y - from.y)).toBeLessThan(0.05);
+    const flying = lightAt((SPELL_RELEASE_MS + SPELL_IMPACT_MS) / 2)!;
+    expect(flying.x).toBeGreaterThan(from.x + 0.5);
+    expect(flying.x).toBeLessThan(at.x - 0.5);
+    const landed = lightAt(SPELL_IMPACT_MS + 100)!;
+    expect(Math.hypot(landed.x - at.x, landed.y - at.y)).toBeLessThan(0.05);
+    expect(lightAt(10000)).toBeUndefined();
+    expect(fx.count).toBe(0);
   });
 });
 
