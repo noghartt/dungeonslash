@@ -36,6 +36,8 @@ export interface CreatureDef {
   /** body plan the gore uses */
   plan: 'humanoid' | 'beast' | 'saint';
   blood: 'fresh' | 'undead';
+  /** dark-furred: the cold moon rim also runs along the top edges (the back, the shoulders) */
+  moonRim?: boolean;
   /** has upright scenery (a reliquary) that stays standing when the creature falls */
   upright?: boolean;
   /** boss phase forms ('' first) */

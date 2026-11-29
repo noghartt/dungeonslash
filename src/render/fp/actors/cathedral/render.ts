@@ -73,8 +73,9 @@ function keyOf(def: CreatureDef, o: RenderOpts, f: Frame, size2: boolean): strin
 }
 
 /** Light-facing rim (+1 step), a cold rim on the right edge (ranks 1–2), hit flash, burn. */
-function finishBody(c: Canvas, f: Frame, ox: number, oy: number, s: number): void {
+function finishBody(c: Canvas, f: Frame, ox: number, oy: number, s: number, moon = false): void {
   const { w, h, data, glow } = c;
+  const cx = ox - 4 * s;
   const src = data.slice();
   const op = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && src[y * w + x]! >>> 24 !== 0;
   const burn = f.gore.burn;
@@ -86,13 +87,24 @@ function finishBody(c: Canvas, f: Frame, ox: number, oy: number, s: number): voi
       if (col >>> 24 === 0 || glow[i]) continue;
       const ref = rampOf(col);
       if (!ref) continue;
-      if (burn > 0) {
-        // charred patches (design-space noise, so they stay on the body), a scorched seam with sparse embers
-        const n = fbm2((x - ox) / s / 14, (y - oy) / s / 14, 77, 3);
+      if (burn > 0 && ref.ramp !== 'steel' && ref.ramp !== 'gold') {
+        // charred crust over the burnt patches (design-space noise, so it stays on the body) keeping the form's
+        // light and shadow; ember fissures cracking the crust, glowing while it burns, dull once burnt out;
+        // a scorched seam where the char meets the cloth or skin
+        const dx = (x - ox) / s;
+        const dy = (y - oy) / s;
+        const n = fbm2(dx / 14, dy / 14, 77, 3);
         const th = 0.18 + burn * 0.72;
         if (n < th - 0.035 || burn >= 0.99) {
           const lum = ref.index / Math.max(1, PAL[ref.ramp].length - 1);
-          col = M.char[Math.min(M.char.length - 1, Math.round(lum * 5.5))]!;
+          col = M.char[Math.min(M.char.length - 1, 1 + Math.round(lum * 5))]!;
+          const crack = Math.abs(fbm2(dx / 4.5, dy / 4.5, 91, 2) - 0.5);
+          if (crack < 0.022) {
+            const hot = burn < 0.99;
+            const e = noise3(x, y, tick);
+            col = hot ? (e > 0.7 ? PAL.gold[5]! : e > 0.3 ? PAL.gold[4]! : PAL.gold[3]!) : e > 0.6 ? PAL.gold[2]! : PAL.rust[3]!;
+            glow[i] = hot || e > 0.6 ? 1 : 0;
+          } else if (crack < 0.045) col = PAL.stone[1]!;
         } else if (n < th) {
           const e = noise3(x, y, tick);
           col = e > 0.86 ? PAL.gold[5]! : e > 0.6 ? PAL.gold[3]! : PAL.rust[2]!;
@@ -100,18 +112,41 @@ function finishBody(c: Canvas, f: Frame, ox: number, oy: number, s: number): voi
         } else if (n < th + 0.06) col = shiftColor(col, -1);
       }
       // warm key rim on the upper-left edges, a continuous cold night rim on the right (moon / fog side)
-      const lit = !op(x - 1, y) || !op(x, y - 1);
-      const cold = !op(x + 1, y) && f.rank <= 1 && !lit && op(x - 1, y);
+      const moonTop = moon && !op(x, y - 1) && op(x - 1, y) && x > cx - 6 * s;
+      const lit = !moonTop && (!op(x - 1, y) || !op(x, y - 1));
+      const cold = (moonTop || (!op(x + 1, y) && !lit && op(x - 1, y))) && f.rank <= 1;
       if (lit) col = shiftColor(col, 1);
       else if (cold) {
         const r2 = rampOf(col);
         const k = r2 ? r2.index / Math.max(1, PAL[r2.ramp].length - 1) : 0.3;
-        col = PAL.night[k < 0.25 ? 4 : k < 0.55 ? 5 : 6]!;
+        col = PAL.night[k < 0.25 ? 5 : k < 0.55 ? 6 : 7]!;
       }
       if (f.flash > 0 && (lit || bayer4(x, y) < f.flash)) col = PAL.bone[f.flash > 0.3 ? 7 : 6]!;
       data[i] = col;
     }
   }
+}
+
+/** Smoke curling up off a burning (or burnt) body: opaque grey puffs that rise, drift and shrink (overlay). */
+function smokeWisps(c: Canvas, f: Frame, ox: number, oy: number, s: number): void {
+  const b = c.bounds();
+  if (!b) return;
+  const n = 3 + Math.round(f.gore.burn * 3);
+  for (let k = 0; k < n; k++) {
+    const x0 = b.x + b.w * (0.25 + noise3(k, 3, 5) * 0.5);
+    const y0 = b.y + b.h * (0.2 + noise3(k, 4, 5) * 0.35);
+    // a wisp: a column of thinning puffs, each further up its life
+    for (let j = 0; j < 4; j++) {
+      const life = (((f.tMs / 1800 + k / n + j * 0.12) % 1) + 1) % 1;
+      const x = x0 + Math.sin(life * 5 + k) * 2.2 * s + life * 5 * s;
+      const y = y0 - life * 30 * s;
+      const r = Math.max(0.8, (0.7 + life * 1.3) * s);
+      const col = life < 0.4 ? PAL.stone[4]! : life < 0.75 ? PAL.stone[3]! : PAL.stone[2]!;
+      c.fillEllipse(x - r * 0.7, y - r * 1.2, r * 1.4, r * 2.4, col);
+    }
+  }
+  void ox;
+  void oy;
 }
 
 /** 1 px outline around the silhouette: ink at ranks 1–2, a fogged dark at ranks 3–4 (STYLE RULES v2 §11). */
@@ -150,9 +185,10 @@ export function renderActor(def: CreatureDef, o: RenderOpts, size2 = false): FpS
     const p = new Painter(c, ppu, ox, oy, f.detail);
     def.paint(p, f);
     if (lying) for (let i = (oy + 1) * c.w; i < c.data.length; i++) c.data[i] = 0;
-    finishBody(c, f, ox, oy, s);
+    finishBody(c, f, ox, oy, s, def.moonRim);
     outline(c, o.rank);
     if (def.over) def.over(p, f);
+    if (f.gore.burn > 0) smokeWisps(c, f, ox, oy, s);
     // floor layer + dodge after-image only where the figure isn't
     const u = new Canvas(c.w, c.h);
     const pu = new Painter(u, ppu, ox, oy, f.detail);

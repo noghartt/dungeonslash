@@ -374,10 +374,10 @@ function irrational(fx: Fx): void {
   const shape = { cx: w / 2, cy: h / 2, rx: w / 2, ry: (h / 2) * 1.15, ragged: 0.12 };
   f.radial(shape, (d) => (d - 0.8) * 5 * fx.k);
   veins(fx, 0.5 + 0.2 * Math.sin(t / 900), 0.3, 'violet', 18);
-  whispers(fx, { lines: 2, table: tint('violet', 44, 5), legible: 0.12, scale: 2, periphery: false, salt: 5 });
-  whispers(fx, { lines: 4, table: tint('teal', 40, 5), legible: 0.2, salt: 9 });
-  // eyes that open in the lit stone itself
-  eyesInTheDark(fx, { count: 9, maxLum: 120, minDist: 0.18, hues: ['violet', 'violet', 'teal', 'blood'], maxSize: 4, life: 2.6, salt: 11 });
+  // runes write themselves on the walls: dim, large on the side walls, never across the middle of the view
+  whispers(fx, { lines: 2, table: tint('violet', 26, 4), legible: 0.12, scale: 2, salt: 5 });
+  whispers(fx, { lines: 3, table: tint('violet', 20, 3), legible: 0.2, salt: 9 });
+  eyesInTheDark(fx, { count: 6, maxLum: 22, minDist: 0.6, hues: ['violet', 'violet', 'teal'], maxSize: 4, life: 2.6, salt: 11, big: true, duty: 0.7 });
 }
 
 const AFFLICTIONS: Record<AfflictionId, (fx: Fx) => void> = { paranoid, hopeless, masochistic, frenzied, fearful, irrational };

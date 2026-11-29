@@ -7,8 +7,11 @@ import type { Frame } from './def';
 import { arm, face, leg, neck, onTrunk, trunk, type Look } from './human';
 import { humanoid, smear } from './humanoid';
 import { K, M } from './mats';
-import { add, along } from './paint';
+import { add, along, lerp, type Pt } from './paint';
+
+const lerp2 = (a: Pt, b: Pt, t: number, dy: number): Pt => [lerp(a[0], b[0], t), lerp(a[1], b[1], t) + dy];
 import { humanBuild } from './rig';
+import { buttons, spatter, tear } from './detail';
 
 const build = humanBuild(86, { bulk: 0.92, lank: 0.85 });
 
@@ -23,7 +26,11 @@ const look = (f: Frame): Look => ({
     // coat tails behind the legs, torn
     const h = onTrunk(sk, 0.2, 0);
     for (const s of [-1, 1]) {
-      p.cloth(M.black, [add(h, s * 2, 0), add(h, s * sk.b.hipW * 1.3, 0), [h[0] + s * (sk.b.hipW * 1.6) + sk.sway * 2, -14], [h[0] + s * 4 + sk.sway * 2, -9]], { folds: 2, depth: 0.6, mid: 4, seed: 5 + s });
+      const t0 = add(h, s * 3, 0);
+      const t1 = add(h, s * sk.b.hipW * 1.2, 0);
+      const b0: Pt = [h[0] + s * (sk.b.hipW * 1.35) + sk.sway * 2, -15];
+      const b1: Pt = [h[0] + s * 5 + sk.sway * 2, -12];
+      p.cloth(M.black, [t0, t1, b0, lerp2(b0, b1, 0.35, 3), lerp2(b0, b1, 0.65, -1), b1], { folds: 2, depth: 0.6, mid: 4, seed: 5 + s, pull: t0 });
     }
   },
   leg(p, sk, _f, i) {
@@ -59,18 +66,21 @@ const look = (f: Frame): Look => ({
     const bt = onTrunk(sk, 0.78, -sk.b.chest * 0.62);
     p.ball(M.bone, bt[0], bt[1], 1.4, 1.2, { mid: 3 });
     p.dot(M.bone[1]!, bt[0] + 0.5, bt[1] + 0.5);
-    // tears in the coat
-    if (fr.detail >= 2) {
-      const t0 = onTrunk(sk, 0.4, sk.b.waist * 0.8);
-      p.fill(M.pallid[2]!, [t0, add(t0, 2, 3), add(t0, -0.5, 5)]);
-    }
+    // tears in the coat, its buttons, a pocket-watch chain
+    tear(p, onTrunk(sk, 0.4, sk.b.waist * 0.85), 2, M.pallid[2]!, M.black[5]!, 3);
+    tear(p, onTrunk(sk, 0.62, -sk.b.chest * 0.75), 1.4, M.linen[2]!, M.black[5]!, 4);
+    buttons(p, onTrunk(sk, 0.3, -sk.b.waist * 0.75), onTrunk(sk, 0.16, -sk.b.waist * 0.75), 2, M.iron, 0.6);
+    const w0 = onTrunk(sk, 0.27, sk.b.waist * 0.55);
+    const w1 = onTrunk(sk, 0.2, -sk.b.waist * 0.45);
+    for (let k = 0; k < 6; k++) p.dot(M.gilt[4]!, lerp(w0[0], w1[0], k / 5), lerp(w0[1], w1[1], k / 5) + Math.sin((k / 5) * Math.PI) * 1.6);
+    spatter(p, add(sk.chest, 0, 2), [0.1, 1], 8, 12, 5);
   },
   head(p, sk, fr) {
     const mouth = fr.pose === 'attack' || fr.pose === 'cast' || sk.jaw > 0.3 ? 'fangs' : 'snarl';
     return face(p, sk, fr, { skin: M.pallid, gaunt: 1, eyes: 'glow', glow: K.eyeRed, mouth, bloodMouth: true, hair: M.black, hairStyle: 'wild', ears: true });
   },
   arm(p, sk, _fr, i) {
-    arm(p, sk, i, { skin: M.pallid, sleeve: M.black, bell: 1.0, hand: 'talon', nails: M.bone });
+    arm(p, sk, i, { skin: M.pallid, sleeve: M.black, bell: 1.25, hand: 'talon', nails: M.bone, handScale: 0.92 });
     // shredded shirt cuff
     const w = sk.wr[i];
     p.limb(M.linen, along(sk.el[i], w, 0.88), add(w, 0, 1), sk.b.rArm[2] * 1.7, sk.b.rArm[2] * 2.1, { mid: 3 });
@@ -83,6 +93,7 @@ export const VAMPIRE_THRALL = humanoid({
   build,
   caster: true,
   blood: 'undead',
+  moonRim: true,
   box: [-62, -100, 62, 8],
   style: {
     w: 0,

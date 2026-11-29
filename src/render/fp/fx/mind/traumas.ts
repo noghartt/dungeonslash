@@ -325,6 +325,15 @@ function kleptomania(fx: Fx): void {
   }
 }
 
+/** Ghost-flesh: cold teal, lit pale, its shadows the dark of the room. */
+export const PHANTOM_ROLES: Readonly<Record<number, number | Uint8Array>> = {
+  [ROLE.rim]: pi('teal', 6),
+  [ROLE.pale]: pi('teal', 4),
+  [ROLE.fold]: pi('teal', 2),
+  [ROLE.body]: pi('teal', 1),
+  [ROLE.core]: pi('teal', 7),
+};
+
 /**
  * Phantom limb — it itches; it is not there. The ghost of the lost forearm and hand rises from its corner of the
  * view, pale and see-through, its fingers working; needle-points of red itch along it.
@@ -336,12 +345,11 @@ function phantomLimb(fx: Fx): void {
   const frame = Math.floor(t / 380) % 3;
   const sp = phantomArm(Math.round(h * 0.62), frame);
   const flick = fx.still ? 1 : noise3(Math.floor(t / 110), fx.seed, 211);
-  // it is nearly there, then less, never quite gone
-  const amount = flick < 0.12 ? 0.25 : flick < 0.3 ? 0.5 : 0.75;
   const bob = Math.round(Math.sin(t / 800) * 2);
   const x = left ? 6 : w - 6 - sp.w;
   const y = h - sp.h + 14 + bob;
-  blitRoles(fx, sp, x + (flick < 0.12 ? 2 : 0), y, { [ROLE.pale]: tint('teal', 64, 5), [ROLE.rim]: tint('teal', 100, 7), [ROLE.fold]: tint('teal', 20, 3), [ROLE.core]: pi('teal', 7) }, { amount, flipX: !left, phase: fx.step & 1 });
+  // solid where it is felt (no stipple on a hand): only its colour says it is not there
+  blitRoles(fx, sp, x + (flick < 0.12 ? 1 : 0), y, PHANTOM_ROLES, { amount: flick < 0.06 ? 0.5 : 1, flipX: !left });
   // the itch
   for (let i = 0; i < 9; i++) {
     const life = Math.floor(t / 240) + i * 13;
