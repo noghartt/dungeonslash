@@ -28,6 +28,7 @@ index.html → src/main.tsx → app/bootstrap.ts boot()
 | `graveyard.ts` | permadeath (ADR 0028): `buryIfFallen` (Graveyard entry + save erased, on every commit and before every save), `graveyard` signal |
 | `changelog.ts` | the changelog data, newest first; `APP_VERSION` (= package.json `version`, tested) |
 | `mobile.ts` | the shell's chrome outside the game rect: the rotate-your-device layer and the fullscreen toggle (ADR 0027) |
+| `input/` | input actions + default keys / pad buttons, rebinding (`settings.controls`), `isAction(event, id)`, gamepad polling, spatial focus navigation, modality (ADR 0033) |
 
 ## Rules
 
@@ -113,6 +114,9 @@ loading screen) · hash `#/<screen>?k=v` (deep link, guarded). Example:
 `/?fresh=1&seed=1&new=1#/shop?building=market`.
 
 Keys: `Esc` closes a side screen · `I` opens / closes the character sheet on its Equipment tab.
+Keys are **actions** (`src/app/input`, ADR 0033): never compare `event.key` in a handler, ask
+`isAction(event, 'back')` — that is what makes rebinding and the gamepad (whose presses arrive as synthetic `keydown`s
+carrying their actions) reach your screen. New shortcut = new action in `input/actions.ts` with its default key.
 
 Storage keys: `ds.save` (game, versioned + migrations in `store.ts`), `ds.settings`, `ds.graveyard` (the Fallen of
 permadeath, ADR 0028; outlives every save).

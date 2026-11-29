@@ -10,6 +10,8 @@ import { uiIcon } from '../../render/icons';
 import { isFallen, isPermadeath } from '../../sim/run/permadeath';
 import type { GameMode } from '../../sim/types';
 import { Button, Icon, Modal, Tooltip } from '../base';
+import { diceIcon } from '../base/dice';
+import { randomName } from './hunter-names';
 import { TITLE_LOGO_AREA } from '../../render/env';
 import { ChangelogModal, GithubLink, GraveyardModal } from './title-extras';
 
@@ -173,6 +175,10 @@ export function TitleScreen(_props: ScreenProps) {
               value={name}
               onInput={(e) => setName(e.currentTarget.value)}
             />
+            {/* post-MVP controller support (ADR 0033): a pad cannot type, the die names the hunter */}
+            <Button testid="newgame-random-name" size="small" title="A random name" onClick={() => setName(randomName(name))}>
+              <Icon source={diceIcon()} />
+            </Button>
           </label>
           <div class="ds-divider" />
           <span class="ds-label">Origin</span>

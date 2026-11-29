@@ -8,6 +8,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { navigate } from '../../app/game';
 import { settings, updateSettings } from '../../app/settings';
+import { beltSlotOf, fromPad, isAction } from '../../app/input/bindings';
 import { uiSound } from '../../app/ui-sound';
 import * as ids from '../../data/ids';
 import { BODY_PARTS, COMBAT_SPEEDS } from '../../data/ids';
@@ -19,7 +20,8 @@ import { heroLook, heroPortraitCanvas } from '../../render/sprites';
 import type { HeroLook } from '../../render/sprites';
 import type { BattleView, Snapshot, ViewCombatant } from '../../render/scenes/battle';
 import type { Body, ItemInstance } from '../../sim/types';
-import { Button, Icon, Tooltip, inputKind } from '../base';
+import { Button, Icon, KeyHint, Tooltip, hintSuffix, hintText, inputKind } from '../base';
+import type { ActionId } from '../../app/input/actions';
 import { dollThumb, dollThumbRect } from '../equipment/figure/doll-canvas';
 import { figureLook } from '../equipment/figure/look';
 import { openEquipment, useEquipmentHotkey } from '../equipment/hotkey';
@@ -165,7 +167,7 @@ function HeroPanel({ hero, view, snap }: { hero: ViewCombatant; view: BattleView
   return (
     <div class={`bt-box bt-hero ${hero.deathsDoor ? 'bt-hero--door' : ''}`} data-testid="battle-hero" data-deathsdoor={hero.deathsDoor ? 'true' : 'false'}>
       {/* the E key's Equipment tab, for a finger (or a click): the hero's own face */}
-      <div class="bt-hero__portrait" data-testid="battle-hero-portrait" role="button" title="Equipment (E)" onClick={() => openEquipment()}>
+      <div class="bt-hero__portrait" data-testid="battle-hero-portrait" role="button" title={`Equipment${hintSuffix('equipment')}`} onClick={() => openEquipment()}>
         <Icon source={heroPortraitCanvas(portraitLook(snap, hero, view), { size: 48 })} />
       </div>
       <div class="bt-hero__name">
@@ -300,7 +302,7 @@ function Kit({ hero, snap, over }: { hero: ViewCombatant; snap: Snapshot; over: 
                 }}
               >
                 <Icon source={itemIcon(item.baseId, { rarity: item.rarity, ...(item.relicId ? { relicId: item.relicId } : {}) })} />
-                <span class="bt-slot__key">{i + 1}</span>
+                <KeyHint action={`belt${i + 1}` as ActionId} class="bt-slot__key" />
                 {stack > 1 && <span class="bt-slot__n">{stack}</span>}
               </button>
             </Tip>
@@ -446,10 +448,10 @@ function Controls({ snap, over }: { snap: Snapshot; over: boolean }) {
             {s}×
           </Button>
         ))}
-        <Button testid="battle-pause" size="small" selected={paused} title={paused ? 'Resume (Space)' : 'Pause (Space)'} onClick={() => battle.togglePause()}>
+        <Button testid="battle-pause" size="small" selected={paused} title={`${paused ? 'Resume' : 'Pause'}${hintSuffix('pause')}`} onClick={() => battle.togglePause()}>
           <Icon source={uiIcon(paused ? 'play' : 'pause')} />
         </Button>
-        <Button testid="battle-skip" size="small" disabled={!busy} title="Skip to the end of this action (Enter)" onClick={() => battle.skip()}>
+        <Button testid="battle-skip" size="small" disabled={!busy} title={`Skip to the end of this action${hintSuffix('skip')}`} onClick={() => battle.skip()}>
           <Icon source={uiIcon('speed')} />
         </Button>
       </div>
@@ -478,7 +480,7 @@ function Controls({ snap, over }: { snap: Snapshot; over: boolean }) {
             Flee {chance}%
           </Button>
         </Tooltip>
-        <Tooltip title="Tactics" content={<div class="bt-tip bt-tip__dim">Open the rules that fight for you. The fight waits. (E opens your equipment.)</div>}>
+        <Tooltip title="Tactics" content={<div class="bt-tip bt-tip__dim">Open the rules that fight for you. The fight waits.{hintText('equipment') ? ` (${hintText('equipment')} opens your equipment.)` : ''}</div>}>
           <Button testid="battle-tactics" size="small" disabled={over} onClick={() => navigate('character', { tab: 'tactics' })}>
             <Icon source={uiIcon('sort')} />
           </Button>
@@ -503,17 +505,35 @@ function Controls({ snap, over }: { snap: Snapshot; over: boolean }) {
 export function Deck({ view, snap, hero }: { view: BattleView; snap: Snapshot; hero: ViewCombatant }) {
   const over = view.outcome !== null || battle.outcome.value !== null;
   useEquipmentHotkey();
-  // keyboard: Space pauses, Enter skips, 1–6 use the belt, E opens the Equipment tab
+  // actions (ADR 0033; keys by default): Space pauses, Enter skips, 1–6 use the belt, E opens the Equipment tab;
+  // the pad also has speed (triggers) and flee
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
-      // a focused control answers Space / Enter itself
-      if (target && ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName)) return;
-      if (event.key === ' ') {
+      // a focused control answers Space / Enter itself (a pad button is never the control's own key)
+      if (!fromPad(event) && target && ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName)) return;
+      // an item action took the press first (item actions win over screen actions, ADR 0033)
+      if (event.defaultPrevented) return;
+      const belt = beltSlotOf(event);
+      if (isAction(event, 'pause')) {
         event.preventDefault();
         battle.togglePause();
-      } else if (event.key === 'Enter') battle.skip();
-      else if (/^[1-6]$/.test(event.key)) battle.command({ kind: 'useBeltItem', slot: Number(event.key) - 1 });
+      } else if (isAction(event, 'skip')) battle.skip();
+      else if (belt !== null) battle.command({ kind: 'useBeltItem', slot: belt });
+      else if (isAction(event, 'speedUp') || isAction(event, 'speedDown')) {
+        event.preventDefault();
+        const at = COMBAT_SPEEDS.indexOf(battle.speed.peek());
+        const next = COMBAT_SPEEDS[Math.max(0, Math.min(COMBAT_SPEEDS.length - 1, at + (isAction(event, 'speedUp') ? 1 : -1)))] as CombatSpeed;
+        if (next === battle.speed.peek()) return;
+        uiSound('click');
+        battle.setSpeed(next);
+        updateSettings({ combatSpeed: next });
+      } else if (isAction(event, 'flee')) {
+        event.preventDefault();
+        const flee = document.querySelector<HTMLButtonElement>('[data-testid="battle-flee"]:not(:disabled)');
+        if (flee) flee.click();
+        else uiSound('error');
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

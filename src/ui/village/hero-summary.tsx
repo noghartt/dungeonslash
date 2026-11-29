@@ -12,7 +12,7 @@ import { heroLook, heroPortraitCanvas } from '../../render/sprites';
 import { totalHp } from '../../sim/body';
 import { computeStats, xpToNext } from '../../sim/stats';
 import type { Hero, VillageState } from '../../sim/types';
-import { Bar, Icon, Panel, Tooltip } from '../base';
+import { Bar, Icon, Panel, Tooltip, hintSuffix } from '../base';
 import { heroConditions, isTimedCondition } from './conditions';
 import { debtRepayText } from './notices';
 
@@ -50,7 +50,7 @@ export function HeroSummary({ hero, village, gore = 'full', permadeath = false }
           type="button"
           class="ds-village-hero__portrait-btn"
           data-testid="village-hero-portrait"
-          title="Open Character Sheet (C)"
+          title={`Open Character Sheet${hintSuffix('character')}`}
           onClick={() => navigate('character')}
         >
           <Icon source={portrait} class="ds-portrait" />

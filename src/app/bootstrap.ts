@@ -19,6 +19,7 @@ import { installDebug } from './debug';
 import type { DebugHook } from './debug';
 import { PHASE_SCREEN } from './flow';
 import { applyHash, back, defaultSeed, game, navigate, phase, probeSim, reportError } from './game';
+import { installInput, isAction } from './input';
 import { installLifecycle } from './lifecycle';
 import { LOADING_FLAVOUR, loading, loadingActive, onLoadingError, runLoading } from './loading';
 import { installMobileShell } from './mobile';
@@ -204,16 +205,24 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
     doc.documentElement.dataset.gore = settings.value.gore;
   });
 
+  // actions, rebinding, the gamepad and its focus navigation (ADR 0033)
+  installInput(win);
   win.addEventListener('keydown', (event) => {
-    // Escape closes a side screen, unless a modal is open (it handles Escape itself)
-    if (event.key === 'Escape' && !doc.querySelector('.ds-modal')) back();
-    // I: the hunter's equipment (the character sheet's Equipment tab) from any screen of a game; again closes it.
+    // back (Escape) closes a side screen, unless a modal is open (it handles back itself)
+    if (isAction(event, 'back') && !doc.querySelector('.ds-modal')) back();
+    // sheet (I): the hunter's equipment (the character sheet's Equipment tab) from any screen of a game; again closes it.
     // (C in the village and E in the dungeon HUDs are the UI's own keys for the same sheet.)
     const target = event.target as HTMLElement | null;
     const typing = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
-    if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat && (event.key === 'i' || event.key === 'I') && !doc.querySelector('.ds-modal') && !loadingActive.peek()) {
+    if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat && !event.defaultPrevented && isAction(event, 'sheet') && !doc.querySelector('.ds-modal') && !loadingActive.peek()) {
       if (route.peek().screen === 'character') back();
       else if (gameStore.get().hero) navigate('character', { tab: 'equipment' });
+    }
+    // menu (the pad's Start outside a fight): the settings, again closes them
+    if (!typing && isAction(event, 'menu') && !event.defaultPrevented && !doc.querySelector('.ds-modal') && !loadingActive.peek()) {
+      const screen = route.peek().screen;
+      if (screen === 'settings') back();
+      else if (screen !== 'battle') navigate('settings');
     }
   });
 

@@ -340,6 +340,14 @@ intent), turn-order strip, combat log, speed controls, pause, flee, tactics edit
 
 **Exploration HUD**: light meter, rations/torches count, gold carried, depth/level, minimap of the level DAG.
 
+**Input** (ADR 0033): mouse, touch (ADR 0027), keyboard and gamepad all play the whole game. What a player does is a
+named action (confirm, back, rotate, pause, belt 1–6, …) with default keys (the game's original ones) and default
+standard-pad buttons (A confirm, B back, X rotate / inspect, Y item menu / flee, LB / RB tabs, Start pause / menu,
+View the equipment sheet, D-pad and left stick move the focus, triggers battle speed or tree zoom). Settings → Controls
+rebinds any action on either device (swapping a clash) and resets to the defaults. With a pad the focus walks the UI
+spatially (grids cell by cell, the tree node by node, modals trap it) under a pixel focus ring shown only to keyboard
+and pad players; hints show the pad's glyphs while a pad is in use.
+
 ## 12. Presentation
 
 * Internal resolution **640×360**, integer-scaled, nearest-neighbour. Everything art-wise is **generated in code**
