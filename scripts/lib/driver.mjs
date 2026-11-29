@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { decodePng } from './png.mjs';
 import { imageStats } from './image.mjs';
 import { sleep, waitForReady } from './browser.mjs';
+import { applyDevice, readableClip } from './devices.mjs';
 import { slug } from './report.mjs';
 
 export class ScenarioError extends Error {}
@@ -16,8 +17,10 @@ export class Driver {
   /**
    * @param {{page: import('puppeteer-core').Page, sink: {errors: string[], console: string[]}, outDir: string, baseUrl: string, actionTimeout?: number}} o
    */
-  constructor({ page, sink, outDir, baseUrl, actionTimeout = 5000 }) {
+  constructor({ page, sink, outDir, baseUrl, actionTimeout = 5000, device = null }) {
     this.page = page; this.sink = sink; this.outDir = outDir; this.baseUrl = baseUrl; this.actionTimeout = actionTimeout;
+    /** The emulated phone / tablet of the scenario (`export const device`), or null on the desktop. */
+    this.device = device;
     this.shots = []; this.stepName = '(start)'; this.t0 = Date.now(); this.shotIndex = 0;
     mkdirSync(outDir, { recursive: true });
     this.logFile = join(outDir, 'log.txt');
@@ -252,6 +255,93 @@ export class Driver {
     await this.checkErrors();
   }
 
+  // ---- touch (scenarios with `export const device = …`) ------------------------------------------------------------
+  // Real touches through CDP (`page.touchscreen` → Input.dispatchTouchEvent): the page gets touchstart / touchmove /
+  // touchend AND pointer events with `pointerType: 'touch'`; after a tap Chrome synthesizes the compatibility mouse
+  // events and `click`, after a long press `contextmenu` — as a phone does.
+
+  /**
+   * Swap or turn the emulated device in place (no reload): a preset name of scripts/lib/devices.mjs or a device
+   * object. The page gets the resize / orientation change a real device would give it. Returns the device.
+   */
+  async setDevice(device) {
+    this.device = await applyDevice(this.page, device);
+    this.log(`setDevice ${this.device.name ?? ''} ${this.device.width}x${this.device.height} @${this.device.deviceScaleFactor}`);
+    await sleep(120);
+    await this.checkErrors();
+    return this.device;
+  }
+
+  /** INTERNAL: fail unless the page has a touch screen (the scenario must export a `device`). */
+  async _needTouch(what) {
+    const touch = this.device?.hasTouch !== false && (this.device != null || (await this.page.evaluate(() => navigator.maxTouchPoints > 0)));
+    if (!touch) this.fail(`${what}: the page has no touch screen; add \`export const device = 'iphone-landscape'\` (scripts/lib/devices.mjs) to the scenario`);
+  }
+
+  /** INTERNAL: page coordinates of a touch target: the centre of a test-id element (scrolled into view) or `{x, y}`. */
+  async _touchPoint(target, { scroll = true } = {}) {
+    if (typeof target !== 'string') return { x: target.x, y: target.y };
+    return this.withHandle(target, async (h) => {
+      if (scroll) await h.evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'center' }));
+      const box = await h.boundingBox();
+      if (!box) this.fail(`"${target}" has no bounding box`);
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    });
+  }
+
+  /**
+   * Tap: a finger down and up on the centre of `testid` (or on `{x, y}` page coordinates). The page sees a touch
+   * pointer (`pointerdown` / `pointerup` with pointerType 'touch', `touchstart` / `touchend`) and then the `click`.
+   */
+  async tap(target, opts = {}) {
+    this.log(`tap ${typeof target === 'string' ? target : JSON.stringify(target)}`);
+    await this._needTouch('tap');
+    const p = await this._touchPoint(target);
+    const touch = await this.page.touchscreen.touchStart(p.x, p.y);
+    await sleep(opts.hold ?? 40);
+    await touch.end();
+    await sleep(60);
+    await this.checkErrors();
+  }
+
+  /** Long press: a finger down on the centre of `testid` (or `{x, y}`), held still for `ms` (default 550), then lifted. */
+  async longPress(target, ms = 550) {
+    this.log(`longPress ${typeof target === 'string' ? target : JSON.stringify(target)} ${ms} ms`);
+    await this._needTouch('longPress');
+    const p = await this._touchPoint(target);
+    const touch = await this.page.touchscreen.touchStart(p.x, p.y);
+    await sleep(ms);
+    await touch.end();
+    await sleep(60);
+    await this.checkErrors();
+  }
+
+  /**
+   * Touch drag: a finger down on the centre of `from`, held `hold` ms (default 80), moved in `steps` (default 12)
+   * touchmoves to the centre of `to` (a test id, or `{x, y}` page coordinates), held again and lifted.
+   * `press` (ms, default 0) holds the finger still first — for UIs that pick an item up on a long press.
+   */
+  async touchDrag(from, to, { steps = 12, hold = 80, press = 0 } = {}) {
+    this.log(`touchDrag ${typeof from === 'string' ? from : JSON.stringify(from)} -> ${typeof to === 'string' ? to : JSON.stringify(to)}`);
+    await this._needTouch('touchDrag');
+    // the start is scrolled into view; the end is read after that, without scrolling again
+    const a = await this._touchPoint(from);
+    const b = await this._touchPoint(to, { scroll: false });
+    const vp = this.page.viewport() ?? { width: 1280, height: 720 };
+    const inView = (p) => p.x >= 0 && p.y >= 0 && p.x <= vp.width && p.y <= vp.height;
+    if (!inView(a) || !inView(b)) this.fail(`touchDrag: both ends must be on screen in the ${vp.width}x${vp.height} viewport (from ${JSON.stringify(a)}, to ${JSON.stringify(b)})`);
+    const touch = await this.page.touchscreen.touchStart(a.x, a.y);
+    await sleep(Math.max(hold, press));
+    for (let i = 1; i <= steps; i++) {
+      await touch.move(a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps);
+      await sleep(12);
+    }
+    await sleep(hold);
+    await touch.end();
+    await sleep(60);
+    await this.checkErrors();
+  }
+
   /** Run code in the page: `await t.eval(() => document.title)`. */
   async eval(fn, ...args) { return this.page.evaluate(fn, ...args); }
 
@@ -265,9 +355,10 @@ export class Driver {
 
   /**
    * Save `NN-name.png` into the scenario folder and fail if the image is a single flat colour (black screen!)
-   * unless `allowBlank`. `selector` crops to an element (e.g. 'canvas'). Returns image stats.
+   * unless `allowBlank`. `selector` crops to an element (e.g. 'canvas'). On an emulated device the image is scaled
+   * to stay within 2000 px (`fullRes: true` keeps device pixels). Returns image stats.
    */
-  async screenshot(name, { selector, allowBlank = false } = {}) {
+  async screenshot(name, { selector, allowBlank = false, fullRes = false } = {}) {
     await this.checkErrors();
     const file = `${String(++this.shotIndex).padStart(2, '0')}-${slug(name)}.png`;
     const path = join(this.outDir, file);
@@ -277,7 +368,9 @@ export class Driver {
       if (!el) this.fail(`screenshot: selector ${selector} not found`);
       try { buf = await el.screenshot({ path }); } finally { await el.dispose().catch(() => {}); }
     } else {
-      buf = await this.page.screenshot({ path });
+      // an emulated phone at @3 is 2532 px wide: scaled to stay readable (≤ 2000 px) unless `fullRes`
+      const clip = fullRes ? null : readableClip(this.device);
+      buf = await this.page.screenshot({ path, ...(clip ? { clip } : {}) });
     }
     const img = decodePng(Buffer.from(buf));
     const st = imageStats(img.data, { width: img.width, height: img.height });

@@ -12,6 +12,7 @@ export const description = 'title -> name the hero -> village';   // shown by --
 export const timeoutMs = 30000;                                     // optional, default 60 000
 export const viewport = { width: 1280, height: 720 };               // optional
 export const ignoreErrors = [];                                     // optional RegExp[] of tolerated page errors
+// export const device = 'iphone-landscape';                        // optional: run as a phone / tablet (see "Touch devices")
 
 export async function run(t) {
   t.step('open the title screen');
@@ -52,6 +53,47 @@ HTTP ≥ 400, anything pushed to `window.__ds.errors`), checked after every driv
 | `t.assertCanvasPainted(selector='canvas')` | canvas has more than one colour |
 | `t.eval(fn, ...args)` | run code in the page |
 | `t.assert(cond, msg)`, `t.log(msg)`, `t.sleep(ms)` | helpers |
+| `t.tap(testid \| {x,y})` | **touch**: a finger down and up on the centre of the element (see "Touch devices") |
+| `t.longPress(testid \| {x,y}, ms = 550)` | **touch**: a finger down on the centre, held still `ms`, lifted |
+| `t.touchDrag(fromTestid \| {x,y}, toTestid \| {x,y}, {steps = 12, hold = 80, press = 0})` | **touch**: finger down on the first, held, moved in steps, held, lifted over the second |
+| `t.setDevice(nameOrDevice)` / `t.device` | swap or turn the emulated device in place (no reload) / the current one |
+
+## Touch devices
+
+A scenario that exports `device` runs as a phone or tablet instead of a 1280×720 desktop with a mouse:
+
+```js
+export const device = 'iphone-landscape';   // a preset of scripts/lib/devices.mjs
+// or: export const device = { width: 844, height: 390, deviceScaleFactor: 3, isMobile: true, hasTouch: true, isLandscape: true,
+//                             userAgent: '…', safeArea: { top: 0, right: 47, bottom: 21, left: 47 } };
+```
+
+The runner applies the viewport and pixel ratio, **touch emulation** (the page sees `(pointer: coarse)`, `(hover: none)`,
+`navigator.maxTouchPoints = 5` and real touch events), a mobile user agent and the safe-area insets
+(`env(safe-area-inset-*)`, CDP `Emulation.setSafeAreaInsetsOverride`). Presets (CSS px @ pixel ratio; each also as
+`…-portrait`): `iphone-landscape` 844×390 @3 (notch 47 left/right, home indicator 21), `iphone-max-landscape` 932×430 @3,
+`iphone-se-landscape` 667×375 @2, `android-landscape` 915×412 @2.625, `android-dense-landscape` 740×360 @4,
+`ipad-landscape` 1180×820 @2, `ipad-classic-landscape` 1024×768 @2. They are the whole screen (a home-screen app or
+fullscreen); for a browser tab with toolbars pass your own object. `pnpm smoke --device list` prints them.
+
+* `t.tap`, `t.longPress`, `t.touchDrag` send **real touches** (`page.touchscreen` → CDP `Input.dispatchTouchEvent`): the page
+  gets `touchstart` / `touchmove` / `touchend` and pointer events with `pointerType: 'touch'`. After a tap Chrome adds the
+  compatibility `mousedown` and a `click` (with `pointerType: 'touch'`), so a plain button works with `t.tap`.
+  Order observed: `pointerdown`, `touchstart`, `pointerup`, `touchend`, `mousedown`, `click`.
+* **A long press is just a long touch here**: headless Chrome sends no `contextmenu` for it and still sends the `click`
+  when the finger lifts. A UI long press must therefore be its own timer on `pointerdown` (which is also what iOS needs)
+  and must swallow the click that follows.
+* `t.click`, `t.hover`, `t.drag` keep sending **mouse** events on a device too (a tablet with a mouse); use the touch
+  helpers to test touch. The touch helpers fail with a clear message in a scenario without `device`.
+* `t.touchDrag`: both ends must be on screen; `press` (ms) holds the finger still before moving, for UIs that pick an
+  item up on a long press.
+* `t.setDevice('iphone-portrait')` turns the device as a player would (resize + orientation, no reload).
+* `t.screenshot` on a device scales the image to stay within 2000 px so image tools can open it (an iPhone at @3 is
+  2532 px wide); `{ fullRes: true }` keeps device pixels.
+* The shell's own state: `__ds.stage.layout()` (`scale`, `compact`, `safe`, `frame`…), `__ds.stage.paused()`,
+  `__ds.shell()` → `{ rotating, fullscreenOffered }`, `__ds.audio().context`; DOM: `[data-testid="shell-rotate"]`,
+  `shell-rotate-dismiss`, `shell-rotate-fullscreen`, `shell-fullscreen`. In portrait on a phone preset the rotate layer
+  covers the game and the stage is held: tap `shell-rotate-dismiss` first, or stay in landscape.
 
 ## Slow scenarios
 

@@ -6,12 +6,15 @@
 //        --scenarios <dir>  scenario folder (default scripts/scenarios)   --out <dir>  (default artifacts/e2e)
 //        --headed  show the browser   --list  list scenarios   --timeout <ms>  per-scenario cap (default 60000)
 //        Scenarios exporting `slow = true` (minutes long) are skipped by default; run them by name, with --slow (all) or --only-slow.
+//        A scenario exporting `device` (a preset name of scripts/lib/devices.mjs or { width, height, deviceScaleFactor, isMobile,
+//        hasTouch, isLandscape, userAgent?, safeArea? }) runs as that phone / tablet: touch emulation, mobile user agent, safe area.
 // Artifacts: <out>/<scenario>/NN-*.png, log.txt, console.txt, state.json; on failure also failure.png and dom.html.
 import { existsSync, readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseCli } from './lib/args.mjs';
 import { launchBrowser, watchPage } from './lib/browser.mjs';
+import { applyDevice, resolveDevice } from './lib/devices.mjs';
 import { Driver } from './lib/driver.mjs';
 import { ensureOutDir, resetChild } from './lib/outdir.mjs';
 import { c, slug, table } from './lib/report.mjs';
@@ -55,11 +58,14 @@ try {
     if (!positionals.length && (values['only-slow'] ? !mod.slow : mod.slow && !values.slow)) { skippedSlow.push(name); continue; }
     const outDir = resetChild(values.out, name);
     const vp = mod.viewport ?? { width: 1280, height: 720 };
+    const device = resolveDevice(mod.device);
     const context = await browser.createBrowserContext();
     const page = await context.newPage();
-    await page.setViewport({ ...vp, deviceScaleFactor: 1 });
+    // a phone / tablet (touch, pixel ratio, user agent, safe area), or the desktop window with a mouse
+    if (device) await applyDevice(page, device);
+    else await page.setViewport({ ...vp, deviceScaleFactor: 1 });
     const sink = watchPage(page, { ignore: (mod.ignoreErrors ?? []).map((r) => (r instanceof RegExp ? r : new RegExp(r))) });
-    const t = new Driver({ page, sink, outDir, baseUrl: base.url });
+    const t = new Driver({ page, sink, outDir, baseUrl: base.url, device });
     const limit = mod.timeoutMs ?? Number(values.timeout);
     const t0 = Date.now();
     let error = null;
