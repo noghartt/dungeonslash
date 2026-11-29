@@ -363,26 +363,13 @@ export function paintEffect(id: EffectId, frame: number): FpSprite {
             b.capsule(x, y, x + 1, y + 4, 1.8, 0.4, (s) => (s > 0.4 ? PAL.bone[6]! : PAL.bone[3]!));
           }
         } else burst(gesture === 'sparks' ? 54 : 39, 2.65, a, 48, 17);
-        if (gesture === 'cut' && frame < 6) {
-          b.fillPolygon(
-            [
-              [18, 85],
-              [35, 63],
-              [60, 45],
-              [90, 30],
-              [59, 49],
-              [37, 66],
-            ],
-            PAL.steel[6]!,
-          ).polyline(
-            [
-              [18, 85],
-              [35, 63],
-              [60, 45],
-              [90, 30],
-            ],
-            PAL.bone[7]!,
-          );
+        if (gesture === 'cut' && frame < 4) {
+          // The cut itself: a hairline of light along the wound for the first cels, tapering to both ends. Not a
+          // second blade — in first person the swing is the hero's own smear, and a white crescent at the wound
+          // read as a stray weapon beside it.
+          const glint = (s: number) => (s > 0.1 ? PAL.bone[7]! : PAL.steel[6]!);
+          const k = 1 - frame * 0.22;
+          b.capsule(C - 19 * k, C + 14 * k, C, C - 2, 0.3, 1.1, glint).capsule(C, C - 2, C + 21 * k, C - 17 * k, 1.1, 0.3, glint);
         } else if (gesture === 'puncture') {
           shard(C - 3, C + 1, -0.22, 17, 1.4);
           b.line(C - 7, C + 2, C + 9, C - 2, PAL.steel[7]!);
