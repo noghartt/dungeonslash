@@ -335,22 +335,23 @@ deaths, more of the gravedigger's depth-2 standard deaths — depth 2 is tuned f
   - `hazard`: the fatal step was the move itself (starvation or bleeding on the way, a sprung trap, an entry
     effect), whatever the room and the hero's health. Deaths between rooms count here too.
   - `boss` / `elite`: died in that room, whatever his health.
-  - In a standard room's fight, the hero is first compared with the depth's tuned level (#958, sim/combat
-    `tunedLevel`; Ossuary 4 / 8 / 12):
-    - `underLevelled`: he is below tuned level − `AT_TIER_SLACK` (2). Descending there is the player's gamble.
-      It is reported, but not judged against the cap.
-    - `healthy`: he is at tier and entered healthy. This is the number #357 caps at 20 % / 25 % of deaths.
-    - `greed`: he is at tier but entered while not healthy.
+  - In a standard room's fight: `healthy` if he entered healthy, which is the number #357 caps at 20 % / 25 % of
+    deaths and is judged on ALL of them (#996); else `greed`.
   - Any other room: `greed` if he walked in while not healthy, else `hazard`.
+  - `underLevelled` (`isUnderLevelled`) is an informational count on top of the classes: a standard-fight death
+    below the depth's tuned level − `AT_TIER_SLACK` (2), using sim/combat `tunedLevel` (Ossuary 4 / 8 / 12, #958).
+    It is never subtracted from the judged share.
 - **The veteran** is `makeVeteran`: level 4, the points spent, worn gear regenerated as magic at item level 2,
   rested, +300 gold.
 
 640 per tier with this definition (bot of this branch, main f83b0c5):
 
-| tier | survived | reached boss | killed boss | d2 | extracted d2 | deaths: greed / boss / elite / healthy / hazard | healthy share |
-|---|---|---|---|---|---|---|---|
-| first | 68% | 57% | 32% | – | – | 205: 1 / 162 / 0 / 19 / 23 | 9% |
-| veteran | 65% | 70% | 49% | 26% | 16% | 224: 15 / 143 / 2 / 44 / 20 | 20% |
+| tier | survived | reached boss | killed boss | d2 | extracted d2 | deaths: greed / boss / elite / healthy / hazard | healthy share | under-levelled (info) |
+|---|---|---|---|---|---|---|---|---|
+| first | 68% | 57% | 32% | – | – | 205: 1 / 162 / 0 / 19 / 23 | 9% | 1 |
+| veteran | 65% | 70% | 49% | 26% | 16% | 224: 12 / 143 / 4 / 44 / 21 | 20% | 52 |
+
+(The under-levelled column used a preview tuned level of 4 × depth until sim/combat exports `tunedLevel`.)
 
 The first-expedition survive band is 55–70 % (#904).
 
