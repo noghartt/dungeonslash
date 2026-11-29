@@ -58,7 +58,8 @@ try {
   const rows = [];
   const summary = [];
   for (const st of results) {
-    const metrics = { ...st, healthyStandardDeathShare: st.deaths ? (st.healthyStandardDeaths ?? 0) / st.deaths : null };
+    const healthy = st.healthyStandardDeaths ?? st.deathClasses?.healthy ?? 0; // sim-world's classes (#954) when present
+    const metrics = { ...st, healthyStandardDeathShare: st.deaths ? healthy / st.deaths : null, greedDeathShare: st.deaths && st.deathClasses ? (st.deathClasses.greed ?? 0) / st.deaths : null };
     const tgt = targets.find((t) => t.scenario === st.scenario);
     const flags = [];
     for (const key of METRICS) {
@@ -70,7 +71,7 @@ try {
     }
     if (flags.length) warnings.push(`${st.scenario}: ${flags.join('; ')}${tgt?.note ? ` (${tgt.note})` : ''}`);
     summary.push({ scenario: st.scenario, ...metrics, flags, target: tgt ?? null });
-    rows.push([st.scenario, st.n, pct(st.survived, 0), pct(st.reachedBoss, 0), pct(st.killedBoss, 0), pct(st.reachedDepth2, 0), pct(st.extractedFromDepth2, 0), fmt(st.meanRooms), `${st.deaths} (healthy-standard ${st.healthyStandardDeaths ?? '-'}${metrics.healthyStandardDeathShare === null ? '' : `, ${pct(metrics.healthyStandardDeathShare, 0)}`}), stuck ${st.stuck ?? 0}`, flags.length ? c.yellow(flags.join('; ')) : tgt ? c.green('in band') : '']);
+    rows.push([st.scenario, st.n, pct(st.survived, 0), pct(st.reachedBoss, 0), pct(st.killedBoss, 0), pct(st.reachedDepth2, 0), pct(st.extractedFromDepth2, 0), fmt(st.meanRooms), `${st.deaths}${st.deathClasses ? ': ' + Object.entries(st.deathClasses).map(([k, v]) => `${k} ${v}`).join(', ') : ''} (healthy-standard ${st.healthyStandardDeaths ?? st.deathClasses?.healthy ?? '-'}${metrics.healthyStandardDeathShare === null ? '' : `, ${pct(metrics.healthyStandardDeathShare, 0)}`}), stuck ${st.stuck ?? 0}`, flags.length ? c.yellow(flags.join('; ')) : tgt ? c.green('in band') : '']);
   }
   console.log(`sim:expeditions  ${results.reduce((a, r) => a + r.n, 0)} expeditions (${seeds}/scenario, seeds from ${seed0}) in ${((Date.now() - t0) / 1000).toFixed(1)} s via measureExpeditions; bot policy ${JSON.stringify(policy)}; targets: ${source}\n`);
   table(['scenario', 'n', 'survived', 'reached boss', 'killed boss', 'depth 2', 'extracted from d2', 'rooms', 'deaths', 'band'], rows);
