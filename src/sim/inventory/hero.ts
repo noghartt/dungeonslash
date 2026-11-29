@@ -196,12 +196,23 @@ export function stowTargets(hero: Hero, item: ItemInstance): Grid[] {
   return out;
 }
 
+/**
+ * Grids that `stow` tops up but does not otherwise fill: the belt, when it accepts the item and `stowTargets` left it
+ * out (a ration the player hung there by hand still gets the found rations). Never the secure pouch.
+ */
+export function mergeOnlyTargets(hero: Hero, item: ItemInstance, targets: readonly Grid[]): Grid[] {
+  const belt = heroGrids(hero).belt;
+  if (!belt || targets.includes(belt) || !acceptsItem(belt.filter, item) || belt.owner?.itemId === item.id) return [];
+  return mergeTargets(belt, item).length ? [belt] : [];
+}
+
 /** stow within a transaction (may leave partial merges on failure: the caller rolls back). */
 export function stowTx(hero: Hero, item: ItemInstance, tx: Tx, mint?: MintId): Result<ItemLocation> {
   // An item already in ANY of the hero's grids (the pouch too, which is not a target) is taken out first, so it
   // is re-placed and never left in two places (rev-sim #676).
   for (const grid of allHeroGrids(hero)) if (grid.items.some((p) => p.item.id === item.id)) tx.remove(grid, item.id);
-  const res = spreadTx(stowTargets(hero, item), item, tx, mint);
+  const targets = stowTargets(hero, item);
+  const res = spreadTx(targets, item, tx, mint, mergeOnlyTargets(hero, item, targets));
   if (!res.ok) return res;
   return ok({ kind: 'grid', gridId: res.value.grid.id, x: res.value.x, y: res.value.y });
 }
@@ -228,7 +239,8 @@ export function stow(hero: Hero, item: ItemInstance): Result<ItemLocation> {
 /** Room for more units of a base in existing stacks of the hero's grids (for UI hints). */
 export function stackRoomFor(hero: Hero, item: ItemInstance): number {
   let room = 0;
-  for (const grid of stowTargets(hero, item)) for (const t of mergeTargets(grid, item)) room += stackRoom(t, grid);
+  const targets = stowTargets(hero, item);
+  for (const grid of [...mergeOnlyTargets(hero, item, targets), ...targets]) for (const t of mergeTargets(grid, item)) room += stackRoom(t, grid);
   return room;
 }
 

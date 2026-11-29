@@ -119,8 +119,21 @@ Table ids (agreed with sim-world and sim-combat):
 * **Stack caps** (contract-2): a stack may hold `maxStack`, or the owning container's `stackLimit` when larger
   (`coin_purse` 1000). A bigger stack is refused elsewhere (`stack_full`); `moveItem` moves at most what fits and
   `quickMove` / `stow` at state level split it into capped stacks with fresh ids.
+* **What stacks** (`sameStackKind` / `canStack` in sim/items, `sameStackable` in grid.ts): the same base with
+  `maxStack` > 1 and the same stack-relevant properties — rarity, affixes, generated name, relic, scroll charges,
+  rune sockets (none = empty list), weapon coating and the Gravedigger's `charity` mark (it changes the value). Not
+  compared: `ilvl` (the target keeps its own), rotation and provenance (`foundThisRun`): identical things always
+  share a stack, wherever they came from.
 * **Merges** move units out of the incoming item: a full merge leaves the incoming instance at `stack` 0 (used up);
-  a partial one leaves the rest where it was.
+  a partial one leaves the rest where it was (dropped by hand: the overflow stays on the source). Every path that
+  places items merges first: dropping onto a stack (`moveItem` / `canPlace` report `mergeInto`), `splitStack`
+  onto a stack, `autoPlace` / `stow` / `quickMove` (Take all) / `sortGrid` (top up every partial stack of every
+  target grid, then free cells, overflow split into capped stacks), loot piles (`addToRoomLoot`), shop buys
+  (`buy` stows or merges at the target cell; a buy must land whole).
+* **Belt top-ups**: `stow` puts a new stack on the belt only for combat items, but a partial stack the player hung
+  there by hand (rations, a torch bundle) is topped up like any other (`mergeOnlyTargets`). The pouch is still
+  filled only by hand.
+* **Splitting** (UI): shift-drag asks how many units on drop; the context menu's Split picks a count and carries it.
 * **Hero**: pockets (4 slots, 1×1 only), belt (`slots`, consumables / ammo / oils / `torch` / `lantern`), backpack, pouch;
   belt/backpack/pouch grids are the `contents` of the equipped items. `stow` order (play-opus #661): the belt only
   for combat-usable items (consumables / oils usable in a fight, ammo) and the lantern → nested containers whose
@@ -165,9 +178,13 @@ Table ids (agreed with sim-world and sim-combat):
   stacks up to their cap and rotating where that packs; falls back to largest-first, `no_space` (unchanged) when
   neither fits; access-checked; a no-op on `slots` grids.
 * **foundThisRun** (provenance): set by sim/run on loot it creates (and on peddler purchases), never by inventory
-  moves, so an item carried into the dungeon, dropped on a loot pile and taken back is not "found". Stacks only
-  merge with stacks of the same provenance (`sameStackable` / `canStack`), so found and carried-in units never share
-  a stack during a run; the flag is cleared in the village, after which they merge again (play-astra #626.4).
+  moves, so an item carried into the dungeon, dropped on a loot pile and taken back is not "found". Found and
+  carried-in units DO share a stack (user report: two torch-bundle stacks side by side); the stack then records how
+  many of its units were found, `foundUnits` (missing = all of them), read through `foundUnitsOf` (clamped to
+  `stack`: units used out of a mixed stack are the carried-in ones first). Merges and splits move the found units
+  first (`transferUnitsTx`, `splitOffTx`); the extraction summary and the stake count `foundPortion`, so they stay
+  exact (play-astra #626.4). Both fields are cleared in the village. Saves with stacks split by provenance are not
+  consolidated on load: they merge on the next drop / Take all / sort.
 * `autoPlace` / `stow` of an item that already sits in one of the target grids re-place it (no duplicate, no
   0-unit placement left behind).
 * **Death**: `loseCarried(hero)` removes every equipped item except the pouch, the prepared scrolls and the pockets;

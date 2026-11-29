@@ -6,7 +6,7 @@ import { hashSeed, rngFrom, seedRng } from '../../core/rng';
 import { nextId } from '../../core/ids';
 import { DEATH_FEE_BANK_SHARE_PCT, DEATH_FEE_MIN, DEATH_FEE_PCT, DEBT_CAP, LIGHT_DECAY_PER_ROOM, LIGHT_MAX, MVP_DUNGEONS, type DungeonId, type ItemBaseId, type TraumaId } from '../../data/ids';
 import { findDungeon } from '../../data/dungeons';
-import { baseOf, createItem, itemValue } from '../items';
+import { baseOf, createItem, foundPortion, itemValue } from '../items';
 import { autoPlace, canEquip, carriedItems, consumeItems, countItems, loseCarried, stow } from '../inventory';
 import { addStress, addTrauma, clearVirtue, healBody, healWound, tickPersistentStatuses, tickWounds } from '../body';
 import { emptyRunCounters, freshHunger } from '../defaults';
@@ -366,7 +366,8 @@ export function performExtract(state: GameState, method: ExtractionMethod, event
     events.push({ type: 'itemLost', baseId: 'return_bell', count: 1, reason: 'used' });
     events.push({ type: 'log', text: 'The bell tolls once. Hands you cannot see drag you upward through the earth.', tone: 'info' });
   }
-  const found = tally(flatten(carriedItems(hero)).filter((i) => i.foundThisRun), false);
+  // found units only: a stack that merged found and carried-in units counts its `foundUnits`
+  const found = tally(flatten(carriedItems(hero)).flatMap((i) => foundPortion(i) ?? []), false);
   // carried coins are banked, the Gravedigger's debt first (contract-4)
   const settled = bankCarriedCoins(state, events);
   const gold = settled.banked;
@@ -501,8 +502,10 @@ export function returnToVillage(state: GameState): Result {
   if (run.status !== 'dead' && run.status !== 'extracted') return fail('invalid', 'the expedition is not over');
   const hero = heroOf(state);
   bankCarriedCoins(state);
-  for (const item of carriedItems(hero)) delete item.foundThisRun;
-  for (const item of gridItems(state.village.stash)) delete item.foundThisRun;
+  for (const item of [...carriedItems(hero), ...gridItems(state.village.stash)]) {
+    delete item.foundThisRun;
+    delete item.foundUnits;
+  }
   // a night in Gravenhold: HP back (mangled limbs stay at 0 until treated), fight-born statuses gone,
   // the Death's Door recovery slept off, the virtue fades with the expedition (Mind docs).
   const maxHp = statsOf({ ...state, run: null }).stats.maxHp;

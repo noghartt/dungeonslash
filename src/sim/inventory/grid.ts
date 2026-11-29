@@ -4,7 +4,7 @@
  */
 import { getItemBase } from '../../data/items';
 import { emptyGrid } from '../defaults';
-import { baseOf, isContainer, itemSize, outerArea } from '../items/query';
+import { baseOf, foundUnitsOf, isContainer, itemSize, outerArea, sameStackKind } from '../items/query';
 import type { FailReason, Grid, GridId, GridMode, InstanceId, ItemFilter, ItemInstance, Placement, PlacementCheck, Result } from '../types';
 import { Tx } from './tx';
 
@@ -70,13 +70,40 @@ export function stackRoom(item: ItemInstance, grid: Grid | null = null): number 
 }
 
 /**
- * Two different instances of the same stackable base with the same provenance (both found this run or both not;
- * both the Gravedigger's charity or both not, contract-8):
- * they could merge given room. Keeping found and carried-in units apart keeps the extraction summary exact
- * (play-astra #626.4); the flag is cleared in the village, after which they merge again.
+ * Two different instances that could share a stack given room: the same stackable kind (`sameStackKind`: base,
+ * rarity, affixes, relic, charges, sockets, coating, charity). Provenance does not split stacks: a merged stack
+ * remembers how many of its units were found this run (`foundUnits`, moved by `transferUnitsTx`).
  */
 export function sameStackable(a: ItemInstance, b: ItemInstance): boolean {
-  return a.id !== b.id && a.baseId === b.baseId && baseOf(a).maxStack > 1 && !!a.foundThisRun === !!b.foundThisRun && !!a.charity === !!b.charity;
+  return a.id !== b.id && sameStackKind(a, b);
+}
+
+/** Set the found-this-run units of a stack (0 … stack) through the transaction, in the normal form of `foundUnits`. */
+export function setFoundTx(item: ItemInstance, found: number, tx: Tx): void {
+  const f = Math.max(0, Math.min(item.stack, found));
+  if (f <= 0) {
+    tx.unset(item, 'foundUnits');
+    tx.unset(item, 'foundThisRun');
+    return;
+  }
+  if (!item.foundThisRun) tx.set(item, 'foundThisRun', true);
+  if (f >= item.stack) tx.unset(item, 'foundUnits');
+  else if (item.foundUnits !== f) tx.set(item, 'foundUnits', f);
+}
+
+/**
+ * Move `units` units from one stack into another of the same kind (within a transaction), carrying provenance:
+ * the source's found units travel first. A source left at 0 is used up (the caller drops it) and keeps its flags.
+ */
+export function transferUnitsTx(from: ItemInstance, to: ItemInstance, units: number, tx: Tx): void {
+  if (units <= 0) return;
+  const fromFound = foundUnitsOf(from);
+  const toFound = foundUnitsOf(to);
+  const moving = Math.min(fromFound, units);
+  tx.set(to, 'stack', to.stack + units);
+  tx.set(from, 'stack', from.stack - units);
+  setFoundTx(to, toFound + moving, tx);
+  if (from.stack > 0) setFoundTx(from, fromFound - moving, tx);
 }
 
 function covers(grid: Grid, p: Placement, x: number, y: number): boolean {
@@ -163,8 +190,7 @@ export function placeTx(grid: Grid, item: ItemInstance, x: number, y: number, ro
     const target = grid.items.find((p) => p.item.id === check.mergeInto)?.item;
     if (!target) return { ok: false, reason: 'not_found' };
     const moved = Math.min(item.stack, stackRoom(target, grid));
-    tx.set(target, 'stack', target.stack + moved);
-    tx.set(item, 'stack', item.stack - moved);
+    transferUnitsTx(item, target, moved, tx);
     if (item.stack === 0 && own) tx.remove(grid, item.id);
     return { ok: true, value: { merged: true, leftover: item.stack } };
   }
@@ -207,8 +233,7 @@ export function mergeIntoGridTx(grid: Grid, item: ItemInstance, tx: Tx): { x: nu
     if (item.stack <= 0) break;
     const moved = Math.min(item.stack, stackRoom(target, grid));
     if (moved <= 0) continue;
-    tx.set(target, 'stack', target.stack + moved);
-    tx.set(item, 'stack', item.stack - moved);
+    transferUnitsTx(item, target, moved, tx);
     const p = placementOf(grid, target.id);
     if (p) last = { x: p.x, y: p.y };
   }
@@ -228,17 +253,37 @@ export function splitOff(item: ItemInstance, id: InstanceId, stack: number): Ite
 }
 
 /**
+ * Split `units` off a stack within a transaction: a new instance (id `id`, not placed yet) and the source reduced
+ * by `units`. Provenance follows the units: the source's found units go into the piece first.
+ */
+export function splitOffTx(item: ItemInstance, id: InstanceId, units: number, tx: Tx): ItemInstance {
+  const found = foundUnitsOf(item);
+  const moving = Math.min(found, units);
+  const piece = splitOff(item, id, units);
+  delete piece.foundUnits;
+  delete piece.foundThisRun;
+  if (moving > 0) {
+    piece.foundThisRun = true;
+    if (moving < units) piece.foundUnits = moving;
+  }
+  tx.set(item, 'stack', item.stack - units);
+  setFoundTx(item, found - moving, tx);
+  return piece;
+}
+
+/**
  * Put an item into the first of `grids` that takes it, within a transaction (may leave partial changes on
  * failure: the caller rolls back): 1. top up existing stacks in every grid, in order; 2. place the rest in the
- * first free spot, in order. A stack larger than a grid's cap is split into cap-sized pieces when `mint` is given
+ * first free spot, in order. `mergeOnly` grids are topped up first but never get a new placement (the belt for an
+ * item `stow` would not hang there itself). A stack larger than a grid's cap is split into cap-sized pieces when `mint` is given
  * (else that grid is skipped). A full merge leaves `item.stack` at 0. Returns where the last units went.
  */
-export function spreadTx(grids: readonly Grid[], item: ItemInstance, tx: Tx, mint?: MintId): Result<{ grid: Grid; x: number; y: number; merged: boolean }> {
+export function spreadTx(grids: readonly Grid[], item: ItemInstance, tx: Tx, mint?: MintId, mergeOnly: readonly Grid[] = []): Result<{ grid: Grid; x: number; y: number; merged: boolean }> {
   let last: { grid: Grid; x: number; y: number } | null = null;
   let merged = false;
   // An item already placed in one of the grids is taken out first (re-placing it, not duplicating it).
-  for (const grid of grids) if (placementOf(grid, item.id)) tx.remove(grid, item.id);
-  for (const grid of grids) {
+  for (const grid of [...mergeOnly, ...grids]) if (placementOf(grid, item.id)) tx.remove(grid, item.id);
+  for (const grid of [...mergeOnly, ...grids]) {
     if (item.stack <= 0) break;
     const at = mergeIntoGridTx(grid, item, tx);
     if (at) {
@@ -255,8 +300,7 @@ export function spreadTx(grids: readonly Grid[], item: ItemInstance, tx: Tx, min
       const probe = units < item.stack ? { ...item, stack: units } : item;
       const spot = findSpace(grid, probe);
       if (!spot) continue;
-      const piece = units < item.stack && mint ? splitOff(item, mint(), units) : item;
-      if (piece !== item) tx.set(item, 'stack', item.stack - units);
+      const piece = units < item.stack && mint ? splitOffTx(item, mint(), units, tx) : item;
       const res = placeTx(grid, piece, spot.x, spot.y, spot.rotated, tx);
       if (!res.ok) continue;
       last = { grid, x: spot.x, y: spot.y };

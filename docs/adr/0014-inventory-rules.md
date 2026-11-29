@@ -29,8 +29,8 @@ happens, and extraction rules (ADR 0007) must not be bypassable through inventor
   by `Grid.owner`: a container fits only a strictly larger outer area and never its own grid. Grids are `cells`
   (footprint, rotation) or `slots` (one item per cell, never rotated: pockets, belt, scroll case, coin purse).
 * **Stack caps**: `maxStack`, or the owning container's `stackLimit` when larger (`coin_purse` 1000); `moveItem` moves what
-  fits, `quickMove`/`stow` split into capped stacks with fresh ids. Merged stacks inherit `foundThisRun` as a whole
-  (the run summary may over-count, never under-count).
+  fits, `quickMove`/`stow` split into capped stacks with fresh ids. Identical stackables merge whatever their provenance;
+  a mixed stack records its found units (`foundUnits`), so the run summary stays exact (amended: stacking fix).
 * **Local armour affixes**: `armor` affixes on items with an `armor` block raise that piece only
   (`itemArmor(item) × covers[part]`); on jewellery or belts they are the global `armor` stat.
 * **The secure pouch** is single, created by `createHero`, equipped for good and refused by every move
