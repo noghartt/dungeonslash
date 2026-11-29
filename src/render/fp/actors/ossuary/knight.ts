@@ -63,9 +63,11 @@ function idle(frame: number, n: number): HPose {
   const p = restPose(D, [2]);
   return {
     ...p,
-    pelvis: [0, 1.2 + (breath > 0.4 ? 0.6 : 0), 0],
-    lean: Math.sin(ph) * 0.008,
-    head: [0, 0.08, 0],
+    // contrapposto: the weight on the left leg, the hip dropped on the right, the shoulders counter-tilted
+    pelvis: [1.4, 1.2 + (breath > 0.4 ? 0.6 : 0), 0],
+    hipRoll: 0.05,
+    lean: Math.sin(ph) * 0.008 - 0.035,
+    head: [0.04, 0.08, -0.04],
     breath: breath > 0 ? 0.8 : 0.2,
     // sword point down before him, the right hand on the grip; the shield on the left arm, its face to us
     handR: [H * 0.55, H * 1.85, H * 1.15],

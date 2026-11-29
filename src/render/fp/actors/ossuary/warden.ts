@@ -319,8 +319,27 @@ function boneArmBig(p: Painter, r: Rig, l: Limb, side: -1 | 1): void {
   const ks = kOf(r, l.a);
   p.sphere(sx, sy, 4.6 * K * ks, 4.2 * K * ks, m);
   for (const o of [-1, 1]) p.capsule(sx + o * 1.2 * K, sy, ex + o * 1.6 * K, ey, 2.4 * K * ks, 2.0 * K * kOf(r, l.b), o > 0 ? shifted(m, -1) : m);
-  p.sphere(ex, ey, 3.4 * K * kOf(r, l.b), 3.0 * K * kOf(r, l.b), m);
   for (const o of [-1, 1]) p.capsule(ex + o * 1.4 * K, ey, wx + o * 1.2 * K, wy, 1.9 * K * kOf(r, l.b), 1.6 * K * kOf(r, l.c), o > 0 ? shifted(m, -1) : m);
+  // smaller bones of other dead fused along the limb, lashed on with dried sinew
+  if (p.detail >= 1) {
+    for (const [a, b, t0, t1] of [[sx, sy, 0.15, 0.8], [ex, ey, 0.15, 0.85]] as const) {
+      const [cx2, cy2] = a === sx ? [ex, ey] : [wx, wy];
+      const dx = cx2 - a;
+      const dy = cy2 - b;
+      const L = Math.hypot(dx, dy) || 1;
+      const nx = -dy / L;
+      const ny = dx / L;
+      const o = side * 2.6 * K;
+      p.capsule(a + dx * t0 + nx * o, b + dy * t0 + ny * o, a + dx * t1 + nx * o, b + dy * t1 + ny * o, 0.9 * K, 0.8 * K, shifted(m, -1));
+      for (const t of [0.3, 0.62]) {
+        const px = a + dx * t;
+        const py = b + dy * t;
+        p.capsule(px - nx * 2.6 * K, py - ny * 2.6 * K, px + nx * 3.4 * K, py + ny * 3.4 * K, 0.7 * K, 0.7 * K, (sh) => (sh > 0.2 ? PAL.flesh[2]! : PAL.blood[1]!));
+      }
+    }
+  }
+  // a skull wedged in the elbow
+  smallSkull(p, ex, ey, 3.6 * K * kOf(r, l.b), false, side * 0.3);
   if (p.detail >= 1) sinewLine(p, [[ex - 3 * K, ey - 2], [ex, ey + 2], [ex + 2 * K, ey + 5]]);
 }
 

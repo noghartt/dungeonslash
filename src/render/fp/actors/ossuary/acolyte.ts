@@ -52,9 +52,10 @@ function idle(frame: number, n: number): HPose {
   const p = restPose(D, [0, 0, 1]);
   return {
     ...p,
-    pelvis: [0, 0.8 + (breath > 0.3 ? 0.5 : 0), 0],
+    pelvis: [-1, 0.8 + (breath > 0.3 ? 0.5 : 0), 0],
     pitch: 0.06,
-    lean: Math.sin(ph) * 0.02,
+    hipRoll: -0.04,
+    lean: Math.sin(ph) * 0.02 + 0.03,
     head: [Math.sin(ph + 0.6) * 0.04, 0.16, 0],
     jaw: frame % 4 < 2 ? 0.25 : 0,
     breath: breath > 0 ? 0.8 : 0.2,
