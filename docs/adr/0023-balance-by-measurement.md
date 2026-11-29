@@ -74,9 +74,9 @@ until a table looked right would have fixed the wrong thing.
   * **Tuning**: `bury` scales with Vitality (0.8× weapon + 0.4 per point), so the level-12 gravedigger is within ±15 of
     the mean everywhere; no default rule uses a bandage in a fight; Bone Warden 116 HP / +14 % (healthy level-3 arrivals win
     57 %, asked 55–58 %); executioner 129 HP, Cathedral rank-and-file scaling, Red Bride +36 % with a fire weakness.
-  * Re-measured on the tip: `sim:expeditions` 640 per tier with 0 out of band (first 69 % survive / 58 % reach / 32 % kill,
-    veteran 60 / 73 / 47, 14 % extracting from depth 2); `sim:balance` 0 errors, 2 warnings (l12 Cathedral d2 elite 59 %,
-    Cathedral d3 rooms 20.9 actions).
+  * Re-measured: `sim:expeditions` 640 per tier with 0 out of band (first 69 % survive / 58 % reach / 32 % kill,
+    veteran 61 / 73 / 47, 14 % extracting from depth 2, healthy-standard death shares 11 % and 22 %; measured on main at the freeze after the balance-3 merge — `combat.md` §10's 60 / 73 / 47 was measured on the pass-3 tip before main was merged in); `sim:balance` 0 errors and 2–3 warnings depending on the sample (`--fights 200` on the tip: 2; `--fights 100` on
+    main: 3), all level-12 Cathedral cells listed in `combat.md` §9 (d2 elite 59 %, d3 rooms 20.9 actions).
   * **Every depth has one tuned level** (`tunedLevel(dungeon, depth, 'rooms' | 'boss')`, `src/data/enemies/encounters.ts`,
     re-exported by `sim/combat`; ruling #958): Ossuary 1 (its first boss: 4) / 8 / 12 and +4 per depth, Crimson Cathedral
     8 / 12 / 16 and +4. It is the level the targets are measured at (a test compares it with the reference rows) and the one
