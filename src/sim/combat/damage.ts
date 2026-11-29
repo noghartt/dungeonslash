@@ -7,7 +7,7 @@ import { DAMAGE_RESIST, HIRELING_STRESS_MAX, PHYSICAL_DAMAGE_TYPES, RESIST_STAT,
 import type { BodyPartId, CreaturePartId, DamageType, ElementalDamageType, PartRole, StatKey } from '../../data/ids';
 import { ATB_GAUGE_MAX } from '../types';
 import type { Attributes, CombatEventOf, Combatant, CombatantPart, DeathCause, GoreIntensity, SkillDef, StressReason, Wound } from '../types';
-import { closeRanks, refreshHero, syncHeroBody } from './create';
+import { closeRanks, companyHardening, refreshHero, syncHeroBody } from './create';
 import { defOf, emit, emitExpired, escalationOf, fightKind, hirelings, hpPct, isHero, isHireling, living, partOf, roll, sumHp, trunkOf } from './fight';
 import type { Fight } from './fight';
 import { afflictionDef, damageHeroPart, healHero, heroHeartAttack, stressAfterHeroResist, stressHero, virtueDef } from './peers';
@@ -145,7 +145,10 @@ export function inflict(f: Fight, given: DamageSpec): DamageOutcome {
   // R5: once the dark has lost patience every blow, tick and burn bites harder, whoever deals it (a price paid
   // in one's own blood stays what it is).
   const escalation = given.source === 'cost' ? 0 : escalationOf(f.state).damageBonus;
-  const spec = escalation > 0 ? { ...given, amount: given.amount * (1 + escalation) } : given;
+  // ADR 0030, the dungeon answers numbers: while hirelings stand, every creature of the dungeon is that much harder
+  // to hurt (blows, spells and ticks alike). 1 — and no arithmetic at all — when nobody of a company stands.
+  const hardening = given.source === 'cost' ? 1 : companyHardening(f.state, target);
+  const spec = escalation > 0 || hardening !== 1 ? { ...given, amount: (given.amount * (1 + escalation)) / hardening } : given;
   const m = mitigate(f, spec);
   if (m.absorbed > 0 && spec.actor) {
     emit(f, { type: 'block', actor: spec.actor.id, target: target.id, absorbed: m.absorbed });

@@ -483,7 +483,7 @@ constants in `src/sim/party/index.ts`, `src/sim/combat/tuning.ts` or the class t
   order follows the ranks the fight ended in (a shove, a fall to the rear).
 * **Stress** 0–100, no afflictions. In a fight (before the class's `stressResist`): dread aimed at them as rolled;
   a crit taken 6; a limb mangled 10 / severed 15; a comrade fell 15; their own Death's Door 25; the hero at Death's
-  Door 10; per own turn in the dark 1, pitch black 2; a kill −3. Outside: a meal missed 10. At 100 the nerve
+  Door 10; per own turn in the dark 1, pitch black 2; a kill −3. Outside: a meal missed 10 (whenever the hero eats and there is no ration for them). At 100 the nerve
   **breaks**: `Broken` for the rest of the fight (−15 accuracy, 25 % less damage, +15 % damage taken) and they
   desert when it ends (whoever walks into a fight already at 100, after a hungry march, fights it broken). A rest
   takes 20 off (6 without food), a night in Gravenhold 30.

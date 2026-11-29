@@ -17,10 +17,10 @@
 import { clamp } from '../../core/math';
 import { hashSeed, rngFrom, seedRng } from '../../core/rng';
 import { BODY_PARTS, HIRELINGS_MAX, HIRELING_CLASSES, HIRELING_MAX_LEVEL, HIRELING_STRESS_MAX } from '../../data/ids';
-import type { BodyPartId, HirelingClassId } from '../../data/ids';
+import type { BodyPartId, DungeonId, HirelingClassId } from '../../data/ids';
 import { HIRELING_NAMES, getHirelingClass } from '../../data/hirelings';
 import { companyReport } from '../combat/company';
-import { hirelingMaxHp as fighterMaxHp, hirelingPartMaxHp } from '../combat/create';
+import { companyAnswerPct, hirelingMaxHp as fighterMaxHp, hirelingPartMaxHp } from '../combat/create';
 import { canAccess, consumeItems, countItems, discard, findItem } from '../inventory';
 import { baseOf } from '../items';
 import { xpToNext } from '../stats';
@@ -107,6 +107,16 @@ export function hirelingHp(h: Hireling): number {
   let hp = 0;
   for (const p of BODY_PARTS) hp += h.parts[p]?.hp ?? 0;
   return hp;
+}
+
+/**
+ * What the dungeon answers this hireling with: by how many percent every enemy of a fight is harder to bring down
+ * while they stand in it (rooms and minions, elites, bosses), as the first head of a company. The price of a
+ * hireling that is not paid in gold; shown before hiring. `place`: where the company is (a hireling out of their
+ * depth is answered with less); omitted = at full weight.
+ */
+export function dungeonAnswer(h: Pick<Hireling, 'classId' | 'level'>, place?: { dungeon: DungeonId; depth: number }): { rooms: number; elite: number; boss: number } {
+  return { rooms: Math.round(companyAnswerPct(h, 'normal', place)), elite: Math.round(companyAnswerPct(h, 'elite', place)), boss: Math.round(companyAnswerPct(h, 'boss', place)) };
 }
 
 const roundTo5 = (n: number): number => Math.max(5, Math.round(n / 5) * 5);
@@ -507,13 +517,15 @@ export function companyAfterFight(state: GameState, combat: CombatState, outcome
 }
 
 /**
- * A meal is due (`enterRoomTicks`, after the hero's own): every hireling eats a ration from the hero's bags, in
- * formation order. Whoever gets none goes hungry: stress and a little HP, never death.
+ * The hero ate — a meal that was due (`enterRoomTicks`), a ration from the pack before it was (the `feed` effect of
+ * sim/run), the meal of a rest: the hunger clock is shared, so every hireling eats a ration from the hero's bags too,
+ * in formation order. Whoever gets none goes hungry: stress and a little HP, never death. Returns who ate.
  */
-export function feedCompany(state: GameState, events: RunEvent[]): void {
+export function feedCompany(state: GameState, events: RunEvent[]): string[] {
   const party = state.party;
   const hero = state.hero;
-  if (!party || party.members.length === 0 || !hero) return;
+  const fed: string[] = [];
+  if (!party || party.members.length === 0 || !hero || !state.run) return fed;
   let eaten = 0;
   const hungry: string[] = [];
   for (const id of normalizedOrder(party)) {
@@ -521,6 +533,7 @@ export function feedCompany(state: GameState, events: RunEvent[]): void {
     if (!m) continue;
     if (countItems(hero, 'ration') > 0 && consumeItems(hero, 'ration', 1).ok) {
       eaten += 1;
+      fed.push(m.id);
       continue;
     }
     hungry.push(m.name);
@@ -533,31 +546,28 @@ export function feedCompany(state: GameState, events: RunEvent[]): void {
     events.push({ type: 'log', text: `The company eats: ${eaten} ration${eaten === 1 ? '' : 's'}.`, tone: 'info' });
   }
   if (hungry.length > 0) events.push({ type: 'log', text: `${hungry.join(' and ')} ${hungry.length === 1 ? 'goes' : 'go'} hungry, and ${hungry.length === 1 ? 'says' : 'say'} so.`, tone: 'stress' });
+  return fed;
 }
 
 /**
- * The hero rested (`resolveRoom` in a rest room). `withFood`: the choice was the meal — each hireling eats a ration
- * of the hero's too and is mended; without one (or on a vigil) the rest is a thin one.
+ * The hero rested (`resolveRoom` in a rest room). `fed`: the hirelings who ate with him when the rest was a meal
+ * (the meal's `feed` effect ran `feedCompany`, which took the rations and told the hungry so: nothing is charged
+ * here); undefined when the rest had no meal (a vigil). Whoever ate is mended; the others get a thin rest.
  */
-export function restCompany(state: GameState, withFood: boolean, events: RunEvent[]): void {
+export function restCompany(state: GameState, fed: readonly string[] | undefined, events: RunEvent[]): void {
   const party = state.party;
   const hero = state.hero;
   if (!party || party.members.length === 0 || !hero) return;
-  let eaten = 0;
-  for (const id of normalizedOrder(party)) {
-    const m = party.members.find((x) => x.id === id);
-    if (!m) continue;
-    const fed = withFood && countItems(hero, 'ration') > 0 && consumeItems(hero, 'ration', 1).ok;
-    if (fed) eaten += 1;
-    const rest = fed ? REST_FED : REST_UNFED;
+  for (const m of party.members) {
+    const rest = fed?.includes(m.id) ? REST_FED : REST_UNFED;
     healHireling(m, (hirelingMaxHp(m) * rest.healPct) / 100);
     addStress(m, rest.stress);
   }
-  if (eaten > 0) events.push({ type: 'itemLost', baseId: 'ration', count: eaten, reason: 'used' });
   const n = party.members.length;
+  const ate = fed ? party.members.filter((m) => fed.includes(m.id)).length : 0;
   events.push({
     type: 'log',
-    text: !withFood ? 'The company dozes in turns, hands on hilts.' : eaten === n ? `The company eats and sleeps (${eaten} ration${eaten === 1 ? '' : 's'}).` : `Only ${eaten} of your ${n} hirelings ${eaten === 1 ? 'gets' : 'get'} a ration; the rest sleep hungry.`,
+    text: !fed ? 'The company dozes in turns, hands on hilts.' : ate === n ? 'The company sleeps on a full stomach.' : `Only ${ate} of your ${n} hirelings ${ate === 1 ? 'sleeps' : 'sleep'} fed; the rest sleep hungry.`,
     tone: 'heal',
   });
 }

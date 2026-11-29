@@ -1206,6 +1206,29 @@
 .bt-company > .bt-ally-you {
   pointer-events: auto;
 }
+/* the dungeon's answer to the company, under the column */
+.bt-company > .bt-company__answer {
+  pointer-events: auto;
+}
+.bt-company__answer {
+  position: absolute;
+  box-sizing: border-box;
+  height: 10px;
+  padding: 0 3px;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 9px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--ds-ember);
+  background: var(--ds-ink);
+  border: 1px solid var(--ds-void);
+  cursor: help;
+}
+.bt-company__answer--none {
+  color: var(--ds-bone-dim);
+}
 /* the hero's own place in the line: a slim row among the plates */
 .bt-ally-you {
   position: absolute;

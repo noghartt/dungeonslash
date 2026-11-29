@@ -3,10 +3,10 @@
  * its own — every number comes from sim/party and the class tables (src/data/hirelings).
  */
 import { BODY_PARTS } from '../../data/ids';
-import type { BodyPartId, ItemBaseId } from '../../data/ids';
+import type { BodyPartId, DungeonId, ItemBaseId } from '../../data/ids';
 import { getHirelingClass } from '../../data/hirelings';
 import { findSkill } from '../../data/skills';
-import { canChangeFormation, companyRoster, formation, hireFee, hireProblem, hirelingHp, hirelingMaxHp, hirelingPartMax, partyMembers, unpaidAtDeparture, wageOf, wagesDue } from '../../sim/party';
+import { canChangeFormation, companyRoster, dungeonAnswer, formation, hireFee, hireProblem, hirelingHp, hirelingMaxHp, hirelingPartMax, partyMembers, unpaidAtDeparture, wageOf, wagesDue } from '../../sim/party';
 import { xpToNext } from '../../sim/stats';
 import { HERO_COMBATANT_ID } from '../../sim/types';
 import type { GameState, Hireling } from '../../sim/types';
@@ -119,9 +119,11 @@ export interface HirelingDetail {
   stats: { label: string; value: string }[];
   kit: ItemBaseId[];
   skills: { id: string; name: string; text: string }[];
+  /** the percent of HP every enemy gains in a fight this hireling walks into (rooms, elites, bosses) */
+  answer: { rooms: number; elite: number; boss: number };
 }
 
-export function detailOf(h: Hireling, rank = 0): HirelingDetail {
+export function detailOf(h: Hireling, rank = 0, place?: { dungeon: DungeonId; depth: number }): HirelingDetail {
   const def = getHirelingClass(h.classId);
   const max = hirelingPartMax(h);
   const f = def.fighter;
@@ -143,6 +145,7 @@ export function detailOf(h: Hireling, rank = 0): HirelingDetail {
       { label: 'Damage', value: `+${Math.round(f.scaling.damagePct * (h.level - 1))}%` },
     ],
     kit: [...def.kit],
+    answer: dungeonAnswer(h, place),
     skills: f.skills.map((u) => {
       const s = findSkill(u.skillId);
       return { id: u.skillId, name: s?.name ?? u.skillId, text: s?.description ?? '' };

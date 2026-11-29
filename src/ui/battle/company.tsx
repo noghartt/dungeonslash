@@ -5,7 +5,8 @@
  * moves: it lunges when its hireling acts, shakes when a blow lands on it, glows when it is mended.
  *
  * Test ids: battle-company (data-count / -alive / -line), battle-ally-<combatantId> (data-hp / -max / -stress / -rank /
- * -alive / -class / -now / -broken / -door / -threats), battle-ally-hero (the hero's own place in the line; data-rank).
+ * -alive / -class / -now / -broken / -door / -threats), battle-ally-hero (the hero's own place in the line; data-rank),
+ * battle-company-answer (data-pct: how much harder the enemies are to bring down while the company stands).
  */
 import { HIRELING_STRESS_MAX } from '../../data/ids';
 import { findHirelingClass } from '../../data/hirelings';
@@ -13,8 +14,8 @@ import { uiIcon } from '../../render/icons';
 import type { UiIconName } from '../../render/icons';
 import { COMPANY_PLATE, battle, companyRowsOf, findCombatant } from '../../render/scenes/battle';
 import type { BattleView, CompanyRow, ViewCombatant } from '../../render/scenes/battle';
-import { HIRELING_BROKEN } from '../../sim/combat';
-import type { Intent } from '../../sim/types';
+import { HIRELING_BROKEN, companyHardening } from '../../sim/combat';
+import type { CombatState, Intent } from '../../sim/types';
 import { Icon } from '../base';
 import { StatusIcons } from './plates';
 import { Tip } from './tip';
@@ -185,6 +186,13 @@ export function Company({ view }: { view: BattleView }) {
   const rows = companyRowsOf(view);
   if (rows.length === 0) return null;
   const alive = rows.filter((r) => !r.hero && findCombatant(view, r.id)?.alive).length;
+  // the dungeon's answer right now, as presented: by the hirelings standing, against the highest tier still on its feet
+  const context = battle.snapshot.value?.combat.context;
+  const foes = view.combatants.filter((c) => c.alive && c.side === 'enemy');
+  const order = ['boss', 'elite', 'normal', 'minion'];
+  const worst = [...foes].sort((a, b) => order.indexOf(a.tier) - order.indexOf(b.tier))[0];
+  const answer = context && worst ? Math.round((companyHardening({ combatants: view.combatants, context } as unknown as CombatState, worst) - 1) * 100) : 0;
+  const last = rows[rows.length - 1];
   return (
     <div class="bt-company" data-testid="battle-company" data-count={rows.filter((r) => !r.hero).length} data-alive={alive} data-line={rows.filter((r) => r.hero || findCombatant(view, r.id)?.alive).map((r) => r.id).join(',')}>
       {rows.map((row) => {
@@ -192,6 +200,27 @@ export function Company({ view }: { view: BattleView }) {
         if (!c) return null;
         return row.hero ? <HeroRow key={row.id} c={c} view={view} row={row} /> : <AllyPlate key={row.id} c={c} view={view} row={row} />;
       })}
+      {last && !view.outcome && (
+        <Tip
+          title="The dungeon answers numbers"
+          content={
+            <div class="bt-tip bt-tip__dim">
+              {answer > 0
+                ? `While your company stands, it takes ${answer}% more to bring ${worst?.tier === 'boss' ? 'this boss' : 'an enemy'} down. Every hireling standing adds to it (the first most); one who falls takes their share away.`
+                : 'Nobody of your company stands: the enemies are what they would be for a hero alone.'}
+            </div>
+          }
+        >
+          <div
+            class={`bt-company__answer ${answer > 0 ? '' : 'bt-company__answer--none'}`}
+            style={{ left: `${COMPANY_PLATE.left}px`, top: `${last.top + last.h + COMPANY_PLATE.gap}px`, width: `${COMPANY_PLATE.w}px` }}
+            data-testid="battle-company-answer"
+            data-pct={answer}
+          >
+            {answer > 0 ? `Foes hardened +${answer}%` : 'Foes as for one'}
+          </div>
+        </Tip>
+      )}
     </div>
   );
 }

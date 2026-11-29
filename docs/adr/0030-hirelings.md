@@ -35,20 +35,26 @@ had to be added without moving a single number of the single-hero game (ADR 0023
   The hero may stand anywhere: ranks 1–2 cost nothing (as behind a thrall); from rank 3 or 4 a melee skill reaches
   past two fighters at −15 accuracy and ×0.75 damage (`BACK_RANK_MELEE`). The formation can be changed in
   Gravenhold, at the mouth of a level and at a rest — not in the middle of a level. A summon takes rank 1 and the
-  line steps back; a full line of four has no room for one.
-* **The dungeon answers numbers, and hiring is never a trap.** Every hireling who walks into a fight raises the HP
-  of every creature in it by 45 / 45 / 50 / 45 % (minion / normal / elite / boss, `COMPANY_ENEMY_HP_PCT`); damage is
-  not raised. A head is weighed: +9 % per hireling level beyond the first (their own growth, answered in kind), and
-  at a boss a back-liner counts 0.65 of a head (a gun or a pair of hands is not a body in the boss's way).
-  Measured: with no answer one sellsword took the first boss from 32 % to 60 % and a veteran's from 50 % to 78 %,
-  and no price in gold holds a band once gold accumulates. The first landing (boss 60, unweighed) kept the kills
-  in their bands but cost the proxy 8–15 points of survival: the boss was harder per arrival and the company
-  brought the hero to its door more often. The coordinator ruled that out (survival with a company ≥ alone ± 2);
-  the numbers above are the ones that meet it with the least extra kills.
+  line steps back; a full line of four has no room for one, which is a requirement of the cast (tactics and queued
+  commands alike are refused before a charge, essence or the corpse is spent). Announced sweeps and flurries are
+  announced anew when the line changes under them, so a plate's threat count is never stale.
+* **The dungeon answers numbers, and hiring is never a trap.** While a hireling *stands* in a fight, every creature
+  of the dungeon in it is harder to hurt: each packet of HP damage to an enemy is divided by `1 + Σ shares`
+  (`companyHardening`). The share is 45 / 45 / 50 / 50 % (minion / normal / elite / boss, `COMPANY_ENEMY_HP_PCT`)
+  per head; a head is weighed by level (+9 % a level), at a boss by line (a back-liner 0.65), by its place in the
+  count (1 / 0.6 / 0.4) and for less when out of its depth (level ÷ the level the place is tuned for, floor 0.5).
+  The creatures keep their HP and damage, and the answer is counted from who stands *now*: a hero whose company is
+  dead fights exactly the creatures he would have met alone. Measured: with no answer one sellsword took the first
+  boss from 32 % to 60 %, and no price in gold holds a band once gold accumulates. The first landing raised enemy
+  HP at the start of the fight (boss +60 %): it kept the kills in their bands and cost the proxy 8–15 points of
+  survival, because the boss was harder per arrival and dead hirelings left their inflated enemies behind. The
+  coordinator ruled that out: with the same boss rule as a hero alone, survival with a company must be at least
+  the survival alone (± 2), with more boss kills. The hire screen and the battle HUD say what the answer is.
 * **Costs are the game's own currencies.** A signing fee and a wage per expedition from banked gold (paid at the
-  Gate in formation order; whoever is not paid leaves for good — the Gate warns first), a ration each at every meal
-  and rest (hunger costs them stress and HP, never life), the hero's vials if he chooses to spend them
-  (`treatHireling`). Light is shared. Belt items, scrolls and tactics stay the hero's.
+  Gate in formation order; whoever is not paid leaves for good — the Gate warns first), a ration each whenever the
+  hero eats — a meal that was due, a ration from his pack before it was, the meal of a rest: the hunger clock is
+  shared and cannot be reset on one mouth (hunger costs them stress and HP, never life) — and the hero's vials if he
+  chooses to spend them (`treatHireling`). Light is shared. Belt items, scrolls and tactics stay the hero's.
 * **Death and the road home.** A hireling who dies in a fight is gone with their kit. When the hero falls the
   company breaks: each hireling gets out with 60 % (less by depth, a shaken mind, a ruined leg), rolled from a seed
   of its own; survivors stay under contract, the others are lost. Extraction brings everyone home; a night in
@@ -57,7 +63,10 @@ had to be added without moving a single number of the single-hero game (ADR 0023
   `RunSummary.company?`, `CombatContext.party?`, `Combatant.kind 'hireling'` / `classId?`. A hero who hires nobody
   never gets any of them: the save stays byte-identical, a fight draws the same rolls (`placeParty`, the company
   hooks of sim/run and every `isHireling` branch do nothing), and `sim:expeditions` prints the same tables. The
-  roster is derived from the save seed and the expedition count until someone is hired.
+  roster is derived from the save seed and the expedition count until someone is hired. What a save does carry is
+  checked field by field on load (`validateGameState`: every hireling's numbers and parts, at most three, ids of
+  their own, a formation made of them and the hero, well-formed fate lists): a damaged company is refused, never
+  computed with.
 * **In first person the company is plates, not figures.** Your own people stand beside and behind you. The battle
   HUD lists them down the left edge, front rank on top, with the hero's own slim row among them, so the column *is*
   the formation; a plate lunges when its hireling acts, shakes when a blow lands, shows HP, stress, part pips,
@@ -72,22 +81,28 @@ had to be added without moving a single number of the single-hero game (ADR 0023
 
 ## Consequences
 
-* Measured (`pnpm sim:expeditions --policy '{"hire":…}'`, 640 per tier, world.md §8.1, after item durability
-  (ADR 0031) was merged): the no-hire tables are identical to main's, row for row (first 69 % survive / 58 % reach /
-  32 % kill, veteran 62 / 73 / 50, 15 % out of depth 2). A bot that hires one sellsword: first 69 / 69 / 39, veteran
-  75 / 77 / 56. Up to three: first 67 / 77 / 46, veteran 68 / 84 / 61. Back line first: 68 / 81 / 51 and 77 / 77 / 62.
-  One flagellant: 70 / 59 / 31 and 70 / 73 / 49. Survival is at or above the single-hero numbers everywhere.
+* Measured (`pnpm sim:expeditions --policy '{"hire":…}'`, 640 per tier and policy, world.md §8.1): the no-hire
+  tables are identical to main's, row for row, and solo fights are pinned to digests captured on main
+  (`solo-digest.test.ts`). Under the **matched** rule (the bot's hero-only boss and descent rules, the company's
+  state ignored) a first expedition survives 69–70 % with any of four hiring policies against 69 % alone and kills
+  the boss 39–55 % against 32 %; a veteran on one level 78–86 % against 75 %, kills 61–73 % against 48 %. Under the
+  **prudent** rule (the company must be fit for a boss, whole enough to descend) first 70–74 %, veteran 73–77 %
+  against 62 %.
 * **Equal survival and a safer road mean more boss kills, by arithmetic.** A proxy that reaches the boss `R` % of the
-  time survives about `98 − (R − kills)`: at a reach of 77–81 %, equal survival *is* 46–51 % kills, above the
-  single-hero band (25–35 %). The road, not the boss, is where a company helps most (fewer ruined limbs, fewer bells
-  rung), and raising the road's share from 45 to 55 did not change that. The bands of world.md §8 stay the
-  single-hero game's; a company is measured against "alone", not against them.
-* The hiring proxy is more careful than the first one: it fights a boss only with the company fit (65 % HP each) and
-  descends only with everyone's head and torso at half. A captain who walks a half-dead line up to a boss still pays
-  for every head; the Gate and the Company tab show the line's state, the game does not stop him.
-* `COMPANY_ENEMY_HP_PCT` and its two weights are tuned on four bot policies in the Ossuary's first two levels; other
-  mixes (three back-liners, a level-10 company in the Cathedral) are extrapolation. It makes long fights longer, so
-  the escalation ("the dark loses patience") decides more company fights than solo ones.
+  time survives about `98 − (R − kills)`: at a reach of 77–84 %, equal survival *is* 46–53 % kills, far above the
+  single-hero band (25–35 %). The road is where a company helps most. The bands of world.md §8 stay the single-hero
+  game's; a company is measured against "alone" under the same rule.
+* **Known miss: a matched veteran who descends with two or three hirelings survives 52–53 % against 62 %.** They kill
+  the first boss 76–78 % of the time, go down twice as often, four levels under the second level's tuning; its
+  rooms are safer with a company (30–33 % of descents die there against 42 % alone) but 25–32 % of descents walk
+  healthy into its boss and die (2 % alone). With one hireling the same veteran survives 65–67 %, and the prudent
+  proxy 73–77 % with any company. Not fixed by the answer: any setting that makes that boss winnable four levels
+  under makes the second level easier with a company than the first.
+* The answer and its four weights are tuned on four bot policies in the Ossuary's first two levels; other mixes
+  (three back-liners, a level-10 company in the Cathedral) are extrapolation. It makes fights longer while the
+  company stands, so the escalation ("the dark loses patience") decides more company fights than solo ones.
+* The hardening is invisible on an enemy's HP bar (the bar is the creature's own); the player sees smaller numbers.
+  The battle HUD says so under the company column (`battle-company-answer`) and the hire screen before signing.
 * Two bodies of rules now exist for "a fighter on the hero's side": the hero (sim/body, wounds, afflictions, a
   200-point mind) and the hireling (creature parts, a 100-point bar). Anything that should apply to both (a new
   status, a shrine blessing) must name both.

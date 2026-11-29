@@ -7,11 +7,12 @@ import { getHirelingClass } from '../../data/hirelings';
 import { getSkill } from '../../data/skills';
 import { createHireling } from '../party';
 import { HERO_COMBATANT_ID } from '../types';
-import type { CombatEvent, Hireling, PartyState } from '../types';
-import { BACK_RANK_MELEE, COMPANY_BOSS_BACK_SHARE, COMPANY_ENEMY_HP_PCT, COMPANY_LEVEL_STEP, HERO_STRESS_HIRELING_FELL, HIRELING_BROKEN, companyReport, createCombat, next, simulateFight } from './index';
+import type { CombatContext, CombatEvent, Hireling, PartyState } from '../types';
+import { command, companyAnswerPct, companyHardening, BACK_RANK_MELEE, COMPANY_BOSS_BACK_SHARE, COMPANY_ENEMY_HP_PCT, COMPANY_LEVEL_STEP, COMPANY_OUT_OF_DEPTH_MIN, COMPANY_STACK, HERO_STRESS_HIRELING_FELL, HIRELING_BROKEN, companyReport, createCombat, next, simulateFight } from './index';
 import { inflict, stressHireling } from './damage';
-import { makeFight } from './fight';
-import { encounterOf, eventsOf, genContext, makeHero } from './testkit';
+import { planCreature, refreshIntents, mendablePct } from './enemy-ai';
+import { hpPct, makeFight } from './fight';
+import { actNext, encounterOf, eventsOf, genContext, makeHero, startFight } from './testkit';
 
 const company = (...members: Hireling[]): PartyState => ({ members, order: [...members.filter((m) => getHirelingClass(m.classId).line === 'front').map((m) => m.id), HERO_COMBATANT_ID, ...members.filter((m) => getHirelingClass(m.classId).line === 'back').map((m) => m.id)] });
 const sellsword = (id = 'h1', level = 1): Hireling => createHireling(id, 'sellsword', 'Aldric', level);
@@ -208,34 +209,60 @@ describe('the company fights', () => {
     expect(events).toEqual(a.events);
   });
 
-  it('the dungeon answers numbers: every hireling raises enemy HP by the tier share, and nothing else', () => {
+  it('the dungeon answers numbers: while hirelings STAND its creatures are harder to hurt — and no longer once they have fallen', () => {
     const ctx = { seed: 9, light: 100, dungeon: 'ossuary', depth: 1, roomType: 'combat', ambush: 'none', canFlee: true } as const;
     const alone = createCombat(makeHero('templar'), PACK, { ...ctx }, genContext());
     const two = createCombat(makeHero('templar'), PACK, { ...ctx, party: { members: [sellsword(), marksman()], order: ['h1', HERO_COMBATANT_ID, 'h2'] } }, genContext());
-    const foes = (s: typeof alone) => s.combatants.filter((c) => c.side === 'enemy');
+    const foes = (st: typeof alone) => st.combatants.filter((c) => c.side === 'enemy');
+    // nothing about the creatures themselves is changed: the same HP, the same damage
     foes(alone).forEach((c, i) => {
-      const d = foes(two)[i]!;
-      expect(d.maxHp / c.maxHp).toBeCloseTo(1 + (2 * COMPANY_ENEMY_HP_PCT.normal) / 100, 1);
-      expect(d.stats.damage).toBe(c.stats.damage);
-      expect(d.parts.reduce((s, p) => s + p.hp, 0)).toBe(d.maxHp);
+      expect(foes(two)[i]!.maxHp).toBe(c.maxHp);
+      expect(foes(two)[i]!.stats.damage).toBe(c.stats.damage);
     });
+    const ghoul = foes(two)[1]!;
+    const share = COMPANY_ENEMY_HP_PCT.normal / 100;
+    expect(companyHardening(alone, foes(alone)[1]!)).toBe(1);
+    // two level-1 heads: the first whole, the second at its stack share
+    expect(companyHardening(two, ghoul)).toBeCloseTo(1 + share * (COMPANY_STACK[0]! + COMPANY_STACK[1]!), 5);
+    // the hero's side is never hardened
+    expect(companyHardening(two, two.combatants[0]!)).toBe(1);
+    // a packet of 29 raw damage lands as 29 / hardening
+    const f = makeFight(two, makeHero('templar'), { next: 1 });
+    const torso = ghoul.parts.find((p) => p.id === 'torso')!;
+    torso.hp = torso.maxHp = 200;
+    inflict(f, { target: ghoul, amount: 29, damageType: 'slash', part: torso, crit: false, source: 'skill', raw: true });
+    expect(200 - torso.hp).toBe(Math.round(29 / (1 + share * (COMPANY_STACK[0]! + COMPANY_STACK[1]!))));
+    // one of them falls: what they drew falls away with them
+    two.combatants.find((c) => c.id === 'h2')!.alive = false;
+    expect(companyHardening(two, ghoul)).toBeCloseTo(1 + share, 5);
+    two.combatants.find((c) => c.id === 'h1')!.alive = false;
+    expect(companyHardening(two, ghoul)).toBe(1);
+    const before = torso.hp;
+    inflict(f, { target: ghoul, amount: 29, damageType: 'slash', part: torso, crit: false, source: 'skill', raw: true });
+    expect(before - torso.hp).toBe(29); // a hero whose company is dead fights the creature he would have met alone
   });
 
-  it('a head is weighed: a seasoned hireling counts for more, a back-liner for less in a boss\'s way', () => {
-    const hpOf = (members: Hireling[], enemy: 'ghoul' | 'bone_warden'): number => {
-      const state = createCombat(makeHero('templar'), encounterOf([enemy]), { seed: 9, light: 100, dungeon: 'ossuary', depth: 1, roomType: enemy === 'ghoul' ? 'combat' : 'boss', ambush: 'none', canFlee: true, ...(members.length ? { party: { members, order: [HERO_COMBATANT_ID, ...members.map((m) => m.id)] } } : {}) }, genContext());
-      return state.combatants.find((c) => c.side === 'enemy')!.maxHp;
+  it('a head is weighed: by level, by line at a boss, by its place in the count, and for less when out of its depth', () => {
+    const pct = (members: Hireling[], enemy: 'ghoul' | 'bone_warden', over: Partial<CombatContext> = {}): number => {
+      const state = createCombat(makeHero('templar'), encounterOf([enemy]), { seed: 9, light: 100, dungeon: 'ossuary', depth: 1, roomType: enemy === 'ghoul' ? 'combat' : 'boss', ambush: 'none', canFlee: true, party: { members, order: [HERO_COMBATANT_ID, ...members.map((m) => m.id)] }, ...over }, genContext());
+      return (companyHardening(state, state.combatants.find((c) => c.side === 'enemy')!) - 1) * 100;
     };
-    const ghoul = hpOf([], 'ghoul');
-    const warden = hpOf([], 'bone_warden');
-    // level: +9 % of a head per level beyond the first, on every tier
-    expect(hpOf([sellsword('a', 1)], 'ghoul') / ghoul).toBeCloseTo(1 + COMPANY_ENEMY_HP_PCT.normal / 100, 1);
-    expect(hpOf([sellsword('a', 5)], 'ghoul') / ghoul).toBeCloseTo(1 + (COMPANY_ENEMY_HP_PCT.normal * (1 + 4 * COMPANY_LEVEL_STEP)) / 100, 1);
+    const room = COMPANY_ENEMY_HP_PCT.normal;
+    const boss = COMPANY_ENEMY_HP_PCT.boss;
+    // level: +COMPANY_LEVEL_STEP of a head per level beyond the first
+    expect(pct([sellsword('a', 1)], 'ghoul')).toBeCloseTo(room, 5);
+    expect(pct([sellsword('a', 5)], 'ghoul')).toBeCloseTo(room * (1 + 4 * COMPANY_LEVEL_STEP), 5);
+    expect(companyAnswerPct(sellsword('a', 5), 'normal')).toBeCloseTo(room * (1 + 4 * COMPANY_LEVEL_STEP), 5);
     // line: at a boss a back-liner is COMPANY_BOSS_BACK_SHARE of a head; on the road he is a whole one
-    expect(hpOf([sellsword('a')], 'bone_warden') / warden).toBeCloseTo(1 + COMPANY_ENEMY_HP_PCT.boss / 100, 2);
-    expect(hpOf([marksman('b')], 'bone_warden') / warden).toBeCloseTo(1 + (COMPANY_ENEMY_HP_PCT.boss * COMPANY_BOSS_BACK_SHARE) / 100, 2);
-    expect(hpOf([marksman('b')], 'ghoul')).toBe(hpOf([sellsword('a')], 'ghoul'));
-    expect(hpOf([sellsword('a'), marksman('b'), doctor('c')], 'bone_warden') / warden).toBeCloseTo(1 + (COMPANY_ENEMY_HP_PCT.boss * (1 + 2 * COMPANY_BOSS_BACK_SHARE)) / 100, 2);
+    expect(pct([sellsword('a')], 'bone_warden')).toBeCloseTo(boss, 5);
+    expect(pct([marksman('b')], 'bone_warden')).toBeCloseTo(boss * COMPANY_BOSS_BACK_SHARE, 5);
+    expect(pct([marksman('b')], 'ghoul')).toBeCloseTo(room, 5);
+    // the count: the heaviest head whole, the next ones for less
+    expect(pct([sellsword('a'), marksman('b'), doctor('c')], 'bone_warden')).toBeCloseTo(boss * (COMPANY_STACK[0]! + COMPANY_BOSS_BACK_SHARE * (COMPANY_STACK[1]! + COMPANY_STACK[2]!)), 5);
+    expect(pct([sellsword('a'), flagellant('b'), sellsword('c')], 'ghoul')).toBeCloseTo(room * (COMPANY_STACK[0]! + COMPANY_STACK[1]! + COMPANY_STACK[2]!), 5);
+    // out of their depth: level 2 on the Ossuary's second level (tuned for 8) is answered at the floor
+    expect(pct([sellsword('a', 2)], 'ghoul', { depth: 2 })).toBeCloseTo(room * (1 + COMPANY_LEVEL_STEP) * COMPANY_OUT_OF_DEPTH_MIN, 5);
+    expect(pct([sellsword('a', 8)], 'ghoul', { depth: 2 })).toBeCloseTo(room * (1 + 7 * COMPANY_LEVEL_STEP), 5);
   });
 
   it('a hireling walks in with the body it has: wounds, missing limbs and stress carry into the fight and out of it', () => {
@@ -320,30 +347,156 @@ describe('hireling stress', () => {
 });
 
 describe('summons and a full line', () => {
-  it('a thrall called by a hero with a company pushes the whole line back one rank; a full line of four has no room', () => {
-    const hero = makeHero('occultist', { scrolls: ['scroll_bone_thrall'], tactics: [{ id: 't', enabled: true, when: [{ kind: 'corpsePresent', present: true }], do: { kind: 'spell', spellId: 'bone_thrall' } }] });
-    let summoned = false;
-    for (let seed = 1; seed <= 30 && !summoned; seed++) {
-      const r = simulateFight(hero, encounterOf(['ghoul', 'ghoul', 'ghoul', 'ghoul']), seed, { keepEvents: true, context: { party: { members: [sellsword()], order: ['h1', HERO_COMBATANT_ID] } } });
-      const at = r.events!.findIndex((e) => e.type === 'summon' && e.combatant.side === 'hero');
-      if (at < 0) continue;
-      summoned = true;
-      const before = r.events!.slice(0, at);
-      const sum = r.events![at] as Extract<CombatEvent, { type: 'summon' }>;
-      expect(sum.combatant.rank).toBe(1);
-      // everyone alive on the hero's side stepped back (the moves precede the summon event)
-      const moved = before.filter((e) => e.type === 'move').slice(-2);
-      expect(moved.every((e) => e.type === 'move' && e.to === e.from + 1)).toBe(true);
+  const caster = () => makeHero('occultist', { scrolls: ['scroll_bone_thrall'], tactics: [{ id: 't', enabled: true, when: [{ kind: 'corpsePresent', present: true }], do: { kind: 'spell', spellId: 'bone_thrall' } }] });
+  const three = (): PartyState => ({ members: [sellsword('a'), marksman('b'), doctor('c')], order: ['a', HERO_COMBATANT_ID, 'b', 'c'] });
+  /** A fight with one of two ghouls already a corpse on the floor, the hero next to act. */
+  const withCorpse = (party: PartyState | undefined) => {
+    const t = startFight(caster(), ['ghoul', 'ghoul'], { seed: 3, context: party ? { party } : {} });
+    t.step(); // the opening
+    const dead = t.enemies[0]!;
+    dead.alive = false;
+    dead.corpse = true;
+    dead.hp = 0;
+    for (const p of dead.parts) p.hp = 0;
+    t.enemies[1]!.rank = 1; // the line closed up
+    return t;
+  };
+
+  it('a thrall called by a hero with a company pushes the whole line back one rank', () => {
+    const t = withCorpse({ members: [sellsword()], order: ['h1', HERO_COMBATANT_ID] });
+    actNext(t, t.heroC);
+    const events = t.step();
+    const at = events.findIndex((e) => e.type === 'summon' && e.combatant.side === 'hero');
+    expect(at).toBeGreaterThan(0);
+    expect((events[at] as Extract<CombatEvent, { type: 'summon' }>).combatant.rank).toBe(1);
+    expect(events.slice(0, at).filter((e) => e.type === 'move').map((e) => (e.type === 'move' ? [e.target, e.from, e.to] : []))).toEqual([['h1', 1, 2], [HERO_COMBATANT_ID, 2, 3]]);
+    expect(t.state.combatants.filter((c) => c.alive && c.side === 'hero').map((c) => c.rank).sort()).toEqual([1, 2, 3]);
+  });
+
+  it('a full line of four has no room: a QUEUED cast is refused before anything is spent', () => {
+    const t = withCorpse(three());
+    const scroll = t.hero.inventory.scrolls[0]!;
+    const charges = scroll.charges;
+    const essence = t.heroC.essence;
+    expect(command(t.state, t.hero, { kind: 'castScroll', slot: 0 }).some((e) => e.type === 'commandQueued')).toBe(true);
+    actNext(t, t.heroC);
+    const events = t.step();
+    // refused, said why, and the hero did something else with the turn
+    expect(events.some((e) => e.type === 'commandRejected' && e.reason === 'unavailable')).toBe(true);
+    expect(events.some((e) => e.type === 'log' && e.text.includes('no room in the line'))).toBe(true);
+    expect(events.some((e) => e.type === 'spellCast' || e.type === 'summon' || e.type === 'corpseConsumed' || e.type === 'itemConsumed')).toBe(false);
+    expect(events.some((e) => e.type === 'skillUsed' && e.actor === HERO_COMBATANT_ID)).toBe(true);
+    // nothing was paid
+    expect(t.hero.inventory.scrolls[0]).toBe(scroll);
+    expect(scroll.charges).toBe(charges);
+    expect(t.heroC.essence).toBeGreaterThanOrEqual(essence);
+    expect(t.state.combatants.some((c) => c.corpse)).toBe(true);
+    expect(t.state.combatants.filter((c) => c.alive && c.side === 'hero')).toHaveLength(4);
+  });
+
+  it('a full line: the TACTIC rule is skipped too, and fires once somebody has fallen', () => {
+    const t = withCorpse(three());
+    actNext(t, t.heroC);
+    let events = t.step();
+    expect(events.some((e) => e.type === 'spellCast')).toBe(false);
+    expect(eventsOf(events, 'tacticMatched')[0]?.index).toBe(-1);
+    expect(t.hero.inventory.scrolls[0]?.charges).toBe(1);
+    // the marksman falls: now there is a place
+    const gone = t.state.combatants.find((c) => c.id === 'b')!;
+    gone.alive = false;
+    gone.hp = 0;
+    actNext(t, t.heroC);
+    events = t.step();
+    expect(events.some((e) => e.type === 'spellCast' && e.spellId === 'bone_thrall')).toBe(true);
+    expect(events.some((e) => e.type === 'summon' && e.combatant.side === 'hero')).toBe(true);
+    expect(t.state.combatants.filter((c) => c.alive && c.side === 'hero')).toHaveLength(4);
+  });
+
+  it('alone, the cast is what it always was', () => {
+    const t = withCorpse(undefined);
+    command(t.state, t.hero, { kind: 'castScroll', slot: 0 });
+    actNext(t, t.heroC);
+    const events = t.step();
+    expect(events.some((e) => e.type === 'summon' && e.combatant.side === 'hero')).toBe(true);
+    expect(events.some((e) => e.type === 'commandRejected')).toBe(false);
+  });
+});
+
+describe('intents stay true when the line changes', () => {
+  it('a flurry or a sweep announced at someone who left its reach is announced anew (company fights only)', () => {
+    const t = startFight(makeHero('templar'), ['bone_rat_swarm'], { seed: 5, context: { party: { members: [sellsword()], order: ['h1', HERO_COMBATANT_ID] } } });
+    t.step();
+    const swarm = t.enemies[0]!;
+    const front = t.state.combatants.find((c) => c.id === 'h1')!;
+    // announced: three bites at the front rank, where the sellsword stands
+    swarm.intent = { skillId: 'enemy_swarm_overrun', targets: ['h1', 'h1', 'h1'], kind: 'attack' };
+    swarm.cooldowns = {};
+    // the sellsword falls to the rear (as at Death's Door): the hero has the front
+    front.rank = 2;
+    t.heroC.rank = 1;
+    const f = makeFight(t.state, t.hero, t.ctx.ids);
+    refreshIntents(f);
+    expect(swarm.intent?.targets.includes('h1')).toBe(false);
+    expect(swarm.intent?.targets.every((id) => id === HERO_COMBATANT_ID)).toBe(true);
+    const said = eventsOf(f.out, 'intent').filter((e) => e.actor === swarm.id);
+    expect(said).toHaveLength(1);
+    expect(said[0]!.intent.targets).toEqual(swarm.intent!.targets);
+    // and when it acts, it does what it now says
+    actNext(t, swarm);
+    const events = t.step();
+    const used = eventsOf(events, 'skillUsed').find((e) => e.actor === swarm.id)!;
+    expect(used.targets.includes('h1')).toBe(false);
+  });
+
+  it('with only a thrall beside him (no hireling) the old rule stands: the announced flurry is kept, roll for roll', () => {
+    const t = startFight(makeHero('templar'), ['bone_rat_swarm'], { seed: 5 });
+    t.step();
+    const swarm = t.enemies[0]!;
+    swarm.intent = { skillId: 'enemy_swarm_overrun', targets: ['gone', 'gone', 'gone'], kind: 'attack' };
+    swarm.cooldowns = {};
+    const before = JSON.stringify(t.state.rng);
+    const f = makeFight(t.state, t.hero, t.ctx.ids);
+    refreshIntents(f);
+    expect(swarm.intent.targets).toEqual(['gone', 'gone', 'gone']);
+    expect(f.out).toEqual([]);
+    expect(JSON.stringify(t.state.rng)).toBe(before);
+  });
+});
+
+describe('the plague doctor tends what can be tended', () => {
+  it('a missing limb is not a wound: the tincture goes to whoever has HP to restore, and is not wasted on nobody', () => {
+    const maimed = sellsword('a');
+    maimed.parts.armL = { hp: 0, condition: 'severed' };
+    maimed.parts.legL = { hp: 0, condition: 'severed' };
+    maimed.parts.legR = { hp: 0, condition: 'mangled' };
+    const t = startFight(makeHero('templar'), ['skeleton_soldier'], { seed: 2, context: { party: { members: [maimed, doctor('c')], order: ['a', HERO_COMBATANT_ID, 'c'] } } });
+    t.step();
+    const doc = t.state.combatants.find((c) => c.id === 'c')!;
+    const lame = t.state.combatants.find((c) => c.id === 'a')!;
+    // by total HP the sellsword is the worst off (three limbs gone), but every part he has left is whole
+    expect(hpPct(lame)).toBeLessThan(80);
+    expect(mendablePct(lame)).toBe(100);
+    const f = makeFight(t.state, t.hero, t.ctx.ids);
+    for (let i = 0; i < 20; i++) {
+      doc.cooldowns = {};
+      const plan = planCreature(f, doc)!;
+      expect(plan.skill.id, 'nobody can be mended: no tincture').not.toBe('hireling_tincture');
     }
-    expect(summoned).toBe(true);
-    // either never cast (the rule waits for room) or cast only once somebody fell: never five in a line
-    for (let seed = 1; seed <= 10; seed++) {
-      const r = simulateFight(hero, encounterOf(['ghoul', 'ghoul', 'ghoul', 'ghoul']), seed, { keepEvents: true, context: { party: { members: [sellsword('a'), marksman('b'), doctor('c')], order: ['a', HERO_COMBATANT_ID, 'b', 'c'] } } });
-      let alive = 4;
-      for (const e of r.events!) {
-        if (e.type === 'death' && ['a', 'b', 'c', HERO_COMBATANT_ID].includes(e.target)) alive -= 1;
-        if (e.type === 'summon' && e.combatant.side === 'hero') expect(alive).toBeLessThan(4);
-      }
+    // the hero is scratched (still the healthiest by total HP share): the tincture is for him, not for the maimed one
+    t.hero.body.parts.torso.hp -= 12;
+    t.heroC.parts.find((p) => p.id === 'torso')!.hp -= 12;
+    t.heroC.hp -= 12;
+    t.heroC.parts.find((p) => p.id === 'legL')!.hp -= 12;
+    t.hero.body.parts.legL.hp -= 12;
+    t.heroC.hp -= 12;
+    let tinctures = 0;
+    for (let i = 0; i < 40; i++) {
+      doc.cooldowns = {};
+      const plan = planCreature(f, doc)!;
+      if (plan.skill.id !== 'hireling_tincture') continue;
+      tinctures += 1;
+      expect(plan.targets.map((x) => x.id)).toEqual([HERO_COMBATANT_ID]);
     }
+    expect(tinctures).toBeGreaterThan(10);
   });
 });

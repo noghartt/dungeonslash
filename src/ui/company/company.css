@@ -164,6 +164,12 @@
   line-height: 9px;
   white-space: normal;
 }
+.co-detail__answer {
+  margin: 0;
+  line-height: 9px;
+  white-space: normal;
+  color: var(--ds-ember);
+}
 .co-detail__grid {
   display: flex;
   gap: 8px;

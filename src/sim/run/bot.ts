@@ -52,7 +52,7 @@ export interface BotPolicy {
    * the fee and one expedition's wages leave `reserve` gold (default 60) for supplies; it carries a ration more per
    * hireling and meal, and in the dungeon it gives a vial to a hireling below half HP when it has one to spare.
    */
-  hire?: { classes: HirelingClassId[]; max: number; reserve?: number; fitPct?: number };
+  hire?: { classes: HirelingClassId[]; max: number; reserve?: number; fitPct?: number; matched?: boolean };
 }
 
 export const DEFAULT_POLICY: BotPolicy = {
@@ -234,9 +234,10 @@ function villageStep(state: GameState, bot: Bot): BotStep {
       }
     }
   }
-  // 5. supplies (every hireling eats when the hero does: a ration more each per meal carried)
+  // 5. supplies (every hireling eats when the hero does: the same meals for every mouth, and as many again for each
+  // level the bot means to go down — a company that eats the captain's rations starves him on the second level)
   const company = partyMembers(state).length;
-  const supplies = company > 0 ? { ...bot.policy.supplies, ration: (bot.policy.supplies.ration ?? 2) * (1 + company) } : bot.policy.supplies;
+  const supplies = company > 0 ? { ...bot.policy.supplies, ration: (bot.policy.supplies.ration ?? 2) * (1 + company) * Math.max(1, bot.policy.maxDepth) } : bot.policy.supplies;
   // wages come first: gold that pays the company at the Gate is not spent on supplies
   const wages = wagesDue(state);
   if (wages > 0) {
@@ -410,7 +411,7 @@ export function chooseRoom(state: GameState, bot: Bot): string | null {
  * pays for it — every head counts for the dungeon — so the proxy rings the bell instead, as it does for its own wounds.
  */
 function companyFit(state: GameState, bot: Bot, minPct?: number): boolean {
-  if (!bot.policy.hire) return true;
+  if (!bot.policy.hire || bot.policy.hire.matched) return true;
   const fitPct = minPct ?? bot.policy.hire.fitPct ?? 65;
   for (const m of partyMembers(state)) {
     const max = hirelingPartMax(m);

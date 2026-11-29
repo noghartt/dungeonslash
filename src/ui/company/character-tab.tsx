@@ -9,7 +9,8 @@
  *
  * Test ids: company-tab (data-members / -can-reorder / -in-run), company-line, company-row-<id> (data-rank;
  * `hero` for the hero's row), company-up-<id>, company-down-<id>, company-wages, company-gold, company-detail
- * (data-id / -kind), company-part-<part>, company-kit-<baseId>, company-skill-<id>, company-hire, company-dismiss
+ * (data-id / -kind), company-answer (data-rooms / -elite / -boss), company-part-<part>, company-kit-<baseId>,
+ * company-skill-<id>, company-hire, company-dismiss
  * (+ company-dismiss-confirm), company-roster, company-offer-<id> (data-fee / -class), company-hire-<id>,
  * company-care, company-treat-<baseId>, company-message.
  */
@@ -141,7 +142,8 @@ function Line({ model, heroName }: { model: CompanyModel; heroName: string }) {
 }
 
 function Detail({ h, rank, offer, model }: { h: Hireling; rank: number; offer: { fee: number; problem: string | null } | null; model: CompanyModel }) {
-  const d = detailOf(h, rank);
+  const run = stateSignal.value.run;
+  const d = detailOf(h, rank, run ? { dungeon: run.dungeon, depth: run.depth } : undefined);
   const doHire = (): void => {
     const r = game.act((s) => hire(s, h.id), 'hire');
     if (r.ok) {
@@ -187,6 +189,9 @@ function Detail({ h, rank, offer, model }: { h: Hireling; rank: number; offer: {
       </div>
       <p class="co-detail__text">{d.description}</p>
       <p class="co-detail__role ds-dim">{d.role}</p>
+      <p class="co-detail__answer" data-testid="company-answer" data-rooms={d.answer.rooms} data-elite={d.answer.elite} data-boss={d.answer.boss}>
+        The dungeon answers numbers: while {h.name} stands in a fight, every enemy takes {d.answer.rooms}% more to bring down (elites {d.answer.elite}%, bosses {d.answer.boss}%{run ? ', on this level' : ''}). A second and a third hireling add less; a fallen one nothing.
+      </p>
       <div class="co-detail__grid">
         <div class="co-detail__body">
           <div class="ds-sheet-group__title">Body</div>
@@ -263,7 +268,7 @@ function Roster({ model }: { model: CompanyModel }) {
   return (
     <section class="co-col co-roster" data-testid="company-roster" data-count={model.offers.length}>
       <div class="ds-sheet-group__title">For hire at the Gate</div>
-      <div class="co-line__hint ds-dim">New faces after every expedition. A fee to sign, a wage each time you march, a ration at every meal.</div>
+      <div class="co-line__hint ds-dim">New faces after every expedition. A fee to sign, a wage each time you march, a ration at every meal — and every hireling makes the enemies of a fight tougher.</div>
       {model.offers.length === 0 && <div class="ds-dim co-roster__none">Nobody is waiting by the Gravedigger's fire tonight.</div>}
       {model.offers.map(({ card, fee, problem }) => (
         <div key={card.id} class={`co-offer ${selected.value === card.id ? 'co-offer--selected' : ''}`} data-testid={`company-offer-${card.id}`} data-fee={fee} data-class={card.classId}>

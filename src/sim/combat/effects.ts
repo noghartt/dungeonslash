@@ -20,7 +20,7 @@ import type {
   TargetSpec,
   TriggerEvent,
 } from '../types';
-import { buildCreature, closeRanks, companyHpMult, freeEnemyRanks, refreshHero, syncHeroBody } from './create';
+import { buildCreature, closeRanks, freeEnemyRanks, refreshHero, syncHeroBody } from './create';
 import { falter, heal, inflict, kill, pickPart, reportHeroWounds, stressHeroBy, stressHireling } from './damage';
 import { chooseIntent, disabledSkills } from './enemy-ai';
 import { defOf, emit, emitExpired, escalationOf, hpPct, isHero, isHireling, living, partOf, roll } from './fight';
@@ -467,7 +467,7 @@ function summonEffect(f: Fight, ctx: EffectCtx, e: Extract<Effect, { kind: 'summ
     if (freeEnemyRanks(f.state) < def.size) return;
     let rank = 1;
     for (const c of f.state.combatants) if (c.alive && c.side === 'enemy') rank = Math.max(rank, c.rank + c.size);
-    const c = buildCreature(def, level, Math.min(4, rank) as Rank, 'enemy', 'summon', f.ids, companyHpMult(f.state.context, def));
+    const c = buildCreature(def, level, Math.min(4, rank) as Rank, 'enemy', 'summon', f.ids);
     if (e.turns !== undefined) c.turnsLeft = e.turns;
     c.gauge = 0;
     f.state.combatants.push(c);

@@ -355,6 +355,18 @@ export type PlanFailure = 'invalid' | 'unavailable' | 'requirements' | 'cannot_f
 
 const TIER_ORDER = ENEMY_TIERS;
 
+/** ADR 0030: the hero's line is full (the hero and three hirelings standing): no place for a summon. Never true alone. */
+export function lineFull(state: CombatState): boolean {
+  let standing = 0;
+  for (const c of state.combatants) if (c.alive && c.side === 'hero' && c.kind !== 'summon') standing += 1;
+  return standing >= PARTY_MAX;
+}
+
+/** Would these effects call something to the hero's side with no place to stand? */
+export function noRoomToSummon(state: CombatState, effects: readonly Effect[]): boolean {
+  return effects.some((e) => e.kind === 'summon' && e.side === 'hero') && lineFull(state);
+}
+
 /** Enemy-side combatants a hero action can reach. `extended_reach` adds a rank to single-target skills. */
 export function reachable(state: CombatState, actor: Combatant, spec: TargetSpec, extended: boolean): Combatant[] {
   if (spec.side === 'self') return [actor];
@@ -441,8 +453,8 @@ function effectUseful(state: CombatState, hero: Hero, receiver: Combatant, e: Ef
       return !!weapon && weapon.coating?.oil !== e.oil;
     }
     case 'summon':
-      // ADR 0030: a full line (hero + three) has no room for a summon; alone or with a thrall this is always true
-      return e.side !== 'hero' || living(state, 'hero').filter((c) => c.kind !== 'summon').length < PARTY_MAX;
+      // (a full line has no room for one: `noRoomToSummon`, an unconditional requirement of the cast)
+      return e.side !== 'hero' || !lineFull(state);
     case 'gauge':
       return e.amount > 0;
     default:
@@ -551,6 +563,9 @@ export function planSpell(
       failure = 'requirements';
       continue;
     }
+    // ADR 0030: a spell that calls something to the hero's side needs a free place in the line. Checked here, for
+    // tactics AND queued commands, before anything is spent (charges, essence, the corpse).
+    if (noRoomToSummon(state, spell.effects)) continue;
     let candidates = reachable(state, self, spell.target, false);
     if (spell.target.side === 'enemy') candidates = filterByTargetConds(state, self, hero, candidates, conds);
     if (candidates.length === 0) continue;

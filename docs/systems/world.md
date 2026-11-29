@@ -241,11 +241,11 @@ returns at once when nobody is hired, so a hero alone plays the same rolls as be
 | When | What (`sim/party`) |
 |---|---|
 | `enterDungeon` | `payWages`: each wage leaves banked gold in formation order; whoever cannot be paid does not march and **leaves the company for good** (the Gate's loadout check warns: `company_unpaid`, severe). |
-| a meal is due (`enterRoomTicks`, after the hero's own) | `feedCompany`: one ration each from the hero's bags, in formation order. Unfed: +10 stress and 5 % of max HP off the torso (never below 1). While the hero starves, every room is such a meal. |
+| the hero eats: a meal is due (`enterRoomTicks`), a ration from the pack before it is (`feed` effect), the meal of a rest | `feedCompany`: one ration each from the hero's bags, in formation order — the hunger clock is shared, so it cannot be reset on one mouth. Unfed: +10 stress and 5 % of max HP off the torso (never below 1). While the hero starves, every room is such a meal. |
 | `startFight` | `partyForFight`: a copy of members and formation goes into `CombatContext.party`. |
 | after every `advanceCombat` | `mirrorCompany`: part HP, conditions and stress of each hireling are copied back; kills are credited. |
 | a fight ends | `companyAfterFight`: the dead leave the company (`run.fallen`, fate `dead`), the broken desert on a victory or a flight (`deserted`), the formation follows the ranks the fight ended in, and on a victory every survivor earns 60 % of its XP. |
-| a rest is used | `restCompany`: on "eat and sleep" each hireling eats a ration too and mends 35 % of max HP, −20 stress; without a ration, or on a vigil, 8 % and −6. |
+| a rest is used | `restCompany`: whoever ate at the rest's meal (the row above: charged once) mends 35 % of max HP, −20 stress; whoever went hungry, and everyone on a vigil, 8 % and −6. |
 | `treatHireling(itemId, hirelingId)` | a public action (dungeon, outside a fight): a carried consumable used on a hireling; refused when it would do nothing. |
 | `die` | `companyWhenHeroFalls`: each hireling gets out with `clamp(60 − 5 × (depth − 1) − 15 if stress ≥ 70 − 20 if a leg is ruined, 10, 90)` %, rolled from `hashSeed(run.seed, 'company-escape', depth, position, id)`: `escaped` (still hired, +25 stress) or `lost`. |
 | `extract` | `RunSummary.company`: the fallen and, for everyone still marching, `returned`. |
@@ -457,63 +457,91 @@ The first-expedition survive band is 55–70 % (#904).
 ### 8.1 With a company (post-MVP hirelings, ADR 0030)
 
 The targets above are the single-hero game's and its numbers did not move: with hirelings in the code,
-`pnpm sim:expeditions` (bot policy `{}`: it never hires) prints the same tables row for row as main without them
-(measured again after item durability, ADR 0031, was merged) — first 69 % / 58 % / 32 %, veteran 62 % / 73 % / 50 %,
-26 % reach depth 2, 15 % extract from it.
+`pnpm sim:expeditions` (bot policy `{}`: it never hires) prints the same tables row for row as main without them —
+first 69 % / 58 % / 32 %, veteran 62 % / 73 % / 50 %, 26 % reach depth 2, 15 % extract from it — and
+`src/sim/combat/solo-digest.test.ts` pins whole solo fights (a bone thrall among them) to digests captured on main.
 
-A bot told to hire (`BotPolicy.hire = { classes, max, reserve?, fitPct? }`) signs up to `max` hirelings in its order
-of preference while the fee and one expedition's wages leave 60 gold for supplies, carries a ration more per hireling
-and meal, and gives a spare vial to a hireling below half HP between rooms. It never re-orders the line. As it fights
-a boss only when the hero is healthy, it fights one only when the **company is fit** too (`companyFit`: every
-hireling still marching at `fitPct` = 65 % of their HP or better, head and torso at half or better), and rings the
-bell otherwise; it descends only with head and torso of everyone at half. 640 expeditions per tier and policy
-(`pnpm sim:expeditions --policy '{"hire":{"classes":["sellsword","flagellant","marksman","plague_doctor"],"max":1}}'`):
+A bot told to hire (`BotPolicy.hire = { classes, max, reserve?, fitPct?, matched? }`) signs up to `max` hirelings in
+its order of preference while the fee and one expedition's wages leave 60 gold for supplies, carries the same meals
+for every mouth (and as many again for a second level), and gives a spare vial to a hireling below half HP between
+rooms. It never re-orders the line. Two readings, 640 expeditions per tier and policy each:
 
-| policy | tier | survived | reached boss | killed boss | depth 2 | extracted from d2 |
+* **matched** (`"matched": true`): exactly the rules of the bot alone — a boss is fought whenever the *hero* is
+  healthy, a level descended whenever *he* is at 60 % HP. The company's state is ignored.
+* **prudent** (the default): the same, and the company must be fit — every hireling still marching at
+  `fitPct` = 65 % HP or better before a boss, head and torso at half before a descent — else the bell is rung.
+
+Policies: **S** one hireling, sellsword first · **3** up to three (sellsword, doctor, marksman, flagellant) ·
+**B** up to two, back line first (marksman, doctor) · **F** one hireling, flagellant first.
+
+| matched | tier | survived | reached boss | killed boss | depth 2 | extracted from d2 |
 |---|---|---|---|---|---|---|
-| alone (the table of main, durability included) | first | 69% | 58% | 32% | – | – |
-| | veteran | 62% | 73% | 50% | 26% | 15% |
-| one hireling, sellsword first | first | 69% | 69% | 39% | – | – |
-| | veteran | 75% | 77% | 56% | 13% | 9% |
-| up to three (sellsword, doctor, marksman, flagellant) | first | 67% | 77% | 46% | – | – |
-| | veteran | 68% | 84% | 61% | 16% | 7% |
-| up to two, back line first (marksman, doctor) | first | 68% | 81% | 51% | – | – |
-| | veteran | 77% | 77% | 62% | 15% | 8% |
-| one hireling, flagellant first | first | 70% | 59% | 31% | – | – |
-| | veteran | 70% | 73% | 49% | 12% | 7% |
+| alone | first | 69% | 58% | 32% | – | – |
+| S | first | 70% | 77% | 48% | – | – |
+| 3 | first | 69% | 83% | 53% | – | – |
+| B | first | 69% | 84% | 55% | – | – |
+| F | first | 69% | 69% | 39% | – | – |
+| alone | veteran, one level (`maxDepth` 1) | 75% | 71% | 48% | – | – |
+| S | veteran, one level | 81% | 84% | 66% | – | – |
+| 3 | veteran, one level | 85% | 88% | 73% | – | – |
+| B | veteran, one level | 86% | 84% | 70% | – | – |
+| F | veteran, one level | 78% | 83% | 61% | – | – |
+| alone | veteran (may descend) | 62% | 73% | 50% | 26% | 15% |
+| S | veteran | 67% | 87% | 68% | 41% | 28% |
+| 3 | veteran | 52% | 94% | 78% | 52% | 20% |
+| B | veteran | 53% | 92% | 76% | 53% | 22% |
+| F | veteran | 65% | 86% | 64% | 36% | 23% |
 
-**Hiring is not a trap** (coordinator ruling: survival with a company ≥ alone ± 2). First expeditions survive
-67–70 % against 69 %, veterans 68–77 % against 62 %. The boss is reached 1–23 points more often and killed −1 to +19
-points more often. The two cannot be separated: a proxy that reaches the boss `R` % of the time and dies elsewhere
-about 2 % of the time survives `100 − 2 − (R − kills)`, so equal survival at a reach of 77–81 % *means* 46–51 %
-kills. A company's main gift is the road (fewer ruined limbs, fewer bells rung), and every boss door reached is a
-gamble taken; the boss itself is as kind with a company as alone or kinder (53–63 % of arrivals won against 55 % on
-a first expedition, 67–81 % against 68 % for the veteran).
+| prudent | tier | survived | reached boss | killed boss | depth 2 | extracted from d2 |
+|---|---|---|---|---|---|---|
+| S | first | 74% | 69% | 44% | – | – |
+| 3 | first | 71% | 78% | 51% | – | – |
+| B | first | 70% | 82% | 54% | – | – |
+| F | first | 74% | 60% | 36% | – | – |
+| S | veteran | 77% | 81% | 64% | 16% | 11% |
+| 3 | veteran | 74% | 92% | 76% | 18% | 8% |
+| B | veteran | 74% | 87% | 72% | 19% | 8% |
+| F | veteran | 73% | 78% | 58% | 15% | 9% |
 
-How it was set, in the order measured (each line 320–640 expeditions per tier, sellsword-first / up-to-three):
+**Hiring is not a trap** (coordinator ruling: under the matched rule, survival with a company ≥ alone ± 2, boss kills
+higher). On one level it holds for every policy: first 69–70 % against 69 %, veteran 78–86 % against 75 %, with the
+boss killed 7–25 points more often. Kills cannot be only a little higher: a proxy that reaches the boss `R` % of the
+time and dies elsewhere about 2 % of the time survives `98 − (R − kills)`, so equal survival at a reach of 77–84 % *is*
+46–53 % kills. The road is where a company helps most (fewer ruined limbs, fewer bells), and every door reached is
+a gamble the matched proxy takes.
 
-| `COMPANY_ENEMY_HP_PCT` minion·normal / elite / boss, other rules | first: survive / reach / kill | veteran |
+**The one place it does not hold: a matched veteran who descends with two or three hirelings** (52–53 % against
+62 %; with one hireling 65–67 %). They kill the first boss 76–78 % of the time and so go down twice as often
+(52–53 % against 26 %), to a level tuned for level 8 with a level-5 hero. Of those descents, 30–33 % die in its
+rooms (alone: 42 %; the rooms are *safer* with a company) and 25–32 % walk healthy into its boss and die there
+(alone: 2 %; a hero alone almost never reaches that boss fit to fight), the rest win or ring the bell. A company
+keeps the hero healthy, and a hero-only rule reads "healthy" as "go on". The prudent proxy, which looks at the line before a boss and before the stairs,
+survives 74 %. The game says as much before the choice (the aftermath screen's under-levelled warning, the Gate's
+company warnings); no number of the answer was found that fixes a gamble taken four levels under without making
+the second level easier with a company than the first.
+
+How the answer was set, in the order measured (first expedition, policies S · 3; survive / reach / kill):
+
+| the dungeon's answer to a hireling | proxy | first |
 |---|---|---|
-| none (a hireling is free strength) | 83 / 76 / 60 | 71 / 86 / 78 |
-| 45 / 50 / 60, the proxy fights every boss the *hero* is fit for | 57 / 75 / 33 · 54 / 81 / 36 | 57 / 88 / 59 · 46 / 91 / 56 |
-| the same, the proxy also wants the company fit | 58 / 71 / 30 · 56 / 77 / 34 | 66 / 82 / 55 · 59 / 87 / 53 |
-| 45 / 50 / 35 | 73 / 71 / 45 · 73 / 77 / 51 | 79 / 82 / 68 · 75 / 87 / 73 |
-| **45 / 50 / 45, heads weighed by level (+9 % a level) and a back-liner 0.65 of a head at a boss** | **69 / 69 / 39 · 67 / 77 / 46** | **75 / 77 / 56 · 68 / 84 / 61** |
+| none | hero-only | 83 / 76 / 60 |
+| +45 / 50 / 60 % enemy HP at the start of the fight (rooms / elite / boss) | hero-only | 57 / 75 / 33 · 54 / 81 / 36 |
+| +45 / 50 / 45 % HP, heads weighed by level and line | prudent | 69 / 69 / 39 · 67 / 77 / 46 |
+| the same | hero-only (matched) | 65 / 76 / 42 · 65 / 81 / 48 |
+| **harder to hurt while they STAND, 45 / 50 / 50 %, level, line, count and depth weights** | **matched** | **70 / 77 / 48 · 69 / 83 / 53** |
 
-At boss 60 the kills sat in their single-hero bands but hiring cost 8–15 points of survival: the boss was *harder*
-per arrival (44 % against 55 %) and the company brought the hero to its door more often. Three changes fixed that:
-the boss share came down to 45; a head is weighed by the hireling's level (`COMPANY_LEVEL_STEP`: otherwise a
-veteran's level-3 company won 84 % of its boss arrivals against 68 % alone) and, at a boss, by its line
-(`COMPANY_BOSS_BACK_SHARE`: a marksman is not a body in the boss's way; at full weight the back-line policy survived
-58 %); and the proxy stopped walking a half-dead line up to a boss. A higher share on the road (55 instead of 45)
-moved nothing measurable. The veteran with a company descends less often (12–16 % against 26 %): after a boss the
-line is rarely whole, and the proxy goes home.
+The first landing (boss 60) kept the kills in their single-hero bands and cost 8–15 points of survival: the boss was
+harder per arrival (44 % against 55 %), and the hirelings who died in a fight left the hero with the inflated
+enemies they had drawn. The answer is now a hardening counted from who stands (`companyHardening`: enemies take
+`1 / (1 + Σ shares)` of every packet of damage; their HP is what it always was), so a dead company costs nothing.
+A higher share on the road (55) moved nothing measurable; a level step of 0.2 and a level-relative weight at
+bosses both made the veteran worse.
 
-What an expedition does to the company (400 expeditions per tier, up to three hired): of the hirelings who marched,
-42 % (first) / 23 % (veteran) died in a fight and 51 % / 59 % came home with the hero; the rest were with him when he
-fell (about two in five of those got out), and under 2 % deserted. Before their Death's Door and the fall to the
-rear, 78 % / 71 % died in a fight. Desertions are rare inside one expedition (stress comes home at about 10–13 after
-the night's relief): they are the cost of marching the same people again and again.
+What an expedition does to the company (400 expeditions per tier, prudent, up to three hired): of the hirelings who
+marched, 45 % (first) / 24 % (veteran) died in a fight and 47 % / 60 % came home with the hero; the rest were with
+him when he fell (about two in five of those got out), and under 1 % deserted. Before their Death's Door and the
+fall to the rear, 78 % / 71 % died in a fight. Stress comes home at about 11–13 after the night's relief:
+desertion is the cost of marching the same people again and again.
 
 Interim numbers (before sim-combat's pass 2), sim-world levers so far: the return bell affordable (sim-items: value
 45), the bot plans its path (cheapest danger path to the boss over the DAG, unrevealed rooms at the dungeon's expected

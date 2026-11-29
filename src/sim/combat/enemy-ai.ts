@@ -96,6 +96,30 @@ export function disabledSkills(c: Combatant): Set<string> {
   return out;
 }
 
+/** ADR 0030: did a hireling walk into this fight (alive or not)? */
+const hadCompany = (f: Fight): boolean => f.state.combatants.some((x) => x.kind === 'hireling');
+
+/** HP of the parts that still work, as a percent of their maxima: what mending can still restore is `100 −` this. */
+export function mendablePct(t: Combatant): number {
+  let hp = 0;
+  let max = 0;
+  for (const p of t.parts) {
+    if (p.condition !== 'ok') continue;
+    hp += p.hp;
+    max += p.maxHp;
+  }
+  return max > 0 ? (hp / max) * 100 : 100;
+}
+
+/** Would this mending skill do anything for `t`: HP to restore in a working part, or a status it removes. */
+function helped(t: Combatant, skill: SkillDef): boolean {
+  for (const e of skill.effects) {
+    if (e.kind === 'heal' && mendablePct(t) < 100) return true;
+    if (e.kind === 'cleanse' && t.statuses.some((s) => (e.statuses === 'negative' ? true : e.statuses.includes(s.status)))) return true;
+  }
+  return false;
+}
+
 /** Possible receivers of a creature's skill (before the pick). */
 function candidates(f: Fight, c: Combatant, skill: SkillDef): Combatant[] {
   const spec = skill.target;
@@ -124,7 +148,8 @@ function wouldDoSomething(f: Fight, c: Combatant, skill: SkillDef, targets: read
         if (!f.state.combatants.some((x) => x.corpse)) return false;
         break;
       case 'heal':
-        if (self ? hpPct(c) < 90 && mends(c) : targets.some((t) => hpPct(t) < 80 && mends(t))) useful = true;
+        // (a hireling judges by what can be mended: HP missing from parts that still work)
+        if (isHireling(c) ? (self ? mendablePct(c) < 90 : targets.some((t) => mendablePct(t) < 80)) : self ? hpPct(c) < 90 && mends(c) : targets.some((t) => hpPct(t) < 80 && mends(t))) useful = true;
         break;
       case 'status':
         if (e.status === 'regen' && !(self ? mends(c) : targets.some(mends))) break;
@@ -218,8 +243,12 @@ function pickTargets(f: Fight, c: Combatant, skill: SkillDef, pool: Combatant[])
   if (spec.side === 'ally') {
     // Menders go to whoever is worst off; other help is spread at random.
     if (skill.effects.some((e) => e.kind === 'heal')) {
-      let worst = pool[0] as Combatant;
-      for (const t of pool) if (hpPct(t) < hpPct(worst)) worst = t;
+      // ADR 0030: a hireling who mends looks at what CAN be mended — a missing limb is not a wound to tend
+      const tend = isHireling(c) ? pool.filter((t) => helped(t, skill)) : pool;
+      const from = tend.length > 0 ? tend : pool;
+      const need = (t: Combatant): number => (isHireling(c) ? mendablePct(t) : hpPct(t));
+      let worst = from[0] as Combatant;
+      for (const t of from) if (need(t) < need(worst)) worst = t;
       return [worst];
     }
     return [f.rng.pick(pool)];
@@ -291,6 +320,16 @@ function planFromIntent(f: Fight, c: Combatant, repick: boolean): CreaturePlan |
   const pool = candidates(f, c, skill);
   if (pool.length === 0 || !(skill.id === FLAIL || wouldDoSomething(f, c, skill, pool))) return null;
   if (skill.target.side === 'self') return { skill, targets: [c] };
+  // ADR 0030: with a company the hero's line changes under an announced blow (a death, a fall to the rear, a shove).
+  // A sweep or a flurry announced at people it can no longer reach is no longer the truth: it is announced anew
+  // (plates and their threat counts read `intent.targets`). Only in a fight a hireling walked into: a hero alone or
+  // with a thrall keeps the rule below, roll for roll.
+  if (hadCompany(f) && skill.target.scope !== 'single') {
+    const reach = new Set(pool.map((t) => t.id));
+    const named = new Set(intent.targets);
+    if (intent.targets.some((id) => !reach.has(id))) return null;
+    if (skill.target.scope === 'all' && pool.some((t) => !named.has(t.id))) return null;
+  }
   if (skill.target.scope === 'all') return { skill, targets: pool };
   if (skill.target.scope === 'random') {
     // The announced sequence stands; a hit whose target is gone falls on someone still in reach.

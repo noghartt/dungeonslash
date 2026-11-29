@@ -213,11 +213,17 @@ fight roll for roll (`company.test.ts` compares the event streams).
   in with. No tier multipliers. Everything under "Creatures" applies: parts, lost-part penalties, `disablesSkills`
   (the sellsword's shield arm, the marksman's gun arm), armless kicks. It takes its turn through the creature AI
   (weighted skills, `userRanks`, `when`), announces its intent, and aims single attacks at whoever is hurt
-  (weight 1 + 3 × missing HP share). The list of hireling skills is in §11.
+  (weight 1 + 3 × missing HP share). A hireling who mends judges by what can be mended (`mendablePct`: HP missing
+  from parts that still work, or a status the skill removes), not by total HP: a missing limb is not a wound.
+* **Intents stay true.** In a fight a hireling walked into, a sweep or flurry announced at somebody who has left
+  its reach (a death, a fall to the rear, a shove) is announced anew at the end of that turn (`planFromIntent`),
+  so plates and their threat counts never show a blow that will land elsewhere. Without hirelings the old rule
+  stands, roll for roll (a flurry keeps its announcement and re-picks at the blow). The list of hireling skills is in §11.
 * **Ranks.** Enemy skills aim by `TargetSpec.ranks` at the hero's line as before: front-rank skills hit whoever
   stands in rank 1, reach skills ranks 1–2, missiles anyone (the hero weighs 2, a hireling 1). A death closes the
-  line up. A summon takes rank 1 and everyone steps back; with four standing there is no room and the spell is
-  not cast. An ambush on the hero catches the hirelings too.
+  line up. A summon takes rank 1 and everyone steps back; with four standing there is no room, and that is a
+  requirement of the cast (`noRoomToSummon` in `planSpell`): a tactic rule is skipped and a queued command is
+  rejected (`unavailable`, with a log line) before a charge, essence or the corpse is spent. An ambush on the hero catches the hirelings too.
 * **The hero behind the line** (`BACK_RANK_MELEE`): his melee skills (the melee animation families) used from
   rank 3 or 4 have −15 accuracy and ×0.75 damage; ranks 1–2, missiles and spells are unaffected.
 * **Death's Door, once per fight.** The first blow that would kill a hireling (a vital part to 0) is refused: the
@@ -229,11 +235,13 @@ fight roll for roll (`company.test.ts` compares the event streams).
   would only delay a creature lands on a hireling's bar instead.
 * **Mending** works on hirelings after the escalation too (they are of the hero's making). Hero skills, spells
   and belt items still aim at `self` or the enemy.
-* **The dungeon answers numbers** (`COMPANY_ENEMY_HP_PCT`, `companyHpMult`): every creature of a fight (and what it
-  summons) has +45 % (minion, normal, boss) / +50 % (elite) HP **per head** that walked in; damage is unchanged. A
-  head is a hireling weighed by level, `1 + 0.09 × (level − 1)` (`COMPANY_LEVEL_STEP`), and at a boss a back-liner
-  is 0.65 of a head (`COMPANY_BOSS_BACK_SHARE`). Counted once, from the hirelings the fight began with. Set so that
-  hiring never costs survival: measured in world.md §8.1.
+* **The dungeon answers numbers** (`companyHardening`, applied in `inflict`): every packet of HP damage to an enemy
+  (blows, spells, ticks; not a price paid) is divided by `1 + Σ shares` of the hirelings **standing at that
+  moment**; the creatures' HP and damage are untouched, and a hireling who falls takes their share away. A share is
+  `COMPANY_ENEMY_HP_PCT` by the enemy's tier — 45 % (minion, normal), 50 % (elite, boss) — times the head's weight
+  (`companyAnswerPct`): `1 + 0.09 × (level − 1)`; × 0.65 for a back-liner at a boss; × 1 / 0.6 / 0.4 for the
+  heaviest, second and third head; × `level ÷ tunedLevel(dungeon, depth)` clamped to 0.5–1 when out of their depth.
+  Set so that hiring is not a trap: measured in world.md §8.1.
 * **After every `next`** sim/party mirrors HP, conditions and stress of the hirelings into `GameState.party` and
   credits kills (`companyReport`), so a save in mid-fight holds them. XP, loot, flee and escalation are the
   hero's, unchanged; a fled fight takes the whole company along.

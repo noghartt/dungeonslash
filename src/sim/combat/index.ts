@@ -428,8 +428,8 @@ export function escalation(state: CombatState): { active: boolean; damageBonus: 
 
 export { companyReport } from './company';
 export type { CompanyReport } from './company';
-export { buildHireling, hirelingMaxHp, hirelingPartMaxHp } from './create';
-export { BACK_RANK_MELEE, COMPANY_BOSS_BACK_SHARE, COMPANY_ENEMY_HP_PCT, COMPANY_LEVEL_STEP, HERO_STRESS_HIRELING_FELL, HIRELING_BROKEN, HIRELING_STRESS } from './tuning';
+export { buildHireling, companyAnswerPct, companyHardening, hirelingMaxHp, hirelingPartMaxHp } from './create';
+export { BACK_RANK_MELEE, COMPANY_BOSS_BACK_SHARE, COMPANY_ENEMY_HP_PCT, COMPANY_LEVEL_STEP, COMPANY_OUT_OF_DEPTH_MIN, COMPANY_STACK, HERO_STRESS_HIRELING_FELL, HIRELING_BROKEN, HIRELING_STRESS } from './tuning';
 
 // --- descriptions for tooltips ----------------------------------------------------------------------------------
 

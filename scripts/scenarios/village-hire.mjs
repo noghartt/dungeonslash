@@ -31,6 +31,9 @@ export async function run(t) {
   t.assert((await t.eval(() => document.querySelector('[data-testid="company-detail"]').dataset.kind)) === 'offer', 'an offer is shown in the detail column');
   for (const part of ['head', 'torso', 'armL', 'armR', 'legL', 'legR']) t.assert(await t.exists(`company-part-${part}`), `its ${part} is listed`);
   t.assert((await t.testIds()).some((id) => id.startsWith('company-kit-')) && (await t.testIds()).some((id) => id.startsWith('company-skill-')), 'kit and skills are listed');
+  // the price that is not gold is said before signing: what the dungeon answers this hireling with
+  const answer = await t.eval(() => ({ ...document.querySelector('[data-testid="company-answer"]').dataset, text: document.querySelector('[data-testid="company-answer"]').textContent }));
+  t.assert(Number(answer.rooms) >= 40 && Number(answer.elite) >= Number(answer.rooms) && Number(answer.boss) > 0 && answer.text.includes(`${answer.rooms}% more to bring down`), `the hire screen says how much tougher enemies get (${answer.text})`);
   await t.screenshot('roster');
   const gold0 = (await t.state()).village.gold;
   await t.click('company-hire');

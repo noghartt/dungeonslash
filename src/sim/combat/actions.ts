@@ -4,6 +4,7 @@
  */
 import type { CreaturePartId, ImprovisedSkillId, ItemBaseId, SpellRequirementKind } from '../../data/ids';
 import { IMPROVISED_RULES, getSkill } from '../../data/skills';
+import { getSpell } from '../../data/spells';
 import type { BodyAnim, CombatCommand, CombatEventOf, Combatant, FailReason, Hero, SkillDef } from '../types';
 import { inflict, stressHeroBy } from './damage';
 import { applyStatus, fireTriggers, runAction, setRiposteProvider, skillAction } from './effects';
@@ -28,6 +29,7 @@ import {
   planIsHealing,
   planItem,
   planSkill,
+  noRoomToSummon,
   planSpell,
   preferTarget,
   spellCooldownKey,
@@ -349,6 +351,8 @@ function planFromQueue(f: Fight): Plan | null {
       const p = planSpell(f.state, f.hero, spellId, 'front', [], false, cmd.slot);
       if (!('failure' in p) && p.kind === 'spell') return withChosen(f, p, cmd.target);
       const failed: SpellRequirementKind[] = 'failure' in p ? p.failed : [];
+      // ADR 0030: refused for want of a place in the line (nothing was spent): say why
+      if (failed.length === 0 && noRoomToSummon(f.state, getSpell(spellId).effects)) say(f, 'info', P.COMPANY.noRoom);
       if (failed.length > 0) {
         emit(f, { type: 'spellFailed', actor: heroOf(f.state).id, spellId, failed });
         sayRaw(f, 'info', fill(P.SPELL.failed[0] as string, { name: failed.join(', ') }));

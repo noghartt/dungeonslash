@@ -8,9 +8,9 @@
 import { createSaveManager } from '../core/save';
 import type { KeyValueStorage, SaveManager } from '../core/save';
 import { createStore } from '../core/store';
-import { BODY_PARTS, isDungeonId, isHirelingClassId, isOriginId } from '../data/ids';
+import { BODY_PARTS, HIRELINGS_MAX, HIRELING_MAX_LEVEL, HIRELING_STRESS_MAX, isDungeonId, isHirelingClassId, isOriginId } from '../data/ids';
 import { emptyGameState } from '../sim/defaults';
-import { GAME_STATE_VERSION } from '../sim/types';
+import { GAME_STATE_VERSION, HERO_COMBATANT_ID } from '../sim/types';
 import { marketProblems } from '../sim/village/market';
 import type { GameState, RoomPhase, RunState } from '../sim/types';
 
@@ -80,14 +80,25 @@ export function validateGameState(data: unknown): string[] {
     problems.push(...marketProblems(v['market']));
   }
 
-  // post-MVP hirelings (ADR 0030): optional; when present, what the screens dereference must be there
-  const isHireling = (x: unknown): boolean => isObject(x) && typeof x['id'] === 'string' && typeof x['classId'] === 'string' && isHirelingClassId(x['classId']) && typeof x['name'] === 'string' && isCount(x['level']) && isCount(x['stress']) && isObject(x['parts']) && BODY_PARTS.every((p) => isObject((x['parts'] as Record<string, unknown>)[p]));
+  // post-MVP hirelings (ADR 0030): every company field is optional (a save from before them has none); what is
+  // there must be whole — the sim does arithmetic on it (XP, part HP, stress) and the screens dereference it.
   const party = s['party'];
-  if (party !== undefined && (!isObject(party) || !Array.isArray(party['members']) || !Array.isArray(party['order']) || !party['members'].every(isHireling))) problems.push('party malformed');
+  if (party !== undefined) problems.push(...partyProblems(party));
   if (isObject(v) && v['roster'] !== undefined) {
     const roster = v['roster'];
-    if (!isObject(roster) || !isCount(roster['rolledAt']) || !Array.isArray(roster['offers']) || !roster['offers'].every(isHireling)) problems.push('village.roster malformed');
+    if (!isObject(roster) || !isWhole(roster['rolledAt']) || !Array.isArray(roster['offers'])) problems.push('village.roster malformed');
+    else {
+      const seen = new Set<string>(isObject(party) && Array.isArray(party['members']) ? party['members'].flatMap((m) => (isObject(m) && typeof m['id'] === 'string' ? [m['id']] : [])) : []);
+      roster['offers'].forEach((o, i) => {
+        const why = hirelingProblem(o);
+        if (why) problems.push(`village.roster.offers[${i}]: ${why}`);
+        else if (seen.has((o as { id: string }).id)) problems.push(`village.roster.offers[${i}]: id "${(o as { id: string }).id}" is taken`);
+        else seen.add((o as { id: string }).id);
+      });
+    }
   }
+  if (isObject(last) && last['company'] !== undefined) problems.push(...fateProblems(last['company'], 'lastRun.company'));
+  if (isObject(s['run']) && s['run']['fallen'] !== undefined) problems.push(...fateProblems(s['run']['fallen'], 'run.fallen'));
 
   const h = s['hero'];
   if (h !== null) {
@@ -137,6 +148,63 @@ export function validateGameState(data: unknown): string[] {
     }
   }
   return problems;
+}
+
+// --- post-MVP hirelings (ADR 0030): the company in a save ----------------------------------------------------------
+
+const isWhole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+const PART_CONDITIONS: readonly unknown[] = ['ok', 'mangled', 'severed'];
+const COMPANY_FATES: readonly unknown[] = ['returned', 'dead', 'deserted', 'escaped', 'lost'];
+
+/** Why a value is not a `Hireling` the sim and the screens can work with, or null. */
+function hirelingProblem(x: unknown): string | null {
+  if (!isObject(x)) return 'not a hireling';
+  if (typeof x['id'] !== 'string' || x['id'] === '') return 'id missing';
+  if (x['id'] === HERO_COMBATANT_ID) return 'id is the hero\'s';
+  if (typeof x['classId'] !== 'string' || !isHirelingClassId(x['classId'])) return `class "${String(x['classId'])}" is not a hireling class`;
+  if (typeof x['name'] !== 'string' || x['name'] === '') return 'name missing';
+  if (!isWhole(x['level']) || x['level'] < 1 || x['level'] > HIRELING_MAX_LEVEL) return `level ${String(x['level'])}`;
+  for (const key of ['xp', 'expeditions', 'kills']) if (!isWhole(x[key])) return `${key} ${String(x[key])}`;
+  if (!isWhole(x['stress']) || x['stress'] > HIRELING_STRESS_MAX) return `stress ${String(x['stress'])}`;
+  const parts = x['parts'];
+  if (!isObject(parts)) return 'parts missing';
+  for (const part of BODY_PARTS) {
+    const p = parts[part];
+    if (!isObject(p) || !isWhole(p['hp']) || !PART_CONDITIONS.includes(p['condition'])) return `part ${part} malformed`;
+  }
+  return null;
+}
+
+/** `GameState.party`: at most HIRELINGS_MAX sound hirelings with ids of their own, and a formation made of them and the hero. */
+function partyProblems(party: unknown): string[] {
+  if (!isObject(party) || !Array.isArray(party['members']) || !Array.isArray(party['order'])) return ['party malformed'];
+  const out: string[] = [];
+  const members = party['members'];
+  if (members.length > HIRELINGS_MAX) out.push(`party of ${members.length} hirelings (at most ${HIRELINGS_MAX})`);
+  const ids = new Set<string>();
+  members.forEach((m, i) => {
+    const why = hirelingProblem(m);
+    if (why) out.push(`party.members[${i}]: ${why}`);
+    else if (ids.has((m as { id: string }).id)) out.push(`party.members[${i}]: id "${(m as { id: string }).id}" twice`);
+    else ids.add((m as { id: string }).id);
+  });
+  const seen = new Set<unknown>();
+  for (const id of party['order']) {
+    if (typeof id !== 'string' || (id !== HERO_COMBATANT_ID && !ids.has(id))) out.push(`party.order names "${String(id)}", who is not in the company`);
+    else if (seen.has(id)) out.push(`party.order names "${id}" twice`);
+    seen.add(id);
+  }
+  return out;
+}
+
+/** A list of `CompanyFate` records (the end screens print every field). */
+function fateProblems(list: unknown, where: string): string[] {
+  if (!Array.isArray(list)) return [`${where} malformed`];
+  const out: string[] = [];
+  list.forEach((f, i) => {
+    if (!isObject(f) || typeof f['name'] !== 'string' || typeof f['classId'] !== 'string' || !isHirelingClassId(f['classId']) || !isWhole(f['level']) || !COMPANY_FATES.includes(f['fate'])) out.push(`${where}[${i}] malformed`);
+  });
+  return out;
 }
 
 /**

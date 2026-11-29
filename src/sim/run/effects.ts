@@ -14,6 +14,7 @@ import { consumeItems, countItems } from '../inventory';
 import { treatWoundWithItem } from '../body';
 import type { DeathCause, Effect, EncounterInstance, GameState, ItemInstance, RunEvent, StatusInstance, TimedBonus } from '../types';
 import { damageHero, genCtx, healHero, heroOf, heroStress, lightRun, statsOf, traumaHero, woundHero, xpHero } from './hero';
+import { feedCompany } from '../party';
 import { effectiveLight } from '../dungeon/checks';
 import { findEncounterDef } from '../dungeon/enemy-data';
 import { rollEncounter } from '../dungeon/encounter';
@@ -38,6 +39,8 @@ export interface EffectEnv {
   extract?: boolean;
   /** Set when the hero died. */
   dead?: DeathCause;
+  /** post-MVP hirelings (ADR 0030): ids of the hirelings who ate with the hero in a `feed` effect of this env. */
+  companyFed?: string[];
 }
 
 export function newEnv(cause: DeathCause, damageScale = 1): EffectEnv {
@@ -164,6 +167,10 @@ export function applyEffect(state: GameState, effect: Effect, env: EffectEnv): v
         run.hunger.starving = false;
         run.hunger.nextMealAt = rng.int(5, 7);
         ev.push({ type: 'hunger', ate: true, starving: false, rationsLeft: countItems(hero, 'ration') });
+        // ADR 0030: the hunger clock is the company's too — whenever the hero eats (a ration from the pack before the
+        // meal is due, the meal of a rest), every hireling eats a ration or goes hungry. `env.companyFed` tells a rest
+        // who ate, so it charges nobody twice.
+        env.companyFed = feedCompany(state, ev);
       }
       return;
     case 'coatWeapon': {

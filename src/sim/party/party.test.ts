@@ -7,9 +7,9 @@ import { HIRELINGS_MAX, HIRELING_CLASSES } from '../../data/ids';
 import type { RoomType } from '../../data/ids';
 import { getHirelingClass } from '../../data/hirelings';
 import { availableMoves, getNode } from '../dungeon/level';
-import { countItems, stow } from '../inventory';
+import { carriedItems, consumeItems, countItems, stow } from '../inventory';
 import { createItem } from '../items';
-import { advanceCombat, checkInvariants, createBot, enterDungeon, extract, moveTo, newGame, playExpedition, resolveRoom, returnToVillage, botStep } from '../run';
+import { advanceCombat, checkInvariants, createBot, enterDungeon, extract, moveTo, newGame, playExpedition, resolveRoom, returnToVillage, botStep, useItem } from '../run';
 import { die } from '../run/flow';
 import { fallenRecord } from '../run/permadeath';
 import { HERO_COMBATANT_ID } from '../types';
@@ -20,6 +20,7 @@ import {
   HIRELING_XP_SHARE,
   HUNGRY_STRESS,
   REST_FED,
+  REST_UNFED,
   VILLAGE_STRESS_RELIEF,
   canChangeFormation,
   companyRoster,
@@ -64,6 +65,15 @@ function hireAll(state: GameState): Hireling[] {
 
 function give(state: GameState, baseId: Parameters<typeof createItem>[0], count: number): void {
   for (let i = 0; i < count; i++) ok(stow(state.hero!, createItem(baseId, { rng: { a: 1, b: 2, c: 3, d: 4 }, ids: state.ids })));
+}
+
+/** Leave the hero carrying exactly `n` rations. */
+function setRations(state: GameState, n: number): void {
+  const hero = state.hero!;
+  const have = countItems(hero, 'ration');
+  if (have > n) ok(consumeItems(hero, 'ration', have - n));
+  else give(state, 'ration', n - have);
+  expect(countItems(hero, 'ration')).toBe(n);
 }
 
 /** Make the next reachable room a given type (test-only map surgery) and enter it. */
@@ -262,9 +272,9 @@ describe('food and rest', () => {
     expect(checkInvariants(s)).toEqual([]);
   });
 
-  it('a rest with a ration each mends the company; the hero\'s meal alone leaves them a thin rest', () => {
+  it('a rest with a ration each mends the company, charged once; the hero\'s meal alone leaves them a thin rest', () => {
     const s = game(5);
-    const [a, b] = hireAll(s);
+    hireAll(s);
     ok(dismiss(s, partyMembers(s)[2]!.id));
     ok(enterDungeon(s, 'ossuary'));
     for (const m of partyMembers(s)) {
@@ -272,8 +282,7 @@ describe('food and rest', () => {
       m.stress = 50;
     }
     const hero = s.hero!;
-    give(s, 'ration', Math.max(0, 2 - countItems(hero, 'ration')));
-    expect(countItems(hero, 'ration')).toBe(2); // one for the hero, one for the first hireling
+    setRations(s, 2); // one for the hero, one for the first hireling
     enter(s, 'rest');
     const events = ok(resolveRoom(s, 'rest'));
     expect(countItems(hero, 'ration')).toBe(0);
@@ -282,11 +291,72 @@ describe('food and rest', () => {
     const unfed = findHireling(s, order[1]!)!;
     expect(fed.stress).toBe(50 + REST_FED.stress);
     expect(fed.parts.torso.hp).toBeGreaterThan(3 + 10);
-    expect(unfed.stress).toBeGreaterThan(fed.stress);
+    // the other went hungry at the meal, then slept thin
+    expect(unfed.stress).toBe(50 + HUNGRY_STRESS + REST_UNFED.stress);
     expect(unfed.parts.torso.hp).toBeLessThan(fed.parts.torso.hp);
-    expect(logs(events).some((t) => t.includes('Only 1 of your 2 hirelings'))).toBe(true);
-    void a;
-    void b;
+    expect(logs(events).some((t) => t.includes('Only 1 of your 2 hirelings sleeps fed'))).toBe(true);
+
+    // enough for everyone: exactly one ration each leaves the bags, nobody is charged twice
+    const full = game(5);
+    hireAll(full);
+    ok(enterDungeon(full, 'ossuary'));
+    setRations(full, 6);
+    for (const m of partyMembers(full)) m.stress = 50;
+    enter(full, 'rest');
+    const out = ok(resolveRoom(full, 'rest'));
+    expect(countItems(full.hero!, 'ration')).toBe(6 - 4);
+    for (const m of partyMembers(full)) expect(m.stress).toBe(50 + REST_FED.stress);
+    expect(logs(out).some((t) => t.includes('goes hungry') || t.includes('go hungry'))).toBe(false);
+  });
+
+  it('a ration eaten from the pack before the meal is due feeds the company too: the shared clock cannot be reset on one mouth', () => {
+    const s = game(5);
+    hireAll(s);
+    ok(dismiss(s, partyMembers(s)[2]!.id));
+    ok(enterDungeon(s, 'ossuary'));
+    const hero = s.hero!;
+    const ration = (): string => carriedItems(hero).find((i) => i.baseId === 'ration')!.id;
+    const order = formation(s).filter((id) => id !== HERO_COMBATANT_ID);
+    const [first, second] = order.map((id) => findHireling(s, id)!) as [Hireling, Hireling];
+
+    // rations for all three: one each, nobody the worse
+    setRations(s, 4);
+    s.run!.hunger.roomsSinceMeal = 3;
+    let events = ok(useItem(s, ration()));
+    expect(s.run!.hunger.roomsSinceMeal).toBe(0);
+    expect(countItems(hero, 'ration')).toBe(1);
+    expect([first.stress, second.stress]).toEqual([0, 0]);
+    expect(logs(events).some((t) => t.includes('The company eats: 2 rations'))).toBe(true);
+
+    // partial supplies: the hero's ration and one more — the first in the line eats, the second goes hungry
+    setRations(s, 2);
+    s.run!.hunger.roomsSinceMeal = 3;
+    events = ok(useItem(s, ration()));
+    expect(countItems(hero, 'ration')).toBe(0);
+    expect(first.stress).toBe(0);
+    expect(second.stress).toBe(HUNGRY_STRESS);
+    expect(second.parts.torso.hp).toBeLessThan(hirelingPartMax(second).torso);
+    expect(logs(events).some((t) => t.includes(`${second.name} goes hungry`))).toBe(true);
+
+    // only the hero's own ration, again and again: every time he eats alone, the line pays
+    for (let i = 1; i <= 2; i++) {
+      setRations(s, 1);
+      ok(useItem(s, ration()));
+      expect(first.stress).toBe(i * HUNGRY_STRESS);
+      expect(second.stress).toBe((i + 1) * HUNGRY_STRESS);
+    }
+    expect(checkInvariants(s)).toEqual([]);
+
+    // in Gravenhold nobody is on the march: a ration eaten there is the hero's own business
+    const home = game(5);
+    hireAll(home);
+    setRations(home, 3);
+    const before = partyMembers(home).map((m) => m.stress);
+    const r = useItem(home, carriedItems(home.hero!).find((i) => i.baseId === 'ration')!.id);
+    if (r.ok) {
+      expect(countItems(home.hero!, 'ration')).toBe(2);
+      expect(partyMembers(home).map((m) => m.stress)).toEqual(before);
+    }
   });
 });
 

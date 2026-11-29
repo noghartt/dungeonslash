@@ -6,7 +6,7 @@ import { nextId } from '../../core/ids';
 import { seedRng } from '../../core/rng';
 import { ATTRIBUTES, BODY_PARTS, BODY_PART_ROLE, EYES, HIRELINGS_MAX, HIRELING_STRESS_MAX, MAX_ENEMIES } from '../../data/ids';
 import type { BodyPartId, CreatureId, Rank, SkillId } from '../../data/ids';
-import { getEnemy } from '../../data/enemies';
+import { getEnemy, tunedLevel } from '../../data/enemies';
 import { findHirelingClass } from '../../data/hirelings';
 import { getStatusDef } from '../../data/skills';
 import { zeroStats } from '../defaults';
@@ -32,7 +32,7 @@ import { emit, heroOf, partOf, rngOf, sumHp, trunkOf } from './fight';
 import type { Fight } from './fight';
 import { blindPenalty, clampHeroBody, heroHitWeight, heroPartMaxHp, heroStats, heroTotalHp } from './peers';
 import { layersOf, speedOf } from './stats';
-import { COMPANY_BOSS_BACK_SHARE, COMPANY_ENEMY_HP_PCT, COMPANY_LEVEL_STEP, ENEMY_DAMAGE_MULT, ENEMY_HP_MULT, HIRELING_ATTRIBUTE_PER_LEVEL, HIRELING_BROKEN, START_GAUGE_ROLL } from './tuning';
+import { COMPANY_BOSS_BACK_SHARE, COMPANY_ENEMY_HP_PCT, COMPANY_LEVEL_STEP, COMPANY_OUT_OF_DEPTH_MIN, COMPANY_STACK, ENEMY_DAMAGE_MULT, ENEMY_HP_MULT, HIRELING_ATTRIBUTE_PER_LEVEL, HIRELING_BROKEN, START_GAUGE_ROLL } from './tuning';
 
 /** Names of the hero's parts in logs and on plates. */
 export const HERO_PART_NAMES: Record<BodyPartId, string> = {
@@ -285,21 +285,43 @@ function placeParty(state: CombatState, heroC: Combatant, context: CombatContext
 }
 
 /**
- * ADR 0030: how much more HP a creature of the dungeon has because of the company that walked in (1 = none).
- * Counted once, from the hirelings the fight began with (`CombatContext.party`), so it never moves in mid-fight.
+ * ADR 0030, "the dungeon answers numbers": the percent by which ONE hireling standing in a fight hardens every
+ * creature of a tier — the tier's share times the hireling's weight (grown with level; at a boss a back-liner counts
+ * for less: who is answered there is who stands in its way). The hire screen shows exactly this before the player
+ * signs.
  */
-export function companyHpMult(context: CombatContext, def: EnemyDef): number {
-  let heads = 0;
-  for (const m of (context.party?.members ?? []).slice(0, HIRELINGS_MAX)) {
-    // a boss is answered by who stands in its way: a back-liner counts for less there (COMPANY_BOSS_BACK_SHARE)
-    const grown = 1 + COMPANY_LEVEL_STEP * (Math.max(1, Math.floor(m.level)) - 1);
-    heads += grown * (def.tier === 'boss' && findHirelingClass(m.classId)?.line === 'back' ? COMPANY_BOSS_BACK_SHARE : 1);
+export function companyAnswerPct(m: Pick<Hireling, 'classId' | 'level'>, tier: EnemyDef['tier'], place?: Pick<CombatContext, 'dungeon' | 'depth'>): number {
+  const level = Math.max(1, Math.floor(m.level));
+  const grown = 1 + COMPANY_LEVEL_STEP * (level - 1);
+  const line = tier === 'boss' && findHirelingClass(m.classId)?.line === 'back' ? COMPANY_BOSS_BACK_SHARE : 1;
+  // out of their depth: a hireling below the level the place is tuned for is answered with less, down to a floor
+  const depth = place ? Math.max(COMPANY_OUT_OF_DEPTH_MIN, Math.min(1, level / Math.max(1, tunedLevel(place.dungeon, place.depth, 'rooms')))) : 1;
+  return COMPANY_ENEMY_HP_PCT[tier] * grown * line * depth;
+}
+
+/**
+ * ADR 0030: how hard the creatures of the dungeon are to hurt right now because of the company — every packet of HP
+ * damage to an enemy is divided by this (1 = nobody of the company stands; 1.45 = it takes 45 % more to bring them
+ * down). Counted from the hirelings STANDING at this moment, the heaviest head whole and the next ones for less
+ * (`COMPANY_STACK`): when a hireling falls, what they drew falls away with them, so a hero whose company is dead
+ * never fights fatter enemies than a hero who came alone.
+ */
+export function companyHardening(state: CombatState, target: Pick<Combatant, 'side' | 'tier'>): number {
+  if (target.side !== 'enemy') return 1;
+  let heads: number[] | null = null;
+  for (const c of state.combatants) {
+    if (!c.alive || c.kind !== 'hireling' || !c.classId) continue;
+    (heads ??= []).push(companyAnswerPct({ classId: c.classId, level: c.level }, target.tier, state.context));
   }
-  return heads > 0 ? 1 + (COMPANY_ENEMY_HP_PCT[def.tier] * heads) / 100 : 1;
+  if (!heads) return 1;
+  heads.sort((x, y) => y - x);
+  let pct = 0;
+  heads.slice(0, HIRELINGS_MAX).forEach((h, i) => (pct += h * (COMPANY_STACK[i] ?? 0)));
+  return 1 + pct / 100;
 }
 
 /** A creature of `def` at `level`: HP and damage scaled by `EnemyDef.scaling`, parts split by `hpShare`. */
-export function buildCreature(def: EnemyDef, level: number, rank: Rank, side: CombatSide, kind: 'enemy' | 'summon', ids: IdSource, hpMult = 1): Combatant {
+export function buildCreature(def: EnemyDef, level: number, rank: Rank, side: CombatSide, kind: 'enemy' | 'summon', ids: IdSource): Combatant {
   const lvl = Math.max(1, Math.floor(level));
   const stats = zeroStats();
   stats.speed = 100;
@@ -307,7 +329,7 @@ export function buildCreature(def: EnemyDef, level: number, rank: Rank, side: Co
   for (const [key, value] of Object.entries(def.stats)) {
     if (typeof value === 'number') stats[key as keyof typeof stats] = value;
   }
-  const hpScale = ENEMY_HP_MULT[def.tier] * (1 + (def.scaling.hpPct / 100) * (lvl - 1)) * hpMult;
+  const hpScale = ENEMY_HP_MULT[def.tier] * (1 + (def.scaling.hpPct / 100) * (lvl - 1));
   const dmgScale = ENEMY_DAMAGE_MULT[def.tier] * (1 + (def.scaling.damagePct / 100) * (lvl - 1));
   const maxHp = Math.max(1, Math.round((def.stats.maxHp ?? 1) * hpScale));
   stats.maxHp = maxHp;
@@ -440,7 +462,7 @@ export function buildCombat(hero: Hero, encounter: EncounterInstance, context: C
   for (const e of wanted) {
     const def = getEnemy(e.id as CreatureId);
     if (count >= MAX_ENEMIES || rank + def.size - 1 > 4) continue;
-    state.combatants.push(buildCreature(def, e.level, rank as Rank, 'enemy', 'enemy', ctx.ids, companyHpMult(context, def)));
+    state.combatants.push(buildCreature(def, e.level, rank as Rank, 'enemy', 'enemy', ctx.ids));
     rank += def.size;
     count += 1;
   }
