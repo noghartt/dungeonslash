@@ -174,6 +174,9 @@ const WARNING_FIX_BY_ID: Readonly<Record<string, WarningFix>> = {
   low_hp: { label: 'Surgeon', kind: 'shop', building: 'surgeon' },
   afflicted: { label: 'Chapel', kind: 'shop', building: 'chapel' },
   stressed: { label: 'Chapel', kind: 'shop', building: 'chapel' },
+  // post-MVP hirelings (ADR 0030)
+  company_unpaid: { label: 'Company', kind: 'character', tab: 'company' },
+  company_rations: { label: 'Market', kind: 'shop', building: 'market' },
 };
 
 const DEFAULT_FIX: WarningFix = { label: 'Vault', kind: 'stash' };

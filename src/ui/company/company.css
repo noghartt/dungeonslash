@@ -1,0 +1,417 @@
+/* The company (post-MVP hirelings, ADR 0030): the character screen's Company tab (628 × 316) and the strips that
+   show the party elsewhere (village hero panel, run HUD, Gate). 640 × 360 virtual pixels, --ds-* colours only. */
+
+.co-tab {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 0;
+  padding: 5px 6px 4px;
+}
+.co-col {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 6px;
+}
+.co-col + .co-col {
+  border-left: 1px solid var(--ds-stone-600);
+}
+.co-line {
+  flex: none;
+  width: 196px;
+  padding-left: 0;
+}
+.co-detail {
+  flex: 1;
+}
+.co-roster {
+  flex: none;
+  width: 178px;
+  padding-right: 0;
+}
+.co-line__hint {
+  line-height: 9px;
+  white-space: normal;
+}
+.co-rows {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.co-row,
+.co-offer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 40px;
+  padding: 2px 3px;
+  background: var(--ds-ink);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+}
+.co-row--hero {
+  min-height: 26px;
+  box-shadow: inset 0 0 0 1px var(--ds-gold-dim);
+}
+.co-row--empty {
+  min-height: 22px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--ds-stone-800, var(--ds-stone-700));
+}
+.co-row--selected,
+.co-offer--selected {
+  box-shadow: inset 0 0 0 1px var(--ds-gold);
+}
+.co-row__rank {
+  flex: none;
+  width: 9px;
+  text-align: center;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  color: var(--ds-gold);
+}
+.co-row__pick,
+.co-offer__pick {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.co-row__pick:focus-visible,
+.co-offer__pick:focus-visible {
+  outline: 1px solid var(--ds-gold);
+  outline-offset: 1px;
+}
+.co-row__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 9px;
+  white-space: normal;
+}
+.co-row__name {
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--ds-bone-bright);
+}
+.co-row__moves {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.co-row__moves .ds-btn {
+  min-width: 18px;
+  padding: 1px 3px;
+}
+.co-portrait {
+  flex: none;
+  box-shadow: 0 0 0 1px var(--ds-stone-600);
+  background: var(--ds-coal);
+}
+.co-line__foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 3px;
+  border-top: 1px solid var(--ds-stone-600);
+  line-height: 9px;
+  white-space: normal;
+}
+
+/* ---- whoever is selected */
+.co-detail--none {
+  align-items: center;
+  justify-content: center;
+}
+.co-detail__head {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.co-detail__who {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 9px;
+}
+.co-detail__name {
+  color: var(--ds-bone-bright);
+  line-height: 13px;
+}
+.co-detail__text,
+.co-detail__role {
+  margin: 0;
+  line-height: 9px;
+  white-space: normal;
+}
+.co-detail__grid {
+  display: flex;
+  gap: 8px;
+}
+.co-detail__body {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.co-detail__side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.co-part {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 11px;
+}
+.co-part__label {
+  width: 44px;
+  color: var(--ds-bone-dim);
+}
+.co-part__armor {
+  width: 18px;
+  color: var(--ds-bone-dim);
+}
+.co-kit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.co-kit__item {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ds-ink);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-600);
+  cursor: help;
+}
+.co-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 6px;
+  line-height: 9px;
+}
+.co-skills {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 9px;
+  white-space: normal;
+}
+.co-detail__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 9px;
+  white-space: normal;
+}
+
+/* ---- for hire / field care */
+.co-offer {
+  min-height: 42px;
+}
+.co-roster__none {
+  padding: 6px 2px;
+  line-height: 9px;
+  white-space: normal;
+}
+.co-message {
+  position: absolute;
+  left: 208px;
+  right: 190px;
+  bottom: 22px;
+  padding: 2px 4px;
+  line-height: 9px;
+  white-space: normal;
+  background: var(--ds-void);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-600);
+  pointer-events: none;
+}
+.co-message--ok {
+  color: var(--ds-bone-bright);
+}
+.co-message--bad {
+  color: var(--ds-blood-bright);
+  box-shadow: inset 0 0 0 1px var(--ds-blood-700);
+}
+
+/* ---- the company at a glance: village hero panel, exploration strip, end screens */
+.co-strip {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 20px;
+  padding: 2px 3px;
+  border: 0;
+  border-top: 1px solid var(--ds-stone-600);
+  background: none;
+  color: var(--ds-bone);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.co-strip:focus-visible {
+  outline: 1px solid var(--ds-gold);
+  outline-offset: -1px;
+}
+@media (hover: hover) {
+  .co-strip:hover {
+    background: var(--ds-ink);
+  }
+  .co-hud:hover {
+    box-shadow: inset 0 0 0 1px var(--ds-gold-dim);
+  }
+}
+.co-strip__label {
+  flex: none;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-bone-dim);
+}
+.co-strip__none {
+  color: var(--ds-bone-dim);
+  line-height: 9px;
+  white-space: normal;
+}
+.co-strip__members {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.co-strip__wages {
+  margin-left: auto;
+  flex: none;
+  white-space: nowrap;
+}
+.co-chip {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--ds-stone-600);
+  background: var(--ds-coal);
+}
+.co-chip__face {
+  position: absolute;
+  left: 1px;
+  top: -6px;
+  box-shadow: none;
+  background: none;
+}
+.co-chip__name {
+  display: none;
+}
+.co-chip .co-mini {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+.co-mini {
+  position: relative;
+  display: block;
+  height: 3px;
+  background: var(--ds-void);
+}
+.co-mini > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+}
+.co-mini--hp > span {
+  background: var(--ds-blood);
+}
+.co-mini--stress {
+  height: 2px;
+}
+.co-mini--stress > span {
+  background: var(--ds-stress);
+}
+.co-hud {
+  appearance: none;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+  padding: 1px 3px;
+  border: 0;
+  background: var(--ds-ink);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-600);
+  cursor: pointer;
+}
+.co-hud__one {
+  width: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.co-hud__one--low .co-mini--hp {
+  box-shadow: 0 0 0 1px var(--ds-blood-bright);
+}
+.co-fates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  line-height: 9px;
+  white-space: normal;
+}
+.co-fates__label {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-bone-dim);
+}
+.co-fate--ok {
+  color: var(--ds-bone);
+}
+.co-fate--warn {
+  color: var(--ds-stress);
+}
+.co-fate--bad {
+  color: var(--ds-blood-bright);
+}
+
+/* the Gate's Prepare row: the company button takes a line of its own under Vault / Market / Hero */
+.ds-gate__prep-company {
+  grid-column: 1 / -1;
+}

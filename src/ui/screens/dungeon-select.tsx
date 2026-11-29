@@ -14,6 +14,9 @@ import { Button, Icon, Modal, Panel } from '../base';
 import { LOCKED_HINT, SEALED_HINT, dungeonName, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot } from '../village';
 import type { WarningFix } from '../village';
 import '../village/village.css';
+// post-MVP hirelings (ADR 0030)
+import { companyLabel } from '../company/model';
+import '../company/company.css';
 
 function runFix(fix: WarningFix): void {
   if (fix.kind === 'stash') {
@@ -316,6 +319,10 @@ export function DungeonSelectScreen(_props: ScreenProps) {
               </Button>
               <Button testid="dungeon_select-open-character" size="small" onClick={() => navigate('character', { tab: 'gear' })}>
                 Hero
+              </Button>
+              {/* post-MVP hirelings (ADR 0030): who marches with you, who is for hire, the order of the line */}
+              <Button testid="dungeon_select-open-company" size="small" class="ds-gate__prep-company" onClick={() => navigate('character', { tab: 'company' })}>
+                {companyLabel(s)}
               </Button>
             </div>
           </div>

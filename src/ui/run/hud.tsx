@@ -17,6 +17,8 @@ import { Button, Icon, Tooltip, inputKind } from '../base';
 import { openEquipment, useEquipmentHotkey } from '../equipment/hotkey';
 import { BAND_NAMES, BAND_STEPS, afflictionName, bandLines, dungeonName, partName, plural, virtueName, woundName } from './labels';
 import { hudModel } from './model';
+// post-MVP hirelings (ADR 0030): the party summary of the strip (nothing when the hero marches alone)
+import { CompanyHud } from '../company/strip';
 import type { HudModel, HudWarning } from './model';
 
 const WARNING_ICONS: Record<HudWarning['id'], UiIconName> = {
@@ -155,6 +157,7 @@ export function RunHud({ extra }: { extra?: ComponentChildren }) {
         </span>
         <Counter icon="gold" value={<span data-testid="hud-gold" data-gold={m.gold}>{m.gold}</span>} testid="hud-gold-counter" title="Gold carried" tip="Coins take space and are lost on death unless they sit in the secure pouch. Banked on return." />
         <HeroSummary m={m} />
+        <CompanyHud />
         {m.buffs.length > 0 && (
           <span class="run-hud__buffs" data-testid="hud-buffs">
             {m.buffs.map((b) => (

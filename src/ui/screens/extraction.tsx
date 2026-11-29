@@ -15,6 +15,7 @@ import { Button, Panel } from '../base';
 import { repaymentText, EXTRACTION_METHODS, conditionName, dungeonName, plural, splitScars, traumaName, woundName } from '../run/labels';
 import { summaryRows } from '../run/model';
 import { Haul, StatLine } from '../run/summary';
+import { CompanyFates } from '../company/strip';
 import '../run/run.css';
 
 // home: the same Gravenhold under the blood moon as the hub (ui-village's scene), nothing highlighted
@@ -57,6 +58,7 @@ export function ExtractionScreen(_props: ScreenProps) {
                 {[...scars.wounds.map((w) => woundName(w as never)), ...scars.conditions.map((c) => `${conditionName(c)} (wears off)`), ...last.traumasGained.map((t) => `${traumaName(t)} (trauma)`)].join(', ') || 'no new scars'}
               </StatLine>
             </div>
+            <CompanyFates fates={last.company} testid="extraction-company" />
           </>
         ) : (
           <p class="ds-dim">The summary of the haul goes here.</p>
