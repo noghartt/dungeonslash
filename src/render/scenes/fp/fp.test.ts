@@ -140,6 +140,8 @@ describe('enemy billboards', () => {
     expect(billboardOf('vicar_sanguis', 'beast')).toBe('vicar_sanguis_beast');
     expect(billboardOf('vicar_sanguis')).toBe('vicar_sanguis');
     expect(billboardOf('ghoul', 'nonsense')).toBe('ghoul');
+    expect(billboardOf('no_such_creature')).toBe('skeleton_soldier');
+    expect(enemySprite('no_such_creature', { rank: 2, pose: 'idle', tMs: 0 }).buf.w).toBeGreaterThan(4);
     expect(enemyHeight('vicar_sanguis', 'beast')).toBeGreaterThan(enemyHeight('vicar_sanguis'));
     // the beast fills the frame: it stands on the axis, nearer than its rank
     expect(enemyCentred('vicar_sanguis', 1, 'beast')).toBe(true);

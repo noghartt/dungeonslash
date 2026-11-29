@@ -46,7 +46,8 @@ const FALLBACK = 'skeleton_soldier';
  */
 export function billboardOf(defId: string | undefined, form?: string): FpEnemyId {
   if (defId && form && isFpEnemy(`${defId}_${form}`)) return `${defId}_${form}` as FpEnemyId;
-  return (defId ?? FALLBACK) as FpEnemyId;
+  // a creature the registry does not know (a save from another build) is drawn, not thrown on
+  return (defId && isFpEnemy(defId) ? defId : FALLBACK) as FpEnemyId;
 }
 
 const rankIndex = (rank: number): FpRank => Math.max(0, Math.min(3, Math.round(rank) - 1)) as FpRank;
@@ -83,7 +84,7 @@ export interface EnemyClip {
 }
 
 export function enemyClip(defId: string | undefined, pose: EnemyPose, form?: string): EnemyClip {
-  const c = fpActorClip(billboardOf(defId, form), pose);
+  const c = fpActorClip(billboardOf(defId, form), pose, form);
   return { ms: c.ms, impactMs: c.impactMs ?? c.releaseMs ?? 0, frames: c.frames ?? Math.max(1, Math.round(c.ms / 100)), loop: c.loop ?? (pose === 'idle' || pose === 'block') };
 }
 
