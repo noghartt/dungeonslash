@@ -27,26 +27,32 @@ are lost exactly as in standard; then, in permadeath, `dieForGood`: no patch-up,
 trauma (there is no one left to carry it). The run ends `dead`, `RunSummary.permadeath = true`, the log says "No one
 comes down for you. The dead stay dead." `returnToVillage` refuses a fallen hunt. `isFallen(state)` (permadeath +
 hero + run `dead`) and `fallenRecord(state)` (the Graveyard entry: name, origin, level, dungeon, depth, cause, killer,
-expeditions incl. the fatal one, kills; id = `seed:runId`) are pure.
+expeditions incl. the fatal one, kills; id = the hunt's `huntId`, see below) are pure.
 
 **Hunt identity.** A permadeath hunt carries `GameState.huntId?: string`, made by the APP (`newHuntId()`:
 `crypto.randomUUID`, with a fallback) in `game.newGame` and passed to the sim through `NewGameOptions.huntId` (the sim
 stays deterministic; a seed is not an identity: `?seed=N` makes the same seed twice). `game.loadState` gives a
 permadeath state without one a fresh id. Burials and tombstones key on it (`huntKey`: `huntId`, fallback seed + run id).
 
-**Burial in the app** (`src/app/graveyard.ts`, wired in `bootstrap.ts`). The Graveyard key `ds.graveyard` holds
-`{ version: 1, fallen: FallenHero[], buried: string[] }`: entries newest first (at most 50, one per hunt, the first
-date kept) and tombstones (hunt ids, at most 500). `createPermadeathGuard` gives the shell three rules:
-* `bury(state)`, on every store commit (synchronously: the save is gone in the same tick as the fatal
+**Burial in the app** (`src/app/graveyard.ts`, wired in `bootstrap.ts`). Two places hold tombstones:
+* the **save slot** `ds.save` itself: on a permadeath death it is REPLACED by `{ "buried": huntId }` (not merely
+  removed). The tombstone is smaller than any save it replaces, so the write fits even when storage is full. Boot reads
+  the slot raw (`readSaveSlot`) and treats a tombstone as no save (nothing loaded, nothing quarantined as corrupt);
+* the **Graveyard** key `ds.graveyard`: `{ version: 1, fallen: FallenHero[], buried: string[] }`, entries newest first
+  (at most 50, one per hunt, the first date kept) and tombstones (hunt ids, at most 500). A refused write (quota) is
+  kept in memory, merged into every read and retried on the next burial check.
+
+`createPermadeathGuard` gives the shell three rules:
+* `bury(state)`, on every store commit (synchronously: the slot is a tombstone in the same tick as the fatal
   `advanceCombat`, before the battle scene has finished) and at the top of `saveNow` (autosave, page hide,
-  `__ds.save()`): for a fallen hunt, write the entry AND its tombstone FIRST, then clear `ds.save` **only if the stored
-  save is that hunt** (same `huntId`), so a new hunt started in another tab is never erased by a tab sitting on an old
-  death screen.
-* `maySave(state)`: never a fallen hunt, never a permadeath hunt whose id has a tombstone. So a second tab still
-  holding the living hunt cannot write it back on page hide or autosave, and boot does not load a buried hunt.
-* `buriedElsewhere(state)`: on the `storage` event for the Graveyard key, a tab whose living hunt was buried elsewhere
-  drops it (`game.forgetHunt()`) and shows the title.
-A refused Graveyard write (quota) is kept in memory, merged into every read and retried with the next write.
+  `__ds.save()`). Order: **slot tombstone first** — written only if the slot holds this hunt (same `huntId`), nothing,
+  or an older tombstone, so a new hunt saved by another tab is never touched — **then** the Graveyard entry and its
+  tombstone (or the retry of a refused one).
+* `maySave(state)`: never a fallen hunt, never a permadeath hunt whose id is the slot's tombstone or in the Graveyard's
+  tombstones. Every save write checks it, so a second tab still holding the living hunt cannot write it back (even if
+  the Graveyard write failed under quota), and boot does not load a buried hunt.
+* `buriedElsewhere(state)`: on the `storage` event for the slot or the Graveyard, a tab whose living hunt was buried
+  elsewhere drops it (`game.forgetHunt()`) and shows the title.
 
 The death screen shows the permadeath variant (what stays below forever, the epitaph, "Rest in the dark" →
 `game.buryHero()`, which empties the session state and shows the title). A reload anywhere after the death finds no
@@ -75,12 +81,18 @@ palette, ink outline), shown at 2× in a 28 px target (fingertip-sized, ADR 0027
 * Standard play is byte-for-byte unchanged: no field on a standard save, `die` takes the old path; `sim:balance` and
   `sim:expeditions` are not affected (they never set the mode).
 * Permadeath forgives nothing, by design: a crash or a refused storage write after the death still leaves no save
-  (the save is cleared before anything else is attempted). If storage refuses the Graveyard write, the session still
-  shows the entry but it is not kept.
+  (the slot becomes the tombstone before anything else is attempted). If storage refuses the Graveyard write, the
+  slot tombstone still guards the hunt and the session keeps the entry in memory, retrying it on the next burial
+  check; it is lost only if the tab closes before a write succeeds.
 * The whole save goes, village and stash included (ADR 0007's open idea of "new hero, stash kept" is not taken):
   one hunt, one grave. Revisit if players want a legacy village.
+* **Known limitation: the cross-tab check-then-act race.** localStorage has no transactions and a page-hide save must
+  be synchronous, so there is no lock: if tab B checks `maySave` and tab A writes the tombstone within the same few
+  milliseconds, B's write can land after A's. Two tabs of one hunt acting in the same instant is accepted as out of
+  scope (no locking is added).
 * The conditional erase trusts the save on disk: a hunt that dies within the 250 ms autosave delay of its creation
-  (only reachable through debug hooks) leaves the save the tab had written before it, which is a different hunt.
+  (only reachable through debug hooks) leaves the save the tab had written before it, which is a different hunt (the
+  Graveyard tombstone still guards the dead one).
 * The Graveyard is capped at 50 and lives outside the save; clearing site data clears it.
 * The changelog is hand-written: a release must add its entry and bump `package.json` together (the test fails
   otherwise).

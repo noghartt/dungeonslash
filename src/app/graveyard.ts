@@ -10,10 +10,11 @@
  */
 import { signal } from '@preact/signals';
 import { defaultStorage } from '../core/save';
-import type { KeyValueStorage, SaveManager } from '../core/save';
+import type { KeyValueStorage } from '../core/save';
 import { isDungeonId, isOriginId } from '../data/ids';
 import { fallenRecord, isFallen, isPermadeath } from '../sim/run/permadeath';
 import type { DeathCause, FallenHero, GameState } from '../sim/types';
+import { GAME_SAVE_KEY } from './store';
 
 export const GRAVEYARD_KEY = 'ds.graveyard';
 /** Entries kept, newest first; older ones are forgotten (the record stays small). */
@@ -77,6 +78,8 @@ export interface Graveyard {
   record(entry: FallenHero): FallenHero[];
   /** Is the hunt with this id buried (here or in another tab)? */
   isBuried(huntId: string): boolean;
+  /** Retry writing what a refused write left in memory; true when nothing is pending any more. */
+  flush(): boolean;
 }
 
 interface Stored {
@@ -110,29 +113,41 @@ export function createGraveyard(storage: KeyValueStorage = defaultStorage()): Gr
     return { fallen, buried };
   };
 
+  const write = (): Stored => {
+    const next = merged();
+    try {
+      storage.setItem(GRAVEYARD_KEY, JSON.stringify({ version: GRAVEYARD_VERSION, fallen: next.fallen, buried: next.buried }));
+      pendingFallen = [];
+      pendingBuried = [];
+    } catch {
+      // kept in memory: this session still shows it and refuses to save the hunt; the next write retries
+    }
+    return next;
+  };
+
   return {
     load: () => merged().fallen,
     record(entry) {
       pendingFallen = [entry, ...pendingFallen.filter((e) => e.id !== entry.id)];
       pendingBuried = [entry.id, ...pendingBuried.filter((x) => x !== entry.id)];
-      const next = merged();
-      try {
-        storage.setItem(GRAVEYARD_KEY, JSON.stringify({ version: GRAVEYARD_VERSION, fallen: next.fallen, buried: next.buried }));
-        pendingFallen = [];
-        pendingBuried = [];
-      } catch {
-        // kept in memory: this session still shows it and refuses to save the hunt; the next write retries
-      }
-      return next.fallen;
+      return write().fallen;
     },
     isBuried: (huntId) => merged().buried.includes(huntId),
+    flush() {
+      if (pendingFallen.length || pendingBuried.length) write();
+      return !pendingFallen.length && !pendingBuried.length;
+    },
   };
 }
 
 export interface PermadeathGuard {
-  /** If `state` is a fallen hunt: entry + tombstone written, then its save erased (only if it is that hunt). */
+  /**
+   * If `state` is a fallen hunt: its save slot is REPLACED by a tombstone (only if the slot holds that hunt, nothing,
+   * or an older tombstone), then the Graveyard entry + tombstone are written (a refused write is retried on every
+   * later call). True when the state is fallen (the caller must not save it).
+   */
   bury(state: GameState): boolean;
-  /** May `state` be written to the save? Not a fallen hunt, not a hunt buried by another tab. */
+  /** May `state` be written to the save? Not a fallen hunt, not a hunt buried here, in the slot or by another tab. */
   maySave(state: GameState): boolean;
   /** `state` is a living permadeath hunt that another tab has buried: this tab must leave it. */
   buriedElsewhere(state: GameState): boolean;
@@ -140,28 +155,76 @@ export interface PermadeathGuard {
 
 export interface GuardDeps {
   graves: Graveyard;
-  saves: Pick<SaveManager<GameState>, 'load' | 'clear'>;
+  /** The storage holding the save slot (`GAME_SAVE_KEY`): the same one the save manager writes. */
+  storage: KeyValueStorage;
   /** YYYY-MM-DD of the burial. */
   today: () => string;
 }
 
-/** Is the stored save the same hunt as `state`? (By `huntId`; a hunt made without one by its seed.) */
-function sameHunt(stored: GameState, state: GameState): boolean {
-  if (state.huntId) return stored.huntId === state.huntId;
-  return !stored.huntId && stored.seed === state.seed;
+/** The game's save slot (store.ts `GAME_SAVE_KEY`). */
+export const SAVE_SLOT_KEY = GAME_SAVE_KEY;
+
+/** What the save slot holds, read raw (a tombstone is not a save envelope: the save manager would quarantine it). */
+export type SaveSlot = { kind: 'empty' } | { kind: 'tombstone'; huntId: string } | { kind: 'save'; huntId?: string; seed?: number } | { kind: 'unreadable' };
+
+export function readSaveSlot(storage: KeyValueStorage): SaveSlot {
+  let text: string | null;
+  try {
+    text = storage.getItem(SAVE_SLOT_KEY);
+  } catch {
+    return { kind: 'unreadable' };
+  }
+  if (text === null) return { kind: 'empty' };
+  try {
+    const raw = JSON.parse(text) as { buried?: unknown; data?: { huntId?: unknown; seed?: unknown } };
+    if (typeof raw?.buried === 'string') return { kind: 'tombstone', huntId: raw.buried };
+    const data = raw?.data;
+    if (typeof data !== 'object' || data === null) return { kind: 'unreadable' };
+    return { kind: 'save', ...(typeof data.huntId === 'string' ? { huntId: data.huntId } : {}), ...(typeof data.seed === 'number' ? { seed: data.seed } : {}) };
+  } catch {
+    return { kind: 'unreadable' };
+  }
 }
 
-export function createPermadeathGuard({ graves, saves, today }: GuardDeps): PermadeathGuard {
-  const buriedHunt = (state: GameState): boolean => isPermadeath(state) && !!state.huntId && graves.isBuried(state.huntId);
+/** The save-slot tombstone of a buried hunt: `{ buried: huntId }`, smaller than any save it replaces. */
+export const slotTombstone = (huntId: string): string => JSON.stringify({ buried: huntId });
+
+/** Does the slot hold a save of the same hunt as `state`? (By `huntId`; a hunt made without one by its seed.) */
+function sameHunt(slot: SaveSlot, state: GameState): boolean {
+  if (slot.kind !== 'save') return false;
+  if (state.huntId) return slot.huntId === state.huntId;
+  return slot.huntId === undefined && slot.seed === state.seed;
+}
+
+export function createPermadeathGuard({ graves, storage, today }: GuardDeps): PermadeathGuard {
+  const slotBuries = (id: string): boolean => {
+    const slot = readSaveSlot(storage);
+    return slot.kind === 'tombstone' && slot.huntId === id;
+  };
+  const buriedHunt = (state: GameState): boolean => isPermadeath(state) && !!state.huntId && (slotBuries(state.huntId) || graves.isBuried(state.huntId));
   return {
     bury(state) {
       const rec = fallenRecord(state);
       if (!rec) return false;
-      // the tombstone first: if anything below fails, no tab may write this hunt again
-      if (!graves.isBuried(rec.id) || !graves.load().some((e) => e.id === rec.id)) graveyard.value = graves.record({ ...rec, date: today() });
-      else graveyard.value = graves.load();
-      const stored = saves.load();
-      if (stored.ok && sameHunt(stored.data, state)) saves.clear();
+      // 1. the save slot becomes the tombstone FIRST: it replaces a larger value, so it fits even when storage is full,
+      //    and from now on no tab may write this hunt (maySave reads the slot). Another hunt's real save is left alone.
+      const slot = readSaveSlot(storage);
+      const mine = slot.kind === 'empty' || (slot.kind === 'tombstone' && slot.huntId !== rec.id) || sameHunt(slot, state);
+      if (mine) {
+        try {
+          storage.setItem(SAVE_SLOT_KEY, slotTombstone(rec.id));
+        } catch {
+          try {
+            storage.removeItem(SAVE_SLOT_KEY);
+          } catch {
+            // nothing more can be done; the Graveyard tombstone below still guards the hunt
+          }
+        }
+      }
+      // 2. the Graveyard entry and its tombstone (once; a write refused earlier is retried now that the slot is small)
+      if (!graves.load().some((e) => e.id === rec.id)) graves.record({ ...rec, date: today() });
+      else graves.flush();
+      graveyard.value = graves.load();
       return true;
     },
     maySave: (state) => !isFallen(state) && !buriedHunt(state),

@@ -27,8 +27,9 @@ import { pickScene } from './scenes';
 import { LoadingScene } from './scenes/loading';
 import { loadSettings, settings } from './settings';
 import { attachSound } from './sound';
-import { createGameSave, gameStore, run } from './store';
-import { GRAVEYARD_KEY, createGraveyard, createPermadeathGuard, graveyard, localDate } from './graveyard';
+import { GAME_SAVE_KEY, createGameSave, gameStore, run } from './store';
+import { GRAVEYARD_KEY, createGraveyard, createPermadeathGuard, graveyard, localDate, readSaveSlot } from './graveyard';
+import { defaultStorage } from '../core/save';
 import { bootJob, dungeonJob } from './warm';
 
 const AUTOSAVE_DELAY_MS = 250;
@@ -72,12 +73,13 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   }
 
   // --- saved game ---------------------------------------------------------------------------------------------
-  const saves = createGameSave();
+  const storage = defaultStorage();
+  const saves = createGameSave(storage);
   // permadeath (ADR 0028): a fallen hunt is buried — tombstone + Graveyard entry written, then its save erased — and
   // no tab ever saves a buried hunt again (graveyard.ts)
-  const graves = createGraveyard();
+  const graves = createGraveyard(storage);
   graveyard.value = graves.load();
-  const guard = createPermadeathGuard({ graves, saves, today: () => localDate() });
+  const guard = createPermadeathGuard({ graves, storage, today: () => localDate() });
   const bury = (s: GameState): boolean => guard.bury(s);
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
   const saveNow = (): boolean => {
@@ -93,7 +95,8 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   const debug = installDebug(win, { stage, save: saveNow, clearSave: () => saves.clear(), mobile });
 
   if (!fresh) {
-    const loaded = saves.load();
+    // a tombstone in the slot (a buried permadeath hunt, ADR 0028) is no save: nothing to load, nothing to quarantine
+    const loaded = readSaveSlot(storage).kind === 'tombstone' ? ({ ok: false, reason: 'empty', message: 'a buried hunt' } as const) : saves.load();
     // a permadeath hunt buried in another tab (or session) is never resumed
     if (loaded.ok && guard.maySave(loaded.data)) gameStore.set(loaded.data);
     else if (loaded.ok) console.warn('[save] not loaded: that permadeath hunt is buried');
@@ -108,7 +111,7 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   });
   // another tab buried a hunt (or wrote the Graveyard): show it, and leave a living copy of a buried hunt
   win.addEventListener('storage', (event) => {
-    if (event.key !== null && event.key !== GRAVEYARD_KEY) return;
+    if (event.key !== null && event.key !== GRAVEYARD_KEY && event.key !== GAME_SAVE_KEY) return;
     graveyard.value = graves.load();
     if (guard.buriedElsewhere(gameStore.get())) game.forgetHunt();
   });

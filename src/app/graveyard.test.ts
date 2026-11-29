@@ -4,7 +4,7 @@ import type { KeyValueStorage } from '../core/save';
 import { seedRng } from '../core/rng';
 import { blankHero, emptyGameState, emptyRunCounters, freshHunger } from '../sim/defaults';
 import type { FallenHero, GameState } from '../sim/types';
-import { GRAVEYARD_KEY, GRAVEYARD_MAX, createGraveyard, createPermadeathGuard, graveyard, isFallenHero, localDate, newHuntId } from './graveyard';
+import { GRAVEYARD_KEY, GRAVEYARD_MAX, createGraveyard, readSaveSlot, slotTombstone, createPermadeathGuard, graveyard, isFallenHero, localDate, newHuntId } from './graveyard';
 import { GAME_SAVE_KEY, createGameSave, validateGameState } from './store';
 
 function hunt(mode: GameState['mode'], status: 'map' | 'dead', huntId?: string, seed = 7, name = 'Maud'): GameState {
@@ -34,11 +34,17 @@ const entry = (id: string): FallenHero => ({ id, name: id, origin: 'templar', le
 function tab(storage: KeyValueStorage, today = '2026-11-29') {
   const saves = createGameSave(storage);
   const graves = createGraveyard(storage);
-  const guard = createPermadeathGuard({ graves, saves, today: () => today });
+  const guard = createPermadeathGuard({ graves, storage, today: () => today });
   return {
     saves,
     graves,
     guard,
+    /** bootstrap.ts boot: what Continue would resume (a tombstone slot is empty) */
+    boot: (): GameState | null => {
+      if (readSaveSlot(storage).kind === 'tombstone') return null;
+      const l = saves.load();
+      return l.ok && guard.maySave(l.data) ? l.data : null;
+    },
     /** bootstrap.ts `saveNow` (autosave, page hide, manual) */
     save: (s: GameState): boolean => (guard.bury(s) || !guard.maySave(s) ? false : saves.save(s)),
     /** bootstrap.ts: every commit */
@@ -107,7 +113,7 @@ describe('graveyard (permadeath, ADR 0028)', () => {
 
     const dead = die(alive);
     expect(t.commit(dead)).toBe(true);
-    expect(storage.getItem(GAME_SAVE_KEY)).toBeNull();
+    expect(storage.getItem(GAME_SAVE_KEY)).toBe(slotTombstone('H1'));
     expect(t.graves.isBuried('H1')).toBe(true);
     expect(t.graves.load()).toEqual([expect.objectContaining({ id: 'H1', name: 'Maud', origin: 'occultist', depth: 2, cause: 'bleed', date: '2026-11-29' })]);
     expect(graveyard.value.map((e) => e.id)).toEqual(['H1']);
@@ -117,7 +123,7 @@ describe('graveyard (permadeath, ADR 0028)', () => {
     expect(later.commit(dead)).toBe(true);
     expect(t.graves.load()).toHaveLength(1);
     expect(t.graves.load()[0]!.date).toBe('2026-11-29');
-    expect(storage.getItem(GAME_SAVE_KEY)).toBeNull();
+    expect(storage.getItem(GAME_SAVE_KEY)).toBe(slotTombstone('H1'));
   });
 
   it('two hunts with the same seed are two graves', () => {
@@ -136,13 +142,45 @@ describe('graveyard (permadeath, ADR 0028)', () => {
     a.save(alive);
     b.save(alive);
     a.commit(die(alive)); // A: the fatal blow
-    expect(storage.getItem(GAME_SAVE_KEY)).toBeNull();
+    expect(storage.getItem(GAME_SAVE_KEY)).toBe(slotTombstone('H1'));
     expect(b.guard.buriedElsewhere(alive)).toBe(true); // B leaves it on the storage event
     expect(b.save(alive)).toBe(false); // B's page-hide save / autosave
-    expect(storage.getItem(GAME_SAVE_KEY)).toBeNull();
-    expect(b.saves.load()).toMatchObject({ ok: false, reason: 'empty' });
+    expect(storage.getItem(GAME_SAVE_KEY)).toBe(slotTombstone('H1'));
+    expect(b.boot()).toBeNull();
     // a reload anywhere: nothing to continue (bootstrap loads only what maySave)
     expect(tab(storage).guard.maySave(alive)).toBe(false);
+  });
+
+  it('two tabs under quota: the Graveyard write fails, yet B cannot write the living hunt back; the burial is retried', () => {
+    const real = createMemoryStorage();
+    let graveFull = true;
+    const storage: KeyValueStorage = {
+      getItem: (k) => real.getItem(k),
+      removeItem: (k) => real.removeItem(k),
+      setItem: (k, v) => {
+        if (k === GRAVEYARD_KEY && graveFull) throw new Error('QuotaExceededError');
+        real.setItem(k, v);
+      },
+    };
+    const a = tab(storage);
+    const b = tab(storage);
+    const alive = hunt('permadeath', 'map', 'H1');
+    a.save(alive);
+    b.save(alive);
+    const dead = die(alive);
+    expect(a.commit(dead)).toBe(true);
+    expect(real.getItem(GRAVEYARD_KEY)).toBeNull(); // the Graveyard write was refused
+    expect(real.getItem(GAME_SAVE_KEY)).toBe(slotTombstone('H1')); // but the slot is the tombstone
+    expect(b.guard.buriedElsewhere(alive)).toBe(true);
+    expect(b.save(alive)).toBe(false); // B's save would fit, and is refused
+    expect(real.getItem(GAME_SAVE_KEY)).toBe(slotTombstone('H1'));
+    expect(b.boot()).toBeNull();
+    expect(tab(storage).boot()).toBeNull(); // a reload: no Continue
+    // room again: the next commit (or save) of A retries the pending burial
+    graveFull = false;
+    a.commit(dead);
+    expect(createGraveyard(real).load().map((e) => e.id)).toEqual(['H1']);
+    expect(createGraveyard(real).isBuried('H1')).toBe(true);
   });
 
   it('two tabs: B starts a new hunt while A sits on the death screen — hiding A keeps B\'s save', () => {

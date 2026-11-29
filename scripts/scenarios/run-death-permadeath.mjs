@@ -29,7 +29,9 @@ async function fightToDeath(t) {
       if (!s.run?.room || s.run.room.phase !== 'combat') break;
       window.__ds.game.advanceCombat();
     }
-    const saved = localStorage.getItem('ds.save');
+    const slot = JSON.parse(localStorage.getItem('ds.save') ?? 'null');
+    // the slot is replaced by the hunt's tombstone `{ buried: huntId }`, not merely removed (ADR 0028)
+    const saved = slot && typeof slot.buried === 'string' && slot.buried === window.__ds.state().huntId ? 'tombstone' : JSON.stringify(slot);
     window.__ds.game.finishBattle();
     return { saved, graves: JSON.parse(localStorage.getItem('ds.graveyard') ?? 'null') };
   });
@@ -86,7 +88,7 @@ export async function run(t) {
   await t.loadState(fx.state);
   await t.waitForScreen('battle');
   const died = await fightToDeath(t);
-  t.assert(died.saved === null, 'the save was erased the moment the hero died');
+  t.assert(died.saved === 'tombstone', `the save slot became the hunt's tombstone the moment the hero died: ${died.saved}`);
   t.assert(died.graves?.fallen?.[0]?.name === 'Ysolde', `the Graveyard keeps her: ${JSON.stringify(died.graves)}`);
   await t.waitForScreen('death');
   await t.waitForTestId('death-permadeath');
@@ -100,7 +102,7 @@ export async function run(t) {
   await t.sleep(4500); // the slow reveal
   await t.screenshot('death-permadeath');
   await t.sleep(400);
-  t.assert((await t.eval(() => localStorage.getItem('ds.save'))) === null, 'still no save after the autosave delay');
+  t.assert(await t.eval(() => typeof JSON.parse(localStorage.getItem('ds.save') ?? '{}').buried === 'string'), 'still only the tombstone after the autosave delay');
 
   t.step('Rest in the dark: back to the title, nothing to continue');
   await t.click('death-bury');
@@ -115,11 +117,12 @@ export async function run(t) {
   await t.loadState(fx2.state);
   await t.waitForScreen('battle');
   const died2 = await fightToDeath(t);
-  t.assert(died2.saved === null, 'erased at once again');
+  t.assert(died2.saved === 'tombstone', `a tombstone at once again: ${died2.saved}`);
   await t.waitForScreen('death');
   await t.goto('/');
   await t.waitForScreen('title');
   await t.assertState('nothing was loaded', (s) => s.hero === null);
+  t.assert((await t.eval(() => localStorage.getItem('ds.save.corrupt'))) === null, 'the tombstone slot is read as empty, never quarantined as a corrupt save');
   t.assert(await t.eval(() => document.querySelector('[data-testid="title-continue"]')?.disabled === true), 'no Continue after the reload');
   await t.click('title-graveyard');
   await t.waitForTestId('graveyard');
