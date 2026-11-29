@@ -8,7 +8,9 @@
  * Test ids: village-company (data-members / -offers), village-company-<id>, hud-company (data-members),
  * hud-company-<id> (data-hp / -max / -stress), <testid> + <testid>-<i> (data-fate) for the fates.
  */
+import { useEffect } from 'preact/hooks';
 import { navigate } from '../../app/game';
+import { padFocus, registerPadHandler } from '../../app/input';
 import { state as stateSignal } from '../../app/store';
 import { HIRELINGS_MAX, HIRELING_STRESS_MAX } from '../../data/ids';
 import { getHirelingClass } from '../../data/hirelings';
@@ -23,6 +25,22 @@ const openCompany = (): void => void navigate('character', { tab: 'company' });
 /** The village hero panel's last row. */
 export function CompanyStrip() {
   const s = stateSignal.value;
+  // Pad and arrow keys (ADR 0033): the village's building hotspots are big boxes that reach up behind the hero panel,
+  // so plain spatial navigation steps over this row. The portrait above it leads down to it, and it leads back up.
+  useEffect(
+    () =>
+      registerPadHandler({
+        nav(dir, focused) {
+          const id = focused?.dataset['testid'];
+          const to = id === 'village-hero-portrait' && dir === 'down' ? 'village-company' : id === 'village-company' && dir === 'up' ? 'village-hero-portrait' : null;
+          const el = to ? document.querySelector<HTMLElement>(`[data-testid="${to}"]`) : null;
+          if (!el) return false;
+          padFocus(el);
+          return true;
+        },
+      }),
+    [],
+  );
   if (!s.hero) return null;
   const m = companyModel(s);
   const hint = inputKind.value === 'touch' ? 'Tap' : 'Click';

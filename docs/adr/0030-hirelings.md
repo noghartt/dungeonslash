@@ -88,6 +88,10 @@ had to be added without moving a single number of the single-hero game (ADR 0023
   on the hero's combatant): a blow that lands on a hireling wears none of the hero's armour, and a hireling's
   skills wear nothing (tested). **Permadeath (ADR 0028)**: the company breaks as on any death and the last screen
   says who got out; the Graveyard keeps only the hero.
+* **Controller (ADR 0033)**: the company UI adds no key handler; everything is a focusable button, so the pad's
+  spatial navigation plays it (scenario `company-gamepad`). One pad handler was needed: the village's building
+  hotspots are boxes that reach up behind the hero panel, so the company row is tied to the portrait above it
+  (down from the portrait, up from the row).
 * Not done: a stance choice per hireling, hireling equipment or loot shares, hireling traumas and a Chapel service
   for their stress, a Surgeon service for a severed limb, enemy skills that target "the weakest of the line",
   billboards. The endless depths with a company are as untested as without one.
