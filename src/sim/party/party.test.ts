@@ -11,6 +11,7 @@ import { carriedItems, consumeItems, countItems, stow } from '../inventory';
 import { createItem } from '../items';
 import { advanceCombat, checkInvariants, createBot, enterDungeon, extract, moveTo, newGame, playExpedition, resolveRoom, returnToVillage, botStep, useItem } from '../run';
 import { die } from '../run/flow';
+import { ABBEY_SUPPLIES, makeAbbeyVeteran } from '../run/expeditions';
 import { fallenRecord } from '../run/permadeath';
 import { HERO_COMBATANT_ID } from '../types';
 import type { GameState, Hireling, RunEvent } from '../types';
@@ -639,5 +640,34 @@ describe('a bot that hires', () => {
     }
     expect(hired).toBeGreaterThan(8);
     expect(marched).toBeGreaterThanOrEqual(2);
+  }, 60_000);
+
+  it('takes a company into the Drowned Abbey (ADR 0029): drowning, tides and flooded rooms break no invariant', () => {
+    let marched = 0;
+    let fights = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const state = newGame({ seed, origin: (['templar', 'hunter', 'occultist', 'gravedigger'] as const)[seed % 4]! });
+      makeAbbeyVeteran(state, seed);
+      state.village.gold += 600;
+      const bot = createBot(seed * 31 + 7, { maxDepth: 1, dungeon: 'drowned_abbey', supplies: ABBEY_SUPPLIES, hire: { classes: ['sellsword', 'plague_doctor', 'marksman', 'flagellant'], max: 3, reserve: 20 } });
+      let steps = 0;
+      let entered = false;
+      while (steps++ < 8000) {
+        const step = botStep(state, bot);
+        if (step.action === 'enterDungeon' && step.ok) {
+          entered = true;
+          expect(state.run?.dungeon).toBe('drowned_abbey');
+          marched += partyMembers(state).length;
+        }
+        if (state.run?.room?.combat?.context.party) fights += 1;
+        const problems = checkInvariants(state);
+        if (problems.length > 0) throw new Error(`seed ${seed} step ${steps} (${step.action}): ${problems.join('; ')}`);
+        if (entered && !state.run) break;
+        if (step.action === 'stuck') throw new Error(`seed ${seed}: stuck`);
+      }
+      expect(entered && !state.run).toBe(true);
+    }
+    expect(marched).toBeGreaterThan(8);
+    expect(fights).toBeGreaterThan(0);
   }, 60_000);
 });

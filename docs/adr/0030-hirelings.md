@@ -88,6 +88,9 @@ had to be added without moving a single number of the single-hero game (ADR 0023
   the boss 39–55 % against 32 %; a veteran on one level 78–86 % against 75 %, kills 61–73 % against 48 %. Under the
   **prudent** rule (the company must be fit for a boss, whole enough to descend) first 70–74 %, veteran 73–77 %
   against 62 %.
+* In the Drowned Abbey (ADR 0029, not tuned on): alone 59 % survive / 17 % kill; matched with one sellsword
+  65 % / 33 %, with up to three 58 % / 23 %. A company's fights there found one shared reference (a line-wide debuff
+  gave every receiver the skill's own `bonus` object): buffs are now copied per receiver.
 * **Equal survival and a safer road mean more boss kills, by arithmetic.** A proxy that reaches the boss `R` % of the
   time survives about `98 − (R − kills)`: at a reach of 77–84 %, equal survival *is* 46–53 % kills, far above the
   single-hero band (25–35 %). The road is where a company helps most. The bands of world.md §8 stay the single-hero

@@ -626,8 +626,8 @@ export function applyEffect(f: Fight, ctx: EffectCtx): void {
       const existing = receiver.buffs[index];
       if (existing) {
         const turnsLeft = existing.turnsLeft === -1 || turns === -1 ? -1 : Math.max(existing.turnsLeft, turns);
-        receiver.buffs[index] = { name: e.name, bonus: e.bonus, turnsLeft, positive };
-      } else receiver.buffs.push({ name: e.name, bonus: e.bonus, turnsLeft: turns, positive });
+        receiver.buffs[index] = { name: e.name, bonus: structuredClone(e.bonus), turnsLeft, positive };
+      } else receiver.buffs.push({ name: e.name, bonus: structuredClone(e.bonus), turnsLeft: turns, positive }); // a copy each: one skill may mark a whole line (ADR 0030)
       emit(f, { type: 'buffApplied', target: receiver.id, name: e.name, turns, positive });
       return;
     }

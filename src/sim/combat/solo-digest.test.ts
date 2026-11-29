@@ -2,7 +2,10 @@
  * The single-hero fight is byte-identical to the one before hirelings (ADR 0030): digests of whole fights — every
  * event in order, the hero afterwards, outcome and length — captured from `main` at 1d9cf3d (durability, permadeath,
  * flea market and controller in; no hirelings) with the script below, and compared here with what this tree
- * computes. Any change to solo resolution, rolls or prose order moves a digest.
+ * computes. Any change to solo resolution, rolls or prose order moves a digest. (The same capture on d3fefd1, the
+ * commit hirelings branched from, equals the capture on the hirelings branch before it merged main, fight for
+ * fight; main's later features moved solo events — wear — so the pinned values are main's. They still held on main
+ * with the Drowned Abbey merged, 167f97b.)
  *
  * A digest that moves because of an INTENDED change elsewhere in sim/combat is recaptured the same way (run the
  * same fights on the commit that made the change, without `CombatContext.party`); a digest must never be updated to

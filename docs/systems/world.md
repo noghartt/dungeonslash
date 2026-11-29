@@ -508,7 +508,8 @@ The first-expedition survive band is 55–70 % (#904).
 
 The targets above are the single-hero game's and its numbers did not move: with hirelings in the code,
 `pnpm sim:expeditions` (bot policy `{}`: it never hires) prints the same tables row for row as main without them —
-first 69 % / 58 % / 32 %, veteran 62 % / 73 % / 50 %, 26 % reach depth 2, 15 % extract from it — and
+first 69 % / 58 % / 32 %, veteran 62 % / 73 % / 50 %, 26 % reach depth 2, 15 % extract from it, the abbey's proxy
+59 % / 30 % / 17 % — and
 `src/sim/combat/solo-digest.test.ts` pins whole solo fights (a bone thrall among them) to digests captured on main.
 
 A bot told to hire (`BotPolicy.hire = { classes, max, reserve?, fitPct?, matched? }`) signs up to `max` hirelings in
@@ -569,6 +570,10 @@ keeps the hero healthy, and a hero-only rule reads "healthy" as "go on". The pru
 survives 74 %. The game says as much before the choice (the aftermath screen's under-levelled warning, the Gate's
 company warnings); no number of the answer was found that fixes a gamble taken four levels under without making
 the second level easier with a company than the first.
+
+In the Drowned Abbey (its level-12 proxy, 640, ADR 0029; hirelings there are the Gate's, out of their depth and
+answered with less): alone 59 % / 30 % / 17 %; matched, one sellsword 65 % / 54 % / 33 %; matched, up to three
+58 % / 49 % / 23 %; prudent, up to three 59 % / 45 % / 21 %. Not tuned on; it reads the same way.
 
 How the answer was set, in the order measured (first expedition, policies S · 3; survive / reach / kill):
 
