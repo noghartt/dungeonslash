@@ -824,6 +824,13 @@ Additive changes to the shared contract made by sim-combat:
   `SkillId` now includes `ImprovisedSkillId`, `HeroSkillId` and `HERO_SKILLS` are unchanged); in
   `src/sim/types.ts` the type `BodyAnim`, `SkillDef.bodyAnim?`, and `skillUsed.bodyAnim?` / `skillUsed.limb?`
   (a `CreaturePartId`). New exports of sim/combat: `mainGrip`, `isDisarmed`, `improvisedSkills`.
+* **post-MVP hirelings (ADR 0030, additive)**: `Combatant.kind` gains `'hireling'` and `Combatant.classId?`;
+  `CombatContext.party?: PartyState`; `FighterDef` (= `EnemyDef` without an id) and `HirelingClassDef`;
+  `HirelingSkillId` (`hireling_*`) joins `SkillId`. `Combatant.stress` and `deathsDoor`, hero-only until now, are
+  used by hirelings too (`stress` / `deathsDoor` events may name a hireling). New exports of sim/combat:
+  `companyReport`, `buildHireling`, `hirelingMaxHp`, `hirelingPartMaxHp`, `BACK_RANK_MELEE`,
+  `COMPANY_ENEMY_HP_PCT`, `HIRELING_STRESS`, `HIRELING_BROKEN`, `HERO_STRESS_HIRELING_FELL`. No event type was
+  added: every consumer's exhaustive switch compiles unchanged.
 
 Decisions worth an ADR (all implemented and tested):
 
