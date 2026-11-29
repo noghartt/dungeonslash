@@ -206,6 +206,15 @@ Two-handed weapons occupy `mainHand` and block `offHand`.
 `common` (0 affixes) · `magic` (1–2) · `rare` (3–4) · `cursed` (2 strong affixes + 1 curse) · `relic` (fixed unique).
 Item level = dungeon depth tier. Affixes are prefixes/suffixes with tiers by item level (PoE-like).
 
+### 7.3b Durability (post-MVP, ADR 0031)
+
+Weapons, shields, firearms and armour wear: a point for every blow struck with them (a firearm per shot), a point
+for every blow landing on a part an armour piece covers, more for traps and for rust, acid and crushing blows. Below
+25 % an item is **worn** (−10 % damage or armour); at 0 it is **broken**: it stays in its slot but gives nothing, and
+a broken weapon leaves the hero to fight with what is left (§4.1). Relics are sturdy; jewellery, bags, catalysts,
+lights and consumables never wear. Iron & Ichor repairs one piece or everything for gold (the missing share of the
+item's value); a **repair kit** mends the most worn piece by 40 % between rooms. Damaged gear sells for less.
+
 ### 7.4 Tags, synergies and sets (combos)
 
 Items carry **tags**: `blood, holy, silver, bone, flame, frost, storm, void, hunter, iron`. Counting tags across
@@ -231,7 +240,8 @@ equipped items unlocks **synergies** (e.g. *silver ×2: +25% damage vs beasts an
 * Containers: `scroll_case, apothecary_box, coin_purse, relic_case`
 * Consumables: `bandage, tourniquet, splint, antiseptic, field_surgery_kit, smelling_salts, blood_vial,
   greater_blood_vial, laudanum, antidote, ration, torch_bundle` (refuels light), `lethe_water` (respec 1 point),
-  `return_bell` (escape), `fire_oil, holy_water, frost_resin, quicksilver_bullets, fire_bomb, throwing_knives`
+  `return_bell` (escape), `fire_oil, holy_water, frost_resin, quicksilver_bullets, fire_bomb, throwing_knives`,
+  `repair_kit` (post-MVP, mends worn gear)
 * Runes: `rune_flame, rune_frost, rune_storm, rune_blood, rune_holy, rune_void`
 * Spells: `scroll_<spellId>`, `tome_<spellId>`
 * Keys: `crypt_key`
@@ -298,7 +308,7 @@ A gothic hamlet beneath a blood moon. Hub screen (pixel-art night scene, clickab
 |---|---|---|
 | `vault` | The Vault | stash; buy stash rows and containers; secure-pouch upgrade |
 | `market` | The Pale Market | buy basics, **sell anything** (junk/valuables economy) |
-| `smithy` | Iron & Ichor | weapons/armour; socket/unsocket runes |
+| `smithy` | Iron & Ichor | weapons/armour; socket/unsocket runes; repairs (§7.3b) |
 | `apothecary` | Apothecary | consumables, meds, ammo, oils |
 | `scriptorium` | Scriptorium | scrolls and tomes |
 | `chapel` | Chapel of Ash | stress relief, cure afflictions and traumas, `lethe_water` |
