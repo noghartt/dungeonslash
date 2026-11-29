@@ -1,111 +1,102 @@
 /**
- * The death scene behind "YOU DIED": the room in pitch darkness, the hero's body crumpled where it fell in a
- * spreading pool, one guttering candle, a red vignette closing in. Slow: the pool grows over seconds, the
- * vignette breathes. Reads the store only.
+ * The death scene behind "YOU DIED", in first person: the hunter lies where they fell. The view has dropped to
+ * the flagstones and tilted, the room is in pitch darkness but for one guttering candle, blood creeps across the
+ * floor toward the eye and a red vignette closes in. Slow: the pool grows over seconds, the vignette breathes.
+ * Reads the store only.
  */
 import { gameStore } from '../../../app/store';
-import { PixelBuffer } from '../../pixel/buffer';
-import { putBuffer } from '../../pixel/canvas';
 import { bayer4 } from '../../pixel/dither';
 import { LIGHT } from '../../pixel/light';
 import { PAL } from '../../pixel/palette';
-import { createHeroActor, heroLook } from '../../sprites';
-import type { ActorSprite } from '../../sprites';
+import { isSolid, type FpLightEx } from '../../fp/core';
+import { GoreWorld } from '../../fp/fx';
 import type { Scene, SceneContext } from '../../stage';
-import { roomBackdrop } from './backdrop';
+import { GAME_H, GAME_W, gameFrame } from '../fp/frame';
+import { placeFog, placeMap, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
 
 const FRAME_MS = 1000 / 10;
 const BL = PAL.blood;
 
 export class DeathScene implements Scene {
   private t = 0;
-  private frame: PixelBuffer | null = null;
   private step = -1;
-  private hero: ActorSprite | null = null;
+  private place: PlaceSpec | null = null;
+  private gore: GoreWorld | null = null;
 
   enter(_ctx: SceneContext): void {
     this.t = 0;
-    this.frame = null;
     this.step = -1;
     const s = gameStore.get();
-    if (s.hero) {
-      this.hero = createHeroActor(heroLook(s.hero, { bloodied: 1 }));
-      this.hero.play('death');
-    }
+    this.place = s.run || s.hero ? placeOf(s, 'combat') : null;
+    this.gore = null;
   }
 
   exit(): void {
-    this.hero = null;
-    this.frame = null;
+    this.place = null;
+    this.gore = null;
   }
 
   update(dtMs: number): void {
     this.t += dtMs;
-    this.hero?.update(dtMs);
   }
 
-  render(ctx: CanvasRenderingContext2D): void {
+  render(g: CanvasRenderingContext2D): void {
+    const frame = gameFrame();
     const step = Math.floor(this.t / FRAME_MS);
-    if (!this.frame || step !== this.step) {
+    if (step !== this.step) {
       this.step = step;
-      this.frame = this.compose();
+      this.compose();
     }
-    putBuffer(ctx, this.frame);
+    frame.present(g);
   }
 
-  private compose(): PixelBuffer {
-    const s = gameStore.get();
-    const bd = roomBackdrop(s, 'combat');
-    const f = bd.begin(this.t, { light: 0 });
-    const floor = bd.stage.floorY;
-    const x = 320;
-    // the pool spreads for ~6 s
-    const grow = Math.min(1, this.t / 6000);
-    const pw = Math.round(18 + 46 * grow);
-    const ph = Math.round(3 + 6 * grow);
-    for (let y = -ph; y <= ph; y++) {
-      for (let dx = -pw; dx <= pw; dx++) {
-        const d = (dx / pw) ** 2 + (y / ph) ** 2;
-        if (d > 1) continue;
-        const c = d < 0.25 ? BL[4]! : d < 0.6 ? BL[3]! : d > 0.92 && bayer4(x + dx, floor + y) < 0.5 ? BL[1]! : BL[2]!;
-        f.g.set(x + dx - 6, floor + 2 + y, c);
+  private compose(): void {
+    const frame = gameFrame();
+    const place = this.place;
+    const buf = frame.buf;
+    const t = this.t;
+    if (place) {
+      const st = stagePlace(place, 0, t);
+      // the eye is a hand's breadth above the flags, the head rolled to one side
+      const cam = st.camera;
+      st.camera = { ...cam, eye: 0.12, horizon: Math.round(GAME_H * 0.36), angle: cam.angle + 0.16 };
+      // the hero's own blood: a pool spreading from under the cheek, for ~6 s
+      const map = placeMap(place);
+      if (!this.gore) {
+        this.gore = new GoreWorld({ w: map.w, h: map.h }, (cx, cy) => isSolid(map, cx, cy), map.wallHeight, 91);
+        this.gore.addDecal(0, { surface: 'floor', x: cam.x + 0.55, y: cam.y + 0.12, material: 'blood', amount: 1500, durationMs: 6000, jitter: 5 });
+        this.gore.addDecal(400, { surface: 'floor', x: cam.x + 0.9, y: cam.y - 0.2, material: 'blood', amount: 500, durationMs: 4000, jitter: 7 });
+      }
+      st.gore(this.gore.at(Math.min(t, 9000)));
+      // one candle left, low, by the body
+      const candle: FpLightEx = { x: cam.x + 1.1, y: cam.y + 0.5, z: 0.12, radius: 1.8, color: LIGHT.candle, intensity: 0.9, flicker: 0.3, seed: 77, falloff: 1.5 };
+      st.lights.push(candle);
+      st.fixture('candle_cluster', cam.x + 1.15, cam.y + 0.55, 0, { seed: 5, index: 0, level: 0.5, noLight: true });
+      frame.render(st.scene(placeFog(place)));
+    } else buf.clear(PAL.stone[0]!);
+
+    // the dark closes in, breathing; the title band sinks into black so the letters stand clear
+    const breathe = 0.5 + 0.5 * Math.sin(t / 1400);
+    const reach = 0.62 - 0.1 * Math.min(1, t / 4000) - 0.04 * breathe;
+    const d = buf.data;
+    for (let y = 0; y < GAME_H; y++) {
+      const band = y < 80 ? 1 : y < 120 ? (120 - y) / 40 : 0;
+      for (let x = 0; x < GAME_W; x++) {
+        const b = bayer4(x, y);
+        if (band > 0) {
+          if (band > b + 0.15) {
+            d[y * GAME_W + x] = PAL.stone[0]!;
+            continue;
+          }
+          if (band > b * 0.6) d[y * GAME_W + x] = BL[0]!;
+        }
+        const r = Math.hypot((x - GAME_W / 2) / (GAME_W / 2), (y - 200) / 200);
+        if (r < reach) continue;
+        const k = (r - reach) * 2.4;
+        if (k > b + 0.6) d[y * GAME_W + x] = PAL.stone[0]!;
+        else if (k > b) d[y * GAME_W + x] = BL[1]!;
       }
     }
-    f.g.set(x - 12, floor, BL[7]!);
-    f.g.set(x + 4, floor + 3, BL[6]!);
-    if (this.hero) this.hero.draw(f.g, x, floor, { emissive: f.emissive, occlusion: f.occ });
-    // one candle left, low, by the body
-    f.lights.push({ x: x + 40, y: floor - 12, radius: 70, color: LIGHT.candle, flicker: 0.3, seed: 77, intensity: 0.55 });
-    const t = this.t;
-    return bd.finish(f, {
-      after: (g) => {
-        const breathe = 0.5 + 0.5 * Math.sin(t / 1400);
-        const reach = 0.62 - 0.1 * Math.min(1, t / 4000) - 0.04 * breathe;
-        for (let y = 0; y < g.h; y++) {
-          for (let xx = 0; xx < g.w; xx++) {
-            const d = Math.hypot((xx - 320) / 320, (y - 200) / 200);
-            if (d < reach) continue;
-            const k = (d - reach) * 2.4;
-            const b = bayer4(xx, y);
-            if (k > b + 0.6) g.set(xx, y, PAL.stone[0]!);
-            else if (k > b) g.set(xx, y, BL[1]!);
-          }
-        }
-        // the title band: the rose window and the vault sink into black so the letters stand clear
-        for (let y = 0; y < 120; y++) {
-          const k = y < 80 ? 1 : (120 - y) / 40;
-          for (let xx = 0; xx < g.w; xx++) {
-            const b = bayer4(xx, y);
-            if (k > b + 0.15) g.set(xx, y, PAL.stone[0]!);
-            else if (k > b * 0.6) g.set(xx, y, BL[0]!);
-          }
-        }
-        // the candle
-        g.vline(x + 40, floor - 10, floor - 2, PAL.bone[5]!);
-        const fl = Math.floor(t / 130) % 3;
-        g.set(x + 40, floor - 12 - (fl === 1 ? 1 : 0), PAL.gold[5]!);
-        g.set(x + 40, floor - 11, PAL.gold[6]!);
-      },
-    });
+    frame.commit();
   }
 }

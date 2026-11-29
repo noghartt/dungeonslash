@@ -1,79 +1,149 @@
 /**
- * The battle scene: the fight on the 640×360 stage (docs/ART_DIRECTION.md §4.1, ADR 0009).
+ * The battle scene in first person (ADR 0025, docs/explore/first-person/STYLE.md §6): the fight seen through the
+ * hunter's eyes. The hero never moves; the four enemy ranks stand at four distances down the hall, fanned so all
+ * read at once (`layout.ts`); the hero is present as hands, weapon and light.
  *
- * It owns the actors (sprites, where they stand, their tweens), the room backdrop, the FX system and the combat
- * sounds, and it is the `Stage` of the battle session: the session plays a timeline and tells the scene, cue by
- * cue, what to animate and which event to present. The scene never reads the store to decide anything about the
- * fight; it shows the session's view.
+ * It owns the enemy billboards (where they stand, their poses and wounds), the hero's clips, the gore world of the
+ * room, the combat effects and the combat sounds, and it is the `Stage` of the battle session: the session plays a
+ * timeline and tells the scene, cue by cue, what to animate and which event to present. The scene never reads the
+ * store to decide anything about the fight; it shows the session's view.
  *
- * A frame: room (static + animated back pieces) → decals, back particles, fog → contact shadows → actors (corpses
- * first, then the back ranks forward) → front particles, gibs → lights (room fixtures, the hero's lantern from the
- * light meter, actor lights, FX flashes) → LightMap → glow, numbers, markers → foreground → palette clamp.
- * Composing costs a few milliseconds, so it happens at most `COMPOSE_FPS` times a second (the bible's lit-frame
- * cadence) or at once on an impact; the other frames present the cached picture (with the shake offset).
+ * A frame: the place staged for the light the fight is fought in (fixtures by light band) → the hero's light in
+ * the colour of what is carried → contact shadows and enemy billboards (pose + wounds from the presented
+ * combatant) → gore (droplets, gibs, the decals on floor and walls) → effects (sparks, bolts, their lights) →
+ * the renderer core (walls, floor, billboards, world light, fog, palette clamp) → hands and weapon → turn marker,
+ * numbers and words → the dark at the edges, the mind's hold, the pulse of a blow taken. Composing costs 10–20 ms,
+ * so it happens at most `COMPOSE_FPS` times a second (the bible's lit-frame cadence) or at once on an impact; the
+ * other frames present the cached picture (with the shake offset).
  */
 import { gameStore } from '../../../app/store';
 import { settings } from '../../../app/settings';
 import { combatCue, playCues } from '../../../audio/director';
 import { hashString } from '../../../core/rng';
-import type { CreaturePartId, GoreLevel, StatusId } from '../../../data/ids';
+import type { DamageType, GoreLevel } from '../../../data/ids';
 import type { CombatEvent, CombatState, CombatantId, Hero } from '../../../sim/types';
-import { FxSystem, fluidFor, fxForCombatEvent, playFx } from '../../fx';
-import type { AtJoint, Atmosphere, Descriptor, EventLook } from '../../fx';
+import { fxForCombatEvent } from '../../fx';
+import type { EventLook } from '../../fx';
 import { PixelBuffer } from '../../pixel/buffer';
-import { bufferToCanvas, createCanvas, ctx2d, putBuffer } from '../../pixel/canvas';
+import { bufferToCanvas } from '../../pixel/canvas';
 import { bayer4 } from '../../pixel/dither';
-import type { LightMap } from '../../pixel/light';
-import { INK, PAL } from '../../pixel/palette';
-import { createEnemyActor, createHeroActor, heroLook } from '../../sprites';
-import { clearOssuaryFrames } from '../../sprites/ossuary/actors';
-import type { ActorAnim, ActorSprite, AnimTiming, PartVisual } from '../../sprites';
+import { INK, PAL, type RampName } from '../../pixel/palette';
+import { ahead, isSolid, project, type FpCamera } from '../../fp/core';
+import { GoreWorld, type BloodKind } from '../../fp/fx';
+import { drawDamageNumber, type DamageKind } from '../../fp/hud/battle';
+import { inkText } from '../../fp/hud/widgets';
+import type { Stage as FpStage } from '../../fp/scenes/kit';
+import type { FpSprite } from '../../fp/types';
+import { createHeroActor, heroLook } from '../../sprites';
+import type { ActorAnim, AnimTiming } from '../../sprites';
 import type { Scene, SceneContext } from '../../stage';
-import { createBattleBackdrop } from './backdrop-port';
-import type { BattleBackdrop } from './backdrop-port';
-import { STAGE, slotX, strikeX } from './layout';
+import { billboardOf, enemyBlood, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemyPxPerUnit, enemySprite, partAnchor, type EnemyBody, type EnemyPose } from '../fp/actors';
+import { addHeroLight, addMuzzleFlash, applyMind, darknessEdges, edgePulse, mindSway } from '../fp/common';
+import { EffectLayer, type EffectSpec } from '../fp/effects';
+import { COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame, handOffset } from '../fp/frame';
+import { bodyLurch, heroAnimOf, heroClip, heroFrames, heroLookOf, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
+import { placeFog, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
+import { drawHands, handsTint } from '../../fp/scenes/kit';
+import { STAGE, STRIKE_DIST, heightOnScreen, slotSpot } from './layout';
 import { battle } from './session';
 import type { Stage } from './session';
 import { SKIP_WORDS, stressSource } from './timeline';
 import type { Op } from './timeline';
-import { effectiveLight, findCombatant, standing } from './view';
-import type { BattleView, ViewCombatant, ViewPart } from './view';
+import { effectiveLight, findCombatant } from './view';
+import type { BattleView, ViewCombatant } from './view';
 
-/** Lit frames per second (ART_DIRECTION §7: a scene re-lights at most ~12–15 times a second). */
-const COMPOSE_FPS = 15;
-const COMPOSE_MS = 1000 / COMPOSE_FPS;
 const VANISH_MS = 420;
-const DEFAULT_TIMING: AnimTiming = { duration: 700, loop: false, impact: 0.45 };
+const SLOT_MS = 260;
+const HURT_MS = 380;
+const NUMBER_MS = 1100;
 /** Floating words of art-fx's event mapping that say how a blow went. */
 const OUTCOME_WORDS: ReadonlySet<string> = new Set(['MISS', 'DODGE', 'BLOCK', 'PARRY', 'RESIST', 'FIZZLE']);
-
 /** Events whose presentation must be on screen in the very next frame. */
 const IMPACT_EVENTS: ReadonlySet<CombatEvent['type']> = new Set<CombatEvent['type']>(['hit', 'damage', 'dismember', 'gore', 'death', 'block', 'dodge', 'miss', 'riposte', 'phaseChange']);
+const LOOPING: ReadonlySet<string> = new Set(['idle', 'walk', 'advance', 'retreat', 'dead']);
+const RELEASED: ReadonlySet<string> = new Set(['shoot', 'throw', 'cast', 'breath']);
 
-interface StageActor {
+interface Tween {
+  fromD: number;
+  fromL: number;
+  toD: number;
+  toL: number;
+  t: number;
+  ms: number;
+}
+
+interface FpActor {
   id: CombatantId;
-  sprite: ActorSprite;
+  defId: string | undefined;
   side: ViewCombatant['side'];
-  hero: boolean;
-  x: number;
-  y: number;
-  tween: { from: number; to: number; t: number; ms: number } | null;
+  rank: number;
+  size: 1 | 2;
+  /** boss form the billboard shows (combatant.phase + 1) */
+  form: number;
+  seed: number;
+  /** where it stands now: cells ahead of the camera and to its right */
+  dist: number;
+  lane: number;
+  tween: Tween | null;
+  pose: EnemyPose;
+  /** fight-clock time the pose began */
+  poseAt: number;
   dead: boolean;
   /** fading out: ms left (corpse eaten, body turned to dust), then removed */
   vanish: number;
-  /** start fading at this action-clock time (after the death animation) */
+  /** start fading at this fight-clock time (after the death animation) */
   vanishAt: number;
-  /** boss form the sprite shows (combatant.phase + 1) */
-  form: number;
+  /** running away into the dark */
+  fleeing: boolean;
 }
 
-function partVisual(p: ViewPart): PartVisual {
-  if (p.condition === 'severed') return 'severed';
-  if (p.condition === 'mangled' || (p.hp <= 0 && !p.vital)) return 'mangled';
-  return p.hp <= p.maxHp * 0.5 ? 'hurt' : 'ok';
+interface Floater {
+  x: number;
+  y: number;
+  /** a damage number … */
+  value?: number;
+  kind?: DamageKind;
+  /** … or a word */
+  text?: string;
+  color?: number;
+  big?: boolean;
+  /** ambient time it popped */
+  born: number;
 }
 
-const statusIds = (c: ViewCombatant): StatusId[] => c.statuses.map((s) => s.status);
+const DAMAGE_KIND: Record<string, DamageKind> = { slash: 'slash', pierce: 'pierce', blunt: 'blunt', fire: 'fire', frost: 'frost', shock: 'shock', holy: 'holy', occult: 'occult', blight: 'blight', bleed: 'bleed', stress: 'stress' };
+
+function bodyOf(c: ViewCombatant, form: number): EnemyBody {
+  return {
+    parts: c.parts,
+    ...(c.eyes ? { eyes: c.eyes } : {}),
+    statuses: c.statuses.map((s) => s.status),
+    hpFrac: c.maxHp > 0 ? Math.max(0, Math.min(1, c.hp / c.maxHp)) : 0,
+    form,
+    elite: c.tier === 'elite',
+  };
+}
+
+const shadows = new Map<number, FpSprite>();
+/** A squashed dark ellipse for under a billboard's feet (STYLE RULES v2 §7: nothing floats). */
+function contactShadow(pxPerUnit: number, width: number): FpSprite {
+  const w = Math.max(6, Math.round(width * pxPerUnit));
+  const h = Math.max(3, Math.round(w * 0.16));
+  const key = w * 64 + h;
+  let s = shadows.get(key);
+  if (!s) {
+    const buf = new PixelBuffer(w, h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const d = ((x + 0.5 - w / 2) / (w / 2)) ** 2 + ((y + 0.5 - h / 2) / (h / 2)) ** 2;
+        if (d < 1 && 1 - d > bayer4(x, y) * 0.75) buf.set(x, y, PAL.stone[0]!);
+      }
+    }
+    s = { buf, ox: Math.round(w / 2), oy: Math.round(h / 2), pxPerUnit };
+    shadows.set(key, s);
+  }
+  return s;
+}
 
 export interface BattlePerf {
   /** composed (lit) frames measured */
@@ -86,121 +156,120 @@ export interface BattlePerf {
   blitMs: number;
   actors: number;
   particles: number;
-  /** mean ms per composed frame by stage: room copy, decals + fog, actors, front FX + lights, light map + glow + clamp, canvas */
+  /** mean ms per composed frame by stage: place staging, gore + effects, enemy billboards, hands + numbers + screen passes, the renderer core, canvas */
   phases: { room: number; back: number; actors: number; front: number; light: number; put: number };
 }
 
 export class BattleScene implements Scene, Stage {
-  private backdrop: BattleBackdrop | null = null;
-  private fx: FxSystem | null = null;
-  private readonly actors = new Map<CombatantId, StageActor>();
+  private readonly actors = new Map<CombatantId, FpActor>();
   private view: BattleView | null = null;
   private hero: Hero | null = null;
+  private look: HeroLook | null = null;
   private focus: CombatantId | null = null;
-  /** ambient time (flames, idle breathing): always runs */
+  /** ambient time (flames, idle breathing, numbers): always runs */
   private t = 0;
   /** fight time (speed-scaled, frozen by pause and hit-stop) */
   private clock = 0;
-  private frame: HTMLCanvasElement | null = null;
-  private frameCtx: CanvasRenderingContext2D | null = null;
+  /** gore time (speed-scaled, runs through a hit-stop) */
+  private goreT = 0;
   private lastCompose = -Infinity;
   private dirty = true;
   private sounds: (() => void)[] = [];
-  private readonly statusKeys = new Set<string>();
   private readonly samples: number[] = [];
   private blitMs = 0;
   private readonly phaseMs = [0, 0, 0, 0, 0, 0];
   private phaseFrames = 0;
-  private atmosphere: Atmosphere | null = null;
-  private gore: GoreLevel = 'full';
+  private gore: GoreWorld | null = null;
+  private goreLevel: GoreLevel = 'full';
+  private readonly effects = new EffectLayer();
+  private floaters: Floater[] = [];
+  private place: PlaceSpec | null = null;
   private roomKey = '';
-  private atmosphereMeter = -1;
+  /** the hero's clip in progress */
+  private clip: { clip: HeroClip; at: number } | null = null;
+  /** the hero steps in to strike / back: 0..1 */
+  private lunge = 0;
+  private lungeTween: { from: number; to: number; t: number; ms: number } | null = null;
+  private heroDead = false;
+  private heroFled = 0;
+  private hurtAt = -Infinity;
+  private healAt = -Infinity;
+  private hitStopUntil = 0;
+  private shake = { until: 0, amp: 0 };
+  private camera: FpCamera | null = null;
+  private serial = 1;
 
   // ---- Scene -----------------------------------------------------------------------------------------------------
 
   enter(_ctx: SceneContext): void {
     this.t = 0;
     this.clock = 0;
+    this.goreT = 0;
     this.lastCompose = -Infinity;
     this.dirty = true;
-    this.frame = createCanvas(STAGE.w, STAGE.h);
-    this.frameCtx = ctx2d(this.frame);
     this.setRoom();
     installDebug(this);
     battle.attach(this);
   }
 
-  /** The room of the fight in the store: its backdrop and a fresh FX system (decals belong to a room). */
+  /** The room of the fight in the store: its place and a fresh gore world (decals belong to a room). */
   private setRoom(): void {
     const state = gameStore.get();
     const run = state.run;
     const room = run?.room;
-    const bossId = room?.combat?.combatants.find((c) => c.tier === 'boss' && c.side === 'enemy')?.defId;
-    // the fight knows where it is fought (the same as the run's dungeon and depth in play)
-    const where = room?.combat?.context;
-    const dungeon = where?.dungeon ?? run?.dungeon ?? 'ossuary';
-    const depth = where?.depth ?? run?.depth ?? 1;
-    const roomType = bossId ? 'boss' : (where?.roomType ?? room?.type ?? 'combat');
     const s = settings.peek();
-    const key = `${run?.id ?? ''}|${dungeon}|${depth}|${room?.nodeId ?? ''}|${roomType}|${room?.variant ?? 0}|${room?.seed ?? 0}|${bossId ?? ''}|${room?.combat?.id ?? ''}|${s.gore}|${s.screenShake}`;
-    if (key === this.roomKey && this.backdrop && this.fx) return;
+    const place = placeOf(state, 'combat');
+    // while a fight runs the place does not change with the room's bookkeeping (cleared, opened…)
+    const key = `${run?.id ?? ''}|${place.dungeon}|${place.depth}|${room?.nodeId ?? ''}|${place.roomType}|${place.variant}|${place.seed}|${place.boss ?? ''}|${room?.combat?.id ?? ''}|${s.gore}`;
+    if (key === this.roomKey && this.place && this.gore) return;
     this.roomKey = key;
-    this.backdrop = createBattleBackdrop({
-      dungeon,
-      roomType,
-      variant: room?.variant ?? 0,
-      seed: room?.seed ?? 1,
-      depth,
-      ...(bossId ? { boss: bossId } : {}),
-    });
-    this.gore = s.gore;
-    this.fx = new FxSystem({
-      seed: (room?.seed ?? 1) >>> 0,
-      gore: s.gore,
-      screenShake: s.screenShake,
-      floorY: STAGE.floorY,
-      ...(this.backdrop.masks ? { masks: this.backdrop.masks } : {}),
-    });
-    this.statusKeys.clear();
-    this.atmosphere = null;
-    this.atmosphereMeter = -1;
+    this.place = place;
+    this.goreLevel = s.gore;
+    const map = placeMap(place);
+    this.gore = new GoreWorld({ w: map.w, h: map.h }, (cx, cy) => isSolid(map, cx, cy), map.wallHeight, (place.seed ^ 0x51ed) >>> 0, { setting: s.gore });
+    this.goreT = 0;
+    this.effects.clear();
+    this.floaters = [];
   }
 
   exit(): void {
     battle.detach();
     this.silence();
-    // frames of the creatures of this fight are of no use to the next room
-    clearOssuaryFrames();
     this.actors.clear();
-    this.statusKeys.clear();
-    this.fx = null;
-    this.backdrop = null;
+    this.effects.clear();
+    this.floaters = [];
+    this.gore = null;
+    this.place = null;
     this.roomKey = '';
-    this.frame = null;
-    this.frameCtx = null;
     this.view = null;
     this.hero = null;
+    this.look = null;
+    this.clip = null;
+    this.camera = null;
   }
 
   update(dtMs: number): void {
     this.t += dtMs;
     const { action, fx: fxDt } = battle.update(dtMs);
     this.clock += action;
-    this.fx?.update(fxDt);
+    this.goreT += fxDt;
+    if (this.lungeTween) {
+      const w = this.lungeTween;
+      w.t += action;
+      const k = Math.min(1, w.t / w.ms);
+      this.lunge = w.from + (w.to - w.from) * (1 - (1 - k) * (1 - k));
+      if (k >= 1) this.lungeTween = null;
+    }
+    if (this.heroFled > 0 && this.heroFled < 1) this.heroFled = Math.min(1, this.heroFled + action / 520);
     for (const a of this.actors.values()) {
-      // whoever is acting follows the fight's clock; whoever stands and breathes keeps breathing through a pause
-      const resting = a.sprite.anim === 'idle' || a.sprite.anim === 'dead';
-      a.sprite.update(resting ? dtMs : action);
       if (a.tween) {
         a.tween.t += action;
         const k = Math.min(1, a.tween.t / a.tween.ms);
         // ease out: a lunge starts fast and plants
-        a.x = Math.round(a.tween.from + (a.tween.to - a.tween.from) * (1 - (1 - k) * (1 - k)));
-        if (k >= 1) {
-          a.tween = null;
-          // arrived: stop walking
-          if (a.sprite.anim === 'advance' || a.sprite.anim === 'retreat' || a.sprite.anim === 'walk') a.sprite.play('idle');
-        }
+        const e = 1 - (1 - k) * (1 - k);
+        a.dist = a.tween.fromD + (a.tween.toD - a.tween.fromD) * e;
+        a.lane = a.tween.fromL + (a.tween.toL - a.tween.fromL) * e;
+        if (k >= 1) a.tween = null;
       }
       if (a.vanishAt >= 0 && this.clock >= a.vanishAt) {
         a.vanishAt = -1;
@@ -213,10 +282,10 @@ export class BattleScene implements Scene, Stage {
   }
 
   render(g: CanvasRenderingContext2D): void {
-    const frame = this.frame;
-    if (!frame || !this.backdrop || !this.fx) {
+    const frame = gameFrame();
+    if (!this.place || !this.gore) {
       g.fillStyle = '#050408';
-      g.fillRect(0, 0, STAGE.w, STAGE.h);
+      g.fillRect(0, 0, GAME_W, GAME_H);
       return;
     }
     if (this.dirty || this.t - this.lastCompose >= COMPOSE_MS - 0.5) {
@@ -229,35 +298,37 @@ export class BattleScene implements Scene, Stage {
       this.dirty = false;
     }
     const start = performance.now();
-    const shake = this.fx.shake;
-    if (shake.x !== 0 || shake.y !== 0) {
-      g.fillStyle = '#050408';
-      g.fillRect(0, 0, STAGE.w, STAGE.h);
+    let dx = 0;
+    let dy = 0;
+    if (this.t < this.shake.until) {
+      const k = Math.floor(this.t / 34) % 4;
+      const a = this.shake.amp;
+      dx = k === 0 ? a : k === 2 ? -a : 0;
+      dy = k === 1 ? Math.ceil(a / 2) : k === 3 ? -Math.floor(a / 2) : 0;
     }
-    g.drawImage(frame, shake.x, shake.y);
+    frame.present(g, dx, dy);
     this.blitMs = this.blitMs * 0.9 + (performance.now() - start) * 0.1;
   }
 
   // ---- Stage (the session's side) --------------------------------------------------------------------------------
 
   timing(actor: CombatantId, anim: ActorAnim): AnimTiming {
-    return this.actors.get(actor)?.sprite.timing(anim) ?? DEFAULT_TIMING;
-  }
-
-  /** The blows of a multi-hit clip (`impact`, `impact2`, `impact3`… of actors that list their marks), in ms. */
-  beats(actor: CombatantId, anim: ActorAnim): readonly number[] {
-    const sprite = this.actors.get(actor)?.sprite as (ActorSprite & { marks?: (anim: ActorAnim) => Readonly<Record<string, number>> }) | undefined;
-    if (!sprite || typeof sprite.marks !== 'function') return [];
-    const out: [number, number][] = [];
-    for (const [name, ms] of Object.entries(sprite.marks(anim))) {
-      const m = /^impact(\d*)$/.exec(name);
-      if (m && Number.isFinite(ms)) out.push([m[1] ? Number(m[1]) : 1, ms]);
+    if (LOOPING.has(anim)) return { duration: 1000, loop: true };
+    const c = this.view ? findCombatant(this.view, actor) : undefined;
+    const isHero = c ? c.kind === 'hero' : !this.actors.has(actor);
+    if (isHero) {
+      const clip = this.look ? heroClip(this.look, heroAnimOf(anim)) : { ms: 600, impactMs: 250 };
+      const mark = clip.ms > 0 ? clip.impactMs / clip.ms : 0.45;
+      return { duration: clip.ms, loop: false, impact: mark, ...(RELEASED.has(anim) ? { release: mark } : {}) };
     }
-    return out.sort((a, b) => a[0] - b[0]).map(([, ms]) => ms);
+    const a = this.actors.get(actor);
+    const clip = enemyClip(a?.defId, enemyPoseOf(anim));
+    const mark = clip.ms > 0 && clip.impactMs > 0 ? clip.impactMs / clip.ms : 0.45;
+    return { duration: clip.ms || 700, loop: false, impact: mark, ...(RELEASED.has(anim) ? { release: mark } : {}) };
   }
 
   timeScale(): number {
-    return this.fx?.timeScale ?? 1;
+    return this.t < this.hitStopUntil ? 0 : 1;
   }
 
   rebuild(view: BattleView, hero: Hero, combat: CombatState): void {
@@ -265,24 +336,26 @@ export class BattleScene implements Scene, Stage {
     this.setRoom();
     this.actors.clear();
     battle.faces.value = {};
-    for (const key of this.statusKeys) this.fx?.status(key, null);
-    this.statusKeys.clear();
     this.view = view;
     this.hero = hero;
     this.focus = null;
+    this.clip = null;
+    this.lunge = 0;
+    this.lungeTween = null;
+    this.heroFled = 0;
+    this.takeHero(view, hero);
     for (const c of view.combatants) {
-      if (!c.alive && !c.corpse && c.kind !== 'hero') continue; // blown apart, eaten or dust: nothing lies there
-      const a = this.spawn(c, view);
+      if (c.kind === 'hero') continue;
+      if (!c.alive && !c.corpse) continue; // blown apart, eaten or dust: nothing lies there
+      const a = this.spawn(c);
       if (!c.alive) {
         a.dead = true;
-        this.layOut(a, true);
-        a.sprite.play('dead');
+        a.pose = 'dead';
         // a body that has been lying there has bled out
-        this.fx?.mark('pool', a.x, STAGE.floorY + 1, fluidFor(c));
+        this.pool(a, c, 500);
       }
     }
-    if (this.fx) this.fx.deathsDoor = !!findCombatant(view, 'hero')?.deathsDoor;
-    this.publishHeights();
+    this.publish(view);
     // a fight resumed in the middle has been going on: seed nothing else (decals of the past are gone with the save)
     void combat;
     this.dirty = true;
@@ -291,26 +364,29 @@ export class BattleScene implements Scene, Stage {
   sync(view: BattleView, hero: Hero): void {
     this.view = view;
     this.hero = hero;
-    const heroSide = standing(view, 'hero').length;
+    this.takeHero(view, hero);
     for (const c of view.combatants) {
+      if (c.kind === 'hero') continue;
       let a = this.actors.get(c.id);
       if (!a) {
-        if (!c.alive && !c.corpse && c.kind !== 'hero') continue;
-        a = this.spawn(c, view);
+        if (!c.alive && !c.corpse) continue;
+        a = this.spawn(c);
       }
+      a.rank = c.rank;
+      a.form = (c.phase ?? -1) + 1;
       if (c.alive) {
         // nobody is acting: everybody stands in their slot
-        if (!a.tween) a.x = slotX(c, heroSide);
-        this.dress(a, c);
+        const home = this.home(a);
+        if (!a.tween && (Math.abs(a.dist - home.dist) > 0.01 || Math.abs(a.lane - home.lane) > 0.01)) a.tween = { fromD: a.dist, fromL: a.lane, toD: home.dist, toL: home.lane, t: 0, ms: SLOT_MS };
+        if (!a.tween && a.pose !== 'idle' && this.clock - a.poseAt > enemyClip(a.defId, a.pose).ms) this.pose(a, 'idle');
       } else if (!a.dead) {
         this.kill(a, c, true);
-      } else if (!c.corpse && c.kind !== 'hero' && a.vanish <= 0 && a.vanishAt < 0) {
+      } else if (!c.corpse && a.vanish <= 0 && a.vanishAt < 0) {
         a.vanish = VANISH_MS;
       }
     }
     for (const a of [...this.actors.values()]) if (!findCombatant(view, a.id)) this.actors.delete(a.id);
-    if (this.fx) this.fx.deathsDoor = !!findCombatant(view, 'hero')?.deathsDoor;
-    this.publishHeights();
+    this.publish(view);
   }
 
   run(op: Op, instant: boolean, view: BattleView, batch: readonly CombatEvent[]): void {
@@ -320,20 +396,55 @@ export class BattleScene implements Scene, Stage {
         this.focus = op.actor;
         break;
       case 'anim': {
+        if (instant) break;
+        const c = findCombatant(view, op.actor);
+        if (c?.kind === 'hero') {
+          if (this.heroDead && op.anim !== 'death') break;
+          if (LOOPING.has(op.anim)) break;
+          // @mech's limb-cliff hint rides on the action's `skillUsed` (kick, headbutt, bite, stump_bash, punch)
+          const used = batch.find((e) => e.type === 'skillUsed' && e.actor === op.actor) as (CombatEvent & { bodyAnim?: string }) | undefined;
+          const look = this.look;
+          if (look) this.clip = { clip: heroClip(look, heroAnimOf(op.anim, used?.bodyAnim)), at: this.clock };
+          if (op.anim === 'hit' || op.anim === 'stagger') this.hurtAt = this.t;
+          break;
+        }
         const a = this.actors.get(op.actor);
-        if (!a || instant) break;
+        if (!a) break;
         if (a.dead && op.anim !== 'death') break;
-        a.sprite.play(op.anim, op.variant ? { variant: op.variant } : {});
+        if (op.anim === 'advance' || op.anim === 'retreat' || op.anim === 'walk') break;
+        this.pose(a, enemyPoseOf(op.anim));
         break;
       }
       case 'move': {
+        const c = findCombatant(view, op.actor);
+        if (c?.kind === 'hero') {
+          // the hero steps in and back: the view leans; flight: the picture falls away
+          const to = op.to === 'strike' ? 1 : 0;
+          if (op.to === 'flee') this.heroFled = instant ? 1 : 0.001;
+          else if (instant || op.ms <= 0) {
+            this.lunge = to;
+            this.lungeTween = null;
+          } else this.lungeTween = { from: this.lunge, to, t: 0, ms: op.ms };
+          break;
+        }
         const a = this.actors.get(op.actor);
         if (!a || a.dead) break;
-        const to = this.destination(a, op, view);
+        const home = this.home(a);
+        const to =
+          op.to === 'strike'
+            ? // a blow at the hero is struck from right in front of the eye; at an ally, from beside it
+              op.target && findCombatant(view, op.target)?.kind !== 'hero'
+              ? { dist: 1.35, lane: -0.5 }
+              : { dist: Math.min(home.dist, STRIKE_DIST + (a.size === 2 ? 0.55 : 0)), lane: home.lane * 0.42 }
+            : op.to === 'flee'
+              ? { dist: home.dist + 5, lane: home.lane }
+              : home;
+        if (op.to === 'flee') a.fleeing = true;
         if (instant || op.ms <= 0) {
-          a.x = to;
+          a.dist = to.dist;
+          a.lane = to.lane;
           a.tween = null;
-        } else a.tween = { from: a.x, to, t: 0, ms: op.ms };
+        } else a.tween = { fromD: a.dist, fromL: a.lane, toD: to.dist, toL: to.lane, t: 0, ms: op.ms };
         break;
       }
       case 'event':
@@ -354,164 +465,222 @@ export class BattleScene implements Scene, Stage {
 
   // ---- actors ----------------------------------------------------------------------------------------------------
 
-  private spawn(c: ViewCombatant, view: BattleView): StageActor {
+  /** The hero's hands, weapon and light follow the store's hero and the limbs as the fight presents them. */
+  private takeHero(view: BattleView, hero: Hero): void {
+    const me = view.combatants.find((c) => c.kind === 'hero');
+    const look = heroLookOf(hero, me?.parts);
+    if (look.key !== this.look?.key) this.look = look;
+    this.heroDead = !!me && !me.alive;
+  }
+
+  private home(a: FpActor): { dist: number; lane: number } {
+    const spot = slotSpot(a, a.side === 'enemy' && enemyCentred(a.defId, a.rank, a.form));
+    // a billboard authored for its own distance (a boss that fills the frame) stands exactly there
+    return a.side === 'enemy' && (a.size === 2 || spot.lane === 0) ? { dist: Math.max(spot.dist === 0 ? 2 : enemyDistance(a.defId, a.rank, a.form), 1), lane: spot.lane } : spot;
+  }
+
+  private spawn(c: ViewCombatant): FpActor {
     const form = (c.phase ?? -1) + 1;
-    const sprite =
-      c.kind === 'hero' && this.hero
-        ? createHeroActor(heroLook(this.hero))
-        : c.defId
-          ? createEnemyActor(c.defId, { seed: hashString(c.id), elite: c.tier === 'elite', phase: form, facing: c.side === 'hero' ? 'right' : 'left' })
-          : createEnemyActor('skeleton_soldier', { seed: hashString(c.id) });
-    const a: StageActor = {
+    const a: FpActor = {
       id: c.id,
-      sprite,
+      defId: c.defId,
       side: c.side,
-      hero: c.kind === 'hero',
-      x: slotX(c, standing(view, 'hero').length),
-      y: STAGE.floorY,
+      rank: c.rank,
+      size: c.size,
+      form,
+      seed: hashString(c.id) % 997,
+      dist: 0,
+      lane: 0,
       tween: null,
+      pose: 'idle',
+      poseAt: this.clock,
       dead: false,
       vanish: 0,
       vanishAt: -1,
-      form,
+      fleeing: false,
     };
-    // not everybody breathes in step
-    sprite.update(hashString(c.id) % 1200);
-    this.dress(a, c);
+    const home = this.home(a);
+    a.dist = home.dist;
+    a.lane = home.lane;
     this.actors.set(c.id, a);
     return a;
   }
 
-  /** Body, statuses and condition of a sprite from the view. */
-  private dress(a: StageActor, c: ViewCombatant): void {
-    if (a.hero && this.hero) {
-      const look = heroLook(this.hero);
-      // limbs lost during the action being shown are in the view before the store's hero is taken over
-      const parts = { ...look.parts };
-      for (const p of c.parts) if (p.condition === 'severed' && !this.hero.body.prosthetics[p.id as keyof Hero['body']['prosthetics']]) parts[p.id as keyof typeof parts] = 'severed';
-      a.sprite.setParts(parts);
-      a.sprite.setCondition({ ...look.condition, deathsDoor: c.deathsDoor, bloodied: c.maxHp > 0 ? Math.max(0, 1 - c.hp / c.maxHp) : 0, gore: this.gore });
-    } else {
-      const parts: Partial<Record<CreaturePartId, PartVisual>> = {};
-      for (const p of c.parts) parts[p.id] = partVisual(p);
-      a.sprite.setParts(parts);
-      a.sprite.setCondition({ bloodied: c.maxHp > 0 ? Math.max(0, 1 - c.hp / c.maxHp) : 0, gore: this.gore });
-    }
-    a.sprite.setStatuses(statusIds(c));
-    a.sprite.setHealth?.(c.maxHp > 0 ? Math.max(0, Math.min(1, c.hp / c.maxHp)) : 0);
+  private pose(a: FpActor, pose: EnemyPose): void {
+    a.pose = pose;
+    a.poseAt = this.clock;
+    this.dirty = true;
   }
 
-  private kill(a: StageActor, c: ViewCombatant, instant: boolean): void {
+  private kill(a: FpActor, c: ViewCombatant, instant: boolean): void {
     a.dead = true;
     a.tween = null;
-    this.layOut(a, instant);
-    a.sprite.setStatuses([]);
-    if (instant) a.sprite.play('dead');
-    const stays = c.corpse || c.kind === 'hero';
-    if (!stays) {
-      if (instant) a.vanish = Math.max(1, a.vanish || VANISH_MS / 2);
-      else a.vanishAt = this.clock + a.sprite.timing('death').duration + 250;
-    }
-  }
-
-  /** The dead do not lie on top of each other: a body falling where one already lies is thrown a step further back. */
-  private layOut(a: StageActor, instant: boolean): void {
-    if (a.hero) return;
+    const home = this.home(a);
+    // the dead do not lie on top of each other: a body falling where one already lies is thrown a step further back
     let crowd = 0;
-    for (const other of this.actors.values()) if (other !== a && other.dead && other.vanish <= 0 && Math.abs(other.x - a.x) < 26) crowd += 1;
-    if (crowd === 0) return;
-    const to = a.x + (a.side === 'enemy' ? 1 : -1) * 24 * crowd;
-    if (instant) a.x = to;
-    else a.tween = { from: a.x, to, t: 0, ms: 320 };
-    a.y = STAGE.floorY - Math.min(4, 2 * crowd);
-  }
-
-  private destination(a: StageActor, op: Extract<Op, { kind: 'move' }>, view: BattleView): number {
-    const me = findCombatant(view, a.id);
-    const heroSide = standing(view, 'hero').length;
-    if (op.to === 'flee') return a.side === 'hero' ? -90 : STAGE.w + 90;
-    if (op.to === 'strike' && op.target) {
-      const target = this.actors.get(op.target);
-      if (target) return strikeX(a.side, target.x, me?.size ?? 1);
+    for (const other of this.actors.values()) if (other !== a && other.dead && other.vanish <= 0 && Math.abs(other.dist - home.dist) < 0.3 && Math.abs(other.lane - home.lane) < 0.3) crowd += 1;
+    a.dist = home.dist + 0.28 * crowd;
+    a.lane = home.lane + 0.12 * crowd;
+    if (instant) {
+      a.pose = 'dead';
+      a.poseAt = this.clock;
+    } else this.pose(a, 'dying');
+    if (!c.corpse) {
+      if (instant) a.vanish = Math.max(1, a.vanish || VANISH_MS / 2);
+      else a.vanishAt = this.clock + enemyClip(a.defId, 'dying').ms + 250;
     }
-    return me ? slotX(me, heroSide) : a.x;
   }
 
-  /** What the HUD needs to know about the actors: how tall they stand and what their faces look like. */
-  private publishHeights(): void {
+  private camPoint(a: FpActor): { x: number; y: number } {
+    const cam = this.camera ?? ({ x: 0, y: 0, angle: 0 } as FpCamera);
+    return ahead(cam, a.dist, a.lane);
+  }
+
+  /** Blood under a body. */
+  private pool(a: FpActor, c: ViewCombatant, amount: number): void {
+    const gore = this.gore;
+    if (!gore || this.goreLevel === 'off') return;
+    this.ensureCamera();
+    const p = this.camPoint(a);
+    const kind = enemyBlood(c.defId, c.tags);
+    gore.addDecal(this.goreT, { surface: 'floor', x: p.x, y: p.y + 0.05, material: kind === 'undead' ? 'ichor' : 'blood', amount, durationMs: 1400, jitter: 5 });
+  }
+
+  private ensureCamera(): void {
+    if (!this.camera && this.place) this.camera = stagePlace(this.place, 50, 0).camera;
+  }
+
+  /** What the HUD needs to know about the actors: where their heads are on screen and what their faces look like. */
+  private publish(view: BattleView): void {
+    this.ensureCamera();
+    const cam = this.camera;
     const out: Record<CombatantId, number> = {};
-    // a form that towers or crouches says where its head is (`overhead`); else the nominal standing height
-    for (const a of this.actors.values()) {
-      const over = a.sprite.attach('overhead');
-      out[a.id] = over ? Math.max(24, Math.round(-over[1])) : a.sprite.height;
+    if (cam) {
+      for (const a of this.actors.values()) {
+        const home = this.home(a);
+        const p = ahead(cam, home.dist, home.lane);
+        const head = project(p.x, p.y, enemyHeight(a.defId, a.form), cam);
+        if (head) out[a.id] = heightOnScreen(head.sy);
+      }
     }
     battle.heights.value = out;
     const known = battle.faces.peek();
     let faces = known;
-    for (const a of this.actors.values()) {
-      if (known[a.id] || a.dead) continue;
-      if (faces === known) faces = { ...known };
-      faces[a.id] = { face: this.crop(a, 16, 0), bust: this.crop(a, 24, 3) };
+    for (const c of view.combatants) {
+      if (known[c.id]) continue;
+      const a = this.actors.get(c.id);
+      if (c.kind !== 'hero' && (!a || a.dead)) continue;
+      try {
+        const made = c.kind === 'hero' ? this.heroFaces() : { face: bufferToCanvas(enemyFace(c.defId, 16, a?.form ?? 0)), bust: bufferToCanvas(enemyFace(c.defId, 24, a?.form ?? 0)) };
+        if (!made) continue;
+        if (faces === known) faces = { ...known };
+        faces[c.id] = made;
+      } catch {
+        /* a face chip is decoration: the HUD falls back to its own mark */
+      }
     }
     for (const id of Object.keys(faces)) {
-      if (this.actors.has(id)) continue;
+      if (findCombatant(view, id)) continue;
       if (faces === known) faces = { ...known };
       delete faces[id];
     }
     if (faces !== known) battle.faces.value = faces;
   }
 
-  /** A square of the actor's current frame around its head (`drop` px lower, for a bust). */
-  private crop(a: StageActor, size: number, drop: number): HTMLCanvasElement {
-    const f = a.sprite.frame();
-    const head = a.sprite.attach('head') ?? [0, -a.sprite.height + 8];
-    const cx = Math.round(f.anchor[0] + head[0]);
-    const cy = Math.round(f.anchor[1] + head[1]) + drop;
-    return bufferToCanvas(f.buf.crop(cx - size / 2, cy - size / 2, size, size));
+  /** The hero's portrait chips: the paper doll of the side view (gear, wounds), which the first person cannot show. */
+  private heroFaces(): { face: HTMLCanvasElement; bust: HTMLCanvasElement } | null {
+    if (!this.hero) return null;
+    const sprite = createHeroActor(heroLook(this.hero));
+    const f = sprite.frame();
+    const head = sprite.attach('head') ?? [0, -sprite.height + 8];
+    const crop = (size: number, drop: number): HTMLCanvasElement => {
+      const cx = Math.round(f.anchor[0] + head[0]);
+      const cy = Math.round(f.anchor[1] + head[1]) + drop;
+      return bufferToCanvas(f.buf.crop(cx - size / 2, cy - size / 2, size, size));
+    };
+    return { face: crop(16, 0), bust: crop(24, 3) };
   }
 
   // ---- events ----------------------------------------------------------------------------------------------------
 
+  /** World point of a combatant's body part (the hero: just in front of the eye). */
+  private partPoint(view: BattleView, id: CombatantId, partId?: string): { x: number; y: number; z: number; height: number } | null {
+    this.ensureCamera();
+    const cam = this.camera;
+    if (!cam) return null;
+    const c = findCombatant(view, id);
+    if (!c || c.kind === 'hero') {
+      const p = ahead(cam, 0.45, 0.05);
+      return { x: p.x, y: p.y, z: 0.42, height: 0.85 };
+    }
+    const a = this.actors.get(id);
+    if (!a) return null;
+    const height = enemyHeight(a.defId, a.form);
+    const anchor = partAnchor(partId ? c.parts.find((p) => p.id === partId) : undefined, height);
+    const p = ahead(cam, a.dist - 0.03, a.lane + anchor.right);
+    return { x: p.x, y: p.y, z: anchor.up * height, height };
+  }
+
+  private screenOf(p: { x: number; y: number; z: number }): { x: number; y: number } | null {
+    const cam = this.camera;
+    const s = cam ? project(p.x, p.y, p.z, cam) : null;
+    return s ? { x: Math.round(s.sx), y: Math.round(s.sy) } : null;
+  }
+
+  /** Where numbers and words for a combatant pop: over the wound, or (the hero) low in the middle of the view. */
+  private floatAt(view: BattleView, id: CombatantId, partId?: string): { x: number; y: number } | null {
+    const c = findCombatant(view, id);
+    if (!c) return null;
+    if (c.kind === 'hero') return { x: Math.round(GAME_W / 2), y: STAGE.hudBottom - 46 };
+    const p = this.partPoint(view, id, partId);
+    const s = p ? this.screenOf(p) : null;
+    if (!s) return null;
+    return { x: Math.max(20, Math.min(GAME_W - 20, s.x)), y: Math.max(STAGE.hudTop + 26, Math.min(STAGE.hudBottom - 12, s.y)) };
+  }
+
+  private float(f: Omit<Floater, 'born'>): void {
+    // numbers that pop in the same place at the same moment step aside instead of overprinting
+    let y = f.y;
+    for (const o of this.floaters) if (this.t - o.born < 240 && Math.abs(o.x - f.x) < 34 && Math.abs(o.y - y) < 11) y -= 12;
+    this.floaters.push({ ...f, y, born: this.t });
+    if (this.floaters.length > 24) this.floaters.splice(0, this.floaters.length - 24);
+  }
+
+  private effect(e: Omit<EffectSpec, 't0'>): void {
+    this.effects.add({ ...e, t0: this.clock });
+  }
+
+  private impact(ms: number, amp: number): void {
+    this.hitStopUntil = Math.max(this.hitStopUntil, this.t + ms);
+    if (settings.peek().screenShake && amp > 0) this.shake = { until: this.t + 160 + ms, amp };
+  }
+
   private present(e: CombatEvent, instant: boolean, view: BattleView, batch: readonly CombatEvent[]): void {
-    const fx = this.fx;
     // 1. what the event does to the actors, shown or skipped
     switch (e.type) {
-      case 'combatStart':
-        // what was a chest shows its teeth
-        if (!instant) for (const a of this.actors.values()) if (a.sprite.id === 'mimic') a.sprite.play('transform');
-        break;
-      case 'damage':
-      case 'heal': {
-        // a swarm thins, a boss shows its wounds
-        const c = findCombatant(view, e.target);
-        if (c && c.maxHp > 0) this.actors.get(e.target)?.sprite.setHealth?.(Math.max(0, Math.min(1, c.hp / c.maxHp)));
-        break;
-      }
-      case 'partDamaged': {
-        const a = this.actors.get(e.target);
-        const c = findCombatant(view, e.target);
-        const part = c?.parts.find((p) => p.id === e.part);
-        if (!a || !c || !part) break;
-        if (part.condition === 'severed' && e.previous !== 'severed') this.sever(a, e.part, instant);
-        else if (!(a.hero && part.condition === 'ok')) a.sprite.setParts({ [e.part]: partVisual(part) } as Partial<Record<CreaturePartId, PartVisual>>);
-        break;
-      }
-      case 'dismember': {
-        const a = this.actors.get(e.target);
-        if (!a) break;
-        if (instant) this.sever(a, e.part, true);
-        // a body blown apart leaves nothing standing
-        if (e.kind === 'gib' && e.intensity >= 3) a.vanish = instant ? 1 : 160;
-        break;
-      }
       case 'death': {
         const a = this.actors.get(e.target);
         const c = findCombatant(view, e.target);
         if (a && c) {
           this.kill(a, c, instant);
-          if (instant && c.corpse) fx?.mark('pool', a.x, STAGE.floorY + 1, fluidFor(c));
+          if (c.corpse) this.pool(a, c, instant ? 500 : 800);
+        }
+        if (c?.kind === 'hero') {
+          this.heroDead = true;
+          if (!instant && this.look && this.clip?.clip.anim !== 'death') this.clip = { clip: heroClip(this.look, 'death'), at: this.clock };
         }
         if (this.focus === e.target) this.focus = null;
+        break;
+      }
+      case 'dismember': {
+        const a = this.actors.get(e.target);
+        // a body blown apart leaves nothing standing
+        if (a && e.kind === 'gib' && e.intensity >= 3) a.vanish = instant ? 1 : 160;
+        break;
+      }
+      case 'partDamaged': {
+        // a limb of the hero ruined in this very action: the hand that held the weapon lets go now
+        if (findCombatant(view, e.target)?.kind === 'hero' && this.hero) this.takeHero(view, this.hero);
         break;
       }
       case 'corpseConsumed': {
@@ -521,136 +690,200 @@ export class BattleScene implements Scene, Stage {
       }
       case 'summon': {
         const c = findCombatant(view, e.combatant.id);
-        if (c && !this.actors.has(c.id)) this.spawn(c, view);
-        this.publishHeights();
+        if (c && c.kind !== 'hero' && !this.actors.has(c.id)) this.spawn(c);
+        this.publish(view);
         break;
       }
-      case 'statusApplied':
-      case 'statusExpired': {
+      case 'move': {
         const a = this.actors.get(e.target);
-        const c = findCombatant(view, e.target);
-        if (a && c) a.sprite.setStatuses(statusIds(c));
+        if (a) {
+          a.rank = e.to;
+          const home = this.home(a);
+          if (instant) {
+            a.dist = home.dist;
+            a.lane = home.lane;
+            a.tween = null;
+          } else a.tween = { fromD: a.dist, fromL: a.lane, toD: home.dist, toL: home.lane, t: 0, ms: SLOT_MS };
+        }
+        this.publish(view);
         break;
       }
-      case 'deathsDoor': {
-        const a = this.actors.get(e.target);
-        a?.sprite.setCondition({ deathsDoor: e.entered });
-        if (a?.hero && fx) fx.deathsDoor = e.entered;
-        break;
-      }
-      case 'affliction':
-      case 'virtue':
-        this.actors.get(e.target)?.sprite.setCondition({ mind: e.type === 'affliction' ? 'afflicted' : 'virtuous' });
-        break;
       case 'phaseChange': {
         const a = this.actors.get(e.target);
-        if (a) a.form = e.phase + 1;
+        if (a) {
+          a.form = e.phase + 1;
+          const home = this.home(a);
+          a.dist = home.dist;
+          a.lane = home.lane;
+        }
+        this.publish(view);
         break;
       }
-      case 'combatEnd':
-        if (!instant && e.outcome === 'victory') for (const a of this.actors.values()) if (a.side === 'hero' && !a.dead) a.sprite.play('buff');
-        break;
       default:
         break;
     }
-    if (instant || !fx) return;
+    if (instant) return;
 
     // 2. heard when it is seen
     this.sounds.push(playCues(combatCue(e, view.combatants)));
     if (this.sounds.length > 48) this.sounds.splice(0, this.sounds.length - 48);
 
-    // 3. blood, sparks, numbers
+    // 3. blood, sparks, bolts
+    this.show(e, view, batch);
+
+    // 4. numbers and words (art-fx's event mapping decides what is said and in which colour)
     const look: EventLook = {
       combatants: view.combatants,
-      // the action this event belongs to: a named skill's own effect replaces the plain arc, a miss sheds no blood
       batch,
       isHero: (id) => findCombatant(view, id)?.kind === 'hero',
       isSummon: (id) => findCombatant(view, id)?.kind === 'summon',
     };
     for (const d of fxForCombatEvent(e, look)) {
-      const at = this.locate(d, view);
-      if (!at) continue;
+      if (d.op !== 'text') continue;
       // the banner under the boss bar names the new form: no second caption over the boss's head
-      if (d.op === 'text' && e.type === 'phaseChange') continue;
-      // stress names what caused it, under the number (the big captions of a lost turn and of Death's Door say it already)
-      if (d.op === 'text' && e.type === 'stress') {
-        playFx(fx, d, at);
+      if (e.type === 'phaseChange') continue;
+      const at = this.floatAt(view, d.target, d.part);
+      if (!at) continue;
+      const color = (PAL[d.color as RampName] ?? PAL.bone)[6]!;
+      if (e.type === 'damage') {
+        const kind: DamageKind = e.crit ? 'crit' : e.source === 'status' && e.damageType === 'slash' ? 'bleed' : (DAMAGE_KIND[e.damageType] ?? 'slash');
+        this.float({ ...at, value: e.amount, kind, big: e.crit });
+      } else if (e.type === 'heal') this.float({ ...at, value: e.amount, kind: 'heal' });
+      else if (e.type === 'stress') {
+        this.float({ ...at, text: d.text, color });
         const source = stressSource(e, batch, (id) => findCombatant(view, id)?.name ?? '');
-        if (e.delta > 0 && source.word !== SKIP_WORDS.fleeFailed && source.word !== "DEATH'S DOOR") fx.caption(source.word, at.x, at.feet - at.height - 15, d.color);
-        continue;
-      }
-      // a lost turn is said in words (not the reason's id), at the size of the numbers
-      if (d.op === 'text' && e.type === 'turnSkipped') {
-        fx.caption(SKIP_WORDS[e.reason] ?? d.text, at.x, at.feet - at.height - 15, 'bone', true);
-        continue;
-      }
-      // the words that tell how a blow went are read at the size of the numbers, not lost on the bone wall
-      if (d.op === 'text' && OUTCOME_WORDS.has(d.text)) fx.caption(d.text, at.x, at.feet - at.height - 15, d.color, true);
-      else playFx(fx, d, at);
+        if (e.delta > 0 && source.word !== SKIP_WORDS.fleeFailed && source.word !== "DEATH'S DOOR") this.float({ x: at.x, y: at.y + 11, text: source.word, color });
+      } else if (e.type === 'turnSkipped') this.float({ ...at, text: SKIP_WORDS[e.reason] ?? d.text, color: PAL.bone[6]!, big: true });
+      else this.float({ ...at, text: d.text.replace(/_/g, ' ').toUpperCase(), color, big: OUTCOME_WORDS.has(d.text) || d.crit });
     }
     if (IMPACT_EVENTS.has(e.type)) this.dirty = true;
   }
 
-  /** Cut a part off a sprite; shown: it flies as a gib. */
-  private sever(a: StageActor, part: CreaturePartId, instant: boolean): void {
-    const gib = a.sprite.detach(part);
-    if (!gib) {
-      a.sprite.setParts({ [part]: 'severed' } as Partial<Record<CreaturePartId, PartVisual>>);
-      return;
+  /** The world-space show of an event: gore, sparks, bolts, pulses. */
+  private show(e: CombatEvent, view: BattleView, batch: readonly CombatEvent[]): void {
+    const gore = this.gore;
+    const heroIs = (id: CombatantId | undefined): boolean => !!id && findCombatant(view, id)?.kind === 'hero';
+    switch (e.type) {
+      case 'damage': {
+        const at = this.partPoint(view, e.target, e.part);
+        if (heroIs(e.target)) {
+          if (e.source !== 'cost') {
+            this.hurtAt = this.t;
+            if (e.source !== 'status') this.impact(e.crit ? 90 : 0, e.crit ? 3 : 2);
+          }
+          break;
+        }
+        if (!at || e.source === 'cost' || e.source === 'overflow') break;
+        const physical = e.damageType === 'slash' || e.damageType === 'pierce' || e.damageType === 'blunt';
+        if (e.source === 'status') this.effect({ kind: 'sparks', element: e.damageType === 'slash' ? 'blood' : (e.damageType as DamageType), at });
+        else this.effect({ kind: physical ? 'hit' : 'burst', element: e.damageType, at, heavy: e.crit });
+        const a = this.actors.get(e.target);
+        if (a && !a.dead && a.pose !== 'hit' && e.source !== 'status') this.pose(a, 'hit');
+        if (e.crit && heroIs(e.actor)) this.impact(110, 2);
+        break;
+      }
+      case 'gore':
+      case 'dismember': {
+        if (!gore) break;
+        const c = findCombatant(view, e.target);
+        const at = this.partPoint(view, e.target, e.part);
+        if (!c || !at) break;
+        const cam = this.camera!;
+        const kind: BloodKind = heroIs(e.target) ? 'fresh' : enemyBlood(c.defId, c.tags);
+        // blood flies away from the blow: off the enemy to the side its lane is on and up; off the hero, forward
+        const a = this.actors.get(e.target);
+        const side = a ? (a.lane >= 0 ? 1 : -1) : 0;
+        const fwd = { x: Math.cos(cam.angle), y: Math.sin(cam.angle) };
+        const right = { x: -fwd.y, y: fwd.x };
+        const dir: [number, number, number] = heroIs(e.target) ? [fwd.x, fwd.y, 0.2] : [fwd.x * 0.5 + right.x * side * 0.9, fwd.y * 0.5 + right.y * side * 0.9, 0.55];
+        const seed = (this.serial++ * 2654435761) >>> 0;
+        if (e.type === 'dismember') {
+          const part = c.parts.find((p) => p.id === e.part);
+          const severed = e.kind === 'decapitate' || part?.role === 'head' ? 'head' : 'arm';
+          const gib = a && e.kind !== 'gib' ? enemyGib(a.defId, { role: severed }, a.rank, seed % 8, a.form) : null;
+          gore.addEvent(this.goreT, {
+            seed,
+            origin: [at.x, at.y, at.z],
+            dir,
+            kind,
+            amount: e.kind === 'decapitate' ? 120 : e.kind === 'gib' ? 150 : 80,
+            severed,
+            ...(gib ? { gibSprite: gib } : a ? { gibPxPerUnit: enemyPxPerUnit(a.defId, a.rank, a.form) } : {}),
+            spread: e.kind === 'gib' ? 1.1 : 0.6,
+            speed: 2.6,
+          });
+          this.impact(e.kind === 'sever' ? 120 : 180, 3);
+        } else if (e.kind === 'pool') {
+          gore.addDecal(this.goreT, { surface: 'floor', x: at.x, y: at.y, material: kind === 'undead' ? 'ichor' : 'blood', amount: 180 + 160 * e.intensity, durationMs: 900, jitter: 5 });
+        } else {
+          gore.addEvent(this.goreT, { seed, origin: [at.x, at.y, at.z], dir, kind, amount: (e.kind === 'mist' ? 10 : e.kind === 'gibs' ? 46 : 16) + 12 * e.intensity, spread: e.kind === 'mist' ? 1.0 : 0.55, ...(e.kind === 'gibs' ? { chips: 8 } : {}) });
+        }
+        break;
+      }
+      case 'death': {
+        const c = findCombatant(view, e.target);
+        if (c && c.kind !== 'hero' && c.tier === 'boss') this.impact(220, 3);
+        break;
+      }
+      case 'block':
+      case 'riposte': {
+        const at = this.partPoint(view, e.target);
+        if (at) this.effect({ kind: 'sparks', element: 'steel', at, heavy: e.type === 'riposte' });
+        if (heroIs(e.target)) this.impact(0, 1);
+        break;
+      }
+      case 'heal': {
+        if (heroIs(e.target)) this.healAt = this.t;
+        else {
+          const at = this.partPoint(view, e.target);
+          if (at) this.effect({ kind: 'motes', element: 'heal', at });
+        }
+        break;
+      }
+      case 'spellCast':
+      case 'skillUsed': {
+        // something flies: from the hand to each target, or from the creature at the eye
+        const anim = e.type === 'spellCast' ? 'cast' : e.anim;
+        if (!RELEASED.has(anim)) break;
+        const from = heroIs(e.actor) ? this.handPoint() : this.partPoint(view, e.actor);
+        if (!from) break;
+        const element = e.type === 'spellCast' ? spellElement(batch, e.actor) : 'steel';
+        for (const target of e.targets) {
+          if (target === e.actor) continue;
+          const to = this.partPoint(view, target);
+          if (to) this.effect({ kind: 'bolt', element, at: to, from, ms: anim === 'shoot' ? 70 : anim === 'throw' ? 300 : 520 });
+        }
+        break;
+      }
+      case 'phaseChange': {
+        const at = this.partPoint(view, e.target);
+        if (at) this.effect({ kind: 'burst', element: 'occult', at, heavy: true, ms: 700 });
+        this.impact(160, 3);
+        break;
+      }
+      case 'summon': {
+        const at = this.partPoint(view, e.combatant.id);
+        if (at) this.effect({ kind: 'motes', element: 'occult', at });
+        break;
+      }
+      case 'statusApplied': {
+        if (heroIs(e.target)) break;
+        const at = this.partPoint(view, e.target);
+        const element = STATUS_ELEMENT[e.status];
+        if (at && element) this.effect({ kind: 'sparks', element, at });
+        break;
+      }
+      default:
+        break;
     }
-    // it flies away from the blow: the enemy's to the right, the hero's to the left
-    if (!instant) this.fx?.detach(gib, a.x, a.y, a.side === 'enemy' ? 1 : -1);
   }
 
-  /** Where an effect happens: the wound, the hand that dealt it, the victim's feet. */
-  private locate(d: Descriptor, view: BattleView): AtJoint | undefined {
-    const target = this.actors.get(d.target);
-    if (!target) return undefined;
-    const height = target.sprite.height;
-    const chest: readonly [number, number] = target.sprite.attach('chest') ?? [0, -Math.round(height * 0.62)];
-    const source = d.actor && d.actor !== d.target ? this.actors.get(d.actor) : undefined;
-    const dir: 1 | -1 = source ? (source.x <= target.x ? 1 : -1) : target.side === 'enemy' ? 1 : -1;
-    let off = (d.part ? target.sprite.attach(d.part) : undefined) ?? chest;
-    // an after-image is the whole figure: it is placed by the feet
-    if (d.op === 'ghost' || d.op === 'summon' || d.op === 'explode') off = d.op === 'ghost' ? [0, 0] : [0, -Math.round(height * 0.4)];
-    const hand = source ? (source.sprite.attach('weaponTip') ?? source.sprite.attach('muzzle') ?? source.sprite.attach('chest') ?? [0, -54]) : undefined;
-    const out: AtJoint = {
-      x: target.x + off[0],
-      y: target.y + off[1],
-      sx: source && hand ? source.x + hand[0] : target.x + chest[0],
-      sy: source && hand ? source.y + hand[1] : target.y + chest[1] - 24,
-      feet: target.y,
-      height,
-      dir,
-    };
-    if (d.op === 'gore' && d.part && (d.kind === 'sever' || d.kind === 'decapitate' || d.kind === 'gib')) {
-      const part = d.part;
-      out.detach = () => target.sprite.detach(part);
-    }
-    if (d.op === 'ghost') {
-      const f = target.sprite.frame();
-      out.afterimage = { buf: f.buf, pivot: f.anchor };
-    }
-    if (d.op === 'signature') {
-      // a named spell / skill / boss beat: every target's joint in order, the caster's figure, where a thrall rises
-      const aims: { x: number; y: number; feet: number }[] = [];
-      for (const id of d.targets) {
-        const a = this.actors.get(id);
-        if (!a) continue;
-        const c = a.sprite.attach('chest') ?? [0, -Math.round(a.sprite.height * 0.62)];
-        aims.push({ x: a.x + c[0], y: a.y + c[1], feet: a.y });
-      }
-      if (aims.length > 0) out.targets = aims;
-      const caster = source ?? target;
-      const pose = caster.sprite.frame();
-      out.actorImage = { buf: pose.buf, pivot: pose.anchor };
-      out.subjectPose = () => {
-        const f = target.sprite.frame();
-        return { part: { buf: f.buf, pivot: f.anchor }, x: target.x, feet: target.y };
-      };
-      out.summonX = slotX({ side: 'hero', rank: 1, size: 1 }, Math.max(2, standing(view, 'hero').length));
-    }
-    return out;
+  private handPoint(): { x: number; y: number; z: number } | null {
+    const cam = this.camera;
+    if (!cam) return null;
+    const off = this.look?.off === 'grimoire_catalyst' || (this.clip?.clip.hand ?? 'main') === 'off';
+    const p = ahead(cam, 0.4, off ? -0.28 : 0.28);
+    return { x: p.x, y: p.y, z: 0.36 };
   }
 
   private silence(): void {
@@ -664,117 +897,110 @@ export class BattleScene implements Scene, Stage {
   litBy = 100;
 
   private compose(): void {
-    const backdrop = this.backdrop;
-    const fx = this.fx;
-    const ctx = this.frameCtx;
-    if (!backdrop || !fx || !ctx) return;
+    const place = this.place;
+    const gore = this.gore;
+    if (!place || !gore) return;
     const view = this.view;
+    const frame = gameFrame();
     // the room is lit by the light the fight is fought in: the torch plus what the hero carries (a lantern)
     const meter = Math.round(view ? effectiveLight(view) : (gameStore.get().run?.light ?? 100));
     this.litBy = meter;
+    const look = this.look;
     const t0 = performance.now();
-    const frame = backdrop.begin(this.t, meter);
-    const g = frame.g;
+    const st: FpStage = stagePlace(place, meter, this.t, look ? { heroColor: look.light.color } : {});
+    this.camera = st.camera;
     const t1 = performance.now();
 
-    // draw order: the lying and the fading first, then the back ranks forward, the one who acts on top
-    const order = [...this.actors.values()].sort((p, q) => this.depth(p) - this.depth(q));
+    // the hero's clip: the hands play it, the view leans with what the body does
+    const playing: PlayingClip | null = this.clip && (this.clock - this.clip.at < this.clip.clip.ms || this.clip.clip.anim === 'death') ? { clip: this.clip.clip, tMs: Math.min(this.clock - this.clip.at, this.clip.clip.ms - 1) } : null;
+    const me = view?.combatants.find((c) => c.kind === 'hero');
+    const live = me ? { stress: me.stress, deathsDoor: me.deathsDoor } : null;
+    const sway = mindSway(this.hero, live, this.t);
+    const lurch = bodyLurch(playing);
+    const hands = look && !this.heroDead ? heroFrames(look, { tMs: this.t, light: meter, clip: playing }) : [];
+    if (look) {
+      addHeroLight(st, look, playing);
+      addMuzzleFlash(st, hands);
+    }
 
-    this.air(backdrop, fx, meter, order);
-    this.statusLoops(fx, view);
-    // shadows under the blood: a pool at somebody's feet stays red
-    for (const a of order) if (!a.dead && a.vanish <= 0) contactShadow(g, a.x + (a.side === 'hero' ? 2 : -2), a.y, a.sprite.ranks === 2 ? 34 : a.hero ? 22 : 17);
-    fx.drawBack(g);
+    for (const a of this.actors.values()) this.stageActor(st, a, view);
     const t2 = performance.now();
-    for (const a of order) {
-      // a figure fading out (a corpse eaten, a body turned to dust) or dissolving into shadow (umbral step)
-      const opacity = a.vanish > 0 ? Math.max(0, Math.min(1, a.vanish / VANISH_MS)) : a.dead ? 1 : fx.actorOpacity(a.x, a.y);
-      if (opacity < 1) {
-        const f = a.sprite.frame();
-        g.blitDithered(f.buf, Math.round(a.x - f.anchor[0]), Math.round(a.y - f.anchor[1]), opacity);
-      } else a.sprite.draw(g, a.x, a.y, { emissive: frame.emissive, occlusion: frame.occ });
-    }
+    st.gore(gore.at(this.goreT));
+    this.effects.stage(st, this.clock);
     const t3 = performance.now();
-    fx.drawFront(g);
 
-    for (const a of order) {
-      if (a.dead) continue;
-      if (a.hero) {
-        // the hero's own light follows the light meter (ART_DIRECTION §7), held where the lantern hangs
-        const p = a.sprite.attach('offhand') ?? a.sprite.attach('chest') ?? [8, -40];
-        backdrop.addHeroLight(frame, a.x + p[0], a.y + p[1]);
-      } else for (const l of a.sprite.lights(a.x, a.y)) frame.lights.push(l);
-    }
-    fx.appendLights(frame.lights);
+    // the view: a step in to strike, the lurch of a kick or a blow taken
+    const cam = st.camera;
+    const step = this.lunge * 0.22;
+    st.camera = { ...cam, x: cam.x + Math.cos(cam.angle) * step, y: cam.y + Math.sin(cam.angle) * step, horizon: (cam.horizon ?? GAME_HORIZON) + lurch.view[1], cx: (cam.cx ?? GAME_W / 2) + lurch.view[0] };
+    const buf = frame.render(st.scene(placeFog(place)));
     const t4 = performance.now();
 
-    const out = backdrop.finish(frame, (lit: PixelBuffer, _lm: LightMap) => {
-      fx.drawGlow(lit);
-      this.marker(lit);
-    });
+    if (hands.length > 0) {
+      drawHands(
+        buf,
+        hands,
+        handsTint(meter),
+        hands.map((h) => {
+          const [dx, dy] = handOffset(h);
+          return [dx + sway.dx + lurch.hands[0], dy + sway.dy + lurch.hands[1]] as const;
+        }),
+      );
+    }
+    this.marker(buf, st);
+    this.numbers(buf);
+    darknessEdges(buf, meter);
+    applyMind(buf, this.hero, live, meter, this.t);
+    if (this.t - this.hurtAt < HURT_MS) edgePulse(buf, PAL.blood[3]!, 1 - (this.t - this.hurtAt) / HURT_MS);
+    else if (this.t - this.healAt < 500) edgePulse(buf, PAL.sick[3]!, 1 - (this.t - this.healAt) / 500);
+    if (this.heroFled > 0) edgePulse(buf, PAL.stone[0]!, 1.2 * this.heroFled, 1 - this.heroFled);
     const t5 = performance.now();
-    putBuffer(ctx, out);
+    frame.commit();
     const t6 = performance.now();
     const p = this.phaseMs;
     p[0]! += t1 - t0;
-    p[1]! += t2 - t1;
-    p[2]! += t3 - t2;
-    p[3]! += t4 - t3;
-    p[4]! += t5 - t4;
+    p[1]! += t3 - t2;
+    p[2]! += t2 - t1;
+    p[3]! += t5 - t4;
+    p[4]! += t4 - t3;
     p[5]! += t6 - t5;
     this.phaseFrames += 1;
   }
 
-  private depth(a: StageActor): number {
-    if (a.dead || a.vanish > 0) return -1000 + a.x * 0.001;
-    if (a.id === this.focus || a.tween) return 1000;
-    // further from the middle of the stage = further back in its line
-    return a.side === 'hero' ? a.x : STAGE.w - a.x;
-  }
-
-  /** Fixtures for smoke and sparks, the fog parting around whoever stands on the stage. */
-  private air(backdrop: BattleBackdrop, fx: FxSystem, meter: number, order: readonly StageActor[]): void {
-    if (!this.atmosphere || this.atmosphereMeter !== meter) {
-      this.atmosphereMeter = meter;
-      this.atmosphere = {
-        fixtures: backdrop.fixtures(meter),
-        floorY: STAGE.floorY,
-        seed: 81,
-        fixturesLitByRoom: backdrop.lightsFixtures,
-        wallFootY: STAGE.wallFootY,
-        fogDensity: backdrop.drawsFog ? 0 : 1,
-      };
+  /** One enemy (or ally) billboard with its contact shadow. */
+  private stageActor(st: FpStage, a: FpActor, view: BattleView | null): void {
+    const c = view ? findCombatant(view, a.id) : undefined;
+    const clip = enemyClip(a.defId, a.pose);
+    let pose = a.pose;
+    let tPose = this.clock - a.poseAt;
+    if (pose === 'dying' && tPose >= clip.ms) pose = 'dead';
+    else if (pose !== 'idle' && pose !== 'dead' && pose !== 'dying' && tPose >= clip.ms) pose = 'idle';
+    // whoever stands and breathes keeps breathing through a pause, each in their own time
+    if (pose === 'idle' || pose === 'dead') tPose = this.t + a.seed * 37;
+    const body = c ? bodyOf(c, a.form) : undefined;
+    const sprite = enemySprite(a.defId, { rank: a.rank, pose, tMs: tPose, ...(body ? { body } : {}), seed: a.seed });
+    const p = ahead(st.camera, a.dist, a.lane);
+    // fading out: a corpse eaten, a body turned to dust, a creature fleeing into the dark
+    let dither: number | undefined;
+    if (a.vanish > 0) dither = Math.max(0.02, Math.min(1, a.vanish / VANISH_MS));
+    else if (a.fleeing && a.tween) dither = Math.max(0.05, 1 - a.tween.t / a.tween.ms);
+    if (pose !== 'dead' && dither === undefined) {
+      const sh = contactShadow(sprite.pxPerUnit, Math.min(0.9, 0.52 * (sprite.buf.w / sprite.pxPerUnit) + 0.12));
+      const q = st.shift(p.x, p.y, 0, -0.02);
+      st.sprites.push({ sprite: sh, x: q.x, y: q.y, z: 0.012 });
     }
-    this.atmosphere.actorXs = order.filter((a) => !a.dead).map((a) => a.x);
-    fx.atmosphere = this.atmosphere;
-  }
-
-  /** Status loops (flames, frost, drips) ride on their actors. */
-  private statusLoops(fx: FxSystem, view: BattleView | null): void {
-    const live = new Set<string>();
-    if (view) {
-      for (const c of view.combatants) {
-        if (!c.alive) continue;
-        const a = this.actors.get(c.id);
-        if (!a) continue;
-        for (const s of c.statuses) {
-          const key = `${c.id}:${s.status}`;
-          live.add(key);
-          fx.status(key, s.status, a.x, a.y, a.sprite.height);
-        }
-      }
-    }
-    for (const key of this.statusKeys) if (!live.has(key)) fx.status(key, null);
-    this.statusKeys.clear();
-    for (const key of live) this.statusKeys.add(key);
+    st.sprites.push({ sprite, x: p.x, y: p.y, actor: true, ...(dither !== undefined ? { dither } : {}) });
   }
 
   /** Whose turn it is: a small gold chevron over the head, bobbing on the beat. */
-  private marker(g: PixelBuffer): void {
+  private marker(g: PixelBuffer, st: FpStage): void {
     const a = this.focus ? this.actors.get(this.focus) : undefined;
     if (!a || a.dead) return;
-    const x = a.x;
-    const y = a.y - a.sprite.height - 9 + (Math.floor(this.t / 260) % 2);
+    const p = ahead(st.camera, a.dist, a.lane);
+    const head = project(p.x, p.y, enemyHeight(a.defId, a.form), st.camera);
+    if (!head) return;
+    const x = Math.round(head.sx);
+    const y = Math.max(STAGE.hudTop + 4, Math.round(head.sy) - 6 + (Math.floor(this.t / 260) % 2));
     const gold = PAL.gold[6] as number;
     const dim = PAL.gold[4] as number;
     for (let i = 0; i < 4; i++) {
@@ -786,12 +1012,30 @@ export class BattleScene implements Scene, Stage {
     for (let dx = -4; dx <= 4; dx++) g.set(x + dx, y - 1, INK);
   }
 
+  /** Damage numbers and words: pop, rise, fade (stepped at 12 fps). */
+  private numbers(g: PixelBuffer): void {
+    this.floaters = this.floaters.filter((f) => this.t - f.born <= NUMBER_MS);
+    for (const f of this.floaters) {
+      const age = this.t - f.born;
+      if (f.value !== undefined && f.kind) {
+        drawDamageNumber(g, { x: f.x, y: f.y, value: f.value, kind: f.kind, ageMs: age });
+        continue;
+      }
+      if (!f.text) continue;
+      const tt = Math.floor(age / 83) * 83;
+      const rise = Math.round(tt < 160 ? (tt / 160) * 8 : 8 + (tt - 160) * 0.01);
+      if (tt > 800 && (Math.floor(tt / 83) & 1) === 1) continue;
+      inkText(g, f.text, f.x, f.y - rise - (f.big ? 8 : 3), f.color ?? PAL.bone[6]!, { scale: f.big ? 2 : 1, align: 'center' });
+    }
+  }
+
   // ---- measurements ----------------------------------------------------------------------------------------------
 
   perf(): BattlePerf {
     const sorted = [...this.samples].sort((a, b) => a - b);
     const n = sorted.length;
     const sum = sorted.reduce((s, v) => s + v, 0);
+    const per = (i: number): number => this.phaseMs[i]! / Math.max(1, this.phaseFrames);
     return {
       frames: n,
       meanMs: n ? sum / n : 0,
@@ -799,15 +1043,8 @@ export class BattleScene implements Scene, Stage {
       maxMs: n ? (sorted[n - 1] as number) : 0,
       blitMs: this.blitMs,
       actors: this.actors.size,
-      particles: this.fx?.particleCount ?? 0,
-      phases: {
-        room: this.phaseMs[0]! / Math.max(1, this.phaseFrames),
-        back: this.phaseMs[1]! / Math.max(1, this.phaseFrames),
-        actors: this.phaseMs[2]! / Math.max(1, this.phaseFrames),
-        front: this.phaseMs[3]! / Math.max(1, this.phaseFrames),
-        light: this.phaseMs[4]! / Math.max(1, this.phaseFrames),
-        put: this.phaseMs[5]! / Math.max(1, this.phaseFrames),
-      },
+      particles: this.effects.count,
+      phases: { room: per(0), back: per(1), actors: per(2), front: per(3), light: per(4), put: per(5) },
     };
   }
 
@@ -826,14 +1063,21 @@ export class BattleScene implements Scene, Stage {
   }
 }
 
-/** Dithered contact shadow under a standing actor. */
-function contactShadow(g: PixelBuffer, cx: number, cy: number, w: number): void {
-  for (let y = -3; y <= 3; y++) {
-    for (let x = -w; x <= w; x++) {
-      const d = (x / w) ** 2 + (y / 3) ** 2;
-      if (d < 1 && 1 - d > bayer4(cx + x, cy + y) * 0.8) g.set(cx + x, cy + y, INK);
-    }
-  }
+const STATUS_ELEMENT: Partial<Record<string, EffectSpec['element']>> = {
+  bleed: 'blood',
+  blight: 'blight',
+  burn: 'fire',
+  frostbite: 'frost',
+  shocked: 'shock',
+  hallowed: 'holy',
+  marked: 'occult',
+};
+
+/** The element a spell's bolt is drawn in: the type of the first damage it deals in this action (else occult). */
+function spellElement(batch: readonly CombatEvent[], actor: CombatantId): EffectSpec['element'] {
+  for (const e of batch) if (e.type === 'damage' && e.actor === actor && e.source === 'spell') return e.damageType;
+  for (const e of batch) if (e.type === 'heal' && e.actor === actor) return 'heal';
+  return 'occult';
 }
 
 // ---- debug hook ----------------------------------------------------------------------------------------------------
