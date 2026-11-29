@@ -557,6 +557,9 @@ Table ids (agreed with sim-world and sim-combat):
 | pyramid_of_penance ★ 🥚 | The Pyramid of Penance | iron_sallet | 3 | +4 Strength; +20% physical damage; −15% stress resistance; −3 Perception; −4 speed | elite enemies in darkness or pitch black, depth 3+ | none, none, rust+steel+blood |
 | the_jolly_sun ★ 🥚 | The Jolly Sun | medallion_of_saints | 1 | +12 light; +12% stress resistance; +10% holy resistance; +10% experience gained | shrine rooms (rare) | gold, none, gold+bone |
 | the_third_lid ★ 🥚 | The Third Lid | eye_medallion | 2 | +20 trap sense; +12 search power; +8% critical chance against eldritch; −15% stress resistance; +15% experience gained | the Choir of Teeth (rare) | void, eyes, violet+flesh+teal |
+| the_ringers_cowl ★ | The Ringer’s Cowl | leather_hood | 1 | +25% frost resistance; +12% stress resistance; −4 light | the Drowned Abbey: elite rooms and locked chests | frost, waves, stone+teal+bone |
+| the_lampreys_tooth ★ | The Lamprey’s Tooth | stiletto | 1 | +6% critical chance; +5% lifesteal; On a critical hit: inflict heavy bleed (until treated) | the Drowned Abbey: elite rooms (the eel horror’s pool) | bile, teeth, bone+sick+rust |
+| pearl_of_the_tide ★ | Pearl of the Tide | eye_medallion | 1 | +14% spell power; +20% damage with frost; +15% frost resistance; −8% stress resistance | the Tidebound Abbess (rare) | ghost, waves, bone+teal+violet |
 
 ### Unique bases
 
@@ -630,10 +633,10 @@ Table ids (agreed with sim-world and sim-combat):
 | crimson_cathedral_trap | 0–1 | 0–10 | consumable:10 ammo:5 weapon:3 valuable:3 crypt_key:2 wall_roast:0.6 |
 | crimson_cathedral_merchant_stock | 6–9 |  | consumable:30 scroll:10 weapon:6 armor:6 jewelry:4 oil:6 ammo:6 rune:2 container:2 belt:2 backpack:1 return_bell:2 blood_ruby_ring:2 blood_medallion:2 ritual_dagger:2 serrated_cleaver:2 executioner_axe:2 rune_blood:2 blood_vial:2 ruby:2 scroll_sanguine_lance:2 scroll_hemoplague:2 |
 | drowned_abbey_combat | 0–2 | 3–15 | consumable:30 ration:8 torch_bundle:8 valuable:12 weapon:8 armor:10 offhand:4 jewelry:4 scroll:6 ammo:4 oil:3 rune:1@2+ crypt_key:3 sapphire:2 frost_resin:2 rune_frost:2 rune_storm:2 spear:2 silver_chain:2 scroll_rime_shard:2 scroll_storm_litany:2 |
-| drowned_abbey_elite | 2–3 | 15–40 | weapon:14 armor:14 offhand:6 jewelry:10 scroll:10 tome:0.6@2+ rune:4 valuable:14 consumable:14 belt:3 backpack:2 container:2 sapphire:3 frost_resin:3 rune_frost:3 rune_storm:3 spear:3 silver_chain:3 scroll_rime_shard:3 scroll_storm_litany:3 |
+| drowned_abbey_elite | 2–3 | 15–40 | weapon:14 armor:14 offhand:6 jewelry:10 scroll:10 tome:0.6@2+ rune:4 valuable:14 consumable:14 belt:3 backpack:2 container:2 ★the_lampreys_tooth:0.8 ★the_ringers_cowl:0.8 sapphire:3 frost_resin:3 rune_frost:3 rune_storm:3 spear:3 silver_chain:3 scroll_rime_shard:3 scroll_storm_litany:3 |
 | drowned_abbey_boss | 4–5 | 50–120 | weapon:16 armor:16 offhand:8 jewelry:14 scroll:8 tome:2 rune:6 valuable:14 backpack:3 belt:3 container:3 greater_blood_vial:4 lethe_water:1 ★pale_moonlight:0.8@3+[pitch_black] sapphire:4 frost_resin:4 rune_frost:4 rune_storm:4 spear:4 silver_chain:4 scroll_rime_shard:4 scroll_storm_litany:4 |
 | drowned_abbey_treasure | 2–3 | 20–60 | valuable:25 jewelry:10 weapon:8 armor:8 scroll:8 consumable:10 container:3 rune:2 crypt_key:3 sapphire:2 frost_resin:2 rune_frost:2 rune_storm:2 spear:2 silver_chain:2 scroll_rime_shard:2 scroll_storm_litany:2 |
-| drowned_abbey_treasure_locked | 3–4 | 50–120 | valuable:25 jewelry:14 weapon:12 armor:12 scroll:8 tome:1@2+ rune:5 container:4 backpack:2 return_bell:2 lethe_water:1 ★pale_moonlight:0.5@3+[pitch_black] ★the_everburning_brand:0.6@2+ grey_cartridge:2{seed%7=3} sapphire:3 frost_resin:3 rune_frost:3 rune_storm:3 spear:3 silver_chain:3 scroll_rime_shard:3 scroll_storm_litany:3 |
+| drowned_abbey_treasure_locked | 3–4 | 50–120 | valuable:25 jewelry:14 weapon:12 armor:12 scroll:8 tome:1@2+ rune:5 container:4 backpack:2 return_bell:2 lethe_water:1 ★pale_moonlight:0.5@3+[pitch_black] ★the_everburning_brand:0.6@2+ ★the_ringers_cowl:0.6 grey_cartridge:2{seed%7=3} sapphire:3 frost_resin:3 rune_frost:3 rune_storm:3 spear:3 silver_chain:3 scroll_rime_shard:3 scroll_storm_litany:3 |
 | drowned_abbey_curio | 1–2 | 5–20 | valuable:20 consumable:20 scroll:8 jewelry:5 rune:2 crypt_key:4 weapon:3 armor:3 ★take_this:1.5@≤1 wall_roast:0.5 sapphire:2 frost_resin:2 rune_frost:2 rune_storm:2 spear:2 silver_chain:2 scroll_rime_shard:2 scroll_storm_litany:2 |
 | drowned_abbey_event | 1–2 | 5–25 | consumable:20 valuable:15 scroll:8 jewelry:6 weapon:4 armor:4 rune:2 sapphire:2 frost_resin:2 rune_frost:2 rune_storm:2 spear:2 silver_chain:2 scroll_rime_shard:2 scroll_storm_litany:2 |
 | drowned_abbey_shrine | 1–1 |  | scroll:12 rune_holy:4 holy_water:8 rosary:3 medallion_of_saints:2 saint_finger_bone:4 jewelry:4 tome:0.5@2+ ★the_jolly_sun:0.4 saints_last_breath:0.6 |
@@ -649,7 +652,7 @@ Table ids (agreed with sim-world and sim-combat):
 | boss_vicar_sanguis | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 blood_ruby_ring:6 blood_medallion:6 serrated_cleaver:6 rune_blood:6 flintlock_pistol:6 old_blood_ichor:2 ★the_vael_scourge:0.5 pile_of_secrets:0.6 |
 | boss_bleeding_saint | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 medallion_of_saints:6 holy_censer:6 rune_holy:6 greater_blood_vial:6 saint_finger_bone:6 ★the_weeping_censer:2 saints_last_breath:2 |
 | boss_red_bride | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 stiletto:6 silver_ring:6 blood_ruby_ring:6 ruby:6 oil_painting:6 ★the_red_brides_veil:2 ★the_vael_scourge:0.8 pile_of_secrets:0.6 |
-| boss_tidebound_abbess | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 sapphire:6 frost_resin:6 rune_frost:6 silver_chain:6 pilgrim_reliquary:6 ★tidecaller:2 |
+| boss_tidebound_abbess | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 sapphire:6 frost_resin:6 rune_frost:6 silver_chain:6 pilgrim_reliquary:6 ★tidecaller:2 ★pearl_of_the_tide:0.8 |
 | curio_coffin | 1–2 | 0–15 | jewelry:10 valuable:12 ancient_coin:8 weapon:4 armor:4 |
 | curio_altar | 1–2 | 0–15 | scroll:12 holy_water:6 saint_finger_bone:4 rune_holy:2 jewelry:3 |
 | curio_bookshelf | 1–2 | 0–15 | scroll:20 tome:1@2+ scroll_case:3 madmans_notes:1 grey_cartridge:1.2{seed%7=3} |

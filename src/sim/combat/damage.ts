@@ -6,7 +6,7 @@ import { clamp } from '../../core/math';
 import { DAMAGE_RESIST, PHYSICAL_DAMAGE_TYPES, RESIST_STAT, STRESS_MAX } from '../../data/ids';
 import type { BodyPartId, CreaturePartId, DamageType, ElementalDamageType, PartRole, StatKey } from '../../data/ids';
 import { ATB_GAUGE_MAX } from '../types';
-import type { Attributes, CombatEventOf, Combatant, CombatantPart, DeathCause, GoreIntensity, SkillDef, StressReason, Wound } from '../types';
+import type { Attributes, BossPhaseDef, CombatEventOf, Combatant, CombatantPart, DeathCause, GoreIntensity, SkillDef, StressReason, Wound } from '../types';
 import { closeRanks, refreshHero, syncHeroBody } from './create';
 import { defOf, emit, emitExpired, escalationOf, fightKind, hpPct, isHero, living, partOf, roll, sumHp, trunkOf } from './fight';
 import type { Fight } from './fight';
@@ -308,9 +308,21 @@ function healCreature(c: Combatant, amount: number, changed?: CombatantPart[]): 
 
 // --- boss phases ------------------------------------------------------------------------------------------------
 
+/**
+ * The phases a boss of this level has (ADR 0029): a `minLevel`-gated phase exists only from that level on. Gated
+ * phases are the last of the list (data test), so this is a prefix of it and phase indices mean the same thing at
+ * every level.
+ */
+export function phasesAt(def: { phases?: BossPhaseDef[] } | undefined, level: number): readonly BossPhaseDef[] {
+  const all = def?.phases ?? [];
+  let n = 0;
+  while (n < all.length && ((all[n] as BossPhaseDef).minLevel ?? 1) <= level) n++;
+  return n === all.length ? all : all.slice(0, n);
+}
+
 function pendingPhase(c: Combatant): boolean {
   const def = defOf(c);
-  return !!def?.phases && c.phase !== undefined && c.phase + 1 < def.phases.length;
+  return !!def?.phases && c.phase !== undefined && c.phase + 1 < phasesAt(def, c.level).length;
 }
 
 /**
@@ -325,7 +337,7 @@ function enterPhase(f: Fight, c: Combatant, forced: boolean): boolean {
   let force = forced;
   for (;;) {
     const index: number = (c.phase ?? -1) + 1;
-    const phase = def.phases[index];
+    const phase = phasesAt(def, c.level)[index];
     if (!phase) break;
     if (!force && hpPct(c) > phase.atHpPct) break;
     force = false;

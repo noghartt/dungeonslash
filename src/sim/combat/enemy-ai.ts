@@ -265,7 +265,10 @@ export function chooseIntent(f: Fight, c: Combatant): void {
   emit(f, { type: 'intent', actor: c.id, intent: { ...intent, targets: intent.targets.slice() } });
 }
 
-/** The announced intent as a plan, when it is still possible (skill not disabled, in place, off cooldown, targets alive). */
+/**
+ * The announced intent as a plan, when it is still possible (skill not disabled, in place, off cooldown, targets
+ * alive, and — for uses marked `recheck` — its `when` still true).
+ */
 function planFromIntent(f: Fight, c: Combatant, repick: boolean): CreaturePlan | null {
   const intent = c.intent;
   if (!intent) return null;
@@ -273,6 +276,10 @@ function planFromIntent(f: Fight, c: Combatant, repick: boolean): CreaturePlan |
   if (!skill || disabledSkills(c).has(skill.id) || (c.cooldowns[skill.id] ?? 0) > 0) return null;
   if (isFoeImprovised(skill.id) && !improvisedPossible(c, skill.id)) return null;
   if (skill.userRanks && !skill.userRanks.some((r) => occupies(c, r))) return null;
+  // ADR 0029 (`EnemySkillUse.recheck`): a condition that must still hold when the turn comes. Another creature may
+  // have done in the meantime what this one announced (the hero is already under): the intent falls.
+  const use = skillUses(c).find((u) => u.skillId === skill.id);
+  if (use?.recheck && use.when) for (const cond of use.when) if (!conditionHolds(f.state, c, cond, undefined)) return null;
   const pool = candidates(f, c, skill);
   if (pool.length === 0 || !(skill.id === FLAIL || wouldDoSomething(f, c, skill, pool))) return null;
   if (skill.target.side === 'self') return { skill, targets: [c] };

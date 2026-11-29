@@ -5,13 +5,13 @@
 import { hashSeed, rngFrom, seedRng } from '../../core/rng';
 import { nextId } from '../../core/ids';
 import { DEATH_FEE_BANK_SHARE_PCT, DEATH_FEE_MIN, DEATH_FEE_PCT, DEBT_CAP, LIGHT_DECAY_PER_ROOM, LIGHT_MAX, MVP_DUNGEONS, type DungeonId, type ItemBaseId, type TraumaId } from '../../data/ids';
-import { findDungeon } from '../../data/dungeons';
+import { DUNGEON_DEFS, findDungeon } from '../../data/dungeons';
 import { baseOf, createItem, foundPortion, itemValue } from '../items';
 import { autoPlace, canEquip, carriedItems, consumeItems, countItems, loseCarried, stow } from '../inventory';
 import { addStress, addTrauma, clearVirtue, healBody, healWound, tickPersistentStatuses, tickWounds } from '../body';
 import { emptyRunCounters, freshHunger } from '../defaults';
-import type { DeathCause, ExtractionMethod, GameState, ItemInstance, Result, RoomId, RunEvent, RunState, RunSummary } from '../types';
-import { availableMoves, generateLevel, getNode, revealAhead } from '../dungeon/level';
+import type { DeathCause, ExtractionMethod, FloodDef, GameState, ItemInstance, Result, RoomId, RunEvent, RunState, RunSummary } from '../types';
+import { availableMoves, findNode, generateLevel, getNode, revealAhead } from '../dungeon/level';
 import { lightBand, lightEffects } from '../dungeon/light';
 import { effectiveLight } from '../dungeon/checks';
 import { generateRoom } from '../dungeon/rooms';
@@ -59,12 +59,27 @@ function requireRun(state: GameState): RunState | null {
 
 // --- enter --------------------------------------------------------------------------------------------------------
 
+/**
+ * Is the dungeon open at the Gate? Listed in `village.unlockedDungeons`, or its own rule holds (`DungeonDef.unlock`,
+ * ADR 0029: the Drowned Abbey opens once the first boss of the Crimson Cathedral is dead). Reading the rule from
+ * `village.progress` keeps saves made before the dungeon existed valid: no migration, the Gate just opens.
+ * Says nothing about `DungeonDef.available`.
+ */
+export function isDungeonUnlocked(state: Pick<GameState, 'village'>, dungeon: DungeonId): boolean {
+  const v = state.village;
+  if (v.unlockedDungeons.includes(dungeon)) return true;
+  const rule = findDungeon(dungeon)?.unlock;
+  return !!rule && (v.progress[rule.dungeon] ?? 0) >= rule.depth;
+}
+
 export function enterDungeon(state: GameState, dungeon: DungeonId): Result<RunEvent[]> {
   if (!state.hero) return fail('invalid', 'no hero');
   if (state.run) return fail('not_in_village');
   const def = findDungeon(dungeon);
   if (!def || !def.available) return fail('unavailable', 'that dungeon is not open');
-  if (!state.village.unlockedDungeons.includes(dungeon)) return fail('locked');
+  if (!isDungeonUnlocked(state, dungeon)) return fail('locked');
+  // an unlock read from progress (a save older than the dungeon) is written down on first entry
+  if (!state.village.unlockedDungeons.includes(dungeon)) state.village.unlockedDungeons.push(dungeon);
   const seed = runSeed(state);
   const rng = seedRng(hashSeed(seed, 'run'));
   const run: RunState = {
@@ -93,6 +108,21 @@ export function enterDungeon(state: GameState, dungeon: DungeonId): Result<RunEv
 
 // --- move ---------------------------------------------------------------------------------------------------------
 
+/**
+ * The light a flooded room takes from THIS hero's torch on the way in (ADR 0029): `flood.lightLoss`, halved (rounded
+ * up) by `lantern_bearer` like the room's own decay. The one number the sim charges and the map's tooltip shows.
+ */
+export function floodLightLoss(state: GameState, flood: FloodDef): number {
+  return state.hero && statsOf(state).rules.includes('lantern_bearer') ? Math.ceil(flood.lightLoss / 2) : flood.lightLoss;
+}
+
+/** The flood of the room the hero stands in (ADR 0029): the dungeon's `FloodDef` when its node is flooded, else null. */
+export function roomFlood(run: RunState): FloodDef | null {
+  const flood = findDungeon(run.dungeon)?.flood;
+  if (!flood || !run.position) return null;
+  return findNode(run.map, run.position)?.flooded ? flood : null;
+}
+
 /** Per room entered: light, buffs, hunger, wounds, persistent statuses, carried curses, darkness. */
 function enterRoomTicks(state: GameState, events: RunEvent[]): DeathCause | null {
   const run = state.run as RunState;
@@ -105,6 +135,14 @@ function enterRoomTicks(state: GameState, events: RunEvent[]): DeathCause | null
   const decay = statsOf(state).rules.includes('lantern_bearer') ? Math.ceil(LIGHT_DECAY_PER_ROOM / 2) : LIGHT_DECAY_PER_ROOM;
   run.light = Math.max(0, run.light - decay);
   events.push({ type: 'light', delta: run.light - before, light: run.light, band: lightBand(run.light) });
+  // a flooded room (ADR 0029, `DungeonDef.flood`): the torch gutters in the spray (`lantern_bearer` halves this too)
+  const flood = roomFlood(run);
+  if (flood) {
+    const wet = run.light;
+    run.light = Math.max(0, run.light - floodLightLoss(state, flood));
+    events.push({ type: 'log', text: flood.text, tone: 'info' });
+    if (run.light !== wet) events.push({ type: 'light', delta: run.light - wet, light: run.light, band: lightBand(run.light) });
+  }
 
   // run buffs counted in rooms
   for (const b of [...run.buffs]) {
@@ -549,6 +587,12 @@ export function recordBossKill(state: GameState, events: RunEvent[]): void {
       v.unlockedDungeons.push(d);
       break;
     }
+  }
+  // dungeons with a rule of their own (ADR 0029): the Drowned Abbey after the Cathedral's first boss
+  for (const def of DUNGEON_DEFS) {
+    if (!def.unlock || !def.available || v.unlockedDungeons.includes(def.id) || !isDungeonUnlocked(state, def.id)) continue;
+    v.unlockedDungeons.push(def.id);
+    events.push({ type: 'log', text: `Word will reach Gravenhold before you do: the way to ${def.name} lies open.`, tone: 'boss' });
   }
   run.counters.bossesKilled += 1;
   state.meta.bossesKilled += 1;

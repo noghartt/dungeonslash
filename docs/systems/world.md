@@ -12,7 +12,7 @@ A level is a seeded layered DAG: `generateLevel(dungeon, depth, seed)`; the seed
 
 | Step | Rule |
 |---|---|
-| Rows | `rng.int(def.rows)` + ⌊(depth − 1) / 3⌋, clamped to [rows.min, 12]. Ossuary 9–12, Cathedral 10–12. |
+| Rows | `rng.int(def.rows)` + ⌊(depth − 1) / 3⌋, clamped to [rows.min, 12]. Ossuary 9–12, Cathedral and Abbey 10–12. |
 | Width | Rows 0 … rows − 2: 2–4 nodes (`def.nodesPerRow`), +1 with 25% from depth 3 (max 4). Last row: the boss alone. |
 | Edges | Between two rows a monotone "staircase" walk: start at both left nodes, then step right in the upper row (30%), the lower row (30%) or both (40%), linking the current pair each time. Every node has ≥ 1 edge in and out. Then every single-exit room gets a second exit to a neighbouring column that crosses nothing; if the **variety rules** still fail (a planar layered map can give a choice in at most `lower − 1` rooms of a row), the cheapest crossing exits are added one at a time until they hold. Of the first 8 valid candidates (each its own seeded attempt) the one with the fewest crossings is kept (≈ 4.7 short adjacent "X" crossings per map on average; if no candidate were valid, a fallback gives every room before the camp two exits, which always is). |
 | Variety (#661) | On EVERY road, ≥ 70% of the steps before the camp row offer a choice (≥ 2 exits) — a per-road minimum count by DP (rev-sim #690); never two forced steps in a row (camp row → boss excepted); every road from the entrance to the boss meets at least one elite, shrine or event (dull roads get a plain room turned into an event); on depth 1 an elite is never the only way on — from every non-elite room some road to the boss avoids elites (#709). Checked by `varietyProblems`, part of `validateLevel`; tested over 500 seeds. |
@@ -20,30 +20,38 @@ A level is a seeded layered DAG: `generateLevel(dungeon, depth, seed)`; the seed
 | Boss | Row `rows − 1`, id `bossId`. |
 | Reveal | Rows 0–2 and the boss are revealed at start; entering a room reveals everything up to 2 rows below it, elites up to 3 rows below (#709); `reveal: map` effects reveal all. |
 | Jitter | `jx` ∈ ±0.35, `jy` ∈ ±0.3 (hand-drawn look). |
+| Flood (ADR 0029) | Only where `DungeonDef.flood` is set (the Drowned Abbey): a node is `flooded` with `floodChance` = 30 % + 8 % × (depth − 1), at most 55 %; never in row 0, never a rest, merchant, exit or the boss. Decided by `hashSeed(level seed, 'flood', dungeon, depth, nodeId) % 100`, not by the level's rng stream: maps of dungeons without a flood are generated exactly as before. |
 
 Room types of rows 1 … rows − 3 are rolled from `DungeonDef.roomWeights`, filtered by placement rules:
 
-| Type | Ossuary w | Cathedral w | Placement rules |
-|---|---|---|---|
-| combat | 34 | 36 | row 0 is always combat |
-| elite | 8 | 9 | from row ⌊0.35 · rows⌋; never below an elite; ≤ 2 + ⌊depth/2⌋ per level; **at least one per level** (forced on a mid-level combat node when none was rolled) |
-| treasure | 9 | 9 | from row 1; never below a treasure; ≤ 1 per row |
-| curio | 14 | 11 | from row 1 |
-| trap | 8 | 7 | from row 1 |
-| shrine | 5 | 7 | from row 2; ≤ 1 per row |
-| rest | 6 | 6 | from row 3; never below a rest; not in the row before the camp row |
-| merchant | 4 | 4 | from row 2; never below a merchant ("no two merchants in a row"); ≤ 2 per level, ≤ 1 per row |
-| event | 10 | 12 | from row 1 |
-| exit | 2 | 2 | from the middle row; ≤ 1 per level; not in the two rows before the camp (rare: ≈ 15–25% of maps) |
+| Type | Ossuary w | Cathedral w | Abbey w | Placement rules |
+|---|---|---|---|---|
+| combat | 34 | 36 | 36 | row 0 is always combat |
+| elite | 8 | 9 | 9 | from row ⌊0.35 · rows⌋; never below an elite; ≤ 2 + ⌊depth/2⌋ per level; **at least one per level** (forced on a mid-level combat node when none was rolled) |
+| treasure | 9 | 9 | 9 | from row 1; never below a treasure; ≤ 1 per row |
+| curio | 14 | 11 | 11 | from row 1 |
+| trap | 8 | 7 | 8 | from row 1 |
+| shrine | 5 | 7 | 6 | from row 2; ≤ 1 per row |
+| rest | 6 | 6 | 6 | from row 3; never below a rest; not in the row before the camp row |
+| merchant | 4 | 4 | 4 | from row 2; never below a merchant ("no two merchants in a row"); ≤ 2 per level, ≤ 1 per row |
+| event | 10 | 12 | 12 | from row 1 |
+| exit | 2 | 2 | 2 | from the middle row; ≤ 1 per level; not in the two rows before the camp (rare: ≈ 15–25% of maps) |
 
 `validateLevel(map)` returns problems: duplicate ids, rows out of range / empty / > 4 nodes, columns not 0..n−1, boss
 missing / not alone in the last row / with exits, edges skipping rows or to unknown nodes, duplicate edges, dead
 ends, nodes unreachable from row 0, nodes that cannot reach the boss, jitter out of range, and the variety rules
 (`crossingCount` reports crossings for the drawing; they are no longer a validity problem).
-The tests generate thousands of maps (2 dungeons × depths 1–8 × 60 seeds) and assert an empty list.
+The tests generate thousands of maps (3 dungeons × depths 1–8 × 60 seeds) and assert an empty list.
 
 Dungeon cards (contract-6): Ossuary `recommendedLevel` 1, `dangerTier` 1; Crimson Cathedral 4 / 2 (tuned as the second
-dungeon, one tier after the Ossuary at equal depth); Drowned Abbey (sealed) 8 / 3.
+dungeon, one tier after the Ossuary at equal depth); Drowned Abbey 12 / 3 (the third, one tier after the Cathedral).
+
+**What opens a dungeon** (`isDungeonUnlocked(state, id)`, sim/run; ADR 0029): it is listed in
+`village.unlockedDungeons` (the Ossuary from the start; the Cathedral after any boss kill, see §5), or its own rule
+holds — `DungeonDef.unlock: { dungeon, depth, hint }`, true when `village.progress[dungeon] >= depth`. The Drowned
+Abbey's rule is the first boss of the Crimson Cathedral. The rule is read from `progress`, so a save made before the
+abbey existed opens it without a migration; `enterDungeon` writes the id into `unlockedDungeons` on first entry, and
+`recordBossKill` when the rule comes true (with a log line). The Gate shows `hint` on the locked card.
 
 ## 2. Light, hunger, darkness (`sim/dungeon/light.ts`, `sim/run/flow.ts`)
 
@@ -66,7 +74,8 @@ pitch black). `ignore_darkness_stress` skips the darkness stress.
 `cannot_be_surprised` → 0. Otherwise the hero surprises the enemies with
 `clamp(4 + 2 × (PER − 10) + (light ≥ 76 ? 6 : light ≥ 51 ? 3 : 0), 0, 40)` %. Bosses never ambush.
 
-**Per room entered**, in order: light −6 (−3 with `lantern_bearer`) → run buffs with `roomsLeft` tick → hunger → wounds tick (`tickWounds`:
+**Per room entered**, in order: light −6 (−3 with `lantern_bearer`) → in a **flooded** room (`roomFlood(run)`, ADR 0029)
+`floodLightLoss` more (`flood.lightLoss` 4; 2 with `lantern_bearer`) and the room's log line → run buffs with `roomsLeft` tick → hunger → wounds tick (`tickWounds`:
 infection, sepsis, timed wounds) → persistent statuses tick (bleed, blight) → carried curses
 (`carriedStressPerRoom`, e.g. `cursed_idol`) → the build's `roomEntered` triggers (`grave_pact`: +3 stress) →
 darkness stress. Damage over time never rolls the deathblow (it wears the hero down to Death's Door); starvation hits
@@ -91,7 +100,9 @@ automatically; without one the hero is **starving**: each room 5% max HP to the 
 kind usable at the depth (endless depths reuse the deepest tables); fallback when no table fits: 2–3 enemies at
 depth 1, 2–4 at depth 2, 3–4 deeper (elite rooms: the dungeon's elite + 1–2), ordered by preferred rank. Level =
 depth + the band's enemy levels (bosses: depth). Darkness may add one more enemy in the next free rank. Bosses:
-`DUNGEON_BOSSES[dungeon][(depth − 1) % 3]`, encounter id `boss_<bossId>`.
+`DUNGEON_BOSSES[dungeon][(depth − 1) % n]` (n = the dungeon's bosses: three in the Ossuary and the Cathedral, one in
+the Drowned Abbey, whose Abbess is the boss of every level and gains a phase per level instead: sim/combat, ADR
+0029), encounter id `boss_<bossId>`.
 
 ## 4. Rooms (`sim/dungeon/rooms.ts`, `sim/run/rooms.ts`)
 
@@ -144,6 +155,15 @@ The treasure-room mimic is a separate case and is kept. src/data/events is owned
 
 Flat `damage` of room events scales with depth: × (1 + 0.25 × (depth − 1)) (`depthDamageScale`).
 
+**The Drowned Abbey's own rooms** (ADR 0029; `ABBEY_ROOM_EVENTS`, every one `dungeons: ['drowned_abbey']`, appended
+after everything else so the pools of the other dungeons are the same lists as before): three curios (an altar under
+the tide, a barnacled reliquary, what the tide left), two traps (the sluice gate, hook lines: their failures deal
+frost and **take light**), a shrine (the bell that fell), a rest (the ringers' loft) and a sea chest, next to the
+shared ones; and ten text events of its own (`src/data/events/abbey.ts`: the tide clock, the choir that still sings,
+the font of brine, the anchoress — her word, given for bread, opens the sacristy —, the wreckers' light, the bell
+under the floor, the cellarer's ledger, the feeding pool (level 2+: it can raise the eel), the sacristy, the pilgrims
+of the ebb).
+
 ### 4.4 Effects outside combat (`sim/run/effects.ts`)
 
 damage (rolled part, elemental resists apply; `stress` damage goes to the stress bar) · heal (`pctMaxHp`,
@@ -161,11 +181,13 @@ current depth) · flag. Items, coins and loot go to the room's **loot pile** (gr
 [`moveTo` → `resolveRoom`* / `advanceCombat`* → loot → `leaveRoom`]* → boss → **aftermath**: `descend` (next level,
 new map, keep everything) or `extract(state, 'boss')`.
 
-* **Fights**: seed `hashSeed(run.seed, depth, nodeId, 'fight', attempt)` (contract-2 F1); `advanceCombat` resolves one
+* **Fights**: seed `hashSeed(run.seed, depth, nodeId, 'fight', attempt)` (contract-2 F1). The fight's context carries
+  the run's buffs and, in a flooded room, the water's own curse (`fightBuffs`: the `TimedBonus` `flood` built from
+  `DungeonDef.flood`, "Knee-deep water": speed −6 % more, dodge −6; it lives in the fight's context only). `advanceCombat` resolves one
   action and, on the call that ends the fight, applies it:
   * victory → XP (`CombatResult.xp`, already scaled by xpGain), enemy loot + the room table (`<dungeon>_combat` /
     `_elite` / `_boss`, or `_treasure` after a mimic) into the loot pile; boss → `bossDefeated`, `progress[dungeon]`,
-    next MVP dungeon unlocked, +40 × depth XP; run buffs with `fightsLeft` tick (weapon oils are worn by the engine).
+    next MVP dungeon unlocked, dungeons whose own `unlock` rule now holds unlocked (the Drowned Abbey, §1), +40 × depth XP; run buffs with `fightsLeft` tick (weapon oils are worn by the engine).
   * defeat → `die` (cause and killer from the combat's `death` event).
   * fled (contract-6, ruling R1) → the hero slips PAST the fight: he stays on the node, marked `visited` + `fled`
     (passed for movement, never fought again), no loot, no XP, `FLEE_STRESS` (10) stress; events `combatEnded
@@ -332,6 +354,10 @@ item ids across hero, stash, loot and shops, gold / HP / stress / light / hunger
 status ⇔ room. The integration test (`sim/run/expedition.test.ts`) plays many seeded expeditions and asserts the
 invariants after every step; the statistics are below.
 
+Where the bot goes: a random open dungeon of the MVP (`MVP_DUNGEONS`), as always — or `BotPolicy.dungeon` when that
+dungeon is open at the Gate (ADR 0029: the abbey's expedition measure). A bot that was not told to never walks into
+the Drowned Abbey, so opening the abbey moved no number of the two older measures.
+
 ### 7.1 Bot statistics (main @ sim-combat merge, 40 seeds × 4 expeditions, 4 origins, depth policy 1–3)
 
 `[expeditions] n=160 deaths=148 extractions=12 meanDepth=1.00 maxDepth=1 bossKills=6 meanFinalLevel=2.15`, no invariant
@@ -355,8 +381,32 @@ Print: `EXPEDITIONS=1 EXP_SEEDS=200 pnpm vitest run src/sim/run/expeditions.benc
 
 ```expedition-targets
 [{"tier": "fresh", "survive": [0.55, 0.70], "reachBoss": [0.55, 0.65], "killBoss": [0.25, 0.35], "healthyDeaths": [0, 0.2], "note": "a new hero's first expedition, stopping after the depth-1 boss"},
- {"tier": "l4", "killBoss": [0.45, 0.6], "extractFromD2": [0.1, 0.2], "healthyDeaths": [0, 0.25], "note": "level 4, worn gear one tier up, rested, +300 gold, may descend to depth 2"}]
+ {"tier": "l4", "killBoss": [0.45, 0.6], "extractFromD2": [0.1, 0.2], "healthyDeaths": [0, 0.25], "note": "level 4, worn gear one tier up, rested, +300 gold, may descend to depth 2"},
+ {"tier": "abbey", "survive": [0.45, 0.7], "reachBoss": [0.2, 0.4], "killBoss": [0.1, 0.25], "note": "the Drowned Abbey at its tuned level (12, rare ilvl-6 gear, +600 gold), stopping after the depth-1 boss; the healthy-standard share is reported, not judged (ADR 0029)"}]
 ```
+
+### The Drowned Abbey as an expedition (ADR 0029)
+
+Scenario `abbey` of `measureExpeditions` / `sim:expeditions`: the proxy is `makeAbbeyVeteran` — the level the abbey's
+first level is tuned for (12), its points on seeded nodes that are not keystones, everything worn but the containers
+regenerated as rare at item level 6 (the `l12` tier of the fight yardstick), rested, +600 gold, the first boss of the
+Crimson Cathedral dead — and its bot is told where to go (`dungeon: 'drowned_abbey'`) and what to pack
+(`ABBEY_SUPPLIES`: five vials, three bandages, four torch bundles, three rations, a tourniquet on top of the usual).
+
+| run (640 seeds) | survived | reached boss | killed boss | deaths: greed / boss / elite / healthy / hazard | by origin: survived, killed (templar · hunter · occultist · gravedigger) |
+|---|---|---|---|---|---|
+| abbey, as landed | 59% | 30% | 17% | 265: 4 / 84 / 1 / 176 / 0 | 54%, 13% · 75%, 31% · 54%, 7% · 51%, 16% |
+
+* **It is the hardest dungeon, and the measure says so**: a hero exactly at its tier, in kit bases, brings home the
+  Abbess's head one time in six and comes home at all a little more than one time in two.
+* **Where they die: in its rooms, healthy** (66 % of deaths). That is arithmetic, not a fault of the abbey: a
+  standard room at tier is won 85–95 % (sim-combat's band, 91–93 % here), a road to the boss holds three or four of
+  them, and the bot does not walk round the flooded ones. The Ossuary's first level escapes it because its rooms
+  may read 97–100 % (#801); the Cathedral at level 8 would show the same and has no expedition measure. The abbey's
+  band therefore judges survival, reaching and killing; the healthy share is information.
+* The occultist kills the Abbess least (7 %): in single fights he wins her 60 % (docs/systems/combat.md §9), so it
+  is the state he arrives in — the abbey's bodies resist his fire, and his fights there are the longest.
+* The two older scenarios did not move: every run record of `first` and `veteran` is identical before and after.
 
 Split of the levers: sim-world — escape and recovery (bot realism, return bell price, rests, room mix and elite placement, treatment prices); sim-combat — in-fight lethality (deathblows on
 healthy heroes, depth-1 elites and bosses).

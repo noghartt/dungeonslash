@@ -430,4 +430,6 @@ export { improvisedSkills, isDisarmed, mainGrip, oneArmFor } from './improvised'
 export { OFF_HAND_GRIP, ONE_ARM_GRIP } from './tuning';
 /** The hero level a depth is tuned for (ruling #958); defined once, in data/enemies. */
 export { tunedLevel } from '../../data/enemies';
+/** ADR 0029: the phases a boss of a level has (`BossPhaseDef.minLevel`), for plates that mark where the next form waits. */
+export { phasesAt } from './damage';
 export type { ActionDescription, DescriptionLine } from './describe';

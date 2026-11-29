@@ -5,7 +5,7 @@
 // See docs/TESTING.md "sim:balance".
 //
 // Usage: pnpm sim:balance [--fights N] [--depths 1,2,3] [--tiers starter,l4] [--origins templar,…] [--kinds combat,elite,boss]
-//                         [--dungeons ossuary,crimson_cathedral] [--seed S] [--light L] [--max-turns T] [--detail] [--strict]
+//                         [--dungeons ossuary,crimson_cathedral,drowned_abbey] [--seed S] [--light L] [--max-turns T] [--detail] [--strict]
 //   --fights N       fights per (origin, tier, dungeon, depth, kind) cell (default 100)
 //   --heroes K       heroes built per origin × tier (default 6; different tree picks and gear rolls, fights are spread over them;
 //                    deterministic tiers such as starter and l4 collapse to one hero)
@@ -37,7 +37,7 @@ const { values } = parseCli({
   tiers: { type: 'string', default: Object.keys(TIERS).join(','), description: 'hero tiers' },
   origins: { type: 'string', default: ORIGINS.join(','), description: 'origins' },
   kinds: { type: 'string', default: 'combat,elite,boss', description: 'encounter kinds' },
-  dungeons: { type: 'string', default: 'ossuary,crimson_cathedral', description: 'dungeons' },
+  dungeons: { type: 'string', default: 'ossuary,crimson_cathedral,drowned_abbey', description: 'dungeons' },
   seed: { type: 'string', default: '1', description: 'base seed' },
   light: { type: 'string', default: '80', description: 'run light at fight start' },
   'max-turns': { type: 'string', default: '500', description: 'stalemate guard' },
@@ -116,7 +116,14 @@ try {
 
   const t0 = Date.now();
   let fightNo = 0;
-  for (const tier of cfg.tiers) for (const origin of cfg.origins) {
+  // Fight seeds are numbered in the order the cells are fought. What was added after the MVP (the Drowned Abbey, the
+  // level-16 tier; ADR 0029) is fought in a SECOND pass, so every cell that existed before keeps its seeds and reads
+  // the same numbers as before the addition.
+  const LATE_DUNGEONS = ['drowned_abbey'];
+  const LATE_TIERS = ['l16'];
+  const isLate = (tier, dungeon) => LATE_TIERS.includes(tier) || LATE_DUNGEONS.includes(dungeon);
+  for (const late of [false, true]) for (const tier of cfg.tiers) for (const origin of cfg.origins) {
+    if (!cfg.dungeons.some((dungeon) => isLate(tier, dungeon) === late)) continue;
     // several heroes per origin × tier (different tree picks and gear rolls): one strong or weak roll must not decide a cell. Tiers whose
     // builder is deterministic (starter, l4) yield identical heroes: duplicates are dropped.
     const heroes = [];
@@ -128,6 +135,7 @@ try {
       heroes.push({ hero, json, maxHp0: hpOf(hero) });
     }
     for (const dungeon of cfg.dungeons) for (const depth of cfg.depths) for (const kind of cfg.kinds) {
+      if (isLate(tier, dungeon) !== late) continue;
       const cell = { tier, origin, dungeon, depth, kind, heroVariants: heroes.length, n: 0, wins: 0, fled: 0, stalemates: 0, turns: [], hpLost: [], stress: [], wounds: [], severed: [], consumed: [], deaths: {}, encounters: {} };
       for (let f = 0; f < cfg.fights; f++) {
         const enc = rollEncounter(dungeon, depth, kind, f);

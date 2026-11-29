@@ -79,18 +79,35 @@ export const DUNGEON_DEFS: readonly DungeonDef[] = [
     name: 'The Drowned Abbey',
     subtitle: 'tide-sunk cloister',
     description: 'A cloister the sea took back. At low tide its bells still ring under the water, and something below answers them.',
-    available: false,
-    recommendedLevel: 8,
+    // post-MVP (ADR 0029): the third dungeon, one tier after the Cathedral at equal depth
+    available: true,
+    recommendedLevel: 12,
     dangerTier: 3,
-    enemies: [...DUNGEON_ENEMIES.drowned_abbey],
-    elites: [],
+    enemies: DUNGEON_ENEMIES.drowned_abbey.filter((e) => !isElite(e)),
+    elites: DUNGEON_ENEMIES.drowned_abbey.filter(isElite),
     bosses: [...DUNGEON_BOSSES.drowned_abbey],
-    roomWeights: { ...BASE_WEIGHTS },
-    rows: [9, 12],
+    roomWeights: { ...BASE_WEIGHTS, combat: 36, elite: 9, curio: 11, trap: 8, shrine: 6, event: 12 },
+    rows: [10, 12],
     nodesPerRow: [2, 4],
-    music: 'dungeon_ossuary',
+    music: 'dungeon_abbey',
     loot: lootFor('drowned_abbey'),
     favouredTags: ['frost', 'void'],
+    unlock: { dungeon: 'crimson_cathedral', depth: 1, hint: 'The tide has not withdrawn. It will, for whoever has put down the shepherd of the Crimson Cathedral.' },
+    flood: {
+      chancePct: 30,
+      perDepthPct: 8,
+      maxPct: 55,
+      never: ['rest', 'merchant', 'exit', 'boss'],
+      lightLoss: 4,
+      name: 'Knee-deep water',
+      text: 'Black water stands knee-deep here. It drags at your legs, and the torch spits in the spray.',
+      bonus: {
+        modifiers: [
+          { target: 'speed', kind: 'more', value: -6 },
+          { target: 'dodge', kind: 'flat', value: -6 },
+        ],
+      },
+    },
   },
 ];
 
@@ -113,4 +130,4 @@ export function bossForDepth(dungeon: DungeonId, depth: number): DungeonDef['bos
   return def.bosses[i] as DungeonDef['bosses'][number];
 }
 
-export { ROOM_EVENTS, CURIO_EVENTS, TRAP_EVENTS, SHRINE_EVENTS, REST_EVENTS, TREASURE_EVENTS, EXIT_EVENTS, FALLBACK_EVENTS } from './rooms';
+export { ROOM_EVENTS, CURIO_EVENTS, TRAP_EVENTS, SHRINE_EVENTS, REST_EVENTS, TREASURE_EVENTS, EXIT_EVENTS, FALLBACK_EVENTS, ABBEY_ROOM_EVENTS } from './rooms';

@@ -5,17 +5,32 @@
 import { hashSeed, seedRng } from '../../core/rng';
 import { createCombat, command, isOver, next } from '../combat';
 import { HERO_COMBATANT_ID } from '../types';
-import type { AmbushKind, CombatCommand, CombatEvent, CombatState, DeathCause, EncounterInstance, GameState, ItemInstance, RunEvent, RunState } from '../types';
+import type { AmbushKind, CombatCommand, CombatEvent, CombatState, DeathCause, EncounterInstance, GameState, ItemInstance, RunEvent, RunState, TimedBonus } from '../types';
 import { getDungeon } from '../../data/dungeons';
 import { effectiveLight } from '../dungeon/checks';
 import { bossOf, creatureName } from '../dungeon/enemy-data';
 import { genCtx, heroOf, heroStress, settleHero, statsOf, xpHero } from './hero';
 import { FLEE_STRESS } from '../../data/ids';
 import { addToRoomLoot, safeRollLoot } from './loot';
-import { die, recordBossKill } from './flow';
+import { die, recordBossKill, roomFlood } from './flow';
 
 /** Seed of a room's fight: `hashSeed(run.seed, depth, nodeId, 'fight', attempt)` (contract-2). */
 export const fightSeed = (run: RunState, nodeId: string, attempt: number): number => hashSeed(run.seed, run.depth, nodeId, 'fight', attempt);
+
+/** Id of the curse a flooded room lays on the hero for the length of a fight (never stored on the run). */
+export const FLOOD_BUFF_ID = 'flood';
+
+/**
+ * What the hero carries into a fight besides the build: the run's buffs (copies) and, in a flooded room (ADR 0029),
+ * the water's own curse (`DungeonDef.flood.bonus`). It lives in the fight's context only, so nothing has to be
+ * taken off afterwards.
+ */
+export function fightBuffs(run: RunState): TimedBonus[] {
+  const buffs = structuredClone(run.buffs);
+  const flood = roomFlood(run);
+  if (flood) buffs.push({ id: FLOOD_BUFF_ID, name: flood.name, description: flood.text, bonus: structuredClone(flood.bonus), positive: false });
+  return buffs;
+}
 
 export function startFight(state: GameState, encounter: EncounterInstance, ambush: AmbushKind, canFlee: boolean): RunEvent[] {
   const run = state.run as RunState;
@@ -31,7 +46,7 @@ export function startFight(state: GameState, encounter: EncounterInstance, ambus
   room.combat = createCombat(
     hero,
     structuredClone(encounter),
-    { seed, light: run.light, dungeon: run.dungeon, depth: run.depth, roomType: room.type, ambush, canFlee: canFlee && room.type !== 'boss', buffs: structuredClone(run.buffs) },
+    { seed, light: run.light, dungeon: run.dungeon, depth: run.depth, roomType: room.type, ambush, canFlee: canFlee && room.type !== 'boss', buffs: fightBuffs(run) },
     { rng: seedRng(seed), ids: state.ids },
   );
   room.phase = 'combat';

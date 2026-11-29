@@ -1,5 +1,6 @@
 /**
- * The six bosses of the MVP (GDD §9.2): Ossuary L1–L3 and Crimson Cathedral L1–L3. Owner: sim-combat.
+ * The six bosses of the MVP (GDD §9.2): Ossuary L1–L3 and Crimson Cathedral L1–L3, and the Tidebound Abbess of
+ * the Drowned Abbey (post-MVP, ADR 0029: one boss for every level of it). Owner: sim-combat.
  *
  * Boss rules of the engine:
  *  - `boss` body plans list their own parts. A boss dies when a VITAL part reaches 0 — unless it still has a
@@ -366,6 +367,112 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
           { skillId: 'enemy_bridal_kiss', weight: 7 },
           { skillId: 'enemy_bride_shriek', weight: 5 },
           { skillId: 'enemy_bride_mesmerize', weight: 3 },
+        ],
+      },
+    ],
+  },
+  // --- post-MVP: the Drowned Abbey (ADR 0029) -------------------------------------------------------------------
+  // GDD §9.2 gives the abbey ONE boss. She is the boss of every level of it (`DUNGEON_BOSSES.drowned_abbey` has
+  // one entry and cycles): each time the hero comes back deeper she is a level higher (`scaling`) and has a phase
+  // the meeting before did not show (`BossPhaseDef.minLevel`): High Tide from the first, the Pearl from the
+  // second level, the Deluge from the third.
+  {
+    id: 'tidebound_abbess',
+    name: 'The Tidebound Abbess',
+    description: 'When the sea came for the abbey she rang the bells to welcome it and made her vows a second time, to what came in with the water. It has kept her ever since, and she keeps the house.',
+    tier: 'boss',
+    bodyPlan: 'boss',
+    tags: ['undead', 'aquatic'],
+    size: 2,
+    stats: { maxHp: 165, speed: 96, dodge: 2, critChance: 8, accuracy: 6, physDamage: 58, resistBleed: 80, resistBlight: 60, resistFrost: 50, resistOccult: 30, resistHoly: -20, resistShock: -20 },
+    scaling: { hpPct: 0, damagePct: 0 },
+    parts: [
+      bossPart('head', 'head', 'drowned face', 13, 8, 1, { vital: true, severable: true }),
+      bossPart('torso', 'torso', 'sodden habit', 35, 36, 2, { vital: true }),
+      bossPart('core', 'special', 'Pearl of the Tide', 14, 10, 3, {
+        disablesSkills: ['enemy_flood_the_nave', 'enemy_pearl_gaze', 'enemy_deluge'],
+        lostBonus: { modifiers: [{ target: 'damageTaken', kind: 'increased', value: 20 }, { target: 'stressDealt', kind: 'increased', value: -30 }] },
+      }),
+      bossPart('armR', 'arm', 'anchor arm', 11, 13, 1, { severable: true }),
+      bossPart('armL', 'arm', 'bell hand', 11, 13, 1, { severable: true, disablesSkills: ['enemy_call_the_drowned', 'enemy_bells_beneath'] }),
+      bossPart('tentacle', 'leg', 'skirt of tentacles', 16, 20, 1, { severable: true, disablesSkills: ['enemy_undertow', 'enemy_riptide'] }),
+    ],
+    skills: [
+      { skillId: 'enemy_anchor_flail', weight: 10 },
+      { skillId: 'enemy_undertow', weight: 7, when: [{ kind: 'enemyStatus', who: 'any', status: 'drowning', present: false }], recheck: true },
+      { skillId: 'enemy_bells_beneath', weight: 4 },
+      { skillId: 'enemy_flood_the_nave', weight: 5 },
+      { skillId: 'enemy_call_the_drowned', weight: 4, when: [{ kind: 'turn', op: 'gte', value: 2 }] },
+    ],
+    preferredRanks: [1],
+    stressOnSight: 14,
+    leavesCorpse: true,
+    xp: 300,
+    loot: 'boss_tidebound_abbess',
+    music: 'boss',
+    phases: [
+      {
+        atHpPct: 55,
+        form: 'high_tide',
+        name: 'The Tidebound Abbess, at High Tide',
+        text: 'The Abbess lets the anchor drag and opens her arms. The water in the nave stands up to her waist, and the skirt of her habit comes apart into what it always was.',
+        healPct: 10,
+        bonus: {
+          modifiers: [
+            { target: 'speed', kind: 'increased', value: 15 },
+            { target: 'damage', kind: 'increased', value: 15 },
+          ],
+        },
+        skills: [
+          { skillId: 'enemy_anchor_flail', weight: 10 },
+          { skillId: 'enemy_riptide', weight: 8 },
+          { skillId: 'enemy_undertow', weight: 7, when: [{ kind: 'enemyStatus', who: 'any', status: 'drowning', present: false }], recheck: true },
+          { skillId: 'enemy_flood_the_nave', weight: 5 },
+          { skillId: 'enemy_bells_beneath', weight: 4 },
+          { skillId: 'enemy_call_the_drowned', weight: 3 },
+        ],
+      },
+      {
+        atHpPct: 30,
+        minLevel: 2,
+        form: 'pearl',
+        name: 'The Tidebound Abbess, Unveiled',
+        text: 'She tears the habit open to the waist. Between her ribs the Pearl of the Tide turns, wet and patient, and looks at you the way the sea looks at a coast.',
+        healPct: 8,
+        bonus: {
+          modifiers: [
+            { target: 'stressDealt', kind: 'increased', value: 25 },
+            { target: 'damage', kind: 'increased', value: 10 },
+          ],
+        },
+        skills: [
+          { skillId: 'enemy_anchor_flail', weight: 10 },
+          { skillId: 'enemy_pearl_gaze', weight: 8 },
+          { skillId: 'enemy_riptide', weight: 8 },
+          { skillId: 'enemy_undertow', weight: 6, when: [{ kind: 'enemyStatus', who: 'any', status: 'drowning', present: false }], recheck: true },
+          { skillId: 'enemy_flood_the_nave', weight: 4 },
+          { skillId: 'enemy_bells_beneath', weight: 4 },
+        ],
+      },
+      {
+        atHpPct: 12,
+        minLevel: 3,
+        form: 'deluge',
+        name: 'The Tidebound Abbess, Called Home',
+        text: 'Every bell in the abbey rings at once, above the water and below it. The Abbess is singing. The roof is going, and the sea that comes in through it knows her by name.',
+        healPct: 6,
+        bonus: {
+          modifiers: [
+            { target: 'damage', kind: 'increased', value: 15 },
+            { target: 'speed', kind: 'increased', value: 10 },
+          ],
+        },
+        skills: [
+          { skillId: 'enemy_anchor_flail', weight: 10 },
+          { skillId: 'enemy_deluge', weight: 9 },
+          { skillId: 'enemy_pearl_gaze', weight: 7 },
+          { skillId: 'enemy_riptide', weight: 8 },
+          { skillId: 'enemy_undertow', weight: 5, when: [{ kind: 'enemyStatus', who: 'any', status: 'drowning', present: false }], recheck: true },
         ],
       },
     ],

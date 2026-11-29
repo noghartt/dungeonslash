@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seedRng } from '../../core/rng';
-import { DUNGEON_BOSSES, MAX_ENEMIES, MVP_DUNGEONS } from '../../data/ids';
+import { DUNGEONS, DUNGEON_BOSSES, MAX_ENEMIES } from '../../data/ids';
 import { getDungeon } from '../../data/dungeons';
 import { rollEncounter } from './encounter';
 import type { EncounterInstance } from '../types';
@@ -18,7 +18,7 @@ describe('rollEncounter', () => {
   });
 
   it('rolls 1–4 dungeon enemies in ranks with level = depth', () => {
-    for (const dungeon of MVP_DUNGEONS) {
+    for (const dungeon of DUNGEONS) {
       const def = getDungeon(dungeon);
       for (let seed = 1; seed < 200; seed++) {
         const depth = 1 + (seed % 5);
@@ -38,14 +38,17 @@ describe('rollEncounter', () => {
     for (let seed = 1; seed < 50; seed++) {
       const enc = rollEncounter('crimson_cathedral', 2, 'elite', 80, seedRng(seed));
       expect(enc.enemies.some((e) => e.id === 'executioner')).toBe(true);
+      const abbey = rollEncounter('drowned_abbey', 1 + (seed % 5), 'elite', 80, seedRng(seed));
+      expect(abbey.enemies.some((e) => e.id === 'eel_horror')).toBe(true);
     }
   });
 
   it('picks the level boss, cycling for endless depths', () => {
-    for (const dungeon of MVP_DUNGEONS) {
+    for (const dungeon of DUNGEONS) {
       for (let depth = 1; depth <= 7; depth++) {
         const enc = rollEncounter(dungeon, depth, 'boss', 0, seedRng(depth));
-        const boss = DUNGEON_BOSSES[dungeon][(depth - 1) % 3];
+        const bosses: readonly string[] = DUNGEON_BOSSES[dungeon];
+        const boss = bosses[(depth - 1) % bosses.length];
         expect(enc.enemies.some((e) => e.id === boss)).toBe(true);
         expect(enc.enemies.find((e) => e.id === boss)?.level).toBe(depth);
       }

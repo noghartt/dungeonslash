@@ -36,6 +36,7 @@ function enc(
 
 const O = 'ossuary' as const;
 const C = 'crimson_cathedral' as const;
+const A = 'drowned_abbey' as const;
 
 export const ENCOUNTERS: readonly EncounterDef[] = [
   // --- Ossuary: level 1 ----------------------------------------------------------------------------------------
@@ -104,6 +105,40 @@ export const ENCOUNTERS: readonly EncounterDef[] = [
   enc('mimic_cathedral', C, 'special', [1], 1, ['mimic']),
   enc('ambush_grave_robbers', O, 'special', [1], 1, ['ghoul', 'ghoul']),
   enc('ambush_cult_cell', C, 'special', [1], 1, ['blood_cultist', 'blood_cultist', 'flagellant_zealot']),
+
+  // === post-MVP: the Drowned Abbey (ADR 0029) ====================================================================
+  // Two or three bodies on the first level (it is the third dungeon), three or four below; the eel horror alone on
+  // the first level, with company after. The Abbess is the boss of every level (`BossPhaseDef.minLevel`).
+  // --- level 1 ---
+  enc('abb_pall_bearers', A, 'combat', [1, 1], 10, ['drowned_monk', 'drowned_monk', 'fishman']),
+  enc('abb_vespers', A, 'combat', [1, 1], 8, ['drowned_monk', 'fishman', 'abyssal_priest']),
+  enc('abb_low_mass', A, 'combat', [1, 1], 7, ['drowned_monk', 'drowned_monk', 'abyssal_priest']),
+  enc('abb_three_brothers', A, 'combat', [1, 1], 7, ['drowned_monk', 'drowned_monk', 'drowned_monk']),
+  enc('abb_fishers', A, 'combat', [1, 1], 4, ['fishman', 'fishman', 'abyssal_priest']),
+  enc('abb_shoal', A, 'combat', [1, 1], 4, ['fishman', 'fishman', 'fishman']),
+  // --- level 2 ---
+  enc('abb_procession', A, 'combat', [2, 2], 8, ['drowned_monk', 'drowned_monk', 'abyssal_priest']),
+  enc('abb_catch', A, 'combat', [2, 2], 8, ['drowned_monk', 'fishman', 'abyssal_priest']),
+  enc('abb_hunting_party', A, 'combat', [2, 2], 6, ['fishman', 'fishman', 'drowned_monk']),
+  enc('abb_deep_shoal', A, 'combat', [2, 2], 6, ['fishman', 'fishman', 'fishman']),
+  enc('abb_net_menders', A, 'combat', [2, 2], 6, ['fishman', 'fishman', 'abyssal_priest']),
+  // --- level 3 and the endless depths ---
+  enc('abb_undertow', A, 'combat', [3], 8, ['drowned_monk', 'drowned_monk', 'fishman']),
+  enc('abb_compline', A, 'combat', [3], 6, ['drowned_monk', 'drowned_monk', 'abyssal_priest']),
+  enc('abb_reef', A, 'combat', [3], 8, ['drowned_monk', 'fishman', 'abyssal_priest']),
+  enc('abb_spawning', A, 'combat', [3], 5, ['fishman', 'fishman', 'drowned_monk']),
+  enc('abb_chapter', A, 'combat', [3], 5, ['drowned_monk', 'drowned_monk', 'drowned_monk']),
+  enc('abb_high_water', A, 'combat', [4], 6, ['drowned_monk', 'drowned_monk', 'fishman', 'abyssal_priest']),
+  enc('abb_black_tide', A, 'combat', [4], 4, ['fishman', 'fishman', 'fishman', 'drowned_monk']),
+  // --- elites ---
+  enc('abb_eel_horror', A, 'elite', [1, 1], 10, ['eel_horror']),
+  enc('abb_eel_risen', A, 'elite', [2, 2], 10, ['eel_horror']),
+  enc('abb_eel_deep', A, 'elite', [3], 6, ['eel_horror']),
+  enc('abb_eel_and_fisher', A, 'elite', [3], 10, ['eel_horror', 'fishman']),
+  enc('abb_eel_pool', A, 'elite', [4], 6, ['eel_horror', 'fishman', 'abyssal_priest']),
+  enc('abb_two_eels', A, 'elite', [4], 4, ['eel_horror', 'eel_horror']),
+  // --- the boss of every level ---
+  enc('boss_tidebound_abbess', A, 'boss', [1], 1, ['tidebound_abbess']),
 ];
 
 const ENCOUNTER_BY_ID = new Map<string, EncounterDef>(ENCOUNTERS.map((e) => [e.id, e]));
@@ -124,7 +159,7 @@ export function bossOfDepth(dungeon: DungeonId, depth: number): BossId {
   return bosses[(Math.max(1, Math.floor(depth)) - 1) % bosses.length] as BossId;
 }
 
-/** How many tiers of four levels a dungeon starts above the Ossuary (the Drowned Abbey is post-MVP: a placeholder). */
+/** How many tiers of four levels a dungeon starts above the Ossuary (the Drowned Abbey: two, ADR 0029). */
 const DUNGEON_TIER: Record<DungeonId, number> = { ossuary: 0, crimson_cathedral: 1, drowned_abbey: 2 };
 
 /**
@@ -137,6 +172,7 @@ const DUNGEON_TIER: Record<DungeonId, number> = { ossuary: 0, crimson_cathedral:
  *
  *   Ossuary            1 (its boss: 4) / 8 / 12, then +4 per further depth
  *   Crimson Cathedral  8 / 12 / 16, then +4
+ *   Drowned Abbey      12 / 16 / 20, then +4
  *
  * `what`: the rooms of the depth (default) or its boss. They differ only on the first level of the Ossuary, which
  * a fresh hero enters at level 1 and whose Warden expects the level-4 hero those rooms make of him.

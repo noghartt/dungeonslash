@@ -624,6 +624,60 @@ export function dressRelic(g: PixelBuffer, id: string): void {
       line(4, 12, 7, 6, o(4));
       line(7, 6, 15, 4, o(5));
       break;
+    // --- post-MVP: the Drowned Abbey (ADR 0029) ---
+    case 'the_ringers_cowl':
+      // sodden black wool, a tide line of salt above the hem, barnacles on the shoulder, water still running off it
+      change('rust', 'stone', -1);
+      for (let x = 4; x < 44; x++) if (g.get(x, 39) && g.get(x, 39) !== INK && (x * 7) % 5 !== 0) g.set(x, 39 + (x % 6 === 0 ? 1 : 0), b(x % 3 ? 5 : 3));
+      for (const [x, y, sz] of [
+        [9, 34, 2],
+        [13, 36, 1],
+        [37, 33, 2],
+        [34, 36, 1],
+        [40, 36, 1],
+      ] as const) {
+        g.fillCircle(x, y, sz, b(3));
+        g.set(x, y, b(1));
+        g.set(x - 1, y - 1, b(6));
+      }
+      for (const [x, y, len] of [
+        [16, 9, 5],
+        [30, 11, 6],
+        [24, 5, 4],
+        [34, 22, 5],
+        [13, 24, 4],
+      ] as const) {
+        line(x, y, x, y + len, t(3));
+        g.set(x, y + len, t(6));
+      }
+      break;
+    case 'the_lampreys_tooth':
+      // the blade is a hooked tooth: bone instead of steel, the point curling over, a sick glint down the edge
+      change('steel', 'bone', 0, 27);
+      g.set(12, 2, 0);
+      g.set(11, 2, INK);
+      g.set(10, 3, INK);
+      g.set(11, 3, b(6));
+      g.set(10, 4, b(5));
+      g.set(9, 4, INK);
+      g.set(9, 5, INK);
+      for (let y = 8; y < 26; y += 2) g.set(13, y, ramp('sick', y % 4 ? 4 : 6));
+      line(11, 22, 11, 26, r(2));
+      // grip of tarred cord
+      for (let y = 33; y < 40; y++) for (let x = 10; x < 15; x++) g.set(x, y, (x + y) % 2 ? ramp('stone', 1) : ramp('stone', 3));
+      break;
+    case 'pearl_of_the_tide':
+      // the lens is a pearl, the setting a cage of ribs closing over it
+      g.fillCircle(12, 14, 4, (x, y) => (x < 11 && y < 13 ? b(7) : x + y > 28 ? t(3) : y > 15 ? b(4) : b(6)));
+      g.set(10, 12, b(7));
+      g.set(11, 12, b(7));
+      g.set(14, 16, t(2));
+      for (const x of [8, 12, 16]) {
+        line(x, 9, x + (x < 12 ? -1 : x > 12 ? 1 : 0), 12, b(3));
+        line(x + (x < 12 ? -1 : x > 12 ? 1 : 0), 16, x, 19, b(3));
+      }
+      g.set(12, 10, b(5));
+      break;
     case 'the_smugglers_cinch':
       for (let x = 17; x < 40; x += 8) {
         g.fillEllipse(x, 13, 7, 5, o(4));

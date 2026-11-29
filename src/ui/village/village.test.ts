@@ -7,7 +7,7 @@ import { blankHero, emptyGameState, emptyRunCounters } from '../../sim/defaults'
 import { createItem } from '../../sim/items';
 import { BUILDING_META, STREET_ORDER, buildingAlert } from './buildings';
 import { heroConditions } from './conditions';
-import { LOCKED_HINT, SEALED_HINT, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot, toDungeonCardInfo } from './dungeons';
+import { LOCKED_HINT, SEALED_HINT, dungeonEnterable, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot, toDungeonCardInfo } from './dungeons';
 import { buildVillageNotices, debtRepayText } from './notices';
 
 describe('ui/village helpers', () => {
@@ -47,8 +47,19 @@ describe('ui/village helpers', () => {
     expect(cathedral.bossTunedLevel).toBe(tunedLevel('crimson_cathedral', 1, 'boss'));
 
     const abbey = list.find((d) => d.id === 'drowned_abbey')!;
-    expect(abbey.available).toBe(false);
-    expect(abbey.enemyFamilies).toEqual([]); // post-MVP creatures have no EnemyDefs yet
+    expect(abbey.available).toBe(true);
+    expect(abbey.enemyFamilies).toContain('Aquatic');
+    expect(abbey.enemyNames).toContain('Eel Horror (Elite)');
+    expect(abbey.firstBossName).toContain('Tidebound Abbess');
+    // the Gate says the abbey's own rule while it is locked, the common line for the others
+    expect(abbey.lockHint).toBe(DUNGEON_DEFS.find((d) => d.id === 'drowned_abbey')!.unlock!.hint);
+    expect(cathedral.lockHint).toBe(LOCKED_HINT);
+    const fresh = emptyGameState();
+    expect(dungeonEnterable(fresh, ossuary)).toBe(true);
+    expect(dungeonEnterable(fresh, abbey)).toBe(false);
+    fresh.village.progress = { crimson_cathedral: 1 };
+    expect(dungeonEnterable(fresh, abbey)).toBe(true);
+    expect(dungeonEnterable(fresh, { ...abbey, available: false })).toBe(false);
     expect(abbey.tunedLevel).toBe(tunedLevel('drowned_abbey', 1));
     expect(abbey.bossTunedLevel).toBe(tunedLevel('drowned_abbey', 1, 'boss'));
 

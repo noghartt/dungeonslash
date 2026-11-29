@@ -105,6 +105,9 @@ const bleed = (chance: number, heavy = false): Effect =>
 const blight = (chance: number, stacks = 1): Effect => ({ kind: 'status', status: 'blight', duration: 3, stacks, chance });
 const stun = (chance: number): Effect => ({ kind: 'status', status: 'stun', duration: 1, chance });
 const stress = (amount: number): Effect => ({ kind: 'stress', amount });
+/** ADR 0029: held under water for two own turns (suffocation `potency` and panic every turn). */
+const drown = (chance: number, potency?: number): Effect => (potency === undefined ? { kind: 'status', status: 'drowning', duration: 2, chance } : { kind: 'status', status: 'drowning', duration: 2, potency, chance });
+const frostbite = (chance: number): Effect => ({ kind: 'status', status: 'frostbite', duration: 2, chance });
 /** post-MVP item durability (ADR 0031): rust, acid and crushing blows wear the hero's gear beyond the blow itself. */
 const wears = (amount: number, what: 'armor' | 'weapon' | 'all' = 'armor'): Effect => ({ kind: 'wearGear', amount, what });
 const selfHeal = (min: number, max: number): Effect => ({ kind: 'heal', to: 'self', amount: { min, max, scale: 'none' } });
@@ -753,5 +756,190 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     anim: 'slam',
     sfx: 'skeleton_rattle',
     log: ['{actor} throws its whole clattering weight into {target\'s} {part}.'],
+  }),
+
+  // === Drowned Abbey (post-MVP, ADR 0029) ========================================================================
+  // The abbey's own verbs: `drowning` (held under: suffocation and panic every turn), nets and coils that hamper
+  // (negative buffs), tides that chill and DOUSE THE TORCH (`light` effects), and salt-water mending.
+  // Gear (ADR 0031): salt water gets into everything (`wears(n, 'all')` on the tides: the armour on the part struck
+  // and what is held), and an anchor or a coil crushes plate (`wears(2)`). Fixed amounts, never rolled.
+  // Sounds: an explicit `sfx` wins over the audio director's cue by creature, so the abbey's own cues are named
+  // here where they fit (the gurgle of a drowning, the bell under water, the eel's lash, the splash of a tide).
+  // --- drowned monk ---
+  atk('enemy_bell_flail', 'Bell Flail', 'blunt', 8, 11, {
+    anim: 'swing_heavy',
+    sfx: 'swing_heavy',
+    log: ['{actor} brings a cracked bronze bell down on {target\'s} {part}. It rings under the skin.', '{actor\'s} drowned bell swings on its chain into {target\'s} {part}.', 'Verdigris and bone meet at {target\'s} {part} as {actor\'s} bell lands.'],
+  }),
+  atk('enemy_drag_under', 'Drag Under', 'blunt', 3, 5, {
+    acc: 82,
+    then: [drown(0.75, 3), stress(4)],
+    cd: 3,
+    anim: 'slam',
+    sfx: 'sfx_drown_gurgle',
+    log: ['{actor} folds swollen arms around {target} and bears down into the black water.', '{actor} takes {target} by the {part} and walks into the flood, as it once walked in itself.'],
+  }),
+  dread('enemy_drowned_toll', 'Drowned Toll', 6, 9, {
+    cd: 4,
+    anim: 'cast',
+    sfx: 'sfx_tide_bell',
+    log: ['{actor} tolls its bell. The note comes up through the water, late, from far below.', 'The cracked bell rings once for {target}. Something under the floor counts it.'],
+  }),
+  // --- fishman ---
+  atk('enemy_trident_thrust', 'Trident Thrust', 'pierce', 5, 8, {
+    target: REACH,
+    pierce: 0.2,
+    anim: 'thrust',
+    sfx: 'swing_light',
+    log: ['{actor} drives three barbed tines into {target\'s} {part}.', '{actor\'s} trident punches into {target\'s} {part} and comes out slow.', 'The fishman lunges; the tines find {target\'s} {part}.'],
+  }),
+  atk('enemy_gaff_hook', 'Gaff Hook', 'slash', 5, 8, {
+    called: { parts: ['leg'], weight: 2.5 },
+    then: [bleed(0.4), bleed(0.15, true), { kind: 'gauge', amount: -150, chance: 0.3 }],
+    cd: 2,
+    anim: 'swing_light',
+    sfx: 'hit_flesh',
+    log: ['{actor} sets a rusted hook in {target\'s} {part} and hauls, as it would land a fish.', '{actor\'s} gaff bites behind {target\'s} {part} and drags.'],
+  }),
+  util(
+    'enemy_cast_net',
+    'Cast Net',
+    FOE,
+    [{ kind: 'buff', name: 'Netted', turns: 2, positive: false, bonus: { modifiers: [{ target: 'dodge', kind: 'flat', value: -12 }, { target: 'speed', kind: 'more', value: -10 }] } }],
+    { cd: 4, anim: 'throw', sfx: 'debuff', log: ['{actor} throws a rotten net, corks and all, over {target}.', 'Wet cord and dead fish drop over {target\'s} shoulders; {actor} pulls the line tight.'] },
+  ),
+  // --- abyssal priest ---
+  atk('enemy_brine_bolt', 'Brine Bolt', 'frost', 6, 9, {
+    target: FOE,
+    acc: 88,
+    then: [frostbite(0.2)],
+    anim: 'cast',
+    sfx: 'spell_frost',
+    log: ['{actor} flings a rope of freezing brine into {target\'s} {part}.', 'Deep water, colder than ice, strikes {target\'s} {part} from {actor\'s} lure.'],
+  }),
+  atk('enemy_call_the_tide', 'Call the Tide', 'frost', 4, 6, {
+    target: FOES,
+    acc: 92,
+    then: [frostbite(0.3), wears(1, 'all'), { kind: 'light', amount: -5, to: 'self' }],
+    cd: 4,
+    anim: 'cast',
+    sfx: 'sfx_splash_step',
+    log: ['{actor} raises the anchor-crozier and the tide comes when called: a cold wall over {target\'s} {part}.', 'The floor fills at {actor\'s} word. The water takes {target\'s} {part}, and the torch hisses.'],
+  }),
+  util('enemy_benediction_of_salt', 'Benediction of Salt', ALLY, [{ kind: 'heal', amount: { min: 8, max: 11, scale: 'none' } }], {
+    cd: 3,
+    anim: 'cast',
+    sfx: 'heal',
+    log: ['{actor} signs a wave over {target}; brine runs into its wounds and closes them.', 'Salt water crawls up {target} at {actor\'s} blessing and knits what was cut.'],
+  }),
+  dread('enemy_litany_of_the_deep', 'Litany of the Deep', 8, 11, {
+    cd: 3,
+    anim: 'cast',
+    sfx: 'debuff',
+    log: ['{actor} recites the depths, fathom by fathom, and {target} feels each one settle on the chest.', '{actor} names what waits under the abbey. {target} had hoped it had no name.'],
+  }),
+  // --- eel horror (elite) ---
+  atk('enemy_lamprey_bite', 'Lamprey Bite', 'pierce', 10, 14, {
+    // it goes for the trunk and holds on (and so spares the limbs a two-hander needs: measured, ADR 0029)
+    called: { parts: ['torso'], weight: 3 },
+    then: [bleed(0.4)],
+    anim: 'bite',
+    sfx: 'gore_squelch',
+    log: ['{actor\'s} ring of hooked teeth fastens on {target\'s} {part} and begins to turn.', '{actor} latches onto {target\'s} {part} and drinks before it lets go.', 'The round maw closes over {target\'s} {part}; the rasp inside it works.'],
+  }),
+  atk('enemy_constrict', 'Constrict', 'blunt', 6, 9, {
+    acc: 84,
+    called: { parts: ['leg'], weight: 2 },
+    then: [
+      { kind: 'buff', name: 'Coiled', turns: 2, positive: false, bonus: { modifiers: [{ target: 'accuracy', kind: 'flat', value: -15 }, { target: 'dodge', kind: 'flat', value: -15 }] } },
+      { kind: 'wound', wound: 'fracture', chance: 0.15 },
+      wears(2),
+    ],
+    cd: 3,
+    anim: 'slam',
+    sfx: 'sfx_eel_lash',
+    log: ['{actor} throws a loop of itself round {target\'s} {part} and tightens until something gives.', 'A coil thick as a thigh winds {target\'s} {part} and binds it to the body.'],
+  }),
+  atk('enemy_pull_under', 'Pull Under', 'blunt', 5, 8, {
+    acc: 80,
+    then: [drown(0.8, 3), stress(5)],
+    cd: 4,
+    anim: 'bite',
+    sfx: 'sfx_drown_gurgle',
+    log: ['{actor} takes {target} by the {part} and sinks back into its hole, and {target} goes with it.', 'The eel drops like a rope let go. {target} is dragged down by the {part} into black water.'],
+  }),
+  atk('enemy_eel_thrash', 'Thrash', 'blunt', 5, 7, {
+    target: FOES,
+    acc: 82,
+    then: [stun(0.15)],
+    cd: 4,
+    anim: 'slam',
+    sfx: 'sfx_eel_lash',
+    log: ['{actor\'s} tail breaks the water and comes across {target\'s} {part} like a wet beam.', 'The whole length of {actor} whips round the chamber; {target\'s} {part} is in its way.'],
+  }),
+  // --- the Tidebound Abbess ---
+  atk('enemy_anchor_flail', 'Anchor Flail', 'blunt', 10, 14, {
+    target: REACH,
+    then: [{ kind: 'wound', wound: 'fracture', chance: 0.15 }, wears(2)],
+    anim: 'swing_heavy',
+    sfx: 'swing_heavy',
+    log: ['{actor} swings a ship\'s anchor on its chain into {target\'s} {part}.', 'Rusted flukes come round out of the dark and bury themselves in {target\'s} {part}.', 'The anchor falls on {target\'s} {part} with the weight of the hull it once held.'],
+  }),
+  atk('enemy_undertow', 'Undertow', 'blunt', 6, 9, {
+    acc: 84,
+    then: [drown(0.75, 3), stress(4)],
+    cd: 3,
+    anim: 'slam',
+    sfx: 'sfx_drown_gurgle',
+    log: ['The skirt of {actor} opens into arms; they take {target} by the {part} and pull down.', '{actor\'s} tentacles close on {target\'s} {part}. "Kneel," she says, and the water rises to help.'],
+  }),
+  dread('enemy_bells_beneath', 'Bells Beneath', 8, 11, {
+    target: FOES,
+    cd: 4,
+    anim: 'cast',
+    sfx: 'sfx_tide_bell',
+    log: ['The little bells on {actor\'s} circlet ring, and under the floor the great ones answer.', '{actor} shakes her drowned bells. Every one of them is a name; one of them is {target\'s}.'],
+  }),
+  atk('enemy_flood_the_nave', 'Flood the Nave', 'frost', 5, 8, {
+    target: FOES,
+    acc: 92,
+    then: [frostbite(0.4), wears(1, 'all'), { kind: 'light', amount: -8, to: 'self' }],
+    cd: 4,
+    anim: 'cast',
+    sfx: 'sfx_splash_step',
+    log: ['{actor} raises a hand and the sea comes in through the doors, over {target\'s} {part}. The torch gutters.', 'The Pearl flares; the nave fills to {target\'s} {part} with water that has never seen the sun.'],
+  }),
+  util('enemy_call_the_drowned', 'Call the Drowned', SELF, [{ kind: 'summon', creature: 'drowned_monk', side: 'enemy', turns: 4 }], {
+    cd: 6,
+    anim: 'cast',
+    sfx: 'sfx_tide_bell',
+    log: ['{actor} rings for compline. A brother stands up out of the flood, streaming, to keep the office.', 'One of her monks rises through the floor at {actor\'s} bell, bringing the water with him.'],
+  }),
+  atk('enemy_riptide', 'Riptide', 'slash', 4, 7, {
+    target: foeHits(3),
+    acc: 86,
+    then: [bleed(0.3)],
+    cd: 2,
+    anim: 'claw',
+    sfx: 'sfx_eel_lash',
+    log: ['A tentacle lashes out of the water and its sucker-hooks open {target\'s} {part}.', '{actor\'s} skirt unravels across the nave; one arm of it flays {target\'s} {part}.'],
+  }),
+  atk('enemy_pearl_gaze', 'The Pearl Looks Back', 'occult', 9, 13, {
+    target: FOE,
+    acc: 92,
+    then: [stress(5), { kind: 'status', status: 'marked', duration: 2, chance: 0.5 }],
+    cd: 3,
+    anim: 'cast',
+    sfx: 'spell_occult',
+    log: ['The Pearl between {actor\'s} ribs turns like an eye and finds {target\'s} {part}.', 'Pale light out of {actor\'s} open chest goes through {target\'s} {part} as through water.'],
+  }),
+  atk('enemy_deluge', 'Deluge', 'frost', 8, 11, {
+    target: FOES,
+    acc: 95,
+    then: [drown(0.6, 3), stress(4), wears(2, 'all'), { kind: 'light', amount: -10, to: 'self' }],
+    cd: 4,
+    anim: 'cast',
+    sfx: 'boss_roar',
+    log: ['The abbey remembers that it drowned. The vault comes down as water on {target\'s} {part}.', '{actor} calls the whole sea home at once; it arrives over {target\'s} {part}.'],
   }),
 ];

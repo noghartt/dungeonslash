@@ -52,7 +52,7 @@ function effect(e: Effect): string {
     case 'move':
       return `push ${e.ranks}${pct(e.chance)}`;
     case 'light':
-      return `light +${e.amount}`;
+      return `light ${e.amount > 0 ? '+' : '−'}${Math.abs(e.amount)}${to}`;
     case 'essence':
       return `essence +${e.amount}`;
     case 'consumeCorpse':
@@ -99,7 +99,7 @@ describe.skipIf(!process.env.DOCGEN)('docgen', () => {
     out.push('### Statuses\n\n| id | kind | stacking | resist | per turn | while active | default potency |\n|---|---|---|---|---|---|---|');
     for (const d of STATUS_DEFS) {
       const mods = (d.bonus?.modifiers ?? []).map((m) => `${m.target} ${m.value > 0 ? '+' : ''}${m.value}${m.kind === 'flat' ? '' : m.kind === 'increased' ? '% inc' : '% more'}${m.when ? ' (cond.)' : ''}`).join(', ');
-      out.push(`| \`${d.id}\` | ${d.positive ? 'buff' : 'debuff'}${d.persistent ? ', persistent' : ''} | ${d.stacking}${d.maxStacks > 1 ? ` ≤ ${d.maxStacks}` : ''} | ${d.resist ?? '–'} | ${d.tickDamage ? `potency × stacks ${d.tickDamage === 'slash' ? 'blood loss' : d.tickDamage}` : d.tickHeal ? 'heals potency' : d.skipsTurn ? 'loses the turn' : '–'} | ${mods || '–'} | ${STATUS_DEFAULT_POTENCY[d.id]} |`);
+      out.push(`| \`${d.id}\` | ${d.positive ? 'buff' : 'debuff'}${d.persistent ? ', persistent' : ''} | ${d.stacking}${d.maxStacks > 1 ? ` ≤ ${d.maxStacks}` : ''} | ${d.resist ?? '–'} | ${d.tickDamage ? `potency × stacks ${d.tickDamage === 'slash' ? 'blood loss' : d.tickDamage}` : d.tickHeal ? 'heals potency' : d.skipsTurn ? 'loses the turn' : '–'}${d.tickStress ? `, +${d.tickStress} stress (hero)` : ''} | ${mods || '–'} | ${STATUS_DEFAULT_POTENCY[d.id]} |`);
     }
     out.push('\n### Hero skills\n\n| id | from | target | acc | cost | effects | priority |\n|---|---|---|---|---|---|---|');
     for (const s of [...WEAPON_SKILL_DEFS, ...RUNE_SKILL_DEFS, ...BASIC_SKILL_DEFS, ...IMPROVISED_SKILL_DEFS]) out.push(skillRow(s));
@@ -119,7 +119,7 @@ describe.skipIf(!process.env.DOCGEN)('docgen', () => {
       const parts = d.parts.map((p) => `${p.name} ${p.hpShare}${p.vital ? '*' : ''}`).join(', ');
       (d.phases ?? []).forEach((p, i) => {
         const bonus = (p.bonus?.modifiers ?? []).map((m) => `${m.target} ${m.value > 0 ? '+' : ''}${m.value}${m.kind === 'flat' ? '' : '%'}`).join(', ');
-        out.push(`| ${i === 0 ? `\`${d.id}\`` : ''} | ${i === 0 ? parts : ''} | \`${p.form}\` — ${p.name ?? ''} | ${p.atHpPct} | ${p.healPct ?? 0}% | ${bonus || '–'} | ${(p.skills ?? []).map((u) => u.skillId.replace('enemy_', '')).join(', ') || '(same)'} |`);
+        out.push(`| ${i === 0 ? `\`${d.id}\`` : ''} | ${i === 0 ? parts : ''} | \`${p.form}\` — ${p.name ?? ''}${p.minLevel ? ` (from level ${p.minLevel})` : ''} | ${p.atHpPct} | ${p.healPct ?? 0}% | ${bonus || '–'} | ${(p.skills ?? []).map((u) => u.skillId.replace('enemy_', '')).join(', ') || '(same)'} |`);
       });
     }
     out.push('\n### Enemy skills\n\n| id | target | acc | cd | effects |\n|---|---|---|---|---|');

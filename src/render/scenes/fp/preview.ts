@@ -56,8 +56,7 @@ type Foe = Pick<Combatant, 'rank' | 'size' | 'parts' | 'statuses' | 'hp' | 'maxH
 
 /**
  * The combatants of a real sim fight for these creatures (their parts, sizes, forms), made once. Creatures the
- * sim has no definition for yet (the Drowned Abbey's are drawn before they are playable) stand unhurt on their
- * ranks.
+ * sim has no definition for (an id from another build) stand unhurt on their ranks.
  */
 function fightOf(p: GamePreview, hero: Hero, seed: number): Foe[] {
   const ids = p.enemies ?? [];

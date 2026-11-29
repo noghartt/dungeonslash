@@ -599,6 +599,50 @@ export const UNIQUE_RELIC_DEFS: RelicDef[] = [
     visual: { glow: 'void', engraving: 'eyes', palette: ['violet', 'flesh', 'teal'], shape: 'an eye with three lids, all open' },
     dropHint: 'the Choir of Teeth (rare)',
   },
+  // --- post-MVP: the Drowned Abbey (ADR 0029). All three are `exclusive`: they drop only where the abbey's own
+  // tables name them, so the random relic roll of their bases (and every other dungeon's loot) is what it was.
+  {
+    id: 'the_ringers_cowl',
+    baseId: 'leather_hood',
+    name: 'The Ringer’s Cowl',
+    description: 'A cowl that went under with its brother and came back up without him. It never dries, and whoever wears it stops minding the cold.',
+    lore: '“He rang until the water reached the rope. Then he rang a little longer.”',
+    bonus: { modifiers: [flat('resistFrost', 25), flat('stressResist', 12), flat('lightBonus', -4)] },
+    extraTags: ['frost'],
+    minIlvl: 1,
+    exclusive: true,
+    visual: { glow: 'frost', engraving: 'waves', palette: ['stone', 'teal', 'bone'], shape: 'sodden black cowl, a tide line of salt round the hem' },
+    dropHint: 'the Drowned Abbey: elite rooms and locked chests',
+  },
+  {
+    id: 'the_lampreys_tooth',
+    baseId: 'stiletto',
+    name: 'The Lamprey’s Tooth',
+    description: 'A hooked tooth as long as a hand, set in a grip of tarred cord. It was made to fasten on and stay. What it opens does not close.',
+    lore: '“It does not bite. It holds on, and waits for you to move.”',
+    bonus: {
+      modifiers: [flat('critChance', 6), flat('lifesteal', 5)],
+      triggers: [{ on: 'crit', effects: [{ kind: 'status', status: 'bleed', duration: -1, severity: 'heavy' }] }],
+    },
+    extraTags: ['blood'],
+    minIlvl: 1,
+    exclusive: true,
+    visual: { glow: 'bile', engraving: 'teeth', palette: ['bone', 'sick', 'rust'], shape: 'curved hooked tooth for a blade, tarred cord grip' },
+    dropHint: 'the Drowned Abbey: elite rooms (the eel horror’s pool)',
+  },
+  {
+    id: 'pearl_of_the_tide',
+    baseId: 'eye_medallion',
+    name: 'Pearl of the Tide',
+    description: 'The thing the Abbess kept between her ribs. It is cold, it is never quite still, and worn at the throat it turns a little toward whatever you fear.',
+    lore: '“She did not find it in the sea. The sea came to fetch it.”',
+    bonus: { modifiers: [flat('spellPower', 14), flat('damage', 20, { damageTypes: ['frost'] }), flat('resistFrost', 15), flat('stressResist', -8)] },
+    extraTags: ['frost', 'void'],
+    minIlvl: 1,
+    exclusive: true,
+    visual: { glow: 'ghost', engraving: 'waves', palette: ['bone', 'teal', 'violet'], shape: 'a great pearl in a cage of ribs, turning like an eye' },
+    dropHint: 'the Tidebound Abbess (rare)',
+  },
 ];
 
 export const UNIQUE_BASE_DEFS: ItemBaseDef[] = [

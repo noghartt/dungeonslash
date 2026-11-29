@@ -101,7 +101,8 @@ Max HP is split across parts: head 12%, torso 36%, each arm 13%, each leg 13%.
 ### 4.2 Wounds and statuses (canonical IDs)
 
 Combat statuses: `bleed` (light/heavy), `blight` (poison), `burn`, `frostbite` (slow), `shocked` (stun chance),
-`stun`, `blind` (temporary), `marked`, `guard`, `riposte`, `regen`, `hallowed`, `frenzy`.
+`stun`, `blind` (temporary), `marked`, `guard`, `riposte`, `regen`, `hallowed`, `frenzy`; and, from the creatures
+of the Drowned Abbey, `drowning` (held under: suffocation and stress each turn; ADR 0029).
 
 Persistent wounds (survive combat, need items or the Surgeon): `fracture` (limb), `mangled` (limb),
 `severed` (limb), `concussion` (head), `eyeInjured`, `eyeLost`, `infection` (untreated wound after 3 rooms; escalates
@@ -289,9 +290,18 @@ the same seed gives the same map and the same rolls.
 |---|---|---|
 | `ossuary` — The Ossuary, catacombs of bone | `skeleton_soldier, skeleton_archer, ghoul, bone_rat_swarm, crypt_acolyte, grave_knight (elite)` | `bone_warden`, `rat_mother`, `choir_of_teeth` |
 | `crimson_cathedral` — The Crimson Cathedral, blood cult | `blood_cultist, flagellant_zealot, beast_hound, crimson_priest, vampire_thrall, executioner (elite)` | `vicar_sanguis` (beast transform), `bleeding_saint`, `red_bride` |
-| `drowned_abbey` (post-MVP) | `drowned_monk, fishman, eel_horror, abyssal_priest` | `tidebound_abbess` |
+| `drowned_abbey` — The Drowned Abbey, tide-sunk cloister (post-MVP, ADR 0029) | `drowned_monk, fishman, abyssal_priest, eel_horror (elite)` | `tidebound_abbess` on every level: she returns with a phase more each time (`high_tide`; from level 2 `pearl`; from level 3 `deluge`) |
 
 Deeper than level 3 repeats the biome with scaling ("endless depths").
+
+The Drowned Abbey is the third and hardest dungeon (tuned for levels 12 / 16 / 20). It **opens when the first boss of
+the Crimson Cathedral is dead**; the Gate says so while it is locked. What is its own:
+
+* **Drowning.** Its creatures hold the hero under (`drowning`: breath and nerve lost every turn, worse aim), net and
+  coil him (curses for a turn or two), and call tides that chill and **douse the torch**. They are `aquatic`: cold
+  does little to them, lightning a great deal, and a wet hide burns badly.
+* **Flooded rooms.** Some rooms of a level stand knee-deep in water, marked on the map once seen: walking in costs
+  more light, and a fight there is fought slower and easier to hit. A road can be chosen round them.
 
 ### 9.3 Non-combat rooms
 
