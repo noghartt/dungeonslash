@@ -431,7 +431,10 @@ function head(p: Painter, f: FrameCtx, m: MPose, P: (v: V3) => Pt, k: (z: number
     }, (_x, _y, u, v) => {
       const d = Math.hypot(u - ex, v - ey) / er;
       // a cupped ear: dark in the bowl, a pink crescent where the light gets in, the rim lit on the left
-      if (d < 0.7) return (v - ey) / er > 0.05 ? S[1]! : (u - ex) * sd < 0 ? F[2]! : F[0]!;
+      if (d < 0.7) {
+        const dv = (v - ey) / er;
+        return dv > 0.3 ? F[0]! : dv > -0.15 ? F[1]! : (u - ex) * sd < 0 ? F[2]! : F[1]!;
+      }
       return -(u - ex) / er * 0.6 - (v - ey) / er * 0.6 > 0.1 ? F[3]! : F[1]!;
     });
   }
