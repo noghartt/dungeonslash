@@ -85,7 +85,7 @@ export function fpActorClip(id: OssuaryEnemyId, pose: FpActorPose): FpActorClip 
   const def = DEFS[id];
   const frames = def.frames(pose);
   const ms = (frames * 1000) / FP_ENEMY_FPS;
-  const out: FpActorClip = { ms, frames, loop: pose === 'idle' };
+  const out: FpActorClip = { ms, frames, loop: pose === 'idle' || pose === 'block' };
   const imp = def.impact?.(pose);
   const rel = def.release?.(pose);
   if (imp !== undefined) out.impactMs = (imp * 1000) / FP_ENEMY_FPS;
@@ -132,7 +132,8 @@ export function renderFpActor(id: OssuaryEnemyId, o: FpActorOptions): FpSprite {
   const def = DEFS[id];
   if (!def) throw new Error(`renderFpActor: unknown ossuary enemy ${id}`);
   const frames = def.frames(o.pose);
-  const frame = frameAt(frames, o.pose === 'idle', o.tMs);
+  // idle loops; block raises the guard once and loops the held guard (registry: free-running time); the rest hold
+  const frame = frameAt(frames, o.pose === 'idle' ? true : o.pose === 'block' ? 'guard' : false, o.tMs);
   const seed = o.seed ?? 0;
   const body = o.body ?? {};
   const form = o.form ?? '';

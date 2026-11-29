@@ -190,6 +190,28 @@ describe('ossuary fp enemies', () => {
     expect(same(a, b)).toBe(false);
   });
 
+  it('holds the guard: block raises once then loops (free-running time)', () => {
+    const c = fpActorClip('grave_knight', 'block');
+    expect(c.loop).toBe(true);
+    const a = renderFpActor('grave_knight', { rank: 1, pose: 'block', tMs: 250 });
+    const b = renderFpActor('grave_knight', { rank: 1, pose: 'block', tMs: 250 + (c.frames - 2) * 100 * 7 });
+    expect(b).toBe(a);
+    const idle = renderFpActor('grave_knight', { rank: 1, pose: 'idle', tMs: 0 });
+    expect(same(renderFpActor('grave_knight', { rank: 1, pose: 'block', tMs: 99999 }), idle)).toBe(false);
+  });
+
+  it('accumulates wounds as hp drops and crushes the head (registry hpFrac / pulped)', () => {
+    for (const id of HUMANOIDS) {
+      const full = renderFpActor(id, { rank: 1, pose: 'idle', tMs: 0, body: { hpFrac: 1 } });
+      const low = renderFpActor(id, { rank: 1, pose: 'idle', tMs: 0, body: { hpFrac: 0.25 } });
+      expect(same(full, renderFpActor(id, { rank: 1, pose: 'idle', tMs: 0 })), id).toBe(true);
+      expect(same(low, full), id).toBe(false);
+      const pulped = renderFpActor(id, { rank: 1, pose: 'idle', tMs: 0, body: { pulped: true } });
+      const decap = renderFpActor(id, { rank: 1, pose: 'idle', tMs: 0, body: { parts: { head: 'severed' } } });
+      expect(same(pulped, decap), id).toBe(false);
+    }
+  });
+
   it('maps sim state to a body state (pure, stable cache key)', () => {
     const body = fpBodyFromCombatant(
       { parts: [{ id: 'head', condition: 'ok' }, { id: 'armL', condition: 'severed' }, { id: 'legR', condition: 'mangled' }], statuses: [{ id: 'bleed' }] },

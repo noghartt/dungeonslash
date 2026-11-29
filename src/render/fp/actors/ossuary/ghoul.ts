@@ -9,10 +9,10 @@ import { PAL } from '../../../pixel/palette';
 import { fbm2, hash3 } from '../../../pixel/prng';
 import { tone, type Material } from '../../../pixel/materials';
 import { clamp, lerp, type Painter, type Pt, type ShadeFn } from './paint';
-import { bloodTones, disembowel, drip, neckNub, pool, spatter, spurt, stain, woundRing } from './gore';
-import { CLIP_FRAMES, DYING_LAND, dodgeClip, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem } from './figure';
+import { bloodTones, disembowel, drip, hpWounds, neckNub, pool, pulpedHead, spatter, spurt, stain, woundRing } from './gore';
+import { CLIP_FRAMES, DYING_LAND, dodgeClip, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem, guardClip } from './figure';
 import { add, depth, humanDims, kOf, lerp3, mulv, norm, onFrame, onHead, onTorso, pr, restPose, rot, sub, torsoPt, type Clip, type HPose, type Limb, type Rig, type V3 } from './rig';
-import { eyeOf, isMangled, isSevered, partOf, type FpActorPose, type FpBodyState } from './state';
+import { eyeOf, hpCuts, isMangled, isSevered, partOf, type FpActorPose, type FpBodyState } from './state';
 import type { FpEnemyDef, FpGibPart, FrameCtx } from './types';
 import { clawSmear } from './weapons';
 
@@ -546,18 +546,7 @@ const HOWL: Clip = {
   ],
 };
 
-const BLOCK: Clip = {
-  frames: CLIP_FRAMES.block,
-  loop: false,
-  impact: 3,
-  keys: [
-    [0, {}],
-    [2, { pelvis: [0, 14, -4], pitch: 0.55, head: [0, 0.15, 0], jaw: 0.4, handR: [H * 0.9, H * 0.4, H * 1.6], poleR: [-1, 0.6, 0], handL: [-H * 0.9, H * 0.2, H * 1.7], poleL: [1, 0.6, 0], gripR: 1, gripL: 1 }, 'out'],
-    [3, { pelvis: [-1.5, 14.5, -6.5], pitch: 0.45, lean: -0.05, head: [-0.05, 0.25, 0], jaw: 1.2, handR: [H * 0.85, H * 0.35, H * 1.3], poleR: [-1, 0.6, 0], handL: [-H * 0.85, H * 0.15, H * 1.4], poleL: [1, 0.6, 0], gripR: 1, gripL: 1 }, 'out'],
-    [7, { pelvis: [0, 14, -4.5], pitch: 0.55, head: [0, 0.15, 0], jaw: 0.4, handR: [H * 0.9, H * 0.4, H * 1.6], poleR: [-1, 0.6, 0], handL: [-H * 0.9, H * 0.2, H * 1.7], poleL: [1, 0.6, 0], gripR: 1, gripL: 1 }, 'io'],
-    [9, {}, 'io'],
-  ],
-};
+const BLOCK: Clip = guardClip({ pelvis: [0, 14, -4], pitch: 0.55, head: [0, 0.15, 0], jaw: 0.4, handR: [H * 0.9, H * 0.4, H * 1.6], poleR: [-1, 0.6, 0], handL: [-H * 0.9, H * 0.2, H * 1.7], poleL: [1, 0.6, 0], gripR: 1, gripL: 1 });
 
 const CLIPS: Partial<Record<FpActorPose, Clip>> = { attack: ATTACK, cast: HOWL, block: BLOCK, dodge: dodgeClip(D, 1) };
 
@@ -666,6 +655,7 @@ function paintGhoul(p: Painter, f: FrameCtx): void {
     hump(p, f, headless);
     torso(p, f, pose.breath);
     loincloth(p, f);
+    hpWounds(p, f.frame, hpCuts(body), KIND, [-9, -55, 9, -40], 'flesh', 11);
     if (isMangled(body, 'torso')) disembowel(p, 0.5, -44.5, 7.5, f.frame, KIND, 3);
     if (partOf(body, 'armL') !== 'severed') shroudStrip(p, f);
   }) });
@@ -684,6 +674,10 @@ function paintGhoul(p: Painter, f: FrameCtx): void {
   if (headless) {
     items.push({ z: depth(r.neck) + 1, draw: () => onT(() => {
       p.capsule(0, -56.0, 0.3, -62.4, 3.4, 3.1, skinShade(p, 0));
+      if (body.pulped) {
+        pulpedHead(p, 0.3, -62.4, 1.5, f.frame, KIND, false);
+        return;
+      }
       woundRing(p, 0.3, -62.8, 3.3, 1.5, KIND, 5);
       p.ellipse(1.6, -62.6, 0.75, 0.5, INK);
       neckNub(p, -0.5, -63.0, 1.8, f.frame, KIND);
@@ -767,7 +761,7 @@ export const GHOUL: FpEnemyDef = {
   blood: 'fresh',
   box: [-62, -96, 62, 12],
   frames: (s) => CLIP_FRAMES[s],
-  impact: (s) => (s === 'attack' ? ATTACK.impact : s === 'block' ? BLOCK.impact : undefined),
+  impact: (s) => (s === 'attack' ? ATTACK.impact : undefined),
   release: (s) => (s === 'cast' ? HOWL.release : undefined),
   paint: paintGhoul,
   gibBox: 26,

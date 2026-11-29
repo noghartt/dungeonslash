@@ -15,9 +15,9 @@ import { fbm2, hash3 } from '../../../pixel/prng';
 import { PAL } from '../../../pixel/palette';
 import { tone, type Material } from '../../../pixel/materials';
 import { lerp, shifted, type Painter, type Pt } from './paint';
-import { drip, pool, spatter, spurt, stain, woundRing } from './gore';
+import { drip, hpWounds, pool, spatter, spurt, stain, woundRing } from './gore';
 import { CLIP_FRAMES, DYING_LAND, drawOrdered, landBounce, paintBurn, type DrawItem } from './figure';
-import { isMangled, isSevered, type FpActorPose } from './state';
+import { hpCuts, isMangled, isSevered, type FpActorPose } from './state';
 import type { FpEnemyDef, FpGibPart, FrameCtx } from './types';
 import { EYE, type V3 } from './rig';
 
@@ -65,7 +65,7 @@ function poseOf(f: FrameCtx): CPose {
     case 'cast':
       return { ...base, raise: k([0, 0.3, 0.6, 0.8, 0.9, 1, 1, 1, 1, 1, 0.8, 0.5, 0.2, 0]), open: base.open + k([0, 0.2, 0.4, 0.6, 0.8, 1, 1, 1, 1, 0.9, 0.6, 0.4, 0.2, 0]) * 0.8 };
     case 'block':
-      return { ...base, clench: k([0.4, 0.9, 1, 1, 1, 1, 1, 0.9, 0.5, 0]), open: 0.1, beat: -0.2, raise: 0.4 };
+      return { ...base, clench: k([0.4, 0.9, 1, 1, 1, 0.95, 0.9, 0.95, 1, 1, 1, 1]), open: 0.1, beat: -0.2, raise: 0.4 };
     case 'dodge':
       return { ...base, sway: k([0, -10, -16, -17, -16, -10, -4, 0]) };
     case 'hit':
@@ -332,6 +332,7 @@ function paintChoir(p: Painter, f: FrameCtx): void {
     bassBroken: isMangled(body, 'extraHead') || isSevered(body, 'extraHead'),
     cracked: isMangled(body, 'mass'),
   })) });
+  items.push({ z: -59, draw: () => p.with({ pivot: [0, 0], sx: kw, sy: kw, dy: (1 - kw) * -EYE }, () => hpWounds(p, f.frame, hpCuts(body), KIND, [-100, -150, 100, -30], 'bone', 23)) });
   items.push({ z: -5, draw: () => greatMaw(p, f, c, P, k, isMangled(body, 'maw') || isSevered(body, 'maw')) });
   items.push({ z: 0, shadow: true, draw: () => {
     const caved = isMangled(body, 'core');
@@ -390,7 +391,7 @@ export const CHOIR: FpEnemyDef = {
   blood: 'undead',
   box: [-150, -200, 150, 40],
   frames: (s) => CLIP_FRAMES[s],
-  impact: (s) => (s === 'attack' ? 6 : s === 'block' ? 3 : undefined),
+  impact: (s) => (s === 'attack' ? 6 : undefined),
   release: (s) => (s === 'cast' ? 5 : undefined),
   paint: paintChoir,
   gibBox: 26,

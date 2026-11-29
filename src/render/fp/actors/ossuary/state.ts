@@ -35,6 +35,10 @@ export interface FpBodyState {
   burn?: number;
   /** stumps spurt (bleed status) */
   bleed?: boolean;
+  /** registry addition: whole-body hp share 0..1 — cuts and blood accumulate on the body as it drops */
+  hpFrac?: number;
+  /** registry addition: the head was crushed (a `gib` on the head) rather than cut off */
+  pulped?: boolean;
 }
 
 export interface FpActorOptions {
@@ -87,7 +91,8 @@ export function fpBodyFromCombatant(
 export function partOf(b: FpBodyState | undefined, id: CreaturePartId): PartCondition {
   return b?.parts?.[id] ?? 'ok';
 }
-export const isSevered = (b: FpBodyState | undefined, id: CreaturePartId): boolean => partOf(b, id) === 'severed';
+/** A part is gone (a crushed head counts as gone). */
+export const isSevered = (b: FpBodyState | undefined, id: CreaturePartId): boolean => partOf(b, id) === 'severed' || (id === 'head' && !!b?.pulped);
 export const isMangled = (b: FpBodyState | undefined, id: CreaturePartId): boolean => partOf(b, id) === 'mangled';
 export const eyeOf = (b: FpBodyState | undefined, id: EyeId): EyeState => b?.eyes?.[id] ?? 'intact';
 
@@ -106,8 +111,16 @@ export function bodyKey(b: FpBodyState | undefined): string {
   const parts = b.parts ? Object.entries(b.parts).filter(([, v]) => v && v !== 'ok').sort(([a], [c]) => (a < c ? -1 : 1)).map(([k, v]) => `${k}=${v![0]}`).join(',') : '';
   const eyes = b.eyes ? Object.entries(b.eyes).filter(([, v]) => v && v !== 'intact').sort(([a], [c]) => (a < c ? -1 : 1)).map(([k, v]) => `${k}=${v![0]}`).join(',') : '';
   const burn = b.burn ? Math.round(Math.min(1, b.burn) * 4) : 0;
-  const k = `${parts}|${eyes}|${b.jaw ? 'j' : ''}${burn ? `b${burn}` : ''}${b.bleed ? 's' : ''}`;
+  const cuts = hpCuts(b);
+  const k = `${parts}|${eyes}|${b.jaw ? 'j' : ''}${burn ? `b${burn}` : ''}${b.bleed ? 's' : ''}${cuts ? `c${cuts}` : ''}${b.pulped ? 'p' : ''}`;
   return k === '||' ? '' : k;
+}
+
+/** How many wounds the body shows for its hp share (0 at full hp … 6 near death). */
+export function hpCuts(b: FpBodyState | undefined): number {
+  const h = b?.hpFrac;
+  if (h === undefined || h >= 0.95) return 0;
+  return Math.min(6, Math.max(1, Math.round((1 - h) * 6.5)));
 }
 
 /** Legacy enemy states (renderFpEnemy) as pose + body. */

@@ -12,11 +12,11 @@ import { hash3 } from '../../../pixel/prng';
 import { PAL } from '../../../pixel/palette';
 import { tone } from '../../../pixel/materials';
 import { lerp, shifted, type Painter, type Pt } from './paint';
-import { drip, pool, splinteredBone, stain, woundRing } from './gore';
+import { drip, hpWounds, pool, pulpedHead, splinteredBone, stain, woundRing } from './gore';
 import { BONE, BONE_D, boneWear, sinewLine, skull, teethRow } from './bones';
-import { CLIP_FRAMES, DYING_LAND, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem } from './figure';
+import { CLIP_FRAMES, DYING_LAND, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem, guardClip } from './figure';
 import { add, depth, humanDims, kOf, lerp3, mulv, norm, onHead, onTorso, pr, restPose, sub, torsoDir, torsoPt, type Clip, type HPose, type Limb, type Rig, type V3 } from './rig';
-import { isMangled, isSevered, partOf, type FpActorPose } from './state';
+import { hpCuts, isMangled, isSevered, partOf, type FpActorPose } from './state';
 import type { FpEnemyDef, FpGibPart, FrameCtx } from './types';
 import { blade, smear } from './weapons';
 
@@ -91,18 +91,7 @@ const CALL: Clip = {
   ],
 };
 
-const CAGE: Clip = {
-  frames: CLIP_FRAMES.block,
-  loop: false,
-  impact: 3,
-  keys: [
-    [0, {}],
-    [2, { pelvis: [0, 6, -2], pitch: 0.2, head: [0, 0.3, 0], handR: [H * 1.1, H * 0.9, H * 1.1], poleR: [-1, 0.5, 0], toolR: [0.2, -1, 0.1], handL: [-H * 1.1, H * 0.7, H * 1.2], poleL: [1, 0.5, 0], gripL: 1, aux: [0.3, 0] }, 'out'],
-    [3, { pelvis: [-2, 6.5, -5], pitch: 0.12, lean: -0.04, head: [0, 0.2, 0], handR: [H * 1.05, H * 0.85, H * 0.9], poleR: [-1, 0.5, 0], toolR: [0.2, -1, 0.1], handL: [-H * 1.05, H * 0.65, H * 1.0], poleL: [1, 0.5, 0], gripL: 1, aux: [0.6, 0] }, 'out'],
-    [7, { pelvis: [0, 6, -2.2], pitch: 0.2, head: [0, 0.3, 0], handR: [H * 1.1, H * 0.9, H * 1.1], poleR: [-1, 0.5, 0], toolR: [0.2, -1, 0.1], handL: [-H * 1.1, H * 0.7, H * 1.2], poleL: [1, 0.5, 0], gripL: 1, aux: [0.3, 0] }, 'io'],
-    [9, {}, 'io'],
-  ],
-};
+const CAGE: Clip = guardClip({ pelvis: [0, 6, -2], pitch: 0.2, head: [0, 0.3, 0], handR: [H * 1.1, H * 0.9, H * 1.1], poleR: [-1, 0.5, 0], toolR: [0.2, -1, 0.1], handL: [-H * 1.1, H * 0.7, H * 1.2], poleL: [1, 0.5, 0], gripL: 1, aux: [0.3, 0] });
 
 const DODGE: Clip = {
   frames: CLIP_FRAMES.dodge,
@@ -373,13 +362,20 @@ function paintWarden(p: Painter, f: FrameCtx): void {
     // unbound: the joints drift apart
     items.push({ z: depth(l.a, l.b) - 6, draw: () => p.with({ dy: unbound ? -3 : 0, dx: unbound ? side * 3 : 0 }, () => pillarLeg(p, f, r, l, side, partOf(body, id))) });
   }
-  items.push({ z: 0, draw: () => onTorso(p, r, () => lantern(p, f, pulse, isMangled(body, 'torso'), unbound)) });
+  items.push({ z: 0, draw: () => onTorso(p, r, () => {
+    lantern(p, f, pulse, isMangled(body, 'torso'), unbound);
+    hpWounds(p, f.frame, hpCuts(body), KIND, [-W.shoulderW * 0.8, -(W.shoulderY - H * 0.2), W.shoulderW * 0.8, -(W.hipY - H * 0.2)], 'bone', 19);
+  }) });
   if (isSevered(body, 'head')) {
     items.push({ z: depth(r.neck) + 2, draw: () => {
       const top = torsoPt(r, [0, -W.neckY - H * 0.15, 0]);
       const [x, y] = pr(r, top);
       const k = kOf(r, top);
       for (let i = 0; i < 3; i++) p.sphere(x, y + i * 3 * k, 4 * k, 2 * k, BONE_D);
+      if (body.pulped) {
+        pulpedHead(p, x, y - 2, k * 2.6, f.frame, KIND, true);
+        return;
+      }
       woundRing(p, x, y - 1, 4.5 * k, 2 * k, KIND, 3);
       splinteredBone(p, x, y - 2, 0.5, -6 * k, 1.8 * k, KIND, 3);
       stain(p, [[x - 2, y + 2], [x - 3, y + 10 * k], [x - 2, y + 20 * k]], 1.2 * k, KIND, 4);
@@ -488,7 +484,7 @@ export const WARDEN: FpEnemyDef = {
   blood: 'undead',
   box: [-110, -190, 110, 18],
   frames: (s) => CLIP_FRAMES[s],
-  impact: (s) => (s === 'attack' ? GLAIVE.impact : s === 'cast' ? CALL.impact : s === 'block' ? CAGE.impact : undefined),
+  impact: (s) => (s === 'attack' ? GLAIVE.impact : s === 'cast' ? CALL.impact : undefined),
   release: (s) => (s === 'cast' ? CALL.release : undefined),
   paint: paintWarden,
   gibBox: 34,

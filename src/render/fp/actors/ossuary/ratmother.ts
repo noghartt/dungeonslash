@@ -13,9 +13,9 @@ import { fbm2, hash3 } from '../../../pixel/prng';
 import { PAL } from '../../../pixel/palette';
 import { tone } from '../../../pixel/materials';
 import { clamp, lerp, type Painter, type Pt } from './paint';
-import { bloodTones, disembowel, drip, neckNub, pool, spatter, splinteredBone, spurt, stain, woundRing } from './gore';
+import { bloodTones, disembowel, drip, hpWounds, neckNub, pool, pulpedHead, spatter, splinteredBone, spurt, stain, woundRing } from './gore';
 import { CLIP_FRAMES, DYING_LAND, drawOrdered, landBounce, paintBurn, type DrawItem } from './figure';
-import { eyeOf, isMangled, isSevered, type FpActorPose } from './state';
+import { eyeOf, hpCuts, isMangled, isSevered, type FpActorPose } from './state';
 import type { FpEnemyDef, FpGibPart, FrameCtx } from './types';
 import { EYE, type V3 } from './rig';
 
@@ -144,9 +144,8 @@ function poseOf(f: FrameCtx): MPose {
       return keyed([
         [0, {}],
         [2, { head: [0, -52, 10], jaw: 0.3, paw: [1, 1], dy: -8 }],
-        [3, { head: [-3, -50, 2], jaw: 1, paw: [0.9, 0.9], dy: -6, dx: -3 }],
-        [7, { head: [0, -52, 10], jaw: 0.3, paw: [1, 1], dy: -8 }],
-        [9, {}],
+        [6, { head: [0, -50, 8], jaw: 0.5, paw: [0.92, 0.95], dy: -7 }],
+        [11, { head: [0, -52, 10], jaw: 0.3, paw: [1, 1], dy: -8 }],
       ], f.frame, idle);
     case 'dodge':
       return keyed([
@@ -497,7 +496,11 @@ function paintMother(p: Painter, f: FrameCtx): void {
   const withLean = (fn: () => void) => p.with({ pivot: [m.dx, 0], angle: m.lean }, fn);
   items.push({ z: -90, draw: () => withLean(() => back(p, f, m, P, k)) });
   items.push({ z: -80, draw: () => withLean(() => tail(p, f, m, P, k, isSevered(body, 'tail'))) });
-  items.push({ z: -20, draw: () => withLean(() => chest(p, f, m, P, k, isMangled(body, 'torso'))) });
+  items.push({ z: -20, draw: () => withLean(() => {
+    chest(p, f, m, P, k, isMangled(body, 'torso'));
+    const [cx, cy] = P([m.dx, -58 + m.dy, -14]);
+    hpWounds(p, f.frame, hpCuts(body), KIND, [cx - 50, cy - 26, cx + 50, cy + 22], 'flesh', 21);
+  }) });
   items.push({ z: -10, draw: () => withLean(() => broodSac(p, f, m, P, k, ravenous || isMangled(body, 'mass') || isSevered(body, 'mass'))) });
   for (const side of [-1, 1] as const) {
     const id = side < 0 ? 'foreR' : 'foreL';
@@ -509,6 +512,10 @@ function paintMother(p: Painter, f: FrameCtx): void {
       const [qx, qy] = P([m.dx, -58 + m.dy, 6]);
       const kk = k(6);
       p.capsule(P([m.dx, -60 + m.dy, -20])[0], P([m.dx, -60 + m.dy, -20])[1], qx, qy, 24 * k(-20), 20 * kk, (s, _t, x, y) => fur(p, s, x, y, 21));
+      if (body.pulped) {
+        pulpedHead(p, qx, qy, kk * 3.2, f.frame, KIND, false);
+        return;
+      }
       woundRing(p, qx, qy, 18 * kk, 12 * kk, KIND, 5);
       p.ellipse(qx + 4, qy - 2, 3.5 * kk, 2.5 * kk, INK);
       neckNub(p, qx - 3, qy, 4 * kk, f.frame, KIND);
@@ -558,7 +565,7 @@ export const MOTHER: FpEnemyDef = {
   blood: 'fresh',
   box: [-130, -150, 140, 30],
   frames: (s) => CLIP_FRAMES[s],
-  impact: (s) => (s === 'attack' ? 5 : s === 'block' ? 3 : undefined),
+  impact: (s) => (s === 'attack' ? 5 : undefined),
   release: (s) => (s === 'cast' ? 6 : undefined),
   paint: paintMother,
   gibBox: 40,

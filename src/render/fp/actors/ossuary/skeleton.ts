@@ -10,7 +10,7 @@ import { fbm2, hash3 } from '../../../pixel/prng';
 import { PAL } from '../../../pixel/palette';
 import { tone, type Material } from '../../../pixel/materials';
 import { lerp, shifted, type Painter, type Pt } from './paint';
-import { pool, stain } from './gore';
+import { hpWounds, pool, pulpedHead, stain } from './gore';
 import {
   BONE,
   boneArm,
@@ -30,7 +30,7 @@ import {
   skull,
   torsoMap,
 } from './bones';
-import { CLIP_FRAMES, DYING_LAND, dodgeClip, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem } from './figure';
+import { CLIP_FRAMES, DYING_LAND, dodgeClip, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem, guardClip } from './figure';
 import {
   add,
   clipPose,
@@ -54,7 +54,7 @@ import {
   type Rig,
   type V3,
 } from './rig';
-import { isMangled, isSevered, partOf, type FpActorPose } from './state';
+import { hpCuts, isMangled, isSevered, partOf, type FpActorPose } from './state';
 import type { FpEnemyDef, FpGibPart, FrameCtx } from './types';
 import { blade, hilt, roundShield, smear } from './weapons';
 
@@ -139,20 +139,7 @@ const SHOVE: Clip = {
   ],
 };
 
-const BLOCK: Clip = {
-  frames: CLIP_FRAMES.block,
-  loop: false,
-  impact: 3,
-  keys: [
-    [0, {}],
-    [2, { pelvis: [0, 3.5, -1], pitch: 0.12, head: [0, 0.22, 0], handL: [-H * 0.95, H * 0.75, H * 1.55], poleL: [1, 0.4, -0.2], toolL: [-0.08, 0.05, 1], handR: [H * 0.25, H * 1.25, H * 0.45], toolR: [-0.45, -1, -0.15], jaw: 0.2 }, 'out'],
-    // the blow lands on the shield: jolted back a step
-    [3, { pelvis: [-1, 4, -3.5], pitch: 0.04, lean: -0.04, head: [-0.05, 0.12, 0], handL: [-H * 0.9, H * 0.7, H * 1.2], poleL: [1, 0.4, -0.2], toolL: [-0.12, 0.1, 1], handR: [H * 0.2, H * 1.25, H * 0.35], toolR: [-0.5, -1, -0.2], jaw: 0.9 }, 'out'],
-    [5, { pelvis: [0, 3.5, -1.6], pitch: 0.1, head: [0, 0.2, 0], handL: [-H * 0.95, H * 0.75, H * 1.5], poleL: [1, 0.4, -0.2], toolL: [-0.08, 0.05, 1], handR: [H * 0.25, H * 1.25, H * 0.45], toolR: [-0.45, -1, -0.15], jaw: 0.3 }, 'io'],
-    [7, { pelvis: [0, 3.5, -1.2], pitch: 0.12, head: [0, 0.22, 0], handL: [-H * 0.95, H * 0.75, H * 1.55], poleL: [1, 0.4, -0.2], toolL: [-0.08, 0.05, 1], handR: [H * 0.25, H * 1.25, H * 0.45], toolR: [-0.45, -1, -0.15], jaw: 0.2 }, 'lin'],
-    [9, {}, 'io'],
-  ],
-};
+const BLOCK: Clip = guardClip({ pelvis: [0, 3.5, -1], pitch: 0.12, head: [0, 0.22, 0], handL: [-H * 0.95, H * 0.75, H * 1.55], poleL: [1, 0.4, -0.2], toolL: [-0.08, 0.05, 1], handR: [H * 0.25, H * 1.25, H * 0.45], toolR: [-0.45, -1, -0.15], jaw: 0.2 });
 
 const CLIPS: Partial<Record<FpActorPose, Clip>> = { attack: ATTACK, cast: SHOVE, block: BLOCK, dodge: dodgeClip(D, -1) };
 
@@ -420,6 +407,7 @@ function paintSoldier(p: Painter, f: FrameCtx): void {
   items.push({ z: 0, draw: () => onTorso(p, r, () => p.withMatrix(torsoMap(D), () => {
     ribcage(p, f, isMangled(body, 'torso'));
     strap(p, f);
+    hpWounds(p, f.frame, hpCuts(body), KIND, [-9, -64, 9, -42], 'bone', 7);
   })) });
   // neck and head
   const headZ = depth(r.neck) + 2;
@@ -427,7 +415,8 @@ function paintSoldier(p: Painter, f: FrameCtx): void {
     items.push({ z: headZ, draw: () => {
       const top = torsoPt(r, [0, -D.neckY - H * 0.15, 0]);
       neckBones(p, r, torsoPt(r, [0, -D.neckY + 1, 0]), top);
-      boneNeckStump(p, f, pr(r, top), kOf(r, top) * (H / 12));
+      if (body.pulped) pulpedHead(p, ...pr(r, top), kOf(r, top) * (H / 12) * 1.25, f.frame, KIND, true);
+      else boneNeckStump(p, f, pr(r, top), kOf(r, top) * (H / 12));
     } });
   } else {
     items.push({ z: headZ, shadow: true, draw: () => {
@@ -592,7 +581,7 @@ export const SKELETON_SOLDIER: FpEnemyDef = {
   blood: 'undead',
   box: [-58, -100, 58, 14],
   frames: (s) => CLIP_FRAMES[s],
-  impact: (s) => (s === 'attack' ? ATTACK.impact : s === 'cast' ? SHOVE.impact : s === 'block' ? BLOCK.impact : undefined),
+  impact: (s) => (s === 'attack' ? ATTACK.impact : s === 'cast' ? SHOVE.impact : undefined),
   release: (s) => (s === 'cast' ? SHOVE.release : undefined),
   paint: paintSoldier,
   gibBox: 24,

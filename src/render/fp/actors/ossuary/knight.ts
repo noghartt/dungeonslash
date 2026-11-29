@@ -12,11 +12,11 @@ import { fbm2, hash3 } from '../../../pixel/prng';
 import { PAL } from '../../../pixel/palette';
 import { tone, type Material } from '../../../pixel/materials';
 import { lerp, type Painter, type Pt } from './paint';
-import { drip, pool, spatter, splinteredBone, stain, woundRing } from './gore';
+import { drip, hpWounds, pool, pulpedHead, spatter, splinteredBone, stain, woundRing } from './gore';
 import { BONE, boneClaw, ribcage, skull, sinewLine } from './bones';
-import { CLIP_FRAMES, DYING_LAND, dodgeClip, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem } from './figure';
+import { CLIP_FRAMES, DYING_LAND, dodgeClip, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem, guardClip } from './figure';
 import { add, depth, humanDims, kOf, lerp3, mulv, norm, onFrame, onHead, onTorso, pr, restPose, rot, torsoDir, torsoPt, type Clip, type HPose, type Limb, type Rig, type V3 } from './rig';
-import { eyeOf, isMangled, isSevered, partOf, type FpActorPose } from './state';
+import { eyeOf, hpCuts, isMangled, isSevered, partOf, type FpActorPose } from './state';
 import type { FpEnemyDef, FpGibPart, FrameCtx } from './types';
 import { blade, hilt, smear } from './weapons';
 
@@ -115,18 +115,7 @@ const CRUSH: Clip = {
   ],
 };
 
-const WALL: Clip = {
-  frames: CLIP_FRAMES.block,
-  loop: false,
-  impact: 3,
-  keys: [
-    [0, {}],
-    [2, { pelvis: [0, 4, -1], pitch: 0.1, head: [0, 0.25, 0], handL: [-H * 0.85, H * 0.7, H * 1.5], poleL: [1, 0.4, -0.2], toolL: [-0.05, 0.05, 1], handR: [H * 0.2, H * 1.0, H * 0.6], toolR: [-0.3, -1, 0.3] }, 'out'],
-    [3, { pelvis: [-1, 4.4, -3.4], pitch: 0.03, lean: -0.03, head: [-0.04, 0.15, 0], handL: [-H * 0.8, H * 0.65, H * 1.2], poleL: [1, 0.4, -0.2], toolL: [-0.08, 0.1, 1], handR: [H * 0.2, H * 1.0, H * 0.5], toolR: [-0.3, -1, 0.3] }, 'out'],
-    [7, { pelvis: [0, 4, -1.2], pitch: 0.1, head: [0, 0.25, 0], handL: [-H * 0.85, H * 0.7, H * 1.5], poleL: [1, 0.4, -0.2], toolL: [-0.05, 0.05, 1], handR: [H * 0.2, H * 1.0, H * 0.6], toolR: [-0.3, -1, 0.3] }, 'io'],
-    [9, {}, 'io'],
-  ],
-};
+const WALL: Clip = guardClip({ pelvis: [0, 4, -1], pitch: 0.1, head: [0, 0.25, 0], handL: [-H * 0.85, H * 0.7, H * 1.5], poleL: [1, 0.4, -0.2], toolL: [-0.05, 0.05, 1], handR: [H * 0.2, H * 1.0, H * 0.6], toolR: [-0.3, -1, 0.3] });
 
 const CLIPS: Partial<Record<FpActorPose, Clip>> = { attack: CLEAVE, cast: CRUSH, block: WALL, dodge: dodgeClip(D, -1) };
 
@@ -445,7 +434,10 @@ function paintKnight(p: Painter, f: FrameCtx): void {
     const l = side < 0 ? r.legR : r.legL;
     items.push({ z: depth(l.a, l.b) - 6, draw: () => plateLeg(p, f, r, l, side, partOf(body, id)) });
   }
-  items.push({ z: 0, draw: () => onTorso(p, r, () => cuirass(p, f, pose.breath, isMangled(body, 'torso'))) });
+  items.push({ z: 0, draw: () => onTorso(p, r, () => {
+    cuirass(p, f, pose.breath, isMangled(body, 'torso'));
+    hpWounds(p, f.frame, hpCuts(body), KIND, [-D.shoulderW * 0.8, -(D.shoulderY - H * 0.1), D.shoulderW * 0.8, -(D.hipY - H * 0.2)], 'plate', 17);
+  }) });
   // head
   const headZ = depth(r.neck) + 2;
   if (isSevered(body, 'head')) {
@@ -455,6 +447,12 @@ function paintKnight(p: Painter, f: FrameCtx): void {
       const k = kOf(r, n) * (H / 11.5);
       // the open gorget: dried neck meat, a snapped vertebra, ichor welling
       p.ellipse(x, y, H * 0.45 * k, H * 0.2 * k, (px, py, nx, ny) => tone(PLATE, -nx * 0.8 - ny * 0.3, px, py));
+      if (body.pulped) {
+        // the helm crushed flat onto the gorget, what was inside squeezing out of the split
+        pulpedHead(p, x, y - 1, k * 1.5, f.frame, KIND, true);
+        p.poly([[x - H * 0.5 * k, y - H * 0.25 * k], [x + H * 0.45 * k, y - H * 0.35 * k], [x + H * 0.4 * k, y - H * 0.05 * k], [x - H * 0.45 * k, y]], (px, py) => plate(-0.2 + ((px + py) % 3) * 0.2, px, py, px, py, 17));
+        return;
+      }
       p.ellipse(x, y - 0.4 * k, H * 0.3 * k, H * 0.12 * k, (px, py) => (hash3(px, py, 2) % 3 ? BL[1]! : PAL.flesh[0]!));
       splinteredBone(p, x, y - 0.5 * k, 0.2, -3 * k, 0.8 * k, KIND, 3);
       stain(p, [[x - 1, y + 1], [x - 1.4, y + H * 0.6 * k], [x - 1, y + H * 1.3 * k]], 0.6 * k, KIND, 4);
@@ -582,7 +580,7 @@ export const KNIGHT: FpEnemyDef = {
   blood: 'undead',
   box: [-66, -120, 66, 14],
   frames: (s) => CLIP_FRAMES[s],
-  impact: (s) => (s === 'attack' ? CLEAVE.impact : s === 'cast' ? CRUSH.impact : s === 'block' ? WALL.impact : undefined),
+  impact: (s) => (s === 'attack' ? CLEAVE.impact : s === 'cast' ? CRUSH.impact : undefined),
   paint: paintKnight,
   gibBox: 24,
   gibs: ['head', 'arm', 'leg'],
