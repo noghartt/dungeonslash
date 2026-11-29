@@ -10,7 +10,7 @@ import { CATHEDRAL_ENEMY_DEFS, OSSUARY_ENEMY_DEFS, SPECIAL_CREATURE_DEFS } from 
 export { ENEMY_SKILL_DEFS } from './skills';
 export { BOSS_DEFS } from './bosses';
 export { CATHEDRAL_ENEMY_DEFS, OSSUARY_ENEMY_DEFS, SPECIAL_CREATURE_DEFS } from './creatures';
-export { ENCOUNTERS, bossEncounterId, bossOfDepth, encountersFor, findEncounter, getEncounter, instantiateEncounter } from './encounters';
+export { ENCOUNTERS, bossEncounterId, bossOfDepth, encountersFor, findEncounter, getEncounter, instantiateEncounter, tunedLevel } from './encounters';
 
 export const ENEMY_DEFS: readonly EnemyDef[] = [...OSSUARY_ENEMY_DEFS, ...CATHEDRAL_ENEMY_DEFS, ...BOSS_DEFS, ...SPECIAL_CREATURE_DEFS];
 

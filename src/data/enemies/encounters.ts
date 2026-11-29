@@ -10,7 +10,7 @@
  * need the ORDER right.
  */
 import type { BossId, CreatureId, DungeonId, Rank } from '../ids';
-import { DUNGEON_BOSSES } from '../ids';
+import { DUNGEON_BOSSES, MAX_LEVEL } from '../ids';
 import type { EncounterDef, EncounterId, EncounterInstance } from '../../sim/types';
 
 type Kind = EncounterDef['kind'];
@@ -122,6 +122,27 @@ export function findEncounter(id: EncounterId): EncounterDef | undefined {
 export function bossOfDepth(dungeon: DungeonId, depth: number): BossId {
   const bosses = DUNGEON_BOSSES[dungeon];
   return bosses[(Math.max(1, Math.floor(depth)) - 1) % bosses.length] as BossId;
+}
+
+/** How many tiers of four levels a dungeon starts above the Ossuary (the Drowned Abbey is post-MVP: a placeholder). */
+const DUNGEON_TIER: Record<DungeonId, number> = { ossuary: 0, crimson_cathedral: 1, drowned_abbey: 2 };
+
+/**
+ * The hero level a depth is TUNED for (ruling #958): the one definition of "at tier". The balance targets are
+ * measured at exactly this level (`TIER_ROWS` in sim/combat/balance.ts, checked against this function by test), a
+ * hero one tier (four levels) below wins about 20 points less often, and the fairness rule "a healthy hero rarely
+ * dies in a standard room" is promised only from `tunedLevel − 2` up.
+ *
+ *   Ossuary            1 (its boss: 4) / 8 / 12, then +4 per further depth
+ *   Crimson Cathedral  8 / 12 / 16, then +4
+ *
+ * `what`: the rooms of the depth (default) or its boss. They differ only on the first level of the Ossuary, which
+ * a fresh hero enters at level 1 and whose Warden expects the level-4 hero those rooms make of him.
+ */
+export function tunedLevel(dungeon: DungeonId, depth: number, what: 'rooms' | 'boss' = 'rooms'): number {
+  const d = Math.max(1, Math.floor(depth));
+  if (dungeon === 'ossuary' && d === 1 && what === 'rooms') return 1;
+  return Math.min(MAX_LEVEL, 4 * (d + DUNGEON_TIER[dungeon]));
 }
 
 /** Encounter id of a boss fight: `boss_<bossId>`. */
