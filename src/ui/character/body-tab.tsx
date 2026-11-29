@@ -125,7 +125,6 @@ export function BodyTab() {
             </span>
           </div>
         ))}
-        {(['armL', 'armR', 'legL', 'legR'] as const).some((s) => h.body.prosthetics[s]) && <div class="ds-sheet-group__title ds-body__sub">Prosthetics</div>}
         {(conditions.length > 0 || buffs.length > 0) && <div class="ds-sheet-group__title ds-body__sub">Conditions</div>}
         <div class="ds-conditions">
           {conditions.map((w) => {
@@ -171,6 +170,7 @@ export function BodyTab() {
             </Tooltip>
           ))}
         </div>
+        {(['armL', 'armR', 'legL', 'legR'] as const).some((s) => h.body.prosthetics[s]) && <div class="ds-sheet-group__title ds-body__sub">Prosthetics</div>}
         {(['armL', 'armR', 'legL', 'legR'] as const).map((s) =>
           h.body.prosthetics[s] ? (
             <div key={s} class="ds-body-eye" data-testid={`body-prosthetic-${s}`}>
