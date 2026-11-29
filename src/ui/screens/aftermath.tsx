@@ -90,8 +90,8 @@ export function AftermathScreen(_props: ScreenProps) {
           data-level={hero.level}
           data-under={farUnder ? 'far' : under ? 'yes' : 'no'}
         >
-          {`Level ${run.depth + 1} is tuned for a level-${nextTuned} hunter. You are level ${hero.level}.`}
-          {farUnder ? ' Below you, its rooms can kill a healthy hunter: that is your gamble.' : under ? ' It will be hard.' : ''}
+          {`Level ${run.depth + 1} is tuned for level ${nextTuned}. You are level ${hero.level}.`}
+          {farUnder ? ' Below that, its rooms can kill a healthy hero: that is your gamble.' : under ? ' It will be hard.' : ''}
         </p>
         <div class="after-actions">
           <Button testid="aftermath-return" size="large" disabled={method !== 'boss'} onClick={() => game.extract('boss')} title="Climb back with everything you carry">
