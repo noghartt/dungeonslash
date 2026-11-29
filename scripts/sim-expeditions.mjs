@@ -14,6 +14,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseCli } from './lib/args.mjs';
+import { classify } from './lib/expedition-classify.mjs';
 import { METRICS, SCENARIO_ALIASES, loadExpeditionTargets } from './lib/expedition-targets.mjs';
 import { isNotImplemented } from './lib/not-implemented.mjs';
 import { ensureOutDir } from './lib/outdir.mjs';
@@ -50,18 +51,6 @@ for (const o of cfg.origins) if (!ORIGINS.includes(o)) bad(`unknown origin "${o}
 if (!cfg.tiers.length || !cfg.origins.length) bad('--scenarios and --origins must not be empty');
 let policy;
 try { policy = JSON.parse(values.policy); if (policy === null || typeof policy !== 'object' || Array.isArray(policy)) throw new Error('not an object'); } catch (e) { bad(`--policy must be a JSON object (${e.message})`); }
-
-const classify = (entry, step) => {
-  // `entry` = the hero's condition when it entered the room it died in
-  if (!entry) return 'unknown';
-  if (entry.hpPct < 0.5 || entry.starving || entry.light < 20) return 'greed';
-  // dying while ENTERING a room (a starvation tick, a lethal hidden trap, a heart attack) is a hazard, never "a healthy hero deathblown in a fight"
-  if (step && step.action !== 'advanceCombat') return 'hazard';
-  if (entry.roomType === 'boss') return 'boss';
-  if (entry.roomType === 'elite') return 'elite';
-  if (entry.roomType === 'combat') return entry.hpPct >= 0.7 ? 'healthy' : 'hurt';
-  return 'hazard';
-};
 
 let loader;
 let code = 0;
@@ -105,7 +94,7 @@ try {
         let entry = null, entered = false;
         for (let steps = 0; ; steps++) {
           if (steps >= cfg.maxSteps) { rec.outcome = 'stuck'; errors.push(`${tier}/${origin} seed ${seed}: expedition ${k + 1} exceeded ${cfg.maxSteps} bot actions (last: ${rec.lastAction})`); break; }
-          const before = state.run ? { hpPct: hpPctOf(state), light: state.run.light, starving: state.run.hunger?.starving ?? false } : null;
+          const before = state.run ? { hpPct: hpPctOf(state), light: state.run.light, starving: state.run.hunger?.starving ?? false, level: state.hero.level, depth: state.run.depth } : null;
           let step;
           try { step = api.run.botStep(state, bot); }
           catch (e) { if (isNotImplemented(e)) throw e; rec.outcome = 'error'; errors.push(`${tier}/${origin} seed ${seed}: botStep threw ${e.message}`); break; }
@@ -146,9 +135,9 @@ try {
       reachedDepth2: share(rs, (r) => r.depth >= 2),
       extractedFromDepth2: share(rs, (r) => r.outcome === 'extracted' && r.depth >= 2),
       deaths: deaths.length,
-      greedDeathShare: deaths.length ? deaths.filter((r) => r.deathClass === 'greed').length / deaths.length : null,
+      greedDeathShare: deaths.length ? deaths.filter((r) => r.deathClass === 'greed' || r.deathClass === 'overreach').length / deaths.length : null, // overreach counts with greed (#904)
       healthyStandardDeathShare: deaths.length ? deaths.filter((r) => r.deathClass === 'healthy').length / deaths.length : null,
-      deathClasses: Object.fromEntries(['greed', 'hurt', 'boss', 'elite', 'healthy', 'hazard', 'unknown'].map((k) => [k, deaths.filter((r) => r.deathClass === k).length])),
+      deathClasses: Object.fromEntries(['greed', 'overreach', 'hurt', 'boss', 'elite', 'healthy', 'hazard', 'unknown'].map((k) => [k, deaths.filter((r) => r.deathClass === k).length])),
       causes: deaths.reduce((o, r) => ((o[r.cause ?? 'unknown'] = (o[r.cause ?? 'unknown'] ?? 0) + 1), o), {}),
       meanRooms: rs.length ? rs.reduce((a, r) => a + r.rooms, 0) / rs.length : 0,
       meanDepth: rs.length ? rs.reduce((a, r) => a + r.depth, 0) / rs.length : 0,
@@ -174,13 +163,13 @@ try {
     const perOrigin = Object.fromEntries(cfg.origins.map((o) => { const rs = results.find((r) => r.tier === tier && r.origin === o)?.runs.filter((x) => x.index === 0) ?? []; return [o, metrics(rs)]; }));
     summary.push({ tier, ...m, perOrigin, flags, target: tgt ?? null });
     const dc = m.deathClasses;
-    rows.push([tier, m.n, pct(m.survived, 0), pct(m.reachedBoss, 0), pct(m.killedBoss, 0), pct(m.reachedDepth2, 0), pct(m.extractedFromDepth2, 0), fmt(m.meanRooms), fmt(m.meanDepth, 2), `${m.deaths}: greed ${dc.greed}, hurt ${dc.hurt}, boss ${dc.boss}, elite ${dc.elite}, healthy ${dc.healthy}, hazard ${dc.hazard}`, flags.length ? c.yellow(flags.join('; ')) : tgt ? c.green('in band') : '']);
+    rows.push([tier, m.n, pct(m.survived, 0), pct(m.reachedBoss, 0), pct(m.killedBoss, 0), pct(m.reachedDepth2, 0), pct(m.extractedFromDepth2, 0), fmt(m.meanRooms), fmt(m.meanDepth, 2), `${m.deaths}: greed ${dc.greed}, overreach ${dc.overreach}, hurt ${dc.hurt}, boss ${dc.boss}, elite ${dc.elite}, healthy ${dc.healthy}, hazard ${dc.hazard}`, flags.length ? c.yellow(flags.join('; ')) : tgt ? c.green('in band') : '']);
   }
   console.log(`sim:expeditions  ${results.reduce((a, r) => a + r.runs.length, 0)} expeditions (${cfg.runs}/scenario×origin) in ${((Date.now() - t0) / 1000).toFixed(1)} s; bot policy ${JSON.stringify(policy)}; targets: ${source}\n`);
   table(['scenario', 'n', 'survived', 'reached boss', 'killed boss', 'depth 2', 'extracted from d2', 'rooms', 'depth', 'deaths by class', 'band'], rows);
   console.log('');
-  table(['scenario', 'origin', 'n', 'survived', 'reached boss', 'killed boss', 'depth 2', 'deaths: greed/hurt/boss/elite/healthy/hazard', 'top causes'],
-    summary.flatMap((s) => cfg.origins.map((o) => { const m = s.perOrigin[o]; const d = m.deathClasses; return [s.tier, o, m.n, pct(m.survived, 0), pct(m.reachedBoss, 0), pct(m.killedBoss, 0), pct(m.reachedDepth2, 0), `${d.greed}/${d.hurt}/${d.boss}/${d.elite}/${d.healthy}/${d.hazard}`, Object.entries(m.causes).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${v}`).join(', ') || '-']; })));
+  table(['scenario', 'origin', 'n', 'survived', 'reached boss', 'killed boss', 'depth 2', 'deaths: greed/overreach/hurt/boss/elite/healthy/hazard', 'top causes'],
+    summary.flatMap((s) => cfg.origins.map((o) => { const m = s.perOrigin[o]; const d = m.deathClasses; return [s.tier, o, m.n, pct(m.survived, 0), pct(m.reachedBoss, 0), pct(m.killedBoss, 0), pct(m.reachedDepth2, 0), `${d.greed}/${d.overreach}/${d.hurt}/${d.boss}/${d.elite}/${d.healthy}/${d.hazard}`, Object.entries(m.causes).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${v}`).join(', ') || '-']; })));
   writeFileSync(join(values.out, 'expeditions.json'), JSON.stringify({ config: cfg, policy, targetsSource: source, summary, warnings, errors, runs: results.flatMap((r) => r.runs.map(({ lastAction, ...x }) => x)) }, null, 2));
 } catch (e) {
   if (isNotImplemented(e)) {

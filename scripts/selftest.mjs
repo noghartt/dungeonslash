@@ -12,6 +12,7 @@ import { prepareOutDir } from './lib/outdir.mjs';
 import { Canvas, imageStats, scaleNearest } from './lib/image.mjs';
 import { checkBurial, checkDeath, checkEvents, checkState, collectItems, diffLedger, ledger } from './lib/sim-invariants.mjs';
 import { createSimLoader } from './lib/sim-loader.mjs';
+import { classify } from './lib/expedition-classify.mjs';
 import { launchBrowser, watchPage } from './lib/browser.mjs';
 import { Driver } from './lib/driver.mjs';
 import { ORIGINS, TIERS, archetypeProblems, buildHero } from './lib/sim-archetypes.mjs';
@@ -299,6 +300,23 @@ await check('sim:expeditions reports the funnel, reads ```expedition-targets, an
   for (const bad of [['--runs', '0'], ['--scenarios', 'god'], ['--origins', 'bard'], ['--policy', '[1]'], ['--policy', '{bad']]) must((await sh(['scripts/sim-expeditions.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
   const inv = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '6', '--scenarios', 'first', '--check'], { env: { MINI_BUG: 'nan' } });
   must(inv.code === 1 && /NaN/.test(inv.out), '--check must surface invariant violations:\n' + inv.out);
+});
+await check('expedition death classes: greed, overreach (standard room above the hero\'s tier, #904), healthy, hurt, boss, elite, hazard', () => {
+  const fight = { action: 'advanceCombat' }, enter = { action: 'moveTo' };
+  const e = (o) => ({ hpPct: 0.9, light: 80, starving: false, level: 4, depth: 1, roomType: 'combat', ...o });
+  const eq = (got, want, why) => must(got === want, `${why}: got ${got}, want ${want}`);
+  eq(classify(e({}), fight), 'healthy', 'a healthy level-4 hero in a depth-1 standard room');
+  eq(classify(e({ hpPct: 0.6 }), fight), 'hurt', 'a hurt hero in a standard room');
+  eq(classify(e({ hpPct: 0.3 }), fight), 'greed', 'pushing on while badly hurt');
+  eq(classify(e({ light: 10 }), fight), 'greed', 'in the dark');
+  eq(classify(e({ depth: 2, level: 4 }), fight), 'overreach', 'level 4 in a depth-2 standard room (intended level band 5–8)');
+  eq(classify(e({ depth: 2, level: 5 }), fight), 'healthy', 'level 5 is inside depth 2\'s band');
+  eq(classify(e({ depth: 2, level: 4, roomType: 'elite' }), fight), 'overreach', 'an elite room above the tier');
+  eq(classify(e({ depth: 3, level: 8 }), fight), 'overreach', 'level 8 in a depth-3 room (band 9–12)');
+  eq(classify(e({ depth: 2, level: 4, roomType: 'boss' }), fight), 'boss', 'bosses are bosses, not overreach');
+  eq(classify(e({ depth: 2, level: 4 }), enter), 'hazard', 'dying on entry is a hazard');
+  eq(classify(e({ roomType: 'trap' }), fight), 'hazard', 'a trap room');
+  eq(classify(null, fight), 'unknown', 'no entry');
 });
 await check('sim:balance validates numeric axes and demands events when keepEvents is set', async () => {
   for (const bad of [['--fights', '0'], ['--depths', ''], ['--kinds', 'combat,fun'], ['--light', '500'], ['--tiers', '']]) must((await sh(['scripts/sim-balance.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);

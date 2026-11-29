@@ -228,7 +228,7 @@ origin (default 100 → 800 expeditions in ≈ 20 s; `--expeditions K` plays K i
 | survived | extracted by any means (boss aftermath, exit room, return bell) |
 | reached boss / killed boss | entered the depth-1 boss room / the first boss was killed (`counters.bossesKilled > 0`) |
 | depth 2 / extracted from d2 | got to depth ≥ 2 / extracted after depth ≥ 2 |
-| deaths by class | **greed**: entered the fatal room below 50 % HP, starving or at light < 20 · **hurt**: standard room entered at 50–70 % HP · **boss** · **elite** · **healthy**: died *in the fight* of a standard room entered with ≥ 70 % HP (the "unfair" kind; dying on entry — starvation tick, hidden trap — is a hazard) · **hazard**: trap/event/curio… |
+| deaths by class | **greed**: entered the fatal room below 50 % HP, starving or at light < 20 · **overreach** (ruling #904): died in a standard room (combat/elite) at a depth whose intended level band is above the hero's level — depth d is tuned for levels 4(d−1)+1…4d, so level 4 at depth 2 overreaches — counted with greed, never as an "unfair" death · **hurt**: standard room entered at 50–70 % HP · **boss** · **elite** · **healthy**: died *in the fight* of a standard room entered with ≥ 70 % HP (the "unfair" kind; dying on entry — starvation tick, hidden trap — is a hazard) · **hazard**: trap/event/curio… |
 
 **Bands**: the ```expedition-targets block of `docs/systems/world.md` (sim-world's "Expedition targets"; same shape and metric names
 as its `measureExpeditions`), else the brief's defaults:
