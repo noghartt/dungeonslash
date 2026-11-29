@@ -55,7 +55,9 @@ describe('classifyDeath (rev-sim #963, #958)', () => {
     expect(isUnderLevelled({ ...base, heroLevel: 5, tunedLevel: 8 })).toBe(true);
     expect(isUnderLevelled({ ...base, heroLevel: 6, tunedLevel: 8 })).toBe(false);
     expect(isUnderLevelled({ ...base, tunedLevel: undefined })).toBe(false);
-    expect(isUnderLevelled({ ...base, room: 'elite', heroLevel: 1, tunedLevel: 8 })).toBe(false);
+    // at the fatal depth, whatever the room or class (rev-sim #1007)
+    expect(isUnderLevelled({ ...base, room: 'elite', heroLevel: 1, tunedLevel: 8 })).toBe(true);
+    expect(isUnderLevelled({ ...base, room: 'boss', action: 'moveTo', heroLevel: 5, tunedLevel: 8 })).toBe(true);
   });
   it('another room: greed when walked into unhealthy, else hazard', () => {
     expect(classifyDeath({ ...base, action: 'resolveRoom', room: 'event', healthyAtEntry: false })).toBe('greed');
