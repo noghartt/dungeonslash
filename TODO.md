@@ -59,17 +59,34 @@ phases and ownership.
 
 ## Phase 4 — Playtest and polish
 
-- [ ] Browser playtests (headless Chrome + Cua Driver), bug bash
-- [x] Balance pass 2 landed: per-fight bands for all depths/tiers (`sim:balance`), expedition targets in band (`sim:expeditions`: first 56/63/27 survive/reach/kill, veteran boss kill 47 %, 14 % extract from depth 2), limb/kit/tome rulings
-- [x] Balance pass 2b landed (R5 escalation, one-leg flight, per-enemy stress cap, vital-part default tactics); death economy R7, event risk R8, burial kit R6 landed
-- [~] Open balance work: per-fight stress budget, earlier/steeper R5, `tunedLevel` + under-levelled warning before descending, XP for careful routes, better expedition proxy/classifier [sim-combat, sim-world, ui-run, ui-village]
-- [ ] Human checks nobody could do: listen to the OST/SFX; real-browser session (Cua Driver needs macOS Accessibility + Screen Recording permission)
-- [x] Sealed scroll slots, death debt, flee slips past, trap rooms, never-stranded shops + burial kit, map variety (contracts 4–9)
-- [x] Playtests: play-opus (templar + occultist journeys), play-astra (stress programme, 10-expedition soak); findings routed and fixed
-- [x] tools-final landed: `verify --full` ALL GREEN on main (typecheck, tests, boundaries, build, smoke, 30 e2e incl. `playthrough`, art 373 assets, audio 66 items, fuzz, expeditions)
-- [ ] tools follow-up (deferred check): R7 repayment split on `returnToVillage` after a death in `sim:fuzz` [tools]
-- [x] Cross-family code reviews of every landed branch (rev-astra, rev-sim, rev-render, rev-fable, rev-art)
-- [ ] Performance pass (boot-time sprite generation, particles)
+- [x] Browser playtests in headless Chrome: play-opus (six passes: templar and occultist journeys on fixed seeds),
+      play-astra (stress programme, 10-expedition soak, boss save/reload); every finding routed, fixed and re-tested
+- [x] Verification gate: `pnpm verify --full` all green on main (typecheck, unit tests, layer boundaries, build, smoke,
+      31 e2e scenarios incl. a seeded `playthrough`, art lint 373 assets, audio check 66 items, `sim:fuzz`,
+      `sim:expeditions`)
+- [x] Balance passes 2, 2b and 3 (FROZEN for this build). `sim:expeditions`, 640 per tier, 0 out of band: first
+      expedition 69 % survive / 58 % reach the boss / 32 % kill it; level-4 veteran 61 % / 73 % / 47 %, 14 % extract
+      from depth 2; healthy-standard death share 11 % and 22 % (target ≤ 25 %)
+- [x] Rules added from the playtests: sealed scroll slots, death debt (fee takes half the Vault, debt capped at 300,
+      half of income repays), burial kit, flee slips past, trap rooms never free, map variety, never-stranded shops,
+      event risk telegraphed, stalemate escalation, per-fight stress budget, tuned level shown before descending,
+      XP for non-combat rooms and used rests (contracts 2–12, ADRs 0007 addendum, 0020–0023)
+- [x] Cross-family reviews of every landed branch (rev-astra, rev-sim, rev-render code; rev-fable, rev-art look)
+- [ ] Human checks no agent could do: LISTEN to the OST and SFX (only measured so far); a real-browser session
+      (Cua Driver needs macOS Accessibility + Screen Recording permission: `cua-driver permissions grant`)
+- [ ] Performance pass on slow hardware (boot-time sprite generation; battle frame is 9 ms mean / 14 ms p95 in
+      headless Chrome on this machine)
+
+## Known open items (not blocking, recorded at the freeze)
+
+- Limb cliff (docs/systems/combat.md §9): against the Bone Warden one mangled leg drops a level-3 hero from ~48 % to
+  18 %, and a ruined weapon arm to 0 % for the templar and the gravedigger. See "Open decisions".
+- `sim:balance`: 0 errors, 3 warnings, all level-12 Crimson Cathedral cells; pinned misses in the reference table:
+  the level-8 hunter at the Rat Mother (80 % vs a 63 % mean) and Cathedral L3 rooms at 20 actions.
+- The hunter is the low origin as a starter (first elite 56 % vs 66–75 %) and the high one at level 8.
+- Endless depths (4+) and the Crimson Cathedral's deeper levels are only sanity-checked.
+- The scripted `playthrough` player (naive, no wound care) dies in both of its expeditions: the game is harsh on
+  careless play by design; the measured numbers above are for a careful proxy.
 
 ## Post-MVP backlog
 
@@ -82,7 +99,10 @@ phases and ownership.
 
 ## Open decisions (need the user)
 
-- Death rule: default is Tarkov-style gear loss with hero survival (ADR 0007). Permadeath as an option?
+- Limb cliff: keep it (brutal: buy a field surgery kit, 60 gold and 2×2 cells), or soften it — e.g. a one-handed
+  weapon may be used in the other hand at a penalty when the weapon arm is ruined, or a rest sets one mangled limb.
+- Death rule: default is Tarkov-style gear loss with hero survival plus the Gravedigger's debt (ADR 0007 and its
+  addendum). Permadeath as an option?
 - Single hero vs. party: MVP is a single hero.
 - Camera: 2.5D side-view dioramas (Darkest Dungeon / Blasphemous) for rooms and battles, map as a DAG
   (ADR 0009). Isometric exploration would be a larger change.
