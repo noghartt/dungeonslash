@@ -27,6 +27,7 @@ export const RAMP = {
   steel: r('night.0', 'night.1', 'steel.1', 'steel.2', 'steel.3', 'steel.4', 'steel.5', 'steel.6', 'steel.7'),
   /** a blade: dark core, the bright steps only come from the edge streak */
   blade: r('night.1', 'night.2', 'steel.2', 'steel.3', 'steel.4', 'steel.5', 'steel.6'),
+  mail: r('night.0', 'night.1', 'night.2', 'steel.2', 'steel.3', 'steel.4', 'steel.5'),
   iron: r('night.0', 'night.1', 'stone.2', 'steel.1', 'steel.2', 'steel.3', 'steel.4'),
   rustIron: r('night.0', 'rust.0', 'rust.1', 'rust.2', 'rust.3', 'rust.4'),
   silver: r('night.1', 'night.2', 'night.4', 'steel.4', 'steel.5', 'steel.6', 'steel.7', 'steel.8'),
@@ -173,12 +174,19 @@ export function stitch(p: Paint, d: number, along: number, ramp: readonly number
 /** Rust and pitting on metal: `amount` 0..1. Swaps to the rust ramp in blotches, pits elsewhere. */
 export function rust(p: Paint, amount: number, seed: number): void {
   if (amount <= 0.02) return;
-  const n = fbm2(p.u * 0.9 + seed * 0.13, p.v * 0.45, seed, 3);
-  if (n > 1 - amount * 0.62) {
+  // rust gathers in a few patches (a low-frequency mask) and eats outward from their middles
+  const patch = fbm2(p.u * 0.35 + seed * 0.13, p.v * 0.16, seed, 2);
+  const n = fbm2(p.u * 1.1 + seed * 0.7, p.v * 0.6, seed + 7, 3);
+  const k = patch * 0.65 + n * 0.35;
+  if (k > 1.02 - amount * 0.62) {
     p.ramp = RAMP.rustIron;
     p.l = p.l * 0.85 + (n - 0.5) * 0.3;
-  } else if (n > 1 - amount * 0.78) p.l -= 0.14;
-  if (amount > 0.3 && hash3(Math.floor(p.u * p.px), Math.floor(p.v * p.px), seed) % 23 === 0) p.l -= 0.22;
+  } else if (k > 0.96 - amount * 0.62) p.l -= 0.16;
+  // pitting: scattered dark pocks, each with a lit lip
+  if (amount > 0.15) {
+    const h = hash3(Math.floor(p.u * p.px * 0.5), Math.floor(p.v * p.px * 0.5), seed);
+    if (h % 61 < amount * 8) p.l -= 0.22;
+  }
 }
 
 /** Scratches on a blade: short diagonal nicks, deterministic per seed. */

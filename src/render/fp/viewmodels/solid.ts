@@ -435,7 +435,7 @@ export class Solid {
    * Paint coords: u = distance around (cm), v = distance along (cm from the first point), w = radius.
    * `squash` flattens the section (1 = round) along the tube's local side axis; `up` fixes the twist.
    */
-  tube(m: Mat, mat: Material, pts: readonly V3[], radii: readonly number[] | number, o: { seg?: number; capA?: boolean; capB?: boolean; squash?: number; up?: V3; v0?: number } = {}): void {
+  tube(m: Mat, mat: Material, pts: readonly V3[], radii: readonly number[] | number, o: { seg?: number; capA?: boolean; capB?: boolean; squash?: number; up?: V3; v0?: number; flat?: boolean; twist?: number } = {}): void {
     const seg = o.seg ?? 10;
     const n = pts.length;
     if (n < 2) return;
@@ -457,7 +457,7 @@ export class Solid {
       const N: V3[] = [];
       const C: V3[] = [];
       for (let s = 0; s <= seg; s++) {
-        const a = (s / seg) * Math.PI * 2;
+        const a = (s / seg) * Math.PI * 2 + (o.twist ?? 0);
         const ca = Math.cos(a);
         const sa = Math.sin(a);
         const off: V3 = [bx[0] * ca * r + bz[0] * sa * r * squash, bx[1] * ca * r + bz[1] * sa * r * squash, bx[2] * ca * r + bz[2] * sa * r * squash];
@@ -493,7 +493,16 @@ export class Solid {
       const a = rings[i]!;
       const b = rings[i + 1]!;
       for (let s = 0; s < seg; s++) {
-        this.quad(mat, [a.P[s]!, a.P[s + 1]!, b.P[s + 1]!, b.P[s]!], [a.N[s]!, a.N[s + 1]!, b.N[s + 1]!, b.N[s]!], [a.C[s]!, a.C[s + 1]!, b.C[s + 1]!, b.C[s]!]);
+        const q: [V3, V3, V3, V3] = [a.P[s]!, a.P[s + 1]!, b.P[s + 1]!, b.P[s]!];
+        if (o.flat) {
+          // faceted bar: one normal per face (forged guards, octagonal barrels)
+          let fn = cross(sub(q[1], q[0]), sub(q[3], q[0]));
+          if (len(fn) < 1e-9) fn = cross(sub(q[2], q[1]), sub(q[3], q[1]));
+          fn = norm(fn);
+          const mid = norm(add(a.N[s]!, a.N[s + 1]!));
+          if (dot(fn, mid) < 0) fn = scale(fn, -1);
+          this.quad(mat, q, fn, [a.C[s]!, a.C[s + 1]!, b.C[s + 1]!, b.C[s]!]);
+        } else this.quad(mat, q, [a.N[s]!, a.N[s + 1]!, b.N[s + 1]!, b.N[s]!], [a.C[s]!, a.C[s + 1]!, b.C[s + 1]!, b.C[s]!]);
       }
     }
     // close the pole fans

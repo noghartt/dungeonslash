@@ -421,24 +421,32 @@ export function guard(s: Solid, W: Mat, item: ItemVisual, y: number, half: numbe
     s.lathe(M, m, [[-0.35, 0.01], [-0.3, half], [0.3, half], [0.35, 0.01]], { seg: 14, sz: 0.85 });
     return;
   }
-  // the bar as a tube along x with flared, shaped ends
-  const curve = style === 'down' ? -1 : style === 'crescent' || style === 'claws' ? 1 : 0;
+  // a forged bar: faceted section, swelling to the middle block, the ends drawn out, flared or rolled
+  const curve = style === 'down' ? -1 : style === 'crescent' || style === 'claws' ? 1 : style === 'wings' ? 0.5 : 0;
   const pts: V3[] = [];
   const rad: number[] = [];
-  const n = 8;
+  const n = 10;
   for (let i = 0; i <= n; i++) {
     const t = (i / n) * 2 - 1;
-    const bend = curve * Math.pow(Math.abs(t), 1.8) * half * (style === 'crescent' ? 0.5 : style === 'claws' ? 0.7 : 0.32);
-    pts.push([t * half, bend, 0]);
     const end = Math.abs(t);
-    rad.push(thick * (style === 'cross' ? 0.85 + 0.5 * Math.pow(end, 3) : style === 'claws' ? 1.15 - 0.75 * end : 0.92 + 0.22 * Math.cos(end * Math.PI)));
+    const bend = curve * Math.pow(end, 1.8) * half * (style === 'crescent' ? 0.5 : style === 'claws' ? 0.7 : 0.3);
+    pts.push([t * half, bend, 0]);
+    // waist near the block, a swell two thirds out, then the finial
+    const body = 0.82 + 0.3 * Math.exp(-Math.pow((end - 0.0) / 0.22, 2)) + 0.12 * Math.sin(end * Math.PI);
+    const fin = style === 'cross' || style === 'wings' ? 1 + 0.75 * Math.pow(end, 6) : style === 'claws' ? 1.1 - 0.8 * Math.pow(end, 1.5) : 1 + 0.25 * Math.pow(end, 8);
+    rad.push(thick * body * fin);
   }
-  s.tube(M, m, pts, rad, { seg: 7, squash: 1.15 });
-  // the block the blade sits in (écusson)
+  s.tube(M, m, pts, rad, { seg: 6, squash: 0.8, flat: true, twist: Math.PI / 6 });
+  // the block the blade sits in (écusson) with short langets up the blade
   s.part();
-  s.box(chain(M, translate(0, 0.2, 0)), m, 1.25, thick * 1.2, thick * 1.15, 0.3);
+  s.box(chain(M, translate(0, 0.15, 0)), m, 1.5, thick * 1.35, thick * 1.2, 0.35);
+  s.sheet(chain(M, translate(0, thick * 1.2, 0)), m, [
+    { y: 0, xl: -1.15, xr: 1.15, t: thick * 0.9 },
+    { y: 1.4, xl: -0.8, xr: 0.8, t: thick * 0.75 },
+    { y: 2.6, xl: -0.05, xr: 0.05, t: thick * 0.5 },
+  ]);
   if (style === 'cross' || style === 'wings') {
-    for (const sx of [-1, 1]) s.ball(chain(M, translate(sx * (half + 0.2), pts[sx < 0 ? 0 : n]![1], 0)), m, thick * 1.5, { seg: 7 });
+    if (style === 'wings') for (const sx of [-1, 1]) s.ball(chain(M, translate(sx * (half + 0.3), pts[sx < 0 ? 0 : n]![1], 0)), m, thick * 1.45, { seg: 7 });
   }
   if (style === 'ring') {
     s.tube(chain(M, translate(0, 1.4, -0.6), euler(60, 0, 0)), m, ringPath(1.9, 10, [0, 0, 0]), 0.3, { seg: 5, capA: false, capB: false });

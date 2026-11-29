@@ -232,6 +232,8 @@ export interface ArmLook {
   sleeveTrim: number;
   afflictedBy: readonly FpElement[];
   seed: number;
+  /** 0..1: a fresh dressing wound round the forearm from the wrist back (the bandage clip) */
+  wrapped?: number;
 }
 
 export const DEFAULT_LOOK: ArmLook = {
@@ -421,7 +423,7 @@ function mailGlove(look: ArmLook): GloveSkin {
   };
   return {
     pad: 0.2,
-    finger: () => mat(RAMP.steel, { spec: 0, gain: 0.92, paint: (p) => {
+    finger: () => mat(RAMP.mail, { spec: 0, gain: 0.92, paint: (p) => {
       if (Math.cos(p.u / p.w) < -0.25) {
         p.ramp = palmRamp;
         leatherGrain(p, look.seed);
@@ -429,7 +431,7 @@ function mailGlove(look: ArmLook): GloveSkin {
       }
       m(p);
     } }),
-    thumb: mat(RAMP.steel, { gain: 0.92, paint: (p) => {
+    thumb: mat(RAMP.mail, { gain: 0.92, paint: (p) => {
       if (Math.cos(p.u / p.w) < -0.35) {
         p.ramp = palmRamp;
         leatherGrain(p, look.seed);
@@ -437,7 +439,7 @@ function mailGlove(look: ArmLook): GloveSkin {
       }
       m(p);
     } }),
-    palm: mat(RAMP.steel, {
+    palm: mat(RAMP.mail, {
       gain: 0.92,
       paint: (p) => {
         const a = p.u / p.w;
@@ -459,7 +461,7 @@ function mailGlove(look: ArmLook): GloveSkin {
         m(p);
       },
     }),
-    knuckle: mat(RAMP.steel, { gain: 0.92, paint: m }),
+    knuckle: mat(RAMP.mail, { gain: 0.92, paint: m }),
   };
 }
 
@@ -745,7 +747,7 @@ function sleeveMaterial(look: ArmLook, lenCm: number): { m: Material; r0: number
       return {
         r0: 5.5,
         r1: 3.8,
-        m: mat(RAMP.steel, {
+        m: mat(RAMP.mail, {
           gain: 0.9,
           paint: (p) => {
             const vv = lenCm - p.v;
@@ -994,21 +996,56 @@ export function drawForearm(s: Solid, H: Mat, elbow: V3, look: ArmLook, cut = 1)
   } else {
     s.tube({ r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }, sl.m, pts, radii, { seg: 14, up, squash: 0.8, capA: false, capB: cut < 1 });
   }
+  if (look.wrapped && look.wrapped > 0.02) {
+    // a dressing being wound on: turns of linen from the wrist back, the newest edge still loose
+    const w0 = 0.96;
+    const w1 = 0.96 - 0.5 * look.wrapped;
+    const wp: V3[] = [];
+    const wr: number[] = [];
+    for (let i = 0; i <= 4; i++) {
+      const t = w1 + ((w0 - w1) * i) / 4;
+      wp.push(add(elbow, scale(dir, L * t)));
+      wr.push(lerp(sl.r0, sl.r1, t) + Math.sin(Math.min(1, t * 1.6) * Math.PI) * 0.35 + 0.45);
+    }
+    s.part();
+    s.tube({ r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }, mat(RAMP.linen, { paint: (p) => {
+      wraps(p, 1.5, 0.5, look.seed);
+      const n = fbm2(p.u * 0.5 + 3, p.v * 0.4, look.seed + 41, 3);
+      if (n > 0.62) p.ramp = n > 0.7 ? RAMP.blood : RAMP.driedBlood;
+    } }), wp, wr, { seg: 14, up, squash: 0.8, capA: false, capB: false });
+  }
   return { end, dir };
 }
 
 /** A shoulder and upper arm in the sleeve's cloth / plate (shoulder charge): a thick tube with a rounded end. */
 export function drawUpperArm(s: Solid, from: V3, to: V3, look: ArmLook, radius: number): void {
   const L = len(sub(to, from));
-  const sl = sleeveMaterial({ ...look, state: 'intact' }, L * 1.6);
+  // the sleeve's cloth as it is high on the arm: paint it with a length far longer than what is seen
+  const sl = sleeveMaterial({ ...look, state: 'intact' }, 90);
   const I: Mat = { r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
   s.part();
-  s.tube(I, sl.m, [from, lerp3(from, to, 0.5), to], [radius * 0.95, radius, radius * 0.9], { seg: 16, capA: false, v0: L * 0.6 });
+  s.tube(I, sl.m, [from, lerp3(from, to, 0.5), to], [radius * 0.95, radius, radius * 0.88], { seg: 16, capA: false, v0: 20 });
   if (look.sleeve === 'plate' || look.sleeve === 'mail' || look.sleeve === 'tabard') {
-    // a pauldron's rolled edge
+    // a pauldron: two lames and a rolled edge over the point of the shoulder
+    const steel = mat(RAMP.steel, { spec: 14, paint: (p) => {
+      if (rep(p.v, 3.2) < 0.4) p.l -= 0.3;
+      else if (rep(p.v, 3.2) < 0.9) p.l += 0.16;
+    } });
     s.part();
-    s.tube(I, mat(RAMP.steel, { spec: 14 }), [lerp3(from, to, 0.42), lerp3(from, to, 0.5)], [radius * 1.08, radius * 1.1], { seg: 16, capA: false, capB: false });
+    s.tube(I, steel, [lerp3(from, to, 0.5), lerp3(from, to, 0.78), lerp3(from, to, 1.02)], [radius * 1.1, radius * 1.08, radius * 0.9], { seg: 16, capA: false });
+  } else {
+    // a leather shoulder patch with a stitched edge
+    const patch = mat(RAMP.leather, { paint: (p) => {
+      leatherGrain(p, look.seed);
+      if (p.v < 1.2 && rep(p.u, 1.1) < 0.6) {
+        p.ramp = RAMP.ash;
+        p.l += 0.25;
+      }
+    } });
+    s.part();
+    s.tube(I, patch, [lerp3(from, to, 0.6), lerp3(from, to, 0.82), lerp3(from, to, 1.02)], [radius * 1.05, radius * 1.05, radius * 0.9], { seg: 16, capA: false });
   }
+  void L;
 }
 
 /** The raw or dressed end of a severed forearm at `end`, pointing along `dir`. */

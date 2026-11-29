@@ -45,6 +45,8 @@ export interface ModelSpec {
   grip: number;
   /** two-handers: where the second hand closes, cm along +y from the first (negative = toward the butt) */
   second?: number;
+  /** shift of the idle grip point for this model (cm, right-arm space): tall or hanging things sit lower */
+  nudge?: V3;
   /** the fist closes this far up the model's y axis instead of at its origin (long hafts are choked up on) */
   choke?: number;
   draw(c: ModelCtx): ModelMarks;
@@ -62,6 +64,7 @@ interface SwordSpec {
   gripStyle: Parameters<typeof grip>[6];
   guardHalf: number;
   guardStyle: Parameters<typeof guard>[5];
+  guardThick?: number;
   pommelStyle: Parameters<typeof pommel>[4];
   pommelR?: number;
   fuller?: number;
@@ -82,8 +85,8 @@ function sword(c: ModelCtx, sp: SwordSpec): ModelMarks {
   s.lathe(W, fer, [[top - 0.5, sp.gripR * 1.12], [top, sp.gripR * 1.25], [top + 0.25, sp.gripR * 1.1]], { seg: 10 });
   s.lathe(W, fer, [[bottom - 0.2, sp.gripR * 1.1], [bottom + 0.1, sp.gripR * 1.22], [bottom + 0.5, sp.gripR * 1.08]], { seg: 10 });
   pommel(s, W, item, bottom - 0.1, sp.pommelStyle, sp.pommelR ?? 2.0);
-  guard(s, W, item, top + 0.7, sp.guardHalf, sp.guardStyle, 0.7);
-  const y0 = top + 1.2;
+  guard(s, W, item, top + 0.8, sp.guardHalf, sp.guardStyle, sp.guardThick ?? 0.95);
+  const y0 = top + 1.5;
   blade(s, W, item, { y0, y1: y0 + sp.bladeLen, half: sp.half, fuller: sp.fuller, fullerEnd: sp.fullerEnd, thick: sp.thick ?? 0.42, ...sp.blade });
   if (item.sockets.length) sockets(s, W, item, [[0, y0 + 3.2, -0.5], [0, y0 + 6.4, -0.5]]);
   return { edge: [[0, y0 + 2, 0], [0, y0 + sp.bladeLen, 0]] };
@@ -446,7 +449,7 @@ const executionerAxe: ModelSpec = {
   choke: 34,
   draw: (c) => {
     const verdict = isRelic(c.item, 'final_verdict');
-    haft(c.s, c.W, c.item, { y0: -20, y1: 78, r: 1.65, ramp: RAMP.darkWood, wrap: [14, 40], bands: [-18, 48], langets: 56, stainFrom: 50, tally: [10, 44] });
+    haft(c.s, c.W, c.item, { y0: 9, y1: 78, r: 1.65, ramp: RAMP.darkWood, wrap: [14, 40], bands: [11, 48], langets: 56, stainFrom: 50, tally: [42, 54] });
     axeHead(c, 1.65, { y: 68, eye: 4, reach: 21, top: 17, bottom: 17, bow: 3.2, thick: 2.0 });
     // counterweight spike behind the eye and a cap on top
     const fit = fitting(c.item, { ramp: RAMP.iron });
@@ -547,7 +550,7 @@ const warhammer: ModelSpec = {
   choke: 38,
   draw: (c) => {
     const { s, W, item } = c;
-    haft(s, W, item, { y0: -20, y1: 82, r: 1.6, wrap: [18, 44], bands: [-18, 50], langets: 60 });
+    haft(s, W, item, { y0: 13, y1: 82, r: 1.6, wrap: [18, 44], bands: [15, 50], langets: 60 });
     const steel = fitting(item, {
       ramp: item.wear > 0.7 ? RAMP.rustIron : RAMP.steel,
       spec: 12,
@@ -592,7 +595,7 @@ const spear: ModelSpec = {
   choke: 48,
   draw: (c) => {
     const { s, W, item } = c;
-    haft(s, W, item, { y0: -70, y1: 96, r: 1.25, ramp: RAMP.ash, wrap: [40, 57], bands: [], tally: [62, 86] });
+    haft(s, W, item, { y0: 33, y1: 96, r: 1.25, ramp: RAMP.ash, wrap: [40, 57], bands: [], tally: [62, 86] });
     leafBlade(c, 104, 30, 3.2, 1.25);
     // lugs under the blade and a tassel
     const fit = fitting(item, { ramp: RAMP.steel });
@@ -616,7 +619,7 @@ const halberd: ModelSpec = {
   choke: 48,
   draw: (c) => {
     const { s, W, item } = c;
-    haft(s, W, item, { y0: -80, y1: 104, r: 1.4, ramp: RAMP.darkWood, wrap: [26, 57], bands: [62], langets: 70 });
+    haft(s, W, item, { y0: 21, y1: 104, r: 1.4, ramp: RAMP.darkWood, wrap: [26, 57], bands: [62], langets: 70 });
     axeHead(c, 1.4, { y: 96, eye: 4, reach: 17, top: 10, bottom: 12, bow: -2.2, thick: 1.5 });
     // the hook behind
     const fit = fitting(item, { ramp: RAMP.steel });
@@ -644,7 +647,7 @@ const warScythe: ModelSpec = {
   choke: 44,
   draw: (c) => {
     const { s, W, item } = c;
-    haft(s, W, item, { y0: -78, y1: 88, r: 1.35, ramp: RAMP.darkWood, wrap: [22, 53], bands: [70, 80, 86], stainFrom: 74 });
+    haft(s, W, item, { y0: 17, y1: 88, r: 1.35, ramp: RAMP.darkWood, wrap: [22, 53], bands: [70, 80, 86], stainFrom: 74 });
     // the blade stands on end: a long backed curve, its tang bound to the haft with iron rings
     const y0 = 80;
     const L = 78;
@@ -680,12 +683,12 @@ const gravediggerShovel: ModelSpec = {
   draw: (c) => {
     const { s, W, item } = c;
     const due = isRelic(item, 'the_gravediggers_due');
-    haft(s, W, item, { y0: -46, y1: 62, r: 1.5, ramp: RAMP.wood, wrap: [6, 34], tally: [38, 54] });
+    haft(s, W, item, { y0: 0, y1: 62, r: 1.5, ramp: RAMP.wood, wrap: [6, 34], tally: [38, 54] });
     // D-handle at the butt
     const fit = fitting(item, { ramp: RAMP.iron });
     s.part();
-    s.tube(W, mat(RAMP.wood, { paint: (p) => woodGrain(p, item.seed) }), [[-4.6, -55, 0], [4.6, -55, 0]], 1.4, { seg: 7 });
-    s.tube(W, fit, [[-4.4, -55, 0], [-3.4, -49, 0], [0, -46, 0], [3.4, -49, 0], [4.4, -55, 0]], 0.7, { seg: 5, squash: 0.6 });
+    s.tube(W, mat(RAMP.wood, { paint: (p) => woodGrain(p, item.seed) }), [[-4.6, -9, 0], [4.6, -9, 0]], 1.4, { seg: 7 });
+    s.tube(W, fit, [[-4.4, -9, 0], [-3.4, -3, 0], [0, 0, 0], [3.4, -3, 0], [4.4, -9, 0]], 0.7, { seg: 5, squash: 0.6 });
     // socket and the pan: a shallow scoop with a stepped shoulder, a medial crease and a chewed edge
     s.part();
     s.lathe(W, fit, [[56, 1.6], [58, 1.95], [70, 1.7], [74, 1.2]], { seg: 8, sz: 0.85 });
@@ -797,6 +800,14 @@ function downIn(W: Mat): V3 {
   return norm([-r[3]!, -r[4]!, -r[5]!]);
 }
 
+/** A point of a hanging frame `L` (view space) back in thing space `W` (marks are always in thing space). */
+function toThing(W: Mat, L: Mat, p: V3): V3 {
+  const r = L.r;
+  const v: V3 = [r[0]! * p[0] + r[1]! * p[1] + r[2]! * p[2] + L.t[0] - W.t[0], r[3]! * p[0] + r[4]! * p[1] + r[5]! * p[2] + L.t[1] - W.t[1], r[6]! * p[0] + r[7]! * p[1] + r[8]! * p[2] + L.t[2] - W.t[2]];
+  const w = W.r;
+  return [w[0]! * v[0] + w[3]! * v[1] + w[6]! * v[2], w[1]! * v[0] + w[4]! * v[1] + w[7]! * v[2], w[2]! * v[0] + w[5]! * v[1] + w[8]! * v[2]];
+}
+
 /** A frame at `at` (thing space) whose −y axis hangs along `down`, swung by `swing` radians. */
 function hangFrame(W: Mat, at: V3, swing: number): Mat {
   const d = downIn(W);
@@ -823,10 +834,10 @@ const lantern: ModelSpec = {
     const hoop: V3[] = [];
     for (let i = 0; i <= 10; i++) {
       const a = Math.PI * (i / 10);
-      hoop.push([Math.cos(a) * 5.2, -9 + Math.sin(a) * 9, 0]);
+      hoop.push([Math.cos(a) * 5.2, -7 + Math.sin(a) * 7, 0]);
     }
     s.tube(L, metal, hoop, 0.42, { seg: 5 });
-    const B = chain(L, translate(0, -9, 0));
+    const B = chain(L, translate(0, -7, 0));
     // roof: a stepped cone with a vent crown, body: glass between four posts, base: a dish with a drip ring
     s.part();
     s.lathe(B, metal, [[1.6, 0.01], [1.5, 1.2], [0.9, 1.5], [0.6, 2.6], [-0.2, 2.9], [-0.6, 4.6], [-2.6, 6.6], [-3.2, 7.0], [-3.6, 6.4]], { seg: 8, flat: true });
@@ -869,7 +880,7 @@ const lantern: ModelSpec = {
       chainLinks(s, B, [-4.4, -1.6, -3.2], [4.6, -2.0, -3.0], 2.6, RAMP.bone, 0.8, 1.1);
     }
     if (item.sockets.length) sockets(s, B, item, [[0, -14.4, -6.9]]);
-    return { glow: [0, -18, 0] };
+    return { glow: toThing(W, B, [0, -8.5, 0]) };
   },
 };
 
@@ -885,10 +896,10 @@ const holyCenser: ModelSpec = {
     s.part();
     s.tube(L, brass, ring(1.9, 10), 0.36, { seg: 5, capA: false, capB: false });
     s.lathe(chain(L, translate(0, -2.6, 0)), brass, [[0.5, 0.01], [0.3, 1.9], [-0.2, 2.2], [-0.5, 0.01]], { seg: 6, flat: true });
-    const B = chain(L, translate(0, -24, 0));
+    const B = chain(L, translate(0, -15, 0));
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2 + 0.5;
-      chainLinks(s, L, [Math.cos(a) * 1.6, -3, Math.sin(a) * 1.6], [Math.cos(a) * 5.0, -22.4, Math.sin(a) * 5.0], 0.4, brass.ramp, 0.75, 1.15);
+      chainLinks(s, L, [Math.cos(a) * 1.6, -3, Math.sin(a) * 1.6], [Math.cos(a) * 5.0, -13.4, Math.sin(a) * 5.0], 0.3, brass.ramp, 0.75, 1.15);
     }
     // bowl on a foot
     s.part();
@@ -924,7 +935,7 @@ const holyCenser: ModelSpec = {
     s.box(chain(B, translate(0, 10.6, 0)), brass, 0.35, 1.9, 0.3);
     s.box(chain(B, translate(0, 11.0, 0)), brass, 1.2, 0.35, 0.3);
     if (item.sockets.length) sockets(s, B, item, [[0, -3.4, -5.5]]);
-    return { glow: [0, -24, 0], flame: undefined };
+    return { glow: toThing(W, B, [0, 2, 0]) };
   },
 };
 
@@ -934,7 +945,7 @@ const woodenBuckler: ModelSpec = {
   grip: 1.5,
   draw: (c) => {
     const { s, W, item } = c;
-    const R = 17;
+    const R = 15.5;
     // the disc stands in front of the knuckles (thing +x), slightly dished; its inside faces the bearer
     const D = chain(W, translate(4.2, 0, 0), euler(0, 0, -90));
     const iron = fitting(item, { ramp: RAMP.iron });
@@ -983,6 +994,7 @@ const woodenBuckler: ModelSpec = {
 const kiteShield: ModelSpec = {
   carry: 'shield',
   grip: 1.3,
+  nudge: [1.5, -6, 2],
   draw: (c) => {
     const { s, W, item } = c;
     const iron = fitting(item, { ramp: RAMP.iron });
@@ -1073,12 +1085,14 @@ function firearm(c: ModelCtx, g: GunSpec): ModelMarks {
     },
   });
   s.part();
-  s.tube(W, woodM, [[-1.6, -9.5, 0], [-0.6, -4, 0], [0.4, 1.5, 0], [3, 5.4, 0], [8, 6.6, 0], [g.stock[0]!, 6.8, 0]], [1.9, 1.7, 1.75, 2.1, 1.9, 1.6], { seg: 9, squash: 0.78 });
+  // bore line: just over the web of the thumb
+  const by = 5.2;
+  s.tube(W, woodM, [[-2.2, -8.5, 0], [-1.0, -4, 0], [0.2, 0.8, 0], [2.6, 3.4, 0], [7, by - 1.7, 0], [g.stock[0]!, by - 1.6, 0]], [1.95, 1.75, 1.8, 2.0, 1.8, 1.5], { seg: 9, squash: 0.78 });
   s.part();
-  s.lathe(chain(W, translate(-1.7, -10.2, 0), euler(0, 0, -10)), brass, [[-1.9, 0.01], [-1.6, 1.5], [-0.6, 2.2], [0.6, 2.1], [1.1, 1.8]], { seg: 9, sz: 0.8 });
-  if (item.gem) gem(s, chain(W, translate(-1.9, -12.2, 0), euler(180, 0, 0)), item.gem, 0.5, false);
+  s.lathe(chain(W, translate(-2.4, -9.2, 0), euler(0, 0, -14)), brass, [[-1.9, 0.01], [-1.6, 1.5], [-0.6, 2.25], [0.6, 2.15], [1.1, 1.8]], { seg: 9, sz: 0.8 });
+  if (item.gem) gem(s, chain(W, translate(-2.8, -11.2, 0), euler(180, 0, 0)), item.gem, 0.5, false);
   // barrel: octagonal at the breech, round toward the muzzle; bands; ramrod underneath
-  const B = chain(W, translate(4.5, 8.6, 0), euler(0, 0, -90));
+  const B = chain(W, translate(3.4, by, 0), euler(0, 0, -90));
   const barrelM = mat(RAMP.steel, {
     spec: 18,
     tag: item.enchant ? TAG_ENCHANT : 0,
@@ -1100,27 +1114,27 @@ function firearm(c: ModelCtx, g: GunSpec): ModelMarks {
   s.lathe(chain(B, translate(0, g.barrel + 0.02, 0)), mat([PAL.stone[0]!, PAL.stone[0]!], { noRim: true }), [[0, g.bore + bell], [-0.5, 0.01]], { seg: 8 });
   s.part();
   for (const y of [g.barrel * 0.25, g.barrel * 0.62]) s.lathe(B, brass, [[y - 0.6, g.bore + 1.0], [y, g.bore + 1.15], [y + 0.6, g.bore + 1.0]], { seg: 8 });
-  s.tube(chain(W, translate(0, 0, 0)), mat(RAMP.darkWood), [[7, 6.2, 0], [4.5 + g.barrel * 0.85, 6.9, 0]], 0.42, { seg: 5 });
+  s.tube(W, mat(RAMP.darkWood), [[6, by - 2.2, 0], [3.4 + g.barrel * 0.85, by - 1.7, 0]], 0.42, { seg: 5 });
   // the lock: plate, cock with its flint, frizzen and pan, on the side that faces the viewer
   s.part();
-  s.box(chain(W, translate(6.2, 8.2, -1.75)), mat(iron.ramp, { ...iron, paint: (p) => {
+  s.box(chain(W, translate(5.2, by - 0.4, -1.75)), mat(iron.ramp, { ...iron, paint: (p) => {
     iron.paint?.(p);
     if (item.ornament >= 1 && (line(Math.abs(p.u) - 2.6, 0.06, p.px) || line(Math.abs(p.v) - 0.95, 0.06, p.px))) p.l -= 0.2;
   } }), 3.3, 1.35, 0.3, 0.2);
   s.part();
-  const cock = chain(W, translate(4.4, 9.2, -2.15), euler(0, 0, 38 - c.fired * 62));
+  const cock = chain(W, translate(3.4, by + 0.6, -2.15), euler(0, 0, 38 - c.fired * 62));
   s.tube(cock, iron, [[0, 0, 0], [-0.9, 2.2, 0], [-0.2, 4.2, 0], [1.3, 4.9, 0]], [0.75, 0.55, 0.5, 0.6], { seg: 5, squash: 0.55 });
   s.box(chain(cock, translate(2.0, 4.8, 0)), mat(RAMP.obsidian, { spec: 20 }), 0.8, 0.45, 0.4);
   s.part();
-  s.box(chain(W, translate(8.2, 9.9, -2.0), euler(0, 0, c.fired * 55 - 6)), iron, 0.35, 1.5, 0.55);
-  s.lathe(chain(W, translate(7.6, 8.8, -2.1)), brass, [[-0.4, 0.01], [-0.3, 0.8], [0.15, 0.95], [0.2, 0.5]], { seg: 6 });
+  s.box(chain(W, translate(7.2, by + 1.3, -2.0), euler(0, 0, c.fired * 55 - 6)), iron, 0.35, 1.5, 0.55);
+  s.lathe(chain(W, translate(6.6, by + 0.2, -2.1)), brass, [[-0.4, 0.01], [-0.3, 0.8], [0.15, 0.95], [0.2, 0.5]], { seg: 6 });
   // trigger guard and trigger
   s.part();
-  s.tube(W, brass, [[1.9, 4.2, 0], [3.2, 2.2, 0], [5.6, 2.0, 0], [7.2, 4.4, 0]], 0.36, { seg: 5, squash: 1.6 });
-  s.tube(W, iron, [[4.3, 5.0, 0], [4.7, 3.4, 0]], 0.3, { seg: 4 });
-  if (item.sockets.length) sockets(s, W, item, [[6.2, 8.2, -2.1]]);
-  const mz = 4.5 + g.barrel;
-  return { muzzle: { at: [mz + 0.5, 8.6, 0], dir: [1, 0, 0] }, glow: [mz + 4, 8.6, 0], edge: [[4.5, 8.6, 0], [mz, 8.6, 0]] };
+  s.tube(W, brass, [[1.6, 2.0, 0], [2.8, 0.2, 0], [5.2, 0.1, 0], [6.6, 2.6, 0]], 0.36, { seg: 5, squash: 1.6 });
+  s.tube(W, iron, [[3.9, 2.9, 0], [4.3, 1.3, 0]], 0.3, { seg: 4 });
+  if (item.sockets.length) sockets(s, W, item, [[5.2, by - 0.4, -2.1]]);
+  const mz = 3.4 + g.barrel;
+  return { muzzle: { at: [mz + 0.5, by, 0], dir: [1, 0, 0] }, glow: [mz + 4, by, 0], edge: [[3.4, by, 0], [mz, by, 0]] };
 }
 
 const flintlockPistol: ModelSpec = { carry: 'pistol', grip: 1.7, draw: (c) => firearm(c, { barrel: 24, bore: 0.7, stock: [15] }) };

@@ -19,7 +19,7 @@ import { RAMP, fbm2, glowRamp, line, mat, rep } from './mats';
 import { drawBandageRoll, drawBomb, drawScroll, drawThrowingKnife, drawVial, modelFor, type Carry, type ModelMarks, type ModelSpec } from './models';
 import { TAG_ENCHANT } from './parts';
 import { CLIPS, IDLE, VIEW_ANIMS, VIEW_FPS, type ArmPose, type ClipCtx, type FramePlan, type PropKind, type ViewAnimId } from './poses';
-import { KEY_LIGHT, Solid, type Mat, type SolidLight, type V3, add, chain, euler, norm, scale, sub, translate, xf, xfDir } from './solid';
+import { KEY_LIGHT, Solid, type Mat, type SolidLight, type V3, add, chain, cross, euler, norm, scale, sub, translate, xf, xfDir } from './solid';
 
 export interface ViewModelFrame {
   buf: PixelBuffer;
@@ -266,7 +266,7 @@ function drawSide(i: SideIn): SideOut {
   const spec = item ? modelFor(item) : null;
   const seed = (ap.main?.seed ?? 7) ^ (side === 'main' ? 0x51 : 0xa7);
   const look = lookOf(ap, arm, seed);
-  if (plan.wrap !== undefined && side === 'off' && plan.wrap > 0.35 && look.state === 'intact') look.state = 'bandaged';
+  if (plan.wrap !== undefined && side === 'off') look.wrapped = plan.wrap;
 
   const s = takeSolid(i.frame).begin();
   s.mirror = side === 'off';
@@ -286,7 +286,7 @@ function drawSide(i: SideIn): SideOut {
           drawVial(s, W, RAMP.blood, prop.level ?? 1, seed);
           break;
         case 'bandage':
-          drawBandageRoll(s, W, seed, []);
+          drawBandageRoll(s, W, seed, [[0, 0, -2.2], [-2.5, -1.5, -5], [-4.5, -4, -9 - 3 * Math.sin(cel * 2.1)]]);
           break;
         case 'bomb':
           marks = drawBomb(s, W, seed);
@@ -306,7 +306,9 @@ function drawSide(i: SideIn): SideOut {
     const yAxis = xfDir(W, [0, 1, 0]);
     const xAxis = xfDir(W, [1, 0, 0]);
     const m = (v: V3): V3 => [-v[0], v[1], v[2]];
-    const p2: ArmPose = { at: m(g2), thing: m(yAxis), knuckles: m(xAxis), elbow: [22, pose.elbow[1] - 2, Math.max(8, pose.elbow[2] - 10)] };
+    // its elbow hangs almost straight behind and below the hand, so the forearm is a short foreshortened stub
+    const e2: V3 = [g2[0] - 9, g2[1] - 16, Math.max(12, g2[2] - 17)];
+    const p2: ArmPose = { at: m(g2), thing: m(yAxis), knuckles: m(xAxis), elbow: m(e2) };
     const offLook = lookOf(ap, ap.arms.off, seed ^ 0x33);
     s.mirror = true;
     drawArm(s, handOf(p2, spec.grip), p2.elbow, gripPose(spec.grip), offLook, i.sceneMs);
@@ -322,16 +324,24 @@ function drawSide(i: SideIn): SideOut {
   // the smear of a swing: the striking line swept from the previous cel's pose to this one
   if ((plan.smear === side || plan.smear === 'both') && i.prev) {
     const prevPose = side === 'main' ? i.prev.main : i.prev.off;
-    const edge: readonly [V3, V3] = marks.edge ?? (stump ? [[0, -12, 0], [0, -4, 0]] : [[0, -1, 0], [0, 6, 0]]);
+    const full: readonly [V3, V3] = marks.edge ?? (stump ? [[0, -12, 0], [0, -4, 0]] : [[0, -1, 0], [0, 6, 0]]);
+    // the crescent follows the tip: only the last few centimetres of the striking line leave a trail
+    const eLen = Math.hypot(full[1][0] - full[0][0], full[1][1] - full[0][1], full[1][2] - full[0][2]);
+    const keep = Math.min(1, Math.max(3.5, eLen * 0.07) / Math.max(1, eLen));
+    const edge: readonly [V3, V3] = [[full[1][0] + (full[0][0] - full[1][0]) * keep, full[1][1] + (full[0][1] - full[1][1]) * keep, full[1][2] + (full[0][2] - full[1][2]) * keep], full[1]];
     if (prevPose) {
       const segs: [number, number, number, number][] = [];
-      const n = 9;
+      const n = 12;
       for (let k = 0; k <= n; k++) {
         const u = k / n;
         const mid: ArmPose = { at: [prevPose.at[0] + (pose.at[0] - prevPose.at[0]) * u, prevPose.at[1] + (pose.at[1] - prevPose.at[1]) * u, prevPose.at[2] + (pose.at[2] - prevPose.at[2]) * u], thing: norm([prevPose.thing[0] + (pose.thing[0] - prevPose.thing[0]) * u, prevPose.thing[1] + (pose.thing[1] - prevPose.thing[1]) * u, prevPose.thing[2] + (pose.thing[2] - prevPose.thing[2]) * u]), knuckles: norm([prevPose.knuckles[0] + (pose.knuckles[0] - prevPose.knuckles[0]) * u, prevPose.knuckles[1] + (pose.knuckles[1] - prevPose.knuckles[1]) * u, prevPose.knuckles[2] + (pose.knuckles[2] - prevPose.knuckles[2]) * u]), elbow: pose.elbow, roll: pose.roll };
         const Wk = thingFrameOf(spec, mid, prop ? PROP_GRIP[prop.kind] : null).W;
-        const a = s.project(xf(Wk, edge[0]));
-        const b = s.project(xf(Wk, edge[1]));
+        const pa = xf(Wk, edge[0]);
+        const pb = xf(Wk, edge[1]);
+        // behind the camera nothing leaves a trail
+        if (pa[2] < 12 || pb[2] < 12) continue;
+        const a = s.project(pa);
+        const b = s.project(pb);
         segs.push([a[0], a[1], b[0], b[1]]);
       }
       const el = item?.enchant ? glowRamp(ELEMENT_STYLE[item.enchant.element].ramp) : null;
@@ -363,8 +373,8 @@ function drawSide(i: SideIn): SideOut {
     const [lx, ly] = P(g);
     out.lights.push({ sx: lx, sy: ly, color: ap.light.color, radius: ap.light.radiusMul, intensity: 1, flicker: ap.light.flicker, hero: ap.light.item?.instanceId === item.instanceId });
     if (item.baseId === 'holy_censer') {
-      if (i.particles) for (let k = 0; k < 3; k++) smoke(t, lx + Math.sin(cel * 0.4 + k * 2) * (3 + k * 3), ly - 14 - k * 11 - ((cel * 2) % 9), 5 + k * 2.5, 0.75 - k * 0.2, seed + k, [PAL.stone[5]!, PAL.stone[7]!]);
-      out.emitters.push({ kind: 'censer_smoke', sx: lx, sy: ly - 10, rate: 3 });
+      if (i.particles) for (let k = 0; k < 4; k++) smoke(t, lx + Math.sin(cel * 0.35 + k * 1.9) * (2 + k * 2.5), ly - 22 - k * 10 - ((cel * 2) % 10), 4 + k * 2.2, 0.8 - k * 0.17, seed + k, [PAL.stone[4]!, PAL.stone[6]!]);
+      out.emitters.push({ kind: 'censer_smoke', sx: lx, sy: ly - 20, rate: 3 });
     }
   }
   // enchant: aura hugging the metal, particles off the edge, a tinted light
@@ -414,11 +424,12 @@ function drawSide(i: SideIn): SideOut {
   if (plan.chargeSide === side && plan.charge > 0.05) {
     const el = plan.element ?? item?.enchant?.element ?? 'void';
     const st = ELEMENT_STYLE[el];
-    const c: [number, number] = spec && marks.glow ? P(marks.glow) : s.project(xf(H, [0.5, 2.5, -5.5]));
+    const c: [number, number] = spec && marks.glow ? P(marks.glow) : s.project(xf(H, pose.hand === POSE.flat ? [1, 13, -1] : [0.5, 2.5, -5.5]));
     if (plan.impact) {
-      burst(t, c[0], c[1], 15, cel, seed, glowRamp(st.ramp), 9);
+      burst(t, c[0], c[1] - (spec ? 10 : 0), 24, cel, seed, glowRamp(st.ramp), 9);
+      sparkSpray(t, c[0], c[1] - (spec ? 10 : 0), 0, -1, 1.1, seed, glowRamp(st.ramp), 18);
       out.flash = { color: [st.light[0], st.light[1], st.light[2]], intensity: 0.9 };
-    } else if (!(spec?.carry === 'hang') && !(prop && prop.kind !== 'scroll')) orb(t, c[0], c[1], plan.charge, cel, seed, el);
+    } else if (!(spec?.carry === 'hang') && !(prop && prop.kind !== 'scroll')) orb(t, c[0], c[1] - (spec ? 10 : 0), plan.charge, cel, seed, el);
     out.lights.push({ sx: c[0], sy: c[1], color: st.light, radius: st.radius * (0.4 + plan.charge), intensity: plan.charge, flicker: st.flicker });
     if (plan.impact) out.release = { sx: c[0], sy: c[1], element: el };
   }
@@ -427,21 +438,45 @@ function drawSide(i: SideIn): SideOut {
     const mz = P(marks.muzzle.at);
     const k = pxPerCm(marks.muzzle.at);
     if (plan.muzzle > 0) {
-      burst(t, mz[0], mz[1], (plan.muzzle > 0.7 ? 4.2 : 2.6) * k, cel, seed, glowRamp('gold'), 6);
+      // a tongue of fire out of the bore, a star at its root, burning grains flying, the pan flashing
+      const tip = P([marks.muzzle.at[0] + (plan.muzzle > 0.7 ? 13 : 7), marks.muzzle.at[1], marks.muzzle.at[2]]);
+      const gold = glowRamp('gold');
+      const steps = Math.max(2, Math.ceil(Math.hypot(tip[0] - mz[0], tip[1] - mz[1])));
+      for (let q = 0; q <= steps; q++) {
+        const u = q / steps;
+        const rr = (plan.muzzle > 0.7 ? 1.9 : 1.2) * k * (0.35 + Math.sin(Math.min(1, u * 1.5) * Math.PI) * 0.75) * (1 - u * 0.5);
+        const cxp = mz[0] + (tip[0] - mz[0]) * u;
+        const cyp = mz[1] + (tip[1] - mz[1]) * u;
+        for (let dy = -Math.ceil(rr); dy <= Math.ceil(rr); dy++) {
+          for (let dx = -Math.ceil(rr); dx <= Math.ceil(rr); dx++) {
+            const d = Math.hypot(dx, dy) / (rr + 0.01);
+            if (d > 1) continue;
+            const X = Math.round(cxp + dx);
+            const Y = Math.round(cyp + dy);
+            if (X < 0 || Y < 0 || X >= res.buf.w || Y >= res.buf.h) continue;
+            res.buf.data[Y * res.buf.w + X] = gold[d < 0.4 ? 6 : d < 0.7 ? 5 : d < 0.9 ? 4 : 3]!;
+            res.emissive[Y * res.buf.w + X] = 255;
+          }
+        }
+      }
+      burst(t, mz[0], mz[1], (plan.muzzle > 0.7 ? 3.4 : 2.2) * k, cel, seed, gold, 7);
+      sparkSpray(t, tip[0], tip[1], tip[0] - mz[0], tip[1] - mz[1], plan.muzzle > 0.7 ? 0.7 : 1.6, seed, gold, 14);
       out.flash = { color: [1.25, 1, 0.72], intensity: plan.muzzle >= 1 ? 1 : 0.45 };
-      // the pan flashes too
-      const pan = P([7.6, 10, -2.1]);
-      burst(t, pan[0], pan[1], 1.3 * k, cel + 1, seed + 1, glowRamp('gold'), 5);
+      const pan = P([6.6, 7.2, -2.1]);
+      burst(t, pan[0], pan[1], 1.4 * k, cel + 1, seed + 1, gold, 5);
       if (plan.impact) out.release = { sx: mz[0], sy: mz[1] };
       out.emitters.push({ kind: 'powder_smoke', sx: mz[0], sy: mz[1], rate: 20 });
+    } else if (i.particles && cel >= 1 && cel <= 5) {
+      // powder smoke rolling off the muzzle and the pan after the shot
+      for (let q = 0; q < 3; q++) smoke(t, mz[0] + (q - 1) * 5 + cel * 1.5, mz[1] - 4 - cel * 3 - q * 4, 6 + cel * 1.6 + q * 2, 0.95 - cel * 0.15, seed + q, [PAL.stone[4]!, PAL.stone[6]!]);
     }
   }
   // a clash of steel
   if (plan.spark > 0 && marks.edge && (plan.smear === side || VIEW_SIDE_OK)) {
     const a = P(marks.edge[0]);
     const b = P(marks.edge[1]);
-    const mx = a[0] + (b[0] - a[0]) * 0.6;
-    const my = a[1] + (b[1] - a[1]) * 0.6;
+    const mx = a[0] + (b[0] - a[0]) * 0.3;
+    const my = a[1] + (b[1] - a[1]) * 0.3;
     if (plan.spark >= 1) {
       burst(t, mx, my, 9, cel, seed, glowRamp('gold'), 8);
       out.flash = { color: [1.15, 1.05, 0.85], intensity: 0.5 };
@@ -495,59 +530,85 @@ const PROP_ITEM: ItemVisual = {
 
 const I3: Mat = { r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
 
-/** A boot driven up and forward from under the frame: the sole comes at the target. `k` 0..1 = extension. */
+/**
+ * A front kick: the shin shoots out from under the frame and the boot stands up at its end, sole to the target —
+ * the viewer sees the instep (laces, straps, toe cap) from behind. `k` 0..1 = extension.
+ */
 function drawBoot(ap: HeroAppearance, k: number, key: SolidLight, light: number, fr: Frame): ViewModelFrame | null {
   const leg = ap.legs.right.state === 'intact' || ap.legs.right.state === 'prosthetic' ? ap.legs.right : ap.legs.left;
   const s = takeSolid(fr).begin();
-  const drop = (fr.ay * 30) / FP_FOCAL;
-  const knee: V3 = [4, -52 + 16 * k - drop, 14 + 8 * k];
-  const ankle: V3 = [1.5, -34 + 20 * k - drop * 0.6, 30 + 26 * k];
+  const drop = (fr.ay * 60) / FP_FOCAL;
+  const e = k * k * (3 - 2 * k);
+  const knee: V3 = [7, -58 + 16 * e - drop, 20 + 18 * e];
+  const ankle: V3 = [3.5 - e, -44 + 22 * e - drop, 40 + 34 * e];
   const dir = norm(sub(ankle, knee));
   const plate = leg.boot === 'plate';
   const peg = leg.state === 'prosthetic';
   const legRamp = plate ? RAMP.steel : leg.boot === 'bare' ? RAMP.flesh : leg.boot === 'cloth' ? RAMP.wool : RAMP.leather;
+  const seed = 5;
   s.part();
   if (peg) {
     // a wooden peg with an iron ferrule: the butt end is the weapon
     s.tube(I3, mat(RAMP.wood, { paint: (p) => {
       p.l += Math.sin(p.u * 3) * 0.08;
-      if (p.v > 30) p.ramp = RAMP.iron;
-    } }), [knee, add(ankle, scale(dir, 8))], [4.2, 2.6], { seg: 9 });
+      if (rep(p.v, 9) < 0.8) p.ramp = RAMP.iron;
+    } }), [knee, add(ankle, scale(dir, 10))], [5.2, 3.0], { seg: 9 });
   } else {
     s.tube(I3, mat(legRamp, { spec: plate ? 14 : 0, paint: (p) => {
-      // shin: laces or a greave's ridge, a cuff at the top
+      // the shin: a greave's ridge and lames, or a laced boot leg with a turned cuff
       if (plate) {
-        if (line(Math.sin(p.u / 5.5 + 1.4), 0.04, p.px)) p.l += 0.2;
-        if (rep(p.v, 7) < 0.4) p.l -= 0.3;
+        if (line(Math.sin(p.u / 6 + 1.6), 0.04, p.px)) p.l += 0.22;
+        if (rep(p.v, 9) < 0.5) p.l -= 0.3;
+        else if (rep(p.v, 9) < 1.1) p.l += 0.14;
       } else {
-        p.l += (fbm2(p.u * 0.8, p.v * 0.8, 3, 2) - 0.5) * 0.2;
-        if (Math.abs(Math.sin(p.u / 5.5 + 1.4)) < 0.16 && rep(p.v, 2.2) < 0.5) p.l += 0.25;
-        if (line(Math.sin(p.u / 5.5 + 1.4), 0.03, p.px)) p.l -= 0.25;
+        p.l += (fbm2(p.u * 0.6, p.v * 0.6, seed, 2) - 0.5) * 0.22;
+        const a = Math.sin(p.u / 6 + 1.6);
+        if (Math.abs(a) < 0.2 && rep(p.v, 3) < 0.7) {
+          p.ramp = RAMP.ash;
+          p.l += 0.2;
+        } else if (line(a, 0.03, p.px)) p.l -= 0.3;
+        if (rep(p.v, 3) > 1.3 && rep(p.v, 3) < 1.9 && Math.abs(Math.abs(a) - 0.26) < 0.05) p.l -= 0.3;
       }
-    } }), [knee, ankle], [6.4, 4.6], { seg: 10 });
-    // the foot: the sole faces the target (and the viewer sees its edge and the upper)
-    const F: Mat = { r: handFrame([0, 0, 0], norm([0, 0.92, 0.38]), dir).r, t: add(ankle, scale(dir, 3)) };
-    s.part();
-    s.box(chain(F, translate(0, 9, -1.5)), mat(legRamp, { spec: plate ? 12 : 0, paint: (p) => {
-      // upper: toe cap, seams, a strap
-      if (p.v > 6.5) p.l += 0.1;
-      if (line(p.v - 6.4, 0.1, p.px) || line(p.v + 2, 0.1, p.px)) p.l -= 0.3;
-      if (plate && rep(p.v + 14, 3.2) < 0.4) p.l -= 0.3;
-    } }), 5.0, 13.5, 3.4, 1.6);
-    s.part();
-    s.box(chain(F, translate(0, 9, 2.6)), mat(RAMP.darkLeather, { paint: (p) => {
-      // the sole: welt, heel block, hobnails, caked grave dirt
-      if (p.w > 0.5) {
-        if (line(Math.abs(p.u) - 4.7, 0.12, p.px)) p.l += 0.2;
-        if (p.v < -6.5) p.l -= 0.16;
-        if (Math.hypot(rep(p.u + 1.2, 2.4) - 1.2, rep(p.v, 2.6) - 1.3) < Math.max(0.4, 1 / p.px)) {
-          p.ramp = RAMP.steel;
-          p.l += 0.4;
+    } }), [knee, ankle], [8.2, 5.4], { seg: 12, capA: false });
+    // the foot, cocked back at the ankle: toes up and turned out, so the boot's profile reads (heel, arch, toe)
+    const toeDir: V3 = norm([-0.5, 0.78, 0.36]);
+    const heel: V3 = add(ankle, [0.6, -4.2, 1.5]);
+    const mid: V3 = add(heel, scale(toeDir, 12));
+    const toe: V3 = add(heel, scale(toeDir, 24));
+    const soleN: V3 = norm(cross(toeDir, [0.6, 0.5, -0.62]));
+    const upper = mat(legRamp, { spec: plate ? 12 : 0, paint: (p) => {
+      if (plate) {
+        // sabaton lames
+        const f = rep(p.v, 4.2);
+        p.l += f < 0.5 ? -0.32 : f < 1.2 ? 0.16 : 0;
+        return;
+      }
+      p.l += (fbm2(p.u * 0.6, p.v * 0.6, seed + 3, 2) - 0.5) * 0.22;
+      // vamp seam, toe cap line, an ankle strap with a buckle, scuffs
+      if (line(p.v - 16.5, 0.12, p.px) || line(p.v - 5.5, 0.1, p.px)) p.l -= 0.3;
+      if (p.v > 16.6) p.l += 0.1;
+      if (p.v > 2.2 && p.v < 4.4) {
+        p.l -= 0.14;
+        if (rep(p.u, 9) < 1.8) {
+          p.ramp = RAMP.iron;
+          p.l += 0.35;
         }
-        if (fbm2(p.u * 0.4, p.v * 0.4, 9, 2) > 0.62) p.ramp = RAMP.wood;
-        if (ap.statuses.includes('bleed') && fbm2(p.u * 0.5 + 5, p.v * 0.5, 4, 2) > 0.6) p.ramp = RAMP.driedBlood;
       }
-    } }), 5.3, 14, 1.0, 1.2);
+      if (fbm2(p.u * 0.35 + 2, p.v * 0.3, seed + 9, 2) > 0.66) p.ramp = RAMP.darkWood;
+    } });
+    s.part();
+    s.tube(I3, upper, [heel, mid, toe], [5.2, 5.0, 4.3], { seg: 12, squash: 0.82, up: soleN });
+    // the sole: a dark slab under the foot with a stacked heel and a row of hobnails along its edge
+    const soleM = mat(RAMP.darkLeather, { paint: (p) => {
+      if (rep(p.v, 2.6) < 0.7 && Math.abs(Math.sin(p.u / 4.5)) > 0.8) {
+        p.ramp = RAMP.steel;
+        p.l += 0.45;
+      }
+      if (line(rep(p.v, 9) - 0.2, 0.1, p.px)) p.l -= 0.2;
+    } });
+    s.part();
+    s.tube(I3, soleM, [add(heel, scale(soleN, 3.6)), add(mid, scale(soleN, 3.3)), add(toe, scale(soleN, 2.6))], [4.9, 4.7, 4.0], { seg: 10, squash: 0.35, up: soleN });
+    s.tube(I3, soleM, [add(heel, scale(soleN, 5.2)), add(add(heel, scale(toeDir, 6)), scale(soleN, 5.2))], [4.4, 4.4], { seg: 8, squash: 0.5, up: soleN });
   }
   const res = s.resolve(key);
   inkOutline(res.buf, res.tag, res.emissive);
@@ -761,6 +822,10 @@ export function idlePoses(ap: HeroAppearance): { main: ArmPose; off: ArmPose; ma
   const offCarry = carryOf(ap.off, ap.arms.off);
   let main = IDLE[mainCarry];
   let off = IDLE[offCarry];
+  const mn = ap.main ? modelFor(ap.main).nudge : undefined;
+  const on = ap.off ? modelFor(ap.off).nudge : undefined;
+  if (mn) main = { ...main, at: add(main.at, mn) };
+  if (on) off = { ...off, at: add(off.at, on) };
   // a mangled arm hangs
   if (ap.arms.main.state === 'mangled') main = { ...IDLE.empty, at: [16, -17, 36], hand: POSE.limp };
   if (ap.arms.off.state === 'mangled') off = { ...IDLE.empty, at: [16, -17, 36], hand: POSE.limp };

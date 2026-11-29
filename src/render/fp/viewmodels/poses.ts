@@ -45,15 +45,15 @@ export const nudge = (p: ArmPose, d: V3, e: V3 = d): ArmPose => ({ ...p, at: [p.
 
 /** How each kind of thing is carried at rest (right arm). */
 export const IDLE: Record<Carry | 'empty' | 'stump', ArmPose> = {
-  blade: P([11.5, -9.5, 42], [-0.2, 0.55, 0.81], [-0.9, 0, 0.3], [34, -34, 26]),
+  blade: P([10, -7.5, 43], [-0.2, 0.55, 0.81], [-0.9, 0, 0.3], [31, -32, 22]),
   dagger: P([11.5, -9.5, 37], [-0.28, 0.66, 0.7], [-0.9, 0, 0.3], [32, -34, 22]),
   haft: P([12.5, -10.5, 42], [-0.18, 0.72, 0.67], [-0.9, 0, 0.3], [34, -34, 26]),
   two_hand: P([6.5, -4.5, 42], [-0.24, 0.62, 0.75], [-0.88, 0.02, 0.36], [30, -34, 22]),
   pole: P([10, -6.5, 40], [-0.3, 0.42, 0.86], [-0.85, -0.2, 0.3], [32, -34, 20]),
   pistol: P([12, -11.5, 40], [0.12, 0.93, 0.34], [-0.3, 0.1, 0.95], [30, -34, 22]),
-  shield: P([16.5, -15, 38], [0.12, 0.9, 0.42], [-0.74, 0.04, 0.67], [34, -34, 24]),
+  shield: P([16, -11.5, 56], [0.1, 0.95, 0.3], [-0.5, 0.12, 0.86], [36, -36, 28]),
   book: P([14.5, -11.5, 44], [0.98, 0.12, 0.1], [-0.15, 0.78, 0.6], [32, -36, 22], POSE.open),
-  hang: P([19, 5.5, 60], [-0.9, 0.1, 0.42], [0.05, 0.42, 0.9], [36, -30, 26]),
+  hang: P([20, 2.5, 62], [-0.9, 0.1, 0.42], [0.05, 0.42, 0.9], [38, -30, 30]),
   torch: P([15, -11.5, 42], [0.05, 0.72, 0.69], [-0.8, 0, 0.6], [34, -36, 24]),
   small: P([11, -12, 36], [-0.1, 0.9, 0.42], [-0.8, 0, 0.6], [30, -34, 20]),
   empty: P([16, -23, 38], [-0.45, 0.62, 0.64], [-0.62, -0.1, 0.78], [32, -40, 22], blendPose(POSE.fist, POSE.open, 0.35)),
@@ -213,17 +213,18 @@ const slash: Clip = (c, f) => {
   const plan = base(c);
   const s = c.side;
   const idle = idleOf(c, s);
-  const wide = c.twoHanded || (s === 'main' ? c.mainCarry : c.offCarry) === 'pole';
-  const up = P([wide ? 15 : 19, -1, 37], [0.5, 0.8, 0.34], [-0.72, 0.1, 0.68], [36, -30, 22]);
-  const mid = P([wide ? 0 : 3, -9, 43], [-0.82, 0.3, 0.5], [-0.3, -0.8, 0.5], [30, -34, 24]);
-  const hit = P([wide ? -6 : -3, -15, 41], [-0.86, -0.3, 0.42], [0.1, -0.85, 0.5], [26, -36, 24]);
-  const through = P([wide ? -8 : -5, -18, 39], [-0.8, -0.44, 0.4], [0.16, -0.8, 0.56], [24, -37, 23]);
-  // frame 0 is already the top of the cut, 1 the smear to the hit, 2 holds, 3 follows through, 4–7 recover
-  set(plan, s, track([[0, up], [1, hit], [2, hit], [3, through], [5, mixPose(through, idle, 0.6)], [6, nudge(idle, [0.25, 0.3, 0])], [7, idle]], f));
+  const wide = c.twoHanded;
+  const x = wide ? -4 : 0;
+  // 0: the top of the cut (blade up over the shoulder) · 1: the cut has crossed the frame · 2: held · 3: through
+  const up = P([15 + x, -1, 40], [0.4, 0.86, -0.3], [-0.75, 0.3, 0.6], [34, -28, 20]);
+  const hit = P([7 + x, -9.5, 43], [-0.76, -0.04, 0.65], [-0.12, -0.78, 0.61], [30, -34, 24]);
+  const held = nudge(hit, [-0.5, -0.4, 0.4], [0, 0, 0]);
+  const through = P([3 + x, -13.5, 41], [-0.8, -0.34, 0.5], [0.05, -0.72, 0.69], [28, -36, 24]);
+  const back = P([8 + x, -12, 41], [-0.55, 0.25, 0.8], [-0.6, -0.5, 0.62], [31, -35, 23]);
+  set(plan, s, track([[0, up], [1, hit], [2, held], [3, through], [5, back], [6, nudge(idle, [0.25, 0.3, 0])], [7, idle]], f));
   if (f === 1) {
     plan.smear = s;
     plan.impact = true;
-    void mid;
   }
   if (f === 1 || f === 2) plan.camera = { dx: s === 'main' ? -2 : 2, dy: 1, shake: f === 1 ? 2 : 1 };
   return plan;
@@ -250,11 +251,12 @@ const smash: Clip = (c, f) => {
   const plan = base(c);
   const s = c.side;
   const idle = idleOf(c, s);
-  const cx = c.twoHanded ? 3 : 8;
-  const high = P([cx + 3, 7, 34], [0.12, 0.9, -0.42], [-0.6, 0.3, 0.74], [30, -24, 16]);
-  const top = P([cx + 1, 9, 38], [0, 0.99, 0.1], [-0.5, -0.1, 0.86], [28, -22, 18]);
-  const hit = P([cx - 2, -15, 46], [-0.12, -0.3, 0.95], [-0.3, -0.9, 0.3], [24, -36, 24]);
-  const sunk = P([cx - 2, -17.5, 45], [-0.12, -0.38, 0.92], [-0.3, -0.88, 0.34], [24, -37, 23]);
+  const cx = c.twoHanded ? 5 : 9;
+  // 0: hauled back over the head · 1: at the top · 2: driven down in front (the head lands low in the middle)
+  const high = P([cx + 3, 6, 36], [0.15, 0.86, -0.48], [-0.55, 0.35, 0.76], [31, -26, 16]);
+  const top = P([cx + 1.5, 8, 39], [0.02, 0.99, 0.12], [-0.5, -0.1, 0.86], [30, -24, 18]);
+  const hit = P([cx, -12.5, 50], [-0.16, -0.1, 0.98], [-0.25, -0.95, 0.15], [29, -37, 26]);
+  const sunk = nudge(hit, [0, -1.6, -1.2], [0, -0.6, 0]);
   set(plan, s, track([[0, high], [1, top], [2, hit], [3, sunk], [4, sunk], [6, mixPose(sunk, idle, 0.5)], [8, nudge(idle, [0.2, 0.4, 0])], [9, idle]], f));
   if (f === 2) {
     plan.smear = s;
@@ -321,10 +323,10 @@ const cast: Clip = (c, f) => {
 const drink: Clip = (c, f) => {
   const plan = base(c);
   const s = c.side;
-  const idle = idleOf(c, s);
-  const hold = P([9, -12, 30], [-0.05, 0.92, 0.4], [-0.8, 0, 0.6], [28, -36, 14]);
-  const lips = P([4, -9.5, 20], [-0.5, 0.5, -0.7], [-0.7, -0.7, 0.2], [24, -34, 8]);
-  const tipped = P([3.5, -8.5, 19], [-0.55, 0.1, -0.83], [-0.5, -0.86, 0.1], [24, -34, 8]);
+  // shown upright first (the label side), then the cork end swings down toward the mouth and the base tips up
+  const hold = P([8.5, -11, 30], [-0.1, 0.92, 0.38], [-0.82, 0.05, 0.57], [27, -36, 14]);
+  const lips = P([3.5, -9.5, 25], [-0.3, -0.42, -0.86], [-0.85, 0.4, 0.1], [22, -34, 8]);
+  const tipped = P([3, -8, 24], [-0.2, -0.1, -0.97], [-0.8, 0.56, 0.1], [22, -33, 8]);
   set(plan, s, track([[0, below(hold, 16)], [2, hold], [4, lips], [6, tipped], [9, tipped], [10, lips], [12, below(hold, 18)]], f));
   plan.prop = { side: s, kind: c.prop === 'flask' ? 'flask' : 'vial', level: f < 5 ? 1 : Math.max(0, 1 - (f - 4) / 5) };
   if (f === 7) plan.impact = true;
@@ -335,14 +337,15 @@ const drink: Clip = (c, f) => {
 /** The off forearm is held across the frame; the main hand winds linen round it. */
 const bandage: Clip = (c, f) => {
   const plan = base(c);
-  const arm = P([-4, -10.5, 36], [-0.3, 0.9, 0.3], [-0.95, -0.2, 0.2], [26, -30, 22], blendPose(POSE.fist, POSE.open, 0.5));
-  const lo = P([4, -12, 33], [-0.6, 0.5, 0.6], [-0.7, -0.6, 0.4], [30, -36, 16], POSE.pinch);
-  const hi = P([6.5, -6, 34], [-0.7, 0.6, 0.4], [-0.6, -0.3, 0.74], [30, -34, 16], POSE.pinch);
-  // the wound arm is the off side; the working hand circles: three turns
-  plan.off = track([[0, below(arm, 14)], [2, arm], [11, arm], [13, below(arm, 16)]], f);
+  // the wounded forearm lies level across the lower middle of the frame (mirror space: its elbow is out at the side)
+  const arm = P([1, -13, 36], [-0.2, 0.8, 0.56], [-0.97, 0.05, 0.22], [31, -19, 33], blendPose(POSE.fist, POSE.open, 0.45));
+  const over = P([9, -6.5, 33], [-0.75, 0.3, 0.6], [-0.4, -0.75, 0.52], [30, -34, 16], POSE.pinch);
+  const under = P([11, -15.5, 31], [-0.8, 0.1, 0.6], [-0.3, -0.8, 0.52], [30, -36, 15], POSE.pinch);
+  plan.off = track([[0, below(arm, 16)], [2, arm], [11, arm], [13, below(arm, 18)]], f);
+  // three turns: over the arm, down behind it, back up
   const turn = (f - 2) / 3;
   const ph = turn - Math.floor(turn);
-  plan.main = f < 2 ? below(lo, 14 - f * 6) : f > 11 ? below(lo, (f - 11) * 8) : mixPose(lo, hi, 0.5 - 0.5 * Math.cos(ph * Math.PI * 2));
+  plan.main = f < 2 ? below(over, 16 - f * 7) : f > 11 ? below(over, (f - 11) * 9) : mixPose(over, under, 0.5 - 0.5 * Math.cos(ph * Math.PI * 2));
   plan.wrap = Math.max(0, Math.min(1, (f - 2) / 9));
   plan.prop = { side: 'main', kind: 'bandage' };
   if (f === 10) plan.impact = true;

@@ -397,7 +397,7 @@ function paletteOf(hint: ItemVisualHint | null): RampName[] | null {
   return list.length ? list : null;
 }
 
-const WEAR_BY_RARITY: Record<Rarity, number> = { common: 0.55, magic: 0.3, rare: 0.15, cursed: 0.45, relic: 0 };
+const WEAR_BY_RARITY: Record<Rarity, number> = { common: 0.34, magic: 0.2, rare: 0.1, cursed: 0.42, relic: 0 };
 const ORNAMENT: Record<Rarity, 0 | 1 | 2 | 3> = { common: 0, magic: 1, rare: 2, cursed: 2, relic: 3 };
 const BLOODY_AFFIX = new Set(['serrated', 'sanguine', 'of_the_leech', 'of_slaughter', 'flaying', 'cruel', 'of_the_executioner', 'of_the_open_vein', 'of_the_flayed']);
 
