@@ -3,6 +3,7 @@ import { putBuffer } from '../pixel/canvas';
 import type { GalleryEntry } from '../pixel/gallery-types';
 import { frameArt } from './art';
 import { VIEW_H, VIEW_W, type FrameSpec } from './layout';
+import { fullscreenGlyph, rotateArt } from './shell-art';
 import { backdropArt } from './wall';
 
 const MARGIN_X = 48;
@@ -53,6 +54,39 @@ export const galleryEntries: GalleryEntry[] = [
   cropEntry('crest', MARGIN_X + VIEW_W / 2 - 40, MARGIN_Y - 34, 80, 44, 'crest and eye keystone'),
   cropEntry('plaque', MARGIN_X + VIEW_W / 2 - 45, MARGIN_Y + VIEW_H - 4, 90, 40, 'MEMENTO MORI plaque, skull pendant'),
   cropEntry('sconce_left', MARGIN_X - 40, MARGIN_Y + VIEW_H / 2 - 26, 60, 44, 'left sconce and rosette'),
+  {
+    id: 'rotate_layer',
+    group: 'frame',
+    w: 196,
+    h: 422,
+    scale: 2,
+    label: 'the rotate-your-device layer on a phone held upright (the words are DOM text over the panel)',
+    draw(ctx) {
+      putBuffer(ctx, rotateArt(196, 422).buf);
+    },
+  },
+  {
+    id: 'fullscreen_enter',
+    group: 'frame',
+    w: 15,
+    h: 15,
+    scale: 4,
+    label: 'fullscreen toggle (touch devices)',
+    draw(ctx) {
+      putBuffer(ctx, fullscreenGlyph(false));
+    },
+  },
+  {
+    id: 'fullscreen_leave',
+    group: 'frame',
+    w: 15,
+    h: 15,
+    scale: 4,
+    label: 'leave fullscreen',
+    draw(ctx) {
+      putBuffer(ctx, fullscreenGlyph(true));
+    },
+  },
   {
     id: 'frame_only',
     group: 'frame',

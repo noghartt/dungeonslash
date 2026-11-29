@@ -9,7 +9,7 @@ import { PixelBuffer } from '../pixel/buffer';
 import { bayer4 } from '../pixel/dither';
 import { PAL } from '../pixel/palette';
 import { hash3, valueNoise2 } from '../pixel/prng';
-import { frameArt, lightLevel, type FrameLight } from './art';
+import { frameArt, lightLevel, type FrameArt, type FrameLight } from './art';
 import { VIEW_H, VIEW_W, type BackdropGrid, type FrameSpec } from './layout';
 
 const COURSE = 14;
@@ -75,16 +75,24 @@ function masonry(b: Block, xx: number, yy: number, X: number, Y: number, seed: n
  * with the game's top-left at (`grid.gx`, `grid.gy`). The game rect itself is left ink (the game covers it).
  */
 export function backdropArt(grid: BackdropGrid, spec: FrameSpec, seed = 7): PixelBuffer {
-  const { cols, rows, gx, gy } = grid;
+  return wallAround(grid.cols, grid.rows, { x: grid.gx, y: grid.gy, w: VIEW_W, h: VIEW_H }, frameArt(spec, seed), seed);
+}
+
+/**
+ * The wall around any rect (`hole`, left ink: something covers it) with a frame hung round it (`frame.gx/gy` =
+ * the hole's top-left in the frame's buffer): the game in its window, or a plaque of the shell (ADR 0027).
+ */
+export function wallAround(cols: number, rows: number, hole: { x: number; y: number; w: number; h: number }, frame: FrameArt | null, seed = 7): PixelBuffer {
+  const gx = hole.x;
+  const gy = hole.y;
   const out = new PixelBuffer(cols, rows);
-  const frame = frameArt(spec, seed);
   const fx = frame ? gx - frame.gx : 0;
   const fy = frame ? gy - frame.gy : 0;
   const lights: FrameLight[] = frame ? frame.lights.map((l) => ({ x: l.x + fx, y: l.y + fy, r: l.r * 0.9 })) : [];
-  const cxW = gx + VIEW_W / 2;
-  const cyW = gy + VIEW_H / 2;
-  const gx1 = gx + VIEW_W;
-  const gy1 = gy + VIEW_H;
+  const cxW = gx + hole.w / 2;
+  const cyW = gy + hole.h / 2;
+  const gx1 = gx + hole.w;
+  const gy1 = gy + hole.h;
   // the vignette: one step darker every `ring` px away from the game, the outer letterbox sinks into ink
   const ring = 40;
   const frameAlpha = (x: number, y: number): boolean => {
