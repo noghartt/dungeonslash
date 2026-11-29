@@ -17,6 +17,8 @@ import { checkInvariants, jsonProblems } from './invariants';
 import { grantXp, xpToNext } from '../stats';
 import { roomPrompt } from '../dungeon/rooms';
 import { BURIAL_KIT } from './flow';
+import { FLOOD_BUFF_ID } from './fight';
+import { getDungeon } from '../../data/dungeons';
 import { applyEffects, newEnv } from './effects';
 import {
   advanceCombat,
@@ -24,6 +26,7 @@ import {
   descend,
   enterDungeon,
   extract,
+  isDungeonUnlocked,
   leaveRoom,
   loadoutWarnings,
   moveTo,
@@ -31,6 +34,7 @@ import {
   resolveRoom,
   RESOLVED_ROOM_XP_PER_DEPTH,
   returnToVillage,
+  roomFlood,
   useItem,
 } from './index';
 
@@ -109,9 +113,10 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     expect(Array.isArray(loadoutWarnings(state))).toBe(true);
   });
 
-  it('enters a dungeon once, refuses locked or post-MVP ones', () => {
+  it('enters a dungeon once, refuses locked ones', () => {
     expect(enterDungeon(state, 'crimson_cathedral')).toMatchObject({ ok: false, reason: 'locked' });
-    expect(enterDungeon(state, 'drowned_abbey')).toMatchObject({ ok: false, reason: 'unavailable' });
+    expect(enterDungeon(state, 'drowned_abbey')).toMatchObject({ ok: false, reason: 'locked' });
+    expect(state.run).toBeNull();
     const events = ok(enterDungeon(state, 'ossuary'));
     expect(events[0]).toEqual({ type: 'runStarted', dungeon: 'ossuary', depth: 1 });
     expect(state.run?.light).toBe(100);
@@ -621,6 +626,119 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     const bandage = carriedItems(state.hero!).find((i) => i.baseId === 'splint')!;
     if (!state.hero!.body.wounds.some((w) => w.type === 'fracture')) expect(useItem(state, bandage.id)).toMatchObject({ ok: false, reason: 'unavailable' });
     expectValid(state);
+  });
+});
+
+describe.skipIf(!ready)('the Drowned Abbey (ADR 0029)', () => {
+  let state: GameState;
+  beforeEach(() => {
+    fight.outcome = 'victory';
+    fight.created = [];
+    state = newGame({ seed: 11, origin: 'templar', name: 'Test' });
+  });
+
+  /** Walk the run to its boss (every other room a peddler), kill it and stand in the aftermath. */
+  function killBoss(s: GameState): RunEvent[] {
+    const run = s.run!;
+    for (let guard = 0; guard < 40; guard++) {
+      const target = availableMoves(run.map, run.position)[0]!;
+      const node = getNode(run.map, target);
+      if (node.type !== 'boss') node.type = 'merchant';
+      ok(moveTo(s, target));
+      if (node.type === 'boss') {
+        ok(resolveRoom(s, 'fight'));
+        const events = fightToEnd(s);
+        ok(leaveRoom(s));
+        return events;
+      }
+      ok(leaveRoom(s));
+    }
+    throw new Error('no boss reached');
+  }
+
+  it('opens when the first boss of the Crimson Cathedral dies, not before', () => {
+    expect(isDungeonUnlocked(state, 'ossuary')).toBe(true);
+    expect(isDungeonUnlocked(state, 'drowned_abbey')).toBe(false);
+    ok(enterDungeon(state, 'ossuary'));
+    killBoss(state);
+    expect(state.village.unlockedDungeons).toEqual(['ossuary', 'crimson_cathedral']);
+    expect(isDungeonUnlocked(state, 'drowned_abbey')).toBe(false);
+    ok(extract(state, 'boss'));
+    ok(returnToVillage(state));
+    expect(enterDungeon(state, 'drowned_abbey')).toMatchObject({ ok: false, reason: 'locked' });
+    ok(enterDungeon(state, 'crimson_cathedral'));
+    const events = killBoss(state);
+    expect(state.village.progress.crimson_cathedral).toBe(1);
+    expect(state.village.unlockedDungeons).toEqual(['ossuary', 'crimson_cathedral', 'drowned_abbey']);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'log', tone: 'boss', text: expect.stringContaining('Drowned Abbey') }));
+    ok(extract(state, 'boss'));
+    ok(returnToVillage(state));
+    const entered = ok(enterDungeon(state, 'drowned_abbey'));
+    expect(entered[0]).toEqual({ type: 'runStarted', dungeon: 'drowned_abbey', depth: 1 });
+    expectValid(state);
+  });
+
+  it('a save made before the abbey existed opens it from its progress alone: no migration', () => {
+    // what such a save holds: the Cathedral cleared once, the abbey never listed
+    state.village.unlockedDungeons = ['ossuary', 'crimson_cathedral'];
+    state.village.progress = { ossuary: 2, crimson_cathedral: 1 };
+    expect(isDungeonUnlocked(state, 'drowned_abbey')).toBe(true);
+    ok(enterDungeon(state, 'drowned_abbey'));
+    expect(state.village.unlockedDungeons).toContain('drowned_abbey');
+    expect(state.run?.dungeon).toBe('drowned_abbey');
+    expectValid(state);
+  });
+
+  it('a flooded room costs light on entry and lays its curse on the fight fought in it; a dry one does neither', () => {
+    state.village.progress = { crimson_cathedral: 1 };
+    ok(enterDungeon(state, 'drowned_abbey'));
+    const flood = getDungeon('drowned_abbey').flood!;
+    const run = state.run!;
+    expect(roomFlood(run)).toBeNull();
+    // the first row is never flooded
+    for (const n of run.map.nodes.filter((x) => x.row === 0)) expect(n.flooded).toBeUndefined();
+    // dry combat room: the plain decay, no curse
+    const first = availableMoves(run.map, run.position)[0]!;
+    delete getNode(run.map, first).flooded;
+    ok(moveTo(state, first));
+    expect(run.light).toBe(100 - 6);
+    expect(run.room?.combat?.context.buffs ?? []).toEqual([]);
+    fightToEnd(state);
+    ok(leaveRoom(state));
+    // flooded combat room
+    const light = run.light;
+    const next = availableMoves(run.map, run.position)[0]!;
+    const node = getNode(run.map, next);
+    node.type = 'combat';
+    node.flooded = true;
+    const events = ok(moveTo(state, next));
+    expect(roomFlood(run)).toBe(flood);
+    expect(run.room?.combat?.context.light).toBe(light - 6 - flood.lightLoss);
+    expect(events).toContainEqual({ type: 'log', text: flood.text, tone: 'info' });
+    expect(events.filter((e) => e.type === 'light').map((e) => (e.type === 'light' ? e.delta : 0))).toEqual([-6, -flood.lightLoss]);
+    const buffs = run.room?.combat?.context.buffs ?? [];
+    expect(buffs).toHaveLength(1);
+    expect(buffs[0]).toMatchObject({ id: FLOOD_BUFF_ID, name: flood.name, positive: false });
+    expect(buffs[0]!.bonus).toEqual(flood.bonus);
+    expect(buffs[0]!.bonus).not.toBe(flood.bonus); // a copy: state never shares objects with content
+    // the curse belongs to the fight, never to the run
+    expect(run.buffs).toEqual([]);
+    expect(jsonProblems(state)).toEqual([]);
+    fightToEnd(state);
+    expectValid(state);
+  });
+
+  it('lantern_bearer halves what the flood takes from the torch, as it halves the room\'s own decay', () => {
+    state.village.progress = { crimson_cathedral: 1 };
+    state.hero!.tree.allocated.push('lantern_bearer');
+    ok(enterDungeon(state, 'drowned_abbey'));
+    const run = state.run!;
+    const id = availableMoves(run.map, run.position)[0]!;
+    const node = getNode(run.map, id);
+    node.type = 'merchant';
+    node.flooded = true;
+    ok(moveTo(state, id));
+    expect(run.light).toBe(100 - 3 - Math.ceil(getDungeon('drowned_abbey').flood!.lightLoss / 2));
   });
 });
 

@@ -5,7 +5,7 @@
  * Content: src/data/dungeons (getDungeon, room events), src/data/events (text events), src/data/enemies (encounters).
  * Everything here is seeded: the same (dungeon, depth, seed) gives the same map and the same rooms.
  */
-export { generateLevel, validateLevel, getNode, findNode, availableMoves, revealAhead, nodeId, rowsForDepth } from './level';
+export { generateLevel, validateLevel, getNode, findNode, availableMoves, revealAhead, nodeId, rowsForDepth, floodChance } from './level';
 export { lightBand, lightEffects, LIGHT_BAND_EFFECTS, type LightBandEffects } from './light';
 export { rollEncounter, ambushChance, surpriseChance, groupSize, type EncounterKind } from './encounter';
 export {

@@ -14,7 +14,7 @@
  * `boss_<bossId>`. Creatures summoned during a fight give neither loot nor XP.
  */
 import type { EnemyDef } from '../../sim/types';
-import { amorphousParts, beastParts, humanoidParts, swarmParts } from './parts';
+import { amorphousParts, beastParts, bossPart, humanoidParts, swarmParts } from './parts';
 
 const UNDEAD_RESISTS = { resistBleed: 100, resistBlight: 100, resistHoly: -30, resistOccult: 25 } as const;
 
@@ -308,6 +308,132 @@ export const CATHEDRAL_ENEMY_DEFS: readonly EnemyDef[] = [
     stressOnSight: 5,
     leavesCorpse: true,
     xp: 50,
+    loot: 'enemy_elite',
+  },
+];
+
+// --- post-MVP: the Drowned Abbey (ADR 0029) -----------------------------------------------------------------------
+/**
+ * The third dungeon, one tier above the Cathedral (`tunedLevel` 12 / 16 / 20): its level-1 bodies are what the
+ * Cathedral's are at its second level. Three of the rank and file and one elite; the fourth creature of GDD §9.2,
+ * the eel horror, is the elite (ids.ts `ELITES`), on a free-form body plan of its own (no arms, no legs: a head,
+ * a column, a maw, a tail coil, feelers).
+ *
+ * What the drowned are: cold does little to them, lightning a great deal (`resistShock` below zero: water carries
+ * it), and they are `aquatic` (the Tidecaller's bonus).
+ */
+const ABBEY_SCALING = { hpPct: 0, damagePct: 27 } as const;
+/** Level-1 damage of the abbey's rank and file, in percent points on top of the skills' numbers. */
+const ABBEY_DAMAGE = 63;
+
+export const ABBEY_ENEMY_DEFS: readonly EnemyDef[] = [
+  {
+    id: 'drowned_monk',
+    name: 'Drowned Monk',
+    description: 'A brother who walked into the flood singing and walked back out silent. He will share the water with you; it is the only charity he has left.',
+    tier: 'normal',
+    bodyPlan: 'humanoid',
+    tags: ['undead', 'aquatic'],
+    size: 1,
+    stats: { maxHp: 34, speed: 94, dodge: 3, critChance: 5, physDamage: ABBEY_DAMAGE, resistBleed: 70, resistBlight: 100, resistFire: 25, resistFrost: 50, resistShock: -25, resistHoly: -25, resistOccult: 20 },
+    scaling: ABBEY_SCALING,
+    parts: humanoidParts(1, {
+      head: { name: 'cowled head', disablesSkills: ['enemy_drowned_toll'] },
+      torso: { name: 'bloated chest' },
+      armR: { name: 'bell arm' },
+      armL: { name: 'grasping arm', disablesSkills: ['enemy_drag_under'] },
+    }),
+    skills: [
+      { skillId: 'enemy_bell_flail', weight: 10 },
+      { skillId: 'enemy_drag_under', weight: 7, when: [{ kind: 'enemyStatus', who: 'any', status: 'drowning', present: false }] },
+      { skillId: 'enemy_drowned_toll', weight: 3 },
+    ],
+    preferredRanks: [1, 2],
+    stressOnSight: 2,
+    leavesCorpse: true,
+    xp: 22,
+    loot: 'enemy_normal',
+  },
+  {
+    id: 'fishman',
+    name: 'Fishman',
+    description: 'The abbey fished these waters for six hundred years. This is what the waters sent back to fish the abbey.',
+    tier: 'normal',
+    bodyPlan: 'humanoid',
+    tags: ['beast', 'aquatic'],
+    size: 1,
+    stats: { maxHp: 24, speed: 110, dodge: 10, critChance: 8, accuracy: 2, physDamage: ABBEY_DAMAGE, resistBleed: 30, resistFire: 25, resistFrost: 40, resistShock: -25 },
+    scaling: ABBEY_SCALING,
+    parts: humanoidParts(0, {
+      head: { name: 'finned skull' },
+      torso: { name: 'scaled chest', armor: 1 },
+      armR: { name: 'trident arm', disablesSkills: ['enemy_gaff_hook'] },
+      armL: { name: 'net arm', disablesSkills: ['enemy_cast_net'] },
+    }),
+    skills: [
+      { skillId: 'enemy_trident_thrust', weight: 10 },
+      { skillId: 'enemy_gaff_hook', weight: 7 },
+      { skillId: 'enemy_cast_net', weight: 4 },
+    ],
+    preferredRanks: [1, 2],
+    leavesCorpse: true,
+    xp: 22,
+    loot: 'enemy_normal',
+  },
+  {
+    id: 'abyssal_priest',
+    name: 'Abyssal Priest',
+    description: 'He kept the offices after the sea came in, and found that something below the crypt had been listening all along. He calls the tide the way others call a dog.',
+    tier: 'normal',
+    bodyPlan: 'humanoid',
+    tags: ['human', 'cultist', 'aquatic'],
+    size: 1,
+    stats: { maxHp: 21, speed: 98, dodge: 6, critChance: 4, physDamage: ABBEY_DAMAGE, resistFire: 25, resistFrost: 50, resistOccult: 30, resistShock: -25 },
+    scaling: ABBEY_SCALING,
+    parts: humanoidParts(0, {
+      head: { name: 'coral mitre', disablesSkills: ['enemy_litany_of_the_deep'] },
+      torso: { name: 'sodden chasuble' },
+      armR: { name: 'crozier arm', disablesSkills: ['enemy_call_the_tide'] },
+      armL: { name: 'blessing hand', disablesSkills: ['enemy_benediction_of_salt'] },
+    }),
+    skills: [
+      { skillId: 'enemy_brine_bolt', weight: 10 },
+      { skillId: 'enemy_call_the_tide', weight: 6 },
+      { skillId: 'enemy_benediction_of_salt', weight: 6 },
+      { skillId: 'enemy_litany_of_the_deep', weight: 5 },
+    ],
+    preferredRanks: [3, 4],
+    leavesCorpse: true,
+    xp: 25,
+    loot: 'enemy_normal',
+  },
+  {
+    id: 'eel_horror',
+    name: 'Eel Horror',
+    description: 'It lives in the flooded undercroft and comes up through the floor where the flagstones have gone. No eyes worth the name. A ring of teeth, and a great deal of patience.',
+    tier: 'elite',
+    bodyPlan: 'boss',
+    tags: ['beast', 'aquatic'],
+    size: 1,
+    stats: { maxHp: 120, speed: 84, dodge: 6, critChance: 8, accuracy: 8, physDamage: 128, resistBleed: 90, resistFire: 20, resistFrost: 40, resistBlight: 30, resistShock: -25 },
+    scaling: { hpPct: 4, damagePct: 12 },
+    parts: [
+      bossPart('head', 'head', 'eyeless head', 16, 12, 1, { vital: true, severable: true }),
+      bossPart('torso', 'torso', 'slick column', 40, 40, 2, { vital: true }),
+      bossPart('maw', 'special', 'ring of teeth', 14, 16, 0, { disablesSkills: ['enemy_pull_under'], lostBonus: { modifiers: [{ target: 'damage', kind: 'more', value: -20 }] } }),
+      bossPart('tail', 'tail', 'tail coil', 18, 20, 1, { severable: true, disablesSkills: ['enemy_constrict', 'enemy_eel_thrash'] }),
+      bossPart('tentacle', 'special', 'feelers', 12, 12, 0, { severable: true, lostBonus: { modifiers: [{ target: 'accuracy', kind: 'flat', value: -10 }] } }),
+    ],
+    skills: [
+      { skillId: 'enemy_lamprey_bite', weight: 10 },
+      { skillId: 'enemy_constrict', weight: 7 },
+      { skillId: 'enemy_pull_under', weight: 6, when: [{ kind: 'enemyStatus', who: 'any', status: 'drowning', present: false }] },
+      { skillId: 'enemy_eel_thrash', weight: 3 },
+    ],
+    preferredRanks: [1],
+    stressOnSight: 6,
+    leavesCorpse: true,
+    xp: 60,
     loot: 'enemy_elite',
   },
 ];

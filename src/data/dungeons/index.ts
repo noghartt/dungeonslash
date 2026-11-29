@@ -79,18 +79,36 @@ export const DUNGEON_DEFS: readonly DungeonDef[] = [
     name: 'The Drowned Abbey',
     subtitle: 'tide-sunk cloister',
     description: 'A cloister the sea took back. At low tide its bells still ring under the water, and something below answers them.',
-    available: false,
-    recommendedLevel: 8,
+    // post-MVP (ADR 0029): the third dungeon, one tier after the Cathedral at equal depth
+    available: true,
+    recommendedLevel: 12,
     dangerTier: 3,
-    enemies: [...DUNGEON_ENEMIES.drowned_abbey],
-    elites: [],
+    enemies: DUNGEON_ENEMIES.drowned_abbey.filter((e) => !isElite(e)),
+    elites: DUNGEON_ENEMIES.drowned_abbey.filter(isElite),
     bosses: [...DUNGEON_BOSSES.drowned_abbey],
-    roomWeights: { ...BASE_WEIGHTS },
-    rows: [9, 12],
+    roomWeights: { ...BASE_WEIGHTS, combat: 36, elite: 9, curio: 11, trap: 8, shrine: 6, event: 12 },
+    rows: [10, 12],
     nodesPerRow: [2, 4],
+    // the abbey's own track (`dungeon_abbey`) is the audio worker's; the director picks the track by dungeon id
     music: 'dungeon_ossuary',
     loot: lootFor('drowned_abbey'),
     favouredTags: ['frost', 'void'],
+    unlock: { dungeon: 'crimson_cathedral', depth: 1, hint: 'The tide has not withdrawn. It will, for whoever has put down the shepherd of the Crimson Cathedral.' },
+    flood: {
+      chancePct: 30,
+      perDepthPct: 8,
+      maxPct: 55,
+      never: ['rest', 'merchant', 'exit', 'boss'],
+      lightLoss: 4,
+      name: 'Knee-deep water',
+      text: 'Black water stands knee-deep here. It drags at your legs, and the torch spits in the spray.',
+      bonus: {
+        modifiers: [
+          { target: 'speed', kind: 'more', value: -10 },
+          { target: 'dodge', kind: 'flat', value: -8 },
+        ],
+      },
+    },
   },
 ];
 

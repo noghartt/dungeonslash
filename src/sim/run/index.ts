@@ -48,6 +48,8 @@ export const advanceCombat = (state: GameState): { events: CombatEvent[]; runEve
 export { commandCombat } from './fight';
 export { settleHero } from './hero';
 export {
+  isDungeonUnlocked,
+  roomFlood,
   canExtract,
   extractionMethods,
   ROOM_XP_PER_DEPTH,

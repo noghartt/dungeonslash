@@ -12,10 +12,22 @@ const knownTable = (id: string): boolean =>
 const effectsOf = (e: EventDef): Effect[] => e.choices.flatMap((c) => [...c.success, ...(c.failure ?? [])].flatMap((o) => o.effects));
 
 describe('dungeon registry', () => {
-  it('has a def for every dungeon id, MVP ones enterable', () => {
+  it('has a def for every dungeon id, all of them enterable', () => {
     for (const id of DUNGEONS) expect(getDungeon(id).id).toBe(id);
-    for (const id of MVP_DUNGEONS) expect(getDungeon(id).available).toBe(true);
-    expect(getDungeon('drowned_abbey').available).toBe(false);
+    for (const id of DUNGEONS) expect(getDungeon(id).available).toBe(true);
+    // ADR 0029: the abbey has an elite, an unlock rule on the Cathedral's first boss and a flood
+    const abbey = getDungeon('drowned_abbey');
+    expect(abbey.elites).toEqual(['eel_horror']);
+    expect(abbey.enemies).toEqual(['drowned_monk', 'fishman', 'abyssal_priest']);
+    expect(abbey.unlock).toMatchObject({ dungeon: 'crimson_cathedral', depth: 1 });
+    expect(abbey.unlock?.hint.length).toBeGreaterThan(20);
+    expect(abbey.flood?.lightLoss).toBeGreaterThan(0);
+    expect(abbey.flood?.never).toEqual(expect.arrayContaining(['rest', 'merchant', 'boss']));
+    for (const m of abbey.flood?.bonus.modifiers ?? []) expect(m.value).toBeLessThan(0);
+    for (const id of MVP_DUNGEONS) {
+      expect(getDungeon(id).unlock).toBeUndefined();
+      expect(getDungeon(id).flood).toBeUndefined();
+    }
     expect(findDungeon('nope')).toBeUndefined();
     expect(() => getDungeon('nope' as never)).toThrow();
   });
@@ -70,8 +82,8 @@ describe('room events', () => {
     }
   });
 
-  it('cover every room kind per MVP dungeon and every curio', () => {
-    for (const d of MVP_DUNGEONS) {
+  it('cover every room kind per dungeon and every curio', () => {
+    for (const d of DUNGEONS) {
       for (const kind of ['curio', 'trap', 'shrine', 'rest', 'treasure', 'exit'] as const) {
         expect(ROOM_EVENTS.some((e) => e.kind === kind && (!e.dungeons || e.dungeons.includes(d))), `${d} ${kind}`).toBe(true);
       }

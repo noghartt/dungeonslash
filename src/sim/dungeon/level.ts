@@ -16,7 +16,7 @@ import { createRng, hashSeed, type Rng } from '../../core/rng';
 import { clamp } from '../../core/math';
 import type { DungeonId, RoomType } from '../../data/ids';
 import { getDungeon } from '../../data/dungeons';
-import type { LevelMap, MapNode, RoomId } from '../types';
+import type { FloodDef, LevelMap, MapNode, RoomId } from '../types';
 
 /** Room types the generator may roll (boss is placed). */
 const ROLLED_TYPES: readonly RoomType[] = ['combat', 'elite', 'treasure', 'curio', 'trap', 'shrine', 'rest', 'merchant', 'event', 'exit'];
@@ -213,8 +213,21 @@ function buildLevel(dungeon: DungeonId, depth: number, seed: number, attempt: nu
 
   const nodes = grid.flat();
   for (const n of nodes) n.revealed = n.row <= 2 || n.type === 'boss' || (n.type === 'elite' && n.row <= ELITE_REVEAL_AHEAD);
+  // 6. the biome's flood (ADR 0029): decided per node by a hash of the level seed, never by this level's rng stream
+  //    (dungeons without a flood are generated exactly as before)
+  if (def.flood) for (const n of nodes) if (isFlooded(def.flood, seed, dungeon, depth, n)) n.flooded = true;
   const boss = grid[rows - 1]?.[0] as MapNode;
   return { dungeon, depth, seed: seed >>> 0, rows, nodes, bossId: boss.id };
+}
+
+/** Chance in percent that a room of a level stands under water (`DungeonDef.flood`, ADR 0029). */
+export function floodChance(flood: FloodDef, depth: number): number {
+  return Math.max(0, Math.min(flood.maxPct, flood.chancePct + flood.perDepthPct * (Math.max(1, Math.floor(depth)) - 1)));
+}
+
+function isFlooded(flood: FloodDef, seed: number, dungeon: DungeonId, depth: number, n: MapNode): boolean {
+  if (n.row === 0 || flood.never.includes(n.type)) return false;
+  return hashSeed(seed >>> 0, 'flood', dungeon, depth, n.id) % 100 < floodChance(flood, depth);
 }
 
 /** How many existing edges between these rows an edge from upper column `i` to lower column `k` would cross. */

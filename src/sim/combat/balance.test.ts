@@ -84,7 +84,7 @@ describe('every level of both dungeons at its intended tier (balance pass 2, #33
   }, 180_000);
 
   it('the tiers of the table are the tuned levels of the depths (`tunedLevel`, ruling #958)', () => {
-    const level = { starter: 1, l4: 4, l8: 8, l12: 12 } as const;
+    const level = { starter: 1, l4: 4, l8: 8, l12: 12, l16: 16 } as const;
     for (const row of TIER_ROWS) {
       for (const kind of row.kinds) {
         const tuned = tunedLevel(row.dungeon, row.depth, kind === 'boss' ? 'boss' : 'rooms');
@@ -94,6 +94,7 @@ describe('every level of both dungeons at its intended tier (balance pass 2, #33
     }
     expect([1, 2, 3, 4, 5].map((d) => tunedLevel('ossuary', d))).toEqual([1, 8, 12, 16, 20]);
     expect([1, 2, 3, 4].map((d) => tunedLevel('crimson_cathedral', d))).toEqual([8, 12, 16, 20]);
+    expect([1, 2, 3, 4].map((d) => tunedLevel('drowned_abbey', d))).toEqual([12, 16, 20, 24]);
     expect(tunedLevel('ossuary', 1, 'boss')).toBe(4);
     expect(tunedLevel('ossuary', 99)).toBe(60);
   });

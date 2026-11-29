@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BODY_PLAN_PARTS, BOSSES, CATHEDRAL_ENEMIES, DUNGEON_BOSSES, ELITES, MVP_DUNGEONS, OSSUARY_ENEMIES, STAT_KEYS } from '../ids';
+import { ABBEY_ENEMIES, BODY_PLAN_PARTS, BOSSES, CATHEDRAL_ENEMIES, DUNGEONS, DUNGEON_BOSSES, ELITES, MVP_DUNGEONS, OSSUARY_ENEMIES, STAT_KEYS } from '../ids';
 import type { CreatureId } from '../ids';
 import { findLootTable } from '../items';
 import { findSkill } from '../skills';
@@ -15,17 +15,58 @@ function allSkillIds(def: EnemyDef): string[] {
 }
 
 describe('enemy registry (GDD §9.2)', () => {
-  it('defines the 12 MVP enemies, 6 bosses, the mimic and the bone thrall', () => {
-    const mvpBosses = MVP_DUNGEONS.flatMap((d) => [...DUNGEON_BOSSES[d]]);
-    const wanted: CreatureId[] = [...OSSUARY_ENEMIES, ...CATHEDRAL_ENEMIES, ...mvpBosses, 'mimic', 'summoned_bone_thrall'];
+  it('defines the 16 enemies of the three dungeons, their 7 bosses, the mimic and the bone thrall', () => {
+    const bosses = DUNGEONS.flatMap((d) => [...DUNGEON_BOSSES[d]]);
+    const wanted: CreatureId[] = [...OSSUARY_ENEMIES, ...CATHEDRAL_ENEMIES, ...ABBEY_ENEMIES, ...bosses, 'mimic', 'summoned_bone_thrall'];
     expect(ENEMY_DEFS.map((d) => d.id).sort()).toEqual([...wanted].sort());
     for (const id of wanted) expect(getEnemy(id).id).toBe(id);
     for (const id of ELITES) expect(getEnemy(id).tier).toBe('elite');
-    for (const id of mvpBosses) expect(getEnemy(id).tier).toBe('boss');
-    // Post-MVP creatures have ids but no defs.
-    expect(findEnemy('tidebound_abbess')).toBeUndefined();
-    expect(() => getEnemy('fishman')).toThrow();
-    expect(BOSSES).toContain('tidebound_abbess');
+    for (const id of bosses) expect(getEnemy(id).tier).toBe('boss');
+    expect([...bosses].sort()).toEqual([...BOSSES].sort());
+    expect(findEnemy('nope')).toBeUndefined();
+    expect(() => getEnemy('nope' as CreatureId)).toThrow();
+  });
+
+  it('the Drowned Abbey (ADR 0029): aquatic, its elite on a body of its own, its skills drown, net, coil and douse', () => {
+    for (const id of ABBEY_ENEMIES) {
+      const def = getEnemy(id);
+      expect(def.tags, id).toContain('aquatic');
+      // what the drowned are: cold does little to them, lightning a great deal, and a wet hide burns badly
+      expect(def.stats.resistFrost ?? 0, id).toBeGreaterThan(0);
+      expect(def.stats.resistShock ?? 0, id).toBeLessThan(0);
+      expect(def.stats.resistFire ?? 0, id).toBeGreaterThan(0);
+    }
+    const eel = getEnemy('eel_horror');
+    expect(eel.tier).toBe('elite');
+    expect(eel.bodyPlan).toBe('boss');
+    expect(eel.parts.map((p) => p.id)).toEqual(['head', 'torso', 'maw', 'tail', 'tentacle']);
+    expect(eel.parts.some((p) => p.role === 'arm')).toBe(false);
+    const effectsOf = (id: string) => findSkill(id)?.effects ?? [];
+    for (const id of ['enemy_drag_under', 'enemy_pull_under', 'enemy_undertow', 'enemy_deluge']) {
+      expect(effectsOf(id).some((e) => e.kind === 'status' && e.status === 'drowning'), id).toBe(true);
+    }
+    for (const id of ['enemy_cast_net', 'enemy_constrict']) {
+      expect(effectsOf(id).some((e) => e.kind === 'buff' && e.positive === false && e.bonus.modifiers?.every((m) => m.value < 0)), id).toBe(true);
+    }
+    for (const id of ['enemy_call_the_tide', 'enemy_flood_the_nave', 'enemy_deluge']) {
+      expect(effectsOf(id).some((e) => e.kind === 'light' && e.amount < 0 && e.to === 'self'), id).toBe(true);
+    }
+  });
+
+  it('the Tidebound Abbess is the boss of every level of the abbey and brings a phase more each time', () => {
+    const abbess = getEnemy('tidebound_abbess');
+    expect([...DUNGEON_BOSSES.drowned_abbey]).toEqual(['tidebound_abbess']);
+    for (let depth = 1; depth <= 7; depth++) expect(bossOfDepth('drowned_abbey', depth)).toBe('tidebound_abbess');
+    expect(abbess.phases?.map((p) => p.minLevel ?? 1)).toEqual([1, 2, 3]);
+    expect(abbess.phases?.map((p) => p.form)).toEqual(['high_tide', 'pearl', 'deluge']);
+    // gated phases come last in every boss's list, in rising order: the phases in force are a prefix
+    for (const def of ENEMY_DEFS) {
+      let last = 1;
+      for (const p of def.phases ?? []) {
+        expect(p.minLevel ?? 1, def.id).toBeGreaterThanOrEqual(last);
+        last = p.minLevel ?? 1;
+      }
+    }
   });
 
   it('body plans: parts sum to 100, vital parts exist, non-boss plans use the canonical part ids', () => {
@@ -117,8 +158,8 @@ describe('encounter tables', () => {
     expect(() => getEncounter('nope')).toThrow();
   });
 
-  it('serve every MVP dungeon, kind and depth, including the endless depths', () => {
-    for (const dungeon of MVP_DUNGEONS) {
+  it('serve every dungeon, kind and depth, including the endless depths', () => {
+    for (const dungeon of DUNGEONS) {
       for (let depth = 1; depth <= 9; depth++) {
         expect(encountersFor(dungeon, depth, 'combat').length, `${dungeon} combat ${depth}`).toBeGreaterThanOrEqual(3);
         expect(encountersFor(dungeon, depth, 'elite').length, `${dungeon} elite ${depth}`).toBeGreaterThanOrEqual(1);
@@ -130,8 +171,8 @@ describe('encounter tables', () => {
         for (const e of encountersFor(dungeon, depth, 'elite')) expect(e.enemies.some((c) => getEnemy(c.id).tier === 'elite')).toBe(true);
       }
       expect(bossOfDepth(dungeon, 4)).toBe(DUNGEON_BOSSES[dungeon][0]);
-      expect(bossOfDepth(dungeon, 6)).toBe(DUNGEON_BOSSES[dungeon][2]);
     }
+    for (const dungeon of MVP_DUNGEONS) expect(bossOfDepth(dungeon, 6)).toBe(DUNGEON_BOSSES[dungeon][2]);
     // More enemies deeper down.
     const size = (depth: number): number => Math.max(...encountersFor('ossuary', depth, 'combat').map((e) => e.enemies.length));
     expect(size(3)).toBe(4);

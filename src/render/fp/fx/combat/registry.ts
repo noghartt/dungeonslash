@@ -34,6 +34,8 @@ export const EFFECTS = {
   regen: ['orbit', 'teal'],
   hallowed: ['orbit', 'gold'],
   frenzy: ['orbit', 'blood'],
+  // post-MVP drowned abbey (ADR 0029): black water closing round the bearer
+  drowning: ['orbit', 'teal'],
   cursed: ['orbit', 'violet'],
   slash: ['cut', 'blood'],
   pierce: ['puncture', 'blood'],

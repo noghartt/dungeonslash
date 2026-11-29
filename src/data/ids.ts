@@ -145,6 +145,8 @@ export const STATUSES = [
   'regen',
   'hallowed',
   'frenzy',
+  // --- post-MVP drowned abbey (ADR 0029): held under black water by a creature of the abbey ---
+  'drowning',
 ] as const;
 export type StatusId = (typeof STATUSES)[number];
 
@@ -677,7 +679,11 @@ export const TREE_START_NODES = {
 
 export const DUNGEONS = ['ossuary', 'crimson_cathedral', 'drowned_abbey'] as const;
 export type DungeonId = (typeof DUNGEONS)[number];
-/** `drowned_abbey` is post-MVP: ids exist, content does not have to. */
+/**
+ * The two dungeons of the MVP. `drowned_abbey` came after it (ADR 0029): it is a full dungeon now, opened by
+ * `DungeonDef.unlock`; this list still means "the first two" (the unlock chain of `recordBossKill`, the bot's
+ * default choice of where to go, the MVP data tests).
+ */
 export const MVP_DUNGEONS = ['ossuary', 'crimson_cathedral'] as const satisfies readonly DungeonId[];
 
 export const ROOM_TYPES = [
@@ -738,7 +744,8 @@ export const ABBEY_ENEMIES = ['drowned_monk', 'fishman', 'eel_horror', 'abyssal_
 export const ENEMIES = [...OSSUARY_ENEMIES, ...CATHEDRAL_ENEMIES, ...ABBEY_ENEMIES] as const;
 export type EnemyId = (typeof ENEMIES)[number];
 
-export const ELITES = ['grave_knight', 'executioner'] as const satisfies readonly EnemyId[];
+// --- post-MVP drowned abbey (ADR 0029): `eel_horror` is the abbey's elite (appended) ---
+export const ELITES = ['grave_knight', 'executioner', 'eel_horror'] as const satisfies readonly EnemyId[];
 export type EliteId = (typeof ELITES)[number];
 
 /** GDD §9.2 bosses, in level order per dungeon. */

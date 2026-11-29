@@ -529,6 +529,9 @@ export interface StatusDef {
   skipsTurn?: boolean;
   /** Stays on the hero after the fight until treated (`bleed`, `blight`). */
   persistent?: boolean;
+  // --- post-MVP drowned abbey (ADR 0029) ---
+  /** Stress the HERO gains at the start of each own turn while it lasts (`drowning`: panic). Creatures have no stress bar. */
+  tickStress?: number;
 }
 
 // ===============================================================================================================
@@ -1318,6 +1321,13 @@ export interface BossPhaseDef {
   skills?: EnemySkillUse[];
   /** HP restored on transformation, percent of max. */
   healPct?: number;
+  // --- post-MVP drowned abbey (ADR 0029) ---
+  /**
+   * The phase exists only for a boss of at least this level (level = dungeon depth): a boss that returns on deeper
+   * levels brings phases the first meeting did not have (`tidebound_abbess`). Gated phases must come LAST in the
+   * list (data test), so the phases in force are always a prefix of it. Omitted = always.
+   */
+  minLevel?: number;
 }
 
 export interface EnemyDef {
@@ -1908,6 +1918,35 @@ export interface DungeonDef {
    */
   recommendedLevel?: number | IntRange;
   dangerTier?: 1 | 2 | 3 | 4 | 5;
+  // --- post-MVP drowned abbey (ADR 0029) ---
+  /**
+   * What opens the dungeon at the Gate besides `VillageState.unlockedDungeons`: the boss of level `depth` of
+   * `dungeon` has been killed (`VillageState.progress[dungeon] >= depth`). Read through sim/run `isDungeonUnlocked`,
+   * so a save made before the dungeon existed opens it as soon as its progress says so. `hint` is the Gate's line
+   * while it is still locked.
+   */
+  unlock?: { dungeon: DungeonId; depth: number; hint: string };
+  /** Biome rule: rooms of its levels may stand under water (`MapNode.flooded`). Omitted = never. */
+  flood?: FloodDef;
+}
+
+/**
+ * post-MVP drowned abbey (ADR 0029): flooded rooms. A room is flooded with `chancePct` + `perDepthPct` × (depth − 1)
+ * percent (at most `maxPct`), decided per node from the level seed without touching the level's rng stream; room
+ * types in `never` stay dry. Walking into one costs `lightLoss` more light (the torch gutters in the spray; halved by
+ * `lantern_bearer` like the room's own decay), and a fight fought in one gives the hero `bonus` for its length
+ * (`name`, shown as a curse on the run-buff list of the fight).
+ */
+export interface FloodDef {
+  chancePct: number;
+  perDepthPct: number;
+  maxPct: number;
+  never: RoomType[];
+  lightLoss: number;
+  name: string;
+  /** One line for the room's log and the map ("Black water stands knee-deep here."). */
+  text: string;
+  bonus: Bonus;
 }
 
 /**
@@ -1938,6 +1977,11 @@ export interface MapNode {
    * detection roll succeeds on entry; missing = not detected (yet).
    */
   trapDetected?: boolean;
+  /**
+   * post-MVP drowned abbey (ADR 0029): the room stands under water (`DungeonDef.flood`). Set when the level is
+   * generated, shown on the map; missing = dry.
+   */
+  flooded?: boolean;
   /** Layout jitter in −0.5..0.5 cells so the map looks hand-drawn. */
   jx: number;
   jy: number;

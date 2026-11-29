@@ -349,6 +349,7 @@ export const statusColor: Record<StatusId, RampName> = {
   hallowed: 'gold',
   frenzy: 'flesh',
   stun: 'bone',
+  drowning: 'teal',
 };
 /** Actor root between feet; height is measured in game pixels. */
 export function drawStatus(g: PixelBuffer, id: StatusId, x: number, feet: number, h: number, t: number, seed = 1) {

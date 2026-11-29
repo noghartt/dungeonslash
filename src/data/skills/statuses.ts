@@ -168,6 +168,24 @@ export const STATUS_DEFS: readonly StatusDef[] = [
       ],
     },
   },
+  // --- post-MVP drowned abbey (ADR 0029) ---
+  {
+    id: 'drowning',
+    name: 'Drowning',
+    description: 'Held under black water: the lungs burn and the mind goes white. Loses breath at the start of every turn, panics, and fights badly until it tears free.',
+    positive: false,
+    stacking: 'refresh',
+    maxStacks: 1,
+    // suffocation: no armour and no resistance helps against water in the lungs
+    tickDamage: 'blunt',
+    tickStress: 3,
+    bonus: {
+      modifiers: [
+        { target: 'accuracy', kind: 'flat', value: -10 },
+        { target: 'dodge', kind: 'flat', value: -10 },
+      ],
+    },
+  },
 ];
 
 const STATUS_BY_ID = new Map<string, StatusDef>(STATUS_DEFS.map((d) => [d.id, d]));
@@ -196,6 +214,7 @@ export const STATUS_DEFAULT_POTENCY: Record<StatusId, number> = {
   regen: 3,
   hallowed: 1,
   frenzy: 1,
+  drowning: 2,
 };
 
 /** Default tick damage per stack of a bleed by severity (when the effect gives no potency). */

@@ -31,7 +31,7 @@ describe('canonical ids', () => {
     expect(ids.ORIGINS).toHaveLength(4);
     expect(ids.CORE_STAT_KEYS).toHaveLength(29);
     expect(ids.BODY_PARTS).toHaveLength(6);
-    expect(ids.STATUSES).toHaveLength(13);
+    expect(ids.STATUSES).toHaveLength(14); // GDD §4.2's thirteen + `drowning` (ADR 0029)
     expect(ids.AFFLICTIONS).toHaveLength(6);
     expect(ids.VIRTUES).toHaveLength(5);
     expect(ids.NEGATIVE_TRAUMAS).toHaveLength(10);

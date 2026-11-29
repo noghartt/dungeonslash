@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MVP_DUNGEONS } from '../../data/ids';
-import { availableMoves, crossingCount, generateLevel, getNode, revealAhead, validateLevel, varietyProblems } from './level';
+import { DUNGEONS } from '../../data/ids';
+import { getDungeon } from '../../data/dungeons';
+import { availableMoves, crossingCount, floodChance, generateLevel, getNode, revealAhead, validateLevel, varietyProblems } from './level';
 import { lightBand } from './light';
 import type { LevelMap, MapNode } from '../types';
 
@@ -17,7 +18,7 @@ describe('generateLevel', () => {
   });
 
   it('produces valid maps for many seeds, dungeons and depths (incl. endless depths)', () => {
-    for (const dungeon of MVP_DUNGEONS) {
+    for (const dungeon of DUNGEONS) {
       for (let depth = 1; depth <= 8; depth++) {
         for (let seed = 1; seed <= 60; seed++) {
           const map = generateLevel(dungeon, depth, seed * 7919 + depth);
@@ -86,6 +87,42 @@ describe('generateLevel', () => {
     for (const n of map.nodes) if (n.type === 'elite' && n.row <= 3) expect(n.revealed).toBe(true);
     revealAhead(map, 4);
     expect(map.nodes.filter((n) => n.row <= 6).every((n) => n.revealed)).toBe(true);
+  });
+});
+
+describe('flooded rooms (ADR 0029)', () => {
+  it('only the Drowned Abbey floods: about the share its def says, deeper more, never the first row, a camp or the boss', () => {
+    const flood = getDungeon('drowned_abbey').flood!;
+    const share = (depth: number): number => {
+      let wet = 0;
+      let all = 0;
+      for (let seed = 1; seed <= 200; seed++) {
+        const map = generateLevel('drowned_abbey', depth, seed * 31 + depth);
+        expect(validateLevel(map)).toEqual([]);
+        for (const n of map.nodes) {
+          if (n.flooded) {
+            expect(n.row).toBeGreaterThan(0);
+            expect(flood.never).not.toContain(n.type);
+            wet++;
+          }
+          if (n.row > 0 && !flood.never.includes(n.type)) all++;
+        }
+        // the same seed floods the same rooms
+        if (seed <= 5) expect(JSON.stringify(generateLevel('drowned_abbey', depth, seed * 31 + depth))).toBe(JSON.stringify(map));
+      }
+      return (100 * wet) / all;
+    };
+    expect(floodChance(flood, 1)).toBe(flood.chancePct);
+    expect(floodChance(flood, 2)).toBe(flood.chancePct + flood.perDepthPct);
+    expect(floodChance(flood, 99)).toBe(flood.maxPct);
+    const d1 = share(1);
+    const d3 = share(3);
+    expect(Math.abs(d1 - floodChance(flood, 1))).toBeLessThan(4);
+    expect(Math.abs(d3 - floodChance(flood, 3))).toBeLessThan(4);
+    expect(d3).toBeGreaterThan(d1);
+    for (const dungeon of ['ossuary', 'crimson_cathedral'] as const) {
+      for (let seed = 1; seed <= 40; seed++) expect(generateLevel(dungeon, 1 + (seed % 3), seed).nodes.some((n) => 'flooded' in n)).toBe(false);
+    }
   });
 });
 
