@@ -109,16 +109,19 @@ export function carving(id: Carving, ppu: number, ladderHeight = 275): FpSprite 
             [x + w, z + h * 0.72],
             [x + w * 0.67, z + 2],
           ],
-          s[4]!,
+          (px, py) => ramp('stone', 3 + (hash3(px >> 2, py >> 1, x) % 3)),
         );
         d.poly(
           [
             [x - w * 0.8, z + h],
+            [x - w * 0.42, z + h * 1.04],
+            [x - w * 0.36, z + h * 0.88],
+            [x - w * 0.18, z + h * 1.13],
             [x + 1, z + h * 1.3],
             [x + w, z + h * 0.72],
             [x + w * 0.27, z + h * 0.55],
           ],
-          PAL.night[5]!,
+          (px, py) => ramp('stone', 6 + (hash3(px >> 2, py >> 1, x) % 3)),
         );
         d.poly(
           [
@@ -129,7 +132,32 @@ export function carving(id: Carving, ppu: number, ladderHeight = 275): FpSprite 
           ],
           s[2]!,
         );
-        d.line(x - w * 0.8, z + h, x + 1, z + h * 1.3, s[7]!).line(x - 1, z + h * 0.56, x - 3, z + h * 0.22, s[2]!);
+        d.line(x - w * 0.78, z + h, x - w * 0.47, z + h * 1.09, s[8]!).line(
+          x - w * 0.46,
+          z + h * 1.04,
+          x - w * 0.3,
+          z + h * 0.86,
+          s[3]!,
+        );
+        d.line(x - 1, z + h * 0.56, x - 3, z + h * 0.22, s[2]!).line(x - 3, z + h * 0.22, x - 6, z + h * 0.24, s[3]!);
+        for (let j = 0; j < 4; j++)
+          d.line(x - w * 0.67 + j * 3, z + h * 0.67 - j * 0.3, x - w * 0.55 + j * 3, z + h * 0.34, s[3]!);
+        d.dot(x + w * 0.39, z + h * 0.68, s[7]!);
+      }
+      // Jagged perimeter of the collapse: slate spalls and lichen-crusted tracery chips, not a solid plinth.
+      for (let i = 0; i < 12; i++) {
+        const xx = (i % 2 ? 1 : -1) * (28 + (hash3(i, 3, 6) % 27)),
+          zz = hash3(i, 5, 1) % 4;
+        d.poly(
+          [
+            [xx - 3, zz],
+            [xx - 1, zz + 3],
+            [xx + 3, zz + 2],
+            [xx + 4, zz],
+          ],
+          s[4]!,
+        );
+        d.line(xx - 2, zz + 2, xx, zz + 3, s[6]!);
       }
     } else if (id === 'pilgrim_ladder') {
       const rail = (side: number, z: number) => side * 17 + Math.sin(z * 0.033) * 1.6;
@@ -167,17 +195,23 @@ export function carving(id: Carving, ppu: number, ladderHeight = 275): FpSprite 
       d.box(-57, 1, 57, 9, 'steel', 3);
       for (let i = 0; i < 12; i++) {
         const x = -52 + i * 9,
-          z = 29 + (hash3(i, 2, 7) % 17);
+          z = 20 + (hash3(i, 2, 7) % 27),
+          tip = x - 4 + (hash3(i, 7, 3) % 9);
         d.poly(
           [
             [x - 4, 9],
-            [x, z],
+            [tip, z],
             [x + 4, 9],
           ],
           PAL.steel[3]!,
         );
-        d.line(x - 3, 10, x, z, PAL.steel[6]!);
-        if (i % 3 !== 1) d.line(x, z, x + 1, z - 8, PAL.blood[5]!);
+        d.line(x - 3, 10, tip, z, PAL.steel[6]!);
+        d.line(x - 2, 11, x + 3, 12, PAL.rust[4]!);
+        if (i % 3 === 2) d.line(tip, z, tip + 1, z - 8, PAL.blood[5]!);
+        if (i === 6) {
+          d.bar(x - 7, z - 11, x + 6, z - 14, 3, 'bone', 4);
+          d.ell(x - 7, z - 10, 2.4, 2.7, PAL.bone[4]!);
+        }
       }
     }
     return d.sprite();

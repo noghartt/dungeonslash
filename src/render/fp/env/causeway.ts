@@ -3,6 +3,7 @@
 import { PixelBuffer } from '../../pixel/buffer';
 import { ramp, PAL } from '../../pixel/palette';
 import { hash3, valueNoise2 } from '../../pixel/prng';
+import { drawHamlet } from './hamlet';
 import { bayer4 } from '../../pixel/dither';
 let vista: PixelBuffer | undefined;
 export function gravenholdCauseway() {
@@ -29,11 +30,12 @@ export function gravenholdCauseway() {
   for (let y = 24; y < 80; y++)
     for (let x = 274; x < 330; x++) {
       const r = Math.hypot(x - 302, y - 52);
-      if (r < 26 && bayer4(x, y) < (r < 23 ? 0.49 : 0.19)) b.set(x, y, PAL.rust[r < 23 ? 4 : 3]!);
+      if (r < 26 && bayer4(x, y) < (r < 23 ? 0.49 : 0.19)) b.set(x, y, PAL.blood[r < 23 ? 3 : 2]!);
     }
   b.fillEllipse(282, 32, 40, 40, (x, y) => {
     const n = valueNoise2(x / 7, y / 7, 3);
-    return n > 0.71 ? PAL.blood[5]! : n > 0.47 ? PAL.rust[6]! : PAL.rust[7]!;
+    const limb = Math.hypot((x - 308) / 23, (y - 48) / 22);
+    return PAL.blood[limb > 0.93 ? 4 : n > 0.64 && limb > 0.37 ? 5 : limb < 0.64 && n < 0.5 ? 7 : 6]!;
   });
   for (let i = 2; i >= 0; i--)
     for (let x = 0; x < w; x++) {
@@ -114,45 +116,7 @@ export function gravenholdCauseway() {
     const n = valueNoise2(x / 17, y / 6, 3) + 0.38 * valueNoise2(x / 5, y / 3, 4);
     return n > 0.81 ? PAL.night[2]! : n < 0.44 ? c[1]! : c[2]!;
   });
-  for (let i = 0; i < 18; i++) {
-    const side = i % 2 === 0 ? -1 : 1,
-      n = i >> 1,
-      x = 239 + side * (20 + n * n * 2.65 + (hash3(i, 3, 9) % 11)),
-      y = 162 + n * 2.6 - (hash3(i, 2, 7) % 8),
-      width = 7 + n * 2.45 + (hash3(i, 4, 9) % 8);
-    if (i === 11 || i === 14) {
-      tower(x + width * 0.69, y + 8, width * 0.58, width * 1.6, width * 0.74);
-    }
-    b.fillRect(x - width, y - width * 0.45, width * 2, width * 0.8, PAL.rust[1]!);
-    b.fillPolygon(
-      [
-        [x - width - 4, y - width * 0.45],
-        [x - 2, y - width * 1.3],
-        [x + width * 0.8, y - width * 0.82],
-        [x + width + 4, y - width * 0.43],
-      ],
-      c[2]!,
-    );
-    // Shingle courses, timber braces, a limewash gable facing the road.
-    const pts = [
-      [x - width, y - width * 0.45],
-      [x - 2, y - width * 1.23],
-      [x + 2, y - width * 0.47],
-    ] as const;
-    b.fillPolygon(pts, c[4]!);
-    b.line(x - width + 2, y - width * 0.46, x - 2, y - width * 1.12, PAL.rust[1]!);
-    b.line(x - width + 1, y - width * 0.38, x - 2, y + width * 0.25, PAL.rust[3]!);
-    b.line(x, y + width * 0.25, x + width - 2, y - width * 0.38, PAL.rust[3]!);
-    for (let j = 1; j < 4; j++)
-      b.line(x + 2 + j, y - width * (0.52 + j * 0.075), x + width * 0.68 + j, y - width * (0.53 + j * 0.036), c[3]!);
-    b.line(x - width - 4, y - width * 0.45, x - 2, y - width * 1.3, c[5]!);
-    b.fillRect(x + width * 0.37, y - width * 1.34, Math.max(2, width * 0.14), width * 0.6, c[2]!);
-    for (const dx of [-0.5, 0.48]) {
-      const xx = x + width * dx;
-      b.fillRect(xx, y - width * 0.3, Math.max(1, width * 0.18), width * 0.27, PAL.gold[3]!);
-      b.line(xx + 1, y - width * 0.13, xx + width * 0.18, y - width * 0.13, c[2]!);
-    }
-  }
+  drawHamlet(b);
   const hy = 149;
   for (let y = 163; y < h; y++) {
     const d = y - hy,

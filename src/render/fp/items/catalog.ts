@@ -12,7 +12,7 @@ function specimen(id: ItemBaseId, options: ItemArtOptions = {}, inspect = false,
   return {
     w: d.size.w * CELL * scale,
     h: d.size.h * CELL * scale,
-    label: (label ?? d.name).replace(/['’]/g, ''),
+    label: (label ?? d.name).normalize('NFD').replace(/[\u0300-\u036f'’]/g, ''),
     art: () => (inspect ? drawItemInspect(id, options) : drawItemIcon(id, options)),
   };
 }

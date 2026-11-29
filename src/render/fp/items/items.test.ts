@@ -36,12 +36,19 @@ describe('inventory forge', () => {
     expect(icons.at(-1)!.bounds()!.y).toBeGreaterThan(icons[0]!.bounds()!.y + 6);
   });
   it('every named relic has its own rendering, and loose curios are not fallback tiles', () => {
+    const signatures = new Set<string>();
     for (const r of RELICS) {
       const g = drawItemIcon(r.baseId, { relicId: r.id });
+      const base = drawItemIcon(r.baseId);
       expect(
-        g.data.some((c, i) => c !== drawItemIcon(r.baseId).data[i]),
+        g.data.some((c, i) => c !== base.data[i]),
         r.id,
       ).toBe(true);
+      const bounds = g.bounds()!;
+      expect(bounds.x >= 1 && bounds.y >= 1 && bounds.x + bounds.w < g.w && bounds.y + bounds.h < g.h, r.id).toBe(true);
+      const key = Buffer.from(g.data.buffer).toString('base64');
+      expect(signatures.has(key), r.id).toBe(false);
+      signatures.add(key);
     }
     for (const id of [
       'saints_last_breath',

@@ -24,10 +24,13 @@ import {
   type PropId,
 } from './index';
 
+import { ROOM_TYPES } from '../../../data/ids';
+import { aisle } from './pavements';
 import { gravenholdCauseway } from './causeway';
-import { ATLAS_SCENES, AMBIENCE_STUDIES } from '../scenes/rooms-atlas';
+import { ATLAS_SCENES, AMBIENCE_STUDIES, BATTLE_LANE_STUDY } from '../scenes/rooms-atlas';
 import { renderScene } from '../scenes/scene';
 import { abbeyTextures, ABBEY_TEXTURE_IDS } from './abbey';
+import { fitting, FITTINGS } from '../scenes/rooms-furnishings';
 import { carving } from '../scenes/rooms-carvings';
 
 const allTextures = (): Record<string, FpTexture> => ({ ...ossuaryTextures(), ...cathedralTextures(), ...abbeyTextures() });
@@ -138,7 +141,9 @@ const CAT_LIT = CATHEDRAL_TEXTURE_IDS;
 
 export const fpCatalogEntries: GalleryEntry[] = [
   {id:'gravenhold_causeway',label:'Gravenhold · the drowned road to the candle gate',group:'rooms',w:FP_W,h:FP_H,scale:1,draw:ctx=>putBuffer(ctx,gravenholdCauseway())},
-  ...[...ATLAS_SCENES,...AMBIENCE_STUDIES].map((s): GalleryEntry => ({id:s.id,label:s.label,group:'rooms',w:FP_W,h:FP_H,scale:1,draw:(ctx,t)=>putBuffer(ctx,renderScene(s,t))})),
+  ...[...ATLAS_SCENES,...AMBIENCE_STUDIES,BATTLE_LANE_STUDY].map((s): GalleryEntry => ({id:s.id,label:s.label,group:'rooms',w:FP_W,h:FP_H,scale:1,draw:(ctx,t)=>putBuffer(ctx,renderScene(s,t))})),
+  {id:'processional_pavements',group:'textures',label:'Room pavements · flagstones, treadles, timber causeways, gold inlay and ladder steps',w:64*6,h:128,scale:2,draw(ctx){const sheet=new PixelBuffer(64*6,128).clear(PAL.stone[1]!);ROOM_TYPES.forEach((r,i)=>sheet.blit(aisle(ossuaryTextures().flagstone,r).buf,(i%6)*64,Math.floor(i/6)*64));putBuffer(ctx,sheet);}},
+  ...FITTINGS.map((id):GalleryEntry=>{const buf=fitting(id,120).buf;return {id,group:'props',label:id.replaceAll('_',' '),w:buf.w,h:buf.h,scale:2,draw:ctx=>putBuffer(ctx,buf)};}),
   ...(['tide_bell','stake_bed','scriptorium','pilgrim_ladder','fallen_masonry'] as const).map((id): GalleryEntry => {const buf=carving(id,120).buf;return {id,label:id.replaceAll('_',' '),group:'props',w:buf.w,h:buf.h,scale:2,draw:ctx=>putBuffer(ctx,buf)};}),
   {
     id: 'ossuary_sample_wall',
