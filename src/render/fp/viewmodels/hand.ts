@@ -698,6 +698,8 @@ export function drawHand(s: Solid, H: Mat, pose: HandPose, look: ArmLook): void 
     [3.0 + pad, 3.5 + pad, 4.25 + pad, 4.3 + pad, 3.95 + pad],
     { seg: 14, squash: 0.36, up: [0, 0, -1], capA: false },
   );
+  // the wrist: a flattened knob that carries the forearm into the hand (no peg seam where the two tubes meet)
+  s.ball(chain(H, translate(0, -5.0, -0.1)), skin.palm, 3.25 + pad, { sy: 0.9, sz: 0.72, seg: 10 });
   // heel of the thumb
   s.ball(chain(H, translate(2.6, -1.6, -0.9)), skin.palm, 1.9 + pad, { sy: 1.5, sz: 0.8, seg: 8 });
   const ordered = [3, 2, 1, 0];
@@ -987,7 +989,7 @@ function sleeveMaterial(look: ArmLook, lenCm: number): { m: Material; r0: number
  * `cut` (0..1) ends it early: a stump at that fraction of the forearm.
  */
 export function drawForearm(s: Solid, H: Mat, elbow: V3, look: ArmLook, cut = 1): { end: V3; dir: V3; radius: number } {
-  const wrist = xf(H, WRIST);
+  const wrist = xf(H, [WRIST[0], WRIST[1] + 0.6, WRIST[2]]);
   const full = sub(wrist, elbow);
   const L = len(full);
   const dir = norm(full);

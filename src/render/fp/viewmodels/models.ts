@@ -1179,6 +1179,16 @@ const kiteShield: ModelSpec = {
           woodGrain(q as Paint, item.seed + plank);
           p.l = q.l + (noise3(plank, 5, item.seed) - 0.5) * 0.14;
           if (line(rep(p.u + 40, 6.4), 0.09, p.px)) p.l -= 0.32;
+          // two riveted iron cross-straps and the plank nails
+          for (const sy of [-2, -36]) {
+            if (Math.abs(p.v - sy) < 1.3 && d > 1.7) {
+              p.ramp = iron.ramp;
+              p.l += line(Math.abs(p.v - sy) - 1.2, 0.08, p.px) ? -0.3 : 0.04;
+              if (rep(p.u + 40, 6.4) > 2.7 && rep(p.u + 40, 6.4) < 3.7 && Math.abs(p.v - sy) < 0.5) p.l += 0.4;
+              rust(p, item.wear * 0.8, item.seed + 15);
+            }
+          }
+          if (rep(p.v + 60, 9) < 0.6 && Math.abs(rep(p.u + 40, 6.4) - 3.2) < 0.4) p.l += 0.3;
           if (p.v < -22 && p.v > -27.5 && d > 2.5) {
             p.ramp = RAMP.parchment;
             p.l += 0.1;
@@ -1273,10 +1283,11 @@ function firearm(c: ModelCtx, g: GunSpec): ModelMarks {
   } }), 3.3, 1.35, 0.3, 0.2);
   s.part();
   const cock = chain(W, translate(3.4, by + 0.6, -2.15), euler(0, 0, 38 - c.fired * 62));
-  s.tube(cock, iron, [[0, 0, 0], [-0.9, 2.2, 0], [-0.2, 4.2, 0], [1.3, 4.9, 0]], [0.75, 0.55, 0.5, 0.6], { seg: 5, squash: 0.55 });
-  s.box(chain(cock, translate(2.0, 4.8, 0)), mat(RAMP.obsidian, { spec: 20 }), 0.8, 0.45, 0.4);
+  const dark = fitting(item, { ramp: RAMP.iron, spec: 10 });
+  s.tube(cock, dark, [[0, 0, 0], [-0.7, 1.7, 0], [-0.1, 3.1, 0], [1.1, 3.6, 0]], [0.7, 0.5, 0.45, 0.5], { seg: 5, squash: 0.55 });
+  s.box(chain(cock, translate(1.7, 3.5, 0)), mat(RAMP.obsidian, { spec: 20 }), 0.7, 0.4, 0.4);
   s.part();
-  s.box(chain(W, translate(7.2, by + 1.3, -2.0), euler(0, 0, c.fired * 55 - 6)), iron, 0.35, 1.5, 0.55);
+  s.box(chain(W, translate(7.2, by + 1.0, -2.0), euler(0, 0, c.fired * 55 - 6)), dark, 0.3, 1.2, 0.5);
   s.lathe(chain(W, translate(6.6, by + 0.2, -2.1)), brass, [[-0.4, 0.01], [-0.3, 0.8], [0.15, 0.95], [0.2, 0.5]], { seg: 6 });
   // trigger guard and trigger
   s.part();
