@@ -15,7 +15,7 @@ import { carriedItems } from '../../sim/inventory';
 import { baseOf, itemName } from '../../sim/items';
 import { computeStats, scrollSlotsFromInt, statBreakdown } from '../../sim/stats';
 import type { Hero, ItemInstance } from '../../sim/types';
-import { hideTooltip, showTooltip } from '../base';
+import { showTooltip, tipHandlers } from '../base';
 import { drag } from './drag';
 import { GridView } from './grid-view';
 import { ItemArt, ItemTile, fitScale } from './item-tile';
@@ -60,8 +60,8 @@ const DOLL: Record<EquipSlot, [number, number, number, number]> = {
 export const DOLL_W = 126;
 export const DOLL_H = 248;
 
-function hint(el: Element, title: string, text: string): void {
-  showTooltip(el, <div class="inv-tip inv-tip--small">{text}</div>, title, el);
+function hint(el: Element, title: string, text: string, touch?: { x: number; y: number }): void {
+  showTooltip(el, <div class="inv-tip inv-tip--small">{text}</div>, title, el, touch ? { touch } : {});
 }
 
 interface SlotProps {
@@ -128,10 +128,7 @@ function EquipSlotView({ hero, slot, box }: SlotProps) {
       data-testid={`equip-slot-${slot}`}
       data-item={item?.id}
       data-state={blocked ? 'blocked' : unusable ? 'unusable' : item ? 'full' : 'empty'}
-      onPointerEnter={(e) => {
-        if (!item && !d) hint(e.currentTarget, title, note);
-      }}
-      onPointerLeave={(e) => hideTooltip(e.currentTarget)}
+      {...tipHandlers((el, touch) => hint(el, title, note, touch), { enabled: () => !item && !drag.peek() })}
     >
       {body}
       {unusable && <span class="inv-slot__cross" />}
@@ -177,8 +174,7 @@ export function ProstheticSockets({ hero }: { hero: Hero }) {
             data-testid={`prosthetic-${socket}`}
             data-state={st.state}
             data-ready={fits ? 'true' : undefined}
-            onPointerEnter={(e) => hint(e.currentTarget, SOCKET_LABELS[socket], text)}
-            onPointerLeave={(e) => hideTooltip(e.currentTarget)}
+            {...tipHandlers((el, touch) => hint(el, SOCKET_LABELS[socket], text, touch))}
           >
             <Blit source={silhouette(SOCKET_SIL[socket], fill, light)} />
           </div>
@@ -270,11 +266,7 @@ export function ScrollSlots({ class: cls }: { class?: string }) {
             data-testid={`scroll-slot-${i}`}
             data-item={it?.id}
             data-state={sealed ? 'sealed' : it ? 'full' : 'empty'}
-            onPointerEnter={(e) => {
-              if (d) return;
-              if (!it) hint(e.currentTarget, `Scroll slot ${i + 1}`, sealed ? seal.reason : 'Drop a scroll or tome here to prepare it (village or a Rest room).');
-            }}
-            onPointerLeave={(e) => hideTooltip(e.currentTarget)}
+            {...tipHandlers((el, touch) => hint(el, `Scroll slot ${i + 1}`, sealed ? seal.reason : 'Drop a scroll or tome here to prepare it (village or a Rest room).', touch), { enabled: () => !it && !drag.peek() })}
           >
             {it ? <ItemTile item={it} slot w={26} h={26} {...(sealed ? { tip: { warning: seal.reason } } : {})} /> : <Blit source={silhouette('scroll')} class="inv-slot__sil" />}
             {sealed && <Blit source={silhouette('lock', '#5c0c14', '#a11b1f')} class="inv-slot__seal" />}

@@ -19,10 +19,10 @@ import { heroLook, heroPortraitCanvas } from '../../render/sprites';
 import type { HeroLook } from '../../render/sprites';
 import type { BattleView, Snapshot, ViewCombatant } from '../../render/scenes/battle';
 import type { Body, ItemInstance } from '../../sim/types';
-import { Button, Icon, Tooltip } from '../base';
+import { Button, Icon, Tooltip, inputKind } from '../base';
 import { dollThumb, dollThumbRect } from '../equipment/figure/doll-canvas';
 import { figureLook } from '../equipment/figure/look';
-import { useEquipmentHotkey } from '../equipment/hotkey';
+import { openEquipment, useEquipmentHotkey } from '../equipment/hotkey';
 import { Tip } from './tip';
 import { ItemTooltip } from '../inventory';
 import { StatusIcons } from './plates';
@@ -81,6 +81,7 @@ function BodyFigure({ hero, snap }: { hero: ViewCombatant; snap: Snapshot }) {
             <button
               type="button"
               class={`bt-body__part bt-body__part--${state}`}
+              data-tip-tap=''
               style={{ left: `${x - 1}px`, top: `${y - 1}px`, width: `${w}px`, height: `${h}px` }}
               data-testid={`battle-hero-part-${part}`}
               data-hp={p.hp}
@@ -163,7 +164,8 @@ function HeroPanel({ hero, view, snap }: { hero: ViewCombatant; view: BattleView
   const worst = hero.parts.filter((p) => partState(p) !== 'healthy').map((p) => partLine(p, PART_NAMES[p.id as BodyPartId] ?? p.name));
   return (
     <div class={`bt-box bt-hero ${hero.deathsDoor ? 'bt-hero--door' : ''}`} data-testid="battle-hero" data-deathsdoor={hero.deathsDoor ? 'true' : 'false'}>
-      <div class="bt-hero__portrait" data-testid="battle-hero-portrait">
+      {/* the E key's Equipment tab, for a finger (or a click): the hero's own face */}
+      <div class="bt-hero__portrait" data-testid="battle-hero-portrait" role="button" title="Equipment (E)" onClick={() => openEquipment()}>
         <Icon source={heroPortraitCanvas(portraitLook(snap, hero, view), { size: 48 })} />
       </div>
       <div class="bt-hero__name">
@@ -277,7 +279,7 @@ function Kit({ hero, snap, over }: { hero: ViewCombatant; snap: Snapshot; over: 
           const usable = !!base?.consumable?.usableIn.includes('combat');
           const queued = queue.some((q) => q.kind === 'useBeltItem' && q.slot === i);
           return (
-            <Tip key={item.id} content={<ItemTooltip item={item} compare={false} caption={usable ? 'Click: use it on your next turn.' : 'Not something to use in a fight.'} />}>
+            <Tip key={item.id} content={<ItemTooltip item={item} compare={false} caption={usable ? `${inputKind.value === 'touch' ? 'Tap' : 'Click'}: use it on your next turn.` : 'Not something to use in a fight.'} />}>
               <button
                 type="button"
                 class={`bt-slot ${usable ? '' : 'bt-slot--off'} ${queued ? 'bt-slot--queued' : ''}`}
@@ -324,7 +326,7 @@ function Kit({ hero, snap, over }: { hero: ViewCombatant; snap: Snapshot; over: 
                       {slot.blood > 0 ? ` ${slot.blood} HP` : ''}
                     </span>
                   </div>
-                  {block ? <p class="bt-tip__bad">{block}</p> : <p class="bt-tip__gold">Click: cast it on your next turn.</p>}
+                  {block ? <p class="bt-tip__bad">{block}</p> : <p class="bt-tip__gold">{inputKind.value === 'touch' ? 'Tap' : 'Click'}: cast it on your next turn.</p>}
                 </div>
               }
             >

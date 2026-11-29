@@ -3,10 +3,14 @@
  * exploration HUD, the rooms you may enter next with what entering costs, and a legend. Which rooms are reachable
  * comes from `availableMoves` (sim); a click calls `game.moveTo(id)`.
  *
+ * Touch: the first tap on a chart node shows what it is and what entering costs (its tip, the node lit); a second tap
+ * on a reachable node enters it. The rows of the path panel are labelled actions: a tap enters, a long press tips.
+ *
  * Test ids: `screen-level_map` (host), `map-chart`, `map-node-<id>` (data-state current|reachable|visited|known|
  * fled|unknown, data-type = the room type shown or `unknown`, data-row), `map-move-<id>`, `map-return-bell` (+ `return-bell-*`),
  * `map-legend`, `map-path`.
  */
+import { effect } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { registerScene } from '../../app/scenes';
 import { game } from '../../app/game';
@@ -23,7 +27,7 @@ import { mapView, setMapView } from '../../render/scenes/map/view';
 import { availableMoves } from '../../sim/dungeon';
 import type { RoomType } from '../../data/ids';
 import type { GameState } from '../../sim/types';
-import { Button, Icon, Panel, hideTooltip, showTooltip } from '../base';
+import { Button, Icon, Panel, hideTooltip, isTouch, pressGesture, recentTouch, showTooltip, tooltip, touchTip, touchTipOf, viewPoint } from '../base';
 import { ReturnBell } from '../run/bell';
 import { RunHud } from '../run/hud';
 import { BAND_NAMES, ROOM_TYPES, plural } from '../run/labels';
@@ -90,14 +94,35 @@ function ChartHits({ chart }: { chart: Chart }) {
             aria-label={nodeTitle(n)}
             disabled={!enterable}
             onPointerEnter={(e) => {
+              if (isTouch(e)) return;
               setMapView({ hover: n.id });
               showTooltip(e.currentTarget, <NodeTip n={n} s={state.peek()} />, nodeTitle(n), e.currentTarget);
             }}
             onPointerLeave={(e) => {
+              if (isTouch(e)) return;
               if (mapView.peek().hover === n.id) setMapView({ hover: null });
               hideTooltip(e.currentTarget);
             }}
+            onPointerDown={(e) => {
+              const el = e.currentTarget;
+              const picked = touchTipOf(el);
+              const pick = (x: number, y: number): void => {
+                setMapView({ hover: n.id });
+                showTooltip(el, <NodeTip n={n} s={state.peek()} />, nodeTitle(n), el, { touch: viewPoint(x, y) });
+              };
+              pressGesture(e, {
+                onHold: pick,
+                onTap: (x, y) => {
+                  if (!picked) return pick(x, y);
+                  hideTooltip(el);
+                  if (enterable) game.moveTo(n.id);
+                  else setMapView({ hover: null });
+                },
+              });
+            }}
             onClick={(e) => {
+              // a finger's taps are answered on pointerup (above): first look, then go
+              if (recentTouch()) return;
               hideTooltip(e.currentTarget);
               if (enterable) game.moveTo(n.id);
             }}
@@ -131,12 +156,21 @@ function PathPanel({ chart, s }: { chart: Chart; s: GameState }) {
               class="map-move"
               data-testid={`map-move-${n.id}`}
               onPointerEnter={(e) => {
+                if (isTouch(e)) return;
                 setMapView({ hover: n.id });
                 showTooltip(e.currentTarget, <NodeTip n={n} s={state.peek()} />, nodeTitle(n), e.currentTarget);
               }}
               onPointerLeave={(e) => {
+                if (isTouch(e)) return;
                 if (mapView.peek().hover === n.id) setMapView({ hover: null });
                 hideTooltip(e.currentTarget);
+              }}
+              onPointerDown={(e) => {
+                const el = e.currentTarget;
+                touchTip(e, el, (at) => {
+                  setMapView({ hover: n.id });
+                  showTooltip(el, <NodeTip n={n} s={state.peek()} />, nodeTitle(n), el, { touch: at });
+                }, 'hold');
               }}
               onClick={() => game.moveTo(n.id)}
             >
@@ -194,6 +228,14 @@ export function LevelMapScreen(_props: ScreenProps) {
   const moves = r && r.status === 'map' ? availableMoves(r.map, r.position) : [];
   const chart = r ? layoutChart(r.map, r.position, moves) : null;
   useEffect(() => () => hideTooltip(), []);
+  // a finger's pick lasts as long as its tip: a press elsewhere takes both down
+  useEffect(
+    () =>
+      effect(() => {
+        if (tooltip.value === null && recentTouch(5000) && mapView.peek().hover !== null) setMapView({ hover: null });
+      }),
+    [],
+  );
   if (!r || !chart) {
     // skeleton (sim stubbed): the placeholder flow keeps the shell walkable
     return (

@@ -15,6 +15,7 @@ import { computeStats } from '../../sim/stats';
 import { describeSpell } from '../../sim/combat';
 import type { Hero, InstanceId, ItemInstance } from '../../sim/types';
 import { activeShop, compareHeld } from './feedback';
+import { inputKind } from '../base';
 import { sellPrice } from '../../sim/village';
 import { KIND_LABELS, SLOT_LABELS } from './labels';
 
@@ -268,7 +269,8 @@ export function ItemTooltip({ item, itemId, price, compare = true, caption, warn
   const slots = base.slots ?? [];
   const mine = hero ? equippedSlotOf(hero, it.id) : null;
   const others = compare && hero && !mine ? slots.map((sl) => hero.inventory.equipment[sl]).filter((x): x is ItemInstance => !!x && x.id !== it.id) : [];
-  const showCompare = others.length > 0 && compareHeld.value;
+  // no Shift on a phone: a finger's tooltip compares at once
+  const showCompare = others.length > 0 && (compareHeld.value || inputKind.value === 'touch');
   // on a shop screen an owned item says what this shop pays for it (shops pay a share of the value)
   const shop = activeShop.value;
   let sells: number | null = null;

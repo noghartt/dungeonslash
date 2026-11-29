@@ -3,11 +3,12 @@
  * anchors the box to that span, which is nowhere near a child that is absolutely positioned (plates over heads,
  * parts of the body diagram). `<Tip>` puts the handlers on the element itself, keeps the text current while the
  * pointer rests on it (HP changes under the cursor) and takes the tooltip down when the element goes away.
+ * Touch: a tap shows it on an element that does nothing on tap, a long press on a live button (belt, scrolls).
  */
 import { cloneElement } from 'preact';
 import type { ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { hideTooltip, showTooltip, tooltip } from '../base';
+import { hideTooltip, isTouch, recentTouch, showTooltip, tooltip, touchTip, touchTipOf } from '../base';
 
 export interface TipProps {
   title?: ComponentChildren;
@@ -25,11 +26,24 @@ export function Tip({ title, content, children }: TipProps) {
   // while it is showing, follow the fight
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el && tooltip.peek()?.owner === el) showTooltip(el, content, title, el);
+    const t = tooltip.peek();
+    if (el && t?.owner === el) showTooltip(el, content, title, el, t.touch ? { touch: t.touch } : {});
   });
   useLayoutEffect(() => {
     const el = ref.current;
     return () => hideTooltip(el);
   }, []);
-  return cloneElement(children, { ref, onPointerEnter: show, onPointerLeave: hide, onFocusIn: show, onFocusOut: hide });
+  const own = (children.props as { onPointerDown?: (e: PointerEvent) => void }).onPointerDown;
+  return cloneElement(children, {
+    ref,
+    onPointerEnter: (e: PointerEvent) => !isTouch(e) && show(),
+    onPointerLeave: (e: PointerEvent) => !isTouch(e) && hide(),
+    onPointerDown: (e: PointerEvent) => {
+      own?.(e);
+      const el = ref.current;
+      if (el) touchTip(e, el, (at) => showTooltip(el, content, title, el, { touch: at }), 'auto');
+    },
+    onFocusIn: () => !recentTouch() && show(),
+    onFocusOut: () => !touchTipOf(ref.current) && hide(),
+  });
 }

@@ -8,6 +8,11 @@
  * Drop targets are DOM elements with `data-drop`: `grid` (+ `data-grid`, `data-w`, `data-h`, `data-mode`),
  * `equip` (+ `data-slot`), `scroll` (+ `data-index`), `zone` (+ `data-zone`, see `registerDropZone`).
  * Scrolling containers with `data-autoscroll` scroll while the pointer is near their top / bottom edge.
+ *
+ * Touch (ADR 0027): a drag follows only the finger that started it (`pointerId`); the item is drawn ABOVE the finger
+ * and aimed with its own position (`liftedPoint`), not with the fingertip; a second finger on the touch bar of the
+ * layer rotates it (the R key) or puts it back (Esc); a sticky carry (Split…) becomes a normal drag on the next
+ * touch, so the item can be placed before the finger lifts. A `pointercancel` puts the item back.
  */
 import { signal } from '@preact/signals';
 import { gameStore } from '../../app/store';
@@ -19,9 +24,9 @@ import { canPlace, findGrid, findItem, placementCells, splitStack, stackRoom } f
 import { baseOf, sameStackKind } from '../../sim/items';
 import { buy } from '../../sim/village';
 import type { FailReason, GameState, GridId, InstanceId, ItemInstance, ItemTarget } from '../../sim/types';
-import { hideTooltip } from '../base';
+import { TOUCH_SLOP, hideTooltip, isTouch } from '../base';
 import { inv, perform } from './actions';
-import { dropCell, rotateGrab } from './geometry';
+import { dropCell, liftedPoint, rotateGrab } from './geometry';
 import { CELL } from './icon-source';
 import { flash, pointerView, stageScale, toView } from './feedback';
 import { reasonText } from './labels';
@@ -65,6 +70,10 @@ export interface DragState {
   check: DropCheck | null;
   /** Equipment slots that would take the item right now (glow while dragging). */
   slotsOk: Partial<Record<EquipSlot, boolean>>;
+  /** Carried by a finger: aimed above it, with the touch bar (rotate / put back) on screen. */
+  touch: boolean;
+  /** Where the touch bar sits: the side away from the finger when the drag began. */
+  barSide: 'left' | 'right';
 }
 
 export const drag = signal<DragState | null>(null);
@@ -128,9 +137,16 @@ function targetKey(t: DropTarget | null): string {
   }
 }
 
+/** The topmost element under a client point that is not the drag's own UI (touch bar). */
+function elementUnder(clientX: number, clientY: number): Element | null {
+  const all = typeof document.elementsFromPoint === 'function' ? document.elementsFromPoint(clientX, clientY) : [document.elementFromPoint(clientX, clientY)];
+  for (const el of all) if (el && !el.closest('[data-drag-ui]')) return el;
+  return null;
+}
+
 /** The drop target under a client point for the current drag. */
 export function hitTest(clientX: number, clientY: number, d: DragState): DropTarget | null {
-  const hit = document.elementFromPoint(clientX, clientY);
+  const hit = elementUnder(clientX, clientY);
   const el = hit?.closest<HTMLElement>('[data-drop]');
   if (!el) return null;
   const kind = el.dataset['drop'];
@@ -242,16 +258,31 @@ function checkFor(d: DragState, t: DropTarget | null): DropCheck | null {
 
 // --- lifecycle ---------------------------------------------------------------------------------------------------
 
+/** Last pointer (finger) position, and the point the item is aimed with (the same for the mouse). */
 let lastClient = { x: 0, y: 0 };
+let lastAim = { x: 0, y: 0 };
 let scrollTimer: ReturnType<typeof setInterval> | null = null;
 let detach: (() => void) | null = null;
+/** The pointer a drag follows (null: any, e.g. a sticky carry waiting for the next press). */
+let dragPointer: number | null = null;
+
+/** Client point → the view point the item is aimed with, and the client point of that. */
+function aim(d: DragState, clientX: number, clientY: number): { view: { x: number; y: number }; client: { x: number; y: number } } {
+  const v = toView(clientX, clientY);
+  if (!d.touch) return { view: v, client: { x: clientX, y: clientY } };
+  const lifted = liftedPoint(v, footprint(d.item, d.rotated), d.grab, CELL);
+  const s = stageScale();
+  return { view: lifted, client: { x: clientX + (lifted.x - v.x) * s, y: clientY + (lifted.y - v.y) * s } };
+}
 
 function refresh(clientX: number, clientY: number): void {
   const d = drag.peek();
   if (!d) return;
   lastClient = { x: clientX, y: clientY };
-  pointerView.value = toView(clientX, clientY);
-  const target = hitTest(clientX, clientY, d);
+  const a = aim(d, clientX, clientY);
+  lastAim = a.client;
+  pointerView.value = a.view;
+  const target = hitTest(a.client.x, a.client.y, d);
   if (targetKey(target) === targetKey(d.target) && d.check) return;
   drag.value = { ...d, target, check: checkFor(d, target) };
 }
@@ -260,13 +291,13 @@ function refresh(clientX: number, clientY: number): void {
 function autoScroll(): void {
   const d = drag.peek();
   if (!d) return;
-  const el = document.elementFromPoint(lastClient.x, lastClient.y)?.closest<HTMLElement>('[data-autoscroll]');
+  const el = elementUnder(lastAim.x, lastAim.y)?.closest<HTMLElement>('[data-autoscroll]');
   if (!el) return;
   const r = el.getBoundingClientRect();
   const edge = 18 * stageScale();
   let dy = 0;
-  if (lastClient.y < r.top + edge) dy = -1;
-  else if (lastClient.y > r.bottom - edge) dy = 1;
+  if (lastAim.y < r.top + edge) dy = -1;
+  else if (lastAim.y > r.bottom - edge) dy = 1;
   if (!dy) return;
   const before = el.scrollTop;
   el.scrollTop += dy * Math.round(CELL / 3);
@@ -292,6 +323,10 @@ export interface BeginOptions {
   split?: boolean;
   count?: number;
   sticky?: boolean;
+  /** Carried by a finger (aimed above it; the touch bar shows). */
+  touch?: boolean;
+  /** Follow only this pointer (the finger that picked the item up). */
+  pointerId?: number;
   clientX: number;
   clientY: number;
 }
@@ -312,24 +347,45 @@ export function beginDrag(source: DragSource, item: ItemInstance, opts: BeginOpt
     target: null,
     check: null,
     slotsOk: {},
+    touch: !!opts.touch,
+    barSide: toView(opts.clientX, opts.clientY).x > 320 ? 'left' : 'right',
   };
   if (opts.count !== undefined) state.count = opts.count;
   state.slotsOk = equipVerdicts(item, source);
   drag.value = state;
+  dragPointer = opts.pointerId ?? null;
+  document.documentElement.classList.add('inv-dragging');
   uiSound('pickup');
 
-  const onMove = (e: PointerEvent): void => refresh(e.clientX, e.clientY);
+  const mine = (e: PointerEvent): boolean => dragPointer === null || e.pointerId === dragPointer;
+  const onMove = (e: PointerEvent): void => {
+    if (!mine(e)) return;
+    // a sticky carry waiting for its touch does not follow stray moves of other pointers
+    if (drag.peek()?.sticky && isTouch(e)) return;
+    refresh(e.clientX, e.clientY);
+  };
   const onUp = (e: PointerEvent): void => {
-    if (drag.peek()?.sticky) return;
+    if (drag.peek()?.sticky || !mine(e)) return;
     finishDrag(e.clientX, e.clientY);
   };
   const onDown = (e: PointerEvent): void => {
     const d = drag.peek();
     if (!d?.sticky) return;
+    if ((e.target as Element | null)?.closest?.('[data-drag-ui]')) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.button === 2) return;
+    if (isTouch(e)) {
+      // the next touch picks the carried units up under that finger: place them, then lift to drop
+      dragPointer = e.pointerId;
+      drag.value = { ...d, sticky: false, touch: true, target: null, check: null };
+      refresh(e.clientX, e.clientY);
+      return;
+    }
     finishDrag(e.clientX, e.clientY);
+  };
+  const onCancel = (e: PointerEvent): void => {
+    if (dragPointer !== null && e.pointerId === dragPointer) cancelDrag();
   };
   const onKey = (e: KeyboardEvent): void => {
     if (e.key === 'Escape') {
@@ -345,12 +401,15 @@ export function beginDrag(source: DragSource, item: ItemInstance, opts: BeginOpt
   const onContext = (e: MouseEvent): void => {
     e.preventDefault();
     e.stopPropagation();
+    // a finger held still turns into `contextmenu` on Android: that is not the right button
+    if (isTouch(e as MouseEvent & { pointerType?: string })) return;
     rotateDrag();
   };
   const onBlur = (): void => cancelDrag();
   window.addEventListener('pointermove', onMove, true);
   window.addEventListener('pointerup', onUp, true);
   window.addEventListener('pointerdown', onDown, true);
+  window.addEventListener('pointercancel', onCancel, true);
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('contextmenu', onContext, true);
   window.addEventListener('blur', onBlur);
@@ -359,6 +418,7 @@ export function beginDrag(source: DragSource, item: ItemInstance, opts: BeginOpt
     window.removeEventListener('pointermove', onMove, true);
     window.removeEventListener('pointerup', onUp, true);
     window.removeEventListener('pointerdown', onDown, true);
+    window.removeEventListener('pointercancel', onCancel, true);
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('contextmenu', onContext, true);
     window.removeEventListener('blur', onBlur);
@@ -386,6 +446,8 @@ function endDrag(): void {
   scrollTimer = null;
   checkState = null;
   checkCache.clear();
+  dragPointer = null;
+  document.documentElement.classList.remove('inv-dragging');
   drag.value = null;
 }
 
@@ -453,10 +515,13 @@ function dropOn(d: DragState, t: DropTarget): void {
 
 /**
  * Wire a pointerdown on an item element: a drag starts once the pointer moved a few pixels (so clicks and double
- * clicks still work). `grab` is computed from where the item was pressed.
+ * clicks still work; a finger needs `TOUCH_SLOP` CSS px, so a tap or a long press stays one). `grab` is computed
+ * from where the item was pressed. Returns a function that disarms it (a long press took the press).
  */
-export function armDrag(e: PointerEvent, source: DragSource, item: ItemInstance, opts: { slots?: boolean } = {}): void {
-  if (e.button !== 0 || drag.peek()) return;
+export function armDrag(e: PointerEvent, source: DragSource, item: ItemInstance, opts: { slots?: boolean } = {}): () => void {
+  if (e.button !== 0 || drag.peek()) return () => {};
+  const touch = isTouch(e);
+  const pointerId = e.pointerId;
   const el = e.currentTarget as HTMLElement | null;
   const startX = e.clientX;
   const startY = e.clientY;
@@ -471,16 +536,24 @@ export function armDrag(e: PointerEvent, source: DragSource, item: ItemInstance,
       y: Math.max(0, Math.min(f.h - 1, Math.floor((startY - r.top) / cell))),
     };
   }
-  const threshold = 3 * stageScale();
+  const threshold = touch ? TOUCH_SLOP : 3 * stageScale();
   const move = (ev: PointerEvent): void => {
-    if (Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) < threshold) return;
+    if (touch && ev.pointerId !== pointerId) return;
+    if (touch ? Math.hypot(ev.clientX - startX, ev.clientY - startY) <= threshold : Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) < threshold) return;
     cleanup();
-    beginDrag(source, item, { grab, split: shift, clientX: ev.clientX, clientY: ev.clientY });
+    beginDrag(source, item, { grab, split: shift, clientX: ev.clientX, clientY: ev.clientY, ...(touch ? { touch: true, pointerId } : {}) });
+  };
+  const up = (ev: PointerEvent): void => {
+    if (touch && ev.pointerId !== pointerId) return;
+    cleanup();
   };
   const cleanup = (): void => {
     window.removeEventListener('pointermove', move, true);
-    window.removeEventListener('pointerup', cleanup, true);
+    window.removeEventListener('pointerup', up, true);
+    window.removeEventListener('pointercancel', up, true);
   };
   window.addEventListener('pointermove', move, true);
-  window.addEventListener('pointerup', cleanup, true);
+  window.addEventListener('pointerup', up, true);
+  window.addEventListener('pointercancel', up, true);
+  return cleanup;
 }

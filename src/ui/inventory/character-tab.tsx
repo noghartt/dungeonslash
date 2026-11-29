@@ -8,6 +8,7 @@ import { TAGS } from '../../data/ids';
 import { getItemBase } from '../../data/items';
 import { SET_DEFS, SYNERGIES } from '../../data/sets';
 import { equipmentSynergies } from '../../sim/items';
+import { inputKind } from '../base';
 import { InventoryPanel, Well } from './panel';
 
 function Bonds() {
@@ -62,7 +63,11 @@ function GearTab() {
         <InventoryPanel bare />
         <Bonds />
       </div>
-      <div class="inv-gear-tab__help">Drag to equip or swap · R rotates · double click sends it away · right click for more · Shift compares</div>
+      <div class="inv-gear-tab__help">
+        {inputKind.value === 'touch'
+          ? 'Drag to equip or swap · tap for details · hold for more (rotate, send away, split)'
+          : 'Drag to equip or swap · R rotates · double click sends it away · right click for more · Shift compares'}
+      </div>
     </div>
   );
 }

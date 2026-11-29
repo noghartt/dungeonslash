@@ -1,6 +1,7 @@
 import type { CSSProperties, ComponentChildren } from 'preact';
 import { uiSound } from '../../app/ui-sound';
 import type { UiSound } from '../../app/ui-sound';
+import { isTouch } from './touch';
 
 export interface ButtonProps {
   /** Stable id for tests and tools (`data-testid`). Required: every interactive element has one. */
@@ -62,8 +63,9 @@ export function Button({
         if (sound) uiSound(sound);
         onClick?.(event);
       }}
-      onPointerEnter={() => {
-        if (!disabled) uiSound('hover');
+      onPointerEnter={(event) => {
+        // a finger has no hover: the press itself clicks
+        if (!disabled && !isTouch(event)) uiSound('hover');
       }}
     >
       {children}

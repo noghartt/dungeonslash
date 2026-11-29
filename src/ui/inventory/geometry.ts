@@ -24,3 +24,18 @@ export function rotateGrab(grab: { x: number; y: number }, footprint: { w: numbe
   const p = clockwise ? { x: footprint.w - 1 - grab.y, y: grab.x } : { x: grab.y, y: footprint.h - 1 - grab.x };
   return { x: Math.max(0, Math.min(footprint.w - 1, p.x)), y: Math.max(0, Math.min(footprint.h - 1, p.y)) };
 }
+
+/** View pixels between the fingertip and the bottom of an item carried by touch. */
+export const TOUCH_LIFT_GAP = 12;
+
+/**
+ * Touch drag: the view point the carried item is aimed with. The ghost is drawn with its grab cell centred on
+ * that point, so lifting the point by the part of the footprint below the grab cell (plus a gap) puts the whole
+ * item ABOVE the finger, where the player can see it; the drop target is read at the lifted point too. Near the
+ * top of the view the item stops at the edge (and then overlaps the finger rather than leaving the view).
+ */
+export function liftedPoint(finger: { x: number; y: number }, foot: { w: number; h: number }, grab: { x: number; y: number }, cell: number): { x: number; y: number } {
+  const y = finger.y - TOUCH_LIFT_GAP - (foot.h - grab.y) * cell + cell / 2;
+  const top = grab.y * cell + cell / 2;
+  return { x: finger.x, y: Math.max(top, y) };
+}

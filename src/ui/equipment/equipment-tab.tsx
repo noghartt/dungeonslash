@@ -16,7 +16,7 @@ import { combat as combatSignal, hero as heroSignal, run as runSignal } from '..
 import type { EquipSlot } from '../../data/ids';
 import { baseOf, itemName } from '../../sim/items';
 import type { Hero, ItemInstance } from '../../sim/types';
-import { hideTooltip, showTooltip } from '../base';
+import { hideTooltip, inputKind, recentTouch, showTooltip, tipHandlers, touchTipOf } from '../base';
 import { formatStatValue, signed } from '../character/stat-groups';
 import { fitScale } from '../inventory/geometry';
 import { ItemTooltip } from '../inventory/tooltip';
@@ -64,9 +64,9 @@ function DollSlot({ v, hero, focused, onFocusSlot }: { v: SlotView; hero: Hero; 
   const frame = v.frame === 'relic' ? 'unique' : v.frame;
   const label = v.item ? itemName(v.item) : 'empty';
   // the tooltip hangs beside the doll (anchored on its right edge) so the figure and the frames stay in view
-  const show = (el: HTMLElement): void => {
+  const show = (el: HTMLElement, touch?: { x: number; y: number }): void => {
     const anchor = el.closest('.eq-doll')?.querySelector('.eq-doll__tip-anchor') ?? el;
-    showTooltip(anchor, slotTip(v, hero), v.item ? undefined : SLOT_NAMES[v.slot], el, v.item ? { rarity: v.item.rarity } : {});
+    showTooltip(anchor, slotTip(v, hero), v.item ? undefined : SLOT_NAMES[v.slot], el, { ...(v.item ? { rarity: v.item.rarity } : {}), ...(touch ? { touch } : {}) });
   };
   return (
     <button
@@ -82,11 +82,11 @@ function DollSlot({ v, hero, focused, onFocusSlot }: { v: SlotView; hero: Hero; 
       aria-label={`${SLOT_NAMES[v.slot]}: ${label}${v.reason && v.state !== 'full' && v.state !== 'empty' ? `. ${v.reason}` : ''}`}
       onFocus={(e) => {
         onFocusSlot(v.slot);
-        show(e.currentTarget);
+        // a tap focuses the slot too: its tip is the tap's (below), not the focus's
+        if (!recentTouch()) show(e.currentTarget);
       }}
-      onBlur={(e) => hideTooltip(e.currentTarget)}
-      onPointerEnter={(e) => show(e.currentTarget)}
-      onPointerLeave={(e) => hideTooltip(e.currentTarget)}
+      onBlur={(e) => !touchTipOf(e.currentTarget) && hideTooltip(e.currentTarget)}
+      {...tipHandlers(show)}
       onClick={() => onFocusSlot(v.slot)}
     >
       {v.item ? (
@@ -139,7 +139,7 @@ function Doll({ m, hero }: { m: EquipmentModel; hero: Hero }) {
         <DollSlot key={v.slot} v={v} hero={hero} focused={focus === v.slot} onFocusSlot={setFocus} />
       ))}
       <span class="eq-doll__tip-anchor" aria-hidden="true" />
-      <div class="eq-doll__help">Arrows: slots · Enter: Gear</div>
+      <div class="eq-doll__help">{inputKind.value === 'touch' ? 'Tap a slot: what it holds' : 'Arrows: slots · Enter: Gear'}</div>
     </div>
   );
 }
