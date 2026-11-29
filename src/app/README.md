@@ -24,6 +24,8 @@ index.html → src/main.tsx → app/bootstrap.ts boot()
 | `sound.ts` | attaches the audio director: it alone owns music, battle intensity, exploration cues, the error sound |
 | `ui-sound.ts` | `uiSound('click' \| 'hover' \| 'open' \| 'close' \| 'error' \| 'pickup' \| 'drop' \| 'rotate' \| 'equip' \| 'purchase' \| 'sell')` |
 | `debug.ts` | `window.__ds` (tests, tools, playtests) and the URL parameters |
+| `lifecycle.ts` | the page's life on a phone: save + stage hold + audio suspend when hidden, audio unlock on every accepted gesture (ADR 0027) |
+| `mobile.ts` | the shell's chrome outside the game rect: the rotate-your-device layer and the fullscreen toggle (ADR 0027) |
 
 ## Rules
 

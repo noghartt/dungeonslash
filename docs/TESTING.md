@@ -59,6 +59,18 @@ Opens each route (`'/'`, `'/gallery.html#ossuary'`, `'#/village'`) in headless C
 `screenshots/<route>.png`, and fails on uncaught exceptions, `console.error`, failed/404 requests or `__ds.errors`.
 It proves "loads and does not throw", nothing more — look at the screenshot.
 
+`--device <name>` opens the routes as a phone or tablet (presets in `scripts/lib/devices.mjs`: `iphone-landscape`
+844×390 @3, `iphone-portrait`, `iphone-max-landscape`, `iphone-se-landscape` 667×375 @2, `android-landscape`
+915×412 @2.625, `android-dense-landscape` 740×360 @4, `ipad-landscape` 1180×820 @2, `ipad-classic-landscape`, each
+with a `-portrait` twin; `--device list` prints them): viewport, pixel ratio, touch emulation, a mobile user agent and
+the safe-area insets of the notch. The screenshot is `screenshots/<route>@<device>.png`, scaled to stay within 2000 px
+so image tools can read it (`--full-res` keeps device pixels):
+
+```sh
+pnpm build && pnpm smoke --device iphone-landscape '/' '/?fresh=1&seed=1&new=1'
+pnpm smoke --device iphone-portrait '/'        # the rotate-your-device layer
+```
+
 ## `pnpm e2e [scenario…]`
 
 Runs `scripts/scenarios/*.mjs` (all, or the named ones) in a fresh incognito browser context each. **How to write a
@@ -80,6 +92,16 @@ A scenario fails on a thrown assert/timeout **or any page error** (checked after
 `state.json` (final state; on failure the state at failure), and on failure `failure.png` + `dom.html` (the DOM at the
 moment of failure — grep it for the `data-testid` you expected). Flags: `--url`, `--headed`, `--list`, `--timeout`,
 `--scenarios <dir>`. Set `E2E_VERBOSE=1` to stream the log.
+
+**Phones and tablets** (ADR 0027): a scenario that exports `device` (a preset name or
+`{ width, height, deviceScaleFactor, isMobile, hasTouch, isLandscape, userAgent?, safeArea? }`) runs with touch
+emulation, a mobile user agent and safe-area insets; the driver then offers real touches — `t.tap(testid)`,
+`t.longPress(testid, ms = 550)`, `t.touchDrag(from, to)` (pointer events with `pointerType: 'touch'`) — and
+`t.setDevice(name)` to turn or swap the device in place. Details and caveats (no `contextmenu` on a long press, the
+click that follows it) are in `scripts/scenarios/README.md` § Touch devices. `mobile-layout` is the shell's scenario:
+seven devices in landscape and upright — the game inside the window and the safe area, no page scroll, the rotate layer
+exactly on phones held upright, a new hunt started by taps, the keyboard not squeezing the game, the fullscreen
+toggle, hidden-page save / pause / audio suspend, the manifest and its icons.
 
 Rule for UI workers: **ship one scenario per feature** with your feature, add `data-testid` to every interactive
 element, keep scenarios seeded (`?seed=N`, `t.newGame({seed})`, `t.loadState(state)` to jump into a situation).
@@ -249,6 +271,12 @@ per step and a final table; failing steps show the first failure (25 lines of co
 `--only a,b`, `--skip a,b`, `--bail` are available. smoke/e2e/art/audio are skipped when the build failed. This is the
 gate before every merge.
 
+## `node scripts/make-icons.mjs`
+
+Not a check: renders the home-screen icons (`public/icons/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`,
+`apple-touch-icon.png`) from the title backdrop in the gallery (`/gallery.html?t=0#env`, frozen clock) through headless
+Chrome. Needs a build; run it again when the title art changes and commit the PNGs (then build again so `dist/` has them).
+
 ## The tools' own tests
 
 `pnpm tools:selftest` runs each tool against synthetic fixtures in `scripts/fixtures/` (a fake gallery, jukebox and
@@ -269,6 +297,9 @@ full-playthrough scenarios; `scripts/lib/` (server, browser, driver, png, image,
 
 * Game: `window.__ds = { ready, screen(), state(), navigate(screen, params?), newGame({name?, origin?, seed?}),
   loadState(state), errors: string[] }`, URL `?seed=N`, `?fresh=1`, `data-testid` on interactive elements.
+  Shell (ADR 0026, 0027): `__ds.stage.layout()`, `__ds.stage.paused()`, `__ds.shell()` (`rotating`,
+  `fullscreenOffered`), `__ds.audio().context`, `?safe=top,right,bottom,left` (safe-area insets by hand),
+  `[data-testid="stage" | "ui-root" | "stage-frame" | "shell-rotate" | "shell-fullscreen"]`.
 * Gallery: `/gallery.html#<group>`, `?t=<ms>`, `<canvas data-asset="<group>/<id>" data-group="<group>">` at native size,
   `window.__gallery = { ready, groups, assets: {id, group, w, h}[], palette: '#rrggbb'[] }`.
 * Jukebox: `/jukebox.html`, `data-testid="track-<id>" | "sfx-<id>"`, `window.__jukebox = { ready, tracks, sfx,

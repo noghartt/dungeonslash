@@ -10,7 +10,9 @@ let live: AudioContext | undefined,
   mix: ReturnType<typeof graph> | undefined,
   boot: Promise<void> | undefined,
   intensity = 0.5,
-  initialized = false;
+  initialized = false,
+  // suspended by `suspend()` (page hidden), to be woken by `resume()`
+  parked = false;
 const levels: Record<Bus, number> = { master: 0.85, music: 0.85, sfx: 0.85 };
 let pending: { id: TrackId; fadeMs: number } | undefined;
 const buffers = new Map<SfxId, AudioBuffer>(),
@@ -130,10 +132,34 @@ export const audio = {
         }
         throw error;
       });
-    } else if (live?.state === 'suspended') {
+    } else if (live && live.state !== 'running' && live.state !== 'closed') {
+      // 'suspended' (created outside a gesture the browser accepts, or suspended while the page was hidden) or
+      // 'interrupted' (iOS: a call, Siri, the app switched away): every further gesture tries again
+      parked = false;
       return live.resume().then(() => boot!);
     }
     return boot;
+  },
+  /** 'none' before `init()`, else the AudioContext's state: 'running', 'suspended', 'interrupted' (iOS), 'closed'. */
+  state(): string {
+    return live ? live.state : 'none';
+  },
+  /**
+   * The page is hidden (another tab, the phone locked, the app switched away): stop the clock, so nothing sounds
+   * and nothing is scheduled into the dark. Only a running context is parked; `resume()` wakes only a parked or
+   * interrupted one, so a context still waiting for its first gesture is left alone.
+   */
+  suspend(): Promise<void> {
+    if (!live || live.state !== 'running') return Promise.resolve();
+    parked = true;
+    return live.suspend().catch(() => undefined);
+  },
+  /** The page is visible again. Where the browser wants a gesture for it (iOS), the next `init()` does it. */
+  resume(): Promise<void> {
+    if (!live || live.state === 'closed' || live.state === 'running') return Promise.resolve();
+    if (!parked && (live.state as string) !== 'interrupted') return Promise.resolve();
+    parked = false;
+    return live.resume().catch(() => undefined);
   },
   playMusic(id: TrackId, { fadeMs = 700 }: { fadeMs?: number } = {}) {
     if (!MUSIC_TRACKS.includes(id)) return;

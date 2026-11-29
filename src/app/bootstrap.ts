@@ -18,7 +18,9 @@ import { installDebug } from './debug';
 import type { DebugHook } from './debug';
 import { PHASE_SCREEN } from './flow';
 import { applyHash, back, defaultSeed, game, navigate, phase, probeSim, reportError } from './game';
+import { installLifecycle } from './lifecycle';
 import { LOADING_FLAVOUR, loading, loadingActive, onLoadingError, runLoading } from './loading';
+import { installMobileShell } from './mobile';
 import { formatRoute, parseRoute, route } from './router';
 import { pickScene } from './scenes';
 import { LoadingScene } from './scenes/loading';
@@ -50,7 +52,13 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   connectAudio(audioEngine);
   loadSettings();
 
-  const stage = createStage({ parent, onError: (error) => reportError(error) });
+  // `?safe=top,right,bottom,left`: safe-area insets in CSS px instead of the device's (a notch on a desktop browser)
+  const safeParam = (query.get('safe') ?? '').split(',').map(Number);
+  const safeArea = safeParam.length === 4 && safeParam.every((v) => Number.isFinite(v) && v >= 0) ? { top: safeParam[0]!, right: safeParam[1]!, bottom: safeParam[2]!, left: safeParam[3]! } : null;
+
+  const stage = createStage({ parent, onError: (error) => reportError(error), safeArea });
+  // phones and tablets: the rotate-your-device layer and the fullscreen toggle, outside the game rect (mobile.ts)
+  const mobile = installMobileShell({ stage, parent, onError: reportError });
 
   // The pixel-art skin (src/ui/art): frames, bar strips and cursors as CSS variables. theme.css switches to them
   // under `:root[data-skin]`; if generating it fails the flat fallback look stays and the game still runs.
@@ -73,7 +81,7 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
     return current.hero ? saves.save(current) : false;
   };
 
-  const debug = installDebug(win, { stage, save: saveNow, clearSave: () => saves.clear() });
+  const debug = installDebug(win, { stage, save: saveNow, clearSave: () => saves.clear(), mobile });
 
   if (!fresh) {
     const loaded = saves.load();
@@ -84,7 +92,9 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
     if (saveTimer !== null) clearTimeout(saveTimer);
     saveTimer = setTimeout(saveNow, AUTOSAVE_DELAY_MS);
   });
-  win.addEventListener('pagehide', () => void saveNow());
+  // saved when the page is hidden or left, silent while hidden, and audio unlocked by the first accepted gesture
+  // (lifecycle.ts; a locked phone often never fires `pagehide`)
+  installLifecycle({ win, doc, save: saveNow, audio });
 
   // --- first screen -------------------------------------------------------------------------------------------
   probeSim();
@@ -170,15 +180,6 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   effect(() => {
     doc.documentElement.dataset.gore = settings.value.gore;
   });
-
-  // browsers only allow audio after a gesture
-  const unlock = (): void => {
-    void audio.init();
-    win.removeEventListener('pointerdown', unlock, true);
-    win.removeEventListener('keydown', unlock, true);
-  };
-  win.addEventListener('pointerdown', unlock, true);
-  win.addEventListener('keydown', unlock, true);
 
   win.addEventListener('keydown', (event) => {
     // Escape closes a side screen, unless a modal is open (it handles Escape itself)

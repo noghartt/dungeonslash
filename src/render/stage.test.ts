@@ -27,10 +27,15 @@ describe('computeScale', () => {
   it('counts whole multiples in device pixels', () => {
     expect(computeScale(1280, 720, 2)).toBe(1.5); // 3 device px per pixel (4 would leave no frame)
     expect(computeScale(1000, 600, 2)).toBe(1.5); // 3 device px per pixel
-    expect(computeScale(700, 400, 2)).toBe(1); // 2 device px per pixel
+    // (amended with ADR 0027: 700×400 @2 is a small window — framed it would be 2 device px = 1 CSS px per view px,
+    // compact it takes the 2.1875 that fits, on the 1/40 step)
+    expect(computeScale(700, 400, 2)).toBe(2.175 / 2);
+    expect(computeScale(820, 470, 2)).toBe(2.55 / 2); // 2.56 device px fit: compact as well
+    expect(computeScale(900, 520, 1.5)).toBe(4 / 3); // 2 device px per pixel, framed
     expect(computeScale(1280, 720, 1.5)).toBe(4 / 3); // 2 device px (3 would leave no frame)
     expect(computeScale(1100, 700, 1.25)).toBeCloseTo(1.6); // 2 device px
-    expect(computeScale(600, 340, 2)).toBe(Math.floor((680 / 392) * 40) / 40 / 2); // below 2 device px: fractional fit with the band
+    // below 2 device px (amended with ADR 0027: under 1.25 CSS px per view px the band no longer costs size)
+    expect(computeScale(600, 340, 2)).toBe(1.875 / 2);
     expect(computeScale(1280, 720, 0)).toBe(2);
     expect(computeScale(1280, 720, Number.NaN)).toBe(2);
     expect(computeScale(1440, 900, 2)).toBe(2); // 4 device px with the full band

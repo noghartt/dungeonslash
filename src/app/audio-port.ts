@@ -21,6 +21,12 @@ export interface AudioPort {
   setVolume(bus: AudioBus, value: number): void;
   /** Battle layering, 0..1. */
   setIntensity(value: number): void;
+  /** Optional: 'none' before `init()`, else the AudioContext's state ('running', 'suspended', 'interrupted'…). */
+  state?(): string;
+  /** Optional: the page is hidden — stop sounding (and scheduling) until `resume()`. */
+  suspend?(): Promise<void> | void;
+  /** Optional: the page is visible again — sound again if `suspend()` (or the system) had stopped it. */
+  resume?(): Promise<void> | void;
 }
 
 interface Desired {
@@ -34,8 +40,9 @@ const desired: Desired = { volumes: {}, intensity: null, track: null, initialise
 let engine: AudioPort | null = null;
 
 /** What the app last asked for, for the debug hook and tests. */
-export function audioState(): Readonly<Desired> & { connected: boolean } {
-  return { ...desired, volumes: { ...desired.volumes }, connected: engine !== null };
+export function audioState(): Readonly<Desired> & { connected: boolean; context: string } {
+  // `context`: 'none' until the first gesture, then the AudioContext's state ('running', 'suspended', 'interrupted')
+  return { ...desired, volumes: { ...desired.volumes }, connected: engine !== null, context: audio.state?.() ?? 'none' };
 }
 
 const safely = (fn: () => void): void => {
@@ -100,5 +107,20 @@ export const audio: AudioPort = {
     desired.intensity = value;
     const e = engine;
     if (e) safely(() => e.setIntensity(value));
+  },
+  state() {
+    try {
+      return engine?.state?.() ?? 'none';
+    } catch {
+      return 'none';
+    }
+  },
+  suspend() {
+    const e = engine;
+    if (e?.suspend) safely(() => void Promise.resolve(e.suspend!()).catch((error: unknown) => console.warn('[audio]', error)));
+  },
+  resume() {
+    const e = engine;
+    if (e?.resume) safely(() => void Promise.resolve(e.resume!()).catch((error: unknown) => console.warn('[audio]', error)));
   },
 };

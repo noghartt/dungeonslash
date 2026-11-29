@@ -10,6 +10,10 @@ code; there are no asset files.
 **Play it at [dungeonslash.noghartt.dev](https://dungeonslash.noghartt.dev)** · [watch the trailer (MP4, 27 s, with
 sound)](docs/media/trailer-full.mp4) · [the 13 s fight cut](docs/media/trailer.mp4)
 
+It plays on phones and tablets too (iOS Safari, Android Chrome), in landscape, with the same art: add it to the home
+screen for the whole screen without browser bars (or tap the fullscreen plate in the corner on Android and iPad).
+How the shell treats small screens: [`docs/adr/0027-mobile.md`](docs/adr/0027-mobile.md).
+
 [![The trailer, how it plays: gear up in Gravenhold, pack the grid inventory, write your tactics, watch them fight (click for the MP4 with sound)](docs/media/trailer-full-poster.png)](docs/media/trailer-full.mp4)
 
 <table>
