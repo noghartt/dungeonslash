@@ -57,9 +57,15 @@ export async function run(t) {
     return problems;
   });
   await t.assert(cardOverflows.length === 0, `Gate card/loadout text overflow: ${cardOverflows.join('; ')}`);
-  await t.assert(/Tier I/i.test(await t.text('dungeon_select-danger-ossuary')), 'ossuary danger tier shown');
-  await t.assert(/Tier II/i.test(await t.text('dungeon_select-danger-crimson_cathedral')), 'cathedral danger tier shown');
-  await t.assert(/Tier III/i.test(await t.text('dungeon_select-danger-drowned_abbey')), 'abbey danger tier shown');
+  await t.assert(/Tier I/i.test(await t.text('dungeon_select-danger-ossuary')) && /Tuned Lv 1\b/i.test(await t.text('dungeon_select-danger-ossuary')), 'ossuary danger tier & tuned level 1 shown');
+  await t.assert(/Tier II/i.test(await t.text('dungeon_select-danger-crimson_cathedral')) && /Tuned Lv 8\b/i.test(await t.text('dungeon_select-danger-crimson_cathedral')), 'cathedral danger tier & tuned level 8 shown');
+  await t.assert(/Tier III/i.test(await t.text('dungeon_select-danger-drowned_abbey')) && /Tuned Lv 12\b/i.test(await t.text('dungeon_select-danger-drowned_abbey')), 'abbey danger tier & tuned level 12 shown');
+  await t.assert(/Lv 4\b/.test(await t.text('dungeon_select-boss-ossuary')), 'ossuary boss line names boss tuned level 4');
+  await t.assert(/Lv 8\b/.test(await t.text('dungeon_select-boss-crimson_cathedral')), 'cathedral boss line names boss tuned level 8');
+  const ossuaryUnder = await t.eval(() => document.querySelector('[data-testid="dungeon_select-danger-ossuary"]')?.getAttribute('data-under'));
+  const cathedralUnder = await t.eval(() => document.querySelector('[data-testid="dungeon_select-danger-crimson_cathedral"]')?.getAttribute('data-under'));
+  await t.assert(ossuaryUnder === 'no', `fresh lv 1 hero should not be flagged under-levelled for ossuary (got ${ossuaryUnder})`);
+  await t.assert(cathedralUnder === 'far', `fresh lv 1 hero should be flagged far under-levelled for cathedral (got ${cathedralUnder})`);
   await t.assert(await t.exists('dungeon_select-warning-no_surgery_kit'), 'plain no_surgery_kit warning shown on fresh hero');
   const kitFixLabel = await t.text('dungeon_select-fix-no_surgery_kit');
   await t.assert(/Surgeon/i.test(kitFixLabel), `no_surgery_kit fix should point to Surgeon (staple, got "${kitFixLabel}")`);
@@ -102,6 +108,8 @@ export async function run(t) {
   await t.assert(/Depth 2/.test(depthText), `ossuary should show Depth 2 (got "${depthText}")`);
   const catUnlocked = await t.eval(() => document.querySelector('[data-testid="dungeon_select-state-crimson_cathedral"]')?.getAttribute('data-unlocked'));
   await t.assert(catUnlocked === 'true', 'crimson_cathedral should now be unlocked');
+  const catWarn = await t.text('dungeon_select-tuned-warn-crimson_cathedral');
+  await t.assert(/Tuned for level 8\..*You are level 1\./.test(catWarn), `expected explicit tuned-level warning on unlocked Cathedral (got "${catWarn}")`);
 
   await t.assert(await t.exists('dungeon_select-warning-no_backpack'), 'real `no_backpack` warning shown');
   const packFixLabel = await t.text('dungeon_select-fix-no_backpack');
