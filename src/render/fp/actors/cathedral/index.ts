@@ -24,7 +24,7 @@ import { BLEEDING_SAINT } from './saint';
 import type { CreatureDef, GibPart } from './def';
 import { distanceOf, renderActor, renderGib, type Rank } from './render';
 import { FRAME_MS } from './rig';
-import { legacyState, LEGACY_STATES, type ActorPose, type BodyState, type LegacyState } from './state';
+import { goreOf, legacyState, LEGACY_STATES, type ActorPose, type BodyState, type LegacyState } from './state';
 
 export { ACTOR_POSES, bodyFromCombatant, goreOf, type ActorPose, type BodyState, type Gore } from './state';
 export type { GibPart } from './def';
@@ -84,7 +84,7 @@ export function renderFpActor(id: EnemyId, o: ActorOptions): FpSprite {
 /** Clip timing of a pose: frames, length and when the blow / spell lands (ms from the pose start). */
 export function fpActorClip(id: EnemyId, pose: ActorPose, form = ''): { n: number; ms: number; impactMs?: number; loop: boolean } {
   const r = resolve(id, form);
-  const c = r.def.clip(pose, { gore: { arm: ['ok', 'ok'], leg: ['ok', 'ok'], head: 'ok', torso: 'ok', eye: ['intact', 'intact'], jaw: false, burn: 0, bleed: false, extra: {} }, form: r.id === 'vicar_sanguis_beast' ? '' : form });
+  const c = r.def.clip(pose, { gore: goreOf({}), form: r.id === 'vicar_sanguis_beast' ? '' : form });
   return { n: c.n, ms: c.n * FRAME_MS, ...(c.impact !== undefined ? { impactMs: c.impact * FRAME_MS } : {}), loop: !!c.loop };
 }
 

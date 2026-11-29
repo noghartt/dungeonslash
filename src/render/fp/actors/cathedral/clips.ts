@@ -237,14 +237,14 @@ export function blockClip(st: ClipStyle): Clip {
       : st.block === 'haft'
         ? P({ bow: 0.2, y: 1, arm: [{ a: 1.1, b: 2.5, s: 1.1 }, { a: 1.1, b: 2.5, s: 1.1 }], leg: legs({ a: 0.2, b: 0.2 }) })
         : P({ bow: 0.25, nod: 0.3, y: 1, turn: w === 0 ? 0.2 : -0.2, arm: arms(w, { a: 1.4, b: 2.95, s: 1.1 }, { a: 0.6, b: 1.9 }), leg: legs({ a: 0.2, b: 0.2 }) });
+  // a held guard that breathes (loops while the creature defends)
   return {
     n: 8,
-    loop: false,
+    loop: true,
     keys: [
-      [0, b],
-      [2, guard],
-      [6, over(guard, { y: (guard.y ?? 0) + 0.5 })],
-      [7, guard],
+      [0, guard],
+      [4, over(guard, { y: (guard.y ?? 0) + 0.6, breath: 1 })],
+      [8, guard],
     ],
   };
 }

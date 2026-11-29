@@ -73,11 +73,10 @@ const CLIPS: Record<ActorPose, HClip> = {
     [6, P({ crouch: 0.15 })],
   ]),
   block: clip(8, [
-    [0, P({ crouch: 0.15 })],
-    [2, P({ crouch: 0.8, hy: 4, jaw: 0.7, ears: 1, tail: -1 })],
-    [6, P({ crouch: 0.85, hy: 4.5, jaw: 0.75, ears: 1, tail: -1 })],
-    [7, P({ crouch: 0.8, hy: 4, jaw: 0.7, ears: 1, tail: -1 })],
-  ]),
+    [0, P({ crouch: 0.8, hy: 4, jaw: 0.7, ears: 1, tail: -1 })],
+    [4, P({ crouch: 0.86, hy: 4.5, jaw: 0.8, ears: 1, tail: -1 })],
+    [8, P({ crouch: 0.8, hy: 4, jaw: 0.7, ears: 1, tail: -1 })],
+  ], { loop: true }),
   dodge: clip(8, [
     [0, P({ crouch: 0.4 })],
     [1, P({ x: -14, y: -6, lean: -0.3, fl: 0.6, fr: 0.6, hl: 0.4, hr: 0.4 })],

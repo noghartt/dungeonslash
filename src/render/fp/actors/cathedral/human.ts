@@ -741,10 +741,20 @@ export function paintHumanoid(p: Painter, sk: Skel, f: Frame, look: Look): void 
     const hang = Math.min(-2, c[1] + sk.b.thigh * 0.85);
     gore.disembowel(p, (a[0] + c[0]) / 2, a[1], c[1], sk.b.waist * 0.8, hang, look.undead ? { undead: true } : {});
   }
+  // cuts accumulate as the hit points drop: across the trunk, the arms, the thighs
+  if (g.cuts > 0) {
+    const spots: [number, number, number][] = [[0.75, -0.4, 0.5], [0.45, 0.5, -0.6], [0.6, 0.1, 0.8], [0.3, -0.6, 0.3], [0.85, 0.55, -0.4], [0.2, 0.2, 0.7]];
+    for (let k = 0; k < g.cuts; k++) {
+      const [t, off, slope] = spots[k]!;
+      const c0 = onTrunk(sk, t, off * sk.b.chest);
+      gore.cut(p, add(c0, -2.2, -slope * 2.2), add(c0, 2.2, slope * 2.2), 0.7, k);
+    }
+  }
   if (g.head === 'severed') {
     const nr = look.neckR ?? sk.b.headW * 0.42;
     const top = add(sk.chin, 0, sk.b.neck * 0.25);
     gore.stump(p, add(sk.chest, 0, sk.b.neck * 0.6), top, nr, { skin: look.skin, ...(look.undead ? { undead: true } : {}), seed: 70 });
+    if (g.pulped) gore.pulped(p, top, sk.b.headW * 0.6, 71);
     // trachea and the ring of the cut
     p.disc(K.void, top[0] + nr * 0.25, top[1] + nr * 0.05, nr * 0.2, nr * 0.12);
     gore.trickle(p, add(top, 0, nr * 0.5), sk.b.head * 1.6, { n: 4, spread: nr * 0.5, seed: 71, w: nr * 0.16 });
@@ -760,7 +770,13 @@ export function paintHumanoid(p: Painter, sk: Skel, f: Frame, look: Look): void 
       gore.stump(p, s, e, sk.b.rArm[0] * 1.05, { skin: look.skin, ...(look.sleeve ? { sleeve: look.sleeve } : {}), ...(look.undead ? { undead: true } : {}), seed: 80 + i });
       gore.trickle(p, add(e, 0, sk.b.rArm[0]), sk.b.upper * 0.9, { n: 2, spread: sk.b.rArm[0] * 0.6, seed: 82 + i, w: sk.b.rArm[0] * 0.22 });
     } else if (g.arm[i] === 'mangled') mangledArm(p, sk, i, look);
-    else if (sk.armZ[i] >= 0) look.arm(p, sk, f, i);
+    else if (sk.armZ[i] >= 0) {
+      look.arm(p, sk, f, i);
+      if (g.cuts > 2 + i) {
+        const q = along(sk.sh[i], sk.el[i], 0.55);
+        gore.cut(p, add(q, -1.6, -0.8), add(q, 1.6, 1), 0.6, 10 + i);
+      }
+    }
   }
 }
 
@@ -783,7 +799,7 @@ export function overHumanoid(p: Painter, sk: Skel, f: Frame, look: Look): void {
     }
     if (g.arm[i] === 'mangled') gore.drips(p, sk.wr[i], f.tMs, { seed: 9 + i, n: 1, dark: undead });
   }
-  if (g.head === 'severed') {
+  if (g.head === 'severed' && !g.pulped) {
     const top = add(sk.chin, 0, sk.b.neck * 0.25);
     if (pump) gore.spurt(p, top, [sk.lean * 2 + 0.15, -1], f.tMs + 150, { seed: 11, undead, power: 1.15, period: 800 });
   }
