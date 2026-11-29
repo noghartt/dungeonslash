@@ -209,7 +209,7 @@ export function applyEffect(state: GameState, effect: Effect, env: EffectEnv): v
     }
     case 'loot': {
       const stats = statsOf(state);
-      env.pending.push(...safeRollLoot(effect.table, ctx, { depth: run?.depth ?? 1, light: effectiveLight(state, stats), magicFind: stats.stats.magicFind ?? 0, goldFind: stats.stats.goldFind ?? 0 }));
+      env.pending.push(...safeRollLoot(effect.table, ctx, { depth: run?.depth ?? 1, light: effectiveLight(state, stats), magicFind: stats.stats.magicFind ?? 0, goldFind: stats.stats.goldFind ?? 0, seed: state.seed }));
       return;
     }
     case 'removeItem': {

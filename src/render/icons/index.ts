@@ -46,7 +46,8 @@ import type { Body, TreeNodeDef } from '../../sim/types';
 import type { PixelBuffer } from '../pixel/buffer';
 import { u32ToHex } from '../pixel/palette';
 import { bodyArt, partBounds } from './art/body';
-import { itemArt } from './art/items';
+import { drawItemIcon } from '../fp/hud/items';
+import { applyRarity } from './art/rarity';
 import { skillArt, spellArt } from './art/skills';
 import { attributeIconArt, mindIconArt, statusArt, uiIconArt, woundArt } from './art/small';
 import { treeNodeArt } from './art/tree';
@@ -136,7 +137,10 @@ export interface BodyDiagramOptions {
 export function itemIcon(baseId: ItemBaseId, opts: { rarity?: Rarity; relicId?: string } = {}): HTMLCanvasElement {
   const rarity = opts.rarity ?? 'common';
   const relic = rarity === 'relic' && opts.relicId ? opts.relicId : '';
-  return cached(`item:${baseId}:${rarity}:${relic}`, () => toCanvas(itemArt(baseId, rarity, relic || undefined)));
+  return cached(`item:${baseId}:${rarity}:${relic}`, () => {
+    const art = drawItemIcon(baseId, { rarity, ...(relic ? { relicId: relic } : {}) });
+    return toCanvas(applyRarity(art, rarity));
+  });
 }
 
 /** 24×24 skill icon: square iron plate (blood-iron for enemy skills) with a pictogram of the action. */
