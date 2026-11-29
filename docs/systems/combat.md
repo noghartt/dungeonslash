@@ -202,6 +202,40 @@ HP is split over the parts of the body plan by `hpShare`. A creature dies when a
 * **Stress "damage" on creatures** (`falter`): only when the effect's `versus` names one of their tags
   (`bury` vs undead, `whispers_of_the_void` vs the living): they lose `amount × 20` gauge (bosses half).
 
+### The party (post-MVP hirelings, ADR 0030)
+
+`CombatContext.party` (the hirelings and the formation) puts the hero's side into the fight in that order: rank 1
+first, the hero wherever the player put him. Absent or empty, nothing below runs and the fight is the single-hero
+fight roll for roll (`company.test.ts` compares the event streams).
+
+* **A hireling is a creature-shaped combatant** of kind `'hireling'` (`classId`, no `defId`; id = `Hireling.id`),
+  built by `buildHireling` from the class's `FighterDef` at the hireling's level with the body and stress it walked
+  in with. No tier multipliers. Everything under "Creatures" applies: parts, lost-part penalties, `disablesSkills`
+  (the sellsword's shield arm, the marksman's gun arm), armless kicks. It takes its turn through the creature AI
+  (weighted skills, `userRanks`, `when`), announces its intent, and aims single attacks at whoever is hurt
+  (weight 1 + 3 × missing HP share). The list of hireling skills is in §11.
+* **Ranks.** Enemy skills aim by `TargetSpec.ranks` at the hero's line as before: front-rank skills hit whoever
+  stands in rank 1, reach skills ranks 1–2, missiles anyone (the hero weighs 2, a hireling 1). A death closes the
+  line up. A summon takes rank 1 and everyone steps back; with four standing there is no room and the spell is
+  not cast. An ambush on the hero catches the hirelings too.
+* **The hero behind the line** (`BACK_RANK_MELEE`): his melee skills (the melee animation families) used from
+  rank 3 or 4 have −15 accuracy and ×0.75 damage; ranks 1–2, missiles and spells are unaffected.
+* **Death's Door, once per fight.** The first blow that would kill a hireling (a vital part to 0) is refused: the
+  part stays at 1 HP, `deathsDoor` is reported, 25 stress, and they fall back to the rear rank (`move` events;
+  whoever stood behind steps up). The next such blow kills. Status ticks and costs never kill them. A hireling who
+  dies gives the others 15 stress and the hero 8 (`gore`).
+* **Stress** is `Combatant.stress` (0–100) through `stressHireling`: `stress` events with the hireling as target,
+  no budget, no per-enemy cap (those guard the hero's heart). `Broken` is a fight-long buff. Stress "damage" that
+  would only delay a creature lands on a hireling's bar instead.
+* **Mending** works on hirelings after the escalation too (they are of the hero's making). Hero skills, spells
+  and belt items still aim at `self` or the enemy.
+* **The dungeon answers numbers** (`COMPANY_ENEMY_HP_PCT`): every creature of a fight (and what it summons) has
+  +45 % (minion, normal) / +50 % (elite) / +60 % (boss) HP **per hireling** that walked in; damage is unchanged.
+  Measured in world.md §8.
+* **After every `next`** sim/party mirrors HP, conditions and stress of the hirelings into `GameState.party` and
+  credits kills (`companyReport`), so a save in mid-fight holds them. XP, loot, flee and escalation are the
+  hero's, unchanged; a fled fight takes the whole company along.
+
 ### Bosses
 
 A boss enters a phase when its HP% drops to `atHpPct` — and **cannot be killed while a phase is unseen**: a blow
@@ -1052,6 +1086,23 @@ condition.
 | `enemy_mimic_spit` | one enemy, any rank | 88 | 3 | 5–8 blight; blight 3t ×2 60% |
 | `enemy_thrall_strike` | one enemy, rank 1 | 88 | – | 5–8 slash |
 | `enemy_thrall_shove` | one enemy, rank 1 | 85 | 3 | 3–5 blunt; stun 1t 25% |
+
+### Hireling skills (src/data/hirelings; damage at level 1, +9 % per level)
+
+| Skill | Class | From ranks | Aims at | Effect |
+|---|---|---|---|---|
+| `hireling_cut` | sellsword | 1–2 | enemy rank 1 | 5–8 slash, acc 88, light bleed 15 % |
+| `hireling_shield_rush` | sellsword | 1 | enemy rank 1 | 3–5 blunt, acc 84, stun 30 %, stagger −150; cd 3; needs the shield arm |
+| `hireling_hold_the_line` | sellsword | any | self | guard 45 % for 2 turns; cd 3; below 60 % HP; needs the shield arm |
+| `hireling_shot` | marksman | 2–4 | any enemy | 5–9 pierce, acc 80; needs the gun arm |
+| `hireling_aimed_shot` | marksman | 2–4 | any enemy | 8–12 pierce, acc 78, crit +15, head ×4, stagger −120 50 %; cd 3; needs the gun arm |
+| `hireling_stiletto` | marksman | 1 | enemy rank 1 | 2–4 pierce, acc 82 |
+| `hireling_scourge` | flagellant | 1–2 | enemy ranks 1–2 | 4–7 slash, acc 86, light bleed 50 % |
+| `hireling_mortify` | flagellant | any | self | 3–4 to the own body, +35 % damage for 3 turns, −12 own stress; cd 4; at ≥ 45 % HP |
+| `hireling_litany` | flagellant | any | the whole party | −6 stress each (the hero too); cd 4; only when somebody is frightened |
+| `hireling_tincture` | plague doctor | any | the worst-off of the party | heal 4–7 + 0.3 × INT, cleanse bleed / blight / burn; cd 1; when somebody is under 80 % HP or carries one |
+| `hireling_lancet` | plague doctor | 1–3 | enemy ranks 1–2 | 3–5 pierce, acc 84, blight 50 % |
+| `hireling_miasma_flask` | plague doctor | any | every enemy | 2–3 blight, acc 90, blight 60 %; cd 4 |
 
 ### Encounters
 

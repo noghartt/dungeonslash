@@ -14,6 +14,7 @@
  * company-care, company-treat-<baseId>, company-message.
  */
 import { signal } from '@preact/signals';
+import { useEffect } from 'preact/hooks';
 import { appEvents, game } from '../../app/game';
 import { state as stateSignal } from '../../app/store';
 import { uiSound } from '../../app/ui-sound';
@@ -358,6 +359,14 @@ function Care({ model }: { model: CompanyModel }) {
 
 export function CompanyTab() {
   const s = stateSignal.value;
+  // what was said belongs to this visit of the tab
+  useEffect(
+    () => () => {
+      message.value = null;
+      confirmDismiss.value = null;
+    },
+    [],
+  );
   if (!s.hero) return <div class="ds-char-empty">No hero.</div>;
   const model = companyModel(s);
   // the selection is an id: it may be gone (dismissed, dead) or not chosen yet — fall back to the first of the line

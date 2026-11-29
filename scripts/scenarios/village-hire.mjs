@@ -1,6 +1,6 @@
 // Hiring a company (ADR 0030), by clicks: the village strip, the Company tab (roster, detail, hire, the line and its
 // arrows, dismiss), the Gate's wage warning, the march (wages paid), the party summary of the exploration strip,
-// field care at a rest. (The phone layout: scenario company-phone.)
+// field care at a rest, and what the death and extraction screens say of the company. (Phones: company-phone.)
 import { buildCompany } from './company-lib/fixture.mjs';
 
 export const description = 'village: hire two hirelings, order the line, dismiss one, pay wages at the Gate, tend one at a rest';
@@ -135,4 +135,23 @@ export async function run(t) {
   await t.assertState('a vial was spent on the hireling', (s) => stacks(s) === had - 1 && s.party.members.find((m) => m.id === hurt.id).parts.torso.hp > 2);
   t.assert((await t.text('company-message')).includes(hurt.name), 'the tab says what was done');
   void vials;
+
+  t.step('the end screens say what became of the company');
+  const fallen = await buildCompany({ at: 'dead' });
+  await t.loadState(fallen.state);
+  await t.waitForScreen('death');
+  await t.waitForTestId('death-company');
+  const fates = await t.eval(() => [...document.querySelectorAll('[data-testid^="death-company-"]')].map((e) => e.dataset.fate));
+  t.assert(fates.length === 3 && fates.every((f) => f === 'escaped' || f === 'lost'), `a dead hero: each hireling got out or was lost (${fates.join(',')})`);
+  await t.assertState('the summary and the company agree', (st) => st.lastRun.company.filter((c) => c.fate === 'escaped').length === (st.party?.members.length ?? 0));
+  await t.screenshot('death-company');
+  const home = await buildCompany({ at: 'extracted' });
+  await t.loadState(home.state);
+  await t.waitForScreen('extraction');
+  await t.waitForTestId('extraction-company');
+  t.assert((await t.eval(() => [...document.querySelectorAll('[data-testid^="extraction-company-"]')].map((e) => e.dataset.fate))).every((f) => f === 'returned'), 'an extraction brings them home');
+  await t.screenshot('extraction-company');
+  await t.click('extraction-return');
+  await t.waitForScreen('village');
+  await t.assertState('home: a new roster waits, the company is whole and counted an expedition', (st) => st.village.roster.rolledAt === st.meta.expeditions && st.party.members.length === 3 && st.party.members.every((m) => m.expeditions === 1));
 }

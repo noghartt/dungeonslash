@@ -229,6 +229,27 @@ new map, keep everything) or `extract(state, 'boss')`.
   at 0 until treated), statuses and the Death's Door recovery cleared, the virtue fades, `meta.expeditions` + 1,
   shops restocked.
 
+**The company** (post-MVP hirelings, ADR 0030; `src/sim/party`, called from the flow at fixed points — every hook
+returns at once when nobody is hired, so a hero alone plays the same rolls as before):
+
+| When | What (`sim/party`) |
+|---|---|
+| `enterDungeon` | `payWages`: each wage leaves banked gold in formation order; whoever cannot be paid does not march and **leaves the company for good** (the Gate's loadout check warns: `company_unpaid`, severe). |
+| a meal is due (`enterRoomTicks`, after the hero's own) | `feedCompany`: one ration each from the hero's bags, in formation order. Unfed: +10 stress and 5 % of max HP off the torso (never below 1). While the hero starves, every room is such a meal. |
+| `startFight` | `partyForFight`: a copy of members and formation goes into `CombatContext.party`. |
+| after every `advanceCombat` | `mirrorCompany`: part HP, conditions and stress of each hireling are copied back; kills are credited. |
+| a fight ends | `companyAfterFight`: the dead leave the company (`run.fallen`, fate `dead`), the broken desert on a victory or a flight (`deserted`), the formation follows the ranks the fight ended in, and on a victory every survivor earns 60 % of its XP. |
+| a rest is used | `restCompany`: on "eat and sleep" each hireling eats a ration too and mends 35 % of max HP, −20 stress; without a ration, or on a vigil, 8 % and −6. |
+| `treatHireling(itemId, hirelingId)` | a public action (dungeon, outside a fight): a carried consumable used on a hireling; refused when it would do nothing. |
+| `die` | `companyWhenHeroFalls`: each hireling gets out with `clamp(60 − 5 × (depth − 1) − 15 if stress ≥ 70 − 20 if a leg is ruined, 10, 90)` %, rolled from `hashSeed(run.seed, 'company-escape', depth, position, id)`: `escaped` (still hired, +25 stress) or `lost`. |
+| `extract` | `RunSummary.company`: the fallen and, for everyone still marching, `returned`. |
+| `returnToVillage` | `companyHome`: everything but a severed limb restored, −30 stress, the expedition counted, a new roster rolled. |
+
+Formation changes (`setFormation`) are allowed in the village, on the map before the first room of a level, and in a
+rest room. `loadoutWarnings` adds `company_unpaid` (severe) and `company_rations` (fewer rations than mouths).
+`checkInvariants` covers the company: at most three, unique ids, part HP within class and level, stress 0–100, a
+sound formation, nobody dead outside a fight, nobody both hired and offered.
+
 **Settling the hero** (ruling #476): every SUCCESSFUL public run action and village service ends with `settleHero`
 (and `moveTo` settles right after the room is generated, before any fight starts; a fled fight settles before the hero
 leaves the room): part HP and essence are clamped to the current maxima (never raised), and the prepared scroll slots
@@ -283,7 +304,8 @@ the internal `bankCarriedCoins`; in a dungeon coins stay at risk); `withdrawCoin
 
 ## 7. Bot and invariants (`sim/run/bot.ts`, `sim/run/invariants.ts`)
 
-`createBot(seed, policy?)`, `botStep(state, bot)` (exactly one public-API action), `playExpedition(state, bot)`;
+`createBot(seed, policy?)`, `botStep(state, bot)` (exactly one public-API action), `playExpedition(state, bot)`
+(`policy.hire`, off by default, lets it hire: §8.1);
 `checkInvariants(state)`: JSON safety + round trip, `validateBody`, `validateLevel`, grid bounds / overlap, unique
 item ids across hero, stash, loot and shops, gold / HP / stress / light / hunger ranges, room phase ⇔ fight, run
 status ⇔ room. The integration test (`sim/run/expedition.test.ts`) plays many seeded expeditions and asserts the
@@ -388,6 +410,46 @@ counted inside the classes above and never subtracted from the judged healthy sh
 rest XP (#1109) and sim/combat's `tunedLevel`.
 
 The first-expedition survive band is 55–70 % (#904).
+
+### 8.1 With a company (post-MVP hirelings, ADR 0030)
+
+The targets above are the single-hero game's and its numbers did not move: with hirelings in the code,
+`pnpm sim:expeditions` (bot policy `{}`: it never hires) prints the same tables row for row — first 69 % / 58 % /
+32 %, veteran 62 % / 73 % / 50 %, 26 % reach depth 2, 14 % extract from it.
+
+A bot told to hire (`BotPolicy.hire = { classes, max, reserve? }`) signs up to `max` hirelings in its order of
+preference while the fee and one expedition's wages leave 60 gold for supplies, carries a ration more per hireling
+and meal, and gives a spare vial to a hireling below half HP between rooms. It never re-orders the line and fights a
+boss whenever the *hero* is healthy. 640 expeditions per tier and policy
+(`pnpm sim:expeditions --policy '{"hire":{"classes":["sellsword","flagellant","marksman","plague_doctor"],"max":1}}'`):
+
+| policy | tier | survived | reached boss | killed boss | depth 2 | extracted from d2 |
+|---|---|---|---|---|---|---|
+| alone (the frozen table) | first | 69% | 58% | 32% | – | – |
+| | veteran | 62% | 73% | 50% | 26% | 14% |
+| one hireling, sellsword first | first | 57% | 75% | 34% | – | – |
+| | veteran | 58% | 88% | 60% | 38% | 24% |
+| up to three (sellsword, doctor, marksman, flagellant) | first | 54% | 81% | 36% | – | – |
+| | veteran | 47% | 91% | 57% | 35% | 16% |
+| up to two, back line first (marksman, doctor) | first | 53% | 82% | 38% | – | – |
+| | veteran | 52% | 86% | 52% | 32% | 18% |
+| one hireling, flagellant first | first | 61% | 66% | 29% | – | – |
+| | veteran | 56% | 86% | 52% | 31% | 21% |
+
+Reading: a company makes the **road** safer (the boss is reached 8–24 points more often, healthy-standard deaths
+fall from 11 % / 28 % of deaths to 1–2 % / 8–20 %) and leaves the **boss** about as hard (kills 29–38 % against 32 %,
+52–60 % against 50 %: in or beside the bands). Survival falls 8–15 points: the proxy fights every boss it reaches
+healthy, and won 45 % of those arrivals on a first expedition against 55 % alone. That is the dungeon answering
+numbers (`COMPANY_ENEMY_HP_PCT` 45 / 45 / 50 / 60 % HP per hireling by tier). The knob was set by this table:
+without it one sellsword gave first 83 / 76 / 60 and veteran 71 / 86 / 78; at 30 / 30 / 35 / 40 it gave first
+67 / 74 / 42 (320 expeditions each, on the build before the hirelings' own Death's Door). `reachBoss` is OUT of its
+single-hero band with every hiring policy, by design.
+
+What an expedition does to the company (400 expeditions per tier, up to three hired): of the hirelings who marched,
+50 % (first) / 34 % (veteran) died in a fight and 38 % / 37 % came home with the hero; the rest were with him when he
+fell (about two in five of those got out), and 1 % deserted. Before their Death's Door and the fall to the rear,
+78 % / 71 % died in a fight. Desertions are rare inside one expedition (stress comes home at about 12 / 24 after the
+night's relief): they are the cost of marching the same people again and again.
 
 Interim numbers (before sim-combat's pass 2), sim-world levers so far: the return bell affordable (sim-items: value
 45), the bot plans its path (cheapest danger path to the boss over the DAG, unrevealed rooms at the dungeon's expected

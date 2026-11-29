@@ -33,7 +33,8 @@ Village (prepare) ──> Gravedigger's Gate (choose dungeon) ──> Level map 
 
 ## 3. The hero
 
-One hero (no party in the MVP; hirelings are a TODO). Created on the title screen: name + **origin**.
+One hero, created on the title screen: name + **origin**. He may lead a **company**: up to three **hirelings**
+(§3.5), a party of four.
 
 ### 3.1 Attributes (7)
 
@@ -72,6 +73,26 @@ Stat modifiers use PoE-style layers: **flat** → **increased/reduced (additive 
 
 XP from kills, rooms cleared, bosses. `xpToNext(L) = round(80 * L^1.6)`. Max level 60 (MVP). **Each level grants 1
 passive skill point.** XP is not lost on death.
+
+### 3.5 Hirelings (post-MVP, ADR 0030)
+
+Hired at the **Gravedigger's Gate**: three offers of different classes after every expedition, near the hero's
+level. A **signing fee**, a **wage** each time the company marches (unpaid, they leave for good) and a **ration**
+each at every meal and rest.
+
+| ID | Class | Line | Does | Fee / wage (lv 1) |
+|---|---|---|---|---|
+| `sellsword` | Sellsword | front | takes the blows meant for the front, cuts, stuns with the shield, braces | 90 / 30 |
+| `marksman` | Marksman | back | shoots any enemy rank, aims for heads; a knife in the front rank | 110 / 35 |
+| `flagellant` | Flagellant | front | bleeds the first two enemy ranks, whips up a frenzy, prays the party's dread down | 70 / 20 |
+| `plague_doctor` | Plague Doctor | back | mends whoever is worst off, stops bleeding and rot, poisons the enemy line | 130 / 40 |
+
+A hireling is a simpler body than the hero: a fixed kit (theirs: never edited, lost with them), six body parts
+(limbs are mangled and severed; a severed limb stays), one **stress** bar 0–100 (at 100 the nerve breaks: weaker
+for that fight, gone after it), a **Death's Door of their own** once per fight (the blow that should have killed
+leaves them at 1 HP and sends them to the rear), levels to 12 from a share of fight XP. No equipment, tree or
+tactics editor: each class fights by its own short skill list. **Dead is dead**; when the hero falls each hireling
+gets out or is lost; a night in Gravenhold mends what can be set and eases the nerves.
 
 ## 4. Body, injuries and the mind
 
@@ -126,7 +147,11 @@ Field treatment items: `bandage` (light bleed), `tourniquet` (heavy bleed, any l
 
 ## 5. Combat — autobattle
 
-Single hero vs **1–4 enemies** in ranks (`rank 1` front … `rank 4` back). Side-view, Darkest-Dungeon composition.
+The hero and his company (up to four in a line, **ranks 1–4**, ordered by the player in Gravenhold, at the mouth
+of a level and at rests) vs **1–4 enemies** in ranks (`rank 1` front … `rank 4` back). Enemy blows reach by rank:
+whoever stands in front takes what is meant for the front; the hero may stand behind (from rank 3 his melee is
+weaker). Every hireling in a fight makes its enemies tougher (+45–60 % HP each). First person (ADR 0025): the
+company is a column of plates at the left edge, the line top to bottom.
 
 * **Turn order** — ATB: each combatant fills a gauge by `speed`; the fullest acts. The sim resolves **one action at a
   time** and returns a list of `CombatEvent`s; the renderer animates them and then asks for the next action.
@@ -303,7 +328,7 @@ A gothic hamlet beneath a blood moon. Hub screen (pixel-art night scene, clickab
 | `scriptorium` | Scriptorium | scrolls and tomes |
 | `chapel` | Chapel of Ash | stress relief, cure afflictions and traumas, `lethe_water` |
 | `surgeon` | Surgeon's Hall | heal wounds, fit prosthetics, eye transplants |
-| `gate` | Gravedigger's Gate | choose dungeon, loadout check, enter |
+| `gate` | Gravedigger's Gate | choose dungeon, loadout check, enter; **hirelings** wait here (the Company tab) and are paid here |
 
 Shops restock after each expedition. Prices scale with rarity/affixes. Starting gold: 250.
 

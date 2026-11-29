@@ -34,6 +34,7 @@ import { FLAG_NEEDS } from '../../data/events';
 import { findItemBase } from '../../data/items';
 import { getWoundDef } from '../../data/body';
 import { bossOf, creatureName } from './enemy-data';
+import { canChangeFormation, partyMembers } from '../party';
 
 /** The built-in choice of a detected trap: back to the previous node (ruling R2). */
 export const TRAP_BACK = 'back';
@@ -163,6 +164,20 @@ export function requirementText(state: GameState, stats: ComputedStats | null, r
   if (req.stressMin !== undefined && hero.mind.stress < req.stressMin) return `Only with stress ${req.stressMin} or more`;
   if (req.stressMax !== undefined && hero.mind.stress > req.stressMax) return `Only with stress ${req.stressMax} or less`;
   return null;
+}
+
+/**
+ * post-MVP hirelings (ADR 0030): what a rest means for a company, said before the choice — a meal is a ration each,
+ * and here the line can be re-ordered. Nothing when the hero marches alone.
+ */
+export function companyRestNotes(state: GameState): string[] {
+  const hero = state.hero;
+  const n = partyMembers(state).length;
+  if (!hero || n === 0) return [];
+  const rations = countItems(hero, 'ration');
+  const need = n + 1;
+  const food = rations >= need ? `A meal here is a ration each: ${need} of your ${rations}.` : `A meal here is a ration each: ${need} mouths, ${rations} ration${rations === 1 ? '' : 's'} — you eat first, then the line from the front; the rest sleep hungry.`;
+  return canChangeFormation(state) ? [food, 'At a rest the line can be re-ordered (Company).'] : [food];
 }
 
 const PART_WORDS: Readonly<Record<string, string>> = { head: 'Head', torso: 'Torso', armL: 'Left arm', armR: 'Right arm', legL: 'Left leg', legR: 'Right leg' };
@@ -378,7 +393,7 @@ export function roomPrompt(state: GameState, room: RoomState): RoomPrompt | null
       return d.used ? null : eventPrompt(state, stats, lookupEvent(d.eventId), room);
     case 'rest': {
       const def = lookupEvent(d.eventId);
-      const notes = woundNotes(state);
+      const notes = [...woundNotes(state), ...companyRestNotes(state)];
       const withNotes = (p: RoomPrompt): RoomPrompt => (notes.length > 0 ? { ...p, notes } : p);
       if (d.rested) return withNotes({ title: def.title, text: 'The fire is low. You may prepare your scrolls before moving on.', art: def.art ?? 'rest', choices: [simple('leave', 'Move on')] });
       return withNotes(eventPrompt(state, stats, def, room));

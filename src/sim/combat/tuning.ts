@@ -214,7 +214,7 @@ export const HIRELING_BROKEN = {
  * half a hero's damage, and this takes roughly that back, so what a company buys is bodies in front and hands that
  * mend — at the price of longer fights, wages and rations. Damage is not raised: it is spread over more bodies.
  */
-export const COMPANY_ENEMY_HP_PCT: Record<EnemyTier, number> = { minion: 45, normal: 45, elite: 50, boss: 58 };
+export const COMPANY_ENEMY_HP_PCT: Record<EnemyTier, number> = { minion: 45, normal: 45, elite: 50, boss: 60 };
 /** Stress the hero takes when one of the company falls beside him (reason `gore`), and when one breaks (`horror`). */
 export const HERO_STRESS_HIRELING_FELL = 8;
 // --- end post-MVP hirelings ---------------------------------------------------------------------------------------

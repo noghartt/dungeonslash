@@ -9,8 +9,9 @@ import { createSimLoader } from '../../lib/sim-loader.mjs';
  * @param {number} [opts.gold] banked gold before hiring (default 2000)
  * @param {number} [opts.hire] how many of the roster's offers to sign, in roster order (default 3)
  * @param {string[]} [opts.order] formation by class id and 'hero', front first (default: the sim's own)
- * @param {'village' | 'map' | 'fight' | 'rest'} [opts.at] where to stop: in Gravenhold, at the mouth of the Ossuary,
- *   in its first fight, or in a rest room after it (default 'village')
+ * @param {'village' | 'map' | 'fight' | 'rest' | 'dead' | 'extracted'} [opts.at] where to stop: in Gravenhold, at the
+ *   mouth of the Ossuary, in its first fight, in a rest room, or on the death / extraction screen of an expedition
+ *   that ended at the mouth (default 'village')
  * @param {(ctx: { state: object, party: object, run: object }) => void} [opts.edit] edits before the stop is reached
  * @returns {Promise<{ state: object, members: { id: string, classId: string, name: string }[] }>}
  */
@@ -45,7 +46,18 @@ export async function buildCompany(opts = {}) {
       const moved = run.moveTo(state, first);
       if (!moved.ok) throw new Error(`fixture: moveTo refused: ${moved.reason}`);
     }
-    const members = party.partyMembers(state).map((m) => ({ id: m.id, classId: m.classId, name: m.name }));
+    const marched = party.partyMembers(state).map((m) => ({ id: m.id, classId: m.classId, name: m.name }));
+    if (at === 'dead') run.die(state, 'trap');
+    if (at === 'extracted') {
+      const items = await sim.load('src/sim/items/index');
+      const inventory = await sim.load('src/sim/inventory/index');
+      const rng = await sim.load('src/core/rng');
+      const bell = items.createItem('return_bell', { rng: rng.seedRng(9), ids: state.ids });
+      if (!inventory.stow(state.hero, bell).ok) throw new Error('fixture: no room for a return bell');
+      const out = run.extract(state, 'return_bell');
+      if (!out.ok) throw new Error(`fixture: extract refused: ${out.reason}`);
+    }
+    const members = at === 'dead' || at === 'extracted' ? marched : party.partyMembers(state).map((m) => ({ id: m.id, classId: m.classId, name: m.name }));
     return { state: JSON.parse(JSON.stringify(state)), members };
   } finally {
     await sim.close();
