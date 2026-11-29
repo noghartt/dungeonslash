@@ -4,7 +4,10 @@ import { EVENTS, FLAG_NEEDS } from '../../data/events';
 import { ROOM_EVENTS } from '../../data/dungeons';
 import { newGame } from '../run';
 import { heroStats } from './checks';
-import { choiceFromDef, choiceRisks } from './rooms';
+import { choiceFromDef, choiceRisks, woundNotes } from './rooms';
+import { addWound } from '../body';
+import { stow } from '../inventory';
+import { createItem } from '../items';
 import type { EventDef, GameState } from '../types';
 
 const ALL: readonly EventDef[] = [...EVENTS, ...ROOM_EVENTS];
@@ -76,5 +79,38 @@ describe('a disabled choice states the missing requirement (#907)', () => {
   it('every story flag a choice can require has player words (data)', () => {
     const flags = ALL.flatMap((e) => e.choices.map((c) => c.requires?.flag).filter((f): f is string => !!f));
     for (const f of flags) expect(FLAG_NEEDS[f], f).toBeTruthy();
+  });
+});
+
+describe('the rest says what it cannot mend (#1059)', () => {
+  it('a mangled leg names the field surgery kit, carried or not; sepsis names the Surgeon; a passing condition is silent', () => {
+    const state = newGame({ seed: 3, origin: 'templar' });
+    const ctx = { rng: { a: 1, b: 2, c: 3, d: 4 }, ids: state.ids };
+    addWound(state.hero!.body, 'mangled', ctx, { part: 'legR' });
+    const kitless = woundNotes(state);
+    expect(kitless).toContainEqual('Right leg mangled: a Field Surgery Kit could treat it — you carry none.');
+    stow(state.hero!, createItem('field_surgery_kit', ctx, {}));
+    expect(woundNotes(state)).toContainEqual('Right leg mangled: your Field Surgery Kit could treat it — use it before you move on.');
+    addWound(state.hero!.body, 'sepsis', ctx, {});
+    expect(woundNotes(state).some((l) => /Sepsis: no rest mends it — only the Surgeon can\./.test(l))).toBe(true);
+    addWound(state.hero!.body, 'deathsDoorRecovery', ctx, {});
+    expect(woundNotes(state).some((l) => /Death/.test(l))).toBe(false);
+  });
+
+  it('permanent losses: a stump or socket is dressed, not mended; the prosthetic restores it; fitted ones are silent (rev-sim #1064)', () => {
+    const state = newGame({ seed: 4, origin: 'hunter' });
+    const ctx = { rng: { a: 1, b: 2, c: 3, d: 4 }, ids: state.ids };
+    const arm = addWound(state.hero!.body, 'severed', ctx, { part: 'armL' })!;
+    expect(woundNotes(state)).toContainEqual('Left arm severed: a Tourniquet could dress the stump (you carry none) — only a Hook Hand or better, fitted by the Surgeon, restores it.');
+    arm.treated = true;
+    expect(woundNotes(state)).toContainEqual('Left arm severed: the stump is dressed; only a Hook Hand or better, fitted by the Surgeon, restores it.');
+    state.hero!.body.prosthetics.armL = 'hook_hand';
+    expect(woundNotes(state).some((l) => l.startsWith('Left arm'))).toBe(false);
+    const eye = addWound(state.hero!.body, 'eyeLost', ctx, { eye: 'eyeR' })!;
+    eye.treated = true;
+    expect(woundNotes(state)).toContainEqual('Right eye lost: the socket is dressed; only a Glass Eye or better, fitted by the Surgeon, restores it.');
+    expect(woundNotes(state).some((l) => /only the Surgeon removes it/.test(l))).toBe(false);
+    state.hero!.body.prosthetics.eyeR = 'glass_eye';
+    expect(woundNotes(state).some((l) => l.startsWith('Right eye'))).toBe(false);
   });
 });

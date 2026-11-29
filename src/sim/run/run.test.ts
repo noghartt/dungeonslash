@@ -14,6 +14,7 @@ import { DEBT_CAP, type RoomType } from '../../data/ids';
 import type { CombatOutcome, Effect, GameState, RunEvent } from '../types';
 import { availableMoves, getNode } from '../dungeon/level';
 import { checkInvariants, jsonProblems } from './invariants';
+import { roomPrompt } from '../dungeon/rooms';
 import { BURIAL_KIT } from './flow';
 import { applyEffects, newEnv } from './effects';
 import {
@@ -768,5 +769,22 @@ describe.skipIf(!ready)('loadout warnings', () => {
     state.hero!.inventory.equipment.mainHand = null;
     const ids = loadoutWarnings(state).map((w) => `${w.id}${w.severe ? '!' : ''}`);
     expect(ids).toContain('no_weapon!');
+  });
+
+  it('#1059: the rest prompt lists the wounds it cannot mend', () => {
+    const state = newGame({ seed: 3, origin: 'templar' });
+    ok(enterDungeon(state, 'ossuary'));
+    addWound(state.hero!.body, 'mangled', { rng: state.run!.rng, ids: state.ids }, { part: 'legR' });
+    enter(state, 'rest');
+    const prompt = roomPrompt(state, state.run!.room!);
+    expect(prompt?.notes?.some((l) => l.startsWith('Right leg mangled:'))).toBe(true);
+  });
+
+  it('#1059: no field surgery kit is a plain warning', () => {
+    const state = newGame({ seed: 3, origin: 'templar' });
+    const kitless = loadoutWarnings(state).find((w) => w.id === 'no_surgery_kit');
+    if (countItems(state.hero!, 'field_surgery_kit') === 0) expect(kitless).toMatchObject({ severe: false, text: expect.stringMatching(/ruined limb/) });
+    ok(stow(state.hero!, createItem('field_surgery_kit', { rng: { a: 1, b: 2, c: 3, d: 4 }, ids: state.ids }, {})));
+    expect(loadoutWarnings(state).some((w) => w.id === 'no_surgery_kit')).toBe(false);
   });
 });
