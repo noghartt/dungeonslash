@@ -42,6 +42,7 @@ import type {
 } from '../types';
 import { buildCombat } from './create';
 import { chooseIntent } from './enemy-ai';
+import { isImprovised } from './improvised';
 import { effectiveLight, escalationOf, heroOf, lightBandOf, living, makeFight } from './fight';
 import { beltPlacements, heroCanRun, heroIsBlind, heroStats, itemBase, itemBaseName } from './peers';
 import { SEALED_SLOT_REQUIREMENT, casterView, decide, fleeChance as fleeChanceNow, isSealedSlot, planToAction, requirementCheck, skillSources } from './tactics';
@@ -342,7 +343,9 @@ export function validateTactics(hero: Hero, tactics: readonly TacticRule[]): Tac
         if (!skill || skill.source === 'enemy') add('error', `unknown skill "${String(action.skillId)}"`);
         else {
           const src = have(skill.id);
-          if (!src) add('warning', `${skill.name}: no equipped weapon grants it`);
+          // ADR 0024: an improvised attack is the body's, granted once the weapon cannot be used: the rule waits.
+          if (!src && isImprovised(skill.id)) add('info', `Waits until your weapon cannot be used (${skill.name} is what the body does then).`);
+          else if (!src) add('warning', `${skill.name}: no equipped weapon grants it`);
           else if (!src.usable) add('warning', `${skill.name}: not usable right now (hand, ammo)`);
         }
         break;
@@ -422,6 +425,8 @@ export function escalation(state: CombatState): { active: boolean; damageBonus: 
 // --- descriptions for tooltips ----------------------------------------------------------------------------------
 
 export { describeSkill, describeSpell } from './describe';
+// ADR 0024: what a body without a usable weapon still does (renderers and the UI may ask).
+export { improvisedSkills, isDisarmed, mainGrip } from './improvised';
 /** The hero level a depth is tuned for (ruling #958); defined once, in data/enemies. */
 export { tunedLevel } from '../../data/enemies';
 export type { ActionDescription, DescriptionLine } from './describe';
