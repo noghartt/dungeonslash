@@ -9,7 +9,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { VIEW_H, VIEW_W } from '../../data/ids';
-import { TOUCH_SLOP, isTouch, recentTouch } from '../base';
+import { TOUCH_SLOP, clickFromTouch, focusFromTouch, isTouch } from '../base';
 import { TREE_NODES, findTreeNode } from '../../data/tree';
 import type { TreeNodeId } from '../../sim/types';
 import { drawFrame, readPalette, renderStaticLayer } from './draw';
@@ -394,14 +394,15 @@ export function TreeView(props: TreeViewProps) {
               if (!isTouch(e)) props.onHover(null, null);
             }}
             onFocus={(e) => {
-              if (!recentTouch()) props.onHover(node.id, e.currentTarget);
+              if (!focusFromTouch()) props.onHover(node.id, e.currentTarget);
             }}
             onBlur={() => {
-              if (!recentTouch()) props.onHover(null, null);
+              if (!focusFromTouch()) props.onHover(null, null);
             }}
             onClick={(e) => {
-              // a finger picks; allocating is the screen's explicit button
-              if (recentTouch() && props.onTouchPick) props.onTouchPick(node.id, e.currentTarget);
+              // a finger picks (however long it rested); allocating is the screen's explicit button. The keyboard's
+              // Enter (detail 0) and the mouse allocate as before.
+              if (clickFromTouch(e) && props.onTouchPick) props.onTouchPick(node.id, e.currentTarget);
               else props.onActivate(node.id);
             }}
           />

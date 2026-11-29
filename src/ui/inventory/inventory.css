@@ -1285,9 +1285,10 @@
   border-top: 1px solid var(--ds-stone-800);
 }
 /* the touch bar while a finger carries an item: Rotate / Put back, for another finger */
+/* at the top: the bottom edge holds drop targets (the sell counter, belts) the carried item must be seen over */
 .inv-touchbar {
   position: absolute;
-  bottom: 6px;
+  top: 4px;
   display: flex;
   gap: 6px;
   z-index: 9;

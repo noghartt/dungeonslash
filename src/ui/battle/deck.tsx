@@ -283,13 +283,16 @@ function Kit({ hero, snap, over }: { hero: ViewCombatant; snap: Snapshot; over: 
               <button
                 type="button"
                 class={`bt-slot ${usable ? '' : 'bt-slot--off'} ${queued ? 'bt-slot--queued' : ''}`}
-                disabled={!usable || over}
+                // not natively disabled: a finger must still reach its tooltip (iOS delivers nothing to a
+                // disabled control); the click guards itself
+                aria-disabled={!usable || over ? 'true' : undefined}
                 data-testid={`battle-belt-${i}`}
                 data-base={item.baseId}
                 data-stack={stack}
                 data-queued={queued ? 'true' : 'false'}
                 aria-label={`Belt slot ${i + 1}: ${itemName(item.baseId)}`}
                 onClick={() => {
+                  if (!usable || over) return;
                   uiSound('click');
                   act(battle.command({ kind: 'useBeltItem', slot: i }));
                 }}

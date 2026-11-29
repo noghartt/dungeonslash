@@ -56,7 +56,8 @@ export async function point(t, target, at = [0.5, 0.5]) {
   return { x: b.x + b.width * at[0], y: b.y + b.height * at[1] };
 }
 
-const finger = (p, id = 0) => ({ x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, id, radiusX: 4, radiusY: 4, force: 1 });
+// radius: a fingertip's contact (Chrome's touch adjustment may snap a tap to a nearby control); `r` overrides it
+const finger = (p, id = 0) => ({ x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, id, radiusX: p.r ?? 4, radiusY: p.r ?? 4, force: 1 });
 
 /** Raw touch events: `points` are the fingers on the glass after the event (CDP diffs them: missing ones lift). */
 export async function touch(t, type, points) {
@@ -64,10 +65,10 @@ export async function touch(t, type, points) {
   await s.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p) => finger(p, p.id ?? 0)) });
 }
 
-export async function tap(t, target, { at, hold = 60 } = {}) {
+export async function tap(t, target, { at, hold = 60, radius } = {}) {
   const p = await point(t, target, at);
   t.log(`tap ${typeof target === 'string' ? target : JSON.stringify(p)}`);
-  await touch(t, 'touchStart', [p]);
+  await touch(t, 'touchStart', [radius !== undefined ? { ...p, r: radius } : p]);
   await t.sleep(hold);
   await touch(t, 'touchEnd', []);
   await t.sleep(80);

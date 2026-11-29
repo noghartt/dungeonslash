@@ -43,6 +43,16 @@ export async function run(t) {
   await tap(t, `map-node-${far.id}`);
   t.assert(!(await tooltipBox(t)).shown, 'a second tap on it takes the tooltip down');
 
+  t.step('holding a path row (1.4 s) shows its tip and moves nowhere; the release never acts');
+  const row = `map-move-${(await t.state()).run.map.nodes.find((n) => n.row === 0).id}`;
+  const pos0 = (await t.state()).run.position;
+  await longPress(t, row, { ms: 1400 });
+  t.assert((await tooltipBox(t)).shown, 'the hold shows the room tooltip');
+  await t.sleep(150);
+  t.assert((await t.phase()) === 'map' && (await t.state()).run.position === pos0, 'the hold (and its release) did not move');
+  await tap(t, 'map-legend');
+  t.assert((await t.state()).run.position === pos0, 'still where we stood');
+
   t.step('a map room: the first tap shows what it is, the second enters it');
   const node = (await t.state()).run.map.nodes.find((n) => n.row === 0 && n.type === 'combat');
   t.assert(node, 'the first row has a fight');
@@ -61,20 +71,20 @@ export async function run(t) {
   t.step('pause by the button; a long press on a belt item shows its tip and orders nothing; a tap orders it');
   await tap(t, 'battle-pause');
   t.assert(await t.exists('battle-paused'), 'paused');
+  // the templar's kit carries blood vials on the belt (asserted: this step is not optional)
   const slot = await t.eval(() => {
-    const el = [...document.querySelectorAll('[data-testid^="battle-belt-"]')].find((e) => !e.disabled && e.dataset.empty !== 'true');
+    const el = [...document.querySelectorAll('[data-testid^="battle-belt-"]')].find((e) => e.dataset.empty !== 'true' && e.getAttribute('aria-disabled') !== 'true' && !e.disabled);
     return el ? el.dataset.testid : null;
   });
-  if (slot) {
-    await longPress(t, slot);
-    const beltTip = await tooltipBox(t);
-    t.assert(beltTip.shown && beltTip.touch, 'the long press shows the belt item tooltip');
-    t.assert(queueOf(await t.state()).length === 0, 'the long press did not order the item');
-    await t.screenshot('belt-tip-by-long-press');
-    await tap(t, slot);
-    await t.waitFor((s) => queueOf(s).some((q) => q.kind === 'useBeltItem'), { label: 'the tap queued the belt item' });
-    t.assert(!(await tooltipBox(t)).shown, 'the tap took the tip down');
-  } else t.log('no usable belt item for this hero');
+  t.assert(slot, 'a usable belt item is on the belt');
+  await longPress(t, slot, { ms: 1400 });
+  const beltTip = await tooltipBox(t);
+  t.assert(beltTip.shown && beltTip.touch, 'the long press shows the belt item tooltip');
+  t.assert(queueOf(await t.state()).length === 0, 'a 1.4 s hold did not order the item, not even on release');
+  await t.screenshot('belt-tip-by-long-press');
+  await tap(t, slot);
+  await t.waitFor((s) => queueOf(s).some((q) => q.kind === 'useBeltItem'), { label: 'the tap queued the belt item' });
+  t.assert(!(await tooltipBox(t)).shown, 'the tap took the tip down');
 
   t.step('a tap on a body part shows its tip; a tap elsewhere hides it');
   await tap(t, 'battle-hero-part-torso');

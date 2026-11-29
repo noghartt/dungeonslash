@@ -14,7 +14,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { VIEW_H, VIEW_W } from '../../data/ids';
 import type { Rarity } from '../../data/ids';
 import { placeTip } from './tip-place';
-import { isTouch, pressGesture, recentTouch } from './touch';
+import { claimTip, focusFromTouch, isTouch, pressGesture } from './touch';
 
 export interface TooltipState {
   title?: ComponentChildren;
@@ -87,18 +87,23 @@ export function tapActs(target: EventTarget | null, root: Element): boolean {
  * finger's view point (pass it on as `showTooltip(…, { touch: at })`). `mode`: 'tap' — a tap toggles the tip and a
  * long press shows it; 'hold' — only a long press shows it (the tap belongs to the element's own action, and takes
  * a tip that is up down);
- * 'auto' — 'hold' when the press lands on a live control inside `el`, else 'tap'. Returns a cancel function.
+ * 'auto' — 'hold' when the press lands on a live control inside `el`, else 'tap'. Returns a cancel function
+ * (keep it and call it when the anchor goes away). Nested anchors: the innermost one (its handler runs first)
+ * claims the press (`claimTip`), the outer ones leave it alone. Nothing is shown for an anchor no longer in the DOM.
  */
 export function touchTip(e: PointerEvent, el: Element, show: (at: { x: number; y: number }) => void, mode: 'tap' | 'hold' | 'auto' = 'tap', owner: unknown = el): () => void {
-  if (!isTouch(e)) return () => {};
+  if (!isTouch(e) || !claimTip(e)) return () => {};
   const m = mode === 'auto' ? (tapActs(e.target, el) ? 'hold' : 'tap') : mode;
   const wasOpen = touchTipOf(owner);
+  const showAt = (x: number, y: number): void => {
+    if (el.isConnected) show(viewPoint(x, y));
+  };
   return pressGesture(e, {
-    onHold: (x, y) => show(viewPoint(x, y)),
+    onHold: showAt,
     onTap: (x: number, y: number) => {
       // 'tap': toggle; 'hold': the tap is the element's own action, which takes a held-up tip down
       if (wasOpen) hideTooltip(tooltip.peek()?.owner);
-      else if (m === 'tap') show(viewPoint(x, y));
+      else if (m === 'tap') showAt(x, y);
     },
   });
 }
@@ -151,11 +156,18 @@ export interface TooltipProps {
 /** Shows `content` while the pointer is over (or focus is inside) the children. */
 export function Tooltip({ content, title, rarity, off = false, class: cls, style, children }: TooltipProps) {
   const ref = useRef<HTMLSpanElement>(null);
+  const gesture = useRef<(() => void) | null>(null);
   const show = (): void => {
     if (!off && ref.current) showTooltip(ref.current, content, title, ref.current, rarity ? { rarity } : {});
   };
   const hide = (): void => hideTooltip(ref.current);
-  useLayoutEffect(() => () => hideTooltip(ref.current), []);
+  useLayoutEffect(
+    () => () => {
+      gesture.current?.();
+      hideTooltip(ref.current);
+    },
+    [],
+  );
   return (
     <span
       ref={ref}
@@ -165,11 +177,14 @@ export function Tooltip({ content, title, rarity, off = false, class: cls, style
       onPointerLeave={(e) => !isTouch(e) && hide()}
       onPointerDown={(e) => {
         const el = ref.current;
-        if (!off && el) touchTip(e, el, (at) => showTooltip(el, content, title, el, { ...(rarity ? { rarity } : {}), touch: at }), 'auto');
+        if (!off && el) gesture.current = touchTip(e, el, (at) => showTooltip(el, content, title, el, { ...(rarity ? { rarity } : {}), touch: at }), 'auto');
       }}
       // a tap focuses the button it lands on: that is not a request for the tip
-      onFocusIn={() => !recentTouch() && show()}
-      onFocusOut={() => !touchTipOf(ref.current) && hide()}
+      onFocusIn={() => !focusFromTouch() && show()}
+      onFocusOut={() => {
+        if (focusFromTouch()) gesture.current?.();
+        if (!touchTipOf(ref.current)) hide();
+      }}
     >
       {children}
     </span>
@@ -184,6 +199,9 @@ function useTouchDismiss(): void {
       if (!t?.touch) return;
       const target = e.target instanceof Node ? e.target : null;
       if (target && t.el?.contains(target)) return;
+      // an anchor that lets presses through (pointer-events: none, a disabled map room on a phone) still owns its box
+      const r = t.el?.getBoundingClientRect();
+      if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return;
       tooltip.value = null;
     };
     window.addEventListener('pointerdown', onDown, true);
