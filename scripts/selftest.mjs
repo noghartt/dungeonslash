@@ -325,7 +325,10 @@ await check('sim:balance prints the matrix, bands and writes balance.json', asyn
   const r = await sh(['scripts/sim-balance.mjs', ...MINI, '--fights', '40', '--depths', '1,3', '--tiers', 'starter,l4']);
   must(r.code === 0 && /win HIGH/.test(r.out) && /deaths by cause/.test(r.out), r.out);
   const j = json(`${OUT}/sim/balance.json`);
-  must(j.summary.length === 24 && j.cells.length === 96 && j.summary[0].dungeon === 'ossuary' && j.summary[0].perOrigin.templar !== undefined, 'balance.json shape');
+  // 2 tiers × 3 dungeons (the default: the Drowned Abbey is in the matrix since ADR 0029) × 2 depths × 3 kinds, × 4 origins
+  must(j.summary.length === 36 && j.cells.length === 144 && j.summary[0].dungeon === 'ossuary' && j.summary[0].perOrigin.templar !== undefined, 'balance.json shape');
+  // what was added after the MVP is fought in a second pass: the older cells come first, in their old order
+  must(j.cells.slice(0, 96).every((x) => x.dungeon !== 'drowned_abbey') && j.cells.slice(96).every((x) => x.dungeon === 'drowned_abbey'), 'late dungeons are fought after the older matrix');
   must(j.summary.some((x) => x.deaths.damage > 0), 'no deaths recorded');
   must(j.cells.filter((x) => x.tier === 'starter').every((x) => x.heroVariants === 1) && j.cells.filter((x) => x.tier === 'l4').every((x) => x.heroVariants >= 1), 'deterministic tiers collapse to one hero');
   // encounter weights are respected (mini: a 80% / b 15% / c 5%), not flattened to one fight per distinct encounter

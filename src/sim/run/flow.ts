@@ -123,14 +123,15 @@ function enterRoomTicks(state: GameState, events: RunEvent[]): DeathCause | null
 
   // light (`lantern_bearer`: half as fast)
   const before = run.light;
-  const decay = statsOf(state).rules.includes('lantern_bearer') ? Math.ceil(LIGHT_DECAY_PER_ROOM / 2) : LIGHT_DECAY_PER_ROOM;
+  const lanternBearer = statsOf(state).rules.includes('lantern_bearer');
+  const decay = lanternBearer ? Math.ceil(LIGHT_DECAY_PER_ROOM / 2) : LIGHT_DECAY_PER_ROOM;
   run.light = Math.max(0, run.light - decay);
   events.push({ type: 'light', delta: run.light - before, light: run.light, band: lightBand(run.light) });
-  // a flooded room (ADR 0029, `DungeonDef.flood`): the torch gutters in the spray
+  // a flooded room (ADR 0029, `DungeonDef.flood`): the torch gutters in the spray (`lantern_bearer` halves this too)
   const flood = roomFlood(run);
   if (flood) {
     const wet = run.light;
-    run.light = Math.max(0, run.light - (decay < LIGHT_DECAY_PER_ROOM ? Math.ceil(flood.lightLoss / 2) : flood.lightLoss));
+    run.light = Math.max(0, run.light - (lanternBearer ? Math.ceil(flood.lightLoss / 2) : flood.lightLoss));
     events.push({ type: 'log', text: flood.text, tone: 'info' });
     if (run.light !== wet) events.push({ type: 'light', delta: run.light - wet, light: run.light, band: lightBand(run.light) });
   }
