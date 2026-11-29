@@ -24,3 +24,19 @@ describe('loot piles', () => {
     expect(grid.h).toBeGreaterThan(4);
   });
 });
+
+describe('seed secrets in run loot', () => {
+  it('safeRollLoot gets the save seed: the grey cartridge exists only in saves with seed ≡ 3 mod 7', async () => {
+    const { enterDungeon } = await import('./index');
+    const { applyEffects, newEnv } = await import('./effects');
+    const found = (seed: number): boolean => {
+      const state = newGame({ seed });
+      expect(enterDungeon(state, 'ossuary').ok).toBe(true);
+      const env = newEnv('event');
+      for (let i = 0; i < 300; i++) applyEffects(state, [{ kind: 'loot', table: 'curio_bookshelf' }], env);
+      return env.pending.some((it) => it.baseId === 'grey_cartridge');
+    };
+    expect(found(10)).toBe(true);
+    expect(found(11)).toBe(false);
+  });
+});

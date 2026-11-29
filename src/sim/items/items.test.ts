@@ -5,7 +5,7 @@ import { ITEM_BASES } from '../../data/ids';
 import type { ItemBaseId } from '../../data/ids';
 import { getItemBase, LOOT_TABLES } from '../../data/items';
 import { emptyEquipment } from '../defaults';
-import type { GenContext, ItemInstance } from '../types';
+import type { GenContext, ItemInstance, LootEntry } from '../types';
 import {
   baseOf,
   canStack,
@@ -22,6 +22,7 @@ import {
   itemSize,
   itemTags,
   itemValue,
+  lootEntryActive,
   rollLoot,
 } from '.';
 
@@ -117,16 +118,30 @@ describe('generateItem', () => {
   });
 
   it('turns a relic roll into the base unique, or rare when the base has none', () => {
-    const relic = generateItem('longsword', ctx(3), { ilvl: 1, rarity: 'relic' });
+    const relic = generateItem('longsword', ctx(3), { ilvl: 1, rarity: 'relic', relicId: 'aldrics_oath' });
     expect(relic).toMatchObject({ rarity: 'relic', relicId: 'aldrics_oath', affixes: [] });
     expect(itemName(relic)).toBe('Aldric’s Oath');
     expect(itemBonus(relic).skills).toContain('smite');
     expect(itemTags(relic)).toEqual(expect.arrayContaining(['holy', 'silver', 'iron']));
-    const noRelic = generateItem('hatchet', ctx(3), { ilvl: 1, rarity: 'relic' });
+    // the zweihänder's only random unique (the Tollkeeper) needs ilvl 2; Pale Moonlight is exclusive
+    const noRelic = generateItem('zweihander', ctx(3), { ilvl: 1, rarity: 'relic' });
     expect(noRelic.rarity).toBe('rare');
     // a relic with minIlvl 2 is not available at ilvl 1
     expect(generateItem('plate_cuirass', ctx(3), { ilvl: 1, rarity: 'relic' }).rarity).toBe('rare');
     expect(generateItem('plate_cuirass', ctx(3), { ilvl: 2, rarity: 'relic' }).relicId).toBe('ironheart_cuirass');
+  });
+
+  it('exclusive uniques never come from the random relic roll; a named relicId gives exactly that one', () => {
+    for (let s = 1; s <= 60; s++) {
+      const it = generateItem('zweihander', ctx(s), { ilvl: 9, rarity: 'relic' });
+      expect(it.relicId).toBe('the_tollkeeper');
+      expect(generateItem('morning_star', ctx(s), { ilvl: 9, rarity: 'relic' }).rarity).toBe('rare'); // only the exclusive Vael Scourge
+    }
+    const moon = generateItem('zweihander', ctx(4), { ilvl: 1, rarity: 'relic', relicId: 'pale_moonlight' });
+    expect(moon).toMatchObject({ rarity: 'relic', relicId: 'pale_moonlight', affixes: [] });
+    expect(itemName(moon)).toBe('Pale Moonlight');
+    // a relicId of another base is ignored
+    expect(generateItem('longsword', ctx(4), { ilvl: 3, rarity: 'relic', relicId: 'pale_moonlight' }).relicId).not.toBe('pale_moonlight');
   });
 
   it('keeps stackables and consumables common', () => {
@@ -433,3 +448,53 @@ describe('rollLoot', () => {
     expect(dark.magicPlus / dark.count).toBeGreaterThan(bright.magicPlus / bright.count);
   });
 });
+
+describe('uniques in loot', () => {
+  const opts = { depth: 1, light: 100, magicFind: 0, goldFind: 0 };
+  const find = (table: string, o: typeof opts & { seed?: number }, pred: (i: ItemInstance) => boolean, tries = 400): ItemInstance | undefined => {
+    for (let s = 0; s < tries; s++) {
+      const hit = rollLoot(table, ctx(s), o).find(pred);
+      if (hit) return hit;
+    }
+    return undefined;
+  };
+
+  it('a relicId entry drops exactly that unique, on its base, with no affixes', () => {
+    const veil = find('boss_red_bride', opts, (i) => i.relicId === 'the_red_brides_veil');
+    expect(veil).toMatchObject({ baseId: 'leather_hood', rarity: 'relic', affixes: [] });
+    expect(describeItem(veil!).lore).toMatch(/death/);
+    expect(describeItem(veil!).unique).toBe(true);
+  });
+
+  it('entry gates: maxDepth, lightBands, the relic minIlvl and the seed secret', () => {
+    const take: LootEntry = { baseId: 'rusted_shortsword', relicId: 'take_this', weight: 1, maxDepth: 1 };
+    expect(lootEntryActive(take, 1, 'radiant')).toBe(true);
+    expect(lootEntryActive(take, 2, 'radiant')).toBe(false);
+    const moon: LootEntry = { baseId: 'zweihander', relicId: 'pale_moonlight', weight: 1, lightBands: ['pitch_black'] };
+    expect(lootEntryActive(moon, 3, 'pitch_black')).toBe(true);
+    expect(lootEntryActive(moon, 3, 'dark')).toBe(false);
+    expect(lootEntryActive(moon, 2, 'pitch_black'), 'Pale Moonlight has minIlvl 3').toBe(false);
+    expect(lootEntryActive({ baseId: 'longsword', relicId: 'pale_moonlight', weight: 1 }, 5, 'dim'), 'relic on another base').toBe(false);
+    const secret: LootEntry = { baseId: 'grey_cartridge', weight: 1, secret: { mod: 7, rem: 3 } };
+    expect(lootEntryActive(secret, 1, 'dim')).toBe(false);
+    expect(lootEntryActive(secret, 1, 'dim', 10)).toBe(true);
+    expect(lootEntryActive(secret, 1, 'dim', 11)).toBe(false);
+    expect(lootEntryActive(secret, 1, 'dim', -4)).toBe(true);
+  });
+
+  it('the grey cartridge shows up only in secret seeds; Pale Moonlight only in pitch-black deep hoards', () => {
+    const cart = (seed?: number) => find('curio_bookshelf', { ...opts, ...(seed === undefined ? {} : { seed }) }, (i) => i.baseId === 'grey_cartridge', 300);
+    expect(cart()).toBeUndefined();
+    expect(cart(4)).toBeUndefined();
+    expect(cart(3)).toBeDefined();
+    const moon = (depth: number, light: number) => find('ossuary_boss', { ...opts, depth, light }, (i) => i.relicId === 'pale_moonlight', 300);
+    expect(moon(3, 100)).toBeUndefined();
+    expect(moon(2, 0)).toBeUndefined();
+    expect(moon(3, 0)).toBeDefined();
+  });
+
+  it('a desecrated shrine can give up the Stolen Halo', () => {
+    expect(find('shrine_desecrated', opts, (i) => i.relicId === 'the_stolen_halo')).toBeDefined();
+  });
+});
+

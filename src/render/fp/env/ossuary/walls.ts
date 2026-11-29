@@ -136,6 +136,14 @@ export function boneWall(seed = 101): PixelBuffer {
     x += len;
   }
   femurRows(shaftY + 5, BONE_ROWS_BOTTOM, BONE_ROWS_TOP);
+  // An iron keeper holds the packed dead in place. Oxidised back plate, brown rivets and
+  // one dented numbered mortuary tag. Let the silhouettes of the skulls stay uninterrupted.
+  for (let px=0; px<TEX; px++) {
+    g.set(px,43,ST[2]!);g.set(px,44,px%19<3?R[4]!:ST[4]!);g.set(px,45,ST[2]!);
+    if(px%15===2){g.set(px,44,ST[6]!);g.set(px+1,45,R[2]!);}
+  }
+  g.fillRect(13,46,10,5,B[2]!);g.fillRect(14,46,8,3,B[4]!);
+  for(const px of [16,18,19,21])g.set(px,47,B[1]!);
   return g;
 }
 

@@ -24,7 +24,13 @@ import {
   type PropId,
 } from './index';
 
-const allTextures = (): Record<string, FpTexture> => ({ ...ossuaryTextures(), ...cathedralTextures() });
+import { gravenholdCauseway } from './causeway';
+import { ATLAS_SCENES, AMBIENCE_STUDIES } from '../scenes/rooms-atlas';
+import { renderScene } from '../scenes/scene';
+import { abbeyTextures, ABBEY_TEXTURE_IDS } from './abbey';
+import { carving } from '../scenes/rooms-carvings';
+
+const allTextures = (): Record<string, FpTexture> => ({ ...ossuaryTextures(), ...cathedralTextures(), ...abbeyTextures() });
 
 /** Texture tiled nx × ny; see-through texels show a dim backdrop (the same biome's wall, three steps darker). */
 function tiled(id: string, nx: number, ny: number): PixelBuffer {
@@ -113,7 +119,7 @@ function litSheet(ids: readonly string[], cols: number, mode: 'warm' | 'dark', t
   return quantize(scene);
 }
 
-const texEntries: GalleryEntry[] = [...OSSUARY_TEXTURE_IDS, ...CATHEDRAL_TEXTURE_IDS].map((id): GalleryEntry => {
+const texEntries: GalleryEntry[] = [...OSSUARY_TEXTURE_IDS, ...CATHEDRAL_TEXTURE_IDS, ...ABBEY_TEXTURE_IDS].map((id): GalleryEntry => {
   const info = TEXTURE_INFO[id];
   const ny = info.h > 64 ? 1 : 2;
   return {
@@ -122,7 +128,7 @@ const texEntries: GalleryEntry[] = [...OSSUARY_TEXTURE_IDS, ...CATHEDRAL_TEXTURE
     w: info.w * 2,
     h: info.h * ny,
     scale: 3,
-    label: `${info.biome === 'ossuary' ? 'Ossuary' : 'Cathedral'} ${info.role}, ${info.w}×${info.h}, tiled 2×${ny}${info.seeThrough ? ', see-through (dim backdrop shows through)' : ''}${info.emissive ? ', emissive glass/flame' : ''}`,
+    label: `${info.biome === 'ossuary' ? 'Ossuary' : info.biome === 'drowned_abbey' ? 'Drowned Abbey' : 'Cathedral'} ${info.role}, ${info.w}×${info.h}, tiled 2×${ny}${info.seeThrough ? ', see-through (dim backdrop shows through)' : ''}${info.emissive ? ', emissive glass/flame' : ''}`,
     draw: (ctx) => putBuffer(ctx, tiled(id, 2, ny)),
   };
 });
@@ -131,6 +137,9 @@ const OSS_LIT = OSSUARY_TEXTURE_IDS;
 const CAT_LIT = CATHEDRAL_TEXTURE_IDS;
 
 export const fpCatalogEntries: GalleryEntry[] = [
+  {id:'gravenhold_causeway',label:'Gravenhold · the drowned road to the candle gate',group:'rooms',w:FP_W,h:FP_H,scale:1,draw:ctx=>putBuffer(ctx,gravenholdCauseway())},
+  ...[...ATLAS_SCENES,...AMBIENCE_STUDIES].map((s): GalleryEntry => ({id:s.id,label:s.label,group:'rooms',w:FP_W,h:FP_H,scale:1,draw:(ctx,t)=>putBuffer(ctx,renderScene(s,t))})),
+  ...(['tide_bell','stake_bed','scriptorium','pilgrim_ladder','fallen_masonry'] as const).map((id): GalleryEntry => {const buf=carving(id,120).buf;return {id,label:id.replaceAll('_',' '),group:'props',w:buf.w,h:buf.h,scale:2,draw:ctx=>putBuffer(ctx,buf)};}),
   {
     id: 'ossuary_sample_wall',
     group: 'textures',
