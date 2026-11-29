@@ -49,6 +49,9 @@ const luma = (c: number): number => (c & 255) * 0.3 + ((c >>> 8) & 255) * 0.59 +
  * (a pool seen close up reaches much higher light levels than in the side view). Here the hop then takes the next
  * tan up (bone[2..4], still never darker than the stone step it replaces), so pools grade tan → pale tan to the core.
  */
+/** Light level from which warm light turns stone to fire-lit limestone (a fixture's hot core). */
+export const HOT_STONE = 1.42;
+
 export function relightIndexTable(): Uint8Array {
   const t = relightTable();
   const idx = paletteIndexLut();
@@ -67,6 +70,21 @@ export function relightIndexTable(): Uint8Array {
       if (!stone.includes(lit)) continue; // already tan
       const tan = tans.find((c) => luma(c) >= luma(lit)) ?? tans[2]!;
       out[at] = idx[quantizeKey(tan)]!;
+    }
+  }
+  // ONLY A FIRE'S HOT CORE BLEACHES STONE. The side view's hop to limestone starts just above full light (1.08),
+  // which in first person — where a wall is a cell from the light carried past it — turns whole walls flat tan.
+  // Here stone keeps its warm, darker self (the step it shows just under the hop) until the light is truly hot
+  // (HOT_STONE: the core of a sconce, a campfire, a spell), so a fire's pool is tan at its heart, warm stone
+  // around it, and night beyond.
+  const firstHop = Math.ceil((1.08 / RELIGHT_MAX) * RELIGHT_BINS - 0.5);
+  for (let step = 1; step < stone.length; step++) {
+    const p = idx[quantizeKey(stone[step]!)]!;
+    const below = out[(p * RELIGHT_BINS + Math.max(0, firstHop - 1)) * RELIGHT_CLASSES + WARM]!;
+    for (let bin = firstHop; bin < RELIGHT_BINS; bin++) {
+      const l = ((bin + 0.5) / RELIGHT_BINS) * RELIGHT_MAX;
+      if (l >= HOT_STONE) break;
+      out[(p * RELIGHT_BINS + bin) * RELIGHT_CLASSES + WARM] = below;
     }
   }
   // cold stone → night, value for value

@@ -190,14 +190,17 @@ export function addHeroLight(st: Stage, look: HeroLook, view: HeroViewFrame | nu
   const fx = Math.cos(cam.angle);
   const fy = Math.sin(cam.angle);
   const eye = cam.eye ?? 0.5;
-  // a pool, not a floodlight: it has fallen to the room's night four or five cells out even at radiant
+  // A pool, not a floodlight: it has fallen to the room's night four or five cells out even at radiant. And the
+  // hero's light WARMS the stone beside it but never bleaches it: the pool and the flame together stay under
+  // HOT_STONE (fp/core), the level where fire-lit stone turns to limestone tan — the mark of a fixture's hot core
+  // (a sconce, a campfire), which is how a room's own fires read against the light carried through it.
   const pool: FpLightEx = {
     x: cam.x + fx * 0.04 - fy * 0.16,
     y: cam.y + fy * 0.04 + fx * 0.16,
     z: Math.max(0.05, eye - 0.12),
     radius: heroLightRadius(meter) * reach,
     color,
-    intensity: 1.1 * power,
+    intensity: 0.95 * power,
     flicker: carried?.flicker ?? 0.1,
     seed: 7,
     falloff: 1.7,
@@ -213,7 +216,7 @@ export function addHeroLight(st: Stage, look: HeroLook, view: HeroViewFrame | nu
       ...at,
       radius: l.hero ? (1.6 + 1.8 * k) * reach : l.radius,
       color: l.color,
-      intensity: l.hero ? (0.55 + 0.5 * k) * power : l.intensity,
+      intensity: l.hero ? (0.45 + 0.4 * k) * power : l.intensity,
       flicker: l.flicker,
       seed: 2 + Math.round(l.sx),
       falloff: 1.3,
@@ -223,7 +226,7 @@ export function addHeroLight(st: Stage, look: HeroLook, view: HeroViewFrame | nu
   }
   if (!flame) {
     // no flame in a hand: the expedition's torch burns at the belt, low on the left
-    const belt: FpLightEx = { x: cam.x + fx * 0.3 + fy * 0.45, y: cam.y + fy * 0.3 - fx * 0.45, z: 0.3, radius: (1.6 + 1.8 * k) * reach, color, intensity: (0.55 + 0.5 * k) * power * 0.7, flicker: 0.12, seed: 2, falloff: 1.3, shadow: false };
+    const belt: FpLightEx = { x: cam.x + fx * 0.3 + fy * 0.45, y: cam.y + fy * 0.3 - fx * 0.45, z: 0.3, radius: (1.6 + 1.8 * k) * reach, color, intensity: (0.45 + 0.4 * k) * power * 0.7, flicker: 0.12, seed: 2, falloff: 1.3, shadow: false };
     st.lights.push(belt);
   }
   if (view?.flash) {

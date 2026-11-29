@@ -3,7 +3,7 @@ import { PixelBuffer } from '../../pixel/buffer';
 import { AMBIENT, AMBIENT_ACTOR_FLOOR, LightMap } from '../../pixel/light';
 import { PAL, PALETTE_U32, isOnPalette, quantizeKey, rampOf } from '../../pixel/palette';
 import { RELIGHT_BINS, RELIGHT_CLASSES, RELIGHT_MAX, paletteIndexLut, relightTable } from '../../pixel/relight';
-import { relightIndexTable } from './compose';
+import { HOT_STONE, relightIndexTable } from './compose';
 import { quantize } from '../../pixel/post';
 import { FP_H, FP_W, TEX, type FpTexture } from '../types';
 import { FACING } from './camera';
@@ -33,17 +33,23 @@ describe('composeFrame', () => {
           same++;
           continue;
         }
-        // the one exception: lit stone that LightMap.apply leaves pale grey in hot warm light becomes tan here
-        const was = rampOf(ref.data[i]!)!;
+        // The first-person rules for masonry (relightIndexTable), and nothing else, may differ from LightMap.apply:
+        //   stone in cold light is night · stone bleaches to tan only in a fire's hot core (and then never to
+        //   pale grey) · below that core it keeps the warm step it had just under the side view's hop
+        const mat = rampOf(R.g.albedo.data[i]!)?.ramp;
         const now = rampOf(frame.data[i]!)!;
         const l = 0.3 * lm.rgb[i * 3]! + 0.59 * lm.rgb[i * 3 + 1]! + 0.11 * lm.rgb[i * 3 + 2]!;
-        if (!(rampOf(R.g.albedo.data[i]!)?.ramp === 'stone' && was.ramp === 'stone' && now.ramp === 'bone' && now.index >= 2 && now.index <= 4 && l > 1.08 && lum(frame.data[i]!) >= lum(ref.data[i]!) - 12)) {
-          throw new Error(`pixel ${i % FP_W},${Math.floor(i / FP_W)} differs from LightMap.apply`);
+        const masonry = mat === 'stone' || mat === 'night';
+        const cold = now.ramp === 'night';
+        const tan = now.ramp === 'bone' && now.index >= 2 && now.index <= 4 && l > 1.08;
+        const held = l > 1.0 && l < HOT_STONE + 0.05 && (now.ramp === 'stone' || now.ramp === 'rust' || now.ramp === 'bone');
+        if (!(masonry && (cold || tan || held))) {
+          throw new Error(`pixel ${i % FP_W},${Math.floor(i / FP_W)} differs from LightMap.apply (${mat} → ${now.ramp}[${now.index}] at light ${l.toFixed(2)})`);
         }
         hot++;
       }
       expect(same + hot).toBeGreaterThan(FP_W * FP_H * 0.9);
-      expect(hot).toBeLessThan(FP_W * FP_H * 0.1);
+      expect(hot).toBeLessThan(FP_W * FP_H * 0.6);
     }
   });
 
@@ -144,6 +150,26 @@ describe('fog', () => {
     // ink stays ink, bone stays bone
     expect(at(PAL.stone[0]!, 0.5, COLD)).toBe(PAL.stone[0]!);
     expect(rampOf(at(PAL.bone[5]!, 0.4, COLD))!.ramp).not.toBe('night');
+  });
+
+  it('only a hot core bleaches stone: warm stone holds its step up to HOT_STONE, then turns limestone tan', () => {
+    const t = relightIndexTable();
+    const idx = paletteIndexLut();
+    const WARM = 1;
+    const at = (c: number, level: number): number => PALETTE_U32[t[(idx[quantizeKey(c)]! * RELIGHT_BINS + Math.min(RELIGHT_BINS - 1, Math.floor((level / RELIGHT_MAX) * RELIGHT_BINS))) * RELIGHT_CLASSES + WARM]!]!;
+    for (const step of [4, 6, 8]) {
+      const justUnder = at(PAL.stone[step]!, 1.04);
+      // the wide skirt of a pool: the same warm stone, not tan
+      expect(at(PAL.stone[step]!, 1.2)).toBe(justUnder);
+      expect(at(PAL.stone[step]!, HOT_STONE - 0.06)).toBe(justUnder);
+      expect(rampOf(justUnder)!.ramp).not.toBe('bone');
+      // the core
+      expect(rampOf(at(PAL.stone[step]!, HOT_STONE + 0.08))!.ramp).toBe('bone');
+    }
+    // night masonry answers a fire the way stone of its value does
+    expect(rampOf(at(PAL.night[5]!, HOT_STONE + 0.08))!.ramp).toBe('bone');
+    expect(rampOf(at(PAL.night[5]!, 0.9))!.ramp).not.toBe('night');
+    expect(rampOf(at(PAL.night[5]!, 0.2))!.ramp).toBe('night');
   });
 
   it('fog tables: level 0 is the palette, the last level sits near the fog colour, and pitch-black ambient dims it', () => {
