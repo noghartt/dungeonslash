@@ -329,4 +329,5 @@ intent), turn-order strip, combat log, speed controls, pause, flee, tactics edit
 * **Gore**: blood particles, sprays, pools/decals that persist for the fight, flying limbs and gibs, decapitations,
   hit-stop, screen shake, red flashes. Settings: gore `off | reduced | full`.
 * **Audio**: procedural WebAudio — gothic organ, choir pads, harpsichord, bells, low strings, drums. Tracks:
-  `title, village, dungeon_ossuary, dungeon_cathedral, battle, boss, victory, death`. SFX list in ADR 0003.
+  `title, village, dungeon_ossuary, dungeon_cathedral, dungeon_abbey, battle, boss, victory, death`.
+  In the Drowned Abbey a low choir and submerged organ swell between tolls and water drops. SFX list in ADR 0003.

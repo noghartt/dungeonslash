@@ -856,6 +856,8 @@ export const MUSIC_TRACKS = [
   'boss',
   'victory',
   'death',
+  // --- post-MVP Drowned Abbey audio ---
+  'dungeon_abbey',
 ] as const;
 export type MusicTrackId = (typeof MUSIC_TRACKS)[number];
 
@@ -919,6 +921,12 @@ export const SFX_IDS = [
   'boss_roar',
   'victory_sting',
   'descend',
+  // --- post-MVP Drowned Abbey audio ---
+  'sfx_water_drip',
+  'sfx_splash_step',
+  'sfx_eel_lash',
+  'sfx_drown_gurgle',
+  'sfx_tide_bell',
 ] as const;
 export type SfxId = (typeof SFX_IDS)[number];
 
