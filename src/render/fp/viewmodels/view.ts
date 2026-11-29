@@ -846,8 +846,10 @@ export function idlePoses(ap: HeroAppearance): { main: ArmPose; off: ArmPose; ma
   if (mn) main = { ...main, at: add(main.at, mn) };
   if (on) off = { ...off, at: add(off.at, on) };
   // a mangled arm hangs
-  if (ap.arms.main.state === 'mangled') main = { ...IDLE.empty, at: [16, -17, 36], hand: POSE.limp };
-  if (ap.arms.off.state === 'mangled') off = { ...IDLE.empty, at: [16, -17, 36], hand: POSE.limp };
+  // a ruined arm is cradled up in view: mangled fingers hang wrong, a dressed hand is held half open
+  const hurt = (st: string): ArmPose | null => (st === 'mangled' ? { ...IDLE.empty, at: [15, -12.5, 46], elbow: [34, -34, 26], hand: POSE.limp } : st === 'bandaged' ? { ...IDLE.empty, at: [15, -12.5, 46], elbow: [34, -34, 26], hand: blendPose(POSE.open, POSE.fist, 0.4) } : null);
+  main = hurt(ap.arms.main.state) ?? main;
+  off = hurt(ap.arms.off.state) ?? off;
   return { main, off, mainCarry, offCarry };
 }
 

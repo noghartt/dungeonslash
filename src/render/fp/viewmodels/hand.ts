@@ -727,7 +727,8 @@ function sleeveMaterial(look: ArmLook, lenCm: number): { m: Material; r0: number
       if (d < 2.2 && p.l > 0.62 && hash3(p.sx, p.sy >> 1, look.seed) % 13 === 0) p.color = PAL.blood[7]!;
       return true;
     }
-    return gore(p, look, 0.25 + (p.v / lenCm) * 0.75);
+    // on the sleeve blood is runs from the wrist back, never a red sleeve
+    return look.bloody > 0.05 ? bloodStain(p, 0.25 + (p.v / lenCm) * 0.75, look.bloody * 0.4, look.seed + 17) : false;
   };
   switch (look.sleeve) {
     case 'plate': {
