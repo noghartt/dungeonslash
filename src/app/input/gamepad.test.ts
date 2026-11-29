@@ -51,4 +51,13 @@ describe('gamepad readings', () => {
     expect(padPresses(m, r(['down']), 60000)).toEqual([{ input: 'down', repeat: false }]);
     expect(padPresses(m, r(['down']), 60016)).toEqual([]);
   });
+
+  it('an input held when the pad is first read (or read afresh after a hidden page) neither presses nor repeats', () => {
+    const m = newPadMemory();
+    m.held.set('down', { since: 0, repeats: Number.POSITIVE_INFINITY });
+    const r = (inputs: PadInput[]) => new Set<PadInput>(inputs);
+    expect(padPresses(m, r(['down']), REPEAT_DELAY_MS * 10)).toEqual([]);
+    expect(padPresses(m, r([]), REPEAT_DELAY_MS * 11)).toEqual([{ input: 'down', repeat: false, release: true }]);
+    expect(padPresses(m, r(['down']), REPEAT_DELAY_MS * 12)).toEqual([{ input: 'down', repeat: false }]);
+  });
 });

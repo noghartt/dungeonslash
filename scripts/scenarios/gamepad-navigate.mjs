@@ -37,6 +37,18 @@ export async function run(t) {
   t.assert((await focused(t))?.testid !== 'title-settings', 'the focus moved to a control that can be pressed');
   await t.eval(() => document.querySelector('[data-testid="title-settings"]').removeAttribute('aria-disabled'));
 
+  t.step('the changelog window (title extras): A opens it, the pad stays inside, B closes it and the focus returns');
+  await padGoto(t, 'title-changelog');
+  await press(t, 'a');
+  await t.waitForTestId('changelog');
+  for (const dir of ['down', 'up', 'left', 'right']) {
+    await press(t, dir);
+    t.assert(await t.eval(() => !!document.activeElement?.closest('.ds-modal')), `${dir} stays in the changelog`);
+  }
+  await press(t, 'b');
+  await t.waitFor(async () => !(await t.exists('changelog')), { label: 'changelog closed by B' });
+  t.assert((await focused(t))?.testid === 'title-changelog', 'the focus is back on the version button');
+
   t.step('a direction held across a hidden page: no burst of repeats after it shows again');
   await padGoto(t, 'title-new-game');
   await hold(t, 'down');
@@ -46,7 +58,7 @@ export async function run(t) {
   t.assert((await focused(t))?.testid === hiddenAt, 'nothing moved while hidden');
   await t.eval(() => window.dispatchEvent(new PageTransitionEvent('pageshow')));
   await t.sleep(900);
-  t.assert((await focused(t))?.testid === hiddenAt, 'the still-held direction is not a press after the page shows again');
+  { const now = (await focused(t))?.testid; t.assert(now === hiddenAt, `the still-held direction is not a press after the page shows again (${hiddenAt} -> ${now})`); }
   await release(t, 'down');
   await padGoto(t, 'title-new-game');
 

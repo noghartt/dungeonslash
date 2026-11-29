@@ -18,6 +18,7 @@ const REPEATING = new Set<PadInput>(['up', 'down', 'left', 'right', 'lsUp', 'lsD
 export type PadReading = ReadonlySet<PadInput>;
 
 export interface PadMemory {
+  /** `repeats` Infinity: held since before the pad was read (never a press, never repeats until let go). */
   held: Map<PadInput, { since: number; repeats: number }>;
 }
 
@@ -132,8 +133,9 @@ export function startPadPolling({ win = window, onPress, onPads }: PadPollerOpti
       let m = memories.get(pad.index);
       if (!m) {
         m = newPadMemory();
-        // buttons already held when the pad appears (the press that woke it) are not presses
-        for (const input of readPad(pad)) m.held.set(input, { since: now, repeats: 0 });
+        // buttons already held when the pad appears (the press that woke it, or one held across a hidden page) are
+        // not presses, and a held direction does not start repeating either: it must be let go first
+        for (const input of readPad(pad)) m.held.set(input, { since: now, repeats: Number.POSITIVE_INFINITY });
         memories.set(pad.index, m);
         continue;
       }
