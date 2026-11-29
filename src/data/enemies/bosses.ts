@@ -21,7 +21,7 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'boss',
     tags: ['undead'],
     size: 2,
-    stats: { maxHp: 112, speed: 90, dodge: 0, critChance: 6, accuracy: 4, physDamage: 8, resistBleed: 100, resistBlight: 100, resistHoly: -25, resistOccult: 25, resistFrost: 25 },
+    stats: { maxHp: 112, speed: 90, dodge: 0, critChance: 6, accuracy: 4, physDamage: 12, resistBleed: 100, resistBlight: 100, resistHoly: -25, resistOccult: 25, resistFrost: 25 },
     scaling: { hpPct: 10, damagePct: 10 },
     parts: [
       bossPart('head', 'head', 'crown of skulls', 12, 8, 3, { vital: true, severable: true, disablesSkills: ['enemy_rattling_roar'] }),
