@@ -48,6 +48,13 @@ function checker(g: PixelBuffer, seed: number): Int32Array {
     for (let j = 0; j < 3; j++) for (let i = 0; i < 3 - j; i++) wset(g, cx + i, cy + j, j === 0 && i === 0 ? V[2]! : V[1]!);
     wset(g, cx + 3, cy, S[5]!);
   }
+  // An ammonite inclusion, sliced through by the lapidary: a thin spiral of smoky calcite
+  // in a single dark slab. Septa pick up the polish on the upper edge alone.
+  for(let i=0;i<84;i++){
+    const a=i*.12, r=.62+i*.046, px=Math.round(40+Math.cos(a)*r), py=Math.round(24+Math.sin(a)*r*.72);
+    g.set(px,py,Math.sin(a)<-.25?S[5]!:V[2]!);
+    if(i%9===0&&i>30)g.set(px+1,py+1,S[2]!);
+  }
   // a crack running across two squares
   crackIn(g, 20, 3, 28, Math.PI * 0.4, hash3(seed, 1, 1), V[1]!, 0, (x, y) => y > 0 && y < 31 && x > 16 && x < 47 && x % SQ !== 0, 0, 0.45);
   return m;
