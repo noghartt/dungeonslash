@@ -337,6 +337,7 @@ await check('sim:balance prints the matrix, bands and writes balance.json', asyn
   const j = json(`${OUT}/sim/balance.json`);
   must(j.summary.length === 24 && j.cells.length === 96 && j.summary[0].dungeon === 'ossuary' && j.summary[0].perOrigin.templar !== undefined, 'balance.json shape');
   must(j.summary.some((x) => x.deaths.damage > 0), 'no deaths recorded');
+  must(j.cells.filter((x) => x.tier === 'starter').every((x) => x.heroVariants === 1) && j.cells.filter((x) => x.tier === 'l4').every((x) => x.heroVariants >= 1), 'deterministic tiers collapse to one hero');
   // encounter weights are respected (mini: a 80% / b 15% / c 5%), not flattened to one fight per distinct encounter
   const cell = j.cells.find((x) => x.tier === 'starter' && x.origin === 'templar' && x.dungeon === 'ossuary' && x.depth === 1 && x.kind === 'combat');
   const tot = Object.values(cell.encounters).reduce((a, b) => a + b, 0);
@@ -360,6 +361,13 @@ await check('sim:balance archetypes are at full health for every real tier and o
   } catch (e) {
     if (!/not implemented/.test(e.message)) throw e; // sim areas still stubbed: nothing to check yet
   } finally { await loader.close(); }
+});
+await check('sim:balance builds several distinct heroes per origin x tier for the levelled tiers and spreads the fights over them', async () => {
+  const r = await sh(['scripts/sim-balance.mjs', ...MINI, '--fights', '24', '--depths', '1', '--tiers', 'l8', '--heroes', '4']);
+  must(r.code === 0, r.out);
+  const j = json(`${OUT}/sim/balance.json`);
+  must(j.cells.every((x) => x.heroVariants >= 2 && x.n === 24), `l8 cells should use several hero variants: ${JSON.stringify(j.cells.slice(0, 2).map((x) => x.heroVariants))}`);
+  must((await sh(['scripts/sim-balance.mjs', ...MINI, '--heroes', '0'])).code === 2, '--heroes 0 is a usage error');
 });
 await check('sim:balance reads target bands from a ```balance-targets block and --strict fails on out-of-band cells', async () => {
   const f = `${OUT}/targets.md`;
