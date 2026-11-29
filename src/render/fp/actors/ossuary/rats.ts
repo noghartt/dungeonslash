@@ -618,6 +618,7 @@ export const BONE_RAT_SWARM: FpEnemyDef = {
   paintGib,
   contact: 50,
   rim: 0,
+  seeded: true,
 };
 
 export { bayer4 };

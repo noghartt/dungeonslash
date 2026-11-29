@@ -134,7 +134,8 @@ export function renderFpActor(id: OssuaryEnemyId, o: FpActorOptions): FpSprite {
   const frames = def.frames(o.pose);
   // idle loops; block raises the guard once and loops the held guard (registry: free-running time); the rest hold
   const frame = frameAt(frames, o.pose === 'idle' ? true : o.pose === 'block' ? 'guard' : false, o.tMs);
-  const seed = o.seed ?? 0;
+  // only the swarm draws differently per seed: everyone else shares one cel whatever seed the caller passes
+  const seed = def.seeded ? o.seed ?? 0 : 0;
   const body = o.body ?? {};
   const form = o.form ?? '';
   const key = `${id}/${o.rank}/${o.pose}/${frame}/${bodyKey(body)}/${form}/${seed}`;

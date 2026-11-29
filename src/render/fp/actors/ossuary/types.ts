@@ -63,4 +63,7 @@ export interface FpEnemyDef {
   contact?: number;
   /** finish: cold rim colour override (0 = none) */
   rim?: number;
+  /** the seed changes the drawing (the swarm's rat count / layout); unseeded creatures ignore it so every caller
+   * shares one cached cel */
+  seeded?: boolean;
 }

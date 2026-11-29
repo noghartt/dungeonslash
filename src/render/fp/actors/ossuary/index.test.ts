@@ -274,6 +274,11 @@ describe('ossuary fp enemies', () => {
     expect(new Set(seeds).size).toBeGreaterThan(1);
   });
 
+  it('shares cels across seeds unless the seed changes the drawing (the swarm)', () => {
+    expect(renderFpActor('skeleton_soldier', { rank: 1, pose: 'idle', tMs: 0, seed: 123 })).toBe(renderFpActor('skeleton_soldier', { rank: 1, pose: 'idle', tMs: 0 }));
+    expect(renderFpActor('bone_rat_swarm', { rank: 1, pose: 'idle', tMs: 0, seed: 3 })).not.toBe(renderFpActor('bone_rat_swarm', { rank: 1, pose: 'idle', tMs: 0 }));
+  });
+
   it('knows its ids', () => {
     expect(isOssuaryEnemy('ghoul')).toBe(true);
     expect(isOssuaryEnemy('choir_of_teeth')).toBe(true);

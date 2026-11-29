@@ -266,14 +266,40 @@ function cuirass(p: Painter, f: FrameCtx, breath: number, caved: boolean): void 
   const w = (v: number) => (v < waist ? lerp(D.shoulderW * 0.98, D.shoulderW * 0.74, (v - top) / (waist - top)) : lerp(D.shoulderW * 0.74, D.hipW * 2.4, (v - waist) / (bot - waist)));
   // gorget
   p.ellipse(0, top - H * 0.1, H * 0.5, H * 0.28, (x, y, nx, ny) => tone(PLATE, -nx * 0.8 - ny * 0.4, x, y));
-  // the breastplate: a ridge down the middle, lit on the left
+  // the breastplate: a globose chest with a ridge down the middle (lit edge left, dark seam right), a plackart
+  // riveted over the belly with a cusped upper edge, the arm openings turned back in a roll
+  const plk = (u: number) => waist - H * 0.95 + Math.abs(u) * 0.35 - Math.cos(u * 0.5) * H * 0.08;
   p.region(-D.shoulderW, top, D.shoulderW, waist + 1, (u, v) => v > top && v < waist + 0.5 && Math.abs(u) < w(v), (x, y, u, v) => {
     const nx = u / w(v);
-    let s = -nx * 0.9 + 0.1 - (v - top) / (waist - top) * 0.2 + breath * 0.05;
-    if (Math.abs(u) < 0.6) s += 0.5;
-    if (Math.abs(nx) > 0.85) s -= 0.4;
+    const ny = (v - (top + (waist - top) * 0.45)) / ((waist - top) * 0.6);
+    // a globe: lit upper left, falling off toward the right and the bottom
+    let s = -nx * 0.85 - ny * 0.35 + 0.15 - nx * nx * 0.2 + breath * 0.05;
+    if (u > -0.6 && u < 0) s += 0.6; // the medial ridge's lit edge
+    else if (u >= 0 && u < 0.6) s -= 0.6; // its shadowed side
+    if (Math.abs(nx) > 0.86) s += nx < 0 ? 0.35 : -0.5; // the turned-back roll at the armholes
+    if (v > plk(u)) {
+      // the plackart: a second plate, a dark gap above its edge
+      if (v < plk(u) + 0.7) return ST[0]!;
+      if (v < plk(u) + 1.3) return nx < 0.2 ? ST[6]! : ST[4]!;
+      s -= 0.15;
+    }
     return plate(s, x, y, u, v, 11);
   });
+  if (f.detail >= 1) {
+    // rivets along the plackart's edge, and long scratches from blades across the chest
+    for (let i = -2; i <= 2; i++) {
+      const u = i * D.shoulderW * 0.28;
+      p.dot(u, plk(u) + 2.2, ST[6]!);
+      if (f.detail >= 2) p.dot(u + 0.45, plk(u) + 2.6, ST[1]!);
+    }
+    p.line(-D.shoulderW * 0.6, top + H * 0.5, -D.shoulderW * 0.1, top + H * 0.9, ST[5]!);
+    p.line(D.shoulderW * 0.15, top + H * 0.35, D.shoulderW * 0.55, top + H * 0.7, ST[4]!);
+    if (f.detail >= 2) {
+      // grave roots and dirt still clinging in the seams
+      p.chain([[-D.shoulderW * 0.75, top + H * 0.2], [-D.shoulderW * 0.82, top + H * 0.9], [-D.shoulderW * 0.7, top + H * 1.5]], 0.45, 0.3, (sh) => (sh > 0 ? PAL.rust[2]! : PAL.rust[1]!));
+      p.chain([[D.shoulderW * 0.62, plk(D.shoulderW * 0.62) + 1], [D.shoulderW * 0.7, plk(D.shoulderW * 0.62) + 6]], 0.4, 0.25, () => PAL.rust[1]!);
+    }
+  }
   // fauld: lames over the belly and hips
   for (let i = 0; i < 4; i++) {
     const y0 = waist + i * H * 0.32;

@@ -30,12 +30,12 @@ const H = D.head;
 
 /** Grave-wool: violet-black, lit folds go cold grey; never redder than blood (crimson budget). */
 function wool(s: number): number {
-  return s > 0.62 ? S[5]! : s > 0.15 ? S[4]! : s > -0.35 ? V[1]! : S[1]!;
+  return s > 0.62 ? S[6]! : s > 0.15 ? S[5]! : s > -0.35 ? V[2]! : S[2]!;
 }
 
 /** The skirt's wool a step darker so the glowing hand and the candle carry the figure. */
 function woolLow(s: number): number {
-  return s > 0.7 ? S[4]! : s > 0.1 ? S[3]! : s > -0.4 ? V[1]! : S[1]!;
+  return s > 0.7 ? S[5]! : s > 0.1 ? S[4]! : s > -0.4 ? V[1]! : S[2]!;
 }
 
 /** Pale living skin in the hood's shadow: flesh 1–4. */
@@ -541,7 +541,7 @@ export const ACOLYTE: FpEnemyDef = {
   gibs: ['head', 'arm', 'leg'],
   paintGib,
   contact: 18,
-  rim: PAL.night[6]!,
+  rim: PAL.night[7]!,
 };
 
 export { mulv };
