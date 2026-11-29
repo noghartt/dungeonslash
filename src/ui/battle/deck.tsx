@@ -18,6 +18,7 @@ import { battle } from '../../render/scenes/battle';
 import { heroLook, heroPortraitCanvas } from '../../render/sprites';
 import type { HeroLook } from '../../render/sprites';
 import type { BattleView, Snapshot, ViewCombatant } from '../../render/scenes/battle';
+import { formatModifier } from '../../sim/stats';
 import type { Body, ItemInstance } from '../../sim/types';
 import { Button, Icon, Tooltip, inputKind } from '../base';
 import { dollThumb, dollThumbRect } from '../equipment/figure/doll-canvas';
@@ -243,6 +244,29 @@ function HeroPanel({ hero, view, snap }: { hero: ViewCombatant; view: BattleView
             </span>
           </Tip>
         ))}
+        {/* what the hero walked in under and cannot shake off in this fight: a curse of the run, the water of a flooded room (ADR 0029) */}
+        {(snap.combat.context.buffs ?? [])
+          .filter((b) => !b.positive)
+          .map((b) => (
+            <Tip
+              key={b.id}
+              title={b.name}
+              content={
+                <div class="bt-tip">
+                  {b.description && <p class="bt-tip__dim">{b.description}</p>}
+                  {(b.bonus.modifiers ?? []).map((m, i) => (
+                    <div key={i} class="bt-tip__row bt-tip__bad">
+                      {formatModifier(m)}
+                    </div>
+                  ))}
+                </div>
+              }
+            >
+              <span class="bt-status" data-testid={`battle-hero-curse-${b.id}`} data-curse={b.name}>
+                <Icon source={uiIcon('arrow_down')} />
+              </span>
+            </Tip>
+          ))}
       </div>
     </div>
   );

@@ -36,6 +36,10 @@ export function putOnBelt({ hero, items, inventory, ctx }, baseId, count = 1) {
  * @param {number} [opts.seed] game seed (default 7)
  * @param {number} [opts.fightSeed] seed of the fight (default: the game seed)
  * @param {string[]} [opts.enemies] creature ids, front to back (default two skeleton soldiers)
+ * @param {number} [opts.level] level of the creatures (default 1)
+ * @param {string} [opts.dungeon] the dungeon the run is in (default ossuary)
+ * @param {(ctx: object) => void} [opts.prepare] edits in the VILLAGE, before the dungeon is entered ({ state, hero, sim modules }):
+ *   open a dungeon at the Gate, level the hero
  * @param {object} [opts.context] CombatContext overrides (light, ambush, canFlee…)
  * @param {Record<string, number>} [opts.belt] extra belt items
  * @param {(ctx: object) => void} [opts.edit] edits before the fight is created, with { state, hero, sim modules (stats,
@@ -57,11 +61,12 @@ export async function buildFight(opts = {}) {
     const body = await sim.load('src/sim/body/index');
     const seed = opts.seed ?? 7;
     const origin = opts.origin ?? 'templar';
-    const encounter = { enemies: (opts.enemies ?? ['skeleton_soldier', 'skeleton_soldier']).map((id, i) => ({ id, rank: Math.min(4, i + 1), level: 1 })) };
+    const encounter = { enemies: (opts.enemies ?? ['skeleton_soldier', 'skeleton_soldier']).map((id, i) => ({ id, rank: Math.min(4, i + 1), level: opts.level ?? 1 })) };
 
     // the run around the fight: the real flow
     const state = run.newGame({ seed, origin, name: opts.name ?? 'Aldric' });
-    const entered = run.enterDungeon(state, 'ossuary');
+    opts.prepare?.({ state, hero: state.hero, stats, items, inventory, combat, body, run, sim: { exp: await sim.load('src/sim/run/expeditions') } });
+    const entered = run.enterDungeon(state, opts.dungeon ?? 'ossuary');
     if (!entered.ok) throw new Error(`fixture: enterDungeon refused: ${entered.reason}`);
     const node = state.run.map.nodes.find((n) => n.row === 0 && n.type === 'combat') ?? state.run.map.nodes.find((n) => n.row === 0);
     const moved = run.moveTo(state, node.id);

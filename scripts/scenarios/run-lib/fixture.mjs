@@ -11,6 +11,9 @@ import { createSimLoader } from '../../lib/sim-loader.mjs';
  * @param {number} [o.seed]
  * @param {string} [o.origin]
  * @param {(room: object, state: object, sim: object) => boolean} [o.accept] (gets a copy: try things on it)
+ * @param {string} [o.dungeon] the dungeon to enter (default ossuary)
+ * @param {(ctx: object) => void} [o.prepare] edits in the VILLAGE, before the dungeon is entered ({ state, hero, sim }): open a
+ *   dungeon at the Gate (`state.village.progress`), level the hero
  * @param {(ctx: object) => void} [o.before] edits before entering ({ state, hero, sim }), e.g. weaken the hero
  * @param {(ctx: object) => void} [o.edit] edits on the state after entering ({ state, hero, sim })
  * @param {number} [o.minRow]
@@ -26,9 +29,11 @@ export async function roomFixture(o) {
       body: await loader.load('src/sim/body/index'),
       stats: await loader.load('src/sim/stats/index'),
       rng: await loader.load('src/core/rng'),
+      exp: await loader.load('src/sim/run/expeditions'),
     };
     for (let seed = o.seed ?? 1; seed < (o.seed ?? 1) + 200; seed++) {
       const probe = sim.run.newGame({ seed, origin: o.origin ?? 'templar', name: o.name ?? 'Wanderer' });
+      o.prepare?.({ state: probe, hero: probe.hero, sim });
       const r0 = sim.run.enterDungeon(probe, o.dungeon ?? 'ossuary');
       if (!r0.ok) throw new Error(`enterDungeon: ${r0.reason}`);
       const map = probe.run.map;
@@ -100,4 +105,32 @@ export function fightOutcome(state, sim, choice = 'fight') {
   const st = playFight(copy, sim);
   if (st === 'dead') return 'dead';
   return copy.run.room && copy.run.room.phase !== 'combat' ? 'won' : st;
+}
+
+/**
+ * A hero ready for the Drowned Abbey (ADR 0029), in the village: sim-world's own abbey proxy (`makeAbbeyVeteran`: level 12, rare gear,
+ * the first boss of the Crimson Cathedral dead, which is what opens the abbey at the Gate) with a full larder, so the Gate has no severe
+ * warning to confirm. `open: false` keeps the Cathedral unbeaten: the abbey is locked.
+ * @param {{ seed?: number, origin?: string, name?: string, open?: boolean }} [o]
+ */
+export async function abbeyVillage(o = {}) {
+  const loader = await createSimLoader();
+  try {
+    const run = await loader.load('src/sim/run/index');
+    const exp = await loader.load('src/sim/run/expeditions');
+    const state = run.newGame({ seed: o.seed ?? 12, origin: o.origin ?? 'templar', name: o.name ?? 'Maren' });
+    prepareForAbbey({ state, sim: { exp } }, o.seed ?? 12);
+    if (o.open === false) {
+      state.village.progress = { ossuary: 1 };
+      state.village.unlockedDungeons = ['ossuary', 'crimson_cathedral'];
+    }
+    return JSON.parse(JSON.stringify(state));
+  } finally {
+    await loader.close();
+  }
+}
+
+/** `prepare` hook of the fixtures: turn the fresh hero into the abbey proxy (needs `sim.exp` = src/sim/run/expeditions). */
+export function prepareForAbbey({ state, sim }, seed = 12) {
+  sim.exp.makeAbbeyVeteran(state, seed);
 }

@@ -150,6 +150,56 @@ describe('enemy billboards', () => {
     expect(enemyCentred('ghoul', 1)).toBe(false);
   });
 
+  it('the Drowned Abbey (ADR 0029): every creature the sim fields is drawn by its own billboard, in every pose, as wounded as the sim makes it', () => {
+    const px = (s: { buf: PixelBuffer }): string => `${s.buf.w}x${s.buf.h}:${s.buf.data.reduce((k, c) => (k * 31 + c) >>> 0, 7)}`;
+    const abbey = getDungeon('drowned_abbey');
+    const ids = [...abbey.enemies, ...abbey.elites, ...abbey.bosses];
+    expect(ids.sort()).toEqual(['abyssal_priest', 'drowned_monk', 'eel_horror', 'fishman', 'tidebound_abbess']);
+    const state = newGame({ seed: 5, origin: 'templar', name: 'Test' });
+    for (const id of ids) {
+      // its own art, not the stand-in a creature unknown to the registry gets
+      expect(billboardOf(id), id).toBe(id);
+      const combat = createCombat(state.hero!, { enemies: [{ id, rank: 1, level: 1 }] }, { seed: 3, light: 80, dungeon: 'drowned_abbey', depth: 1, roomType: 'combat', ambush: 'none', canFlee: true }, { rng: seedRng(3), ids: state.ids });
+      const c = combat.combatants.find((x) => x.defId === id)!;
+      const body = { parts: c.parts, statuses: c.statuses, hp: c.hp, maxHp: c.maxHp };
+      const whole = px(enemySprite(id, { rank: c.rank, pose: 'idle', tMs: 0, body }));
+      expect(whole, id).toBe(px(enemySprite(id, { rank: c.rank, pose: 'idle', tMs: 0, body: PRISTINE })));
+      for (const pose of ['idle', 'attack', 'cast', 'hit', 'block', 'dodge', 'dying', 'dead'] as const) {
+        const clip = enemyClip(id, pose);
+        expect(clip.frames, `${id} ${pose}`).toBeGreaterThan(0);
+        for (const rank of [1, 2, 3, 4]) {
+          const sprite = enemySprite(id, { rank, pose, tMs: clip.impactMs || 300, body });
+          expect(sprite.buf.w, `${id} ${pose} rank ${rank}`).toBeGreaterThan(8);
+          expect(sprite.buf.data.every((col) => isOnPalette(col)), `${id} ${pose} rank ${rank} palette`).toBe(true);
+        }
+      }
+      // every part the sim can ruin changes the picture, and has a place for blood and numbers
+      for (const p of c.parts) {
+        const anchor = partAnchor(id, c.rank, p.id);
+        expect(Number.isFinite(anchor.right) && anchor.up > 0, `${id} ${p.id} anchor`).toBe(true);
+        if (p.vital && p.id !== 'head') continue;
+        const ruined = c.parts.map((q) => (q.id === p.id ? { ...q, hp: 0, condition: 'severed' as const } : q));
+        expect(px(enemySprite(id, { rank: 1, pose: 'idle', tMs: 0, body: { ...body, parts: ruined, hp: c.hp - p.hp } })), `${id} without ${p.id}`).not.toBe(whole);
+        if (p.severable) expect(enemyGib(id, p.id, 1, 2), `${id} ${p.id} gib`).not.toBeNull();
+      }
+      const face = enemyFace(id, 16);
+      expect(face.data.filter((col) => col >>> 24 !== 0).length, `${id} face`).toBeGreaterThan(40);
+    }
+    // the Abbess fills two ranks: she stands on the axis, nearer than her rank, in every phase the sim gives her
+    expect(enemyCentred('tidebound_abbess', 1)).toBe(true);
+    for (const form of ['high_tide', 'pearl', 'deluge']) {
+      expect(billboardOf('tidebound_abbess', form)).toBe('tidebound_abbess');
+      expect(enemyCentred('tidebound_abbess', 1, form)).toBe(true);
+      expect(enemySprite('tidebound_abbess', { rank: 1, pose: 'cast', tMs: 300, form }).buf.w).toBeGreaterThan(40);
+    }
+    expect(enemyCentred('eel_horror', 1)).toBe(false);
+    // what they bleed: the drowned leak brine (the fx layer's dark ichor), the living spray red
+    expect(enemyBlood('drowned_monk')).toBe('undead');
+    expect(enemyBlood('tidebound_abbess')).toBe('undead');
+    expect(enemyBlood('fishman')).toBe('fresh');
+    expect(enemyBlood('eel_horror')).toBe('fresh');
+  }, 120000);
+
   it('nearer ranks are bigger', () => {
     const h = [1, 2, 3, 4].map((rank) => enemySprite('ghoul', { rank, pose: 'idle', tMs: 0 }).buf.h);
     expect(h[0]!).toBeGreaterThan(h[1]!);
