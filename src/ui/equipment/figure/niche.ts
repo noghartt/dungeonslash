@@ -7,7 +7,7 @@ import { PixelBuffer } from '../../../render/pixel/buffer';
 import { bayer4 } from '../../../render/pixel/dither';
 import { noise3 } from '../../../render/pixel/prng';
 import { outline } from '../../../render/pixel/post';
-import { BN, GO, RU, S, ST, VI } from './paint';
+import { BN, GO, NI, RU, S, ST, VI } from './paint';
 import { FIG_H, FIG_W, FLOOR_Y } from './hero';
 
 const W = FIG_W;
@@ -17,8 +17,8 @@ const R_OUT = 80;
 const D_OUT = R_OUT - W / 2;
 const FRAME = 5;
 export const CANDLES: readonly (readonly [number, number])[] = [
-  [11, FLOOR_Y + 2],
-  [W - 12, FLOOR_Y + 2],
+  [8, FLOOR_Y + 2],
+  [W - 9, FLOOR_Y + 2],
 ];
 
 function insideArch(x: number, y: number, inset: number): boolean {
@@ -121,11 +121,15 @@ export function paintNiche(): PixelBuffer {
       g.set(x, y, top ? WALL_BANDS[k]![2] : y === FLOOR_Y + 1 ? WALL_BANDS[k]![1] : x % 17 === 0 ? WALL_BANDS[k]![0] : WALL_BANDS[Math.max(0, k - 1)]![1]);
     }
   // the contact shadow where the hero stands
-  for (let y = FLOOR_Y - 3; y <= FLOOR_Y + 2; y++)
-    for (let x = 30; x <= 78; x++) {
-      const nx = (x - 54) / 26;
-      const ny = (y - FLOOR_Y) / 3.2;
-      if (nx * nx + ny * ny <= 1) g.set(x, y, nx * nx + ny * ny < 0.45 ? S[0]! : S[1]!);
+  for (let y = FLOOR_Y - 3; y <= FLOOR_Y + 3; y++)
+    for (let x = 26; x <= 82; x++) {
+      const nx = (x - 55) / 28;
+      const ny = (y - FLOOR_Y - 0.5) / 3.4;
+      const d = nx * nx + ny * ny;
+      if (d > 1) continue;
+      // darkest at the contact, a dithered fade at the rim
+      if (d > 0.7 && bayer4(x, y) < (d - 0.7) / 0.3) continue;
+      g.set(x, y, d < 0.35 ? NI[0]! : NI[1]!);
     }
   // candles: wax stub, drips, wick, flame with a stepped glow
   for (const [cx, cy] of CANDLES) {

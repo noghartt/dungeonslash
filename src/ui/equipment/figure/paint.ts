@@ -6,6 +6,7 @@
  */
 import { PixelBuffer } from '../../../render/pixel/buffer';
 import { PAL } from '../../../render/pixel/palette';
+import { noise3 } from '../../../render/pixel/prng';
 
 export const S = PAL.stone;
 export const BN = PAL.bone;
@@ -17,25 +18,27 @@ export const VI = PAL.violet;
 export const TE = PAL.teal;
 export const ST = PAL.steel;
 export const SI = PAL.sick;
+export const NI = PAL.night;
 
 const c = (ramp: readonly number[], ...i: number[]): number[] => i.map((k) => ramp[k]!);
 
 /** Colour lists, darkest first. Darkest steps cross into violet / stone (STYLE v2 rule 10). */
+const N = PAL.night;
 export const MAT = {
-  flesh: [VI[1]!, ...c(FL, 0, 1, 2, 3, 4, 5)],
-  fleshPale: [VI[1]!, VI[2]!, ...c(FL, 1, 2, 3, 4, 5)],
-  fleshDirty: [VI[1]!, ...c(FL, 0, 1, 2, 3), RU[6]!],
-  linen: [S[0]!, S[1]!, ...c(S, 2, 3, 4), BN[2]!, BN[3]!],
-  leather: [S[0]!, S[1]!, ...c(RU, 1, 2, 3, 4, 5)],
-  darkLeather: [S[0]!, S[1]!, ...c(RU, 1, 2, 3, 4)],
-  robe: [VI[1]!, ...c(BN, 0, 1, 2, 3, 4)],
-  occult: [S[0]!, ...c(VI, 0, 1, 2, 3, 4, 5)],
-  coat: [S[0]!, S[1]!, ...c(RU, 0, 1, 2, 3), RU[5]!],
-  steel: [VI[1]!, ...c(ST, 1, 2, 3, 4, 5, 6, 7)],
-  iron: [S[0]!, ...c(ST, 1, 2, 3, 4, 5)],
+  flesh: [N[1]!, N[2]!, ...c(FL, 0, 1, 2, 3, 4, 5)],
+  fleshPale: [N[1]!, N[2]!, VI[2]!, ...c(FL, 1, 2, 3, 4, 5)],
+  fleshDirty: [N[1]!, N[2]!, ...c(FL, 0, 1, 2, 3), RU[6]!],
+  linen: [N[0]!, N[1]!, N[2]!, ...c(S, 3, 4), BN[2]!, BN[3]!],
+  leather: [N[0]!, N[1]!, N[2]!, ...c(RU, 2, 3, 4, 5)],
+  darkLeather: [N[0]!, N[1]!, N[2]!, ...c(RU, 1, 2, 3, 4)],
+  robe: [N[1]!, N[2]!, ...c(BN, 0, 1, 2, 3, 4)],
+  occult: [N[0]!, N[1]!, ...c(VI, 1, 2, 3, 4, 5)],
+  coat: [N[0]!, N[1]!, N[2]!, ...c(RU, 1, 2, 3, 4), RU[5]!],
+  steel: [N[1]!, N[2]!, ...c(ST, 2, 3, 4, 5, 6, 7)],
+  iron: [N[0]!, N[1]!, ...c(ST, 2, 3, 4, 5)],
   gold: [RU[1]!, ...c(GO, 2, 3, 4, 5, 6)],
-  bone: [VI[1]!, ...c(BN, 1, 2, 3, 4, 5, 6)],
-  wood: [S[1]!, ...c(RU, 1, 2, 3, 4, 5)],
+  bone: [N[1]!, N[2]!, ...c(BN, 1, 2, 3, 4, 5, 6)],
+  wood: [N[0]!, N[1]!, ...c(RU, 1, 2, 3, 4, 5)],
   bandage: [S[2]!, ...c(BN, 2, 3, 4, 5)],
   hairGrey: [S[1]!, ...c(S, 3, 5, 7, 8)],
   hairBrown: [S[0]!, ...c(RU, 1, 2, 3, 4)],
@@ -46,7 +49,7 @@ export type MatId = keyof typeof MAT;
 
 /** Key light: candles below, right and in front of the figure (x right, y down, z toward the viewer). */
 const KEY = (() => {
-  const v = [0.42, 0.42, 0.8];
+  const v = [0.66, 0.32, 0.66];
   const l = Math.hypot(v[0]!, v[1]!, v[2]!);
   return v.map((k) => k / l) as [number, number, number];
 })();
@@ -84,7 +87,7 @@ export class Painter {
   }
 
   /** A tapered capsule a→b (radii ra → rb), lit as a cylinder with round ends. `t0..t1` keeps only a part of it. */
-  capsule(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, mat: readonly number[], tag: number, o: { t0?: number; t1?: number; bias?: number; flat?: number } = {}): void {
+  capsule(ax: number, ay: number, bx: number, by: number, ra: number, rb: number, mat: readonly number[], tag: number, o: { t0?: number; t1?: number; bias?: number; flat?: number; round?: boolean } = {}): void {
     const t0 = o.t0 ?? 0;
     const t1 = o.t1 ?? 1;
     const dx = bx - ax;
@@ -108,8 +111,20 @@ export class Painter {
         const ey = py - cy;
         const d2 = ex * ex + ey * ey;
         if (d2 > rr * rr) continue;
-        const nx = ex / rr;
-        const ny = ey / rr;
+        let nx: number;
+        let ny: number;
+        if (o.round) {
+          nx = ex / rr;
+          ny = ey / rr;
+        } else {
+          // a cylinder: the normal only turns across the axis, so joined segments shade as one limb (no ball joints)
+          const len = Math.sqrt(len2);
+          const ux = dx / len;
+          const uy = dy / len;
+          const sp = Math.max(-1, Math.min(1, (-ex * uy + ey * ux) / rr));
+          nx = -uy * sp;
+          ny = ux * sp;
+        }
         const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
         const f = o.flat ?? 0;
         this.put(x, y, lit(mat, nx * (1 - f), ny * (1 - f), nz + f, (o.bias ?? 0) + this.relief(x, y, tag, nx, nz)), tag);
@@ -173,6 +188,8 @@ export class Painter {
         if (left !== 0 && (up !== 0 || x > w / 2)) continue;
         // the lower body faces the candles: no cold rim below the hips
         if (y > h * 0.6) continue;
+        // broken, not a wire: only the upper body catches the moon, in irregular runs
+        if (y > h * 0.45 || noise3(x >> 1, y >> 2, 91) < 0.4) continue;
         const col = colFor(src[i]!, this.tags[i]!);
         if (col !== null) data[i] = col >>> 0;
       }

@@ -80,7 +80,11 @@ describe('equipment doll figure', () => {
   it('places held items on the grip, long hafts on the floor, unusable ones against the wall', () => {
     const grip = { x: 29, y: 137 };
     const sword = placeHeld('longsword', 24, 96, grip, 'R', true);
-    expect(sword.y + 96 * 0.8).toBeCloseTo(grip.y, 0);
+    expect(sword.y + 96 - 9).toBe(grip.y);
+    const pistol = placeHeld('flintlock_pistol', 48, 24, grip, 'L', true);
+    expect(pistol.rotate).toBe(true);
+    expect(pistol.x + 24).toBeLessThanOrEqual(FIG_W);
+    expect(placeHeld('kite_shield', 48, 72, { ...grip, fx: 78, fy: 116 }, 'L', true).front).toBe(true);
     const shovel = placeHeld('gravedigger_shovel', 24, 120, grip, 'R', true);
     expect(shovel.y + 120).toBeLessThanOrEqual(FIG_H);
     const lean = placeHeld('longsword', 24, 96, grip, 'L', false);

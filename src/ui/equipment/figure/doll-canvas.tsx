@@ -9,6 +9,7 @@ import { bufferToCanvas, createCanvas } from '../../../render/pixel/canvas';
 import type { Hero } from '../../../sim/types';
 import { equipmentIcon } from '../icons';
 import { FIG_H, FIG_W, paintHero, placeHeld } from './hero';
+import type { HeldPlacement } from './hero';
 import { figureKey, figureLook } from './look';
 import type { FigureLook, GearLook } from './look';
 import { paintNiche } from './niche';
@@ -31,7 +32,7 @@ export function composeDoll(look: FigureLook): HTMLCanvasElement {
   if (!g) return out;
   g.imageSmoothingEnabled = false;
   g.drawImage(niche, 0, 0);
-  const held: { c: HTMLCanvasElement; x: number; y: number; lean: boolean; hang: boolean }[] = [];
+  const held: { c: HTMLCanvasElement; at: HeldPlacement }[] = [];
   for (const [slot, side, usable] of [
     ['mainHand', 'R', look.mainHeld],
     ['offHand', 'L', look.offHeld],
@@ -40,18 +41,30 @@ export function composeDoll(look: FigureLook): HTMLCanvasElement {
     if (!it) continue;
     const c = icon(it);
     const grip = fig.grips[side];
-    const at = placeHeld(it.base, c.width, c.height, grip, side, usable && grip.present);
-    held.push({ c, x: at.x, y: at.y, lean: at.mode === 'lean', hang: at.mode === 'hang' });
+    held.push({ c, at: placeHeld(it.base, c.width, c.height, grip, side, usable && grip.present) });
   }
-  for (const h of held) if (h.lean) g.drawImage(h.c, h.x, h.y);
+  const draw = (h: { c: HTMLCanvasElement; at: HeldPlacement }): void => {
+    if (!h.at.rotate) {
+      g.drawImage(h.c, h.at.x, h.at.y);
+      return;
+    }
+    g.save();
+    // 90° counter-clockwise: the right end of the icon goes to the top
+    g.translate(h.at.x, h.at.y + h.c.width);
+    g.rotate(-Math.PI / 2);
+    g.drawImage(h.c, 0, 0);
+    g.restore();
+  };
+  for (const h of held) if (h.at.mode === 'lean') draw(h);
   g.drawImage(bufferToCanvas(fig.back), 0, 0);
   g.drawImage(bufferToCanvas(fig.body), 0, 0);
   if (look.beltLantern) {
     const c = icon(look.beltLantern);
-    g.drawImage(c, Math.round(fig.beltHook.x - c.width / 2 + 4), fig.beltHook.y - 2);
+    g.drawImage(c, Math.round(fig.beltHook.x - c.width / 2), fig.beltHook.y);
   }
-  for (const h of held) if (!h.lean) g.drawImage(h.c, h.x, h.y);
+  for (const h of held) if (h.at.mode !== 'lean' && !h.at.front) draw(h);
   g.drawImage(bufferToCanvas(fig.hands), 0, 0);
+  for (const h of held) if (h.at.front) draw(h);
   if (cache.size > 24) cache.delete(cache.keys().next().value as string);
   cache.set(key, out);
   return out;

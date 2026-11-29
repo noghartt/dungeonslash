@@ -14,7 +14,7 @@ import { outline } from '../../../render/pixel/post';
 import { PixelBuffer } from '../../../render/pixel/buffer';
 import { noise3 } from '../../../render/pixel/prng';
 import type { FigureLook, GearLook, LimbLook } from './look';
-import { BL, BN, GO, MAT, Painter, RU, S, ST, TE, VI } from './paint';
+import { BL, BN, GO, MAT, NI, Painter, RU, S, ST, TE, VI, lit } from './paint';
 
 export const FIG_W = 108;
 export const FIG_H = 232;
@@ -24,33 +24,43 @@ type P = readonly [number, number];
 
 // --- the skeleton (R = hero's right = viewer's left) ---------------------------------------------------------------
 const J = {
-  head: [54, 40] as P,
-  neckTop: [54, 49] as P,
-  neckBot: [54, 58] as P,
-  shoulder: { R: [36, 64] as P, L: [72, 64] as P },
-  elbow: { R: [31, 100] as P, L: [77, 100] as P },
-  wrist: { R: [29, 130] as P, L: [79, 130] as P },
-  hand: { R: [29, 137] as P, L: [79, 137] as P },
-  hip: { R: [45, 124] as P, L: [63, 124] as P },
-  knee: { R: [44, 166] as P, L: [64, 166] as P },
-  ankle: { R: [44, 203] as P, L: [64, 203] as P },
-  foot: { R: [42, 208] as P, L: [66, 208] as P },
+  head: [54, 44] as P,
+  neckTop: [54, 54] as P,
+  neckBot: [54, 62] as P,
+  shoulder: { R: [34, 68] as P, L: [74, 68] as P },
+  elbow: { R: [28, 101] as P, L: [80, 101] as P },
+  wrist: { R: [31, 129] as P, L: [77, 129] as P },
+  hand: { R: [31, 136] as P, L: [77, 136] as P },
+  hip: { R: [45, 121] as P, L: [63, 121] as P },
+  knee: { R: [44, 162] as P, L: [65, 161] as P },
+  calf: { R: [44, 174] as P, L: [65, 173] as P },
+  ankle: { R: [45, 201] as P, L: [65, 201] as P },
+  foot: { R: [43, 207] as P, L: [67, 207] as P },
 };
+/** A mangled arm hangs limp: elbow in, the forearm straight down, the hand lower. */
+const LIMP = {
+  elbow: { R: [31, 103] as P, L: [77, 103] as P },
+  wrist: { R: [33, 133] as P, L: [75, 133] as P },
+  hand: { R: [33, 140] as P, L: [75, 140] as P },
+};
+// shoulders two heads wide, tapering to the waist
 const TORSO: P[] = [
-  [37, 57],
-  [71, 57],
-  [77, 65],
+  [38, 61],
+  [70, 61],
+  [79, 66],
+  [80, 74],
   [71, 108],
   [37, 108],
-  [31, 65],
+  [28, 74],
+  [29, 66],
 ];
 const PELVIS: P[] = [
-  [36, 106],
-  [72, 106],
-  [73, 128],
-  [35, 128],
+  [37, 106],
+  [71, 106],
+  [73, 126],
+  [35, 126],
 ];
-const torsoHalf = (y: number): number => (y < 65 ? 22 : 22 - ((y - 65) / 43) * 5);
+const torsoHalf = (y: number): number => (y < 72 ? 25 : 25 - ((y - 72) / 36) * 8);
 
 // tags
 const T = { skin: 1, hair: 2, shirt: 3, trousers: 4, head: 10, chest: 11, chain: 12, hands: 13, legs: 14, feet: 15, belt: 16, jewel: 17, pack: 18, pouch: 19, blood: 20, bandage: 21, prosthetic: 22 } as const;
@@ -61,6 +71,9 @@ export interface Grip {
   x: number;
   y: number;
   present: boolean;
+  /** Middle of the forearm (where a shield is strapped). */
+  fx: number;
+  fy: number;
 }
 export interface HeroFigure {
   back: PixelBuffer;
@@ -124,22 +137,45 @@ function drips(p: Painter, x: number, y: number, seed: number, n = 3): void {
   }
 }
 
-/** A bandaged stump at `end` of a limb going along a→end: linen wraps, a blood seep, a few drops. */
+/**
+ * A bandaged stump at `end` of a limb going along a→end: linen wraps soaked darker toward the cut, a ragged
+ * blood-soaked end with a clotted rim, a hint of bone, a wet glint on the lit side, drops below.
+ */
 function stump(p: Painter, a: P, end: P, r: number, seed: number): void {
-  const back = lerp(end, a, 0.18);
-  p.capsule(back[0], back[1], end[0], end[1], r + 0.6, r + 0.2, MAT.bandage, T.bandage);
-  // wraps
+  const back = lerp(end, a, 0.22);
+  p.capsule(back[0], back[1], end[0], end[1], r + 0.6, r + 0.3, MAT.bandage, T.bandage);
   const dx = end[0] - a[0];
   const dy = end[1] - a[1];
   const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  // wrap edges
   for (let k = 0; k < 3; k++) {
-    const q = lerp(back, end, k / 3 + 0.1);
-    for (let s = -r; s <= r; s++) p.put(Math.round(q[0] - (dy / len) * s), Math.round(q[1] + (dx / len) * s), BN[2]!, T.bandage);
+    const q = lerp(back, end, k / 3 + 0.12);
+    for (let s2 = -r; s2 <= r; s2++) p.put(Math.round(q[0] - uy * s2), Math.round(q[1] + ux * s2), BN[2]!, T.bandage);
   }
-  // seep at the tip, wet glint on the lit side
-  p.ellipse(end[0], end[1], r * 0.9, r * 0.6, MAT.blood, T.blood, 0.1);
-  p.put(Math.round(end[0] + 1), Math.round(end[1]), BL[6]!, T.blood);
-  drips(p, end[0], end[1] + r * 0.4, seed, 3);
+  // the soaked, ragged end: linen → blood toward the cut, a clotted rim, torn threads
+  const x0 = Math.floor(end[0] - r - 3);
+  const y0 = Math.floor(end[1] - r - 3);
+  for (let y = y0; y <= end[1] + r + 3; y++)
+    for (let x = x0; x <= end[0] + r + 3; x++) {
+      const ex = x + 0.5 - end[0];
+      const ey = y + 0.5 - end[1];
+      const along = ex * ux + ey * uy; // >0 past the cut
+      const across = Math.abs(-ex * uy + ey * ux);
+      if (across > r + 0.6) continue;
+      const ragged = (noise3(x, y, seed) - 0.5) * 2.4;
+      if (along > 1.2 + ragged * 0.8 - (across / r) * 1.5) continue;
+      if (along < -r * 0.9) continue;
+      const soak = (along + r * 0.9) / (r * 0.9 + 1.2);
+      const col = soak > 0.85 ? BL[1]! : soak > 0.6 ? (noise3(x, y, seed + 1) < 0.5 ? BL[2]! : BL[3]!) : soak > 0.35 ? BL[4]! : noise3(x, y, seed + 2) < 0.5 ? BN[3]! : BL[3]!;
+      p.put(x, y, col, T.blood);
+    }
+  // bone tip and a wet glint on the lit (right) side
+  p.put(Math.round(end[0]), Math.round(end[1]), BN[5]!, T.blood);
+  p.put(Math.round(end[0] + ux), Math.round(end[1] + uy), BN[4]!, T.blood);
+  p.put(Math.round(end[0] + r * 0.5), Math.round(end[1] - 1), BL[7]!, T.blood);
+  drips(p, end[0], end[1] + r * 0.5, seed, 3);
 }
 
 interface LimbSeg {
@@ -241,7 +277,7 @@ function paintChest(p: Painter, style: ChestStyle, seed: number): void {
   p.body(TORSO, MAT.linen, T.shirt, axis, torsoHalf, -0.05);
   if (style === 'none') {
     // laces of the shirt
-    for (let y = 60; y < 74; y += 3) p.put(54, y, S[1]!, T.shirt);
+    for (let y = 64; y < 78; y += 3) p.put(54, y, S[1]!, T.shirt);
     return;
   }
   const grow = (pts: P[], d: number): P[] => pts.map(([x, y]) => [x + Math.sign(x - axis) * d, y] as P);
@@ -249,13 +285,13 @@ function paintChest(p: Painter, style: ChestStyle, seed: number): void {
     case 'jerkin': {
       p.body(grow(TORSO, 1), MAT.leather, T.chest, axis, (y) => torsoHalf(y) + 1, -0.05);
       p.body([[35, 104], [73, 104], [75, 119], [33, 119]], MAT.leather, T.chest, axis, () => 20, 0.15);
-      for (let y = 60; y < 104; y++) p.put(54, y, S[1]!, T.chest);
-      for (let y = 62; y < 102; y += 4) {
+      for (let y = 64; y < 104; y++) p.put(54, y, S[1]!, T.chest);
+      for (let y = 66; y < 102; y += 4) {
         p.put(53, y, BN[3]!, T.chest);
         p.put(55, y + 1, BN[3]!, T.chest);
       }
       // stitched seams
-      for (let y = 64; y < 104; y += 3) {
+      for (let y = 68; y < 104; y += 3) {
         p.put(40, y, RU[2]!, T.chest);
         p.put(68, y, RU[2]!, T.chest);
       }
@@ -265,17 +301,17 @@ function paintChest(p: Painter, style: ChestStyle, seed: number): void {
       p.body(grow(TORSO, 1), MAT.steel, T.chain, axis, (y) => torsoHalf(y) + 1, -0.05, -0.12);
       p.body([[35, 104], [73, 104], [76, 136], [32, 136]], MAT.steel, T.chain, axis, () => 21, 0.15, -0.12);
       // a coif rim at the neck
-      p.capsule(44, 58, 64, 58, 3, 3, MAT.steel, T.chain, { bias: -0.05 });
+      p.capsule(44, 62, 64, 62, 3, 3, MAT.steel, T.chain, { bias: -0.05 });
       break;
     }
     case 'plate': {
       p.body([[35, 104], [73, 104], [75, 124], [33, 124]], MAT.steel, T.chest, axis, () => 20, 0.2);
       p.body(grow(TORSO, 1), MAT.steel, T.chest, axis, (y) => torsoHalf(y) + 1, -0.1, 0.05);
-      for (let y = 62; y < 100; y++) p.put(54, y, ST[6]!, T.chest);
+      for (let y = 66; y < 100; y++) p.put(54, y, ST[6]!, T.chest);
       for (const y of [94, 100, 106, 112, 118]) for (let x = 34; x <= 74; x++) if (p.tag(x, y) === T.chest) p.put(x, y, ST[2]!, T.chest);
-      for (let y = 66; y < 120; y += 8) {
-        p.put(36, y, GO[4]!, T.chest);
-        p.put(72, y, GO[4]!, T.chest);
+      for (let y = 70; y < 120; y += 8) {
+        p.put(37, y, GO[4]!, T.chest);
+        p.put(71, y, GO[4]!, T.chest);
       }
       break;
     }
@@ -294,11 +330,11 @@ function paintChest(p: Painter, style: ChestStyle, seed: number): void {
         p.put(Math.round(66 + k * 6), y, RU[0]!, T.chest);
       }
       // capelet
-      p.body([[29, 57], [79, 57], [84, 78], [24, 78]], MAT.coat, T.chest, axis, (y) => 26 + (y - 57) / 6, -0.15, 0.06);
-      for (let x = 25; x <= 83; x++) if (p.tag(x, 79) !== T.chest && p.tag(x, 78) === T.chest) p.put(x, 78, RU[1]!, T.chest);
+      p.body([[30, 61], [78, 61], [86, 82], [22, 82]], MAT.coat, T.chest, axis, (y) => 28 + (y - 61) / 6, -0.15, 0.06);
+      for (let x = 22; x <= 86; x++) if (p.tag(x, 83) !== T.chest && p.tag(x, 82) === T.chest) p.put(x, 82, RU[1]!, T.chest);
       // raised collar
-      p.buf.fillPolygon([[44, 47], [51, 58], [43, 60]], RU[3]!);
-      p.buf.fillPolygon([[64, 47], [57, 58], [65, 60]], RU[2]!);
+      p.buf.fillPolygon([[44, 51], [51, 62], [43, 64]], RU[2]!);
+      p.buf.fillPolygon([[64, 51], [57, 62], [65, 64]], RU[3]!);
       for (let y = 84; y < 104; y += 6) p.put(58, y, GO[5]!, T.chest);
       break;
     }
@@ -316,7 +352,7 @@ function paintChest(p: Painter, style: ChestStyle, seed: number): void {
       for (const fx of [40, 47, 61, 68]) for (let y = 116; y < 200; y++) if (p.tag(fx + Math.round((y - 116) / (fx < 54 ? -14 : 14)), y) === T.chest) p.put(fx + Math.round((y - 116) / (fx < 54 ? -14 : 14)), y, mat[1]!, T.chest);
       if (style === 'occult') {
         // gilt orphrey with sigils down the front
-        for (let y = 60; y < 202; y++) {
+        for (let y = 64; y < 202; y++) {
           p.put(53, y, GO[3]!, T.chest);
           p.put(54, y, GO[4]!, T.chest);
           p.put(55, y, GO[3]!, T.chest);
@@ -328,7 +364,7 @@ function paintChest(p: Painter, style: ChestStyle, seed: number): void {
           p.put(54, y + 2, GO[5]!, T.chest);
         }
         // the hood thrown back behind the neck
-        p.ellipse(54, 57, 13, 5, MAT.occult, T.chest, -0.1);
+        p.ellipse(54, 61, 14, 5, MAT.occult, T.chest, -0.1);
       }
       break;
     }
@@ -337,9 +373,12 @@ function paintChest(p: Painter, style: ChestStyle, seed: number): void {
 
 function paintArm(p: Painter, hp: Painter, side: 'R' | 'L', limb: LimbLook, style: ChestStyle, gloves: GearLook | undefined, skin: readonly number[], seed: number): Grip {
   const sh = J.shoulder[side];
-  const el = J.elbow[side];
-  const wr = J.wrist[side];
-  const hd = J.hand[side];
+  const limp = limb.state === 'mangled';
+  const el = limp ? LIMP.elbow[side] : J.elbow[side];
+  const wr = limp ? LIMP.wrist[side] : J.wrist[side];
+  const hd = limp ? LIMP.hand[side] : J.hand[side];
+  const fore = lerp(el, wr, 0.55);
+  const grip = (present: boolean, x = hd[0], y = hd[1]): Grip => ({ x, y, present, fx: fore[0], fy: fore[1] });
   const sleeve = sleeveMat(style);
   const wide = style === 'robe' || style === 'occult';
   const sleeveTag = style === 'chain' ? T.chain : style === 'none' || style === 'jerkin' ? T.shirt : T.chest;
@@ -358,7 +397,7 @@ function paintArm(p: Painter, hp: Painter, side: 'R' | 'L', limb: LimbLook, styl
       hp.capsule(wr[0], wr[1], wr[0], wr[1] + 9, 1.4, 1.2, MAT.steel, T.prosthetic);
       hp.capsule(wr[0], wr[1] + 9, wr[0] + 3, wr[1] + 12, 1.2, 1.1, MAT.steel, T.prosthetic);
       hp.capsule(wr[0] + 3, wr[1] + 12, wr[0] + 5, wr[1] + 8, 1.1, 0.8, MAT.steel, T.prosthetic);
-      return { x: hd[0], y: hd[1], present: true };
+      return grip(true);
     }
     if (limb.prosthetic === 'clockwork_arm') {
       p.capsule(end[0], end[1], el[0], el[1], 5.4, 5, MAT.steel, T.prosthetic);
@@ -369,10 +408,10 @@ function paintArm(p: Painter, hp: Painter, side: 'R' | 'L', limb: LimbLook, styl
       }
       p.ellipse(el[0], el[1], 3, 3, MAT.gold, T.prosthetic);
       hp.ellipse(hd[0], hd[1], 4.6, 5.4, MAT.steel, T.prosthetic);
-      return { x: hd[0], y: hd[1], present: true };
+      return grip(true);
     }
     stump(p, sh, end, 5.4, seed);
-    return { x: end[0], y: end[1], present: false };
+    return grip(false, end[0], end[1]);
   }
   // whole (or mangled) arm: sleeve to the forearm, bare wrist, gloves over
   p.capsule(sh[0], sh[1], el[0], el[1], 6.5, 5.2, sleeve, sleeveTag);
@@ -409,7 +448,7 @@ function paintArm(p: Painter, hp: Painter, side: 'R' | 'L', limb: LimbLook, styl
   } else if (limb.state === 'hurt') {
     mangle(p, segs, seed, 0.08, false);
   }
-  return { x: hd[0], y: hd[1], present: true };
+  return grip(true);
 }
 
 function paintLeg(p: Painter, side: 'R' | 'L', limb: LimbLook, legs: GearLook | undefined, feet: GearLook | undefined, trousers: readonly number[], skin: readonly number[], seed: number): void {
@@ -440,8 +479,12 @@ function paintLeg(p: Painter, side: 'R' | 'L', limb: LimbLook, legs: GearLook | 
     stump(p, hip, end, 7, seed);
     return;
   }
-  p.capsule(hip[0], hip[1], kn[0], kn[1], 8.5, 6.4, trousers, T.trousers);
-  p.capsule(kn[0], kn[1], an[0], an[1], 6.4, 4.4, trousers, T.trousers);
+  const cf = J.calf[side];
+  p.capsule(kn[0], kn[1], cf[0], cf[1], 6.2, 6.6, trousers, T.trousers);
+  p.capsule(cf[0], cf[1], an[0], an[1], 6.6, 4.2, trousers, T.trousers);
+  p.capsule(hip[0], hip[1], kn[0], kn[1], 9, 6.2, trousers, T.trousers);
+  // the knee: a soft crease, not a joint ring
+  for (let dx = -4; dx <= 4; dx++) if ((dx + kn[0]) % 3) p.put(kn[0] + dx, kn[1] + 2 + (Math.abs(dx) > 2 ? 1 : 0), trousers[2]!, T.trousers);
   const lw = baseWords(legs);
   if (legs) {
     if (kind(lw, ['plate', 'greave']) && kind(lw, ['plate'])) {
@@ -476,6 +519,9 @@ function paintLeg(p: Painter, side: 'R' | 'L', limb: LimbLook, legs: GearLook | 
       p.put(Math.round(q[0]) + 1, Math.round(q[1]), GO[3]!, T.feet);
     }
   }
+  // the sole: a dark line on the floor, a toe cap catching the candle
+  for (let dx = -6; dx <= 6; dx++) p.put(ft[0] + dx, ft[1] + 4, feet ? NI[0]! : skin[0]!, feet ? T.feet : T.skin);
+  p.put(ft[0] + 2, ft[1] - 1, feet ? (kind(fw, ['sabaton', 'iron', 'plate']) ? ST[7]! : RU[6]!) : skin[skin.length - 1]!, feet ? T.feet : T.skin);
   if (limb.state === 'mangled') mangle(p, segs, seed, 0.34, true);
   else if (limb.state === 'hurt') mangle(p, segs, seed, 0.08, false);
 }
@@ -495,10 +541,10 @@ function paintHair(p: Painter, origin: string, under: boolean): void {
     p.capsule(hx + 8, hy - 2, hx + 10, hy + 18, 3.2, 2.4, mat, T.hair);
   }
   // the cap of hair over the skull
-  for (let y = hy - 12; y <= hy - 4; y++)
-    for (let x = hx - 10; x <= hx + 10; x++) {
-      const nx = (x + 0.5 - hx) / 9.6;
-      const ny = (y + 0.5 - hy) / 12;
+  for (let y = hy - 13; y <= hy - 5; y++)
+    for (let x = hx - 11; x <= hx + 11; x++) {
+      const nx = (x + 0.5 - hx) / 10.6;
+      const ny = (y + 0.5 - hy) / 13;
       if (nx * nx + ny * ny > 1) continue;
       const fringe = origin === 'templar' ? 6 + ((x & 1) ? 1 : 0) : 5 + Math.floor(noise3(x, 9, 4) * 3);
       if (y > hy - 12 + fringe && Math.abs(x - hx) < 7) continue;
@@ -509,41 +555,67 @@ function paintHair(p: Painter, origin: string, under: boolean): void {
 function paintFace(p: Painter, look: FigureLook, skin: readonly number[], shadowed: boolean): void {
   const [hx, hy] = J.head;
   const ey = hy - 1;
-  const dark = shadowed ? S[0]! : skin[1]!;
-  // brow shadow, nose, mouth
-  for (let x = hx - 6; x <= hx + 6; x++) if (x !== hx) p.put(x, ey - 2, skin[shadowed ? 0 : 2]!, T.skin);
-  p.put(hx, ey + 2, skin[2]!, T.skin);
-  p.put(hx + 1, ey + 3, dark, T.skin);
-  for (let x = hx - 2; x <= hx + 2; x++) p.put(x, ey + 6, skin[1]!, T.skin);
-  if (look.origin === 'hunter' || look.origin === 'gravedigger') {
-    for (let y = ey + 4; y <= ey + 10; y++)
-      for (let x = hx - 6; x <= hx + 6; x++) if ((x + y) % 2 === 0 && noise3(x, y, 5) < 0.3 && p.tag(x, y) === T.skin) p.put(x, y, skin[2]!, T.skin);
+  const deep = shadowed ? NI[0]! : skin[0]!;
+  const sock = shadowed ? NI[1]! : skin[1]!;
+  // brow ridge: a lit upper edge, the sockets sunk in shadow beneath it
+  for (let x = hx - 7; x <= hx + 7; x++) {
+    if (Math.abs(x - hx) <= 1) continue;
+    p.put(x, ey - 3, skin[x > hx ? 4 : 3]!, T.skin);
   }
-  const eyeAt = (side: 'R' | 'L'): number => (side === 'R' ? hx - 4 : hx + 3);
+  for (const cx of [hx - 4, hx + 4]) {
+    for (let x = cx - 2; x <= cx + 2; x++) {
+      p.put(x, ey - 2, deep, T.skin);
+      p.put(x, ey, sock, T.skin);
+      if (Math.abs(x - cx) < 2) p.put(x, ey - 1, sock, T.skin);
+    }
+    p.put(cx - 2, ey + 1, sock, T.skin);
+    p.put(cx + 2, ey + 1, skin[2]!, T.skin);
+  }
+  // nose: a lit bridge, a dark underside; cheekbone catching the candle; a grim mouth; the jaw plane
+  for (let y = ey - 1; y <= ey + 4; y++) p.put(hx + 1, y, skin[Math.min(skin.length - 1, 5)]!, T.skin);
+  p.put(hx, ey + 2, skin[2]!, T.skin);
+  p.put(hx - 1, ey + 5, deep, T.skin);
+  p.put(hx, ey + 5, deep, T.skin);
+  p.put(hx + 1, ey + 5, skin[1]!, T.skin);
+  p.put(hx + 5, ey + 3, skin[skin.length - 1]!, T.skin);
+  p.put(hx + 6, ey + 4, skin[skin.length - 2]!, T.skin);
+  p.put(hx - 6, ey + 4, skin[1]!, T.skin);
+  for (let x = hx - 3; x <= hx + 2; x++) p.put(x, ey + 8, deep, T.skin);
+  p.put(hx - 4, ey + 9, skin[1]!, T.skin);
+  for (let x = hx - 2; x <= hx + 1; x++) p.put(x, ey + 9, skin[3]!, T.skin);
+  for (let x = hx - 7; x <= hx - 3; x++) p.put(x, ey + 10 + (x < hx - 5 ? -1 : 0), skin[1]!, T.skin);
+  if (look.origin === 'hunter' || look.origin === 'gravedigger') {
+    for (let y = ey + 6; y <= ey + 12; y++)
+      for (let x = hx - 7; x <= hx + 7; x++) if ((x + y) % 2 === 0 && noise3(x, y, 5) < 0.25 && p.tag(x, y) === T.skin) p.put(x, y, skin[2]!, T.skin);
+  }
+  const eyeAt = (side: 'R' | 'L'): number => (side === 'R' ? hx - 5 : hx + 3);
   for (const side of ['R', 'L'] as const) {
     const x = eyeAt(side);
     const e = look.eyes[side];
     if (e === 'lost') {
-      p.put(x, ey, BL[1]!, T.blood);
-      p.put(x + 1, ey, BL[1]!, T.blood);
-      p.put(x, ey + 1, BL[2]!, T.blood);
-      p.put(x + 1, ey + 1, BL[3]!, T.blood);
-      for (let k = 2; k < 6; k++) p.put(x + (k > 3 ? 1 : 0), ey + k, k % 2 ? BL[4]! : BL[3]!, T.blood);
+      p.put(x, ey - 1, BL[1]!, T.blood);
+      p.put(x + 1, ey - 1, BL[1]!, T.blood);
+      p.put(x, ey, BL[0]!, T.blood);
+      p.put(x + 1, ey, BL[2]!, T.blood);
+      for (let k = 1; k < 6; k++) p.put(x + (k > 3 ? 1 : 0), ey + k, k % 2 ? BL[4]! : BL[3]!, T.blood);
+      p.put(x + 1, ey + 2, BL[7]!, T.blood);
     } else if (e === 'glass') {
-      p.put(x, ey, S[1]!, T.skin);
-      p.put(x + 1, ey, ST[7]!, T.skin);
+      p.put(x, ey - 1, NI[1]!, T.skin);
+      p.put(x + 1, ey - 1, ST[7]!, T.skin);
     } else if (e === 'eldritch') {
-      p.put(x, ey, TE[7]!, T.skin);
-      p.put(x + 1, ey, TE[6]!, T.skin);
-      p.put(x, ey - 1, TE[4]!, T.skin);
-      p.put(x + 1, ey + 1, TE[4]!, T.skin);
+      p.put(x, ey - 1, TE[7]!, T.skin);
+      p.put(x + 1, ey - 1, TE[6]!, T.skin);
+      p.put(x - 1, ey - 1, TE[4]!, T.skin);
+      p.put(x + 2, ey, TE[4]!, T.skin);
     } else {
-      p.put(x, ey, shadowed ? S[0]! : S[1]!, T.skin);
-      p.put(x + 1, ey, shadowed ? BN[2]! : BN[5]!, T.skin);
+      // a glint in a deep socket
+      p.put(x, ey - 1, NI[0]!, T.skin);
+      p.put(x + 1, ey - 1, shadowed ? BN[2]! : BN[5]!, T.skin);
       if (e === 'injured') {
-        p.put(x - 1, ey, VI[3]!, T.blood);
-        p.put(x + 2, ey + 1, VI[3]!, T.blood);
-        p.put(x, ey + 1, BL[4]!, T.blood);
+        p.put(x - 1, ey - 1, VI[3]!, T.blood);
+        p.put(x + 2, ey, VI[3]!, T.blood);
+        p.put(x, ey, BL[4]!, T.blood);
+        p.put(x, ey + 1, BL[3]!, T.blood);
       }
     }
   }
@@ -557,9 +629,9 @@ function paintHead(p: Painter, look: FigureLook, skin: readonly number[], seed: 
   if (style === 'hood') {
     // the hood: a pointed cowl and a short cape, the face in its shadow
     p.capsule(hx, hy - 16, hx, hy - 6, 3, 9, MAT.darkLeather, T.head);
-    p.ellipse(hx, hy - 1, 13, 15, MAT.darkLeather, T.head, 0.02);
-    p.body([[38, 50], [70, 50], [80, 70], [28, 70]], MAT.darkLeather, T.head, 54, () => 26, -0.2);
-    p.ellipse(hx, hy + 1, 7.4, 9.5, skin, T.skin, -0.3);
+    p.ellipse(hx, hy - 1, 14, 16, MAT.darkLeather, T.head, 0.02);
+    p.body([[38, 54], [70, 54], [82, 74], [26, 74]], MAT.darkLeather, T.head, 54, () => 28, -0.2);
+    p.ellipse(hx, hy + 1, 8.4, 10.8, skin, T.skin, -0.3);
     paintFace(p, look, skin, true);
     // inner shadow of the cowl over the brow
     for (let x = hx - 7; x <= hx + 7; x++) {
@@ -569,7 +641,7 @@ function paintHead(p: Painter, look: FigureLook, skin: readonly number[], seed: 
     return;
   }
   if (style === 'plague') {
-    p.ellipse(hx, hy, 9, 11.5, MAT.darkLeather, T.head);
+    p.ellipse(hx, hy, 10, 12.5, MAT.darkLeather, T.head);
     p.ellipse(hx - 4, hy - 1, 2.6, 2.6, [TE[1]!, TE[2]!, TE[3]!, TE[4]!], T.head);
     p.ellipse(hx + 4, hy - 1, 2.6, 2.6, [TE[1]!, TE[2]!, TE[3]!, TE[4]!], T.head);
     p.put(hx - 5, hy - 2, TE[6]!, T.head);
@@ -592,10 +664,10 @@ function paintHead(p: Painter, look: FigureLook, skin: readonly number[], seed: 
   if (style === 'greathelm') {
     p.body(
       [
-        [hx - 11, hy - 14],
-        [hx + 11, hy - 14],
-        [hx + 12, hy + 12],
-        [hx - 12, hy + 12],
+        [hx - 12, hy - 15],
+        [hx + 12, hy - 15],
+        [hx + 13, hy + 13],
+        [hx - 13, hy + 13],
       ],
       MAT.steel,
       T.head,
@@ -615,36 +687,54 @@ function paintHead(p: Painter, look: FigureLook, skin: readonly number[], seed: 
   }
   // bare head (and the crown / sallet over it)
   if (look.origin === 'occultist') paintHair(p, look.origin, false);
-  p.ellipse(hx, hy, 9, 11.5, skin, T.skin);
-  p.ellipse(hx - 9, hy + 1, 1.6, 3, skin, T.skin, -0.2);
-  p.ellipse(hx + 9, hy + 1, 1.6, 3, skin, T.skin);
+  p.ellipse(hx, hy, 10, 12.5, skin, T.skin);
+  p.ellipse(hx - 10, hy + 1, 1.8, 3.2, skin, T.skin, -0.2);
+  p.ellipse(hx + 10, hy + 1, 1.8, 3.2, skin, T.skin);
   paintFace(p, look, skin, false);
   if (style !== 'sallet') paintHair(p, look.origin, true);
   if (style === 'sallet') {
-    for (let y = hy - 13; y <= hy + 1; y++)
-      for (let x = hx - 11; x <= hx + 11; x++) {
-        const nx = (x + 0.5 - hx) / 10.5;
-        const ny = (y + 0.5 - (hy - 2)) / 12;
+    // the dome comes down to the bridge of the nose; a dark sight slit; the tail flares over the nape
+    for (let y = hy - 14; y <= hy + 1; y++)
+      for (let x = hx - 12; x <= hx + 12; x++) {
+        const nx = (x + 0.5 - hx) / 11.2;
+        const ny = (y + 0.5 - (hy - 2)) / 13;
         if (nx * nx + ny * ny > 1) continue;
-        p.put(x, y, MAT.steel[Math.max(1, Math.min(MAT.steel.length - 1, Math.round((nx * 0.4 + 0.5 - ny * 0.4) * 6)))]!, T.head);
+        const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+        p.put(x, y, lit(MAT.steel, nx, ny, nz, nx > 0.15 && nx < 0.38 && ny < 0 ? 0.3 : 0), T.head);
       }
-    p.capsule(hx - 12, hy + 1, hx - 9, hy + 4, 2, 1.5, MAT.steel, T.head);
-    p.capsule(hx + 12, hy + 1, hx + 9, hy + 4, 2, 1.5, MAT.steel, T.head);
-    for (let x = hx - 7; x <= hx + 7; x++) p.put(x, hy - 1, S[0]!, T.head);
-    p.put(hx - 4, hy - 1, look.eyes.R === 'eldritch' ? TE[7]! : BN[3]!, T.head);
-    p.put(hx + 4, hy - 1, look.eyes.L === 'eldritch' ? TE[7]! : BN[3]!, T.head);
-    for (let y = hy - 12; y < hy - 2; y++) p.put(hx, y, ST[6]!, T.head);
+    p.capsule(hx - 12, hy, hx - 13, hy + 7, 2.2, 1.6, MAT.steel, T.head);
+    p.capsule(hx + 12, hy, hx + 13, hy + 7, 2.2, 1.6, MAT.steel, T.head);
+    for (let x = hx - 8; x <= hx + 8; x++) {
+      p.put(x, hy - 2, NI[0]!, T.head);
+      p.put(x, hy - 1, x % 3 === 0 ? NI[1]! : NI[0]!, T.head);
+    }
+    if (look.eyes.R === 'eldritch') p.put(hx - 4, hy - 2, TE[7]!, T.head);
+    if (look.eyes.L === 'eldritch') p.put(hx + 4, hy - 2, TE[7]!, T.head);
+    // the helm's shadow on the cheeks
+    for (let x = hx - 8; x <= hx + 8; x++) if (p.tag(x, hy + 2) === T.skin) p.put(x, hy + 2, skin[1]!, T.skin);
+    for (let y = hy - 13; y < hy - 3; y++) p.put(hx, y, ST[6]!, T.head);
+    for (const dx of [-9, 9]) p.put(hx + dx, hy - 4, GO[4]!, T.head);
   }
   if (style === 'crown') {
-    p.capsule(hx - 10, hy - 8, hx + 10, hy - 8, 1.8, 1.8, MAT.bone, T.head);
+    // a band that follows the curve of the brow, its shadow on the forehead, spikes rising from it
     const eyes = g?.relicId === 'crown_of_ten_thousand_eyes';
+    const bandY = (x: number): number => hy - 9 + Math.round(((x - hx) / 10.5) ** 2 * 3);
+    for (let x = hx - 10; x <= hx + 10; x++) {
+      const y = bandY(x);
+      const lit2 = x > hx + 2 ? 5 : x > hx - 4 ? 4 : 3;
+      p.put(x, y - 1, BN[lit2 + 1]!, T.head);
+      p.put(x, y, BN[lit2]!, T.head);
+      p.put(x, y + 1, BN[lit2 - 2]!, T.head);
+      if (p.tag(x, y + 2) === T.skin || p.tag(x, y + 2) === T.hair) p.put(x, y + 2, skin[0]!, T.skin);
+    }
     for (let i = 0; i < 7; i++) {
       const x = hx - 9 + i * 3;
-      const tall = i % 2 === 0 ? 7 : 4;
-      p.capsule(x, hy - 8, x + (i < 3 ? -1 : i > 3 ? 1 : 0), hy - 8 - tall, 1.2, 0.6, MAT.bone, T.head);
+      const tall = i % 2 === 0 ? 8 : 5;
+      const y = bandY(x) - 1;
+      p.capsule(x, y, x + (x - hx) * 0.15, y - tall, 1.3, 0.5, MAT.bone, T.head);
       if (eyes) {
-        p.put(x, hy - 8, i % 2 ? GO[6]! : TE[6]!, T.head);
-        p.put(x, hy - 7, S[0]!, T.head);
+        p.put(x, y, i % 2 ? GO[6]! : TE[6]!, T.head);
+        p.put(x, y + 1, NI[0]!, T.head);
       }
     }
   }
@@ -658,8 +748,8 @@ function paintNeckAndMedallion(p: Painter, look: FigureLook): void {
     const bead = kind(w, ['rosary']) ? MAT.bone : kind(w, ['bone']) ? MAT.bone : kind(w, ['silver', 'chain']) ? MAT.steel : MAT.gold;
     const pts: P[] = [];
     for (let t = 0; t <= 1.0001; t += 0.08) {
-      pts.push([45 + 9 * t, 59 + 15 * t]);
-      pts.push([63 - 9 * t, 59 + 15 * t]);
+      pts.push([45 + 9 * t, 63 + 13 * t]);
+      pts.push([63 - 9 * t, 63 + 13 * t]);
     }
     for (const [i, [x, y]] of pts.entries()) {
       if (kind(w, ['rosary', 'bone'])) {
@@ -697,9 +787,9 @@ function paintBelt(p: Painter, look: FigureLook): void {
   if (!b) return;
   const w = baseWords(b);
   if (kind(w, ['bandolier'])) {
-    p.capsule(36, 62, 70, 110, 2.6, 2.6, MAT.darkLeather, T.belt);
+    p.capsule(36, 66, 70, 110, 2.6, 2.6, MAT.darkLeather, T.belt);
     for (let t = 0.08; t < 1; t += 0.11) {
-      const q = lerp([36, 62], [70, 110], t);
+      const q = lerp([36, 66], [70, 110], t);
       p.put(Math.round(q[0]), Math.round(q[1]) - 1, GO[5]!, T.belt);
       p.put(Math.round(q[0]), Math.round(q[1]), GO[3]!, T.belt);
     }
@@ -803,8 +893,8 @@ export function paintHero(look: FigureLook, seed = 7): HeroFigure {
   paintNeckAndMedallion(p, look);
   // backpack straps over the chest
   if (pack) {
-    p.capsule(42, 58, 40, 88, 1.8, 1.8, MAT.darkLeather, T.pack);
-    p.capsule(66, 58, 68, 88, 1.8, 1.8, MAT.darkLeather, T.pack);
+    p.capsule(42, 62, 40, 90, 1.8, 1.8, MAT.darkLeather, T.pack);
+    p.capsule(66, 62, 68, 90, 1.8, 1.8, MAT.darkLeather, T.pack);
     p.put(40, 80, GO[4]!, T.pack);
     p.put(68, 80, GO[4]!, T.pack);
   }
@@ -851,7 +941,7 @@ export function paintHero(look: FigureLook, seed = 7): HeroFigure {
     if (tag === T.blood) return null;
     if (steel.has(col >>> 0)) return ST[7]!;
     if (gold.has(col >>> 0)) return GO[6]!;
-    return TE[3]!;
+    return NI[6]!;
   };
   for (const layer of [back, p, hp]) {
     layer.rim(rimCol);
@@ -862,21 +952,34 @@ export function paintHero(look: FigureLook, seed = 7): HeroFigure {
     body: p.buf,
     hands: hp.buf,
     grips: { R: gripR, L: gripL },
-    beltHook: { x: 70, y: 112 },
+    beltHook: { x: 60, y: 111 },
   };
 }
 
 // --- held items -------------------------------------------------------------------------------------------------
 
-export type HoldMode = 'hold' | 'hang' | 'strap' | 'lean';
+export type HoldMode = 'hold' | 'hang' | 'strap' | 'carry' | 'lean';
+
+export interface HeldPlacement {
+  /** Top-left of the (possibly rotated) icon, figure pixels. */
+  x: number;
+  y: number;
+  mode: HoldMode;
+  /** Turn the icon 90° counter-clockwise first (a pistol: stock up in the fist, barrel down). */
+  rotate: boolean;
+  /** Drawn over the gripping hand (a strapped shield, a book held by its edge). */
+  front: boolean;
+}
 
 /**
- * Where to put a held item's icon (w × h, unrotated) so the hand closes on its grip: the top-left in figure
- * pixels. Long hafts (shovels, polearms) are held high and rest on the floor; blades rise from the fist; lanterns
- * and censers hang; shields are strapped to the forearm; an item the hand cannot use leans against the wall.
+ * Where to put a held item's icon (w × h, unrotated) so the hand closes on its grip: blades rise from the fist
+ * with the pommel just below it; long hafts are held high and rest on the floor; pistols hang stock-up, barrel
+ * down; lanterns and censers hang from the fist; shields are strapped over the forearm in front of the hand;
+ * books are held by the fore-edge at the hip; an item the hand cannot use leans against the niche wall.
  */
-export function placeHeld(baseId: string, w: number, h: number, grip: { x: number; y: number }, side: 'R' | 'L', usable: boolean): { x: number; y: number; mode: HoldMode } {
-  if (!usable) return { x: side === 'R' ? 2 : FIG_W - w - 2, y: FLOOR_Y + 1 - h, mode: 'lean' };
+export function placeHeld(baseId: string, w: number, h: number, grip: { x: number; y: number; fx?: number; fy?: number }, side: 'R' | 'L', usable: boolean): HeldPlacement {
+  const inside = (x: number, ww: number): number => Math.max(6, Math.min(FIG_W - 6 - ww, x));
+  if (!usable) return { x: side === 'R' ? 14 : FIG_W - w - 14, y: FLOOR_Y + 1 - h, mode: 'lean', rotate: false, front: false };
   let base: ReturnType<typeof getItemBase> | null = null;
   try {
     base = getItemBase(baseId as ItemBaseId);
@@ -884,15 +987,24 @@ export function placeHeld(baseId: string, w: number, h: number, grip: { x: numbe
     base = null;
   }
   const words = `${baseId} ${base?.name.toLowerCase() ?? ''}`;
-  if (kind(words, ['lantern', 'censer'])) return { x: Math.round(grip.x - w / 2), y: Math.round(grip.y - 3), mode: 'hang' };
-  if (kind(words, ['shield', 'buckler', 'pavise'])) return { x: Math.round(grip.x - w / 2 + (side === 'L' ? 4 : -4)), y: Math.round(grip.y - h / 2 - 12), mode: 'strap' };
-  if (w > h) return { x: Math.round(grip.x - w * (side === 'R' ? 0.72 : 0.28)), y: Math.round(grip.y - h * 0.55), mode: 'hold' };
   const t = base?.weapon?.type;
-  const long = h >= 5 * 24 || t === 'spear' || t === 'scythe' || t === 'shovel' || kind(words, ['shovel', 'halberd', 'scythe', 'staff']);
-  if (long) {
-    const top = Math.max(grip.y - h * 0.25, 2);
-    return { x: Math.round(grip.x - w / 2), y: Math.round(Math.min(top, FLOOR_Y + 1 - h)), mode: 'hold' };
+  if (kind(words, ['lantern', 'censer'])) return { x: inside(Math.round(grip.x - w / 2), w), y: Math.round(grip.y - 2), mode: 'hang', rotate: false, front: false };
+  if (t === 'shield' || kind(words, ['shield', 'buckler', 'pavise'])) {
+    const fx = grip.fx ?? grip.x;
+    const fy = grip.fy ?? grip.y - 14;
+    return { x: inside(Math.round(fx - w / 2 + (side === 'L' ? 3 : -3)), w), y: Math.round(fy - h / 2 + 4), mode: 'strap', rotate: false, front: true };
   }
-  if (kind(words, ['grimoire', 'tome', 'catalyst', 'book'])) return { x: Math.round(grip.x - w / 2), y: Math.round(grip.y - h * 0.45), mode: 'hold' };
-  return { x: Math.round(grip.x - w / 2), y: Math.round(grip.y - h * 0.8), mode: 'hold' };
+  if (t === 'catalyst' || kind(words, ['grimoire', 'tome', 'book', 'catalyst'])) {
+    // held by the fore-edge: the book sits toward the body, the fist on its outer edge
+    const x = side === 'L' ? grip.x - w + 5 : grip.x - 5;
+    return { x: inside(Math.round(x), w), y: Math.round(grip.y - h / 2), mode: 'carry', rotate: false, front: false };
+  }
+  if (w > h) {
+    // rotated: w' = h, h' = w; the stock (right end) is up in the fist
+    return { x: inside(Math.round(grip.x - h / 2), h), y: Math.round(grip.y - 8), mode: 'hold', rotate: true, front: false };
+  }
+  const long = h >= 5 * 24 || t === 'spear' || t === 'scythe' || t === 'shovel' || kind(words, ['shovel', 'halberd', 'scythe', 'staff', 'spear']);
+  if (long) return { x: inside(Math.round(grip.x - w / 2), w), y: Math.round(Math.max(2, FLOOR_Y + 1 - h)), mode: 'hold', rotate: false, front: false };
+  // a blade or a haft rising from the fist, the pommel just below it
+  return { x: inside(Math.round(grip.x - w / 2), w), y: Math.round(grip.y - h + 9), mode: 'hold', rotate: false, front: false };
 }
