@@ -484,7 +484,7 @@ export function skull(p: Painter, f: FrameCtx, o: SkullOpts): void {
   } else {
     // hanging from the left hinge by a strip of sinew, swinging
     const sw = 0.05 * Math.sin((f.frame / Math.max(1, f.frames)) * Math.PI * 4);
-    p.with({ pivot: [4.6, -72.0], angle: 0.95 + sw, dy: 1.2 }, mandible);
+    p.with({ pivot: [4.6, -72.0], angle: 1.25 + sw, dy: 3.4 }, mandible);
     sinewLine(p, [[4.4, -72.4], [5.0, -70.2], [4.8, -68.4]]);
   }
   const face: Pt[] = [[-6.2, -78.0], [-6.8, -75.8], [-7.1, -73.6], [-6.4, -72.0], [-4.6, -71.0], [-3.4, -70.4], [-3.1, -69.8], [3.1, -69.8], [3.4, -70.4], [4.6, -71.0], [6.4, -72.0], [7.1, -73.6], [6.8, -75.8], [6.2, -78.0], [5.0, -81.6], [2.4, -83.4], [0, -83.8], [-2.4, -83.4], [-5.0, -81.6]];
@@ -535,7 +535,16 @@ export function skull(p: Painter, f: FrameCtx, o: SkullOpts): void {
       if (st === 'injured') injuredSocket(p, f, e);
     }
   }
-  if (caved) cavedCranium(p, f);
+  if (caved) {
+    cavedCranium(p, f);
+    // the blow split the face: a fissure from the brow through the left socket to the teeth, ichor in it
+    const crack: Pt[] = [[1.2, -79.6], [0.6, -77.6], [1.6, -76.2], [1.0, -74.4], [2.2, -72.8], [1.6, -71.2], [2.4, -69.6]];
+    p.polyline(crack.map(([x, y]) => [x + 0.35, y] as const), PAL.blood[1]!);
+    p.polyline(crack, INK);
+    p.polyline(crack.map(([x, y]) => [x - 0.4, y] as const), B[6]!);
+    stain(p, [[1.8, -72.6], [2.0, -70.0], [1.7, -67.4]], 0.5, KIND, 47);
+    drip(p, 1.7, -67.0, 2.2, f.frame + 2, KIND, 49, 0.6, true, -20);
+  }
 }
 
 /** A blow stove in the top of the skull: a dark hole with bone shards round the rim and ichor running. */

@@ -444,7 +444,7 @@ function swarmMove(f: FrameCtx, i: number, r: Rat): [number, number, number, num
     }
     case 'block': {
       // huddle into a heap of backs and tails
-      const h = k([0.3, 0.7, 1, 1, 1, 1, 1, 0.8, 0.4, 0]);
+      const h = k([0.3, 0.7, 1, 1, 1, 0.95, 0.92, 0.95, 1, 1, 1, 1]);
       return [-r.x * h * 0.45, -r.row * 2.5 * h, 1, 0];
     }
     case 'dodge': {
@@ -612,12 +612,13 @@ export const BONE_RAT_SWARM: FpEnemyDef = {
   box: [-80, -44, 74, 8],
   blood: 'fresh',
   frames: (s) => CLIP_FRAMES[s],
-  impact: (s) => (s === 'attack' ? 6 : s === 'cast' ? 7 : s === 'block' ? 3 : undefined),
+  impact: (s) => (s === 'attack' ? 6 : s === 'cast' ? 7 : undefined),
   paint: paintSwarm,
   gibBox: 22,
   paintGib,
   contact: 50,
   rim: 0,
+  seeded: true,
 };
 
 export { bayer4 };

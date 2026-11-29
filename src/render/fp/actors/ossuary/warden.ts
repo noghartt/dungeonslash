@@ -12,11 +12,11 @@ import { hash3 } from '../../../pixel/prng';
 import { PAL } from '../../../pixel/palette';
 import { tone } from '../../../pixel/materials';
 import { lerp, shifted, type Painter, type Pt } from './paint';
-import { drip, pool, splinteredBone, stain, woundRing } from './gore';
+import { drip, hpWounds, pool, pulpedHead, splinteredBone, stain, woundRing } from './gore';
 import { BONE, BONE_D, boneWear, sinewLine, skull, teethRow } from './bones';
-import { CLIP_FRAMES, DYING_LAND, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem } from './figure';
+import { CLIP_FRAMES, DYING_LAND, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem, guardClip } from './figure';
 import { add, depth, humanDims, kOf, lerp3, mulv, norm, onHead, onTorso, pr, restPose, sub, torsoDir, torsoPt, type Clip, type HPose, type Limb, type Rig, type V3 } from './rig';
-import { isMangled, isSevered, partOf, type FpActorPose } from './state';
+import { hpCuts, isMangled, isSevered, partOf, type FpActorPose } from './state';
 import type { FpEnemyDef, FpGibPart, FrameCtx } from './types';
 import { blade, smear } from './weapons';
 
@@ -91,18 +91,7 @@ const CALL: Clip = {
   ],
 };
 
-const CAGE: Clip = {
-  frames: CLIP_FRAMES.block,
-  loop: false,
-  impact: 3,
-  keys: [
-    [0, {}],
-    [2, { pelvis: [0, 6, -2], pitch: 0.2, head: [0, 0.3, 0], handR: [H * 1.1, H * 0.9, H * 1.1], poleR: [-1, 0.5, 0], toolR: [0.2, -1, 0.1], handL: [-H * 1.1, H * 0.7, H * 1.2], poleL: [1, 0.5, 0], gripL: 1, aux: [0.3, 0] }, 'out'],
-    [3, { pelvis: [-2, 6.5, -5], pitch: 0.12, lean: -0.04, head: [0, 0.2, 0], handR: [H * 1.05, H * 0.85, H * 0.9], poleR: [-1, 0.5, 0], toolR: [0.2, -1, 0.1], handL: [-H * 1.05, H * 0.65, H * 1.0], poleL: [1, 0.5, 0], gripL: 1, aux: [0.6, 0] }, 'out'],
-    [7, { pelvis: [0, 6, -2.2], pitch: 0.2, head: [0, 0.3, 0], handR: [H * 1.1, H * 0.9, H * 1.1], poleR: [-1, 0.5, 0], toolR: [0.2, -1, 0.1], handL: [-H * 1.1, H * 0.7, H * 1.2], poleL: [1, 0.5, 0], gripL: 1, aux: [0.3, 0] }, 'io'],
-    [9, {}, 'io'],
-  ],
-};
+const CAGE: Clip = guardClip({ pelvis: [0, 6, -2], pitch: 0.2, head: [0, 0.3, 0], handR: [H * 1.1, H * 0.9, H * 1.1], poleR: [-1, 0.5, 0], toolR: [0.2, -1, 0.1], handL: [-H * 1.1, H * 0.7, H * 1.2], poleL: [1, 0.5, 0], gripL: 1, aux: [0.3, 0] });
 
 const DODGE: Clip = {
   frames: CLIP_FRAMES.dodge,
@@ -246,8 +235,21 @@ function lantern(p: Painter, f: FrameCtx, pulse: number, cracked: boolean, unbou
   }
   // the spine column down the middle, in silhouette against the core
   for (let i = 0; i < 7; i++) p.sphere(0, cy - ry * 0.85 + i * ry * 0.28, 2.6, 1.5, BONE_D);
+  // the furnace bounces warm light onto the bars nearest it, strongest on their inner, lower faces
+  const reach = coreR * 2.6;
+  p.tint(-rx, cy - ry, rx, cy + ry, (u, v) => Math.hypot(u, (v - cy) * 1.1) < reach, (c, x, y) => {
+    const ref = PAL.bone.indexOf(c);
+    if (ref < 0) return c;
+    const [u, v] = p.U(x + 0.5, y + 0.5);
+    const d = Math.hypot(u, (v - cy) * 1.1) / reach;
+    const toward = d < 0.55 || (hash3(x, y, 3) % 3 === 0 && d < 0.8);
+    if (!toward) return c;
+    return ref >= 5 ? G[4]! : ref >= 3 ? G[3]! : PAL.rust[3]!;
+  });
   // skulls fused over the shoulders and the hip girdle
-  const sk: [number, number, number][] = [[-rx * 0.9, cy - ry * 0.95, 4.6], [rx * 0.9, cy - ry * 0.95, 4.6], [-rx * 0.55, cy - ry * 1.15, 4.0], [rx * 0.55, cy - ry * 1.12, 4.0], [-rx * 0.5, cy + ry * 1.05, 4.2], [0, cy + ry * 1.15, 4.6], [rx * 0.5, cy + ry * 1.05, 4.2]];
+  const sk: [number, number, number][] = [[-rx * 0.8, cy - ry * 0.78, 4.6], [rx * 0.8, cy - ry * 0.78, 4.6], [-rx * 0.48, cy - ry * 0.98, 4.0], [rx * 0.48, cy - ry * 0.96, 4.0], [-rx * 0.45, cy + ry * 0.92, 4.2], [0, cy + ry * 1.0, 4.6], [rx * 0.45, cy + ry * 0.92, 4.2]];
+  // the skulls are wedged into the cage: bone packed round them
+  for (const [x, y, r0] of sk) p.ellipse(x, y + r0 * 0.3, r0 * 1.35, r0 * 1.1, (px, py, nx, ny) => tone(BONE_D, -nx * 0.6 - ny * 0.6 - 0.2, px, py));
   sk.forEach(([x, y, r0], i) => smallSkull(p, x, y, r0, i < 2, (i % 3 - 1) * 0.2));
   if (cracked) {
     stain(p, [[rx * 0.4, cy], [rx * 0.45, cy + ry * 0.6], [rx * 0.4, cy + ry * 1.2]], 1.2, KIND, 21);
@@ -317,8 +319,27 @@ function boneArmBig(p: Painter, r: Rig, l: Limb, side: -1 | 1): void {
   const ks = kOf(r, l.a);
   p.sphere(sx, sy, 4.6 * K * ks, 4.2 * K * ks, m);
   for (const o of [-1, 1]) p.capsule(sx + o * 1.2 * K, sy, ex + o * 1.6 * K, ey, 2.4 * K * ks, 2.0 * K * kOf(r, l.b), o > 0 ? shifted(m, -1) : m);
-  p.sphere(ex, ey, 3.4 * K * kOf(r, l.b), 3.0 * K * kOf(r, l.b), m);
   for (const o of [-1, 1]) p.capsule(ex + o * 1.4 * K, ey, wx + o * 1.2 * K, wy, 1.9 * K * kOf(r, l.b), 1.6 * K * kOf(r, l.c), o > 0 ? shifted(m, -1) : m);
+  // smaller bones of other dead fused along the limb, lashed on with dried sinew
+  if (p.detail >= 1) {
+    for (const [a, b, t0, t1] of [[sx, sy, 0.15, 0.8], [ex, ey, 0.15, 0.85]] as const) {
+      const [cx2, cy2] = a === sx ? [ex, ey] : [wx, wy];
+      const dx = cx2 - a;
+      const dy = cy2 - b;
+      const L = Math.hypot(dx, dy) || 1;
+      const nx = -dy / L;
+      const ny = dx / L;
+      const o = side * 2.6 * K;
+      p.capsule(a + dx * t0 + nx * o, b + dy * t0 + ny * o, a + dx * t1 + nx * o, b + dy * t1 + ny * o, 0.9 * K, 0.8 * K, shifted(m, -1));
+      for (const t of [0.3, 0.62]) {
+        const px = a + dx * t;
+        const py = b + dy * t;
+        p.capsule(px - nx * 2.6 * K, py - ny * 2.6 * K, px + nx * 3.4 * K, py + ny * 3.4 * K, 0.7 * K, 0.7 * K, (sh) => (sh > 0.2 ? PAL.flesh[2]! : PAL.blood[1]!));
+      }
+    }
+  }
+  // a skull wedged in the elbow
+  smallSkull(p, ex, ey, 3.6 * K * kOf(r, l.b), false, side * 0.3);
   if (p.detail >= 1) sinewLine(p, [[ex - 3 * K, ey - 2], [ex, ey + 2], [ex + 2 * K, ey + 5]]);
 }
 
@@ -373,19 +394,38 @@ function paintWarden(p: Painter, f: FrameCtx): void {
     // unbound: the joints drift apart
     items.push({ z: depth(l.a, l.b) - 6, draw: () => p.with({ dy: unbound ? -3 : 0, dx: unbound ? side * 3 : 0 }, () => pillarLeg(p, f, r, l, side, partOf(body, id))) });
   }
-  items.push({ z: 0, draw: () => onTorso(p, r, () => lantern(p, f, pulse, isMangled(body, 'torso'), unbound)) });
+  items.push({ z: 0, draw: () => onTorso(p, r, () => {
+    lantern(p, f, pulse, isMangled(body, 'torso'), unbound);
+    hpWounds(p, f.frame, hpCuts(body), KIND, [-W.shoulderW * 0.8, -(W.shoulderY - H * 0.2), W.shoulderW * 0.8, -(W.hipY - H * 0.2)], 'bone', 19);
+  }) });
   if (isSevered(body, 'head')) {
     items.push({ z: depth(r.neck) + 2, draw: () => {
       const top = torsoPt(r, [0, -W.neckY - H * 0.15, 0]);
       const [x, y] = pr(r, top);
       const k = kOf(r, top);
       for (let i = 0; i < 3; i++) p.sphere(x, y + i * 3 * k, 4 * k, 2 * k, BONE_D);
+      if (body.pulped) {
+        pulpedHead(p, x, y - 2, k * 2.6, f.frame, KIND, true);
+        return;
+      }
       woundRing(p, x, y - 1, 4.5 * k, 2 * k, KIND, 3);
       splinteredBone(p, x, y - 2, 0.5, -6 * k, 1.8 * k, KIND, 3);
       stain(p, [[x - 2, y + 2], [x - 3, y + 10 * k], [x - 2, y + 20 * k]], 1.2 * k, KIND, 4);
     } });
   } else {
-    items.push({ z: depth(r.neck) + 3, shadow: true, draw: () => p.with({ dy: unbound ? -5 : 0 }, () => onHead(p, r, () => crown(p, f, pose.jaw))) });
+    items.push({ z: depth(r.neck) + 3, shadow: true, draw: () => p.with({ dy: unbound ? -5 : 0 }, () => {
+      // thick gnarled cervical vertebrae from the cage up into the skull
+      const base3 = torsoPt(r, [0, -W.shoulderY + H * 0.1, 0]);
+      for (let i = 0; i < 4; i++) {
+        const c = lerp3(base3, r.neck, (i + 0.3) / 4);
+        const [x, y] = pr(r, c);
+        const k = kOf(r, c);
+        p.sphere(x, y, H * 0.2 * k, H * 0.1 * k, i % 2 ? BONE : BONE_D);
+        p.capsule(x - H * 0.24 * k, y, x - H * 0.34 * k, y + H * 0.05 * k, H * 0.05 * k, H * 0.03 * k, BONE_D);
+        p.capsule(x + H * 0.24 * k, y, x + H * 0.34 * k, y + H * 0.05 * k, H * 0.05 * k, H * 0.03 * k, BONE_D);
+      }
+      onHead(p, r, () => crown(p, f, pose.jaw));
+    }) });
   }
   for (const side of [-1, 1] as const) {
     const l = side < 0 ? r.armR : r.armL;
@@ -403,6 +443,21 @@ function paintWarden(p: Painter, f: FrameCtx): void {
       continue;
     }
     const lr: Limb = cond === 'mangled' ? { ...l, c: add(lerp3(l.b, l.c, 0.4), [side * 4, 22, 2]) } : l;
+    if (!unbound) {
+      // rusted chains and tendons binding the shoulder to the cage
+      items.push({ z: depth(l.a) + 0.5, draw: () => {
+        const [sx, sy] = pr(r, l.a);
+        const [cx, cy] = pr(r, torsoPt(r, [side * W.shoulderW * 0.55, -W.shoulderY + H * 0.6, H * 0.2]));
+        const n = 6;
+        for (let i = 0; i < n; i++) {
+          const t = (i + 0.5) / n;
+          const x = sx + (cx - sx) * t;
+          const y = sy + (cy - sy) * t + Math.sin(t * Math.PI) * 3;
+          p.ellipse(x, y, i % 2 ? 1.6 : 1.0, i % 2 ? 1.0 : 1.6, (_x, _y, nx, ny) => (Math.hypot(nx, ny) < 0.45 ? INK : -nx - ny > 0.2 ? PAL.rust[5]! : PAL.rust[2]!));
+        }
+        sinewLine(p, [[sx, sy + 3], [(sx + cx) / 2, (sy + cy) / 2 + 6], [cx, cy + 3]]);
+      } });
+    }
     items.push({ z: depth(l.b, l.c) + 1, shadow: true, draw: () => p.with({ dx: off[0], dy: off[1] }, () => {
       if (side < 0) {
         if (f.pose === 'attack' && (f.frame === 5 || f.frame === 6) && cond === 'ok') {
@@ -488,7 +543,7 @@ export const WARDEN: FpEnemyDef = {
   blood: 'undead',
   box: [-110, -190, 110, 18],
   frames: (s) => CLIP_FRAMES[s],
-  impact: (s) => (s === 'attack' ? GLAIVE.impact : s === 'cast' ? CALL.impact : s === 'block' ? CAGE.impact : undefined),
+  impact: (s) => (s === 'attack' ? GLAIVE.impact : s === 'cast' ? CALL.impact : undefined),
   release: (s) => (s === 'cast' ? CALL.release : undefined),
   paint: paintWarden,
   gibBox: 34,

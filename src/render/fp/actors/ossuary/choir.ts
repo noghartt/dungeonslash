@@ -15,9 +15,9 @@ import { fbm2, hash3 } from '../../../pixel/prng';
 import { PAL } from '../../../pixel/palette';
 import { tone, type Material } from '../../../pixel/materials';
 import { lerp, shifted, type Painter, type Pt } from './paint';
-import { drip, pool, spatter, spurt, stain, woundRing } from './gore';
+import { drip, hpWounds, pool, spatter, spurt, stain, woundRing } from './gore';
 import { CLIP_FRAMES, DYING_LAND, drawOrdered, landBounce, paintBurn, type DrawItem } from './figure';
-import { isMangled, isSevered, type FpActorPose } from './state';
+import { hpCuts, isMangled, isSevered, type FpActorPose } from './state';
 import type { FpEnemyDef, FpGibPart, FrameCtx } from './types';
 import { EYE, type V3 } from './rig';
 
@@ -65,7 +65,7 @@ function poseOf(f: FrameCtx): CPose {
     case 'cast':
       return { ...base, raise: k([0, 0.3, 0.6, 0.8, 0.9, 1, 1, 1, 1, 1, 0.8, 0.5, 0.2, 0]), open: base.open + k([0, 0.2, 0.4, 0.6, 0.8, 1, 1, 1, 1, 0.9, 0.6, 0.4, 0.2, 0]) * 0.8 };
     case 'block':
-      return { ...base, clench: k([0.4, 0.9, 1, 1, 1, 1, 1, 0.9, 0.5, 0]), open: 0.1, beat: -0.2, raise: 0.4 };
+      return { ...base, clench: k([0.4, 0.9, 1, 1, 1, 0.95, 0.9, 0.95, 1, 1, 1, 1]), open: 0.1, beat: -0.2, raise: 0.4 };
     case 'dodge':
       return { ...base, sway: k([0, -10, -16, -17, -16, -10, -4, 0]) };
     case 'hit':
@@ -125,46 +125,99 @@ function mouth(p: Painter, f: FrameCtx, cx: number, cy: number, w: number, open:
   }
 }
 
-/** The wall of jaws: an arch of fused mandibles, rows of mouths singing in a wave. */
-function wall(p: Painter, f: FrameCtx, c: CPose, opts: { sopranoBroken: boolean; bassBroken: boolean; cracked: boolean }): void {
-  const W2 = 118;
-  const top = -168;
-  const inside = (u: number, v: number) => {
-    if (v > 0 || v < top) return false;
-    const archY = top + (u / W2) ** 2 * 70;
-    return Math.abs(u) < W2 && v > archY;
-  };
-  // the mass: stacked mandibles (U shapes) shaded as a dark relief
-  p.region(-W2 - 2, top - 2, W2 + 2, 0, inside, (x, y, u, v) => {
-    const row = Math.floor((v - top) / 9);
-    const off = row % 2 ? 6 : 0;
-    const cell = Math.floor((u + 200 + off) / 12);
-    const lu = (((u + 200 + off) % 12) + 12) % 12 / 12;
-    const lv = (((v - top) % 9) + 9) % 9 / 9;
-    // a U of jawbone in every cell
-    const ux = lu * 2 - 1;
-    const inU = Math.abs(Math.hypot(ux, (lv - 0.2) * 1.6) - 0.72) < 0.24 && lv > 0.15;
-    const fade = (v - top) / -top; // lower = nearer the light of the floor
-    let s = (inU ? 0.2 - ux * 0.5 : -0.75) + fade * 0.25 - Math.abs(u) / W2 * 0.4;
-    if (opts.cracked && fbm2(u * 0.05, v * 0.05, 7) > 0.66) return fbm2(u * 0.2, v * 0.2, 8) > 0.5 ? INK : BL[1]!;
-    if (hash3(cell, row, 5) % 13 === 0) s -= 0.5;
-    return s > 0.45 ? B[3]! : s > 0 ? B[2]! : s > -0.45 ? B[1]! : S[2]!;
+/** A skull packed into the wall, facing out (design centre, radius r): cranium, sockets, nasal hole, upper teeth and
+ * a hinged jaw dropped by `open` (a singer screams, the dead hang slack). Value falls with `dim` (deeper = darker). */
+function wallSkull(p: Painter, f: FrameCtx, x: number, y: number, r: number, open: number, tilt: number, dim: number, seed: number, broken = false): void {
+  p.with({ pivot: [x, y], angle: tilt }, () => {
+    const m: Material = { ramp: 'bone', base: Math.max(1, 3 - dim), shadow: 1, light: dim > 1 ? 1 : 2 };
+    // the jaw first: hanging open under the face, the throat dark between
+    const jy = y + r * (0.75 + open * 0.75);
+    if (open > 0.15) p.ellipse(x, y + r * 0.6 + open * r * 0.35, r * 0.55, r * 0.3 + open * r * 0.38, (_x, _y, _nx, ny) => (ny > 0.3 ? V[0]! : INK));
+    if (!broken || hash3(seed, 1, 2) % 2) {
+      p.poly([[x - r * 0.62, y + r * 0.35], [x - r * 0.58, jy + r * 0.2], [x - r * 0.3, jy + r * 0.48], [x + r * 0.3, jy + r * 0.48], [x + r * 0.58, jy + r * 0.2], [x + r * 0.62, y + r * 0.35], [x + r * 0.45, y + r * 0.5], [x + r * 0.4, jy], [x - r * 0.4, jy], [x - r * 0.45, y + r * 0.5]], (px, py) => {
+        const [u, v] = p.U(px + 0.5, py + 0.5);
+        return tone(m, -(u - x) / r * 0.6 - (v - jy) / r * 0.4 - 0.15, px, py);
+      });
+      if (p.s * r > 5) for (let i = -2; i <= 2; i++) p.dot(x + i * r * 0.17, jy - r * 0.02, dim > 1 ? B[2]! : B[4]!);
+    }
+    // the cranium and the face
+    p.ellipse(x, y - r * 0.15, r, r * 0.92, (px, py, nx, ny) => tone(m, -nx * 0.7 - ny * 0.6 + 0.1, px, py));
+    p.ellipse(x, y + r * 0.35, r * 0.62, r * 0.32, (px, py, nx, ny) => tone(m, -nx * 0.6 - ny * 0.2 - 0.1, px, py));
+    for (const sd of [-1, 1]) p.ellipse(x + sd * r * 0.36, y + r * 0.02, r * 0.25, r * 0.22, (_x, _y, _nx, ny) => (ny > 0.4 ? S[1]! : INK));
+    p.poly([[x, y + r * 0.18], [x - r * 0.1, y + r * 0.4], [x + r * 0.1, y + r * 0.4]], INK);
+    if (p.s * r > 5) for (let i = -2; i <= 2; i++) p.dot(x + i * r * 0.17, y + r * 0.6, dim > 1 ? B[3]! : B[5]!);
+    if (broken) {
+      p.polyline([[x - r * 0.2, y - r * 0.9], [x + r * 0.05, y - r * 0.4], [x - r * 0.1, y]], INK);
+      stain(p, [[x + r * 0.2, y + r * 0.5], [x + r * 0.25, y + r * 1.4]], Math.max(0.4, r * 0.08), KIND, seed);
+    }
   });
-  // soprano mouths: small, in arcs high on the wall
-  for (let ri = 0; ri < 3; ri++) {
-    const y = top + 36 + ri * 20;
-    const n = 4 + ri;
+}
+
+/**
+ * The wall of jaws: a ragged, lopsided arch of skulls and loose mandibles packed in tiers out of a black void,
+ * darker as it climbs; the soprano mouths sing high up, the two great bass skulls low on either side.
+ */
+function wall(p: Painter, f: FrameCtx, c: CPose, opts: { sopranoBroken: boolean; bassBroken: boolean; cracked: boolean }): void {
+  const W2 = 122;
+  const top = -172;
+  // the silhouette: an arch, higher over the conductor's right, its rim broken by jutting jaws
+  const rim = (u: number) => top + (u / W2) ** 2 * 78 + Math.sin(u * 0.21 + 1.3) * 5 + (u < -30 && u > -70 ? -8 : 0);
+  const inside = (u: number, v: number) => v < 0 && Math.abs(u) < W2 && v > rim(u);
+  // the void behind: the deep dark between the bones
+  p.region(-W2 - 2, top - 12, W2 + 2, 0, inside, (x, y, u, v) => (fbm2(u * 0.08, v * 0.08, 5) > 0.55 ? S[1]! : hash3(x, y, 2) % 9 === 0 ? V[0]! : INK));
+  if (opts.cracked) {
+    p.region(-W2, top, W2, 0, (u, v) => inside(u, v) && fbm2(u * 0.05, v * 0.05, 7) > 0.68, (x, y) => (hash3(x, y, 3) % 3 ? BL[1]! : S[0]!));
+  }
+  // tiers of skulls and jaws, back to front (top first, smaller and darker), jittered so no two rows line up
+  // first a bed of small bones and broken jaws filling the gaps, in the dark
+  for (let i = 0; i < 160; i++) {
+    const u = ((hash3(i, 1, 91) % 1000) / 1000 - 0.5) * W2 * 2;
+    const v = top + ((hash3(i, 2, 91) % 1000) / 1000) * -top;
+    if (!inside(u, v)) continue;
+    const a = ((hash3(i, 3, 91) % 100) / 100) * Math.PI;
+    const l = 3 + (i % 4);
+    p.capsule(u - Math.cos(a) * l, v - Math.sin(a) * l, u + Math.cos(a) * l, v + Math.sin(a) * l, 1.1, 0.9, v < top + 70 ? { ramp: 'bone', base: 1, shadow: 1, light: 1 } : OLD);
+  }
+  const rows = 11;
+  for (let ri = 0; ri < rows; ri++) {
+    const vy = top + 14 + ri * 15.5;
+    const dim = ri < 4 ? 2 : ri < 7 ? 1 : 0;
+    const n = 13 + (ri % 3);
     for (let i = 0; i < n; i++) {
-      const x = (i / (n - 1) - 0.5) * (70 + ri * 45);
-      if (!inside(x, y - 6)) continue;
-      const open = Math.max(0, Math.sin(c.wave + i * 0.9 + ri * 1.3)) * c.open * (1 - c.clench);
-      mouth(p, f, x, y, 13 - ri, open, 11 + ri * 7 + i, opts.sopranoBroken && (i + ri) % 2 === 0);
+      const h = hash3(ri, i, 77);
+      const u = -W2 + ((i + 0.5 + ((h % 100) / 100 - 0.5) * 0.7) / n) * W2 * 2;
+      const v = vy + ((h >> 8) % 9) - 4;
+      if (!inside(u, v - 4) || !inside(u - 4, v) || !inside(u + 4, v)) continue;
+      const kind = (h >> 4) % 7;
+      const r = 4.4 + ((h >> 12) % 4) * 0.8 - dim * 0.5;
+      const tilt = (((h >> 16) % 9) - 4) * 0.07;
+      if (kind === 0) {
+        // a loose mandible wedged sideways
+        p.with({ pivot: [u, v], angle: tilt * 3 }, () => p.chain([[u - r, v - r * 0.3], [u - r * 0.6, v + r * 0.4], [u + r * 0.6, v + r * 0.4], [u + r, v - r * 0.3]], 1.4, 1.2, dim > 1 ? OLD : JAW));
+        continue;
+      }
+      if (kind === 1) {
+        // a long bone jammed between the skulls
+        p.capsule(u - r * 1.4, v + r * 0.6, u + r * 1.4, v - r * 0.5, 1.4, 1.2, dim > 1 ? OLD : JAW);
+        continue;
+      }
+      // a skull; the singers' jaws work in a wave across the wall
+      const singer = kind >= 5;
+      const open = singer ? Math.max(0, Math.sin(c.wave + i * 0.9 + ri * 1.3)) * c.open * (1 - c.clench) : 0.15 + ((h >> 20) % 3) * 0.1;
+      const high = ri < 4;
+      wallSkull(p, f, u, v, r, open, tilt, dim, ri * 31 + i, (high ? opts.sopranoBroken : opts.bassBroken) && (i + ri) % 3 === 0);
     }
   }
-  // bass mouths: two great mouths low on either side
+  // the two great bass skulls low on either side, jaws as wide as a man
   for (const sd of [-1, 1]) {
     const open = Math.max(0.1, Math.sin(c.wave * 0.5 + sd)) * c.open * (1 - c.clench);
-    mouth(p, f, sd * 70, -62, 34, open, 31 + sd, opts.bassBroken);
+    wallSkull(p, f, sd * 72, -66, 17, open * 1.1, sd * -0.08, 0, 31 + sd, opts.bassBroken);
+  }
+  // the rim: jaws jutting out of the top edge against the dark
+  for (let i = 0; i < 12; i++) {
+    const u = -W2 + 10 + i * ((W2 * 2 - 20) / 11);
+    const v = rim(u) + 2;
+    p.with({ pivot: [u, v], angle: (i % 2 ? 1 : -1) * 0.5 - 0.1 }, () => p.chain([[u - 4, v - 3], [u - 2.5, v + 1.5], [u + 2.5, v + 1.5], [u + 4, v - 3]], 1.1, 0.9, OLD));
   }
 }
 
@@ -176,18 +229,24 @@ function greatMaw(p: Painter, f: FrameCtx, c: CPose, P: (v: V3) => Pt, k: (z: nu
   const rx = 44 * kk;
   const ry = 12 * kk * (1 + c.lash * 0.5);
   const open = 0.4 + c.open * 0.4 + c.lash * 0.5 - c.clench * 0.4;
-  p.ellipse(cx, cy, rx * 1.12, ry * 1.25, (x, y, nx, ny) => tone({ ramp: 'bone', base: 1, shadow: 1, light: 1 }, -nx * 0.5 - ny * 0.7, x, y));
-  p.ellipse(cx, cy, rx * Math.max(0.3, open), ry * Math.max(0.3, open), (_x, _y, nx, ny) => (Math.hypot(nx, ny) > 0.7 ? BL[1]! : INK));
+  // the floor sinks into the pit: a wide shadow, then broken flagstone lips, then the black
+  p.ellipse(cx, cy, rx * 1.5, ry * 1.6, (_x, _y, nx, ny) => (Math.hypot(nx, ny) > 0.8 ? PAL.night[1]! : PAL.night[0]!));
+  p.ellipse(cx, cy, rx * 1.12, ry * 1.25, (x, y, nx, ny) => {
+    const d = Math.hypot(nx, ny);
+    return tone({ ramp: 'bone', base: 1, shadow: 1, light: 1 }, -nx * 0.4 - ny * 0.9 - 0.2, x, y);
+  });
+  const hole = Math.max(0.62, Math.min(1, open + 0.3));
+  p.ellipse(cx, cy, rx * hole, ry * hole, (_x, _y, nx, ny) => (Math.hypot(nx, ny) > 0.78 ? (ny < 0 ? BL[1]! : BL[2]!) : ny > 0.2 ? V[0]! : INK));
   // the rings of teeth, pointing inward
   for (const ring of [1.0, 0.78]) {
     const n = Math.max(8, Math.floor(rx * ring * p.s * 0.5));
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
       if (broken && hash3(i, 3, 9) % 3 === 0) continue;
-      const x0 = cx + Math.cos(a) * rx * ring * Math.max(0.35, open);
-      const y0 = cy + Math.sin(a) * ry * ring * Math.max(0.35, open);
-      const x1 = cx + Math.cos(a) * rx * (ring - 0.2) * Math.max(0.35, open);
-      const y1 = cy + Math.sin(a) * ry * (ring - 0.25) * Math.max(0.35, open);
+      const x0 = cx + Math.cos(a) * rx * ring * hole;
+      const y0 = cy + Math.sin(a) * ry * ring * hole;
+      const x1 = cx + Math.cos(a) * rx * (ring - 0.2) * hole;
+      const y1 = cy + Math.sin(a) * ry * (ring - 0.25) * hole;
       p.capsule(x0, y0, x1, y1, 1.3 * kk, 0.2, (s) => (s > 0.2 ? B[6]! : B[4]!));
     }
   }
@@ -204,29 +263,32 @@ function tongue(p: Painter, f: FrameCtx, c: CPose, P: (v: V3) => Pt, k: (z: numb
   for (let i = 0; i <= n; i++) {
     const t = i / n;
     const swing = Math.sin(t * 4 + f.frame * 0.6) * (18 - c.lash * 10);
-    pts.push([Math.sin(t * 3.2) * 30 + swing * t + 20 * t, -4 - Math.sin(t * Math.PI) * (40 + c.lash * 30) + t * 1.5, 10 + t * (30 + c.lash * 60)]);
+    const curl = t > 0.75 ? (t - 0.75) * 4 : 0;
+    pts.push([16 * t + Math.sin(t * 2.2) * 26 + swing * t - curl * 10, -4 - Math.sin(Math.min(1, t * 1.1) * Math.PI) * (34 + c.lash * 30) - curl * 8 + t * 1.5, 10 + t * (30 + c.lash * 60)]);
   }
   const cut = severed ? 4 : n;
   const P2 = pts.slice(0, cut + 1).map(P);
-  p.chain(P2, 6 * k(10), 3.2 * k(pts[cut]![2]), (s, t, x, y) => {
-    const band = Math.floor(t * 14) % 2;
-    if (s > 0.55) return hash3(x, y, 3) % 4 ? BL[4]! : BL[5]!;
-    if (s > -0.2) return band ? BL[3]! : PAL.flesh[1]!;
+  p.chain(P2, 6 * k(10), (severed ? 4.6 : 1.4) * k(pts[cut]![2]), (s, t, x, y) => {
+    // wet grey-pink meat, a dark groove down its middle, blood pooled on the underside
+    if (Math.abs(s) < 0.1) return BL[1]!;
+    if (s > 0.65) return hash3(x, y, 3) % 6 ? PAL.flesh[3]! : BL[6]!;
+    if (s > 0.1) return PAL.flesh[2]!;
+    if (s > -0.45) return PAL.flesh[1]!;
+    void t;
     return BL[1]!;
   });
-  // teeth along the tongue's edges
-  for (let i = 1; i < P2.length - 1; i += 1) {
+  // hooked teeth along its upper edge, every other segment
+  for (let i = 1; i < P2.length - 1; i += 2) {
     const [x0, y0] = P2[i]!;
     const [x1, y1] = P2[i + 1]!;
     const dx = x1 - x0;
     const dy = y1 - y0;
     const L = Math.hypot(dx, dy) || 1;
     const kk = k(pts[i]![2]);
-    for (const sd of [-1, 1]) {
-      const bx = x0 - (dy / L) * sd * 5 * kk;
-      const by = y0 + (dx / L) * sd * 5 * kk;
-      p.poly([[bx - (dx / L) * 1.2 * kk, by - (dy / L) * 1.2 * kk], [bx + (dx / L) * 1.2 * kk, by + (dy / L) * 1.2 * kk], [bx - (dy / L) * sd * 3.4 * kk, by + (dx / L) * sd * 3.4 * kk]], B[5]!);
-    }
+    const sd = (dx / L) * -0.7 + (dy / L) * 0 > 0 ? 1 : -1; // the side facing up
+    const bx = x0 - (dy / L) * sd * 4.6 * kk;
+    const by = y0 + (dx / L) * sd * 4.6 * kk;
+    p.poly([[bx - (dx / L) * 1.1 * kk, by - (dy / L) * 1.1 * kk], [bx + (dx / L) * 1.1 * kk, by + (dy / L) * 1.1 * kk], [bx - (dy / L) * sd * 3.2 * kk + (dx / L) * 1.4 * kk, by + (dx / L) * sd * 3.2 * kk + (dy / L) * 1.4 * kk]], (px) => (px % 2 ? B[4]! : B[5]!));
   }
   if (severed) {
     const [ex, ey] = P2[P2.length - 1]!;
@@ -237,80 +299,124 @@ function tongue(p: Painter, f: FrameCtx, c: CPose, P: (v: V3) => Pt, k: (z: numb
   }
 }
 
-/** The conductor: a gaunt figure of fused jaws, a femur baton, a violet void for a heart. */
+/** An articulated bony arm: shoulder ball, humerus, elbow knob, paired forearm bones, a long-fingered hand. */
+function bonyArm(p: Painter, sh: Pt, el: Pt, wr: Pt, m: Material, fingers: number, spread: number): void {
+  p.sphere(sh[0], sh[1], 2.8, 2.6, m);
+  p.capsule(sh[0], sh[1], el[0], el[1], 1.8, 1.4, m);
+  p.sphere(el[0], el[1], 2.0, 1.7, m);
+  const dx = wr[0] - el[0];
+  const dy = wr[1] - el[1];
+  const L = Math.hypot(dx, dy) || 1;
+  const nx = -dy / L;
+  const ny = dx / L;
+  p.capsule(el[0] + nx * 0.8, el[1] + ny * 0.8, wr[0] + nx * 0.5, wr[1] + ny * 0.5, 1.0, 0.8, m);
+  p.capsule(el[0] - nx * 0.8, el[1] - ny * 0.8, wr[0] - nx * 0.5, wr[1] - ny * 0.5, 0.9, 0.7, shifted(m, -1));
+  const a0 = Math.atan2(dy, dx);
+  for (let i = 0; i < fingers; i++) {
+    const a = a0 + (i - (fingers - 1) / 2) * spread;
+    const k1: Pt = [wr[0] + Math.cos(a) * 4, wr[1] + Math.sin(a) * 4];
+    const k2: Pt = [k1[0] + Math.cos(a + 0.35) * 3.4, k1[1] + Math.sin(a + 0.35) * 3.4];
+    p.chain([[wr[0], wr[1]], k1, k2], 0.7, 0.4, m);
+  }
+}
+
+/** The conductor: a gaunt shape under a tattered funerary shroud, a hood full of jaws, bony arms keeping time with
+ * a femur baton, a violet void showing through a tear where its heart should be. */
 function conductor(p: Painter, f: FrameCtx, c: CPose, half: 0 | -1 | 1, opts: { caved: boolean }): void {
   const sw = c.sway + half * 14;
-  const hipY = -58;
   const shY = -112;
   const clip = half === 0 ? undefined : (u: number) => (half < 0 ? u < sw + 0.5 : u > sw - 0.5);
   const draw = () => {
-    // legs: long shanks of stacked jaws
-    for (const sd of [-1, 1]) {
-      p.capsule(sw + sd * 7, hipY, sw + sd * 11, -26, 3.4, 2.8, JAW);
-      p.capsule(sw + sd * 11, -26, sw + sd * 10, -2, 2.8, 2.2, shifted(JAW, -1));
-      p.ellipse(sw + sd * 12, -1, 5, 2, (x, y, nx, ny) => tone(OLD, -nx - ny, x, y));
+    // the shroud: from the hood to the floor, hanging in ragged strips, stained bone-white linen gone grey
+    const hem = (u: number) => -2 - ((hash3(Math.floor((u + 40) * 0.6), 3, 5) % 5) * 1.8) + Math.sin(u * 0.4 + f.frame * 0.3) * 1.2;
+    p.region(sw - 26, shY - 34, sw + 26, 0, (u, v) => {
+      // sloped shoulders, a waist cinched by a cord, the shroud flaring to the floor
+      const waistY = -76;
+      const hw2 = v < shY + 6 ? 9 + (v - (shY - 6)) * 0.6 : v < waistY ? lerp(16, 10.5, (v - (shY + 6)) / (waistY - shY - 6)) : lerp(10.5, 24, ((v - waistY) / -waistY) ** 0.8);
+      return v > shY - 6 && Math.abs(u - sw) < hw2 + Math.sin(v * 0.3) * 0.8 && v < hem(u);
+    }, (x, y, u, v) => {
+      const nx = (u - sw) / 24;
+      const fold = Math.sin((u - sw) * 0.55 + Math.max(0, v - shY) * 0.02);
+      let sh = -nx * 0.8 + fold * 0.45 - 0.1;
+      if (v > -14) sh -= 0.3;
+      const stain2 = fbm2(u * 0.12, v * 0.12, 13);
+      if (stain2 > 0.66) return sh > 0 ? B[2]! : PAL.rust[1]!;
+      if (stain2 < 0.3 && v > -40) return sh > 0 ? BL[2]! : BL[1]!; // old blood soaked up from the floor
+      return sh > 0.55 ? B[3]! : sh > 0.05 ? B[2]! : sh > -0.45 ? S[3]! : S[1]!;
+    });
+    // torn strips hanging below the hem, swaying
+    if (p.detail >= 1) for (let i = 0; i < 6; i++) {
+      const u = sw - 20 + i * 8 + ((hash3(i, 9, 2) % 3) - 1);
+      p.chain([[u, hem(u) - 1], [u + Math.sin(f.frame * 0.4 + i) * 1.2, hem(u) + 3]], 1.2, 0.5, (s2) => (s2 > 0 ? B[2]! : S[2]!));
     }
-    // the trunk: rows of mandibles nested like ribs, the void heart between
-    p.ellipse(sw, (hipY + shY) / 2, 17, 30, S[1]!);
+    // the cord at the waist, knotted, its ends hanging
+    p.chain([[sw - 11, -76], [sw, -75], [sw + 11, -76.5]], 0.9, 0.9, (s2, _t, x, y) => ((x + y) % 3 === 0 ? PAL.rust[1]! : s2 > 0.2 ? PAL.rust[3]! : PAL.rust[2]!));
+    p.chain([[sw + 3, -75], [sw + 4, -66], [sw + 2.5, -60]], 0.5, 0.4, () => PAL.rust[2]!);
+    // fold creases (darkest step) radiating from the shoulders, a lit ridge beside each
+    if (p.detail >= 1) {
+      for (let i = 0; i < 5; i++) {
+        const x0 = sw - 8 + i * 4;
+        const x1 = sw - 19 + i * 9.5;
+        p.line(x0, -73, x1, -6, S[1]!);
+        if (p.detail >= 2) p.line(x0 - 1, -72, x1 - 1, -8, B[3]!);
+      }
+    }
+    // a tear over the chest: the violet void inside, emissive
+    p.ellipse(sw + 1, -88, 7, 10, S[0]!);
     p.glow(() => {
-      p.ellipse(sw, -88, 6.5, 8, (x, y, nx, ny) => {
+      p.ellipse(sw + 1, -88, 5.5, 7, (x, y, nx, ny) => {
         const d = Math.hypot(nx, ny);
         return d > 0.8 ? ((x + y + f.frame) % 2 ? V[3]! : 0) : d > 0.45 ? V[5]! : V[6]!;
       });
-      p.dot(sw, -88, B[7]!);
+      p.dot(sw + 1, -88, B[7]!);
     });
-    for (let i = 0; i < 7; i++) {
-      const y = shY + 6 + i * 7.6;
-      const wv = 15 - Math.abs(i - 3) * 1.6;
-      if (opts.caved && i >= 2 && i <= 4) {
-        p.chain([[sw - wv, y], [sw - wv * 0.4, y + 3]], 1.5, 1.2, OLD);
-        p.dot(sw - wv * 0.4, y + 3, B[6]!);
-        continue;
-      }
-      p.chain([[sw - wv, y], [sw - wv * 0.5, y + 3.2], [sw, y + 3.8], [sw + wv * 0.5, y + 3.2], [sw + wv, y]], 1.5, 1.5, i % 2 ? JAW : OLD);
-      if (p.detail >= 2) for (let j = -3; j <= 3; j++) p.dot(sw + j * wv * 0.25, y + 2.2 - Math.abs(j) * 0.2, B[6]!);
-    }
+    p.polyline([[sw - 6, -98], [sw - 4, -92], [sw - 7, -86], [sw - 4, -80]], B[2]!);
     if (opts.caved) {
-      stain(p, [[sw + 2, -84], [sw + 3, -72], [sw + 2, -60]], 1.4, KIND, 41);
-      drip(p, sw + 2, -60, 3, f.frame, KIND, 43, 0.6, true, 0);
+      stain(p, [[sw + 2, -80], [sw + 3, -66], [sw + 2, -52]], 1.4, KIND, 41);
+      drip(p, sw + 2, -52, 3, f.frame, KIND, 43, 0.6, true, 0);
     }
-    // arms: the baton arm (screen left) beating time, the other raised palm open
+    // arms out of the shroud's sleeves: the baton arm beating time, the other hand raised, fingers spread
     const up = c.raise;
     const a = -2.2 + c.beat * 0.8 - up * 0.6;
-    const sh: Pt = [sw - 16, shY + 4];
+    const sh: Pt = [sw - 15, shY + 4];
     const el: Pt = [sh[0] + Math.cos(a) * 22, sh[1] + Math.sin(a) * 22];
     const wr: Pt = [el[0] + Math.cos(a - 0.6) * 20, el[1] + Math.sin(a - 0.6) * 20];
-    p.capsule(sh[0], sh[1], el[0], el[1], 2.6, 2.1, JAW);
-    p.capsule(el[0], el[1], wr[0], wr[1], 2.1, 1.6, JAW);
+    // the sleeve hangs off the upper arm in a ragged bell
+    p.chain([sh, [sh[0] + Math.cos(a) * 12, sh[1] + Math.sin(a) * 12 + 5], [sh[0] + Math.cos(a) * 15, sh[1] + Math.sin(a) * 15 + 12]], 4.5, 2.2, (s2) => (s2 > 0.3 ? B[3]! : s2 > -0.3 ? B[2]! : S[2]!));
+    bonyArm(p, sh, el, wr, JAW, 4, 0.3);
     const ba = a - 0.9;
     p.capsule(wr[0], wr[1], wr[0] + Math.cos(ba) * 30, wr[1] + Math.sin(ba) * 30, 1.2, 0.9, { ramp: 'bone', base: 5, shadow: 2, light: 2, specular: true });
     p.sphere(wr[0] + Math.cos(ba) * 31, wr[1] + Math.sin(ba) * 31, 1.8, 1.6, { ramp: 'bone', base: 5, shadow: 2, light: 2, specular: true });
     const b2 = -0.9 - c.beat * 0.5 - up * 0.7;
-    const sh2: Pt = [sw + 16, shY + 4];
+    const sh2: Pt = [sw + 15, shY + 4];
     const el2: Pt = [sh2[0] + Math.cos(b2) * 22, sh2[1] + Math.sin(b2) * 22];
     const wr2: Pt = [el2[0] + Math.cos(b2 + 0.5) * 20, el2[1] + Math.sin(b2 + 0.5) * 20];
-    p.capsule(sh2[0], sh2[1], el2[0], el2[1], 2.6, 2.1, shifted(JAW, -1));
-    p.capsule(el2[0], el2[1], wr2[0], wr2[1], 2.1, 1.6, shifted(JAW, -1));
-    for (let i = 0; i < 4; i++) p.capsule(wr2[0], wr2[1], wr2[0] + Math.cos(b2 + 0.2 + i * 0.25) * 7, wr2[1] + Math.sin(b2 + 0.2 + i * 0.25) * 7, 0.7, 0.4, JAW);
-    // shoulders: a yoke of two great mandibles
-    p.chain([[sw - 20, shY + 6], [sw - 10, shY], [sw, shY - 1], [sw + 10, shY], [sw + 20, shY + 6]], 3, 3, JAW);
-    // the head: a knot of jaws, no eyes but two teal pricks deep inside, a mouth singing
-    p.ellipse(sw, shY - 14, 10, 12, (x, y, nx, ny) => tone(OLD, -nx * 0.7 - ny * 0.6, x, y));
-    mouth(p, f, sw, shY - 10, 12, Math.max(0.2, Math.sin(c.wave * 1.3)) * c.open, 77);
-    p.glow(() => {
-      p.dot(sw - 3, shY - 18, T[6]!);
-      p.dot(sw + 3, shY - 18, T[6]!);
+    p.chain([sh2, [sh2[0] + Math.cos(b2) * 12, sh2[1] + Math.sin(b2) * 12 + 5], [sh2[0] + Math.cos(b2) * 15, sh2[1] + Math.sin(b2) * 15 + 12]], 4.5, 2.2, (s2) => (s2 > 0.3 ? B[2]! : s2 > -0.3 ? S[3]! : S[2]!));
+    bonyArm(p, sh2, el2, wr2, shifted(JAW, -1), 5, 0.32);
+    // the hood: deep, pointed, full of jaws stacked one inside the next, two teal pricks far inside
+    // the hood: leaning forward over sloped shoulders, a mouth of jaws stacked inside it
+    const hy = shY - 4;
+    p.poly([[sw - 10, hy + 7], [sw - 11, hy - 5], [sw - 8, hy - 14], [sw - 2, hy - 20], [sw + 4, hy - 21], [sw + 8, hy - 14], [sw + 11, hy - 5], [sw + 10, hy + 7]], (x, y) => {
+      const [u, v] = p.U(x + 0.5, y + 0.5);
+      const e = ((u - sw) / 6.2) ** 2 + ((v - hy + 3) / 9.5) ** 2;
+      if (e < 1 && v < hy + 6) return e > 0.72 ? S[1]! : S[0]!;
+      const sh = -(u - sw) / 11 * 0.8 - (v - hy + 12) / 20 * 0.3;
+      return sh > 0.35 ? B[3]! : sh > -0.1 ? B[2]! : sh > -0.5 ? S[3]! : S[1]!;
     });
-    for (let i = 0; i < 5; i++) {
-      const aa = -Math.PI / 2 + (i - 2) * 0.45;
-      p.capsule(sw + Math.cos(aa) * 9, shY - 14 + Math.sin(aa) * 11, sw + Math.cos(aa) * 15, shY - 14 + Math.sin(aa) * 17, 1.6, 0.6, OLD);
+    for (let i = 0; i < 2; i++) {
+      const open = Math.max(0.15, Math.sin(c.wave * 1.3 - i)) * c.open;
+      mouth(p, f, sw, hy - 4 + i * 5.5, 8 - i * 1.5, open * 0.8, 77 + i);
     }
+    p.glow(() => {
+      p.dot(sw - 2.2, hy - 8, T[6]!);
+      p.dot(sw + 2.2, hy - 8, T[6]!);
+    });
   };
   if (clip) p.clipTo((u) => clip(u), draw);
   else draw();
   if (half !== 0) {
-    // the split face: raw, black ichor, splinters along the cut
-    p.region(sw - 2, shY - 30, sw + 2, hipY + 4, (u) => Math.abs(u - sw) < 1.2, (x, y) => (hash3(x, y, 3) % 3 ? BL[1]! : B[5]!));
+    // the split: raw, black ichor, bone splinters along the cut
+    p.region(sw - 2, shY - 36, sw + 2, 0, (u) => Math.abs(u - sw) < 1.2, (x, y) => (hash3(x, y, 3) % 3 ? BL[1]! : B[5]!));
   }
 }
 
@@ -332,6 +438,7 @@ function paintChoir(p: Painter, f: FrameCtx): void {
     bassBroken: isMangled(body, 'extraHead') || isSevered(body, 'extraHead'),
     cracked: isMangled(body, 'mass'),
   })) });
+  items.push({ z: -59, draw: () => p.with({ pivot: [0, 0], sx: kw, sy: kw, dy: (1 - kw) * -EYE }, () => hpWounds(p, f.frame, hpCuts(body), KIND, [-100, -150, 100, -30], 'bone', 23)) });
   items.push({ z: -5, draw: () => greatMaw(p, f, c, P, k, isMangled(body, 'maw') || isSevered(body, 'maw')) });
   items.push({ z: 0, shadow: true, draw: () => {
     const caved = isMangled(body, 'core');
@@ -390,7 +497,7 @@ export const CHOIR: FpEnemyDef = {
   blood: 'undead',
   box: [-150, -200, 150, 40],
   frames: (s) => CLIP_FRAMES[s],
-  impact: (s) => (s === 'attack' ? 6 : s === 'block' ? 3 : undefined),
+  impact: (s) => (s === 'attack' ? 6 : undefined),
   release: (s) => (s === 'cast' ? 5 : undefined),
   paint: paintChoir,
   gibBox: 26,

@@ -10,7 +10,7 @@ import { fbm2, hash3 } from '../../../pixel/prng';
 import { PAL } from '../../../pixel/palette';
 import { tone, type Material } from '../../../pixel/materials';
 import { lerp, shifted, type Painter, type Pt } from './paint';
-import { pool, stain } from './gore';
+import { hpWounds, pool, pulpedHead, stain } from './gore';
 import {
   BONE,
   boneArm,
@@ -30,7 +30,7 @@ import {
   skull,
   torsoMap,
 } from './bones';
-import { CLIP_FRAMES, DYING_LAND, dodgeClip, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem } from './figure';
+import { CLIP_FRAMES, DYING_LAND, dodgeClip, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem, guardClip } from './figure';
 import {
   add,
   clipPose,
@@ -54,7 +54,7 @@ import {
   type Rig,
   type V3,
 } from './rig';
-import { isMangled, isSevered, partOf, type FpActorPose } from './state';
+import { hpCuts, isMangled, isSevered, partOf, type FpActorPose } from './state';
 import type { FpEnemyDef, FpGibPart, FrameCtx } from './types';
 import { blade, hilt, roundShield, smear } from './weapons';
 
@@ -139,20 +139,7 @@ const SHOVE: Clip = {
   ],
 };
 
-const BLOCK: Clip = {
-  frames: CLIP_FRAMES.block,
-  loop: false,
-  impact: 3,
-  keys: [
-    [0, {}],
-    [2, { pelvis: [0, 3.5, -1], pitch: 0.12, head: [0, 0.22, 0], handL: [-H * 0.95, H * 0.75, H * 1.55], poleL: [1, 0.4, -0.2], toolL: [-0.08, 0.05, 1], handR: [H * 0.25, H * 1.25, H * 0.45], toolR: [-0.45, -1, -0.15], jaw: 0.2 }, 'out'],
-    // the blow lands on the shield: jolted back a step
-    [3, { pelvis: [-1, 4, -3.5], pitch: 0.04, lean: -0.04, head: [-0.05, 0.12, 0], handL: [-H * 0.9, H * 0.7, H * 1.2], poleL: [1, 0.4, -0.2], toolL: [-0.12, 0.1, 1], handR: [H * 0.2, H * 1.25, H * 0.35], toolR: [-0.5, -1, -0.2], jaw: 0.9 }, 'out'],
-    [5, { pelvis: [0, 3.5, -1.6], pitch: 0.1, head: [0, 0.2, 0], handL: [-H * 0.95, H * 0.75, H * 1.5], poleL: [1, 0.4, -0.2], toolL: [-0.08, 0.05, 1], handR: [H * 0.25, H * 1.25, H * 0.45], toolR: [-0.45, -1, -0.15], jaw: 0.3 }, 'io'],
-    [7, { pelvis: [0, 3.5, -1.2], pitch: 0.12, head: [0, 0.22, 0], handL: [-H * 0.95, H * 0.75, H * 1.55], poleL: [1, 0.4, -0.2], toolL: [-0.08, 0.05, 1], handR: [H * 0.25, H * 1.25, H * 0.45], toolR: [-0.45, -1, -0.15], jaw: 0.2 }, 'lin'],
-    [9, {}, 'io'],
-  ],
-};
+const BLOCK: Clip = guardClip({ pelvis: [0, 3.5, -1], pitch: 0.12, head: [0, 0.22, 0], handL: [-H * 0.95, H * 0.75, H * 1.55], poleL: [1, 0.4, -0.2], toolL: [-0.08, 0.05, 1], handR: [H * 0.25, H * 1.25, H * 0.45], toolR: [-0.45, -1, -0.15], jaw: 0.2 });
 
 const CLIPS: Partial<Record<FpActorPose, Clip>> = { attack: ATTACK, cast: SHOVE, block: BLOCK, dodge: dodgeClip(D, -1) };
 
@@ -341,9 +328,14 @@ export function kettleHelm(p: Painter, f: FrameCtx, dented = false): void {
     }
   }
   if (f.detail >= 2 || dented) {
-    p.ellipse(-3.3, -81.8, dented ? 2.4 : 1.25, dented ? 1.6 : 0.8, (_x, _y, nx, ny) => (nx + ny < -0.4 ? ST[2]! : nx + ny > 0.6 ? ST[7]! : ST[3]!));
+    p.ellipse(-3.3, -81.8, dented ? 2.8 : 1.25, dented ? 2.0 : 0.8, (_x, _y, nx, ny) => (nx + ny < -0.4 ? ST[1]! : nx + ny > 0.6 ? ST[7]! : ST[3]!));
     p.ellipse(3.4, -81.0, 0.55, 0.5, INK);
     p.dot(3.4, -80.2, R[3]!);
+  }
+  if (dented) {
+    // split from the dent to the brim, the edges peeled out
+    p.polyline([[-2.4, -83.2], [-1.6, -81.0], [-2.2, -79.6], [-1.4, -77.6]], INK);
+    p.polyline([[-1.9, -83.0], [-1.1, -81.0], [-1.7, -79.6], [-0.9, -77.6]], ST[7]!);
   }
   const brimTop = (u: number) => -77.9 + (Math.abs(u) / 9.8) ** 2 * 1.9;
   const brimBot = (u: number) => -76.9 + (Math.abs(u) / 9.8) ** 2 * 1.5 - (Math.abs(u) < 6 ? 0.2 : 0);
@@ -420,6 +412,7 @@ function paintSoldier(p: Painter, f: FrameCtx): void {
   items.push({ z: 0, draw: () => onTorso(p, r, () => p.withMatrix(torsoMap(D), () => {
     ribcage(p, f, isMangled(body, 'torso'));
     strap(p, f);
+    hpWounds(p, f.frame, hpCuts(body), KIND, [-9, -64, 9, -42], 'bone', 7);
   })) });
   // neck and head
   const headZ = depth(r.neck) + 2;
@@ -427,7 +420,8 @@ function paintSoldier(p: Painter, f: FrameCtx): void {
     items.push({ z: headZ, draw: () => {
       const top = torsoPt(r, [0, -D.neckY - H * 0.15, 0]);
       neckBones(p, r, torsoPt(r, [0, -D.neckY + 1, 0]), top);
-      boneNeckStump(p, f, pr(r, top), kOf(r, top) * (H / 12));
+      if (body.pulped) pulpedHead(p, ...pr(r, top), kOf(r, top) * (H / 12) * 1.25, f.frame, KIND, true);
+      else boneNeckStump(p, f, pr(r, top), kOf(r, top) * (H / 12));
     } });
   } else {
     items.push({ z: headZ, shadow: true, draw: () => {
@@ -435,7 +429,9 @@ function paintSoldier(p: Painter, f: FrameCtx): void {
       onHead(p, r, () => p.withMatrix(headMap(D), () => {
         aventail(p, f);
         skull(p, f, { jaw: pose.jaw * 1.2, eye, body, jawState: body.jaw ? 'torn' : 'ok' });
-        kettleHelm(p, f, isMangled(body, 'head'));
+        // a mangled head wears its helm knocked askew, split and stove in
+        if (isMangled(body, 'head')) p.with({ pivot: [3, -80], angle: 0.32, dx: 1.2, dy: 0.8 }, () => kettleHelm(p, f, true));
+        else kettleHelm(p, f, false);
       }));
     } });
   }
@@ -592,7 +588,7 @@ export const SKELETON_SOLDIER: FpEnemyDef = {
   blood: 'undead',
   box: [-58, -100, 58, 14],
   frames: (s) => CLIP_FRAMES[s],
-  impact: (s) => (s === 'attack' ? ATTACK.impact : s === 'cast' ? SHOVE.impact : s === 'block' ? BLOCK.impact : undefined),
+  impact: (s) => (s === 'attack' ? ATTACK.impact : s === 'cast' ? SHOVE.impact : undefined),
   release: (s) => (s === 'cast' ? SHOVE.release : undefined),
   paint: paintSoldier,
   gibBox: 24,

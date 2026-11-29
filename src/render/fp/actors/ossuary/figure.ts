@@ -28,7 +28,7 @@ export const CLIP_FRAMES: Record<FpActorPose, number> = {
   attack: 14,
   cast: 14,
   hit: 8,
-  block: 10,
+  block: 12,
   dodge: 8,
   dying: 14,
   dead: 1,
@@ -125,11 +125,37 @@ export function dyingClip(d: HumanDims): Clip {
   };
 }
 
-/** Stepped frame of a pose at time tMs: idle loops, one-shot clips clamp on their last frame. */
-export function frameAt(frames: number, loop: boolean, tMs: number): number {
+/** Frames of the guard (block) clip that raise it once; the rest loops while the guard is held. */
+export const GUARD_INTRO = 2;
+
+/**
+ * Stepped frame of a pose at time tMs: idle loops, block raises its guard once then loops the held guard, one-shot
+ * clips clamp on their last frame.
+ */
+export function frameAt(frames: number, loop: boolean | 'guard', tMs: number): number {
   if (frames <= 1) return 0;
   const f = Math.floor(Math.max(0, tMs) / 100);
+  if (loop === 'guard') return f < GUARD_INTRO ? f : GUARD_INTRO + ((f - GUARD_INTRO) % Math.max(1, frames - GUARD_INTRO));
   return loop ? f % frames : Math.min(frames - 1, f);
+}
+
+/**
+ * Guard (block / defend, held while the status lasts): raised over two frames, then held with a slow breath that
+ * loops seamlessly (frames 2..11).
+ */
+export function guardClip(guard: Partial<HPose>): Clip {
+  const g = guard as HPose;
+  const breath: Partial<HPose> = { ...guard, pelvis: g.pelvis ? [g.pelvis[0], g.pelvis[1] + 0.9, g.pelvis[2] - 0.4] : [0, 0.9, -0.4], breath: 0.9 };
+  return {
+    frames: CLIP_FRAMES.block,
+    loop: true,
+    keys: [
+      [0, {}],
+      [GUARD_INTRO, guard, 'out'],
+      [6, breath, 'io'],
+      [CLIP_FRAMES.block - 1, guard, 'io'],
+    ],
+  };
 }
 
 /** Bounce of the dead heap while landing (design units, + = up), frames from DYING_LAND. */
