@@ -81,18 +81,43 @@ function retire(tr: Transport, early = false) {
   }
   setTimeout(disconnect, 26);
 }
+/**
+ * Print the instrument ranks and every SFX. Offline rendering needs no user gesture, so this starts at boot
+ * (`prepare`) and runs in parallel: each SFX is usable the moment it is ready, and music can start as soon as
+ * the ranks are printed. (Done one after another, behind the first click, it took seconds on a busy main thread
+ * and every sound asked for meanwhile was dropped.)
+ */
+let printing: Promise<void> | undefined;
+function prepareAll(): Promise<void> {
+  return (printing ??= Promise.all([
+    prepareRanks(),
+    ...SFX_IDS.map((id) => sample(id).then((b) => void buffers.set(id, b))),
+  ]).then(
+    () => undefined,
+    (error: unknown) => {
+      printing = undefined;
+      throw error;
+    },
+  ));
+}
 export const audio = {
+  /** Start printing the instruments and SFX ahead of the first gesture (safe to call any time, idempotent). */
+  prepare(): Promise<void> {
+    return prepareAll();
+  },
   init(): Promise<void> {
     if (!boot) {
       boot = (async () => {
         live = new AudioContext();
         mix = graph(live);
+        for (const bus of ['master', 'music', 'sfx'] as const) mix[bus].gain.value = levels[bus];
+        const all = prepareAll();
         await live.resume();
         await prepareRanks();
-        for (const id of SFX_IDS) buffers.set(id, await sample(id));
-        for (const bus of ['master', 'music', 'sfx'] as const) mix[bus].gain.value = levels[bus];
         initialized = true;
         if (pending) audio.playMusic(pending.id, { fadeMs: pending.fadeMs });
+        // the jukebox and tests expect every SFX after init; a failed print only loses that sound
+        await all.catch((error: unknown) => console.warn('[audio]', error));
       })().catch(async (error) => {
         const failed = live;
         live = undefined;

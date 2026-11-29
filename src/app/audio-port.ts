@@ -13,6 +13,8 @@ import type { AudioBus, MusicTrackId, SfxId } from '../data/ids';
 export interface AudioPort {
   /** Create / resume the AudioContext. Must be called from a user gesture. */
   init(): Promise<void> | void;
+  /** Optional: get the sounds ready before the first gesture (offline work, no AudioContext needed). */
+  prepare?(): Promise<void> | void;
   playMusic(track: MusicTrackId, options?: { fadeMs?: number }): void;
   stopMusic(): void;
   sfx(id: SfxId, options?: { volume?: number; pitch?: number; pan?: number }): void;
@@ -50,6 +52,8 @@ export function connectAudio(next: AudioPort | null): void {
   engine = next;
   if (!next) return;
   safely(() => {
+    const ready = next.prepare?.();
+    if (ready) ready.catch((error: unknown) => console.warn('[audio]', error));
     for (const [bus, value] of Object.entries(desired.volumes)) next.setVolume(bus as AudioBus, value);
     if (desired.intensity !== null) next.setIntensity(desired.intensity);
     if (desired.initialised) {
