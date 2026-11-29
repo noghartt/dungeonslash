@@ -3,7 +3,7 @@
  * sites, chests, exits, bosses all share them): title, prose, choices with their requirement / cost / odds hints
  * exactly as the sim exposes them, disabled choices with the reason; and the room's event feed.
  *
- * Test ids: `room-prompt` (data-title), `room-choice-<id>` (data-enabled, data-chance, data-reason),
+ * Test ids: `room-prompt` (data-title), `room-prompt-notes` / `room-prompt-note`, `room-choice-<id>` (data-enabled, data-chance, data-reason),
  * `room-feed`, `room-feed-line` (data-tone), `room-outcome`.
  */
 import type { ComponentChildren } from 'preact';
@@ -87,11 +87,22 @@ export function ChoiceButton({ c, room, onPick }: { c: RoomChoice; room: RoomSta
 }
 
 export function PromptPanel({ prompt, room, footer }: { prompt: RoomPrompt; room: RoomState; footer?: ComponentChildren }) {
+  // facts the sim adds under the text, one per line (`RoomPrompt.notes`, e.g. wounds a rest cannot mend)
+  const notes: string[] = (prompt as RoomPrompt & { notes?: string[] }).notes ?? [];
   return (
     <Panel title={prompt.title} class="room-prompt" testid="room-prompt">
       <p class="room-prompt__text" data-title={prompt.title}>
         {prompt.text}
       </p>
+      {notes.length > 0 && (
+        <ul class="room-prompt__notes" data-testid="room-prompt-notes">
+          {notes.map((n) => (
+            <li key={n} class="room-prompt__note" data-testid="room-prompt-note">
+              {n}
+            </li>
+          ))}
+        </ul>
+      )}
       <div class="room-prompt__choices">
         {prompt.choices.map((c) => (
           <ChoiceButton key={c.id} c={c} room={room} onPick={(id) => game.resolveRoom(id)} />
