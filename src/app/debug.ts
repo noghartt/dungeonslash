@@ -22,6 +22,8 @@ import type { GameState, NewGameOptions, Settings } from '../sim/types';
 import { audioState } from './audio-port';
 import type { FlowPhase } from './flow';
 import { back, errors, game, navigate, phase, reportError, simReady } from './game';
+import { loading } from './loading';
+import type { LoadingState } from './loading';
 import type { Game } from './game';
 import { route } from './router';
 import type { RouteParams } from './router';
@@ -64,6 +66,8 @@ export interface DebugHook {
   stage: { scale(): number; frame(): number; timeMs(): number; advance(ms: number): void };
   /** The whole game controller, for ad-hoc scripting (`__ds.game.enterDungeon('ossuary')`). */
   game: Game;
+  /** The loading screen's job in progress (title, step, done / total), or null when nothing is being warmed. */
+  loading(): LoadingState | null;
 }
 
 declare global {
@@ -120,6 +124,7 @@ export function installDebug(target: Window, deps: DebugDeps): DebugHook {
     save: deps.save,
     clearSave: deps.clearSave,
     audio: audioState,
+    loading: () => loading.peek(),
     stage: {
       scale: () => deps.stage.scale,
       frame: () => deps.stage.frame,

@@ -1,0 +1,136 @@
+/**
+ * The loading job runner: runs a list of small asset warm-up steps a few milliseconds at a time so the page keeps
+ * painting (the loading screen's candle flickers, the bar moves), and says how far it is through the `loading`
+ * signal. While a job runs the app shows the loading screen instead of the current screen (app.tsx) and the stage
+ * runs the loading scene (bootstrap.ts).
+ *
+ * A step that throws is reported and skipped: warming is an optimisation, never a gate — what a step would have
+ * made is made on first use instead.
+ */
+import { computed, signal } from '@preact/signals';
+
+export interface LoadingStep {
+  /** what is being made, in the game's voice ("Waking the ghoul") */
+  label: string;
+  run(): void;
+}
+
+export interface LoadingState {
+  /** the big line: where the hunter is going */
+  title: string;
+  /** a line of flavour under it, changing every few seconds */
+  flavour: string;
+  /** the current step */
+  label: string;
+  done: number;
+  total: number;
+}
+
+export interface LoadingJob {
+  title: string;
+  steps: readonly LoadingStep[];
+  /** picks the flavour lines (the same job shows the same lines) */
+  seed?: number;
+  /** keep the screen up at least this long, so it reads instead of flashing (default 450 ms) */
+  minMs?: number;
+}
+
+export interface LoadingClock {
+  now(): number;
+  /** give the page a chance to paint */
+  pause(): Promise<void>;
+  /** ms of steps per slice (default 10: the loading scene still gets its frame) */
+  budgetMs?: number;
+}
+
+/** What is being loaded; null when nothing is. */
+export const loading = signal<LoadingState | null>(null);
+/** A loading screen is up. */
+export const loadingActive = computed(() => loading.value !== null);
+
+/** Lines for the wait. Short: the pixel font is wide. */
+export const LOADING_FLAVOUR: readonly string[] = [
+  'The dead keep what they are given.',
+  'Trim the wick. The dark is patient.',
+  'Count your limbs. Count them again.',
+  'What bleeds can be followed.',
+  'A lantern is a promise. Oil is the price.',
+  'The bells below ring for no one living.',
+  'Every stair down was dug by someone who stayed.',
+  'Blood dries. The stones remember.',
+  'Pray if it steadies the hand.',
+  'They were hunters once. Mind the teeth.',
+  'Gold is heavy. So is a corpse.',
+  'The candle does not judge what it shows.',
+];
+
+const FLAVOUR_MS = 2600;
+
+const browserClock: LoadingClock = {
+  now: () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
+  pause: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
+};
+
+let queue: Promise<void> = Promise.resolve();
+let reportError: (error: unknown) => void = () => undefined;
+
+/** Where step errors go (bootstrap wires `reportError`; kept as a hook so this module has no app imports). */
+export function onLoadingError(report: (error: unknown) => void): void {
+  reportError = report;
+}
+
+async function runJob(job: LoadingJob, clock: LoadingClock): Promise<void> {
+  const total = job.steps.length;
+  const started = clock.now();
+  const seed = (job.seed ?? 0) >>> 0;
+  const flavourAt = (now: number): string => LOADING_FLAVOUR[(seed + Math.floor((now - started) / FLAVOUR_MS)) % LOADING_FLAVOUR.length]!;
+  const budget = clock.budgetMs ?? 10;
+  let done = 0;
+  const show = (label: string): void => {
+    loading.value = { title: job.title, flavour: flavourAt(clock.now()), label, done, total };
+  };
+  show(job.steps[0]?.label ?? '');
+  await clock.pause();
+  while (done < total) {
+    const sliceStart = clock.now();
+    // always at least one step per slice, then as many as fit the budget
+    do {
+      const step = job.steps[done]!;
+      try {
+        step.run();
+      } catch (error) {
+        reportError(error);
+      }
+      done += 1;
+    } while (done < total && clock.now() - sliceStart < budget);
+    show(job.steps[Math.min(done, total - 1)]?.label ?? '');
+    await clock.pause();
+  }
+  // a job that had little to do still shows long enough to be read
+  const min = job.minMs ?? 450;
+  while (clock.now() - started < min) {
+    show(job.steps[total - 1]?.label ?? '');
+    await clock.pause();
+    if (clock === browserClock) await new Promise<void>((resolve) => setTimeout(resolve, 30));
+  }
+  loading.value = null;
+}
+
+/**
+ * Run a job behind the loading screen. Jobs asked for while another runs wait their turn (the screen stays up
+ * between them). Resolves when this job is done.
+ */
+export function runLoading(job: LoadingJob, clock: LoadingClock = browserClock): Promise<void> {
+  const next = queue.then(() => runJob(job, clock));
+  // a failed job must not block the ones after it (runJob does not throw, but be safe)
+  queue = next.catch(() => {
+    loading.value = null;
+  });
+  return next;
+}
+
+/** 0..1 of the job in progress (1 when idle). */
+export function loadingProgress(s: LoadingState | null = loading.peek()): number {
+  if (!s) return 1;
+  return s.total > 0 ? Math.max(0, Math.min(1, s.done / s.total)) : 1;
+}

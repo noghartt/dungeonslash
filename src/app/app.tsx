@@ -4,6 +4,8 @@ import type { ComponentChildren } from 'preact';
 import { errorMessage } from '../core/errors';
 import { Button, Panel, TooltipLayer } from '../ui/base';
 import { game, reportError } from './game';
+import { loadingActive } from './loading';
+import { LoadingView } from './loading-view';
 import { route } from './router';
 import { SCREEN_COMPONENTS } from './screens';
 
@@ -45,11 +47,16 @@ class ErrorBoundary extends Component<{ children: ComponentChildren }, BoundaryS
 export function App() {
   const current = route.value;
   const Screen = SCREEN_COMPONENTS[current.screen];
+  // While the art of a dungeon is being made the loading screen covers the screen. The screen stays mounted
+  // (state reads and tools keep working) but hidden: nothing of it can be seen, focused or clicked until the
+  // scene behind it runs.
+  const busy = loadingActive.value;
   return (
     <ErrorBoundary>
-      <div class="ds-screen-host" data-testid={`screen-${current.screen}`} data-screen={current.screen}>
+      <div class="ds-screen-host" data-testid={`screen-${current.screen}`} data-screen={current.screen} data-loading={busy ? 'true' : 'false'} style={busy ? { visibility: 'hidden' } : undefined}>
         <Screen key={current.screen} params={current.params} />
       </div>
+      {busy && <LoadingView />}
       <TooltipLayer />
     </ErrorBoundary>
   );

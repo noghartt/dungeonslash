@@ -273,6 +273,20 @@ export function heroFrames(look: HeroLook, pose: HeroPose): ViewModelFrame[] {
   return out;
 }
 
+/**
+ * Where a hand's frame goes in the game frame: its corner (`handOffset`) and, at rest, a step outward and down so
+ * the weapon frames the view instead of covering the enemy fan (the 640-wide frame has room at the sides). While
+ * the hand plays a clip it comes back in: a swing crosses the frame.
+ */
+export function handPlace(frame: ViewModelFrame, playing?: PlayingClip | null): readonly [number, number] {
+  const [dx, dy] = handOffset(frame);
+  const right = dx > 0;
+  const busy = playing && playing.clip.hand === (right ? 'main' : 'off') && playing.tMs < playing.clip.ms;
+  // 0 while the clip's strike is on screen, 1 at rest; eased over the last third of the clip
+  const k = busy ? Math.max(0, (playing.tMs / playing.clip.ms - 0.66) / 0.34) : 1;
+  return [dx + Math.round((right ? 44 : -34) * k), dy + Math.round(16 * k)];
+}
+
 /** Draw the hero's hands over a rendered game frame. Returns the frames drawn (their `flash` lights the room). */
 export function drawHero(frame: PixelBuffer, look: HeroLook, pose: HeroPose): ViewModelFrame[] {
   const hands = heroFrames(look, pose);
@@ -284,7 +298,7 @@ export function drawHero(frame: PixelBuffer, look: HeroLook, pose: HeroPose): Vi
     hands,
     handsTint(pose.light),
     hands.map((h) => {
-      const [dx, dy] = handOffset(h);
+      const [dx, dy] = handPlace(h, pose.clip);
       return [dx + sx, dy + sy] as const;
     }),
   );

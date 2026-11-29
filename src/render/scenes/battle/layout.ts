@@ -66,7 +66,7 @@ export function heightOnScreen(headY: number): number {
  * How much higher than its own head a rank's plate floats: the far ranks stand close together on screen (rank 3
  * and 4 are ~60 px apart), so rank 4's plate rides a plate's height above rank 3's.
  */
-const RANK_LIFT = [0, 0, 0, 30] as const;
+const RANK_LIFT = [0, 0, 0, 38] as const;
 
 /**
  * Where an enemy plate of width `w` floats above a head `height` px above `STAGE.floorY`: its left edge and its

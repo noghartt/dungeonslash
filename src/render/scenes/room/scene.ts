@@ -162,8 +162,8 @@ export class RoomScene implements Scene {
     if (look) drawHero(buf, look, { tMs: t, light, clip, sway: mindSway(s.hero, null, t) });
     darknessEdges(buf, light);
     applyMind(buf, s.hero, null, light, t);
-    if (hurt) edgePulse(buf, PAL.blood[3]!, 1 - (t - this.hurtAt) / HURT_MS);
-    else if (t - this.healAt < HEAL_MS) edgePulse(buf, PAL.sick[3]!, 1 - (t - this.healAt) / HEAL_MS);
+    if (hurt) edgePulse(buf, PAL.blood[3]!, 0.8 * (1 - (t - this.hurtAt) / HURT_MS), 0.84);
+    else if (t - this.healAt < HEAL_MS) edgePulse(buf, PAL.sick[3]!, 0.7 * (1 - (t - this.healAt) / HEAL_MS), 0.86);
     frame.commit();
     this.paints += 1;
   }

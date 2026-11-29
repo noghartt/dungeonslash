@@ -40,8 +40,8 @@ import type { Scene, SceneContext } from '../../stage';
 import { billboardOf, enemyBlood, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemyPxPerUnit, enemySprite, partAnchor, type EnemyBody, type EnemyPose } from '../fp/actors';
 import { addHeroLight, addMuzzleFlash, applyMind, darknessEdges, edgePulse, mindSway } from '../fp/common';
 import { EffectLayer, type EffectSpec } from '../fp/effects';
-import { COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame, handOffset } from '../fp/frame';
-import { bodyLurch, heroAnimOf, heroClip, heroFrames, heroLookOf, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
+import { COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame } from '../fp/frame';
+import { bodyLurch, handPlace, heroAnimOf, heroClip, heroFrames, heroLookOf, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
 import { placeFog, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
 import { drawHands, handsTint } from '../../fp/scenes/kit';
 import { STAGE, STRIKE_DIST, heightOnScreen, slotSpot } from './layout';
@@ -744,7 +744,9 @@ export class BattleScene implements Scene, Stage {
       if (e.type === 'phaseChange') continue;
       const at = this.floatAt(view, d.target, d.part);
       if (!at) continue;
-      const color = (PAL[d.color as RampName] ?? PAL.bone)[6]!;
+      // words are read against dark stone: the ramp's light end
+      const ramp = PAL[d.color as RampName] ?? PAL.bone;
+      const color = ramp[Math.max(0, ramp.length - (d.color === 'stone' || d.color === 'steel' ? 2 : 3))]!;
       if (e.type === 'damage') {
         const kind: DamageKind = e.crit ? 'crit' : e.source === 'status' && e.damageType === 'slash' ? 'bleed' : (DAMAGE_KIND[e.damageType] ?? 'slash');
         this.float({ ...at, value: e.amount, kind, big: e.crit });
@@ -942,7 +944,7 @@ export class BattleScene implements Scene, Stage {
         hands,
         handsTint(meter),
         hands.map((h) => {
-          const [dx, dy] = handOffset(h);
+          const [dx, dy] = handPlace(h, playing);
           return [dx + sway.dx + lurch.hands[0], dy + sway.dy + lurch.hands[1]] as const;
         }),
       );
@@ -951,8 +953,8 @@ export class BattleScene implements Scene, Stage {
     this.numbers(buf);
     darknessEdges(buf, meter);
     applyMind(buf, this.hero, live, meter, this.t);
-    if (this.t - this.hurtAt < HURT_MS) edgePulse(buf, PAL.blood[3]!, 1 - (this.t - this.hurtAt) / HURT_MS);
-    else if (this.t - this.healAt < 500) edgePulse(buf, PAL.sick[3]!, 1 - (this.t - this.healAt) / 500);
+    if (this.t - this.hurtAt < HURT_MS) edgePulse(buf, PAL.blood[3]!, 0.8 * (1 - (this.t - this.hurtAt) / HURT_MS), 0.84);
+    else if (this.t - this.healAt < 500) edgePulse(buf, PAL.sick[3]!, 0.7 * (1 - (this.t - this.healAt) / 500), 0.86);
     if (this.heroFled > 0) edgePulse(buf, PAL.stone[0]!, 1.2 * this.heroFled, 1 - this.heroFled);
     const t5 = performance.now();
     frame.commit();

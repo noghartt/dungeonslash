@@ -4,7 +4,7 @@
  */
 import { effect } from '@preact/signals';
 import { h, render } from 'preact';
-import { isOriginId } from '../data/ids';
+import { isDungeonId, isOriginId } from '../data/ids';
 import type { ScreenId } from '../data/ids';
 import { createStage } from '../render/stage';
 import type { Stage } from '../render/stage';
@@ -18,11 +18,14 @@ import { installDebug } from './debug';
 import type { DebugHook } from './debug';
 import { PHASE_SCREEN } from './flow';
 import { applyHash, back, defaultSeed, game, navigate, phase, probeSim, reportError } from './game';
+import { LOADING_FLAVOUR, loading, loadingActive, onLoadingError, runLoading } from './loading';
 import { formatRoute, parseRoute, route } from './router';
 import { pickScene } from './scenes';
+import { LoadingScene } from './scenes/loading';
 import { loadSettings, settings } from './settings';
 import { attachSound } from './sound';
-import { createGameSave, gameStore } from './store';
+import { createGameSave, gameStore, run } from './store';
+import { bootJob, dungeonJob } from './warm';
 
 const AUTOSAVE_DELAY_MS = 250;
 
@@ -90,6 +93,24 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
     const name = query.get('name');
     game.newGame({ ...(name ? { name } : {}), ...(isOriginId(origin) ? { origin } : {}) });
   }
+  // `?dungeon=<id>[&room=<type|any>[&choice=<id>]]`: walk a (new or saved) game straight into a dungeon, its first
+  // room of that type and one choice of its prompt (`choice=fight` starts the fight) — for screenshots and tools
+  const dungeonParam = query.get('dungeon') ?? '';
+  if (isDungeonId(dungeonParam) && gameStore.get().hero && !gameStore.get().run) {
+    try {
+      game.enterDungeon(dungeonParam);
+      const roomParam = query.get('room');
+      const nodes = gameStore.get().run?.map.nodes.filter((n) => n.row === 0) ?? [];
+      const node = roomParam ? (nodes.find((n) => n.type === roomParam) ?? nodes[0]) : undefined;
+      if (node) {
+        game.moveTo(node.id);
+        const choice = query.get('choice');
+        if (choice && gameStore.get().run?.room?.prompt?.choices.some((c) => c.id === choice && c.enabled)) game.resolveRoom(choice);
+      }
+    } catch (error) {
+      reportError(error);
+    }
+  }
   const linked = parseRoute(win.location.hash);
   if (linked) {
     // a deep link into the game resumes the saved flow first, then opens the screen if the flow allows it
@@ -98,15 +119,25 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   }
 
   // --- reactions ----------------------------------------------------------------------------------------------
-  let sceneKey: ScreenId | null = null;
+  onLoadingError(reportError);
+  const loadingScene = new LoadingScene();
+  let sceneKey: ScreenId | 'loading' | null = null;
   effect(() => {
     const current = route.value;
     hideTooltip();
-    // reads `phase.value` too: the scene under a side screen follows the flow when it moves on
-    const next = pickScene(current.screen, PHASE_SCREEN[phase.value], sceneKey);
-    if (next) {
-      sceneKey = next.key;
-      stage.setScene(next.scene);
+    if (loadingActive.value) {
+      // the art of what comes next is being made: the loading scene has the stage, the screen's scene waits
+      if (sceneKey !== 'loading') {
+        sceneKey = 'loading';
+        stage.setScene(loadingScene);
+      }
+    } else {
+      // reads `phase.value` too: the scene under a side screen follows the flow when it moves on
+      const next = pickScene(current.screen, PHASE_SCREEN[phase.value], sceneKey === 'loading' ? null : sceneKey);
+      if (next) {
+        sceneKey = next.key;
+        stage.setScene(next.scene);
+      }
     }
     const hash = formatRoute(current);
     if (win.location.hash !== hash) win.history.replaceState(null, '', hash);
@@ -117,6 +148,23 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
     const shown = applyHash(win.location.hash);
     if (win.location.hash !== shown) win.history.replaceState(null, '', shown);
   });
+  // The procedural art is made ahead of use behind the loading screen (loading.ts, warm.ts): once at boot, and
+  // whenever the hero stands in a dungeon level whose stones and creatures have not been made this session
+  // (entering a dungeon, descending to another boss, resuming or loading a save inside one).
+  const boot = bootJob();
+  let bootLoading: Promise<void> = boot ? runLoading(boot) : Promise.resolve();
+  let dungeonLevel = '';
+  effect(() => {
+    const r = run.value;
+    const level = r ? `${r.id}|${r.dungeon}|${r.depth}` : '';
+    if (level === dungeonLevel) return;
+    dungeonLevel = level;
+    const job = dungeonJob(gameStore.get());
+    if (!job) return;
+    const done = runLoading(job);
+    if (!debug.ready) bootLoading = done;
+  });
+
   // music, battle intensity, exploration cues and the error sound: the audio director, and only it (sound.ts)
   attachSound();
   effect(() => {
@@ -135,12 +183,31 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   win.addEventListener('keydown', (event) => {
     // Escape closes a side screen, unless a modal is open (it handles Escape itself)
     if (event.key === 'Escape' && !doc.querySelector('.ds-modal')) back();
+    // I: the hunter's equipment (the character sheet's Equipment tab) from any screen of a game; again closes it.
+    // (C in the village and E in the dungeon HUDs are the UI's own keys for the same sheet.)
+    const target = event.target as HTMLElement | null;
+    const typing = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+    if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat && (event.key === 'i' || event.key === 'I') && !doc.querySelector('.ds-modal') && !loadingActive.peek()) {
+      if (route.peek().screen === 'character') back();
+      else if (gameStore.get().hero) navigate('character', { tab: 'equipment' });
+    }
   });
 
   // --- go -----------------------------------------------------------------------------------------------------
   render(h(App, null), stage.overlay);
   stage.start();
   await loadFonts(doc).catch((error: unknown) => reportError(error));
+  // ready = the first screen can be played: the boot warm-up (and the dungeon's, when the save resumes in one) is done
+  for (let waited: Promise<void> | null = null; waited !== bootLoading; ) {
+    waited = bootLoading;
+    await waited;
+  }
+  // `?loading=<0..100>`: keep the loading screen up at that much, for looking at it (screenshots)
+  const hold = query.get('loading');
+  if (hold !== null && hold !== '' && Number.isFinite(Number(hold))) {
+    const done = Math.max(0, Math.min(100, Math.round(Number(hold))));
+    loading.value = { title: 'Descending into the Ossuary', flavour: LOADING_FLAVOUR[done % LOADING_FLAVOUR.length]!, label: 'Waking the ghoul', done, total: 100 };
+  }
   await new Promise<void>((resolve) => win.requestAnimationFrame(() => resolve()));
   debug.ready = true;
   doc.documentElement.dataset.ready = 'true';
