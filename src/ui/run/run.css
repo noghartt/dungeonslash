@@ -300,8 +300,19 @@
   pointer-events: auto;
   cursor: grab;
 }
+/* the hit wrapper of a room (owns hover + touch for every pointer, see ChartHits) */
+.map-node-hit {
+  position: absolute;
+  border-radius: 50%;
+}
+.map-node-hit--off {
+  cursor: help;
+}
 .map-node {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   appearance: none;
   padding: 0;
   margin: 0;
@@ -314,15 +325,9 @@
   cursor: pointer;
 }
 .map-node:disabled {
-  /* keep hover tooltips on rooms you cannot enter */
-  pointer-events: auto;
-  cursor: help;
-}
-@media (pointer: coarse) {
-  /* a finger's press goes to the chart, which finds the room (iOS delivers nothing to a disabled button) */
-  .map-node:disabled {
-    pointer-events: none;
-  }
+  /* the wrapper takes every pointer (hover tips on rooms you cannot enter; iOS delivers nothing to a disabled
+     control) */
+  pointer-events: none;
 }
 .map-node--reachable:focus-visible {
   outline: 1px solid var(--ds-gold);

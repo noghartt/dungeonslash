@@ -286,6 +286,8 @@ function Kit({ hero, snap, over }: { hero: ViewCombatant; snap: Snapshot; over: 
                 // not natively disabled: a finger must still reach its tooltip (iOS delivers nothing to a
                 // disabled control); the click guards itself
                 aria-disabled={!usable || over ? 'true' : undefined}
+                // out of the Tab order while it cannot act, as the native disabled was
+                tabIndex={!usable || over ? -1 : undefined}
                 data-testid={`battle-belt-${i}`}
                 data-base={item.baseId}
                 data-stack={stack}
