@@ -79,3 +79,8 @@ Chrome and ffmpeg.
 [`docs/ART_DIRECTION.md`](docs/ART_DIRECTION.md) (style bible) · [`docs/systems/`](docs/systems) (character, items,
 combat, world: formulas and tables) · [`docs/adr/`](docs/adr) (decisions, with an index) · [`TODO.md`](TODO.md)
 (what is done, known open items, open decisions).
+
+## License
+
+[CC BY-NC 4.0](LICENSE) © Guilherme Ananias ([noghartt](https://github.com/noghartt)): free to use, share and modify with
+credit and a link back; no commercial use.
