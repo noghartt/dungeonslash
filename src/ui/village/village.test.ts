@@ -112,21 +112,13 @@ describe('ui/village helpers', () => {
     expect(byId.get('unspent_points')?.severe).toBe(false);
     // Settled light rule (#401): missing torches/light is always a plain warning
     expect(byId.get('no_light')?.severe).toBe(false);
+    expect(byId.get('no_surgery_kit')?.severe).toBe(false);
 
     expect(fixForWarning(byId.get('no_weapon')!)).toEqual({ label: 'Hero', kind: 'character', tab: 'gear' });
     expect(fixForWarning(byId.get('no_rations')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
     expect(fixForWarning(byId.get('no_light')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
     expect(fixForWarning(byId.get('no_backpack')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
-    expect(fixForWarning({ id: 'no_surgery_kit', text: 'No field surgery kit.', severe: false })).toEqual({
-      label: 'Apothecary',
-      kind: 'shop',
-      building: 'apothecary',
-    });
-    expect(fixForWarning({ id: 'no_field_surgery_kit', text: 'No field surgery kit.', severe: false })).toEqual({
-      label: 'Apothecary',
-      kind: 'shop',
-      building: 'apothecary',
-    });
+    expect(fixForWarning(byId.get('no_surgery_kit')!)).toEqual({ label: 'Apothecary', kind: 'shop', building: 'apothecary' });
     expect(fixForWarning(byId.get('wounded')!)).toEqual({ label: 'Surgeon', kind: 'shop', building: 'surgeon' });
     expect(fixForWarning(byId.get('afflicted')!)).toEqual({ label: 'Chapel', kind: 'shop', building: 'chapel' });
     expect(fixForWarning(byId.get('unspent_points')!)).toEqual({ label: 'Tree', kind: 'tree' });
