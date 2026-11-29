@@ -63,7 +63,7 @@ const STRESS: MindCatalogEntry[] = [
   ...[40, 80, 120, 160, 199].map((stress) =>
     shot({
       id: `stress_${stress}`,
-      label: `stress ${stress} / 200: ${stress < 60 ? 'the corners close, colour starts to drain from the edges' : stress < 100 ? 'tighter; the vignette squeezes on the heartbeat, bright edges split red / teal' : stress < 150 ? 'past the resolve test: a narrow, grey, throbbing view with a red flush on every beat' : stress < 190 ? 'the heart races; little is left but the middle' : 'one step from the heart attack'}`,
+      label: `stress ${stress} / 200: ${stress < 60 ? 'the far corners close in bruise-dark, weak colours start to drain' : stress < 100 ? 'tighter; the tunnel squeezes on the heartbeat, bright edges split violet / teal' : stress < 150 ? 'past the resolve test: a grey, throbbing view inside a lobed dark tunnel' : stress < 190 ? 'the heart races; little is left but the middle' : 'one step from the heart attack'}`,
       mind: { stress },
       t0: 60,
     }),

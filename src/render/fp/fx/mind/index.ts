@@ -199,9 +199,9 @@ export function applyMindFx(frame: PixelBuffer, mind: MindFxState, light: MindFx
 // ---- the registry -----------------------------------------------------------------------------------------------
 
 const AFFLICTION_LOOK: Record<AfflictionId, string> = {
-  paranoid: 'eyes open in every dark corner and follow you; runes whisper along the edges, a word surfacing now and then; a hooded figure stands where the light ends and is gone when looked at',
+  paranoid: 'a hooded figure stands where the light ends and is gone when looked at; a few pairs of amber eyes open in the deepest dark, each on its own clock, and follow you; runes whisper across the walls, a word surfacing now and then',
   hopeless: 'the colour is gone and the fires burn low and brown; heavy lids sag over the view; ash falls without end',
-  masochistic: 'every light blooms red and swells with the pulse; fresh lashes open across the edges, run and clot',
+  masochistic: 'the red is the hero\'s own: the lights nearest the hands bloom red and swell with the pulse, a red tide rises from the lower edge on every beat with drops drifting up from it, fresh lashes open low across the view, run and clot',
   frenzied: 'blood in the eyes: a red, hard-edged world, veins surging in from the rim on a racing pulse, streaks at the edges, a jolt on every beat',
   fearful: 'tunnel vision and tremor: a small, cold, shaking hole of sight that darts and pants; bands of the picture slip sideways; pale eyes at the tunnel edge',
   irrational: 'hallucination: the walls breathe, their texture crawls, patches take the wrong colour, eyes open in lit stone, large runes write themselves across the view',
@@ -259,10 +259,10 @@ const STINGER_LOOK: Record<MindStingerId, string> = {
 export const MIND_FX: Readonly<Record<MindFxId, MindFxInfo>> = (() => {
   const out = {} as Record<MindFxId, MindFxInfo>;
   const add = (info: MindFxInfo): void => void (out[info.id] = info);
-  add({ id: 'stress_vignette', kind: 'stress', look: 'a stepped, dithered vignette that tightens as stress climbs' });
-  add({ id: 'stress_heartbeat', kind: 'stress', look: 'the vignette squeezes on every lub-dub and its outer ring flushes blood-red' });
-  add({ id: 'stress_desaturate', kind: 'stress', look: 'colour drains to cold stone-grey from the edges inward' });
-  add({ id: 'stress_jitter', kind: 'stress', look: 'bright edges split into a blood-red and a teal fringe (palette-safe chromatic jitter), wider on the beat' });
+  add({ id: 'stress_vignette', kind: 'stress', look: 'a dark tunnel with an organic, lobed edge (dim → bruise-violet → ink) that tightens as stress climbs; never red' });
+  add({ id: 'stress_heartbeat', kind: 'stress', look: 'the tunnel squeezes on every lub-dub and its bruise-dark ring throbs a step lighter' });
+  add({ id: 'stress_desaturate', kind: 'stress', look: 'colour drains from the outer ring inward: earth and flesh first, blood and flame last' });
+  add({ id: 'stress_jitter', kind: 'stress', look: 'bright edges split into a violet and a teal fringe (palette-safe chromatic jitter), wider on the beat' });
   for (const id of AFFLICTIONS) add({ id, kind: 'affliction', look: AFFLICTION_LOOK[id] });
   for (const id of VIRTUES) add({ id, kind: 'virtue', look: VIRTUE_LOOK[id] });
   for (const id of TRAUMAS) add({ id, kind: 'trauma', look: TRAUMA_LOOK[id] });
