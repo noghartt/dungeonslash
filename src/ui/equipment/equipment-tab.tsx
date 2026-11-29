@@ -16,7 +16,7 @@ import { combat as combatSignal, hero as heroSignal, run as runSignal } from '..
 import type { EquipSlot } from '../../data/ids';
 import { baseOf, itemName } from '../../sim/items';
 import type { Hero, ItemInstance } from '../../sim/types';
-import { hideTooltip, recentTouch, showTooltip, tipHandlers, touchTipOf } from '../base';
+import { hideTooltip, inputKind, recentTouch, showTooltip, tipHandlers, touchTipOf } from '../base';
 import { formatStatValue, signed } from '../character/stat-groups';
 import { fitScale } from '../inventory/geometry';
 import { ItemTooltip } from '../inventory/tooltip';
@@ -139,7 +139,7 @@ function Doll({ m, hero }: { m: EquipmentModel; hero: Hero }) {
         <DollSlot key={v.slot} v={v} hero={hero} focused={focus === v.slot} onFocusSlot={setFocus} />
       ))}
       <span class="eq-doll__tip-anchor" aria-hidden="true" />
-      <div class="eq-doll__help">Arrows: slots · Enter: Gear</div>
+      <div class="eq-doll__help">{inputKind.value === 'touch' ? 'Tap a slot: what it holds' : 'Arrows: slots · Enter: Gear'}</div>
     </div>
   );
 }

@@ -17,6 +17,7 @@
  *   the nearest one wins, so an enlarged area never takes a tap from a real control or from another enlarged one.
  *   A control hidden behind something (a modal's backdrop) is never a candidate.
  */
+import { signal } from '@preact/signals';
 import { useRef } from 'preact/hooks';
 
 export const LONG_PRESS_MS = 500;
@@ -30,6 +31,9 @@ let lastDownAt = -Infinity;
 let installed = false;
 
 const now = (): number => (typeof performance !== 'undefined' ? performance.now() : 0);
+
+/** 'touch' once a finger pressed last, else 'mouse' (reactive: key hints, Shift-only tooltip extras). */
+export const inputKind = signal<'touch' | 'mouse'>('mouse');
 
 /** The pointer type of the last press anywhere ('mouse' before any). */
 export function lastPointerType(): string {
@@ -56,6 +60,8 @@ export function coarsePointer(): boolean {
 export function notePress(pointerType: string, at = now()): void {
   lastType = pointerType || 'mouse';
   lastDownAt = at;
+  const kind = lastType === 'touch' ? 'touch' : 'mouse';
+  if (inputKind.peek() !== kind) inputKind.value = kind;
   if (typeof document !== 'undefined') document.documentElement.dataset['input'] = lastType === 'touch' ? 'touch' : 'mouse';
 }
 

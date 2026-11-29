@@ -506,6 +506,8 @@
 }
 .inv-window__handle {
   cursor: move;
+  /* a finger drags the window by its title */
+  touch-action: none;
 }
 .inv-window__note {
   margin-top: 3px;

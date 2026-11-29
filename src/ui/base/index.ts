@@ -15,5 +15,5 @@ export { Icon } from './icon';
 export type { IconProps } from './icon';
 export { placeTip } from './tip-place';
 export type { TipPlacement, TipRect } from './tip-place';
-export { LONG_PRESS_MS, TOUCH_SLOP, LongPress, coarsePointer, isTouch, lastPointerType, notePress, pressGesture, recentTouch, suppressNextClick, useLongPress } from './touch';
+export { LONG_PRESS_MS, TOUCH_SLOP, LongPress, coarsePointer, inputKind, isTouch, lastPointerType, notePress, pressGesture, recentTouch, suppressNextClick, useLongPress } from './touch';
 export type { LongPressConfig, PressEnd, PressHandlers } from './touch';

@@ -5,13 +5,14 @@
  *
  * Touch: a tap shows the tooltip (a second tap, or a press elsewhere, hides it); a long press opens what the right
  * click opens (the item menu: Take / To the Vault is the double click, Split… the shift-drag, Rotate the R key);
- * moving the finger picks the item up (drawn above the finger). A double tap still quick-moves.
+ * moving the finger picks the item up (drawn above the finger). A double tap does nothing more (the second tap
+ * closes the tooltip the first opened).
  */
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { baseOf } from '../../sim/items';
 import type { InstanceId, ItemInstance } from '../../sim/types';
-import { Icon, hideTooltip, isTouch, pressGesture, showTooltip, touchTipOf, viewPoint } from '../base';
+import { Icon, hideTooltip, isTouch, pressGesture, recentTouch, showTooltip, touchTipOf, viewPoint } from '../base';
 import { inv } from './actions';
 import { armDrag, drag } from './drag';
 import type { DragSource } from './drag';
@@ -140,6 +141,9 @@ export function ItemTile({ item, source, w, h, slot = false, dim = false, mark =
       }}
       onDblClick={(e) => {
         e.preventDefault();
+        // a finger's second tap closes the tooltip it opened: moving the item then would be a nasty surprise
+        // (Take / To the Vault is in the long-press menu)
+        if (recentTouch()) return;
         activate();
       }}
       onClick={(e) => {

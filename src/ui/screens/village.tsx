@@ -17,7 +17,7 @@ import { clamp } from '../../core/math';
 import { VIEW_H, VIEW_W } from '../../data/ids';
 import type { BuildingId } from '../../data/ids';
 import { getVillageArt, getVillageLayout, type VillageBuilding } from '../../render/scenes/village';
-import { Button, isTouch, pressGesture, recentTouch } from '../base';
+import { Button, inputKind, isTouch, pressGesture, recentTouch } from '../base';
 import { BUILDING_META, HeroSummary, STREET_ORDER, buildingAlert, buildVillageNotices, openBuilding, registerVillageScene, villageHovered } from '../village';
 import '../village/village.css';
 
@@ -274,10 +274,10 @@ export function VillageScreen(_props: ScreenProps) {
 
         <nav class="ds-village__nav" data-testid="nav">
           <Button testid="nav-character" size="small" title="Character sheet, gear, body & tactics (C)" onClick={() => navigate('character')}>
-            Hero [C]
+            {inputKind.value === 'touch' ? 'Hero' : 'Hero [C]'}
           </Button>
           <Button testid="nav-tree" size="small" title="Passive skill tree (T)" onClick={() => navigate('tree')}>
-            <span>Tree [T]</span>
+            <span>{inputKind.value === 'touch' ? 'Tree' : 'Tree [T]'}</span>
             {h && h.skillPoints > 0 && (
               <span class="ds-village__badge" data-testid="village-tree-badge">
                 +{h.skillPoints}

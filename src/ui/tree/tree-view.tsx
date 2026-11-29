@@ -310,8 +310,9 @@ export function TreeView(props: TreeViewProps) {
       pinch.current = null;
       commitPan();
       if (gestureMoved.current) {
+        // (a moved finger makes no tap; this only guards a stray click of the same gesture, never the next tap)
         suppressClick.current = true;
-        setTimeout(() => (suppressClick.current = false), 400);
+        setTimeout(() => (suppressClick.current = false), 50);
       } else if (e.type === 'pointerup' && !tapTarget?.closest('.ds-tree__hit')) {
         propsRef.current.onTouchBackground?.();
       }

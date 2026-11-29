@@ -72,17 +72,21 @@ export function touchTipOf(owner: unknown): boolean {
   return !!t?.touch && (t.owner === owner || t.el === owner);
 }
 
-/** True when a tap on `target` (inside `root`) already does something: a live button, link or field. */
+/**
+ * True when a tap on `target` (inside `root`) already does something: a live button, link or field. A control that
+ * is a button only for the keyboard (focus shows its tip) says `data-tip-tap`: a tap shows its tip.
+ */
 export function tapActs(target: EventTarget | null, root: Element): boolean {
   const el = target instanceof Element ? target.closest('button, a[href], input, select, textarea, [role="button"], [data-tap]') : null;
-  if (!el || !root.contains(el)) return false;
+  if (!el || !root.contains(el) || el.hasAttribute('data-tip-tap')) return false;
   return !(el as HTMLButtonElement).disabled && el.getAttribute('aria-disabled') !== 'true';
 }
 
 /**
  * The touch side of a tooltip anchor, called from its `onPointerDown` (a no-op for the mouse). `show(at)` gets the
  * finger's view point (pass it on as `showTooltip(…, { touch: at })`). `mode`: 'tap' — a tap toggles the tip and a
- * long press shows it; 'hold' — only a long press shows it (the tap belongs to the element's own action);
+ * long press shows it; 'hold' — only a long press shows it (the tap belongs to the element's own action, and takes
+ * a tip that is up down);
  * 'auto' — 'hold' when the press lands on a live control inside `el`, else 'tap'. Returns a cancel function.
  */
 export function touchTip(e: PointerEvent, el: Element, show: (at: { x: number; y: number }) => void, mode: 'tap' | 'hold' | 'auto' = 'tap', owner: unknown = el): () => void {
@@ -91,14 +95,11 @@ export function touchTip(e: PointerEvent, el: Element, show: (at: { x: number; y
   const wasOpen = touchTipOf(owner);
   return pressGesture(e, {
     onHold: (x, y) => show(viewPoint(x, y)),
-    ...(m === 'tap'
-      ? {
-          onTap: (x: number, y: number) => {
-            if (wasOpen) hideTooltip(tooltip.peek()?.owner);
-            else show(viewPoint(x, y));
-          },
-        }
-      : {}),
+    onTap: (x: number, y: number) => {
+      // 'tap': toggle; 'hold': the tap is the element's own action, which takes a held-up tip down
+      if (wasOpen) hideTooltip(tooltip.peek()?.owner);
+      else if (m === 'tap') show(viewPoint(x, y));
+    },
   });
 }
 
