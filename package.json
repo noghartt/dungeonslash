@@ -20,6 +20,7 @@
     "sim:fuzz": "node scripts/sim-fuzz.mjs",
     "sim:balance": "node scripts/sim-balance.mjs",
     "sim:expeditions": "node scripts/sim-expeditions.mjs",
+    "trailer": "node scripts/trailer.mjs",
     "wrangler": "pnpm dlx --allow-build=esbuild --allow-build=workerd wrangler",
     "deploy": "pnpm build && pnpm wrangler deploy"
   },
