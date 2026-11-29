@@ -20,9 +20,11 @@ export interface HeroSummaryProps {
   hero: Hero;
   village: VillageState;
   gore?: GoreLevel;
+  /** post-MVP permadeath (ADR 0028): a skull by the name says the dead stay dead. */
+  permadeath?: boolean;
 }
 
-export function HeroSummary({ hero, village, gore = 'full' }: HeroSummaryProps) {
+export function HeroSummary({ hero, village, gore = 'full', permadeath = false }: HeroSummaryProps) {
   const origin = getOrigin(hero.origin);
   const computed = computeStats(hero);
   const maxHp = Math.max(1, computed.stats.maxHp);
@@ -56,6 +58,13 @@ export function HeroSummary({ hero, village, gore = 'full' }: HeroSummaryProps) 
         <div class="ds-village-hero__info">
           <div class="ds-row ds-between ds-village-hero__head">
             <span class="ds-heading ds-village-hero__name" data-testid="village-hero-name">
+              {permadeath && (
+                <Tooltip title="Permadeath" content="The dead stay dead: one death ends this hunt and erases the save.">
+                  <span class="ds-village-hero__mode" data-testid="village-hero-permadeath" data-tip-tap="">
+                    <Icon source={uiIcon('skull')} />
+                  </span>
+                </Tooltip>
+              )}
               {hero.name}
             </span>
             <span class="ds-village-hero__gold" data-testid="village-gold" title="Banked gold in Gravenhold (never lost on death)">

@@ -11,6 +11,7 @@ import { createStore } from '../core/store';
 import { BODY_PARTS, isDungeonId, isOriginId } from '../data/ids';
 import { emptyGameState } from '../sim/defaults';
 import { GAME_STATE_VERSION } from '../sim/types';
+import { marketProblems } from '../sim/village/market';
 import type { GameState, RoomPhase, RunState } from '../sim/types';
 
 export const gameStore = createStore<GameState>(emptyGameState());
@@ -49,6 +50,9 @@ export function validateGameState(data: unknown): string[] {
   if (!isObject(s['ids']) || !isCount(s['ids']['next'])) problems.push('ids missing');
   if (!isObject(s['meta'])) problems.push('meta missing');
   if (!isObject(s['flags'])) problems.push('flags missing');
+  // post-MVP permadeath (ADR 0028): optional, missing = standard
+  if (s['mode'] !== undefined && s['mode'] !== 'standard' && s['mode'] !== 'permadeath') problems.push(`mode "${String(s['mode'])}" is not a game mode`);
+  if (s['huntId'] !== undefined && typeof s['huntId'] !== 'string') problems.push('huntId malformed');
   const last = s['lastRun'];
   if (last !== null) {
     if (!isObject(last)) problems.push('lastRun malformed');
@@ -72,6 +76,8 @@ export function validateGameState(data: unknown): string[] {
     if (!isObject(v['shops'])) problems.push('village.shops missing');
     // no upper check against DEBT_CAP: a save from before the cap may owe more; the sim clamps when it next settles
     if (v['debt'] !== undefined && (!isCount(v['debt']) || v['debt'] < 0)) problems.push('village.debt malformed');
+    // --- post-MVP flea market (ADR 0032): optional; every shape the sim and UI read (sim/village marketProblems) ---
+    problems.push(...marketProblems(v['market']));
   }
 
   const h = s['hero'];

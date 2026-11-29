@@ -917,6 +917,16 @@
 .death-return {
   animation: death-in 1s 3.8s both;
 }
+/* permadeath (ADR 0028): the epitaph, and a narrower body with only what was lost */
+.death-fallen {
+  margin: 0;
+  color: var(--ds-blood-bright);
+  text-shadow: 1px 1px 0 var(--ds-void);
+  animation: death-in 1.2s 2.2s both;
+}
+.death-body--fallen {
+  width: 300px;
+}
 @keyframes death-bleed {
   0% {
     opacity: 0;

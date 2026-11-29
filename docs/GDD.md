@@ -278,7 +278,10 @@ the same seed gives the same map and the same rolls.
 * **Extraction**: only after a boss, at an `exit` room (rope ladder up; rare), or with `return_bell`.
 * **Death**: lose everything equipped and carried except the secure pouch and its contents; gold found this run lost.
   The hero survives (dragged back by the Gravedigger), keeps level and tree, gains a negative trauma.
-  (`permadeath` mode = TODO, see TODO.md "Open decisions".)
+* **Permadeath** (opt-in per hunt at New Hunt, default off; [ADR 0028](adr/0028-permadeath-and-title-extras.md)):
+  death ends the hunt. No Gravedigger, no fee, no burial kit; the save is erased the moment the hero dies and the hero
+  is laid in the **Graveyard** (title screen: name, origin, level, where and how they fell). A skull marks a
+  permadeath hunt on the title and in the village.
 
 ### 9.2 Biomes (canonical IDs)
 
@@ -317,9 +320,16 @@ A gothic hamlet beneath a blood moon. Hub screen (pixel-art night scene, clickab
 
 Shops restock after each expedition. Prices scale with rarity/affixes. Starting gold: 250.
 
+**Flea market** (post-MVP, ADR 0032): at the Pale Market the hero lists Vault items at his own price (fair value
+suggested; a listing fee that grows steeply with overpricing); a simulated crowd buys while he is away, more readily
+when cheap and for rare, relic and set pieces, and a "sold while you were away" note greets him (flea income repays a
+death debt like any income). The market remembers: selling many of one base gluts it (−8 % a sale, to half), buying
+raises it, and the memory fades each expedition; every merchant prices by it, never below list. Tooltips at the
+market show the fair value and its trend.
+
 ## 11. Screens and HUD
 
-Title (new/continue/settings) · Village hub · Character (equipment paper doll, **body diagram**, stats, traumas,
+Title (new/continue/settings; Graveyard when someone fell in permadeath; changelog and source link, ADR 0028) · Village hub · Character (equipment paper doll, **body diagram**, stats, traumas,
 inventory, prepared scrolls, tactics) · Stash (side by side with inventory) · Shops · Skill tree · Dungeon select ·
 Level map · Room (2.5D diorama + event/loot panels) · **Battle** · Boss aftermath (Descend/Return) · Death
 ("YOU DIED") · Extraction summary · Settings (volumes, gore level, screen shake, default combat speed).
