@@ -1173,13 +1173,16 @@ const kiteShield: ModelSpec = {
         const hw = half(p.v);
         const d = hw - Math.abs(p.u);
         if (p.w < 0) {
-          // the face (seen when raised or bashing): a faded saint on crimson, halo flaking gold
+          // the face (rarely seen by its bearer): a dark crimson field, a worn bone cross, paint scraped to the wood
           p.ramp = RAMP.crimson;
-          p.l += (fbm2(p.u * 0.2, p.v * 0.2, item.seed, 3) - 0.5) * 0.3;
-          const hy = p.v - 4;
-          if (Math.hypot(p.u, hy) < 6.2 && Math.hypot(p.u, hy) > 4.9) p.ramp = RAMP.gilt;
-          else if (Math.hypot(p.u, hy) < 3.6 || (Math.abs(p.u) < 4.4 - (hy + 4) * -0.12 && hy < -3 && hy > -30)) p.ramp = cloth;
-          if (fbm2(p.u * 0.35 + 4, p.v * 0.35, item.seed + 31, 3) > 0.6) p.ramp = RAMP.wood;
+          p.l = p.l * 0.62 + (fbm2(p.u * 0.2, p.v * 0.2, item.seed, 2) - 0.5) * 0.1;
+          const cy = p.v - 2;
+          if ((Math.abs(p.u) < 2.2 && cy < 13 && cy > -34) || (Math.abs(cy - 2) < 2.2 && Math.abs(p.u) < 11)) {
+            p.ramp = RAMP.dirtyLinen;
+            p.l *= 0.9;
+          }
+          const sc = fbm2(p.u * 0.5 + 4, p.v * 0.16, item.seed + 31, 3);
+          if (sc > 0.66 + (1 - item.wear) * 0.08) p.ramp = RAMP.darkWood;
         } else {
           // the back: planks, canvas facing nailed down, a prayer strip
           const plank = Math.floor((p.u + 40) / 6.4);

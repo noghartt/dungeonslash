@@ -243,6 +243,8 @@ interface SideIn {
   ap: HeroAppearance;
   plan: FramePlan;
   prev: FramePlan | null;
+  /** the plan two cels back (for the fading remnant of a smear) */
+  prev2: FramePlan | null;
   cel: number;
   sceneMs: number;
   light: number;
@@ -339,53 +341,54 @@ function drawSide(i: SideIn): SideOut {
   const P = (p: V3): [number, number] => s.project(xf(W, p));
   const pxPerCm = (p: V3): number => s.f / Math.max(6, xf(W, p)[2]);
 
-  // the smear of a swing: the striking line swept from the previous cel's pose to this one
-  if ((plan.smear === side || plan.smear === 'both') && i.prev && !stump) {
-    const prevPose = side === 'main' ? i.prev.main : i.prev.off;
-    const full: readonly [V3, V3] = marks.edge ?? (stump ? [[0, -20, 0], [0, -14, 0]] : [[0, -1, 0], [0, 6, 0]]);
-    // the crescent is left by a short piece of the striking line: the tip when it stays in frame, else the
-    // part of the edge that does (a long blade's tip passes above the screen in a cut)
+  // the smear of a swing: the striking line swept from one cel's pose to the next. On the cel after it a short,
+  // thinner, dithered remnant of the same arc still hangs behind the blade (§16).
+  const sweep = (from: ArmPose | null, to: ArmPose, fade: boolean): void => {
+    if (!from) return;
+    const full: readonly [V3, V3] = marks.edge ?? [[0, -1, 0], [0, 6, 0]];
     const eLen = Math.hypot(full[1][0] - full[0][0], full[1][1] - full[0][1], full[1][2] - full[0][2]);
     const keep = Math.min(1, Math.max(5, eLen * 0.11) / Math.max(1, eLen));
     const at = (u: number): V3 => [full[0][0] + (full[1][0] - full[0][0]) * u, full[0][1] + (full[1][1] - full[0][1]) * u, full[0][2] + (full[1][2] - full[0][2]) * u];
+    const frameOf = (p: ArmPose): Mat => thingFrameOf(spec, p, prop ? PROP_GRIP[prop.kind] : null).W;
+    // the crescent is left by a short piece of the striking line: the tip when it stays in frame, else the part
+    // of the edge that does (a long blade's tip passes above the screen in a cut)
     let head = 1;
-    if (prevPose) {
-      const W0 = thingFrameOf(spec, prevPose, prop ? PROP_GRIP[prop.kind] : null).W;
-      for (; head > 0.45; head -= 0.1) {
-        const a0 = s.project(xf(W0, at(head)));
-        const a1 = P(at(head));
-        const inFrame = (q: [number, number]): boolean => q[0] > -20 && q[0] < res.buf.w + 20 && q[1] > -30 && q[1] < res.buf.h + 20;
-        if (inFrame(a0) || inFrame(a1)) break;
+    const W0 = frameOf(from);
+    const W1 = frameOf(to);
+    const inFrame = (q: [number, number]): boolean => q[0] > -20 && q[0] < res.buf.w + 20 && q[1] > -30 && q[1] < res.buf.h + 20;
+    for (; head > 0.45; head -= 0.1) if (inFrame(s.project(xf(W0, at(head)))) || inFrame(s.project(xf(W1, at(head))))) break;
+    const edge: readonly [V3, V3] = [at(Math.max(0, head - keep * (fade ? 0.5 : 1))), at(head)];
+    const segs: [number, number, number, number][] = [];
+    const n = 12;
+    for (let k = fade ? 7 : 0; k <= n; k++) {
+      const u = k / n;
+      const mid: ArmPose = { at: [from.at[0] + (to.at[0] - from.at[0]) * u, from.at[1] + (to.at[1] - from.at[1]) * u, from.at[2] + (to.at[2] - from.at[2]) * u], thing: norm([from.thing[0] + (to.thing[0] - from.thing[0]) * u, from.thing[1] + (to.thing[1] - from.thing[1]) * u, from.thing[2] + (to.thing[2] - from.thing[2]) * u]), knuckles: norm([from.knuckles[0] + (to.knuckles[0] - from.knuckles[0]) * u, from.knuckles[1] + (to.knuckles[1] - from.knuckles[1]) * u, from.knuckles[2] + (to.knuckles[2] - from.knuckles[2]) * u]), elbow: to.elbow, roll: to.roll };
+      const Wk = frameOf(mid);
+      const pa = xf(Wk, edge[0]);
+      const pb = xf(Wk, edge[1]);
+      // behind the camera nothing leaves a trail
+      if (pa[2] < 12 || pb[2] < 12) continue;
+      const a = s.project(pa);
+      const b = s.project(pb);
+      segs.push([a[0], a[1], b[0], b[1]]);
+    }
+    const el = item?.enchant ? glowRamp(ELEMENT_STYLE[item.enchant.element].ramp) : null;
+    // drawn under the arm: only into empty pixels
+    const under: FxTarget = { buf: new PixelBuffer(res.buf.w, res.buf.h), emissive: new Uint8Array(res.buf.w * res.buf.h) };
+    if (fade) smear(under, segs, el ? el[4]! : PAL.steel[6]!, el ? el[4]! : PAL.steel[6]!, el ? el[3]! : PAL.steel[5]!, 0.62);
+    else smear(under, segs, el ? el[6]! : PAL.steel[8]!, el ? el[5]! : PAL.steel[7]!, el ? el[4]! : PAL.steel[6]!);
+    const d = res.buf.data;
+    for (let k = 0; k < d.length; k++) {
+      if (!(d[k]! >>> 24) && under.buf.data[k]! >>> 24) {
+        d[k] = under.buf.data[k]!;
+        res.emissive[k] = 255;
       }
     }
-    const edge: readonly [V3, V3] = [at(Math.max(0, head - keep)), at(head)];
-    if (prevPose) {
-      const segs: [number, number, number, number][] = [];
-      const n = 12;
-      for (let k = 0; k <= n; k++) {
-        const u = k / n;
-        const mid: ArmPose = { at: [prevPose.at[0] + (pose.at[0] - prevPose.at[0]) * u, prevPose.at[1] + (pose.at[1] - prevPose.at[1]) * u, prevPose.at[2] + (pose.at[2] - prevPose.at[2]) * u], thing: norm([prevPose.thing[0] + (pose.thing[0] - prevPose.thing[0]) * u, prevPose.thing[1] + (pose.thing[1] - prevPose.thing[1]) * u, prevPose.thing[2] + (pose.thing[2] - prevPose.thing[2]) * u]), knuckles: norm([prevPose.knuckles[0] + (pose.knuckles[0] - prevPose.knuckles[0]) * u, prevPose.knuckles[1] + (pose.knuckles[1] - prevPose.knuckles[1]) * u, prevPose.knuckles[2] + (pose.knuckles[2] - prevPose.knuckles[2]) * u]), elbow: pose.elbow, roll: pose.roll };
-        const Wk = thingFrameOf(spec, mid, prop ? PROP_GRIP[prop.kind] : null).W;
-        const pa = xf(Wk, edge[0]);
-        const pb = xf(Wk, edge[1]);
-        // behind the camera nothing leaves a trail
-        if (pa[2] < 12 || pb[2] < 12) continue;
-        const a = s.project(pa);
-        const b = s.project(pb);
-        segs.push([a[0], a[1], b[0], b[1]]);
-      }
-      const el = item?.enchant ? glowRamp(ELEMENT_STYLE[item.enchant.element].ramp) : null;
-      // drawn under the arm: only into empty pixels
-      const under: FxTarget = { buf: new PixelBuffer(res.buf.w, res.buf.h), emissive: new Uint8Array(res.buf.w * res.buf.h) };
-      smear(under, segs, el ? el[6]! : PAL.steel[8]!, el ? el[5]! : PAL.steel[7]!, el ? el[4]! : PAL.steel[6]!);
-      const d = res.buf.data;
-      for (let k = 0; k < d.length; k++) {
-        if (!(d[k]! >>> 24) && under.buf.data[k]! >>> 24) {
-          d[k] = under.buf.data[k]!;
-          res.emissive[k] = 255;
-        }
-      }
-    }
+  };
+  if (!stump && i.prev) {
+    const prevPose = side === 'main' ? i.prev.main : i.prev.off;
+    if (plan.smear === side || plan.smear === 'both') sweep(prevPose, pose, false);
+    else if (plan.smearFade === side && i.prev2) sweep(side === 'main' ? i.prev2.main : i.prev2.off, prevPose ?? pose, true);
   }
 
   // fire on the head of a torch, a bomb's fuse
@@ -956,14 +959,17 @@ export function renderHeroView(ap: HeroAppearance, o: HeroViewOptions): HeroView
   };
   const placed = (p: FramePlan): FramePlan => ({ ...p, main: p.main ? place(p.main, ip.main, swayM, false) : null, off: p.off ? place(p.off, ip.off, swayO, true) : null });
   const plan = placed(CLIPS[anim](ctx, f));
-  const prev = f > 0 ? placed(CLIPS[anim](ctx, f - 1)) : null;
+  const prevRaw = f > 0 ? CLIPS[anim](ctx, f - 1) : null;
+  const prev = prevRaw ? placed(prevRaw) : null;
+  const prev2 = f > 1 ? placed(CLIPS[anim](ctx, f - 2)) : null;
+  if (prevRaw?.smear && prevRaw.smear !== 'both' && !plan.smear) plan.smearFade = prevRaw.smear;
   if (!flashOn) plan.muzzle = 0;
 
   const out: HeroViewFrame = { layers: [], lights: [], emitters: [], events: { impact: plan.impact, release: null }, camera: plan.camera, settled };
   const particles = o.particles !== false;
   // in the low guard a book is carried nearly shut; it falls open for a cast
   const open = stance === 'fight' && anim !== 'cast' ? 0.14 : 1;
-  const common = { ap, plan, prev, cel, sceneMs, light, particles, key: KEY_LIGHT, frame: fr, open };
+  const common = { ap, plan, prev, prev2, cel, sceneMs, light, particles, key: KEY_LIGHT, frame: fr, open };
   if (ap.light.kind === 'belt_lantern' && (ap.twoHanded || !ap.off)) {
     const b = drawBeltLantern(ap, sceneMs, light, KEY_LIGHT, swayO, fr, raise);
     if (b.layer) out.layers.push(b.layer);
