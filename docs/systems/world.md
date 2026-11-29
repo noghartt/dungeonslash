@@ -554,8 +554,9 @@ Policies: **S** one hireling, sellsword first · **3** up to three (sellsword, d
 | B | veteran | 74% | 87% | 72% | 19% | 8% |
 | F | veteran | 73% | 78% | 58% | 15% | 9% |
 
-**Hiring is not a trap** (coordinator ruling: under the matched rule, survival with a company ≥ alone ± 2, boss kills
-higher). On one level it holds for every policy: first 69–70 % against 69 %, veteran 78–85 % against 75 %, with the
+**On one level, hiring is not a trap** (coordinator ruling: under the matched rule, survival with a company ≥ alone
+± 2, boss kills higher). The claim is scoped to what was measured — an expedition of one level, these four
+policies — and there it holds for every one: first 69–70 % against 69 %, veteran 78–85 % against 75 %, with the
 boss killed 7–24 points more often. Kills cannot be only a little higher: a proxy that reaches the boss `R` % of the
 time and dies elsewhere about 2 % of the time survives `98 − (R − kills)`, so equal survival at a reach of 77–84 % *is*
 46–53 % kills. The road is where a company helps most (fewer ruined limbs, fewer bells), and every door reached is

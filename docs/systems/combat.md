@@ -215,6 +215,8 @@ fight roll for roll (`company.test.ts` compares the event streams).
   (weighted skills, `userRanks`, `when`), announces its intent, and aims single attacks at whoever is hurt
   (weight 1 + 3 × missing HP share). A hireling who mends judges by what can be mended (`mendablePct`: HP missing
   from parts that still work, or a status the skill removes), not by total HP: a missing limb is not a wound.
+  An announced mending is for the one it names: if that one no longer needs it when the intents are refreshed or the turn comes, it is chosen
+  anew (`planFromIntent`), however many others are hurt.
 * **Intents stay true.** In a fight a hireling walked into, a sweep or flurry announced at somebody who has left
   its reach (a death, a fall to the rear, a shove) is announced anew at the end of that turn (`planFromIntent`),
   so plates and their threat counts never show a blow that will land elsewhere. Without hirelings the old rule
@@ -244,7 +246,8 @@ fight roll for roll (`company.test.ts` compares the event streams).
   `COMPANY_ENEMY_HP_PCT` by the enemy's tier — 45 % (minion, normal), 50 % (elite, boss) — times the head's weight
   (`companyAnswerPct`): `1 + 0.09 × (level − 1)`; × 0.65 for a back-liner at a boss; × 1 / 0.6 / 0.4 for the
   heaviest, second and third head; × `level ÷ tunedLevel(dungeon, depth)` clamped to 0.5–1 when out of their depth.
-  Set so that hiring is not a trap: measured in world.md §8.1.
+  Set so that hiring is not a trap on an expedition of one level (measured, with the accepted exception, in
+  world.md §8.1).
 * **After every `next`** sim/party mirrors HP, conditions and stress of the hirelings into `GameState.party` and
   credits kills (`companyReport`), so a save in mid-fight holds them. XP, loot, flee and escalation are the
   hero's, unchanged; a fled fight takes the whole company along.

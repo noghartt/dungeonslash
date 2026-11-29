@@ -226,8 +226,10 @@ export const HIRELING_BROKEN = {
  *  - by its place in the count (`COMPANY_STACK`): the heaviest head whole, the second and third for less;
  *  - out of its depth: a hireling below the level the place is tuned for counts `level / tunedLevel`, never less
  *    than `COMPANY_OUT_OF_DEPTH_MIN` (a green company on a deep level is not what the dungeon fears).
- * Set so that hiring is never a trap (coordinator ruling): with the same boss rule as a hero alone ("matched") a
- * first expedition survives as often with any measured company as without, and kills the boss more often.
+ * Set so that hiring is not a trap on an expedition of ONE LEVEL (coordinator ruling; four measured policies): with
+ * the same boss rule as a hero alone ("matched") it survives as often with a company as without, and kills the
+ * boss more often. Accepted exception: a matched veteran who descends with two or three hirelings (52–54 % against
+ * 62 %; ADR 0030).
  */
 export const COMPANY_ENEMY_HP_PCT: Record<EnemyTier, number> = { minion: 45, normal: 45, elite: 50, boss: 50 };
 export const COMPANY_BOSS_BACK_SHARE = 0.65;

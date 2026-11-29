@@ -349,6 +349,10 @@ function planFromIntent(f: Fight, c: Combatant, repick: boolean): CreaturePlan |
     return targets.length > 0 ? { skill, targets } : { skill, targets: pickTargets(f, c, skill, pool) };
   }
   const kept = pool.filter((t) => intent.targets.includes(t.id));
+  // ADR 0030: a hireling's mending was announced for somebody. If that one no longer needs it (healed in the
+  // meantime, the status gone) the intent falls and is chosen anew — for whoever does — however many others in the
+  // line are hurt: the pool being worth a turn is not the named patient being worth it.
+  if (kept.length > 0 && isHireling(c) && skill.target.side === 'ally' && !helped(kept[0] as Combatant, skill)) return null;
   if (kept.length > 0) return { skill, targets: [kept[0] as Combatant] };
   return null;
 }
