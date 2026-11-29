@@ -150,5 +150,19 @@ export async function run(t) {
   await t.screenshot('equipment-by-touch');
   await tap(t, 'character-back');
   await t.waitForScreen('village');
-  await t.assertState('no errors on the way', () => true);
+
+  t.step('a near miss on a small button still presses it (tap assist), a far one does not');
+  const near = await t.eval(() => {
+    const b = document.querySelector('[data-testid="nav-settings"]').getBoundingClientRect();
+    const s = document.querySelector('.ds-stage__ui').getBoundingClientRect().width / 640;
+    const x = b.left + b.width / 2;
+    return { near: { x, y: b.bottom + 4 * s }, far: { x, y: b.bottom + 12 * s }, what: document.elementFromPoint(x, b.bottom + 4 * s)?.className ?? '' };
+  });
+  t.log(`under the near miss: ${near.what}`);
+  await tap(t, near.far);
+  t.assert((await t.screen()) === 'village', 'a tap 12 view px off is not the button');
+  await tap(t, near.near);
+  await t.waitForScreen('settings');
+  await tap(t, 'settings-back');
+  await t.waitForScreen('village');
 }
