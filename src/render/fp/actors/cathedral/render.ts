@@ -87,7 +87,7 @@ function finishBody(c: Canvas, f: Frame, ox: number, oy: number, s: number, moon
       if (col >>> 24 === 0 || glow[i]) continue;
       const ref = rampOf(col);
       if (!ref) continue;
-      if (burn > 0) {
+      if (burn > 0 && ref.ramp !== 'steel' && ref.ramp !== 'gold') {
         // charred crust over the burnt patches (design-space noise, so it stays on the body) keeping the form's
         // light and shadow; ember fissures cracking the crust, glowing while it burns, dull once burnt out;
         // a scorched seam where the char meets the cloth or skin

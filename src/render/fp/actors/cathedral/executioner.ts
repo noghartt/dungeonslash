@@ -260,19 +260,28 @@ export const EXECUTIONER = humanoid({
   adjust(pose, frame, p) {
     // the axe follows the forearm in the swing and lies across the body in the guard
     if ((pose === 'attack' && frame >= 1 && frame <= 11) || pose === 'block' || pose === 'cast') {
-      const arm = [{ ...(p.arm?.[0] ?? {}), w: pose === 'block' ? 0.1 : pose === 'cast' ? Math.PI : 0 }, { ...(p.arm?.[1] ?? {}) }] as const;
+      // the recovery brings the haft back upright over two frames
+      const w = pose === 'block' ? 0.1 : pose === 'cast' ? Math.PI : frame === 10 ? 1.4 : frame === 11 ? 2.5 : 0;
+      const arm = [{ ...(p.arm?.[0] ?? {}), w }, { ...(p.arm?.[1] ?? {}) }] as const;
       return { ...p, arm } as Pose;
     }
     return p;
   },
   look,
   over(p, sk, f, clip, at) {
-    if (f.pose === 'attack' && clip.impact !== undefined && (f.frame === clip.impact - 1 || f.frame === clip.impact) && f.gore.arm[0] === 'ok') {
+    if (f.pose === 'attack' && clip.impact !== undefined && f.frame === clip.impact - 1 && f.gore.arm[0] === 'ok') {
+      // the blade sweeps in front of the body toward the viewer: its arc is foreshortened in depth, an ellipse
+      // squashed below the hands, from over the right shoulder round to the follow-through
+      const g = grip(sk, 0);
+      const a0 = handAngle(at(f.frame - 1), 0);
+      let a1 = handAngle(at(f.frame), 0);
+      while (a1 > a0 - 0.2) a1 -= Math.PI * 2;
       const tip = (fr: number) => {
-        const s = at(fr);
-        const a = handAngle(s, 0);
-        const g = grip(s, 0);
-        return [g[0] + Math.cos(a) * 66, g[1] + Math.sin(a) * 66] as Pt;
+        const t = fr - (f.frame - 1);
+        const a = a0 + (a1 - a0) * t;
+        const r = 64;
+        const dy = Math.sin(a) * r;
+        return [g[0] + Math.cos(a) * r, g[1] + (dy > 0 ? dy * 0.4 : dy)] as Pt;
       };
       smear(p, tip, f.frame - 1, f.frame, 10);
     }

@@ -596,7 +596,7 @@ export function goreAdjust(pose: Pose, g: Gore, frameT: number): Pose {
     out.nod = -0.6;
     out.hy = (pose.hy ?? 0) + 2;
     for (const i of [0, 1] as const) {
-      if (g.arm[i] === 'ok') arm[i] = { a: 0.55 + (pose.arm?.[i]?.a ?? 0.12) * 0.15, b: -0.25, fu: 0.85, fl: 0.9, w: -0.4 };
+      if (g.arm[i] === 'ok') arm[i] = { ...arm[i], a: 0.55 + (pose.arm?.[i]?.a ?? 0.12) * 0.15, b: -0.25, fu: 0.85, fl: 0.9 };
     }
     leg[0] = { a: 0.4, fu: 0.3 };
     leg[1] = { a: 0.4, fu: 0.3 };
@@ -609,7 +609,7 @@ export function goreAdjust(pose: Pose, g: Gore, frameT: number): Pose {
     out.lean = (pose.lean ?? 0) + (cut === 0 ? 0.08 : -0.08);
     out.bow = Math.max(pose.bow ?? 0, 0.2);
     // the hand on the lost side props the body when it is free
-    if (g.arm[cut] === 'ok' && (pose.arm?.[cut]?.a ?? 0) < 0.6) arm[cut] = { a: 0.45, b: -0.1, w: -0.3 };
+    if (g.arm[cut] === 'ok' && (pose.arm?.[cut]?.a ?? 0) < 0.6) arm[cut] = { ...arm[cut], a: 0.45, b: -0.1 };
   } else {
     for (const i of [0, 1] as const) {
       if (g.leg[i] !== 'mangled') continue;

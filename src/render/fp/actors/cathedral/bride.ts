@@ -8,12 +8,11 @@ import { noise3 } from '../../../pixel/prng';
 import type { ClipStyle } from './clips';
 import type { Frame } from './def';
 import * as gore from './gore';
-import { arm, face, headBox, leg, neck, onTrunk, robe, trunk, type Look } from './human';
+import { arm, face, headBox, leg, neck, onTrunk, trunk, type Look } from './human';
 import { grip, humanoid, smear } from './humanoid';
 import { K, M } from './mats';
 import { add, along, c, lerp, type Painter, type Pt } from './paint';
 import { humanBuild, type Skel } from './rig';
-import { lace } from './vestments';
 import { scallops, spatter, tear } from './detail';
 
 const build = { ...humanBuild(88, { bulk: 0.86, lank: 0.82 }), sh: 9.2, chest: 8.2, waist: 5.2, hipW: 8 };
@@ -103,7 +102,14 @@ const look = (f: Frame): Look => {
       const spread = 42;
       if (!torn) {
         p.cloth(g, [add(hip, -8, 0), add(hip, 8, 0), [hip[0] + spread + sk.sway * 2, -1], [hip[0] + spread * 0.4, 2], [hip[0] - spread * 0.4, 2], [hip[0] - spread + sk.sway * 2, -1]], { folds: 7, depth: 0.8, fan: 1.2, mid: 3, seed: 3 });
-        lace(p, [[hip[0] - spread + sk.sway * 2, -1], [hip[0] - spread * 0.4, 1.5], [hip[0] + spread * 0.4, 1.5], [hip[0] + spread + sk.sway * 2, -1]], 1.1);
+        // the train's lace hem, tattered: scallops of uneven size with gaps
+        for (let k = 0; k < 16; k++) {
+          if (noise3(k, 5, 5) < 0.25) continue;
+          const t = (k + 0.5) / 16;
+          const x = lerp(hip[0] - spread + sk.sway * 2, hip[0] + spread + sk.sway * 2, t);
+          const r = 0.7 + noise3(k, 6, 5) * 0.8;
+          p.ball(g, x, 0.6 - Math.sin(t * Math.PI) * 2, r * 1.4, r, { mid: 4 });
+        }
       } else {
         for (let k = 0; k < 7; k++) {
           const x = lerp(-spread, spread, k / 6) * 0.8;
@@ -117,32 +123,60 @@ const look = (f: Frame): Look => {
       leg(p, sk, i, { mat: M.pallid, boot: M.black });
     },
     skirt(p, sk) {
-      robe(p, sk, g, { top: 0.32, flare: 10, lift: 0, folds: 6, seed: 4, mid: 3, phase: 0.3 + sk.pelvis[0] * 0.08 });
-      // the blood climbing the gown from the hem (all of it at the feast)
-      if (f.form !== 'feast') {
-        // wicked up the silk from the floor: a ragged tide line, darker and wetter toward the hem
-        const kn = Math.max(sk.kn[0][1], sk.kn[1][1]);
-        const tide = (off: number): Pt[] => {
-          const pts: Pt[] = [];
-          for (let k = 0; k <= 16; k++) {
-            const x = lerp(-60, 60, k / 16);
-            const n = noise3(k, 3, 3) * 9 + noise3(k * 3, 5, 3) * 4;
-            pts.push([x, kn + 4 + off + n - 7 + Math.abs(x) * 0.08]);
-          }
-          return [...pts, [60, 3], [-60, 3]];
-        };
-        p.clipped((px, py) => p.c.data[py * p.c.w + px]! >>> 24 !== 0, () => {
-          p.fill(M.blood[3]!, tide(0));
-          p.fill(M.blood[2]!, tide(4));
-          p.fill(M.blood[1]!, tide(10));
-        });
+      // a bell of silk over petticoats: swells from the waist, falls in weighted pleats, the hem torn in tatters
+      const w0 = onTrunk(sk, 0.32, -sk.b.waist * 1.1);
+      const w1 = onTrunk(sk, 0.32, sk.b.waist * 1.1);
+      const cx = sk.pelvis[0] + sk.sway * 1.5;
+      const hem = -0.5;
+      const half = 34;
+      const pts: Pt[] = [w0];
+      for (let k = 1; k <= 6; k++) {
+        const t = k / 6;
+        const bell = Math.sin(t * Math.PI * 0.5) ** 0.7;
+        pts.push([cx - lerp(sk.b.waist * 1.1, half, bell) - Math.sin(t * Math.PI) * 2, lerp(w0[1], hem, t)]);
       }
-      lace(p, [[sk.kn[0][0] - 18, -1], [sk.kn[1][0] + 18, -1]], 1.0, f.form === 'feast' ? M.soaked : M.linen);
-      // tiers of lace flounces down the skirt, a tear with the petticoat showing
+      const n = 18;
+      for (let k = 0; k <= n; k++) {
+        const t = k / n;
+        const torn = noise3(k, 7, 3);
+        const drop = torn > 0.78 ? 3 + torn * 4 : torn < 0.2 ? -4 : 0;
+        pts.push([cx - half + t * half * 2, hem - 1 + drop - (k % 2) * 1.2]);
+      }
+      for (let k = 5; k >= 1; k--) {
+        const t = k / 6;
+        const bell = Math.sin(t * Math.PI * 0.5) ** 0.7;
+        pts.push([cx + lerp(sk.b.waist * 1.1, half, bell) + Math.sin(t * Math.PI) * 2, lerp(w1[1], hem, t)]);
+      }
+      pts.push(w1);
+      p.cloth(g, pts, { folds: 7, depth: 1.0, mid: 3, seed: 4, phase: 0.3 + sk.pelvis[0] * 0.08, pull: onTrunk(sk, 0.5, 0) });
       const kn = Math.max(sk.kn[0][1], sk.kn[1][1]);
-      scallops(p, [sk.kn[0][0] - 9, kn - 14], [sk.kn[1][0] + 9, kn - 14], 0.9, g);
-      scallops(p, [sk.kn[0][0] - 14, kn - 4], [sk.kn[1][0] + 14, kn - 4], 1.0, g);
-      tear(p, [sk.kn[1][0] + 6, kn - 9], 2.6, M.linen[2]!, g[5]!, 8);
+      p.clipped((px, py) => p.c.data[py * p.c.w + px]! >>> 24 !== 0, () => {
+        if (f.form !== 'feast') {
+          // the blood wicks up the silk from the floor in capillary fingers that climb the pleat creases
+          const tide = (off: number, reach: number): Pt[] => {
+            const out: Pt[] = [];
+            for (let k = 0; k <= 70; k++) {
+              const x = cx - half - 4 + (k / 70) * (half * 2 + 8);
+              // a few thin capillary runs climbing the creases, of very different heights
+              const finger = Math.max(0, Math.sin(k * 0.61 + 0.6)) ** 24 * reach * noise3(Math.round(k / 5), 11, 3) ** 2;
+              out.push([x, kn + 8 + off - finger - Math.sin(k * 0.23) * 2 - noise3(k, 12, 3) * 1.2]);
+            }
+            return [...out, [cx + half + 6, 4], [cx - half - 6, 4]];
+          };
+          p.fill(M.blood[2]!, tide(0, 26));
+          p.fill(M.blood[3]!, tide(5, 14));
+          p.fill(M.blood[1]!, tide(13, 6));
+          // wet glints along the soaked hem, on the lit side
+          for (let k = 0; k < 6; k++) p.dot(K.glint, cx - half * 0.8 + k * 5 + noise3(k, 2, 2) * 3, -4 - noise3(k, 3, 2) * 4);
+        }
+        // tears with the petticoat showing
+        tear(p, [cx + half * 0.45, kn - 2], 2.8, M.linen[2]!, g[5]!, 8);
+        tear(p, [cx - half * 0.3, kn + 6], 2.0, K.void, g[5]!, 9);
+      });
+      // a waist sash of tarnished lace, the bow at the back dropping two tails
+      const sash = onTrunk(sk, 0.32, 0);
+      p.limb(g, add(sash, -sk.b.waist * 1.15, 0), add(sash, sk.b.waist * 1.15, 0), 1.4, 1.4, { mid: 4 });
+      scallops(p, add(sash, -sk.b.waist * 1.1, 1.6), add(sash, sk.b.waist * 1.1, 1.6), 0.6, g);
     },
     torso(p, sk, fr) {
       neck(p, sk, M.pallid, sk.b.headW * 0.34);
