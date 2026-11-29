@@ -86,7 +86,7 @@ until a table looked right would have fixed the wrong thing.
     tier (four levels) under it wins about 20 points less often.
   * **Experience from rooms**: resolving a curio, trap, event or shrine pays `RESOLVED_ROOM_XP_PER_DEPTH` = 14 × depth once
     per room, and a rest that is used (a ration eaten or a vigil kept) pays the same (#935, #1109), next to the 18 × depth for
-    every room left (ADR 0023, #801), so a careful road that avoids fights still levels.
+    every room left (this ADR, #801), so a careful road that avoids fights still levels.
   * **The expedition proxy is measured by one classifier** (`src/sim/run/expeditions.ts`: `healthyOnEntry`, `classifyDeath`,
     `measureExpeditions`; `sim:expeditions` only reports it). *Healthy on entry* is judged by the parts that kill — head and
     torso each ≥ 50 % of their own maximum, weapon arm and legs not ruined, not starving, light ≥ 20 — not by total HP.
@@ -121,8 +121,7 @@ until a table looked right would have fixed the wrong thing.
   who reaches the first boss with one mangled leg wins 18 % instead of 48 % (templar / hunter / occultist / gravedigger
   25 / 16 / 12 / 17 % against 43 / 50 / 45 / 55 % whole); with a mangled weapon arm the templar and the gravedigger win 0 %.
   No rule was changed for it in pass 3. Softening it would touch items, the hero
-  sprite and the HUD (an off-hand grip, a rest that sets a limb, a cheaper field kit), so it was left for the user (the ruling is the user's: an off-hand grip, a rest that sets a limb, or a cheaper field
-  kit); until then the rest prompt and the Gate warning name the wound and what mends it. The hunter is the low origin as a starter (56 % against the first
+  sprite and the HUD (an off-hand grip, a rest that sets a limb, a cheaper field kit), so it was left for the user; until then the rest prompt and the Gate warning name the wound and what mends it. The hunter is the low origin as a starter (56 % against the first
   elite, the others 66–75 %) and the high one at level 8.
 * The escalation is a rule about the *fight*, not the player: a stalemate-prone build is ended by the dark rather than
   fixed, and the log and HUD word it slightly differently ("nothing mends" vs "Regeneration stops": vials and spells
