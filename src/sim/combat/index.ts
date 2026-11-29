@@ -421,4 +421,6 @@ export function escalation(state: CombatState): { active: boolean; damageBonus: 
 // --- descriptions for tooltips ----------------------------------------------------------------------------------
 
 export { describeSkill, describeSpell } from './describe';
+/** The hero level a depth is tuned for (ruling #958); defined once, in data/enemies. */
+export { tunedLevel } from '../../data/enemies';
 export type { ActionDescription, DescriptionLine } from './describe';
