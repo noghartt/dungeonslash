@@ -61,10 +61,13 @@ phases and ownership.
 
 - [ ] Browser playtests (headless Chrome + Cua Driver), bug bash
 - [x] Balance pass 2 landed: per-fight bands for all depths/tiers (`sim:balance`), expedition targets in band (`sim:expeditions`: first 56/63/27 survive/reach/kill, veteran boss kill 47 %, 14 % extract from depth 2), limb/kit/tome rulings
-- [~] Balance pass 2b: stalemate escalation (R5), one-leg flight, per-enemy stress cap, vital-part default tactics (≤ 8 rules) [sim-combat, sim-character]
+- [x] Balance pass 2b landed (R5 escalation, one-leg flight, per-enemy stress cap, vital-part default tactics); death economy R7, event risk R8, burial kit R6 landed
+- [~] Open balance work: per-fight stress budget, earlier/steeper R5, `tunedLevel` + under-levelled warning before descending, XP for careful routes, better expedition proxy/classifier [sim-combat, sim-world, ui-run, ui-village]
+- [ ] Human checks nobody could do: listen to the OST/SFX; real-browser session (Cua Driver needs macOS Accessibility + Screen Recording permission)
 - [x] Sealed scroll slots, death debt, flee slips past, trap rooms, never-stranded shops + burial kit, map variety (contracts 4–9)
 - [x] Playtests: play-opus (templar + occultist journeys), play-astra (stress programme, 10-expedition soak); findings routed and fixed
-- [~] tools-final: burial-kit fuzz allowance (keeps `verify --full` fuzz red), `playthrough` e2e, driver handle leak [tools]
+- [x] tools-final landed: `verify --full` ALL GREEN on main (typecheck, tests, boundaries, build, smoke, 30 e2e incl. `playthrough`, art 373 assets, audio 66 items, fuzz, expeditions)
+- [ ] tools follow-up (deferred check): R7 repayment split on `returnToVillage` after a death in `sim:fuzz` [tools]
 - [x] Cross-family code reviews of every landed branch (rev-astra, rev-sim, rev-render, rev-fable, rev-art)
 - [ ] Performance pass (boot-time sprite generation, particles)
 
