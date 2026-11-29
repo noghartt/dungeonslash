@@ -4,7 +4,7 @@
  * deaths happen. Pure and deterministic; used by expeditions.bench.test.ts and by tools' `sim:expeditions`.
  */
 import { seedRng } from '../../core/rng';
-import { ORIGINS, type OriginId, type RoomType } from '../../data/ids';
+import { ORIGINS, type DungeonId, type OriginId, type RoomType } from '../../data/ids';
 import { allocatableNodes, allocateNode, grantXp, xpToNext } from '../stats';
 import { generateItem } from '../items';
 import type { EquipSlot } from '../../data/ids';
@@ -39,14 +39,43 @@ export function healthyOnEntry(state: GameState): boolean {
 }
 
 /**
- * Why an expedition ended in death (one classifier, #914):
- *  - `boss` / `elite`: died in that room;
- *  - `healthy`: died in a standard room's fight after walking in healthy (`healthyOnEntry`) — the number #357 caps;
- *  - `greed`: died in any other room he walked into while NOT healthy (pushing on hurt, starving or in the dark);
- *  - `hazard`: everything else (traps, events, starvation and bleeding on the map, a standard room's non-fight death).
+ * Why an expedition ended in death (one classifier, #914 / #958), in this order:
+ *  - `hazard`: the step that killed was the move itself (starvation or bleeding on the way, a sprung trap, an
+ *    entry effect), whatever the room and the hero's health; also deaths between rooms;
+ *  - `boss` / `elite`: died in that room, whatever his health;
+ *  - in a standard room's fight: `underLevelled` when the hero is below the depth's tuned level − 2 (the player's
+ *    gamble, reported, not judged), else `healthy` when he walked in healthy (`healthyOnEntry`; the number #357
+ *    caps), else `greed` (pushed on while not healthy);
+ *  - any other room: `greed` when walked into while not healthy, else `hazard`.
  */
-export type DeathClass = 'boss' | 'elite' | 'healthy' | 'greed' | 'hazard';
-export const DEATH_CLASSES: readonly DeathClass[] = ['greed', 'boss', 'elite', 'healthy', 'hazard'];
+export type DeathClass = 'boss' | 'elite' | 'healthy' | 'underLevelled' | 'greed' | 'hazard';
+export const DEATH_CLASSES: readonly DeathClass[] = ['greed', 'underLevelled', 'boss', 'elite', 'healthy', 'hazard'];
+/** At tier = level ≥ tunedLevel − AT_TIER_SLACK (#958). */
+export const AT_TIER_SLACK = 2;
+
+export interface DeathFacts {
+  /** The bot action of the fatal step. */
+  action: string;
+  /** The room the hero was in ('map' = between rooms). */
+  room: RoomType | 'map';
+  /** Healthy (`healthyOnEntry`) on the step before walking into that room. */
+  healthyAtEntry: boolean;
+  heroLevel: number;
+  /** The level the depth is tuned for (sim/combat `tunedLevel`); undefined = unknown, never under-levelled. */
+  tunedLevel?: number;
+}
+
+export function classifyDeath(f: DeathFacts): DeathClass {
+  if (f.action === 'moveTo' || f.room === 'map') return 'hazard';
+  if (f.room === 'boss') return 'boss';
+  if (f.room === 'elite') return 'elite';
+  const fight = f.action === 'advanceCombat' || f.action === 'commandCombat';
+  if (f.room === 'combat' && fight) {
+    if (f.tunedLevel !== undefined && f.heroLevel < f.tunedLevel - AT_TIER_SLACK) return 'underLevelled';
+    return f.healthyAtEntry ? 'healthy' : 'greed';
+  }
+  return f.healthyAtEntry ? 'hazard' : 'greed';
+}
 
 /** One expedition, for reporters (tools' `sim:expeditions`). */
 export interface ExpeditionRun {
@@ -74,7 +103,7 @@ export interface ExpeditionStats {
   killedBoss: number;
   reachedDepth2: number;
   extractedFromDepth2: number;
-  /** Deaths of class `healthy`: a standard room's fight, entered healthy (`healthyOnEntry`). */
+  /** Deaths of class `healthy`: a standard room's fight at tier, entered healthy (`healthyOnEntry`). */
   healthyStandardDeaths: number;
   /** Deaths by class (see `DeathClass`). */
   deathClasses: Record<DeathClass, number>;
@@ -137,6 +166,8 @@ export function measureExpeditions(opts: {
   origins?: readonly OriginId[];
   /** Called with every expedition's record. */
   onRun?: (run: ExpeditionRun) => void;
+  /** The level a depth is tuned for (sim/combat `tunedLevel`, #958), for the `underLevelled` class. */
+  tunedLevel?: (dungeon: DungeonId, depth: number) => number;
 }): ExpeditionStats {
   const out: ExpeditionStats = {
     scenario: opts.scenario,
@@ -147,7 +178,7 @@ export function measureExpeditions(opts: {
     reachedDepth2: 0,
     extractedFromDepth2: 0,
     healthyStandardDeaths: 0,
-    deathClasses: { greed: 0, boss: 0, elite: 0, healthy: 0, hazard: 0 },
+    deathClasses: { greed: 0, underLevelled: 0, boss: 0, elite: 0, healthy: 0, hazard: 0 },
     deaths: 0,
     stuck: 0,
     meanLevelAtBoss: 0,
@@ -205,14 +236,8 @@ export function measureExpeditions(opts: {
           const where: RoomType | 'map' = step.action === 'moveTo' && !entered ? 'map' : roomType;
           out.deathCauses[cause] = (out.deathCauses[cause] ?? 0) + 1;
           out.deathRooms[where] = (out.deathRooms[where] ?? 0) + 1;
-          const fightDeath = step.action === 'advanceCombat' || step.action === 'commandCombat';
-          const cls: DeathClass =
-            where === 'boss' ? 'boss'
-            : where === 'map' ? 'hazard'
-            : !healthyAtEntry ? 'greed'
-            : where === 'elite' ? 'elite'
-            : where === 'combat' && fightDeath ? 'healthy'
-            : 'hazard';
+          const tuned = opts.tunedLevel?.(run.dungeon, run.depth);
+          const cls = classifyDeath({ action: step.action, room: where, healthyAtEntry, heroLevel: s.hero!.level, ...(tuned !== undefined ? { tunedLevel: tuned } : {}) });
           out.deathClasses[cls] += 1;
           if (cls === 'healthy') out.healthyStandardDeaths += 1;
           deathClass = cls;
