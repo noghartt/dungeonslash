@@ -103,10 +103,10 @@ Table ids (agreed with sim-world and sim-combat):
   `shrine_desecrated` (the spoils of a desecrated shrine: valuables and the Stolen Halo) and the save-seed secret
   `CARTRIDGE_SECRET` (seed ≡ 3 mod 7: the grey cartridge). A data test caps every unique entry at 5% of its table's
   weight and checks that each exclusive / unique base is reachable.
-* Wiring owned elsewhere: the shrine `desecrate` success effects (src/data/dungeons, sim-world) should roll
-  `shrine_desecrated` instead of `valuables_any`, and `safeRollLoot` (sim/run) should pass `seed: state.seed` for
-  the secret; until then those two drops do not occur. Balance: `sim:balance` and `sim:fuzz` unchanged (fixed
-  kits), `sim:expeditions` within noise.
+* Wiring: every shrine `desecrate` success (src/data/dungeons/rooms.ts) rolls `shrine_desecrated`, and sim/run's
+  loot calls (`safeRollLoot` from fights, rooms and `{kind:'loot'}` effects) pass `seed: state.seed`, so the
+  cartridge secret is live in one save in seven. Balance: `sim:balance` and `sim:fuzz` unchanged (fixed kits),
+  `sim:expeditions` within noise.
 
 ### Inventory (ADR 0005)
 

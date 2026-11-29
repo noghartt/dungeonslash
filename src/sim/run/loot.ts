@@ -7,8 +7,11 @@ export const LOOT_GRID_W = 8;
 export const LOOT_GRID_MIN_H = 4;
 export const LOOT_GRID_MAX_H = 24;
 
-/** rollLoot that tolerates an unknown table id (content drift): logs nothing, drops nothing. */
-export function safeRollLoot(table: LootTableId, ctx: GenContext, opts: { depth: number; light: number; magicFind: number; goldFind: number }): ItemInstance[] {
+/**
+ * rollLoot that tolerates an unknown table id (content drift): logs nothing, drops nothing. Callers pass the save's
+ * master seed (`state.seed`) so seed-secret loot entries (docs/systems/items.md "Uniques") can apply.
+ */
+export function safeRollLoot(table: LootTableId, ctx: GenContext, opts: { depth: number; light: number; magicFind: number; goldFind: number; seed?: number }): ItemInstance[] {
   try {
     return rollLoot(table, ctx, opts);
   } catch (e) {

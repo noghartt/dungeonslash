@@ -633,7 +633,8 @@ export const UNIQUE_BASE_DEFS: ItemBaseDef[] = [
     kind: 'consumable',
     size: { w: 1, h: 1 },
     consumable: {
-      usableIn: ['dungeon', 'village'],
+      // dungeon only: the buff lives on the run (rev-codex #86)
+      usableIn: ['dungeon'],
       target: 'self',
       effects: [
         { kind: 'buff', name: 'Old Blood', bonus: mods(flat('damage', 20), flat('lifesteal', 4)), fights: 3 },
