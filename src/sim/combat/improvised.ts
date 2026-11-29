@@ -7,14 +7,14 @@
  *    body still has (`IMPROVISED_RULES`).
  *  - **Off-hand grip**: a ONE-handed main-hand weapon whose arm is ruined is taken up by the other hand when that
  *    hand is usable and holds nothing; its skills keep working at `OFF_HAND_GRIP`. A two-hander with one arm
- *    left (and nothing else in the hands) is swung one-armed at `ONE_ARM_GRIP`.
+ *    left that has a full grip (not a hook; nothing else in the hands) is swung one-armed at `ONE_ARM_GRIP`.
  */
 import { IMPROVISED_SKILLS } from '../../data/ids';
 import type { BodyPartId, CreaturePartId, ImprovisedSkillId, SkillId } from '../../data/ids';
 import { IMPROVISED_RULES } from '../../data/skills';
 import type { ImprovisedNeed } from '../../data/skills';
 import type { BodyAnim, Combatant, Hero } from '../types';
-import { heroHands, heroLegs, itemBase } from './peers';
+import { heroArmGrip, heroHands, heroLegWalks, heroLegs, itemBase } from './peers';
 import { OFF_HAND_GRIP, ONE_ARM_GRIP } from './tuning';
 
 export const isImprovised = (id: string): id is ImprovisedSkillId => (IMPROVISED_SKILLS as readonly string[]).includes(id);
@@ -31,11 +31,18 @@ export function mainGrip(hero: Hero): 'main' | 'off' | 'oneArm' | 'none' {
   const hands = heroHands(hero);
   if (w.hands === 2) {
     if (hands.twoHanded) return 'main';
-    return !eq.offHand && (hands.mainHand || hands.offHand) ? 'oneArm' : 'none';
+    // One-armed, a two-hander needs an arm with a full grip (a hook holds a one-hander, never this).
+    return !eq.offHand && oneArmFor(hero) ? 'oneArm' : 'none';
   }
   if (hands.mainHand) return 'main';
   // The weapon arm is ruined: a one-hander goes to the other hand, if that hand is free and works.
   return hands.offHand && !eq.offHand ? 'off' : 'none';
+}
+
+/** The arm that swings a two-hander alone: one with a full grip, the main arm first. */
+export function oneArmFor(hero: Hero): 'armR' | 'armL' | undefined {
+  if (heroArmGrip(hero, 'armR') === 'any') return 'armR';
+  return heroArmGrip(hero, 'armL') === 'any' ? 'armL' : undefined;
 }
 
 /** The accuracy and damage a grip costs (`OFF_HAND_GRIP`, `ONE_ARM_GRIP`); undefined for the weapon's own grip. */
@@ -79,7 +86,7 @@ export function heroLimb(hero: Hero, anim: BodyAnim): BodyPartId {
     case 'stump_bash':
       return !hands.mainHand ? 'armR' : 'armL';
     case 'kick':
-      return hero.body.parts.legR.condition === 'ok' ? 'legR' : 'legL';
+      return heroLegWalks(hero, 'legR') ? 'legR' : 'legL';
     case 'off_hand':
       return 'armL';
     case 'shoulder_charge':
@@ -101,7 +108,7 @@ export function unarmedAnim(hero: Hero): BodyAnim {
  * right arm is ruined (`off`, or a two-hander one-armed in the left) is `off_hand`.
  */
 export function heroBodyAnim(hero: Hero, skillId: SkillId, bodyAnim: BodyAnim | undefined, grip: 'off' | 'oneArm' | undefined): { bodyAnim: BodyAnim; limb: BodyPartId } | undefined {
-  const leftHand = grip === 'off' || (grip === 'oneArm' && !heroHands(hero).mainHand);
+  const leftHand = grip === 'off' || (grip === 'oneArm' && oneArmFor(hero) === 'armL');
   const anim: BodyAnim | undefined = leftHand ? 'off_hand' : grip ? undefined : skillId === 'unarmed_strike' ? unarmedAnim(hero) : bodyAnim;
   return anim ? { bodyAnim: anim, limb: heroLimb(hero, anim) } : undefined;
 }

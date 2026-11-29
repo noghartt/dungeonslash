@@ -142,7 +142,7 @@ Code: `src/sim/combat/improvised.ts` (who has what), `actions.ts` (grips, recoil
 
 * **Makeshift grips** (`mainGrip(hero)`, exported). A ONE-handed main-hand weapon whose arm is ruined is taken up
   by the other hand when that hand works and holds nothing (`off`: `OFF_HAND_GRIP` −15 accuracy, ×0.8 damage). A
-  two-hander with only one arm left and nothing else in the hands is swung one-armed (`oneArm`: `ONE_ARM_GRIP`
+  two-hander with only one arm left that has a full grip (whole, or a clockwork arm; a hook holds one-handers only) and nothing else in the hands is swung one-armed (`oneArm`: `ONE_ARM_GRIP`
   −10 accuracy, ×0.75 damage). A makeshift grip strikes (its weapon's attacks, runes included) but holds no stance
   or guard (`riposte_stance`, `dig_in`). A one-hander whose other hand is full (a shield, a pistol, a catalyst)
   is out of reach: nothing is dropped or swapped in a fight.

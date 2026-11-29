@@ -44,7 +44,7 @@ disarmed depended on the attacks' strength much more.
   until the weapon is lost.
 * **Makeshift grips.** A one-handed main-hand weapon whose arm is ruined is taken up by the other hand, when that
   hand works and holds nothing (`OFF_HAND_GRIP`: −15 accuracy, ×0.8 damage). A two-hander with only one arm left
-  and nothing else in the hands is swung one-armed (`ONE_ARM_GRIP`: −10 accuracy, ×0.75 damage). A makeshift
+  that has a full grip (not a hook) and nothing else in the hands is swung one-armed (`ONE_ARM_GRIP`: −10 accuracy, ×0.75 damage). A makeshift
   grip strikes but cannot hold a stance or a guard (`riposte_stance`, `dig_in`). With `dig_in` allowed one-armed,
   the gravedigger who loses an arm mid-fight won 15–20 points more of his elite fights.
 * **Armless creatures** (`src/sim/combat/enemy-ai.ts`): a creature with arms, none of them working, drops its armed

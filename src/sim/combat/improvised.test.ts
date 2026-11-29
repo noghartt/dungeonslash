@@ -10,7 +10,7 @@ import { addWound } from '../body';
 import type { CombatEvent, Hero } from '../types';
 import { availableSkills, validateTactics } from './index';
 import { evaluateTactics } from './index';
-import { isDisarmed, improvisedSkills, mainGrip } from './improvised';
+import { heroBodyAnim, isDisarmed, improvisedSkills, mainGrip } from './improvised';
 import { actNext, eventsOf, makeHero, startFight } from './testkit';
 
 const ctx = { rng: { a: 1, b: 2, c: 3, d: 4 }, ids: { next: 90_000 } };
@@ -105,6 +105,30 @@ describe('what a body without a weapon still does', () => {
     actNext(t, t.heroC);
     const used = eventsOf(t.step(), 'skillUsed').find((e) => e.actor === t.heroC.id);
     expect(used).toMatchObject({ bodyAnim: 'off_hand', limb: 'armL' });
+  });
+
+  it('prosthetics: a hook holds a one-hander but never swings a two-hander; a peg leg kicks', () => {
+    const fit = (hero: Hero, part: 'armL' | 'armR' | 'legL' | 'legR', prosthetic?: 'hook_hand' | 'peg_leg'): Hero => {
+      hero.body.parts[part] = { hp: 0, condition: 'severed' };
+      hero.body.wounds = hero.body.wounds.filter((w) => w.part !== part);
+      hero.body.wounds.push({ id: `sev-${part}`, type: 'severed', part, roomsUntreated: 0, treated: false });
+      if (prosthetic) hero.body.prosthetics[part] = prosthetic;
+      return hero;
+    };
+    // Right hook, left arm ruined: the shovel cannot be swung at all.
+    const hooked = fit(maimed('gravedigger', ['armL']), 'armR', 'hook_hand');
+    expect(mainGrip(hooked)).toBe('none');
+    expect(improvisedSkills(hooked)).toContain('stump_bash');
+    // Right hook, left arm whole: the whole left arm swings it, and the event says so.
+    const lefty = fit(makeHero('gravedigger', { tactics: [] }), 'armR', 'hook_hand');
+    expect(mainGrip(lefty)).toBe('oneArm');
+    expect(heroBodyAnim(lefty, 'bury', undefined, 'oneArm')).toEqual({ bodyAnim: 'off_hand', limb: 'armL' });
+    // A hook takes up a one-hander in the other hand.
+    const sword = fit(maimed('templar', ['armR'], { equip: { offHand: null } }), 'armL', 'hook_hand');
+    expect(mainGrip(sword)).toBe('off');
+    // Bare-handed with no arm left, standing on a right peg: the kick is the right leg's.
+    const peg = fit(fit(maimed('templar', ['armR', 'armL']), 'legL'), 'legR', 'peg_leg');
+    expect(heroBodyAnim(peg, 'unarmed_strike', undefined, undefined)).toEqual({ bodyAnim: 'kick', limb: 'legR' });
   });
 
   it('the off-hand grip costs accuracy and damage', () => {
