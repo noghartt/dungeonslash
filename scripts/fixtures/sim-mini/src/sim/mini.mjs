@@ -159,6 +159,7 @@ const availableMoves0 = (map, pos) => (BUG === 'stuck_map' && pos === 'r1c0' ? [
 export function enterDungeon(state, dungeon) {
   if (state.run) return { ok: false, reason: 'invalid' };
   state.meta.expeditions++;
+  if (BUG.startsWith('r7') || BUG === 'pouch_return') { const pouch = state.hero.inventory.equipment.pouch; if (pouch && !pouch.contents.items.some((p) => p.item.baseId === 'gold_coins')) place(pouch.contents, item(state, 'gold_coins', 40)); } // savings in the secure pouch
   const seed = state.seed * 100 + state.meta.expeditions;
   state.run = { id: nid(state, 'r'), seed, rng: 0, dungeon, depth: 1, status: 'map', map: generateLevel(dungeon, 1, seed), position: null, room: null, light: 100, hunger: { roomsSinceMeal: 0, nextMealAt: 6, starving: false }, buffs: [], counters: { roomsEntered: 0, roomsCleared: 0, fights: 0, kills: 0, bossesKilled: 0, xpGained: 0, deepest: 1 }, seenEvents: [] };
   return { ok: true, value: [{ type: 'runStarted', dungeon, depth: 1 }] };
@@ -343,6 +344,16 @@ export function die(state, cause) {
 }
 export function returnToVillage(state) {
   if (!state.run || (state.run.status !== 'dead' && state.run.status !== 'extracted')) return { ok: false, reason: 'invalid' };
+  if (state.run.status === 'dead' && (BUG.startsWith('r7') || BUG === 'pouch_return')) { // the dead hero's secure-pouch coins are banked on the return home
+    const pouch = state.hero.inventory.equipment.pouch;
+    const coins = pouch.contents.items.filter((p) => p.item.baseId === 'gold_coins').reduce((a, p) => a + p.item.stack, 0);
+    if (coins) {
+      pouch.contents.items = pouch.contents.items.filter((p) => p.item.baseId !== 'gold_coins');
+      const repay = BUG === 'r7_return_all_debt' ? Math.min(state.village.debt ?? 0, coins) : repayOf(state.village.debt ?? 0, coins);
+      state.village.debt = (state.village.debt ?? 0) - repay;
+      state.village.gold += coins - repay;
+    }
+  }
   state.run = null;
   restock(state);
   return { ok: true, value: undefined };
