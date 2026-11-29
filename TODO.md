@@ -93,21 +93,31 @@ phases and ownership.
 - The scripted `playthrough` player (naive, no wound care) dies in both of its expeditions: the game is harsh on
   careless play by design; the measured numbers above are for a careful proxy.
 
-## Post-MVP backlog
+## Post-MVP backlog (v0.5.0)
 
-- [ ] Drowned Abbey biome (`drowned_abbey`)
-- [ ] Hirelings / party of up to 4
-- [ ] Item durability and repair
-- [ ] Permadeath mode
-- [ ] Flea-market style player-driven prices
-- [ ] Controller support, rebinding
+- [x] Drowned Abbey biome (`drowned_abbey`): creatures, the Tidebound Abbess with level-gated phases, drowning,
+      flooded rooms, 10 events, uniques, `dungeon_abbey` score and SFX; unlocks after the Cathedral's first boss (ADR 0029,
+      ADR 0017 addendum)
+- [~] Hirelings / party of up to 4 (ADR 0030): in review
+- [x] Item durability and repair (ADR 0031)
+- [x] Permadeath mode, Graveyard (ADR 0028)
+- [x] Flea-market style player-driven prices (ADR 0032)
+- [x] Controller support, rebinding (ADR 0033)
+- [x] Title: GitHub link and Changelog modal; version 0.5.0 (ADR 0028)
+
+### Open after the post-MVP round
+
+- Nobody has listened to the abbey score / SFX or played with a real gamepad (headless stub only).
+- Abbey thin margins: gravedigger −14 of the mean in L3 rooms (limit ±15), L3 boss 34 actions (limit 35); occultist
+  kills the Abbess 6 % in expeditions; flooded rooms have no upside; no abbey affixes.
+- Flea-market constants are first guesses; no multi-expedition economy measurement.
+- No smoke route into the abbey (locked on a fresh save; screenshots come from `run-abbey`).
 
 ## Open decisions (need the user)
 
 - ~~FIRST: the limb cliff.~~ DECIDED by the user: a hero who lost arms or other parts still fights with what is
   left (blunt improvised attacks, not a guaranteed success). Landed as ADR 0024; see "Known open items".
-- Death rule: default is Tarkov-style gear loss with hero survival plus the Gravedigger's debt (ADR 0007 and its
-  addendum). Permadeath as an option?
-- Single hero vs. party: MVP is a single hero.
+- ~~Death rule / permadeath~~: DECIDED, opt-in permadeath at New Hunt (ADR 0028); default unchanged.
+- ~~Single hero vs. party~~: DECIDED, hero + up to 3 hirelings (ADR 0030).
 - Camera: 2.5D side-view dioramas (Darkest Dungeon / Blasphemous) for rooms and battles, map as a DAG
   (ADR 0009). Isometric exploration would be a larger change.
