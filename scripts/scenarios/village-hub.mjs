@@ -136,7 +136,7 @@ export async function run(t) {
   await t.waitForScreen('village');
   await t.assert((await t.text('village-hero-wounds')).includes('0'), 'timed condition is not miscounted as a lasting wound');
   const condChip = await t.text('village-condition-deathsDoorRecovery');
-  await t.assert(/Death's Door Recovery/i.test(condChip) && /3r/i.test(condChip), `expected timed condition chip (got "${condChip}")`);
+  await t.assert(/Death's Door Recovery/i.test(condChip) && /3 rooms/i.test(condChip), `expected timed condition chip (got "${condChip}")`);
   await t.hover('village-condition-deathsDoorRecovery');
   await t.waitForTestId('tooltip');
   const condTip = await t.text('tooltip');

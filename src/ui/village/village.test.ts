@@ -196,32 +196,56 @@ describe('ui/village helpers', () => {
     expect(custom).toContain('Debt cannot exceed 150g.');
   });
 
-  it('projects active timed conditions from wounds and statuses without counting them as untreated wounds (#1059)', () => {
+  it('projects active timed conditions from wounds and statuses without counting them as untreated wounds (#1059, #1092)', () => {
     const s = emptyGameState(7);
     s.hero = blankHero({ name: 'Aldric', origin: 'templar' });
     s.hero.body.wounds = [
       { id: 'w_rec', type: 'deathsDoorRecovery', roomsUntreated: 0, treated: false, roomsLeft: 3 },
+      // Legacy/timerless deathsDoorRecovery stays a condition with unknown duration, never an untreated Surgeon wound
+      { id: 'w_rec_legacy', type: 'deathsDoorRecovery', roomsUntreated: 0, treated: false },
     ];
-    s.hero.statuses = [{ status: 'bleed', duration: -1, stacks: 1, potency: 4, part: 'torso' }];
+    s.hero.statuses = [
+      { status: 'bleed', duration: 2, stacks: 1, potency: 4, part: 'torso' },
+      { status: 'blight', duration: -1, stacks: 1, potency: 3, part: 'torso' },
+    ];
 
     const conds = heroConditions(s.hero);
-    expect(conds).toHaveLength(2);
+    expect(conds).toHaveLength(4);
     expect(conds[0]).toMatchObject({
       id: 'deathsDoorRecovery',
       name: "Death's Door Recovery",
       duration: '3 rooms left',
-      shortDuration: '3r',
+      shortDuration: '3 rooms',
       positive: false,
     });
     expect(conds[0]!.effects.length).toBeGreaterThan(0);
+
     expect(conds[1]).toMatchObject({
-      id: 'bleed',
-      duration: 'Until treated',
+      id: 'deathsDoorRecovery',
+      name: "Death's Door Recovery",
+      duration: null,
+      shortDuration: null,
       positive: false,
     });
-    expect(conds[1]!.effects.some((e) => e.includes('4'))).toBe(true);
 
-    // Timed condition alone does NOT trigger untreated-wound notices or Surgeon alerts
+    // Finite status counts down per room outside combat (never "/ turn" or "turns left")
+    expect(conds[2]).toMatchObject({
+      id: 'bleed',
+      duration: '2 rooms left',
+      shortDuration: '2 rooms',
+      positive: false,
+    });
+    expect(conds[2]!.effects.join(' ')).not.toMatch(/turn/i);
+
+    // Persistent status with duration -1 lasts until treated
+    expect(conds[3]).toMatchObject({
+      id: 'blight',
+      duration: 'Until treated',
+      shortDuration: null,
+      positive: false,
+    });
+
+    // Timed conditions (with or without roomsLeft) do NOT trigger untreated-wound notices or Surgeon alerts
     expect(buildVillageNotices(s).find((n) => n.id === 'wounds')).toBeUndefined();
     expect(buildingAlert(s, 'surgeon')).toBeNull();
   });

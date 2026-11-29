@@ -1,7 +1,8 @@
 /**
- * Active timed conditions on a hero (GDD §4.1–§4.2, #1059): projects timed wounds (`roomsLeft !== undefined`,
- * such as `deathsDoorRecovery`) and active `hero.statuses` directly from `src/data/body`, `src/data/skills`
- * and `sim/stats.formatBonus` — zero rules duplicated in UI.
+ * Active timed conditions on a hero (GDD §4.1–§4.2, #1059): projects timed wounds (`roomsLeft !== undefined` or
+ * `deathsDoorRecovery`, matching `sim/run/flow.ts` & `ui/character/body-tab.tsx`) and active `hero.statuses`
+ * (room-based duration per `sim/body/modifiers.ts:tickPersistentStatuses`) directly from `src/data/body`,
+ * `src/data/skills` and `sim/stats.formatBonus` — zero rules duplicated in UI.
  */
 import { getWoundDef } from '../../data/body';
 import { getStatusDef } from '../../data/skills';
@@ -14,14 +15,20 @@ export interface HeroConditionInfo {
   readonly name: string;
   readonly description: string;
   readonly effects: readonly string[];
-  /** Human-readable remaining duration ("3 rooms left", "2 turns left", "Until treated"), or null. */
+  /** Human-readable remaining duration ("3 rooms left", "Until treated"), or null when unknown/unbounded. */
   readonly duration: string | null;
-  /** Compact chip suffix ("3r", "2t"), or null. */
+  /** Compact chip suffix ("3 rooms", "1 room"), or null. */
   readonly shortDuration: string | null;
   readonly positive: boolean;
 }
 
-/** True for timed conditions stored in `hero.body.wounds` (e.g. `deathsDoorRecovery`, or any wound with `roomsLeft`). */
+function formatRooms(n: number): { duration: string; shortDuration: string } {
+  const rooms = Math.max(0, Math.floor(n));
+  const unit = rooms === 1 ? 'room' : 'rooms';
+  return { duration: `${rooms} ${unit} left`, shortDuration: `${rooms} ${unit}` };
+}
+
+/** Canonical timed-condition predicate matching `sim/run` (`RunSummary.conditions`) and `ui/character` Body tab. */
 export function isTimedCondition(w: Wound): boolean {
   return w.roomsLeft !== undefined || w.type === 'deathsDoorRecovery';
 }
@@ -33,15 +40,15 @@ export function heroConditions(hero: Hero): HeroConditionInfo[] {
   for (const w of hero.body.wounds) {
     if (!isTimedCondition(w)) continue;
     const def = getWoundDef(w.type);
-    const rooms = w.roomsLeft !== undefined ? Math.max(0, Math.floor(w.roomsLeft)) : null;
+    const timing = w.roomsLeft !== undefined ? formatRooms(w.roomsLeft) : null;
     out.push({
       key: `wound:${w.id}`,
       id: w.type,
       name: def.name,
       description: def.description,
       effects: formatBonus(def.bonus),
-      duration: rooms !== null ? `${rooms} room${rooms === 1 ? '' : 's'} left` : null,
-      shortDuration: rooms !== null ? `${rooms}r` : null,
+      duration: timing?.duration ?? null,
+      shortDuration: timing?.shortDuration ?? null,
       positive: false,
     });
   }
@@ -49,24 +56,15 @@ export function heroConditions(hero: Hero): HeroConditionInfo[] {
   for (let i = 0; i < hero.statuses.length; i++) {
     const st = hero.statuses[i]!;
     const def = getStatusDef(st.status);
-    const effects = def.bonus ? [...formatBonus(def.bonus)] : [];
-    const totalPotency = Math.max(0, Math.round(st.potency * st.stacks));
-    if (def.tickDamage && totalPotency > 0) effects.push(`${totalPotency} ${def.tickDamage} / turn`);
-    if (def.tickHeal && totalPotency > 0) effects.push(`+${totalPotency} HP / turn`);
-    const duration =
-      st.duration > 0
-        ? `${st.duration} turn${st.duration === 1 ? '' : 's'} left`
-        : def.persistent
-          ? 'Until treated'
-          : null;
+    const timing = st.duration > 0 ? formatRooms(st.duration) : null;
     out.push({
       key: `status:${st.status}:${i}`,
       id: st.status,
       name: st.stacks > 1 ? `${def.name} ×${st.stacks}` : def.name,
       description: def.description,
-      effects,
-      duration,
-      shortDuration: st.duration > 0 ? `${st.duration}t` : null,
+      effects: def.bonus ? formatBonus(def.bonus) : [],
+      duration: timing ? timing.duration : def.persistent ? 'Until treated' : null,
+      shortDuration: timing?.shortDuration ?? null,
       positive: def.positive,
     });
   }

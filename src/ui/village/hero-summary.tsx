@@ -148,7 +148,7 @@ export function HeroSummary({ hero, village, gore = 'full' }: HeroSummaryProps) 
               tabIndex={0}
             >
               {c.name}
-              {c.shortDuration ? ` (${c.shortDuration})` : ''}
+              {c.shortDuration ? ` · ${c.shortDuration}` : ''}
             </span>
           </Tooltip>
         ))}
