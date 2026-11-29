@@ -106,7 +106,8 @@ describe('battle HUD words', () => {
     expect(escalationTag(at(15))).toMatchObject({ state: 'soon', label: 'Patience', left: 5, of: 5 });
     expect(escalationTag(at(19))).toMatchObject({ state: 'soon', label: 'Patience', left: 1 });
     expect(escalationTag(at(19))?.label).not.toMatch(/\d/);
-    expect(escalationTag(at(19))?.note).toMatch(/^In 1 of your own turns \(your 20th\)/);
+    expect(escalationTag(at(19))?.note).toMatch(/^In 1 of your own turns every blow/);
+    expect(escalationTag(at(19))?.note).not.toMatch(/\d\d/);
     expect(escalationTag(at(20, 0.1))).toMatchObject({ state: 'active', label: 'All blows +10%', title: 'The dark loses patience' });
     expect(escalationTag(at(23, 0.4))?.label).toBe('All blows +40%');
     expect(escalationTag(at(23, 0.4))?.note).toMatch(/40% harder.*Nothing regenerates/);

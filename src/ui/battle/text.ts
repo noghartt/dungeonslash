@@ -209,13 +209,8 @@ export function escalationTag(e: Escalation | null): { state: 'active' | 'soon';
     left,
     of: ESCALATION_WARN_TURNS,
     title: 'The dark grows restless',
-    note: `In ${left} of your own turns (your ${ordinal(e.startsAtTurn)}) every blow starts to land harder, yours and theirs, and nothing regenerates. End it, or run.`,
+    note: `In ${left} of your own turns every blow starts to land harder, yours and theirs, and nothing regenerates. End it, or run.`,
   };
-}
-
-function ordinal(n: number): string {
-  const tail = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
-  return `${n}${tail}`;
 }
 
 /** CSS modifier of a log line. */
