@@ -188,8 +188,13 @@ export function altar(k: number, t: number): FpSprite {
     if (py >= fBot) return Math.floor(px) % 2 ? G[3]! : G[2]!; // fringe
     if (Math.abs(u - 0.12) < 0.025 || Math.abs(u - 0.88) < 0.025) return py % 3 ? G[3]! : G[4]!;
     if (py < fTop + Math.max(2, 0.03 * k)) return G[3]!;
-    const fold = Math.sin(u * Math.PI * 6) * 0.6;
-    return tone('blood', 4 + fold - (u > 0.9 ? 0.8 : 0) + (u < 0.05 ? 0.6 : 0), px, py, 0.4);
+    const fold = Math.sin(u * Math.PI * 6) * 0.85;
+    // Repeating ogival pomegranates in the woven damask. The gold runs only along one flank;
+    // the rest disappears into the folds instead of reading as a tiled overlay.
+    const warp = (u * 11) % 1, weft = ((py-fTop) / (0.108*k) + 0.16*Math.sin(6*Math.PI*u)) % 1;
+    const bud = Math.abs(warp-.5)*1.7 + Math.abs(weft-.55)*1.2;
+    if (u > .18 && u < .82 && bud > .42 && bud < .53 && fold > -.45) return warp < .5 && weft < .55 ? R[4]! : BL[2]!;
+    return tone('blood', 3.45 + fold - (u > 0.9 ? 0.8 : 0) + (u < 0.05 ? 0.6 : 0), px, py, 0.25);
   });
   eyeSigil(g, x, Math.round((fTop + fBot) / 2 - 0.02 * k), Math.max(4, 0.09 * k), G[4]!, S[0]!, BL[6]!);
   // the blood: spilled from the overturned chalice across the mensa, over its moulded lip, soaked dark into the

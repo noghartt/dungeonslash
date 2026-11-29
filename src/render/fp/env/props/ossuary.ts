@@ -611,6 +611,17 @@ function chestBody(c: PropCanvas, seed: number): void {
     c.g.set(x, Math.round(yb) - 1, ST[2]!);
   }
   for (const x0 of [xl, xr - sw]) for (let y = Math.round(yt); y < yb; y++) for (let i = 0; i < sw; i++) c.g.set(Math.round(x0) + i, y, i === 0 && x0 === xl ? ST[6]! : i === sw - 1 ? ST[2]! : ST[4]!);
+  // Hammered palmettes around the lock: paired brass leaves with a punched eye at each tip.
+  for (const side of [-1, 1]) {
+    const x = (u: number) => Math.round(c.X(side * u));
+    const z = (u: number) => Math.round(c.Y(u));
+    for (const i of [0, 1, 2]) {
+      const u = 0.047 + i * 0.026, h = 0.06 + i * 0.017;
+      c.g.line(x(u - 0.012), z(h), x(u + 0.016), z(h + 0.016), G[2]!);
+      c.g.line(x(u), z(h + 0.004), x(u + 0.009), z(h + 0.038), G[4]!);
+      c.g.line(x(u + 0.009), z(h + 0.038), x(u + 0.022), z(h + 0.048), G[5]!);
+    }
+  }
   // side handles
   for (const [x0, dir] of [[xl, -1], [xr, 1]] as const) {
     const hy = c.Y(0.13);
@@ -685,6 +696,17 @@ export function treasureChestOpen(k: number, t: number): FpSprite {
       const x = Math.round(c.X(u * (0.96 + ((lb - y) / k) * 0.0)) - sw / 2 + i);
       if (g.get(x, y) >>> 24) g.set(x, y, i === 0 ? ST[5]! : ST[2]!);
     }
+  }
+  // An ivory folding reliquary let into the underside, its two praying saints facing the latch.
+  for (const side of [-1, 1]) {
+    const x = (u: number) => Math.round(c.X(u * side)), z = (u: number) => Math.round(c.Y(u));
+    const arch = [[0.017,0.33],[0.017,0.447],[0.04,0.491],[0.079,0.526],[0.118,0.488],[0.133,0.45],[0.133,0.33]] as const;
+    g.fillPolygon(arch.map(([u,h])=>[x(u),z(h)] as const), BL[1]!);
+    g.polyline(arch.map(([u,h])=>[x(u),z(h)] as const),G[3]!);
+    g.fillPolygon([[x(.046),z(.343)],[x(.062),z(.426)],[x(.082),z(.44)],[x(.101),z(.403)],[x(.115),z(.343)]], B[3]!);
+    g.line(x(.077),z(.418),x(.042),z(.435),B[5]!);g.line(x(.072),z(.402),x(.064),z(.348),B[2]!);
+    g.fillEllipse(x(.077)-k*.015,z(.469),Math.max(2,k*.03),Math.max(2,k*.04),G[4]!);
+    g.set(x(.069),z(.45),B[5]!);
   }
   chestBody(c, seed);
   // inside: the far wall's top edge and the heap of gold mounding over the rim
@@ -801,10 +823,11 @@ export function shrine(k: number, t: number): FpSprite {
     else if (v > 0.58) {
       // sleeves falling from the shoulders to the joined hands: diagonal folds
       const d = Math.abs(u) - (0.74 - v) * 3;
-      t += Math.sin(d * 9) * 0.6;
+      t += Math.sin(d * 11) > .22 ? 1.1 : -1.6;
     } else {
       // robe below the hands: long vertical folds
-      t += Math.sin((u * 2.4 + v * 0.3) * Math.PI) * 0.75;
+      const pleat = Math.sin((u * 3.35 + v * 1.6) * Math.PI);
+      t += pleat > .75 ? 1.1 : pleat < -.3 ? -1.65 : -.2;
     }
     if (u > 0.84) t -= 1;
     if (u < -0.88) t += 0.6;
@@ -813,17 +836,17 @@ export function shrine(k: number, t: number): FpSprite {
   // the hood's opening: shadowed, the pale downcast face in it
   const fy = c.Y(0.835);
   const fw = Math.max(2, 0.034 * k);
-  c.fill(x - fw * 1.3, fy - fw * 1.4, x + fw * 1.3, fy + fw * 1.4, (px, py) => Math.hypot((px - x) / (fw * 1.25), (py - fy) / (fw * 1.35)) < 1, () => S[3]!);
-  c.fill(x - fw, fy - fw, x + fw, fy + fw * 1.25, (px, py) => Math.hypot((px - x) / fw, (py - fy - fw * 0.15) / (fw * 1.1)) < 1, (px, py) => tone('stone', px < x ? 7.6 : 6.6, px, py, 0.3));
+  c.fill(x - fw * 1.3, fy - fw * 1.4, x + fw * 1.3, fy + fw * 1.4, (px, py) => Math.hypot((px - x) / (fw * 1.25), (py - fy) / (fw * 1.35)) < 1, () => S[1]!);
+  c.fill(x - fw, fy - fw, x + fw, fy + fw * 1.25, (px, py) => Math.hypot((px - x) / fw, (py - fy - fw * 0.44) / (fw * .76)) < .85, (px, py) => tone('stone', px < x ? 7.6 : 6.6, px, py, 0.3));
   // closed eyes and the tears: blood running from them down the cheeks, the robe stained below
   const ey = Math.round(fy);
   for (const dx of [-0.42, 0.42]) {
     const ex = Math.round(x + dx * fw);
     g.set(ex, ey, S[3]!);
     if (fw > 3) g.set(ex + (dx < 0 ? -1 : 1), ey, S[4]!);
-    const run = Math.round((dx < 0 ? 0.3 : 0.22) * k);
+    const run = Math.round((dx < 0 ? 0.137 : 0.085) * k);
     for (let q = 1; q < run; q++) {
-      const px = ex + (q > fw * 1.5 ? (dx < 0 ? -1 : 1) : 0);
+      const px = ex + Math.round(Math.sin(q / k * 20) * dx * .023*k);
       g.set(px, ey + q, q < fw * 2 ? BL[6]! : q < run - 3 ? BL[4]! : BL[3]!);
     }
   }

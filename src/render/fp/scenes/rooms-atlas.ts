@@ -1,0 +1,344 @@
+// Traversable room dioramas. The floor, ribs, furniture, light pools and tide marks all share the raycast camera.
+import { ROOM_TYPES, type RoomType } from '../../../data/ids';
+import { PixelBuffer } from '../../pixel/buffer';
+import { LIGHT, type RGB } from '../../pixel/light';
+import { PAL } from '../../pixel/palette';
+import { hash3 } from '../../pixel/prng';
+import { FACING, FOG, buildFpMap, type FpCamera, type FpLightEx, type FpMap } from '../core';
+import { aged, moonGrate } from '../env/weathering';
+import { abbeyTextures } from '../env/abbey';
+import { TEX, type FpDecals } from '../types';
+import { cathedralTex, ossuaryTex } from './assets';
+import { lightShaft } from './dressing';
+import { Stage } from './kit';
+import { carving, choirScreen, type Carving } from './rooms-carvings';
+import type { FpSceneDef } from './scene';
+
+export const PLACE_BIOMES = ['ossuary', 'crimson_cathedral', 'drowned_abbey'] as const;
+export type PlaceBiome = (typeof PLACE_BIOMES)[number];
+export const PLACE_CAMERA: FpCamera = { x: 1.35, y: 3.5, angle: FACING.e, horizon: 151 };
+export const placeFog = (b: PlaceBiome) => ({
+  ...FOG.ossuary,
+  start: 2.6,
+  end: 7.9,
+  max: 0.88,
+  color: b === 'crimson_cathedral' ? PAL.violet[1]! : PAL.night[2]!,
+});
+const maps = new Map<string, FpMap>();
+const length: Record<RoomType, number> = {
+  combat: 8,
+  elite: 8,
+  treasure: 6,
+  curio: 7,
+  trap: 8,
+  shrine: 7,
+  rest: 6,
+  merchant: 7,
+  event: 8,
+  exit: 8,
+  boss: 9,
+};
+function placeMap(b: PlaceBiome, r: RoomType) {
+  const key = `${b}:${r}`,
+    old = maps.get(key);
+  if (old) return old;
+  const o = ossuaryTex(),
+    c = cathedralTex(),
+    a = abbeyTextures(),
+    oss = b === 'ossuary',
+    cat = b === 'crimson_cathedral';
+  const wall = oss ? o.wall : cat ? c.wall : [a.limpet_course, a.tidal_ashlar],
+    window = oss ? o.loculi : cat ? c.window : [a.limpet_course, a.choir_grille];
+  const apse = oss ? (r === 'exit' || r === 'treasure' ? o.door : o.niche) : cat ? c.apse : window,
+    pier = oss ? o.bones : cat ? c.column : [a.limpet_course, a.tidal_ashlar];
+  const w = length[r],
+    rows = Array.from({ length: 7 }, (_, y) =>
+      Array.from({ length: w + 1 }, (_, x) => {
+        if (x === 0 || y === 0 || y === 6) return '#';
+        if (x === w) return y === 3 ? 'A' : y % 2 === 0 ? 'P' : 'W';
+        if (y === 1 || y === 5) {
+          if (x === 2 || x === w - 2) return 'P';
+          if (x % 2 === 1) return 'W';
+          if (r !== 'boss' && r !== 'shrine' && r !== 'event') return '#';
+        }
+        if (r === 'exit' && x === w - 1 && y === 3) return 'u';
+        if (x === w - 1 && y === 4) return 'o';
+        return y === 3 ? 'c' : '.';
+      }).join(''),
+    );
+  const floor = aged(oss ? o.floor : cat ? c.floor : a.flooded_flags, cat ? 2 : 1),
+    ceiling = aged(oss ? o.ceiling : cat ? c.ceiling : a.cistern_vault, 2);
+  const map = buildFpMap({
+    rows,
+    legend: {
+      '#': { wall: wall.map((t) => aged(t, 2, true)) },
+      P: { wall: pier.map((t) => aged(t, 2, true)) },
+      W: { wall: window.map((t) => aged(t, 1, true)) },
+      A: { wall: apse },
+      c: { floor: cat ? aged(c.channel, 1) : floor },
+      o: { ceiling: moonGrate(ceiling) },
+      u: { ceiling: null },
+    },
+    floor,
+    ceiling,
+    wallHeight: oss ? 1.75 : cat ? 2.75 : 2,
+  });
+  maps.set(key, map);
+  return map;
+}
+const titles: Record<RoomType, string> = {
+  combat: 'Watch of the condemned',
+  elite: 'Carcer of the iron judge',
+  treasure: 'Confiscated tithes',
+  curio: 'Scriptorium of erased names',
+  trap: 'The stake gallery',
+  shrine: 'Our Lady of the last vigil',
+  rest: 'The pilgrim’s shelter',
+  merchant: 'The pawnbroker’s bench',
+  event: 'Office of the dead',
+  exit: 'Gate of absolution',
+  boss: 'Throne of the last sacrament',
+};
+export interface PlaceState {
+  heroColor?: RGB;
+  /** cumulative blood, normalized 0..1 */ gore?: number;
+}
+const decalCache = new Map<string, FpDecals>();
+type Footprint = readonly [x: number, y: number, radius: number];
+function grounded(st: Stage, key: string, blood: number, footprints: readonly Footprint[]) {
+  const band = Math.round(Math.max(0, Math.min(1, blood)) * 4),
+    k = `${key}:${band}`;
+  const saved = decalCache.get(k);
+  if (saved) {
+    st.decals = saved;
+    return;
+  }
+  const f = new PixelBuffer(st.map.w * TEX, st.map.h * TEX);
+  // Wall/floor creases in world coordinates, so the vanishing point and parallax stay correct.
+  const m = st.map;
+  for (let cy = 1; cy < m.h - 1; cy++)
+    for (let cx = 1; cx < m.w - 1; cx++) {
+      const at = cy * m.w + cx;
+      if (m.walls[at]) continue;
+      const tx = cx * TEX,
+        ty = cy * TEX;
+      if (m.walls[at - m.w]) f.fillRect(tx, ty, TEX, 3, PAL.night[1]!);
+      if (m.walls[at + m.w]) f.fillRect(tx, ty + TEX - 3, TEX, 3, PAL.night[1]!);
+      if (m.walls[at + 1]) f.fillRect(tx + TEX - 3, ty, 3, TEX, PAL.night[1]!);
+    }
+  // Wax and ochre sediment catch the warm candle light; on the tidal floor this breaks into ripples.
+  const candle = footprints[1]!,
+    wet = key.startsWith('drowned');
+  for (let dx = -24; dx <= 22; dx++)
+    for (let dy = -27; dy <= 27; dy++) {
+      const r = (dx / 24) ** 2 + (dy / 27) ** 2,
+        n = hash3(dx >> 2, dy >> 1, 4) % 10;
+      if (r + n * 0.045 < 0.91 && (wet ? (dx + 51) % 6 < 2 : n < 7))
+        f.set(candle[0] * TEX + dx, candle[1] * TEX + dy, PAL.rust[r < 0.46 ? 4 : 2]!);
+    }
+  for (let i = 0; i < band * 7; i++) {
+    const cx = 2 * TEX + (hash3(i, 6, 4) % ((st.map.w - 4) * TEX)),
+      cy = 3 * TEX + (hash3(i, 2, 9) % TEX);
+    const rx = 5 + (hash3(i, 4, 9) % 13),
+      ry = 3 + (hash3(i, 2, 5) % 8);
+    for (let y = -ry; y <= ry; y++)
+      for (let x = -rx; x <= rx; x++) {
+        const v = (x / rx) ** 2 + (y / ry) ** 2 + (hash3(x >> 1, y >> 1, i) % 20) * 0.012;
+        if (v < 1)
+          f.set(
+            cx + x,
+            cy + y,
+            PAL.blood[v > 0.85 ? 2 : y === -Math.floor(ry * 0.65) && Math.abs(x) < 2 ? 7 : y < 0 && v > 0.63 ? 5 : 3]!,
+          );
+      }
+  }
+  // Fixed footprints, not animated sprite bounds: cached decals are independent of first render time.
+  for (const [x, y, rx] of footprints) {
+    const sx = x * TEX,
+      sy = y * TEX;
+    f.fillEllipse(sx - rx * 0.45, sy - rx - 2, rx * 0.94, 2 * rx + 4, PAL.night[1]!);
+    f.fillEllipse(sx - rx * 0.24, sy - rx, rx * 0.59, 2 * rx, PAL.stone[1]!);
+  }
+  st.decals = { floor: f };
+  if (decalCache.size >= 18) decalCache.delete(decalCache.keys().next().value!);
+  decalCache.set(k, st.decals);
+}
+export function stagePlace(b: PlaceBiome, r: RoomType, light: number, tMs: number, state: PlaceState = {}): Stage {
+  const map = placeMap(b, r),
+    st = new Stage(map, PLACE_CAMERA, light, tMs),
+    end = length[r] - 0.64,
+    y = 3.5;
+  const oss = b === 'ossuary',
+    cat = b === 'crimson_cathedral',
+    tide = !oss && !cat,
+    h = map.wallHeight;
+  st.hero(state.heroColor ?? LIGHT.lantern, { power: 0.45 });
+  const object = (id: Carving, x: number, lane = 0) => st.put((p) => carving(id, p, h * 100), x, y + lane);
+  const arch = (x: number) => st.put((p) => choirScreen(p, cat ? 'rust' : oss ? 'stone' : 'teal', Math.min(220, h * 100)), x, y);
+  const debrisLane = ROOM_TYPES.indexOf(r) % 2 ? -1.05 : 1.07;
+  object('fallen_masonry', 3.53, debrisLane);
+  arch(3.05);
+  arch(end - 0.15);
+  // Each church has a different liturgical focus, framing the room's own activity.
+  if (tide && r !== 'boss') object('tide_bell', end, 0.89);
+  if (cat) st.prop('banner', end + 0.4, y + 0.92, h - 0.18);
+  if (oss) st.prop('coffin_upright', end, y + 0.91);
+  const x = Math.min(4.28, end - 1.15);
+  switch (r) {
+    case 'combat':
+      st.prop('coffin_broken', x, y - 0.67);
+      st.prop('bone_pile', x + 0.4, y + 0.48);
+      break;
+    case 'elite':
+      st.prop('gibbet', x + 0.3, y - 0.52, h);
+      object('stake_bed', x + 0.3, 0.58);
+      break;
+    case 'treasure':
+      st.prop('chest_open', x, y);
+      st.prop('coin_pile', x - 0.24, y - 0.28);
+      st.prop('chalice', x - 0.31, y + 0.32);
+      st.prop('chest', end, y - 0.75);
+      break;
+    case 'curio':
+      object('scriptorium', x);
+      object('scriptorium', end, -0.98);
+      st.prop('skull', x - 0.16, y - 0.36, 1.12);
+      break;
+    case 'trap':
+      for (let i = 0; i < 3; i++) object('stake_bed', x - 0.45 + i * 0.83, i % 2 ? 0.51 : -0.51);
+      st.prop('hook', x + 0.3, y, h - 0.18);
+      break;
+    case 'shrine':
+      st.fixture('weeping_saint', x + 0.25, y, 0, { guttering: true });
+      st.prop('blood_bowl', x - 0.16, y - 0.57);
+      break;
+    case 'rest':
+      st.flame('campfire', x, y - 0.22, 0, { pot: true, power: 1.4 });
+      st.prop('bedroll', x + 0.15, y + 0.56);
+      st.prop('ration', x - 0.33, y + 0.42);
+      break;
+    case 'merchant':
+      st.prop('pew', x, y);
+      st.prop('ration', x, y - 0.2, 0.39);
+      st.prop('coin_pile', x, y + 0.27, 0.4);
+      object('scriptorium', end, -0.48);
+      break;
+    case 'event':
+      st.prop('coffin_lying', x, y);
+      st.prop('censer', x + 0.1, y + 0.45, h - 0.25);
+      st.fixture('candelabra', x + 0.24, y - 0.66);
+      break;
+    case 'exit':
+      object('pilgrim_ladder', end + 0.12, 0.25);
+      st.prop('candelabra', end, y - 0.67);
+      break;
+    case 'boss':
+      if (tide) object('tide_bell', x + 1.1);
+      else st.fixture('altar', x + 1.1, y, 0, { guttering: true, power: 1.2 });
+      st.prop('blood_bowl', x, y - 0.65);
+      st.prop('gibbet', x + 0.6, y + 0.75, h);
+      break;
+  }
+  st.fixture('candle_cluster', x - 0.12, y + (r === 'rest' ? 0.81 : -0.82), 0, { seed: 4, index: 0, guttering: true });
+  st.sconce(end + 0.59, y - 0.74, 0.69, { seed: 4, power: 0.78 });
+  if (light > 25) {
+    const spill: FpLightEx = {
+      x: end + 0.05,
+      y: y - 0.74,
+      z: 0.93,
+      radius: 1.6,
+      color: [1.4, 0.93, 0.56],
+      intensity: 1.85,
+      falloff: 1.45,
+      shadow: false,
+    };
+    st.lights.push(spill);
+    if (r === 'boss') st.lights.push({ x: x + 0.76, y, z: 0.66, radius: 1.8, color: LIGHT.candle, intensity: 2.1 });
+  }
+  const rayY = y + 0.32;
+  st.put((p) => lightShaft(p, h, -0.67, cat ? 'blood' : 'moon'), end + 0.12, rayY, 0, { emissive: true, alpha: 0.44 });
+  st.lights.push({
+    x: end - 0.9,
+    y: rayY,
+    z: 0.78,
+    color: cat ? LIGHT.blood : tide ? LIGHT.ghost : LIGHT.moon,
+    radius: 2.2,
+    intensity: 1.65,
+  });
+  st.fog({ x0: 4, y0: y - 1.2, x1: end, y1: y + 1.2 }, 4, 31, { strength: 0.55, z: 0.09 });
+  const contacts: Record<RoomType, Footprint[]> = {
+    combat: [
+      [x, y - 0.67, 28],
+      [x + 0.4, y + 0.48, 16],
+    ],
+    elite: [[x + 0.3, y + 0.58, 34]],
+    treasure: [
+      [x, y, 17],
+      [x - 0.24, y - 0.28, 8],
+      [x - 0.31, y + 0.32, 4],
+      [end, y - 0.75, 16],
+    ],
+    curio: [
+      [x, y, 31],
+      [end, y - 0.98, 31],
+    ],
+    trap: [0, 1, 2].map((i) => [x - 0.45 + i * 0.83, y + (i % 2 ? 0.51 : -0.51), 34] as const),
+    shrine: [
+      [x + 0.25, y, 16],
+      [x - 0.16, y - 0.57, 7],
+    ],
+    rest: [
+      [x, y - 0.22, 19],
+      [x + 0.15, y + 0.56, 26],
+      [x - 0.33, y + 0.42, 9],
+    ],
+    merchant: [
+      [x, y, 27],
+      [end, y - 0.48, 31],
+    ],
+    event: [
+      [x, y, 28],
+      [x + 0.24, y - 0.66, 8],
+    ],
+    exit: [[end, y - 0.67, 8]],
+    boss: [
+      [x + 1.1, y, 36],
+      [x, y - 0.65, 7],
+    ],
+  };
+  grounded(st, `${b}:${r}`, state.gore ?? 0, [
+    [end, y + 0.91, tide ? 29 : oss ? 13 : 3],
+    [x - 0.12, y + (r === 'rest' ? 0.81 : -0.82), 8],
+    [3.53, y + debrisLane, 25],
+    ...contacts[r],
+  ]);
+  return st;
+}
+export const AMBIENCE_STUDIES: FpSceneDef[] = (
+  [
+    ['witchlight', 25, LIGHT.ghost, 0.35],
+    ['blood_lantern', 77, LIGHT.blood, 1],
+    ['cold_wick', 0, LIGHT.moon, 0],
+  ] as const
+).map(([id, light, heroColor, gore]) => ({
+  id: `abbey_${id}`,
+  label: `Abbey crossing · ${id.replaceAll('_', ' ')} · light ${light}`,
+  animated: false,
+  compose(t) {
+    return {
+      scene: stagePlace('drowned_abbey', 'combat', light, t, { heroColor, gore }).scene(placeFog('drowned_abbey')),
+      overlay() {},
+    };
+  },
+}));
+export const ATLAS_SCENES: FpSceneDef[] = PLACE_BIOMES.flatMap((b) =>
+  ROOM_TYPES.map((r) => ({
+    id: `${b}_${r}`,
+    label: `${b.replaceAll('_', ' ')} · ${titles[r]}`,
+    animated: false,
+    compose(t: number) {
+      const st = stagePlace(b, r, 55, t, { gore: ['elite', 'trap', 'boss'].includes(r) ? 0.85 : 0.09 });
+      return { scene: st.scene(placeFog(b)), overlay() {} };
+    },
+  })),
+);
