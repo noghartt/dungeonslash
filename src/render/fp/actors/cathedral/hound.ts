@@ -160,6 +160,12 @@ function paintHound(p: Painter, f: Frame, hp: HP): void {
       p.ball(M.meat, -6.5, chestY + 6, 2.5, 3.5, { mid: 2 });
       // belly line with guts if opened
       if (g.torso === 'mangled') gore.disembowel(p, 0, chestY + 6, chestY + 13, 7, -1);
+      // gashes as its hit points drop
+      const spots: [number, number, number][] = [[-5, -2, 0.6], [6, 4, -0.5], [-2, 8, 0.4], [7, -4, 0.7], [-8, 5, -0.3], [2, 0, -0.8]];
+      for (let k = 0; k < g.cuts; k++) {
+        const [cx, cy, sl] = spots[k]!;
+        gore.cut(p, [cx - 2, chestY + cy - sl * 2], [cx + 2, chestY + cy + sl * 2], 0.6, k);
+      }
       // forelegs: planted wide (or a stump, or broken)
       for (const [i, lift] of [[0, hp.fl], [1, hp.fr]] as const) {
         const s = i === 0 ? -1 : 1;
