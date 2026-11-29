@@ -376,7 +376,7 @@ function drawSide(i: SideIn): SideOut {
     // drawn under the arm: only into empty pixels
     const under: FxTarget = { buf: new PixelBuffer(res.buf.w, res.buf.h), emissive: new Uint8Array(res.buf.w * res.buf.h) };
     if (fade) smear(under, segs, el ? el[4]! : PAL.steel[6]!, el ? el[4]! : PAL.steel[6]!, el ? el[3]! : PAL.steel[5]!, 0.62);
-    else smear(under, segs, el ? el[6]! : PAL.steel[8]!, el ? el[5]! : PAL.steel[7]!, el ? el[4]! : PAL.steel[6]!);
+    else smear(under, segs, el ? el[6]! : PAL.steel[8]!, el ? el[4]! : PAL.steel[6]!, el ? el[3]! : PAL.steel[5]!);
     const d = res.buf.data;
     for (let k = 0; k < d.length; k++) {
       if (!(d[k]! >>> 24) && under.buf.data[k]! >>> 24) {
@@ -865,6 +865,11 @@ export function idlePoses(ap: HeroAppearance, stance: 'explore' | 'fight' = 'exp
   const hurt = (st: string): ArmPose | null => (st === 'mangled' ? { ...IDLE.empty, at: [15, -12.5, 46], elbow: [34, -34, 26], hand: POSE.limp } : st === 'bandaged' ? { ...IDLE.empty, at: [15, -12.5, 46], elbow: [34, -34, 26], hand: blendPose(POSE.open, POSE.fist, 0.4) } : null);
   main = hurt(ap.arms.main.state) ?? main;
   off = hurt(ap.arms.off.state) ?? off;
+  // an empty hook or clockwork hand is carried in view like a weapon (it is one)
+  // (turned so the hook's curl lies in the picture plane)
+  const bare: ArmPose = { ...(stance === 'fight' ? FIGHT.small : { ...IDLE.small, at: [14, -13, 46] as V3, elbow: [34, -34, 26] as V3 }), thing: norm([-0.1, 0.3, 0.95]), knuckles: norm([-0.92, -0.36, 0.1]), hand: undefined };
+  if (!ap.main && ap.arms.main.state === 'prosthetic') main = bare;
+  if (!ap.off && ap.arms.off.state === 'prosthetic') off = bare;
   return { main, off, mainCarry, offCarry };
 }
 

@@ -329,7 +329,8 @@ export function smear(t: FxTarget, segs: readonly (readonly [number, number, num
       [b[0] + (b[2] - b[0]) * kb, b[1] + (b[3] - b[1]) * kb],
     ];
     const age = (i + 1) / (n - 1);
-    const c = age > 0.7 ? lead : age > 0.3 ? body : trail;
+    // the near-white lead is only the last fifth; the body of the arc is steel
+    const c = age > 0.8 ? lead : age > 0.3 ? body : trail;
     // the oldest third of the arc breaks up (ordered dither), the rest is opaque
     const thin = fade < 1 ? fade * (0.5 + age * 0.6) : age < 0.34 ? 0.3 + age * 1.6 : 2;
     buf.fillPolygon(quad.map(([x, y]): [number, number] => [Math.round(x), Math.round(y)]), (x, y) => {
