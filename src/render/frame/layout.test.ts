@@ -50,21 +50,23 @@ describe('computeLayout', () => {
     expect(l.y * dpr).toBeCloseTo(Math.round(l.y * dpr), 6);
   });
 
-  it('scales by whole device pixels from 2× up, the largest that fits the bare game', () => {
+  it('scales by whole device pixels from 2× up, the largest that fits the game with the slim band', () => {
     for (const [w, h, dpr] of SIZES) {
       const l = computeLayout(w, h, dpr);
       const fit = Math.min((w * dpr) / VIEW_W, (h * dpr) / VIEW_H);
       if (fit < 2) continue;
+      const framed = Math.floor(Math.min((w * dpr) / (VIEW_W + 16), (h * dpr) / (VIEW_H + 16)));
       expect(Number.isInteger(l.device)).toBe(true);
-      expect(l.device).toBe(Math.floor(fit));
+      expect(l.device).toBe(Math.max(2, Math.min(Math.floor(fit), framed)));
     }
   });
 
-  it('fills an exact multiple edge to edge (fullscreen) and frames the rest', () => {
-    expect(computeLayout(1280, 720).frame.band).toBe(0);
-    expect(computeLayout(1920, 1080).frame.band).toBe(0);
-    expect(computeLayout(2560, 1440).frame.band).toBe(0);
-    expect(computeLayout(1920, 1080)).toMatchObject({ scale: 3, x: 0, y: 0, w: 1920, h: 1080 });
+  it('frames an exact multiple too (fullscreen gives up one scale step), except a bare 2× window', () => {
+    expect(computeLayout(1280, 720).frame.band).toBe(0); // 2× exactly: no room, and the game never drops below 2
+    expect(computeLayout(1920, 1080)).toMatchObject({ scale: 2, frame: { band: FULL_BAND, ornX: true, ornY: true } });
+    expect(computeLayout(2560, 1440)).toMatchObject({ scale: 3, frame: { band: FULL_BAND } });
+    expect(computeLayout(3840, 2160)).toMatchObject({ scale: 5, frame: { band: FULL_BAND } });
+    expect(computeLayout(1920, 1080, 2)).toMatchObject({ device: 5, frame: { band: FULL_BAND } });
     // the user's window (a little larger than 2×) gets a band instead of game-to-edge
     expect(computeLayout(1326, 777, 2).frame.band).toBe(8);
     expect(computeLayout(1366, 768).frame.band).toBe(8);

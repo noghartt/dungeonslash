@@ -24,8 +24,10 @@ around the game, drawn in code like the rest of the art.
 
 * **Layout policy** (`src/render/frame/layout.ts`, pure, `computeLayout(viewW, viewH, dpr)`):
   * the scale is counted in device pixels per view pixel; from 2 up it is the **largest whole number that fits the
-    bare game** — the frame never costs a scale step, so a window that is an exact multiple (fullscreen 1280×720,
-    1920×1080, 2560×1440) shows the game edge to edge;
+    game with at least the slim band around it** — the game is always framed, so a window that is an exact
+    multiple (fullscreen 1920×1080 → 2×, 2560×1440 → 3×) gives up one scale step for the frame (amended at the
+    user's request: the frame is part of the look). Only a window of exactly 2× (1280×720) stays bare, because the
+    game never drops below 2 whole device pixels for a frame;
   * the margin left over picks the frame: the **full band** (16 view px; its candles, crest, sconces and pendant
     stick out a further 14 px on each axis that has room for them), the **slim band** (8), a **hairline** (3), or
     none;
@@ -60,8 +62,8 @@ around the game, drawn in code like the rest of the art.
 
 ## Consequences
 
-* The frame appears whenever the window is not an exact multiple, and its size changes in steps with the window:
-  sometimes the full ornate frame, sometimes a slim band. That is deliberate (scale first, decoration second).
+* The frame appears at every size from 2× up except a window of exactly 2×; its size changes in steps with the
+  window: usually the full ornate frame, sometimes a slim band. Fullscreen costs one scale step for it.
 * e2e scenarios keep running at 1280×720, an exact 2×: the game sits at (0, 0) with no frame, as before.
 * The wall and frame are static (no candle flicker): one paint per size, no per-frame cost.
 * A portrait phone shows the game in a band across the middle with the wall above and below; the game is never

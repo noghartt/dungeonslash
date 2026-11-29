@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { FixedStepLoop, STEP_MS, VIEW_H, VIEW_W, computeScale } from './stage';
 
 describe('computeScale', () => {
-  it('uses whole multiples from 2× up', () => {
+  it('uses whole multiples from 2× up, leaving room for the frame', () => {
     expect(computeScale(1280, 720)).toBe(2);
-    expect(computeScale(1920, 1080)).toBe(3);
-    expect(computeScale(2560, 1440)).toBe(4);
+    expect(computeScale(1920, 1080)).toBe(2); // 3× would fill it edge to edge: the frame costs a step
+    expect(computeScale(2560, 1440)).toBe(3);
+    expect(computeScale(2600, 1500)).toBe(3);
+    expect(computeScale(2800, 1600)).toBe(4);
     expect(computeScale(1919, 1079)).toBe(2); // 2.99× still rounds down
     expect(computeScale(1500, 2000)).toBe(2); // the tighter axis decides
     expect(computeScale(3840, 800)).toBe(2);
@@ -23,14 +25,15 @@ describe('computeScale', () => {
   });
 
   it('counts whole multiples in device pixels', () => {
-    expect(computeScale(1280, 720, 2)).toBe(2); // 4 device px per pixel
+    expect(computeScale(1280, 720, 2)).toBe(1.5); // 3 device px per pixel (4 would leave no frame)
     expect(computeScale(1000, 600, 2)).toBe(1.5); // 3 device px per pixel
     expect(computeScale(700, 400, 2)).toBe(1); // 2 device px per pixel
-    expect(computeScale(1280, 720, 1.5)).toBe(2); // 3 device px
+    expect(computeScale(1280, 720, 1.5)).toBe(4 / 3); // 2 device px (3 would leave no frame)
     expect(computeScale(1100, 700, 1.25)).toBeCloseTo(1.6); // 2 device px
     expect(computeScale(600, 340, 2)).toBe(Math.floor((680 / 392) * 40) / 40 / 2); // below 2 device px: fractional fit with the band
     expect(computeScale(1280, 720, 0)).toBe(2);
     expect(computeScale(1280, 720, Number.NaN)).toBe(2);
+    expect(computeScale(1440, 900, 2)).toBe(2); // 4 device px with the full band
   });
 
   it('never returns nonsense', () => {

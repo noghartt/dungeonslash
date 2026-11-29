@@ -3,9 +3,11 @@
  *
  * Policy (ADR 0009 + the shell frame):
  *  - The scale is counted in DEVICE pixels per view pixel. From 2 device px up it is a whole number: the largest
- *    that fits the bare game (the frame never costs a scale step — a window that is an exact multiple shows the
- *    game edge to edge, as fullscreen should). The frame then takes the margin that is left: the full band
- *    (16 view px, plus its candles and crests where they fit), the slim band (8), a hairline (3) or nothing.
+ *    that fits the game WITH at least the slim band around it (the game is always framed — a window that is an
+ *    exact multiple, fullscreen included, gives up one scale step for the frame); only when even 2 device px leave
+ *    no room for the slim band does the game keep 2 and take what margin is left. The frame then takes that
+ *    margin: the full band (16 view px, plus its candles and crests where they fit), the slim band (8), a
+ *    hairline (3) or nothing.
  *  - Between 1 and 2 device px the scale is fractional (pixelated) and sized so the game AND the widest band that
  *    keeps it at ≥ 1 device px fit; below 1 device px the bare game fills the window. Fractional scales snap down to
  *    a 1/40 step, which keeps the game rect whole device pixels on both axes (640 and 360 are 16·40 and 9·40).
@@ -71,7 +73,9 @@ export function computeLayout(viewW: number, viewH: number, devicePixelRatio = 1
   let device = fit;
   let band = 0;
   if (fit >= 2 - EPS) {
-    device = Math.floor(fit + EPS);
+    const slim = FRAME_BANDS[1];
+    const framed = Math.floor(Math.min(W / (VIEW_W + 2 * slim), H / (VIEW_H + 2 * slim)) + EPS);
+    device = Math.max(2, Math.min(Math.floor(fit + EPS), framed));
   } else {
     if (fit >= 1) {
       for (const F of FRAME_BANDS) {
