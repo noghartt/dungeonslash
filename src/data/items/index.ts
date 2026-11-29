@@ -11,6 +11,7 @@ import { LOOT_TABLE_DEFS } from './loot';
 import { KEY_DEFS, PROSTHETIC_DEFS, VALUABLE_DEFS } from './misc';
 import { RELIC_DEFS } from './relics';
 import { SPELL_ITEM_DEFS } from './spells';
+import { UNIQUE_BASE_DEFS, UNIQUE_RELIC_DEFS } from './uniques';
 import { MAIN_HAND_DEFS, OFF_HAND_DEFS } from './weapons';
 
 export { BELT_FILTER } from './build';
@@ -40,6 +41,7 @@ export const ITEM_BASE_DEFS: readonly ItemBaseDef[] = [
   ...KEY_DEFS,
   ...VALUABLE_DEFS,
   ...PROSTHETIC_DEFS,
+  ...UNIQUE_BASE_DEFS,
 ];
 
 const BASE_BY_ID = new Map<string, ItemBaseDef>(ITEM_BASE_DEFS.map((d) => [d.id, d]));
@@ -66,7 +68,7 @@ for (const def of ITEM_BASE_DEFS) {
   BASES_BY_KIND.set(def.kind, list);
 }
 
-export const RELICS: readonly RelicDef[] = RELIC_DEFS;
+export const RELICS: readonly RelicDef[] = [...RELIC_DEFS, ...UNIQUE_RELIC_DEFS];
 const RELIC_BY_ID = new Map<string, RelicDef>(RELICS.map((r) => [r.id, r]));
 
 export function findRelic(id: RelicId): RelicDef | undefined {
@@ -83,6 +85,14 @@ export function getRelic(id: RelicId): RelicDef {
 export function relicsOfBase(baseId: ItemBaseId): readonly RelicDef[] {
   return RELICS.filter((r) => r.baseId === baseId);
 }
+
+/** Relics of a base that the random `relic` rarity roll may produce (not `exclusive`). */
+export function randomRelicsOfBase(baseId: ItemBaseId): readonly RelicDef[] {
+  return RELICS.filter((r) => r.baseId === baseId && !r.exclusive);
+}
+
+/** Uniques that only drop from loot entries naming them. */
+export const EXCLUSIVE_RELICS: readonly RelicDef[] = RELICS.filter((r) => r.exclusive);
 
 export const LOOT_TABLES: readonly LootTableDef[] = LOOT_TABLE_DEFS;
 const LOOT_BY_ID = new Map<string, LootTableDef>(LOOT_TABLES.map((t) => [t.id, t]));

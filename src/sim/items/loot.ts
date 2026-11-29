@@ -5,7 +5,7 @@ import { rngFrom } from '../../core/rng';
 import type { Rng } from '../../core/rng';
 import { LIGHT_BAND_MIN, LIGHT_BANDS } from '../../data/ids';
 import type { ItemBaseId, LightBand } from '../../data/ids';
-import { getItemBase, getLootTable, itemBasesOfKind } from '../../data/items';
+import { findRelic, getItemBase, getLootTable, itemBasesOfKind } from '../../data/items';
 import type { GenContext, ItemInstance, LootEntry, LootTableId } from '../types';
 import { generateItem } from './create';
 
@@ -49,28 +49,52 @@ function stacksOf(baseId: ItemBaseId, count: number, ctx: GenContext, ilvl: numb
 }
 
 /**
- * Roll a loot table: `rolls` entries (+1 in dark / pitch black) chosen by weight among those with
- * `minDepth ≤ depth` (and, for base entries, the base's `minIlvl ≤ depth`); kind entries pick a base by drop weight among bases with `minIlvl ≤ depth`; item level =
+ * Roll a loot table: `rolls` entries (+1 in dark / pitch black) chosen by weight among the active ones
+ * (`lootEntryActive`); a `relicId` entry drops that unique; kind entries pick a base by drop weight among bases with `minIlvl ≤ depth`; item level =
  * depth; magic find = `magicFind` + darkness bonus (LIGHT_LOOT). Gold: `gold` range × (1 + 0.25 × (depth − 1)) ×
  * (1 + goldFind / 100) as `gold_coins` stacks. Advances `ctx.rng` and `ctx.ids`.
  */
+/**
+ * Is a loot entry live for this roll? `minDepth` / `maxDepth`, the base's `minIlvl` (base entries), the named
+ * unique's `minIlvl` (relic entries), the light band (`lightBands`) and the save seed (`secret`: never without one).
+ */
+export function lootEntryActive(e: LootEntry, depth: number, band: LightBand, seed?: number): boolean {
+  if ((e.minDepth ?? 1) > depth) return false;
+  if (e.maxDepth !== undefined && depth > e.maxDepth) return false;
+  if (e.baseId && (getItemBase(e.baseId).minIlvl ?? 1) > depth) return false;
+  if (e.relicId) {
+    const relic = findRelic(e.relicId);
+    if (!relic || relic.baseId !== e.baseId || relic.minIlvl > depth) return false;
+  }
+  if (e.lightBands && !e.lightBands.includes(band)) return false;
+  if (e.secret) {
+    if (seed === undefined || e.secret.mod <= 0) return false;
+    if ((((Math.floor(seed) % e.secret.mod) + e.secret.mod) % e.secret.mod) !== e.secret.rem) return false;
+  }
+  return true;
+}
+
 export function rollLoot(
   table: LootTableId,
   ctx: GenContext,
-  opts: { depth: number; light: number; magicFind: number; goldFind: number },
+  opts: { depth: number; light: number; magicFind: number; goldFind: number; seed?: number },
 ): ItemInstance[] {
   const def = getLootTable(table);
   const rng = rngFrom(ctx.rng);
   const depth = Math.max(1, Math.floor(opts.depth));
   const band = bandOfLight(opts.light);
   const magicFind = opts.magicFind + LIGHT_LOOT[band].magicFind;
-  const entries = def.entries.filter((e) => (e.minDepth ?? 1) <= depth && (!e.baseId || (getItemBase(e.baseId).minIlvl ?? 1) <= depth));
+  const entries = def.entries.filter((e) => lootEntryActive(e, depth, band, opts.seed));
   const out: ItemInstance[] = [];
   const rolls = rng.int(def.rolls[0], def.rolls[1]) + (def.rolls[1] > 0 ? LIGHT_LOOT[band].extraRolls : 0);
   for (let i = 0; i < rolls && entries.length; i++) {
     const entry = rng.weighted(entries, (e) => e.weight);
     const baseId = entry.baseId ?? pickBaseOfKind(rng, entry.kind, depth);
     if (!baseId) continue;
+    if (entry.relicId) {
+      out.push(generateItem(baseId, ctx, { ilvl: depth, magicFind, rarity: 'relic', relicId: entry.relicId }));
+      continue;
+    }
     const count = entry.count ? rng.int(entry.count[0], entry.count[1]) : 1;
     if (count <= 0) continue;
     out.push(...stacksOf(baseId, count, ctx, depth, magicFind));

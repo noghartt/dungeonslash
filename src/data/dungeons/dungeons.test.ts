@@ -4,7 +4,7 @@ import { DUNGEON_DEFS, ROOM_EVENTS, bossForDepth, findDungeon, getDungeon } from
 import type { Effect, EventDef } from '../../sim/types';
 
 /** Loot table ids agreed with sim-items (#49). */
-const GENERIC_TABLES = ['minor_trinkets', 'field_supplies', 'scrolls_any', 'valuables_any', 'gear_any'];
+const GENERIC_TABLES = ['minor_trinkets', 'field_supplies', 'scrolls_any', 'valuables_any', 'gear_any', 'shrine_desecrated'];
 const CURIO_TABLES = CURIOS.map((c) => `curio_${c}`);
 const knownTable = (id: string): boolean =>
   GENERIC_TABLES.includes(id) || CURIO_TABLES.includes(id) || DUNGEONS.some((d) => id.startsWith(`${d}_`));
@@ -89,6 +89,19 @@ describe('room events', () => {
       if (e.kind === 'exit') expect(effectsOf(e).some((f) => f.kind === 'extract')).toBe(true);
       // hp prices are never repeated as damage (contract-3)
       for (const c of e.choices) if (c.requires?.hp) expect([...c.success, ...(c.failure ?? [])].flatMap((o) => o.effects).some((f) => f.kind === 'damage')).toBe(false);
+    }
+  });
+});
+
+describe('shrine desecration spoils', () => {
+  it('every successful desecration rolls the shrine_desecrated table (uniques: the Stolen Halo)', () => {
+    const shrines = ROOM_EVENTS.filter((e) => e.kind === 'shrine');
+    expect(shrines.length).toBeGreaterThan(0);
+    for (const e of shrines) {
+      for (const c of e.choices.filter((x) => x.shrineAction === 'desecrate')) {
+        const effects = c.success.flatMap((o) => o.effects);
+        expect(effects.some((x) => x.kind === 'loot' && x.table === 'shrine_desecrated'), `${e.id}.${c.id}`).toBe(true);
+      }
     }
   });
 });

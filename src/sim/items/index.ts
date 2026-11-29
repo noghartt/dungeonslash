@@ -4,7 +4,7 @@
  * src/data/sets (getSet, getSynergy). Rules and tables: docs/systems/items.md.
  */
 export { createItem, generateItem, affixFits, rarityWeights, rollAffixes, rollRarity, rareName } from './create';
-export { rollLoot, bandOfLight, pickBaseOfKind, LIGHT_LOOT, GOLD_PER_DEPTH } from './loot';
+export { rollLoot, lootEntryActive, bandOfLight, pickBaseOfKind, LIGHT_LOOT, GOLD_PER_DEPTH } from './loot';
 export {
   baseOf,
   itemSize,
