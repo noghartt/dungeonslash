@@ -94,6 +94,7 @@ export function playSeed(api, env, seed, opts = {}) {
     knownTraps.set(key, known);
     const ev = runEventsOf(res);
     const fled = ev.find((e) => e.type === 'combatEnded' && e.outcome === 'fled');
+    if (fled) stats.flees = (stats.flees ?? 0) + 1;
     if (!fled || fled.fledNode === undefined) return; // sims before contract-6 do not name the node: nothing to check
     const was = JSON.parse(beforeStr);
     const node = run.map.nodes.find((n) => n.id === fled.fledNode);

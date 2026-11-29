@@ -123,7 +123,7 @@ try {
     const s = res.stats;
     rows.push([seed, c.green('ok'), res.steps, `${s.expeditions}: ${s.extractions}x/${s.deaths}†`, s.maxDepth, s.fights, s.persona, `${Date.now() - ts} ms`]);
     totals.steps += res.steps; totals.expeditions += s.expeditions; totals.deaths += s.deaths; totals.extractions += s.extractions; totals.fights += s.fights;
-    totals.maxDepth = Math.max(totals.maxDepth, s.maxDepth); totals.bought += s.bought; totals.sold += s.sold;
+    totals.flees = (totals.flees ?? 0) + (s.flees ?? 0); totals.maxDepth = Math.max(totals.maxDepth, s.maxDepth); totals.bought += s.bought; totals.sold += s.sold;
     for (const k of ['rejected', 'rooms', 'actions']) for (const [a, n] of Object.entries(s[k])) totals[k][a] = (totals[k][a] ?? 0) + n;
     if (values.v) console.log('');
   }
@@ -139,6 +139,7 @@ if (code === 0 || failures.length) {
   if (totals.expeditions) {
     const top = (o, n = 6) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v}`).join(', ');
     console.log(`\n${totals.expeditions} expeditions: ${totals.extractions} extracted, ${totals.deaths} died; ${totals.fights} fights, ${totals.steps} checked actions, deepest level ${totals.maxDepth}; bought ${totals.bought}, sold ${totals.sold}`);
+    console.log(c.dim(`flee checks (slip past a fight, contract-6): ${totals.flees ?? 0}`));
     console.log(c.dim(`rooms entered: ${top(totals.rooms, 12)}`));
     console.log(c.dim(`actions: ${top(totals.actions, 10)}`));
     if (Object.keys(totals.rejected).length) console.log(c.dim(`rejected (ok:false, state unchanged): ${top(totals.rejected, 8)}`));
