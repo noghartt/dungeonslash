@@ -12,6 +12,7 @@ import { prepareOutDir } from './lib/outdir.mjs';
 import { Canvas, imageStats, scaleNearest } from './lib/image.mjs';
 import { checkBurial, checkDeath, checkEvents, checkState, collectItems, diffLedger, ledger } from './lib/sim-invariants.mjs';
 import { createSimLoader } from './lib/sim-loader.mjs';
+import { judgeShare, wilson } from './lib/stats.mjs';
 import { launchBrowser, watchPage } from './lib/browser.mjs';
 import { Driver } from './lib/driver.mjs';
 import { ORIGINS, TIERS, archetypeProblems, buildHero } from './lib/sim-archetypes.mjs';
@@ -281,14 +282,31 @@ await check('sim:expeditions is a REPORTER of the sim\'s measureExpeditions: tab
   const f = `${OUT}/world.md`;
   writeFileSync(f, '```expedition-targets\n[{"scenario":"first","survived":[0,0.1],"note":"custom bad band"}]\n```\n');
   const t = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--scenarios', 'fresh', '--targets', f, '--strict']);
-  must(t.code === 1 && /survived HIGH/.test(t.out) && /custom bad band/.test(t.out), t.out);
+  must(t.code === 1 && /survived HIGH/.test(t.out) && /OUT/.test(t.out) && /custom bad band/.test(t.out) && /95 %/.test(t.out), t.out);
   writeFileSync(f, '```expedition-targets\n[{"tier":"fresh","survive":[0,0.1]}]\n```\n'); // the old names keep working
   const old = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--scenarios', 'first', '--targets', f, '--strict']);
   must(old.code === 1 && /survived HIGH/.test(old.out), old.out);
+  // a band the mini misses by a hair over a small sample is an EDGE (printed, exit 0 even with --strict); a clear miss is OUT (exit 1)
+  writeFileSync(f, '```expedition-targets\n[{"scenario":"first","survived":[0,0.9],"killedBoss":[0,0.9]}]\n```\n');
+  const wide = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--scenarios', 'first', '--targets', f, '--strict']);
+  must(wide.code === 0 && /in band|edge/.test(wide.out), wide.out);
   const ok = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--seeds', '10', '--scenarios', 'first', '--policy', '{"x":1}']);
   must(ok.code === 0, ok.out);
   must((await sh(['scripts/sim-expeditions.mjs', '--sim-root', 'scripts/fixtures/sim-nothing', '--runs', '2'])).code === 2, 'a sim without measureExpeditions is a usage error');
   for (const bad of [['--runs', '0'], ['--seeds', 'x'], ['--scenarios', 'god'], ['--policy', '[1]'], ['--policy', '{bad']]) must((await sh(['scripts/sim-expeditions.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
+});
+await check('expedition bands are judged against the 95 % interval: in / edge / OUT (synthetic counts, #1093)', () => {
+  const j = (hits, n, range) => judgeShare(hits / n, n, range);
+  must(j(449, 640, [0.55, 0.7]).verdict === 'edge' && j(449, 640, [0.55, 0.7]).side === 'HIGH', '449/640 = 70.2 % vs ≤ 70 % is an edge (the case of #1093), not out');
+  must(j(400, 640, [0.55, 0.7]).verdict === 'in', '62.5 % is inside 55–70');
+  must(j(470, 640, [0.55, 0.7]).verdict === 'edge', '73.4 % over n 640: the interval (69.9–76.6) still touches 70 % → edge');
+  must(j(480, 640, [0.55, 0.7]).verdict === 'out', '75 % over n 640: the whole interval is above 70 % → OUT');
+  must(j(33, 100, [0.55, 0.7]).verdict === 'out' && j(33, 100, [0.55, 0.7]).side === 'LOW', '33 % of 100 is clearly LOW');
+  must(j(9, 20, [0.55, 0.7]).verdict === 'edge', '45 % of only 20 is within sampling noise of 55 %: edge, not out');
+  must(j(0, 0, [0.1, 0.2]).verdict === 'edge' || j(0, 0, [0.1, 0.2]).verdict === 'in', 'no samples is never OUT');
+  const [lo, hi] = wilson(0.5, 400);
+  must(Math.abs(lo - 0.4510) < 0.002 && Math.abs(hi - 0.5490) < 0.002, `wilson(0.5, 400) = [${lo}, ${hi}]`);
+  must(judgeShare(0.702, 640, [0.55, 0.7]).se > 0.017 && judgeShare(0.702, 640, [0.55, 0.7]).se < 0.019, 'standard error of 70 % at n 640 is ~1.8 points');
 });
 await check('sim:balance validates numeric axes and demands events when keepEvents is set', async () => {
   for (const bad of [['--fights', '0'], ['--depths', ''], ['--kinds', 'combat,fun'], ['--light', '500'], ['--tiers', '']]) must((await sh(['scripts/sim-balance.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);

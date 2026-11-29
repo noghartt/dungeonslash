@@ -3,6 +3,8 @@
 // veteran builder, the bot, the death classification all live THERE) for the scenarios `first` and `veteran` and compares the result with the
 // ```expedition-targets block of docs/systems/world.md (or the built-in defaults). The independent oracle of the bot play is `sim:fuzz`.
 //
+// Bands are judged against the 95 % Wilson interval of each estimate (ruling #1093): `in`, `edge` (outside by less than sampling noise: printed), `OUT` (the
+// whole interval is outside: fails with --strict).
 // Usage: pnpm sim:expeditions [--seeds N | --runs M] [--scenarios first,veteran] [--policy '{"maxDepth":2}'] [--seed S] [--strict]
 //   --seeds N      expeditions per scenario, spread over the four origins (default 640)       --runs M   M per origin (= --seeds 4·M)
 //   --scenarios    first (new hero, depth limit 1) · veteran (level 4, one gear tier, +300 gold, depth limit 2); aliases fresh, l4
@@ -18,6 +20,7 @@ import { isNotImplemented } from './lib/not-implemented.mjs';
 import { ensureOutDir } from './lib/outdir.mjs';
 import { c, fmt, pct, table } from './lib/report.mjs';
 import { createSimLoader } from './lib/sim-loader.mjs';
+import { judgeShare } from './lib/stats.mjs';
 
 const { values } = parseCli({
   seeds: { type: 'string', description: 'expeditions per scenario (default 640)' },
@@ -44,6 +47,7 @@ try { policy = JSON.parse(values.policy); if (policy === null || typeof policy !
 
 let loader;
 let code = 0;
+const info = [];
 const warnings = [];
 const results = [];
 try {
@@ -66,17 +70,23 @@ try {
     const healthy = st.healthyStandardDeaths ?? st.deathClasses?.healthy ?? 0; // sim-world's classes (#954) when present
     const metrics = { ...st, healthyStandardDeathShare: st.deaths ? healthy / st.deaths : null, greedDeathShare: st.deaths && st.deathClasses ? (st.deathClasses.greed ?? 0) / st.deaths : null };
     const tgt = targets.find((t) => t.scenario === st.scenario);
-    const flags = [];
+    // judged against the 95 % interval of the estimate (ruling #1093): in band / edge (within sampling noise, printed) / OUT (interval wholly outside, fails --strict)
+    const flags = [], edges = [], verdicts = {};
+    const sampleOf = (key) => (key === 'healthyStandardDeathShare' || key === 'greedDeathShare' ? st.deaths : st.n);
     for (const key of METRICS) {
       const range = tgt?.[key];
       const v = metrics[key];
       if (!range || v === null || v === undefined) continue;
-      if (v < range[0]) flags.push(`${key} LOW ${pct(v, 0)} < ${pct(range[0], 0)}`);
-      else if (v > range[1]) flags.push(`${key} HIGH ${pct(v, 0)} > ${pct(range[1], 0)}`);
+      const j = judgeShare(v, sampleOf(key), range);
+      verdicts[key] = j;
+      if (j.verdict === 'in') continue;
+      const text = `${key} ${j.side} ${pct(v, 1)} (n ${j.n}, 95 % ${pct(j.interval[0], 1)}–${pct(j.interval[1], 1)}) vs ${pct(range[0], 0)}–${pct(range[1], 0)}`;
+      (j.verdict === 'out' ? flags : edges).push(text);
     }
-    if (flags.length) warnings.push(`${st.scenario}: ${flags.join('; ')}${tgt?.note ? ` (${tgt.note})` : ''}`);
-    summary.push({ scenario: st.scenario, ...metrics, flags, target: tgt ?? null });
-    rows.push([st.scenario, st.n, pct(st.survived, 0), pct(st.reachedBoss, 0), pct(st.killedBoss, 0), pct(st.reachedDepth2, 0), pct(st.extractedFromDepth2, 0), fmt(st.meanRooms), `${st.deaths}${st.deathClasses ? ': ' + Object.entries(st.deathClasses).map(([k, v]) => `${k} ${v}`).join(', ') : ''} (healthy-standard ${st.healthyStandardDeaths ?? st.deathClasses?.healthy ?? '-'}${metrics.healthyStandardDeathShare === null ? '' : `, ${pct(metrics.healthyStandardDeathShare, 0)}`}), stuck ${st.stuck ?? 0}`, flags.length ? c.yellow(flags.join('; ')) : tgt ? c.green('in band') : '']);
+    if (flags.length) warnings.push(`${st.scenario}: OUT: ${flags.join('; ')}${tgt?.note ? ` (${tgt.note})` : ''}`);
+    for (const e of edges) info.push(`${st.scenario}: edge (within sampling noise): ${e}`);
+    summary.push({ scenario: st.scenario, ...metrics, flags, edges, verdicts, target: tgt ?? null });
+    rows.push([st.scenario, st.n, pct(st.survived, 0), pct(st.reachedBoss, 0), pct(st.killedBoss, 0), pct(st.reachedDepth2, 0), pct(st.extractedFromDepth2, 0), fmt(st.meanRooms), `${st.deaths}${st.deathClasses ? ': ' + Object.entries(st.deathClasses).map(([k, v]) => `${k} ${v}`).join(', ') : ''} (healthy-standard ${st.healthyStandardDeaths ?? st.deathClasses?.healthy ?? '-'}${metrics.healthyStandardDeathShare === null ? '' : `, ${pct(metrics.healthyStandardDeathShare, 0)}`}), stuck ${st.stuck ?? 0}`, flags.length ? c.red(`OUT: ${flags.join('; ')}`) : edges.length ? c.yellow(`edge: ${edges.map((e) => e.split(' ')[0]).join(', ')}`) : tgt ? c.green('in band') : '']);
   }
   console.log(`sim:expeditions  ${results.reduce((a, r) => a + r.n, 0)} expeditions (${seeds}/scenario, seeds from ${seed0}) in ${((Date.now() - t0) / 1000).toFixed(1)} s via measureExpeditions; bot policy ${JSON.stringify(policy)}; targets: ${source}\n`);
   table(['scenario', 'n', 'survived', 'reached boss', 'killed boss', 'depth 2', 'extracted from d2', 'rooms', 'deaths', 'band'], rows);
@@ -105,11 +115,12 @@ try {
 }
 if (code === 0) {
   console.log('');
-  for (const w of warnings) console.log(`${c.yellow('warn ')} ${w}`);
+  for (const w of warnings) console.log(`${c.red('OUT  ')} ${w}`);
+  for (const i of info) console.log(`${c.yellow('edge ')} ${i}`);
   const stuck = results.reduce((a, r) => a + (r.stuck ?? 0), 0);
   if (stuck) console.log(`${c.red('ERROR')} ${stuck} expedition(s) got stuck (neither dead nor extracted)`);
   const fail = stuck > 0 || (values.strict && warnings.length > 0);
-  console.log(fail ? c.red(`\nsim:expeditions FAILED: ${stuck} stuck, ${warnings.length} out-of-band -> ${values.out}/expeditions.json`) : c.green(`\nsim:expeditions ok: ${warnings.length} out-of-band -> ${values.out}/expeditions.json`));
+  console.log(fail ? c.red(`\nsim:expeditions FAILED: ${stuck} stuck, ${warnings.length} out-of-band -> ${values.out}/expeditions.json`) : c.green(`\nsim:expeditions ok: ${warnings.length} out of band (${results.length ? 'edges are printed, not counted' : ''}) -> ${values.out}/expeditions.json`));
   code = fail ? 1 : 0;
 }
 process.exit(code);
