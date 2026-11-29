@@ -166,6 +166,7 @@ export function requirementText(state: GameState, stats: ComputedStats | null, r
 }
 
 const PART_WORDS: Readonly<Record<string, string>> = { head: 'Head', torso: 'Torso', armL: 'Left arm', armR: 'Right arm', legL: 'Left leg', legR: 'Right leg' };
+const EYE_WORDS: Readonly<Record<string, string>> = { eyeL: 'Left eye', eyeR: 'Right eye' };
 
 /**
  * #1059: what a rest cannot mend, one line per wound, with what would: "Right leg mangled: a Field Surgery Kit could
@@ -177,19 +178,29 @@ export function woundNotes(state: GameState): string[] {
   const out: string[] = [];
   for (const w of hero.body.wounds) {
     if (w.roomsLeft !== undefined) continue; // a passing condition: it fades by itself
-    if (w.type === 'severed' && w.part && (hero.body.prosthetics as Partial<Record<string, unknown>>)[w.part]) continue;
     const def = getWoundDef(w.type);
-    const where = w.part ? `${PART_WORDS[w.part] ?? w.part} ${def.name.toLowerCase()}` : def.name;
+    const socket = w.type === 'eyeLost' ? w.eye : w.part;
+    const where = w.type === 'eyeLost' ? `${EYE_WORDS[w.eye ?? ''] ?? 'An eye'} lost` : w.part ? `${PART_WORDS[w.part] ?? w.part} ${def.name.toLowerCase()}` : def.name;
+    const kits = def.treatedBy.map((id) => ({ id, name: findItemBase(id)?.name ?? id.replace(/_/g, ' '), have: countItems(hero, id) }));
+    const carried = kits.find((k) => k.have > 0);
+    // permanent losses: the field only stabilises the stump / socket, a prosthetic fitted by the Surgeon restores it
+    if (w.type === 'severed' || w.type === 'eyeLost') {
+      if (socket && (hero.body.prosthetics as Partial<Record<string, unknown>>)[socket]) continue; // fitted: resolved
+      const fit = w.type === 'eyeLost' ? 'glass_eye' : w.part?.startsWith('leg') ? 'peg_leg' : 'hook_hand';
+      const restore = `only ${article(findItemBase(fit)?.name ?? fit)} or better, fitted by the Surgeon, restores it`;
+      const what = w.type === 'eyeLost' ? 'the socket' : 'the stump';
+      if (w.treated || kits.length === 0) out.push(`${where}: ${what} is dressed; ${restore}.`);
+      else out.push(carried ? `${where}: your ${carried.name} could dress ${what} — ${restore}.` : `${where}: ${article(kits[0]!.name)} could dress ${what} (you carry none) — ${restore}.`);
+      continue;
+    }
     if (w.treated) {
       out.push(`${where}: treated in the field — only the Surgeon removes it.`);
       continue;
     }
-    const kits = def.treatedBy.map((id) => ({ id, name: findItemBase(id)?.name ?? id.replace(/_/g, ' '), have: countItems(hero, id) }));
     if (kits.length === 0) {
-      out.push(w.type === 'severed' ? `${where}: only a prosthetic from the Surgeon helps.` : `${where}: no rest mends it — only the Surgeon can.`);
+      out.push(`${where}: no rest mends it — only the Surgeon can.`);
       continue;
     }
-    const carried = kits.find((k) => k.have > 0);
     out.push(carried ? `${where}: your ${carried.name} could treat it — use it before you move on.` : `${where}: ${article(kits[0]!.name)} could treat it — you carry none.`);
   }
   return out;
