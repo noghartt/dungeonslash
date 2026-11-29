@@ -3,10 +3,7 @@
 const sel = (testid) => `[data-testid="${testid}"]`;
 
 export async function centre(t, testid) {
-  const h = await t.waitForTestId(testid);
-  await h.evaluate((e) => e.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
-  const b = await h.boundingBox();
-  if (!b) t.fail(`${testid} has no box`);
+  const b = await t.box(testid, { block: 'nearest' });
   return { x: b.x + b.width / 2, y: b.y + b.height / 2, box: b };
 }
 
@@ -60,4 +57,4 @@ export async function dragItem(t, from, to, { shift = false, rotate = false, fro
   await t.checkErrors();
 }
 
-export const exists = async (t, testid) => (await t.page.$(sel(testid))) !== null;
+export const exists = (t, testid) => t.exists(testid);

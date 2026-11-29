@@ -10,8 +10,10 @@ import { dirname, join, resolve } from 'node:path';
 import { measure, seamAt } from './lib/audio.mjs';
 import { prepareOutDir } from './lib/outdir.mjs';
 import { Canvas, imageStats, scaleNearest } from './lib/image.mjs';
-import { checkDeath, checkEvents, checkState, collectItems, diffLedger, ledger } from './lib/sim-invariants.mjs';
+import { checkBurial, checkDeath, checkEvents, checkState, collectItems, diffLedger, ledger } from './lib/sim-invariants.mjs';
 import { createSimLoader } from './lib/sim-loader.mjs';
+import { launchBrowser, watchPage } from './lib/browser.mjs';
+import { Driver } from './lib/driver.mjs';
 import { ORIGINS, TIERS, archetypeProblems, buildHero } from './lib/sim-archetypes.mjs';
 import { decodePng, encodePng } from './lib/png.mjs';
 import { c, table } from './lib/report.mjs';
@@ -111,8 +113,43 @@ await check('sim invariants: a healthy state is clean, every corruption is repor
       must(withSlots([null], 1).length === 0, 'equal length is fine');
       must(withSlots([null, null, sc()], 1).length === 0, 'holes before a sealed scroll are fine (#477)');
       must(withSlots([sc(), null], 1).length === 1, 'a trailing empty slot beyond the stat must be flagged outside fights');
+      must(withSlots([sc(), null, null], 1).length === 1, '[C,null,null]@1 outside a fight is rejected (#592)');
+      must(withSlots([sc(), null, null], 1, 'combat').length === 0, '[C,null,null]@1 during a live fight is accepted (frozen list)');
+      must(withSlots([null, null, sc()], 1).length === 0, '[null,null,C]@1 (interior gap, occupied last) is accepted');
       must(withSlots([sc(), null], 1, 'combat').length === 0, 'the list is frozen in a fight: length >= stat is enough');
       must(withSlots([null], 2, 'combat').length === 1, 'too few slots in a fight is still flagged');
+    }
+    // map flags (contract-6 / contract-9)
+    {
+      const st = fresh(); mini.enterDungeon(st, 'ossuary');
+      const run = st.run;
+      const msgs = (edit) => { const c = cp(st); edit(c.run); return checkState(c, { ...env, validateLevel: undefined }).join('\n'); };
+      must(msgs((r) => { r.map.nodes[0].fled = true; r.map.nodes[0].visited = false; }).includes('fled but not visited'), 'fled without visited');
+      must(msgs((r) => { const n = r.map.nodes[0]; n.fled = true; n.visited = true; r.room = { nodeId: n.id, type: n.type, phase: 'prompt', loot: null }; r.position = n.id; r.status = 'room'; }).includes('inside the fled room'), 'in a fled room');
+      must(msgs((r) => { const n = r.map.nodes.find((x) => x.type !== 'trap'); n.trapDetected = true; }).includes('not a trap room'), 'trapDetected on a non-trap');
+      void run;
+    }
+    // the burial kit, exact (R4b): per-base charity accounting across stash + naked hero
+    {
+      const kit = new Map([['ruby', 1], ['ration', 1]]);
+      const a0 = fresh();
+      const mk = (id, baseId, stack, charity, x = 0, y = 0) => ({ x, y, item: { ...cp(a0.hero.inventory.pockets.items[0].item), id, baseId, stack, charity: charity || undefined, rotated: false } });
+      const dead = (edit) => { const c = cp(a0); c.hero.inventory.equipment.backpack = null; c.hero.inventory.pockets.items = []; edit(c); return c; };
+      const base = (edit) => { const c = cp(a0); edit?.(c); return c; };
+      must(checkBurial(a0, dead(() => {}), kit).length === 0, 'nothing added is fine');
+      must(checkBurial(a0, dead((c) => c.village.stash.items.push(mk('k1', 'ruby', 1, true, 5, 5), mk('k2', 'ration', 1, true, 6, 5))), kit).length === 0, 'the kit in the stash is legal');
+      must(checkBurial(a0, dead((c) => c.hero.inventory.pockets.items.push(mk('k1', 'ruby', 1, true))), kit).length === 0, 'kit overflow onto the naked hero (stash full) is legal');
+      must(checkBurial(a0, dead((c) => c.village.stash.items.push(mk('k1', 'ruby', 99, false, 5, 5))), kit).some((m) => m.includes('not charity')), 'a 99-stack of ordinary rubies is illegal');
+      must(checkBurial(a0, dead((c) => c.village.stash.items.push(mk('k1', 'ruby', 99, true, 5, 5))), kit).some((m) => m.includes('the burial kit has 1')), '99 charity rubies exceed the kit');
+      must(checkBurial(a0, dead((c) => c.village.stash.items.push(mk('k1', 'ruby', 1, true, 5, 5), mk('k2', 'ruby', 1, true, 6, 5))), kit).some((m) => m.includes('the burial kit has 1')), 'two charity rubies exceed the kit count of one');
+      must(checkBurial(a0, dead((c) => c.village.stash.items.push(mk('k1', 'sword', 1, true, 5, 5))), kit).some((m) => m.includes('the burial kit has 0')), 'a base outside the kit is illegal even as charity');
+      const withOrdinary = base((c) => c.village.stash.items.push(mk('o1', 'ration', 3, false, 7, 7)));
+      must(checkBurial(withOrdinary, (() => { const c = cp(withOrdinary); c.village.stash.items.find((p) => p.item.id === 'o1').item.stack = 4; return c; })(), kit).some((m) => m.includes('ordinary stack')), 'an ordinary stack may not grow');
+      const withCharity = base((c) => c.village.stash.items.push(mk('c1', 'ration', 1, true, 7, 7)));
+      must(checkBurial(withCharity, (() => { const c = cp(withCharity); c.village.stash.items.find((p) => p.item.id === 'c1').item.stack = 2; return c; })(), kit).length === 0, 'a charity stack may grow by the kit (same-charity merge)');
+      must(checkBurial(withOrdinary, (() => { const c = cp(withOrdinary); c.village.stash.items.find((p) => p.item.id === 'o1').x = 8; return c; })(), kit).some((m) => m.includes('was changed')), 'a moved stash item is illegal');
+      must(checkBurial(withOrdinary, (() => { const c = cp(withOrdinary); c.village.stash.items = c.village.stash.items.filter((p) => p.item.id !== 'o1'); return c; })(), kit).some((m) => m.includes('left the stash')), 'a vanished stash item is illegal');
+      must(checkBurial(a0, dead((c) => { c.village.stash.h = 13; }), kit).some((m) => m.includes('grid itself changed')), 'a stash grid header change is illegal');
     }
     // events
     must(checkEvents([{ type: 'combatStart' }, { type: 'death', target: 'a' }, { type: 'turnStart', actor: 'a' }, { type: 'combatEnd' }]).some((m) => m.includes('dead combatant')), 'dead actor not detected');
@@ -125,6 +162,13 @@ await check('sim invariants: a healthy state is clean, every corruption is repor
     must(checkDeath(a, b).length === 0, `legit death flagged: ${checkDeath(a, b)}`);
     b.hero.inventory.equipment.backpack = a.hero.inventory.equipment.backpack;
     must(checkDeath(a, b).some((m) => m.includes('not in the secure pouch')), 'kept backpack after death not detected');
+    // burial kit overflow onto the naked hero (stash full): charity units that are new are legal, anything else is not
+    const naked = (extra) => { const c = cp(a); c.hero.inventory.equipment.backpack = null; c.hero.inventory.pockets.items = []; c.hero.inventory.equipment.mainHand = null; c.hero.inventory.equipment.pouch = a.hero.inventory.equipment.pouch; extra(c); return c; };
+    const kitUnit = (st, over = {}) => ({ x: 0, y: 0, item: { ...cp(a.hero.inventory.pockets.items[0].item), id: 'kit1', baseId: 'ration', stack: 1, charity: true, ...over } });
+    must(checkDeath(a, naked((c) => c.hero.inventory.pockets.items.push(kitUnit(c)))).length === 0, 'a new charity unit on the naked hero is legal (stash full)');
+    must(checkDeath(a, naked((c) => c.hero.inventory.pockets.items.push(kitUnit(c, { charity: false })))).some((m) => m.includes('not burial-kit charity')), 'a non-charity survivor is illegal');
+    must(checkDeath(a, naked((c) => c.hero.inventory.pockets.items.push(kitUnit(c, { id: a.hero.inventory.pockets.items[0].item.id })))).some((m) => m.includes('already carried before the death')), 'a charity-flagged item that was carried before the death is illegal');
+    must(checkDeath(a, naked((c) => c.hero.inventory.pockets.items.push(kitUnit(c, { stack: 30 })))).some((m) => m.includes('charity units on the hero')), 'a huge "kit" is illegal');
   } finally { await loader.close(); }
 });
 await check('sim:fuzz passes the correct miniature sim (and is deterministic)', async () => {
@@ -160,7 +204,7 @@ for (const variant of ['debt', 'debt_broke']) {
     must(r.code === 0 && /sim:fuzz ok/.test(r.out), r.out);
   });
 }
-for (const [bug, needle] of [['debt_silent', 'no deathFee event'], ['debt_wrong', 'account for a fee of 10'], ['debt_sell_bug', 'debt to repay first']]) {
+for (const [bug, needle] of [['debt_silent', 'account for a deathFee of 0'], ['debt_wrong', 'account for a deathFee of 10'], ['debt_sell_bug', 'debt to repay first'], ['bank_dupe', 'money created'], ['debt_forgive', 'money created'], ['bank_mid_run', 'may change only when the hero dies'], ['debt_mid_run', 'may change only when the hero dies']]) {
   await check(`sim:fuzz catches banked-gold / debt changes the events do not explain (${bug})`, async () => {
     const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '16'], { env: { MINI_BUG: bug } });
     must(r.code === 1 && r.out.includes(needle), r.out);
@@ -188,17 +232,50 @@ await check('sim:fuzz power-ups (--attrs, --hero-level, --lifeline) are optional
   const cyc = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '6', '--allow-shared-refs'], { env: { MINI_BUG: 'cycle' } });
   must(cyc.code === 1 && /cycle/.test(cyc.out), 'cycles must still fail in lenient mode:\n' + cyc.out);
 });
+await check('sim:fuzz rejects NaN / negative / fractional --attrs and --hero-level', async () => {
+  for (const bad of [['--attrs', 'x'], ['--attrs', '-3'], ['--attrs', '1.5'], ['--hero-level', '0'], ['--hero-level', 'NaN']]) must((await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '1', ...bad])).code === 2, `${bad} should be a usage error`);
+});
+await check('sim:fuzz enforces the R7 debt rules read from src/data/ids.ts (--r7 on): shares, cap; auto stays off for a sim that does not use them', async () => {
+  const ok = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '24', '--r7', 'on'], { env: { MINI_BUG: 'r7_ok' } });
+  must(ok.code === 0 && /sim:fuzz ok/.test(ok.out), ok.out);
+  for (const [bug, needle] of [['r7_fee_too_big', 'DEATH_FEE_BANK_SHARE_PCT'], ['r7_no_cap', 'exceeds DEBT_CAP'], ['r7_repay_all', 'debt to repay first'], ['r7_return_all_debt', 'DEBT_REPAY_SHARE_PCT']]) {
+    const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '24', '--r7', 'on'], { env: { MINI_BUG: bug } });
+    must(r.code === 1 && r.out.includes(needle), `${bug}: expected exit 1 mentioning ${needle}:\n${r.out}`);
+  }
+  // auto: the mini does not mention the constants, so the plain rules apply and the same "violations" are not violations of THOSE rules
+  const auto = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '12'], { env: { MINI_BUG: 'r7_repay_all' } });
+  must(auto.code === 0, auto.out);
+  must((await sh(['scripts/sim-fuzz.mjs', ...MINI, '--r7', 'maybe'])).code === 2, 'bad --r7 value');
+});
+await check('sim:fuzz accepts a correct flee (slip past: node fled+visited, position stays, no XP, stress event) and catches each broken rule (contract-6)', async () => {
+  for (const variant of ['flee_ok', 'flee_virtue']) { // flee_virtue: the retreat's resolve test found a virtue, the net stress delta is negative
+    const ok = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '20'], { env: { MINI_BUG: variant } });
+    must(ok.code === 0 && /sim:fuzz ok/.test(ok.out), `${variant}: ${ok.out}`);
+  }
+  for (const [bug, needle] of [['flee_not_marked', 'is not marked fled'], ['flee_position', 'must stay on the fled node'], ['flee_xp', 'granted XP'], ['flee_no_stress', "reason 'fled'"], ['flee_refight', 'fled']]) {
+    const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '20'], { env: { MINI_BUG: bug } });
+    must(r.code === 1 && r.out.includes(needle), `${bug}: expected exit 1 mentioning "${needle}":\n${r.out}`);
+  }
+});
+await check('sim:fuzz allows the burial kit to ADD to the stash at death (stash_burial) but not to displace what is there (stash_burial_displace)', async () => {
+  const ok = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '30'], { env: { MINI_BUG: 'stash_burial' } });
+  must(ok.code === 0, ok.out);
+  const bad = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '30'], { env: { MINI_BUG: 'stash_burial_displace' } });
+  must(bad.code === 1 && /left the stash|was changed/.test(bad.out), bad.out);
+  const loot = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '30'], { env: { MINI_BUG: 'stash_burial_loot' } });
+  must(loot.code === 1 && /not charity/.test(loot.out), loot.out);
+});
 await check('sim:fuzz validates its arguments and turns a stub thrown by an env check into "not implemented" (exit 3)', async () => {
   for (const bad of [['--seeds', '0'], ['--seeds', 'abc'], ['--expeditions', '0']]) must((await sh(['scripts/sim-fuzz.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
   const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '2'], { env: { MINI_BUG: 'ni_validate' } });
   must(r.code === 3 && r.out.includes('area not implemented: sim/body.validateBody'), r.out);
 });
-await check('sim:expeditions reports the funnel, reads ```expedition-targets, and fails --strict / on a stuck bot / without a bot', async () => {
+await check('sim:expeditions is a REPORTER of the sim\'s measureExpeditions: table, ```expedition-targets bands, --strict, usage errors', async () => {
   const r = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '12', '--scenarios', 'first,veteran']);
-  must(r.code === 0 && /survive/.test(r.out) && /deaths by class/.test(r.out) && /sim:expeditions ok/.test(r.out), r.out);
+  must(r.code === 0 && /survived/.test(r.out) && /via measureExpeditions/.test(r.out) && /sim:expeditions ok/.test(r.out), r.out);
   const j = json(`${OUT}/sim/expeditions.json`);
-  must(j.summary.length === 2 && j.summary[0].n === 48 && j.summary[0].perOrigin.templar.n === 12 && j.runs.length === 96, 'expeditions.json shape');
-  must(j.summary[0].reachedBoss > 0 && j.summary[0].killedBoss > 0 && j.summary[0].tier === 'first' && j.summary[1].tier === 'veteran', 'the mini bot reaches and kills the boss');
+  must(j.summary.length === 2 && j.summary[0].n === 48 && j.summary[0].scenario === 'first' && j.summary[1].scenario === 'veteran' && j.summary[0].byOrigin.templar.n === 12, 'expeditions.json shape');
+  must(j.summary[0].reachedBoss > 0 && j.summary[0].killedBoss > 0, 'the mini bot reaches and kills the boss');
   const f = `${OUT}/world.md`;
   writeFileSync(f, '```expedition-targets\n[{"scenario":"first","survived":[0,0.1],"note":"custom bad band"}]\n```\n');
   const t = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--scenarios', 'fresh', '--targets', f, '--strict']);
@@ -206,12 +283,10 @@ await check('sim:expeditions reports the funnel, reads ```expedition-targets, an
   writeFileSync(f, '```expedition-targets\n[{"tier":"fresh","survive":[0,0.1]}]\n```\n'); // the old names keep working
   const old = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--scenarios', 'first', '--targets', f, '--strict']);
   must(old.code === 1 && /survived HIGH/.test(old.out), old.out);
-  const stuck = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '2', '--scenarios', 'first', '--max-steps', '5']);
-  must(stuck.code === 1 && /exceeded 5 bot actions/.test(stuck.out), stuck.out);
-  must((await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '2'], { env: { MINI_BUG: 'no_bot' } })).code === 2, 'no bot → usage error');
-  for (const bad of [['--runs', '0'], ['--scenarios', 'god'], ['--origins', 'bard'], ['--policy', '[1]'], ['--policy', '{bad']]) must((await sh(['scripts/sim-expeditions.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
-  const inv = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '6', '--scenarios', 'first', '--check'], { env: { MINI_BUG: 'nan' } });
-  must(inv.code === 1 && /NaN/.test(inv.out), '--check must surface invariant violations:\n' + inv.out);
+  const ok = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--seeds', '10', '--scenarios', 'first', '--policy', '{"x":1}']);
+  must(ok.code === 0, ok.out);
+  must((await sh(['scripts/sim-expeditions.mjs', '--sim-root', 'scripts/fixtures/sim-nothing', '--runs', '2'])).code === 2, 'a sim without measureExpeditions is a usage error');
+  for (const bad of [['--runs', '0'], ['--seeds', 'x'], ['--scenarios', 'god'], ['--policy', '[1]'], ['--policy', '{bad']]) must((await sh(['scripts/sim-expeditions.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
 });
 await check('sim:balance validates numeric axes and demands events when keepEvents is set', async () => {
   for (const bad of [['--fights', '0'], ['--depths', ''], ['--kinds', 'combat,fun'], ['--light', '500'], ['--tiers', '']]) must((await sh(['scripts/sim-balance.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
@@ -232,6 +307,7 @@ await check('sim:balance prints the matrix, bands and writes balance.json', asyn
   const j = json(`${OUT}/sim/balance.json`);
   must(j.summary.length === 24 && j.cells.length === 96 && j.summary[0].dungeon === 'ossuary' && j.summary[0].perOrigin.templar !== undefined, 'balance.json shape');
   must(j.summary.some((x) => x.deaths.damage > 0), 'no deaths recorded');
+  must(j.cells.filter((x) => x.tier === 'starter').every((x) => x.heroVariants === 1) && j.cells.filter((x) => x.tier === 'l4').every((x) => x.heroVariants >= 1), 'deterministic tiers collapse to one hero');
   // encounter weights are respected (mini: a 80% / b 15% / c 5%), not flattened to one fight per distinct encounter
   const cell = j.cells.find((x) => x.tier === 'starter' && x.origin === 'templar' && x.dungeon === 'ossuary' && x.depth === 1 && x.kind === 'combat');
   const tot = Object.values(cell.encounters).reduce((a, b) => a + b, 0);
@@ -255,6 +331,13 @@ await check('sim:balance archetypes are at full health for every real tier and o
   } catch (e) {
     if (!/not implemented/.test(e.message)) throw e; // sim areas still stubbed: nothing to check yet
   } finally { await loader.close(); }
+});
+await check('sim:balance builds several distinct heroes per origin x tier for the levelled tiers and spreads the fights over them', async () => {
+  const r = await sh(['scripts/sim-balance.mjs', ...MINI, '--fights', '24', '--depths', '1', '--tiers', 'l8', '--heroes', '4']);
+  must(r.code === 0, r.out);
+  const j = json(`${OUT}/sim/balance.json`);
+  must(j.cells.every((x) => x.heroVariants >= 2 && x.n === 24), `l8 cells should use several hero variants: ${JSON.stringify(j.cells.slice(0, 2).map((x) => x.heroVariants))}`);
+  must((await sh(['scripts/sim-balance.mjs', ...MINI, '--heroes', '0'])).code === 2, '--heroes 0 is a usage error');
 });
 await check('sim:balance reads target bands from a ```balance-targets block and --strict fails on out-of-band cells', async () => {
   const f = `${OUT}/targets.md`;
@@ -412,6 +495,44 @@ try {
   await check('e2e: full flow scenario passes (type, click, drag, waitFor, screenshots)', async () => {
     const r = await sh(['scripts/e2e.mjs', '--url', U, ...scen, '--out', `${OUT}/e2e`, 'flow']);
     must(r.code === 0, r.out);
+  });
+  await check('e2e: scenarios exporting slow=true run only by name, with --slow, or alone with --only-slow', async () => {
+    const dir = ['--scenarios', 'scripts/fixtures/scenarios-slow', '--url', U, '--out', `${OUT}/e2e-slow`];
+    const dflt = await sh(['scripts/e2e.mjs', ...dir]);
+    must(dflt.code === 0 && /ok\s+fast/.test(dflt.out) && !/ok\s+slow/.test(dflt.out) && /skipped slow scenarios: slow/.test(dflt.out), dflt.out);
+    const only = await sh(['scripts/e2e.mjs', ...dir, '--only-slow']);
+    must(only.code === 0 && /ok\s+slow/.test(only.out) && !/ok\s+fast/.test(only.out), only.out);
+    const all = await sh(['scripts/e2e.mjs', ...dir, '--slow']);
+    must(all.code === 0 && /ok\s+slow/.test(all.out) && /ok\s+fast/.test(all.out), all.out);
+    const named = await sh(['scripts/e2e.mjs', ...dir, 'slow']);
+    must(named.code === 0 && /ok\s+slow/.test(named.out), named.out);
+    must(/\[slow\]/.test((await sh(['scripts/e2e.mjs', ...dir, '--list'])).out), '--list marks slow scenarios');
+  });
+  await check('driver disposes every ElementHandle (200 clicks / hovers / drags / texts leave none alive) and the DOM stays flat', async () => {
+    const browser = await launchBrowser();
+    try {
+      const page = await browser.newPage();
+      const sink = watchPage(page);
+      const created = new Set(), disposed = new Set();
+      // count every handle puppeteer hands out and every dispose()
+      const track = (h) => { if (h && typeof h.dispose === 'function' && !created.has(h)) { created.add(h); const d = h.dispose.bind(h); h.dispose = async () => { disposed.add(h); return d(); }; } return h; };
+      for (const m of ['$', 'waitForSelector']) { const orig = page[m].bind(page); page[m] = async (...a) => track(await orig(...a)); }
+      const t = new Driver({ page, sink, outDir: `${OUT}/driver-leak`, baseUrl: U });
+      await t.goto('/clicks.html');
+      const cdp = await page.createCDPSession();
+      await cdp.send('Memory.getDOMCounters').catch(() => null);
+      const nodes0 = (await cdp.send('Memory.getDOMCounters')).nodes;
+      for (let i = 0; i < 200; i++) {
+        await t.click('count-btn');
+        if (i % 10 === 0) { await t.hover('count-btn'); await t.text('count-btn'); await t.exists('count-btn'); await t.clickIfPresent('count-btn', { timeout: 200 }); await t.drag('from', 'to'); await t.type('name', 'x'); await t.box('to'); }
+      }
+      await cdp.send('HeapProfiler.collectGarbage'); // text nodes of the counter are garbage, not leaks: collect before counting
+      const nodes1 = (await cdp.send('Memory.getDOMCounters')).nodes;
+      must(created.size >= 200, `handles were created (${created.size})`);
+      must(disposed.size === created.size, `${created.size - disposed.size} of ${created.size} ElementHandles were never disposed`);
+      must(nodes1 - nodes0 < 50, `DOM nodes grew from ${nodes0} to ${nodes1} over 200 clicks`);
+      must((await t.state()).n >= 200, 'the clicks happened');
+    } finally { await browser.close(); }
   });
   await check('e2e: clickIfPresent handles optional elements (confirm modals) both ways', async () => {
     const r = await sh(['scripts/e2e.mjs', '--url', U, ...scen, '--out', `${OUT}/e2e`, 'optional-click']);

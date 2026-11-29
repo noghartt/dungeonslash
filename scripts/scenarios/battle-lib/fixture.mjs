@@ -179,3 +179,18 @@ export async function assertUnscrolled(t) {
   const scroll = await t.eval(() => [...document.querySelectorAll('.ds-stage__ui, .ds-screen, .ds-screen-host, .bt-hud')].map((e) => `${e.className.split(' ')[0]}:${e.scrollLeft},${e.scrollTop}`).filter((s) => !s.endsWith(':0,0')));
   t.assert(scroll.length === 0, `nothing is scrolled (${scroll.join(' ')})`);
 }
+
+/** No log line may run under the unfold arrow: the text column ends where the button begins. */
+export async function assertLogClear(t) {
+  const gap = await t.eval(() => {
+    const lines = document.querySelector('[data-testid="battle-log"] .bt-log__lines');
+    const arrow = document.querySelector('[data-testid="battle-log-expand"]');
+    if (!lines || !arrow) return null;
+    // the overlay is scaled to the window: measure in view pixels
+    const box = lines.getBoundingClientRect();
+    const scale = box.width / lines.offsetWidth || 1;
+    const text = box.right / scale - parseFloat(getComputedStyle(lines).paddingRight);
+    return Math.round((arrow.getBoundingClientRect().left / scale - text) * 100) / 100;
+  });
+  t.assert(gap !== null && gap >= 0, `the log's text column ends before the unfold arrow (gap ${gap} view px)`);
+}

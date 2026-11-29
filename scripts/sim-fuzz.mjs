@@ -14,7 +14,7 @@
 //   --sim-root DIR   load the sim from DIR/src/sim (default: this repository; the selftest points it at a fixture)
 //   --out DIR        artifact root (default artifacts/sim); failures write <out>/fuzz/<seed>.json
 // Exit: 0 all seeds clean · 1 an invariant failed · 3 a sim area is not implemented yet (stubs) · 2 usage / setup error.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parseCli } from './lib/args.mjs';
 import { ensureOutDir, resetChild } from './lib/outdir.mjs';
@@ -30,6 +30,7 @@ const { values } = parseCli({
   'max-depth': { type: 'string', default: '6', description: 'deepest level the bot dives to' },
   'max-steps': { type: 'string', default: '2500', description: 'actions per expedition before "stuck"' },
   'hero-level': { type: 'string', default: '1', description: 'level the hero starts at (grantXp): a strong bot reaches deeper levels' },
+  r7: { type: 'string', default: 'auto', description: "enforce the R7 debt rules (bank share, repay share, DEBT_CAP from src/data/ids.ts): 'auto' = when src/sim uses the constants, 'on', 'off'" },
   bot: { type: 'string', default: 'own', description: "'own' (this tool's bot, default) or 'sim' (sim-world's botStep under the same harness)" },
   attrs: { type: 'string', default: '0', description: 'add N to every base attribute before the first expedition (a tough hero reaches deep levels)' },
   lifeline: { type: 'boolean', description: 'every persona heals to full between rooms (the diver always does): reaches bosses and deep levels' },
@@ -40,9 +41,11 @@ const { values } = parseCli({
   v: { type: 'boolean', short: 'v', description: 'print every action' },
 }, process.argv.slice(2), 'Usage: sim-fuzz.mjs [--seeds N] [--seed S]');
 
+if (!['auto', 'on', 'off'].includes(values.r7)) { console.error("sim:fuzz: --r7 must be auto, on or off"); process.exit(2); }
 if (!['own', 'sim'].includes(values.bot)) { console.error("sim:fuzz: --bot must be 'own' or 'sim'"); process.exit(2); }
 const seeds = values.seed !== undefined ? [Number(values.seed)] : Array.from({ length: Number(values.seeds) }, (_, i) => Number(values.from) + i);
 if (seeds.length === 0 || seeds.some((s) => !Number.isInteger(s) || s < 0)) { console.error('sim:fuzz: --seeds / --seed / --from must give at least one non-negative integer seed'); process.exit(2); }
+for (const [k, min] of [['hero-level', 1], ['attrs', 0]]) if (!Number.isInteger(Number(values[k])) || Number(values[k]) < min) { console.error(`sim:fuzz: --${k} must be an integer >= ${min}`); process.exit(2); }
 for (const k of ['expeditions', 'max-depth', 'max-steps']) if (!Number.isInteger(Number(values[k])) || Number(values[k]) < 1) { console.error(`sim:fuzz: --${k} must be a positive integer`); process.exit(2); }
 const opts = { simBot: values.bot === 'sim', attrs: Number(values.attrs), heroLevel: Number(values['hero-level']), lifeline: values.lifeline, expeditions: Number(values.expeditions), maxDepth: Number(values['max-depth']), maxSteps: Number(values['max-steps']), verbose: values.v, log: (m) => console.log(m) };
 
@@ -62,7 +65,21 @@ try {
     else if (['run', 'dungeon', 'items'].includes(name)) { console.error(c.red(`sim:fuzz: ${path} not found under ${loader.root}`)); process.exit(2); }
   }
   if (values.bot === 'sim' && (typeof api.run.createBot !== 'function' || typeof api.run.botStep !== 'function')) { console.error(c.red('sim:fuzz: --bot sim needs sim/run to export createBot and botStep')); process.exit(2); }
+  // the sim's own burial kit (R4b): base → units, read from src/sim/run/flow; fixtures without one fall back to a 12-unit cap
+  if (loader.exists('src/sim/run/flow')) { try { const flow = await loader.load('src/sim/run/flow'); if (Array.isArray(flow.BURIAL_KIT)) api.burialKit = new Map(flow.BURIAL_KIT.map(([base, n]) => [base, n])); } catch { /* optional */ } }
+  const ids = loader.exists('src/data/ids') ? await loader.load('src/data/ids') : {};
   const env = makeEnv(api);
+  // R7 (contract-10) debt constants are READ from src/data/ids.ts, never copied; a sim without them (the mini fixture) means "100 % / no cap"
+  env.burialKit = api.burialKit ?? null;
+  env.consts = { bankShare: ids.DEATH_FEE_BANK_SHARE_PCT ?? 100, repayShare: ids.DEBT_REPAY_SHARE_PCT ?? 100, debtCap: ids.DEBT_CAP ?? Infinity };
+  // --r7 auto: enforce the softened debt rules only when the sim actually uses the constants (a sim that has not implemented R7 yet keeps the plain rules)
+  const usesR7 = (() => {
+    const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : /\.(ts|mjs|js)$/.test(e.name) && !/\.test\./.test(e.name) && e.name !== 'types.ts' ? [join(d, e.name)] : []));
+    try { return walk(join(loader.root, 'src/sim')).some((f) => /DEBT_CAP|DEBT_REPAY_SHARE_PCT|DEATH_FEE_BANK_SHARE_PCT/.test(readFileSync(f, 'utf8'))); } catch { return false; }
+  })();
+  const r7 = values.r7 === 'on' || (values.r7 === 'auto' && usesR7);
+  if (!r7) env.consts = { bankShare: 100, repayShare: 100, debtCap: Infinity };
+  env.r7 = r7;
   env.allowSharedRefs = Boolean(values['allow-shared-refs']);
   if (!env.baseOf || !env.itemSize) { console.error(c.red('sim:fuzz: sim/items must export baseOf and itemSize')); process.exit(2); }
   ensureOutDir(values.out);
@@ -109,7 +126,7 @@ try {
     const s = res.stats;
     rows.push([seed, c.green('ok'), res.steps, `${s.expeditions}: ${s.extractions}x/${s.deaths}†`, s.maxDepth, s.fights, s.persona, `${Date.now() - ts} ms`]);
     totals.steps += res.steps; totals.expeditions += s.expeditions; totals.deaths += s.deaths; totals.extractions += s.extractions; totals.fights += s.fights;
-    totals.maxDepth = Math.max(totals.maxDepth, s.maxDepth); totals.bought += s.bought; totals.sold += s.sold;
+    totals.flees = (totals.flees ?? 0) + (s.flees ?? 0); totals.maxDepth = Math.max(totals.maxDepth, s.maxDepth); totals.bought += s.bought; totals.sold += s.sold;
     for (const k of ['rejected', 'rooms', 'actions']) for (const [a, n] of Object.entries(s[k])) totals[k][a] = (totals[k][a] ?? 0) + n;
     if (values.v) console.log('');
   }
@@ -125,6 +142,7 @@ if (code === 0 || failures.length) {
   if (totals.expeditions) {
     const top = (o, n = 6) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v}`).join(', ');
     console.log(`\n${totals.expeditions} expeditions: ${totals.extractions} extracted, ${totals.deaths} died; ${totals.fights} fights, ${totals.steps} checked actions, deepest level ${totals.maxDepth}; bought ${totals.bought}, sold ${totals.sold}`);
+    console.log(c.dim(`flee checks (slip past a fight, contract-6): ${totals.flees ?? 0}`));
     console.log(c.dim(`rooms entered: ${top(totals.rooms, 12)}`));
     console.log(c.dim(`actions: ${top(totals.actions, 10)}`));
     if (Object.keys(totals.rejected).length) console.log(c.dim(`rejected (ok:false, state unchanged): ${top(totals.rejected, 8)}`));

@@ -525,7 +525,7 @@ export const COMMON_EVENTS: EventDef[] = [
     title: 'The Quicksilver Trail',
     text: 'Spent brass casings and dried black blood lead into a shadowed side-niche where a tarpaulin covers an iron-bound footlocker. A crooked chalk mark—three slashes crossed by a hook—is scrawled beside the lintel. The iron clasp looks freshly oiled, though faint scraping echoes from inside.',
     art: 'chest',
-    minDepth: 1,
+    minDepth: 2, // R8 (#907): can start an elite/mimic fight — never at depth 1
     weight: 8,
     once: true,
     choices: [

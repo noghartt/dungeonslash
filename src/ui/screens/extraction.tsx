@@ -12,7 +12,7 @@ import { VillageScene, getVillageArt } from '../../render/scenes/village';
 import type { ScreenProps } from '../../app/router';
 import { state } from '../../app/store';
 import { Button, Panel } from '../base';
-import { EXTRACTION_METHODS, conditionName, dungeonName, plural, splitScars, traumaName, woundName } from '../run/labels';
+import { repaymentText, EXTRACTION_METHODS, conditionName, dungeonName, plural, splitScars, traumaName, woundName } from '../run/labels';
 import { summaryRows } from '../run/model';
 import { Haul, StatLine } from '../run/summary';
 import '../run/run.css';
@@ -43,9 +43,9 @@ export function ExtractionScreen(_props: ScreenProps) {
               <StatLine label="Coins banked" testid="extraction-gold" tone={last.gold ? 'gold' : undefined}>
                 <span data-gold={last.gold}>{last.gold}</span>
               </StatLine>
-              {(last.debtRepaid ?? 0) > 0 && (
+              {repaymentText(last) && (
                 <StatLine label="To the Gravedigger" testid="extraction-debt" tone="hurt">
-                  <span data-repaid={last.debtRepaid} data-debt={last.debt ?? 0}>{`${last.debtRepaid} repaid${last.debt ? ` · ${last.debt} still owed` : ' · debt cleared'}`}</span>
+                  <span data-repaid={last.debtRepaid} data-debt={last.debt ?? 0}>{repaymentText(last)}</span>
                 </StatLine>
               )}
               <StatLine label="Experience" testid="extraction-xp">{`${last.counters.xpGained} XP`}</StatLine>

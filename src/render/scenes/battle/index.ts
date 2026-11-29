@@ -13,6 +13,7 @@ import { BattleScene } from './scene';
 export { BattleScene } from './scene';
 export type { BattleDebug, BattlePerf } from './scene';
 export { battle, BattleSession } from './session';
+export { ESCALATION_WARN_TURNS } from './timeline';
 export type { Banner, Escalation, LogLine, RuleFired, Snapshot } from './session';
 export { STAGE, platePosition, slotX, strikeX } from './layout';
 export { effectiveLight, findCombatant, heroOfView, onStage, standing, viewOf } from './view';

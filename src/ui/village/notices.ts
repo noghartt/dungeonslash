@@ -2,10 +2,16 @@
  * Village hub notice strip builder: summarises the last expedition, shop restocks, untreated wounds and mind state.
  */
 import { getAfflictionDef } from '../../data/body';
-import { DEBT_PRICE_PCT, STRESS_RESOLVE_THRESHOLD } from '../../data/ids';
+import { DEBT_CAP, DEBT_PRICE_PCT, DEBT_REPAY_SHARE_PCT, STRESS_RESOLVE_THRESHOLD } from '../../data/ids';
 import type { BuildingId } from '../../data/ids';
 import type { GameState } from '../../sim/types';
 import { dungeonName } from './dungeons';
+
+/** Human-readable R7 repayment rule driven by `DEBT_REPAY_SHARE_PCT` and `DEBT_CAP`. */
+export function debtRepayText(sharePct: number = DEBT_REPAY_SHARE_PCT, cap: number = DEBT_CAP): string {
+  const portion = sharePct === 50 ? 'half' : `${sharePct}%`;
+  return `While debt remains, up to ${portion} of each deposit or shop sale (rounded up) repays it. The rest goes to the Vault. Debt cannot exceed ${cap}g.`;
+}
 
 export type NoticeTone = 'info' | 'ok' | 'warn' | 'danger';
 
@@ -51,14 +57,14 @@ export function buildVillageNotices(state: GameState): VillageNotice[] {
     }
   }
 
-  // 2. Gravedigger's death debt (contract-4, ruling #376)
+  // 2. Gravedigger's death debt (contract-4, softened by R7 #907)
   const debt = state.village.debt ?? 0;
   if (debt > 0) {
     notices.push({
       id: 'debt',
       tone: 'danger',
       text: `Gravedigger's debt: ${debt}g (+${DEBT_PRICE_PCT}% shop prices)`,
-      detail: 'Deposits and shop sales repay the Gravedigger first.',
+      detail: debtRepayText(),
       building: 'vault',
     });
   }

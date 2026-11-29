@@ -25,7 +25,7 @@ import type { CombatCommand, CombatEvent, CombatEventType, CombatOutcome, Combat
 import type { ActorAnim, AnimTiming } from '../../sprites/types';
 import { advanceFight, commandFight } from './driver';
 import { Presenter } from './presenter';
-import { buildTimeline } from './timeline';
+import { ESCALATION_WARN_TURNS, buildTimeline, stressLine, stressSource } from './timeline';
 import type { BannerTone, Op, TimelineContext } from './timeline';
 import { applyEvent, findCombatant, viewOf } from './view';
 import type { BattleView } from './view';
@@ -35,6 +35,8 @@ export interface LogLine {
   text: string;
   tone: LogTone | 'system';
   turn: number;
+  /** a line of account under the prose ("Stress +6: the dark."), set a little apart */
+  tally?: boolean;
 }
 
 export interface Banner {
@@ -84,6 +86,7 @@ const NO_EVENTS: readonly CombatEvent[] = [];
 /** between the last cue of a fight and leaving the screen */
 const LEAVE_DELAY_MS = 150;
 const ESCALATION_BANNER_MS = 1800;
+
 
 /**
  * "The dark loses patience" (ruling R5): from the hero's `startsAtTurn`-th own turn every blow of either side lands
@@ -373,6 +376,14 @@ export class BattleSession {
     const before = this.escalation.peek();
     const now = combat.outcome ? before : this.readEscalation(combat);
     this.escalation.value = now;
+    // the countdown begins: said once in the log, in plain words and with its unit
+    if (now && before && !now.active) {
+      const left = now.startsAtTurn - now.heroTurn;
+      const was = before.startsAtTurn - before.heroTurn;
+      if (left >= 1 && left <= ESCALATION_WARN_TURNS && was > ESCALATION_WARN_TURNS) {
+        this.say(`The dark grows restless. In ${left} of your turns every blow will land harder, yours and theirs.`, 'system');
+      }
+    }
     // the turn the dark loses patience: said once, when it is seen to begin (not when a fight is picked up later)
     if (now?.active && before && !before.active) {
       this.banner.value = { id: this.ids++, tone: 'dark', text: 'The dark loses patience', sub: 'Every blow lands harder. Regeneration stops.' };
@@ -434,6 +445,13 @@ export class BattleSession {
       case 'log':
         this.say(e.text, e.tone);
         break;
+      case 'stress':
+        // what is breaking the hero, where the player reads: every gain of stress with its amount and source
+        if (e.delta > 0 && this.working && findCombatant(this.working, e.target)?.kind === 'hero') {
+          const view = this.working;
+          this.say(stressLine(e, stressSource(e, this.current?.events ?? NO_EVENTS, (id) => findCombatant(view, id)?.name ?? '')), 'stress', true);
+        }
+        break;
       case 'tacticMatched':
         this.rule.value = { index: e.index, ruleId: e.ruleId, turn: this.working?.turn ?? 0 };
         break;
@@ -464,8 +482,9 @@ export class BattleSession {
     else if (e.type === 'commandQueued' && e.command.kind === 'cancel') this.say('Orders withdrawn.', 'system');
   }
 
-  private say(text: string, tone: LogLine['tone']): void {
+  private say(text: string, tone: LogLine['tone'], tally = false): void {
     const line: LogLine = { id: this.ids++, text, tone, turn: this.working?.turn ?? 0 };
+    if (tally) line.tally = true;
     const all = this.log.peek();
     this.log.value = all.length >= LOG_LIMIT ? [...all.slice(all.length - LOG_LIMIT + 1), line] : [...all, line];
   }

@@ -42,6 +42,7 @@ export async function run(t) {
     { id: 'w2', type: 'fracture', part: 'legR', roomsUntreated: 2, treated: false },
     { id: 'w3', type: 'eyeInjured', eye: 'eyeR', roomsUntreated: 0, treated: false },
     { id: 'w4', type: 'infection', roomsUntreated: 1, treated: false },
+    { id: 'w5', type: 'deathsDoorRecovery', roomsUntreated: 0, treated: false, roomsLeft: 2 },
   ];
   h.statuses = [{ status: 'bleed', duration: -1, stacks: 2, potency: 2, severity: 'heavy', part: 'armL' }];
   h.mind = { stress: 135, affliction: 'paranoid', virtue: null, traumas: ['hemophobia', 'eagle_eye'] };
@@ -59,6 +60,12 @@ export async function run(t) {
   await t.assert(await t.exists('body-affliction'), 'affliction shown');
   await t.assert((await t.text('body-stress-value')).includes('135'), 'stress value');
   await t.assert(await t.exists('body-trauma-hemophobia') && await t.exists('body-trauma-eagle_eye'), 'traumas listed');
+  const left = await t.eval(() => document.querySelector('[data-testid="body-condition-deathsDoorRecovery"]')?.getAttribute('data-rooms-left'));
+  await t.assert(left === '2', `Death's Door Recovery shown as a timed condition with rooms left (got ${left})`);
+  await t.assert(!(await t.exists('body-wound-w5')), 'a timed condition is not listed among the wounds');
+  await t.hover('body-condition-deathsDoorRecovery');
+  await t.waitFor(async () => /Passes in 2 rooms/.test(await t.text('tooltip')), { label: 'condition tooltip with its effect and rooms left' });
+  await t.screenshot('body-condition');
   await t.screenshot('body');
 
   t.step('treat the injured eye with a carried bandage (real kit only)');

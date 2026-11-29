@@ -114,6 +114,19 @@ legs, arms and head kept at ≥ 1 HP while possible; no wound, no deathblow roll
 `stressMin` / `stressMax`. Events can also be gated at spawn time with `requiresFlag` / `excludesFlag`; `once`
 events appear at most once per expedition.
 
+A disabled choice always carries `disabledText` (contract-10): the missing requirement in the player's words,
+"Needs a Crypt Key", "Needs 30 coin on you (you carry 12)", "Needs WIL 13 (you have 10)", and for story tokens
+the words of `FLAG_NEEDS` (src/data/events/flags.ts), "Needs the dying hunter's wax-sealed tin". It never says "Not here".
+
+**Risk is telegraphed** (R8, #907, contract-10). `RoomChoice.risks` lists what the choice's outcomes can do:
+`fight` (a `combat` effect), `wound` (damage, a wound, a harmful status), `stress` (positive stress), `loss`
+(items taken, light lost) and `curse` (a negative trauma or buff). Chained events (`next`) count fully: anything
+reachable through any of their choices, followed path by path.
+`risksOnFailureOnly` is set when only the failure branch is risky, so the UI can say "On failure: a fight". Content
+rule (data test `depth-risk.test.ts`): no event that can be rolled at depth 1 may start an elite-tier or mimic fight.
+The Quicksilver Trail (mimic) and the Toll-Keeper of the Charnel Arch (grave knight) therefore have `minDepth: 2`.
+The treasure-room mimic is a separate case and is kept. src/data/events is owned by sim-world now.
+
 ### 4.3 Room table
 
 | Room | Generated | Choices and rules |
@@ -124,7 +137,7 @@ events appear at most once per expedition.
 | curio | curio event (coffin, altar ×2, bookshelf, corpse pile, reliquary, skull niche) | `search` (PER + LCK + searchPower/5) for `curio_<curio>` loot, risk of wounds / blight / bleed / stress; an alternative (rite, pray, burn, drink, study); `leave` |
 | trap | trap event; **detected** with PER + trapSense/5 vs 11 + ⌊depth/2⌋ (+1 shadowy, +2 dark, +4 pitch black) | never free (ruling R2): detected → `disarm` (two attributes, small reward), `edge` (one attribute, milder failure) or `back` (turn back to the previous node; the trap room stays armed and unvisited, and stays **detected**: `MapNode.trapDetected`, contract-9 — entering again offers the same choices at any light); `leaveRoom` / moving on are refused until one of them resolved. Undetected: it springs on entry (`_sprung`, an AGI reflex save). Failures: damage, heavy bleed, blight, fractures. |
 | shrine | shrine event | `pray` (WIL + LCK gamble: boon / light / stress / curse), `offer_blood` (an HP price for a 3–4 fight boon), `desecrate` (STR (+WIL): valuables, or a trauma) |
-| rest | rest event | `rest` (spends a ration: feeds, heals 35% max HP, −20 stress, stops light bleeding), `vigil` (no ration: WIL check, −15 stress and 10% HP or +8 stress); scroll slots can be prepared while in the room |
+| rest | rest event | `rest` (spends a ration: feeds, heals 35% max HP, −20 stress, stops light bleeding), `vigil` (no ration: WIL check, −15 stress and 10% HP or +8 stress); scroll slots can be prepared while in the room. A rest never mends wounds, so its prompt `notes` (contract-12) list each one with what would mend it (`woundNotes`): "Right leg mangled: a Field Surgery Kit could treat it — you carry none." A hero with no field surgery kit also gets a plain Gate warning, `no_surgery_kit` (#1059). |
 | merchant | peddler stock (`stockShop('peddler')`) | trade with `buy` / `sell` (carried coins); `leave` |
 | event | text event of `data/events` (fallbacks in `data/dungeons/rooms.ts`) | 2–3 choices, checks, outcomes; `next` chains continue in the same room |
 | exit | rope ladder | `climb` (extract, method `exit`), `stay` |
@@ -185,14 +198,23 @@ new map, keep everything) or `extract(state, 'boss')`.
   origin's kit tools are shop staples, and the market always sells the cheapest base of every weapon type and armour
   slot (`cheapestPerClass`, derived from the item data; a class whose only base drops deeper — the scythe — is sold at
   that base's item level) (R4a).
-* **Death debt** (ruling #376, contract-4): the patch-up is not free. The Gravedigger bills `DEATH_FEE_PCT` = 50 % of
-  what the Surgeon (each mended wound's `surgeonCost`) and the Chapel (`stressReliefPrice` of the stress taken off)
-  would have charged, at least `DEATH_FEE_MIN` = 25 gold, from banked gold at once (`gold` event `deathFee`); what
-  cannot be paid becomes `village.debt` (`debtAdded`). Every later gain of banked gold pays the debt first: coins
-  deposited on extraction / return / at the Vault (`debtRepaid` before `deposited`; the summary's `gold` is what was
-  actually banked, `debtRepaid` what went to the debt) and sale proceeds in village shops. While in debt, village buy
-  prices are +10 % (`DEBT_PRICE_PCT`; the peddler does not care). So dying to be mended costs half a proper treatment
-  plus the lost kit and a trauma: it never beats paying the Surgeon, and a broke hero is never stuck.
+* **Death debt** (ruling #376, contract-4; softened by R7 #907, contract-10). The patch-up is not free. The
+  Gravedigger bills `DEATH_FEE_PCT` = 50 % of what the Surgeon (the `surgeonCost` of each mended wound) and the
+  Chapel (`stressReliefPrice` of the stress taken off) would have charged, and at least `DEATH_FEE_MIN` = 25 gold.
+  - He takes at most `DEATH_FEE_BANK_SHARE_PCT` = 50 % of the banked gold toward it, `floor`ed (`gold` event
+    `deathFee`). The rest becomes `village.debt` (`debtAdded`).
+  - The debt never exceeds `DEBT_CAP` = 300. Whatever would go beyond the cap is written off, and the log says so.
+    An older save that owes more is capped at its next settlement (a deposit, a sale or a death), before anything else.
+    `RunSummary.deathFee` is the fee actually charged (`feePaid + debtAdded`).
+  - Every later gain of banked gold pays `DEBT_REPAY_SHARE_PCT` = 50 % of it, rounded up, to the debt; the rest
+    reaches the Vault. This covers coins deposited on extraction, on return or at the Vault (`debtRepaid` before
+    `deposited`; the summary's `gold` is what was actually banked, `debtRepaid` what went to the debt) and the
+    proceeds of sales in village shops.
+  - While in debt, village buy prices are +10 % (`DEBT_PRICE_PCT`; the peddler does not care).
+  - Example: an empty Vault, 50 owed, a ruby sold for 28: 14 pays the debt (36 left), 14 is banked.
+
+  So a death still costs half a proper treatment, the lost kit and a trauma. It never beats paying the Surgeon, a
+  broke hero is never stuck, and one death never empties the Vault.
 * **returnToVillage**: deposit coins (pouch coins after a death), clear `foundThisRun`, full HP (mangled limbs stay
   at 0 until treated), statuses and the Death's Door recovery cleared, the virtue fades, `meta.expeditions` + 1,
   shops restocked.

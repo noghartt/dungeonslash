@@ -165,7 +165,13 @@ describe('battle session', () => {
     expect(route.peek().screen).not.toBe('battle');
     expect(phase.peek()).toBe(want.some((e) => e.type === 'combatEnd' && e.outcome === 'victory') ? 'room' : 'death');
     expect(battle.outcome.value).toBe(want.find((e) => e.type === 'combatEnd')?.type === 'combatEnd' ? (want.find((e) => e.type === 'combatEnd') as { outcome: string }).outcome : null);
-    expect(battle.log.value.filter((l) => l.tone !== 'system').map((l) => l.text)).toEqual(want.flatMap((e) => (e.type === 'log' ? [e.text] : [])));
+    expect(battle.log.value.filter((l) => l.tone !== 'system' && !l.tally).map((l) => l.text)).toEqual(want.flatMap((e) => (e.type === 'log' ? [e.text] : [])));
+    // every gain of stress is accounted for in the log, with its amount and its source
+    const gains = want.flatMap((e) => (e.type === 'stress' && e.delta > 0 ? [e.delta] : []));
+    const tallies = battle.log.value.filter((l) => l.tally);
+    expect(gains.length).toBeGreaterThan(0);
+    expect(tallies.map((l) => l.text.replace(/:.*/, ''))).toEqual(gains.map((d) => `Stress +${d}`));
+    for (const l of tallies) expect(l.text).toMatch(/^Stress \+\d+: [a-zA-Z' ]{4,}\.$/);
   });
 
   it('never asks for the next action while one is playing, and shows the sim state whenever it rests', () => {
