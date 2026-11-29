@@ -93,64 +93,57 @@ function touchNode(e: PointerEvent, n: ChartNode, el: Element): void {
   });
 }
 
-/** Transparent hit buttons over the chart nodes drawn by the scene (same layout: `layoutChart`). */
+/**
+ * Transparent hit buttons over the chart nodes drawn by the scene (same layout: `layoutChart`). Each button sits in a
+ * hit wrapper that owns hover and touch: a room you cannot enter keeps its native `disabled` button (no focus, no
+ * click) with `pointer-events: none`, so the wrapper is what every pointer — mouse, pen, finger, on any device —
+ * actually touches (iOS delivers nothing to a disabled control). The tooltip is anchored on the button.
+ */
 function ChartHits({ chart }: { chart: Chart }) {
   const R0 = chart.rect;
+  const buttonOf = (e: Event): Element => (e.currentTarget as Element).firstElementChild ?? (e.currentTarget as Element);
   return (
-    <div
-      class="map-chart"
-      data-testid="map-chart"
-      style={{ left: `${R0.x}px`, top: `${R0.y}px`, width: `${R0.w}px`, height: `${R0.h}px` }}
-      // On a coarse pointer the rooms you cannot enter (disabled buttons) let presses through (iOS delivers none
-      // to a disabled control): the chart finds the room under the finger itself.
-      onPointerDown={(e) => {
-        if (!isTouch(e) || e.target !== e.currentTarget) return;
-        const at = { x: e.clientX, y: e.clientY };
-        for (const n of chart.nodes) {
-          const el = (e.currentTarget as HTMLElement).querySelector(`[data-testid="map-node-${n.id}"]`);
-          const r = el?.getBoundingClientRect();
-          if (el && r && at.x >= r.left && at.x <= r.right && at.y >= r.top && at.y <= r.bottom) {
-            touchNode(e, n, el);
-            return;
-          }
-        }
-      }}
-    >
+    <div class="map-chart" data-testid="map-chart" style={{ left: `${R0.x}px`, top: `${R0.y}px`, width: `${R0.w}px`, height: `${R0.h}px` }}>
       {chart.nodes.map((n) => {
         const r = n.r + 1;
         const kind = glyphKind(n);
         const enterable = n.state === 'reachable';
         return (
-          <button
+          <span
             key={n.id}
-            type="button"
-            class={`map-node map-node--${n.state}`}
+            class={`map-node-hit ${enterable ? '' : 'map-node-hit--off'}`}
             style={{ left: `${n.x - R0.x - r}px`, top: `${n.y - R0.y - r}px`, width: `${r * 2}px`, height: `${r * 2}px` }}
-            data-testid={`map-node-${n.id}`}
-            data-state={n.state}
-            data-type={kind}
-            data-row={n.node.row}
-            data-trap-detected={n.node.trapDetected ? 'true' : undefined}
-            aria-label={nodeTitle(n)}
-            disabled={!enterable}
             onPointerEnter={(e) => {
               if (isTouch(e)) return;
+              const el = buttonOf(e);
               setMapView({ hover: n.id });
-              showTooltip(e.currentTarget, <NodeTip n={n} s={state.peek()} />, nodeTitle(n), e.currentTarget);
+              showTooltip(el, <NodeTip n={n} s={state.peek()} />, nodeTitle(n), el);
             }}
             onPointerLeave={(e) => {
               if (isTouch(e)) return;
               if (mapView.peek().hover === n.id) setMapView({ hover: null });
-              hideTooltip(e.currentTarget);
+              hideTooltip(buttonOf(e));
             }}
-            onPointerDown={(e) => touchNode(e, n, e.currentTarget)}
-            onClick={(e) => {
-              // a finger's taps are answered on pointerup (above): first look, then go
-              if (clickFromTouch(e)) return;
-              hideTooltip(e.currentTarget);
-              if (enterable) game.moveTo(n.id);
-            }}
-          />
+            onPointerDown={(e) => touchNode(e, n, buttonOf(e))}
+          >
+            <button
+              type="button"
+              class={`map-node map-node--${n.state}`}
+              data-testid={`map-node-${n.id}`}
+              data-state={n.state}
+              data-type={kind}
+              data-row={n.node.row}
+              data-trap-detected={n.node.trapDetected ? 'true' : undefined}
+              aria-label={nodeTitle(n)}
+              disabled={!enterable}
+              onClick={(e) => {
+                // a finger's taps are answered on pointerup (above): first look, then go
+                if (clickFromTouch(e)) return;
+                hideTooltip(e.currentTarget);
+                if (enterable) game.moveTo(n.id);
+              }}
+            />
+          </span>
         );
       })}
     </div>
