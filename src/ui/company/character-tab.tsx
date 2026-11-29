@@ -22,7 +22,6 @@ import { HIRELINGS_MAX, HIRELING_STRESS_MAX } from '../../data/ids';
 import { getItemBase } from '../../data/items';
 import { uiIcon } from '../../render/icons';
 import { companyRoster, dismiss, findHireling, hire, hireFee, hirelingTreatments, setFormation, treatHireling } from '../../sim/party';
-import { HERO_COMBATANT_ID } from '../../sim/types';
 import type { Hireling } from '../../sim/types';
 import { Bar, Button, Icon, Tooltip } from '../base';
 import type { CharacterTabDef } from '../character/tabs';
@@ -404,6 +403,3 @@ export function CompanyTab() {
 }
 
 export const characterTab: CharacterTabDef = { id: 'company', label: 'Company', order: 40, Component: CompanyTab };
-
-// (the hero's own id, for callers that build formations)
-export { HERO_COMBATANT_ID };

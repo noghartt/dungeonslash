@@ -25,7 +25,7 @@ import { canAccess, consumeItems, countItems, discard, findItem } from '../inven
 import { baseOf } from '../items';
 import { xpToNext } from '../stats';
 import { HERO_COMBATANT_ID } from '../types';
-import type { CombatEvent, CombatOutcome, CombatState, CombatantId, CompanyFate, GameState, Hireling, HirelingClassDef, HirelingPart, HirelingRoster, InstanceId, PartyState, Result, RunEvent, RunState } from '../types';
+import type { CombatEvent, CombatOutcome, CombatState, CombatantId, CompanyFate, GameState, Hireling, HirelingClassDef, HirelingPart, HirelingRoster, InstanceId, PartyState, Result, RunEvent } from '../types';
 import { fail, ok } from '../village/util';
 
 // --- numbers (docs/systems/character.md "Hirelings") ---------------------------------------------------------------
@@ -251,13 +251,12 @@ export function hire(state: GameState, offerId: InstanceId): Result<{ id: Instan
   state.village.roster = { rolledAt: fresh.rolledAt, offers: fresh.offers.filter((o) => o.id !== offerId) };
   const party = ensureParty(state);
   party.members.push(offer);
-  // a front-liner steps in front of the hero (behind the front-liners already there), the rest fall in behind
+  // The first front-liner steps in front of the hero; a second one falls in right behind him (the hero is never put
+  // deeper than rank 2 unasked: from rank 3 his melee is weaker); back-liners go to the end of the line.
   const order = party.order.filter((id) => id !== offer.id);
-  if (classOf(offer).line === 'front') {
-    let at = order.indexOf(HERO_COMBATANT_ID);
-    if (at < 0) at = order.length;
-    order.splice(at, 0, offer.id);
-  } else order.push(offer.id);
+  const heroAt = Math.max(0, order.indexOf(HERO_COMBATANT_ID));
+  if (classOf(offer).line === 'front') order.splice(heroAt === 0 ? 0 : heroAt + 1, 0, offer.id);
+  else order.push(offer.id);
   party.order = order;
   return ok({ id: offer.id });
 }
@@ -620,9 +619,4 @@ export function companyHome(state: GameState, marched: boolean): void {
   }
   // only a state that has met the company keeps a roster (an untouched save stays byte-identical)
   if (state.village.roster || (party && party.members.length > 0)) state.village.roster = rollRoster(state);
-}
-
-/** Whether this run's hirelings were ever part of it (for summaries): the stored list of the fallen, or members. */
-export function runHadCompany(run: RunState | null, state: Pick<GameState, 'party'>): boolean {
-  return (run?.fallen?.length ?? 0) > 0 || partyOf(state).members.length > 0;
 }

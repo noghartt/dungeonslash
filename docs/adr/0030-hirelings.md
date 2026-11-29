@@ -71,7 +71,7 @@ had to be added without moving a single number of the single-hero game (ADR 0023
 * Measured (`pnpm sim:expeditions --policy '{"hire":…}'`, 640 per tier, world.md §8): the no-hire tables are
   identical to the frozen ones, row for row (first 69 % survive / 58 % reach / 32 % kill, veteran 62 / 73 / 50,
   14 % out of depth 2). A bot that hires one sellsword: first 57 / 75 / 34, veteran 58 / 88 / 60, 24 % out of
-  depth 2. Up to three: first 54 / 81 / 36, veteran 47 / 91 / 57. Kills stay in or beside their bands (25–35,
+  depth 2. Up to three: first 54 / 81 / 36, veteran 47 / 91 / 56. Kills stay in or beside their bands (25–35,
   45–60); the boss is reached 8–24 points more often, and survival *falls* 8–15 points because the careful proxy
   fights every boss it reaches healthy and a boss is no easier with a company (won 45 % of arrivals against 55 %
   alone on a first expedition). Hirelings make the road safer, not the boss cheaper — the player has to decide at

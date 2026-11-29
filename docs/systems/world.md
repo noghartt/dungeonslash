@@ -430,7 +430,7 @@ boss whenever the *hero* is healthy. 640 expeditions per tier and policy
 | one hireling, sellsword first | first | 57% | 75% | 34% | – | – |
 | | veteran | 58% | 88% | 60% | 38% | 24% |
 | up to three (sellsword, doctor, marksman, flagellant) | first | 54% | 81% | 36% | – | – |
-| | veteran | 47% | 91% | 57% | 35% | 16% |
+| | veteran | 47% | 91% | 56% | 34% | 16% |
 | up to two, back line first (marksman, doctor) | first | 53% | 82% | 38% | – | – |
 | | veteran | 52% | 86% | 52% | 32% | 18% |
 | one hireling, flagellant first | first | 61% | 66% | 29% | – | – |

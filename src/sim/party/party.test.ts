@@ -135,6 +135,12 @@ describe('hiring and dismissing', () => {
     expect(formation(s)).toEqual([front.id, HERO_COMBATANT_ID, back.id]);
     expect(companyRoster(s).map((o) => o.id)).toEqual(roster.filter((o) => o.id !== front.id && o.id !== back.id).map((o) => o.id));
     expect(wagesDue(s)).toBe(wageOf(front) + wageOf(back));
+    // a second front-liner falls in right behind the hero: unasked, he is never put deeper than rank 2
+    const third = companyRoster(s)[0]!;
+    if (getHirelingClass(third.classId).line === 'front') {
+      ok(hire(s, third.id));
+      expect(formation(s)).toEqual([front.id, HERO_COMBATANT_ID, third.id, back.id]);
+    }
     expect(checkInvariants(s)).toEqual([]);
     expect(hire(s, front.id)).toMatchObject({ ok: false, reason: 'not_found' });
   });

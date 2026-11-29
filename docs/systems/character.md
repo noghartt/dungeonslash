@@ -474,8 +474,9 @@ constants in `src/sim/party/index.ts`, `src/sim/combat/tuning.ts` or the class t
   nobody in the company bears, rolled from `hashSeed(save seed, 'roster', meta.expeditions)`: the same save and
   visit always offer the same three, a new roll after every expedition. Hired offers leave it. Ids are
   `hl_<expedition>_<index>`.
-* **Hire** (`hire`, village only): the fee leaves banked gold; a front-liner is put before the hero in the
-  formation (behind front-liners already there), a back-liner at the end. **Dismiss** (`dismiss`, village only):
+* **Hire** (`hire`, village only): the fee leaves banked gold; the first front-liner is put before the hero in the
+  formation, a second one right behind him (the hero is never put deeper than rank 2 unasked), a back-liner at the
+  end. **Dismiss** (`dismiss`, village only):
   nothing refunded.
 * **Formation** (`setFormation`): any order of the members and `'hero'`. Allowed in Gravenhold, on the map before
   the first room of a level, and in a rest room outside a fight (`canChangeFormation`). After a fight the stored
