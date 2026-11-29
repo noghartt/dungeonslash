@@ -15,8 +15,8 @@ import { uiSound } from '../../app/ui-sound';
 import { isNotImplemented } from '../../core/errors';
 import { EQUIP_SLOTS } from '../../data/ids';
 import type { EquipSlot, ShopId } from '../../data/ids';
-import { canPlace, findItem, splitStack } from '../../sim/inventory';
-import { baseOf } from '../../sim/items';
+import { canPlace, findGrid, findItem, placementCells, splitStack, stackRoom } from '../../sim/inventory';
+import { baseOf, sameStackKind } from '../../sim/items';
 import { buy } from '../../sim/village';
 import type { FailReason, GameState, GridId, InstanceId, ItemInstance, ItemTarget } from '../../sim/types';
 import { hideTooltip } from '../base';
@@ -139,10 +139,27 @@ export function hitTest(clientX: number, clientY: number, d: DragState): DropTar
   if (kind === 'zone' && el.dataset['zone']) return { kind: 'zone', zone: el.dataset['zone'] };
   if (kind === 'grid' && el.dataset['grid']) {
     const r = el.getBoundingClientRect();
-    const { x, y } = dropCell(clientX - r.left, clientY - r.top, CELL * stageScale(), d.grab, el.dataset['mode'] === 'slots');
-    return { kind: 'grid', gridId: el.dataset['grid'] as GridId, x, y };
+    const gridId = el.dataset['grid'] as GridId;
+    const slots = el.dataset['mode'] === 'slots';
+    // over a stack of the same kind: drop onto it (merge), wherever the carried item was grabbed
+    const onStack = slots ? null : stackUnder(gridId, d.item, dropCell(clientX - r.left, clientY - r.top, CELL * stageScale(), { x: 0, y: 0 }, true));
+    if (onStack) return { kind: 'grid', gridId, x: onStack.x, y: onStack.y };
+    const { x, y } = dropCell(clientX - r.left, clientY - r.top, CELL * stageScale(), d.grab, slots);
+    return { kind: 'grid', gridId, x, y };
   }
   return null;
+}
+
+/**
+ * The pointer cell when it lies on a stack that the carried item could merge into (`sameStackKind`, room left):
+ * the sim merges a drop whose cell is covered by such a stack, so the pointer — not the grab offset — decides.
+ */
+function stackUnder(gridId: GridId, item: ItemInstance, cell: { x: number; y: number }): { x: number; y: number } | null {
+  const grid = findGrid(checkState ?? gameStore.get(), gridId);
+  if (!grid || baseOf(item).maxStack <= 1) return null;
+  const p = grid.items.find((q) => placementCells(grid, q).some((c) => c.x === cell.x && c.y === cell.y));
+  if (!p || p.item.id === item.id || !sameStackKind(p.item, item) || stackRoom(p.item, grid) <= 0) return null;
+  return cell;
 }
 
 // --- checks ------------------------------------------------------------------------------------------------------
