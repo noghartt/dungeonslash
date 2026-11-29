@@ -230,7 +230,7 @@ export function TreeScreen({ params }: ScreenProps) {
   return (
     <div class="ds-screen ds-tree-screen" data-testid="tree-screen" onKeyDown={(e) => {
       const target = e.target as HTMLElement;
-      if (target.tagName === 'INPUT') return;
+      if (target.tagName === 'INPUT' || e.defaultPrevented) return;
       if (isAction(e, 'zoomIn')) control.current?.zoomBy(1);
       else if (isAction(e, 'zoomOut')) control.current?.zoomBy(-1);
     }}>

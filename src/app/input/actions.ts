@@ -259,6 +259,26 @@ export function allConflicts(r: ResolvedBindings): { device: InputDevice; value:
   return out;
 }
 
+/**
+ * Bindings an item action shares with a screen action (Rotate and dungeon Equipment both on R; E is Equip item and
+ * Equipment by default). Not a clash: over an item the item action takes the press first (the inventory layer listens
+ * in the capture phase and marks the press handled; screen handlers ignore handled presses), anywhere else the screen
+ * action has it. The Controls page lists them so the priority is visible.
+ */
+export function sharedWithItems(r: ResolvedBindings): { device: InputDevice; value: string; item: ActionId; screen: ActionId }[] {
+  const out: { device: InputDevice; value: string; item: ActionId; screen: ActionId }[] = [];
+  const itemActions = ACTION_IDS.filter((id) => actionDef(id)?.contexts.includes('inventory'));
+  const screenActions = ACTION_IDS.filter((id) => !(actionDef(id)?.contexts ?? []).some((c) => EVERYWHERE.includes(c)));
+  for (const device of ['keyboard', 'gamepad'] as const) {
+    for (const item of itemActions) {
+      for (const value of r[device][item]) {
+        for (const screen of screenActions) if (r[device][screen].includes(value)) out.push({ device, value, item, screen });
+      }
+    }
+  }
+  return out;
+}
+
 export interface RebindResult {
   bindings: ResolvedBindings;
   /** Actions that lost `value` to the rebound action; each got the action's old binding of that slot, if any. */

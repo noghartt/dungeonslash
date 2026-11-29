@@ -24,7 +24,8 @@ export function isEquipmentKey(event: KeyboardEvent): boolean {
 export function useEquipmentHotkey(): void {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!isEquipmentKey(event)) return;
+      // an item action took the press (R over an item when Equipment shares R): item actions win (ADR 0033)
+      if (event.defaultPrevented || !isEquipmentKey(event)) return;
       if (route.peek().screen === 'character' || document.querySelector('.ds-modal')) return;
       if (!canOpenSide('character', phase.peek())) return;
       event.preventDefault();

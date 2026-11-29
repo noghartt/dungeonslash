@@ -1671,7 +1671,8 @@ html.inv-dragging * {
 .inv-cell:focus,
 .inv-item:focus,
 [data-drop]:focus,
-.ds-tree__hit:focus:not(:focus-visible) { outline: none; }
+.ds-tree__hit:focus:not(:focus-visible),
+.ds-scroll[tabindex]:focus { outline: none; }
 .ds-keyhint--pad {
   vertical-align: middle;
 }

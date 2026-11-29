@@ -512,6 +512,8 @@ export function Deck({ view, snap, hero }: { view: BattleView; snap: Snapshot; h
       const target = event.target as HTMLElement | null;
       // a focused control answers Space / Enter itself (a pad button is never the control's own key)
       if (!fromPad(event) && target && ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName)) return;
+      // an item action took the press first (item actions win over screen actions, ADR 0033)
+      if (event.defaultPrevented) return;
       const belt = beltSlotOf(event);
       if (isAction(event, 'pause')) {
         event.preventDefault();

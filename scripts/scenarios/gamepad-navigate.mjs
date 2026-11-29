@@ -45,6 +45,24 @@ export async function run(t) {
     await press(t, dir);
     t.assert(await t.eval(() => !!document.activeElement?.closest('.ds-modal')), `${dir} stays in the changelog`);
   }
+  // the list is a place of its own: down scrolls it to its last entry, then the focus may move on
+  await padGoto(t, 'changelog-list', { max: 6 });
+  for (let i = 0; i < 80; i++) {
+    const end = await t.eval(() => {
+      const l = document.querySelector('[data-testid="changelog-list"]');
+      return l.scrollTop + l.clientHeight >= l.scrollHeight - 1;
+    });
+    if (end) break;
+    await press(t, 'down', { hold: 40, gap: 30 });
+  }
+  t.assert(
+    await t.eval(() => {
+      const box = document.querySelector('[data-testid="changelog-list"]').getBoundingClientRect();
+      const all = document.querySelectorAll('[data-testid^="changelog-entry-"]');
+      return all[all.length - 1].getBoundingClientRect().bottom <= box.bottom + 1;
+    }),
+    'the pad scrolled the changelog to its last entry',
+  );
   await press(t, 'b');
   await t.waitFor(async () => !(await t.exists('changelog')), { label: 'changelog closed by B' });
   t.assert((await focused(t))?.testid === 'title-changelog', 'the focus is back on the version button');

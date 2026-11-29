@@ -59,7 +59,10 @@ export function onModalKey(event: KeyboardEvent): void {
   const close = top.close();
   const outcome = backOutcome({ closable: !!close });
   if (outcome === 'pass') return;
+  // closed or swallowed, the press is used up: no other handler and no native activation (Back on Enter must not
+  // also click the focused button)
   event.stopPropagation();
+  event.preventDefault();
   if (outcome !== 'close' || !close) return;
   uiSound('close');
   close();

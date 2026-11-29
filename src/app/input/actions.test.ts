@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTION_DEFS, ACTION_IDS, actionLive, actionsFor, screenContexts, allConflicts, conflicts, contextsMeet, defaultBindings, keyName, keyLabel, overridesOf, padLabel, rebind, resolveBindings, sanitizeControls, validBinding } from './actions';
+import { ACTION_DEFS, ACTION_IDS, sharedWithItems, actionLive, actionsFor, screenContexts, allConflicts, conflicts, contextsMeet, defaultBindings, keyName, keyLabel, overridesOf, padLabel, rebind, resolveBindings, sanitizeControls, validBinding } from './actions';
 
 describe('input actions', () => {
   it('have unique ids and keyboard defaults that are the keys the game always used', () => {
@@ -177,5 +177,17 @@ describe('input actions', () => {
     expect(typeof keyLabel('toString')).toBe('string');
     expect(padLabel('constructor')).toBe('constructor');
     expect(sanitizeControls({ keyboard: { rotate: ['constructor', 'toString'] } })).toEqual({ keyboard: { rotate: [] } });
+  });
+
+  it('lists the keys an item action shares with a screen action (item first, not a clash)', () => {
+    const d = defaultBindings();
+    expect(sharedWithItems(d)).toEqual([
+      { device: 'keyboard', value: 'e', item: 'equipItem', screen: 'equipment' },
+      { device: 'keyboard', value: 'Space', item: 'openContainer', screen: 'pause' },
+      { device: 'gamepad', value: 'y', item: 'itemMenu', screen: 'flee' },
+    ]);
+    const r = rebind(d, 'keyboard', 'equipment', 0, 'r');
+    expect(r.swapped).toEqual([]);
+    expect(sharedWithItems(r.bindings)).toContainEqual({ device: 'keyboard', value: 'r', item: 'rotate', screen: 'equipment' });
   });
 });

@@ -9,7 +9,7 @@
  * (+ `-clear`, `-cancel`), `settings-controls-note`, `settings-controls-reset`, `settings-controls-pads`.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ACTION_DEFS, GROUP_LABELS, MAX_BINDINGS, actionDef, allConflicts, keyLabel, keyName, padLabel, rebind, validBinding } from '../../app/input/actions';
+import { ACTION_DEFS, GROUP_LABELS, MAX_BINDINGS, actionDef, allConflicts, sharedWithItems, keyLabel, keyName, padLabel, rebind, validBinding } from '../../app/input/actions';
 import type { ActionGroup, ActionId, InputDevice, PadInput } from '../../app/input/actions';
 import { bindings, composing, resetBindings, saveBindings } from '../../app/input/bindings';
 import { capturePad, padCount } from '../../app/input';
@@ -142,6 +142,8 @@ export function ControlsSection() {
   const [note, setNote] = useState<string>('');
   const r = bindings.value;
   const clashes = allConflicts(r);
+  // keys an item action shares with a screen action: the item action wins over an item (not a clash)
+  const shared = sharedWithItems(r).filter((x) => x.device === 'keyboard');
 
   const finish = (value: string | null | undefined): void => {
     const c = capture;
@@ -194,7 +196,14 @@ export function ControlsSection() {
             {clashes.map((c) => `${c.device === 'keyboard' ? keyLabel(c.value) : padLabel(c.value)}: ${label(c.actions[0])} and ${label(c.actions[1])}`).join(' · ')}
           </span>
         ) : (
-          note || <span class="ds-dim">Press a slot, then the key or button.</span>
+          note ||
+          (shared.length > 0 ? (
+            <span class="ds-dim" data-testid="settings-controls-shared">
+              {`Over an item first: ${shared.map((x) => `${keyLabel(x.value)} ${label(x.item)}, else ${label(x.screen)}`).join(' · ')}`}
+            </span>
+          ) : (
+            <span class="ds-dim">Press a slot, then the key or button.</span>
+          ))
         )}
       </div>
       <div class="ds-row ds-between">

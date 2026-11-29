@@ -175,7 +175,21 @@ export function ensureFocus(doc: Document = document): HTMLElement | null {
   return el;
 }
 
+/** View pixels a pad step scrolls a focused list. */
+const SCROLL_STEP_VIEW = 24;
+
+/** A focused scrolling list takes up / down as scrolling until its end, then the focus moves on. */
+function stepScroll(el: HTMLElement, dir: Direction): boolean {
+  if ((dir !== 'up' && dir !== 'down') || !el.hasAttribute('tabindex') || el.scrollHeight <= el.clientHeight + 1) return false;
+  const before = el.scrollTop;
+  const scale = el.getBoundingClientRect().height / Math.max(1, el.offsetHeight) || 1;
+  const step = Math.max(8, Math.round(SCROLL_STEP_VIEW * scale));
+  el.scrollTop = before + (dir === 'down' ? step : -step);
+  return el.scrollTop !== before;
+}
+
 function stepField(el: HTMLElement, dir: Direction): boolean {
+  if (stepScroll(el, dir)) return true;
   if (dir !== 'left' && dir !== 'right') return false;
   if (el instanceof HTMLInputElement && el.type === 'range') {
     if (dir === 'left') el.stepDown();

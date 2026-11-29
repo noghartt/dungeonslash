@@ -100,7 +100,12 @@ export async function padGoto(t, testid, { max = 30 } = {}) {
     }
     const dx = target.x - f.x;
     const dy = target.y - f.y;
-    await press(t, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up');
+    const h = dx > 0 ? 'right' : 'left';
+    const v = dy > 0 ? 'down' : 'up';
+    const [first, second] = Math.abs(dx) > Math.abs(dy) ? [h, v] : [v, h];
+    await press(t, first);
+    // nothing that way (a wide element straddles the line): try the other axis
+    if ((await focused(t))?.testid === f.testid && (first === h ? dy : dx) !== 0) await press(t, second);
   }
   const f = await focused(t);
   t.assert(f?.testid === testid, `the pad reached ${testid} (focus on ${f?.testid ?? 'nothing'})`);

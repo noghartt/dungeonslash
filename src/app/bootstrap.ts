@@ -214,7 +214,7 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
     // (C in the village and E in the dungeon HUDs are the UI's own keys for the same sheet.)
     const target = event.target as HTMLElement | null;
     const typing = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
-    if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat && isAction(event, 'sheet') && !doc.querySelector('.ds-modal') && !loadingActive.peek()) {
+    if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat && !event.defaultPrevented && isAction(event, 'sheet') && !doc.querySelector('.ds-modal') && !loadingActive.peek()) {
       if (route.peek().screen === 'character') back();
       else if (gameStore.get().hero) navigate('character', { tab: 'equipment' });
     }

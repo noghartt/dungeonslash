@@ -35,7 +35,13 @@ had its own complete path (ADR 0027) that must keep working, and the mouse path 
   all). The same contexts **gate dispatch**: a screen has screen contexts (`screenContexts`: title, village (+ gate),
   dungeon (map, room, aftermath, death, extraction), battle, tree, settings, and `sheet` for character / stash /
   shop); an action fires only where one of its contexts is live (`actionLive`; `global`, `inventory` and `inspect`
-  are live everywhere). So Menu (title, village, dungeon, settings) on `+` never fires on the tree where `+` zooms. So Space is both pause (battle) and open container (inventory), E both equipment (dungeon) and equip item
+  are live everywhere). So Menu (title, village, dungeon, settings) on `+` never fires on the tree where `+` zooms.
+* **Item actions take a shared key first.** An item action (inventory context) and a screen action may share a key
+  (by default E is Equip item and Equipment, Space Open container and Pause; rebinding can add more, e.g. Equipment on
+  R). That is not a clash, by a rule both the check and the dispatch follow: the inventory layer listens in the
+  capture phase and marks a press it used (`preventDefault`); every screen handler ignores a handled press. Over an
+  item the item action has the key, anywhere else the screen action. The Controls page lists these shared keys
+  (`sharedWithItems`). With the defaults this means E over an item equips it without also opening the equipment. So Space is both pause (battle) and open container (inventory), E both equipment (dungeon) and equip item
   (inventory), Start both menu and pause, as they always were. `conflicts` / `allConflicts` find clashes (the
   defaults have none, unit-tested).
 * **Rebinding** (`rebind`): two slots per action per device; a new binding that clashes is **swapped**: the action
@@ -107,8 +113,13 @@ without a pad.
 
 Open `Modal`s form a stack with one document listener: **only the top window owns Back** (it closes, or — when it
 must be answered — swallows the press, so nothing behind it closes), **Tab / Shift+Tab cycle inside it**, and when the
-top window closes the focus returns to the element that opened it (a window closing under another leaves the focus
+top window closes the focus returns to the element that opened it. A Back the top window answers (closing or
+swallowing) is used up: `stopPropagation` and `preventDefault`, so Back on Enter never also presses the focused button (a window closing under another leaves the focus
 alone). The pad's layer is the top of that stack (`data-modal-seq`), not the last window in document order.
+
+Scrolling lists inside windows (the Changelog, the Graveyard) are focusable (`tabindex=0`, labelled), so they are in
+the Tab cycle; a focused list scrolls with the arrow keys, Home / End and Page keys (natively) and with the pad's up /
+down (a focused scroll list takes them until its end, then the focus moves on).
 
 ### Rebinding capture
 
@@ -147,7 +158,10 @@ bounded names), `spatial.test.ts` (geometry), `gamepad.test.ts` (readings, edges
 hide), `modal-stack.test.ts` (top-only Back, mandatory windows, Tab cycling), `hunter-names.test.ts`, `app.test.ts`
 (persistence, old settings, `isAction`, composition, text fields, gating). e2e:
 `input-rebind` (rebind rotate, use it in the stash, reload, swap, cancel, reset; Back on R while typing a name,
-Tab trapped in the window, IME Escape, focus back to the opener, a rebound key on the village's Hero button) and `gamepad-navigate` (a stub
+Tab trapped in the window, IME Escape, focus back to the opener, a rebound key on the village's Hero button),
+`input-guards` (trusted keys: Equipment on R in a merchant room — one R over an item only rotates it, away from items
+it opens the equipment; Back on Enter with Begin focused closes New Hunt without beginning; Changelog and Graveyard
+lists reached by Tab and scrolled to their last entry by keyboard, Back returning the focus to the title button) and `gamepad-navigate` (a stub
 standard pad from `scripts/scenarios/pad-lib/pad.mjs`: title → new hunt → village, a shop, an item moved and
 rotated, a battle paused and sped up; plus confirm on a control that became unavailable, a direction held across a hidden
 page, the die's name, a pad capture with the keyboard fenced off, compare held on L3 and dropped on release and on
