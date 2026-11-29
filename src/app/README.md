@@ -16,7 +16,7 @@ index.html → src/main.tsx → app/bootstrap.ts boot()
 | `router.ts` | `route` signal, hash format `#/shop?building=market`, `ScreenProps` |
 | `screens.tsx` | `ScreenId → component` table (one file per screen in `src/ui/screens/`) |
 | `scenes/` | `registerScene(screen, factory)`; placeholder backdrops until real scenes exist; `loading.ts`: the loading scene |
-| `loading.ts` | `loading` signal + `runLoading(job)`: asset warm-up in ≤ 10 ms slices behind the loading screen |
+| `loading.ts` | `loading` signal + `runLoading(job)`: asset warm-up in ≤ 10 ms slices behind the loading screen; `runBackground(steps)`: the rest, 5 ms per frame, behind play |
 | `warm.ts` | which warm-up runs when (boot; a dungeon level whose art was not made this session) |
 | `loading-view.tsx` | the words of the loading screen (title, step, flavour) and its accessible progress bar |
 | `settings.ts` | `settings` signal, `updateSettings(patch)` (persisted, pushes volumes to audio) |

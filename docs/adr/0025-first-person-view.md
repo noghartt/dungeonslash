@@ -48,11 +48,12 @@ art that is still moving.
   | Adapter | Scene asks | Behind it |
   |---|---|---|
   | `place.ts` | the place of the game state, staged for a light value | fp/scenes `stagePlace` (env): room type × dungeon, seed / variant / room state, a free lane for the fan |
-  | `actors.ts` | this creature, rank, pose, wounds; clip timings; part anchors; gibs; face chips | fp/actors registry (stand-in billboards for creatures without one) |
-  | `hero.ts` | the hero's look (hands, arms, light, enchant) from `Hero` + presented limbs; clips; frames | fp/viewmodels |
-  | `effects.ts` | "this happened there": hits, spells, fields, auras, dissolves, hero screen auras | fp/fx/combat (`fxFrame`, `fxAreaFrame`, `drawScreenFx`) |
-  | `common.ts` | the hero's light in the room, edge pulses, the mind's hold on the picture | fp/core lights, fp/fx/mind |
-  | `warmup.ts` | everything a dungeon level will ask for, as small steps | the same adapter calls the scenes make |
+  | `actors.ts` | this creature at this battle rank, in this pose, as wounded as the presented combatant; clip timings; part anchors; gibs; face chips | fp/actors registry: `renderFpActor`, `fpActorClip`, `fpBodyFromCombatant` |
+  | `hero.ts` | the hero's look from `Hero` + presented limbs, statuses, buffs; the clip of an action from its events (`skillUsed.bodyAnim / limb`, spell, item); the view's layers, lights and camera part | fp/viewmodels: `deriveHeroAppearance`, `heroClip`, `renderHeroView` |
+  | `effects.ts` | "this happened there": hits, whole spells from the cast gesture, fields, auras, dissolves, hero screen auras | fp/fx/combat: `fxFrame`, `fxAreaFrame`, `spellAttackFrame`, `drawScreenFx` |
+  | `common.ts` | how a frame is lit, edge pulses, the mind's hold on the picture and on the hands | fp/fx/mind: `mindFxOf`, `applyMindFx`, `mindStinger`, `mindSway` |
+  | `gore.ts` | blood the scene itself puts down (pools), by the gore setting | fp/fx `GoreWorld` |
+  | `warmup.ts` | everything a dungeon level will ask for, as small steps with an urgency | the same adapter calls the scenes make |
 
   The look of the hero and of the place is DERIVED every composed frame from the sim state (equipment, coating,
   limbs as presented by the fight, stress, Death's Door, the light meter): nothing visual is stored.
@@ -65,9 +66,16 @@ art that is still moving.
 * **A loading screen warms the art** (`src/app/loading.ts`, `warm.ts`, `scenes/loading.ts`): procedural art is made
   on first use and cached; made mid-fight it costs frames. Jobs are lists of small steps run in ≤ 10 ms slices: at
   boot (tables, title) and whenever the hero stands in a dungeon level whose stones, halls, hands and creatures
-  were not made this session. While a job runs the stage shows the loading scene (a candle niche relit by its
-  flame, a bar of blood) and the screen stays mounted but hidden, so state reads work and nothing can be clicked.
-  A step that throws is reported and skipped: warming is an optimisation, never a gate.
+  were not made this session. The screen waits only for what the first frames need (the stones, one hall, a few
+  cels of the hands at rest, every creature standing at every rank: about a second); the rest — every cel of every
+  pose, the other halls, the hands' clips, some seven seconds of work for a level today — is made afterwards in
+  the background, 5 ms per frame, in the order a fight shows it. What is not made in time is made when first
+  shown. While a job runs the stage shows the loading scene (a candle niche relit by its flame, a bar of blood)
+  and the screen stays mounted but hidden, so state reads work and nothing can be clicked. A step that throws is
+  reported and skipped: warming is an optimisation, never a gate.
+* **Settings reach every adapter.** Gore `off` / `reduced` / `full` is passed to place stains, the gore world, every
+  fx sample and the scenes' own pools (one policy: none / a small stain at once / poured over time); screen shake
+  off stills the shakes, the flinch of the view and the mind's moving passes.
 
 ## Consequences
 
@@ -76,10 +84,14 @@ art that is still moving.
   shows gear the first person cannot) and `fxForCombatEvent`'s wording of numbers and words.
 * Far ranks are small and depth occludes (REPORT.md §5): plates, the fan and the turn marker carry readability.
   Rank 4's plate rides above rank 3's; a boss's bar is fixed.
-* Entering a dungeon costs a loading screen (about a second today, more as the art grows). e2e scenarios wait on
-  test ids as before; `__ds.loading()` tells tools a job is running; `?loading=N` pins the screen for screenshots
+* Entering a dungeon costs a loading screen of about a second (tools wait on the screen behind it with 5 s
+  timeouts: what it waits for must stay small) and some seconds of background work. e2e scenarios wait on test ids
+  as before; `__ds.loading()` tells tools a job is running; `?loading=N` pins the screen for screenshots
   and `?dungeon=&room=&choice=` walks a new game into a room or a fight.
-* Adapters are the debt: while an art API is not on `main`, its adapter holds a stand-in (noted at the top of the
-  file). They must be emptied, not grown.
+* The adapters are thin now (every art API landed during this work); they stay the only place where scenes name
+  art functions, so the art can keep changing behind them. A creature without art of its own borrows a billboard
+  inside the registry, not in the scenes.
+* The view-model cache is keyed by the light value: the hands are rendered for six light grades (`viewLight`), not
+  for every point the torch burns down, and the mind's sway is applied at blit time.
 * Performance headroom on slow devices is thin (a full frame is ~12 ms on a fast laptop). Next levers: cache the
   static light pass per room (the camera stands still in a fight), skip rows under opaque HUD strips.
