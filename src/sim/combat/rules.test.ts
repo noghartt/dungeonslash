@@ -595,6 +595,28 @@ describe('R5 and the limits of one enemy (ruling #709)', () => {
     expect(eventsOf(t.step(), 'heal').filter((e) => e.source === 'status' && e.target === ghoul.id)).toEqual([]);
   });
 
+  it('a creature does not spend its turn mending what can no longer mend (rev-sim #1134)', async () => {
+    const { planCreature } = await import('./enemy-ai');
+    const mender = (turns: number): Set<string> => {
+      const used = new Set<string>();
+      for (let seed = 1; seed <= 60; seed++) {
+        const t = startFight('templar', ['skeleton_soldier', 'crypt_acolyte'], { seed });
+        const [soldier, acolyte] = t.enemies as [Combatant, Combatant];
+        // A badly hurt ally: the acolyte's mend is worth a turn, until nothing of theirs heals.
+        for (const p of soldier.parts) p.hp = Math.max(1, Math.floor(p.maxHp * 0.3));
+        soldier.hp = soldier.parts.reduce((n, p) => n + p.hp, 0);
+        t.heroC.turns = turns;
+        for (const k of Object.keys(acolyte.cooldowns)) acolyte.cooldowns[k] = 0;
+        const plan = planCreature(t.f, acolyte);
+        if (plan) used.add(plan.skill.id);
+      }
+      return used;
+    };
+    const heals = (ids: Set<string>): string[] => [...ids].filter((id) => getSkill(id as Parameters<typeof getSkill>[0]).effects.some((e) => e.kind === 'heal' || (e.kind === 'status' && e.status === 'regen')));
+    expect(heals(mender(0)).length).toBeGreaterThan(0);
+    expect(heals(mender(12))).toEqual([]);
+  });
+
   it('the Door grows heavier with it: each step takes 10 points from the chance to refuse a deathblow', async () => {
     const { ESCALATION_DOOR_STEP } = await import('./tuning');
     expect(ESCALATION_DOOR_STEP).toBe(10);

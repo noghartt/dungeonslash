@@ -109,9 +109,11 @@ export type FightKind = 'standard' | 'elite' | 'boss';
 /**
  * R5 (rulings #709, #939), "the dark loses patience": from the hero's `ESCALATION_START[kind]`-th own turn every
  * packet of HP damage, from either side, is raised by `ESCALATION_STEP` per hero turn since; creatures no longer
- * heal and `regen` ends. The starts are measured, not round numbers: the hero turn that three in four
- * intended-tier fights of the kind never reach (p75 of the reference table: 8 / 16 / 19), plus one. A fight that
- * cannot be won or lost ends anyway, and a long one is decided before it becomes a vigil.
+ * heal and their `regen` ends (the hero's own healing still works). The starts are measured on the reference
+ * table, not round numbers (coordinator #1132): for elites and bosses the MEDIAN fight length in hero turns
+ * (12–13 and 14) plus one, so half of the intended-tier fights are over before it begins; for standard rooms,
+ * which are short unless something is wrong, the 90th percentile (10). The ramp decides the rest within about
+ * five hero turns (p95 = start + 5 or 6). A fight that can be neither won nor lost ends.
  */
 export const ESCALATION_START: Record<FightKind, number> = { standard: 10, elite: 13, boss: 15 };
 export const ESCALATION_STEP = 0.25;

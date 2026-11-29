@@ -304,12 +304,12 @@ mean; standard fights 8–20 actions, bosses ≤ 35; no cell never lost or never
 | scenario | origin | win | fled | actions | in 8–20 | HP lost | stress | wounds | items | on Death's Door |
 |---|---|---|---|---|---|---|---|---|---|---|
 | ossuary L1 combat, fresh starter | templar | 100% | 0% | 9.2 | 52% | 18% | 3.4 | 0.13 | 0.12 | 0% |
-| ossuary L1 combat, 3 in a row | templar | 98% | 0% | 9.9 | 52% | 17% | 3.6 | 0.17 | 0.21 | 2% |
+| ossuary L1 combat, 3 in a row | templar | 98% | 0% | 9.9 | 52% | 18% | 3.6 | 0.17 | 0.21 | 2% |
 | ossuary L1 elite, fresh starter | templar | 70% | 0% | 24.3 | 24% | 48% | 29.5 | 1.26 | 1.36 | 22% |
 | bone_warden, level 4 + supplies | templar | 51% | 0% | 36.6 | 6% | 53% | 32.3 | 1.43 | 2.67 | 15% |
 | bone_warden, level 2 + 3 vials, 3 bandages | templar | 39% | 0% | 36.8 | 6% | 54% | 37.8 | 1.59 | 2.90 | 18% |
 | ossuary L1 combat, fresh starter | hunter | 100% | 0% | 9.2 | 51% | 18% | 3.8 | 0.31 | 0.20 | 0% |
-| ossuary L1 combat, 3 in a row | hunter | 96% | 0% | 9.8 | 55% | 18% | 4.4 | 0.33 | 0.26 | 3% |
+| ossuary L1 combat, 3 in a row | hunter | 96% | 0% | 9.8 | 55% | 18% | 4.3 | 0.33 | 0.26 | 3% |
 | ossuary L1 elite, fresh starter | hunter | 56% | 0% | 22.0 | 28% | 40% | 31.9 | 1.38 | 1.30 | 22% |
 | bone_warden, level 4 + supplies | hunter | 55% | 0% | 29.8 | 25% | 38% | 26.4 | 1.26 | 1.70 | 4% |
 | bone_warden, level 2 + 3 vials, 3 bandages | hunter | 44% | 0% | 31.4 | 20% | 40% | 29.4 | 1.38 | 1.94 | 6% |
@@ -345,16 +345,16 @@ win per origin, mean, mean actions.
 | ossuary L2 combat, l8 | 90% | 96% | 95% | 93% | 94% | 17 |
 | ossuary L2 elite, l8 | 75% | 73% | 70% | 72% | 72% | 28 |
 | ossuary L2 boss, l8 | 73% | 80% | 48% | 50% | 63% | 30 |
-| ossuary L3 combat, l12 | 96% | 97% | 97% | 83% | 93% | 19 |
-| ossuary L3 elite, l12 | 74% | 68% | 71% | 64% | 69% | 29 |
+| ossuary L3 combat, l12 | 96% | 98% | 97% | 83% | 93% | 19 |
+| ossuary L3 elite, l12 | 73% | 68% | 71% | 64% | 69% | 29 |
 | ossuary L3 boss, l12 | 57% | 64% | 65% | 52% | 60% | 23 |
 | crimson_cathedral L1 combat, l8 | 85% | 93% | 89% | 89% | 89% | 18 |
 | crimson_cathedral L1 elite, l8 | 64% | 85% | 74% | 65% | 72% | 23 |
-| crimson_cathedral L1 boss, l8 | 50% | 71% | 59% | 65% | 61% | 28 |
-| crimson_cathedral L2 combat, l12 | 92% | 94% | 95% | 78% | 90% | 18 |
+| crimson_cathedral L1 boss, l8 | 51% | 70% | 59% | 65% | 61% | 28 |
+| crimson_cathedral L2 combat, l12 | 91% | 94% | 95% | 78% | 89% | 18 |
 | crimson_cathedral L2 elite, l12 | 75% | 68% | 68% | 60% | 68% | 25 |
 | crimson_cathedral L2 boss, l12 | 60% | 68% | 60% | 65% | 63% | 30 |
-| crimson_cathedral L3 combat, l12 (one tier under) | 74% | 80% | 83% | 59% | 74% | 20 |
+| crimson_cathedral L3 combat, l12 (one tier under) | 74% | 79% | 83% | 59% | 74% | 20 |
 | crimson_cathedral L3 elite, l12 (one tier under) | 56% | 45% | 55% | 40% | 49% | 26 |
 | crimson_cathedral L3 boss, l12 (one tier under) | 43% | 35% | 45% | 36% | 40% | 31 |
 
