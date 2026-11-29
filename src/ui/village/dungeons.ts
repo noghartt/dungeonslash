@@ -8,6 +8,7 @@ import { DUNGEON_DEFS, getDungeon } from '../../data/dungeons';
 import { findEnemy } from '../../data/enemies';
 import type { BuildingId, CreatureTag, DungeonId, TagId } from '../../data/ids';
 import { partMaxHp, totalHp } from '../../sim/body';
+import { tunedLevel } from '../../sim/combat';
 import { countItems, heroGrids } from '../../sim/inventory';
 import { loadoutWarnings } from '../../sim/run';
 import type { LoadoutWarning } from '../../sim/run';
@@ -37,7 +38,11 @@ export interface DungeonCardInfo {
   readonly favouredTags: readonly TagId[];
   /** Danger tier label from `DungeonDef.dangerTier`, or null when omitted. */
   readonly dangerTier: string | null;
-  /** Minimum recommended hero level from `DungeonDef.recommendedLevel` (used to flag under-levelled heroes). */
+  /** Depth-1 room tuned level from `sim/combat.tunedLevel(id, 1)`. */
+  readonly tunedLevel: number;
+  /** Depth-1 boss tuned level from `sim/combat.tunedLevel(id, 1, 'boss')`. */
+  readonly bossTunedLevel: number;
+  /** Minimum recommended hero level from `DungeonDef.recommendedLevel` (retained for data inspection). */
   readonly recommendedLevel: number | null;
   /** Display text for `DungeonDef.recommendedLevel` ("Lv 4+" or "Lv 4–6"), or null when omitted. */
   readonly recommendedLevelLabel: string | null;
@@ -129,6 +134,8 @@ export function toDungeonCardInfo(def: Omit<DungeonDef, 'recommendedLevel' | 'da
     firstBossName,
     favouredTags: def.favouredTags,
     dangerTier: formatDangerTier(def.dangerTier),
+    tunedLevel: tunedLevel(def.id, 1),
+    bossTunedLevel: tunedLevel(def.id, 1, 'boss'),
     recommendedLevel: rec.min,
     recommendedLevelLabel: rec.label,
   };
