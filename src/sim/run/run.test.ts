@@ -35,6 +35,7 @@ import {
   RESOLVED_ROOM_XP_PER_DEPTH,
   returnToVillage,
   roomFlood,
+  floodLightLoss,
   useItem,
 } from './index';
 
@@ -737,8 +738,13 @@ describe.skipIf(!ready)('the Drowned Abbey (ADR 0029)', () => {
     const node = getNode(run.map, id);
     node.type = 'merchant';
     node.flooded = true;
+    // the number the map's tooltip shows is the number the sim charges
+    const flood = getDungeon('drowned_abbey').flood!;
+    expect(floodLightLoss(state, flood)).toBe(Math.ceil(flood.lightLoss / 2));
     ok(moveTo(state, id));
-    expect(run.light).toBe(100 - 3 - Math.ceil(getDungeon('drowned_abbey').flood!.lightLoss / 2));
+    expect(run.light).toBe(100 - 3 - floodLightLoss(state, flood));
+    const plain = newGame({ seed: 11, origin: 'templar', name: 'Test' });
+    expect(floodLightLoss(plain, flood)).toBe(flood.lightLoss);
   });
 });
 

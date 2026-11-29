@@ -75,7 +75,7 @@ pitch black). `ignore_darkness_stress` skips the darkness stress.
 `clamp(4 + 2 × (PER − 10) + (light ≥ 76 ? 6 : light ≥ 51 ? 3 : 0), 0, 40)` %. Bosses never ambush.
 
 **Per room entered**, in order: light −6 (−3 with `lantern_bearer`) → in a **flooded** room (`roomFlood(run)`, ADR 0029)
-`flood.lightLoss` more (4; 2 with `lantern_bearer`) and the room's log line → run buffs with `roomsLeft` tick → hunger → wounds tick (`tickWounds`:
+`floodLightLoss` more (`flood.lightLoss` 4; 2 with `lantern_bearer`) and the room's log line → run buffs with `roomsLeft` tick → hunger → wounds tick (`tickWounds`:
 infection, sepsis, timed wounds) → persistent statuses tick (bleed, blight) → carried curses
 (`carriedStressPerRoom`, e.g. `cursed_idol`) → the build's `roomEntered` triggers (`grave_pact`: +3 stress) →
 darkness stress. Damage over time never rolls the deathblow (it wears the hero down to Death's Door); starvation hits
@@ -395,16 +395,16 @@ Crimson Cathedral dead — and its bot is told where to go (`dungeon: 'drowned_a
 
 | run (640 seeds) | survived | reached boss | killed boss | deaths: greed / boss / elite / healthy / hazard | by origin: survived, killed (templar · hunter · occultist · gravedigger) |
 |---|---|---|---|---|---|
-| abbey, as landed | 57% | 30% | 16% | 275: 3 / 84 / 1 / 187 / 0 | 53%, 14% · 71%, 30% · 54%, 6% · 50%, 15% |
+| abbey, as landed | 59% | 30% | 17% | 265: 4 / 84 / 1 / 176 / 0 | 54%, 13% · 75%, 31% · 54%, 7% · 51%, 16% |
 
 * **It is the hardest dungeon, and the measure says so**: a hero exactly at its tier, in kit bases, brings home the
   Abbess's head one time in six and comes home at all a little more than one time in two.
-* **Where they die: in its rooms, healthy** (68 % of deaths). That is arithmetic, not a fault of the abbey: a
+* **Where they die: in its rooms, healthy** (66 % of deaths). That is arithmetic, not a fault of the abbey: a
   standard room at tier is won 85–95 % (sim-combat's band, 91–93 % here), a road to the boss holds three or four of
   them, and the bot does not walk round the flooded ones. The Ossuary's first level escapes it because its rooms
   may read 97–100 % (#801); the Cathedral at level 8 would show the same and has no expedition measure. The abbey's
   band therefore judges survival, reaching and killing; the healthy share is information.
-* The occultist kills the Abbess least (6 %): in single fights he wins her 60 % (docs/systems/combat.md §9), so it
+* The occultist kills the Abbess least (7 %): in single fights he wins her 60 % (docs/systems/combat.md §9), so it
   is the state he arrives in — the abbey's bodies resist his fire, and his fights there are the longest.
 * The two older scenarios did not move: every run record of `first` and `veteran` is identical before and after.
 

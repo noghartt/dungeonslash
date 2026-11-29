@@ -11,7 +11,7 @@ import { applyStatus, fireTriggers, removeStatuses, runAction, skillAction } fro
 import type { ActionDef } from './effects';
 import { partOf } from './fight';
 import { effStat, speedOf } from './stats';
-import { actNext, eventsOf, makeHero, setHeroStat, startFight } from './testkit';
+import { actNext, eventsOf, makeHero, restore, setHeroStat, startFight } from './testkit';
 import { FIGHT_STRESS_BUDGET, STUN_IMMUNITY_KEY } from './tuning';
 
 const part = (c: Combatant, id: string): CombatantPart => partOf(c, id as never) as CombatantPart;
@@ -579,6 +579,69 @@ describe('drowning (ADR 0029)', () => {
       }
     }
     expect(drowned).toBeGreaterThan(3);
+  });
+
+  it('several monks: an intent to drag under falls when another has the hero under first, and the plates say so (`recheck`)', () => {
+    const DROWNERS = ['enemy_drag_under', 'enemy_pull_under', 'enemy_undertow'];
+    const drowning = (t: ReturnType<typeof startFight>): boolean => t.heroC.statuses.some((s) => s.status === 'drowning');
+    let drags = 0;
+    let dropped = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      const hero = makeHero('templar', { level: 12 });
+      const t = startFight(hero, ['drowned_monk', 'drowned_monk', 'drowned_monk'], { seed, context: { dungeon: 'drowned_abbey' } });
+      for (const e of t.enemies) for (const p of e.parts) p.hp = p.maxHp = 2000;
+      for (let i = 0; i < 60 && !t.state.outcome; i++) {
+        restore(t.hero);
+        const under = drowning(t);
+        const waiting = t.enemies.filter((e) => e.alive && DROWNERS.includes(e.intent?.skillId ?? '')).length;
+        const events = t.step();
+        for (const e of eventsOf(events, 'skillUsed')) {
+          if (!DROWNERS.includes(e.skillId)) continue;
+          drags += 1;
+          // (the review's case: seed 1, the second monk's stale Drag Under on a hero the first already holds)
+          expect(under, `seed ${seed}, step ${i}: ${e.skillId} on a hero already drowning`).toBe(false);
+        }
+        // the plates stay honest: while he is under, nobody still announces that it will put him under
+        if (drowning(t)) {
+          const still = t.enemies.filter((e) => e.alive && DROWNERS.includes(e.intent?.skillId ?? ''));
+          expect(still.map((e) => e.id), `seed ${seed}, step ${i}: stale intents`).toEqual([]);
+          if (!under && waiting > 1) dropped += 1;
+        }
+      }
+    }
+    expect(drags).toBeGreaterThan(20);
+    // and the case did come up: more than one monk meant to, one did, the others chose again
+    expect(dropped).toBeGreaterThan(0);
+  });
+
+  it('whoever holds the hero under LAST owns the panic: a refreshed drowning debits the refresher\'s measure', () => {
+    const t = startFight(makeHero('templar', { level: 12 }), ['drowned_monk', 'drowned_monk'], { context: { dungeon: 'drowned_abbey' } });
+    const [first, second] = t.enemies as [Combatant, Combatant];
+    // past the opening (the horror of the sight of them is on their measures already)
+    turnsOf(t, t.heroC, 1);
+    t.heroC.statuses = [];
+    restore(t.hero);
+    applyStatus(t.f, first, t.heroC, { status: 'drowning', duration: 2, potency: 3 });
+    expect(t.heroC.statuses.find((s) => s.status === 'drowning')?.source).toBe(first.id);
+    applyStatus(t.f, second, t.heroC, { status: 'drowning', duration: 2, potency: 3 });
+    expect(t.heroC.statuses.filter((s) => s.status === 'drowning')).toHaveLength(1);
+    expect(t.heroC.statuses.find((s) => s.status === 'drowning')?.source).toBe(second.id);
+    const before = { ...(t.state.tally?.stressBy ?? {}) };
+    const events = turnsOf(t, t.heroC, 1);
+    const panic = eventsOf(events, 'stress').filter((e) => e.reason === 'attack' && e.delta > 0 && (e.actor === first.id || e.actor === second.id));
+    // (the monks may also act in between: only the tick's own stress is asked about, the one right after the tick)
+    const tickAt = events.findIndex((e) => e.type === 'statusTicked' && e.status === 'drowning');
+    const after = events.slice(tickAt).find((e) => e.type === 'stress');
+    expect(after).toMatchObject({ reason: 'attack', actor: second.id });
+    expect(panic.some((e) => e.actor === second.id)).toBe(true);
+    expect((t.state.tally?.stressBy?.[second.id] ?? 0) - (before[second.id] ?? 0)).toBeGreaterThan(0);
+    expect(t.state.tally?.stressBy?.[first.id] ?? 0).toBe(before[first.id] ?? 0);
+    // a status that does not frighten keeps its first holder (kill credit of a bleed, as before)
+    const foe = t.enemies[0]!;
+    applyStatus(t.f, t.heroC, foe, { status: 'blight', duration: 3 });
+    const src = foe.statuses.find((s) => s.status === 'blight')?.source;
+    applyStatus(t.f, second, foe, { status: 'blight', duration: 3 });
+    expect(foe.statuses.find((s) => s.status === 'blight')?.source).toBe(src);
   });
 
   it('the tide douses the torch: a priest\'s Call the Tide costs light once per cast, however many it soaks', () => {

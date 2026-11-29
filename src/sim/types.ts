@@ -1316,6 +1316,14 @@ export interface EnemySkillUse {
   weight: number;
   /** Extra conditions (same language as hero tactics, evaluated from the enemy's point of view). */
   when?: TacticCondition[];
+  // --- post-MVP drowned abbey (ADR 0029) ---
+  /**
+   * The `when` must still hold when the announced intent is carried out. Conditions are otherwise read once, when
+   * the intent is chosen; with this flag an intent whose `when` no longer holds is dropped (a new one is announced
+   * at once, as for any intent that became impossible). For skills that make no sense twice over: two monks do not
+   * both drag the same hero under. Omitted = as before.
+   */
+  recheck?: boolean;
 }
 
 export interface BossPhaseDef {

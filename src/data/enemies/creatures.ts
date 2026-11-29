@@ -345,7 +345,7 @@ export const ABBEY_ENEMY_DEFS: readonly EnemyDef[] = [
     }),
     skills: [
       { skillId: 'enemy_bell_flail', weight: 10 },
-      { skillId: 'enemy_drag_under', weight: 7, when: [{ kind: 'enemyStatus', who: 'any', status: 'drowning', present: false }] },
+      { skillId: 'enemy_drag_under', weight: 7, when: [{ kind: 'enemyStatus', who: 'any', status: 'drowning', present: false }], recheck: true },
       { skillId: 'enemy_drowned_toll', weight: 3 },
     ],
     preferredRanks: [1, 2],
@@ -427,7 +427,7 @@ export const ABBEY_ENEMY_DEFS: readonly EnemyDef[] = [
     skills: [
       { skillId: 'enemy_lamprey_bite', weight: 10 },
       { skillId: 'enemy_constrict', weight: 7 },
-      { skillId: 'enemy_pull_under', weight: 6, when: [{ kind: 'enemyStatus', who: 'any', status: 'drowning', present: false }] },
+      { skillId: 'enemy_pull_under', weight: 6, when: [{ kind: 'enemyStatus', who: 'any', status: 'drowning', present: false }], recheck: true },
       { skillId: 'enemy_eel_thrash', weight: 3 },
     ],
     preferredRanks: [1],

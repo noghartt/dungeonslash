@@ -26,6 +26,7 @@ import { MapScene } from '../../render/scenes/map/scene';
 import { mapView, setMapView } from '../../render/scenes/map/view';
 import { findDungeon } from '../../data/dungeons';
 import { availableMoves } from '../../sim/dungeon';
+import { floodLightLoss } from '../../sim/run';
 import { formatModifier } from '../../sim/stats';
 import type { RoomType } from '../../data/ids';
 import type { GameState } from '../../sim/types';
@@ -69,12 +70,13 @@ function NodeTip({ n, s }: { n: ChartNode; s: GameState }) {
   );
 }
 
-/** What a flooded room costs, in the numbers of the dungeon's own rule (`DungeonDef.flood`, ADR 0029). */
+/** What a flooded room costs this hero, in the numbers of the dungeon's own rule (`DungeonDef.flood`, ADR 0029). */
 function floodLine(s: GameState): string {
   const flood = s.run ? findDungeon(s.run.dungeon)?.flood : undefined;
   if (!flood) return 'Flooded.';
   const mods = (flood.bonus.modifiers ?? []).map((m) => formatModifier(m)).join(', ');
-  return `Flooded: −${flood.lightLoss} light on the way in${mods ? `; a fight here is fought in the water (${mods})` : ''}.`;
+  // what the sim will charge THIS hero (a Lantern Bearer loses half): asked of the sim, not read off the def
+  return `Flooded: −${floodLightLoss(s, flood)} light on the way in${mods ? `; a fight here is fought in the water (${mods})` : ''}.`;
 }
 
 function nodeTitle(n: ChartNode): string {

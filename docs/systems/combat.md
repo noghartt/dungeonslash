@@ -227,8 +227,11 @@ Light bleeds do not stack; heavy bleeds (until treated) and blight do. DoT poten
 **`drowning`** (ADR 0029, the creatures of the Drowned Abbey): two own turns, never resisted. At the start of each
 of them its potency goes to the trunk as raw damage (no armour, no guard, no deathblow roll, like every tick) and
 the hero gains `StatusDef.tickStress` (3) — counted against the measure of whoever holds him under and against the
-fight's budget; creatures have no stress bar. While it lasts: accuracy −10, dodge −10. The skills that drown carry a
-`when` (not while a foe is already drowning). Two more things the abbey's skills do with existing effects: curses
+fight's budget; creatures have no stress bar. A refresh by another creature takes the status over (`source`: the
+panic of the turns to come is the last holder's; only for statuses with `tickStress`). While it lasts: accuracy −10,
+dodge −10. The skills that drown carry a `when` (not while a foe is already drowning) and `EnemySkillUse.recheck`:
+their `when` is read again when the announced intent is about to be carried out and whenever intents are refreshed,
+so of two monks who both announced Drag Under one drags and the other announces something else. Two more things the abbey's skills do with existing effects: curses
 (`buff` with `positive: false` on the target: the net, the coil) and `light` with a negative amount on `to: 'self'`,
 which takes the torch down once per cast that connected (the tide).
 
@@ -424,15 +427,15 @@ win per origin, mean, mean actions.
 | crimson_cathedral L3 combat, l12 (one tier under) | 74% | 80% | 84% | 65% | 76% | 20 |
 | crimson_cathedral L3 elite, l12 (one tier under) | 56% | 43% | 55% | 42% | 49% | 26 |
 | crimson_cathedral L3 boss, l12 (one tier under) | 48% | 38% | 45% | 39% | 42% | 30 |
-| drowned_abbey L1 combat, l12 | 93% | 95% | 92% | 90% | 93% | 17 |
+| drowned_abbey L1 combat, l12 | 93% | 95% | 92% | 87% | 92% | 17 |
 | drowned_abbey L1 elite, l12 | 70% | 67% | 67% | 62% | 66% | 20 |
-| drowned_abbey L1 boss, l12 | 59% | 62% | 60% | 55% | 59% | 28 |
-| drowned_abbey L2 combat, l16 | 85% | 95% | 88% | 87% | 89% | 17 |
+| drowned_abbey L1 boss, l12 | 57% | 60% | 60% | 54% | 58% | 28 |
+| drowned_abbey L2 combat, l16 | 84% | 95% | 88% | 87% | 89% | 17 |
 | drowned_abbey L2 elite, l16 | 69% | 75% | 75% | 65% | 71% | 20 |
-| drowned_abbey L2 boss, l16 | 48% | 59% | 43% | 49% | 50% | 31 |
-| drowned_abbey L3 combat, l16 (one tier under) | 66% | 82% | 77% | 58% | 71% | 19 |
+| drowned_abbey L2 boss, l16 | 49% | 59% | 43% | 49% | 50% | 31 |
+| drowned_abbey L3 combat, l16 (one tier under) | 67% | 81% | 78% | 57% | 71% | 19 |
 | drowned_abbey L3 elite, l16 (one tier under) | 46% | 53% | 47% | 38% | 46% | 24 |
-| drowned_abbey L3 boss, l16 (one tier under) | 29% | 43% | 27% | 33% | 33% | 34 |
+| drowned_abbey L3 boss, l16 (one tier under) | 28% | 42% | 27% | 32% | 32% | 34 |
 
 ### What misses the targets
 
@@ -543,15 +546,15 @@ origin and cell:
 
 | level, kind @ tier | reference (`deepTable`): mean (templar / hunter / occultist / gravedigger), actions | `sim:balance`: mean (origin range), actions | band |
 |---|---|---|---|
-| drowned_abbey L1 combat @ l12 | **93%** (93 / 95 / 92 / 90), 17 | **91%** (86–96), 18 | 85–95%, 8–20 |
-| drowned_abbey L1 elite @ l12 | **66%** (70 / 67 / 67 / 62), 20 | **65%** (60–71), 20 | 60–75% |
-| drowned_abbey L1 boss @ l12 | **59%** (59 / 62 / 60 / 55), 28 | **53%** (48–65), 28 | 45–65%, ≤ 35 |
-| drowned_abbey L2 combat @ l16 | **89%** (85 / 95 / 88 / 87), 17 | **88%** (83–96), 17 | 85–95%, 8–20 |
+| drowned_abbey L1 combat @ l12 | **92%** (93 / 95 / 92 / 87), 17 | **90%** (86–95), 18 | 85–95%, 8–20 |
+| drowned_abbey L1 elite @ l12 | **66%** (70 / 67 / 67 / 62), 20 | **65%** (60–70), 20 | 60–75% |
+| drowned_abbey L1 boss @ l12 | **58%** (57 / 60 / 60 / 54), 28 | **53%** (48–64), 28 | 45–65%, ≤ 35 |
+| drowned_abbey L2 combat @ l16 | **89%** (84 / 95 / 88 / 87), 17 | **88%** (84–96), 17 | 85–95%, 8–20 |
 | drowned_abbey L2 elite @ l16 | **71%** (69 / 75 / 75 / 65), 20 | **70%** (64–76), 20 | 60–75% |
-| drowned_abbey L2 boss @ l16 | **50%** (48 / 59 / 43 / 49), 31 | **52%** (40–69), 31 | 45–65%, ≤ 35 |
-| drowned_abbey L3 combat @ l16 (one tier under) | **71%** (66 / 82 / 77 / 58), 19 | **72%** (62–85), 19 | 65–75%, 8–20 |
+| drowned_abbey L2 boss @ l16 | **50%** (49 / 59 / 43 / 49), 31 | **52%** (40–68), 31 | 45–65%, ≤ 35 |
+| drowned_abbey L3 combat @ l16 (one tier under) | **71%** (67 / 81 / 78 / 57), 19 | **72%** (62–84), 19 | 65–75%, 8–20 |
 | drowned_abbey L3 elite @ l16 (one tier under) | **46%** (46 / 53 / 47 / 38), 24 | **49%** (46–55), 23 | 40–55% |
-| drowned_abbey L3 boss @ l16 (one tier under) | **33%** (29 / 43 / 27 / 33), 34 | **33%** (23–47), 34 | 25–45%, ≤ 35 |
+| drowned_abbey L3 boss @ l16 (one tier under) | **32%** (28 / 42 / 27 / 32), 34 | **33%** (24–46), 34 | 25–45%, ≤ 35 |
 
 Every cell is inside its band with every origin within 15 points of the mean: no entry was added to
 `KNOWN_MISSES`, and `sim:balance` reads 0 errors and the one warning it read before (the Cathedral's under-levelled
@@ -582,7 +585,7 @@ How it was brought there (each step measured, 240–300 fights per origin):
 * **The Abbess** does not scale with level (`scaling` 0 / 0): her phases are the growth (`minLevel`). The second
   phase costs the level-16 hero about 15 points against the first level's fight, the third about 17 more.
 * **The gravedigger** is the low origin throughout at level 16 (one shovel base for life, see "Open balance
-  questions"): −13 in the under-levelled third-level rooms is the thinnest margin of the nine cells. He does best
+  questions"): −14 in the under-levelled third-level rooms is the thinnest margin of the nine cells. He does best
   against monks (undead: `bury` makes them falter) and worst against fishmen, so the third level's tables lean on
   monks.
 * **Flooded rooms** (sim-world, `DungeonDef.flood`: speed −6 % more, dodge −6 for the fight) are not in these cells:
@@ -887,7 +890,7 @@ Additive changes to the shared contract made by sim-combat:
   (a `CreaturePartId`). New exports of sim/combat: `mainGrip`, `isDisarmed`, `improvisedSkills`.
 
 * ADR 0029 (the Drowned Abbey): `STATUSES` + `drowning`, `ELITES` + `eel_horror` (appended in `src/data/ids.ts`);
-  in `src/sim/types.ts` `StatusDef.tickStress?` and `BossPhaseDef.minLevel?` (sim-combat's), `DungeonDef.unlock?`,
+  in `src/sim/types.ts` `StatusDef.tickStress?`, `BossPhaseDef.minLevel?` and `EnemySkillUse.recheck?` (sim-combat's), `DungeonDef.unlock?`,
   `DungeonDef.flood?` / `FloodDef` and `MapNode.flooded?` (sim-world's). `phasesAt(def, level)` in
   `sim/combat/damage.ts` is the list of phases in force. `VETERAN_TIERS.l16` and three rows of `TIER_ROWS` in
   `balance.ts`.
