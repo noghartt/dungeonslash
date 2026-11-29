@@ -1426,3 +1426,81 @@
   border: 0;
   cursor: pointer;
 }
+/* --- post-MVP item durability (ADR 0031): tooltip bar, wear pips, broken items ------------------------------ */
+.inv-dur__row {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ds-bone);
+}
+.inv-dur__state {
+  color: var(--ds-bone-dim);
+}
+.inv-dur--worn .inv-dur__state {
+  color: var(--ds-ember);
+}
+.inv-dur--broken .inv-dur__state,
+.inv-dur--broken .inv-dur__note {
+  color: var(--ds-blood-bright);
+}
+.inv-dur__bar {
+  height: 3px;
+  margin-top: 1px;
+  background: var(--ds-void);
+  border: 1px solid var(--ds-stone-700);
+}
+.inv-dur__fill {
+  height: 100%;
+  background: var(--ds-bone-dim);
+}
+.inv-dur--worn .inv-dur__fill {
+  background: var(--ds-ember);
+}
+.inv-dur__note {
+  color: var(--ds-ember);
+}
+.inv-wear {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  width: 8px;
+  height: 2px;
+  background: var(--ds-void);
+  outline: 1px solid var(--ds-void);
+  pointer-events: none;
+}
+.inv-wear__fill {
+  display: block;
+  height: 100%;
+  background: var(--ds-gold-dim);
+}
+.inv-wear--worn .inv-wear__fill {
+  background: var(--ds-blood-bright);
+}
+.inv-wear--broken {
+  left: 1px;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  width: auto;
+  height: auto;
+  background:
+    linear-gradient(45deg, transparent calc(50% - 1px), var(--ds-blood-bright) calc(50% - 1px), var(--ds-blood-bright) calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(-45deg, transparent calc(50% - 1px), var(--ds-blood-bright) calc(50% - 1px), var(--ds-blood-bright) calc(50% + 1px), transparent calc(50% + 1px));
+  outline: none;
+  opacity: 0.8;
+}
+.inv-item--broken .inv-art {
+  filter: grayscale(0.8) brightness(0.7);
+}
+.shop-repair {
+  width: 80px;
+  margin-top: 1px;
+}
+.eq-slot--broken .eq-art {
+  filter: grayscale(0.8) brightness(0.7);
+}
+.eq-slot .inv-wear:not(.inv-wear--broken) {
+  left: 3px;
+  bottom: 3px;
+  width: 12px;
+}

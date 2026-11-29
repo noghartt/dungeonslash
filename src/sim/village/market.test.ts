@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { seedRng } from '../../core/rng';
 import { createItem, generateItem, itemValue } from '../items';
+import { maxDurability } from '../items/durability';
 import { autoPlace, discard, findItem } from '../inventory';
 import { newGame } from '../run';
 import { checkInvariants } from '../run/invariants';
@@ -240,6 +241,25 @@ describe('flea market: listings', () => {
     const snap = JSON.stringify(state);
     expect(withdrawListing(state, coins.id)).toMatchObject({ ok: false, reason: 'no_space' });
     expect(JSON.stringify(state)).toBe(snap);
+  });
+
+  it('a damaged piece is worth less on the board exactly as at the counter (durability, ADR 0031), and keeps its wear', () => {
+    state.village.gold = 10000;
+    const whole = stash(state, 'longsword');
+    const worn = stash(state, 'longsword', { seed: 7 });
+    const max = maxDurability(worn);
+    expect(max).toBeGreaterThan(0);
+    worn.wear = Math.floor(max / 2);
+    // both read itemValue, which carries the condition: the ratio damaged / whole is the same at the flea and the smithy
+    const ratio = (a: number, b: number): number => a / b;
+    expect(ratio(fairValue(state, worn), fairValue(state, whole))).toBeCloseTo(ratio(itemValue(worn), itemValue(whole)), 1);
+    expect(ratio(sellPrice(state, 'smithy', worn), sellPrice(state, 'smithy', whole))).toBeCloseTo(ratio(itemValue(worn), itemValue(whole)), 1);
+    expect(fairValue(state, worn)).toBeLessThan(fairValue(state, whole));
+    const quote = quoteListing(state, worn, fairValue(state, worn));
+    expect(quote.fee).toBeLessThanOrEqual(quoteListing(state, whole, fairValue(state, whole)).fee);
+    expect(listItem(state, worn.id, fairValue(state, worn)).ok).toBe(true);
+    const w = withdrawListing(state, worn.id);
+    expect(w.ok && findItem(state, w.value.itemId)?.item.wear).toBe(Math.floor(max / 2));
   });
 
   it('refuses bad asks, charity, coins, a full board and leaves the state untouched', () => {

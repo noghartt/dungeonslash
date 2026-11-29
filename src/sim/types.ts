@@ -1142,6 +1142,16 @@ export type Effect = EffectBase &
     | { kind: 'gauge'; amount: number }
     /** Sets a story flag in `GameState.flags`. */
     | { kind: 'flag'; key: string; value: boolean | number | string }
+    // --- post-MVP item durability (ADR 0031) ---
+    /**
+     * Extra wear on the receiver's gear (rust, acid, crushing blows, traps): `amount` durability points off every
+     * equipped armour piece covering the hit part (`armor`, the default), off the wielded weapons (`weapon`), or
+     * both (`all`). Fixed, never rolled. Only the hero's gear wears.
+     */
+    | { kind: 'wearGear'; amount: number; what?: 'armor' | 'weapon' | 'all' }
+    /** Restore `pct` % of an item's maximum durability (repair kit; `UseItemTarget.gearId`, default the most worn piece worn). */
+    | { kind: 'repairGear'; pct: number }
+    // --- end post-MVP item durability ---
   );
 
 export type EffectKind = Effect['kind'];
@@ -1819,6 +1829,14 @@ export type CombatEvent =
   | { type: 'light'; delta: number; light: number }
   | { type: 'xp'; amount: number }
   | { type: 'loot'; items: ItemInstance[] }
+  // --- post-MVP item durability (ADR 0031) ---
+  /**
+   * A piece of the hero's gear crossed a durability threshold: `worn` (below 25 %: −10 % damage / armour) or
+   * `broken` (0: no stats, armour or skills until repaired; a broken weapon leaves the hero to fight with what is
+   * left, ADR 0024). `durability` / `max` after the wear. Not sent for every point of wear.
+   */
+  | { type: 'itemWorn'; actor: CombatantId; itemId: InstanceId; baseId: ItemBaseId; slot: EquipSlot; durability: number; max: number; condition: 'worn' | 'broken' }
+  // --- end post-MVP item durability ---
   | { type: 'combatEnd'; outcome: CombatOutcome; result: CombatResult }
   /** Gory prose for the combat log ("The ghoul's claws open your left eye."). */
   | { type: 'log'; text: string; tone: LogTone };
@@ -2604,3 +2622,29 @@ export interface GameState {
 //
 // `src/data` may import `src/sim/types.ts` (types only) and `src/data/ids.ts`; `src/sim/<area>` imports the
 // registries it needs. Neither imports render, ui, audio or app.
+
+// --- post-MVP item durability (ADR 0031, docs/systems/items.md "Durability") ------------------------------------
+
+export interface ItemInstance {
+  /**
+   * Durability points lost (weapons, shields, firearms, armour; see `maxDurability` in sim/items). Missing or 0 =
+   * whole, so items of older saves load at full durability. At `maxDurability` the item is broken: it stays in
+   * its slot but gives no stats, armour or skills until repaired. Below 25 % it is worn (−10 % damage / armour).
+   */
+  wear?: number;
+}
+
+/** How a piece of gear is holding up (`wearState`, sim/items). */
+export type WearState = 'whole' | 'worn' | 'broken';
+
+export interface ItemView {
+  /** Items with durability: points left, maximum and state (tooltip bar, wear pips). */
+  durability?: { current: number; max: number; state: WearState };
+}
+
+export interface UseItemTarget {
+  /** `repairGear` (repair kit): the item to mend; default the equipped piece with the lowest durability fraction. */
+  gearId?: InstanceId;
+}
+
+// --- end post-MVP item durability ---

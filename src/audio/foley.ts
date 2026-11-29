@@ -118,6 +118,32 @@ function paint(c: OfflineAudioContext, id: SfxId) {
       thud(l, 95, 0.44);
       break;
     }
+    case 'sfx_water_drip':
+      ping(0, 780, 1430, 0.11, 0.28);
+      ping(0.16, 410, 670, 0.13, 0.09);
+      break;
+    case 'sfx_splash_step':
+      thud(0, 90, 0.32);
+      rub(0.02, 420, 1900, 0.21, 0.85, 0.6, 0.05);
+      wet(0.12, 4, 0.19);
+      break;
+    case 'sfx_eel_lash':
+      rub(0, 330, 2600, 0.18, 1.2, 1.7, 0.09);
+      ping(0.14, 1560, 170, 0.11, 0.3, 'triangle');
+      wet(0.18, 5, 0.1);
+      break;
+    case 'sfx_drown_gurgle':
+      rub(0, 520, 130, 0.67, 0.7, 2, 0.07);
+      for (let i = 0; i < 6; i++) {
+        const f = 100 + r() * 140;
+        ping(i * 0.09 + r() * 0.03, f, f * 1.75, 0.12, 0.32 - i * 0.035, 'triangle');
+      }
+      break;
+    case 'sfx_tide_bell':
+      metal(0, 152, 1.8);
+      ping(0.05, 155, 151, 1.6, 0.19, 'sine', d, 0.11);
+      rub(0, 790, 210, 0.39, 0.3);
+      break;
     case 'footsteps_stone':
       thud(0, 95, 0.42);
       rub(0.015, 1250, 480, 0.12);

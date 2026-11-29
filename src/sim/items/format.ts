@@ -141,6 +141,11 @@ export function effectText(e: Effect): string {
       return `deal ${amountText(e.amount)} ${e.damageType === 'weapon' ? '' : `${e.damageType} `}damage`;
     case 'light':
       return `${e.amount < 0 ? 'dim' : 'brighten'} the light by ${Math.abs(e.amount)}`;
+    // post-MVP item durability (ADR 0031)
+    case 'wearGear':
+      return `wear ${e.what === 'weapon' ? 'the weapon' : 'the armour'} by ${e.amount}`;
+    case 'repairGear':
+      return `restore ${e.pct}% of an item's durability`;
     default:
       return e.kind;
   }

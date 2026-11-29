@@ -50,3 +50,16 @@ and music restarts. Integration notes: `src/audio/README.md`.
 * Printing at 32 kHz mono keeps the bank small but caps brightness; the nearest-sample pitch shift colours
   extreme registers.
 * Combat sound timing depends on the battle scene doing its part; a scene that forgets `playCues` is silent in fights.
+
+## Drowned Abbey
+
+The map and rooms share a 32-bar, 56 bpm triple-time organ processional in E Dorian (`dungeon_abbey`). Two-bar
+waves of staggered pipes rise out of the pedal and recede; a low choir answers the distant bell in the flooded
+nave. Drips mark the offbeats rather than a drum. The last pedal overlaps the returning downbeat through the
+existing transport. The Abbey uses the shared battle and boss music; the Abbess's phase changes ring a tide
+bell over a drowned exhalation. Explicit combat SFX still win over creature cues; room entry uses a splash
+instead of the stone footfall. All six new sounds use the existing desk, voice limits and jukebox registry.
+
+Full-loop offline renders (`audio:check --full dungeon_abbey dungeon_ossuary dungeon_cathedral`) measured
+−17.6 LUFS for the Abbey, against −21.0 and −17.9 for its neighbours. Its 102.86 s barline step is 0.69× the
+local RMS step; sample peak is −5.5 dBFS, with no clipping or seam warning.

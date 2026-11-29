@@ -14,12 +14,13 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { navigate } from '../../app/game';
 import { combat as combatSignal, hero as heroSignal, run as runSignal } from '../../app/store';
 import type { EquipSlot } from '../../data/ids';
-import { baseOf, itemName } from '../../sim/items';
+import { baseOf, isBroken, itemName } from '../../sim/items';
 import type { Hero, ItemInstance } from '../../sim/types';
 import { focusFromTouch, hideTooltip, inputKind, showTooltip, tipHandlers, touchTipOf } from '../base';
 import { formatStatValue, signed } from '../character/stat-groups';
 import { fitScale } from '../inventory/geometry';
 import { ItemTooltip } from '../inventory/tooltip';
+import { WearPip } from '../inventory/durability';
 import { DollFigure } from './figure/doll-canvas';
 import { equipmentIcon } from './icons';
 import { DOLL_BOXES, DOLL_FIGURE, DOLL_PANEL_H, DOLL_PANEL_W, SLOT_NAMES, equipmentModel, neighbourSlot } from './model';
@@ -71,7 +72,7 @@ function DollSlot({ v, hero, focused, onFocusSlot }: { v: SlotView; hero: Hero; 
   return (
     <button
       type="button"
-      class={`eq-slot eq-slot--${v.state} eq-frame--${frame} ${focused ? 'eq-slot--focus' : ''}`}
+      class={`eq-slot eq-slot--${v.state} eq-frame--${frame} ${focused ? 'eq-slot--focus' : ''} ${v.item && isBroken(v.item) ? 'eq-slot--broken' : ''}`}
       style={{ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }}
       tabIndex={focused ? 0 : -1}
       data-slot={v.slot}
@@ -102,6 +103,7 @@ function DollSlot({ v, hero, focused, onFocusSlot }: { v: SlotView; hero: Hero; 
       {v.state === 'blocked' && <span class="eq-slot__lock" aria-hidden="true" />}
       {v.unmet.length > 0 && <span class="eq-slot__unmet" aria-hidden="true">!</span>}
       {v.item?.coating && <span class="eq-slot__oil" aria-hidden="true" />}
+      {v.item && <WearPip item={v.item} testid={`eq-wear-${v.slot}`} />}
     </button>
   );
 }

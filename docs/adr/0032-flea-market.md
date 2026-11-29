@@ -31,7 +31,9 @@ buying back leaves the pressure where it was). At the restock (`restockShops`, a
   glut, buy cheap, list high" would be a loop). Pressure 0 takes the old arithmetic path, so today's prices are exact.
 * **The board**: only Vault items (nested containers in the Vault included; not charity, not coin, containers empty)
   are listed, at a whole-gold ask between 1 and 3 × fair; the item leaves the stash into the listing (escrow).
-  *Fair value* = 55 % of `itemValue` × (100 + p) % (merchants pay 25–45 %). *Fee* = 4 % of fair × (ask / fair)⁴, at
+  *Fair value* = 55 % of `itemValue` × (100 + p) % (merchants pay 25–45 %); `itemValue` carries the item's condition
+  (ADR 0031: a broken piece 40 %), so a damaged item's fair value, fee and listing scale exactly like its sell price,
+  and a listing keeps its wear through escrow. *Fee* = 4 % of fair × (ask / fair)⁴, at
   least 1, paid from banked gold and never refunded: 2 % at −20 %, 4 % at fair, 8 % at +20 %, 20 % at +50 %, 157 % at
   +150 %. Withdrawal puts the item back in the Vault like a stow (`placeInStash`, sim/inventory): it merges into matching
 stacks and splits a stack larger than the Vault allows (one filled in a coin purse) into fresh-id stacks, wholly or

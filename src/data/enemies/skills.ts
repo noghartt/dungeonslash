@@ -105,12 +105,14 @@ const bleed = (chance: number, heavy = false): Effect =>
 const blight = (chance: number, stacks = 1): Effect => ({ kind: 'status', status: 'blight', duration: 3, stacks, chance });
 const stun = (chance: number): Effect => ({ kind: 'status', status: 'stun', duration: 1, chance });
 const stress = (amount: number): Effect => ({ kind: 'stress', amount });
+/** post-MVP item durability (ADR 0031): rust, acid and crushing blows wear the hero's gear beyond the blow itself. */
+const wears = (amount: number, what: 'armor' | 'weapon' | 'all' = 'armor'): Effect => ({ kind: 'wearGear', amount, what });
 const selfHeal = (min: number, max: number): Effect => ({ kind: 'heal', to: 'self', amount: { min, max, scale: 'none' } });
 
 export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   // === Ossuary ===================================================================================================
   atk('enemy_rusty_slash', 'Rusty Slash', 'slash', 4, 7, {
-    then: [bleed(0.2)],
+    then: [bleed(0.2), wears(1)],
     sfx: 'swing_light',
     log: ['{actor} drags a rusted edge across {target\'s} {part}.', '{actor\'s} notched blade chews into {target\'s} {part}.', 'Rust and bone-dust grind into {target\'s} {part} as {actor} cuts.'],
   }),
@@ -223,7 +225,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   atk('enemy_crushing_blow', 'Crushing Blow', 'blunt', 12, 17, {
     acc: 80,
     pierce: 0.3,
-    then: [stun(0.3), { kind: 'wound', wound: 'fracture', chance: 0.25 }],
+    then: [stun(0.3), { kind: 'wound', wound: 'fracture', chance: 0.25 }, wears(3)],
     cd: 3,
     anim: 'swing_heavy',
     sfx: 'bone_crunch',
@@ -488,7 +490,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   }),
   atk('enemy_swallow', 'Swallow', 'blunt', 11, 15, {
     acc: 78,
-    then: [stun(0.3), stress(4)],
+    then: [stun(0.3), stress(4), wears(2)],
     cd: 4,
     anim: 'bite',
     sfx: 'gore_squelch',
@@ -700,7 +702,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   atk('enemy_mimic_spit', 'Digestive Spit', 'blight', 5, 8, {
     target: FOE,
     acc: 88,
-    then: [blight(0.6, 2)],
+    then: [blight(0.6, 2), wears(3, 'all')],
     cd: 3,
     anim: 'breath',
     sfx: 'gore_squelch',

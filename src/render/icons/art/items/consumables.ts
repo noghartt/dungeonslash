@@ -101,6 +101,26 @@ export const smelling_salts: Draw = (w, h) => {
   return finish(g);
 };
 
+// post-MVP item durability (ADR 0031): the field repair kit
+export const repair_kit: Draw = (w, h) => {
+  const g = buf(w, h);
+  // an oilcloth roll opened under a whetstone and a little hammer, rivets spilled beside it
+  polyD(g, [[2, 12], [20, 10], [21, 19], [3, 21]], M.darkCloth, 0.2);
+  cylH(g, 2, 9, 18, 4, M.cloth);
+  // whetstone, long and grey, worn hollow in the middle
+  polyD(g, [[4, 14], [14, 12], [15, 16], [5, 18]], M.stone, 0.3);
+  line(g, 7, 15, 12, 14, st(4));
+  // hammer: iron head, wooden haft
+  rod(g, 11, 9, 18, 4, 1, 1, M.wood);
+  rect(g, 16, 2, 5, 4, sl(4));
+  rect(g, 16, 2, 5, 1, sl(6));
+  px(g, 20, 4, sl(2));
+  // rivets
+  pts(g, [[16, 16], [18, 17], [17, 19], [19, 15]], sl(6));
+  pts(g, [[17, 17], [19, 18]], sl(3));
+  return finish(g);
+};
+
 /** The blood vial family: reference vial (toolkit), sized and coloured per item. */
 function vial(g: PixelBuffer, cx: number, top: number, r: number, liquid: RampName, lbase = 4, capRamp: 'rust' | 'gold' | 'steel' = 'rust'): void {
   const capM = capRamp === 'gold' ? M.brass : capRamp === 'steel' ? M.silver : M.rust;
@@ -358,6 +378,7 @@ export const CONSUMABLE_ART: Record<string, Draw> = {
   quicksilver_bullets,
   fire_bomb,
   throwing_knives,
+  repair_kit, // post-MVP item durability
   rune_flame: runeArt,
   rune_frost: runeArt,
   rune_storm: runeArt,
