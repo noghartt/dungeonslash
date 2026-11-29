@@ -109,7 +109,9 @@ export function DungeonSelectScreen(_props: ScreenProps) {
             const unlocked = v.unlockedDungeons.includes(d.id);
             const enterable = d.available && unlocked;
             const deepest = v.progress[d.id] ?? 0;
-            const underLeveled = h !== null && d.recommendedLevel !== null && h.level < d.recommendedLevel;
+            const under = h !== null && h.level < d.tunedLevel;
+            const farUnder = h !== null && h.level < d.tunedLevel - 2;
+            const tunedTip = `Depth 1 is tuned for level ${d.tunedLevel} (boss: level ${d.bossTunedLevel}).${h ? ` You are level ${h.level}.` : ''}${farUnder ? ' Below that, its rooms can kill a healthy hero.' : under ? ' It will be hard.' : ''}`;
             return (
               <Panel
                 key={d.id}
@@ -133,17 +135,18 @@ export function DungeonSelectScreen(_props: ScreenProps) {
                       {deepest > 0 ? `Depth ${deepest}` : 'Unexplored'}
                     </span>
                   </div>
-                  {(d.dangerTier !== null || d.recommendedLevelLabel !== null) && (
-                    <div
-                      class={`ds-dungeon-card__danger ${underLeveled ? 'ds-dungeon-card__danger--high' : ''}`}
-                      data-testid={`dungeon_select-danger-${d.id}`}
-                      data-underleveled={String(underLeveled)}
-                      title={`Danger ${d.dangerTier ?? 'unrated'}${d.recommendedLevelLabel ? ` · Recommended ${d.recommendedLevelLabel}` : ''}`}
-                    >
-                      <span>{d.dangerTier ?? 'Danger'}</span>
-                      {d.recommendedLevelLabel !== null && <span>Rec. {d.recommendedLevelLabel}</span>}
-                    </div>
-                  )}
+                  <div
+                    class={`ds-dungeon-card__danger ${farUnder ? 'ds-dungeon-card__danger--high' : under ? 'ds-dungeon-card__danger--warn' : ''}`}
+                    data-testid={`dungeon_select-danger-${d.id}`}
+                    data-tuned={d.tunedLevel}
+                    data-boss-tuned={d.bossTunedLevel}
+                    data-under={farUnder ? 'far' : under ? 'yes' : 'no'}
+                    data-underleveled={String(under)}
+                    title={tunedTip}
+                  >
+                    <span>{d.dangerTier ?? 'Danger'}</span>
+                    <span>Tuned Lv {d.tunedLevel}</span>
+                  </div>
                 </div>
 
                 <p class="ds-dungeon-card__desc">{d.description}</p>
@@ -160,7 +163,12 @@ export function DungeonSelectScreen(_props: ScreenProps) {
                     </div>
                   )}
                   {d.enemyNames.length > 0 && <div class="ds-dungeon-card__foes">{d.enemyNames.join(' · ')}</div>}
-                  {d.firstBossName && <div class="ds-dungeon-card__boss">Depth 1 Boss: {d.firstBossName}</div>}
+                  {d.firstBossName && (
+                    <div class="ds-dungeon-card__boss" data-testid={`dungeon_select-boss-${d.id}`}>
+                      Depth 1 Boss: {d.firstBossName}{' '}
+                      <span class="ds-dungeon-card__boss-lv">(Lv {d.bossTunedLevel})</span>
+                    </div>
+                  )}
                 </div>
 
                 {d.favouredTags.length > 0 && (
@@ -177,6 +185,11 @@ export function DungeonSelectScreen(_props: ScreenProps) {
                 )}
 
                 {!enterable && <div class="ds-dungeon-card__locknote">{d.available ? LOCKED_HINT : SEALED_HINT}</div>}
+                {enterable && farUnder && h && (
+                  <div class="ds-dungeon-card__tuned-warn" data-testid={`dungeon_select-tuned-warn-${d.id}`}>
+                    Tuned for level {d.tunedLevel}. You are level {h.level}.
+                  </div>
+                )}
 
                 <div class="ds-dungeon-card__foot">
                   <Button

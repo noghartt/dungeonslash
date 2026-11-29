@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILDINGS, DUNGEONS } from '../../data/ids';
 import { DUNGEON_DEFS } from '../../data/dungeons';
 import { seedRng } from '../../core/rng';
+import { tunedLevel } from '../../sim/combat';
 import { blankHero, emptyGameState, emptyRunCounters } from '../../sim/defaults';
 import { createItem } from '../../sim/items';
 import { BUILDING_META, STREET_ORDER, buildingAlert } from './buildings';
@@ -36,14 +37,20 @@ describe('ui/village helpers', () => {
     expect(ossuary.enemyNames).toContain('Crypt Acolyte');
     expect(ossuary.enemyNames).toContain('Grave Knight (Elite)');
     expect(ossuary.firstBossName).toContain('Bone Warden');
+    expect(ossuary.tunedLevel).toBe(tunedLevel('ossuary', 1));
+    expect(ossuary.bossTunedLevel).toBe(tunedLevel('ossuary', 1, 'boss'));
 
     const cathedral = list.find((d) => d.id === 'crimson_cathedral')!;
     expect(cathedral.enemyNames).toContain('Vampire Thrall');
     expect(cathedral.enemyNames).toContain('Executioner (Elite)');
+    expect(cathedral.tunedLevel).toBe(tunedLevel('crimson_cathedral', 1));
+    expect(cathedral.bossTunedLevel).toBe(tunedLevel('crimson_cathedral', 1, 'boss'));
 
     const abbey = list.find((d) => d.id === 'drowned_abbey')!;
     expect(abbey.available).toBe(false);
     expect(abbey.enemyFamilies).toEqual([]); // post-MVP creatures have no EnemyDefs yet
+    expect(abbey.tunedLevel).toBe(tunedLevel('drowned_abbey', 1));
+    expect(abbey.bossTunedLevel).toBe(tunedLevel('drowned_abbey', 1, 'boss'));
 
     // Additive DungeonDef dangerTier & recommendedLevel fields (contract-6 number + contract-7 IntRange)
     const rawCathedral = DUNGEON_DEFS.find((d) => d.id === 'crimson_cathedral')!;

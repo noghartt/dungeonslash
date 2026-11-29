@@ -558,8 +558,20 @@
   color: var(--ds-bone-dim);
 }
 
+.ds-dungeon-card__danger--warn {
+  color: var(--ds-gold);
+}
+
 .ds-dungeon-card__danger--high {
   color: var(--ds-blood-bright);
+}
+
+.ds-dungeon-card__tuned-warn {
+  color: var(--ds-blood-bright);
+  padding: 3px 4px;
+  background: var(--ds-blood-900);
+  box-shadow: inset 0 0 0 1px var(--ds-blood);
+  line-height: 9px;
 }
 
 .ds-dungeon-card__state {
@@ -629,6 +641,10 @@
 
 .ds-dungeon-card__boss {
   color: var(--ds-blood-bright);
+}
+
+.ds-dungeon-card__boss-lv {
+  white-space: nowrap;
 }
 
 .ds-dungeon-card__locknote {
