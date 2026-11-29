@@ -43,6 +43,8 @@ export interface BotPolicy {
   fleeBelowHpPct: number;
   /** Use the origin's default tactics (sim/combat `setTactics`) once in the village. */
   defaultTactics: boolean;
+  /** A fight-avoiding player (#935): standard and elite rooms cost this much more on the path (0 = default). */
+  fightAversion?: number;
 }
 
 export const DEFAULT_POLICY: BotPolicy = {
@@ -289,9 +291,9 @@ export function chooseRoom(state: GameState, bot: Bot): string | null {
   const danger = (type: string): number => {
     switch (type) {
       case 'elite':
-        return hp > 85 ? 4 - 2 * g : 8;
+        return (hp > 85 ? 4 - 2 * g : 8) + (bot.policy.fightAversion ?? 0);
       case 'combat':
-        return hp > 60 ? 1 : 2.5;
+        return (hp > 60 ? 1 : 2.5) + (bot.policy.fightAversion ?? 0);
       case 'trap':
         return 0.6;
       case 'rest':

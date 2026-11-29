@@ -161,6 +161,11 @@ new map, keep everything) or `extract(state, 'boss')`.
   #801: a depth-1 clear brings a new hero to level 3 by the boss room — the careful bot, who fights ~2.5 standard rooms
   on the way, arrives at level 3 in 68% of 1 200 first expeditions (mean 3.08); a hero who fights every room is level 3. The hero spends skill points between
   rooms (the build is locked only during a fight).
+* **Resolved-room XP** (#935): a curio searched, a trap disarmed or edged past, an event seen through or a shrine
+  used also pays `RESOLVED_ROOM_XP_PER_DEPTH` = 20 × depth, once per room. Walking away ('leave') pays nothing for
+  it. This keeps a careful road from starving: over 400 first expeditions, of the arrivals at the Warden after at
+  most 2 fights, 80 % are level 3 with the default bot (121 of 152) and with a fight-avoiding one (`fightAversion`
+  6: 147 of 183). All arrivals: 85 % / 84 % at level 3 and 1 % at level 4. The Warden is not out-levelled.
 * **useItem** outside combat (map, rooms, village where allowed): meds need something to treat, `torch_bundle` adds
   light, `ration` feeds, oils coat the main hand (or `target.weaponId`; refused without a striking weapon — not a shield, catalyst or lantern), `return_bell` extracts, `lethe_water` refunds `target.nodeId`
   (checked with `canRefund`, then spent).

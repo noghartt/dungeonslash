@@ -58,5 +58,6 @@ export {
   DEATH_STRESS_CAP,
 } from './flow';
 export { depthDamageScale } from './effects';
+export { RESOLVED_ROOM_XP_PER_DEPTH } from './rooms';
 export { createBot, botStep, playExpedition, DEFAULT_POLICY, type Bot, type BotPolicy, type BotStep, type ExpeditionResult } from './bot';
 export { checkInvariants, jsonProblems } from './invariants';

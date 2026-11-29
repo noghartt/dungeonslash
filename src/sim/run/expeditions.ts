@@ -85,6 +85,10 @@ export interface ExpeditionStats {
   /** Mean light when walking into the depth-1 boss (after the room's own decay). */
   meanLightAtBoss: number;
   meanStressAtBoss: number;
+  /** Mean fights fought before walking into the depth-1 boss. */
+  meanFightsAtBoss: number;
+  /** Arrivals at the depth-1 boss after at most 2 fights (a careful road, #935), and how many were level 3+. */
+  fewFightsAtBoss: { arrived: number; level3: number };
   /** Arrivals at the depth-1 boss by actual hero level, how many killed it, and the subset that walked in at ≥ 90% HP. */
   bossByLevel: Record<number, { arrived: number; killed: number; healthy: number; healthyKilled: number }>;
   /** Expeditions that ran out of steps or got stuck (neither dead nor extracted). */
@@ -154,6 +158,8 @@ export function measureExpeditions(opts: {
     meanRoomsAtBoss: 0,
     meanLightAtBoss: 0,
     meanStressAtBoss: 0,
+    meanFightsAtBoss: 0,
+    fewFightsAtBoss: { arrived: 0, level3: 0 },
     bossByLevel: {},
     deathCauses: {},
     deathRooms: {},
@@ -197,6 +203,11 @@ export function measureExpeditions(opts: {
             out.meanRoomsAtBoss += run.counters.roomsEntered;
             out.meanLightAtBoss += run.light;
             out.meanStressAtBoss += h.mind.stress;
+            out.meanFightsAtBoss += run.counters.fights;
+            if (run.counters.fights <= 2) {
+              out.fewFightsAtBoss.arrived += 1;
+              if (h.level >= 3) out.fewFightsAtBoss.level3 += 1;
+            }
           }
         }
         if (step.action !== 'moveTo') healthyBefore = healthyOnEntry(s);
@@ -268,6 +279,7 @@ export function measureExpeditions(opts: {
   out.meanRoomsAtBoss = Math.round((10 * out.meanRoomsAtBoss) / atBoss) / 10;
   out.meanLightAtBoss = Math.round(out.meanLightAtBoss / atBoss);
   out.meanStressAtBoss = Math.round(out.meanStressAtBoss / atBoss);
+  out.meanFightsAtBoss = Math.round((10 * out.meanFightsAtBoss) / atBoss) / 10;
   for (const k of ['survived', 'reachedBoss', 'killedBoss', 'reachedDepth2', 'extractedFromDepth2'] as const) out[k] = Math.round((1000 * out[k]) / n) / 1000;
   out.meanRooms = Math.round((10 * out.meanRooms) / n) / 10;
   out.meanFights = Math.round((10 * out.meanFights) / n) / 10;
@@ -281,8 +293,8 @@ export function formatExpeditionStats(s: ExpeditionStats): string {
     .join(' · ');
   return [
     `${s.scenario}: n=${s.n} survived ${pct(s.survived)} · reached boss ${pct(s.reachedBoss)} · killed boss ${pct(s.killedBoss)} · depth 2 ${pct(s.reachedDepth2)} · extracted from depth 2 ${pct(s.extractedFromDepth2)}`,
-    `  deaths ${s.deaths}, stuck ${s.stuck} classes ${JSON.stringify(s.deathClasses)} causes ${JSON.stringify(s.deathCauses)} rooms ${JSON.stringify(s.deathRooms)} · rooms/run ${s.meanRooms} fights/run ${s.meanFights} · at the boss: level ${s.meanLevelAtBoss} after ${s.meanRoomsAtBoss} rooms, light ${s.meanLightAtBoss}, stress ${s.meanStressAtBoss}`,
-    `  boss by arrival level: ${Object.entries(s.bossByLevel)
+    `  deaths ${s.deaths}, stuck ${s.stuck} classes ${JSON.stringify(s.deathClasses)} causes ${JSON.stringify(s.deathCauses)} rooms ${JSON.stringify(s.deathRooms)} · rooms/run ${s.meanRooms} fights/run ${s.meanFights} · at the boss: level ${s.meanLevelAtBoss} after ${s.meanRoomsAtBoss} rooms and ${s.meanFightsAtBoss} fights, light ${s.meanLightAtBoss}, stress ${s.meanStressAtBoss}`,
+    `  ≤ 2 fights before the boss: ${s.fewFightsAtBoss.arrived} arrived, ${s.fewFightsAtBoss.level3} at level 3+ · boss by arrival level: ${Object.entries(s.bossByLevel)
       .map(([l, b]) => `L${l} ${b.arrived} arrived, ${b.killed} killed (${pct(b.arrived ? b.killed / b.arrived : 0)}); at ≥90% HP ${b.healthy}, ${b.healthyKilled} killed (${pct(b.healthy ? b.healthyKilled / b.healthy : 0)})`)
       .join(' · ')}`,
     `  ${origins}`,

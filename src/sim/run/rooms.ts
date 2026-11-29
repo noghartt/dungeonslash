@@ -12,7 +12,10 @@ import { findAnyEvent, lookupEvent } from '../dungeon/events';
 import { findEncounterDef } from '../dungeon/enemy-data';
 import { roomPrompt, TRAP_BACK } from '../dungeon/rooms';
 import { applyEffects, depthDamageScale, newEnv, type EffectEnv } from './effects';
-import { genCtx, heroOf, statsOf } from './hero';
+import { genCtx, heroOf, statsOf, xpHero } from './hero';
+
+/** XP for a resolved curio, trap, event or shrine (#935): 20 × depth, once per room. */
+export const RESOLVED_ROOM_XP_PER_DEPTH = 20;
 import { addToRoomLoot, safeRollLoot } from './loot';
 import { startFight } from './fight';
 import { die, performExtract } from './flow';
@@ -238,6 +241,11 @@ function resolveEventRoom(
     const chained = lookupEvent(d.eventId);
     if (chained.once && !run.seenEvents.includes(chained.id)) run.seenEvents.push(chained.id);
     next = 'prompt';
+  }
+  // #935: a careful road must not starve XP — a curio searched, a trap disarmed or edged past, an event seen
+  // through or a shrine used pays like a small fight (once per room: the room is done after it)
+  if (next === 'done' && !env.dead && choiceId !== 'leave' && (d.type === 'curio' || d.type === 'trap' || d.type === 'event' || d.type === 'shrine')) {
+    xpHero(state, RESOLVED_ROOM_XP_PER_DEPTH * run.depth, env.events);
   }
   return ok(settle(state, env, next));
 }
