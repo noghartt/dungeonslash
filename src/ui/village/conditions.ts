@@ -6,7 +6,7 @@
 import { getWoundDef } from '../../data/body';
 import { getStatusDef } from '../../data/skills';
 import { formatBonus } from '../../sim/stats';
-import type { Hero } from '../../sim/types';
+import type { Hero, Wound } from '../../sim/types';
 
 export interface HeroConditionInfo {
   readonly key: string;
@@ -21,22 +21,27 @@ export interface HeroConditionInfo {
   readonly positive: boolean;
 }
 
+/** True for timed conditions stored in `hero.body.wounds` (e.g. `deathsDoorRecovery`, or any wound with `roomsLeft`). */
+export function isTimedCondition(w: Wound): boolean {
+  return w.roomsLeft !== undefined || w.type === 'deathsDoorRecovery';
+}
+
 /** Timed wounds (e.g. `deathsDoorRecovery`) and any active statuses on the hero. */
 export function heroConditions(hero: Hero): HeroConditionInfo[] {
   const out: HeroConditionInfo[] = [];
 
   for (const w of hero.body.wounds) {
-    if (w.roomsLeft === undefined) continue;
+    if (!isTimedCondition(w)) continue;
     const def = getWoundDef(w.type);
-    const rooms = Math.max(0, Math.floor(w.roomsLeft));
+    const rooms = w.roomsLeft !== undefined ? Math.max(0, Math.floor(w.roomsLeft)) : null;
     out.push({
       key: `wound:${w.id}`,
       id: w.type,
       name: def.name,
       description: def.description,
       effects: formatBonus(def.bonus),
-      duration: `${rooms} room${rooms === 1 ? '' : 's'} left`,
-      shortDuration: `${rooms}r`,
+      duration: rooms !== null ? `${rooms} room${rooms === 1 ? '' : 's'} left` : null,
+      shortDuration: rooms !== null ? `${rooms}r` : null,
       positive: false,
     });
   }

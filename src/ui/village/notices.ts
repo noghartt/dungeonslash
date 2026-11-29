@@ -5,6 +5,7 @@ import { getAfflictionDef } from '../../data/body';
 import { DEBT_CAP, DEBT_PRICE_PCT, DEBT_REPAY_SHARE_PCT, STRESS_RESOLVE_THRESHOLD } from '../../data/ids';
 import type { BuildingId } from '../../data/ids';
 import type { GameState } from '../../sim/types';
+import { isTimedCondition } from './conditions';
 import { dungeonName } from './dungeons';
 
 /** Human-readable R7 repayment rule driven by `DEBT_REPAY_SHARE_PCT` and `DEBT_CAP`. */
@@ -85,7 +86,7 @@ export function buildVillageNotices(state: GameState): VillageNotice[] {
 
   if (h) {
     // 3. Untreated lasting wounds / Death's Door (timed conditions like deathsDoorRecovery are shown as chips)
-    const untreated = h.body.wounds.filter((w) => !w.treated && w.roomsLeft === undefined).length;
+    const untreated = h.body.wounds.filter((w) => !w.treated && !isTimedCondition(w)).length;
     if (h.body.deathsDoor) {
       notices.push({
         id: 'deaths-door',

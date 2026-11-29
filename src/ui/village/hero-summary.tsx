@@ -13,7 +13,7 @@ import { totalHp } from '../../sim/body';
 import { computeStats, xpToNext } from '../../sim/stats';
 import type { Hero, VillageState } from '../../sim/types';
 import { Bar, Icon, Panel, Tooltip } from '../base';
-import { heroConditions } from './conditions';
+import { heroConditions, isTimedCondition } from './conditions';
 import { debtRepayText } from './notices';
 
 export interface HeroSummaryProps {
@@ -28,7 +28,7 @@ export function HeroSummary({ hero, village, gore = 'full' }: HeroSummaryProps) 
   const maxHp = Math.max(1, computed.stats.maxHp);
   const hp = totalHp(hero.body);
   const toNext = hero.level >= MAX_LEVEL ? 0 : xpToNext(hero.level);
-  const lastingWounds = hero.body.wounds.filter((w) => w.roomsLeft === undefined);
+  const lastingWounds = hero.body.wounds.filter((w) => !isTimedCondition(w));
   const woundsCount = lastingWounds.length;
   const untreatedCount = lastingWounds.filter((w) => !w.treated).length;
   const conditions = heroConditions(hero);

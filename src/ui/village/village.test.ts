@@ -118,7 +118,7 @@ describe('ui/village helpers', () => {
     expect(fixForWarning(byId.get('no_rations')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
     expect(fixForWarning(byId.get('no_light')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
     expect(fixForWarning(byId.get('no_backpack')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
-    expect(fixForWarning(byId.get('no_surgery_kit')!)).toEqual({ label: 'Apothecary', kind: 'shop', building: 'apothecary' });
+    expect(fixForWarning(byId.get('no_surgery_kit')!)).toEqual({ label: 'Surgeon', kind: 'shop', building: 'surgeon' });
     expect(fixForWarning(byId.get('wounded')!)).toEqual({ label: 'Surgeon', kind: 'shop', building: 'surgeon' });
     expect(fixForWarning(byId.get('afflicted')!)).toEqual({ label: 'Chapel', kind: 'shop', building: 'chapel' });
     expect(fixForWarning(byId.get('unspent_points')!)).toEqual({ label: 'Tree', kind: 'tree' });
