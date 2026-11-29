@@ -389,7 +389,7 @@ function CombatLog() {
         }}
       >
         {lines.map((l) => (
-          <p key={l.id} class={`bt-log__line ${toneClass(l.tone)} ${l.turn < turn - 1 ? 'bt-log__line--old' : ''}`} data-tone={l.tone}>
+          <p key={l.id} class={`bt-log__line ${toneClass(l.tone)} ${l.tally ? 'bt-log__line--tally' : ''} ${l.turn < turn - 1 ? 'bt-log__line--old' : ''}`} data-tone={l.tone} data-tally={l.tally ? 'true' : undefined}>
             {l.text}
           </p>
         ))}

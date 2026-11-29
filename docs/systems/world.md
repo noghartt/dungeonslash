@@ -114,6 +114,19 @@ legs, arms and head kept at ≥ 1 HP while possible; no wound, no deathblow roll
 `stressMin` / `stressMax`. Events can also be gated at spawn time with `requiresFlag` / `excludesFlag`; `once`
 events appear at most once per expedition.
 
+A disabled choice always carries `disabledText` (contract-10): the missing requirement in the player's words,
+"Needs a Crypt Key", "Needs 30 coin on you (you carry 12)", "Needs WIL 13 (you have 10)", and for story tokens
+the words of `FLAG_NEEDS` (src/data/events/flags.ts), "Needs the dying hunter's wax-sealed tin". It never says "Not here".
+
+**Risk is telegraphed** (R8, #907, contract-10). `RoomChoice.risks` lists what the choice's outcomes can do:
+`fight` (a `combat` effect), `wound` (damage, a wound, a harmful status), `stress` (positive stress), `loss`
+(items taken, light lost) and `curse` (a negative trauma or buff). Chained events (`next`) count fully: anything
+reachable through any of their choices, followed path by path.
+`risksOnFailureOnly` is set when only the failure branch is risky, so the UI can say "On failure: a fight". Content
+rule (data test `depth-risk.test.ts`): no event that can be rolled at depth 1 may start an elite-tier or mimic fight.
+The Quicksilver Trail (mimic) and the Toll-Keeper of the Charnel Arch (grave knight) therefore have `minDepth: 2`.
+The treasure-room mimic is a separate case and is kept. src/data/events is owned by sim-world now.
+
 ### 4.3 Room table
 
 | Room | Generated | Choices and rules |
@@ -171,7 +184,8 @@ new map, keep everything) or `extract(state, 'boss')`.
   — prosthetics), stress is wrung down to at most 50 (`DEATH_STRESS_CAP`), statuses cleared, HP 25% to the torso,
   some to the head, 25% spread — level, XP and tree kept. Without this a single death (three mangled limbs, stress
   130, no gold for the Surgeon) locked the hero out of the game: the bot never recovered from its first death.
-* **Burial kit** (R4b, #709, contract-8): the Gravedigger also leaves `rusted_shortsword`, `tattered_robe`, 1 `ration`
+* **Burial kit** (R4b, #709, contract-8; R6 #907): the Gravedigger also leaves a `rope_belt` and a `satchel` (so it
+  can be carried: a naked hero has 1×1 pockets), `rusted_shortsword`, `tattered_robe`, 1 `ration`
   and 1 `torch_bundle` in the stash, flagged `charity` (merchants pay at most 1 gold a unit; charity stacks only with
   charity); a piece that does not fit the stash is put on the naked hero instead (equipment slots, pockets) and the
   log says so — nothing in the stash is ever displaced. A dead-broke hero of any origin can walk back in armed. Every

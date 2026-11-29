@@ -4,12 +4,15 @@
  */
 import { createRng, hashSeed } from '../../core/rng';
 import { clamp } from '../../core/math';
-import type { ItemBaseId } from '../../data/ids';
+import { NEGATIVE_TRAUMAS, type ItemBaseId } from '../../data/ids';
 import { bossForDepth } from '../../data/dungeons';
 import { countItems } from '../inventory';
 import { stockShop } from '../village';
 import type {
   ChoiceRequirement,
+  ChoiceRisk,
+  Effect,
+  EventOutcomeDef,
   ComputedStats,
   EventChoiceDef,
   EventDef,
@@ -26,7 +29,9 @@ import { getNode } from './level';
 import { ambushChance, rollEncounter, surpriseChance } from './encounter';
 import { lightBand } from './light';
 import { checkChance, effectiveLight, heroStats } from './checks';
-import { lookupEvent, pickEvent } from './events';
+import { findAnyEvent, lookupEvent, pickEvent } from './events';
+import { FLAG_NEEDS } from '../../data/events';
+import { findItemBase } from '../../data/items';
 import { bossOf, creatureName } from './enemy-data';
 
 /** The built-in choice of a detected trap: back to the previous node (ruling R2). */
@@ -127,7 +132,90 @@ export function generateRoom(state: GameState, nodeId: RoomId): RoomState {
 
 // --- prompts ----------------------------------------------------------------------------------------------------
 
-const itemLabel = (id: ItemBaseId): string => id.replace(/_/g, ' ');
+const itemLabel = (id: ItemBaseId): string => findItemBase(id)?.name ?? id.replace(/_/g, ' ');
+const article = (name: string): string => (/^[aeiou]/i.test(name) ? `an ${name}` : `a ${name}`);
+
+/**
+ * The missing requirement in the player's words (contract-10 `disabledText`): "Needs a Crypt Key", "Needs 30 coin
+ * on you", "Needs WIL 13", "Needs the dying hunter's wax-sealed tin" — never "Not here".
+ */
+export function requirementText(state: GameState, stats: ComputedStats | null, req: ChoiceRequirement | undefined): string | null {
+  if (!req) return null;
+  const hero = state.hero;
+  if (!hero) return 'No hero';
+  if (req.item && countItems(hero, req.item) < 1) return `Needs ${article(itemLabel(req.item))}`;
+  if (req.gold && countItems(hero, 'gold_coins') < req.gold) return `Needs ${req.gold} coin on you (you carry ${countItems(hero, 'gold_coins')})`;
+  if (req.hp) {
+    let total = 0;
+    for (const p of Object.values(hero.body.parts)) total += p.hp;
+    if (total <= req.hp) return `Costs ${req.hp} HP: you have only ${total}`;
+  }
+  if (req.attributes && stats) {
+    const short = Object.entries(req.attributes).filter(([a, min]) => (stats.attributes[a as keyof typeof stats.attributes] ?? 0) < (min ?? 0));
+    if (short.length > 0) return `Needs ${short.map(([a, min]) => `${a} ${min} (you have ${stats.attributes[a as keyof typeof stats.attributes] ?? 0})`).join(', ')}`;
+  }
+  if (req.flag && !state.flags[req.flag]) return FLAG_NEEDS[req.flag] ?? 'Needs something you have not found yet';
+  if (req.notFlag && state.flags[req.notFlag]) return 'You have already done this';
+  if (req.trauma && !hero.mind.traumas.includes(req.trauma)) return `Only for one marked by ${req.trauma.replace(/([A-Z])/g, ' $1').toLowerCase()}`;
+  if (req.origin && hero.origin !== req.origin) return `Only a ${req.origin} knows how`;
+  if (req.lightBands && !req.lightBands.includes(lightBand(effectiveLight(state, stats)))) return `Needs more light (${req.lightBands.join(' / ').replace(/_/g, ' ')})`;
+  if (req.stressMin !== undefined && hero.mind.stress < req.stressMin) return `Only with stress ${req.stressMin} or more`;
+  if (req.stressMax !== undefined && hero.mind.stress > req.stressMax) return `Only with stress ${req.stressMax} or less`;
+  return null;
+}
+
+const HARMFUL_STATUSES: readonly string[] = ['bleed', 'blight', 'burn', 'frostbite', 'shocked', 'stun', 'blind', 'marked'];
+const RISK_ORDER: readonly ChoiceRisk[] = ['fight', 'wound', 'stress', 'loss', 'curse'];
+
+/** What one effect can cost the hero (contract-10 risk kinds). */
+function effectRisk(e: Effect): ChoiceRisk | null {
+  switch (e.kind) {
+    case 'combat':
+      return 'fight';
+    case 'damage':
+    case 'wound':
+      return 'wound';
+    case 'status':
+      return HARMFUL_STATUSES.includes(e.status) ? 'wound' : null;
+    case 'stress':
+      return e.amount > 0 ? 'stress' : null;
+    case 'removeItem':
+      return 'loss';
+    case 'light':
+      return e.amount < 0 ? 'loss' : null;
+    case 'trauma':
+      return !e.remove && (e.trauma === 'randomNegative' || (NEGATIVE_TRAUMAS as readonly string[]).includes(e.trauma)) ? 'curse' : null;
+    case 'buff':
+      return e.positive === false ? 'curse' : null;
+    default:
+      return null;
+  }
+}
+
+/** Everything the outcomes can lead to, following `next` chains (any choice of a chained event: contract-10 "can reach"). */
+function outcomeRisks(outcomes: readonly EventOutcomeDef[] | undefined, path: ReadonlySet<string>): Set<ChoiceRisk> {
+  const out = new Set<ChoiceRisk>();
+  for (const o of outcomes ?? []) {
+    for (const e of o.effects) {
+      const r = effectRisk(e);
+      if (r) out.add(r);
+    }
+    const next = o.next ? findAnyEvent(o.next) : undefined;
+    if (next && !path.has(next.id)) {
+      const deeper = new Set(path).add(next.id); // path-local: a chain shared by success and failure counts for both
+      for (const c of next.choices) if (!isInternalChoice(c.id)) for (const r of choiceRisks(c, deeper).all) out.add(r);
+    }
+  }
+  return out;
+}
+
+/** The risks of a choice: from any reachable outcome, and whether they come only from failing its check. */
+export function choiceRisks(c: EventChoiceDef, path: ReadonlySet<string> = new Set()): { all: Set<ChoiceRisk>; failureOnly: boolean } {
+  const onSuccess = outcomeRisks(c.success, path);
+  const onFailure = outcomeRisks(c.failure, path);
+  const all = new Set([...onSuccess, ...onFailure]);
+  return { all, failureOnly: onSuccess.size === 0 && onFailure.size > 0 };
+}
 
 /** Can the hero pick a choice with these requirements right now? */
 export function requirementProblem(state: GameState, stats: ComputedStats | null, req: ChoiceRequirement | undefined): RoomChoice['disabledReason'] | null {
@@ -177,7 +265,16 @@ export function choiceFromDef(state: GameState, stats: ComputedStats | null, c: 
   const out: RoomChoice = { id: c.id, label: c.label, enabled: problem === null };
   if (hint) out.hint = hint;
   if (c.check && stats) out.chance = checkChance(stats, c.check);
-  if (problem) out.disabledReason = problem;
+  if (problem) {
+    out.disabledReason = problem;
+    out.disabledText = used.includes(c.id) ? 'Already done here' : (requirementText(state, stats, c.requires) ?? 'Not possible right now');
+  }
+  // R8 (#907): risk is telegraphed before the click
+  const risks = choiceRisks(c);
+  if (risks.all.size > 0) {
+    out.risks = RISK_ORDER.filter((r) => risks.all.has(r));
+    if (risks.failureOnly) out.risksOnFailureOnly = true;
+  }
   return out;
 }
 
@@ -223,7 +320,7 @@ export function roomPrompt(state: GameState, room: RoomState): RoomPrompt | null
       const allowedIds = d.locked ? ['inspect', 'unlock', 'force', 'leave'] : ['inspect', 'open', 'leave'];
       const p = eventPrompt(state, stats, def, room, (c) => allowedIds.includes(c.id));
       if (d.locked) p.text = `${def.text} It is locked.`;
-      p.choices = p.choices.map((c) => (c.id === 'inspect' && used.includes('inspect') ? { ...c, enabled: false, disabledReason: 'unavailable' } : c));
+      p.choices = p.choices.map((c) => (c.id === 'inspect' && used.includes('inspect') ? { ...c, enabled: false, disabledReason: 'unavailable', disabledText: 'Already inspected' } : c));
       return p;
     }
     case 'curio':

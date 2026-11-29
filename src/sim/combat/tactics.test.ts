@@ -329,6 +329,35 @@ describe('default tactics per origin', () => {
     expect(t.hero.body.parts.torso.hp).toBeGreaterThan(torso.maxHp * 0.3);
   });
 
+  it('the occultist drinks when the Rite is spent (playtest: dead at Death\'s Door with four vials on the belt)', () => {
+    const hero = makeHero('occultist', { quick: { blood_vial: 3 } });
+    for (const slot of hero.inventory.scrolls) if (slot?.baseId === 'scroll_rite_of_mending') slot.charges = 1;
+    const t = startFight(hero, ['skeleton_soldier']);
+    for (const p of t.enemies[0]!.parts) p.hp = p.maxHp = 1000;
+    const torso = t.heroC.parts.find((p) => p.id === 'torso')!;
+    const wound = (): void => {
+      const cut = t.hero.body.parts.torso.hp - Math.floor(torso.maxHp * 0.2);
+      t.hero.body.parts.torso.hp -= cut;
+      torso.hp -= cut;
+      t.heroC.hp -= cut;
+    };
+    wound();
+    actNext(t, t.heroC);
+    expect(eventsOf(t.step(), 'spellCast')[0]).toMatchObject({ spellId: 'rite_of_mending' }); // the Rite first
+    wound();
+    actNext(t, t.heroC);
+    expect(eventsOf(t.step(), 'itemUsed')[0]).toMatchObject({ baseId: 'blood_vial' }); // spent: now the belt
+    // The head is the vial's alone.
+    const head = t.heroC.parts.find((p) => p.id === 'head')!;
+    const cut = t.hero.body.parts.head.hp - 2;
+    t.hero.body.parts.head.hp -= cut;
+    head.hp -= cut;
+    t.heroC.hp -= cut;
+    t.hero.body.parts.torso.hp = torso.hp = torso.maxHp;
+    actNext(t, t.heroC);
+    expect(eventsOf(t.step(), 'itemUsed')[0]).toMatchObject({ baseId: 'blood_vial' });
+  });
+
   it('the occultist spends essence: her default rules cast the tome, and the essence comes back', () => {
     const t = startFight('occultist', ['skeleton_soldier', 'skeleton_soldier']);
     for (const c of t.enemies) for (const p of c.parts) p.hp = p.maxHp = 1000;
