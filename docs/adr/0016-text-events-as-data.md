@@ -35,6 +35,12 @@ contract, or events would double-charge, leak flags, repeat, or apply fight-only
   (`field_supplies`, `<dungeon>_event`…), every id is canonical (`ids.ts`), event/choice ids are snake_case.
 * **Shape limits**: 2–3 choices, at least one unconditional, a checked choice has a failure outcome, every
   attribute is used by some `StatCheck`, text lengths bounded, `weight ≥ 0`.
+* **Risk is telegraphed (R8, contract-10).** `roomPrompt` derives `RoomChoice.risks` (`fight`, `wound`, `stress`, `loss`,
+  `curse`) from every outcome a choice can reach, with `risksOnFailureOnly` when only a failed check brings them, and the UI
+  prints it before the click ("On failure: a fight"); a disabled choice carries `disabledText` naming the missing
+  requirement ("Needs a Gravedigger's Shovel"), never a generic "Not here". Content rule, tested in
+  `src/data/events/depth-risk.test.ts`: no event that can be rolled at depth 1 starts an elite-tier or mimic fight (such
+  events carry `minDepth: 2`; the treasure-room mimic stays as the GDD has it).
 * **Shared art keys.** `art` names one of 14 diorama props (`statue, altar, font, cart, chest, corpse, mirror, door,
   pillar, organ, window, pilgrims, lectern, hooks`), so art-world draws each once and any event can use it.
 
