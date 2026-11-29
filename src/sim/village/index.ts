@@ -30,6 +30,8 @@ export {
 } from './shops';
 export { vaultUpgrade, upgradeVault, upgradePouch, listServices, treat, ownedItems, whereIs, MAX_VAULT_LEVEL } from './services';
 export { transact, villageTier, gridItems } from './util';
+// post-MVP item durability (ADR 0031)
+export { damagedItems, repairAllPrice, repairOffers, performRepair } from './repair';
 
 /** Starting village: 250 gold, empty 10×12 stash, shops stocked. */
 export function createVillage(ctx: GenContext): VillageState {

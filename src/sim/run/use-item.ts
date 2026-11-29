@@ -9,6 +9,7 @@ import { addToRoomLoot, stowOrDrop } from './loot';
 import { die, extractionMethods, performExtract } from './flow';
 import { fail, ok } from '../village/util';
 import { roomPrompt } from '../dungeon/rooms';
+import { repairTarget } from './wear';
 
 /** A wielded weapon an oil can coat: has a damage roll and is not a shield, catalyst or lantern. */
 export function canCoat(item: ItemInstance): boolean {
@@ -63,6 +64,8 @@ export function useItem(state: GameState, itemId: InstanceId, target?: UseItemTa
     const weapon = target?.weaponId ? [eq.mainHand, eq.offHand].find((w) => w?.id === target.weaponId) : eq.mainHand;
     if (!weapon || !canCoat(weapon)) return fail('invalid', 'no weapon to coat');
   }
+  // post-MVP durability (ADR 0031): a repair kit needs something damaged to mend
+  if (cons.effects.some((e) => e.kind === 'repairGear') && !repairTarget(state, target?.gearId)) return fail('unavailable', 'nothing to mend');
   const env = newEnv('event');
   env.itemBase = item.baseId;
   if (target) env.target = target;

@@ -248,8 +248,8 @@ the peddler trades in carried `gold_coins` inside its room.
 | Shop | buy % | sell % | Buys | Staples (unlimited) | Random stock per restock |
 |---|---|---|---|---|---|
 | market (Pale Market) | 100 | 35 | everything | ration, torch_bundle, bandage, torch, lantern, rope_belt, satchel, the cheapest weapon and armour of each class (rusted_shortsword, hatchet, wooden_buckler, tattered_robe, hood, trousers, boots, gloves) | 1–2 armour, 0–1 jewellery, 1–2 of coin_purse / crypt_key / lantern |
-| smithy (Iron & Ichor) | 110 | 45 | weapon, offhand, armour, jewellery, rune | every origin kit (R4: longsword, kite_shield, chainmail, serrated_cleaver, flintlock_pistol, hunter_coat, ritual_dagger, grimoire_catalyst, gravedigger_shovel, lantern) + rusted_shortsword, hatchet, mace, spear, wooden_buckler, leather_jerkin, leather_greaves | 3–5 weapons, 1–2 off-hands, 3–4 armour (common 60 / magic 32 / rare 8), 0–1 rune |
-| apothecary | 110 | 45 | consumable, ammo, oil | bandage, tourniquet, splint, antiseptic, smelling_salts, blood_vial, antidote, ration, torch_bundle, quicksilver_bullets, **return_bell** (the one sure way out, always for sale) | 2–4 of greater_blood_vial / laudanum / field_surgery_kit / fire_bomb / throwing_knives, 1–3 oils, 0–1 apothecary_box |
+| smithy (Iron & Ichor) | 110 | 45 | weapon, offhand, armour, jewellery, rune | every origin kit (R4: longsword, kite_shield, chainmail, serrated_cleaver, flintlock_pistol, hunter_coat, ritual_dagger, grimoire_catalyst, gravedigger_shovel, lantern) + rusted_shortsword, hatchet, mace, spear, wooden_buckler, leather_jerkin, leather_greaves, repair_kit | 3–5 weapons, 1–2 off-hands, 3–4 armour (common 60 / magic 32 / rare 8), 0–1 rune |
+| apothecary | 110 | 45 | consumable, ammo, oil | bandage, tourniquet, splint, antiseptic, smelling_salts, blood_vial, antidote, ration, torch_bundle, quicksilver_bullets, **return_bell** (the one sure way out, always for sale), field_surgery_kit, repair_kit | 2–4 of greater_blood_vial / laudanum / field_surgery_kit / fire_bomb / throwing_knives, 1–3 oils, 0–1 apothecary_box |
 | scriptorium | 115 | 45 | scroll, tome | scroll_case, grimoire_catalyst, ritual_dagger, occult_vestments | 3–5 scrolls, 0–1 tome |
 | vault | 110 | 40 | container, belt, backpack | containers, leather_belt, rucksack | 0–2 of bandolier / gravedigger_pack / pilgrim_reliquary |
 | chapel (Chapel of Ash) | 100 | 40 | valuable | lethe_water | 1–2 holy_water |
@@ -269,6 +269,7 @@ seed and `meta.expeditions`). Starting gold: 250 (`STARTING_GOLD`).
 | vault | `pouch_upgrade`: secure pouch 2×2 → 3×3 (`VillageState.pouchLevel` owns the size) | 600 |
 | smithy | `socket_rune` (spends the rune item) | 75 |
 | smithy | `unsocket_rune` (the rune comes back as an item) | 120 |
+| smithy | `repair_all` / `repair_item` (post-MVP, ADR 0031): mend every damaged owned item / one | Σ ⌈ whole value × missing fraction × 0.5 ⌉ (`repairPrice`) |
 | chapel | `stress_relief`: stress → 0 | 40 + stress |
 | chapel | `cure_affliction` | 250 |
 | chapel | `cure_trauma` (negative traumas) | `TraumaDef.cureCost` (fallback 300) |
@@ -283,7 +284,11 @@ the internal `bankCarriedCoins`; in a dungeon coins stay at risk); `withdrawCoin
 
 ## 7. Bot and invariants (`sim/run/bot.ts`, `sim/run/invariants.ts`)
 
-`createBot(seed, policy?)`, `botStep(state, bot)` (exactly one public-API action), `playExpedition(state, bot)`;
+`createBot(seed, policy?)`, `botStep(state, bot)` (exactly one public-API action), `playExpedition(state, bot)`.
+Durability (ADR 0031): in the village the bot has everything repaired when it keeps its reserve, else the most worn
+equipped pieces below 70 % one by one (`BOT_REPAIR_BELOW`); its supplies end with one `repair_kit`, used on the road
+when a piece it wears turns worn or broken. A sprung trap that is not dodged wears every armour piece by 4
+(`springTrap`);
 `checkInvariants(state)`: JSON safety + round trip, `validateBody`, `validateLevel`, grid bounds / overlap, unique
 item ids across hero, stash, loot and shops, gold / HP / stress / light / hunger ranges, room phase ⇔ fight, run
 status ⇔ room. The integration test (`sim/run/expedition.test.ts`) plays many seeded expeditions and asserts the

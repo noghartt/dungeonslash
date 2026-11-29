@@ -18,6 +18,7 @@ import { activeShop, compareHeld } from './feedback';
 import { inputKind } from '../base';
 import { sellPrice } from '../../sim/village';
 import { KIND_LABELS, SLOT_LABELS } from './labels';
+import { DurabilityBlock } from './durability';
 
 const PART_WORDS: Record<string, string> = { head: 'head', torso: 'torso', armL: 'left arm', armR: 'right arm', legL: 'left leg', legR: 'right leg' };
 
@@ -171,6 +172,7 @@ function ItemCard({ item, hero, price, caption, warning, sells = null }: { item:
         </div>
       )}
       <Lines lines={core} cls="inv-tip__core" />
+      <DurabilityBlock item={item} />
       {spell && (
         <div class="inv-tip__lines inv-tip__spell" data-testid="item-tooltip-spell">
           {spell.summary && <div class="inv-tip__spell-summary">{spell.summary}</div>}
