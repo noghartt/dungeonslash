@@ -251,6 +251,12 @@ export function paintMimic(p: Painter, o: MimicPaintOptions): void {
       p.blob(e[0], e[1], r * 0.32, r * 0.7, () => S[0]!);
       p.glow(() => p.dot(e[0] - r * 0.35, e[1] - r * 0.35, B[7]!));
     }
+    // the lid's shadow falls over the top of the eyes: they peer out from under it
+    {
+      const [y, z] = prof(0.3);
+      const e = proj.p(X(L([0, y + 1.5, z - 3])));
+      p.shadowBlob(e[0], e[1] - 1.8 * proj.k(X(L([0, y, z]))[2]), 24, 3.2, 2);
+    }
     // saliva strings between the jaws
     for (const x of [-14, 4, 16]) {
       const a = proj.p(X(L([x, -BH + 2, Dz - 1])));
@@ -277,10 +283,14 @@ export function paintMimic(p: Painter, o: MimicPaintOptions): void {
         if (Math.abs(nx) < 0.15 && t < 0.85) return BL[2]!; // the groove down the middle
         return v > 0.25 ? BL[4]! : v > -0.2 ? BL[3]! : BL[1]!;
       });
-      // a gold coin stuck to it
+      // wet glints along the lit side and a string of saliva from the tip
       if (p.detail >= 1) {
-        const cp = pts[1]!;
-        p.blob(cp[0] + 1, cp[1] + 1.5, 1.6, 1.2, (nx, ny, nz) => (lightOf(nx, ny, nz) > 0.4 ? G[5]! : G[3]!));
+        for (let i = 0; i < 3; i++) {
+          const q = pts[Math.min(2, i)]!;
+          p.dot(q[0] - 1.2 + i * 0.6, q[1] - 1.2, BL[7]!);
+        }
+        const tp = pts[2]!;
+        p.polyline([[tp[0], tp[1] + 1], [tp[0] + 0.6, tp[1] + 4], [tp[0] + 0.3, tp[1] + 7]], T[5]!);
       }
       drip(p, pts[2]![0], pts[2]![1] + 1, 5, o.frame, 'fresh', 3, 1e9);
     }

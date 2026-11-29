@@ -9,13 +9,15 @@
 //
 // Body plan (boss, no sim def yet): head, torso, armL, armR, tentacle, core. 1 u = 1/100 world unit; 1.56 tall.
 
+import { bayer4 } from '../../../pixel/dither';
+import { rampOf } from '../../../pixel/palette';
 import { fbm2, hash3 } from '../../../pixel/prng';
 import { partOf } from '../look';
-import { add3, B, BL, deepen, lerp, lightOf, N, norm3, R, rot3, S, ST, sub3, T, toneOf, V, type Mat, type Painter, type Pt, type V3 } from './kit';
+import { add3, B, BL, deepen, PAL, lerp, lightOf, N, norm3, R, rot3, S, ST, sub3, T, toneOf, V, type Mat, type Painter, type Pt, type V3 } from './kit';
 import { barnacles, chainLinks, drape, kelp, skinShade, sleeve, waterDrip } from './cloth';
 import { SX, type Build, type Joints, type Side } from './rig';
 import type { Ctx, HumanoidDef } from './humanoid';
-import { stain, stump } from './gore';
+import { mangle, stain, stump } from './gore';
 
 const BUILD: Build = { H: 156, head: 19, sw: 15.5, hw: 9, upper: 27, fore: 24, thigh: 37, shin: 36, stoop: 0.05, neckFwd: 2 };
 const HABIT: Mat = { ramp: 'night', base: 1, shadow: 1, light: 2, soft: true };
@@ -178,8 +180,20 @@ function torso(p: Painter, J: Joints, c: Ctx): void {
       p.limb(a[0], a[1], b[0], b[1], 0.9, 0.6, (nx, ny, nz) => (lightOf(nx, ny, nz) > 0.4 ? B[5]! : lightOf(nx, ny, nz) > 0 ? B[3]! : B[1]!));
     }
   }
-  // the pearl (emissive), cracked and dimmed when the core is hurt
+  // the pearl's cold light spills onto the ribs and the habit round the wound (stepped teal tint, not emissive)
   const pr = 3.6;
+  if (!coreHurt) {
+    p.tint(ox - 14, oy - 16, ox + 14, oy + 18, (u, v) => (u - ox) ** 2 + ((v - oy - 1) * 0.8) ** 2 < 12.5 * 12.5, (col, x, y) => {
+      const [u, v] = p.U(x + 0.5, y + 0.5);
+      const d = Math.sqrt((u - ox) ** 2 + ((v - oy - 1) * 0.8) ** 2) / 12.5;
+      const ref = rampOf(col);
+      if (!ref || ref.ramp === 'stone' && ref.index === 0) return col;
+      const lum = ref.index / (PAL[ref.ramp].length - 1);
+      const step = d < 0.35 ? 2 : d < 0.7 ? 1 : (bayer4(x, y) > (d - 0.7) / 0.3 ? 1 : 0);
+      if (!step) return col;
+      return T[Math.max(1, Math.min(6, Math.round(lum * 6) + step))]!;
+    });
+  }
   p.glow(() => {
     p.blob(ox, oy + 1, pr, pr, (nx, ny, nz) => {
       const v = lightOf(nx, ny, nz);
@@ -256,7 +270,7 @@ function arm(p: Painter, J: Joints, s: Side, c: Ctx, cut?: V3): void {
       }
     });
   }
-  if (c.armMangled(s)) stain(p, [[el[0], el[1]], [wr[0], wr[1]], [hp[0], hp[1] + hr]], 2, 'brine', 3 + s);
+  if (c.armMangled(s)) mangle(p, el, wr, c.R(3, J.elbow[s]), 'brine', c.frame, 7 + s);
   kelp(p, ce[0] - SX[s] * 2, ce[1] + 1, 14, 1.1, c.frame + s * 4, 30 + s);
 }
 
@@ -276,8 +290,17 @@ function head(p: Painter, J: Joints, c: Ctx): void {
   });
   // the face: serene, oval, corpse-pale
   const fc = H([0, 0.5, 4]);
-  p.blob(fc[0], fc[1], 5.4 * k, 7 * k, (nx, ny, nz, x, y) => {
-    const col = sk(nx, ny * 0.8, nz, 0, x, y);
+  p.region(fc[0] - 6 * k, fc[1] - 8 * k, fc[0] + 6 * k, fc[1] + 8 * k, (u, v) => {
+    const ny = (v - fc[1]) / (7 * k);
+    const half = 5.2 * k * (ny > 0 ? 1 - ny * ny * 0.5 : Math.sqrt(Math.max(0, 1 - ny * ny * 0.8)));
+    return ny >= -1 && ny <= 1 && Math.abs(u - fc[0]) <= half;
+  }, (x, y, u, v) => {
+    const nx = (u - fc[0]) / (5.2 * k);
+    const ny = (v - fc[1]) / (7 * k);
+    // gaunt: hollow cheeks under high cheekbones, sunken temples
+    const hollow = ny > 0.1 && ny < 0.55 && Math.abs(nx) > 0.38 ? -0.6 : 0;
+    const bone = ny > -0.05 && ny < 0.12 && Math.abs(nx) > 0.35 && Math.abs(nx) < 0.75 ? 0.35 : 0;
+    const col = sk(nx, ny * 0.8, Math.sqrt(Math.max(0, 1 - nx * nx * 0.9)) + hollow + bone, 0, x, y);
     return ny < -0.55 ? deepen(col, 1) : col;
   });
   const nose = H([0.3, 1.2, 8]);
@@ -297,10 +320,12 @@ function head(p: Painter, J: Joints, c: Ctx): void {
   }
   // mouth: closed in prayer, or open in the chant when casting
   if (!c.jaw) {
+    // a grieving mouth: thin lips turned down at the corners, a shadow pooled beneath
     const m = H([0, 4.6, 7.4]);
     const open = c.pose === 'cast' || c.pose === 'attack' ? J.jawOpen : 0.1;
-    p.line(m[0] - 1.8 * k, m[1], m[0] + 1.8 * k, m[1], V[2]!);
-    if (open > 0.3) p.blob(m[0], m[1] + 0.5 * k, 1.4 * k, open * 1.6 * k, () => S[0]!);
+    p.shadowBlob(m[0], m[1] + 1.3 * k, 2.2 * k, 0.9 * k, 1);
+    if (open > 0.3) p.blob(m[0], m[1] + 0.5 * k, 1.3 * k, open * 1.5 * k, () => S[0]!);
+    p.polyline([[m[0] - 2 * k, m[1] + 0.7 * k], [m[0] - 0.9 * k, m[1]], [m[0] + 0.9 * k, m[1]], [m[0] + 2 * k, m[1] + 0.7 * k]], N[3]!);
   }
   // circlet of drowned bells
   const ringY = -8.5;

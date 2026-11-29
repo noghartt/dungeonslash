@@ -16,7 +16,7 @@ import { B, BL, clamp, K, lerp, lightOf, N, Proj, S, smooth, T, toneOf, V, type 
 import { waterDrip } from './cloth';
 import { char, cuts, drip, gut, neckStump, pool, socket, spatter, stain, stump, tornJaw } from './gore';
 
-const HIDE: Mat = { ramp: 'night', base: 2, shadow: 1, light: 2, spec: true };
+const HIDE: Mat = { ramp: 'night', base: 2, shadow: 1, light: 3, spec: true };
 const BELLY: Mat = { ramp: 'bone', base: 1, shadow: 1, light: 2 };
 
 export const EEL_HEIGHT = 0.96;
@@ -300,27 +300,34 @@ function head(p: Painter, c: Pt, k: number, ep: EelPose, o: EelPaintOptions, sh:
     tornJaw(p, mc[0], mc[1] - mr * 0.2, mr * 0.95, o.frame, 'fresh', B[4]!, 17);
     return;
   }
-  p.blob(mc[0], mc[1], mr, mr * 0.95, (nx, ny, nz) => {
+  // the sucking disk: a fleshy lip ring (wet blood[6] glint on the lit rim), a gullet of blood[2–4] darkening to ink
+  p.blob(mc[0], mc[1], mr, mr * 0.95, (nx, ny, nz, px, py) => {
     const d = Math.sqrt(nx * nx + ny * ny);
     const v = lightOf(nx, ny, nz);
-    if (d > 0.88) return v > 0.2 ? V[3]! : V[1]!; // the fleshy lip
-    if (d > 0.7) return v > 0 ? BL[3]! : BL[2]!;
-    return d > 0.4 ? BL[1]! : S[0]!;
+    if (d > 0.86) return v > 0.72 && nx < -0.3 && ny < -0.3 && hash3(px, py, 2) % 4 === 0 ? BL[6]! : v > 0.15 ? V[3]! : V[1]!;
+    if (d > 0.62) return v > 0.1 ? BL[4]! : BL[3]!;
+    if (d > 0.4) return BL[2]!;
+    if (d > 0.25) return BL[1]!;
+    return S[0]!;
   });
-  const throat = mr * (0.25 + ep.maw * 0.25);
+  const throat = mr * (0.18 + ep.maw * 0.22);
   p.blob(mc[0], mc[1], throat, throat, () => S[0]!);
-  // tooth rings
+  // concentric rings of hooked teeth pointing inward (triangles: wide at the root, a sharp tip toward the throat)
   const rings = p.detail >= 2 ? 3 : p.detail >= 1 ? 2 : 1;
   for (let r = 0; r < rings; r++) {
-    const rr = mr * (0.82 - r * 0.2);
-    const n = Math.max(8, Math.round((16 - r * 3) * Math.min(1.4, k)));
+    const rr = mr * (0.84 - r * 0.19);
+    const n = Math.max(7, Math.round((14 - r * 3) * Math.min(1.3, k)));
+    const len = mr * (0.2 - r * 0.03);
+    const half = (Math.PI / n) * 0.55;
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + r * 0.3;
-      const x = mc[0] + Math.cos(a) * rr;
-      const y = mc[1] + Math.sin(a) * rr * 0.95;
-      const ix = mc[0] + Math.cos(a) * (rr - 1.5 * k);
-      const iy = mc[1] + Math.sin(a) * (rr - 1.5 * k) * 0.95;
-      p.line(x, y, ix, iy, (i + r) % 3 === 0 ? B[6]! : B[4]!);
+      const a0 = (i / n) * Math.PI * 2 + r * 0.4 + (o.pose === 'idle' ? Math.sin(o.phase * Math.PI * 2) * 0.05 : 0);
+      const root0: Pt = [mc[0] + Math.cos(a0 - half) * rr, mc[1] + Math.sin(a0 - half) * rr * 0.95];
+      const root1: Pt = [mc[0] + Math.cos(a0 + half) * rr, mc[1] + Math.sin(a0 + half) * rr * 0.95];
+      // hooked: the tip bends a little sideways
+      const tip: Pt = [mc[0] + Math.cos(a0 + half * 0.6) * (rr - len), mc[1] + Math.sin(a0 + half * 0.6) * (rr - len) * 0.95];
+      const lit = Math.cos(a0 - 3.9) > 0.2;
+      p.poly([root0, root1, tip], r === 0 ? (lit ? B[6]! : B[4]!) : lit ? B[5]! : B[3]!);
+      if (p.detail >= 2) p.dot(tip[0], tip[1], B[7]!);
     }
   }
   // drool of black water from the lower lip

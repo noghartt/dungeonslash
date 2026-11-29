@@ -13,7 +13,7 @@ import { SX, type Build, type Joints, type Side } from '../abbey/rig';
 import type { Ctx, HumanoidDef } from '../abbey/humanoid';
 import { stain } from '../abbey/gore';
 
-const BUILD: Build = { H: 85, head: 11.5, sw: 9.6, hw: 5.2, upper: 15, fore: 13.5, thigh: 21, shin: 20.5, stoop: 0.05, neckFwd: 1 };
+const BUILD: Build = { H: 85, head: 11.5, sw: 9.6, hw: 5.2, upper: 15, fore: 13.5, thigh: 21, shin: 20.5, stoop: 0.13, neckFwd: 2.5, crouch: 2.5 };
 const BONE: Mat = { ramp: 'bone', base: 3, shadow: 2, light: 2, spec: true };
 const SHROUD: Mat = { ramp: 'stone', base: 4, shadow: 2, light: 2, soft: true };
 const IRON: Mat = { ramp: 'steel', base: 3, shadow: 2, light: 2, spec: true };
@@ -109,12 +109,23 @@ function torso(p: Painter, J: Joints, c: Ctx): void {
     if (!front && p.detail >= 1) p.dot(x, y - 0.3, B[6]!);
   }
   if (!front) binding(p, nk[0], lerp(nk[1], pel[1], 0.45), 2.2, c.frame, 2);
-  // grave shroud knotted at the waist, hanging in a tattered strip
-  const wy = pel[1] - 4.5;
-  p.limb(pel[0] - 8, wy, pel[0] + 8, wy + 0.5, 1.4, 1.4, (nx, ny, nz, _t, x, y) => toneOf(SHROUD, lightOf(nx, ny, nz), x, y));
+  // a tattered grave-shroud belt sagging over the hip wings, knotted at the side, a strip hanging; a scabbard
+  const wy = pel[1] - 4.2;
   const sway = Math.sin(c.phase * Math.PI * 2) * 1.2;
-  p.polyU([[pel[0] + 1, wy + 1], [pel[0] + 6, wy + 1], [pel[0] + 5 + sway, wy + 15], [pel[0] + 3.5 + sway, wy + 12], [pel[0] + 2 + sway, wy + 17]], (x, y, u) => toneOf(SHROUD, Math.sin(u * 1.4) * 0.5 - 0.2, x, y));
-  stain(p, [[pel[0] + 3, wy + 3], [pel[0] + 3.5 + sway, wy + 10]], 0.6, 'undead', 4);
+  const belt: Pt[] = [];
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    belt.push([pel[0] - 9 + t * 18, wy + Math.sin(t * Math.PI) * 2.2 - Math.abs(t - 0.5) * 1.5]);
+  }
+  p.chain(belt, 1.05, 1.05, (nx, ny, nz, t, x, y) => (Math.sin(t * 40) > 0.75 ? S[2]! : toneOf(SHROUD, lightOf(nx, ny, nz), x, y)));
+  const kx = pel[0] + 6.5;
+  p.blob(kx, wy + 1.4, 1.5, 1.2, (nx, ny, nz, x, y) => toneOf(SHROUD, lightOf(nx, ny, nz), x, y));
+  p.polyU([[kx - 1, wy + 2], [kx + 1.5, wy + 2], [kx + 1.2 + sway, wy + 13], [kx + 0.2 + sway, wy + 10.5], [kx - 0.8 + sway, wy + 14]], (x, y, u) => toneOf(SHROUD, Math.sin(u * 1.6) * 0.5 - 0.2, x, y));
+  if (p.detail >= 1) p.dot(kx + 0.5 + sway, wy + 8, S[1]!); // a moth-hole
+  stain(p, [[kx, wy + 3], [kx + 0.4 + sway, wy + 9]], 0.5, 'undead', 4);
+  // an empty scabbard hanging off the hip on the weapon side, slanted
+  const sx0 = pel[0] - 8;
+  p.limb(sx0, wy + 1, sx0 - 4, wy + 19, 1.1, 0.8, (nx, ny, nz, t, x, y) => (t > 0.93 ? toneOf(IRON, lightOf(nx, ny, nz), x, y) : toneOf({ ramp: 'rust', base: 1, shadow: 1, light: 1 }, lightOf(nx, ny, nz), x, y)));
 }
 
 function arm(p: Painter, J: Joints, s: Side, c: Ctx, cut?: V3): void {

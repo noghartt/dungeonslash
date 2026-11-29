@@ -11,7 +11,7 @@ import { add3, B, deepen, G, lerp, lightOf, N, norm3, R, rot3, S, ST, sub3, T, t
 import { barnacles, chainLinks, DROWNED, drape, HABIT, kelp, mussel, saltLine, skinBlob, skinShade, sleeve, waterDrip } from './cloth';
 import { SX, type Build, type Joints, type Side } from './rig';
 import type { Ctx, HumanoidDef } from './humanoid';
-import { stain } from './gore';
+import { mangle, stain } from './gore';
 
 const BUILD: Build = { H: 86, head: 11.8, sw: 9.4, hw: 5.2, upper: 15, fore: 13.5, thigh: 21, shin: 20.5, stoop: 0.07, neckFwd: 2.2 };
 const SCAPULAR: Mat = { ramp: 'night', base: 1, shadow: 1, light: 1, soft: true };
@@ -55,10 +55,7 @@ function leg(p: Painter, J: Joints, s: Side, c: Ctx, cut?: V3): void {
       p.dot(tx + SX[s] * 0.3, fy + 0.6, S[1]!);
     }
   }
-  if (c.legMangled(s)) {
-    stain(p, [[knee[0], knee[1] - 1], [lerp(knee[0], ankle[0], 0.5), lerp(knee[1], ankle[1], 0.5)], [ankle[0], ankle[1]]], 1.4, 'brine', 3 + s);
-    p.line(knee[0] - 1.5, knee[1] + 2, knee[0] + 1.5, knee[1] + 5, B[6]!);
-  }
+  if (c.legMangled(s)) mangle(p, knee, ankle, c.R(2.8, J.knee[s]), 'brine', c.frame, 3 + s);
 }
 
 /** The habit below the cincture: falls from the waist to a tattered, salt-crusted hem that follows the legs. */
@@ -94,7 +91,7 @@ function skirt(p: Painter, J: Joints, c: Ctx): void {
   }
   pts.push([hl[0], hl[1] - 2]);
   const bottom = Math.max(hl[1], hr[1]);
-  drape(p, pts, pel[0], 13, HABIT, { folds: 5, pull: [pel[0] - 2, waistY - 4], seed: 3, top: waistY, bottom, sheen: true, wear });
+  drape(p, pts, pel[0], 13, HABIT, { folds: 6, pull: [pel[0] - 3.5, waistY + 1], seed: 3, top: waistY, bottom, sheen: true, wear });
   // the scapular continues down the front
   const sw = 3.6;
   const scap: Pt[] = [[pel[0] - sw, waistY], [pel[0] + sw, waistY], [lerp(hr[0], hl[0], 0.42) + sw * 1.15, bottom - 3], [lerp(hr[0], hl[0], 0.58) - sw * 1.15, bottom - 3]];
@@ -115,17 +112,20 @@ function torso(p: Painter, J: Joints, c: Ctx): void {
   const pel = c.P(J.pelvis);
   const waistY = pel[1] - 3;
   const cx = (s0[0] + s1[0]) / 2;
+  // sloped, drooping shoulders (the waterlogged wool drags them down)
   const pts: Pt[] = [
-    [s0[0] - 2, s0[1] + 1.5],
-    [nk[0] - 5, nk[1] + 0.5],
-    [nk[0] + 5, nk[1] + 0.5],
-    [s1[0] + 2, s1[1] + 1.5],
+    [s0[0] - 1.6, s0[1] + 3.2],
+    [lerp(s0[0], nk[0], 0.55), nk[1] + 0.8],
+    [nk[0] - 3.5, nk[1] - 0.6],
+    [nk[0] + 3.5, nk[1] - 0.6],
+    [lerp(s1[0], nk[0], 0.55), nk[1] + 0.8],
+    [s1[0] + 1.6, s1[1] + 3.2],
     [s1[0] + 1.2, lerp(s1[1], waistY, 0.5)],
     [pel[0] + 10.5, waistY + 1],
     [pel[0] - 10.5, waistY + 1],
     [s0[0] - 1.2, lerp(s0[1], waistY, 0.5)],
   ];
-  drape(p, pts, cx, 13, HABIT, { folds: 3, pull: [pel[0] - 3, waistY], seed: 1, top: nk[1], bottom: waistY, sheen: true, wear });
+  drape(p, pts, cx, 13, HABIT, { folds: 4, seed: 1, top: nk[1], bottom: waistY, sheen: true, wear });
   // scapular down the chest
   const scap: Pt[] = [[nk[0] - 3.6, nk[1] + 1], [nk[0] + 3.6, nk[1] + 1], [pel[0] + 3.6, waistY + 1], [pel[0] - 3.6, waistY + 1]];
   drape(p, scap, (nk[0] + pel[0]) / 2, 6, SCAPULAR, { folds: 1, seed: 4, top: nk[1], bottom: waistY, wear });
@@ -180,7 +180,7 @@ function arm(p: Painter, J: Joints, s: Side, c: Ctx, cut?: V3): void {
   const wr = c.P(J.wrist[s]);
   const shoulderBlob = () => {
     // deltoid under the wet wool
-    p.blob(sh[0] + SX[s] * 0.4, sh[1] + 1.4, c.R(3.9, J.shoulder[s]), c.R(3.6, J.shoulder[s]), (nx, ny, nz, x, y) => toneOf(HABIT, lightOf(nx, ny - 0.3, nz + 0.4) * 1.1, x, y));
+    p.blob(sh[0] + SX[s] * 0.2, sh[1] + 2.6, c.R(3.5, J.shoulder[s]), c.R(3.4, J.shoulder[s]), (nx, ny, nz, x, y) => toneOf(HABIT, lightOf(nx, ny - 0.3, nz + 0.4) * 1.1, x, y));
   };
   if (cut) {
     const e = c.P(cut);
@@ -215,17 +215,20 @@ function arm(p: Painter, J: Joints, s: Side, c: Ctx, cut?: V3): void {
       p.limb(fx, fy, ex, ey, hr * 0.3, hr * 0.24, sk);
       p.dot(ex, ey + 0.4, S[1]!);
     }
-  } else if (p.detail >= 1) {
-    // knuckles over the chain
-    for (let i = 0; i < 4; i++) p.dot(hp[0] - hr * 0.7 + i * hr * 0.45, hp[1] - hr * 0.3, N[8]!);
+  } else {
+    // a fist curled round the chain: four bloated finger rolls across the front, the thumb over them, black nails
+    const sk = skinShade(p, DROWNED, 4);
+    for (let i = 0; i < 4; i++) {
+      const fy = hp[1] - hr * 0.55 + i * hr * 0.42;
+      p.limb(hp[0] - hr * 0.75, fy, hp[0] + hr * 0.55, fy + 0.15, hr * 0.26, hr * 0.24, sk);
+      if (p.detail >= 2) p.dot(hp[0] + hr * 0.62, fy + 0.15, S[1]!);
+    }
+    p.limb(hp[0] + SX[s] * hr * 0.9, hp[1] - hr * 0.8, hp[0] - SX[s] * hr * 0.1, hp[1] - hr * 0.15, hr * 0.3, hr * 0.24, sk);
   }
   // kelp trailing from the cuff
   if (s === 1) kelp(p, ce[0] + 1, ce[1] + 1, 9, 0.8, c.frame, 4);
   waterDrip(p, hp[0] + 0.5, hp[1] + hr + 1, c.frame + s * 4, 3 + s, 10);
-  if (c.armMangled(s)) {
-    stain(p, [[el[0], el[1]], [wr[0], wr[1]], [hp[0], hp[1] + hr]], 1.3, 'brine', 7 + s);
-    p.line(el[0] - 1, el[1] + 1, el[0] + 1.6, el[1] - 1.6, B[6]!); // bone through the sleeve
-  }
+  if (c.armMangled(s)) mangle(p, el, wr, c.R(2.6, J.elbow[s]), 'brine', c.frame, 7 + s);
 }
 
 function head(p: Painter, J: Joints, c: Ctx): void {
@@ -277,29 +280,25 @@ function head(p: Painter, J: Joints, c: Ctx): void {
   p.limb(nose[0], nose[1] - 1.8 * k, nose[0] + 0.2, nose[1] + 0.3 * k, 0.75 * k, 1.15 * k, sk);
   p.dot(nose[0] - 0.5 * k, nose[1] + 0.7 * k, N[1]!);
   p.dot(nose[0] + 0.8 * k, nose[1] + 0.7 * k, N[1]!);
-  // eyes: sunken dark sockets, milky bulging orbs with a ghost-teal pinpoint (emissive), puffy lower lids
+  // eyes: sunken bruise-dark sockets under the brow, small milky orbs, a ghost-teal pinpoint (emissive), puffy lower lids
   for (const s of [0, 1] as const) {
-    const e = H([SX[s] * 2.0, -0.3, 4.5]);
-    p.blob(e[0], e[1] - 0.1 * k, 1.75 * k, 1.35 * k, () => N[2]!);
+    const e = H([SX[s] * 2.0, -0.2, 4.4]);
+    p.blob(e[0], e[1] - 0.15 * k, 1.95 * k, 1.55 * k, (nx, ny) => (ny < -0.3 ? N[1]! : nx * SX[s] > 0.4 ? V[1]! : N[2]!));
     if (c.eye[s] !== 'ok') continue;
-    p.blob(e[0], e[1], 1.3 * k, 1.05 * k, (nx, ny, nz) => (lightOf(nx, ny, nz) > 0.45 ? N[8]! : lightOf(nx, ny, nz) > 0 ? N[7]! : N[5]!));
-    p.limb(e[0] - 1.5 * k, e[1] - 0.9 * k, e[0] + 1.5 * k, e[1] - 1.0 * k, 0.55 * k, 0.5 * k, (nx, ny, nz) => (lightOf(nx, ny, nz) > 0.3 ? V[3]! : V[2]!));
-    p.limb(e[0] - 1.3 * k, e[1] + 1.1 * k, e[0] + 1.2 * k, e[1] + 1.15 * k, 0.5 * k, 0.45 * k, sk);
-    p.glow(() => {
-      p.dot(e[0] + SX[s] * 0.15, e[1] + 0.1, T[7]!);
-      if (p.s * k > 2) {
-        p.dot(e[0] + SX[s] * 0.15 + 1 / p.s, e[1] + 0.1, T[6]!);
-        p.dot(e[0] + SX[s] * 0.15, e[1] + 0.1 + 1 / p.s, T[5]!);
-      }
-    });
+    p.blob(e[0], e[1] + 0.1 * k, 1.05 * k, 0.8 * k, (nx, ny, nz) => (lightOf(nx, ny, nz) > 0.45 ? N[8]! : lightOf(nx, ny, nz) > 0 ? N[7]! : N[5]!));
+    p.line(e[0] - 1.2 * k, e[1] - 0.75 * k, e[0] + 1.2 * k, e[1] - 0.65 * k, N[1]!);
+    p.limb(e[0] - 1.3 * k, e[1] + 1.2 * k, e[0] + 1.2 * k, e[1] + 1.25 * k, 0.5 * k, 0.45 * k, sk);
+    p.glow(() => p.dot(e[0] + SX[s] * 0.1, e[1] + 0.15, T[7]!));
   }
+  // a waterlogged jaw: shadow pooled under the cheeks and the chin
+  p.shadowBlob(H([0, 4.9, 3.8])[0], H([0, 4.9, 3.8])[1], 3.6 * k, 1.3 * k, 1);
   // the mouth hangs open: black inside, a few teeth, swollen cracked violet lips, water dribbling, and a crab
   if (!c.jaw) {
     const m = H([0, 3.7, 4.4]);
     const open = 1 + J.jawOpen * 1.5;
-    p.blob(m[0], m[1] + open * 0.35 * k, 1.8 * k, open * k, () => S[0]!);
-    p.limb(m[0] - 1.9 * k, m[1] - 0.15 * k, m[0] + 1.9 * k, m[1] - 0.15 * k, 0.45 * k, 0.45 * k, (nx, ny, nz) => (lightOf(nx, ny, nz) > 0.3 ? V[3]! : V[2]!));
-    p.limb(m[0] - 1.9 * k, m[1] + open * 0.95 * k, m[0] + 1.9 * k, m[1] + open * 0.95 * k, 0.7 * k, 0.7 * k, (nx, ny, nz) => (lightOf(nx, ny, nz) > 0.3 ? V[4]! : V[2]!));
+    p.blob(m[0], m[1] + open * 0.35 * k, 1.7 * k, open * k, () => S[0]!);
+    p.line(m[0] - 1.8 * k, m[1] - 0.2 * k, m[0] + 1.8 * k, m[1] - 0.1 * k, N[3]!);
+    p.limb(m[0] - 1.7 * k, m[1] + open * 0.95 * k, m[0] + 1.7 * k, m[1] + open * 0.95 * k, 0.55 * k, 0.55 * k, (nx, ny, nz) => (lightOf(nx, ny, nz) > 0.35 ? N[5]! : V[1]!));
     if (p.detail >= 1) {
       for (const tx of [-0.9, -0.1, 0.8]) p.limb(m[0] + tx * k, m[1] + 0.05 * k, m[0] + tx * k, m[1] + 0.6 * k, 0.32 * k, 0.25 * k, () => B[3]!, 0.5);
     }

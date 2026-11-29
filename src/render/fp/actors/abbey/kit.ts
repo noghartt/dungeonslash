@@ -579,15 +579,20 @@ export interface Finished {
   emissive?: Uint8Array;
 }
 
-/** Cold rim colour for a lit pixel on the back-lit edge (v2 #12): moonlight from behind, on the night / teal ramps. */
-function coldRim(c: number): number {
+/**
+ * Cold rim colour on the back-lit (moon-side) edge (v2 #12): a continuous 1 px night[7] / teal[5] line at ranks
+ * 1–2 (strong enough to cut a dark robe out of the dark), one step softer further away; light materials go pale.
+ */
+function coldRim(c: number, rank: number): number {
   const ref = rampOf(c);
   if (!ref) return c;
-  if (ref.ramp === 'teal' || ref.ramp === 'night' || ref.ramp === 'steel') return shiftColor(c, 2);
-  if (ref.ramp === 'blood') return shiftColor(c, 1);
+  const near = rank <= 1;
   if (ref.ramp === 'gold') return c;
+  if (ref.ramp === 'blood') return shiftColor(c, 1);
+  if (ref.ramp === 'teal' || ref.ramp === 'sick') return near ? T[5]! : T[4]!;
   const lum = ref.index / (PAL[ref.ramp].length - 1);
-  return lum > 0.55 ? N[8]! : lum > 0.3 ? N[6]! : N[5]!;
+  if (lum > 0.6) return near ? N[9]! : N[8]!;
+  return near ? N[7]! : N[6]!;
 }
 
 /**
@@ -611,7 +616,7 @@ export function finish(g: GlowBuffer, ox: number, oy: number, o: FinishOptions):
       let edgeR = false;
       for (let k = 1; k <= rimW; k++) if (!solid(x + k, y) || (k === 1 && !solid(x + 1, y - 1) && !solid(x, y - 1))) edgeR = true;
       if (edgeR && !(y > 0 && !solid(x, y + 1) && solid(x, y - 1) && solid(x - 1, y))) {
-        g.data[i] = coldRim(c);
+        g.data[i] = coldRim(c, o.rank);
         continue;
       }
       // key-lit upper-left edge: one warm step up
