@@ -2,6 +2,8 @@
 
 Call `audio.init()` in a trusted gesture. Before that, music selection, intensity and mixer settings are remembered; effects (including old combat hits) are **not** queued.
 
+On phones (ADR 0027) the host keeps offering gestures: `audio.init()` is idempotent and resumes a context that is not `running` — one created outside an event the browser counts as a user activation (a touch's `pointerdown` does not; `touchend` / `click` do), or one iOS left `interrupted`. `audio.state()` is `'none'` before `init()`, then the AudioContext's state. `audio.suspend()` parks a running context while the page is hidden (nothing sounds, the transports' clocks stand still); `audio.resume()` wakes a parked or interrupted one. `src/app/lifecycle.ts` calls all three.
+
 `director.ts` is a presentation-side interpreter of the sim's event stream. It imports the sim contracts as types; it does not implement or advance combat. The host can use the pure mappings directly when synchronizing a sprite's strike frame, or subscribe once at app boot:
 
 ```ts
