@@ -16,7 +16,7 @@ import type { CreatureId, CreaturePartId, EyeId, EyeState, StatusId } from '../.
 import { CREATURES } from '../../../data/ids';
 import type { PartCondition } from '../../../sim/types';
 import { FP_FOCAL, RANK_DIST, type FpSprite } from '../types';
-import { fpActorToLegacy, fpLegacyToActor, FP_DEFAULT_CLIPS, type FpActorClip, type FpActorModule, type FpActorOptions, type FpActorPose, type FpBodyState, type FpLegacyState, type FpRank } from './look';
+import { fpActorToLegacy, fpLegacyToActor, type FpActorClip, type FpActorOptions, type FpActorPose, type FpBodyState, type FpLegacyState, type FpRank } from './look';
 import * as cathedral from './cathedral';
 import * as ossuary from './ossuary';
 import * as abbey from './abbey';
@@ -51,24 +51,8 @@ export const FP_ENEMY_IDS: readonly FpEnemyId[] = [...OSSUARY_IDS, ...CATHEDRAL_
  * the shards land their creatures (a drawn id always wins over its stand-in).
  */
 export const FP_ENEMY_STAND_IN: Readonly<Partial<Record<CreatureId, FpEnemyId>>> = {
-  skeleton_archer: 'skeleton_soldier',
-  crypt_acolyte: 'blood_cultist',
-  grave_knight: 'skeleton_soldier',
-  bone_warden: 'skeleton_soldier',
-  rat_mother: 'bone_rat_swarm',
-  choir_of_teeth: 'ghoul',
-  flagellant_zealot: 'blood_cultist',
-  beast_hound: 'ghoul',
-  crimson_priest: 'vicar_sanguis',
-  vampire_thrall: 'blood_cultist',
-  bleeding_saint: 'vicar_sanguis',
-  red_bride: 'blood_cultist',
-  fishman: 'drowned_monk',
-  eel_horror: 'drowned_monk',
-  abyssal_priest: 'drowned_monk',
-  tidebound_abbess: 'drowned_monk',
-  mimic: 'ghoul',
-  summoned_bone_thrall: 'skeleton_soldier',
+  // every creature of the three biomes and the extras is drawn by its shard now; the table stays as the fallback
+  // mechanism for ids added to src/data/ids.ts before their art lands
 };
 
 const has = (list: readonly string[], id: string) => list.includes(id);
@@ -91,11 +75,6 @@ export const FP_CREATURE_IDS: readonly CreatureId[] = CREATURES.filter((id) => i
 
 // ---- modules -----------------------------------------------------------------------------------------------------
 
-/** A shard that exports the shared contract (`renderFpActor` / `fpActorClip`); legacy shards return undefined. */
-function actorModule(m: unknown): Partial<FpActorModule> {
-  return m as Partial<FpActorModule>;
-}
-
 function legacyRender(id: FpEnemyId, rank: FpRank, state: FpLegacyState, tMs: number, seed?: number): FpSprite {
   if (has(OSSUARY_IDS, id)) return ossuary.renderFpEnemy(id as OssuaryId, { rank, state, tMs, seed });
   if (has(CATHEDRAL_IDS, id)) return cathedral.renderFpEnemy(id as CathedralId, { rank, state, tMs, seed });
@@ -106,27 +85,31 @@ function legacyRender(id: FpEnemyId, rank: FpRank, state: FpLegacyState, tMs: nu
 
 /**
  * The billboard of a creature in a pose and body state, at a rank distance (origin on the floor between the
- * feet, pxPerUnit = FP_FOCAL / fpEnemyDistance). Shards without the new contract fall back to their closest
- * legacy state (decapitated > severed arm > eye gouged > hit).
+ * feet, pxPerUnit = FP_FOCAL / fpEnemyDistance). `form` picks a boss phase (vicar_sanguis 'beast', bleeding_saint
+ * 'unbound', red_bride 'unveiled' | 'feast', bone_warden 'unbound', rat_mother 'ravenous', choir 'chorus' |
+ * 'crescendo').
  */
 export function renderFpActor(id: FpEnemyId | CreatureId, o: FpActorOptions): FpSprite {
   const bid = fpBillboardOf(id);
   if (has(ABBEY_IDS, bid)) return abbey.renderFpActor(bid as AbbeyId, o);
   if (has(EXTRA_IDS, bid)) return extra.renderFpActor(bid as ExtraId, o);
-  const m = actorModule(has(OSSUARY_IDS, bid) ? ossuary : cathedral);
-  if (m.renderFpActor) return m.renderFpActor(bid, o);
-  const state = fpActorToLegacy(o.pose, o.body);
-  const tMs = o.pose === 'idle' || o.pose === 'block' ? o.tMs : state === 'hit' ? o.tMs : 0;
-  return legacyRender(bid, o.rank, state, tMs, o.seed);
+  if (has(OSSUARY_IDS, bid)) return ossuary.renderFpActor(bid as OssuaryId, o);
+  return cathedral.renderFpActor(bid as CathedralId, o as cathedral.ActorOptions);
 }
 
 /** Clip timing of a pose for a creature (length, impact, release, frames). */
-export function fpActorClip(id: FpEnemyId | CreatureId, pose: FpActorPose): FpActorClip {
+export function fpActorClip(id: FpEnemyId | CreatureId, pose: FpActorPose, form?: string): FpActorClip {
   const bid = fpBillboardOf(id);
   if (has(ABBEY_IDS, bid)) return abbey.fpActorClip(bid as AbbeyId, pose);
   if (has(EXTRA_IDS, bid)) return extra.fpActorClip(bid as ExtraId, pose);
-  const m = actorModule(has(OSSUARY_IDS, bid) ? ossuary : cathedral);
-  return m.fpActorClip?.(bid, pose) ?? FP_DEFAULT_CLIPS[pose];
+  if (has(OSSUARY_IDS, bid)) return ossuary.fpActorClip(bid as OssuaryId, pose);
+  const c = cathedral.fpActorClip(bid as CathedralId, pose, form ?? '');
+  const out: FpActorClip = { ms: c.ms, frames: c.n, loop: c.loop };
+  if (c.impactMs !== undefined) {
+    out.impactMs = c.impactMs;
+    if (pose === 'cast') out.releaseMs = c.impactMs;
+  }
+  return out;
 }
 
 // ---- integration adapter (board #27) --------------------------------------------------------------------------
@@ -184,23 +167,28 @@ export function renderFpEnemy(id: FpEnemyId | CreatureId, o: FpEnemyOptions): Fp
   return renderFpActor(id, { rank: o.rank, pose, tMs: o.tMs, body: fpBodyFromLook(o.look), seed: o.seed, form: o.look?.form });
 }
 
+
 /** Clip of an anim for the battle timeline (board #27). */
-export function fpEnemyClip(id: FpEnemyId | CreatureId, anim: FpEnemyAnim): { ms: number; impactMs: number; loop: boolean } {
+export function fpEnemyClip(id: FpEnemyId | CreatureId, anim: FpEnemyAnim, form?: string): { ms: number; impactMs: number; loop: boolean } {
   const pose: FpActorPose = anim === 'defend' ? 'block' : anim;
-  const c = fpActorClip(id, pose);
+  const c = fpActorClip(id, pose, form);
   return { ms: c.ms, impactMs: c.impactMs ?? c.releaseMs ?? Math.round(c.ms / 2), loop: c.loop ?? (pose === 'idle' || pose === 'block') };
 }
 
 // ---- gibs ---------------------------------------------------------------------------------------------------------
 
 /** A severed part for the fx layer to throw (origin at its centre), rotated in 45° steps (`rot` 0..7). */
-export function renderFpGib(id: FpEnemyId | CreatureId, part: FpGibPart | CreaturePartId, rank: FpRank, rot = 0): FpSprite {
+export function renderFpGib(id: FpEnemyId | CreatureId, part: FpGibPart | CreaturePartId | 'leg' | 'jaw', rank: FpRank, rot = 0): FpSprite {
   const bid = fpBillboardOf(id);
   if (has(ABBEY_IDS, bid)) return abbey.renderFpGib(bid as AbbeyId, part, rank, rot);
   if (has(EXTRA_IDS, bid)) return extra.renderFpGib(bid as ExtraId, part, rank, rot);
-  const legacy: FpGibPart = part === 'head' || part === 'extraHead' || part === 'maw' ? 'head' : 'arm';
-  if (has(OSSUARY_IDS, bid)) return ossuary.renderFpGib(bid as OssuaryId, legacy, rank, rot);
-  return cathedral.renderFpGib(bid as CathedralId, legacy, rank, rot);
+  const kind = part === 'head' || part === 'extraHead' ? 'head' : part === 'maw' || part === 'jaw' ? 'jaw' : /^(leg|hind)/.test(part) || part === 'leg' ? 'leg' : 'arm';
+  if (has(OSSUARY_IDS, bid)) {
+    const parts = ossuary.fpGibParts(bid as OssuaryId);
+    const k = (parts as readonly string[]).includes(kind) ? kind : kind === 'jaw' ? 'head' : parts.includes('arm') ? 'arm' : parts[0]!;
+    return ossuary.renderFpGib(bid as OssuaryId, k as ossuary.FpGibPart, rank, rot);
+  }
+  return cathedral.renderFpGibPart(bid as CathedralId, kind === 'jaw' ? 'head' : kind, rank, rot);
 }
 
 // ---- sizes, anchors, blood ------------------------------------------------------------------------------------------
@@ -219,19 +207,26 @@ export function fpEnemyBlood(id: FpEnemyId | CreatureId): 'fresh' | 'undead' {
   const bid = fpBillboardOf(id);
   if (has(ABBEY_IDS, bid)) return abbey.abbeyBlood(bid as AbbeyId);
   if (has(EXTRA_IDS, bid)) return extra.extraBlood(bid as ExtraId);
-  return bid === 'skeleton_soldier' ? 'undead' : 'fresh';
+  if (has(OSSUARY_IDS, bid)) return ossuary.OSSUARY_ENEMY_BLOOD[bid as OssuaryId];
+  return cathedral.fpActorBlood(bid as CathedralId);
 }
 
-const SIZE2 = new Set<string>(['vicar_sanguis_beast', 'tidebound_abbess']);
-
-/** Size-2 bosses stand centred at 2.0 and their rank-0 sprite is authored for that distance. */
-export function fpEnemyDistance(id: FpEnemyId | CreatureId, rank: FpRank): number {
-  return SIZE2.has(fpBillboardOf(id)) && rank === 0 ? 2 : RANK_DIST[rank];
+/**
+ * Size-2 bosses stand centred at 2.0 and their rank-0 sprite is authored for that distance (bone_warden,
+ * rat_mother, choir_of_teeth, vicar_sanguis_beast, bleeding_saint, tidebound_abbess). `form: 'beast'` makes the
+ * vicar size 2.
+ */
+export function fpEnemyDistance(id: FpEnemyId | CreatureId, rank: FpRank, form?: string): number {
+  const bid = fpBillboardOf(id);
+  if (has(ABBEY_IDS, bid)) return abbey.abbeyDistance(abbey.abbeyDef(bid as AbbeyId), rank);
+  if (has(EXTRA_IDS, bid)) return RANK_DIST[rank];
+  if (has(OSSUARY_IDS, bid)) return ossuary.ossuaryEnemyDistance(bid as OssuaryId, rank);
+  return cathedral.fpActorDistance(bid === 'vicar_sanguis' && form === 'beast' ? 'vicar_sanguis_beast' : (bid as CathedralId), rank);
 }
 
 /** Sprite pixels per world unit of `renderFpEnemy(id, { rank })`. */
-export function fpEnemyPxPerUnit(id: FpEnemyId | CreatureId, rank: FpRank): number {
-  return FP_FOCAL / fpEnemyDistance(id, rank);
+export function fpEnemyPxPerUnit(id: FpEnemyId | CreatureId, rank: FpRank, form?: string): number {
+  return FP_FOCAL / fpEnemyDistance(id, rank, form);
 }
 
 /**

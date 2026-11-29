@@ -13,36 +13,56 @@ import { FP_CREATURE_IDS, FP_ENEMY_IDS, FP_ENEMY_STAND_IN, fpBillboardOf, fpBody
 const BG = PAL.night[1]!;
 const FLOOR = PAL.night[0]!;
 
-/** Every sim creature at rank 3 in idle; stand-ins are labelled with what draws them. */
+/** Every sim creature at rank 4 in idle, flowed into rows; stand-ins are labelled with what draws them. */
 function bestiary(): GalleryEntry {
   const ids = FP_CREATURE_IDS;
-  const cols = 8;
-  const cell = 100;
-  const rowH = 176;
-  const rows = Math.ceil(ids.length / cols);
-  const w = cols * cell + 8;
-  const h = rows * rowH + 6;
+  const W = 960;
+  const gap = 10;
+  const sprites = ids.map((id) => renderFpActor(id, { rank: 3, pose: 'idle', tMs: 0 }));
+  // flow layout: each cell is as wide as its sprite (or its label), rows as tall as their tallest sprite
+  const cells: { x: number; row: number; w: number }[] = [];
+  const rowUp: number[] = [];
+  const rowDown: number[] = [];
+  let x = gap;
+  let row = 0;
+  sprites.forEach((sp, i) => {
+    const w = Math.max(sp.buf.w, ids[i]!.length * 4 + 2);
+    if (x + w > W - gap) {
+      row++;
+      x = gap;
+    }
+    cells.push({ x, row, w });
+    rowUp[row] = Math.max(rowUp[row] ?? 0, sp.oy);
+    rowDown[row] = Math.max(rowDown[row] ?? 0, sp.buf.h - sp.oy);
+    x += w + gap;
+  });
+  const rowY: number[] = [];
+  let y = 6;
+  for (let r = 0; r <= row; r++) {
+    rowY.push(y + rowUp[r]!);
+    y += rowUp[r]! + rowDown[r]! + 22;
+  }
+  const h = y;
   return {
-    id: 'bestiary_rank3',
+    id: 'bestiary_rank4',
     group: 'actors',
-    w,
+    w: W,
     h,
     scale: 2,
     animated: true,
-    label: `every sim creature through renderFpActor at rank 3 (${ids.length} ids, ${FP_ENEMY_IDS.length} billboards drawn by their shards; a ">" label = drawn by a stand-in until its shard lands it)`,
+    label: `every sim creature through renderFpActor at rank 4 (${ids.length} ids, ${FP_ENEMY_IDS.length} billboards drawn by their shards — size-2 bosses at their real size; a ">" label = drawn by a stand-in until its shard lands it)`,
     draw: (ctx, tMs) => {
-      const g = new PixelBuffer(w, h).clear(BG);
+      const g = new PixelBuffer(W, h).clear(BG);
       ids.forEach((id, i) => {
-        const col = i % cols;
-        const row = Math.floor(i / cols);
-        const floor = row * rowH + 156;
-        g.fillRect(col * cell + 4, floor, cell - 2, 18, FLOOR);
-        const sp = renderFpActor(id, { rank: 2, pose: 'idle', tMs });
-        g.blit(sp.buf, col * cell + 4 + Math.round(cell / 2) - sp.ox, floor - sp.oy);
+        const c = cells[i]!;
+        const floor = rowY[c.row]!;
+        g.fillRect(c.x - 2, floor, c.w + 4, 4, FLOOR);
+        const sp = renderFpActor(id, { rank: 3, pose: 'idle', tMs });
+        g.blit(sp.buf, c.x + Math.round((c.w - sp.buf.w) / 2), floor - sp.oy);
         const by = fpBillboardOf(id);
         const stand = by !== id && FP_ENEMY_STAND_IN[id];
-        drawText(g, id.toUpperCase().slice(0, 22), col * cell + 5, floor + 3, stand ? PAL.gold[4]! : PAL.stone[7]!);
-        if (stand) drawText(g, `>${by.toUpperCase()}`.slice(0, 22), col * cell + 5, floor + 10, PAL.gold[3]!);
+        drawText(g, id.toUpperCase(), c.x, floor + 6, stand ? PAL.gold[4]! : PAL.stone[7]!);
+        if (stand) drawText(g, `>${by.toUpperCase()}`, c.x, floor + 13, PAL.gold[3]!);
       });
       putBuffer(ctx, g);
     },
