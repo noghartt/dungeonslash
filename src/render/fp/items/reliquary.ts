@@ -40,16 +40,29 @@ export function dressRelic(g: PixelBuffer, id: string): void {
       [
         [x - 2, y],
         [x + 2, y],
-        [x + w - 2, y + h - 4],
+        [x + w - 4, y + 3],
+        [x + w - 3, y + h - 6],
+        [x + w - 1, y + h - 3],
         [x + w, y + h],
         [x - w, y + h],
-        [x - w + 2, y + h - 4],
+        [x - w + 1, y + h - 3],
+        [x - w + 3, y + h - 6],
+        [x - w + 4, y + 3],
       ],
-      (xx) => (xx < x - 2 ? o(5) : xx < x + 1 ? o(4) : o(2)),
+      (xx, yy) =>
+        xx < x - 3 && yy < y + h - 2 ? o(4) : xx === x - 3 ? o(5) : xx < x + 1 ? o(3) : xx > x + w - 3 ? o(3) : o(2),
     );
-    g.hline(x - w, x + w, y + h - 1, o(5));
-    g.hline(x - w, x + w, y + h, o(1));
-    g.fillCircle(x, y + h + 1, 1, s(5));
+    g.strokeEllipse(x - 3, y - 1, 6, 4, s(3));
+    g.set(x - 2, y - 1, s(6));
+    g.fillEllipse(x - w, y + h - 2, 2 * w + 1, 5, o(4));
+    g.fillEllipse(x - w + 1, y + h, 2 * w - 2, 3, o(1));
+    for (let j = -1; j <= 1; j++) {
+      g.set(x + j * 3, y + h - 5, o(4));
+      g.set(x + j * 3 + 1, y + h - 4, o(2));
+    }
+    g.hline(x - w + 1, x - 2, y + h - 1, o(5));
+    g.fillCircle(x, y + h + 2, 2, s(3));
+    g.set(x - 1, y + h + 1, s(6));
   };
   switch (id) {
     case 'widows_kiss':
@@ -134,10 +147,21 @@ export function dressRelic(g: PixelBuffer, id: string): void {
         let left = 0;
         while (left < g.w && !g.get(left, y)) left++;
         if (left >= g.w) continue;
-        g.set(left, y, t(6));
-        g.set(left + 1, y, t(7));
-        if (y % 4 < 2) g.set(left - 1, y, t(3));
-        if (y % 5 === 0) g.set(left - 2, y, t(2));
+        let right = g.w - 1;
+        while (right > left && !g.get(right, y)) right--;
+        for (let x = left; x <= right; x++) {
+          const u = (x - left) / Math.max(1, right - left),
+            shine = (y + 2 * x) % 34;
+          g.set(x, y, t(u < 0.13 ? 7 : u < 0.47 ? (shine < 9 ? 6 : 5) : u < 0.58 ? 2 : u > 0.87 ? 5 : shine < 9 ? 4 : 3));
+        }
+        for (const [edge, dir] of [
+          [left, -1],
+          [right, 1],
+        ] as const) {
+          g.set(edge + dir, y, t(3));
+          if (y % 2 === 0) g.set(edge + dir * 2, y, t(2));
+          if (y % 4 === 1) g.set(edge + dir * 3, y, t(1));
+        }
       }
       for (const [x, y] of [
         [14, 22],
@@ -214,9 +238,19 @@ export function dressRelic(g: PixelBuffer, id: string): void {
       break;
     case 'tidecaller':
       change('steel', 'teal', 0, 35);
-      for (let y = 16; y < 58; y += 5) {
-        g.fillCircle(11 + (y % 3), y, 2, b(4));
-        g.set(11 + (y % 3), y, b(1));
+      for (const [x, y, sz] of [
+        [11, 26, 2],
+        [14, 28, 2],
+        [10, 30, 2],
+        [13, 32, 1],
+        [16, 26, 1],
+        [9, 24, 1],
+        [12, 48, 2],
+        [10, 50, 1],
+      ] as const) {
+        g.fillCircle(x, y, sz, b(3));
+        g.set(x, y, b(1));
+        g.set(x - 1, y - 1, b(6));
       }
       break;
     case 'the_gibbet_hook':
@@ -233,7 +267,26 @@ export function dressRelic(g: PixelBuffer, id: string): void {
       line(12, 9, 26, 29, s(1));
       line(26, 29, 18, 37, s(1));
       line(18, 37, 27, 53, s(1));
-      for (let y = 15; y < 48; y += 8) line(15, y + 3, 30, y - 2, o(4));
+      for (const [x, y] of [
+        [17, 18],
+        [23, 30],
+        [21, 42],
+      ] as const) {
+        poly(
+          [
+            [x - 5, y],
+            [x - 3, y - 2],
+            [x + 4, y - 2],
+            [x + 5, y],
+            [x + 3, y + 1],
+            [x - 3, y + 1],
+          ],
+          o(2),
+        );
+        g.hline(x - 3, x + 3, y - 1, o(4));
+        g.set(x - 4, y, b(6));
+        g.set(x + 4, y, s(5));
+      }
       break;
     case 'the_millers_lid':
       change('steel', 'rust', -1);
@@ -253,8 +306,37 @@ export function dressRelic(g: PixelBuffer, id: string): void {
       skull5(g, 40, 2, 5);
       break;
     case 'the_hymnal_of_teeth':
-      for (let y = 8; y < 40; y += 5) tooth(7, y, 4);
-      change('violet', 'blood', -1);
+      g.fillRect(5, 4, 33, 37, (x, y) => (x < 9 ? red(1) : x + y < 42 ? red(3) : red(2)));
+      g.set(4, 31, INK);
+      g.strokeRect(9, 7, 26, 31, o(2));
+      // A long hinged jaw is set into the leather. Upper and lower arcade of distinct teeth.
+      poly(
+        [
+          [11, 16],
+          [18, 13],
+          [31, 15],
+          [34, 20],
+          [30, 27],
+          [22, 30],
+          [13, 26],
+        ],
+        r(0),
+      );
+      line(12, 16, 19, 13, b(4));
+      line(19, 13, 30, 15, b(3));
+      line(13, 26, 22, 29, b(4));
+      line(22, 29, 30, 26, b(3));
+      for (let j = 0; j < 5; j++) tooth(14 + j * 4, 16 - Math.min(j, 1), j === 0 || j === 4 ? 6 : 3);
+      for (let j = 0; j < 4; j++)
+        poly(
+          [
+            [16 + j * 4, 26],
+            [18 + j * 4, 25],
+            [17 + j * 4, 23 - (j % 2)],
+          ],
+          b(5),
+        );
+      for (let y = 8; y < 38; y += 6) tooth(7, y, 4);
       break;
     case 'the_weeping_censer':
       for (let x = 7; x < 18; x += 4) {
@@ -264,14 +346,64 @@ export function dressRelic(g: PixelBuffer, id: string): void {
       break;
     case 'the_everburning_brand':
       change('gold', 'teal', 1);
+      // The eternal brazier is hot and pale, reflected in the copper guard's arcs.
+      g.fillPolygon(
+        [
+          [7, 27],
+          [8, 20],
+          [10, 22],
+          [12, 15],
+          [13, 20],
+          [15, 18],
+          [16, 25],
+          [14, 30],
+          [9, 31],
+        ],
+        t(6),
+      );
+      g.fillPolygon(
+        [
+          [10, 28],
+          [11, 21],
+          [12, 23],
+          [13, 20],
+          [14, 26],
+          [12, 29],
+        ],
+        b(7),
+      );
+      g.strokeEllipse(5, 10, 14, 6, o(4));
+      g.strokeEllipse(5, 31, 14, 6, o(3));
       g.line(11, 27, 12, 20, t(7));
       g.line(12, 27, 14, 23, t(6));
       change('rust', 'steel', -1);
       break;
     case 'the_anglers_lure':
       change('gold', 'teal', 0);
-      g.strokeEllipse(10, 1, 6, 8, s(5));
-      line(15, 3, 19, 2, s(4));
+      // Tarnished fishhook bobs over a dim sea-green bladder, with a dangling hooked lure.
+      for (let y = 16; y <= 32; y++)
+        for (let x = 6; x < 17; x++) {
+          const m = rampOf(g.get(x, y));
+          if (m?.ramp === 'teal') g.set(x, y, t(Math.max(2, m.index - 2)));
+        }
+      g.data.fill(0, 0, 6 * g.w);
+      g.strokeEllipse(7, 2, 8, 7, r(4));
+      line(14, 4, 18, 2, s(5));
+      line(7, 13, 3, 22, s(4));
+      line(3, 22, 4, 31, s(4));
+      g.strokeEllipse(3, 29, 5, 5, s(5));
+      poly(
+        [
+          [10, 26],
+          [12, 22],
+          [15, 24],
+          [13, 28],
+        ],
+        t(6),
+      );
+      g.set(12, 24, t(7));
+      g.line(14, 41, 15, 45, o(3));
+      g.line(15, 45, 18, 42, s(5));
       break;
     case 'the_hollow_helm':
       g.fillRect(10, 19, 28, 4, INK);
@@ -301,7 +433,7 @@ export function dressRelic(g: PixelBuffer, id: string): void {
       for (let x = 9; x <= 21; x += 3) line(x, 34, x + 2, 27, s(1));
       break;
     case 'the_red_brides_veil':
-      change('rust', 'blood', 0);
+      change('rust', 'blood', -1);
       for (let y = 12; y < 40; y += 4)
         for (let x = 6; x < 40; x++) if (g.get(x, y) && (x + (y >> 2)) % 5 === 0) g.set(x, y, b(3));
       break;
@@ -334,8 +466,19 @@ export function dressRelic(g: PixelBuffer, id: string): void {
         ],
         ramp('flesh', 2),
       );
-      for (let y = 18; y < 33; y += 4) line(9, y, 12, y + 2, b(3));
-      for (let j = 0; j < 3; j++) g.fillCircle(23 + j * 4, 22 + (j % 2) * 3, 2, o(4));
+      for (let y = 18; y < 32; y += 3) {
+        line(10, y, 12, y + 1, b(3));
+        line(18, y + 1, 20, y - 1, r(1));
+      }
+      line(12, 19, 14, 24, red(2));
+      line(14, 24, 13, 28, red(3));
+      for (let j = 0; j < 3; j++) {
+        const xx = 24 + j * 5,
+          yy = 22 + (j % 2) * 3;
+        g.fillCircle(xx, yy, 2, o(2));
+        g.set(xx, yy - 1, b(5));
+        g.set(xx, yy + 1, o(4));
+      }
       break;
     case 'robes_of_the_unwritten':
       for (let j = 0; j < 6; j++) {
@@ -416,9 +559,30 @@ export function dressRelic(g: PixelBuffer, id: string): void {
       g.set(7, 8, s(7));
       break;
     case 'the_magpies_hoard':
-      jewel(8, 6, 'teal');
-      jewel(13, 4, 'blood');
-      jewel(17, 7, 'violet');
+      poly(
+        [
+          [5, 9],
+          [7, 5],
+          [11, 6],
+          [13, 3],
+          [16, 6],
+          [19, 6],
+          [20, 11],
+          [15, 13],
+          [8, 12],
+        ],
+        o(2),
+      );
+      jewel(8, 8, 'teal');
+      jewel(12, 6, 'blood');
+      jewel(16, 9, 'violet');
+      for (const [x, y] of [
+        [7, 6],
+        [10, 7],
+        [14, 5],
+        [18, 8],
+      ] as const)
+        g.set(x, y, o(5));
       break;
     case 'the_marrow_ring':
       g.strokeEllipse(5, 6, 15, 12, b(4));

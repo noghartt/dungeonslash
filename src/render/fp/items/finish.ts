@@ -6,6 +6,11 @@ import { rot90 } from '../hud/paint';
 import { nativePortrait } from './portraits';
 import { engrave } from './engraving';
 import { dressRelic } from './reliquary';
+import { smithDetails } from './workbench';
+import { vestments, jewelry } from './vestments';
+import { fittings } from './furniture';
+import { apothecary } from './apothecary';
+import { getItemBase } from '../../../data/items';
 
 export interface ItemArtOptions {
   rarity?: Rarity;
@@ -17,7 +22,25 @@ export interface ItemArtOptions {
 
 /** Chasing follows the cross section of each row, so on a sword it follows the fuller,
  * on a cuirass it broadens into paired ribs and on a ring it stops at the central void. */
-export function finishItem(raw: PixelBuffer, id: ItemBaseId, opts: ItemArtOptions): PixelBuffer {
+export function finishItem(rough: PixelBuffer, id: ItemBaseId, opts: ItemArtOptions): PixelBuffer {
+  const raw = rough.clone();
+  switch (getItemBase(id).kind) {
+    case 'weapon':
+      smithDetails(raw, id, opts.relicId);
+      break;
+    case 'armor':
+      vestments(raw, id);
+      break;
+    case 'jewelry':
+      jewelry(raw, id);
+      break;
+    case 'consumable':
+    case 'oil':
+      apothecary(raw, id);
+      break;
+    default:
+      fittings(raw, id);
+  }
   const g = raw.clone();
   const { affix, condition } = opts;
   const rarity = opts.rarity ?? (opts.relicId ? 'relic' : 'common');
@@ -52,8 +75,9 @@ export function finishItem(raw: PixelBuffer, id: ItemBaseId, opts: ItemArtOption
         metal &&
         m.index > 2 &&
         m.index < 7 &&
-        noise3(x >> 2, y >> 2, seed) < 0.14 &&
-        noise3(x, y, seed) < 0.74
+        (id === 'rusted_shortsword' || u > 0.75 || (v > 0.55 && v < 0.66)) &&
+        noise3(x >> 2, y >> 2, seed) < 0.12 &&
+        noise3(x, y, seed) < 0.49
       )
         g.set(x, y, ramp('rust', m.index - 2));
       else if ((metal || leather) && u > 0.62 && m.index > 1) g.set(x, y, shiftColor(c, -1));
