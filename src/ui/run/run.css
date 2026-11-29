@@ -19,9 +19,10 @@
 .run-hud__strip {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   height: 22px;
   padding: 0 4px;
+  overflow: hidden;
   background: linear-gradient(to bottom, rgb(5 4 8 / 94%), rgb(11 10 16 / 86%));
   border-bottom: 1px solid var(--ds-void);
   box-shadow:
@@ -33,6 +34,13 @@
   flex-direction: column;
   line-height: 8px;
   min-width: 70px;
+  flex: none;
+}
+.run-hud__strip > * {
+  flex-shrink: 0;
+}
+.run-hud__strip > .run-hud__warnings {
+  flex-shrink: 1;
 }
 .run-hud__dungeon {
   font-family: var(--ds-font-caps);
@@ -83,7 +91,7 @@
 }
 .run-light__meter {
   position: relative;
-  width: 64px;
+  width: 52px;
   height: 7px;
   background: var(--ds-void);
   box-shadow: 0 0 0 1px var(--ds-stone-600);
