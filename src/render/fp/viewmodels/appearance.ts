@@ -166,7 +166,8 @@ export type LightSourceKind = 'torch' | 'lantern' | 'belt_lantern' | 'censer' | 
 
 export interface HeroLightVisual {
   kind: LightSourceKind;
-  /** item that gives it, if any */
+  /** the item that gives it, resolved for drawing (a belt-hung lantern is drawn on the hip) */
+  item: ItemVisual | null;
   baseId: ItemBaseId | null;
   relicId: string | null;
   /** which hand holds it ('belt' = hung, no hand) */
@@ -275,7 +276,7 @@ const SLEEVE_BY_CHEST: Record<string, SleeveKind> = {
 const SLEEVE_BY_ORIGIN: Record<OriginId, SleeveKind> = { templar: 'tabard', hunter: 'coat', occultist: 'robe', gravedigger: 'canvas' };
 const GLOVE_BY_HANDS: Record<string, GloveKind> = { leather_gloves: 'leather', chain_gauntlets: 'mail', plate_gauntlets: 'plate' };
 /** what the bare origin wears on its hands when the `hands` slot is empty */
-const GLOVE_BY_ORIGIN: Record<OriginId, GloveKind> = { templar: 'bare', hunter: 'bare', occultist: 'bare', gravedigger: 'wraps' };
+const GLOVE_BY_ORIGIN: Record<OriginId, GloveKind> = { templar: 'leather', hunter: 'leather', occultist: 'bare', gravedigger: 'wraps' };
 
 const LIGHT_COLOR: Record<Exclude<LightSourceKind, 'none' | 'weapon'>, RGB> = {
   torch: [1.15, 0.98, 0.8],
@@ -477,13 +478,15 @@ function mindVisual(hero: Hero, stress: number): MindVisual {
   return { stress, stress01: clamp01(stress / 200), band, affliction: m.affliction, virtue: m.virtue, traumas: [...m.traumas], tremor };
 }
 
-function lightVisual(main: ItemVisual | null, off: ItemVisual | null, hung: ItemInstance | null, light: number): HeroLightVisual {
-  const none: HeroLightVisual = { kind: 'none', baseId: null, relicId: null, hand: null, color: [1, 1, 1], radiusMul: 0, flicker: 0, lit: false };
+function lightVisual(main: ItemVisual | null, off: ItemVisual | null, hungItem: ItemInstance | null, light: number): HeroLightVisual {
+  const hung = hungItem ? deriveItemVisual(hungItem, { light }) : null;
+  const none: HeroLightVisual = { kind: 'none', item: null, baseId: null, relicId: null, hand: null, color: [1, 1, 1], radiusMul: 0, flicker: 0, lit: false };
   const held = [off, main].find((v) => v && (v.weaponType === 'torch' || v.weaponType === 'lantern' || v.baseId === 'holy_censer'));
-  const of = (kind: Exclude<LightSourceKind, 'none' | 'weapon'>, v: { baseId: ItemBaseId; relicId?: string | null; hint?: ItemVisualHint | null }, hand: HeroLightVisual['hand']): HeroLightVisual => {
+  const of = (kind: Exclude<LightSourceKind, 'none' | 'weapon'>, v: ItemVisual, hand: HeroLightVisual['hand']): HeroLightVisual => {
     const tint = elementOfWord(v.hint?.glow ?? undefined);
     return {
       kind,
+      item: v,
       baseId: v.baseId,
       relicId: v.relicId ?? null,
       hand,
@@ -497,11 +500,11 @@ function lightVisual(main: ItemVisual | null, off: ItemVisual | null, hung: Item
   const real = [off, main].find((v) => v && (v.weaponType === 'torch' || v.weaponType === 'lantern'));
   const pick = real ?? held;
   if (pick) return of(pick.weaponType === 'torch' ? 'torch' : pick.weaponType === 'lantern' ? 'lantern' : 'censer', pick, pick === off ? 'off' : 'main');
-  if (hung) return of('belt_lantern', { baseId: hung.baseId, relicId: hung.relicId ?? null, hint: hintOf(hung) }, 'belt');
+  if (hung) return of('belt_lantern', hung, 'belt');
   const glowing = [main, off].find((v) => v?.enchant && v.enchant.intensity >= 0.5);
   if (glowing?.enchant) {
     const st = ELEMENT_STYLE[glowing.enchant.element];
-    return { kind: 'weapon', baseId: glowing.baseId, relicId: glowing.relicId, hand: glowing === main ? 'main' : 'off', color: st.light, radiusMul: 0.35 * glowing.enchant.intensity, flicker: st.flicker, lit: true };
+    return { kind: 'weapon', item: glowing, baseId: glowing.baseId, relicId: glowing.relicId, hand: glowing === main ? 'main' : 'off', color: st.light, radiusMul: 0.35 * glowing.enchant.intensity, flicker: st.flicker, lit: true };
   }
   return none;
 }
