@@ -175,7 +175,8 @@ new map, keep everything) or `extract(state, 'boss')`.
   on the way, arrives at level 3 in 68% of 1 200 first expeditions (mean 3.08); a hero who fights every room is level 3. The hero spends skill points between
   rooms (the build is locked only during a fight).
 * **Resolved-room XP** (#935): a curio searched, a trap disarmed or edged past, an event seen through or a shrine
-  used also pays `RESOLVED_ROOM_XP_PER_DEPTH` = 14 × depth, once per room. The neutral built-in 'leave' (walking
+  used also pays `RESOLVED_ROOM_XP_PER_DEPTH` = 14 × depth, once per room, and so does a rest that is used
+  (ration eaten or vigil kept, #1109). The neutral built-in 'leave' (walking
   past) pays nothing, and neither does an outcome that starts a fight: the fight pays its own XP, and a flight pays
   none. Named walk-away choices with their own effects are resolutions, so they do pay.
 
@@ -205,7 +206,8 @@ new map, keep everything) or `extract(state, 'boss')`.
   log says so — nothing in the stash is ever displaced. A dead-broke hero of any origin can walk back in armed. Every
   origin's kit tools are shop staples, and the market always sells the cheapest base of every weapon type and armour
   slot (`cheapestPerClass`, derived from the item data; a class whose only base drops deeper — the scythe — is sold at
-  that base's item level) (R4a).
+  that base's item level) (R4a). The field surgery kit is a staple at the Apothecary as well as at the Surgeon
+  (#1109): supplies are looked for where supplies are sold.
 * **Death debt** (ruling #376, contract-4; softened by R7 #907, contract-10). The patch-up is not free. The
   Gravedigger bills `DEATH_FEE_PCT` = 50 % of what the Surgeon (the `surgeonCost` of each mended wound) and the
   Chapel (`stressReliefPrice` of the stress taken off) would have charged, and at least `DEATH_FEE_MIN` = 25 gold.
