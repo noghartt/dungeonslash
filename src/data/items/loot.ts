@@ -97,7 +97,7 @@ export const BOSS_UNIQUES: Record<BossId, LootEntry[]> = {
   vicar_sanguis: [b('old_blood_ichor', 2), u('the_vael_scourge', 0.5), b('pile_of_secrets', 0.6)],
   bleeding_saint: [u('the_weeping_censer', 2), b('saints_last_breath', 2)],
   red_bride: [u('the_red_brides_veil', 2), u('the_vael_scourge', 0.8), b('pile_of_secrets', 0.6)],
-  tidebound_abbess: [u('tidecaller', 2)],
+  tidebound_abbess: [u('tidecaller', 2), u('pearl_of_the_tide', 0.8)],
 };
 
 /** Moonlight shows itself only in the dark, deep down. */
@@ -143,6 +143,8 @@ function dungeonTables(d: DungeonId): LootTableDef[] {
         k('belt', 3),
         k('backpack', 2),
         k('container', 2),
+        // post-MVP (ADR 0029): the abbey's own uniques, in its tables only
+        ...(d === 'drowned_abbey' ? [u('the_lampreys_tooth', 0.8), u('the_ringers_cowl', 0.8)] : []),
         ...favoured(fav, 3),
       ],
       [15, 40],
@@ -205,6 +207,7 @@ function dungeonTables(d: DungeonId): LootTableDef[] {
         b('lethe_water', 1),
         u('pale_moonlight', 0.5, MOONLIGHT),
         u('the_everburning_brand', 0.6, { minDepth: 2 }),
+        ...(d === 'drowned_abbey' ? [u('the_ringers_cowl', 0.6)] : []),
         b('grey_cartridge', 2, { secret: CARTRIDGE_SECRET }),
         ...favoured(fav, 3),
       ],

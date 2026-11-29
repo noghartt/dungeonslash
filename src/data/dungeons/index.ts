@@ -131,4 +131,4 @@ export function bossForDepth(dungeon: DungeonId, depth: number): DungeonDef['bos
   return def.bosses[i] as DungeonDef['bosses'][number];
 }
 
-export { ROOM_EVENTS, CURIO_EVENTS, TRAP_EVENTS, SHRINE_EVENTS, REST_EVENTS, TREASURE_EVENTS, EXIT_EVENTS, FALLBACK_EVENTS } from './rooms';
+export { ROOM_EVENTS, CURIO_EVENTS, TRAP_EVENTS, SHRINE_EVENTS, REST_EVENTS, TREASURE_EVENTS, EXIT_EVENTS, FALLBACK_EVENTS, ABBEY_ROOM_EVENTS } from './rooms';

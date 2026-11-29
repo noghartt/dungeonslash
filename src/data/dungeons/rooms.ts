@@ -645,6 +645,253 @@ export const FALLBACK_EVENTS: readonly EventDef[] = [
   },
 ];
 
+// --- post-MVP: the Drowned Abbey (ADR 0029) ---------------------------------------------------------------------
+// Its own curios, traps, shrine, rest and chest, next to the ones every dungeon shares. Appended to ROOM_EVENTS after
+// everything else, and every one carries `dungeons: ['drowned_abbey']`: the pools of the other dungeons are the same
+// lists in the same order as before. What is the abbey's: cold (frost), salt, and water that takes the torch
+// (`light` effects in failures).
+
+export const ABBEY_ROOM_EVENTS: readonly EventDef[] = [
+  {
+    id: 'curio_altar_tide',
+    kind: 'curio',
+    curio: 'altar',
+    title: 'An Altar Under the Tide',
+    text: 'The high altar stands a hand deep in clear, cold water. The frontal still hangs, heavy as lead, and six drowned candles stand in their sticks with their wicks grown over in salt.',
+    art: 'altar',
+    dungeons: ['drowned_abbey'],
+    weight: 9,
+    choices: [
+      {
+        id: 'search',
+        label: 'Feel beneath the frontal',
+        check: { attributes: ['PER', 'LCK'], stat: 'searchPower', difficulty: 22 },
+        success: [{ text: 'A pyx, an offering plate, and what the last celebrant left on it when the water reached the step.', effects: [{ kind: 'loot', table: 'curio_altar' }] }],
+        failure: [
+          { text: 'Something lives under the altar cloth and resents the hand. It lets go when it has made its point.', effects: [{ kind: 'damage', damageType: 'pierce', amount: { min: 3, max: 6 } }, { kind: 'status', status: 'bleed', duration: -1, potency: 1, severity: 'light' }, { kind: 'stress', amount: 6 }], weight: 2 },
+          { text: 'The water under the cloth is far colder than the water round your boots. Your fingers come out white and do not close.', effects: [{ kind: 'damage', damageType: 'frost', amount: { min: 3, max: 6 } }, { kind: 'stress', amount: 8 }], weight: 1 },
+        ],
+      },
+      {
+        id: 'pray',
+        label: 'Scrape the wicks clean and light the six candles',
+        check: { attributes: ['WIL'], difficulty: 11 },
+        success: [{ text: 'They take, one after another, with a small blue flame that gives more light than it should. You carry a little of it away on your torch.', effects: [{ kind: 'light', amount: 18 }, { kind: 'stress', amount: -8 }] }],
+        failure: [{ text: 'They take. Then all six go out at once, from the top down, as if a hand had been laid on each.', effects: [{ kind: 'stress', amount: 10 }, { kind: 'light', amount: -6 }] }],
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'curio_reliquary_barnacled',
+    kind: 'curio',
+    curio: 'reliquary',
+    title: 'A Barnacled Reliquary',
+    text: 'A silver reliquary in the shape of a ship, grown over with barnacles until only the masthead cross shows. Through a gap in the crust a small window of crystal, and behind it a knuckle bone, perfectly dry.',
+    art: 'reliquary',
+    dungeons: ['drowned_abbey'],
+    weight: 8,
+    choices: [
+      {
+        id: 'search',
+        label: 'Prise the crust away with a blade',
+        check: { attributes: ['PER', 'LCK'], stat: 'searchPower', difficulty: 23 },
+        success: [{ text: 'The shell comes off in plates. Under it the silver is bright, and the hold of the little ship is full.', effects: [{ kind: 'loot', table: 'curio_reliquary' }] }],
+        failure: [{ text: 'The barnacles open. Every one of them has a mouth, and the mouths begin, very quietly, to recite.', effects: [{ kind: 'stress', amount: 14 }] }],
+      },
+      {
+        id: 'pray',
+        label: 'Kiss the crystal, as a pilgrim would',
+        check: { attributes: ['WIL', 'LCK'], difficulty: 21 },
+        success: [{ text: 'The saint of this ship drowned once and thought little of it. Some of that passes to you.', effects: [{ kind: 'stress', amount: -15 }, { kind: 'buff', name: 'Mariner\u2019s Saint', bonus: { modifiers: [{ target: 'resistFrost', kind: 'flat', value: 20 }, { target: 'stressResist', kind: 'flat', value: 10 }] }, fights: 3, positive: true }] }],
+        failure: [{ text: 'Salt on your lips, and under the salt something else. You spit, and go on spitting.', effects: [{ kind: 'status', status: 'blight', duration: -1, potency: 1 }, { kind: 'stress', amount: 6 }] }],
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'curio_corpse_pile_jetsam',
+    kind: 'curio',
+    curio: 'corpse_pile',
+    title: 'What the Tide Left',
+    text: 'The ebb has heaped a corner of the cloister with what it did not want: spars, cordage, and the crew that went with them, sorted by nobody. Crabs go about their business in the heap and do not look up.',
+    art: 'corpse_pile',
+    dungeons: ['drowned_abbey'],
+    weight: 9,
+    choices: [
+      {
+        id: 'search',
+        label: 'Go through the sailors\u2019 pockets',
+        check: { attributes: ['PER', 'LCK'], stat: 'searchPower', difficulty: 21 },
+        success: [{ text: 'Sea boots keep a purse dry longer than you would think. So do oilskin wallets.', effects: [{ kind: 'loot', table: 'drowned_abbey_curio' }] }],
+        failure: [
+          { text: 'One of the crew has been dead rather less long than the others, and not of drowning. The rot is on your hands before you see it.', effects: [{ kind: 'status', status: 'blight', duration: -1, potency: 2 }, { kind: 'stress', amount: 6 }], weight: 2 },
+          { text: 'The heap shifts under your knee. A hand comes up out of it, open, as if to be helped to its feet.', effects: [{ kind: 'stress', amount: 14 }], weight: 1 },
+        ],
+      },
+      {
+        id: 'rite',
+        label: 'Close their eyes and say the words for those lost at sea',
+        check: { attributes: ['WIL'], difficulty: 11 },
+        success: [{ text: 'It takes a while. There are a good many of them. You feel the better for every one.', effects: [{ kind: 'stress', amount: -14 }, { kind: 'xp', amount: 14 }] }],
+        failure: [{ text: 'Halfway through you lose count of how many there are, and begin again, and lose it again.', effects: [{ kind: 'stress', amount: 9 }] }],
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'trap_sluice',
+    kind: 'trap',
+    title: 'The Sluice Gate',
+    text: 'The passage runs under the abbey cistern. Overhead a bronze sluice sweats and ticks, held shut by one corroded pawl; a cord runs from the pawl across the floor at the height of a shin.',
+    art: 'trap_floor',
+    dungeons: ['drowned_abbey'],
+    weight: 9,
+    choices: [
+      {
+        id: 'disarm',
+        label: 'Wedge the pawl and cut the cord',
+        check: { attributes: ['AGI', 'PER'], stat: 'trapSense', difficulty: 22 },
+        success: [{ text: 'The wedge bites and the sluice settles with a groan. The cord was good hemp; so were the coins some engineer left in the pawl housing for luck.', effects: [{ kind: 'xp', amount: 14 }, { kind: 'gold', amount: [6, 18] }] }],
+        failure: [{ text: 'The pawl shears. The cistern comes down the passage in one piece and takes you along it, and your torch with you.', effects: [{ kind: 'damage', damageType: 'frost', amount: { min: 6, max: 10 } }, { kind: 'light', amount: -12 }, { kind: 'stress', amount: 8 }] }],
+      },
+      {
+        id: 'edge',
+        label: 'Step over the cord, slowly',
+        check: { attributes: ['AGI'], difficulty: 12 },
+        success: [{ text: 'One boot, then the other. The sluice ticks on above you, unoffended.', effects: [] }],
+        failure: [{ text: 'Your heel takes the cord with it. You are most of the way clear when the water arrives.', effects: [{ kind: 'damage', damageType: 'frost', amount: { min: 3, max: 6 } }, { kind: 'light', amount: -8 }] }],
+      },
+      {
+        id: '_sprung',
+        label: 'Sprung',
+        check: { attributes: ['AGI'], difficulty: 13 },
+        success: [{ text: 'Something parts against your shin and the ceiling opens. You are already running; the flood only gets your back.', effects: [{ kind: 'light', amount: -5 }, { kind: 'stress', amount: 4 }] }],
+        failure: [{ text: 'Something parts against your shin. Then the cistern is on top of you, black and enormous, and for a while there is no up.', effects: [{ kind: 'damage', damageType: 'frost', amount: { min: 7, max: 12 } }, { kind: 'light', amount: -15 }, { kind: 'stress', amount: 10 }] }],
+      },
+    ],
+  },
+  {
+    id: 'trap_hook_lines',
+    kind: 'trap',
+    title: 'Hook Lines',
+    text: 'The floor here is under a foot of dark water, and the water is strung: tarred lines at ankle height, each set with barbed hooks as long as a finger. Whatever fishes this corridor does not mean to eat fish.',
+    art: 'trap_hooks',
+    dungeons: ['drowned_abbey'],
+    weight: 8,
+    choices: [
+      {
+        id: 'disarm',
+        label: 'Find the lines by feel and cut them',
+        check: { attributes: ['PER', 'AGI'], stat: 'trapSense', difficulty: 23 },
+        success: [{ text: 'Eleven lines. You coil the last one: the hooks are good iron, and there was a float on it made of somebody\u2019s purse.', effects: [{ kind: 'xp', amount: 14 }, { kind: 'gold', amount: [5, 16] }] }],
+        failure: [{ text: 'You find the twelfth with your wrist. The line goes taut at once, hauled from somewhere under the wall.', effects: [{ kind: 'damage', damageType: 'pierce', amount: { min: 5, max: 9 } }, { kind: 'status', status: 'bleed', duration: -1, potency: 2, severity: 'heavy', chance: 0.4 }, { kind: 'stress', amount: 6 }] }],
+      },
+      {
+        id: 'edge',
+        label: 'Wade through sliding your feet',
+        check: { attributes: ['AGI'], difficulty: 12 },
+        success: [{ text: 'The lines stroke your shins and let you by.', effects: [{ kind: 'stress', amount: 3 }] }],
+        failure: [{ text: 'A hook sets behind your knee. You get it out. It takes both hands and most of your composure.', effects: [{ kind: 'damage', damageType: 'pierce', amount: { min: 4, max: 7 } }, { kind: 'status', status: 'bleed', duration: -1, potency: 1, severity: 'light' }] }],
+      },
+      {
+        id: '_sprung',
+        label: 'Sprung',
+        check: { attributes: ['AGI'], difficulty: 13 },
+        success: [{ text: 'Something plucks at your boot under the water. You stand quite still, and then step back the way you came, exactly.', effects: [{ kind: 'stress', amount: 4 }] }],
+        failure: [{ text: 'Hooks in your calf and a line that pulls. You go down in the black water and are dragged a yard before you can cut yourself loose.', effects: [{ kind: 'damage', damageType: 'pierce', amount: { min: 6, max: 11 } }, { kind: 'status', status: 'bleed', duration: -1, potency: 2, severity: 'heavy', chance: 0.5 }, { kind: 'wound', wound: 'fracture', part: 'leg', chance: 0.25 }, { kind: 'stress', amount: 8 }] }],
+      },
+    ],
+  },
+  {
+    id: 'shrine_drowned_bell',
+    kind: 'shrine',
+    title: 'The Bell That Fell',
+    text: 'The great bell came down through three floors on the night of the flood and lies here on its side, mouth toward you, big enough to stand in. Votive anchors of tin are nailed all round its lip. From inside comes the sound a shell makes.',
+    art: 'shrine_idol',
+    dungeons: ['drowned_abbey'],
+    weight: 10,
+    choices: [
+      {
+        id: 'pray',
+        label: 'Strike it once and pray while it sounds',
+        shrineAction: 'pray',
+        check: { attributes: ['WIL', 'LCK'], difficulty: 21 },
+        success: [
+          { text: 'One clear note, and no echo. For as long as you can hear it your hands are steady.', effects: [shrineBoon('Clear Bell', [{ target: 'accuracy', value: 8 }, { target: 'stressResist', value: 10 }], 3), { kind: 'stress', amount: -10 }], weight: 2 },
+          { text: 'The note shakes the damp out of the air. Your torch stands up straight and burns white.', effects: [{ kind: 'light', amount: 28 }], weight: 1 },
+        ],
+        failure: [
+          { text: 'It does not ring. It speaks, from a long way inside, and it has your mother\u2019s voice a little wrong.', effects: [{ kind: 'stress', amount: 16 }], weight: 2 },
+          { text: 'The note goes on after it should have stopped. You are still hearing it three rooms later.', effects: [shrineCurse('Cracked Bell', [{ target: 'accuracy', value: -8 }], 3)], weight: 1 },
+        ],
+      },
+      {
+        id: 'offer_blood',
+        label: 'Bleed into the mouth of the bell',
+        shrineAction: 'offer_blood',
+        requires: { hp: 9 },
+        success: [{ text: 'It runs down the bronze and is gone before it reaches the floor. Whatever drank it lends you its cold.', effects: [shrineBoon('Tide\u2019s Due', [{ target: 'armor', value: 3 }, { target: 'damage', value: 12 }], 3)] }],
+      },
+      {
+        id: 'desecrate',
+        label: 'Tear the votive anchors from its lip',
+        shrineAction: 'desecrate',
+        check: { attributes: ['STR', 'WIL'], difficulty: 22 },
+        success: [{ text: 'Tin, mostly. But sailors\u2019 wives nail up what they have, and some of them had silver.', effects: [{ kind: 'loot', table: 'shrine_desecrated' }, { kind: 'stress', amount: 8 }] }],
+        failure: [{ text: 'The bell rolls. Not far: a hand\u2019s breadth, onto your foot, with the patience of a tide.', effects: [{ kind: 'damage', damageType: 'blunt', amount: { min: 5, max: 9 } }, { kind: 'wound', wound: 'fracture', part: 'leg', chance: 0.3 }, { kind: 'stress', amount: 12 }] }],
+      },
+    ],
+  },
+  {
+    id: 'rest_bell_loft',
+    kind: 'rest',
+    title: 'The Ringers\u2019 Loft',
+    text: 'A timber loft above the tide line, reached by a ladder you can pull up after you. The ropes hang slack through their holes. It is the first dry floor you have stood on since the gate.',
+    art: 'rest',
+    dungeons: ['drowned_abbey'],
+    weight: 12,
+    choices: [
+      {
+        id: 'rest',
+        label: 'Eat and sleep (1 ration)',
+        requires: { item: 'ration', consumesItem: true },
+        success: [{ text: 'You wring out what you can, eat, and sleep with the ladder drawn up beside you. The water goes about its business below.', effects: [{ kind: 'feed' }, { kind: 'heal', amount: { min: 0, max: 0, pctMaxHp: 35 } }, { kind: 'stress', amount: -20 }, { kind: 'cleanse', statuses: ['bleed'], maxSeverity: 'light' }] }],
+      },
+      {
+        id: 'vigil',
+        label: 'Keep vigil without food',
+        check: { attributes: ['WIL'], difficulty: 11 },
+        success: [{ text: 'You count the tide by the sound of it on the stair, and it does not come higher.', effects: [{ kind: 'stress', amount: -15 }, { kind: 'heal', amount: { min: 0, max: 0, pctMaxHp: 10 } }] }],
+        failure: [{ text: 'One of the bell ropes tightens, slowly, and slackens again. You watch it until morning.', effects: [{ kind: 'stress', amount: 8 }] }],
+      },
+      { id: 'leave', label: 'Move on', success: [{ text: 'No time to rest.', effects: [] }] },
+    ],
+  },
+  {
+    id: 'treasure_sea_chest',
+    kind: 'treasure',
+    title: 'A Sea Chest',
+    text: 'A ship\u2019s chest, tarred at the seams and roped twice round, wedged on the choir step where a wave set it down. Its owner cut his initials into the lid and a date. Neither helped.',
+    art: 'chest',
+    dungeons: ['drowned_abbey'],
+    weight: 9,
+    choices: [
+      { id: 'inspect', label: 'Inspect it first', check: { attributes: ['PER'], stat: 'searchPower', difficulty: 12 }, success: [{ text: 'You go over the tar and the rope and the hinges.', effects: [] }], failure: [{ text: 'Wet wood. Nothing you can read in it.', effects: [] }] },
+      { id: 'open', label: 'Cut the ropes and lift the lid', success: [{ text: 'The tar lets go with a long kiss.', effects: [] }] },
+      { id: 'unlock', label: 'Use a crypt key', requires: { item: 'crypt_key', consumesItem: true }, success: [{ text: 'The key is the wrong shape and fits regardless. Keys from Gravenhold usually do.', effects: [] }] },
+      {
+        id: 'force',
+        label: 'Break the hasp',
+        check: { attributes: ['STR'], difficulty: 13 },
+        success: [{ text: 'Salt has done half the work for you.', effects: [{ kind: 'stress', amount: 2 }] }],
+        failure: [{ text: 'The hasp holds and the rusted staple opens your palm.', effects: [{ kind: 'damage', damageType: 'slash', amount: { min: 2, max: 5 } }, { kind: 'status', status: 'bleed', duration: -1, potency: 1, severity: 'light', chance: 0.5 }, { kind: 'stress', amount: 5 }] }],
+      },
+      leave,
+    ],
+  },
+];
+
 export const ROOM_EVENTS: readonly EventDef[] = [
   ...CURIO_EVENTS,
   ...TRAP_EVENTS,
@@ -653,4 +900,5 @@ export const ROOM_EVENTS: readonly EventDef[] = [
   ...TREASURE_EVENTS,
   ...EXIT_EVENTS,
   ...FALLBACK_EVENTS,
+  ...ABBEY_ROOM_EVENTS,
 ];
