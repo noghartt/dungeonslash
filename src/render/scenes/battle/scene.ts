@@ -31,7 +31,7 @@ import { INK, PAL, type RampName } from '../../pixel/palette';
 import { ahead, isSolid, project, type FpCamera } from '../../fp/core';
 import { GoreWorld, type BloodKind } from '../../fp/fx';
 import { drawDamageNumber, type DamageKind } from '../../fp/hud/battle';
-import { inkText } from '../../fp/hud/widgets';
+import { inkText, shadowBand, textWidth } from '../../fp/hud/widgets';
 import type { Stage as FpStage } from '../../fp/scenes/kit';
 import type { FpSprite } from '../../fp/types';
 import { createHeroActor, heroLook } from '../../sprites';
@@ -776,7 +776,7 @@ export class BattleScene implements Scene, Stage {
       if (!at) continue;
       // words are read against dark stone: the ramp's light end
       const ramp = PAL[d.color as RampName] ?? PAL.bone;
-      const color = d.color === 'stone' ? PAL.bone[5]! : ramp[Math.max(0, ramp.length - (d.color === 'steel' ? 2 : 3))]!;
+      const color = d.color === 'stone' ? PAL.bone[5]! : ramp[Math.max(0, ramp.length - 2)]!;
       if (e.type === 'damage') {
         const kind: DamageKind = e.crit ? 'crit' : e.source === 'status' && e.damageType === 'slash' ? 'bleed' : (DAMAGE_KIND[e.damageType] ?? 'slash');
         this.float({ ...at, value: e.amount, kind, big: e.crit });
@@ -1151,7 +1151,12 @@ export class BattleScene implements Scene, Stage {
       const tt = Math.floor(age / 83) * 83;
       const rise = Math.round(tt < 160 ? (tt / 160) * 8 : 8 + (tt - 160) * 0.01);
       if (tt > 800 && (Math.floor(tt / 83) & 1) === 1) continue;
-      inkText(g, f.text, f.x, f.y - rise - (f.big ? 8 : 3), f.color ?? PAL.bone[6]!, { scale: f.big ? 2 : 1, align: 'center' });
+      // words are read over anything: a dithered dark band behind them, ink outline, the status colour
+      const scale = f.big ? 2 : 1;
+      const w = textWidth(f.text, scale);
+      const ty = f.y - rise - (f.big ? 8 : 3);
+      shadowBand(g, Math.round(f.x - w / 2) - 10, ty - 3, w + 20, 5 * scale + 6, 0.7);
+      inkText(g, f.text, f.x, ty, f.color ?? PAL.bone[6]!, { scale, align: 'center' });
     }
   }
 
