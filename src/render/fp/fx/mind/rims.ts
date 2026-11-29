@@ -6,7 +6,7 @@ import { PixelBuffer } from '../../../pixel/buffer';
 import { BAYER4 } from '../../../pixel/dither';
 import { PAL } from '../../../pixel/palette';
 import { outline } from '../../../pixel/post';
-import { fbm2, noise3, prng } from '../../../pixel/prng';
+import { fbm2, hash3, noise3, prng } from '../../../pixel/prng';
 import type { Fx } from './ctx';
 import { indexLut, pi, tint } from './pal';
 
@@ -35,21 +35,6 @@ function rimField(w: number, h: number, seed: number): RimField {
   const thick = new Uint8Array(w * h);
   const clot = new Uint8Array(w * h);
   const r = prng(seed * 977 + 5);
-  // drips: from the top rim, and a few short ones clinging under the side rims
-  const drip = new Float32Array(w);
-  for (let x = r.int(2, 9); x < w - 3; ) {
-    const len = r.chance(0.3) ? r.range(18, 27) : r.range(5, 15);
-    const half = len > 30 ? r.range(1.6, 2.6) : r.range(1, 2);
-    for (let dx = -Math.ceil(half) - 1; dx <= Math.ceil(half) + 1; dx++) {
-      const xx = x + dx;
-      if (xx < 0 || xx >= w) continue;
-      const a = Math.abs(dx) / (half + 0.6);
-      if (a >= 1) continue;
-      // a drip is a narrow neck with a round bead at its end
-      drip[xx] = Math.max(drip[xx]!, len * (1 - a * a * 0.5));
-    }
-    x += Math.round(r.range(5, 19));
-  }
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const ex = Math.min(x, w - 1 - x);
@@ -58,12 +43,7 @@ function rimField(w: number, h: number, seed: number): RimField {
       const fine = fbm2(x / 7, y / 6, seed + 31, 2);
       const corner = Math.max(0, 1 - (ex + ey * 1.3) / 120);
       const base = (ey < ex ? (y < h / 2 ? 15 : 22) : 19) + (n - 0.42) * 36 + corner * corner * 52 + (fine - 0.5) * 6;
-      let t = base;
-      if (y < h / 2 && ey <= ex) {
-        // top edge: add the drip hanging at this column, tapered to its bead
-        const d = drip[x]!;
-        if (d > 0) t = Math.max(t, Math.min(base + d, y <= base + d ? base + d : 0));
-      }
+      const t = base;
       thick[y * w + x] = t < 2 ? 0 : t > 250 ? 250 : Math.round(t);
       clot[y * w + x] = Math.floor(fbm2(x / 5, y / 4, seed + 77, 3) * 256);
     }
@@ -78,7 +58,7 @@ function rimField(w: number, h: number, seed: number): RimField {
       const t = thick[y * w + x]!;
       if (t === 0) continue;
       const ex = Math.min(x, w - 1 - x);
-      const dist = y < h / 2 && ey <= ex ? y : Math.min(ex, ey);
+      const dist = Math.min(ex, ey);
       if (dist <= t * MAX_GROW + FILM) {
         if (x < w / 2) l = x + 1;
         else if (r2 === w) r2 = x;
@@ -105,7 +85,7 @@ export function bloodRim(fx: Fx, amount: number, pulse: number): void {
   const rf = rimField(w, h, fx.seed & 7);
   const grow = Math.min(MAX_GROW, amount * (1 + pulse * 0.22) * fx.u);
   const add = Math.min(8, pulse * 3 * amount * fx.u);
-  const film = tint('blood', 0, 4);
+  const film = tint('blood', 0, 2);
   const filmW = Math.min(FILM - 3, 9 + 8 * pulse);
   const idx = f.idx;
   for (let y = 0; y < h; y++) {
@@ -123,8 +103,7 @@ export function bloodRim(fx: Fx, amount: number, pulse: number): void {
       if (t0 === 0) continue;
       const ex = Math.min(x, w - 1 - x);
       const t = t0 * grow + add;
-      // drips are measured from the top, the rest from the nearest edge
-      const dist = y < h / 2 && ey <= ex ? y : ex < ey ? ex : ey;
+      const dist = ex < ey ? ex : ey;
       const bay = BAYER4[by | (x & 3)]!;
       const r = dist / t + (bay - 7.5) * 0.006;
       if (r >= 1) {
@@ -134,19 +113,76 @@ export function bloodRim(fx: Fx, amount: number, pulse: number): void {
         continue;
       }
       const c = rf.clot[row + x]!;
+      // a blackout that happens to be blood: ink, then clotted darks; only the wet inner lip is red at all
       let s: number;
-      if (r < 0.14) s = -1;
-      else if (r < 0.34) s = 0;
-      else if (r < 0.56) s = 1;
-      else if (r < 0.74) s = 2;
-      else if (r < 0.88) s = 3;
-      else s = 4;
-      // clots are darker, the wet lip catches the light on its upper-left faces
-      if (c > 168 && s > 0) s--;
-      if (r > 0.9 && c < 96) s = 5;
-      if (r > 0.94 && c < 40) s = 6;
-      if (pulse > 0.55 && r > 0.8 && s >= 3 && s < 6) s++;
+      if (r < 0.4) s = -1;
+      else if (r < 0.68) s = 0;
+      else if (r < 0.88) s = 1;
+      else s = 2;
+      // clots are darker; the lip is wet in places and catches a glint on a few of its faces
+      if (c > 150 && s > 0) s--;
+      if (r > 0.94 && c < 78) s = 3;
+      if (r > 0.96 && c < 34) s = 4;
+      if (r > 0.97 && c < 9) s = 6;
+      if (pulse > 0.55 && r > 0.9 && s >= 2 && s < 4) s++;
       idx[row + x] = s < 0 ? B_INK : BLOOD[s]!;
+    }
+  }
+}
+
+/**
+ * Slender drips from the upper rim: a thread that thins as it falls and ends in a bead with one wet glint. Each
+ * lengthens slowly, lets its bead go, and starts again. `reach` is the rim's thickness along the top.
+ */
+export function bloodDrips(fx: Fx, amount: number, pulse: number): void {
+  if (amount <= 0) return;
+  const { f, w, h } = fx;
+  const rf = rimField(w, h, fx.seed & 7);
+  const t = fx.still ? 0 : fx.tMs;
+  const n = Math.round(w / 15);
+  const dark = BLOOD[1]!;
+  const mid = BLOOD[2]!;
+  const wet = BLOOD[4]!;
+  const glint = BLOOD[7]!;
+  for (let i = 0; i < n; i++) {
+    const x = Math.round(((i + 0.2 + (hash3(i, fx.seed, 31) / 4294967296) * 0.6) / n) * w);
+    if (x < 2 || x >= w - 2) continue;
+    // where the rim ends at this column
+    const lip = Math.round(rf.thick[Math.min(h - 1, 6) * w + x]! * amount * fx.u * 0.92);
+    const period = 5200 + (hash3(i, fx.seed, 32) % 4200);
+    const p = ((t + (hash3(i, fx.seed, 33) % period)) % period) / period;
+    const maxLen = (9 + (hash3(i, fx.seed, 34) % 26)) * fx.u * (0.8 + 0.2 * amount);
+    // grow for most of the cycle, then the bead falls and the thread draws back
+    const grown = p < 0.78 ? p / 0.78 : 1 - (p - 0.78) / 0.22;
+    const len = Math.round(maxLen * (0.35 + 0.65 * grown));
+    for (let d = -2; d < len; d++) {
+      const y = lip + d;
+      if (y < 0 || y >= h) continue;
+      const k = d / len;
+      // the neck: two pixels wide where it leaves the rim, one below
+      f.put(x, y, k < 0.5 ? dark : mid);
+      if (k < 0.3) f.put(x + 1, y, dark);
+    }
+    // the bead
+    const by = lip + len;
+    if (by + 2 < h && p < 0.78) {
+      f.put(x, by, wet);
+      f.put(x - 1, by, mid);
+      f.put(x + 1, by, mid);
+      f.put(x, by + 1, wet);
+      f.put(x - 1, by + 1, mid);
+      f.put(x + 1, by + 1, dark);
+      f.put(x, by + 2, mid);
+      if (pulse > 0.4 || (i & 1) === 0) f.put(x - 1, by, glint);
+    } else if (p >= 0.78) {
+      // the bead, fallen
+      const fall = (p - 0.78) / 0.22;
+      const fy = Math.round(lip + maxLen + fall * fall * h * 0.5);
+      if (fy < h - 1) {
+        f.put(x, fy, wet);
+        f.put(x, fy - 1, mid);
+        f.put(x, fy - 2, dark);
+      }
     }
   }
 }

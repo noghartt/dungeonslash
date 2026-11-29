@@ -10,6 +10,7 @@ import { FP_H, FP_W } from '../../types';
 import { ROLE, crawler, executioner, eyePair, hanged, mourner, phantomArm, reacher, rune, visage, watcher, RUNE_COUNT, RUNE_H, RUNE_W, type EyeHue } from './art';
 import { blitRoles, GHOST_ROLES, SHADOW_ROLES } from './apparitions';
 import { VISAGE_ROLES } from './stingers';
+import { PHANTOM_ROLES } from './traumas';
 import type { Fx } from './ctx';
 import { mindFrame } from './frame';
 import { MIND_FX, MIND_STINGER_MS, MIND_STINGERS, type MindFxLight, type MindFxState, type MindStingerId } from './index';
@@ -63,7 +64,7 @@ const STRESS: MindCatalogEntry[] = [
   ...[40, 80, 120, 160, 199].map((stress) =>
     shot({
       id: `stress_${stress}`,
-      label: `stress ${stress} / 200: ${stress < 60 ? 'the far corners close in bruise-dark, weak colours start to drain' : stress < 100 ? 'tighter; the tunnel squeezes on the heartbeat, bright edges split violet / teal' : stress < 150 ? 'past the resolve test: a grey, throbbing view inside a lobed dark tunnel' : stress < 190 ? 'the heart races; little is left but the middle' : 'one step from the heart attack'}`,
+      label: `stress ${stress} / 200: ${stress < 60 ? 'the far corners close in bruise-dark, weak colours start to drain' : stress < 100 ? 'tighter; the tunnel squeezes on the heartbeat' : stress < 150 ? 'past the resolve test: a grey, throbbing view inside a lobed dark tunnel' : stress < 190 ? 'the heart races; bright edges at the sides split violet / teal' : 'one step from the heart attack: little is left but the middle'}`,
       mind: { stress },
       t0: 60,
     }),
@@ -248,10 +249,10 @@ function apparitionSheet(tMs: number): PixelBuffer {
     }
     for (let v = 0; v < 4; v++) {
       const m = mourner(v === 3 ? 60 : 72, v);
-      blitRoles(fx, m, x0 + 176 + v * 20 - (v > 1 ? 86 : 0), (v > 1 ? 150 : 244) - m.h, roles);
+      blitRoles(fx, m, x0 + 198 + (v & 1) * 30, (v > 1 ? 150 : 244) - m.h, roles);
     }
-    const hg = hanged(160, Math.round(Math.sin(tMs / 900) * 2));
-    blitRoles(fx, hg, x0 + 236, 58, roles);
+    const hg = hanged(150, Math.round(Math.sin(tMs / 900) * 2));
+    blitRoles(fx, hg, x0 + 256, 58, roles);
   };
   row(SHADOW_ROLES, 8);
   row(GHOST_ROLES, W / 2 + 8);
@@ -269,7 +270,7 @@ function apparitionSheet(tMs: number): PixelBuffer {
     blitRoles(fx, arm, k * 110, 306, SHADOW_ROLES, { flipX: k === 2 });
   }
   const ph = phantomArm(132, Math.floor(tMs / 380) % 3);
-  blitRoles(fx, ph, 520, 382 - ph.h, { [ROLE.pale]: pi('teal', 4), [ROLE.rim]: pi('teal', 6), [ROLE.fold]: pi('teal', 2), [ROLE.core]: pi('teal', 7) });
+  blitRoles(fx, ph, 520, 382 - ph.h, PHANTOM_ROLES);
   // the executioner of the flashback (three poses) and the visage (jaw shut, jaw dropped)
   for (let pose = 0; pose < 3; pose++) {
     const ex = executioner(100, pose);
