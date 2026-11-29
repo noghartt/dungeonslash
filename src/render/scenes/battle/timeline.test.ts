@@ -5,7 +5,7 @@ import { genContext, makeHero } from '../../../sim/combat/testkit';
 import type { CombatContext, CombatEvent, CombatEventType, CombatResult, CombatState, EncounterInstance } from '../../../sim/types';
 import type { ActorAnim, AnimTiming } from '../../sprites/types';
 import { Presenter } from './presenter';
-import { MELEE_ANIMS, PACE, buildTimeline, eventCues } from './timeline';
+import { MELEE_ANIMS, PACE, SKIP_WORDS, buildTimeline, eventCues, stressLine, stressSource } from './timeline';
 import type { Op, Timeline, TimelineContext } from './timeline';
 
 const TIMINGS: Partial<Record<ActorAnim, AnimTiming>> = {
@@ -426,5 +426,63 @@ describe('presenter', () => {
     const p = new Presenter({ run: () => undefined });
     p.load({ cues: [], duration: 0 });
     expect(p.busy).toBe(false);
+  });
+});
+
+describe('words over a lost turn', () => {
+  it('are words, never the reason id (a playtest read "FLEEFAILED")', () => {
+    for (const [reason, word] of Object.entries(SKIP_WORDS)) {
+      expect(word).toMatch(/^[A-Z]+( [A-Z]+)*$/);
+      // a camelCase id is not a word
+      if (/[A-Z]/.test(reason)) expect(word.replace(/ /g, '')).not.toBe(reason.toUpperCase());
+    }
+    expect(SKIP_WORDS.fleeFailed).toBe('NO WAY OUT');
+  });
+});
+
+describe('what a stress change is blamed on', () => {
+  type Stress = Extract<CombatEvent, { type: 'stress' }>;
+  const stress = (delta: number, reason: Stress['reason']): Stress => ({ type: 'stress', target: 'hero', delta, stress: 50, reason });
+  const name = (id: string): string => (id === 'c2' ? 'Grave Knight' : id === 'hero' ? 'Aldric' : '');
+
+  it('names the one whose turn it is for dread, horror and cruel blows', () => {
+    const e = stress(6, 'attack');
+    const batch: CombatEvent[] = [{ type: 'turnStart', actor: 'c2', turn: 4 }, e];
+    expect(stressSource(e, batch, name)).toEqual({ word: 'DREAD', phrase: "the grave knight's dread" });
+    expect(stressLine(e, stressSource(e, batch, name))).toBe("Stress +6: the grave knight's dread.");
+    const crit = stress(5, 'critTaken');
+    expect(stressSource(crit, [{ type: 'turnStart', actor: 'c2', turn: 4 }, crit], name).phrase).toBe("the grave knight's cruel blow");
+    const sight = stress(4, 'horror');
+    expect(stressSource(sight, [sight], name).phrase).toBe('what stands before you');
+    // the sim's own word for who did it (contract-11) wins over the inference
+    const named = { ...stress(4, 'horror'), actor: 'c2' } as Stress;
+    expect(stressSource(named, [named], name).phrase).toBe('the sight of the grave knight');
+    const door = stress(15, 'deathsDoor' as Stress['reason']);
+    expect(stressSource(door, [door], name)).toEqual({ word: "DEATH'S DOOR", phrase: "Death's Door" });
+    // the hero's own doing is nobody's dread
+    const own = stress(3, 'attack');
+    expect(stressSource(own, [{ type: 'turnStart', actor: 'hero', turn: 5 }, own], name).phrase).toBe('dread');
+  });
+
+  it('tells Death\'s Door, a ruined limb and a plain wound apart', () => {
+    const door = stress(15, 'wound');
+    expect(stressSource(door, [{ type: 'deathsDoor', target: 'hero', entered: true }, door], name)).toEqual({ word: "DEATH'S DOOR", phrase: "Death's Door" });
+    const limb = stress(8, 'wound');
+    expect(stressSource(limb, [{ type: 'partDamaged', target: 'hero', part: 'armL', hp: 0, maxHp: 15, condition: 'mangled', previous: 'ok' }, limb], name).phrase).toBe('a limb ruined');
+    // only what happened since the last stress change counts
+    const later = stress(4, 'wound');
+    expect(stressSource(later, [{ type: 'deathsDoor', target: 'hero', entered: true }, door, later], name).phrase).toBe('a wound');
+  });
+
+  it('has words for every reason, and reads relief as relief', () => {
+    for (const reason of ['attack', 'critTaken', 'darkness', 'horror', 'gore', 'trap', 'curio', 'hunger', 'fleeFailed', 'fled', 'affliction', 'wound', 'item', 'event', 'relief', 'virtue', 'kill'] as const) {
+      const e = stress(reason === 'relief' || reason === 'kill' ? -4 : 4, reason);
+      const source = stressSource(e, [e], name);
+      expect(source.word).toMatch(/^[A-Z' ]+$/);
+      expect(source.phrase.length).toBeGreaterThan(3);
+      expect(stressLine(e, source)).toMatch(/^Stress [+−]4: .+\.$/);
+    }
+    expect(stressLine(stress(-4, 'kill'), stressSource(stress(-4, 'kill'), [], name))).toBe('Stress −4: a kill.');
+    expect(stressSource(stress(2, 'darkness'), [], name).word).toBe('THE DARK');
   });
 });

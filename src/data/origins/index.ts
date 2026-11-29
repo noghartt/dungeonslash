@@ -33,12 +33,16 @@ const SURVIVAL_RULES: readonly Omit<TacticRule, 'id'>[] = [
  * "otherwise attack".
  */
 const ORIGIN_RULES: Record<OriginId, readonly Omit<TacticRule, 'id'>[]> = {
-  /** Sword and board: the riposte for elites and bosses, the shield for an elite on its feet, the lunge past the front rank. */
+  /**
+   * Sword and board: the riposte for elites and bosses, the lunge past the front rank. No rule sends the shield
+   * bash at an elite: measured, a turn spent on a 6-damage bash with a one-in-four stun loses to a sword blow
+   * (level 4 against the executioner: 11% with the rule, 24% without; the grave knight and the Warden the same
+   * either way). The bash stays in the kit for players who want the stun.
+   */
   templar: [
     ...SURVIVAL_RULES,
     { enabled: true, when: [{ kind: 'enemyTier', tier: 'elite', present: true }, { kind: 'selfStatus', status: 'riposte', present: false }], do: { kind: 'skill', skillId: 'riposte_stance' } },
     { enabled: true, when: [{ kind: 'enemyTier', tier: 'boss', present: true }, { kind: 'selfStatus', status: 'riposte', present: false }], do: { kind: 'skill', skillId: 'riposte_stance' } },
-    { enabled: true, when: [{ kind: 'enemyStatus', who: 'target', status: 'stun', present: false }, { kind: 'enemyTier', tier: 'elite', present: true }], do: { kind: 'skill', skillId: 'shield_bash', prefer: 'elite' } },
     { enabled: true, when: [{ kind: 'enemyAtRank', rank: 2, present: true }], do: { kind: 'skill', skillId: 'lunge', prefer: 'lowestHp' } },
   ],
   /** Cleaver and pistol: the point-blank shot for what deserves it, a bullet for what hides in the back or is nearly done. */
@@ -50,15 +54,16 @@ const ORIGIN_RULES: Record<OriginId, readonly Omit<TacticRule, 'id'>[]> = {
     { enabled: true, when: [{ kind: 'enemyHpPct', who: 'target', op: 'lte', value: 35 }], do: { kind: 'skill', skillId: 'shoot', prefer: 'lowestHp' } },
   ],
   /**
-   * Dagger, catalyst and two books: the Rite when the head or the torso runs low (before the one vial), the
-   * Volley — paid in essence, it comes back — against a crowd, an elite or a boss, the dagger for the rest.
+   * Dagger, catalyst and two books: the Rite when the torso runs low, and a vial when the Rite has no charge left
+   * or it is the head (playtest: she died at Death's Door with four vials on the belt); the Volley — paid in
+   * essence, it comes back — against a crowd, an elite or a boss, the dagger for the rest.
    */
   occultist: [
     { enabled: true, when: [{ kind: 'selfDeathsDoor', present: true }], do: { kind: 'spell', spellId: 'rite_of_mending' } },
     { enabled: true, when: [{ kind: 'selfDeathsDoor', present: true }], do: { kind: 'item', baseId: 'blood_vial' } },
-    { enabled: true, when: [{ kind: 'selfDeathsDoor', present: true }], do: { kind: 'item', baseId: 'bandage' } },
     { enabled: true, when: [{ kind: 'selfPartHpPct', part: 'torso', op: 'lt', value: VITAL_PCT }], do: { kind: 'spell', spellId: 'rite_of_mending' } },
-    { enabled: true, when: [{ kind: 'selfPartHpPct', part: 'head', op: 'lt', value: VITAL_PCT }], do: { kind: 'spell', spellId: 'rite_of_mending' } },
+    { enabled: true, when: [{ kind: 'selfPartHpPct', part: 'torso', op: 'lt', value: VITAL_PCT }], do: { kind: 'item', baseId: 'blood_vial' } },
+    { enabled: true, when: [{ kind: 'selfPartHpPct', part: 'head', op: 'lt', value: VITAL_PCT }], do: { kind: 'item', baseId: 'blood_vial' } },
     { enabled: true, when: [{ kind: 'enemyCount', op: 'gte', value: 2 }], do: { kind: 'spell', spellId: 'ember_volley' } },
     { enabled: true, when: [{ kind: 'enemyTier', tier: 'elite', present: true }], do: { kind: 'spell', spellId: 'ember_volley' } },
     { enabled: true, when: [{ kind: 'enemyTier', tier: 'boss', present: true }], do: { kind: 'spell', spellId: 'ember_volley' } },

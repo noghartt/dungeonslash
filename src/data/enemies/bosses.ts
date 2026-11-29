@@ -247,7 +247,7 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'boss',
     tags: ['eldritch', 'cultist'],
     size: 2,
-    stats: { maxHp: 85, speed: 92, dodge: 0, critChance: 6, accuracy: 6, physDamage: 61, resistBleed: 100, resistOccult: 40, resistHoly: 30, resistFire: 30 },
+    stats: { maxHp: 80, speed: 92, dodge: 0, critChance: 6, accuracy: 6, physDamage: 68, resistBleed: 100, resistOccult: 40, resistHoly: 30, resistFire: 45 },
     scaling: { hpPct: 10, damagePct: 10 },
     parts: [
       bossPart('head', 'head', 'haloed head', 14, 9, 2, { vital: true, disablesSkills: ['enemy_saint_tears'] }),

@@ -775,6 +775,14 @@ export const FLEE_STRESS = 10;
 export const DEATH_FEE_PCT = 50;
 export const DEATH_FEE_MIN = 25;
 export const DEBT_PRICE_PCT = 10;
+/**
+ * contract-10 (ruling R7 of #907, softening the death debt): the share of banked gold the Gravedigger may take
+ * toward his fee at the moment of death, the share of every later income (deposits, sales) that goes to the debt
+ * while one is owed, and the most that can ever be owed (the rest is written off).
+ */
+export const DEATH_FEE_BANK_SHARE_PCT = 50;
+export const DEBT_REPAY_SHARE_PCT = 50;
+export const DEBT_CAP = 300;
 
 /** GDD §7.1 stash: 10 wide, 12 rows, +4 rows per Vault upgrade up to 40 rows. */
 export const STASH_WIDTH = 10;

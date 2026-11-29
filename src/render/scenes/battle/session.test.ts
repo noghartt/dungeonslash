@@ -165,7 +165,13 @@ describe('battle session', () => {
     expect(route.peek().screen).not.toBe('battle');
     expect(phase.peek()).toBe(want.some((e) => e.type === 'combatEnd' && e.outcome === 'victory') ? 'room' : 'death');
     expect(battle.outcome.value).toBe(want.find((e) => e.type === 'combatEnd')?.type === 'combatEnd' ? (want.find((e) => e.type === 'combatEnd') as { outcome: string }).outcome : null);
-    expect(battle.log.value.filter((l) => l.tone !== 'system').map((l) => l.text)).toEqual(want.flatMap((e) => (e.type === 'log' ? [e.text] : [])));
+    expect(battle.log.value.filter((l) => l.tone !== 'system' && !l.tally).map((l) => l.text)).toEqual(want.flatMap((e) => (e.type === 'log' ? [e.text] : [])));
+    // every gain of stress is accounted for in the log, with its amount and its source
+    const gains = want.flatMap((e) => (e.type === 'stress' && e.delta > 0 ? [e.delta] : []));
+    const tallies = battle.log.value.filter((l) => l.tally);
+    expect(gains.length).toBeGreaterThan(0);
+    expect(tallies.map((l) => l.text.replace(/:.*/, ''))).toEqual(gains.map((d) => `Stress +${d}`));
+    for (const l of tallies) expect(l.text).toMatch(/^Stress \+\d+: [a-zA-Z' ]{4,}\.$/);
   });
 
   it('never asks for the next action while one is playing, and shows the sim state whenever it rests', () => {
@@ -297,6 +303,45 @@ describe('battle session', () => {
     } finally {
       battle.readEscalation = original;
     }
+  });
+
+  it('the presented turn never runs backwards: across pauses, skips, orders and failed flights', () => {
+    const stage = enter(fightState('templar', ['mimic'], 5));
+    battle.setSpeed(4);
+    let last = 0;
+    let step = 0;
+    const seen = new Set<number>();
+    const look = (what: string): void => {
+      const turn = battle.view.peek()?.turn ?? last;
+      expect(turn, `${what} at step ${step}`).toBeGreaterThanOrEqual(last);
+      // what is shown is never ahead of the sim either
+      const live = gameStore.get().run?.room?.combat?.turn;
+      if (live !== undefined) expect(turn).toBeLessThanOrEqual(live);
+      last = turn;
+      seen.add(turn);
+    };
+    play(stage, {
+      max: 40000,
+      each: (n) => {
+        step = n;
+        look('playing');
+        if (n % 97 === 40) {
+          battle.setPaused(true);
+          look('paused');
+          if (n % 2 === 0) battle.skip();
+          look('skipped');
+          battle.command({ kind: 'flee' });
+          look('flee ordered');
+          for (let i = 0; i < 5; i++) battle.update(STEP);
+          look('still paused');
+          battle.setPaused(false);
+        }
+      },
+    });
+    expect(stage.events().some((e) => e.type === 'turnSkipped' && e.reason === 'fleeFailed')).toBe(true);
+    expect(last).toBeGreaterThan(8);
+    // every action was shown under its own number
+    for (let turn = 1; turn <= last; turn++) expect(seen.has(turn), `turn ${turn} was shown`).toBe(true);
   });
 
   it('waits while another screen covers the battle', () => {

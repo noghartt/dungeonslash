@@ -31,7 +31,13 @@ export async function run(t) {
   t.step('the countdown');
   await advanceUntil(t, async () => t.exists('battle-escalation'), { step: 200, label: 'the tag appears' });
   const soon = await t.eval(() => ({ ...document.querySelector('[data-testid="battle-escalation"]').dataset, text: document.querySelector('[data-testid="battle-escalation"]').textContent }));
-  t.assert(soon.state === 'soon' && /^in [123]$/.test(soon.text), `countdown: ${JSON.stringify(soon)}`);
+  // a fuse of the hero's own turns, no number beside the counter of everybody's actions; the log says it in words
+  t.assert(soon.state === 'soon' && soon.text === 'Patience' && Number(soon.left) === 5, `countdown: ${JSON.stringify(soon)}`);
+  const pips = await t.eval(() => [document.querySelectorAll('[data-testid="battle-escalation"] .bt-esc__pip').length, document.querySelectorAll('[data-testid="battle-escalation"] .bt-esc__pip--left').length]);
+  t.assert(pips[0] === 5 && pips[1] === 5, `five pips, five left: ${pips}`);
+  const said = await t.eval(() => [...document.querySelectorAll('[data-testid="battle-log"] .bt-log__line')].map((e) => e.textContent).filter((x) => /grows restless/.test(x)));
+  t.assert(said.length === 1 && /In 5 of your turns/.test(said[0]), `the log announces the countdown once: ${JSON.stringify(said)}`);
+  await advanceUntil(t, async () => Number(await t.eval(() => document.querySelector('[data-testid="battle-escalation"]')?.dataset.left)) <= 3, { step: 100, label: 'the fuse burns' });
   await t.hover('battle-escalation');
   await t.screenshot('countdown');
 
@@ -46,7 +52,7 @@ export async function run(t) {
   t.assert(banner && /loses patience/.test(banner.text), `the banner: ${JSON.stringify(banner)}`);
   await t.screenshot('begins');
   const tag = await t.eval(() => ({ ...document.querySelector('[data-testid="battle-escalation"]').dataset, text: document.querySelector('[data-testid="battle-escalation"]').textContent }));
-  t.assert(tag.state === 'active' && tag.text === '+10%' && tag.bonus === '10', `the tag: ${JSON.stringify(tag)}`);
+  t.assert(tag.state === 'active' && tag.text === 'All blows +10%' && tag.bonus === '10', `the tag: ${JSON.stringify(tag)}`);
   for (let i = 0; i < 600; i++) {
     await t.eval(() => window.__ds.stage.advance(100));
     const now = await t.eval(() => document.querySelector('[data-testid="battle-escalation"]')?.dataset.bonus);
@@ -55,5 +61,5 @@ export async function run(t) {
   await t.hover('battle-escalation');
   await t.screenshot('later');
   const later = await t.eval(() => document.querySelector('[data-testid="battle-escalation"]')?.textContent);
-  t.assert(/^\+[2-9]0%$/.test(later ?? ''), `the bonus grew: ${later}`);
+  t.assert(/^All blows \+[2-9]0%$/.test(later ?? ''), `the bonus grew: ${later}`);
 }
