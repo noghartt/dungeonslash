@@ -12,7 +12,6 @@ import { prepareOutDir } from './lib/outdir.mjs';
 import { Canvas, imageStats, scaleNearest } from './lib/image.mjs';
 import { checkBurial, checkDeath, checkEvents, checkState, collectItems, diffLedger, ledger } from './lib/sim-invariants.mjs';
 import { createSimLoader } from './lib/sim-loader.mjs';
-import { classify } from './lib/expedition-classify.mjs';
 import { launchBrowser, watchPage } from './lib/browser.mjs';
 import { Driver } from './lib/driver.mjs';
 import { ORIGINS, TIERS, archetypeProblems, buildHero } from './lib/sim-archetypes.mjs';
@@ -271,12 +270,12 @@ await check('sim:fuzz validates its arguments and turns a stub thrown by an env 
   const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '2'], { env: { MINI_BUG: 'ni_validate' } });
   must(r.code === 3 && r.out.includes('area not implemented: sim/body.validateBody'), r.out);
 });
-await check('sim:expeditions reports the funnel, reads ```expedition-targets, and fails --strict / on a stuck bot / without a bot', async () => {
+await check('sim:expeditions is a REPORTER of the sim\'s measureExpeditions: table, ```expedition-targets bands, --strict, usage errors', async () => {
   const r = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '12', '--scenarios', 'first,veteran']);
-  must(r.code === 0 && /survive/.test(r.out) && /deaths by class/.test(r.out) && /sim:expeditions ok/.test(r.out), r.out);
+  must(r.code === 0 && /survived/.test(r.out) && /via measureExpeditions/.test(r.out) && /sim:expeditions ok/.test(r.out), r.out);
   const j = json(`${OUT}/sim/expeditions.json`);
-  must(j.summary.length === 2 && j.summary[0].n === 48 && j.summary[0].perOrigin.templar.n === 12 && j.runs.length === 96, 'expeditions.json shape');
-  must(j.summary[0].reachedBoss > 0 && j.summary[0].killedBoss > 0 && j.summary[0].tier === 'first' && j.summary[1].tier === 'veteran', 'the mini bot reaches and kills the boss');
+  must(j.summary.length === 2 && j.summary[0].n === 48 && j.summary[0].scenario === 'first' && j.summary[1].scenario === 'veteran' && j.summary[0].byOrigin.templar.n === 12, 'expeditions.json shape');
+  must(j.summary[0].reachedBoss > 0 && j.summary[0].killedBoss > 0, 'the mini bot reaches and kills the boss');
   const f = `${OUT}/world.md`;
   writeFileSync(f, '```expedition-targets\n[{"scenario":"first","survived":[0,0.1],"note":"custom bad band"}]\n```\n');
   const t = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--scenarios', 'fresh', '--targets', f, '--strict']);
@@ -284,39 +283,10 @@ await check('sim:expeditions reports the funnel, reads ```expedition-targets, an
   writeFileSync(f, '```expedition-targets\n[{"tier":"fresh","survive":[0,0.1]}]\n```\n'); // the old names keep working
   const old = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--scenarios', 'first', '--targets', f, '--strict']);
   must(old.code === 1 && /survived HIGH/.test(old.out), old.out);
-  // a death on ENTERING a room (run.room is cleared by die()) is attributed to that room, read from the roomEntered event
-  const ent = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--scenarios', 'first', '--out', `${OUT}/sim-entry`], { env: { MINI_BUG: 'entry_death' } });
-  must(ent.code === 0, ent.out);
-  const je = json(`${OUT}/sim-entry/expeditions.json`);
-  const dead = je.runs.filter((r) => r.outcome === 'dead');
-  must(dead.length === je.runs.length && dead.every((r) => r.entry?.roomType === 'boss' && r.reachedBoss === true && r.rooms === 2 && r.deathClass === 'hazard'), `fatal entries must be attributed to the room entered: ${JSON.stringify(dead.slice(0, 2))}`);
-  // ...and a death on entering a STANDARD room is a hazard, not "a healthy hero deathblown in a fight" (#796)
-  const entc = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--scenarios', 'first', '--out', `${OUT}/sim-entry2`], { env: { MINI_BUG: 'entry_death_combat' } });
-  const jc = json(`${OUT}/sim-entry2/expeditions.json`);
-  must(entc.code === 0 && jc.runs.every((r) => r.outcome !== 'dead' || (r.entry?.roomType === 'combat' && r.deathClass === 'hazard')) && jc.summary[0].deathClasses.healthy === 0, `entry deaths into standard rooms are hazards: ${JSON.stringify(jc.summary[0].deathClasses)}`);
-  const stuck = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '2', '--scenarios', 'first', '--max-steps', '5']);
-  must(stuck.code === 1 && /exceeded 5 bot actions/.test(stuck.out), stuck.out);
-  must((await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '2'], { env: { MINI_BUG: 'no_bot' } })).code === 2, 'no bot → usage error');
-  for (const bad of [['--runs', '0'], ['--scenarios', 'god'], ['--origins', 'bard'], ['--policy', '[1]'], ['--policy', '{bad']]) must((await sh(['scripts/sim-expeditions.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
-  const inv = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '6', '--scenarios', 'first', '--check'], { env: { MINI_BUG: 'nan' } });
-  must(inv.code === 1 && /NaN/.test(inv.out), '--check must surface invariant violations:\n' + inv.out);
-});
-await check('expedition death classes: greed, overreach (standard room above the hero\'s tier, #904), healthy, hurt, boss, elite, hazard', () => {
-  const fight = { action: 'advanceCombat' }, enter = { action: 'moveTo' };
-  const e = (o) => ({ hpPct: 0.9, light: 80, starving: false, level: 4, depth: 1, roomType: 'combat', ...o });
-  const eq = (got, want, why) => must(got === want, `${why}: got ${got}, want ${want}`);
-  eq(classify(e({}), fight), 'healthy', 'a healthy level-4 hero in a depth-1 standard room');
-  eq(classify(e({ hpPct: 0.6 }), fight), 'hurt', 'a hurt hero in a standard room');
-  eq(classify(e({ hpPct: 0.3 }), fight), 'greed', 'pushing on while badly hurt');
-  eq(classify(e({ light: 10 }), fight), 'greed', 'in the dark');
-  eq(classify(e({ depth: 2, level: 4 }), fight), 'overreach', 'level 4 in a depth-2 standard room (intended level band 5–8)');
-  eq(classify(e({ depth: 2, level: 5 }), fight), 'healthy', 'level 5 is inside depth 2\'s band');
-  eq(classify(e({ depth: 2, level: 4, roomType: 'elite' }), fight), 'overreach', 'an elite room above the tier');
-  eq(classify(e({ depth: 3, level: 8 }), fight), 'overreach', 'level 8 in a depth-3 room (band 9–12)');
-  eq(classify(e({ depth: 2, level: 4, roomType: 'boss' }), fight), 'boss', 'bosses are bosses, not overreach');
-  eq(classify(e({ depth: 2, level: 4 }), enter), 'hazard', 'dying on entry is a hazard');
-  eq(classify(e({ roomType: 'trap' }), fight), 'hazard', 'a trap room');
-  eq(classify(null, fight), 'unknown', 'no entry');
+  const ok = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--seeds', '10', '--scenarios', 'first', '--policy', '{"x":1}']);
+  must(ok.code === 0, ok.out);
+  must((await sh(['scripts/sim-expeditions.mjs', '--sim-root', 'scripts/fixtures/sim-nothing', '--runs', '2'])).code === 2, 'a sim without measureExpeditions is a usage error');
+  for (const bad of [['--runs', '0'], ['--seeds', 'x'], ['--scenarios', 'god'], ['--policy', '[1]'], ['--policy', '{bad']]) must((await sh(['scripts/sim-expeditions.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
 });
 await check('sim:balance validates numeric axes and demands events when keepEvents is set', async () => {
   for (const bad of [['--fights', '0'], ['--depths', ''], ['--kinds', 'combat,fun'], ['--light', '500'], ['--tiers', '']]) must((await sh(['scripts/sim-balance.mjs', ...MINI, ...bad])).code === 2, `${bad} should be a usage error`);
