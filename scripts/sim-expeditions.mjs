@@ -54,7 +54,12 @@ try {
   const { targets, source } = loadExpeditionTargets(values.targets);
   ensureOutDir(values.out);
   const t0 = Date.now();
-  for (const scenario of scenarios) results.push(mod.measureExpeditions({ seeds, scenario, seed0, policy }));
+  // per-expedition records (sim-world's `onRun`, when the sim provides it): death classes per origin and a full dump in expeditions.json
+  const runRecords = {};
+  for (const scenario of scenarios) {
+    const recs = (runRecords[scenario] = []);
+    results.push(mod.measureExpeditions({ seeds, scenario, seed0, policy, onRun: (r) => recs.push(r) }));
+  }
   const rows = [];
   const summary = [];
   for (const st of results) {
@@ -77,9 +82,16 @@ try {
   table(['scenario', 'n', 'survived', 'reached boss', 'killed boss', 'depth 2', 'extracted from d2', 'rooms', 'deaths', 'band'], rows);
   console.log('');
   table(['scenario', 'origin', 'n', 'survived', 'killed boss'], results.flatMap((st) => Object.entries(st.byOrigin ?? {}).map(([o, v]) => [st.scenario, o, v.n, pct(v.n ? v.survived / v.n : 0, 0), pct(v.n ? v.killedBoss / v.n : 0, 0)])));
+  for (const st of results) {
+    const recs = (runRecords[st.scenario] ?? []).filter((r) => r.outcome === 'dead' && r.deathClass);
+    if (!recs.length) continue;
+    const classes = [...new Set(recs.map((r) => r.deathClass))].sort();
+    console.log('');
+    table([`${st.scenario}: deaths by class`, ...classes, 'deaths'], [...new Set(recs.map((r) => r.origin))].sort().map((o) => { const rs = recs.filter((r) => r.origin === o); return [o, ...classes.map((k) => rs.filter((r) => r.deathClass === k).length), rs.length]; }));
+  }
   for (const st of results) if (st.underLevelledDeaths !== undefined) console.log(c.dim(`${st.scenario}: underLevelledDeaths ${st.underLevelledDeaths} (information only, not judged: #996)`));
   for (const st of results) console.log(c.dim(`${st.scenario}: causes ${JSON.stringify(st.deathCauses ?? {})} · rooms ${JSON.stringify(st.deathRooms ?? {})}`));
-  writeFileSync(join(values.out, 'expeditions.json'), JSON.stringify({ seeds, seed0, policy, targetsSource: source, summary, warnings }, null, 2));
+  writeFileSync(join(values.out, 'expeditions.json'), JSON.stringify({ seeds, seed0, policy, targetsSource: source, summary, warnings, runs: runRecords }, null, 2));
 } catch (e) {
   if (isNotImplemented(e)) {
     console.log(c.yellow(`sim:expeditions: area not implemented: ${String(e.message).replace(/^not implemented:\s*/, '')}`));
