@@ -84,6 +84,19 @@ export function buildVillageNotices(state: GameState): VillageNotice[] {
     }
   }
 
+  // post-MVP flea market (ADR 0032): what the board did while the hero was away (until read at the market)
+  const report = state.village.market?.report;
+  if (report && !report.seen) {
+    const total = report.sold.reduce((n, x) => n + x.price, 0);
+    notices.push({
+      id: 'flea',
+      tone: report.sold.length ? 'ok' : 'info',
+      text: report.sold.length ? `Flea board: ${report.sold.length} sold for ${total}g` : `Flea board: no buyers (${report.unsold} unsold)`,
+      detail: 'Sold while you were away: see the Pale Market',
+      building: 'market',
+    });
+  }
+
   if (h) {
     // 3. Untreated lasting wounds / Death's Door (timed conditions like deathsDoorRecovery are shown as chips)
     const untreated = h.body.wounds.filter((w) => !w.treated && !isTimedCondition(w)).length;

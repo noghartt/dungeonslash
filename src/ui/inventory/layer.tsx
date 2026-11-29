@@ -12,6 +12,7 @@
 import { signal } from '@preact/signals';
 import { createContext, render } from 'preact';
 import { useContext, useEffect, useRef } from 'preact/hooks';
+import { isAction } from '../../app/input/bindings';
 import { gameStore, state } from '../../app/store';
 import { findItem } from '../../sim/inventory';
 import { baseOf } from '../../sim/items';
@@ -25,6 +26,7 @@ import { CELL } from './icon-source';
 import { ItemArt } from './item-tile';
 import { ContextMenu, DiscardConfirm, SplitPicker, closeMenu, discardRequest, menu } from './menu';
 import { reasonText } from './labels';
+import { installInventoryPad, openItemMenuAt } from './pad';
 import './inventory.css';
 
 function Ghost() {
@@ -106,9 +108,9 @@ function useKeys(): void {
       if (e.pointerType === 'touch') onMove(e);
     };
     const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Shift') compareHeld.value = true;
+      if (isAction(e, 'compare')) compareHeld.value = true;
       if (drag.peek() || typing(e) || document.querySelector('.ds-modal')) return;
-      if (e.key === 'Escape') {
+      if (isAction(e, 'back')) {
         if (menu.peek()) {
           closeMenu();
           e.stopPropagation();
@@ -121,21 +123,21 @@ function useKeys(): void {
       if (!id || e.ctrlKey || e.metaKey || e.altKey) return;
       const found = findItem(gameStore.get(), id);
       if (!found) return;
-      const key = e.key.toLowerCase();
-      if (key === 'r') inv.rotate(id);
-      else if (key === 'e') {
+      if (isAction(e, 'rotate')) inv.rotate(id);
+      else if (isAction(e, 'equipItem')) {
         if (found.location.kind === 'equip') inv.unequip(found.location.slot);
         else if (found.location.kind === 'scroll') inv.unprepare(found.location.index);
         else inv.equip(id);
-      } else if (key === 'q') inv.quickMove(id);
-      else if (key === ' ' && found.item.contents) openContainer(id, pointerView.peek());
-      else if (key === 'delete' || key === 'backspace') discardRequest.value = id;
+      } else if (isAction(e, 'quickMove')) inv.quickMove(id);
+      else if (isAction(e, 'openContainer') && found.item.contents) openContainer(id, pointerView.peek());
+      else if (isAction(e, 'discard')) discardRequest.value = id;
+      else if (isAction(e, 'itemMenu')) openItemMenuAt(id);
       else return;
       e.preventDefault();
       hideTooltip();
     };
     const onKeyUp = (e: KeyboardEvent): void => {
-      if (e.key === 'Shift') compareHeld.value = false;
+      if (isAction(e, 'compare')) compareHeld.value = false;
     };
     const onBlur = (): void => {
       compareHeld.value = false;
@@ -151,6 +153,8 @@ function useKeys(): void {
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('blur', onBlur);
+      // a held compare (key or pad button) never outlives the layer
+      compareHeld.value = false;
     };
   }, []);
 }
@@ -161,11 +165,12 @@ const InsideLayer = createContext(false);
 /** The layer itself (normally mounted by `useInventoryLayer`). */
 export function InventoryLayer() {
   useKeys();
+  useEffect(() => installInventoryPad(), []);
   // read the state so open windows / menus follow every commit
   void state.value;
   return (
     <InsideLayer.Provider value={true}>
-    <div class="inv-layer" data-testid="inv-layer">
+    <div class="inv-layer" data-testid="inv-layer" data-compare={compareHeld.value ? 'true' : 'false'}>
       <ContainerWindows />
       <ContextMenu />
       <DiscardConfirm />
@@ -202,6 +207,7 @@ function resetTransient(): void {
   openContainers.value = [];
   hoveredItem.value = null;
   pointedItem.value = null;
+  compareHeld.value = false;
 }
 
 /**

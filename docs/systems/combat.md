@@ -811,6 +811,12 @@ multiply every creature of a tier; `EnemyDef.scaling` adds HP and damage per lev
 
 Additive changes to the shared contract made by sim-combat:
 
+* Post-MVP item durability (ADR 0031, `src/sim/combat/wear.ts`): the hero's gear wears by fixed amounts (no rolls):
+  1 per skill used from a held item, 1 per landed physical blow to each armour piece / shield covering the hit part,
+  1 to a held shield when a guard soaks a blow, plus `wearGear` effects. Crossing *worn* (below 25 %: ×0.9 damage
+  through `heroUse`, ×0.9 armour) or *broken* (0: the item gives nothing, a broken weapon disarms, ADR 0024) emits
+  `itemWorn` and a log line and recomputes the hero (`refreshHero`). `skillSources` and `mainGrip` skip broken items.
+
 * `CombatState.tally?: CombatTally` (`src/sim/types.ts`): the bookkeeping the engine needs between `next()`
   calls — stress and wound ids at the start (for `CombatResult`), the torch clock, flee attempts,
   `heroLayers` (the hero's uncollapsed stat layers) and `heroBlind` (the Blind penalty inside them).
@@ -1012,7 +1018,7 @@ condition.
 
 | id | target | acc | cd | effects |
 |---|---|---|---|---|
-| `enemy_rusty_slash` | one enemy, rank 1 | 85 | – | 4–7 slash; light bleed 3t 20% |
+| `enemy_rusty_slash` | one enemy, rank 1 | 85 | – | 4–7 slash; light bleed 3t 20%; wear gear 1 |
 | `enemy_shield_shove` | one enemy, rank 1 | 85 | 3 | 2–4 blunt; stun 1t 20% |
 | `enemy_bone_arrow` | one enemy, any rank (from rank 2/3/4) | 82 | – | 4–7 pierce |
 | `enemy_aimed_shot` | one enemy, any rank (from rank 2/3/4) | 80 | 3 | called head ×4; 6–10 pierce |
@@ -1027,7 +1033,7 @@ condition.
 | `enemy_bone_mend` | one ally, any rank | – | 3 | heal 8–12 |
 | `enemy_raise_dead` | self | – | 5 | consumes a corpse; summon skeleton_soldier |
 | `enemy_grave_cleave` | one enemy, rank 1 | 85 | – | 9–13 slash; light bleed 3t 30% |
-| `enemy_crushing_blow` | one enemy, rank 1 | 80 | 3 | 12–17 blunt (pierce 30%); stun 1t 30%; fracture 25% |
+| `enemy_crushing_blow` | one enemy, rank 1 | 80 | 3 | 12–17 blunt (pierce 30%); stun 1t 30%; fracture 25%; wear gear 3 |
 | `enemy_shield_wall` | self | – | 3 | guard 1t (50); riposte 1t (70) |
 | `enemy_deathly_presence` | one enemy, any rank | – | 4 | 9–12 stress |
 | `enemy_sacrificial_knife` | one enemy, rank 1 | 85 | – | 5–8 slash; light bleed 3t 40% |
@@ -1064,7 +1070,7 @@ condition.
 | `enemy_gnashing` | 3 random hits, rank 1 | 85 | – | 4–6 pierce; light bleed 3t 30% |
 | `enemy_tentacle_lash` | one enemy, rank 1–2 | 85 | – | 7–10 slash; light bleed 3t 30% |
 | `enemy_choir_dirge` | all enemies, any rank | – | 4 | 8–11 stress |
-| `enemy_swallow` | one enemy, rank 1 | 78 | 4 | 11–15 blunt; stun 1t 30%; stress +4 |
+| `enemy_swallow` | one enemy, rank 1 | 78 | 4 | 11–15 blunt; stun 1t 30%; stress +4; wear gear 2 |
 | `enemy_discord` | one enemy, any rank | – | 4 | shocked 2t 70%; blind 2t 50%; stress +5 |
 | `enemy_crescendo` | all enemies, any rank | 95 | 4 | 8–11 occult; stress +5 |
 | `enemy_censer_swing` | one enemy, rank 1 | 85 | – | 8–12 blunt; burn 2t 40% |
@@ -1090,7 +1096,7 @@ condition.
 | `enemy_wedding_feast` | one enemy, rank 1 | 82 | 4 | 12–16 pierce; heal 8–12 (self); heavy bleed 40%; stress +5 |
 | `enemy_mimic_chomp` | one enemy, rank 1 | 85 | – | called arm ×4; 9–13 pierce (sever +20%); light bleed 3t 40% |
 | `enemy_mimic_tongue` | one enemy, rank 1–2 | 85 | 3 | 5–8 blunt; stun 1t 35% |
-| `enemy_mimic_spit` | one enemy, any rank | 88 | 3 | 5–8 blight; blight 3t ×2 60% |
+| `enemy_mimic_spit` | one enemy, any rank | 88 | 3 | 5–8 blight; blight 3t ×2 60%; wear gear 3 (armour and weapon) |
 | `enemy_thrall_strike` | one enemy, rank 1 | 88 | – | 5–8 slash |
 | `enemy_thrall_shove` | one enemy, rank 1 | 85 | 3 | 3–5 blunt; stun 1t 25% |
 

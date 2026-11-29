@@ -27,6 +27,7 @@ import { applyEffects, newEnv } from './effects';
 import { stowOrDrop } from './loot';
 import { springTrap } from './rooms';
 import { companyAtExtraction, companyHome, companyWhenHeroFalls, feedCompany, hasCompany, payWages } from '../party';
+import { isPermadeath } from './permadeath';
 
 /** XP for every room left: 18 × depth (with sim-combat's XP_MULT 4 on fights) — a depth-1 clear brings a new hero to about level 3 by the boss (ruling #801). */
 export const ROOM_XP_PER_DEPTH = 18;
@@ -408,6 +409,7 @@ export function die(state: GameState, cause: DeathCause): RunEvent[] {
   for (const i of flatten(lost)) if (i.baseId === 'gold_coins') coins += i.stack;
   for (const row of t.items) events.push({ type: 'itemLost', baseId: row.baseId, count: row.count, reason: 'death' });
   if (coins > 0) events.push({ type: 'gold', delta: -coins, reason: 'lost' });
+  if (isPermadeath(state)) return dieForGood(state, run, cause, coins, t, events);
   // a negative trauma from the ordeal (ADR 0007)
   const ctx = genCtx(state);
   const before = [...hero.mind.traumas];
@@ -488,6 +490,25 @@ export function die(state: GameState, cause: DeathCause): RunEvent[] {
   return events;
 }
 
+/**
+ * Permadeath (ADR 0028): nobody comes. No patch-up, no fee, no debt, no burial kit, no trauma: the hero stays where
+ * he fell and the hunt is over (`returnToVillage` refuses; the app erases the save and records the Graveyard).
+ */
+function dieForGood(state: GameState, run: RunState, cause: DeathCause, coins: number, t: Tally, events: RunEvent[]): RunEvent[] {
+  events.push({ type: 'log', text: 'No one comes down for you. The dead stay dead.', tone: 'death' });
+  heroOf(state).statuses = [];
+  run.room = null;
+  run.status = 'dead';
+  run.ended = { outcome: 'dead', cause };
+  state.meta.deaths += 1;
+  // ADR 0030: the company breaks all the same; the Graveyard only keeps the hero, the last screen says who got out
+  const company = companyWhenHeroFalls(state, events);
+  const s = summary(state, 'dead', coins, t, { cause, permadeath: true, ...(company.length > 0 ? { company } : {}) });
+  state.lastRun = s;
+  events.push({ type: 'died', cause, summary: s });
+  return events;
+}
+
 // --- descend / return -------------------------------------------------------------------------------------------
 
 export function descend(state: GameState): Result<RunEvent[]> {
@@ -509,6 +530,7 @@ export function returnToVillage(state: GameState): Result {
   const run = state.run;
   if (!run) return fail('not_in_run');
   if (run.status !== 'dead' && run.status !== 'extracted') return fail('invalid', 'the expedition is not over');
+  if (run.status === 'dead' && isPermadeath(state)) return fail('invalid', 'the dead stay dead (permadeath)');
   const hero = heroOf(state);
   bankCarriedCoins(state);
   for (const item of [...carriedItems(hero), ...gridItems(state.village.stash)]) {

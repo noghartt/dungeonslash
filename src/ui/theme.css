@@ -1643,3 +1643,92 @@ html.inv-dragging * {
   -webkit-user-select: none !important;
   touch-action: none !important;
 }
+
+/* ============================================================== focus ring + key hints (ADR 0033) */
+/* The keyboard / gamepad focus: a gilt line in a void outline with iron corner studs, drawn by <FocusRing/> over
+   the focused element (only in keyboard or pad modality). Above modals and the inventory layer, below tooltips. */
+.ds-focus-ring {
+  position: absolute;
+  z-index: 90;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 1px var(--ds-void),
+    inset 0 0 0 2px var(--ds-gold),
+    inset 0 0 0 3px var(--ds-void);
+}
+.ds-focus-ring__stud {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  background: var(--ds-bone-bright);
+  box-shadow: 0 0 0 1px var(--ds-void);
+}
+.ds-focus-ring__stud--tl { left: 0; top: 0; }
+.ds-focus-ring__stud--tr { right: 0; top: 0; }
+.ds-focus-ring__stud--bl { left: 0; bottom: 0; }
+.ds-focus-ring__stud--br { right: 0; bottom: 0; }
+/* the pad walks cells under items: a focused cell never blocks the pointer over its item */
+.inv-cell:focus,
+.inv-item:focus,
+[data-drop]:focus,
+.ds-tree__hit:focus:not(:focus-visible),
+.ds-scroll[tabindex]:focus { outline: none; }
+.ds-keyhint--pad {
+  vertical-align: middle;
+}
+
+/* ============================================================== settings: controls (ADR 0033) */
+.ds-controls {
+  gap: 3px;
+}
+.ds-controls__head,
+.ds-controls__row {
+  display: grid;
+  grid-template-columns: 150px 58px 58px 12px 40px 40px;
+  align-items: center;
+  column-gap: 4px;
+}
+.ds-controls__head {
+  padding-right: 8px;
+}
+.ds-controls__dev {
+  grid-column: span 2;
+  text-align: center;
+}
+.ds-controls__dev--pad {
+  grid-column: 5 / span 2;
+}
+.ds-controls__list {
+  height: 214px;
+  padding-right: 4px;
+}
+.ds-controls__group + .ds-controls__group {
+  margin-top: 4px;
+}
+.ds-controls__title {
+  color: var(--ds-parchment);
+  margin-bottom: 1px;
+}
+.ds-controls__row {
+  min-height: 14px;
+}
+.ds-controls__name {
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ds-bind {
+  min-width: 0;
+  height: 13px;
+  padding: 0 2px;
+}
+.ds-controls__note {
+  min-height: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ds-controls__foot {
+  margin-top: 4px;
+}
+.ds-capture__ask {
+  margin: 0 0 4px;
+}

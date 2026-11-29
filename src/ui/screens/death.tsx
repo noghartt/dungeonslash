@@ -21,6 +21,7 @@ import { deathFeeText, afflictionName, conditionName, deathLine, dungeonName, pl
 import { stakeOf, summaryRows } from '../run/model';
 import { Haul } from '../run/summary';
 import { CompanyFates } from '../company/strip';
+import { isFallen } from '../../sim/run/permadeath';
 import '../run/run.css';
 
 registerScene('death', () => new DeathScene());
@@ -33,8 +34,52 @@ function traumaText(id: Parameters<typeof getTraumaDef>[0]): string {
   }
 }
 
+/**
+ * Permadeath (ADR 0028): the hunt is over. No pouch, no scars, no bill: what was lost, the line for the Graveyard,
+ * and the way out to the title. Test ids: `death-permadeath`, `death-epitaph`, `death-bury`.
+ */
+function FallenScreen() {
+  const s = state.value;
+  const last = s.lastRun;
+  const hero = s.hero;
+  return (
+    <div class="ds-screen death-screen death-screen--fallen" data-testid="death-permadeath">
+      <h1 class="ds-display ds-blood death-title" data-testid="death-title">
+        You Died
+      </h1>
+      {last && (
+        <p class="death-cause ds-prose" data-testid="death-cause" data-cause={last.cause ?? ''}>
+          {`${deathLine(last.cause, last.killer)}. ${dungeonName(last.dungeon)}, level ${last.depth}.`}
+        </p>
+      )}
+      <p class="death-fallen ds-prose" data-testid="death-epitaph">
+        {`No one comes down for ${hero?.name ?? 'you'}. The dead stay dead.`}
+      </p>
+      {last && (
+        <div class="death-body death-body--fallen">
+          <section class="death-col">
+            <h3 class="death-h">Left below, forever</h3>
+            <Haul rows={summaryRows(last.items)} testid="death-lost" tone="lost" empty="You carried nothing worth taking." max={12} />
+            <p class="death-line" data-testid="death-gold" data-gold={last.gold}>
+              {`${last.itemsValue} gold in goods${last.gold ? ` and ${last.gold} coins` : ''}, lost to the dark.`}
+            </p>
+          </section>
+        </div>
+      )}
+      <CompanyFates fates={last?.company} testid="death-company" />
+      <p class="death-kept ds-dim">
+        {`${hero ? `${hero.name}, level ${hero.level}, ` : ''}is laid in the Graveyard. The hunt is over and the save is gone. ${last ? `${plural(last.counters.roomsCleared, 'room')} walked, ${plural(last.counters.kills, 'kill')}.` : ''}`}
+      </p>
+      <Button testid="death-bury" variant="danger" size="large" class="death-return" onClick={() => game.buryHero()}>
+        Rest in the dark
+      </Button>
+    </div>
+  );
+}
+
 export function DeathScreen(_props: ScreenProps) {
   const s = state.value;
+  if (s.lastRun?.permadeath || isFallen(s)) return <FallenScreen />;
   const last = s.lastRun;
   const hero = s.hero;
   const pouch = hero ? stakeOf(hero) : null;

@@ -18,6 +18,8 @@ import { genCtx, heroOf, statsOf, xpHero } from './hero';
 export const RESOLVED_ROOM_XP_PER_DEPTH = 14;
 import { addToRoomLoot, safeRollLoot } from './loot';
 import { startFight } from './fight';
+import { wearHeroGear } from './wear';
+import { WEAR } from '../../data/items';
 import { die, performExtract } from './flow';
 import { fail, ok } from '../village/util';
 import { restCompany } from '../party';
@@ -108,6 +110,15 @@ function mimicEncounter(depth: number): EncounterInstance {
   return { encounterId: 'special_mimic', enemies: [{ id: 'mimic', rank: 1, level: depth }] };
 }
 
+/**
+ * post-MVP durability (ADR 0031): a trap that catches the hero — sprung unseen, or a failed disarm / edge past of a
+ * detected one (both report `trapSprung` with `avoided: false`) — bites into every armour piece he wears.
+ */
+export function trapWear(state: GameState, avoided: boolean, env: EffectEnv): void {
+  if (avoided || env.dead || !state.hero) return;
+  wearHeroGear(state.hero, WEAR.trap, env.events);
+}
+
 /** An undetected trap goes off as the hero walks in (`_sprung`, an AGI reflex save). */
 export function springTrap(state: GameState): RunEvent[] {
   const run = state.run as RunState;
@@ -125,6 +136,7 @@ export function springTrap(state: GameState): RunEvent[] {
   }
   const r = resolveChoice(state, choice, env);
   env.events.splice(1, 0, { type: 'trapSprung', detected: false, avoided: r.success });
+  trapWear(state, r.success, env);
   return settle(state, env, 'done');
 }
 
@@ -230,6 +242,7 @@ function resolveEventRoom(
   if (d.type === 'trap') {
     d.sprung = true;
     env.events.unshift({ type: 'trapSprung', detected: true, avoided: r.success });
+    trapWear(state, r.success, env);
   }
   if (d.type === 'shrine') d.used = choice.shrineAction ?? 'pray';
   if (d.type === 'rest' && choiceId !== 'leave') {

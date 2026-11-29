@@ -240,6 +240,26 @@ describe('the company fights', () => {
   });
 });
 
+describe('durability (ADR 0031) is the hero\'s alone', () => {
+  it('blows that land on hirelings and the skills hirelings use wear none of the hero\'s gear', () => {
+    // the hero stands last and never acts on his own gear: an empty tactic list and a fight too short for the line to fall
+    const wearOf = (h: ReturnType<typeof makeHero>): number => Object.values(h.inventory.equipment).reduce((n, i) => n + (i?.wear ?? 0), 0);
+    let checked = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const r = simulateFight(makeHero('templar'), encounterOf(['skeleton_soldier', 'ghoul']), seed, { keepEvents: true, context: { party: { members: [sellsword('a'), flagellant('b'), doctor('c')], order: ['a', 'b', 'c', HERO_COMBATANT_ID] } } });
+      const heroHit = r.events!.some((e) => (e.type === 'damage' || e.type === 'block') && e.target === HERO_COMBATANT_ID);
+      const heroUsed = r.events!.filter((e) => e.type === 'skillUsed' && e.actor === HERO_COMBATANT_ID && e.source !== 'riposte').length;
+      const hirelingsHit = r.events!.some((e) => e.type === 'damage' && ['a', 'b', 'c'].includes(e.target) && e.amount > 0);
+      if (heroHit || !hirelingsHit) continue;
+      checked += 1;
+      // what wore is exactly the hero's own swings (1 per skill used from a held item), nothing for the blows on the company
+      expect(wearOf(r.hero)).toBeLessThanOrEqual(heroUsed);
+      expect(r.events!.some((e) => e.type === 'itemWorn')).toBe(false);
+    }
+    expect(checked).toBeGreaterThan(3);
+  });
+});
+
 describe('hireling stress', () => {
   it('dread aimed at a hireling lands on their own bar (resisted by class), and at the top the nerve breaks for the rest of the fight', () => {
     const state = createCombat(makeHero('templar'), PACK, { seed: 4, light: 100, dungeon: 'ossuary', depth: 1, roomType: 'combat', ambush: 'none', canFlee: true, party: { members: [marksman(), flagellant()], order: [HERO_COMBATANT_ID, 'h4', 'h2'] } }, genContext());

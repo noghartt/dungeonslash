@@ -12,7 +12,10 @@ import type { ActionDef, WeaponCtx } from './effects';
 import { foeImprovisedMult, intendedPlan, isFoeImprovised } from './enemy-ai';
 import { byId, emit, heroOf, isHero, partOf, roll } from './fight';
 import type { Fight } from './fight';
-import { afflictionDef, beltPlacements, itemBase, spendBeltItem } from './peers';
+import { afflictionDef, beltPlacements, itemBase, itemWorn, spendBeltItem } from './peers';
+import { WORN_DAMAGE_MULT } from '../../data/items';
+import { wearHeroItem } from './wear';
+import { WEAR } from '../../data/items';
 import * as P from './prose';
 import { fill, say, sayRaw } from './prose';
 import { hasRule } from './stats';
@@ -31,6 +34,7 @@ import {
   skillSources,
   spellCost,
   weaponFor,
+  weaponItemFor,
 } from './tactics';
 import type { Plan, SkillSource } from './tactics';
 import { BACK_RANK_MELEE, IMPROVISED_LEVEL_STEP, STRESS } from './tuning';
@@ -168,6 +172,9 @@ function heroUse(f: Fight, actor: Combatant, skill: SkillDef, src: SkillSource):
     use.accuracy = (use.accuracy ?? 0) + BACK_RANK_MELEE.accuracy;
     use.damageMult = (use.damageMult ?? 1) * BACK_RANK_MELEE.damageMult;
   }
+  // post-MVP durability (ADR 0031): a worn weapon hits softer (the same item that rolls the damage and wears).
+  const item = weaponItemFor(f.hero, src);
+  if (item && itemWorn(item)) use.damageMult = (use.damageMult ?? 1) * WORN_DAMAGE_MULT;
   return use;
 }
 
@@ -267,6 +274,8 @@ export function executePlan(f: Fight, actor: Combatant, plan: Plan, source: Acti
         spendAmmo(f, (holder && itemBase(holder).weapon?.ammo) || ammo.baseId, ammo.count);
       }
       useSkill(f, actor, plan.skill, targets, source, weaponFor(f.hero, plan.src), heroUse(f, actor, plan.skill, plan.src));
+      // post-MVP durability (ADR 0031): the item the skill came from takes the wear (a firearm per shot).
+      if (actor.alive) wearHeroItem(f, weaponItemFor(f.hero, plan.src), WEAR.use);
       return;
     }
     case 'spell':
@@ -296,7 +305,10 @@ setRiposteProvider((f) => {
   const use = heroUse(f, heroOf(f.state), best.skill, best.src);
   if (use.accuracy && base.accuracy !== undefined) base = { ...base, accuracy: Math.max(1, base.accuracy + use.accuracy) };
   if (use.damageMult !== undefined && use.damageMult !== 1) base = { ...base, damageMult: use.damageMult };
-  return weapon ? { action: { ...base, target: { ...base.target, scope: 'single' } }, weapon } : { action: base };
+  // post-MVP durability (ADR 0031): a weapon counter wears that weapon once (body attacks wear nothing)
+  const held = weaponItemFor(f.hero, best.src);
+  if (weapon) return held ? { action: { ...base, target: { ...base.target, scope: 'single' } }, weapon, itemId: held.id } : { action: { ...base, target: { ...base.target, scope: 'single' } }, weapon };
+  return { action: base };
 });
 
 // --- commands ---------------------------------------------------------------------------------------------------

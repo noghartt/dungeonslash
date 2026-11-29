@@ -10,7 +10,7 @@ import { uiSound } from '../../app/ui-sound';
 import { findItem } from '../../sim/inventory';
 import { baseOf, itemName } from '../../sim/items';
 import type { InstanceId, ItemFilter } from '../../sim/types';
-import { Button, Panel } from '../base';
+import { Button, Panel, hintSuffix } from '../base';
 import { closeContainer, moveContainer, openContainers } from './containers-state';
 import { stageScale } from './feedback';
 import { GridView } from './grid-view';
@@ -71,7 +71,7 @@ export function ContainerModal({ itemId, x = 160, y = 40, onClose }: ContainerMo
           </span>
         }
         actions={
-          <Button testid={`container-${itemId}-close`} size="small" variant="ghost" sound="close" onClick={close} title="Close (Esc)">
+          <Button testid={`container-${itemId}-close`} size="small" variant="ghost" sound="close" onClick={close} title={`Close${hintSuffix('back')}`}>
             x
           </Button>
         }

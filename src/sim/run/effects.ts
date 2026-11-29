@@ -18,6 +18,7 @@ import { effectiveLight } from '../dungeon/checks';
 import { findEncounterDef } from '../dungeon/enemy-data';
 import { rollEncounter } from '../dungeon/encounter';
 import { safeRollLoot } from './loot';
+import { repairWithKit, wearHeroGear } from './wear';
 
 export interface EffectEnv {
   events: RunEvent[];
@@ -28,7 +29,7 @@ export interface EffectEnv {
   /** Death cause if an effect kills the hero. */
   cause: DeathCause;
   /** Target chosen by the player for item use. */
-  target?: { woundId?: string; weaponId?: string };
+  target?: { woundId?: string; weaponId?: string; gearId?: string };
   /** The item being used (field treatment goes through its base). */
   itemBase?: ItemBaseId;
   /** Set by a `combat` effect. */
@@ -230,6 +231,13 @@ export function applyEffect(state: GameState, effect: Effect, env: EffectEnv): v
     }
     case 'flag':
       state.flags[effect.key] = effect.value;
+      return;
+    // post-MVP item durability (ADR 0031)
+    case 'wearGear':
+      wearHeroGear(hero, effect.amount, ev, effect.what);
+      return;
+    case 'repairGear':
+      repairWithKit(state, effect.pct, env.target?.gearId, ev);
       return;
     case 'respec':
     case 'gauge':

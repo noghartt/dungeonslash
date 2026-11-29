@@ -7,10 +7,11 @@ import { useEffect, useState } from 'preact/hooks';
 import { game, navigate } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
 import { state as stateSignal } from '../../app/store';
+import { isAction } from '../../app/input/bindings';
 import { uiSound } from '../../app/ui-sound';
 import type { DungeonId } from '../../data/ids';
 import { uiIcon } from '../../render/icons';
-import { Button, Icon, Modal, Panel } from '../base';
+import { Button, Icon, Modal, Panel, hintSuffix } from '../base';
 import { LOCKED_HINT, SEALED_HINT, dungeonName, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot } from '../village';
 import type { WarningFix } from '../village';
 import '../village/village.css';
@@ -47,15 +48,15 @@ export function DungeonSelectScreen(_props: ScreenProps) {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       if (document.querySelector('.ds-modal')) return;
-      if (event.key === 'Escape') {
+      if (isAction(event, 'back')) {
         event.preventDefault();
         uiSound('close');
         game.closeGate();
-      } else if (event.key === 'c' || event.key === 'C') {
+      } else if (isAction(event, 'character')) {
         event.preventDefault();
         uiSound('open');
         navigate('character');
-      } else if (event.key === 't' || event.key === 'T') {
+      } else if (isAction(event, 'tree')) {
         event.preventDefault();
         uiSound('open');
         navigate('tree');
@@ -100,7 +101,7 @@ export function DungeonSelectScreen(_props: ScreenProps) {
           <Button testid="nav-settings" size="small" onClick={() => navigate('settings')}>
             Settings
           </Button>
-          <Button testid="dungeon_select-back" size="small" sound="close" title="Back to Gravenhold (Esc)" onClick={() => void game.closeGate()}>
+          <Button testid="dungeon_select-back" size="small" sound="close" title={`Back to Gravenhold${hintSuffix('back')}`} onClick={() => void game.closeGate()}>
             Back
           </Button>
         </nav>

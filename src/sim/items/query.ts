@@ -9,6 +9,8 @@ import { getSet } from '../../data/sets';
 import { findTreeNode } from '../../data/tree';
 import type { Bonus, ItemBaseDef, ItemInstance, ItemView, Modifier, ModSource, Size } from '../types';
 import { formatModifier, formatTrigger } from './format';
+import { durabilityFraction, durabilityOf, maxDurability, repairPriceFor, wearState } from './durability';
+import { WORN_ARMOR_MULT, WORN_DAMAGE_MULT, WORN_SELL_FLOOR } from '../../data/items';
 
 /** The base definition of an instance. */
 export function baseOf(item: ItemInstance): ItemBaseDef {
@@ -66,7 +68,10 @@ export function itemArmor(item: ItemInstance): number {
       else pct += mod.value;
     }
   }
-  return Math.max(0, Math.round((base.armor.armor + add) * (1 + pct / 100)));
+  // post-MVP durability (ADR 0031): a worn piece keeps 90 % of its armour, a broken one none.
+  const wear = wearState(item);
+  const wearMult = wear === 'broken' ? 0 : wear === 'worn' ? WORN_ARMOR_MULT : 1;
+  return Math.max(0, Math.round((base.armor.armor + add) * (1 + pct / 100) * wearMult));
 }
 
 /** Display name: base name, magic "Prefix Base of Suffix", the stored rare / cursed name, or the relic's name. */
@@ -274,6 +279,8 @@ export function itemValue(item: ItemInstance): number {
     const full = SPELL_ITEM_INFO[base.spell.spellId].charges;
     unit *= 0.4 + (0.6 * Math.min(item.charges, full)) / Math.max(1, full);
   }
+  // post-MVP durability (ADR 0031): damaged gear is worth less (a broken piece 40 %); runes keep their worth.
+  if (item.wear) unit *= WORN_SELL_FLOOR + (1 - WORN_SELL_FLOOR) * durabilityFraction(item);
   for (const rune of item.sockets ?? []) if (rune) unit += getItemBase(rune).value;
   return Math.max(1, Math.round(unit * item.stack));
 }
@@ -346,7 +353,17 @@ export function describeItem(item: ItemInstance): ItemView {
   }
   if (base.set) lines.push(`Set: ${getSet(base.set).name}`);
   if (item.charity) lines.push('The Gravedigger’s charity: worth nothing to a merchant');
+  // post-MVP durability (ADR 0031)
+  const max = maxDurability(item);
+  const wear = wearState(item);
+  if (max > 0 && wear) {
+    const current = durabilityOf(item);
+    lines.push(`Durability ${current}/${max}`);
+    if (wear === 'worn') lines.push(base.armor ? `Worn: ${Math.round((1 - WORN_ARMOR_MULT) * 100)}% less armour${base.weapon && base.weapon.damage[1] > 0 ? ' and damage' : ''}` : `Worn: ${Math.round((1 - WORN_DAMAGE_MULT) * 100)}% less damage`);
+    if (wear === 'broken') lines.push('Broken: gives nothing until it is repaired');
+  }
   const view: ItemView = { name: itemName(item), base, rarity: item.rarity, size: itemSize(item), tags: itemTags(item), lines, value: itemValue(item) };
+  if (max > 0 && wear) view.durability = { current: durabilityOf(item), max, state: wear };
   const relic = item.rarity === 'relic' && item.relicId ? getRelic(item.relicId) : undefined;
   const lore = relic ? relic.lore : base.lore;
   const visual = relic ? relic.visual : base.visual;
@@ -355,4 +372,12 @@ export function describeItem(item: ItemInstance): ItemView {
   if (relic?.easterEgg || base.easterEgg) view.easterEgg = true;
   if (relic || base.unique) view.unique = true;
   return view;
+}
+
+/** post-MVP durability (ADR 0031): the smithy's price to mend an item fully (0 when nothing is missing). */
+export function repairPrice(item: ItemInstance): number {
+  if (!item.wear) return 0;
+  const whole: ItemInstance = { ...item };
+  delete whole.wear;
+  return repairPriceFor(item, itemValue(whole));
 }

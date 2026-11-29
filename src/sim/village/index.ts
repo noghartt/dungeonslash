@@ -30,6 +30,8 @@ export {
 } from './shops';
 export { vaultUpgrade, upgradeVault, upgradePouch, listServices, treat, ownedItems, whereIs, MAX_VAULT_LEVEL } from './services';
 export { transact, villageTier, gridItems } from './util';
+// post-MVP item durability (ADR 0031)
+export { damagedItems, repairAllPrice, repairOffers, performRepair } from './repair';
 
 /** Starting village: 250 gold, empty 10×12 stash, shops stocked. */
 export function createVillage(ctx: GenContext): VillageState {
@@ -64,3 +66,35 @@ export function withdrawCoins(state: GameState, amount: number): Result<{ itemId
     return r.ok ? ok({ itemId: r.value }) : (r as Result<never>);
   });
 }
+
+// --- post-MVP flea market (ADR 0032) ---
+export {
+  marketOf,
+  marketPressure,
+  priceTrend,
+  fairValue,
+  listingFee,
+  saleChance,
+  demandPremium,
+  quoteListing,
+  presetAsk,
+  maxAsk,
+  listings,
+  listingProblem,
+  listItem,
+  withdrawListing,
+  relistListing,
+  dismissMarketReport,
+  tickMarket,
+  foldPressure,
+  recordTrade,
+  ASK_PRESETS,
+  MAX_LISTINGS,
+  FLEA_FAIR_PCT,
+  PRESSURE_STEP,
+  PRESSURE_MIN,
+  PRESSURE_MAX,
+  HISTORY_LEN,
+} from './market';
+export type { ListingQuote } from './market';
+export { isFixedPrice } from './shops';

@@ -1145,6 +1145,16 @@ export type Effect = EffectBase &
     | { kind: 'gauge'; amount: number }
     /** Sets a story flag in `GameState.flags`. */
     | { kind: 'flag'; key: string; value: boolean | number | string }
+    // --- post-MVP item durability (ADR 0031) ---
+    /**
+     * Extra wear on the receiver's gear (rust, acid, crushing blows, traps): `amount` durability points off every
+     * equipped armour piece covering the hit part (`armor`, the default), off the wielded weapons (`weapon`), or
+     * both (`all`). Fixed, never rolled. Only the hero's gear wears.
+     */
+    | { kind: 'wearGear'; amount: number; what?: 'armor' | 'weapon' | 'all' }
+    /** Restore `pct` % of an item's maximum durability (repair kit; `UseItemTarget.gearId`, default the most worn piece worn). */
+    | { kind: 'repairGear'; pct: number }
+    // --- end post-MVP item durability ---
   );
 
 export type EffectKind = Effect['kind'];
@@ -1835,6 +1845,14 @@ export type CombatEvent =
   | { type: 'light'; delta: number; light: number }
   | { type: 'xp'; amount: number }
   | { type: 'loot'; items: ItemInstance[] }
+  // --- post-MVP item durability (ADR 0031) ---
+  /**
+   * A piece of the hero's gear crossed a durability threshold: `worn` (below 25 %: −10 % damage / armour) or
+   * `broken` (0: no stats, armour or skills until repaired; a broken weapon leaves the hero to fight with what is
+   * left, ADR 0024). `durability` / `max` after the wear. Not sent for every point of wear.
+   */
+  | { type: 'itemWorn'; actor: CombatantId; itemId: InstanceId; baseId: ItemBaseId; slot: EquipSlot; durability: number; max: number; condition: 'worn' | 'broken' }
+  // --- end post-MVP item durability ---
   | { type: 'combatEnd'; outcome: CombatOutcome; result: CombatResult }
   /** Gory prose for the combat log ("The ghoul's claws open your left eye."). */
   | { type: 'log'; text: string; tone: LogTone };
@@ -2333,6 +2351,8 @@ export interface RunSummary {
   debtRepaid?: number;
   /** The debt after this run was settled. */
   debt?: number;
+  /** post-MVP permadeath (ADR 0028): the death ended the hunt (no Gravedigger, no fee, no burial kit). */
+  permadeath?: boolean;
   // --- post-MVP hirelings (ADR 0030) ---
   /** What became of each hireling who marched (missing = the hero went alone). */
   company?: CompanyFate[];
@@ -2433,6 +2453,10 @@ export interface VillageState {
    * `RunSummary.deathFee` is the fee actually charged (`feePaid + debtAdded`, i.e. after the write-off).
    */
   debt?: number;
+  // --- post-MVP flea market (ADR 0032) ---
+  /** The Pale Market's flea board and price memory (sim/village/market.ts); missing = an untouched market. */
+  market?: MarketState;
+  // --- end post-MVP flea market ---
   // --- post-MVP hirelings (ADR 0030) ---
   /**
    * Hirelings for hire at the Gravedigger's Gate, re-rolled after every expedition from the save seed. Missing or
@@ -2440,6 +2464,64 @@ export interface VillageState {
    */
   roster?: HirelingRoster;
 }
+
+// --- post-MVP flea market (ADR 0032) ---------------------------------------------------------------------------
+
+/**
+ * A stash item put up on the flea board at an asking price (escrow: it is in no grid while listed). Buyers come
+ * once per expedition (`tickMarket`, at the restock): sold, the gold is banked (debt share first); not sold, the
+ * listing turns `unsold` and stays on the board until it is relisted (a new fee) or withdrawn.
+ */
+export interface FleaListing {
+  /** = the item's id. */
+  id: InstanceId;
+  item: ItemInstance;
+  /** Asking price for the whole stack, whole gold. */
+  ask: number;
+  /** Fee paid when listed (never refunded). */
+  fee: number;
+  /** `meta.expeditions` when listed. */
+  listedAt: number;
+  status: 'listed' | 'unsold';
+}
+
+/** One line of the "sold while you were away" notice. */
+export interface FleaSaleNotice {
+  baseId: ItemBaseId;
+  name: string;
+  rarity: Rarity;
+  stack: number;
+  /** The asking price the buyer paid. */
+  price: number;
+  /** Of it: paid to the Gravedigger's debt, and banked. */
+  repaid: number;
+  banked: number;
+}
+
+export interface MarketState {
+  /**
+   * Price pressure per item base in percent points (−50 … +20; missing = 0): what merchants pay and the flea
+   * market's fair value are × (100 + p) %, merchants sell at × (100 + max(0, p)) %. Set at each restock.
+   */
+  pressure?: Partial<Record<ItemBaseId, number>>;
+  /** Trades since the last restock per base (sales −1, purchases of non-staples +1); folded into `pressure`. */
+  pending?: Partial<Record<ItemBaseId, number>>;
+  /** The last pressures (oldest first, at most 8) of bases that moved, for the trend shown at the market. */
+  history?: Partial<Record<ItemBaseId, number[]>>;
+  listings?: FleaListing[];
+  /** What the buyers did at the last restock; `seen` once the player dismissed it. */
+  report?: { expedition: number; sold: FleaSaleNotice[]; unsold: number; seen?: boolean };
+}
+
+export interface ShopOffer {
+  /**
+   * A buyback lot whose sale was counted as market supply (ADR 0032): buying the whole lot back cancels exactly that
+   * count. Missing on lots of older saves and on lots that were never counted (charity, coin), which cancel nothing.
+   */
+  supplyCounted?: boolean;
+}
+
+// --- end post-MVP flea market ----------------------------------------------------------------------------------
 
 // ===============================================================================================================
 // The hero
@@ -2501,6 +2583,10 @@ export interface NewGameOptions {
   name?: string;
   origin?: OriginId;
   seed?: number;
+  /** post-MVP permadeath (ADR 0028). Default 'standard'. */
+  mode?: GameMode;
+  /** post-MVP permadeath (ADR 0028): the hunt's unique id (made by the app), kept on a permadeath state only. */
+  huntId?: string;
 }
 
 // ===============================================================================================================
@@ -2516,6 +2602,20 @@ export interface Settings {
   screenShake: number;
   /** Default speed when a fight starts. */
   combatSpeed: CombatSpeed;
+  // --- post-MVP controller support and input rebinding ---
+  /** Rebound inputs (ADR 0033); absent = every action on its default keys and buttons. */
+  controls?: ControlBindings;
+}
+
+// --- post-MVP controller support and input rebinding ---
+/**
+ * Player overrides of the input bindings, per device: action id (`src/app/input/actions.ts`) → keys (normalised
+ * `KeyboardEvent.key`) or standard-mapping pad inputs. Only actions that differ from their defaults are stored; an
+ * empty list unbinds an action.
+ */
+export interface ControlBindings {
+  keyboard?: Record<string, string[]>;
+  gamepad?: Record<string, string[]>;
 }
 
 // ===============================================================================================================
@@ -2553,10 +2653,42 @@ export interface GameState {
   meta: GameMeta;
   /** Story flags set by events. */
   flags: Record<string, boolean | number | string>;
+  /** post-MVP permadeath (ADR 0028): how death is resolved. Missing = 'standard' (every save before it). */
+  mode?: GameMode;
+  /**
+   * post-MVP permadeath (ADR 0028): a unique id of this hunt, made by the APP at creation (the sim stays
+   * deterministic: it only copies `NewGameOptions.huntId`). Burials, tombstones and conditional save erasure key on
+   * it. Only permadeath hunts carry it.
+   */
+  huntId?: string;
   // --- post-MVP hirelings (ADR 0030) ---
   /** The hero's company: hired fighters and the formation. Missing = nobody hired (read through `partyOf`, sim/party). */
   party?: PartyState;
 }
+
+// --- post-MVP permadeath (ADR 0028) ---------------------------------------------------------------------------
+/** 'standard': the Gravedigger drags a dead hero home (ADR 0007). 'permadeath': death ends the hunt and the save. */
+export type GameMode = 'standard' | 'permadeath';
+
+/** One entry of the Graveyard (the Fallen): a permadeath hero whose hunt ended in death. Plain JSON. */
+export interface FallenHero {
+  /** The hunt's `huntId` (fallback: seed + run id), so recording it twice keeps one entry. */
+  id: string;
+  name: string;
+  origin: OriginId;
+  level: number;
+  dungeon: DungeonId;
+  depth: number;
+  cause?: DeathCause;
+  /** Name of what killed the hero, when known. */
+  killer?: string;
+  /** Expeditions walked, the fatal one included. */
+  expeditions: number;
+  kills: number;
+  /** YYYY-MM-DD, set by the app when it records the death (the sim has no clock). */
+  date?: string;
+}
+// --- end post-MVP permadeath ---
 
 // ===============================================================================================================
 // --- post-MVP hirelings (ADR 0030): a party of up to PARTY_MAX — the hero and hired fighters ---------------------
@@ -2663,3 +2795,29 @@ export interface HirelingClassDef {
 //
 // `src/data` may import `src/sim/types.ts` (types only) and `src/data/ids.ts`; `src/sim/<area>` imports the
 // registries it needs. Neither imports render, ui, audio or app.
+
+// --- post-MVP item durability (ADR 0031, docs/systems/items.md "Durability") ------------------------------------
+
+export interface ItemInstance {
+  /**
+   * Durability points lost (weapons, shields, firearms, armour; see `maxDurability` in sim/items). Missing or 0 =
+   * whole, so items of older saves load at full durability. At `maxDurability` the item is broken: it stays in
+   * its slot but gives no stats, armour or skills until repaired. Below 25 % it is worn (−10 % damage / armour).
+   */
+  wear?: number;
+}
+
+/** How a piece of gear is holding up (`wearState`, sim/items). */
+export type WearState = 'whole' | 'worn' | 'broken';
+
+export interface ItemView {
+  /** Items with durability: points left, maximum and state (tooltip bar, wear pips). */
+  durability?: { current: number; max: number; state: WearState };
+}
+
+export interface UseItemTarget {
+  /** `repairGear` (repair kit): the item to mend; default the equipped piece with the lowest durability fraction. */
+  gearId?: InstanceId;
+}
+
+// --- end post-MVP item durability ---

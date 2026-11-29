@@ -3,7 +3,7 @@
  */
 import { partMaxHp, validateBody } from '../body';
 import { computeStats } from '../stats';
-import { itemSize } from '../items';
+import { itemSize, maxDurability } from '../items';
 import type { GameState, Grid, ItemInstance } from '../types';
 import { validateLevel } from '../dungeon/level';
 import { BODY_PARTS, HIRELINGS_MAX, HIRELING_MAX_LEVEL, HIRELING_STRESS_MAX, STRESS_MAX, isHirelingClassId } from '../../data/ids';
@@ -98,7 +98,15 @@ function gridProblems(grid: Grid, where: string, out: string[], ids: Map<string,
   }
 }
 
+/** post-MVP item durability (ADR 0031): wear is a whole number of points within the item's maximum. */
+function wearProblem(item: ItemInstance, where: string, out: string[]): void {
+  if (item.wear === undefined) return;
+  const max = maxDurability(item);
+  if (!Number.isInteger(item.wear) || item.wear < 0 || item.wear > max) out.push(`${where}: ${item.id} (${item.baseId}) bad wear ${item.wear} of ${max}`);
+}
+
 function trackId(item: ItemInstance, where: string, out: string[], ids: Map<string, string>): void {
+  wearProblem(item, where, out);
   const seen = ids.get(item.id);
   if (seen) out.push(`item id ${item.id} in two places: ${seen} and ${where}`);
   ids.set(item.id, where);

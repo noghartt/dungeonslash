@@ -9,6 +9,8 @@ import type { AudioPort } from './audio-port';
 import { appEvents, applyHash, back, defaultSeed, errors, game, navigate, phase, probeSim, resetGameForTests, simReady, syncScreen } from './game';
 import { formatRoute, parseRoute, route, setRoute } from './router';
 import { SETTINGS_KEY, loadSettings, resetSettings, sanitizeSettings, settings, updateSettings } from './settings';
+import { rebind } from './input/actions';
+import { actionsOf, beltSlotOf, bindings, isAction, resetBindings, saveBindings } from './input/bindings';
 import { createGameSave, gameStore, hero, validateGameState } from './store';
 
 /**
@@ -151,6 +153,81 @@ describe('settings', () => {
     storage.setItem(SETTINGS_KEY, '{broken');
     expect(loadSettings(storage)).toEqual(defaultSettings());
   });
+
+  // --- post-MVP controller support and input rebinding (ADR 0033) ---
+  it('keeps rebound controls (only the differences), loads old settings unchanged, resets them', () => {
+    const storage = createMemoryStorage();
+    // a settings blob from before controls existed loads as it was: no controls field at all
+    storage.setItem(SETTINGS_KEY, JSON.stringify({ app: 'dungeonslash', version: 1, savedAt: 0, data: { ...defaultSettings(), gore: 'off' } }));
+    const old = loadSettings(storage);
+    expect(old.gore).toBe('off');
+    expect('controls' in old).toBe(false);
+    expect(bindings.value.keyboard.rotate).toEqual(['r']);
+    saveBindings(rebind(bindings.peek(), 'keyboard', 'rotate', 0, 'g').bindings);
+    expect(settings.value.controls).toEqual({ keyboard: { rotate: ['g'] } });
+    expect(JSON.parse(storage.getItem(SETTINGS_KEY) ?? '{}').data.controls).toEqual({ keyboard: { rotate: ['g'] } });
+    settings.value = defaultSettings();
+    expect(loadSettings(storage).controls).toEqual({ keyboard: { rotate: ['g'] } });
+    expect(bindings.value.keyboard.rotate).toEqual(['g']);
+    // the general Defaults button keeps them; the Controls reset drops them
+    resetSettings({ keepControls: true });
+    expect(settings.value.controls).toEqual({ keyboard: { rotate: ['g'] } });
+    expect(settings.value.gore).toBe('full');
+    resetBindings();
+    expect(settings.value.controls).toBeUndefined();
+    expect(loadSettings(storage)).toEqual(defaultSettings());
+    // broken controls fall back to the defaults without touching the rest
+    expect(sanitizeSettings({ ...defaultSettings(), controls: { keyboard: { rotate: 'r', nope: ['x'] } } })).toEqual(defaultSettings());
+  });
+
+  it('answers key events by action through the bindings, and pad events by their own actions', () => {
+    settings.value = defaultSettings();
+    setRoute('battle', {});
+    const key = (k: string): KeyboardEvent => ({ key: k }) as KeyboardEvent;
+    expect(isAction(key('R'), 'rotate')).toBe(true);
+    expect(isAction(key('Escape'), 'back')).toBe(true);
+    expect(isAction(key(' '), 'pause')).toBe(true);
+    expect(isAction(key(' '), 'openContainer')).toBe(true);
+    expect(isAction(key('r'), 'back')).toBe(false);
+    const pad = { key: '', dsActions: ['back'] } as unknown as KeyboardEvent;
+    expect(isAction(pad, 'back')).toBe(true);
+    expect(isAction(pad, 'rotate')).toBe(false);
+    expect(beltSlotOf(key('3'))).toBe(2);
+    settings.value = { ...defaultSettings(), controls: { keyboard: { rotate: ['g'] } } };
+    expect(isAction(key('r'), 'rotate')).toBe(false);
+    expect(isAction(key('G'), 'rotate')).toBe(true);
+    settings.value = defaultSettings();
+    setRoute('title', {});
+  });
+
+  it('never takes a composing key, a typed key in a field, or an action off its screens', () => {
+    settings.value = { ...defaultSettings(), controls: { keyboard: { back: ['r'] } } };
+    setRoute('title', {});
+    const field = { tagName: 'INPUT', type: 'text', isContentEditable: false };
+    const ev = (k: string, extra: Record<string, unknown> = {}): KeyboardEvent => ({ key: k, ...extra }) as unknown as KeyboardEvent;
+    // Back on r: typing a name with r in the New Hunt field is typing
+    expect(isAction(ev('r'), 'back')).toBe(true);
+    expect(isAction(ev('r', { target: field }), 'back')).toBe(false);
+    // the native Escape still closes from a field ...
+    expect(isAction(ev('Escape', { target: field }), 'back')).toBe(true);
+    // ... unless it cancels an IME composition
+    expect(isAction(ev('Escape', { target: field, isComposing: true }), 'back')).toBe(false);
+    expect(isAction(ev('Escape', { target: field, keyCode: 229 }), 'back')).toBe(false);
+    expect(isAction(ev('r', { isComposing: true }), 'back')).toBe(false);
+    // a range slider is not a text field
+    expect(isAction(ev('r', { target: { tagName: 'INPUT', type: 'range', isContentEditable: false } }), 'back')).toBe(true);
+    expect(actionsOf(ev('r', { target: field }))).toEqual([]);
+    // Menu on + : the tree's zoom key never opens the settings there
+    settings.value = { ...defaultSettings(), controls: { keyboard: { menu: ['+'] } } };
+    setRoute('tree', {});
+    expect(isAction(ev('+'), 'menu')).toBe(false);
+    expect(isAction(ev('+'), 'zoomIn')).toBe(true);
+    expect(isAction({ key: '', dsActions: ['menu'] } as unknown as KeyboardEvent, 'menu')).toBe(false);
+    setRoute('village', {});
+    expect(isAction(ev('+'), 'menu')).toBe(true);
+    settings.value = defaultSettings();
+    setRoute('title', {});
+  });
 });
 
 describe('audio port', () => {
@@ -263,6 +340,22 @@ describe('game controller, sim not implemented (skeleton mode)', () => {
     expect(navigate('stash')).toBe('level_map'); // no stash in a dungeon
     expect(navigate('tree')).toBe('tree');
     expect(back()).toBe('level_map');
+  });
+
+  it('buryHero (permadeath, ADR 0028): a fallen hunt leaves for the title and the session forgets it', () => {
+    const fallen = emptyGameState(3);
+    fallen.hero = blankHero();
+    fallen.run = fakeRun('dead');
+    game.loadState(fallen);
+    expect(route.value.screen).toBe('death');
+    // a standard death is not buried
+    expect(game.buryHero()).toBe('death');
+    expect(gameStore.get().hero).not.toBeNull();
+    game.loadState({ ...fallen, mode: 'permadeath' });
+    expect(game.buryHero()).toBe('title');
+    expect(phase.value).toBe('title');
+    expect(gameStore.get().hero).toBeNull();
+    expect(gameStore.get().run).toBeNull();
   });
 
   it('loadState resumes the screen of the state; syncScreen follows state changes', () => {
@@ -496,6 +589,13 @@ describe('game save', () => {
     expect(validateGameState({ ...state, version: 99 })[0]).toContain('version');
     expect(validateGameState({ ...state, village: { gold: 'lots' } }).length).toBeGreaterThan(0);
     expect(validateGameState({ ...state, hero: { name: 5 } }).join()).toContain('hero.name missing');
+    // post-MVP flea market (ADR 0032): an old save without a market loads; a malformed one is refused, not crashed on
+    expect(state.village.market).toBeUndefined();
+    const withMarket = (market: unknown) => validateGameState({ ...state, village: { ...state.village, market } });
+    expect(withMarket({ pressure: { silver_ring: -8 }, history: { silver_ring: [0, -8] }, report: { expedition: 1, sold: [], unsold: 0 } })).toEqual([]);
+    expect(withMarket({ report: {} }).join()).toContain('village.market.report malformed');
+    expect(withMarket({ history: { silver_ring: 'up' } }).join()).toContain('village.market.history malformed');
+    expect(withMarket({ listings: [{ id: 'x', ask: 3 }] }).join()).toContain('village.market.listings malformed');
     storage.setItem(saves.key, JSON.stringify({ app: 'dungeonslash', version: GAME_STATE_VERSION, savedAt: 0, data: { version: GAME_STATE_VERSION } }));
     expect(saves.load()).toMatchObject({ ok: false, reason: 'invalid' });
     expect(storage.getItem(`${saves.key}.corrupt`)).not.toBeNull();

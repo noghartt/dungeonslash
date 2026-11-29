@@ -11,7 +11,7 @@
  */
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { baseOf } from '../../sim/items';
+import { baseOf, isBroken } from '../../sim/items';
 import type { InstanceId, ItemInstance } from '../../sim/types';
 import { Icon, clickFromTouch, hideTooltip, isTouch, pressGesture, showTooltip, touchTipOf, viewPoint } from '../base';
 import { inv } from './actions';
@@ -22,6 +22,7 @@ import { fitScale } from './geometry';
 import { CELL, itemArt } from './icon-source';
 import { openMenu } from './menu';
 import { ItemTooltip } from './tooltip';
+import { WearPip } from './durability';
 import type { ItemTooltipProps } from './tooltip';
 
 export { fitScale };
@@ -66,6 +67,19 @@ function ScaledArt({ src, rotated, scale, cls }: { src: HTMLCanvasElement; rotat
   return <canvas ref={ref} class={`inv-art ${cls ?? ''}`} width={w} height={h} style={{ width: `${w}px`, height: `${h}px` }} />;
 }
 
+/** What a tile element carries when picked up without a pointer (the gamepad, `pad.ts`). */
+export interface TileInfo {
+  source: DragSource;
+  item: ItemInstance;
+  slot: boolean;
+}
+const tiles = new WeakMap<Element, TileInfo>();
+
+/** The tile info of an `.inv-item` element (null for anything else). */
+export function tileInfo(el: Element | null): TileInfo | null {
+  return (el && tiles.get(el)) ?? null;
+}
+
 export interface ItemTileProps {
   item: ItemInstance;
   /** What dragging it carries (default: the owned item). */
@@ -102,7 +116,7 @@ export function ItemTile({ item, source, w, h, slot = false, dim = false, mark =
     else if (owned) inv.quickMove(item.id);
   };
   const pointed = pointedItem.value === item.id;
-  const classes = ['inv-item', `inv-item--${item.rarity}`, dim ? 'inv-item--dim' : '', mark || pointed ? 'inv-item--mark' : '', pointed ? 'inv-item--pointed' : '', lifted ? 'inv-item--lifted' : '', item.foundThisRun ? 'inv-item--found' : '']
+  const classes = ['inv-item', `inv-item--${item.rarity}`, dim ? 'inv-item--dim' : '', mark || pointed ? 'inv-item--mark' : '', pointed ? 'inv-item--pointed' : '', lifted ? 'inv-item--lifted' : '', item.foundThisRun ? 'inv-item--found' : '', isBroken(item) ? 'inv-item--broken' : '']
     .filter(Boolean)
     .join(' ');
   const showTip = (el: HTMLElement, touch?: { x: number; y: number }): void => {
@@ -116,6 +130,9 @@ export function ItemTile({ item, source, w, h, slot = false, dim = false, mark =
   };
   return (
     <div
+      ref={(el) => {
+        if (el) tiles.set(el, { source: src, item, slot });
+      }}
       class={classes}
       style={{ width: `${w}px`, height: `${h}px`, ...style }}
       data-testid={testid ?? `inv-item-${item.id}`}
@@ -179,6 +196,7 @@ export function ItemTile({ item, source, w, h, slot = false, dim = false, mark =
       <ItemArt item={item} rotated={rotated} scale={scale} />
       {base.maxStack > 1 && item.stack > 1 && <span class="inv-item__stack">{item.stack}</span>}
       {base.spell?.form === 'scroll' && item.charges !== undefined && <span class="inv-item__charges">{item.charges}</span>}
+      <WearPip item={item} />
       {children}
     </div>
   );

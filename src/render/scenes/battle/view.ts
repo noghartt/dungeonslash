@@ -409,6 +409,7 @@ export function applyEvent(view: BattleView, e: CombatEvent): void {
     case 'commandRejected':
     case 'xp':
     case 'loot':
+    case 'itemWorn': // post-MVP item durability (ADR 0031)
     case 'log':
       return;
     default:

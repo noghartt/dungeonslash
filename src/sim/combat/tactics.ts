@@ -32,7 +32,7 @@ import { heroBonusSkills } from './create';
 import { improvisedSkills, mainGrip } from './improvised';
 import type { WeaponCtx } from './effects';
 import { effectiveLight, hasStatus, heroOf, hpPct, isHero, living, occupies, opponents, partOf } from './fight';
-import { beltPlacements, heroCanRun, heroHands, heroIsBlind, heroLegs, itemBase, runeElement } from './peers';
+import { beltPlacements, heroCanRun, heroHands, heroIsBlind, heroLegs, itemBase, itemBroken, itemGrantsSkill, runeElement } from './peers';
 import { cannotSee, effStat, hasRule } from './stats';
 import { FLEE_MAX, FLEE_MIN, FLEE_PER_EXTRA_ENEMY, FLEE_RETRY_BONUS, OIL_ELEMENT, ONE_LEG_FLEE_FACTOR } from './tuning';
 
@@ -171,7 +171,8 @@ export function skillSources(hero: Hero, bonusSkills: readonly SkillId[]): Skill
   const grip = mainGrip(hero);
   for (const slot of ['mainHand', 'offHand'] as const) {
     const item = eq[slot];
-    if (!item) continue;
+    // post-MVP durability (ADR 0031): a broken item grants no skills (a broken weapon leaves the body attacks).
+    if (!item || itemBroken(item)) continue;
     const base = itemBase(item);
     const w = base.weapon;
     if (!w) continue;
@@ -190,19 +191,45 @@ export function skillSources(hero: Hero, bonusSkills: readonly SkillId[]): Skill
       if (id) push(makeshift ? { skillId: id, from: 'rune', itemId: item.id, usable: true, grip: makeshift } : { skillId: id, from: 'rune', itemId: item.id, usable: handOk });
     }
   }
-  for (const id of bonusSkills) push({ skillId: id, from: 'tree', usable: true });
+  // A skill granted by an equipped item (a relic: Aldric's Oath's Smite) keeps that item's id, so its damage, the
+  // worn penalty and the wear all go through the same weapon (ADR 0031); tree skills have none.
+  for (const id of bonusSkills) {
+    const granter = grantingItem(hero, id);
+    push(granter ? { skillId: id, from: 'tree', itemId: granter.id, usable: true } : { skillId: id, from: 'tree', usable: true });
+  }
   // ADR 0024: what the body still does when the weapon cannot (granted only while disarmed).
   for (const id of improvisedSkills(hero)) push({ skillId: id, from: 'basic', usable: true });
   for (const id of BASIC_SKILLS) push({ skillId: id, from: 'basic', usable: id === 'flee' ? heroCanRun(hero) : true });
   return out;
 }
 
+/** The equipped, unbroken item whose own bonus grants a skill (relic skills), if any. */
+function grantingItem(hero: Hero, skillId: SkillId): ItemInstance | null {
+  const eq = hero.inventory.equipment;
+  for (const item of Object.values(eq)) {
+    if (!item || itemBroken(item)) continue;
+    if (itemGrantsSkill(item, skillId)) return item;
+  }
+  return null;
+}
+
+/**
+ * The held weapon item behind a skill source (null for body attacks and basics): the granting item when it is held,
+ * else, for a tree / relic skill, the main-hand weapon. Broken items strike with nothing (ADR 0031). One answer for
+ * the damage roll (`weaponFor`), the worn penalty and the wear.
+ */
+export function weaponItemFor(hero: Hero, src: SkillSource): ItemInstance | null {
+  const eq = hero.inventory.equipment;
+  let item: ItemInstance | null | undefined = null;
+  if (src.itemId) item = eq.mainHand?.id === src.itemId ? eq.mainHand : eq.offHand?.id === src.itemId ? eq.offHand : null;
+  if (!item && src.from === 'tree') item = eq.mainHand;
+  if (!item || itemBroken(item) || !itemBase(item).weapon) return null;
+  return item;
+}
+
 /** The weapon behind a skill source: damage roll, type, and the elements riding on it (runes, oil). */
 export function weaponFor(hero: Hero, src: SkillSource): WeaponCtx | undefined {
-  const eq = hero.inventory.equipment;
-  let item: ItemInstance | null | undefined;
-  if (src.itemId) item = eq.mainHand?.id === src.itemId ? eq.mainHand : eq.offHand?.id === src.itemId ? eq.offHand : null;
-  else if (src.from === 'tree') item = eq.mainHand;
+  const item = weaponItemFor(hero, src);
   if (!item) return undefined;
   const w = itemBase(item).weapon;
   if (!w) return undefined;

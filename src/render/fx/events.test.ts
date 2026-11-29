@@ -52,6 +52,7 @@ const operations = {
   light: [],
   xp: [],
   loot: [],
+  itemWorn: [],
   combatEnd: [],
   log: [],
 } satisfies Record<CombatEventType, Descriptor['op'][]>;

@@ -18,6 +18,8 @@ import { activeShop, compareHeld } from './feedback';
 import { inputKind } from '../base';
 import { sellPrice } from '../../sim/village';
 import { KIND_LABELS, SLOT_LABELS } from './labels';
+import { FleaTooltipLine } from './flea';
+import { DurabilityBlock } from './durability';
 
 const PART_WORDS: Record<string, string> = { head: 'head', torso: 'torso', armL: 'left arm', armR: 'right arm', legL: 'left leg', legR: 'right leg' };
 
@@ -64,7 +66,7 @@ function Lines({ lines, cls }: { lines: string[]; cls?: string }) {
   );
 }
 
-function ItemCard({ item, hero, price, caption, warning, sells = null }: { item: ItemInstance; hero: Hero | null; price?: ItemTooltipProps['price']; caption?: string; warning?: string; sells?: number | null }) {
+function ItemCard({ item, hero, price, caption, warning, sells = null, flea = false }: { item: ItemInstance; hero: Hero | null; price?: ItemTooltipProps['price']; caption?: string; warning?: string; sells?: number | null; flea?: boolean }) {
   const base = baseOf(item);
   const name = itemName(item);
   const parts = itemBonusParts(item);
@@ -171,6 +173,7 @@ function ItemCard({ item, hero, price, caption, warning, sells = null }: { item:
         </div>
       )}
       <Lines lines={core} cls="inv-tip__core" />
+      <DurabilityBlock item={item} />
       {spell && (
         <div class="inv-tip__lines inv-tip__spell" data-testid="item-tooltip-spell">
           {spell.summary && <div class="inv-tip__spell-summary">{spell.summary}</div>}
@@ -255,6 +258,7 @@ function ItemCard({ item, hero, price, caption, warning, sells = null }: { item:
           {sells ? `Sells here for ${sells} gold` : 'They will not buy this'}
         </div>
       )}
+      {flea && <FleaTooltipLine item={item} />}
       {flavour && <div class="inv-tip__flavour">{flavour}</div>}
     </div>
   );
@@ -283,7 +287,7 @@ export function ItemTooltip({ item, itemId, price, compare = true, caption, warn
   }
   return (
     <div class={`inv-tip ${showCompare ? 'inv-tip--compare' : ''}`} data-testid="item-tooltip" data-item={it.id}>
-      <ItemCard item={it} hero={hero} sells={sells} {...(price ? { price } : {})} {...(warning ? { warning } : {})} {...(caption ? { caption } : mine ? { caption: `Equipped: ${SLOT_LABELS[mine]}` } : {})} />
+      <ItemCard item={it} hero={hero} sells={sells} flea={shop === 'market' && !s.run} {...(price ? { price } : {})} {...(warning ? { warning } : {})} {...(caption ? { caption } : mine ? { caption: `Equipped: ${SLOT_LABELS[mine]}` } : {})} />
       {showCompare &&
         others.map((o) => <ItemCard key={o.id} item={o} hero={hero} caption={`Equipped: ${SLOT_LABELS[(equippedSlotOf(hero, o.id) ?? slots[0]) as EquipSlot]}`} />)}
       {others.length > 0 && !showCompare && <div class="inv-tip__hint">Shift: compare</div>}

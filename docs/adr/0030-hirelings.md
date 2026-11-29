@@ -68,14 +68,14 @@ had to be added without moving a single number of the single-hero game (ADR 0023
 
 ## Consequences
 
-* Measured (`pnpm sim:expeditions --policy '{"hire":…}'`, 640 per tier, world.md §8): the no-hire tables are
-  identical to the frozen ones, row for row (first 69 % survive / 58 % reach / 32 % kill, veteran 62 / 73 / 50,
-  14 % out of depth 2). A bot that hires one sellsword: first 57 / 75 / 34, veteran 58 / 88 / 60, 24 % out of
-  depth 2. Up to three: first 54 / 81 / 36, veteran 47 / 91 / 56. Kills stay in or beside their bands (25–35,
-  45–60); the boss is reached 8–24 points more often, and survival *falls* 8–15 points because the careful proxy
-  fights every boss it reaches healthy and a boss is no easier with a company (won 45 % of arrivals against 55 %
-  alone on a first expedition). Hirelings make the road safer, not the boss cheaper — the player has to decide at
-  the door, as before.
+* Measured (`pnpm sim:expeditions --policy '{"hire":…}'`, 640 per tier, world.md §8.1, after item durability
+  (ADR 0031) was merged): the no-hire tables are identical to main's, row for row (first 69 % survive / 58 % reach /
+  32 % kill, veteran 62 / 73 / 50, 15 % out of depth 2). A bot that hires one sellsword: first 57 / 75 / 33, veteran
+  57 / 88 / 59, 24 % out of depth 2. Up to three: first 54 / 81 / 36, veteran 46 / 91 / 56. Kills stay in or beside
+  their bands (25–35, 45–60); the boss is reached 8–24 points more often, and survival *falls* 5–17 points because
+  the careful proxy fights every boss it reaches healthy and a boss is no easier with a company (won 44 % of
+  arrivals against 55 % alone on a first expedition). Hirelings make the road safer, not the boss cheaper — the
+  player has to decide at the door, as before.
 * `COMPANY_ENEMY_HP_PCT` is a blunt knob: it scales a rat swarm and the Bone Warden alike, and it makes long fights
   longer, so the escalation ("the dark loses patience") decides more company fights than solo ones.
 * Two bodies of rules now exist for "a fighter on the hero's side": the hero (sim/body, wounds, afflictions, a
@@ -83,6 +83,11 @@ had to be added without moving a single number of the single-hero game (ADR 0023
   status, a shrine blessing) must name both.
 * Hero spells and belt items still target `self`: the hero cannot heal a hireling in a fight; only the plague
   doctor mends. That is a content gap, not a rule.
+* **Durability (ADR 0031) does not apply to hirelings.** Their kit is not made of `ItemInstance`s: it never wears,
+  breaks or needs the smithy — its upkeep is in the wage. The wear rules are the hero's alone (`wear.ts` acts only
+  on the hero's combatant): a blow that lands on a hireling wears none of the hero's armour, and a hireling's
+  skills wear nothing (tested). **Permadeath (ADR 0028)**: the company breaks as on any death and the last screen
+  says who got out; the Graveyard keeps only the hero.
 * Not done: a stance choice per hireling, hireling equipment or loot shares, hireling traumas and a Chapel service
   for their stress, a Surgeon service for a severed limb, enemy skills that target "the weakest of the line",
   billboards. The endless depths with a company are as untested as without one.

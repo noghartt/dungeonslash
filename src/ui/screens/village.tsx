@@ -12,12 +12,13 @@ import { game, navigate } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
 import { settings } from '../../app/settings';
 import { state as stateSignal } from '../../app/store';
+import { isAction } from '../../app/input/bindings';
 import { uiSound } from '../../app/ui-sound';
 import { clamp } from '../../core/math';
 import { VIEW_H, VIEW_W } from '../../data/ids';
 import type { BuildingId } from '../../data/ids';
 import { getVillageArt, getVillageLayout, type VillageBuilding } from '../../render/scenes/village';
-import { Button, clickFromTouch, focusFromTouch, inputKind, isTouch, pressGesture } from '../base';
+import { Button, clickFromTouch, focusFromTouch, hintSuffix, hintText, inputKind, isTouch, pressGesture } from '../base';
 import { BUILDING_META, HeroSummary, STREET_ORDER, buildingAlert, buildVillageNotices, openBuilding, registerVillageScene, villageHovered } from '../village';
 import '../village/village.css';
 
@@ -78,16 +79,15 @@ export function VillageScreen(_props: ScreenProps) {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       if (isTypingTarget(event.target)) return;
       if (document.querySelector('.ds-modal')) return;
-      const key = event.key;
-      if (key === 'c' || key === 'C') {
+      if (isAction(event, 'character')) {
         event.preventDefault();
         uiSound('open');
         navigate('character');
-      } else if (key === 't' || key === 'T') {
+      } else if (isAction(event, 'tree')) {
         event.preventDefault();
         uiSound('open');
         navigate('tree');
-      } else if (key === 'Escape') {
+      } else if (isAction(event, 'back')) {
         event.preventDefault();
         uiSound('open');
         navigate('settings');
@@ -270,21 +270,21 @@ export function VillageScreen(_props: ScreenProps) {
 
       {/* HUD overlay */}
       <div class="ds-village__hud">
-        {h && <HeroSummary hero={h} village={s.village} gore={settings.value.gore} />}
+        {h && <HeroSummary hero={h} village={s.village} gore={settings.value.gore} permadeath={s.mode === 'permadeath'} />}
 
         <nav class="ds-village__nav" data-testid="nav">
-          <Button testid="nav-character" size="small" title="Character sheet, gear, body & tactics (C)" onClick={() => navigate('character')}>
-            {inputKind.value === 'touch' ? 'Hero' : 'Hero [C]'}
+          <Button testid="nav-character" size="small" title={`Character sheet, gear, body & tactics${hintSuffix('character')}`} onClick={() => navigate('character')}>
+            {inputKind.value === 'touch' || !hintText('character') ? 'Hero' : `Hero [${hintText('character')}]`}
           </Button>
-          <Button testid="nav-tree" size="small" title="Passive skill tree (T)" onClick={() => navigate('tree')}>
-            <span>{inputKind.value === 'touch' ? 'Tree' : 'Tree [T]'}</span>
+          <Button testid="nav-tree" size="small" title={`Passive skill tree${hintSuffix('tree')}`} onClick={() => navigate('tree')}>
+            <span>{inputKind.value === 'touch' || !hintText('tree') ? 'Tree' : `Tree [${hintText('tree')}]`}</span>
             {h && h.skillPoints > 0 && (
               <span class="ds-village__badge" data-testid="village-tree-badge">
                 +{h.skillPoints}
               </span>
             )}
           </Button>
-          <Button testid="nav-settings" size="small" title="Audio, gore & combat settings (Esc)" onClick={() => navigate('settings')}>
+          <Button testid="nav-settings" size="small" title={`Audio, gore & combat settings${hintSuffix('back')}`} onClick={() => navigate('settings')}>
             Settings
           </Button>
           <Button testid="village-quit" size="small" sound="close" title="Return to title screen" onClick={() => game.quitToTitle()}>

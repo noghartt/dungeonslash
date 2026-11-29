@@ -56,5 +56,6 @@ export {
   prepareScroll,
   unprepareScroll,
   sortGrid,
+  placeInStash,
 } from './state';
 export type { SortKey } from './state';

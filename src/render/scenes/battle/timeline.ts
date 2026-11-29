@@ -565,6 +565,7 @@ export function buildTimeline(events: readonly CombatEvent[], ctx: TimelineConte
         return;
       case 'xp':
       case 'loot':
+      case 'itemWorn': // post-MVP item durability (ADR 0031)
         settle();
         cue();
         return;
