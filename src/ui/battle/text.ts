@@ -198,7 +198,7 @@ export function escalationTag(e: Escalation | null): { state: 'active' | 'soon';
       left: 0,
       of: ESCALATION_WARN_TURNS,
       title: 'The dark loses patience',
-      note: `Every blow lands ${pct}% harder, yours and theirs, and harder still with each of your turns.${e.regenStopped ? ' Nothing regenerates; vials and spells still mend.' : ''}`,
+      note: `Every blow lands ${pct}% harder, yours and theirs, and harder still with each of your turns.${e.regenStopped ? ' The creatures no longer heal; you still can. At Death’s Door, death is harder to refuse with every turn.' : ''}`,
     };
   }
   const left = e.startsAtTurn - e.heroTurn;
@@ -209,7 +209,7 @@ export function escalationTag(e: Escalation | null): { state: 'active' | 'soon';
     left,
     of: ESCALATION_WARN_TURNS,
     title: 'The dark grows restless',
-    note: `In ${left} of your own turns every blow starts to land harder, yours and theirs, and nothing regenerates. End it, or run.`,
+    note: `In ${left} of your own turns every blow starts to land harder, yours and theirs, and harder again each turn after. End it, or run.`,
   };
 }
 
