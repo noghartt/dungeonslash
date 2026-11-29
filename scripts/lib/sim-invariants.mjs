@@ -391,7 +391,15 @@ export function checkDeath(before, after) {
   const collect = (item) => { keep.add(item.id); for (const p of item.contents?.items ?? []) collect(p.item); };
   if (pouchBefore) collect(pouchBefore);
   const survivors = collectItems({ hero: after.hero, village: { stash: null }, run: null });
-  for (const { item, where } of survivors) if (!keep.has(item.id)) out.push(`death: ${item.baseId}#${item.id} survived in ${where} but is not in the secure pouch`);
+  // R4b (#709): the Gravedigger's burial kit — `charity` units that were NOT there before — may be put on the naked hero when the stash is full
+  const hadBefore = new Set(collectItems({ hero: before.hero, village: { stash: null }, run: null }).map((s) => s.item.id));
+  let charityUnits = 0;
+  for (const { item, where } of survivors) {
+    if (keep.has(item.id)) continue;
+    if (item.charity && !hadBefore.has(item.id)) { charityUnits += item.stack ?? 1; continue; }
+    out.push(`death: ${item.baseId}#${item.id} survived in ${where} but is not in the secure pouch${item.charity ? ' (a charity unit that was already carried before the death)' : ' and is not burial-kit charity'}`);
+  }
+  if (charityUnits > 12) out.push(`death: ${charityUnits} charity units on the hero (a small burial kit is expected)`);
   const have = new Set(survivors.map((s) => s.item.id));
   for (const id of keep) if (!have.has(id)) out.push(`death: pouch item ${id} was lost (the secure pouch is kept)`);
   return out;

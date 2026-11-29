@@ -138,6 +138,13 @@ await check('sim invariants: a healthy state is clean, every corruption is repor
     must(checkDeath(a, b).length === 0, `legit death flagged: ${checkDeath(a, b)}`);
     b.hero.inventory.equipment.backpack = a.hero.inventory.equipment.backpack;
     must(checkDeath(a, b).some((m) => m.includes('not in the secure pouch')), 'kept backpack after death not detected');
+    // burial kit overflow onto the naked hero (stash full): charity units that are new are legal, anything else is not
+    const naked = (extra) => { const c = cp(a); c.hero.inventory.equipment.backpack = null; c.hero.inventory.pockets.items = []; c.hero.inventory.equipment.mainHand = null; c.hero.inventory.equipment.pouch = a.hero.inventory.equipment.pouch; extra(c); return c; };
+    const kitUnit = (st, over = {}) => ({ x: 0, y: 0, item: { ...cp(a.hero.inventory.pockets.items[0].item), id: 'kit1', baseId: 'ration', stack: 1, charity: true, ...over } });
+    must(checkDeath(a, naked((c) => c.hero.inventory.pockets.items.push(kitUnit(c)))).length === 0, 'a new charity unit on the naked hero is legal (stash full)');
+    must(checkDeath(a, naked((c) => c.hero.inventory.pockets.items.push(kitUnit(c, { charity: false })))).some((m) => m.includes('not burial-kit charity')), 'a non-charity survivor is illegal');
+    must(checkDeath(a, naked((c) => c.hero.inventory.pockets.items.push(kitUnit(c, { id: a.hero.inventory.pockets.items[0].item.id })))).some((m) => m.includes('already carried before the death')), 'a charity-flagged item that was carried before the death is illegal');
+    must(checkDeath(a, naked((c) => c.hero.inventory.pockets.items.push(kitUnit(c, { stack: 30 })))).some((m) => m.includes('charity units on the hero')), 'a huge "kit" is illegal');
   } finally { await loader.close(); }
 });
 await check('sim:fuzz passes the correct miniature sim (and is deterministic)', async () => {
