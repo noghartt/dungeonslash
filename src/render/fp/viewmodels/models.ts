@@ -8,7 +8,7 @@
 import { PAL } from '../../pixel/palette';
 import type { ItemVisual } from './appearance';
 import { RAMP, engraving, fbm2, glowRamp, hash3, line, lod, mat, noise3, rep, rust, woodGrain } from './mats';
-import { TAG_ENCHANT, TAG_FIRE, blade, bladePaint, chainLinks, fitting, gem, grip, guard, haft, pommel, sockets, type BladeSpec } from './parts';
+import { TAG_ENCHANT, TAG_FIRE, blade, bladePaint, bodyRamp, chainLinks, fitting, gem, grip, guard, haft, pommel, sockets, type BladeSpec } from './parts';
 import { type Mat, type Material, type Paint, type SheetRow, type Solid, type V3, chain, euler, norm, rotY, translate, xfDir } from './solid';
 
 /** How a model is carried: picks the idle pose and the animation set. */
@@ -98,8 +98,23 @@ const taper = (w0: number, w1: number, tp = 0.84) => (t: number): number => (t <
 const rustedShortsword: ModelSpec = {
   carry: 'blade',
   grip: 1.45,
-  draw: (c) =>
-    sword(c, { bladeLen: 46, half: taper(2.3, 1.9, 0.8), gripLen: 10, gripR: 1.4, gripStyle: 'rag', guardHalf: 5.2, guardStyle: 'bar', pommelStyle: 'disc', fuller: 0.5, fullerEnd: 0.5, thick: 0.5 }),
+  draw: (c) => {
+    const m = sword(c, { bladeLen: 46, half: taper(2.3, 1.9, 0.8), gripLen: 10, gripR: 1.4, gripStyle: 'rag', guardHalf: 5.2, guardStyle: 'bar', pommelStyle: 'disc', fuller: 0.5, fullerEnd: 0.5, thick: 0.5 });
+    if (isRelic(c.item, 'take_this')) {
+      // a fresh red ribbon tied under the guard: a bow and two long tails
+      const sway = Math.sin(c.tMs / 420) * 0.8;
+      const silk = mat(RAMP.crimson, { paint: (p) => {
+        p.l += Math.sin(p.v * 1.4) * 0.12 + 0.12;
+        if (line(Math.abs(p.u) - 0.55, 0.05, p.px)) p.l -= 0.2;
+      } });
+      c.s.part();
+      c.s.ball(chain(c.W, translate(0.6, 4.6, -1.5)), silk, 0.9, { seg: 6 });
+      for (const sx of [-1, 1]) c.s.ribbon(c.W, silk, [[0.6, 4.6, -1.5], [0.6 + sx * 2.4, 5.6, -1.9], [0.6 + sx * 3.2, 4.2, -1.8], [0.6, 4.6, -1.5]], 1.3);
+      c.s.ribbon(c.W, silk, [[0.6, 4.4, -1.6], [1.6 + sway * 0.4, 0.5, -2.0], [2.4 + sway, -4.5, -1.8], [1.8 + sway * 1.4, -9, -1.5]], [1.4, 1.5, 1.4, 0.7]);
+      c.s.ribbon(c.W, silk, [[0.6, 4.4, -1.6], [-0.4 + sway * 0.3, 1, -2.1], [-1.2 + sway * 0.8, -3, -1.9], [-0.9 + sway, -6.5, -1.6]], [1.3, 1.4, 1.2, 0.6]);
+    }
+    return m;
+  },
 };
 
 const longsword: ModelSpec = {
@@ -115,7 +130,7 @@ const longsword: ModelSpec = {
       gripStyle: aldric ? 'wire' : 'leather',
       guardHalf: aldric ? 10.5 : 9.2,
       guardStyle: aldric ? 'wings' : c.item.ornament >= 2 ? 'cross' : 'bar',
-      pommelStyle: aldric ? 'wheel' : c.item.ornament >= 1 ? 'wheel' : 'disc',
+      pommelStyle: aldric || c.item.ornament >= 1 ? 'wheel' : 'disc',
       pommelR: 2.1,
       fuller: 0.5,
       fullerEnd: 0.64,
@@ -127,8 +142,30 @@ const bastardSword: ModelSpec = {
   carry: 'two_hand',
   grip: 1.5,
   second: -10,
-  draw: (c) =>
-    sword(c, { bladeLen: 100, half: taper(2.45, 1.7, 0.85), gripLen: 26, gripR: 1.45, gripStyle: 'hair', guardHalf: 11, guardStyle: 'down', pommelStyle: 'scent', pommelR: 2.2, fuller: 0.6, fullerEnd: 0.5, thick: 0.5 }),
+  draw: (c) => {
+    const m = sword(c, { bladeLen: 100, half: taper(2.45, 1.7, 0.85), gripLen: 26, gripR: 1.45, gripStyle: 'hair', guardHalf: 11, guardStyle: 'down', pommelStyle: 'scent', pommelR: 2.2, fuller: 0.6, fullerEnd: 0.5, thick: 0.5 });
+    if (isRelic(c.item, 'the_penitent_blade')) {
+      // a scourge cord wound up the lower blade, its barbs standing off the steel
+      const cord = mat(RAMP.rags, { paint: (p) => {
+        p.l += rep(p.v * 2.4 + p.u, 1) < 0.5 ? 0.12 : -0.14;
+        if (fbm2(p.v * 0.4, 2, c.item.seed, 2) > 0.55) p.ramp = RAMP.driedBlood;
+      } });
+      const pts: V3[] = [];
+      for (let i = 0; i <= 40; i++) {
+        const a = i * 0.9;
+        const y = 8 + i * 1.15;
+        pts.push([Math.cos(a) * 2.5, y, Math.sin(a) * 0.9]);
+      }
+      c.s.part();
+      c.s.tube(c.W, cord, pts, 0.36, { seg: 4 });
+      const barb = mat(RAMP.iron, { spec: 12 });
+      for (let i = 2; i < 40; i += 3) {
+        const p = pts[i]!;
+        c.s.lathe(chain(c.W, translate(p[0], p[1], p[2] - 0.3), euler(-90 + (i % 2 ? 30 : -30), 0, 0)), barb, [[0, 0.3], [1.3, 0.01]], { seg: 4, flat: true });
+      }
+    }
+    return m;
+  },
 };
 
 const zweihander: ModelSpec = {
@@ -145,8 +182,8 @@ const zweihander: ModelSpec = {
       gripStyle: 'leather',
       guardHalf: 15,
       guardStyle: 'down',
-      pommelStyle: 'pear',
-      pommelR: 2.6,
+      pommelStyle: isRelic(item, 'the_tollkeeper') ? 'skull' : 'pear',
+      pommelR: isRelic(item, 'the_tollkeeper') ? 1.9 : 2.6,
       fuller: 0.7,
       fullerEnd: 0.45,
       thick: 0.55,
@@ -347,7 +384,7 @@ function axeHead(c: ModelCtx, haftR: number, h: AxeHead): void {
   if (side < 0) for (const r of rows) [r.xl, r.xr] = [r.xr, r.xl];
   const bevel = 1.6;
   const glow = item.enchant ? glowRamp(c.item.enchant!.element === 'holy' || c.item.enchant!.element === 'fire' ? 'gold' : c.item.enchant!.element === 'frost' ? 'teal' : c.item.enchant!.element === 'blood' ? 'blood' : c.item.enchant!.element === 'poison' ? 'sick' : c.item.enchant!.element === 'shock' ? 'steel' : 'violet') : null;
-  const m = mat(RAMP.blade, {
+  const m = mat(bodyRamp(item), {
     spec: item.wear > 0.6 ? 0 : 18,
     gain: 0.85,
     tag: item.enchant ? TAG_ENCHANT : 0,
@@ -426,6 +463,23 @@ const hatchet: ModelSpec = {
     // hammer poll
     c.s.part();
     c.s.box(chain(c.W, translate(-2.1, 22, 0)), fitting(c.item, { ramp: RAMP.iron }), 1.1, 2.0, 1.2, 0.3);
+    if (isRelic(c.item, 'thornwife')) {
+      // black briar grown round the haft, thorns out
+      const vine = mat(RAMP.moss.slice(0, 3).concat(RAMP.darkWood.slice(2)), {});
+      const thorn = mat(RAMP.darkWood, { spec: 8 });
+      const pts: V3[] = [];
+      for (let i = 0; i <= 26; i++) {
+        const a = i * 0.85;
+        pts.push([Math.cos(a) * 1.75, 2 + i * 0.75, Math.sin(a) * 1.75]);
+      }
+      c.s.part();
+      c.s.tube(c.W, vine, pts, 0.42, { seg: 4 });
+      for (let i = 1; i < 26; i += 2) {
+        const p = pts[i]!;
+        const yaw = (Math.atan2(p[0], p[2]) * 180) / Math.PI;
+        c.s.lathe(chain(c.W, translate(p[0], p[1], p[2]), euler(0, yaw, 0), euler(70, 0, 0)), thorn, [[0, 0.34], [1.5, 0.01]], { seg: 4, flat: true });
+      }
+    }
     return { edge: [[9.5, 17, 0], [9.5, 26, 0]] };
   },
 };
@@ -468,6 +522,32 @@ const executionerAxe: ModelSpec = {
   },
 };
 
+/** A cast bell hanging mouth-down along −y of frame M (crown at the origin): scripture band, dark mouth, clapper. */
+function bell(c: ModelCtx, M: Mat, r: number, h: number): void {
+  const { s, item } = c;
+  const bronze = mat(RAMP.gilt, {
+    spec: 14,
+    tag: item.enchant ? TAG_ENCHANT : 0,
+    paint: (p) => {
+      const t = -p.v / h;
+      p.l += (fbm2(p.u * 0.8, p.v * 0.8, item.seed, 2) - 0.5) * 0.16;
+      // moulding wires, a band of scripture, verdigris in the hollows
+      for (const w of [0.16, 0.52, 0.66, 0.92]) if (line(t - w, 0.012, p.px * h)) p.l -= 0.3;
+      if (t > 0.54 && t < 0.64 && engraving('script', (t - 0.59) * h, p.u, h * 0.045, p.px, item.seed)) p.l -= 0.34;
+      if (fbm2(p.u * 0.5, p.v * 0.5, item.seed + 7, 3) > 0.68) p.ramp = RAMP.moss;
+      if (item.bloodied > 0.1 && t > 0.8 && fbm2(p.u * 0.7, 3, item.seed, 2) > 0.5) p.ramp = RAMP.driedBlood;
+    },
+  });
+  s.part();
+  s.lathe(M, bronze, [[0.4, 0.01], [0.2, r * 0.3], [-h * 0.1, r * 0.46], [-h * 0.5, r * 0.62], [-h * 0.8, r * 0.82], [-h * 0.95, r], [-h, r * 1.04], [-h * 0.98, r * 0.9]], { seg: 12 });
+  // the mouth: ink, with a lip, and the clapper
+  s.lathe(M, mat([PAL.stone[0]!, PAL.gold[0]!, PAL.gold[1]!], { noRim: true }), [[-h * 0.97, r * 0.9], [-h * 0.7, 0.01]], { seg: 12 });
+  s.part();
+  const sw = Math.sin(c.tMs / 380) * 0.5;
+  s.tube(M, mat(RAMP.iron, { spec: 10 }), [[0, -h * 0.6, 0], [sw, -h * 1.02, 0]], 0.3, { seg: 4 });
+  s.ball(chain(M, translate(sw, -h * 1.08, 0)), mat(RAMP.iron, { spec: 12 }), r * 0.22, { seg: 6 });
+}
+
 const mace: ModelSpec = {
   carry: 'haft',
   grip: 1.45,
@@ -476,6 +556,13 @@ const mace: ModelSpec = {
     const { s, W, item } = c;
     haft(s, W, item, { y0: -10, y1: 36, r: 1.3, ramp: RAMP.darkWood, wrap: [1, 14], bands: [-9.4, 30] });
     const steel = fitting(item, { ramp: item.wear > 0.7 ? RAMP.rustIron : RAMP.steel, spec: 14 });
+    if (isRelic(item, 'bellringer')) {
+      // the head is a sanctus bell, mouth up, bolted on by its crown
+      s.part();
+      s.lathe(W, steel, [[33, 1.5], [35.5, 2.1], [37, 1.7]], { seg: 10 });
+      bell(c, chain(W, translate(0, 36.5, 0), euler(180, 0, 0)), 5.6, 12);
+      return { edge: [[0, 37, 0], [0, 49, 0]] };
+    }
     s.part();
     s.lathe(W, steel, [[33, 1.5], [35, 2.0], [44, 2.1], [46, 1.5], [48.5, 0.9], [50.5, 0.01]], { seg: 10 });
     // seven flanges: each a small pointed wedge standing on the core
@@ -510,6 +597,29 @@ const morningStar: ModelSpec = {
   choke: 12,
   draw: (c) => {
     const { s, W, item } = c;
+    if (isRelic(item, 'the_vael_scourge')) {
+      // a hunter's chain scourge: a cross-hilted silver grip, a long chain that hangs and sways, a spiked head
+      const silver = mat(RAMP.silver, { spec: 18, paint: (p) => {
+        if (line(rep(p.v, 1.6) - 0.3, 0.07, p.px)) p.l -= 0.25;
+      } });
+      s.part();
+      s.lathe(W, silver, [[1, 1.3], [16, 1.25], [17, 1.8], [18.5, 1.2], [19.5, 0.6]], { seg: 8 });
+      s.box(chain(W, translate(0, 16, 0)), silver, 4.6, 0.7, 0.7, 0.2);
+      s.ball(chain(W, translate(0, 0.4, 0)), silver, 1.7, { seg: 7 });
+      const sway = Math.sin(c.tMs / 520) * 2.2;
+      const d = downIn(W);
+      const end: V3 = [d[0] * 26 + sway, 19.5 + d[1] * 26 + 9, d[2] * 26];
+      chainLinks(s, W, [0, 19.5, 0], [end[0] * 0.5 + 4, end[1] * 0.5 + 14, end[2] * 0.5], 2.5, RAMP.silver, 1.3, 1.9);
+      chainLinks(s, W, [end[0] * 0.5 + 4, end[1] * 0.5 + 14, end[2] * 0.5], end, 1.5, RAMP.silver, 1.3, 1.9);
+      const head = mat(RAMP.silver, { spec: 18, tag: item.enchant ? TAG_ENCHANT : 0 });
+      s.part();
+      s.ball(chain(W, translate(end[0], end[1], end[2])), head, 2.6, { seg: 8 });
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        s.lathe(chain(W, translate(end[0], end[1], end[2]), euler(0, 0, (a * 180) / Math.PI), translate(0, 2.2, 0)), head, [[0, 0.8], [3, 0.01]], { seg: 4, flat: true });
+      }
+      return { edge: [[0, 19.5, 0], end] };
+    }
     haft(s, W, item, { y0: -11, y1: 40, r: 1.35, wrap: [3, 17], bands: [-10, 36], langets: 30 });
     const iron = fitting(item, {
       ramp: item.wear > 0.7 ? RAMP.rustIron : RAMP.iron,
@@ -562,6 +672,14 @@ const warhammer: ModelSpec = {
       },
     });
     const H = chain(W, translate(0, 74, 0));
+    if (isRelic(item, 'the_carillon')) {
+      // two church bells cast back to back on an iron yoke
+      s.part();
+      s.lathe(H, steel, [[-4.2, 2.1], [-3.2, 2.5], [3.2, 2.5], [4.2, 2.0]], { seg: 8, flat: true });
+      bell(c, chain(H, translate(2.2, 0, 0), euler(0, 0, 90)), 6.2, 11);
+      bell(c, chain(H, translate(-2.2, 0, 0), euler(0, 0, -90)), 5.4, 9.5);
+      return { edge: [[10, 70, 0], [10, 78, 0]] };
+    }
     s.part();
     // head: a block that swells to the face, the back drawn into a beak
     s.box(chain(H, translate(4.0, 0, 0), euler(0, 0, 90)), mat(steel.ramp, { ...steel, tag: item.enchant ? TAG_ENCHANT : 0, paint: (p) => {
@@ -607,6 +725,21 @@ const spear: ModelSpec = {
       p.l += Math.sin(p.u * 4 + p.v * 0.5) * 0.14;
     } });
     s.ribbon(W, cloth, [[1.0, 94, -1.3], [2.4 + sway * 0.3, 90, -1.6], [3.0 + sway * 0.7, 85, -1.5], [2.6 + sway, 80, -1.2]], [2.2, 2.6, 2.8, 2.6]);
+    if (isRelic(item, 'tidecaller')) {
+      // barnacles crusted in clusters below the socket and at the grip's end
+      const shell = mat(RAMP.bone, { paint: (p) => {
+        if (p.w < 0.25) p.color = PAL.stone[0]!;
+        if (rep(p.u, 0.5) < 0.16) p.l -= 0.2;
+      } });
+      s.part();
+      for (let i = 0; i < 14; i++) {
+        const a = i * 2.4;
+        const y = (i < 9 ? 86 : 52) + ((i * 37) % 9) * 0.9;
+        const rr = 0.55 + ((i * 13) % 5) * 0.12;
+        const yaw = (a * 180) / Math.PI;
+        s.lathe(chain(W, translate(Math.sin(a) * 1.25, y, Math.cos(a) * 1.25), euler(0, yaw, 0), euler(90, 0, 0)), shell, [[0, rr], [0.5, rr * 0.8], [0.7, rr * 0.4], [0.72, 0.01]], { seg: 6 });
+      }
+    }
     if (item.sockets.length) sockets(s, W, item, [[0, 100, -1.3]]);
     return { edge: [[0, 104, 0], [0, 134, 0]] };
   },
@@ -631,6 +764,15 @@ const halberd: ModelSpec = {
       { y: 2.4, xl: -9.5, xr: 0, xc: -3, t: 0.5 },
       { y: 3.4, xl: -3, xr: 0, xc: -1, t: 0.4 },
     ]);
+    if (isRelic(item, 'the_gibbet_hook')) {
+      // a length of gibbet chain off the hook, ending in a noose
+      const sway = Math.sin(c.tMs / 560) * 1.6;
+      chainLinks(s, W, [-11.5, 96, 0], [-13 + sway, 78, 0.5], 1.2, RAMP.rustIron, 1.4, 2.0);
+      s.part();
+      s.tube(W, mat(RAMP.ash, { paint: (p) => {
+        p.l += rep(p.v * 2.2 + p.u * 0.8, 1) < 0.5 ? 0.12 : -0.14;
+      } }), ring(3.2, 10).map((q): V3 => [q[0] - 13 + sway, q[1] * 1.3 + 73.5, 0.5]), 0.45, { seg: 4, capA: false, capB: false });
+    }
     // the top spike
     s.part();
     s.lathe(W, fit, [[103, 1.5], [104.5, 1.9], [106, 1.3]], { seg: 8 });
@@ -841,7 +983,9 @@ const lantern: ModelSpec = {
     // roof: a stepped cone with a vent crown, body: glass between four posts, base: a dish with a drip ring
     s.part();
     s.lathe(B, metal, [[1.6, 0.01], [1.5, 1.2], [0.9, 1.5], [0.6, 2.6], [-0.2, 2.9], [-0.6, 4.6], [-2.6, 6.6], [-3.2, 7.0], [-3.6, 6.4]], { seg: 8, flat: true });
-    const glassRamp = saint ? glowRamp('teal') : glowRamp('gold');
+    const brand = isRelic(item, 'the_everburning_brand');
+    const lure = isRelic(item, 'the_anglers_lure');
+    const glassRamp = saint || lure ? glowRamp('teal') : brand ? glowRamp('steel') : glowRamp('gold');
     const glass = mat(RAMP.glass, {
       emissive: c.lit,
       noRim: true,
@@ -874,6 +1018,12 @@ const lantern: ModelSpec = {
     for (const y of [-6.6, -10.4]) s.lathe(B, metal, [[y - 0.22, 5.75], [y, 5.9], [y + 0.22, 5.75]], { seg: 12 });
     s.part();
     s.lathe(B, metal, [[-13.2, 6.3], [-13.9, 6.9], [-14.8, 6.6], [-15.6, 4.4], [-16.2, 4.8], [-16.6, 0.01]], { seg: 8, flat: true });
+    if (lure) {
+      // it hangs from a bent gaff: a barbed hook arching over the fist, line wound round the bail
+      s.part();
+      s.tube(L, mat(RAMP.iron, { spec: 12 }), [[0, 0.5, 0], [3.5, 5, 0], [1, 9.5, 0], [-4, 9, 0], [-6.5, 5, 0], [-5.2, 2.6, 0]], [0.5, 0.5, 0.48, 0.42, 0.34, 0.12], { seg: 5 });
+      s.tube(L, mat(RAMP.iron, { spec: 12 }), [[-6.2, 4.4, 0], [-4.6, 5.2, 0]], [0.3, 0.05], { seg: 4 });
+    }
     if (saint) {
       // a drowned rosary wound round the roof, barnacles on the base
       s.part();
@@ -915,7 +1065,7 @@ const holyCenser: ModelSpec = {
     } }), [[-10.2, 0.01], [-10, 2.6], [-9.2, 2.9], [-8.6, 1.4], [-7.6, 1.6], [-6.4, 4.2], [-3.6, 5.5], [-1.6, 5.4], [-1.0, 5.0]], { seg: 12 });
     // glowing coals seen through the pierced lid
     s.part();
-    const hot = glowRamp(item.enchant?.element === 'void' ? 'violet' : 'gold');
+    const hot = glowRamp(item.enchant?.element === 'void' ? 'violet' : isRelic(item, 'the_weeping_censer') ? 'blood' : 'gold');
     s.lathe(B, mat(RAMP.pitch, { emissive: c.lit, tag: TAG_FIRE, noRim: true, paint: (p) => {
       if (!c.lit) return;
       const n = fbm2(p.u * 0.9, p.w * 0.9 - c.tMs / 1400, item.seed, 2);
@@ -949,7 +1099,7 @@ const woodenBuckler: ModelSpec = {
     // the disc stands in front of the knuckles (thing +x), slightly dished; its inside faces the bearer
     const D = chain(W, translate(4.2, 0, 0), euler(0, 0, -90));
     const iron = fitting(item, { ramp: RAMP.iron });
-    const wood = mat(RAMP.wood, {
+    const wood = mat(RAMP.darkWood.concat(RAMP.wood.slice(4, 5)), {
       paint: (p) => {
         // u = angle·R, w = radius, v = height on the dish: planks run across, with dowels, gouges and old blood
         const a = p.u / R;
@@ -1010,7 +1160,7 @@ const kiteShield: ModelSpec = {
       rows.push({ y, xl: -hw, xr: hw, t: 0.9, z: 0, zl: hw * 0.3, zr: hw * 0.3 });
     }
     const cloth = RAMP.linen;
-    const board = mat(RAMP.wood, {
+    const board = mat(RAMP.darkWood.concat(RAMP.wood.slice(4, 5)), {
       paint: (p) => {
         const hw = half(p.v);
         const d = hw - Math.abs(p.u);
@@ -1138,7 +1288,7 @@ function firearm(c: ModelCtx, g: GunSpec): ModelMarks {
 }
 
 const flintlockPistol: ModelSpec = { carry: 'pistol', grip: 1.7, draw: (c) => firearm(c, { barrel: 24, bore: 0.7, stock: [15] }) };
-const blunderbuss: ModelSpec = { carry: 'pistol', grip: 1.8, draw: (c) => firearm(c, { barrel: 30, bore: 1.3, bell: 2.6, stock: [20] }) };
+const blunderbuss: ModelSpec = { carry: 'pistol', grip: 1.8, draw: (c) => firearm(c, isRelic(c.item, 'big_fearsome_gun') ? { barrel: 34, bore: 2.0, bell: 6.2, stock: [20] } : { barrel: 30, bore: 1.3, bell: 2.6, stock: [20] }) };
 
 /** An open book on the palm: bound in skin, the pages crawling with script that lights when a spell is cast. */
 const grimoire: ModelSpec = {
@@ -1220,6 +1370,20 @@ const grimoire: ModelSpec = {
         // box coords: u = x, v = y, w = z (−0.75 is the reading face)
         page.paint?.(p);
       } }), halfW, halfH, 0.75, 0.05);
+    }
+    if (isRelic(item, 'the_hymnal_of_teeth')) {
+      // the boards are jaws: a row of teeth stands along each fore-edge and meets over the gutter
+      const tooth = mat(RAMP.bone, { spec: 8, paint: (p) => {
+        if (p.v < 0.3) p.ramp = RAMP.meat;
+      } });
+      s.part();
+      for (const sx of [-1, 1]) {
+        for (let i = 0; i < 9; i++) {
+          const y = -halfH + 1.2 + i * ((2 * halfH - 2.4) / 8);
+          const big = i === 1 || i === 7;
+          s.lathe(chain(W, euler(0, sx * 16, 0), translate(sx * (2 * halfW + 0.2), y, 0.3), euler(-90, 0, 0)), tooth, [[0, big ? 0.75 : 0.6], [big ? 2.4 : 1.5, 0.3], [big ? 3.1 : 2.0, 0.01]], { seg: 5 });
+        }
+      }
     }
     // spine, a ribbon marker and a chain that once held it to a lectern
     s.part();

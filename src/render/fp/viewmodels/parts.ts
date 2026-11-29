@@ -42,6 +42,52 @@ export interface BladeSpec {
   pristine?: boolean;
 }
 
+/** The body metal of a unique by its data palette (`visual.palette[0]`), else the given ramp. */
+export function bodyRamp(item: ItemVisual, fallback: readonly number[] = RAMP.blade): readonly number[] {
+  switch (item.palette?.[0]) {
+    case 'stone':
+      return RAMP.blackened;
+    case 'teal':
+      return RAMP.moonglass;
+    case 'gold':
+      return RAMP.gilt;
+    case 'bone':
+      return RAMP.bone;
+    case 'rust':
+      return RAMP.rustIron;
+    case 'blood':
+      return RAMP.bloodSteel;
+    case 'violet':
+      return RAMP.obsidian;
+    default:
+      return fallback;
+  }
+}
+
+/** The fitting metal of a unique by `visual.palette[1]`, or null for the rarity default. */
+function fittingRamp(item: ItemVisual): readonly number[] | null {
+  switch (item.palette?.[1]) {
+    case 'gold':
+      return RAMP.gilt;
+    case 'bone':
+      return RAMP.bone;
+    case 'steel':
+      return RAMP.silver;
+    case 'rust':
+      return RAMP.rustIron;
+    case 'stone':
+      return RAMP.iron;
+    case 'blood':
+      return RAMP.bloodSteel;
+    case 'violet':
+      return RAMP.obsidian;
+    case 'teal':
+      return RAMP.moonglass;
+    default:
+      return null;
+  }
+}
+
 const elementRamp = (item: ItemVisual): readonly number[] | null => (item.enchant ? glowRamp(ELEMENT_STYLE[item.enchant.element].ramp) : null);
 
 /** Notches chipped out of an edge: true = keep the pixel. */
@@ -98,8 +144,8 @@ export function bladePaint(item: ItemVisual, spec: BladeSpec): (p: Paint) => voi
       const taper = Math.min(1, (fullerEnd - t) * 14);
       const fw = Math.max(fuller * taper, 0.5 / p.px);
       if (Math.abs(x) < fw) {
-        p.l -= 0.2;
-        if (line(x - fw * 0.82, 0.05, p.px)) p.l += 0.22;
+        p.l -= 0.24;
+        if (line(x - fw * 0.82, 0.05, p.px)) p.l += 0.3;
       }
     }
     // engraving along the middle
@@ -118,9 +164,9 @@ export function bladePaint(item: ItemVisual, spec: BladeSpec): (p: Paint) => voi
         } else p.l -= 0.28;
       }
     }
-    // enchant: the element seeps out of the engraving and into the metal near the edge
-    if (glow && intensity > 0.6 && d < Math.max(0.5, 1.4 / p.px) && fbm2(p.v * 0.35, p.u, item.seed + 97, 2) > 0.5) {
-      p.color = glow[3]!;
+    // enchant without an engraving to carry it: sparse motes of the element burn in the fuller
+    if (glow && item.engraving === 'none' && fuller && t > 0.04 && t < fullerEnd - 0.04 && Math.abs(x) < Math.max(fuller * 0.5, 0.5 / p.px) && fbm2(p.v * 0.6, 3, item.seed + 97, 2) > 0.52) {
+      p.color = glow[intensity > 0.7 ? 5 : 4]!;
       p.emissive = true;
       return;
     }
@@ -128,8 +174,8 @@ export function bladePaint(item: ItemVisual, spec: BladeSpec): (p: Paint) => voi
     // the edge: one bright pixel on the lit side, a softer one on the other
     if (d < Math.max(0.16, 0.9 / p.px) && !(spec.backed && x < 0) && t > 0.01) {
       if (p.ramp === RAMP.rustIron) p.l += 0.15;
-      else if (p.nx > 0.02) p.color = spec.ramp === RAMP.obsidian ? PAL.violet[5]! : PAL.steel[item.wear > 0.6 ? 6 : 8]!;
-      else p.l += 0.28;
+      else if (p.nx > 0.02) p.color = spec.ramp === RAMP.obsidian ? PAL.violet[5]! : item.palette?.[0] === 'teal' ? PAL.teal[7]! : PAL.steel[item.wear > 0.6 ? 6 : 8]!;
+      else p.l -= 0.1;
     }
   };
 }
@@ -148,7 +194,7 @@ export function blade(s: Solid, W: Mat, item: ItemVisual, spec: BladeSpec): Mate
     const ridge = spec.ridge ?? 0;
     rows.push({ y: spec.y0 + L * tt, xl: mid - hw, xr: mid + hw, xc: mid + ridge * hw * 0.92, t: Math.max(0.03, (spec.thick ?? 0.4) * (0.35 + 0.65 * (hw / Math.max(0.05, spec.half(0))))) });
   }
-  const m = mat(spec.ramp ?? RAMP.blade, {
+  const m = mat(spec.ramp ?? bodyRamp(item), {
     spec: item.wear > 0.6 ? 0 : 20,
     gain: 0.82,
     paint: bladePaint(item, spec),
@@ -304,7 +350,7 @@ export function haft(s: Solid, W: Mat, item: ItemVisual, h: HaftSpec): void {
 
 /** Fitting metal by rarity: iron → brass trims → gilt, with wear. */
 export function fitting(item: ItemVisual, o: { ramp?: readonly number[]; spec?: number; paint?: (p: Paint) => void } = {}): Material {
-  const ramp = o.ramp ?? (item.ornament >= 3 ? RAMP.gilt : item.ornament === 2 ? RAMP.brass : item.wear > 0.7 ? RAMP.rustIron : RAMP.iron);
+  const ramp = fittingRamp(item) ?? o.ramp ?? (item.ornament >= 3 ? RAMP.gilt : item.ornament === 2 ? RAMP.brass : item.wear > 0.7 ? RAMP.rustIron : RAMP.iron);
   return mat(ramp, {
     spec: o.spec ?? (item.wear > 0.6 ? 0 : 12),
     paint: (p) => {

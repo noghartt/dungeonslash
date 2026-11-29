@@ -111,7 +111,8 @@ export function drips(t: FxTarget, x0: number, y0: number, x1: number, y1: numbe
 export function aura(t: FxTarget, tag: Uint8Array, which: number, ramp: readonly number[], strength: number, cel: number, seed: number): void {
   const { buf } = t;
   const { w, h } = buf;
-  const rings = strength > 0.75 ? 3 : strength > 0.4 ? 2 : 1;
+  // one ring hugging the metal, a second sparse one for a strong charge: the steel must still read
+  const rings = strength > 0.8 ? 2 : 1;
   // distance transform (chamfer, small radius) from tagged pixels through empty space
   const INF = 99;
   const d = new Uint8Array(w * h).fill(INF);
@@ -159,9 +160,9 @@ export function aura(t: FxTarget, tag: Uint8Array, which: number, ramp: readonly
       const wave = fbm2(x * 0.08 + cel * 0.11, y * 0.08 - cel * 0.07, seed, 2);
       const reach = rings * (0.55 + 0.75 * wave) * (0.6 + 0.4 * strength);
       if (dist > reach + 1) continue;
-      const last = dist >= reach;
-      if (last && bayer4(x, y) > 0.5) continue;
-      put(t, x, y, ramp[Math.max(1, 5 - dist)]!);
+      const last = dist >= reach || dist >= rings;
+      if (bayer4(x, y) > (last ? 0.34 : 0.72)) continue;
+      put(t, x, y, ramp[dist <= 1 ? 4 : 3]!);
     }
   }
 }
@@ -329,14 +330,17 @@ export function smear(t: FxTarget, segs: readonly (readonly [number, number, num
     ];
     const age = (i + 1) / (n - 1);
     const c = age > 0.7 ? lead : age > 0.3 ? body : trail;
+    // the oldest third of the arc breaks up (ordered dither), the rest is opaque
+    const thin = age < 0.34 ? 0.3 + age * 1.6 : 2;
     buf.fillPolygon(quad.map(([x, y]): [number, number] => [Math.round(x), Math.round(y)]), (x, y) => {
+      if (thin < 1 && bayer4(x, y) > thin) return 0;
       if (x >= 0 && y >= 0 && x < buf.w && y < buf.h) t.emissive[y * buf.w + x] = 255;
       return c;
     });
     // the tip's path is always a stroke of its own, swelling from a point at the tail to a few px at the head,
     // so an arc seen edge-on (an overhead cut) still reads
-    const r0 = 0.4 + 2.4 * Math.pow(i / (n - 1), 1.2);
-    const r1 = 0.4 + 2.4 * Math.pow((i + 1) / (n - 1), 1.2);
+    const r0 = 0.4 + 2.6 * Math.pow(i / (n - 1), 1.1);
+    const r1 = 0.4 + 2.6 * Math.pow((i + 1) / (n - 1), 1.1);
     const steps = Math.max(1, Math.ceil(Math.hypot(b[2] - a[2], b[3] - a[3])));
     for (let k = 0; k <= steps; k++) {
       const u = k / steps;
@@ -350,6 +354,7 @@ export function smear(t: FxTarget, segs: readonly (readonly [number, number, num
           const x = Math.round(cx + dx);
           const y = Math.round(cy + dy);
           if (x < 0 || y < 0 || x >= buf.w || y >= buf.h) continue;
+          if (thin < 1 && bayer4(x, y) > thin) continue;
           buf.data[y * buf.w + x] = c;
           t.emissive[y * buf.w + x] = 255;
         }

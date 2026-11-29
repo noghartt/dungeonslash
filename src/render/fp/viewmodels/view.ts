@@ -147,18 +147,25 @@ function carryOf(item: ItemVisual | null, arm: ArmVisual): Carry | 'empty' | 'st
 }
 
 /** Ink outline round the silhouette, but not round glowing metal (its aura must touch it) or emissive pixels. */
-function inkOutline(buf: PixelBuffer, tag: Uint8Array, emissive: Uint8Array): void {
+function inkOutline(buf: PixelBuffer, tag: Uint8Array, emissive: Uint8Array, box?: readonly [number, number, number, number]): void {
   const { w, h, data } = buf;
-  const src = data.slice();
+  const x0 = Math.max(0, (box?.[0] ?? 0) - 1);
+  const y0 = Math.max(0, (box?.[1] ?? 0) - 1);
+  const x1 = Math.min(w - 1, (box?.[2] ?? w - 1) + 1);
+  const y1 = Math.min(h - 1, (box?.[3] ?? h - 1) + 1);
+  if (x1 < x0 || y1 < y0) return;
   const ink = PAL.stone[0]!;
-  const solid = (k: number): boolean => src[k]! >>> 24 !== 0 && tag[k] !== TAG_ENCHANT && !emissive[k];
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
+  const solid = (k: number): boolean => data[k]! >>> 24 !== 0 && data[k] !== ink && tag[k] !== TAG_ENCHANT && !emissive[k];
+  // two passes so freshly inked pixels are never read as part of the silhouette
+  const todo: number[] = [];
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
       const k = y * w + x;
-      if (src[k]! >>> 24) continue;
-      if ((x > 0 && solid(k - 1)) || (x < w - 1 && solid(k + 1)) || (y > 0 && solid(k - w)) || (y < h - 1 && solid(k + w))) data[k] = ink;
+      if (data[k]! >>> 24) continue;
+      if ((x > 0 && solid(k - 1)) || (x < w - 1 && solid(k + 1)) || (y > 0 && solid(k - w)) || (y < h - 1 && solid(k + w))) todo.push(k);
     }
   }
+  for (const k of todo) data[k] = ink;
 }
 
 function cropLayer(buf: PixelBuffer, emissive: Uint8Array, hand: ViewModelFrame['hand']): ViewModelFrame | null {
@@ -317,18 +324,30 @@ function drawSide(i: SideIn): SideOut {
 
   const res = s.resolve(i.key);
   const t: FxTarget = { buf: res.buf, emissive: res.emissive };
-  inkOutline(res.buf, res.tag, res.emissive);
+  inkOutline(res.buf, res.tag, res.emissive, s.dirtyBox());
   const P = (p: V3): [number, number] => s.project(xf(W, p));
   const pxPerCm = (p: V3): number => s.f / Math.max(6, xf(W, p)[2]);
 
   // the smear of a swing: the striking line swept from the previous cel's pose to this one
   if ((plan.smear === side || plan.smear === 'both') && i.prev) {
     const prevPose = side === 'main' ? i.prev.main : i.prev.off;
-    const full: readonly [V3, V3] = marks.edge ?? (stump ? [[0, -12, 0], [0, -4, 0]] : [[0, -1, 0], [0, 6, 0]]);
-    // the crescent follows the tip: only the last few centimetres of the striking line leave a trail
+    const full: readonly [V3, V3] = marks.edge ?? (stump ? [[0, -20, 0], [0, -14, 0]] : [[0, -1, 0], [0, 6, 0]]);
+    // the crescent is left by a short piece of the striking line: the tip when it stays in frame, else the
+    // part of the edge that does (a long blade's tip passes above the screen in a cut)
     const eLen = Math.hypot(full[1][0] - full[0][0], full[1][1] - full[0][1], full[1][2] - full[0][2]);
-    const keep = Math.min(1, Math.max(3.5, eLen * 0.07) / Math.max(1, eLen));
-    const edge: readonly [V3, V3] = [[full[1][0] + (full[0][0] - full[1][0]) * keep, full[1][1] + (full[0][1] - full[1][1]) * keep, full[1][2] + (full[0][2] - full[1][2]) * keep], full[1]];
+    const keep = Math.min(1, Math.max(3.5, eLen * 0.08) / Math.max(1, eLen));
+    const at = (u: number): V3 => [full[0][0] + (full[1][0] - full[0][0]) * u, full[0][1] + (full[1][1] - full[0][1]) * u, full[0][2] + (full[1][2] - full[0][2]) * u];
+    let head = 1;
+    if (prevPose) {
+      const W0 = thingFrameOf(spec, prevPose, prop ? PROP_GRIP[prop.kind] : null).W;
+      for (; head > 0.45; head -= 0.1) {
+        const a0 = s.project(xf(W0, at(head)));
+        const a1 = P(at(head));
+        const inFrame = (q: [number, number]): boolean => q[0] > -20 && q[0] < res.buf.w + 20 && q[1] > -30 && q[1] < res.buf.h + 20;
+        if (inFrame(a0) || inFrame(a1)) break;
+      }
+    }
+    const edge: readonly [V3, V3] = [at(Math.max(0, head - keep)), at(head)];
     if (prevPose) {
       const segs: [number, number, number, number][] = [];
       const n = 12;
@@ -373,7 +392,7 @@ function drawSide(i: SideIn): SideOut {
     const [lx, ly] = P(g);
     out.lights.push({ sx: lx, sy: ly, color: ap.light.color, radius: ap.light.radiusMul, intensity: 1, flicker: ap.light.flicker, hero: ap.light.item?.instanceId === item.instanceId });
     if (item.baseId === 'holy_censer') {
-      if (i.particles) for (let k = 0; k < 4; k++) smoke(t, lx + Math.sin(cel * 0.35 + k * 1.9) * (2 + k * 2.5), ly - 22 - k * 10 - ((cel * 2) % 10), 4 + k * 2.2, 0.8 - k * 0.17, seed + k, [PAL.stone[4]!, PAL.stone[6]!]);
+      if (i.particles) for (let k = 0; k < 4; k++) smoke(t, lx + Math.sin(cel * 0.35 + k * 1.9) * (2 + k * 2.5), ly - 22 - k * 10 - ((cel * 2) % 10), 4 + k * 2.2, 0.8 - k * 0.17, seed + k, item.relicId === 'the_weeping_censer' ? [PAL.blood[2]!, PAL.blood[4]!] : [PAL.stone[4]!, PAL.stone[6]!]);
       out.emitters.push({ kind: 'censer_smoke', sx: lx, sy: ly - 20, rate: 3 });
     }
   }
@@ -611,7 +630,7 @@ function drawBoot(ap: HeroAppearance, k: number, key: SolidLight, light: number,
     s.tube(I3, soleM, [add(heel, scale(soleN, 5.2)), add(add(heel, scale(toeDir, 6)), scale(soleN, 5.2))], [4.4, 4.4], { seg: 8, squash: 0.5, up: soleN });
   }
   const res = s.resolve(key);
-  inkOutline(res.buf, res.tag, res.emissive);
+  inkOutline(res.buf, res.tag, res.emissive, s.dirtyBox());
   dim(res.buf, res.emissive, light);
   const layer = cropLayer(res.buf, res.emissive, 'body');
   if (layer) layer.anchor = 'bc';
@@ -629,7 +648,7 @@ function drawShoulder(ap: HeroAppearance, k: number, key: SolidLight, light: num
   const to: V3 = [22 + ax - 13 * k, -17 - ay + 9 * k, 15 + 9 * k];
   drawUpperArm(s, from, to, look, 12.5);
   const res = s.resolve(key);
-  inkOutline(res.buf, res.tag, res.emissive);
+  inkOutline(res.buf, res.tag, res.emissive, s.dirtyBox());
   dim(res.buf, res.emissive, light);
   const layer = cropLayer(res.buf, res.emissive, 'body');
   if (layer) layer.anchor = 'br';
@@ -754,7 +773,7 @@ function drawBeltLantern(ap: HeroAppearance, sceneMs: number, light: number, key
   const spec = modelFor(item);
   const marks = spec.draw({ s, W, item, tMs: sceneMs, lit: light > 0, charge: 0, fired: 0 });
   const res = s.resolve(key);
-  inkOutline(res.buf, res.tag, res.emissive);
+  inkOutline(res.buf, res.tag, res.emissive, s.dirtyBox());
   dim(res.buf, res.emissive, light);
   const g = s.project(xf(W, marks.glow ?? [0, -18, 0]));
   const layer = cropLayer(res.buf, res.emissive, 'belt');

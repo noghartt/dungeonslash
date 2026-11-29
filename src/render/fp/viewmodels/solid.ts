@@ -14,6 +14,7 @@
 // Units: centimetres in view space (x right, y up, z into the screen). DOM-free and deterministic.
 
 import { PixelBuffer } from '../../pixel/buffer';
+import { PAL } from '../../pixel/palette';
 import { FP_FOCAL, FP_H, FP_W, HORIZON_Y } from '../types';
 
 export type V3 = readonly [number, number, number];
@@ -149,18 +150,21 @@ export interface SolidLight {
 }
 
 /** Default: warm key from below-right and near the camera (the hero's light), STYLE RULES v2 §18. */
-export const KEY_LIGHT: SolidLight = { key: norm([0.62, -0.18, -0.76]), ambient: 0.1, diffuse: 1.0, fill: 0.2 };
+export const KEY_LIGHT: SolidLight = { key: norm([0.66, -0.3, -0.69]), ambient: 0.1, diffuse: 0.92, fill: 0.14 };
 
 // ---- the rasteriser -----------------------------------------------------------------------------------------------
 
 const NEAR = 6;
+const NIGHT_RAMP: readonly number[] = (PAL as unknown as Record<string, readonly number[]>).night ?? PAL.steel;
+const COLD_RIM = NIGHT_RAMP[5]!;
+const COLD_RIM_METAL = NIGHT_RAMP[7]!;
 
 export interface Resolved {
   buf: PixelBuffer;
   emissive: Uint8Array;
-  /** view-space depth per pixel (cm), 0 = empty */
+  /** view-space depth per pixel (cm), 0 = empty. Live: valid until the solid's next `begin()`. */
   depth: Float32Array;
-  /** part id per pixel (the argument of `part()`), 0 = empty */
+  /** part id per pixel, 0 = empty. Live: valid until the solid's next `begin()`. */
   part: Uint16Array;
   /** `Material.tag` per pixel */
   tag: Uint8Array;
@@ -179,13 +183,17 @@ export class Solid {
   private readonly uvw: Float32Array;
   private readonly mats: Material[] = [];
   private readonly matIndex = new Map<Material, number>();
+  // resolve scratch (cleared over the dirty box only)
+  private readonly rampId: Uint16Array;
+  private readonly idxOf: Int8Array;
+  private readonly mark: Uint8Array;
   private curPart = 1;
   /** Mirror everything drawn in view x (the off hand is the main hand's mirror image; the light is not mirrored). */
   mirror = false;
   private x0 = 0;
   private y0 = 0;
-  private x1 = 0;
-  private y1 = 0;
+  private x1 = -2;
+  private y1 = -2;
 
   constructor(w = FP_W, h = FP_H, cx = FP_W / 2, cy = HORIZON_Y, f = FP_FOCAL) {
     this.w = w;
@@ -198,13 +206,28 @@ export class Solid {
     this.partBuf = new Uint16Array(w * h);
     this.nrm = new Float32Array(w * h * 3);
     this.uvw = new Float32Array(w * h * 3);
+    this.rampId = new Uint16Array(w * h);
+    this.idxOf = new Int8Array(w * h);
+    this.mark = new Uint8Array(w * h);
     this.begin();
   }
 
   begin(): this {
-    this.z.fill(0);
-    this.mat.fill(0);
-    this.partBuf.fill(0);
+    if (this.x1 >= this.x0 && this.y1 >= this.y0) {
+      // clear only what the last frame touched
+      const { w } = this;
+      for (let y = this.y0; y <= this.y1; y++) {
+        const a = y * w + this.x0;
+        const b = y * w + this.x1 + 1;
+        this.z.fill(0, a, b);
+        this.mat.fill(0, a, b);
+        this.partBuf.fill(0, a, b);
+      }
+    } else if (this.x1 === -2) {
+      this.z.fill(0);
+      this.mat.fill(0);
+      this.partBuf.fill(0);
+    }
     this.mats.length = 0;
     this.matIndex.clear();
     this.curPart = 1;
@@ -214,6 +237,11 @@ export class Solid {
     this.x1 = -1;
     this.y1 = -1;
     return this;
+  }
+
+  /** The pixel box touched since `begin()`: [x0, y0, x1, y1] (x1 < x0 when nothing was drawn). */
+  dirtyBox(): [number, number, number, number] {
+    return [this.x0, this.y0, this.x1, this.y1];
   }
 
   /** Start a new part: inner lines are drawn where parts meet. Returns its id. */
@@ -636,9 +664,11 @@ export class Solid {
     const y0 = Math.max(0, this.y0);
     const x1 = Math.min(w - 1, this.x1);
     const y1 = Math.min(h - 1, this.y1);
-    // shade index per pixel so inner lines can step the same ramp
-    const rampOfPx = new Array<readonly number[] | undefined>(w * h);
-    const idxOfPx = new Int8Array(w * h);
+    // shade index and ramp per pixel so inner lines can step the same ramp (0 = an explicit colour)
+    const ramps: (readonly number[])[] = [];
+    const rampIds = new Map<readonly number[], number>();
+    const rampOfPx = this.rampId;
+    const idxOfPx = this.idxOf;
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         const k = y * w + x;
@@ -678,7 +708,7 @@ export class Solid {
         if (m.paint) m.paint(p);
         if (p.color) {
           out[k] = p.color >>> 0;
-          rampOfPx[k] = undefined;
+          rampOfPx[k] = 0;
         } else {
           const ramp = p.ramp;
           const top = ramp.length - 1;
@@ -689,7 +719,13 @@ export class Solid {
           }
           if (idx > top) idx = top;
           out[k] = ramp[idx]!;
-          rampOfPx[k] = ramp;
+          let rid = rampIds.get(ramp);
+          if (rid === undefined) {
+            ramps.push(ramp);
+            rid = ramps.length;
+            rampIds.set(ramp, rid);
+          }
+          rampOfPx[k] = rid;
           idxOfPx[k] = idx;
         }
         if (p.emissive) emissive[k] = 255;
@@ -699,12 +735,14 @@ export class Solid {
     if (o.innerLines !== false) {
       // inner lines: where a nearer part overlaps a farther one, the farther pixel drops two steps (never ink)
       const darken = (k: number, steps: number): void => {
-        const ramp = rampOfPx[k];
-        if (!ramp || emissive[k]) return;
-        const idx = Math.max(0, idxOfPx[k]! - steps);
+        const rid = rampOfPx[k]!;
+        if (!rid || emissive[k]) return;
+        const ramp = ramps[rid - 1]!;
+        const idx = steps >= 2 ? Math.min(1, idxOfPx[k]!) : Math.max(0, idxOfPx[k]! - 1);
         out[k] = ramp[idx]!;
       };
-      const mark = new Uint8Array(w * h);
+      const mark = this.mark;
+      for (let y = y0; y <= y1; y++) mark.fill(0, y * w + x0, y * w + x1 + 1);
       for (let y = y0; y <= y1; y++) {
         for (let x = x0; x <= x1; x++) {
           const k = y * w + x;
@@ -746,7 +784,8 @@ export class Solid {
     }
     const rim = o.rim ?? 1;
     if (rim > 0) {
-      // cold rim on the silhouette edge that faces up-left (the scene's moon / fog side)
+      // cold rim from the scene on the silhouette edge that faces up-left (§12); broken where the surface
+      // faces the viewer, and never on glass or flame
       for (let y = y0; y <= y1; y++) {
         for (let x = x0; x <= x1; x++) {
           const k = y * w + x;
@@ -754,21 +793,18 @@ export class Solid {
           if (!id || emissive[k]) continue;
           const m = this.mats[id - 1]!;
           if (m.noRim) continue;
-          const left = x === 0 ? 0 : z[k - 1]!;
-          const up = y === 0 ? 0 : z[k - w]!;
-          if (left && up) continue;
+          // the top edge only: a pixel with nothing above it, on a surface that turns upward
+          if (y > 0 && z[k - w]!) continue;
           const k3 = k * 3;
-          // break the rim where the surface faces the viewer
           const nl = Math.hypot(nrm[k3]!, nrm[k3 + 1]!, nrm[k3 + 2]!) || 1;
-          if (Math.abs(nrm[k3 + 2]!) / nl > 0.93) continue;
-          const ramp = rampOfPx[k];
-          if (!ramp) continue;
-          const idx = Math.min(ramp.length - 1, Math.max(idxOfPx[k]! + 1, Math.round((ramp.length - 1) * 0.5)));
-          out[k] = ramp[idx]!;
+          if (Math.abs(nrm[k3 + 2]!) / nl > 0.86) continue;
+          if ((-nrm[k3]! * 0.35 + nrm[k3 + 1]! * 0.94) / nl < 0.42) continue;
+          if (!rampOfPx[k]) continue;
+          out[k] = (m.spec ?? 0) >= 10 ? COLD_RIM_METAL : COLD_RIM;
         }
       }
     }
-    return { buf, emissive, depth: z.slice(), part: partBuf.slice(), tag };
+    return { buf, emissive, depth: z, part: partBuf, tag };
   }
 }
 

@@ -126,6 +126,20 @@ for (const base of [...MAIN_HAND_BASES, ...OFF_HAND_BASES]) {
   halves(base, viewmodels, cells, `${base}: common · magic (serrated, bloodied) · rare (engraved, gem, flame rune) · cursed · ${relic ? 'relic' : 'rare with frost oil'}`);
 }
 
+// ---- uniques: every relic that sits on a weapon / off-hand base ------------------------------------------------------
+
+const heldRelics = RELICS.filter((r) => MODELS[r.baseId]);
+for (let i = 0; i < heldRelics.length; i += 6) {
+  const row = heldRelics.slice(i, i + 6);
+  halves(
+    `uniques_${i / 6 + 1}`,
+    viewmodels,
+    row.map((r) => ({ label: r.id.replace(/_/g, ' '), hero: heroWith({ base: r.baseId, relic: r.id }), side: MODELS[r.baseId]?.second !== undefined ? ('full' as const) : MAIN.has(r.baseId) ? ('main' as const) : ('off' as const) })),
+    `uniques: ${row.map((r) => r.name).join(' · ')}`,
+    true,
+  );
+}
+
 // ---- arms ---------------------------------------------------------------------------------------------------------
 
 for (const origin of ORIGINS) {
