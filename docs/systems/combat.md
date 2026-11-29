@@ -710,6 +710,19 @@ Decisions worth an ADR (all implemented and tested):
     rows are measured at exactly these levels (a test compares them); nobody else derives the number.
 16. **The life bars are the head and the torso**: default rules, `fieldCare` and the HUD watch them, not the total.
 14. **Nothing in the state is shared** (a JSON copy of what sim/stats hands out; the fuzz walks the graph).
+17. **Every depth has one tuned level**, `tunedLevel(dungeon, depth, what = 'rooms' | 'boss')` (defined in
+    `src/data/enemies/encounters.ts`, re-exported by `sim/combat`; ruling #958): the level the balance targets
+    of §9 are measured at (a test compares it with `TIER_ROWS`), and the one definition of "at tier". Nobody
+    else derives the number.
+
+    | dungeon | depth 1 | depth 2 | depth 3 | further |
+    |---|---|---|---|---|
+    | Ossuary | 1 (its boss: 4) | 8 | 12 | +4 per depth |
+    | Crimson Cathedral | 8 | 12 | 16 | +4 per depth |
+
+    `'rooms'` and `'boss'` differ only on the first level of the Ossuary: a fresh hero enters it at level 1 and
+    wins its standard rooms, and its Warden expects the level-3-to-4 hero those rooms make of him. A hero one
+    tier (four levels) below the tuned level wins about 20 points less often (the `under` row of the table).
 
 ## 11. Content tables
 
