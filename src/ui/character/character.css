@@ -142,9 +142,13 @@
   box-shadow: inset 0 0 0 1px var(--ds-stone-700);
   outline: none;
 }
-.ds-sheet-attr:hover,
 .ds-sheet-attr:focus-visible {
   box-shadow: inset 0 0 0 1px var(--ds-gold-dim);
+}
+@media (hover: hover) {
+  .ds-sheet-attr:hover {
+    box-shadow: inset 0 0 0 1px var(--ds-gold-dim);
+  }
 }
 .ds-sheet-attr__label {
   color: var(--ds-bone);
@@ -194,10 +198,15 @@
   padding: 0 2px;
   outline: none;
 }
-.ds-sheet-stat:hover,
 .ds-sheet-stat:focus-visible {
   background: var(--ds-stone-700);
   color: var(--ds-bone-bright);
+}
+@media (hover: hover) {
+  .ds-sheet-stat:hover {
+    background: var(--ds-stone-700);
+    color: var(--ds-bone-bright);
+  }
 }
 .ds-sheet-stat__label {
   color: var(--ds-bone-dim);
@@ -309,9 +318,13 @@
     opacity: 0.35;
   }
 }
-.ds-diagram__part:hover,
 .ds-diagram__part:focus-visible {
   box-shadow: 0 0 0 1px var(--ds-bone-bright);
+}
+@media (hover: hover) {
+  .ds-diagram__part:hover {
+    box-shadow: 0 0 0 1px var(--ds-bone-bright);
+  }
 }
 .ds-body__deathsdoor {
   width: 116px;
@@ -616,8 +629,10 @@
   cursor: grab;
   touch-action: none;
 }
-.ds-rule__handle:hover {
-  color: var(--ds-gold);
+@media (hover: hover) {
+  .ds-rule__handle:hover {
+    color: var(--ds-gold);
+  }
 }
 .ds-rule__n {
   font-family: var(--ds-font-heading);
@@ -693,10 +708,14 @@
     calc(100% - 3px) 5px;
   background-repeat: no-repeat;
 }
-.ds-select:hover,
 .ds-select:focus-visible,
 .ds-num:focus {
   box-shadow: inset 0 0 0 1px var(--ds-gold);
+}
+@media (hover: hover) {
+  .ds-select:hover {
+    box-shadow: inset 0 0 0 1px var(--ds-gold);
+  }
 }
 .ds-num {
   width: 30px;
@@ -725,17 +744,24 @@
   cursor: pointer;
   outline: none;
 }
-.ds-mini:hover:not(:disabled),
 .ds-mini:focus-visible {
   color: var(--ds-bone-bright);
   box-shadow: inset 0 0 0 1px var(--ds-gold);
+}
+@media (hover: hover) {
+  .ds-mini:hover:not(:disabled) {
+    color: var(--ds-bone-bright);
+    box-shadow: inset 0 0 0 1px var(--ds-gold);
+  }
 }
 .ds-mini:disabled {
   color: var(--ds-stone-500);
   cursor: default;
 }
-.ds-mini--bad:hover:not(:disabled) {
-  color: var(--ds-blood-bright);
+@media (hover: hover) {
+  .ds-mini--bad:hover:not(:disabled) {
+    color: var(--ds-blood-bright);
+  }
 }
 .ds-check {
   appearance: none;

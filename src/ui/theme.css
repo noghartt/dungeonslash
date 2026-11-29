@@ -351,13 +351,21 @@ html {
   border-radius: 0;
   outline: none;
 }
-.ds-btn:hover:not(:disabled),
 .ds-btn:focus-visible:not(:disabled) {
   color: var(--ds-bone-bright);
   background: var(--ds-stone-600);
   box-shadow:
     inset 0 0 0 1px var(--ds-gold),
     inset 0 -2px 0 0 var(--ds-stone-700);
+}
+@media (hover: hover) {
+  .ds-btn:hover:not(:disabled) {
+    color: var(--ds-bone-bright);
+    background: var(--ds-stone-600);
+    box-shadow:
+      inset 0 0 0 1px var(--ds-gold),
+      inset 0 -2px 0 0 var(--ds-stone-700);
+  }
 }
 .ds-btn:active:not(:disabled) {
   padding: 3px 7px 3px;
@@ -377,12 +385,19 @@ html {
     inset 0 0 0 1px var(--ds-blood),
     inset 0 -2px 0 0 var(--ds-blood-800);
 }
-.ds-btn--primary:hover:not(:disabled),
 .ds-btn--primary:focus-visible:not(:disabled) {
   background: var(--ds-blood);
   box-shadow:
     inset 0 0 0 1px var(--ds-blood-bright),
     inset 0 -2px 0 0 var(--ds-blood-700);
+}
+@media (hover: hover) {
+  .ds-btn--primary:hover:not(:disabled) {
+    background: var(--ds-blood);
+    box-shadow:
+      inset 0 0 0 1px var(--ds-blood-bright),
+      inset 0 -2px 0 0 var(--ds-blood-700);
+  }
 }
 .ds-btn--primary:active:not(:disabled) {
   background: var(--ds-blood-800);
@@ -393,22 +408,34 @@ html {
     inset 0 0 0 1px var(--ds-blood-700),
     inset 0 -2px 0 0 var(--ds-blood-900);
 }
-.ds-btn--danger:hover:not(:disabled),
 .ds-btn--danger:focus-visible:not(:disabled) {
   background: var(--ds-blood-700);
   box-shadow:
     inset 0 0 0 1px var(--ds-blood-bright),
     inset 0 -2px 0 0 var(--ds-blood-800);
 }
+@media (hover: hover) {
+  .ds-btn--danger:hover:not(:disabled) {
+    background: var(--ds-blood-700);
+    box-shadow:
+      inset 0 0 0 1px var(--ds-blood-bright),
+      inset 0 -2px 0 0 var(--ds-blood-800);
+  }
+}
 .ds-btn--ghost {
   background: transparent;
   border-color: transparent;
   box-shadow: none;
 }
-.ds-btn--ghost:hover:not(:disabled),
 .ds-btn--ghost:focus-visible:not(:disabled) {
   background: rgb(0 0 0 / 40%);
   box-shadow: inset 0 0 0 1px var(--ds-stone-500);
+}
+@media (hover: hover) {
+  .ds-btn--ghost:hover:not(:disabled) {
+    background: rgb(0 0 0 / 40%);
+    box-shadow: inset 0 0 0 1px var(--ds-stone-500);
+  }
 }
 .ds-btn--small {
   font-family: var(--ds-font-caps);
@@ -559,10 +586,15 @@ html {
   outline: none;
   white-space: nowrap;
 }
-.ds-tab:hover,
 .ds-tab:focus-visible {
   color: var(--ds-bone);
   box-shadow: inset 0 0 0 1px var(--ds-stone-400);
+}
+@media (hover: hover) {
+  .ds-tab:hover {
+    color: var(--ds-bone);
+    box-shadow: inset 0 0 0 1px var(--ds-stone-400);
+  }
 }
 .ds-tab--active {
   color: var(--ds-bone-bright);
@@ -939,12 +971,19 @@ html {
   border-image-outset: 1px;
   box-shadow: none;
 }
-:root[data-skin] .ds-btn:not(.ds-btn--ghost):hover:not(:disabled),
 :root[data-skin] .ds-btn:not(.ds-btn--ghost):focus-visible:not(:disabled) {
   background: none;
   box-shadow: none;
   border-image: var(--ds-skin-btn-hover, none);
   border-image-outset: 1px;
+}
+@media (hover: hover) {
+  :root[data-skin] .ds-btn:not(.ds-btn--ghost):hover:not(:disabled) {
+    background: none;
+    box-shadow: none;
+    border-image: var(--ds-skin-btn-hover, none);
+    border-image-outset: 1px;
+  }
 }
 :root[data-skin] .ds-btn:not(.ds-btn--ghost):active:not(:disabled) {
   background: none;
@@ -962,10 +1001,15 @@ html {
   border-image: var(--ds-skin-btn-primary, none);
   border-image-outset: 1px;
 }
-:root[data-skin] .ds-btn--primary:hover:not(:disabled),
 :root[data-skin] .ds-btn--primary:focus-visible:not(:disabled) {
   border-image: var(--ds-skin-btn-primary-hover, none);
   border-image-outset: 1px;
+}
+@media (hover: hover) {
+  :root[data-skin] .ds-btn--primary:hover:not(:disabled) {
+    border-image: var(--ds-skin-btn-primary-hover, none);
+    border-image-outset: 1px;
+  }
 }
 :root[data-skin] .ds-btn--primary:active:not(:disabled) {
   border-image: var(--ds-skin-btn-primary-pressed, none);
@@ -975,17 +1019,27 @@ html {
   border-image: var(--ds-skin-btn-danger, none);
   border-image-outset: 1px;
 }
-:root[data-skin] .ds-btn--danger:hover:not(:disabled),
 :root[data-skin] .ds-btn--danger:focus-visible:not(:disabled),
 :root[data-skin] .ds-btn--danger:active:not(:disabled) {
   border-image: var(--ds-skin-btn-danger-hover, none);
   border-image-outset: 1px;
 }
+@media (hover: hover) {
+  :root[data-skin] .ds-btn--danger:hover:not(:disabled) {
+    border-image: var(--ds-skin-btn-danger-hover, none);
+    border-image-outset: 1px;
+  }
+}
 :root[data-skin] .ds-btn--selected:not(:disabled),
-:root[data-skin] .ds-btn--selected:hover:not(:disabled),
 :root[data-skin] .ds-btn--selected:focus-visible:not(:disabled) {
   border-image: var(--ds-skin-btn-selected, none);
   border-image-outset: 1px;
+}
+@media (hover: hover) {
+  :root[data-skin] .ds-btn--selected:hover:not(:disabled) {
+    border-image: var(--ds-skin-btn-selected, none);
+    border-image-outset: 1px;
+  }
 }
 
 /* --- tabs: open at the bottom, sitting on the strip --- */
@@ -995,17 +1049,28 @@ html {
   border-image: var(--ds-skin-tab, none);
   box-shadow: none;
 }
-:root[data-skin] .ds-tab:hover,
 :root[data-skin] .ds-tab:focus-visible {
   box-shadow: none;
   border-image: var(--ds-skin-tab-hover, none);
 }
+@media (hover: hover) {
+  :root[data-skin] .ds-tab:hover {
+    box-shadow: none;
+    border-image: var(--ds-skin-tab-hover, none);
+  }
+}
 :root[data-skin] .ds-tab--active,
-:root[data-skin] .ds-tab--active:hover,
 :root[data-skin] .ds-tab--active:focus-visible {
   background: none;
   box-shadow: none;
   border-image: var(--ds-skin-tab-active, none);
+}
+@media (hover: hover) {
+  :root[data-skin] .ds-tab--active:hover {
+    background: none;
+    box-shadow: none;
+    border-image: var(--ds-skin-tab-active, none);
+  }
 }
 
 /* --- tooltip (rarity frames: `showTooltip(..., { rarity })`, `<Tooltip rarity>`) --- */
@@ -1253,11 +1318,13 @@ html {
   cursor: var(--ds-cursor-pointer, pointer);
   outline: none;
 }
-.eq-slot:hover {
-  box-shadow:
-    inset 1px 1px 0 #050408,
-    inset -1px -1px 0 #353141,
-    0 0 0 1px #8f8892;
+@media (hover: hover) {
+  .eq-slot:hover {
+    box-shadow:
+      inset 1px 1px 0 #050408,
+      inset -1px -1px 0 #353141,
+      0 0 0 1px #8f8892;
+  }
 }
 .eq-art {
   display: block;
@@ -1552,4 +1619,27 @@ html {
   height: 0;
   margin-left: 2px;
   pointer-events: none;
+}
+
+/* ============================================================== touch (ADR 0027, src/ui/base/touch.ts) */
+
+/* no iOS callout / Android tap flash on the game; fields stay selectable (.ds-input sets user-select: text) */
+.ds-stage__ui {
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ds-stage__ui input,
+.ds-stage__ui textarea {
+  -webkit-touch-callout: default;
+}
+/* scrolling lists scroll under a finger; everything else is the game's own gesture */
+.ds-scroll {
+  touch-action: pan-x pan-y;
+}
+/* while an item is carried nothing pans, zooms or selects (a sticky carry waits for the next touch) */
+html.inv-dragging,
+html.inv-dragging * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  touch-action: none !important;
 }

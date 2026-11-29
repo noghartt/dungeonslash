@@ -2,13 +2,20 @@
  * The passive tree chart: a 640×360 canvas (static layer cached per zoom and allocation, animated bits drawn per
  * frame) plus an invisible, hit-testable button per visible node (`tree-node-<id>`, for the mouse, the keyboard
  * and e2e scenarios). Pan by dragging, zoom with the wheel or the controller.
+ *
+ * Touch: one finger pans, two fingers pinch (discrete zoom levels, `pinchZoom`) and pan with their midpoint; a tap on
+ * a node PICKS it (`onTouchPick`, the screen then offers an explicit Allocate button), a tap on the empty chart
+ * drops the pick (`onTouchBackground`). A tap never allocates.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { VIEW_H, VIEW_W } from '../../data/ids';
+import { TOUCH_SLOP, isTouch, recentTouch } from '../base';
 import { TREE_NODES, findTreeNode } from '../../data/tree';
 import type { TreeNodeId } from '../../sim/types';
 import { drawFrame, readPalette, renderStaticLayer } from './draw';
 import type { StaticLayer, TreePalette } from './draw';
+import { distance, midpoint, pinchZoom } from './gesture';
+import type { Pt } from './gesture';
 import { CLUSTER_LABELS, DEFAULT_ZOOM, ZOOMS, layerPos, layerSize, nodeRadius } from './model';
 import type { NodeState } from './model';
 
@@ -34,6 +41,10 @@ export interface TreeViewProps {
   onZoomChange?: (zoom: number) => void;
   onHover: (id: TreeNodeId | null, anchor: Element | null) => void;
   onActivate: (id: TreeNodeId) => void;
+  /** Touch: a tap on a node (instead of `onActivate`). */
+  onTouchPick?: (id: TreeNodeId, anchor: Element) => void;
+  /** Touch: a tap on the chart away from any node. */
+  onTouchBackground?: () => void;
 }
 
 const W = VIEW_W;
@@ -131,6 +142,9 @@ export function TreeView(props: TreeViewProps) {
         to === 0
           ? { x: Math.round(W / 2 - h1), y: Math.round((H + propsRef.current.insetTop) / 2 - h1) }
           : clampOffset({ x: Math.round(anchor.x - (wx * s1 + h1)), y: Math.round(anchor.y - (wy * s1 + h1)) }, to);
+      // the refs follow at once: a pinch may zoom and pan again before the next render
+      zoomRef.current = to;
+      offRef.current = next;
       setZoom(to);
       setOff(next);
       propsRef.current.onZoomChange?.(to);
@@ -171,7 +185,14 @@ export function TreeView(props: TreeViewProps) {
 
   // dragging pans without re-rendering the hit layer; it is re-culled when the drag ends
   const dragOff = useRef<{ x: number; y: number } | null>(null);
+  /** Fingers on the chart (client px), for the pinch. */
+  const fingers = useRef(new Map<number, Pt>());
+  const pinch = useRef<{ zoom0: number; d0: number; mid: Pt } | null>(null);
   const onPointerDown = (event: PointerEvent): void => {
+    if (isTouch(event)) {
+      onTouchDown(event);
+      return;
+    }
     if (event.button !== 0) return;
     const root = rootRef.current;
     if (!root) return;
@@ -210,6 +231,96 @@ export function TreeView(props: TreeViewProps) {
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
   };
+
+  /**
+   * Fingers: the first pans (once it moved `TOUCH_SLOP`), a second one turns it into a pinch; the gesture ends when
+   * the last finger lifts. A press that never moved is a tap: on a node it picks it (the node's click), elsewhere it
+   * drops the pick.
+   */
+  const onTouchDown = (event: PointerEvent): void => {
+    const root = rootRef.current;
+    if (!root) return;
+    const map = fingers.current;
+    const first = map.size === 0;
+    map.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const scale = (): number => root.getBoundingClientRect().width / W || 1;
+    const toViewPt = (p: Pt): Pt => {
+      const r = root.getBoundingClientRect();
+      const s = r.width / W || 1;
+      return { x: (p.x - r.left) / s, y: (p.y - r.top) / s };
+    };
+    const commitPan = (): void => {
+      if (!dragOff.current) return;
+      offRef.current = dragOff.current;
+      setOff(dragOff.current);
+      dragOff.current = null;
+    };
+    if (map.size === 2) {
+      // a second finger: pinch from here (any pan so far is kept)
+      commitPan();
+      const [a, b] = [...map.values()] as [Pt, Pt];
+      pinch.current = { zoom0: zoomRef.current, d0: distance(a, b), mid: midpoint(a, b) };
+      root.classList.add('ds-tree--dragging');
+      propsRef.current.onHover(null, null);
+      gestureMoved.current = true;
+    }
+    if (!first) return;
+    gestureMoved.current = false;
+    const start = { x: event.clientX, y: event.clientY };
+    let panFrom = { off: offRef.current, at: start };
+    const tapTarget = event.target as Element | null;
+    const move = (e: PointerEvent): void => {
+      if (!map.has(e.pointerId)) return;
+      map.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const p = pinch.current;
+      if (p && map.size >= 2) {
+        const [a, b] = [...map.values()] as [Pt, Pt];
+        const mid = midpoint(a, b);
+        const s = scale();
+        // pan with the midpoint, then zoom about it
+        const panned = clampOffset({ x: Math.round(offRef.current.x + (mid.x - p.mid.x) / s), y: Math.round(offRef.current.y + (mid.y - p.mid.y) / s) }, zoomRef.current);
+        p.mid = mid;
+        offRef.current = panned;
+        const want = pinchZoom(p.zoom0, p.d0, distance(a, b), ZOOMS);
+        if (want !== zoomRef.current) props.control.current?.zoomBy(want - zoomRef.current, toViewPt(mid));
+        else setOff(panned);
+        return;
+      }
+      if (pinch.current) return; // one finger left of a pinch: wait for it to lift
+      if (!gestureMoved.current && Math.hypot(e.clientX - start.x, e.clientY - start.y) <= TOUCH_SLOP) return;
+      if (!gestureMoved.current) {
+        gestureMoved.current = true;
+        panFrom = { off: offRef.current, at: { x: e.clientX, y: e.clientY } };
+        propsRef.current.onHover(null, null);
+        root.classList.add('ds-tree--dragging');
+      }
+      const s = scale();
+      const next = clampOffset({ x: Math.round(panFrom.off.x + (e.clientX - panFrom.at.x) / s), y: Math.round(panFrom.off.y + (e.clientY - panFrom.at.y) / s) }, zoomRef.current);
+      dragOff.current = next;
+      if (hitsRef.current) hitsRef.current.style.transform = `translate(${next.x}px, ${next.y}px)`;
+    };
+    const up = (e: PointerEvent): void => {
+      if (!map.has(e.pointerId)) return;
+      map.delete(e.pointerId);
+      if (map.size > 0) return;
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
+      root.classList.remove('ds-tree--dragging');
+      pinch.current = null;
+      commitPan();
+      if (gestureMoved.current) {
+        suppressClick.current = true;
+        setTimeout(() => (suppressClick.current = false), 400);
+      } else if (e.type === 'pointerup' && !tapTarget?.closest('.ds-tree__hit')) {
+        propsRef.current.onTouchBackground?.();
+      }
+    };
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+  };
+  const gestureMoved = useRef(false);
 
   const onWheel = (event: WheelEvent): void => {
     event.preventDefault();
@@ -253,7 +364,9 @@ export function TreeView(props: TreeViewProps) {
           e.preventDefault();
         }
       }}
-      onPointerLeave={() => propsRef.current.onHover(null, null)}
+      onPointerLeave={(e) => {
+        if (!isTouch(e)) propsRef.current.onHover(null, null);
+      }}
     >
       <canvas ref={canvasRef} class="ds-tree__canvas" width={W} height={H} data-testid="tree-canvas" />
       <div ref={hitsRef} class="ds-tree__hits" style={{ transform: `translate(${off.x}px, ${off.y}px)` }}>
@@ -273,11 +386,23 @@ export function TreeView(props: TreeViewProps) {
             data-match={matchSet.has(node.id) ? 'true' : undefined}
             aria-label={node.name}
             style={{ left: `${lp.x - r}px`, top: `${lp.y - r}px`, width: `${r * 2 + 1}px`, height: `${r * 2 + 1}px` }}
-            onPointerEnter={(e) => props.onHover(node.id, e.currentTarget)}
-            onPointerLeave={() => props.onHover(null, null)}
-            onFocus={(e) => props.onHover(node.id, e.currentTarget)}
-            onBlur={() => props.onHover(null, null)}
-            onClick={() => props.onActivate(node.id)}
+            onPointerEnter={(e) => {
+              if (!isTouch(e)) props.onHover(node.id, e.currentTarget);
+            }}
+            onPointerLeave={(e) => {
+              if (!isTouch(e)) props.onHover(null, null);
+            }}
+            onFocus={(e) => {
+              if (!recentTouch()) props.onHover(node.id, e.currentTarget);
+            }}
+            onBlur={() => {
+              if (!recentTouch()) props.onHover(null, null);
+            }}
+            onClick={(e) => {
+              // a finger picks; allocating is the screen's explicit button
+              if (recentTouch() && props.onTouchPick) props.onTouchPick(node.id, e.currentTarget);
+              else props.onActivate(node.id);
+            }}
           />
         ))}
       </div>

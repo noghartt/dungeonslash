@@ -190,9 +190,13 @@
   line-height: 0;
 }
 
-.ds-village-hero__portrait-btn:hover .ds-portrait,
 .ds-village-hero__portrait-btn:focus-visible .ds-portrait {
   box-shadow: 0 0 0 1px var(--ds-gold);
+}
+@media (hover: hover) {
+  .ds-village-hero__portrait-btn:hover .ds-portrait {
+    box-shadow: 0 0 0 1px var(--ds-gold);
+  }
 }
 
 .ds-village-hero__info {
@@ -365,11 +369,13 @@
   text-align: left;
 }
 
-.ds-village-notice:hover {
-  color: var(--ds-bone-bright);
-  box-shadow:
-    inset 0 0 0 1px var(--ds-gold),
-    1px 1px 0 rgb(0 0 0 / 70%);
+@media (hover: hover) {
+  .ds-village-notice:hover {
+    color: var(--ds-bone-bright);
+    box-shadow:
+      inset 0 0 0 1px var(--ds-gold),
+      1px 1px 0 rgb(0 0 0 / 70%);
+  }
 }
 
 .ds-village-notice--ok {
@@ -810,4 +816,11 @@
   margin: 0;
   color: var(--ds-bone-dim);
   line-height: 10px;
+}
+
+/* touch: the picked building's nameplate carries its action as a button (the plate itself lets presses through) */
+.ds-village__plate .ds-village__plate-enter {
+  pointer-events: auto;
+  display: flex;
+  margin: 2px auto 0;
 }

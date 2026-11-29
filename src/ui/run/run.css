@@ -173,8 +173,10 @@
   color: var(--ds-bone);
   cursor: pointer;
 }
-.run-hud__hero:hover {
-  border-color: var(--ds-gold);
+@media (hover: hover) {
+  .run-hud__hero:hover {
+    border-color: var(--ds-gold);
+  }
 }
 .run-hud__hero--dd {
   border-color: var(--ds-blood-bright);
@@ -316,10 +318,15 @@
   pointer-events: auto;
   cursor: help;
 }
-.map-node--reachable:hover,
 .map-node--reachable:focus-visible {
   outline: 1px solid var(--ds-gold);
   outline-offset: 1px;
+}
+@media (hover: hover) {
+  .map-node--reachable:hover {
+    outline: 1px solid var(--ds-gold);
+    outline-offset: 1px;
+  }
 }
 .map-chart__sr {
   display: none;
@@ -409,11 +416,17 @@
   box-shadow: inset 0 0 0 1px var(--ds-stone-600);
   cursor: pointer;
 }
-.map-move:hover,
 .map-move:focus-visible {
   outline: none;
   background: var(--ds-blood-800);
   box-shadow: inset 0 0 0 1px var(--ds-gold);
+}
+@media (hover: hover) {
+  .map-move:hover {
+    outline: none;
+    background: var(--ds-blood-800);
+    box-shadow: inset 0 0 0 1px var(--ds-gold);
+  }
 }
 .map-move canvas {
   flex: none;
@@ -517,13 +530,21 @@
     inset 0 -2px 0 0 var(--ds-stone-800);
   cursor: pointer;
 }
-.room-choice:hover:not(:disabled),
 .room-choice:focus-visible:not(:disabled) {
   outline: none;
   background: var(--ds-blood-800);
   box-shadow:
     inset 0 0 0 1px var(--ds-gold),
     inset 0 -2px 0 0 var(--ds-blood-900);
+}
+@media (hover: hover) {
+  .room-choice:hover:not(:disabled) {
+    outline: none;
+    background: var(--ds-blood-800);
+    box-shadow:
+      inset 0 0 0 1px var(--ds-gold),
+      inset 0 -2px 0 0 var(--ds-blood-900);
+  }
 }
 .room-choice:active:not(:disabled) {
   transform: translateY(1px);

@@ -82,6 +82,9 @@
 /* ============================================================== items */
 
 .inv-item {
+  /* a finger on an item drags it (or holds for its menu): the browser must not pan or zoom */
+  touch-action: none;
+  -webkit-touch-callout: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -116,10 +119,12 @@
     inset 0 0 0 2px color-mix(in srgb, var(--ds-rarity-relic) 30%, transparent),
     inset 0 0 0 3px color-mix(in srgb, var(--ds-rarity-relic) 10%, transparent);
 }
-.inv-item:hover {
-  box-shadow:
-    inset 0 0 0 1px var(--ds-bone-bright),
-    inset 0 0 0 2px color-mix(in srgb, var(--ds-void) 60%, transparent);
+@media (hover: hover) {
+  .inv-item:hover {
+    box-shadow:
+      inset 0 0 0 1px var(--ds-bone-bright),
+      inset 0 0 0 2px color-mix(in srgb, var(--ds-void) 60%, transparent);
+  }
 }
 .inv-item--dim {
   opacity: 0.28;
@@ -552,10 +557,15 @@
   outline: none;
   border-radius: 0;
 }
-.inv-menu__entry:hover,
 .inv-menu__entry:focus-visible {
   background: var(--ds-stone-700);
   color: var(--ds-bone-bright);
+}
+@media (hover: hover) {
+  .inv-menu__entry:hover {
+    background: var(--ds-stone-700);
+    color: var(--ds-bone-bright);
+  }
 }
 .inv-menu__entry--danger {
   color: var(--ds-blood-bright);
@@ -833,8 +843,10 @@
   border-radius: 0;
   outline: none;
 }
-.stash-filter:hover {
-  color: var(--ds-bone);
+@media (hover: hover) {
+  .stash-filter:hover {
+    color: var(--ds-bone);
+  }
 }
 .stash-filter--on {
   color: var(--ds-bone-bright);
@@ -908,11 +920,13 @@
     inset 0 0 0 1px var(--ds-void),
     inset 0 0 0 2px var(--ds-stone-800);
 }
-.shop-offer:hover,
-.shop-service:hover {
-  box-shadow:
-    inset 0 0 0 1px var(--ds-void),
-    inset 0 0 0 2px var(--ds-stone-600);
+@media (hover: hover) {
+  .shop-offer:hover,
+  .shop-service:hover {
+    box-shadow:
+      inset 0 0 0 1px var(--ds-void),
+      inset 0 0 0 2px var(--ds-stone-600);
+  }
 }
 .shop-offer__icon {
   position: relative;
@@ -1255,4 +1269,37 @@
 }
 .inv-tip__spell .inv-unmet {
   color: var(--ds-bad);
+}
+
+/* --- touch (ADR 0027) --- */
+
+/* a menu opened by a long press: finger-sized entries */
+.inv-menu--touch {
+  min-width: 104px;
+}
+.inv-menu--touch .inv-menu__entry {
+  height: 22px;
+  padding: 7px 6px;
+  border-top: 1px solid var(--ds-stone-800);
+}
+/* the touch bar while a finger carries an item: Rotate / Put back, for another finger */
+.inv-touchbar {
+  position: absolute;
+  bottom: 6px;
+  display: flex;
+  gap: 6px;
+  z-index: 9;
+  pointer-events: none;
+}
+.inv-touchbar--left {
+  left: 6px;
+}
+.inv-touchbar--right {
+  right: 6px;
+}
+.inv-layer .inv-touchbar__btn {
+  pointer-events: auto;
+  touch-action: none;
+  min-height: 26px;
+  min-width: 52px;
 }

@@ -22,7 +22,7 @@ import type { Body, ItemInstance } from '../../sim/types';
 import { Button, Icon, Tooltip } from '../base';
 import { dollThumb, dollThumbRect } from '../equipment/figure/doll-canvas';
 import { figureLook } from '../equipment/figure/look';
-import { useEquipmentHotkey } from '../equipment/hotkey';
+import { openEquipment, useEquipmentHotkey } from '../equipment/hotkey';
 import { Tip } from './tip';
 import { ItemTooltip } from '../inventory';
 import { StatusIcons } from './plates';
@@ -163,7 +163,8 @@ function HeroPanel({ hero, view, snap }: { hero: ViewCombatant; view: BattleView
   const worst = hero.parts.filter((p) => partState(p) !== 'healthy').map((p) => partLine(p, PART_NAMES[p.id as BodyPartId] ?? p.name));
   return (
     <div class={`bt-box bt-hero ${hero.deathsDoor ? 'bt-hero--door' : ''}`} data-testid="battle-hero" data-deathsdoor={hero.deathsDoor ? 'true' : 'false'}>
-      <div class="bt-hero__portrait" data-testid="battle-hero-portrait">
+      {/* the E key's Equipment tab, for a finger (or a click): the hero's own face */}
+      <div class="bt-hero__portrait" data-testid="battle-hero-portrait" role="button" title="Equipment (E)" onClick={() => openEquipment()}>
         <Icon source={heroPortraitCanvas(portraitLook(snap, hero, view), { size: 48 })} />
       </div>
       <div class="bt-hero__name">

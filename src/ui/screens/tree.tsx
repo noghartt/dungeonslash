@@ -1,6 +1,10 @@
 /**
  * Skill tree screen (GDD §8): the constellation chart (src/ui/tree), points, search, zoom, legend, refund mode
  * with Lethe Water, path allocation with confirmation. Every rule is the sim's (sim/stats, sim/run).
+ *
+ * Touch: a tap picks a node (its preview and tooltip stay up, the path is drawn) and the pick bar at the bottom
+ * offers the explicit action — Allocate (n points) or Forget — and a close button; a tap on the picked node or on
+ * the empty chart drops the pick. Pan with one finger, pinch to zoom (src/ui/tree/tree-view.tsx).
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isNotImplemented } from '../../core/errors';
@@ -40,6 +44,8 @@ export function TreeScreen({ params }: ScreenProps) {
   const [query, setQuery] = useState('');
   const [matchIndex, setMatchIndex] = useState(-1);
   const [hover, setHover] = useState<{ id: TreeNodeId; anchor: Element } | null>(null);
+  /** Touch: the node a tap picked (what the pick bar acts on). */
+  const [picked, setPicked] = useState<TreeNodeId | null>(null);
   const [refund, setRefund] = useState(false);
   const [legend, setLegend] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
@@ -58,8 +64,8 @@ export function TreeScreen({ params }: ScreenProps) {
     return () => clearTimeout(t);
   }, [message?.n]);
 
-  // hover preview: path, cost, stat delta (asked from sim/stats)
-  const hoverId = hover?.id ?? null;
+  // hover preview: path, cost, stat delta (asked from sim/stats); a finger's pick previews the same way
+  const hoverId = hover?.id ?? picked;
   const preview = useMemo(() => {
     if (!h || !hoverId) return null;
     const node = findTreeNode(hoverId);
@@ -76,7 +82,7 @@ export function TreeScreen({ params }: ScreenProps) {
         ? { text: reasonText(check.reason, check.message), ok: false }
         : letheCount === 0
           ? { text: 'Forgetting needs Lethe Water (Chapel of Ash).', ok: false }
-          : { text: `Click: drink Lethe Water to forget (${letheCount} left).`, ok: true };
+          : { text: picked ? `Forget: drink Lethe Water (${letheCount} left).` : `Click: drink Lethe Water to forget (${letheCount} left).`, ok: true };
       return { node, state, path: [], cost: 0, delta: check.ok ? treeDelta(h, [], [hoverId], ctx) : [], conditional: check.ok ? conditionalLines([hoverId]) : [], action };
     }
     if (state === 'allocated') return { node, state, path: [], cost: 0, delta: [], conditional: [], action: null };
@@ -89,9 +95,11 @@ export function TreeScreen({ params }: ScreenProps) {
     const action =
       cost > h.skillPoints
         ? { text: h.skillPoints === 0 ? 'No passive points to spend.' : `Needs ${cost} points: you have ${h.skillPoints}.`, ok: false }
-        : { text: cost === 1 ? 'Click to allocate.' : `Click to allocate the path (${cost} points).`, ok: true };
+        : picked
+          ? { text: cost === 1 ? 'Allocate: 1 point.' : `Allocate the path: ${cost} points.`, ok: true }
+          : { text: cost === 1 ? 'Click to allocate.' : `Click to allocate the path (${cost} points).`, ok: true };
     return { node, state, path, cost, delta: treeDelta(h, path, [], ctx), conditional: conditionalLines(path), action };
-  }, [h, hoverId, refund, states, letheCount, r?.light, locked]);
+  }, [h, hoverId, refund, states, letheCount, r?.light, locked, picked]);
 
   // the path preview starts at the allocated node it grows from
   const drawnPath = useMemo(() => {
@@ -102,14 +110,15 @@ export function TreeScreen({ params }: ScreenProps) {
   }, [preview, h]);
 
   useEffect(() => {
-    if (!hover || !preview || !h) {
+    const anchor = hover?.anchor ?? (picked ? (document.querySelector(`[data-testid="tree-node-${picked}"]`) ?? tipRight.current) : null);
+    if (!anchor || !preview || !h) {
       hideTooltip(TOOLTIP_OWNER);
       return;
     }
     // the tooltip sits on the side of the screen away from the node, so the path preview stays visible
-    const side = viewRect(hover.anchor).x > 320 ? tipLeft.current : tipRight.current;
+    const side = viewRect(anchor).x > 320 ? tipLeft.current : tipRight.current;
     showTooltip(
-      side ?? hover.anchor,
+      side ?? anchor,
       <NodeTooltip
         node={preview.node}
         state={preview.state}
@@ -123,7 +132,7 @@ export function TreeScreen({ params }: ScreenProps) {
       preview.node.name,
       TOOLTIP_OWNER,
     );
-  }, [hover, preview]);
+  }, [hover, preview, picked]);
   useEffect(() => () => hideTooltip(TOOLTIP_OWNER), []);
 
   if (!h) {
@@ -238,6 +247,11 @@ export function TreeScreen({ params }: ScreenProps) {
         onZoomChange={setZoom}
         onHover={(id, anchor) => setHover(id && anchor ? { id, anchor } : null)}
         onActivate={activate}
+        onTouchPick={(id) => {
+          setHover(null);
+          setPicked(picked === id ? null : id);
+        }}
+        onTouchBackground={() => setPicked(null)}
       />
       <header class="ds-tree-bar" data-testid="tree-bar">
         <span class="ds-heading ds-tree-bar__title">Constellation of Flesh</span>
@@ -260,7 +274,19 @@ export function TreeScreen({ params }: ScreenProps) {
           }}
           onKeyDown={onSearchKey}
         />
-        <span class="ds-label ds-tree-bar__matches" data-testid="tree-search-count" data-count={matches.length}>
+        <span
+          class="ds-label ds-tree-bar__matches"
+          data-testid="tree-search-count"
+          data-count={matches.length}
+          role={matches.length > 1 ? 'button' : undefined}
+          // the Enter key's "next match" for a finger (or a mouse): a tap on the count
+          onClick={() => {
+            if (matches.length < 2) return;
+            const i = (matchIndex + 1) % matches.length;
+            setMatchIndex(i);
+            control.current?.centerOn(matches[i] as TreeNodeId);
+          }}
+        >
           {query ? `${matches.length} found${matches.length > 1 ? ' · ⏎ next' : ''}` : ''}
         </span>
         {locked && (
@@ -293,6 +319,28 @@ export function TreeScreen({ params }: ScreenProps) {
       <div ref={tipLeft} class="ds-tree-tipanchor ds-tree-tipanchor--left" />
       <div ref={tipRight} class="ds-tree-tipanchor ds-tree-tipanchor--right" />
       {legend && <TreeLegend refund={refund} />}
+      {picked && preview && (
+        <div class="ds-tree-pick ds-panel ds-panel--dark" data-testid="tree-pick" data-node={picked} data-state={preview.state}>
+          <span class="ds-heading ds-tree-pick__name">{preview.node.name}</span>
+          {preview.state === 'allocated' && !refund ? (
+            <span class="ds-label ds-tree-pick__done">Allocated</span>
+          ) : (
+            <Button
+              testid="tree-pick-allocate"
+              size="small"
+              variant={refund ? 'danger' : 'primary'}
+              disabled={locked || !preview.action?.ok}
+              sound={null}
+              onClick={() => activate(picked)}
+            >
+              {refund ? 'Forget' : preview.cost > 1 ? `Allocate ${preview.cost} pts` : 'Allocate'}
+            </Button>
+          )}
+          <Button testid="tree-pick-close" size="small" variant="ghost" sound="close" onClick={() => setPicked(null)} title="Drop the pick">
+            x
+          </Button>
+        </div>
+      )}
       {message && (
         <Panel variant={message.ok ? 'dark' : 'blood'} class="ds-tree-message" testid="tree-message" key={message.n}>
           {message.text}
