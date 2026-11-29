@@ -3,9 +3,9 @@
  * before hirelings must load as it is, one with a company must load too, and a damaged company must be refused.
  */
 import { describe, expect, it } from 'vitest';
-import { advanceCombat, enterDungeon, moveTo, newGame } from '../sim/run';
+import { advanceCombat, botStep, createBot, enterDungeon, moveTo, newGame } from '../sim/run';
 import { availableMoves } from '../sim/dungeon/level';
-import { companyRoster, hire } from '../sim/party';
+import { companyRoster, hire, partyMembers } from '../sim/party';
 import { GAME_STATE_VERSION } from '../sim/types';
 import { GAME_MIGRATIONS, validateGameState } from './store';
 
@@ -32,6 +32,36 @@ describe('saves with and without a company', () => {
     for (let i = 0; i < 4; i++) advanceCombat(s);
     expect(validateGameState(JSON.parse(JSON.stringify(s)))).toEqual([]);
   });
+
+  it('every state a hiring game passes through is a valid save, the middle of a fight with a fallen hireling included', () => {
+    let fallenMidFight = 0;
+    let wounded = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const s = newGame({ seed, origin: (['templar', 'hunter', 'occultist', 'gravedigger'] as const)[seed % 4]! });
+      s.village.gold = 700;
+      const bot = createBot(seed * 31 + 7, { hire: { classes: ['sellsword', 'plague_doctor', 'marksman', 'flagellant'], max: 3, reserve: 20, matched: true }, maxDepth: 2 });
+      for (let exp = 0; exp < 3; exp++) {
+        let entered = false;
+        for (let steps = 0; steps < 6000; steps++) {
+          const step = botStep(s, bot);
+          if (step.action === 'enterDungeon' && step.ok) entered = true;
+          const members = partyMembers(s);
+          const inFight = s.run?.room?.phase === 'combat';
+          const dead = inFight && members.some((m) => m.parts.torso.hp === 0 || m.parts.head.hp === 0);
+          if (dead) fallenMidFight += 1;
+          if (members.some((m) => Object.values(m.parts).some((p) => p.condition !== 'ok'))) wounded += 1;
+          // (a JSON round trip where it matters most and every few steps; the live state otherwise)
+          const saved = dead || steps % 9 === 0 ? JSON.parse(JSON.stringify(s)) : s;
+          const problems = validateGameState(saved);
+          if (problems.length > 0) throw new Error(`seed ${seed} expedition ${exp} step ${steps} (${step.action}): ${problems.join('; ')}`);
+          if (entered && !s.run) break;
+          if (step.action === 'stuck') break;
+        }
+      }
+    }
+    expect(fallenMidFight).toBeGreaterThan(0);
+    expect(wounded).toBeGreaterThan(0);
+  }, 60_000);
 
   it('hostile saves: a damaged company, roster or fate list is refused field by field, never crashed on', () => {
     const base = JSON.parse(JSON.stringify(newGame({ seed: 3 })));
@@ -71,12 +101,25 @@ describe('saves with and without a company', () => {
       ['a formation naming a stranger', withParty([good()], ['hero', 'ghost'])],
       ['a formation naming someone twice', withParty([good()], ['hl_0_0', 'hl_0_0', 'hero'])],
       ['a formation of non-strings', withParty([good()], ['hero', 7])],
+      ['an empty formation', withParty([good()], [])],
+      ['a formation without the hero', withParty([good()], ['hl_0_0'])],
+      ['a formation that leaves a member out', withParty([good(), good({ id: 'b' })], ['hero', 'hl_0_0'])],
+      ['an empty company with an empty formation', withParty([], [])],
+      ['a severed torso holding 50000 HP', withParty([good({ parts: { ...(good()['parts'] as object), torso: { hp: 50000, condition: 'severed' } } })], ['hl_0_0', 'hero'])],
+      ['a part above its max', withParty([good({ parts: { ...(good()['parts'] as object), armL: { hp: 8, condition: 'ok' } } })], ['hl_0_0', 'hero'])],
+      ['a mangled arm that still holds HP', withParty([good({ parts: { ...(good()['parts'] as object), armL: { hp: 3, condition: 'mangled' } } })], ['hl_0_0', 'hero'])],
+      ['a severed head on a hireling in the village', withParty([good({ parts: { ...(good()['parts'] as object), head: { hp: 0, condition: 'severed' } } })], ['hl_0_0', 'hero'])],
+      ['a torso at 0 on a hireling in the village', withParty([good({ parts: { ...(good()['parts'] as object), torso: { hp: 0, condition: 'ok' } } })], ['hl_0_0', 'hero'])],
+      ['a roster offering a corpse', { ...base, village: { ...base.village, roster: { rolledAt: 0, offers: [good({ parts: { ...(good()['parts'] as object), torso: { hp: 0, condition: 'ok' } } })] } } }],
       ['null among the members', withParty([null])],
       ['a roster without its roll', { ...base, village: { ...base.village, roster: { offers: [] } } }],
       ['a roster offering a broken hireling', { ...base, village: { ...base.village, roster: { rolledAt: 0, offers: [good({ parts: {} })] } } }],
       ['a roster offering someone already hired', { ...base, party: { members: [good()], order: ['hero', 'hl_0_0'] }, village: { ...base.village, roster: { rolledAt: 0, offers: [good()] } } }],
     ];
     for (const [label, state] of bad) expect(validateGameState(state).length, label).toBeGreaterThan(0);
+    // sound edges: an empty company is the hero alone; a severed limb at 0 and a part at exactly its max are a life lived
+    expect(validateGameState(withParty([], ['hero']))).toEqual([]);
+    expect(validateGameState(withParty([good({ parts: { ...(good()['parts'] as object), armL: { hp: 0, condition: 'severed' }, torso: { hp: 26, condition: 'ok' } } })], ['hero', 'hl_0_0']))).toEqual([]);
 
     // fate lists: the end screens print every field of every record
     const dead = JSON.parse(JSON.stringify(newGame({ seed: 3 })));

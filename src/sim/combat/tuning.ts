@@ -209,8 +209,9 @@ export const HIRELING_BROKEN = {
 } as const;
 /**
  * The dungeon answers numbers with numbers: while a hireling STANDS in a fight, every creature of the dungeon in it
- * is harder to hurt — each packet of HP damage to an enemy is divided by `1 + Σ shares` (`companyHardening`,
- * create.ts; +45 % reads "it takes 45 % more to bring it down"). The creatures themselves are untouched (same HP,
+ * is harder to hurt — each packet of HP damage to an enemy is divided by `1 + Σ shares`, never below 1 point for
+ * a packet that would have dealt 1 or more alone (`companyHardening`, create.ts; `mitigate`, damage.ts; +45 %
+ * reads "it takes 45 % more to bring it down"). The creatures themselves are untouched (same HP,
  * same damage), and the answer is counted from who stands NOW: when a hireling falls, what they drew falls away, so
  * a hero whose company is dead never fights fatter enemies than a hero who came alone. (The first version raised
  * enemy HP at the start of the fight; dead hirelings then left the hero with inflated enemies — a trap.)

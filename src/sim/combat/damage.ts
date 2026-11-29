@@ -94,9 +94,19 @@ export function armorOf(f: Fight, c: Combatant, part: CombatantPart): number {
   return Math.max(0, part.armor + inFight);
 }
 
-function mitigate(f: Fight, spec: DamageSpec): { amount: number; mitigated: number; absorbed: number } {
+/**
+ * What a packet comes to. `hardening` (ADR 0030, `companyHardening`; 1 = nobody of a company stands, and then no
+ * arithmetic of it is done at all): the packet is first resolved as it would be on a creature met alone, and what
+ * gets through is then divided. Whatever would have dealt at least 1 alone still deals at least 1 — hardening
+ * blunts a blow or a tick, it never makes a creature immune to one — and what would have dealt nothing (a full
+ * resistance, an empty packet) still deals nothing.
+ */
+function mitigate(f: Fight, spec: DamageSpec, hardening = 1): { amount: number; mitigated: number; absorbed: number } {
   const before = Math.max(0, spec.amount);
-  if (spec.raw) return { amount: Math.round(before), mitigated: 0, absorbed: 0 };
+  if (spec.raw) {
+    const alone = Math.round(before);
+    return { amount: hardening === 1 || alone < 1 ? alone : Math.max(1, Math.round(before / hardening)), mitigated: 0, absorbed: 0 };
+  }
   let dmg = before;
   const { target, actor, damageType } = spec;
   if (isPhysical(damageType)) {
@@ -112,12 +122,14 @@ function mitigate(f: Fight, spec: DamageSpec): { amount: number; mitigated: numb
   // What gets through armour, resistance and `damageTaken` at all (a full resistance lets nothing through).
   const through = dmg > 0;
   let absorbed = 0;
+  let soakedRaw = 0;
   if (actor && actor.side !== target.side) {
     let guard = 0;
     for (const s of target.statuses) if (s.status === 'guard') guard = Math.max(guard, s.potency);
     if (guard > 0) {
       const soaked = dmg * (clamp(guard, 0, 90) / 100);
       dmg -= soaked;
+      soakedRaw = soaked;
       absorbed = Math.round(soaked);
     }
   }
@@ -126,6 +138,13 @@ function mitigate(f: Fight, spec: DamageSpec): { amount: number; mitigated: numb
   let amount = Math.round(dmg);
   if (amount < 1 && before >= 1 && through) amount = 1;
   amount = Math.max(0, amount);
+  if (hardening !== 1) {
+    // `amount` is what a hero alone would have dealt: at least 1 of it stays 1 or more, none of it stays none
+    const hard = amount >= 1 ? Math.max(1, Math.round(dmg / hardening)) : 0;
+    const shown = Math.round(before / hardening);
+    const soaked = Math.max(0, Math.min(Math.round(soakedRaw / hardening), shown - hard));
+    return { amount: hard, mitigated: Math.max(0, shown - hard - soaked), absorbed: soaked };
+  }
   absorbed = Math.max(0, Math.min(absorbed, Math.round(before) - amount));
   return { amount, mitigated: Math.max(0, Math.round(before) - amount - absorbed), absorbed };
 }
@@ -148,8 +167,8 @@ export function inflict(f: Fight, given: DamageSpec): DamageOutcome {
   // ADR 0030, the dungeon answers numbers: while hirelings stand, every creature of the dungeon is that much harder
   // to hurt (blows, spells and ticks alike). 1 — and no arithmetic at all — when nobody of a company stands.
   const hardening = given.source === 'cost' ? 1 : companyHardening(f.state, target);
-  const spec = escalation > 0 || hardening !== 1 ? { ...given, amount: (given.amount * (1 + escalation)) / hardening } : given;
-  const m = mitigate(f, spec);
+  const spec = escalation > 0 ? { ...given, amount: given.amount * (1 + escalation) } : given;
+  const m = mitigate(f, spec, hardening);
   if (m.absorbed > 0 && spec.actor) {
     emit(f, { type: 'block', actor: spec.actor.id, target: target.id, absorbed: m.absorbed });
     say(f, 'info', P.voiceOf(target, P.BLOCK), { target });

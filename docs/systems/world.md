@@ -534,13 +534,13 @@ Policies: **S** one hireling, sellsword first · **3** up to three (sellsword, d
 | F | first | 69% | 69% | 39% | – | – |
 | alone | veteran, one level (`maxDepth` 1) | 75% | 71% | 48% | – | – |
 | S | veteran, one level | 81% | 84% | 66% | – | – |
-| 3 | veteran, one level | 85% | 88% | 73% | – | – |
-| B | veteran, one level | 86% | 84% | 70% | – | – |
+| 3 | veteran, one level | 84% | 88% | 72% | – | – |
+| B | veteran, one level | 85% | 84% | 69% | – | – |
 | F | veteran, one level | 78% | 83% | 61% | – | – |
 | alone | veteran (may descend) | 62% | 73% | 50% | 26% | 15% |
 | S | veteran | 67% | 87% | 68% | 41% | 28% |
 | 3 | veteran | 52% | 94% | 78% | 52% | 20% |
-| B | veteran | 53% | 92% | 76% | 53% | 22% |
+| B | veteran | 54% | 92% | 76% | 52% | 22% |
 | F | veteran | 65% | 86% | 64% | 36% | 23% |
 
 | prudent | tier | survived | reached boss | killed boss | depth 2 | extracted from d2 |
@@ -555,16 +555,16 @@ Policies: **S** one hireling, sellsword first · **3** up to three (sellsword, d
 | F | veteran | 73% | 78% | 58% | 15% | 9% |
 
 **Hiring is not a trap** (coordinator ruling: under the matched rule, survival with a company ≥ alone ± 2, boss kills
-higher). On one level it holds for every policy: first 69–70 % against 69 %, veteran 78–86 % against 75 %, with the
-boss killed 7–25 points more often. Kills cannot be only a little higher: a proxy that reaches the boss `R` % of the
+higher). On one level it holds for every policy: first 69–70 % against 69 %, veteran 78–85 % against 75 %, with the
+boss killed 7–24 points more often. Kills cannot be only a little higher: a proxy that reaches the boss `R` % of the
 time and dies elsewhere about 2 % of the time survives `98 − (R − kills)`, so equal survival at a reach of 77–84 % *is*
 46–53 % kills. The road is where a company helps most (fewer ruined limbs, fewer bells), and every door reached is
 a gamble the matched proxy takes.
 
-**The one place it does not hold, accepted as is (ADR 0030): a matched veteran who descends with two or three hirelings** (52–53 % against
+**The one place it does not hold, accepted as is (ADR 0030): a matched veteran who descends with two or three hirelings** (52–54 % against
 62 %; with one hireling 65–67 %). They kill the first boss 76–78 % of the time and so go down twice as often
-(52–53 % against 26 %), to a level tuned for level 8 with a level-5 hero. Of those descents, 30–33 % die in its
-rooms (alone: 42 %; the rooms are *safer* with a company) and 25–32 % walk healthy into its boss and die there
+(52 % against 26 %), to a level tuned for level 8 with a level-5 hero. Of those descents, 30–33 % die in its
+rooms (alone: 42 %; the rooms are *safer* with a company) and 25–31 % walk healthy into its boss and die there
 (alone: 2 %; a hero alone almost never reaches that boss fit to fight), the rest win or ring the bell. A company
 keeps the hero healthy, and a hero-only rule reads "healthy" as "go on". The prudent proxy, which looks at the line before a boss and before the stairs,
 survives 74 %. The game says as much before the choice (the aftermath screen's under-levelled warning, the Gate's

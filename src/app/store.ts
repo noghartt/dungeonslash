@@ -11,6 +11,7 @@ import { createStore } from '../core/store';
 import { BODY_PARTS, HIRELINGS_MAX, HIRELING_MAX_LEVEL, HIRELING_STRESS_MAX, isDungeonId, isHirelingClassId, isOriginId } from '../data/ids';
 import { emptyGameState } from '../sim/defaults';
 import { GAME_STATE_VERSION, HERO_COMBATANT_ID } from '../sim/types';
+import { hirelingPartMax } from '../sim/party';
 import { marketProblems } from '../sim/village/market';
 import type { GameState, RoomPhase, RunState } from '../sim/types';
 
@@ -83,7 +84,10 @@ export function validateGameState(data: unknown): string[] {
   // post-MVP hirelings (ADR 0030): every company field is optional (a save from before them has none); what is
   // there must be whole — the sim does arithmetic on it (XP, part HP, stress) and the screens dereference it.
   const party = s['party'];
-  if (party !== undefined) problems.push(...partyProblems(party));
+  // (in the middle of a fight the fallen are still listed: they leave the company when the fight ends)
+  const room = isObject(s['run']) ? s['run']['room'] : undefined;
+  const inFight = isObject(room) && room['phase'] === 'combat';
+  if (party !== undefined) problems.push(...partyProblems(party, inFight));
   if (isObject(v) && v['roster'] !== undefined) {
     const roster = v['roster'];
     if (!isObject(roster) || !isWhole(roster['rolledAt']) || !Array.isArray(roster['offers'])) problems.push('village.roster malformed');
@@ -157,7 +161,7 @@ const PART_CONDITIONS: readonly unknown[] = ['ok', 'mangled', 'severed'];
 const COMPANY_FATES: readonly unknown[] = ['returned', 'dead', 'deserted', 'escaped', 'lost'];
 
 /** Why a value is not a `Hireling` the sim and the screens can work with, or null. */
-function hirelingProblem(x: unknown): string | null {
+function hirelingProblem(x: unknown, inFight = false): string | null {
   if (!isObject(x)) return 'not a hireling';
   if (typeof x['id'] !== 'string' || x['id'] === '') return 'id missing';
   if (x['id'] === HERO_COMBATANT_ID) return 'id is the hero\'s';
@@ -168,22 +172,28 @@ function hirelingProblem(x: unknown): string | null {
   if (!isWhole(x['stress']) || x['stress'] > HIRELING_STRESS_MAX) return `stress ${String(x['stress'])}`;
   const parts = x['parts'];
   if (!isObject(parts)) return 'parts missing';
+  // what the sim itself keeps true of a hireling (sim/run/invariants.ts): a part holds at most what the class and
+  // level give it, a ruined part holds nothing, and outside a fight nobody listed is a corpse.
+  const max = hirelingPartMax({ classId: x['classId'], level: x['level'] });
   for (const part of BODY_PARTS) {
     const p = parts[part];
     if (!isObject(p) || !isWhole(p['hp']) || !PART_CONDITIONS.includes(p['condition'])) return `part ${part} malformed`;
+    if (p['hp'] > max[part]) return `part ${part} holds ${p['hp']} HP of ${max[part]}`;
+    if (p['condition'] !== 'ok' && p['hp'] !== 0) return `part ${part} is ${String(p['condition'])} with ${p['hp']} HP`;
+    if (!inFight && (part === 'head' || part === 'torso') && (p['condition'] !== 'ok' || p['hp'] === 0)) return `${part} ${p['condition'] !== 'ok' ? String(p['condition']) : 'at 0 HP'} on the living`;
   }
   return null;
 }
 
-/** `GameState.party`: at most HIRELINGS_MAX sound hirelings with ids of their own, and a formation made of them and the hero. */
-function partyProblems(party: unknown): string[] {
+/** `GameState.party`: at most HIRELINGS_MAX sound hirelings with ids of their own, and a formation that is exactly them and the hero. */
+function partyProblems(party: unknown, inFight: boolean): string[] {
   if (!isObject(party) || !Array.isArray(party['members']) || !Array.isArray(party['order'])) return ['party malformed'];
   const out: string[] = [];
   const members = party['members'];
   if (members.length > HIRELINGS_MAX) out.push(`party of ${members.length} hirelings (at most ${HIRELINGS_MAX})`);
   const ids = new Set<string>();
   members.forEach((m, i) => {
-    const why = hirelingProblem(m);
+    const why = hirelingProblem(m, inFight);
     if (why) out.push(`party.members[${i}]: ${why}`);
     else if (ids.has((m as { id: string }).id)) out.push(`party.members[${i}]: id "${(m as { id: string }).id}" twice`);
     else ids.add((m as { id: string }).id);
@@ -194,6 +204,9 @@ function partyProblems(party: unknown): string[] {
     else if (seen.has(id)) out.push(`party.order names "${id}" twice`);
     seen.add(id);
   }
+  // exactly the hero and every member, once each: ranks are read off this list
+  if (!seen.has(HERO_COMBATANT_ID)) out.push('party.order does not name the hero');
+  for (const id of ids) if (!seen.has(id)) out.push(`party.order does not name "${id}"`);
   return out;
 }
 

@@ -242,6 +242,50 @@ describe('the company fights', () => {
     expect(before - torso.hp).toBe(29); // a hero whose company is dead fights the creature he would have met alone
   });
 
+  it('hardening never makes a creature immune: what would deal 1 alone still deals 1, what would deal nothing still deals nothing', () => {
+    // three level-4 sellswords against a ghoul: every packet is more than halved
+    const members = [sellsword('h1', 4), sellsword('h5', 4), sellsword('h6', 4)];
+    const t = startFight(makeHero('templar'), ['ghoul'], { seed: 7, context: { party: { members, order: ['h1', 'h5', HERO_COMBATANT_ID, 'h6'] } } });
+    const ghoul = t.enemies[0]!;
+    const torso = ghoul.parts.find((p) => p.id === 'torso')!;
+    expect(companyHardening(t.state, ghoul)).toBeGreaterThan(2);
+    torso.hp = torso.maxHp = 500;
+    const lost = (fn: () => void): number => {
+      const before = torso.hp;
+      fn();
+      return before - torso.hp;
+    };
+    const blow = (amount: number, damageType: 'slash' | 'fire' = 'slash') => inflict(t.f, { target: ghoul, actor: t.heroC, amount, damageType, part: torso, crit: false, source: 'skill' });
+    const tick = (amount: number) => inflict(t.f, { target: ghoul, amount, damageType: 'fire', part: torso, crit: false, source: 'status', raw: true, noInjuries: true, noDeathblow: true, cause: 'burn' });
+    // a landed blow of 1 and a tick of 1 (0.47 after the division): still 1
+    expect(lost(() => blow(1))).toBe(1);
+    expect(lost(() => tick(1))).toBe(1);
+    // armour first, as alone, then the answer: a 2-point blow that armour blunts to its floor is still a blow
+    torso.armor = 400;
+    expect(lost(() => blow(2))).toBe(1);
+    torso.armor = 0;
+    // bigger packets are divided as before
+    expect(lost(() => tick(30))).toBe(Math.round(30 / companyHardening(t.state, ghoul)));
+    // nothing stays nothing: an empty packet, a tick that rounds to none alone, a full resistance
+    expect(lost(() => blow(0))).toBe(0);
+    expect(lost(() => tick(0.4))).toBe(0);
+    ghoul.stats.resistFire = 100;
+    expect(lost(() => blow(40, 'fire'))).toBe(0);
+    ghoul.stats.resistFire = 0;
+    // a real burn of potency 1 on its turn: the tick bites
+    ghoul.statuses.push({ status: 'burn', duration: 3, stacks: 1, potency: 1 });
+    actNext(t, ghoul);
+    const events = eventsOf(t.step(), 'damage').filter((e) => e.target === ghoul.id && e.source === 'status');
+    expect(events.map((e) => e.amount)).toEqual([1]);
+    // the company falls: the same packets are what they are alone (no arithmetic of the answer at all)
+    for (const c of t.state.combatants) if (c.kind === 'hireling') c.alive = false;
+    expect(companyHardening(t.state, ghoul)).toBe(1);
+    expect(lost(() => blow(1))).toBe(1);
+    expect(lost(() => tick(1))).toBe(1);
+    expect(lost(() => tick(30))).toBe(30);
+    expect(lost(() => tick(0.4))).toBe(0);
+  });
+
   it('a head is weighed: by level, by line at a boss, by its place in the count, and for less when out of its depth', () => {
     const pct = (members: Hireling[], enemy: 'ghoul' | 'bone_warden', over: Partial<CombatContext> = {}): number => {
       const state = createCombat(makeHero('templar'), encounterOf([enemy]), { seed: 9, light: 100, dungeon: 'ossuary', depth: 1, roomType: enemy === 'ghoul' ? 'combat' : 'boss', ambush: 'none', canFlee: true, party: { members, order: [HERO_COMBATANT_ID, ...members.map((m) => m.id)] }, ...over }, genContext());

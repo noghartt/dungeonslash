@@ -237,7 +237,10 @@ fight roll for roll (`company.test.ts` compares the event streams).
   and belt items still aim at `self` or the enemy.
 * **The dungeon answers numbers** (`companyHardening`, applied in `inflict`): every packet of HP damage to an enemy
   (blows, spells, ticks; not a price paid) is divided by `1 + Σ shares` of the hirelings **standing at that
-  moment**; the creatures' HP and damage are untouched, and a hireling who falls takes their share away. A share is
+  moment**; the creatures' HP and damage are untouched, and a hireling who falls takes their share away. The
+  division comes last (`mitigate(f, spec, hardening)`): the packet is resolved as on a creature met alone, and what
+  would have dealt ≥ 1 deals `max(1, round(through ÷ factor))` — the "a landed blow does at least 1" rule (#709)
+  and 1-point ticks survive any factor; what would have dealt 0 (immune, empty) deals 0. A share is
   `COMPANY_ENEMY_HP_PCT` by the enemy's tier — 45 % (minion, normal), 50 % (elite, boss) — times the head's weight
   (`companyAnswerPct`): `1 + 0.09 × (level − 1)`; × 0.65 for a back-liner at a boss; × 1 / 0.6 / 0.4 for the
   heaviest, second and third head; × `level ÷ tunedLevel(dungeon, depth)` clamped to 0.5–1 when out of their depth.
