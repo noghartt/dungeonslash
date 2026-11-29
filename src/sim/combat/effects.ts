@@ -21,9 +21,9 @@ import type {
   TriggerEvent,
 } from '../types';
 import { buildCreature, closeRanks, freeEnemyRanks, refreshHero, syncHeroBody } from './create';
-import { falter, heal, inflict, kill, pickPart, reportHeroWounds, stressHeroBy } from './damage';
+import { falter, heal, inflict, kill, pickPart, reportHeroWounds, stressHeroBy, stressHireling } from './damage';
 import { chooseIntent, disabledSkills } from './enemy-ai';
-import { emit, emitExpired, escalationOf, hpPct, isHero, living, partOf, roll } from './fight';
+import { defOf, emit, emitExpired, escalationOf, hpPct, isHero, isHireling, living, partOf, roll } from './fight';
 import type { Fight } from './fight';
 import { treatHeroWound, woundChance, woundHero } from './peers';
 import * as P from './prose';
@@ -34,6 +34,7 @@ import { wearFromUse, wearGearEffect } from './wear';
 import {
   DEFAULT_BUFF_TURNS,
   ELEMENT_RIDER_SHARE,
+  HIRELING_STRESS,
   HIT_MAX,
   HIT_MIN,
   MIN_DAMAGE_MULT,
@@ -41,6 +42,7 @@ import {
   STUN_IMMUNITY_KEY,
   STUN_TIER_FACTOR,
 } from './tuning';
+import { PARTY_MAX } from '../../data/ids';
 
 /** The weapon behind an action: its damage roll and type, plus the elements riding on it (runes, oil). */
 export interface WeaponCtx {
@@ -164,7 +166,7 @@ export function applyStatus(f: Fight, actor: Combatant | undefined, target: Comb
       if (actor) ev.actor = actor.id;
       emit(f, ev);
       // The immune (bones do not bleed) resist without comment; a real save is worth a line.
-      if (chance > 0) say(f, 'status', isHero(target) ? P.STATUS_RESISTED.hero : P.STATUS_RESISTED.foe, { target });
+      if (chance > 0) say(f, 'status', P.voiceOf(target, P.STATUS_RESISTED), { target });
       return false;
     }
   }
@@ -201,8 +203,8 @@ export function applyStatus(f: Fight, actor: Combatant | undefined, target: Comb
   if (severity) ev.severity = severity;
   emit(f, ev);
   if (!existing) {
-    if (severity === 'heavy') say(f, 'status', isHero(target) ? P.HEAVY_BLEED.hero : P.HEAVY_BLEED.foe, { target });
-    else say(f, 'status', isHero(target) ? P.STATUS_ON[spec.status].hero : P.STATUS_ON[spec.status].foe, { target });
+    if (severity === 'heavy') say(f, 'status', P.voiceOf(target, P.HEAVY_BLEED), { target });
+    else say(f, 'status', P.voiceOf(target, P.STATUS_ON[spec.status]), { target });
   }
   return true;
 }
@@ -304,7 +306,7 @@ function ensureHit(f: Fight, ctx: EffectCtx, type: DamageType, canCrit: boolean)
   if (actor && ctx.source !== 'trigger') {
     emit(f, { type: 'hit', actor: actor.id, target: receiver.id, part: part.id, crit });
     hitProse(f, ctx, type, part);
-    if (crit) say(f, 'crit', isHero(actor) ? P.CRIT.hero : P.CRIT.foe, { actor, target: receiver });
+    if (crit) say(f, 'crit', isHero(actor) ? P.CRIT.hero : isHireling(actor) ? P.COMPANY.crit : isHireling(receiver) ? P.COMPANY.critTaken : P.CRIT.foe, { actor, target: receiver });
   }
   return ctx.hit;
 }
@@ -326,6 +328,12 @@ function damageEffect(f: Fight, ctx: EffectCtx, e: Extract<Effect, { kind: 'dama
     let amount = rollAmount(f, e.amount, actor, receiver, weapon, action.kind, actionCond(action, receiver, weapon, type));
     if (isHero(receiver)) {
       stressHeroBy(f, amount, 'attack', actor && actor !== receiver ? actor : undefined);
+      return;
+    }
+    // ADR 0030: a hireling has a mind to frighten, a simpler one
+    if (isHireling(receiver)) {
+      if (actor && actor !== receiver) say(f, 'stress', P.COMPANY.dread, { target: receiver });
+      stressHireling(f, receiver, amount, 'attack', actor && actor !== receiver ? actor : undefined);
       return;
     }
     // Creatures only falter when the effect names what they are (GDD: "stress to undead").
@@ -395,6 +403,7 @@ function damageEffect(f: Fight, ctx: EffectCtx, e: Extract<Effect, { kind: 'dama
       fireTriggers(f, actor, 'hit', receiver);
       if (isHero(actor)) stressHeroBy(f, STRESS.critDealt, 'relief');
       if (isHero(receiver) && receiver.alive) stressHeroBy(f, STRESS.critTaken, 'critTaken', actor);
+      else if (isHireling(receiver) && receiver.alive) stressHireling(f, receiver, HIRELING_STRESS.critTaken, 'critTaken', actor);
       if (receiver.alive && hasRule(actor, 'crits_cause_hemorrhage')) {
         applyStatus(f, actor, receiver, { status: 'bleed', severity: 'heavy', duration: -1, part: hit.part.id });
       }
@@ -501,14 +510,24 @@ function summonEffect(f: Fight, ctx: EffectCtx, e: Extract<Effect, { kind: 'summ
   for (const old of f.state.combatants) {
     if (old.alive && old.side === 'hero' && old.kind === 'summon') kill(f, old, { cause: 'expired' });
   }
+  // ADR 0030: with a company the whole line steps back; a full line of PARTY_MAX has no room for a fifth
+  const line = living(f.state, 'hero');
+  if (line.length >= PARTY_MAX) {
+    say(f, 'info', P.COMPANY.noRoom);
+    return;
+  }
   const c = buildCreature(def, level, 1, 'hero', 'summon', f.ids);
   c.turnsLeft = e.turns ?? 6;
   c.gauge = Math.round(ATB_GAUGE_MAX / 2);
-  const hero = f.state.combatants[0] as Combatant;
   f.state.combatants.push(c);
-  if (hero.rank !== 2) {
-    emit(f, { type: 'move', target: hero.id, from: hero.rank, to: 2 });
-    hero.rank = 2;
+  let rank = 2;
+  for (const x of line) {
+    const to = Math.min(4, rank) as Rank;
+    if (x.rank !== to) {
+      emit(f, { type: 'move', target: x.id, from: x.rank, to });
+      x.rank = to;
+    }
+    rank += x.size;
   }
   const ev: CombatEventOf<'summon'> = { type: 'summon', combatant: structuredClone(c) };
   if (actor) ev.actor = actor.id;
@@ -540,6 +559,7 @@ export function applyEffect(f: Fight, ctx: EffectCtx): void {
     }
     case 'stress':
       if (isHero(receiver)) stressHeroBy(f, e.amount, e.amount < 0 ? 'relief' : ctx.source === 'item' ? 'item' : 'attack', actor && actor !== receiver ? actor : undefined);
+      else if (isHireling(receiver)) stressHireling(f, receiver, e.amount, e.amount < 0 ? 'relief' : 'attack', actor && actor !== receiver ? actor : undefined);
       return;
     case 'status': {
       const spec: StatusSpec = { status: e.status, duration: e.duration, potency: e.potency, stacks: e.stacks };
@@ -606,8 +626,8 @@ export function applyEffect(f: Fight, ctx: EffectCtx): void {
       const existing = receiver.buffs[index];
       if (existing) {
         const turnsLeft = existing.turnsLeft === -1 || turns === -1 ? -1 : Math.max(existing.turnsLeft, turns);
-        receiver.buffs[index] = { name: e.name, bonus: e.bonus, turnsLeft, positive };
-      } else receiver.buffs.push({ name: e.name, bonus: e.bonus, turnsLeft: turns, positive });
+        receiver.buffs[index] = { name: e.name, bonus: structuredClone(e.bonus), turnsLeft, positive };
+      } else receiver.buffs.push({ name: e.name, bonus: structuredClone(e.bonus), turnsLeft: turns, positive }); // a copy each: one skill may mark a whole line (ADR 0030)
       emit(f, { type: 'buffApplied', target: receiver.id, name: e.name, turns, positive });
       return;
     }
@@ -632,7 +652,7 @@ export function applyEffect(f: Fight, ctx: EffectCtx): void {
       const ev: CombatEventOf<'gauge'> = { type: 'gauge', target: receiver.id, delta, gauge: Math.round(receiver.gauge) };
       if (actor) ev.actor = actor.id;
       emit(f, ev);
-      if (delta < 0 && actor && actor.side !== receiver.side) say(f, 'status', P.FALTER, { target: receiver });
+      if (delta < 0 && actor && actor.side !== receiver.side) say(f, 'status', isHireling(receiver) ? P.forCompany(P.FALTER) : P.FALTER, { target: receiver });
       return;
     }
     // post-MVP durability (ADR 0031): rust, acid, crushing blows on the hero's gear.
@@ -731,7 +751,7 @@ export function runAction(f: Fight, actor: Combatant, action: ActionDef, targets
           fireTriggers(f, target, 'dodge', actor);
         } else {
           emit(f, { type: 'miss', actor: actor.id, target: target.id });
-          say(f, 'miss', isHero(actor) ? (action.bare ? P.MISS.heroBare : P.MISS.hero) : P.MISS.foe, { actor, target });
+          say(f, 'miss', isHero(actor) ? (action.bare ? P.MISS.heroBare : P.MISS.hero) : isHireling(actor) && !action.melee ? P.COMPANY.missRanged : P.MISS.foe, { actor, target });
         }
         if (!noRiposte) tryRiposte(f, target, actor, action, riposted);
         continue;
@@ -790,7 +810,7 @@ export function setRiposteProvider(fn: typeof riposteProvider): void {
 function riposteAction(f: Fight, bearer: Combatant): { action: ActionDef; weapon?: WeaponCtx; itemId?: string } | null {
   if (isHero(bearer)) return riposteProvider(f, bearer);
   // A creature answers with its first plain melee attack.
-  const def = bearer.defId ? getEnemy(bearer.defId) : undefined;
+  const def = defOf(bearer);
   if (!def) return null;
   const disabled = disabledSkills(bearer);
   for (const use of def.skills) {

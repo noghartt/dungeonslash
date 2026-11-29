@@ -43,7 +43,7 @@ import type {
 import { buildCombat } from './create';
 import { chooseIntent } from './enemy-ai';
 import { isImprovised } from './improvised';
-import { effectiveLight, escalationOf, heroOf, lightBandOf, living, makeFight } from './fight';
+import { effectiveLight, escalationOf, heroOf, hirelings, lightBandOf, living, makeFight } from './fight';
 import { beltPlacements, heroCanRun, heroIsBlind, heroStats, itemBase, itemBaseName } from './peers';
 import { SEALED_SLOT_REQUIREMENT, casterView, decide, fleeChance as fleeChanceNow, isSealedSlot, planToAction, requirementCheck, skillSources } from './tactics';
 import type { CasterView, SkillSource } from './tactics';
@@ -66,6 +66,8 @@ export function createCombat(hero: Hero, encounter: EncounterInstance, context: 
   // are part of the opening of the first `next()`.
   const f = makeFight(state, hero, ctx.ids);
   for (const c of living(state, 'enemy')) chooseIntent(f, c);
+  // ADR 0030: the company announces its first moves like any creature (no hirelings: no rolls)
+  for (const c of hirelings(state)) chooseIntent(f, c);
   return state;
 }
 
@@ -421,6 +423,13 @@ export function escalation(state: CombatState): { active: boolean; damageBonus: 
   const e = escalationOf(state);
   return { active: e.active, damageBonus: e.damageBonus, startsAtTurn: e.startsAtTurn, heroTurn: (state.combatants[0]?.turns ?? 0) + 1, regenStopped: e.active };
 }
+
+// --- post-MVP hirelings (ADR 0030) --------------------------------------------------------------------------------
+
+export { companyReport } from './company';
+export type { CompanyReport } from './company';
+export { buildHireling, companyAnswerPct, companyHardening, hirelingMaxHp, hirelingPartMaxHp } from './create';
+export { BACK_RANK_MELEE, COMPANY_BOSS_BACK_SHARE, COMPANY_ENEMY_HP_PCT, COMPANY_LEVEL_STEP, COMPANY_OUT_OF_DEPTH_MIN, COMPANY_STACK, HERO_STRESS_HIRELING_FELL, HIRELING_BROKEN, HIRELING_STRESS } from './tuning';
 
 // --- descriptions for tooltips ----------------------------------------------------------------------------------
 

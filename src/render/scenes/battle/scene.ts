@@ -44,15 +44,18 @@ import { addHeroLight, clipRuns, drawHeroView, heroAction, heroClip, heroLookOf,
 import { poolDecal } from '../fp/gore';
 import { standActor } from '../fp/staging';
 import { placeFog, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
-import { STAGE, STRIKE_DIST, heightOnScreen, slotSpot } from './layout';
+import { hirelingFaces } from '../fp/company';
+import { COMPANY_SPOT, STAGE, STRIKE_DIST, companyFloatSpot, heightOnScreen, slotSpot } from './layout';
 import { battle } from './session';
 import type { Stage } from './session';
 import { SKIP_WORDS, stressSource } from './timeline';
 import type { Op } from './timeline';
-import { effectiveLight, findCombatant } from './view';
+import { companyRowsOf, effectiveLight, findCombatant, isStaged } from './view';
 import type { BattleView, ViewCombatant } from './view';
 
 const VANISH_MS = 420;
+/** How long a hireling's action holds the stage (they are plates, not figures: no clip gives a length). */
+const COMPANY_ACT_MS = 520;
 const SLOT_MS = 260;
 const HURT_MS = 380;
 const NUMBER_MS = 1100;
@@ -297,6 +300,8 @@ export class BattleScene implements Scene, Stage {
   timing(actor: CombatantId, anim: ActorAnim): AnimTiming {
     if (LOOPING.has(anim)) return { duration: 1000, loop: true };
     const c = this.view ? findCombatant(this.view, actor) : undefined;
+    // a hireling has no figure on the stage (ADR 0030): its action is a beat of fixed length, told by its plate
+    if (c?.kind === 'hireling') return { duration: COMPANY_ACT_MS, loop: false, impact: 0.45, ...(RELEASED.has(anim) ? { release: 0.45 } : {}) };
     const isHero = c ? c.kind === 'hero' : !this.actors.has(actor);
     if (isHero) {
       const clip = this.look ? heroClip(this.look, heroAction(anim)) : { ms: 600, impactMs: 250 };
@@ -328,7 +333,7 @@ export class BattleScene implements Scene, Stage {
     this.heroFled = 0;
     this.takeHero(view, hero);
     for (const c of view.combatants) {
-      if (c.kind === 'hero') continue;
+      if (!isStaged(c)) continue;
       if (!c.alive && !c.corpse) continue; // blown apart, eaten or dust: nothing lies there
       const a = this.spawn(c);
       if (!c.alive) {
@@ -349,7 +354,7 @@ export class BattleScene implements Scene, Stage {
     this.hero = hero;
     this.takeHero(view, hero);
     for (const c of view.combatants) {
-      if (c.kind === 'hero') continue;
+      if (!isStaged(c)) continue;
       let a = this.actors.get(c.id);
       if (!a) {
         if (!c.alive && !c.corpse) continue;
@@ -561,9 +566,10 @@ export class BattleScene implements Scene, Stage {
     for (const c of view.combatants) {
       if (known[c.id]) continue;
       const a = this.actors.get(c.id);
-      if (c.kind !== 'hero' && (!a || a.dead)) continue;
+      if (isStaged(c) && (!a || a.dead)) continue;
       try {
-        const made = c.kind === 'hero' ? this.heroFaces() : { face: bufferToCanvas(enemyFace(c.defId, 16, a?.form)), bust: bufferToCanvas(enemyFace(c.defId, 24, a?.form)) };
+        const made =
+          c.kind === 'hero' ? this.heroFaces() : c.kind === 'hireling' ? (c.classId ? hirelingFaces(c.classId) : null) : { face: bufferToCanvas(enemyFace(c.defId, 16, a?.form)), bust: bufferToCanvas(enemyFace(c.defId, 24, a?.form)) };
         if (!made) continue;
         if (faces === known) faces = { ...known };
         faces[c.id] = made;
@@ -605,6 +611,11 @@ export class BattleScene implements Scene, Stage {
       const p = ahead(cam, 0.45, 0.05);
       return { x: p.x, y: p.y, z: 0.42, height: 0.85 };
     }
+    if (c.kind === 'hireling') {
+      // beside the hero, just out of sight at the left: what is done to them shows at the edge of the view
+      const p = ahead(cam, COMPANY_SPOT.dist, COMPANY_SPOT.lane);
+      return { x: p.x, y: p.y, z: COMPANY_SPOT.z, height: 0.9 };
+    }
     const a = this.actors.get(id);
     if (!a) return null;
     const height = enemyHeight(a.defId, a.form);
@@ -624,6 +635,11 @@ export class BattleScene implements Scene, Stage {
     const c = findCombatant(view, id);
     if (!c) return null;
     if (c.kind === 'hero') return { x: Math.round(GAME_W / 2), y: STAGE.hudBottom - 46 };
+    // the company's numbers pop beside their plates
+    if (c.kind === 'hireling') {
+      const row = companyRowsOf(view).find((r) => r.id === id);
+      return row ? companyFloatSpot(row) : null;
+    }
     const p = this.partPoint(view, id, partId);
     const s = p ? this.screenOf(p) : null;
     if (!s) return null;
@@ -859,6 +875,11 @@ export class BattleScene implements Scene, Stage {
         const c = findCombatant(view, e.target);
         const a = this.actors.get(e.target);
         if (c && c.kind !== 'hero' && c.tier === 'boss') this.impact(220, 3);
+        // one of yours goes down beside you
+        if (c?.kind === 'hireling') {
+          this.hurtAt = this.t;
+          this.impact(140, 2);
+        }
         // nothing is left to lie there: the figure comes apart out of its own pixels instead of fading
         if (a && c && !c.corpse && a.vanish <= 0) {
           const feet = this.camPoint(a);

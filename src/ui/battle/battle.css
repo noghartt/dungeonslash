@@ -1189,3 +1189,289 @@
   background: var(--ds-skin-bar-light-fill, none) 0 0 repeat-x, var(--ds-ember);
   box-shadow: none;
 }
+
+/* ============================================================== the company (post-MVP hirelings, ADR 0030)
+   Plates down the left edge of the stage, front rank on top: 88 × 31 each (render/scenes/battle/layout.ts
+   COMPANY_PLATE). They are the hirelings' whole presence in the first-person view, so they move. */
+
+.bt-company {
+  position: absolute;
+  inset: 0;
+}
+.bt-hud > .bt-company {
+  /* a layer over the stage: only the plates take the pointer */
+  pointer-events: none;
+}
+.bt-company > .bt-ally,
+.bt-company > .bt-ally-you {
+  pointer-events: auto;
+}
+/* the dungeon's answer to the company, under the column */
+.bt-company > .bt-company__answer {
+  pointer-events: auto;
+}
+.bt-company__answer {
+  position: absolute;
+  box-sizing: border-box;
+  height: 10px;
+  padding: 0 3px;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 9px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--ds-ember);
+  background: var(--ds-ink);
+  border: 1px solid var(--ds-void);
+  cursor: help;
+}
+.bt-company__answer--none {
+  color: var(--ds-bone-dim);
+}
+/* the hero's own place in the line: a slim row among the plates */
+.bt-ally-you {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 3px 0 2px;
+  background: var(--ds-ink);
+  border: 1px solid var(--ds-void);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold-dim),
+    1px 1px 0 rgb(0 0 0 / 60%);
+  cursor: help;
+}
+.bt-ally-you--now {
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold),
+    1px 1px 0 rgb(0 0 0 / 60%);
+}
+.bt-ally-you__rank {
+  width: 16px;
+  text-align: center;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  color: var(--ds-gold);
+}
+.bt-ally-you__name {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-gold);
+}
+.bt-ally {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  gap: 2px;
+  background: var(--ds-ink);
+  border: 1px solid var(--ds-void);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-essence-dim),
+    1px 1px 0 rgb(0 0 0 / 60%);
+  padding: 2px 3px 2px 2px;
+  cursor: help;
+}
+.bt-ally--now {
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold),
+    1px 1px 0 rgb(0 0 0 / 60%);
+}
+.bt-ally--broken {
+  box-shadow:
+    inset 0 0 0 1px var(--ds-stress),
+    1px 1px 0 rgb(0 0 0 / 60%);
+}
+.bt-ally--door {
+  background: var(--ds-blood-900);
+  box-shadow:
+    inset 0 0 0 1px var(--ds-blood-bright),
+    1px 1px 0 rgb(0 0 0 / 60%);
+}
+.bt-ally--dead {
+  box-shadow:
+    inset 0 0 0 1px var(--ds-stone-600),
+    1px 1px 0 rgb(0 0 0 / 60%);
+  color: var(--ds-bone-dim);
+}
+.bt-ally--dead .bt-ally__face,
+.bt-ally--dead .bt-ally__body {
+  opacity: 0.45;
+}
+.bt-ally__face {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+  background: var(--ds-coal);
+  box-shadow: 0 0 0 1px var(--ds-stone-600);
+  overflow: hidden;
+}
+.bt-ally__face canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.bt-ally__rank {
+  position: absolute;
+  left: 2px;
+  bottom: 1px;
+  width: 16px;
+  text-align: center;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  color: var(--ds-bone-dim);
+}
+.bt-ally--now .bt-ally__rank {
+  color: var(--ds-gold);
+}
+.bt-ally__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.bt-ally__head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 9px;
+}
+.bt-ally__name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  line-height: 9px;
+  color: var(--ds-bone);
+}
+.bt-ally--dead .bt-ally__name {
+  text-decoration: line-through;
+}
+.bt-ally__threat {
+  flex: none;
+  color: var(--ds-blood-bright);
+  line-height: 9px;
+}
+.bt-intent--ally {
+  height: 9px;
+}
+.bt-ally__row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 7px;
+}
+.bt-ally__hp {
+  flex: 1;
+  margin: 0;
+  height: 4px;
+}
+.bt-ally__stress {
+  position: relative;
+  flex: 1;
+  height: 2px;
+  background: var(--ds-void);
+  box-shadow: 0 0 0 1px var(--ds-void);
+}
+.bt-ally__stress-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--ds-stress);
+}
+.bt-ally__pips {
+  flex: none;
+  padding-left: 0;
+  gap: 1px;
+}
+.bt-ally__pips .bt-pip {
+  width: 3px;
+  height: 3px;
+}
+.bt-ally__pips .bt-pip--vital {
+  height: 4px;
+}
+.bt-ally__statuses {
+  position: absolute;
+  left: 100%;
+  top: 1px;
+  margin-left: 3px;
+  width: 40px;
+}
+/* the plate's motion: an overlay that plays once when mounted (company.tsx remounts it per beat) */
+.bt-ally__fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bt-ally__fx--act {
+  box-shadow: inset 0 0 0 1px var(--ds-gold);
+  animation: bt-ally-act 420ms steps(6, end) both;
+}
+.bt-ally__fx--hurt {
+  background: var(--ds-blood-bright);
+  animation: bt-ally-hurt 380ms steps(5, end) both;
+}
+.bt-ally__fx--mend {
+  background: var(--ds-ok);
+  animation: bt-ally-mend 520ms steps(6, end) both;
+}
+@keyframes bt-ally-act {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  35% {
+    transform: translateX(10px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(22px);
+    opacity: 0;
+  }
+}
+@keyframes bt-ally-hurt {
+  0% {
+    opacity: 0.75;
+    transform: translateX(0);
+  }
+  25% {
+    opacity: 0.55;
+    transform: translateX(-2px);
+  }
+  50% {
+    opacity: 0.35;
+    transform: translateX(2px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+}
+@keyframes bt-ally-mend {
+  0% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bt-ally__fx {
+    animation-duration: 1ms;
+  }
+}
+:root[data-skin] .bt-ally {
+  image-rendering: pixelated;
+}

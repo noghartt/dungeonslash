@@ -171,6 +171,73 @@ export const IMPROVISED_LEVEL_STEP = 0.02;
  */
 export const IMPROVISED_FOE_SHARE = 0.8;
 
+// --- post-MVP hirelings (ADR 0030) --------------------------------------------------------------------------------
+/** A hireling's above-average attributes (those its class lists over 10) grow by this per level beyond the first. */
+export const HIRELING_ATTRIBUTE_PER_LEVEL = 0.5;
+/**
+ * The hero striking from behind the line: a MELEE skill used from rank 3 or 4 of the party (two fighters in front)
+ * reaches past their shoulders at this accuracy offset and damage multiplier. Ranks 1–2 fight as ever (the hero
+ * behind a bone thrall or one front-liner loses nothing); missiles and spells do not care where the hero stands.
+ */
+export const BACK_RANK_MELEE = { fromRank: 3, accuracy: -15, damageMult: 0.75 } as const;
+/**
+ * Hireling stress (0..HIRELING_STRESS_MAX), before the class's `stressResist`. Dread aimed at a hireling lands as
+ * rolled; the rest are the fight's own shocks. At the maximum the nerve breaks: `HIRELING_BROKEN` for the rest of
+ * the fight, and the hireling is gone when it ends (sim/party).
+ */
+export const HIRELING_STRESS = {
+  critTaken: 6,
+  mangled: 10,
+  severed: 15,
+  comradeFell: 15,
+  heroAtDeathsDoor: 10,
+  /** their own Death's Door: the blow that should have killed them */
+  deathsDoor: 25,
+  kill: -3,
+  /** per own turn, by light band */
+  dark: 1,
+  pitchBlack: 2,
+} as const;
+/** What a broken nerve costs a hireling until the fight ends. */
+export const HIRELING_BROKEN = {
+  name: 'Broken',
+  modifiers: [
+    { target: 'accuracy', kind: 'flat', value: -15 },
+    { target: 'damage', kind: 'more', value: -25 },
+    { target: 'damageTaken', kind: 'increased', value: 15 },
+  ],
+} as const;
+/**
+ * The dungeon answers numbers with numbers: while a hireling STANDS in a fight, every creature of the dungeon in it
+ * is harder to hurt — each packet of HP damage to an enemy is divided by `1 + Σ shares`, never below 1 point for
+ * a packet that would have dealt 1 or more alone (`companyHardening`, create.ts; `mitigate`, damage.ts; +45 %
+ * reads "it takes 45 % more to bring it down"). The creatures themselves are untouched (same HP,
+ * same damage), and the answer is counted from who stands NOW: when a hireling falls, what they drew falls away, so
+ * a hero whose company is dead never fights fatter enemies than a hero who came alone. (The first version raised
+ * enemy HP at the start of the fight; dead hirelings then left the hero with inflated enemies — a trap.)
+ *
+ * Measured (`pnpm sim:expeditions --policy '{"hire":…}'`, docs/systems/world.md §8.1): with no answer one sellsword
+ * took the first boss from 32 % to 60 %; a hireling deals about half a hero's damage, and this takes roughly that
+ * back, so what a company buys is bodies in front and hands that mend.
+ *
+ * The share is per HEAD by the enemy's tier, and a head is weighed (`companyAnswerPct`):
+ *  - by level: `1 + COMPANY_LEVEL_STEP × (level − 1)` — a hireling grows 9 % a level and the answer grows with it;
+ *  - at a BOSS a back-liner counts `COMPANY_BOSS_BACK_SHARE`: a gun or a pair of hands is not a body in its way;
+ *  - by its place in the count (`COMPANY_STACK`): the heaviest head whole, the second and third for less;
+ *  - out of its depth: a hireling below the level the place is tuned for counts `level / tunedLevel`, never less
+ *    than `COMPANY_OUT_OF_DEPTH_MIN` (a green company on a deep level is not what the dungeon fears).
+ * Set so that hiring is never a trap (coordinator ruling): with the same boss rule as a hero alone ("matched") a
+ * first expedition survives as often with any measured company as without, and kills the boss more often.
+ */
+export const COMPANY_ENEMY_HP_PCT: Record<EnemyTier, number> = { minion: 45, normal: 45, elite: 50, boss: 50 };
+export const COMPANY_BOSS_BACK_SHARE = 0.65;
+export const COMPANY_LEVEL_STEP = 0.09;
+export const COMPANY_STACK: readonly number[] = [1, 0.6, 0.4];
+export const COMPANY_OUT_OF_DEPTH_MIN = 0.5;
+/** Stress the hero takes when one of the company falls beside him (reason `gore`), and when one breaks (`horror`). */
+export const HERO_STRESS_HIRELING_FELL = 8;
+// --- end post-MVP hirelings ---------------------------------------------------------------------------------------
+
 /** In-fight buffs given without a turn count last this many own turns. */
 export const DEFAULT_BUFF_TURNS = 3;
 /** Weight of the hero against a summon when an enemy may pick either. */

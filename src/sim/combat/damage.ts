@@ -3,12 +3,12 @@
  * the hero, dismemberment, death, boss phases, stress and healing. Rules: docs/systems/combat.md.
  */
 import { clamp } from '../../core/math';
-import { DAMAGE_RESIST, PHYSICAL_DAMAGE_TYPES, RESIST_STAT, STRESS_MAX } from '../../data/ids';
+import { DAMAGE_RESIST, HIRELING_STRESS_MAX, PHYSICAL_DAMAGE_TYPES, RESIST_STAT, STRESS_MAX } from '../../data/ids';
 import type { BodyPartId, CreaturePartId, DamageType, ElementalDamageType, PartRole, StatKey } from '../../data/ids';
 import { ATB_GAUGE_MAX } from '../types';
 import type { Attributes, BossPhaseDef, CombatEventOf, Combatant, CombatantPart, DeathCause, GoreIntensity, SkillDef, StressReason, Wound } from '../types';
-import { closeRanks, refreshHero, syncHeroBody } from './create';
-import { defOf, emit, emitExpired, escalationOf, fightKind, hpPct, isHero, living, partOf, roll, sumHp, trunkOf } from './fight';
+import { closeRanks, companyHardening, refreshHero, syncHeroBody } from './create';
+import { defOf, emit, emitExpired, escalationOf, fightKind, hirelings, hpPct, isHero, isHireling, living, partOf, roll, sumHp, trunkOf } from './fight';
 import type { Fight } from './fight';
 import { afflictionDef, damageHeroPart, healHero, heroHeartAttack, stressAfterHeroResist, stressHero, virtueDef } from './peers';
 import * as P from './prose';
@@ -27,6 +27,9 @@ import {
   PER_HEAD_WEIGHT,
   ESCALATION_DOOR_STEP,
   FIGHT_STRESS_BUDGET,
+  HERO_STRESS_HIRELING_FELL,
+  HIRELING_BROKEN,
+  HIRELING_STRESS,
   SEVER,
   STRESS,
   STRESS_CAP_PER_ENEMY,
@@ -91,9 +94,19 @@ export function armorOf(f: Fight, c: Combatant, part: CombatantPart): number {
   return Math.max(0, part.armor + inFight);
 }
 
-function mitigate(f: Fight, spec: DamageSpec): { amount: number; mitigated: number; absorbed: number } {
+/**
+ * What a packet comes to. `hardening` (ADR 0030, `companyHardening`; 1 = nobody of a company stands, and then no
+ * arithmetic of it is done at all): the packet is first resolved as it would be on a creature met alone, and what
+ * gets through is then divided. Whatever would have dealt at least 1 alone still deals at least 1 — hardening
+ * blunts a blow or a tick, it never makes a creature immune to one — and what would have dealt nothing (a full
+ * resistance, an empty packet) still deals nothing.
+ */
+function mitigate(f: Fight, spec: DamageSpec, hardening = 1): { amount: number; mitigated: number; absorbed: number } {
   const before = Math.max(0, spec.amount);
-  if (spec.raw) return { amount: Math.round(before), mitigated: 0, absorbed: 0 };
+  if (spec.raw) {
+    const alone = Math.round(before);
+    return { amount: hardening === 1 || alone < 1 ? alone : Math.max(1, Math.round(before / hardening)), mitigated: 0, absorbed: 0 };
+  }
   let dmg = before;
   const { target, actor, damageType } = spec;
   if (isPhysical(damageType)) {
@@ -109,12 +122,14 @@ function mitigate(f: Fight, spec: DamageSpec): { amount: number; mitigated: numb
   // What gets through armour, resistance and `damageTaken` at all (a full resistance lets nothing through).
   const through = dmg > 0;
   let absorbed = 0;
+  let soakedRaw = 0;
   if (actor && actor.side !== target.side) {
     let guard = 0;
     for (const s of target.statuses) if (s.status === 'guard') guard = Math.max(guard, s.potency);
     if (guard > 0) {
       const soaked = dmg * (clamp(guard, 0, 90) / 100);
       dmg -= soaked;
+      soakedRaw = soaked;
       absorbed = Math.round(soaked);
     }
   }
@@ -123,6 +138,13 @@ function mitigate(f: Fight, spec: DamageSpec): { amount: number; mitigated: numb
   let amount = Math.round(dmg);
   if (amount < 1 && before >= 1 && through) amount = 1;
   amount = Math.max(0, amount);
+  if (hardening !== 1) {
+    // `amount` is what a hero alone would have dealt: at least 1 of it stays 1 or more, none of it stays none
+    const hard = amount >= 1 ? Math.max(1, Math.round(dmg / hardening)) : 0;
+    const shown = Math.round(before / hardening);
+    const soaked = Math.max(0, Math.min(Math.round(soakedRaw / hardening), shown - hard));
+    return { amount: hard, mitigated: Math.max(0, shown - hard - soaked), absorbed: soaked };
+  }
   absorbed = Math.max(0, Math.min(absorbed, Math.round(before) - amount));
   return { amount, mitigated: Math.max(0, Math.round(before) - amount - absorbed), absorbed };
 }
@@ -142,11 +164,14 @@ export function inflict(f: Fight, given: DamageSpec): DamageOutcome {
   // R5: once the dark has lost patience every blow, tick and burn bites harder, whoever deals it (a price paid
   // in one's own blood stays what it is).
   const escalation = given.source === 'cost' ? 0 : escalationOf(f.state).damageBonus;
+  // ADR 0030, the dungeon answers numbers: while hirelings stand, every creature of the dungeon is that much harder
+  // to hurt (blows, spells and ticks alike). 1 — and no arithmetic at all — when nobody of a company stands.
+  const hardening = given.source === 'cost' ? 1 : companyHardening(f.state, target);
   const spec = escalation > 0 ? { ...given, amount: given.amount * (1 + escalation) } : given;
-  const m = mitigate(f, spec);
+  const m = mitigate(f, spec, hardening);
   if (m.absorbed > 0 && spec.actor) {
     emit(f, { type: 'block', actor: spec.actor.id, target: target.id, absorbed: m.absorbed });
-    say(f, 'info', isHero(target) ? P.BLOCK.hero : P.BLOCK.foe, { target });
+    say(f, 'info', P.voiceOf(target, P.BLOCK), { target });
     fireTriggers(f, target, 'block', spec.actor);
   }
   const outcome = isHero(target) ? hurtHero(f, spec, m.amount, m.mitigated) : hurtCreature(f, spec, m.amount, m.mitigated);
@@ -234,6 +259,18 @@ function hurtCreature(f: Fight, spec: DamageSpec, amount: number, mitigated: num
     died = true;
     if (severed && part.role === 'head') cause = 'decapitated';
   }
+  // ADR 0030: a hireling has a Death's Door of their own — the first blow of a fight that would kill leaves them
+  // standing at it, the part at 1 HP (and what only wears a body down never kills them, as with the hero).
+  let door = false;
+  if (died && refusesDeath(target, spec)) {
+    died = false;
+    severed = false;
+    cause = spec.cause ?? 'damage';
+    part.hp = 1;
+    target.hp = sumHp(target);
+    emit(f, { type: 'partDamaged', target: target.id, part: part.id, hp: part.hp, maxHp: part.maxHp, condition: part.condition, previous: part.condition });
+    door = true;
+  }
 
   if (severed && !(died && pendingPhase(target))) {
     part.condition = 'severed';
@@ -244,11 +281,16 @@ function hurtCreature(f: Fight, spec: DamageSpec, amount: number, mitigated: num
     emit(f, ev);
     emit(f, { type: 'partDamaged', target: target.id, part: part.id, hp: 0, maxHp: part.maxHp, condition: 'severed', previous: before === 'ok' ? 'mangled' : before });
     const dry = !bleeds(target);
-    if (part.role === 'head') say(f, 'gore', dry ? P.DECAPITATED.foeDry : P.DECAPITATED.foe, { target, part: part.name });
-    else say(f, 'gore', dry ? P.SEVERED.foeDry : P.SEVERED.foe, { target, part: part.name });
+    // a blow struck by (or at) a hireling is not told as the hero's own (ADR 0030)
+    const company = isHireling(target) || (!!spec.actor && isHireling(spec.actor));
+    const told = (pool: readonly string[]): readonly string[] => (company ? P.forCompany(pool) : pool);
+    if (part.role === 'head') say(f, 'gore', isHireling(target) ? P.COMPANY.decapitated : told(dry ? P.DECAPITATED.foeDry : P.DECAPITATED.foe), { target, part: part.name });
+    else say(f, 'gore', told(dry ? P.SEVERED.foeDry : P.SEVERED.foe), { target, part: part.name });
     onDismember(f, spec.actor, target);
+    if (isHireling(target) && target.alive && !died) stressHireling(f, target, HIRELING_STRESS.severed, 'wound');
   } else if (part.condition === 'mangled' && before === 'ok') {
     say(f, 'gore', P.MANGLED.foe, { target, part: part.name });
+    if (isHireling(target) && !died) stressHireling(f, target, HIRELING_STRESS.mangled, 'wound');
   }
 
   // Overflow only counts when it is written: a blow that already killed through a vital part spills nothing.
@@ -259,7 +301,21 @@ function hurtCreature(f: Fight, spec: DamageSpec, amount: number, mitigated: num
     target.hp = sumHp(target);
     emit(f, { type: 'damage', target: target.id, part: trunk.id, amount: overflow, mitigated: 0, damageType: spec.damageType, crit: false, hp: target.hp, source: 'overflow' });
     emit(f, { type: 'partDamaged', target: target.id, part: trunk.id, hp: trunk.hp, maxHp: trunk.maxHp, condition: trunk.condition, previous: trunk.condition });
-    if (trunk.hp <= 0) died = true;
+    if (trunk.hp <= 0) {
+      if (refusesDeath(target, spec)) {
+        trunk.hp = 1;
+        target.hp = sumHp(target);
+        emit(f, { type: 'partDamaged', target: target.id, part: trunk.id, hp: trunk.hp, maxHp: trunk.maxHp, condition: trunk.condition, previous: trunk.condition });
+        door = true;
+      } else died = true;
+    }
+  }
+  if (door && !target.deathsDoor) {
+    target.deathsDoor = true;
+    emit(f, { type: 'deathsDoor', target: target.id, entered: true });
+    say(f, 'death', P.COMPANY.door, { target });
+    stressHireling(f, target, HIRELING_STRESS.deathsDoor, 'deathsDoor');
+    fallBack(f, target);
   }
 
   const total = dealt + spilled;
@@ -269,7 +325,7 @@ function hurtCreature(f: Fight, spec: DamageSpec, amount: number, mitigated: num
       const ev: CombatEventOf<'dismember'> = { type: 'dismember', target: target.id, part: part.id, role: part.role, kind: 'gib', intensity: 2 };
       if (actorId) ev.actor = actorId;
       emit(f, ev);
-      say(f, 'gore', P.HEAD_PULPED, { target, part: part.name });
+      say(f, 'gore', isHireling(target) || (!!spec.actor && isHireling(spec.actor)) ? P.forCompany(P.HEAD_PULPED) : P.HEAD_PULPED, { target, part: part.name });
       part.condition = 'severed';
       onDismember(f, spec.actor, target);
     }
@@ -279,6 +335,36 @@ function hurtCreature(f: Fight, spec: DamageSpec, amount: number, mitigated: num
   }
   enterPhase(f, target, false);
   return { dealt: total, killed: false };
+}
+
+/**
+ * ADR 0030: does a hireling refuse this death? Once per fight (not yet at Death's Door), and always against what
+ * cannot deliver a deathblow (bleeding, rot, fire, a price paid): those wear a hireling down to the Door and keep
+ * them there, as they do the hero.
+ */
+function refusesDeath(target: Combatant, spec: DamageSpec): boolean {
+  return isHireling(target) && (!!spec.noDeathblow || !target.deathsDoor);
+}
+
+/**
+ * ADR 0030: a hireling at Death's Door gives up the place in the line — they stagger to the rear rank and whoever
+ * stood behind steps up (the hero too: a company's captain ends up holding the front himself).
+ */
+function fallBack(f: Fight, target: Combatant): void {
+  const line = living(f.state, target.side);
+  const at = line.indexOf(target);
+  if (at < 0 || at === line.length - 1) return;
+  line.splice(at, 1);
+  line.push(target);
+  let rank = 1;
+  say(f, 'info', P.COMPANY.fallBack, { target });
+  line.forEach((c) => {
+    const to = Math.min(4, rank) as Combatant['rank'];
+    rank += c.size;
+    if (c.rank === to) return;
+    emit(f, { type: 'move', target: c.id, from: c.rank, to });
+    c.rank = to;
+  });
 }
 
 function onDismember(f: Fight, actor: Combatant | undefined, victim: Combatant): void {
@@ -409,7 +495,10 @@ export function kill(f: Fight, target: Combatant, opts: { killer?: Combatant | u
     return;
   }
   if (opts.gib) say(f, 'gore', P.GIBBED, { target });
-  else if (cause === 'executed' || cause === 'bleed' || cause === 'burn' || cause === 'blight' || cause === 'expired') {
+  else if (isHireling(target)) {
+    // one of the company (ADR 0030): told by name, never as a thing
+    if (cause !== 'decapitated') say(f, 'death', cause === 'bleed' || cause === 'burn' || cause === 'blight' ? P.COMPANY.deathSlow : P.COMPANY.death, { target });
+  } else if (cause === 'executed' || cause === 'bleed' || cause === 'burn' || cause === 'blight' || cause === 'expired') {
     say(f, 'death', P.FOE_DEATH[cause], { target });
   } else if (cause !== 'decapitated') {
     const pool = target.tags.includes('swarm')
@@ -436,6 +525,12 @@ export function kill(f: Fight, target: Combatant, opts: { killer?: Combatant | u
     if (isHero(killer) && target.side === 'enemy') {
       stressHeroBy(f, target.tier === 'boss' ? STRESS.killBoss : target.tier === 'elite' ? STRESS.killElite : STRESS.kill, 'kill');
     }
+    if (isHireling(killer) && target.side === 'enemy') stressHireling(f, killer, HIRELING_STRESS.kill, 'kill');
+  }
+  // ADR 0030: a comrade down shakes whoever is left of the company, the hero included
+  if (isHireling(target)) {
+    for (const c of hirelings(f.state)) stressHireling(f, c, HIRELING_STRESS.comradeFell, 'gore', killer && killer.side !== target.side ? killer : undefined);
+    if (heroCombatant(f).alive) stressHeroBy(f, HERO_STRESS_HIRELING_FELL, 'gore');
   }
   // (A `kill` trigger may already have devoured it: `ghoul_hunger`.)
   if (leavesCorpse && target.corpse) {
@@ -551,6 +646,8 @@ function hurtHero(f: Fight, spec: DamageSpec, amount: number, mitigated: number)
   if (!wasOnDoor && hero.body.deathsDoor && c.alive) {
     stressHeroBy(f, STRESS.deathsDoor, 'deathsDoor');
     if (c.alive) fireTriggers(f, c, 'deathsDoor');
+    // ADR 0030: the company sees its paymaster go down on one knee
+    for (const h of hirelings(f.state)) stressHireling(f, h, HIRELING_STRESS.heroAtDeathsDoor, 'horror');
   }
   if (f.heroDirty && c.alive) refreshHero(f);
   return { dealt: total, killed: false };
@@ -634,6 +731,37 @@ function defaultAttributes(): Attributes {
   return { STR: 10, AGI: 10, VIT: 10, INT: 10, WIL: 10, PER: 10, LCK: 10 };
 }
 
+const heroCombatant = (f: Fight): Combatant => f.state.combatants[0] as Combatant;
+
+/**
+ * post-MVP hirelings (ADR 0030): stress on a hired fighter. One bar, 0..HIRELING_STRESS_MAX, one consequence: at
+ * the top the nerve breaks (`HIRELING_BROKEN` until the fight ends; sim/party lets them go when it does). Positive
+ * amounts go through the dealer's `stressDealt` and the class's `stressResist`; relief is taken as given.
+ * No budget and no per-enemy cap: those protect the hero's 200-point bar and its heart attack, which a hireling
+ * does not have. Draws nothing from the rng.
+ */
+export function stressHireling(f: Fight, c: Combatant, amount: number, reason: StressReason, actor?: Combatant): void {
+  if (!c.alive || !isHireling(c) || amount === 0) return;
+  let value = amount;
+  if (value > 0) {
+    if (actor) value *= Math.max(0, 1 + effStat(f.state, actor, 'stressDealt') / 100);
+    value *= Math.max(0, 1 - clamp(effStat(f.state, c, 'stressResist'), -100, 90) / 100);
+    value = Math.max(1, Math.round(value));
+  } else value = Math.round(value);
+  const before = c.stress;
+  c.stress = clamp(before + value, 0, HIRELING_STRESS_MAX);
+  const delta = c.stress - before;
+  if (delta === 0) return;
+  const ev: CombatEventOf<'stress'> = { type: 'stress', target: c.id, delta, stress: c.stress, reason };
+  if (actor && actor !== c) ev.actor = actor.id;
+  emit(f, ev);
+  if (before < HIRELING_STRESS_MAX && c.stress >= HIRELING_STRESS_MAX && !c.buffs.some((b) => b.name === HIRELING_BROKEN.name)) {
+    c.buffs.push({ name: HIRELING_BROKEN.name, bonus: { modifiers: HIRELING_BROKEN.modifiers.map((m) => ({ ...m })) }, turnsLeft: -1, positive: false });
+    emit(f, { type: 'buffApplied', target: c.id, name: HIRELING_BROKEN.name, turns: -1, positive: false });
+    say(f, 'stress', P.COMPANY.broken, { target: c });
+  }
+}
+
 /** Stress "damage" against a creature: it has no mind to break, so it loses its moment instead (ATB gauge). */
 export function falter(f: Fight, actor: Combatant | undefined, target: Combatant, amount: number): void {
   if (!target.alive || amount <= 0) return;
@@ -644,7 +772,7 @@ export function falter(f: Fight, actor: Combatant | undefined, target: Combatant
   const ev: CombatEventOf<'gauge'> = { type: 'gauge', target: target.id, delta, gauge: Math.round(target.gauge) };
   if (actor) ev.actor = actor.id;
   emit(f, ev);
-  say(f, 'status', P.FALTER, { target });
+  say(f, 'status', isHireling(target) ? P.forCompany(P.FALTER) : P.FALTER, { target });
 }
 
 // --- healing ----------------------------------------------------------------------------------------------------
@@ -660,7 +788,8 @@ export function heal(
 ): number {
   if (!target.alive || amount <= 0) return 0;
   // R5: creatures stop mending once the dark has lost patience (the hero's vials and prayers still work).
-  if (!isHero(target) && escalationOf(f.state).active) return 0;
+  // (ADR 0030: a hireling is of the hero's making too — what mends them keeps working.)
+  if (!isHero(target) && !isHireling(target) && escalationOf(f.state).active) return 0;
   let healed = 0;
   if (isHero(target)) {
     const scaled = amount * Math.max(0, 1 + effStat(f.state, target, 'healingReceived') / 100);

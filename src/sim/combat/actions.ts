@@ -4,6 +4,7 @@
  */
 import type { CreaturePartId, ImprovisedSkillId, ItemBaseId, SpellRequirementKind } from '../../data/ids';
 import { IMPROVISED_RULES, getSkill } from '../../data/skills';
+import { getSpell } from '../../data/spells';
 import type { BodyAnim, CombatCommand, CombatEventOf, Combatant, FailReason, Hero, SkillDef } from '../types';
 import { inflict, stressHeroBy } from './damage';
 import { applyStatus, fireTriggers, runAction, setRiposteProvider, skillAction } from './effects';
@@ -28,6 +29,7 @@ import {
   planIsHealing,
   planItem,
   planSkill,
+  noRoomToSummon,
   planSpell,
   preferTarget,
   spellCooldownKey,
@@ -37,7 +39,7 @@ import {
   weaponItemFor,
 } from './tactics';
 import type { Plan, SkillSource } from './tactics';
-import { IMPROVISED_LEVEL_STEP, STRESS } from './tuning';
+import { BACK_RANK_MELEE, IMPROVISED_LEVEL_STEP, STRESS } from './tuning';
 
 // --- helpers ----------------------------------------------------------------------------------------------------
 
@@ -167,6 +169,11 @@ function heroUse(f: Fight, actor: Combatant, skill: SkillDef, src: SkillSource):
     use.accuracy = penalty.accuracy;
     use.damageMult = penalty.damageMult;
   } else if (isImprovised(skill.id)) use.damageMult = 1 + IMPROVISED_LEVEL_STEP * Math.max(0, actor.level - 1);
+  // ADR 0030: from rank 3 or 4 of the party a melee blow reaches past two fighters' shoulders
+  if (actor.rank >= BACK_RANK_MELEE.fromRank && skillAction(skill).melee) {
+    use.accuracy = (use.accuracy ?? 0) + BACK_RANK_MELEE.accuracy;
+    use.damageMult = (use.damageMult ?? 1) * BACK_RANK_MELEE.damageMult;
+  }
   // post-MVP durability (ADR 0031): a worn weapon hits softer (the same item that rolls the damage and wears).
   const item = weaponItemFor(f.hero, src);
   if (item && itemWorn(item)) use.damageMult = (use.damageMult ?? 1) * WORN_DAMAGE_MULT;
@@ -344,6 +351,8 @@ function planFromQueue(f: Fight): Plan | null {
       const p = planSpell(f.state, f.hero, spellId, 'front', [], false, cmd.slot);
       if (!('failure' in p) && p.kind === 'spell') return withChosen(f, p, cmd.target);
       const failed: SpellRequirementKind[] = 'failure' in p ? p.failed : [];
+      // ADR 0030: refused for want of a place in the line (nothing was spent): say why
+      if (failed.length === 0 && noRoomToSummon(f.state, getSpell(spellId).effects)) say(f, 'info', P.COMPANY.noRoom);
       if (failed.length > 0) {
         emit(f, { type: 'spellFailed', actor: heroOf(f.state).id, spellId, failed });
         sayRaw(f, 'info', fill(P.SPELL.failed[0] as string, { name: failed.join(', ') }));

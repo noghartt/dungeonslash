@@ -449,7 +449,51 @@ Combat reads `actOutChance` per own turn (then one of `actOut` at random) and ad
 | `quick_reflexes` | + | +6% Dodge; 5% increased Speed | 60 |
 | `steady_hands` | + | +5% Accuracy; +15% Critical Multiplier | 60 |
 
-## 10. Calling conventions for other areas
+## 10. Hirelings (post-MVP, ADR 0030; src/data/hirelings, src/sim/party)
+
+Up to `HIRELINGS_MAX` = 3 hired fighters beside the hero (`PARTY_MAX` = 4). State: `GameState.party?`
+(`members`, `order` = the formation, front first, with `'hero'` among the ids), `VillageState.roster?`; both absent
+until somebody is hired (read them through `partyOf`, `formation`, `companyRoster`). All numbers below are named
+constants in `src/sim/party/index.ts`, `src/sim/combat/tuning.ts` or the class table.
+
+| Class | Line | HP | Speed | Dodge | Crit | Nerve | Armour head / chest / arms / legs | Fee / wage | Kit |
+|---|---|---|---|---|---|---|---|---|---|
+| `sellsword` | front | 64 | 96 | 6 | 5 | 20 | 4 / 5 / 3 / 1 | 90 / 30 | longsword, wooden_buckler, chainmail, iron_sallet |
+| `marksman` | back | 42 | 104 | 10 | 10 | 0 | 1 / 2 / 1 / 1 | 110 / 35 | blunderbuss, stiletto, hunter_coat, leather_hood |
+| `flagellant` | front | 54 | 108 | 8 | 8 | 45 | 0 / 1 / 0 / 0 | 70 / 20 | morning_star, tattered_robe, rosary |
+| `plague_doctor` | back | 40 | 100 | 10 | 4 | 10 | 2 / 2 / 1 / 1 | 130 / 40 | plague_doctor_mask, stiletto, leather_jerkin, holy_censer |
+
+* **Body**: the six humanoid parts, `hpShare` head 15 / torso 41 / arms 11 / legs 11, hit weights 6 / 46 / 13 / 11
+  (a smaller head than a creature's). Head and torso are vital. Part maxima grow with level; `Hireling.parts` holds
+  current HP and condition between fights.
+* **Levels**: 1–`HIRELING_MAX_LEVEL` (12), `xpToNext` as the hero; each surviving hireling earns
+  `HIRELING_XP_SHARE` = 60 % of a won fight's XP (the hero's XP is not reduced). A level: +9 % HP and +9 % damage
+  (of the level-1 values), the class's above-average attributes +0.5; the part maxima rise and the body is mended
+  by the difference. Fee and wage grow +25 % / +20 % per level, rounded to 5 gold.
+* **Roster** (`rollRoster`): `ROSTER_SIZE` = 3 offers of three different classes, level = hero level − 0…2, names
+  nobody in the company bears, rolled from `hashSeed(save seed, 'roster', meta.expeditions)`: the same save and
+  visit always offer the same three, a new roll after every expedition. Hired offers leave it. Ids are
+  `hl_<expedition>_<index>`.
+* **Hire** (`hire`, village only): the fee leaves banked gold; the first front-liner is put before the hero in the
+  formation, a second one right behind him (the hero is never put deeper than rank 2 unasked), a back-liner at the
+  end. **Dismiss** (`dismiss`, village only):
+  nothing refunded.
+* **Formation** (`setFormation`): any order of the members and `'hero'`. Allowed in Gravenhold, on the map before
+  the first room of a level, and in a rest room outside a fight (`canChangeFormation`). After a fight the stored
+  order follows the ranks the fight ended in (a shove, a fall to the rear).
+* **Stress** 0–100, no afflictions. In a fight (before the class's `stressResist`): dread aimed at them as rolled;
+  a crit taken 6; a limb mangled 10 / severed 15; a comrade fell 15; their own Death's Door 25; the hero at Death's
+  Door 10; per own turn in the dark 1, pitch black 2; a kill −3. Outside: a meal missed 10 (whenever the hero eats and there is no ration for them). At 100 the nerve
+  **breaks**: `Broken` for the rest of the fight (−15 accuracy, 25 % less damage, +15 % damage taken) and they
+  desert when it ends (whoever walks into a fight already at 100, after a hungry march, fights it broken). A rest
+  takes 20 off (6 without food), a night in Gravenhold 30.
+* **Mending**: nothing between rooms. A rest with a ration each: 35 % of max HP (8 % unfed or on a vigil). The
+  plague doctor in a fight. The hero's consumables through `treatHireling` (a dungeon, outside a fight): anything
+  with a `heal` effect mends (vital part first), negative `stress` eases, `treatWound: mangled` (a field surgery
+  kit) sets a mangled limb at 25 % HP. Back in Gravenhold everything but a severed limb is restored.
+* **Portraits**: the hero's bust and paper-doll art wearing the class kit (`render/scenes/fp/company.ts`).
+
+## 11. Calling conventions for other areas
 
 * `computeStats(hero, {light, buffs})` is pure and cheap (< 1 ms with 80 nodes); recompute whenever the hero
   changes. `ComputedStats.rules` lists every active rule flag; `triggers` every triggered effect.

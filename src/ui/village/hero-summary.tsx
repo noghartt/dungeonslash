@@ -15,6 +15,8 @@ import type { Hero, VillageState } from '../../sim/types';
 import { Bar, Icon, Panel, Tooltip, hintSuffix } from '../base';
 import { heroConditions, isTimedCondition } from './conditions';
 import { debtRepayText } from './notices';
+// post-MVP hirelings (ADR 0030): the party at a glance, the way into the Company tab
+import { CompanyStrip } from '../company/strip';
 
 export interface HeroSummaryProps {
   hero: Hero;
@@ -162,6 +164,7 @@ export function HeroSummary({ hero, village, gore = 'full', permadeath = false }
           </Tooltip>
         ))}
       </div>
+      <CompanyStrip />
     </Panel>
   );
 }

@@ -22,6 +22,7 @@ import { wearHeroGear } from './wear';
 import { WEAR } from '../../data/items';
 import { die, performExtract } from './flow';
 import { fail, ok } from '../village/util';
+import { restCompany } from '../party';
 
 function rollCheck(state: GameState, check: StatCheck, events: RunEvent[]): boolean {
   const chance = checkChance(statsOf(state), check);
@@ -247,6 +248,9 @@ function resolveEventRoom(
   if (d.type === 'rest' && choiceId !== 'leave') {
     d.rested = true;
     next = 'prompt';
+    // ADR 0030: the company rests with the hero; a meal for him is a meal each for them
+    // (a meal for him was a meal each for them: the choice's `feed` effect ran `feedCompany`, `env.companyFed` says who ate)
+    if (r.success && !env.dead) restCompany(state, env.companyFed, env.events);
   }
   if (d.type === 'event' && r.outcome?.next && findAnyEvent(r.outcome.next)) {
     d.eventId = r.outcome.next;

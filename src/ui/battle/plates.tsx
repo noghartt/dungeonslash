@@ -6,7 +6,7 @@
 import { findEnemy } from '../../data/enemies';
 import { uiIcon, statusIcon } from '../../render/icons';
 import type { UiIconName } from '../../render/icons';
-import { STAGE, battle, platePosition, slotX, standing } from '../../render/scenes/battle';
+import { STAGE, battle, isStaged, platePosition, slotX, standing } from '../../render/scenes/battle';
 import type { BattleView, ViewCombatant, ViewStatus } from '../../render/scenes/battle';
 import { phasesAt } from '../../sim/combat';
 import type { Intent } from '../../sim/types';
@@ -180,7 +180,8 @@ export function Plates({ view }: { view: BattleView }) {
   const heights = battle.heights.value;
   const heroSide = standing(view, 'hero').length;
   // once the fight is decided the stage belongs to its last picture
-  const others = view.outcome ? [] : view.combatants.filter((c) => c.alive && c.kind !== 'hero');
+  // (the company has plates of its own down the left edge: company.tsx)
+  const others = view.outcome ? [] : view.combatants.filter((c) => c.alive && isStaged(c));
   return (
     <>
       {others.map((c) =>

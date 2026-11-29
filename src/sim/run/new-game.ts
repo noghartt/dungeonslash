@@ -6,6 +6,7 @@ import { createHero, computeStats } from '../stats';
 import { carriedItems, countItems, heroGrids } from '../inventory';
 import { baseOf } from '../items';
 import { createVillage } from '../village';
+import { partyMembers, unpaidAtDeparture, wagesDue } from '../party';
 
 export function newGame(opts: NewGameOptions = {}): GameState {
   const seed = (opts.seed ?? 1) >>> 0;
@@ -59,5 +60,15 @@ export function loadoutWarnings(state: GameState): LoadoutWarning[] {
   if (hp < stats.stats.maxHp * 0.6) out.push({ id: 'low_hp', text: 'You are badly hurt.', severe: true });
   if (hero.mind.affliction) out.push({ id: 'afflicted', text: `You are ${hero.mind.affliction}. The Chapel can help.`, severe: true });
   else if (hero.mind.stress >= 60) out.push({ id: 'stressed', text: 'Your mind is fraying (stress ' + hero.mind.stress + ').', severe: hero.mind.stress >= 90 });
+  // post-MVP hirelings (ADR 0030): the company is paid at the Gate and eats when the hero eats
+  const company = partyMembers(state);
+  if (company.length > 0) {
+    const unpaid = unpaidAtDeparture(state);
+    if (unpaid.length > 0) {
+      out.push({ id: 'company_unpaid', text: `Wages are ${wagesDue(state)} gold and you have ${state.village.gold}: ${unpaid.map((m) => m.name).join(' and ')} will not march unpaid and ${unpaid.length === 1 ? 'leaves' : 'leave'} your company.`, severe: true });
+    }
+    const mouths = company.length + 1;
+    if (rations > 0 && rations < mouths) out.push({ id: 'company_rations', text: `${mouths} mouths and ${rations} ration${rations === 1 ? '' : 's'}: at the first meal someone goes hungry.`, severe: false });
+  }
   return out;
 }

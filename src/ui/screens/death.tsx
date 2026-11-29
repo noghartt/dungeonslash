@@ -20,6 +20,7 @@ import { StatLine } from '../run/summary';
 import { deathFeeText, afflictionName, conditionName, deathLine, dungeonName, plural, splitScars, traumaName, woundName } from '../run/labels';
 import { stakeOf, summaryRows } from '../run/model';
 import { Haul } from '../run/summary';
+import { CompanyFates } from '../company/strip';
 import { isFallen } from '../../sim/run/permadeath';
 import '../run/run.css';
 
@@ -65,6 +66,7 @@ function FallenScreen() {
           </section>
         </div>
       )}
+      <CompanyFates fates={last?.company} testid="death-company" />
       <p class="death-kept ds-dim">
         {`${hero ? `${hero.name}, level ${hero.level}, ` : ''}is laid in the Graveyard. The hunt is over and the save is gone. ${last ? `${plural(last.counters.roomsCleared, 'room')} walked, ${plural(last.counters.kills, 'kill')}.` : ''}`}
       </p>
@@ -139,6 +141,7 @@ export function DeathScreen(_props: ScreenProps) {
           <p class="death-fee__terms">{receipt.terms}</p>
         </div>
       )}
+      <CompanyFates fates={last?.company} testid="death-company" />
       <p class="death-kept ds-dim">{`You keep your level, your tree and the stash. ${last ? `${plural(last.counters.roomsCleared, 'room')} walked, ${plural(last.counters.kills, 'kill')}.` : ''}`}</p>
       <Button testid="death-return" variant="primary" size="large" class="death-return" onClick={() => void game.returnToVillage()}>
         Wake in Gravenhold

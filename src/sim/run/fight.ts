@@ -13,6 +13,7 @@ import { genCtx, heroOf, heroStress, settleHero, statsOf, xpHero } from './hero'
 import { FLEE_STRESS } from '../../data/ids';
 import { addToRoomLoot, safeRollLoot } from './loot';
 import { die, recordBossKill, roomFlood } from './flow';
+import { companyAfterFight, mirrorCompany, partyForFight } from '../party';
 
 /** Seed of a room's fight: `hashSeed(run.seed, depth, nodeId, 'fight', attempt)` (contract-2). */
 export const fightSeed = (run: RunState, nodeId: string, attempt: number): number => hashSeed(run.seed, run.depth, nodeId, 'fight', attempt);
@@ -42,11 +43,13 @@ export function startFight(state: GameState, encounter: EncounterInstance, ambus
   const attempt = attempts[room.nodeId] ?? 0;
   attempts[room.nodeId] = attempt + 1;
   const seed = fightSeed(run, room.nodeId, attempt);
+  // ADR 0030: the company fights beside the hero in its formation (absent when nobody is hired)
+  const party = partyForFight(state);
   // copies: state must never share objects (a save / load would split them)
   room.combat = createCombat(
     hero,
     structuredClone(encounter),
-    { seed, light: run.light, dungeon: run.dungeon, depth: run.depth, roomType: room.type, ambush, canFlee: canFlee && room.type !== 'boss', buffs: fightBuffs(run) },
+    { seed, light: run.light, dungeon: run.dungeon, depth: run.depth, roomType: room.type, ambush, canFlee: canFlee && room.type !== 'boss', buffs: fightBuffs(run), ...(party ? { party } : {}) },
     { rng: seedRng(seed), ids: state.ids },
   );
   room.phase = 'combat';
@@ -96,6 +99,8 @@ export function finishFight(state: GameState, events: readonly CombatEvent[]): R
   run.counters.kills += kills.length;
   state.meta.kills += kills.length;
   room.combat = null;
+  // ADR 0030: the dead leave the company, the broken desert, survivors of a victory learn
+  companyAfterFight(state, combat, outcome, result?.xp ?? 0, out);
 
   if (outcome === 'defeat') {
     const d = heroDeath(events, combat);
@@ -156,6 +161,7 @@ export function advanceCombat(state: GameState): { events: CombatEvent[]; runEve
   if (!run || !combat || !state.hero || run.room?.phase !== 'combat') return { events: [], runEvents: [] };
   const events = isOver(combat) ? [] : next(combat, state.hero, { rng: seedRng(combat.context.seed), ids: state.ids });
   run.light = Math.max(0, Math.min(100, Math.round(combat.light)));
+  mirrorCompany(state, combat, events);
   if (!isOver(combat)) return { events, runEvents: [] };
   return { events, runEvents: finishFight(state, events) };
 }

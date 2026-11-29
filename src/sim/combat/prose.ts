@@ -21,6 +21,8 @@ export interface ProseVars {
 /** "you" · "the ghoul" · "the Bone Warden" · "Vicar Sanguis" · "your bone thrall". */
 export function nameOf(c: Combatant): string {
   if (isHero(c)) return 'you';
+  // a hireling has a name of their own (ADR 0030)
+  if (c.kind === 'hireling') return c.name;
   if (c.side === 'hero') return `your ${c.name.toLowerCase()}`;
   if (c.name.startsWith('The ')) return `the ${c.name.slice(4)}`;
   if (c.tier === 'boss') return c.name;
@@ -72,6 +74,47 @@ export function say(f: Fight, tone: LogTone, pool: readonly string[], vars: Pros
 export function sayRaw(f: Fight, tone: LogTone, text: string): void {
   emit(f, { type: 'log', text, tone });
 }
+
+// --- post-MVP hirelings (ADR 0030): the company's voice ----------------------------------------------------------
+const companyPools = new WeakMap<readonly string[], readonly string[]>();
+
+/**
+ * A `foe` pool made fit for a line about (or by) a hireling: lines that say "you did it" are dropped (a hireling's
+ * blow is not the hero's) and a creature's "its" becomes "their". Hirelings are named, so `{actor}` / `{target}`
+ * read "Aldric". Cached per pool; a pool with nothing left is returned as it is.
+ */
+export function forCompany(pool: readonly string[]): readonly string[] {
+  let out = companyPools.get(pool);
+  if (!out) {
+    const kept = pool.filter((line) => !/\b(you|your)\b/i.test(line)).map((line) => line.replace(/\bits\b/g, 'their').replace(/\bitself\b/g, 'themselves'));
+    out = kept.length > 0 ? kept : pool;
+    companyPools.set(pool, out);
+  }
+  return out;
+}
+
+/** The pool a line about `c` is taken from: the hero's, a hireling's (see `forCompany`), or a creature's. */
+export function voiceOf(c: Combatant | undefined, pools: { hero: readonly string[]; foe: readonly string[] }): readonly string[] {
+  if (!c) return pools.foe;
+  if (isHero(c)) return pools.hero;
+  return c.kind === 'hireling' ? forCompany(pools.foe) : pools.foe;
+}
+
+export const COMPANY = {
+  death: ['{target} folds around the wound and is still.', '{target} dies with a look of mild surprise.', '{target} goes down and does not get up. The company is one fewer.', '{target} is dead before the body knows it.'],
+  deathSlow: ['{target} sits down in the blood and does not get up.', '{target} sags against the wall and is gone.'],
+  decapitated: ['{target\'s} head leaves the shoulders and rolls into the dark.', '{target\'s} head comes off; the body stands a moment longer, undecided.'],
+  crit: ['A killing stroke.', 'It goes in deep.', 'Bone shows.'],
+  critTaken: ['The blow lands true and terrible.', '{target} takes that one badly.', 'It finds the gap in {target\'s} guard.'],
+  broken: ['{target\'s} nerve breaks. The eyes go to the way out.', '{target} has seen enough; the hands will not stop shaking.', 'Something in {target} gives. They will not stay past this fight.'],
+  door: ['{target} should be dead. {target} is still standing.', '{target} takes the blow that should have ended it and does not go down. Not yet.', '{target} sways on Death\'s Door.'],
+  fallBack: ['{target} staggers to the back of the line.', '{target} gives ground, bleeding, and someone else has the front.'],
+  dread: ['{target} blanches.', '{target} mutters a prayer and misses a step.', 'The fear gets into {target}.'],
+  noRoom: ['There is no room in the line for what you call.'],
+  surprised: ['{actor} is caught flat-footed.'],
+  missRanged: ['{actor\'s} shot goes wide of {target}.', '{actor} misses {target} by a hand\'s breadth.', '{actor} lets fly and hits only stone.'],
+  victory: ['It is over. The company counts itself.', 'Silence. Somebody laughs, too loudly.', 'The last of them is still. All of you remember to breathe.'],
+};
 
 export const EYE_NAMES: Record<EyeId, string> = { eyeL: 'left eye', eyeR: 'right eye' };
 

@@ -7,8 +7,9 @@ import type { Rng, RngState } from '../../core/rng';
 import { LIGHT_BANDS, LIGHT_BAND_MIN, LIGHT_MAX } from '../../data/ids';
 import type { CreaturePartId, LightBand } from '../../data/ids';
 import { findEnemy } from '../../data/enemies';
+import { findHirelingClass } from '../../data/hirelings';
 import { HERO_COMBATANT_ID } from '../types';
-import type { CombatEvent, CombatState, Combatant, CombatantPart, EnemyDef, GenContext, Hero, IdSource, StatusInstance } from '../types';
+import type { CombatEvent, CombatState, Combatant, CombatantPart, FighterDef, GenContext, Hero, IdSource, StatusInstance } from '../types';
 import { ESCALATION_START, ESCALATION_STEP } from './tuning';
 import type { FightKind } from './tuning';
 
@@ -132,8 +133,21 @@ export function allies(state: CombatState, c: Combatant): Combatant[] {
   return living(state, c.side);
 }
 
-export function defOf(c: Combatant): EnemyDef | undefined {
-  return c.defId ? findEnemy(c.defId) : undefined;
+/** A hired fighter of the hero's party (ADR 0030): a creature-like combatant with a class instead of a `defId`. */
+export const isHireling = (c: Combatant): boolean => c.kind === 'hireling';
+
+/** Living hirelings, front rank first. */
+export function hirelings(state: CombatState): Combatant[] {
+  const out: Combatant[] = [];
+  for (const c of state.combatants) if (c.alive && c.kind === 'hireling') out.push(c);
+  if (out.length > 1) out.sort((a, b) => a.rank - b.rank);
+  return out;
+}
+
+/** What the creature rules read of a combatant: an enemy's def, or the fighter of a hireling's class. */
+export function defOf(c: Combatant): FighterDef | undefined {
+  if (c.defId) return findEnemy(c.defId);
+  return c.classId ? findHirelingClass(c.classId)?.fighter : undefined;
 }
 
 export function partOf(c: Combatant, id: CreaturePartId): CombatantPart | undefined {

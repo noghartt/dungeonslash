@@ -7,10 +7,10 @@ import { ATB_GAUGE_MAX } from '../types';
 import type { CombatEvent, CombatOutcome, CombatResult, CombatState, Combatant, CombatantId, Hero, IdSource, ItemInstance, StatusInstance } from '../types';
 import { creatureTurn, heroTurn } from './actions';
 import { mirrorHeroOut, refreshHero, syncHeroBody } from './create';
-import { heal, inflict, kill, stressHeroBy } from './damage';
+import { heal, inflict, kill, stressHeroBy, stressHireling } from './damage';
 import { fireTriggers } from './effects';
 import { chooseIntent, refreshIntents } from './enemy-ai';
-import { defOf, effectiveLight, emit, emitExpired, escalationOf, heroOf, isHero, lightBandOf, living, makeFight, partOf, roll, trunkOf } from './fight';
+import { defOf, effectiveLight, emit, emitExpired, escalationOf, heroOf, hirelings, isHero, isHireling, lightBandOf, living, makeFight, partOf, roll, trunkOf } from './fight';
 import type { Fight } from './fight';
 import { afflictionDef, lootOf } from './peers';
 import * as P from './prose';
@@ -18,7 +18,7 @@ import { nameOf, say } from './prose';
 import { effStat, hasRule, resistOf, speedOf } from './stats';
 import { RESIST_STAT } from '../../data/ids';
 import type { CreatureId } from '../../data/ids';
-import { DARKNESS_STRESS, LIGHT_BURN_EVERY, STRESS, STUN_IMMUNITY_KEY, STUN_IMMUNITY_TURNS, XP_MULT, XP_PER_LEVEL } from './tuning';
+import { DARKNESS_STRESS, HIRELING_STRESS, LIGHT_BURN_EVERY, STRESS, STUN_IMMUNITY_KEY, STUN_IMMUNITY_TURNS, XP_MULT, XP_PER_LEVEL } from './tuning';
 
 // --- ATB --------------------------------------------------------------------------------------------------------
 
@@ -121,6 +121,11 @@ function open(f: Fight): void {
     if (c.intent) emit(f, { type: 'intent', actor: c.id, intent: { ...c.intent, targets: c.intent.targets.slice() } });
     else chooseIntent(f, c);
   }
+  // ADR 0030: the company's first moves are known too (their plates show them)
+  for (const c of hirelings(state)) {
+    if (c.intent) emit(f, { type: 'intent', actor: c.id, intent: { ...c.intent, targets: c.intent.targets.slice() } });
+    else chooseIntent(f, c);
+  }
 }
 
 // --- status ticks -----------------------------------------------------------------------------------------------
@@ -139,7 +144,7 @@ function tickStatuses(f: Fight, c: Combatant, present: readonly StatusInstance[]
       emit(f, { type: 'statusTicked', target: c.id, status: s.status, stacks: s.stacks, durationLeft: s.duration });
       if (dmg > 0) {
         const pool = P.STATUS_TICK[s.status];
-        if (pool) say(f, 'status', isHero(c) ? pool.hero : pool.foe, { target: c });
+        if (pool) say(f, 'status', P.voiceOf(c, pool), { target: c });
         // A bleed drains the part it sits on (the hero's), everything else the trunk.
         const own = isHero(c) && s.status === 'bleed' && s.part ? partOf(c, s.part) : undefined;
         const part = own && own.condition === 'ok' ? own : trunkOf(c);
@@ -166,12 +171,12 @@ function tickStatuses(f: Fight, c: Combatant, present: readonly StatusInstance[]
     } else if (def.tickHeal && amount > 0) {
       emit(f, { type: 'statusTicked', target: c.id, status: s.status, stacks: s.stacks, durationLeft: s.duration });
       // R5: nothing regenerates once the dark has lost patience.
-      if (isHero(c) || !escalationOf(f.state).active) heal(f, c, amount, 'status');
+      if (isHero(c) || isHireling(c) || !escalationOf(f.state).active) heal(f, c, amount, 'status');
     } else if (s.status === 'shocked') {
       if (roll(f, Math.max(0, Math.min(100, s.potency)) / 100)) {
         emit(f, { type: 'statusTicked', target: c.id, status: s.status, stacks: s.stacks, durationLeft: s.duration });
         const pool = P.STATUS_TICK.shocked;
-        if (pool) say(f, 'status', isHero(c) ? pool.hero : pool.foe, { target: c });
+        if (pool) say(f, 'status', P.voiceOf(c, pool), { target: c });
         lost = true;
       }
     }
@@ -265,10 +270,18 @@ function takeTurn(f: Fight, c: Combatant): void {
   const buffs = c.buffs.slice();
 
   const ambush = state.context.ambush;
-  const surprised = c.turns === 0 && ((ambush === 'heroSurprised' && c.side === 'hero' && c.kind === 'hero') || (ambush === 'enemySurprised' && c.side === 'enemy' && c.kind === 'enemy'));
+  // (ADR 0030: an ambush catches the whole company, not only its captain.)
+  const surprised =
+    c.turns === 0 && ((ambush === 'heroSurprised' && c.side === 'hero' && (c.kind === 'hero' || c.kind === 'hireling')) || (ambush === 'enemySurprised' && c.side === 'enemy' && c.kind === 'enemy'));
 
   let lost = tickStatuses(f, c, statuses);
   if (c.alive && isHero(c)) heroUpkeep(f, c);
+  if (c.alive && isHireling(c)) {
+    // the dark works on hired nerves as it does on the hero's
+    const band = lightBandOf(effectiveLight(state));
+    const dark = band === 'pitch_black' ? HIRELING_STRESS.pitchBlack : band === 'dark' ? HIRELING_STRESS.dark : 0;
+    if (dark > 0) stressHireling(f, c, dark, 'darkness');
+  }
   if (c.alive && !state.outcome) fireTriggers(f, c, 'turnStart');
 
   if (c.alive && !state.outcome) {
@@ -380,7 +393,7 @@ function finish(f: Fight, outcome: CombatOutcome): void {
   state.result = result;
   state.queue = [];
   if (outcome === 'victory') {
-    say(f, 'info', P.END.victory);
+    say(f, 'info', hirelings(state).length > 0 ? P.COMPANY.victory : P.END.victory);
     if (xp > 0) emit(f, { type: 'xp', amount: xp });
     if (loot.length > 0) emit(f, { type: 'loot', items: structuredClone(loot) });
   } else if (outcome === 'fled') say(f, 'info', P.END.fled);

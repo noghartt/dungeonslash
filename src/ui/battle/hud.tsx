@@ -6,7 +6,8 @@
  * Test ids: battle-hud (data-busy / -paused / -speed / -turn / -outcome), battle-turn-<i>, battle-light,
  * battle-enemy-<combatantId>, battle-hero-hp / -essence / -stress, battle-hero-part-<part>, battle-belt-<i>,
  * battle-scroll-<i>, battle-rule, battle-log (+ -expand), battle-speed-<n>, battle-pause, battle-skip,
- * battle-flee, battle-tactics, battle-queue, battle-cancel, battle-banner, battle-escalation (data-state / -bonus).
+ * battle-flee, battle-tactics, battle-queue, battle-cancel, battle-banner, battle-escalation (data-state / -bonus),
+ * battle-company, battle-ally-<combatantId> (the hirelings' plates, src/ui/battle/company.tsx).
  */
 import { LIGHT_BANDS, LIGHT_BAND_MIN } from '../../data/ids';
 import { battle, effectiveLight, heroOfView } from '../../render/scenes/battle';
@@ -14,6 +15,7 @@ import type { BattleView, Snapshot } from '../../render/scenes/battle';
 import { Icon } from '../base';
 import { Tip } from './tip';
 import './battle.css';
+import { Company } from './company';
 import { Deck } from './deck';
 import { Plates } from './plates';
 import { LIGHT_BAND_LABEL, LIGHT_BAND_NOTE, bannerText, escalationTag, lightBandOf, ruleLine } from './text';
@@ -175,6 +177,7 @@ export function BattleHud() {
         <EscalationTag />
       </div>
       <Plates view={view} />
+      <Company view={view} />
       <BannerLine />
       {hero && <Deck view={view} snap={snap} hero={hero} />}
     </div>

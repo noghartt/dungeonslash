@@ -6,12 +6,14 @@ import type { SkillId } from '../../data/ids';
 import { findSkill, getSkill } from '../../data/skills';
 import type { Combatant, EnemySkillUse, Intent, SkillDef } from '../types';
 import { freeEnemyRanks } from './create';
-import { allies, defOf, emit, escalationOf, fightKind, hasStatus, hpPct, isHero, occupies, opponents } from './fight';
+import { allies, defOf, emit, escalationOf, fightKind, hasStatus, hpPct, isHero, isHireling, occupies, opponents } from './fight';
 import type { Fight } from './fight';
 import { conditionHolds } from './tactics';
 import { FIGHT_STRESS_BUDGET, HERO_TARGET_WEIGHT, IMPROVISED_FOE_SHARE, MAX_SUMMONS, STRESS_CAP_PER_ENEMY } from './tuning';
 
 const FLAIL: SkillId = 'enemy_flail';
+/** How much more a hireling's single-target attack is drawn to an enemy at 0% HP than to one at full HP. */
+const HIRELING_FOCUS = 3;
 
 /**
  * ADR 0024: a creature whose every arm is ruined cannot use what needs hands (blades, bows, claws); it kicks,
@@ -94,6 +96,30 @@ export function disabledSkills(c: Combatant): Set<string> {
   return out;
 }
 
+/** ADR 0030: did a hireling walk into this fight (alive or not)? */
+const hadCompany = (f: Fight): boolean => f.state.combatants.some((x) => x.kind === 'hireling');
+
+/** HP of the parts that still work, as a percent of their maxima: what mending can still restore is `100 −` this. */
+export function mendablePct(t: Combatant): number {
+  let hp = 0;
+  let max = 0;
+  for (const p of t.parts) {
+    if (p.condition !== 'ok') continue;
+    hp += p.hp;
+    max += p.maxHp;
+  }
+  return max > 0 ? (hp / max) * 100 : 100;
+}
+
+/** Would this mending skill do anything for `t`: HP to restore in a working part, or a status it removes. */
+function helped(t: Combatant, skill: SkillDef): boolean {
+  for (const e of skill.effects) {
+    if (e.kind === 'heal' && mendablePct(t) < 100) return true;
+    if (e.kind === 'cleanse' && t.statuses.some((s) => (e.statuses === 'negative' ? true : e.statuses.includes(s.status)))) return true;
+  }
+  return false;
+}
+
 /** Possible receivers of a creature's skill (before the pick). */
 function candidates(f: Fight, c: Combatant, skill: SkillDef): Combatant[] {
   const spec = skill.target;
@@ -105,7 +131,7 @@ function candidates(f: Fight, c: Combatant, skill: SkillDef): Combatant[] {
 function wouldDoSomething(f: Fight, c: Combatant, skill: SkillDef, targets: readonly Combatant[]): boolean {
   let useful = false;
   // R5: once the dark has lost patience no creature heals or regenerates, so mending one is a wasted turn.
-  const mends = (t: Combatant): boolean => isHero(t) || !escalationOf(f.state).active;
+  const mends = (t: Combatant): boolean => isHero(t) || isHireling(t) || !escalationOf(f.state).active;
   for (const e of skill.effects) {
     const self = e.to === 'self' || skill.target.side === 'self';
     switch (e.kind) {
@@ -122,7 +148,8 @@ function wouldDoSomething(f: Fight, c: Combatant, skill: SkillDef, targets: read
         if (!f.state.combatants.some((x) => x.corpse)) return false;
         break;
       case 'heal':
-        if (self ? hpPct(c) < 90 && mends(c) : targets.some((t) => hpPct(t) < 80 && mends(t))) useful = true;
+        // (a hireling judges by what can be mended: HP missing from parts that still work)
+        if (isHireling(c) ? (self ? mendablePct(c) < 90 : targets.some((t) => mendablePct(t) < 80)) : self ? hpPct(c) < 90 && mends(c) : targets.some((t) => hpPct(t) < 80 && mends(t))) useful = true;
         break;
       case 'status':
         if (e.status === 'regen' && !(self ? mends(c) : targets.some(mends))) break;
@@ -130,6 +157,17 @@ function wouldDoSomething(f: Fight, c: Combatant, skill: SkillDef, targets: read
         break;
       case 'buff':
         if (self ? !c.buffs.some((b) => b.name === e.name) : true) useful = true;
+        break;
+      // ADR 0030 (hireling skills; no creature of the bestiary cleanses or soothes): worth a turn only when
+      // somebody carries what it removes / is frightened at all.
+      case 'cleanse': {
+        const has = (t: Combatant): boolean => t.statuses.some((s) => (e.statuses === 'negative' ? true : e.statuses.includes(s.status)));
+        if (self ? has(c) : targets.some(has)) useful = true;
+        break;
+      }
+      case 'stress':
+        if (e.amount >= 0) useful = true;
+        else if (self ? c.stress > 0 : targets.some((t) => t.stress > 0)) useful = true;
         break;
       case 'damage':
         // Dread that can no longer land is not worth a turn: its own measure of this hero is spent
@@ -205,12 +243,18 @@ function pickTargets(f: Fight, c: Combatant, skill: SkillDef, pool: Combatant[])
   if (spec.side === 'ally') {
     // Menders go to whoever is worst off; other help is spread at random.
     if (skill.effects.some((e) => e.kind === 'heal')) {
-      let worst = pool[0] as Combatant;
-      for (const t of pool) if (hpPct(t) < hpPct(worst)) worst = t;
+      // ADR 0030: a hireling who mends looks at what CAN be mended — a missing limb is not a wound to tend
+      const tend = isHireling(c) ? pool.filter((t) => helped(t, skill)) : pool;
+      const from = tend.length > 0 ? tend : pool;
+      const need = (t: Combatant): number => (isHireling(c) ? mendablePct(t) : hpPct(t));
+      let worst = from[0] as Combatant;
+      for (const t of from) if (need(t) < need(worst)) worst = t;
       return [worst];
     }
     return [f.rng.pick(pool)];
   }
+  // ADR 0030: a hireling leans toward whoever is already hurt (a company finishes what it started)
+  if (isHireling(c)) return [f.rng.weighted(pool, (t) => 1 + HIRELING_FOCUS * (1 - Math.max(0, Math.min(100, hpPct(t))) / 100))];
   return [f.rng.weighted(pool, (t) => (isHero(t) ? HERO_TARGET_WEIGHT : 1))];
 }
 
@@ -283,6 +327,16 @@ function planFromIntent(f: Fight, c: Combatant, repick: boolean): CreaturePlan |
   const pool = candidates(f, c, skill);
   if (pool.length === 0 || !(skill.id === FLAIL || wouldDoSomething(f, c, skill, pool))) return null;
   if (skill.target.side === 'self') return { skill, targets: [c] };
+  // ADR 0030: with a company the hero's line changes under an announced blow (a death, a fall to the rear, a shove).
+  // A sweep or a flurry announced at people it can no longer reach is no longer the truth: it is announced anew
+  // (plates and their threat counts read `intent.targets`). Only in a fight a hireling walked into: a hero alone or
+  // with a thrall keeps the rule below, roll for roll.
+  if (hadCompany(f) && skill.target.scope !== 'single') {
+    const reach = new Set(pool.map((t) => t.id));
+    const named = new Set(intent.targets);
+    if (intent.targets.some((id) => !reach.has(id))) return null;
+    if (skill.target.scope === 'all' && pool.some((t) => !named.has(t.id))) return null;
+  }
   if (skill.target.scope === 'all') return { skill, targets: pool };
   if (skill.target.scope === 'random') {
     // The announced sequence stands; a hit whose target is gone falls on someone still in reach.
