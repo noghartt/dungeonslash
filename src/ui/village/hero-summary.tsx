@@ -13,6 +13,7 @@ import { totalHp } from '../../sim/body';
 import { computeStats, xpToNext } from '../../sim/stats';
 import type { Hero, VillageState } from '../../sim/types';
 import { Bar, Icon, Panel } from '../base';
+import { debtRepayText } from './notices';
 
 export interface HeroSummaryProps {
   hero: Hero;
@@ -115,7 +116,7 @@ export function HeroSummary({ hero, village, gore = 'full' }: HeroSummaryProps) 
           <span
             class="ds-village-chip ds-village-chip--danger"
             data-testid="village-debt"
-            title={`Gravedigger's debt: deposits & shop sales repay it first; village shop prices +${DEBT_PRICE_PCT}%`}
+            title={`Gravedigger's debt: ${debtRepayText()} Village shop prices +${DEBT_PRICE_PCT}%.`}
           >
             Debt: {debt}g
           </span>
