@@ -139,6 +139,9 @@ export function bloodBowl(ppu: number, tMs = 0): FpSprite {
   return cache.get(keyOf('blood_bowl', ppu, tw), () => {
     const d = new Draw(ppu, -18, 18, 46);
     d.box(-9, 0, 9, 4, 'stone', 5).cyl(-5, 4, 5, 28, 'stone', 6).box(-8, 26, 8, 30, 'stone', 7);
+    for (const x of [-3, 0, 2.8]) {
+      d.line(x, 6, x, 24, S[3]!).line(x-0.6, 7, x-0.6, 23, S[7]!);
+    }
     d.poly([[-15, 40], [15, 40], [9, 30], [-9, 30]], (x, y) => rc('steel', (x < d.X(-5) ? 5 : x > d.X(7) ? 2 : 3) - (y > d.Y(33) ? 1 : 0)));
     d.ell(0, 40, 15, 3.2, ST[6]!);
     d.ell(0, 40, 13, 2.4, (x, y) => ((hash3(x >> 1, y, tw) & 7) === 0 ? BL[6]! : y <= d.Y(40.5) ? BL[5]! : BL[4]!));
@@ -197,11 +200,11 @@ export function rationPack(ppu: number): FpSprite {
 export function lightShaft(ppu: number, h = 1.25, lean = 0.18, tint: 'moon' | 'blood' = 'moon'): FpSprite {
   return cache.get(keyOf(`shaft${h}:${lean}:${tint}`, ppu), () => {
     const top = h * 100;
-    const d = new Draw(ppu, -34, 34, top);
+    const d = new Draw(ppu, -Math.max(34,lean*100+16), Math.max(34,-lean*100+16), top);
     // teal, not grey: fogged grey motes vanish against fogged grey stone
-    const core = tint === 'moon' ? TE[5]! : BL[5]!;
-    const mid = tint === 'moon' ? TE[4]! : BL[4]!;
-    const edge = tint === 'moon' ? TE[3]! : BL[2]!;
+    const core = tint === 'moon' ? PAL.night[5]! : BL[4]!;
+    const mid = tint === 'moon' ? PAL.night[4]! : BL[3]!;
+    const edge = tint === 'moon' ? PAL.night[3]! : BL[2]!;
     const lx = -lean * 100;
     const y0 = d.Y(top);
     const y1 = d.Y(0);
@@ -211,7 +214,9 @@ export function lightShaft(ppu: number, h = 1.25, lean = 0.18, tint: 'moon' | 'b
       const half = (7 + 15 * t) * d.u;
       for (let px = Math.floor(cx - half); px <= cx + half; px++) {
         const a = Math.abs(px + 0.5 - cx) / half; // 0 on the axis … 1 at the rim
-        const dens = (1 - a * a) * (0.36 - 0.16 * t);
+        const louvre = (px - cx + half) / half;
+        const stripe = louvre > .3 && louvre < .62 || louvre > .86 && louvre < 1.54;
+        const dens = (stripe ? 1 : .26) * (1 - a * a) * (.29 - .17 * t);
         if (dens <= bayer4(px, py)) continue;
         d.buf.set(px, py, a < 0.22 ? core : a < 0.6 ? mid : edge);
       }

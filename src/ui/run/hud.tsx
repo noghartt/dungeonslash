@@ -5,7 +5,7 @@
  *
  * Test ids: `run-hud`, `hud-dungeon`, `hud-light` (data-light, data-effective, data-band), `hud-torches`,
  * `hud-rations`, `hud-hunger`, `hud-gold` (data-gold), `hud-hero` (data-hp, data-max, data-stress), `hud-pack`,
- * `hud-tree`, `hud-tactics`, `hud-settings`, `hud-warning-<id>`.
+ * `hud-equipment` (E), `hud-tree`, `hud-tactics`, `hud-settings`, `hud-warning-<id>`.
  */
 import type { ComponentChildren } from 'preact';
 import { navigate, phase } from '../../app/game';
@@ -14,6 +14,7 @@ import { state } from '../../app/store';
 import { uiIcon, woundIcon } from '../../render/icons';
 import type { UiIconName } from '../../render/icons';
 import { Button, Icon, Tooltip } from '../base';
+import { openEquipment, useEquipmentHotkey } from '../equipment/hotkey';
 import { BAND_NAMES, BAND_STEPS, afflictionName, bandLines, dungeonName, partName, plural, virtueName, woundName } from './labels';
 import { hudModel } from './model';
 import type { HudModel, HudWarning } from './model';
@@ -122,6 +123,7 @@ function HeroSummary({ m }: { m: HudModel }) {
 export function RunHud({ extra }: { extra?: ComponentChildren }) {
   const m = hudModel(state.value);
   const p = phase.value;
+  useEquipmentHotkey();
   if (!m) return null;
   return (
     <div class="run-hud" data-testid="run-hud">
@@ -185,6 +187,11 @@ export function RunHud({ extra }: { extra?: ComponentChildren }) {
           ))}
         </span>
         {extra}
+        {canOpenSide('character', p) && (
+          <Button testid="hud-equipment" size="small" onClick={openEquipment} title="Equipment, body and boons (E)">
+            Equip
+          </Button>
+        )}
         {canOpenSide('character', p) && (
           <Button testid="hud-pack" size="small" onClick={() => navigate('character', { tab: 'gear' })} title="Gear and pack (I)">
             Pack

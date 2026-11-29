@@ -13,9 +13,11 @@
 // are see-through (iron_gate, arch_opening); glass and candle flames are flagged in FpTexture.emissive.
 
 import type { FpTexture } from '../types';
+import type { AbbeyTextureId } from './abbey';
 import { buildCathedralTextures, CATHEDRAL_TEXTURE_IDS, type CathedralTextureId } from './cathedral/index';
 import { buildOssuaryTextures, OSSUARY_TEX_FLAMES, OSSUARY_TEXTURE_IDS, type OssuaryTextureId } from './ossuary/index';
 
+export { ABBEY_TEXTURE_IDS, abbeyTextures, type AbbeyTextureId } from './abbey';
 export { CATHEDRAL_TEXTURE_IDS, OSSUARY_TEXTURE_IDS };
 export type { CathedralTextureId, OssuaryTextureId };
 export { PROP_IDS, PROP_INFO, renderProp } from './props';
@@ -39,7 +41,7 @@ export function cathedralTextures(): Record<CathedralTextureId, FpTexture> {
 export type TextureRole = 'wall' | 'wall_base' | 'wall_high' | 'door' | 'gate' | 'opening' | 'pillar' | 'floor' | 'ceiling';
 
 export interface TextureInfo {
-  biome: 'ossuary' | 'crimson_cathedral';
+  biome: 'ossuary' | 'crimson_cathedral' | 'drowned_abbey';
   role: TextureRole;
   w: number;
   h: number;
@@ -69,7 +71,12 @@ const T = (biome: TextureInfo['biome'], role: TextureRole, tilesV: boolean, extr
  * rose) sit at the top of tall cathedral walls. A 1.25-high Ossuary wall reads best as the base's bottom 16 rows
  * under one full bone_wall tile (see the catalog's ossuary_sample_wall).
  */
-export const TEXTURE_INFO: Record<OssuaryTextureId | CathedralTextureId, TextureInfo> = {
+export const TEXTURE_INFO: Record<OssuaryTextureId | CathedralTextureId | AbbeyTextureId, TextureInfo> = {
+  tidal_ashlar: T('drowned_abbey','wall',true),
+  limpet_course: T('drowned_abbey','wall_base',false),
+  choir_grille: T('drowned_abbey','wall_high',false,{emissive:true}),
+  flooded_flags: T('drowned_abbey','floor',true),
+  cistern_vault: T('drowned_abbey','ceiling',true),
   bone_wall: T('ossuary', 'wall', true),
   skull_niche: T('ossuary', 'wall', false, { emissive: true }),
   catacomb_brick: T('ossuary', 'wall', true),

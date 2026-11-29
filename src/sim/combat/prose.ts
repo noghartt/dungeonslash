@@ -88,6 +88,8 @@ export const START = {
 export const MISS = {
   hero: ['You swing at {target} and cut only air.', 'Your blow goes wide of {target}.', 'You misjudge the distance; {target} is untouched.'],
   foe: ['{actor} lunges and misses {target}.', '{actor\'s} blow whistles past {target}.', '{actor} strikes where {target} just stood.'],
+  /** ADR 0024: a blow without a weapon (improvised attacks, bare hands) cuts nothing. */
+  heroBare: ['You lunge at {target} and find nothing.', 'You lurch at {target}; {target} is not there.', 'You throw yourself at {target} and only stagger.'],
 };
 
 export const DODGE = {
@@ -296,6 +298,11 @@ export const CORPSE_USED = ['The corpse is used up.', 'What was a body is now on
 export const HEAL_LINES = { foe: ['{target\'s} wounds close.', '{target} is whole again, or nearly.'] };
 export const LIFESTEAL = { hero: ['Their blood mends you.'], foe: ['{actor} grows stronger on what it took.'] };
 export const LIGHT_LINES = { dimmer: ['The torch gutters; the dark comes a step closer.', 'Your light is failing.'], brighter: ['The light swells.'] };
+/** ADR 0024: the price of an improvised blow. */
+export const RECOIL = {
+  stump: ['The stump tears open again.', 'Something in the ruined arm gives; it bleeds.'],
+  head: ['Your skull rings with it.', 'Lights burst behind your eyes.'],
+};
 export const CORPSE_EATEN = ['You feed. It is easier each time.', 'You take what the dead no longer need.'];
 
 /** R5: the fight has gone on too long. */
