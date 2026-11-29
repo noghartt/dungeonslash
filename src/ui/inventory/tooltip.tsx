@@ -10,7 +10,7 @@ import { getAffix } from '../../data/affixes';
 import { getItemBase, getRelic } from '../../data/items';
 import { getSet } from '../../data/sets';
 import { findItem } from '../../sim/inventory';
-import { affixModifiers, baseOf, equipmentSynergies, formatModifier, itemArmor, itemBonusParts, itemName, itemTags, itemValue } from '../../sim/items';
+import { affixModifiers, baseOf, equipmentSynergies, formatModifier, foundUnitsOf, itemArmor, itemBonusParts, itemName, itemTags, itemValue } from '../../sim/items';
 import { computeStats } from '../../sim/stats';
 import { describeSpell } from '../../sim/combat';
 import type { Hero, InstanceId, ItemInstance } from '../../sim/types';
@@ -123,6 +123,11 @@ function ItemCard({ item, hero, price, caption, warning, sells = null }: { item:
   if (base.prosthetic) extra.push(`Fits ${base.prosthetic.sockets.join(' / ')} at the Surgeon (${base.prosthetic.fitCost} gold)`);
   // contract-8: the burial kit the Gravedigger hands a dead hero (worth 1 gold per unit to any merchant)
   if (item.charity) extra.push("The Gravedigger's charity: worth nothing to a merchant");
+  // a stack that merged found and carried-in units (sim/items foundUnitsOf)
+  if (item.foundThisRun) {
+    const f = foundUnitsOf(item);
+    extra.push(f >= item.stack ? 'Found this expedition' : `${f} of ${item.stack} found this expedition`);
+  }
   if (base.carriedStressPerRoom) extra.push(`While carried: +${base.carriedStressPerRoom} stress per room`);
   for (const mod of base.carriedBonus?.modifiers ?? []) extra.push(`While carried: ${formatModifier(mod)}`);
 
