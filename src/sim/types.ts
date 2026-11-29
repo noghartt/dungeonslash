@@ -1508,6 +1508,8 @@ export interface CombatTally {
   heroBlind?: Modifier[];
   /** Stress each enemy has put on the hero so far, by combatant id (capped per enemy: `STRESS_CAP_PER_ENEMY`). */
   stressBy?: Record<CombatantId, number>;
+  /** Stress the fight has put on the hero so far, from every source (capped per fight: `FIGHT_STRESS_BUDGET`). */
+  stressTotal?: number;
 }
 
 export interface CombatResult {

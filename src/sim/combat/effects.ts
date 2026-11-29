@@ -138,7 +138,7 @@ export interface StatusSpec {
 export function applyStatus(f: Fight, actor: Combatant | undefined, target: Combatant, spec: StatusSpec): boolean {
   if (!target.alive) return false;
   // R5: once the dark has lost patience nothing regenerates, so the status does not take hold either.
-  if (spec.status === 'regen' && escalationOf(f.state).active) {
+  if (spec.status === 'regen' && !isHero(target) && escalationOf(f.state).active) {
     const ev: CombatEventOf<'statusResisted'> = { type: 'statusResisted', target: target.id, status: spec.status };
     if (actor) ev.actor = actor.id;
     emit(f, ev);

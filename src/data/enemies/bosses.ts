@@ -21,7 +21,7 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'boss',
     tags: ['undead'],
     size: 2,
-    stats: { maxHp: 112, speed: 90, dodge: 0, critChance: 6, accuracy: 4, physDamage: 12, resistBleed: 100, resistBlight: 100, resistHoly: -25, resistOccult: 25, resistFrost: 25 },
+    stats: { maxHp: 116, speed: 90, dodge: 0, critChance: 6, accuracy: 4, physDamage: 14, resistBleed: 100, resistBlight: 100, resistHoly: -25, resistOccult: 25, resistFrost: 25 },
     scaling: { hpPct: 10, damagePct: 10 },
     parts: [
       bossPart('head', 'head', 'crown of skulls', 12, 8, 3, { vital: true, severable: true, disablesSkills: ['enemy_rattling_roar'] }),
@@ -301,7 +301,7 @@ export const BOSS_DEFS: readonly EnemyDef[] = [
     bodyPlan: 'boss',
     tags: ['vampire', 'undead'],
     size: 1,
-    stats: { maxHp: 118, speed: 106, physDamage: 32, dodge: 10, critChance: 10, accuracy: 8, resistBleed: 70, resistOccult: 30, resistHoly: -30, resistFire: -20, resistFrost: 20 },
+    stats: { maxHp: 118, speed: 106, physDamage: 36, dodge: 10, critChance: 10, accuracy: 8, resistBleed: 70, resistOccult: 30, resistHoly: -30, resistFire: -8, resistFrost: 20 },
     scaling: { hpPct: 10, damagePct: 10 },
     parts: [
       bossPart('head', 'head', 'veiled face', 13, 8, 0, { vital: true, severable: true, disablesSkills: ['enemy_bridal_kiss', 'enemy_wedding_feast', 'enemy_bride_shriek'] }),

@@ -298,12 +298,19 @@ describe('default tactics per origin', () => {
     for (const origin of ORIGINS) {
       const rules = defaultTactics(origin);
       expect(rules.length, origin).toBeLessThanOrEqual(MAX_DEFAULT_RULES);
-      expect(rules.length, origin).toBeGreaterThanOrEqual(6);
+      expect(rules.length, origin).toBeGreaterThanOrEqual(5);
       // A fresh hero of the origin has no error, no warning and no "waits until…" on his own list.
       expect(validateTactics(makeHero(origin), rules), origin).toEqual([]);
       // Healing is keyed to Death's Door and to the head and torso, never to the total.
       const heals = rules.filter((r) => (r.do.kind === 'item' && (r.do.baseId === 'blood_vial' || r.do.baseId === 'bandage')) || (r.do.kind === 'spell' && r.do.spellId === 'rite_of_mending'));
-      expect(heals.length, origin).toBeGreaterThanOrEqual(4);
+      expect(heals.length, origin).toBeGreaterThanOrEqual(3);
+      // No default rule spends a turn on a bandage in a fight: at Death's Door it buys less than the blow it
+      // costs (measured: without it the templar wins 4–13 points more often against elites and bosses).
+      expect(rules.some((r) => r.do.kind === 'item' && r.do.baseId === 'bandage'), origin).toBe(false);
+      // Every origin drinks at Death's Door and when the torso or the head runs low (#935).
+      for (const cue of ['door', 'torso', 'head'] as const) {
+        expect(rules.some((r) => r.do.kind === 'item' && r.do.baseId === 'blood_vial' && r.when.some((c) => (cue === 'door' ? c.kind === 'selfDeathsDoor' : c.kind === 'selfPartHpPct' && c.part === cue))), `${origin} ${cue}`).toBe(true);
+      }
       for (const r of heals) {
         expect(r.when.every((c) => c.kind === 'selfDeathsDoor' || (c.kind === 'selfPartHpPct' && (c.part === 'head' || c.part === 'torso') && c.value === VITAL_PCT)), `${origin} ${JSON.stringify(r.when)}`).toBe(true);
       }

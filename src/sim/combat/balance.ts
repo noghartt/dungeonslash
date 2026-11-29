@@ -388,12 +388,13 @@ export const KNOWN_MISSES: readonly string[] = [
   'ossuary L1 combat, starter: templar never lost',
   'ossuary L1 combat, starter: hunter never lost',
   'ossuary L1 combat, starter: gravedigger never lost',
+  // The Rat Mother lies behind her litter and the level-8 hunter shoots over it: at speed 128 he gives her and
+  // her brood two turns for the three the others give them, and neither her damage nor her brood's pace moves
+  // his number (tried). He is the answer to this boss, a point or two past the ±15.
+  'ossuary L2 boss, l8: hunter',
   // The Cathedral's third level is fought one tier under-levelled by the best hero the yardstick has: its rooms
-  // run a little long; at the Bride the occultist's Volley and Rite carry her above the rest and the
-  // gravedigger, who works one target at a time, trails.
+  // run a fraction of an action long.
   'crimson_cathedral L3 combat, l12 (one tier under): actions',
-  'crimson_cathedral L3 boss, l12 (one tier under): occultist',
-  'crimson_cathedral L3 boss, l12 (one tier under): gravedigger',
 ];
 
 export function formatMisses(misses: readonly TierMiss[]): string {

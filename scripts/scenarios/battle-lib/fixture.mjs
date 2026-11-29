@@ -194,3 +194,17 @@ export async function assertLogClear(t) {
   });
   t.assert(gap !== null && gap >= 0, `the log's text column ends before the unfold arrow (gap ${gap} view px)`);
 }
+
+/**
+ * sim/combat's own word on the escalation of a GameState's fight (`escalation(state)`): what the HUD must show.
+ * @returns {Promise<{ active: boolean, damageBonus: number, startsAtTurn: number, heroTurn: number, regenStopped: boolean }>}
+ */
+export async function simEscalation(state) {
+  const sim = await createSimLoader();
+  try {
+    const combat = await sim.load('src/sim/combat/index');
+    return combat.escalation(state.run.room.combat);
+  } finally {
+    await sim.close();
+  }
+}

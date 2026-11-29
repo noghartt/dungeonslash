@@ -110,7 +110,10 @@ describe('battle HUD words', () => {
     expect(escalationTag(at(19))?.note).not.toMatch(/\d\d/);
     expect(escalationTag(at(20, 0.1))).toMatchObject({ state: 'active', label: 'All blows +10%', title: 'The dark loses patience' });
     expect(escalationTag(at(23, 0.4))?.label).toBe('All blows +40%');
-    expect(escalationTag(at(23, 0.4))?.note).toMatch(/40% harder.*Nothing regenerates/);
+    expect(escalationTag(at(23, 0.4))?.note).toMatch(/40% harder.*creatures no longer heal; you still can/);
+    // the start is the sim's (it differs by the kind of fight): nothing here assumes the 20th turn
+    expect(escalationTag({ active: false, damageBonus: 0, startsAtTurn: 10, heroTurn: 6, regenStopped: false })).toMatchObject({ state: 'soon', left: 4 });
+    expect(escalationTag({ active: true, damageBonus: 0.25, startsAtTurn: 10, heroTurn: 10, regenStopped: true })?.label).toBe('All blows +25%');
     expect(escalationTag(at(22, 0.30000000000000004))?.label).toBe('All blows +30%');
   });
 

@@ -6,10 +6,10 @@ import type { SkillId } from '../../data/ids';
 import { findSkill, getSkill } from '../../data/skills';
 import type { Combatant, EnemySkillUse, Intent, SkillDef } from '../types';
 import { freeEnemyRanks } from './create';
-import { allies, defOf, emit, hasStatus, hpPct, isHero, occupies, opponents } from './fight';
+import { allies, defOf, emit, escalationOf, fightKind, hasStatus, hpPct, isHero, occupies, opponents } from './fight';
 import type { Fight } from './fight';
 import { conditionHolds } from './tactics';
-import { HERO_TARGET_WEIGHT, MAX_SUMMONS } from './tuning';
+import { FIGHT_STRESS_BUDGET, HERO_TARGET_WEIGHT, MAX_SUMMONS, STRESS_CAP_PER_ENEMY } from './tuning';
 
 const FLAIL: SkillId = 'enemy_flail';
 
@@ -49,6 +49,8 @@ function candidates(f: Fight, c: Combatant, skill: SkillDef): Combatant[] {
 
 function wouldDoSomething(f: Fight, c: Combatant, skill: SkillDef, targets: readonly Combatant[]): boolean {
   let useful = false;
+  // R5: once the dark has lost patience no creature heals or regenerates, so mending one is a wasted turn.
+  const mends = (t: Combatant): boolean => isHero(t) || !escalationOf(f.state).active;
   for (const e of skill.effects) {
     const self = e.to === 'self' || skill.target.side === 'self';
     switch (e.kind) {
@@ -65,13 +67,26 @@ function wouldDoSomething(f: Fight, c: Combatant, skill: SkillDef, targets: read
         if (!f.state.combatants.some((x) => x.corpse)) return false;
         break;
       case 'heal':
-        if (self ? hpPct(c) < 90 : targets.some((t) => hpPct(t) < 80)) useful = true;
+        if (self ? hpPct(c) < 90 && mends(c) : targets.some((t) => hpPct(t) < 80 && mends(t))) useful = true;
         break;
       case 'status':
+        if (e.status === 'regen' && !(self ? mends(c) : targets.some(mends))) break;
         if (self ? !hasStatus(c, e.status) : true) useful = true;
         break;
       case 'buff':
         if (self ? !c.buffs.some((b) => b.name === e.name) : true) useful = true;
+        break;
+      case 'damage':
+        // Dread that can no longer land is not worth a turn: its own measure of this hero is spent
+        // (`STRESS_CAP_PER_ENEMY`), or the fight's (`FIGHT_STRESS_BUDGET`).
+        if (e.damageType === 'stress' && !self && c.side === 'enemy' && targets.every(isHero)) {
+          const tally = f.state.tally;
+          const own = STRESS_CAP_PER_ENEMY[c.tier] - (tally?.stressBy?.[c.id] ?? 0);
+          const fight = FIGHT_STRESS_BUDGET[fightKind(f.state)] - (tally?.stressTotal ?? 0);
+          if (own > 0 && fight > 0) useful = true;
+          break;
+        }
+        useful = true;
         break;
       default:
         useful = true;

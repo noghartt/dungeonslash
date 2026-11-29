@@ -178,6 +178,8 @@ Sources in a fight: stress attacks (`damageType: 'stress'`, never dodged, × the
 horror on sight (`EnemyDef.stressOnSight`), ambush, crits taken, wounds, Death's Door, failed flee, darkness,
 an affliction's own drip. Relief: kills (−2 / −6 elite / −15 boss), crits dealt, some skills and items.
 `addStress` rolls the resolve test at 100 (`resolveTest` → `affliction` | `virtue`).
+Two limits hold in a fight (§9, "What pass 2 changed"): one enemy lands at most 15 / 25 / 40 / 60 by its tier,
+and the whole fight, from every source, at most 60 / 80 / 100 (standard / elite / boss).
 An **afflicted** hero rolls `actOutChance` each turn for one of its `actOut`s: `skipTurn`, `randomSkill` (a
 random attack on a random target), `attackSelf` (half a weapon blow on an own limb), `flee`, `refuseHeal` (when
 the chosen action heals), `refuseItem` (when it is a belt item) — the last two cost the turn only when they apply.
@@ -205,19 +207,23 @@ only waits, as the default lists do on purpose. Warnings and infos are skipped a
 **Default tactics** (`defaultTactics(origin)` in `src/data/skills/tactics.ts`; ruling #709): at most 8 rules
 (`MAX_DEFAULT_RULES`), naming only what the origin's kit carries, so a fresh hero's list validates clean. The
 life bars are the head and the torso: healing is keyed to Death's Door and to either below `VITAL_PCT` (35%) of
-its own maximum, never to total HP (a vial and the Rite mend the worst part first). After the last rule the hero
-uses his best weapon skill.
+its own maximum, never to total HP (a vial and the Rite mend the worst part first). No default rule spends a
+turn on a bandage: at Death's Door it closes the Door for one blow and costs the turn that would have dealt one
+(measured over the reference table, the lists win more without it: the templar 4–13 points against elites and
+bosses). Bandages are for between rooms, or for a rule the player writes. After the last rule the hero uses his
+best weapon skill.
 
 | origin | the rules, in order |
 |---|---|
-| templar | on Death's Door: vial, else bandage; torso < 35%: vial; head < 35%: vial; `riposte_stance` when an elite is present and no riposte is up; the same for a boss; `lunge` the weakest when rank 2 is held (7 rules: no rule sends the shield bash at an elite, see below) |
-| hunter | the same four; `point_blank` at an elite; at a boss; `shoot` the caster when rank 2 is held; `shoot` any target ≤ 35% HP |
+| templar | on Death's Door: vial; torso < 35%: vial; head < 35%: vial; `riposte_stance` when an elite is present and no riposte is up; the same for a boss; `lunge` the weakest when rank 2 is held (6 rules: no rule sends the shield bash at an elite, see below) |
+| hunter | the same three; `point_blank` at an elite; at a boss; `shoot` the caster when rank 2 is held; `shoot` any target ≤ 35% HP |
 | occultist | on Death's Door: `rite_of_mending`, else vial; torso < 35%: the Rite, else a vial (the Rite is a scroll: three charges); head < 35%: vial; `ember_volley` (the tome: essence) against ≥ 2 enemies; against an elite; against a boss |
-| gravedigger | the same four as the templar; `dig_in` when no guard is up against an elite; a boss; ≥ 2 enemies; `bury` the weakest in reach |
+| gravedigger | the same three as the templar; `dig_in` when no guard is up against an elite; a boss; ≥ 2 enemies; `bury` the weakest in reach |
 
 **Enemy AI**: a weighted choice among the skills usable now (not disabled, in place for `userRanks`, off
 cooldown, `when` conditions seen from its side, a target in reach, would do something: heal only the hurt, raise
-only with a corpse and room, at most 2 summons alive), announced as `intent` at the end of its own turn (first
+only with a corpse and room, at most 2 summons alive, no dread once its own measure of the hero or the fight's
+stress budget is spent), announced as `intent` at the end of its own turn (first
 ones in `createCombat`) and carried out on its next. After every turn, intents that became impossible are
 re-announced, so the plates stay honest. A flurry (`random` scope) announces its hits in order
 (`Intent.targets` may then name a target more than once) and lands them in that order.
@@ -297,33 +303,33 @@ mean; standard fights 8–20 actions, bosses ≤ 35; no cell never lost or never
 
 | scenario | origin | win | fled | actions | in 8–20 | HP lost | stress | wounds | items | on Death's Door |
 |---|---|---|---|---|---|---|---|---|---|---|
-| ossuary L1 combat, fresh starter | templar | 100% | 0% | 9.3 | 52% | 18% | 3.4 | 0.13 | 0.12 | 0% |
-| ossuary L1 combat, 3 in a row | templar | 98% | 0% | 10.0 | 52% | 18% | 3.6 | 0.17 | 0.21 | 1% |
-| ossuary L1 elite, fresh starter | templar | 74% | 0% | 28.2 | 23% | 50% | 36.6 | 1.28 | 1.73 | 13% |
-| bone_warden, level 4 + supplies | templar | 63% | 0% | 38.9 | 9% | 50% | 30.9 | 1.32 | 2.57 | 3% |
-| bone_warden, level 2 + 3 vials, 3 bandages | templar | 50% | 0% | 39.8 | 8% | 51% | 36.4 | 1.52 | 2.82 | 2% |
-| ossuary L1 combat, fresh starter | hunter | 100% | 0% | 9.2 | 51% | 18% | 3.9 | 0.31 | 0.21 | 0% |
-| ossuary L1 combat, 3 in a row | hunter | 97% | 0% | 9.9 | 54% | 18% | 4.5 | 0.34 | 0.27 | 2% |
-| ossuary L1 elite, fresh starter | hunter | 59% | 0% | 26.3 | 24% | 42% | 42.1 | 1.46 | 1.74 | 11% |
-| bone_warden, level 4 + supplies | hunter | 62% | 0% | 30.5 | 30% | 38% | 27.5 | 1.26 | 1.68 | 0% |
-| bone_warden, level 2 + 3 vials, 3 bandages | hunter | 50% | 0% | 32.1 | 24% | 40% | 28.9 | 1.35 | 1.83 | 0% |
-| ossuary L1 combat, fresh starter | occultist | 100% | 0% | 9.0 | 47% | 17% | 4.5 | 0.32 | 0.09 | 0% |
-| ossuary L1 combat, 3 in a row | occultist | 98% | 0% | 9.8 | 48% | 16% | 5.0 | 0.33 | 0.07 | 1% |
-| ossuary L1 elite, fresh starter | occultist | 67% | 0% | 29.2 | 16% | 44% | 51.4 | 2.05 | 0.32 | 13% |
-| bone_warden, level 4 + supplies | occultist | 60% | 0% | 32.4 | 20% | 44% | 43.6 | 1.97 | 0.80 | 3% |
-| bone_warden, level 2 + 3 vials, 3 bandages | occultist | 51% | 0% | 34.7 | 13% | 47% | 51.7 | 2.11 | 0.93 | 6% |
-| ossuary L1 combat, fresh starter | gravedigger | 100% | 0% | 9.9 | 61% | 10% | 3.1 | 0.20 | 0.09 | 0% |
-| ossuary L1 combat, 3 in a row | gravedigger | 98% | 0% | 10.1 | 62% | 8% | 2.4 | 0.17 | 0.08 | 0% |
-| ossuary L1 elite, fresh starter | gravedigger | 79% | 0% | 19.8 | 57% | 15% | 13.4 | 0.74 | 0.29 | 3% |
-| bone_warden, level 4 + supplies | gravedigger | 71% | 0% | 30.4 | 32% | 22% | 12.4 | 0.65 | 0.51 | 0% |
-| bone_warden, level 2 + 3 vials, 3 bandages | gravedigger | 60% | 0% | 31.6 | 26% | 24% | 14.3 | 0.80 | 0.56 | 0% |
+| ossuary L1 combat, fresh starter | templar | 100% | 0% | 9.2 | 52% | 18% | 3.4 | 0.13 | 0.12 | 0% |
+| ossuary L1 combat, 3 in a row | templar | 98% | 0% | 9.9 | 52% | 18% | 3.6 | 0.17 | 0.21 | 2% |
+| ossuary L1 elite, fresh starter | templar | 70% | 0% | 24.3 | 24% | 48% | 29.5 | 1.26 | 1.36 | 22% |
+| bone_warden, level 4 + supplies | templar | 51% | 0% | 36.6 | 6% | 53% | 32.3 | 1.43 | 2.67 | 15% |
+| bone_warden, level 2 + 3 vials, 3 bandages | templar | 39% | 0% | 36.8 | 6% | 54% | 37.8 | 1.59 | 2.90 | 18% |
+| ossuary L1 combat, fresh starter | hunter | 100% | 0% | 9.2 | 51% | 18% | 3.8 | 0.31 | 0.20 | 0% |
+| ossuary L1 combat, 3 in a row | hunter | 96% | 0% | 9.8 | 55% | 18% | 4.3 | 0.33 | 0.26 | 3% |
+| ossuary L1 elite, fresh starter | hunter | 56% | 0% | 22.0 | 28% | 40% | 31.9 | 1.38 | 1.30 | 22% |
+| bone_warden, level 4 + supplies | hunter | 55% | 0% | 29.8 | 25% | 38% | 26.4 | 1.26 | 1.70 | 4% |
+| bone_warden, level 2 + 3 vials, 3 bandages | hunter | 44% | 0% | 31.4 | 20% | 40% | 29.4 | 1.38 | 1.94 | 6% |
+| ossuary L1 combat, fresh starter | occultist | 100% | 0% | 9.0 | 47% | 17% | 4.4 | 0.32 | 0.09 | 0% |
+| ossuary L1 combat, 3 in a row | occultist | 98% | 0% | 9.8 | 48% | 16% | 4.8 | 0.33 | 0.08 | 1% |
+| ossuary L1 elite, fresh starter | occultist | 66% | 0% | 26.9 | 16% | 43% | 45.6 | 2.02 | 0.31 | 14% |
+| bone_warden, level 4 + supplies | occultist | 50% | 0% | 31.8 | 16% | 42% | 37.1 | 1.85 | 0.62 | 2% |
+| bone_warden, level 2 + 3 vials, 3 bandages | occultist | 40% | 0% | 34.1 | 10% | 47% | 47.3 | 2.10 | 0.98 | 9% |
+| ossuary L1 combat, fresh starter | gravedigger | 99% | 0% | 10.2 | 65% | 10% | 3.2 | 0.22 | 0.08 | 1% |
+| ossuary L1 combat, 3 in a row | gravedigger | 98% | 0% | 10.4 | 66% | 9% | 2.7 | 0.18 | 0.09 | 1% |
+| ossuary L1 elite, fresh starter | gravedigger | 75% | 0% | 19.7 | 52% | 18% | 13.9 | 0.86 | 0.29 | 4% |
+| bone_warden, level 4 + supplies | gravedigger | 65% | 0% | 29.5 | 28% | 22% | 12.1 | 0.64 | 0.47 | 1% |
+| bone_warden, level 2 + 3 vials, 3 bandages | gravedigger | 50% | 0% | 32.0 | 19% | 26% | 15.1 | 0.87 | 0.63 | 2% |
 
 * A fresh starter does not lose a standard fight; the third in a row is won 96–98%, at the cost of about a fifth
   of max HP, 3–5 stress and some of the belt per fight.
-* The lone grave knight: 59–79%, mean 69%. The Bone Warden at level 4 with supplies: 62–71%, mean 64%; at
-  level 2 with three vials and three bandages: 50–60%, mean 52% (level 3, where a first expedition now reaches
-  him: 58%, see Experience).
-* Standard fights run 9–10 actions (all sides), the elite 27, the first boss 33.
+* The lone grave knight: 56–75%, mean 67%. The Bone Warden at level 4 with supplies: 50–65%, mean 55%; at
+  level 2 with three vials and three bandages: 39–50%, mean 43%; at level 3, 48%. These single fights carry a
+  thinner belt than a road brings: see "The first boss as a road reaches him" for the number he is tuned to.
+* Standard fights run 9–10 actions (all sides), the elite 23, the first boss 32–34.
 * ≈ 1200 simulated fights per second with events kept (one core, these long fights included).
 
 ### Every level at its intended tier
@@ -334,23 +340,23 @@ win per origin, mean, mean actions.
 | scenario | templar | hunter | occultist | gravedigger | mean | actions |
 |---|---|---|---|---|---|---|
 | ossuary L1 combat, starter | 100% | 100% | 100% | 100% | 100% | 9 |
-| ossuary L1 elite, starter | 74% | 63% | 72% | 80% | 72% | 26 |
-| ossuary L1 boss, l4 | 62% | 53% | 56% | 72% | 61% | 34 |
-| ossuary L2 combat, l8 | 90% | 97% | 97% | 93% | 94% | 18 |
-| ossuary L2 elite, l8 | 79% | 73% | 74% | 70% | 74% | 31 |
-| ossuary L2 boss, l8 | 69% | 75% | 53% | 48% | 61% | 32 |
-| ossuary L3 combat, l12 | 96% | 97% | 98% | 83% | 93% | 20 |
-| ossuary L3 elite, l12 | 77% | 72% | 78% | 61% | 72% | 33 |
-| ossuary L3 boss, l12 | 58% | 62% | 68% | 44% | 58% | 25 |
-| crimson_cathedral L1 combat, l8 | 85% | 94% | 90% | 88% | 89% | 19 |
-| crimson_cathedral L1 elite, l8 | 65% | 88% | 80% | 65% | 75% | 23 |
-| crimson_cathedral L1 boss, l8 | 54% | 69% | 60% | 58% | 60% | 32 |
-| crimson_cathedral L2 combat, l12 | 94% | 96% | 96% | 81% | 92% | 19 |
-| crimson_cathedral L2 elite, l12 | 78% | 68% | 70% | 52% | 67% | 27 |
-| crimson_cathedral L2 boss, l12 | 68% | 62% | 68% | 53% | 63% | 34 |
-| crimson_cathedral L3 combat, l12 (one tier under) | 73% | 80% | 85% | 60% | 75% | 21 |
-| crimson_cathedral L3 elite, l12 (one tier under) | 60% | 45% | 59% | 36% | 50% | 28 |
-| crimson_cathedral L3 boss, l12 (one tier under) | 47% | 33% | 61% | 24% | 41% | 35 |
+| ossuary L1 elite, starter | 70% | 57% | 69% | 73% | 67% | 23 |
+| ossuary L1 boss, l4 | 48% | 50% | 48% | 65% | 53% | 32 |
+| ossuary L2 combat, l8 | 90% | 96% | 95% | 93% | 94% | 17 |
+| ossuary L2 elite, l8 | 75% | 73% | 70% | 72% | 72% | 28 |
+| ossuary L2 boss, l8 | 73% | 80% | 48% | 50% | 63% | 30 |
+| ossuary L3 combat, l12 | 96% | 98% | 97% | 83% | 93% | 19 |
+| ossuary L3 elite, l12 | 73% | 68% | 71% | 64% | 69% | 29 |
+| ossuary L3 boss, l12 | 57% | 64% | 65% | 52% | 60% | 23 |
+| crimson_cathedral L1 combat, l8 | 85% | 93% | 89% | 89% | 89% | 18 |
+| crimson_cathedral L1 elite, l8 | 64% | 85% | 74% | 65% | 72% | 23 |
+| crimson_cathedral L1 boss, l8 | 51% | 70% | 59% | 65% | 61% | 28 |
+| crimson_cathedral L2 combat, l12 | 91% | 94% | 95% | 78% | 89% | 18 |
+| crimson_cathedral L2 elite, l12 | 75% | 68% | 68% | 60% | 68% | 25 |
+| crimson_cathedral L2 boss, l12 | 60% | 68% | 60% | 65% | 63% | 30 |
+| crimson_cathedral L3 combat, l12 (one tier under) | 74% | 79% | 83% | 59% | 74% | 20 |
+| crimson_cathedral L3 elite, l12 (one tier under) | 56% | 45% | 55% | 40% | 49% | 26 |
+| crimson_cathedral L3 boss, l12 (one tier under) | 43% | 35% | 45% | 36% | 40% | 31 |
 
 ### What misses the targets
 
@@ -363,70 +369,68 @@ result: a new miss fails the test, and so does a listed one that no longer misse
 | ossuary L1 combat, starter | hunter never lost | 100% | no cell at 100% |
 | ossuary L1 combat, starter | gravedigger never lost | 100% | no cell at 100% |
 | ossuary L1 combat, starter | mean | 100% | 85–95% |
-| crimson_cathedral L3 combat, l12 (one tier under) | actions | 21.4 | 8–20 |
-| crimson_cathedral L3 boss, l12 (one tier under) | occultist | 61% | 26–56% (mean ± 15) |
-| crimson_cathedral L3 boss, l12 (one tier under) | gravedigger | 24% | 26–56% (mean ± 15) |
+| ossuary L2 boss, l8 | hunter | 80% | 48–78% (mean ± 15) |
+| crimson_cathedral L3 combat, l12 (one tier under) | actions | 20.2 | 8–20 |
 
 * **The fresh standard fight of the first level is never lost** (four entries: the mean and three origins at
   100%). WAIVED by the coordinator (#801): a healthy new hero should not die in room one, so this cell may read
   97–100%; "no cell at 100%" applies from the third fight of a run on, where attrition shows (96–98% as the third
   in a row, asserted below 99.5% for every origin in `balance.test.ts`).
-* **The Cathedral's third level** is fought one tier under-levelled by the best hero the yardstick has. Its
-  rooms run 21 actions; at the Bride the occultist, whose Volley and Rite cost only essence, stands above the
-  rest, and the gravedigger, who works one target at a time, trails. These three are the open work of the pass.
-* By tools' own yardstick (`sim:balance --heroes 6`, other tree picks and gear rolls, three seeds) the same
-  cells read within a few points: every mean in band except the Cathedral's second-level elites at 59–63%
-  (target 60–75; 65% here) and three action counts a fraction over (20.2, 36.0, 35.3). In its hero sets the
-  level-12 gravedigger is the low origin throughout (28–49% where the others stand at 44–76%): his kit's single
-  shovel base and a tree neighbourhood without physical damage do not scale (see "Open balance questions").
+* **The Rat Mother and the level-8 hunter**: she lies behind her litter and he shoots over it; at speed 128 he
+  gives her and her brood two turns for the three the others give them. Neither her damage (24 → 28: his number
+  did not move) nor her brood's pace (a litter every 8 turns instead of 6: 82%) nor more HP (118: the templar
+  lost 14 points, he 5) brings him in without taking the others out. He is the answer to this boss, a point or
+  two past the ±15; pinned.
+* **The Cathedral's third level** is fought one tier under-levelled by the best hero the yardstick has; its
+  rooms run a fraction of an action over 20. The occultist and the gravedigger at the Bride, listed here until
+  pass 3, are inside now (the shovel scales and the Bride burns less readily, see below): 43 / 35 / 45 / 36.
+* By tools' own yardstick (`sim:balance`, six hero sets per origin and tier with other tree picks and gear
+  rolls) the same cells read within a few points: every mean in band except the Cathedral's second-level elites
+  at 59% (target 60–75; 68% here) and the third-level rooms at 20.9 actions. In its hero sets the level-12
+  gravedigger was the low origin throughout before pass 3 (28–49% where the others stood at 44–76%); with the
+  shovel scaling he reads 48–84% (the others 46–96%).
 
-Everything else is inside: every mean, every action count and every origin of the 15 intended-tier cells
-(standard 9–20 actions, bosses 24–34), the first room apart.
+Everything else is inside: every mean, every action count and every origin of the other intended-tier cells
+(standard 9–20 actions, bosses 23–31), the first room apart.
 
-### The same cells by `pnpm sim:balance` (200 fights per origin and cell, ONE hero per origin and tier)
+### The same cells by `pnpm sim:balance` (200 fights per origin and cell)
 
 | level, kind @ tier | before: mean (templar / hunter / occultist / gravedigger), actions | after: mean (templar / hunter / occultist / gravedigger), actions |
 |---|---|---|
-| ossuary L1 combat @ starter | **100%** (100 / 100 / 100 / 100), 9 | **100%** (100 / 100 / 100 / 100), 10 |
-| ossuary L1 elite @ starter | **69%** (74 / 72 / 61 / 69), 20 | **69%** (71 / 56 / 68 / 80), 27 |
-| ossuary L1 boss @ l4 | **54%** (52 / 70 / 55 / 40), 31 | **64%** (63 / 61 / 60 / 71), 33 |
-| ossuary L2 combat @ l8 | **95%** (92 / 97 / 100 / 91), 16 | **91%** (90 / 95 / 95 / 86), 20 |
-| ossuary L2 elite @ l8 | **45%** (41 / 71 / 42 / 25), 37 | **67%** (68 / 65 / 69 / 66), 34 |
-| ossuary L2 boss @ l8 | **1%** (1 / 2 / 0 / 0), 40 | **54%** (58 / 72 / 52 / 36), 35 |
-| ossuary L3 combat @ l12 | **88%** (97 / 95 / 98 / 63), 25 | **96%** (100 / 96 / 99 / 90), 17 |
-| ossuary L3 elite @ l12 | **20%** (25 / 37 / 19 / 2), 44 | **78%** (87 / 71 / 84 / 72), 32 |
-| ossuary L3 boss @ l12 | **0%** (0 / 0 / 0 / 0), 34 | **64%** (89 / 50 / 64 / 55), 24 |
-| crimson_cathedral L1 combat @ l8 | **99%** (99 / 100 / 100 / 100), 7 | **90%** (87 / 92 / 95 / 86), 20 |
-| crimson_cathedral L1 elite @ l8 | **86%** (88 / 99 / 100 / 59), 14 | **70%** (55 / 82 / 75 / 67), 24 |
-| crimson_cathedral L1 boss @ l8 | **39%** (39 / 68 / 43 / 8), 33 | **51%** (38 / 56 / 54 / 55), 33 |
-| crimson_cathedral L2 combat @ l12 | **98%** (100 / 98 / 100 / 95), 12 | **93%** (99 / 90 / 96 / 86), 18 |
-| crimson_cathedral L2 elite @ l12 | **57%** (80 / 77 / 69 / 3), 27 | **67%** (87 / 52 / 69 / 62), 27 |
-| crimson_cathedral L2 boss @ l12 | **1%** (0 / 3 / 0 / 0), 48 | **70%** (82 / 60 / 73 / 64), 32 |
-| crimson_cathedral L3 combat @ l12 (one tier under) | **75%** (88 / 78 / 93 / 41), 25 | **81%** (91 / 76 / 85 / 71), 20 |
-| crimson_cathedral L3 elite @ l12 (one tier under) | **14%** (27 / 20 / 10 / 0), 32 | **53%** (75 / 47 / 50 / 41), 29 |
-| crimson_cathedral L3 boss @ l12 (one tier under) | **0%** (0 / 0 / 0 / 0), 32 | **42%** (66 / 18 / 49 / 37), 34 |
+| ossuary L1 combat @ starter | **100%** (100 / 100 / 100 / 100), 9 | **100%** (100 / 100 / 100 / 99), 10 |
+| ossuary L1 elite @ starter | **69%** (74 / 72 / 61 / 69), 20 | **65%** (70 / 55 / 61 / 73), 24 |
+| ossuary L1 boss @ l4 | **54%** (52 / 70 / 55 / 40), 31 | **55%** (56 / 48 / 49 / 65), 32 |
+| ossuary L2 combat @ l8 | **95%** (92 / 97 / 100 / 91), 16 | **93%** (91 / 96 / 95 / 91), 18 |
+| ossuary L2 elite @ l8 | **45%** (41 / 71 / 42 / 25), 37 | **70%** (68 / 68 / 82 / 62), 29 |
+| ossuary L2 boss @ l8 | **1%** (1 / 2 / 0 / 0), 40 | **58%** (60 / 78 / 52 / 44), 30 |
+| ossuary L3 combat @ l12 | **88%** (97 / 95 / 98 / 63), 25 | **92%** (91 / 96 / 96 / 84), 18 |
+| ossuary L3 elite @ l12 | **20%** (25 / 37 / 19 / 2), 44 | **66%** (64 / 75 / 71 / 56), 30 |
+| ossuary L3 boss @ l12 | **0%** (0 / 0 / 0 / 0), 34 | **54%** (48 / 60 / 62 / 48), 24 |
+| crimson_cathedral L1 combat @ l8 | **99%** (99 / 100 / 100 / 100), 7 | **89%** (90 / 91 / 89 / 87), 18 |
+| crimson_cathedral L1 elite @ l8 | **86%** (88 / 99 / 100 / 59), 14 | **69%** (61 / 87 / 69 / 62), 23 |
+| crimson_cathedral L1 boss @ l8 | **39%** (39 / 68 / 43 / 8), 33 | **56%** (46 / 58 / 62 / 57), 29 |
+| crimson_cathedral L2 combat @ l12 | **98%** (100 / 98 / 100 / 95), 12 | **86%** (85 / 93 / 93 / 72), 19 |
+| crimson_cathedral L2 elite @ l12 | **57%** (80 / 77 / 69 / 3), 27 | **59%** (63 / 68 / 56 / 48), 27 |
+| crimson_cathedral L2 boss @ l12 | **1%** (0 / 3 / 0 / 0), 48 | **57%** (52 / 67 / 54 / 56), 31 |
+| crimson_cathedral L3 combat @ l12 (one tier under) | **75%** (88 / 78 / 93 / 41), 25 | **71%** (66 / 79 / 82 / 56), 21 |
+| crimson_cathedral L3 elite @ l12 (one tier under) | **14%** (27 / 20 / 10 / 0), 32 | **46%** (46 / 52 / 51 / 34), 27 |
+| crimson_cathedral L3 boss @ l12 (one tier under) | **0%** (0 / 0 / 0 / 0), 32 | **35%** (30 / 29 / 46 / 34), 31 |
 
-"Before" is main at the start of the pass (`2d76d30`, before the leg ruling and the occultist's tome), "after"
-this tip. The block below holds the strict targets (and the waived first room at 97–100%), so `sim:balance`
-warns on what it measures outside them. On main it builds ONE hero per origin and tier, so its level-8 and
-level-12 numbers carry single tree and gear rolls.
+"Before" is main at the start of pass 2 (`2d76d30`, before the leg ruling and the occultist's tome; one hero per
+origin and tier then), "after" this tip with the yardstick main has now (several hero sets per tier). The block
+below holds the strict targets (and the waived first room at 97–100%), so `sim:balance` warns on what it
+measures outside them.
 
-**Known open cells of `sim:balance`** (0 errors; these warnings stand until a later pass; 200 fights per origin
-and cell, and the further ones the coordinator saw at 60 fights on main):
+**Known open cells of `sim:balance`** (0 errors, 2 warnings at 200 fights per origin and cell):
 
 | cell | reads | target | what it is |
 |---|---|---|---|
-| l12 ossuary d3 combat | win 96–97% | 85–95% | one strong level-12 roll per origin; 93% over six rolls |
-| l12 ossuary d3 elite | win 76–78% | 60–75% | the same; 72% over six rolls |
-| l12 crimson_cathedral d2 boss | win 66–70% | 45–65% | the same; 65% over six rolls (the top of the band) |
-| l12 crimson_cathedral d3 combat | win 77–80% | 65–75% (one tier under) | the same; 75% over six rolls, 21 actions |
-| l12 crimson_cathedral d3 boss | 35–36 actions | ≤ 35 | at the limit in both yardsticks |
-| l8 ossuary d2 boss | 36 actions | ≤ 35 | the Rat Mother against the slowest roll; 32 over six rolls |
-| l8 ossuary d2 combat | win 96% at 60 fights | 85–95% | sampling at 60 fights; 93–94% at 200 and over six rolls |
-| starter / l4 crimson_cathedral d1 elite | templar 15–25% (others 45–95%) | not an intended tier | a matchup, traced below |
+| l12 crimson_cathedral d2 elite | win 59% | 60–75% | its level-12 gravediggers win 48% here (63 / 68 / 56 for the others); 68% in the reference run, where he reads 60% |
+| l12 crimson_cathedral d3 combat | 20.9 actions | 8–20 (one tier under) | the under-levelled row; 20.2 in the reference run, pinned in `KNOWN_MISSES` |
+| starter / l4 crimson_cathedral d1 elite | the templar lowest | not an intended tier | a matchup, traced below |
 
-With tools' `--heroes 6` (their branch, not in main yet) the first four go and the picture is the one under
-"What misses the targets".
+Pass 3 took this list from six warnings to two: the level-12 hunter and the gravedigger no longer stand 30
+points apart at the later bosses.
 
 **The low-level templar against the executioner** (200 fights traced, level-4 challenger, light 80; coordinator
 #917). He won 11%, the gravedigger 46%, the occultist 48%. Per fight he took 14 turns: 6.2 of them healing (vial
@@ -448,17 +452,26 @@ Rules (engine):
 
 * **Quick actions**: a `gauge` effect a combatant puts on itself during its own turn is what remains in its
   gauge when the turn ends (`Fight.tempo`). `dig_in` and `riposte_stance` give +500: a stance costs half a turn.
-* **R5, the dark loses patience** (ruling #709; `ESCALATION_TURN` 20, `ESCALATION_STEP` 0.1): from the hero's
-  20th own turn every packet of HP damage, from either side, ticks included, is raised by 10% per hero turn
-  since (20th: +10%, 21st: +20%…); creatures no longer heal, running `regen` ends (`statusExpired`) and none
-  takes hold afterwards (`statusResisted`); the hero's vials and spells still work. The log says so once; `escalation(state)` is the read for the HUD. A fight that can be
-  neither won nor lost ends.
+* **R5, the dark loses patience** (rulings #709, #939; `ESCALATION_START` 10 / 13 / 15 for a standard, elite
+  or boss fight, `ESCALATION_STEP` 0.25, `ESCALATION_DOOR_STEP` 10): from that own turn of the hero every packet
+  of HP damage, from either side, ticks included, is raised by 25% per hero turn since (+25%, +50%…); creatures
+  no longer heal, their running `regen` ends (`statusExpired`) and none takes hold on them afterwards
+  (`statusResisted`); a hero at Death's Door refuses a deathblow 10 points less often per step. What the hero
+  does for himself still works: vials, spells, his own `regen`. The kind of a fight is the highest tier among
+  the enemies it began with (`fightKind`). The log says so once; `escalation(state)` is the read for the HUD
+  (`startsAtTurn` now depends on the fight). A fight that can be neither won nor lost ends. See "Fight length
+  and the stress budget" below for how the starts were chosen.
 * **Flight on one leg** (R5): one useless leg leaves a third of the flee chance; two leave none.
 * **One enemy frightens only so much** (`STRESS_CAP_PER_ENEMY` 15 / 25 / 40 / 60 by tier, counted per combatant
   in `tally.stressBy`): a grave knight alone can no longer take a mind from 30 to 177. The measure is the stress
   that lands, after the hero's resistance (a vulnerable mind fills it sooner, never past it) and before what the
-  landing sets off (a virtue's relief or a heart attack's reset do not refund it). Wounds, Death's Door and
-  darkness are not capped.
+  landing sets off (a virtue's relief or a heart attack's reset do not refund it).
+* **One fight frightens only so much** (ruling #939; `FIGHT_STRESS_BUDGET` 60 / 80 / 100 for a standard, elite
+  or boss fight, counted in `tally.stressTotal` the same way): every source draws on it, the enemies' dread,
+  wounds, Death's Door, the dark and an affliction's gnawing alike. 200 is a heart attack, so a hero dies of
+  fear only if he walked in already frayed. A creature does not spend a turn on dread that can no longer land.
+  The `stress` event carries `reason: 'deathsDoor'` for the shock of the Door and `actor` when someone did it
+  (contract-11).
 * **A blow that lands does at least 1**, through any armour and a raised guard (the guard's rounding could eat
   the last point).
 * **One riposte per attack**: a flurry that lands three times on a bearer of `riposte` is answered once (the
@@ -483,7 +496,13 @@ Heroes (`src/data/skills`):
   is no longer only good against the dead.
 * **Templar**: `riposte_stance` is quick and answers at 100% of the basic attack (was 75%); `slash` 1.1×,
   `lunge` 1.25×.
-* **Hunter**: `point_blank` 1.4× (was 1.7×).
+* **Hunter**: `point_blank` 1.4× (was 1.7×). Pass 3 tried 1.35× against the level-8 hunter's lead over a lone
+  executioner: it took as much from the starter, who is the low origin; the executioner got 5 HP instead.
+* **The shovel scales** (pass 3): `bury` deals 0.8× weapon + 0.4 per point of Vitality (was 1.4× weapon). At
+  the starter's 12 Vitality that is what it was; at 18 it is about a fifth more. The gravedigger has one shovel
+  base for life and no physical damage near his start of the tree, so at level 12 he read 15–17 points under
+  the others in the Cathedral; with this he is inside ±15 in every cell.
+* **No bandage in a fight** (pass 3): the "Death's Door → bandage" rule is gone from every default list.
 * By ruling #502 (sim-character's data): a mangled leg costs 25% speed (was 50%), a severed one 35%; the
   occultist's kit holds a tome of Ember Volley instead of the scroll.
 
@@ -491,21 +510,91 @@ Enemies (`src/data/enemies`, `tuning.ts`):
 
 * Tier multipliers: damage 1.15 / 1.25 / 1.45 / 1.55 (minion / normal / elite / boss; were 1.1 / 1.2 / 1.3 /
   1.45), elite HP ×1.25. Level scaling: +2% HP and +26% damage per level for the Ossuary's rank and file, +0% /
-  +32% in the Cathedral, +3% / +18% for the grave knight and the mimic, +2% / +7% for the executioner, +10% /
+  +34% in the Cathedral, +3% / +18% for the grave knight and the mimic, +2% / +7% for the executioner, +10% /
   +10% for bosses (were 18 / 12 and 22 / 14): depth makes fights sharper, not longer.
 * The Cathedral's rank and file: +25% HP, +20% damage (it is the second dungeon); its first-level rooms hold
-  three bodies; the executioner 124 HP, faster and surer, nearly flat with depth (+2% HP, +7% damage per
+  three bodies; the executioner 129 HP, faster and surer, nearly flat with depth (+2% HP, +7% damage per
   level: his company does the scaling), and his chop goes for legs (it took arms, and with them every
   two-hander).
-* Bosses, each shorter and sharper: Bone Warden 112 HP, +12% damage; Rat Mother 106 (was 210), +24%, slower
+* Bosses, each shorter and sharper: Bone Warden 116 HP, +14% damage (pass 3: was 112 and +12%, see "The first boss as a road reaches him"); Rat Mother 106 (was 210), +24%, slower
   brood; Choir of Teeth 94 (was 290); Vicar 132, +10%; Bleeding Saint 80 (was 200), +68%, 45 fire resist,
   embraces more and heals less, her pilgrims and the Bride's grooms leave after 4 turns; Red Bride 118 (was
-  250), +32%, alone at the start (her groom at depth-3 numbers was the fight); heals, stress cries and stacked
+  250), +36%, fire weakness 8 (was 20: the Volley carried the occultist 15 points above the rest), alone at the start (her groom at depth-3 numbers was the fight); heals, stress cries and stacked
   heavy bleeds of the later four cut.
 * Groups: three or four bodies in the second- and third-level rooms; the knight's retinue three; third-level
   elite groups lost a body (the Cathedral's tribunal is the executioner and a vampire thrall: with a priest
   behind him the hunter, who shoots priests, and the templar, who cannot reach them, stood 40 points apart);
   the twin elites wait below the third level.
+
+### Fight length and the stress budget (pass 3, ruling #939)
+
+Measured over the reference rows (150 fights per origin and cell, 10 800 fights, heroes walking in at 0 stress).
+
+| kind | hero turns p50 / p75 / p90 / p95, before | after | all actions p50 / p90 / p95, before | after | fights that escalate |
+|---|---|---|---|---|---|
+| standard | 6 / 8 / 11 / 13 | 5 / 8 / 10 / 12 | 14 / 36 / 48 | 14 / 33 / 41 | 19% |
+| elite | 12 / 16 / 21 / 23 | 12 / 15 / 17 / 19 | 27 / 48 / 54 | 26 / 41 / 45 | 56% |
+| boss | 14 / 19 / 22 / 25 | 14 / 17 / 19 / 20 | 31 / 52 / 57 | 29 / 44 / 47 | 54% |
+
+* **The start.** With one start at the hero's 20th turn, a tenth of elite and boss fights ran past 21–22 hero
+  turns (48–52 actions of all sides) with nothing changing on the way. The asked rule, "the earliest hero turn
+  that at most 10% of intended-tier boss fights reach", gives the 22nd turn: later than the 20 it was to
+  replace, because bosses are tuned to take 14 hero turns at the median. So the starts are set at the MEDIAN of
+  each kind (the turn after which half of the intended-tier fights are already over): 13 for elites, 15 for
+  bosses, and the 90th percentile for standard rooms (10), which are short unless something is wrong. The ramp
+  (+25% a turn, and 10 points off the deathblow refusal a turn) decides what is left within about five hero
+  turns: p95 is start + 5 or 6.
+* **What a duel looks like.** Against a lone elite the 13th hero turn is displayed turn ~26; the fight is over
+  by displayed turn ~38 in 95% of cases (was ~46). "Decided by displayed turn 30" would need a start at the
+  hero's 9th or 10th turn, which is before the median elite fight ends: it would be a timer on every fight
+  rather than an end to the stalled ones, and it costs the slow origins 10+ points. Not done.
+* **Who pays.** Escalation favours whoever kills fast. The hero keeps his own `regen` now (it ended with the
+  creatures' before: that hit only the gravedigger's `dig_in`), and the win rates of the table above include all
+  of it.
+
+| stress a fight adds | p50 / p90 / p95 / max, before | after | by source per fight, before | after |
+|---|---|---|---|---|
+| standard | 17 / 79 / 129 / 227 | 16 / 60 / 60 / 60 | wound + Death's Door 12.2, dread 12.1, crit 3.3, horror 1.5 | dread 11.0, wound 4.2, crit 2.8, Death's Door 2.2, horror 1.5 |
+| elite | 51 / 181 / 193 / 248 | 51 / 80 / 80 / 80 | wound + Death's Door 46.7, dread 17.3, horror 5.4, crit 4.8, affliction 1.6 | wound 14.7, dread 14.5, Death's Door 12.6, horror 5.4, crit 3.8 |
+| boss | 72 / 181 / 194 / 240 | 71 / 100 / 100 / 100 | wound + Death's Door 46.5, dread 22.5, horror 11.9, crit 6.4, affliction 1.8 | dread 19.7, Death's Door 17.3, wound 13.4, horror 11.9, crit 5.3 |
+
+Before, the per-enemy cap held what it was meant to (dread 17 of an elite's 40), and the rest came from what was
+not capped: a ruined limb and each entry to Death's Door, which a long losing fight repeats. That is the 20 → 192
+of the playtest. 448 of the 10 800 fights gave a heart attack to a hero who had walked in calm; now none can:
+the budget is below 100 in a standard or elite fight (no resolve test from a calm mind either) and at 100 for a
+boss.
+
+### The first boss as a road reaches him (ruling #1093)
+
+The Warden is tuned on arrivals, not on the reference table: sim-world's `measureExpeditions` (640 first
+expeditions, its bot, its shops and rooms) records the level and health of every hero who opens the boss door.
+
+| Bone Warden | main before pass 3 | pass 3 rules, Warden unchanged | pass 3, Warden 116 HP and +14% |
+|---|---|---|---|
+| level-3 arrivals at ≥ 90% HP, default bot | 60% | 60% (194 of 321) | **57%** (182 of 321) |
+| the same, fight-avoiding bot | – | 59% (185 of 314) | 54% (168 of 314) |
+| level-2 arrivals (about one in eight) | – | 44% | 44% (19 of 43) |
+| first expedition: survive / reach / kill | 70 / 58 / 33 | 71 / 58 / 34 | 69 / 58 / 32 |
+| veteran: survive / reach / kill, extract from depth 2 | 65 / 73 / 51, 16% | 63 / 73 / 51, 14% | 60 / 73 / 47, 14% |
+
+The target is 55–58% for a healthy level-3 arrival. Pass 3 by itself left him where he was (the stress budget
+and the lists without a bandage rule give back what the earlier escalation takes); four HP and two points of
+damage bring him into the band. `sim:expeditions` reads 0 out of band and no edge on this tip (640 per tier).
+
+**The limb cliff** (information; a level-3 hero with three vials and three bandages, 600 fights per origin,
+templar / hunter / occultist / gravedigger):
+
+| he arrives | wins | mean |
+|---|---|---|
+| whole | 43 / 50 / 45 / 55 | 48% |
+| with the right leg mangled | 25 / 16 / 12 / 17 | 18% |
+| with the weapon arm mangled | 0 / 34 / 20 / 0 | 14% |
+
+One ruined leg costs thirty points: at −25% speed the Warden takes four turns for the hero's three. A ruined
+weapon arm ends the templar's and the gravedigger's fight before it starts (their skills need the sword and the
+shovel: they punch), while the hunter and the occultist keep part of what they do. This is the state a player
+who lost a limb in room five reaches him in; the rest prompt and the gate warning now say what would mend it
+(sim-world, #1059).
 
 ### Why heroes died (the finding behind ruling #502)
 
@@ -577,8 +666,8 @@ The strict targets for `pnpm sim:balance` (out-of-band cells are its warnings; `
 `XP_MULT` 4: a creature is worth four times its `EnemyDef.xp` (+30% per level beyond the first, then the hero's
 `xpGain`). A road through the Ossuary's first level holds about three standard fights (1–8; elites can be walked
 around) of ≈ 25 base XP each, so a new hero reaches level 3 (323 XP) by the boss room, and the Bone Warden
-(150 base) makes level 4. At level 3 with three vials and three bandages the Warden is won 58% (templar 58,
-hunter 57, occultist 55, gravedigger 63); at level 2, 54%; at level 4, 63%. A fight that ends in flight pays
+(150 base) makes level 4. sim-world's rooms pay XP besides (14 × depth for a resolved curio, trap, event,
+shrine or used rest), so a careful road arrives at level 3 too. A fight that ends in flight pays
 nothing (contract-6): no `xp` event, `CombatResult.xp` 0, whatever fell before the hero ran.
 
 ### Global knobs (`tuning.ts`)
@@ -590,14 +679,23 @@ boss) multiply every creature of a tier; `EnemyDef.scaling` adds HP and damage p
 
 ### Open balance questions
 
-* The three misses of the Cathedral's third level above (the one row fought under-levelled), and the level-12
-  gravedigger.
+* **OPEN DESIGN QUESTION, for the user (coordinator #1132): the limb cliff.** A hero who reaches the first boss
+  with one mangled leg wins 18% instead of 48%; with a mangled weapon arm the templar and the gravedigger win
+  0% (table under "The first boss as a road reaches him"). No rule was changed for it in pass 3. What would
+  soften it touches more than combat: an off-hand grip for one-handed weapons (combat, items, the hero sprite,
+  the HUD), a rest that sets a mangled limb, or a cheaper field kit. Until then the game says so before the
+  door: the rest prompt and the gate warning name the wound and what mends it.
+* The two pinned misses above: the level-8 hunter at the Rat Mother, and the Cathedral's third-level rooms a
+  fraction of an action long.
+* The hunter is the low origin as a starter (56% against the first elites, the others 69–73) and the high one
+  at level 8; his speed and gear scale faster than the others' kits. A flatter curve is tree and item work.
 * The yardstick keeps kit bases at every tier. Real runs find better bases, so real heroes at level 8–12 are
   stronger than these; expect to raise the later levels once `sim:expeditions` shows what gear a run brings.
   The shovel has a single base (7–12, the starter): a gravedigger who wants his own skills cannot upgrade it
-  (data/items).
+  (data/items); `bury` scaling with Vitality stands in for that.
 * Expedition-level targets (survive / reach / kill the first boss) are sim-world's bench; the per-fight side of
-  it is the level-2 row above (51%, asked 55–60%) and the 3-in-a-row row (97%).
+  it is "The first boss as a road reaches him" above (57% for healthy level-3 arrivals, asked 55–58%) and the
+  3-in-a-row row (97%).
 * The endless depths (4+) are untested: +25–30% damage per level is steep there, and the twin-elite encounters
   start at depth 4.
 * Scroll charges still make a scroll-only caster a one-fight nuke; the occultist's tome is the answer in the
@@ -640,11 +738,13 @@ Decisions worth an ADR (all implemented and tested):
 12. **A stance is a quick action** (half a turn), through a `gauge` effect on oneself; any skill can be made
     quick the same way.
 13. **Summons stand where they can be reached**: swarms in front, fighters in front of casters.
-15. **No fight lasts for ever** (R5): from the hero's 20th turn damage climbs for both sides and creatures stop
-    healing; the read for the HUD is `escalation(state)`.
+15. **No fight lasts for ever** (R5): from the hero's 10th / 13th / 15th turn (standard / elite / boss) damage
+    climbs for both sides, creatures stop healing and the Door grows heavier; the read for the HUD is
+    `escalation(state)`.
+17. **No fight breaks a calm mind by itself**: 60 / 80 / 100 stress at most per fight, from every source.
 16. **The life bars are the head and the torso**: default rules, `fieldCare` and the HUD watch them, not the total.
 14. **Nothing in the state is shared** (a JSON copy of what sim/stats hands out; the fuzz walks the graph).
-17. **Every depth has one tuned level**, `tunedLevel(dungeon, depth, what = 'rooms' | 'boss')` (defined in
+18. **Every depth has one tuned level**, `tunedLevel(dungeon, depth, what = 'rooms' | 'boss')` (defined in
     `src/data/enemies/encounters.ts`, re-exported by `sim/combat`; ruling #958): the level the balance targets
     of §9 are measured at (a test compares it with `TIER_ROWS`), and the one definition of "at tier". Nobody
     else derives the number.
@@ -704,7 +804,7 @@ condition.
 | `saw` | cleaver | one enemy, rank 1 | 88 | – | 0.95× weapon weapon; heavy bleed 40%; light bleed 3t 30% | 10 |
 | `trick_shift` | cleaver | self | – | – | buff "Trick Stance" (fight): damage +15% inc, speed -8% more [extended_reach] (self) | 0 |
 | `dig_in` | shovel | self | – | cd 3 | guard 2t (70) (self); regen 2t (7) (self); stress -2 (self); gauge 500 | 0 |
-| `bury` | shovel | one enemy, rank 1–2 | 87 | – | 1.4× weapon blunt (pierce 20%); 4–6 stress (vs undead ×1); gauge -250; marked 3t | 10 |
+| `bury` | shovel | one enemy, rank 1–2 | 87 | – | 0.8× weapon + 0.4×VIT blunt (pierce 20%); 4–6 stress (vs undead ×1); gauge -250; marked 3t | 10 |
 | `shoot` | firearm | one enemy, any rank | 86 (crit +5) | 1 bullet, cd 1 | 1× weapon weapon (pierce 30%); cleanse guard/riposte; gauge -250 50% | 0 |
 | `point_blank` | firearm | one enemy, rank 1 | 95 | 1 bullet, cd 3 | 1.4× weapon weapon (pierce 30%); push 1 60%; cleanse guard/riposte | 0 |
 | `shield_bash` | shield | one enemy, rank 1 | 88 | cd 3 | 2–4 + 1× weapon blunt; stun 1t 35% | 6 |
@@ -758,13 +858,13 @@ condition.
 | `beast_hound` | normal | beast | beast | 29 | 126 | 14 | 0 | – | hound_bite, hound_maul*, hound_howl | 14 | enemy_normal |
 | `crimson_priest` | normal | humanoid | human, cultist | 25 | 98 | 6 | 0 | occult 30 | blood_bolt, transfusion, hemorrhage_curse, sermon_of_blood | 17 | enemy_normal |
 | `vampire_thrall` | normal | humanoid | vampire, undead | 35 | 114 | 14 | 0 | bleed 60, holy -35, fire -20, occult 20 | draining_bite, claw_flurry, mesmerize | 18 | enemy_normal |
-| `executioner` | elite | humanoid | human | 124 | 88 | 2 | 1–2–3 | – | executioner_chop, headsman_swing, chain_drag, condemn* | 50 | enemy_elite |
-| `bone_warden` | boss | boss (2 ranks) | undead | 112 | 90 | 0 | 2–3–4 | bleed 100, blight 100, holy -25, occult 25, frost 25 | warden_glaive, warden_sweep, bone_cage*, rattling_roar, call_the_interred* | 150 | boss_bone_warden |
+| `executioner` | elite | humanoid | human | 129 | 88 | 2 | 1–2–3 | – | executioner_chop, headsman_swing, chain_drag, condemn* | 50 | enemy_elite |
+| `bone_warden` | boss | boss (2 ranks) | undead | 116 | 90 | 0 | 2–3–4 | bleed 100, blight 100, holy -25, occult 25, frost 25 | warden_glaive, warden_sweep, bone_cage*, rattling_roar, call_the_interred* | 150 | boss_bone_warden |
 | `rat_mother` | boss | boss (2 ranks) | beast, swarm | 106 | 94 | 2 | 0–1–2 | blight 80, fire -20 | mother_gnaw, tail_lash, birth_brood, plague_breath, mother_squeal | 260 | boss_rat_mother |
 | `choir_of_teeth` | boss | boss (2 ranks) | eldritch, undead | 94 | 98 | 0 | 0–1–2–3–4 | bleed 100, blight 60, occult 40, holy -25, shock -15 | gnashing, tentacle_lash, choir_dirge, swallow, discord | 400 | boss_choir_of_teeth |
 | `vicar_sanguis` | boss | boss | human, cultist | 132 | 98 | 6 | 1–2 | occult 30, bleed 30 | censer_swing, crimson_bolt, blood_sermon, sanguine_blessing* | 160 | boss_vicar_sanguis |
 | `bleeding_saint` | boss | boss (2 ranks) | eldritch, cultist | 80 | 92 | 0 | 1–2–3–5 | bleed 100, occult 40, holy 30, fire 45 | stigmata, martyr_embrace, saint_tears, call_pilgrims, false_miracle* | 280 | boss_bleeding_saint |
-| `red_bride` | boss | boss | vampire, undead | 118 | 106 | 10 | 0–2 | bleed 70, occult 30, holy -30, fire -20, frost 20 | talon_waltz, bridal_kiss, veil_dance, bride_mesmerize, call_groom* | 420 | boss_red_bride |
+| `red_bride` | boss | boss | vampire, undead | 118 | 106 | 10 | 0–2 | bleed 70, occult 30, holy -30, fire -8, frost 20 | talon_waltz, bridal_kiss, veil_dance, bride_mesmerize, call_groom* | 420 | boss_red_bride |
 | `mimic` | elite | amorphous | eldritch, beast | 55 | 96 | 0 | 3–4 | blight 60 | mimic_chomp, mimic_tongue, mimic_spit | 40 | mimic |
 | `summoned_bone_thrall` | minion | humanoid | undead | 26 | 100 | 5 | 1 | bleed 100, blight 100, holy -30, occult 25 | thrall_strike, thrall_shove | 0 | – |
 

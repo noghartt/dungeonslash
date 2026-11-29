@@ -520,12 +520,15 @@ describe('ranks and reach', () => {
   it('archers and casters stay back; dragged to the front they fight differently', () => {
     const t = startFight('templar', ['skeleton_soldier', 'skeleton_archer'], { seed: 4 });
     tough(t);
+    // Fifty rounds of arrows: they scratch, so the hero is still there to be shot at.
+    for (const c of t.enemies) c.stats.physDamage = -100;
     const archer = t.enemies[1]!;
     t.heroC.stats.speed = 1;
     t.state.tally!.heroLayers!.speed = [1, 0, 1];
     const used = new Set<string>();
     for (let i = 0; i < 30; i++) for (const e of eventsOf(t.step(), 'skillUsed')) if (e.actor === archer.id) used.add(e.skillId);
     expect([...used].sort()).toEqual(['enemy_aimed_shot', 'enemy_bone_arrow']);
+    expect(t.heroC.alive).toBe(true);
     // The soldier dies: the archer is now the front rank.
     inflict(t.f, { actor: t.heroC, target: t.enemies[0]!, amount: 99999, damageType: 'pierce', part: part(t.enemies[0]!, 'torso'), crit: false, source: 'skill', raw: true });
     expect(archer.rank).toBe(1);

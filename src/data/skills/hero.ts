@@ -364,14 +364,16 @@ export const WEAPON_SKILL_DEFS: readonly SkillDef[] = [
   {
     id: 'bury',
     name: 'Bury',
-    description: 'The flat of the blade, the way graves are closed, and a measuring look: the target is Marked (takes more from everything) for three turns. It goes for the knees (the target loses a quarter of a turn), and the dead, who remember what a shovel is for, falter besides.',
+    description: 'The flat of the blade, the way graves are closed, with your whole back behind it (it grows with your Vitality more than with the shovel), and a measuring look: the target is Marked (takes more from everything) for three turns. It goes for the knees (the target loses a quarter of a turn), and the dead, who remember what a shovel is for, falter besides.',
     source: 'weapon',
     weaponTypes: ['shovel'],
     // A long haft: the shovel reaches the second rank, like a spear.
     target: single([1, 2]),
     accuracy: 87,
     effects: [
-      { kind: 'damage', damageType: 'blunt', amount: wpn(1.4), armorPierce: 0.2 },
+      // Vitality, not the tool, carries the blow: a gravedigger has one shovel for life and no physical damage in
+      // his tree, so this is what makes him scale (12 VIT ≈ the old 1.4× of a plain shovel, 18 VIT ≈ +20%).
+      { kind: 'damage', damageType: 'blunt', amount: wpn(0.8, { attr: { VIT: 0.4 } }), armorPierce: 0.2 },
       // The dead remember what a shovel is for: they falter (stress on a creature is lost gauge).
       { kind: 'damage', damageType: 'stress', amount: { min: 4, max: 6, scale: 'none' }, versus: { undead: 1 }, canCrit: false },
       // The living do not fear the grave, but a shovel across the knees slows anything.

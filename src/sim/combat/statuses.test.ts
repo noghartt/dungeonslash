@@ -12,7 +12,7 @@ import type { ActionDef } from './effects';
 import { partOf } from './fight';
 import { effStat, speedOf } from './stats';
 import { actNext, eventsOf, makeHero, setHeroStat, startFight } from './testkit';
-import { STUN_IMMUNITY_KEY } from './tuning';
+import { FIGHT_STRESS_BUDGET, STUN_IMMUNITY_KEY } from './tuning';
 
 const part = (c: Combatant, id: string): CombatantPart => partOf(c, id as never) as CombatantPart;
 const action = (effects: Effect[], extra: Partial<ActionDef> = {}): ActionDef => ({ name: 'test', target: { side: 'enemy', ranks: [1, 2, 3, 4], scope: 'single' }, effects, kind: 'skill', melee: true, ...extra });
@@ -287,9 +287,12 @@ describe('stress and the mind', () => {
     let afflictions = 0;
     let virtues = 0;
     for (let seed = 1; seed <= 40; seed++) {
-      const t = startFight('templar', ['crypt_acolyte'], { seed });
+      // One fight cannot break a calm mind by itself (`FIGHT_STRESS_BUDGET`): he walks in frayed.
+      const frayed = makeHero('templar');
+      frayed.mind.stress = STRESS_RESOLVE_THRESHOLD - 40;
+      const t = startFight(frayed, ['crypt_acolyte'], { seed });
       setHeroStat(t, 'stressResist', 0);
-      stressHeroBy(t.f, STRESS_RESOLVE_THRESHOLD + 5, 'horror');
+      stressHeroBy(t.f, 45, 'horror');
       expect(eventsOf(t.f.out, 'resolveTest')).toHaveLength(1);
       const a = eventsOf(t.f.out, 'affliction')[0];
       const v = eventsOf(t.f.out, 'virtue')[0];
@@ -311,7 +314,15 @@ describe('stress and the mind', () => {
   });
 
   it("at 200 the heart gives out: Death's Door, and death the second time", () => {
-    const t = startFight('templar', ['crypt_acolyte'], { seed: 7 });
+    // A heart attack needs a hero who walked in already frayed: a fight adds 60 / 80 / 100 at most.
+    const calm = startFight('templar', ['crypt_acolyte'], { seed: 7 });
+    setHeroStat(calm, 'stressResist', 0);
+    stressHeroBy(calm.f, 250, 'horror');
+    expect(eventsOf(calm.f.out, 'heartAttack')).toEqual([]);
+    expect(calm.hero.mind.stress).toBe(FIGHT_STRESS_BUDGET.standard);
+    const frayed = makeHero('templar');
+    frayed.mind.stress = 170;
+    const t = startFight(frayed, ['crypt_acolyte'], { seed: 7 });
     setHeroStat(t, 'stressResist', 0);
     stressHeroBy(t.f, 250, 'horror');
     expect(eventsOf(t.f.out, 'heartAttack')).toHaveLength(1);
@@ -319,10 +330,14 @@ describe('stress and the mind', () => {
     expect(t.heroC.alive).toBe(true);
     expect(eventsOf(t.f.out, 'deathsDoor')[0]).toMatchObject({ entered: true });
     expect(t.hero.mind.stress).toBeLessThan(200);
-    t.f.out.length = 0;
-    stressHeroBy(t.f, 250, 'horror');
-    expect(t.heroC.alive).toBe(false);
-    expect(eventsOf(t.f.out, 'death')[0]).toMatchObject({ target: 'hero', cause: 'heartAttack' });
+    // The second one kills: the same hero, still at Death's Door, in his next fight.
+    t.hero.mind.stress = 190;
+    const next = startFight(t.hero, ['crypt_acolyte'], { seed: 8 });
+    setHeroStat(next, 'stressResist', 0);
+    expect(next.hero.body.deathsDoor).toBe(true);
+    stressHeroBy(next.f, 250, 'horror');
+    expect(next.heroC.alive).toBe(false);
+    expect(eventsOf(next.f.out, 'death')[0]).toMatchObject({ target: 'hero', cause: 'heartAttack' });
   });
 
   it('an afflicted hero sometimes acts on its own and gains stress every turn', () => {

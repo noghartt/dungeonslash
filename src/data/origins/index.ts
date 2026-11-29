@@ -17,12 +17,13 @@ const VITAL_PCT = 35;
 /**
  * Stay alive (ruling #709): the life bars are the HEAD and the TORSO, not the total — either at 0 is Death's
  * Door whatever the limbs hold, so the rules watch them. A vial mends the worst part first, which is the one
- * that tripped the rule. Only what every kit carries is named (a blood vial, bandages).
+ * that tripped the rule. Only what every kit carries is named, and only the vial: a bandage in a fight closes
+ * Death's Door for one blow and costs the turn that would have dealt one (measured over the reference table —
+ * the lists win more without that rule, the templar 4–13 points against elites and bosses). Bandages are for
+ * between rooms (`fieldCare`), or for a rule the player writes.
  */
 const SURVIVAL_RULES: readonly Omit<TacticRule, 'id'>[] = [
   { enabled: true, when: [{ kind: 'selfDeathsDoor', present: true }], do: { kind: 'item', baseId: 'blood_vial' } },
-  // No vial left: even a bandage closes the Door (it mends the worst part first), and that is worth the turn.
-  { enabled: true, when: [{ kind: 'selfDeathsDoor', present: true }], do: { kind: 'item', baseId: 'bandage' } },
   { enabled: true, when: [{ kind: 'selfPartHpPct', part: 'torso', op: 'lt', value: VITAL_PCT }], do: { kind: 'item', baseId: 'blood_vial' } },
   { enabled: true, when: [{ kind: 'selfPartHpPct', part: 'head', op: 'lt', value: VITAL_PCT }], do: { kind: 'item', baseId: 'blood_vial' } },
 ];

@@ -129,9 +129,11 @@ const DUNGEON_TIER: Record<DungeonId, number> = { ossuary: 0, crimson_cathedral:
 
 /**
  * The hero level a depth is TUNED for (ruling #958): the one definition of "at tier". The balance targets are
- * measured at exactly this level (`TIER_ROWS` in sim/combat/balance.ts, checked against this function by test), a
- * hero one tier (four levels) below wins about 20 points less often, and the fairness rule "a healthy hero rarely
- * dies in a standard room" is promised only from `tunedLevel − 2` up.
+ * measured at exactly this level (`TIER_ROWS` in sim/combat/balance.ts, checked against this function by test) and
+ * a hero one tier (four levels) below wins about 20 points less often. It informs, it does not excuse: the
+ * fairness target "a healthy hero rarely dies in a standard room" (≤ 25% of deaths) is judged on ALL
+ * healthy-standard deaths (#996); deaths below `tunedLevel − 2` are only counted beside it (`underLevelledDeaths`
+ * in sim/run/expeditions), and the player is told the tuned level before he descends.
  *
  *   Ossuary            1 (its boss: 4) / 8 / 12, then +4 per further depth
  *   Crimson Cathedral  8 / 12 / 16, then +4

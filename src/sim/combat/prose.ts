@@ -301,8 +301,8 @@ export const CORPSE_EATEN = ['You feed. It is easier each time.', 'You take what
 /** R5: the fight has gone on too long. */
 export const ESCALATION = {
   begin: [
-    'The dark loses patience. Every blow lands harder now, yours and theirs, and regeneration stops.',
-    'Something in the dark is tired of waiting. Wounds stop closing by themselves; every blow bites deeper, on both sides.',
+    'The dark loses patience. Every blow lands harder now, yours and theirs; nothing of theirs heals any more, and Death\'s Door grows heavier.',
+    'Something in the dark is tired of waiting. Every blow bites deeper, on both sides; their wounds stop closing, and yours will not be refused for long.',
   ],
 };
 

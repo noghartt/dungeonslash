@@ -3,6 +3,7 @@
  * the real tree nodes: berserker_heart, ghoul_hunger, lantern_bearer, blood_magic, martyrdom, eldritch_sight.
  */
 import { describe, expect, it } from 'vitest';
+import { ORIGINS } from '../../data/ids';
 import type { KeystoneId } from '../../data/ids';
 import { getSkill } from '../../data/skills';
 import type { Combatant, CombatantPart, Hero } from '../types';
@@ -422,16 +423,27 @@ describe('balance pass 2: quick actions, where summons stand, the shovel', () =>
     expect(eventsOf(a.f.out, 'move').map((e) => [e.target, e.from, e.to])).toEqual([[front.id, 1, 2], [back.id, 2, 3]]);
   });
 
-  it('on Death\'s Door without a vial the default rules reach for a bandage', () => {
-    const hero = makeHero('templar', { unbelt: ['blood_vial'] });
-    const t = startFight(hero, ['skeleton_soldier']);
-    for (const p of t.enemies[0]!.parts) p.hp = p.maxHp = 1000;
-    inflict(t.f, { actor: t.enemies[0]!, target: t.heroC, amount: 9999, damageType: 'blunt', part: part(t.heroC, 'head'), crit: false, source: 'skill', raw: true, noInjuries: true });
-    expect(t.hero.body.deathsDoor).toBe(true);
-    actNext(t, t.heroC);
-    const events = t.step();
-    expect(eventsOf(events, 'itemUsed')[0]).toMatchObject({ baseId: 'bandage' });
-    expect(t.hero.body.deathsDoor).toBe(false);
+  it('on Death\'s Door the default rules drink; without a vial they fight on rather than bandage', () => {
+    // A bandage at the Door closes it for one blow and costs the turn: measured over the reference table, the
+    // lists without that rule win more (the templar 4–13 points against elites and bosses).
+    for (const origin of ORIGINS) {
+      for (const vial of [true, false]) {
+        const hero = makeHero(origin, vial ? {} : { unbelt: ['blood_vial'], scrolls: [] });
+        const t = startFight(hero, ['skeleton_soldier']);
+        for (const p of t.enemies[0]!.parts) p.hp = p.maxHp = 1000;
+        inflict(t.f, { actor: t.enemies[0]!, target: t.heroC, amount: 9999, damageType: 'blunt', part: part(t.heroC, 'head'), crit: false, source: 'skill', raw: true, noInjuries: true });
+        expect(t.hero.body.deathsDoor).toBe(true);
+        actNext(t, t.heroC);
+        const events = t.step();
+        if (vial && origin !== 'occultist') {
+          expect(eventsOf(events, 'itemUsed')[0], origin).toMatchObject({ baseId: 'blood_vial' });
+          expect(t.hero.body.deathsDoor).toBe(false);
+        } else if (!vial) {
+          expect(eventsOf(events, 'itemUsed'), origin).toEqual([]);
+          expect(eventsOf(events, 'skillUsed').length + eventsOf(events, 'spellCast').length, origin).toBeGreaterThan(0);
+        }
+      }
+    }
   });
 
   it('a hero whose max HP falls as he dies leaves a body within that max', () => {
@@ -538,9 +550,15 @@ describe('balance pass 2: quick actions, where summons stand, the shovel', () =>
   });
 });
 describe('R5 and the limits of one enemy (ruling #709)', () => {
-  it('the dark loses patience from the hero\'s 20th turn: +10% damage per further turn for both sides, creatures stop healing, regen does nothing', async () => {
+  it('the dark loses patience from a hero turn set by the kind of fight: +25% damage per further turn for both sides, creatures stop healing and regenerating', async () => {
     const { escalation } = await import('./index');
     const { heal } = await import('./damage');
+    const { ESCALATION_START, ESCALATION_STEP } = await import('./tuning');
+    expect(ESCALATION_START).toEqual({ standard: 10, elite: 13, boss: 15 });
+    expect(ESCALATION_STEP).toBe(0.25);
+    // The start follows the highest tier that stands in the fight.
+    expect(escalation(startFight('templar', ['grave_knight', 'skeleton_soldier']).state).startsAtTurn).toBe(13);
+    expect(escalation(startFight('templar', ['bone_warden']).state).startsAtTurn).toBe(15);
     const t = startFight('templar', ['ghoul']);
     const ghoul = t.enemies[0]!;
     for (const p of ghoul.parts) p.hp = p.maxHp = 1000;
@@ -550,42 +568,90 @@ describe('R5 and the limits of one enemy (ruling #709)', () => {
       inflict(t.f, { actor, target, amount: 20, damageType: 'pierce', part: part(target, 'torso'), crit: false, source: 'skill', raw: true, noInjuries: true, noDeathblow: true });
       return eventsOf(t.f.out, 'damage')[0]!.amount;
     };
-    expect(escalation(t.state)).toEqual({ active: false, damageBonus: 0, startsAtTurn: 20, heroTurn: 1, regenStopped: false });
-    t.heroC.turns = 18; // 18 done: the 19th turn is the last quiet one
-    expect(escalation(t.state)).toMatchObject({ active: false, heroTurn: 19 });
+    expect(escalation(t.state)).toEqual({ active: false, damageBonus: 0, startsAtTurn: 10, heroTurn: 1, regenStopped: false });
+    t.heroC.turns = 8; // 8 done: the 9th turn is the last quiet one
+    expect(escalation(t.state)).toMatchObject({ active: false, heroTurn: 9 });
     expect(hit(ghoul, t.heroC)).toBe(20);
     ghoul.parts[0]!.hp -= 100;
     ghoul.hp -= 100;
     expect(heal(t.f, ghoul, 10, 'skill')).toBe(10);
-    t.heroC.turns = 19; // the 20th turn
-    expect(escalation(t.state)).toEqual({ active: true, damageBonus: 0.1, startsAtTurn: 20, heroTurn: 20, regenStopped: true });
-    expect(hit(ghoul, t.heroC)).toBe(22);
-    expect(hit(t.heroC, ghoul)).toBe(22);
+    t.heroC.turns = 9; // the 10th turn
+    expect(escalation(t.state)).toEqual({ active: true, damageBonus: 0.25, startsAtTurn: 10, heroTurn: 10, regenStopped: true });
+    expect(hit(ghoul, t.heroC)).toBe(25);
+    expect(hit(t.heroC, ghoul)).toBe(25);
     expect(heal(t.f, ghoul, 10, 'skill')).toBe(0);
-    t.heroC.turns = 23;
-    expect(escalation(t.state)).toMatchObject({ damageBonus: 0.5, heroTurn: 24 });
-    expect(hit(ghoul, t.heroC)).toBe(30);
-    // The hero's own hand still heals him; a regen status does not.
+    t.heroC.turns = 12;
+    expect(escalation(t.state)).toMatchObject({ damageBonus: 1, heroTurn: 13 });
+    expect(hit(ghoul, t.heroC)).toBe(40);
+    // What the hero does for himself still works: his hand, and his own regeneration.
     expect(heal(t.f, t.heroC, 5, 'item')).toBeGreaterThan(0);
-    const hpBefore = t.heroC.hp;
     t.heroC.statuses.push({ status: 'regen', duration: 3, stacks: 1, potency: 5 });
-    actNext(t, t.heroC);
+    ghoul.statuses.push({ status: 'regen', duration: 3, stacks: 1, potency: 5 });
     t.hero.tactics = [];
     t.state.tactics = [];
-    const events = t.step();
-    expect(eventsOf(events, 'heal').filter((e) => e.source === 'status')).toEqual([]);
-    expect(t.heroC.hp).toBeLessThanOrEqual(hpBefore);
+    actNext(t, t.heroC);
+    expect(eventsOf(t.step(), 'heal').filter((e) => e.source === 'status').map((e) => e.target)).toEqual(['hero']);
+    actNext(t, ghoul);
+    expect(eventsOf(t.step(), 'heal').filter((e) => e.source === 'status' && e.target === ghoul.id)).toEqual([]);
   });
 
-  it('the log says when it begins, once', () => {
+  it('a creature does not spend its turn mending what can no longer mend (rev-sim #1134)', async () => {
+    const { planCreature } = await import('./enemy-ai');
+    const mender = (turns: number): Set<string> => {
+      const used = new Set<string>();
+      for (let seed = 1; seed <= 60; seed++) {
+        const t = startFight('templar', ['skeleton_soldier', 'crypt_acolyte'], { seed });
+        const [soldier, acolyte] = t.enemies as [Combatant, Combatant];
+        // A badly hurt ally: the acolyte's mend is worth a turn, until nothing of theirs heals.
+        for (const p of soldier.parts) p.hp = Math.max(1, Math.floor(p.maxHp * 0.3));
+        soldier.hp = soldier.parts.reduce((n, p) => n + p.hp, 0);
+        t.heroC.turns = turns;
+        for (const k of Object.keys(acolyte.cooldowns)) acolyte.cooldowns[k] = 0;
+        const plan = planCreature(t.f, acolyte);
+        if (plan) used.add(plan.skill.id);
+      }
+      return used;
+    };
+    const heals = (ids: Set<string>): string[] => [...ids].filter((id) => getSkill(id as Parameters<typeof getSkill>[0]).effects.some((e) => e.kind === 'heal' || (e.kind === 'status' && e.status === 'regen')));
+    expect(heals(mender(0)).length).toBeGreaterThan(0);
+    expect(heals(mender(12))).toEqual([]);
+  });
+
+  it('the Door grows heavier with it: each step takes 10 points from the chance to refuse a deathblow', async () => {
+    const { ESCALATION_DOOR_STEP } = await import('./tuning');
+    expect(ESCALATION_DOOR_STEP).toBe(10);
+    const refused = (turns: number): number => {
+      let n = 0;
+      for (let seed = 1; seed <= 300; seed++) {
+        const t = startFight('templar', ['ghoul'], { seed });
+        setHeroStat(t, 'deathblowResist', 60);
+        t.hero.body.deathsDoor = true;
+        t.heroC.turns = turns;
+        inflict(t.f, { actor: t.enemies[0]!, target: t.heroC, amount: 5, damageType: 'pierce', part: part(t.heroC, 'torso'), crit: false, source: 'skill', raw: true, noInjuries: true });
+        if (t.heroC.alive) n++;
+      }
+      return n / 300;
+    };
+    const quiet = refused(0);
+    const late = refused(12); // four steps: 60 → 20
+    expect(quiet).toBeGreaterThan(0.5);
+    expect(quiet).toBeLessThan(0.7);
+    expect(late).toBeGreaterThan(0.12);
+    expect(late).toBeLessThan(0.28);
+    // Far enough in, nothing is refused.
+    expect(refused(20)).toBe(0);
+  });
+
+  it('the log says when it begins, once; what regenerates on their side stops, visibly', () => {
     const t = startFight('templar', ['ghoul']);
-    for (const p of t.enemies[0]!.parts) p.hp = p.maxHp = 100000;
-    t.enemies[0]!.stats.physDamage = -100;
+    const ghoul = t.enemies[0]!;
+    for (const p of ghoul.parts) p.hp = p.maxHp = 100000;
+    ghoul.stats.physDamage = -100;
     t.hero.tactics = [];
     t.state.tactics = [];
-    t.heroC.turns = 17;
-    // Regeneration that is running ends with it, visibly; none takes hold afterwards.
-    t.heroC.statuses.push({ status: 'regen', duration: 9, stacks: 1, potency: 3 });
+    t.heroC.turns = 7;
+    t.heroC.statuses.push({ status: 'regen', duration: 99, stacks: 1, potency: 3 });
+    ghoul.statuses.push({ status: 'regen', duration: 99, stacks: 1, potency: 3 });
     const lines: string[] = [];
     const expired: string[] = [];
     for (let i = 0; i < 12; i++) {
@@ -595,11 +661,13 @@ describe('R5 and the limits of one enemy (ruling #709)', () => {
       }
     }
     expect(lines).toHaveLength(1);
-    expect(expired).toEqual(['hero']);
-    expect(t.heroC.statuses.some((x) => x.status === 'regen')).toBe(false);
+    expect(expired).toEqual([ghoul.id]);
+    expect(ghoul.statuses.some((x) => x.status === 'regen')).toBe(false);
+    expect(t.heroC.statuses.some((x) => x.status === 'regen')).toBe(true);
     t.f.out.length = 0;
-    expect(await_effects.applyStatus(t.f, t.heroC, t.heroC, { status: 'regen', duration: 2, potency: 5 })).toBe(false);
-    expect(eventsOf(t.f.out, 'statusResisted')).toEqual([{ type: 'statusResisted', target: 'hero', status: 'regen', actor: 'hero' }]);
+    expect(await_effects.applyStatus(t.f, ghoul, ghoul, { status: 'regen', duration: 2, potency: 5 })).toBe(false);
+    expect(eventsOf(t.f.out, 'statusResisted')).toEqual([{ type: 'statusResisted', target: ghoul.id, status: 'regen', actor: ghoul.id }]);
+    expect(await_effects.applyStatus(t.f, t.heroC, t.heroC, { status: 'regen', duration: 2, potency: 5 })).toBe(true);
   });
 
   it('one enemy can frighten only so much in one fight: the cap is per enemy and by tier', async () => {
@@ -612,7 +680,7 @@ describe('R5 and the limits of one enemy (ruling #709)', () => {
     for (let i = 0; i < 20; i++) stressHeroBy(t.f, 9, 'attack', knight);
     expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.elite);
     expect(t.state.tally?.stressBy?.[knight.id]).toBe(STRESS_CAP_PER_ENEMY.elite);
-    // Another enemy has its own measure; what the fight itself does is not capped.
+    // Another enemy has its own measure.
     for (let i = 0; i < 20; i++) stressHeroBy(t.f, 9, 'attack', soldier);
     expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.elite + STRESS_CAP_PER_ENEMY.normal);
     stressHeroBy(t.f, 7, 'wound');
@@ -620,6 +688,50 @@ describe('R5 and the limits of one enemy (ruling #709)', () => {
     // Relief is never capped.
     stressHeroBy(t.f, -5, 'relief');
     expect(t.hero.mind.stress - before).toBe(STRESS_CAP_PER_ENEMY.elite + STRESS_CAP_PER_ENEMY.normal + 2);
+  });
+
+  it('one fight can frighten only so much, from every source together: 60 standard, 80 elite, 100 boss (ruling #939)', async () => {
+    const { stressHeroBy } = await import('./damage');
+    const { FIGHT_STRESS_BUDGET } = await import('./tuning');
+    expect(FIGHT_STRESS_BUDGET).toEqual({ standard: 60, elite: 80, boss: 100 });
+    for (const [enemies, kind] of [[['skeleton_soldier', 'skeleton_archer'], 'standard'], [['grave_knight', 'skeleton_soldier'], 'elite'], [['bone_warden'], 'boss']] as const) {
+      const t = startFight('templar', [...enemies]);
+      setHeroStat(t, 'stressResist', -50);
+      const before = t.hero.mind.stress;
+      // Wounds, Death's Door, the dark, an affliction's gnawing and the enemies' dread all draw on the same budget.
+      for (let i = 0; i < 12; i++) {
+        stressHeroBy(t.f, 6, 'wound');
+        stressHeroBy(t.f, 6, 'deathsDoor');
+        stressHeroBy(t.f, 3, 'darkness');
+        stressHeroBy(t.f, 4, 'affliction');
+        stressHeroBy(t.f, 5, 'attack', t.enemies[0]!);
+      }
+      expect(t.hero.mind.stress - before).toBe(FIGHT_STRESS_BUDGET[kind]);
+      expect(t.state.tally?.stressTotal).toBe(FIGHT_STRESS_BUDGET[kind]);
+      // Spent: nothing more lands, and no event claims it did.
+      t.f.out.length = 0;
+      stressHeroBy(t.f, 20, 'wound');
+      expect(eventsOf(t.f.out, 'stress')).toEqual([]);
+      // Relief still works, and does not buy the budget back.
+      stressHeroBy(t.f, -10, 'relief');
+      stressHeroBy(t.f, 20, 'wound');
+      expect(t.hero.mind.stress - before).toBe(FIGHT_STRESS_BUDGET[kind] - 10);
+    }
+  });
+
+  it('a stress event names its reason and, when someone did it, who (contract-11)', async () => {
+    const { stressHeroBy } = await import('./damage');
+    const t = startFight('templar', ['grave_knight']);
+    const knight = t.enemies[0]!;
+    t.f.out.length = 0;
+    stressHeroBy(t.f, 5, 'attack', knight);
+    stressHeroBy(t.f, 5, 'wound');
+    expect(eventsOf(t.f.out, 'stress').map((e) => [e.reason, e.actor])).toEqual([['attack', knight.id], ['wound', undefined]]);
+    // Entering Death's Door has its own reason.
+    t.f.out.length = 0;
+    inflict(t.f, { actor: knight, target: t.heroC, amount: 9999, damageType: 'pierce', part: part(t.heroC, 'torso'), crit: false, source: 'skill', raw: true, noInjuries: true, noDeathblow: true });
+    expect(t.hero.body.deathsDoor).toBe(true);
+    expect(eventsOf(t.f.out, 'stress').filter((e) => e.reason === 'deathsDoor')).toHaveLength(1);
   });
 
   it('the cap counts the stress that lands: a vulnerable mind fills it sooner, never past it (rev-sim #856)', async () => {

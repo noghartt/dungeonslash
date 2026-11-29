@@ -43,7 +43,6 @@ import type {
 import { buildCombat } from './create';
 import { chooseIntent } from './enemy-ai';
 import { effectiveLight, escalationOf, heroOf, lightBandOf, living, makeFight } from './fight';
-import { ESCALATION_TURN } from './tuning';
 import { beltPlacements, heroCanRun, heroIsBlind, heroStats, itemBase, itemBaseName } from './peers';
 import { SEALED_SLOT_REQUIREMENT, casterView, decide, fleeChance as fleeChanceNow, isSealedSlot, planToAction, requirementCheck, skillSources } from './tactics';
 import type { CasterView, SkillSource } from './tactics';
@@ -408,14 +407,16 @@ export { effectiveLight } from './fight';
 // --- R5: the dark loses patience --------------------------------------------------------------------------------
 
 /**
- * How far a fight has escalated (ruling #709), for the HUD: from the hero's `startsAtTurn`-th own turn every
- * packet of HP damage from either side is raised by `damageBonus` (0.1 = +10%, one more step per hero turn),
- * creatures no longer heal and `regen` does nothing. `heroTurn` is the hero turn in progress or about to start
- * (1-based). The engine says a log line on the turn it begins; there is no event for it.
+ * How far a fight has escalated (rulings #709, #939), for the HUD: from the hero's `startsAtTurn`-th own turn (it
+ * depends on the fight: standard 10, elite 13, boss 15; `ESCALATION_START`) every packet of HP damage from either
+ * side is raised by `damageBonus` (0.25 = +25%, one more step per hero turn), and a hero at Death's Door refuses
+ * a deathblow 10 points less often per step. `regenStopped`: CREATURES no longer heal or regenerate; what the
+ * hero does for himself (vials, spells, his own `regen`) still works. `heroTurn` is the hero turn in progress or
+ * about to start (1-based). The engine says a log line on the turn it begins; there is no event for it.
  */
 export function escalation(state: CombatState): { active: boolean; damageBonus: number; startsAtTurn: number; heroTurn: number; regenStopped: boolean } {
   const e = escalationOf(state);
-  return { active: e.active, damageBonus: e.damageBonus, startsAtTurn: ESCALATION_TURN, heroTurn: (state.combatants[0]?.turns ?? 0) + 1, regenStopped: e.active };
+  return { active: e.active, damageBonus: e.damageBonus, startsAtTurn: e.startsAtTurn, heroTurn: (state.combatants[0]?.turns ?? 0) + 1, regenStopped: e.active };
 }
 
 // --- descriptions for tooltips ----------------------------------------------------------------------------------
