@@ -77,6 +77,15 @@ describe('equipment doll figure', () => {
     expect(figureKey(look)).not.toEqual(figureKey(figureLook(h, max)));
   });
 
+  it('ADR 0024: a weapon taken up by the off hand is drawn in the left hand', () => {
+    const h = heroOf('templar');
+    h.inventory.equipment.offHand = null;
+    h.body.parts.armR = { hp: 0, condition: 'mangled' };
+    const look = figureLook(h, computeStats(h).stats.maxHp);
+    expect(look).toMatchObject({ mainHeld: true, mainSide: 'L' });
+    expect(heroOf('templar') && figureLook(heroOf('templar'), 100).mainSide).toBe('R');
+  });
+
   it('places held items on the grip, long hafts on the floor, unusable ones against the wall', () => {
     const grip = { x: 29, y: 137 };
     const sword = placeHeld('longsword', 24, 96, grip, 'R', true);

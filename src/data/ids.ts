@@ -970,7 +970,16 @@ export type HeroSkillId = WeaponSkillId | RuneSkillId | BasicSkillId;
  */
 export type EnemySkillId = `enemy_${string}`;
 export type TreeSkillId = `tree_${string}`;
-export type SkillId = HeroSkillId | EnemySkillId | TreeSkillId;
+export type SkillId = HeroSkillId | EnemySkillId | TreeSkillId | ImprovisedSkillId;
+
+// --- additions (sim-combat, ADR 0024 "the limb cliff"): improvised attacks --------------------------------------
+/**
+ * What a hero does with the body when the main-hand weapon cannot be used (a ruined weapon arm, a two-hander short
+ * of an arm, an empty hand): each is granted by what the body still has (rules in docs/systems/combat.md §4).
+ * Kept out of `HERO_SKILLS` / `HeroSkillId` on purpose (those are the weapon, rune and basic skills).
+ */
+export const IMPROVISED_SKILLS = ['punch', 'stump_bash', 'kick', 'headbutt', 'bite', 'shoulder_charge'] as const;
+export type ImprovisedSkillId = (typeof IMPROVISED_SKILLS)[number];
 
 /**
  * What an enemy is, for "damage vs beasts and undead", "stress to undead", phobias (`ossophobia` → undead/bone,

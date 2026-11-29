@@ -84,8 +84,13 @@ Max HP is split across parts: head 12%, torso 36%, each arm 13%, each leg 13%.
   **called shots** (bias to a part). PER raises the hero's head-hit weight.
 * Armour protects only the parts it **covers** (helmet → head, chest → torso + arms at half, gloves → arms,
   legs → legs, boots → legs at half).
-* A part at 0 HP is **mangled**: arm → items in that hand unusable (two-handers unusable); leg → −50% dodge,
+* A part at 0 HP is **mangled**: arm → items in that hand unusable and their bonuses gone; leg → −50% dodge,
   −25% speed (−35% when severed; prosthetics give part of it back), cannot flee; head or torso → **Death's Door**. Damage to a mangled limb overflows 50% to the torso.
+* **Fighting with what is left** (ADR 0024): in a fight a one-handed weapon whose arm is ruined is taken up by the
+  free other hand (−15 accuracy, ×0.8 damage), and a two-hander is swung with the one arm left that still has a
+  full grip (−10, ×0.75). Neither grip holds a stance. A hero with no usable weapon fights with the body: punch,
+  stump bash, kick, headbutt, bite, shoulder charge, by what is still there. These are blunt blows that scale with
+  Strength, and the stump and the head pay for some of them. Creatures with no working arm kick and bite.
 * **Severed**: a big hit on a mangled limb (or executioner skills) cuts it off. Permanent until the Surgeon fits a
   **prosthetic**. Gore event.
 * **Eyes**: head hits can injure/destroy an eye. One eye lost: −accuracy, −PER. Both lost: permanently **Blind**

@@ -5,7 +5,7 @@
  */
 import { HIT_LOCATION_WEIGHT } from '../../data/ids';
 import type { AfflictionId, BodyPartId, DamageType, ItemBaseId, RuneId, VirtueId, WoundId } from '../../data/ids';
-import { getAfflictionDef, getVirtueDef } from '../../data/body';
+import { PROSTHETIC_EFFECTS, getAfflictionDef, getVirtueDef } from '../../data/body';
 import { findItemBase } from '../../data/items';
 import {
   BLIND_SOURCE,
@@ -74,6 +74,25 @@ export const heroCanRun = (hero: Hero): boolean => workingLegs(hero.body) >= 1;
 /** Legs that walk: 2, 1 or 0 (a walking prosthetic counts). */
 export const heroLegs = (hero: Hero): number => workingLegs(hero.body);
 export const heroHitWeight = (part: BodyPartId): number => HIT_LOCATION_WEIGHT[part];
+
+/**
+ * What one arm can hold (sim/body's rule, per arm): `any` (whole, or a fully gripping prosthetic), `oneHanded` (a
+ * hook: a one-hander, never a two-hander), `none` (mangled, or severed without a gripping prosthetic).
+ */
+export function heroArmGrip(hero: Hero, arm: 'armL' | 'armR'): 'any' | 'oneHanded' | 'none' {
+  const c = hero.body.parts[arm].condition;
+  if (c === 'ok') return 'any';
+  const p = c === 'severed' ? hero.body.prosthetics[arm] : undefined;
+  return (p && PROSTHETIC_EFFECTS[p]?.grip) || 'none';
+}
+
+/** Does this leg walk: `ok` (fractured is fine) or severed with a walking prosthetic (sim/body's `workingLegs`). */
+export function heroLegWalks(hero: Hero, leg: 'legL' | 'legR'): boolean {
+  const c = hero.body.parts[leg].condition;
+  if (c === 'ok') return true;
+  const p = c === 'severed' ? hero.body.prosthetics[leg] : undefined;
+  return !!p && !!PROSTHETIC_EFFECTS[p]?.walks;
+}
 
 export interface HeroDamageOptions {
   maxHp: number;
