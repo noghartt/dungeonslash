@@ -114,9 +114,12 @@ the game is a single small bundle, and a cache that can serve a stale build is n
   `interrupted`. `init()` resumes any non-running context.
 * `audio.suspend()` when the page is hidden (`visibilitychange`, `pagehide`), `audio.resume()` when it is visible
   again (`visibilitychange`, `pageshow`). These record the **wish** (asleep / awake); `src/audio/sleep.ts`
-  reconciles the context with it on every `statechange`, because `context.resume()` / `suspend()` settle later: a
-  page hidden again before a pending resume lands — or a gesture's resume landing on a phone just locked — is
-  suspended the moment it arrives instead of playing on unseen. Waking resumes only a context that has run (or
+  reconciles the context with it on every `statechange` and whenever a resume / suspend it asked for settles,
+  because `context.resume()` / `suspend()` settle later — in both orders: a page hidden again before a pending
+  resume lands (or a gesture's resume landing on a phone just locked) is suspended the moment it arrives instead
+  of playing on unseen, and a page shown again before a pending suspend lands is resumed the moment that arrives
+  instead of staying silent until the next tap. The gesture path is not deferred: `init()` calls
+  `context.resume()` synchronously in the handler. Waking resumes only a context that has run (or
   that iOS interrupted); one still waiting for its first gesture is left alone, and where the browser wants a
   gesture for a resume, the next tap does it. Music and effects are unchanged.
 * The game is saved on `visibilitychange → hidden`, `pagehide` and `freeze`.
