@@ -84,8 +84,8 @@ export function buildVillageNotices(state: GameState): VillageNotice[] {
   }
 
   if (h) {
-    // 3. Untreated wounds / Death's Door
-    const untreated = h.body.wounds.filter((w) => !w.treated).length;
+    // 3. Untreated lasting wounds / Death's Door (timed conditions like deathsDoorRecovery are shown as chips)
+    const untreated = h.body.wounds.filter((w) => !w.treated && w.roomsLeft === undefined).length;
     if (h.body.deathsDoor) {
       notices.push({
         id: 'deaths-door',

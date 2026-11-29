@@ -12,7 +12,8 @@ import { heroLook, heroPortraitCanvas } from '../../render/sprites';
 import { totalHp } from '../../sim/body';
 import { computeStats, xpToNext } from '../../sim/stats';
 import type { Hero, VillageState } from '../../sim/types';
-import { Bar, Icon, Panel } from '../base';
+import { Bar, Icon, Panel, Tooltip } from '../base';
+import { heroConditions } from './conditions';
 import { debtRepayText } from './notices';
 
 export interface HeroSummaryProps {
@@ -27,8 +28,10 @@ export function HeroSummary({ hero, village, gore = 'full' }: HeroSummaryProps) 
   const maxHp = Math.max(1, computed.stats.maxHp);
   const hp = totalHp(hero.body);
   const toNext = hero.level >= MAX_LEVEL ? 0 : xpToNext(hero.level);
-  const woundsCount = hero.body.wounds.length;
-  const untreatedCount = hero.body.wounds.filter((w) => !w.treated).length;
+  const lastingWounds = hero.body.wounds.filter((w) => w.roomsLeft === undefined);
+  const woundsCount = lastingWounds.length;
+  const untreatedCount = lastingWounds.filter((w) => !w.treated).length;
+  const conditions = heroConditions(hero);
   const negTraumas = hero.mind.traumas.filter((t) => isNegativeTrauma(t)).length;
   const totalTraumas = hero.mind.traumas.length;
   const affliction = hero.mind.affliction ? getAfflictionDef(hero.mind.affliction) : null;
@@ -121,6 +124,34 @@ export function HeroSummary({ hero, village, gore = 'full' }: HeroSummaryProps) 
             Debt: {debt}g
           </span>
         )}
+        {conditions.map((c) => (
+          <Tooltip
+            key={c.key}
+            title={c.name}
+            content={
+              <div class="ds-village-cond-tip">
+                <div>{c.description}</div>
+                {c.effects.length > 0 && (
+                  <ul class="ds-village-cond-tip__effects">
+                    {c.effects.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                )}
+                {c.duration && <div class="ds-village-cond-tip__dur">{c.duration}</div>}
+              </div>
+            }
+          >
+            <span
+              class={`ds-village-chip ds-village-chip--cond ${c.positive ? 'ds-village-chip--info' : 'ds-village-chip--warn'}`}
+              data-testid={`village-condition-${c.id}`}
+              tabIndex={0}
+            >
+              {c.name}
+              {c.shortDuration ? ` (${c.shortDuration})` : ''}
+            </span>
+          </Tooltip>
+        ))}
       </div>
     </Panel>
   );

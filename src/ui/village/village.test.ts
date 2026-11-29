@@ -5,6 +5,7 @@ import { seedRng } from '../../core/rng';
 import { blankHero, emptyGameState, emptyRunCounters } from '../../sim/defaults';
 import { createItem } from '../../sim/items';
 import { BUILDING_META, STREET_ORDER, buildingAlert } from './buildings';
+import { heroConditions } from './conditions';
 import { LOCKED_HINT, SEALED_HINT, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot, toDungeonCardInfo } from './dungeons';
 import { buildVillageNotices, debtRepayText } from './notices';
 
@@ -116,6 +117,16 @@ describe('ui/village helpers', () => {
     expect(fixForWarning(byId.get('no_rations')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
     expect(fixForWarning(byId.get('no_light')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
     expect(fixForWarning(byId.get('no_backpack')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
+    expect(fixForWarning({ id: 'no_surgery_kit', text: 'No field surgery kit.', severe: false })).toEqual({
+      label: 'Apothecary',
+      kind: 'shop',
+      building: 'apothecary',
+    });
+    expect(fixForWarning({ id: 'no_field_surgery_kit', text: 'No field surgery kit.', severe: false })).toEqual({
+      label: 'Apothecary',
+      kind: 'shop',
+      building: 'apothecary',
+    });
     expect(fixForWarning(byId.get('wounded')!)).toEqual({ label: 'Surgeon', kind: 'shop', building: 'surgeon' });
     expect(fixForWarning(byId.get('afflicted')!)).toEqual({ label: 'Chapel', kind: 'shop', building: 'chapel' });
     expect(fixForWarning(byId.get('unspent_points')!)).toEqual({ label: 'Tree', kind: 'tree' });
@@ -191,5 +202,35 @@ describe('ui/village helpers', () => {
     const custom = debtRepayText(25, 150);
     expect(custom).toContain('up to 25%');
     expect(custom).toContain('Debt cannot exceed 150g.');
+  });
+
+  it('projects active timed conditions from wounds and statuses without counting them as untreated wounds (#1059)', () => {
+    const s = emptyGameState(7);
+    s.hero = blankHero({ name: 'Aldric', origin: 'templar' });
+    s.hero.body.wounds = [
+      { id: 'w_rec', type: 'deathsDoorRecovery', roomsUntreated: 0, treated: false, roomsLeft: 3 },
+    ];
+    s.hero.statuses = [{ status: 'bleed', duration: -1, stacks: 1, potency: 4, part: 'torso' }];
+
+    const conds = heroConditions(s.hero);
+    expect(conds).toHaveLength(2);
+    expect(conds[0]).toMatchObject({
+      id: 'deathsDoorRecovery',
+      name: "Death's Door Recovery",
+      duration: '3 rooms left',
+      shortDuration: '3r',
+      positive: false,
+    });
+    expect(conds[0]!.effects.length).toBeGreaterThan(0);
+    expect(conds[1]).toMatchObject({
+      id: 'bleed',
+      duration: 'Until treated',
+      positive: false,
+    });
+    expect(conds[1]!.effects.some((e) => e.includes('4'))).toBe(true);
+
+    // Timed condition alone does NOT trigger untreated-wound notices or Surgeon alerts
+    expect(buildVillageNotices(s).find((n) => n.id === 'wounds')).toBeUndefined();
+    expect(buildingAlert(s, 'surgeon')).toBeNull();
   });
 });
