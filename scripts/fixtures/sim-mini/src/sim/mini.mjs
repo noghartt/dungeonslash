@@ -30,6 +30,8 @@ export const computeStats = () => ({ stats: { maxHp: 30, scrollSlots: 0, maxEsse
 export const createBody = (maxHp) => ({ parts: Object.fromEntries(PARTS.map((p) => [p, { hp: maxHp, condition: 'ok' }])), eyes: { eyeL: 'intact', eyeR: 'intact' }, wounds: [], prosthetics: {}, deathsDoor: false });
 export const clampBody = () => {};
 
+const R7 = BUG.startsWith('r7');
+const repayOf = (debt, gain) => (!R7 || BUG === 'r7_repay_all' ? Math.min(debt, gain) : Math.min(debt, Math.ceil((gain * 50) / 100))); // repay share 50
 const nid = (state, prefix) => { const n = state.ids.next++; return prefix + n.toString(36); };
 const mkRng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const rnd = (state) => {
@@ -78,8 +80,9 @@ export function newGame(opts = {}) {
   if (BUG === 'not_implemented') { const e = new Error('not implemented: sim/stats.createHero'); e.name = 'NotImplementedError'; throw e; }
   state.rngA = (state.seed >>> 0) || 1; // RNG state is plain serialized data: a save resumes the same stream
   state.hero = createHero({ name: opts.name, origin: opts.origin }, { ids: state.ids });
-  state.village = { gold: BUG === 'poor' || BUG === 'debt_broke' ? 5 : 250, stash: grid('stash', 10, 12, null), vaultLevel: 0, pouchLevel: 0, shops: {}, unlockedDungeons: ['ossuary', 'crimson_cathedral'], progress: {} };
-  if (BUG.startsWith('debt')) state.village.debt = 30;
+  state.village = { gold: BUG === 'poor' || BUG === 'debt_broke' ? 5 : BUG.startsWith('r7') ? 30 : 250, stash: grid('stash', 10, 12, null), vaultLevel: 0, pouchLevel: 0, shops: {}, unlockedDungeons: ['ossuary', 'crimson_cathedral'], progress: {} };
+  if (BUG.startsWith('debt') || BUG === 'bank_mid_run') state.village.debt = 30;
+  if (BUG.startsWith('r7')) state.village.debt = 280;
   restock(state);
   return state;
 }
@@ -111,7 +114,7 @@ export function sell(state, shopId, itemId, count = 1) {
   const gained = Math.floor(baseOf(f.p.item).value * n * 0.4);
   f.p.item.stack -= n;
   if (f.p.item.stack === 0) f.g.items.splice(f.g.items.indexOf(f.p), 1);
-  const repay = Math.min(state.village.debt ?? 0, gained);
+  const repay = repayOf(state.village.debt ?? 0, gained);
   if (repay) state.village.debt -= repay;
   state.village.gold += gained - (BUG === 'debt_sell_bug' ? 0 : repay);
   return { ok: true, value: { gained } };
@@ -162,7 +165,7 @@ export function enterDungeon(state, dungeon) {
 }
 export function moveTo(state, roomId) {
   const run = state.run;
-  if (!run || run.status !== 'map' || !availableMoves(run.map, run.position).includes(roomId)) return { ok: false, reason: 'invalid' };
+  if (!run || run.status !== 'map' || !(availableMoves(run.map, run.position).includes(roomId) || (BUG === 'flee_refight' && run.map.nodes.find((n) => n.id === roomId)?.fled))) return { ok: false, reason: 'invalid' };
   const node = run.map.nodes.find((n) => n.id === roomId);
   node.visited = true;
   if (BUG === 'map_corrupt' && run.counters.roomsEntered === 1) run.map.nodes.find((n) => n.row === 2).next = [];
@@ -170,6 +173,10 @@ export function moveTo(state, roomId) {
   run.light = Math.max(0, run.light - 6);
   run.counters.roomsEntered++;
   run.status = 'room';
+  if ((BUG === 'entry_death' || BUG === 'entry_death_combat') && run.counters.roomsEntered === 2) { // dies ON ENTERING the second room (a lethal hidden trap): run.room is cleared by die()
+    die(state, 'trap');
+    return { ok: true, value: [{ type: 'roomEntered', nodeId: roomId, roomType: BUG === 'entry_death' ? 'boss' : 'combat' }, { type: 'died', cause: 'trap' }] };
+  }
   const room = { nodeId: roomId, type: node.type, seed: 1, variant: 0, phase: 'prompt', detail: { type: node.type }, prompt: null, combat: null, loot: null, log: [] };
   run.room = room;
   if (node.type === 'combat' || node.type === 'boss') {
@@ -194,6 +201,9 @@ export function resolveRoom(state, choiceId) {
   if (!room || room.phase !== 'prompt') return { ok: false, reason: 'invalid' };
   if (BUG === 'throw' && state.run.counters.roomsEntered >= 2) throw new Error('boom in resolveRoom');
   if (BUG === 'nan' && choiceId === 'rest') state.hero.body.parts.head.hp = NaN;
+  if (bug('stash_change') && choiceId === 'rest') state.village.stash.items.push({ x: 9, y: 11, item: item(state, 'ruby') }); // the Vault changes mid-run
+  if (BUG === 'bank_mid_run' && choiceId === 'rest') state.village.gold += 50; // the bank grows mid-run
+  if (BUG === 'debt_mid_run' && choiceId === 'rest' && (state.village.debt ?? 0) > 0) state.village.debt -= 10; // debt silently shrinks
   if (choiceId === 'open') {
     room.loot = grid('loot', 4, 3, null);
     place(room.loot, item(state, 'gold_coins', 10 + Math.floor(rnd(state) * 40)));
@@ -217,6 +227,18 @@ export function advanceCombat(state) {
   if (BUG === 'endless_fight' || (BUG === 'flaky_stuck' && games >= 2)) { cs.turn++; return { events: [{ type: 'turnStart', actor: 'hero', turn: cs.turn }], runEvents: [] }; }
   const hero = cs.combatants[0], foe = cs.combatants[1];
   cs.turn++;
+  if (BUG.startsWith('flee') && cs.turn === 2 && room.type === 'combat') { // contract-6 (R1): a successful flee slips PAST the room
+    const node = state.run.map.nodes.find((n) => n.id === room.nodeId);
+    node.visited = true;
+    if (BUG !== 'flee_not_marked') node.fled = true;
+    state.run.room = null; state.run.status = 'map';
+    if (BUG === 'flee_position') state.run.position = null;
+    if (BUG === 'flee_virtue') { state.hero.mind.stress = 0; state.hero.mind.virtue = 'stalwart'; } // the resolve test found a virtue: stress is reset
+    else if (BUG !== 'flee_no_stress') state.hero.mind.stress += 10;
+    if (BUG === 'flee_xp') state.hero.xp += 20;
+    events.push({ type: 'combatEnd', outcome: 'fled', result: { outcome: 'fled', turns: cs.turn, xp: 0, loot: [], kills: [], woundsTaken: [], stressGained: 10 } });
+    return { events, runEvents: [{ type: 'combatEnded', outcome: 'fled', fledNode: node.id }, ...(BUG === 'flee_no_stress' ? [] : BUG === 'flee_virtue' ? [{ type: 'stress', delta: -5, stress: 0, reason: 'fled' }, { type: 'virtue', virtue: 'stalwart' }] : [{ type: 'stress', delta: 10, stress: state.hero.mind.stress, reason: 'fled' }])] };
+  }
   events.push({ type: 'turnStart', actor: 'hero', turn: cs.turn });
   const dmg = 3 + Math.floor(rnd(state) * 6);
   foe.parts[0].hp = Math.max(0, foe.parts[0].hp - dmg); foe.hp = foe.parts.reduce((a, p) => a + p.hp, 0);
@@ -275,13 +297,16 @@ export function extract(state, method) {
   if (!run || run.status !== 'aftermath') return { ok: false, reason: 'invalid' };
   let gold = 0;
   for (const { g, p } of allHeroItems(state.hero)) if (p.item.baseId === 'gold_coins') { gold += p.item.stack; g.items.splice(g.items.indexOf(p), 1); }
-  const repayX = Math.min(state.village.debt ?? 0, gold);
+  const repayX = repayOf(state.village.debt ?? 0, gold);
   if (repayX) state.village.debt -= repayX;
-  state.village.gold += gold - repayX;
+  if (BUG === 'debt_forgive') state.village.debt = 0; // the debt vanishes without being paid
+  const banked = gold - repayX;
+  state.village.gold += BUG === 'bank_dupe' ? banked * 2 : banked;
+  const xEvents = [...(repayX ? [{ type: 'gold', delta: repayX, reason: 'debtRepaid', debt: state.village.debt }] : []), ...(banked ? [{ type: 'gold', delta: banked, reason: 'deposited' }] : [])];
   state.meta.extractions++;
   run.status = 'extracted'; run.ended = { outcome: 'extracted', method };
   state.lastRun = summary(state, 'extracted', gold);
-  return { ok: true, value: [] };
+  return { ok: true, value: xEvents };
 }
 export function die(state, cause) {
   const run = state.run;
@@ -291,11 +316,14 @@ export function die(state, cause) {
   hero.inventory.scrolls = [];
   if (hero.inventory.equipment.pouch) hero.inventory.equipment.pouch.contents.items = bug('death_keeps') ? hero.inventory.equipment.pouch.contents.items : hero.inventory.equipment.pouch.contents.items;
   let events = [];
-  if (BUG.startsWith('debt') && BUG !== 'debt_sell_bug') {
-    const fee = 25, paid = Math.min(state.village.gold, fee), added = fee - paid;
+  if ((BUG.startsWith('debt') && BUG !== 'debt_sell_bug') || R7) {
+    const fee = R7 ? 60 : 25;
+    const paid = R7 && BUG !== 'r7_fee_too_big' ? Math.min(fee, Math.floor((state.village.gold * 50) / 100)) : Math.min(state.village.gold, fee); // bank share 50
+    let added = fee - paid;
+    if (R7 && BUG !== 'r7_no_cap') added = Math.min(added, Math.max(0, 300 - (state.village.debt ?? 0))); // cap 300: the excess is written off
     state.village.gold -= paid; state.village.debt = (state.village.debt ?? 0) + added;
     if (BUG !== 'debt_silent') events = [{ type: 'gold', delta: BUG === 'debt_wrong' ? -10 : -paid, reason: 'deathFee', debt: state.village.debt }, ...(added ? [{ type: 'gold', delta: added, reason: 'debtAdded', debt: state.village.debt }] : [])];
-    run.deathFee = { fee, paid, added };
+    run.deathFee = { fee: paid + added, paid, added };
   }
   for (const p of PARTS) hero.body.parts[p].hp = 3;
   hero.mind.stress = 0;
@@ -307,7 +335,10 @@ export function die(state, cause) {
   if (BUG === 'bigint') state.lastRun.big = 10n;
   if (BUG === 'hidden_fn') Object.defineProperty(state, 'rngf', { value: () => 1, enumerable: false });
   if (BUG === 'undefined_prop') state.lastRun.note = undefined;
-  if (bug('stash_change')) state.village.stash.items.push({ x: 0, y: 0, item: item(state, 'ruby') });
+  // the burial kit (R4b): the Gravedigger leaves charity in the stash when the hero dies; it may only ADD
+  if (BUG === 'stash_burial') { const kit = item(state, 'ruby'); kit.charity = true; place(state.village.stash, kit); }
+  if (BUG === 'stash_burial_loot') place(state.village.stash, item(state, 'ruby')); // real loot appearing is not charity
+  if (BUG === 'stash_burial_displace') { const it = state.village.stash.items.shift(); if (!it) { const kit = item(state, 'ruby'); kit.charity = true; place(state.village.stash, kit); } else state.village.stash.items.push({ x: it.x, y: it.y, item: { ...it.item, id: it.item.id + 'x', charity: true } }); }
   return events;
 }
 export function returnToVillage(state) {
@@ -393,7 +424,7 @@ export function simulateFight(hero0, enc, seed, opts = {}) {
 export const createBot = BUG === 'no_bot' ? undefined : (seed) => ({ rng: { a: seed }, policy: {}, memory: [], steps: 0 });
 export function botStep(state, bot) {
   bot.steps++;
-  const step = (action, args, r, extra = {}) => ({ action, args, ok: r?.ok !== false, reason: r?.reason, runEvents: [], combatEvents: 0, ...extra });
+  const step = (action, args, r, extra = {}) => ({ action, args, ok: r?.ok !== false, reason: r?.reason, runEvents: r && Array.isArray(r.value) ? r.value : [], combatEvents: 0, ...extra });
   if (!state.run) return step('enterDungeon', ['ossuary'], enterDungeon(state, 'ossuary'));
   const run = state.run;
   if (run.status === 'dead' || run.status === 'extracted') return step('returnToVillage', [], returnToVillage(state));

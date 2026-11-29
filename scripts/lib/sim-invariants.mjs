@@ -195,7 +195,8 @@ export function checkGrids(state, env) {
       // (the scrolls past it are sealed) but never fall short; outside a fight only TRAILING empty slots beyond the stat are trimmed:
       // length === stat, or length > stat with an occupied last slot (empty holes before a sealed scroll are fine)
       const len = hero.inventory.scrolls?.length ?? 0;
-      const inFight = state.run?.room?.phase === 'combat';
+      const room = state.run?.room;
+      const inFight = room?.phase === 'combat' || Boolean(room?.combat && !room.combat.outcome); // a LIVE fight: the prepared list is frozen
       if (isInt(want)) {
         if (len < want) out.push(`inventory: ${len} scroll slots but the scrollSlots stat is ${want} (the array must grow to the stat)`);
         else if (!inFight && len > want && hero.inventory.scrolls[len - 1] == null) out.push(`inventory: ${len} scroll slots for a scrollSlots stat of ${want} and the last one is empty (only trailing empty slots beyond the stat are trimmed; sealed slots hold a scroll)`);
@@ -282,6 +283,12 @@ export function checkRun(state, env) {
     let errs = levelCache.get(key);
     if (!errs) { errs = env.validateLevel(map); levelCache.set(key, errs); if (levelCache.size > 50) levelCache.clear(); }
     for (const m of errs) out.push(`map: ${m}`);
+  }
+  for (const n of nodes) {
+    // contract-6 (R1 of #661): a fled node was passed — always visited, its room is gone for good; contract-9: trap knowledge lives on trap nodes
+    if (n.fled && !n.visited) out.push(`map: node ${n.id} is fled but not visited`);
+    if (n.fled && run.room?.nodeId === n.id) out.push(`run: the hero is inside the fled room ${n.id} (a fled fight is never fought again)`);
+    if (n.trapDetected && n.type !== 'trap') out.push(`map: node ${n.id} (${n.type}) has trapDetected but is not a trap room`);
   }
   if (run.previous != null && !byId.has(run.previous)) out.push(`run: previous ${run.previous} is not a node of the map`);
   for (const [node, n] of Object.entries(run.attempts ?? {})) { if (!byId.has(node)) out.push(`run: attempts for unknown node ${node}`); num(n, `attempts.${node}`, 0, undefined, true); }
@@ -384,8 +391,58 @@ export function checkDeath(before, after) {
   const collect = (item) => { keep.add(item.id); for (const p of item.contents?.items ?? []) collect(p.item); };
   if (pouchBefore) collect(pouchBefore);
   const survivors = collectItems({ hero: after.hero, village: { stash: null }, run: null });
-  for (const { item, where } of survivors) if (!keep.has(item.id)) out.push(`death: ${item.baseId}#${item.id} survived in ${where} but is not in the secure pouch`);
+  // R4b (#709): the Gravedigger's burial kit — `charity` units that were NOT there before — may be put on the naked hero when the stash is full
+  const hadBefore = new Set(collectItems({ hero: before.hero, village: { stash: null }, run: null }).map((s) => s.item.id));
+  let charityUnits = 0;
+  for (const { item, where } of survivors) {
+    if (keep.has(item.id)) continue;
+    if (item.charity && !hadBefore.has(item.id)) { charityUnits += item.stack ?? 1; continue; }
+    out.push(`death: ${item.baseId}#${item.id} survived in ${where} but is not in the secure pouch${item.charity ? ' (a charity unit that was already carried before the death)' : ' and is not burial-kit charity'}`);
+  }
+  if (charityUnits > 12) out.push(`death: ${charityUnits} charity units on the hero (a small burial kit is expected)`);
   const have = new Set(survivors.map((s) => s.item.id));
   for (const id of keep) if (!have.has(id)) out.push(`death: pouch item ${id} was lost (the secure pouch is kept)`);
+  return out;
+}
+
+/**
+ * The Gravedigger's burial kit (R4b), checked EXACTLY on the dying step across the stash and the naked hero.
+ * `kit` = Map base → units the sim may leave (the real `BURIAL_KIT` of src/sim/run/flow.ts); null = unknown (fixtures): then at most
+ * `fallbackMax` charity units in total. Rules: the stash grid keeps its shape; every item that was in the stash is still there, in the same
+ * cell and rotation, same charity flag, stack never smaller; a stack may GROW only if it is charity (charity never merges with ordinary
+ * goods); every new item is charity; per base, charity units after (stash + hero) minus charity units before (stash + the pouch the hero
+ * keeps) never exceed the kit count of that base; what the hero carries beyond the pouch must be new charity (see `checkDeath`).
+ */
+export function checkBurial(before, after, kit = null, fallbackMax = 12) {
+  const out = [];
+  const sb = before.village?.stash, sa = after.village?.stash;
+  if (!sb || !sa) return out;
+  const shape = (g) => JSON.stringify({ ...g, items: undefined });
+  if (shape(sb) !== shape(sa)) out.push('burial: the stash grid itself changed (size, id, mode, filter, owner)');
+  const nowById = new Map(sa.items.map((p) => [p.item.id, p]));
+  for (const p of sb.items) {
+    const q = nowById.get(p.item.id);
+    if (!q) { out.push(`burial: ${p.item.baseId}#${p.item.id} left the stash`); continue; }
+    const rest = (x) => JSON.stringify({ x: x.x, y: x.y, item: { ...x.item, stack: 0, contents: undefined } });
+    if (rest(q) !== rest(p) || JSON.stringify(q.item.contents) !== JSON.stringify(p.item.contents)) out.push(`burial: ${p.item.baseId}#${p.item.id} in the stash was changed (moved, rotated, re-flagged or edited)`);
+    if (q.item.stack < p.item.stack) out.push(`burial: the stack of ${p.item.baseId}#${p.item.id} shrank (${p.item.stack} → ${q.item.stack})`);
+    else if (q.item.stack > p.item.stack && !q.item.charity) out.push(`burial: the ordinary stack of ${p.item.baseId}#${p.item.id} grew ${p.item.stack} → ${q.item.stack} (only charity stacks may grow: charity never merges with ordinary goods)`);
+  }
+  const wasIds = new Set(sb.items.map((p) => p.item.id));
+  for (const p of sa.items) if (!wasIds.has(p.item.id) && !p.item.charity) out.push(`burial: new ${p.item.baseId}#${p.item.id} (×${p.item.stack}) appeared in the stash and is not charity`);
+  // per-base charity accounting over stash + hero
+  const units = (items, into) => { for (const { item } of items) if (item.charity) into[item.baseId] = (into[item.baseId] ?? 0) + (item.stack ?? 1); return into; };
+  const pouchOf = (st) => { const pouch = st.hero?.inventory?.equipment?.pouch; const list = []; const visit = (it) => { list.push({ item: it }); for (const p of it.contents?.items ?? []) visit(p.item); }; if (pouch) visit(pouch); return list; };
+  const stashItems = (st) => collectItems({ hero: null, village: { stash: st.village.stash }, run: null }).map((x) => ({ item: x.item }));
+  const heroItems = (st) => collectItems({ hero: st.hero, village: { stash: null }, run: null }).map((x) => ({ item: x.item }));
+  const b = units([...stashItems(before), ...pouchOf(before)], {});
+  const a = units([...stashItems(after), ...heroItems(after)], {});
+  let total = 0;
+  for (const base of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const d = (a[base] ?? 0) - (b[base] ?? 0);
+    if (d > 0) total += d;
+    if (kit && d > (kit.get(base) ?? 0)) out.push(`burial: ${d} charity unit(s) of ${base} added, the burial kit has ${kit.get(base) ?? 0}`);
+  }
+  if (!kit && total > fallbackMax) out.push(`burial: ${total} charity units added (a small kit is expected)`);
   return out;
 }

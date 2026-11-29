@@ -15,7 +15,7 @@ spectrograms). Rationale and design: `docs/adr/0010-verification-tooling.md`. Ev
 | `pnpm audio:check [id…]` | every track/SFX renders, is audible, not clipping, loops cleanly | `build` |
 | `pnpm sim:fuzz [--seeds N] [--seed S]` | a bot plays whole expeditions through `src/sim/run`; every call is checked against the sim invariants; seeded and deterministic | – |
 | `pnpm sim:balance [--fights N]` | hero archetypes × encounters through `simulateFight`: win rate, fight length, damage, deaths by cause vs target bands | – |
-| `pnpm sim:expeditions [--runs N]` | sim-world's bot plays first expeditions of new / veteran heroes: survival, boss reach/kill, extraction from depth 2, deaths by class (greed vs unfair) vs the `expedition-targets` bands | – |
+| `pnpm sim:expeditions [--seeds N]` | reports sim-world's `measureExpeditions` (new / veteran heroes with its bot): survival, boss reach/kill, extraction from depth 2, healthy-standard death share vs the `expedition-targets` bands | – |
 | `pnpm verify` | **the merge gate**: typecheck + test + boundaries + build + smoke ×3 + **every** e2e scenario in `scripts/scenarios/` | – |
 | `pnpm tools:selftest` | the tools themselves still pass good input and catch bad input | – |
 
@@ -81,7 +81,7 @@ moment of failure — grep it for the `data-testid` you expected). Flags: `--url
 
 Rule for UI workers: **ship one scenario per feature** with your feature, add `data-testid` to every interactive
 element, keep scenarios seeded (`?seed=N`, `t.newGame({seed})`, `t.loadState(state)` to jump into a situation).
-`pnpm verify` runs **all** scenarios in `scripts/scenarios/` (so a merge cannot hide a broken feature flow; keep each scenario fast and deterministic): `boot`, `shell-walk` (new game → village → settings → gate → dungeon, the placeholder flow while the sim is stubbed, save + reload + Continue) and every feature scenario; run one by name with `pnpm e2e <name>`. Driver helpers for the shell: `t.phase()`, `t.waitForPhase(name)`, `t.reload()`.
+`pnpm verify` runs **all** non-slow scenarios in `scripts/scenarios/` (a scenario exporting `slow = true` is skipped by default; `pnpm e2e --slow | --only-slow | <name>` runs it) (so a merge cannot hide a broken feature flow; keep each scenario fast and deterministic): `boot`, `playthrough` (the whole loop as a player: shop → Gate → Ossuary → every room, fights through the real battle scene at 4× → boss/death/extraction → sell + treat → a second expedition; asserts the run and battle HUDs equal the state at checkpoints and no `__ds.errors`; `PLAYTHROUGH_SEED` / `PLAYTHROUGH_ORIGIN` soak other games), `shell-walk` (new game → village → settings → gate → dungeon, the placeholder flow while the sim is stubbed, save + reload + Continue) and every feature scenario; run one by name with `pnpm e2e <name>`. Driver helpers for the shell: `t.phase()`, `t.waitForPhase(name)`, `t.reload()`.
 
 ## `pnpm art:check [group…]`
 
@@ -146,7 +146,7 @@ default 6), `--max-steps` (budget per expedition), `--no-determinism`, `--out`. 
 random tree picks dies at the first bosses, so the interesting flows (aftermath, descend, endless depths) need a stronger bot:
 `--lifeline` (heal to full between rooms through sim/body; the *diver* persona always does), `--attrs N` (add N to every base
 attribute before the first expedition: `--attrs 40` reaches depth 8–10 and ≈90 % extractions), `--hero-level L` (grantXp).
-`--bot sim` drives sim-world's `botStep` instead of this tool's bot, under the same invariants. `--allow-shared-refs` is a
+`--bot sim` drives sim-world's `botStep` instead of this tool's bot, under the same invariants. `--r7 auto|on|off` controls the R7 debt rules (bank share on death, repay share of every gain, `DEBT_CAP`), whose constants are READ from `src/data/ids.ts`: `auto` (default) enforces them as soon as `src/sim` uses the constants. `--allow-shared-refs` is a
 triage switch: objects shared between two places of the state are tolerated (cycles never are) so that deeper bugs show
 while a known aliasing bug is being fixed. With several failures the tool prints **failure classes** (same kind and message
 shape, with example seeds) so one bug is one line. Typical deep soak:
@@ -172,8 +172,10 @@ rations/torches/bandages with `village.buy`, `sell`, services, vault/pouch upgra
 | combat | HP within part max, Σ parts = HP, gauge/essence/cooldowns in range, **hero combatant mirrored into `hero.body` / `hero.mind`**, event stream well-formed (one `combatStart`, no action by the dead, one `combatEnd`, finite amounts) |
 | `ok:false` | a failed action must leave the state **byte-identical** |
 | item conservation | pure inventory moves (`moveItem`, `quickMove`, `equip`, `rotate`, `splitStack`, …) change no base-id count; `buy`/`sell` change exactly the bought/sold count and gold by exactly `paid`/`gained`; `useItem` never creates items |
-| run isolation | stash and shops are frozen during an expedition; banked gold and `village.debt` change only as the run events say: extraction/return deposit coins (paying the debt first), a death takes the Gravedigger's fee from the bank (`gold` event `deathFee`) and adds the unpaid part to the debt (`debtAdded`); `lastRun.deathFee = feePaid + debtAdded`; village sales repay the debt before they raise the bank |
-| death | after death only the secure pouch and its contents remain of the carried/equipped items |
+| run isolation | stash and shops are frozen during an expedition (the one exception: on the dying step the Gravedigger's burial kit — `BURIAL_KIT` of src/sim/run/flow.ts, read by the tool — may appear, checked EXACTLY by `checkBurial` over the stash and the naked hero: per base, charity units added ≤ the kit's count; every new item charity; the stash grid header unchanged; every old stash item still there, same cell, same flags, stack never smaller; only charity stacks may grow, an ordinary stack never does); banked gold and `village.debt` are reconciled EXACTLY per step: an ordinary step changes neither; the dying step lowers the bank by the `deathFee` events and raises the debt by `debtAdded`; the extracting step (and the return home, which also banks a dead hero's secure-pouch coins) raises the bank by the `deposited` events and lowers the debt by `debtRepaid`, and never creates money (bank gain + debt repaid ≤ coins that left the bags); `lastRun.deathFee = feePaid + debtAdded`; village sales repay the debt before they raise the bank |
+| flee (contract-6, R1 of #661) | a successful flee slips PAST the room: the node is `fled` **and** `visited`, `run.position` stays on it, `run.room` cleared, status `map`, no XP granted, a `stress` event with reason `fled` (> 0), a fled node is never enterable again (the bot asks; the sim must refuse and change nothing), no hero inside a fled room; a death by the retreat's own stress is judged by the death rules instead |
+| map flags | `fled` without `visited`, `trapDetected` on a non-trap node, and trap knowledge that disappears within a level (contract-9) are violations |
+| death | after death only the secure pouch and its contents remain of the carried/equipped items, plus NEW `charity: true` burial-kit units on the naked hero when the stash is full (≤ 12; a survivor that is not charity, or a charity unit that existed before the death, is a violation) |
 | no stuck state | per-expedition action budget, a fight may not outlive 700 actions, `moveTo`/`resolveRoom`/`leaveRoom`/`advanceCombat` that leave the state unchanged 4× in a row, a room with no enabled choice where `leaveRoom` fails, status `map` without `availableMoves` |
 | determinism | every seed is played twice; the per-step state hashes must be identical (reports the first diverging step and action) |
 
@@ -186,11 +188,11 @@ yet (the contract stubs throw): it prints `area not implemented: sim/<area>.<fn>
 
 ## `pnpm sim:balance [--fights N]`
 
-Matrix of hero **archetypes** (`scripts/lib/sim-archetypes.mjs`: 4 origins × tiers `starter` (origin kit, L1), `l4` (level 4 + shop
+Matrix of hero **archetypes** (`scripts/lib/sim-archetypes.mjs`: 4 origins × tiers `starter` (origin kit, L1), `l2` (level 2 + supplies), `l4` (level 4 + shop
 supplies = sim-combat's `challenger`), `l8`, `l12` (the challenger levelled with `stats.grantXp`, points spent on seeded random
 allocatable tree nodes, gear = the kit's base ids regenerated with `items.generateItem` at the tier's ilvl/rarity); `starter`/
 `challenger` come from `src/sim/combat/balance.ts` — the builders the bands are written for — with a generic fallback) × **encounters** (every fight index rolls its own encounter — `dungeon.rollEncounter`, so the table weights hold — and all archetypes face the same rolls; until sim-world's lands, the weighted `data/enemies` tables instantiated at the depth) run through `combat.simulateFight(hero, encounter, seed, {keepEvents: true})`.
-Flags: `--fights N` per cell (default 100), `--depths 1,2,3`, `--tiers`, `--origins`, `--kinds
+Flags: `--fights N` per cell (default 100), `--heroes K` (heroes built per origin × tier with different tree picks / gear rolls, fights spread over them; default 6 — levelled tiers vary, `starter`/`l4` are deterministic and collapse to one), `--depths 1,2,3`, `--tiers`, `--origins`, `--kinds
 combat,elite,boss`, `--dungeons`, `--light` (80), `--max-turns` (500), `--detail` (every cell), `--strict`, `--seed`.
 
 The table aggregates over the 4 origins (one row per tier × dungeon × depth × kind): **win** (and the min–max range across origins), mean/p90 **turns**
@@ -212,39 +214,31 @@ event-stream violations, bad hero state after a fight (NaN, HP out of range, `va
 input hero, a replayed fight (every 25th) that differs, an exception. Band deviations are warnings (`--strict` fails on
 them): balance is a judgement, not a gate. Exit 3 = area not implemented, as for `sim:fuzz`.
 
-## `pnpm sim:expeditions [--runs N]`
+## `pnpm sim:expeditions [--seeds N]`
 
-The expedition-level yardstick (per-fight balance is `sim:balance`): **sim-world's bot** (`createBot`/`botStep`, default policy,
-depth limit 1 for `first`, 2 for `veteran`, override with `--policy '{"maxDepth":2,…}'`) plays the *first expedition* of a hero —
-buying supplies from the starting gold, entering the Ossuary, … until it is back in the village — for `--runs` seeds per scenario ×
-origin (default 100 → 800 expeditions in ≈ 20 s; `--expeditions K` plays K in a row with the same hero). Scenarios
-(`--scenarios first,veteran`, aliases `fresh`/`l4`): `first` = a new hero with its kit; `veteran` = level 4, one tier of gear
-(ilvl-2 magic), +300 gold; `l8`, `l12` = the `sim:balance` recipes inside a real `GameState`. Reported per scenario (and per origin):
+The expedition-level yardstick (per-fight balance is `sim:balance`) is a **reporter of one measurement**: sim-world's
+`measureExpeditions` (`src/sim/run/expeditions.ts`) — its bot, its veteran builder (`makeVeteran`: level 4, one gear tier, +300 gold,
+depth limit 2) and its death classification live THERE, so there is a single number (ruling #914; the old per-run CLI with its own
+`advanceHero` veteran and classifier is gone). The tool runs the scenarios `first` (a new hero, depth limit 1) and `veteran`
+(`--scenarios first,veteran`, aliases `fresh`/`l4`) for `--seeds N` expeditions each (default 640, spread over the four origins; `--runs M`
+= M per origin), prints survived / reached boss / killed boss / depth 2 / extracted from d2 / deaths with the healthy-standard share /
+per-origin survival and boss kills / death causes and rooms, and compares them with the bands.
 
-| column | meaning |
-|---|---|
-| survived | extracted by any means (boss aftermath, exit room, return bell) |
-| reached boss / killed boss | entered the depth-1 boss room / the first boss was killed (`counters.bossesKilled > 0`) |
-| depth 2 / extracted from d2 | got to depth ≥ 2 / extracted after depth ≥ 2 |
-| deaths by class | **greed**: entered the fatal room below 50 % HP, starving or at light < 20 · **hurt**: standard room entered at 50–70 % HP · **boss** · **elite** · **healthy**: died in a *standard* room entered with ≥ 70 % HP (the "unfair" kind) · **hazard**: trap/event/curio… |
-
-**Bands**: the ```expedition-targets block of `docs/systems/world.md` (sim-world's "Expedition targets"; same shape and metric names
-as its `measureExpeditions`), else the brief's defaults:
+**Bands**: the ```expedition-targets block of `docs/systems/world.md` (the definitions of "healthy" and the classes are in its §8), else
+the brief's defaults. Shape and metric names are those of `measureExpeditions`:
 
 ````
 ```expedition-targets
-[{"scenario": "first", "survived": [0.55, 0.65], "reachedBoss": [0.45, 0.55], "killedBoss": [0.25, 0.35], "healthyStandardDeathShare": [0, 0.25]},
- {"scenario": "veteran", "killedBoss": [0.5, 0.6], "extractedFromDepth2": [0.05, 1], "healthyStandardDeathShare": [0, 0.25]}]
+[{"scenario": "first", "survived": [0.55, 0.7], "reachedBoss": [0.55, 0.65], "killedBoss": [0.25, 0.35], "healthyStandardDeathShare": [0, 0.25]},
+ {"scenario": "veteran", "killedBoss": [0.45, 0.6], "extractedFromDepth2": [0.1, 0.2], "healthyStandardDeathShare": [0, 0.25]}]
 ```
 ````
 
-Metrics: `survived reachedBoss killedBoss reachedDepth2 extractedFromDepth2 greedDeathShare healthyStandardDeathShare` (fractions of the
-scenario's first expeditions; the death shares are fractions of deaths); `tier`/`survive`/`killBoss`/… are accepted aliases. Out-of-band
-metrics are warnings (`--strict` fails; the gate does not use it until balance pass 2 has landed); errors (exit 1): a bot expedition
-over `--max-steps` actions ("stuck"), a bot that reports `stuck`, an exception, and with `--check` any invariant violation of
-`sim:fuzz` after any step. Exit 3 = not implemented. `artifacts/sim/expeditions.json` keeps every expedition (outcome, depth, death
-class, cause, entry condition). This tool measures independently of `measureExpeditions` (src/sim/run/expeditions.ts, used by
-sim-world's bench): the two should agree within sampling noise — a persistent gap means one of them is wrong.
+Metrics: `survived reachedBoss killedBoss reachedDepth2 extractedFromDepth2 healthyStandardDeathShare` (old names `tier`, `survive`,
+`killBoss`… are accepted; `greedDeathShare` is no longer measured here). Out-of-band metrics are warnings (`--strict` fails); stuck
+expeditions are errors; exit 3 = not implemented; exit 2 = usage, or a sim without `measureExpeditions`. Try other bots with
+`--policy '{"greed":1}'`. `artifacts/sim/expeditions.json` keeps the summary. The independent oracle of the bot's play is `sim:fuzz --bot sim`
+(invariants after every step).
 
 ## `pnpm verify`
 
