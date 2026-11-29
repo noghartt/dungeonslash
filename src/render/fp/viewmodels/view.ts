@@ -18,7 +18,7 @@ import { DEFAULT_LOOK, POSE, blendPose, drawArm, drawForearm, drawHand, drawUppe
 import { RAMP, fbm2, glowRamp, line, mat, rep } from './mats';
 import { drawBandageRoll, drawBomb, drawScroll, drawThrowingKnife, drawVial, modelFor, type Carry, type ModelMarks, type ModelSpec } from './models';
 import { TAG_ENCHANT } from './parts';
-import { CLIPS, IDLE, VIEW_ANIMS, VIEW_FPS, type ArmPose, type ClipCtx, type FramePlan, type PropKind, type ViewAnimId } from './poses';
+import { CLIPS, FIGHT, IDLE, VIEW_ANIMS, VIEW_FPS, type ArmPose, type ClipCtx, type FramePlan, type PropKind, type ViewAnimId } from './poses';
 import { KEY_LIGHT, Solid, type Mat, type SolidLight, type V3, add, chain, cross, euler, norm, scale, sub, translate, xf, xfDir } from './solid';
 
 export interface ViewModelFrame {
@@ -99,6 +99,13 @@ export interface HeroViewOptions {
   sway?: { dx: number; dy: number };
   /** lift the hands by this many px (a HUD deck covers the bottom of the frame) */
   raise?: number;
+  /**
+   * 'fight': the low guard of a battle (hands in the bottom corners, weapons foreshortened down the hall, the
+   * enemy lanes clear; they rise only for a clip). Default 'explore': the larger carry of the rooms.
+   */
+  stance?: 'explore' | 'fight';
+  /** y of the lowest visible row (the top of a HUD deck): the hands are lifted to sit on it. Default: the frame's bottom. */
+  floor?: number;
   /** scene clock for the idle sway and flames (default: tMs) */
   sceneMs?: number;
   /** light meter 0..100: at 0 nothing burns; the view model dims a little with it */
@@ -239,6 +246,7 @@ interface SideIn {
   particles: boolean;
   key: SolidLight;
   frame: Frame;
+  open: number;
 }
 
 function thingFrameOf(spec: ModelSpec | null, pose: ArmPose, propRg: number | null): { H: Mat; W: Mat; rg: number | null } {
@@ -285,7 +293,7 @@ function drawSide(i: SideIn): SideOut {
   let marks: ModelMarks = {};
   const lit = i.light > 0;
   if (!stump && look.state !== 'mangled') {
-    if (spec && item) marks = spec.draw({ s, W, item, tMs: i.sceneMs, lit: lit && item.lit, charge: plan.chargeSide === side ? plan.charge : 0, fired: plan.fired });
+    if (spec && item) marks = spec.draw({ s, W, item, tMs: i.sceneMs, lit: lit && item.lit, charge: plan.chargeSide === side ? plan.charge : 0, fired: plan.fired, open: i.open });
     else if (prop) {
       switch (prop.kind) {
         case 'vial':
@@ -329,7 +337,7 @@ function drawSide(i: SideIn): SideOut {
   const pxPerCm = (p: V3): number => s.f / Math.max(6, xf(W, p)[2]);
 
   // the smear of a swing: the striking line swept from the previous cel's pose to this one
-  if ((plan.smear === side || plan.smear === 'both') && i.prev) {
+  if ((plan.smear === side || plan.smear === 'both') && i.prev && !stump) {
     const prevPose = side === 'main' ? i.prev.main : i.prev.off;
     const full: readonly [V3, V3] = marks.edge ?? (stump ? [[0, -20, 0], [0, -14, 0]] : [[0, -1, 0], [0, 6, 0]]);
     // the crescent is left by a short piece of the striking line: the tip when it stays in frame, else the
@@ -757,13 +765,13 @@ function drawTeeth(ap: HeroAppearance, k: number, impact: boolean, fr: Frame): V
 }
 
 /** A lantern hung on the belt, low in the off-hand corner (no arm). */
-function drawBeltLantern(ap: HeroAppearance, sceneMs: number, light: number, key: SolidLight, sway: V3, fr: Frame): { layer: ViewModelFrame | null; light: ViewLight | null } {
+function drawBeltLantern(ap: HeroAppearance, sceneMs: number, light: number, key: SolidLight, sway: V3, fr: Frame, raise = 0): { layer: ViewModelFrame | null; light: ViewLight | null } {
   const item = ap.light.item;
   if (!item) return { layer: null, light: null };
   const s = takeSolid(fr).begin();
   s.mirror = true;
   const z = 44;
-  const W = chain(translate(21 + sway[0] + (fr.ax * z) / FP_FOCAL, -8.5 + sway[1] - (fr.ay * z) / FP_FOCAL, z), euler(0, 0, 0));
+  const W = chain(translate(21 + sway[0] + (fr.ax * z) / FP_FOCAL, -8.5 + sway[1] - ((fr.ay - raise) * z) / FP_FOCAL, z), euler(0, 0, 0));
   // a hook and strap from above the frame's corner
   s.part();
   s.ribbon(W, mat(RAMP.leather, { paint: (p) => {
@@ -771,7 +779,7 @@ function drawBeltLantern(ap: HeroAppearance, sceneMs: number, light: number, key
     if (rep(p.v, 2.2) < 0.4 && Math.abs(p.u) < 0.3) p.l += 0.3;
   } }), [[6, -40, -6], [3, -14, -2], [0.6, 0.6, 0]], 2.2);
   const spec = modelFor(item);
-  const marks = spec.draw({ s, W, item, tMs: sceneMs, lit: light > 0, charge: 0, fired: 0 });
+  const marks = spec.draw({ s, W, item, tMs: sceneMs, lit: light > 0, charge: 0, fired: 0, open: 1 });
   const res = s.resolve(key);
   inkOutline(res.buf, res.tag, res.emissive, s.dirtyBox());
   dim(res.buf, res.emissive, light);
@@ -836,13 +844,14 @@ export function actingSide(ap: HeroAppearance, anim: ViewAnimId, forced?: 'main'
 }
 
 /** The idle pose of both arms for this hero (authored for the right side; the off arm is drawn mirrored). */
-export function idlePoses(ap: HeroAppearance): { main: ArmPose; off: ArmPose; mainCarry: Carry | 'empty' | 'stump'; offCarry: Carry | 'empty' | 'stump' } {
+export function idlePoses(ap: HeroAppearance, stance: 'explore' | 'fight' = 'explore'): { main: ArmPose; off: ArmPose; mainCarry: Carry | 'empty' | 'stump'; offCarry: Carry | 'empty' | 'stump' } {
   const mainCarry = carryOf(ap.main, ap.arms.main);
   const offCarry = carryOf(ap.off, ap.arms.off);
-  let main = IDLE[mainCarry];
-  let off = IDLE[offCarry];
-  const mn = ap.main ? modelFor(ap.main).nudge : undefined;
-  const on = ap.off ? modelFor(ap.off).nudge : undefined;
+  const table = stance === 'fight' ? FIGHT : IDLE;
+  let main = table[mainCarry];
+  let off = table[offCarry];
+  const mn = stance === 'fight' ? undefined : ap.main ? modelFor(ap.main).nudge : undefined;
+  const on = stance === 'fight' ? undefined : ap.off ? modelFor(ap.off).nudge : undefined;
   if (mn) main = { ...main, at: add(main.at, mn) };
   if (on) off = { ...off, at: add(off.at, on) };
   // a mangled arm hangs
@@ -903,12 +912,13 @@ export function renderHeroView(ap: HeroAppearance, o: HeroViewOptions): HeroView
   const fr: Frame = { w: fw, h: fh, cy, ax: (fw - FP_W) / 2, ay: fh - FP_H - (cy - HORIZON_Y) };
   const swx = Math.round(o.sway?.dx ?? 0);
   const swy = Math.round(o.sway?.dy ?? 0);
-  const raise = Math.round(o.raise ?? 0);
-  const key = `${signature(ap)}|${anim}|${f}|${cel}|${Math.round(light)}|${side}|${element ?? ''}|${prop ?? ''}|${o.particles === false ? 0 : 1}|${flashOn ? 1 : 0}|${fw}x${fh}:${cy}|${swx},${swy},${raise}`;
+  const stance = o.stance ?? 'explore';
+  const raise = Math.round(Math.max(o.raise ?? 0, o.floor !== undefined ? fh - o.floor : 0));
+  const key = `${signature(ap)}|${anim}|${f}|${cel}|${Math.round(light)}|${side}|${element ?? ''}|${prop ?? ''}|${o.particles === false ? 0 : 1}|${flashOn ? 1 : 0}|${fw}x${fh}:${cy}|${swx},${swy},${raise}|${stance}`;
   const hit = cache.get(key);
   if (hit) return settled === hit.settled ? hit : { ...hit, settled };
 
-  const ip = idlePoses(ap);
+  const ip = idlePoses(ap, stance);
   // breath (a slow figure of eight, 1–2 px) and the mind's tremor
   const a = (cel / 40) * Math.PI * 2;
   const tremor = ap.mind.tremor;
@@ -948,9 +958,11 @@ export function renderHeroView(ap: HeroAppearance, o: HeroViewOptions): HeroView
 
   const out: HeroViewFrame = { layers: [], lights: [], emitters: [], events: { impact: plan.impact, release: null }, camera: plan.camera, settled };
   const particles = o.particles !== false;
-  const common = { ap, plan, prev, cel, sceneMs, light, particles, key: KEY_LIGHT, frame: fr };
+  // in the low guard a book is carried nearly shut; it falls open for a cast
+  const open = stance === 'fight' && anim !== 'cast' ? 0.14 : 1;
+  const common = { ap, plan, prev, cel, sceneMs, light, particles, key: KEY_LIGHT, frame: fr, open };
   if (ap.light.kind === 'belt_lantern' && (ap.twoHanded || !ap.off)) {
-    const b = drawBeltLantern(ap, sceneMs, light, KEY_LIGHT, swayO, fr);
+    const b = drawBeltLantern(ap, sceneMs, light, KEY_LIGHT, swayO, fr, raise);
     if (b.layer) out.layers.push(b.layer);
     if (b.light) out.lights.push(b.light);
   }

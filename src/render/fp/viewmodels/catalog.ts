@@ -216,6 +216,55 @@ halves(
   true,
 );
 
+// ---- the fighting stance at the game's frame (640 × 360, HUD deck from y 290): lanes stay clear ---------------------
+
+const GAME_W = 640;
+const GAME_H = 360;
+const DECK_Y = 290;
+function gameFrame(ap: HeroAppearance, o: HeroViewOptions): PixelBuffer {
+  const b = new PixelBuffer(GAME_W, GAME_H).clear(N[1]!);
+  for (let y = 172; y < GAME_H; y++) b.hline(0, GAME_W - 1, y, y % 3 ? N[1]! : N[2]!);
+  b.fillEllipse(GAME_W / 2 - 34, 152, 68, 40, PAL.rust[1]!);
+  // enemy lanes (between the dotted lines) and the line the idle weapon stays under
+  for (let y = 0; y < DECK_Y; y += 4) {
+    b.set(150, y, PAL.stone[5]!);
+    b.set(470, y, PAL.stone[5]!);
+  }
+  for (let x = 0; x < GAME_W; x += 4) b.set(x, 230, PAL.stone[5]!);
+  blitHeroView(b, renderHeroView(ap, { ...o, frameW: GAME_W, frameH: GAME_H, horizonY: 172, stance: 'fight', floor: DECK_Y }));
+  b.fillRect(0, DECK_Y, GAME_W, GAME_H - DECK_Y, PAL.stone[2]!);
+  b.hline(0, GAME_W - 1, DECK_Y, PAL.stone[5]!);
+  drawText(b, 'HUD DECK', 6, DECK_Y + 6, PAL.stone[6]!);
+  return b;
+}
+for (const origin of ORIGINS) {
+  entries.push({ group: viewmodels, id: `fight_stance_${origin}`, w: GAME_W, h: GAME_H, scale: 2, animated: true, label: `${origin}: low guard in a fight at the game frame (640×360, deck at y 290): hands in the corners, enemy lanes (dotted) clear`, draw: (ctx, t) => putBuffer(ctx, gameFrame(sampleAppearance({ origin }), { anim: 'idle', tMs: t })) });
+}
+for (const [id, anim, hero] of [
+  ['fight_slash_templar', 'slash', { origin: 'templar' }],
+  ['fight_cast_occultist', 'cast', { origin: 'occultist' }],
+  ['fight_block_templar', 'block', { origin: 'templar' }],
+  ['fight_smash_gravedigger', 'smash', { origin: 'gravedigger' }],
+] as const) {
+  const fs = anim === 'cast' ? [0, 3, 5, 6, 7, 9] : [0, 1, 2, 3, 5, 7];
+  entries.push({
+    group: animations,
+    id: `${id}_strip`,
+    w: GAME_W * 3,
+    h: GAME_H * 2,
+    scale: 1,
+    label: `${anim} from the low guard at the game frame: frames ${fs.join(', ')}`,
+    draw(ctx) {
+      const out = new PixelBuffer(GAME_W * 3, GAME_H * 2);
+      fs.forEach((f, i) => {
+        out.blit(gameFrame(sampleAppearance(hero), { anim, tMs: f * 100 }), (i % 3) * GAME_W, Math.floor(i / 3) * GAME_H);
+        drawText(out, String(f), (i % 3) * GAME_W + 4, Math.floor(i / 3) * GAME_H + 4, PAL.bone[4]!);
+      });
+      putBuffer(ctx, out);
+    },
+  });
+}
+
 // ---- animations: a frame strip and a playing loop each ------------------------------------------------------------
 
 interface AnimDemo {

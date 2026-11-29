@@ -723,8 +723,10 @@ function sleeveMaterial(look: ArmLook, lenCm: number): { m: Material; r0: number
       // soaked from the cut back: solid at the edge, breaking into runs
       const d = look.cutAt - p.v;
       const n = fbm2(p.u * 0.7, p.v * 0.25, look.seed + 19, 3);
-      if (d > 2.5 + n * 9) return false;
-      p.ramp = d < 1.5 + n * 3 ? RAMP.blood : RAMP.driedBlood;
+      // the soak stays in the torn cuff band; below it only a few thin dark runs
+      const runs = d < 9 && fbm2(p.u * 1.6, 2, look.seed + 23, 2) > 0.66;
+      if (d > 1.2 + n * 3.2 && !runs) return false;
+      p.ramp = d < 1 + n * 2 ? RAMP.blood : RAMP.driedBlood;
       p.l = p.l * 0.85 + (d < 1 ? 0.12 : 0);
       if (d < 2.2 && p.l > 0.62 && hash3(p.sx, p.sy >> 1, look.seed) % 13 === 0) p.color = PAL.blood[7]!;
       return true;

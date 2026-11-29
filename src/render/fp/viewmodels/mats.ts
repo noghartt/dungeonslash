@@ -48,7 +48,7 @@ export const RAMP = {
   deadFlesh: r('night.1', 'stone.3', 'flesh.0', 'flesh.1', 'stone.7', 'flesh.3'),
   meat: r('blood.0', 'blood.1', 'blood.2', 'flesh.1', 'blood.4', 'flesh.2'),
   linen: r('stone.2', 'bone.0', 'bone.1', 'bone.2', 'bone.3', 'bone.4', 'bone.5'),
-  dirtyLinen: r('stone.2', 'bone.0', 'bone.1', 'bone.2', 'bone.3', 'bone.4'),
+  dirtyLinen: r('night.1', 'stone.2', 'bone.0', 'bone.1', 'bone.2', 'bone.3'),
   canvas: r('night.0', 'rust.0', 'rust.1', 'bone.1', 'bone.2', 'bone.3'),
   wool: r('night.0', 'night.1', 'stone.1', 'stone.2', 'stone.3', 'stone.4', 'stone.5'),
   coat: r('night.0', 'night.1', 'night.2', 'stone.2', 'stone.3', 'stone.4'),
