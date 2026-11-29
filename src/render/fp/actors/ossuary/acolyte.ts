@@ -35,7 +35,7 @@ function wool(s: number): number {
 
 /** The skirt's wool a step darker so the glowing hand and the candle carry the figure. */
 function woolLow(s: number): number {
-  return s > 0.7 ? S[5]! : s > 0.1 ? S[4]! : s > -0.4 ? V[1]! : S[2]!;
+  return s > 0.7 ? S[4]! : s > 0.1 ? S[3]! : s > -0.4 ? V[1]! : S[1]!;
 }
 
 /** Pale living skin in the hood's shadow: flesh 1–4. */
