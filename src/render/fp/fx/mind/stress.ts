@@ -31,10 +31,13 @@ const THROB = (() => {
   return t;
 })();
 
+/** Felt stress (0..2) from which bright edges start to split (stress 160). */
+export const JITTER_FROM = 1.6;
+
 /**
  * Stress: the view closes in. A dark tunnel with an organic, lobed edge tightens as stress climbs and squeezes
- * on every heartbeat; colour drains from the outer ring inward (weak hues first); bright edges split into a
- * violet and a teal fringe (a palette-safe chromatic jitter), wider on the beat.
+ * on every heartbeat; colour drains from the outer ring inward (weak hues first); from stress 160 bright edges at
+ * the sides of the view split into a violet and a teal fringe (a palette-safe chromatic jitter), wider on the beat.
  */
 export function stressFx(fx: Fx): void {
   const { f, w, h } = fx;
@@ -50,8 +53,9 @@ export function stressFx(fx: Fx): void {
     const top = Math.min(3, 0.75 + (s - 0.3) * 2.6);
     f.radial({ ...shape, ragged: 0.08 }, (d) => clamp01((d - r0 + 0.42) * 2.6) * top, DRAIN);
   }
-  if (fx.on('stress_jitter') && s >= 0.7) {
-    f.fringe(tint('violet', 6, 5), tint('teal', 0, 5), (s - 0.55) * (0.9 + beat * 1.8), 58);
+  if (fx.on('stress_jitter') && s >= JITTER_FROM) {
+    // only near the heart attack, and only at the sides of the view: the middle stays crisp
+    f.fringe(tint('violet', 6, 5), tint('teal', 0, 5), 0.65 - 0.12 * beat - 0.2 * (s - JITTER_FROM), 58);
   }
   if (fx.on('stress_vignette')) {
     // dim → bruise → ink within about 30 px, then a solid mass
