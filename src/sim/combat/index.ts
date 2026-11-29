@@ -426,7 +426,8 @@ export function escalation(state: CombatState): { active: boolean; damageBonus: 
 
 export { describeSkill, describeSpell } from './describe';
 // ADR 0024: what a body without a usable weapon still does (renderers and the UI may ask).
-export { improvisedSkills, isDisarmed, mainGrip } from './improvised';
+export { improvisedSkills, isDisarmed, mainGrip, oneArmFor } from './improvised';
+export { OFF_HAND_GRIP, ONE_ARM_GRIP } from './tuning';
 /** The hero level a depth is tuned for (ruling #958); defined once, in data/enemies. */
 export { tunedLevel } from '../../data/enemies';
 export type { ActionDescription, DescriptionLine } from './describe';
