@@ -86,6 +86,12 @@ describe('stacking on the run loot paths', () => {
     const r2 = ok(buy(state, 'apothecary', offer.item.id, 1, { kind: 'grid', gridId: at.gridId, x: at.x, y: at.y }));
     expect(r2.paid).toBeGreaterThan(0);
     expect(rest.stack).toBe(3);
+    // bought onto a nearly full stack: it fills up and the rest splits off elsewhere instead of failing
+    const r3 = ok(buy(state, 'apothecary', offer.item.id, 4, { kind: 'grid', gridId: at.gridId, x: at.x, y: at.y }));
+    expect(r3.paid).toBeGreaterThan(0);
+    expect(rest.stack).toBe(5);
+    expect(units(carriedOf(state, 'bandage'))).toBe(12);
+    expect(carriedOf(state, 'bandage').every((i) => i.stack <= 5)).toBe(true);
   });
 
   it('a peddler purchase merges with the carried stack and counts as found units', () => {

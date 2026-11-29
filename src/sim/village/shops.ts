@@ -249,8 +249,16 @@ function placeBought(state: GameState, shopId: ShopId, item: ItemInstance, targe
     if (!check.ok) return fail(check.reason ?? 'invalid');
     const r = placeInGrid(grid, item, target.x, target.y, target.rotated);
     if (!r.ok) return r as Result<never>;
+    if (r.value.merged && check.mergeInto) {
+      // the stack under the cursor took what it could: the rest (still `item`, `stack` = leftover) is stowed like
+      // an untargeted buy, so buying onto a nearly full stack splits instead of failing
+      if (r.value.leftover > 0) {
+        const rest = placeBought(state, shopId, item);
+        if (!rest.ok) return fail('no_space', 'not all of it fits');
+      }
+      return ok(check.mergeInto);
+    }
     if (r.value.leftover > 0) return fail('no_space', 'not all of it fits there');
-    if (r.value.merged && check.mergeInto) return ok(check.mergeInto);
     return resolve({ kind: 'grid', gridId: target.gridId, x: target.x, y: target.y });
   }
   const stowed = stow(state.hero!, item);

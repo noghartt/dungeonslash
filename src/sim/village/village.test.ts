@@ -256,19 +256,19 @@ describe('village', () => {
     expect(countItems(state.hero!, 'gold_coins')).toBe(0);
   });
 
-  it('a buy must land whole: partial merges are refused, full merges return the stack id', () => {
+  it('a buy onto a nearly full stack fills it and splits the rest off; the result names the stack', () => {
     state.village.gold = 1000;
     const offer = getShopState(state, 'apothecary')!.offers.find((o) => o.item.baseId === 'bandage')!;
-    // a bandage stack of 4 in the stash (max 5): buying 2 onto it would overflow
+    // a bandage stack of 4 in the stash (max 5): buying 2 onto it tops it up and the 2nd unit lands elsewhere
     const stack = createItem('bandage', ctxOf(state), { count: 4 });
     autoPlace(state.village.stash, stack);
     const at = state.village.stash.items.find((p) => p.item.id === stack.id)!;
-    const before = JSON.stringify(state);
-    expect(buy(state, 'apothecary', offer.item.id, 2, { kind: 'grid', gridId: 'stash', x: at.x, y: at.y })).toMatchObject({ ok: false });
-    expect(JSON.stringify(state)).toBe(before);
-    const r = buy(state, 'apothecary', offer.item.id, 1, { kind: 'grid', gridId: 'stash', x: at.x, y: at.y });
+    const allBandages = () => [...state.village.stash.items.map((p) => p.item), ...carriedItems(state.hero!)].filter((i) => i.baseId === 'bandage').reduce((n, i) => n + i.stack, 0);
+    const before = allBandages();
+    const r = buy(state, 'apothecary', offer.item.id, 2, { kind: 'grid', gridId: 'stash', x: at.x, y: at.y });
     expect(r).toMatchObject({ ok: true, value: { itemId: stack.id } });
     expect(stack.stack).toBe(5);
+    expect(allBandages()).toBe(before + 2);
   });
 
   it('selling and buying back can never make gold', () => {
