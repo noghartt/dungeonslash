@@ -71,7 +71,7 @@ function selected(b?: HTMLButtonElement) {
 function plate(id: string, i: number, section: string, prefix: string, play: () => void) {
   const b = document.createElement('button');
   b.dataset.testid = prefix + '-' + id;
-  const name = id.replaceAll('_', ' ');
+  const name = id.replace(/^sfx_/, '').replaceAll('_', ' ');
   b.innerHTML = `<span class="number">${String(i + 1).padStart(2, '0')}</span>${name}`;
   if (prefix === 'track') b.setAttribute('aria-pressed', 'false');
   b.onclick = async () => {

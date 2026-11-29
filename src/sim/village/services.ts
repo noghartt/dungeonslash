@@ -34,6 +34,7 @@ import type { GameState, Hero, ItemInstance, Result, ServiceOffer, ServiceTarget
 import { findItemBase, traumaCureCost, traumaIsPositive, woundSurgeonCost } from './registry';
 import { fail, gridItems, ok, transact, villageCtx } from './util';
 import { settleHero } from '../run/hero';
+import { performRepair, repairOffers } from './repair';
 
 // --- vault ------------------------------------------------------------------------------------------------------
 
@@ -182,6 +183,8 @@ export function listServices(state: GameState, building: BuildingId): ServiceOff
       break;
     }
     case 'smithy': {
+      // post-MVP item durability (ADR 0031): repairs first (repair.ts)
+      out.push(...repairOffers(state, (id) => whereIs(state, id)));
       const items = ownedItems(state);
       const runes = items.filter((i) => i.baseId.startsWith('rune_'));
       for (const weapon of items) {
@@ -259,6 +262,13 @@ export function treat(state: GameState, service: ServiceId, target: ServiceTarge
     }
     case 'pouch_upgrade':
       return upgradePouch(state);
+    // post-MVP item durability (ADR 0031): the smithy's repairs (repair.ts)
+    case 'repair_item':
+    case 'repair_all': {
+      const r = performRepair(state, service, target);
+      if (r.ok) settleHero(state);
+      return r;
+    }
     default:
       break;
   }

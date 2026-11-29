@@ -26,6 +26,22 @@ export {
   outerArea,
   RARITY_VALUE,
   AFFIX_TIER_VALUE,
+  repairPrice,
 } from './query';
 export { equipmentSynergies, equipmentBonuses, beltLantern, beltLanternBonuses, BELT_WORN_BASES, BELT_LANTERN_STATS } from './synergy';
 export { formatModifier, STAT_LABELS } from './format';
+// post-MVP item durability (ADR 0031)
+export {
+  maxDurability,
+  hasDurability,
+  durabilityOf,
+  durabilityFraction,
+  wearState,
+  isBroken,
+  isWorn,
+  addWear,
+  restoreDurability,
+  missingDurability,
+  repairPriceFor,
+} from './durability';
+export type { WearChange } from './durability';

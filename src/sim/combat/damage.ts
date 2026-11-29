@@ -15,6 +15,7 @@ import * as P from './prose';
 import { say, sayRaw } from './prose';
 import { effStat, hasRule, resistOf } from './stats';
 import type { StatCond } from './stats';
+import { wearFromBlock, wearFromHit } from './wear';
 import { fireTriggers } from './effects';
 import { chooseIntent } from './enemy-ai';
 import {
@@ -149,6 +150,11 @@ export function inflict(f: Fight, given: DamageSpec): DamageOutcome {
     fireTriggers(f, target, 'block', spec.actor);
   }
   const outcome = isHero(target) ? hurtHero(f, spec, m.amount, m.mitigated) : hurtCreature(f, spec, m.amount, m.mitigated);
+  // post-MVP durability (ADR 0031): a blow on the hero wears the armour on that part, a raised guard the shield.
+  if (isHero(target) && target.alive && spec.actor && spec.actor.side !== target.side && !spec.raw && spec.source !== 'status' && spec.source !== 'cost') {
+    if (isPhysical(spec.damageType) && m.amount + m.mitigated > 0) wearFromHit(f, target, spec.part);
+    if (m.absorbed > 0 && target.alive) wearFromBlock(f, target);
+  }
   if (target.alive && spec.actor && spec.actor !== target) {
     fireTriggers(f, target, spec.crit ? 'critTaken' : 'hitTaken', spec.actor);
     if (spec.crit && target.alive) fireTriggers(f, target, 'hitTaken', spec.actor);

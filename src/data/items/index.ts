@@ -13,10 +13,25 @@ import { RELIC_DEFS } from './relics';
 import { SPELL_ITEM_DEFS } from './spells';
 import { UNIQUE_BASE_DEFS, UNIQUE_RELIC_DEFS } from './uniques';
 import { MAIN_HAND_DEFS, OFF_HAND_DEFS } from './weapons';
+import { REPAIR_DEFS } from './durability';
 
 export { BELT_FILTER } from './build';
 export { BOSS_FAVOURED, DUNGEON_FAVOURED, LOOT_ROOM_TYPES, enemyLootTable, roomLootTable } from './loot';
 export { SPELL_ITEM_INFO } from './spells';
+// post-MVP item durability (ADR 0031)
+export {
+  DURABILITY_BASE,
+  DURABILITY_RARITY,
+  REPAIR_KIT_PCT,
+  REPAIR_PRICE_FACTOR,
+  WEAR,
+  WORN_ARMOR_MULT,
+  WORN_DAMAGE_MULT,
+  WORN_FRACTION,
+  WORN_SELL_FLOOR,
+  durabilityClass,
+} from './durability';
+export type { DurabilityClass } from './durability';
 export type { SpellItemInfo } from './spells';
 
 /** Every item base, in the order of ITEM_BASES groups. */
@@ -42,6 +57,7 @@ export const ITEM_BASE_DEFS: readonly ItemBaseDef[] = [
   ...VALUABLE_DEFS,
   ...PROSTHETIC_DEFS,
   ...UNIQUE_BASE_DEFS,
+  ...REPAIR_DEFS, // post-MVP item durability (ADR 0031)
 ];
 
 const BASE_BY_ID = new Map<string, ItemBaseDef>(ITEM_BASE_DEFS.map((d) => [d.id, d]));

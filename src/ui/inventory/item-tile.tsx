@@ -11,7 +11,7 @@
  */
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { baseOf } from '../../sim/items';
+import { baseOf, isBroken } from '../../sim/items';
 import type { InstanceId, ItemInstance } from '../../sim/types';
 import { Icon, clickFromTouch, hideTooltip, isTouch, pressGesture, showTooltip, touchTipOf, viewPoint } from '../base';
 import { inv } from './actions';
@@ -22,6 +22,7 @@ import { fitScale } from './geometry';
 import { CELL, itemArt } from './icon-source';
 import { openMenu } from './menu';
 import { ItemTooltip } from './tooltip';
+import { WearPip } from './durability';
 import type { ItemTooltipProps } from './tooltip';
 
 export { fitScale };
@@ -115,7 +116,7 @@ export function ItemTile({ item, source, w, h, slot = false, dim = false, mark =
     else if (owned) inv.quickMove(item.id);
   };
   const pointed = pointedItem.value === item.id;
-  const classes = ['inv-item', `inv-item--${item.rarity}`, dim ? 'inv-item--dim' : '', mark || pointed ? 'inv-item--mark' : '', pointed ? 'inv-item--pointed' : '', lifted ? 'inv-item--lifted' : '', item.foundThisRun ? 'inv-item--found' : '']
+  const classes = ['inv-item', `inv-item--${item.rarity}`, dim ? 'inv-item--dim' : '', mark || pointed ? 'inv-item--mark' : '', pointed ? 'inv-item--pointed' : '', lifted ? 'inv-item--lifted' : '', item.foundThisRun ? 'inv-item--found' : '', isBroken(item) ? 'inv-item--broken' : '']
     .filter(Boolean)
     .join(' ');
   const showTip = (el: HTMLElement, touch?: { x: number; y: number }): void => {
@@ -195,6 +196,7 @@ export function ItemTile({ item, source, w, h, slot = false, dim = false, mark =
       <ItemArt item={item} rotated={rotated} scale={scale} />
       {base.maxStack > 1 && item.stack > 1 && <span class="inv-item__stack">{item.stack}</span>}
       {base.spell?.form === 'scroll' && item.charges !== undefined && <span class="inv-item__charges">{item.charges}</span>}
+      <WearPip item={item} />
       {children}
     </div>
   );

@@ -62,6 +62,46 @@ Scroll `chargeFactor = 0.4 + 0.6 × charges / fresh charges`. Charity items (con
 are worth 1 gold a unit and stack only with charity units. Container contents are not included. Shops apply their
 `buyPct` / `sellPct` on top (sim/village).
 
+### Durability (post-MVP, ADR 0031)
+
+Code: `src/sim/items/durability.ts` (rules), `src/data/items/durability.ts` (numbers), `src/sim/combat/wear.ts` (in a
+fight), `src/sim/run/wear.ts` (traps, the repair kit), `src/sim/village/repair.ts` (the smithy).
+
+* **What wears** (`durabilityClass`): main-hand weapons, off-hand shields and firearms, armour (head, chest, hands,
+  legs, feet). Never: jewellery, belts, bags, pouches, containers, catalysts, censers, torches, lanterns,
+  consumables, scrolls, runes, valuables, prosthetics (`maxDurability` = 0).
+* **Maximum** = `DURABILITY_BASE[class] × DURABILITY_RARITY[rarity]`, rounded:
+
+  | class | base | | rarity | × |
+  |---|---|---|---|---|
+  | one-handed weapon | 45 | | common | 1 |
+  | two-handed weapon | 65 | | magic | 1.1 |
+  | firearm | 40 | | rare | 1.25 |
+  | shield | 60 | | cursed | 1 |
+  | head | 30 | | relic | 1.6 |
+  | chest | 45 | | | |
+  | hands, legs, feet | 35 | | | |
+
+* **State**: `ItemInstance.wear` = points lost; missing = whole (old saves and fresh items), cleared when fully
+  repaired. `wearState`: `whole` ≥ 25 % left, `worn` below 25 %, `broken` at 0.
+* **Wear (fixed, never rolled)** — `WEAR`: a skill used from a held item 1 (firearms per shot, shields per bash or
+  brace); a blow landing on a part: 1 to each armour piece / shield whose `covers` includes the part (physical
+  damage only, not ticks or costs); a guard soaking a blow: 1 to a held shield; a trap that catches the hero (sprung
+  unseen, or a failed disarm of a detected one): 4 to every armour piece and a held shield; a weapon riposte: 1; `wearGear { amount, what }` effects (enemy skills `enemy_rusty_slash` +1,
+  `enemy_crushing_blow` +3, `enemy_swallow` +2, `enemy_mimic_spit` +3 armour and weapon).
+* **Effects**: worn weapon ×0.9 damage on its skills (`WORN_DAMAGE_MULT`); worn armour / shield ×0.9 armour inside
+  `itemArmor` (`WORN_ARMOR_MULT`); broken: `itemArmor` 0, and the item is skipped by `effectiveEquipment` (sim/stats)
+  and `equipmentSynergies` / `equipmentBonuses` — no modifiers, rules, skills, tags, set pieces. A broken main-hand
+  weapon disarms (ADR 0024 improvised attacks); it still fills the hand. Crossing a threshold in a fight emits
+  `itemWorn` and recomputes the hero.
+* **Value**: `itemValue × (0.4 + 0.6 × fraction left)` for damaged items (runes keep their full worth).
+* **Repair**: `repairPrice(item) = ⌈ itemValue(whole) × missing / max × 0.5 ⌉` (≥ 1 when anything is missing).
+  Smithy services `repair_all` (every damaged owned item: equipped in slot order, then carried and stashed) and
+  `repair_item`. The `repair_kit` (consumable, dungeon / village, `repairGear { pct: 40 }`) restores 40 % of the
+  maximum of `UseItemTarget.gearId` or the equipped piece with the lowest fraction; refused (`unavailable`) when
+  nothing is damaged.
+* **Tooltip**: `describeItem` adds "Durability c/m" and the worn / broken line, and `ItemView.durability`.
+
 ### Loot
 
 `rollLoot(table, ctx, {depth, light, magicFind, goldFind})`: `rolls` entries (+1 when the light band is dark or
@@ -194,6 +234,8 @@ Table ids (agreed with sim-world and sim-combat):
 
 * sim/stats: `equipmentBonuses`, `equipmentSynergies`, `itemArmor`, `carriedItems` + `baseOf(i).carriedBonus`
   (or `carriedBonuses`), `canEquip`, `stow`, `createItem`.
+* Durability (ADR 0031): `maxDurability`, `durabilityOf`, `durabilityFraction`, `wearState`, `isBroken`, `isWorn`,
+  `addWear`, `restoreDurability`, `missingDurability`, `repairPrice`.
 * sim/combat: `heroGrids(hero).belt` (slot x = quick-slot index), `baseOf(item).weapon/consumable`, `removeFromGrid`,
   `rollLoot`, `generateItem`.
 * sim/run, sim/village: `rollLoot`, `roomLootTable`, `enemyLootTable`, `findGrid`, `findItem`, `quickMove`, `stow`,
@@ -321,6 +363,7 @@ Table ids (agreed with sim-world and sim-combat):
 | quicksilver_bullets | Quicksilver Bullets | ammo | 1×1 | 12 |  |  | 2 |
 | fire_bomb | Fire Bomb | consumable | 1×1 | 3 | combat → allEnemies | damage 6–10, status burn | 25 |
 | throwing_knives | Throwing Knives | consumable | 1×1 | 6 | combat → enemy | damage 4–7, status bleed | 3 |
+| repair_kit | Repair Kit | consumable | 1×1 | 3 | dungeon/village → none | repairGear 40% | 30 |
 | rune_flame | Rune of Flame | rune | 1×1 | 1 | socket: fire, ember_strike |  | 80 |
 | rune_frost | Rune of Frost | rune | 1×1 | 1 | socket: frost, rime_cut |  | 80 |
 | rune_storm | Rune of Storms | rune | 1×1 | 1 | socket: shock, arc_lash |  | 80 |

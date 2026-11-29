@@ -148,6 +148,11 @@ function effectText(e: Effect, scale: Scale, weaponType: string | undefined): st
       return e.amount < 0 ? `Staggers: the target loses ${Math.round((-e.amount / 1000) * 100)}% of a turn${chance}` : `Hastens the target by ${Math.round((e.amount / 1000) * 100)}% of a turn${chance}`;
     case 'reveal':
       return e.what === 'intents' ? 'Reveals what the enemies intend' : `Reveals ${e.what}`;
+    // post-MVP item durability (ADR 0031)
+    case 'wearGear':
+      return `Wears ${e.what === 'weapon' ? 'your weapon' : e.what === 'all' ? 'your armour and weapon' : 'the armour it strikes'} by ${e.amount} more durability${chance}`;
+    case 'repairGear':
+      return `Restores ${e.pct}% of an item's durability`;
     default:
       return null;
   }
