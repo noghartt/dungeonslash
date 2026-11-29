@@ -1567,7 +1567,8 @@ export type StressReason =
   | 'event'
   | 'relief'
   | 'virtue'
-  | 'kill';
+  | 'kill'
+  | 'deathsDoor'; // contract-11: the shock of entering Death's Door (was reported as 'wound')
 
 export type DeathCause =
   | 'damage'
@@ -1677,7 +1678,11 @@ export type CombatEvent =
   | { type: 'statusExpired'; target: CombatantId; status: StatusId; by: 'time' | 'cleanse' | 'death' | 'replaced'; severity?: BleedSeverity }
   | { type: 'buffApplied'; target: CombatantId; name: string; turns: number; positive: boolean }
   | { type: 'buffExpired'; target: CombatantId; name: string }
-  | { type: 'stress'; target: CombatantId; delta: number; stress: number; reason: StressReason }
+  /**
+   * contract-11: `actor` is who caused it, when someone did (the attacker of 'attack' / 'critTaken', the creature
+   * whose sight is the 'horror', the killer of 'gore'); omitted for the dark, hunger, relief and the like.
+   */
+  | { type: 'stress'; target: CombatantId; delta: number; stress: number; reason: StressReason; actor?: CombatantId }
   /** Stress reached 100: the resolve test result follows as `affliction` or `virtue`. */
   | { type: 'resolveTest'; target: CombatantId; virtueChance: number }
   | { type: 'affliction'; target: CombatantId; affliction: AfflictionId; bark?: string }
