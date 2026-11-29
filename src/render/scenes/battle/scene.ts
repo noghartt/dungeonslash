@@ -820,6 +820,25 @@ export class BattleScene implements Scene, Stage {
             spread: e.kind === 'gib' ? 1.1 : 0.6,
             speed: 2.6,
           });
+          // a body blown apart comes down as its pieces: the head one way, an arm the other
+          if (a && e.kind === 'gib' && (e.role === 'torso' || e.role === 'mass')) {
+            for (const [k, role] of (['head', 'arm', 'arm'] as const).entries()) {
+              const piece = enemyGib(a.defId, { role }, a.rank, (seed + k * 3) % 8, a.form);
+              if (!piece) continue;
+              const turn = (k - 1) * 0.9;
+              gore.addEvent(this.goreT + 30 * k, {
+                seed: seed + 17 * (k + 1),
+                origin: [at.x, at.y, at.z + (role === 'head' ? 0.25 : 0)],
+                dir: [dir[0] + right.x * turn, dir[1] + right.y * turn, 0.7],
+                kind,
+                amount: 40,
+                severed: role,
+                gibSprite: piece,
+                spread: 0.9,
+                speed: 2.2,
+              });
+            }
+          }
           this.impact(e.kind === 'sever' ? 120 : 180, 3);
         } else if (e.kind === 'pool') {
           gore.addDecal(this.goreT, { surface: 'floor', x: at.x, y: at.y, material: kind === 'undead' ? 'ichor' : 'blood', amount: 180 + 160 * e.intensity, durationMs: 900, jitter: 5 });
@@ -1105,6 +1124,11 @@ export class BattleScene implements Scene, Stage {
 
   // ---- measurements ----------------------------------------------------------------------------------------------
 
+  /** The billboards on the stage (debug hook). */
+  cast(): { id: string; defId?: string; rank: number; dist: number; lane: number; pose: string; dead: boolean; vanish: number }[] {
+    return [...this.actors.values()].map((a) => ({ id: a.id, ...(a.defId ? { defId: a.defId } : {}), rank: a.rank, dist: Math.round(a.dist * 100) / 100, lane: Math.round(a.lane * 100) / 100, pose: a.pose, dead: a.dead, vanish: Math.round(a.vanish) }));
+  }
+
   perf(): BattlePerf {
     const sorted = [...this.samples].sort((a, b) => a - b);
     const n = sorted.length;
@@ -1147,6 +1171,8 @@ export interface BattleDebug {
   pauseAfter(type: CombatEvent['type'], ms?: number): void;
   perf(): BattlePerf;
   bench(frames?: number): BattlePerf;
+  /** the billboards on the stage: who stands where, in which pose (tools) */
+  actors(): { id: string; defId?: string; rank: number; dist: number; lane: number; pose: string; dead: boolean; vanish: number }[];
 }
 
 function installDebug(scene: BattleScene): void {
@@ -1166,6 +1192,7 @@ function installDebug(scene: BattleScene): void {
     pauseAfter: (type, ms) => battle.pauseAfter(type, ms),
     perf: () => scene.perf(),
     bench: (frames) => scene.bench(frames),
+    actors: () => scene.cast(),
   };
   (window as unknown as { __dsBattle?: BattleDebug }).__dsBattle = hook;
 }
