@@ -30,7 +30,7 @@ function measure(): Ring | null {
   const m = modality.peek();
   if (m === 'pointer') return null;
   const el = document.activeElement as HTMLElement | null;
-  if (!el || el === document.body || !el.closest('.ds-stage__ui, [data-testid="shell-rotate"]')) return null;
+  if (!el || el === document.body || !el.closest('.ds-stage__ui')) return null;
   if (m === 'keyboard' && !el.matches(':focus-visible')) return null;
   const r = viewRect(ringTarget(el));
   if (r.w < 1 || r.h < 1) return null;

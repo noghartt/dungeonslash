@@ -45,7 +45,8 @@ const PAD_PLACES = '.inv-cell, .inv-item, [data-drop], [data-nav]';
 /** The layer the pad works in. */
 export function topLayer(doc: Document = document): HTMLElement | null {
   const rotate = doc.querySelector<HTMLElement>('[data-testid="shell-rotate"]');
-  if (rotate && rotate.offsetParent !== null && getComputedStyle(rotate).display !== 'none') return rotate;
+  // the rotate layer is position: fixed (no offsetParent): it is up when it is displayed
+  if (rotate && rotate.style.display !== 'none' && rotate.getBoundingClientRect().width > 0) return rotate;
   const modals = doc.querySelectorAll<HTMLElement>('.ds-modal');
   if (modals.length) return modals[modals.length - 1] as HTMLElement;
   const veil = doc.querySelector<HTMLElement>('.inv-menu-veil');
