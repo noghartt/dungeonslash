@@ -174,6 +174,20 @@ new map, keep everything) or `extract(state, 'boss')`.
   #801: a depth-1 clear brings a new hero to level 3 by the boss room — the careful bot, who fights ~2.5 standard rooms
   on the way, arrives at level 3 in 68% of 1 200 first expeditions (mean 3.08); a hero who fights every room is level 3. The hero spends skill points between
   rooms (the build is locked only during a fight).
+* **Resolved-room XP** (#935): a curio searched, a trap disarmed or edged past, an event seen through or a shrine
+  used also pays `RESOLVED_ROOM_XP_PER_DEPTH` = 14 × depth, once per room. The neutral built-in 'leave' (walking
+  past) pays nothing, and neither does an outcome that starts a fight: the fight pays its own XP, and a flight pays
+  none. Named walk-away choices with their own effects are resolutions, so they do pay.
+
+  This keeps a careful road from starving. Over 640 first expeditions:
+
+  | bot | Warden arrivals after ≤ 2 fights at level 3+ | all arrivals at L2 / L3 / L4 |
+  |---|---|---|
+  | default | 75 % (192 of 256) | 64 / 308 / 2 |
+  | fight-avoiding (`fightAversion` 6) | 71 % (219 of 308) | 89 / 297 / 0 |
+
+  The default road does not reach level 4. Arrivals at level 3 and ≥ 90 % HP win the Warden 61 % (185 of 303) and
+  61 % (177 of 290).
 * **useItem** outside combat (map, rooms, village where allowed): meds need something to treat, `torch_bundle` adds
   light, `ration` feeds, oils coat the main hand (or `target.weaponId`; refused without a striking weapon — not a shield, catalyst or lantern), `return_bell` extracts, `lethe_water` refunds `target.nodeId`
   (checked with `canRefund`, then spent).
@@ -289,12 +303,13 @@ The game must be brutal but not hopeless. Measured with `measureExpeditions` (sr
 as a competent-player proxy (field care between rooms, default tactics, shopping from the 250 starting gold, fights a
 boss only when healthy, otherwise rings the bell / takes an exit). `first` = a new hero's first expedition (stops
 after the depth-1 boss); `veteran` = level 4, worn gear one tier up (magic, item level 2), rested (full HP and essence), +300 gold, may descend to
-depth 2. Fractions of expeditions; `healthyStandardDeaths` = share of deaths in a standard combat room entered with
-≥ 70% HP (deaths should come from greed — pushing on hurt, darkness, hunger — not from healthy heroes).
+depth 2. Fractions of expeditions; `healthyStandardDeaths` = share of deaths of class `healthy` (see "One
+classifier" below: a standard-room fight at tier, entered healthy by the vital parts). Deaths should come from
+greed (pushing on hurt, darkness, hunger) and from the player's under-levelled gambles, not from healthy heroes.
 Print: `EXPEDITIONS=1 EXP_SEEDS=200 pnpm vitest run src/sim/run/expeditions.bench.test.ts`.
 
 ```expedition-targets
-[{"tier": "fresh", "survive": [0.55, 0.65], "reachBoss": [0.55, 0.65], "killBoss": [0.25, 0.35], "healthyDeaths": [0, 0.2], "note": "a new hero's first expedition, stopping after the depth-1 boss"},
+[{"tier": "fresh", "survive": [0.55, 0.70], "reachBoss": [0.55, 0.65], "killBoss": [0.25, 0.35], "healthyDeaths": [0, 0.2], "note": "a new hero's first expedition, stopping after the depth-1 boss"},
  {"tier": "l4", "killBoss": [0.45, 0.6], "extractFromD2": [0.1, 0.2], "healthyDeaths": [0, 0.25], "note": "level 4, worn gear one tier up, rested, +300 gold, may descend to depth 2"}]
 ```
 
@@ -327,6 +342,50 @@ Targets revised by the coordinator (#844, "brutal but not hopeless"): first expe
 heroes seeing the Warden is good), veteran boss kill 45–60% (was 50–60) and extraction from depth 2 10–20%. All
 in band on the balance-2 tip; veteran boss kill 45% sits on the edge — EDGE, WATCH (level-4 arrivals win 64%, the
 gap is reach: 72%, with depth-2 standard deaths of the gravedigger, depth 2 being tuned for level 8).
+
+Boss door (sim-combat #890, after balance-2): the gap between sim-combat's fixture (level-3 starter wins the Warden
+59%) and the expedition (44%) was the arrival state. Light costs ~14 points in the shadowy band. Untreated wounds
+cost more: of 114 level-3 arrivals, 41 carried an unsplinted fracture, 16 an infection and 23 sepsis, and clearing
+the wounds alone took the win from 47% to 56%. The bot now keeps a torch bundle for the boss door and walks in
+radiant (mean light 85, it was ≈45). Between rooms it relights below dim, and spends its last bundle only below
+shadowy. It also buys a splint and two antiseptics after its vials, kit and bandages. Result over 1 200 first
+expeditions: level-3 arrivals win 253 of 466 = 54% (was 44%). `sim:expeditions --runs 160` on main f83b0c5 (with balance-2b)
+→ with this bot: first 58/61/27 → 67% survive (two over its band: the careful proxy) / 58% reach / 31% kill;
+veteran 58/73/49% kill/13% d2 → 62/72/53%/15%, its healthy-standard death share 25% → 32% (79 of 244: fewer boss
+deaths, more of the gravedigger's depth-2 standard deaths — depth 2 is tuned for level 8).
+
+**One classifier** (coordinator #914). The healthy-standard number has a single definition, implemented once in
+`src/sim/run/expeditions.ts` (`healthyOnEntry`, `DeathClass`, `measureExpeditions` with `onRun` records). Tools'
+`sim:expeditions` reports these numbers and has no classifier of its own.
+- **Healthy on entry**: judged by the parts that kill, not by total HP. Head and torso are each at least
+  `HEALTHY_VITAL_PCT` = 50 % of their own maximum. Neither the weapon arm (armR) nor a leg is mangled or severed
+  without a prosthetic. The hero is not starving, and light is at least `HEALTHY_MIN_LIGHT` = 20. It is measured
+  on the step before the move into the room.
+- **Death classes** (`classifyDeath`, a pure function, checked in this order):
+  - `hazard`: the fatal step was the move itself (starvation or bleeding on the way, a sprung trap, an entry
+    effect), whatever the room and the hero's health. Deaths between rooms count here too.
+  - `boss` / `elite`: died in that room, whatever his health.
+  - In a standard room's fight: `healthy` if he entered healthy, which is the number #357 caps at 20 % / 25 % of
+    deaths and is judged on ALL of them (#996); else `greed`.
+  - Any other room: `greed` if he walked in while not healthy, else `hazard`.
+  - `underLevelled` (`isUnderLevelled`) is an informational count on top of the classes: any death (any class,
+    any room) of a hero below the fatal depth's tuned level − `AT_TIER_SLACK` (2), using sim/combat `tunedLevel` (Ossuary 4 / 8 / 12, #958).
+    It is never subtracted from the judged share.
+- **The veteran** is `makeVeteran`: level 4, the points spent, worn gear regenerated as magic at item level 2,
+  rested, +300 gold.
+
+640 per tier with this definition:
+
+| tier | survived | reached boss | killed boss | d2 | extracted d2 | deaths: greed / boss / elite / healthy / hazard | healthy share | under-levelled (info) |
+|---|---|---|---|---|---|---|---|---|
+| first | 70% | 58% | 34% | – | – | 191: 0 / 158 / 0 / 21 / 12 | 11% | – |
+| first, fight-avoiding | 69% | 60% | 34% | – | – | 201: 1 / 170 / 2 / 17 / 11 | 8% | – |
+| veteran | 65% | 73% | 51% | 28% | 16% | 225: 12 / 147 / 4 / 52 / 10 | 23% | – |
+
+These are the bot of this branch plus resolved-room XP, on main d9cada4. The under-levelled column fills in once
+sim/combat exports `tunedLevel`; a preview with 4 × depth counted 52 for the veteran.
+
+The first-expedition survive band is 55–70 % (#904).
 
 Interim numbers (before sim-combat's pass 2), sim-world levers so far: the return bell affordable (sim-items: value
 45), the bot plans its path (cheapest danger path to the boss over the DAG, unrevealed rooms at the dungeon's expected

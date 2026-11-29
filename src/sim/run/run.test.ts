@@ -28,6 +28,7 @@ import {
   moveTo,
   newGame,
   resolveRoom,
+  RESOLVED_ROOM_XP_PER_DEPTH,
   returnToVillage,
   useItem,
 } from './index';
@@ -405,6 +406,49 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     expect(light[0]?.stacks ?? 1).toBe(1);
     expect(heavy.length).toBeLessThanOrEqual(1);
     expect(heavy[0]?.stacks ?? 1).toBeLessThanOrEqual(2);
+  });
+
+  it('#935: a resolved curio, trap, event or shrine pays XP once; walking away does not', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    enter(state, 'shrine');
+    const room = state.run!.room!;
+    if (room.detail.type !== 'shrine') throw new Error('no shrine');
+    room.detail.eventId = 'shrine_bone_saint';
+    const xp0 = state.run!.counters.xpGained;
+    const events = ok(resolveRoom(state, 'offer_blood'));
+    const xp = events.filter((e) => e.type === 'xp').reduce((a, e) => a + (e.type === 'xp' ? e.amount : 0), 0);
+    expect(xp).toBeGreaterThanOrEqual(RESOLVED_ROOM_XP_PER_DEPTH);
+    expect(state.run!.counters.xpGained - xp0).toBeGreaterThanOrEqual(RESOLVED_ROOM_XP_PER_DEPTH);
+    // a curio walked past pays nothing for the room
+    ok(leaveRoom(state));
+    enter(state, 'curio');
+    const c = state.run!.room!;
+    if (c.detail.type !== 'curio') throw new Error('no curio');
+    const leave = c.prompt?.choices.find((x) => x.id === 'leave');
+    if (leave) {
+      const before = state.run!.counters.xpGained;
+      ok(resolveRoom(state, 'leave'));
+      expect(state.run!.counters.xpGained).toBe(before);
+    }
+    expectValid(state);
+  });
+
+  it('#935 (rev-sim #986): an outcome that starts a fight pays no room XP — fled, it pays nothing at all', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    enter(state, 'event');
+    const room = state.run!.room!;
+    if (room.detail.type !== 'event') throw new Error('no event');
+    // a choice with no check whose every outcome fights: claiming the crypt mason's bone crown
+    room.detail.eventId = 'crypt_mason_vault';
+    room.used = [];
+    const before = state.run!.counters.xpGained;
+    const events = ok(resolveRoom(state, 'claim_bone_crown'));
+    expect(events.some((e) => e.type === 'xp')).toBe(false);
+    expect(state.run!.room!.phase).toBe('combat');
+    fight.outcome = 'fled';
+    fightToEnd(state);
+    fight.outcome = 'victory';
+    expect(state.run!.counters.xpGained).toBe(before);
   });
 
   it('an HP price is paid exactly, torso first, without a deathblow', () => {
