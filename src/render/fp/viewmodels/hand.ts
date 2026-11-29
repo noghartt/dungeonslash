@@ -1,0 +1,1099 @@
+// The hero's arm: a posable hand (palm, four fingers of three phalanges, thumb), wrist, forearm, glove and sleeve.
+//
+// Hand space (right hand, centimetres): origin = centre of the palm, +y = wrist → knuckles, +x = the thumb side,
+// +z = out of the back of the hand (the palm faces −z). A held thing lies across the palm along x; `gripFrame`
+// gives its frame. The left arm is the same model drawn with `Solid.mirror`.
+
+import { PAL } from '../../pixel/palette';
+import type { OriginId } from '../../../data/ids';
+import type { FpElement, GloveKind, LimbVisualState, SleeveKind } from './appearance';
+import { RAMP, bloodStain, clothFolds, fbm2, hash3, leatherGrain, line, lod, mail, mat, noise3, rep, rivet, stitch, wraps } from './mats';
+import { type Mat, type Material, type Paint, type Solid, type V3, add, chain, cross, dot, len, lerp, lerp3, norm, rotX, scale, sub, translate, xf, xfDir } from './solid';
+
+const D = Math.PI / 180;
+
+// ---- poses --------------------------------------------------------------------------------------------------------
+
+export interface HandPose {
+  /** flexion (degrees) of the three joints of index, middle, ring, pinky */
+  fingers: readonly (readonly [number, number, number])[];
+  /** fan between neighbouring fingers, degrees */
+  spread: number;
+  /** thumb: directions (hand space) of its metacarpal, proximal and distal bones */
+  thumb: readonly [V3, V3, V3];
+}
+
+const allFingers = (a: number, b: number, c: number): [number, number, number][] => [
+  [a, b, c],
+  [a + 1, b + 1, c],
+  [a + 3, b + 2, c + 1],
+  [a + 6, b + 3, c + 2],
+];
+
+/** Finger flexion for a handle of radius `rg` cm. */
+function gripFingers(rg: number): [number, number, number][] {
+  const t = Math.max(0, Math.min(1, (rg - 1.1) / 2.1));
+  return allFingers(lerp(76, 50, t), lerp(95, 60, t), lerp(62, 40, t));
+}
+
+/** Fingers wrapped round a handle of radius `rg` cm lying across the palm, the thumb closing the ring. */
+export function gripPose(rg: number): HandPose {
+  const c = gripCentre(rg);
+  const R = rg + 1.0;
+  // the thumb runs round the handle the other way: three points on a circle about the handle's axis
+  const on = (deg: number, x: number): V3 => [x, c[1] + R * Math.cos(deg * D), c[2] + R * Math.sin(deg * D)];
+  const j1 = on(208, 3.75);
+  const j2 = on(262, 4.1);
+  const j3 = on(312, 4.9);
+  return {
+    fingers: gripFingers(rg),
+    spread: 0,
+    thumb: [norm(sub(j1, THUMB_BASE)), norm(sub(j2, j1)), norm(sub(j3, j2))],
+  };
+}
+
+export const POSE = {
+  fist: {
+    fingers: allFingers(84, 104, 74),
+    spread: 0,
+    thumb: [norm([0.5, 0.6, -0.62]), norm([-0.45, 0.7, -0.55]), norm([-0.9, 0.3, -0.3])],
+  },
+  open: {
+    fingers: [
+      [8, 12, 8],
+      [5, 10, 8],
+      [9, 14, 10],
+      [14, 18, 12],
+    ],
+    spread: 9,
+    thumb: [norm([0.85, 0.45, -0.25]), norm([0.75, 0.62, -0.2]), norm([0.6, 0.78, -0.15])],
+  },
+  /** casting: fingers hooked like talons around something unseen */
+  claw: {
+    fingers: [
+      [18, 52, 44],
+      [10, 58, 48],
+      [20, 56, 46],
+      [30, 50, 42],
+    ],
+    spread: 15,
+    thumb: [norm([0.85, 0.35, -0.4]), norm([0.55, 0.6, -0.58]), norm([0.1, 0.6, -0.8])],
+  },
+  /** prayer / blessing: flat, fingers together */
+  flat: {
+    fingers: allFingers(2, 4, 3),
+    spread: 1,
+    thumb: [norm([0.55, 0.8, -0.2]), norm([0.3, 0.94, -0.12]), norm([0.2, 0.97, -0.1])],
+  },
+  /** mangled: fingers broken at wrong angles */
+  limp: {
+    fingers: [
+      [38, 30, 12],
+      [14, 64, 30],
+      [52, 18, 48],
+      [26, 70, 10],
+    ],
+    spread: 11,
+    thumb: [norm([0.7, 0.3, -0.64]), norm([0.6, 0.55, -0.58]), norm([0.75, 0.6, -0.26])],
+  },
+  /** two fingers and thumb around a small neck (vials, scroll, bandage end) */
+  pinch: {
+    fingers: [
+      [44, 62, 40],
+      [50, 66, 42],
+      [72, 96, 66],
+      [78, 100, 70],
+    ],
+    spread: 2,
+    thumb: [norm([0.6, 0.55, -0.58]), norm([0.1, 0.75, -0.65]), norm([-0.35, 0.75, -0.56])],
+  },
+} as const satisfies Record<string, HandPose>;
+
+export function blendPose(a: HandPose, b: HandPose, t: number): HandPose {
+  return {
+    fingers: a.fingers.map((f, i) => [lerp(f[0], b.fingers[i]![0], t), lerp(f[1], b.fingers[i]![1], t), lerp(f[2], b.fingers[i]![2], t)] as const),
+    spread: lerp(a.spread, b.spread, t),
+    thumb: [norm(lerp3(a.thumb[0], b.thumb[0], t)), norm(lerp3(a.thumb[1], b.thumb[1], t)), norm(lerp3(a.thumb[2], b.thumb[2], t))],
+  };
+}
+
+// ---- skeleton -----------------------------------------------------------------------------------------------------
+
+const MCP_X = [2.95, 1.0, -0.95, -2.75];
+const MCP_Y = [4.2, 4.5, 4.3, 3.8];
+const PHALANX: readonly (readonly [number, number, number])[] = [
+  [4.0, 2.4, 2.0],
+  [4.4, 2.7, 2.1],
+  [4.1, 2.5, 2.0],
+  [3.2, 1.9, 1.7],
+];
+const FINGER_R = [0.98, 1.02, 0.95, 0.82];
+const THUMB_BASE: V3 = [3.3, -1.9, -0.7];
+const THUMB_LEN = [3.6, 3.1, 2.6] as const;
+export const WRIST: V3 = [0, -4.7, 0];
+
+function fingerJoints(pose: HandPose, i: number): V3[] {
+  const fl = pose.fingers[i]!;
+  const yaw = (1.5 - i) * pose.spread * D;
+  const pts: V3[] = [[MCP_X[i]!, MCP_Y[i]!, 0.25]];
+  let a = 0;
+  for (let k = 0; k < 3; k++) {
+    a += fl[k]! * D;
+    const l = PHALANX[i]![k]!;
+    const dy = Math.cos(a);
+    const dz = -Math.sin(a);
+    const p = pts[k]!;
+    // splay: rotate the bone's y component about z
+    pts.push([p[0] + Math.sin(yaw) * dy * l, p[1] + Math.cos(yaw) * dy * l, p[2] + dz * l]);
+  }
+  return pts;
+}
+
+function thumbJoints(pose: HandPose): V3[] {
+  const pts: V3[] = [THUMB_BASE];
+  for (let k = 0; k < 3; k++) pts.push(add(pts[k]!, scale(pose.thumb[k]!, THUMB_LEN[k]!)));
+  return pts;
+}
+
+const gripCache = new Map<number, V3>();
+
+/**
+ * Where a handle of radius `rg` sits in the hand for `gripPose(rg)`: the centre (y, z) that best touches the
+ * middle finger's three phalanges from inside.
+ */
+export function gripCentre(rg: number): V3 {
+  const key = Math.round(rg * 20);
+  const hit = gripCache.get(key);
+  if (hit) return hit;
+  const j = fingerJoints({ fingers: gripFingers(rg), spread: 0, thumb: [[1, 0, 0], [1, 0, 0], [1, 0, 0]] }, 1);
+  const want = rg + FINGER_R[1]! * 0.92;
+  let best: V3 = [0, 2, -3];
+  let bestE = Infinity;
+  for (let y = 0; y <= 6; y += 0.1) {
+    for (let z = -7; z <= 0; z += 0.1) {
+      let e = 0;
+      for (let k = 0; k < 3; k++) {
+        const a = j[k]!;
+        const b = j[k + 1]!;
+        // signed distance to the bone's line, positive on the side the finger curls toward
+        const vy = b[1] - a[1];
+        const vz = b[2] - a[2];
+        const l = Math.hypot(vy, vz);
+        const d = ((y - a[1]) * vz - (z - a[2]) * vy) / l;
+        e += (d - want) * (d - want) * (k === 2 ? 0.5 : 1);
+      }
+      // the palm (z ≈ −1.3) must also clear it
+      const palm = -1.25 - z;
+      if (palm < rg) e += (rg - palm) * (rg - palm) * 3;
+      if (e < bestE) {
+        bestE = e;
+        best = [0, y, z];
+      }
+    }
+  }
+  gripCache.set(key, best);
+  return best;
+}
+
+/**
+ * Frame of the thing held in a hammer grip: its +y runs along the hand's x (out past the thumb and index, where a
+ * blade goes), its +x (a blade's cutting edge, a pistol's barrel) points where the knuckles point.
+ * `slide` moves the hand along the handle (cm); `roll` twists the thing in the fist (radians).
+ */
+export function gripFrame(H: Mat, rg: number, slide = 0, roll = 0): Mat {
+  const c = gripCentre(rg);
+  const local: Mat = { r: [0, 1, 0, 1, 0, 0, 0, 0, -1], t: [-slide, c[1], c[2]] };
+  const m = chain(H, local);
+  return roll ? chain(m, { r: [Math.cos(roll), 0, Math.sin(roll), 0, 1, 0, -Math.sin(roll), 0, Math.cos(roll)], t: [0, 0, 0] }) : m;
+}
+
+/** Hand frame from where the held thing points (`thing` = its +y) and where the knuckles point; origin at `at`. */
+export function handFrame(at: V3, thing: V3, knuckles: V3): Mat {
+  const x = norm(thing);
+  let y = sub(knuckles, scale(x, dot(knuckles, x)));
+  y = norm(y);
+  const z = cross(x, y);
+  return { r: [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]], t: at };
+}
+
+// ---- looks --------------------------------------------------------------------------------------------------------
+
+export interface ArmLook {
+  origin: OriginId;
+  glove: GloveKind;
+  sleeve: SleeveKind;
+  state: LimbVisualState;
+  /** 0..1 */
+  bloody: number;
+  bleeding: boolean;
+  fractured: boolean;
+  /** 0–3 trim level of the glove / the sleeve (rarity of the hands / chest item) */
+  gloveTrim: number;
+  sleeveTrim: number;
+  afflictedBy: readonly FpElement[];
+  seed: number;
+}
+
+export const DEFAULT_LOOK: ArmLook = {
+  origin: 'hunter',
+  glove: 'leather',
+  sleeve: 'coat',
+  state: 'intact',
+  bloody: 0,
+  bleeding: false,
+  fractured: false,
+  gloveTrim: 0,
+  sleeveTrim: 0,
+  afflictedBy: [],
+  seed: 1,
+};
+
+interface GloveSkin {
+  finger: (i: number, lens: readonly number[]) => Material;
+  thumb: Material;
+  palm: Material;
+  knuckle: Material;
+  /** extra radius on fingers */
+  pad: number;
+}
+
+const skinTint = (p: Paint, look: ArmLook): void => {
+  for (const e of look.afflictedBy) {
+    if (e === 'frost' && p.l > 0.5) p.ramp = RAMP.deadFlesh;
+    if (e === 'poison' && fbm2(p.u * 0.8, p.v * 0.8, look.seed + 4, 2) > 0.56) p.ramp = RAMP.moss;
+    if (e === 'fire' && fbm2(p.u * 0.9, p.v * 0.9, look.seed + 8, 2) > 0.6) p.ramp = RAMP.meat;
+  }
+};
+
+/** Blood running down an arm part: `t` 0..1 along the part toward the hand. */
+const gore = (p: Paint, look: ArmLook, t: number): boolean => (look.bloody > 0.05 ? bloodStain(p, t, look.bloody * 0.9, look.seed + 17) : false);
+
+function bareSkin(look: ArmLook, dirty: number): GloveSkin {
+  const base = (p: Paint): void => {
+    p.l += (fbm2(p.u * 0.9, p.v * 0.9, look.seed, 2) - 0.5) * 0.12;
+    if (dirty > 0 && fbm2(p.u * 0.55 + 9, p.v * 0.55, look.seed + 2, 3) > 1 - dirty * 0.5) {
+      p.ramp = RAMP.rags;
+      p.l *= 0.8;
+    }
+    skinTint(p, look);
+  };
+  return {
+    pad: 0,
+    finger: (i, lens) =>
+      mat(RAMP.flesh, {
+        paint: (p) => {
+          base(p);
+          const a = p.u / p.w;
+          const dorsal = Math.cos(a);
+          // knuckle wrinkles on the back of each joint
+          for (const j of [lens[0]!, lens[0]! + lens[1]!]) {
+            if (dorsal > 0.1 && (line(p.v - j, 0.06, p.px) || line(p.v - j - 0.32, 0.05, p.px))) p.l -= 0.2;
+            if (dorsal < -0.2 && line(p.v - j, 0.08, p.px)) p.l -= 0.24;
+          }
+          // nail
+          const tip = lens[0]! + lens[1]! + lens[2]!;
+          if (dorsal > 0.62 && p.v > tip - 1.15 && p.v < tip - 0.1) {
+            p.ramp = RAMP.bone;
+            p.l = Math.min(1, p.l + 0.1);
+            if (p.v > tip - 0.3) p.l -= 0.45;
+          }
+          gore(p, look, 0.5 + p.v / 20);
+        },
+      }),
+    thumb: mat(RAMP.flesh, {
+      paint: (p) => {
+        base(p);
+        const dorsal = Math.cos(p.u / p.w);
+        if (dorsal > 0.1 && (line(p.v - 6.7, 0.06, p.px) || line(p.v - 3.6, 0.07, p.px))) p.l -= 0.2;
+        if (dorsal > 0.55 && p.v > 7.9 && p.v < 9.2) {
+          p.ramp = RAMP.bone;
+          if (p.v > 8.95) p.l -= 0.45;
+        }
+        gore(p, look, 0.6);
+      },
+    }),
+    palm: mat(RAMP.flesh, {
+      paint: (p) => {
+        base(p);
+        const a = p.u / p.w;
+        const dorsal = -Math.sin(a);
+        if (dorsal > 0.3) {
+          // tendons fanning to the knuckles, veins between them
+          const x = Math.cos(a) * 4;
+          for (const tx of [2.6, 0.9, -0.8, -2.4]) if (line(x - tx * (0.55 + p.v / 22), 0.1, p.px) && p.v > 3.5) p.l += 0.1;
+          if (line(x - 0.2 - Math.sin(p.v * 0.9 + look.seed) * 0.5, 0.07, p.px) && p.v > 2 && p.v < 8) p.l -= 0.1;
+        }
+        gore(p, look, p.v / 11);
+      },
+    }),
+    knuckle: mat(RAMP.flesh, {
+      paint: (p) => {
+        base(p);
+        if (look.bloody > 0.3 && noise3(Math.floor(p.u * 3), Math.floor(p.v * 3), look.seed) > 0.4) p.ramp = RAMP.meat;
+      },
+    }),
+  };
+}
+
+function leatherGlove(look: ArmLook): GloveSkin {
+  const ramp = look.origin === 'hunter' ? RAMP.hunterLeather : look.origin === 'occultist' ? RAMP.redLeather : RAMP.leather;
+  const thread = look.origin === 'hunter' ? RAMP.leather : RAMP.ash;
+  const base = (p: Paint): void => leatherGrain(p, look.seed);
+  return {
+    pad: 0.14,
+    finger: (_i, lens) =>
+      mat(ramp, {
+        gain: 0.95,
+        paint: (p) => {
+          base(p);
+          const a = p.u / p.w;
+          const dorsal = Math.cos(a);
+          const side = Math.sin(a);
+          // side seams with stitches, creases at the joints
+          if (stitch(p, Math.abs(side) - 0.92, p.v, thread, 0.5)) return;
+          for (const j of [lens[0]!, lens[0]! + lens[1]!]) {
+            if (line(p.v - j, 0.07, p.px)) p.l -= dorsal > 0 ? 0.22 : 0.3;
+            else if (dorsal > 0 && line(p.v - j + 0.3, 0.06, p.px)) p.l += 0.1;
+          }
+          const tip = lens[0]! + lens[1]! + lens[2]!;
+          if (p.v > tip - 0.25 && dorsal > 0.2) p.l -= 0.12;
+          gore(p, look, 0.5 + p.v / 20);
+        },
+      }),
+    thumb: mat(ramp, {
+      gain: 0.95,
+      paint: (p) => {
+        base(p);
+        if (stitch(p, Math.abs(Math.sin(p.u / p.w)) - 0.92, p.v, thread, 0.5)) return;
+        if (line(p.v - 6.7, 0.07, p.px) || line(p.v - 3.6, 0.08, p.px)) p.l -= 0.22;
+        gore(p, look, 0.6);
+      },
+    }),
+    palm: mat(ramp, {
+      gain: 0.95,
+      paint: (p) => {
+        base(p);
+        const a = p.u / p.w;
+        const dorsal = -Math.sin(a);
+        const x = Math.cos(a) * 4;
+        if (dorsal > 0.2) {
+          // three raised darts on the back, a reinforcing patch over the knuckles
+          for (const tx of [1.9, 0, -1.9]) {
+            const d = x - tx * (0.6 + p.v / 24);
+            if (p.v > 3.2 && p.v < 8.4) {
+              if (line(d, 0.07, p.px)) p.l -= 0.2;
+              else if (line(d - 0.2, 0.07, p.px)) p.l += 0.12;
+            }
+          }
+          if (p.v > 8.5) {
+            p.l += 0.08;
+            if (stitch(p, p.v - 8.6, x, thread, 0.5)) return;
+          }
+          if (look.gloveTrim >= 2 && p.v > 1.2 && p.v < 2.8 && Math.abs(x) < 2.6) {
+            p.ramp = RAMP.brass;
+            if (line(p.v - 2, 0.08, p.px) || ((Math.floor(x / 0.7) & 1) === 0 && p.v > 1.5 && p.v < 2.5)) p.l += 0.25;
+          }
+        }
+        // wrist strap with a buckle on the back
+        if (p.v < 1.0 && p.v > -0.2) {
+          p.l -= 0.12;
+          if (line(p.v - 0.95, 0.05, p.px) || line(p.v + 0.15, 0.05, p.px)) p.l -= 0.2;
+          if (dorsal > 0.5 && Math.abs(x) < 0.7) {
+            p.ramp = look.gloveTrim ? RAMP.brass : RAMP.iron;
+            p.l += Math.abs(x) > 0.4 || Math.abs(p.v - 0.4) > 0.35 ? 0.35 : -0.2;
+          }
+        }
+        gore(p, look, p.v / 11);
+      },
+    }),
+    knuckle: mat(ramp, { paint: (p) => {
+      base(p);
+      p.l += 0.06;
+    } }),
+  };
+}
+
+function mailGlove(look: ArmLook): GloveSkin {
+  const palmRamp = RAMP.leather;
+  const m = (p: Paint): void => {
+    mail(p);
+    if (look.bloody > 0.2) gore(p, look, 0.7);
+  };
+  return {
+    pad: 0.2,
+    finger: () => mat(RAMP.steel, { spec: 0, gain: 0.92, paint: (p) => {
+      if (Math.cos(p.u / p.w) < -0.25) {
+        p.ramp = palmRamp;
+        leatherGrain(p, look.seed);
+        return;
+      }
+      m(p);
+    } }),
+    thumb: mat(RAMP.steel, { gain: 0.92, paint: (p) => {
+      if (Math.cos(p.u / p.w) < -0.35) {
+        p.ramp = palmRamp;
+        leatherGrain(p, look.seed);
+        return;
+      }
+      m(p);
+    } }),
+    palm: mat(RAMP.steel, {
+      gain: 0.92,
+      paint: (p) => {
+        const a = p.u / p.w;
+        const dorsal = -Math.sin(a);
+        if (dorsal < -0.3) {
+          p.ramp = palmRamp;
+          leatherGrain(p, look.seed);
+          return;
+        }
+        // leather-bound cuff with rivets
+        if (p.v < 1.1) {
+          p.ramp = palmRamp;
+          p.l -= 0.05;
+          if (line(p.v - 1.05, 0.06, p.px)) p.l -= 0.25;
+          const x = Math.cos(a) * 4;
+          rivet(p, Math.round(x / 1.3) * 1.3 * (p.u / (x || 1)), 0.45, 0.16, look.gloveTrim ? RAMP.brass : RAMP.steel);
+          return;
+        }
+        m(p);
+      },
+    }),
+    knuckle: mat(RAMP.steel, { gain: 0.92, paint: m }),
+  };
+}
+
+function plateGauntlet(look: ArmLook): GloveSkin {
+  const trimRamp = look.gloveTrim >= 2 ? RAMP.gilt : look.gloveTrim === 1 ? RAMP.brass : RAMP.steel;
+  const wear = (p: Paint): void => {
+    p.l += (fbm2(p.u * 1.5, p.v * 1.5, look.seed + 3, 2) - 0.5) * 0.1;
+  };
+  const lames = (p: Paint, lens: readonly number[], pitch: number): void => {
+    // overlapping lames: each one a bright leading lip, a body, a dark undercut
+    let v0 = 0;
+    for (const l of lens) {
+      const n = Math.max(1, Math.round(l / pitch));
+      const k = l / n;
+      if (p.v >= v0 && p.v < v0 + l) {
+        const f = rep(p.v - v0, k) / k;
+        if (f < Math.max(0.16, 0.9 / (k * p.px))) p.l -= 0.34;
+        else if (f < Math.max(0.36, 1.9 / (k * p.px))) p.l += 0.2;
+        else if (f > 0.85) p.l -= 0.08;
+      }
+      v0 += l;
+    }
+  };
+  return {
+    pad: 0.3,
+    finger: (_i, lens) =>
+      mat(RAMP.steel, {
+        spec: 14,
+        paint: (p) => {
+          const dorsal = Math.cos(p.u / p.w);
+          if (dorsal < -0.3) {
+            p.ramp = RAMP.darkLeather;
+            leatherGrain(p, look.seed);
+            return;
+          }
+          wear(p);
+          lames(p, lens, 1.35);
+          gore(p, look, 0.5 + p.v / 20);
+        },
+      }),
+    thumb: mat(RAMP.steel, {
+      spec: 14,
+      paint: (p) => {
+        if (Math.cos(p.u / p.w) < -0.4) {
+          p.ramp = RAMP.darkLeather;
+          return;
+        }
+        wear(p);
+        lames(p, [3.6, 3.1, 2.6], 1.5);
+        gore(p, look, 0.6);
+      },
+    }),
+    palm: mat(RAMP.steel, {
+      spec: 14,
+      paint: (p) => {
+        const a = p.u / p.w;
+        const dorsal = -Math.sin(a);
+        const x = Math.cos(a) * 4;
+        if (dorsal < -0.35) {
+          p.ramp = RAMP.darkLeather;
+          leatherGrain(p, look.seed);
+          return;
+        }
+        wear(p);
+        // metacarpal plate: a raised medial ridge, two lames toward the knuckles, a border with rivets
+        if (p.v > 6.9) {
+          const f = rep(p.v - 6.9, 1.25) / 1.25;
+          if (f < 0.2) p.l -= 0.34;
+          else if (f < 0.42) p.l += 0.2;
+        } else if (p.v > 1.6) {
+          if (line(x, 0.12, p.px)) p.l += 0.22;
+          else if (line(Math.abs(x) - 0.3, 0.07, p.px)) p.l -= 0.16;
+          if (line(p.v - 6.75, 0.07, p.px) || line(p.v - 1.75, 0.07, p.px)) p.l -= 0.3;
+          if (look.gloveTrim >= 1 && (line(p.v - 6.3, 0.14, p.px) || line(p.v - 2.2, 0.14, p.px))) {
+            p.ramp = trimRamp;
+            p.l += 0.1;
+          }
+          if (look.gloveTrim >= 2) {
+            // an engraved cross on the back of the hand
+            const cy = p.v - 4.3;
+            if ((Math.abs(x - 1.6) < 0.16 && Math.abs(cy) < 1.3) || (Math.abs(cy + 0.3) < 0.16 && Math.abs(x - 1.6) < 0.8)) {
+              p.ramp = trimRamp;
+              p.l += 0.15;
+            }
+          }
+          for (const rx of [-2.7, 2.7]) for (const ry of [2.6, 5.9]) if (rivet(p, (p.u * rx) / (x || 1e-3), ry, 0.15, trimRamp)) return;
+        } else {
+          // flared cuff
+          if (line(p.v - 1.5, 0.08, p.px)) p.l -= 0.3;
+          if (line(p.v - 0.1, 0.16, p.px)) {
+            p.ramp = trimRamp;
+            p.l += 0.2;
+          }
+        }
+        gore(p, look, p.v / 11);
+      },
+    }),
+    knuckle: mat(look.gloveTrim ? trimRamp : RAMP.steel, { spec: 10, paint: (p) => {
+      p.l += 0.1;
+    } }),
+  };
+}
+
+function wrapsGlove(look: ArmLook): GloveSkin {
+  const skin = bareSkin(look, 0.7);
+  const bandage = (p: Paint, along: number): void => {
+    p.ramp = RAMP.dirtyLinen;
+    wraps(p, 1.5, 0.45, look.seed);
+    if (fbm2(p.u * 0.7, p.v * 0.7, look.seed + 31, 2) > 0.62) p.l -= 0.16;
+    gore(p, look, along);
+  };
+  return {
+    pad: 0.05,
+    finger: (i, lens) => {
+      const m = skin.finger(i, lens);
+      return mat(RAMP.flesh, {
+        paint: (p) => {
+          if (p.v < lens[0]! * 0.62) bandage(p, 0.6);
+          else m.paint!(p);
+        },
+      });
+    },
+    thumb: mat(RAMP.flesh, { paint: (p) => (p.v < 5.2 ? bandage(p, 0.6) : skin.thumb.paint!(p)) }),
+    palm: mat(RAMP.dirtyLinen, { paint: (p) => bandage(p, p.v / 11) }),
+    knuckle: mat(RAMP.dirtyLinen, { paint: (p) => bandage(p, 0.8) }),
+  };
+}
+
+/** Field dressing over whatever is underneath: thick linen, seeping blood. */
+function bandagedSkin(look: ArmLook): GloveSkin {
+  const seep = (p: Paint, t: number): void => {
+    p.ramp = RAMP.linen;
+    wraps(p, 1.25, 0.5, look.seed);
+    const n = fbm2(p.u * 0.5 + 3, p.v * 0.4, look.seed + 41, 3);
+    if (n + t * 0.25 > 0.66) {
+      p.ramp = n + t * 0.25 > 0.74 ? RAMP.blood : RAMP.driedBlood;
+      p.l = p.l * 0.85;
+    }
+  };
+  const skin = bareSkin({ ...look, bloody: Math.max(look.bloody, 0.5) }, 0.3);
+  return {
+    pad: 0.2,
+    finger: (i, lens) => {
+      const m = skin.finger(i, lens);
+      return mat(RAMP.flesh, { paint: (p) => (i >= 2 || p.v < lens[0]! + 0.6 ? seep(p, 0.5) : m.paint!(p)) });
+    },
+    thumb: mat(RAMP.flesh, { paint: (p) => (p.v < 6.4 ? seep(p, 0.4) : skin.thumb.paint!(p)) }),
+    palm: mat(RAMP.linen, { paint: (p) => seep(p, p.v / 11) }),
+    knuckle: mat(RAMP.linen, { paint: (p) => seep(p, 0.9) }),
+  };
+}
+
+/** A hand torn open: flesh and bone where the glove was. */
+function mangledSkin(look: ArmLook, under: GloveSkin): GloveSkin {
+  const torn = (inner: Material, bias: number): Material =>
+    mat(inner.ramp, {
+      ...inner,
+      paint: (p) => {
+        const n = fbm2(p.u * 0.75 + 1, p.v * 0.6, look.seed + 51, 3) + bias;
+        if (n > 0.5) {
+          p.ramp = n > 0.63 ? RAMP.meat : RAMP.blood;
+          p.l = p.l * 0.9 + (fbm2(p.u * 2.4, p.v * 2.4, look.seed + 5, 2) - 0.5) * 0.4;
+          if (n > 0.7 && fbm2(p.u * 1.6, p.v * 0.5, look.seed + 9, 2) > 0.66) {
+            p.ramp = RAMP.bone;
+            p.l += 0.25;
+          }
+          if (p.l > 0.7 && hash3(p.sx, p.sy, look.seed) % 11 === 0) p.color = PAL.blood[7]!;
+          return;
+        }
+        if (n > 0.44) {
+          p.ramp = RAMP.driedBlood;
+          return;
+        }
+        inner.paint?.(p);
+      },
+    });
+  return {
+    pad: under.pad,
+    finger: (i, lens) => torn(under.finger(i, lens), i % 2 ? 0.08 : -0.02),
+    thumb: torn(under.thumb, 0),
+    palm: torn(under.palm, 0.06),
+    knuckle: torn(under.knuckle, 0.2),
+  };
+}
+
+function skinFor(look: ArmLook): GloveSkin {
+  let s: GloveSkin;
+  switch (look.glove) {
+    case 'leather':
+      s = leatherGlove(look);
+      break;
+    case 'mail':
+      s = mailGlove(look);
+      break;
+    case 'plate':
+      s = plateGauntlet(look);
+      break;
+    case 'wraps':
+      s = wrapsGlove(look);
+      break;
+    default:
+      s = bareSkin(look, look.origin === 'gravedigger' ? 0.6 : look.origin === 'occultist' ? 0 : 0.25);
+  }
+  if (look.state === 'bandaged') return bandagedSkin(look);
+  if (look.state === 'mangled') return mangledSkin({ ...look, bloody: 1 }, s);
+  return s;
+}
+
+// ---- drawing ------------------------------------------------------------------------------------------------------
+
+/** Draw the hand (no forearm) in frame `H`. */
+export function drawHand(s: Solid, H: Mat, pose: HandPose, look: ArmLook): void {
+  const skin = skinFor(look);
+  const pad = skin.pad;
+  // palm: a flattened tube wrist → knuckles; u runs round it (0 at the thumb side, the back at 3π/2)
+  s.part();
+  s.tube(
+    H,
+    skin.palm,
+    [
+      [0, -4.6, -0.1],
+      [0.1, -3.2, -0.15],
+      [0.15, 0, -0.2],
+      [0.1, 3.0, -0.1],
+      [0.05, 4.3, 0],
+    ],
+    [3.0 + pad, 3.5 + pad, 4.25 + pad, 4.3 + pad, 3.95 + pad],
+    { seg: 14, squash: 0.36, up: [0, 0, -1], capA: false },
+  );
+  // heel of the thumb
+  s.ball(chain(H, translate(2.6, -1.6, -0.9)), skin.palm, 1.9 + pad, { sy: 1.5, sz: 0.8, seg: 8 });
+  const ordered = [3, 2, 1, 0];
+  for (const i of ordered) {
+    const j = fingerJoints(pose, i);
+    const r0 = FINGER_R[i]! + pad;
+    s.part();
+    s.tube(H, skin.finger(i, PHALANX[i]!), j, [r0, r0 * 0.95, r0 * 0.88, r0 * 0.78], { seg: 9, up: [1, 0, 0], capA: false });
+    // knuckle
+    s.ball(chain(H, translate(j[0]![0], j[0]![1] - 0.15, j[0]![2] + 0.15)), skin.knuckle, r0 * 1.12, { seg: 8, sy: 1.1 });
+  }
+  const t = thumbJoints(pose);
+  s.part();
+  s.tube(H, skin.thumb, t, [1.45 + pad, 1.18 + pad, 1.05 + pad, 0.9 + pad], { seg: 9, up: [0, 1, 0] });
+}
+
+function sleeveMaterial(look: ArmLook, lenCm: number): { m: Material; r0: number; r1: number; cuff?: Material; cuffAt?: number; open?: boolean; under?: Material } {
+  const trim = look.sleeveTrim;
+  const g = (p: Paint): boolean => gore(p, look, 0.25 + (p.v / lenCm) * 0.75);
+  switch (look.sleeve) {
+    case 'plate': {
+      const trimRamp = trim >= 2 ? RAMP.gilt : trim === 1 ? RAMP.brass : RAMP.steel;
+      return {
+        r0: 5.6,
+        r1: 3.9,
+        m: mat(RAMP.steel, {
+          spec: 16,
+          paint: (p) => {
+            p.l += (fbm2(p.u * 1.2, p.v * 0.6, look.seed + 3, 2) - 0.5) * 0.1;
+            const a = p.u / 5.6;
+            // vambrace: a medial ridge, fluting, a hinged seam, riveted borders
+            if (line(Math.sin(a + 1.2), 0.035, p.px)) p.l += 0.22;
+            for (const f of [0.55, -0.55]) if (line(Math.sin(a + 1.2 + f), 0.03, p.px)) p.l -= 0.16;
+            const vv = lenCm - p.v;
+            if (line(vv - 1.2, 0.1, p.px) || line(vv - 13.5, 0.1, p.px)) p.l -= 0.32;
+            if (vv < 1.1 || (vv > 12.3 && vv < 13.4)) {
+              p.ramp = trimRamp;
+              p.l += 0.08;
+              if (trim >= 2 && ((Math.floor(p.u / 0.6) + Math.floor(vv / 0.5)) & 1) === 0) p.l -= 0.16;
+            }
+            if (vv > 1.4 && vv < 12.2) for (let k = 0; k < 4; k++) if (rivet(p, 2.2 + k * 8.6, lenCm - 1.9 - (k & 1) * 9.6, 0.17, trimRamp)) return;
+            if (trim >= 2 && vv > 4 && vv < 10 && Math.abs(Math.sin(a + 1.2)) > 0.25) {
+              // engraved band of running script
+              const d = rep(vv - 4, 6) - 3;
+              if (line(d, 0.9, p.px) && (Math.floor(p.u / 0.45) % 3 !== 0) && line(Math.abs(d) - 0.55, 0.3, p.px)) p.l -= 0.2;
+            }
+            g(p);
+          },
+        }),
+      };
+    }
+    case 'mail':
+    case 'tabard':
+      return {
+        r0: 5.5,
+        r1: 3.8,
+        m: mat(RAMP.steel, {
+          gain: 0.9,
+          paint: (p) => {
+            const vv = lenCm - p.v;
+            if (vv < 1.3) {
+              // leather binding at the wrist
+              p.ramp = RAMP.leather;
+              leatherGrain(p, look.seed);
+              if (line(vv - 1.25, 0.06, p.px)) p.l -= 0.25;
+              stitch(p, vv - 0.6, p.u, RAMP.ash, 0.6);
+              return;
+            }
+            if (look.sleeve === 'tabard' && vv > 9) {
+              // the white surcoat's sleeve ends above the mail
+              p.ramp = RAMP.linen;
+              clothFolds(p, 3.4, 0.12, look.seed);
+              if (line(vv - 9.1, 0.12, p.px)) p.l -= 0.3;
+              if (vv < 10.6) {
+                p.ramp = trim >= 1 ? RAMP.gilt : RAMP.crimson;
+                if (((Math.floor(p.u / 0.7) + Math.floor(vv / 0.5)) & 1) === 0) p.l += 0.14;
+              }
+              g(p);
+              return;
+            }
+            mail(p);
+            p.l += Math.sin(p.v * 0.9 + Math.sin(p.u)) * 0.05;
+            g(p);
+          },
+        }),
+      };
+    case 'coat':
+      return {
+        r0: 6.2,
+        r1: 4.4,
+        m: mat(RAMP.coat, {
+          paint: (p) => {
+            const vv = lenCm - p.v;
+            clothFolds(p, 4.2, 0.1, look.seed);
+            p.l += (fbm2(p.u * 1.4, p.v * 1.4, look.seed, 2) - 0.5) * 0.1;
+            if (vv < 6) {
+              // turned-back cuff: a lighter band, top-stitched, two buttons
+              p.l += 0.1;
+              if (line(vv - 6, 0.1, p.px)) p.l -= 0.35;
+              if (stitch(p, vv - 5.3, p.u, RAMP.leather, 0.6) || stitch(p, vv - 0.5, p.u, RAMP.leather, 0.6)) return;
+              for (const bv of [1.9, 3.9]) if (rivet(p, 4.4, lenCm - bv, 0.34, trim ? RAMP.gilt : RAMP.brass)) return;
+              if (trim >= 2 && vv > 0.9 && vv < 4.9 && Math.abs(rep(p.u, 2.2) - 1.1) < 0.12) p.l -= 0.14;
+            } else if (vv > 8 && vv < 10.2) {
+              // a strap round the forearm
+              p.ramp = RAMP.leather;
+              leatherGrain(p, look.seed);
+              if (line(vv - 8.05, 0.07, p.px) || line(vv - 10.15, 0.07, p.px)) p.l -= 0.3;
+              if (Math.abs(p.u - 10) < 0.9) {
+                p.ramp = RAMP.iron;
+                p.l += Math.abs(p.u - 10) > 0.55 || Math.abs(vv - 9.1) > 0.7 ? 0.3 : -0.25;
+              }
+            }
+            g(p);
+          },
+        }),
+      };
+    case 'robe':
+    case 'vestment': {
+      const silk = look.sleeve === 'vestment';
+      return {
+        r0: silk ? 5.8 : 7.6,
+        r1: silk ? 4.6 : 7.4,
+        open: true,
+        under: mat(RAMP.flesh),
+        m: mat(silk ? RAMP.obsidian.slice(0, 5) : RAMP.violetSilk, {
+          spec: silk ? 6 : 0,
+          paint: (p) => {
+            const vv = lenCm - p.v;
+            clothFolds(p, silk ? 3 : 5.2, silk ? 0.1 : 0.16, look.seed);
+            // embroidered hem: gold thread sigils between two lines
+            if (vv < 3.6) {
+              if (line(vv - 3.4, 0.08, p.px) || line(vv - 0.5, 0.08, p.px)) {
+                p.ramp = trim ? RAMP.gilt : RAMP.brass;
+                p.l += 0.1;
+                return;
+              }
+              const cell = 2.4;
+              const fu = rep(p.u, cell) - cell / 2;
+              const fv = vv - 1.95;
+              const h = hash3(Math.floor(p.u / cell), 5, look.seed);
+              const ring = Math.hypot(fu, fv);
+              if (line(ring - 0.8, 0.07, p.px) || (h & 1 ? line(fu, 0.06, p.px) && Math.abs(fv) < 0.8 : line(fv - fu * 0.6, 0.06, p.px) && ring < 0.8)) {
+                p.ramp = silk ? RAMP.violetSilk : trim ? RAMP.gilt : RAMP.brass;
+                p.l += silk ? 0.5 : 0.12;
+                return;
+              }
+            } else if (silk && fbm2(p.u * 0.5, p.v * 0.35, look.seed + 7, 2) > 0.6 && ((Math.floor(p.u * p.px) + Math.floor(p.v * p.px)) & 3) === 0) {
+              p.ramp = RAMP.violetSilk;
+              p.l += 0.3;
+            }
+            g(p);
+          },
+        }),
+      };
+    }
+    case 'leather':
+      return {
+        r0: 5.2,
+        r1: 3.9,
+        m: mat(RAMP.leather, {
+          gain: 0.95,
+          paint: (p) => {
+            const vv = lenCm - p.v;
+            leatherGrain(p, look.seed);
+            // laced bracer: a seam with cross lacing, three straps with buckles, studs
+            const a = p.u / 5.2;
+            const seam = Math.sin(a - 0.4);
+            if (vv < 15) {
+              if (line(seam, 0.03, p.px) && Math.cos(a - 0.4) > 0) p.l -= 0.3;
+              else if (Math.abs(seam) < 0.2 && Math.cos(a - 0.4) > 0 && line(rep(vv + seam * 6 * (Math.floor(vv / 1.6) & 1 ? 1 : -1), 1.6) - 0.8, 0.09, p.px)) {
+                p.ramp = RAMP.ash;
+                p.l += 0.2;
+                return;
+              }
+              for (const sv of [1.6, 7.4, 13.2]) {
+                if (Math.abs(vv - sv) < 0.75) {
+                  p.l -= 0.1;
+                  if (line(Math.abs(vv - sv) - 0.72, 0.06, p.px)) p.l -= 0.24;
+                  if (rivet(p, rep(p.u, 3.2) < 1.6 ? p.u - rep(p.u, 3.2) + 0.8 : p.u + 99, lenCm - sv, 0.16, trim ? RAMP.brass : RAMP.iron)) return;
+                }
+              }
+              if (line(vv - 15, 0.1, p.px)) p.l -= 0.3;
+              if (trim >= 2 && vv > 3 && vv < 6 && Math.cos(a - 0.4) < -0.2 && ((Math.floor(p.u / 0.5) + Math.floor(vv / 0.5)) & 1) === 0) p.l += 0.12;
+            } else {
+              p.ramp = RAMP.wool;
+              clothFolds(p, 3.8, 0.12, look.seed);
+            }
+            g(p);
+          },
+        }),
+      };
+    case 'canvas':
+      // sleeves rolled above the wrist: bare, dirty forearm and a thick roll
+      return {
+        r0: 4.9,
+        r1: 3.3,
+        m: mat(RAMP.flesh, {
+          paint: (p) => {
+            const vv = lenCm - p.v;
+            if (vv > 11) {
+              p.ramp = RAMP.canvas;
+              clothFolds(p, 3.6, 0.14, look.seed);
+              const roll = rep(vv - 11, 2.2);
+              if (vv < 15.4) {
+                p.l += roll < 0.5 ? -0.3 : roll < 1.1 ? 0.14 : 0;
+                if (stitch(p, vv - 13.3, p.u, RAMP.ash, 0.7)) return;
+              }
+              if ((Math.floor(p.u * p.px) + Math.floor(p.v * p.px)) % 3 === 0) p.l -= 0.05;
+              g(p);
+              return;
+            }
+            p.l += (fbm2(p.u * 0.9, p.v * 0.9, look.seed, 2) - 0.5) * 0.12;
+            if (fbm2(p.u * 0.5 + 9, p.v * 0.4, look.seed + 2, 3) > 0.6) {
+              p.ramp = RAMP.rags;
+              p.l *= 0.85;
+            }
+            // sinew along the forearm and a few dark hairs
+            if (line(Math.sin(p.u / 4.9 - 0.3) - 0.2, 0.03, p.px)) p.l += 0.1;
+            if (lod(0.2, p.px, 1) > 0.5 && hash3(Math.floor(p.u * 2.2), Math.floor(p.v * 1.4), look.seed) % 5 === 0 && line(rep(p.u, 0.45) - 0.2, 0.03, p.px)) p.l -= 0.16;
+            skinTint(p, look);
+            g(p);
+          },
+        }),
+      };
+    case 'rags':
+      return {
+        r0: 5.6,
+        r1: 4.4,
+        open: true,
+        under: mat(RAMP.flesh, { paint: (p) => skinTint(p, look) }),
+        m: mat(RAMP.rags, {
+          mask: (u, v) => {
+            const vv = lenCm - v;
+            // frayed hem and moth holes
+            if (vv < 2.2 + 2.2 * fbm2(u * 0.9, 3, look.seed + 61, 2)) return false;
+            return !(fbm2(u * 0.6, v * 0.5, look.seed + 67, 2) > 0.7 && vv < 12);
+          },
+          paint: (p) => {
+            clothFolds(p, 4.4, 0.15, look.seed);
+            // coarse sackcloth weave
+            if (lod(0.33, p.px, 1.6) > 0.4) {
+              if (Math.floor(p.u * 3) % 2 === 0) p.l -= 0.05;
+              if (Math.floor(p.v * 3) % 2 === 0) p.l -= 0.05;
+            }
+            if (fbm2(p.u * 0.4, p.v * 0.4, look.seed + 5, 2) > 0.62) p.l -= 0.14;
+            g(p);
+          },
+        }),
+      };
+    default:
+      return {
+        r0: 4.7,
+        r1: 3.1,
+        m: mat(RAMP.flesh, {
+          paint: (p) => {
+            p.l += (fbm2(p.u * 0.9, p.v * 0.9, look.seed, 2) - 0.5) * 0.12;
+            if (line(Math.sin(p.u / 4.7 - 0.3) - 0.2, 0.03, p.px)) p.l += 0.1;
+            // old scars
+            const h = hash3(Math.floor(p.v / 5), 3, look.seed);
+            if (line(rep(p.v, 5) - 2.2 - (p.u - 6) * 0.3, 0.05, p.px) && Math.abs(p.u - 6 - (h % 5)) < 1.4) {
+              p.ramp = RAMP.deadFlesh;
+              p.l += 0.2;
+            }
+            skinTint(p, look);
+            g(p);
+          },
+        }),
+      };
+  }
+}
+
+/**
+ * The forearm from `elbow` (view space) to the wrist of hand frame `H`, with its sleeve.
+ * `cut` (0..1) ends it early: a stump at that fraction of the forearm.
+ */
+export function drawForearm(s: Solid, H: Mat, elbow: V3, look: ArmLook, cut = 1): { end: V3; dir: V3 } {
+  const wrist = xf(H, WRIST);
+  const full = sub(wrist, elbow);
+  const L = len(full);
+  const dir = norm(full);
+  const up = norm(xfDir(H, [0, 0, 1]));
+  const sl = sleeveMaterial(look, L);
+  const end = add(elbow, scale(dir, L * cut));
+  const n = 6;
+  const pts: V3[] = [];
+  const radii: number[] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n) * cut;
+    pts.push(add(elbow, scale(dir, L * t)));
+    // the forearm swells below the elbow and narrows to the wrist
+    const swell = Math.sin(Math.min(1, t * 1.6) * Math.PI) * 0.35;
+    radii.push(lerp(sl.r0, sl.r1, t) + swell);
+  }
+  s.part();
+  if (sl.under) {
+    // a wide sleeve: the arm inside, then the cloth around it, hanging a little below
+    const inner = pts.map((p, i) => ({ p, r: lerp(4.4, 3.0, (i / n) * cut) }));
+    s.tube({ r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }, sl.under, inner.map((q) => q.p), inner.map((q) => q.r), { seg: 10, up, squash: 0.82, capA: false, capB: false });
+    s.part();
+    const droop: V3 = [0, -1.2, 0];
+    const outer = pts.slice(0, n).map((p, i) => add(p, scale(droop, (i / n) * (sl.r0 > 7 ? 2.2 : 0.6))));
+    s.tube({ r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }, sl.m, outer, radii.slice(0, n), { seg: 14, up, squash: 0.9, capA: false, capB: false, v0: 0 });
+  } else {
+    s.tube({ r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] }, sl.m, pts, radii, { seg: 14, up, squash: 0.8, capA: false, capB: cut < 1 });
+  }
+  return { end, dir };
+}
+
+/** A shoulder and upper arm in the sleeve's cloth / plate (shoulder charge): a thick tube with a rounded end. */
+export function drawUpperArm(s: Solid, from: V3, to: V3, look: ArmLook, radius: number): void {
+  const L = len(sub(to, from));
+  const sl = sleeveMaterial({ ...look, state: 'intact' }, L * 1.6);
+  const I: Mat = { r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
+  s.part();
+  s.tube(I, sl.m, [from, lerp3(from, to, 0.5), to], [radius * 0.95, radius, radius * 0.9], { seg: 16, capA: false, v0: L * 0.6 });
+  if (look.sleeve === 'plate' || look.sleeve === 'mail' || look.sleeve === 'tabard') {
+    // a pauldron's rolled edge
+    s.part();
+    s.tube(I, mat(RAMP.steel, { spec: 14 }), [lerp3(from, to, 0.42), lerp3(from, to, 0.5)], [radius * 1.08, radius * 1.1], { seg: 16, capA: false, capB: false });
+  }
+}
+
+/** The raw or dressed end of a severed forearm at `end`, pointing along `dir`. */
+export function drawStump(s: Solid, end: V3, dir: V3, look: ArmLook, tMs = 0): void {
+  const dressed = look.state === 'stump_bandaged';
+  const frame = { r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] as V3 };
+  const back = add(end, scale(dir, -7.5));
+  s.part();
+  if (dressed) {
+    // a thick club of linen, blood blooming through at the tip, a knot with two tails
+    const m = mat(RAMP.linen, {
+      paint: (p) => {
+        wraps(p, 1.35, 0.6, look.seed);
+        const bloom = fbm2(p.u * 0.45, p.v * 0.45, look.seed + 71, 3) + (p.v - 6) * 0.07;
+        if (bloom > 0.62) {
+          p.ramp = bloom > 0.72 ? RAMP.blood : RAMP.driedBlood;
+          p.l *= 0.9;
+          if (bloom > 0.8 && look.bleeding && p.l > 0.5 && hash3(p.sx, p.sy, look.seed) % 13 === 0) p.color = PAL.blood[7]!;
+        }
+      },
+    });
+    s.tube(frame, m, [back, add(end, scale(dir, -3)), add(end, scale(dir, 1.2))], [4.7, 5.0, 4.1], { seg: 12, capA: false });
+    s.part();
+    const side = norm(cross(dir, [0, 0, 1]));
+    const knot = add(add(end, scale(dir, -3.6)), scale(side, -4.6));
+    s.ball({ r: frame.r, t: knot }, mat(RAMP.linen), 1.25, { seg: 7 });
+    const sway = Math.sin(tMs / 380) * 0.5;
+    s.ribbon(frame, mat(RAMP.dirtyLinen, { paint: (p) => {
+      if (line(Math.abs(p.u) - 0.45, 0.05, p.px)) p.l -= 0.2;
+    } }), [knot, add(knot, [-1.6 + sway, -3.2, 0]), add(knot, [-1.0 + sway * 2, -6.4, 0.4])], [1.3, 1.1, 0.6]);
+    s.ribbon(frame, mat(RAMP.dirtyLinen), [knot, add(knot, [1.2 + sway, -2.6, 0.3]), add(knot, [2.4 + sway * 2, -4.6, 0.2])], [1.1, 0.9, 0.5]);
+    return;
+  }
+  // raw: a torn collar of skin, a wet face of muscle, the two bones of the forearm
+  const fleshM = mat(RAMP.meat, {
+    paint: (p) => {
+      p.l += (fbm2(p.u * 2.2, p.v * 2.2, look.seed + 73, 2) - 0.5) * 0.5;
+      // muscle fibres radiate from the bones
+      if (line(rep(p.u, 0.9) - 0.45, 0.08, p.px)) p.l -= 0.18;
+      if (p.l > 0.72 && hash3(p.sx, p.sy, look.seed + 1) % 7 === 0) p.color = PAL.blood[7]!;
+    },
+  });
+  const collar = mat(RAMP.blood, {
+    mask: (u, v) => v < 1.1 + 1.7 * fbm2(u * 1.1, 1, look.seed + 79, 2),
+    paint: (p) => {
+      p.ramp = p.v > 1.3 ? RAMP.blood : RAMP.driedBlood;
+      p.l += (fbm2(p.u * 1.7, p.v * 1.7, look.seed + 83, 2) - 0.5) * 0.3;
+    },
+  });
+  const M = { r: aimR(dir), t: end };
+  s.lathe(M, collar, [[-1.6, 4.25], [0.2, 4.2], [2.9, 3.8]], { seg: 14 });
+  s.part();
+  s.lathe(M, fleshM, [[0.3, 4.0], [0.9, 3.2], [1.2, 0.01]], { seg: 14 });
+  s.part();
+  const boneM = mat(RAMP.bone, {
+    spec: 8,
+    paint: (p) => {
+      if (p.w < 0.5) {
+        p.ramp = RAMP.driedBlood;
+        p.l = 0.3;
+      }
+      if (fbm2(p.u * 2, p.v * 2, look.seed + 89, 2) > 0.62) p.ramp = RAMP.blood;
+    },
+  });
+  // radius and ulna, snapped at different lengths
+  s.lathe(chain(M, translate(1.0, 0, 0.5)), boneM, [[0.4, 1.05], [2.6, 0.95], [3.3, 1.0], [3.4, 0.45], [3.1, 0.01]], { seg: 8 });
+  s.lathe(chain(M, translate(-1.2, 0, -0.4), rotX(0.12)), boneM, [[0.4, 0.8], [1.5, 0.72], [2.2, 0.5], [2.9, 0.01]], { seg: 7 });
+}
+
+function aimR(dir: V3): number[] {
+  const y = norm(dir);
+  const ref: V3 = Math.abs(y[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  const x = norm(cross(y, ref));
+  const z = cross(x, y);
+  return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
+}
+
+/** A whole arm: forearm + sleeve, then hand (or the stump). Returns the stump end when severed. */
+export function drawArm(s: Solid, H: Mat, elbow: V3, pose: HandPose, look: ArmLook, tMs = 0): V3 | null {
+  if (look.state === 'stump' || look.state === 'stump_bandaged') {
+    const { end, dir } = drawForearm(s, H, elbow, look, 0.6);
+    drawStump(s, end, dir, look, tMs);
+    return end;
+  }
+  drawForearm(s, H, elbow, look);
+  drawHand(s, H, look.state === 'mangled' ? POSE.limp : pose, look);
+  return null;
+}
