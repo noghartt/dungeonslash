@@ -312,7 +312,7 @@ export function smoke(t: FxTarget, x: number, y: number, r: number, density: num
  * (base → tip, oldest first). Opaque, the two brightest steps, a near-white leading edge, the tail tapering to
  * the tip's path (§16).
  */
-export function smear(t: FxTarget, segs: readonly (readonly [number, number, number, number])[], lead: number, body: number, trail: number): void {
+export function smear(t: FxTarget, segs: readonly (readonly [number, number, number, number])[], lead: number, body: number, trail: number, fade = 1): void {
   const n = segs.length;
   if (n < 2) return;
   const { buf } = t;
@@ -331,7 +331,7 @@ export function smear(t: FxTarget, segs: readonly (readonly [number, number, num
     const age = (i + 1) / (n - 1);
     const c = age > 0.7 ? lead : age > 0.3 ? body : trail;
     // the oldest third of the arc breaks up (ordered dither), the rest is opaque
-    const thin = age < 0.34 ? 0.3 + age * 1.6 : 2;
+    const thin = fade < 1 ? fade * (0.5 + age * 0.6) : age < 0.34 ? 0.3 + age * 1.6 : 2;
     buf.fillPolygon(quad.map(([x, y]): [number, number] => [Math.round(x), Math.round(y)]), (x, y) => {
       if (thin < 1 && bayer4(x, y) > thin) return 0;
       if (x >= 0 && y >= 0 && x < buf.w && y < buf.h) t.emissive[y * buf.w + x] = 255;
@@ -340,8 +340,8 @@ export function smear(t: FxTarget, segs: readonly (readonly [number, number, num
     // the tip's path is always a stroke of its own, swelling from a point at the tail to a few px at the head,
     // so an arc seen edge-on (an overhead cut) still reads
     // 1 px at the very tail, 3–4 px through the middle, 6 px at the head
-    const r0 = 0.5 + 2.6 * Math.pow(i / (n - 1), 0.6);
-    const r1 = 0.5 + 2.6 * Math.pow((i + 1) / (n - 1), 0.6);
+    const r0 = (0.5 + 2.6 * Math.pow(i / (n - 1), 0.6)) * (fade < 1 ? 0.75 : 1);
+    const r1 = (0.5 + 2.6 * Math.pow((i + 1) / (n - 1), 0.6)) * (fade < 1 ? 0.75 : 1);
     const steps = Math.max(1, Math.ceil(Math.hypot(b[2] - a[2], b[3] - a[3])));
     for (let k = 0; k <= steps; k++) {
       const u = k / steps;

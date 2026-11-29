@@ -78,7 +78,7 @@ export const FIGHT: Record<Carry | 'empty' | 'stump', ArmPose> = {
   two_hand: toward(S(402, 247, 56), S(318, 170, 170), [-0.96, -0.2, 0.2], [44, -44, 30]),
   pole: toward(S(416, 251, 54), S(322, 172, 170), [-0.9, -0.4, 0.2], [44, -44, 28]),
   pistol: P(S(436, 262, 56), [0.1, 0.97, -0.2], [-0.2, 0.2, 0.96], [46, -46, 28]),
-  shield: P(S(446, 247, 60), [0.02, 0.93, 0.36], [-0.99, 0, 0.14], [50, -42, 32]),
+  shield: P(S(452, 247, 60), [0.02, 0.93, 0.36], [0.97, 0, 0.24], [50, -42, 32]),
   book: P(S(428, 265, 56), [0.98, 0.12, 0.1], [-0.15, 0.78, 0.6], [46, -46, 30], POSE.open),
   hang: P(S(446, 204, 66), [-0.9, 0.1, 0.42], [0.05, 0.42, 0.9], [52, -34, 36]),
   torch: P(S(436, 251, 58), [0.16, 0.8, 0.58], [-0.8, 0, 0.6], [48, -44, 30]),
@@ -194,6 +194,8 @@ export interface FramePlan {
   shoulder?: number;
   /** a strip of linen being wound round the other forearm, 0..1 */
   wrap?: number;
+  /** the frame after a smear: a short dithered remnant of that arc still hangs behind the blade */
+  smearFade?: 'main' | 'off';
   /** a shower of blood drops from this side (stump bash) */
   spray?: 'main' | 'off';
 }
