@@ -332,8 +332,8 @@ deaths, more of the gravedigger's depth-2 standard deaths — depth 2 is tuned f
   - In a standard room's fight: `healthy` if he entered healthy, which is the number #357 caps at 20 % / 25 % of
     deaths and is judged on ALL of them (#996); else `greed`.
   - Any other room: `greed` if he walked in while not healthy, else `hazard`.
-  - `underLevelled` (`isUnderLevelled`) is an informational count on top of the classes: a standard-fight death
-    below the depth's tuned level − `AT_TIER_SLACK` (2), using sim/combat `tunedLevel` (Ossuary 4 / 8 / 12, #958).
+  - `underLevelled` (`isUnderLevelled`) is an informational count on top of the classes: any death (any class,
+    any room) of a hero below the fatal depth's tuned level − `AT_TIER_SLACK` (2), using sim/combat `tunedLevel` (Ossuary 4 / 8 / 12, #958).
     It is never subtracted from the judged share.
 - **The veteran** is `makeVeteran`: level 4, the points spent, worn gear regenerated as magic at item level 2,
   rested, +300 gold.

@@ -46,7 +46,7 @@ export function healthyOnEntry(state: GameState): boolean {
  *  - in a standard room's fight: `healthy` when he walked in healthy (`healthyOnEntry`; the number #357 caps at
  *    25 %, judged on ALL of them, #996), else `greed` (pushed on while not healthy);
  *  - any other room: `greed` when walked into while not healthy, else `hazard`.
- * `underLevelled` (`isUnderLevelled`: a standard-fight death below the depth's tuned level − 2) is an extra,
+ * `underLevelled` (`isUnderLevelled`: any death below the fatal depth's tuned level − 2) is an extra,
  * informational count across the classes, never subtracted from the judged share (#996).
  */
 export type DeathClass = 'boss' | 'elite' | 'healthy' | 'greed' | 'hazard';
@@ -76,9 +76,9 @@ export function classifyDeath(f: DeathFacts): DeathClass {
 
 const isFightStep = (action: string): boolean => action === 'advanceCombat' || action === 'commandCombat';
 
-/** Informational (#958 / #996): a standard-room fight death of a hero below the depth's tuned level − 2. */
+/** Informational (#996): any death of a hero below the fatal depth's tuned level − 2, whatever its class. */
 export function isUnderLevelled(f: DeathFacts): boolean {
-  return f.room === 'combat' && isFightStep(f.action) && f.tunedLevel !== undefined && f.heroLevel < f.tunedLevel - AT_TIER_SLACK;
+  return f.tunedLevel !== undefined && f.heroLevel < f.tunedLevel - AT_TIER_SLACK;
 }
 
 /** One expedition, for reporters (tools' `sim:expeditions`). */
@@ -111,7 +111,7 @@ export interface ExpeditionStats {
   healthyStandardDeaths: number;
   /** Deaths by class (see `DeathClass`). */
   deathClasses: Record<DeathClass, number>;
-  /** Informational: standard-fight deaths below tuned level − 2 (`isUnderLevelled`), counted inside the classes. */
+  /** Informational: deaths below the fatal depth's tuned level − 2 (`isUnderLevelled`), counted inside the classes. */
   underLevelledDeaths: number;
   deaths: number;
   /** Mean hero level (fractional: XP into the level counts) and rooms entered when walking into the depth-1 boss. */
