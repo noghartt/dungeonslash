@@ -4,7 +4,7 @@
  */
 import { describe, it } from 'vitest';
 import { ENCOUNTERS, ENEMY_DEFS } from '../../data/enemies';
-import { BASIC_SKILL_DEFS, RUNE_SKILL_DEFS, STATUS_DEFS, STATUS_DEFAULT_POTENCY, WEAPON_SKILL_DEFS, getSkill } from '../../data/skills';
+import { BASIC_SKILL_DEFS, IMPROVISED_SKILL_DEFS, RUNE_SKILL_DEFS, STATUS_DEFS, STATUS_DEFAULT_POTENCY, WEAPON_SKILL_DEFS, getSkill } from '../../data/skills';
 import { SPELLS_IN_ORDER } from '../../data/spells';
 import type { ActionCost, Effect, SkillDef, SpellRequirements, TargetSpec } from '../types';
 
@@ -89,7 +89,7 @@ const req = (r: SpellRequirements | undefined): string => {
 };
 
 const skillRow = (s: SkillDef): string =>
-  `| \`${s.id}\` | ${s.weaponTypes?.join('/') ?? s.source} | ${target(s.target)} | ${s.accuracy ?? '–'}${s.critBonus ? ` (crit +${s.critBonus})` : ''} | ${cost(s.cost)} | ${s.calledShot ? `called ${s.calledShot.parts.join('/')} ×${s.calledShot.weight}; ` : ''}${s.effects.map(effect).join('; ') || 'AGI check'} | ${s.priority ?? 0} |`;
+  `| \`${s.id}\` | ${s.weaponTypes?.join('/') ?? (s.bodyAnim ? 'improvised' : s.source)} | ${target(s.target)} | ${s.accuracy ?? '–'}${s.critBonus ? ` (crit +${s.critBonus})` : ''} | ${cost(s.cost)} | ${s.calledShot ? `called ${s.calledShot.parts.join('/')} ×${s.calledShot.weight}; ` : ''}${s.effects.map(effect).join('; ') || 'AGI check'} | ${s.priority ?? 0} |`;
 
 describe.skipIf(!process.env.DOCGEN)('docgen', () => {
   it('prints tables', () => {
@@ -100,7 +100,7 @@ describe.skipIf(!process.env.DOCGEN)('docgen', () => {
       out.push(`| \`${d.id}\` | ${d.positive ? 'buff' : 'debuff'}${d.persistent ? ', persistent' : ''} | ${d.stacking}${d.maxStacks > 1 ? ` ≤ ${d.maxStacks}` : ''} | ${d.resist ?? '–'} | ${d.tickDamage ? `potency × stacks ${d.tickDamage === 'slash' ? 'blood loss' : d.tickDamage}` : d.tickHeal ? 'heals potency' : d.skipsTurn ? 'loses the turn' : '–'} | ${mods || '–'} | ${STATUS_DEFAULT_POTENCY[d.id]} |`);
     }
     out.push('\n### Hero skills\n\n| id | from | target | acc | cost | effects | priority |\n|---|---|---|---|---|---|---|');
-    for (const s of [...WEAPON_SKILL_DEFS, ...RUNE_SKILL_DEFS, ...BASIC_SKILL_DEFS]) out.push(skillRow(s));
+    for (const s of [...WEAPON_SKILL_DEFS, ...RUNE_SKILL_DEFS, ...BASIC_SKILL_DEFS, ...IMPROVISED_SKILL_DEFS]) out.push(skillRow(s));
     out.push('\n### Spells\n\n| id | target | acc | effects | requirements | scroll | tome (+ requirements) |\n|---|---|---|---|---|---|---|');
     for (const s of SPELLS_IN_ORDER) {
       out.push(`| \`${s.id}\` | ${target(s.target)} | ${s.accuracy ?? '–'} | ${s.effects.map(effect).join('; ')} | ${req(s.requirements) || '–'} | ${s.scrollCharges} charges${s.scrollCost?.hp ? `, ${s.scrollCost.hp} HP` : ''} | ${cost(s.tomeCost)}${s.tomeRequirements ? ` (+ ${req(s.tomeRequirements)})` : ''} |`);

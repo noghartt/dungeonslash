@@ -89,13 +89,23 @@ function ItemCard({ item, hero, price, caption, warning, sells = null }: { item:
   if (base.maxStack > 1) core.push(`Stack ${item.stack}/${base.maxStack}`);
 
   const implicit = parts.filter((p) => p.source.kind === 'item' && p.source.id === base.id).flatMap((p) => (p.bonus.modifiers ?? []).map(formatModifier));
-  const relicPart = item.rarity === 'relic' && item.relicId ? parts.filter((p) => p.source.kind === 'item' && p.source.id !== base.id) : [];
-  const relicLines = relicPart.flatMap((p) => [
+  // a relic: its own powers, then each keystone it grants as one line (the keystone's rule is not repeated)
+  const isRelic = item.rarity === 'relic' && !!item.relicId;
+  const relicOwn = isRelic ? parts.filter((p) => p.source.kind === 'item' && p.source.id === item.relicId) : [];
+  const keystones = isRelic ? parts.filter((p) => p.source.kind === 'item' && p.source.id.startsWith('keystone:')) : [];
+  const keystoneRules = new Set(keystones.flatMap((k) => k.bonus.rules ?? []));
+  const words = (r: string): string => r.replace(/_/g, ' ');
+  const relicLines = relicOwn.flatMap((p) => [
     ...(p.bonus.modifiers ?? []).map(formatModifier),
-    ...(p.bonus.rules ?? []).map((r) => `Grants ${r.replace(/_/g, ' ')}`),
-    ...(p.bonus.skills ?? []).map((s) => `Grants the skill ${s.replace(/_/g, ' ')}`),
+    ...(p.bonus.rules ?? []).filter((r) => !keystoneRules.has(r)).map((r) => `Grants ${words(r)}`),
+    ...(p.bonus.skills ?? []).map((s) => `Grants the skill ${words(s)}`),
     ...(p.bonus.triggers ?? []).map((t) => `On ${t.on}: ${t.effects.map((e) => e.kind).join(', ')}`),
   ]);
+  const keystoneLines = keystones.map((k) => {
+    const own = (k.bonus.rules ?? [])[0];
+    const effects = [...(k.bonus.modifiers ?? []).map(formatModifier), ...(k.bonus.rules ?? []).slice(1).map((r) => `grants ${words(r)}`)];
+    return `Keystone ${k.source.label}${own && words(own).toLowerCase() !== k.source.label.toLowerCase() ? ` (${words(own)})` : ''}${effects.length ? `: ${effects.join('; ')}` : ''}`;
+  });
 
   const extra: string[] = [];
   if (base.weapon && base.weapon.sockets > 0) {
@@ -165,6 +175,7 @@ function ItemCard({ item, hero, price, caption, warning, sells = null }: { item:
           ))}
         </div>
       )}
+      {isRelic && implicit.length > 0 && <div class="inv-tip__label">{base.name}</div>}
       <Lines lines={implicit} cls="inv-tip__implicit" />
       {item.affixes.length > 0 && (
         <div class="inv-tip__lines">
@@ -182,7 +193,9 @@ function ItemCard({ item, hero, price, caption, warning, sells = null }: { item:
           })}
         </div>
       )}
+      {relicLines.length + keystoneLines.length > 0 && <div class="inv-tip__label inv-tip__label--relic">{getRelic(item.relicId as NonNullable<typeof item.relicId>).name}</div>}
       <Lines lines={relicLines} cls="inv-tip__relic" />
+      <Lines lines={keystoneLines} cls="inv-tip__relic inv-tip__keystone" />
       <Lines lines={extra} cls="inv-tip__extra" />
       {tags.length > 0 && (
         <div class="inv-tip__tags">

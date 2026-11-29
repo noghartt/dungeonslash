@@ -79,10 +79,15 @@ phases and ownership.
 
 ## Known open items (not blocking, recorded at the freeze)
 
-- Limb cliff (docs/systems/combat.md §9): against the Bone Warden one mangled leg drops a level-3 hero from ~48 % to
-  18 %, and a ruined weapon arm to 0 % for the templar and the gravedigger. See "Open decisions".
-- `sim:balance`: 0 errors, 3 warnings, all level-12 Crimson Cathedral cells; pinned misses in the reference table:
-  the level-8 hunter at the Rat Mother (80 % vs a 63 % mean) and Cathedral L3 rooms at 20 actions.
+- Limb cliff: DECIDED (user) and landed, ADR 0024 (docs/systems/combat.md §4 "Fighting with what is left", §9): a
+  disarmed hero punches, clubs with the stump, kicks, butts, bites and charges by what the body still has; a free
+  hand takes up a one-hander, a two-hander goes one-armed; armless creatures kick and bite; elite/boss damage ×1.62 /
+  ×1.6 so the difficulty moves rather than falls. Level-3 Warden with the weapon arm mangled: 13 / 44 / 27 / 7 %
+  (was 0 / 35 / 19 / 0). Still open: one mangled leg 19 %, the maimed gravedigger 7 %, the Bleeding Saint at level
+  12 reads 69 % (pinned), GDD §4.1 "two-handers unusable" needs the new sentence.
+- `sim:balance`: 0 errors, 1 warning after ADR 0024 (the under-levelled Cathedral L3 rooms at 20.2 actions); pinned
+  misses in the reference table: the Rat Mother's level-8 hunter (84 %) and occultist (45 %) against a 64 % mean,
+  the Bleeding Saint at level 12 (69 %), Cathedral L3 rooms (76 %, band 65–75).
 - The hunter is the low origin as a starter (first elite 56 % vs 66–75 %) and the high one at level 8.
 - Endless depths (4+) and the Crimson Cathedral's deeper levels are only sanity-checked.
 - The scripted `playthrough` player (naive, no wound care) dies in both of its expeditions: the game is harsh on
@@ -99,11 +104,8 @@ phases and ownership.
 
 ## Open decisions (need the user)
 
-- FIRST: the limb cliff. Losing the weapon arm leaves the templar and the gravedigger with a 0 % fight (measured,
-  docs/systems/combat.md §9) and, in play, 30 turns of "cutting only air" with no lever (final playtest). Keep it
-  (brutal: carry a field surgery kit, 60 gold and 2×2 cells; it does not help mid-fight), or give a disarmed hero
-  something to do: a one-handed weapon in the other hand at a penalty, a shield bash or kick that scales, or a
-  faster stalemate fuse once the hero is disarmed. Balance is frozen until this is decided.
+- ~~FIRST: the limb cliff.~~ DECIDED by the user: a hero who lost arms or other parts still fights with what is
+  left (blunt improvised attacks, not a guaranteed success). Landed as ADR 0024; see "Known open items".
 - Death rule: default is Tarkov-style gear loss with hero survival plus the Gravedigger's debt (ADR 0007 and its
   addendum). Permadeath as an option?
 - Single hero vs. party: MVP is a single hero.

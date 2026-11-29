@@ -921,6 +921,96 @@ export interface LootTableDef {
   gold?: IntRange;
 }
 
+// --- contract additions (items-data: uniques and easter eggs, docs/systems/items.md "Uniques") ---------------
+// Additive only: interface declarations below MERGE into the ones above (TypeScript declaration merging).
+
+/** Aura colour family a renderer draws around a unique's icon / view model. */
+export type VisualGlow = 'none' | 'blood' | 'holy' | 'void' | 'frost' | 'flame' | 'storm' | 'moon' | 'bile' | 'gold' | 'ghost';
+/** Surface decoration of a unique (blade engraving, embroidery, inlay). */
+export type VisualEngraving =
+  | 'none'
+  | 'thorns'
+  | 'runes'
+  | 'scripture'
+  | 'eyes'
+  | 'teeth'
+  | 'waves'
+  | 'veins'
+  | 'filigree'
+  | 'cracks'
+  | 'skulls'
+  | 'stars'
+  | 'chains'
+  | 'coins';
+/** Ramp names of the master palette (src/render/pixel/palette.ts RAMPS), sim-side so data stays DOM-free. */
+export type VisualRamp = 'stone' | 'bone' | 'blood' | 'rust' | 'flesh' | 'gold' | 'sick' | 'violet' | 'teal' | 'steel';
+
+/** Hint for icon / view-model renderers: how a unique differs from its plain base. All optional. */
+export interface ItemVisual {
+  glow?: VisualGlow;
+  engraving?: VisualEngraving;
+  /** [primary, secondary, accent?] ramps. */
+  palette?: VisualRamp[];
+  /** One line for the artist: silhouette changes against the base ("a bell for a mace head"). */
+  shape?: string;
+}
+
+export interface RelicDef {
+  /** In-world flavour quote, shown in italics under the description. */
+  lore?: string;
+  visual?: ItemVisual;
+  /**
+   * Exclusive uniques never come from the random `relic` rarity roll (`generateItem`); they drop only from loot
+   * entries that name them (`LootEntry.relicId`): a boss, a depth, a light band, a desecrated shrine, a secret.
+   */
+  exclusive?: boolean;
+  /** A homage / joke item (UI may mark it; tests keep them in-world). */
+  easterEgg?: boolean;
+  /** Where it is found, for the docs and a future bestiary ("Red Bride", "pitch-black boss hoards, depth 3+"). */
+  dropHint?: string;
+}
+
+export interface ItemBaseDef {
+  /** A one-off base (unique consumable / valuable): never rolled by kind, only named by loot entries. */
+  unique?: boolean;
+  easterEgg?: boolean;
+  lore?: string;
+  visual?: ItemVisual;
+  dropHint?: string;
+}
+
+/** Seed-based secret: the entry exists only in saves whose master seed satisfies `seed mod mod === rem`. */
+export interface LootSecret {
+  mod: number;
+  rem: number;
+}
+
+export interface LootEntry {
+  /** Drop exactly this unique (on its base, `baseId` must be the relic's base). Gated by the relic's `minIlvl`. */
+  relicId?: RelicId;
+  /** Only at these room depths and shallower ("first floor only"). */
+  maxDepth?: number;
+  /** Only when the light band at the roll is one of these ("only in pitch black"). */
+  lightBands?: LightBand[];
+  /** Only in saves whose seed matches (`rollLoot` opts `seed`; absent seed = never). */
+  secret?: LootSecret;
+}
+
+export interface ItemView {
+  /** Flavour quote of the relic / unique base (italic line under the description). */
+  lore?: string;
+  /** Renderer hint of the relic / unique base. */
+  visual?: ItemVisual;
+  /** A relic or a one-off unique base. */
+  unique?: boolean;
+  easterEgg?: boolean;
+}
+
+export interface ItemGenOptions {
+  /** With `rarity: 'relic'`: this unique (when its base matches) instead of a random one of the base. */
+  relicId?: RelicId;
+}
+
 /** Options of `generateItem` (sim/items). */
 export interface ItemGenOptions {
   ilvl: number;
@@ -1084,6 +1174,14 @@ export type SkillAnim =
   | 'use_item'
   | 'flee';
 
+/**
+ * additions (sim-combat, ADR 0024 "the limb cliff"): what the BODY does when the weapon cannot. Carried next to
+ * `anim` (which stays a `SkillAnim` the battle scene knows) by improvised attacks (`IMPROVISED_SKILLS`), by
+ * `unarmed_strike`, by armless creatures' kicks and bites, and (`off_hand`) by a one-handed main-hand weapon taken
+ * up by the off hand because the weapon arm is ruined. Renderers that know it animate this instead of `anim`.
+ */
+export type BodyAnim = 'punch' | 'kick' | 'headbutt' | 'bite' | 'stump_bash' | 'shoulder_charge' | 'off_hand';
+
 export interface ActionCost {
   essence?: number;
   /** HP taken from the torso (blood cost). */
@@ -1119,6 +1217,8 @@ export interface SkillDef {
   log?: string[];
   /** How good the fallback AI thinks it is as a default attack; higher = preferred ("best weapon skill"). */
   priority?: number;
+  /** additions (ADR 0024): the body animation of an improvised attack (copied onto `skillUsed.bodyAnim`). */
+  bodyAnim?: BodyAnim;
 }
 
 /** GDD §6 requirements; every given field must hold. */
@@ -1615,6 +1715,10 @@ export type CombatEvent =
       sfx?: SfxId;
       /** Why this action: tactics, fallback, a queued command, enemy AI, or an affliction acting out. */
       source: 'tactic' | 'fallback' | 'command' | 'ai' | 'affliction' | 'riposte' | 'trigger';
+      /** additions (ADR 0024): what the body does (improvised attacks, `unarmed_strike`, an off-hand grip). */
+      bodyAnim?: BodyAnim;
+      /** additions (ADR 0024): the part it is done with (the ruined arm of a stump bash, the kicking leg, 'head'). */
+      limb?: CreaturePartId;
     }
   | {
       type: 'spellCast';

@@ -18,6 +18,7 @@ import {
   SPELLS,
   TAGS,
   TWO_HANDED_BASES,
+  UNIQUE_ITEM_BASES,
   scrollBaseId,
   tomeBaseId,
 } from '../ids';
@@ -191,6 +192,49 @@ describe('relics', () => {
     expect(RELICS.filter((r) => r.bonus.rules?.length).length).toBeGreaterThanOrEqual(8);
     // keystone flags on relics bring the keystone node's whole bonus (sim/items relicKeystones)
     for (const r of RELICS) for (const rule of r.bonus.rules ?? []) if ((KEYSTONES as readonly string[]).includes(rule)) expect(findTreeNode(rule)?.kind, `${r.id}: ${rule}`).toBe('keystone');
+  });
+});
+
+describe('uniques and easter eggs', () => {
+  const entries = LOOT_TABLES.flatMap((t) => t.entries.map((e) => ({ table: t.id, e })));
+
+  it('hand-authored uniques: lore, a visual hint and a drop hint on every new one', () => {
+    const fresh = RELICS.filter((r) => r.visual);
+    expect(fresh.length).toBeGreaterThanOrEqual(30);
+    for (const r of fresh) {
+      expect(r.lore?.length, r.id).toBeGreaterThan(5);
+      expect(r.dropHint?.length, r.id).toBeGreaterThan(3);
+      expect(r.description.length, r.id).toBeGreaterThan(20);
+    }
+    for (const id of UNIQUE_ITEM_BASES) {
+      const d = getItemBase(id);
+      expect(d.unique, id).toBe(true);
+      expect(d.dropWeight, `${id}: never rolled by kind`).toBe(0);
+      expect(d.lore && d.visual && d.dropHint, id).toBeTruthy();
+    }
+    const eggs = [...RELICS.filter((r) => r.easterEgg), ...UNIQUE_ITEM_BASES.map((id) => getItemBase(id)).filter((d) => d.easterEgg)];
+    expect(eggs.length).toBeGreaterThanOrEqual(8);
+    for (const r of RELICS) if (r.easterEgg) expect(r.exclusive, `${r.id}: easter eggs drop only where placed`).toBe(true);
+  });
+
+  it('every exclusive unique and every unique base is reachable from some loot table', () => {
+    for (const r of RELICS.filter((x) => x.exclusive)) {
+      const hits = entries.filter(({ e }) => e.relicId === r.id);
+      expect(hits.length, r.id).toBeGreaterThan(0);
+      for (const { table, e } of hits) expect(e.baseId, `${table}: ${r.id}`).toBe(r.baseId);
+    }
+    for (const id of UNIQUE_ITEM_BASES) expect(entries.some(({ e }) => e.baseId === id), id).toBe(true);
+    for (const { table, e } of entries) if (e.relicId) expect(getRelic(e.relicId).baseId, `${table}: ${e.relicId}`).toBe(e.baseId);
+  });
+
+  it('unique entries stay rare: at most 5% of a table’s weight each', () => {
+    for (const t of LOOT_TABLES) {
+      const total = t.entries.reduce((a, e) => a + e.weight, 0);
+      for (const e of t.entries) {
+        const isUnique = !!e.relicId || (e.baseId !== undefined && (UNIQUE_ITEM_BASES as readonly string[]).includes(e.baseId));
+        if (isUnique) expect(e.weight / total, `${t.id}: ${e.relicId ?? e.baseId}`).toBeLessThanOrEqual(0.05);
+      }
+    }
   });
 });
 

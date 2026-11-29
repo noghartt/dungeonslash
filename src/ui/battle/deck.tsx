@@ -20,6 +20,7 @@ import type { HeroLook } from '../../render/sprites';
 import type { BattleView, Snapshot, ViewCombatant } from '../../render/scenes/battle';
 import type { Body, ItemInstance } from '../../sim/types';
 import { Button, Icon, Tooltip } from '../base';
+import { useEquipmentHotkey } from '../equipment/hotkey';
 import { Tip } from './tip';
 import { ItemTooltip } from '../inventory';
 import { StatusIcons } from './plates';
@@ -465,7 +466,7 @@ function Controls({ snap, over }: { snap: Snapshot; over: boolean }) {
             Flee {chance}%
           </Button>
         </Tooltip>
-        <Tooltip title="Tactics" content={<div class="bt-tip bt-tip__dim">Open the rules that fight for you. The fight waits.</div>}>
+        <Tooltip title="Tactics" content={<div class="bt-tip bt-tip__dim">Open the rules that fight for you. The fight waits. (E opens your equipment.)</div>}>
           <Button testid="battle-tactics" size="small" disabled={over} onClick={() => navigate('character', { tab: 'tactics' })}>
             <Icon source={uiIcon('sort')} />
           </Button>
@@ -489,7 +490,8 @@ function Controls({ snap, over }: { snap: Snapshot; over: boolean }) {
 
 export function Deck({ view, snap, hero }: { view: BattleView; snap: Snapshot; hero: ViewCombatant }) {
   const over = view.outcome !== null || battle.outcome.value !== null;
-  // keyboard: Space pauses, Enter skips, 1–6 use the belt
+  useEquipmentHotkey();
+  // keyboard: Space pauses, Enter skips, 1–6 use the belt, E opens the Equipment tab
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;

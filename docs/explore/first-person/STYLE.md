@@ -1,9 +1,30 @@
 # DungeonSlash in first person (2.5D) — style and tech concept
 
-Status: exploration (branch `explore/first-person-catalog-durable`), **implemented as a catalog** — see
-`REPORT.md` for what was built, measurements and the recommendation. Not adopted. Read with `BRIEF.md`,
+Status: **adopted as the art direction** (merged into `main`); built first as a catalog — see `REPORT.md` for what
+was built and measured. Read with `BRIEF.md`,
 `docs/ART_DIRECTION.md` (the master palette, lighting, gore and outline rules stay), `docs/GDD.md`.
 Code: `src/render/fp/**`, page `/fp-catalog.html` (`src/dev/fp-catalog.ts`).
+
+## 0. Style rules v2 (binding)
+
+All first-person art follows **`docs/ART_DIRECTION.md` §0 "Style rules v2"** (19 numbered rules; reviews cite them as
+"v2 #n"). In short, for this renderer:
+
+* **Values**: 4 planes (dark near frame → full-contrast subject → mid masonry → fog), ≥ 60 % of the frame in the
+  darkest 3 steps; the focal enemy or a lit opening at the vanishing point is the brightest, most saturated spot.
+  The catalog frames are too mid-grey: lower the ambient and unlit stone 1–2 steps.
+* **Light**: cold `night` / `teal` ambient against warm torch pools; shadows take the other light's colour; fog
+  toward `night[1–2]`; from 4 cells on, silhouettes and light only (no mortar, no texture noise).
+* **AO**: dark 2–4 px band at every wall–floor / wall–ceiling seam and corner; a contact ellipse under every
+  billboard.
+* **Billboards** straight-on at eye level (tops only below `HORIZON_Y`); humans 7–7.5 heads, scale from
+  `FP_FOCAL / dist`; ranks 3–4 outline in `night[1]` / `stone[1]` instead of ink; 1 px cold or warm rim.
+* **View models** ≤ ¼ of the screen, aimed at the vanishing point, foreshortened, warm-lit from below-right with
+  a cold rim; ≤ 1 wind-up frame.
+* **Detail density** (#19): enriched, highly detailed art everywhere — big shapes → medium → micro detail
+  (cracks, moss, grime, rivets, engravings, drips, cloth folds), grouped inside clear value planes, fading with
+  distance, with calm rest areas.
+* **Palette**: §4's "no new colours" is superseded by one additive ramp, `night` 0–9 (cold indigo-slate).
 
 ## 1. The idea
 
@@ -54,7 +75,8 @@ Chrome (REPORT.md §4).
 
 ## 4. Palette and textures
 
-* **One palette**: the 82-colour master palette (`src/render/pixel/palette.ts`, ART_DIRECTION §3). No new colours.
+* **One palette**: the master palette (`src/render/pixel/palette.ts`, ART_DIRECTION §3): the original 82 colours
+  plus the v2 `night` ramp (10 colours) for moonlit stone, night sky, cold fog and cold shadows.
 * Textures are generated in TypeScript with `prng` / `fbm2` noise, drawn into `PixelBuffer`s at **64×64** (walls,
   floors, ceilings), **no outlines** on architecture (ART_DIRECTION §5), light from the upper left baked as a gentle
   bevel only (the world lights do the rest). Keep wear noise under half a ramp step (relight mottle rule).

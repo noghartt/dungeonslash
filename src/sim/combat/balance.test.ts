@@ -15,7 +15,7 @@ import { baseOf } from '../items';
 import { computeStats } from '../stats';
 import { availableSkills, simulateFight, tunedLevel } from './index';
 import { beltCount, makeHero } from './testkit';
-import { KNOWN_MISSES, TIER_FIGHTS, TIER_ROWS, challenger, deepTable, encounterPicker, fieldCare, measure, starter, tablePicker, tierMisses } from './balance';
+import { KNOWN_MISSES, TIER_FIGHTS, TIER_ROWS, challenger, deepTable, encounterPicker, fieldCare, limbCliffTable, measure, starter, tablePicker, tierMisses } from './balance';
 import type { BalanceRow, FightStats } from './balance';
 
 const FIGHTS = 300;
@@ -135,6 +135,22 @@ describe('every level of both dungeons at its intended tier (balance pass 2, #33
       }
     }
   });
+});
+
+describe('the limb cliff (ADR 0024)', () => {
+  it('a weapon arm lost before the Warden costs most of the fight, but no origin is left with nothing', () => {
+    const rows = limbCliffTable(120);
+    const mean = (state: string): number => {
+      const cells = rows.filter((r) => r.scenario.endsWith(state));
+      return cells.reduce((n, r) => n + r.stats.win, 0) / cells.length;
+    };
+    const whole = mean('whole');
+    const arm = mean('weapon arm');
+    expect(arm, 'the weapon arm still matters').toBeLessThan(whole * 0.6);
+    expect(arm, 'mean with the weapon arm mangled').toBeGreaterThan(0.1);
+    // Not a 0% fight for anyone (the templar and the gravedigger were 1% and 0% before ADR 0024).
+    for (const r of rows.filter((x) => x.scenario.endsWith('weapon arm'))) expect(r.stats.win, r.origin).toBeGreaterThan(0);
+  }, 120_000);
 });
 
 describe('between two fights (ruling #709)', () => {
