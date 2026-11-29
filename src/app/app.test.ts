@@ -265,6 +265,22 @@ describe('game controller, sim not implemented (skeleton mode)', () => {
     expect(back()).toBe('level_map');
   });
 
+  it('buryHero (permadeath, ADR 0028): a fallen hunt leaves for the title and the session forgets it', () => {
+    const fallen = emptyGameState(3);
+    fallen.hero = blankHero();
+    fallen.run = fakeRun('dead');
+    game.loadState(fallen);
+    expect(route.value.screen).toBe('death');
+    // a standard death is not buried
+    expect(game.buryHero()).toBe('death');
+    expect(gameStore.get().hero).not.toBeNull();
+    game.loadState({ ...fallen, mode: 'permadeath' });
+    expect(game.buryHero()).toBe('title');
+    expect(phase.value).toBe('title');
+    expect(gameStore.get().hero).toBeNull();
+    expect(gameStore.get().run).toBeNull();
+  });
+
   it('loadState resumes the screen of the state; syncScreen follows state changes', () => {
     const saved = emptyGameState(9);
     saved.hero = blankHero({ name: 'Loaded' });

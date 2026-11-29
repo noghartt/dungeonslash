@@ -28,7 +28,7 @@ export function GithubLink() {
 export function ChangelogModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Modal open={open} title="Changelog" testid="changelog" width={380} onClose={onClose}>
-      <div class="ds-changelog">
+      <div class="ds-changelog ds-scroll" data-testid="changelog-list">
         {CHANGELOG.map((e) => (
           <section key={e.version} class="ds-changelog__entry" data-testid={`changelog-entry-${e.version}`} data-version={e.version}>
             <h3 class="ds-changelog__head">
@@ -56,7 +56,7 @@ export function GraveyardModal({ open, onClose, fallen }: { open: boolean; onClo
   return (
     <Modal open={open} title="The Graveyard" testid="graveyard" width={340} variant="blood" onClose={onClose}>
       <p class="ds-prose ds-dim ds-graveyard__intro">Here lie the hunters who chose to stay dead.</p>
-      <ol class="ds-graveyard">
+      <ol class="ds-graveyard ds-scroll" data-testid="graveyard-list">
         {fallen.map((e, n) => (
           <li key={e.id} class="ds-graveyard__row" data-testid={`graveyard-entry-${n}`} data-name={e.name}>
             <Icon source={uiIcon('skull')} class="ds-graveyard__skull" />

@@ -1,6 +1,6 @@
 # ADR 0007: Death and extraction rules (Tarkov-style loss, hero survives)
 
-* Status: accepted (default; permadeath mode open — see TODO "Open decisions")
+* Status: accepted (the default, "Mortal"; the opt-in permadeath mode is [ADR 0028](0028-permadeath-and-title-extras.md))
 * Date: 2026-11-28
 
 ## Context
@@ -13,7 +13,9 @@ Full permadeath would wipe tree progress every death.
 * Death in a dungeon: lose all equipped items, all carried items and gold found this run; keep the secure pouch
   contents, the stash, the village upgrades, level and tree. The hero gains a negative trauma.
 * Extraction: after any boss (Return), at an `exit` room, or with `return_bell`.
-* A future **Permadeath** setting (new hero on death, stash kept) is tracked as an open decision.
+* A future **Permadeath** setting (new hero on death, stash kept) is tracked as an open decision. *Decided in
+  [ADR 0028](0028-permadeath-and-title-extras.md): an opt-in mode per hunt in which death ends the hunt and erases the
+  whole save (stash included); the fallen are kept in a Graveyard.*
 
 ## Consequences
 

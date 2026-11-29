@@ -12,7 +12,7 @@ Read these with `docs/GDD.md` and `docs/ARCHITECTURE.md` before changing code.
 | [0004](0004-deterministic-sim.md) | Deterministic, DOM-free sim | accepted | Pure seeded sim; combat resolved step by step into typed events (refined by 0015). |
 | [0005](0005-inventory-model.md) | Inventory model | accepted | Grid inventory with nested containers, belt-only combat use and a secure pouch (rules in 0014). |
 | [0006](0006-body-and-mind.md) | Body and mind | accepted | Per-part HP, persistent wounds, stress, afflictions and traumas. |
-| [0007](0007-death-and-extraction.md) | Death and extraction | accepted | Death loses carried gear, keeps pouch, stash and progression; billed Gravedigger patch-up (addendum); permadeath mode open. |
+| [0007](0007-death-and-extraction.md) | Death and extraction | accepted | Death loses carried gear, keeps pouch, stash and progression; billed Gravedigger patch-up (addendum); opt-in permadeath in 0028. |
 | [0008](0008-multi-agent-workflow.md) | Multi-agent workflow | accepted | Coordinator, isolated workers, cross-family reviewers (as practised: 0019). |
 | [0009](0009-rendering.md) | Rendering | accepted | 640×360 2.5D dioramas lit by a dithered light map (implemented per 0018). |
 | [0010](0010-verification-tooling.md) | Verification tooling | accepted | Measure what agents cannot see or hear: e2e, art/audio checks, boundaries, fuzz, balance, `verify`. |
@@ -33,3 +33,4 @@ Read these with `docs/GDD.md` and `docs/ARCHITECTURE.md` before changing code.
 | [0025](0025-first-person-view.md) | First-person view adopted | accepted | The fp renderer at the stage's 640×360 with the catalog's focal length, Preact HUD unchanged on top, ranks as distances, scene↔art adapters, hero-owned light, loading screen with chunked warm-up. |
 | [0026](0026-window-layout-and-frame.md) | The game in the window | accepted | Largest whole device-pixel scale of the bare game, the margin picks a gothic frame tier (full / slim / hairline), a wall beyond; never cropped; HUD strip fits the view. |
 | [0027](0027-mobile.md) | Phones and tablets | accepted | Small windows are compact: the largest scale that fits (fractional when it pays ≥ 5 %), the frame only where it is free; safe area, visual viewport, keyboard; rotate layer, fullscreen toggle, web app manifest; audio unlock and hidden-page lifecycle; touch tooling. |
+| [0028](0028-permadeath-and-title-extras.md) | Permadeath and title extras | accepted | Opt-in permadeath on the save (`GameState.mode`): no Gravedigger, the save is erased in the death's own commit, the fallen go to a Graveyard key; changelog data is the version's single source; pixel GitHub link. |

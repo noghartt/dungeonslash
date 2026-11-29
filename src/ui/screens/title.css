@@ -66,6 +66,9 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /* the modal window is at most 330 px tall: the list scrolls inside it (title bar and padding take the rest) */
+  max-height: 280px;
+  overflow-y: auto;
   padding-right: 4px;
 }
 .ds-changelog__entry {
@@ -82,10 +85,19 @@
 .ds-changelog__date {
   margin-left: auto;
 }
+.ds-changelog,
+.ds-graveyard,
+.ds-graveyard__intro {
+  text-align: left;
+}
 .ds-changelog__list {
   margin: 0;
   padding-left: 10px;
   color: var(--ds-bone);
+  list-style: square;
+}
+.ds-changelog__list > li::marker {
+  color: var(--ds-blood-bright);
 }
 .ds-changelog__list > li {
   margin: 0 0 2px;
@@ -102,6 +114,8 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  max-height: 250px;
+  overflow-y: auto;
 }
 .ds-graveyard__row {
   flex: none;

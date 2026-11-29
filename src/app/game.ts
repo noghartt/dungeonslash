@@ -17,6 +17,7 @@ import { hashSeed } from '../core/rng';
 import type { DungeonId, ScreenId } from '../data/ids';
 import { blankHero, emptyGameState } from '../sim/defaults';
 import * as simRun from '../sim/run';
+import { isFallen } from '../sim/run/permadeath';
 import type {
   CombatCommand,
   CombatEvent,
@@ -270,7 +271,7 @@ export const game = {
    * the moment the death was committed (bootstrap.ts, graveyard.ts); here the session forgets it too.
    */
   buryHero(): ScreenId {
-    if (!simRun.isFallen(gameStore.get())) return route.peek().screen;
+    if (!isFallen(gameStore.get())) return route.peek().screen;
     gameStore.set(emptyGameState());
     setPhase('title');
     return show('title');

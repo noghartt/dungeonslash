@@ -225,6 +225,12 @@ new map, keep everything) or `extract(state, 'boss')`.
 
   So a death still costs half a proper treatment, the lost kit and a trauma. It never beats paying the Surgeon, a
   broke hero is never stuck, and one death never empties the Vault.
+* **Permadeath** (post-MVP, ADR 0028; `GameState.mode === 'permadeath'`, set only by `newGame({ mode })`, missing =
+  standard): `die` loses the carried gear and coins as above, then stops — no trauma, no patch-up, no fee or debt, no
+  burial kit (`dieForGood`). The run ends `dead` with `RunSummary.permadeath = true` and the log line "No one comes
+  down for you. The dead stay dead."; `returnToVillage` refuses (`invalid`). `isFallen(state)` and
+  `fallenRecord(state)` (`src/sim/run/permadeath.ts`) give the app what it needs to erase the save and write the
+  Graveyard entry (`src/app/graveyard.ts`). The bot, `sim:fuzz`, `sim:balance` and `sim:expeditions` play standard.
 * **returnToVillage**: deposit coins (pouch coins after a death), clear `foundThisRun`, full HP (mangled limbs stay
   at 0 until treated), statuses and the Death's Door recovery cleared, the virtue fades, `meta.expeditions` + 1,
   shops restocked.

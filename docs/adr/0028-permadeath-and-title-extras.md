@@ -1,0 +1,71 @@
+# ADR 0028: Permadeath mode, the Graveyard, and the title's changelog and source link
+
+* Status: accepted
+* Date: 2026-11-29
+
+## Context
+
+ADR 0007 made death survivable (the Gravedigger drags the hero home, billed since its addendum) and left a
+**permadeath** setting open (GDD §9.1, TODO "Permadeath mode"). Players who want the old roguelike stake had no way to
+choose it. A permadeath hunt has one hard requirement the standard one does not: once the hero is dead, nothing may
+bring the hunt back — not the debounced autosave, not the save on page hide (ADR 0027), not a reload on the death
+screen.
+
+The title also had no history (the footer read a hard-coded `v0.0.1`, there were no tags) and no way to find the
+source.
+
+## Decision
+
+**Mode on the save.** `GameState.mode?: GameMode` (`'standard' | 'permadeath'`, `src/sim/types.ts`, post-MVP block).
+Missing = standard, so every existing save, scenario and bot run is untouched; `newGame({ mode: 'permadeath' })` is
+the only writer (a standard game carries no field at all). It is chosen in the title's new-game modal ("When you die":
+**Mortal** — the Gravedigger drags you home / **Permadeath** — the dead stay dead), default Mortal, reset to Mortal
+every time the modal opens. `validateGameState` refuses an unknown mode. No `GAME_STATE_VERSION` bump.
+
+**Death in the sim** (`die`, `src/sim/run/flow.ts`; queries in `src/sim/run/permadeath.ts`). Carried gear and coins
+are lost exactly as in standard; then, in permadeath, `dieForGood`: no patch-up, no fee or debt, no burial kit, no
+trauma (there is no one left to carry it). The run ends `dead`, `RunSummary.permadeath = true`, the log says "No one
+comes down for you. The dead stay dead." `returnToVillage` refuses a fallen hunt. `isFallen(state)` (permadeath +
+hero + run `dead`) and `fallenRecord(state)` (the Graveyard entry: name, origin, level, dungeon, depth, cause, killer,
+expeditions incl. the fatal one, kills; id = `seed:runId`) are pure.
+
+**Burial in the app** (`src/app/graveyard.ts`, wired in `bootstrap.ts`). `buryIfFallen(state)` writes the entry to
+the Graveyard (its own key `ds.graveyard`, `{ version: 1, fallen: FallenHero[] }`, newest first, at most 50, one entry
+per id, the first date kept) and **clears `ds.save`**. It runs synchronously on every store commit (so the save is
+gone in the same tick as the fatal `advanceCombat`, before the battle scene has even finished) and at the top of
+`saveNow` (autosave, page hide, `__ds.save()`), which then writes nothing. The death screen shows the permadeath variant
+(what stays below forever, the epitaph, "Rest in the dark" → `game.buryHero()`, which empties the session state and
+shows the title). A reload anywhere after the death finds no save: the title has no Continue. A fallen state that
+reaches the title in-session (via a guard) is treated as no save.
+
+**Where the mode shows.** A skull + "Permadeath" on the title's save line (`data-mode`), a skull with a tooltip before
+the hero's name in the village hero panel. The title shows **The Graveyard (N)** (`title-graveyard`) when anyone has
+fallen: a modal with skull, name, date, level and origin, expeditions and kills, and how and where they died.
+
+**Changelog and version.** `src/app/changelog.ts` is plain typed data (`{ version, date, title, changes[] }[]`,
+newest first). The history before 0.5.0 was reconstructed from the git log's `merge:` milestones and the ADRs:
+0.1.0 Foundations, 0.1.1 Brutal but fair (death economy, balance passes), 0.2.0 First person (ADR 0024, 0025), 0.3.0
+The game in the window (0026), 0.4.0 Phones and tablets (0027), 0.5.0 Post-MVP. The newest entry is the single source
+of the version: the title footer reads `APP_VERSION` from it and a unit test asserts it equals `package.json`
+`version` (bumped to 0.5.0), the list is sorted (semver strictly descending, dates never ascending) and well formed.
+The footer's version text is the button that opens the modal (`title-changelog`, `changelog`), which scrolls inside
+the 330 px modal window and closes with Esc, its close button or a tap outside.
+
+**Source link.** A ghost button in the title's bottom-right corner, an `<a target="_blank" rel="noopener
+noreferrer">` to `https://github.com/noghartt/dungeonslash` (`title-github`, label and tooltip "Source on GitHub"). Its
+mark is `uiIcon('github')`: a 10×10 bone disc with the cat cut out, in the small-icon set of `render/icons` (master
+palette, ink outline), shown at 2× in a 28 px target (fingertip-sized, ADR 0027).
+
+## Consequences
+
+* Standard play is byte-for-byte unchanged: no field on a standard save, `die` takes the old path; `sim:balance` and
+  `sim:expeditions` are not affected (they never set the mode).
+* Permadeath forgives nothing, by design: a crash or a refused storage write after the death still leaves no save
+  (the save is cleared before anything else is attempted). If storage refuses the Graveyard write, the session still
+  shows the entry but it is not kept.
+* The whole save goes, village and stash included (ADR 0007's open idea of "new hero, stash kept" is not taken):
+  one hunt, one grave. Revisit if players want a legacy village.
+* The Graveyard is capped at 50 and lives outside the save; clearing site data clears it.
+* The changelog is hand-written: a release must add its entry and bump `package.json` together (the test fails
+  otherwise).
+* e2e: `title-extras`, `run-death-permadeath` (desktop and phone).
