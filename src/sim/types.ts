@@ -1479,7 +1479,11 @@ export interface Combatant {
   kind: 'hero' | 'enemy' | 'summon' | 'hireling';
   /** The creature definition; omitted for the hero. */
   defId?: CreatureId;
-  /** post-MVP hirelings: the class of a `'hireling'` (its fighter def: src/data/hirelings). Its `id` is the `Hireling.id`. */
+  /**
+   * post-MVP hirelings: the class of a `'hireling'` (its fighter def: src/data/hirelings). Its `id` is the
+   * `Hireling.id`. A hireling also uses two fields that were the hero's alone: `stress` (0..HIRELING_STRESS_MAX,
+   * moved by `stress` events that name it) and `deathsDoor` (its own, once per fight: ADR 0030).
+   */
   classId?: HirelingClassId;
   name: string;
   level: number;

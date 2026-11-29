@@ -485,7 +485,8 @@ constants in `src/sim/party/index.ts`, `src/sim/combat/tuning.ts` or the class t
   a crit taken 6; a limb mangled 10 / severed 15; a comrade fell 15; their own Death's Door 25; the hero at Death's
   Door 10; per own turn in the dark 1, pitch black 2; a kill −3. Outside: a meal missed 10. At 100 the nerve
   **breaks**: `Broken` for the rest of the fight (−15 accuracy, 25 % less damage, +15 % damage taken) and they
-  desert when it ends. A rest takes 20 off (6 without food), a night in Gravenhold 30.
+  desert when it ends (whoever walks into a fight already at 100, after a hungry march, fights it broken). A rest
+  takes 20 off (6 without food), a night in Gravenhold 30.
 * **Mending**: nothing between rooms. A rest with a ration each: 35 % of max HP (8 % unfed or on a vigil). The
   plague doctor in a fight. The hero's consumables through `treatHireling` (a dungeon, outside a fight): anything
   with a `heal` effect mends (vital part first), negative `stress` eases, `treatWound: mangled` (a field surgery
