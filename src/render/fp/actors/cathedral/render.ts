@@ -112,7 +112,7 @@ function finishBody(c: Canvas, f: Frame, ox: number, oy: number, s: number, moon
         } else if (n < th + 0.06) col = shiftColor(col, -1);
       }
       // warm key rim on the upper-left edges, a continuous cold night rim on the right (moon / fog side)
-      const moonTop = moon && !op(x, y - 1) && op(x - 1, y) && x > cx;
+      const moonTop = moon && !op(x, y - 1) && op(x - 1, y) && x > cx - 6 * s;
       const lit = !moonTop && (!op(x - 1, y) || !op(x, y - 1));
       const cold = (moonTop || (!op(x + 1, y) && !lit && op(x - 1, y))) && f.rank <= 1;
       if (lit) col = shiftColor(col, 1);

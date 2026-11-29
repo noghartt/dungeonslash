@@ -33,12 +33,27 @@ function veil(p: Painter, sk: Skel, back: boolean): void {
     p.cloth(TULLE, [[x - hw * 1.2, y - hd * 0.45], [x + hw * 1.2, y - hd * 0.45], [x + hw * 2.4 + sk.sway, y + hd * 2.4], [x - hw * 2.4 + sk.sway, y + hd * 2.4]], { folds: 5, depth: 0.6, mid: 2, seed: 4, pull: [x, y - hd * 0.45] });
     return;
   }
-  const pts: Pt[] = [[x - hw * 1.15, y - hd * 0.42], [x + hw * 1.15, y - hd * 0.42], [x + hw * 1.6 + sk.sway, y + hd * 0.9], [x + hw * 2.0 + sk.sway, y + hd * 1.9], [x - hw * 2.0 + sk.sway, y + hd * 1.9], [x - hw * 1.6 + sk.sway, y + hd * 0.9]];
-  p.cloth(TULLE, pts, { folds: 5, depth: 0.55, mid: 3, seed: 5, pull: [x, y - hd * 0.42] });
+  // the tulle follows the skull (tight over the crown and cheeks), then falls wide over the shoulders
+  const pts: Pt[] = [
+    [x - hw * 0.9, y - hd * 0.42],
+    [x + hw * 0.9, y - hd * 0.42],
+    [x + hw * 1.1, y - hd * 0.1],
+    [x + hw * 1.05, y + hd * 0.35],
+    [x + hw * 1.5 + sk.sway, y + hd * 0.9],
+    [x + hw * 2.3 + sk.sway, y + hd * 1.9],
+    [x - hw * 2.3 + sk.sway, y + hd * 1.9],
+    [x - hw * 1.5 + sk.sway, y + hd * 0.9],
+    [x - hw * 1.05, y + hd * 0.35],
+    [x - hw * 1.1, y - hd * 0.1],
+  ];
+  p.cloth(TULLE, pts, { folds: 5, depth: 0.55, mid: 2, seed: 5, pull: [x, y - hd * 0.42] });
+  // over the face it lies on the skin: two tones lighter, the bones showing through
+  p.ball(TULLE, x, y + hd * 0.02, hw * 0.95, hd * 0.47, { taper: 0.4, mid: 4, flat: 0.2 });
   // what shows through: the sockets, the dark lips, the line of the jaw
   const fx = x + sk.face * hw * 0.32;
-  for (const s of [-1, 1]) p.shadeDisc(fx + s * hw * 0.43, y + hd * 0.05, hw * 0.3, hd * 0.07, -2);
-  p.shadeDisc(fx, y + hd * 0.34, hw * 0.3, hd * 0.03, -2);
+  for (const s of [-1, 1]) p.shadeDisc(fx + s * hw * 0.43, y + hd * 0.05, hw * 0.3, hd * 0.08, -3);
+  p.shadeDisc(fx, y + hd * 0.34, hw * 0.32, hd * 0.035, -3);
+  p.shadeDisc(fx + hw * 0.1, y + hd * 0.2, hw * 0.12, hd * 0.06, -1);
   p.shade([[x - hw * 0.9, y + hd * 0.25], [x - hw * 0.5, y + hd * 0.48], [x + hw * 0.5, y + hd * 0.48], [x + hw * 0.9, y + hd * 0.25], [x + hw * 0.7, y + hd * 0.55], [x - hw * 0.7, y + hd * 0.55]], -1);
   // sparse lace at the edge
   if (p.detail >= 1) {
@@ -158,8 +173,10 @@ const look = (f: Frame): Look => {
             for (let k = 0; k <= 70; k++) {
               const x = cx - half - 4 + (k / 70) * (half * 2 + 8);
               // a few thin capillary runs climbing the creases, of very different heights
+              // irregular wicking: broad stains of different heights, a few thin runs climbing the creases
+              const stainH = (Math.sin(k * 0.17 + 1.3) * 0.5 + 0.5) * 7 + (Math.sin(k * 0.071 + 0.4) * 0.5 + 0.5) * 6;
               const finger = Math.max(0, Math.sin(k * 0.61 + 0.6)) ** 24 * reach * noise3(Math.round(k / 5), 11, 3) ** 2;
-              out.push([x, kn + 8 + off - finger - Math.sin(k * 0.23) * 2 - noise3(k, 12, 3) * 1.2]);
+              out.push([x, kn + 8 + off - finger - stainH * (reach / 26) - noise3(k, 12, 3) * 1.2]);
             }
             return [...out, [cx + half + 6, 4], [cx - half - 6, 4]];
           };

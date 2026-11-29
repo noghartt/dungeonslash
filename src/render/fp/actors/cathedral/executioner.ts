@@ -76,10 +76,19 @@ export function axe(p: Painter, g: Pt, ang: number, len0: number, o: { side: num
   p.dot(M.steel[6]!, ...at(0.8, 0.01));
   p.dot(M.steel[6]!, ...at(0.92, 0.01));
   // blood caked on the edge and dripping down the cheek of the blade
-  p.fill(M.blood[1]!, [at(0.86, 0.39), at(0.68, 0.36), at(0.63, 0.29), at(0.7, 0.27), at(0.78, 0.3), at(0.84, 0.33)]);
-  p.fill(M.blood[2]!, [at(0.82, 0.385), at(0.7, 0.355), at(0.66, 0.31), at(0.74, 0.31)]);
-  p.fill(M.blood[3]!, [at(0.79, 0.38), at(0.72, 0.36), at(0.73, 0.33)]);
-  p.dot(K.glint, ...at(0.76, 0.36));
+  // a band of old blood along the bit, thinning into runs down the cheek, one wet glint
+  const edge: Pt[] = [at(0.96, 0.33), at(0.9, 0.37), at(0.82, 0.385), at(0.74, 0.37), at(0.68, 0.345)];
+  for (let k = 0; k + 1 < edge.length; k++) {
+    p.stroke(M.blood[1]!, len * 0.016, edge[k]!, edge[k + 1]!);
+    p.stroke(M.blood[2]!, len * 0.008, edge[k]!, edge[k + 1]!);
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = edge[k]!;
+    const run = len * (0.04 + noise3(k, 7, 4) * 0.07);
+    p.stroke(k % 2 ? M.blood[2]! : M.blood[3]!, len * 0.006, a, [a[0] + 0.3, a[1] + run]);
+    p.disc(M.blood[2]!, a[0] + 0.3, a[1] + run, len * 0.008, len * 0.01);
+  }
+  p.dot(c('blood', 6), ...edge[2]!);
   if (p.detail >= 2) {
     // forge marks and a nick in the edge
     p.line(M.steel[1]!, at(0.92, 0.12), at(0.84, 0.22));

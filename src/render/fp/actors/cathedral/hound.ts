@@ -140,14 +140,14 @@ function paintHound(p: Painter, f: Frame, hp: HP): void {
           continue;
         }
         // the haunch: a heavy rounded thigh bunched behind the shoulders
-        p.ball(furM, hip[0] + s * 2, hip[1] + 3, 6.5, 7.5, { mid: 2 });
+        p.ball(hide, hip[0] + s * 2, hip[1] + 3, 6.5, 7.5, { mid: 3 });
         tufts(p, [hip[0] + s * 7, hip[1] - 2], [hip[0] + s * 8, hip[1] + 8], 2.5, -s, { mat: furM, seed: 33 + i, mid: 2 });
         furLimb(p, hip, hock, 5, 2.6, { mat: furM, mid: 2, seed: 30 + i });
         p.limb(hide, hock, paw, 2.2, 1.6, { mid: 2 });
         p.ball(furM, paw[0], paw[1] + 1, 2.6, 1.5, { mid: 2 });
       }
       // the back seen over the shoulders: hackles raised
-      p.cloth(hide, [[-11, chestY - 4], [-8, backY - 3], [0, backY - 5], [8, backY - 3], [11, chestY - 4], [0, chestY + 2]], { folds: 4, depth: 0.6, mid: 3, seed: 2 });
+      p.cloth(hide, [[-11, chestY - 4], [-8, backY - 3], [0, backY - 5], [8, backY - 3], [11, chestY - 4], [0, chestY + 2]], { folds: 4, depth: 0.6, mid: 4, seed: 2 });
       tufts(p, [-10, backY - 2], [10, backY - 2], 2.2, 1, { mat: hide, len: 4.5, seed: 4, mid: 3 });
       // chest and belly
       p.ball(furM, 0, chestY + 2, 11.5, 13, { mid: 3 });
