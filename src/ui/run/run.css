@@ -757,6 +757,16 @@
   margin: 0;
   color: var(--ds-blood-bright);
 }
+.after-tuned {
+  margin: 6px 0 0;
+  color: var(--ds-bone);
+}
+.after-tuned--warn {
+  color: var(--ds-ember);
+}
+.after-tuned--danger {
+  color: var(--ds-blood-bright);
+}
 .after-actions {
   display: flex;
   justify-content: flex-end;

@@ -4,7 +4,7 @@
  * what a death below would cost, what the pouch keeps, and the state the hero is in.
  *
  * Test ids: `screen-aftermath`, `aftermath-panel`, `aftermath-descend`, `aftermath-return`, `aftermath-found`,
- * `aftermath-risk`, `aftermath-pouch`.
+ * `aftermath-risk`, `aftermath-pouch`, `aftermath-tuned` (data-tuned, data-level, data-under no|yes|far).
  */
 import { registerScene } from '../../app/scenes';
 import { game } from '../../app/game';
@@ -12,6 +12,7 @@ import type { ScreenProps } from '../../app/router';
 import { state } from '../../app/store';
 import { bossForDepth } from '../../data/dungeons';
 import { RoomScene } from '../../render/scenes/room/scene';
+import { tunedLevel } from '../../sim/combat';
 import { canExtract } from '../../sim/run';
 import { Button, Panel } from '../base';
 import { RunHud } from '../run/hud';
@@ -43,6 +44,10 @@ export function AftermathScreen(_props: ScreenProps) {
     );
   }
   const boss = creatureName(bossForDepth(run.dungeon, run.depth));
+  // the next level's tuning (sim-combat's tunedLevel, #958): the player is told before the gamble
+  const nextTuned = tunedLevel(run.dungeon, run.depth + 1);
+  const under = hero.level < nextTuned;
+  const farUnder = hero.level < nextTuned - 2;
   const stake = stakeOf(hero);
   const hud = hudModel(s);
   let method: ReturnType<typeof canExtract> = null;
@@ -78,6 +83,16 @@ export function AftermathScreen(_props: ScreenProps) {
             )}
           </section>
         </div>
+        <p
+          class={`after-tuned ${farUnder ? 'after-tuned--danger' : under ? 'after-tuned--warn' : ''}`}
+          data-testid="aftermath-tuned"
+          data-tuned={nextTuned}
+          data-level={hero.level}
+          data-under={farUnder ? 'far' : under ? 'yes' : 'no'}
+        >
+          {`Level ${run.depth + 1} is tuned for a level-${nextTuned} hunter. You are level ${hero.level}.`}
+          {farUnder ? ' Below you, its rooms can kill a healthy hunter: that is your gamble.' : under ? ' It will be hard.' : ''}
+        </p>
         <div class="after-actions">
           <Button testid="aftermath-return" size="large" disabled={method !== 'boss'} onClick={() => game.extract('boss')} title="Climb back with everything you carry">
             Return to Gravenhold
