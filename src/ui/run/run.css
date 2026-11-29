@@ -318,6 +318,12 @@
   pointer-events: auto;
   cursor: help;
 }
+@media (pointer: coarse) {
+  /* a finger's press goes to the chart, which finds the room (iOS delivers nothing to a disabled button) */
+  .map-node:disabled {
+    pointer-events: none;
+  }
+}
 .map-node--reachable:focus-visible {
   outline: 1px solid var(--ds-gold);
   outline-offset: 1px;

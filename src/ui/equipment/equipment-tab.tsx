@@ -16,7 +16,7 @@ import { combat as combatSignal, hero as heroSignal, run as runSignal } from '..
 import type { EquipSlot } from '../../data/ids';
 import { baseOf, itemName } from '../../sim/items';
 import type { Hero, ItemInstance } from '../../sim/types';
-import { hideTooltip, inputKind, recentTouch, showTooltip, tipHandlers, touchTipOf } from '../base';
+import { focusFromTouch, hideTooltip, inputKind, showTooltip, tipHandlers, touchTipOf } from '../base';
 import { formatStatValue, signed } from '../character/stat-groups';
 import { fitScale } from '../inventory/geometry';
 import { ItemTooltip } from '../inventory/tooltip';
@@ -83,7 +83,7 @@ function DollSlot({ v, hero, focused, onFocusSlot }: { v: SlotView; hero: Hero; 
       onFocus={(e) => {
         onFocusSlot(v.slot);
         // a tap focuses the slot too: its tip is the tap's (below), not the focus's
-        if (!recentTouch()) show(e.currentTarget);
+        if (!focusFromTouch()) show(e.currentTarget);
       }}
       onBlur={(e) => !touchTipOf(e.currentTarget) && hideTooltip(e.currentTarget)}
       {...tipHandlers(show)}

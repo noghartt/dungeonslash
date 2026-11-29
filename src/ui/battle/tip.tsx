@@ -8,7 +8,7 @@
 import { cloneElement } from 'preact';
 import type { ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { hideTooltip, isTouch, recentTouch, showTooltip, tooltip, touchTip, touchTipOf } from '../base';
+import { focusFromTouch, hideTooltip, isTouch, showTooltip, tooltip, touchTip, touchTipOf } from '../base';
 
 export interface TipProps {
   title?: ComponentChildren;
@@ -19,6 +19,7 @@ export interface TipProps {
 
 export function Tip({ title, content, children }: TipProps) {
   const ref = useRef<Element | null>(null);
+  const gesture = useRef<(() => void) | null>(null);
   const show = (): void => {
     if (ref.current) showTooltip(ref.current, content, title, ref.current);
   };
@@ -31,19 +32,26 @@ export function Tip({ title, content, children }: TipProps) {
   });
   useLayoutEffect(() => {
     const el = ref.current;
-    return () => hideTooltip(el);
+    return () => {
+      gesture.current?.();
+      hideTooltip(el);
+    };
   }, []);
   const own = (children.props as { onPointerDown?: (e: PointerEvent) => void }).onPointerDown;
   return cloneElement(children, {
     ref,
     onPointerEnter: (e: PointerEvent) => !isTouch(e) && show(),
     onPointerLeave: (e: PointerEvent) => !isTouch(e) && hide(),
+    'data-tip-anchor': '',
     onPointerDown: (e: PointerEvent) => {
       own?.(e);
       const el = ref.current;
-      if (el) touchTip(e, el, (at) => showTooltip(el, content, title, el, { touch: at }), 'auto');
+      if (el) gesture.current = touchTip(e, el, (at) => showTooltip(el, content, title, el, { touch: at }), 'auto');
     },
-    onFocusIn: () => !recentTouch() && show(),
-    onFocusOut: () => !touchTipOf(ref.current) && hide(),
+    onFocusIn: () => !focusFromTouch() && show(),
+    onFocusOut: () => {
+      if (focusFromTouch()) gesture.current?.();
+      if (!touchTipOf(ref.current)) hide();
+    },
   });
 }

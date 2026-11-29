@@ -521,6 +521,8 @@ function dropOn(d: DragState, t: DropTarget): void {
 export function armDrag(e: PointerEvent, source: DragSource, item: ItemInstance, opts: { slots?: boolean } = {}): () => void {
   if (e.button !== 0 || drag.peek()) return () => {};
   const touch = isTouch(e);
+  // one finger works the items: the first one on the glass (a second finger is for the touch bar)
+  if (touch && !e.isPrimary) return () => {};
   const pointerId = e.pointerId;
   const el = e.currentTarget as HTMLElement | null;
   const startX = e.clientX;
@@ -539,6 +541,11 @@ export function armDrag(e: PointerEvent, source: DragSource, item: ItemInstance,
   const threshold = touch ? TOUCH_SLOP : 3 * stageScale();
   const move = (ev: PointerEvent): void => {
     if (touch && ev.pointerId !== pointerId) return;
+    // another drag began meanwhile (it owns the carried item): this press no longer arms anything
+    if (drag.peek()) {
+      cleanup();
+      return;
+    }
     if (touch ? Math.hypot(ev.clientX - startX, ev.clientY - startY) <= threshold : Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) < threshold) return;
     cleanup();
     beginDrag(source, item, { grab, split: shift, clientX: ev.clientX, clientY: ev.clientY, ...(touch ? { touch: true, pointerId } : {}) });

@@ -1,7 +1,7 @@
 // The passive tree on a phone, fingers only: open it by a tap, pinch to zoom out and back in, pan with one finger,
 // a tap on a node PICKS it (never allocates), the pick bar's Allocate does, a path goes through the confirmation,
 // a tap on the empty chart drops the pick. The mouse and the keyboard are fenced off (touch-lib/touch.mjs).
-import { phone, pinch, tap, touchDrag } from './touch-lib/touch.mjs';
+import { longPress, phone, pinch, tap, touchDrag } from './touch-lib/touch.mjs';
 
 export const description = 'touch: tree — pinch zoom, one-finger pan, tap picks a node, explicit Allocate, path confirm';
 export const timeoutMs = 60000;
@@ -55,6 +55,11 @@ export async function run(t) {
   t.assert(await t.exists('tooltip'), 'the picked node shows its tooltip');
   await t.screenshot('picked');
 
+  t.step('a finger resting on an available node (1.4 s) never allocates it');
+  await tap(t, 'tree-pick-close');
+  await longPress(t, target, { ms: 1400 });
+  t.assert((await t.state()).hero.tree.allocated.length === before, 'a long rest on the node allocated nothing');
+
   t.step('a tap on the empty chart drops the pick; pick again and Allocate');
   const empty = await t.eval(() => {
     const r = document.querySelector('[data-testid="tree-view"]').getBoundingClientRect();
@@ -72,28 +77,33 @@ export async function run(t) {
   await t.waitFor((st) => st.hero.tree.allocated.length === before + 1 && st.hero.skillPoints === 2, { label: 'one node allocated by the button' });
 
   t.step('a node two steps away: the pick bar asks through the path confirmation');
-  const far = await t.eval(() => {
-    // an unallocated node that is not available: reachable through one more
-    const el = [...document.querySelectorAll('[data-testid^="tree-node-"][data-state="unallocated"]')].find((e) => {
-      const r = e.getBoundingClientRect();
-      return r.top > 40 && r.bottom < innerHeight - 40;
-    });
-    return el?.dataset.testid ?? null;
-  });
-  if (far) {
-    await tap(t, far);
-    await t.waitForTestId('tree-pick');
-    const label = await t.text('tree-pick');
-    t.log(`pick bar: ${label}`);
-    if (await t.eval(() => !document.querySelector('[data-testid="tree-pick-allocate"]')?.disabled)) {
-      await tap(t, 'tree-pick-allocate');
-      if (await t.exists('tree-confirm')) {
-        await t.screenshot('path-confirm');
-        await tap(t, 'tree-confirm-yes');
-      }
-      await t.waitFor((st) => st.hero.tree.allocated.length > before + 1, { label: 'the path is allocated' });
+  const candidates = await t.eval(() =>
+    [...document.querySelectorAll('[data-testid^="tree-node-"][data-state="unallocated"]')]
+      .filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.top > 40 && r.bottom < innerHeight - 40;
+      })
+      .map((e) => e.dataset.testid),
+  );
+  // the first unallocated node on screen whose pick bar offers a 2-point path
+  let far = null;
+  for (const id of candidates) {
+    await tap(t, id);
+    if (!(await t.exists('tree-pick-allocate'))) continue;
+    const label = await t.text('tree-pick-allocate');
+    if (/Allocate 2 pts/.test(label) && (await t.eval(() => !document.querySelector('[data-testid="tree-pick-allocate"]').disabled))) {
+      far = id;
+      break;
     }
   }
+  t.assert(far, 'a node two steps away is on screen');
+  const allocated1 = (await t.state()).hero.tree.allocated.length;
+  await tap(t, 'tree-pick-allocate');
+  await t.waitForTestId('tree-confirm');
+  t.assert((await t.state()).hero.tree.allocated.length === allocated1, 'nothing is allocated before the confirmation');
+  await t.screenshot('path-confirm');
+  await tap(t, 'tree-confirm-yes');
+  await t.waitFor((st) => st.hero.tree.allocated.length === allocated1 + 2, { label: 'the path (2 nodes) is allocated' });
   await t.screenshot('allocated');
   await tap(t, 'tree-back');
   await t.waitForScreen('village');

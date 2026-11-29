@@ -3,7 +3,7 @@
 // long press, a touch-drag from the stash into the backpack turned with the on-screen Rotate (a second finger), the
 // character sheet and the equipment through on-screen buttons. The mouse and the keyboard are fenced off
 // (touch-lib/touch.mjs), except for typing the name. More: mobile-touch-tree, mobile-touch-run.
-import { buildState, where } from './inventory-lib/fixture.mjs';
+import { buildState, unitTotals, where } from './inventory-lib/fixture.mjs';
 import { covers, longPress, phone, point, secondFingerTap, tap, tooltipBox, touchDrag, typeInto } from './touch-lib/touch.mjs';
 
 export const description = 'touch: title → village by taps, building pick, item tip / long-press menu / touch-drag + rotate button, sheets by buttons';
@@ -88,10 +88,14 @@ export async function run(t) {
   t.assert(!(await t.exists('inv-menu')), 'a tap outside closes the menu');
 
   t.step('Take from the menu is the double click: the rations go onto the hunter');
+  const sBefore = await t.state();
+  const rationsBefore = unitTotals(sBefore).ration ?? 0;
   await longPress(t, `inv-item-${ids.rations}`);
   await t.waitForTestId('inv-menu-quick');
   await tap(t, 'inv-menu-quick');
-  await t.waitFor((s) => where(s, ids.rations)?.grid !== 'stash', { label: 'rations left the stash' });
+  // on the hunter: in no stash cell any more, and every unit still owned (they may merge with the kit's rations)
+  await t.waitFor((s) => !s.village.stash.items.some((p) => p.item.baseId === 'ration'), { label: 'no ration left in the stash' });
+  t.assert((unitTotals(await t.state()).ration ?? 0) === rationsBefore, 'all the rations are still owned: they moved onto the hunter');
 
   t.step('touch-drag the candelabra into the backpack, turned with the on-screen Rotate (a second finger)');
   const before = where(await t.state(), ids.candelabra);
@@ -156,11 +160,27 @@ export async function run(t) {
     const b = document.querySelector('[data-testid="nav-settings"]').getBoundingClientRect();
     const s = document.querySelector('.ds-stage__ui').getBoundingClientRect().width / 640;
     const x = b.left + b.width / 2;
-    return { near: { x, y: b.bottom + 4 * s }, far: { x, y: b.bottom + 12 * s }, what: document.elementFromPoint(x, b.bottom + 4 * s)?.className ?? '' };
+    return { near: { x, y: b.bottom + 4 * s }, far: { x, y: b.bottom + 12 * s } };
   });
-  t.log(`under the near miss: ${near.what}`);
-  await tap(t, near.far);
-  t.assert((await t.screen()) === 'village', 'a tap 12 view px off is not the button');
+  // Chrome's own touch adjustment snaps a CDP finger this close onto the button, so the assist is proven with a
+  // pin-point touch made in the page: its pointerdown lands on the village behind the button, never on it
+  const pinTap = (p) =>
+    t.eval(({ x, y }) => {
+      const target = document.elementFromPoint(x, y);
+      const init = { pointerId: 77, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true, cancelable: true, composed: true };
+      target.dispatchEvent(new PointerEvent('pointerdown', init));
+      target.dispatchEvent(new PointerEvent('pointerup', init));
+      return target.dataset?.testid ?? target.className;
+    }, p);
+  const farTarget = await pinTap(near.far);
+  await t.sleep(80);
+  t.assert((await t.screen()) === 'village', `a touch 12 view px off (on ${farTarget}) is not the button`);
+  const nearTarget = await pinTap(near.near);
+  t.assert(nearTarget !== 'nav-settings', `the pin-point touch landed beside the button (on ${nearTarget})`);
+  await t.waitForScreen('settings');
+  await tap(t, 'settings-back');
+  await t.waitForScreen('village');
+  // and a real finger that near reaches it too (browser adjustment or the assist, whichever comes first)
   await tap(t, near.near);
   await t.waitForScreen('settings');
   await tap(t, 'settings-back');

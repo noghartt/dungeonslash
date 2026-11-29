@@ -17,7 +17,7 @@ import { clamp } from '../../core/math';
 import { VIEW_H, VIEW_W } from '../../data/ids';
 import type { BuildingId } from '../../data/ids';
 import { getVillageArt, getVillageLayout, type VillageBuilding } from '../../render/scenes/village';
-import { Button, inputKind, isTouch, pressGesture, recentTouch } from '../base';
+import { Button, clickFromTouch, focusFromTouch, inputKind, isTouch, pressGesture } from '../base';
 import { BUILDING_META, HeroSummary, STREET_ORDER, buildingAlert, buildVillageNotices, openBuilding, registerVillageScene, villageHovered } from '../village';
 import '../village/village.css';
 
@@ -161,7 +161,7 @@ export function VillageScreen(_props: ScreenProps) {
                 clipPath: toLocalClipPath(b),
               }}
               onFocus={() => {
-                if (!recentTouch()) setHover(b.id);
+                if (!focusFromTouch()) setHover(b.id);
               }}
               onBlur={() => {
                 if (villageHovered.peek() === b.id && !touchPick.peek()) setHover(null);
@@ -181,7 +181,7 @@ export function VillageScreen(_props: ScreenProps) {
               }}
               onClick={(event) => {
                 // a finger's tap was answered on pointerup (above)
-                if (recentTouch()) return;
+                if (clickFromTouch(event)) return;
                 const pt = event.detail > 0 ? toViewPoint(event.clientX, event.clientY) : null;
                 const hit = pt ? art.hit(pt.x, pt.y) : null;
                 uiSound('click');

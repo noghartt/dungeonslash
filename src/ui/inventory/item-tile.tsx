@@ -3,8 +3,9 @@
  * rarity glow, the stack count, scroll charges. Pressing it starts a drag; double / ctrl click quick-moves; right
  * click opens the context menu; hover shows `<ItemTooltip>`.
  *
- * Touch: a tap shows the tooltip (a second tap, or a press elsewhere, hides it); a long press opens what the right
- * click opens (the item menu: Take / To the Vault is the double click, Split… the shift-drag, Rotate the R key);
+ * Touch: a tap shows the tooltip (a second tap, or a press elsewhere, hides it); a long press on an owned item opens
+ * its menu (Take / To the Vault is the double click, Split… the shift-drag, Rotate the R key); a long press on a
+ * tile with its own right-click action (`onMenu`: a shop offer buys) only INSPECTS it — a hold never buys;
  * moving the finger picks the item up (drawn above the finger). A double tap does nothing more (the second tap
  * closes the tooltip the first opened).
  */
@@ -12,7 +13,7 @@ import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { baseOf } from '../../sim/items';
 import type { InstanceId, ItemInstance } from '../../sim/types';
-import { Icon, hideTooltip, isTouch, pressGesture, recentTouch, showTooltip, touchTipOf, viewPoint } from '../base';
+import { Icon, clickFromTouch, hideTooltip, isTouch, pressGesture, showTooltip, touchTipOf, viewPoint } from '../base';
 import { inv } from './actions';
 import { armDrag, drag } from './drag';
 import type { DragSource } from './drag';
@@ -81,7 +82,7 @@ export interface ItemTileProps {
   testid?: string;
   /** Double / ctrl click (default: quick-move an owned item). */
   onActivate?: (item: ItemInstance) => void;
-  /** Right click / long press (default: the item's context menu). */
+  /** Right click (default: the item's context menu). Mouse only: a long press on such a tile shows its tooltip. */
   onMenu?: (item: ItemInstance, at: { clientX: number; clientY: number }) => void;
   style?: Record<string, string>;
   children?: ComponentChildren;
@@ -124,6 +125,8 @@ export function ItemTile({ item, source, w, h, slot = false, dim = false, mark =
       data-stack={item.stack}
       data-rotated={rotated ? 'true' : 'false'}
       onPointerDown={(e) => {
+        // only the first finger on the glass works an item; a second one is for the touch bar
+        if (isTouch(e) && !e.isPrimary) return;
         const disarm = armDrag(e, src, item, { slots: slot });
         if (!isTouch(e) || drag.peek()) return;
         const el = e.currentTarget as HTMLElement;
@@ -131,7 +134,10 @@ export function ItemTile({ item, source, w, h, slot = false, dim = false, mark =
         pressGesture(e, {
           onHold: (x, y) => {
             disarm();
-            openItemMenu(x, y, true);
+            // the touch spelling of a right click opens the item menu; a custom right-click action (buying) is
+            // never taken by a finger held still: it inspects
+            if (owned && !onMenu) openItemMenu(x, y, true);
+            else showTip(el, viewPoint(x, y));
           },
           onTap: (x, y) => {
             if (wasOpen) hideTooltip(el);
@@ -143,7 +149,7 @@ export function ItemTile({ item, source, w, h, slot = false, dim = false, mark =
         e.preventDefault();
         // a finger's second tap closes the tooltip it opened: moving the item then would be a nasty surprise
         // (Take / To the Vault is in the long-press menu)
-        if (recentTouch()) return;
+        if (clickFromTouch(e)) return;
         activate();
       }}
       onClick={(e) => {

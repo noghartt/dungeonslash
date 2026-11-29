@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LONG_PRESS_MS, LongPress, TOUCH_SLOP, isTouch, nearestWithin, notePress, recentTouch, rectDistance } from './touch';
+import { LONG_PRESS_MS, LongPress, TOUCH_SLOP, claimTip, clickFromTouch, focusFromTouch, isTouch, nearestWithin, noteKey, notePress, recentTouch, rectDistance, suppressReleaseClick } from './touch';
 
 describe('long press recogniser', () => {
   it('fires after the delay when the finger stays put, and the press is then a hold', () => {
@@ -91,5 +91,79 @@ describe('tap assist', () => {
     expect(nearestWithin(21.5, 5, rects, 6)).toBe(1); // in the gap, nearer the second
     expect(nearestWithin(20.5, 5, rects, 6)).toBe(0);
     expect(nearestWithin(10, 20, rects, 6)).toBe(-1); // 7 px away: too far
+  });
+});
+
+describe('clicks and focus by origin, not by time', () => {
+  it('a click made by a finger is a touch click however long the finger rested; keyboard clicks never are', () => {
+    notePress('touch', 0); // long ago: no time window
+    expect(clickFromTouch({ detail: 1 })).toBe(true);
+    expect(clickFromTouch({ detail: 1, pointerType: 'touch' })).toBe(true);
+    expect(clickFromTouch({ detail: 1, pointerType: 'mouse' })).toBe(false);
+    expect(clickFromTouch({ detail: 0 })).toBe(false); // Enter / Space / element.click()
+    expect(focusFromTouch()).toBe(true);
+    noteKey(); // a key after the tap: focus and clicks are the keyboard's now
+    expect(focusFromTouch()).toBe(false);
+    expect(clickFromTouch({ detail: 1 })).toBe(false);
+    notePress('mouse', 0);
+    expect(clickFromTouch({ detail: 1 })).toBe(false);
+  });
+
+  it('the innermost tooltip anchor claims a press, once', () => {
+    const e = new Event('pointerdown');
+    expect(claimTip(e)).toBe(true);
+    expect(claimTip(e)).toBe(false);
+    expect(claimTip(new Event('pointerdown'))).toBe(true);
+  });
+});
+
+describe('a held press swallows the click of its own release, nothing else', () => {
+  /** A minimal event target (Node's EventTarget does not drop a capture listener removed during its dispatch). */
+  class FakeWin {
+    private readonly map = new Map<string, Set<(e: Event) => void>>();
+    addEventListener(type: string, fn: (e: Event) => void): void {
+      if (!this.map.has(type)) this.map.set(type, new Set());
+      this.map.get(type)?.add(fn);
+    }
+    removeEventListener(type: string, fn: (e: Event) => void): void {
+      this.map.get(type)?.delete(fn);
+    }
+    /** true when the page's own listener would have heard it */
+    fire(type: string): boolean {
+      let stopped = false;
+      const e = { type, preventDefault() {}, stopPropagation() { stopped = true; }, stopImmediatePropagation() { stopped = true; } } as unknown as Event;
+      for (const fn of [...(this.map.get(type) ?? [])]) fn(e);
+      return !stopped;
+    }
+  }
+  const make = (): { fake: FakeWin; win: Window } => {
+    const fake = new FakeWin();
+    return { fake, win: fake as unknown as Window };
+  };
+
+  it('swallows the release click, then lets the next one through', () => {
+    const { fake, win } = make();
+    suppressReleaseClick(500, win);
+    expect(fake.fire('click')).toBe(false);
+    expect(fake.fire('click')).toBe(true);
+  });
+
+  it('a release without a click does not eat the next real action (cleared by the next press or key)', () => {
+    const { fake, win } = make();
+    suppressReleaseClick(500, win);
+    fake.fire('pointerdown');
+    expect(fake.fire('click')).toBe(true);
+    suppressReleaseClick(500, win);
+    fake.fire('keydown');
+    expect(fake.fire('click')).toBe(true);
+  });
+
+  it('expires on its own', () => {
+    vi.useFakeTimers();
+    const { fake, win } = make();
+    suppressReleaseClick(500, win);
+    vi.advanceTimersByTime(501);
+    expect(fake.fire('click')).toBe(true);
+    vi.useRealTimers();
   });
 });

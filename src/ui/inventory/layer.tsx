@@ -51,7 +51,8 @@ function Ghost() {
 /**
  * While a finger carries an item: Rotate (the R key) and Put back (Esc), pressed with another finger. They act on
  * pointerdown (a second finger's tap makes no click while the first is down) and are not drop targets
- * (`data-drag-ui`). The bar sits at the bottom, on the side away from where the drag began.
+ * (`data-drag-ui`). The bar sits at the top (the bottom edge has drop targets: the sell counter), on the side away
+ * from where the drag began.
  */
 function TouchBar() {
   const d = drag.value;

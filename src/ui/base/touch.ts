@@ -2,20 +2,23 @@
  * Touch input for the whole UI (ADR 0027 "Touch input"). The mouse path stays exactly what it was; every helper here
  * acts only when the pointer that pressed is a finger.
  *
- * * **Which pointer?** `e.pointerType === 'touch'` is the signal, per event. Events without one (click, focus,
- *   contextmenu on older engines) fall back to the type of the last `pointerdown` anywhere (`lastPointerType`),
- *   tracked by one capture listener installed when this module loads in a browser. `coarsePointer()` is only a
- *   layout hint (`matchMedia('(pointer: coarse)')`); `<html data-input="touch|mouse">` mirrors the last pointer
- *   for CSS.
+ * * **Which pointer?** `e.pointerType === 'touch'` is the signal, per event. A click asks `clickFromTouch(e)`:
+ *   a keyboard or scripted click (`detail` 0) never is; otherwise its own `pointerType`, else the press that made
+ *   it (the last `pointerdown`, unless a key was pressed since). Focus asks `focusFromTouch()` the same way. No time
+ *   windows: a finger resting for seconds still makes a touch click, a key press after a tap is a key press.
+ *   `coarsePointer()` is only a layout hint (`matchMedia('(pointer: coarse)')`); `inputKind` and
+ *   `<html data-input="touch|mouse">` mirror the last pointer for hints and CSS.
  * * **Long press** (`LongPress`, pure and unit-tested; `pressGesture` / `useLongPress` on top): ≈ 500 ms without
- *   moving more than ≈ 8 CSS px and without lifting the finger. When it fires, the click the lift would produce is
- *   swallowed (`suppressNextClick`) and the browser's own long-press menu is refused (`contextmenu` is prevented for
+ *   moving more than ≈ 8 CSS px and without lifting the finger. A hold never acts: when that finger lifts, the
+ *   compatibility click of THAT release is swallowed (`suppressReleaseClick`; the guard ends with the click, the
+ *   next press or key, or 500 ms); the browser's own long-press menu is refused (`contextmenu` is prevented for
  *   touch; the CSS sets `-webkit-touch-callout: none`). It is the touch spelling of a right click.
  * * **Tap**: a press that lifts before the long press fires and did not move: `pressGesture`'s `onTap`.
  * * **Tap assist** (bigger hit areas without changing any look): a finger's tap that lands on nothing live (no
  *   button, field, item, drop target, chart…) clicks the nearest small control within `ASSIST_RADIUS` view px —
  *   the nearest one wins, so an enlarged area never takes a tap from a real control or from another enlarged one.
- *   A control hidden behind something (a modal's backdrop) is never a candidate.
+ *   A press some gesture claimed (a tooltip anchor, an item, a hotspot: `pressGesture`) is live too. Only controls
+ *   that can actually be hit (not behind a modal's backdrop) are candidates.
  */
 import { signal } from '@preact/signals';
 import { useRef } from 'preact/hooks';
@@ -28,6 +31,8 @@ export const TOUCH_SLOP = 8;
 
 let lastType = 'mouse';
 let lastDownAt = -Infinity;
+/** A key went down after the last press: focus and clicks from now on are the keyboard's. */
+let keyedSincePress = false;
 let installed = false;
 
 const now = (): number => (typeof performance !== 'undefined' ? performance.now() : 0);
@@ -46,9 +51,26 @@ export function isTouch(e?: { pointerType?: string } | null): boolean {
   return t === 'touch';
 }
 
-/** The last press was a finger, less than `ms` ago (focus, click and contextmenu that follow a tap). */
+/** The last press was a finger, less than `ms` ago. (Diagnostics; UI code asks `clickFromTouch` / `focusFromTouch`.) */
 export function recentTouch(ms = 1000): boolean {
   return lastType === 'touch' && now() - lastDownAt < ms;
+}
+
+/** Was this click made by a finger? Keyboard / scripted clicks (`detail` 0) never are. */
+export function clickFromTouch(e: { detail?: number; pointerType?: string }): boolean {
+  if (!e.detail) return false;
+  if (typeof e.pointerType === 'string' && e.pointerType !== '') return e.pointerType === 'touch';
+  return lastType === 'touch' && !keyedSincePress;
+}
+
+/** Did a finger's press move the focus (not the keyboard)? */
+export function focusFromTouch(): boolean {
+  return lastType === 'touch' && !keyedSincePress;
+}
+
+/** Record a key press (focus and clicks after it are the keyboard's). */
+export function noteKey(): void {
+  keyedSincePress = true;
 }
 
 /** Layout hint: the primary pointer is coarse (a phone or a tablet). */
@@ -60,6 +82,7 @@ export function coarsePointer(): boolean {
 export function notePress(pointerType: string, at = now()): void {
   lastType = pointerType || 'mouse';
   lastDownAt = at;
+  keyedSincePress = false;
   const kind = lastType === 'touch' ? 'touch' : 'mouse';
   if (inputKind.peek() !== kind) inputKind.value = kind;
   if (typeof document !== 'undefined') document.documentElement.dataset['input'] = lastType === 'touch' ? 'touch' : 'mouse';
@@ -70,6 +93,7 @@ export function installTouchInput(win: Window = window): void {
   if (installed) return;
   installed = true;
   win.addEventListener('pointerdown', (e) => notePress(e.pointerType), true);
+  win.addEventListener('keydown', () => noteKey(), true);
   // Android Chrome turns a long press into `contextmenu`: the long-press recogniser answers it instead, and the
   // browser's own menu (copy image…) never shows. Text fields keep theirs.
   win.addEventListener(
@@ -93,7 +117,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 /** How far (view px) from a small control a finger's tap still counts as on it: a 13 px button gets ≈ 25 px. */
 export const ASSIST_RADIUS = 6;
 /** Controls that may be reached by a near miss. */
-const ASSIST_TARGETS = '.ds-btn:not(:disabled), .inv-menu__entry, .bt-slot:not(:disabled), .ds-tab, .map-move, .ds-village-notice, [data-touch-target]';
+const ASSIST_TARGETS = '.ds-btn:not(:disabled), .inv-menu__entry, .bt-slot:not(:disabled):not([aria-disabled="true"]), .ds-tab, .map-move, .ds-village-notice, [data-touch-target]';
 /** A press on one of these is the press of something live: the assist leaves it alone. */
 const LIVE = 'button, a[href], input, select, textarea, label, [role="button"], [role="tab"], [data-drop], .inv-item, .ds-tree, .ds-modal, .inv-menu-veil, .inv-window, [data-drag-ui], .ds-village__hotspot';
 
@@ -118,8 +142,11 @@ export function nearestWithin(x: number, y: number, rects: readonly { left: numb
   return best;
 }
 
+/** Presses some gesture took (`pressGesture`): the tap assist leaves them alone. */
+const gestured = new WeakSet<Event>();
+
 function installTapAssist(win: Window): void {
-  let press: { id: number; x: number; y: number; at: number; live: boolean } | null = null;
+  let press: { id: number; x: number; y: number; at: number; live: boolean; down: Event } | null = null;
   win.addEventListener(
     'pointerdown',
     (e) => {
@@ -128,7 +155,7 @@ function installTapAssist(win: Window): void {
         return;
       }
       const t = e.target instanceof Element ? e.target : null;
-      press = { id: e.pointerId, x: e.clientX, y: e.clientY, at: now(), live: !t || !t.closest('.ds-stage__ui') || !!t.closest(LIVE) };
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY, at: now(), live: !t || !t.closest('.ds-stage__ui') || !!t.closest(LIVE), down: e };
     },
     true,
   );
@@ -137,21 +164,23 @@ function installTapAssist(win: Window): void {
     (e) => {
       const p = press;
       press = null;
-      if (!p || p.live || e.pointerId !== p.id) return;
+      // the target's own handlers ran after this capture listener saw the press: a claimed press is live
+      if (!p || p.live || e.pointerId !== p.id || gestured.has(p.down)) return;
       if (now() - p.at > LONG_PRESS_MS || Math.hypot(e.clientX - p.x, e.clientY - p.y) > TOUCH_SLOP) return;
       const root = document.querySelector('.ds-stage__ui');
       if (!root) return;
       const scale = root.getBoundingClientRect().width / 640 || 1;
-      const els = [...root.querySelectorAll<HTMLElement>(ASSIST_TARGETS)];
-      const rects = els.map((el) => el.getBoundingClientRect());
-      const i = nearestWithin(e.clientX, e.clientY, rects, ASSIST_RADIUS * scale);
-      const el = els[i];
-      const r = rects[i];
-      if (!el || !r || r.width === 0) return;
-      // only what the player can actually see there (not a button behind a modal or a window)
-      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      if (!top || !(el === top || el.contains(top))) return;
-      el.click();
+      const radius = ASSIST_RADIUS * scale;
+      // candidates near the tap that can actually be hit there (not a button behind a modal's backdrop or a window)
+      const hittable = [...root.querySelectorAll<HTMLElement>(ASSIST_TARGETS)]
+        .map((el) => ({ el, r: el.getBoundingClientRect() }))
+        .filter(({ el, r }) => {
+          if (r.width === 0 || r.height === 0 || rectDistance(e.clientX, e.clientY, r) > radius) return false;
+          const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!top && (el === top || el.contains(top));
+        });
+      const i = nearestWithin(e.clientX, e.clientY, hittable.map((h) => h.r), radius);
+      hittable[i]?.el.click();
     },
     true,
   );
@@ -250,8 +279,14 @@ export class LongPress {
 
 // --- DOM helpers -------------------------------------------------------------------------------------------------
 
-/** Swallow the next click (the one a lifted long press would produce), at most `ms` from now. */
-export function suppressNextClick(ms = 800, win: Window = window): void {
+let releaseGuard: (() => void) | null = null;
+
+/**
+ * Called when a held finger lifts: swallow the compatibility click of that release. The guard ends with that click,
+ * with the next press or key (so a release that makes no click never costs the next real action), or after `ms`.
+ */
+export function suppressReleaseClick(ms = 500, win: Window = window): void {
+  releaseGuard?.();
   const swallow = (e: Event): void => {
     e.preventDefault();
     e.stopPropagation();
@@ -261,11 +296,17 @@ export function suppressNextClick(ms = 800, win: Window = window): void {
   const done = (): void => {
     win.removeEventListener('click', swallow, true);
     win.removeEventListener('dblclick', swallow, true);
+    win.removeEventListener('pointerdown', done, true);
+    win.removeEventListener('keydown', done, true);
     clearTimeout(timer);
+    if (releaseGuard === done) releaseGuard = null;
   };
   win.addEventListener('click', swallow, true);
   win.addEventListener('dblclick', swallow, true);
+  win.addEventListener('pointerdown', done, true);
+  win.addEventListener('keydown', done, true);
   const timer = setTimeout(done, ms);
+  releaseGuard = done;
 }
 
 export interface PressHandlers {
@@ -281,14 +322,15 @@ export interface PressHandlers {
 
 /**
  * Follow one touch press from its `pointerdown` (window listeners for that pointer id only). Returns a function
- * that cancels it (e.g. when a drag starts). Does nothing (and returns a no-op) for a mouse or pen press.
+ * that cancels it (e.g. when a drag starts). Does nothing (and returns a no-op) for a mouse or pen press. A press
+ * that held swallows the click of its own release; a cancelled press swallows nothing.
  */
 export function pressGesture(e: PointerEvent, h: PressHandlers): () => void {
   if (!isTouch(e)) return () => {};
+  gestured.add(e);
   const id = e.pointerId;
   const lp = new LongPress(
     (x, y) => {
-      suppressNextClick();
       h.onHold?.(x, y);
     },
     { ...(h.delay !== undefined ? { delay: h.delay } : {}), ...(h.slop !== undefined ? { slop: h.slop } : {}) },
@@ -306,6 +348,7 @@ export function pressGesture(e: PointerEvent, h: PressHandlers): () => void {
     if (ev.pointerId !== id) return;
     const how = lp.end();
     cleanup();
+    if (how === 'hold') suppressReleaseClick();
     if (how === 'tap') h.onTap?.(last.x, last.y);
   };
   const cancel = (ev: PointerEvent): void => {
@@ -324,6 +367,16 @@ export function pressGesture(e: PointerEvent, h: PressHandlers): () => void {
   window.addEventListener('pointercancel', cancel, true);
   lp.start(e.clientX, e.clientY);
   return cleanup;
+}
+
+/** Presses already claimed by a tooltip anchor: the innermost anchor (whose handler runs first) wins. */
+const tipClaimed = new WeakSet<Event>();
+
+/** Claim a press for one tooltip anchor; false when an inner anchor already has it. */
+export function claimTip(e: Event): boolean {
+  if (tipClaimed.has(e)) return false;
+  tipClaimed.add(e);
+  return true;
 }
 
 /**
