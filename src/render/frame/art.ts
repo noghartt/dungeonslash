@@ -641,7 +641,7 @@ function plaque(g: Grid, geo: Geo, ornY: boolean): void {
       else g.carve(x0 + x, yTop + y, Mat.Gilt, cx === 1 || cy === 1 ? 2 : 1);
     }
   }
-  // the letters: cut grooves (dark) whose lower lip catches the light
+  // the letters: cast in relief, lit faces with a shadow down-right on the dark bronze
   let cx = x0 + 6;
   const cut: [number, number][] = [];
   for (const c of text) {
@@ -652,8 +652,10 @@ function plaque(g: Grid, geo: Geo, ornY: boolean): void {
     cx += rows[0]!.length + 1;
   }
   const isCut = new Set(cut.map(([x, y]) => y * g.w + x));
-  for (const [x, y] of cut) g.paint(x, y, 'stone', 0, 0);
-  for (const [x, y] of cut) if (!isCut.has((y + 1) * g.w + x)) g.paint(x, y + 1, 'rust', 4, 1);
+  for (const [x, y] of cut) {
+    if (!isCut.has((y + 1) * g.w + x + 1)) g.paint(x + 1, y + 1, 'rust', 0, 1);
+  }
+  for (const [x, y] of cut) g.paint(x, y, 'rust', isCut.has((y - 1) * g.w + x) ? 5 : 6, 3);
   if (ornY) pendant(g, geo.x0 + VIEW_W / 2, geo.y1 + F - 1);
 }
 

@@ -10,8 +10,8 @@
  *
  * Around the game the stage keeps a frame layer (src/render/frame): a canvas behind it covering the window on the
  * game's own pixel grid — an ornamental gothic frame in the margin the scale leaves and a dark wall beyond. Where the
- * game sits and how much frame fits is `computeLayout` (src/render/frame/layout.ts): whole device-pixel multiples
- * from 2× up, fractional below, never cropped.
+ * game sits and how much frame fits is `computeLayout` (src/render/frame/layout.ts, ADR 0026): whole device-pixel
+ * multiples from 2× up, fractional below, never cropped.
  *
  * Everything that touches the DOM is inside `createStage`; `computeScale`, `computeLayout` and `FixedStepLoop` are
  * pure and unit-tested.

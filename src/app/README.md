@@ -45,7 +45,9 @@ index.html → src/main.tsx → app/bootstrap.ts boot()
    (`village-building-market`, `stash-cell-3-4`, `tree-node-blood_magic`, `battle-flee`). `Button`, `Tabs` and
    `Modal` require a `testid` prop. The screen host carries `data-testid="screen-<id>"`. The e2e runner
    (`docs/TESTING.md`) clicks by test id.
-6. **Layout is in 640×360 virtual pixels** (the overlay is scaled by the stage). Integer sizes only; use the
+6. **Layout is in 640×360 virtual pixels** (the overlay is scaled by the stage; where the game sits in the window and
+   the frame around it are the stage's business, `render/frame/layout.ts`, ADR 0026). Nothing may be wider than
+   640: a row that can grow (HUD strips, toolbars) needs a part that gives way. Integer sizes only; use the
    `--ds-*` variables and classes of `src/ui/theme.css`; fonts only at the sizes listed there. Mouse → view
    coordinates: `stage.toView(clientX, clientY)` or `viewRect(element)` from `ui/base`.
 7. **Sound has one owner per kind.** Music, battle intensity, exploration cues (`run` events) and the error
@@ -95,7 +97,7 @@ module that owns the scene, imported by `bootstrap.ts`). Scenes read `gameStore.
 
 `window.__ds`: `ready`, `screen()`, `params()`, `phase()`, `state()`, `settings()`, `navigate(screen, params?)`,
 `back()`, `newGame({ name?, origin?, seed? })`, `loadState(state)`, `save()`, `clearSave()`, `simReady()`,
-`audio()`, `stage.{scale(),frame(),timeMs(),advance(ms)}`, `game` (the controller), `loading()` (the loading job
+`audio()`, `stage.{scale(),frame(),timeMs(),advance(ms),layout()}`, `game` (the controller), `loading()` (the loading job
 in progress or null), `errors: string[]`. `ready` turns true after the boot warm-up (and the dungeon's, when the
 save resumes inside one).
 
