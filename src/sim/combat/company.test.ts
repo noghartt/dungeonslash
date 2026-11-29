@@ -10,7 +10,7 @@ import { HERO_COMBATANT_ID } from '../types';
 import type { CombatContext, CombatEvent, Hireling, PartyState } from '../types';
 import { command, companyAnswerPct, companyHardening, BACK_RANK_MELEE, COMPANY_BOSS_BACK_SHARE, COMPANY_ENEMY_HP_PCT, COMPANY_LEVEL_STEP, COMPANY_OUT_OF_DEPTH_MIN, COMPANY_STACK, HERO_STRESS_HIRELING_FELL, HIRELING_BROKEN, companyReport, createCombat, next, simulateFight } from './index';
 import { inflict, stressHireling } from './damage';
-import { planCreature, refreshIntents, mendablePct } from './enemy-ai';
+import { intendedPlan, planCreature, refreshIntents, mendablePct } from './enemy-ai';
 import { hpPct, makeFight } from './fight';
 import { actNext, encounterOf, eventsOf, genContext, makeHero, startFight } from './testkit';
 
@@ -542,5 +542,43 @@ describe('the plague doctor tends what can be tended', () => {
       expect(plan.targets.map((x) => x.id)).toEqual([HERO_COMBATANT_ID]);
     }
     expect(tinctures).toBeGreaterThan(10);
+  });
+
+  it('an announced tincture is for the one it names: when that one is whole again it is announced anew, for whoever is not', () => {
+    const t = startFight(makeHero('templar'), ['skeleton_soldier'], { seed: 2, context: { party: { members: [sellsword('a'), doctor('c')], order: ['a', HERO_COMBATANT_ID, 'c'] } } });
+    t.step();
+    const doc = t.state.combatants.find((c) => c.id === 'c')!;
+    const front = t.state.combatants.find((c) => c.id === 'a')!;
+    const hurt = (c: typeof front, by: number): void => {
+      const torso = c.parts.find((p) => p.id === 'torso')!;
+      torso.hp -= by;
+      c.hp -= by;
+    };
+    // the sellsword is wounded and waiting; the tincture stands announced for the hero, who is whole
+    hurt(front, 18);
+    expect(mendablePct(t.heroC)).toBe(100);
+    expect(mendablePct(front)).toBeLessThan(80);
+    doc.cooldowns = {};
+    doc.intent = { skillId: 'hireling_tincture', targets: [HERO_COMBATANT_ID], kind: 'heal' };
+    const f = makeFight(t.state, t.hero, t.ctx.ids);
+    refreshIntents(f);
+    // announced anew: never again a tincture for the hero; when it is a tincture, it is the sellsword's
+    expect(doc.intent?.skillId === 'hireling_tincture' && doc.intent.targets.includes(HERO_COMBATANT_ID)).toBe(false);
+    expect(eventsOf(f.out, 'intent').some((e) => e.actor === 'c')).toBe(true);
+    // and on the doctor's turn the stale announcement is not carried out either
+    for (let i = 0; i < 30; i++) {
+      doc.cooldowns = {};
+      doc.intent = { skillId: 'hireling_tincture', targets: [HERO_COMBATANT_ID], kind: 'heal' };
+      const plan = intendedPlan(f, doc)!;
+      if (plan.skill.id === 'hireling_tincture') expect(plan.targets.map((x) => x.id)).toEqual(['a']);
+    }
+    // an announcement that is still true stands, with no roll spent on it
+    doc.cooldowns = {};
+    doc.intent = { skillId: 'hireling_tincture', targets: ['a'], kind: 'heal' };
+    const g = makeFight(t.state, t.hero, t.ctx.ids);
+    refreshIntents(g, t.enemies[0]);
+    expect(doc.intent).toEqual({ skillId: 'hireling_tincture', targets: ['a'], kind: 'heal' });
+    expect(eventsOf(g.out, 'intent').some((e) => e.actor === 'c')).toBe(false);
+    expect(intendedPlan(g, doc)!.targets.map((x) => x.id)).toEqual(['a']);
   });
 });

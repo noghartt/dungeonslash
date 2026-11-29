@@ -121,6 +121,36 @@ describe('saves with and without a company', () => {
     expect(validateGameState(withParty([], ['hero']))).toEqual([]);
     expect(validateGameState(withParty([good({ parts: { ...(good()['parts'] as object), armL: { hp: 0, condition: 'severed' }, torso: { hp: 26, condition: 'ok' } } })], ['hero', 'hl_0_0']))).toEqual([]);
 
+    // a dead member is valid only as the fight being fought mirrors them
+    const live = newGame({ seed: 5, origin: 'templar' });
+    live.village.gold = 2000;
+    for (const o of [...companyRoster(live)]) expect(hire(live, o.id).ok).toBe(true);
+    expect(enterDungeon(live, 'ossuary').ok).toBe(true);
+    const corpse = (state: typeof live, id: string): void => {
+      const m = state.party!.members.find((x) => x.id === id)!;
+      m.parts.torso = { hp: 0, condition: 'ok' };
+    };
+    const victim = live.party!.members[0]!.id;
+    // … not between rooms (no fight at all)
+    const onTheRoad = JSON.parse(JSON.stringify(live)) as typeof live;
+    corpse(onTheRoad, victim);
+    expect(validateGameState(onTheRoad).length, 'a corpse between rooms').toBeGreaterThan(0);
+    expect(moveTo(live, availableMoves(live.run!.map, live.run!.position)[0]!).ok).toBe(true);
+    expect(live.run!.room!.phase).toBe('combat');
+    // … not in a fight in which that fighter still stands
+    const standing = JSON.parse(JSON.stringify(live)) as typeof live;
+    corpse(standing, victim);
+    expect(validateGameState(standing).length, 'a corpse whose fighter stands').toBeGreaterThan(0);
+    // … only when the fight holds them dead too
+    const mirrored = JSON.parse(JSON.stringify(live)) as typeof live;
+    corpse(mirrored, victim);
+    const fighter = mirrored.run!.room!.combat!.combatants.find((c) => c.id === victim)!;
+    fighter.alive = false;
+    expect(validateGameState(mirrored)).toEqual([]);
+    // … and never for someone the fight does not hold as a hireling
+    fighter.kind = 'enemy';
+    expect(validateGameState(mirrored).length, 'a corpse whose fighter is not a hireling').toBeGreaterThan(0);
+
     // fate lists: the end screens print every field of every record
     const dead = JSON.parse(JSON.stringify(newGame({ seed: 3 })));
     expect(enterDungeon(dead, 'ossuary').ok).toBe(true);

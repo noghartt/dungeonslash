@@ -38,7 +38,7 @@ had to be added without moving a single number of the single-hero game (ADR 0023
   line steps back; a full line of four has no room for one, which is a requirement of the cast (tactics and queued
   commands alike are refused before a charge, essence or the corpse is spent). Announced sweeps and flurries are
   announced anew when the line changes under them, so a plate's threat count is never stale.
-* **The dungeon answers numbers, and hiring is never a trap.** While a hireling *stands* in a fight, every creature
+* **The dungeon answers numbers; on one level, hiring is not a trap.** While a hireling *stands* in a fight, every creature
   of the dungeon in it is harder to hurt: each packet of HP damage to an enemy is divided by `1 + Σ shares`
   (`companyHardening`), after armour, resistance and guard have had their say as they would alone, and never to
   nothing: a blow or a tick that would deal 1 or more alone still deals at least 1 (what would deal nothing — a
@@ -51,7 +51,11 @@ had to be added without moving a single number of the single-hero game (ADR 0023
   HP at the start of the fight (boss +60 %): it kept the kills in their bands and cost the proxy 8–15 points of
   survival, because the boss was harder per arrival and dead hirelings left their inflated enemies behind. The
   coordinator ruled that out: with the same boss rule as a hero alone, survival with a company must be at least
-  the survival alone (± 2), with more boss kills. The hire screen and the battle HUD say what the answer is.
+  the survival alone (± 2), with more boss kills. That is what was measured and holds **for an expedition of one
+  level** (four hiring policies, first expedition and veteran); it is not claimed beyond it, and one measured case
+  breaks it and is accepted: a veteran who takes two or three hirelings down to the second level under the
+  hero-only rule survives 52–54 % against 62 % alone (Consequences). The hire screen and the battle HUD say what
+  the answer is.
 * **Costs are the game's own currencies.** A signing fee and a wage per expedition from banked gold (paid at the
   Gate in formation order; whoever is not paid leaves for good — the Gate warns first), a ration each whenever the
   hero eats — a meal that was due, a ration from his pack before it was, the meal of a rest: the hunger clock is
@@ -67,8 +71,8 @@ had to be added without moving a single number of the single-hero game (ADR 0023
   hooks of sim/run and every `isHireling` branch do nothing), and `sim:expeditions` prints the same tables. The
   roster is derived from the save seed and the expedition count until someone is hired. What a save does carry is
   checked field by field on load (`validateGameState`: every hireling's numbers, each part at most what class and
-  level give it and empty when ruined, nobody a corpse outside a fight — in the middle of one the fallen are still
-  listed —, at most three, ids of their own, a formation that is exactly them and the hero once each, well-formed
+  level give it and empty when ruined, nobody a corpse — except a member whom the saved fight itself holds dead,
+  as the fight mirrors them until it ends; never in the village, between rooms or on the roster —, at most three, ids of their own, a formation that is exactly them and the hero once each, well-formed
   fate lists): a damaged company is refused, never computed with.
 * **In first person the company is plates, not figures.** Your own people stand beside and behind you. The battle
   HUD lists them down the left edge, front rank on top, with the hero's own slim row among them, so the column *is*
@@ -86,8 +90,9 @@ had to be added without moving a single number of the single-hero game (ADR 0023
 
 * Measured (`pnpm sim:expeditions --policy '{"hire":…}'`, 640 per tier and policy, world.md §8.1): the no-hire
   tables are identical to main's, row for row, and solo fights are pinned to digests captured on main
-  (`solo-digest.test.ts`). Under the **matched** rule (the bot's hero-only boss and descent rules, the company's
-  state ignored) a first expedition survives 69–70 % with any of four hiring policies against 69 % alone and kills
+  (`solo-digest.test.ts`). **The claim "not a trap" is scoped to what follows: one level, four policies.** Under
+  the **matched** rule (the bot's hero-only boss and descent rules, the company's state ignored) a first
+  expedition survives 69–70 % with any of four hiring policies against 69 % alone and kills
   the boss 39–55 % against 32 %; a veteran on one level 78–85 % against 75 %, kills 61–72 % against 48 %. Under the
   **prudent** rule (the company must be fit for a boss, whole enough to descend) first 70–74 %, veteran 73–77 %
   against 62 %.
@@ -98,7 +103,9 @@ had to be added without moving a single number of the single-hero game (ADR 0023
   time survives about `98 − (R − kills)`: at a reach of 77–84 %, equal survival *is* 46–53 % kills, far above the
   single-hero band (25–35 %). The road is where a company helps most. The bands of world.md §8 stay the single-hero
   game's; a company is measured against "alone" under the same rule.
-* **Accepted miss: a matched veteran who descends with two or three hirelings survives 52–54 % against 62 %.** They kill
+* **The accepted exception: a matched veteran who descends with two or three hirelings survives 52–54 % against
+  62 % alone** (up to three 52 %, two back-liners 54 %; 52–53 % before the min-one fix of the hardening). Here
+  hiring does cost survival. They kill
   the first boss 76–78 % of the time, go down twice as often, four levels under the second level's tuning; its
   rooms are safer with a company (30–33 % of descents die there against 42 % alone) but 25–31 % of descents walk
   healthy into its boss and die (2 % alone). With one hireling the same veteran survives 65–67 %, and the prudent
