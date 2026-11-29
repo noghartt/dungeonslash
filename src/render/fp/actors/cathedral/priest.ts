@@ -10,6 +10,7 @@ import { K, M } from './mats';
 import { add, lerp, type Pt } from './paint';
 import { humanBuild } from './rig';
 import { eyeSigil, lace, missal, mitre } from './vestments';
+import { band, buttons, spatter } from './detail';
 
 const build = humanBuild(84, { bulk: 0.92, lank: 0.88 });
 
@@ -30,6 +31,13 @@ const look = (f: Frame): Look => ({
     const pts: Pt[] = [add(top, -sk.b.waist * 1.35, 0), add(top, sk.b.waist * 1.35, 0), [cx + 9, kneeY - 3], [cx, kneeY + 3], [cx - 9, kneeY - 3]];
     p.cloth(M.crimson, pts, { folds: 3, depth: 0.6, mid: 4, seed: 3 });
     lace(p, [[cx - 9, kneeY - 3], [cx, kneeY + 3], [cx + 9, kneeY - 3]], 0.7, M.gilt);
+    band(p, [add(top, -sk.b.waist * 1.25, 1), [cx - 8.5, kneeY - 4]], 0.9);
+    band(p, [add(top, sk.b.waist * 1.25, 1), [cx + 8.5, kneeY - 4]], 0.9);
+    // the cassock buttoned to the hem below the chasuble, a rosary of garnets swinging from the girdle
+    buttons(p, [cx, kneeY + 5], [cx + sk.sway * 0.5, Math.max(sk.an[0][1], sk.an[1][1]) - 2], 4, M.iron, 0.6);
+    const rs = onTrunk(sk, 0.3, sk.b.waist * 0.9);
+    for (let k = 0; k < 7; k++) p.ball(k === 6 ? M.gilt : M.blood, rs[0] + Math.sin(k * 0.6) * 1.2 + sk.sway * k * 0.15, rs[1] + 1.5 + k * 1.6, 0.6, 0.6, { mid: 4, gloss: true });
+    spatter(p, add(top, 2, 6), [0.3, 1], 7, 12, 6, true);
     // gilt orphrey cross down the panel
     p.cloth(M.gilt, [add(top, -1.4, 0), add(top, 1.4, 0), [cx + 1.4, kneeY - 1], [cx - 1.4, kneeY - 1]], { mid: 3, cyl: 1 });
   },

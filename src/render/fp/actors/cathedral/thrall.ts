@@ -7,8 +7,9 @@ import type { Frame } from './def';
 import { arm, face, leg, neck, onTrunk, trunk, type Look } from './human';
 import { humanoid, smear } from './humanoid';
 import { K, M } from './mats';
-import { add, along } from './paint';
+import { add, along, lerp } from './paint';
 import { humanBuild } from './rig';
+import { buttons, spatter, tear } from './detail';
 
 const build = humanBuild(86, { bulk: 0.92, lank: 0.85 });
 
@@ -59,11 +60,14 @@ const look = (f: Frame): Look => ({
     const bt = onTrunk(sk, 0.78, -sk.b.chest * 0.62);
     p.ball(M.bone, bt[0], bt[1], 1.4, 1.2, { mid: 3 });
     p.dot(M.bone[1]!, bt[0] + 0.5, bt[1] + 0.5);
-    // tears in the coat
-    if (fr.detail >= 2) {
-      const t0 = onTrunk(sk, 0.4, sk.b.waist * 0.8);
-      p.fill(M.pallid[2]!, [t0, add(t0, 2, 3), add(t0, -0.5, 5)]);
-    }
+    // tears in the coat, its buttons, a pocket-watch chain
+    tear(p, onTrunk(sk, 0.4, sk.b.waist * 0.85), 2, M.pallid[2]!, M.black[5]!, 3);
+    tear(p, onTrunk(sk, 0.62, -sk.b.chest * 0.75), 1.4, M.linen[2]!, M.black[5]!, 4);
+    buttons(p, onTrunk(sk, 0.3, -sk.b.waist * 0.75), onTrunk(sk, 0.16, -sk.b.waist * 0.75), 2, M.iron, 0.6);
+    const w0 = onTrunk(sk, 0.27, sk.b.waist * 0.55);
+    const w1 = onTrunk(sk, 0.2, -sk.b.waist * 0.45);
+    for (let k = 0; k < 6; k++) p.dot(M.gilt[4]!, lerp(w0[0], w1[0], k / 5), lerp(w0[1], w1[1], k / 5) + Math.sin((k / 5) * Math.PI) * 1.6);
+    spatter(p, add(sk.chest, 0, 2), [0.1, 1], 8, 12, 5);
   },
   head(p, sk, fr) {
     const mouth = fr.pose === 'attack' || fr.pose === 'cast' || sk.jaw > 0.3 ? 'fangs' : 'snarl';

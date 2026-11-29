@@ -9,6 +9,7 @@ import { K, M } from './mats';
 import { add, along, lerp, type Pt } from './paint';
 import { humanBuild, type Skel } from './rig';
 import { censer, chalice, eyeSigil, lace, mitre, smoke, stole } from './vestments';
+import { band, spatter } from './detail';
 
 const build = humanBuild(88, { bulk: 0.98, lank: 0.9 });
 
@@ -46,6 +47,8 @@ const look = (f: Frame): Look => {
         [s0[0] - r * 4.2 + sk.sway * 2, -0.5],
         add(s0, -r * 2.8, sk.b.H * 0.35),
       ], { folds: 5, depth: 0.7, fan: 0.8, mid: 4, seed: 4 });
+      band(p, [add(s0, -r * 2.8, sk.b.H * 0.35), [s0[0] - r * 4.2 + sk.sway * 2, -1.5]], 1.3);
+      band(p, [add(s1, r * 2.8, sk.b.H * 0.35), [s1[0] + r * 4.2 + sk.sway * 2, -1.5]], 1.3);
       // its gilt-edged lining shows at the hem
       p.line(M.gilt[3]!, [s0[0] - r * 4.2 + sk.sway * 2, -1], [lerp(s0[0], s1[0], 0.5) + sk.sway, 0], [s1[0] + r * 4.2 + sk.sway * 2, -1]);
       // long white hair down the back
@@ -69,6 +72,7 @@ const look = (f: Frame): Look => {
       const x1 = sk.kn[1][0] + 8 + sk.sway;
       p.cloth(M.linen, [add(top, -sk.b.waist * 1.2, 0), add(top, sk.b.waist * 1.2, 0), [x1, kneeY], [lerp(x0, x1, 0.5), kneeY + 1.5], [x0, kneeY]], { folds: 6, depth: 0.7, fan: 0.9, mid: 3, seed: 2 });
       lace(p, [[x0, kneeY], [lerp(x0, x1, 0.5), kneeY + 1.5], [x1, kneeY]], 1.1);
+      spatter(p, add(top, 0, 4), [0.25, 1], 10, 16, 8);
       // the surplice drinks the blood from below
       p.fill(M.blood[2]!, [[x0 + 2, kneeY - 6], [lerp(x0, x1, 0.4), kneeY - 9], [lerp(x0, x1, 0.55), kneeY - 2], [x0 + 1, kneeY - 1]]);
     },

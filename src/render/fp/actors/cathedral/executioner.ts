@@ -8,6 +8,7 @@ import { grip, handAngle, humanoid, smear } from './humanoid';
 import { K, M } from './mats';
 import { add, along, lerp, type Painter, type Pt } from './paint';
 import { humanBuild, type Pose, type Skel } from './rig';
+import { rivets, spatter, stitches } from './detail';
 
 const build = humanBuild(93, { bulk: 1.32, heads: 8 });
 
@@ -112,8 +113,9 @@ function hood(p: Painter, sk: Skel, f: Frame): HeadMarks {
     [x - hw * 1.12, y + hd * 0.05],
     [x - hw * 0.75, y - hd * 0.6],
   ], { folds: 2, depth: 0.4, mid: 4, cyl: 1.2 });
-  // centre seam
+  // centre seam, stitched
   p.line(M.black[2]!, tip, [x + hw * 0.08, y - hd * 0.1], [x, y + hd * 0.7]);
+  stitches(p, [tip, [x + hw * 0.08, y - hd * 0.1], [x, y + hd * 0.7]], M.leather[3]!, 1.6);
   if (f.detail >= 2) for (let k = 0; k < 5; k++) p.dot(M.leather[3]!, x + hw * 0.12 - k * hw * 0.02, y - hd * 0.7 + k * hd * 0.25);
   // eye holes, ragged, and the eyes inside glinting
   const ey = y + hd * 0.02;
@@ -162,6 +164,8 @@ const look = (f: Frame): Look => ({
         if (f.detail >= 2) for (let k = 1; k < 3; k++) p.line(M.iron[4]!, add(along(a, b, k / 3), -1, 0), add(along(a, b, k / 3), 1, 0));
       }
     }
+    spatter(p, onTrunk(sk, 0.75, sk.b.chest * 0.2), [0.4, 0.9], 14, 20, 9);
+    spatter(p, onTrunk(sk, 0.85, -sk.b.chest * 0.6), [-0.3, 1], 8, 14, 10, true);
     // bandolier across the chest with iron rings
     const a = add(sk.sh[0], 2, -1);
     const b = onTrunk(sk, 0.3, sk.b.waist * 1.1);
@@ -189,6 +193,8 @@ const look = (f: Frame): Look => ({
     // dried and fresh blood down the apron
     p.fill(K.clot, [add(top, -w0 * 0.6, 4), add(top, w0 * 0.4, 3), [sk.kn[1][0] - 1, hem - 2], [sk.kn[0][0] + 2, hem - 4]]);
     p.fill(K.dried, [add(top, -w0 * 0.2, 6), add(top, w0 * 0.25, 5), [lerp(sk.kn[0][0], sk.kn[1][0], 0.6), hem - 8], [lerp(sk.kn[0][0], sk.kn[1][0], 0.35), hem - 12]]);
+    rivets(p, add(top, -w0 * 0.9, 3), [sk.kn[0][0] - 2, hem - 2], 5);
+    rivets(p, add(top, w0 * 0.9, 3), [sk.kn[1][0] + 2, hem - 2], 5);
     // belt with a ring of keys and a hook
     p.limb(M.black, add(top, -w0 * 1.05, -1), add(top, w0 * 1.05, -1), 2.2, 2.2, { mid: 4 });
     p.ball(M.iron, top[0] + 2, top[1] - 1, 2.2, 2.0, { mid: 4, gloss: true });

@@ -15,6 +15,7 @@ import { K, M } from './mats';
 import { add, along, lerp, type Painter, type Pt } from './paint';
 import { humanBuild, type Pose, type Skel } from './rig';
 import { eyeSigil } from './vestments';
+import { spatter, tear } from './detail';
 
 const build = humanBuild(96, { bulk: 0.88, lank: 0.85 });
 const LIFT = 30; // the plinth she is nailed above
@@ -159,6 +160,8 @@ const look = (f: Frame): Look => {
     torso(p, sk, fr) {
       neck(p, sk, M.pallid, sk.b.headW * 0.34);
       p.cloth(M.linen, trunk(sk, { chest: sk.b.chest * 0.9, waist: sk.b.waist * 0.85 }), { folds: 3, depth: 0.5, mid: 3, seed: 4 });
+      tear(p, onTrunk(sk, 0.45, sk.b.waist * 0.6), 2.2, M.pallid[3]!, M.linen[5]!, 4);
+      spatter(p, onTrunk(sk, 0.66, -sk.b.chest * 0.2), [0.5, 0.6], 10, 14, 4);
       // the heart: burning through the shift, three blades through it
       const h = onTrunk(sk, 0.66, -sk.b.chest * 0.2);
       p.fill(M.blood[3]!, [add(h, -5, -4), add(h, 5, -3), add(h, 6, 14), add(h, -4, 18)]);

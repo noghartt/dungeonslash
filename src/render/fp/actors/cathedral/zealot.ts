@@ -12,6 +12,7 @@ import { grip, humanoid, smear } from './humanoid';
 import { K, M } from './mats';
 import { add, along, lerp, type Painter, type Pt } from './paint';
 import { humanBuild, type Skel } from './rig';
+import { stain, stitches, tear } from './detail';
 
 const build = humanBuild(84, { bulk: 0.88, lank: 0.85 });
 
@@ -140,6 +141,11 @@ const look = (f: Frame): Look => ({
   },
   skirt(p, sk) {
     robe(p, sk, M.sack, { top: 0.22, flare: 2, lift: 0, folds: 4, rag: 4, seed: 6, mid: 4 });
+    const hy = Math.max(sk.an[0][1], sk.an[1][1]) - 6;
+    tear(p, [sk.kn[0][0] - 2, hy - 8], 2.2, M.ruddy[2]!, M.sack[5]!, 5);
+    tear(p, [sk.kn[1][0] + 3, hy - 14], 1.6, K.void, M.sack[5]!, 6);
+    stain(p, [lerp(sk.kn[0][0], sk.kn[1][0], 0.5), hy - 18], 5, 1, 7);
+    stitches(p, [onTrunk(sk, 0.2, -sk.b.waist), [sk.kn[0][0] - 6, hy]], M.sack[1]!, 2.4);
   },
   torso(p, sk, fr) {
     neck(p, sk, M.ruddy, sk.b.headW * 0.4);

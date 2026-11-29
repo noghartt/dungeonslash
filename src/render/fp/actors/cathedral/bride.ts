@@ -12,9 +12,10 @@ import * as gore from './gore';
 import { arm, face, headBox, leg, neck, onTrunk, robe, trunk, type Look } from './human';
 import { grip, humanoid, smear } from './humanoid';
 import { K, M } from './mats';
-import { add, c, lerp, type Painter, type Pt } from './paint';
+import { add, along, c, lerp, type Painter, type Pt } from './paint';
 import { humanBuild, type Skel } from './rig';
 import { lace } from './vestments';
+import { scallops, spatter, tear } from './detail';
 
 const build = { ...humanBuild(88, { bulk: 0.86, lank: 0.82 }), sh: 9.2, chest: 8.2, waist: 5.2, hipW: 8 };
 
@@ -123,6 +124,11 @@ const look = (f: Frame): Look => {
         });
       }
       lace(p, [[sk.kn[0][0] - 18, -1], [sk.kn[1][0] + 18, -1]], 1.0, f.form === 'feast' ? M.soaked : M.linen);
+      // tiers of lace flounces down the skirt, a tear with the petticoat showing
+      const kn = Math.max(sk.kn[0][1], sk.kn[1][1]);
+      scallops(p, [sk.kn[0][0] - 9, kn - 14], [sk.kn[1][0] + 9, kn - 14], 0.9, g);
+      scallops(p, [sk.kn[0][0] - 14, kn - 4], [sk.kn[1][0] + 14, kn - 4], 1.0, g);
+      tear(p, [sk.kn[1][0] + 6, kn - 9], 2.6, M.linen[2]!, g[5]!, 8);
     },
     torso(p, sk, fr) {
       neck(p, sk, M.pallid, sk.b.headW * 0.34);
@@ -137,6 +143,12 @@ const look = (f: Frame): Look => {
         p.line(M.gilt[3]!, add(q, 1.6, 0), add(q, -1.6, 1.2));
       }
       for (const s of [-1, 1]) p.line(g[1]!, onTrunk(sk, 0.75, s * 5), onTrunk(sk, 0.32, s * 3.5));
+      // seed pearls along the neckline
+      if (fr.detail >= 2) for (let k = 0; k < 7; k++) {
+        const q = along(add(sk.chest, -5, 0.5), add(sk.chest, 5, 0.5), k / 6);
+        p.dot(M.linen[6]!, q[0], q[1] + Math.sin((k / 6) * Math.PI) * 2.6);
+      }
+      if (fr.form) spatter(p, add(sk.chin, 0, 3), [0, 1], 10, 14, 9);
       // a choker with a blood-red stone
       p.limb(M.black, add(sk.chin, -2.6, 2), add(sk.chin, 2.6, 2), 0.7, 0.7, { mid: 4 });
       p.disc(K.fresh, sk.chin[0], sk.chin[1] + 2.8, 0.8, 0.9);

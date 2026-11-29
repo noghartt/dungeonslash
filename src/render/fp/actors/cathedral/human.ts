@@ -338,8 +338,8 @@ export function arm(p: Painter, sk: Skel, i: 0 | 1, o: ArmLook): void {
     }
   } else if (o.sleeve) {
     const bell = o.bell ?? 1.3;
-    // the shoulder seam sits inside the trunk; the sleeve hangs from it
-    p.limb(o.sleeve, add(s, -side * r0 * 0.6, r0 * 0.2), e, r0 * 1.5, r1 * 1.6, { mid: 3 });
+    // the shoulder seam sits inside the trunk and below its slope; the sleeve hangs from it
+    p.limb(o.sleeve, add(s, -side * r0 * 0.4, r0 * 0.75), e, r0 * 1.45, r1 * 1.6, { mid: 3 });
     // the forearm sleeve flares and hangs: its lower edge droops below the wrist, the opening is dark
     const d = dir(e, w);
     const wr = r2 * bell * 2.1 * hs;
@@ -566,7 +566,7 @@ export function robe(p: Painter, sk: Skel, m: Mat, o: RobeOpts = {}): void {
   }
   pts.push([lerp(w1[0], x1, 0.55) + b.hipW * 0.25, lerp(w1[1], hemY, 0.45)]);
   pts.push(w1);
-  p.cloth(m, pts, { folds: o.folds ?? 5, fan: 0.9, depth: 0.85, phase: (o.phase ?? 0.2) + sk.sway * 0.1, mid: o.mid ?? 3, seed: o.seed ?? 3 });
+  p.cloth(m, pts, { folds: o.folds ?? 5, fan: 0.9, depth: 0.85, phase: (o.phase ?? 0.2) + sk.sway * 0.1, mid: o.mid ?? 3, seed: o.seed ?? 3, pull: onTrunk(sk, top + 0.25, 0) });
   if (o.split) {
     const c = onTrunk(sk, top * 0.5);
     p.fill(K.void, [
