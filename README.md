@@ -38,7 +38,8 @@ nix develop -c pnpm dev      # http://localhost:5173
 ```
 
 * `/` the game · `/fp-catalog.html` the first-person asset catalog (composed game frames, rooms, enemies, view models,
-  animations, spell attacks, mind effects, items, uniques; `?t=<ms>` freezes time) · `/gallery.html` every generated
+  animations, spell attacks, mind effects, items, uniques; `?t=<ms>` freezes time; local only, left out of the
+  deployed build) · `/gallery.html` every generated
   sprite, room, icon and effect · `/jukebox.html` the score and SFX
 * Useful URL parameters: `?fresh=1` (ignore the saved game), `?seed=N`, `?new=1&origin=templar` (start a game at boot),
   `&dungeon=ossuary&room=combat&choice=fight` (walk straight into a fight); all of them in

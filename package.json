@@ -22,7 +22,7 @@
     "sim:expeditions": "node scripts/sim-expeditions.mjs",
     "trailer": "node scripts/trailer.mjs",
     "wrangler": "pnpm dlx --allow-build=esbuild --allow-build=workerd wrangler",
-    "deploy": "pnpm build && pnpm wrangler deploy"
+    "deploy": "rm -rf dist && tsc --noEmit && DS_DEPLOY=1 vite build && pnpm wrangler deploy"
   },
   "dependencies": {
     "@fontsource/jacquard-12": "^5.3.0",
