@@ -15,6 +15,7 @@ import { applyMind, edgePulse, mindOf, mindSway } from './common';
 import { EffectLayer, SPELL_IMPACT_MS, SPELL_RELEASE_MS, flightMs, hitEffect, spellEffect, statusEffect } from './effects';
 import { BATTLE_DECK_TOP, GAME_H, GAME_HORIZON, GAME_W, GameFrame, ROOM_HORIZON } from './frame';
 import { addHeroLight, clipRuns, drawHeroView, heroAction, heroClip, heroLookOf, heroView, viewLight } from './hero';
+import { composeGamePreview } from './preview';
 import { placeCamera, placeFog, placeGore, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from './place';
 import { creatureWarmSteps, creaturesOf, dungeonWarmSteps, heroWarmSteps, placeWarmSteps, splitWarm } from './warmup';
 
@@ -554,6 +555,23 @@ describe('effects', () => {
     expect(lightAt(10000)).toBeUndefined();
     expect(fx.count).toBe(0);
   });
+});
+
+describe('game previews (the catalog\'s `game` group)', () => {
+  it('compose the game\'s frame for a described fight or room: on the palette, the same pixels every time', () => {
+    const frame = new GameFrame();
+    const fight = { dungeon: 'ossuary', roomType: 'combat', origin: 'templar', light: 94, enemies: ['skeleton_soldier', 'ghoul'] } as const;
+    const room = { dungeon: 'crimson_cathedral', roomType: 'shrine', origin: 'occultist', light: 75 } as const;
+    const a = composeGamePreview(fight, 400, frame).clone();
+    const b = composeGamePreview(room, 400, frame).clone();
+    const again = composeGamePreview(fight, 400, frame);
+    expect(again.data).toEqual(a.data);
+    expect(b.data).not.toEqual(a.data);
+    for (const f of [a, b]) for (let i = 0; i < f.data.length; i += 53) expect(isOnPalette(f.data[i]!)).toBe(true);
+    // the dark and a broken mind change the picture
+    const dark = composeGamePreview({ ...fight, light: 10, stress: 160, affliction: 'paranoid' }, 400, frame);
+    expect(dark.data).not.toEqual(a.data);
+  }, 60000);
 });
 
 describe('warm-up', () => {
