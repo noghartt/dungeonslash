@@ -235,7 +235,7 @@ the brief's defaults. Shape and metric names are those of `measureExpeditions`:
 ````
 
 Metrics: `survived reachedBoss killedBoss reachedDepth2 extractedFromDepth2 healthyStandardDeathShare` (old names `tier`, `survive`,
-`killBoss`… are accepted; `greedDeathShare` is no longer measured here). Out-of-band metrics are warnings (`--strict` fails); stuck
+`killBoss`… are accepted; `greedDeathShare` is no longer measured here). Every band is judged against the **95 % Wilson interval** of the estimate (ruling #1093): `in band` (estimate inside), `edge` (outside, but the interval still reaches the band — within sampling noise: printed with n and the interval, never counted), `OUT` (the whole interval is outside: a warning, and what `--strict` fails on); at n = 640 the standard error of a 70 % share is ~1.8 points. Stuck
 expeditions are errors; exit 3 = not implemented; exit 2 = usage, or a sim without `measureExpeditions`. Try other bots with
 `--policy '{"greed":1}'`. `artifacts/sim/expeditions.json` keeps the summary. The independent oracle of the bot's play is `sim:fuzz --bot sim`
 (invariants after every step).
