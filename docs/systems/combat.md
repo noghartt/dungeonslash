@@ -679,6 +679,12 @@ boss) multiply every creature of a tier; `EnemyDef.scaling` adds HP and damage p
 
 ### Open balance questions
 
+* **OPEN DESIGN QUESTION, for the user (coordinator #1132): the limb cliff.** A hero who reaches the first boss
+  with one mangled leg wins 18% instead of 48%; with a mangled weapon arm the templar and the gravedigger win
+  0% (table under "The first boss as a road reaches him"). No rule was changed for it in pass 3. What would
+  soften it touches more than combat: an off-hand grip for one-handed weapons (combat, items, the hero sprite,
+  the HUD), a rest that sets a mangled limb, or a cheaper field kit. Until then the game says so before the
+  door: the rest prompt and the gate warning name the wound and what mends it.
 * The two pinned misses above: the level-8 hunter at the Rat Mother, and the Cathedral's third-level rooms a
   fraction of an action long.
 * The hunter is the low origin as a starter (56% against the first elites, the others 69–73) and the high one
