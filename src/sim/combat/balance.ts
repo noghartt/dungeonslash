@@ -7,7 +7,7 @@ import { createRng, hashSeed } from '../../core/rng';
 import { BODY_PARTS, EQUIP_SLOTS, ORIGINS, RULE_FLAGS } from '../../data/ids';
 import type { CreatureId, DungeonId, ItemBaseId, OriginId } from '../../data/ids';
 import { encountersFor, getEncounter, instantiateEncounter } from '../../data/enemies';
-import { bodyHpPct, healBody, partMaxHp } from '../body';
+import { addWound, bodyHpPct, healBody, partMaxHp } from '../body';
 import { heroGrids, removeFromGrid } from '../inventory';
 import { generateItem } from '../items';
 import { allocatableNodes, allocateNode, computeStats, grantXp, xpToNext } from '../stats';
@@ -257,6 +257,32 @@ function makeSupplies(hero: Hero, supplies: Partial<Record<ItemBaseId, number>>)
 }
 
 
+/**
+ * The limb cliff (ADR 0024): a level-3 hero with three vials and three bandages arrives at the Bone Warden whole,
+ * with the right leg mangled, or with the weapon arm (the right, the main hand) mangled.
+ */
+export const LIMB_CLIFF_STATES = ['whole', 'leg', 'weapon arm'] as const;
+export type LimbCliffState = (typeof LIMB_CLIFF_STATES)[number];
+
+export function limbCliffHero(origin: OriginId, state: LimbCliffState): () => Hero {
+  const base = makeHero(origin, { level: 3, belt: { blood_vial: 3, bandage: 3 } });
+  const ctx = { rng: { a: 7, b: 7, c: 7, d: 7 }, ids: { next: 700_000 } };
+  if (state === 'leg') addWound(base.body, 'mangled', ctx, { part: 'legR' });
+  if (state === 'weapon arm') addWound(base.body, 'mangled', ctx, { part: 'armR' });
+  return () => structuredClone(base);
+}
+
+export function limbCliffTable(fights: number, seed = 77): BalanceRow[] {
+  const rows: BalanceRow[] = [];
+  for (const state of LIMB_CLIFF_STATES) {
+    for (const origin of ORIGINS) {
+      const stats = measure(limbCliffHero(origin, state), tablePicker('ossuary', 1, 'boss'), { fights, seed, context: { roomType: 'boss', canFlee: false } });
+      rows.push({ scenario: `bone_warden, level 3, ${state}`, origin, stats });
+    }
+  }
+  return rows;
+}
+
 export interface BalanceRow {
   scenario: string;
   origin: OriginId;
@@ -388,13 +414,23 @@ export const KNOWN_MISSES: readonly string[] = [
   'ossuary L1 combat, starter: templar never lost',
   'ossuary L1 combat, starter: hunter never lost',
   'ossuary L1 combat, starter: gravedigger never lost',
+  // ADR 0024: an occultist who loses the dagger arm in room one now kicks on instead of slapping (the dagger is
+  // his weakest blow anyway): the waived room reads 100% for him too.
+  'ossuary L1 combat, starter: occultist never lost',
   // The Rat Mother lies behind her litter and the level-8 hunter shoots over it: at speed 128 he gives her and
   // her brood two turns for the three the others give them, and neither her damage nor her brood's pace moves
   // his number (tried). He is the answer to this boss, a point or two past the ±15.
   'ossuary L2 boss, l8: hunter',
-  // The Cathedral's third level is fought one tier under-levelled by the best hero the yardstick has: its rooms
-  // run a fraction of an action long.
-  'crimson_cathedral L3 combat, l12 (one tier under): actions',
+  // The other side of the same cell: the occultist was its low origin at the edge of the band (48% against 48–78);
+  // the boss tier's damage raised for ADR 0024 (1.55 → 1.7) puts him 1–4 points under it.
+  'ossuary L2 boss, l8: occultist',
+  // ADR 0024: the Bleeding Saint is the boss the improvised attacks help most (her embrace takes arms, and a hero
+  // who kicks on finishes her: 63% → 69%); the boss tier's damage is set for the Bone Warden's arrivals
+  // (55–58% for a healthy level-3 hero, ADR 0023), not for her. Her own numbers are the next step.
+  'crimson_cathedral L2 boss, l12: mean',
+  // ADR 0024: the under-levelled Cathedral rooms gained a point and a half (74% → 75.5%, band 65–75) and lost
+  // their fraction of an action (20.2 → under 20).
+  'crimson_cathedral L3 combat, l12 (one tier under): mean',
 ];
 
 export function formatMisses(misses: readonly TierMiss[]): string {

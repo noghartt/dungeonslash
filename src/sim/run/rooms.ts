@@ -144,7 +144,7 @@ function openChest(state: GameState, env: EffectEnv): RunEvent[] {
   const stats = statsOf(state);
   const dungeon = getDungeon(run.dungeon);
   const table = d.locked ? `${run.dungeon}_treasure_locked` : (dungeon.loot.treasure ?? `${run.dungeon}_treasure`);
-  env.pending.push(...safeRollLoot(table, genCtx(state), { depth: run.depth, light: effectiveLight(state, stats), magicFind: stats.stats.magicFind ?? 0, goldFind: stats.stats.goldFind ?? 0 }));
+  env.pending.push(...safeRollLoot(table, genCtx(state), { depth: run.depth, light: effectiveLight(state, stats), magicFind: stats.stats.magicFind ?? 0, goldFind: stats.stats.goldFind ?? 0, seed: state.seed }));
   return settle(state, env, 'done');
 }
 

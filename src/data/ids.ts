@@ -572,6 +572,19 @@ export type ValuableBaseId = (typeof VALUABLE_BASES)[number];
 export const PROSTHETICS = ['hook_hand', 'clockwork_arm', 'peg_leg', 'iron_leg', 'glass_eye', 'eldritch_eye'] as const;
 export type ProstheticId = (typeof PROSTHETICS)[number];
 
+// --- additions (items-data): one-off unique and easter-egg bases (docs/systems/items.md "Uniques"). Never rolled
+// by kind (drop weight 0); only loot entries that name them drop them.
+export const UNIQUE_ITEM_BASES = [
+  'saints_last_breath',
+  'old_blood_ichor',
+  'madmans_notes',
+  'grey_cartridge',
+  'the_lost_lunch',
+  'wall_roast',
+  'pile_of_secrets',
+] as const;
+export type UniqueItemBaseId = (typeof UNIQUE_ITEM_BASES)[number];
+
 /** `scroll_<spellId>` / `tome_<spellId>` (GDD §7.5 "Spells"). */
 export type ScrollBaseId = `scroll_${SpellId}`;
 export type TomeBaseId = `tome_${SpellId}`;
@@ -604,6 +617,7 @@ export const ITEM_BASES = [
   ...KEY_BASES,
   ...VALUABLE_BASES,
   ...PROSTHETICS,
+  ...UNIQUE_ITEM_BASES,
 ] as const;
 export type ItemBaseId =
   | MainHandBaseId
@@ -626,7 +640,8 @@ export type ItemBaseId =
   | TomeBaseId
   | KeyBaseId
   | ValuableBaseId
-  | ProstheticId;
+  | ProstheticId
+  | UniqueItemBaseId;
 
 // ---------------------------------------------------------------------------------------------------------------
 // §8 Passive tree
@@ -955,7 +970,16 @@ export type HeroSkillId = WeaponSkillId | RuneSkillId | BasicSkillId;
  */
 export type EnemySkillId = `enemy_${string}`;
 export type TreeSkillId = `tree_${string}`;
-export type SkillId = HeroSkillId | EnemySkillId | TreeSkillId;
+export type SkillId = HeroSkillId | EnemySkillId | TreeSkillId | ImprovisedSkillId;
+
+// --- additions (sim-combat, ADR 0024 "the limb cliff"): improvised attacks --------------------------------------
+/**
+ * What a hero does with the body when the main-hand weapon cannot be used (a ruined weapon arm, a two-hander short
+ * of an arm, an empty hand): each is granted by what the body still has (rules in docs/systems/combat.md §4).
+ * Kept out of `HERO_SKILLS` / `HeroSkillId` on purpose (those are the weapon, rune and basic skills).
+ */
+export const IMPROVISED_SKILLS = ['punch', 'stump_bash', 'kick', 'headbutt', 'bite', 'shoulder_charge'] as const;
+export type ImprovisedSkillId = (typeof IMPROVISED_SKILLS)[number];
 
 /**
  * What an enemy is, for "damage vs beasts and undead", "stress to undead", phobias (`ossophobia` → undead/bone,

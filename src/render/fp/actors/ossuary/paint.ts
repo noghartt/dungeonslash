@@ -83,7 +83,8 @@ export function shifted(m: Material, delta: number): Material {
 }
 
 export class Painter {
-  readonly g: GlowBuffer;
+  /** the buffer drawn into (swapped while a part is drawn for its cast shadow) */
+  g: GlowBuffer;
   /** detail level: 3 at rank 1 (nearest, most detail) … 0 at rank 4 */
   readonly detail: number;
   private m: Mat;
@@ -155,6 +156,62 @@ export class Painter {
       fn();
     } finally {
       this.pop();
+    }
+  }
+
+  /** Push a raw design→design affine [a, b, c, d, e, f] (x' = a·x + c·y + e, y' = b·x + d·y + f). */
+  pushMatrix(n: readonly [number, number, number, number, number, number]): void {
+    this.stack.push(this.m);
+    this.m = mul(this.m, n);
+  }
+
+  withMatrix(n: readonly [number, number, number, number, number, number], fn: () => void): void {
+    this.pushMatrix(n);
+    try {
+      fn();
+    } finally {
+      this.pop();
+    }
+  }
+
+  /**
+   * Draw `fn` and let it cast a shadow onto what is already drawn: its silhouette, offset down-right (away from the
+   * upper-left key light) by (dx, dy) design units, darkens the pixels underneath by `steps` ramp steps (leaning cold,
+   * ART_DIRECTION hue shift). Gives limbs, heads and weapons a contact with the body behind them.
+   */
+  shadowed(fn: () => void, dx = 1.1, dy = 1.8, steps = 1): void {
+    const main = this.g;
+    const tmp = new GlowBuffer(main.w, main.h);
+    tmp.clip = main.clip;
+    this.g = tmp;
+    try {
+      fn();
+    } finally {
+      this.g = main;
+    }
+    const ox = Math.max(1, Math.round(dx * this.s));
+    const oy = Math.max(1, Math.round(dy * this.s));
+    const { w, h } = main;
+    const src = tmp.data;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (src[i]! >>> 24 === 0) continue;
+        const tx = x + ox;
+        const ty = y + oy;
+        if (tx >= w || ty >= h) continue;
+        const j = ty * w + tx;
+        if (src[j]! >>> 24 !== 0 || main.glow[j]) continue;
+        const c = main.data[j]!;
+        if (c >>> 24 === 0) continue;
+        main.data[j] = shadowColor(c, steps) >>> 0;
+      }
+    }
+    for (let i = 0; i < w * h; i++) {
+      const c = src[i]!;
+      if (c >>> 24 === 0) continue;
+      main.data[i] = c;
+      main.glow[i] = tmp.glow[i]!;
     }
   }
 
@@ -355,6 +412,21 @@ export function clothTone(m: Material, v: number, x: number, y: number): number 
   return tone({ ...m, soft: true }, v, x, y);
 }
 
+/**
+ * A colour pushed `steps` down its own ramp for a cast shadow / occlusion. Below the bottom of a warm ramp it crosses
+ * into cold violet-black (STYLE RULES v2 §10: darks lean indigo / violet, never neutral).
+ */
+export function shadowColor(c: number, steps = 1): number {
+  if (c === INK) return c;
+  const ref = rampOf(c);
+  if (!ref) return c;
+  const i = ref.index - steps;
+  if (i >= 1 || (i === 0 && (ref.ramp === 'stone' || ref.ramp === 'blood' || ref.ramp === 'violet'))) return PAL[ref.ramp][Math.max(0, i)]!;
+  if (ref.ramp === 'blood') return PAL.blood[0]!;
+  if (ref.ramp === 'stone') return PAL.stone[1]!;
+  return PAL.violet[i >= 0 ? 1 : 0]!;
+}
+
 /** Dithered pick between two colours. */
 export function dpick(a: number, b: number, t: number, x: number, y: number): number {
   return t > bayer4(x, y) ? b : a;
@@ -367,6 +439,12 @@ export interface FinishOptions {
   rim?: number;
   /** skip the ink outline (never for actors) */
   noOutline?: boolean;
+  /** outline colour (default ink; far ranks use a fogged dark, STYLE RULES v2 §11) */
+  outlineColor?: number;
+  /** cold rim light on the right-hand (back-lit) silhouette edge, STYLE RULES v2 §12 */
+  coldRim?: number;
+  /** contact shadow ellipse on the floor (px, relative to the origin): centre x, half width, half height */
+  contact?: { cx: number; rx: number; ry: number };
 }
 
 export interface Finished {
@@ -401,8 +479,28 @@ export function finish(g: GlowBuffer, ox: number, oy: number, o: FinishOptions =
       }
     }
   }
-  if (!o.noOutline) outline(g, { color: INK });
+  if (o.coldRim) {
+    // the back light catches vertical-ish edges on the right; horizontal runs and 1 px slivers stay unlit
+    const src = g.data.slice();
+    const { w, h } = g;
+    const op = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && src[y * w + x]! >>> 24 !== 0;
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const i = y * w + x;
+        if (!op(x, y) || op(x + 1, y) || !op(x - 1, y) || g.glow[i]) continue;
+        if (!op(x, y - 1) || !op(x, y + 1)) continue;
+        if (op(x + 1, y - 1) && op(x + 1, y + 1)) continue;
+        const c = src[i]!;
+        if (c === INK) continue;
+        const ref = rampOf(c);
+        if (ref && ref.ramp === 'blood') continue;
+        g.data[i] = o.coldRim >>> 0;
+      }
+    }
+  }
+  if (!o.noOutline) outline(g, { color: o.outlineColor ?? INK });
   if (o.flash && o.flash > 0) hitFlash(g, o.flash);
+  if (o.contact) contactShadow(g, ox + o.contact.cx, oy, o.contact.rx, o.contact.ry);
   quantize(g);
   const bb = g.bounds();
   if (!bb) return { buf: new PixelBuffer(1, 1), ox: 0, oy: 0 };
@@ -417,6 +515,31 @@ export function finish(g: GlowBuffer, ox: number, oy: number, o: FinishOptions =
     }
   }
   return { buf, ox: ox - bb.x, oy: oy - bb.y, emissive };
+}
+
+/**
+ * Squashed contact shadow on the floor under a figure (STYLE RULES v2 §7): fills only empty pixels, darkest at the
+ * contact (stone[1]) fading to stone[2] at the rim; never outlined.
+ */
+export function contactShadow(g: PixelBuffer, cx: number, cy: number, rx: number, ry: number): void {
+  if (rx < 1) return;
+  ry = Math.max(1, ry);
+  const x0 = Math.floor(cx - rx);
+  const x1 = Math.ceil(cx + rx);
+  const y0 = Math.floor(cy - ry);
+  const y1 = Math.ceil(cy + ry);
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (x < 0 || y < 0 || x >= g.w || y >= g.h) continue;
+      const nx = (x + 0.5 - cx) / rx;
+      const ny = (y + 0.5 - cy) / ry;
+      const d = nx * nx + ny * ny;
+      if (d > 1) continue;
+      const i = y * g.w + x;
+      if (g.data[i]! >>> 24 !== 0) continue;
+      g.data[i] = (d < 0.45 ? PAL.stone[1]! : PAL.stone[2]!) >>> 0;
+    }
+  }
 }
 
 /**

@@ -645,6 +645,21 @@
 .inv-tip__relic {
   color: var(--ds-rarity-relic);
 }
+/* which source a block of lines comes from (a relic's base vs its own powers) */
+.inv-tip__label {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-stone-400);
+  margin-top: 2px;
+}
+.inv-tip__label--relic {
+  color: var(--ds-gold-dim);
+}
+.inv-tip__keystone {
+  color: var(--ds-gold);
+}
 .inv-tip__extra {
   color: var(--ds-bone-dim);
 }
