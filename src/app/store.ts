@@ -114,6 +114,7 @@ export function validateGameState(data: unknown): string[] {
           if (room['phase'] === 'combat' && !isObject(room['combat'])) problems.push('run.room is in combat without a fight');
           const prompt = room['prompt'];
           if (prompt !== null && (!isObject(prompt) || typeof prompt['text'] !== 'string' || !Array.isArray(prompt['choices']))) problems.push('run.room.prompt malformed');
+          else if (isObject(prompt) && prompt['notes'] !== undefined && !Array.isArray(prompt['notes'])) problems.push('run.room.prompt.notes malformed');
           if (room['loot'] !== null && !isGrid(room['loot'])) problems.push('run.room.loot malformed');
         }
       }
