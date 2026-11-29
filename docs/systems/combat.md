@@ -306,32 +306,30 @@ mean; standard fights 8–20 actions, bosses ≤ 35; no cell never lost or never
 | ossuary L1 combat, fresh starter | templar | 100% | 0% | 9.2 | 52% | 18% | 3.4 | 0.13 | 0.12 | 0% |
 | ossuary L1 combat, 3 in a row | templar | 98% | 0% | 9.9 | 52% | 17% | 3.6 | 0.17 | 0.21 | 2% |
 | ossuary L1 elite, fresh starter | templar | 70% | 0% | 24.3 | 24% | 48% | 29.5 | 1.26 | 1.36 | 22% |
-| bone_warden, level 4 + supplies | templar | 58% | 0% | 35.2 | 9% | 51% | 29.3 | 1.32 | 2.36 | 11% |
-| bone_warden, level 2 + 3 vials, 3 bandages | templar | 47% | 0% | 35.9 | 8% | 53% | 34.9 | 1.54 | 2.66 | 14% |
+| bone_warden, level 4 + supplies | templar | 51% | 0% | 36.6 | 6% | 53% | 32.3 | 1.43 | 2.67 | 15% |
+| bone_warden, level 2 + 3 vials, 3 bandages | templar | 39% | 0% | 36.8 | 6% | 54% | 37.8 | 1.59 | 2.90 | 18% |
 | ossuary L1 combat, fresh starter | hunter | 100% | 0% | 9.2 | 51% | 18% | 3.8 | 0.31 | 0.20 | 0% |
 | ossuary L1 combat, 3 in a row | hunter | 96% | 0% | 9.8 | 55% | 18% | 4.4 | 0.33 | 0.26 | 3% |
 | ossuary L1 elite, fresh starter | hunter | 56% | 0% | 22.0 | 28% | 40% | 31.9 | 1.38 | 1.30 | 22% |
-| bone_warden, level 4 + supplies | hunter | 61% | 0% | 28.5 | 30% | 38% | 25.8 | 1.23 | 1.61 | 4% |
-| bone_warden, level 2 + 3 vials, 3 bandages | hunter | 50% | 0% | 30.2 | 24% | 40% | 28.0 | 1.36 | 1.82 | 5% |
+| bone_warden, level 4 + supplies | hunter | 55% | 0% | 29.8 | 25% | 38% | 26.4 | 1.26 | 1.70 | 4% |
+| bone_warden, level 2 + 3 vials, 3 bandages | hunter | 44% | 0% | 31.4 | 20% | 40% | 29.4 | 1.38 | 1.94 | 6% |
 | ossuary L1 combat, fresh starter | occultist | 100% | 0% | 9.0 | 47% | 17% | 4.4 | 0.32 | 0.09 | 0% |
 | ossuary L1 combat, 3 in a row | occultist | 98% | 0% | 9.8 | 48% | 16% | 4.8 | 0.33 | 0.08 | 1% |
 | ossuary L1 elite, fresh starter | occultist | 66% | 0% | 26.9 | 16% | 43% | 45.6 | 2.02 | 0.31 | 14% |
-| bone_warden, level 4 + supplies | occultist | 56% | 0% | 31.0 | 20% | 42% | 37.3 | 1.85 | 0.64 | 3% |
-| bone_warden, level 2 + 3 vials, 3 bandages | occultist | 46% | 0% | 32.9 | 13% | 45% | 44.2 | 2.00 | 0.85 | 7% |
+| bone_warden, level 4 + supplies | occultist | 50% | 0% | 31.8 | 16% | 42% | 37.1 | 1.85 | 0.62 | 2% |
+| bone_warden, level 2 + 3 vials, 3 bandages | occultist | 40% | 0% | 34.1 | 10% | 47% | 47.3 | 2.10 | 0.98 | 9% |
 | ossuary L1 combat, fresh starter | gravedigger | 99% | 0% | 10.2 | 65% | 10% | 3.2 | 0.22 | 0.08 | 1% |
 | ossuary L1 combat, 3 in a row | gravedigger | 98% | 0% | 10.4 | 66% | 9% | 2.7 | 0.18 | 0.09 | 1% |
 | ossuary L1 elite, fresh starter | gravedigger | 75% | 0% | 19.7 | 52% | 18% | 13.9 | 0.86 | 0.29 | 4% |
-| bone_warden, level 4 + supplies | gravedigger | 70% | 0% | 28.0 | 33% | 21% | 12.0 | 0.64 | 0.47 | 1% |
-| bone_warden, level 2 + 3 vials, 3 bandages | gravedigger | 55% | 0% | 30.8 | 22% | 25% | 13.8 | 0.83 | 0.53 | 1% |
+| bone_warden, level 4 + supplies | gravedigger | 65% | 0% | 29.5 | 28% | 22% | 12.1 | 0.64 | 0.47 | 1% |
+| bone_warden, level 2 + 3 vials, 3 bandages | gravedigger | 50% | 0% | 32.0 | 19% | 26% | 15.1 | 0.87 | 0.63 | 2% |
 
 * A fresh starter does not lose a standard fight; the third in a row is won 96–98%, at the cost of about a fifth
   of max HP, 3–5 stress and some of the belt per fight.
-* The lone grave knight: 56–75%, mean 67%. The Bone Warden at level 4 with supplies: 56–70%, mean 61%; at
-  level 2 with three vials and three bandages: 46–55%, mean 50% (level 3, where a first expedition reaches him:
-  54%, see Experience). Pass 3 took three or four points from these single fights (his are the long ones, and
-  the dark now loses patience at the hero's 15th turn) and gave them back on the road: a first expedition kills
-  him as often as before (34% of 640; 33% on main), because the hero arrives less frayed.
-* Standard fights run 9–10 actions (all sides), the elite 23, the first boss 31.
+* The lone grave knight: 56–75%, mean 67%. The Bone Warden at level 4 with supplies: 50–65%, mean 55%; at
+  level 2 with three vials and three bandages: 39–50%, mean 43%; at level 3, 48%. These single fights carry a
+  thinner belt than a road brings: see "The first boss as a road reaches him" for the number he is tuned to.
+* Standard fights run 9–10 actions (all sides), the elite 23, the first boss 32–34.
 * ≈ 1200 simulated fights per second with events kept (one core, these long fights included).
 
 ### Every level at its intended tier
@@ -343,7 +341,7 @@ win per origin, mean, mean actions.
 |---|---|---|---|---|---|---|
 | ossuary L1 combat, starter | 100% | 100% | 100% | 100% | 100% | 9 |
 | ossuary L1 elite, starter | 70% | 57% | 69% | 73% | 67% | 23 |
-| ossuary L1 boss, l4 | 59% | 54% | 53% | 73% | 60% | 31 |
+| ossuary L1 boss, l4 | 48% | 50% | 48% | 65% | 53% | 32 |
 | ossuary L2 combat, l8 | 90% | 96% | 95% | 93% | 94% | 17 |
 | ossuary L2 elite, l8 | 75% | 73% | 70% | 72% | 72% | 28 |
 | ossuary L2 boss, l8 | 73% | 80% | 48% | 50% | 63% | 30 |
@@ -401,7 +399,7 @@ Everything else is inside: every mean, every action count and every origin of th
 |---|---|---|
 | ossuary L1 combat @ starter | **100%** (100 / 100 / 100 / 100), 9 | **100%** (100 / 100 / 100 / 99), 10 |
 | ossuary L1 elite @ starter | **69%** (74 / 72 / 61 / 69), 20 | **65%** (70 / 55 / 61 / 73), 24 |
-| ossuary L1 boss @ l4 | **54%** (52 / 70 / 55 / 40), 31 | **58%** (64 / 55 / 48 / 67), 31 |
+| ossuary L1 boss @ l4 | **54%** (52 / 70 / 55 / 40), 31 | **55%** (56 / 48 / 49 / 65), 32 |
 | ossuary L2 combat @ l8 | **95%** (92 / 97 / 100 / 91), 16 | **93%** (91 / 96 / 95 / 91), 18 |
 | ossuary L2 elite @ l8 | **45%** (41 / 71 / 42 / 25), 37 | **70%** (68 / 68 / 82 / 62), 29 |
 | ossuary L2 boss @ l8 | **1%** (1 / 2 / 0 / 0), 40 | **58%** (60 / 78 / 52 / 44), 30 |
@@ -518,7 +516,7 @@ Enemies (`src/data/enemies`, `tuning.ts`):
   three bodies; the executioner 129 HP, faster and surer, nearly flat with depth (+2% HP, +7% damage per
   level: his company does the scaling), and his chop goes for legs (it took arms, and with them every
   two-hander).
-* Bosses, each shorter and sharper: Bone Warden 112 HP, +12% damage; Rat Mother 106 (was 210), +24%, slower
+* Bosses, each shorter and sharper: Bone Warden 116 HP, +14% damage (pass 3: was 112 and +12%, see "The first boss as a road reaches him"); Rat Mother 106 (was 210), +24%, slower
   brood; Choir of Teeth 94 (was 290); Vicar 132, +10%; Bleeding Saint 80 (was 200), +68%, 45 fire resist,
   embraces more and heals less, her pilgrims and the Bride's grooms leave after 4 turns; Red Bride 118 (was
   250), +36%, fire weakness 8 (was 20: the Volley carried the occultist 15 points above the rest), alone at the start (her groom at depth-3 numbers was the fight); heals, stress cries and stacked
@@ -565,6 +563,38 @@ not capped: a ruined limb and each entry to Death's Door, which a long losing fi
 of the playtest. 448 of the 10 800 fights gave a heart attack to a hero who had walked in calm; now none can:
 the budget is below 100 in a standard or elite fight (no resolve test from a calm mind either) and at 100 for a
 boss.
+
+### The first boss as a road reaches him (ruling #1093)
+
+The Warden is tuned on arrivals, not on the reference table: sim-world's `measureExpeditions` (640 first
+expeditions, its bot, its shops and rooms) records the level and health of every hero who opens the boss door.
+
+| Bone Warden | main before pass 3 | pass 3 rules, Warden unchanged | pass 3, Warden 116 HP and +14% |
+|---|---|---|---|
+| level-3 arrivals at ≥ 90% HP, default bot | 60% | 60% (194 of 321) | **57%** (182 of 321) |
+| the same, fight-avoiding bot | – | 59% (185 of 314) | 54% (168 of 314) |
+| level-2 arrivals (about one in eight) | – | 44% | 44% (19 of 43) |
+| first expedition: survive / reach / kill | 70 / 58 / 33 | 71 / 58 / 34 | 69 / 58 / 32 |
+| veteran: survive / reach / kill, extract from depth 2 | 65 / 73 / 51, 16% | 63 / 73 / 51, 14% | 60 / 73 / 47, 14% |
+
+The target is 55–58% for a healthy level-3 arrival. Pass 3 by itself left him where he was (the stress budget
+and the lists without a bandage rule give back what the earlier escalation takes); four HP and two points of
+damage bring him into the band. `sim:expeditions` reads 0 out of band and no edge on this tip (640 per tier).
+
+**The limb cliff** (information; a level-3 hero with three vials and three bandages, 600 fights per origin,
+templar / hunter / occultist / gravedigger):
+
+| he arrives | wins | mean |
+|---|---|---|
+| whole | 43 / 50 / 45 / 55 | 48% |
+| with the right leg mangled | 25 / 16 / 12 / 17 | 18% |
+| with the weapon arm mangled | 0 / 34 / 20 / 0 | 14% |
+
+One ruined leg costs thirty points: at −25% speed the Warden takes four turns for the hero's three. A ruined
+weapon arm ends the templar's and the gravedigger's fight before it starts (their skills need the sword and the
+shovel: they punch), while the hunter and the occultist keep part of what they do. This is the state a player
+who lost a limb in room five reaches him in; the rest prompt and the gate warning now say what would mend it
+(sim-world, #1059).
 
 ### Why heroes died (the finding behind ruling #502)
 
@@ -636,8 +666,8 @@ The strict targets for `pnpm sim:balance` (out-of-band cells are its warnings; `
 `XP_MULT` 4: a creature is worth four times its `EnemyDef.xp` (+30% per level beyond the first, then the hero's
 `xpGain`). A road through the Ossuary's first level holds about three standard fights (1–8; elites can be walked
 around) of ≈ 25 base XP each, so a new hero reaches level 3 (323 XP) by the boss room, and the Bone Warden
-(150 base) makes level 4. At level 3 with three vials and three bandages the Warden is won 54% (templar 53,
-hunter 54, occultist 49, gravedigger 59); at level 2, 49%; at level 4, 61%. A fight that ends in flight pays
+(150 base) makes level 4. sim-world's rooms pay XP besides (14 × depth for a resolved curio, trap, event,
+shrine or used rest), so a careful road arrives at level 3 too. A fight that ends in flight pays
 nothing (contract-6): no `xp` event, `CombatResult.xp` 0, whatever fell before the hero ran.
 
 ### Global knobs (`tuning.ts`)
@@ -658,7 +688,8 @@ boss) multiply every creature of a tier; `EnemyDef.scaling` adds HP and damage p
   The shovel has a single base (7–12, the starter): a gravedigger who wants his own skills cannot upgrade it
   (data/items); `bury` scaling with Vitality stands in for that.
 * Expedition-level targets (survive / reach / kill the first boss) are sim-world's bench; the per-fight side of
-  it is the level-2 row above (50%, asked 55–60%) and the 3-in-a-row row (97%).
+  it is "The first boss as a road reaches him" above (57% for healthy level-3 arrivals, asked 55–58%) and the
+  3-in-a-row row (97%).
 * The endless depths (4+) are untested: +25–30% damage per level is steep there, and the twin-elite encounters
   start at depth 4.
 * Scroll charges still make a scroll-only caster a one-fight nuke; the occultist's tome is the answer in the
@@ -705,12 +736,9 @@ Decisions worth an ADR (all implemented and tested):
     climbs for both sides, creatures stop healing and the Door grows heavier; the read for the HUD is
     `escalation(state)`.
 17. **No fight breaks a calm mind by itself**: 60 / 80 / 100 stress at most per fight, from every source.
-18. **Every depth has one tuned level**, `tunedLevel(dungeon, depth, 'rooms' | 'boss')` (data/enemies, re-exported
-    by sim/combat): Ossuary 1 (its boss: 4) / 8 / 12, Cathedral 8 / 12 / 16, +4 per further depth. The balance
-    rows are measured at exactly these levels (a test compares them); nobody else derives the number.
 16. **The life bars are the head and the torso**: default rules, `fieldCare` and the HUD watch them, not the total.
 14. **Nothing in the state is shared** (a JSON copy of what sim/stats hands out; the fuzz walks the graph).
-17. **Every depth has one tuned level**, `tunedLevel(dungeon, depth, what = 'rooms' | 'boss')` (defined in
+18. **Every depth has one tuned level**, `tunedLevel(dungeon, depth, what = 'rooms' | 'boss')` (defined in
     `src/data/enemies/encounters.ts`, re-exported by `sim/combat`; ruling #958): the level the balance targets
     of §9 are measured at (a test compares it with `TIER_ROWS`), and the one definition of "at tier". Nobody
     else derives the number.
@@ -825,7 +853,7 @@ condition.
 | `crimson_priest` | normal | humanoid | human, cultist | 25 | 98 | 6 | 0 | occult 30 | blood_bolt, transfusion, hemorrhage_curse, sermon_of_blood | 17 | enemy_normal |
 | `vampire_thrall` | normal | humanoid | vampire, undead | 35 | 114 | 14 | 0 | bleed 60, holy -35, fire -20, occult 20 | draining_bite, claw_flurry, mesmerize | 18 | enemy_normal |
 | `executioner` | elite | humanoid | human | 129 | 88 | 2 | 1–2–3 | – | executioner_chop, headsman_swing, chain_drag, condemn* | 50 | enemy_elite |
-| `bone_warden` | boss | boss (2 ranks) | undead | 112 | 90 | 0 | 2–3–4 | bleed 100, blight 100, holy -25, occult 25, frost 25 | warden_glaive, warden_sweep, bone_cage*, rattling_roar, call_the_interred* | 150 | boss_bone_warden |
+| `bone_warden` | boss | boss (2 ranks) | undead | 116 | 90 | 0 | 2–3–4 | bleed 100, blight 100, holy -25, occult 25, frost 25 | warden_glaive, warden_sweep, bone_cage*, rattling_roar, call_the_interred* | 150 | boss_bone_warden |
 | `rat_mother` | boss | boss (2 ranks) | beast, swarm | 106 | 94 | 2 | 0–1–2 | blight 80, fire -20 | mother_gnaw, tail_lash, birth_brood, plague_breath, mother_squeal | 260 | boss_rat_mother |
 | `choir_of_teeth` | boss | boss (2 ranks) | eldritch, undead | 94 | 98 | 0 | 0–1–2–3–4 | bleed 100, blight 60, occult 40, holy -25, shock -15 | gnashing, tentacle_lash, choir_dirge, swallow, discord | 400 | boss_choir_of_teeth |
 | `vicar_sanguis` | boss | boss | human, cultist | 132 | 98 | 6 | 1–2 | occult 30, bleed 30 | censer_swing, crimson_bolt, blood_sermon, sanguine_blessing* | 160 | boss_vicar_sanguis |
