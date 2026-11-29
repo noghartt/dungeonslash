@@ -20,6 +20,7 @@ import { CRIMSON_PRIEST } from './priest';
 import { VAMPIRE_THRALL } from './thrall';
 import { BEAST_HOUND } from './hound';
 import { RED_BRIDE } from './bride';
+import { BLEEDING_SAINT } from './saint';
 import type { CreatureDef, GibPart } from './def';
 import { distanceOf, renderActor, renderGib, type Rank } from './render';
 import { FRAME_MS } from './rig';
@@ -38,7 +39,7 @@ const DEFS = {
   executioner: EXECUTIONER,
   vicar_sanguis: VICAR_SANGUIS,
   vicar_sanguis_beast: VICAR_BEAST,
-  bleeding_saint: BLOOD_CULTIST,
+  bleeding_saint: BLEEDING_SAINT,
   red_bride: RED_BRIDE,
 } as const satisfies Record<string, CreatureDef>;
 
@@ -112,7 +113,7 @@ export function fpActorBox(id: EnemyId, rank: Rank, lying = false): { w: number;
   const s = FP_FOCAL / fpActorDistance(id, rank) / 100;
   const [x0, y0, x1, y1] = def.box;
   const H = -y0;
-  const w = lying ? Math.max(x1 - x0, H * 1.25) : x1 - x0;
+  const w = lying && !def.upright ? Math.max(x1 - x0, H * 1.25) : x1 - x0;
   return { w: Math.ceil(w * s) + 6, above: Math.ceil(H * s) + 6, below: Math.ceil((y1 + 6) * s) + 4 };
 }
 

@@ -28,6 +28,9 @@ export interface HumanoidSpec {
   /** unlit layer of the creature (glows, smears, censer smoke) drawn in the figure's transform; `at(frame)` is
    * the skeleton at a fractional frame of the current clip (for smears) */
   over?(p: Painter, sk: Skel, f: Frame, clip: Clip, at: (frame: number) => Skel): void;
+  /** scenery that belongs to the creature, drawn before the figure and outside its fall (a reliquary) */
+  stage?(p: Painter, f: Frame, sk: Skel): void;
+  upright?: boolean;
   /** gib extras (a mitre on the head…) */
   gib?(p: Painter, part: GibPart, sk: Skel, f: Frame, look: Look): boolean;
 }
@@ -66,11 +69,13 @@ export function humanoid(spec: HumanoidSpec): CreatureDef {
     caster: spec.caster,
     plan: 'humanoid',
     blood: spec.blood ?? 'fresh',
+    ...(spec.upright ? { upright: true } : {}),
     forms: spec.forms ?? [''],
     clip: (pose, f) => clipsFor(f.form)[pose],
     paint(p, f) {
       const { sk } = skelOf(f);
       const look = spec.look(f);
+      spec.stage?.(p, f, sk);
       p.with(fallXf(sk), () => paintHumanoid(p, sk, f, look));
     },
     over(p, f) {

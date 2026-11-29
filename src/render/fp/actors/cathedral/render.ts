@@ -38,7 +38,7 @@ function canvasFor(def: CreatureDef, s: number, lying: boolean): { c: Canvas; ox
   const H = -y0;
   const wide = lying ? Math.max(x1 - x0, H * 2.3) : x1 - x0 + 40;
   const left = lying ? wide / 2 : -x0 + 20;
-  const top = lying ? Math.max(H * 0.6, 40) : H + 16;
+  const top = lying && !def.upright ? Math.max(H * 0.6, 40) : H + 16;
   const bottom = y1 + 12;
   const w = Math.ceil(wide * s) + 8;
   const h = Math.ceil((top + bottom) * s) + 8;

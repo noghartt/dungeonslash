@@ -36,6 +36,8 @@ export interface CreatureDef {
   /** body plan the gore uses */
   plan: 'humanoid' | 'beast' | 'saint';
   blood: 'fresh' | 'undead';
+  /** has upright scenery (a reliquary) that stays standing when the creature falls */
+  upright?: boolean;
   /** boss phase forms ('' first) */
   forms: readonly string[];
   clip(pose: ActorPose, f: Pick<Frame, 'gore' | 'form'>): Clip;
