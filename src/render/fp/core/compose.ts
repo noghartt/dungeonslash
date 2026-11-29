@@ -1,0 +1,225 @@
+// Frame composer: G-buffer albedo × light buffer → relit, fogged, palette-clamped frame, in ONE pass over the pixels.
+//
+// The relight is the master-palette material-preserving relight of src/render/pixel (relight.ts): this pass reads the
+// very same table as `LightMap.apply(albedo, emissiveMask, { floorMask: actorMask })` and gives the same colours
+// (tested against it; one documented exception, see relightIndexTable) — it is merged with the fog and the palette
+// clamp here only because three separate passes over 130 k pixels do not fit the frame budget. Per pixel:
+//
+//   void                → fog.voidColor
+//   emissive            → albedo, unlit
+//   palette albedo      → relightTable[albedo][light level bin][light hue class]   (actors: light ≥ actor floor)
+//   off-palette albedo  → RGB multiply, then nearest palette colour                  (blended fog wisps)
+//   then fog            → fogTable[level][colour], level = stepped(distance fog + floor mist) with Bayer edges
+//
+// Every output pixel is an opaque master-palette colour.
+
+import { BAYER4 } from '../../pixel/dither';
+import { AMBIENT_ACTOR_FLOOR, type RGB } from '../../pixel/light';
+import { PAL, PALETTE_U32, quantizeKey, quantizeLut } from '../../pixel/palette';
+import { RELIGHT_BINS, RELIGHT_CLASSES, RELIGHT_MAX, paletteIndexLut, relightTable } from '../../pixel/relight';
+import type { FpView } from './camera';
+import { FP_PALETTE_SIZE, buildFogTable, fogColorUnder, type FpFog, type FpFogTable } from './fog';
+import type { FpGBuffer } from './gbuffer';
+
+export interface FpComposeScratch {
+  fog: FpFogTable | undefined;
+  thresholds: Float32Array;
+  colLen: Float32Array;
+  /** relight table in palette-index form: [(p · BINS + bin) · CLASSES + class] → palette index */
+  relight: Uint8Array | undefined;
+}
+
+export function createComposeScratch(w: number): FpComposeScratch {
+  return { fog: undefined, thresholds: new Float32Array(16), colLen: new Float32Array(w), relight: undefined };
+}
+
+const luma = (c: number): number => (c & 255) * 0.3 + ((c >>> 8) & 255) * 0.59 + ((c >>> 16) & 255) * 0.11;
+
+/**
+ * The relight table of src/render/pixel/relight.ts in palette-index form, with one fix for first-person pools:
+ * in hot warm light (the "fire-lit limestone" hop) relight.ts falls back to pale grey stone whenever the nearest tan
+ * is a hair darker than the lit stone step, which punches a cold grey core into the middle of a warm torch pool
+ * (a pool seen close up reaches much higher light levels than in the side view). Here the hop then takes the next
+ * tan up (bone[2..4], still never darker than the stone step it replaces), so pools grade tan → pale tan to the core.
+ */
+export function relightIndexTable(): Uint8Array {
+  const t = relightTable();
+  const idx = paletteIndexLut();
+  const out = new Uint8Array(t.length);
+  for (let i = 0; i < t.length; i++) out[i] = idx[quantizeKey(t[i]!)]!;
+  const stone = PAL.stone;
+  const tans = [PAL.bone[2]!, PAL.bone[3]!, PAL.bone[4]!];
+  const WARM = 1;
+  for (let step = 3; step < stone.length; step++) {
+    const p = idx[quantizeKey(stone[step]!)]!;
+    for (let bin = 0; bin < RELIGHT_BINS; bin++) {
+      const l = ((bin + 0.5) / RELIGHT_BINS) * RELIGHT_MAX;
+      if (l <= 1.08) continue;
+      const at = (p * RELIGHT_BINS + bin) * RELIGHT_CLASSES + WARM;
+      const lit = t[at]!;
+      if (!stone.includes(lit)) continue; // already tan
+      const tan = tans.find((c) => luma(c) >= luma(lit)) ?? tans[2]!;
+      out[at] = idx[quantizeKey(tan)]!;
+    }
+  }
+  return out;
+}
+
+export interface FpComposeOptions {
+  /** light floor for actor pixels (default AMBIENT_ACTOR_FLOOR); null = none */
+  actorFloor?: RGB | null;
+  /** skip the relight: show the albedo as it is (debug) */
+  unlit?: boolean;
+}
+
+/**
+ * Relight `g.albedo` with the light buffer `rgb` (w·h·3 multipliers), fog it by depth and write the palette-clamped
+ * result into `out`.
+ */
+export function composeFrame(
+  out: Uint32Array,
+  g: FpGBuffer,
+  view: FpView,
+  rgb: Float32Array,
+  fog: FpFog,
+  ambient: RGB,
+  rayDx: Float64Array,
+  rayDy: Float64Array,
+  scratch: FpComposeScratch,
+  opts: FpComposeOptions = {},
+): void {
+  const W = g.w;
+  const H = g.h;
+  // fog parameters
+  const max = Math.max(0, Math.min(1, fog.max ?? 0.85));
+  const steps = Math.max(1, Math.min(16, Math.round(fog.steps ?? 5)));
+  const edge = Math.max(0.0001, Math.min(1, fog.edge ?? 0.35));
+  const keep = 1 - Math.max(0, Math.min(1, fog.emissiveKeep ?? 0.6));
+  const floorAmt = Math.max(0, fog.floor ?? 0.25);
+  const floorH = Math.max(1e-3, fog.floorHeight ?? 0.4);
+  const fogColor = fogColorUnder(fog, ambient);
+  const key = `${fogColor}|${max}|${steps}`;
+  if (!scratch.fog || scratch.fog.key !== key) scratch.fog = buildFogTable(fogColor, max, steps);
+  const fogTable = scratch.fog.table;
+  const voidColor = ((fog.voidColor ?? PALETTE_U32[1]!) | 0xff000000) >>> 0;
+  const th = scratch.thresholds;
+  for (let i = 0; i < 16; i++) th[i] = ((BAYER4[i]! + 0.5) / 16 - 0.5) * edge + 0.5;
+  const colLen = scratch.colLen;
+  for (let x = 0; x < W; x++) colLen[x] = Math.sqrt(rayDx[x]! * rayDx[x]! + rayDy[x]! * rayDy[x]!);
+  const start = fog.start;
+  const invRange = 1 / Math.max(1e-6, fog.end - fog.start);
+  const invEnd = 1 / Math.max(1e-6, fog.end);
+  const invFloorH = 1 / floorH;
+  const fogOn = max > 0;
+  const mist = fogOn && floorAmt > 0;
+
+  // relight tables (all read through locals: no module bindings inside the loop)
+  const rel = (scratch.relight ??= relightIndexTable());
+  const idx = paletteIndexLut();
+  const qlut = quantizeLut();
+  const pal = PALETTE_U32;
+  const NP = FP_PALETTE_SIZE;
+  const BINS = RELIGHT_BINS;
+  const CLS = RELIGHT_CLASSES;
+  const binScale = BINS / RELIGHT_MAX;
+  const unlit = opts.unlit === true;
+  const floor = opts.actorFloor === undefined ? AMBIENT_ACTOR_FLOOR : opts.actorFloor;
+  const hasFloor = floor !== null;
+  const fr = floor ? floor[0] : 0;
+  const fg = floor ? floor[1] : 0;
+  const fb = floor ? floor[2] : 0;
+
+  const alb = g.albedo.data;
+  const depth = g.depth;
+  const nrm = g.normal;
+  const emi = g.emissive;
+  const act = g.actor;
+  const eye = view.eye;
+  const hor = view.horizon;
+  const invFocal = 1 / view.focal;
+  // memo of the last light value → (bin, class): neighbouring pixels mostly share a band
+  let mr = -1;
+  let mg = -1;
+  let mb = -1;
+  let mo = 0;
+  for (let y = 0; y < H; y++) {
+    const rk = (hor - (y + 0.5)) * invFocal;
+    const brow = (y & 3) << 2;
+    let i = y * W;
+    for (let x = 0; x < W; x++, i++) {
+      if (nrm[i] === 0) {
+        out[i] = voidColor;
+        continue;
+      }
+      let c = alb[i]!;
+      let p = idx[(((c & 255) >> 2) << 12) | ((((c >>> 8) & 255) >> 2) << 6) | (((c >>> 16) & 255) >> 2)]!;
+      const exact = p >= 0 && pal[p] === c;
+      const e = emi[i]!;
+      if (e === 0 && !unlit) {
+        const k = i * 3;
+        let lr = rgb[k]!;
+        let lg = rgb[k + 1]!;
+        let lb = rgb[k + 2]!;
+        if (hasFloor && act[i] !== 0) {
+          if (lr < fr) lr = fr;
+          if (lg < fg) lg = fg;
+          if (lb < fb) lb = fb;
+        }
+        if (exact) {
+          if (lr !== mr || lg !== mg || lb !== mb) {
+            mr = lr;
+            mg = lg;
+            mb = lb;
+            let bin = ((0.3 * lr + 0.59 * lg + 0.11 * lb) * binScale) | 0;
+            bin = bin < 0 ? 0 : bin >= BINS ? BINS - 1 : bin;
+            // light hue class (same rules as lightClass in src/render/pixel/relight.ts)
+            const mx = lr > lg ? (lr > lb ? lr : lb) : lg > lb ? lg : lb;
+            let cls = 0;
+            if (mx <= 0.0001) cls = 0;
+            else if (lr > lg * 2 && lr > lb * 2) cls = 6;
+            else if (lg > lr * 1.35 && lb > lr * 1.2) cls = 3;
+            else if (lg > lr * 1.3 && lg > lb * 1.15 && lb < lr) cls = 5;
+            else if (lb > lg * 1.2 && lr > lg * 1.05) cls = 4;
+            else if (lr - lb > 0.2 * mx) cls = 1;
+            else if (lb - lr > 0.15 * mx) cls = 2;
+            mo = bin * CLS + cls;
+          }
+          p = rel[p * BINS * CLS + mo]!;
+        } else {
+          let r = (c & 255) * lr;
+          let gg = ((c >>> 8) & 255) * lg;
+          let b = ((c >>> 16) & 255) * lb;
+          r = r > 255 ? 255 : r;
+          gg = gg > 255 ? 255 : gg;
+          b = b > 255 ? 255 : b;
+          c = qlut[((r >> 2) << 12) | ((gg >> 2) << 6) | (b >> 2)]!;
+          p = idx[(((c & 255) >> 2) << 12) | ((((c >>> 8) & 255) >> 2) << 6) | (((c >>> 16) & 255) >> 2)]!;
+        }
+      } else if (!exact) {
+        c = qlut[(((c & 255) >> 2) << 12) | ((((c >>> 8) & 255) >> 2) << 6) | (((c >>> 16) & 255) >> 2)]!;
+        p = idx[(((c & 255) >> 2) << 12) | ((((c >>> 8) & 255) >> 2) << 6) | (((c >>> 16) & 255) >> 2)]!;
+      }
+      let level = 0;
+      if (fogOn) {
+        const dd = depth[i]!;
+        const dist = dd * colLen[x]!;
+        let f = (dist - start) * invRange;
+        if (f < 0) f = 0;
+        else if (f > 1) f = 1;
+        if (mist) {
+          const z = eye + rk * dd;
+          if (z < floorH) {
+            const near = dist * invEnd;
+            f += floorAmt * (1 - (z < 0 ? 0 : z) * invFloorH) * (near > 1 ? 1 : near);
+            if (f > 1) f = 1;
+          }
+        }
+        if (e !== 0) f *= keep;
+        const s = f * steps;
+        level = s | 0;
+        if (s - level > th[brow | (x & 3)]!) level++;
+      }
+      out[i] = fogTable[level * NP + p]!;
+    }
+  }
+}
