@@ -764,7 +764,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
   // Gear (ADR 0031): salt water gets into everything (`wears(n, 'all')` on the tides: the armour on the part struck
   // and what is held), and an anchor or a coil crushes plate (`wears(2)`). Fixed amounts, never rolled.
   // Sounds: an explicit `sfx` wins over the audio director's cue by creature, so the abbey's own cues are named
-  // here where they fit (the gurgle of a drowning, the bell under water, the eel's lash, a net hitting the water).
+  // here where they fit (the gurgle of a drowning, the bell under water, the eel's lash, the splash of a tide).
   // --- drowned monk ---
   atk('enemy_bell_flail', 'Bell Flail', 'blunt', 8, 11, {
     anim: 'swing_heavy',
@@ -806,7 +806,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     'Cast Net',
     FOE,
     [{ kind: 'buff', name: 'Netted', turns: 2, positive: false, bonus: { modifiers: [{ target: 'dodge', kind: 'flat', value: -12 }, { target: 'speed', kind: 'more', value: -10 }] } }],
-    { cd: 4, anim: 'throw', sfx: 'sfx_splash_step', log: ['{actor} throws a rotten net, corks and all, over {target}.', 'Wet cord and dead fish drop over {target\'s} shoulders; {actor} pulls the line tight.'] },
+    { cd: 4, anim: 'throw', sfx: 'debuff', log: ['{actor} throws a rotten net, corks and all, over {target}.', 'Wet cord and dead fish drop over {target\'s} shoulders; {actor} pulls the line tight.'] },
   ),
   // --- abyssal priest ---
   atk('enemy_brine_bolt', 'Brine Bolt', 'frost', 6, 9, {
@@ -823,7 +823,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     then: [frostbite(0.3), wears(1, 'all'), { kind: 'light', amount: -5, to: 'self' }],
     cd: 4,
     anim: 'cast',
-    sfx: 'spell_frost',
+    sfx: 'sfx_splash_step',
     log: ['{actor} raises the anchor-crozier and the tide comes when called: a cold wall over {target\'s} {part}.', 'The floor fills at {actor\'s} word. The water takes {target\'s} {part}, and the torch hisses.'],
   }),
   util('enemy_benediction_of_salt', 'Benediction of Salt', ALLY, [{ kind: 'heal', amount: { min: 8, max: 11, scale: 'none' } }], {
@@ -906,7 +906,7 @@ export const ENEMY_SKILL_DEFS: readonly SkillDef[] = [
     then: [frostbite(0.4), wears(1, 'all'), { kind: 'light', amount: -8, to: 'self' }],
     cd: 4,
     anim: 'cast',
-    sfx: 'spell_frost',
+    sfx: 'sfx_splash_step',
     log: ['{actor} raises a hand and the sea comes in through the doors, over {target\'s} {part}. The torch gutters.', 'The Pearl flares; the nave fills to {target\'s} {part} with water that has never seen the sun.'],
   }),
   util('enemy_call_the_drowned', 'Call the Drowned', SELF, [{ kind: 'summon', creature: 'drowned_monk', side: 'enemy', turns: 4 }], {

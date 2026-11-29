@@ -162,6 +162,6 @@ of the Tide; they drop only from the abbey's own tables, so no other loot roll c
 * Sound is the audio work's (`dungeon_abbey`, five `sfx_*` cues): the director picks the track by dungeon id and
   a skill cue by creature; `DungeonDef.music` names the track, and the abbey's skills name a cue of their own
   where one fits (`sfx_drown_gurgle` for the three that drown, `sfx_tide_bell` for the bells, `sfx_eel_lash` for
-  coil, thrash and riptide, `sfx_splash_step` for the net), since an explicit `sfx` wins over the creature's.
+  coil, thrash and riptide, `sfx_splash_step` for the two tides), since an explicit `sfx` wins over the creature's.
 * Flooded rooms have no upside. A reason to walk through water (better loot in it, as in the dark) would make the
   marks on the map a choice rather than a warning.
