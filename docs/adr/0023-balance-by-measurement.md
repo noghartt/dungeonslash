@@ -27,7 +27,7 @@ until a table looked right would have fixed the wrong thing.
   origin within 15 points of its cell's mean, no cell never won or never lost. A fresh hero's *first* standard room may
   read 97–100 % (a documented waiver); the 85–95 % applies from the third fight of a run.
 * **Expedition targets** ("brutal but not hopeless", revised by the coordinator): a new hero's first expedition survives
-  and reaches the boss 55–65 % of the time and kills it 25–35 %; a level-4 veteran kills it 45–60 % and extracts from
+  55–70 % of the time (the careful proxy reads high, #904), reaches the boss 55–65 % and kills it 25–35 %; a level-4 veteran kills it 45–60 % and extracts from
   depth 2 10–20 %; at most 20–25 % of deaths in a standard room entered at ≥ 70 % HP (deaths should be greed, not bad luck).
 * **Find the cause before moving numbers.** 1100 deaths over six-fight gauntlets showed that heroes reached Death's Door
   at 18 % of total HP: what killed was **limbs** (a limb is 13 % of max HP, two hits mangle it; 62–82 % of the dead had lost
@@ -77,6 +77,23 @@ until a table looked right would have fixed the wrong thing.
   * Re-measured on the tip: `sim:expeditions` 640 per tier with 0 out of band (first 69 % survive / 58 % reach / 32 % kill,
     veteran 60 / 73 / 47, 14 % extracting from depth 2); `sim:balance` 0 errors, 2 warnings (l12 Cathedral d2 elite 59 %,
     Cathedral d3 rooms 20.9 actions).
+  * **Every depth has one tuned level** (`tunedLevel(dungeon, depth, 'rooms' | 'boss')`, `src/data/enemies/encounters.ts`,
+    re-exported by `sim/combat`; ruling #958): Ossuary 1 (its first boss: 4) / 8 / 12 and +4 per depth, Crimson Cathedral
+    8 / 12 / 16 and +4. It is the level the targets are measured at (a test compares it with the reference rows) and the one
+    definition of "at tier"; nobody else derives it. **The player is told before the gamble**: Gate cards show the tuned
+    level, the boss's level and an under-levelled note (`src/ui/village/dungeons.ts`), and the aftermath screen warns
+    before *Descend* when the hero is below the next level's tuned level (`src/ui/screens/aftermath.tsx`). A hero one
+    tier (four levels) under it wins about 20 points less often.
+  * **Experience from rooms**: resolving a curio, trap, event or shrine pays `RESOLVED_ROOM_XP_PER_DEPTH` = 14 × depth once
+    per room, and a rest that is used (a ration eaten or a vigil kept) pays the same (#935, #1109), next to the 18 × depth for
+    every room left (ADR 0023, #801), so a careful road that avoids fights still levels.
+  * **The expedition proxy is measured by one classifier** (`src/sim/run/expeditions.ts`: `healthyOnEntry`, `classifyDeath`,
+    `measureExpeditions`; `sim:expeditions` only reports it). *Healthy on entry* is judged by the parts that kill — head and
+    torso each ≥ 50 % of their own maximum, weapon arm and legs not ruined, not starving, light ≥ 20 — not by total HP.
+    Deaths are classed `hazard`, `boss`, `elite`, `healthy` (a standard-room fight entered healthy: the share capped at
+    20 % / 25 %), or `greed`; `underLevelled` is informational and never subtracted. Bands are judged against the 95 %
+    Wilson interval of each estimate (#1093): *in band*, *edge* (outside by less than sampling noise, printed) or *OUT*
+    (the whole interval outside; fails `--strict`). The Warden is tuned on arrivals, not on the reference table.
 * **Never stranded (R4, #709).** (a) Every origin's kit tools are shop staples and the market always sells the cheapest
   base of every weapon type and armour slot (`cheapestPerClass`). (b) On death the Gravedigger also leaves a *burial kit* in the
   stash — `rope_belt`, `satchel` (R6: a naked hero could not carry the 1×2 torch bundle), `rusted_shortsword`, `tattered_robe`, a ration,
@@ -100,10 +117,12 @@ until a table looked right would have fixed the wrong thing.
 * Pass 2b left `sim:balance` at 8 warnings (templar an outlier at the Cathedral depth-1 elite, several l12 cells high);
   pass 3 brought it to 2 and moved the table's pinned misses to three: the waived first room, the level-8 hunter at the
   Rat Mother (80 % against a 63 % mean) and the Cathedral third-level rooms a fraction of an action long.
-* **The limb cliff is an open design question, not a tuning one.** A hero who reaches the first boss with one mangled leg wins 18 % instead of
-  48 %; with a mangled weapon arm the templar and the gravedigger win 0 %. Softening it would touch items, the hero
-  sprite and the HUD (an off-hand grip, a rest that sets a limb, a cheaper field kit), so it was left for the user; until then the
-  rest prompt and the Gate warning name the wound and what mends it. The hunter is the low origin as a starter (56 % against the first
+* **The limb cliff is an open design question, not a tuning one — recorded here so it is decided, not drifted into.** A level-3 hero
+  who reaches the first boss with one mangled leg wins 18 % instead of 48 % (templar / hunter / occultist / gravedigger
+  25 / 16 / 12 / 17 % against 43 / 50 / 45 / 55 % whole); with a mangled weapon arm the templar and the gravedigger win 0 %.
+  No rule was changed for it in pass 3. Softening it would touch items, the hero
+  sprite and the HUD (an off-hand grip, a rest that sets a limb, a cheaper field kit), so it was left for the user (the ruling is the user's: an off-hand grip, a rest that sets a limb, or a cheaper field
+  kit); until then the rest prompt and the Gate warning name the wound and what mends it. The hunter is the low origin as a starter (56 % against the first
   elite, the others 66–75 %) and the high one at level 8.
 * The escalation is a rule about the *fight*, not the player: a stalemate-prone build is ended by the dark rather than
   fixed, and the log and HUD word it slightly differently ("nothing mends" vs "Regeneration stops": vials and spells
