@@ -60,7 +60,8 @@ The tables at the end are generated from the registries (regenerate them when th
 Σ socketed rune values) × stack)`, at least 1. `RARITY_VALUE`: common 1, magic 1.75, rare 3, cursed 2, relic 10.
 Scroll `chargeFactor = 0.4 + 0.6 × charges / fresh charges`. Charity items (contract-8, the Gravedigger's burial kit)
 are worth 1 gold a unit and stack only with charity units. Container contents are not included. Shops apply their
-`buyPct` / `sellPct` on top (sim/village).
+`buyPct` / `sellPct` on top, and the market pressure of the base (sim/village, world.md §6.2); the flea market's fair
+value is 55 % of it under the same pressure (ADR 0032).
 
 ### Durability (post-MVP, ADR 0031)
 

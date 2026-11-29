@@ -320,6 +320,13 @@ A gothic hamlet beneath a blood moon. Hub screen (pixel-art night scene, clickab
 
 Shops restock after each expedition. Prices scale with rarity/affixes. Starting gold: 250.
 
+**Flea market** (post-MVP, ADR 0032): at the Pale Market the hero lists Vault items at his own price (fair value
+suggested; a listing fee that grows steeply with overpricing); a simulated crowd buys while he is away, more readily
+when cheap and for rare, relic and set pieces, and a "sold while you were away" note greets him (flea income repays a
+death debt like any income). The market remembers: selling many of one base gluts it (−8 % a sale, to half), buying
+raises it, and the memory fades each expedition; every merchant prices by it, never below list. Tooltips at the
+market show the fair value and its trend.
+
 ## 11. Screens and HUD
 
 Title (new/continue/settings; Graveyard when someone fell in permadeath; changelog and source link, ADR 0028) · Village hub · Character (equipment paper doll, **body diagram**, stats, traumas,

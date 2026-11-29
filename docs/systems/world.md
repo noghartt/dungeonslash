@@ -246,7 +246,8 @@ Invariant outside fights: `scrolls.length === scrollSlots`, or longer only up to
 ## 6. Economy (`src/data/shops`, `sim/village`)
 
 Prices come from `itemValue` (sim-items): **buy** = ⌈value(1 unit) × buyPct⌉ × (1 + priceMod%), **sell** =
-⌊value(1 unit) × sellPct⌋ (≥ 1) per unit × units, 0 when the shop does not buy that kind. Sold items become **buyback** offers until the next restock (last 12) at exactly the sale price per unit (any
+⌊value(1 unit) × sellPct⌋ (≥ 1) per unit × units, 0 when the shop does not buy that kind; both at market pressure 0
+(a base the hero traded moves them, §6.2). Sold items become **buyback** offers until the next restock (last 12) at exactly the sale price per unit (any
 number of the units): selling and buying back is gold-neutral. A purchase must land whole (a partial stack merge is
 `no_space`). Village shops use banked gold and only work in the village;
 the peddler trades in carried `gold_coins` inside its room.
@@ -287,6 +288,37 @@ seed and `meta.expeditions`). Starting gold: 250 (`STARTING_GOLD`).
 the internal `bankCarriedCoins`; in a dungeon coins stay at risk); `withdrawCoins` turns banked gold into
 `gold_coins` for the peddler. Every multi-step village action runs on a copy and commits only on success
 (`transact`), so a failed action leaves the state untouched.
+
+### 6.2 The flea market and price pressure (`sim/village/market.ts`, ADR 0032)
+
+**Pressure** per item base, −50 … +20 percent points (`VillageState.market.pressure`, missing = 0). During a visit
+trades are counted in `pending`: a sale to any merchant (peddler included) or on the flea board −1 per sale (a stack
+is one sale), a purchase of a non-staple +1; a shop's common staples count nothing, and buying a sold lot back in
+full cancels its −1. At every restock
+(`restockShops` → `tickMarket`): buyers first, then `p ← trunc(p / 2) + 8 × pending`, clamped; the last 8 values of a
+base that moved are kept in `history` (a base whose points are all 0 is forgotten). Prices never change inside a visit.
+
+| Price | Formula (p = pressure of the base) |
+|---|---|
+| merchant pays (sell) | ⌊value × sellPct × (100 + p) / 10 000⌋ (≥ 1) per unit; charity 1 |
+| merchant asks (buy) | ⌈value × buyPct × (100 + max(0, p)) / 10 000⌉ × (1 + priceMod %) × debt; a shop's common staples at list |
+| flea fair value | round(value × 55 % × (100 + p) %), ≥ 1, whole stack (value includes durability, ADR 0031) |
+| listing fee | ⌈fair × 4 % × (ask / fair)⁴⌉, ≥ 1 (−20 %: 2 %, fair 4 %, +20 % 8 %, +50 % 20 %, +150 % 157 %) |
+| buyer chance per restock | curve at ask / (fair × premium): 0.5 → 98 %, 0.8 → 90 %, 1 → 55 %, 1.2 → 36 %, 1.5 → 20 %, 2 → 6 %, ≥ 2.5 → 0 (linear between) |
+| premium | rare 1.1, relic 1.25, set piece ≥ 1.15, cursed 0.85, else 1 |
+
+**The board** (Pale Market, village only): `listItem(state, itemId, ask)` takes a Vault item (nested containers in the
+Vault too; not charity or coin; containers empty), ask 1 … 3 × fair, pays the fee from banked gold and holds the item
+in `market.listings` (≤ 12). `withdrawListing` puts it back in the Vault (fee kept) through `placeInStash` (merge, then split into Vault-sized
+stacks with fresh ids, all or nothing); `relistListing` sets a new ask
+for a new fee. At the restock each `listed` listing rolls once (seed: save seed, `flea`, expedition, listing id): sold,
+the ask is banked through `bankGold` (half to a death debt, ADR 0007) and counts as a sale; not sold, it becomes
+`unsold` until relisted or withdrawn. `market.report` (sold lines, unsold count, `seen`) feeds the board's "while you
+were away" box and a village notice until `dismissMarketReport`.
+
+**No arbitrage**: the expected flea income of any ask is below what buying the item from a merchant costs at a −25 %
+price modifier (worst case 64 %), and so is relisting until it sells, `ask − fee / chance` (worst 95 %, a relic),
+also for a staple bought at list before its pressure rose (`market.test.ts`).
 
 ## 7. Bot and invariants (`sim/run/bot.ts`, `sim/run/invariants.ts`)
 

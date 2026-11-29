@@ -1307,6 +1307,125 @@
   min-width: 52px;
 }
 
+/* ============================================================== flea market (ADR 0032) */
+
+.flea-board__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 10px;
+  padding: 0 2px;
+}
+.flea-listing--unsold .shop-offer__name {
+  opacity: 0.75;
+}
+.flea-foot {
+  flex: none;
+  display: flex;
+  gap: 3px;
+  align-items: stretch;
+}
+.flea-foot .flea-zone {
+  flex: 1;
+  min-width: 0;
+}
+.flea-report {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 2px 4px 3px;
+  background: color-mix(in srgb, var(--ds-gold) 10%, var(--ds-ink));
+  box-shadow:
+    inset 0 0 0 1px var(--ds-void),
+    inset 0 0 0 2px var(--ds-gold-dim);
+}
+.flea-report__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.flea-report__line {
+  color: var(--ds-bone);
+}
+.flea-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  vertical-align: middle;
+}
+.flea-trend svg {
+  display: block;
+}
+.flea-trend__zero {
+  fill: var(--ds-stone-700);
+}
+.flea-trend__bar {
+  fill: var(--ds-bone-dark);
+}
+.flea-trend--up .flea-trend__bar,
+.flea-trend--up .flea-trend__arrow {
+  fill: var(--ds-ok);
+  color: var(--ds-ok);
+}
+.flea-trend--down .flea-trend__bar,
+.flea-trend--down .flea-trend__arrow {
+  fill: var(--ds-bad);
+  color: var(--ds-bad);
+}
+.flea-trend__pct {
+  color: var(--ds-bone-dark);
+}
+.flea-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.flea-modal__item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.flea-modal__presets {
+  display: flex;
+  gap: 2px;
+}
+.flea-modal__presets > * {
+  flex: 1;
+}
+.flea-modal__ask {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.flea-modal__price {
+  min-width: 48px;
+  text-align: center;
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+}
+.flea-modal__facts {
+  display: flex;
+  justify-content: space-between;
+}
+.flea-modal__hint {
+  color: var(--ds-bone-dark);
+}
+.flea-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.flea-pick__row {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+}
 /* --- post-MVP item durability (ADR 0031): tooltip bar, wear pips, broken items ------------------------------ */
 .inv-dur__row {
   display: flex;
