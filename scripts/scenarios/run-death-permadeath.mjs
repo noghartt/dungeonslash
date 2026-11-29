@@ -21,6 +21,9 @@ async function fightToDeath(t) {
   // the fight is driven through the debug hook; the save must be gone the moment the death is committed, before the
   // battle scene has even finished (no autosave, no page-hide save may keep the hunt)
   return t.eval(() => {
+    // flush the debounced autosave first (a real hunt is long saved by the time it reaches a fight): the save being
+    // erased below is THIS hunt's, not whatever the tab had saved before it
+    if (!window.__ds.save() || !JSON.parse(localStorage.getItem('ds.save')).data.huntId) throw new Error('the hunt was not saved');
     for (let k = 0; k < 3000; k++) {
       const s = window.__ds.state();
       if (!s.run?.room || s.run.room.phase !== 'combat') break;

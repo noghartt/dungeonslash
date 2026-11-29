@@ -79,6 +79,8 @@ palette, ink outline), shown at 2× in a 28 px target (fingertip-sized, ADR 0027
   shows the entry but it is not kept.
 * The whole save goes, village and stash included (ADR 0007's open idea of "new hero, stash kept" is not taken):
   one hunt, one grave. Revisit if players want a legacy village.
+* The conditional erase trusts the save on disk: a hunt that dies within the 250 ms autosave delay of its creation
+  (only reachable through debug hooks) leaves the save the tab had written before it, which is a different hunt.
 * The Graveyard is capped at 50 and lives outside the save; clearing site data clears it.
 * The changelog is hand-written: a release must add its entry and bump `package.json` together (the test fails
   otherwise).
