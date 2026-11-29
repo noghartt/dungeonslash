@@ -35,8 +35,8 @@ export const DOLL_BOXES: Record<EquipSlot, readonly [number, number, number, num
 };
 export const DOLL_PANEL_W = 220;
 export const DOLL_PANEL_H = 312;
-/** The body figure between the two columns. */
-export const DOLL_FIGURE = { x: 62, y: 22, w: 96, h: 192 } as const;
+/** The niche with the hero, between the two columns (108×232, see figure/hero.ts); the plaque sits on its plinth. */
+export const DOLL_FIGURE = { x: 56, y: 2, w: 108, h: 232, plaqueY: 218 } as const;
 
 export const SLOT_NAMES: Record<EquipSlot, string> = {
   head: 'Head',

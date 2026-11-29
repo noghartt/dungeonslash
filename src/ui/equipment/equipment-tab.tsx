@@ -14,13 +14,13 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { navigate } from '../../app/game';
 import { combat as combatSignal, hero as heroSignal, run as runSignal } from '../../app/store';
 import type { EquipSlot } from '../../data/ids';
-import { bodyDiagram } from '../../render/icons';
 import { baseOf, itemName } from '../../sim/items';
 import type { Hero, ItemInstance } from '../../sim/types';
-import { Icon, hideTooltip, showTooltip } from '../base';
+import { hideTooltip, showTooltip } from '../base';
 import { formatStatValue, signed } from '../character/stat-groups';
 import { fitScale } from '../inventory/geometry';
 import { ItemTooltip } from '../inventory/tooltip';
+import { DollFigure } from './figure/doll-canvas';
 import { equipmentIcon } from './icons';
 import { DOLL_BOXES, DOLL_FIGURE, DOLL_PANEL_H, DOLL_PANEL_W, SLOT_NAMES, equipmentModel, neighbourSlot } from './model';
 import type { Direction, EquipmentModel, SlotView } from './model';
@@ -109,7 +109,6 @@ function DollSlot({ v, hero, focused, onFocusSlot }: { v: SlotView; hero: Hero; 
 function Doll({ m, hero }: { m: EquipmentModel; hero: Hero }) {
   const [focus, setFocus] = useState<EquipSlot>('mainHand');
   const root = useRef<HTMLDivElement>(null);
-  const figure = bodyDiagram(hero.body, { w: DOLL_FIGURE.w, h: DOLL_FIGURE.h, maxHp: m.computed.stats.maxHp });
   const onKeyDown = (e: KeyboardEvent): void => {
     const dir = KEY_DIR[e.key];
     if (dir) {
@@ -132,11 +131,8 @@ function Doll({ m, hero }: { m: EquipmentModel; hero: Hero }) {
   const dd = hero.body.deathsDoor;
   return (
     <div ref={root} class="eq-doll" style={{ width: `${DOLL_PANEL_W}px`, height: `${DOLL_PANEL_H}px` }} data-testid="eq-doll" role="group" aria-label="Equipment doll. Arrow keys move between slots." onKeyDown={onKeyDown}>
-      <div class="eq-doll__niche" style={{ left: `${DOLL_FIGURE.x - 6}px`, top: `${DOLL_FIGURE.y - 18}px`, width: `${DOLL_FIGURE.w + 12}px`, height: `${DOLL_FIGURE.h + 28}px` }} aria-hidden="true" />
-      <div class={`eq-doll__figure ${dd ? 'eq-doll__figure--dd' : ''}`} style={{ left: `${DOLL_FIGURE.x}px`, top: `${DOLL_FIGURE.y}px` }} data-testid="eq-figure" data-deaths-door={dd ? 'true' : undefined}>
-        <Icon source={figure} />
-      </div>
-      <div class="eq-doll__plaque" style={{ left: `${DOLL_FIGURE.x - 4}px`, top: `${DOLL_FIGURE.y + DOLL_FIGURE.h + 2}px`, width: `${DOLL_FIGURE.w + 8}px` }}>
+      <DollFigure hero={hero} maxHp={m.computed.stats.maxHp} x={DOLL_FIGURE.x} y={DOLL_FIGURE.y} />
+      <div class="eq-doll__plaque" style={{ left: `${DOLL_FIGURE.x + 14}px`, top: `${DOLL_FIGURE.y + DOLL_FIGURE.plaqueY}px`, width: `${DOLL_FIGURE.w - 28}px` }}>
         {dd ? "Death's Door" : m.relics.length ? `${m.relics.length} relic${m.relics.length === 1 ? '' : 's'} borne` : `Armour ${Math.round(m.computed.stats.armor)}`}
       </div>
       {m.slots.map((v) => (
