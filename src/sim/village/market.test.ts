@@ -34,7 +34,7 @@ import {
   PRESSURE_MAX,
   PRESSURE_MIN,
 } from './index';
-import { curveChance, FLEA_FAIR_PCT, marketProblems, SET_PREMIUM } from './market';
+import { curveChance, escrowItemProblem, FLEA_FAIR_PCT, listings, marketProblems, SET_PREMIUM } from './market';
 
 const baseOfSize = (item: ItemInstance): number => {
   const b = itemBaseList().find((x) => x.id === item.baseId)!;
@@ -151,6 +151,17 @@ describe('flea market: pressure', () => {
     expect(state.village.market?.pending?.silver_ring).toBeUndefined();
     night(state);
     expect(marketPressure(state, 'silver_ring')).toBe(0);
+  });
+
+  it('a buyback lot from before the market (never counted as supply) cancels nothing when bought back', () => {
+    const ring = createItem('silver_ring', ctxOf(state), {});
+    getShopState(state, 'market')!.buyback.push({ item: ring, price: 5, stock: 1 });
+    expect(buy(state, 'market', ring.id, 1).ok).toBe(true);
+    expect(state.village.market?.pending?.silver_ring).toBeUndefined();
+    // a counted lot carries the mark
+    const other = stash(state, 'silver_ring', { seed: 3 });
+    expect(sell(state, 'market', other.id).ok).toBe(true);
+    expect(getShopState(state, 'market')!.buyback.at(-1)!.supplyCounted).toBe(true);
   });
 
   it('a partly bought-back stack cancels its sale only when the lot is gone', () => {
@@ -404,6 +415,39 @@ describe('flea market: save shapes', () => {
     night(s);
     expect(marketProblems(JSON.parse(JSON.stringify(s.village.market)))).toEqual([]);
   });
+});
+
+describe('flea market: corrupted listings', () => {
+  const corruptions: [string, (item: Record<string, unknown>) => void][] = [
+    ['a null affix', (i) => (i['affixes'] = [null])],
+    ['an unknown affix', (i) => (i['affixes'] = [{ affixId: 'of_nothing', tier: 1, values: [1] }])],
+    ['an affix tier out of range', (i) => (i['affixes'] = [{ affixId: 'of_greed', tier: 99, values: [1] }])],
+    ['an unknown base', (i) => (i['baseId'] = 'unobtainium')],
+    ['an unknown rarity', (i) => (i['rarity'] = 'legendary')],
+    ['an unknown relic', (i) => (i['relicId'] = 'nope')],
+    ['a bad socket', (i) => (i['sockets'] = ['not_a_rune'])],
+    ['a bad wear', (i) => (i['wear'] = 'lots')],
+    ['a non-empty container grid', (i) => (i['contents'] = { w: 1, h: 1, items: [{}] })],
+  ];
+  for (const [what, corrupt] of corruptions) {
+    it(`a listing with ${what} is refused by the save check and dropped, not crashed on, at the restock`, () => {
+      const s = newGame({ seed: 31, origin: 'templar' });
+      s.village.gold = 1000;
+      const good = stash(s, 'silver_ring');
+      const bad = stash(s, 'silver_ring', { seed: 2 });
+      expect(listItem(s, good.id, 3).ok).toBe(true);
+      expect(listItem(s, bad.id, 3).ok).toBe(true);
+      expect(marketProblems(JSON.parse(JSON.stringify(s.village.market)))).toEqual([]);
+      corrupt(s.village.market!.listings![1]!.item as unknown as Record<string, unknown>);
+      expect(escrowItemProblem(s.village.market!.listings![1]!.item)).not.toBeNull();
+      expect(marketProblems(JSON.parse(JSON.stringify(s.village.market)))).toEqual(['village.market.listings malformed']);
+      expect(listings(s).map((l) => l.id)).toEqual([good.id]);
+      expect(withdrawListing(s, bad.id)).toMatchObject({ ok: false, reason: 'invalid' });
+      expect(() => night(s)).not.toThrow();
+      expect((s.village.market?.listings ?? []).some((l) => l.id === bad.id)).toBe(false);
+      expect(s.village.market!.report!.sold.length + s.village.market!.report!.unsold).toBe(1);
+    });
+  }
 });
 
 describe('flea market: no arbitrage', () => {

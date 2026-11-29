@@ -2483,6 +2483,14 @@ export interface MarketState {
   report?: { expedition: number; sold: FleaSaleNotice[]; unsold: number; seen?: boolean };
 }
 
+export interface ShopOffer {
+  /**
+   * A buyback lot whose sale was counted as market supply (ADR 0032): buying the whole lot back cancels exactly that
+   * count. Missing on lots of older saves and on lots that were never counted (charity, coin), which cancel nothing.
+   */
+  supplyCounted?: boolean;
+}
+
 // --- end post-MVP flea market ----------------------------------------------------------------------------------
 
 // ===============================================================================================================

@@ -341,7 +341,7 @@ export function buy(state: GameState, shopId: ShopId, offerItemId: InstanceId, c
     if (!paid.ok) return paid as Result<never>;
     // demand for the base (counted at the next restock); a staple is fixed and counts nothing; buying back a whole lot
     // undoes its sale, so its supply is cancelled (sell and buy back leaves the pressure where it was)
-    if (fromBuyback ? lotExhausted : !isFixedPrice(shopId, offer.item)) recordTrade(draft, offer.item, 1);
+    if (fromBuyback ? lotExhausted && offer.supplyCounted === true : !isFixedPrice(shopId, offer.item)) recordTrade(draft, offer.item, 1);
     const placed = placeBought(draft, shopId, item, target);
     if (!placed.ok) return placed as Result<never>;
     return ok({ itemId: placed.value, paid: price });
@@ -365,7 +365,7 @@ export function sell(state: GameState, shopId: ShopId, itemId: InstanceId, count
     // whole-gold unit price × units: buying back any number of them costs exactly what they sold for
     const unit = sellUnitPrice(shopId, item, draft);
     const gained = unit * n;
-    recordTrade(draft, item, -1); // supply: the base's price falls at the next restock (ADR 0032)
+    const counted = recordTrade(draft, item, -1); // supply: the base's price falls at the next restock (ADR 0032)
     let sold: ItemInstance;
     if (n === item.stack) {
       const r = discard(draft, itemId);
@@ -381,7 +381,7 @@ export function sell(state: GameState, shopId: ShopId, itemId: InstanceId, count
     if (shopId === 'peddler' && item.foundThisRun) sold.foundThisRun = true;
     else delete sold.foundThisRun;
     const shop = getShopState(draft, shopId) as ShopState;
-    shop.buyback.push({ item: sold, price: unit, stock: n });
+    shop.buyback.push(counted ? { item: sold, price: unit, stock: n, supplyCounted: true } : { item: sold, price: unit, stock: n });
     while (shop.buyback.length > BUYBACK_LIMIT) shop.buyback.shift();
     const got = receive(draft, shopId, gained);
     if (!got.ok) return got as Result<never>;

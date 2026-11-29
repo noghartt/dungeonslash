@@ -20,10 +20,13 @@
  */
 import { hashSeed, rngFrom, seedRng } from '../../core/rng';
 import { clamp } from '../../core/math';
+import { RARITIES } from '../../data/ids';
 import type { ItemBaseId, Rarity } from '../../data/ids';
+import { findAffix } from '../../data/affixes';
+import { findItemBase as findBase, findRelic } from '../../data/items';
 import { findItem, discard, placeInStash } from '../inventory';
 import { itemName, itemValue } from '../items';
-import type { FleaListing, FleaSaleNotice, GameState, InstanceId, ItemInstance, MarketState, Result } from '../types';
+import type { AffixId, RelicId, FleaListing, FleaSaleNotice, GameState, InstanceId, ItemInstance, MarketState, Result } from '../types';
 import { bankGold } from './coins';
 import { findItemBase } from './registry';
 import { fail, ok, transact } from './util';
@@ -62,6 +65,39 @@ export const SET_PREMIUM = 1.15;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isWhole = (v: unknown): v is number => isNum(v) && Number.isInteger(v) && v >= 0;
+const optional = (v: unknown, ok: (x: unknown) => boolean): boolean => v === undefined || ok(v);
+
+/**
+ * Why an escrowed item could not be valued or drawn, or null: every field `itemValue`, `itemName`, the icon and the
+ * tooltip read (canonical base, rarity, affixes with known ids and tiers, relic, sockets, charges, coating, wear,
+ * an empty container grid). There is no general item validator in the save path, so the board checks its own.
+ */
+export function escrowItemProblem(item: unknown): string | null {
+  if (!isObj(item)) return 'not an item';
+  if (typeof item['id'] !== 'string' || !item['id']) return 'id';
+  if (typeof item['baseId'] !== 'string' || !findBase(item['baseId'])) return 'baseId';
+  if (!(RARITIES as readonly unknown[]).includes(item['rarity'])) return 'rarity';
+  if (!isNum(item['ilvl'])) return 'ilvl';
+  if (!isWhole(item['stack']) || (item['stack'] as number) < 1) return 'stack';
+  const affixes = item['affixes'];
+  if (!Array.isArray(affixes)) return 'affixes';
+  for (const a of affixes) {
+    if (!isObj(a) || typeof a['affixId'] !== 'string') return 'affix';
+    const def = findAffix(a['affixId'] as AffixId);
+    if (!def || !isWhole(a['tier']) || (a['tier'] as number) < 1 || (a['tier'] as number) > def.tiers.length) return 'affix';
+    if (!Array.isArray(a['values']) || !a['values'].every(isNum)) return 'affix';
+  }
+  if (!optional(item['rotated'], (v) => typeof v === 'boolean')) return 'rotated';
+  if (!optional(item['name'], (v) => typeof v === 'string')) return 'name';
+  if (!optional(item['relicId'], (v) => typeof v === 'string' && !!findRelic(v as RelicId))) return 'relicId';
+  if (!optional(item['charges'], isNum)) return 'charges';
+  if (!optional(item['sockets'], (v) => Array.isArray(v) && v.every((r) => r === null || (typeof r === 'string' && !!findBase(r))))) return 'sockets';
+  if (!optional(item['coating'], (v) => isObj(v) && typeof v['oil'] === 'string' && isNum(v['fightsLeft']))) return 'coating';
+  if (!optional(item['wear'], isNum)) return 'wear';
+  if (!optional(item['charity'], (v) => typeof v === 'boolean')) return 'charity';
+  if (!optional(item['contents'], (v) => isObj(v) && Array.isArray(v['items']) && v['items'].length === 0)) return 'contents';
+  return null;
+}
 
 /**
  * Problems of a stored `VillageState.market` (the app's save validator calls it; `undefined` is fine: an old save or
@@ -82,12 +118,8 @@ export function marketProblems(m: unknown): string[] {
     const okListing = (l: unknown): boolean =>
       isObj(l) &&
       typeof l['id'] === 'string' &&
-      isObj(l['item']) &&
-      l['item']['id'] === l['id'] &&
-      typeof l['item']['baseId'] === 'string' &&
-      isWhole(l['item']['stack']) &&
-      (l['item']['stack'] as number) >= 1 &&
-      Array.isArray(l['item']['affixes']) &&
+      escrowItemProblem(l['item']) === null &&
+      (l['item'] as Record<string, unknown>)['id'] === l['id'] &&
       isWhole(l['ask']) &&
       isWhole(l['fee']) &&
       isWhole(l['listedAt']) &&
@@ -136,14 +168,15 @@ function tracked(item: ItemInstance): boolean {
   return !!base && base.kind !== 'currency';
 }
 
-/** Count a trade of `item` for the next restock: `dir` −1 a sale (supply), +1 a purchase (demand). */
-export function recordTrade(state: GameState, item: ItemInstance, dir: 1 | -1): void {
-  if (!tracked(item)) return;
+/** Count a trade of `item` for the next restock: `dir` −1 a sale (supply), +1 a purchase (demand). True if counted. */
+export function recordTrade(state: GameState, item: ItemInstance, dir: 1 | -1): boolean {
+  if (!tracked(item)) return false;
   const m = ensureMarket(state);
   const pending = (m.pending ??= {});
   const n = (pending[item.baseId] ?? 0) + dir;
   if (n === 0) delete pending[item.baseId];
   else pending[item.baseId] = n;
+  return true;
 }
 
 /** `value × pct / 100 × (100 + p) / 100`, with the exact pre-market arithmetic at p = 0. */
@@ -243,8 +276,10 @@ export function presetAsk(fair: number, pct: number): number {
   return clamp(Math.round((fair * pct) / 100), 1, maxAsk(fair));
 }
 
+/** The board's listings the sim can value (an unreadable one from a hand-edited save is left out, then dropped). */
 export function listings(state: GameState): readonly FleaListing[] {
-  return state.village.market?.listings ?? [];
+  const all = state.village.market?.listings ?? [];
+  return all.every((l) => escrowItemProblem(l.item) === null) ? all : all.filter((l) => escrowItemProblem(l.item) === null);
 }
 
 /** Is the item somewhere in the stash (nested containers in it included)? */
@@ -301,6 +336,7 @@ export function withdrawListing(state: GameState, listingId: InstanceId): Result
   const list = state.village.market?.listings ?? [];
   const index = list.findIndex((l) => l.id === listingId);
   if (index < 0) return fail('not_found');
+  if (escrowItemProblem(list[index]?.item) !== null) return fail('invalid', 'that listing is unreadable');
   return transact(state, (draft) => {
     const m = draft.village.market as MarketState;
     const l = (m.listings as FleaListing[])[index] as FleaListing;
@@ -318,6 +354,7 @@ export function relistListing(state: GameState, listingId: InstanceId, ask: numb
   if (state.run) return fail('not_in_village');
   const l = (state.village.market?.listings ?? []).find((x) => x.id === listingId);
   if (!l) return fail('not_found');
+  if (escrowItemProblem(l.item) !== null) return fail('invalid', 'that listing is unreadable');
   return transact(state, (draft) => {
     const m = draft.village.market as MarketState;
     const cur = (m.listings as FleaListing[]).find((x) => x.id === listingId) as FleaListing;
@@ -350,6 +387,14 @@ export function dismissMarketReport(state: GameState): Result {
 export function tickMarket(state: GameState): void {
   const m = state.village.market;
   if (!m) return;
+  // a listing whose item cannot be valued (a hand-edited save) is dropped, never crashed on
+  if (m.listings) {
+    const sound = m.listings.filter((l) => escrowItemProblem(l.item) === null);
+    if (sound.length !== m.listings.length) {
+      if (sound.length) m.listings = sound;
+      else delete m.listings;
+    }
+  }
   const active = (m.listings ?? []).filter((l) => l.status === 'listed');
   if (active.length) {
     const sold: FleaSaleNotice[] = [];

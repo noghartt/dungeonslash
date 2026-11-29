@@ -66,7 +66,12 @@ not at all (`no_space` changes nothing), and returns the id of the stack it ende
 * Merchants now price a base by the whole economy, so a tooltip's "Sells here for" can differ from the plain
   percentage of the value; `sellUnitPrice` without a state still gives the plain price (old callers).
 * The save validator (`marketProblems`, called by `validateGameState`) checks every market shape the sim and UI read
-  (pressure, pending, history, listings, report), so a malformed import is refused instead of crashing the village.
+  (pressure, pending, history, listings, report) and every escrowed item with `escrowItemProblem` (canonical base,
+  rarity, affix ids and tiers, relic, sockets, charges, coating, wear, an empty container grid — there is no general
+  item validator in the save path), so a malformed import is refused instead of crashing the village; a listing that
+  still cannot be valued is hidden by the board and dropped at the restock.
+* Buyback lots carry `ShopOffer.supplyCounted` (types.ts, flea block) when their sale was counted as supply; only those
+  cancel their count when bought back in full, so a lot from an older save adds no spurious demand.
 * Listed items are in no grid: `findItem`, `ownedItems` and the run summary do not see them, and they survive death
   (they are in the village). A listing of a stack is sold whole.
 * Untuned: 55 %, the fee exponent, the curve and the step are first guesses; the premium for set pieces does not look
