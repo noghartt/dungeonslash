@@ -132,6 +132,91 @@ describe('decals', () => {
   const camera = { x: 1.6, y: 2.5, angle: FACING.e };
   const BLOOD = PAL.blood[5]!;
 
+  it('soft decals (stains): seen close, exposed texel edges are worked — fewer pixels, never outside the texels, the inside whole', () => {
+    // a ragged stain right in front of the camera: single texels, a diagonal stair, a solid block
+    const floor = new PixelBuffer(map.w * TEX, map.h * TEX);
+    const at = (tx: number, ty: number): void => void floor.set(3 * TEX + tx, 2 * TEX + ty, BLOOD);
+    for (let k = 0; k < 10; k++) at(10 + k, 20 + k);
+    for (const [tx, ty] of [[26, 14], [30, 40], [34, 22]] as const) at(tx, ty);
+    floor.fillRect(3 * TEX + 14, 2 * TEX + 34, 8, 8, BLOOD);
+    const count = (decals: FpDecals): { n: number; out: number; coreHoles: number } => {
+      const g = draw(map, camera, decals);
+      let n = 0;
+      let out = 0;
+      let coreHoles = 0;
+      for (let y = HORIZON_Y; y < FP_H; y++) {
+        for (let x = 0; x < FP_W; x++) {
+          const i = y * FP_W + x;
+          if (g.normal[i] !== NC_FLOOR) continue;
+          const w = unproject(x + 0.5, y + 0.5, g.depth[i]!, camera);
+          const tx = Math.floor(w.x * TEX);
+          const ty = Math.floor(w.y * TEX);
+          const set = floor.get(tx, ty) === BLOOD;
+          const isBlood = g.albedo.data[i] === BLOOD;
+          if (isBlood) n++;
+          if (isBlood && !set) out++;
+          // well inside the solid block (2 texels from its rim): always stained
+          const fx = w.x * TEX - 3 * TEX;
+          const fy = w.y * TEX - 2 * TEX;
+          if (fx > 16 && fx < 20 && fy > 36 && fy < 40 && !isBlood) coreHoles++;
+        }
+      }
+      return { n, out, coreHoles };
+    };
+    const hard = count({ floor });
+    const soft = count({ floor, soft: true });
+    expect(hard.n).toBeGreaterThan(200);
+    expect(soft.n).toBeLessThan(hard.n * 0.95);
+    expect(soft.n).toBeGreaterThan(hard.n * 0.4);
+    expect(soft.out).toBeLessThanOrEqual(hard.out);
+    expect(soft.coreHoles).toBe(0);
+    // the same pixels every time (the bite is a hash of the texel)
+    expect(count({ floor, soft: true })).toEqual(soft);
+  });
+
+  it('a decal set lies over the one `under` it: the live stain wins, the painted floor shows where there is none', () => {
+    const UNDER = PAL.stone[1]!;
+    const base = new PixelBuffer(map.w * TEX, map.h * TEX);
+    base.fillRect(3 * TEX, 2 * TEX, TEX, TEX, UNDER); // all of cell (3, 2)
+    const over = new PixelBuffer(map.w * TEX, map.h * TEX);
+    over.fillRect(3 * TEX, 2 * TEX + 16, TEX, 32, BLOOD); // a band across it
+    const g = draw(map, camera, { floor: over, under: { floor: base } });
+    let blood = 0;
+    let shadow = 0;
+    for (let y = HORIZON_Y; y < FP_H; y++) {
+      for (let x = 0; x < FP_W; x++) {
+        const i = y * FP_W + x;
+        if (g.normal[i] !== NC_FLOOR) continue;
+        const w = unproject(x + 0.5, y + 0.5, g.depth[i]!, camera);
+        if (w.x < 3.02 || w.x > 3.98 || w.y < 2.02 || w.y > 2.98) continue;
+        const band = w.y > 2.26 && w.y < 2.74;
+        const edge = Math.abs(w.y - 2.25) < 0.02 || Math.abs(w.y - 2.75) < 0.02;
+        if (edge) continue;
+        expect(g.albedo.data[i]).toBe(band ? BLOOD : UNDER);
+        if (band) blood++;
+        else shadow++;
+      }
+    }
+    expect(blood).toBeGreaterThan(50);
+    expect(shadow).toBeGreaterThan(50);
+    // walls the same
+    const face = new PixelBuffer(TEX, Math.round(1.25 * TEX));
+    face.fillRect(0, 0, TEX, 40, UNDER);
+    const live = new PixelBuffer(TEX, Math.round(1.25 * TEX));
+    live.fillRect(0, 10, TEX, 10, BLOOD);
+    const key = wallKey(5, 2, 'w');
+    const gw = draw(map, camera, { wall: new Map([[key, live]]), under: { wall: new Map([[key, face]]) } });
+    let wb = 0;
+    let wu = 0;
+    for (let i = 0; i < gw.albedo.data.length; i++) {
+      if (gw.normal[i] !== NC_WALL_W) continue;
+      if (gw.albedo.data[i] === BLOOD) wb++;
+      else if (gw.albedo.data[i] === UNDER) wu++;
+    }
+    expect(wb).toBeGreaterThan(50);
+    expect(wu).toBeGreaterThan(wb);
+  });
+
   it('floor decal: world texel (x·TEX, y·TEX) of the map-sized buffer covers the floor there', () => {
     const floor = new PixelBuffer(map.w * TEX, map.h * TEX);
     floor.fillRect(3 * TEX, 2 * TEX + 16, TEX, 32, BLOOD); // cell (3, 2), y 2.25 .. 2.75

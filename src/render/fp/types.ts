@@ -115,6 +115,18 @@ export type WallSide = 'n' | 's' | 'e' | 'w';
 export interface FpDecals {
   floor?: import('../pixel/buffer').PixelBuffer;
   wall?: Map<string, import('../pixel/buffer').PixelBuffer>;
+  /**
+   * These are stains (blood, ichor: the gore world's grids), not drawn marks: where a texel is seen magnified
+   * (close to the eye) the renderer works its exposed edges — corners rounded, sides bitten unevenly — so a splash
+   * has the irregular lip of a liquid instead of showing its texels as squares. Off for painted decals (a contact
+   * shadow, a rune), which are drawn texel-exactly.
+   */
+  soft?: boolean;
+  /**
+   * A second set under this one (same layout): where this set has nothing, the one under shows. The live gore of
+   * a fight lies over the room's own painted floor (seam shadows, old stains) without either being copied.
+   */
+  under?: FpDecals;
 }
 /** Key of a wall face decal: `${cx},${cy},${side}` (cx, cy = the solid cell). */
 export const wallKey = (cx: number, cy: number, side: WallSide): string => `${cx},${cy},${side}`;

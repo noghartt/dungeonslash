@@ -302,12 +302,17 @@ export class Stage {
     }
   }
 
-  /** The fx layer's gore frame: points, gib / mist billboards and the decals. */
+  /**
+   * The fx layer's gore frame: points, gib / mist billboards and the decals. The gore's stains lie OVER what the
+   * place painted on its floor and walls (seam shadows, footprints, old blood stay under them), and their edges
+   * are worked where they are seen close (`FpDecals.soft`).
+   */
   gore(g: GoreFrame, decals: FpDecals = g.decals): void {
     for (const p of g.points) this.points.push(p);
     // severed parts are game information: they keep the actor light floor (mist does not)
     for (const b of g.billboards) this.sprites.push({ sprite: b.sprite, x: b.x, y: b.y, z: b.z, dither: b.opacity, actor: b.kind === 'gib' });
-    this.decals = decals;
+    const under = this.decals && this.decals !== decals ? this.decals : undefined;
+    this.decals = { ...decals, soft: true, ...(under ? { under } : {}) };
   }
 
   /** The hero's own light for the stage's light value (none at 0). */
