@@ -14,22 +14,24 @@ import { isSolid, type FpCamera, type FpLightEx, type FpMap } from '../../fp/cor
 import { GoreWorld } from '../../fp/fx';
 import type { Scene, SceneContext } from '../../stage';
 import { GAME_H, GAME_W, gameFrame } from '../fp/frame';
+import { poolDecal } from '../fp/gore';
 import { placeFog, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
 
 const FRAME_MS = 1000 / 10;
 
 /**
  * The hero's own blood on the flags: a pool spreading from under the cheek for ~6 s. The gore setting decides how
- * much of it there is: none at `off` (the scene is the dark and the candle), a third at `reduced`.
+ * much of it there is (the scenes' one pool policy, ../fp/gore.ts): none at `off` (the scene is the dark and the
+ * candle), a small stain that does not grow at `reduced`.
  */
 export function deathPool(map: FpMap, cam: Pick<FpCamera, 'x' | 'y'>, level: GoreLevel): GoreWorld | null {
   if (level === 'off') return null;
-  const k = level === 'reduced' ? 0.35 : 1;
   const gore = new GoreWorld({ w: map.w, h: map.h }, (cx, cy) => isSolid(map, cx, cy), map.wallHeight, 91, { setting: level });
-  gore.addDecal(0, { surface: 'floor', x: cam.x + 0.55, y: cam.y + 0.12, material: 'blood', amount: Math.round(1500 * k), durationMs: 6000, jitter: 5 });
-  if (level === 'full') gore.addDecal(400, { surface: 'floor', x: cam.x + 0.9, y: cam.y - 0.2, material: 'blood', amount: 500, durationMs: 4000, jitter: 7 });
+  poolDecal(gore, level, 0, { x: cam.x + 0.55, y: cam.y + 0.12, material: 'blood', amount: 1500, durationMs: 6000 });
+  if (level === 'full') poolDecal(gore, level, 400, { x: cam.x + 0.9, y: cam.y - 0.2, material: 'blood', amount: 500, durationMs: 4000, jitter: 7 });
   return gore;
 }
+
 const BL = PAL.blood;
 
 export class DeathScene implements Scene {

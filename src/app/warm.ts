@@ -9,7 +9,7 @@ import { renderTitle } from '../render/env';
 import { relightIndexTable } from '../render/fp/core';
 import { paletteIndexLut, relightTable } from '../render/pixel/relight';
 import { gameFrame } from '../render/scenes/fp/frame';
-import { creatureWarmSteps, creaturesOf, dungeonName, heroWarmSteps, placeWarmSteps } from '../render/scenes/fp/warmup';
+import { creatureWarmSteps, creaturesOf, dungeonName, heroWarmSteps, placeWarmSteps, splitWarm, type WarmStep } from '../render/scenes/fp/warmup';
 import type { GameState } from '../sim/types';
 import type { LoadingJob, LoadingStep } from './loading';
 
@@ -39,13 +39,15 @@ export function bootJob(): LoadingJob | null {
 
 /**
  * The job for the dungeon level the state is in: null when there is no run or everything it needs was already
- * made this session. Calling it marks its steps as taken (ask once, run what you get).
+ * made this session. Calling it marks its steps as taken (ask once, run what you get). `steps` is what the first
+ * frames need (about a second: tools and tests wait on the screen behind it with short timeouts); `background`
+ * is everything else, made afterwards a few milliseconds per frame.
  */
 export function dungeonJob(state: GameState): LoadingJob | null {
   const run = state.run;
   if (!run) return null;
   const dungeon: DungeonId = run.dungeon;
-  const steps: LoadingStep[] = [];
+  const steps: WarmStep[] = [];
   if (!places.has(dungeon)) {
     places.add(dungeon);
     steps.push(...placeWarmSteps(dungeon, run.depth, run.seed >>> 0));
@@ -55,7 +57,7 @@ export function dungeonJob(state: GameState): LoadingJob | null {
     const key = `${hero.id}|${hero.origin}|${hero.inventory.equipment.mainHand?.baseId ?? ''}|${hero.inventory.equipment.offHand?.baseId ?? ''}`;
     if (!hands.has(key)) {
       hands.add(key);
-      steps.push(...heroWarmSteps(hero));
+      steps.push(...heroWarmSteps(hero, 'room', run.light), ...heroWarmSteps(hero, 'battle', run.light));
     }
   }
   for (const id of creaturesOf(dungeon, run.depth)) {
@@ -64,7 +66,9 @@ export function dungeonJob(state: GameState): LoadingJob | null {
     steps.push(...creatureWarmSteps(id));
   }
   if (steps.length === 0) return null;
-  return { title: `Descending into ${dungeonName(dungeon)}`, steps, seed: (run.seed + run.depth) >>> 0 };
+  // the loading screen waits for what the first frame needs; the rest is made behind the level map and the rooms
+  const { now, later } = splitWarm(steps);
+  return { title: `Descending into ${dungeonName(dungeon)}`, steps: now, background: later, seed: (run.seed + run.depth) >>> 0 };
 }
 
 /** Forget what was warmed (tests). */

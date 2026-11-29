@@ -11,7 +11,6 @@ import { VIEW_H, VIEW_W } from '../../../data/ids';
 import { PixelBuffer } from '../../pixel/buffer';
 import { createCanvas, ctx2d, putBuffer } from '../../pixel/canvas';
 import { FpRenderer, type FpFrameStats, type FpScene } from '../../fp/core';
-import type { ViewModelFrame } from '../../fp/viewmodels';
 
 export const GAME_W = VIEW_W;
 export const GAME_H = VIEW_H;
@@ -24,20 +23,18 @@ export const GAME_HORIZON = 172;
 export const COMPOSE_FPS = 15;
 export const COMPOSE_MS = 1000 / COMPOSE_FPS;
 
-/** The catalog's frame (view models are authored in it). */
-const BOX_W = 480;
-const BOX_H = 270;
-
 /**
- * Where a view-model frame authored in the 480 × 270 box goes in the game frame: hands hang from the bottom
- * corners, so the right hand moves with the right edge, the left hand stays on the left one, both drop to the
- * bottom edge.
+ * Outside a fight the view is framed a little lower in the screen: the prompt panel hangs in the upper half, the
+ * room's centrepiece stands on the floor just under it.
  */
-export function handOffset(frame: ViewModelFrame & { anchor?: 'bl' | 'br' | 'bc' }): readonly [number, number] {
-  const anchor = frame.anchor ?? (frame.x + frame.buf.w / 2 >= BOX_W / 2 ? 'br' : 'bl');
-  const dx = anchor === 'br' ? GAME_W - BOX_W : anchor === 'bc' ? Math.round((GAME_W - BOX_W) / 2) : 0;
-  return [dx, GAME_H - BOX_H];
-}
+export const ROOM_HORIZON = GAME_HORIZON + 14;
+/** Top row of the battle HUD's deck: what stands below it is covered. */
+export const BATTLE_DECK_TOP = 290;
+/**
+ * In a fight the hands are raised so glove and guard stand above the deck (the sleeve's cut edge stays hidden
+ * behind it) — but only so far: what is held must frame the enemy fan, not cover it.
+ */
+export const BATTLE_HANDS_LIFT = GAME_H - BATTLE_DECK_TOP - 30;
 
 export class GameFrame {
   readonly renderer = new FpRenderer(GAME_W, GAME_H);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOADING_FLAVOUR, loading, loadingActive, loadingProgress, onLoadingError, runLoading } from './loading';
+import { LOADING_FLAVOUR, backgroundPending, clearBackground, loading, loadingActive, loadingProgress, onLoadingError, runBackground, runLoading } from './loading';
 import type { LoadingClock, LoadingState } from './loading';
 
 /** A clock where every step costs `cost` ms and pauses are free. */
@@ -107,5 +107,60 @@ describe('runLoading', () => {
     const clock = fakeClock(1);
     await runLoading({ title: 'nothing', steps: [], minMs: 0 }, clock);
     expect(loading.peek()).toBeNull();
+  });
+
+  it('a job\'s background steps run after the screen closes, in order, in small slices', async () => {
+    const clock = fakeClock(2, 5);
+    const log: string[] = [];
+    const slices: number[] = [];
+    const mk = (name: string) => ({
+      label: name,
+      run: () => {
+        log.push(name);
+        if (name.startsWith('bg')) slices.push(clock.pauses);
+        clock.t += 2;
+      },
+    });
+    await runLoading({ title: 't', minMs: 0, steps: [mk('now1'), mk('now2')], background: [mk('bg1'), mk('bg2'), mk('bg3'), mk('bg4'), mk('bg5'), mk('bg6')] }, clock);
+    // the screen is down and the essentials are made; the backlog is still being worked off
+    expect(loading.peek()).toBeNull();
+    expect(log.slice(0, 2)).toEqual(['now1', 'now2']);
+    await runBackground([], clock);
+    expect(log).toEqual(['now1', 'now2', 'bg1', 'bg2', 'bg3', 'bg4', 'bg5', 'bg6']);
+    expect(backgroundPending()).toBe(0);
+    // six 2 ms steps under a 5 ms budget: more than one slice, with a pause between them
+    expect(new Set(slices).size).toBeGreaterThanOrEqual(2);
+  });
+
+  it('background work stands still while a loading screen is up, survives a throwing step and can be dropped', async () => {
+    const clock = fakeClock(1, 5);
+    const log: string[] = [];
+    const errors: unknown[] = [];
+    onLoadingError((e) => errors.push(e));
+    const bg = runBackground(
+      [
+        { label: 'a', run: () => log.push('a') },
+        {
+          label: 'boom',
+          run: () => {
+            throw new Error('boom');
+          },
+        },
+        { label: 'b', run: () => log.push(`b:${loading.peek() ? 'loading' : 'idle'}`) },
+      ],
+      clock,
+    );
+    const job = runLoading({ title: 'front', minMs: 0, steps: [{ label: 'x', run: () => log.push('x') }] }, clock);
+    await Promise.all([bg, job]);
+    onLoadingError(() => undefined);
+    expect(errors).toHaveLength(1);
+    expect(log).toContain('a');
+    expect(log).toContain('x');
+    // never made while the screen was up
+    expect(log.filter((l) => l.startsWith('b:'))).toEqual(['b:idle']);
+    void runBackground([{ label: 'never', run: () => log.push('never') }], clock);
+    clearBackground();
+    await runBackground([], clock);
+    expect(log).not.toContain('never');
   });
 });

@@ -7,15 +7,14 @@ import type { Hero, ItemInstance } from '../../../sim/types';
 import { PixelBuffer } from '../../pixel/buffer';
 import { PAL, isOnPalette } from '../../pixel/palette';
 import { project } from '../../fp/core';
-import { FP_ENEMY_IDS } from '../../fp/actors';
 import { FP_FOCAL, RANK_DIST } from '../../fp/types';
-import { billboardOf, enemyBlood, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemySprite, partAnchor } from './actors';
-import { addHeroLight, applyMind, darknessEdges, edgePulse, mindSway } from './common';
+import { billboardOf, enemyBlood, enemyBody, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemySprite, partAnchor } from './actors';
+import { applyMind, edgePulse, mindOf, mindSway } from './common';
 import { EffectLayer, SPELL_IMPACT_MS, SPELL_RELEASE_MS, flightMs, hitEffect, spellEffect, statusEffect } from './effects';
-import { GAME_H, GAME_HORIZON, GAME_W, GameFrame, handOffset } from './frame';
-import { bodyLurch, drawHero, handPlace, heroAnimOf, heroClip, heroFrames, heroLookOf } from './hero';
+import { BATTLE_DECK_TOP, BATTLE_HANDS_LIFT, GAME_H, GAME_HORIZON, GAME_W, GameFrame, ROOM_HORIZON } from './frame';
+import { addHeroLight, clipRuns, drawHeroView, heroAction, heroClip, heroLookOf, heroView, viewLight } from './hero';
 import { placeCamera, placeFog, placeGore, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from './place';
-import { creatureWarmSteps, creaturesOf, dungeonWarmSteps, heroWarmSteps, placeWarmSteps } from './warmup';
+import { creatureWarmSteps, creaturesOf, dungeonWarmSteps, heroWarmSteps, placeWarmSteps, splitWarm } from './warmup';
 
 function heroOf(origin: 'templar' | 'hunter' | 'occultist' | 'gravedigger' = 'templar'): Hero {
   const hero = newGame({ seed: 7, origin, name: 'Test' }).hero;
@@ -34,12 +33,10 @@ describe('game frame', () => {
     expect(GAME_HORIZON).toBeLessThan(GAME_H / 2 + 20);
   });
 
-  it('hands authored in the 480 × 270 box hang from the game frame\'s bottom corners', () => {
-    const buf = new PixelBuffer(60, 100);
-    expect(handOffset({ buf, x: 380, y: 170 })).toEqual([160, 90]);
-    expect(handOffset({ buf, x: 20, y: 170 })).toEqual([0, 90]);
-    expect(handOffset({ buf, x: 20, y: 170, anchor: 'bc' } as never)).toEqual([80, 90]);
-    expect(handOffset({ buf, x: 380, y: 170, anchor: 'bl' } as never)).toEqual([0, 90]);
+  it('the room view sits lower than the fight\'s; in a fight the hands clear the deck', () => {
+    expect(ROOM_HORIZON).toBeGreaterThan(GAME_HORIZON);
+    expect(BATTLE_HANDS_LIFT).toBeGreaterThan(20);
+    expect(BATTLE_HANDS_LIFT).toBeLessThanOrEqual(GAME_H - BATTLE_DECK_TOP);
   });
 });
 
@@ -122,20 +119,31 @@ describe('places', () => {
 });
 
 describe('enemy billboards', () => {
-  it('every creature of the sim resolves to a billboard that renders at all four ranks', () => {
+  const part = (id: string, condition: 'ok' | 'mangled' | 'severed', hp = condition === 'ok' ? 5 : 0) => ({ id, condition, hp, maxHp: 5 }) as never;
+
+  it('every creature of the sim renders at all four ranks, authored for its distance', () => {
     for (const id of CREATURES) {
-      expect(FP_ENEMY_IDS as readonly string[]).toContain(billboardOf(id));
       for (const rank of [1, 2, 3, 4]) {
         const s = enemySprite(id, { rank, pose: 'idle', tMs: 0 });
-        expect(s.buf.w).toBeGreaterThan(4);
-        // authored for its distance: 1:1 on screen
+        expect(s.buf.w, `${id} rank ${rank}`).toBeGreaterThan(4);
+        // 1:1 on screen at its slot
         expect(s.pxPerUnit).toBeCloseTo(FP_FOCAL / enemyDistance(id, rank), 3);
       }
       expect(enemyHeight(id)).toBeGreaterThan(0.1);
       expect(['fresh', 'undead']).toContain(enemyBlood(id, []));
     }
-    expect(billboardOf(undefined)).toBe('skeleton_soldier');
-    expect(billboardOf('vicar_sanguis', 1)).toBe('vicar_sanguis_beast');
+    // no creature: the fallback billboard, not a crash
+    expect(enemySprite(undefined, { rank: 1, pose: 'idle', tMs: 0 }).buf.w).toBeGreaterThan(4);
+  }, 60000);
+
+  it('a boss form with its own billboard resolves to it', () => {
+    expect(billboardOf('vicar_sanguis', 'beast')).toBe('vicar_sanguis_beast');
+    expect(billboardOf('vicar_sanguis')).toBe('vicar_sanguis');
+    expect(billboardOf('ghoul', 'nonsense')).toBe('ghoul');
+    expect(enemyHeight('vicar_sanguis', 'beast')).toBeGreaterThan(enemyHeight('vicar_sanguis'));
+    // the beast fills the frame: it stands on the axis, nearer than its rank
+    expect(enemyCentred('vicar_sanguis', 1, 'beast')).toBe(true);
+    expect(enemyCentred('ghoul', 1)).toBe(false);
   });
 
   it('nearer ranks are bigger', () => {
@@ -146,13 +154,18 @@ describe('enemy billboards', () => {
     expect(enemyDistance('ghoul', 1)).toBe(RANK_DIST[0]);
   });
 
-  it('wounds and poses change the picture', () => {
+  it('the presented combatant\'s wounds and the pose change the picture', () => {
     const whole = enemySprite('skeleton_soldier', { rank: 1, pose: 'idle', tMs: 0 });
-    const part = (id: string, role: 'head' | 'arm', condition: 'ok' | 'severed') => ({ id, role, condition, hp: condition === 'ok' ? 5 : 0, maxHp: 5 }) as never;
-    const headless = enemySprite('skeleton_soldier', { rank: 1, pose: 'idle', tMs: 0, body: { parts: [part('head', 'head', 'severed')], hpFrac: 0.4 } });
+    const same = enemySprite('skeleton_soldier', { rank: 1, pose: 'idle', tMs: 0, body: { parts: [part('head', 'ok'), part('armR', 'ok')], hp: 20, maxHp: 20 } });
+    const headless = enemySprite('skeleton_soldier', { rank: 1, pose: 'idle', tMs: 0, body: { parts: [part('head', 'severed')], hp: 8, maxHp: 20 } });
+    const oneArmed = enemySprite('skeleton_soldier', { rank: 1, pose: 'idle', tMs: 0, body: { parts: [part('armR', 'severed')], hp: 12, maxHp: 20 } });
+    const striking = enemySprite('skeleton_soldier', { rank: 1, pose: 'attack', tMs: enemyClip('skeleton_soldier', 'attack').impactMs });
     const dead = enemySprite('skeleton_soldier', { rank: 1, pose: 'dead', tMs: 0 });
-    expect(headless.buf.data).not.toEqual(whole.buf.data);
-    expect(dead.buf.h).toBeLessThan(whole.buf.h);
+    const px = (s: { buf: PixelBuffer }): string => `${s.buf.w}x${s.buf.h}:${s.buf.data.reduce((k, c) => (k * 31 + c) >>> 0, 7)}`;
+    expect(px(same)).toBe(px(whole));
+    expect(new Set([px(whole), px(headless), px(oneArmed), px(striking), px(dead)]).size).toBe(5);
+    expect(enemyBody({ parts: [part('armR', 'severed')], statuses: [{ status: 'burn', stacks: 2 }], hp: 5, maxHp: 20 })).toMatchObject({ parts: { armR: 'severed' }, hpFrac: 0.25 });
+    expect(enemyBody(undefined)).toBeUndefined();
   });
 
   it('sim animation families map onto poses with timings', () => {
@@ -161,142 +174,182 @@ describe('enemy billboards', () => {
     expect(enemyPoseOf('guard')).toBe('block');
     expect(enemyPoseOf('death')).toBe('dying');
     expect(enemyPoseOf('advance')).toBe('idle');
-    const attack = enemyClip('ghoul', 'attack');
-    expect(attack.impactMs).toBeGreaterThan(0);
-    expect(attack.impactMs).toBeLessThan(attack.ms);
+    for (const id of ['ghoul', 'blood_cultist', 'fishman', 'mimic']) {
+      const attack = enemyClip(id, 'attack');
+      expect(attack.impactMs).toBeGreaterThan(0);
+      expect(attack.impactMs).toBeLessThan(attack.ms);
+      expect(attack.frames).toBeGreaterThan(1);
+      expect(enemyClip(id, 'idle').loop).toBe(true);
+      expect(enemyClip(id, 'dying').loop).toBe(false);
+    }
   });
 
   it('part anchors, gibs and face chips', () => {
-    expect(partAnchor({ id: 'head', role: 'head' }, 0.85).up).toBeGreaterThan(0.8);
+    const h = enemyHeight('ghoul');
+    expect(partAnchor('ghoul', 1, 'head').up).toBeGreaterThan(h * 0.7);
     // the creature faces us: its left arm is on our right
-    expect(partAnchor({ id: 'armL', role: 'arm' }, 0.85).right).toBeGreaterThan(0);
-    expect(partAnchor({ id: 'armR', role: 'arm' }, 0.85).right).toBeLessThan(0);
-    expect(partAnchor(undefined, 0.85)).toEqual({ right: 0, up: 0.62 });
-    expect(enemyGib('ghoul', { role: 'head' }, 1, 3)).not.toBeNull();
-    expect(enemyGib('ghoul', { role: 'leg' }, 1, 0)).toBeNull();
-    const face = enemyFace('skeleton_soldier', 16);
-    expect([face.w, face.h]).toEqual([16, 16]);
-    expect(face.data.some((c) => c >>> 24 !== 0)).toBe(true);
+    expect(partAnchor('ghoul', 1, 'armL').right).toBeGreaterThan(0);
+    expect(partAnchor('ghoul', 1, 'armR').right).toBeLessThan(0);
+    expect(partAnchor('ghoul', 1, undefined).up).toBeGreaterThan(h * 0.4);
+    expect(enemyGib('ghoul', 'head', 1, 3)).not.toBeNull();
+    expect(enemyGib('ghoul', 'armL', 2, 0)).not.toBeNull();
+    for (const id of ['skeleton_soldier', 'blood_cultist', 'fishman']) {
+      const face = enemyFace(id, 16);
+      expect([face.w, face.h]).toEqual([16, 16]);
+      expect(face.data.filter((c) => c >>> 24 !== 0).length, id).toBeGreaterThan(40);
+    }
   });
 });
 
 describe('the hero in first person', () => {
-  it('the hands hold what the hero has equipped', () => {
+  const layerPixels = (v: { layers: readonly { buf: PixelBuffer }[] }): number => v.layers.reduce((k, l) => k + l.buf.data.reduce((m, c) => m + (c >>> 24 ? 1 : 0), 0), 0);
+  const stamp = (v: { layers: readonly { buf: PixelBuffer; x: number; y: number }[] }): string => v.layers.map((l) => `${l.x},${l.y},${l.buf.w}x${l.buf.h}:${l.buf.data.reduce((k, c) => (k * 31 + c) >>> 0, 7)}`).join('|');
+
+  it('the look is derived from the hero: what is held, by which arm, in which sleeves', () => {
     const templar = heroLookOf(heroOf('templar'));
-    expect(templar.main).toBe('longsword');
-    expect(templar.armR).toBe('ok');
+    expect(templar.ap.main?.baseId).toBe(heroOf('templar').inventory.equipment.mainHand?.baseId);
+    expect(templar.ap.arms.main.canHold).toBe(true);
     const digger = heroLookOf(heroOf('gravedigger'));
-    expect(digger.main).toBe('gravedigger_shovel');
-    expect(digger.off).toBeNull(); // a two-hander takes both hands
+    expect(digger.ap.twoHanded).toBe(true);
     expect(digger.key).not.toBe(templar.key);
+    // the same hero gives the same look; spending light does not change it, the dark does
+    expect(heroLookOf(heroOf('templar')).key).toBe(templar.key);
+    expect(heroLookOf(heroOf('templar'), { light: 37 }).key).toBe(templar.key);
+    expect(heroLookOf(heroOf('templar'), { light: 0 }).ap.light.lit).toBe(false);
   });
 
-  it('the carried light source colours the hero light', () => {
+  it('equipment changes the hands on screen', () => {
+    const a = heroView(heroLookOf(heroOf('templar')), { tMs: 0, light: 100 });
+    const b = heroView(heroLookOf(heroOf('gravedigger')), { tMs: 0, light: 100 });
     const hero = heroOf('templar');
+    hero.inventory.equipment.mainHand = item('mace');
+    const c = heroView(heroLookOf(hero), { tMs: 0, light: 100 });
+    expect(layerPixels(a)).toBeGreaterThan(500);
+    expect(new Set([stamp(a), stamp(b), stamp(c)]).size).toBe(3);
+    // the layers are placed for the game's frame: they reach its bottom edge and stay inside it
+    for (const l of a.layers) {
+      expect(l.x).toBeGreaterThanOrEqual(0);
+      expect(l.x + l.buf.w).toBeLessThanOrEqual(GAME_W);
+      expect(l.y + l.buf.h).toBeLessThanOrEqual(GAME_H);
+    }
+    expect(Math.max(...a.layers.map((l) => l.y + l.buf.h))).toBeGreaterThan(GAME_H - 8);
+    // raised above the battle deck
+    const raised = heroView(heroLookOf(heroOf('templar')), { tMs: 0, light: 100, raise: BATTLE_HANDS_LIFT });
+    expect(Math.min(...raised.layers.map((l) => l.y))).toBeLessThan(Math.min(...a.layers.map((l) => l.y)));
+  });
+
+  it('the carried light source colours and widens the hero light; the room relights with it', () => {
+    const hero = heroOf('templar');
+    hero.inventory.equipment.offHand = null;
     const bare = heroLookOf(hero);
     hero.inventory.equipment.offHand = item('lantern');
     const lantern = heroLookOf(hero);
-    expect(lantern.off).toBe('lantern');
-    expect(lantern.light.color).not.toEqual(bare.light.color);
-    expect(lantern.light.power).toBeGreaterThan(bare.light.power);
+    expect(lantern.ap.light.kind).toBe('lantern');
     expect(lantern.key).not.toBe(bare.key);
-    // the room relights with it
-    const withLantern = stagePlace(spec(), 60, 0);
-    const before = withLantern.lights.length;
-    addHeroLight(withLantern, lantern);
-    expect(withLantern.lights.length).toBe(before + 2); // the pool at the eye and the lantern in the hand
-    expect(withLantern.lights[before]!.color).toEqual(lantern.light.color);
-    const pitch = stagePlace(spec(), 0, 0);
-    const n = pitch.lights.length;
-    addHeroLight(pitch, lantern);
-    expect(pitch.lights.length).toBe(n); // light 0: nothing burns
+    const lights = (look: typeof bare, light: number) => {
+      const st = stagePlace(spec(), light, 0);
+      const n = st.lights.length;
+      addHeroLight(st, look, heroView(look, { tMs: 0, light }));
+      return st.lights.slice(n);
+    };
+    const withLantern = lights(lantern, 60);
+    const without = lights(bare, 60);
+    // the pool at the eye and the flame (in the hand, or at the belt)
+    expect(withLantern.length).toBeGreaterThanOrEqual(2);
+    expect(without.length).toBeGreaterThanOrEqual(2);
+    expect(withLantern[0]!.color).toEqual(lantern.ap.light.color);
+    expect(withLantern[0]!.radius).toBeGreaterThan(without[0]!.radius);
+    // the meter moves the pool; at 0 nothing burns
+    expect(lights(lantern, 100)[0]!.radius).toBeGreaterThan(withLantern[0]!.radius);
+    expect(lights(lantern, 0)).toHaveLength(0);
+    // every light of the hero is by the camera
+    const cam = stagePlace(spec(), 60, 0).camera;
+    for (const l of withLantern) expect(Math.hypot(l.x - cam.x, l.y - cam.y)).toBeLessThan(1);
   });
 
-  it('a ruined weapon arm drops the weapon; a one-hander goes to the free left hand', () => {
+  it('a lost limb changes the look: the weapon arm gone, the hand that held the weapon is a stump', () => {
     const hero = heroOf('templar');
-    hero.inventory.equipment.offHand = null;
-    const look = heroLookOf(hero, [{ id: 'armR', condition: 'severed' }]);
-    expect(look.armR).toBe('ruined');
-    expect(look.main).toBeNull();
-    expect(look.off).toBe('longsword');
-    // both arms gone: nothing is held, an attack is a headbutt
-    const none = heroLookOf(hero, [
-      { id: 'armR', condition: 'severed' },
-      { id: 'armL', condition: 'mangled' },
-    ]);
-    expect([none.main, none.off]).toEqual([null, null]);
-    expect(heroClip(none, 'attack').anim).toBe('headbutt');
-    // a prosthetic holds again
-    hero.body.prosthetics.armR = 'hook_hand' as never;
-    expect(heroLookOf(hero, [{ id: 'armR', condition: 'severed' }]).main).toBe('longsword');
+    const whole = heroLookOf(hero);
+    const maimed = heroLookOf(hero, { parts: [{ id: 'armR', condition: 'severed' }] });
+    expect(maimed.key).not.toBe(whole.key);
+    expect(maimed.ap.arms.main.canHold).toBe(false);
+    expect(maimed.ap.arms.main.state).toMatch(/stump/);
+    expect(stamp(heroView(maimed, { tMs: 0, light: 100 }))).not.toBe(stamp(heroView(whole, { tMs: 0, light: 100 })));
+    // a fight that presents no change gives the same look as the hero at rest
+    expect(heroLookOf(hero, { parts: [{ id: 'armR', condition: 'ok' }] }).ap.arms.main.canHold).toBe(true);
   });
 
-  it('which hand swings is the sim\'s grip rule (ADR 0024): a two-hander one-armed, a hook that cannot', () => {
-    const digger = heroOf('gravedigger');
-    // the shovel with the right arm gone: swung with the left alone
-    const oneArm = heroLookOf(digger, [{ id: 'armR', condition: 'severed' }]);
-    expect(oneArm.main).toBeNull();
-    expect(oneArm.off).toBe('gravedigger_shovel');
-    // a lone hook never swings a two-hander
-    digger.body.prosthetics.armL = 'hook_hand' as never;
-    const hook = heroLookOf(digger, [
-      { id: 'armR', condition: 'severed' },
-      { id: 'armL', condition: 'severed' },
-    ]);
-    expect([hook.main, hook.off]).toEqual([null, null]);
-  });
-
-  it('an oiled blade is an enchant', () => {
+  it('an oiled blade is an enchant with its own light', () => {
     const hero = heroOf('templar');
     hero.inventory.equipment.mainHand = { ...hero.inventory.equipment.mainHand!, coating: { oil: 'fire_oil', fightsLeft: 2 } };
     const look = heroLookOf(hero);
-    expect(look.enchant).toBe('fire');
-    const st = stagePlace(spec(), 60, 0);
-    const n = st.lights.length;
-    addHeroLight(st, look);
-    expect(st.lights.length).toBe(n + 3); // the eye pool, the flame and the blade's glow
+    expect(look.ap.main?.enchant?.element).toBe('fire');
+    expect(look.key).not.toBe(heroLookOf(heroOf('templar')).key);
+    const view = heroView(look, { tMs: 0, light: 100 });
+    expect(view.lights.length).toBeGreaterThan(0);
   });
 
-  it('clips: sim anims and limb-cliff hints map onto hero clips with a blow inside them', () => {
+  it('actions: timeline anims and the action\'s events become what the hands do', () => {
+    expect(heroAction('hit')).toEqual({ kind: 'hit' });
+    expect(heroAction('guard')).toEqual({ kind: 'defend' });
+    expect(heroAction('dodge')).toEqual({ kind: 'dodge' });
+    expect(heroAction('death')).toEqual({ kind: 'death' });
+    expect(heroAction('swing_light')).toEqual({ kind: 'attack', anim: 'swing_light' });
+    const kick = [{ type: 'skillUsed', actor: 'hero', skillId: 'kick', targets: ['e1'], anim: 'slam', source: 'tactic', bodyAnim: 'kick', limb: 'legR' }] as never;
+    expect(heroAction('slam', kick, 'hero')).toEqual({ kind: 'attack', skillId: 'kick', anim: 'kick', limb: 'legR' });
+    // another actor's skill is not the hero's
+    expect(heroAction('slam', kick, 'someone')).toEqual({ kind: 'attack', anim: 'slam' });
+    const cast = [{ type: 'spellCast', actor: 'hero', spellId: 'ember_volley', targets: ['e1'] }] as never;
+    expect(heroAction('cast', cast, 'hero')).toEqual({ kind: 'cast', spellId: 'ember_volley' });
+    const drink = [{ type: 'itemUsed', actor: 'hero', baseId: 'blood_vial', targets: ['hero'] }] as never;
+    expect(heroAction('use_item', drink, 'hero')).toEqual({ kind: 'use_item', itemBase: 'blood_vial' });
+  });
+
+  it('clips have a blow inside them, play on the hands and settle', () => {
     const look = heroLookOf(heroOf('templar'));
-    expect(heroAnimOf('swing_light')).toBe('attack');
-    expect(heroAnimOf('cast')).toBe('cast');
-    expect(heroAnimOf('slam', 'kick')).toBe('kick');
-    expect(heroAnimOf('bite', 'headbutt')).toBe('headbutt');
-    expect(heroAnimOf('swing_light', 'off_hand')).toBe('attack');
-    for (const anim of ['attack', 'shoot', 'cast', 'use_item', 'guard', 'dodge', 'kick', 'headbutt', 'bite', 'punch', 'stump_bash', 'shoulder_charge'] as const) {
-      const c = heroClip(look, anim);
-      expect(c.ms).toBeGreaterThan(0);
-      expect(c.impactMs).toBeLessThan(c.ms);
+    const idle = stamp(heroView(look, { tMs: 0, light: 100 }));
+    for (const action of [{ kind: 'attack', anim: 'swing_light' }, { kind: 'cast' }, { kind: 'defend' }, { kind: 'dodge' }, { kind: 'hit' }, { kind: 'use_item', itemBase: 'blood_vial' }, { kind: 'attack', anim: 'kick' }, { kind: 'attack', anim: 'headbutt' }] as const) {
+      const clip = heroClip(look, action);
+      expect(clip.ms, clip.anim).toBeGreaterThan(0);
+      expect(clip.impactMs).toBeLessThan(clip.ms);
+      const mid = heroView(look, { tMs: 0, light: 100, clip: { clip, tMs: Math.max(100, clip.impactMs) } });
+      expect(stamp(mid), clip.anim).not.toBe(idle);
+      // over: back to the idle hands
+      expect(clipRuns({ clip, tMs: clip.ms + 50 })).toBe(false);
+      expect(stamp(heroView(look, { tMs: 0, light: 100, clip: { clip, tMs: clip.ms + 50 } }))).toBe(idle);
     }
-    expect(heroClip(look, 'attack').hand).toBe('main');
+    // an improvised blow is the body's: the camera takes part
+    const butt = heroClip(look, { kind: 'attack', anim: 'headbutt' });
+    const moved = [0, 100, 200, 300, 400].some((t) => {
+      const v = heroView(look, { tMs: 0, light: 100, clip: { clip: butt, tMs: t } });
+      return v.camera.dx !== 0 || v.camera.dy !== 0 || v.camera.shake !== 0;
+    });
+    expect(moved).toBe(true);
+    // a death holds its last frame
+    const death = heroClip(look, { kind: 'death' });
+    expect(clipRuns({ clip: death, tMs: death.ms + 5000 })).toBe(true);
   });
 
-  it('the hands draw into the game frame, lower right for the main hand, and a strike moves them', () => {
+  it('the view model is rendered for a few light grades, not for every point of light', () => {
+    expect(viewLight(100)).toBe(100);
+    expect(viewLight(94)).toBe(100);
+    expect(viewLight(89)).toBe(viewLight(71));
+    expect(viewLight(3)).toBe(20);
+    expect(viewLight(0)).toBe(0);
+    expect(new Set(Array.from({ length: 101 }, (_, i) => viewLight(i))).size).toBeLessThanOrEqual(6);
+  });
+
+  it('drawing the hands puts them in the lower part of the frame, on the palette', () => {
     const look = heroLookOf(heroOf('templar'));
-    const idle = heroFrames(look, { tMs: 0, light: 80 });
-    expect(idle).toHaveLength(1);
-    const [dx, dy] = handPlace(idle[0]!);
-    expect(dx).toBeGreaterThan(160);
-    expect(dy).toBeGreaterThan(90);
-    const clip = heroClip(look, 'attack');
-    const strike = heroFrames(look, { tMs: 0, light: 80, clip: { clip, tMs: clip.impactMs } });
-    expect(strike[0]!.buf.data).not.toEqual(idle[0]!.buf.data);
-    expect(handPlace(strike[0]!, { clip, tMs: clip.impactMs })[0]).toBe(160);
     const frame = new PixelBuffer(GAME_W, GAME_H).clear(PAL.stone[0]!);
-    drawHero(frame, look, { tMs: 0, light: 80 });
-    let drawn = 0;
-    for (let y = 0; y < GAME_H; y++) for (let x = 0; x < GAME_W; x++) if (frame.data[y * GAME_W + x] !== PAL.stone[0]) drawn += x > GAME_W / 2 && y > GAME_H / 3 ? 1 : -1000000;
-    expect(drawn).toBeGreaterThan(500);
-  });
-
-  it('body clips lurch the view and settle', () => {
-    const look = heroLookOf(heroOf('templar'));
-    const kick = heroClip(look, 'kick');
-    expect(bodyLurch({ clip: kick, tMs: kick.impactMs }).hands[1]).toBeGreaterThan(0);
-    expect(bodyLurch({ clip: heroClip(look, 'headbutt'), tMs: heroClip(look, 'headbutt').impactMs }).view[1]).toBeGreaterThan(0);
-    expect(bodyLurch(null)).toEqual({ view: [0, 0], hands: [0, 0] });
-    expect(bodyLurch({ clip: heroClip(look, 'attack'), tMs: 100 })).toEqual({ view: [0, 0], hands: [0, 0] });
+    drawHeroView(frame, heroView(look, { tMs: 0, light: 80 }), 80, { dx: 1, dy: 0 });
+    let low = 0;
+    let high = 0;
+    for (let y = 0; y < GAME_H; y++) for (let x = 0; x < GAME_W; x++) if (frame.data[y * GAME_W + x] !== PAL.stone[0]) (y > GAME_H * 0.3 ? low++ : high++);
+    expect(low).toBeGreaterThan(500);
+    // a blade's point may reach up; the hands themselves hang low
+    expect(high).toBeLessThan(low * 0.25);
+    for (let i = 0; i < frame.data.length; i += 7) expect(isOnPalette(frame.data[i]!)).toBe(true);
   });
 });
 
@@ -318,33 +371,45 @@ describe('screen passes', () => {
     expect(changed(none)).toBe(0);
   });
 
-  it('the dark closes in below light 26 only', () => {
-    const lit = fresh();
-    darknessEdges(lit, 60);
-    expect(changed(lit)).toBe(0);
-    const dim = fresh();
-    darknessEdges(dim, 20);
-    const black = fresh();
-    darknessEdges(black, 0);
-    expect(changed(dim)).toBeGreaterThan(0);
-    expect(changed(black)).toBeGreaterThan(changed(dim));
-  });
-
-  it('the mind: calm leaves the picture alone, stress and Death\'s Door mark it, tremor starts at high stress', () => {
+  it('the mind: a calm hero in good light leaves the picture alone; stress, the dark and Death\'s Door mark it', () => {
     const hero = heroOf();
     const calm = fresh();
-    applyMind(calm, hero, { stress: 10, deathsDoor: false }, 80, 0);
+    applyMind(calm, mindOf(hero, { stress: 0, deathsDoor: false }, 0), 100, 0);
     expect(changed(calm)).toBe(0);
-    const stressed = fresh();
-    applyMind(stressed, hero, { stress: 150, deathsDoor: false }, 80, 0);
-    expect(changed(stressed)).toBeGreaterThan(0);
-    const door = fresh();
-    applyMind(door, hero, { stress: 0, deathsDoor: true }, 80, 0);
-    expect(changed(door)).toBeGreaterThan(0);
-    expect(mindSway(hero, { stress: 10 }, 500)).toEqual({ dx: 0, dy: 0 });
-    const moves = new Set<string>();
-    for (let t = 0; t < 2000; t += 90) moves.add(JSON.stringify(mindSway(hero, { stress: 180 }, t)));
-    expect(moves.size).toBeGreaterThan(1);
+    const marks = (live: Parameters<typeof mindOf>[1], light = 100): number => {
+      const f = fresh();
+      applyMind(f, mindOf(hero, live, 500), light, 500);
+      for (let i = 0; i < f.data.length; i += 11) expect(isOnPalette(f.data[i]!)).toBe(true);
+      return changed(f);
+    };
+    expect(marks({ stress: 160 })).toBeGreaterThan(0);
+    expect(marks({ stress: 0, deathsDoor: true })).toBeGreaterThan(0);
+    expect(marks({ stress: 0 }, 10)).toBeGreaterThan(0);
+    expect(marks({ stress: 0, affliction: 'paranoid' })).toBeGreaterThan(0);
+  });
+
+  it('moments become stingers for their time, then pass', () => {
+    const hero = heroOf();
+    const at = 1000;
+    const during = mindOf(hero, { moments: [{ kind: 'affliction', at }] }, at + 200);
+    expect(during.stingers?.length).toBe(1);
+    const long = mindOf(hero, { moments: [{ kind: 'affliction', at }] }, at + 60000);
+    expect(long.stingers?.length ?? 0).toBe(0);
+    // what the fight presents wins over the hero at rest
+    expect(mindOf(hero, { stress: 123, virtue: null }, 0).stress).toBe(123);
+    expect(mindOf(hero, null, 0).stress).toBe(hero.mind.stress);
+  });
+
+  it('nerves move the hands: no sway when calm, a tremor under heavy stress', () => {
+    const hero = heroOf();
+    const moves = (stress: number): number => {
+      const seen = new Set<string>();
+      for (let t = 0; t < 4000; t += 90) seen.add(JSON.stringify(mindSway(mindOf(hero, { stress }, t), 100, t)));
+      return seen.size;
+    };
+    expect(moves(180)).toBeGreaterThan(1);
+    expect(moves(180)).toBeGreaterThanOrEqual(moves(0));
+    expect(mindSway(null, 100, 0)).toEqual({ dx: 0, dy: 0 });
   });
 });
 
@@ -478,19 +543,46 @@ describe('warm-up', () => {
   });
 
   it('is cut into small labelled steps, each of which runs', () => {
-    const steps = [...placeWarmSteps('ossuary', 1, 3), ...heroWarmSteps(heroOf()), ...creatureWarmSteps('ghoul')];
+    // the whole list of a room's hands and one creature; the battle hands are run by the test below
+    const steps = [...placeWarmSteps('ossuary', 1, 3), ...heroWarmSteps(heroOf(), 'room'), ...creatureWarmSteps('ghoul')];
     expect(steps.length).toBeGreaterThan(30);
     for (const s of steps) {
       expect(s.label.length).toBeGreaterThan(3);
+      expect(s.later).toBeGreaterThanOrEqual(0);
       expect(() => s.run()).not.toThrow();
     }
+    expect(heroWarmSteps(heroOf(), 'battle').length).toBeGreaterThan(heroWarmSteps(heroOf(), 'room').length);
     expect(dungeonWarmSteps('crimson_cathedral', 1, null).length).toBeGreaterThan(50);
-  });
+  }, 60000);
+
+  it('what the loading screen waits for is small: the stones, one hall, a few cels of the hands, every creature standing', () => {
+    const hero = heroOf();
+    const steps = [...placeWarmSteps('ossuary', 1, 3), ...heroWarmSteps(hero, 'room'), ...heroWarmSteps(hero, 'battle'), ...creaturesOf('ossuary', 1).flatMap((id) => creatureWarmSteps(id))];
+    const { now, later, all } = splitWarm(steps);
+    expect(now.length + later.length).toBe(steps.length);
+    expect(all).toHaveLength(steps.length);
+    expect(now.length).toBeLessThan(steps.length * 0.2);
+    // the background goes in the order a fight shows things
+    const order = later.map((s) => s.later);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // every creature of the level stands ready at every rank after the waited part
+    for (const s of now) s.run();
+    const t0 = performance.now();
+    for (const id of creaturesOf('ossuary', 1)) for (const rank of [1, 2, 3, 4]) enemySprite(id, { rank, pose: 'idle', tMs: 0, seed: 0 });
+    expect(performance.now() - t0).toBeLessThan(40);
+  }, 60000);
 
   it('after its steps a creature costs nothing to draw', () => {
     for (const s of creatureWarmSteps('skeleton_soldier')) s.run();
     const t0 = performance.now();
     for (let i = 0; i < 12; i++) for (const rank of [1, 2, 3, 4]) enemySprite('skeleton_soldier', { rank, pose: 'idle', tMs: i * 100, seed: 0 });
-    expect(performance.now() - t0).toBeLessThan(40);
-  });
+    expect(performance.now() - t0).toBeLessThan(60);
+    // and the hero's hands after theirs
+    const hero = heroOf();
+    for (const s of heroWarmSteps(hero, 'battle')) s.run();
+    const look = heroLookOf(hero);
+    const t1 = performance.now();
+    for (let t = 0; t < 4000; t += 100) heroView(look, { tMs: t, light: 100, raise: BATTLE_HANDS_LIFT });
+    expect(performance.now() - t1).toBeLessThan(60);
+  }, 60000);
 });

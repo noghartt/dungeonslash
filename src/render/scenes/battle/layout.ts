@@ -10,7 +10,7 @@
  */
 import type { CombatSide } from '../../../sim/types';
 import { FP_FOCAL, RANK_DIST, RANK_LANE } from '../../fp/types';
-import { GAME_H, GAME_HORIZON, GAME_W } from '../fp/frame';
+import { BATTLE_DECK_TOP, GAME_H, GAME_HORIZON, GAME_W } from '../fp/frame';
 
 export const STAGE = {
   w: GAME_W,
@@ -19,12 +19,16 @@ export const STAGE = {
   floorY: Math.round(GAME_HORIZON + (0.5 * FP_FOCAL) / RANK_DIST[0]),
   /** HUD-safe strips: top 0..hudTop (turn order, light), bottom hudBottom..360 (deck) */
   hudTop: 16,
-  hudBottom: 290,
+  hudBottom: BATTLE_DECK_TOP,
   horizon: GAME_HORIZON,
 } as const;
 
-/** Where an ally of the hero (a summon) stands: close by on the left, at the edge of the view. */
-export const ALLY_SPOT = { dist: 1.25, lane: -0.92 } as const;
+/**
+ * Where an ally of the hero (the bone thrall, drawn from behind) stands: close in front, left of the view axis
+ * (fp/actors/extra `THRALL_STANCE`; the numbers are repeated here so the HUD's layout stays free of art imports,
+ * and a test holds them equal).
+ */
+export const ALLY_SPOT = { dist: 1.15, lane: -0.38 } as const;
 /** A melee attacker steps this near to the camera to strike (cells). */
 export const STRIKE_DIST = 1.05;
 

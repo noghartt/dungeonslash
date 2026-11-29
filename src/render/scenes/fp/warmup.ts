@@ -10,29 +10,29 @@ import { getDungeon } from '../../../data/dungeons';
 import type { DungeonId, RoomType } from '../../../data/ids';
 import type { Hero } from '../../../sim/types';
 import { cathedralTex, ossuaryTex } from '../../fp/scenes/assets';
-import { enemyFace, enemyGib, enemySprite, type EnemyPose } from './actors';
-import { gameFrame } from './frame';
-import { heroFrames, heroLookOf, type HeroAnim, heroClip } from './hero';
+import { enemyClip, enemyFace, enemyGib, enemySprite, type EnemyPose } from './actors';
+import { BATTLE_HANDS_LIFT, ROOM_HORIZON, gameFrame } from './frame';
+import { heroClip, heroLookOf, heroView, type HeroAction } from './hero';
 import { placeFog, stagePlace, type PlaceSpec } from './place';
 
 export interface WarmStep {
   /** what the loading screen says while it runs */
   label: string;
   run(): void;
+  /**
+   * 0 = needed for the first frame after the loading screen (the stones, a hall, the hands at rest, every
+   * creature standing): the loading screen waits for these. Higher = made in the background afterwards, in this
+   * order (what a fight shows first comes first); anything not made in time is made when first shown.
+   */
+  later: number;
 }
 
-const POSES: readonly EnemyPose[] = ['idle', 'hit', 'attack', 'cast', 'block', 'dodge', 'dying', 'dead'];
-/** frames of a pose worth having ready (10 fps cels) */
-const FRAMES: Record<EnemyPose, readonly number[]> = {
-  idle: [0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100],
-  hit: [0, 100, 200, 300],
-  attack: [0, 200, 400, 600],
-  cast: [0, 300, 600],
-  block: [0, 200],
-  dodge: [0, 200],
-  dying: [0, 300, 600],
-  dead: [0],
-};
+/**
+ * Poses made ahead of time, every cel of each at every rank, in the order a fight shows them. The rarer poses
+ * (cast, block, dodge) and every wounded variant are made when first shown (a wound has too many combinations to
+ * make ahead, and its first frame comes with a hit-stop anyway).
+ */
+const POSES: readonly EnemyPose[] = ['idle', 'hit', 'attack', 'dying', 'dead'];
 
 const NAMES: Record<DungeonId, string> = { ossuary: 'the Ossuary', crimson_cathedral: 'the Crimson Cathedral', drowned_abbey: 'the Drowned Abbey' };
 
@@ -60,29 +60,37 @@ export function creaturesOf(dungeon: DungeonId, depth: number): string[] {
 /** Every pose of one creature at the four rank sizes, its gibs and its face chips. */
 export function creatureWarmSteps(id: string): WarmStep[] {
   const steps: WarmStep[] = [];
-  for (const rank of [1, 2, 3, 4]) {
-    for (const pose of POSES) {
-      steps.push({
-        label: `Waking the ${pretty(id)}`,
-        run: () => {
-          for (const tMs of FRAMES[pose]) enemySprite(id, { rank, pose, tMs, seed: 0 });
-        },
-      });
-    }
-    steps.push({
-      label: `Sharpening the ${pretty(id)}`,
-      run: () => {
-        for (const role of ['head', 'arm'] as const) for (let rot = 0; rot < 8; rot++) enemyGib(id, { role }, rank, rot);
-      },
-    });
-  }
-  // a boss has a second form
+  const label = `Waking the ${pretty(id)}`;
+  // standing at every rank, its first cel and its face: what the first frame of a fight needs
+  for (const rank of [1, 2, 3, 4]) steps.push({ label, later: 0, run: () => void enemySprite(id, { rank, pose: 'idle', tMs: 0, seed: 0 }) });
   steps.push({
-    label: `Waking the ${pretty(id)}`,
+    label,
+    later: 0,
     run: () => {
-      for (const rank of [1, 2]) enemySprite(id, { rank, pose: 'idle', tMs: 0, body: { parts: [], hpFrac: 1, form: 1 }, seed: 0 });
       enemyFace(id, 16);
       enemyFace(id, 24);
+    },
+  });
+  POSES.forEach((pose, k) => {
+    const frames = Math.max(1, enemyClip(id, pose).frames);
+    for (const rank of [1, 2, 3, 4]) {
+      // two cels per step: a rank-1 cel of a big creature costs several milliseconds
+      for (let f0 = pose === 'idle' ? 1 : 0; f0 < frames; f0 += 2) {
+        steps.push({
+          label,
+          later: 1 + k,
+          run: () => {
+            for (let f = f0; f < Math.min(frames, f0 + 2); f++) enemySprite(id, { rank, pose, tMs: f * 100, seed: 0 });
+          },
+        });
+      }
+    }
+  });
+  steps.push({
+    label: `Sharpening the ${pretty(id)}`,
+    later: 1 + POSES.length,
+    run: () => {
+      for (const part of ['head', 'armL']) for (let rot = 0; rot < 8; rot += 2) enemyGib(id, part, 1, rot);
     },
   });
   return steps;
@@ -94,16 +102,18 @@ const ROOMS: readonly RoomType[] = ['combat', 'treasure', 'shrine', 'rest', 'cur
 export function placeWarmSteps(dungeon: DungeonId, depth: number, seed: number): WarmStep[] {
   const stones: WarmStep = {
     label: `Raising the stones of ${NAMES[dungeon]}`,
+    later: 0,
     run: () => {
       if (dungeon === 'crimson_cathedral') cathedralTex();
       else ossuaryTex();
     },
   };
-  const halls = ROOMS.map((roomType, i) => ({
+  const halls = ROOMS.map((roomType, i): WarmStep => ({
     label: `Lighting the halls of ${NAMES[dungeon]}`,
+    // one hall through the renderer now (it compiles the map and the light tables); the others while you walk
+    later: i === 0 ? 0 : 2,
     run: () => {
-      const spec: PlaceSpec = { dungeon, roomType, depth, variant: 0, seed: (seed + i * 7919) >>> 0 };
-      // staging makes the dressing at its distances; one frame through the renderer compiles the map and its tables
+      const spec: PlaceSpec = { dungeon, roomType, depth, variant: 0, seed: (seed + i * 7919) >>> 0, lane: roomType === 'combat' || roomType === 'boss' };
       const st = stagePlace(spec, 80, 0);
       if (i === 0) gameFrame().render(st.scene(placeFog(spec)));
     },
@@ -111,35 +121,51 @@ export function placeWarmSteps(dungeon: DungeonId, depth: number, seed: number):
   return [stones, ...halls];
 }
 
-const HERO_ANIMS: readonly HeroAnim[] = ['attack', 'shoot', 'cast', 'use_item', 'guard'];
+/** How many cels of the hands at rest the loading screen waits for (the rest of the 4 s loop follows behind it). */
+const HANDS_NOW = 6;
 
-/** The hero's hands: the idle sway and every clip of what they hold. */
-export function heroWarmSteps(hero: Hero): WarmStep[] {
+/**
+ * The hero's hands: the idle sway and the clips a fight opens with, in the frames the scenes ask for (raised
+ * above the deck in a fight, as they hang in a room). One cel per step: a cel costs tens of milliseconds.
+ */
+export function heroWarmSteps(hero: Hero, where: 'room' | 'battle' = 'battle', light = 100): WarmStep[] {
   const look = heroLookOf(hero);
-  const steps: WarmStep[] = [
-    {
-      label: 'Steadying your hands',
-      run: () => {
-        for (let t = 0; t < 2400; t += 100) heroFrames(look, { tMs: t, light: 80 });
-      },
-    },
-  ];
-  for (const anim of HERO_ANIMS) {
-    steps.push({
-      label: 'Steadying your hands',
-      run: () => {
-        const clip = heroClip(look, anim);
-        for (let t = 0; t < clip.ms; t += 100) heroFrames(look, { tMs: 0, light: 80, clip: { clip, tMs: t } });
-      },
-    });
-  }
+  const raise = where === 'battle' ? BATTLE_HANDS_LIFT : 0;
+  const horizon = where === 'battle' ? undefined : ROOM_HORIZON;
+  const steps: WarmStep[] = [];
+  // a room only ever shows the hands at rest and flinching
+  const actions: readonly HeroAction[] = where === 'room' ? [{ kind: 'idle' }, { kind: 'hit' }] : [{ kind: 'idle' }, { kind: 'attack', anim: 'swing_light' }, { kind: 'hit' }, { kind: 'defend' }, { kind: 'dodge' }, { kind: 'cast' }, { kind: 'use_item' }];
+  const seen = new Set<string>();
+  actions.forEach((action, k) => {
+    const clip = heroClip(look, action);
+    if (seen.has(clip.anim)) return;
+    seen.add(clip.anim);
+    const ms = clip.loop ? 4000 : clip.ms;
+    for (let t = 0; t < ms; t += 100) {
+      steps.push({
+        label: 'Steadying your hands',
+        later: clip.loop ? (t < HANDS_NOW * 100 && where === 'room' ? 0 : where === 'room' ? 1 : 2) : 2 + k,
+        run: () => {
+          if (clip.loop) heroView(look, { tMs: t, light, raise, ...(horizon !== undefined ? { horizon } : {}) });
+          else heroView(look, { tMs: 0, light, clip: { clip, tMs: t }, raise, ...(horizon !== undefined ? { horizon } : {}) });
+        },
+      });
+    }
+  });
   return steps;
 }
 
-/** Every step of entering a level of a dungeon, in the order a player would meet the art. */
+/** Every step of entering a level of a dungeon: what must be there first, then the rest in the order a player meets it. */
 export function dungeonWarmSteps(dungeon: DungeonId, depth: number, hero: Hero | null, seed = 1): WarmStep[] {
   const steps: WarmStep[] = [...placeWarmSteps(dungeon, depth, seed)];
-  if (hero) steps.push(...heroWarmSteps(hero));
+  if (hero) steps.push(...heroWarmSteps(hero, 'room'), ...heroWarmSteps(hero, 'battle'));
   for (const id of creaturesOf(dungeon, depth)) steps.push(...creatureWarmSteps(id));
-  return steps;
+  return splitWarm(steps).all;
+}
+
+/** Split steps into what the loading screen waits for and what follows in the background, each in order. */
+export function splitWarm(steps: readonly WarmStep[]): { now: WarmStep[]; later: WarmStep[]; all: WarmStep[] } {
+  const now = steps.filter((s) => s.later === 0);
+  const later = steps.filter((s) => s.later > 0).sort((a, b) => a.later - b.later);
+  return { now, later, all: [...now, ...later] };
 }

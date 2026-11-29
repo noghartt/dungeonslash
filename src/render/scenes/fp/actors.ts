@@ -1,108 +1,90 @@
 /**
  * Enemy billboards for the game's first-person fight, by SIM creature.
  *
- * ADAPTER. The battle scene asks for "this combatant, at this rank, in this pose, with these wounds"; behind it
- * sits the registry of fp/actors. Today that is the legacy `renderFpEnemy(id, { rank, state })` (six states, seven
- * creatures): poses and wounds are folded onto those states and creatures without a billboard borrow the nearest
- * one. When the registry's `renderFpActor(id, { rank, pose, tMs, body })` lands (board #24 / #32) only the bodies
- * of `enemySprite`, `enemyClip` and `billboardOf` change.
+ * ADAPTER over the registry of fp/actors (`renderFpActor(id, { rank, pose, tMs, body, form })`, `fpActorClip`,
+ * `fpBodyFromCombatant`, anchors, gibs): the battle scene asks for "this combatant, at this battle rank, in this
+ * pose, as wounded as the fight presents it", in the sim's terms (rank 1..4, sim part ids, the combatant's own
+ * parts / eyes / statuses). Which creature has art of its own and which borrows a billboard is the registry's
+ * business.
  */
-import type { CreaturePartId, PartRole } from '../../../data/ids';
+import type { CreaturePartId, EyeId, EyeState } from '../../../data/ids';
 import type { PartCondition } from '../../../sim/types';
 import { FP_FOCAL, RANK_DIST, type FpSprite } from '../../fp/types';
-import { fpEnemyBlood, fpEnemyDistance, fpEnemyHeight, isFpEnemy, renderFpEnemy, renderFpGib, type FpEnemyId, type FpEnemyState, type FpRank } from '../../fp/actors';
+import {
+  fpActorClip,
+  fpBodyFromCombatant,
+  fpEnemyAnchor,
+  fpEnemyBlood,
+  fpEnemyDistance,
+  fpEnemyHeight,
+  isFpEnemy,
+  renderFpActor,
+  renderFpGib,
+  type FpActorPose,
+  type FpBodyState,
+  type FpEnemyId,
+  type FpRank,
+} from '../../fp/actors';
+import { THRALL_STANCE } from '../../fp/actors/extra';
 
-export type EnemyPose = 'idle' | 'attack' | 'cast' | 'hit' | 'block' | 'dodge' | 'dying' | 'dead';
+export type EnemyPose = FpActorPose;
 
-/** What the scene knows about a body, straight from the presented combatant. */
+/** What the scene knows about a body: the presented combatant's own fields. */
 export interface EnemyBody {
-  parts: readonly { id: CreaturePartId; role: PartRole; condition: PartCondition; hp: number; maxHp: number }[];
-  eyes?: Partial<Record<string, string>>;
-  statuses?: readonly string[];
-  hpFrac: number;
-  /** boss form index (combatant.phase + 1; 0 = first form) */
-  form?: number;
-  elite?: boolean;
+  parts: readonly { id: CreaturePartId; condition: PartCondition; hp: number; maxHp: number }[];
+  eyes?: Partial<Record<EyeId, EyeState>>;
+  statuses?: readonly { status: string; severity?: string; stacks?: number }[];
+  hp?: number;
+  maxHp?: number;
 }
 
-/** Creatures that have no first-person billboard yet stand in as the nearest one that has. */
-const STAND_IN: Record<string, FpEnemyId> = {
-  skeleton_archer: 'skeleton_soldier',
-  crypt_acolyte: 'blood_cultist',
-  grave_knight: 'executioner',
-  bone_warden: 'executioner',
-  rat_mother: 'bone_rat_swarm',
-  choir_of_teeth: 'ghoul',
-  flagellant_zealot: 'blood_cultist',
-  beast_hound: 'ghoul',
-  crimson_priest: 'blood_cultist',
-  vampire_thrall: 'ghoul',
-  bleeding_saint: 'vicar_sanguis',
-  red_bride: 'vicar_sanguis',
-  drowned_monk: 'blood_cultist',
-  fishman: 'ghoul',
-  eel_horror: 'bone_rat_swarm',
-  abyssal_priest: 'blood_cultist',
-  tidebound_abbess: 'vicar_sanguis',
-  mimic: 'ghoul',
-  summoned_bone_thrall: 'skeleton_soldier',
-};
+const FALLBACK = 'skeleton_soldier';
 
-/** The billboard a creature is drawn with. */
-export function billboardOf(defId: string | undefined, form = 0): FpEnemyId {
-  if (defId === 'vicar_sanguis' && form >= 1) return 'vicar_sanguis_beast';
-  if (defId && isFpEnemy(defId)) return defId;
-  return (defId && STAND_IN[defId]) || 'skeleton_soldier';
+/**
+ * The registry id a creature is drawn by. A boss form with a billboard of its own (`vicar_sanguis` in its `beast`
+ * form is `vicar_sanguis_beast`: another height, another distance) resolves to that id.
+ */
+export function billboardOf(defId: string | undefined, form?: string): FpEnemyId {
+  if (defId && form && isFpEnemy(`${defId}_${form}`)) return `${defId}_${form}` as FpEnemyId;
+  return (defId ?? FALLBACK) as FpEnemyId;
 }
 
 const rankIndex = (rank: number): FpRank => Math.max(0, Math.min(3, Math.round(rank) - 1)) as FpRank;
 
-function legacyState(pose: EnemyPose, body: EnemyBody | undefined): FpEnemyState {
-  if (pose === 'dead') return 'dead';
-  if (pose === 'hit') return 'hit';
-  if (body) {
-    if (body.parts.some((p) => p.role === 'head' && p.condition === 'severed')) return 'decapitated';
-    if (body.parts.some((p) => p.role === 'arm' && p.condition === 'severed')) return 'severed_arm';
-    if (body.eyes && Object.values(body.eyes).some((e) => e === 'lost')) return 'eye_gouged';
-  }
-  return 'idle';
+/** The visible damage of a presented combatant (pure; the registry's own mapping from sim parts and statuses). */
+export function enemyBody(body: EnemyBody | undefined): FpBodyState | undefined {
+  return body ? fpBodyFromCombatant(body) : undefined;
 }
 
 export interface EnemySpriteOptions {
   /** battle rank 1..4 */
   rank: number;
   pose: EnemyPose;
-  /** ms since the pose began (idle: ambient time) */
+  /** ms since the pose began (idle / block: free-running loop time) */
   tMs: number;
   body?: EnemyBody;
+  /** boss phase form (the combatant's `form`) */
+  form?: string;
   seed?: number;
 }
 
 export function enemySprite(defId: string | undefined, o: EnemySpriteOptions): FpSprite {
-  const id = billboardOf(defId, o.body?.form);
-  const state = o.pose === 'dying' ? (o.tMs < 260 ? 'hit' : 'dead') : legacyState(o.pose, o.body);
-  return renderFpEnemy(id, { rank: rankIndex(o.rank), state, tMs: o.tMs, seed: o.seed ?? 0 });
+  const body = enemyBody(o.body);
+  return renderFpActor(billboardOf(defId, o.form), { rank: rankIndex(o.rank), pose: o.pose, tMs: o.tMs, ...(body ? { body } : {}), ...(o.form ? { form: o.form } : {}), seed: o.seed ?? 0 });
 }
 
 export interface EnemyClip {
   ms: number;
   /** ms to the blow / release (0: none) */
   impactMs: number;
+  /** stepped frames (10 fps cels) */
+  frames: number;
+  loop: boolean;
 }
 
-const CLIPS: Record<EnemyPose, EnemyClip> = {
-  idle: { ms: 1200, impactMs: 0 },
-  attack: { ms: 760, impactMs: 380 },
-  cast: { ms: 900, impactMs: 540 },
-  hit: { ms: 420, impactMs: 0 },
-  block: { ms: 480, impactMs: 160 },
-  dodge: { ms: 420, impactMs: 0 },
-  dying: { ms: 800, impactMs: 260 },
-  dead: { ms: 0, impactMs: 0 },
-};
-
-export function enemyClip(_defId: string | undefined, pose: EnemyPose): EnemyClip {
-  return CLIPS[pose];
+export function enemyClip(defId: string | undefined, pose: EnemyPose, form?: string): EnemyClip {
+  const c = fpActorClip(billboardOf(defId, form), pose);
+  return { ms: c.ms, impactMs: c.impactMs ?? c.releaseMs ?? 0, frames: c.frames ?? Math.max(1, Math.round(c.ms / 100)), loop: c.loop ?? (pose === 'idle' || pose === 'block') };
 }
 
 /** Sim animation families → the enemy's pose. */
@@ -137,76 +119,76 @@ export function enemyPoseOf(anim: string): EnemyPose {
 }
 
 /** Standing height (world units). */
-export function enemyHeight(defId: string | undefined, form = 0): number {
+export function enemyHeight(defId: string | undefined, form?: string): number {
   return fpEnemyHeight(billboardOf(defId, form));
 }
 
-/** Distance the billboard of a rank is authored for (size-2 bosses stand nearer than their rank says). */
-export function enemyDistance(defId: string | undefined, rank: number, form = 0): number {
-  return fpEnemyDistance(billboardOf(defId, form), rankIndex(rank));
+const distances = new Map<string, number>();
+
+/**
+ * Distance the billboard of a rank is authored for (size-2 bosses stand nearer than their rank says). Read off
+ * the billboard itself — it draws 1:1 exactly where its `pxPerUnit` says — so the scene and the art cannot disagree.
+ */
+export function enemyDistance(defId: string | undefined, rank: number, form?: string): number {
+  const id = billboardOf(defId, form);
+  const r = rankIndex(rank);
+  const key = `${id}|${form ?? ''}|${r}`;
+  let d = distances.get(key);
+  if (d === undefined) {
+    let ppu = 0;
+    try {
+      ppu = renderFpActor(id, { rank: r, pose: 'idle', tMs: 0, ...(form ? { form } : {}), seed: 0 }).pxPerUnit;
+    } catch {
+      ppu = 0;
+    }
+    d = ppu > 0 ? Math.round((FP_FOCAL / ppu) * 1000) / 1000 : fpEnemyDistance(id, r);
+    distances.set(key, d);
+  }
+  return d;
 }
 
 /** Does the creature stand on the hall's axis (a size-2 boss fills the frame) instead of its rank's lane? */
-export function enemyCentred(defId: string | undefined, rank: number, form = 0): boolean {
+export function enemyCentred(defId: string | undefined, rank: number, form?: string): boolean {
   return enemyDistance(defId, rank, form) !== RANK_DIST[rankIndex(rank)];
 }
 
-export function enemyBlood(defId: string | undefined, tags: readonly string[] = []): 'fresh' | 'undead' {
-  if (defId && isFpEnemy(defId)) return fpEnemyBlood(defId);
-  if (defId === 'ghoul' || defId === 'vampire_thrall') return 'fresh';
-  return tags.includes('undead') || tags.includes('construct') ? 'undead' : 'fresh';
+export function enemyBlood(defId: string | undefined, _tags: readonly string[] = [], form?: string): 'fresh' | 'undead' {
+  return fpEnemyBlood(billboardOf(defId, form));
 }
 
 /** Sprite pixels per world unit at a rank. */
-export function enemyPxPerUnit(defId: string | undefined, rank: number, form = 0): number {
+export function enemyPxPerUnit(defId: string | undefined, rank: number, form?: string): number {
   return FP_FOCAL / enemyDistance(defId, rank, form);
 }
 
 /**
- * Where a body part is on the standing figure, from the feet: `right` in world units (+ = the viewer's right) and
- * `up` as a fraction of the standing height. Blood leaves from there, numbers pop there.
+ * Where a body part is on the standing figure, in world units from the feet: `right` (+ = the viewer's right)
+ * and `up`. Blood leaves from there, numbers pop there. No part: the chest.
  */
-export function partAnchor(part: { id: string; role: PartRole } | undefined, height: number): { right: number; up: number } {
-  if (!part) return { right: 0, up: 0.62 };
-  const left = /L$|Left|_l$/.test(part.id);
-  const side = left ? 1 : /R$|Right|_r$/.test(part.id) ? -1 : 0; // the creature faces us: its left is our right
-  switch (part.role) {
-    case 'head':
-      return { right: 0, up: 0.9 };
-    case 'torso':
-    case 'mass':
-      return { right: 0, up: 0.6 };
-    case 'arm':
-      return { right: side * 0.24 * height, up: 0.66 };
-    case 'leg':
-      return { right: side * 0.1 * height, up: 0.24 };
-    case 'tail':
-      return { right: 0.2 * height, up: 0.2 };
-    case 'wing':
-      return { right: side * 0.34 * height, up: 0.8 };
-    default:
-      return { right: 0, up: 0.5 };
-  }
+export function partAnchor(defId: string | undefined, rank: number, part: string | undefined, form?: string): { right: number; up: number } {
+  return fpEnemyAnchor(billboardOf(defId, form), rankIndex(rank), (part ?? 'torso') as CreaturePartId);
 }
 
 /** A severed part to throw (origin at its centre), or null when the creature has no such gib. */
-export function enemyGib(defId: string | undefined, part: { role: PartRole } | undefined, rank: number, rot: number, form = 0): FpSprite | null {
-  const role = part?.role;
-  if (role !== 'head' && role !== 'arm') return null;
+export function enemyGib(defId: string | undefined, part: string, rank: number, rot: number, form?: string): FpSprite | null {
   try {
-    return renderFpGib(billboardOf(defId, form), role, rankIndex(rank), rot);
+    const s = renderFpGib(billboardOf(defId, form), part as CreaturePartId, rankIndex(rank), rot);
+    return s.buf.w > 1 ? s : null;
   } catch {
     return null;
   }
 }
 
 /** A 16 × 16 or 24 × 24 crop around the head of the creature's standing figure (turn order, plates). */
-export function enemyFace(defId: string | undefined, size: number, form = 0): FpSprite['buf'] {
+export function enemyFace(defId: string | undefined, size: number, form?: string): FpSprite['buf'] {
   // the far rank's figure is ~65 px tall: its head fills a 16 px chip the way the side view's did
   const id = billboardOf(defId, form);
-  const s = renderFpEnemy(id, { rank: 3, state: 'idle', tMs: 0, seed: 0 });
-  const h = fpEnemyHeight(id) * s.pxPerUnit;
-  const cx = s.ox;
-  const cy = Math.round(s.oy - h * 0.88);
+  const s = renderFpActor(id, { rank: 3, pose: 'idle', tMs: 0, ...(form ? { form } : {}), seed: 0 });
+  const head = fpEnemyAnchor(id, 3, 'head');
+  const cx = s.ox + head.right * s.pxPerUnit;
+  const cy = s.oy - head.up * s.pxPerUnit + size * 0.08;
   return s.buf.crop(Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
 }
+
+/** Where an ally of the hero (the bone thrall, drawn from behind) stands: close in front, left of the view axis. */
+export const ALLY_STANCE = THRALL_STANCE;

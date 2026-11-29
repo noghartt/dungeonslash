@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FP_FOCAL, RANK_DIST, RANK_LANE } from '../../fp/types';
+import { ALLY_STANCE } from '../fp/actors';
 import { GAME_HORIZON, GAME_W } from '../fp/frame';
 import { ALLY_SPOT, STAGE, heightOnScreen, platePosition, slotSpot, slotX, slotY } from './layout';
 
@@ -33,7 +34,8 @@ describe('first-person battle layout', () => {
   it("the hero's side (a summon) stands close by on the left", () => {
     const ally = { side: 'hero' as const, rank: 1, size: 1 as const };
     expect(slotSpot(ally)).toEqual({ dist: ALLY_SPOT.dist, lane: ALLY_SPOT.lane });
-    expect(slotX(ally)).toBeLessThan(GAME_W / 4);
+    expect(ALLY_SPOT).toEqual(ALLY_STANCE);
+    expect(slotX(ally)).toBeLessThan(GAME_W / 2);
     expect(slotSpot({ ...ally, rank: 2 }).dist).toBeGreaterThan(ALLY_SPOT.dist);
   });
 

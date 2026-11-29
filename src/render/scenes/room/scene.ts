@@ -15,17 +15,12 @@ import type { GameState, RunEvent } from '../../../sim/types';
 import { PAL } from '../../pixel/palette';
 import type { Scene, SceneContext } from '../../stage';
 import { enemyDistance, enemySprite } from '../fp/actors';
-import { addHeroLight, applyMind, darknessEdges, edgePulse, mindSway, sceneLook } from '../fp/common';
-import { COMPOSE_MS, GAME_HORIZON, gameFrame } from '../fp/frame';
-import { drawHero, heroLookOf, type HeroLook, type PlayingClip } from '../fp/hero';
+import { applyMind, edgePulse, mindOf, mindSway, sceneLook } from '../fp/common';
+import { COMPOSE_MS, ROOM_HORIZON, gameFrame } from '../fp/frame';
+import { addHeroLight, drawHeroView, heroClip, heroLookOf, heroView, type HeroLook, type PlayingClip } from '../fp/hero';
 import { placeFog, placeKey, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
 
 const WALK_MS = 900;
-/**
- * Outside a fight the view is framed a little lower in the screen: the prompt panel hangs in the upper half, the
- * room's centrepiece stands on the floor just under it.
- */
-const ROOM_HORIZON = GAME_HORIZON + 14;
 /** how far back (cells) the step into a room starts */
 const WALK_BACK = 0.28;
 const HURT_MS = 380;
@@ -106,7 +101,7 @@ export class RoomScene implements Scene {
       }
     }
     if (s.hero) {
-      const look = heroLookOf(s.hero);
+      const look = heroLookOf(s.hero, { light: s.run?.light ?? 100 });
       if (look.key !== this.look?.key) this.look = look;
     }
   }
@@ -143,7 +138,7 @@ export class RoomScene implements Scene {
     const light = run?.light ?? 60;
     const t = this.t;
     const look = this.look;
-    const st = stagePlace(place, light, t, { ...(look ? { heroColor: look.light.color } : {}), goreLevel: settings.peek().gore });
+    const st = stagePlace(place, light, t, { ...(look ? { heroColor: look.ap.light.color } : {}), goreLevel: settings.peek().gore });
 
     // a creature that was a chest squats where the chest stood, waiting (its fight is the battle scene's)
     const d = run?.room?.detail;
@@ -163,12 +158,16 @@ export class RoomScene implements Scene {
     }
 
     const hurt = t - this.hurtAt < HURT_MS;
-    const clip: PlayingClip | null = hurt ? { clip: { anim: 'hit', hand: 'body', ms: HURT_MS, impactMs: 0 }, tMs: t - this.hurtAt } : null;
-    if (look) addHeroLight(st, look, clip);
+    const still = !settings.peek().screenShake;
+    // a blow taken outside a fight (a trap, hunger): the hands flinch
+    const clip: PlayingClip | null = hurt && look ? { clip: heroClip(look, { kind: 'hit' }), tMs: t - this.hurtAt } : null;
+    const hero = look ? heroView(look, { tMs: t, light, clip, horizon: ROOM_HORIZON }) : null;
+    if (look) addHeroLight(st, look, hero);
+    const mind = s.hero ? mindOf(s.hero, { resting: run?.room?.type === 'rest', inCombat: false }, t) : null;
     const buf = frame.render(st.scene(placeFog(place), sceneLook(light)));
-    if (look) drawHero(buf, look, { tMs: t, light, clip, sway: mindSway(s.hero, null, t) });
-    darknessEdges(buf, light);
-    applyMind(buf, s.hero, null, light, t);
+    if (hero) drawHeroView(buf, hero, light, mindSway(mind, light, t));
+    // the mind and the dark, over the world and the hands
+    if (mind) applyMind(buf, mind, light, t, { depth: frame.renderer.g.depth, horizon: st.camera.horizon ?? ROOM_HORIZON, still });
     if (hurt) edgePulse(buf, PAL.blood[3]!, 0.7 * (1 - (t - this.hurtAt) / HURT_MS), 0.88);
     else if (t - this.healAt < HEAL_MS) edgePulse(buf, PAL.sick[3]!, 0.7 * (1 - (t - this.healAt) / HEAL_MS), 0.86);
     frame.commit();

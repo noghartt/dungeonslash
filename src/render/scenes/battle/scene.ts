@@ -37,13 +37,13 @@ import type { FpSprite } from '../../fp/types';
 import { createHeroActor, heroLook } from '../../sprites';
 import type { ActorAnim, AnimTiming } from '../../sprites';
 import type { Scene, SceneContext } from '../../stage';
-import { billboardOf, enemyBlood, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemyPxPerUnit, enemySprite, partAnchor, type EnemyBody, type EnemyPose } from '../fp/actors';
-import { HERO_STATUS_AURAS, addHeroLight, addMuzzleFlash, applyMind, darknessEdges, edgePulse, mindSway, sceneLook } from '../fp/common';
+import { enemyBlood, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemyPxPerUnit, enemySprite, partAnchor, type EnemyBody, type EnemyPose } from '../fp/actors';
+import { HERO_STATUS_AURAS, applyMind, edgePulse, mindOf, mindSway, sceneLook, type MindMoment } from '../fp/common';
 import { EffectLayer, SPELL_RELEASE_MS, blockEffect, deathEffect, dodgeEffect, healEffect, hitEffect, spellEffect, statusEffect, type EffectSpec, type World } from '../fp/effects';
-import { COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame } from '../fp/frame';
-import { bodyLurch, handPlace, heroAnimOf, heroClip, heroFrames, heroLookOf, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
+import { BATTLE_HANDS_LIFT, COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame } from '../fp/frame';
+import { addHeroLight, clipRuns, drawHeroView, heroAction, heroClip, heroLookOf, heroView, viewPoint, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
+import { poolDecal } from '../fp/gore';
 import { placeFog, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
-import { drawHands, handsTint } from '../../fp/scenes/kit';
 import { STAGE, STRIKE_DIST, heightOnScreen, slotSpot } from './layout';
 import { battle } from './session';
 import type { Stage } from './session';
@@ -53,11 +53,7 @@ import { effectiveLight, findCombatant } from './view';
 import type { BattleView, ViewCombatant } from './view';
 
 const VANISH_MS = 420;
-/**
- * In a fight the deck covers the bottom of the frame (STAGE.hudBottom): the hands are raised so glove and guard
- * stand above it (the sleeve's cut edge stays hidden behind the deck).
- */
-const HANDS_LIFT = STAGE.h - STAGE.hudBottom - 12;
+const HANDS_LIFT = BATTLE_HANDS_LIFT;
 const SLOT_MS = 260;
 const HURT_MS = 380;
 const NUMBER_MS = 1100;
@@ -83,8 +79,8 @@ interface FpActor {
   side: ViewCombatant['side'];
   rank: number;
   size: 1 | 2;
-  /** boss form the billboard shows (combatant.phase + 1) */
-  form: number;
+  /** boss form the billboard shows (the combatant's `form`) */
+  form: string | undefined;
   seed: number;
   /** where it stands now: cells ahead of the camera and to its right */
   dist: number;
@@ -118,15 +114,8 @@ interface Floater {
 
 const DAMAGE_KIND: Record<string, DamageKind> = { slash: 'slash', pierce: 'pierce', blunt: 'blunt', fire: 'fire', frost: 'frost', shock: 'shock', holy: 'holy', occult: 'occult', blight: 'blight', bleed: 'bleed', stress: 'stress' };
 
-function bodyOf(c: ViewCombatant, form: number): EnemyBody {
-  return {
-    parts: c.parts,
-    ...(c.eyes ? { eyes: c.eyes } : {}),
-    statuses: c.statuses.map((s) => s.status),
-    hpFrac: c.maxHp > 0 ? Math.max(0, Math.min(1, c.hp / c.maxHp)) : 0,
-    form,
-    elite: c.tier === 'elite',
-  };
+function bodyOf(c: ViewCombatant): EnemyBody {
+  return { parts: c.parts, ...(c.eyes ? { eyes: c.eyes } : {}), statuses: c.statuses, hp: c.hp, maxHp: c.maxHp };
 }
 
 const shadows = new Map<number, FpSprite>();
@@ -202,6 +191,10 @@ export class BattleScene implements Scene, Stage {
   private hitStopUntil = 0;
   private shake = { until: 0, amp: 0 };
   private camera: FpCamera | null = null;
+  /** screen point the hero's view model released its last spell / shot from */
+  private release: { sx: number; sy: number } | null = null;
+  /** moments of the mind the fight presented (stingers), newest last */
+  private moments: MindMoment[] = [];
   private serial = 1;
   /** spells whose sequence already began with the cast gesture */
   private readonly spellsBegun = new WeakSet<CombatEvent>();
@@ -238,6 +231,8 @@ export class BattleScene implements Scene, Stage {
     this.goreT = 0;
     this.effects.clear();
     this.floaters = [];
+    this.moments = [];
+    this.release = null;
   }
 
   exit(): void {
@@ -325,9 +320,10 @@ export class BattleScene implements Scene, Stage {
     const c = this.view ? findCombatant(this.view, actor) : undefined;
     const isHero = c ? c.kind === 'hero' : !this.actors.has(actor);
     if (isHero) {
-      const clip = this.look ? heroClip(this.look, heroAnimOf(anim)) : { ms: 600, impactMs: 250 };
-      const mark = clip.ms > 0 ? clip.impactMs / clip.ms : 0.45;
-      return { duration: clip.ms, loop: false, impact: mark, ...(RELEASED.has(anim) ? { release: mark } : {}) };
+      const clip = this.look ? heroClip(this.look, heroAction(anim)) : { ms: 600, impactMs: 250 };
+      const ms = clip.ms > 0 ? clip.ms : 600;
+      const mark = clip.impactMs > 0 ? clip.impactMs / ms : 0.45;
+      return { duration: ms, loop: false, impact: mark, ...(RELEASED.has(anim) ? { release: mark } : {}) };
     }
     const a = this.actors.get(actor);
     const clip = enemyClip(a?.defId, enemyPoseOf(anim));
@@ -381,7 +377,7 @@ export class BattleScene implements Scene, Stage {
         a = this.spawn(c);
       }
       a.rank = c.rank;
-      a.form = (c.phase ?? -1) + 1;
+      a.form = c.form;
       if (c.alive) {
         // nobody is acting: everybody stands in their slot
         const home = this.home(a);
@@ -418,10 +414,10 @@ export class BattleScene implements Scene, Stage {
         if (c?.kind === 'hero') {
           if (this.heroDead && op.anim !== 'death') break;
           if (LOOPING.has(op.anim)) break;
-          // @mech's limb-cliff hint rides on the action's `skillUsed` (kick, headbutt, bite, stump_bash, punch)
-          const used = batch.find((e): e is Extract<CombatEvent, { type: 'skillUsed' }> => e.type === 'skillUsed' && e.actor === op.actor);
+          // what exactly is done rides on the action's events: the skill and @mech's limb-cliff hint on `skillUsed`
+          // (kick, headbutt, bite, stump_bash, punch, off_hand + the limb), the spell, the item
           const look = this.look;
-          if (look) this.clip = { clip: heroClip(look, heroAnimOf(op.anim, used?.bodyAnim)), at: this.clock };
+          if (look) this.clip = { clip: heroClip(look, heroAction(op.anim, batch, op.actor)), at: this.clock };
           if (op.anim === 'hit' || op.anim === 'stagger') this.hurtAt = this.t;
           break;
         }
@@ -485,7 +481,7 @@ export class BattleScene implements Scene, Stage {
   /** The hero's hands, weapon and light follow the store's hero and the limbs as the fight presents them. */
   private takeHero(view: BattleView, hero: Hero): void {
     const me = view.combatants.find((c) => c.kind === 'hero');
-    const look = heroLookOf(hero, me?.parts);
+    const look = heroLookOf(hero, { ...(me ? { parts: me.parts, statuses: me.statuses.map((x) => x.status), buffs: me.buffs } : {}), light: effectiveLight(view) });
     if (look.key !== this.look?.key) this.look = look;
     this.heroDead = !!me && !me.alive;
   }
@@ -497,7 +493,7 @@ export class BattleScene implements Scene, Stage {
   }
 
   private spawn(c: ViewCombatant): FpActor {
-    const form = (c.phase ?? -1) + 1;
+    const form = c.form;
     const a: FpActor = {
       id: c.id,
       defId: c.defId,
@@ -556,11 +552,11 @@ export class BattleScene implements Scene, Stage {
   /** Blood under a body. */
   private pool(a: FpActor, c: ViewCombatant, amount: number): void {
     const gore = this.gore;
-    if (!gore || this.goreLevel === 'off') return;
+    if (!gore) return;
     this.ensureCamera();
     const p = this.camPoint(a);
-    const kind = enemyBlood(c.defId, c.tags);
-    gore.addDecal(this.goreT, { surface: 'floor', x: p.x, y: p.y + 0.05, material: kind === 'undead' ? 'ichor' : 'blood', amount, durationMs: 1400, jitter: 5 });
+    const kind = enemyBlood(c.defId, c.tags, c.form);
+    poolDecal(gore, this.goreLevel, this.goreT, { x: p.x, y: p.y + 0.05, material: kind === 'undead' ? 'ichor' : 'blood', amount, durationMs: 1400 });
   }
 
   private ensureCamera(): void {
@@ -588,7 +584,7 @@ export class BattleScene implements Scene, Stage {
       const a = this.actors.get(c.id);
       if (c.kind !== 'hero' && (!a || a.dead)) continue;
       try {
-        const made = c.kind === 'hero' ? this.heroFaces() : { face: bufferToCanvas(enemyFace(c.defId, 16, a?.form ?? 0)), bust: bufferToCanvas(enemyFace(c.defId, 24, a?.form ?? 0)) };
+        const made = c.kind === 'hero' ? this.heroFaces() : { face: bufferToCanvas(enemyFace(c.defId, 16, a?.form)), bust: bufferToCanvas(enemyFace(c.defId, 24, a?.form)) };
         if (!made) continue;
         if (faces === known) faces = { ...known };
         faces[c.id] = made;
@@ -633,9 +629,9 @@ export class BattleScene implements Scene, Stage {
     const a = this.actors.get(id);
     if (!a) return null;
     const height = enemyHeight(a.defId, a.form);
-    const anchor = partAnchor(partId ? c.parts.find((p) => p.id === partId) : undefined, height);
+    const anchor = partAnchor(a.defId, a.rank, partId, a.form);
     const p = ahead(cam, a.dist - 0.03, a.lane + anchor.right);
-    return { x: p.x, y: p.y, z: anchor.up * height, height };
+    return { x: p.x, y: p.y, z: anchor.up, height };
   }
 
   private screenOf(p: { x: number; y: number; z: number }): { x: number; y: number } | null {
@@ -684,7 +680,7 @@ export class BattleScene implements Scene, Stage {
         }
         if (c?.kind === 'hero') {
           this.heroDead = true;
-          if (!instant && this.look && this.clip?.clip.anim !== 'death') this.clip = { clip: heroClip(this.look, 'death'), at: this.clock };
+          if (!instant && this.look && this.clip?.clip.anim !== 'death') this.clip = { clip: heroClip(this.look, { kind: 'death' }), at: this.clock };
         }
         if (this.focus === e.target) this.focus = null;
         break;
@@ -703,6 +699,22 @@ export class BattleScene implements Scene, Stage {
       case 'corpseConsumed': {
         const a = this.actors.get(e.target);
         if (a) a.vanish = instant ? 1 : VANISH_MS;
+        break;
+      }
+      case 'affliction':
+      case 'virtue':
+      case 'heartAttack':
+      case 'resolveTest':
+      case 'deathsDoor':
+      case 'stress': {
+        // moments of the mind: the picture itself answers (fp/fx/mind stingers)
+        if (instant || findCombatant(view, e.target)?.kind !== 'hero') break;
+        const kind: MindMoment['kind'] | null =
+          e.type === 'affliction' ? 'affliction' : e.type === 'virtue' ? 'virtue' : e.type === 'heartAttack' ? 'heart_attack' : e.type === 'resolveTest' ? 'resolve_test' : e.type === 'deathsDoor' ? (e.entered ? 'deaths_door' : null) : e.delta >= 12 ? 'stress_spike' : null;
+        if (kind) {
+          this.moments.push({ kind, at: this.t });
+          if (this.moments.length > 6) this.moments.shift();
+        }
         break;
       }
       case 'summon': {
@@ -728,7 +740,7 @@ export class BattleScene implements Scene, Stage {
       case 'phaseChange': {
         const a = this.actors.get(e.target);
         if (a) {
-          a.form = e.phase + 1;
+          a.form = e.form;
           const home = this.home(a);
           a.dist = home.dist;
           a.lane = home.lane;
@@ -769,9 +781,10 @@ export class BattleScene implements Scene, Stage {
         this.float({ ...at, value: e.amount, kind, big: e.crit });
       } else if (e.type === 'heal') this.float({ ...at, value: e.amount, kind: 'heal' });
       else if (e.type === 'stress') {
-        this.float({ ...at, text: d.text, color });
+        // one line: how much, and what did it ("+6 DREAD"); the big captions of a lost turn and Death's Door say theirs
         const source = stressSource(e, batch, (id) => findCombatant(view, id)?.name ?? '');
-        if (e.delta > 0 && source.word !== SKIP_WORDS.fleeFailed && source.word !== "DEATH'S DOOR") this.float({ x: at.x, y: at.y + 11, text: source.word, color });
+        const named = e.delta > 0 && source.word !== SKIP_WORDS.fleeFailed && source.word !== "DEATH'S DOOR";
+        this.float({ ...at, text: named ? `${e.delta > 0 ? '+' : ''}${Math.round(e.delta)} ${source.word}` : d.text, color });
       } else if (e.type === 'turnSkipped') this.float({ ...at, text: SKIP_WORDS[e.reason] ?? d.text, color: PAL.bone[6]!, big: true });
       else this.float({ ...at, text: d.text.replace(/_/g, ' ').toUpperCase(), color, big: OUTCOME_WORDS.has(d.text) || d.crit });
     }
@@ -809,7 +822,7 @@ export class BattleScene implements Scene, Stage {
         const at = this.partPoint(view, e.target, e.part);
         if (!c || !at) break;
         const cam = this.camera!;
-        const kind: BloodKind = heroIs(e.target) ? 'fresh' : enemyBlood(c.defId, c.tags);
+        const kind: BloodKind = heroIs(e.target) ? 'fresh' : enemyBlood(c.defId, c.tags, c.form);
         // blood flies away from the blow: off the enemy to the side its lane is on and up; off the hero, forward
         const a = this.actors.get(e.target);
         const side = a ? (a.lane >= 0 ? 1 : -1) : 0;
@@ -820,7 +833,7 @@ export class BattleScene implements Scene, Stage {
         if (e.type === 'dismember') {
           const part = c.parts.find((p) => p.id === e.part);
           const severed = e.kind === 'decapitate' || part?.role === 'head' ? 'head' : 'arm';
-          const gib = a && e.kind !== 'gib' ? enemyGib(a.defId, { role: severed }, a.rank, seed % 8, a.form) : null;
+          const gib = a && e.kind !== 'gib' ? enemyGib(a.defId, e.part, a.rank, seed % 8, a.form) : null;
           gore.addEvent(this.goreT, {
             seed,
             origin: [at.x, at.y, at.z],
@@ -835,7 +848,7 @@ export class BattleScene implements Scene, Stage {
           // a body blown apart comes down as its pieces: the head one way, an arm the other
           if (a && e.kind === 'gib' && (e.role === 'torso' || e.role === 'mass')) {
             for (const [k, role] of (['head', 'arm', 'arm'] as const).entries()) {
-              const piece = enemyGib(a.defId, { role }, a.rank, (seed + k * 3) % 8, a.form);
+              const piece = enemyGib(a.defId, role === 'head' ? 'head' : k === 1 ? 'armL' : 'armR', a.rank, (seed + k * 3) % 8, a.form);
               if (!piece) continue;
               const turn = (k - 1) * 0.9;
               gore.addEvent(this.goreT + 30 * k, {
@@ -853,7 +866,7 @@ export class BattleScene implements Scene, Stage {
           }
           this.impact(e.kind === 'sever' ? 120 : 180, 3);
         } else if (e.kind === 'pool') {
-          gore.addDecal(this.goreT, { surface: 'floor', x: at.x, y: at.y, material: kind === 'undead' ? 'ichor' : 'blood', amount: 180 + 160 * e.intensity, durationMs: 900, jitter: 5 });
+          poolDecal(gore, this.goreLevel, this.goreT, { x: at.x, y: at.y, material: kind === 'undead' ? 'ichor' : 'blood', amount: 180 + 160 * e.intensity, durationMs: 900 });
         } else {
           gore.addEvent(this.goreT, { seed, origin: [at.x, at.y, at.z], dir, kind, amount: (e.kind === 'mist' ? 10 : e.kind === 'gibs' ? 46 : 16) + 12 * e.intensity, spread: e.kind === 'mist' ? 1.0 : 0.55, ...(e.kind === 'gibs' ? { chips: 8 } : {}) });
         }
@@ -957,14 +970,15 @@ export class BattleScene implements Scene, Stage {
 
   /** The billboard an actor shows now (what an afterimage or a dissolve is made of). */
   private spriteOf(a: FpActor, c: ViewCombatant, pose: EnemyPose): FpSprite {
-    return enemySprite(a.defId, { rank: a.rank, pose, tMs: pose === 'idle' ? this.t + a.seed * 37 : 120, body: bodyOf(c, a.form), seed: a.seed });
+    return enemySprite(a.defId, { rank: a.rank, pose, tMs: pose === 'idle' ? this.t + a.seed * 37 : 120, body: bodyOf(c), ...(a.form ? { form: a.form } : {}), seed: a.seed });
   }
 
   private handPoint(): { x: number; y: number; z: number } | null {
     const cam = this.camera;
     if (!cam) return null;
-    const off = this.look?.off === 'grimoire_catalyst' || (this.clip?.clip.hand ?? 'main') === 'off';
-    const p = ahead(cam, 0.4, off ? -0.28 : 0.28);
+    // where the view model says the spell leaves (palm, book, muzzle), else by the hand that acts
+    if (this.release) return viewPoint(cam, this.release.sx, this.release.sy, 0.4);
+    const p = ahead(cam, 0.4, (this.clip?.clip.hand ?? 'off') === 'off' ? -0.28 : 0.28);
     return { x: p.x, y: p.y, z: 0.36 };
   }
 
@@ -989,23 +1003,32 @@ export class BattleScene implements Scene, Stage {
     this.litBy = meter;
     const look = this.look;
     const t0 = performance.now();
-    const st: FpStage = stagePlace(place, meter, this.t, { ...(look ? { heroColor: look.light.color } : {}), goreLevel: this.goreLevel });
+    const st: FpStage = stagePlace(place, meter, this.t, { ...(look ? { heroColor: look.ap.light.color } : {}), goreLevel: this.goreLevel });
     this.camera = st.camera;
     const t1 = performance.now();
 
     // the hero's clip: the hands play it, the view leans with what the body does
-    const playing: PlayingClip | null = this.clip && (this.clock - this.clip.at < this.clip.clip.ms || this.clip.clip.anim === 'death') ? { clip: this.clip.clip, tMs: Math.min(this.clock - this.clip.at, this.clip.clip.ms - 1) } : null;
+    const playing: PlayingClip | null = this.clip ? { clip: this.clip.clip, tMs: this.clock - this.clip.at } : null;
     const me = view?.combatants.find((c) => c.kind === 'hero');
-    const live = me ? { stress: me.stress, deathsDoor: me.deathsDoor } : null;
-    const sway = mindSway(this.hero, live, this.t);
-    // a blow taken shakes the view; with screen shake off only the hands flinch
-    const lurched = bodyLurch(playing);
-    const lurch = playing?.clip.anim === 'hit' && !settings.peek().screenShake ? { view: [0, 0] as const, hands: lurched.hands } : lurched;
-    const hands = look && !this.heroDead ? heroFrames(look, { tMs: this.t, light: meter, clip: playing }) : [];
-    if (look) {
-      addHeroLight(st, look, playing);
-      addMuzzleFlash(st, hands);
-    }
+    const still = !settings.peek().screenShake;
+    const mind = this.hero
+      ? mindOf(
+          this.hero,
+          {
+            ...(me ? { stress: me.stress, deathsDoor: me.deathsDoor, hpPct: me.maxHp > 0 ? Math.max(0, me.hp / me.maxHp) : 1 } : {}),
+            ...(view ? { affliction: view.affliction, virtue: view.virtue } : {}),
+            inCombat: true,
+            undead: !!view?.combatants.some((c) => c.alive && c.side === 'enemy' && c.tags.includes('undead')),
+            moments: this.moments,
+          },
+          this.t,
+        )
+      : null;
+    const sway = mindSway(mind, meter, this.t);
+    // the hands are raised above the deck; a fallen hero's lie where they fell
+    const hero = look ? heroView(look, { tMs: this.t, light: meter, clip: clipRuns(playing) ? playing : null, raise: HANDS_LIFT }) : null;
+    if (hero?.events.release) this.release = hero.events.release;
+    if (look) addHeroLight(st, look, hero);
 
     for (const a of this.actors.values()) this.stageActor(st, a, view);
     const t2 = performance.now();
@@ -1014,30 +1037,23 @@ export class BattleScene implements Scene, Stage {
     this.effects.stage(st, this.clock, this.t);
     const t3 = performance.now();
 
-    // the view: a step in to strike, the lurch of a kick or a blow taken
+    // the view: a step in to strike, and the camera's part in the hero's clip (a dodge's sweep, a headbutt's lunge,
+    // the recoil of a blow taken; with screen shake off a flinch moves only the hands)
     const cam = st.camera;
     const step = this.lunge * 0.22;
-    st.camera = { ...cam, x: cam.x + Math.cos(cam.angle) * step, y: cam.y + Math.sin(cam.angle) * step, horizon: (cam.horizon ?? GAME_HORIZON) + lurch.view[1], cx: (cam.cx ?? GAME_W / 2) + lurch.view[0] };
+    const lean = hero && !(still && playing?.clip.anim === 'flinch') ? hero.camera : { dx: 0, dy: 0, shake: 0 };
+    const jolt = !still && lean.shake > 0 ? Math.round(lean.shake) * (Math.floor(this.t / 40) % 2 ? 1 : -1) : 0;
+    st.camera = { ...cam, x: cam.x + Math.cos(cam.angle) * step, y: cam.y + Math.sin(cam.angle) * step, horizon: (cam.horizon ?? GAME_HORIZON) + Math.round(lean.dy), cx: (cam.cx ?? GAME_W / 2) + Math.round(lean.dx) + jolt };
     const buf = frame.render(st.scene(placeFog(place), sceneLook(meter)));
     const t4 = performance.now();
 
-    if (hands.length > 0) {
-      drawHands(
-        buf,
-        hands,
-        handsTint(meter),
-        hands.map((h) => {
-          const [dx, dy] = handPlace(h, playing);
-          return [dx + sway.dx + lurch.hands[0], dy + sway.dy + lurch.hands[1] - HANDS_LIFT] as const;
-        }),
-      );
-    }
+    if (hero) drawHeroView(buf, hero, meter, sway);
     // what the hero's own body bears shows at the edges of the view and near the hands
     this.effects.drawScreen(buf, this.t, me && me.alive ? (me.statuses.map((x) => x.status) as StatusId[]).filter((x) => HERO_STATUS_AURAS.has(x)) : []);
+    // the mind and the dark, over the world and the hands, under the HUD's marker and numbers
+    if (mind) applyMind(buf, mind, meter, this.t, { depth: frame.renderer.g.depth, horizon: st.camera.horizon ?? GAME_HORIZON, still });
     this.marker(buf, st);
     this.numbers(buf);
-    darknessEdges(buf, meter);
-    applyMind(buf, this.hero, live, meter, this.t);
     if (this.t - this.hurtAt < HURT_MS) edgePulse(buf, PAL.blood[3]!, 0.7 * (1 - (this.t - this.hurtAt) / HURT_MS), 0.88);
     else if (this.t - this.healAt < 500) edgePulse(buf, PAL.sick[3]!, 0.7 * (1 - (this.t - this.healAt) / 500), 0.86);
     if (this.heroFled > 0) edgePulse(buf, PAL.stone[0]!, 1.2 * this.heroFled, 1 - this.heroFled);
@@ -1077,15 +1093,15 @@ export class BattleScene implements Scene, Stage {
   /** One enemy (or ally) billboard with its contact shadow. */
   private stageActor(st: FpStage, a: FpActor, view: BattleView | null): void {
     const c = view ? findCombatant(view, a.id) : undefined;
-    const clip = enemyClip(a.defId, a.pose);
+    const clip = enemyClip(a.defId, a.pose, a.form);
     let pose = a.pose;
     let tPose = this.clock - a.poseAt;
     if (pose === 'dying' && tPose >= clip.ms) pose = 'dead';
-    else if (pose !== 'idle' && pose !== 'dead' && pose !== 'dying' && tPose >= clip.ms) pose = 'idle';
+    else if (!clip.loop && pose !== 'dead' && pose !== 'dying' && tPose >= clip.ms) pose = 'idle';
     // whoever stands and breathes keeps breathing through a pause, each in their own time
     if (pose === 'idle' || pose === 'dead') tPose = this.t + a.seed * 37;
-    const body = c ? bodyOf(c, a.form) : undefined;
-    const sprite = enemySprite(a.defId, { rank: a.rank, pose, tMs: tPose, ...(body ? { body } : {}), seed: a.seed });
+    const body = c ? bodyOf(c) : undefined;
+    const sprite = enemySprite(a.defId, { rank: a.rank, pose, tMs: tPose, ...(body ? { body } : {}), ...(a.form ? { form: a.form } : {}), seed: a.seed });
     const p = ahead(st.camera, a.dist, a.lane);
     // fading out: a corpse eaten, a body turned to dust, a creature fleeing into the dark
     let dither: number | undefined;

@@ -33,6 +33,8 @@ export interface LoadingJob {
   seed?: number;
   /** keep the screen up at least this long, so it reads instead of flashing (default 450 ms) */
   minMs?: number;
+  /** made after the screen closes, in the background (`runBackground`), in this order */
+  background?: readonly LoadingStep[];
 }
 
 export interface LoadingClock {
@@ -114,6 +116,7 @@ async function runJob(job: LoadingJob, clock: LoadingClock): Promise<void> {
     if (clock === browserClock) await new Promise<void>((resolve) => setTimeout(resolve, 30));
   }
   loading.value = null;
+  if (job.background && job.background.length > 0) void runBackground(job.background, clock === browserClock ? backgroundClock : clock);
 }
 
 /**
@@ -128,6 +131,62 @@ export function runLoading(job: LoadingJob, clock: LoadingClock = browserClock):
   });
   return next;
 }
+
+// ---- background work ----------------------------------------------------------------------------------------------
+
+const backlog: LoadingStep[] = [];
+let draining: Promise<void> | null = null;
+
+/** Steps waiting to be made in the background. */
+export function backgroundPending(): number {
+  return backlog.length;
+}
+
+/**
+ * Make these in the background, a few milliseconds per frame, behind whatever the player is doing: the art a
+ * loading screen did not wait for. Nothing depends on it being done (what is not made yet is made on first use);
+ * it stands still while a loading screen is up and goes on afterwards. Resolves when the backlog is empty.
+ */
+export function runBackground(steps: readonly LoadingStep[], clock: LoadingClock = backgroundClock): Promise<void> {
+  backlog.push(...steps);
+  if (!draining) {
+    const run = drain(clock).finally(() => {
+      if (draining === run) draining = null;
+    });
+    draining = run;
+  }
+  return draining;
+}
+
+async function drain(clock: LoadingClock): Promise<void> {
+  const budget = clock.budgetMs ?? 5;
+  while (backlog.length > 0) {
+    await clock.pause();
+    if (loading.peek()) continue;
+    const start = clock.now();
+    do {
+      const step = backlog.shift();
+      if (!step) break;
+      try {
+        step.run();
+      } catch (error) {
+        reportError(error);
+      }
+    } while (backlog.length > 0 && clock.now() - start < budget);
+  }
+}
+
+/** Drop what is still waiting (tests; a new game). */
+export function clearBackground(): void {
+  backlog.length = 0;
+}
+
+/** One slice per display frame or so, leaving the frame most of its time. */
+const backgroundClock: LoadingClock = {
+  now: () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
+  pause: () => new Promise<void>((resolve) => setTimeout(resolve, 14)),
+  budgetMs: 5,
+};
 
 /** 0..1 of the job in progress (1 when idle). */
 export function loadingProgress(s: LoadingState | null = loading.peek()): number {
