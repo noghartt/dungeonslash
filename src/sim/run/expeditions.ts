@@ -6,6 +6,7 @@
 import { seedRng } from '../../core/rng';
 import { ORIGINS, type DungeonId, type OriginId, type RoomType } from '../../data/ids';
 import { allocatableNodes, allocateNode, grantXp, xpToNext } from '../stats';
+import { tunedLevel } from '../combat';
 import { generateItem } from '../items';
 import type { EquipSlot } from '../../data/ids';
 import type { DeathCause, GameState } from '../types';
@@ -176,8 +177,11 @@ export function measureExpeditions(opts: {
   origins?: readonly OriginId[];
   /** Called with every expedition's record. */
   onRun?: (run: ExpeditionRun) => void;
-  /** The level a depth is tuned for (sim/combat `tunedLevel`, #958), for the `underLevelled` class. */
-  tunedLevel?: (dungeon: DungeonId, depth: number) => number;
+  /**
+   * The level a depth is tuned for, for the informational `underLevelled` count. Default: sim/combat `tunedLevel`
+   * (#958), with its boss level for a death in the boss room.
+   */
+  tunedLevel?: (dungeon: DungeonId, depth: number, what: 'rooms' | 'boss') => number;
 }): ExpeditionStats {
   const out: ExpeditionStats = {
     scenario: opts.scenario,
@@ -254,8 +258,8 @@ export function measureExpeditions(opts: {
           const where: RoomType | 'map' = step.action === 'moveTo' && !entered ? 'map' : roomType;
           out.deathCauses[cause] = (out.deathCauses[cause] ?? 0) + 1;
           out.deathRooms[where] = (out.deathRooms[where] ?? 0) + 1;
-          const tuned = opts.tunedLevel?.(run.dungeon, run.depth);
-          const facts = { action: step.action, room: where, healthyAtEntry, heroLevel: s.hero!.level, ...(tuned !== undefined ? { tunedLevel: tuned } : {}) };
+          const tuned = (opts.tunedLevel ?? tunedLevel)(run.dungeon, run.depth, where === 'boss' ? 'boss' : 'rooms');
+          const facts = { action: step.action, room: where, healthyAtEntry, heroLevel: s.hero!.level, tunedLevel: tuned };
           const cls = classifyDeath(facts);
           if (isUnderLevelled(facts)) out.underLevelledDeaths += 1;
           out.deathClasses[cls] += 1;
