@@ -816,9 +816,13 @@
   animation: death-in 1.2s 3.2s both;
 }
 .death-fee__rows {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0 12px;
+  display: flex;
+  justify-content: space-between;
+}
+/* each amount sits right after its label */
+.death-fee__rows .run-stat {
+  justify-content: flex-start;
+  gap: 6px;
 }
 .death-fee__terms {
   margin: 3px 0 0;
