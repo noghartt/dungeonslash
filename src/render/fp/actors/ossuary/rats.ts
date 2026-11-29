@@ -10,7 +10,9 @@ import { PAL } from '../../../pixel/palette';
 import { fbm2, hash3 } from '../../../pixel/prng';
 import { clamp, type Painter, type Pt, type ShadeFn } from './paint';
 import { bloodTones, drip, neckNub, pool, spatter, stain, woundRing } from './gore';
-import type { FpEnemyDef, FpEnemyState, FpGibPart, FrameCtx } from './types';
+import type { FpEnemyDef, FpGibPart, FrameCtx } from './types';
+import { CLIP_FRAMES, paintBurn } from './figure';
+import { isMangled } from './state';
 
 const S = PAL.stone;
 const B = PAL.bone;
@@ -418,39 +420,91 @@ function rearRat(p: Painter, f: FrameCtx, r: Rat, a: RatAnim, gouged: boolean): 
 
 // ---- the swarm -------------------------------------------------------------------------------------------------
 
-function placed(p: Painter, r: Rat, dx: number, dy: number, fn: () => void): void {
-  const s = r.scale * ROW_S[r.row]!;
+function placed(p: Painter, r: Rat, dx: number, dy: number, fn: () => void, grow = 1): void {
+  const s = r.scale * ROW_S[r.row]! * grow;
   p.with({ dx: r.x + dx, dy: ROW_Y[r.row]! + dy }, () => {
     p.with({ sx: s * (r.kind !== 'front' ? r.facing : 1), sy: s }, fn);
   });
 }
 
+/** Per-rat offset of a swarm pose: [dx, dy, grow, mouth]; the swarm moves as a mass toward / away from the camera. */
+function swarmMove(f: FrameCtx, i: number, r: Rat): [number, number, number, number] {
+  const k = (keys: readonly number[]) => keys[Math.min(keys.length - 1, f.frame)] ?? 0;
+  switch (f.pose) {
+    case 'attack': {
+      // bunch up (held) → surge at the camera (bigger, lower on screen) → impact → scurry back
+      const pull = k([0.1, 0.3, 0.5, 0.55, 0.55, 0.2, 0, 0, 0, 0.1, 0.2, 0.15, 0.1, 0]);
+      const surge = k([0, 0, -0.1, -0.12, -0.12, 0.7, 1, 1, 0.8, 0.5, 0.3, 0.15, 0.05, 0]);
+      return [-r.x * pull * 0.35, 1.2 * pull + surge * 9 * (1 + r.row * 0.3), 1 + surge * 0.28, surge > 0.3 || pull > 0.4 ? 1.3 : 0];
+    }
+    case 'cast': {
+      // overrun: the swarm fans out wide and pours forward
+      const spread = k([0, 0.2, 0.4, 0.6, 0.6, 0.6, 0.9, 1, 1, 0.8, 0.6, 0.4, 0.2, 0]);
+      return [r.x * spread * 0.35, spread * 6 * (1 + r.row * 0.4), 1 + spread * 0.18, spread > 0.5 ? 1.2 : 0.4];
+    }
+    case 'block': {
+      // huddle into a heap of backs and tails
+      const h = k([0.3, 0.7, 1, 1, 1, 1, 1, 0.8, 0.4, 0]);
+      return [-r.x * h * 0.45, -r.row * 2.5 * h, 1, 0];
+    }
+    case 'dodge': {
+      const d = k([0.3, 0.8, 1, 1, 0.9, 0.6, 0.3, 0]);
+      return [(i % 2 ? 1 : -1) * d * 14, -d * 1.5, 1, 0.6];
+    }
+    case 'dying': {
+      // scattering in panic, the bodies falling still one by one
+      const d = Math.min(1, f.frame / 6);
+      return [(i % 2 ? 1 : -1) * d * (8 + i * 3), d * 1.5, 1, 1.3];
+    }
+    default:
+      return [0, 0, 1, -1];
+  }
+}
+
 function paintSwarm(p: Painter, f: FrameCtx): void {
   const rats = swarm(f.seed);
-  if (f.state === 'dead') return paintDead(p, f, rats);
-  const hit = f.state === 'hit' ? ([1, 0.8, 0.5, 0.25, 0.1, 0, 0, 0][f.frame] ?? 0) : 0;
+  if (f.pose === 'dead' || (f.pose === 'dying' && f.frame >= 8)) {
+    paintDead(p, f, rats);
+    paintBurn(p, f, BONE_RAT_SWARM.box);
+    return;
+  }
+  const hit = f.pose === 'hit' ? ([1, 0.8, 0.5, 0.25, 0.1, 0, 0, 0][f.frame] ?? 0) : 0;
   const victim = 2; // the big side rat in front
+  const mangled = isMangled(f.body, 'mass');
+  // the dying fall one by one (front rats first)
+  const fallen = (i: number) => f.pose === 'dying' && f.frame >= 3 + i;
   // back rows first
   const order = rats.map((_, i) => i).sort((a, b) => rats[b]!.row - rats[a]!.row || a - b);
   for (const i of order) {
     const r = rats[i]!;
     const a = ratAnim(f, i);
+    const [mx, my, grow, mouth] = swarmMove(f, i, r);
+    if (mouth >= 0) a.mouth = mouth;
     const jx = hit ? (i % 2 ? 1.6 : -1.6) * hit : 0;
     const jy = hit ? -1.4 * hit : 0;
-    if (i === victim && f.state === 'severed_arm') {
-      placed(p, r, 0, 0, () => cutRat(p, f, r, a));
+    if (fallen(i)) {
+      placed(p, r, mx, my, () => p.with({ pivot: [0, -6.5], angle: Math.PI - 0.2, dy: -1.8 }, () => sideRat(p, { ...f, state: 'dead', pose: 'dead' }, { ...r, kind: 'side' }, { sniff: 0, tail: 0, paw: 0, mouth: 0 }, { open: 0.6 })), grow);
       continue;
     }
-    if (i === victim && f.state === 'decapitated') {
-      placed(p, r, 0, 0, () => headlessRat(p, f, r, a));
+    if (i === victim && (f.state === 'severed_arm' || mangled)) {
+      placed(p, r, mx, my, () => cutRat(p, f, r, a), grow);
       continue;
     }
-    placed(p, r, jx, jy, () => {
+    if ((i === victim && f.state === 'decapitated') || (mangled && i === 0)) {
+      placed(p, r, mx, my, () => headlessRat(p, f, r, a), grow);
+      continue;
+    }
+    placed(p, r, jx + mx, jy + my, () => {
       if (r.kind === 'side') sideRat(p, f, r, a);
       else if (r.kind === 'front') frontRat(p, f, r, a, f.state === 'eye_gouged' && i === 1);
       else sideRat(p, f, r, a, { rear: -0.78, open: hit ? 1 : a.mouth });
-    });
+    }, grow);
   }
+  if (mangled) {
+    pool(p, -6, -0.6, 26, 2.2, KIND, 41);
+    if (f.detail >= 1) spatter(p, 0, -8, 16, f.detail >= 2 ? 12 : 6, KIND, 43);
+  }
+  paintBurn(p, f, BONE_RAT_SWARM.box);
 }
 
 /** A rat cut in two across the belly: the front half still twitching, the back half a step away, guts between. */
@@ -509,7 +563,7 @@ function paintDead(p: Painter, f: FrameCtx, rats: Rat[]): void {
     [-52, 1, -0.3, 1],
     [50, 1, Math.PI - 0.2, -1],
   ];
-  const df: FrameCtx = { ...f, state: 'dead' };
+  const df: FrameCtx = { ...f, state: 'dead', pose: 'dead' };
   const order = rats.map((_, i) => i).sort((a, b) => spots[b]![1] - spots[a]![1] || a - b);
   // the blood first, so the pools run together under the bodies
   for (const i of order) {
@@ -556,10 +610,14 @@ export const BONE_RAT_SWARM: FpEnemyDef = {
   id: 'bone_rat_swarm',
   height: 0.34,
   box: [-80, -44, 74, 8],
-  frames: (s: FpEnemyState) => (s === 'dead' ? 1 : s === 'hit' ? 8 : 16),
+  blood: 'fresh',
+  frames: (s) => CLIP_FRAMES[s],
+  impact: (s) => (s === 'attack' ? 6 : s === 'cast' ? 7 : s === 'block' ? 3 : undefined),
   paint: paintSwarm,
   gibBox: 22,
   paintGib,
+  contact: 50,
+  rim: 0,
 };
 
 export { bayer4 };
