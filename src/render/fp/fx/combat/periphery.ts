@@ -9,6 +9,10 @@ import type { EffectId } from './registry';
 
 const ids: readonly EffectId[] = ['bleed', 'burn', 'hallowed', 'cursed', 'blight'];
 const cache = new Map<string, PixelBuffer>();
+// Two simultaneous 640×360 statuses occupy 2 × 16 phases × two 108×360 edge
+// tiles. Keep those cycles hot, but cap bytes (not just entry count) for other sizes.
+const PIXEL_BUDGET = 2 * 16 * 2 * 108 * 360;
+let cachedPixels = 0;
 function edge(id: EffectId, frame: number, w: number, h: number, right: boolean) {
   const key = `${id}:${frame}:${w}:${h}:${+right}`,
     old = cache.get(key);
@@ -210,8 +214,16 @@ function edge(id: EffectId, frame: number, w: number, h: number, right: boolean)
       }
     }
   }
-  if (cache.size >= 48) cache.delete(cache.keys().next().value!);
-  cache.set(key, b);
+  const pixels = w * h;
+  if (pixels <= PIXEL_BUDGET) {
+    while (cachedPixels + pixels > PIXEL_BUDGET || cache.size >= 96) {
+      const oldest = cache.keys().next().value!;
+      cachedPixels -= cache.get(oldest)!.data.length;
+      cache.delete(oldest);
+    }
+    cache.set(key, b);
+    cachedPixels += pixels;
+  }
   return b;
 }
 export function drawPeriphery(dst: PixelBuffer, id: EffectId, frame: number, level: number) {
