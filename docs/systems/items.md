@@ -82,6 +82,32 @@ Table ids (agreed with sim-world and sim-combat):
 | `curio_<curioId>` | curios |
 | `minor_trinkets`, `field_supplies`, `scrolls_any`, `valuables_any`, `gear_any` | events, shrines, `{kind:'loot'}` effects |
 
+### Uniques and easter eggs (items-data)
+
+* Content: `src/data/items/uniques.ts`. **Unique relics** sit on existing affixable bases (same size and slot) and
+  work exactly like the first sixteen relics. **Unique bases** (`UNIQUE_ITEM_BASES` in ids.ts: consumables and one
+  valuable) have `unique: true` and drop weight 0, so kind entries and shops never pick them.
+* Every unique carries `lore` (an in-world flavour quote), `visual` (renderer hint: `glow`, `engraving`, `palette`
+  as master-palette ramp names, a one-line `shape`) and `dropHint`. `describeItem` passes `lore`, `visual`,
+  `unique` and `easterEgg` on in the `ItemView`; trigger lines now read as text ("On a critical hit: 40% chance to
+  inflict stun (1 turn)", `formatTrigger`).
+* **Exclusive** relics (`exclusive: true`; all easter eggs are) never come from the random `relic` rarity roll
+  (`randomRelicsOfBase`); they drop only from loot entries that name them. A base whose only relics are exclusive
+  rolls `rare` instead of `relic`.
+* Loot entries (additive fields): `relicId` (with `baseId` = the relic's base) drops exactly that unique, gated by
+  its `minIlvl`; `maxDepth` ("first floor only"); `lightBands` (the band at the roll: Pale Moonlight only in pitch
+  black); `secret: {mod, rem}` (only when `rollLoot` gets `opts.seed` with `seed mod mod = rem`, never without a
+  seed). `lootEntryActive(entry, depth, band, seed?)` is the single gate.
+* Drop conditions: a specific boss (`BOSS_UNIQUES`, weight 2 ≈ 7% per kill, easter eggs 0.5–0.8 ≈ 2–3%), depth
+  (`minDepth` / `maxDepth`), light band, curios (bookshelf, corpse pile), traps, mimics, shrines, the new table
+  `shrine_desecrated` (the spoils of a desecrated shrine: valuables and the Stolen Halo) and the save-seed secret
+  `CARTRIDGE_SECRET` (seed ≡ 3 mod 7: the grey cartridge). A data test caps every unique entry at 5% of its table's
+  weight and checks that each exclusive / unique base is reachable.
+* Wiring owned elsewhere: the shrine `desecrate` success effects (src/data/dungeons, sim-world) should roll
+  `shrine_desecrated` instead of `valuables_any`, and `safeRollLoot` (sim/run) should pass `seed: state.seed` for
+  the secret; until then those two drops do not occur. Balance: `sim:balance` and `sim:fuzz` unchanged (fixed
+  kits), `sim:expeditions` within noise.
+
 ### Inventory (ADR 0005)
 
 * **Grids**: `cells` (an item covers w×h, h×w rotated) or `slots` (one item per cell whatever its size, never
@@ -415,13 +441,73 @@ Table ids (agreed with sim-world and sim-combat):
 | vicars_covenant | The Vicar’s Covenant | blood_ruby_ring | 2 | +25% spell power; +10 maximum health; rule blood_magic |
 | martyrs_rosary | The Martyr’s Rosary | rosary | 1 | +3 Willpower; +10% deathblow resistance; rule martyrdom |
 | beak_of_the_plague_saint | Beak of the Plague Saint | plague_doctor_mask | 2 | +40% blight resistance; +40% damage with blight; +10% status chance |
-| final_verdict | Final Verdict | executioner_axe | 2 | +30% critical multiplier; on kill: stress+status |
+| final_verdict | Final Verdict | executioner_axe | 2 | +30% critical multiplier; On a kill: relieve 5 stress, gain frenzy (2 turns) |
 | the_gravediggers_due | The Gravedigger’s Due | gravedigger_shovel | 1 | +40% gold find; +25% magic find; +30% damage against undead |
 | eye_of_the_abyss | Eye of the Abyss | eye_medallion | 2 | +10% accuracy; +15 trap sense; −5% stress resistance; rule cannot_be_surprised |
 | glass_psalter | The Glass Psalter | grimoire_catalyst | 2 | +40% spell power; +15 maximum essence; rule glass_cannon |
 | heart_of_the_beast | Heart of the Beast | blood_medallion | 2 | +15 maximum health; +3% lifesteal; rule berserker_heart |
 | silver_psalm | Silver Psalm | flintlock_pistol | 1 | +40% damage against beast, vampire; +5% critical chance |
 | ghoulmaw | Ghoulmaw | war_scythe | 2 | +10 maximum health; +15% damage against human, cultist; rule ghoul_hunger |
+
+### Hand-authored uniques and easter eggs
+
+★ exclusive (only from the loot entries that name it), 🥚 easter egg.
+
+| id | name | base | ilvl | grants | found | visual |
+|---|---|---|---|---|---|---|
+| requiem_of_ash | Requiem of Ash | longsword | 1 | +25% damage with fire; +8 light; +10% fire resistance; On a critical hit: inflict burn (2 turns) | any longsword drop (relic roll) | flame, runes, stone+gold+blood |
+| the_penitent_blade | The Penitent Blade | bastard_sword | 2 | +30% damage below 50% health; +3% lifesteal; −10% bleed resistance | any bastard sword drop, depth 2+ | blood, scripture, steel+blood+bone |
+| the_tollkeeper | The Tollkeeper | zweihander | 2 | +30% critical multiplier; +20% damage against elite and boss foes; +15% gold find | any zweihänder drop, depth 2+ | ghost, coins, steel+stone+gold |
+| thornwife | Thornwife | hatchet | 1 | +12% status chance; +2 speed; On a critical hit: inflict bleed (3 turns) | any hatchet drop | blood, thorns, rust+blood+sick |
+| the_hungry_beard | The Hungry Beard | bearded_axe | 1 | +4% lifesteal; +8 maximum health; +15% damage against beast | any bearded axe drop | none, teeth, steel+bone+blood |
+| bellringer | Bellringer | mace | 1 | +8% accuracy; +20% damage against undead; On a critical hit: 40% chance to inflict stun (1 turn) | any mace drop | holy, scripture, gold+steel |
+| the_carillon | The Carillon | warhammer | 2 | +15% physical damage; +15% stress dealt; On hit: 35% chance to stagger the target | any warhammer drop, depth 2+ | gold, scripture, gold+rust+steel |
+| tidecaller ★ | Tidecaller | spear | 1 | +30% damage with frost; +20% damage against aquatic; +15% shock resistance; On a critical hit: inflict frostbite (2 turns) | the Tidebound Abbess | frost, waves, teal+bone+steel |
+| the_gibbet_hook | The Gibbet Hook | halberd | 2 | +10% accuracy; +15% damage against human, cultist; On hit: 30% chance to pull the target 1 rank forward | any halberd drop, depth 2+ | none, chains, steel+rust |
+| sister_marrows_letter_opener | Sister Marrow’s Letter-Opener | ritual_dagger | 1 | +15% spell power; +5 maximum essence; On a kill: restore 4 essence | any ritual dagger drop | void, runes, bone+violet |
+| the_unbroken_vow | The Unbroken Vow | kite_shield | 1 | +15% injury resistance; +8% deathblow resistance; +10% holy resistance; On a block: relieve 3 stress | any kite shield drop | holy, scripture, bone+gold+steel |
+| the_millers_lid | The Miller’s Lid | wooden_buckler | 1 | +6% dodge; +3 speed; On a dodge: gain riposte (1 turn) | any wooden buckler drop | none, cracks, rust+bone |
+| the_hymnal_of_teeth ★ | The Hymnal of Teeth | grimoire_catalyst | 1 | +25% spell power; +20% stress dealt; −8% stress resistance; When you cast a spell: gain 2 stress | the Choir of Teeth | void, teeth, bone+violet+blood |
+| the_weeping_censer ★ | The Weeping Censer | holy_censer | 1 | +20% damage with holy; +15% healing received; When you cast a spell: heal 2–4 | the Bleeding Saint | blood, scripture, gold+blood |
+| the_everburning_brand ★ | The Everburning Brand | lantern | 1 | +10 light; +15% damage with fire; +10% damage against undead; At the start of a fight: brighten the light by 10 | Ossuary boss hoards, locked chests depth 2+ (rare) | flame, none, steel+gold+teal |
+| the_anglers_lure | The Angler’s Lure | lantern | 2 | +12 light; +20% magic find; +10 search power; +8% ambush chance | any lantern drop, depth 2+ | ghost, waves, teal+steel+stone |
+| the_hollow_helm | The Hollow Helm | templar_greathelm | 2 | +15% stress resistance; +15% occult resistance; +5% deathblow resistance; −1 Perception | any templar greathelm drop, depth 2+ | holy, cracks, steel+stone+gold |
+| the_red_brides_veil ★ | The Red Bride’s Veil | leather_hood | 1 | +8% dodge; +20% damage in darkness or pitch black; +15% critical multiplier against human | the Red Bride | blood, filigree, blood+bone |
+| rat_kings_mantle ★ | The Rat King’s Mantle | tattered_robe | 1 | +30% blight resistance; +5 speed; +8 maximum essence; −10% healing received | the Rat Mother | bile, none, sick+rust+flesh |
+| the_stitched_saint | The Stitched Saint | chainmail | 1 | +12 maximum health; +15% bleed resistance; When hit: 25% chance to heal 2–3 | any chainmail drop | none, veins, steel+flesh+gold |
+| robes_of_the_unwritten | Robes of the Unwritten | occult_vestments | 2 | +20% spell power; +1 essence per turn; +1 scroll slots; −8 maximum health | any occult vestments drop, depth 2+ | void, runes, violet+bone+stone |
+| the_wardens_ribs ★ | The Warden’s Ribs | leather_jerkin | 1 | +1 armour; +15% injury resistance; +6 maximum health; On a kill: heal 2–4 | the Bone Warden | ghost, skulls, bone+rust |
+| the_surgeons_last_gloves | The Surgeon’s Last Gloves | leather_gloves | 1 | +15% healing received; +6% accuracy; +4% critical chance | any leather gloves drop | blood, none, bone+blood |
+| fist_of_the_penitent | Fist of the Penitent | plate_gauntlets | 2 | +12% physical damage; +1 Willpower; On a critical hit: 30% chance to inflict stun (1 turn) | any plate gauntlets drop, depth 2+ | none, scripture, steel+bone |
+| kneel_never | Kneel-Never | plate_greaves | 2 | +20% injury resistance; +10% deathblow resistance; −10% flee chance | any plate greaves drop, depth 2+ | none, none, steel+gold |
+| boots_of_the_long_walk | Boots of the Long Walk | worn_boots | 1 | +6 speed; +15% flee chance; −8% ambush chance | any worn boots drop | none, none, rust+stone |
+| the_hangmans_knot | The Hangman’s Knot | bone_charm_necklace | 1 | +8% deathblow resistance; At Death's Door: heal 6–10, gain regen (3 turns) | any bone charm necklace drop | none, skulls, bone+rust |
+| the_silver_tongue | The Silver Tongue | silver_chain | 1 | −12% shop prices; +2 Luck; +8% occult resistance | any silver chain drop | none, filigree, steel+flesh |
+| the_oathbreakers_band | The Oathbreaker’s Band | iron_band | 1 | +3 Strength; +12% physical damage; −12% stress resistance | any iron band drop | none, cracks, steel+rust |
+| the_magpies_hoard | The Magpie’s Hoard | signet_ring | 1 | +30% gold find; +15% magic find; +6% ambush chance | any signet ring drop | gold, none, gold+blood+teal |
+| the_marrow_ring | The Marrow Ring | bone_ring | 1 | +8 maximum essence; On a kill: restore 3 essence | any bone ring drop | none, none, bone+gold |
+| the_tear_of_saint_ines | The Tear of Saint Ines | medallion_of_saints | 1 | +15% healing received; +12% stress resistance; +10% frost resistance | any medallion of saints drop | holy, none, steel+teal+gold |
+| the_stolen_halo ★ | The Stolen Halo | silver_ring | 1 | +20% damage with occult; +12% magic find; −20% holy resistance; +8% spell power | a desecrated shrine (loot table shrine_desecrated) | void, scripture, gold+violet |
+| the_smugglers_cinch | The Smuggler’s Cinch | leather_belt | 1 | +20% gold find; +10 trap sense; +3% dodge | any leather belt drop | none, coins, rust+gold |
+| the_vael_scourge ★ 🥚 | The Vael Scourge | morning_star | 2 | +40% damage against vampire; +20% damage against undead; +15% damage with holy; +2 Willpower | the Red Bride or Vicar Sanguis (rare) | holy, chains, steel+gold+bone |
+| pale_moonlight ★ 🥚 | Pale Moonlight | zweihander | 3 | +30% damage with occult; +20% spell power; +10 light; +5% critical chance in darkness or pitch black | boss hoards in pitch black, depth 3+ | moon, stars, teal+steel+bone |
+| take_this ★ 🥚 | Take This | rusted_shortsword | 1 | +1 Strength; +1 Agility; +1 Vitality; +5% accuracy; +10% experience gained | curios on depth 1 only | none, none, rust+blood |
+| big_fearsome_gun ★ 🥚 | The Big Fearsome Gun | blunderbuss | 2 | +30% damage; +25% stress dealt; −4 speed | mimics (rare) | flame, skulls, gold+rust+steel |
+| pyramid_of_penance ★ 🥚 | The Pyramid of Penance | iron_sallet | 3 | +4 Strength; +20% physical damage; −15% stress resistance; −3 Perception; −4 speed | elite enemies in darkness or pitch black, depth 3+ | none, none, rust+steel+blood |
+| the_jolly_sun ★ 🥚 | The Jolly Sun | medallion_of_saints | 1 | +12 light; +12% stress resistance; +10% holy resistance; +10% experience gained | shrine rooms (rare) | gold, none, gold+bone |
+| the_third_lid ★ 🥚 | The Third Lid | eye_medallion | 2 | +20 trap sense; +12 search power; +8% critical chance against eldritch; −15% stress resistance; +15% experience gained | the Choir of Teeth (rare) | void, eyes, violet+flesh+teal |
+
+### Unique bases
+
+| id | name | kind | size | effects | found |
+|---|---|---|---|---|---|
+| saints_last_breath | Saint’s Last Breath | consumable | 1×1 | heal, cleanse, stress | the Bleeding Saint, shrines (rare) |
+| old_blood_ichor | Ichor of the Old Blood | consumable | 1×1 | buff, stress | Vicar Sanguis, crimson cathedral boss hoards |
+| madmans_notes 🥚 | A Madman’s Notes | consumable | 1×2 | xp, stress, trauma (15%) | bookshelves (rare), the Choir of Teeth |
+| grey_cartridge 🥚 | Grey Cartridge | consumable | 1×1 | reveal (50%), xp, stress, trauma (10%) | secret: only some world seeds (bookshelves, locked chests) |
+| the_lost_lunch 🥚 | Someone’s Lost Lunch | consumable | 1×1 | feed, heal, stress | corpse piles, field supplies (very rare) |
+| wall_roast 🥚 | Roast Found in a Wall | consumable | 2×1 | feed, heal | traps and curios (rare): it was in the wall |
+| pile_of_secrets 🥚 | A Miserable Little Pile of Secrets | valuable | 1×1 | carried: +8% experience gained; −5% stress resistance | Vicar Sanguis, the Red Bride (rare) |
 
 ## Sets
 
@@ -464,52 +550,53 @@ Table ids (agreed with sim-world and sim-combat):
 |---|---|---|---|
 | ossuary_combat | 0–2 | 3–15 | consumable:30 ration:8 torch_bundle:8 valuable:12 weapon:8 armor:10 offhand:4 jewelry:4 scroll:6 ammo:4 oil:3 rune:1@2+ crypt_key:3 bone_crown:2 bone_ring:2 bone_charm_necklace:2 rune_holy:2 mace:2 gravedigger_shovel:2 saint_finger_bone:2 holy_water:2 scroll_grave_chill:2 scroll_corpse_explosion:2 |
 | ossuary_elite | 2–3 | 15–40 | weapon:14 armor:14 offhand:6 jewelry:10 scroll:10 tome:0.6@2+ rune:4 valuable:14 consumable:14 belt:3 backpack:2 container:2 bone_crown:3 bone_ring:3 bone_charm_necklace:3 rune_holy:3 mace:3 gravedigger_shovel:3 saint_finger_bone:3 holy_water:3 scroll_grave_chill:3 scroll_corpse_explosion:3 |
-| ossuary_boss | 4–5 | 50–120 | weapon:16 armor:16 offhand:8 jewelry:14 scroll:8 tome:2 rune:6 valuable:14 backpack:3 belt:3 container:3 greater_blood_vial:4 lethe_water:1 bone_crown:4 bone_ring:4 bone_charm_necklace:4 rune_holy:4 mace:4 gravedigger_shovel:4 saint_finger_bone:4 holy_water:4 scroll_grave_chill:4 scroll_corpse_explosion:4 |
+| ossuary_boss | 4–5 | 50–120 | weapon:16 armor:16 offhand:8 jewelry:14 scroll:8 tome:2 rune:6 valuable:14 backpack:3 belt:3 container:3 greater_blood_vial:4 lethe_water:1 ★pale_moonlight:0.8@3+[pitch_black] ★the_everburning_brand:1 bone_crown:4 bone_ring:4 bone_charm_necklace:4 rune_holy:4 mace:4 gravedigger_shovel:4 saint_finger_bone:4 holy_water:4 scroll_grave_chill:4 scroll_corpse_explosion:4 |
 | ossuary_treasure | 2–3 | 20–60 | valuable:25 jewelry:10 weapon:8 armor:8 scroll:8 consumable:10 container:3 rune:2 crypt_key:3 bone_crown:2 bone_ring:2 bone_charm_necklace:2 rune_holy:2 mace:2 gravedigger_shovel:2 saint_finger_bone:2 holy_water:2 scroll_grave_chill:2 scroll_corpse_explosion:2 |
-| ossuary_treasure_locked | 3–4 | 50–120 | valuable:25 jewelry:14 weapon:12 armor:12 scroll:8 tome:1@2+ rune:5 container:4 backpack:2 return_bell:2 lethe_water:1 bone_crown:3 bone_ring:3 bone_charm_necklace:3 rune_holy:3 mace:3 gravedigger_shovel:3 saint_finger_bone:3 holy_water:3 scroll_grave_chill:3 scroll_corpse_explosion:3 |
-| ossuary_curio | 1–2 | 5–20 | valuable:20 consumable:20 scroll:8 jewelry:5 rune:2 crypt_key:4 weapon:3 armor:3 bone_crown:2 bone_ring:2 bone_charm_necklace:2 rune_holy:2 mace:2 gravedigger_shovel:2 saint_finger_bone:2 holy_water:2 scroll_grave_chill:2 scroll_corpse_explosion:2 |
+| ossuary_treasure_locked | 3–4 | 50–120 | valuable:25 jewelry:14 weapon:12 armor:12 scroll:8 tome:1@2+ rune:5 container:4 backpack:2 return_bell:2 lethe_water:1 ★pale_moonlight:0.5@3+[pitch_black] ★the_everburning_brand:0.6@2+ grey_cartridge:2{seed%7=3} bone_crown:3 bone_ring:3 bone_charm_necklace:3 rune_holy:3 mace:3 gravedigger_shovel:3 saint_finger_bone:3 holy_water:3 scroll_grave_chill:3 scroll_corpse_explosion:3 |
+| ossuary_curio | 1–2 | 5–20 | valuable:20 consumable:20 scroll:8 jewelry:5 rune:2 crypt_key:4 weapon:3 armor:3 ★take_this:1.5@≤1 wall_roast:0.5 bone_crown:2 bone_ring:2 bone_charm_necklace:2 rune_holy:2 mace:2 gravedigger_shovel:2 saint_finger_bone:2 holy_water:2 scroll_grave_chill:2 scroll_corpse_explosion:2 |
 | ossuary_event | 1–2 | 5–25 | consumable:20 valuable:15 scroll:8 jewelry:6 weapon:4 armor:4 rune:2 bone_crown:2 bone_ring:2 bone_charm_necklace:2 rune_holy:2 mace:2 gravedigger_shovel:2 saint_finger_bone:2 holy_water:2 scroll_grave_chill:2 scroll_corpse_explosion:2 |
-| ossuary_shrine | 1–1 |  | scroll:12 rune_holy:4 holy_water:8 rosary:3 medallion_of_saints:2 saint_finger_bone:4 jewelry:4 tome:0.5@2+ |
-| ossuary_trap | 0–1 | 0–10 | consumable:10 ammo:5 weapon:3 valuable:3 crypt_key:2 |
+| ossuary_shrine | 1–1 |  | scroll:12 rune_holy:4 holy_water:8 rosary:3 medallion_of_saints:2 saint_finger_bone:4 jewelry:4 tome:0.5@2+ ★the_jolly_sun:0.4 saints_last_breath:0.6 |
+| ossuary_trap | 0–1 | 0–10 | consumable:10 ammo:5 weapon:3 valuable:3 crypt_key:2 wall_roast:0.6 |
 | ossuary_merchant_stock | 6–9 |  | consumable:30 scroll:10 weapon:6 armor:6 jewelry:4 oil:6 ammo:6 rune:2 container:2 belt:2 backpack:1 return_bell:2 bone_crown:2 bone_ring:2 bone_charm_necklace:2 rune_holy:2 mace:2 gravedigger_shovel:2 saint_finger_bone:2 holy_water:2 scroll_grave_chill:2 scroll_corpse_explosion:2 |
 | crimson_cathedral_combat | 0–2 | 3–15 | consumable:30 ration:8 torch_bundle:8 valuable:12 weapon:8 armor:10 offhand:4 jewelry:4 scroll:6 ammo:4 oil:3 rune:1@2+ crypt_key:3 blood_ruby_ring:2 blood_medallion:2 ritual_dagger:2 serrated_cleaver:2 executioner_axe:2 rune_blood:2 blood_vial:2 ruby:2 scroll_sanguine_lance:2 scroll_hemoplague:2 |
 | crimson_cathedral_elite | 2–3 | 15–40 | weapon:14 armor:14 offhand:6 jewelry:10 scroll:10 tome:0.6@2+ rune:4 valuable:14 consumable:14 belt:3 backpack:2 container:2 blood_ruby_ring:3 blood_medallion:3 ritual_dagger:3 serrated_cleaver:3 executioner_axe:3 rune_blood:3 blood_vial:3 ruby:3 scroll_sanguine_lance:3 scroll_hemoplague:3 |
-| crimson_cathedral_boss | 4–5 | 50–120 | weapon:16 armor:16 offhand:8 jewelry:14 scroll:8 tome:2 rune:6 valuable:14 backpack:3 belt:3 container:3 greater_blood_vial:4 lethe_water:1 blood_ruby_ring:4 blood_medallion:4 ritual_dagger:4 serrated_cleaver:4 executioner_axe:4 rune_blood:4 blood_vial:4 ruby:4 scroll_sanguine_lance:4 scroll_hemoplague:4 |
+| crimson_cathedral_boss | 4–5 | 50–120 | weapon:16 armor:16 offhand:8 jewelry:14 scroll:8 tome:2 rune:6 valuable:14 backpack:3 belt:3 container:3 greater_blood_vial:4 lethe_water:1 ★pale_moonlight:0.8@3+[pitch_black] old_blood_ichor:1 blood_ruby_ring:4 blood_medallion:4 ritual_dagger:4 serrated_cleaver:4 executioner_axe:4 rune_blood:4 blood_vial:4 ruby:4 scroll_sanguine_lance:4 scroll_hemoplague:4 |
 | crimson_cathedral_treasure | 2–3 | 20–60 | valuable:25 jewelry:10 weapon:8 armor:8 scroll:8 consumable:10 container:3 rune:2 crypt_key:3 blood_ruby_ring:2 blood_medallion:2 ritual_dagger:2 serrated_cleaver:2 executioner_axe:2 rune_blood:2 blood_vial:2 ruby:2 scroll_sanguine_lance:2 scroll_hemoplague:2 |
-| crimson_cathedral_treasure_locked | 3–4 | 50–120 | valuable:25 jewelry:14 weapon:12 armor:12 scroll:8 tome:1@2+ rune:5 container:4 backpack:2 return_bell:2 lethe_water:1 blood_ruby_ring:3 blood_medallion:3 ritual_dagger:3 serrated_cleaver:3 executioner_axe:3 rune_blood:3 blood_vial:3 ruby:3 scroll_sanguine_lance:3 scroll_hemoplague:3 |
-| crimson_cathedral_curio | 1–2 | 5–20 | valuable:20 consumable:20 scroll:8 jewelry:5 rune:2 crypt_key:4 weapon:3 armor:3 blood_ruby_ring:2 blood_medallion:2 ritual_dagger:2 serrated_cleaver:2 executioner_axe:2 rune_blood:2 blood_vial:2 ruby:2 scroll_sanguine_lance:2 scroll_hemoplague:2 |
+| crimson_cathedral_treasure_locked | 3–4 | 50–120 | valuable:25 jewelry:14 weapon:12 armor:12 scroll:8 tome:1@2+ rune:5 container:4 backpack:2 return_bell:2 lethe_water:1 ★pale_moonlight:0.5@3+[pitch_black] ★the_everburning_brand:0.6@2+ grey_cartridge:2{seed%7=3} blood_ruby_ring:3 blood_medallion:3 ritual_dagger:3 serrated_cleaver:3 executioner_axe:3 rune_blood:3 blood_vial:3 ruby:3 scroll_sanguine_lance:3 scroll_hemoplague:3 |
+| crimson_cathedral_curio | 1–2 | 5–20 | valuable:20 consumable:20 scroll:8 jewelry:5 rune:2 crypt_key:4 weapon:3 armor:3 ★take_this:1.5@≤1 wall_roast:0.5 blood_ruby_ring:2 blood_medallion:2 ritual_dagger:2 serrated_cleaver:2 executioner_axe:2 rune_blood:2 blood_vial:2 ruby:2 scroll_sanguine_lance:2 scroll_hemoplague:2 |
 | crimson_cathedral_event | 1–2 | 5–25 | consumable:20 valuable:15 scroll:8 jewelry:6 weapon:4 armor:4 rune:2 blood_ruby_ring:2 blood_medallion:2 ritual_dagger:2 serrated_cleaver:2 executioner_axe:2 rune_blood:2 blood_vial:2 ruby:2 scroll_sanguine_lance:2 scroll_hemoplague:2 |
-| crimson_cathedral_shrine | 1–1 |  | scroll:12 rune_holy:4 holy_water:8 rosary:3 medallion_of_saints:2 saint_finger_bone:4 jewelry:4 tome:0.5@2+ |
-| crimson_cathedral_trap | 0–1 | 0–10 | consumable:10 ammo:5 weapon:3 valuable:3 crypt_key:2 |
+| crimson_cathedral_shrine | 1–1 |  | scroll:12 rune_holy:4 holy_water:8 rosary:3 medallion_of_saints:2 saint_finger_bone:4 jewelry:4 tome:0.5@2+ ★the_jolly_sun:0.4 saints_last_breath:0.6 |
+| crimson_cathedral_trap | 0–1 | 0–10 | consumable:10 ammo:5 weapon:3 valuable:3 crypt_key:2 wall_roast:0.6 |
 | crimson_cathedral_merchant_stock | 6–9 |  | consumable:30 scroll:10 weapon:6 armor:6 jewelry:4 oil:6 ammo:6 rune:2 container:2 belt:2 backpack:1 return_bell:2 blood_ruby_ring:2 blood_medallion:2 ritual_dagger:2 serrated_cleaver:2 executioner_axe:2 rune_blood:2 blood_vial:2 ruby:2 scroll_sanguine_lance:2 scroll_hemoplague:2 |
 | drowned_abbey_combat | 0–2 | 3–15 | consumable:30 ration:8 torch_bundle:8 valuable:12 weapon:8 armor:10 offhand:4 jewelry:4 scroll:6 ammo:4 oil:3 rune:1@2+ crypt_key:3 sapphire:2 frost_resin:2 rune_frost:2 rune_storm:2 spear:2 silver_chain:2 scroll_rime_shard:2 scroll_storm_litany:2 |
 | drowned_abbey_elite | 2–3 | 15–40 | weapon:14 armor:14 offhand:6 jewelry:10 scroll:10 tome:0.6@2+ rune:4 valuable:14 consumable:14 belt:3 backpack:2 container:2 sapphire:3 frost_resin:3 rune_frost:3 rune_storm:3 spear:3 silver_chain:3 scroll_rime_shard:3 scroll_storm_litany:3 |
-| drowned_abbey_boss | 4–5 | 50–120 | weapon:16 armor:16 offhand:8 jewelry:14 scroll:8 tome:2 rune:6 valuable:14 backpack:3 belt:3 container:3 greater_blood_vial:4 lethe_water:1 sapphire:4 frost_resin:4 rune_frost:4 rune_storm:4 spear:4 silver_chain:4 scroll_rime_shard:4 scroll_storm_litany:4 |
+| drowned_abbey_boss | 4–5 | 50–120 | weapon:16 armor:16 offhand:8 jewelry:14 scroll:8 tome:2 rune:6 valuable:14 backpack:3 belt:3 container:3 greater_blood_vial:4 lethe_water:1 ★pale_moonlight:0.8@3+[pitch_black] sapphire:4 frost_resin:4 rune_frost:4 rune_storm:4 spear:4 silver_chain:4 scroll_rime_shard:4 scroll_storm_litany:4 |
 | drowned_abbey_treasure | 2–3 | 20–60 | valuable:25 jewelry:10 weapon:8 armor:8 scroll:8 consumable:10 container:3 rune:2 crypt_key:3 sapphire:2 frost_resin:2 rune_frost:2 rune_storm:2 spear:2 silver_chain:2 scroll_rime_shard:2 scroll_storm_litany:2 |
-| drowned_abbey_treasure_locked | 3–4 | 50–120 | valuable:25 jewelry:14 weapon:12 armor:12 scroll:8 tome:1@2+ rune:5 container:4 backpack:2 return_bell:2 lethe_water:1 sapphire:3 frost_resin:3 rune_frost:3 rune_storm:3 spear:3 silver_chain:3 scroll_rime_shard:3 scroll_storm_litany:3 |
-| drowned_abbey_curio | 1–2 | 5–20 | valuable:20 consumable:20 scroll:8 jewelry:5 rune:2 crypt_key:4 weapon:3 armor:3 sapphire:2 frost_resin:2 rune_frost:2 rune_storm:2 spear:2 silver_chain:2 scroll_rime_shard:2 scroll_storm_litany:2 |
+| drowned_abbey_treasure_locked | 3–4 | 50–120 | valuable:25 jewelry:14 weapon:12 armor:12 scroll:8 tome:1@2+ rune:5 container:4 backpack:2 return_bell:2 lethe_water:1 ★pale_moonlight:0.5@3+[pitch_black] ★the_everburning_brand:0.6@2+ grey_cartridge:2{seed%7=3} sapphire:3 frost_resin:3 rune_frost:3 rune_storm:3 spear:3 silver_chain:3 scroll_rime_shard:3 scroll_storm_litany:3 |
+| drowned_abbey_curio | 1–2 | 5–20 | valuable:20 consumable:20 scroll:8 jewelry:5 rune:2 crypt_key:4 weapon:3 armor:3 ★take_this:1.5@≤1 wall_roast:0.5 sapphire:2 frost_resin:2 rune_frost:2 rune_storm:2 spear:2 silver_chain:2 scroll_rime_shard:2 scroll_storm_litany:2 |
 | drowned_abbey_event | 1–2 | 5–25 | consumable:20 valuable:15 scroll:8 jewelry:6 weapon:4 armor:4 rune:2 sapphire:2 frost_resin:2 rune_frost:2 rune_storm:2 spear:2 silver_chain:2 scroll_rime_shard:2 scroll_storm_litany:2 |
-| drowned_abbey_shrine | 1–1 |  | scroll:12 rune_holy:4 holy_water:8 rosary:3 medallion_of_saints:2 saint_finger_bone:4 jewelry:4 tome:0.5@2+ |
-| drowned_abbey_trap | 0–1 | 0–10 | consumable:10 ammo:5 weapon:3 valuable:3 crypt_key:2 |
+| drowned_abbey_shrine | 1–1 |  | scroll:12 rune_holy:4 holy_water:8 rosary:3 medallion_of_saints:2 saint_finger_bone:4 jewelry:4 tome:0.5@2+ ★the_jolly_sun:0.4 saints_last_breath:0.6 |
+| drowned_abbey_trap | 0–1 | 0–10 | consumable:10 ammo:5 weapon:3 valuable:3 crypt_key:2 wall_roast:0.6 |
 | drowned_abbey_merchant_stock | 6–9 |  | consumable:30 scroll:10 weapon:6 armor:6 jewelry:4 oil:6 ammo:6 rune:2 container:2 belt:2 backpack:1 return_bell:2 sapphire:2 frost_resin:2 rune_frost:2 rune_storm:2 spear:2 silver_chain:2 scroll_rime_shard:2 scroll_storm_litany:2 |
 | enemy_minion | 0–1 | 0–4 | consumable:6 valuable:3 ammo:2 ration:2 |
 | enemy_normal | 0–1 | 1–8 | consumable:10 valuable:6 weapon:3 armor:3 jewelry:1 scroll:2 ammo:2 |
-| enemy_elite | 1–2 | 10–30 | weapon:8 armor:8 jewelry:5 scroll:5 rune:2 valuable:6 consumable:6 |
-| mimic | 2–4 | 30–80 | valuable:20 jewelry:10 weapon:6 armor:6 rune:3 scroll:5 tome:0.5 |
-| boss_bone_warden | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 bone_crown:6 bone_ring:6 bone_charm_necklace:6 war_scythe:6 rune_holy:6 |
-| boss_rat_mother | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 plague_doctor_mask:6 antidote:6 gravedigger_pack:6 bone_ring:6 scroll_hemoplague:6 |
-| boss_choir_of_teeth | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 rosary:6 eye_medallion:6 bone_reliquary:6 rune_void:6 scroll_whispers_of_the_void:6 |
-| boss_vicar_sanguis | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 blood_ruby_ring:6 blood_medallion:6 serrated_cleaver:6 rune_blood:6 flintlock_pistol:6 |
-| boss_bleeding_saint | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 medallion_of_saints:6 holy_censer:6 rune_holy:6 greater_blood_vial:6 saint_finger_bone:6 |
-| boss_red_bride | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 stiletto:6 silver_ring:6 blood_ruby_ring:6 ruby:6 oil_painting:6 |
-| boss_tidebound_abbess | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 sapphire:6 frost_resin:6 rune_frost:6 silver_chain:6 pilgrim_reliquary:6 |
+| enemy_elite | 1–2 | 10–30 | weapon:8 armor:8 jewelry:5 scroll:5 rune:2 valuable:6 consumable:6 ★pyramid_of_penance:0.3@3+[dark/pitch_black] |
+| mimic | 2–4 | 30–80 | valuable:20 jewelry:10 weapon:6 armor:6 rune:3 scroll:5 tome:0.5 ★big_fearsome_gun:0.8 |
+| boss_bone_warden | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 bone_crown:6 bone_ring:6 bone_charm_necklace:6 war_scythe:6 rune_holy:6 ★the_wardens_ribs:2 |
+| boss_rat_mother | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 plague_doctor_mask:6 antidote:6 gravedigger_pack:6 bone_ring:6 scroll_hemoplague:6 ★rat_kings_mantle:2 |
+| boss_choir_of_teeth | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 rosary:6 eye_medallion:6 bone_reliquary:6 rune_void:6 scroll_whispers_of_the_void:6 ★the_hymnal_of_teeth:2 ★the_third_lid:0.6 madmans_notes:1 |
+| boss_vicar_sanguis | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 blood_ruby_ring:6 blood_medallion:6 serrated_cleaver:6 rune_blood:6 flintlock_pistol:6 old_blood_ichor:2 ★the_vael_scourge:0.5 pile_of_secrets:0.6 |
+| boss_bleeding_saint | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 medallion_of_saints:6 holy_censer:6 rune_holy:6 greater_blood_vial:6 saint_finger_bone:6 ★the_weeping_censer:2 saints_last_breath:2 |
+| boss_red_bride | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 stiletto:6 silver_ring:6 blood_ruby_ring:6 ruby:6 oil_painting:6 ★the_red_brides_veil:2 ★the_vael_scourge:0.8 pile_of_secrets:0.6 |
+| boss_tidebound_abbess | 2–3 | 40–100 | weapon:8 armor:8 jewelry:8 rune:3 valuable:6 tome:1 sapphire:6 frost_resin:6 rune_frost:6 silver_chain:6 pilgrim_reliquary:6 ★tidecaller:2 |
 | curio_coffin | 1–2 | 0–15 | jewelry:10 valuable:12 ancient_coin:8 weapon:4 armor:4 |
 | curio_altar | 1–2 | 0–15 | scroll:12 holy_water:6 saint_finger_bone:4 rune_holy:2 jewelry:3 |
-| curio_bookshelf | 1–2 | 0–15 | scroll:20 tome:1@2+ scroll_case:3 |
-| curio_corpse_pile | 1–2 | 0–15 | consumable:16 ration:6 ancient_coin:4 weapon:4 armor:4 crypt_key:3 |
+| curio_bookshelf | 1–2 | 0–15 | scroll:20 tome:1@2+ scroll_case:3 madmans_notes:1 grey_cartridge:1.2{seed%7=3} |
+| curio_corpse_pile | 1–2 | 0–15 | consumable:16 ration:6 ancient_coin:4 weapon:4 armor:4 crypt_key:3 the_lost_lunch:1 |
 | curio_reliquary | 1–2 | 0–15 | bone_reliquary:4 saint_finger_bone:6 silver_chalice:6 jewelry:6 rune_holy:2 |
 | minor_trinkets | 1–1 | 2–10 | valuable:10 ancient_coin:6 jewelry:2 |
-| field_supplies | 1–2 |  | bandage:10 ration:8 torch_bundle:8 blood_vial:6 splint:3 antiseptic:3 tourniquet:3 antidote:3 |
+| field_supplies | 1–2 |  | bandage:10 ration:8 torch_bundle:8 blood_vial:6 splint:3 antiseptic:3 tourniquet:3 antidote:3 the_lost_lunch:0.3 |
 | scrolls_any | 1–1 |  | scroll:20 tome:1@2+ |
 | valuables_any | 1–2 | 5–20 | valuable:20 |
 | gear_any | 1–1 |  | weapon:10 offhand:4 armor:12 jewelry:6 |
+| shrine_desecrated | 1–2 | 5–20 | valuable:20 ancient_coin:6 jewelry:4 ★the_stolen_halo:1.5 |

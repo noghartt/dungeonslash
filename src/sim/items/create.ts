@@ -6,7 +6,7 @@ import { rngFrom } from '../../core/rng';
 import type { Rng } from '../../core/rng';
 import { AFFIXES } from '../../data/affixes';
 import type { ItemBaseId, Rarity } from '../../data/ids';
-import { getItemBase, relicsOfBase, SPELL_ITEM_INFO } from '../../data/items';
+import { findRelic, getItemBase, randomRelicsOfBase, SPELL_ITEM_INFO } from '../../data/items';
 import { emptyGrid } from '../defaults';
 import type { AffixDef, AffixInstance, GenContext, ItemBaseDef, ItemGenOptions, ItemInstance } from '../types';
 
@@ -163,7 +163,14 @@ export function generateItem(baseId: ItemBaseId, ctx: GenContext, opts: ItemGenO
   const item = createItem(baseId, ctx, { count: opts.count, ilvl });
   if (!base.canHaveAffixes || base.maxStack > 1) return item;
   const rng = rngFrom(ctx.rng);
-  const relics = relicsOfBase(baseId).filter((r) => r.minIlvl <= ilvl);
+  // a named unique (loot entry `relicId`): exactly that one when it belongs to this base
+  const named = opts.relicId ? findRelic(opts.relicId) : undefined;
+  if (named && named.baseId === baseId && (opts.rarity ?? 'relic') === 'relic') {
+    item.rarity = 'relic';
+    item.relicId = named.id;
+    return item;
+  }
+  const relics = randomRelicsOfBase(baseId).filter((r) => r.minIlvl <= ilvl);
   let rarity = opts.rarity ?? rollRarity(rng, ilvl, opts.magicFind ?? 0, relics.length > 0);
   if (rarity === 'relic') {
     if (relics.length) {
