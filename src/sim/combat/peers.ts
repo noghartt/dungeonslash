@@ -27,7 +27,8 @@ import {
 } from '../body';
 import type { PartDamageResult, StressResult } from '../body';
 import { heroGrids, removeFromGrid } from '../inventory';
-import { baseOf, rollLoot } from '../items';
+import { addWear, baseOf, isBroken, isWorn, itemName, rollLoot } from '../items';
+import type { WearChange } from '../items';
 import { computeStats } from '../stats';
 import type {
   AfflictionDef,
@@ -181,3 +182,15 @@ export function spendBeltItem(hero: Hero, item: ItemInstance): number {
 export function lootOf(table: LootTableId, ctx: GenContext, opts: { depth: number; light: number; magicFind: number; goldFind: number }): ItemInstance[] {
   return rollLoot(table, ctx, opts);
 }
+
+// --- post-MVP item durability (ADR 0031) -------------------------------------------------------------------------
+
+export type { WearChange };
+/** Take fixed wear off one item (sim/items' rule); null when it does not wear or nothing changed. */
+export const wearItem = (item: ItemInstance, points: number): WearChange | null => addWear(item, points);
+/** A broken item gives nothing: no stats, armour or skills (it stays in its slot). */
+export const itemBroken = (item: ItemInstance | null | undefined): boolean => isBroken(item);
+/** A worn item (below 25 %): its skills hit softer (`WORN_DAMAGE_MULT`). */
+export const itemWorn = (item: ItemInstance | null | undefined): boolean => isWorn(item);
+/** "longsword" for plain things, the given name for magic, rare and unique ones. */
+export const itemLogName = (item: ItemInstance): string => (item.rarity === 'common' ? baseOf(item).name.toLowerCase() : itemName(item));

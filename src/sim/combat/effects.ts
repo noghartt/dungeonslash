@@ -30,6 +30,7 @@ import * as P from './prose';
 import { say } from './prose';
 import { conditionHolds, effStat, hasRule, resistOf, triggersOf } from './stats';
 import type { StatCond } from './stats';
+import { wearGearEffect } from './wear';
 import {
   DEFAULT_BUFF_TURNS,
   ELEMENT_RIDER_SHARE,
@@ -631,7 +632,12 @@ export function applyEffect(f: Fight, ctx: EffectCtx): void {
       if (delta < 0 && actor && actor.side !== receiver.side) say(f, 'status', P.FALTER, { target: receiver });
       return;
     }
+    // post-MVP durability (ADR 0031): rust, acid, crushing blows on the hero's gear.
+    case 'wearGear':
+      wearGearEffect(f, receiver, ctx.hit?.part, e.amount, e.what);
+      return;
     // Run-level verbs mean nothing in the middle of a fight.
+    case 'repairGear':
     case 'reveal':
     case 'feed':
     case 'extract':

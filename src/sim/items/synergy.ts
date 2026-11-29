@@ -6,6 +6,7 @@ import type { ItemBaseId, SetId, TagId } from '../../data/ids';
 import { SET_DEFS, SYNERGIES } from '../../data/sets';
 import type { Bonus, Equipment, ItemInstance, ModSource } from '../types';
 import { baseOf, itemBonusParts, itemTags } from './query';
+import { isBroken } from './durability';
 
 /** Base ids that keep working while hung on the belt (GDD §5.1). */
 export const BELT_WORN_BASES: readonly ItemBaseId[] = ['lantern'];
@@ -26,7 +27,8 @@ function equippedItems(equipment: Equipment): ItemInstance[] {
   const out: ItemInstance[] = [];
   for (const slot of EQUIP_SLOTS) {
     const item = equipment[slot];
-    if (item) out.push(item);
+    // post-MVP durability (ADR 0031): a broken piece gives nothing (no bonus, tags or set piece) until repaired.
+    if (item && !isBroken(item)) out.push(item);
   }
   return out;
 }

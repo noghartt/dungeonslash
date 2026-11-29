@@ -14,7 +14,7 @@ import type { BodyPartId, CreaturePartId, ImprovisedSkillId, SkillId } from '../
 import { IMPROVISED_RULES } from '../../data/skills';
 import type { ImprovisedNeed } from '../../data/skills';
 import type { BodyAnim, Combatant, Hero } from '../types';
-import { heroArmGrip, heroHands, heroLegWalks, heroLegs, itemBase } from './peers';
+import { heroArmGrip, heroHands, heroLegWalks, heroLegs, itemBase, itemBroken } from './peers';
 import { OFF_HAND_GRIP, ONE_ARM_GRIP } from './tuning';
 
 export const isImprovised = (id: string): id is ImprovisedSkillId => (IMPROVISED_SKILLS as readonly string[]).includes(id);
@@ -26,7 +26,8 @@ export const isImprovised = (id: string): id is ImprovisedSkillId => (IMPROVISED
  */
 export function mainGrip(hero: Hero): 'main' | 'off' | 'oneArm' | 'none' {
   const eq = hero.inventory.equipment;
-  const w = eq.mainHand ? itemBase(eq.mainHand).weapon : undefined;
+  // post-MVP durability (ADR 0031): a broken weapon is no weapon (the hand holding it is still full).
+  const w = eq.mainHand && !itemBroken(eq.mainHand) ? itemBase(eq.mainHand).weapon : undefined;
   if (!w) return 'none';
   const hands = heroHands(hero);
   if (w.hands === 2) {

@@ -133,6 +133,7 @@ const combat = {
   light: [{ light: 38, delta: 12 }, ['torch_ignite']],
   xp: [{ amount: 8 }, []],
   loot: [{ items: [] }, []],
+  itemWorn: [{ actor, itemId: 'i1', baseId: 'longsword', slot: 'mainHand', durability: 0, max: 260, condition: 'broken' }, ['hit_armor']],
   combatEnd: [
     { outcome, result: { outcome, turns: 1, xp: 3, loot: [], kills: [], woundsTaken: [], stressGained: 2 } },
     ['victory_sting'],

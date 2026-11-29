@@ -18,6 +18,8 @@ import { genCtx, heroOf, statsOf, xpHero } from './hero';
 export const RESOLVED_ROOM_XP_PER_DEPTH = 14;
 import { addToRoomLoot, safeRollLoot } from './loot';
 import { startFight } from './fight';
+import { wearHeroGear } from './wear';
+import { WEAR } from '../../data/items';
 import { die, performExtract } from './flow';
 import { fail, ok } from '../village/util';
 
@@ -124,6 +126,8 @@ export function springTrap(state: GameState): RunEvent[] {
   }
   const r = resolveChoice(state, choice, env);
   env.events.splice(1, 0, { type: 'trapSprung', detected: false, avoided: r.success });
+  // post-MVP durability (ADR 0031): a trap that catches the hero bites into what he wears
+  if (!r.success && !env.dead && state.hero) wearHeroGear(state.hero, WEAR.trap, env.events);
   return settle(state, env, 'done');
 }
 

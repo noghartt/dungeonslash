@@ -12,7 +12,9 @@ import type { ActionDef, WeaponCtx } from './effects';
 import { foeImprovisedMult, intendedPlan, isFoeImprovised } from './enemy-ai';
 import { byId, emit, heroOf, isHero, partOf, roll } from './fight';
 import type { Fight } from './fight';
-import { afflictionDef, beltPlacements, itemBase, spendBeltItem } from './peers';
+import { afflictionDef, beltPlacements, itemBase, itemWorn, spendBeltItem } from './peers';
+import { WORN_DAMAGE_MULT } from '../../data/items';
+import { wearFromUse } from './wear';
 import * as P from './prose';
 import { fill, say, sayRaw } from './prose';
 import { hasRule } from './stats';
@@ -163,6 +165,10 @@ function heroUse(f: Fight, actor: Combatant, skill: SkillDef, src: SkillSource):
     use.accuracy = penalty.accuracy;
     use.damageMult = penalty.damageMult;
   } else if (isImprovised(skill.id)) use.damageMult = 1 + IMPROVISED_LEVEL_STEP * Math.max(0, actor.level - 1);
+  // post-MVP durability (ADR 0031): a worn weapon hits softer.
+  const eq = f.hero.inventory.equipment;
+  const item = src.itemId ? (eq.mainHand?.id === src.itemId ? eq.mainHand : eq.offHand?.id === src.itemId ? eq.offHand : null) : null;
+  if (item && itemWorn(item)) use.damageMult = (use.damageMult ?? 1) * WORN_DAMAGE_MULT;
   return use;
 }
 
@@ -262,6 +268,8 @@ export function executePlan(f: Fight, actor: Combatant, plan: Plan, source: Acti
         spendAmmo(f, (holder && itemBase(holder).weapon?.ammo) || ammo.baseId, ammo.count);
       }
       useSkill(f, actor, plan.skill, targets, source, weaponFor(f.hero, plan.src), heroUse(f, actor, plan.skill, plan.src));
+      // post-MVP durability (ADR 0031): the item the skill came from takes the wear (a firearm per shot).
+      if (actor.alive) wearFromUse(f, plan.src.itemId);
       return;
     }
     case 'spell':

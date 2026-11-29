@@ -216,6 +216,9 @@ export function combatCue(e: CombatEvent, actors: readonly StageActor[] = []): C
       return e.delta > 0 ? [at('torch_ignite')] : [];
     case 'loot':
       return e.items.length ? [at('item_pickup')] : [];
+    // post-MVP item durability (ADR 0031): a piece of gear giving way reuses the armour hit; wearing thin is silent
+    case 'itemWorn':
+      return e.condition === 'broken' ? [at('hit_armor', 0.72, 0.82)] : [];
     case 'combatEnd':
       return e.outcome === 'victory' ? [cue('victory_sting', 0.7)] : [];
     default:

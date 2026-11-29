@@ -32,7 +32,7 @@ import { heroBonusSkills } from './create';
 import { improvisedSkills, mainGrip } from './improvised';
 import type { WeaponCtx } from './effects';
 import { effectiveLight, hasStatus, heroOf, hpPct, isHero, living, occupies, opponents, partOf } from './fight';
-import { beltPlacements, heroCanRun, heroHands, heroIsBlind, heroLegs, itemBase, runeElement } from './peers';
+import { beltPlacements, heroCanRun, heroHands, heroIsBlind, heroLegs, itemBase, itemBroken, runeElement } from './peers';
 import { cannotSee, effStat, hasRule } from './stats';
 import { FLEE_MAX, FLEE_MIN, FLEE_PER_EXTRA_ENEMY, FLEE_RETRY_BONUS, OIL_ELEMENT, ONE_LEG_FLEE_FACTOR } from './tuning';
 
@@ -171,7 +171,8 @@ export function skillSources(hero: Hero, bonusSkills: readonly SkillId[]): Skill
   const grip = mainGrip(hero);
   for (const slot of ['mainHand', 'offHand'] as const) {
     const item = eq[slot];
-    if (!item) continue;
+    // post-MVP durability (ADR 0031): a broken item grants no skills (a broken weapon leaves the body attacks).
+    if (!item || itemBroken(item)) continue;
     const base = itemBase(item);
     const w = base.weapon;
     if (!w) continue;
