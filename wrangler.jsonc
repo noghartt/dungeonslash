@@ -1,0 +1,9 @@
+// Cloudflare deployment: the built game (dist/) served as static assets by a Worker with no script.
+// `pnpm run deploy` builds and uploads. The custom domain's DNS record and certificate are created by
+// Cloudflare on deploy (the zone noghartt.dev must be in the same account).
+{
+  "name": "dungeonslash",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./dist" },
+  "routes": [{ "pattern": "dungeonslash.noghartt.dev", "custom_domain": true }]
+}

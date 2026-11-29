@@ -21,7 +21,7 @@
     "sim:balance": "node scripts/sim-balance.mjs",
     "sim:expeditions": "node scripts/sim-expeditions.mjs",
     "wrangler": "pnpm dlx --allow-build=esbuild --allow-build=workerd wrangler",
-    "deploy": "pnpm build && pnpm wrangler pages deploy dist --project-name dungeonslash"
+    "deploy": "pnpm build && pnpm wrangler deploy"
   },
   "dependencies": {
     "@fontsource/jacquard-12": "^5.3.0",
