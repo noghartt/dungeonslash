@@ -24,9 +24,10 @@ is left.
   every item of an older save, every fresh drop and every shop offer is at full durability with no migration.
   Restoring durability fully deletes the field.
 * **Wear is fixed, never rolled** (`WEAR`): every skill used from a held item wears it by 1 (a firearm per shot, a
-  shield per bash or brace); every blow that lands on a part wears each armour piece covering that part (and a
-  shield covering it) by 1; a raised guard that soaks a blow wears a held shield by 1; a sprung trap that is not
-  dodged wears every armour piece by 4; `wearGear` effects on four enemy skills add their own amount (Rusty Slash
+  shield per bash or brace, a weapon riposte per counter; a relic's own skill — Smite from Aldric's Oath — keeps the
+  relic's id, so its damage, worn penalty and wear all go through the one item `weaponItemFor` resolves); every blow that lands on a part wears each armour piece covering that part (and a
+  shield covering it) by 1; a raised guard that soaks a blow wears a held shield by 1; a trap that catches the hero
+  (sprung unseen, or a failed disarm / edge past of a detected one: `trapWear`) wears every armour piece by 4; `wearGear` effects on four enemy skills add their own amount (Rusty Slash
   +1, Crushing Blow +3, the great maw's Swallow +2, the mimic's Digestive Spit +3 to armour and weapon). Because
   nothing is rolled, a fight with gear that crosses no threshold resolves exactly as before (a test switches wear
   off and compares the events).
@@ -47,7 +48,7 @@ is left.
   starter 15–30 gold to mend).
 * **The field repair kit** (`repair_kit`, 1×1, stack 3, 30 gold; staple at the smithy and the apothecary; drops as a
   consumable, weight 4): `repairGear` restores 40 % of the maximum of the most worn piece worn (or
-  `UseItemTarget.gearId`), usable between rooms (rest rooms included) and in the village, never in a fight; refused
+  `UseItemTarget.gearId`, only where the access table lets the hero reach it: never the stash from a dungeon), usable between rooms (rest rooms included) and in the village, never in a fight; refused
   when nothing is damaged. Its icon is code-drawn in `src/render/icons/art/items/consumables.ts`.
 * **Value**: a damaged item is worth `value × (0.4 + 0.6 × durability fraction)` (`itemValue`), so selling broken
   gear pays less than mending it and selling it whole.

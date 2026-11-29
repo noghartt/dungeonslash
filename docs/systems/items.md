@@ -86,8 +86,8 @@ fight), `src/sim/run/wear.ts` (traps, the repair kit), `src/sim/village/repair.t
   repaired. `wearState`: `whole` ≥ 25 % left, `worn` below 25 %, `broken` at 0.
 * **Wear (fixed, never rolled)** — `WEAR`: a skill used from a held item 1 (firearms per shot, shields per bash or
   brace); a blow landing on a part: 1 to each armour piece / shield whose `covers` includes the part (physical
-  damage only, not ticks or costs); a guard soaking a blow: 1 to a held shield; a sprung, undodged trap: 4 to every
-  armour piece and a held shield; `wearGear { amount, what }` effects (enemy skills `enemy_rusty_slash` +1,
+  damage only, not ticks or costs); a guard soaking a blow: 1 to a held shield; a trap that catches the hero (sprung
+  unseen, or a failed disarm of a detected one): 4 to every armour piece and a held shield; a weapon riposte: 1; `wearGear { amount, what }` effects (enemy skills `enemy_rusty_slash` +1,
   `enemy_crushing_blow` +3, `enemy_swallow` +2, `enemy_mimic_spit` +3 armour and weapon).
 * **Effects**: worn weapon ×0.9 damage on its skills (`WORN_DAMAGE_MULT`); worn armour / shield ×0.9 armour inside
   `itemArmor` (`WORN_ARMOR_MULT`); broken: `itemArmor` 0, and the item is skipped by `effectiveEquipment` (sim/stats)
