@@ -37,7 +37,7 @@ export function composeDoll(look: FigureLook, opts: { niche?: boolean } = {}): H
   }
   const held: { c: HTMLCanvasElement; at: HeldPlacement }[] = [];
   for (const [slot, side, usable] of [
-    ['mainHand', 'R', look.mainHeld],
+    ['mainHand', look.mainSide, look.mainHeld],
     ['offHand', 'L', look.offHeld],
   ] as const) {
     const it = look.gear[slot];

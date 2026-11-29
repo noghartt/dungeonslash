@@ -9,9 +9,58 @@ import { freeEnemyRanks } from './create';
 import { allies, defOf, emit, escalationOf, fightKind, hasStatus, hpPct, isHero, occupies, opponents } from './fight';
 import type { Fight } from './fight';
 import { conditionHolds } from './tactics';
-import { FIGHT_STRESS_BUDGET, HERO_TARGET_WEIGHT, MAX_SUMMONS, STRESS_CAP_PER_ENEMY } from './tuning';
+import { FIGHT_STRESS_BUDGET, HERO_TARGET_WEIGHT, IMPROVISED_FOE_SHARE, MAX_SUMMONS, STRESS_CAP_PER_ENEMY } from './tuning';
 
 const FLAIL: SkillId = 'enemy_flail';
+
+/**
+ * ADR 0024: a creature whose every arm is ruined cannot use what needs hands (blades, bows, claws); it kicks,
+ * butts and bites instead, with the share of its choices those skills had.
+ */
+const ARMED_ANIMS: ReadonlySet<string> = new Set(['swing_light', 'swing_heavy', 'thrust', 'stab', 'shoot', 'throw', 'claw']);
+const FOE_IMPROVISED: readonly SkillId[] = ['enemy_kick', 'enemy_headbutt', 'enemy_bite'];
+
+/** Has arms, and none of them works. */
+export function armless(c: Combatant): boolean {
+  let arms = 0;
+  for (const p of c.parts) {
+    if (p.role !== 'arm') continue;
+    if (p.condition === 'ok') return false;
+    arms += 1;
+  }
+  return arms > 0;
+}
+
+export const isFoeImprovised = (id: string): boolean => (FOE_IMPROVISED as readonly string[]).includes(id);
+
+/**
+ * How hard an armless creature's kick or bite lands: `IMPROVISED_FOE_SHARE` of the mean damage of the armed skills
+ * it lost (by their weights), never less than the skill's own numbers.
+ */
+export function foeImprovisedMult(c: Combatant, skill: SkillDef): number {
+  const mean = (d: SkillDef): number => {
+    const e = d.effects.find((x) => x.kind === 'damage' && x.damageType !== 'stress');
+    return e && e.kind === 'damage' ? (e.amount.min + e.amount.max) / 2 : 0;
+  };
+  let sum = 0;
+  let weight = 0;
+  for (const use of skillUses(c)) {
+    const s = findSkill(use.skillId);
+    if (!s || !ARMED_ANIMS.has(s.anim) || use.weight <= 0) continue;
+    const m = mean(s);
+    if (m <= 0) continue;
+    sum += m * use.weight;
+    weight += use.weight;
+  }
+  const own = mean(skill);
+  return weight > 0 && own > 0 ? Math.max(1, (IMPROVISED_FOE_SHARE * sum) / weight / own) : 1;
+}
+
+/** Can this body still do the improvised attack: a leg that works for a kick, a head for the rest. */
+function improvisedPossible(c: Combatant, id: SkillId): boolean {
+  if (id === 'enemy_kick') return c.parts.some((p) => p.role === 'leg' && p.condition === 'ok');
+  return c.parts.some((p) => p.role === 'head' && p.condition === 'ok');
+}
 
 /** The skill list in force: the current boss phase's, else the def's. */
 export function skillUses(c: Combatant): readonly EnemySkillUse[] {
@@ -26,8 +75,8 @@ export function skillUses(c: Combatant): readonly EnemySkillUse[] {
   return def.skills;
 }
 
-/** Skills a creature can no longer use because the part they need is mangled or gone. */
-function disabledSkills(c: Combatant): Set<string> {
+/** Skills a creature can no longer use because the part they need is mangled or gone (all arms: armed skills). */
+export function disabledSkills(c: Combatant): Set<string> {
   const out = new Set<string>();
   const def = defOf(c);
   if (!def) return out;
@@ -35,6 +84,12 @@ function disabledSkills(c: Combatant): Set<string> {
     if (p.condition === 'ok') continue;
     const pd = def.parts.find((x) => x.id === p.id);
     if (pd?.disablesSkills) for (const s of pd.disablesSkills) out.add(s);
+  }
+  if (armless(c)) {
+    for (const use of skillUses(c)) {
+      const skill = findSkill(use.skillId);
+      if (skill && ARMED_ANIMS.has(skill.anim)) out.add(skill.id);
+    }
   }
   return out;
 }
@@ -168,9 +223,21 @@ export interface CreaturePlan {
 export function planCreature(f: Fight, c: Combatant): CreaturePlan | null {
   const disabled = disabledSkills(c);
   const options: { skill: SkillDef; targets: Combatant[]; weight: number }[] = [];
+  let armedWeight = 0;
   for (const use of skillUses(c)) {
     const u = usable(f, c, use, disabled);
     if (u && use.weight > 0) options.push({ ...u, weight: use.weight });
+    else if (!u && use.weight > 0 && disabled.has(use.skillId) && ARMED_ANIMS.has(findSkill(use.skillId)?.anim ?? '')) armedWeight += use.weight;
+  }
+  if (armedWeight > 0 && armless(c)) {
+    // What the hands did, the feet and the teeth do now.
+    const improvised: { skill: SkillDef; targets: Combatant[] }[] = [];
+    for (const id of FOE_IMPROVISED) {
+      if (!improvisedPossible(c, id)) continue;
+      const u = usable(f, c, { skillId: id, weight: 1 }, disabled);
+      if (u) improvised.push(u);
+    }
+    for (const u of improvised) options.push({ ...u, weight: armedWeight / improvised.length });
   }
   if (options.length === 0) {
     // Every skill needs a part it has lost, or is out of place: it flails at whatever is in front of it.
@@ -204,6 +271,7 @@ function planFromIntent(f: Fight, c: Combatant, repick: boolean): CreaturePlan |
   if (!intent) return null;
   const skill = findSkill(intent.skillId);
   if (!skill || disabledSkills(c).has(skill.id) || (c.cooldowns[skill.id] ?? 0) > 0) return null;
+  if (isFoeImprovised(skill.id) && !improvisedPossible(c, skill.id)) return null;
   if (skill.userRanks && !skill.userRanks.some((r) => occupies(c, r))) return null;
   const pool = candidates(f, c, skill);
   if (pool.length === 0 || !(skill.id === FLAIL || wouldDoSomething(f, c, skill, pool))) return null;

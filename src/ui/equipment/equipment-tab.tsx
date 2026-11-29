@@ -47,8 +47,8 @@ function FittedArt({ item, w, h }: { item: ItemInstance; w: number; h: number })
 }
 
 function slotTip(v: SlotView, hero: Hero) {
-  const warn = [v.state === 'unusable' || v.state === 'lost' ? v.reason : undefined, v.unmet.length ? `No longer meets ${v.unmet.join(', ')}.` : undefined].filter(Boolean).join(' ');
-  if (v.item) return <ItemTooltip itemId={v.item.id} compare={false} caption={`${SLOT_NAMES[v.slot]}${v.state === 'unusable' ? ' · unusable' : ''}`} {...(warn ? { warning: warn } : {})} />;
+  const warn = [v.state === 'unusable' || v.state === 'lost' || v.state === 'makeshift' ? v.reason : undefined, v.unmet.length ? `No longer meets ${v.unmet.join(', ')}.` : undefined].filter(Boolean).join(' ');
+  if (v.item) return <ItemTooltip itemId={v.item.id} compare={false} caption={`${SLOT_NAMES[v.slot]}${v.state === 'unusable' ? ' · unusable' : v.state === 'makeshift' ? ' · makeshift grip' : ''}`} {...(warn ? { warning: warn } : {})} />;
   const main = hero.inventory.equipment.mainHand;
   return (
     <div class="inv-tip inv-tip--small eq-tip" data-testid="eq-slot-tip">
@@ -168,6 +168,7 @@ function Hands({ m }: { m: EquipmentModel }) {
           </div>
           <div class="eq-line ds-dim">{h.line}</div>
           {h.reason && <div class="eq-line eq-bad">{h.reason}</div>}
+          {h.makeshift && <div class="eq-line ds-dim">{h.makeshift}</div>}
           {h.enchants.map((e) => (
             <div key={e} class={`eq-line ${e.startsWith('Empty') ? 'ds-dim' : 'eq-enchant'}`}>
               {e}

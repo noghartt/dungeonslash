@@ -1174,6 +1174,14 @@ export type SkillAnim =
   | 'use_item'
   | 'flee';
 
+/**
+ * additions (sim-combat, ADR 0024 "the limb cliff"): what the BODY does when the weapon cannot. Carried next to
+ * `anim` (which stays a `SkillAnim` the battle scene knows) by improvised attacks (`IMPROVISED_SKILLS`), by
+ * `unarmed_strike`, by armless creatures' kicks and bites, and (`off_hand`) by a one-handed main-hand weapon taken
+ * up by the off hand because the weapon arm is ruined. Renderers that know it animate this instead of `anim`.
+ */
+export type BodyAnim = 'punch' | 'kick' | 'headbutt' | 'bite' | 'stump_bash' | 'shoulder_charge' | 'off_hand';
+
 export interface ActionCost {
   essence?: number;
   /** HP taken from the torso (blood cost). */
@@ -1209,6 +1217,8 @@ export interface SkillDef {
   log?: string[];
   /** How good the fallback AI thinks it is as a default attack; higher = preferred ("best weapon skill"). */
   priority?: number;
+  /** additions (ADR 0024): the body animation of an improvised attack (copied onto `skillUsed.bodyAnim`). */
+  bodyAnim?: BodyAnim;
 }
 
 /** GDD §6 requirements; every given field must hold. */
@@ -1705,6 +1715,10 @@ export type CombatEvent =
       sfx?: SfxId;
       /** Why this action: tactics, fallback, a queued command, enemy AI, or an affliction acting out. */
       source: 'tactic' | 'fallback' | 'command' | 'ai' | 'affliction' | 'riposte' | 'trigger';
+      /** additions (ADR 0024): what the body does (improvised attacks, `unarmed_strike`, an off-hand grip). */
+      bodyAnim?: BodyAnim;
+      /** additions (ADR 0024): the part it is done with (the ruined arm of a stump bash, the kicking leg, 'head'). */
+      limb?: CreaturePartId;
     }
   | {
       type: 'spellCast';

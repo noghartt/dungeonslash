@@ -61,7 +61,7 @@ export const ROLE_LOST_MODIFIERS: Record<PartRole, readonly Modifier[]> = {
 
 /** Global knobs of the balance pass: multipliers on every enemy's HP and damage by tier. */
 export const ENEMY_HP_MULT: Record<EnemyTier, number> = { minion: 1, normal: 1, elite: 1.25, boss: 1 };
-export const ENEMY_DAMAGE_MULT: Record<EnemyTier, number> = { minion: 1.15, normal: 1.25, elite: 1.45, boss: 1.55 };
+export const ENEMY_DAMAGE_MULT: Record<EnemyTier, number> = { minion: 1.15, normal: 1.25, elite: 1.62, boss: 1.6 };
 /** XP per level beyond the first, as a share of the def's XP. */
 export const XP_PER_LEVEL = 0.3;
 /**
@@ -151,6 +151,25 @@ export const ENRAGE_TURN = 60;
 export const ENRAGE_PER_TURN = 5;
 /** Hard stop of `simulateFight` (contract default). */
 export const DEFAULT_MAX_TURNS = 500;
+
+/**
+ * The limb cliff (ADR 0024). A one-handed main-hand weapon taken up by the off hand (the weapon arm ruined, the
+ * other hand free) hits with this accuracy offset (percent points) and damage multiplier.
+ */
+export const OFF_HAND_GRIP = { accuracy: -15, damageMult: 0.8 } as const;
+/** A two-hander swung with the one arm left (the other hand empty): this accuracy offset and damage multiplier. */
+export const ONE_ARM_GRIP = { accuracy: -10, damageMult: 0.75 } as const;
+/**
+ * Improvised attacks (`IMPROVISED_SKILLS`) are not weapon blows: `physDamage` does not scale them (their amounts
+ * are `scale: 'none'`); Strength does, and this much more per hero level beyond the first (+2% a level).
+ */
+export const IMPROVISED_LEVEL_STEP = 0.02;
+
+/**
+ * A creature whose every arm is ruined kicks, butts and bites (`enemy_kick` …) with this share of the mean damage
+ * of the armed skills it lost (the arm-loss penalties of `ROLE_LOST_MODIFIERS` still apply on top).
+ */
+export const IMPROVISED_FOE_SHARE = 0.8;
 
 /** In-fight buffs given without a turn count last this many own turns. */
 export const DEFAULT_BUFF_TURNS = 3;

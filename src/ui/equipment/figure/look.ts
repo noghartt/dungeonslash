@@ -7,6 +7,7 @@ import type { EquipSlot, ItemBaseId, OriginId, ProstheticId, Rarity } from '../.
 import { EQUIP_SLOTS } from '../../../data/ids';
 import { partMaxHp } from '../../../sim/body';
 import { baseOf, beltLantern } from '../../../sim/items';
+import { mainGrip, oneArmFor } from '../../../sim/combat';
 import { effectiveEquipment } from '../../../sim/stats';
 import type { Hero, ItemInstance } from '../../../sim/types';
 
@@ -34,6 +35,8 @@ export interface FigureLook {
   eyes: { R: EyeLook; L: EyeLook };
   /** The held item is in use (false: it lies against the wall). */
   mainHeld: boolean;
+  /** ADR 0024: the hand that holds the main-hand weapon (L: taken up by the off hand, or swung one-armed in it). */
+  mainSide: 'R' | 'L';
   offHeld: boolean;
   twoHanded: boolean;
   beltLantern?: GearLook;
@@ -66,6 +69,7 @@ export function figureLook(hero: Hero, maxHp: number): FigureLook {
     if (it) g[s] = gear(it);
   }
   const used = effectiveEquipment(hero);
+  const grip = used.mainHand ? 'main' : mainGrip(hero);
   const lantern = beltLantern(eq);
   const part = (p: 'head' | 'torso'): 'ok' | 'hurt' => {
     const max = partMaxHp(maxHp, p);
@@ -79,7 +83,8 @@ export function figureLook(hero: Hero, maxHp: number): FigureLook {
     head: part('head'),
     torso: part('torso'),
     eyes: { R: eye(hero, 'eyeR'), L: eye(hero, 'eyeL') },
-    mainHeld: !!eq.mainHand && !!used.mainHand,
+    mainHeld: !!eq.mainHand && (!!used.mainHand || grip === 'off' || grip === 'oneArm'),
+    mainSide: grip === 'off' || (grip === 'oneArm' && oneArmFor(hero) === 'armL') ? 'L' : 'R',
     offHeld: !!eq.offHand && !!used.offHand,
     twoHanded: !!eq.mainHand && baseOf(eq.mainHand).weapon?.hands === 2,
     ...(lantern ? { beltLantern: gear(lantern) } : {}),
