@@ -7,9 +7,10 @@ pixel art lit by torch and candle, a brutal grid inventory, body-part injuries (
 madness, a PoE-style passive tree, scroll spells and procedural dungeons. Every pixel and every note is generated in
 code; there are no asset files.
 
-**Play it at [dungeonslash.noghartt.dev](https://dungeonslash.noghartt.dev)** · [trailer (MP4, 13 s, with sound)](docs/media/trailer.mp4)
+**Play it at [dungeonslash.noghartt.dev](https://dungeonslash.noghartt.dev)** · [watch the trailer (MP4, 27 s, with
+sound)](docs/media/trailer-full.mp4) · [the 13 s fight cut](docs/media/trailer.mp4)
 
-[![Trailer preview: click for the MP4 with sound](docs/media/trailer.gif)](docs/media/trailer.mp4)
+[![The trailer, how it plays: gear up in Gravenhold, pack the grid inventory, write your tactics, watch them fight (click for the MP4 with sound)](docs/media/trailer-full-poster.png)](docs/media/trailer-full.mp4)
 
 <table>
 <tr>
@@ -51,6 +52,9 @@ themselves by your tactics; you can pause, change speed, use a belt item or flee
 are lost, minds break. Die and you lose what you carried, except the secure pouch; the Gravedigger drags you home and
 bills you for it. Kill a level's boss and choose: return with the loot, or descend.
 
+[![The 13 s fight cut: click for the MP4 with sound](docs/media/trailer.gif)](docs/media/trailer.mp4)
+<sub>The fight cut (13 s): heads, arms, the Ember Volley, the Bone Warden, the dark.</sub>
+
 ## Verify it
 
 ```sh
@@ -62,9 +66,11 @@ nix develop -c pnpm sim:expeditions # bot-played expeditions against the expedit
 
 What each tool proves and how to read its artifacts: [`docs/TESTING.md`](docs/TESTING.md).
 
-The trailer and the screenshots above are filmed from the built game by `nix develop -c pnpm build && nix develop -c
-pnpm trailer` ([`scripts/trailer.mjs`](scripts/trailer.mjs)): seeded fights of the real sim, stepped frame by frame on
-a virtual clock, with the game's own sound and score; it needs Chrome and ffmpeg.
+The trailers and the screenshots above are filmed from the built game by `nix develop -c pnpm build && nix develop -c
+pnpm trailer` (the fight cut and the screenshots) and `nix develop -c pnpm trailer --cut full` (the full trailer)
+([`scripts/trailer.mjs`](scripts/trailer.mjs)): seeded fights of the real sim and game states built with it, stepped
+frame by frame on a virtual clock, the UI driven by real mouse input, with the game's own sound and score; it needs
+Chrome and ffmpeg.
 
 ## Documents
 

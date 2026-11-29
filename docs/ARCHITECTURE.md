@@ -22,6 +22,7 @@ nix develop -c pnpm sim:fuzz [--seeds N]   # bot-played expeditions through the 
 nix develop -c pnpm sim:balance [--fights N] # seeded fight matrix vs balance targets (docs/systems/combat.md)
 nix develop -c pnpm sim:expeditions [--seeds N] # bot-played expeditions vs expedition targets (docs/systems/world.md)
 nix develop -c pnpm trailer [--shots id,…] # film docs/media (trailer.mp4 + README screenshots) from the build; needs ffmpeg
+nix develop -c pnpm trailer --cut full     # the full trailer (trailer-full.mp4 + poster): how the game plays, UI driven
 ```
 
 Verification tooling is described in `docs/TESTING.md` (ADR 0010).
