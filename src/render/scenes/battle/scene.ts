@@ -784,7 +784,8 @@ export class BattleScene implements Scene, Stage {
         // one line: how much, and what did it ("+6 DREAD"); the big captions of a lost turn and Death's Door say theirs
         const source = stressSource(e, batch, (id) => findCombatant(view, id)?.name ?? '');
         const named = e.delta > 0 && source.word !== SKIP_WORDS.fleeFailed && source.word !== "DEATH'S DOOR";
-        this.float({ ...at, text: named ? `${e.delta > 0 ? '+' : ''}${Math.round(e.delta)} ${source.word}` : d.text, color });
+        // a spike of dread is said loudly; the drip of the dark quietly, but always readably (the lightest violet)
+        this.float({ ...at, text: named ? `${e.delta > 0 ? '+' : ''}${Math.round(e.delta)} ${source.word}` : d.text, color: e.delta > 0 ? PAL.violet[PAL.violet.length - 1]! : color, big: Math.abs(e.delta) >= 8 });
       } else if (e.type === 'turnSkipped') this.float({ ...at, text: SKIP_WORDS[e.reason] ?? d.text, color: PAL.bone[6]!, big: true });
       else this.float({ ...at, text: d.text.replace(/_/g, ' ').toUpperCase(), color, big: OUTCOME_WORDS.has(d.text) || d.crit });
     }
@@ -1152,7 +1153,7 @@ export class BattleScene implements Scene, Stage {
       const scale = f.big ? 2 : 1;
       const w = textWidth(f.text, scale);
       const ty = f.y - rise - (f.big ? 8 : 3);
-      shadowBand(g, Math.round(f.x - w / 2) - 10, ty - 3, w + 20, 5 * scale + 6, 0.7);
+      shadowBand(g, Math.round(f.x - w / 2) - 10, ty - 3, w + 20, 5 * scale + 6, 0.8);
       inkText(g, f.text, f.x, ty, f.color ?? PAL.bone[6]!, { scale, align: 'center' });
     }
   }

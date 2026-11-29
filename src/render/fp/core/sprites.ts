@@ -207,9 +207,12 @@ export function drawPoints(g: FpGBuffer, view: FpView, points: readonly FpPoint[
         const y1 = Math.floor(sy);
         // A drop in flight is stretched along its way (style rules v2 #15), never a square: its streak is at least
         // 3 px long on screen (4 for a near, 2 px wide drop); one coming straight at the eye hangs as it falls.
+        // (matter only — blood, chips, dust: an emissive point's streak is a drawn line of light, a rune's segment
+        // or a spark's trail, and keeps exactly the length and the 1 px width it was given)
+        const drop = e === 0;
         const want = size >= 2 ? 3 : 2;
         const run = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-        if (run < want) {
+        if (drop && run < want) {
           if (run === 0) y0 = y1 - want;
           else {
             x0 = x1 - Math.round(((x1 - x0) * want) / run);
@@ -219,7 +222,7 @@ export function drawPoints(g: FpGBuffer, view: FpView, points: readonly FpPoint[
         const adx = Math.abs(x1 - x0);
         const ady = -Math.abs(y1 - y0);
         // a near drop's streak is two pixels wide, across its run
-        const wide = size >= 2;
+        const wide = drop && size >= 2;
         const steep = -ady > adx;
         if (adx - ady <= 96) {
           const stx = x0 < x1 ? 1 : -1;
