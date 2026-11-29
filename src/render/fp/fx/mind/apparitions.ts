@@ -41,16 +41,16 @@ export function blitRoles(fx: Fx, s: IndexSprite, dx: number, dy: number, roles:
 }
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
-/** A shadow shape: solid dark with a cold rim and live eyes. */
+/** A shadow shape in three low-contrast darks (deep folds, cloth, ridges) with a broken cold rim and live eyes. */
 export const SHADOW_ROLES: Readonly<Record<number, number | Uint8Array>> = {
-  [ROLE.body]: pi('stone', 1),
-  [ROLE.fold]: pi('stone', 2),
-  [ROLE.rim]: pi('steel', 3),
+  [ROLE.body]: pi('night', 1),
+  [ROLE.fold]: pi('night', 2),
+  [ROLE.rim]: pi('night', 5),
   [ROLE.void]: pi('stone', 0),
   [ROLE.eye]: pi('gold', 5),
-  [ROLE.core]: pi('bone', 7),
+  [ROLE.core]: pi('gold', 7),
   [ROLE.wet]: pi('blood', 3),
-  [ROLE.pale]: pi('stone', 3),
+  [ROLE.pale]: pi('night', 4),
 };
 
 /** A ghost: it lightens and cools what is behind it. */
@@ -223,7 +223,7 @@ export interface WhisperOptions {
   salt?: number;
   /** 1 or 2 */
   scale?: number;
-  /** keep to the outer part of the frame */
+  /** on the walls (default): short blocks left and right of the view; false = one line straight across the middle (the whisper stinger) */
   periphery?: boolean;
   amount?: number;
 }
@@ -240,6 +240,7 @@ export function whispers(fx: Fx, o: WhisperOptions): void {
   const scale = o.scale ?? 1;
   const legible = o.legible ?? 0.3;
   const th = Math.round((o.amount ?? 1) * 16);
+  const wall = o.periphery !== false;
   for (let li = 0; li < o.lines; li++) {
     const period = 5200 + rnd(fx, li, salt, 31) * 3000;
     const tt = fx.tMs + rnd(fx, li, salt, 32) * period + period;
@@ -247,29 +248,37 @@ export function whispers(fx: Fx, o: WhisperOptions): void {
     const p = (tt % period) / period;
     const text = WHISPERS[Math.floor(rnd(fx, li, cyc + salt, 33) * WHISPERS.length)]!;
     const words = text.split(' ');
-    // a band near the top, the bottom or down a side
-    // lines keep to a ring between the middle of the view and its corners (where a HUD sits)
-    const band = o.periphery === false ? 0.3 + rnd(fx, li, cyc + salt, 34) * 0.4 : [0.24, 0.72, 0.3, 0.66, 0.2, 0.76][li % 6]! + (rnd(fx, li, cyc + salt, 34) - 0.5) * 0.06;
-    const baseY = Math.round(band * fx.h);
-    const drift = Math.round((p - 0.5) * 46) * (li & 1 ? -1 : 1);
-    const lineW = text.length * 6 * scale;
-    const room = Math.max(1, fx.w * 0.56 - lineW);
-    let x = Math.round(fx.w * 0.22 + rnd(fx, li, cyc + salt, 35) * room) + drift;
-    const waveA = 3 + rnd(fx, li, cyc, 36) * 4;
+    // on the walls: a short block of lines to the left or the right of the view, clear of its middle (where the
+    // fight is) and of its corners (where a HUD sits); otherwise one line straight across
+    const left = (li + cyc) % 2 === 0;
+    const maxW = wall ? fx.w * 0.25 : fx.w;
+    const x0 = wall ? Math.round(fx.w * (left ? 0.035 + rnd(fx, li, cyc + salt, 35) * 0.05 : 0.7 + rnd(fx, li, cyc + salt, 35) * 0.04)) : Math.round(fx.w / 2 - (text.length * 6 * scale) / 2);
+    const y0 = wall ? Math.round(fx.h * (left ? 0.24 + rnd(fx, li, cyc + salt, 34) * 0.3 : 0.4 + rnd(fx, li, cyc + salt, 34) * 0.2)) : Math.round(fx.h * (0.36 + rnd(fx, li, cyc + salt, 34) * 0.2));
+    const rowH = (RUNE_H + 3) * scale;
+    const waveA = (wall ? 1.5 : 3) + rnd(fx, li, cyc, 36) * 2;
     const waveL = 26 + rnd(fx, li, cyc, 37) * 30;
     const phase = rnd(fx, li, cyc, 38) * TAU + fx.tMs / 1700;
-    // the line writes itself in, holds, and is eaten from the front
+    const creep = Math.round((p - 0.5) * 10) * (li & 1 ? -1 : 1);
+    // the text writes itself in, holds, and is eaten from the front
     const shownTo = p < 0.3 ? p / 0.3 : 1;
     const eatenTo = p > 0.75 ? (p - 0.75) / 0.25 : 0;
     let gi = 0;
+    let x = x0;
+    let row = 0;
     const total = text.length;
     words.forEach((word, wi) => {
       const plain = rnd(fx, li * 64 + wi, Math.floor(fx.tMs / 700) + salt, 39) < legible;
+      let wordW = 0;
+      for (const ch of word) wordW += ((plain ? letter(ch).w : RUNE_W) + LETTER_GAP) * scale;
+      if (x > x0 && x + wordW > x0 + maxW) {
+        x = x0 + (row & 1 ? 0 : 3 * scale);
+        row++;
+      }
       for (let ci = 0; ci < word.length; ci++, gi++) {
         const frac = gi / total;
         const gw = (plain ? letter(word[ci]!).w : RUNE_W) * scale;
         if (frac <= shownTo && frac >= eatenTo) {
-          const y = baseY + Math.round(Math.sin(x / waveL + phase) * waveA);
+          const y = y0 + row * rowH + creep + Math.round(Math.sin(x / waveL + phase) * waveA);
           if (plain) {
             const g = letter(word[ci]!);
             drawBits(f, g.rows, g.w, 5, x, y + scale, scale, table, th);
@@ -359,67 +368,71 @@ export function edgeThings(fx: Fx, ring: RingShape, o: { crawlers: number; arms:
 }
 
 /**
- * The darkness has teeth: fangs set along the edge of the light, pointing in. They only show where the frame is
- * dark behind them, gnash with the pulse and lengthen as the light dies.
+ * The darkness has teeth: an upper and a lower jaw along the edge of the light (never a ring), set crooked, the
+ * teeth uneven, some missing, a few long fangs; dim bone barely out of the black, in dark gums. They only show
+ * where the frame is dark behind them, part and close slowly, and lengthen on the pulse.
  */
 export function teethRing(fx: Fx, ring: RingShape, bite: number, count = 46): void {
   const { f } = fx;
-  const dimA = pi('bone', 1);
-  const dimB = pi('bone', 2);
-  const lit = pi('bone', 3);
-  const hot = pi('bone', 4);
-  const gum = pi('blood', 1);
-  const gumD = pi('blood', 0);
-  // the gums: a dark, wet ridge the teeth are set in, wherever the frame is dark behind it
-  const steps = Math.ceil((ring.rx + ring.ry) * 4);
-  for (let i = 0; i < steps; i++) {
-    const a = (i / steps) * TAU;
-    const swell = (2.2 + 1.6 * Math.sin(a * count * 0.5) + bite) * fx.u;
-    const bx = ring.cx + Math.cos(a) * ring.rx;
-    const by = ring.cy + Math.sin(a) * ring.ry;
-    if (bx < 0 || by < 0 || bx >= fx.w || by >= fx.h || f.lum(bx, by) > 22) continue;
-    for (let k = -1; k < swell + 2; k++) {
-      const x = Math.round(bx + Math.cos(a) * k);
-      const y = Math.round(by + Math.sin(a) * k);
-      if (f.inside(x, y)) f.put(x, y, k < 0 ? pi('blood', 2) : k < swell ? gum : gumD);
-    }
-  }
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * TAU + rnd(fx, i, 0, 71) * 0.06;
-    const cos = Math.cos(a);
-    const sin = Math.sin(a);
-    // a jaw: long teeth top and bottom, short at the corners of the mouth
-    const jaw = Math.pow(Math.abs(sin), 0.6);
-    const long = (8 + rnd(fx, i, 0, 72) * 10 + (i % 5 === 0 ? 10 : 0)) * (0.45 + jaw * 0.9);
-    const gnash = 1 + bite * 0.5 + 0.12 * Math.sin(fx.tMs / 380 + i * 1.7);
-    const len = long * gnash * fx.u;
-    const half = (2.6 + rnd(fx, i, 0, 73) * 2.6) * fx.u;
-    const bx = ring.cx + cos * ring.rx;
-    const by = ring.cy + sin * ring.ry;
-    if (bx < -20 || by < -20 || bx > fx.w + 20 || by > fx.h + 20) continue;
-    // only out of real darkness
-    if (f.lum(Math.max(0, Math.min(fx.w - 1, bx)), Math.max(0, Math.min(fx.h - 1, by))) > 22) continue;
-    const tx = -sin;
-    const ty = cos;
-    const n = Math.ceil(len);
-    for (let k = -3; k < n; k++) {
-      const t = k / n;
-      const wHere = k < 0 ? half + 1 : half * (1 - t * t);
-      const px = bx - cos * k;
-      const py = by - sin * k;
-      for (let s = -Math.ceil(wHere); s <= Math.ceil(wHere); s++) {
-        if (Math.abs(s) > wHere) continue;
-        const x = Math.round(px + tx * s);
-        const y = Math.round(py + ty * s);
-        if (!f.inside(x, y)) continue;
-        if (k < 0) {
-          f.put(x, y, gum);
-          continue;
+  const dimA = pi('bone', 0);
+  const dimB = pi('bone', 1);
+  const lit = pi('bone', 2);
+  const hot = pi('bone', 3);
+  const gum = pi('blood', 0);
+  const gumL = pi('blood', 1);
+  // the jaws gape and close, out of step with each other
+  const gape = 0.06 * Math.sin(fx.tMs / 1700);
+  for (let jawI = 0; jawI < 2; jawI++) {
+    const upper = jawI === 0;
+    // each jaw is an arc of the ring, pushed off-centre so the mouth is crooked
+    const a0 = upper ? Math.PI * 1.13 : Math.PI * 0.1;
+    const a1 = upper ? Math.PI * 1.9 : Math.PI * 0.86;
+    const offX = (upper ? -0.07 : 0.09) * ring.rx;
+    const squash = 1 + (upper ? gape : -gape);
+    const n = Math.round(count * 0.42);
+    for (let i = 0; i < n; i++) {
+      const slot = rnd(fx, i, jawI, 71);
+      // gaps in the row: about a third of the teeth are gone
+      if (slot < 0.3) continue;
+      const a = a0 + ((i + 0.5 + (rnd(fx, i, jawI, 74) - 0.5) * 0.6) / n) * (a1 - a0);
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      const fang = slot > 0.9;
+      const mid = Math.sin(((i + 0.5) / n) * Math.PI);
+      const len = (5 + rnd(fx, i, jawI, 72) * 7 + (fang ? 12 : 0)) * (0.5 + 0.7 * mid) * (1 + bite * 0.35) * fx.u;
+      const half = (1.8 + rnd(fx, i, jawI, 73) * 2 + (fang ? 1 : 0)) * fx.u;
+      const bx = ring.cx + offX + cos * ring.rx;
+      const by = ring.cy + sin * ring.ry * squash;
+      if (bx < -20 || by < -20 || bx > fx.w + 20 || by > fx.h + 20) continue;
+      // only out of real darkness
+      if (f.lum(Math.max(0, Math.min(fx.w - 1, bx)), Math.max(0, Math.min(fx.h - 1, by))) > 18) continue;
+      // teeth lean: none of them points quite at the middle
+      const leanA = a + Math.PI + (rnd(fx, i, jawI, 75) - 0.5) * 0.5;
+      const dx = Math.cos(leanA);
+      const dy = Math.sin(leanA);
+      const tx = -dy;
+      const ty = dx;
+      const steps = Math.ceil(len);
+      for (let k = -Math.ceil(2 * fx.u); k < steps; k++) {
+        const t = k / steps;
+        const wHere = k < 0 ? half + 1.5 : half * (1 - t * t);
+        const px = bx + dx * k;
+        const py = by + dy * k;
+        for (let s = -Math.ceil(wHere); s <= Math.ceil(wHere); s++) {
+          if (Math.abs(s) > wHere) continue;
+          const x = Math.round(px + tx * s);
+          const y = Math.round(py + ty * s);
+          if (!f.inside(x, y)) continue;
+          if (k < 0) {
+            // the gum the tooth is set in
+            f.put(x, y, k === -1 ? gumL : gum);
+            continue;
+          }
+          // lit from the light's side: one flank a step paler, the other lost
+          const litSide = s < 0;
+          const edge = Math.abs(s) > wHere - 1;
+          f.put(x, y, edge ? (litSide ? lit : INK_I) : t > 0.8 && fang ? hot : litSide ? dimB : dimA);
         }
-        const edge = Math.abs(s) > wHere - 1;
-        // lit from the light's side: the flank toward the upper left is paler
-        const litSide = tx * s * -1 + ty * s * -1 > 0;
-        f.put(x, y, edge ? (litSide ? lit : INK_I) : t > 0.75 ? hot : litSide ? dimB : dimA);
       }
     }
   }
