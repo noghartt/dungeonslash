@@ -434,8 +434,8 @@ on a torso below 35%: 2.7; bandage and vial on Death's Door: 3.5), 2.1 on the st
 and 3.5 on a sword blow. The executioner landed 195 damage, 116 of it on the torso (46 HP): each of his rounds
 costs about what a vial gives back, so the rules kept him alive and idle until the belt was empty. He dealt 55
 of the 155 HP he had to: 23 through the riposte (2.6 answers), 32 with everything else; the bash did 5.8 and
-stunned once in five. No rule misfired, nothing ignores his guard, and his arms and legs went no faster than the
-others' (a leg in 97% of fights for all three). What was wrong was one default rule: "bash the elite that is not
+stunned once in five. No rule misfired, nothing ignores his guard, and his limbs went about as the others' did
+(a leg in 97% of his fights, 81% and 93% of theirs; the weapon arm in 67%, 46% and 63%). What was wrong was one default rule: "bash the elite that is not
 stunned" spends a turn in three on the weakest thing he can do. Without it he wins 24% at level 4 (starter 15%)
 and 71% at level 8, and nothing changes against the grave knight or the Warden; the rule is gone from the
 default list. The rest is the matchup, at a level the room is not meant for: without the riposte rules he wins
