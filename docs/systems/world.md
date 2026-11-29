@@ -374,7 +374,7 @@ deaths, more of the gravedigger's depth-2 standard deaths — depth 2 is tuned f
 - **The veteran** is `makeVeteran`: level 4, the points spent, worn gear regenerated as magic at item level 2,
   rested, +300 gold.
 
-640 per tier with this definition (bot of this branch, main f83b0c5):
+640 per tier with this definition:
 
 | tier | survived | reached boss | killed boss | d2 | extracted d2 | deaths: greed / boss / elite / healthy / hazard | healthy share | under-levelled (info) |
 |---|---|---|---|---|---|---|---|---|
