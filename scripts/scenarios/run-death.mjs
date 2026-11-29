@@ -91,7 +91,7 @@ export async function run(t) {
     return e ? { fee: Number(e.getAttribute('data-fee')), paid: Number(e.getAttribute('data-paid')), debt: Number(e.getAttribute('data-debt')), text: e.textContent } : null;
   });
   t.assert(fee && fee.fee === L.deathFee && fee.paid === L.feePaid && fee.debt === L.debt, `the death screen shows fee, paid and debt: ${JSON.stringify(fee)}`);
-  t.assert(/owed/i.test(fee.text) && /\+10%/.test(fee.text) && /half/i.test(fee.text), `the debt line says what is owed, how it is repaid and what it costs: "${fee.text}"`);
+  t.assert(/owed/i.test(fee.text) && /\+10%/.test(fee.text) && /half/i.test(fee.text) && fee.text.includes(`${L.debt} / 300`), `the receipt says what is owed, the debt against its cap, how it is repaid and what it costs: "${fee.text}"`);
   await t.sleep(4500); // the slow reveal
   await t.screenshot('you-died');
 
