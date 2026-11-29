@@ -15,6 +15,7 @@ import { BLOOD_CULTIST } from './cultist';
 import { EXECUTIONER } from './executioner';
 import { VICAR_SANGUIS } from './vicar';
 import { VICAR_BEAST } from './vicar_beast';
+import { FLAGELLANT_ZEALOT } from './zealot';
 import type { CreatureDef, GibPart } from './def';
 import { distanceOf, renderActor, renderGib, type Rank } from './render';
 import { FRAME_MS } from './rig';
@@ -26,7 +27,7 @@ export type { Rank } from './render';
 
 const DEFS = {
   blood_cultist: BLOOD_CULTIST,
-  flagellant_zealot: BLOOD_CULTIST,
+  flagellant_zealot: FLAGELLANT_ZEALOT,
   beast_hound: BLOOD_CULTIST,
   crimson_priest: BLOOD_CULTIST,
   vampire_thrall: BLOOD_CULTIST,
