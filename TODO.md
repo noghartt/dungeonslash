@@ -98,7 +98,7 @@ phases and ownership.
 - [x] Drowned Abbey biome (`drowned_abbey`): creatures, the Tidebound Abbess with level-gated phases, drowning,
       flooded rooms, 10 events, uniques, `dungeon_abbey` score and SFX; unlocks after the Cathedral's first boss (ADR 0029,
       ADR 0017 addendum)
-- [~] Hirelings / party of up to 4 (ADR 0030): in review
+- [x] Hirelings / party of up to 4 (ADR 0030)
 - [x] Item durability and repair (ADR 0031)
 - [x] Permadeath mode, Graveyard (ADR 0028)
 - [x] Flea-market style player-driven prices (ADR 0032)
@@ -110,6 +110,8 @@ phases and ownership.
 - Nobody has listened to the abbey score / SFX or played with a real gamepad (headless stub only).
 - Abbey thin margins: gravedigger −14 of the mean in L3 rooms (limit ±15), L3 boss 34 actions (limit 35); occultist
   kills the Abbess 6 % in expeditions; flooded rooms have no upside; no abbey affixes.
+- Hirelings: a matched veteran descending with 2–3 hirelings survives 52–54 % vs 62 % alone (accepted, ADR 0030);
+  no stance choice, no in-fight healing of hirelings by the hero, no Chapel/Surgeon for them, `sim:fuzz` does not hire.
 - Flea-market constants are first guesses; no multi-expedition economy measurement.
 - No smoke route into the abbey (locked on a fresh save; screenshots come from `run-abbey`).
 
