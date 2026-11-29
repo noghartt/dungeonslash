@@ -210,7 +210,7 @@ uses his best weapon skill.
 
 | origin | the rules, in order |
 |---|---|
-| templar | on Death's Door: vial, else bandage; torso < 35%: vial; head < 35%: vial; `riposte_stance` when an elite is present and no riposte is up; the same for a boss; `shield_bash` the elite that is not stunned; `lunge` the weakest when rank 2 is held |
+| templar | on Death's Door: vial, else bandage; torso < 35%: vial; head < 35%: vial; `riposte_stance` when an elite is present and no riposte is up; the same for a boss; `lunge` the weakest when rank 2 is held (7 rules: no rule sends the shield bash at an elite, see below) |
 | hunter | the same four; `point_blank` at an elite; at a boss; `shoot` the caster when rank 2 is held; `shoot` any target ≤ 35% HP |
 | occultist | on Death's Door: `rite_of_mending`, else vial; torso < 35%: the Rite, else a vial (the Rite is a scroll: three charges); head < 35%: vial; `ember_volley` (the tome: essence) against ≥ 2 enemies; against an elite; against a boss |
 | gravedigger | the same four as the templar; `dig_in` when no guard is up against an elite; a boss; ≥ 2 enemies; `bury` the weakest in reach |
@@ -299,7 +299,7 @@ mean; standard fights 8–20 actions, bosses ≤ 35; no cell never lost or never
 |---|---|---|---|---|---|---|---|---|---|---|
 | ossuary L1 combat, fresh starter | templar | 100% | 0% | 9.3 | 52% | 18% | 3.4 | 0.13 | 0.12 | 0% |
 | ossuary L1 combat, 3 in a row | templar | 98% | 0% | 10.0 | 52% | 18% | 3.6 | 0.17 | 0.21 | 1% |
-| ossuary L1 elite, fresh starter | templar | 70% | 0% | 30.9 | 13% | 52% | 40.2 | 1.37 | 1.92 | 15% |
+| ossuary L1 elite, fresh starter | templar | 74% | 0% | 28.2 | 23% | 50% | 36.6 | 1.28 | 1.73 | 13% |
 | bone_warden, level 4 + supplies | templar | 63% | 0% | 38.9 | 9% | 50% | 30.9 | 1.32 | 2.57 | 3% |
 | bone_warden, level 2 + 3 vials, 3 bandages | templar | 50% | 0% | 39.8 | 8% | 51% | 36.4 | 1.52 | 2.82 | 2% |
 | ossuary L1 combat, fresh starter | hunter | 100% | 0% | 9.2 | 51% | 18% | 3.9 | 0.31 | 0.21 | 0% |
@@ -334,22 +334,22 @@ win per origin, mean, mean actions.
 | scenario | templar | hunter | occultist | gravedigger | mean | actions |
 |---|---|---|---|---|---|---|
 | ossuary L1 combat, starter | 100% | 100% | 100% | 100% | 100% | 9 |
-| ossuary L1 elite, starter | 71% | 63% | 72% | 80% | 71% | 26 |
+| ossuary L1 elite, starter | 74% | 63% | 72% | 80% | 72% | 26 |
 | ossuary L1 boss, l4 | 62% | 53% | 56% | 72% | 61% | 34 |
 | ossuary L2 combat, l8 | 90% | 97% | 97% | 93% | 94% | 18 |
-| ossuary L2 elite, l8 | 76% | 73% | 74% | 70% | 73% | 33 |
+| ossuary L2 elite, l8 | 79% | 73% | 74% | 70% | 74% | 31 |
 | ossuary L2 boss, l8 | 69% | 75% | 53% | 48% | 61% | 32 |
 | ossuary L3 combat, l12 | 96% | 97% | 98% | 83% | 93% | 20 |
-| ossuary L3 elite, l12 | 79% | 72% | 78% | 61% | 73% | 33 |
+| ossuary L3 elite, l12 | 77% | 72% | 78% | 61% | 72% | 33 |
 | ossuary L3 boss, l12 | 58% | 62% | 68% | 44% | 58% | 25 |
 | crimson_cathedral L1 combat, l8 | 85% | 94% | 90% | 88% | 89% | 19 |
-| crimson_cathedral L1 elite, l8 | 65% | 88% | 80% | 65% | 74% | 24 |
+| crimson_cathedral L1 elite, l8 | 65% | 88% | 80% | 65% | 75% | 23 |
 | crimson_cathedral L1 boss, l8 | 54% | 69% | 60% | 58% | 60% | 32 |
 | crimson_cathedral L2 combat, l12 | 94% | 96% | 96% | 81% | 92% | 19 |
-| crimson_cathedral L2 elite, l12 | 69% | 68% | 70% | 52% | 65% | 28 |
+| crimson_cathedral L2 elite, l12 | 78% | 68% | 70% | 52% | 67% | 27 |
 | crimson_cathedral L2 boss, l12 | 68% | 62% | 68% | 53% | 63% | 34 |
 | crimson_cathedral L3 combat, l12 (one tier under) | 73% | 80% | 85% | 60% | 75% | 21 |
-| crimson_cathedral L3 elite, l12 (one tier under) | 57% | 45% | 59% | 36% | 49% | 29 |
+| crimson_cathedral L3 elite, l12 (one tier under) | 60% | 45% | 59% | 36% | 50% | 28 |
 | crimson_cathedral L3 boss, l12 (one tier under) | 47% | 33% | 61% | 24% | 41% | 35 |
 
 ### What misses the targets
@@ -423,10 +423,24 @@ and cell, and the further ones the coordinator saw at 60 fights on main):
 | l12 crimson_cathedral d3 boss | 35–36 actions | ≤ 35 | at the limit in both yardsticks |
 | l8 ossuary d2 boss | 36 actions | ≤ 35 | the Rat Mother against the slowest roll; 32 over six rolls |
 | l8 ossuary d2 combat | win 96% at 60 fights | 85–95% | sampling at 60 fights; 93–94% at 200 and over six rolls |
-| starter / l4 crimson_cathedral d1 elite | templar 7–17% (others 50–95%) | not an intended tier | real, measured over 120 fights at level 4: the templar lands about 55 damage in a fight against the executioner's 155 HP (the gravedigger 73, the occultist 79), spending 8 of his 15 turns on vials, bandages and the stance while the chop takes a leg in 97% of fights and the sword arm in 67%; at the intended level 8 he wins 65% |
+| starter / l4 crimson_cathedral d1 elite | templar 15–25% (others 45–95%) | not an intended tier | a matchup, traced below |
 
 With tools' `--heroes 6` (their branch, not in main yet) the first four go and the picture is the one under
 "What misses the targets".
+
+**The low-level templar against the executioner** (200 fights traced, level-4 challenger, light 80; coordinator
+#917). He won 11%, the gravedigger 46%, the occultist 48%. Per fight he took 14 turns: 6.2 of them healing (vial
+on a torso below 35%: 2.7; bandage and vial on Death's Door: 3.5), 2.1 on the stance, 2.0 on the shield bash,
+and 3.5 on a sword blow. The executioner landed 195 damage, 116 of it on the torso (46 HP): each of his rounds
+costs about what a vial gives back, so the rules kept him alive and idle until the belt was empty. He dealt 55
+of the 155 HP he had to: 23 through the riposte (2.6 answers), 32 with everything else; the bash did 5.8 and
+stunned once in five. No rule misfired, nothing ignores his guard, and his limbs went about as the others' did
+(a leg in 97% of his fights, 81% and 93% of theirs; the weapon arm in 67%, 46% and 63%). What was wrong was one default rule: "bash the elite that is not
+stunned" spends a turn in three on the weakest thing he can do. Without it he wins 24% at level 4 (starter 15%)
+and 71% at level 8, and nothing changes against the grave knight or the Warden; the rule is gone from the
+default list. The rest is the matchup, at a level the room is not meant for: without the riposte rules he wins
+3%.
+
 
 ### What pass 2 changed
 
