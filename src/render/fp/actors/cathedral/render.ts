@@ -15,7 +15,7 @@ import { goreKey, goreOf, type ActorPose, type BodyState } from './state';
 
 export type Rank = 0 | 1 | 2 | 3;
 const DETAIL = [3, 2, 1, 0] as const;
-const HIT_FLASH = [0.6, 0.28, 0.08, 0, 0, 0, 0];
+const HIT_FLASH = [0.5, 0.22, 0, 0, 0, 0, 0];
 
 export interface RenderOpts {
   rank: Rank;
@@ -99,13 +99,14 @@ function finishBody(c: Canvas, f: Frame, ox: number, oy: number, s: number): voi
           if (e > 0.6) glow[i] = 1;
         } else if (n < th + 0.06) col = shiftColor(col, -1);
       }
+      // warm key rim on the upper-left edges, a continuous cold night rim on the right (moon / fog side)
       const lit = !op(x - 1, y) || !op(x, y - 1);
-      const cold = !op(x + 1, y) && f.rank <= 1 && !lit;
+      const cold = !op(x + 1, y) && f.rank <= 1 && !lit && op(x - 1, y);
       if (lit) col = shiftColor(col, 1);
-      else if (cold && op(x - 1, y)) {
+      else if (cold) {
         const r2 = rampOf(col);
         const k = r2 ? r2.index / Math.max(1, PAL[r2.ramp].length - 1) : 0.3;
-        if (bayer4(x, y) < 0.75) col = PAL.teal[k < 0.3 ? 2 : k < 0.6 ? 3 : 4]!;
+        col = PAL.night[k < 0.25 ? 4 : k < 0.55 ? 5 : 6]!;
       }
       if (f.flash > 0 && (lit || bayer4(x, y) < f.flash)) col = PAL.bone[f.flash > 0.3 ? 7 : 6]!;
       data[i] = col;
@@ -115,7 +116,7 @@ function finishBody(c: Canvas, f: Frame, ox: number, oy: number, s: number): voi
 
 /** 1 px outline around the silhouette: ink at ranks 1–2, a fogged dark at ranks 3–4 (STYLE RULES v2 §11). */
 function outline(c: Canvas, rank: number): void {
-  const ink = rank <= 1 ? PAL.stone[0]! : PAL.stone[1]!;
+  const ink = rank <= 1 ? PAL.stone[0]! : PAL.night[1]!;
   const { w, h, data } = c;
   const src = data.slice();
   for (let y = 0; y < h; y++) {
