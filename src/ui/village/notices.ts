@@ -9,8 +9,8 @@ import { dungeonName } from './dungeons';
 
 /** Human-readable R7 repayment rule driven by `DEBT_REPAY_SHARE_PCT` and `DEBT_CAP`. */
 export function debtRepayText(sharePct: number = DEBT_REPAY_SHARE_PCT, cap: number = DEBT_CAP): string {
-  const portion = sharePct === 50 ? 'Half' : `${sharePct}%`;
-  return `${portion} of deposits and shop sales repay the Gravedigger; the rest reaches the Vault (capped at ${cap}g).`;
+  const portion = sharePct === 50 ? 'half' : `${sharePct}%`;
+  return `While debt remains, up to ${portion} of each deposit or shop sale (rounded up) repays it. The rest goes to the Vault. Debt cannot exceed ${cap}g.`;
 }
 
 export type NoticeTone = 'info' | 'ok' | 'warn' | 'danger';

@@ -181,10 +181,15 @@ describe('ui/village helpers', () => {
     expect(snapHead.weakestVital.pct).toBeLessThan(0.35);
   });
 
-  it('formats R7 split-debt repayment copy from DEBT_REPAY_SHARE_PCT and DEBT_CAP (#907)', () => {
+  it('formats R7 split-debt repayment copy from DEBT_REPAY_SHARE_PCT and DEBT_CAP (#907, #960)', () => {
     const text = debtRepayText();
-    expect(text).toContain('Half of deposits and shop sales');
-    expect(text).toContain('reaches the Vault');
-    expect(text).toContain('300g');
+    expect(text).toContain('While debt remains, up to half of each deposit or shop sale (rounded up) repays it.');
+    expect(text).toContain('The rest goes to the Vault.');
+    expect(text).toContain('Debt cannot exceed 300g.');
+    expect(text).not.toMatch(/Vault\s*\(capped/i);
+
+    const custom = debtRepayText(25, 150);
+    expect(custom).toContain('up to 25%');
+    expect(custom).toContain('Debt cannot exceed 150g.');
   });
 });
