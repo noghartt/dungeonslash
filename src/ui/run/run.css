@@ -451,6 +451,23 @@
   color: var(--ds-bone);
   text-shadow: 1px 1px 0 var(--ds-void);
 }
+.room-prompt__notes {
+  flex: none;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.room-prompt__note {
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 9px;
+  color: var(--ds-ember);
+  padding-left: 6px;
+  text-indent: -6px;
+}
+.room-prompt__note::before {
+  content: '· ';
+}
 .room-outcome .room-prompt__text {
   flex: none;
   margin-bottom: 4px;
