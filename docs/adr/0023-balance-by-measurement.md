@@ -75,7 +75,7 @@ until a table looked right would have fixed the wrong thing.
     the mean everywhere; no default rule uses a bandage in a fight; Bone Warden 116 HP / +14 % (healthy level-3 arrivals win
     57 %, asked 55–58 %); executioner 129 HP, Cathedral rank-and-file scaling, Red Bride +36 % with a fire weakness.
   * Re-measured on the tip: `sim:expeditions` 640 per tier with 0 out of band (first 69 % survive / 58 % reach / 32 % kill,
-    veteran 61 / 73 / 47, 14 % extracting from depth 2); `sim:balance` 0 errors, 2 warnings (l12 Cathedral d2 elite 59 %,
+    veteran 60 / 73 / 47, 14 % extracting from depth 2); `sim:balance` 0 errors, 2 warnings (l12 Cathedral d2 elite 59 %,
     Cathedral d3 rooms 20.9 actions).
 * **Never stranded (R4, #709).** (a) Every origin's kit tools are shop staples and the market always sells the cheapest
   base of every weapon type and armour slot (`cheapestPerClass`). (b) On death the Gravedigger also leaves a *burial kit* in the
