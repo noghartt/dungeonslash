@@ -19,7 +19,7 @@
 .run-hud__strip {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: 22px;
   padding: 0 4px;
   overflow: hidden;
@@ -38,6 +38,20 @@
 }
 .run-hud__strip > * {
   flex-shrink: 0;
+}
+/*
+ * The strip must never run past the 640 px view (the last shortcut was cut to "ME" once wound pips, buffs and the
+ * Equip button added up to 658 px). Warnings give way first (they shrink from a zero basis), then the dungeon name
+ * as the last resort; the shortcuts and the counters always keep their width.
+ */
+.run-hud__strip > .run-hud__where {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.run-hud__strip > .ds-btn--small {
+  padding-left: 3px;
+  padding-right: 3px;
 }
 .run-hud__strip > .run-hud__warnings {
   flex-shrink: 1;
@@ -91,7 +105,7 @@
 }
 .run-light__meter {
   position: relative;
-  width: 52px;
+  width: 44px;
   height: 7px;
   background: var(--ds-void);
   box-shadow: 0 0 0 1px var(--ds-stone-600);
