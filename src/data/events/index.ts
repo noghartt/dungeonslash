@@ -6,6 +6,7 @@ import { OSSUARY_EVENTS } from './ossuary';
 export { OSSUARY_EVENTS } from './ossuary';
 export { CATHEDRAL_EVENTS } from './cathedral';
 export { COMMON_EVENTS } from './common';
+export { FLAG_NEEDS } from './flags';
 
 /** Full registry of text events across all dungeons. */
 export const EVENTS: EventDef[] = [...OSSUARY_EVENTS, ...CATHEDRAL_EVENTS, ...COMMON_EVENTS];
