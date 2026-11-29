@@ -497,7 +497,7 @@ export function roseWindow(seed = 2501): GlassTexture {
   for (let k = 0; k < 12; k++) {
     petals.push(pane(k % 2 ? { ramp: 'blood', v: 4.6 } : { ramp: 'violet', v: 4.4 }));
     tips.push(pane({ ramp: 'gold', v: k % 2 ? 4.6 : 5.2 }));
-    lights.push(pane(k % 3 === 0 ? { ramp: 'teal', v: 4.4 } : k % 2 ? { ramp: 'violet', v: 3.8 } : { ramp: 'blood', v: 4 }));
+    lights.push(pane(k % 3 === 0 ? { ramp: 'blood', v: 5.3 } : k % 2 ? { ramp: 'violet', v: 3.8 } : { ramp: 'blood', v: 4 }));
   }
   const stone: [number, number][] = [];
   for (let y = 0; y < TEX; y++) for (let x = 0; x < TEX; x++) {
@@ -517,7 +517,7 @@ export function roseWindow(seed = 2501): GlassTexture {
     else if (d < 20.5) {
       // a petal: a lancet-shaped light per segment, pointed at its outer end, a gold tip
       const half = Math.min(3 + (d - 9) * 0.3, 3.2 + (20.5 - d) * 0.6);
-      if (across < half) id = d > 17.5 ? tips[seg]! : petals[seg]!;
+      if (across < half-.8) id = d > 17.5 ? tips[seg]! : petals[seg]!;
     } else {
       // the outer ring of small round lights, one per segment
       const lx = cx + Math.cos(((seg + 0.5) * Math.PI) / 6 - Math.PI) * 23.2;
