@@ -25,6 +25,8 @@ export interface Build {
   stoop?: number;
   /** head forward offset (design units, + toward the camera): a hunched neck */
   neckFwd?: number;
+  /** a predatory crouch: the pelvis sits this much lower and the knees bend forward */
+  crouch?: number;
 }
 
 /** How a creature attacks: an overhead smash (flail, anchor), a thrust (trident), a two-hand swipe (claws). */
@@ -104,9 +106,12 @@ interface Key {
   charge: number;
   /** weapon swing angle (radians, 0 = pointing down along the forearm) */
   knock: number;
+  /** contrapposto: pelvis tilt (+ = the screen-right hip drops) and the weight shift onto one leg (0..1) */
+  hip: number;
+  weight: number;
 }
 
-const K0 = (): Key => ({ root: [0, 0, 0], pitch: 0, roll: 0, yaw: 0, hp: 0, hr: 0, hy: 0, hand: [[2, 27, 4], [-2, 27, 4]], jaw: 0, charge: 0, knock: 0 });
+const K0 = (): Key => ({ root: [0, 0, 0], pitch: 0, roll: 0, yaw: 0, hp: 0, hr: 0, hy: 0, hand: [[2, 27, 4], [-2, 27, 4]], jaw: 0, charge: 0, knock: 0, hip: 0, weight: 0 });
 
 function mix(a: Key, b: Key, t: number): Key {
   return {
@@ -121,6 +126,8 @@ function mix(a: Key, b: Key, t: number): Key {
     jaw: lerp(a.jaw, b.jaw, t),
     charge: lerp(a.charge, b.charge, t),
     knock: lerp(a.knock, b.knock, t),
+    hip: lerp(a.hip, b.hip, t),
+    weight: lerp(a.weight, b.weight, t),
   };
 }
 
@@ -164,15 +171,19 @@ export interface RigCtx {
 function idleKey(b: Build, phase: number, ctx: RigCtx): Key {
   const br = Math.sin(phase * Math.PI * 2);
   const k = K0();
-  k.root = [0, br > 0.35 ? -0.6 : 0, 0];
+  // contrapposto: the weight sits on one leg, the pelvis tilts, the shoulders counter-tilt, the head leans
+  k.weight = 1;
+  k.hip = -0.075;
+  k.root = [-1.8, br > 0.35 ? -0.6 : 0, 0];
   k.pitch = (b.stoop ?? 0) + br * 0.012;
-  k.roll = Math.sin(phase * Math.PI * 2 + 0.6) * 0.012;
-  k.hp = -0.02 + Math.sin(phase * Math.PI * 2 + 1.2) * 0.025;
-  k.hr = Math.sin(phase * Math.PI * 2 + 2.1) * 0.03;
+  k.roll = 0.05 + Math.sin(phase * Math.PI * 2 + 0.6) * 0.012;
+  k.hp = 0.06 + (b.stoop ?? 0) * 1.5 + Math.sin(phase * Math.PI * 2 + 1.2) * 0.025;
+  k.hr = -0.09 + Math.sin(phase * Math.PI * 2 + 2.1) * 0.03;
+  k.hy = 0.08;
   const ws = ctx.weaponSide;
   // weapon hand a little forward, the other hangs
   const hang: V3 = [SX[0] * -1.5, b.upper + b.fore - 2.5, 5];
-  const hangL: V3 = [SX[1] * -1.5, b.upper + b.fore - 2.5, 5];
+  const hangL: V3 = [SX[1] * 1.5, b.upper + b.fore - 5.5, 7 + Math.sin(phase * Math.PI * 2) * 0.8];
   k.hand = [hang, hangL];
   const wf: V3 = ctx.twoHanded ? [SX[ws] * -7, b.upper + b.fore - 9, 12] : [SX[ws] * -2, b.upper + b.fore - 8, 11];
   k.hand[ws] = wf;
@@ -196,7 +207,7 @@ function poseKey(b: Build, ctx: RigCtx): Key {
       return rest;
     case 'block': {
       const shake = (f % 4 < 2 ? 0.4 : -0.4) * 0.5;
-      const k = with_(rest, { pitch: (b.stoop ?? 0) + 0.12, hp: 0.18, root: [shake, 2, -2], jaw: 0.05 });
+      const k = with_(rest, { weight: 0.3, hip: 0, pitch: (b.stoop ?? 0) + 0.12, hp: 0.18, root: [shake, 2, -2], jaw: 0.05 });
       // forearms / haft raised across the face-chest, toward the camera
       k.hand = [[SX[0] * -9, 4, reach * 0.62], [SX[1] * -9, 2, reach * 0.62]];
       if (ctx.twoHanded) k.hand = [[SX[0] * -2, 1, reach * 0.66], [SX[1] * -4, 3, reach * 0.66]];
@@ -208,21 +219,35 @@ function poseKey(b: Build, ctx: RigCtx): Key {
     }
     case 'hit': {
       const t = [1, 0.85, 0.55, 0.3, 0.12, 0][Math.min(5, f)]!;
-      const k = with_(rest, { root: [2 * t, 2 * t, -9 * t], pitch: rest.pitch - 0.3 * t, hp: -0.38 * t, hr: 0.12 * t, jaw: 0.2 + 0.8 * t, knock: t });
+      const k = with_(rest, { weight: 1 - t, root: [2 * t, 2 * t, -9 * t], pitch: rest.pitch - 0.3 * t, hp: -0.38 * t, hr: 0.12 * t, jaw: 0.2 + 0.8 * t, knock: t });
       k.hand = [lerp3(rest.hand[0], [SX[0] * 12, 12, -6], t * 0.8), lerp3(rest.hand[1], [SX[1] * 14, 8, -4], t * 0.8)];
       return k;
     }
     case 'cast': {
-      const up: Key = with_(rest, { pitch: -0.14, hp: -0.25, jaw: 0.5, charge: 0.4 });
-      up.hand = [[SX[0] * -6, -reach * 0.62, 6], [SX[1] * -6, -reach * 0.62, 6]];
-      const hold: Key = with_(up, { charge: 1, jaw: 0.8, root: [0, -1, 0] });
-      hold.hand = [[SX[0] * -3, -reach * 0.7, 8], [SX[1] * -3, -reach * 0.7, 8]];
-      const rel: Key = with_(rest, { pitch: 0.22, hp: 0.12, jaw: 1, charge: 1 });
-      rel.hand = [[SX[0] * -7, -2, reach * 0.85], [SX[1] * -7, -2, reach * 0.85]];
+      // the staff / weapon hand rises high beside the head; the free hand opens beside the face, then is thrust
+      // splayed at the camera on the release (it grows with the perspective); the face stays clear
+      const up: Key = with_(rest, { weight: 0.4, hip: -0.03, pitch: -0.12, hp: -0.18, jaw: 0.5, charge: 0.4 });
+      up.hand = [...rest.hand] as [V3, V3];
+      up.hand[ws] = [SX[ws] * 5, -reach * 0.72, 4];
+      up.hand[os] = [SX[os] * 9, -reach * 0.2, 9];
+      const hold: Key = with_(up, { charge: 1, jaw: 0.8, root: [-1, -1, -2] });
+      hold.hand = [...up.hand] as [V3, V3];
+      hold.hand[ws] = [SX[ws] * 6, -reach * 0.8, 3];
+      hold.hand[os] = [SX[os] * 10, -reach * 0.3, 6];
+      const rel: Key = with_(rest, { weight: 0.2, hip: 0, pitch: 0.2, hp: 0.06, jaw: 1, charge: 1, root: [0, 1, 6] });
+      rel.hand = [...rest.hand] as [V3, V3];
+      rel.hand[ws] = [SX[ws] * 6, -reach * 0.7, 6];
+      rel.hand[os] = [SX[os] * -4, -reach * 0.05, reach * 0.98];
       const after = with_(rest, { pitch: rest.pitch + 0.06, charge: 0.2 });
       if (ctx.flail) {
         // a chained weapon stays low at the side: only the free hand is raised (never dangling over the face)
         for (const k of [up, hold, rel]) k.hand[ws] = [SX[ws] * 6, reach * 0.85, 4];
+      }
+      if (!ctx.caster && !ctx.flail) {
+        // a creature without a focus raises both hands to the sides (a howl / a hymn)
+        up.hand[ws] = [SX[ws] * 9, -reach * 0.2, 9];
+        hold.hand[ws] = [SX[ws] * 10, -reach * 0.3, 6];
+        rel.hand[ws] = [SX[ws] * 12, -reach * 0.1, 12];
       }
       return track([[0, rest], [2, up], [4, hold], [6, hold], [7, rel], [8, rel], [11, after]], f);
     }
@@ -271,12 +296,13 @@ function attackKey(rest: Key, b: Build, style: AttackStyle, side: Side, f: numbe
     // the weapon hand is the rear (driving) hand; the off hand guides the haft in front; the tip leads at the camera
     const wind = with_(rest, { yaw: s * 0.22, pitch: -0.1, root: [0, 0, -6], jaw: 0.4, hp: -0.08 });
     wind.hand = [...rest.hand] as [V3, V3];
-    wind.hand[side] = [s * -8, reach * 0.5, -14];
-    wind.hand[o] = twoHanded ? [s * 13, reach * 0.42, 6] : rest.hand[o];
+    // the weapon raised and cocked back at the side, clear of the body; the off hand stays low until the thrust
+    wind.hand[side] = [s * 2, -reach * 0.15, -8];
+    wind.hand[o] = rest.hand[o];
     const strike = with_(rest, { yaw: -s * 0.1, pitch: 0.32, root: [0, 2, 12], jaw: 1, hp: 0.12 });
     strike.hand = [...rest.hand] as [V3, V3];
-    strike.hand[side] = twoHanded ? [s * -9.5, reach * 0.42, reach * 0.55] : [s * -6, reach * 0.3, reach];
-    strike.hand[o] = twoHanded ? [s * 15, reach * 0.36, reach * 1.0] : rest.hand[o];
+    strike.hand[side] = twoHanded ? [s * -6.5, reach * 0.42, reach * 0.5] : [s * -6, reach * 0.3, reach];
+    strike.hand[o] = twoHanded ? [s * 11, reach * 0.4, reach * 1.0] : rest.hand[o];
     const over = with_(strike, { root: [0, 2.6, 13], pitch: 0.36 });
     return track([[0, rest], [1, wind], [3, wind], [4, strike], [6, over], [7, strike], [9, rest]], f);
   }
@@ -327,7 +353,7 @@ export function solveRig(b: Build, ctx: RigCtx, weaponLen = 20): Joints {
   let prev = ctx.pose === 'attack' && ctx.frame > 0 ? poseKey(b, { ...ctx, frame: ctx.frame - 1 }) : k;
 
   // ---- postures from the legs ----
-  const hipY = -(b.thigh + b.shin + 3);
+  const hipY = -(b.thigh + b.shin + 3) + (b.crouch ?? 0);
   const apply = (kk: Key): { key: Key; drop: number; tilt: number; fwd: number } => {
     let drop = 0;
     let tilt = 0;
@@ -398,8 +424,12 @@ export function solveRig(b: Build, ctx: RigCtx, weaponLen = 20): Joints {
   const ankle: [V3, V3] = [[0, 0, 0], [0, 0, 0]];
   const toe: [V3, V3] = [[0, 0, 0], [0, 0, 0]];
   for (const s of [0, 1] as const) {
-    hip[s] = add3(J.pelvis, rot3([SX[s] * b.hw, 0, 0], 0, J.rot[1] * 0.5, J.rot[2] * 0.4));
+    hip[s] = add3(J.pelvis, rot3([SX[s] * b.hw, 0, 0], 0, J.rot[1] * 0.3 + k.hip, J.rot[2] * 0.4));
     let foot: V3 = [SX[s] * (b.hw + 2.5), -3, 1];
+    if (posture === 'stand' && k.weight > 0) {
+      // weight leg under the body, the free leg out, a little forward, its knee bent
+      foot = s === 0 ? [SX[s] * (b.hw + 0.8) - 1.2 * k.weight, -3, 0] : [SX[s] * (b.hw + 4.5 * k.weight), -3 + 0.6 * k.weight, 1 + 6 * k.weight];
+    }
     const lunge = k.root[2];
     if (ctx.pose === 'attack' && lunge > 2) foot = s === ctx.weaponSide ? [foot[0], foot[1], lunge * 0.9] : [foot[0], foot[1], -3];
     if (ctx.pose === 'dodge') foot = [foot[0] + k.root[0] * (s === 0 ? 0.95 : 0.4), foot[1], foot[2]];
