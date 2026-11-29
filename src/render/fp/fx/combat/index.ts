@@ -7,12 +7,16 @@ import type { FpBillboard } from '../../core/sprites';
 import { goreBurst, type GoreSetting } from '../gore';
 import type { ParticleSpawn } from '../particles';
 import { paintEffect } from './paint';
+import { vestment } from './ornaments';
+import { drawPeriphery } from './periphery';
 import { EFFECTS, FX_DURATION, areaEffects, type EffectId } from './registry';
 export { EFFECTS, areaEffects, type EffectId };
 export type FxId = EffectId;
 type World = { x: number; y: number; z: number };
 export type EffectAt = World | { rank: Rank } | 'screen' | { screen: { w: number; h: number } };
 export interface EffectOptions {
+  /** Actual battle rank (1..4), used for native-resolution status detail. */
+  rank?: Rank;
   seed?: number;
   from?: World;
   scale?: number;
@@ -105,9 +109,26 @@ export function fxFrame(
     color: [red(base) / 190, green(base) / 190, blue(base) / 190],
     intensity: (radiant ? 1.85 : 1) * (0.65 + 0.35 * Math.sin(Math.PI * p)) * fade,
   };
+  // Cold status light grazes the silhouette rather than reclassifying every bone/skin
+  // pixel to the violet/teal material ramp. The links/crystal facets carry the saturation.
+  if (id === 'sanguine_lance') {
+    light.color = [1.02, 0.61, 0.54];
+    light.intensity = Math.min(light.intensity ?? 1, 1.22);
+  }
+  if (id === 'rime_shard') {
+    light.color = [0.69, 0.87, 0.91];
+    light.intensity = Math.min(light.intensity ?? 1, 1.32);
+  }
+  if (id === 'cursed' || id === 'frostbite') {
+    light.color = id === 'cursed' ? [0.77, 0.72, 0.86] : [0.72, 0.88, 0.84];
+    light.intensity = 0.32;
+    light.radius = 0.85;
+  }
   if (id.startsWith('enchant_') && o.enchantLight) Object.assign(light, o.enchantLight);
   const ground = gesture === 'seal' || gesture === 'ward';
-  const billboards: FpBillboard[] = [{ x, y, z: ground ? 0.12 : z, sprite: sprite(id, frame), scale, dither: fade }];
+  const billboards: FpBillboard[] = [
+    { x, y, z: ground ? 0.12 : z, sprite: vestment(id, frame, o.rank ?? 2) ?? sprite(id, frame), scale, dither: fade },
+  ];
   if (gesture === 'cloud') billboards[0]!.alpha = 0.56;
   if (o.subject && (id === 'death' || gesture === 'echo')) {
     const subject = o.subject;
@@ -244,6 +265,7 @@ export function drawScreenFx(b: PixelBuffer, id: FxId, tMs: number, strength: nu
     rng = prng(id),
     ramp = PAL[EFFECTS[id][1]],
     level = Math.min(1, strength);
+  if (drawPeriphery(b, id, frame, level)) return;
   if (!fxClip(id).loop) {
     // Hero-targeted heal, drink, block and counterstrike happen near the hands. Keep the
     // enemy's face clear instead of pasting a status effect over the crosshair.
@@ -307,7 +329,7 @@ export function playEffect(id: FxId, at: EffectAt, t: number, o: EffectOptions =
   }
   const pos = 'rank' in at ? { x: RANK_LANE[at.rank - 1]!, y: RANK_DIST[at.rank - 1]!, z: 0.46 } : at;
   return {
-    ...(fxFrame(id, t, pos, o) ?? { lights: [], billboards: [], points: [] }),
+    ...(fxFrame(id, t, pos, 'rank' in at ? { ...o, rank: at.rank } : o) ?? { lights: [], billboards: [], points: [] }),
     particles: t === 0 ? fxParticles(id, pos, o) : [],
   };
 }
