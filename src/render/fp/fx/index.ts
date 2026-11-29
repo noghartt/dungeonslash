@@ -57,6 +57,7 @@ export {
   MIST_FRAMES,
   MIST_PX_PER_UNIT,
   ParticleSystem,
+  mistAt,
   mistSprite,
   rotatedSprite,
   wallFacePoint,

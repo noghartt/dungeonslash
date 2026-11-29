@@ -515,13 +515,21 @@ export const MIST_FRAMES = 5;
 export const MIST_PX_PER_UNIT = 137;
 const mistCache = new Map<string, FpSprite>();
 
-/** One frame of a blood mist puff: an expanding, thinning Bayer stipple (alpha 0 / 255 only). */
-export function mistSprite(kind: BloodKind, frame: number, variant = 0): FpSprite {
-  const key = `${kind}:${frame}:${variant}`;
+/** What a mist sprite is a picture of (so it can be asked for again at another scale: `mistAt`). */
+const mistOf = new WeakMap<FpSprite, { kind: BloodKind; frame: number; variant: number }>();
+
+/**
+ * One frame of a blood mist puff: an expanding, thinning Bayer stipple (alpha 0 / 255 only), authored for
+ * `pxPerUnit` (default MIST_PX_PER_UNIT). A puff near the eye must be painted for its distance: a stipple blown
+ * up by the renderer shows its dots as squares.
+ */
+export function mistSprite(kind: BloodKind, frame: number, variant = 0, pxPerUnit: number = MIST_PX_PER_UNIT): FpSprite {
+  const key = `${kind}:${frame}:${variant}:${pxPerUnit.toFixed(1)}`;
   const hit = mistCache.get(key);
   if (hit) return hit;
   const k = (frame + 0.5) / MIST_FRAMES;
-  const r = 3.5 + k * 10;
+  const grow = pxPerUnit / MIST_PX_PER_UNIT;
+  const r = (3.5 + k * 10) * grow;
   const size = Math.ceil(r * 2) + 2;
   const buf = new PixelBuffer(size, size);
   const dark = kind === 'fresh' ? BL[4]! : BL[2]!;
@@ -529,14 +537,23 @@ export function mistSprite(kind: BloodKind, frame: number, variant = 0): FpSprit
   const c = size / 2;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const n = ((hash3(x >> 1, y >> 1, 31 + variant * 7) & 255) / 255 - 0.5) * 0.5;
+      // the puff's lumps keep their place in the puff at every scale; the stipple stays one pixel fine
+      const n = ((hash3(Math.floor(x / grow) >> 1, Math.floor(y / grow) >> 1, 31 + variant * 7) & 255) / 255 - 0.5) * 0.5;
       const d = Math.hypot(x + 0.5 - c, (y + 0.5 - c) * 1.15) / r + n;
       if (d > 1) continue;
       const a = (1 - d) * (1 - k * 0.9) * 1.25;
       if (a > bayer4(x + variant, y) + 0.08) buf.set(x, y, d < 0.4 && k < 0.45 ? mid : dark);
     }
   }
-  const out: FpSprite = { buf, ox: Math.round(c), oy: Math.round(c), pxPerUnit: MIST_PX_PER_UNIT };
+  const out: FpSprite = { buf, ox: Math.round(c), oy: Math.round(c), pxPerUnit };
+  if (mistCache.size > 160) mistCache.delete(mistCache.keys().next().value!);
   mistCache.set(key, out);
+  mistOf.set(out, { kind, frame, variant });
   return out;
+}
+
+/** The same puff as `sprite` (a `mistSprite`) painted for another scale; `sprite` itself when it is not a mist puff. */
+export function mistAt(sprite: FpSprite, pxPerUnit: number): FpSprite {
+  const m = mistOf.get(sprite);
+  return m ? mistSprite(m.kind, m.frame, m.variant, pxPerUnit) : sprite;
 }
