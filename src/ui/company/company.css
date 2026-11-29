@@ -165,10 +165,10 @@
   white-space: normal;
 }
 .co-detail__answer {
-  margin: 0;
   line-height: 9px;
-  white-space: normal;
+  white-space: nowrap;
   color: var(--ds-ember);
+  cursor: help;
 }
 .co-detail__grid {
   display: flex;

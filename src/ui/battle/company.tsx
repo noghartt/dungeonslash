@@ -217,7 +217,7 @@ export function Company({ view }: { view: BattleView }) {
             data-testid="battle-company-answer"
             data-pct={answer}
           >
-            {answer > 0 ? `Foes hardened +${answer}%` : 'Foes as for one'}
+            {answer > 0 ? `Foes +${answer}% tough` : 'Foes: no answer'}
           </div>
         </Tip>
       )}

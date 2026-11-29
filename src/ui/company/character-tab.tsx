@@ -185,13 +185,23 @@ function Detail({ h, rank, offer, model }: { h: Hireling; rank: number; offer: {
               </span>
             </>
           )}
+          {/* the price that is not gold, said before signing: what the dungeon answers this hireling with */}
+          <Tooltip
+            title="The dungeon answers numbers"
+            content={
+              <span class="ds-dim">
+                While {h.name} stands in a fight, every enemy takes {d.answer.rooms}% more to bring down (elites {d.answer.elite}%, bosses {d.answer.boss}%{run ? ', on this level' : ''}). A second and a third hireling add less; one who has fallen adds nothing; a hireling out of their depth draws less.
+              </span>
+            }
+          >
+            <span class="co-detail__answer" data-testid="company-answer" data-rooms={d.answer.rooms} data-elite={d.answer.elite} data-boss={d.answer.boss} tabIndex={0}>
+              Enemies +{d.answer.rooms}% tougher · bosses +{d.answer.boss}%
+            </span>
+          </Tooltip>
         </div>
       </div>
       <p class="co-detail__text">{d.description}</p>
       <p class="co-detail__role ds-dim">{d.role}</p>
-      <p class="co-detail__answer" data-testid="company-answer" data-rooms={d.answer.rooms} data-elite={d.answer.elite} data-boss={d.answer.boss}>
-        The dungeon answers numbers: while {h.name} stands in a fight, every enemy takes {d.answer.rooms}% more to bring down (elites {d.answer.elite}%, bosses {d.answer.boss}%{run ? ', on this level' : ''}). A second and a third hireling add less; a fallen one nothing.
-      </p>
       <div class="co-detail__grid">
         <div class="co-detail__body">
           <div class="ds-sheet-group__title">Body</div>
