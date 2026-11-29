@@ -93,7 +93,7 @@ export function attackClip(st: ClipStyle): Clip {
           [2, P({ turn: -0.4, lean: -0.06, twoHand: 9, arm: [{ a: 2.0, b: -0.25, fu: 0.85, z: -1 }, { fu: 0.9, z: -1 }] })],
           [3, P({ turn: -0.65, lean: -0.1, hy: -1, y: -1, tilt: -0.06, twoHand: 7, arm: [{ a: 2.25, b: -0.5, fu: 0.9, z: -1 }, { fu: 0.9, z: -1 }], leg: [{ a: 0.14 }, { a: 0.1 }] })],
           [4, P({ turn: -0.7, lean: -0.12, hy: -1, y: -1, tilt: -0.07, twoHand: 7, arm: [{ a: 2.32, b: -0.5, fu: 0.9, z: -1 }, { fu: 0.9, z: -1 }], leg: [{ a: 0.14 }, { a: 0.1 }] })],
-          [5, P({ turn: 0.15, bow: 0.2, twoHand: 12, arm: [{ a: 1.0, b: 1.8, s: 1.1 }, {}] })],
+          [5, P({ turn: 0.15, bow: 0.2, twoHand: 12, arm: [{ a: 1.3, b: 2.3, s: 1.1 }, {}] })],
           [6, P({ turn: 0.55, bow: 0.3, lean: 0.1, y: 1, twoHand: 16, arm: [{ a: 0.55, b: 1.9, fu: 0.85 }, {}], leg: [{ a: 0.1 }, { a: 0.22, b: 0.15 }] })],
           [7, P({ turn: 0.58, bow: 0.32, lean: 0.11, y: 1, twoHand: 16, arm: [{ a: 0.55, b: 1.95, fu: 0.85 }, {}], leg: [{ a: 0.1 }, { a: 0.22, b: 0.15 }] })],
           [9, P({ turn: 0.3, bow: 0.2, twoHand: 14, arm: [{ a: 0.35, b: 1.3 }, {}] })],
@@ -237,14 +237,14 @@ export function blockClip(st: ClipStyle): Clip {
       : st.block === 'haft'
         ? P({ bow: 0.2, y: 1, arm: [{ a: 1.1, b: 2.5, s: 1.1 }, { a: 1.1, b: 2.5, s: 1.1 }], leg: legs({ a: 0.2, b: 0.2 }) })
         : P({ bow: 0.25, nod: 0.3, y: 1, turn: w === 0 ? 0.2 : -0.2, arm: arms(w, { a: 1.4, b: 2.95, s: 1.1 }, { a: 0.6, b: 1.9 }), leg: legs({ a: 0.2, b: 0.2 }) });
+  // a held guard that breathes (loops while the creature defends)
   return {
     n: 8,
-    loop: false,
+    loop: true,
     keys: [
-      [0, b],
-      [2, guard],
-      [6, over(guard, { y: (guard.y ?? 0) + 0.5 })],
-      [7, guard],
+      [0, guard],
+      [4, over(guard, { y: (guard.y ?? 0) + 0.6, breath: 1 })],
+      [8, guard],
     ],
   };
 }

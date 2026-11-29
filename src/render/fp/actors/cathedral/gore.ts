@@ -265,6 +265,32 @@ export function disembowel(p: Painter, cx: number, top: number, bottom: number, 
   trickle(p, [cx - w * 0.6, bottom], (hang - bottom) * 0.9, { n: 3, spread: w * 0.5, seed, w: w * 0.07 });
 }
 
+/** A cut: a short gash across the form, dark lips, a wet red line, a bead running from its low end. */
+export function cut(p: Painter, a: Pt, b: Pt, w: number, seed = 0): void {
+  p.stroke(K.clot, w * 0.9, a, b);
+  p.stroke(K.fresh, w * 0.45, a, b);
+  p.line(K.glint, a, along(a, b, 0.4));
+  const low = a[1] > b[1] ? a : b;
+  trickle(p, low, 3 + noise3(seed, 1, 1) * 5, { n: 1, seed, w: w * 0.5 });
+}
+
+/** A crushed head on the neck: the stump, skull shards splayed in a dark mess, the lower jaw hanging by skin. */
+export function pulped(p: Painter, top: Pt, r: number, seed = 0): void {
+  p.ball(M.meat, top[0], top[1] - r * 0.4, r * 1.6, r * 1.1, { mid: 2 });
+  p.ball(M.gut, top[0] + r * 0.2, top[1] - r * 0.7, r * 0.9, r * 0.6, { mid: 3 });
+  for (let k = 0; k < 6; k++) {
+    const a = -Math.PI * (0.1 + (k / 5) * 0.8);
+    const q: Pt = [top[0] + Math.cos(a) * r * 1.3, top[1] - r * 0.4 + Math.sin(a) * r * 0.9];
+    p.limb(M.bone, q, [q[0] + Math.cos(a) * r * (0.6 + noise3(k, seed, 1) * 0.6), q[1] + Math.sin(a) * r * 0.6], r * 0.28, r * 0.06, { mid: 5 });
+  }
+  // the jaw hanging off one side by a strip of skin
+  const j: Pt = [top[0] + r * 1.1, top[1] + r * 0.9];
+  p.limb(M.skin, [top[0] + r * 0.9, top[1]], j, r * 0.25, r * 0.2, { mid: 3 });
+  p.limb(M.bone, j, [j[0] - r * 0.9, j[1] + r * 0.5], r * 0.35, r * 0.3, { mid: 4 });
+  for (let k = 0; k < 4; k++) p.dot(M.bone[6]!, j[0] - r * 0.2 - k * r * 0.2, j[1] + r * 0.05 + k * r * 0.12);
+  trickle(p, [top[0], top[1] + r * 0.4], r * 4, { n: 4, spread: r * 0.5, seed, w: r * 0.18 });
+}
+
 /** Spurt aim along a limb stump (outward and a little up). */
 export function stumpAim(from: Pt, end: Pt): Pt {
   const d = dir(from, end);

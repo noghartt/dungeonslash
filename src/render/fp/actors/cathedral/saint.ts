@@ -15,6 +15,7 @@ import { K, M } from './mats';
 import { add, along, lerp, type Painter, type Pt } from './paint';
 import { humanBuild, type Pose, type Skel } from './rig';
 import { eyeSigil } from './vestments';
+import { rivets, spatter, tear, wax } from './detail';
 
 const build = humanBuild(96, { bulk: 0.88, lank: 0.85 });
 const LIFT = 30; // the plinth she is nailed above
@@ -24,20 +25,52 @@ function reliquary(p: Painter, f: Frame, broken: boolean): void {
   const w = 50;
   const top = -178;
   const spring = -120;
-  // velvet back panel
-  p.cloth(M.crimson, [[-w + 6, -LIFT], [w - 6, -LIFT], [w - 6, spring], [0, top + 14], [-w + 6, spring]], { folds: 6, depth: 0.5, mid: 3, seed: 2 });
+  // velvet back panel, gathered at the apex so its folds fan down, a gilt fringe at the bottom
+  p.cloth(M.crimson, [[-w + 6, -LIFT], [w - 6, -LIFT], [w - 6, spring], [0, top + 14], [-w + 6, spring]], { folds: 9, depth: 0.8, mid: 3, seed: 2, pull: [0, top + 10] });
+  for (let k = 0; k < 22; k++) {
+    const x = -w + 8 + k * ((2 * w - 16) / 21);
+    p.line(M.gilt[k % 2 ? 2 : 3]!, [x, -LIFT - 6], [x + 0.3, -LIFT - 2.5 - (k % 3) * 0.6]);
+  }
   // the shadow of the niche
   p.shade([[-w + 6, spring], [0, top + 14], [w - 6, spring], [w - 6, spring + 20], [-w + 6, spring + 20]], -1);
-  // plinth
-  p.cloth(M.gilt, [[-w - 4, -LIFT], [w + 4, -LIFT], [w + 6, 0], [-w - 6, 0]], { mid: 3, cyl: 1.1 });
+  // plinth of carved, gilded wood: a moulded cornice with rivets, five recessed panels each with the eye,
+  // the grain showing where the gilt has worn, wax run down from the candles on its ledge
+  p.cloth(M.leather, [[-w - 4, -LIFT], [w + 4, -LIFT], [w + 6, 0], [-w - 6, 0]], { mid: 4, cyl: 1.1 });
   p.cloth(M.gilt, [[-w - 6, -LIFT - 4], [w + 6, -LIFT - 4], [w + 4, -LIFT], [-w - 4, -LIFT]], { mid: 4, cyl: 1 });
-  for (let k = 0; k < 5; k++) eyeSigil(p, [-w + 10 + k * ((2 * w - 20) / 4), -LIFT / 2], 3.2);
-  // pillars
+  p.line(M.gilt[5]!, [-w - 6, -LIFT - 4], [w + 6, -LIFT - 4]);
+  rivets(p, [-w - 4, -LIFT - 2], [w + 4, -LIFT - 2], 14, M.gilt);
+  for (let k = 0; k < 5; k++) {
+    const cx = -w + 10 + k * ((2 * w - 20) / 4);
+    const pw = (2 * w - 20) / 10 - 1;
+    p.fill(M.leather[2]!, [[cx - pw, -LIFT + 4], [cx + pw, -LIFT + 4], [cx + pw, -4], [cx - pw, -4]]);
+    p.line(M.leather[1]!, [cx - pw, -LIFT + 4], [cx + pw, -LIFT + 4]);
+    p.line(M.gilt[3]!, [cx - pw, -4], [cx + pw, -4]);
+    p.line(M.gilt[4]!, [cx + pw, -LIFT + 4], [cx + pw, -4]);
+    eyeSigil(p, [cx, -LIFT / 2], 3.2);
+    if (f.detail >= 2) for (let g = 0; g < 3; g++) p.line(M.leather[3]!, [cx - pw + 1 + g * 2.6, -LIFT + 6], [cx - pw + 1.5 + g * 2.6, -6]);
+  }
+  for (const s of [-1, 1]) {
+    // votive candles on the ledge, their wax run down the plinth
+    const cxs = s * (w - 4);
+    p.limb(M.bone, [cxs, -LIFT - 4], [cxs, -LIFT - 11], 1.4, 1.3, { mid: 4 });
+    wax(p, [cxs + 0.5, -LIFT - 4], 7, 3 + s);
+    p.glow(() => {
+      p.disc(K.ember, cxs, -LIFT - 13, 0.9, 1.8);
+      p.disc(K.emberHot, cxs, -LIFT - 12.5, 0.5, 0.9);
+    });
+  }
+  // twisted gilt pillars
   for (const s of [-1, 1]) {
     if (broken && s > 0) continue;
     const x = s * w;
     p.limb(M.gilt, [x, -LIFT - 4], [x, spring], 4.5, 4.2, { mid: 3, gloss: true });
     p.limb(M.gilt, [x - s * 4, -LIFT - 4], [x - s * 4, spring], 2, 1.8, { mid: 2 });
+    if (f.detail >= 1) {
+      for (let y = -LIFT - 8; y > spring + 4; y -= 5) {
+        p.line(M.gilt[1]!, [x - 4, y], [x + 4, y - 4]);
+        if (f.detail >= 2) p.line(M.gilt[5]!, [x - 4, y - 1], [x + 1, y - 3.5]);
+      }
+    }
     p.ball(M.gilt, x, spring - 2, 6, 3.5, { mid: 4 });
     p.ball(M.gilt, x, -LIFT - 6, 6, 3, { mid: 3 });
   }
@@ -56,6 +89,18 @@ function reliquary(p: Painter, f: Frame, broken: boolean): void {
     for (let k = 0; k < n; k++) {
       p.limb(M.gilt, pts[k]!, pts[k + 1]!, 3.2, 3.2, { mid: 3, gloss: true });
       if (k % 2 === 1 && f.detail >= 1) p.limb(M.gilt, pts[k]!, add(pts[k]!, s * 3, -4), 1.4, 0.4, { mid: 4 });
+    }
+  }
+  // cusped tracery under the arch: trefoil lobes
+  if (f.detail >= 1) {
+    for (const s of [-1, 1]) {
+      const pts = arch(s);
+      for (let k = 1; k < pts.length - 2; k += 2) {
+        const q = pts[k]!;
+        const c: Pt = [q[0] * 0.86, q[1] + 6];
+        p.ball(M.gilt, c[0], c[1], 3.2, 3.2, { mid: 2 });
+        p.disc(M.crimson[1]!, c[0], c[1], 2.1, 2.1);
+      }
     }
   }
   if (!broken) {
@@ -159,6 +204,8 @@ const look = (f: Frame): Look => {
     torso(p, sk, fr) {
       neck(p, sk, M.pallid, sk.b.headW * 0.34);
       p.cloth(M.linen, trunk(sk, { chest: sk.b.chest * 0.9, waist: sk.b.waist * 0.85 }), { folds: 3, depth: 0.5, mid: 3, seed: 4 });
+      tear(p, onTrunk(sk, 0.45, sk.b.waist * 0.6), 2.2, M.pallid[3]!, M.linen[5]!, 4);
+      spatter(p, onTrunk(sk, 0.66, -sk.b.chest * 0.2), [0.5, 0.6], 10, 14, 4);
       // the heart: burning through the shift, three blades through it
       const h = onTrunk(sk, 0.66, -sk.b.chest * 0.2);
       p.fill(M.blood[3]!, [add(h, -5, -4), add(h, 5, -3), add(h, 6, 14), add(h, -4, 18)]);
@@ -188,7 +235,7 @@ const look = (f: Frame): Look => {
       return m;
     },
     arm(p, sk, fr, i) {
-      arm(p, sk, i, { skin: M.pallid, sleeve: M.linen, bell: 1.4, hand: 'open' });
+      arm(p, sk, i, { skin: M.pallid, sleeve: M.linen, bell: 1.4, hand: unbound ? 'open' : 'claw' });
       if (!unbound && fr.pose !== 'dying' && fr.pose !== 'dead') nail(p, along(sk.wr[i], sk.hand[i], 0.35));
     },
   };
@@ -204,7 +251,8 @@ const nailed = (p: Pose, frame: number, pose: string): Pose => {
     y: -LIFT,
     air: true,
     lean: (p.lean ?? 0) * 0.3,
-    arm: [{ a: 1.52 - strain, b: 0.12, w: 0.1 }, { a: 1.5 - strain, b: 0.12, w: 0.1 }],
+    // hung from the nails: the upper arms rise to the pillars, elbows sag, wrists bend back on the nails
+    arm: [{ a: 1.95 - strain, b: 0.42, w: -0.55 }, { a: 1.92 - strain, b: 0.4, w: -0.5 }],
     leg: [{ a: 0.04, b: 0.12 }, { a: -0.04, b: -0.12 }],
   };
 };
@@ -214,7 +262,7 @@ const base: ClipStyle = {
   attack: 'grab',
   cast: 'scream',
   block: 'arms',
-  base: { bow: 0.12, nod: 0.45, tilt: -0.22, arm: [{ a: 1.52, b: 0.12 }, { a: 1.5, b: 0.12 }], leg: [{ a: 0.04 }, { a: -0.04 }] },
+  base: { bow: 0.2, nod: 0.55, tilt: -0.25, hip: 1.2, arm: [{ a: 1.95, b: 0.42 }, { a: 1.92, b: 0.4 }], leg: [{ a: 0.04 }, { a: -0.04 }] },
   restless: 0.5,
 };
 

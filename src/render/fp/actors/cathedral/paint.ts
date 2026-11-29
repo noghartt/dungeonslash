@@ -197,9 +197,18 @@ export class Painter {
   cloth(
     m: Mat,
     pts: readonly Pt[],
-    o: ShadeOpts & { folds?: number; phase?: number; fan?: number; depth?: number; cyl?: number; drop?: number; seed?: number } = {},
+    o: ShadeOpts & { folds?: number; phase?: number; fan?: number; depth?: number; cyl?: number; drop?: number; seed?: number; pull?: Pt } = {},
   ): void {
     const scr = pts.map((q) => this.P(q[0], q[1]));
+    // folds radiating from a pull point (a belt, a shoulder, a clasp): fold coordinate = angle round it
+    const pull = o.pull ? this.P(o.pull[0], o.pull[1]) : undefined;
+    let a0 = 0;
+    let a1 = 1;
+    if (pull) {
+      const angs = scr.map((q) => Math.atan2(q[0] - pull[0], Math.max(0.5, q[1] - pull[1])));
+      a0 = Math.min(...angs);
+      a1 = Math.max(...angs);
+    }
     const rows = new Map<number, [number, number]>();
     polygonPixels(scr, (x, y) => {
       const r = rows.get(y);
@@ -234,13 +243,15 @@ export class Painter {
       if (folds) {
         // fold ridges fanning out downwards, irregularly spaced: a narrow lit crest, a broad flat, then a
         // shadowed crease (sharp terminators, no stripes)
-        const fu = (u - 0.5) * (1 + fan * v) * folds + phase + v * 0.3;
+        const fu = pull
+          ? ((Math.atan2(x + 0.5 - pull[0], Math.max(0.5, y + 0.5 - pull[1])) - a0) / Math.max(0.05, a1 - a0) - 0.5) * folds + phase
+          : (u - 0.5) * (1 + fan * v) * folds + phase + v * 0.3;
         const k = Math.floor(fu);
         const jit = (noise3(k, seed, 3) - 0.5) * 0.5;
         const w2 = fu - k + jit * 0.3;
         const w3 = w2 - Math.floor(w2);
         const amp = depth * (0.35 + 0.65 * v) * (0.6 + noise3(k, seed, 5) * 0.6);
-        l += (w3 < 0.14 ? 0.55 : w3 < 0.7 ? 0 : w3 < 0.86 ? -0.55 : -1.0) * amp;
+        l += (w3 < 0.05 && amp > 0.3 ? 0.95 : w3 < 0.14 ? 0.55 : w3 < 0.7 ? 0 : w3 < 0.86 ? -0.55 : -1.0) * amp;
       }
       this.c.plot(x, y, toneOf(m, l, o));
     });

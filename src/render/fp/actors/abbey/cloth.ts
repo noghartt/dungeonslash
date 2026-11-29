@@ -7,33 +7,64 @@ import { fbm2, hash3 } from '../../../pixel/prng';
 import { B, clamp, K, lerp, lightOf, N, R, ramp, S, ST, T, toneOf, V, type Mat, type Painter, type Pt } from './kit';
 
 /** Waterlogged wool of a habit: near-black indigo, folds lift to slate, wet ridges catch a cold sheen. */
-export const HABIT: Mat = { ramp: 'night', base: 2, shadow: 1, light: 1, soft: true };
+export const HABIT: Mat = { ramp: 'night', base: 2, shadow: 1, light: 2, soft: true };
 /** Drowned skin: slate-blue, lit to pale moon-grey, deep shadow indigo. */
 export const DROWNED: Mat = { ramp: 'night', base: 6, shadow: 2, light: 2, spec: true };
 
 /**
- * A drapery polygon shaded as a cylinder across `[cx − hw, cx + hw]` with vertical folds: `folds` ridges whose
- * phase bends toward the pull point `pull` (design coords) so they radiate from it. `mat` gives the ramp.
+ * A drapery polygon shaded as a cylinder across `[cx − hw, cx + hw]` with folds radiating from the nearest pull
+ * point (`pull`: one or several — belt knot, shoulders), deeper toward the hem: lit ridges one step up, creases
+ * down to the darkest step, and (with `sheen`) a 1 px wet night[6] highlight running along the lit ridges.
  */
-export function drape(p: Painter, pts: readonly Pt[], cx: number, hw: number, mat: Mat, o: { folds?: number; pull?: Pt; seed?: number; top?: number; bottom?: number; sheen?: boolean; wear?: (u: number, v: number) => number } = {}): void {
-  const folds = o.folds ?? 5;
+export function drape(p: Painter, pts: readonly Pt[], cx: number, hw: number, mat: Mat, o: { folds?: number; pull?: Pt | readonly Pt[]; seed?: number; top?: number; bottom?: number; sheen?: boolean; wear?: (u: number, v: number) => number } = {}): void {
+  const folds = Math.max(1, o.folds ?? 5);
   const seed = o.seed ?? 0;
   const top = o.top ?? Math.min(...pts.map((q) => q[1]));
   const bottom = o.bottom ?? Math.max(...pts.map((q) => q[1]));
-  const pull = o.pull ?? [cx, top];
+  // the drapery's left / right edge at each height: folds fan out between them, converging toward the top
+  const edgeAt = (v: number): [number, number] => {
+    let l = Infinity;
+    let r = -Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i]!;
+      const b = pts[(i + 1) % pts.length]!;
+      if ((a[1] <= v && b[1] >= v) || (b[1] <= v && a[1] >= v)) {
+        const x = a[1] === b[1] ? a[0] : a[0] + ((v - a[1]) / (b[1] - a[1])) * (b[0] - a[0]);
+        l = Math.min(l, x);
+        r = Math.max(r, x);
+      }
+    }
+    return [l, r];
+  };
+  const rows = new Map<number, [number, number]>();
+  const pull = o.pull === undefined ? undefined : typeof o.pull[0] === 'number' ? (o.pull as Pt) : (o.pull as readonly Pt[])[0];
   p.polyU(pts, (x, y, u, v) => {
     const t = clamp((v - top) / Math.max(1, bottom - top), 0, 1);
+    const key = Math.round(v * 4);
+    let e = rows.get(key);
+    if (!e) {
+      e = edgeAt(v);
+      rows.set(key, e);
+    }
+    const w = Math.max(1, e[1] - e[0]);
+    // position across the drapery 0..1, bent toward the pull point near the top
+    let sx = (u - e[0]) / w;
+    if (pull) sx = lerp((u - pull[0]) / Math.max(4, w) + 0.5, sx, 0.35 + 0.65 * t);
+    const n = fbm2(u * 0.06, v * 0.025, seed) - 0.5;
+    const ph = (sx * folds + n * 0.9 + seed * 0.37) * Math.PI * 2;
+    const f = Math.cos(ph);
+    const amp = 0.25 + 0.75 * t;
     let nx = clamp((u - cx) / hw, -1, 1);
-    // folds: fan out from the pull point, deeper toward the hem
-    const ang = Math.atan2(u - pull[0], Math.max(1, v - pull[1]));
-    const f = Math.sin(ang * folds * 3.2 + seed + fbm2(u * 0.05, v * 0.02, seed) * 2.4);
-    nx = clamp(nx + f * (0.35 + 0.5 * t), -1.3, 1.3);
+    // the fold's own slope: lit on the side facing the key light, shadowed on the other
+    nx = clamp(nx * 0.55 - Math.sin(ph) * 0.85 * amp, -1.3, 1.3);
     const nz = Math.sqrt(Math.max(0.05, 1 - Math.min(1, nx * nx)));
     let lv = lightOf(nx, -0.15 + t * 0.15, nz);
     if (o.wear) lv += o.wear(u, v);
+    // a crease in the trough of each fold, the ridge one step up, a thin wet sheen along the lit ridge
+    if (f < -0.9 && amp > 0.45) return ramp(mat.ramp, mat.base - 2);
     let c = toneOf(mat, lv * 1.15 + 0.05, x, y);
-    // wet sheen streaks on the lit ridges
-    if (o.sheen && lv > 0.6 && hash3(Math.floor(u * 2.2), Math.floor(v * 0.45), seed) % 4 === 0) c = ramp(mat.ramp, mat.base + 2);
+    if (f > 0.78 && lv > -0.15 && amp > 0.4) c = ramp(mat.ramp, mat.base + (lv > 0.3 ? 2 : 1));
+    if (o.sheen && f > 0.965 && lv > 0.05 && amp > 0.45) c = ramp(mat.ramp, mat.base + (p.detail >= 2 ? 4 : 3));
     return c;
   });
 }
@@ -41,8 +72,13 @@ export function drape(p: Painter, pts: readonly Pt[], cx: number, hw: number, ma
 /** A round limb of cloth (sleeve) with a few ring folds. */
 export function sleeve(p: Painter, a: Pt, b: Pt, r0: number, r1: number, mat: Mat, seed = 0): void {
   p.limb(a[0], a[1], b[0], b[1], r0, r1, (nx, ny, nz, t, x, y) => {
-    const ring = Math.sin(t * 9 + seed + nx * 1.5) * 0.35;
-    return toneOf(mat, lightOf(nx + ring * 0.4, ny + ring, nz) * 1.1, x, y);
+    // bunched ring folds (stronger toward the cuff), a crease in each trough, the ridge one step up
+    const ring = Math.sin(t * 10 + seed * 1.7 + nx * 1.8);
+    const amp = 0.4 + 0.6 * t;
+    const lv = lightOf(nx + ring * 0.25 * amp, ny + ring * 0.5 * amp, nz);
+    if (ring < -0.9 && amp > 0.5 && nz > 0.3) return ramp(mat.ramp, mat.base - 2);
+    if (ring > 0.85 && lv > 0 && nz > 0.4) return ramp(mat.ramp, mat.base + (lv > 0.35 ? 2 : 1));
+    return toneOf(mat, lv * 1.1, x, y);
   });
 }
 

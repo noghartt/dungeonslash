@@ -6,8 +6,9 @@ import type { Frame } from './def';
 import { arm, face, headBox, leg, neck, onTrunk, robe, trunk, type Look } from './human';
 import { grip, handAngle, humanoid, smear } from './humanoid';
 import { K, M } from './mats';
-import { add, along, type Painter, type Pt } from './paint';
+import { add, along, lerp, type Painter, type Pt } from './paint';
 import { humanBuild, type Skel } from './rig';
+import { band, spatter, stain, stitches, tear, wax } from './detail';
 
 const build = humanBuild(85, { bulk: 0.94, lank: 0.95 });
 
@@ -124,6 +125,12 @@ const look = (f: Frame): Look => {
       const g0 = onTrunk(sk, 0.3, -sk.b.waist * 1.05);
       const g1 = onTrunk(sk, 0.3, sk.b.waist * 1.05);
       p.shade([g0, g1, add(g1, 0.5, 3.5), add(g0, -0.5, 3.5)], -1);
+      // tarnished embroidered border above the soaked hem, tears and old stains in the wool
+      const hy = Math.max(sk.an[0][1], sk.an[1][1]) + sk.b.rLeg[2] - 3.5 - 4;
+      band(p, [[sk.kn[0][0] - 12, hy], [lerp(sk.kn[0][0], sk.kn[1][0], 0.5), hy + 1], [sk.kn[1][0] + 12, hy]], 1.1, { thread: M.gilt });
+      tear(p, [sk.kn[1][0] + 2, hy - 9], 2.4, M.skin[2]!, M.crimson[4]!, 1);
+      tear(p, [sk.kn[0][0] - 4, hy - 16], 1.8, K.void, M.crimson[4]!, 2);
+      stain(p, [sk.kn[0][0] + 3, hy - 22], 4, 1, 3);
       // hem soaked dark: blood wicked up the wool
       const y0 = Math.max(sk.an[0][1], sk.an[1][1]) - 3.5;
       p.shade([
@@ -135,19 +142,23 @@ const look = (f: Frame): Look => {
     },
     torso(p, sk) {
       neck(p, sk, M.skin);
-      p.cloth(crimson, trunk(sk, { chest: sk.b.chest * 1.02, waist: sk.b.waist * 1.08, hip: sk.b.hipW * 1.05 }), { folds: 3, depth: 0.6, fan: 0.3, mid: 4 });
+      p.cloth(crimson, trunk(sk, { chest: sk.b.chest * 1.18, waist: sk.b.waist * 1.12, hip: sk.b.hipW * 1.05 }), { folds: 3, depth: 0.6, fan: 0.3, mid: 4 });
       // the robe is open at the throat: a wedge of pale bled-white chest with cuts
       const t0 = onTrunk(sk, 0.98, 0);
       const t1 = onTrunk(sk, 0.66, 0);
       p.fill(M.skin[3]!, [add(t0, -2.4, -1), add(t0, 2.4, -1), add(t1, 0.6, 0), add(t1, -0.6, 0)]);
       p.shade([add(t0, 0.3, -1), add(t0, 2.4, -1), add(t1, 0.6, 0)], -1);
       if (f.detail >= 2) for (let k = 0; k < 3; k++) p.line(K.dried, add(t0, -1.6, 2 + k * 2.2), add(t0, 0.8, 2.6 + k * 2.2));
+      spatter(p, add(t0, 0, -2), [0.2, 1], 9, 14, 4);
       // stole over the shoulders, tarnished gilt eye sigil
       for (const s of [-1, 1]) {
         const a = onTrunk(sk, 0.95, s * 3.2);
         const b = onTrunk(sk, 0.2, s * 3.8);
         p.limb(M.soaked, a, b, 1.8, 1.6, { mid: 3 });
+        stitches(p, [add(a, 1.2, 0), add(b, 1.2, 0)], M.soaked[1]!, 2.2);
       }
+      // candle wax hardened on the left shoulder of the stole
+      wax(p, onTrunk(sk, 0.93, -4.2), 6, 3);
       if (f.detail >= 1) {
         const e = onTrunk(sk, 0.52, -3.6);
         p.ball(M.gilt, e[0], e[1], 1.5, 0.9, { mid: 4 });
@@ -178,7 +189,7 @@ const look = (f: Frame): Look => {
       cowlFront(p, sk, crimson);
     },
     arm(p, sk, fr, i) {
-      arm(p, sk, i, { skin: M.skin, sleeve: crimson, bell: 1.9, hand: i === 0 ? 'fist' : fr.pose === 'cast' ? 'open' : 'claw' });
+      arm(p, sk, i, { skin: M.skin, sleeve: crimson, bell: 1.9, hand: i === 0 ? 'fist' : fr.pose === 'cast' ? 'open' : 'claw', handScale: i === 1 ? 0.82 : 1 });
       // self-inflicted cuts on the bared forearm
       if (fr.detail >= 2) {
         const e = sk.el[i];

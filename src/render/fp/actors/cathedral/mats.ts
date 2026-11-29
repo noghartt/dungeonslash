@@ -44,7 +44,7 @@ export const M = {
   /** white hair */
   hair: [c('stone', 2), c('stone', 4), c('stone', 6), c('stone', 7), c('stone', 8), c('bone', 4), c('bone', 5)],
   /** charred flesh / cloth */
-  char: [c('stone', 0), c('stone', 1), c('stone', 2), c('rust', 0), c('stone', 3), c('rust', 1), c('rust', 2)],
+  char: [c('stone', 0), c('stone', 1), c('stone', 2), c('stone', 3), c('rust', 1), c('stone', 4), c('stone', 5)],
   /** bruised, swollen lids */
   bruise: [c('blood', 0), c('violet', 1), c('violet', 2), c('violet', 3), c('blood', 3), c('violet', 4)],
   /** gut / intestine */

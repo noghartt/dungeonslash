@@ -8,7 +8,7 @@
 import { hash3, fbm2 } from '../../../pixel/prng';
 import { bayer4 } from '../../../pixel/dither';
 import { rampOf } from '../../../pixel/palette';
-import { B, BL, clamp, deepen, F, G, lightOf, N, S, T, type Painter, type Pt } from './kit';
+import { B, BL, clamp, deepen, F, G, lerp, lightOf, N, S, T, type Painter, type Pt } from './kit';
 
 export type BloodKind = 'fresh' | 'undead' | 'brine';
 
@@ -139,32 +139,28 @@ export function spurt(p: Painter, x: number, y: number, dir: Pt, frame: number, 
   if (ph > 5) return;
   const strength = [1, 0.75, 0.95, 0.55, 0.3, 0.12][ph]! * power;
   const dl = Math.hypot(dir[0], dir[1]) || 1;
-  const v0 = 10 * strength;
+  // a short jet that bends under gravity and breaks into droplets stretched along their velocity
+  const v0 = 7 * strength;
   const vx = (dir[0] / dl) * v0;
-  const vy = (dir[1] / dl) * v0;
-  const g = 16;
-  // the jet: a thick wet stream near the wound breaking into elongated droplets along a gravity arc
-  const n = 9;
-  let px0 = x;
-  let py0 = y;
-  for (let i = 1; i <= n; i++) {
-    const tt = (i / n) * (0.9 + ph * 0.08);
-    const jx = (u01(seed, i, ph) - 0.5) * 1.4 * tt;
-    const px = x + vx * tt + jx;
-    const py = y + vy * tt + 0.5 * g * tt * tt;
-    const r = Math.max(0.3, (1 - i / n) * 0.9 * strength + 0.25);
-    if (i <= 3) p.limb(px0, py0, px, py, r, r * 0.85, (nx, ny) => (nx * -0.6 + ny * -0.8 > 0.35 ? t.light : t.mid), 0.5);
-    else if (i % 2 === 0 || p.detail >= 2) {
-      // droplet stretched along its velocity
-      const dvx = vx;
-      const dvy = vy + g * tt;
-      const dlen = Math.hypot(dvx, dvy) || 1;
-      const sl = 0.9 + (p.detail >= 2 ? 0.6 : 0);
-      p.limb(px - (dvx / dlen) * sl, py - (dvy / dlen) * sl, px, py, r * 0.6, r, (nx, ny) => (nx * -0.6 + ny * -0.8 > 0.3 ? t.light : t.mid), 0.5);
-    }
-    if (i === 2) p.dot(px, py - 0.3, t.wet);
-    px0 = px;
-    py0 = py;
+  const vy = (dir[1] / dl) * v0 - 2.5 * strength;
+  const g = 26;
+  const pos = (tt: number): Pt => [x + vx * tt, y + vy * tt + 0.5 * g * tt * tt];
+  // the wet root of the jet: a thick, short tongue
+  const a0 = pos(0);
+  const a1 = pos(0.12);
+  p.limb(a0[0], a0[1], a1[0], a1[1], 0.75 * strength + 0.3, 0.5 * strength + 0.25, (nx, ny) => (nx * -0.6 + ny * -0.8 > 0.35 ? t.light : t.mid), 0.5);
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    const tt = 0.16 + (i / n) * (0.75 + ph * 0.06) + (u01(seed, i, ph) - 0.5) * 0.05;
+    const [px, py] = pos(tt);
+    const jx = (u01(seed, i, ph + 7) - 0.5) * 1.6 * tt;
+    const dvx = vx;
+    const dvy = vy + g * tt;
+    const dlen = Math.hypot(dvx, dvy) || 1;
+    const r = Math.max(0.28, (0.6 - i * 0.05) * strength + 0.2);
+    const sl = 0.5 + Math.min(1.6, dlen * 0.06);
+    p.limb(px + jx - (dvx / dlen) * sl, py - (dvy / dlen) * sl, px + jx, py, r * 0.55, r, (nx, ny) => (nx * -0.6 + ny * -0.8 > 0.3 ? t.light : i % 3 === 0 ? t.dark : t.mid), 0.5);
+    if (i === 1 && p.s > 1.3) p.dot(px + jx, py - 0.2, t.wet);
   }
 }
 
@@ -245,13 +241,21 @@ export function neckStump(p: Painter, x: number, y: number, r: number, frame: nu
   stump(p, [x, y], [0, -1], r, kind, frame, false, 41, false);
   if (pulped) {
     // shards of skull stuck in the mess, grey-pink brain
-    for (let i = 0; i < 5; i++) {
-      const a = -Math.PI * (0.15 + 0.7 * u01(77, i, 1));
-      const d = r * (0.6 + 0.5 * u01(77, i, 2));
+    // the skull burst: curved shards of cranium and a broken jaw hanging off the collar, brain on the shoulders
+    for (let i = 0; i < 9; i++) {
+      const a = -Math.PI * (0.05 + 0.9 * u01(77, i, 1));
+      const d = r * (0.9 + 0.9 * u01(77, i, 2));
       const sx = x + Math.cos(a) * d;
-      const sy = y + Math.sin(a) * d * 0.7;
-      p.poly([[sx, sy], [sx + r * 0.25, sy - r * 0.35], [sx + r * 0.4, sy - r * 0.05]], i % 2 ? B[5]! : B[4]!);
+      const sy = y + Math.sin(a) * d * 0.6 + r * 0.3;
+      const sz = r * (0.35 + 0.3 * u01(77, i, 3));
+      p.poly([[sx - sz, sy], [sx - sz * 0.2, sy - sz * 0.9], [sx + sz, sy - sz * 0.5], [sx + sz * 0.6, sy + sz * 0.3]], (px, py) => (hash3(px, py, i) % 4 === 0 ? B[3]! : i % 2 ? B[5]! : B[4]!));
+      p.dot(sx - sz * 0.2, sy - sz * 0.6, B[6]!);
     }
+    // a half jaw with teeth dangling at the side
+    const jx = x + r * 1.1;
+    const jy = y + r * 0.6;
+    p.limb(jx, jy, jx + r * 0.5, jy + r * 1.3, r * 0.3, r * 0.22, (nx2, ny2, nz2) => (lightOf(nx2, ny2, nz2) > 0.3 ? B[5]! : B[3]!));
+    for (let i = 0; i < 3; i++) p.dot(jx - r * 0.2 + i * r * 0.15, jy + r * 0.3 + i * r * 0.35, B[6]!);
     p.blob(x - r * 0.25, y - r * 0.35, r * 0.45, r * 0.3, (nx, ny, nz) => (lightOf(nx, ny, nz) > 0.3 ? F[4]! : F[3]!));
     spatter(p, x, y - r * 0.4, r * 1.8, 8, kind, 5);
   }
@@ -411,6 +415,52 @@ export function tornJaw(p: Painter, x: number, y: number, w: number, frame: numb
   });
   drip(p, x - w * 0.4, y + w * 0.5, w * 1.6, frame, kind, seed + 2);
   drip(p, x + w * 0.5, y + w * 0.4, w * 1.2, frame + 3, kind, seed + 6);
+}
+
+/**
+ * A mangled limb segment a → b: the skin torn open in ragged flaps over raw flesh, a splinter of bone breaking
+ * through, wet glints on the lit side, a run of blood down to the low end.
+ */
+export function mangle(p: Painter, a: Pt, b: Pt, r: number, kind: BloodKind, frame: number, seed = 0): void {
+  const t = bloodTones(kind);
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const L = Math.hypot(dx, dy) || 1;
+  const ux = dx / L;
+  const uy = dy / L;
+  const nx = -uy;
+  const ny = ux;
+  // the raw wound: a ragged lens along the limb
+  const c0: Pt = [a[0] + dx * 0.25, a[1] + dy * 0.25];
+  const c1: Pt = [a[0] + dx * 0.8, a[1] + dy * 0.8];
+  const pts: Pt[] = [];
+  for (let i = 0; i <= 8; i++) {
+    const s2 = i / 8;
+    const w = Math.sin(s2 * Math.PI) * r * (0.75 + 0.25 * Math.sin(i * 2.7 + seed));
+    pts.push([lerp(c0[0], c1[0], s2) + nx * w, lerp(c0[1], c1[1], s2) + ny * w]);
+  }
+  for (let i = 8; i >= 0; i--) {
+    const s2 = i / 8;
+    const w = Math.sin(s2 * Math.PI) * r * (0.7 + 0.3 * Math.cos(i * 3.1 + seed));
+    pts.push([lerp(c0[0], c1[0], s2) - nx * w, lerp(c0[1], c1[1], s2) - ny * w]);
+  }
+  p.poly(pts, (px, py) => {
+    const n = hash3(px, py, seed) % 9;
+    return n < 2 ? F[2]! : n < 4 ? t.mid : n < 6 ? t.dark : n < 7 ? F[1]! : t.rim;
+  });
+  // a bone splinter breaking through, pointing out of the wound
+  const m: Pt = [lerp(c0[0], c1[0], 0.45), lerp(c0[1], c1[1], 0.45)];
+  const tip: Pt = [m[0] + nx * r * 1.6 + ux * r * 0.6, m[1] + ny * r * 1.6 + uy * r * 0.6];
+  p.limb(m[0], m[1], tip[0], tip[1], r * 0.32, r * 0.12, (sx, sy, sz) => (lightOf(sx, sy, sz) > 0.3 ? B[6]! : B[4]!), 0.5);
+  p.dot(tip[0], tip[1], B[7]!);
+  // flaps of torn skin at the rims, glints, a run of blood down to the low end
+  for (let i = 0; i < 3; i++) {
+    const s2 = 0.2 + i * 0.3;
+    const q: Pt = [lerp(c0[0], c1[0], s2) - nx * r * 0.9, lerp(c0[1], c1[1], s2) - ny * r * 0.9];
+    p.line(q[0], q[1], q[0] - nx * r * 0.6 + ux * r * 0.4, q[1] - ny * r * 0.6 + uy * r * 0.4, F[3]!);
+  }
+  p.dot(m[0] - nx * r * 0.3, m[1] - ny * r * 0.3, t.wet);
+  drip(p, c1[0], c1[1], r * 3, frame, kind, seed + 5);
 }
 
 /** Clamp helper re-export for the figure files. */

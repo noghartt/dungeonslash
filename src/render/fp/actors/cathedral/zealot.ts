@@ -12,6 +12,7 @@ import { grip, humanoid, smear } from './humanoid';
 import { K, M } from './mats';
 import { add, along, lerp, type Painter, type Pt } from './paint';
 import { humanBuild, type Skel } from './rig';
+import { spatter, stain, stitches, tear } from './detail';
 
 const build = humanBuild(84, { bulk: 0.88, lank: 0.85 });
 
@@ -105,18 +106,17 @@ function capirote(p: Painter, sk: Skel, f: Frame): HeadMarks {
   ];
   const er = hw * 0.24;
   for (const [i, e] of eyes.entries()) {
-    p.disc(K.dried, e[0], e[1], er * 1.5, er * 1.1);
-    p.disc(K.ink, e[0], e[1], er * 1.15, er * 0.8);
-    if (f.gore.eye[i] === 'intact') {
-      p.disc(M.bone[4]!, e[0], e[1], er * 0.75, er * 0.45);
-      p.dot(K.void, e[0] + er * 0.1, e[1]);
-      p.dot(K.fresh, e[0] - er * 0.6, e[1] + er * 0.3);
-    }
+    // slits cut in the sackcloth, sunk in its shadow, a wet glint of an eye deep inside
+    p.shadeDisc(e[0], e[1] - er * 0.2, er * 1.9, er * 1.3, -2);
+    p.fill(K.ink, [add(e, -er * 1.3, -er * 0.15), add(e, er * 1.2, -er * 0.4), add(e, er * 1.1, er * 0.3), add(e, -er * 1.2, er * 0.35)]);
+    p.line(K.dried, add(e, -er * 1.2, er * 0.5), add(e, er * 1.0, er * 0.45));
+    if (f.gore.eye[i] === 'intact') p.dot(M.bone[3]!, e[0] - er * 0.2, e[1]);
   }
-  // a mouth slit, wet from the wailing
+  // no mouth hole: the sackcloth is wet where he wails through it
   const my = y + hd * 0.32;
   const open = sk.jaw;
-  p.disc(K.ink, x, my + open * hd * 0.06, hw * 0.35, hd * 0.03 + open * hd * 0.09);
+  p.shadeDisc(x, my + open * hd * 0.05, hw * 0.4, hd * 0.05 + open * hd * 0.06, -2);
+  if (open > 0.3) p.disc(K.ink, x, my + hd * 0.05, hw * 0.18, hd * 0.03 + open * hd * 0.05);
   return { eyes, er, mouth: [x, my], mw: hw * 0.4, mh: hd };
 }
 
@@ -140,6 +140,11 @@ const look = (f: Frame): Look => ({
   },
   skirt(p, sk) {
     robe(p, sk, M.sack, { top: 0.22, flare: 2, lift: 0, folds: 4, rag: 4, seed: 6, mid: 4 });
+    const hy = Math.max(sk.an[0][1], sk.an[1][1]) - 6;
+    tear(p, [sk.kn[0][0] - 2, hy - 8], 2.2, M.ruddy[2]!, M.sack[5]!, 5);
+    tear(p, [sk.kn[1][0] + 3, hy - 14], 1.6, K.void, M.sack[5]!, 6);
+    stain(p, [lerp(sk.kn[0][0], sk.kn[1][0], 0.5), hy - 18], 2.6, 1, 7);
+    stitches(p, [onTrunk(sk, 0.2, -sk.b.waist), [sk.kn[0][0] - 6, hy]], M.sack[1]!, 2.4);
   },
   torso(p, sk, fr) {
     neck(p, sk, M.ruddy, sk.b.headW * 0.4);
@@ -159,7 +164,7 @@ const look = (f: Frame): Look => ({
     return capirote(p, sk, fr);
   },
   arm(p, sk, fr, i) {
-    arm(p, sk, i, { skin: M.ruddy, bare: true, hand: i === 0 ? 'fist' : 'claw', thick: 0.92 });
+    arm(p, sk, i, { skin: M.ruddy, bare: true, hand: i === 0 ? 'fist' : 'claw', thick: 1.12 });
     if (fr.detail >= 1) {
       // welts on the arms too
       const q = along(sk.sh[i], sk.el[i], 0.5);
@@ -197,7 +202,10 @@ export const FLAGELLANT_ZEALOT = humanoid({
         const t = trailOf(s, { ...f, frame: Math.round(fr) });
         const l = Math.hypot(t[0], t[1]) || 1;
         return add(g, (t[0] / l) * 22, (t[1] / l) * 22);
-      }, f.frame - 1, f.frame, 6, { body: M.blood[5]!, hot: K.glint });
+      }, f.frame - 1, f.frame, 6, { body: M.leather[5]!, hot: M.bone[7]! });
+      // blood flung off the hooks
+      const tip = add(grip(sk, 0), 0, 0);
+      spatter(p, tip, [0.8, 0.4], 10, 26, f.frame);
     }
     // the wail: spittle and blood from the slit
     if (f.pose === 'cast' && f.frame >= 3 && f.frame <= 7 && f.gore.head === 'ok') {

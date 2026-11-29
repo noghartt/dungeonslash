@@ -207,17 +207,17 @@ export class MindFrame {
   /**
    * Palette-safe colour fringe (the eye's chromatic split under stress): where brightness jumps along a row, the
    * dark pixel beside a bright one takes the bright one's value on another ramp: `left` when the bright pixel is
-   * on its left, `right` when it is on its right. The reach (0, 1 or 2 px) grows from the middle of the view
-   * outward with `strength`.
+   * on its left, `right` when it is on its right. Only the sides of the view split: nothing inside `inner` (a
+   * share of the half-width, e.g. 0.65 = the outer 35 %), 1 px beyond it, 2 px in the outermost part, so the
+   * middle of the view (the focal enemy) stays crisp.
    */
-  fringe(left: Uint8Array, right: Uint8Array, strength: number, contrast = 46): void {
-    if (strength <= 0) return;
+  fringe(left: Uint8Array, right: Uint8Array, inner: number, contrast = 46): void {
+    if (inner >= 1) return;
     const { w, h, idx, tmp } = this;
     tmp.set(idx);
-    // columns by reach: none in the middle, 1 px further out, 2 px at the sides (mirrored)
     const cx = w / 2;
-    const x1 = Math.min(cx, Math.ceil((0.4 / strength) * cx));
-    const x2 = Math.min(cx, Math.ceil((1.2 / strength) * cx));
+    const x1 = Math.min(cx - 2, Math.max(0, Math.ceil(inner * cx)));
+    const x2 = Math.min(cx - 2, Math.ceil((inner + (1 - inner) * 0.55) * cx));
     const spans: readonly (readonly [number, number, number])[] = [
       [2, Math.floor(cx - x2), 2],
       [Math.max(2, Math.floor(cx - x2)), Math.floor(cx - x1), 1],

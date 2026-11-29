@@ -311,6 +311,8 @@ export interface ArmLook {
   thick?: number;
   /** extra: draw a leather bracer / cuff on the forearm */
   bracer?: Mat;
+  /** hand size multiplier */
+  handScale?: number;
 }
 
 /** A whole arm on the rig, shoulder to fingertips. */
@@ -338,8 +340,8 @@ export function arm(p: Painter, sk: Skel, i: 0 | 1, o: ArmLook): void {
     }
   } else if (o.sleeve) {
     const bell = o.bell ?? 1.3;
-    // the shoulder seam sits inside the trunk; the sleeve hangs from it
-    p.limb(o.sleeve, add(s, -side * r0 * 0.6, r0 * 0.2), e, r0 * 1.5, r1 * 1.6, { mid: 3 });
+    // the shoulder seam sits inside the trunk and below its slope; the sleeve hangs from it
+    p.limb(o.sleeve, add(s, -side * r0 * 0.4, r0 * 0.75), e, r0 * 1.45, r1 * 1.6, { mid: 3 });
     // the forearm sleeve flares and hangs: its lower edge droops below the wrist, the opening is dark
     const d = dir(e, w);
     const wr = r2 * bell * 2.1 * hs;
@@ -364,7 +366,7 @@ export function arm(p: Painter, sk: Skel, i: 0 | 1, o: ArmLook): void {
     p.disc(K.void, w[0] + d.dx * r2 * 0.5, w[1] + d.dy * r2 * 0.5 + r2 * 0.4, wr, wr * 0.55);
   }
   if (!o.bare && !o.sleeve) p.limb(o.skin, e, w, r1, r2, { mid: 4 });
-  hand(p, w, sk.hand[i], b.hand * hs, o.hand ?? 'open', o.skin, side, { ...(o.nails ? { nails: o.nails } : {}), ...(o.rings ? { rings: true } : {}) });
+  hand(p, w, sk.hand[i], b.hand * hs * (o.handScale ?? 1), o.hand ?? 'open', o.skin, side, { ...(o.nails ? { nails: o.nails } : {}), ...(o.rings ? { rings: true } : {}) });
 }
 const dist2 = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
@@ -416,7 +418,7 @@ export function trunk(sk: Skel, o: { neck?: number; chest?: number; waist?: numb
   const ch = sk.chest;
   const up = dir(pel, ch);
   const L = up.len;
-  const at = (t: number, off: number): Pt => [pel[0] + up.dx * L * t + up.nx * off * -1, pel[1] + up.dy * L * t + up.ny * off * -1];
+  const at = (t: number, off: number): Pt => [pel[0] + up.dx * L * t + up.nx * off, pel[1] + up.dy * L * t + up.ny * off];
   const neck = o.neck ?? b.headW * 0.55;
   const chest = o.chest ?? b.chest;
   const waist = o.waist ?? b.waist;
@@ -445,7 +447,7 @@ export function trunk(sk: Skel, o: { neck?: number; chest?: number; waist?: numb
 export function onTrunk(sk: Skel, t: number, off = 0): Pt {
   const up = dir(sk.pelvis, sk.chest);
   const L = up.len;
-  return [sk.pelvis[0] + up.dx * L * t - up.nx * off, sk.pelvis[1] + up.dy * L * t - up.ny * off];
+  return [sk.pelvis[0] + up.dx * L * t + up.nx * off, sk.pelvis[1] + up.dy * L * t + up.ny * off];
 }
 
 /** Neck: a cylinder from inside the trunk up under the chin, with the chin's cast shadow on it. */
@@ -566,7 +568,7 @@ export function robe(p: Painter, sk: Skel, m: Mat, o: RobeOpts = {}): void {
   }
   pts.push([lerp(w1[0], x1, 0.55) + b.hipW * 0.25, lerp(w1[1], hemY, 0.45)]);
   pts.push(w1);
-  p.cloth(m, pts, { folds: o.folds ?? 5, fan: 0.9, depth: 0.85, phase: (o.phase ?? 0.2) + sk.sway * 0.1, mid: o.mid ?? 3, seed: o.seed ?? 3 });
+  p.cloth(m, pts, { folds: o.folds ?? 5, fan: 0.9, depth: 0.85, phase: (o.phase ?? 0.2) + sk.sway * 0.1, mid: o.mid ?? 3, seed: o.seed ?? 3, pull: onTrunk(sk, top + 0.25, 0) });
   if (o.split) {
     const c = onTrunk(sk, top * 0.5);
     p.fill(K.void, [
@@ -596,7 +598,7 @@ export function goreAdjust(pose: Pose, g: Gore, frameT: number): Pose {
     out.nod = -0.6;
     out.hy = (pose.hy ?? 0) + 2;
     for (const i of [0, 1] as const) {
-      if (g.arm[i] === 'ok') arm[i] = { a: 0.55 + (pose.arm?.[i]?.a ?? 0.12) * 0.15, b: -0.25, fu: 0.85, fl: 0.9, w: -0.4 };
+      if (g.arm[i] === 'ok') arm[i] = { ...arm[i], a: 0.55 + (pose.arm?.[i]?.a ?? 0.12) * 0.15, b: -0.25, fu: 0.85, fl: 0.9 };
     }
     leg[0] = { a: 0.4, fu: 0.3 };
     leg[1] = { a: 0.4, fu: 0.3 };
@@ -609,7 +611,7 @@ export function goreAdjust(pose: Pose, g: Gore, frameT: number): Pose {
     out.lean = (pose.lean ?? 0) + (cut === 0 ? 0.08 : -0.08);
     out.bow = Math.max(pose.bow ?? 0, 0.2);
     // the hand on the lost side props the body when it is free
-    if (g.arm[cut] === 'ok' && (pose.arm?.[cut]?.a ?? 0) < 0.6) arm[cut] = { a: 0.45, b: -0.1, w: -0.3 };
+    if (g.arm[cut] === 'ok' && (pose.arm?.[cut]?.a ?? 0) < 0.6) arm[cut] = { ...arm[cut], a: 0.45, b: -0.1 };
   } else {
     for (const i of [0, 1] as const) {
       if (g.leg[i] !== 'mangled') continue;
@@ -739,10 +741,20 @@ export function paintHumanoid(p: Painter, sk: Skel, f: Frame, look: Look): void 
     const hang = Math.min(-2, c[1] + sk.b.thigh * 0.85);
     gore.disembowel(p, (a[0] + c[0]) / 2, a[1], c[1], sk.b.waist * 0.8, hang, look.undead ? { undead: true } : {});
   }
+  // cuts accumulate as the hit points drop: across the trunk, the arms, the thighs
+  if (g.cuts > 0) {
+    const spots: [number, number, number][] = [[0.75, -0.4, 0.5], [0.45, 0.5, -0.6], [0.6, 0.1, 0.8], [0.3, -0.6, 0.3], [0.85, 0.55, -0.4], [0.2, 0.2, 0.7]];
+    for (let k = 0; k < g.cuts; k++) {
+      const [t, off, slope] = spots[k]!;
+      const c0 = onTrunk(sk, t, off * sk.b.chest);
+      gore.cut(p, add(c0, -2.2, -slope * 2.2), add(c0, 2.2, slope * 2.2), 0.7, k);
+    }
+  }
   if (g.head === 'severed') {
     const nr = look.neckR ?? sk.b.headW * 0.42;
     const top = add(sk.chin, 0, sk.b.neck * 0.25);
     gore.stump(p, add(sk.chest, 0, sk.b.neck * 0.6), top, nr, { skin: look.skin, ...(look.undead ? { undead: true } : {}), seed: 70 });
+    if (g.pulped) gore.pulped(p, top, sk.b.headW * 0.6, 71);
     // trachea and the ring of the cut
     p.disc(K.void, top[0] + nr * 0.25, top[1] + nr * 0.05, nr * 0.2, nr * 0.12);
     gore.trickle(p, add(top, 0, nr * 0.5), sk.b.head * 1.6, { n: 4, spread: nr * 0.5, seed: 71, w: nr * 0.16 });
@@ -758,7 +770,13 @@ export function paintHumanoid(p: Painter, sk: Skel, f: Frame, look: Look): void 
       gore.stump(p, s, e, sk.b.rArm[0] * 1.05, { skin: look.skin, ...(look.sleeve ? { sleeve: look.sleeve } : {}), ...(look.undead ? { undead: true } : {}), seed: 80 + i });
       gore.trickle(p, add(e, 0, sk.b.rArm[0]), sk.b.upper * 0.9, { n: 2, spread: sk.b.rArm[0] * 0.6, seed: 82 + i, w: sk.b.rArm[0] * 0.22 });
     } else if (g.arm[i] === 'mangled') mangledArm(p, sk, i, look);
-    else if (sk.armZ[i] >= 0) look.arm(p, sk, f, i);
+    else if (sk.armZ[i] >= 0) {
+      look.arm(p, sk, f, i);
+      if (g.cuts > 2 + i) {
+        const q = along(sk.sh[i], sk.el[i], 0.55);
+        gore.cut(p, add(q, -1.6, -0.8), add(q, 1.6, 1), 0.6, 10 + i);
+      }
+    }
   }
 }
 
@@ -781,7 +799,7 @@ export function overHumanoid(p: Painter, sk: Skel, f: Frame, look: Look): void {
     }
     if (g.arm[i] === 'mangled') gore.drips(p, sk.wr[i], f.tMs, { seed: 9 + i, n: 1, dark: undead });
   }
-  if (g.head === 'severed') {
+  if (g.head === 'severed' && !g.pulped) {
     const top = add(sk.chin, 0, sk.b.neck * 0.25);
     if (pump) gore.spurt(p, top, [sk.lean * 2 + 0.15, -1], f.tMs + 150, { seed: 11, undead, power: 1.15, period: 800 });
   }

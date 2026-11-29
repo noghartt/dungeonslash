@@ -42,12 +42,25 @@ describe('actors registry', () => {
     expect(fpEnemyDistance('fishman', 0)).toBe(RANK_DIST[0]);
   });
 
-  it('legacy shards answer every pose through their closest old state', () => {
-    for (const pose of FP_ACTOR_POSES) {
-      const s = renderFpActor('skeleton_soldier', { rank: 1, pose, tMs: 0, body: { parts: { armR: 'severed' } } });
-      expect(s.buf.w).toBeGreaterThan(4);
-      expect(fpActorClip('skeleton_soldier', pose).ms).toBeGreaterThanOrEqual(0);
+  it('every shard answers every pose with a body state, and its clip timing', () => {
+    for (const id of ['skeleton_soldier', 'grave_knight', 'blood_cultist', 'red_bride', 'fishman', 'mimic'] as const) {
+      for (const pose of FP_ACTOR_POSES) {
+        const s = renderFpActor(id, { rank: 1, pose, tMs: 300, body: { parts: { armR: 'severed' }, bleed: true } });
+        expect(s.buf.w, `${id} ${pose}`).toBeGreaterThan(4);
+        const c = fpActorClip(id, pose);
+        expect(c.ms, `${id} ${pose}`).toBeGreaterThanOrEqual(0);
+        if (pose === 'attack') expect(c.impactMs, id).toBeGreaterThan(0);
+      }
     }
+  });
+
+  it('size-2 bosses of every biome stand at 2.0 at rank 1', () => {
+    for (const id of ['bone_warden', 'rat_mother', 'choir_of_teeth', 'bleeding_saint', 'tidebound_abbess'] as const) {
+      expect(fpEnemyDistance(id, 0), id).toBe(2);
+      expect(renderFpActor(id, { rank: 0, pose: 'idle', tMs: 0 }).pxPerUnit, id).toBeCloseTo(FP_FOCAL / 2);
+    }
+    expect(fpEnemyDistance('vicar_sanguis', 0, 'beast')).toBe(2);
+    expect(fpEnemyDistance('vicar_sanguis', 0)).toBe(RANK_DIST[0]);
   });
 
   it('the legacy door and the integration adapter both work', () => {
@@ -68,8 +81,8 @@ describe('actors registry', () => {
     const leg = fpEnemyAnchor('fishman', 0, 'legL');
     expect(head.up).toBeGreaterThan(leg.up);
     expect(fpEnemyAnchor('fishman', 0, 'armR').right).toBeLessThan(0);
-    for (const id of ['skeleton_soldier', 'blood_cultist', 'drowned_monk', 'eel_horror', 'mimic'] as const) {
-      for (const part of ['head', 'armL', 'tail'] as const) {
+    for (const id of ['skeleton_soldier', 'blood_cultist', 'drowned_monk', 'eel_horror', 'mimic', 'rat_mother'] as const) {
+      for (const part of ['head', 'armL', 'legR', 'maw', 'tail'] as const) {
         const g = renderFpGib(id, part, 1, 3);
         expect(g.buf.w, `${id} ${part}`).toBeGreaterThan(2);
         expect(g.buf.data.every((c) => isOnPalette(c))).toBe(true);

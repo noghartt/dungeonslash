@@ -21,6 +21,10 @@ export interface BodyState {
   burn?: number;
   /** open wounds pump (bleed status): stumps spurt in pulses */
   bleed?: boolean;
+  /** 0..1 of its hit points left: cuts accumulate on the body as it drops */
+  hpFrac?: number;
+  /** the head crushed (a `gib` on the head): skull shards, a dangling half-jaw */
+  pulped?: boolean;
 }
 
 export type Cond = PartCondition;
@@ -35,6 +39,9 @@ export interface Gore {
   jaw: boolean;
   burn: number;
   bleed: boolean;
+  /** cuts on the body (0..6, from hpFrac) */
+  cuts: number;
+  pulped: boolean;
   /** boss parts beyond the humanoid plan (extraArmL, wingL, mass, tail…) */
   extra: Partial<Record<CreaturePartId, Cond>>;
 }
@@ -48,7 +55,7 @@ const BEAST: Partial<Record<CreaturePartId, ['arm' | 'leg', 0 | 1]>> = {
 
 /** Normalise a body state (missing = intact). */
 export function goreOf(body: BodyState | undefined): Gore {
-  const g: Gore = { arm: ['ok', 'ok'], leg: ['ok', 'ok'], head: 'ok', torso: 'ok', eye: ['intact', 'intact'], jaw: false, burn: 0, bleed: false, extra: {} };
+  const g: Gore = { arm: ['ok', 'ok'], leg: ['ok', 'ok'], head: 'ok', torso: 'ok', eye: ['intact', 'intact'], jaw: false, burn: 0, bleed: false, cuts: 0, pulped: false, extra: {} };
   if (!body) return g;
   for (const [id, cond] of Object.entries(body.parts ?? {}) as [CreaturePartId, Cond][]) {
     if (!cond || cond === 'ok') continue;
@@ -68,6 +75,9 @@ export function goreOf(body: BodyState | undefined): Gore {
   g.jaw = !!body.jaw || g.head === 'mangled';
   g.burn = Math.max(0, Math.min(1, body.burn ?? 0));
   g.bleed = !!body.bleed;
+  g.cuts = body.hpFrac === undefined ? 0 : Math.max(0, Math.min(6, Math.round((1 - body.hpFrac) * 7)));
+  g.pulped = !!body.pulped;
+  if (g.pulped) g.head = 'severed';
   return g;
 }
 
@@ -79,7 +89,7 @@ export function goreKey(g: Gore): string {
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([k, v]) => `${k}${ch(v!)}`)
     .join('');
-  return `${ch(g.arm[0])}${ch(g.arm[1])}${ch(g.leg[0])}${ch(g.leg[1])}${ch(g.head)}${ch(g.torso)}${ey(g.eye[0])}${ey(g.eye[1])}${g.jaw ? 'j' : ''}${g.burn ? `b${Math.round(g.burn * 4)}` : ''}${g.bleed ? 'x' : ''}${ex}`;
+  return `${ch(g.arm[0])}${ch(g.arm[1])}${ch(g.leg[0])}${ch(g.leg[1])}${ch(g.head)}${ch(g.torso)}${ey(g.eye[0])}${ey(g.eye[1])}${g.jaw ? 'j' : ''}${g.burn ? `b${Math.round(g.burn * 4)}` : ''}${g.bleed ? 'x' : ''}${g.cuts ? `c${g.cuts}` : ''}${g.pulped ? 'p' : ''}${ex}`;
 }
 
 /**
