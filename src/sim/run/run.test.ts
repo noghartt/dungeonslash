@@ -432,6 +432,24 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
     expectValid(state);
   });
 
+  it('#935 (rev-sim #986): an outcome that starts a fight pays no room XP — fled, it pays nothing at all', () => {
+    ok(enterDungeon(state, 'ossuary'));
+    enter(state, 'event');
+    const room = state.run!.room!;
+    if (room.detail.type !== 'event') throw new Error('no event');
+    // a choice with no check whose every outcome fights: claiming the crypt mason's bone crown
+    room.detail.eventId = 'crypt_mason_vault';
+    room.used = [];
+    const before = state.run!.counters.xpGained;
+    const events = ok(resolveRoom(state, 'claim_bone_crown'));
+    expect(events.some((e) => e.type === 'xp')).toBe(false);
+    expect(state.run!.room!.phase).toBe('combat');
+    fight.outcome = 'fled';
+    fightToEnd(state);
+    fight.outcome = 'victory';
+    expect(state.run!.counters.xpGained).toBe(before);
+  });
+
   it('an HP price is paid exactly, torso first, without a deathblow', () => {
     ok(enterDungeon(state, 'ossuary'));
     enter(state, 'shrine');

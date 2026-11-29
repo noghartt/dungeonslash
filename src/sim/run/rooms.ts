@@ -243,8 +243,10 @@ function resolveEventRoom(
     next = 'prompt';
   }
   // #935: a careful road must not starve XP — a curio searched, a trap disarmed or edged past, an event seen
-  // through or a shrine used pays like a small fight (once per room: the room is done after it)
-  if (next === 'done' && !env.dead && choiceId !== 'leave' && (d.type === 'curio' || d.type === 'trap' || d.type === 'event' || d.type === 'shrine')) {
+  // through or a shrine used pays like a small fight (once per room: the room is done after it). Not when the
+  // outcome starts a fight (that fight pays its own XP, a flight none), and not for the neutral built-in 'leave'
+  // (walking past); named walk-away choices with their own effects are resolutions and do pay.
+  if (next === 'done' && !env.dead && !env.combat && choiceId !== 'leave' && (d.type === 'curio' || d.type === 'trap' || d.type === 'event' || d.type === 'shrine')) {
     xpHero(state, RESOLVED_ROOM_XP_PER_DEPTH * run.depth, env.events);
   }
   return ok(settle(state, env, next));
