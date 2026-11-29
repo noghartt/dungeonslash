@@ -38,7 +38,8 @@ export function putOnBelt({ hero, items, inventory, ctx }, baseId, count = 1) {
  * @param {string[]} [opts.enemies] creature ids, front to back (default two skeleton soldiers)
  * @param {object} [opts.context] CombatContext overrides (light, ambush, canFlee…)
  * @param {Record<string, number>} [opts.belt] extra belt items
- * @param {(ctx: object) => void} [opts.edit] edits before the fight is created, with { state, hero, sim modules }
+ * @param {(ctx: object) => void} [opts.edit] edits before the fight is created, with { state, hero, sim modules (stats,
+ *   items, inventory, combat, body), ctx }
  * @param {(events: object[], seed: number) => boolean} [opts.pick] search fight seeds from `fightSeed` upward for
  *   the first whose whole event stream (played headless on a copy) satisfies the predicate
  * @returns {Promise<{ state: object, fightSeed: number, events: object[], final: { outcome: string, turns: number, hp: number, stress: number } }>}
@@ -53,6 +54,7 @@ export async function buildFight(opts = {}) {
     const combat = await sim.load('src/sim/combat/index');
     const rng = await sim.load('src/core/rng');
     const run = await sim.load('src/sim/run/index');
+    const body = await sim.load('src/sim/body/index');
     const seed = opts.seed ?? 7;
     const origin = opts.origin ?? 'templar';
     const encounter = { enemies: (opts.enemies ?? ['skeleton_soldier', 'skeleton_soldier']).map((id, i) => ({ id, rank: Math.min(4, i + 1), level: 1 })) };
@@ -68,7 +70,7 @@ export async function buildFight(opts = {}) {
     const hero = state.hero;
     const ctx = { rng: rng.seedRng(seed + 1), ids: state.ids };
     for (const [baseId, count] of Object.entries(opts.belt ?? {})) putOnBelt({ hero, items, inventory, ctx }, baseId, count);
-    opts.edit?.({ state, hero, stats, items, inventory, combat, ctx });
+    opts.edit?.({ state, hero, stats, items, inventory, combat, body, ctx });
 
     // `owner`: the game state whose hero fights and whose id counter mints the combatants (a copy for rehearsals)
     const make = (fightSeed, owner) =>
