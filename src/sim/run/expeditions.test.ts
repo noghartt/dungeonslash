@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { enterDungeon, newGame } from './index';
-import { healthyOnEntry, measureExpeditions } from './expeditions';
+import { classifyDeath, healthyOnEntry, measureExpeditions } from './expeditions';
 import { statsOf } from './hero';
 import { partMaxHp } from '../body';
 
@@ -33,4 +33,29 @@ describe('healthy on entry (#914)', () => {
     expect(Object.values(s.deathClasses).reduce((a, b) => a + b, 0)).toBe(s.deaths);
     expect(runs.filter((r) => r.outcome === 'dead').every((r) => r.deathClass !== null)).toBe(true);
   }, 60_000);
+});
+
+describe('classifyDeath (rev-sim #963, #958)', () => {
+  const base = { action: 'advanceCombat', room: 'combat' as const, healthyAtEntry: true, heroLevel: 5, tunedLevel: 4 };
+  it('a death on the move itself is a hazard whatever the room or health', () => {
+    for (const room of ['boss', 'elite', 'combat', 'event', 'trap'] as const) {
+      for (const healthyAtEntry of [true, false]) expect(classifyDeath({ ...base, action: 'moveTo', room, healthyAtEntry })).toBe('hazard');
+    }
+    expect(classifyDeath({ ...base, room: 'map' })).toBe('hazard');
+  });
+  it('boss and elite rooms take precedence over health', () => {
+    expect(classifyDeath({ ...base, room: 'elite', healthyAtEntry: false })).toBe('elite');
+    expect(classifyDeath({ ...base, room: 'boss', healthyAtEntry: false })).toBe('boss');
+  });
+  it('a standard fight: healthy at entry (vitals before the move) or greed; under-levelled below tuned − 2', () => {
+    expect(classifyDeath(base)).toBe('healthy');
+    expect(classifyDeath({ ...base, healthyAtEntry: false })).toBe('greed');
+    expect(classifyDeath({ ...base, heroLevel: 5, tunedLevel: 8 })).toBe('underLevelled');
+    expect(classifyDeath({ ...base, heroLevel: 6, tunedLevel: 8 })).toBe('healthy');
+    expect(classifyDeath({ ...base, tunedLevel: undefined })).toBe('healthy');
+  });
+  it('another room: greed when walked into unhealthy, else hazard', () => {
+    expect(classifyDeath({ ...base, action: 'resolveRoom', room: 'event', healthyAtEntry: false })).toBe('greed');
+    expect(classifyDeath({ ...base, action: 'resolveRoom', room: 'event' })).toBe('hazard');
+  });
 });

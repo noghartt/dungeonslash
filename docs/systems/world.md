@@ -273,8 +273,9 @@ The game must be brutal but not hopeless. Measured with `measureExpeditions` (sr
 as a competent-player proxy (field care between rooms, default tactics, shopping from the 250 starting gold, fights a
 boss only when healthy, otherwise rings the bell / takes an exit). `first` = a new hero's first expedition (stops
 after the depth-1 boss); `veteran` = level 4, worn gear one tier up (magic, item level 2), rested (full HP and essence), +300 gold, may descend to
-depth 2. Fractions of expeditions; `healthyStandardDeaths` = share of deaths in a standard combat room entered with
-≥ 70% HP (deaths should come from greed — pushing on hurt, darkness, hunger — not from healthy heroes).
+depth 2. Fractions of expeditions; `healthyStandardDeaths` = share of deaths of class `healthy` (see "One
+classifier" below: a standard-room fight at tier, entered healthy by the vital parts). Deaths should come from
+greed (pushing on hurt, darkness, hunger) and from the player's under-levelled gambles, not from healthy heroes.
 Print: `EXPEDITIONS=1 EXP_SEEDS=200 pnpm vitest run src/sim/run/expeditions.bench.test.ts`.
 
 ```expedition-targets
@@ -330,13 +331,17 @@ deaths, more of the gravedigger's depth-2 standard deaths — depth 2 is tuned f
   `HEALTHY_VITAL_PCT` = 50 % of their own maximum. Neither the weapon arm (armR) nor a leg is mangled or severed
   without a prosthetic. The hero is not starving, and light is at least `HEALTHY_MIN_LIGHT` = 20. It is measured
   on the step before the move into the room.
-- **Death classes**:
-  - `boss` / `elite`: died in that room.
-  - `healthy`: died in a standard room's fight after entering healthy. This is the number #357 caps at 20 % /
-    25 % of deaths.
-  - `greed`: died in any other room entered while not healthy.
-  - `hazard`: everything else (traps, events, starvation or bleeding between rooms, a non-fight death in a
-    standard room).
+- **Death classes** (`classifyDeath`, a pure function, checked in this order):
+  - `hazard`: the fatal step was the move itself (starvation or bleeding on the way, a sprung trap, an entry
+    effect), whatever the room and the hero's health. Deaths between rooms count here too.
+  - `boss` / `elite`: died in that room, whatever his health.
+  - In a standard room's fight, the hero is first compared with the depth's tuned level (#958, sim/combat
+    `tunedLevel`; Ossuary 4 / 8 / 12):
+    - `underLevelled`: he is below tuned level − `AT_TIER_SLACK` (2). Descending there is the player's gamble.
+      It is reported, but not judged against the cap.
+    - `healthy`: he is at tier and entered healthy. This is the number #357 caps at 20 % / 25 % of deaths.
+    - `greed`: he is at tier but entered while not healthy.
+  - Any other room: `greed` if he walked in while not healthy, else `hazard`.
 - **The veteran** is `makeVeteran`: level 4, the points spent, worn gear regenerated as magic at item level 2,
   rested, +300 gold.
 
