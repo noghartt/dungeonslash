@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { enterDungeon, newGame } from './index';
-import { classifyDeath, healthyOnEntry, measureExpeditions } from './expeditions';
+import { classifyDeath, healthyOnEntry, isUnderLevelled, measureExpeditions } from './expeditions';
 import { statsOf } from './hero';
 import { partMaxHp } from '../body';
 
@@ -47,12 +47,15 @@ describe('classifyDeath (rev-sim #963, #958)', () => {
     expect(classifyDeath({ ...base, room: 'elite', healthyAtEntry: false })).toBe('elite');
     expect(classifyDeath({ ...base, room: 'boss', healthyAtEntry: false })).toBe('boss');
   });
-  it('a standard fight: healthy at entry (vitals before the move) or greed; under-levelled below tuned − 2', () => {
+  it('a standard fight: healthy at entry (vitals before the move) or greed; under-levelled is informational only (#996)', () => {
     expect(classifyDeath(base)).toBe('healthy');
     expect(classifyDeath({ ...base, healthyAtEntry: false })).toBe('greed');
-    expect(classifyDeath({ ...base, heroLevel: 5, tunedLevel: 8 })).toBe('underLevelled');
-    expect(classifyDeath({ ...base, heroLevel: 6, tunedLevel: 8 })).toBe('healthy');
-    expect(classifyDeath({ ...base, tunedLevel: undefined })).toBe('healthy');
+    // judged on all healthy-standard deaths: under-levelled ones stay `healthy`
+    expect(classifyDeath({ ...base, heroLevel: 5, tunedLevel: 8 })).toBe('healthy');
+    expect(isUnderLevelled({ ...base, heroLevel: 5, tunedLevel: 8 })).toBe(true);
+    expect(isUnderLevelled({ ...base, heroLevel: 6, tunedLevel: 8 })).toBe(false);
+    expect(isUnderLevelled({ ...base, tunedLevel: undefined })).toBe(false);
+    expect(isUnderLevelled({ ...base, room: 'elite', heroLevel: 1, tunedLevel: 8 })).toBe(false);
   });
   it('another room: greed when walked into unhealthy, else hazard', () => {
     expect(classifyDeath({ ...base, action: 'resolveRoom', room: 'event', healthyAtEntry: false })).toBe('greed');

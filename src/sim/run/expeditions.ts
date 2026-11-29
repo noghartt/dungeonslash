@@ -43,13 +43,14 @@ export function healthyOnEntry(state: GameState): boolean {
  *  - `hazard`: the step that killed was the move itself (starvation or bleeding on the way, a sprung trap, an
  *    entry effect), whatever the room and the hero's health; also deaths between rooms;
  *  - `boss` / `elite`: died in that room, whatever his health;
- *  - in a standard room's fight: `underLevelled` when the hero is below the depth's tuned level − 2 (the player's
- *    gamble, reported, not judged), else `healthy` when he walked in healthy (`healthyOnEntry`; the number #357
- *    caps), else `greed` (pushed on while not healthy);
+ *  - in a standard room's fight: `healthy` when he walked in healthy (`healthyOnEntry`; the number #357 caps at
+ *    25 %, judged on ALL of them, #996), else `greed` (pushed on while not healthy);
  *  - any other room: `greed` when walked into while not healthy, else `hazard`.
+ * `underLevelled` (`isUnderLevelled`: a standard-fight death below the depth's tuned level − 2) is an extra,
+ * informational count across the classes, never subtracted from the judged share (#996).
  */
-export type DeathClass = 'boss' | 'elite' | 'healthy' | 'underLevelled' | 'greed' | 'hazard';
-export const DEATH_CLASSES: readonly DeathClass[] = ['greed', 'underLevelled', 'boss', 'elite', 'healthy', 'hazard'];
+export type DeathClass = 'boss' | 'elite' | 'healthy' | 'greed' | 'hazard';
+export const DEATH_CLASSES: readonly DeathClass[] = ['greed', 'boss', 'elite', 'healthy', 'hazard'];
 /** At tier = level ≥ tunedLevel − AT_TIER_SLACK (#958). */
 export const AT_TIER_SLACK = 2;
 
@@ -69,12 +70,15 @@ export function classifyDeath(f: DeathFacts): DeathClass {
   if (f.action === 'moveTo' || f.room === 'map') return 'hazard';
   if (f.room === 'boss') return 'boss';
   if (f.room === 'elite') return 'elite';
-  const fight = f.action === 'advanceCombat' || f.action === 'commandCombat';
-  if (f.room === 'combat' && fight) {
-    if (f.tunedLevel !== undefined && f.heroLevel < f.tunedLevel - AT_TIER_SLACK) return 'underLevelled';
-    return f.healthyAtEntry ? 'healthy' : 'greed';
-  }
+  if (f.room === 'combat' && isFightStep(f.action)) return f.healthyAtEntry ? 'healthy' : 'greed';
   return f.healthyAtEntry ? 'hazard' : 'greed';
+}
+
+const isFightStep = (action: string): boolean => action === 'advanceCombat' || action === 'commandCombat';
+
+/** Informational (#958 / #996): a standard-room fight death of a hero below the depth's tuned level − 2. */
+export function isUnderLevelled(f: DeathFacts): boolean {
+  return f.room === 'combat' && isFightStep(f.action) && f.tunedLevel !== undefined && f.heroLevel < f.tunedLevel - AT_TIER_SLACK;
 }
 
 /** One expedition, for reporters (tools' `sim:expeditions`). */
@@ -103,10 +107,12 @@ export interface ExpeditionStats {
   killedBoss: number;
   reachedDepth2: number;
   extractedFromDepth2: number;
-  /** Deaths of class `healthy`: a standard room's fight at tier, entered healthy (`healthyOnEntry`). */
+  /** Deaths of class `healthy`: a standard room's fight, entered healthy (`healthyOnEntry`). */
   healthyStandardDeaths: number;
   /** Deaths by class (see `DeathClass`). */
   deathClasses: Record<DeathClass, number>;
+  /** Informational: standard-fight deaths below tuned level − 2 (`isUnderLevelled`), counted inside the classes. */
+  underLevelledDeaths: number;
   deaths: number;
   /** Mean hero level (fractional: XP into the level counts) and rooms entered when walking into the depth-1 boss. */
   meanLevelAtBoss: number;
@@ -178,7 +184,8 @@ export function measureExpeditions(opts: {
     reachedDepth2: 0,
     extractedFromDepth2: 0,
     healthyStandardDeaths: 0,
-    deathClasses: { greed: 0, underLevelled: 0, boss: 0, elite: 0, healthy: 0, hazard: 0 },
+    deathClasses: { greed: 0, boss: 0, elite: 0, healthy: 0, hazard: 0 },
+    underLevelledDeaths: 0,
     deaths: 0,
     stuck: 0,
     meanLevelAtBoss: 0,
@@ -237,7 +244,9 @@ export function measureExpeditions(opts: {
           out.deathCauses[cause] = (out.deathCauses[cause] ?? 0) + 1;
           out.deathRooms[where] = (out.deathRooms[where] ?? 0) + 1;
           const tuned = opts.tunedLevel?.(run.dungeon, run.depth);
-          const cls = classifyDeath({ action: step.action, room: where, healthyAtEntry, heroLevel: s.hero!.level, ...(tuned !== undefined ? { tunedLevel: tuned } : {}) });
+          const facts = { action: step.action, room: where, healthyAtEntry, heroLevel: s.hero!.level, ...(tuned !== undefined ? { tunedLevel: tuned } : {}) };
+          const cls = classifyDeath(facts);
+          if (isUnderLevelled(facts)) out.underLevelledDeaths += 1;
           out.deathClasses[cls] += 1;
           if (cls === 'healthy') out.healthyStandardDeaths += 1;
           deathClass = cls;
@@ -306,7 +315,7 @@ export function formatExpeditionStats(s: ExpeditionStats): string {
     .join(' · ');
   return [
     `${s.scenario}: n=${s.n} survived ${pct(s.survived)} · reached boss ${pct(s.reachedBoss)} · killed boss ${pct(s.killedBoss)} · depth 2 ${pct(s.reachedDepth2)} · extracted from depth 2 ${pct(s.extractedFromDepth2)}`,
-    `  deaths ${s.deaths}, stuck ${s.stuck} classes ${JSON.stringify(s.deathClasses)} causes ${JSON.stringify(s.deathCauses)} rooms ${JSON.stringify(s.deathRooms)} · rooms/run ${s.meanRooms} fights/run ${s.meanFights} · at the boss: level ${s.meanLevelAtBoss} after ${s.meanRoomsAtBoss} rooms, light ${s.meanLightAtBoss}, stress ${s.meanStressAtBoss}`,
+    `  deaths ${s.deaths}, stuck ${s.stuck} classes ${JSON.stringify(s.deathClasses)} (of them under-levelled: ${s.underLevelledDeaths}) causes ${JSON.stringify(s.deathCauses)} rooms ${JSON.stringify(s.deathRooms)} · rooms/run ${s.meanRooms} fights/run ${s.meanFights} · at the boss: level ${s.meanLevelAtBoss} after ${s.meanRoomsAtBoss} rooms, light ${s.meanLightAtBoss}, stress ${s.meanStressAtBoss}`,
     `  boss by arrival level: ${Object.entries(s.bossByLevel)
       .map(([l, b]) => `L${l} ${b.arrived} arrived, ${b.killed} killed (${pct(b.arrived ? b.killed / b.arrived : 0)}); at ≥90% HP ${b.healthy}, ${b.healthyKilled} killed (${pct(b.healthy ? b.healthyKilled / b.healthy : 0)})`)
       .join(' · ')}`,
