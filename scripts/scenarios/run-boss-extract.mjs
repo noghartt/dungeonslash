@@ -56,6 +56,13 @@ export async function run(t) {
   t.assert(aftermath.run.status === 'aftermath', 'run status aftermath');
   const found = await t.eval(() => Number(document.querySelector('[data-testid="aftermath-found"]')?.getAttribute('data-count')));
   t.assert(found > 0, 'the aftermath lists the spoils carried');
+  // #958: before Descend the player is told what the next level is tuned for, in the danger colour when far under
+  const tuned = await t.eval(() => {
+    const e = document.querySelector('[data-testid="aftermath-tuned"]');
+    return e ? { tuned: Number(e.getAttribute('data-tuned')), level: Number(e.getAttribute('data-level')), under: e.getAttribute('data-under'), text: e.textContent } : null;
+  });
+  t.assert(tuned && tuned.level === aftermath.hero.level && tuned.tuned > 1 && tuned.text.includes(`tuned for level ${tuned.tuned}.`) && !/hunter/i.test(tuned.text), `the tuned level of level 2 is stated: ${JSON.stringify(tuned)}`);
+  t.assert(tuned.under === (tuned.level < tuned.tuned - 2 ? 'far' : tuned.level < tuned.tuned ? 'yes' : 'no'), `under-levelled flag matches: ${JSON.stringify(tuned)}`);
 
   t.step('descend: a new, deeper map, everything kept');
   const carriedBefore = JSON.stringify(aftermath.hero.inventory);

@@ -371,7 +371,7 @@ deaths, more of the gravedigger's depth-2 standard deaths — depth 2 is tuned f
     deaths and is judged on ALL of them (#996); else `greed`.
   - Any other room: `greed` if he walked in while not healthy, else `hazard`.
   - `underLevelled` (`isUnderLevelled`) is an informational count on top of the classes: any death (any class,
-    any room) of a hero below the fatal depth's tuned level − `AT_TIER_SLACK` (2), using sim/combat `tunedLevel` (Ossuary 4 / 8 / 12, #958).
+    any room) of a hero below the fatal depth's tuned level − `AT_TIER_SLACK` (2), using sim/combat `tunedLevel` by default (#958, #1117: Ossuary rooms 1 / 8 / 12, its first boss 4; the boss level is used for a death in the boss room).
     It is never subtracted from the judged share.
 - **The veteran** is `makeVeteran`: level 4, the points spent, worn gear regenerated as magic at item level 2,
   rested, +300 gold.
@@ -380,12 +380,12 @@ deaths, more of the gravedigger's depth-2 standard deaths — depth 2 is tuned f
 
 | tier | survived | reached boss | killed boss | d2 | extracted d2 | deaths: greed / boss / elite / healthy / hazard | healthy share | under-levelled (info) |
 |---|---|---|---|---|---|---|---|---|
-| first | 70% | 58% | 34% | – | – | 191: 0 / 158 / 0 / 21 / 12 | 11% | – |
-| first, fight-avoiding | 69% | 60% | 34% | – | – | 201: 1 / 170 / 2 / 17 / 11 | 8% | – |
-| veteran | 65% | 73% | 51% | 28% | 16% | 225: 12 / 147 / 4 / 52 / 10 | 23% | – |
+| first | 70% | 58% | 33% | – | – | 193: 0 / 160 / 0 / 21 / 12 | 11% | 0 |
+| veteran | 65% | 73% | 51% | 28% | 16% | 225: 12 / 146 / 4 / 53 / 10 | 24% | 64 |
 
-These are the bot of this branch plus resolved-room XP, on main d9cada4. The under-levelled column fills in once
-sim/combat exports `tunedLevel`; a preview with 4 × depth counted 52 for the veteran.
+The veteran's 64 under-levelled deaths are his depth-2 deaths at level 5 or below (depth 2 is tuned for 8). They are
+counted inside the classes above and never subtracted from the judged healthy share (#996). Measured on main with
+rest XP (#1109) and sim/combat's `tunedLevel`.
 
 The first-expedition survive band is 55–70 % (#904).
 
