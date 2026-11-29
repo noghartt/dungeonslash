@@ -7,6 +7,7 @@ import { fbm2, hash3, prng } from '../../../pixel/prng';
 import { aura } from './aura';
 import { drawSkull } from '../../env/skull';
 import { drawFlame } from '../../env/flame';
+import { flameRibbon } from './ornaments';
 import type { FpSprite } from '../../types';
 import { EFFECTS, type EffectId } from './registry';
 
@@ -86,10 +87,20 @@ export function paintEffect(id: EffectId, frame: number): FpSprite {
   switch (gesture) {
     case 'pyre':
     case 'comets': {
-      for (let i = 0; i < (gesture === 'pyre' ? 11 : 3); i++) {
-        const x = gesture === 'pyre' ? C + rng.jitter(23) : C + (i - 1) * 22 + Math.sin(turn + i) * 3,
-          y = gesture === 'pyre' ? C + 17 + rng.jitter(7) : C + 13 - i * 10;
-        const size = gesture === 'pyre' ? rng.range(17, 34) * (0.65 + wave * 0.35) : 16;
+      // A body catching fire: tongues licking up from where the fire took (style rules v2 #17), tall thin ribbons
+      // that taper and lean — never teardrop balloons, which hide the figure they burn on once magnified.
+      if (gesture === 'pyre')
+        for (let i = 0; i < 17; i++) {
+          const x = C + rng.jitter(24),
+            y = C + 19 + rng.jitter(8),
+            tall = rng.range(15, 40) * (0.55 + wave * 0.45),
+            wide = rng.range(1.5, 2.9);
+          flameRibbon(b, x, y, tall, wide, turn * 2 + i * 1.9);
+        }
+      for (let i = 0; i < (gesture === 'pyre' ? 0 : 3); i++) {
+        const x = C + (i - 1) * 22 + Math.sin(turn + i) * 3,
+          y = C + 13 - i * 10;
+        const size = 16;
         drawFlame(b, Math.round(x), Math.round(y), size, frame * 85, 71 + i);
         if (gesture === 'comets') {
           b.capsule(x + 4, y - 7, x - 3, y + 3, 1.4, 3.5, (s) => (s > 0.22 ? PAL.gold[7]! : PAL.gold[5]!));
