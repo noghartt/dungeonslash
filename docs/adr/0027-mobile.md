@@ -84,11 +84,17 @@ viewport-fit=cover` (the scale limits also stop iOS zooming into the 8 px name f
   coarse, a layer covers the window: the same wall, a candle-lit plaque in the frame's slim band (`plaqueArt`,
   `wallAround`), a picture of the device being turned, and the words and buttons as DOM text in the bundled fonts on
   the plaque's pixel grid. Buttons: **Fullscreen** (where the API exists) and **Play upright** (dismisses it until
-  the window stops being upright-and-small; for players with a rotation lock). While it is up the stage is held
-  (`'rotate'`). A narrow desktop window is never asked.
+  the window stops being upright-and-small; for players with a rotation lock). On an iPhone in Safari (no
+  Fullscreen API, not installed) a line points to Add to Home Screen instead. While it is up it is a **modal
+  dialog**: the stage is held (`'rotate'`) and `inert` (nothing under it can be focused or clicked), the focus
+  sits on a dialog action, key presses other than the dialog's own stop at the window (the game's Escape / I / C /
+  T shortcuts do not hear them), and the focus returns to where it was when the layer leaves. A narrow desktop
+  window is never asked.
 * **Fullscreen toggle** (`[data-testid="shell-fullscreen"]`): a 30 px iron plate with gilt brackets in a 44 px touch
   target at the top right corner of the safe area — shown on touch devices with the Fullscreen API (Android Chrome,
-  iPadOS), not in an installed app, and only where that corner is free of the game and its frame. Entering
+  iPadOS), not in an installed app, and only where the **whole touch target** (not just the picture) is clear of
+  the game and its frame and inside the window (`cornerTarget`, pure: at 640×440 @2 the game starts 40 px down and
+  a 44 px target would take touches meant for its top edge, so there is no toggle). Entering
   fullscreen then tries `screen.orientation.lock('landscape')` and ignores a refusal.
 * Safari's `gesturestart` is cancelled.
 
@@ -107,15 +113,22 @@ the game is a single small bundle, and a cache that can serve a stale build is n
   call `audio.init()` whenever the context is not `running`: created-but-suspended, suspended, or iOS's
   `interrupted`. `init()` resumes any non-running context.
 * `audio.suspend()` when the page is hidden (`visibilitychange`, `pagehide`), `audio.resume()` when it is visible
-  again (`visibilitychange`, `pageshow`); `resume` only wakes a context that `suspend` parked or that iOS
-  interrupted, and where the browser wants a gesture for it, the next tap does it. Music and effects are unchanged.
+  again (`visibilitychange`, `pageshow`). These record the **wish** (asleep / awake); `src/audio/sleep.ts`
+  reconciles the context with it on every `statechange`, because `context.resume()` / `suspend()` settle later: a
+  page hidden again before a pending resume lands — or a gesture's resume landing on a phone just locked — is
+  suspended the moment it arrives instead of playing on unseen. Waking resumes only a context that has run (or
+  that iOS interrupted); one still waiting for its first gesture is left alone, and where the browser wants a
+  gesture for a resume, the next tap does it. Music and effects are unchanged.
 * The game is saved on `visibilitychange → hidden`, `pagehide` and `freeze`.
 
 ### Tooling
 
 `scripts/lib/devices.mjs` (presets; viewport + pixel ratio + touch emulation + user agent + safe-area insets through
-CDP), `pnpm smoke --device <name>`, e2e `export const device`, driver `tap` / `longPress` / `touchDrag` /
-`setDevice`, and `scripts/scenarios/mobile-layout.mjs` (seven devices, both ways up). See `docs/TESTING.md`.
+CDP, and capabilities: `fullscreen: false` on the iPhone presets, `standalone: true` for a home-screen app),
+`pnpm smoke --device <name>`, e2e `export const device`, driver `tap` / `longPress` / `touchDrag` /
+`setDevice`, and `scripts/scenarios/mobile-layout.mjs` (seven devices, both ways up). The tool browser has no
+autoplay gate, so the scenario checks the audio unlock in a second browser that has one (finger down: context not
+running; finger up: running, no further input). See `docs/TESTING.md`.
 
 ## Touch input (src/ui)
 

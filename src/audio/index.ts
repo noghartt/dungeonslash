@@ -4,15 +4,16 @@ import { clamp, strip as channel, graph, random } from './synth';
 import { prepareRanks, voice } from './rank-bank';
 import { strike } from './effect-rack';
 import { sample } from './foley';
+import { SleepControl } from './sleep';
 export { MUSIC_TRACKS, SFX_IDS, type TrackId, type SfxId };
 type Bus = 'master' | 'music' | 'sfx';
 let live: AudioContext | undefined,
   mix: ReturnType<typeof graph> | undefined,
   boot: Promise<void> | undefined,
   intensity = 0.5,
-  initialized = false,
-  // suspended by `suspend()` (page hidden), to be woken by `resume()`
-  parked = false;
+  initialized = false;
+// asleep while the page is hidden, whatever the context's asynchronous state says at the moment (sleep.ts)
+const sleeper = new SleepControl();
 const levels: Record<Bus, number> = { master: 0.85, music: 0.85, sfx: 0.85 };
 let pending: { id: TrackId; fadeMs: number } | undefined;
 const buffers = new Map<SfxId, AudioBuffer>(),
@@ -111,6 +112,7 @@ export const audio = {
     if (!boot) {
       boot = (async () => {
         live = new AudioContext();
+        sleeper.attach(live);
         mix = graph(live);
         for (const bus of ['master', 'music', 'sfx'] as const) mix[bus].gain.value = levels[bus];
         const all = prepareAll();
@@ -122,6 +124,7 @@ export const audio = {
         await all.catch((error: unknown) => console.warn('[audio]', error));
       })().catch(async (error) => {
         const failed = live;
+        sleeper.detach();
         live = undefined;
         mix = undefined;
         initialized = false;
@@ -134,8 +137,8 @@ export const audio = {
       });
     } else if (live && live.state !== 'running' && live.state !== 'closed') {
       // 'suspended' (created outside a gesture the browser accepts, or suspended while the page was hidden) or
-      // 'interrupted' (iOS: a call, Siri, the app switched away): every further gesture tries again
-      parked = false;
+      // 'interrupted' (iOS: a call, Siri, the app switched away): every further gesture tries again. (Should the
+      // page be hidden by the time this resume lands, `sleeper` suspends the context again.)
       return live.resume().then(() => boot!);
     }
     return boot;
@@ -146,20 +149,18 @@ export const audio = {
   },
   /**
    * The page is hidden (another tab, the phone locked, the app switched away): stop the clock, so nothing sounds
-   * and nothing is scheduled into the dark. Only a running context is parked; `resume()` wakes only a parked or
-   * interrupted one, so a context still waiting for its first gesture is left alone.
+   * and nothing is scheduled into the dark — now, or as soon as a resume that is still pending lands (sleep.ts).
+   * Safe before `init()`: the wish is remembered for the context to come.
    */
   suspend(): Promise<void> {
-    if (!live || live.state !== 'running') return Promise.resolve();
-    parked = true;
-    return live.suspend().catch(() => undefined);
+    return sleeper.sleep();
   },
-  /** The page is visible again. Where the browser wants a gesture for it (iOS), the next `init()` does it. */
+  /**
+   * The page is visible again: a context that was stopped for the hidden page (or interrupted by iOS) is resumed;
+   * one still waiting for its first gesture is left alone. Where the browser wants a gesture, the next `init()` does it.
+   */
   resume(): Promise<void> {
-    if (!live || live.state === 'closed' || live.state === 'running') return Promise.resolve();
-    if (!parked && (live.state as string) !== 'interrupted') return Promise.resolve();
-    parked = false;
-    return live.resume().catch(() => undefined);
+    return sleeper.wake();
   },
   playMusic(id: TrackId, { fadeMs = 700 }: { fadeMs?: number } = {}) {
     if (!MUSIC_TRACKS.includes(id)) return;

@@ -4,7 +4,7 @@
 //   wall.ts    DOM-free: the wall + vignette + candle light behind it, composed with the frame
 //   shell-art.ts DOM-free: the rotate-your-device plaque and the fullscreen glyph (phones, ADR 0027)
 //   layer.ts   DOM: the canvas behind the stage (src/render/stage.ts owns one)
-export { COMPACT_BELOW, FRAME_BANDS, FRAME_ORNAMENT, FULL_BAND, NO_INSETS, ROTATE_BELOW, backdropGrid, computeLayout, frameExtent, measureViewport, rotateAdvised } from './layout';
+export { COMPACT_BELOW, FRAME_BANDS, FRAME_ORNAMENT, FULL_BAND, NO_INSETS, ROTATE_BELOW, backdropGrid, computeLayout, cornerTarget, frameExtent, measureViewport, rotateAdvised } from './layout';
 export type { BackdropGrid, FrameSpec, Insets, LayoutOptions, StageLayout, ViewportProbe } from './layout';
 export { frameArt, plaqueArt } from './art';
 export type { FrameArt, FrameLight } from './art';

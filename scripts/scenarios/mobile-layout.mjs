@@ -4,14 +4,21 @@
 //  - the page does not scroll (and cannot be scrolled);
 //  - the rotate-your-device layer is up exactly on a phone held upright (and the stage is held meanwhile); "Play
 //    upright" dismisses it; turning the device back brings the game back by itself;
-//  - the fullscreen toggle, when offered, sits outside the game rect, inside the window; it enters and leaves
-//    fullscreen and tries the landscape lock;
+//  - the fullscreen toggle, when offered, sits with its whole touch target outside the game rect, inside the
+//    window; it enters and leaves fullscreen and tries the landscape lock; it is offered only where the device has
+//    the Fullscreen API (not on iPhones, which get the Add-to-Home-Screen hint on the rotate layer instead) and
+//    the page is not already a home-screen app;
+//  - the rotate layer is a modal dialog: the game under it is inert, the focus is on a dialog action, the game's
+//    shortcuts are deaf, and the focus returns when it leaves;
+//  - the audio unlock under the browser's REAL autoplay policy (a second, gated browser): a finger down does not
+//    start the context, lifting it does;
 //  - visual-viewport events that change nothing (a toolbar sliding) neither repaint the frame nor lay out again;
 //  - a hidden page is saved, its stage held and its audio suspended; a visible one runs and sounds again;
 //  - the web app manifest, its icons and the home-screen metas are served.
 // And as a player with a thumb: a new hunt is started by TAPPING through the title screen into the village; with the
 // name field focused a shrinking window (an on-screen keyboard) does not squeeze the game, and the layout recovers.
-import { DEVICES } from '../lib/devices.mjs';
+import { launchBrowser, watchPage } from '../lib/browser.mjs';
+import { DEVICES, applyDevice } from '../lib/devices.mjs';
 
 export const description = 'mobile shell: every phone / tablet preset both ways up — game inside window + safe area, no scroll, rotate layer exactly when upright and small, a new hunt by taps';
 export const timeoutMs = 150000;
@@ -67,6 +74,10 @@ async function shellFacts(t) {
       paused: window.__ds.stage.paused(),
       shell: window.__ds.shell(),
       screen: window.__ds.screen(),
+      inert: document.querySelector('[data-testid="stage"]').inert === true,
+      focus: document.activeElement?.dataset?.testid ?? document.activeElement?.tagName ?? null,
+      rotateFullscreen: rect('shell-rotate-fullscreen'),
+      rotateHint: rect('shell-rotate-hint'),
     };
   });
 }
@@ -100,21 +111,68 @@ async function checkShell(t, d, label) {
   // the page does not scroll
   if (f.scrollW > f.vw || f.scrollH > f.vh) bad(`the page is scrollable (${f.scrollW}x${f.scrollH} in ${f.vw}x${f.vh})`);
   if (f.scrolled.x !== 0 || f.scrolled.y !== 0 || f.scrolled.vvTop !== 0) bad(`the page scrolled when asked to (${JSON.stringify(f.scrolled)})`);
-  // the fullscreen toggle: outside the game, inside the window
+  // the fullscreen toggle: its whole touch target outside the game, inside the window; the picture clear of the notch
   if (f.fullscreen?.shown) {
+    const b = f.fullscreen;
     const g = f.glyph;
+    if (b.left < -e || b.top < -e || b.right > d.width + e || b.bottom > d.height + e) bad(`the fullscreen toggle ${JSON.stringify([b.left, b.top, b.right, b.bottom])} leaves the window`);
+    if (b.left < st.right - e && b.right > st.left + e && b.top < st.bottom - e && b.bottom > st.top + e) bad(`the fullscreen toggle's touch target ${JSON.stringify([b.left, b.top, b.right, b.bottom])} covers the game ${JSON.stringify([st.left, st.top, st.right, st.bottom])}`);
     if (!g) bad('the fullscreen toggle has no glyph');
-    else {
-      if (g.left < -e || g.top < -e || g.right > d.width + e || g.bottom > d.height + e) bad('the fullscreen toggle leaves the window');
-      if (g.left < st.right - e && g.right > st.left + e && g.top < st.bottom - e && g.bottom > st.top + e) bad('the fullscreen toggle covers the game');
-      if (g.left < want.safe.left - e || g.right > d.width - want.safe.right + e || g.top < want.safe.top - e) bad('the fullscreen glyph lies under the notch');
-    }
-    if (f.fullscreen.width < 40 || f.fullscreen.height < 40) bad(`the fullscreen toggle is a ${f.fullscreen.width}x${f.fullscreen.height} touch target`);
+    else if (g.left < want.safe.left - e || g.right > d.width - want.safe.right + e || g.top < want.safe.top - e) bad('the fullscreen glyph lies under the notch');
+    if (b.width < 44 - e || b.height < 44 - e) bad(`the fullscreen toggle is a ${b.width}x${b.height} touch target`);
+    if (d.fullscreen === false) bad('a device without the Fullscreen API is offered the fullscreen toggle');
+    if (d.standalone) bad('a home-screen app is offered the fullscreen toggle');
   }
+  // the rotate layer is modal: exactly then the game is inert and the focus is in the dialog
+  if (f.inert !== f.shell.rotating) bad(`the stage is ${f.inert ? 'inert' : 'not inert'} with the rotate layer ${f.shell.rotating ? 'up' : 'down'}`);
+  if (f.shell.rotating && !/^shell-rotate-/.test(String(f.focus))) bad(`the focus is on ${f.focus}, not on a dialog action`);
   if (f.shell.fullscreenOffered !== !!f.fullscreen?.shown) bad('__ds.shell().fullscreenOffered disagrees with the DOM');
   t.assert(problems.length === 0, problems.join('\n    '));
   t.log(`${label}: scale ${scale.toFixed(4)} (fit ${want.fit.toFixed(4)}), device px ${f.layout.device}, band ${f.layout.frame.band}, compact ${f.layout.compact}, rotate ${f.shell.rotating}, fullscreen toggle ${!!f.fullscreen?.shown}`);
   return { ...f, want, scale };
+}
+
+/**
+ * The audio unlock where it can fail: a second browser WITH the autoplay gate (an AudioContext starts only inside a
+ * user activation), a fresh page, and not one gesture before the one under test. Nothing here may run through
+ * `page.evaluate` before the finger is lifted — puppeteer evaluates "as a user gesture", which would itself unlock
+ * the page — so the page is read through CDP with `userGesture: false`.
+ * A touch's `pointerdown` is no activation: the context exists but stands still while the finger is down. Lifting it
+ * (`pointerup` / `touchend`) is one: the context must run without any further input.
+ */
+async function gatedUnlock(t) {
+  const browser = await launchBrowser({ gatedAudio: true });
+  try {
+    const page = await browser.newPage();
+    const sink = watchPage(page);
+    await applyDevice(page, 'android-landscape');
+    const cdp = await page.createCDPSession();
+    const read = async (expression) => (await cdp.send('Runtime.evaluate', { expression, returnByValue: true, userGesture: false })).result.value;
+    const until = async (expression, ms) => {
+      for (const end = Date.now() + ms; Date.now() < end; await t.sleep(50)) if (await read(expression)) return true;
+      return false;
+    };
+    await page.goto(`${t.baseUrl}/?fresh=1&seed=1`, { waitUntil: 'load' });
+    t.assert(await until('!!(window.__ds && window.__ds.ready)', 15000), 'gated browser: the game is ready');
+    // the gate is real: a context made now does not run, and the page has never been activated
+    t.assert((await read('new AudioContext().state')) === 'suspended', 'gated browser: an AudioContext outside a gesture stays suspended');
+    t.assert((await read('navigator.userActivation.hasBeenActive')) === false, 'gated browser: no user activation yet');
+    t.assert((await read('window.__ds.audio().context')) === 'none', 'gated browser: the game has made no context before a gesture');
+    // finger down on the wall beside the game, and held
+    const touch = await page.touchscreen.touchStart(880, 380);
+    await t.sleep(500);
+    const held = await read('window.__ds.audio().context');
+    t.assert(held !== 'running', `gated browser: the context runs (${held}) with the finger still down — the gate is not gating`);
+    t.log(`gated unlock: finger down → context ${held}`);
+    // finger up: the unlock must happen now, with no further input
+    await touch.end();
+    const ok = await until('window.__ds.audio().context === "running"', 8000);
+    t.assert(ok, `gated browser: lifting the finger did not start the audio (context ${await read('window.__ds.audio().context')}) — the unlock must listen to touchend / pointerup / click, and keep listening`);
+    t.log('gated unlock: finger up → context running');
+    t.assert(sink.errors.length === 0, `gated browser: page errors: ${sink.errors.join('; ')}`);
+  } finally {
+    await browser.close();
+  }
 }
 
 export async function run(t) {
@@ -132,6 +190,7 @@ export async function run(t) {
     t.assert(!f.shell.rotating && !f.rotate?.shown, `${name}: no rotate layer in landscape`);
     t.assert(!f.paused, `${name}: the stage runs`);
     if (isPhone) t.assert(f.layout.compact, `${name}: a phone is a compact window`);
+    if (d.fullscreen === false) t.assert(!f.shell.fullscreenOffered, `${name}: no fullscreen toggle without the Fullscreen API`);
     await t.screenshot(`${name}-title`);
 
     t.step(`${name}: a new hunt by taps`);
@@ -168,6 +227,13 @@ export async function run(t) {
 
     // ---- upright: the rotate layer on phones, the game on tablets ----------------------------------------------
     t.step(`${upright}: turned upright`);
+    // something of the game has the focus: it must have it back when the rotate layer has come and gone
+    const focused = await t.eval(() => {
+      const b = document.querySelector('[data-testid="ui-root"] button:not(:disabled)');
+      b?.focus();
+      return document.activeElement?.dataset?.testid ?? null;
+    });
+    t.assert(focused, `${name}: a game button took the focus`);
     const u = await t.setDevice(upright);
     await t.sleep(250);
     f = await checkShell(t, u, `${upright} village`);
@@ -185,6 +251,16 @@ export async function run(t) {
         return { title: title && { left: title.left, right: title.right, top: title.top }, dismiss: dismiss && { left: dismiss.left, right: dismiss.right, bottom: dismiss.bottom, height: dismiss.height }, text: document.querySelector('[data-testid="shell-rotate"]').textContent };
       });
       t.assert(/turn your device/i.test(words.text), `${upright}: the layer says what to do`);
+      // what it offers depends on what the device can do: Fullscreen where the API exists (Android), the
+      // Add-to-Home-Screen hint where it does not (an iPhone in Safari)
+      const iphone = u.fullscreen === false;
+      t.assert(!!f.rotateFullscreen?.shown === !iphone, `${upright}: the layer's Fullscreen button is ${f.rotateFullscreen?.shown ? 'shown' : 'hidden'} (Fullscreen API: ${!iphone})`);
+      t.assert(!!f.rotateHint?.shown === iphone, `${upright}: the home-screen hint is ${f.rotateHint?.shown ? 'shown' : 'hidden'} (iPhone: ${iphone})`);
+      t.assert(f.focus === (iphone ? 'shell-rotate-dismiss' : 'shell-rotate-fullscreen'), `${upright}: the focus is on the first dialog action (${f.focus})`);
+      // the game's shortcuts are deaf under the dialog (I = equipment, C = hero sheet, T = tree, Escape = back)
+      for (const key of ['i', 'c', 't', 'Escape']) await t.press(key);
+      t.assert((await t.screen()) === 'village', `${upright}: a key reached the game under the rotate layer (screen ${await t.screen()})`);
+      t.assert(/^shell-rotate-/.test(String(await t.eval(() => document.activeElement?.dataset?.testid))), `${upright}: the focus stays in the dialog`);
       t.assert(words.title.left >= 0 && words.title.right <= u.width && words.dismiss.left >= 0 && words.dismiss.right <= u.width && words.dismiss.bottom <= u.height, `${upright}: the words fit the window`);
       t.assert(words.dismiss.height >= 30, `${upright}: "Play upright" is a ${words.dismiss.height.toFixed(0)} px touch target`);
       // nothing moves while it is up
@@ -196,6 +272,12 @@ export async function run(t) {
       await t.tap('shell-rotate-dismiss');
       f = await checkShell(t, u, `${upright} dismissed`);
       t.assert(!f.shell.rotating && !f.rotate?.shown && !f.paused, `${upright}: "Play upright" takes the layer away and lets the stage run`);
+      t.assert(f.focus === focused, `${upright}: the focus is back on ${focused} (it is on ${f.focus})`);
+      // …and the keys work again
+      await t.press('i');
+      await t.waitForScreen('character');
+      await t.press('i');
+      await t.waitForScreen('village');
     }
     await t.screenshot(`${upright}-village`);
 
@@ -238,6 +320,44 @@ export async function run(t) {
   t.assert(fs.pressed === 'false', 'the toggle shows "fullscreen" again');
   await checkShell(t, t.device, 'android-landscape windowed');
 
+  t.step('the fullscreen toggle needs room for its whole touch target');
+  // 640×440 @2: the game starts 40 px down. The 30 px picture would fit above it, the 44 px target would not.
+  const tight = await t.setDevice({ name: 'tight', width: 640, height: 440, deviceScaleFactor: 2, userAgent: DEVICES['android-landscape'].userAgent });
+  await t.sleep(250);
+  let corner = await checkShell(t, tight, 'tight 640x440');
+  t.assert(Math.abs(corner.stage.top - 40) < 0.5, `the game starts at y = 40 (${corner.stage.top})`);
+  t.assert(!corner.shell.fullscreenOffered, 'no fullscreen toggle where its touch target would reach into the game');
+  const roomy = await t.setDevice({ ...tight, name: 'roomy', height: 452 });
+  await t.sleep(250);
+  corner = await checkShell(t, roomy, 'roomy 640x452');
+  t.assert(corner.shell.fullscreenOffered && corner.fullscreen.bottom <= corner.stage.top + 0.5, `with 46 px above the game the toggle is offered and ends above it (${corner.fullscreen?.bottom} vs ${corner.stage.top})`);
+
+  t.step('installed to the home screen: nothing to offer');
+  // an Android phone as a standalone app: no browser bars to get rid of, so no toggle; upright, no Fullscreen button
+  const app = await t.setDevice({ ...DEVICES['android-landscape'], name: 'android-app-landscape', standalone: true });
+  await t.goto('/?seed=1');
+  corner = await checkShell(t, app, 'android app landscape');
+  t.assert(await t.eval(() => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true), 'the page is a home-screen app');
+  t.assert(!corner.shell.fullscreenOffered, 'a home-screen app is not offered fullscreen');
+  const appUp = await t.setDevice({ ...DEVICES['android-portrait'], name: 'android-app-portrait', standalone: true });
+  await t.sleep(250);
+  corner = await checkShell(t, appUp, 'android app upright');
+  t.assert(corner.shell.rotating && !corner.rotateFullscreen?.shown && !corner.rotateHint?.shown, 'upright as an app: the rotate layer with neither the Fullscreen button nor the home-screen hint');
+  t.assert(corner.focus === 'shell-rotate-dismiss', 'the focus is on the one action left');
+  // an iPhone from the home screen: no hint either (it already is where the hint points)
+  const iosApp = await t.setDevice({ ...DEVICES['iphone-portrait'], name: 'iphone-app-portrait', standalone: true });
+  await t.goto('/?seed=1');
+  corner = await checkShell(t, iosApp, 'iphone app upright');
+  t.assert(corner.shell.rotating && !corner.rotateFullscreen?.shown && !corner.rotateHint?.shown, 'an iPhone home-screen app upright: no Fullscreen button, no hint');
+  await t.screenshot('iphone-app-portrait-rotate');
+  // back to a browser tab on Android for the rest
+  await t.setDevice('android-landscape');
+  await t.goto('/?seed=1');
+  await t.waitForScreen('title');
+  await t.tap('title-continue');
+  await t.waitForScreen('village', 20000);
+  await t.waitFor(async () => (await t.eval(() => window.__ds.loading())) === null, { label: 'the village is loaded', timeout: 20000 });
+
   t.step('a sliding toolbar: visual-viewport scroll / resize events that change nothing cost nothing');
   const idle = await t.eval(async () => {
     let paints = 0;
@@ -262,8 +382,10 @@ export async function run(t) {
   t.assert(idle.paints === 0 && idle.layouts === 0, `80 visual-viewport events repainted the frame ${idle.paints}× and re-laid the stage out ${idle.layouts}×`);
 
   t.step('lifecycle: hidden = saved, held and silent; visible = running and sounding');
-  // the taps above were gestures: the audio context runs
-  await t.waitFor(() => t.eval(() => window.__ds.audio().context === 'running'), { label: 'audio unlocked by a tap', timeout: 15000 });
+  // (this browser has no autoplay gate, so a running context proves nothing about the unlock: that is the next step)
+  await t.tap('nav-settings');
+  await t.waitFor(() => t.eval(() => window.__ds.audio().context === 'running'), { label: 'the audio context runs', timeout: 15000 });
+  await t.eval(() => window.__ds.back());
   const visible = async (state) => t.eval((v) => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => v === 'hidden' });
@@ -282,6 +404,34 @@ export async function run(t) {
   await t.sleep(200);
   life = await t.eval(() => ({ paused: window.__ds.stage.paused(), time: window.__ds.stage.timeMs() }));
   t.assert(!life.paused && life.time > 0, 'the stage runs again');
+  // hidden again before the resume above has settled, and the other way round: the last word counts
+  await t.eval(() => {
+    const set = (v) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => v === 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    set('hidden');
+    set('visible');
+    set('hidden');
+  });
+  await t.sleep(600);
+  t.assert((await t.eval(() => window.__ds.audio().context)) === 'suspended', 'hidden → visible → hidden in one breath: the audio ends up suspended');
+  await t.eval(() => {
+    const set = (v) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => v === 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    set('visible');
+    set('hidden');
+    set('visible');
+  });
+  await t.sleep(600);
+  t.assert((await t.eval(() => window.__ds.audio().context)) === 'running', 'visible → hidden → visible in one breath: the audio ends up running');
+
+  t.step('audio unlock under the real autoplay policy: finger down is not enough, finger up is');
+  await gatedUnlock(t);
 
   t.step('the page as a home-screen app: manifest and icons');
   const pwa = await t.eval(async () => {
