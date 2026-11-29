@@ -197,11 +197,52 @@ export function carriedStressPerRoom(items: readonly ItemInstance[]): number {
   return total;
 }
 
-/** Same base, stackable, different instances, same provenance (`foundThisRun`, `charity`) and room in at least one of them. */
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const sockets = (i: ItemInstance): ItemInstance['sockets'] => (i.sockets && i.sockets.length ? i.sockets : undefined);
+const affixes = (i: ItemInstance): ItemInstance['affixes'] | undefined => (i.affixes.length ? i.affixes : undefined);
+
+/**
+ * Are two instances the same KIND of stackable thing (units could share one stack)? Same base with `maxStack` > 1
+ * and the same stack-relevant properties: rarity, affixes, generated name, relic, scroll charges, rune sockets,
+ * weapon coating and the Gravedigger's `charity` mark (it changes the value). NOT compared: `ilvl` (a stackable's
+ * item level changes nothing; the target keeps its own), rotation, and provenance (`foundThisRun` / `foundUnits`:
+ * a merged stack counts its found units, `foundUnitsOf`).
+ */
+export function sameStackKind(a: ItemInstance, b: ItemInstance): boolean {
+  if (a.baseId !== b.baseId || baseOf(a).maxStack <= 1) return false;
+  if (a.rarity !== b.rarity || !!a.charity !== !!b.charity || a.relicId !== b.relicId || a.name !== b.name || a.charges !== b.charges) return false;
+  return same(affixes(a), affixes(b)) && same(sockets(a), sockets(b)) && same(a.coating, b.coating);
+}
+
+/** Same stackable kind (`sameStackKind`), different instances, and room in at least one of them. */
 export function canStack(a: ItemInstance, b: ItemInstance): boolean {
-  if (a.id === b.id || a.baseId !== b.baseId || !!a.foundThisRun !== !!b.foundThisRun || !!a.charity !== !!b.charity) return false;
+  if (a.id === b.id || !sameStackKind(a, b)) return false;
   const max = baseOf(a).maxStack;
-  return max > 1 && (a.stack < max || b.stack < max);
+  return a.stack < max || b.stack < max;
+}
+
+/**
+ * Units of this stack picked up during the current expedition: none without `foundThisRun`, else `foundUnits`
+ * (a stack that merged found and carried-in units) or the whole stack, never more than `stack` (units used out of a
+ * mixed stack are the carried-in ones first).
+ */
+export function foundUnitsOf(item: ItemInstance): number {
+  if (!item.foundThisRun) return 0;
+  const n = item.foundUnits ?? item.stack;
+  return Math.max(0, Math.min(item.stack, Number.isFinite(n) ? Math.floor(n) : item.stack));
+}
+
+/**
+ * The found part of an item for the extraction summary / stake: the item itself when all of it was found, a copy
+ * with `stack` = the found units of a mixed stack, null when nothing of it was found.
+ */
+export function foundPortion(item: ItemInstance): ItemInstance | null {
+  const n = foundUnitsOf(item);
+  if (n <= 0) return null;
+  if (n >= item.stack) return item;
+  const copy: ItemInstance = { ...item, stack: n };
+  delete copy.foundUnits;
+  return copy;
 }
 
 /** Price multiplier per rarity (GDD §10: prices scale with rarity and affixes). */

@@ -633,11 +633,18 @@ export interface ItemInstance {
   /** Picked up during the current expedition (extraction summary, "found this run"). Cleared in the village. */
   foundThisRun?: boolean;
   /**
+   * Stacks that merged found and carried-in units (identical stackables always merge, whatever their provenance):
+   * how many of the `stack` units were found this run. Only with `foundThisRun`; missing = the whole stack. Read it
+   * through `foundUnitsOf` (sim/items), which clamps it to `stack` (units used from a mixed stack are the carried-in
+   * ones first). Cleared with `foundThisRun` in the village.
+   */
+  foundUnits?: number;
+  /**
    * contract-8 (ruling R4b of #709, the BURIAL KIT): left by the Gravedigger so a dead-broke hero is never
    * stranded. An ordinary item in every respect (equippable, usable, lost on death like any other) except its
    * worth: shops pay at most 1 gold per unit for it (`sellPrice`) and `itemValue` reports 1 per unit, so the
-   * kit cannot be farmed. Charity units stack only with charity units (`canStack` requires equal `!!charity`,
-   * like `foundThisRun`), and the flag stays with the item for good. Missing = false. The UI marks such items
+   * kit cannot be farmed. Charity units stack only with charity units (`canStack` requires equal `!!charity`),
+   * and the flag stays with the item for good. Missing = false. The UI marks such items
    * ("the Gravedigger's charity") in the tooltip.
    */
   charity?: boolean;

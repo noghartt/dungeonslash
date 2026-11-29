@@ -7,7 +7,7 @@ import { partMaxHp, totalHp } from '../../sim/body';
 import { LIGHT_BAND_EFFECTS, availableMoves, effectiveLight, lightBand } from '../../sim/dungeon';
 import { moveTo } from '../../sim/run';
 import { carriedItems, countItems, itemsInGrid } from '../../sim/inventory';
-import { itemValue } from '../../sim/items';
+import { foundPortion, itemValue } from '../../sim/items';
 import { computeStats, formatBonus } from '../../sim/stats';
 import type { Bonus, GameState, Hero, ItemInstance, RoomId, RunState } from '../../sim/types';
 import type { BandEffects } from './labels';
@@ -221,7 +221,7 @@ export function stakeOf(hero: Hero): Stake {
   const safe = new Set([pouchItem?.id, ...pouchInner.map((i) => i.id)].filter(Boolean) as string[]);
   const risk = all.filter((i) => !safe.has(i.id));
   const coinsOf = (list: readonly ItemInstance[]): number => list.reduce((n, i) => n + (i.baseId === 'gold_coins' ? i.stack : 0), 0);
-  const found = rows(all.filter((i) => i.foundThisRun));
+  const found = rows(all.flatMap((i) => foundPortion(i) ?? []));
   return {
     found,
     foundValue: found.reduce((n, r) => n + r.value, 0),

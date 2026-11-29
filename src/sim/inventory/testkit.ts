@@ -7,7 +7,7 @@ import { EQUIP_SLOTS } from '../../data/ids';
 import type { EquipSlot, ItemBaseId, RoomType } from '../../data/ids';
 import { baseAttributes, blankHero, emptyGameState, emptyRunCounters, freshHunger } from '../defaults';
 import { createItem } from '../items/create';
-import { baseOf, isContainer, itemSize, outerArea } from '../items/query';
+import { baseOf, foundUnitsOf, isContainer, itemSize, outerArea } from '../items/query';
 import type { GameState, GenContext, Grid, Hero, ItemInstance, RoomPhase, RunState } from '../types';
 import { acceptsItem, createGrid, placeInGrid, stackCap } from './grid';
 
@@ -110,6 +110,7 @@ function walkGrid(grid: Grid, where: string, out: Walked[], problems: string[]):
     }
     if (base.container?.stashOnly && grid.id !== 'stash') problems.push(`${grid.id}: stash-only ${item.baseId} outside the stash`);
     if (item.stack < 1 || item.stack > stackCap(grid, item)) problems.push(`${grid.id}: ${item.id} stack ${item.stack}`);
+    if (item.foundUnits !== undefined && (!item.foundThisRun || !Number.isInteger(item.foundUnits) || item.foundUnits < 1)) problems.push(`${grid.id}: ${item.id} foundUnits ${item.foundUnits}`);
     if (item.contents) {
       if (item.contents.id !== `item:${item.id}`) problems.push(`${item.id}: contents id ${item.contents.id}`);
       if (item.contents.owner?.itemId !== item.id || item.contents.owner.baseId !== item.baseId) problems.push(`${item.id}: contents owner`);
@@ -160,6 +161,16 @@ export function walkState(state: GameState): { items: Walked[]; problems: string
 export function unitTotals(state: GameState): Record<string, number> {
   const out: Record<string, number> = {};
   for (const { item } of walkState(state).items) out[item.baseId] = (out[item.baseId] ?? 0) + item.stack;
+  return out;
+}
+
+/** Found-this-run units per base over every player-owned place (`foundUnitsOf`). */
+export function foundTotals(state: GameState): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const { item } of walkState(state).items) {
+    const n = foundUnitsOf(item);
+    if (n > 0) out[item.baseId] = (out[item.baseId] ?? 0) + n;
+  }
   return out;
 }
 

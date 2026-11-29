@@ -23,9 +23,9 @@ import type {
   PlacementCheck,
   Result,
 } from '../types';
-import { autoPlaceTx, checkGrid, findSpace, mergeIntoGridTx, placeTx, placementOf, spreadTx, rotateInGrid, splitOff, stackCap, stackRoom } from './grid';
+import { autoPlaceTx, checkGrid, findSpace, mergeIntoGridTx, placeTx, placementOf, spreadTx, rotateInGrid, splitOffTx, stackCap, stackRoom, transferUnitsTx } from './grid';
 import type { MintId } from './grid';
-import { canEquip, isScrollSlotSealed, isTwoHanded, scrollSlotsFor, stowTargets, stowTx } from './hero';
+import { canEquip, isScrollSlotSealed, isTwoHanded, mergeOnlyTargets, scrollSlotsFor, stowTargets, stowTx } from './hero';
 import { Tx } from './tx';
 
 type Root = 'hero' | 'scrolls' | 'stash' | 'loot';
@@ -269,15 +269,14 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
         const into = placementOf(grid, check.mergeInto)?.item;
         if (!into) return no('not_found');
         const moved = Math.min(units, stackRoom(into, grid));
-        tx.set(into, 'stack', into.stack + moved);
-        tx.set(item, 'stack', item.stack - moved);
+        transferUnitsTx(item, into, moved, tx);
+        if (item.stack <= 0) detach(state, hero, src, tx);
         return ok({ merged: true, newItemId: into.id, check });
       }
       if (!check.ok) return { ok: false, reason: check.reason ?? 'invalid', check };
       const id = minter(state, tx)();
-      const piece = splitOff(item, id, units);
+      const piece = splitOffTx(item, id, units, tx);
       piece.rotated = rotated;
-      tx.set(item, 'stack', item.stack - units);
       tx.add(grid, { x: target.x, y: target.y, item: piece });
       return ok({ merged: false, newItemId: id, check });
     }
@@ -287,9 +286,8 @@ function doMove(state: GameState, itemId: InstanceId, target: ItemTarget, count:
       const into = placementOf(grid, check.mergeInto)?.item;
       if (!into) return no('not_found');
       const moved = Math.min(item.stack, stackRoom(into, grid));
-      tx.set(into, 'stack', into.stack + moved);
-      if (moved === item.stack) detach(state, hero, src, tx);
-      else tx.set(item, 'stack', item.stack - moved);
+      transferUnitsTx(item, into, moved, tx);
+      if (item.stack <= 0) detach(state, hero, src, tx);
       return ok({ merged: true, check });
     }
     if (check.ok) {
@@ -450,8 +448,9 @@ export function canPlace(state: GameState, itemId: InstanceId, target: ItemTarge
  * same base merges, onto an occupied slot swaps), equipment slot (the occupant goes where the item came from,
  * else is stowed; a two-hander pushes the off-hand item out) or prepared scroll slot (village / Rest room only).
  * The secure pouch never moves (`slot_blocked`). A stack larger than the target grid allows (coin purse →
- * elsewhere) moves only what fits. Moves never change `foundThisRun`: provenance is set where loot is created
- * (sim/run) and stacks only merge with stacks of the same provenance.
+ * elsewhere) moves only what fits. Moves never create provenance: `foundThisRun` is set where loot is created
+ * (sim/run); identical stackables merge whatever their provenance and the found units travel with the units
+ * (`foundUnits`, `transferUnitsTx`).
  */
 export function moveItem(state: GameState, itemId: InstanceId, target: ItemTarget, count?: number): Result<{ swapped?: InstanceId; merged: boolean }> {
   return run(state, (tx) => {
@@ -549,7 +548,8 @@ export function quickMove(state: GameState, itemId: InstanceId): Result<ItemLoca
       return stowTx(hero, found.item, tx, minter(state, tx));
     });
     if (whole.ok || whole.reason !== 'no_space') return whole;
-    return run(state, (tx) => topUpTx(state, hero, found, stowTargets(hero, found.item), tx));
+    const targets = stowTargets(hero, found.item);
+    return run(state, (tx) => topUpTx(state, hero, found, targets, tx, mergeOnlyTargets(hero, found.item, targets)));
   }
   const dest: GridId | null = state.run ? (state.run.room?.loot ? 'loot' : null) : 'stash';
   if (!dest) return no('unavailable');
@@ -573,12 +573,12 @@ export function quickMove(state: GameState, itemId: InstanceId): Result<ItemLoca
  * (fresh ids, same provenance); the rest stays where it was. `no_space` when not a single unit fits. Returns where
  * the last units went.
  */
-function topUpTx(state: GameState, hero: Hero, found: Located, grids: readonly Grid[], tx: Tx): Result<ItemLocation> {
+function topUpTx(state: GameState, hero: Hero, found: Located, grids: readonly Grid[], tx: Tx, mergeOnly: readonly Grid[] = []): Result<ItemLocation> {
   const item = found.item;
   const before = item.stack;
   const mint = minter(state, tx);
   let last: ItemLocation | null = null;
-  for (const grid of grids) {
+  for (const grid of [...mergeOnly, ...grids]) {
     if (item.stack <= 0) break;
     const at = mergeIntoGridTx(grid, item, tx);
     if (at) last = { kind: 'grid', gridId: grid.id, ...at };
@@ -591,8 +591,7 @@ function topUpTx(state: GameState, hero: Hero, found: Located, grids: readonly G
       if (units >= item.stack) continue; // the whole rest would have fitted: the whole move did not
       const spot = findSpace(grid, { ...item, stack: units });
       if (!spot) continue;
-      const piece = splitOff(item, mint(), units);
-      tx.set(item, 'stack', item.stack - units);
+      const piece = splitOffTx(item, mint(), units, tx);
       const placed = placeTx(grid, piece, spot.x, spot.y, spot.rotated, tx);
       if (!placed.ok) return placed;
       last = { kind: 'grid', gridId: grid.id, x: spot.x, y: spot.y };

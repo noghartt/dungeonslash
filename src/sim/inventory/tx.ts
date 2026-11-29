@@ -19,6 +19,21 @@ export class Tx {
     obj[key] = value;
   }
 
+  /**
+   * Delete `obj[key]`; a no-op when it is absent. Rollback restores the key at its old position (the object's keys
+   * are re-laid in their old order), so a rolled-back state serialises exactly as before.
+   */
+  unset<T extends object, K extends keyof T>(obj: T, key: K): void {
+    if (!Object.prototype.hasOwnProperty.call(obj, key)) return;
+    const rec = obj as Record<PropertyKey, unknown>;
+    const entries = Object.entries(rec);
+    this.undo.push(() => {
+      for (const k of Object.keys(rec)) delete rec[k];
+      for (const [k, v] of entries) rec[k] = v;
+    });
+    delete obj[key];
+  }
+
   /** Append a placement. */
   add(grid: Grid, placement: Placement): void {
     grid.items.push(placement);

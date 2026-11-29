@@ -28,7 +28,8 @@ import {
   unequip,
   unprepareScroll,
 } from '.';
-import { enterRoom, inventoryProblems, unitTotals, villageKit, walkState } from './testkit';
+import { enterRoom, foundTotals, inventoryProblems, unitTotals, villageKit, walkState } from './testkit';
+import { foundUnitsOf } from '../items/query';
 import type { Kit } from './testkit';
 
 const snap = (s: GameState): string => JSON.stringify(s);
@@ -199,13 +200,16 @@ describe('moveItem', () => {
     expect(gem.foundThisRun).toBe(true);
     expect(quickMove(k.state, coins.id)).toMatchObject({ ok: true });
     expect(coins.foundThisRun).toBe(true);
-    // the hero's own ruby: onto the pile and back, by drag and by quick-move
+    // the hero's own ruby: onto the pile and back, by drag and by quick-move. Identical rubies merge whatever their
+    // provenance; the merged stack remembers how many of its units were found
     const own = k.put(k.hero.inventory.pockets, k.make('ruby'), 3, 0);
     expect(quickMove(k.state, own.id)).toMatchObject({ ok: true, value: { kind: 'grid', gridId: 'loot' } });
     expect(quickMove(k.state, own.id)).toMatchObject({ ok: true });
-    expect(moveItem(k.state, own.id, { kind: 'grid', gridId: 'loot', x: 5, y: 5 })).toMatchObject({ ok: true });
-    expect(quickMove(k.state, own.id)).toMatchObject({ ok: true });
-    expect(own.foundThisRun).toBeUndefined();
+    expect(gem).toMatchObject({ stack: 2, foundThisRun: true, foundUnits: 1 });
+    expect(own.stack).toBe(0); // used up by the merge
+    expect(moveItem(k.state, gem.id, { kind: 'grid', gridId: 'loot', x: 5, y: 5 })).toMatchObject({ ok: true });
+    expect(quickMove(k.state, gem.id)).toMatchObject({ ok: true });
+    expect(foundUnitsOf(gem)).toBe(1);
     // stash is out of reach in a run
     expect(quickMove(k.state, gem.id)).toMatchObject({ ok: true, value: { kind: 'grid', gridId: 'loot' } });
     expect(moveItem(k.state, gem.id, { kind: 'grid', gridId: 'stash', x: 0, y: 0 })).toMatchObject({ ok: false, reason: 'not_in_village' });
@@ -651,24 +655,23 @@ describe('stats follow equipment changes (rev-sim #131)', () => {
     expect(equip(k.state, helm.id)).toMatchObject({ ok: false, reason: 'not_in_run' });
   });
 
-  it('found and carried-in units never share a stack during a run (#626.4)', () => {
+  it('found and carried-in units share a stack during a run, which counts its found units', () => {
     const k = villageKit();
     const mine = k.put(backpack(k), k.make('bandage', 2), 0, 0);
     const run = enterRoom(k.state);
     const found = k.make('bandage', 2);
     found.foundThisRun = true;
     placeInGrid(run.room?.loot as Grid, found, 0, 0);
-    expect(moveItem(k.state, found.id, { kind: 'grid', gridId: backpack(k).id, x: 0, y: 0 })).toMatchObject({ ok: false, reason: 'overlap' });
-    expect(quickMove(k.state, found.id)).toMatchObject({ ok: true });
-    expect(mine).toMatchObject({ stack: 2 });
-    expect(mine.foundThisRun).toBeUndefined();
-    expect(found).toMatchObject({ stack: 2, foundThisRun: true });
-    const other = k.make('bandage', 1);
+    expect(moveItem(k.state, found.id, { kind: 'grid', gridId: backpack(k).id, x: 0, y: 0 })).toMatchObject({ ok: true, value: { merged: true } });
+    expect(mine).toMatchObject({ stack: 4, foundThisRun: true, foundUnits: 2 });
+    const other = k.make('bandage', 3);
     other.foundThisRun = true;
     placeInGrid(run.room?.loot as Grid, other, 0, 0);
     expect(quickMove(k.state, other.id)).toMatchObject({ ok: true });
-    expect(found.stack).toBe(3); // found tops up found
-    expect(mine.stack).toBe(2);
+    expect(mine).toMatchObject({ stack: 5, foundUnits: 3 }); // topped up to the cap, the rest in a new stack
+    expect(foundTotals(k.state).bandage).toBe(5);
+    expect(unitTotals(k.state).bandage).toBe(7);
+    expect(inventoryProblems(k.state)).toEqual([]);
   });
 });
 
