@@ -19,7 +19,7 @@ import { afflictionFx, afflictionWarp } from './afflictions';
 import type { Fx } from './ctx';
 import { mindFrame } from './frame';
 import { clamp01, hasTrauma, lightLevelOf, mindMotion, stepOf, stingerPhase, stressOf } from './motion';
-import { darknessFx, stressFx } from './stress';
+import { JITTER_FROM, darknessFx, stressFx } from './stress';
 import { deathsDoorFx, stingerFx } from './stingers';
 import { traumaGrade, traumaOverlay, traumaWarp } from './traumas';
 import { MIND_STINGERS, MIND_STINGER_MS, type MindCues, type MindFxId, type MindFxInfo, type MindFxLight, type MindFxOptions, type MindFxState, type MindStinger, type MindStingerId } from './types';
@@ -103,7 +103,7 @@ export function activeMindFx(mind: MindFxState, light: MindFxLight | number, tMs
   const s = feltStress(mind);
   if (s >= 0.18) {
     if (s > 0.3) out.push('stress_desaturate');
-    if (s >= 0.7) out.push('stress_jitter');
+    if (s >= JITTER_FROM) out.push('stress_jitter');
     out.push('stress_vignette');
     if (s >= 0.6) out.push('stress_heartbeat');
   }
@@ -262,7 +262,7 @@ export const MIND_FX: Readonly<Record<MindFxId, MindFxInfo>> = (() => {
   add({ id: 'stress_vignette', kind: 'stress', look: 'a dark tunnel with an organic, lobed edge (dim → bruise-violet → ink) that tightens as stress climbs; never red' });
   add({ id: 'stress_heartbeat', kind: 'stress', look: 'the tunnel squeezes on every lub-dub and its bruise-dark ring throbs a step lighter' });
   add({ id: 'stress_desaturate', kind: 'stress', look: 'colour drains from the outer ring inward: earth and flesh first, blood and flame last' });
-  add({ id: 'stress_jitter', kind: 'stress', look: 'bright edges split into a violet and a teal fringe (palette-safe chromatic jitter), wider on the beat' });
+  add({ id: 'stress_jitter', kind: 'stress', look: 'from stress 160: bright edges in the outer third of the view split into a violet and a teal fringe (palette-safe chromatic jitter), wider on the beat; the middle stays crisp' });
   for (const id of AFFLICTIONS) add({ id, kind: 'affliction', look: AFFLICTION_LOOK[id] });
   for (const id of VIRTUES) add({ id, kind: 'virtue', look: VIRTUE_LOOK[id] });
   for (const id of TRAUMAS) add({ id, kind: 'trauma', look: TRAUMA_LOOK[id] });
