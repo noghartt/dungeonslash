@@ -82,6 +82,7 @@ const nearIds: readonly EffectId[] = [
   'blind',
   'regen',
   'frenzy',
+  'drowning',
 ];
 const cache = new Map<string, FpSprite>();
 export function vestment(id: EffectId, frame: number, rank: Rank): FpSprite | undefined {
@@ -311,6 +312,24 @@ export function vestment(id: EffectId, frame: number, rank: Rank): FpSprite | un
         ).line(x + side * len * 0.52, y - len * 0.15, ...tip, mat[6]!);
         if (id === 'guard') b.fillCircle(x + side * len * 0.22, y + len * 0.21, ppu * 0.007, mat[6]!);
       }
+  } else if (id === 'drowning') {
+    // post-MVP drowned abbey (ADR 0029): black water standing round the chest, runnels falling from it, the last
+    // breath going up in bubbles
+    const lvl = Y(0.08 + Math.sin(turn) * 0.015);
+    for (let i = 0; i < 3; i++) b.strokeEllipse(X(-0.25), lvl - ppu * 0.05 + i * 2, ppu * 0.5, ppu * 0.1, PAL.teal[i === 1 ? 5 : 2]!);
+    b.strokeEllipse(X(-0.21), lvl + ppu * 0.1, ppu * 0.42, ppu * 0.08, PAL.night[3]!);
+    for (let i = 0; i < 10; i++) {
+      const x = X(rng.jitter(0.2)),
+        y = Y(0.04 - ((p + i / 10) % 1) * 0.3);
+      b.line(x, y, x, y + ppu * 0.035, PAL.teal[3]!);
+    }
+    for (let i = 0; i < 9; i++) {
+      const v = (p + i / 9) % 1,
+        x = X(rng.jitter(0.13) + Math.sin(turn + i) * 0.01),
+        y = Y(0.14 + v * 0.3),
+        r = Math.max(1, ppu * 0.011 * (1 + (i % 3)));
+      b.strokeEllipse(x - r, y - r, r * 2, r * 2, PAL.teal[v > 0.75 ? 4 : 7]!);
+    }
   } else {
     const yy = Y(-0.29 + p * 0.51);
     for (let i = 0; i < 3; i++)

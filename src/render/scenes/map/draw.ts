@@ -158,10 +158,30 @@ export function glyphKind(n: ChartNode): GlyphKind {
   return n.node.revealed && !n.fogged ? n.node.type : 'unknown';
 }
 
+/** Is the flood of a node on the chart? Known with the room itself: once its sigil shows (ADR 0029). */
+export function showsFlood(n: ChartNode): boolean {
+  return !!n.node.flooded && glyphKind(n) !== 'unknown';
+}
+
 function drawNode(g: PixelBuffer, n: ChartNode, ox: number, oy: number): void {
   const kind = glyphKind(n);
   const buf = glyph(kind, kind === 'unknown' && n.state !== 'reachable' ? 'unknown' : n.state);
   g.blit(buf, n.x + ox - Math.floor(buf.w / 2), n.y + oy - Math.floor(buf.h / 2));
+  if (showsFlood(n)) floodMark(g, n.x + ox, n.y + oy + n.r + 2, n.r + 3, n.state === 'visited' || n.state === 'fled');
+}
+
+/**
+ * A flooded room (the Drowned Abbey, ADR 0029): two lines of water inked under its sigil, in the one cold ink on the
+ * chart, so a road through the wet rooms can be seen and walked round. Faded once the room is behind the hero.
+ */
+function floodMark(g: PixelBuffer, cx: number, y: number, half: number, walked: boolean): void {
+  const T = PAL.teal;
+  for (let row = 0; row < 2; row++) {
+    for (let dx = -half + row; dx <= half - row; dx++) {
+      const up = (dx + row * 2 + 64) % 4 < 2 ? 0 : 1;
+      g.set(cx + dx, y + row * 3 + up, walked ? T[4]! : row === 0 ? T[2]! : T[3]!);
+    }
+  }
 }
 
 /** A rolled end of the scroll (left or right): a wooden rod with bone knobs, `h` tall. */

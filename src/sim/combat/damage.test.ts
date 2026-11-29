@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { getSkill } from '../../data/skills';
 import type { CombatEvent, Combatant, CombatantPart, Effect } from '../types';
-import { armorOf, heal, inflict, pickPart } from './damage';
+import { armorOf, heal, inflict, phasesAt, pickPart } from './damage';
 import { hitChance, runAction, skillAction } from './effects';
 import type { ActionDef } from './effects';
 import { partOf, trunkOf } from './fight';
@@ -368,6 +368,45 @@ describe('boss phases', () => {
       expect(changes.map((e) => e.phase), boss).toEqual(Array.from({ length: phases }, (_, i) => i));
       expect(t.state.outcome, boss).toBe('victory');
       expect(t.enemies[0]!.alive).toBe(false);
+    }
+  });
+});
+
+describe('a boss that returns with a phase more (ADR 0029, `BossPhaseDef.minLevel`)', () => {
+  /** A whole fight against the Abbess of a level with an immortal, tireless hero: the phases she showed. */
+  const phasesShown = (level: number): { forms: string[]; outcome: string | null } => {
+    const hero = makeHero('templar', { level: 6 });
+    const t = startFight(hero, ['tidebound_abbess'], { seed: 12, level, context: { canFlee: false, dungeon: 'drowned_abbey', roomType: 'boss' } });
+    const events: CombatEvent[] = [];
+    for (let i = 0; i < 900 && !t.state.outcome; i++) {
+      restore(t.hero);
+      // held under, he would miss her for ever: the test is about her
+      t.heroC.statuses = [];
+      setHeroStat(t, 'damage', 300);
+      for (const e of t.step()) events.push(e);
+    }
+    return { forms: eventsOf(events, 'phaseChange').filter((e) => e.target === t.enemies[0]!.id).map((e) => e.form), outcome: t.state.outcome };
+  };
+
+  it('the Tidebound Abbess: High Tide on the first level, the Pearl from the second, the Deluge from the third', () => {
+    expect(phasesShown(1)).toEqual({ forms: ['high_tide'], outcome: 'victory' });
+    expect(phasesShown(2)).toEqual({ forms: ['high_tide', 'pearl'], outcome: 'victory' });
+    expect(phasesShown(3)).toEqual({ forms: ['high_tide', 'pearl', 'deluge'], outcome: 'victory' });
+    expect(phasesShown(7).forms).toEqual(['high_tide', 'pearl', 'deluge']);
+  });
+
+  it('a killing blow is refused once per phase SHE HAS at that level, then she dies', () => {
+    for (const [level, saves] of [[1, 1], [2, 2], [3, 3]] as const) {
+      const t = startFight('templar', ['tidebound_abbess'], { level, context: { canFlee: false } });
+      const abbess = t.enemies[0]!;
+      expect(phasesAt({ phases: [] }, level)).toEqual([]);
+      for (let i = 0; i < saves; i++) {
+        const blow = inflict(t.f, { actor: t.heroC, target: abbess, amount: 9999, damageType: 'blunt', part: part(abbess, 'torso'), crit: false, source: 'skill' });
+        expect(blow.killed, `level ${level}, blow ${i + 1}`).toBe(false);
+        expect(abbess.phase).toBe(i);
+      }
+      const last = inflict(t.f, { actor: t.heroC, target: abbess, amount: 9999, damageType: 'blunt', part: part(abbess, 'torso'), crit: false, source: 'skill' });
+      expect(last.killed, `level ${level}`).toBe(true);
     }
   });
 });

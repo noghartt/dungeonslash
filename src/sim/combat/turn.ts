@@ -163,6 +163,11 @@ function tickStatuses(f: Fight, c: Combatant, present: readonly StatusInstance[]
           cause: s.status === 'bleed' ? 'bleed' : s.status === 'blight' ? 'blight' : s.status === 'burn' ? 'burn' : 'damage',
         });
       }
+      // ADR 0029 (`drowning`): the panic of it, on the hero only (creatures have no stress bar), counted against
+      // the measure of whoever holds him under.
+      if (def.tickStress && def.tickStress > 0 && isHero(c) && c.alive) {
+        stressHeroBy(f, def.tickStress, 'attack', s.source ? f.state.combatants.find((x) => x.id === s.source) : undefined);
+      }
     } else if (def.tickHeal && amount > 0) {
       emit(f, { type: 'statusTicked', target: c.id, status: s.status, stacks: s.stacks, durationLeft: s.duration });
       // R5: nothing regenerates once the dark has lost patience.

@@ -8,6 +8,7 @@ import { uiIcon, statusIcon } from '../../render/icons';
 import type { UiIconName } from '../../render/icons';
 import { STAGE, battle, isStaged, platePosition, slotX, standing } from '../../render/scenes/battle';
 import type { BattleView, ViewCombatant, ViewStatus } from '../../render/scenes/battle';
+import { phasesAt } from '../../sim/combat';
 import type { Intent } from '../../sim/types';
 import { Icon } from '../base';
 import { Tip } from './tip';
@@ -151,12 +152,13 @@ function Plate({ c, view, x, height }: { c: ViewCombatant; view: BattleView; x: 
 
 function BossPlate({ c, view }: { c: ViewCombatant; view: BattleView }) {
   const def = c.defId ? findEnemy(c.defId) : undefined;
-  // where the next forms wait
-  const marks = (def?.phases ?? []).filter((_, i) => i > (c.phase ?? -1)).map((p) => p.atHpPct);
-  const phase = c.phase !== undefined && c.phase >= 0 ? def?.phases?.[c.phase] : undefined;
+  // where the next forms wait: the phases a boss of THIS level has (a boss that returns deeper brings more, ADR 0029)
+  const phases = phasesAt(def, c.level);
+  const marks = phases.filter((_, i) => i > (c.phase ?? -1)).map((p) => p.atHpPct);
+  const phase = c.phase !== undefined && c.phase >= 0 ? phases[c.phase] : undefined;
   return (
     <Tip title={phase?.name ?? cap(c.name)} content={<PlateTip c={c} view={view} />}>
-      <div class="bt-boss" data-testid={`battle-enemy-${c.id}`} data-hp={Math.max(0, c.hp)} data-max={c.maxHp} data-rank={c.rank} data-def={c.defId} data-phase={c.phase ?? -1}>
+      <div class="bt-boss" data-testid={`battle-enemy-${c.id}`} data-hp={Math.max(0, c.hp)} data-max={c.maxHp} data-rank={c.rank} data-def={c.defId} data-phase={c.phase ?? -1} data-marks={marks.join(',')}>
         <div class="bt-plate__head">
           <span class="bt-boss__name">{phase?.name ?? cap(c.name)}</span>
           <span class="bt-plate__hpnum">

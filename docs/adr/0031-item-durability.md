@@ -27,8 +27,9 @@ is left.
   shield per bash or brace, a weapon riposte per counter; a relic's own skill — Smite from Aldric's Oath — keeps the
   relic's id, so its damage, worn penalty and wear all go through the one item `weaponItemFor` resolves); every blow that lands on a part wears each armour piece covering that part (and a
   shield covering it) by 1; a raised guard that soaks a blow wears a held shield by 1; a trap that catches the hero
-  (sprung unseen, or a failed disarm / edge past of a detected one: `trapWear`) wears every armour piece by 4; `wearGear` effects on four enemy skills add their own amount (Rusty Slash
-  +1, Crushing Blow +3, the great maw's Swallow +2, the mimic's Digestive Spit +3 to armour and weapon). Because
+  (sprung unseen, or a failed disarm / edge past of a detected one: `trapWear`) wears every armour piece by 4; `wearGear` effects on enemy skills add their own amount (Rusty Slash
+  +1, Crushing Blow +3, the great maw's Swallow +2, the mimic's Digestive Spit +3 to armour and weapon; the Drowned
+  Abbey adds five more, ADR 0029). Because
   nothing is rolled, a fight with gear that crosses no threshold resolves exactly as before (a test switches wear
   off and compares the events).
 * **Thresholds** (`wearState`): *whole*; *worn* below 25 % (a worn weapon's skills deal ×0.9 damage, a worn armour

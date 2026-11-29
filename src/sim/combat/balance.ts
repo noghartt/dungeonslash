@@ -215,6 +215,8 @@ export function challenger(origin: OriginId, extra: HeroOptions = {}): () => Her
 export const VETERAN_TIERS = {
   l8: { level: 8, ilvl: 4, rarity: 'magic' },
   l12: { level: 12, ilvl: 6, rarity: 'rare' },
+  // post-MVP drowned abbey (ADR 0029): the tier its second level is tuned for
+  l16: { level: 16, ilvl: 8, rarity: 'rare' },
 } as const;
 
 /**
@@ -308,7 +310,8 @@ export function balanceTable(fights: number, seed = 2024): BalanceRow[] {
 /**
  * The intended tier of every level (coordinator's ruling for balance pass 2): Ossuary depth 1 ≈ levels 1–4,
  * depth 2 ≈ level 8, depth 3 ≈ level 12; the Crimson Cathedral one tier later at equal depth, so its depth 3 is
- * fought one tier under-levelled by the best hero the yardstick has (`under`: targets 20 points lower).
+ * fought one tier under-levelled by the level-12 hero (`under`: targets 20 points lower); the Drowned Abbey one
+ * tier later again (12 / 16 / 20), its depth 3 one tier under-levelled by the level-16 hero.
  */
 export const TIER_ROWS: readonly { dungeon: DungeonId; depth: number; tier: 'starter' | 'l4' | keyof typeof VETERAN_TIERS; kinds: readonly ('combat' | 'elite' | 'boss')[]; under?: boolean }[] = [
   { dungeon: 'ossuary', depth: 1, tier: 'starter', kinds: ['combat', 'elite'] },
@@ -318,6 +321,11 @@ export const TIER_ROWS: readonly { dungeon: DungeonId; depth: number; tier: 'sta
   { dungeon: 'crimson_cathedral', depth: 1, tier: 'l8', kinds: ['combat', 'elite', 'boss'] },
   { dungeon: 'crimson_cathedral', depth: 2, tier: 'l12', kinds: ['combat', 'elite', 'boss'] },
   { dungeon: 'crimson_cathedral', depth: 3, tier: 'l12', kinds: ['combat', 'elite', 'boss'], under: true },
+  // post-MVP (ADR 0029): the Drowned Abbey, one tier after the Cathedral at equal depth. Appended: every row is
+  // measured on its own seeded stream, so the rows above read exactly what they read before.
+  { dungeon: 'drowned_abbey', depth: 1, tier: 'l12', kinds: ['combat', 'elite', 'boss'] },
+  { dungeon: 'drowned_abbey', depth: 2, tier: 'l16', kinds: ['combat', 'elite', 'boss'] },
+  { dungeon: 'drowned_abbey', depth: 3, tier: 'l16', kinds: ['combat', 'elite', 'boss'], under: true },
 ];
 
 /** Win-rate targets at the intended tier, in percent (`under` rows: 20 points lower). */

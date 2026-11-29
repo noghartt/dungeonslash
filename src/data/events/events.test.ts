@@ -20,7 +20,7 @@ import {
   WOUNDS,
 } from '../ids';
 import type { Bonus, Effect, EventOutcomeDef } from '../../sim/types';
-import { CATHEDRAL_EVENTS, COMMON_EVENTS, EVENTS, OSSUARY_EVENTS, findEvent, getEvent } from './index';
+import { ABBEY_EVENTS, CATHEDRAL_EVENTS, COMMON_EVENTS, EVENTS, OSSUARY_EVENTS, findEvent, getEvent } from './index';
 
 const ATTRIBUTE_SET = new Set<string>(ATTRIBUTES);
 const STAT_KEY_SET = new Set<string>(STAT_KEYS);
@@ -52,6 +52,9 @@ const AGREED_LOOT_TABLES = new Set<string>([
   'crimson_cathedral_treasure',
   'crimson_cathedral_curio',
   'crimson_cathedral_event',
+  'drowned_abbey_treasure',
+  'drowned_abbey_curio',
+  'drowned_abbey_event',
   'minor_trinkets',
   'field_supplies',
   'scrolls_any',
@@ -200,7 +203,11 @@ describe('event registry (src/data/events)', () => {
     expect(cathedralPool.length).toBeGreaterThanOrEqual(12);
     expect(commonPool.length).toBeGreaterThanOrEqual(12);
     expect(EVENTS.length).toBeGreaterThanOrEqual(36);
-    expect(EVENTS.length).toBe(OSSUARY_EVENTS.length + CATHEDRAL_EVENTS.length + COMMON_EVENTS.length);
+    // the Drowned Abbey (post-MVP, ADR 0029): at least eight of its own
+    const abbeyPool = ABBEY_EVENTS.filter((e) => e.weight > 0 && e.dungeons?.length === 1 && e.dungeons[0] === 'drowned_abbey');
+    expect(abbeyPool.length).toBeGreaterThanOrEqual(8);
+    expect(abbeyPool.length).toBe(ABBEY_EVENTS.length);
+    expect(EVENTS.length).toBe(OSSUARY_EVENTS.length + CATHEDRAL_EVENTS.length + COMMON_EVENTS.length + ABBEY_EVENTS.length);
   });
 
   it('has unique snake_case event ids and working getEvent / findEvent helpers', () => {

@@ -9,6 +9,7 @@
 import { getDungeon } from '../../../data/dungeons';
 import type { DungeonId, RoomType } from '../../../data/ids';
 import type { Hero } from '../../../sim/types';
+import { abbeyTextures } from '../../fp/env/abbey';
 import { cathedralTex, ossuaryTex } from '../../fp/scenes/assets';
 import { PRISTINE, enemyClip, enemyFace, enemyGib, enemySprite, type EnemyPose } from './actors';
 import { BATTLE_DECK_TOP, ROOM_HORIZON, gameFrame } from './frame';
@@ -105,6 +106,7 @@ export function placeWarmSteps(dungeon: DungeonId, depth: number, seed: number):
     later: 0,
     run: () => {
       if (dungeon === 'crimson_cathedral') cathedralTex();
+      else if (dungeon === 'drowned_abbey') abbeyTextures();
       else ossuaryTex();
     },
   };

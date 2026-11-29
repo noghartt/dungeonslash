@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { enterDungeon, newGame } from './index';
-import { classifyDeath, healthyOnEntry, isUnderLevelled, measureExpeditions } from './expeditions';
+import { createBot, enterDungeon, newGame, playExpedition } from './index';
+import { ABBEY_SUPPLIES, EXPEDITION_SCENARIOS, classifyDeath, healthyOnEntry, isUnderLevelled, makeAbbeyVeteran, measureExpeditions, type ExpeditionRun } from './expeditions';
+import { checkInvariants } from './invariants';
 import { tunedLevel } from '../combat';
 import { statsOf } from './hero';
 import { partMaxHp } from '../body';
@@ -34,6 +35,40 @@ describe('healthy on entry (#914)', () => {
     expect(Object.values(s.deathClasses).reduce((a, b) => a + b, 0)).toBe(s.deaths);
     expect(runs.filter((r) => r.outcome === 'dead').every((r) => r.deathClass !== null)).toBe(true);
   }, 60_000);
+});
+
+describe('the Drowned Abbey as an expedition (ADR 0029)', () => {
+  it('the abbey scenario plays whole expeditions in the abbey, at its tuned level, without a stuck run', () => {
+    const runs: ExpeditionRun[] = [];
+    const s = measureExpeditions({ seeds: 16, scenario: 'abbey', onRun: (r) => runs.push(r) });
+    expect(EXPEDITION_SCENARIOS).toContain('abbey');
+    expect(s.n).toBe(16);
+    expect(s.stuck).toBe(0);
+    expect(s.deaths + Math.round(s.survived * s.n)).toBe(16);
+    expect(Object.values(s.deathClasses).reduce((a, b) => a + b, 0)).toBe(s.deaths);
+    // nobody is under-levelled here: the proxy is the hero the first level is tuned for
+    expect(s.underLevelledDeaths).toBe(0);
+    expect(runs.every((r) => r.rooms > 0)).toBe(true);
+    // the same seeds give the same expeditions
+    expect(JSON.stringify(measureExpeditions({ seeds: 4, scenario: 'abbey' }))).toBe(JSON.stringify(measureExpeditions({ seeds: 4, scenario: 'abbey' })));
+  }, 120_000);
+
+  it('every step of an abbey expedition keeps the invariants (flooded rooms, drowning, the eel, the Abbess)', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const state = newGame({ seed, origin: (['templar', 'hunter', 'occultist', 'gravedigger'] as const)[seed % 4]!, name: `Abbey ${seed}` });
+      makeAbbeyVeteran(state, seed);
+      const bot = createBot(seed * 31 + 7, { maxDepth: 3, dungeon: 'drowned_abbey', supplies: ABBEY_SUPPLIES, bossMinHpPct: 30, extractBelowHpPct: 20, fleeBelowHpPct: 10 });
+      const r = playExpedition(state, bot, {
+        maxSteps: 8000,
+        onStep: (step, s) => {
+          const problems = checkInvariants(s);
+          if (problems.length > 0) throw new Error(`seed ${seed} step ${bot.steps} ${step.action}: ${problems.slice(0, 4).join(' | ')}`);
+        },
+      });
+      expect(r.outcome, `seed ${seed}`).not.toBe('stuck');
+      expect(state.lastRun?.dungeon).toBe('drowned_abbey');
+    }
+  }, 120_000);
 });
 
 describe('classifyDeath (rev-sim #963, #958)', () => {

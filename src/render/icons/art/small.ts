@@ -170,6 +170,17 @@ const STATUS_ROWS: Record<StatusId, string> = {
     .QWoWoWQ.
     ..QWWWQ..
     ...QQQ...`,
+  // post-MVP drowned abbey (ADR 0029): the last breath going up, the water closing over
+  drowning: `
+    ...D......
+    ..D.D..D..
+    ...D..D.D.
+    .......D..
+    .CC...CC..
+    C..CCC..CC
+    dCCCcCCCcd
+    dcCCCCcCCd
+    .dccccccd.`,
 };
 
 // ---- wounds -----------------------------------------------------------------------------------------------------

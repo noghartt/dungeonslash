@@ -10,7 +10,7 @@ import type { BuildingId, CreatureTag, DungeonId, TagId } from '../../data/ids';
 import { partMaxHp, totalHp } from '../../sim/body';
 import { tunedLevel } from '../../sim/combat';
 import { countItems, heroGrids } from '../../sim/inventory';
-import { loadoutWarnings } from '../../sim/run';
+import { isDungeonUnlocked, loadoutWarnings } from '../../sim/run';
 import type { LoadoutWarning } from '../../sim/run';
 import { computeStats } from '../../sim/stats';
 import type { DungeonDef, GameState, IntRange } from '../../sim/types';
@@ -46,6 +46,8 @@ export interface DungeonCardInfo {
   readonly recommendedLevel: number | null;
   /** Display text for `DungeonDef.recommendedLevel` ("Lv 4+" or "Lv 4–6"), or null when omitted. */
   readonly recommendedLevelLabel: string | null;
+  /** What the Gate says while the dungeon is locked: its own rule's words (`DungeonDef.unlock.hint`) or the common line. */
+  readonly lockHint: string;
 }
 
 const CREATURE_TAG_LABEL: Readonly<Record<CreatureTag, string>> = {
@@ -61,8 +63,11 @@ const CREATURE_TAG_LABEL: Readonly<Record<CreatureTag, string>> = {
 
 const ROMAN_TIERS = ['I', 'II', 'III', 'IV', 'V'] as const;
 
-/** Neutral in-world hints driven purely by `DungeonDef.available` and `village.unlockedDungeons`. */
-export const SEALED_HINT = 'The tide has not withdrawn. The seal holds.';
+/**
+ * Neutral in-world hints driven purely by `DungeonDef.available` and the unlock state (`sim/run.isDungeonUnlocked`).
+ * A dungeon with a rule of its own (`DungeonDef.unlock`, the Drowned Abbey) says it in its own words: `lockHint`.
+ */
+export const SEALED_HINT = 'The seal holds. Nothing has come back from behind it.';
 export const LOCKED_HINT = 'Locked. Clear an open dungeon to break the ward.';
 
 function titleWords(id: string): string {
@@ -138,11 +143,17 @@ export function toDungeonCardInfo(def: Omit<DungeonDef, 'recommendedLevel' | 'da
     bossTunedLevel: tunedLevel(def.id, 1, 'boss'),
     recommendedLevel: rec.min,
     recommendedLevelLabel: rec.label,
+    lockHint: def.unlock?.hint ?? LOCKED_HINT,
   };
 }
 
 export function listDungeons(): DungeonCardInfo[] {
   return DUNGEON_DEFS.map((def) => toDungeonCardInfo(def));
+}
+
+/** Can the hero walk in? The dungeon exists (`available`) and the Gate has opened it (`sim/run.isDungeonUnlocked`). */
+export function dungeonEnterable(state: Pick<GameState, 'village'>, card: Pick<DungeonCardInfo, 'id' | 'available'>): boolean {
+  return card.available && isDungeonUnlocked(state, card.id);
 }
 
 export function dungeonName(id: DungeonId): string {

@@ -18,6 +18,9 @@ export const TIERS = {
   l4: { level: 4, gear: 'kit', base: 'challenger', note: 'level 4, kit gear, shop supplies on the belt (the first-boss challenger)' },
   l8: { level: 8, gear: { ilvl: 4, rarity: 'magic' }, base: 'challenger', note: 'level 8, ilvl 4 magic gear, supplies' },
   l12: { level: 12, gear: { ilvl: 6, rarity: 'rare' }, base: 'challenger', note: 'level 12, ilvl 6 rare gear, supplies' },
+  // post-MVP drowned abbey (ADR 0029): the tier its second level is tuned for. Keep it LAST: sim:balance numbers its
+  // fights in tier order, so a tier added in front would give every later cell other seeds.
+  l16: { level: 16, gear: { ilvl: 8, rarity: 'rare' }, base: 'challenger', note: 'level 16, ilvl 8 rare gear, supplies' },
 };
 
 /** Slots whose item is a container (belt, backpack, pouch): never regenerated, they carry the supplies. */

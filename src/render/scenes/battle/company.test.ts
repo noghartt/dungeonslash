@@ -32,6 +32,10 @@ describe('the presented fight with a company', () => {
       [group('grave_knight'), { roomType: 'elite' }],
       [group('bone_warden'), { roomType: 'boss', canFlee: false }],
       [group('blood_cultist', 'flagellant_zealot', 'beast_hound', 'crimson_priest'), { dungeon: 'crimson_cathedral', ambush: 'heroSurprised' }],
+      // the Drowned Abbey (ADR 0029): drowning and the tides on a company
+      [group('drowned_monk', 'fishman', 'abyssal_priest'), { dungeon: 'drowned_abbey' }],
+      [group('eel_horror'), { dungeon: 'drowned_abbey', roomType: 'elite' }],
+      [group('tidebound_abbess'), { dungeon: 'drowned_abbey', roomType: 'boss', canFlee: false }],
     ];
     for (const [encounter, over] of fights) {
       for (let seed = 1; seed <= 10; seed++) {

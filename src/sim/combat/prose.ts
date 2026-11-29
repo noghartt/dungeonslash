@@ -252,6 +252,7 @@ export const STATUS_ON: Record<StatusId, { hero: string[]; foe: string[] }> = {
   regen: { hero: ['Your flesh begins to knit.'], foe: ['{target\'s} wounds begin to close.'] },
   hallowed: { hero: ['The ground under you is holy, for a while.'], foe: ['{target} is wreathed in a pale light.'] },
   frenzy: { hero: ['Red comes down over your eyes.'], foe: ['{target} works itself into a frenzy.', '{target} froths and comes on harder.'] },
+  drowning: { hero: ['Black water closes over your face.', 'You are held under. Your lungs begin to burn.'], foe: ['{target} goes under, thrashing.', '{target} chokes on black water.'] },
 };
 
 export const HEAVY_BLEED = {
@@ -267,6 +268,7 @@ export const STATUS_TICK: Partial<Record<StatusId, { hero: string[]; foe: string
   burn: { hero: ['You burn.', 'The fire is still on you.'], foe: ['{target} burns.', 'Flames eat at {target}.'] },
   regen: { hero: ['Torn flesh knits.'], foe: ['{target} mends before your eyes.'] },
   shocked: { hero: ['Your limbs lock; the moment passes without you.'], foe: ['{target} convulses and loses its moment.'] },
+  drowning: { hero: ['You swallow salt water and get no air.', 'Your chest heaves against the water and finds none of what it wants.'], foe: ['{target} retches brine.', '{target} fights for a breath it does not get.'] },
 };
 
 export const SKIPPED = {

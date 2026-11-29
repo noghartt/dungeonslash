@@ -12,7 +12,7 @@ import { uiSound } from '../../app/ui-sound';
 import type { DungeonId } from '../../data/ids';
 import { uiIcon } from '../../render/icons';
 import { Button, Icon, Modal, Panel, hintSuffix } from '../base';
-import { LOCKED_HINT, SEALED_HINT, dungeonName, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot } from '../village';
+import { SEALED_HINT, dungeonEnterable, dungeonName, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot } from '../village';
 import type { WarningFix } from '../village';
 import '../village/village.css';
 // post-MVP hirelings (ADR 0030)
@@ -110,8 +110,7 @@ export function DungeonSelectScreen(_props: ScreenProps) {
       <div class="ds-gate__body">
         <section class="ds-gate__cards" data-testid="dungeon_select-cards">
           {dungeons.map((d) => {
-            const unlocked = v.unlockedDungeons.includes(d.id);
-            const enterable = d.available && unlocked;
+            const enterable = dungeonEnterable(s, d);
             const deepest = v.progress[d.id] ?? 0;
             const under = h !== null && h.level < d.tunedLevel;
             const farUnder = h !== null && h.level < d.tunedLevel - 2;
@@ -188,7 +187,11 @@ export function DungeonSelectScreen(_props: ScreenProps) {
                   </div>
                 )}
 
-                {!enterable && <div class="ds-dungeon-card__locknote">{d.available ? LOCKED_HINT : SEALED_HINT}</div>}
+                {!enterable && (
+                  <div class="ds-dungeon-card__locknote" data-testid={`dungeon_select-locknote-${d.id}`}>
+                    {d.available ? d.lockHint : SEALED_HINT}
+                  </div>
+                )}
                 {enterable && farUnder && h && (
                   <div class="ds-dungeon-card__tuned-warn" data-testid={`dungeon_select-tuned-warn-${d.id}`}>
                     Tuned for level {d.tunedLevel}. You are level {h.level}.

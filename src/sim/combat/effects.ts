@@ -188,6 +188,9 @@ export function applyStatus(f: Fight, actor: Combatant | undefined, target: Comb
     if (def.stacking === 'stack' && severity !== 'light') inst.stacks = Math.min(def.maxStacks, inst.stacks + stacks);
     inst.potency = Math.max(inst.potency, potency);
     if (inst.duration !== -1) inst.duration = spec.duration === -1 ? -1 : Math.max(inst.duration, spec.duration);
+    // ADR 0029: a status whose ticks frighten (`tickStress`) is held by whoever applied it LAST: the panic of the
+    // turns to come is that creature's, and counts against its measure of the hero, not the first holder's.
+    if (def.tickStress && actor) inst.source = actor.id;
   } else {
     inst = { status: spec.status, duration: spec.duration, stacks: Math.min(def.maxStacks, stacks), potency };
     if (severity) inst.severity = severity;

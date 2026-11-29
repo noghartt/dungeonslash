@@ -7,7 +7,7 @@
  * on a reachable node enters it. The rows of the path panel are labelled actions: a tap enters, a long press tips.
  *
  * Test ids: `screen-level_map` (host), `map-chart`, `map-node-<id>` (data-state current|reachable|visited|known|
- * fled|unknown, data-type = the room type shown or `unknown`, data-row), `map-move-<id>`, `map-return-bell` (+ `return-bell-*`),
+ * fled|unknown, data-type = the room type shown or `unknown`, data-row, data-flooded on a room known to stand under water), `map-move-<id>`, `map-return-bell` (+ `return-bell-*`),
  * `map-legend`, `map-path`.
  */
 import { effect } from '@preact/signals';
@@ -17,14 +17,17 @@ import { game } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
 import { run as runSignal, state } from '../../app/store';
 import { cachedCanvas } from '../../render/pixel/canvas';
-import { glyphKind } from '../../render/scenes/map/draw';
+import { glyphKind, showsFlood } from '../../render/scenes/map/draw';
 import { glyph, sigil } from '../../render/scenes/map/glyphs';
 import type { GlyphKind } from '../../render/scenes/map/glyphs';
 import { layoutChart } from '../../render/scenes/map/model';
 import type { Chart, ChartNode } from '../../render/scenes/map/model';
 import { MapScene } from '../../render/scenes/map/scene';
 import { mapView, setMapView } from '../../render/scenes/map/view';
+import { findDungeon } from '../../data/dungeons';
 import { availableMoves } from '../../sim/dungeon';
+import { floodLightLoss } from '../../sim/run';
+import { formatModifier } from '../../sim/stats';
 import type { RoomType } from '../../data/ids';
 import type { GameState } from '../../sim/types';
 import { Button, Icon, Panel, clickFromTouch, hideTooltip, inputKind, isTouch, pressGesture, showTooltip, tooltip, touchTip, touchTipOf, viewPoint } from '../base';
@@ -52,6 +55,7 @@ function NodeTip({ n, s }: { n: ChartNode; s: GameState }) {
       {n.state === 'visited' && <p class="ds-dim">Already walked.</p>}
       {n.state === 'fled' && <p class="ds-dim">You slipped past this one: no spoils, and it will not fight again.</p>}
       {n.node.trapDetected && !n.node.visited && <p class="run-tip--cost">You found this trap and turned back. It waits, armed — you know where it is.</p>}
+      {showsFlood(n) && <p class="run-tip--cost">{floodLine(s)}</p>}
       {n.state === 'current' && <p class="ds-dim">You stand here.</p>}
       {preview && (
         <>
@@ -64,6 +68,15 @@ function NodeTip({ n, s }: { n: ChartNode; s: GameState }) {
       )}
     </div>
   );
+}
+
+/** What a flooded room costs this hero, in the numbers of the dungeon's own rule (`DungeonDef.flood`, ADR 0029). */
+function floodLine(s: GameState): string {
+  const flood = s.run ? findDungeon(s.run.dungeon)?.flood : undefined;
+  if (!flood) return 'Flooded.';
+  const mods = (flood.bonus.modifiers ?? []).map((m) => formatModifier(m)).join(', ');
+  // what the sim will charge THIS hero (a Lantern Bearer loses half): asked of the sim, not read off the def
+  return `Flooded: −${floodLightLoss(s, flood)} light on the way in${mods ? `; a fight here is fought in the water (${mods})` : ''}.`;
 }
 
 function nodeTitle(n: ChartNode): string {
@@ -134,6 +147,7 @@ function ChartHits({ chart }: { chart: Chart }) {
               data-type={kind}
               data-row={n.node.row}
               data-trap-detected={n.node.trapDetected ? 'true' : undefined}
+              data-flooded={showsFlood(n) ? 'true' : undefined}
               aria-label={nodeTitle(n)}
               disabled={!enterable}
               onClick={(e) => {

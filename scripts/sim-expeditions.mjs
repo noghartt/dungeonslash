@@ -8,6 +8,7 @@
 // Usage: pnpm sim:expeditions [--seeds N | --runs M] [--scenarios first,veteran] [--policy '{"maxDepth":2}'] [--seed S] [--strict]
 //   --seeds N      expeditions per scenario, spread over the four origins (default 640)       --runs M   M per origin (= --seeds 4·M)
 //   --scenarios    first (new hero, depth limit 1) · veteran (level 4, one gear tier, +300 gold, depth limit 2); aliases fresh, l4
+//                  · abbey (level 12, rare ilvl-6 gear, +600 gold, the Drowned Abbey, depth limit 1; ADR 0029). Default: all the sim knows.
 //   --policy JSON  overrides sim-world's BotPolicy (e.g. '{"greed":1}' for a greedy bot)      --seed S   first seed (default 1)
 //   --targets FILE the file holding the block (default docs/systems/world.md)               --strict   out-of-band metrics fail
 //   --sim-root DIR load the sim from DIR/src (selftest)      --out DIR  artifact root (artifacts/sim): expeditions.json
@@ -25,7 +26,7 @@ import { judgeShare } from './lib/stats.mjs';
 const { values } = parseCli({
   seeds: { type: 'string', description: 'expeditions per scenario (default 640)' },
   runs: { type: 'string', description: 'expeditions per origin and scenario (= --seeds 4·M)' },
-  scenarios: { type: 'string', default: 'first,veteran', description: 'first, veteran (aliases fresh, l4)' },
+  scenarios: { type: 'string', description: 'first, veteran, abbey (aliases fresh, l4); default: every scenario the sim knows' },
   policy: { type: 'string', default: '{}', description: "JSON overrides of sim-world's BotPolicy" },
   seed: { type: 'string', default: '1', description: 'first seed' },
   targets: { type: 'string', default: 'docs/systems/world.md', description: 'file with an ```expedition-targets block' },
@@ -38,10 +39,8 @@ const bad = (m) => { console.error(`sim:expeditions: ${m}`); process.exit(2); };
 const list = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
 const seeds = values.seeds !== undefined ? Number(values.seeds) : values.runs !== undefined ? 4 * Number(values.runs) : 640;
 const seed0 = Number(values.seed);
-const scenarios = list(values.scenarios).map((t) => SCENARIO_ALIASES[t] ?? t);
 if (!Number.isInteger(seeds) || seeds < 1) bad('--seeds / --runs must be a positive integer');
 if (!Number.isInteger(seed0) || seed0 < 0) bad('--seed must be a non-negative integer');
-if (!scenarios.length || scenarios.some((s) => !['first', 'veteran'].includes(s))) bad(`--scenarios must be a list of first, veteran (got "${values.scenarios}")`);
 let policy;
 try { policy = JSON.parse(values.policy); if (policy === null || typeof policy !== 'object' || Array.isArray(policy)) throw new Error('not an object'); } catch (e) { bad(`--policy must be a JSON object (${e.message})`); }
 
@@ -55,6 +54,10 @@ try {
   if (!loader.exists('src/sim/run/expeditions')) bad('src/sim/run/expeditions not found: the reporter needs sim-world\'s measureExpeditions');
   const mod = await loader.load('src/sim/run/expeditions');
   if (typeof mod.measureExpeditions !== 'function') bad('src/sim/run/expeditions does not export measureExpeditions');
+  // the scenarios the sim knows (`EXPEDITION_SCENARIOS`; a sim without the list knows the first two)
+  const known = Array.isArray(mod.EXPEDITION_SCENARIOS) && mod.EXPEDITION_SCENARIOS.length ? [...mod.EXPEDITION_SCENARIOS] : ['first', 'veteran'];
+  const scenarios = values.scenarios === undefined ? known : list(values.scenarios).map((t) => SCENARIO_ALIASES[t] ?? t);
+  if (!scenarios.length || scenarios.some((s) => !known.includes(s))) bad(`--scenarios must be a list of ${known.join(', ')} (got "${values.scenarios}")`);
   const { targets, source } = loadExpeditionTargets(values.targets);
   ensureOutDir(values.out);
   const t0 = Date.now();

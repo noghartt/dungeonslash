@@ -7,4 +7,5 @@ export const FLAG_NEEDS: Readonly<Record<string, string>> = {
   pilgrim_ash_blessing: "Needs the pilgrims' ash-mark on your brow",
   ossuary_marrow_debt: "Needs the Bone-Scribe's marrow-brand",
   cathedral_blood_oath: 'Needs the crimson oath of the blood-choir',
+  abbey_anchoress_word: "Needs the anchoress's word",
 };
