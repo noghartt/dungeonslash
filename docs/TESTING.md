@@ -17,6 +17,7 @@ spectrograms). Rationale and design: `docs/adr/0010-verification-tooling.md`. Ev
 | `pnpm sim:balance [--fights N]` | hero archetypes × encounters through `simulateFight`: win rate, fight length, damage, deaths by cause vs target bands | – |
 | `pnpm sim:expeditions [--seeds N]` | reports sim-world's `measureExpeditions` (new / veteran heroes with its bot): survival, boss reach/kill, extraction from depth 2, healthy-standard death share vs the `expedition-targets` bands | – |
 | `pnpm verify` | **the merge gate**: typecheck + test + boundaries + build + smoke ×3 + **every** e2e scenario in `scripts/scenarios/` | – |
+| `pnpm trailer [--shots id,…] [--only video\|stills]` | not a check: films `docs/media/` (the trailer, its GIF and poster, the README screenshots) from seeded fights on a virtual clock (`scripts/lib/capture.mjs`), with the game's own sound; reproducible | `build`, ffmpeg |
 | `pnpm tools:selftest` | the tools themselves still pass good input and catch bad input | – |
 
 `build` first, always: the browser tools serve `dist/` with `vite preview`. To test a running dev server instead, pass
