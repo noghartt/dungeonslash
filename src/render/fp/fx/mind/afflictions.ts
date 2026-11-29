@@ -61,8 +61,9 @@ function paranoid(fx: Fx): void {
   f.radial(shape, (d) => (d - 0.62) * 8, [SAME, COLD]);
   f.radial(shape, (d) => (d - 0.5) * 9 * fx.k);
   watchers(fx, { slots: 3, period: 4.6, near: 2.4, far: 6.2, duty: 0.55 });
-  whispers(fx, { lines: 6, table: tint('violet', 52, 5), legible: 0.34 });
-  eyesInTheDark(fx, { count: 38, maxLum: 34, minDist: 0.5, hues: ['gold', 'gold', 'teal', 'bone', 'blood'], maxSize: 4, life: 3.2, big: true });
+  whispers(fx, { lines: 4, table: tint('violet', 52, 5), legible: 0.34 });
+  // a few pairs, only in the deepest dark, amber or bone, each on its own clock
+  eyesInTheDark(fx, { count: 9, maxLum: 16, minDist: 0.55, hues: ['gold', 'gold', 'bone'], maxSize: 4, life: 4.2, big: true, duty: 0.6 });
 }
 
 // ---- hopeless ---------------------------------------------------------------------------------------------------
@@ -107,17 +108,21 @@ function hopeless(fx: Fx): void {
  * Red bloom: light bleeds red. Every bright pixel throws a blood-coloured halo `radius` pixels into its darker
  * neighbours (the halo takes the bright pixel's place on the blood ramp, a little lower).
  */
-export function redBloom(fx: Fx, radius: number, threshold: number): void {
+export function redBloom(fx: Fx, radius: number, threshold: number, fromY = 0): void {
   const { f, w, h } = fx;
   const idx = f.idx;
+  const y0 = Math.max(0, Math.min(h - 1, Math.floor(fromY)));
   // distance (in city blocks, capped) of every pixel to the nearest bright one: two sweeps along rows, two along columns
   const dist = f.tmp;
   const cap = radius + 1;
-  for (let y = 0; y < h; y++) {
+  for (let y = y0; y < h; y++) {
     const row = y * w;
     let d = cap;
+    const soft = threshold - 36;
     for (let x = 0; x < w; x++) {
-      d = LUM[idx[row + x]!]! >= threshold ? 0 : d < cap ? d + 1 : cap;
+      // a light, not a speck: a bright pixel only counts with a bright neighbour beside it
+      const lit = LUM[idx[row + x]!]! >= threshold && ((x > 0 && LUM[idx[row + x - 1]!]! >= soft) || (x + 1 < w && LUM[idx[row + x + 1]!]! >= soft));
+      d = lit ? 0 : d < cap ? d + 1 : cap;
       dist[row + x] = d;
     }
     d = cap;
@@ -130,14 +135,14 @@ export function redBloom(fx: Fx, radius: number, threshold: number): void {
   }
   for (let x = 0; x < w; x++) {
     let d = cap;
-    for (let y = 0; y < h; y++) {
+    for (let y = y0; y < h; y++) {
       const here = dist[y * w + x]!;
       d = here < d + 1 ? here : d + 1;
       if (d > cap) d = cap;
       dist[y * w + x] = d;
     }
     d = cap;
-    for (let y = h - 1; y >= 0; y--) {
+    for (let y = h - 1; y >= y0; y--) {
       const here = dist[y * w + x]!;
       d = here < d + 1 ? here : d + 1;
       if (d > cap) d = cap;
@@ -147,16 +152,21 @@ export function redBloom(fx: Fx, radius: number, threshold: number): void {
   // nearest the light the halo is hot, further out it cools and darkens
   const halo = [tint('blood', 70, 7), tint('blood', 44, 6), tint('blood', 26, 5), tint('blood', 14, 4), tint('blood', 6, 4)];
   const dim = threshold - 44;
-  for (let y = 0; y < h; y++) {
+  // the bloom thins out toward the top of its band
+  const fadeRows = Math.max(1, Math.round((h - y0) * 0.3));
+  for (let y = y0; y < h; y++) {
     const row = y * w;
     const by = (y & 3) << 2;
+    const rowTh = y - y0 < fadeRows && y0 > 0 ? Math.round(((y - y0) / fadeRows) * 16) : 16;
     for (let x = 0; x < w; x++) {
       const near = dist[row + x]!;
       if (near === 0 || near > radius) continue;
       const p = idx[row + x]!;
       if (LUM[p]! >= dim) continue;
+      const bay = BAYER4[by | (x & 3)]!;
+      if (bay >= rowTh) continue;
       // the outermost ring of the halo is dithered
-      if (near === radius && radius > 1 && BAYER4[by | (x & 3)]! > 7) continue;
+      if (near === radius && radius > 1 && bay > 7) continue;
       idx[row + x] = halo[near > 5 ? 4 : near - 1]![p]!;
     }
   }
@@ -167,7 +177,7 @@ function lash(fx: Fx, i: number, age: number): void {
   const { f, w, h } = fx;
   const side = rnd(fx, i, 0, 111) < 0.5 ? -1 : 1;
   const cx = w / 2 + side * (0.2 + rnd(fx, i, 0, 112) * 0.26) * w;
-  const cy = h * (0.18 + rnd(fx, i, 0, 113) * 0.62);
+  const cy = h * (0.5 + rnd(fx, i, 0, 113) * 0.3);
   const ang = (rnd(fx, i, 0, 114) - 0.5) * 1.3 + (side > 0 ? 0.5 : -0.5) + Math.PI / 2;
   const len = (70 + rnd(fx, i, 0, 115) * 90) * fx.u;
   const bow = (rnd(fx, i, 0, 116) - 0.5) * 34 * fx.u;
@@ -208,18 +218,50 @@ function lash(fx: Fx, i: number, age: number): void {
 }
 
 /**
- * Masochistic — "Let it bleed, it feels like prayer." Every light blooms red and swells with the pulse; fresh
- * lashes open across the edges of the view on the beat, run, and clot.
+ * Masochistic — "Let it bleed, it feels like prayer." The red is the hero's own: the lights nearest the hands
+ * bloom red and swell with the pulse, a red tide rises from the lower edge of the view on every beat, drops of
+ * blood drift up from it, and now and then a fresh lash opens low across the view, runs, and clots. The room
+ * itself keeps its colours.
  */
 function masochistic(fx: Fx): void {
   const { f, w, h } = fx;
   const beat = fx.still ? 0.3 : fx.beat;
-  const shape = { cx: w / 2, cy: h / 2, rx: w / 2, ry: (h / 2) * 1.15, ragged: 0.08 };
-  redBloom(fx, 3 + Math.round(beat * 2), 150);
-  f.radial(shape, (d) => (d - 0.78 + beat * 0.1) * 8 * fx.k, [SAME, tint('blood', 6, 5)]);
-  f.radial(shape, (d) => (d - 0.86 + beat * 0.06) * 6 * fx.k);
-  // lashes: a new one every 1.3 s, each lives 5 s
-  const every = 1300;
+  // bloom: only in the lower part of the view (the hands, what they hold, the floor before them)
+  redBloom(fx, 3 + Math.round(beat * 2), 128, h * 0.52);
+  // the tide: a solid dark-red band at the bottom with a narrow dithered lip, higher in the corners
+  const idx = f.idx;
+  const red = tint('blood', 8, 5);
+  const deep = tint('blood', 0, 3);
+  for (let x = 0; x < w; x++) {
+    const edge = Math.abs(x - w / 2) / (w / 2);
+    const top = (10 + 30 * edge * edge + beat * 9 + (f.noise[((h - 1) * w + x) % f.noise.length]! - 128) * 0.09) * fx.u * fx.k;
+    for (let d = 0; d < top + 6; d++) {
+      const y = h - 1 - d;
+      if (y < 0) break;
+      const k = y * w + x;
+      if (d > top) {
+        if (BAYER4[((y & 3) << 2) | (x & 3)]! > (d - top) * 2.7) idx[k] = red[idx[k]!]!;
+      } else {
+        idx[k] = d < top * 0.45 ? deep[idx[k]!]! : red[idx[k]!]!;
+      }
+    }
+  }
+  // drops let go of the tide and drift up, slowing as they rise
+  const t = fx.still ? 0 : fx.tMs;
+  for (let i = 0; i < 16; i++) {
+    const period = 2600 + rnd(fx, i, 0, 101) * 2200;
+    const p = ((t + rnd(fx, i, 0, 102) * period) % period) / period;
+    const side = i & 1 ? 1 : -1;
+    const x = Math.round(w / 2 + side * (0.18 + rnd(fx, i, 0, 103) * 0.78) * (w / 2) + Math.sin(t / 600 + i) * 3);
+    const y = Math.round(h - 8 * fx.u - (1 - (1 - p) * (1 - p)) * h * (0.22 + rnd(fx, i, 0, 104) * 0.25));
+    if (p > 0.85 && BAYER4[((y & 3) << 2) | (x & 3)]! > (1 - p) * 100) continue;
+    f.put(x, y, pi('blood', p < 0.4 ? 6 : 5));
+    f.put(x, y + 1, pi('blood', 4));
+    if (i % 3 === 0) f.put(x, y + 2, pi('blood', 2));
+  }
+  f.radial({ cx: w / 2, cy: h / 2, rx: w / 2, ry: (h / 2) * 1.15, ragged: 0.2 }, (d) => (d - 1.02 + beat * 0.05) * 8 * fx.k, SHADE);
+  // lashes: a new one every 2.6 s, each lives 5.2 s (two at most), low on the view
+  const every = 2600;
   const life = 5200;
   const now = fx.tMs + 40000;
   const newest = Math.floor(now / every);

@@ -85,6 +85,8 @@ export interface EyesOptions {
   cy?: number;
   /** more of the large ones */
   big?: boolean;
+  /** share of its cycle a slot is there at all (default 0.86): lower = fewer open at once */
+  duty?: number;
 }
 
 /**
@@ -105,8 +107,9 @@ export function eyesInTheDark(fx: Fx, o: EyesOptions): number {
     const life = (o.life ?? 3.6) * (0.7 + rnd(fx, i, salt, 1) * 0.8) * 1000;
     const tt = fx.tMs + rnd(fx, i, salt, 2) * life + life;
     const cyc = Math.floor(tt / life);
-    const p = (tt % life) / life;
-    if (p > 0.86) continue;
+    const duty = o.duty ?? 0.86;
+    if ((tt % life) / life > duty) continue;
+    const p = ((tt % life) / life / duty) * 0.86;
     // a few tries for a dark place
     let x = -1;
     let y = -1;
@@ -245,10 +248,13 @@ export function whispers(fx: Fx, o: WhisperOptions): void {
     const text = WHISPERS[Math.floor(rnd(fx, li, cyc + salt, 33) * WHISPERS.length)]!;
     const words = text.split(' ');
     // a band near the top, the bottom or down a side
-    const band = o.periphery === false ? rnd(fx, li, cyc + salt, 34) : [0.1, 0.24, 0.8, 0.9, 0.16, 0.86][li % 6]! + (rnd(fx, li, cyc + salt, 34) - 0.5) * 0.08;
-    const baseY = Math.round(band * (fx.h - 20)) + 6;
+    // lines keep to a ring between the middle of the view and its corners (where a HUD sits)
+    const band = o.periphery === false ? 0.3 + rnd(fx, li, cyc + salt, 34) * 0.4 : [0.24, 0.72, 0.3, 0.66, 0.2, 0.76][li % 6]! + (rnd(fx, li, cyc + salt, 34) - 0.5) * 0.06;
+    const baseY = Math.round(band * fx.h);
     const drift = Math.round((p - 0.5) * 46) * (li & 1 ? -1 : 1);
-    let x = Math.round(rnd(fx, li, cyc + salt, 35) * (fx.w - text.length * 6 * scale - 40)) + 20 + drift;
+    const lineW = text.length * 6 * scale;
+    const room = Math.max(1, fx.w * 0.56 - lineW);
+    let x = Math.round(fx.w * 0.22 + rnd(fx, li, cyc + salt, 35) * room) + drift;
     const waveA = 3 + rnd(fx, li, cyc, 36) * 4;
     const waveL = 26 + rnd(fx, li, cyc, 37) * 30;
     const phase = rnd(fx, li, cyc, 38) * TAU + fx.tMs / 1700;

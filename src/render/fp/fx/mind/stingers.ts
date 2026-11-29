@@ -111,6 +111,17 @@ function cracks(fx: Fx, reach: number, amount: number, seed: number): void {
   }
 }
 
+/** The visage as it burns in: old bone, hue-shifted (warm lights, cold violet shadow), ink sockets, an ember in each. */
+export const VISAGE_ROLES: Readonly<Record<number, number | Uint8Array>> = {
+  [ROLE.rim]: pi('bone', 5),
+  [ROLE.pale]: pi('bone', 3),
+  [ROLE.fold]: pi('bone', 1),
+  [ROLE.body]: pi('stone', 2),
+  [ROLE.void]: pi('stone', 0),
+  [ROLE.core]: pi('gold', 6),
+  [ROLE.eye]: pi('blood', 5),
+};
+
 /** A thing remembered: darker than the memory around it, edged in cold light, its eyes and its steel the only bright things. */
 const MEMORY_ROLES: Readonly<Record<number, number | Uint8Array>> = {
   [ROLE.body]: SHADE[6]!,
@@ -302,8 +313,8 @@ function horror(fx: Fx, p: number, seed: number): void {
     Math.round(w / 2 - sp.w / 2) + jx,
     Math.round(h / 2 - sp.h / 2),
     strong
-      ? { [ROLE.pale]: pi('bone', 5), [ROLE.rim]: pi('bone', 7), [ROLE.fold]: pi('bone', 2), [ROLE.void]: pi('stone', 0), [ROLE.core]: pi('blood', 7) }
-      : { [ROLE.pale]: tint('teal', 40, 4), [ROLE.rim]: tint('teal', 60, 5), [ROLE.fold]: tint('teal', 14, 3), [ROLE.void]: SHADE[5]!, [ROLE.core]: pi('blood', 5) },
+      ? VISAGE_ROLES
+      : { [ROLE.pale]: tint('teal', 40, 4), [ROLE.rim]: tint('teal', 60, 5), [ROLE.fold]: tint('teal', 14, 3), [ROLE.body]: SHADE[3]!, [ROLE.void]: SHADE[5]!, [ROLE.core]: pi('gold', 5), [ROLE.eye]: pi('blood', 4) },
     { amount: strong ? (p < 0.1 ? 0.6 : 1) : 0.5 * (1 - (p - 0.55) / 0.45) + 0.1, phase: fx.step & 1 },
   );
   if (!fx.still && p < 0.6) f.shiftRows((y) => (noise3(y >> 1, fx.step, seed + 262) < 0.12 ? Math.round((noise3(y >> 1, fx.step, 263) - 0.5) * 16) : 0));

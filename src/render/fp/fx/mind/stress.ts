@@ -9,43 +9,56 @@ import { DOWN1, DRAIN, LUM, SAME, SHADE, SHADE_KEEP, UP1, UP2, pi, tint } from '
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-/** The heartbeat's flush: only what the vignette has already darkened turns to blood; lights keep their own colour. */
-const FLUSH = (() => {
-  const red = tint('blood', 6, 5);
-  const t = new Uint8Array(red.length);
-  for (let i = 0; i < t.length; i++) t[i] = LUM[i]! < 62 ? red[i]! : i;
+/**
+ * The stress tunnel: three steps into a solid dark mass (dim → bruise-violet dark → ink), each with a narrow
+ * dithered edge. Stress is darkness, never red: red on screen always means blood.
+ */
+const TUNNEL: readonly Uint8Array[] = (() => {
+  const bruise = tint('violet', 0, 1);
+  const t2 = new Uint8Array(SAME.length);
+  const t3 = new Uint8Array(SAME.length);
+  for (let i = 0; i < t2.length; i++) {
+    t2[i] = bruise[SHADE[6]![i]!]!;
+    t3[i] = pi('stone', 0);
+  }
+  return [SAME, SHADE[3]!, t2, t3];
+})();
+/** On the beat the bruise-dark ring shows a step lighter (blood behind the eyes, seen as violet, not red). */
+const THROB = (() => {
+  const v = tint('violet', 10, 2);
+  const t = new Uint8Array(v.length);
+  for (let i = 0; i < t.length; i++) t[i] = LUM[i]! < 40 ? v[i]! : i;
   return t;
 })();
 
 /**
- * Stress: the view closes in (a stepped, dithered vignette that tightens with stress), colour drains from the
- * edges inward, bright edges split into a red and a cold fringe, and all of it throbs with the heart.
+ * Stress: the view closes in. A dark tunnel with an organic, lobed edge tightens as stress climbs and squeezes
+ * on every heartbeat; colour drains from the outer ring inward (weak hues first); bright edges split into a
+ * violet and a teal fringe (a palette-safe chromatic jitter), wider on the beat.
  */
 export function stressFx(fx: Fx): void {
   const { f, w, h } = fx;
   const s = fx.s * fx.k;
   if (s < 0.18) return;
   const beat = fx.still ? 0 : fx.beat;
-  const shape = { cx: w / 2, cy: h / 2, rx: w / 2, ry: (h / 2) * 1.15, ragged: 0.05 + 0.03 * s };
+  const shape = { cx: w / 2, cy: h / 2, rx: w / 2, ry: (h / 2) * 1.15, ragged: 0.2 + 0.05 * s };
+  const squeeze = fx.on('stress_heartbeat') ? beat * 0.06 * Math.min(1.5, s) : 0;
+  // where the dark begins: only the far corners at stress 40, most of the view at 200
+  const r0 = 1.3 - 0.42 * s - squeeze;
   if (fx.on('stress_desaturate') && s > 0.3) {
     // weak colours go first, blood and flame last: three steps, each with a narrow dithered edge
-    const r0 = 0.95 - 0.42 * s;
     const top = Math.min(3, 0.75 + (s - 0.3) * 2.6);
-    f.radial(shape, (d) => clamp01((d - r0) * 1.5) * top, DRAIN);
+    f.radial({ ...shape, ragged: 0.08 }, (d) => clamp01((d - r0 + 0.42) * 2.6) * top, DRAIN);
   }
   if (fx.on('stress_jitter') && s >= 0.7) {
-    f.fringe(tint('blood', 0, 6), tint('teal'), (s - 0.55) * (0.9 + beat * 1.8), 58);
+    f.fringe(tint('violet', 6, 5), tint('teal', 0, 5), (s - 0.55) * (0.9 + beat * 1.8), 58);
   }
-  const squeeze = fx.on('stress_heartbeat') ? beat * 0.07 * Math.min(1.5, s) : 0;
-  const r0 = 1.08 - 0.33 * s - squeeze;
   if (fx.on('stress_vignette')) {
-    const depth = 1.6 + 2.3 * s;
-    f.radial(shape, (d) => ((d - r0) / 0.5) * depth);
+    // dim → bruise → ink within about 30 px, then a solid mass
+    f.radial(shape, (d) => (d - r0) * (9 - 1.5 * Math.min(2, s)), TUNNEL);
   }
-  if (fx.on('stress_heartbeat') && beat > 0.08 && s >= 0.6) {
-    // the pulse shows as blood behind the eyes: the dark of the vignette flushes red on the beat
-    const edge = r0 + 0.24 - 0.1 * beat * Math.min(1, s - 0.35);
-    f.radial(shape, (d) => (d - edge) * 9, [SAME, FLUSH]);
+  if (fx.on('stress_heartbeat') && beat > 0.3 && s >= 0.6) {
+    f.radial(shape, (d) => (d < r0 + 0.34 ? (d - r0 - 0.1) * 12 : 0), [SAME, THROB]);
   }
 }
 

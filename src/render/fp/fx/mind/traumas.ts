@@ -230,7 +230,7 @@ function nightTerrors(fx: Fx): void {
       sp,
       Math.round(w / 2 - sp.w / 2) + jx,
       Math.round(h / 2 - sp.h / 2) + 4,
-      { [ROLE.pale]: pi('bone', 3), [ROLE.rim]: pi('bone', 5), [ROLE.fold]: pi('bone', 1), [ROLE.void]: pi('stone', 0), [ROLE.core]: pi('blood', 7) },
+      { [ROLE.pale]: pi('bone', 2), [ROLE.rim]: pi('bone', 4), [ROLE.fold]: pi('bone', 0), [ROLE.body]: pi('stone', 1), [ROLE.void]: pi('stone', 0), [ROLE.core]: pi('gold', 6), [ROLE.eye]: pi('blood', 5) },
       { amount: spike < 0.16 || spike > 0.44 ? 0.5 : 1, phase: fx.step & 1 },
     );
   }

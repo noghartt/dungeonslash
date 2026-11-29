@@ -698,12 +698,109 @@ export function visage(h: number, jaw = 0): IndexSprite {
     }
     // the lower edge of every bone form turns to shadow
     rim(b, [0, 1], (c) => (c === C_PALE ? C_FOLD : c));
-    // pin-points far back in the sockets
-    const pr = Math.max(1, Math.round(w * 0.022));
-    b.fillRect(Math.round(X(0.3)), Math.round(Y(0.46)), pr, pr, C_CORE);
-    b.fillRect(Math.round(X(0.7)) - pr, Math.round(Y(0.46)), pr, pr, C_CORE);
+    // the far side and the under-planes go to cold shadow: the right flank of the cranium, under the cheekbones, the jaw's underside
+    for (let y = 0; y < b.h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (b.get(x, y) !== C_FOLD) continue;
+        const nx = (x - X(0.5)) / (w * 0.5);
+        const bay = ((x + y * 2) & 3) * 0.05;
+        if (nx > 0.62 - bay || y > Y(0.93 + drop) - bay * 20) b.set(x, y, C_BODY);
+      }
+    }
+    // age: pits in the bone, hairline cracks from the sockets and the nose, stains run down from the sockets
+    for (let i = 0; i < Math.round(w * 0.9); i++) {
+      const x = Math.round(r.range(0.06, 0.94) * w);
+      const y = Math.round(r.range(0.04, 0.76) * h);
+      const c = b.get(x, y);
+      if (c === C_PALE) {
+        b.set(x, y, C_FOLD);
+        if (i % 3 === 0) b.set(x + 1, y, C_FOLD);
+        if (i % 5 === 0) b.set(x, y + 1, C_FOLD);
+      } else if (c === C_RIM && i % 2) b.set(x, y, C_PALE);
+    }
+    const hair = (x0: number, y0: number, ang: number, len: number): void => {
+      let x = x0;
+      let y = y0;
+      for (let i = 0; i < len; i++) {
+        const c = b.get(Math.round(x), Math.round(y));
+        if (c === C_PALE || c === C_RIM || c === C_FOLD) b.set(Math.round(x), Math.round(y), c === C_FOLD ? C_VOID : C_FOLD);
+        ang += r.range(-0.5, 0.5);
+        x += Math.cos(ang);
+        y += Math.sin(ang);
+      }
+    };
+    hair(X(0.2), Y(0.36), -2.4, h * 0.12);
+    hair(X(0.8), Y(0.38), -0.6, h * 0.1);
+    hair(X(0.3), Y(0.58), 1.9, h * 0.11);
+    hair(X(0.72), Y(0.58), 1.2, h * 0.1);
+    hair(X(0.5), Y(0.69), 1.57, h * 0.07);
+    hair(X(0.38), Y(0.12), 0.4, h * 0.14);
+    for (const sx of [0.24, 0.3, 0.35, 0.66, 0.71, 0.77]) {
+      const len = h * r.range(0.04, 0.1);
+      for (let d = 0; d < len; d++) {
+        const x = Math.round(X(sx) + Math.sin(d / 5) * 0.8);
+        const y = Math.round(Y(0.575) + d);
+        if (b.get(x, y) === C_PALE || b.get(x, y) === C_RIM) b.set(x, y, C_FOLD);
+      }
+    }
+    // chipped teeth: corners broken off the tips, hairlines up the crowns
+    for (let i = 0; i < teeth; i++) {
+      const tx0 = Math.round(mx0 + i * tw + 0.5);
+      const tww = Math.max(1, Math.round(tw - 1));
+      if (r.chance(0.6)) {
+        const cornerX = r.chance(0.5) ? tx0 : tx0 + tww - 1;
+        for (let d = 0; d < Math.max(1, Math.round(h * 0.014)); d++) {
+          // find the tip of this upper tooth and bite into it
+          for (let y = Math.round(Y(0.765) + h * 0.075); y > Y(0.765); y--) {
+            if (b.get(cornerX, y) === C_PALE || b.get(cornerX, y) === C_RIM || b.get(cornerX, y) === C_FOLD) {
+              b.set(cornerX, y, C_VOID);
+              break;
+            }
+          }
+        }
+      }
+      if (r.chance(0.35)) b.vline(tx0 + (tww >> 1), Math.round(Y(0.77)), Math.round(Y(0.795)), C_FOLD);
+    }
+    // an ember far back in each socket: a single hot pixel and its dimmer neighbour
+    const ex = [Math.round(X(0.31)), Math.round(X(0.69))];
+    for (const x of ex) {
+      b.set(x, Math.round(Y(0.47)), C_CORE);
+      b.set(x + 1, Math.round(Y(0.47)), C_EYE);
+      if (h > 160) b.set(x, Math.round(Y(0.47)) + 1, C_EYE);
+    }
+    // it comes out of the dark: the outer few pixels of the silhouette break up
+    feather(b, Math.max(3, Math.round(h * 0.045)));
     return b;
   });
+}
+
+/** Break up the outer `width` pixels of a sprite's silhouette with an ordered dither (it emerges from the dark). */
+function feather(b: PixelBuffer, width: number): void {
+  const { w, h } = b;
+  const dist = new Uint8Array(w * h);
+  // city-block distance to the nearest clear pixel, two sweeps
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const k = y * w + x;
+      if (b.data[k]! >>> 24 === 0) dist[k] = 0;
+      else dist[k] = Math.min(width + 1, 1 + Math.min(x > 0 ? dist[k - 1]! : 0, y > 0 ? dist[k - w]! : 0));
+    }
+  }
+  for (let y = h - 1; y >= 0; y--) {
+    for (let x = w - 1; x >= 0; x--) {
+      const k = y * w + x;
+      if (dist[k] === 0) continue;
+      dist[k] = Math.min(dist[k]!, 1 + Math.min(x + 1 < w ? dist[k + 1]! : 0, y + 1 < h ? dist[k + w]! : 0));
+    }
+  }
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const d = dist[y * w + x]!;
+      if (d === 0 || d > width) continue;
+      if (BAY[((y & 3) << 2) | (x & 3)]! >= (d / (width + 1)) * 16) b.data[y * w + x] = 0;
+    }
+  }
 }
 
 /**

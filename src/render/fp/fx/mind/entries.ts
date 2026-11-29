@@ -9,6 +9,7 @@ import { PAL } from '../../../pixel/palette';
 import { FP_H, FP_W } from '../../types';
 import { ROLE, crawler, executioner, eyePair, hanged, mourner, phantomArm, reacher, rune, visage, watcher, RUNE_COUNT, RUNE_H, RUNE_W, type EyeHue } from './art';
 import { blitRoles, GHOST_ROLES, SHADOW_ROLES } from './apparitions';
+import { VISAGE_ROLES } from './stingers';
 import type { Fx } from './ctx';
 import { mindFrame } from './frame';
 import { MIND_FX, MIND_STINGER_MS, MIND_STINGERS, type MindFxLight, type MindFxState, type MindStingerId } from './index';
@@ -276,7 +277,7 @@ function apparitionSheet(tMs: number): PixelBuffer {
   }
   for (let j = 0; j < 2; j++) {
     const vs = visage(150, j);
-    blitRoles(fx, vs, 392 + j * 124, 390, { [ROLE.pale]: pi('bone', 5), [ROLE.rim]: pi('bone', 7), [ROLE.fold]: pi('bone', 2), [ROLE.void]: pi('stone', 0), [ROLE.core]: pi('blood', 7) });
+    blitRoles(fx, vs, 392 + j * 124, 390, VISAGE_ROLES);
   }
   // the runes
   for (let n = 0; n < RUNE_COUNT; n++) {

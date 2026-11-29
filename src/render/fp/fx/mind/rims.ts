@@ -38,7 +38,7 @@ function rimField(w: number, h: number, seed: number): RimField {
   // drips: from the top rim, and a few short ones clinging under the side rims
   const drip = new Float32Array(w);
   for (let x = r.int(2, 9); x < w - 3; ) {
-    const len = r.chance(0.3) ? r.range(30, 74) : r.range(6, 24);
+    const len = r.chance(0.3) ? r.range(18, 27) : r.range(5, 15);
     const half = len > 30 ? r.range(1.6, 2.6) : r.range(1, 2);
     for (let dx = -Math.ceil(half) - 1; dx <= Math.ceil(half) + 1; dx++) {
       const xx = x + dx;
