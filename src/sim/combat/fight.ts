@@ -9,7 +9,8 @@ import type { CreaturePartId, LightBand } from '../../data/ids';
 import { findEnemy } from '../../data/enemies';
 import { HERO_COMBATANT_ID } from '../types';
 import type { CombatEvent, CombatState, Combatant, CombatantPart, EnemyDef, GenContext, Hero, IdSource, StatusInstance } from '../types';
-import { ESCALATION_STEP, ESCALATION_TURN } from './tuning';
+import { ESCALATION_START, ESCALATION_STEP } from './tuning';
+import type { FightKind } from './tuning';
 
 export interface Fight {
   state: CombatState;
@@ -49,15 +50,28 @@ export function makeFight(state: CombatState, hero: Hero, ids: IdSource): Fight 
   return { state, hero, ids, gen: { rng: state.rng, ids }, rng: rngOf(state.rng), out: [], heroDirty: false, triggerDepth: 0, tempo: 0 };
 }
 
+/** The kind of a fight: the highest tier among the enemies it began with (summons do not change it). */
+export function fightKind(state: CombatState): FightKind {
+  let kind: FightKind = 'standard';
+  for (const c of state.combatants) {
+    if (c.side !== 'enemy' || c.kind !== 'enemy') continue;
+    if (c.tier === 'boss') return 'boss';
+    if (c.tier === 'elite') kind = 'elite';
+  }
+  return kind;
+}
+
 /**
- * R5, "the dark loses patience": how far the fight has escalated. `steps` hero turns past the threshold raise
- * every packet of HP damage by `damageBonus` (0.1 per step); while `active`, creatures do not heal and `regen`
- * does nothing. Derived from the hero's completed turns, so a resumed fight computes the same.
+ * R5, "the dark loses patience": how far the fight has escalated. From the hero's `startsAtTurn`-th own turn
+ * (`ESCALATION_START` for the fight's kind) every hero turn adds a step of `ESCALATION_STEP` to every packet of HP
+ * damage; while `active`, creatures do not heal and `regen` does nothing. Derived from the hero's completed
+ * turns and the combatants, so a resumed fight computes the same.
  */
-export function escalationOf(state: CombatState): { active: boolean; steps: number; damageBonus: number } {
+export function escalationOf(state: CombatState): { active: boolean; steps: number; damageBonus: number; startsAtTurn: number } {
   const hero = state.combatants[0];
-  const steps = Math.max(0, (hero?.turns ?? 0) - (ESCALATION_TURN - 2));
-  return { active: steps > 0, steps, damageBonus: Math.round(steps * ESCALATION_STEP * 100) / 100 };
+  const startsAtTurn = ESCALATION_START[fightKind(state)];
+  const steps = Math.max(0, (hero?.turns ?? 0) - (startsAtTurn - 2));
+  return { active: steps > 0, steps, damageBonus: Math.round(steps * ESCALATION_STEP * 100) / 100, startsAtTurn };
 }
 
 /** `statusExpired` for a status instance (with the severity of a bleed, so two bleeds can be told apart). */

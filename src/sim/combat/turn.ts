@@ -161,7 +161,7 @@ function tickStatuses(f: Fight, c: Combatant, present: readonly StatusInstance[]
     } else if (def.tickHeal && amount > 0) {
       emit(f, { type: 'statusTicked', target: c.id, status: s.status, stacks: s.stacks, durationLeft: s.duration });
       // R5: nothing regenerates once the dark has lost patience.
-      if (!escalationOf(f.state).active) heal(f, c, amount, 'status');
+      if (isHero(c) || !escalationOf(f.state).active) heal(f, c, amount, 'status');
     } else if (s.status === 'shocked') {
       if (roll(f, Math.max(0, Math.min(100, s.potency)) / 100)) {
         emit(f, { type: 'statusTicked', target: c.id, status: s.status, stacks: s.stacks, durationLeft: s.duration });
@@ -288,7 +288,7 @@ function takeTurn(f: Fight, c: Combatant): void {
       say(f, 'info', P.ESCALATION.begin);
       // Regeneration stops: what was knitting ends here, visibly (and none takes hold from now on).
       for (const x of state.combatants) {
-        if (!x.alive) continue;
+        if (!x.alive || isHero(x)) continue;
         for (const st of x.statuses) if (st.status === 'regen') emitExpired(f, x, st, 'time');
         x.statuses = x.statuses.filter((st) => st.status !== 'regen');
       }

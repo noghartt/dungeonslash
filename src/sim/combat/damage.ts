@@ -8,7 +8,7 @@ import type { BodyPartId, CreaturePartId, DamageType, ElementalDamageType, PartR
 import { ATB_GAUGE_MAX } from '../types';
 import type { Attributes, CombatEventOf, Combatant, CombatantPart, DeathCause, GoreIntensity, SkillDef, StressReason, Wound } from '../types';
 import { closeRanks, refreshHero, syncHeroBody } from './create';
-import { defOf, emit, emitExpired, escalationOf, hpPct, isHero, living, partOf, roll, sumHp, trunkOf } from './fight';
+import { defOf, emit, emitExpired, escalationOf, fightKind, hpPct, isHero, living, partOf, roll, sumHp, trunkOf } from './fight';
 import type { Fight } from './fight';
 import { afflictionDef, damageHeroPart, healHero, heroHeartAttack, stressAfterHeroResist, stressHero, virtueDef } from './peers';
 import * as P from './prose';
@@ -24,6 +24,8 @@ import {
   GIB_SHARE,
   MIN_DAMAGE_MULT,
   PER_HEAD_WEIGHT,
+  ESCALATION_DOOR_STEP,
+  FIGHT_STRESS_BUDGET,
   SEVER,
   STRESS,
   STRESS_CAP_PER_ENEMY,
@@ -473,6 +475,8 @@ function hurtHero(f: Fight, spec: DamageSpec, amount: number, mitigated: number)
   const part = spec.part.id as BodyPartId;
   const wasOnDoor = hero.body.deathsDoor;
   const hpBefore = c.hp;
+  // R5: the Door grows heavier with every step of the escalation.
+  const doorResist = effStat(f.state, c, 'deathblowResist') - ESCALATION_DOOR_STEP * escalationOf(f.state).steps;
   const res = damageHeroPart(
     hero,
     part,
@@ -481,7 +485,7 @@ function hurtHero(f: Fight, spec: DamageSpec, amount: number, mitigated: number)
       maxHp: c.stats.maxHp,
       damageType: spec.damageType,
       injuryResist: effStat(f.state, c, 'injuryResist'),
-      deathblowResist: effStat(f.state, c, 'deathblowResist'),
+      deathblowResist: doorResist,
       severChance: spec.severChance ?? 0,
       cannotBeSevered: hasRule(c, 'iron_flesh'),
       crit: spec.crit,
@@ -523,11 +527,11 @@ function hurtHero(f: Fight, spec: DamageSpec, amount: number, mitigated: number)
     return { dealt: total, killed: true };
   }
   if (res.deathblowResisted === true) {
-    emit(f, { type: 'deathblowResisted', target: c.id, chance: clamp(effStat(f.state, c, 'deathblowResist'), 0, 95) });
+    emit(f, { type: 'deathblowResisted', target: c.id, chance: clamp(doorResist, 0, 95) });
     say(f, 'death', P.DEATHS_DOOR.resisted);
   }
   if (!wasOnDoor && hero.body.deathsDoor && c.alive) {
-    stressHeroBy(f, STRESS.deathsDoor, 'wound');
+    stressHeroBy(f, STRESS.deathsDoor, 'deathsDoor');
     if (c.alive) fireTriggers(f, c, 'deathsDoor');
   }
   if (f.heroDirty && c.alive) refreshHero(f);
@@ -548,12 +552,19 @@ export function stressHeroBy(f: Fight, amount: number, reason: StressReason, act
   // The measure is the stress that actually LANDS — after the hero's resistance (a vulnerable mind fills the
   // measure sooner, it does not overflow it) and before what the landing sets off (a virtue's relief or a heart
   // attack's reset lower the mind, not the enemy's count).
-  const capped = value > 0 && actor && actor.side !== c.side && f.state.tally ? actor : undefined;
-  if (capped && f.state.tally) {
-    const dealt = f.state.tally.stressBy?.[capped.id] ?? 0;
-    const landing = Math.min(stressAfterHeroResist(value, resist), Math.max(0, STRESS_CAP_PER_ENEMY[capped.tier] - dealt));
+  // And one FIGHT only so much, from every source together (`FIGHT_STRESS_BUDGET`): wounds, Death's Door and the
+  // dark count here too, measured the same way.
+  const tally = f.state.tally;
+  if (value > 0 && tally) {
+    const capped = actor && actor.side !== c.side ? actor : undefined;
+    const dealt = capped ? (tally.stressBy?.[capped.id] ?? 0) : 0;
+    const total = tally.stressTotal ?? 0;
+    let landing = Math.min(stressAfterHeroResist(value, resist), Math.max(0, FIGHT_STRESS_BUDGET[fightKind(f.state)] - total));
+    if (capped) landing = Math.min(landing, Math.max(0, STRESS_CAP_PER_ENEMY[capped.tier] - dealt));
     if (landing <= 0) return;
-    (f.state.tally.stressBy ??= {})[capped.id] = dealt + Math.min(landing, Math.max(0, STRESS_MAX - mind.stress));
+    const counted = Math.min(landing, Math.max(0, STRESS_MAX - mind.stress));
+    tally.stressTotal = total + counted;
+    if (capped) (tally.stressBy ??= {})[capped.id] = dealt + counted;
     // Already resisted: hand sim/body the final amount.
     value = landing;
     resist = 0;
@@ -562,7 +573,12 @@ export function stressHeroBy(f: Fight, amount: number, reason: StressReason, act
   const hadVirtue = mind.virtue;
   const res = stressHero(f.hero, value, { attributes: c.attributes ?? defaultAttributes(), rules: c.rules }, resist, reason, f.state.rng);
   c.stress = mind.stress;
-  if (res.delta !== 0) emit(f, { type: 'stress', target: c.id, delta: res.delta, stress: res.stress, reason });
+  if (res.delta !== 0) {
+    const ev: CombatEventOf<'stress'> = { type: 'stress', target: c.id, delta: res.delta, stress: res.stress, reason };
+    // contract-11: who did it, when someone did (the attacker, the creature whose sight is the horror).
+    if (actor && actor !== c) ev.actor = actor.id;
+    emit(f, ev);
+  }
   if (res.resolve) {
     emit(f, { type: 'resolveTest', target: c.id, virtueChance: res.resolve.virtueChance });
     say(f, 'stress', P.RESOLVE.test);

@@ -103,13 +103,29 @@ export const STRESS = {
   critDealt: -1,
 } as const;
 
+/** What a fight is, by the highest tier that stood in it at the start: sets its patience and its stress budget. */
+export type FightKind = 'standard' | 'elite' | 'boss';
+
 /**
- * R5 (ruling #709), "the dark loses patience": from the hero's `ESCALATION_TURN`-th own turn every packet of HP
- * damage, from either side, is raised by `ESCALATION_STEP` per hero turn since (turn 20: +10%, turn 21: +20%…),
- * creatures no longer heal and `regen` does nothing. A fight that cannot be won or lost ends anyway.
+ * R5 (rulings #709, #939), "the dark loses patience": from the hero's `ESCALATION_START[kind]`-th own turn every
+ * packet of HP damage, from either side, is raised by `ESCALATION_STEP` per hero turn since; creatures no longer
+ * heal and `regen` ends. The starts are measured, not round numbers: the hero turn that three in four
+ * intended-tier fights of the kind never reach (p75 of the reference table: 8 / 16 / 19), plus one. A fight that
+ * cannot be won or lost ends anyway, and a long one is decided before it becomes a vigil.
  */
-export const ESCALATION_TURN = 20;
-export const ESCALATION_STEP = 0.1;
+export const ESCALATION_START: Record<FightKind, number> = { standard: 10, elite: 13, boss: 15 };
+export const ESCALATION_STEP = 0.25;
+/**
+ * While the dark has lost patience, a hero at Death's Door loses this many points of `deathblowResist` per step:
+ * a long fight is decided at the Door too, not held open by one lucky roll after another.
+ */
+export const ESCALATION_DOOR_STEP = 10;
+/**
+ * The most stress ONE FIGHT can put on the hero, from every source together (dread, wounds, Death's Door,
+ * darkness, afflictions; ruling #939). 200 is a heart attack: a hero dies of fear only if he walked in already
+ * frayed. Counted in `tally.stressTotal` as the stress that lands (after resistance, before a virtue's relief).
+ */
+export const FIGHT_STRESS_BUDGET: Record<FightKind, number> = { standard: 60, elite: 80, boss: 100 };
 /** R5: a hero on one useless leg still runs, at this share of the chance; on none he does not. */
 export const ONE_LEG_FLEE_FACTOR = 1 / 3;
 /**
