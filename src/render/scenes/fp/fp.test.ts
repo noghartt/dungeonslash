@@ -11,7 +11,7 @@ import { FP_ENEMY_IDS } from '../../fp/actors';
 import { FP_FOCAL, RANK_DIST } from '../../fp/types';
 import { billboardOf, enemyBlood, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemySprite, partAnchor } from './actors';
 import { addHeroLight, applyMind, darknessEdges, edgePulse, mindSway } from './common';
-import { EffectLayer } from './effects';
+import { EffectLayer, flightMs, hitEffect, spellEffect, statusEffect } from './effects';
 import { GAME_H, GAME_HORIZON, GAME_W, GameFrame, handOffset } from './frame';
 import { bodyLurch, drawHero, handPlace, heroAnimOf, heroClip, heroFrames, heroLookOf } from './hero';
 import { placeCamera, placeFog, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from './place';
@@ -57,7 +57,8 @@ describe('places', () => {
         if (roomType === 'combat' || roomType === 'elite' || roomType === 'boss') {
           const cam = placeCamera(p);
           for (const b of st.sprites) {
-            if ((b.z ?? 0) > 0.6 || b.alpha !== undefined) continue; // hanging things and fog wisps
+            if ((b.z ?? 0) > 0.45 || b.alpha !== undefined) continue; // hanging things and fog wisps
+            if (Math.max(b.sprite.ox, b.sprite.buf.w - b.sprite.ox) / b.sprite.pxPerUnit >= 1.2) continue; // an arch across the hall
             const ahead = b.x - cam.x;
             const side = Math.abs(b.y - cam.y);
             expect(ahead < 5.2 && side < 0.95, `${dungeon}/${roomType}: a prop at ${b.x.toFixed(2)},${b.y.toFixed(2)}`).toBe(false);
@@ -73,13 +74,19 @@ describe('places', () => {
     }
   });
 
-  it('the same spec gives the same staging; another seed another hall', () => {
+  it('the same spec gives the same staging; room types differ', () => {
     const a = stagePlace(spec(), 70, 500);
     const b = stagePlace(spec(), 70, 500);
     expect(b.sprites.length).toBe(a.sprites.length);
     expect(b.lights).toEqual(a.lights);
-    expect(placeMap(spec({ seed: 12 }))).not.toBe(placeMap(spec({ seed: 11 })));
+    expect(placeMap(spec({ roomType: 'treasure' }))).not.toBe(placeMap(spec()));
+    expect(placeMap(spec({ dungeon: 'crimson_cathedral' }))).not.toBe(placeMap(spec()));
     expect(placeKey(spec({ opened: true }))).not.toBe(placeKey(spec()));
+  });
+
+  it("the atlas's stand-in hero light is not in the stage (the scene adds the hero's own)", () => {
+    const st = stagePlace(spec(), 70, 0);
+    for (const l of st.lights) expect(Math.hypot(l.x - st.camera.x, l.y - st.camera.y)).toBeGreaterThan(0.5);
   });
 
   it('the light band puts fixtures out', () => {
@@ -314,26 +321,60 @@ describe('effects', () => {
   it('play for their time in world space, light the room and end', () => {
     const fx = new EffectLayer();
     const at = { x: 3, y: 3.5, z: 0.6 };
-    fx.add({ kind: 'hit', element: 'slash', at, t0: 100 });
-    fx.add({ kind: 'bolt', element: 'fire', at, from: { x: 1.6, y: 3.7, z: 0.4 }, t0: 100, ms: 500 });
+    fx.add({ id: hitEffect('slash', false), at, t0: 100 });
+    fx.add({ id: 'ember_volley', at, from: { x: 1.6, y: 3.7, z: 0.4 }, t0: 100 });
     const before = stagePlace(spec(), 60, 0);
-    const n = { points: before.points.length, lights: before.lights.length };
+    const n = { sprites: before.sprites.length, lights: before.lights.length };
     fx.stage(before, 50); // not started yet
-    expect(before.points.length).toBe(n.points);
+    expect(before.sprites.length).toBe(n.sprites);
     const during = stagePlace(spec(), 60, 0);
-    fx.stage(during, 200);
-    expect(during.points.length).toBeGreaterThan(n.points);
+    fx.stage(during, 300);
+    expect(during.sprites.length).toBeGreaterThan(n.sprites);
     expect(during.lights.length).toBe(n.lights + 2);
-    // every point is in front of the camera and projects into the frame's neighbourhood
-    for (const p of during.points.slice(n.points)) {
-      const s = project(p.x, p.y, p.z, during.camera);
-      expect(s).not.toBeNull();
-    }
+    // the bolt is on its way: between the hand and the target
+    const bolt = during.lights[during.lights.length - 1]!;
+    expect(bolt.x).toBeGreaterThan(1.6);
+    expect(bolt.x).toBeLessThan(3);
+    expect(project(bolt.x, bolt.y, bolt.z, during.camera)).not.toBeNull();
     expect(fx.count).toBe(2);
     const after = stagePlace(spec(), 60, 0);
     fx.stage(after, 5000);
-    expect(after.points.length).toBe(n.points);
+    expect(after.sprites.length).toBe(n.sprites);
     expect(fx.count).toBe(0);
+  });
+
+  it('auras last while they are named each frame; screen effects draw at the edges and end', () => {
+    const fx = new EffectLayer();
+    const at = { x: 3, y: 3.5, z: 0.5 };
+    fx.beginAuras();
+    fx.keepAura('e1:burn', statusEffect('burn').aura!, at);
+    fx.endAuras();
+    const st = stagePlace(spec(), 60, 0);
+    const n = st.sprites.length;
+    fx.stage(st, 0, 400);
+    expect(st.sprites.length).toBeGreaterThan(n);
+    fx.beginAuras();
+    fx.endAuras();
+    expect(fx.count).toBe(0);
+
+    const frame = new PixelBuffer(GAME_W, GAME_H).clear(PAL.stone[2]!);
+    fx.drawScreen(frame, 100, ['bleed']);
+    let edge = 0;
+    let middle = 0;
+    for (let y = 0; y < GAME_H; y++) for (let x = 0; x < GAME_W; x++) if (frame.data[y * GAME_W + x] !== PAL.stone[2]) (Math.abs(x - GAME_W / 2) > GAME_W * 0.3 ? edge++ : middle++);
+    expect(edge).toBeGreaterThan(20);
+    expect(middle).toBe(0);
+    for (let i = 0; i < frame.data.length; i += 13) expect(isOnPalette(frame.data[i]!)).toBe(true);
+  });
+
+  it('sim → effect ids: improvised blows land as what they are, spells fly or spread', () => {
+    expect(hitEffect('blunt', false, 'kick')).toBe('kick');
+    expect(hitEffect('slash', true, 'off_hand')).toBe('slash');
+    expect(hitEffect('fire', false)).toBe('pyre');
+    expect(spellEffect('ember_volley').projectile).toBe('ember_volley');
+    expect(flightMs('ember_volley')).toBeGreaterThan(0);
+    expect(spellEffect('consecrate').area).toBe('consecrate');
+    expect(flightMs('consecrate')).toBe(0);
   });
 });
 

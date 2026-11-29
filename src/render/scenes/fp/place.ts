@@ -3,19 +3,17 @@
  *
  * ADAPTER. The scenes ask `placeOf(state)` for a `PlaceSpec` and `stagePlace(spec, light, tMs, o)` for a `Stage`
  * (fp/scenes/kit) already framed for the game (640 × 360): map, camera, dressing, fixtures lit for the light band,
- * fog. They then add what is theirs: the hero's light, enemies, gore, effects. Behind it sit the room builders of
- * fp/env + fp/scenes (owner: env). Until its `stagePlace(biome, room, light, tMs, state)` atlas lands (board #10)
- * the halls below stand in: one hall per biome, dressed by room type and seed, with a prop-free lane down the
- * middle for the battle fan (RANK_DIST / RANK_LANE).
+ * fog. They then add what is theirs: the hero's light, enemies, gore, effects. Behind it sits the room atlas of
+ * fp/scenes/rooms-atlas.ts (owner: env): `stagePlace(biome, room, light, tMs, state)`, one diorama per room type
+ * and dungeon.
  */
 import { bossForDepth } from '../../../data/dungeons';
 import type { DungeonId, RoomType } from '../../../data/ids';
 import type { GameState } from '../../../sim/types';
-import { LIGHT, type RGB } from '../../pixel/light';
-import { hash3 } from '../../pixel/prng';
-import { FACING, FOG, buildFpMap, type FpCamera, type FpFog, type FpLightEx, type FpMap } from '../../fp/core';
-import { cathedralTex, ossuaryTex } from '../../fp/scenes/assets';
-import { Stage } from '../../fp/scenes/kit';
+import type { RGB } from '../../pixel/light';
+import type { FpCamera, FpFog, FpLightEx, FpMap } from '../../fp/core';
+import type { Stage } from '../../fp/scenes/kit';
+import { PLACE_BIOMES, PLACE_CAMERA, placeFog as atlasFog, stagePlace as atlasPlace, type PlaceBiome } from '../../fp/scenes/rooms-atlas';
 import { GAME_H, GAME_HORIZON, GAME_W } from './frame';
 
 export interface PlaceSpec {
@@ -75,156 +73,62 @@ export interface PlaceOptions {
   gore?: number;
 }
 
-/** Where the camera stands in a stand-in hall: in the doorway, looking east down the lane. */
-const HALL_CAMERA: FpCamera = { x: 1.3, y: 3.5, angle: FACING.e, horizon: GAME_HORIZON, cx: GAME_W / 2 };
+const biomeOf = (d: DungeonId): PlaceBiome => (PLACE_BIOMES as readonly string[]).includes(d) ? (d as PlaceBiome) : 'ossuary';
 
-const maps = new Map<string, FpMap>();
-const rnd = (seed: number, i: number, n: number): number => hash3(i, seed & 0xffff, (seed >>> 16) + 17) % n;
-
-function ossuaryHall(p: PlaceSpec): FpMap {
-  const key = `o|${p.seed}|${p.roomType}`;
-  let m = maps.get(key);
-  if (m) return m;
-  const t = ossuaryTex();
-  const faces = 'BLNB#LBN';
-  const wallRow = (k: number): string => `#${Array.from({ length: 8 }, (_, i) => faces[rnd(p.seed, i + k * 11, faces.length)]).join('')}#`;
-  const open = (k: number): string => {
-    const cells = Array.from({ length: 8 }, () => '.');
-    // a pier beyond the last rank, on some seeds
-    if (rnd(p.seed, 40 + k, 3) === 0) cells[5 + rnd(p.seed, 50 + k, 2)] = 'P';
-    return `#${cells.join('')}#`;
-  };
-  const mid = `#${'.'.repeat(3)}${rnd(p.seed, 60, 2) ? 'd' : '.'}${'.'.repeat(4)}${p.roomType === 'exit' ? 'G' : 'D'}`;
-  m = buildFpMap({
-    rows: ['##########', wallRow(1), open(1), mid, open(2), wallRow(2), '##########'],
-    legend: { '#': { wall: t.wall }, B: { wall: t.bones }, N: { wall: t.niche }, L: { wall: t.loculi }, P: { wall: t.pillar }, D: { wall: t.door }, G: { wall: t.gate }, d: { floor: t.floorAlt } },
-    floor: t.floor,
-    ceiling: t.ceiling,
-    wallHeight: t.wallHeight,
-  });
-  maps.set(key, m);
-  return m;
-}
-
-function cathedralHall(p: PlaceSpec): FpMap {
-  const key = `c|${p.seed}|${p.roomType}`;
-  let m = maps.get(key);
-  if (m) return m;
-  const t = cathedralTex();
-  const faces = 'WwBwHW';
-  const wallRow = (k: number): string => `#${Array.from({ length: 8 }, (_, i) => (i % 2 === 0 ? 'C' : faces[rnd(p.seed, i + k * 13, faces.length)])).join('')}#`;
-  m = buildFpMap({
-    rows: ['##########', wallRow(1), '#........#', '#cccccccc A', '#........#', wallRow(2), '##########'].map((r) => r.replace(' ', '')),
-    legend: { '#': { wall: t.wall }, w: { wall: t.wall }, W: { wall: t.window }, C: { wall: t.column }, B: { wall: t.banners }, H: { wall: t.hooks }, A: { wall: t.apse }, c: { floor: t.channel } },
-    floor: t.floor,
-    ceiling: t.ceiling,
-    wallHeight: t.wallHeight,
-  });
-  maps.set(key, m);
-  return m;
-}
-
-const biomeOf = (d: DungeonId): 'ossuary' | 'crimson_cathedral' => (d === 'crimson_cathedral' ? 'crimson_cathedral' : 'ossuary');
+/** Rooms where a fight is staged: the battle fan (RANK_DIST / RANK_LANE) needs the floor down the middle. */
+const FIGHT_ROOMS: ReadonlySet<RoomType> = new Set<RoomType>(['combat', 'elite', 'boss']);
+/** The lane the fan stands in: this far ahead of the camera, this far to either side of its axis (cells). */
+export const LANE = { ahead: 5.3, side: 0.95 } as const;
 
 /** Distance fog of the place. */
 export function placeFog(p: PlaceSpec): FpFog {
-  return FOG[biomeOf(p.dungeon)];
+  return atlasFog(biomeOf(p.dungeon));
 }
+
+/** Where the hero stands in a place and where they look, framed for the game. */
+export function placeCamera(_p: PlaceSpec): FpCamera {
+  return { ...PLACE_CAMERA, horizon: GAME_HORIZON, cx: GAME_W / 2 };
+}
+
+const maps = new Map<string, FpMap>();
 
 /** The map of the place (the gore world of a fight is built on it). */
 export function placeMap(p: PlaceSpec): FpMap {
-  return biomeOf(p.dungeon) === 'crimson_cathedral' ? cathedralHall(p) : ossuaryHall(p);
-}
-
-export function placeCamera(_p: PlaceSpec): FpCamera {
-  return HALL_CAMERA;
+  const key = `${biomeOf(p.dungeon)}|${p.roomType}`;
+  let m = maps.get(key);
+  if (!m) {
+    m = atlasPlace(biomeOf(p.dungeon), p.roomType, 50, 0).map;
+    maps.set(key, m);
+  }
+  return m;
 }
 
 /**
  * The place staged for one frame: dressing and fixtures for the light band, framed for the game. The hero's own
  * light, enemies, gore and effects are added by the scene.
+ *
+ * Two things the atlas does for its catalog frames are undone here, because in the game they are the scene's:
+ * its stand-in hero light (the scene adds the light of what the hero really carries), and, in rooms where a fight
+ * is staged, floor dressing that stands in the lane of the battle fan.
  */
-export function stagePlace(p: PlaceSpec, light: number, tMs: number, _o: PlaceOptions = {}): Stage {
-  const map = placeMap(p);
-  const st = new Stage(map, HALL_CAMERA, light, tMs).reframe(GAME_W, GAME_H, GAME_HORIZON);
-  const cathedral = biomeOf(p.dungeon) === 'crimson_cathedral';
-  const s = p.seed;
-  const far = 8.6;
-  const N = 2.12;
-  const S = 4.88;
-  if (cathedral) {
-    // candelabra between the columns, pews along the aisle beyond the ranks, banners from the vault
-    st.fixture('candelabra', 3.5, N + 0.25, 0, { seed: s % 7, index: 0, guttering: true });
-    st.fixture('candelabra', 5.5, S - 0.25, 0, { seed: (s % 5) + 2, index: 1 });
-    st.fixture('candelabra', 7.5, N + 0.25, 0, { seed: (s % 3) + 4, index: 0, noLight: true });
-    st.prop('pew', 6.9, S - 0.45);
-    st.prop('pew', 7.7, S - 0.45);
-    st.prop('censer', 4.4, 2.6, map.wallHeight - 0.2);
-    st.prop('banner', 6.2, N + 0.1, 2.6);
-    const moon: FpLightEx = { x: 5.5, y: 3.5, z: 2.4, radius: 5, color: LIGHT.moon, intensity: 0.7, falloff: 1.1, shadow: false };
-    st.lights.push(moon);
-    if (p.roomType === 'boss' || p.roomType === 'shrine') st.fixture('altar', far - 0.5, 3.5, 0, { seed: 3, index: 0, guttering: true, power: 1.2 });
-  } else {
-    st.sconce(3.0 + rnd(s, 1, 2), S + 0.03, 0.5, { seed: 5 });
-    st.sconce(5.0 + rnd(s, 2, 2), N - 0.03, 0.5, { seed: 3 });
-    st.sconce(far + 0.31, 2.5, 0.5, { seed: 7 });
-    st.fixture('candle_cluster', 7.6, N + 0.2, 0, { seed: (s % 6) + 1, index: 0, guttering: true });
-    st.fixture('candle_cluster', 6.6, S - 0.15, 0, { seed: (s % 4) + 3, index: 1 });
-    st.prop('bone_pile', 8.2, S - 0.3);
-    if (rnd(s, 3, 2)) st.prop('bone_pile', 7.4, N + 0.55, 0, { flipX: true });
-    st.prop('coffin_upright', 8.75, N + 0.4, 0, { seed: (s % 3) + 1 });
-    if (rnd(s, 4, 2)) st.prop('gibbet', 7.3, S - 0.5, map.wallHeight);
-    st.prop('chain', 4.2 + rnd(s, 5, 2), S - 0.3, map.wallHeight);
-    if (rnd(s, 6, 3) === 0) st.prop('coffin_lying', 6.0, N + 0.3, 0, { seed: 2 });
-    st.prop('skull', 2.6, S - 0.25, 0, { seed: (s % 4) + 1 });
+export function stagePlace(p: PlaceSpec, light: number, tMs: number, o: PlaceOptions = {}): Stage {
+  const st = atlasPlace(biomeOf(p.dungeon), p.roomType, light, tMs, { ...(o.heroColor ? { heroColor: o.heroColor } : {}), gore: o.gore ?? (p.cleared ? 0.5 : 0) });
+  // the atlas's hero light is the first light it pushes (none at light 0)
+  if (light > 0 && st.lights.length > 0 && (st.lights[0] as FpLightEx).shadow === false && st.lights[0]!.seed === 7) st.lights.shift();
+  st.reframe(GAME_W, GAME_H, GAME_HORIZON);
+  if (FIGHT_ROOMS.has(p.roomType)) {
+    const cam = st.camera;
+    const fx = Math.cos(cam.angle);
+    const fy = Math.sin(cam.angle);
+    for (let i = st.sprites.length - 1; i >= 0; i--) {
+      const b = st.sprites[i]!;
+      // fog wisps drift through; what hangs from the vault or spans the hall as an arch stays
+      if (b.alpha !== undefined || (b.z ?? 0) > 0.45) continue;
+      const ahead = (b.x - cam.x) * fx + (b.y - cam.y) * fy;
+      const side = Math.abs(-(b.x - cam.x) * fy + (b.y - cam.y) * fx);
+      const halfWidth = (Math.max(b.sprite.ox, b.sprite.buf.w - b.sprite.ox) / b.sprite.pxPerUnit) * (b.scale ?? 1);
+      if (ahead > 0.4 && ahead < LANE.ahead && side < LANE.side && halfWidth < 1.2) st.sprites.splice(i, 1);
+    }
   }
-
-  // what the room is for stands on the axis, three cells in (the fight rooms keep the lane free)
-  const cx = HALL_CAMERA.x + 2.6;
-  const cy = 3.5;
-  switch (p.roomType) {
-    case 'treasure':
-      st.prop(p.opened ? 'chest_open' : 'chest', cx, cy);
-      if (p.opened) {
-        const glow: FpLightEx = { x: cx - 0.1, y: cy, z: 0.5, radius: 2.2, color: [1.25, 0.98, 0.5], intensity: 1.1, flicker: 0.05, seed: 4, falloff: 1.5 };
-        st.lights.push(glow);
-        st.prop('coin_pile', cx - 0.42, cy + 0.5, 0, { seed: 2 });
-        st.prop('coin_pile', cx - 0.36, cy - 0.55, 0, { seed: 5 });
-        st.prop('chalice', cx - 0.45, cy + 0.2);
-      }
-      st.fixture('candle_cluster', cx + 0.1, cy - 0.7, 0, { seed: 3, index: 0, guttering: true });
-      st.fixture('candle_cluster', cx + 0.05, cy + 0.72, 0, { seed: 8, index: 1 });
-      break;
-    case 'shrine':
-      if (!cathedral) st.fixture('weeping_saint', cx + 0.2, cy, 0, { seed: 4, index: 0, guttering: true, power: p.used ? 0.5 : 0.9 });
-      st.prop('blood_bowl', cx - 0.5, cy + 0.45);
-      st.fixture('candle_cluster', cx - 0.2, cy - 0.65, 0, { seed: 4, index: 1, level: p.used ? 0 : undefined });
-      st.fixture('candle_cluster', cx - 0.15, cy + 0.85, 0, { seed: 6, index: 0 });
-      break;
-    case 'rest':
-      st.flame('campfire', cx - 0.4, cy - 0.1, 0, { seed: 5, pot: true, power: p.used ? 1.2 : 2.0, reach: 0.8, level: p.used ? 0.6 : 1 });
-      st.prop('bedroll', cx + 0.2, cy + 0.9);
-      st.prop('ration', cx - 0.3, cy + 0.55);
-      break;
-    case 'curio':
-    case 'event':
-      st.prop(p.used ? 'coffin_broken' : 'coffin_lying', cx + 0.1, cy, 0, { seed: (s % 3) + 1 });
-      st.fixture('candle_cluster', cx - 0.3, cy - 0.7, 0, { seed: 5, index: 0, guttering: true });
-      st.prop('skull', cx - 0.5, cy + 0.5, 0, { seed: 3 });
-      break;
-    case 'trap':
-      st.prop('hook_chain', cx, cy - 0.5, map.wallHeight, { seed: 2 });
-      st.prop('hook_chain', cx + 0.6, cy + 0.5, map.wallHeight, { seed: 4 });
-      if (p.sprung) st.prop('skull', cx - 0.2, cy + 0.2, 0, { seed: 6 });
-      break;
-    case 'merchant':
-      st.prop('chest', cx + 0.3, cy - 0.6);
-      st.fixture('candle_cluster', cx, cy + 0.6, 0, { seed: 2, index: 0, guttering: true, power: 1.2 });
-      st.prop('chalice', cx - 0.2, cy - 0.2);
-      break;
-    default:
-      break;
-  }
-  st.fog({ x0: 3.2, y0: 2.2, x1: 8.6, y1: 4.8 }, cathedral ? 4 : 5, 33 + (s % 9), { strength: 0.85 });
   return st;
 }

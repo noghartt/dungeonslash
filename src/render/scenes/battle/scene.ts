@@ -20,7 +20,7 @@ import { gameStore } from '../../../app/store';
 import { settings } from '../../../app/settings';
 import { combatCue, playCues } from '../../../audio/director';
 import { hashString } from '../../../core/rng';
-import type { DamageType, GoreLevel } from '../../../data/ids';
+import type { GoreLevel, StatusId } from '../../../data/ids';
 import type { CombatEvent, CombatState, CombatantId, Hero } from '../../../sim/types';
 import { fxForCombatEvent } from '../../fx';
 import type { EventLook } from '../../fx';
@@ -33,13 +33,13 @@ import { GoreWorld, type BloodKind } from '../../fp/fx';
 import { drawDamageNumber, type DamageKind } from '../../fp/hud/battle';
 import { inkText } from '../../fp/hud/widgets';
 import type { Stage as FpStage } from '../../fp/scenes/kit';
-import type { FpSprite } from '../../fp/types';
+import { RANK_DIST, type FpSprite } from '../../fp/types';
 import { createHeroActor, heroLook } from '../../sprites';
 import type { ActorAnim, AnimTiming } from '../../sprites';
 import type { Scene, SceneContext } from '../../stage';
 import { billboardOf, enemyBlood, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemyPxPerUnit, enemySprite, partAnchor, type EnemyBody, type EnemyPose } from '../fp/actors';
 import { addHeroLight, addMuzzleFlash, applyMind, darknessEdges, edgePulse, mindSway } from '../fp/common';
-import { EffectLayer, type EffectSpec } from '../fp/effects';
+import { EffectLayer, blockEffect, deathEffect, dodgeEffect, flightMs, healEffect, hitEffect, spellEffect, statusEffect, type EffectSpec, type World } from '../fp/effects';
 import { COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame } from '../fp/frame';
 import { bodyLurch, handPlace, heroAnimOf, heroClip, heroFrames, heroLookOf, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
 import { placeFog, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
@@ -641,7 +641,7 @@ export class BattleScene implements Scene, Stage {
   private float(f: Omit<Floater, 'born'>): void {
     // numbers that pop in the same place at the same moment step aside instead of overprinting
     let y = f.y;
-    for (const o of this.floaters) if (this.t - o.born < 240 && Math.abs(o.x - f.x) < 34 && Math.abs(o.y - y) < 11) y -= 12;
+    for (const o of this.floaters) if (this.t - o.born < 320 && Math.abs(o.x - f.x) < 40 && Math.abs(o.y - y) < 14) y -= o.big || f.big ? 16 : 12;
     this.floaters.push({ ...f, y, born: this.t });
     if (this.floaters.length > 24) this.floaters.splice(0, this.floaters.length - 24);
   }
@@ -746,7 +746,7 @@ export class BattleScene implements Scene, Stage {
       if (!at) continue;
       // words are read against dark stone: the ramp's light end
       const ramp = PAL[d.color as RampName] ?? PAL.bone;
-      const color = ramp[Math.max(0, ramp.length - (d.color === 'stone' || d.color === 'steel' ? 2 : 3))]!;
+      const color = d.color === 'stone' ? PAL.bone[5]! : ramp[Math.max(0, ramp.length - (d.color === 'steel' ? 2 : 3))]!;
       if (e.type === 'damage') {
         const kind: DamageKind = e.crit ? 'crit' : e.source === 'status' && e.damageType === 'slash' ? 'bleed' : (DAMAGE_KIND[e.damageType] ?? 'slash');
         this.float({ ...at, value: e.amount, kind, big: e.crit });
@@ -761,7 +761,7 @@ export class BattleScene implements Scene, Stage {
     if (IMPACT_EVENTS.has(e.type)) this.dirty = true;
   }
 
-  /** The world-space show of an event: gore, sparks, bolts, pulses. */
+  /** The world-space show of an event: gore, the fx layer's effects, pulses. */
   private show(e: CombatEvent, view: BattleView, batch: readonly CombatEvent[]): void {
     const gore = this.gore;
     const heroIs = (id: CombatantId | undefined): boolean => !!id && findCombatant(view, id)?.kind === 'hero';
@@ -775,12 +775,13 @@ export class BattleScene implements Scene, Stage {
           }
           break;
         }
-        if (!at || e.source === 'cost' || e.source === 'overflow') break;
-        const physical = e.damageType === 'slash' || e.damageType === 'pierce' || e.damageType === 'blunt';
-        if (e.source === 'status') this.effect({ kind: 'sparks', element: e.damageType === 'slash' ? 'blood' : (e.damageType as DamageType), at });
-        else this.effect({ kind: physical ? 'hit' : 'burst', element: e.damageType, at, heavy: e.crit });
+        // a status doing its work shows as its aura; a price paid is not a blow
+        if (!at || e.source === 'cost' || e.source === 'overflow' || e.source === 'status') break;
+        // @mech's improvised attacks land as what they are (a kick's dust, a bite)
+        const used = batch.find((b) => b.type === 'skillUsed' && b.actor === e.actor) as (CombatEvent & { bodyAnim?: string }) | undefined;
+        this.effect({ id: hitEffect(e.damageType, e.crit, used?.bodyAnim), at, scale: e.crit ? 1.25 : 1 });
         const a = this.actors.get(e.target);
-        if (a && !a.dead && a.pose !== 'hit' && e.source !== 'status') this.pose(a, 'hit');
+        if (a && !a.dead && a.pose !== 'hit') this.pose(a, 'hit');
         if (e.crit && heroIs(e.actor)) this.impact(110, 2);
         break;
       }
@@ -824,60 +825,101 @@ export class BattleScene implements Scene, Stage {
       }
       case 'death': {
         const c = findCombatant(view, e.target);
+        const a = this.actors.get(e.target);
         if (c && c.kind !== 'hero' && c.tier === 'boss') this.impact(220, 3);
+        // nothing is left to lie there: the figure comes apart out of its own pixels instead of fading
+        if (a && c && !c.corpse && a.vanish <= 0) {
+          const feet = this.camPoint(a);
+          this.effect({ id: deathEffect(c.tags), at: { x: feet.x, y: feet.y, z: 0 }, subject: this.spriteOf(a, c, 'hit') });
+          this.actors.delete(a.id);
+        }
+        break;
+      }
+      case 'dodge': {
+        const a = this.actors.get(e.target);
+        const c = findCombatant(view, e.target);
+        if (a && c) {
+          const feet = this.camPoint(a);
+          this.effect({ id: dodgeEffect(), at: { x: feet.x, y: feet.y, z: 0 }, subject: this.spriteOf(a, c, 'idle') });
+        }
         break;
       }
       case 'block':
       case 'riposte': {
-        const at = this.partPoint(view, e.target);
-        if (at) this.effect({ kind: 'sparks', element: 'steel', at, heavy: e.type === 'riposte' });
-        if (heroIs(e.target)) this.impact(0, 1);
-        break;
-      }
-      case 'heal': {
-        if (heroIs(e.target)) this.healAt = this.t;
-        else {
+        const id = e.type === 'riposte' ? 'parry' : blockEffect();
+        if (heroIs(e.target)) {
+          this.effects.screen(id, this.t);
+          this.impact(0, 1);
+        } else {
           const at = this.partPoint(view, e.target);
-          if (at) this.effect({ kind: 'motes', element: 'heal', at });
+          if (at) this.effect({ id, at });
         }
         break;
       }
-      case 'spellCast':
-      case 'skillUsed': {
-        // something flies: from the hand to each target, or from the creature at the eye
-        const anim = e.type === 'spellCast' ? 'cast' : e.anim;
-        if (!RELEASED.has(anim)) break;
-        const from = heroIs(e.actor) ? this.handPoint() : this.partPoint(view, e.actor);
-        if (!from) break;
-        const element = e.type === 'spellCast' ? spellElement(batch, e.actor) : 'steel';
-        for (const target of e.targets) {
-          if (target === e.actor) continue;
-          const to = this.partPoint(view, target);
-          if (to) this.effect({ kind: 'bolt', element, at: to, from, ms: anim === 'shoot' ? 70 : anim === 'throw' ? 300 : 520 });
+      case 'heal': {
+        if (heroIs(e.target)) {
+          this.healAt = this.t;
+          this.effects.screen(e.source === 'item' ? 'potion' : healEffect(), this.t);
+        } else {
+          const at = this.partPoint(view, e.target);
+          if (at) this.effect({ id: healEffect(), at });
+        }
+        break;
+      }
+      case 'spellCast': {
+        const fx = spellEffect(e.spellId);
+        const fromHero = heroIs(e.actor);
+        const from = fromHero ? this.handPoint() : this.partPoint(view, e.actor);
+        // what the caster does to itself shows on the caster: the hero's at the hands, a creature's on its body
+        const others = e.targets.filter((id) => id !== e.actor);
+        if (others.length === 0) {
+          if (fromHero) this.effects.screen(fx.impact, this.t);
+          else if (from) this.effect({ id: fx.impact, at: from });
+          break;
+        }
+        const points = others
+          .map((id) => this.partPoint(view, id))
+          .filter((p): p is NonNullable<typeof p> => p !== null)
+          .sort((p, q) => this.depthOf(p) - this.depthOf(q));
+        if (points.length === 0) break;
+        if (fx.area) {
+          // one field across the ranks, not a copy per enemy
+          this.effect({ id: fx.area, at: points[0]!, area: points });
+          break;
+        }
+        for (const at of points) {
+          if (fx.projectile && from) {
+            this.effect({ id: fx.projectile, at, from });
+            this.effects.add({ id: fx.impact, at, t0: this.clock + flightMs(fx.projectile) });
+          } else this.effect({ id: fx.impact, at });
         }
         break;
       }
       case 'phaseChange': {
         const at = this.partPoint(view, e.target);
-        if (at) this.effect({ kind: 'burst', element: 'occult', at, heavy: true, ms: 700 });
+        if (at) this.effect({ id: 'whispers_of_the_void', at, scale: 1.4 });
         this.impact(160, 3);
         break;
       }
       case 'summon': {
         const at = this.partPoint(view, e.combatant.id);
-        if (at) this.effect({ kind: 'motes', element: 'occult', at });
-        break;
-      }
-      case 'statusApplied': {
-        if (heroIs(e.target)) break;
-        const at = this.partPoint(view, e.target);
-        const element = STATUS_ELEMENT[e.status];
-        if (at && element) this.effect({ kind: 'sparks', element, at });
+        if (at) this.effect({ id: 'bone_thrall', at });
         break;
       }
       default:
         break;
     }
+  }
+
+  /** Distance of a world point down the hall. */
+  private depthOf(p: { x: number; y: number }): number {
+    const cam = this.camera;
+    return cam ? (p.x - cam.x) * Math.cos(cam.angle) + (p.y - cam.y) * Math.sin(cam.angle) : 0;
+  }
+
+  /** The billboard an actor shows now (what an afterimage or a dissolve is made of). */
+  private spriteOf(a: FpActor, c: ViewCombatant, pose: EnemyPose): FpSprite {
+    return enemySprite(a.defId, { rank: a.rank, pose, tMs: pose === 'idle' ? this.t + a.seed * 37 : 120, body: bodyOf(c, a.form), seed: a.seed });
   }
 
   private handPoint(): { x: number; y: number; z: number } | null {
@@ -928,7 +970,8 @@ export class BattleScene implements Scene, Stage {
     for (const a of this.actors.values()) this.stageActor(st, a, view);
     const t2 = performance.now();
     st.gore(gore.at(this.goreT));
-    this.effects.stage(st, this.clock);
+    this.auras(view);
+    this.effects.stage(st, this.clock, this.t);
     const t3 = performance.now();
 
     // the view: a step in to strike, the lurch of a kick or a blow taken
@@ -949,6 +992,8 @@ export class BattleScene implements Scene, Stage {
         }),
       );
     }
+    // what the hero's own body bears shows at the edges of the view and near the hands
+    this.effects.drawScreen(buf, this.t, me && me.alive ? (me.statuses.map((x) => x.status) as StatusId[]) : []);
     this.marker(buf, st);
     this.numbers(buf);
     darknessEdges(buf, meter);
@@ -967,6 +1012,28 @@ export class BattleScene implements Scene, Stage {
     p[4]! += t4 - t3;
     p[5]! += t6 - t5;
     this.phaseFrames += 1;
+  }
+
+  /** Status auras ride on their bearers (flames, frost, drips): the fx layer loops them while the status lasts. */
+  private auras(view: BattleView | null): void {
+    this.effects.beginAuras();
+    if (view && this.camera) {
+      for (const c of view.combatants) {
+        if (!c.alive || c.kind === 'hero') continue;
+        const a = this.actors.get(c.id);
+        if (!a || a.vanish > 0) continue;
+        const height = enemyHeight(a.defId, a.form);
+        const feet = ahead(this.camera, a.dist - 0.04, a.lane);
+        const at: World = { x: feet.x, y: feet.y, z: height * 0.55 };
+        // sized to the body: the fx art is authored for a man at rank 1
+        const scale = (RANK_DIST[0] / Math.max(0.8, a.dist)) * (height / 0.85);
+        for (const s of c.statuses) {
+          const id = statusEffect(s.status).aura;
+          if (id) this.effects.keepAura(`${c.id}:${s.status}`, id, at, scale);
+        }
+      }
+    }
+    this.effects.endAuras();
   }
 
   /** One enemy (or ally) billboard with its contact shadow. */
@@ -1063,23 +1130,6 @@ export class BattleScene implements Scene, Stage {
     }
     return this.perf();
   }
-}
-
-const STATUS_ELEMENT: Partial<Record<string, EffectSpec['element']>> = {
-  bleed: 'blood',
-  blight: 'blight',
-  burn: 'fire',
-  frostbite: 'frost',
-  shocked: 'shock',
-  hallowed: 'holy',
-  marked: 'occult',
-};
-
-/** The element a spell's bolt is drawn in: the type of the first damage it deals in this action (else occult). */
-function spellElement(batch: readonly CombatEvent[], actor: CombatantId): EffectSpec['element'] {
-  for (const e of batch) if (e.type === 'damage' && e.actor === actor && e.source === 'spell') return e.damageType;
-  for (const e of batch) if (e.type === 'heal' && e.actor === actor) return 'heal';
-  return 'occult';
 }
 
 // ---- debug hook ----------------------------------------------------------------------------------------------------

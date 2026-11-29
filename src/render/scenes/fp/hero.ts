@@ -284,7 +284,7 @@ export function handPlace(frame: ViewModelFrame, playing?: PlayingClip | null): 
   const busy = playing && playing.clip.hand === (right ? 'main' : 'off') && playing.tMs < playing.clip.ms;
   // 0 while the clip's strike is on screen, 1 at rest; eased over the last third of the clip
   const k = busy ? Math.max(0, (playing.tMs / playing.clip.ms - 0.66) / 0.34) : 1;
-  return [dx + Math.round((right ? 44 : -34) * k), dy + Math.round(16 * k)];
+  return [dx + Math.round((right ? 22 : -22) * k), dy + Math.round(12 * k)];
 }
 
 /** Draw the hero's hands over a rendered game frame. Returns the frames drawn (their `flash` lights the room). */
