@@ -2,7 +2,11 @@
  * Gravenhold hub screen (GDD §10): night village canvas scene (`render/env` Gravenhold) with 8 silhouette-polygon
  * clickable buildings, gold-rim hover states, floating nameplate & ground sign, hero summary panel, navigation bar,
  * notice strip, accessible building dock and keyboard shortcuts (C, T, Esc).
+ *
+ * Touch (no hover): the first tap on a building picks it (gold rim, nameplate) and the nameplate offers its action
+ * as a button (`village-plate-enter`); a second tap on the same building enters it. The dock buttons act at once.
  */
+import { signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { game, navigate } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
@@ -13,12 +17,15 @@ import { clamp } from '../../core/math';
 import { VIEW_H, VIEW_W } from '../../data/ids';
 import type { BuildingId } from '../../data/ids';
 import { getVillageArt, getVillageLayout, type VillageBuilding } from '../../render/scenes/village';
-import { Button } from '../base';
+import { Button, clickFromTouch, focusFromTouch, inputKind, isTouch, pressGesture } from '../base';
 import { BUILDING_META, HeroSummary, STREET_ORDER, buildingAlert, buildVillageNotices, openBuilding, registerVillageScene, villageHovered } from '../village';
 import '../village/village.css';
 
 // Register the Gravenhold canvas scene as soon as this screen module loads (before boot's pickScene runs).
 registerVillageScene();
+
+/** The hovered building was picked by a finger (its nameplate then carries the enter button). */
+const touchPick = signal(false);
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -59,7 +66,8 @@ export function VillageScreen(_props: ScreenProps) {
   const layout = getVillageLayout();
   const hotspotLayerRef = useRef<HTMLDivElement>(null);
 
-  const setHover = (next: BuildingId | null): void => {
+  const setHover = (next: BuildingId | null, touch = false): void => {
+    if (touchPick.peek() !== touch) touchPick.value = touch && next !== null;
     if (villageHovered.peek() === next) return;
     villageHovered.value = next;
     if (next) uiSound('hover');
@@ -86,9 +94,19 @@ export function VillageScreen(_props: ScreenProps) {
       }
     };
     window.addEventListener('keydown', onKeyDown);
+    // a press anywhere but a building drops a finger's pick
+    const onDown = (event: PointerEvent): void => {
+      if (!touchPick.peek() || !isTouch(event)) return;
+      const t = event.target as Element | null;
+      if (t?.closest('.ds-village__hotspot, .ds-village__plate')) return;
+      setHover(null);
+    };
+    window.addEventListener('pointerdown', onDown, true);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onDown, true);
       villageHovered.value = null;
+      touchPick.value = false;
     };
   }, []);
 
@@ -117,11 +135,14 @@ export function VillageScreen(_props: ScreenProps) {
         class="ds-village__hotspots"
         data-testid="village-hotspots"
         onPointerMove={(event) => {
+          if (isTouch(event)) return;
           const pt = toViewPoint(event.clientX, event.clientY);
           if (!pt) return;
           setHover(art.hit(pt.x, pt.y));
         }}
-        onPointerLeave={() => setHover(null)}
+        onPointerLeave={(event) => {
+          if (!isTouch(event)) setHover(null);
+        }}
       >
         {layout.map((b) => {
           const meta = BUILDING_META[b.id];
@@ -139,11 +160,28 @@ export function VillageScreen(_props: ScreenProps) {
                 height: `${b.rect.h}px`,
                 clipPath: toLocalClipPath(b),
               }}
-              onFocus={() => setHover(b.id)}
+              onFocus={() => {
+                if (!focusFromTouch()) setHover(b.id);
+              }}
               onBlur={() => {
-                if (villageHovered.peek() === b.id) setHover(null);
+                if (villageHovered.peek() === b.id && !touchPick.peek()) setHover(null);
+              }}
+              onPointerDown={(event) => {
+                // first tap picks the building under the finger, a second tap on it enters
+                pressGesture(event, {
+                  onTap: (x, y) => {
+                    const pt = toViewPoint(x, y);
+                    const hit = (pt ? art.hit(pt.x, pt.y) : null) ?? b.id;
+                    if (villageHovered.peek() === hit && touchPick.peek()) {
+                      uiSound('click');
+                      openBuilding(hit);
+                    } else setHover(hit, true);
+                  },
+                });
               }}
               onClick={(event) => {
+                // a finger's tap was answered on pointerup (above)
+                if (clickFromTouch(event)) return;
                 const pt = event.detail > 0 ? toViewPoint(event.clientX, event.clientY) : null;
                 const hit = pt ? art.hit(pt.x, pt.y) : null;
                 uiSound('click');
@@ -207,7 +245,13 @@ export function VillageScreen(_props: ScreenProps) {
                 )}
               </div>
               <div class="ds-village__plate-desc">{hoveredMeta.service}</div>
-              <div class="ds-label ds-village__plate-hint">{hoveredMeta.actionHint}</div>
+              {touchPick.value ? (
+                <Button testid="village-plate-enter" size="small" variant="primary" class="ds-village__plate-enter" onClick={() => openBuilding(hoveredMeta.id)}>
+                  {hoveredMeta.actionHint}
+                </Button>
+              ) : (
+                <div class="ds-label ds-village__plate-hint">{hoveredMeta.actionHint}</div>
+              )}
               <span class="ds-village__plate-caret" style={{ left: `${caretX}px` }} aria-hidden="true" />
             </div>
             <div
@@ -230,10 +274,10 @@ export function VillageScreen(_props: ScreenProps) {
 
         <nav class="ds-village__nav" data-testid="nav">
           <Button testid="nav-character" size="small" title="Character sheet, gear, body & tactics (C)" onClick={() => navigate('character')}>
-            Hero [C]
+            {inputKind.value === 'touch' ? 'Hero' : 'Hero [C]'}
           </Button>
           <Button testid="nav-tree" size="small" title="Passive skill tree (T)" onClick={() => navigate('tree')}>
-            <span>Tree [T]</span>
+            <span>{inputKind.value === 'touch' ? 'Tree' : 'Tree [T]'}</span>
             {h && h.skillPoints > 0 && (
               <span class="ds-village__badge" data-testid="village-tree-badge">
                 +{h.skillPoints}
@@ -280,9 +324,11 @@ export function VillageScreen(_props: ScreenProps) {
               <span
                 key={b}
                 style={{ display: 'contents' }}
-                onPointerEnter={() => setHover(b)}
-                onPointerLeave={() => {
-                  if (villageHovered.peek() === b) setHover(null);
+                onPointerEnter={(e) => {
+                  if (!isTouch(e)) setHover(b);
+                }}
+                onPointerLeave={(e) => {
+                  if (!isTouch(e) && villageHovered.peek() === b) setHover(null);
                 }}
               >
                 <Button

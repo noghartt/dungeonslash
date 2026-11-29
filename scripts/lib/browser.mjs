@@ -2,12 +2,16 @@
 import puppeteer from 'puppeteer-core';
 import { findChrome } from './chrome.mjs';
 
-export async function launchBrowser({ headed = false, width = 1280, height = 720 } = {}) {
+/**
+ * `gatedAudio`: keep the browser's real autoplay policy (an AudioContext only starts inside a user gesture), for the
+ * one check that the game's audio unlock works. Everything else runs ungated, so sound never depends on input.
+ */
+export async function launchBrowser({ headed = false, width = 1280, height = 720, gatedAudio = false } = {}) {
   return puppeteer.launch({
     executablePath: findChrome(),
     headless: !headed,
     args: [
-      '--autoplay-policy=no-user-gesture-required',
+      gatedAudio ? '--autoplay-policy=document-user-activation-required' : '--autoplay-policy=no-user-gesture-required',
       '--use-gl=angle', '--enable-unsafe-swiftshader',
       '--force-color-profile=srgb', '--disable-lcd-text', '--font-render-hinting=none',
       '--no-sandbox',

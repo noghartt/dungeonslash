@@ -2,11 +2,27 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      Phones and tablets (docs/adr/0027-mobile.md): the page is the game, so it neither zooms nor scrolls.
+      viewport-fit=cover lets the wall run under the notch; the stage keeps the game inside env(safe-area-inset-*).
+      maximum-scale / user-scalable also stop iOS from zooming into the hero-name field when it gets the focus.
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#050408" />
+    <!-- home-screen app: fullscreen, landscape, no browser bars (the only fullscreen an iPhone offers) -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="DungeonSlash" />
+    <meta name="application-name" content="DungeonSlash" />
+    <meta name="format-detection" content="telephone=no" />
+    <!-- icons are rendered from the game's own art by scripts/make-icons.mjs -->
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <title>DungeonSlash</title>
     <meta name="description" content="A gothic autobattle roguelike dungeon crawler in first person: pixel art lit by torch and candle, a grid inventory, body-part injuries, stress and madness. Free in the browser." />
-    <meta name="theme-color" content="#050408" />
     <link rel="canonical" href="https://dungeonslash.noghartt.dev/" />
     <!-- social preview: public/og.png is made by scripts/og-image.mjs -->
     <meta property="og:type" content="website" />
@@ -24,7 +40,6 @@
     <meta name="twitter:description" content="Pack your gear, write your tactics, watch them fight. Limbs come off. Heads too. Free in the browser." />
     <meta name="twitter:image" content="https://dungeonslash.noghartt.dev/og.png" />
     <meta name="twitter:image:alt" content="A templar takes a ghoul's head in the Ossuary, under the DungeonSlash logo" />
-    <link rel="icon" href="data:," />
     <style>
       /* before the bundle's CSS arrives: no white flash */
       html,
@@ -33,6 +48,35 @@
         height: 100%;
         overflow: hidden;
         background: #050408;
+      }
+      /*
+       * The page never moves under a finger: no rubber band, no pull-to-refresh, no pan or pinch / double-tap zoom
+       * (the stage sets touch-action itself as well), no text selection, no iOS callout, no tap highlight.
+       */
+      html,
+      body {
+        overscroll-behavior: none;
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
+      body {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+      }
+      /* …but text fields (the hero's name) are typed in, selected and edited as usual */
+      input,
+      textarea,
+      [contenteditable='true'] {
+        -webkit-user-select: text;
+        user-select: text;
+        -webkit-touch-callout: default;
+        touch-action: manipulation;
       }
     </style>
   </head>

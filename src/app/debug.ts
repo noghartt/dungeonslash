@@ -14,6 +14,7 @@
  *   ?fresh=1    ignore the saved game at boot (the save is still written afterwards)
  *   ?new=1      create a game at boot (&name=…&origin=templar|hunter|occultist|gravedigger), e.g. to deep-link:
  *               /?fresh=1&seed=1&new=1#/shop?building=market
+ *   ?safe=t,r,b,l  safe-area insets in CSS px instead of the device's `env(safe-area-inset-*)` (a notch on a desktop)
  */
 import { isScreenId } from '../data/ids';
 import type { ScreenId } from '../data/ids';
@@ -67,7 +68,9 @@ export interface DebugHook {
    * Stage facts and manual stepping: `advance(ms)` runs fixed steps and renders once; `layout()` is where the game
    * sits in the window and which frame surrounds it (src/render/frame/layout.ts).
    */
-  stage: { scale(): number; frame(): number; timeMs(): number; advance(ms: number): void; layout(): StageLayout };
+  stage: { scale(): number; frame(): number; timeMs(): number; advance(ms: number): void; layout(): StageLayout; paused(): boolean };
+  /** The shell's phone chrome (src/app/mobile.ts): is the rotate-your-device layer up, is the fullscreen toggle shown. */
+  shell(): { rotating: boolean; fullscreenOffered: boolean };
   /** The whole game controller, for ad-hoc scripting (`__ds.game.enterDungeon('ossuary')`). */
   game: Game;
   /** The loading screen's job in progress (title, step, done / total), or null when nothing is being warmed. */
@@ -84,6 +87,7 @@ export interface DebugDeps {
   stage: Stage;
   save: () => boolean;
   clearSave: () => void;
+  mobile?: { readonly rotating: boolean; readonly fullscreenOffered: boolean };
 }
 
 export function installDebug(target: Window, deps: DebugDeps): DebugHook {
@@ -135,7 +139,9 @@ export function installDebug(target: Window, deps: DebugDeps): DebugHook {
       timeMs: () => deps.stage.timeMs,
       advance: (ms) => deps.stage.advance(ms),
       layout: () => deps.stage.layout,
+      paused: () => deps.stage.paused,
     },
+    shell: () => ({ rotating: deps.mobile?.rotating ?? false, fullscreenOffered: deps.mobile?.fullscreenOffered ?? false }),
     game,
   };
   target.__ds = hook;

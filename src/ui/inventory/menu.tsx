@@ -1,5 +1,6 @@
 /**
- * Right-click context menu of an owned item, the "how many?" split picker and the discard confirmation.
+ * Right-click (touch: long-press) context menu of an owned item, the "how many?" split picker and the discard
+ * confirmation. Opened by a finger, the menu has finger-sized entries and sits beside the finger, not under it.
  * Entries depend only on what the item IS and where it is; whether an action is allowed is the sim's answer
  * when it is chosen (its reason appears near the cursor).
  */
@@ -9,7 +10,7 @@ import { state } from '../../app/store';
 import { findItem } from '../../sim/inventory';
 import { baseOf, itemName } from '../../sim/items';
 import type { InstanceId } from '../../sim/types';
-import { Button, Modal } from '../base';
+import { Button, Modal, isTouch } from '../base';
 import { inv } from './actions';
 import { openContainer } from './containers-state';
 import { beginDrag, dropOnZone, splitRequest } from './drag';
@@ -19,16 +20,36 @@ export interface MenuState {
   itemId: InstanceId;
   x: number;
   y: number;
+  /** Opened by a long press: big entries, placed beside the finger. */
+  touch?: boolean;
 }
 
 export const menu = signal<MenuState | null>(null);
 export const discardRequest = signal<InstanceId | null>(null);
 
-/** Open the context menu of an owned item at a client point. */
-export function openMenu(itemId: InstanceId, clientX: number, clientY: number): void {
+/** Open the context menu of an owned item at a client point (`touch`: opened by a long press). */
+export function openMenu(itemId: InstanceId, clientX: number, clientY: number, touch = false): void {
   const p = toView(clientX, clientY);
   feedback.value = null;
-  menu.value = { itemId, x: Math.round(p.x), y: Math.round(p.y) };
+  menu.value = { itemId, x: Math.round(p.x), y: Math.round(p.y), ...(touch ? { touch: true } : {}) };
+}
+
+/** Menu entry height in view px (mouse / finger), and the menu's width. */
+export const MENU_ENTRY_H = { mouse: 12, touch: 22 } as const;
+export const MENU_W = { mouse: 92, touch: 104 } as const;
+/** Gap between the fingertip and a menu opened by touch. */
+const FINGER_GAP = 16;
+
+/** Where the menu box goes (view px): at the cursor for the mouse; beside the finger, inside the view, for touch. */
+export function menuBox(m: { x: number; y: number; touch?: boolean }, entries: number): { left: number; top: number; w: number; h: number } {
+  const touch = !!m.touch;
+  const w = touch ? MENU_W.touch : MENU_W.mouse;
+  const h = 14 + entries * (touch ? MENU_ENTRY_H.touch : MENU_ENTRY_H.mouse);
+  if (!touch) return { left: Math.min(m.x, 640 - w), top: Math.min(m.y, 360 - h - 2), w, h };
+  // right of the finger, else left of it; vertically centred on it, kept in the view
+  const left = m.x + FINGER_GAP + w <= 638 ? m.x + FINGER_GAP : Math.max(2, m.x - FINGER_GAP - w);
+  const top = Math.max(2, Math.min(360 - h - 2, Math.round(m.y - h / 2)));
+  return { left, top, w, h };
 }
 
 export function closeMenu(): void {
@@ -83,12 +104,10 @@ export function ContextMenu() {
   const found = findItem(state.value, m.itemId);
   const entries = entriesFor(m.itemId);
   if (!found || !entries.length) return null;
-  const h = 14 + entries.length * 12;
-  const left = Math.min(m.x, 640 - 92);
-  const top = Math.min(m.y, 360 - h - 2);
+  const { left, top } = menuBox(m, entries.length);
   return (
     <div class="inv-menu-veil" onPointerDown={() => closeMenu()} onContextMenu={(e) => (e.preventDefault(), closeMenu())}>
-      <div class="inv-menu" style={{ left: `${left}px`, top: `${top}px` }} data-testid="inv-menu" onPointerDown={(e) => e.stopPropagation()}>
+      <div class={`inv-menu ${m.touch ? 'inv-menu--touch' : ''}`} style={{ left: `${left}px`, top: `${top}px` }} data-testid="inv-menu" data-touch={m.touch ? 'true' : undefined} onPointerDown={(e) => e.stopPropagation()}>
         <div class={`inv-menu__title inv-rarity--${found.item.rarity}`}>{itemName(found.item)}</div>
         {entries.map((e) => (
           <button
@@ -130,7 +149,7 @@ export function SplitPicker() {
       return;
     }
     const found = findItem(state.peek(), req.itemId);
-    if (found) beginDrag({ kind: 'item', itemId: req.itemId }, found.item, { count: amount, sticky: true, clientX: pointerClient.x, clientY: pointerClient.y });
+    if (found) beginDrag({ kind: 'item', itemId: req.itemId }, found.item, { count: amount, sticky: true, clientX: pointerClient.x, clientY: pointerClient.y, ...(isTouch() ? { touch: true } : {}) });
   };
   return (
     <Modal

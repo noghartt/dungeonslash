@@ -175,14 +175,17 @@ export function TacticsTab() {
         setDrag({ from: i, over: idx });
       }
     };
-    const up = (): void => {
+    const up = (e: PointerEvent): void => {
       window.removeEventListener('pointermove', moveFn);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
       setDrag(null);
-      move(i, over);
+      // a cancelled touch (the browser took the gesture) changes nothing
+      if (e.type === 'pointerup') move(i, over);
     };
     window.addEventListener('pointermove', moveFn);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   };
 
   return (

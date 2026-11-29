@@ -12,7 +12,7 @@ import type { ItemBaseId } from '../../data/ids';
 import type { Hero } from '../../sim/types';
 import { baseOf, itemName } from '../../sim/items';
 import type { GridId, ItemInstance, Result } from '../../sim/types';
-import { Button, Icon, Panel, hideTooltip, showTooltip } from '../base';
+import { Button, Icon, Panel, showTooltip, tipHandlers } from '../base';
 import { perform } from './actions';
 import { flash } from './feedback';
 import { reasonText } from './labels';
@@ -114,8 +114,7 @@ export function Supplies({ hero }: { hero: Hero }) {
             class={`inv-supply ${n ? '' : 'inv-supply--none'}`}
             data-testid={`inv-supply-${s.icon}`}
             data-count={n}
-            onPointerEnter={(e) => showTooltip(e.currentTarget, <div class="inv-tip inv-tip--small">{`${n} carried, everywhere on you`}</div>, s.label, e.currentTarget)}
-            onPointerLeave={(e) => hideTooltip(e.currentTarget)}
+            {...tipHandlers((el, touch) => showTooltip(el, <div class="inv-tip inv-tip--small">{`${n} carried, everywhere on you`}</div>, s.label, el, touch ? { touch } : {}))}
           >
             <Icon source={uiIcon(s.icon)} />
             <span>{n}</span>

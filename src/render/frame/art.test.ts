@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { isOnPalette } from '../pixel/palette';
-import { frameArt } from './art';
+import { frameArt, plaqueArt } from './art';
 import { VIEW_H, VIEW_W, frameExtent, type FrameSpec } from './layout';
+import { ROTATE_MIN_COLS, ROTATE_MIN_ROWS, ROTATE_PANEL_H, ROTATE_PANEL_W, fullscreenGlyph, rotateArt } from './shell-art';
 import { backdropArt } from './wall';
 
 const SPECS: FrameSpec[] = [
@@ -85,5 +86,57 @@ describe('backdropArt', () => {
   it('works without a frame and on a tall phone grid', () => {
     const buf = backdropArt({ cols: 640, rows: 1385, gx: 0, gy: 512, left: 0, top: 0, cssW: 0, cssH: 0 }, { band: 0, ornX: false, ornY: false });
     expect(buf.h).toBe(1385);
+  });
+});
+
+describe('the shell notices (ADR 0027)', () => {
+  it('plaqueArt: the slim band closed round a transparent panel, candles above it', () => {
+    const art = plaqueArt(ROTATE_PANEL_W, ROTATE_PANEL_H);
+    expect(art.lights).toHaveLength(4);
+    expect([art.gx, art.gy]).toEqual([8, 8 + 14]);
+    expect([art.buf.w, art.buf.h]).toEqual([ROTATE_PANEL_W + 16, ROTATE_PANEL_H + 16 + 14]);
+    for (let y = art.gy; y < art.gy + ROTATE_PANEL_H; y++) {
+      expect(art.buf.data[y * art.buf.w + art.gx + 3]! >>> 24).toBe(0);
+      expect(art.buf.data[y * art.buf.w + art.gx - 1]! >>> 24).toBe(255);
+      expect(art.buf.data[y * art.buf.w + art.gx + ROTATE_PANEL_W]! >>> 24).toBe(255);
+    }
+    for (const c of art.buf.data) if (c >>> 24 !== 0) expect(isOnPalette(c)).toBe(true);
+    expect(plaqueArt(ROTATE_PANEL_W, ROTATE_PANEL_H)).toBe(art);
+    expect(plaqueArt(40, 20, false).lights).toHaveLength(0);
+  });
+
+  it('rotateArt: wall and plaque on palette, the panel inside the canvas, at phone sizes', () => {
+    for (const [cols, rows] of [
+      [ROTATE_MIN_COLS, ROTATE_MIN_ROWS],
+      [195, 422],
+      [188, 334],
+      [240, 520],
+    ] as const) {
+      const { buf, panel } = rotateArt(cols, rows);
+      expect([buf.w, buf.h]).toEqual([cols, rows]);
+      expect([panel.w, panel.h]).toEqual([ROTATE_PANEL_W, ROTATE_PANEL_H]);
+      // the whole plaque (band, candles) is on the canvas
+      expect(panel.x).toBeGreaterThanOrEqual(8);
+      expect(panel.y).toBeGreaterThanOrEqual(8 + 14);
+      expect(panel.x + panel.w).toBeLessThanOrEqual(cols - 8);
+      expect(panel.y + panel.h).toBeLessThanOrEqual(rows - 8);
+      for (let i = 0; i < buf.data.length; i += 5) {
+        const c = buf.data[i]!;
+        expect(c >>> 24).toBe(255);
+        expect(isOnPalette(c)).toBe(true);
+      }
+      // the picture is painted: the panel is not one flat colour
+      const seen = new Set<number>();
+      for (let x = 0; x < panel.w; x++) seen.add(buf.data[(panel.y + 20) * buf.w + panel.x + x]!);
+      expect(seen.size).toBeGreaterThan(4);
+    }
+  });
+
+  it('fullscreenGlyph: two different 15 px glyphs on palette', () => {
+    const enter = fullscreenGlyph(false);
+    const leave = fullscreenGlyph(true);
+    expect([enter.w, enter.h, leave.w, leave.h]).toEqual([15, 15, 15, 15]);
+    expect(Array.from(enter.data)).not.toEqual(Array.from(leave.data));
+    for (const c of [...enter.data, ...leave.data]) if (c >>> 24 !== 0) expect(isOnPalette(c)).toBe(true);
   });
 });

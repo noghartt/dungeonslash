@@ -56,9 +56,11 @@ export function ContainerModal({ itemId, x = 160, y = 40, onClose }: ContainerMo
     const up = (): void => {
       window.removeEventListener('pointermove', move, true);
       window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
     };
     window.addEventListener('pointermove', move, true);
     window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
   };
   return (
     <div class="inv-window" style={{ left: `${x}px`, top: `${y}px`, width: `${width}px` }} data-testid={`container-${itemId}`}>

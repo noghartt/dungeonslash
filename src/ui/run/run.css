@@ -173,8 +173,10 @@
   color: var(--ds-bone);
   cursor: pointer;
 }
-.run-hud__hero:hover {
-  border-color: var(--ds-gold);
+@media (hover: hover) {
+  .run-hud__hero:hover {
+    border-color: var(--ds-gold);
+  }
 }
 .run-hud__hero--dd {
   border-color: var(--ds-blood-bright);
@@ -298,8 +300,19 @@
   pointer-events: auto;
   cursor: grab;
 }
+/* the hit wrapper of a room (owns hover + touch for every pointer, see ChartHits) */
+.map-node-hit {
+  position: absolute;
+  border-radius: 50%;
+}
+.map-node-hit--off {
+  cursor: help;
+}
 .map-node {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   appearance: none;
   padding: 0;
   margin: 0;
@@ -312,14 +325,19 @@
   cursor: pointer;
 }
 .map-node:disabled {
-  /* keep hover tooltips on rooms you cannot enter */
-  pointer-events: auto;
-  cursor: help;
+  /* the wrapper takes every pointer (hover tips on rooms you cannot enter; iOS delivers nothing to a disabled
+     control) */
+  pointer-events: none;
 }
-.map-node--reachable:hover,
 .map-node--reachable:focus-visible {
   outline: 1px solid var(--ds-gold);
   outline-offset: 1px;
+}
+@media (hover: hover) {
+  .map-node--reachable:hover {
+    outline: 1px solid var(--ds-gold);
+    outline-offset: 1px;
+  }
 }
 .map-chart__sr {
   display: none;
@@ -409,11 +427,17 @@
   box-shadow: inset 0 0 0 1px var(--ds-stone-600);
   cursor: pointer;
 }
-.map-move:hover,
 .map-move:focus-visible {
   outline: none;
   background: var(--ds-blood-800);
   box-shadow: inset 0 0 0 1px var(--ds-gold);
+}
+@media (hover: hover) {
+  .map-move:hover {
+    outline: none;
+    background: var(--ds-blood-800);
+    box-shadow: inset 0 0 0 1px var(--ds-gold);
+  }
 }
 .map-move canvas {
   flex: none;
@@ -517,13 +541,21 @@
     inset 0 -2px 0 0 var(--ds-stone-800);
   cursor: pointer;
 }
-.room-choice:hover:not(:disabled),
 .room-choice:focus-visible:not(:disabled) {
   outline: none;
   background: var(--ds-blood-800);
   box-shadow:
     inset 0 0 0 1px var(--ds-gold),
     inset 0 -2px 0 0 var(--ds-blood-900);
+}
+@media (hover: hover) {
+  .room-choice:hover:not(:disabled) {
+    outline: none;
+    background: var(--ds-blood-800);
+    box-shadow:
+      inset 0 0 0 1px var(--ds-gold),
+      inset 0 -2px 0 0 var(--ds-blood-900);
+  }
 }
 .room-choice:active:not(:disabled) {
   transform: translateY(1px);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropCell, fitScale, rotateGrab } from './geometry';
+import { TOUCH_LIFT_GAP, dropCell, fitScale, liftedPoint, rotateGrab } from './geometry';
 import { reasonText } from './labels';
 
 describe('inventory geometry', () => {
@@ -29,6 +29,36 @@ describe('inventory geometry', () => {
       const there = rotateGrab(g, { w: 3, h: 2 }, true);
       expect(rotateGrab(there, { w: 2, h: 3 }, false)).toEqual(g);
     }
+  });
+
+  it('lifts an item carried by touch above the finger (ghost bottom = finger − gap)', () => {
+    const cell = 16;
+    for (const [foot, grab] of [[{ w: 1, h: 1 }, { x: 0, y: 0 }], [{ w: 2, h: 3 }, { x: 1, y: 0 }], [{ w: 2, h: 3 }, { x: 0, y: 2 }]] as const) {
+      const finger = { x: 300, y: 200 }; // away from the bottom edge: the full lift
+      const p = liftedPoint(finger, foot, grab, cell);
+      expect(p.x).toBe(finger.x);
+      // the ghost is drawn with the grab cell centred on p: its bottom edge
+      const bottom = p.y - grab.y * cell - cell / 2 + foot.h * cell;
+      expect(bottom).toBe(finger.y - TOUCH_LIFT_GAP);
+    }
+    // near the top of the view the ghost stops at the edge instead of leaving it
+    const p = liftedPoint({ x: 50, y: 20 }, { w: 1, h: 3 }, { x: 0, y: 1 }, cell);
+    expect(p.y - 1 * cell - cell / 2).toBe(0);
+  });
+
+  it('shrinks the lift toward the bottom edge so the lowest rows stay reachable, steadily', () => {
+    const cell = 24;
+    // a 3-row item grabbed by its top row: the full lift is 12 + 3·24 − 12 = 72 view px
+    const foot = { w: 1, h: 3 };
+    const grab = { x: 0, y: 0 };
+    expect(liftedPoint({ x: 0, y: 200 }, foot, grab, cell).y).toBe(128);
+    // at the bottom edge the item is aimed at the finger itself
+    expect(liftedPoint({ x: 0, y: 360 }, foot, grab, cell).y).toBe(360);
+    // the last rows (340–358: a counter at the bottom) are reached by some finger position
+    const aims: number[] = [];
+    for (let y = 200; y <= 360; y += 0.5) aims.push(liftedPoint({ x: 0, y }, foot, grab, cell).y);
+    for (let i = 1; i < aims.length; i++) expect(aims[i]).toBeGreaterThan(aims[i - 1] as number);
+    expect(aims.some((a) => a >= 345 && a <= 355)).toBe(true);
   });
 
   it('turns sim reasons into words and keeps the sim message', () => {

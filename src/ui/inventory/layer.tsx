@@ -6,6 +6,8 @@
  *
  * Keyboard (pointer over an item, nothing carried): R rotate · E equip / unequip · Q quick-move · Space open a
  * container · Delete discard. While carrying: R or right click rotates, Esc puts it back. Shift: compare tooltips.
+ * Touch: every one of those is in the item's long-press menu; while a finger carries an item the touch bar offers
+ * Rotate and Put back (a second finger), and the item is drawn above the finger.
  */
 import { signal } from '@preact/signals';
 import { createContext, render } from 'preact';
@@ -17,7 +19,7 @@ import { hideTooltip } from '../base';
 import { inv } from './actions';
 import { ContainerWindows } from './containers';
 import { closeTopContainer, openContainer, openContainers } from './containers-state';
-import { cancelDrag, drag, splitRequest } from './drag';
+import { cancelDrag, drag, rotateDrag, splitRequest } from './drag';
 import { compareHeld, feedback, hoveredItem, pointedItem, pointerClient, pointerView, toView } from './feedback';
 import { CELL } from './icon-source';
 import { ItemArt } from './item-tile';
@@ -46,6 +48,35 @@ function Ghost() {
   );
 }
 
+/**
+ * While a finger carries an item: Rotate (the R key) and Put back (Esc), pressed with another finger. They act on
+ * pointerdown (a second finger's tap makes no click while the first is down) and are not drop targets
+ * (`data-drag-ui`). The bar sits at the top (the bottom edge has drop targets: the sell counter), on the side away
+ * from where the drag began.
+ */
+function TouchBar() {
+  const d = drag.value;
+  if (!d?.touch) return null;
+  const size = baseOf(d.item).size;
+  const press = (fn: () => void) => (e: PointerEvent): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    fn();
+  };
+  return (
+    <div class={`inv-touchbar inv-touchbar--${d.barSide}`} data-drag-ui="" data-testid="inv-touchbar">
+      {size.w !== size.h && (
+        <button type="button" class={`ds-btn ds-btn--small inv-touchbar__btn ${d.rotated ? 'ds-btn--selected' : ''}`} data-testid="inv-touch-rotate" onPointerDown={press(rotateDrag)}>
+          Rotate
+        </button>
+      )}
+      <button type="button" class="ds-btn ds-btn--small inv-touchbar__btn" data-testid="inv-touch-cancel" onPointerDown={press(cancelDrag)}>
+        Put back
+      </button>
+    </div>
+  );
+}
+
 function Note() {
   const f = feedback.value;
   if (!f) return null;
@@ -69,6 +100,10 @@ function useKeys(): void {
       pointerClient.x = e.clientX;
       pointerClient.y = e.clientY;
       if (!drag.peek()) pointerView.value = toView(e.clientX, e.clientY);
+    };
+    // a finger has no moves between taps: its presses are where it was
+    const onDown = (e: PointerEvent): void => {
+      if (e.pointerType === 'touch') onMove(e);
     };
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key === 'Shift') compareHeld.value = true;
@@ -106,11 +141,13 @@ function useKeys(): void {
       compareHeld.value = false;
     };
     window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('blur', onBlur);
@@ -134,6 +171,7 @@ export function InventoryLayer() {
       <DiscardConfirm />
       <SplitPicker />
       <Ghost />
+      <TouchBar />
       <Note />
     </div>
     </InsideLayer.Provider>

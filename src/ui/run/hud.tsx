@@ -13,7 +13,7 @@ import { canOpenSide } from '../../app/flow';
 import { state } from '../../app/store';
 import { uiIcon, woundIcon } from '../../render/icons';
 import type { UiIconName } from '../../render/icons';
-import { Button, Icon, Tooltip } from '../base';
+import { Button, Icon, Tooltip, inputKind } from '../base';
 import { openEquipment, useEquipmentHotkey } from '../equipment/hotkey';
 import { BAND_NAMES, BAND_STEPS, afflictionName, bandLines, dungeonName, partName, plural, virtueName, woundName } from './labels';
 import { hudModel } from './model';
@@ -91,7 +91,7 @@ function HeroSummary({ m }: { m: HudModel }) {
           {m.wounds.map((w) => (
             <p key={w.id} class={w.treated ? 'ds-dim' : 'ds-blood'}>{`${woundName(w.type)}${w.part ? ` (${partName(w.part)})` : ''}${w.treated ? ', treated' : ''}`}</p>
           ))}
-          <p class="ds-dim">Click for the character sheet.</p>
+          <p class="ds-dim">{inputKind.value === 'touch' ? 'Tap for the character sheet.' : 'Click for the character sheet.'}</p>
         </div>
       }
     >

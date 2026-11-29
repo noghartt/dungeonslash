@@ -1,6 +1,8 @@
 import type { CSSProperties, ComponentChildren } from 'preact';
 import { uiSound } from '../../app/ui-sound';
 import type { UiSound } from '../../app/ui-sound';
+import { showTooltip, touchTip } from './tooltip';
+import { isTouch } from './touch';
 
 export interface ButtonProps {
   /** Stable id for tests and tools (`data-testid`). Required: every interactive element has one. */
@@ -14,7 +16,10 @@ export interface ButtonProps {
   block?: boolean;
   /** Toggled / chosen state (origin picker, speed buttons). */
   selected?: boolean;
-  /** Native tooltip; for rich ones wrap the button in `<Tooltip>`. */
+  /**
+   * Native tooltip; for rich ones wrap the button in `<Tooltip>`. On touch (no hover) a long press shows it as a
+   * tooltip and the press does not click; a button inside a `<Tooltip>` / `<Tip>` leaves that to the wrapper.
+   */
   title?: string;
   /** Sound on click (default 'click'; 'close' for back / cancel, 'purchase', 'sell'…); null = silent. */
   sound?: UiSound | null;
@@ -62,8 +67,14 @@ export function Button({
         if (sound) uiSound(sound);
         onClick?.(event);
       }}
-      onPointerEnter={() => {
-        if (!disabled) uiSound('hover');
+      onPointerDown={(event) => {
+        const el = event.currentTarget as HTMLElement;
+        if (!title || el.closest('.ds-tooltip-anchor, [data-tip-anchor]')) return;
+        touchTip(event, el, (at) => showTooltip(el, <span>{title}</span>, undefined, el, { touch: at }), 'hold');
+      }}
+      onPointerEnter={(event) => {
+        // a finger has no hover: the press itself clicks
+        if (!disabled && !isTouch(event)) uiSound('hover');
       }}
     >
       {children}

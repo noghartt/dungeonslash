@@ -310,7 +310,7 @@ function at(geo: Geo, side: Side, t: number, o: number): [number, number] {
   }
 }
 
-const sideLength = (side: Side): number => (side === 'top' || side === 'bottom' ? VIEW_W : VIEW_H);
+const sideLength = (geo: Geo, side: Side): number => (side === 'top' || side === 'bottom' ? geo.x1 - geo.x0 : geo.y1 - geo.y0);
 
 /**
  * Top and bottom frieze: a blind arcade of trefoil-headed lancets, one per 8 px, its rows top to bottom on screen
@@ -351,7 +351,7 @@ function friezeHeight(u: number, r: number): number {
 function fullBand(g: Grid, geo: Geo, seed: number): void {
   const { F } = geo;
   for (const side of ['top', 'bottom', 'left', 'right'] as const) {
-    const len = sideLength(side);
+    const len = sideLength(geo, side);
     // centre the pattern on the middle of each side (a quatrefoil on the sides, a pier on top and bottom)
     const centre = side === 'left' || side === 'right' ? Math.floor(len / 2) - 4 : Math.floor(len / 2) + 1;
     for (let t = 0; t < len; t++) {
@@ -391,7 +391,7 @@ function fullBand(g: Grid, geo: Geo, seed: number): void {
 function wear(g: Grid, geo: Geo, seed: number): void {
   const { F } = geo;
   for (const side of ['top', 'bottom', 'left', 'right'] as const) {
-    const len = sideLength(side);
+    const len = sideLength(geo, side);
     const sid = side.length * 7 + (side === 'left' ? 1 : side === 'right' ? 3 : side === 'top' ? 5 : 9);
     for (let t = 2; t < len - 2; t++) {
       const r = hash3(t, sid, seed);
@@ -846,10 +846,12 @@ function cornerDrop(g: Grid, cx: number, topY: number): void {
 
 // ---- slim band and hairline -----------------------------------------------------------------------------------
 
+const FRAME_BANDS_SLIM = 8;
+
 function slimBand(g: Grid, geo: Geo): void {
   const { F } = geo; // 8
   for (const side of ['top', 'bottom', 'left', 'right'] as const) {
-    const len = sideLength(side);
+    const len = sideLength(geo, side);
     const centre = Math.floor(len / 2);
     for (let t = 0; t < len; t++) {
       const u = t - centre;
@@ -966,6 +968,30 @@ export function frameArt(spec: FrameSpec, seed = 7): FrameArt | null {
     slimBand(g, { ...geo, F: 8 });
   } else {
     hairline(g, geo);
+  }
+  const art: FrameArt = { buf: render(g, lights), gx: geo.x0, gy: geo.y0, lights };
+  frameCache.set(key, art);
+  return art;
+}
+
+/**
+ * A plaque for the shell's own notices (the rotate-your-device layer, ADR 0027): the slim iron-and-gilt band with
+ * its skull corner blocks around a `w × h` panel, and (with `candles`) a pair of candles standing on each top
+ * corner. `gx`/`gy` = the panel's top-left in the buffer; the panel itself is left transparent.
+ */
+export function plaqueArt(w: number, h: number, withCandles = true, seed = 7): FrameArt {
+  const key = `plaque|${w}|${h}|${withCandles ? 1 : 0}|${seed}`;
+  const hit = frameCache.get(key);
+  if (hit) return hit;
+  const F = FRAME_BANDS_SLIM;
+  const top = F + (withCandles ? FRAME_ORNAMENT : 0);
+  const g = new Grid(w + 2 * F, h + top + F);
+  const geo: Geo = { F, x0: F, y0: top, x1: F + w, y1: top + h };
+  slimBand(g, geo);
+  const lights: FrameLight[] = [];
+  if (withCandles) {
+    lights.push(...candles(g, geo.x0 + 6, geo.y0 - F, -1, seed));
+    lights.push(...candles(g, geo.x1 - 7, geo.y0 - F, 1, seed + 1));
   }
   const art: FrameArt = { buf: render(g, lights), gx: geo.x0, gy: geo.y0, lights };
   frameCache.set(key, art);

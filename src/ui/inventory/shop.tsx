@@ -19,7 +19,7 @@ import { countItems, findItem } from '../../sim/inventory';
 import { baseOf, itemName, itemValue } from '../../sim/items';
 import { buy, buyPrice, getShopState, listServices, sell, sellPrice, treat } from '../../sim/village';
 import type { GameState, ItemInstance, ServiceOffer, ShopOffer, ShopState } from '../../sim/types';
-import { Button, Modal, Panel, Tabs } from '../base';
+import { Button, Modal, Panel, Tabs, isTouch } from '../base';
 import { ask, perform } from './actions';
 import { drag, registerDropZone } from './drag';
 import { activeShop, flash, pointedItem } from './feedback';
@@ -207,11 +207,15 @@ function ServiceRow({ offer, index, purse }: { offer: ServiceOffer; index: numbe
       data-testid={`shop-service-row-${index}`}
       data-service={offer.service}
       data-target={target?.itemId}
-      onPointerEnter={() => {
-        if (target) pointedItem.value = target.itemId;
+      onPointerEnter={(e) => {
+        if (target && !isTouch(e)) pointedItem.value = target.itemId;
       }}
-      onPointerLeave={() => {
-        if (target && pointedItem.peek() === target.itemId) pointedItem.value = null;
+      onPointerLeave={(e) => {
+        if (target && !isTouch(e) && pointedItem.peek() === target.itemId) pointedItem.value = null;
+      }}
+      // a finger has no hover: a press on the row points at its item until another row (or none) is pressed
+      onPointerDown={(e) => {
+        if (isTouch(e)) pointedItem.value = target?.itemId ?? null;
       }}
     >
       <div class="shop-offer__text">
