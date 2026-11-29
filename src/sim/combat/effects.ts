@@ -22,7 +22,7 @@ import type {
 } from '../types';
 import { buildCreature, closeRanks, freeEnemyRanks, refreshHero, syncHeroBody } from './create';
 import { falter, heal, inflict, kill, pickPart, reportHeroWounds, stressHeroBy } from './damage';
-import { chooseIntent } from './enemy-ai';
+import { chooseIntent, disabledSkills } from './enemy-ai';
 import { emit, emitExpired, escalationOf, hpPct, isHero, living, partOf, roll } from './fight';
 import type { Fight } from './fight';
 import { treatHeroWound, woundChance, woundHero } from './peers';
@@ -66,6 +66,8 @@ export interface ActionDef {
   damageMult?: number;
   /** For `treatWound`. */
   itemBaseId?: ItemBaseId;
+  /** ADR 0024: done without a weapon (improvised attacks, bare hands): a miss is told differently. */
+  bare?: boolean;
 }
 
 const MELEE_ANIMS: ReadonlySet<string> = new Set(['swing_light', 'swing_heavy', 'thrust', 'stab', 'bite', 'claw', 'slam']);
@@ -83,6 +85,7 @@ export function skillAction(skill: SkillDef): ActionDef {
     log: skill.log,
     kind: 'skill',
     melee: MELEE_ANIMS.has(skill.anim),
+    ...(skill.bodyAnim && skill.bodyAnim !== 'off_hand' ? { bare: true } : skill.id === 'unarmed_strike' ? { bare: true } : {}),
   };
 }
 
@@ -719,7 +722,7 @@ export function runAction(f: Fight, actor: Combatant, action: ActionDef, targets
           fireTriggers(f, target, 'dodge', actor);
         } else {
           emit(f, { type: 'miss', actor: actor.id, target: target.id });
-          say(f, 'miss', isHero(actor) ? P.MISS.hero : P.MISS.foe, { actor, target });
+          say(f, 'miss', isHero(actor) ? (action.bare ? P.MISS.heroBare : P.MISS.hero) : P.MISS.foe, { actor, target });
         }
         if (!noRiposte) tryRiposte(f, target, actor, action, riposted);
         continue;
@@ -763,7 +766,7 @@ function tryRiposte(f: Fight, bearer: Combatant, attacker: Combatant, action: Ac
   riposted.add(bearer);
   emit(f, { type: 'riposte', actor: attacker.id, target: bearer.id });
   say(f, 'hit', isHero(bearer) ? P.RIPOSTE.hero : P.RIPOSTE.foe, { actor: bearer, target: attacker });
-  runAction(f, bearer, { ...counter.action, damageMult: clamp(status.potency, 10, 200) / 100 }, [attacker], 'skill', counter.weapon, true);
+  runAction(f, bearer, { ...counter.action, damageMult: (counter.action.damageMult ?? 1) * (clamp(status.potency, 10, 200) / 100) }, [attacker], 'skill', counter.weapon, true);
 }
 
 /** Set by actions.ts (the hero's weapon lives in the inventory): what a combatant ripostes with. */
@@ -778,8 +781,10 @@ function riposteAction(f: Fight, bearer: Combatant): { action: ActionDef; weapon
   // A creature answers with its first plain melee attack.
   const def = bearer.defId ? getEnemy(bearer.defId) : undefined;
   if (!def) return null;
+  const disabled = disabledSkills(bearer);
   for (const use of def.skills) {
     const skill = getSkill(use.skillId);
+    if (disabled.has(skill.id)) continue;
     if (skill.accuracy === undefined || skill.target.side !== 'enemy' || skill.target.scope !== 'single') continue;
     if (!MELEE_ANIMS.has(skill.anim)) continue;
     return { action: skillAction(skill) };

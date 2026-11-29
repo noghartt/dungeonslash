@@ -6,7 +6,7 @@ import { emptyGameState } from '../../sim/defaults';
 import { baseOf, equipmentSynergies } from '../../sim/items';
 import { computeStats, createHero, effectiveEquipment } from '../../sim/stats';
 import type { Hero } from '../../sim/types';
-import { DOLL_BOXES, bodyLines, equipmentModel, handReason, neighbourSlot, slotView } from './model';
+import { DOLL_BOXES, bodyLines, equipmentModel, handReason, handViews, neighbourSlot, slotView } from './model';
 
 function hero(origin: 'templar' | 'hunter' | 'occultist' | 'gravedigger', seed = 3): Hero {
   const state = emptyGameState(seed);
@@ -54,6 +54,24 @@ describe('ui/equipment model', () => {
     expect(handReason(h, 'mainHand')).toMatch(/two-handed weapon needs both hands.*left arm is severed/);
     // the belt lantern still burns
     expect(equipmentModel(h, null).light.where).toBe('belt');
+  });
+
+  it('ADR 0024: a makeshift grip still swings the weapon in a fight (bonuses out), and the tab says how', () => {
+    const g = hero('gravedigger', 5);
+    g.body.parts.armL = { hp: 0, condition: 'severed' };
+    const one = slotView(g, 'mainHand', computeStats(g));
+    expect(one.state).toBe('makeshift');
+    expect(one.reason).toMatch(/Swung one-armed \(right\): −10 accuracy, ×0\.75 damage, no stances/);
+    expect(handViews(g).find((x) => x.slot === 'mainHand')).toMatchObject({ usable: true, makeshift: expect.stringMatching(/one-armed/) });
+    expect(effectiveEquipment(g).mainHand).toBeFalsy();
+    const t = hero('templar');
+    t.inventory.equipment.offHand = null;
+    t.body.parts.armR = { hp: 0, condition: 'mangled' };
+    expect(slotView(t, 'mainHand', computeStats(t))).toMatchObject({ state: 'makeshift', reason: expect.stringMatching(/Taken up by the off hand/) });
+    // with the shield still on the other arm the sword cannot be taken up
+    const s = hero('templar');
+    s.body.parts.armR = { hp: 0, condition: 'mangled' };
+    expect(slotView(s, 'mainHand', computeStats(s)).state).toBe('unusable');
   });
 
   it('a severed arm with a hook hand holds one-handers only', () => {

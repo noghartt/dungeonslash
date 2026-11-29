@@ -117,9 +117,9 @@ describe('choosing', () => {
     expect(eventsOf(events, 'skillUsed')[0]).toMatchObject({ skillId: 'lunge', source: 'fallback' });
     actNext(t, t.heroC);
     expect(eventsOf(t.step(), 'skillUsed')[0]).toMatchObject({ skillId: 'slash', source: 'fallback' });
-    // Bare hands when nothing is held.
+    // Bare hands when nothing is held: the improvised attacks (ADR 0024), the strongest one first.
     const bare = startFight(makeHero('templar', { tactics: [], equip: { mainHand: null, offHand: null } }), ['skeleton_soldier']);
-    expect(evaluateTactics(bare.state, bare.hero, [])).toMatchObject({ index: -1, action: { kind: 'skill', skillId: 'unarmed_strike' } });
+    expect(evaluateTactics(bare.state, bare.hero, [])).toMatchObject({ index: -1, action: { kind: 'skill', skillId: 'shoulder_charge' } });
     // The fallback never spends ammo or picks a stance.
     const hunter = startFight(makeHero('hunter', { tactics: [] }), ['skeleton_soldier']);
     expect(evaluateTactics(hunter.state, hunter.hero, [])).toMatchObject({ action: { kind: 'skill', skillId: 'saw' } });
@@ -285,10 +285,14 @@ describe('the tactics API', () => {
     hero.body.parts.legR = { hp: 0, condition: 'mangled' };
     hero.body.wounds.push({ id: 'w3', type: 'mangled', part: 'legR', roomsUntreated: 0, treated: false });
     expect(availableSkills(hero).find((s) => s.skillId === 'flee')?.usable).toBe(false);
-    // A two-hander needs both arms.
+    // A two-hander with one arm left is swung one-armed (ADR 0024): its attacks, not its stance; with none, nothing.
     const digger = makeHero('gravedigger');
     digger.body.parts.armL = { hp: 0, condition: 'mangled' };
     digger.body.wounds.push({ id: 'w3', type: 'mangled', part: 'armL', roomsUntreated: 0, treated: false });
+    expect(availableSkills(digger).find((s) => s.skillId === 'bury')).toMatchObject({ usable: true, grip: 'oneArm' });
+    expect(availableSkills(digger).find((s) => s.skillId === 'dig_in')?.usable).toBe(false);
+    digger.body.parts.armR = { hp: 0, condition: 'mangled' };
+    digger.body.wounds.push({ id: 'w4', type: 'mangled', part: 'armR', roomsUntreated: 0, treated: false });
     expect(availableSkills(digger).find((s) => s.skillId === 'bury')?.usable).toBe(false);
   });
 });
