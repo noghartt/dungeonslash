@@ -5,6 +5,81 @@ implemented in `src/render/pixel/` and demonstrated in `/gallery.html` (`#palett
 **The style frame is the bar**: `src/render/pixel/styleframe/` (hunter, skeleton_soldier, Ossuary hall). If your art
 does not sit next to it without looking foreign, it is not done.
 
+## 0. Style rules v2 — first person (binding for all art)
+
+The first-person 2.5D view (`src/render/fp/**`, `docs/explore/first-person/STYLE.md`) is the art direction. These
+rules sit on top of everything below; where they disagree with a side-view rule, **v2 wins**. References (the user's
+mood images, links, distilled notes) live in a local, uncommitted page: `local/design-ref/index.html`. Reviews cite
+rules by number ("v2 #7").
+
+Look: Castlevania stone and candles, Bloodborne's Victorian hunters, Blasphemous' tenebrism (figures emerging from
+black; Goya, Velázquez, Bacon), Darkest Dungeon's "stark shadows and hard edges". Cold moonlit night against warm
+fire; crimson only for blood and the sacred.
+
+1. **Value first.** Every frame has 4 value planes: *near frame* (darkest: near walls, pillars, the view-model
+   glove; `stone`/`night` 0–2), *subject* (the focal enemy or lit pool: full contrast), *mid* (lit masonry, steps
+   3–6), *far* (fog, ≤ 2 values). At least 60 % of the screen sits in the darkest 3 steps. Squint / grayscale test:
+   the highest contrast on screen is the focal enemy or the light source.
+2. **Two lights.** Cold ambient key (moon / night: `night`, `teal`, `violet`) against warm local light (torch,
+   candle: `gold`, `rust`, bone-tan). Shadows take the colour of the *other* light, never neutral grey or black.
+   Saturated warm only inside a torch radius.
+3. **Crimson budget.** `blood[5–7]` only for blood and gore, sacred things (stained glass, eye-sigil banners, wax
+   seals) and the blood moon. Nothing else is redder than blood; crimson cloth ≤ `blood[4]` when lit.
+4. **Near-white is emissive only**: `gold[6–7]`, `teal[7]`, `bone[7]` glints. Lit stone peaks at `stone[8]` /
+   `night[8]` / `bone[5]`.
+5. **Atmospheric perspective** per cell of distance: contrast shrinks and hue moves toward the fog colour (dungeon:
+   `night[1–2]`; exteriors: violet / crimson haze). From 4 cells on: silhouettes and light only, no mortar or
+   texture. The exception is the focus: a lit opening or the focal enemy at the vanishing point is the brightest,
+   most saturated spot, framed by dark near walls (repoussoir).
+6. **Detail falloff**: near = cracks, chips, 1 px lit top edges on blocks; mid = blocks and mortar; far = flat
+   tones. Far texture noise ≤ 1 ramp step.
+7. **Contact shadow / AO**: the darkest ramp step (not ink) in a 2–4 px band at wall–floor and wall–ceiling seams,
+   inner corners, under arches and ledges; every billboard (enemy, prop) gets a squashed dark contact ellipse at
+   its feet, darkest at the contact. Nothing floats.
+8. **Perspective**: one-point, horizon = eye height (`HORIZON_Y`). Billboards are drawn straight-on at eye level:
+   tops visible only below the horizon (coffin lids, tables), undersides only above it (arches, chandeliers). Never
+   bake a different perspective into a sprite.
+9. **Proportions**: humans 7–7.5 heads (head = H / 7.5); elites and knights 8 heads, shoulders 2 heads wide; ghouls
+   hunched ~6. Rank heights 194 / 117 / 83 / 65 px → head ≈ 26 / 16 / 11 / 9 px. Scale = `FP_FOCAL / dist × world
+   height` (human 0.85 u, door 1.0 u, longsword 0.55 u), never hand-scaled.
+10. **Hue shift**: darker steps lean indigo / violet (cross into `night` / `violet`), lighter steps lean yellow
+    (`bone` / `gold`). No pure-value darkening, no pillow shading; lit : shadow 60/40–70/30; sharp terminator.
+11. **Outlines**: 1 px around the silhouette of actors, props, gibs and view models, never inside. Ranks 1–2 ink
+    (`stone[0]`); ranks 3–4 `night[1]` / `stone[1]` (the outline fogs with distance). Environments never outlined.
+12. **Rim light**: 1 px (2 px max at rank 1) on the edge facing the back light: cold rim `teal[5]` / `night[7]`
+    toward moon and fog, warm rim `gold[4]` / `rust[6]` toward a torch. Break it where the surface faces the
+    viewer. Dark figures (hooded knights, cultists) keep the body in 2–3 low-contrast darks and read through rim and
+    emissive accents (eyes, an ember-lit blade).
+13. **Dither**: ordered Bayer only, and only on light-band edges, fog transitions, sky / large gradients and god-ray
+    shafts (diagonal 25 % stripes, passing behind actors). Between adjacent ramp steps only, ≤ 3 levels. Never on
+    faces, hands, view models or moving sprite interiors.
+14. **Silhouette**: every pose passes the ink-fill test; each enemy owns a shape (hood point, horns, tricorn,
+    cleaver). Weapons in the clear, never across the face.
+15. **Gore**: pooled body `blood[3–5]`, shadow `blood[1–2]`, a 1 px wet glint `blood[7]` on the lit side only.
+    Shapes: the core stretches along the motion, droplets elongate along their velocity, gravity curves slow drops;
+    arterial spray = 3 pulses ~120 ms apart; stumps = `bone[5–6]` tip + `blood[2]` ring + `flesh[2–3]` fibres;
+    undead = clotted `blood[1–3]`. Splats fly away from the blow, run down walls, persist. Never pink, never flat
+    orange-red blobs (§8 still applies).
+16. **Animation** (10 fps, round positions): enemy attack = anticipation 2–3 frames held 200–300 ms (a readable
+    telegraph) → smear 1–2 frames (opaque crescent in the 2 brightest steps, `bone[7]` / `steel[8]` leading edge,
+    no blur) → impact held 100–150 ms with hit-stop, 1–2 frames of white flash, 2–4 px knockback → follow-through →
+    recovery *longer* than the strike (3–5 frames) with a 1 px overshoot. Player view model: ≤ 1 wind-up frame
+    (≤ 100 ms) — the first frame after input is the strike or the smear. Idle: 1–2 px breath, cloth lags 1–2
+    frames. Death: impact → sag → fall → one bounce → hold 300 ms.
+17. **FX and auras**: a tinted near-white core + ≤ 3 rings, each 1 step dimmer, the outer ring dithered; every
+    light-emitting effect spawns a tinted `FpLight` for its life. Heal: `sick` / `teal` motes rising and a band of
+    light climbing the body; holy: `gold[6–7]` vertical rays; occult: `violet` around an ink core; fire: the 5-step
+    `gold` ramp plus rising embers. 8–16 frames at 12–16 fps, emissive.
+18. **View models**: ≤ ¼ of the screen (one-handed ≈ ⅛ of its area), anchored to the bottom edge, the weapon axis
+    aimed toward the vanishing point (± 20°), foreshortened (hand and pommel big and detailed, tip thin). Lit warm
+    by the hero's light from below-right plus a cold rim from the scene; glove / leather ≤ `stone[5]` / `rust[3]`;
+    a blade is a dark core with a 1 px bright edge streak.
+
+Sources the numbers come from: Slynyrd Pixelblog 6, 11, 17, 62 (light, atmospheric perspective, anatomy); Pixeli
+rules 13, 24, 44 (dither, lighting scenarios, attacks and impacts); Saint11 animation articles; Pirat, "Gun modeling
+for FPP" (view-model scale and direction); the Eye of the Beholder II view codex (depth rows, distance darkening).
+Links and notes: `local/design-ref/index.html` (local).
+
 ## 1. The look in one paragraph
 
 Neo-gothic, cryptic, gory. Dark dungeons lit by fire: deep blue-violet shadow, warm pools of torchlight with hard,
@@ -33,7 +108,7 @@ particles, fog and lights are redrawn. Never use `Math.random()` (use `prng(seed
 
 ## 3. Master palette
 
-82 colours in 10 ramps (`palette.ts`: `RAMPS` hex, `PAL` packed, `PALETTE_HEX` flat list, refs `'bone.5'`). Each ramp
+92 colours in 11 ramps (`palette.ts`: `RAMPS` hex, `PAL` packed, `PALETTE_HEX` flat list, refs `'bone.5'`). Each ramp
 runs dark → light and is **hue-shifted**: shadows lean cold (blue/violet), lights lean warm (yellow). Use only these
 colours. A new colour is a palette change (ask art-toolkit/coordinator), never a one-off hex.
 
@@ -49,6 +124,7 @@ colours. A new colour is a palette change (ask art-toolkit/coordinator), never a
 | `violet` 0–6 | `120a1a 21122e 341b45 4b275e 663879 874f96 ab72b4` | eldritch/occult magic, void, bruises, stained glass |
 | `teal` 0–7 | `08141a 0f2429 17373a 22504f 337066 4e967f 7cbfa0 b8e6cc` | ghost light, frost, moonlight, undead eyes (`teal[7]`), stained glass |
 | `steel` 0–8 | `0e1014 191c23 272b34 3a3f4a 535965 727985 9aa0a9 c6cacf eef0f0` | blades, armour, chains, iron, silver, quicksilver |
+| `night` 0–9 | `06070f 0c1020 141b31 1e2943 2a3a57 3a4d6b 506682 6d849b 93a8b8 c4d3d8` | (v2) cold indigo-slate: moonlit stone and slate, night sky, cold fog and the cold side of every form (0–2 the indigo dark between torches, 3–6 moonlit stone, 7–9 pale moon haze, cold rims) |
 
 Colour roles used everywhere (keep consistent across UI, icons and world):
 

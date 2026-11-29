@@ -30,6 +30,11 @@ export const RAMPS = {
   teal: ['#08141a', '#0f2429', '#17373a', '#22504f', '#337066', '#4e967f', '#7cbfa0', '#b8e6cc'],
   /** Steel and silver: blades, armour, chains, quicksilver. */
   steel: ['#0e1014', '#191c23', '#272b34', '#3a3f4a', '#535965', '#727985', '#9aa0a9', '#c6cacf', '#eef0f0'],
+  /**
+   * Night (style rules v2): cold indigo-slate for moonlit stone, night sky, cold fog and the cold side of every
+   * form. 0-2 indigo shadow (the cold dark between torches), 3-6 moonlit stone and slate, 7-9 pale moon haze.
+   */
+  night: ['#06070f', '#0c1020', '#141b31', '#1e2943', '#2a3a57', '#3a4d6b', '#506682', '#6d849b', '#93a8b8', '#c4d3d8'],
 } as const;
 
 export type RampName = keyof typeof RAMPS;
