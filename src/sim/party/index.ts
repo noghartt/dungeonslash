@@ -44,7 +44,7 @@ export const HUNGRY_HP_PCT = 5;
 export const REST_FED = { healPct: 35, stress: -20 } as const;
 export const REST_UNFED = { healPct: 8, stress: -6 } as const;
 /** A night in Gravenhold takes this much stress off a hireling. */
-export const VILLAGE_STRESS_RELIEF = 40;
+export const VILLAGE_STRESS_RELIEF = 30;
 /** When the hero falls: chance in percent that a hireling gets out, and what it does to the nerves of one who did. */
 export const ESCAPE = { base: 60, perDepth: -5, shaken: -15, lame: -20, min: 10, max: 90, stress: 25 } as const;
 /** A field surgery kit puts a mangled limb back to this share of its HP. */

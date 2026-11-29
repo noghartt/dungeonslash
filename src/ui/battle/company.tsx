@@ -5,7 +5,7 @@
  * moves: it lunges when its hireling acts, shakes when a blow lands on it, glows when it is mended.
  *
  * Test ids: battle-company (data-count / -alive / -line), battle-ally-<combatantId> (data-hp / -max / -stress / -rank /
- * -alive / -class / -now / -broken / -threats), battle-ally-hero (the hero's own place in the line; data-rank).
+ * -alive / -class / -now / -broken / -door / -threats), battle-ally-hero (the hero's own place in the line; data-rank).
  */
 import { HIRELING_STRESS_MAX } from '../../data/ids';
 import { findHirelingClass } from '../../data/hirelings';
@@ -79,9 +79,10 @@ function AllyTip({ c, view }: { c: ViewCombatant; view: BattleView }) {
       ))}
       {c.alive && c.intent && (
         <div class="bt-tip__row bt-tip__gold">
-          Next: {INTENT_WORD[c.intent.kind]} — {intentLine(c.intent, c, nameOf)}
+          Next: {INTENT_WORD[c.intent.kind]} — {intentLine(c.intent, c, nameOf).replace('→ itself', '(on themself)')}
         </div>
       )}
+      {c.alive && c.deathsDoor && <div class="bt-tip__row bt-tip__bad">At Death's Door: the next blow to head or chest kills.</div>}
       {c.alive && threats > 0 && <div class="bt-tip__row bt-tip__bad">{threats === 1 ? 'An enemy means to strike here.' : `${threats} enemies mean to strike here.`}</div>}
       {!c.alive && <div class="bt-tip__row bt-tip__bad">Dead. What they carried stays with the body.</div>}
       {def?.role && <p class="bt-tip__dim">{def.role}</p>}
@@ -101,7 +102,7 @@ function AllyPlate({ c, view, row }: { c: ViewCombatant; view: BattleView; row: 
   return (
     <Tip title={c.name} content={<AllyTip c={c} view={view} />}>
       <div
-        class={`bt-ally ${now ? 'bt-ally--now' : ''} ${c.alive ? '' : 'bt-ally--dead'} ${broken ? 'bt-ally--broken' : ''}`}
+        class={`bt-ally ${now ? 'bt-ally--now' : ''} ${c.alive ? '' : 'bt-ally--dead'} ${broken ? 'bt-ally--broken' : ''} ${c.alive && c.deathsDoor ? 'bt-ally--door' : ''}`}
         style={{ left: `${pos.left}px`, top: `${pos.top}px`, width: `${COMPANY_PLATE.w}px`, height: `${COMPANY_PLATE.h}px` }}
         data-testid={`battle-ally-${c.id}`}
         data-hp={Math.max(0, c.hp)}
@@ -112,6 +113,7 @@ function AllyPlate({ c, view, row }: { c: ViewCombatant; view: BattleView; row: 
         data-class={c.classId ?? ''}
         data-now={now ? 'true' : 'false'}
         data-broken={broken ? 'true' : 'false'}
+        data-door={c.alive && c.deathsDoor ? 'true' : 'false'}
         data-threats={threats}
       >
         {/* the plate's own motion: remounted (so replayed) whenever its counter moves */}

@@ -9,7 +9,7 @@ import { createHireling } from '../party';
 import { HERO_COMBATANT_ID } from '../types';
 import type { CombatEvent, Hireling, PartyState } from '../types';
 import { BACK_RANK_MELEE, COMPANY_ENEMY_HP_PCT, HERO_STRESS_HIRELING_FELL, HIRELING_BROKEN, companyReport, createCombat, next, simulateFight } from './index';
-import { stressHireling } from './damage';
+import { inflict, stressHireling } from './damage';
 import { makeFight } from './fight';
 import { encounterOf, eventsOf, genContext, makeHero } from './testkit';
 
@@ -49,42 +49,77 @@ describe('formation', () => {
     expect(sloppy.combatants.filter((c) => c.side === 'hero').map((c) => c.rank).sort()).toEqual([1, 2, 3, 4]);
   });
 
-  it('enemy melee obeys ranks: while a front-liner stands in rank 1, front-rank skills never reach the hero behind him', () => {
-    let meleeAtHireling = 0;
+  it('enemy melee obeys ranks: front-rank skills only ever reach whoever stands in rank 1 of the line', () => {
+    let atHireling = 0;
+    let atHero = 0;
     for (let seed = 1; seed <= 12; seed++) {
       const r = run(company(sellsword()), seed);
-      let frontAlive = true;
+      const rank = new Map<string, number>([['h1', 1], [HERO_COMBATANT_ID, 2]]);
       for (const e of r.events!) {
-        if (e.type === 'death' && e.target === 'h1') frontAlive = false;
-        if (e.type !== 'skillUsed' || e.actor === HERO_COMBATANT_ID || e.actor === 'h1') continue;
+        if (e.type === 'move' && rank.has(e.target)) rank.set(e.target, e.to);
+        if (e.type === 'death') rank.delete(e.target);
+        if (e.type !== 'skillUsed' || rank.has(e.actor) || e.actor === HERO_COMBATANT_ID || e.actor === 'h1') continue;
         const skill = getSkill(e.skillId);
         if (skill.target.side !== 'enemy' || skill.target.ranks.join() !== '1') continue;
-        if (frontAlive) {
-          expect(e.targets, `seed ${seed}: ${e.skillId}`).toEqual(['h1']);
-          meleeAtHireling += 1;
-        }
+        const front = [...rank.entries()].find(([, r1]) => r1 === 1)?.[0];
+        expect(e.targets, `seed ${seed}: ${e.skillId}`).toEqual([front]);
+        if (front === 'h1') atHireling += 1;
+        else atHero += 1;
       }
     }
-    expect(meleeAtHireling).toBeGreaterThan(10);
+    // the sellsword took the front-rank blows while he held the front; the hero only once the front was his
+    expect(atHireling).toBeGreaterThan(10);
+    expect(atHero).toBeGreaterThan(0);
   });
 
-  it('when the front-liner falls the line closes up and the hero stands in front again', () => {
+  it("a hireling has a Death's Door of their own: the first killing blow leaves them at 1 HP and sends them to the rear; the next kills", () => {
     const weak = sellsword();
     for (const p of Object.values(weak.parts)) p.hp = 1;
-    let seen = false;
-    for (let seed = 1; seed <= 10 && !seen; seed++) {
-      const r = run(company(weak), seed, encounterOf(['ghoul', 'ghoul', 'ghoul']));
-      const at = r.events!.findIndex((e) => e.type === 'death' && e.target === 'h1');
-      if (at < 0) continue;
-      seen = true;
-      const after = r.events!.slice(at);
+    let doors = 0;
+    let deaths = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = run(company(weak), seed, encounterOf(['ghoul', 'skeleton_archer', 'skeleton_archer']));
+      const door = r.events!.findIndex((e) => e.type === 'deathsDoor' && e.target === 'h1' && e.entered);
+      const death = r.events!.findIndex((e) => e.type === 'death' && e.target === 'h1');
+      if (door < 0) {
+        expect(death).toBe(-1); // nobody dies without having stood at the Door first
+        continue;
+      }
+      doors += 1;
+      // the blow was refused: the part reads 1 HP, the hireling says so, stress lands, and they give up the front
+      const after = r.events!.slice(door, death < 0 ? undefined : death);
+      const refused = r.events!.slice(0, door).reverse().find((e) => e.type === 'partDamaged' && e.target === 'h1');
+      expect(refused && refused.type === 'partDamaged' && refused.hp).toBe(1);
+      expect(after.some((e) => e.type === 'stress' && e.target === 'h1' && e.reason === 'deathsDoor' && e.delta > 0)).toBe(true);
+      expect(after.some((e) => e.type === 'move' && e.target === 'h1' && e.to === 2)).toBe(true);
       expect(after.some((e) => e.type === 'move' && e.target === HERO_COMBATANT_ID && e.to === 1)).toBe(true);
-      // the hero feels it
-      expect(after.some((e) => e.type === 'stress' && e.target === HERO_COMBATANT_ID && e.reason === 'gore' && e.delta > 0 && e.delta <= HERO_STRESS_HIRELING_FELL)).toBe(true);
-      // and the death is told by name, as a person
-      expect(after.some((e) => e.type === 'log' && e.tone === 'death' && e.text.includes('Aldric') && !/\bits\b/.test(e.text))).toBe(true);
+      expect(r.events!.filter((e) => e.type === 'deathsDoor' && e.target === 'h1')).toHaveLength(1); // once per fight
+      if (death < 0) continue;
+      deaths += 1;
+      expect(death).toBeGreaterThan(door);
+      const end = r.events!.slice(death);
+      // the hero feels it, and the death is told by name, as a person
+      expect(end.some((e) => e.type === 'stress' && e.target === HERO_COMBATANT_ID && e.reason === 'gore' && e.delta > 0 && e.delta <= HERO_STRESS_HIRELING_FELL)).toBe(true);
+      expect(end.some((e) => (e.type === 'log' && (e.tone === 'death' || e.tone === 'gore') && e.text.includes('Aldric') && !/\bits\b/.test(e.text)))).toBe(true);
     }
-    expect(seen).toBe(true);
+    expect(doors).toBeGreaterThan(3);
+    expect(deaths).toBeGreaterThan(0);
+  });
+
+  it('bleeding and rot wear a hireling down to the Door and never through it', () => {
+    const h = sellsword();
+    h.parts.torso.hp = 2;
+    const state = createCombat(makeHero('templar'), PACK, { seed: 4, light: 100, dungeon: 'ossuary', depth: 1, roomType: 'combat', ambush: 'none', canFlee: true, party: { members: [h], order: [HERO_COMBATANT_ID, 'h1'] } }, genContext());
+    const f = makeFight(state, makeHero('templar'), { next: 1 });
+    const c = state.combatants.find((x) => x.id === 'h1')!;
+    const torso = c.parts.find((p) => p.id === 'torso')!;
+    for (let i = 0; i < 4; i++) inflict(f, { target: c, amount: 5, damageType: 'slash', part: torso, crit: false, source: 'status', raw: true, noInjuries: true, noDeathblow: true, cause: 'bleed' });
+    expect(c.alive).toBe(true);
+    expect(torso.hp).toBe(1);
+    expect(c.deathsDoor).toBe(true);
+    // a blow, now, kills
+    inflict(f, { target: c, amount: 5, damageType: 'slash', part: torso, crit: false, source: 'skill', raw: true });
+    expect(c.alive).toBe(false);
   });
 
   it('the hero striking from rank 3 or 4 reaches past the line at a penalty; ranks 1–2 fight as ever', () => {

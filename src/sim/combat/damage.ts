@@ -231,6 +231,18 @@ function hurtCreature(f: Fight, spec: DamageSpec, amount: number, mitigated: num
     died = true;
     if (severed && part.role === 'head') cause = 'decapitated';
   }
+  // ADR 0030: a hireling has a Death's Door of their own — the first blow of a fight that would kill leaves them
+  // standing at it, the part at 1 HP (and what only wears a body down never kills them, as with the hero).
+  let door = false;
+  if (died && refusesDeath(target, spec)) {
+    died = false;
+    severed = false;
+    cause = spec.cause ?? 'damage';
+    part.hp = 1;
+    target.hp = sumHp(target);
+    emit(f, { type: 'partDamaged', target: target.id, part: part.id, hp: part.hp, maxHp: part.maxHp, condition: part.condition, previous: part.condition });
+    door = true;
+  }
 
   if (severed && !(died && pendingPhase(target))) {
     part.condition = 'severed';
@@ -261,7 +273,21 @@ function hurtCreature(f: Fight, spec: DamageSpec, amount: number, mitigated: num
     target.hp = sumHp(target);
     emit(f, { type: 'damage', target: target.id, part: trunk.id, amount: overflow, mitigated: 0, damageType: spec.damageType, crit: false, hp: target.hp, source: 'overflow' });
     emit(f, { type: 'partDamaged', target: target.id, part: trunk.id, hp: trunk.hp, maxHp: trunk.maxHp, condition: trunk.condition, previous: trunk.condition });
-    if (trunk.hp <= 0) died = true;
+    if (trunk.hp <= 0) {
+      if (refusesDeath(target, spec)) {
+        trunk.hp = 1;
+        target.hp = sumHp(target);
+        emit(f, { type: 'partDamaged', target: target.id, part: trunk.id, hp: trunk.hp, maxHp: trunk.maxHp, condition: trunk.condition, previous: trunk.condition });
+        door = true;
+      } else died = true;
+    }
+  }
+  if (door && !target.deathsDoor) {
+    target.deathsDoor = true;
+    emit(f, { type: 'deathsDoor', target: target.id, entered: true });
+    say(f, 'death', P.COMPANY.door, { target });
+    stressHireling(f, target, HIRELING_STRESS.deathsDoor, 'deathsDoor');
+    fallBack(f, target);
   }
 
   const total = dealt + spilled;
@@ -281,6 +307,36 @@ function hurtCreature(f: Fight, spec: DamageSpec, amount: number, mitigated: num
   }
   enterPhase(f, target, false);
   return { dealt: total, killed: false };
+}
+
+/**
+ * ADR 0030: does a hireling refuse this death? Once per fight (not yet at Death's Door), and always against what
+ * cannot deliver a deathblow (bleeding, rot, fire, a price paid): those wear a hireling down to the Door and keep
+ * them there, as they do the hero.
+ */
+function refusesDeath(target: Combatant, spec: DamageSpec): boolean {
+  return isHireling(target) && (!!spec.noDeathblow || !target.deathsDoor);
+}
+
+/**
+ * ADR 0030: a hireling at Death's Door gives up the place in the line — they stagger to the rear rank and whoever
+ * stood behind steps up (the hero too: a company's captain ends up holding the front himself).
+ */
+function fallBack(f: Fight, target: Combatant): void {
+  const line = living(f.state, target.side);
+  const at = line.indexOf(target);
+  if (at < 0 || at === line.length - 1) return;
+  line.splice(at, 1);
+  line.push(target);
+  let rank = 1;
+  say(f, 'info', P.COMPANY.fallBack, { target });
+  line.forEach((c) => {
+    const to = Math.min(4, rank) as Combatant['rank'];
+    rank += c.size;
+    if (c.rank === to) return;
+    emit(f, { type: 'move', target: c.id, from: c.rank, to });
+    c.rank = to;
+  });
 }
 
 function onDismember(f: Fight, actor: Combatant | undefined, victim: Combatant): void {

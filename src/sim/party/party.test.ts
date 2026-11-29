@@ -19,6 +19,7 @@ import {
   HIRELING_XP_SHARE,
   HUNGRY_STRESS,
   REST_FED,
+  VILLAGE_STRESS_RELIEF,
   canChangeFormation,
   companyRoster,
   createHireling,
@@ -312,10 +313,13 @@ describe('fights', () => {
     const doomed = findHireling(s, formation(s)[0]!)!;
     for (const p of Object.values(doomed.parts)) p.hp = 1;
     let dead = false;
-    for (let room = 0; room < 6 && !dead && s.run!.status !== 'dead'; room++) {
-      doomed.parts.torso.hp = Math.min(doomed.parts.torso.hp, 1);
-      doomed.parts.head.hp = Math.min(doomed.parts.head.hp, 1);
+    for (let room = 0; room < 8 && !dead && s.run!.status !== 'dead'; room++) {
+      const still = findHireling(s, doomed.id);
+      if (still) for (const p of Object.values(still.parts)) p.hp = Math.min(p.hp, 1);
       enter(s, 'combat');
+      // test surgery: this one has already used up their Death's Door (a hireling refuses the first killing blow of a fight)
+      const fighter = s.run!.room!.combat!.combatants.find((c) => c.id === doomed.id);
+      if (fighter) fighter.deathsDoor = true;
       const events = fightToEnd(s);
       dead = !findHireling(s, doomed.id);
       if (dead) {
@@ -467,7 +471,7 @@ describe('the road home and the save', () => {
     expect(home.parts.torso.hp).toBe(max.torso);
     expect(home.parts.legL).toEqual({ hp: max.legL, condition: 'ok' });
     expect(home.parts.armR).toEqual({ hp: 0, condition: 'severed' });
-    expect(home.stress).toBe(30);
+    expect(home.stress).toBe(70 - VILLAGE_STRESS_RELIEF);
     expect(home.expeditions).toBe(1);
     expect(s.village.roster!.rolledAt).toBe(s.meta.expeditions);
     expect(companyRoster(s).map((o) => o.id)).not.toEqual(before);

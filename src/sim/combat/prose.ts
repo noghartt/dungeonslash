@@ -107,6 +107,8 @@ export const COMPANY = {
   crit: ['A killing stroke.', 'It goes in deep.', 'Bone shows.'],
   critTaken: ['The blow lands true and terrible.', '{target} takes that one badly.', 'It finds the gap in {target\'s} guard.'],
   broken: ['{target\'s} nerve breaks. The eyes go to the way out.', '{target} has seen enough; the hands will not stop shaking.', 'Something in {target} gives. They will not stay past this fight.'],
+  door: ['{target} should be dead. {target} is still standing.', '{target} takes the blow that should have ended it and does not go down. Not yet.', '{target} sways on Death\'s Door.'],
+  fallBack: ['{target} staggers to the back of the line.', '{target} gives ground, bleeding, and someone else has the front.'],
   dread: ['{target} blanches.', '{target} mutters a prayer and misses a step.', 'The fear gets into {target}.'],
   noRoom: ['There is no room in the line for what you call.'],
   surprised: ['{actor} is caught flat-footed.'],

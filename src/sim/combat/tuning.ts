@@ -186,11 +186,13 @@ export const BACK_RANK_MELEE = { fromRank: 3, accuracy: -15, damageMult: 0.75 } 
  * the fight, and the hireling is gone when it ends (sim/party).
  */
 export const HIRELING_STRESS = {
-  critTaken: 5,
-  mangled: 8,
-  severed: 12,
-  comradeFell: 12,
-  heroAtDeathsDoor: 8,
+  critTaken: 6,
+  mangled: 10,
+  severed: 15,
+  comradeFell: 15,
+  heroAtDeathsDoor: 10,
+  /** their own Death's Door: the blow that should have killed them */
+  deathsDoor: 25,
   kill: -3,
   /** per own turn, by light band */
   dark: 1,
@@ -212,7 +214,7 @@ export const HIRELING_BROKEN = {
  * half a hero's damage, and this takes roughly that back, so what a company buys is bodies in front and hands that
  * mend — at the price of longer fights, wages and rations. Damage is not raised: it is spread over more bodies.
  */
-export const COMPANY_ENEMY_HP_PCT: Record<EnemyTier, number> = { minion: 40, normal: 40, elite: 45, boss: 48 };
+export const COMPANY_ENEMY_HP_PCT: Record<EnemyTier, number> = { minion: 45, normal: 45, elite: 50, boss: 58 };
 /** Stress the hero takes when one of the company falls beside him (reason `gore`), and when one breaks (`horror`). */
 export const HERO_STRESS_HIRELING_FELL = 8;
 // --- end post-MVP hirelings ---------------------------------------------------------------------------------------
