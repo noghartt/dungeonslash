@@ -276,6 +276,8 @@ await check('sim:expeditions is a REPORTER of the sim\'s measureExpeditions: tab
   const j = json(`${OUT}/sim/expeditions.json`);
   must(j.summary.length === 2 && j.summary[0].n === 48 && j.summary[0].scenario === 'first' && j.summary[1].scenario === 'veteran' && j.summary[0].byOrigin.templar.n === 12, 'expeditions.json shape');
   must(j.summary[0].reachedBoss > 0 && j.summary[0].killedBoss > 0, 'the mini bot reaches and kills the boss');
+  must(Array.isArray(j.runs.first) && j.runs.first.length === 48 && j.runs.first.every((x) => x.seed && x.origin), 'per-expedition records (onRun) are kept in expeditions.json');
+  must(!j.runs.first.some((x) => x.outcome === 'dead') || /deaths by class/.test(r.out), 'a deaths-by-class table per origin is printed when the sim provides onRun records');
   const f = `${OUT}/world.md`;
   writeFileSync(f, '```expedition-targets\n[{"scenario":"first","survived":[0,0.1],"note":"custom bad band"}]\n```\n');
   const t = await sh(['scripts/sim-expeditions.mjs', ...MINI, '--runs', '8', '--scenarios', 'fresh', '--targets', f, '--strict']);
