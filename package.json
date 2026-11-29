@@ -22,6 +22,7 @@
     "sim:balance": "node scripts/sim-balance.mjs",
     "sim:expeditions": "node scripts/sim-expeditions.mjs",
     "trailer": "node scripts/trailer.mjs",
+    "og-image": "node scripts/og-image.mjs",
     "wrangler": "pnpm dlx --allow-build=esbuild --allow-build=workerd wrangler",
     "deploy": "rm -rf dist && tsc --noEmit && DS_DEPLOY=1 vite build && pnpm wrangler deploy"
   },
