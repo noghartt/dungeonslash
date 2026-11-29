@@ -8,10 +8,17 @@
  *   stage.start();
  *   render(<App />, stage.overlay);  // UI root
  *
- * Everything that touches the DOM is inside `createStage`; `computeScale` and `FixedStepLoop` are pure and
- * unit-tested.
+ * Around the game the stage keeps a frame layer (src/render/frame): a canvas behind it covering the window on the
+ * game's own pixel grid — an ornamental gothic frame in the margin the scale leaves and a dark wall beyond. Where the
+ * game sits and how much frame fits is `computeLayout` (src/render/frame/layout.ts): whole device-pixel multiples
+ * from 2× up, fractional below, never cropped.
+ *
+ * Everything that touches the DOM is inside `createStage`; `computeScale`, `computeLayout` and `FixedStepLoop` are
+ * pure and unit-tested.
  */
 import { VIEW_H, VIEW_W } from '../data/ids';
+import { computeLayout, createFrameLayer } from './frame';
+import type { StageLayout } from './frame';
 
 export { VIEW_H, VIEW_W };
 
@@ -47,6 +54,8 @@ export interface Stage {
   readonly overlay: HTMLElement;
   /** Current scale factor (CSS pixels per internal pixel). */
   readonly scale: number;
+  /** Where the game sits in the window and which frame surrounds it (src/render/frame/layout.ts). */
+  readonly layout: StageLayout;
   readonly scene: Scene | null;
   /** Milliseconds of scene time simulated so far (sum of fixed steps). */
   readonly timeMs: number;
@@ -59,7 +68,7 @@ export interface Stage {
   stop(): void;
   /** Advance by exactly `ms` of fixed steps and render once, regardless of the clock (tests, screenshots). */
   advance(ms: number): void;
-  /** Recompute the scale from the window size (also called on window resize). */
+  /** Recompute the layout from the window size (also called on window resize and devicePixelRatio changes). */
   resize(): void;
   /** Called after every scale change. Returns the unsubscribe function. */
   onResize(listener: (scale: number) => void): () => void;
@@ -71,17 +80,13 @@ export interface Stage {
 
 /**
  * Scale (CSS pixels per internal pixel) for a window: the largest whole multiple that fits, when at least 2× fits;
- * below that the largest fractional scale that fits (ADR 0009 "fractional only when the window is smaller than
- * 2×"). "Whole" is measured in DEVICE pixels, which is what keeps pixels square and even: on a display with
- * `devicePixelRatio` 2 a 1.5× CSS scale is a crisp 3× on the panel.
+ * below that a fractional scale that fits the game and (when it keeps ≥ 1 device pixel per pixel) a frame band
+ * around it (ADR 0009 "fractional only when the window is smaller than 2×"). "Whole" is measured in DEVICE pixels,
+ * which is what keeps pixels square and even: on a display with `devicePixelRatio` 2 a 1.5× CSS scale is a crisp 3×
+ * on the panel. The full layout (position, frame) is `computeLayout`.
  */
 export function computeScale(windowW: number, windowH: number, devicePixelRatio = 1): number {
-  const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
-  const fit = Math.min(windowW / VIEW_W, windowH / VIEW_H);
-  if (!Number.isFinite(fit) || fit <= 0) return 1;
-  const deviceFit = fit * dpr;
-  if (deviceFit >= 2) return Math.floor(deviceFit) / dpr;
-  return fit;
+  return computeLayout(windowW, windowH, devicePixelRatio).scale;
 }
 
 export interface LoopCallbacks {
@@ -175,6 +180,8 @@ export function createStage(options: StageOptions): Stage {
   Object.assign(overlay.style, { position: 'absolute', left: '0', top: '0', width: `${VIEW_W}px`, height: `${VIEW_H}px`, transformOrigin: '0 0', overflow: 'hidden' });
   root.append(canvas, overlay);
   parent.append(root);
+  // the frame and the wall around the game, behind it
+  const frameLayer = createFrameLayer(parent, root);
 
   const g = canvas.getContext('2d', { alpha: false });
   if (!g) throw new Error('Canvas2D is not available');
@@ -182,7 +189,7 @@ export function createStage(options: StageOptions): Stage {
   g.fillStyle = '#000';
   g.fillRect(0, 0, VIEW_W, VIEW_H);
 
-  let scale = 1;
+  let layout: StageLayout = computeLayout(VIEW_W, VIEW_H, 1);
   let scene: Scene | null = null;
   let running = false;
   let rafId = 0;
@@ -219,7 +226,10 @@ export function createStage(options: StageOptions): Stage {
     g,
     overlay,
     get scale() {
-      return scale;
+      return layout.scale;
+    },
+    get layout() {
+      return layout;
     },
     get scene() {
       return scene;
@@ -264,18 +274,22 @@ export function createStage(options: StageOptions): Stage {
       loop.advance(ms);
     },
     resize() {
-      const next = computeScale(win.innerWidth, win.innerHeight, win.devicePixelRatio);
-      scale = next;
-      const w = Math.round(VIEW_W * next);
-      const h = Math.round(VIEW_H * next);
-      root.style.width = `${w}px`;
-      root.style.height = `${h}px`;
-      // centred on whole pixels: a half-pixel offset would blur every scaled pixel
-      root.style.left = `${Math.max(0, Math.floor((win.innerWidth - w) / 2))}px`;
-      root.style.top = `${Math.max(0, Math.floor((win.innerHeight - h) / 2))}px`;
+      // the layout viewport without scrollbars; innerWidth / innerHeight as the fallback (and the cap)
+      const el = doc.documentElement;
+      const vw = Math.min(win.innerWidth || Infinity, el.clientWidth || Infinity);
+      const vh = Math.min(win.innerHeight || Infinity, el.clientHeight || Infinity);
+      layout = computeLayout(Number.isFinite(vw) ? vw : VIEW_W, Number.isFinite(vh) ? vh : VIEW_H, win.devicePixelRatio);
+      const next = layout.scale;
+      root.style.width = `${layout.w}px`;
+      root.style.height = `${layout.h}px`;
+      root.style.left = `${layout.x}px`;
+      root.style.top = `${layout.y}px`;
       overlay.style.transform = `scale(${next})`;
       root.style.setProperty('--ds-scale', String(next));
       root.dataset.scale = String(next);
+      root.dataset.frame = String(layout.frame.band);
+      frameLayer.update(layout);
+      watchDpr();
       for (const listener of resizeListeners) listener(next);
     },
     onResize(listener) {
@@ -296,12 +310,27 @@ export function createStage(options: StageOptions): Stage {
       stage.setScene(null);
       win.removeEventListener('resize', onWindowResize);
       doc.removeEventListener('visibilitychange', onVisibility);
+      dprQuery?.removeEventListener('change', onWindowResize);
+      dprQuery = null;
       resizeListeners = [];
+      frameLayer.destroy();
       root.remove();
     },
   };
 
   const onWindowResize = (): void => stage.resize();
+  // moving the window to a screen with another pixel ratio (or zooming) changes devicePixelRatio, which a resize
+  // event does not always report: a media query on the current ratio fires when it stops matching
+  let dprQuery: MediaQueryList | null = null;
+  let dprWatched = 0;
+  function watchDpr(): void {
+    const dpr = win.devicePixelRatio || 1;
+    if (dpr === dprWatched || typeof win.matchMedia !== 'function') return;
+    dprQuery?.removeEventListener('change', onWindowResize);
+    dprWatched = dpr;
+    dprQuery = win.matchMedia(`(resolution: ${dpr}dppx)`);
+    dprQuery.addEventListener('change', onWindowResize);
+  }
   // a hidden tab stops requestAnimationFrame; forget the gap instead of fast-forwarding through it
   const onVisibility = (): void => loop.reset();
   win.addEventListener('resize', onWindowResize);

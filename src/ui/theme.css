@@ -134,9 +134,19 @@ body {
 
 /* ============================================================== stage */
 
-.ds-stage__canvas {
+.ds-stage__canvas,
+.ds-stage__frame {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+/*
+ * The shell: the stage (game canvas + this overlay) sits in the window at a whole device-pixel scale, and the frame
+ * layer (src/render/frame, a canvas behind it) paints the ornamental frame in the margin and the wall beyond.
+ * Position and size of both are set inline by src/render/stage.ts; nothing here may give them a size, a margin or
+ * a scrollbar (the layout is measured from the window).
+ */
+html {
+  cursor: var(--ds-cursor-default, default);
 }
 
 /* position, size and scale are set inline by src/render/stage.ts */

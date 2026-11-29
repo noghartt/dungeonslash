@@ -11,11 +11,15 @@ describe('computeScale', () => {
     expect(computeScale(3840, 800)).toBe(2);
   });
 
-  it('goes fractional only below 2×', () => {
-    expect(computeScale(1279, 720)).toBeCloseTo(1279 / 640);
+  it('goes fractional only below 2×, leaving room for the frame band while it keeps ≥ 1 device px', () => {
+    // 1.998× fits the bare game; the fractional scale makes room for the 16 px band around it
+    // (snapped down to a 1/40 step so both sides of the game are whole device pixels)
+    expect(computeScale(1279, 720)).toBe(Math.floor((720 / (360 + 32)) * 40) / 40);
+    expect(computeScale(960, 540)).toBe(Math.floor((540 / (360 + 32)) * 40) / 40);
+    // exactly 1×: no band fits without going below 1 device px, the bare game fills the window
     expect(computeScale(640, 360)).toBe(1);
+    // below 1×: the bare game, fractional
     expect(computeScale(320, 400)).toBe(0.5);
-    expect(computeScale(960, 540)).toBe(1.5);
   });
 
   it('counts whole multiples in device pixels', () => {
@@ -24,7 +28,7 @@ describe('computeScale', () => {
     expect(computeScale(700, 400, 2)).toBe(1); // 2 device px per pixel
     expect(computeScale(1280, 720, 1.5)).toBe(2); // 3 device px
     expect(computeScale(1100, 700, 1.25)).toBeCloseTo(1.6); // 2 device px
-    expect(computeScale(600, 340, 2)).toBeCloseTo(600 / 640); // below 2 device px: fractional fit
+    expect(computeScale(600, 340, 2)).toBe(Math.floor((680 / 392) * 40) / 40 / 2); // below 2 device px: fractional fit with the band
     expect(computeScale(1280, 720, 0)).toBe(2);
     expect(computeScale(1280, 720, Number.NaN)).toBe(2);
   });
