@@ -295,6 +295,35 @@ describe('the hero in first person', () => {
     for (const l of withLantern) expect(Math.hypot(l.x - cam.x, l.y - cam.y)).toBeLessThan(1);
   });
 
+  it('the carried light warms the stone beside the hero but never bleaches it: tan is the mark of a room\'s own fire', () => {
+    // masonry (stone / night albedo) that comes out on the bone ramp = bleached to fire-lit limestone
+    const frame = new GameFrame();
+    const bleached = (dungeon: PlaceSpec['dungeon'], roomType: PlaceSpec['roomType'], origin: Parameters<typeof heroOf>[0], withHero: boolean): number => {
+      const hero = heroOf(origin);
+      const look = heroLookOf(hero, { light: 100 });
+      const place = spec({ dungeon, roomType, lane: roomType === 'combat' });
+      const st = stagePlace(place, 100, 0, { heroColor: look.ap.light.color });
+      st.camera = { ...st.camera, horizon: ROOM_HORIZON };
+      if (withHero) addHeroLight(st, look, heroView(look, { tMs: 0, light: 100, horizon: ROOM_HORIZON }));
+      const out = frame.render(st.scene(placeFog(place)));
+      const g = frame.renderer.g;
+      let n = 0;
+      for (let i = 0; i < out.data.length; i++) {
+        const a = g.albedo.data[i]!;
+        if (!PAL.stone.includes(a) && !PAL.night.includes(a)) continue;
+        if (PAL.bone.includes(out.data[i]!)) n++;
+      }
+      return n;
+    };
+    for (const origin of ['templar', 'hunter', 'occultist', 'gravedigger'] as const) {
+      for (const [dungeon, roomType] of [['drowned_abbey', 'rest'], ['ossuary', 'combat'], ['crimson_cathedral', 'shrine']] as const) {
+        const added = bleached(dungeon, roomType, origin, true) - bleached(dungeon, roomType, origin, false);
+        // (a sliver where the hero's light tops up the skirt of a fixture's own pool is fine)
+        expect(added, `${origin} in ${dungeon} ${roomType}`).toBeLessThan(GAME_W * GAME_H * 0.012);
+      }
+    }
+  });
+
   it('a lost limb changes the look: the weapon arm gone, the hand that held the weapon is a stump', () => {
     const hero = heroOf('templar');
     const whole = heroLookOf(hero);

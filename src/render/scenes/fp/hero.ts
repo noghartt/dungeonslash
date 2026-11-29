@@ -174,6 +174,16 @@ export function viewPoint(camera: FpCamera, sx: number, sy: number, depth = 0.4)
   return { x: p.x, y: p.y, z: Math.max(0.05, p.z) };
 }
 
+/** Intensity of the pool at the eye and of the flame (plus what a full meter adds to it), per unit of power. */
+const POOL_GAIN = 0.95;
+const FLAME_GAIN = 0.45;
+const FLAME_GAIN_LIT = 0.4;
+/**
+ * The most light (intensity × the colour's luma) the pool and the flame may give together. Measured: at this level
+ * the wall a cell and a half from the hero is warm stone, never limestone tan (HOT_STONE in fp/core).
+ */
+const HERO_LIGHT_BUDGET = 1.36;
+
 /**
  * The hero's light in the room (the place does not add one: the light is the hero's). At light 0 nothing burns.
  *  - the pool at the eye: its radius follows the light meter, its colour, reach and steadiness the light source
@@ -189,7 +199,12 @@ export function addHeroLight(st: Stage, look: HeroLook, view: HeroViewFrame | nu
   const carried = src && look.ap.light.kind !== 'weapon' ? src : null;
   const color: RGB = carried?.color ?? [1.25, 0.86, 0.55];
   const reach = carried ? look.ap.light.radiusMul : 0.85;
-  const power = carried ? 0.75 + 0.5 * carried.intensity : 0.8;
+  const k = Math.min(1, meter / 50);
+  // A brighter source (a lantern against the belt torch) gives more light up to the budget, then only more reach:
+  // pool and flame together, at their brightest and in this colour, stay under what bleaches stone (see below).
+  const asked = carried ? 0.75 + 0.5 * carried.intensity : 0.8;
+  const luma = color[0] * 0.3 + color[1] * 0.59 + color[2] * 0.11;
+  const power = Math.min(asked, HERO_LIGHT_BUDGET / ((POOL_GAIN + FLAME_GAIN + FLAME_GAIN_LIT * k) * luma));
   const cam = st.camera;
   const fx = Math.cos(cam.angle);
   const fy = Math.sin(cam.angle);
@@ -204,14 +219,13 @@ export function addHeroLight(st: Stage, look: HeroLook, view: HeroViewFrame | nu
     z: Math.max(0.05, eye - 0.12),
     radius: heroLightRadius(meter) * reach,
     color,
-    intensity: 0.95 * power,
+    intensity: POOL_GAIN * power,
     flicker: carried?.flicker ?? 0.1,
     seed: 7,
     falloff: 1.7,
     shadow: false,
   };
   st.lights.push(pool);
-  const k = Math.min(1, meter / 50);
   let flame = false;
   for (const l of view?.lights ?? []) {
     const at = viewPoint(cam, l.sx, l.sy, 0.35);
@@ -220,7 +234,7 @@ export function addHeroLight(st: Stage, look: HeroLook, view: HeroViewFrame | nu
       ...at,
       radius: l.hero ? (1.6 + 1.8 * k) * reach : l.radius,
       color: l.color,
-      intensity: l.hero ? (0.45 + 0.4 * k) * power : l.intensity,
+      intensity: l.hero ? (FLAME_GAIN + FLAME_GAIN_LIT * k) * power : l.intensity,
       flicker: l.flicker,
       seed: 2 + Math.round(l.sx),
       falloff: 1.3,
@@ -230,7 +244,7 @@ export function addHeroLight(st: Stage, look: HeroLook, view: HeroViewFrame | nu
   }
   if (!flame) {
     // no flame in a hand: the expedition's torch burns at the belt, low on the left
-    const belt: FpLightEx = { x: cam.x + fx * 0.3 + fy * 0.45, y: cam.y + fy * 0.3 - fx * 0.45, z: 0.3, radius: (1.6 + 1.8 * k) * reach, color, intensity: (0.45 + 0.4 * k) * power * 0.7, flicker: 0.12, seed: 2, falloff: 1.3, shadow: false };
+    const belt: FpLightEx = { x: cam.x + fx * 0.3 + fy * 0.45, y: cam.y + fy * 0.3 - fx * 0.45, z: 0.3, radius: (1.6 + 1.8 * k) * reach, color, intensity: (FLAME_GAIN + FLAME_GAIN_LIT * k) * power * 0.7, flicker: 0.12, seed: 2, falloff: 1.3, shadow: false };
     st.lights.push(belt);
   }
   if (view?.flash) {

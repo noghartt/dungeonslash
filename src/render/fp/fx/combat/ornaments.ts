@@ -109,12 +109,15 @@ export function vestment(id: EffectId, frame: number, rank: Rank): FpSprite | un
         z = rng.range(-0.33, 0.05),
         x = X(side * (z < -0.18 ? 0.08 : 0.125) + a * 0.57),
         y = Y(z);
+      // Tongues, not balloons (style rules v2 #17): 3–5 px wide at the root at rank 1 and tapering, licking up
+      // from the body's edges; the near-white core is a sliver. The flames stay well under a sixth of the figure,
+      // so what burns is still seen burning.
       flameRibbon(
         b,
         x,
         y,
-        ppu * (0.09 + rng.range(0.02, 0.15)) * (1 + 0.22 * Math.sin(turn + i)),
-        ppu * rng.range(0.015, 0.039),
+        ppu * (0.07 + rng.range(0.02, 0.11)) * (1 + 0.22 * Math.sin(turn + i)),
+        Math.max(1.1, ppu * rng.range(0.007, 0.013)),
         turn + i * 2.2,
       );
     }
@@ -122,7 +125,8 @@ export function vestment(id: EffectId, frame: number, rank: Rank): FpSprite | un
       const v = (p + rng.next()) % 1,
         x = X(rng.jitter(0.18) + Math.sin(turn + i) * 0.014),
         y = Y(v * 0.55 - 0.22);
-      b.capsule(x - 1, y + ppu * 0.013, x, y, 0.8, 1.25, (s) => (s > 0.3 ? PAL.gold[6]! : PAL.gold[4]!));
+      // embers: sparks drawn along their rise
+      b.capsule(x - 0.5, y + ppu * 0.016, x, y, 0.4, 0.75, (s) => (s > 0.3 ? PAL.gold[6]! : PAL.gold[4]!));
     }
   } else if (id === 'frostbite') {
     for (const side of [-1, 1])

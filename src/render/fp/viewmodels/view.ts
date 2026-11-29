@@ -972,8 +972,8 @@ export function renderHeroView(ap: HeroAppearance, o: HeroViewOptions): HeroView
 
   const out: HeroViewFrame = { layers: [], lights: [], emitters: [], events: { impact: plan.impact, release: null }, camera: plan.camera, settled };
   const particles = o.particles !== false;
-  // in the low guard a book is carried nearly shut; it falls open for a cast
-  const open = stance === 'fight' && anim !== 'cast' ? 0.14 : 1;
+  // in the low guard a book is carried nearly shut; walking a room, half shut at the hip; it falls open for a cast
+  const open = anim === 'cast' ? 1 : stance === 'fight' ? 0.14 : 0.34;
   const common = { ap, plan, prev, prev2, cel, sceneMs, light, particles, key: KEY_LIGHT, frame: fr, open };
   if (ap.light.kind === 'belt_lantern' && (ap.twoHanded || !ap.off)) {
     const b = drawBeltLantern(ap, sceneMs, light, KEY_LIGHT, swayO, fr, raise);
