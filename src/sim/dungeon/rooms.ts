@@ -192,28 +192,27 @@ function effectRisk(e: Effect): ChoiceRisk | null {
   }
 }
 
-function outcomeRisks(outcomes: readonly EventOutcomeDef[] | undefined, seen: Set<string>): Set<ChoiceRisk> {
+/** Everything the outcomes can lead to, following `next` chains (any choice of a chained event: contract-10 "can reach"). */
+function outcomeRisks(outcomes: readonly EventOutcomeDef[] | undefined, path: ReadonlySet<string>): Set<ChoiceRisk> {
   const out = new Set<ChoiceRisk>();
   for (const o of outcomes ?? []) {
     for (const e of o.effects) {
       const r = effectRisk(e);
       if (r) out.add(r);
     }
-    // a chained event: only what every one of its choices risks is unavoidable once there
     const next = o.next ? findAnyEvent(o.next) : undefined;
-    if (next && !seen.has(next.id)) {
-      seen.add(next.id);
-      const per = next.choices.filter((c) => !isInternalChoice(c.id)).map((c) => choiceRisks(c, seen).all);
-      if (per.length > 0) for (const r of per[0]!) if (per.every((p) => p.has(r))) out.add(r);
+    if (next && !path.has(next.id)) {
+      const deeper = new Set(path).add(next.id); // path-local: a chain shared by success and failure counts for both
+      for (const c of next.choices) if (!isInternalChoice(c.id)) for (const r of choiceRisks(c, deeper).all) out.add(r);
     }
   }
   return out;
 }
 
-/** The risks of a choice: from any outcome, and whether they come only from failing its check. */
-export function choiceRisks(c: EventChoiceDef, seen = new Set<string>()): { all: Set<ChoiceRisk>; failureOnly: boolean } {
-  const onSuccess = outcomeRisks(c.success, seen);
-  const onFailure = outcomeRisks(c.failure, seen);
+/** The risks of a choice: from any reachable outcome, and whether they come only from failing its check. */
+export function choiceRisks(c: EventChoiceDef, path: ReadonlySet<string> = new Set()): { all: Set<ChoiceRisk>; failureOnly: boolean } {
+  const onSuccess = outcomeRisks(c.success, path);
+  const onFailure = outcomeRisks(c.failure, path);
   const all = new Set([...onSuccess, ...onFailure]);
   return { all, failureOnly: onSuccess.size === 0 && onFailure.size > 0 };
 }

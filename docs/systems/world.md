@@ -120,8 +120,8 @@ the words of `FLAG_NEEDS` (src/data/events/flags.ts), "Needs the dying hunter's 
 
 **Risk is telegraphed** (R8, #907, contract-10). `RoomChoice.risks` lists what the choice's outcomes can do:
 `fight` (a `combat` effect), `wound` (damage, a wound, a harmful status), `stress` (positive stress), `loss`
-(items taken, light lost) and `curse` (a negative trauma or buff). For a chained event, its risks count only when
-every choice of the chained event carries them, because otherwise the player can still avoid them there.
+(items taken, light lost) and `curse` (a negative trauma or buff). Chained events (`next`) count fully: anything
+reachable through any of their choices, followed path by path.
 `risksOnFailureOnly` is set when only the failure branch is risky, so the UI can say "On failure: a fight". Content
 rule (data test `depth-risk.test.ts`): no event that can be rolled at depth 1 may start an elite-tier or mimic fight.
 The Quicksilver Trail (mimic) and the Toll-Keeper of the Charnel Arch (grave knight) therefore have `minDepth: 2`.

@@ -31,6 +31,13 @@ describe('choices telegraph their risks (R8)', () => {
     }
   });
 
+  it('a chain counts everything it can reach: the crypt mason leads to a vault that can raise a grave knight (rev-sim #943)', () => {
+    const state = newGame({ seed: 3, origin: 'gravedigger' });
+    const vault = ev('crypt_mason_vault');
+    expect(vault.choices.some((c) => choiceRisks(c).all.has('fight'))).toBe(true);
+    for (const id of ['unlock_niche', 'pry_slab_open']) expect(choice(state, 'crypt_mason_cache', id).risks, id).toContain('fight');
+  });
+
   it('a safe choice lists nothing', () => {
     const state = newGame({ seed: 3, origin: 'hunter' });
     const safe = ALL.flatMap((e) => e.choices.map((c) => ({ e, c }))).find(({ c }) => choiceRisks(c).all.size === 0)!;
