@@ -246,7 +246,10 @@ function resolveEventRoom(
   // through or a shrine used pays like a small fight (once per room: the room is done after it). Not when the
   // outcome starts a fight (that fight pays its own XP, a flight none), and not for the neutral built-in 'leave'
   // (walking past); named walk-away choices with their own effects are resolutions and do pay.
-  if (next === 'done' && !env.dead && !env.combat && choiceId !== 'leave' && (d.type === 'curio' || d.type === 'trap' || d.type === 'event' || d.type === 'shrine')) {
+  // #1109: a rest that is used (ration eaten or vigil kept) pays the same; it stays open for scrolls afterwards
+  const usedRest = d.type === 'rest' && d.rested && choiceId !== 'leave';
+  const resolved = next === 'done' && (d.type === 'curio' || d.type === 'trap' || d.type === 'event' || d.type === 'shrine');
+  if (!env.dead && !env.combat && choiceId !== 'leave' && (resolved || usedRest)) {
     xpHero(state, RESOLVED_ROOM_XP_PER_DEPTH * run.depth, env.events);
   }
   return ok(settle(state, env, next));

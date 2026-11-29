@@ -50,7 +50,7 @@ export const SHOP_DEFS: readonly ShopDef[] = [
     name: 'The Apothecary',
     keeper: 'Mistress Hollow',
     barks: ['A tincture for every wound. Mostly.', 'Do not drink the green one before supper.', 'Bleeding? Splendid. I have just the thing.'],
-    staples: ['bandage', 'tourniquet', 'splint', 'antiseptic', 'smelling_salts', 'blood_vial', 'antidote', 'ration', 'torch_bundle', 'quicksilver_bullets', 'return_bell'],
+    staples: ['bandage', 'tourniquet', 'splint', 'antiseptic', 'smelling_salts', 'blood_vial', 'antidote', 'ration', 'torch_bundle', 'quicksilver_bullets', 'return_bell', 'field_surgery_kit'],
     stock: [
       { baseIds: ['greater_blood_vial', 'laudanum', 'field_surgery_kit', 'fire_bomb', 'throwing_knives'], count: [2, 4] },
       { kinds: ['oil'], count: [1, 3] },

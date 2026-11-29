@@ -14,6 +14,7 @@ import { DEBT_CAP, type RoomType } from '../../data/ids';
 import type { CombatOutcome, Effect, GameState, RunEvent } from '../types';
 import { availableMoves, getNode } from '../dungeon/level';
 import { checkInvariants, jsonProblems } from './invariants';
+import { grantXp, xpToNext } from '../stats';
 import { roomPrompt } from '../dungeon/rooms';
 import { BURIAL_KIT } from './flow';
 import { applyEffects, newEnv } from './effects';
@@ -431,6 +432,26 @@ describe.skipIf(!ready)('run flow (fake combat)', () => {
       expect(state.run!.counters.xpGained).toBe(before);
     }
     expectValid(state);
+  });
+
+  it('#1109: a used rest pays the resolved-room XP — seed 5\'s careful occultist, 13 XP short at 230/243, reaches level 3', () => {
+    const s5 = newGame({ seed: 5, origin: 'occultist' });
+    ok(enterDungeon(s5, 'ossuary'));
+    const hero = s5.hero!;
+    grantXp(hero, xpToNext(1) + 230);
+    expect(hero.level).toBe(2);
+    expect(xpToNext(2) - hero.xp).toBe(13);
+    enter(s5, 'rest');
+    const room = s5.run!.room!;
+    if (room.detail.type !== 'rest') throw new Error('no rest');
+    room.detail.eventId = 'rest_crypt_alcove';
+    const events = ok(resolveRoom(s5, 'rest'));
+    expect(events.some((e) => e.type === 'xp')).toBe(true);
+    expect(hero.level).toBe(3);
+    // the rested room pays nothing more on the way out
+    const before = s5.run!.counters.xpGained;
+    ok(resolveRoom(s5, 'leave'));
+    expect(s5.run!.counters.xpGained).toBe(before);
   });
 
   it('#935 (rev-sim #986): an outcome that starts a fight pays no room XP — fled, it pays nothing at all', () => {
