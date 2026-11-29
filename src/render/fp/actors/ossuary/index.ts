@@ -153,8 +153,10 @@ export function renderFpActor(id: OssuaryEnemyId, o: FpActorOptions): FpSprite {
     const cd = Math.max(1, (EYE_HEIGHT * FP_FOCAL * (def.size === 2 ? 0.15 : 0.075)) / (dist * dist));
     const out = finish(g, ox, oy, {
       flash,
-      outlineColor: o.rank >= 2 ? PAL.stone[1]! : undefined,
-      coldRim: def.rim === 0 || o.rank === 3 ? undefined : (def.rim ?? PAL.teal[3]!),
+      // ranks 3–4 outline in the fogged indigo dark (STYLE RULES v2 §11); the cold back-light rim (§12) is night[7]
+      // near, a step down at rank 3, gone at rank 4 where it would be a single noisy pixel
+      outlineColor: o.rank >= 2 ? PAL.night[1]! : undefined,
+      coldRim: def.rim === 0 || o.rank === 3 ? undefined : (def.rim ?? (o.rank === 2 ? PAL.night[6]! : PAL.night[7]!)),
       contact: o.pose === 'dead' || (o.pose === 'dying' && frame >= 8) ? undefined : { cx: 0, rx: cw, ry: Math.min(cd, cw * 0.3) },
     });
     return { buf: out.buf, ox: out.ox, oy: out.oy, pxPerUnit: ppu, emissive: out.emissive };
@@ -186,7 +188,7 @@ export function renderFpGib(id: OssuaryEnemyId, part: FpGibPart, rank: FpRank, r
     p.push({ angle: (r * Math.PI) / 4 });
     def.paintGib(p, part, frameCtx(def, rank, dist, 'dead', 0, {}, '', 0));
     p.pop();
-    const out = finish(g, half, half, { outlineColor: rank >= 2 ? PAL.stone[1]! : undefined });
+    const out = finish(g, half, half, { outlineColor: rank >= 2 ? PAL.night[1]! : undefined });
     return { buf: out.buf, ox: out.ox, oy: out.oy, pxPerUnit: ppu, emissive: out.emissive };
   });
 }

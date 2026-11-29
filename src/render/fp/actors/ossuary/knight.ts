@@ -588,5 +588,5 @@ export const KNIGHT: FpEnemyDef = {
   gibs: ['head', 'arm', 'leg'],
   paintGib,
   contact: 20,
-  rim: T[4]!,
+  rim: T[5]!,
 };

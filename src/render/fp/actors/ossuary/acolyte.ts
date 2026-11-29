@@ -527,7 +527,7 @@ export const ACOLYTE: FpEnemyDef = {
   gibs: ['head', 'arm', 'leg'],
   paintGib,
   contact: 18,
-  rim: PAL.violet[3]!,
+  rim: PAL.night[6]!,
 };
 
 export { mulv };
