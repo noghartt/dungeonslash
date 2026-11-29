@@ -37,6 +37,15 @@ describe('first person combat effects', () => {
     expect(fxFrame('burn', 300, target)!.billboards[0]!.sprite).toBe(fxFrame('burn', 1500, target)!.billboards[0]!.sprite);
     expect(playEffect('heal', { rank: 3 }, 75).billboards[0]!.y).toBe(3.5);
   });
+  it('emits only at onset, and caches quantized afterimages without retaining expired frames', () => {
+    expect(playEffect('slash', target, 0).particles.length).toBeGreaterThan(0);
+    for (const t of [-1, 1, 500, 1200, 3000]) expect(playEffect('slash', target, t).particles).toEqual([]);
+    const subject = { buf: new PixelBuffer(4, 8).clear(PAL.bone[4]!), ox: 2, oy: 8, pxPerUnit: 10 };
+    const sample = (id: 'death' | 'dodge', t: number) => fxFrame(id, t, target, { subject })!.billboards[0]!.sprite;
+    expect(sample('death', 240)).toBe(sample('death', 299));
+    expect(sample('death', 240)).not.toBe(sample('death', 300));
+    expect(sample('dodge', 200)).toBe(sample('dodge', 700));
+  });
   it('emits deterministic blood or dry chips for gore-off', () => {
     const p = fxParticles('slash', target, { seed: 4 });
     expect(p).toEqual(fxParticles('slash', target, { seed: 4 }));

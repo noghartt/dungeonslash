@@ -62,9 +62,9 @@ export function fxAreaFrame(id: FxId, t: number, targets: readonly W[], opts: Ef
         }
       }
     if (nova) f.billboards = [];
-    f.lights[0]!.radius = 3.65;
-    f.lights[0]!.intensity = 2.5;
-    f.lights.push({ ...f.lights[0]!, ...pos(-d * 0.43, -0.2, 0.38), radius: 2.1, intensity: 1.55 });
+    f.lights[0]!.radius = 2.65;
+    f.lights[0]!.intensity = 1.85;
+    f.lights.push({ ...f.lights[0]!, ...pos(-d * 0.43, -0.2, 0.38), radius: 1.7, intensity: 1.35 });
   } else if (id === 'miasma') {
     f.billboards = [];
     for (let i = 0; i < 8; i++) {

@@ -6,6 +6,7 @@ import type { GalleryEntry } from '../../../pixel/gallery-types';
 import { PAL } from '../../../pixel/palette';
 import { prng } from '../../../pixel/prng';
 import { GoreWorld } from '../gore';
+import { brickWall } from '../backdrops';
 import { FOG, buildFpMap, isSolid, renderFpFrame, type FpMap } from '../../core';
 import { ossuaryTex } from '../../scenes/assets';
 import { BATTLE_CAMERA, ossuaryHallMap } from '../../scenes/battle';
@@ -19,7 +20,11 @@ function altarNiche() {
   if (!niche) {
     const t = ossuaryTex();
     // Recessed, cold votive niche. The subject should outrank the masonry even for dark blood magic.
-    const face = new PixelBuffer(64, 80).clear(PAL.stone[3]!);
+    const face = brickWall(64, 80, 911, 3).buf.map((c, x, y) => {
+      const step = PAL.stone.indexOf(c);
+      const niche = Math.abs(x - 32) < Math.min(18, (y - 6) * 0.64) && y < 74;
+      return (niche ? PAL.night : PAL.stone)[Math.max(1, step - (niche ? 1 : 0))]!;
+    });
     for (let j = 0; j < 7; j++) {
       const x = 4 + j * 1.5,
         y = 3 + j * 1.5;

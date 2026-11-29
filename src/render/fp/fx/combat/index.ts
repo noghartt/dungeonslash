@@ -59,6 +59,9 @@ const dryHit: Partial<Record<FxId, FxId>> = {
   bite: 'blunt',
   bleed: 'guard',
 };
+// A cached actor sprite may be very large at rank 1. Retain at most one transformed
+// pose per live source sprite, never all sixteen dissolve steps per enemy per seed.
+const ghosts = new WeakMap<FpSprite, { key: string; sprite: FpSprite }>();
 const cache = new Map<string, FpSprite>();
 function sprite(id: FxId, frame: number) {
   const key = id + frame;
@@ -71,7 +74,7 @@ function sprite(id: FxId, frame: number) {
   return value;
 }
 /** Place in actual world coordinates (no implicit camera). Supply `from` for a travelling bolt.
- * An area effect is placed once per affected rank by the caller, not replicated for every hit. */
+ * For a continuous effect across several ranks use `fxAreaFrame` from `./field` instead. */
 export function fxFrame(
   id: FxId,
   tMs: number,
@@ -98,9 +101,9 @@ export function fxFrame(
     x,
     y,
     z,
-    radius: radiant ? 3.2 : gesture === 'orbit' ? 1.2 : 2.25,
+    radius: radiant ? 2.65 : gesture === 'orbit' ? 1.2 : 2.25,
     color: [red(base) / 190, green(base) / 190, blue(base) / 190],
-    intensity: (radiant ? 2.5 : 1) * (0.65 + 0.35 * Math.sin(Math.PI * p)) * fade,
+    intensity: (radiant ? 1.85 : 1) * (0.65 + 0.35 * Math.sin(Math.PI * p)) * fade,
   };
   if (id.startsWith('enchant_') && o.enchantLight) Object.assign(light, o.enchantLight);
   const ground = gesture === 'seal' || gesture === 'ward';
@@ -110,24 +113,30 @@ export function fxFrame(
     const subject = o.subject;
     // Preserve armour, missing limbs and original silhouette. Caller supplies the actual
     // target sprite and anchors `at` at the feet when sampling a dissolve/afterimage.
-    const after = subject.buf.clone().map((c, xx, yy) => {
-      if (!c) return 0;
-      if (id === 'death') {
-        const noise = hash3(xx >> 1, yy >> 1, o.seed ?? 7) % 23;
-        const boundary = (subject.buf.h + 24) * (1 - p) - 12 + Math.sin(xx * 0.31 + p * 6) * 9 + (noise - 11) * 0.84;
-        return yy > boundary
-          ? 0
-          : yy > boundary - 2
-            ? noise % 4
-              ? PAL.blood[3]!
-              : PAL.gold[5]!
-            : yy > boundary - 5
-              ? PAL.stone[3]!
-              : c;
-      }
-      return PAL.night[Math.min(6, 2 + Math.floor((red(c) + blue(c)) / 85))]!;
-    });
-    const ghost = { ...subject, buf: after };
+    const key = id === 'death' ? `death:${frame}:${o.seed ?? 7}` : 'echo';
+    const cached = ghosts.get(subject);
+    let ghost = cached?.key === key ? cached.sprite : undefined;
+    if (!ghost) {
+      const after = subject.buf.clone().map((c, xx, yy) => {
+        if (!c) return 0;
+        if (id === 'death') {
+          const noise = hash3(xx >> 1, yy >> 1, o.seed ?? 7) % 23;
+          const boundary = (subject.buf.h + 24) * (1 - p) - 12 + Math.sin(xx * 0.31 + p * 6) * 9 + (noise - 11) * 0.84;
+          return yy > boundary
+            ? 0
+            : yy > boundary - 2
+              ? noise % 4
+                ? PAL.blood[3]!
+                : PAL.gold[5]!
+              : yy > boundary - 5
+                ? PAL.stone[3]!
+                : c;
+        }
+        return PAL.night[Math.min(6, 2 + Math.floor((red(c) + blue(c)) / 85))]!;
+      });
+      ghost = { ...subject, buf: after };
+      ghosts.set(subject, { key, sprite: ghost });
+    }
     if (id === 'death') billboards.unshift({ x, y, z, sprite: ghost, scale, actor: true });
     else
       for (let i = 0; i < 3; i++)
@@ -286,6 +295,9 @@ export function drawScreenFx(b: PixelBuffer, id: FxId, tMs: number, strength: nu
       }
     }
 }
+/** Combined convenience API: sample exact time zero once per event to emit its particle
+ * burst. Other times are side-effect-free visual frames. For a playback clock that can
+ * skip zero, schedule `fxParticles` once in its event handler and sample `fxFrame`. */
 export function playEffect(id: FxId, at: EffectAt, t: number, o: EffectOptions = {}) {
   if (at === 'screen' || 'screen' in at) {
     const { w, h } = at === 'screen' ? { w: FP_W, h: FP_H } : at.screen;
@@ -294,5 +306,8 @@ export function playEffect(id: FxId, at: EffectAt, t: number, o: EffectOptions =
     return { overlay: { buf, ox: 0, oy: 0, pxPerUnit: 1 }, particles: [], lights: [], billboards: [], points: [] };
   }
   const pos = 'rank' in at ? { x: RANK_LANE[at.rank - 1]!, y: RANK_DIST[at.rank - 1]!, z: 0.46 } : at;
-  return { ...(fxFrame(id, t, pos, o) ?? { lights: [], billboards: [], points: [] }), particles: fxParticles(id, pos, o) };
+  return {
+    ...(fxFrame(id, t, pos, o) ?? { lights: [], billboards: [], points: [] }),
+    particles: t === 0 ? fxParticles(id, pos, o) : [],
+  };
 }
