@@ -44,6 +44,8 @@ export function loadoutWarnings(state: GameState): LoadoutWarning[] {
   else if (belt.items.length === 0) out.push({ id: 'empty_belt', text: 'Your belt is empty: only belt items can be used in a fight.', severe: false });
   const meds = items.filter((i) => baseOf(i).consumable?.effects.some((e) => e.kind === 'heal' || e.kind === 'treatWound' || e.kind === 'cleanse'));
   if (meds.length === 0) out.push({ id: 'no_meds', text: 'No bandages or vials.', severe: false });
+  // #1059: nothing mends a mangled limb in the dark but a field surgery kit — say so before the gate
+  if (countItems(hero, 'field_surgery_kit') === 0) out.push({ id: 'no_surgery_kit', text: 'No field surgery kit: a ruined limb will stay ruined until the Surgeon.', severe: false });
   if (!heroGrids(hero).backpack) out.push({ id: 'no_backpack', text: 'No backpack: there will be no room for loot.', severe: false });
   if (hero.skillPoints > 0) out.push({ id: 'unspent_points', text: `${hero.skillPoints} unspent skill point${hero.skillPoints === 1 ? '' : 's'}.`, severe: false });
   if (hero.inventory.scrolls.some((s) => s === null) && items.some((i) => i.baseId.startsWith('scroll_') || i.baseId.startsWith('tome_'))) out.push({ id: 'unprepared_scrolls', text: 'You carry scrolls but have empty scroll slots.', severe: false });

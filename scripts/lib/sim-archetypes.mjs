@@ -14,6 +14,7 @@ export const TIERS = {
   // are written for) is available, the hero starts from that builder (`starter` = the kit, `challenger` = level 4 with a
   // belt refilled at the Apothecary); otherwise from `createHero`. Then levels, passive points and gear are applied.
   starter: { level: 1, gear: 'kit', base: 'starter', note: 'origin kit, level 1' },
+  l2: { level: 2, gear: 'kit', base: 'challenger', baseOpts: { level: 2 }, note: 'level 2, kit gear, shop supplies on the belt (the Warden-at-level-2 row of the combat bench)' },
   l4: { level: 4, gear: 'kit', base: 'challenger', note: 'level 4, kit gear, shop supplies on the belt (the first-boss challenger)' },
   l8: { level: 8, gear: { ilvl: 4, rarity: 'magic' }, base: 'challenger', note: 'level 8, ilvl 4 magic gear, supplies' },
   l12: { level: 12, gear: { ilvl: 6, rarity: 'rare' }, base: 'challenger', note: 'level 12, ilvl 6 rare gear, supplies' },
@@ -31,7 +32,7 @@ export function buildHero(api, origin, tierName, seed) {
   const tier = TIERS[tierName];
   if (!tier) throw new Error(`unknown tier "${tierName}" (known: ${Object.keys(TIERS).join(', ')})`);
   const ctx = { rng: api.rngMod.seedRng(seed), ids: { next: 1_000_000 } };
-  const hero = typeof api.balance?.[tier.base] === 'function' ? api.balance[tier.base](origin)() : api.stats.createHero({ name: `${origin}-${tierName}`, origin }, { rng: ctx.rng, ids: { next: 1 } });
+  const hero = typeof api.balance?.[tier.base] === 'function' ? api.balance[tier.base](origin, tier.baseOpts)() : api.stats.createHero({ name: `${origin}-${tierName}`, origin }, { rng: ctx.rng, ids: { next: 1 } });
   advanceHero(api, hero, tier, seed, ctx);
   restoreHero(api, hero);
   return hero;

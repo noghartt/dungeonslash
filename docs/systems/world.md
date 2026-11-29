@@ -114,6 +114,19 @@ legs, arms and head kept at ≥ 1 HP while possible; no wound, no deathblow roll
 `stressMin` / `stressMax`. Events can also be gated at spawn time with `requiresFlag` / `excludesFlag`; `once`
 events appear at most once per expedition.
 
+A disabled choice always carries `disabledText` (contract-10): the missing requirement in the player's words,
+"Needs a Crypt Key", "Needs 30 coin on you (you carry 12)", "Needs WIL 13 (you have 10)", and for story tokens
+the words of `FLAG_NEEDS` (src/data/events/flags.ts), "Needs the dying hunter's wax-sealed tin". It never says "Not here".
+
+**Risk is telegraphed** (R8, #907, contract-10). `RoomChoice.risks` lists what the choice's outcomes can do:
+`fight` (a `combat` effect), `wound` (damage, a wound, a harmful status), `stress` (positive stress), `loss`
+(items taken, light lost) and `curse` (a negative trauma or buff). Chained events (`next`) count fully: anything
+reachable through any of their choices, followed path by path.
+`risksOnFailureOnly` is set when only the failure branch is risky, so the UI can say "On failure: a fight". Content
+rule (data test `depth-risk.test.ts`): no event that can be rolled at depth 1 may start an elite-tier or mimic fight.
+The Quicksilver Trail (mimic) and the Toll-Keeper of the Charnel Arch (grave knight) therefore have `minDepth: 2`.
+The treasure-room mimic is a separate case and is kept. src/data/events is owned by sim-world now.
+
 ### 4.3 Room table
 
 | Room | Generated | Choices and rules |
@@ -124,7 +137,7 @@ events appear at most once per expedition.
 | curio | curio event (coffin, altar ×2, bookshelf, corpse pile, reliquary, skull niche) | `search` (PER + LCK + searchPower/5) for `curio_<curio>` loot, risk of wounds / blight / bleed / stress; an alternative (rite, pray, burn, drink, study); `leave` |
 | trap | trap event; **detected** with PER + trapSense/5 vs 11 + ⌊depth/2⌋ (+1 shadowy, +2 dark, +4 pitch black) | never free (ruling R2): detected → `disarm` (two attributes, small reward), `edge` (one attribute, milder failure) or `back` (turn back to the previous node; the trap room stays armed and unvisited, and stays **detected**: `MapNode.trapDetected`, contract-9 — entering again offers the same choices at any light); `leaveRoom` / moving on are refused until one of them resolved. Undetected: it springs on entry (`_sprung`, an AGI reflex save). Failures: damage, heavy bleed, blight, fractures. |
 | shrine | shrine event | `pray` (WIL + LCK gamble: boon / light / stress / curse), `offer_blood` (an HP price for a 3–4 fight boon), `desecrate` (STR (+WIL): valuables, or a trauma) |
-| rest | rest event | `rest` (spends a ration: feeds, heals 35% max HP, −20 stress, stops light bleeding), `vigil` (no ration: WIL check, −15 stress and 10% HP or +8 stress); scroll slots can be prepared while in the room |
+| rest | rest event | `rest` (spends a ration: feeds, heals 35% max HP, −20 stress, stops light bleeding), `vigil` (no ration: WIL check, −15 stress and 10% HP or +8 stress); scroll slots can be prepared while in the room. A rest never mends wounds, so its prompt `notes` (contract-12) list each one with what would mend it (`woundNotes`): "Right leg mangled: a Field Surgery Kit could treat it — you carry none." A hero with no field surgery kit also gets a plain Gate warning, `no_surgery_kit` (#1059). |
 | merchant | peddler stock (`stockShop('peddler')`) | trade with `buy` / `sell` (carried coins); `leave` |
 | event | text event of `data/events` (fallbacks in `data/dungeons/rooms.ts`) | 2–3 choices, checks, outcomes; `next` chains continue in the same room |
 | exit | rope ladder | `climb` (extract, method `exit`), `stay` |
@@ -161,6 +174,20 @@ new map, keep everything) or `extract(state, 'boss')`.
   #801: a depth-1 clear brings a new hero to level 3 by the boss room — the careful bot, who fights ~2.5 standard rooms
   on the way, arrives at level 3 in 68% of 1 200 first expeditions (mean 3.08); a hero who fights every room is level 3. The hero spends skill points between
   rooms (the build is locked only during a fight).
+* **Resolved-room XP** (#935): a curio searched, a trap disarmed or edged past, an event seen through or a shrine
+  used also pays `RESOLVED_ROOM_XP_PER_DEPTH` = 14 × depth, once per room. The neutral built-in 'leave' (walking
+  past) pays nothing, and neither does an outcome that starts a fight: the fight pays its own XP, and a flight pays
+  none. Named walk-away choices with their own effects are resolutions, so they do pay.
+
+  This keeps a careful road from starving. Over 640 first expeditions:
+
+  | bot | Warden arrivals after ≤ 2 fights at level 3+ | all arrivals at L2 / L3 / L4 |
+  |---|---|---|
+  | default | 75 % (192 of 256) | 64 / 308 / 2 |
+  | fight-avoiding (`fightAversion` 6) | 71 % (219 of 308) | 89 / 297 / 0 |
+
+  The default road does not reach level 4. Arrivals at level 3 and ≥ 90 % HP win the Warden 61 % (185 of 303) and
+  61 % (177 of 290).
 * **useItem** outside combat (map, rooms, village where allowed): meds need something to treat, `torch_bundle` adds
   light, `ration` feeds, oils coat the main hand (or `target.weaponId`; refused without a striking weapon — not a shield, catalyst or lantern), `return_bell` extracts, `lethe_water` refunds `target.nodeId`
   (checked with `canRefund`, then spent).
@@ -179,14 +206,23 @@ new map, keep everything) or `extract(state, 'boss')`.
   origin's kit tools are shop staples, and the market always sells the cheapest base of every weapon type and armour
   slot (`cheapestPerClass`, derived from the item data; a class whose only base drops deeper — the scythe — is sold at
   that base's item level) (R4a).
-* **Death debt** (ruling #376, contract-4): the patch-up is not free. The Gravedigger bills `DEATH_FEE_PCT` = 50 % of
-  what the Surgeon (each mended wound's `surgeonCost`) and the Chapel (`stressReliefPrice` of the stress taken off)
-  would have charged, at least `DEATH_FEE_MIN` = 25 gold, from banked gold at once (`gold` event `deathFee`); what
-  cannot be paid becomes `village.debt` (`debtAdded`). Every later gain of banked gold pays the debt first: coins
-  deposited on extraction / return / at the Vault (`debtRepaid` before `deposited`; the summary's `gold` is what was
-  actually banked, `debtRepaid` what went to the debt) and sale proceeds in village shops. While in debt, village buy
-  prices are +10 % (`DEBT_PRICE_PCT`; the peddler does not care). So dying to be mended costs half a proper treatment
-  plus the lost kit and a trauma: it never beats paying the Surgeon, and a broke hero is never stuck.
+* **Death debt** (ruling #376, contract-4; softened by R7 #907, contract-10). The patch-up is not free. The
+  Gravedigger bills `DEATH_FEE_PCT` = 50 % of what the Surgeon (the `surgeonCost` of each mended wound) and the
+  Chapel (`stressReliefPrice` of the stress taken off) would have charged, and at least `DEATH_FEE_MIN` = 25 gold.
+  - He takes at most `DEATH_FEE_BANK_SHARE_PCT` = 50 % of the banked gold toward it, `floor`ed (`gold` event
+    `deathFee`). The rest becomes `village.debt` (`debtAdded`).
+  - The debt never exceeds `DEBT_CAP` = 300. Whatever would go beyond the cap is written off, and the log says so.
+    An older save that owes more is capped at its next settlement (a deposit, a sale or a death), before anything else.
+    `RunSummary.deathFee` is the fee actually charged (`feePaid + debtAdded`).
+  - Every later gain of banked gold pays `DEBT_REPAY_SHARE_PCT` = 50 % of it, rounded up, to the debt; the rest
+    reaches the Vault. This covers coins deposited on extraction, on return or at the Vault (`debtRepaid` before
+    `deposited`; the summary's `gold` is what was actually banked, `debtRepaid` what went to the debt) and the
+    proceeds of sales in village shops.
+  - While in debt, village buy prices are +10 % (`DEBT_PRICE_PCT`; the peddler does not care).
+  - Example: an empty Vault, 50 owed, a ruby sold for 28: 14 pays the debt (36 left), 14 is banked.
+
+  So a death still costs half a proper treatment, the lost kit and a trauma. It never beats paying the Surgeon, a
+  broke hero is never stuck, and one death never empties the Vault.
 * **returnToVillage**: deposit coins (pouch coins after a death), clear `foundThisRun`, full HP (mangled limbs stay
   at 0 until treated), statuses and the Death's Door recovery cleared, the virtue fades, `meta.expeditions` + 1,
   shops restocked.
@@ -267,12 +303,13 @@ The game must be brutal but not hopeless. Measured with `measureExpeditions` (sr
 as a competent-player proxy (field care between rooms, default tactics, shopping from the 250 starting gold, fights a
 boss only when healthy, otherwise rings the bell / takes an exit). `first` = a new hero's first expedition (stops
 after the depth-1 boss); `veteran` = level 4, worn gear one tier up (magic, item level 2), rested (full HP and essence), +300 gold, may descend to
-depth 2. Fractions of expeditions; `healthyStandardDeaths` = share of deaths in a standard combat room entered with
-≥ 70% HP (deaths should come from greed — pushing on hurt, darkness, hunger — not from healthy heroes).
+depth 2. Fractions of expeditions; `healthyStandardDeaths` = share of deaths of class `healthy` (see "One
+classifier" below: a standard-room fight at tier, entered healthy by the vital parts). Deaths should come from
+greed (pushing on hurt, darkness, hunger) and from the player's under-levelled gambles, not from healthy heroes.
 Print: `EXPEDITIONS=1 EXP_SEEDS=200 pnpm vitest run src/sim/run/expeditions.bench.test.ts`.
 
 ```expedition-targets
-[{"tier": "fresh", "survive": [0.55, 0.65], "reachBoss": [0.55, 0.65], "killBoss": [0.25, 0.35], "healthyDeaths": [0, 0.2], "note": "a new hero's first expedition, stopping after the depth-1 boss"},
+[{"tier": "fresh", "survive": [0.55, 0.70], "reachBoss": [0.55, 0.65], "killBoss": [0.25, 0.35], "healthyDeaths": [0, 0.2], "note": "a new hero's first expedition, stopping after the depth-1 boss"},
  {"tier": "l4", "killBoss": [0.45, 0.6], "extractFromD2": [0.1, 0.2], "healthyDeaths": [0, 0.25], "note": "level 4, worn gear one tier up, rested, +300 gold, may descend to depth 2"}]
 ```
 
@@ -305,6 +342,50 @@ Targets revised by the coordinator (#844, "brutal but not hopeless"): first expe
 heroes seeing the Warden is good), veteran boss kill 45–60% (was 50–60) and extraction from depth 2 10–20%. All
 in band on the balance-2 tip; veteran boss kill 45% sits on the edge — EDGE, WATCH (level-4 arrivals win 64%, the
 gap is reach: 72%, with depth-2 standard deaths of the gravedigger, depth 2 being tuned for level 8).
+
+Boss door (sim-combat #890, after balance-2): the gap between sim-combat's fixture (level-3 starter wins the Warden
+59%) and the expedition (44%) was the arrival state. Light costs ~14 points in the shadowy band. Untreated wounds
+cost more: of 114 level-3 arrivals, 41 carried an unsplinted fracture, 16 an infection and 23 sepsis, and clearing
+the wounds alone took the win from 47% to 56%. The bot now keeps a torch bundle for the boss door and walks in
+radiant (mean light 85, it was ≈45). Between rooms it relights below dim, and spends its last bundle only below
+shadowy. It also buys a splint and two antiseptics after its vials, kit and bandages. Result over 1 200 first
+expeditions: level-3 arrivals win 253 of 466 = 54% (was 44%). `sim:expeditions --runs 160` on main f83b0c5 (with balance-2b)
+→ with this bot: first 58/61/27 → 67% survive (two over its band: the careful proxy) / 58% reach / 31% kill;
+veteran 58/73/49% kill/13% d2 → 62/72/53%/15%, its healthy-standard death share 25% → 32% (79 of 244: fewer boss
+deaths, more of the gravedigger's depth-2 standard deaths — depth 2 is tuned for level 8).
+
+**One classifier** (coordinator #914). The healthy-standard number has a single definition, implemented once in
+`src/sim/run/expeditions.ts` (`healthyOnEntry`, `DeathClass`, `measureExpeditions` with `onRun` records). Tools'
+`sim:expeditions` reports these numbers and has no classifier of its own.
+- **Healthy on entry**: judged by the parts that kill, not by total HP. Head and torso are each at least
+  `HEALTHY_VITAL_PCT` = 50 % of their own maximum. Neither the weapon arm (armR) nor a leg is mangled or severed
+  without a prosthetic. The hero is not starving, and light is at least `HEALTHY_MIN_LIGHT` = 20. It is measured
+  on the step before the move into the room.
+- **Death classes** (`classifyDeath`, a pure function, checked in this order):
+  - `hazard`: the fatal step was the move itself (starvation or bleeding on the way, a sprung trap, an entry
+    effect), whatever the room and the hero's health. Deaths between rooms count here too.
+  - `boss` / `elite`: died in that room, whatever his health.
+  - In a standard room's fight: `healthy` if he entered healthy, which is the number #357 caps at 20 % / 25 % of
+    deaths and is judged on ALL of them (#996); else `greed`.
+  - Any other room: `greed` if he walked in while not healthy, else `hazard`.
+  - `underLevelled` (`isUnderLevelled`) is an informational count on top of the classes: any death (any class,
+    any room) of a hero below the fatal depth's tuned level − `AT_TIER_SLACK` (2), using sim/combat `tunedLevel` (Ossuary 4 / 8 / 12, #958).
+    It is never subtracted from the judged share.
+- **The veteran** is `makeVeteran`: level 4, the points spent, worn gear regenerated as magic at item level 2,
+  rested, +300 gold.
+
+640 per tier with this definition:
+
+| tier | survived | reached boss | killed boss | d2 | extracted d2 | deaths: greed / boss / elite / healthy / hazard | healthy share | under-levelled (info) |
+|---|---|---|---|---|---|---|---|---|
+| first | 70% | 58% | 34% | – | – | 191: 0 / 158 / 0 / 21 / 12 | 11% | – |
+| first, fight-avoiding | 69% | 60% | 34% | – | – | 201: 1 / 170 / 2 / 17 / 11 | 8% | – |
+| veteran | 65% | 73% | 51% | 28% | 16% | 225: 12 / 147 / 4 / 52 / 10 | 23% | – |
+
+These are the bot of this branch plus resolved-room XP, on main d9cada4. The under-levelled column fills in once
+sim/combat exports `tunedLevel`; a preview with 4 × depth counted 52 for the veteran.
+
+The first-expedition survive band is 55–70 % (#904).
 
 Interim numbers (before sim-combat's pass 2), sim-world levers so far: the return bell affordable (sim-items: value
 45), the bot plans its path (cheapest danger path to the boss over the DAG, unrevealed rooms at the dungeon's expected

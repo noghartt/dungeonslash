@@ -62,7 +62,8 @@ until a table looked right would have fixed the wrong thing.
     as the bars and the Gate's loadout check reports the weakest vital part (`src/ui/village/dungeons.ts`).
 * **Never stranded (R4, #709).** (a) Every origin's kit tools are shop staples and the market always sells the cheapest
   base of every weapon type and armour slot (`cheapestPerClass`). (b) On death the Gravedigger also leaves a *burial kit* in the
-  stash — `rusted_shortsword`, `tattered_robe`, a ration, a torch bundle — flagged `ItemInstance.charity` (contract-8):
+  stash — `rope_belt`, `satchel` (R6: a naked hero could not carry the 1×2 torch bundle), `rusted_shortsword`, `tattered_robe`, a ration,
+  a torch bundle — flagged `ItemInstance.charity` (contract-8):
   merchants pay at most 1 gold a unit and charity stacks only with charity; a piece that does not fit the stash is put on
   the naked hero instead, and nothing already in the stash is displaced. A dead-broke hero of any origin can re-enter armed.
   (This extends the patch-up and death debt of ADR 0007.)

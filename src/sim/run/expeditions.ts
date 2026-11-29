@@ -4,14 +4,97 @@
  * deaths happen. Pure and deterministic; used by expeditions.bench.test.ts and by tools' `sim:expeditions`.
  */
 import { seedRng } from '../../core/rng';
-import { ORIGINS, type OriginId, type RoomType } from '../../data/ids';
+import { ORIGINS, type DungeonId, type OriginId, type RoomType } from '../../data/ids';
 import { allocatableNodes, allocateNode, grantXp, xpToNext } from '../stats';
 import { generateItem } from '../items';
 import type { EquipSlot } from '../../data/ids';
 import type { DeathCause, GameState } from '../types';
 import { createBot, newGame, playExpedition, type BotPolicy } from './index';
 import { settleHero, statsOf } from './hero';
-import { healBody, totalHp } from '../body';
+import { healBody, partMaxHp, totalHp } from '../body';
+
+/**
+ * "Healthy on entry" (coordinator #914, one definition for sim-world and tools): total HP hides the danger, so it
+ * is judged by the vital parts and the limbs that decide fights. The hero walks into the room with
+ *  - head and torso each at ≥ HEALTHY_VITAL_PCT % of their own maximum,
+ *  - no mangled or severed weapon arm (armR) or leg without a prosthetic,
+ *  - not starving, and light ≥ HEALTHY_MIN_LIGHT.
+ */
+export const HEALTHY_VITAL_PCT = 50;
+export const HEALTHY_MIN_LIGHT = 20;
+
+export function healthyOnEntry(state: GameState): boolean {
+  const hero = state.hero;
+  const run = state.run;
+  if (!hero || !run) return false;
+  const maxHp = statsOf(state).stats.maxHp;
+  for (const part of ['head', 'torso'] as const) {
+    if (100 * hero.body.parts[part].hp < HEALTHY_VITAL_PCT * partMaxHp(maxHp, part)) return false;
+  }
+  for (const limb of ['armR', 'legL', 'legR'] as const) {
+    const c = hero.body.parts[limb].condition;
+    if ((c === 'mangled' || c === 'severed') && !hero.body.prosthetics[limb]) return false;
+  }
+  return !run.hunger.starving && run.light >= HEALTHY_MIN_LIGHT;
+}
+
+/**
+ * Why an expedition ended in death (one classifier, #914 / #958), in this order:
+ *  - `hazard`: the step that killed was the move itself (starvation or bleeding on the way, a sprung trap, an
+ *    entry effect), whatever the room and the hero's health; also deaths between rooms;
+ *  - `boss` / `elite`: died in that room, whatever his health;
+ *  - in a standard room's fight: `healthy` when he walked in healthy (`healthyOnEntry`; the number #357 caps at
+ *    25 %, judged on ALL of them, #996), else `greed` (pushed on while not healthy);
+ *  - any other room: `greed` when walked into while not healthy, else `hazard`.
+ * `underLevelled` (`isUnderLevelled`: any death below the fatal depth's tuned level − 2) is an extra,
+ * informational count across the classes, never subtracted from the judged share (#996).
+ */
+export type DeathClass = 'boss' | 'elite' | 'healthy' | 'greed' | 'hazard';
+export const DEATH_CLASSES: readonly DeathClass[] = ['greed', 'boss', 'elite', 'healthy', 'hazard'];
+/** At tier = level ≥ tunedLevel − AT_TIER_SLACK (#958). */
+export const AT_TIER_SLACK = 2;
+
+export interface DeathFacts {
+  /** The bot action of the fatal step. */
+  action: string;
+  /** The room the hero was in ('map' = between rooms). */
+  room: RoomType | 'map';
+  /** Healthy (`healthyOnEntry`) on the step before walking into that room. */
+  healthyAtEntry: boolean;
+  heroLevel: number;
+  /** The level the depth is tuned for (sim/combat `tunedLevel`); undefined = unknown, never under-levelled. */
+  tunedLevel?: number;
+}
+
+export function classifyDeath(f: DeathFacts): DeathClass {
+  if (f.action === 'moveTo' || f.room === 'map') return 'hazard';
+  if (f.room === 'boss') return 'boss';
+  if (f.room === 'elite') return 'elite';
+  if (f.room === 'combat' && isFightStep(f.action)) return f.healthyAtEntry ? 'healthy' : 'greed';
+  return f.healthyAtEntry ? 'hazard' : 'greed';
+}
+
+const isFightStep = (action: string): boolean => action === 'advanceCombat' || action === 'commandCombat';
+
+/** Informational (#996): any death of a hero below the fatal depth's tuned level − 2, whatever its class. */
+export function isUnderLevelled(f: DeathFacts): boolean {
+  return f.tunedLevel !== undefined && f.heroLevel < f.tunedLevel - AT_TIER_SLACK;
+}
+
+/** One expedition, for reporters (tools' `sim:expeditions`). */
+export interface ExpeditionRun {
+  seed: number;
+  origin: OriginId;
+  outcome: 'dead' | 'extracted' | 'stuck';
+  depth: number;
+  reachedBoss: boolean;
+  killedBoss: boolean;
+  rooms: number;
+  deathClass: DeathClass | null;
+  cause: DeathCause | null;
+  /** The room type of the death ('map' = between rooms). */
+  deathRoom: RoomType | 'map' | null;
+}
 
 export type ExpeditionScenario = 'first' | 'veteran';
 
@@ -24,12 +107,23 @@ export interface ExpeditionStats {
   killedBoss: number;
   reachedDepth2: number;
   extractedFromDepth2: number;
-  /** Deaths in a standard combat room the hero entered with ≥ 70% HP: "a healthy hero deathblown". */
+  /** Deaths of class `healthy`: a standard room's fight, entered healthy (`healthyOnEntry`). */
   healthyStandardDeaths: number;
+  /** Deaths by class (see `DeathClass`). */
+  deathClasses: Record<DeathClass, number>;
+  /** Informational: deaths below the fatal depth's tuned level − 2 (`isUnderLevelled`), counted inside the classes. */
+  underLevelledDeaths: number;
   deaths: number;
   /** Mean hero level (fractional: XP into the level counts) and rooms entered when walking into the depth-1 boss. */
   meanLevelAtBoss: number;
   meanRoomsAtBoss: number;
+  /** Mean light when walking into the depth-1 boss (after the room's own decay). */
+  meanLightAtBoss: number;
+  meanStressAtBoss: number;
+  /** Mean fights fought before walking into the depth-1 boss. */
+  meanFightsAtBoss: number;
+  /** Arrivals at the depth-1 boss after at most 2 fights (a careful road, #935), and how many were level 3+. */
+  fewFightsAtBoss: { arrived: number; level3: number };
   /** Arrivals at the depth-1 boss by actual hero level, how many killed it, and the subset that walked in at ≥ 90% HP. */
   bossByLevel: Record<number, { arrived: number; killed: number; healthy: number; healthyKilled: number }>;
   /** Expeditions that ran out of steps or got stuck (neither dead nor extracted). */
@@ -73,7 +167,18 @@ function hpPct(state: GameState): number {
   return max > 0 ? (100 * totalHp(state.hero!.body)) / max : 0;
 }
 
-export function measureExpeditions(opts: { seeds: number; scenario: ExpeditionScenario; seed0?: number; policy?: Partial<BotPolicy> }): ExpeditionStats {
+export function measureExpeditions(opts: {
+  seeds: number;
+  scenario: ExpeditionScenario;
+  seed0?: number;
+  policy?: Partial<BotPolicy>;
+  /** Origins to cycle through (default all four). */
+  origins?: readonly OriginId[];
+  /** Called with every expedition's record. */
+  onRun?: (run: ExpeditionRun) => void;
+  /** The level a depth is tuned for (sim/combat `tunedLevel`, #958), for the `underLevelled` class. */
+  tunedLevel?: (dungeon: DungeonId, depth: number) => number;
+}): ExpeditionStats {
   const out: ExpeditionStats = {
     scenario: opts.scenario,
     n: 0,
@@ -83,10 +188,16 @@ export function measureExpeditions(opts: { seeds: number; scenario: ExpeditionSc
     reachedDepth2: 0,
     extractedFromDepth2: 0,
     healthyStandardDeaths: 0,
+    deathClasses: { greed: 0, boss: 0, elite: 0, healthy: 0, hazard: 0 },
+    underLevelledDeaths: 0,
     deaths: 0,
     stuck: 0,
     meanLevelAtBoss: 0,
     meanRoomsAtBoss: 0,
+    meanLightAtBoss: 0,
+    meanStressAtBoss: 0,
+    meanFightsAtBoss: 0,
+    fewFightsAtBoss: { arrived: 0, level3: 0 },
     bossByLevel: {},
     deathCauses: {},
     deathRooms: {},
@@ -97,16 +208,20 @@ export function measureExpeditions(opts: { seeds: number; scenario: ExpeditionSc
   const seed0 = opts.seed0 ?? 1;
   for (let i = 0; i < opts.seeds; i++) {
     const seed = seed0 + i;
-    const origin = ORIGINS[i % ORIGINS.length] as OriginId;
+    const origins = opts.origins && opts.origins.length > 0 ? opts.origins : ORIGINS;
+    const origin = origins[i % origins.length] as OriginId;
     const state = newGame({ seed, origin, name: `Proxy ${seed}` });
     if (opts.scenario === 'veteran') makeVeteran(state, seed);
     const bot = createBot(seed * 31 + 7, { maxDepth: opts.scenario === 'veteran' ? 2 : 1, ...opts.policy });
     let reachedBoss = false;
     let levelAtBoss = 0;
     let healthyAtBoss = false;
-    let enteredAt = 100;
-    let enteredHp = 100;
+    let healthyBefore = true;
+    let healthyAtEntry = true;
     let roomType: RoomType | 'map' = 'map';
+    let deathClass: DeathClass | null = null;
+    let deathCause: DeathCause | null = null;
+    let deathRoom: RoomType | 'map' | null = null;
     const r = playExpedition(state, bot, {
       maxSteps: 20000,
       onStep: (step, s) => {
@@ -116,7 +231,7 @@ export function measureExpeditions(opts: { seeds: number; scenario: ExpeditionSc
         const entered = step.runEvents.find((e) => e.type === 'roomEntered');
         if (entered && entered.type === 'roomEntered') {
           roomType = entered.roomType;
-          enteredAt = enteredHp;
+          healthyAtEntry = healthyBefore;
           if (entered.roomType === 'boss' && run.depth === 1 && !reachedBoss) {
             reachedBoss = true;
             const h = s.hero!;
@@ -124,20 +239,46 @@ export function measureExpeditions(opts: { seeds: number; scenario: ExpeditionSc
             healthyAtBoss = hpPct(s) >= 90;
             out.meanLevelAtBoss += h.level + h.xp / xpToNext(h.level);
             out.meanRoomsAtBoss += run.counters.roomsEntered;
+            out.meanLightAtBoss += run.light;
+            out.meanStressAtBoss += h.mind.stress;
+            out.meanFightsAtBoss += run.counters.fights;
+            if (run.counters.fights <= 2) {
+              out.fewFightsAtBoss.arrived += 1;
+              if (h.level >= 3) out.fewFightsAtBoss.level3 += 1;
+            }
           }
         }
-        if (step.action !== 'moveTo') enteredHp = hpPct(s);
+        if (step.action !== 'moveTo') healthyBefore = healthyOnEntry(s);
         if (step.runEvents.some((e) => e.type === 'died')) {
           const cause = run.ended?.outcome === 'dead' ? run.ended.cause : 'damage';
           const where: RoomType | 'map' = step.action === 'moveTo' && !entered ? 'map' : roomType;
           out.deathCauses[cause] = (out.deathCauses[cause] ?? 0) + 1;
           out.deathRooms[where] = (out.deathRooms[where] ?? 0) + 1;
-          // "a healthy hero deathblown in a standard room": died in that room's fight, entered with ≥ 70% HP
-          if (step.action === 'advanceCombat' && roomType === 'combat' && enteredAt >= 70) out.healthyStandardDeaths += 1;
+          const tuned = opts.tunedLevel?.(run.dungeon, run.depth);
+          const facts = { action: step.action, room: where, healthyAtEntry, heroLevel: s.hero!.level, ...(tuned !== undefined ? { tunedLevel: tuned } : {}) };
+          const cls = classifyDeath(facts);
+          if (isUnderLevelled(facts)) out.underLevelledDeaths += 1;
+          out.deathClasses[cls] += 1;
+          if (cls === 'healthy') out.healthyStandardDeaths += 1;
+          deathClass = cls;
+          deathCause = cause;
+          deathRoom = where;
         }
       },
     });
     const last = state.lastRun;
+    opts.onRun?.({
+      seed,
+      origin,
+      outcome: r.outcome,
+      depth: last?.counters.deepest ?? r.depth,
+      reachedBoss,
+      killedBoss: (last?.counters.bossesKilled ?? 0) > 0,
+      rooms: last?.counters.roomsEntered ?? 0,
+      deathClass,
+      cause: deathCause,
+      deathRoom,
+    });
     const o = out.byOrigin[origin];
     out.n += 1;
     o.n += 1;
@@ -170,6 +311,9 @@ export function measureExpeditions(opts: { seeds: number; scenario: ExpeditionSc
   const atBoss = Math.max(1, Math.round(out.reachedBoss));
   out.meanLevelAtBoss = Math.round((100 * out.meanLevelAtBoss) / atBoss) / 100;
   out.meanRoomsAtBoss = Math.round((10 * out.meanRoomsAtBoss) / atBoss) / 10;
+  out.meanLightAtBoss = Math.round(out.meanLightAtBoss / atBoss);
+  out.meanStressAtBoss = Math.round(out.meanStressAtBoss / atBoss);
+  out.meanFightsAtBoss = Math.round((10 * out.meanFightsAtBoss) / atBoss) / 10;
   for (const k of ['survived', 'reachedBoss', 'killedBoss', 'reachedDepth2', 'extractedFromDepth2'] as const) out[k] = Math.round((1000 * out[k]) / n) / 1000;
   out.meanRooms = Math.round((10 * out.meanRooms) / n) / 10;
   out.meanFights = Math.round((10 * out.meanFights) / n) / 10;
@@ -183,8 +327,8 @@ export function formatExpeditionStats(s: ExpeditionStats): string {
     .join(' · ');
   return [
     `${s.scenario}: n=${s.n} survived ${pct(s.survived)} · reached boss ${pct(s.reachedBoss)} · killed boss ${pct(s.killedBoss)} · depth 2 ${pct(s.reachedDepth2)} · extracted from depth 2 ${pct(s.extractedFromDepth2)}`,
-    `  deaths ${s.deaths}, stuck ${s.stuck} (healthy hero in a standard room: ${s.healthyStandardDeaths}) causes ${JSON.stringify(s.deathCauses)} rooms ${JSON.stringify(s.deathRooms)} · rooms/run ${s.meanRooms} fights/run ${s.meanFights} · at the boss: level ${s.meanLevelAtBoss} after ${s.meanRoomsAtBoss} rooms`,
-    `  boss by arrival level: ${Object.entries(s.bossByLevel)
+    `  deaths ${s.deaths}, stuck ${s.stuck} classes ${JSON.stringify(s.deathClasses)} (of them under-levelled: ${s.underLevelledDeaths}) causes ${JSON.stringify(s.deathCauses)} rooms ${JSON.stringify(s.deathRooms)} · rooms/run ${s.meanRooms} fights/run ${s.meanFights} · at the boss: level ${s.meanLevelAtBoss} after ${s.meanRoomsAtBoss} rooms and ${s.meanFightsAtBoss} fights, light ${s.meanLightAtBoss}, stress ${s.meanStressAtBoss}`,
+    `  ≤ 2 fights before the boss: ${s.fewFightsAtBoss.arrived} arrived, ${s.fewFightsAtBoss.level3} at level 3+ · boss by arrival level: ${Object.entries(s.bossByLevel)
       .map(([l, b]) => `L${l} ${b.arrived} arrived, ${b.killed} killed (${pct(b.arrived ? b.killed / b.arrived : 0)}); at ≥90% HP ${b.healthy}, ${b.healthyKilled} killed (${pct(b.healthy ? b.healthyKilled / b.healthy : 0)})`)
       .join(' · ')}`,
     `  ${origins}`,

@@ -158,6 +158,8 @@ const WARNING_FIX_BY_ID: Readonly<Record<string, WarningFix>> = {
   no_belt: { label: 'Market', kind: 'shop', building: 'market' },
   empty_belt: { label: 'Vault', kind: 'stash' },
   no_meds: { label: 'Apothecary', kind: 'shop', building: 'apothecary' },
+  // Surgeon's Hall carries field_surgery_kit as a guaranteed staple at 100% buyPct (Apothecary only rolls it randomly, #1064)
+  no_surgery_kit: { label: 'Surgeon', kind: 'shop', building: 'surgeon' },
   no_backpack: { label: 'Market', kind: 'shop', building: 'market' },
   unspent_points: { label: 'Tree', kind: 'tree' },
   unprepared_scrolls: { label: 'Hero', kind: 'character', tab: 'gear' },

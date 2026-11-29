@@ -25,6 +25,44 @@ export async function run(t) {
   await t.assert(/Undead/i.test(enemiesText), `ossuary enemies should list Undead (got "${enemiesText}")`);
   const vitalDefault = await t.text('dungeon_select-vital');
   await t.assert(/Torso/i.test(vitalDefault), `vital part should show Torso on full HP (got "${vitalDefault}")`);
+
+  // Assert no text overflow on any dungeon card or loadout panel (#907)
+  const cardOverflows = await t.eval(() => {
+    const problems = [];
+    for (const card of document.querySelectorAll('[data-testid^="dungeon_select-card-"]')) {
+      const id = card.getAttribute('data-testid');
+      const cardRect = card.getBoundingClientRect();
+      for (const el of card.querySelectorAll('*')) {
+        if (el.scrollWidth > el.clientWidth + 1) {
+          problems.push(`${id} <${el.tagName.toLowerCase()} class="${el.className}"> scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`);
+        }
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.right > cardRect.right + 1) {
+          problems.push(`${id} <${el.tagName.toLowerCase()} class="${el.className}"> right ${r.right.toFixed(1)} > card ${cardRect.right.toFixed(1)}`);
+        }
+      }
+      const title = card.querySelector('.ds-panel__title');
+      if (title && title.offsetHeight > 20) {
+        problems.push(`${id} title wrapped (offsetHeight=${title.offsetHeight})`);
+      }
+    }
+    const loadout = document.querySelector('[data-testid="dungeon_select-loadout"]');
+    if (loadout) {
+      for (const el of loadout.querySelectorAll('.ds-gate__snap-item, .ds-gate__prep-btns button')) {
+        if (el.scrollWidth > el.clientWidth + 1) {
+          problems.push(`loadout <${el.tagName.toLowerCase()} class="${el.className}"> scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`);
+        }
+      }
+    }
+    return problems;
+  });
+  await t.assert(cardOverflows.length === 0, `Gate card/loadout text overflow: ${cardOverflows.join('; ')}`);
+  await t.assert(/Tier I/i.test(await t.text('dungeon_select-danger-ossuary')), 'ossuary danger tier shown');
+  await t.assert(/Tier II/i.test(await t.text('dungeon_select-danger-crimson_cathedral')), 'cathedral danger tier shown');
+  await t.assert(/Tier III/i.test(await t.text('dungeon_select-danger-drowned_abbey')), 'abbey danger tier shown');
+  await t.assert(await t.exists('dungeon_select-warning-no_surgery_kit'), 'plain no_surgery_kit warning shown on fresh hero');
+  const kitFixLabel = await t.text('dungeon_select-fix-no_surgery_kit');
+  await t.assert(/Surgeon/i.test(kitFixLabel), `no_surgery_kit fix should point to Surgeon (staple, got "${kitFixLabel}")`);
   await t.screenshot('gate-default');
 
   t.step('fix shortcuts open Vault, Hero and Market cleanly');

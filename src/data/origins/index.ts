@@ -33,12 +33,16 @@ const SURVIVAL_RULES: readonly Omit<TacticRule, 'id'>[] = [
  * "otherwise attack".
  */
 const ORIGIN_RULES: Record<OriginId, readonly Omit<TacticRule, 'id'>[]> = {
-  /** Sword and board: the riposte for elites and bosses, the shield for an elite on its feet, the lunge past the front rank. */
+  /**
+   * Sword and board: the riposte for elites and bosses, the lunge past the front rank. No rule sends the shield
+   * bash at an elite: measured, a turn spent on a 6-damage bash with a one-in-four stun loses to a sword blow
+   * (level 4 against the executioner: 11% with the rule, 24% without; the grave knight and the Warden the same
+   * either way). The bash stays in the kit for players who want the stun.
+   */
   templar: [
     ...SURVIVAL_RULES,
     { enabled: true, when: [{ kind: 'enemyTier', tier: 'elite', present: true }, { kind: 'selfStatus', status: 'riposte', present: false }], do: { kind: 'skill', skillId: 'riposte_stance' } },
     { enabled: true, when: [{ kind: 'enemyTier', tier: 'boss', present: true }, { kind: 'selfStatus', status: 'riposte', present: false }], do: { kind: 'skill', skillId: 'riposte_stance' } },
-    { enabled: true, when: [{ kind: 'enemyStatus', who: 'target', status: 'stun', present: false }, { kind: 'enemyTier', tier: 'elite', present: true }], do: { kind: 'skill', skillId: 'shield_bash', prefer: 'elite' } },
     { enabled: true, when: [{ kind: 'enemyAtRank', rank: 2, present: true }], do: { kind: 'skill', skillId: 'lunge', prefer: 'lowestHp' } },
   ],
   /** Cleaver and pistol: the point-blank shot for what deserves it, a bullet for what hides in the back or is nearly done. */

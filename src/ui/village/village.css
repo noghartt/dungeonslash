@@ -279,6 +279,42 @@
   box-shadow: inset 0 0 0 1px var(--ds-stress-dim);
 }
 
+.ds-village-chip--info {
+  color: var(--ds-frost);
+  background: var(--ds-essence-dim);
+  box-shadow: inset 0 0 0 1px var(--ds-essence);
+}
+
+.ds-village-chip--cond {
+  cursor: help;
+}
+
+.ds-village-chip--cond:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--ds-gold);
+}
+
+.ds-village-cond-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 196px;
+}
+
+.ds-village-cond-tip__effects {
+  margin: 0;
+  padding-left: 10px;
+  color: var(--ds-blood-bright);
+}
+
+.ds-village-cond-tip__dur {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  text-transform: uppercase;
+  color: var(--ds-gold);
+}
+
 /* Top-right navigation bar */
 .ds-village__nav {
   position: absolute;
@@ -472,8 +508,8 @@
 }
 
 :root[data-skin] .ds-dungeon-card > .ds-panel__title {
-  padding-left: 5px;
-  padding-right: 5px;
+  padding-left: 3px;
+  padding-right: 3px;
 }
 
 .ds-dungeon-card > .ds-panel__body {
@@ -509,9 +545,10 @@
 
 .ds-dungeon-card__danger {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
+  gap: 2px 4px;
   border-top: 1px solid var(--ds-stone-700);
   padding-top: 2px;
   font-family: var(--ds-font-caps);
@@ -519,7 +556,6 @@
   line-height: 8px;
   text-transform: uppercase;
   color: var(--ds-bone-dim);
-  white-space: nowrap;
 }
 
 .ds-dungeon-card__danger--high {
@@ -617,7 +653,7 @@
 
 /* Loadout check right sidebar */
 .ds-gate__loadout {
-  width: 184px;
+  width: 158px;
   flex: none;
 }
 

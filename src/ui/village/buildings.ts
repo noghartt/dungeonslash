@@ -6,6 +6,7 @@ import { BUILDINGS } from '../../data/ids';
 import type { BuildingId } from '../../data/ids';
 import { STRESS_RESOLVE_THRESHOLD } from '../../data/ids';
 import type { GameState } from '../../sim/types';
+import { isTimedCondition } from './conditions';
 
 export interface BuildingMeta {
   readonly id: BuildingId;
@@ -108,9 +109,10 @@ export function buildingAlert(state: GameState, building: BuildingId): BuildingA
   const h = state.hero;
   if (!h) return null;
   if (building === 'surgeon') {
-    const untreated = h.body.wounds.filter((w) => !w.treated).length;
+    const lasting = h.body.wounds.filter((w) => !isTimedCondition(w));
+    const untreated = lasting.filter((w) => !w.treated).length;
     if (untreated > 0) return { kind: 'danger', text: `${untreated} untreated` };
-    if (h.body.wounds.length > 0) return { kind: 'warn', text: `${h.body.wounds.length} wound${h.body.wounds.length === 1 ? '' : 's'}` };
+    if (lasting.length > 0) return { kind: 'warn', text: `${lasting.length} wound${lasting.length === 1 ? '' : 's'}` };
   }
   if (building === 'chapel') {
     if (h.mind.affliction) return { kind: 'danger', text: 'Afflicted' };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RunEvent, RunSummary } from '../../sim/types';
 import { describeRunEvent, describeRunEvents } from './feed';
-import { deathLine, humanizeHint, hungerText } from './labels';
+import { deathFeeText, deathLine, humanizeHint, hungerText, repaymentText } from './labels';
 
 const summary: RunSummary = {
   outcome: 'dead',
@@ -84,6 +84,21 @@ describe('run feed', () => {
     expect(humanizeHint('Uses ration · WIL check')).toBe('Uses ration · Willpower check');
     expect(humanizeHint('Needs STR 14, AGI 12')).toBe('Needs Strength 14, Agility 12');
     expect(humanizeHint('STR/AGI check')).toBe('Strength or Agility check');
+  });
+
+  it('the Gravedigger\'s receipt (R7): normal, capped slate, nothing owed', () => {
+    expect(deathFeeText({ deathFee: 191, feePaid: 5, debtAdded: 186, debt: 186 })!.terms).toMatch(/at most half of what the Vault holds\. Half of every later income repays the debt .*\+10%/);
+    // the cap wrote the fee off (fee 0) but the debt stands: the receipt must still show it
+    expect(deathFeeText({ deathFee: 0, feePaid: 0, debtAdded: 0, debt: 300 })!.terms).toMatch(/at the most he lets you owe \(300\): this patching is written off/);
+    expect(deathFeeText({ deathFee: 40, feePaid: 40, debtAdded: 0, debt: 120 })!.terms).toMatch(/repays the debt/);
+    expect(deathFeeText({ deathFee: 40, feePaid: 40, debtAdded: 0, debt: 0 })!.terms).toMatch(/nothing is owed/);
+    expect(deathFeeText({})).toBeNull();
+  });
+
+  it('the repayment line never promises a share that was not taken', () => {
+    expect(repaymentText({ debtRepaid: 1, debt: 0 })).toBe('1 repaid · debt cleared');
+    expect(repaymentText({ debtRepaid: 50, debt: 70 })).toBe('50 repaid (half of what came home) · 70 still owed');
+    expect(repaymentText({ debtRepaid: 0, debt: 70 })).toBeNull();
   });
 
   it('labels: death line and hunger clock', () => {

@@ -12,11 +12,12 @@ import { game } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
 import { state } from '../../app/store';
 import { getTraumaDef } from '../../data/body';
-import { DEBT_PRICE_PCT } from '../../data/ids';
 import { mindIcon } from '../../render/icons';
 import { DeathScene } from '../../render/scenes/room/death';
 import { Button, Icon } from '../base';
-import { afflictionName, conditionName, deathLine, dungeonName, plural, splitScars, traumaName, woundName } from '../run/labels';
+import { DEBT_CAP } from '../../data/ids';
+import { StatLine } from '../run/summary';
+import { deathFeeText, afflictionName, conditionName, deathLine, dungeonName, plural, splitScars, traumaName, woundName } from '../run/labels';
 import { stakeOf, summaryRows } from '../run/model';
 import { Haul } from '../run/summary';
 import '../run/run.css';
@@ -38,10 +39,11 @@ export function DeathScreen(_props: ScreenProps) {
   const pouch = hero ? stakeOf(hero) : null;
   const scars = splitScars(last?.wounds ?? [], (last as { conditions?: string[] } | null)?.conditions);
   const affliction = hero?.mind.affliction ?? null;
+  const receipt = last ? deathFeeText(last) : null;
   return (
     <div class="ds-screen death-screen">
       <h1 class="ds-display ds-blood death-title" data-testid="death-title">
-        YOU DIED
+        You Died
       </h1>
       {last && (
         <p class="death-cause ds-prose" data-testid="death-cause" data-cause={last.cause ?? ''}>
@@ -82,11 +84,16 @@ export function DeathScreen(_props: ScreenProps) {
           </section>
         </div>
       )}
-      {last && (last.deathFee ?? 0) > 0 && (
-        <p class="death-fee" data-testid="death-fee" data-fee={last.deathFee} data-paid={last.feePaid ?? 0} data-debt={last.debt ?? 0}>
-          {`The Gravedigger bills ${last.deathFee} gold for the patching: ${last.feePaid ?? 0} taken from the Vault`}
-          {(last.debtAdded ?? 0) > 0 ? <span class="ds-blood">{`, ${last.debtAdded} owed. Debt ${last.debt ?? last.debtAdded}: village prices +${DEBT_PRICE_PCT}% until it is paid.`}</span> : '.'}
-        </p>
+      {last && receipt && (
+        <div class="death-fee" data-testid="death-fee" data-fee={last.deathFee ?? 0} data-paid={last.feePaid ?? 0} data-debt={last.debt ?? 0}>
+          <div class="death-fee__rows">
+            <StatLine label="Gravedigger's bill">{(last.deathFee ?? 0) > 0 ? `${last.deathFee}` : 'written off'}</StatLine>
+            <StatLine label="Paid from the Vault">{`${last.feePaid ?? 0}`}</StatLine>
+            <StatLine label="Owed" tone={(last.debtAdded ?? 0) > 0 ? 'hurt' : undefined}>{`${last.debtAdded ?? 0}`}</StatLine>
+            <StatLine label="Debt" tone={(last.debt ?? 0) > 0 ? 'hurt' : undefined}>{`${last.debt ?? 0} / ${DEBT_CAP}`}</StatLine>
+          </div>
+          <p class="death-fee__terms">{receipt.terms}</p>
+        </div>
       )}
       <p class="death-kept ds-dim">{`You keep your level, your tree and the stash. ${last ? `${plural(last.counters.roomsCleared, 'room')} walked, ${plural(last.counters.kills, 'kill')}.` : ''}`}</p>
       <Button testid="death-return" variant="primary" size="large" class="death-return" onClick={() => void game.returnToVillage()}>

@@ -130,10 +130,18 @@ export async function run(t) {
     traumasGained: [],
     wounds: [],
   };
-  deadState.hero.body.wounds = [];
+  deadState.hero.body.wounds = [{ id: 'w_rec', type: 'deathsDoorRecovery', roomsUntreated: 0, treated: false, roomsLeft: 3 }];
   deadState.hero.mind = { stress: 50, affliction: 'fearful', virtue: null, traumas: [] };
   await t.loadState(deadState);
   await t.waitForScreen('village');
+  await t.assert((await t.text('village-hero-wounds')).includes('0'), 'timed condition is not miscounted as a lasting wound');
+  const condChip = await t.text('village-condition-deathsDoorRecovery');
+  await t.assert(/Death's Door Recovery/i.test(condChip) && /3 rooms/i.test(condChip), `expected timed condition chip (got "${condChip}")`);
+  await t.hover('village-condition-deathsDoorRecovery');
+  await t.waitForTestId('tooltip');
+  const condTip = await t.text('tooltip');
+  await t.assert(/Death's Door Recovery/i.test(condTip) && /3 rooms left/i.test(condTip) && /speed|accuracy/i.test(condTip), `expected condition tooltip details (got "${condTip}")`);
+  await t.screenshot('village-post-death-condition');
   const afflictText = await t.text('village-notice-affliction');
   await t.assert(
     afflictText.includes('Still Fearful — the Chapel can lift it'),

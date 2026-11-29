@@ -83,7 +83,11 @@ export function BodyTab() {
     }
   };
 
-  const wounds = h.body.wounds.filter((w) => !selected || w.part === selected || (selected === 'head' && !!w.eye));
+  // timed conditions (Death's Door Recovery…) pass on their own: shown as conditions, not as wounds to treat
+  const isCondition = (w: Wound): boolean => w.type === 'deathsDoorRecovery' || w.roomsLeft !== undefined;
+  const wounds = h.body.wounds.filter((w) => !isCondition(w) && (!selected || w.part === selected || (selected === 'head' && !!w.eye)));
+  const conditions = h.body.wounds.filter(isCondition);
+  const buffs = (r?.buffs ?? []).filter((b) => b.roomsLeft !== undefined || b.fightsLeft !== undefined);
   // persistent statuses sit on a part (unlocated bleeds and blight on the torso, as sim/body ticks them)
   const shownStatuses = h.statuses.filter((s) => !selected || (s.part ?? 'torso') === selected).length;
   return (
@@ -121,6 +125,51 @@ export function BodyTab() {
             </span>
           </div>
         ))}
+        {(conditions.length > 0 || buffs.length > 0) && <div class="ds-sheet-group__title ds-body__sub">Conditions</div>}
+        <div class="ds-conditions">
+          {conditions.map((w) => {
+            const def = getWoundDef(w.type);
+            const left = w.roomsLeft;
+            return (
+              <Tooltip
+                key={w.id}
+                title={def.name}
+                content={
+                  <div class="ds-col" style={{ gap: '2px' }}>
+                    <span class="ds-dim">{def.description}</span>
+                    <BonusLines bonus={def.bonus} />
+                    {left !== undefined && <span class="ds-gold">Passes in {left} room{left === 1 ? '' : 's'}.</span>}
+                  </div>
+                }
+              >
+                <span class="ds-condition ds-condition--bad" data-testid={`body-condition-${w.type}`} data-rooms-left={left}>
+                  <Icon source={woundIcon(w.type)} />
+                  {def.name}
+                  {left !== undefined && <span class="ds-condition__left">{left} room{left === 1 ? '' : 's'}</span>}
+                </span>
+              </Tooltip>
+            );
+          })}
+          {buffs.map((b) => (
+            <Tooltip
+              key={b.id}
+              title={b.name}
+              content={
+                <div class="ds-col" style={{ gap: '2px' }}>
+                  {b.description && <span class="ds-dim">{b.description}</span>}
+                  <BonusLines bonus={b.bonus} />
+                  {b.roomsLeft !== undefined && <span class="ds-gold">{b.roomsLeft} room{b.roomsLeft === 1 ? '' : 's'} left.</span>}
+                  {b.fightsLeft !== undefined && <span class="ds-gold">{b.fightsLeft} fight{b.fightsLeft === 1 ? '' : 's'} left.</span>}
+                </div>
+              }
+            >
+              <span class={`ds-condition ${b.positive ? 'ds-condition--good' : 'ds-condition--bad'}`} data-testid={`body-buff-${b.id}`}>
+                {b.name}
+                <span class="ds-condition__left">{b.roomsLeft !== undefined ? `${b.roomsLeft} room${b.roomsLeft === 1 ? '' : 's'}` : `${b.fightsLeft} fight${b.fightsLeft === 1 ? '' : 's'}`}</span>
+              </span>
+            </Tooltip>
+          ))}
+        </div>
         {(['armL', 'armR', 'legL', 'legR'] as const).some((s) => h.body.prosthetics[s]) && <div class="ds-sheet-group__title ds-body__sub">Prosthetics</div>}
         {(['armL', 'armR', 'legL', 'legR'] as const).map((s) =>
           h.body.prosthetics[s] ? (

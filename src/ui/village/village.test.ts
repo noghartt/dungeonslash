@@ -5,8 +5,9 @@ import { seedRng } from '../../core/rng';
 import { blankHero, emptyGameState, emptyRunCounters } from '../../sim/defaults';
 import { createItem } from '../../sim/items';
 import { BUILDING_META, STREET_ORDER, buildingAlert } from './buildings';
+import { heroConditions } from './conditions';
 import { LOCKED_HINT, SEALED_HINT, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot, toDungeonCardInfo } from './dungeons';
-import { buildVillageNotices } from './notices';
+import { buildVillageNotices, debtRepayText } from './notices';
 
 describe('ui/village helpers', () => {
   it('covers every canonical building in metadata and street order', () => {
@@ -111,11 +112,13 @@ describe('ui/village helpers', () => {
     expect(byId.get('unspent_points')?.severe).toBe(false);
     // Settled light rule (#401): missing torches/light is always a plain warning
     expect(byId.get('no_light')?.severe).toBe(false);
+    expect(byId.get('no_surgery_kit')?.severe).toBe(false);
 
     expect(fixForWarning(byId.get('no_weapon')!)).toEqual({ label: 'Hero', kind: 'character', tab: 'gear' });
     expect(fixForWarning(byId.get('no_rations')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
     expect(fixForWarning(byId.get('no_light')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
     expect(fixForWarning(byId.get('no_backpack')!)).toEqual({ label: 'Market', kind: 'shop', building: 'market' });
+    expect(fixForWarning(byId.get('no_surgery_kit')!)).toEqual({ label: 'Surgeon', kind: 'shop', building: 'surgeon' });
     expect(fixForWarning(byId.get('wounded')!)).toEqual({ label: 'Surgeon', kind: 'shop', building: 'surgeon' });
     expect(fixForWarning(byId.get('afflicted')!)).toEqual({ label: 'Chapel', kind: 'shop', building: 'chapel' });
     expect(fixForWarning(byId.get('unspent_points')!)).toEqual({ label: 'Tree', kind: 'tree' });
@@ -179,5 +182,71 @@ describe('ui/village helpers', () => {
     expect(snapHead.weakestVital.part).toBe('head');
     expect(snapHead.weakestVital.hp).toBe(3);
     expect(snapHead.weakestVital.pct).toBeLessThan(0.35);
+  });
+
+  it('formats R7 split-debt repayment copy from DEBT_REPAY_SHARE_PCT and DEBT_CAP (#907, #960)', () => {
+    const text = debtRepayText();
+    expect(text).toContain('While debt remains, up to half of each deposit or shop sale (rounded up) repays it.');
+    expect(text).toContain('The rest goes to the Vault.');
+    expect(text).toContain('Debt cannot exceed 300g.');
+    expect(text).not.toMatch(/Vault\s*\(capped/i);
+
+    const custom = debtRepayText(25, 150);
+    expect(custom).toContain('up to 25%');
+    expect(custom).toContain('Debt cannot exceed 150g.');
+  });
+
+  it('projects active timed conditions from wounds and statuses without counting them as untreated wounds (#1059, #1092)', () => {
+    const s = emptyGameState(7);
+    s.hero = blankHero({ name: 'Aldric', origin: 'templar' });
+    s.hero.body.wounds = [
+      { id: 'w_rec', type: 'deathsDoorRecovery', roomsUntreated: 0, treated: false, roomsLeft: 3 },
+      // Legacy/timerless deathsDoorRecovery stays a condition with unknown duration, never an untreated Surgeon wound
+      { id: 'w_rec_legacy', type: 'deathsDoorRecovery', roomsUntreated: 0, treated: false },
+    ];
+    s.hero.statuses = [
+      { status: 'bleed', duration: 2, stacks: 1, potency: 4, part: 'torso' },
+      { status: 'blight', duration: -1, stacks: 1, potency: 3, part: 'torso' },
+    ];
+
+    const conds = heroConditions(s.hero);
+    expect(conds).toHaveLength(4);
+    expect(conds[0]).toMatchObject({
+      id: 'deathsDoorRecovery',
+      name: "Death's Door Recovery",
+      duration: '3 rooms left',
+      shortDuration: '3 rooms',
+      positive: false,
+    });
+    expect(conds[0]!.effects.length).toBeGreaterThan(0);
+
+    expect(conds[1]).toMatchObject({
+      id: 'deathsDoorRecovery',
+      name: "Death's Door Recovery",
+      duration: null,
+      shortDuration: null,
+      positive: false,
+    });
+
+    // Finite status counts down per room outside combat (never "/ turn" or "turns left")
+    expect(conds[2]).toMatchObject({
+      id: 'bleed',
+      duration: '2 rooms left',
+      shortDuration: '2 rooms',
+      positive: false,
+    });
+    expect(conds[2]!.effects.join(' ')).not.toMatch(/turn/i);
+
+    // Persistent status with duration -1 lasts until treated
+    expect(conds[3]).toMatchObject({
+      id: 'blight',
+      duration: 'Until treated',
+      shortDuration: null,
+      positive: false,
+    });
+
+    // Timed conditions (with or without roomsLeft) do NOT trigger untreated-wound notices or Surgeon alerts
+    expect(buildVillageNotices(s).find((n) => n.id === 'wounds')).toBeUndefined();
+    expect(buildingAlert(s, 'surgeon')).toBeNull();
   });
 });
