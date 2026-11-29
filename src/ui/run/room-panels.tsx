@@ -88,7 +88,7 @@ export function ChoiceButton({ c, room, onPick }: { c: RoomChoice; room: RoomSta
 
 export function PromptPanel({ prompt, room, footer }: { prompt: RoomPrompt; room: RoomState; footer?: ComponentChildren }) {
   // facts the sim adds under the text, one per line (`RoomPrompt.notes`, e.g. wounds a rest cannot mend)
-  const notes: string[] = (prompt as RoomPrompt & { notes?: string[] }).notes ?? [];
+  const notes: string[] = prompt.notes ?? [];
   return (
     <Panel title={prompt.title} class="room-prompt" testid="room-prompt">
       <p class="room-prompt__text" data-title={prompt.title}>
