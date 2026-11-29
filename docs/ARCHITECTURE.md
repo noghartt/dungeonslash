@@ -20,6 +20,7 @@ nix develop -c pnpm audio:check      # offline render + measurements + spectrogr
 nix develop -c pnpm check:boundaries # sim/data layer rules
 nix develop -c pnpm sim:fuzz [--seeds N]   # bot-played expeditions through the sim, invariants + determinism
 nix develop -c pnpm sim:balance [--fights N] # seeded fight matrix vs balance targets (docs/systems/combat.md)
+nix develop -c pnpm sim:expeditions [--seeds N] # bot-played expeditions vs expedition targets (docs/systems/world.md)
 ```
 
 Verification tooling is described in `docs/TESTING.md` (ADR 0010).
