@@ -2,7 +2,7 @@
 // pools. Living things bleed fresh red, undead clotted ichor (`blood[1–4]`, glint `blood[6]`).
 
 import { fbm2, hash3 } from '../../../pixel/prng';
-import { PAL } from '../../../pixel/palette';
+import { PAL, rampOf } from '../../../pixel/palette';
 import { clamp, type Painter, type Pt } from './paint';
 
 const BL = PAL.blood;
@@ -222,24 +222,33 @@ export function spurt(p: Painter, x: number, y: number, dx: number, dy: number, 
 export function burnOver(p: Painter, x0: number, y0: number, x1: number, y1: number, amount: number, frame: number, seed = 0): void {
   if (amount <= 0) return;
   const thr = 0.84 - amount * 0.3;
-  const embers: [number, number][] = [];
+  const embers: [number, number, number][] = [];
   p.tint(x0, y0, x1, y1, () => true, (c, x, y) => {
     const [u, v] = p.U(x + 0.5, y + 0.5);
     const n = fbm2(u * 0.22 + seed, v * 0.22, 91);
     if (n < thr - 0.08) return c;
+    const ref = rampOf(c);
+    const idx = ref ? ref.index / Math.max(1, (PAL[ref.ramp].length - 1)) : 0.4;
     if (n < thr) {
-      // seared edge: warm and dark
-      return hash3(x, y, seed) % 3 ? PAL.rust[2]! : PAL.rust[1]!;
+      // seared edge: the material browned, a step darker and warm
+      return idx > 0.55 ? PAL.rust[3]! : idx > 0.3 ? PAL.rust[2]! : PAL.rust[1]!;
     }
-    if (n > thr + 0.12 && hash3(x, y, seed + 7) % 41 === 0) embers.push([x, y]);
-    const lift = (n - thr) * 10;
-    return lift > 1.4 ? PAL.stone[1]! : hash3(x, y, 3) % 4 === 0 ? PAL.stone[3]! : PAL.stone[2]!;
+    // the crust keeps the form: its light value survives in ash greys over black, cracked by ember fissures
+    const fiss = Math.abs(fbm2(u * 0.32 + seed, v * 0.32, 93) - 0.5) < 0.018;
+    if (fiss && n > thr + 0.05) {
+      embers.push([x, y, hash3(x, y, seed) % 3]);
+      return PAL.rust[2]!;
+    }
+    if (idx > 0.75) return PAL.stone[5]!; // ash on the lit ridges
+    if (idx > 0.5) return PAL.stone[3]!;
+    if (idx > 0.25) return PAL.stone[2]!;
+    return PAL.stone[1]!;
   });
   p.glow(() => {
-    for (const [x, y] of embers) {
+    for (const [x, y, k] of embers) {
       const fl = (hash3(x, y, frame) % 4);
       if (fl === 0) continue;
-      p.g.plot(x, y, fl === 3 ? PAL.gold[6]! : fl === 2 ? PAL.gold[5]! : PAL.gold[4]!);
+      p.g.plot(x, y, k === 0 && fl === 3 ? PAL.gold[5]! : fl >= 2 ? PAL.gold[4]! : PAL.gold[3]!);
     }
   });
 }
@@ -287,4 +296,81 @@ export function disembowel(p: Painter, x: number, y: number, w: number, frame: n
   // blood running from the gash down the groin
   stain(p, [[x - w * 0.6, y + w * 0.3], [x - w * 0.7, y + w * 1.4], [x - w * 0.5, y + w * 2.4]], w * 0.14, kind, seed + 1);
   drip(p, x + w * 0.2 + sw, y + w * 2.4, 2.6, frame, kind, seed + 5, 0.6, true, 0);
+}
+
+export type WoundSurface = 'flesh' | 'bone' | 'plate' | 'cloth';
+
+/**
+ * Wounds accumulating as the hp drops (registry `hpFrac`): `n` cuts at seeded spots of a design box (on whatever
+ * card is current), each drawn for its surface — a gash with a drip (flesh), a crack and a chip oozing ichor (bone),
+ * a dent with bright scratches (plate), a slit soaking dark (cloth).
+ */
+export function hpWounds(p: Painter, frame: number, n: number, kind: BloodKind, box: readonly [number, number, number, number], surface: WoundSurface, seed = 0): void {
+  if (n <= 0) return;
+  const t = bloodTones(kind);
+  const [x0, y0, x1, y1] = box;
+  for (let i = 0; i < n; i++) {
+    const x = x0 + ((hash3(seed, i, 1) % 1000) / 1000) * (x1 - x0);
+    const y = y0 + ((hash3(seed, i, 2) % 1000) / 1000) * (y1 - y0);
+    const a = -0.6 + ((hash3(seed, i, 3) % 100) / 100) * 1.2;
+    const L = (Math.min(x1 - x0, y1 - y0) * 0.22) * (0.7 + (hash3(seed, i, 4) % 5) * 0.1);
+    const dx = Math.cos(a) * L;
+    const dy = Math.sin(a) * L;
+    if (surface === 'bone') {
+      p.polyline([[x - dx, y - dy], [x - dx * 0.2, y + 0.4], [x + dx * 0.3, y - 0.3], [x + dx, y + dy]], PAL.stone[0]!);
+      p.dot(x + dx * 0.5, y + dy * 0.5 - 0.6, B[6]!);
+      stain(p, [[x, y + 0.5], [x - 0.2, y + L * 0.8]], 0.35, kind, seed + i);
+      continue;
+    }
+    if (surface === 'plate') {
+      p.ellipse(x, y, L * 0.45, L * 0.3, (_x, _y, nx, ny) => (nx + ny < -0.4 ? PAL.steel[1]! : nx + ny > 0.5 ? PAL.steel[5]! : PAL.steel[2]!));
+      p.line(x - dx, y - dy, x + dx, y + dy, PAL.steel[6]!);
+      if (i % 2 === 0) stain(p, [[x, y + L * 0.2], [x + 0.2, y + L]], 0.35, kind, seed + i);
+      continue;
+    }
+    // flesh / cloth: a gash, lips darker, the wet inside lit along its upper edge
+    p.capsule(x - dx, y - dy, x + dx, y + dy, L * 0.12, L * 0.08, (s) => (s > 0.4 ? t.light : s > -0.3 ? t.mid : t.rim));
+    if (surface === 'cloth') p.capsule(x - dx * 1.2, y - dy * 1.2 + 0.6, x + dx * 1.2, y + dy * 1.2 + 0.6, L * 0.2, L * 0.15, () => t.dark);
+    p.line(x - dx * 0.7, y - dy * 0.7 - 0.4, x + dx * 0.6, y + dy * 0.6 - 0.4, t.wet);
+    if (i % 2 === 0) drip(p, x, y + L * 0.15, 1.6 + (i % 3), frame + i, kind, seed + i * 3, 0.6, true, 0);
+  }
+}
+
+/**
+ * The head crushed to pulp (registry `pulped`): a ragged mass of meat and bone shards on the neck, an eye hanging
+ * by its cord, the jaw dangling, pulsing (living) or oozing (undead). (x, y) is the top of the neck, k the scale.
+ */
+export function pulpedHead(p: Painter, x: number, y: number, k: number, frame: number, kind: BloodKind, undead: boolean): void {
+  const t = bloodTones(kind);
+  const F = PAL.flesh;
+  // the mass
+  p.region(x - 6 * k, y - 7 * k, x + 6 * k, y + 2 * k, (u, v) => {
+    const nx = (u - x) / (5 * k);
+    const ny = (v - y + 2.6 * k) / (3.6 * k);
+    const a = Math.atan2(ny, nx);
+    const rag = 1 + 0.25 * Math.sin(a * 6 + 1) + 0.15 * Math.sin(a * 11);
+    return nx * nx + ny * ny <= rag * rag;
+  }, (px, py, u, v) => {
+    const h = hash3(px, py, 7) % 7;
+    if (undead) return h < 2 ? B[2]! : h < 4 ? t.dark : h < 5 ? B[4]! : t.rim;
+    const top = v < y - 3.5 * k;
+    if (h === 0) return t.wet;
+    return top ? (h < 3 ? F[2]! : t.light) : h < 3 ? t.dark : h < 5 ? t.mid : F[1]!;
+  });
+  // shards of skull sticking out
+  for (const [a, l] of [[-2.4, 3.2], [-1.2, 2.6], [-0.4, 3.6], [0.6, 2.8], [1.6, 3.0]] as const) {
+    const bx = x + Math.cos(a - Math.PI / 2) * 3.4 * k;
+    const by = y - 2.6 * k + Math.sin(a - Math.PI / 2) * 2.4 * k;
+    p.poly([[bx - 0.7 * k, by + 0.5 * k], [bx + 0.7 * k, by + 0.3 * k], [bx + Math.cos(a - Math.PI / 2) * l * 0.5 * k, by + Math.sin(a - Math.PI / 2) * l * 0.5 * k]], (px) => (px % 2 ? B[5]! : B[6]!));
+  }
+  // the jaw dangling by a strip, an eye hanging by its cord (living)
+  p.chain([[x + 2.4 * k, y - 0.6 * k], [x + 3 * k, y + 1.6 * k], [x + 2.2 * k, y + 3.4 * k]], 0.5 * k, 0.35 * k, (s) => (s > 0 ? F[2]! : t.dark));
+  p.capsule(x + 0.6 * k, y + 3.2 * k, x + 3.6 * k, y + 3.6 * k, 0.9 * k, 0.8 * k, { ramp: 'bone', base: 4, shadow: 2, light: 1 });
+  if (!undead) {
+    p.line(x - 2 * k, y - 1 * k, x - 2.6 * k, y + 2.4 * k, t.dark);
+    p.ellipse(x - 2.6 * k, y + 3.0 * k, 0.9 * k, 0.9 * k, (_x, _y, nx, ny) => (nx * nx + ny * ny > 0.6 ? t.mid : -nx - ny > 0.5 ? B[7]! : B[5]!));
+    spurt(p, x, y - 4 * k, 0.3, -1.4, frame, kind, 0.9, 11);
+  }
+  drip(p, x - 0.6 * k, y + 1.4 * k, 2.6, frame, kind, 31, 0.6, true, 0);
+  drip(p, x + 2.2 * k, y + 3.6 * k, 2.0, frame + 3, kind, 33, 0.6, true, 0);
 }

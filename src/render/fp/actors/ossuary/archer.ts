@@ -9,7 +9,7 @@
 import { fbm2, hash3 } from '../../../pixel/prng';
 import { PAL } from '../../../pixel/palette';
 import { lerp, type Painter, type Pt } from './paint';
-import { pool, stain } from './gore';
+import { hpWounds, pool, pulpedHead, stain } from './gore';
 import {
   BONE,
   boneArm,
@@ -27,9 +27,9 @@ import {
   skull,
   torsoMap,
 } from './bones';
-import { CLIP_FRAMES, DYING_LAND, dodgeClip, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem } from './figure';
+import { CLIP_FRAMES, DYING_LAND, dodgeClip, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem, guardClip } from './figure';
 import { add, depth, humanDims, kOf, lerp3, mulv, norm, onFrame, onHead, onTorso, pr, restPose, rot, torsoDir, torsoPt, type Clip, type HPose, type Rig, type V3 } from './rig';
-import { isMangled, isSevered, partOf, type FpActorPose } from './state';
+import { hpCuts, isMangled, isSevered, partOf, type FpActorPose } from './state';
 import type { FpEnemyDef, FpGibPart, FrameCtx } from './types';
 import { arrow, bowShape } from './weapons';
 
@@ -109,18 +109,7 @@ const ATTACK = SHOT(5, 6, CLIP_FRAMES.attack);
 /** cast = aimed shot: a longer, steadier draw before the loose. */
 const AIMED = SHOT(7, 8, CLIP_FRAMES.cast);
 
-const BLOCK: Clip = {
-  frames: CLIP_FRAMES.block,
-  loop: false,
-  impact: 3,
-  keys: [
-    [0, {}],
-    [2, { pelvis: [0, 3.5, -1], pitch: 0.1, head: [0, 0.2, 0], handL: [-H * 0.6, H * 0.6, H * 1.5], poleL: [1, 0.4, -0.2], toolL: [1, -0.15, 0.05], handR: [H * 0.6, H * 0.6, H * 1.5], poleR: [-1, 0.4, -0.2], aux: [0, 0, 2] }, 'out'],
-    [3, { pelvis: [-1, 4, -3.5], pitch: 0.03, lean: -0.04, head: [-0.05, 0.1, 0], handL: [-H * 0.55, H * 0.55, H * 1.2], poleL: [1, 0.4, -0.2], toolL: [1, -0.1, 0.05], handR: [H * 0.55, H * 0.55, H * 1.2], poleR: [-1, 0.4, -0.2], jaw: 0.9, aux: [0, 0, 2] }, 'out'],
-    [7, { pelvis: [0, 3.5, -1.2], pitch: 0.1, head: [0, 0.2, 0], handL: [-H * 0.6, H * 0.6, H * 1.5], poleL: [1, 0.4, -0.2], toolL: [1, -0.15, 0.05], handR: [H * 0.6, H * 0.6, H * 1.5], poleR: [-1, 0.4, -0.2], aux: [0, 0, 2] }, 'io'],
-    [9, { aux: [0, 1, 2] }, 'io'],
-  ],
-};
+const BLOCK: Clip = guardClip({ pelvis: [0, 3.5, -1], pitch: 0.1, head: [0, 0.2, 0], handL: [-H * 0.6, H * 0.6, H * 1.5], poleL: [1, 0.4, -0.2], toolL: [1, -0.15, 0.05], handR: [H * 0.6, H * 0.6, H * 1.5], poleR: [-1, 0.4, -0.2], aux: [0, 0, 2] });
 
 const CLIPS: Partial<Record<FpActorPose, Clip>> = { attack: ATTACK, cast: AIMED, block: BLOCK, dodge: dodgeClip(D, 1) };
 
@@ -275,13 +264,15 @@ function paintArcher(p: Painter, f: FrameCtx): void {
   items.push({ z: 0, draw: () => onTorso(p, r, () => p.withMatrix(torsoMap(D), () => {
     ribcage(p, f, isMangled(body, 'torso'));
     mantle(p, f, sway);
+    hpWounds(p, f.frame, hpCuts(body), KIND, [-9, -60, 9, -42], 'bone', 9);
   })) });
   const headZ = depth(r.neck) + 2;
   if (isSevered(body, 'head')) {
     items.push({ z: headZ, draw: () => {
       const top = torsoPt(r, [0, -D.neckY - H * 0.15, 0]);
       neckBones(p, r, torsoPt(r, [0, -D.neckY + 1, 0]), top);
-      boneNeckStump(p, f, pr(r, top), kOf(r, top) * (H / 12));
+      if (body.pulped) pulpedHead(p, ...pr(r, top), kOf(r, top) * (H / 12) * 1.25, f.frame, KIND, true);
+      else boneNeckStump(p, f, pr(r, top), kOf(r, top) * (H / 12));
     } });
   } else {
     items.push({ z: headZ, shadow: true, draw: () => {
@@ -391,7 +382,7 @@ export const ARCHER: FpEnemyDef = {
   blood: 'undead',
   box: [-60, -104, 60, 14],
   frames: (s) => CLIP_FRAMES[s],
-  impact: (s) => (s === 'attack' ? ATTACK.impact : s === 'cast' ? AIMED.impact : s === 'block' ? BLOCK.impact : undefined),
+  impact: (s) => (s === 'attack' ? ATTACK.impact : s === 'cast' ? AIMED.impact : undefined),
   release: (s) => (s === 'attack' ? ATTACK.release : s === 'cast' ? AIMED.release : undefined),
   paint: paintArcher,
   gibBox: 24,

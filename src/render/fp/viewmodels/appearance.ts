@@ -397,7 +397,7 @@ function paletteOf(hint: ItemVisualHint | null): RampName[] | null {
   return list.length ? list : null;
 }
 
-const WEAR_BY_RARITY: Record<Rarity, number> = { common: 0.55, magic: 0.3, rare: 0.15, cursed: 0.45, relic: 0 };
+const WEAR_BY_RARITY: Record<Rarity, number> = { common: 0.34, magic: 0.2, rare: 0.1, cursed: 0.42, relic: 0 };
 const ORNAMENT: Record<Rarity, 0 | 1 | 2 | 3> = { common: 0, magic: 1, rare: 2, cursed: 2, relic: 3 };
 const BLOODY_AFFIX = new Set(['serrated', 'sanguine', 'of_the_leech', 'of_slaughter', 'flaying', 'cruel', 'of_the_executioner', 'of_the_open_vein', 'of_the_flayed']);
 
@@ -463,9 +463,10 @@ function armVisual(hero: Hero, arm: ArmId, canHold: boolean, statuses: readonly 
   // the arm's own max HP is 14 % of the body's (BODY_PART_HP_SHARE); without it, only wounds make blood
   const partMax = maxHp ? Math.max(1, Math.round(maxHp * 0.14)) : 0;
   let bloody = partMax ? clamp01(1 - part.hp / partMax) * 0.7 : 0;
-  if (state === 'mangled' || state === 'stump') bloody = 1;
-  else if (state === 'bandaged' || state === 'stump_bandaged') bloody = Math.max(bloody, 0.5);
-  if (bleeding) bloody = Math.max(bloody, 0.8);
+  if (state === 'stump') bloody = 1;
+  else if (state === 'mangled') bloody = Math.max(bloody, 0.45);
+  else if (state === 'bandaged' || state === 'stump_bandaged') bloody = Math.max(bloody, 0.3);
+  if (bleeding) bloody = Math.max(bloody, 0.55);
   const afflictedBy: FpElement[] = [];
   for (const s of statuses) {
     const e = STATUS_ELEMENT[s.status];

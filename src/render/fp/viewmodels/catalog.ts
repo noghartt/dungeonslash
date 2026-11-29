@@ -7,7 +7,7 @@ import { putBuffer } from '../../pixel/canvas';
 import { drawText } from '../../pixel/font';
 import type { GalleryEntry } from '../../pixel/gallery-types';
 import { PAL } from '../../pixel/palette';
-import { fbm2, noise3 } from '../../pixel/prng';
+import { noise3 } from '../../pixel/prng';
 import { MAIN_HAND_BASES, OFF_HAND_BASES, ORIGINS } from '../../../data/ids';
 import { RELICS } from '../../../data/items';
 import { FP_H, FP_W, HORIZON_Y } from '../types';
@@ -27,31 +27,34 @@ export function backdrop(): PixelBuffer {
   const cx = FP_W / 2;
   for (let y = 0; y < FP_H; y++) {
     for (let x = 0; x < FP_W; x++) {
-      const dx = (x - cx) / cx;
+      const dx = Math.abs(x - cx) / cx;
       const dy = (y - HORIZON_Y) / (FP_H - HORIZON_Y);
-      // distance down the corridor: 0 at the frame's edge, 1 at the vanishing point
-      const edge = Math.max(Math.abs(dx), Math.abs(dy) * 0.9);
-      const depth = 1 - edge;
-      const wall = Math.abs(dx) > Math.abs(dy) * 0.9;
-      let v = depth < 0.55 ? 1 : depth < 0.75 ? 2 : depth < 0.88 ? 3 : 2;
-      // courses of stone on the walls, flags on the floor, both converging
-      if (wall) {
-        const row = Math.floor(((y - HORIZON_Y) / Math.max(0.08, Math.abs(dx))) * 0.09 + 40);
-        const col = Math.floor(Math.log(Math.max(0.06, Math.abs(dx))) * 9 + (row & 1) * 0.5);
-        if (noise3(row, col, 3) > 0.7) v -= 1;
-        if (Math.abs((((y - HORIZON_Y) / Math.max(0.08, Math.abs(dx))) * 0.09 + 40) % 1) < 0.08 && depth < 0.8) v -= 1;
-      } else if (dy > 0) {
-        const row = Math.floor(Math.log(Math.max(0.05, dy)) * 7);
-        const col = Math.floor((dx / Math.max(0.05, dy)) * 2.2 + (row & 1) * 0.5 + 40);
-        if (noise3(row, col, 5) > 0.72) v -= 1;
-        if (fbm2(x * 0.04, y * 0.09, 7, 2) > 0.62 && depth > 0.3) v += 0;
-      } else v -= 1;
-      // a dim warm pool where a far torch burns
-      const pool = Math.hypot((x - cx) / 46, (y - HORIZON_Y - 6) / 30);
+      const floor = dy > 0 && dy * 0.9 > dx * 0.62;
+      const ceil = dy < 0 && -dy * 0.9 > dx * 0.62;
+      // depth 0 at the frame's edge → 1 at the vanishing point
+      const depth = 1 - Math.max(dx, Math.abs(dy) * 0.9);
+      let v = floor ? 2 : ceil ? 0 : 1;
+      if (depth > 0.86) v = 1;
+      if (floor) {
+        // flagstone courses: rows crowd toward the horizon
+        const row = Math.floor(9 / Math.max(0.06, dy));
+        const u = (x - cx) / Math.max(0.06, dy);
+        if (Math.abs(9 / Math.max(0.06, dy) - row) < 0.1 * (1 + row * 0.12)) v = 1;
+        else if (Math.abs(u / 46 + (row & 1) * 0.5 - Math.round(u / 46 + (row & 1) * 0.5)) < 0.03) v = 1;
+        else if (noise3(row, Math.round(u / 46 + (row & 1) * 0.5), 5) > 0.8) v = 3;
+      } else if (!ceil) {
+        // wall courses converge on the vanishing point
+        const k = dy / Math.max(0.05, dx);
+        const row = Math.floor(k * 4 + 20);
+        if (Math.abs(k * 4 + 20 - row) < 0.07) v = 0;
+        else if (noise3(row, Math.floor(Math.log(Math.max(0.05, dx)) * 7 + (row & 1) * 0.5), 3) > 0.82) v = 2;
+      }
+      // a dim warm pool where a far torch burns: the only warm thing behind the hands
+      const pool = Math.hypot((x - cx) / 40, (y - HORIZON_Y - 4) / 26);
       let c = N[Math.max(0, Math.min(4, v))]!;
-      if (pool < 0.5) c = PAL.rust[2]!;
-      else if (pool < 0.8) c = PAL.rust[1]!;
-      else if (pool < 1.1 && ((x + y) & 1) === 0) c = PAL.rust[0]!;
+      if (pool < 0.45) c = PAL.rust[2]!;
+      else if (pool < 0.75) c = PAL.rust[1]!;
+      else if (pool < 1.05 && ((x + y) & 1) === 0) c = PAL.rust[0]!;
       b.data[y * FP_W + x] = c;
     }
   }
@@ -121,6 +124,20 @@ for (const base of [...MAIN_HAND_BASES, ...OFF_HAND_BASES]) {
     relic ? { label: `relic ${relic.replace(/_/g, ' ')}`, hero: heroWith({ base, relic }), side } : { label: 'rare frost oil', hero: heroWith({ base, rarity: 'rare', affixes: ['rimebound'], oil: 'frost_resin', sockets: ['rune_frost', null] }), side },
   ];
   halves(base, viewmodels, cells, `${base}: common · magic (serrated, bloodied) · rare (engraved, gem, flame rune) · cursed · ${relic ? 'relic' : 'rare with frost oil'}`);
+}
+
+// ---- uniques: every relic that sits on a weapon / off-hand base ------------------------------------------------------
+
+const heldRelics = RELICS.filter((r) => MODELS[r.baseId]);
+for (let i = 0; i < heldRelics.length; i += 6) {
+  const row = heldRelics.slice(i, i + 6);
+  halves(
+    `uniques_${i / 6 + 1}`,
+    viewmodels,
+    row.map((r) => ({ label: r.id.replace(/_/g, ' '), hero: heroWith({ base: r.baseId, relic: r.id }), side: MODELS[r.baseId]?.second !== undefined ? ('full' as const) : MAIN.has(r.baseId) ? ('main' as const) : ('off' as const) })),
+    `uniques: ${row.map((r) => r.name).join(' · ')}`,
+    true,
+  );
 }
 
 // ---- arms ---------------------------------------------------------------------------------------------------------
@@ -198,6 +215,55 @@ halves(
   'light sources: lit and at light meter 0',
   true,
 );
+
+// ---- the fighting stance at the game's frame (640 × 360, HUD deck from y 290): lanes stay clear ---------------------
+
+const GAME_W = 640;
+const GAME_H = 360;
+const DECK_Y = 290;
+function gameFrame(ap: HeroAppearance, o: HeroViewOptions): PixelBuffer {
+  const b = new PixelBuffer(GAME_W, GAME_H).clear(N[1]!);
+  for (let y = 172; y < GAME_H; y++) b.hline(0, GAME_W - 1, y, y % 3 ? N[1]! : N[2]!);
+  b.fillEllipse(GAME_W / 2 - 34, 152, 68, 40, PAL.rust[1]!);
+  // enemy lanes (between the dotted lines) and the line the idle weapon stays under
+  for (let y = 0; y < DECK_Y; y += 4) {
+    b.set(150, y, PAL.stone[5]!);
+    b.set(470, y, PAL.stone[5]!);
+  }
+  for (let x = 0; x < GAME_W; x += 4) b.set(x, 230, PAL.stone[5]!);
+  blitHeroView(b, renderHeroView(ap, { ...o, frameW: GAME_W, frameH: GAME_H, horizonY: 172, stance: 'fight', floor: DECK_Y }));
+  b.fillRect(0, DECK_Y, GAME_W, GAME_H - DECK_Y, PAL.stone[2]!);
+  b.hline(0, GAME_W - 1, DECK_Y, PAL.stone[5]!);
+  drawText(b, 'HUD DECK', 6, DECK_Y + 6, PAL.stone[6]!);
+  return b;
+}
+for (const origin of ORIGINS) {
+  entries.push({ group: viewmodels, id: `fight_stance_${origin}`, w: GAME_W, h: GAME_H, scale: 2, animated: true, label: `${origin}: low guard in a fight at the game frame (640×360, deck at y 290): hands in the corners, enemy lanes (dotted) clear`, draw: (ctx, t) => putBuffer(ctx, gameFrame(sampleAppearance({ origin }), { anim: 'idle', tMs: t })) });
+}
+for (const [id, anim, hero] of [
+  ['fight_slash_templar', 'slash', { origin: 'templar' }],
+  ['fight_cast_occultist', 'cast', { origin: 'occultist' }],
+  ['fight_block_templar', 'block', { origin: 'templar' }],
+  ['fight_smash_gravedigger', 'smash', { origin: 'gravedigger' }],
+] as const) {
+  const fs = anim === 'cast' ? [0, 3, 5, 6, 7, 9] : [0, 1, 2, 3, 5, 7];
+  entries.push({
+    group: animations,
+    id: `${id}_strip`,
+    w: GAME_W * 3,
+    h: GAME_H * 2,
+    scale: 1,
+    label: `${anim} from the low guard at the game frame: frames ${fs.join(', ')}`,
+    draw(ctx) {
+      const out = new PixelBuffer(GAME_W * 3, GAME_H * 2);
+      fs.forEach((f, i) => {
+        out.blit(gameFrame(sampleAppearance(hero), { anim, tMs: f * 100 }), (i % 3) * GAME_W, Math.floor(i / 3) * GAME_H);
+        drawText(out, String(f), (i % 3) * GAME_W + 4, Math.floor(i / 3) * GAME_H + 4, PAL.bone[4]!);
+      });
+      putBuffer(ctx, out);
+    },
+  });
+}
 
 // ---- animations: a frame strip and a playing loop each ------------------------------------------------------------
 

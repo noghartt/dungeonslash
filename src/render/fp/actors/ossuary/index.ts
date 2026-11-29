@@ -85,7 +85,7 @@ export function fpActorClip(id: OssuaryEnemyId, pose: FpActorPose): FpActorClip 
   const def = DEFS[id];
   const frames = def.frames(pose);
   const ms = (frames * 1000) / FP_ENEMY_FPS;
-  const out: FpActorClip = { ms, frames, loop: pose === 'idle' };
+  const out: FpActorClip = { ms, frames, loop: pose === 'idle' || pose === 'block' };
   const imp = def.impact?.(pose);
   const rel = def.release?.(pose);
   if (imp !== undefined) out.impactMs = (imp * 1000) / FP_ENEMY_FPS;
@@ -132,8 +132,10 @@ export function renderFpActor(id: OssuaryEnemyId, o: FpActorOptions): FpSprite {
   const def = DEFS[id];
   if (!def) throw new Error(`renderFpActor: unknown ossuary enemy ${id}`);
   const frames = def.frames(o.pose);
-  const frame = frameAt(frames, o.pose === 'idle', o.tMs);
-  const seed = o.seed ?? 0;
+  // idle loops; block raises the guard once and loops the held guard (registry: free-running time); the rest hold
+  const frame = frameAt(frames, o.pose === 'idle' ? true : o.pose === 'block' ? 'guard' : false, o.tMs);
+  // only the swarm draws differently per seed: everyone else shares one cel whatever seed the caller passes
+  const seed = def.seeded ? o.seed ?? 0 : 0;
   const body = o.body ?? {};
   const form = o.form ?? '';
   const key = `${id}/${o.rank}/${o.pose}/${frame}/${bodyKey(body)}/${form}/${seed}`;
@@ -153,8 +155,10 @@ export function renderFpActor(id: OssuaryEnemyId, o: FpActorOptions): FpSprite {
     const cd = Math.max(1, (EYE_HEIGHT * FP_FOCAL * (def.size === 2 ? 0.15 : 0.075)) / (dist * dist));
     const out = finish(g, ox, oy, {
       flash,
-      outlineColor: o.rank >= 2 ? PAL.stone[1]! : undefined,
-      coldRim: def.rim === 0 || o.rank === 3 ? undefined : (def.rim ?? PAL.teal[3]!),
+      // ranks 3–4 outline in the fogged indigo dark (STYLE RULES v2 §11); the cold back-light rim (§12) is night[7]
+      // near, a step down at rank 3, gone at rank 4 where it would be a single noisy pixel
+      outlineColor: o.rank >= 2 ? PAL.night[1]! : undefined,
+      coldRim: def.rim === 0 || o.rank === 3 ? undefined : (def.rim ?? (o.rank === 2 ? PAL.night[6]! : PAL.night[7]!)),
       contact: o.pose === 'dead' || (o.pose === 'dying' && frame >= 8) ? undefined : { cx: 0, rx: cw, ry: Math.min(cd, cw * 0.3) },
     });
     return { buf: out.buf, ox: out.ox, oy: out.oy, pxPerUnit: ppu, emissive: out.emissive };
@@ -186,7 +190,7 @@ export function renderFpGib(id: OssuaryEnemyId, part: FpGibPart, rank: FpRank, r
     p.push({ angle: (r * Math.PI) / 4 });
     def.paintGib(p, part, frameCtx(def, rank, dist, 'dead', 0, {}, '', 0));
     p.pop();
-    const out = finish(g, half, half, { outlineColor: rank >= 2 ? PAL.stone[1]! : undefined });
+    const out = finish(g, half, half, { outlineColor: rank >= 2 ? PAL.night[1]! : undefined });
     return { buf: out.buf, ox: out.ox, oy: out.oy, pxPerUnit: ppu, emissive: out.emissive };
   });
 }

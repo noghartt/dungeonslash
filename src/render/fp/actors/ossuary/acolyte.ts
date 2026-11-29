@@ -9,10 +9,10 @@
 import { fbm2, hash3 } from '../../../pixel/prng';
 import { PAL } from '../../../pixel/palette';
 import { lerp, type Painter, type Pt } from './paint';
-import { bloodTones, disembowel, drip, neckNub, pool, spatter, spurt, stain, woundRing } from './gore';
-import { CLIP_FRAMES, DYING_LAND, dodgeClip, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem } from './figure';
+import { bloodTones, disembowel, drip, hpWounds, neckNub, pool, pulpedHead, spatter, spurt, stain, woundRing } from './gore';
+import { CLIP_FRAMES, DYING_LAND, dodgeClip, drawOrdered, landBounce, paintBurn, poseFor, rigFor, type DrawItem, guardClip } from './figure';
 import { add, depth, humanDims, kOf, lerp3, mulv, onHead, onTorso, pr, restPose, type Clip, type HPose, type Limb, type Rig, type V3 } from './rig';
-import { eyeOf, isMangled, isSevered, partOf, stanceOf, type FpActorPose } from './state';
+import { eyeOf, hpCuts, isMangled, isSevered, partOf, stanceOf, type FpActorPose } from './state';
 import type { FpEnemyDef, FpGibPart, FrameCtx } from './types';
 
 const S = PAL.stone;
@@ -30,7 +30,12 @@ const H = D.head;
 
 /** Grave-wool: violet-black, lit folds go cold grey; never redder than blood (crimson budget). */
 function wool(s: number): number {
-  return s > 0.62 ? S[5]! : s > 0.15 ? S[4]! : s > -0.35 ? V[1]! : S[1]!;
+  return s > 0.62 ? S[6]! : s > 0.15 ? S[5]! : s > -0.35 ? V[2]! : S[2]!;
+}
+
+/** The skirt's wool a step darker so the glowing hand and the candle carry the figure. */
+function woolLow(s: number): number {
+  return s > 0.7 ? S[4]! : s > 0.1 ? S[3]! : s > -0.4 ? V[1]! : S[1]!;
 }
 
 /** Pale living skin in the hood's shadow: flesh 1–4. */
@@ -47,9 +52,10 @@ function idle(frame: number, n: number): HPose {
   const p = restPose(D, [0, 0, 1]);
   return {
     ...p,
-    pelvis: [0, 0.8 + (breath > 0.3 ? 0.5 : 0), 0],
+    pelvis: [-1, 0.8 + (breath > 0.3 ? 0.5 : 0), 0],
     pitch: 0.06,
-    lean: Math.sin(ph) * 0.02,
+    hipRoll: -0.04,
+    lean: Math.sin(ph) * 0.02 + 0.03,
     head: [Math.sin(ph + 0.6) * 0.04, 0.16, 0],
     jaw: frame % 4 < 2 ? 0.25 : 0,
     breath: breath > 0 ? 0.8 : 0.2,
@@ -74,8 +80,8 @@ const BOLT: Clip = {
   keys: [
     [0, {}],
     // gather: the right hand drawn back by the ear, the violet swelling in it; held
-    [2, { pelvis: [-1, 1.5, -1.5], twist: 0.25, head: [0, 0.1, -0.08], jaw: 0.6, handR: [H * 0.3, -H * 0.25, -H * 0.2], poleR: [-1, 0.3, 0], gripR: 0.1, aux: [0.7, 0, 1] }, 'out'],
-    [4, { pelvis: [-1, 1.8, -1.8], twist: 0.28, head: [0, 0.1, -0.08], jaw: 0.8, handR: [H * 0.3, -H * 0.3, -H * 0.3], poleR: [-1, 0.3, 0], gripR: 0, aux: [1, 0, 1] }, 'lin'],
+    [2, { pelvis: [-1, 1.5, -1.5], twist: 0.2, head: [0, 0.1, -0.08], jaw: 0.6, handR: [-H * 0.35, -H * 0.15, H * 0.5], poleR: [-1, 0.6, 0], gripR: 0.1, aux: [0.7, 0, 1] }, 'out'],
+    [4, { pelvis: [-1, 1.8, -1.8], twist: 0.22, head: [0, 0.1, -0.08], jaw: 0.8, handR: [-H * 0.4, -H * 0.25, H * 0.45], poleR: [-1, 0.6, 0], gripR: 0, aux: [1, 0, 1] }, 'lin'],
     // release: the palm thrust at the camera
     [5, { pelvis: [1, 1.2, 3], twist: -0.2, pitch: 0.12, head: [0, 0.18, 0.06], jaw: 1, handR: [H * 0.9, H * 0.4, H * 2.6], poleR: [-1, 0.2, 0], gripR: 0, aux: [1.4, 0, 1] }, 'step'],
     [7, { pelvis: [1, 1.2, 3], twist: -0.22, pitch: 0.12, head: [0, 0.18, 0.06], jaw: 0.6, handR: [H * 0.95, H * 0.45, H * 2.5], poleR: [-1, 0.2, 0], gripR: 0.2, aux: [0.2, 0, 1] }, 'out'],
@@ -98,18 +104,7 @@ const RAISE: Clip = {
   ],
 };
 
-const BLOCK: Clip = {
-  frames: CLIP_FRAMES.block,
-  loop: false,
-  impact: 3,
-  keys: [
-    [0, {}],
-    [2, { pelvis: [0, 4, -2], pitch: 0.2, head: [0.1, 0.45, 0.2], jaw: 0.3, handL: [-H * 0.7, H * 0.6, H * 2.0], poleL: [1, 0.4, -0.2], handR: [H * 0.9, H * 0.1, H * 1.1], poleR: [-1, 0.6, 0], gripR: 1 }, 'out'],
-    [3, { pelvis: [-1.5, 4.5, -4], pitch: 0.12, lean: -0.05, head: [0.05, 0.3, 0.2], jaw: 1, handL: [-H * 0.65, H * 0.55, H * 1.7], poleL: [1, 0.4, -0.2], handR: [H * 0.85, H * 0.05, H * 0.9], poleR: [-1, 0.6, 0], gripR: 1 }, 'out'],
-    [7, { pelvis: [0, 4, -2.2], pitch: 0.2, head: [0.1, 0.45, 0.2], jaw: 0.2, handL: [-H * 0.7, H * 0.6, H * 2.0], poleL: [1, 0.4, -0.2], handR: [H * 0.9, H * 0.1, H * 1.1], poleR: [-1, 0.6, 0], gripR: 1 }, 'io'],
-    [9, {}, 'io'],
-  ],
-};
+const BLOCK: Clip = guardClip({ pelvis: [0, 4, -2], pitch: 0.2, head: [0.1, 0.45, 0.2], jaw: 0.3, handL: [-H * 0.7, H * 0.6, H * 2.0], poleL: [1, 0.4, -0.2], handR: [H * 0.9, H * 0.1, H * 1.1], poleR: [-1, 0.6, 0], gripR: 1 });
 
 const CLIPS: Partial<Record<FpActorPose, Clip>> = { attack: BOLT, cast: RAISE, block: BLOCK, dodge: dodgeClip(D, -1) };
 
@@ -154,9 +149,9 @@ function skirt(p: Painter, f: FrameCtx, r: Rig, front: boolean): void {
     if (!front) s -= 0.8;
     if (tv < 0.06) s -= 0.5;
     const grime = fbm2(u * 0.3, v * 0.3, 71);
-    if (tv > 0.78 && grime > 0.45) return s > 0 ? PAL.rust[2]! : PAL.rust[1]!; // grave mud on the hem
+    if (tv > 0.86 && grime > 0.5 + (1 - tv) * 2) return s > 0 ? PAL.rust[1]! : S[1]!; // grave mud on the hem
     if (bloodySide && (tx - 0.5) * bloodySide > 0.05 && tv > 0.35 && grime > 0.35) return s > 0 ? BL[3]! : BL[2]!;
-    return wool(s);
+    return woolLow(s);
   });
 }
 
@@ -187,9 +182,14 @@ function bodice(p: Painter, f: FrameCtx, breath: number): void {
   // the stole: two bands down from the neck, faded bone thread glyphs
   for (const k of [-1, 1] as const) {
     const x0 = k * H * 0.32;
-    p.region(x0 - H * 0.2, top, x0 + H * 0.2, bot + H * 0.6, (u, v) => Math.abs(u - x0 - k * (v - top) * 0.03) < H * 0.17 && v > top + H * 0.05, (x, y, u, v) => {
-      const gv = Math.floor((v - top) / (H * 0.38));
-      const glyph = f.detail >= 1 && Math.abs(u - x0 - k * (v - top) * 0.03) < H * 0.08 && hash3(gv, k, 7) % 3 !== 0 && (Math.floor((v - top) / (H * 0.12)) % 3 !== 0);
+    p.region(x0 - H * 0.2, top, x0 + H * 0.2, bot, (u, v) => Math.abs(u - x0 - k * (v - top) * 0.03) < H * 0.15 && v > top + H * 0.05 && v < bot - 0.5, (x, y, u, v) => {
+      const du = u - x0 - k * (v - top) * 0.03;
+      // bone-thread borders and small glyphs (a cross, a ring, a bar) stitched down the band
+      if (f.detail >= 1 && Math.abs(Math.abs(du) - H * 0.12) < 0.5 / p.s) return k < 0 ? B[2]! : B[1]!;
+      const gv = Math.floor((v - top) / (H * 0.42));
+      const gy = ((v - top) / (H * 0.42)) % 1;
+      const kind = hash3(gv, k, 7) % 3;
+      const glyph = f.detail >= 1 && gy > 0.2 && gy < 0.8 && (kind === 0 ? Math.abs(du) < 0.5 / p.s || Math.abs(gy - 0.5) < 0.06 : kind === 1 ? Math.abs(Math.hypot(du / (H * 0.07), (gy - 0.5) * 5) - 1) < 0.35 : Math.abs(gy - 0.35) < 0.05 || Math.abs(gy - 0.65) < 0.05) && Math.abs(du) < H * 0.08;
       if (glyph) return k < 0 ? B[3]! : B[2]!;
       return k < 0 ? V[2]! : V[1]!;
     });
@@ -322,18 +322,28 @@ function hoodedHead(p: Painter, f: FrameCtx, jaw: number, front: boolean): void 
     });
     return;
   }
-  // the face: narrow, sunken, in the hood's shadow (darker at the top)
-  const fx = (v: number) => H * (0.3 - Math.max(0, (v - cy) / H) * 0.08);
-  p.region(-H * 0.5, cy - H * 0.45, H * 0.5, cy + H * 0.55, (u, v) => Math.abs(u) < fx(v) * (1 - Math.max(0, (v - cy - H * 0.3) / (H * 0.35)) * 0.5) && v > cy - H * 0.42, (_x, _y, u, v) => {
-    let s = -u / H * 1.6 + 0.2;
+  // the hollow of the hood round the face: the deepest dark
+  p.ellipse(0, cy + H * 0.08, H * 0.42, H * 0.58, (_x, _y, nx) => (nx > 0.2 ? S[0]! : S[1]!));
+  // the face: an oval narrowing to a pointed chin, sunken, lit from below-left by his candle and the hood rim's
+  // shadow over the brow
+  const faceW = (v: number) => {
+    const t = (v - (cy - H * 0.4)) / (H * 0.85);
+    if (t < 0 || t > 1) return 0;
+    return H * 0.3 * Math.sin(Math.min(1, t * 1.6 + 0.25) * Math.PI * 0.5) * (1 - Math.max(0, t - 0.55) * 1.3);
+  };
+  p.region(-H * 0.4, cy - H * 0.42, H * 0.4, cy + H * 0.5, (u, v) => Math.abs(u) < faceW(v), (_x, _y, u, v) => {
     const ty = (v - cy) / H;
-    if (ty < -0.12) s -= 1.2; // hood shadow over the brow
-    else if (ty < 0.02) s -= 0.45;
-    if (ty > -0.1 && ty < 0.05 && Math.abs(u) > H * 0.08 && Math.abs(u) < H * 0.28) s -= 0.9; // sockets
-    if (ty > 0.06 && ty < 0.14 && Math.abs(u) > H * 0.16) s += 0.35; // cheekbones
-    if (ty > 0.16 && Math.abs(u) > H * 0.15) s -= 0.7; // hollow cheeks
-    if (Math.abs(u) < H * 0.06 && ty > -0.05 && ty < 0.2) s += 0.3; // nose
-    return skin(s);
+    const nx = u / Math.max(0.5, faceW(v));
+    let s2 = -nx * 0.75 + 0.15;
+    if (ty < -0.15) s2 -= 1.1; // hood shadow over the brow
+    else if (ty < 0.0) s2 -= 0.35;
+    if (ty > -0.08 && ty < 0.05 && Math.abs(u) > H * 0.07 && Math.abs(u) < H * 0.24) s2 -= 0.9; // sockets
+    if (ty > 0.06 && ty < 0.13 && Math.abs(nx) > 0.45) s2 += 0.45; // cheekbones
+    if (ty > 0.15 && ty < 0.3 && Math.abs(nx) > 0.5) s2 -= 0.65; // hollow cheeks
+    if (Math.abs(u) < H * 0.05 && ty > -0.05 && ty < 0.17) s2 += 0.35; // the bridge of the nose
+    if (Math.abs(u) < H * 0.06 && ty > 0.17 && ty < 0.21) s2 -= 0.6; // under the nose
+    if (ty > 0.34) s2 += 0.1; // the chin catches the candle
+    return skin(s2);
   });
   // eyes: a violet glint deep in each socket (emissive), or what a blade left of them
   for (const id of ['eyeR', 'eyeL'] as const) {
@@ -373,7 +383,7 @@ function hoodedHead(p: Painter, f: FrameCtx, jaw: number, front: boolean): void 
   // the hood's front rim framing the face
   p.region(-H * 0.85, cy - H * 1.3, H * 0.85, cy + H * 0.75, (u, v) => {
     const outer = Math.abs(u) < H * 0.8 - Math.max(0, cy - H * 0.45 - v) * 0.6;
-    const inner = Math.abs(u) < fx(v) + H * 0.04 && v > cy - H * 0.48 && v < cy + H * 0.62;
+    const inner = ((u / (H * 0.4)) ** 2 + ((v - cy - H * 0.06) / (H * 0.56)) ** 2) < 1;
     return outer && !inner && v > cy - H * 1.25 + Math.abs(u - H * 0.15) * 0.45;
   }, (_x, _y, u, v) => wool(-u / H * 0.6 + Math.sin(u * 0.9 + v * 0.2) * 0.35 + (v < cy - H * 0.5 ? 0.3 : 0)));
 }
@@ -411,6 +421,7 @@ function paintAcolyte(p: Painter, f: FrameCtx): void {
   } });
   items.push({ z: 0, draw: () => onTorso(p, r, () => {
     bodice(p, f, pose.breath);
+    hpWounds(p, f.frame, hpCuts(body), KIND, [-D.shoulderW * 0.8, -(D.shoulderY - H * 0.3), D.shoulderW * 0.8, -(D.hipY - H * 0.5)], 'cloth', 13);
     if (isMangled(body, 'torso')) disembowel(p, 0, -(D.hipY + H * 0.5), H * 0.75, f.frame, KIND, 9);
   }) });
   // head
@@ -422,6 +433,10 @@ function paintAcolyte(p: Painter, f: FrameCtx): void {
       const k = kOf(r, n);
       p.ellipse(x, y + H * 0.2 * k, H * 0.55 * k, H * 0.25 * k, (_x, _y, nx) => wool(-nx * 0.6));
       p.capsule(x, y + H * 0.1 * k, x, y - H * 0.25 * k, H * 0.22 * k, H * 0.2 * k, (s) => skin(s));
+      if (body.pulped) {
+        pulpedHead(p, x, y - H * 0.2 * k, k * (H / 11.3) * 1.3, f.frame, KIND, false);
+        return;
+      }
       woundRing(p, x, y - H * 0.25 * k, H * 0.24 * k, H * 0.1 * k, KIND, 5);
       neckNub(p, x, y - H * 0.28 * k, H * 0.1 * k, f.frame, KIND);
       spurt(p, x + 0.5, y - H * 0.3 * k, 0.4, -1.5, f.frame, KIND, body.bleed ? 1.3 : 1, 9);
@@ -520,14 +535,14 @@ export const ACOLYTE: FpEnemyDef = {
   blood: 'fresh',
   box: [-58, -100, 58, 12],
   frames: (s) => CLIP_FRAMES[s],
-  impact: (s) => (s === 'attack' ? BOLT.impact : s === 'block' ? BLOCK.impact : undefined),
+  impact: (s) => (s === 'attack' ? BOLT.impact : undefined),
   release: (s) => (s === 'attack' ? BOLT.release : s === 'cast' ? RAISE.release : undefined),
   paint: paintAcolyte,
   gibBox: 16,
   gibs: ['head', 'arm', 'leg'],
   paintGib,
   contact: 18,
-  rim: PAL.violet[3]!,
+  rim: PAL.night[7]!,
 };
 
 export { mulv };

@@ -424,7 +424,8 @@ export function shadowColor(c: number, steps = 1): number {
   if (i >= 1 || (i === 0 && (ref.ramp === 'stone' || ref.ramp === 'blood' || ref.ramp === 'violet'))) return PAL[ref.ramp][Math.max(0, i)]!;
   if (ref.ramp === 'blood') return PAL.blood[0]!;
   if (ref.ramp === 'stone') return PAL.stone[1]!;
-  return PAL.violet[i >= 0 ? 1 : 0]!;
+  // warm ramps cross into the cold indigo of the night ramp (STYLE RULES v2 §10)
+  return PAL.night[i >= 0 ? 2 : 1]!;
 }
 
 /** Dithered pick between two colours. */
@@ -480,20 +481,23 @@ export function finish(g: GlowBuffer, ox: number, oy: number, o: FinishOptions =
     }
   }
   if (o.coldRim) {
-    // the back light catches vertical-ish edges on the right; horizontal runs and 1 px slivers stay unlit
+    // the cold back light catches every edge that faces right (the moon side, STYLE RULES v2 §12): a continuous 1 px
+    // line down the right of the silhouette and over its upper-right shoulders; ink, wounds and glow keep their colour
     const src = g.data.slice();
     const { w, h } = g;
     const op = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && src[y * w + x]! >>> 24 !== 0;
-    for (let y = 1; y < h - 1; y++) {
-      for (let x = 1; x < w - 1; x++) {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
         const i = y * w + x;
-        if (!op(x, y) || op(x + 1, y) || !op(x - 1, y) || g.glow[i]) continue;
-        if (!op(x, y - 1) || !op(x, y + 1)) continue;
-        if (op(x + 1, y - 1) && op(x + 1, y + 1)) continue;
+        if (!op(x, y) || g.glow[i]) continue;
+        const right = !op(x + 1, y);
+        const upRight = !op(x + 1, y - 1) && !op(x, y - 1);
+        if (!right && !upRight) continue;
+        if (!op(x - 1, y)) continue; // 1 px slivers stay as they are
         const c = src[i]!;
         if (c === INK) continue;
         const ref = rampOf(c);
-        if (ref && ref.ramp === 'blood') continue;
+        if (ref && (ref.ramp === 'blood' || ref.ramp === 'gold')) continue;
         g.data[i] = o.coldRim >>> 0;
       }
     }
@@ -519,7 +523,7 @@ export function finish(g: GlowBuffer, ox: number, oy: number, o: FinishOptions =
 
 /**
  * Squashed contact shadow on the floor under a figure (STYLE RULES v2 §7): fills only empty pixels, darkest at the
- * contact (stone[1]) fading to stone[2] at the rim; never outlined.
+ * contact (night[1]) fading to night[2] at the rim; never outlined.
  */
 export function contactShadow(g: PixelBuffer, cx: number, cy: number, rx: number, ry: number): void {
   if (rx < 1) return;
@@ -537,7 +541,7 @@ export function contactShadow(g: PixelBuffer, cx: number, cy: number, rx: number
       if (d > 1) continue;
       const i = y * g.w + x;
       if (g.data[i]! >>> 24 !== 0) continue;
-      g.data[i] = (d < 0.45 ? PAL.stone[1]! : PAL.stone[2]!) >>> 0;
+      g.data[i] = (d < 0.45 ? PAL.night[1]! : PAL.night[2]!) >>> 0;
     }
   }
 }

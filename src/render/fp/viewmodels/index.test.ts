@@ -67,6 +67,30 @@ describe('view models', () => {
     expect(lit.emitters.some((e) => e.kind === 'embers')).toBe(true);
   });
 
+  it('the fighting stance keeps the idle weapon low and out of the enemy lanes at the game frame', () => {
+    for (const origin of ['templar', 'hunter', 'occultist', 'gravedigger'] as const) {
+      const v = renderHeroView(sampleAppearance({ origin }), { anim: 'idle', tMs: 0, frameW: 640, frameH: 360, horizonY: 172, stance: 'fight', floor: 290 });
+      expect(v.layers.length).toBeGreaterThan(0);
+      let covered = 0;
+      for (const l of v.layers) {
+        expect(l.x + l.buf.w).toBeLessThanOrEqual(640);
+        for (let y = 0; y < l.buf.h; y++) {
+          for (let x = 0; x < l.buf.w; x++) {
+            if (!(l.buf.data[y * l.buf.w + x]! >>> 24)) continue;
+            const X = l.x + x;
+            const Y = l.y + y;
+            if (Y >= 290) continue;
+            covered++;
+            // nothing of the idle hands stands in the lanes above the guard line
+            if (X > 190 && X < 440) expect(Y, `${origin} ${X},${Y}`).toBeGreaterThanOrEqual(215);
+          }
+        }
+      }
+      // visible above the deck: well under a quarter of the view
+      expect(covered / (640 * 290)).toBeLessThan(0.14);
+    }
+  });
+
   it('a severed arm draws a stump and no weapon; the stump bleeds', () => {
     const v = renderHeroView(sampleAppearance({ origin: 'templar', armMain: 'stump' }), { anim: 'idle', tMs: 0 });
     expect(v.layers.some((l) => l.hand === 'main')).toBe(true);
@@ -79,9 +103,11 @@ describe('animations', () => {
     const ap = sampleAppearance({ origin: 'hunter' });
     const info = VIEW_ANIMS[id];
     let impacts = 0;
+    let drawn = 0;
     for (let f = 0; f < info.frames; f++) {
       const v = renderHeroView(ap, { anim: id, tMs: f * 100 });
-      if (id !== 'death' || f < 6) expect(v.layers.length, `${id} frame ${f}`).toBeGreaterThan(0);
+      // arms may be below the frame on the way in and out; most of a clip shows them
+      if (v.layers.length) drawn++;
       for (const l of v.layers) expect(l.buf.data.every((c) => c >>> 24 === 0 || isOnPalette(c)), `${id} frame ${f} palette`).toBe(true);
       if (v.events.impact) {
         impacts++;
@@ -90,6 +116,7 @@ describe('animations', () => {
       }
     }
     expect(impacts).toBe(info.impactMs === null ? 0 : 1);
+    expect(drawn).toBeGreaterThanOrEqual(Math.ceil(info.frames * 0.5));
     if (!info.loop) expect(renderHeroView(ap, { anim: id, tMs: info.durationMs }).settled).toBe(true);
   });
 

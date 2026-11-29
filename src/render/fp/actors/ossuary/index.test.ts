@@ -65,9 +65,9 @@ describe('ossuary fp enemies', () => {
           }
           expect(n, `${id} ${pose} r${rank}`).toBeGreaterThan(40);
           if (pose === 'idle' || pose === 'dead') {
-            // feet (or the heap) on the origin row, the contact shadow a sliver under them; a heap may spill blood
-            // and spatter onto the floor in front of it (nearer the camera = lower on screen)
-            const tol = Math.ceil((OSSUARY_ENEMY_SIZE[id] === 2 ? (pose === 'dead' ? 0.35 : 0.2) : 0.12) * sp.pxPerUnit);
+            // feet (or the heap) on the origin row, the contact shadow a sliver under them; a boss's paws, tongue or
+            // spilled blood may reach across the floor toward the camera (nearer = lower on screen)
+            const tol = Math.ceil((OSSUARY_ENEMY_SIZE[id] === 2 ? 0.35 : 0.12) * sp.pxPerUnit);
             expect(Math.abs(lowest(sp) - sp.oy), `${id} ${pose} r${rank}`).toBeLessThanOrEqual(tol);
           }
         }
@@ -190,6 +190,28 @@ describe('ossuary fp enemies', () => {
     expect(same(a, b)).toBe(false);
   });
 
+  it('holds the guard: block raises once then loops (free-running time)', () => {
+    const c = fpActorClip('grave_knight', 'block');
+    expect(c.loop).toBe(true);
+    const a = renderFpActor('grave_knight', { rank: 1, pose: 'block', tMs: 250 });
+    const b = renderFpActor('grave_knight', { rank: 1, pose: 'block', tMs: 250 + (c.frames - 2) * 100 * 7 });
+    expect(b).toBe(a);
+    const idle = renderFpActor('grave_knight', { rank: 1, pose: 'idle', tMs: 0 });
+    expect(same(renderFpActor('grave_knight', { rank: 1, pose: 'block', tMs: 99999 }), idle)).toBe(false);
+  });
+
+  it('accumulates wounds as hp drops and crushes the head (registry hpFrac / pulped)', () => {
+    for (const id of HUMANOIDS) {
+      const full = renderFpActor(id, { rank: 1, pose: 'idle', tMs: 0, body: { hpFrac: 1 } });
+      const low = renderFpActor(id, { rank: 1, pose: 'idle', tMs: 0, body: { hpFrac: 0.25 } });
+      expect(same(full, renderFpActor(id, { rank: 1, pose: 'idle', tMs: 0 })), id).toBe(true);
+      expect(same(low, full), id).toBe(false);
+      const pulped = renderFpActor(id, { rank: 1, pose: 'idle', tMs: 0, body: { pulped: true } });
+      const decap = renderFpActor(id, { rank: 1, pose: 'idle', tMs: 0, body: { parts: { head: 'severed' } } });
+      expect(same(pulped, decap), id).toBe(false);
+    }
+  });
+
   it('maps sim state to a body state (pure, stable cache key)', () => {
     const body = fpBodyFromCombatant(
       { parts: [{ id: 'head', condition: 'ok' }, { id: 'armL', condition: 'severed' }, { id: 'legR', condition: 'mangled' }], statuses: [{ id: 'bleed' }] },
@@ -250,6 +272,11 @@ describe('ossuary fp enemies', () => {
     }
     const seeds = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => renderFpActor('bone_rat_swarm', { rank: 2, pose: 'idle', tMs: 0, seed }).buf.w);
     expect(new Set(seeds).size).toBeGreaterThan(1);
+  });
+
+  it('shares cels across seeds unless the seed changes the drawing (the swarm)', () => {
+    expect(renderFpActor('skeleton_soldier', { rank: 1, pose: 'idle', tMs: 0, seed: 123 })).toBe(renderFpActor('skeleton_soldier', { rank: 1, pose: 'idle', tMs: 0 }));
+    expect(renderFpActor('bone_rat_swarm', { rank: 1, pose: 'idle', tMs: 0, seed: 3 })).not.toBe(renderFpActor('bone_rat_swarm', { rank: 1, pose: 'idle', tMs: 0 }));
   });
 
   it('knows its ids', () => {
