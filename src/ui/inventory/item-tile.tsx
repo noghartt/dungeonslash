@@ -66,6 +66,19 @@ function ScaledArt({ src, rotated, scale, cls }: { src: HTMLCanvasElement; rotat
   return <canvas ref={ref} class={`inv-art ${cls ?? ''}`} width={w} height={h} style={{ width: `${w}px`, height: `${h}px` }} />;
 }
 
+/** What a tile element carries when picked up without a pointer (the gamepad, `pad.ts`). */
+export interface TileInfo {
+  source: DragSource;
+  item: ItemInstance;
+  slot: boolean;
+}
+const tiles = new WeakMap<Element, TileInfo>();
+
+/** The tile info of an `.inv-item` element (null for anything else). */
+export function tileInfo(el: Element | null): TileInfo | null {
+  return (el && tiles.get(el)) ?? null;
+}
+
 export interface ItemTileProps {
   item: ItemInstance;
   /** What dragging it carries (default: the owned item). */
@@ -116,6 +129,9 @@ export function ItemTile({ item, source, w, h, slot = false, dim = false, mark =
   };
   return (
     <div
+      ref={(el) => {
+        if (el) tiles.set(el, { source: src, item, slot });
+      }}
       class={classes}
       style={{ width: `${w}px`, height: `${h}px`, ...style }}
       data-testid={testid ?? `inv-item-${item.id}`}

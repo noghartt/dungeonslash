@@ -15,6 +15,7 @@
  * touch, so the item can be placed before the finger lifts. A `pointercancel` puts the item back.
  */
 import { signal } from '@preact/signals';
+import { isAction } from '../../app/input/bindings';
 import { gameStore } from '../../app/store';
 import { uiSound } from '../../app/ui-sound';
 import { isNotImplemented } from '../../core/errors';
@@ -388,11 +389,11 @@ export function beginDrag(source: DragSource, item: ItemInstance, opts: BeginOpt
     if (dragPointer !== null && e.pointerId === dragPointer) cancelDrag();
   };
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') {
+    if (isAction(e, 'back')) {
       e.preventDefault();
       e.stopPropagation();
       cancelDrag();
-    } else if (e.key === 'r' || e.key === 'R') {
+    } else if (isAction(e, 'rotate')) {
       e.preventDefault();
       e.stopPropagation();
       rotateDrag();
@@ -424,6 +425,11 @@ export function beginDrag(source: DragSource, item: ItemInstance, opts: BeginOpt
     window.removeEventListener('blur', onBlur);
   };
   refresh(opts.clientX, opts.clientY);
+}
+
+/** Aim the carried item at a client point without a pointer (the gamepad's cursor, ADR 0033). */
+export function dragTo(clientX: number, clientY: number): void {
+  refresh(clientX, clientY);
 }
 
 /** Rotate the carried item (R or right click while dragging). */

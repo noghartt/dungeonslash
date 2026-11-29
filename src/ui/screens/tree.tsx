@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isNotImplemented } from '../../core/errors';
 import { appEvents, back, game, navigate } from '../../app/game';
+import { isAction } from '../../app/input/bindings';
 import type { ScreenProps } from '../../app/router';
 import { hero as heroSignal, run as runSignal, state as stateSignal } from '../../app/store';
 import { uiSound } from '../../app/ui-sound';
@@ -230,8 +231,8 @@ export function TreeScreen({ params }: ScreenProps) {
     <div class="ds-screen ds-tree-screen" data-testid="tree-screen" onKeyDown={(e) => {
       const target = e.target as HTMLElement;
       if (target.tagName === 'INPUT') return;
-      if (e.key === '+' || e.key === '=') control.current?.zoomBy(1);
-      else if (e.key === '-') control.current?.zoomBy(-1);
+      if (isAction(e, 'zoomIn')) control.current?.zoomBy(1);
+      else if (isAction(e, 'zoomOut')) control.current?.zoomBy(-1);
     }}>
       <TreeView
         states={states}

@@ -2488,6 +2488,20 @@ export interface Settings {
   screenShake: number;
   /** Default speed when a fight starts. */
   combatSpeed: CombatSpeed;
+  // --- post-MVP controller support and input rebinding ---
+  /** Rebound inputs (ADR 0033); absent = every action on its default keys and buttons. */
+  controls?: ControlBindings;
+}
+
+// --- post-MVP controller support and input rebinding ---
+/**
+ * Player overrides of the input bindings, per device: action id (`src/app/input/actions.ts`) → keys (normalised
+ * `KeyboardEvent.key`) or standard-mapping pad inputs. Only actions that differ from their defaults are stored; an
+ * empty list unbinds an action.
+ */
+export interface ControlBindings {
+  keyboard?: Record<string, string[]>;
+  gamepad?: Record<string, string[]>;
 }
 
 // ===============================================================================================================

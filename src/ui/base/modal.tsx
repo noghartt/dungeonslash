@@ -1,7 +1,9 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
+import { isAction } from '../../app/input/bindings';
 import { uiSound } from '../../app/ui-sound';
 import { Button } from './button';
+import { hintSuffix } from './key-hint';
 import { Panel } from './panel';
 
 export interface ModalProps {
@@ -31,7 +33,7 @@ export function Modal({ open, title, onClose, footer, testid, width, variant = '
     uiSound('open');
     const onKey = (event: KeyboardEvent): void => {
       const close = onCloseRef.current;
-      if (event.key === 'Escape' && close) {
+      if (close && isAction(event, 'back')) {
         event.stopPropagation();
         uiSound('close');
         close();
@@ -66,7 +68,7 @@ export function Modal({ open, title, onClose, footer, testid, width, variant = '
           testid={testid}
           actions={
             onClose ? (
-              <Button testid={`${testid}-close`} size="small" variant="ghost" sound="close" onClick={onClose} title="Close (Esc)">
+              <Button testid={`${testid}-close`} size="small" variant="ghost" sound="close" onClick={onClose} title={`Close${hintSuffix('back')}`}>
                 x
               </Button>
             ) : undefined

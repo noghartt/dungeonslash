@@ -14,6 +14,7 @@ import type { CombatSpeed, GoreLevel } from '../data/ids';
 import { SETTINGS_VERSION, defaultSettings } from '../sim/defaults';
 import type { Settings } from '../sim/types';
 import { audio } from './audio-port';
+import { sanitizeControls } from './input/actions';
 
 export const SETTINGS_KEY = 'ds.settings';
 
@@ -25,9 +26,12 @@ const num = (value: unknown, fallback: number): number => (typeof value === 'num
 export function sanitizeSettings(raw: unknown): Settings {
   const d = defaultSettings();
   if (typeof raw !== 'object' || raw === null) return d;
-  const r = raw as { volume?: Record<string, unknown>; gore?: unknown; screenShake?: unknown; combatSpeed?: unknown };
+  const r = raw as { volume?: Record<string, unknown>; gore?: unknown; screenShake?: unknown; combatSpeed?: unknown; controls?: unknown };
   const volume = typeof r.volume === 'object' && r.volume !== null ? r.volume : {};
+  // --- post-MVP controller support and input rebinding: optional, absent = default bindings (ADR 0033) ---
+  const controls = sanitizeControls(r.controls);
   return {
+    ...(controls ? { controls } : {}),
     version: SETTINGS_VERSION,
     volume: {
       master: num(volume['master'], d.volume.master),
@@ -79,8 +83,10 @@ export function updateSettings(patch: SettingsPatch): Settings {
   return settings.value;
 }
 
-export function resetSettings(): Settings {
-  settings.value = defaultSettings();
+/** Back to the defaults; `keepControls` keeps the rebound inputs (the General tab's Defaults button). */
+export function resetSettings(opts: { keepControls?: boolean } = {}): Settings {
+  const controls = opts.keepControls ? settings.value.controls : undefined;
+  settings.value = { ...defaultSettings(), ...(controls ? { controls } : {}) };
   saver().save(settings.value);
   applySettings();
   return settings.value;

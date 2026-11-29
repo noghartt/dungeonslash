@@ -2,7 +2,7 @@
 import { Component } from 'preact';
 import type { ComponentChildren } from 'preact';
 import { errorMessage } from '../core/errors';
-import { Button, Panel, TooltipLayer } from '../ui/base';
+import { Button, FocusRing, Panel, TooltipLayer } from '../ui/base';
 import { game, reportError } from './game';
 import { loadingActive } from './loading';
 import { LoadingView } from './loading-view';
@@ -57,6 +57,7 @@ export function App() {
         <Screen key={current.screen} params={current.params} />
       </div>
       {busy && <LoadingView />}
+      <FocusRing />
       <TooltipLayer />
     </ErrorBoundary>
   );

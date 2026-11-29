@@ -9,6 +9,8 @@ import type { AudioPort } from './audio-port';
 import { appEvents, applyHash, back, defaultSeed, errors, game, navigate, phase, probeSim, resetGameForTests, simReady, syncScreen } from './game';
 import { formatRoute, parseRoute, route, setRoute } from './router';
 import { SETTINGS_KEY, loadSettings, resetSettings, sanitizeSettings, settings, updateSettings } from './settings';
+import { rebind } from './input/actions';
+import { beltSlotOf, bindings, isAction, resetBindings, saveBindings } from './input/bindings';
 import { createGameSave, gameStore, hero, validateGameState } from './store';
 
 /**
@@ -150,6 +152,50 @@ describe('settings', () => {
     expect(loadSettings(storage)).toEqual(defaultSettings());
     storage.setItem(SETTINGS_KEY, '{broken');
     expect(loadSettings(storage)).toEqual(defaultSettings());
+  });
+
+  // --- post-MVP controller support and input rebinding (ADR 0033) ---
+  it('keeps rebound controls (only the differences), loads old settings unchanged, resets them', () => {
+    const storage = createMemoryStorage();
+    // a settings blob from before controls existed loads as it was: no controls field at all
+    storage.setItem(SETTINGS_KEY, JSON.stringify({ app: 'dungeonslash', version: 1, savedAt: 0, data: { ...defaultSettings(), gore: 'off' } }));
+    const old = loadSettings(storage);
+    expect(old.gore).toBe('off');
+    expect('controls' in old).toBe(false);
+    expect(bindings.value.keyboard.rotate).toEqual(['r']);
+    saveBindings(rebind(bindings.peek(), 'keyboard', 'rotate', 0, 'g').bindings);
+    expect(settings.value.controls).toEqual({ keyboard: { rotate: ['g'] } });
+    expect(JSON.parse(storage.getItem(SETTINGS_KEY) ?? '{}').data.controls).toEqual({ keyboard: { rotate: ['g'] } });
+    settings.value = defaultSettings();
+    expect(loadSettings(storage).controls).toEqual({ keyboard: { rotate: ['g'] } });
+    expect(bindings.value.keyboard.rotate).toEqual(['g']);
+    // the general Defaults button keeps them; the Controls reset drops them
+    resetSettings({ keepControls: true });
+    expect(settings.value.controls).toEqual({ keyboard: { rotate: ['g'] } });
+    expect(settings.value.gore).toBe('full');
+    resetBindings();
+    expect(settings.value.controls).toBeUndefined();
+    expect(loadSettings(storage)).toEqual(defaultSettings());
+    // broken controls fall back to the defaults without touching the rest
+    expect(sanitizeSettings({ ...defaultSettings(), controls: { keyboard: { rotate: 'r', nope: ['x'] } } })).toEqual(defaultSettings());
+  });
+
+  it('answers key events by action through the bindings, and pad events by their own actions', () => {
+    settings.value = defaultSettings();
+    const key = (k: string): KeyboardEvent => ({ key: k }) as KeyboardEvent;
+    expect(isAction(key('R'), 'rotate')).toBe(true);
+    expect(isAction(key('Escape'), 'back')).toBe(true);
+    expect(isAction(key(' '), 'pause')).toBe(true);
+    expect(isAction(key(' '), 'openContainer')).toBe(true);
+    expect(isAction(key('r'), 'back')).toBe(false);
+    const pad = { key: '', dsActions: ['back'] } as unknown as KeyboardEvent;
+    expect(isAction(pad, 'back')).toBe(true);
+    expect(isAction(pad, 'rotate')).toBe(false);
+    expect(beltSlotOf(key('3'))).toBe(2);
+    settings.value = { ...defaultSettings(), controls: { keyboard: { rotate: ['g'] } } };
+    expect(isAction(key('r'), 'rotate')).toBe(false);
+    expect(isAction(key('G'), 'rotate')).toBe(true);
+    settings.value = defaultSettings();
   });
 });
 

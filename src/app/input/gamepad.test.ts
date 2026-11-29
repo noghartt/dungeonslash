@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { REPEAT_DELAY_MS, REPEAT_MS, newPadMemory, padPresses, readPad } from './gamepad';
+import type { PadInput } from './actions';
+
+const pad = (pressed: number[], axes: number[] = [0, 0, 0, 0]) => ({
+  buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i), value: pressed.includes(i) ? 1 : 0 })),
+  axes,
+});
+
+describe('gamepad readings', () => {
+  it('reads standard-mapping buttons and stick directions', () => {
+    expect([...readPad(pad([0, 9, 12]))].sort()).toEqual(['a', 'start', 'up']);
+    expect([...readPad(pad([], [-0.9, 0.2, 0, 0.7]))].sort()).toEqual(['lsLeft', 'rsDown']);
+    // under the threshold: nothing
+    expect([...readPad(pad([], [0.3, -0.4, 0, 0]))]).toEqual([]);
+    // an analogue trigger counts past half way
+    const p = pad([]);
+    p.buttons[7] = { pressed: false, value: 0.8 };
+    expect([...readPad(p)]).toEqual(['rt']);
+  });
+
+  it('reports a press once, and repeats held directions after a delay', () => {
+    const m = newPadMemory();
+    const r = (inputs: PadInput[]) => new Set<PadInput>(inputs);
+    expect(padPresses(m, r(['a', 'down']), 0)).toEqual([
+      { input: 'a', repeat: false },
+      { input: 'down', repeat: false },
+    ]);
+    expect(padPresses(m, r(['a', 'down']), 100)).toEqual([]);
+    expect(padPresses(m, r(['a', 'down']), REPEAT_DELAY_MS)).toEqual([{ input: 'down', repeat: true }]);
+    expect(padPresses(m, r(['a', 'down']), REPEAT_DELAY_MS + 10)).toEqual([]);
+    expect(padPresses(m, r(['a', 'down']), REPEAT_DELAY_MS + REPEAT_MS)).toEqual([{ input: 'down', repeat: true }]);
+    // released and pressed again: a new press
+    expect(padPresses(m, r([]), 1000)).toEqual([]);
+    expect(padPresses(m, r(['a']), 1010)).toEqual([{ input: 'a', repeat: false }]);
+  });
+});

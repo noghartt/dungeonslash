@@ -12,6 +12,7 @@ import { game, navigate } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
 import { settings } from '../../app/settings';
 import { state as stateSignal } from '../../app/store';
+import { isAction } from '../../app/input/bindings';
 import { uiSound } from '../../app/ui-sound';
 import { clamp } from '../../core/math';
 import { VIEW_H, VIEW_W } from '../../data/ids';
@@ -78,16 +79,15 @@ export function VillageScreen(_props: ScreenProps) {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       if (isTypingTarget(event.target)) return;
       if (document.querySelector('.ds-modal')) return;
-      const key = event.key;
-      if (key === 'c' || key === 'C') {
+      if (isAction(event, 'character')) {
         event.preventDefault();
         uiSound('open');
         navigate('character');
-      } else if (key === 't' || key === 'T') {
+      } else if (isAction(event, 'tree')) {
         event.preventDefault();
         uiSound('open');
         navigate('tree');
-      } else if (key === 'Escape') {
+      } else if (isAction(event, 'back')) {
         event.preventDefault();
         uiSound('open');
         navigate('settings');

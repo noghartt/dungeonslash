@@ -8,6 +8,7 @@
  * drops the pick (`onTouchBackground`). A tap never allocates.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { nearestInDirection, padFocus, registerPadHandler } from '../../app/input';
 import { VIEW_H, VIEW_W } from '../../data/ids';
 import { TOUCH_SLOP, clickFromTouch, focusFromTouch, isTouch } from '../base';
 import { TREE_NODES, findTreeNode } from '../../data/tree';
@@ -153,6 +154,57 @@ export function TreeView(props: TreeViewProps) {
       setOff(clampOffset(centredOffset(id, zoomRef.current), zoomRef.current));
     },
   };
+
+  // the gamepad (ADR 0033): from a focused node the directions walk the whole constellation, panning to nodes off
+  // the chart; the node's hit button then takes the focus (confirm = its click = allocate)
+  const padTarget = useRef<TreeNodeId | null>(null);
+  useEffect(
+    () =>
+      registerPadHandler({
+        nav(dir, focused) {
+          const id = focused?.dataset['testid']?.startsWith('tree-node-') ? (focused.dataset['testid'].slice(10) as TreeNodeId) : null;
+          const from = id ? findTreeNode(id) : undefined;
+          if (!from || !rootRef.current?.contains(focused ?? null)) return false;
+          const z = zoomRef.current;
+          const rect = (n: { x: number; y: number; kind: Parameters<typeof nodeRadius>[0] }) => {
+            const lp = layerPos(n, z);
+            const r = nodeRadius(n.kind, z);
+            return { x: lp.x - r, y: lp.y - r, w: r * 2 + 1, h: r * 2 + 1 };
+          };
+          const others = TREE_NODES.filter((n) => n.id !== from.id);
+          const next = others[nearestInDirection(rect(from), others.map(rect), dir)];
+          if (!next) return false;
+          padTarget.current = next.id;
+          const lp = layerPos(next, z);
+          const r = nodeRadius(next.kind, z) + 1;
+          const x = lp.x + offRef.current.x;
+          const y = lp.y + offRef.current.y;
+          const shown = !(x - r < 0 || y - r < propsRef.current.insetTop || x + r >= W || y + r >= H);
+          if (shown) {
+            const el = hitsRef.current?.querySelector<HTMLElement>(`[data-testid="tree-node-${next.id}"]`);
+            if (el) {
+              padTarget.current = null;
+              padFocus(el);
+              return true;
+            }
+          }
+          const o = clampOffset(centredOffset(next.id, z), z);
+          offRef.current = o;
+          setOff(o);
+          return true;
+        },
+      }),
+    [],
+  );
+  useLayoutEffect(() => {
+    const id = padTarget.current;
+    if (!id) return;
+    const el = hitsRef.current?.querySelector<HTMLElement>(`[data-testid="tree-node-${id}"]`);
+    if (el) {
+      padTarget.current = null;
+      padFocus(el);
+    }
+  });
 
   // the frame loop: blit the static layer, draw the animated overlays
   useEffect(() => {
