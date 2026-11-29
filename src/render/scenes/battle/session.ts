@@ -90,7 +90,7 @@ const ESCALATION_BANNER_MS = 1800;
 
 /**
  * "The dark loses patience" (ruling R5): from the hero's `startsAtTurn`-th own turn every blow of either side lands
- * harder by `damageBonus` (0.3 = +30%) and nothing regenerates. `heroTurn` is the hero's turn in progress or next.
+ * harder by `damageBonus` (0.3 = +30%) and the creatures no longer heal. `heroTurn` is the hero's turn in progress or next.
  */
 export interface Escalation {
   active: boolean;
@@ -386,7 +386,7 @@ export class BattleSession {
     }
     // the turn the dark loses patience: said once, when it is seen to begin (not when a fight is picked up later)
     if (now?.active && before && !before.active) {
-      this.banner.value = { id: this.ids++, tone: 'dark', text: 'The dark loses patience', sub: 'Every blow lands harder. Regeneration stops.' };
+      this.banner.value = { id: this.ids++, tone: 'dark', text: 'The dark loses patience', sub: 'Every blow lands harder. Their wounds stop closing.' };
       this.bannerLeft = ESCALATION_BANNER_MS;
     }
     this.queue.value = [...(liveCombat?.queue ?? combat.queue)];
