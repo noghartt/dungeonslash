@@ -67,6 +67,7 @@ let loader;
 let code = 0;
 const errors = [];
 const warnings = [];
+const info = [];
 const results = [];
 try {
   loader = await createSimLoader({ root: values['sim-root'] ?? process.cwd() });
@@ -167,6 +168,8 @@ try {
       if (m[key] < range[0]) flags.push(`${key} LOW ${pct(m[key], 0)} < ${pct(range[0], 0)}`);
       else if (m[key] > range[1]) flags.push(`${key} HIGH ${pct(m[key], 0)} > ${pct(range[1], 0)}`);
     }
+    // information only: how greedy deaths look (a careful proxy has none; try --policy '{"greed":1}')
+    if (m.greedDeathShare !== null && !tgt?.greedDeathShare) info.push(`${tier}: greed deaths ${pct(m.greedDeathShare, 0)} of ${m.deaths} (information only)`);
     if (flags.length) warnings.push(`${tier}: ${flags.join('; ')}${tgt?.note ? ` (${tgt.note})` : ''}`);
     const perOrigin = Object.fromEntries(cfg.origins.map((o) => { const rs = results.find((r) => r.tier === tier && r.origin === o)?.runs.filter((x) => x.index === 0) ?? []; return [o, metrics(rs)]; }));
     summary.push({ tier, ...m, perOrigin, flags, target: tgt ?? null });
@@ -193,6 +196,7 @@ try {
 if (code === 0) {
   console.log('');
   for (const w of warnings) console.log(`${c.yellow('warn ')} ${w}`);
+  for (const i of info) console.log(`${c.dim('info ')} ${i}`);
   for (const e of [...new Set(errors)].slice(0, 20)) console.log(`${c.red('ERROR')} ${e}`);
   const fail = errors.length > 0 || (values.strict && warnings.length > 0);
   console.log(fail ? c.red(`\nsim:expeditions FAILED: ${errors.length} errors, ${warnings.length} out-of-band -> ${values.out}/expeditions.json`) : c.green(`\nsim:expeditions ok: ${errors.length} errors, ${warnings.length} out-of-band -> ${values.out}/expeditions.json`));

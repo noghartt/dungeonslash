@@ -8,7 +8,7 @@
 //   survived                    extracted by any means (boss aftermath, exit room, return bell)
 //   reachedBoss / killedBoss    entered the depth-1 boss room / killed the first boss
 //   reachedDepth2               got to depth >= 2         extractedFromDepth2   extracted after reaching depth >= 2
-//   greedDeathShare             share of DEATHS where the hero entered the fatal room below 50 % HP, starving or at light < 20
+//   greedDeathShare             INFORMATION ONLY by ruling (#801; not a default target — measure it with a greedy bot: `--policy '{"greed":1}'`): share of DEATHS where the hero entered the fatal room below 50 % HP, starving or at light < 20
 //   healthyStandardDeathShare   share of DEATHS in a standard room (combat) entered with >= 70 % HP: the "unfair" kind the brief wants rare
 import { existsSync, readFileSync } from 'node:fs';
 
@@ -17,8 +17,8 @@ const METRIC_ALIASES = { survive: 'survived', reachBoss: 'reachedBoss', killBoss
 export const SCENARIO_ALIASES = { fresh: 'first', l4: 'veteran' };
 
 export const DEFAULT_EXPEDITION_TARGETS = [
-  { scenario: 'first', survived: [0.55, 0.65], reachedBoss: [0.45, 0.55], killedBoss: [0.25, 0.35], greedDeathShare: [0.5, 1], healthyStandardDeathShare: [0, 0.25], note: 'first expedition of a new hero (brief #357)' },
-  { scenario: 'veteran', killedBoss: [0.5, 0.6], extractedFromDepth2: [0.05, 1], greedDeathShare: [0.5, 1], healthyStandardDeathShare: [0, 0.25], note: 'level-4 hero with one tier of gear (brief #357)' },
+  { scenario: 'first', survived: [0.55, 0.65], reachedBoss: [0.45, 0.55], killedBoss: [0.25, 0.35], healthyStandardDeathShare: [0, 0.25], note: 'first expedition of a new hero (brief #357)' },
+  { scenario: 'veteran', killedBoss: [0.5, 0.6], extractedFromDepth2: [0.05, 1], healthyStandardDeathShare: [0, 0.25], note: 'level-4 hero with one tier of gear (brief #357)' },
 ];
 
 /** Canonical form of one entry: `scenario` (not `tier`), canonical metric names. */
