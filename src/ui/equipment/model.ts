@@ -265,7 +265,8 @@ export interface LightView {
 }
 
 export function lightView(hero: Hero, computed: ComputedStats): LightView {
-  const eq = hero.inventory.equipment;
+  // the light in force: a lantern in a useless hand does not burn for you, a belt lantern then does
+  const eq = effectiveEquipment(hero);
   const bonus = Math.round(computed.stats.lightBonus);
   for (const slot of ['offHand', 'mainHand'] as const) {
     const it = eq[slot];
@@ -337,7 +338,8 @@ export interface EquipmentModel {
 export function equipmentModel(hero: Hero, run: RunState | null, combat: CombatState | null = null): EquipmentModel {
   const ctx: StatContext = run && run.status !== 'dead' && run.status !== 'extracted' ? { light: run.light, buffs: run.buffs } : {};
   const computed = computeStats(hero, ctx);
-  const syn = equipmentSynergies(hero.inventory.equipment);
+  // what is actually in force: items held by a useless hand count for nothing (sim/stats `effectiveEquipment`)
+  const syn = equipmentSynergies(effectiveEquipment(hero));
   const tags = (Object.keys(syn.tagCounts) as (keyof typeof syn.tagCounts)[]).filter((t) => syn.tagCounts[t] > 0).map((t) => `${t} ${syn.tagCounts[t]}`);
   const sets = (Object.keys(syn.setCounts) as (keyof typeof syn.setCounts)[])
     .filter((id) => syn.setCounts[id] > 0)

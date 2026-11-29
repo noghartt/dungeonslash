@@ -3,7 +3,8 @@ import { seedRng } from '../../core/rng';
 import { EQUIP_SLOTS } from '../../data/ids';
 import type { EquipSlot } from '../../data/ids';
 import { emptyGameState } from '../../sim/defaults';
-import { computeStats, createHero } from '../../sim/stats';
+import { baseOf, equipmentSynergies } from '../../sim/items';
+import { computeStats, createHero, effectiveEquipment } from '../../sim/stats';
 import type { Hero } from '../../sim/types';
 import { DOLL_BOXES, bodyLines, equipmentModel, handReason, neighbourSlot, slotView } from './model';
 
@@ -69,6 +70,33 @@ describe('ui/equipment model', () => {
     const c = computeStats(h);
     expect(slotView(h, 'feet', c).state).toBe('lost');
     expect(slotView(h, 'legs', c).reason).toMatch(/left leg and right leg severed/);
+  });
+
+  it('a useless hand: its lantern stops burning and its tags leave the bonds (effective loadout)', () => {
+    const h = hero('gravedigger', 5);
+    const belt = h.inventory.equipment.belt?.contents;
+    const hung = belt?.items.find((p) => p.item.baseId === 'lantern');
+    expect(hung).toBeDefined();
+    // move the lantern from the belt into the off hand, under a one-handed weapon
+    belt!.items = belt!.items.filter((p) => p !== hung);
+    h.inventory.equipment.mainHand = null;
+    h.inventory.equipment.offHand = hung!.item;
+    expect(equipmentModel(h, null).light.where).toBe('held');
+    h.body.parts.armL = { hp: 0, condition: 'mangled' };
+    expect(equipmentModel(h, null).light.where).toBe('none');
+    // the shovel's tags count only while it can be swung
+    const g = hero('gravedigger', 5);
+    const shovelTags = baseOf(g.inventory.equipment.mainHand!).tags;
+    const before = equipmentModel(g, null).bonds.tags.join(' ');
+    g.body.parts.armR = { hp: 0, condition: 'mangled' };
+    const after = equipmentModel(g, null).bonds.tags.join(' ');
+    if (shovelTags.length) expect(after).not.toEqual(before);
+    expect(after).toEqual(
+      Object.entries(equipmentSynergies(effectiveEquipment(g)).tagCounts)
+        .filter(([, n]) => n > 0)
+        .map(([t, n]) => `${t} ${n}`)
+        .join(' '),
+    );
   });
 
   it('arrow keys walk the doll', () => {
