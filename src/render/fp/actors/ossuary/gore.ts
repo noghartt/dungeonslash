@@ -1,7 +1,7 @@
 // Front-view wounds for the Ossuary billboards (ART_DIRECTION §8): stumps, neck nubs, gouged sockets, drips and
 // pools. Living things bleed fresh red, undead clotted ichor (`blood[1–4]`, glint `blood[6]`).
 
-import { hash3 } from '../../../pixel/prng';
+import { fbm2, hash3 } from '../../../pixel/prng';
 import { PAL } from '../../../pixel/palette';
 import { clamp, type Painter, type Pt } from './paint';
 
@@ -174,3 +174,117 @@ export function spatter(p: Painter, cx: number, cy: number, r: number, n: number
 }
 
 export { clamp };
+
+/**
+ * Arterial spurt from a stump (STYLE RULES v2 §15): three pulses ~120 ms apart then a lull, on an 8-frame cycle.
+ * Each pulse throws a stretched core along a gravity arc in direction (dx, dy) (design units, any length), with
+ * elongated droplets breaking off its front and a 1 px wet glint on the lit side. Undead ichor does not spurt.
+ */
+export function spurt(p: Painter, x: number, y: number, dx: number, dy: number, frame: number, kind: BloodKind, strength = 1, seed = 0): void {
+  if (kind === 'undead') return;
+  const t = bloodTones(kind);
+  const ph = (frame + (seed % 8)) % 8;
+  const P = [1, 0.7, 0.95, 0.45, 0.15, 0, 0, 0.25][ph]! * strength;
+  if (P <= 0.05) return;
+  const L = Math.hypot(dx, dy) || 1;
+  const vx = (dx / L) * 2.4;
+  const vy = (dy / L) * 2.4;
+  const g = 0.22;
+  const at = (s: number): Pt => [x + vx * s, y + vy * s + g * s * s];
+  const sMax = 7 * P + 2;
+  // the core: thick at the source, thinning along the arc
+  const pts: Pt[] = [];
+  for (let s = 0; s <= sMax; s += 0.8) pts.push(at(s));
+  p.chain(pts, 0.75 * Math.min(1, P + 0.3), 0.3, (sh, _tt, px, py) => {
+    if (sh > 0.45) return hash3(px, py, seed) % 3 ? t.light : t.wet;
+    if (sh < -0.45) return t.dark;
+    return t.mid;
+  });
+  // droplets breaking off the front, elongated along their velocity
+  const n = 2 + Math.round(P * 3);
+  for (let i = 0; i < n; i++) {
+    const s = sMax + 1.2 + i * (1.4 + (hash3(seed, i, ph) % 3) * 0.5);
+    const [qx, qy] = at(s);
+    const [rx, ry] = at(s - 0.6);
+    p.line(rx, ry, qx, qy, i % 2 ? t.mid : t.light);
+    p.dot(qx, qy, t.light);
+  }
+  // the glint at the source
+  const [gx, gy] = at(0.4);
+  p.dot(gx - 0.3, gy - 0.3, t.wet);
+}
+
+/**
+ * Burn damage over what is already drawn in a design box: patches of char (stone / ink black), a seared rim of
+ * rust round each patch, blistered or scorched skin, and glowing embers (emissive, flickering with the frame).
+ * `amount` 0..1. `material` picks the scorch: bone blackens, flesh blisters, cloth smoulders.
+ */
+export function burnOver(p: Painter, x0: number, y0: number, x1: number, y1: number, amount: number, frame: number, seed = 0): void {
+  if (amount <= 0) return;
+  const thr = 0.84 - amount * 0.3;
+  const embers: [number, number][] = [];
+  p.tint(x0, y0, x1, y1, () => true, (c, x, y) => {
+    const [u, v] = p.U(x + 0.5, y + 0.5);
+    const n = fbm2(u * 0.22 + seed, v * 0.22, 91);
+    if (n < thr - 0.08) return c;
+    if (n < thr) {
+      // seared edge: warm and dark
+      return hash3(x, y, seed) % 3 ? PAL.rust[2]! : PAL.rust[1]!;
+    }
+    if (n > thr + 0.12 && hash3(x, y, seed + 7) % 41 === 0) embers.push([x, y]);
+    const lift = (n - thr) * 10;
+    return lift > 1.4 ? PAL.stone[1]! : hash3(x, y, 3) % 4 === 0 ? PAL.stone[3]! : PAL.stone[2]!;
+  });
+  p.glow(() => {
+    for (const [x, y] of embers) {
+      const fl = (hash3(x, y, frame) % 4);
+      if (fl === 0) continue;
+      p.g.plot(x, y, fl === 3 ? PAL.gold[6]! : fl === 2 ? PAL.gold[5]! : PAL.gold[4]!);
+    }
+  });
+}
+
+/**
+ * Disembowelled: a ragged gash across the belly at (x, y) of half width w (design units on the torso card), the
+ * guts spilling out of it in wet loops that hang down past the hips, swinging a little with the frame; blood sheets
+ * down below. Living flesh only (the undead cave in instead).
+ */
+export function disembowel(p: Painter, x: number, y: number, w: number, frame: number, kind: BloodKind, seed = 0): void {
+  const t = bloodTones(kind);
+  const F = PAL.flesh;
+  // the gash: dark inside, a raw rim of torn skin
+  p.region(x - w * 1.2, y - w * 0.6, x + w * 1.2, y + w * 0.6, (u, v) => {
+    const nx = (u - x) / w;
+    const ny = (v - y - nx * w * 0.12) / (w * 0.32);
+    const rag = 1 + 0.2 * Math.sin(nx * 9 + seed) + 0.1 * Math.sin(nx * 17 + seed);
+    return nx * nx + ny * ny <= rag;
+  }, (px, py, u, v) => {
+    const nx = (u - x) / w;
+    const ny = (v - y - nx * w * 0.12) / (w * 0.32);
+    const d = nx * nx + ny * ny;
+    if (d > 0.62) return hash3(px, py, seed) % 3 ? t.mid : F[1]!;
+    return ny < 0 ? PAL.stone[0]! : t.rim;
+  });
+  // loops of gut: a chain swinging down out of the gash, glistening on the lit side
+  const sw = Math.sin((frame % 8) / 8 * Math.PI * 2) * 0.5;
+  const gut = (s: number, x0: number, drop: number, wid: number): void => {
+    const pts: Pt[] = [];
+    for (let i = 0; i <= 10; i++) {
+      const a = i / 10;
+      const loop = Math.sin(a * Math.PI * 2 + s) * wid;
+      pts.push([x0 + loop + sw * a * 1.4, y + a * drop + Math.sin(a * Math.PI) * 0.8]);
+    }
+    p.chain(pts, w * 0.16, w * 0.14, (sh, _tt, px, py) => {
+      if (sh > 0.6) return hash3(px, py, seed + 3) % 3 ? F[4]! : t.wet;
+      if (sh > 0.1) return F[3]!;
+      if (sh > -0.45) return hash3(px, py, 9) % 4 === 0 ? t.light : F[2]!;
+      return t.dark;
+    });
+  };
+  gut(0.4, x - w * 0.35, w * 1.6, w * 0.22);
+  gut(2.1, x + w * 0.15, w * 2.2, w * 0.28);
+  if (p.detail >= 1) gut(4.0, x + w * 0.55, w * 1.2, w * 0.16);
+  // blood running from the gash down the groin
+  stain(p, [[x - w * 0.6, y + w * 0.3], [x - w * 0.7, y + w * 1.4], [x - w * 0.5, y + w * 2.4]], w * 0.14, kind, seed + 1);
+  drip(p, x + w * 0.2 + sw, y + w * 2.4, 2.6, frame, kind, seed + 5, 0.6, true, 0);
+}
