@@ -1970,6 +1970,12 @@ export interface RoomPrompt {
   text: string;
   art?: string;
   choices: RoomChoice[];
+  /**
+   * contract-12: facts the player should know before choosing, printed under the text, one per line, in the
+   * player's words (rest site: each wound the rest cannot mend and what would — "Right leg mangled: a Field
+   * Surgery Kit could set it — you carry none"). Plain sentences, no markup. Omitted or empty = nothing to add.
+   */
+  notes?: string[];
 }
 
 /** Type-specific facts of the current room. */
