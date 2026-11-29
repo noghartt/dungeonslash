@@ -64,6 +64,24 @@ const look = (f: Frame): Look => ({
   torso(p, sk) {
     const pts = trunk(sk, { neck: 9, chest: sk.b.chest * 1.15, waist: sk.b.waist * 0.95, hip: sk.b.hipW * 0.9, shoulderUp: 8 });
     p.cloth(M.fur, pts, { folds: 7, depth: 0.5, mid: 3, cyl: 1.1, seed: 8 });
+    // shingled clumps of matted fur, rows overlapping downward, paler on the lit shoulder
+    if (f.detail >= 1) {
+      const rows = f.detail >= 2 ? 7 : 4;
+      for (let r = 0; r < rows; r++) {
+        const t = 0.96 - (r / rows) * 0.8;
+        const half = lerp(sk.b.chest * 1.1, sk.b.waist * 0.9, r / rows);
+        const n = f.detail >= 2 ? 7 : 4;
+        for (let k = 0; k < n; k++) {
+          const off = ((k + (r % 2) * 0.5) / n - 0.5) * 2 * half;
+          const q = onTrunk(sk, t, off);
+          const j = noise3(r, k, 13);
+          const lit = off < 0 ? 1 : 0;
+          const tip = add(q, (noise3(k, r, 14) - 0.5) * 2, 6 + j * 4);
+          p.limb(M.fur, q, along(q, tip, 0.5), 2.2, 1.5, { mid: 2 + lit, bounce: false });
+          p.limb(M.fur, along(q, tip, 0.5), tip, 1.5, 0.2, { mid: 3 + lit + (j > 0.6 ? 1 : 0) });
+        }
+      }
+    }
     // mange: the hide split over the ribs, red meat and rib bones showing
     const r0 = onTrunk(sk, 0.62, sk.b.chest * 0.38);
     p.ball(M.meat, r0[0], r0[1], 8, 11, { mid: 2 });
@@ -112,6 +130,7 @@ export const VICAR_BEAST = humanoid({
   build,
   caster: true,
   box: [-110, -175, 110, 10],
+  moonRim: true,
   style: {
     w: 0,
     attack: 'claw',

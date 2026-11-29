@@ -82,12 +82,12 @@ function tearRaw(p: Painter, at: Pt, size: number, under: number, fray: number, 
 export function wax(p: Painter, at: Pt, len: number, seed = 0): void {
   if (p.detail < 1) return;
   for (let k = 0; k < 3; k++) {
-    const x = at[0] + (k - 1) * 0.9 + (noise3(k, seed, 4) - 0.5);
+    const x = at[0] + (k - 1) * 0.7 + (noise3(k, seed, 4) - 0.5) * 0.6;
     const l = len * (0.4 + noise3(k, seed, 5) * 0.6);
-    p.limb(M.bone, [x, at[1]], [x, at[1] + l], 0.55, 0.45, { mid: 5 });
-    p.ball(M.bone, x, at[1] + l, 0.65, 0.6, { mid: 5 });
+    p.limb(M.bone, [x, at[1]], [x, at[1] + l], 0.35, 0.3, { mid: 3 });
+    p.ball(M.bone, x, at[1] + l, 0.45, 0.4, { mid: 3 });
   }
-  p.ball(M.bone, at[0], at[1], 1.6, 0.8, { mid: 5 });
+  p.ball(M.bone, at[0], at[1], 1.1, 0.55, { mid: 3 });
 }
 
 /** Spatter: droplets flung from `from` along `aim`, elongated along their flight, glint on the lit ones. */

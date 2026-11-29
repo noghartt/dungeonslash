@@ -12,7 +12,7 @@ import { grip, humanoid, smear } from './humanoid';
 import { K, M } from './mats';
 import { add, along, lerp, type Painter, type Pt } from './paint';
 import { humanBuild, type Skel } from './rig';
-import { stain, stitches, tear } from './detail';
+import { spatter, stain, stitches, tear } from './detail';
 
 const build = humanBuild(84, { bulk: 0.88, lank: 0.85 });
 
@@ -203,7 +203,10 @@ export const FLAGELLANT_ZEALOT = humanoid({
         const t = trailOf(s, { ...f, frame: Math.round(fr) });
         const l = Math.hypot(t[0], t[1]) || 1;
         return add(g, (t[0] / l) * 22, (t[1] / l) * 22);
-      }, f.frame - 1, f.frame, 6, { body: M.blood[5]!, hot: K.glint });
+      }, f.frame - 1, f.frame, 6, { body: M.leather[5]!, hot: M.bone[7]! });
+      // blood flung off the hooks
+      const tip = add(grip(sk, 0), 0, 0);
+      spatter(p, tip, [0.8, 0.4], 10, 26, f.frame);
     }
     // the wail: spittle and blood from the slit
     if (f.pose === 'cast' && f.frame >= 3 && f.frame <= 7 && f.gore.head === 'ok') {

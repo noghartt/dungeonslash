@@ -87,6 +87,7 @@ export const VAMPIRE_THRALL = humanoid({
   build,
   caster: true,
   blood: 'undead',
+  moonRim: true,
   box: [-62, -100, 62, 8],
   style: {
     w: 0,

@@ -145,7 +145,7 @@ function paintHound(p: Painter, f: Frame, hp: HP): void {
         p.ball(furM, paw[0], paw[1] + 1, 2.6, 1.5, { mid: 2 });
       }
       // the back seen over the shoulders: hackles raised
-      p.cloth(furM, [[-11, chestY - 4], [-8, backY - 3], [0, backY - 5], [8, backY - 3], [11, chestY - 4], [0, chestY + 2]], { folds: 4, depth: 0.6, mid: 3, seed: 2 });
+      p.cloth(hide, [[-11, chestY - 4], [-8, backY - 3], [0, backY - 5], [8, backY - 3], [11, chestY - 4], [0, chestY + 2]], { folds: 4, depth: 0.6, mid: 3, seed: 2 });
       tufts(p, [-10, backY - 2], [10, backY - 2], 2.2, 1, { mat: hide, len: 4.5, seed: 4, mid: 3 });
       // chest and belly
       p.ball(furM, 0, chestY + 2, 11.5, 13, { mid: 3 });
@@ -235,6 +235,7 @@ export const BEAST_HOUND: CreatureDef = {
   caster: true,
   plan: 'beast',
   blood: 'fresh',
+  moonRim: true,
   forms: [''],
   clip: (pose) => CLIPS[pose],
   paint(p, f) {

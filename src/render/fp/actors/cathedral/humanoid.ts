@@ -31,6 +31,8 @@ export interface HumanoidSpec {
   /** scenery that belongs to the creature, drawn before the figure and outside its fall (a reliquary) */
   stage?(p: Painter, f: Frame, sk: Skel): void;
   upright?: boolean;
+  /** dark-furred / dark-clad: the cold rim also runs along the top edges */
+  moonRim?: boolean;
   /** gib extras (a mitre on the head…) */
   gib?(p: Painter, part: GibPart, sk: Skel, f: Frame, look: Look): boolean;
 }
@@ -70,6 +72,7 @@ export function humanoid(spec: HumanoidSpec): CreatureDef {
     plan: 'humanoid',
     blood: spec.blood ?? 'fresh',
     ...(spec.upright ? { upright: true } : {}),
+    ...(spec.moonRim ? { moonRim: true } : {}),
     forms: spec.forms ?? [''],
     clip: (pose, f) => clipsFor(f.form)[pose],
     paint(p, f) {

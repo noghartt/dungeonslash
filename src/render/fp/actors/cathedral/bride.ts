@@ -4,7 +4,6 @@
 // until it isn't. Left hand: talons; right hand: the ring, and a bouquet of dead roses.
 // Forms: '' veiled · 'unveiled' (veil thrown back, the eyes) · 'feast' (soaked hem to throat, mouth to the ears).
 
-import { bayer4 } from '../../../pixel/dither';
 import { noise3 } from '../../../pixel/prng';
 import type { ClipStyle } from './clips';
 import type { Frame } from './def';
@@ -22,22 +21,37 @@ const build = { ...humanBuild(88, { bulk: 0.86, lank: 0.82 }), sh: 9.2, chest: 8
 /** Gown cloth per form: ivory gone to rust, or soaked through. */
 const gown = (form: string) => (form === 'feast' ? M.soaked : M.linen);
 
-/** The veil: sheer (stippled) linen from the tiara down over the face and shoulders. */
+/** Veil tulle: a pale single tone with soft folds (no dither over the face). */
+const TULLE = [c('stone', 4), c('stone', 5), c('stone', 6), c('stone', 7), c('bone', 3), c('bone', 4)] as const;
+
+/**
+ * The veil from the tiara: over the face (veiled form) an opaque pale tulle with the eyes and mouth showing
+ * through as shadows, lace only as sparse dots along its edge; thrown back (other forms) it hangs behind.
+ */
 function veil(p: Painter, sk: Skel, back: boolean): void {
   const { x, y, hd, hw } = headBox(sk);
-  const pts: Pt[] = back
-    ? [[x - hw * 1.2, y - hd * 0.45], [x + hw * 1.2, y - hd * 0.45], [x + hw * 2.4 + sk.sway, y + hd * 2.4], [x - hw * 2.4 + sk.sway, y + hd * 2.4]]
-    : [[x - hw * 1.15, y - hd * 0.42], [x + hw * 1.15, y - hd * 0.42], [x + hw * 1.6 + sk.sway, y + hd * 0.9], [x + hw * 2.0 + sk.sway, y + hd * 1.9], [x - hw * 2.0 + sk.sway, y + hd * 1.9], [x - hw * 1.6 + sk.sway, y + hd * 0.9]];
-  const scr = pts.map((q) => p.P(q[0], q[1]));
-  const cv = p.c;
-  const keep = back ? 0.55 : 0.45;
-  cv.fillPolygon(scr, (px, py) => {
-    const v = (py - scr[0]![1]) / Math.max(1, scr[3]![1] - scr[0]![1]);
-    if (bayer4(px, py) > keep - v * 0.15) return 0;
-    return M.linen[(px + py) % 5 === 0 ? 5 : 4]!;
-  });
-  // the hem of the veil, a lace edge
-  if (!back && p.detail >= 1) lace(p, [pts[5]!, pts[4]!, pts[3]!, pts[2]!].slice(1, 3), 0.6);
+  if (back) {
+    p.cloth(TULLE, [[x - hw * 1.2, y - hd * 0.45], [x + hw * 1.2, y - hd * 0.45], [x + hw * 2.4 + sk.sway, y + hd * 2.4], [x - hw * 2.4 + sk.sway, y + hd * 2.4]], { folds: 5, depth: 0.6, mid: 2, seed: 4, pull: [x, y - hd * 0.45] });
+    return;
+  }
+  const pts: Pt[] = [[x - hw * 1.15, y - hd * 0.42], [x + hw * 1.15, y - hd * 0.42], [x + hw * 1.6 + sk.sway, y + hd * 0.9], [x + hw * 2.0 + sk.sway, y + hd * 1.9], [x - hw * 2.0 + sk.sway, y + hd * 1.9], [x - hw * 1.6 + sk.sway, y + hd * 0.9]];
+  p.cloth(TULLE, pts, { folds: 5, depth: 0.55, mid: 3, seed: 5, pull: [x, y - hd * 0.42] });
+  // what shows through: the sockets, the dark lips, the line of the jaw
+  const fx = x + sk.face * hw * 0.32;
+  for (const s of [-1, 1]) p.shadeDisc(fx + s * hw * 0.43, y + hd * 0.05, hw * 0.3, hd * 0.07, -2);
+  p.shadeDisc(fx, y + hd * 0.34, hw * 0.3, hd * 0.03, -2);
+  p.shade([[x - hw * 0.9, y + hd * 0.25], [x - hw * 0.5, y + hd * 0.48], [x + hw * 0.5, y + hd * 0.48], [x + hw * 0.9, y + hd * 0.25], [x + hw * 0.7, y + hd * 0.55], [x - hw * 0.7, y + hd * 0.55]], -1);
+  // sparse lace at the edge
+  if (p.detail >= 1) {
+    const e0 = pts[4]!;
+    const e1 = pts[3]!;
+    const n = p.detail >= 2 ? 9 : 5;
+    for (let k = 0; k < n; k++) {
+      const q: Pt = [lerp(e0[0], e1[0], (k + 0.5) / n), lerp(e0[1], e1[1], (k + 0.5) / n) - 0.8];
+      p.dot(TULLE[5]!, q[0], q[1]);
+      if (p.detail >= 2 && k % 2) p.dot(TULLE[1]!, q[0], q[1] - 1.4);
+    }
+  }
 }
 
 function tiara(p: Painter, sk: Skel): void {
@@ -103,7 +117,7 @@ const look = (f: Frame): Look => {
       leg(p, sk, i, { mat: M.pallid, boot: M.black });
     },
     skirt(p, sk) {
-      robe(p, sk, g, { top: 0.32, flare: 10, lift: 0, folds: 8, seed: 4, mid: 3, phase: 0.3 });
+      robe(p, sk, g, { top: 0.32, flare: 10, lift: 0, folds: 6, seed: 4, mid: 3, phase: 0.3 + sk.pelvis[0] * 0.08 });
       // the blood climbing the gown from the hem (all of it at the feast)
       if (f.form !== 'feast') {
         // wicked up the silk from the floor: a ragged tide line, darker and wetter toward the hem

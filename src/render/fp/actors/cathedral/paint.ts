@@ -251,7 +251,7 @@ export class Painter {
         const w2 = fu - k + jit * 0.3;
         const w3 = w2 - Math.floor(w2);
         const amp = depth * (0.35 + 0.65 * v) * (0.6 + noise3(k, seed, 5) * 0.6);
-        l += (w3 < 0.14 ? 0.55 : w3 < 0.7 ? 0 : w3 < 0.86 ? -0.55 : -1.0) * amp;
+        l += (w3 < 0.05 && amp > 0.3 ? 0.95 : w3 < 0.14 ? 0.55 : w3 < 0.7 ? 0 : w3 < 0.86 ? -0.55 : -1.0) * amp;
       }
       this.c.plot(x, y, toneOf(m, l, o));
     });

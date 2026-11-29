@@ -18,7 +18,12 @@ export function tufts(p: Painter, a: Pt, b: Pt, r: number, side: number, o: { ma
     const j = noise3(i, o.seed ?? 1, 3);
     const l = len * (0.6 + j * 0.8);
     const tip = add(q, d.nx * side * l * 0.7 + d.dx * l * 0.4, d.ny * side * l * 0.7 + d.dy * l * 0.4 + l * 0.35);
-    p.limb(m, q, tip, r * 0.32, r * 0.04, { mid: (o.mid ?? 3) + (j > 0.6 ? 1 : 0) });
+    // a clump: dark root, mid body, a lit pointed tip
+    const mid = o.mid ?? 3;
+    const half = along(q, tip, 0.45);
+    p.limb(m, q, half, r * 0.34, r * 0.22, { mid: mid - 1, bounce: false });
+    p.limb(m, half, tip, r * 0.22, r * 0.03, { mid: mid + (j > 0.5 ? 1 : 0) });
+    if (p.detail >= 2 && j > 0.35) p.line(m[Math.min(m.length - 1, mid + 2)]!, along(q, tip, 0.55, -r * 0.05), along(q, tip, 0.92));
   }
 }
 
@@ -42,7 +47,12 @@ export function mane(p: Painter, c: Pt, rx: number, ry: number, m: Mat, seed = 3
     const down = Math.max(0, Math.sin(a));
     const l = (0.5 + j * 0.6 + down * 0.8) * Math.min(rx, ry) * 0.7;
     const tip: Pt = [base[0] + Math.cos(a) * l, base[1] + Math.sin(a) * l * 0.8 + l * 0.45];
-    p.limb(m, base, tip, Math.min(rx, ry) * 0.3, Math.min(rx, ry) * 0.04, { mid: 3 + (j > 0.55 ? 1 : 0) - (down > 0.5 ? 1 : 0) });
+    const w = Math.min(rx, ry);
+    const mid = 3 + (j > 0.55 ? 1 : 0) - (down > 0.5 ? 1 : 0);
+    const half = along(base, tip, 0.5);
+    p.limb(m, base, half, w * 0.32, w * 0.2, { mid: mid - 1, bounce: false });
+    p.limb(m, half, tip, w * 0.2, w * 0.03, { mid });
+    if (p.detail >= 2) p.line(m[Math.min(m.length - 1, mid + 2)]!, along(base, tip, 0.55), along(base, tip, 0.9));
   }
 }
 
@@ -105,7 +115,7 @@ export function wolfHead(p: Painter, x: number, y: number, w: number, o: WolfHea
     // the mouth: dark gullet, tongue, lower fangs
     p.fill(K.void, [[x - w * sn * 0.85, my], [x + w * sn * 0.85, my], [x + w * sn * 0.6, jy], [x - w * sn * 0.6, jy]]);
     p.ball(M.gut, x + w * 0.05, jy - h * 0.06, w * sn * 0.45, h * 0.1, { mid: 3 });
-    for (const s of [-1, 1]) p.limb(M.bone, [x + s * w * sn * 0.55, jy - h * 0.05], [x + s * w * sn * 0.5, jy - h * 0.05 - jaw * h * 0.3], w * 0.09, w * 0.02, { mid: 5 });
+    for (const s of [-1, 1]) p.limb(M.bone, [x + s * w * sn * 0.55, jy - h * 0.05], [x + s * w * sn * 0.5, jy - h * 0.05 - jaw * h * 0.3], w * 0.09, w * 0.02, { mid: 6 });
   }
   // upper muzzle with the nose pad
   p.ball(f, x, my - h * 0.02, w * sn, h * 0.26, { mid: 4, flat: 0.4 });
@@ -117,7 +127,7 @@ export function wolfHead(p: Painter, x: number, y: number, w: number, o: WolfHea
   for (let i = 0; i < n; i++) {
     const t = (i / (n - 1) - 0.5) * 2;
     const fang = i === 0 || i === n - 1;
-    p.limb(M.bone, [x + t * w * sn * 0.75, my + h * 0.15], [x + t * w * sn * 0.72, my + h * 0.15 + (fang ? h * 0.32 : h * 0.1)], w * (fang ? 0.09 : 0.05), w * 0.02, { mid: 5 });
+    p.limb(M.bone, [x + t * w * sn * 0.75, my + h * 0.15], [x + t * w * sn * 0.72, my + h * 0.15 + (fang ? h * 0.32 : h * 0.1)], w * (fang ? 0.09 : 0.05), w * 0.02, { mid: 6 });
   }
   // gums and slaver
   p.line(M.meat[4]!, [x - w * sn * 0.85, my + h * 0.14], [x + w * sn * 0.85, my + h * 0.14]);

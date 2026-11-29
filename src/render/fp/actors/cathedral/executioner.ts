@@ -2,13 +2,14 @@
 // with a mantle and eye holes, a bare ruddy chest crossed by a bandolier, a blood-black butcher's apron, heavy
 // boots; a headsman's axe in the right hand and a chain with a hook dragging from the left. Chops two-handed.
 
+import { noise3 } from '../../../pixel/prng';
 import type { Frame } from './def';
 import { anatomy, arm, headBox, leg, neck, onTrunk, trunk, type HeadMarks, type Look } from './human';
 import { grip, handAngle, humanoid, smear } from './humanoid';
 import { K, M } from './mats';
-import { add, along, lerp, type Painter, type Pt } from './paint';
+import { add, along, c, lerp, type Painter, type Pt } from './paint';
 import { humanBuild, type Pose, type Skel } from './rig';
-import { rivets, spatter, stitches } from './detail';
+import { rivets, spatter, stain, stitches } from './detail';
 
 const build = humanBuild(93, { bulk: 1.32, heads: 8 });
 
@@ -57,18 +58,33 @@ export function axe(p: Painter, g: Pt, ang: number, len0: number, o: { side: num
   const ny = dx * o.side;
   const at = (t: number, off: number): Pt => [butt[0] + dx * len * t + nx * wide * off, butt[1] + dy * len * t + ny * wide * off];
   const blade: Pt[] = [at(0.97, 0.02), at(1.0, 0.16), at(0.99, 0.3), at(0.93, 0.38), at(0.82, 0.4), at(0.68, 0.36), at(0.62, 0.28), at(0.7, 0.18), at(0.76, 0.03)];
-  p.facet(M.steel, blade, -0.1);
-  // bevel along the cutting edge, lit
-  p.facet(M.steel, [at(0.99, 0.3), at(0.93, 0.38), at(0.82, 0.4), at(0.68, 0.36), at(0.67, 0.31), at(0.8, 0.34), at(0.92, 0.32)], 0.85, { gloss: true });
-  p.line(M.steel[7]!, at(0.98, 0.33), at(0.9, 0.385), at(0.78, 0.39));
+  // dark forged cheek (steel 2–3), a lighter flat toward the light, the honed bevel only along the edge
+  p.fill(M.steel[2]!, blade);
+  p.fill(M.steel[3]!, [at(0.97, 0.03), at(1.0, 0.16), at(0.98, 0.26), at(0.86, 0.3), at(0.76, 0.2), at(0.77, 0.05)]);
+  p.fill(M.steel[5]!, [at(0.99, 0.3), at(0.93, 0.38), at(0.82, 0.4), at(0.68, 0.36), at(0.67, 0.33), at(0.8, 0.36), at(0.92, 0.345)]);
+  p.line(c('steel', 8), at(0.98, 0.33), at(0.9, 0.39), at(0.78, 0.4));
+  // rust blooms on the cheek
+  if (p.detail >= 1) {
+    for (let k = 0; k < 4; k++) {
+      const q = at(0.72 + noise3(k, 1, 4) * 0.22, 0.08 + noise3(k, 2, 4) * 0.2);
+      p.disc(k % 2 ? M.leather[3]! : M.leather[2]!, q[0], q[1], len * 0.012, len * 0.01);
+    }
+  }
+  // the lug: an iron socket where the head is wedged on, two rivets
+  p.fill(M.iron[3]!, [at(0.74, -0.04), at(0.98, -0.04), at(0.98, 0.06), at(0.74, 0.06)]);
+  p.line(M.iron[5]!, at(0.74, -0.04), at(0.98, -0.04));
+  p.dot(M.steel[6]!, ...at(0.8, 0.01));
+  p.dot(M.steel[6]!, ...at(0.92, 0.01));
   // blood caked on the edge and dripping down the cheek of the blade
-  p.fill(K.dried, [at(0.84, 0.39), at(0.68, 0.36), at(0.64, 0.3), at(0.72, 0.29), at(0.8, 0.33)]);
-  p.fill(K.blood, [at(0.8, 0.38), at(0.7, 0.355), at(0.72, 0.32)]);
+  p.fill(M.blood[1]!, [at(0.86, 0.39), at(0.68, 0.36), at(0.63, 0.29), at(0.7, 0.27), at(0.78, 0.3), at(0.84, 0.33)]);
+  p.fill(M.blood[2]!, [at(0.82, 0.385), at(0.7, 0.355), at(0.66, 0.31), at(0.74, 0.31)]);
+  p.fill(M.blood[3]!, [at(0.79, 0.38), at(0.72, 0.36), at(0.73, 0.33)]);
   p.dot(K.glint, ...at(0.76, 0.36));
   if (p.detail >= 2) {
-    // forge marks and a rivet
-    p.ball(M.iron, ...at(0.86, 0.1), len * 0.018, len * 0.018, { mid: 5 });
-    p.line(M.steel[2]!, at(0.92, 0.12), at(0.84, 0.22));
+    // forge marks and a nick in the edge
+    p.line(M.steel[1]!, at(0.92, 0.12), at(0.84, 0.22));
+    p.line(M.steel[4]!, at(0.9, 0.12), at(0.83, 0.2));
+    p.fill(M.steel[1]!, [at(0.88, 0.395), at(0.86, 0.36), at(0.84, 0.398)]);
   }
 }
 
@@ -154,6 +170,10 @@ const look = (f: Frame): Look => ({
     neck(p, sk, M.ruddy, sk.b.headW * 0.62);
     p.cloth(M.ruddy, trunk(sk, { neck: sk.b.headW * 0.75, chest: sk.b.chest * 1.05 }), { mid: 4, cyl: 1 });
     anatomy(p, sk, M.ruddy, { lean: 0.1, bulk: 1.1, gut: true, hair: M.black });
+    // the belly roll's crease and the navel's shadow, the traps rising to the hood
+    const bc = onTrunk(sk, 0.12, 0);
+    p.line(M.ruddy[2]!, add(bc, -sk.b.waist * 0.9, -1), add(bc, 0, 0.6), add(bc, sk.b.waist * 0.9, -1));
+    for (const s of [-1, 1]) p.limb(M.ruddy, add(sk.chest, s * 3, -1), add(sk.sh[s < 0 ? 0 : 1], -s * 2, -1), 2.6, 2.2, { mid: 4 });
     // old floggings stapled shut with iron
     if (f.detail >= 1) {
       for (const [t, off, len] of [[0.82, 0.45, 9], [0.7, 0.6, 7], [0.5, -0.5, 6]] as const) {
@@ -190,6 +210,9 @@ const look = (f: Frame): Look => ({
       [sk.kn[0][0] - 3, hem],
     ];
     p.cloth(M.darkLeather, pts, { folds: 2, depth: 0.5, mid: 4, fan: 0.4 });
+    stitches(p, [add(pts[0]!, 1, 1), add(pts[4]!, 1, -1)], M.leather[4]!, 2);
+    stitches(p, [add(pts[1]!, -1, 1), add(pts[2]!, -1, -1)], M.leather[3]!, 2);
+    stain(p, [lerp(sk.kn[0][0], sk.kn[1][0], 0.3), hem - 6], 4, 1, 5);
     // dried and fresh blood down the apron
     p.fill(K.clot, [add(top, -w0 * 0.6, 4), add(top, w0 * 0.4, 3), [sk.kn[1][0] - 1, hem - 2], [sk.kn[0][0] + 2, hem - 4]]);
     p.fill(K.dried, [add(top, -w0 * 0.2, 6), add(top, w0 * 0.25, 5), [lerp(sk.kn[0][0], sk.kn[1][0], 0.6), hem - 8], [lerp(sk.kn[0][0], sk.kn[1][0], 0.35), hem - 12]]);
@@ -225,6 +248,7 @@ export const EXECUTIONER = humanoid({
   build,
   caster: false,
   box: [-70, -165, 75, 8],
+  moonRim: true,
   style: {
     w: 0,
     attack: 'chop',
