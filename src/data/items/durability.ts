@@ -14,15 +14,15 @@ export type DurabilityClass = 'weapon1h' | 'weapon2h' | 'firearm' | 'shield' | '
 
 /** Maximum durability of a common item of each class (points; one point is one blow struck or taken). */
 export const DURABILITY_BASE: Record<DurabilityClass, number> = {
-  weapon1h: 260,
-  weapon2h: 320,
-  firearm: 120,
-  shield: 160,
-  head: 120,
-  chest: 200,
-  hands: 120,
-  legs: 140,
-  feet: 140,
+  weapon1h: 45,
+  weapon2h: 65,
+  firearm: 40,
+  shield: 60,
+  head: 30,
+  chest: 45,
+  hands: 35,
+  legs: 35,
+  feet: 35,
 };
 
 /** Rarity multiplier of the maximum: relics are sturdy, cursed things no sturdier than plain ones. */
@@ -50,7 +50,7 @@ export const WEAR = {
   /** A shield held while a raised guard soaks a blow. */
   block: 1,
   /** A sprung trap that was not dodged: every armour piece worn. */
-  trap: 8,
+  trap: 4,
 } as const;
 
 /** Repair price: `⌈ full value × missing fraction × REPAIR_PRICE_FACTOR ⌉` (at least 1 for anything missing). */
