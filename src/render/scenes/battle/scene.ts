@@ -38,7 +38,7 @@ import { createHeroActor, heroLook } from '../../sprites';
 import type { ActorAnim, AnimTiming } from '../../sprites';
 import type { Scene, SceneContext } from '../../stage';
 import { billboardOf, enemyBlood, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemyPxPerUnit, enemySprite, partAnchor, type EnemyBody, type EnemyPose } from '../fp/actors';
-import { addHeroLight, addMuzzleFlash, applyMind, darknessEdges, edgePulse, mindSway } from '../fp/common';
+import { HERO_STATUS_AURAS, addHeroLight, addMuzzleFlash, applyMind, darknessEdges, edgePulse, mindSway, sceneLook } from '../fp/common';
 import { EffectLayer, blockEffect, deathEffect, dodgeEffect, flightMs, healEffect, hitEffect, spellEffect, statusEffect, type EffectSpec, type World } from '../fp/effects';
 import { COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame } from '../fp/frame';
 import { bodyLurch, handPlace, heroAnimOf, heroClip, heroFrames, heroLookOf, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
@@ -53,6 +53,11 @@ import { effectiveLight, findCombatant } from './view';
 import type { BattleView, ViewCombatant } from './view';
 
 const VANISH_MS = 420;
+/**
+ * In a fight the deck covers the bottom of the frame (STAGE.hudBottom): the hands are raised so glove and guard
+ * stand above it (the sleeve's cut edge stays hidden behind the deck).
+ */
+const HANDS_LIFT = STAGE.h - STAGE.hudBottom - 12;
 const SLOT_MS = 260;
 const HURT_MS = 380;
 const NUMBER_MS = 1100;
@@ -674,8 +679,8 @@ export class BattleScene implements Scene, Stage {
       }
       case 'dismember': {
         const a = this.actors.get(e.target);
-        // a body blown apart leaves nothing standing
-        if (a && e.kind === 'gib' && e.intensity >= 3) a.vanish = instant ? 1 : 160;
+        // a BODY blown apart leaves nothing standing (a limb blown off leaves the rest)
+        if (a && e.kind === 'gib' && e.intensity >= 3 && (e.role === 'torso' || e.role === 'mass')) a.vanish = instant ? 1 : 160;
         break;
       }
       case 'partDamaged': {
@@ -978,7 +983,7 @@ export class BattleScene implements Scene, Stage {
     const cam = st.camera;
     const step = this.lunge * 0.22;
     st.camera = { ...cam, x: cam.x + Math.cos(cam.angle) * step, y: cam.y + Math.sin(cam.angle) * step, horizon: (cam.horizon ?? GAME_HORIZON) + lurch.view[1], cx: (cam.cx ?? GAME_W / 2) + lurch.view[0] };
-    const buf = frame.render(st.scene(placeFog(place)));
+    const buf = frame.render(st.scene(placeFog(place), sceneLook(meter)));
     const t4 = performance.now();
 
     if (hands.length > 0) {
@@ -988,17 +993,17 @@ export class BattleScene implements Scene, Stage {
         handsTint(meter),
         hands.map((h) => {
           const [dx, dy] = handPlace(h, playing);
-          return [dx + sway.dx + lurch.hands[0], dy + sway.dy + lurch.hands[1]] as const;
+          return [dx + sway.dx + lurch.hands[0], dy + sway.dy + lurch.hands[1] - HANDS_LIFT] as const;
         }),
       );
     }
     // what the hero's own body bears shows at the edges of the view and near the hands
-    this.effects.drawScreen(buf, this.t, me && me.alive ? (me.statuses.map((x) => x.status) as StatusId[]) : []);
+    this.effects.drawScreen(buf, this.t, me && me.alive ? (me.statuses.map((x) => x.status) as StatusId[]).filter((x) => HERO_STATUS_AURAS.has(x)) : []);
     this.marker(buf, st);
     this.numbers(buf);
     darknessEdges(buf, meter);
     applyMind(buf, this.hero, live, meter, this.t);
-    if (this.t - this.hurtAt < HURT_MS) edgePulse(buf, PAL.blood[3]!, 0.8 * (1 - (this.t - this.hurtAt) / HURT_MS), 0.84);
+    if (this.t - this.hurtAt < HURT_MS) edgePulse(buf, PAL.blood[3]!, 0.7 * (1 - (this.t - this.hurtAt) / HURT_MS), 0.88);
     else if (this.t - this.healAt < 500) edgePulse(buf, PAL.sick[3]!, 0.7 * (1 - (this.t - this.healAt) / 500), 0.86);
     if (this.heroFled > 0) edgePulse(buf, PAL.stone[0]!, 1.2 * this.heroFled, 1 - this.heroFled);
     const t5 = performance.now();

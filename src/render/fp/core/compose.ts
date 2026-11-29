@@ -95,6 +95,21 @@ export function relightIndexTable(): Uint8Array {
       out[at] = idx[quantizeKey(nightOf(lit))]!;
     }
   }
+  // WARM LIGHT WARMS NIGHT STONE (style rules v2 #2): masonry painted on the night ramp answers a torch, a
+  // campfire or a muzzle flash the way stone of the same value does (rust in the pool's skirt, tan in its core)
+  // instead of staying cold blue beside the fire. Its shadows and its cold light stay night.
+  for (let step = 1; step < night.length; step++) {
+    const p = idx[quantizeKey(night[step]!)]!;
+    const l0 = luma(night[step]!);
+    let twin = 1;
+    for (let k = 1; k < stone.length; k++) if (Math.abs(luma(stone[k]!) - l0) < Math.abs(luma(stone[twin]!) - l0)) twin = k;
+    const q = idx[quantizeKey(stone[twin]!)]!;
+    for (let bin = 0; bin < RELIGHT_BINS; bin++) {
+      const l = ((bin + 0.5) / RELIGHT_BINS) * RELIGHT_MAX;
+      if (l < 0.5) continue;
+      out[(p * RELIGHT_BINS + bin) * RELIGHT_CLASSES + WARM] = out[(q * RELIGHT_BINS + bin) * RELIGHT_CLASSES + WARM]!;
+    }
+  }
   return out;
 }
 

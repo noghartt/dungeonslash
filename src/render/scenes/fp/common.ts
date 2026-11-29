@@ -2,14 +2,32 @@
  * What the first-person scenes share: the hero's light in the room, edge pulses (hurt, heal), the mind's hold on
  * the picture, and the face chips the HUD shows.
  */
+import type { StatusId } from '../../../data/ids';
 import type { Hero } from '../../../sim/types';
 import type { PixelBuffer } from '../../pixel/buffer';
 import { bayer4 } from '../../pixel/dither';
 import { PAL } from '../../pixel/palette';
-import { ahead, heroLight, type FpLightEx } from '../../fp/core';
+import { ahead, ambientFor, heroLight, type FpLightEx, type FpScene } from '../../fp/core';
 import { muzzleLight, type Stage } from '../../fp/scenes/kit';
 import type { ViewModelFrame } from '../../fp/viewmodels';
 import { enchantLight, type HeroLook, type PlayingClip } from './hero';
+
+/**
+ * How the game lights a frame (style rules v2 #1, #5, #13): the room lives in the darkest steps and only the
+ * pools of light and what stands in them reach the middle values, so the ambient is a third lower than the
+ * catalog's; and light bands dither only in a narrow zone at their edges, so a broad light does not speckle
+ * whole walls.
+ */
+export function sceneLook(light: number): Pick<FpScene, 'ambient' | 'lighting'> {
+  const a = ambientFor(light);
+  return { ambient: [a[0] * 0.68, a[1] * 0.68, a[2] * 0.72], lighting: { steps: 6, edge: 0.1 } };
+}
+
+/**
+ * Statuses of the hero that show as an aura at the edges of the view. Stances the hero takes turn after turn
+ * (guard, riposte) and marks that are the HUD's to tell do not: the frame would never be clean.
+ */
+export const HERO_STATUS_AURAS: ReadonlySet<StatusId> = new Set<StatusId>(['bleed', 'blight', 'burn', 'frostbite', 'shocked', 'regen', 'hallowed']);
 
 /**
  * The light the hero carries, for the stage's light-meter value: a broad pool at the eye (its radius follows the
@@ -20,7 +38,8 @@ export function addHeroLight(st: Stage, look: HeroLook, clip?: PlayingClip | nul
   const light = st.light;
   const l = heroLight(light, st.camera, st.tMs, look.light.color);
   if (l) {
-    const eye: FpLightEx = { ...l, radius: l.radius * look.light.reach, intensity: (l.intensity ?? 1) * 1.15 * look.light.power, flicker: look.light.flicker, falloff: 1.0 };
+    // a pool, not a floodlight: it has fallen to the room's night four or five cells out even at radiant
+    const eye: FpLightEx = { ...l, radius: l.radius * look.light.reach, intensity: (l.intensity ?? 1) * 1.5 * look.light.power, flicker: look.light.flicker, falloff: 1.7 };
     st.lights.push(eye);
     // the flame itself: in the hand that holds a light source, else at the belt on the left
     const carriesRight = (look.main === 'torch' || look.main === 'lantern') && !(look.off === 'torch' || look.off === 'lantern');

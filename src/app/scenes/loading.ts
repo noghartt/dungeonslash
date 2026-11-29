@@ -182,7 +182,7 @@ export class LoadingScene implements Scene {
     lm.render(
       [
         { x: WICK.x, y: WICK.y - 10, radius: 150, color: LIGHT.candle, intensity: 1.5, flicker: 0.22, seed: 5, falloff: 1.5 },
-        { x: WICK.x, y: WICK.y + 20, radius: 60, color: LIGHT.candle, intensity: 0.7, flicker: 0.3, seed: 9, falloff: 1.2 },
+        { x: WICK.x, y: WICK.y - 4, radius: 74, color: LIGHT.candle, intensity: 1.5, flicker: 0.3, seed: 9, falloff: 1.1 },
       ],
       tMs,
     );
