@@ -15,6 +15,8 @@ import { getTraumaDef } from '../../data/body';
 import { mindIcon } from '../../render/icons';
 import { DeathScene } from '../../render/scenes/room/death';
 import { Button, Icon } from '../base';
+import { DEBT_CAP } from '../../data/ids';
+import { StatLine } from '../run/summary';
 import { deathFeeText, afflictionName, conditionName, deathLine, dungeonName, plural, splitScars, traumaName, woundName } from '../run/labels';
 import { stakeOf, summaryRows } from '../run/model';
 import { Haul } from '../run/summary';
@@ -83,10 +85,15 @@ export function DeathScreen(_props: ScreenProps) {
         </div>
       )}
       {last && receipt && (
-        <p class="death-fee" data-testid="death-fee" data-fee={last.deathFee ?? 0} data-paid={last.feePaid ?? 0} data-debt={last.debt ?? 0}>
-          {receipt.bill}
-          {receipt.owed && <span class="ds-blood">{` ${receipt.owed}`}</span>}
-        </p>
+        <div class="death-fee" data-testid="death-fee" data-fee={last.deathFee ?? 0} data-paid={last.feePaid ?? 0} data-debt={last.debt ?? 0}>
+          <div class="death-fee__rows">
+            <StatLine label="Gravedigger's bill">{(last.deathFee ?? 0) > 0 ? `${last.deathFee}` : 'written off'}</StatLine>
+            <StatLine label="Paid from the Vault">{`${last.feePaid ?? 0}`}</StatLine>
+            <StatLine label="Owed" tone={(last.debtAdded ?? 0) > 0 ? 'hurt' : undefined}>{`${last.debtAdded ?? 0}`}</StatLine>
+            <StatLine label="Debt" tone={(last.debt ?? 0) > 0 ? 'hurt' : undefined}>{`${last.debt ?? 0} / ${DEBT_CAP}`}</StatLine>
+          </div>
+          <p class="death-fee__terms">{receipt.terms}</p>
+        </div>
       )}
       <p class="death-kept ds-dim">{`You keep your level, your tree and the stash. ${last ? `${plural(last.counters.roomsCleared, 'room')} walked, ${plural(last.counters.kills, 'kill')}.` : ''}`}</p>
       <Button testid="death-return" variant="primary" size="large" class="death-return" onClick={() => void game.returnToVillage()}>

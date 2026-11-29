@@ -175,26 +175,16 @@ export function shareWords(pct: number): string {
   return pct === 50 ? 'half' : pct === 25 ? 'a quarter' : pct === 75 ? 'three quarters' : pct === 100 ? 'all' : `${pct}%`;
 }
 
-/** The Gravedigger's receipt on the death screen (R7), or null when he billed nothing and nothing is owed. */
-export function deathFeeText(last: { deathFee?: number; feePaid?: number; debtAdded?: number; debt?: number }): { bill: string; owed: string | null } | null {
+/** The Gravedigger's receipt on the death screen (R7): its terms line, or null when nothing was billed or owed. */
+export function deathFeeText(last: { deathFee?: number; feePaid?: number; debtAdded?: number; debt?: number }): { terms: string } | null {
   const fee = last.deathFee ?? 0;
-  const paid = last.feePaid ?? 0;
-  const added = last.debtAdded ?? 0;
   const debt = last.debt ?? 0;
   if (fee <= 0 && debt <= 0) return null;
-  let bill: string;
-  if (fee > 0) {
-    bill = `The Gravedigger bills ${fee} gold for the patching and takes at most ${shareWords(DEATH_FEE_BANK_SHARE_PCT)} of what the Vault holds: ${paid} paid`;
-    bill += added > 0 ? `, ${added} owed.` : '.';
-  } else {
-    // the slate is full: the cap wrote this patching off, the debt stands
-    bill = `The Gravedigger patches you up for nothing more: your debt is already at the most he lets you owe (${DEBT_CAP}).`;
-  }
-  const owed =
-    debt > 0
-      ? `Debt ${debt} (never more than ${DEBT_CAP}): ${shareWords(DEBT_REPAY_SHARE_PCT)} of every later income repays it, village prices +${DEBT_PRICE_PCT}% until it is paid.`
-      : null;
-  return { bill, owed };
+  const take = `He takes at most ${shareWords(DEATH_FEE_BANK_SHARE_PCT)} of what the Vault holds`;
+  if (debt <= 0) return { terms: `${take}; nothing is owed.` };
+  // fee 0 with a debt: the cap wrote this patching off, the debt stands
+  const head = fee > 0 ? take : `Your debt is at the most he lets you owe (${DEBT_CAP}): this patching is written off`;
+  return { terms: `${head}. ${shareWords(DEBT_REPAY_SHARE_PCT)[0]!.toUpperCase()}${shareWords(DEBT_REPAY_SHARE_PCT).slice(1)} of every later income repays the debt (never more than ${DEBT_CAP} owed); village prices +${DEBT_PRICE_PCT}% until it is paid.` };
 }
 
 /** What went to the debt from an extraction's income (R7): exact, never promising a share that was not taken. */

@@ -87,16 +87,11 @@ describe('run feed', () => {
   });
 
   it('the Gravedigger\'s receipt (R7): normal, capped slate, nothing owed', () => {
-    const normal = deathFeeText({ deathFee: 191, feePaid: 5, debtAdded: 186, debt: 186 })!;
-    expect(normal.bill).toMatch(/bills 191 gold .* half of what the Vault holds: 5 paid, 186 owed\./);
-    expect(normal.owed).toMatch(/^Debt 186 \(never more than 300\): half of every later income repays it/);
+    expect(deathFeeText({ deathFee: 191, feePaid: 5, debtAdded: 186, debt: 186 })!.terms).toMatch(/at most half of what the Vault holds\. Half of every later income repays the debt .*\+10%/);
     // the cap wrote the fee off (fee 0) but the debt stands: the receipt must still show it
-    const capped = deathFeeText({ deathFee: 0, feePaid: 0, debtAdded: 0, debt: 300 })!;
-    expect(capped.bill).toMatch(/already at the most he lets you owe \(300\)/);
-    expect(capped.owed).toMatch(/^Debt 300/);
-    // the debt is taken from the summary, not inferred from what was added
-    expect(deathFeeText({ deathFee: 40, feePaid: 40, debtAdded: 0, debt: 120 })!.owed).toMatch(/^Debt 120/);
-    expect(deathFeeText({ deathFee: 40, feePaid: 40, debtAdded: 0, debt: 0 })!.owed).toBeNull();
+    expect(deathFeeText({ deathFee: 0, feePaid: 0, debtAdded: 0, debt: 300 })!.terms).toMatch(/at the most he lets you owe \(300\): this patching is written off/);
+    expect(deathFeeText({ deathFee: 40, feePaid: 40, debtAdded: 0, debt: 120 })!.terms).toMatch(/repays the debt/);
+    expect(deathFeeText({ deathFee: 40, feePaid: 40, debtAdded: 0, debt: 0 })!.terms).toMatch(/nothing is owed/);
     expect(deathFeeText({})).toBeNull();
   });
 
