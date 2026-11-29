@@ -41,7 +41,9 @@ export interface StressSource {
   phrase: string;
 }
 
-const STRESS_SOURCES: Record<StressReason, StressSource> = {
+// `deathsDoor` is contract-11's reason (the sim reports it as `wound` until it follows): named here so both compile
+const STRESS_SOURCES: Record<StressReason | 'deathsDoor', StressSource> = {
+  deathsDoor: { word: "DEATH'S DOOR", phrase: "Death's Door" },
   attack: { word: 'DREAD', phrase: 'dread' },
   critTaken: { word: 'A CRUEL BLOW', phrase: 'a cruel blow' },
   darkness: { word: 'THE DARK', phrase: 'the dark' },
@@ -67,7 +69,7 @@ const STRESS_SOURCES: Record<StressReason, StressSource> = {
  * `critTaken` and `horror` are somebody's doing: the one whose turn it is (`name` gives the name shown).
  */
 export function stressSource(e: Extract<CombatEvent, { type: 'stress' }>, batch: readonly CombatEvent[], name: (id: CombatantId) => string): StressSource {
-  const base = STRESS_SOURCES[e.reason] ?? { word: String(e.reason).toUpperCase(), phrase: String(e.reason) };
+  const base = (STRESS_SOURCES as Record<string, StressSource | undefined>)[e.reason] ?? { word: String(e.reason).toUpperCase(), phrase: String(e.reason) };
   const at = batch.indexOf(e);
   const before = at >= 0 ? batch.slice(0, at) : [];
   if (e.reason === 'wound') {
@@ -81,8 +83,9 @@ export function stressSource(e: Extract<CombatEvent, { type: 'stress' }>, batch:
     return base;
   }
   if (e.reason === 'attack' || e.reason === 'critTaken' || e.reason === 'horror') {
-    let actor: CombatantId | undefined;
-    for (const b of before) if (b.type === 'turnStart') actor = b.actor;
+    // the sim names the one responsible where it knows (contract-11's `actor`); else: whose turn it is
+    let actor = (e as { actor?: CombatantId }).actor;
+    if (!actor) for (const b of before) if (b.type === 'turnStart') actor = b.actor;
     const who = actor && actor !== e.target ? name(actor) : '';
     if (!who) return base;
     const whose = `the ${who.replace(/^the /i, '').toLowerCase()}`;

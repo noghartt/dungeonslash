@@ -454,6 +454,11 @@ describe('what a stress change is blamed on', () => {
     expect(stressSource(crit, [{ type: 'turnStart', actor: 'c2', turn: 4 }, crit], name).phrase).toBe("the grave knight's cruel blow");
     const sight = stress(4, 'horror');
     expect(stressSource(sight, [sight], name).phrase).toBe('what stands before you');
+    // the sim's own word for who did it (contract-11) wins over the inference
+    const named = { ...stress(4, 'horror'), actor: 'c2' } as Stress;
+    expect(stressSource(named, [named], name).phrase).toBe('the sight of the grave knight');
+    const door = stress(15, 'deathsDoor' as Stress['reason']);
+    expect(stressSource(door, [door], name)).toEqual({ word: "DEATH'S DOOR", phrase: "Death's Door" });
     // the hero's own doing is nobody's dread
     const own = stress(3, 'attack');
     expect(stressSource(own, [{ type: 'turnStart', actor: 'hero', turn: 5 }, own], name).phrase).toBe('dread');
