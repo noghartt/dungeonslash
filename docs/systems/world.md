@@ -175,11 +175,19 @@ new map, keep everything) or `extract(state, 'boss')`.
   on the way, arrives at level 3 in 68% of 1 200 first expeditions (mean 3.08); a hero who fights every room is level 3. The hero spends skill points between
   rooms (the build is locked only during a fight).
 * **Resolved-room XP** (#935): a curio searched, a trap disarmed or edged past, an event seen through or a shrine
-  used also pays `RESOLVED_ROOM_XP_PER_DEPTH` = 20 × depth, once per room. The neutral built-in 'leave' (walking past) pays nothing,
-  and neither does an outcome that starts a fight: the fight pays its own XP, and a flight pays none. Named
-  walk-away choices with their own effects are resolutions, so they do pay. This keeps a careful road from starving: over 400 first expeditions, of the arrivals at the Warden after at
-  most 2 fights, 80 % are level 3 with the default bot (121 of 152) and with a fight-avoiding one (`fightAversion`
-  6: 147 of 183). All arrivals: 85 % / 84 % at level 3 and 1 % at level 4. The Warden is not out-levelled.
+  used also pays `RESOLVED_ROOM_XP_PER_DEPTH` = 14 × depth, once per room. The neutral built-in 'leave' (walking
+  past) pays nothing, and neither does an outcome that starts a fight: the fight pays its own XP, and a flight pays
+  none. Named walk-away choices with their own effects are resolutions, so they do pay.
+
+  This keeps a careful road from starving. Over 640 first expeditions:
+
+  | bot | Warden arrivals after ≤ 2 fights at level 3+ | all arrivals at L2 / L3 / L4 |
+  |---|---|---|
+  | default | 75 % (192 of 256) | 64 / 308 / 2 |
+  | fight-avoiding (`fightAversion` 6) | 71 % (219 of 308) | 89 / 297 / 0 |
+
+  The default road does not reach level 4. Arrivals at level 3 and ≥ 90 % HP win the Warden 61 % (185 of 303) and
+  61 % (177 of 290).
 * **useItem** outside combat (map, rooms, village where allowed): meds need something to treat, `torch_bundle` adds
   light, `ration` feeds, oils coat the main hand (or `target.weaponId`; refused without a striking weapon — not a shield, catalyst or lantern), `return_bell` extracts, `lethe_water` refunds `target.nodeId`
   (checked with `canRefund`, then spent).
@@ -370,10 +378,12 @@ deaths, more of the gravedigger's depth-2 standard deaths — depth 2 is tuned f
 
 | tier | survived | reached boss | killed boss | d2 | extracted d2 | deaths: greed / boss / elite / healthy / hazard | healthy share | under-levelled (info) |
 |---|---|---|---|---|---|---|---|---|
-| first | 68% | 57% | 32% | – | – | 205: 1 / 162 / 0 / 19 / 23 | 9% | 1 |
-| veteran | 65% | 70% | 49% | 26% | 16% | 224: 12 / 143 / 4 / 44 / 21 | 20% | 52 |
+| first | 70% | 58% | 34% | – | – | 191: 0 / 158 / 0 / 21 / 12 | 11% | – |
+| first, fight-avoiding | 69% | 60% | 34% | – | – | 201: 1 / 170 / 2 / 17 / 11 | 8% | – |
+| veteran | 65% | 73% | 51% | 28% | 16% | 225: 12 / 147 / 4 / 52 / 10 | 23% | – |
 
-(The under-levelled column used a preview tuned level of 4 × depth until sim/combat exports `tunedLevel`.)
+These are the bot of this branch plus resolved-room XP, on main d9cada4. The under-levelled column fills in once
+sim/combat exports `tunedLevel`; a preview with 4 × depth counted 52 for the veteran.
 
 The first-expedition survive band is 55–70 % (#904).
 

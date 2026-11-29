@@ -14,8 +14,8 @@ import { roomPrompt, TRAP_BACK } from '../dungeon/rooms';
 import { applyEffects, depthDamageScale, newEnv, type EffectEnv } from './effects';
 import { genCtx, heroOf, statsOf, xpHero } from './hero';
 
-/** XP for a resolved curio, trap, event or shrine (#935): 20 × depth, once per room. */
-export const RESOLVED_ROOM_XP_PER_DEPTH = 20;
+/** XP for a resolved curio, trap, event or shrine (#935): 14 × depth, once per room. */
+export const RESOLVED_ROOM_XP_PER_DEPTH = 14;
 import { addToRoomLoot, safeRollLoot } from './loot';
 import { startFight } from './fight';
 import { die, performExtract } from './flow';
