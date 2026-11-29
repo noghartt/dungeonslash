@@ -4,7 +4,7 @@
 // re-running its seed. See docs/TESTING.md "sim:fuzz".
 import { createHash } from 'node:crypto';
 import { isNotImplemented } from './not-implemented.mjs';
-import { checkCombat, checkDeath, checkJson, checkEvents, checkState, collectItems, diffLedger, ledger } from './sim-invariants.mjs';
+import { checkBurial, checkCombat, checkDeath, checkJson, checkEvents, checkState, collectItems, diffLedger, ledger } from './sim-invariants.mjs';
 
 export const ORIGINS = ['templar', 'hunter', 'occultist', 'gravedigger'];
 const PERSONAS = ['cautious', 'greedy', 'diver'];
@@ -164,23 +164,8 @@ export function playSeed(api, env, seed, opts = {}) {
           if (stashNow !== runFrozen.stash) {
             // the one exception (R4b, #709): the Gravedigger leaves a burial kit in the stash when the hero DIES; nothing already there moves
             if (!(beforeStatus !== 'dead' && state.run.status === 'dead')) fail('invariant', [`the stash changed during the expedition (${label})`], before);
-            const was = JSON.parse(runFrozen.stash).items, now = JSON.parse(stashNow).items;
-            const nowById = new Map(now.map((p) => [p.item.id, p]));
-            const sansStack = (p) => JSON.stringify({ ...p, item: { ...p.item, stack: 0 } });
-            // existing stacks may GROW (the kit's ration joins yours), nothing may move, shrink or vanish
-            const moved = was.filter((p) => { const q = nowById.get(p.item.id); return !q || sansStack(q) !== sansStack(p) || q.item.stack < p.item.stack; });
-            if (moved.length) fail('invariant', [`${label}: the death changed or removed ${moved.length} item(s) already in the stash (${moved.slice(0, 3).map((p) => p.item.baseId).join(', ')}); the burial kit may only ADD (new items or taller stacks)`], before);
-            // only CHARITY units (`item.charity`) may appear: the burial kit, never real loot or a copy of the hero's gear
-            const wasById = new Map(was.map((p) => [p.item.id, p]));
-            let added = 0;
-            for (const p of now) {
-              const before0 = wasById.get(p.item.id);
-              const grown = before0 ? p.item.stack - before0.item.stack : p.item.stack;
-              if (grown <= 0) continue;
-              if (!p.item.charity) fail('invariant', [`${label}: ${grown} unit(s) of ${p.item.baseId} appeared in the stash at death and are not charity (the burial kit is \`charity: true\`)`], before);
-              added += grown;
-            }
-            if (added > 12) fail('invariant', [`${label}: the burial kit added ${added} units to the stash (a small charity kit is expected)`], before);
+            const errs = checkBurial(JSON.parse(before), state, env.burialKit ?? null);
+            if (errs.length) fail('invariant', errs.map((m) => `${label}: ${m}`), before);
             runFrozen.stash = stashNow;
           }
         }

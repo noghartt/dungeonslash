@@ -65,9 +65,12 @@ try {
     else if (['run', 'dungeon', 'items'].includes(name)) { console.error(c.red(`sim:fuzz: ${path} not found under ${loader.root}`)); process.exit(2); }
   }
   if (values.bot === 'sim' && (typeof api.run.createBot !== 'function' || typeof api.run.botStep !== 'function')) { console.error(c.red('sim:fuzz: --bot sim needs sim/run to export createBot and botStep')); process.exit(2); }
+  // the sim's own burial kit (R4b): base → units, read from src/sim/run/flow; fixtures without one fall back to a 12-unit cap
+  if (loader.exists('src/sim/run/flow')) { try { const flow = await loader.load('src/sim/run/flow'); if (Array.isArray(flow.BURIAL_KIT)) api.burialKit = new Map(flow.BURIAL_KIT.map(([base, n]) => [base, n])); } catch { /* optional */ } }
   const ids = loader.exists('src/data/ids') ? await loader.load('src/data/ids') : {};
   const env = makeEnv(api);
   // R7 (contract-10) debt constants are READ from src/data/ids.ts, never copied; a sim without them (the mini fixture) means "100 % / no cap"
+  env.burialKit = api.burialKit ?? null;
   env.consts = { bankShare: ids.DEATH_FEE_BANK_SHARE_PCT ?? 100, repayShare: ids.DEBT_REPAY_SHARE_PCT ?? 100, debtCap: ids.DEBT_CAP ?? Infinity };
   // --r7 auto: enforce the softened debt rules only when the sim actually uses the constants (a sim that has not implemented R7 yet keeps the plain rules)
   const usesR7 = (() => {

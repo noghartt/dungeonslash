@@ -404,3 +404,45 @@ export function checkDeath(before, after) {
   for (const id of keep) if (!have.has(id)) out.push(`death: pouch item ${id} was lost (the secure pouch is kept)`);
   return out;
 }
+
+/**
+ * The Gravedigger's burial kit (R4b), checked EXACTLY on the dying step across the stash and the naked hero.
+ * `kit` = Map base → units the sim may leave (the real `BURIAL_KIT` of src/sim/run/flow.ts); null = unknown (fixtures): then at most
+ * `fallbackMax` charity units in total. Rules: the stash grid keeps its shape; every item that was in the stash is still there, in the same
+ * cell and rotation, same charity flag, stack never smaller; a stack may GROW only if it is charity (charity never merges with ordinary
+ * goods); every new item is charity; per base, charity units after (stash + hero) minus charity units before (stash + the pouch the hero
+ * keeps) never exceed the kit count of that base; what the hero carries beyond the pouch must be new charity (see `checkDeath`).
+ */
+export function checkBurial(before, after, kit = null, fallbackMax = 12) {
+  const out = [];
+  const sb = before.village?.stash, sa = after.village?.stash;
+  if (!sb || !sa) return out;
+  const shape = (g) => JSON.stringify({ ...g, items: undefined });
+  if (shape(sb) !== shape(sa)) out.push('burial: the stash grid itself changed (size, id, mode, filter, owner)');
+  const nowById = new Map(sa.items.map((p) => [p.item.id, p]));
+  for (const p of sb.items) {
+    const q = nowById.get(p.item.id);
+    if (!q) { out.push(`burial: ${p.item.baseId}#${p.item.id} left the stash`); continue; }
+    const rest = (x) => JSON.stringify({ x: x.x, y: x.y, item: { ...x.item, stack: 0, contents: undefined } });
+    if (rest(q) !== rest(p) || JSON.stringify(q.item.contents) !== JSON.stringify(p.item.contents)) out.push(`burial: ${p.item.baseId}#${p.item.id} in the stash was changed (moved, rotated, re-flagged or edited)`);
+    if (q.item.stack < p.item.stack) out.push(`burial: the stack of ${p.item.baseId}#${p.item.id} shrank (${p.item.stack} → ${q.item.stack})`);
+    else if (q.item.stack > p.item.stack && !q.item.charity) out.push(`burial: the ordinary stack of ${p.item.baseId}#${p.item.id} grew ${p.item.stack} → ${q.item.stack} (only charity stacks may grow: charity never merges with ordinary goods)`);
+  }
+  const wasIds = new Set(sb.items.map((p) => p.item.id));
+  for (const p of sa.items) if (!wasIds.has(p.item.id) && !p.item.charity) out.push(`burial: new ${p.item.baseId}#${p.item.id} (×${p.item.stack}) appeared in the stash and is not charity`);
+  // per-base charity accounting over stash + hero
+  const units = (items, into) => { for (const { item } of items) if (item.charity) into[item.baseId] = (into[item.baseId] ?? 0) + (item.stack ?? 1); return into; };
+  const pouchOf = (st) => { const pouch = st.hero?.inventory?.equipment?.pouch; const list = []; const visit = (it) => { list.push({ item: it }); for (const p of it.contents?.items ?? []) visit(p.item); }; if (pouch) visit(pouch); return list; };
+  const stashItems = (st) => collectItems({ hero: null, village: { stash: st.village.stash }, run: null }).map((x) => ({ item: x.item }));
+  const heroItems = (st) => collectItems({ hero: st.hero, village: { stash: null }, run: null }).map((x) => ({ item: x.item }));
+  const b = units([...stashItems(before), ...pouchOf(before)], {});
+  const a = units([...stashItems(after), ...heroItems(after)], {});
+  let total = 0;
+  for (const base of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const d = (a[base] ?? 0) - (b[base] ?? 0);
+    if (d > 0) total += d;
+    if (kit && d > (kit.get(base) ?? 0)) out.push(`burial: ${d} charity unit(s) of ${base} added, the burial kit has ${kit.get(base) ?? 0}`);
+  }
+  if (!kit && total > fallbackMax) out.push(`burial: ${total} charity units added (a small kit is expected)`);
+  return out;
+}

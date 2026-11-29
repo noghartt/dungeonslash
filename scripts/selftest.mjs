@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { measure, seamAt } from './lib/audio.mjs';
 import { prepareOutDir } from './lib/outdir.mjs';
 import { Canvas, imageStats, scaleNearest } from './lib/image.mjs';
-import { checkDeath, checkEvents, checkState, collectItems, diffLedger, ledger } from './lib/sim-invariants.mjs';
+import { checkBurial, checkDeath, checkEvents, checkState, collectItems, diffLedger, ledger } from './lib/sim-invariants.mjs';
 import { createSimLoader } from './lib/sim-loader.mjs';
 import { launchBrowser, watchPage } from './lib/browser.mjs';
 import { Driver } from './lib/driver.mjs';
@@ -129,6 +129,28 @@ await check('sim invariants: a healthy state is clean, every corruption is repor
       must(msgs((r) => { const n = r.map.nodes.find((x) => x.type !== 'trap'); n.trapDetected = true; }).includes('not a trap room'), 'trapDetected on a non-trap');
       void run;
     }
+    // the burial kit, exact (R4b): per-base charity accounting across stash + naked hero
+    {
+      const kit = new Map([['ruby', 1], ['ration', 1]]);
+      const a0 = fresh();
+      const mk = (id, baseId, stack, charity, x = 0, y = 0) => ({ x, y, item: { ...cp(a0.hero.inventory.pockets.items[0].item), id, baseId, stack, charity: charity || undefined, rotated: false } });
+      const dead = (edit) => { const c = cp(a0); c.hero.inventory.equipment.backpack = null; c.hero.inventory.pockets.items = []; edit(c); return c; };
+      const base = (edit) => { const c = cp(a0); edit?.(c); return c; };
+      must(checkBurial(a0, dead(() => {}), kit).length === 0, 'nothing added is fine');
+      must(checkBurial(a0, dead((c) => c.village.stash.items.push(mk('k1', 'ruby', 1, true, 5, 5), mk('k2', 'ration', 1, true, 6, 5))), kit).length === 0, 'the kit in the stash is legal');
+      must(checkBurial(a0, dead((c) => c.hero.inventory.pockets.items.push(mk('k1', 'ruby', 1, true))), kit).length === 0, 'kit overflow onto the naked hero (stash full) is legal');
+      must(checkBurial(a0, dead((c) => c.village.stash.items.push(mk('k1', 'ruby', 99, false, 5, 5))), kit).some((m) => m.includes('not charity')), 'a 99-stack of ordinary rubies is illegal');
+      must(checkBurial(a0, dead((c) => c.village.stash.items.push(mk('k1', 'ruby', 99, true, 5, 5))), kit).some((m) => m.includes('the burial kit has 1')), '99 charity rubies exceed the kit');
+      must(checkBurial(a0, dead((c) => c.village.stash.items.push(mk('k1', 'ruby', 1, true, 5, 5), mk('k2', 'ruby', 1, true, 6, 5))), kit).some((m) => m.includes('the burial kit has 1')), 'two charity rubies exceed the kit count of one');
+      must(checkBurial(a0, dead((c) => c.village.stash.items.push(mk('k1', 'sword', 1, true, 5, 5))), kit).some((m) => m.includes('the burial kit has 0')), 'a base outside the kit is illegal even as charity');
+      const withOrdinary = base((c) => c.village.stash.items.push(mk('o1', 'ration', 3, false, 7, 7)));
+      must(checkBurial(withOrdinary, (() => { const c = cp(withOrdinary); c.village.stash.items.find((p) => p.item.id === 'o1').item.stack = 4; return c; })(), kit).some((m) => m.includes('ordinary stack')), 'an ordinary stack may not grow');
+      const withCharity = base((c) => c.village.stash.items.push(mk('c1', 'ration', 1, true, 7, 7)));
+      must(checkBurial(withCharity, (() => { const c = cp(withCharity); c.village.stash.items.find((p) => p.item.id === 'c1').item.stack = 2; return c; })(), kit).length === 0, 'a charity stack may grow by the kit (same-charity merge)');
+      must(checkBurial(withOrdinary, (() => { const c = cp(withOrdinary); c.village.stash.items.find((p) => p.item.id === 'o1').x = 8; return c; })(), kit).some((m) => m.includes('was changed')), 'a moved stash item is illegal');
+      must(checkBurial(withOrdinary, (() => { const c = cp(withOrdinary); c.village.stash.items = c.village.stash.items.filter((p) => p.item.id !== 'o1'); return c; })(), kit).some((m) => m.includes('left the stash')), 'a vanished stash item is illegal');
+      must(checkBurial(a0, dead((c) => { c.village.stash.h = 13; }), kit).some((m) => m.includes('grid itself changed')), 'a stash grid header change is illegal');
+    }
     // events
     must(checkEvents([{ type: 'combatStart' }, { type: 'death', target: 'a' }, { type: 'turnStart', actor: 'a' }, { type: 'combatEnd' }]).some((m) => m.includes('dead combatant')), 'dead actor not detected');
     must(checkEvents([{ type: 'combatStart' }, { type: 'turnStart', actor: 'a' }]).some((m) => m.includes('without combatEnd')), 'missing combatEnd not detected');
@@ -239,7 +261,7 @@ await check('sim:fuzz allows the burial kit to ADD to the stash at death (stash_
   const ok = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '30'], { env: { MINI_BUG: 'stash_burial' } });
   must(ok.code === 0, ok.out);
   const bad = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '30'], { env: { MINI_BUG: 'stash_burial_displace' } });
-  must(bad.code === 1 && /changed or removed/.test(bad.out), bad.out);
+  must(bad.code === 1 && /left the stash|was changed/.test(bad.out), bad.out);
   const loot = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '30'], { env: { MINI_BUG: 'stash_burial_loot' } });
   must(loot.code === 1 && /not charity/.test(loot.out), loot.out);
 });
