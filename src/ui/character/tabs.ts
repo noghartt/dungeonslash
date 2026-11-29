@@ -21,6 +21,7 @@ export interface CharacterTabModule {
 
 /** Tab ids of older links (`navigate('character', { tab })`, GDD §11 list) → the tab that holds them now. */
 export const TAB_ALIASES: Record<string, string> = {
+  /** Exact ids win: with ui/equipment's tab present, 'equipment' opens it; the alias is the fallback. */
   equipment: 'gear',
   scrolls: 'gear',
   inventory: 'gear',

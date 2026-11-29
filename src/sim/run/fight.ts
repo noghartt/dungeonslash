@@ -108,7 +108,7 @@ export function finishFight(state: GameState, events: readonly CombatEvent[]): R
   if (result && result.xp > 0) xpHero(state, result.xp, out, true); // already scaled by xpGain (#57.7)
   const stats = statsOf(state);
   const ctx = genCtx(state);
-  const opts = { depth: run.depth, light: effectiveLight(state, stats), magicFind: stats.stats.magicFind ?? 0, goldFind: stats.stats.goldFind ?? 0 };
+  const opts = { depth: run.depth, light: effectiveLight(state, stats), magicFind: stats.stats.magicFind ?? 0, goldFind: stats.stats.goldFind ?? 0, seed: state.seed };
   const loot: ItemInstance[] = [...(result?.loot ?? [])];
   const dungeon = getDungeon(run.dungeon);
   const d = room.detail;
