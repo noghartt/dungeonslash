@@ -146,7 +146,7 @@ default 6), `--max-steps` (budget per expedition), `--no-determinism`, `--out`. 
 random tree picks dies at the first bosses, so the interesting flows (aftermath, descend, endless depths) need a stronger bot:
 `--lifeline` (heal to full between rooms through sim/body; the *diver* persona always does), `--attrs N` (add N to every base
 attribute before the first expedition: `--attrs 40` reaches depth 8–10 and ≈90 % extractions), `--hero-level L` (grantXp).
-`--bot sim` drives sim-world's `botStep` instead of this tool's bot, under the same invariants. `--allow-shared-refs` is a
+`--bot sim` drives sim-world's `botStep` instead of this tool's bot, under the same invariants. `--r7 auto|on|off` controls the R7 debt rules (bank share on death, repay share of every gain, `DEBT_CAP`), whose constants are READ from `src/data/ids.ts`: `auto` (default) enforces them as soon as `src/sim` uses the constants. `--allow-shared-refs` is a
 triage switch: objects shared between two places of the state are tolerated (cycles never are) so that deeper bugs show
 while a known aliasing bug is being fixed. With several failures the tool prints **failure classes** (same kind and message
 shape, with example seeds) so one bug is one line. Typical deep soak:
@@ -175,7 +175,7 @@ rations/torches/bandages with `village.buy`, `sell`, services, vault/pouch upgra
 | run isolation | stash and shops are frozen during an expedition (the one exception: the Gravedigger's burial kit may ADD `charity: true` units or grow stacks at the moment of death — at most a dozen, nothing else, and never move or shrink what is there); banked gold and `village.debt` are reconciled EXACTLY per step: an ordinary step changes neither; the dying step lowers the bank by the `deathFee` events and raises the debt by `debtAdded`; the extracting step (and the return home, which also banks a dead hero's secure-pouch coins) raises the bank by the `deposited` events and lowers the debt by `debtRepaid`, and never creates money (bank gain + debt repaid ≤ coins that left the bags); `lastRun.deathFee = feePaid + debtAdded`; village sales repay the debt before they raise the bank |
 | flee (contract-6, R1 of #661) | a successful flee slips PAST the room: the node is `fled` **and** `visited`, `run.position` stays on it, `run.room` cleared, status `map`, no XP granted, a `stress` event with reason `fled` (> 0), a fled node is never enterable again (the bot asks; the sim must refuse and change nothing), no hero inside a fled room; a death by the retreat's own stress is judged by the death rules instead |
 | map flags | `fled` without `visited`, `trapDetected` on a non-trap node, and trap knowledge that disappears within a level (contract-9) are violations |
-| death | after death only the secure pouch and its contents remain of the carried/equipped items |
+| death | after death only the secure pouch and its contents remain of the carried/equipped items, plus NEW `charity: true` burial-kit units on the naked hero when the stash is full (≤ 12; a survivor that is not charity, or a charity unit that existed before the death, is a violation) |
 | no stuck state | per-expedition action budget, a fight may not outlive 700 actions, `moveTo`/`resolveRoom`/`leaveRoom`/`advanceCombat` that leave the state unchanged 4× in a row, a room with no enabled choice where `leaveRoom` fails, status `map` without `availableMoves` |
 | determinism | every seed is played twice; the per-step state hashes must be identical (reports the first diverging step and action) |
 

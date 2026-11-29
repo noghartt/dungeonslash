@@ -30,6 +30,8 @@ export const computeStats = () => ({ stats: { maxHp: 30, scrollSlots: 0, maxEsse
 export const createBody = (maxHp) => ({ parts: Object.fromEntries(PARTS.map((p) => [p, { hp: maxHp, condition: 'ok' }])), eyes: { eyeL: 'intact', eyeR: 'intact' }, wounds: [], prosthetics: {}, deathsDoor: false });
 export const clampBody = () => {};
 
+const R7 = BUG.startsWith('r7');
+const repayOf = (debt, gain) => (!R7 || BUG === 'r7_repay_all' ? Math.min(debt, gain) : Math.min(debt, Math.ceil((gain * 50) / 100))); // repay share 50
 const nid = (state, prefix) => { const n = state.ids.next++; return prefix + n.toString(36); };
 const mkRng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const rnd = (state) => {
@@ -78,8 +80,9 @@ export function newGame(opts = {}) {
   if (BUG === 'not_implemented') { const e = new Error('not implemented: sim/stats.createHero'); e.name = 'NotImplementedError'; throw e; }
   state.rngA = (state.seed >>> 0) || 1; // RNG state is plain serialized data: a save resumes the same stream
   state.hero = createHero({ name: opts.name, origin: opts.origin }, { ids: state.ids });
-  state.village = { gold: BUG === 'poor' || BUG === 'debt_broke' ? 5 : 250, stash: grid('stash', 10, 12, null), vaultLevel: 0, pouchLevel: 0, shops: {}, unlockedDungeons: ['ossuary', 'crimson_cathedral'], progress: {} };
+  state.village = { gold: BUG === 'poor' || BUG === 'debt_broke' ? 5 : BUG.startsWith('r7') ? 30 : 250, stash: grid('stash', 10, 12, null), vaultLevel: 0, pouchLevel: 0, shops: {}, unlockedDungeons: ['ossuary', 'crimson_cathedral'], progress: {} };
   if (BUG.startsWith('debt') || BUG === 'bank_mid_run') state.village.debt = 30;
+  if (BUG.startsWith('r7')) state.village.debt = 280;
   restock(state);
   return state;
 }
@@ -111,7 +114,7 @@ export function sell(state, shopId, itemId, count = 1) {
   const gained = Math.floor(baseOf(f.p.item).value * n * 0.4);
   f.p.item.stack -= n;
   if (f.p.item.stack === 0) f.g.items.splice(f.g.items.indexOf(f.p), 1);
-  const repay = Math.min(state.village.debt ?? 0, gained);
+  const repay = repayOf(state.village.debt ?? 0, gained);
   if (repay) state.village.debt -= repay;
   state.village.gold += gained - (BUG === 'debt_sell_bug' ? 0 : repay);
   return { ok: true, value: { gained } };
@@ -294,7 +297,7 @@ export function extract(state, method) {
   if (!run || run.status !== 'aftermath') return { ok: false, reason: 'invalid' };
   let gold = 0;
   for (const { g, p } of allHeroItems(state.hero)) if (p.item.baseId === 'gold_coins') { gold += p.item.stack; g.items.splice(g.items.indexOf(p), 1); }
-  const repayX = Math.min(state.village.debt ?? 0, gold);
+  const repayX = repayOf(state.village.debt ?? 0, gold);
   if (repayX) state.village.debt -= repayX;
   if (BUG === 'debt_forgive') state.village.debt = 0; // the debt vanishes without being paid
   const banked = gold - repayX;
@@ -313,11 +316,14 @@ export function die(state, cause) {
   hero.inventory.scrolls = [];
   if (hero.inventory.equipment.pouch) hero.inventory.equipment.pouch.contents.items = bug('death_keeps') ? hero.inventory.equipment.pouch.contents.items : hero.inventory.equipment.pouch.contents.items;
   let events = [];
-  if (BUG.startsWith('debt') && BUG !== 'debt_sell_bug') {
-    const fee = 25, paid = Math.min(state.village.gold, fee), added = fee - paid;
+  if ((BUG.startsWith('debt') && BUG !== 'debt_sell_bug') || R7) {
+    const fee = R7 ? 60 : 25;
+    const paid = R7 && BUG !== 'r7_fee_too_big' ? Math.min(fee, Math.floor((state.village.gold * 50) / 100)) : Math.min(state.village.gold, fee); // bank share 50
+    let added = fee - paid;
+    if (R7 && BUG !== 'r7_no_cap') added = Math.min(added, Math.max(0, 300 - (state.village.debt ?? 0))); // cap 300: the excess is written off
     state.village.gold -= paid; state.village.debt = (state.village.debt ?? 0) + added;
     if (BUG !== 'debt_silent') events = [{ type: 'gold', delta: BUG === 'debt_wrong' ? -10 : -paid, reason: 'deathFee', debt: state.village.debt }, ...(added ? [{ type: 'gold', delta: added, reason: 'debtAdded', debt: state.village.debt }] : [])];
-    run.deathFee = { fee, paid, added };
+    run.deathFee = { fee: paid + added, paid, added };
   }
   for (const p of PARTS) hero.body.parts[p].hp = 3;
   hero.mind.stress = 0;

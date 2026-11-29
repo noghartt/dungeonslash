@@ -36,8 +36,7 @@ export async function run(t) {
   await t.click('character-tab-gear');
   await t.waitForTestId('inv-item-bell1');
   await t.screenshot('gear-tab-in-dungeon');
-  const p = await t.page.$('[data-testid="inv-item-bell1"]');
-  const b = await p.boundingBox();
+  const b = await t.box('inv-item-bell1', { block: 'nearest' });
   await t.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' });
   await t.waitForTestId('inv-menu-use');
   await t.click('inv-menu-use');

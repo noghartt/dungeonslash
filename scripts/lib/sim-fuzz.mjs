@@ -200,15 +200,23 @@ export function playSeed(api, env, seed, opts = {}) {
         const died = beforeStatus !== 'dead' && status1 === 'dead';
         const extracted = beforeStatus !== 'extracted' && status1 === 'extracted';
         const returned = beforeStatus !== null && state.run === null;
+        if (Number.isFinite(env.consts.debtCap) && debt > env.consts.debtCap) fail('invariant', [`${label}: village.debt ${debt} exceeds DEBT_CAP ${env.consts.debtCap} (R7: the excess is written off)`], before);
         const bank = `banked gold ${runFrozen.gold} → ${gold}, debt ${runFrozen.debt} → ${debt}`;
         if (died) {
           if (dGold !== -fee) fail('invariant', [`${label}: the hero died but ${bank}: the events account for a deathFee of ${fee}${evVisible ? '' : ' (the action returned no run events)'}`], before);
           if (dDebt !== added) fail('invariant', [`${label}: the hero died but ${bank}: the events add ${added} debt (debtAdded)`], before);
+          const maxFromBank = Math.floor((runFrozen.gold * env.consts.bankShare) / 100);
+          if (fee > maxFromBank) fail('invariant', [`${label}: the Gravedigger took ${fee} from a bank of ${runFrozen.gold}; at most DEATH_FEE_BANK_SHARE_PCT (${env.consts.bankShare} %) = ${maxFromBank} may be taken (R7)`], before);
         } else if (extracted || returned) { // returning home banks what the hero still carries: after a death that is the secure pouch's coins
           const was = JSON.parse(before);
           const coinsBefore = carriedCoins(was), coinsAfter = carriedCoins(state);
           if (dGold < 0 || dDebt > 0) fail('invariant', [`${label}: an extraction must not take money from the bank or add debt (${bank})`], before);
           if (dGold + -dDebt > coinsBefore - coinsAfter) fail('invariant', [`${label}: ${bank}: ${dGold + -dDebt} gold appeared in the bank / was repaid but only ${coinsBefore - coinsAfter} coins left the hero's bags (money created)`], before);
+          if (extracted && evVisible) {
+            const income = depositedEv + repaidEv; // what the deposit was worth before the debt took its share
+            const wantRepay = Math.min(runFrozen.debt, Math.ceil((income * env.consts.repayShare) / 100));
+            if (repaidEv !== wantRepay) fail('invariant', [`${label}: ${income} coins deposited with ${runFrozen.debt} debt: ${repaidEv} went to the debt, DEBT_REPAY_SHARE_PCT (${env.consts.repayShare} %) says ${wantRepay} (R7)`], before);
+          }
           if (extracted && evVisible && (dGold !== depositedEv || -dDebt !== repaidEv)) fail('invariant', [`${label}: ${bank} but the events say deposited ${depositedEv}, debt repaid ${repaidEv}`], before);
         } else if (dGold !== 0 || dDebt !== 0) {
           fail('invariant', [`${label}: ${bank} during the expedition: banked gold and debt may change only when the hero dies (deathFee/debtAdded) or extracts (deposited/debtRepaid)`], before);
@@ -310,7 +318,7 @@ export function playSeed(api, env, seed, opts = {}) {
         ledgerRule: (diff) => (diff[it.baseId] === -n && Object.keys(diff).length === 1 ? null : `selling ${n}× ${it.baseId} must remove exactly that`),
         // sale proceeds pay the Gravedigger's debt first (contract-4): the bank gains only the rest
         post: (r, b) => {
-          const d0 = b.village.debt ?? 0, repaid = Math.min(d0, Math.max(0, r.value.gained));
+          const d0 = b.village.debt ?? 0, repaid = Math.min(d0, Math.max(0, Math.ceil((r.value.gained * env.consts.repayShare) / 100)));
           if (r.value.gained < 0) return 'negative sale price';
           if (state.village.gold !== gold + r.value.gained - repaid) return `gold ${gold} → ${state.village.gold} but gained ${r.value.gained} with ${d0} debt to repay first`;
           if ((state.village.debt ?? 0) !== d0 - repaid) return `debt ${d0} → ${state.village.debt ?? 0}, expected ${d0 - repaid}`;

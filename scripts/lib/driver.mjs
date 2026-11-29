@@ -122,7 +122,8 @@ export class Driver {
 
   // ---- interaction ------------------------------------------------------------------------------------------------
 
-  async waitForTestId(testid, { visible = true, timeout = this.actionTimeout } = {}) {
+  /** INTERNAL: wait for the element and return its ElementHandle. Whoever calls this must dispose the handle: use `withHandle`. */
+  async _wait(testid, { visible = true, timeout = this.actionTimeout } = {}) {
     try {
       return await this.page.waitForSelector(sel(testid), { visible, timeout });
     } catch {
@@ -131,17 +132,41 @@ export class Driver {
     }
   }
 
+  /** Wait until `[data-testid]` is visible (or just present with `visible:false`). Returns true; no handle is kept alive. */
+  async waitForTestId(testid, opts = {}) {
+    const h = await this._wait(testid, opts);
+    await h.dispose();
+    return true;
+  }
+
+  /** Run `fn(elementHandle)` on the element once it is visible, and ALWAYS dispose the handle afterwards (no leaks over long scenarios). */
+  async withHandle(testid, fn, opts = {}) {
+    const h = await this._wait(testid, opts);
+    try { return await fn(h); } finally { await h.dispose().catch(() => {}); }
+  }
+
+  /** Bounding box of an element after scrolling it into view (`{x, y, width, height}`, centre = x + width / 2). */
+  async box(testid, { block = 'center' } = {}) {
+    return this.withHandle(testid, async (h) => {
+      await h.evaluate((e, b) => e.scrollIntoView({ block: b, inline: b }), block);
+      const b = await h.boundingBox();
+      if (!b) this.fail(`${testid} has no bounding box`);
+      return b;
+    });
+  }
+
   async testIds() {
     return this.page.evaluate(() => [...document.querySelectorAll('[data-testid]')].map((e) => e.getAttribute('data-testid')));
   }
-  async exists(testid) { return (await this.page.$(sel(testid))) !== null; }
-  async text(testid) { const h = await this.waitForTestId(testid); return this.page.evaluate((e) => e.textContent ?? '', h); }
+  async exists(testid) { return this.page.evaluate((q) => document.querySelector(q) !== null, sel(testid)); }
+  async text(testid) { return this.withHandle(testid, (h) => h.evaluate((e) => e.textContent ?? '')); }
 
   async click(testid, opts = {}) {
     this.log(`click ${testid}`);
-    const h = await this.waitForTestId(testid, opts);
-    await h.evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'center' }));
-    await h.click();
+    await this.withHandle(testid, async (h) => {
+      await h.evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'center' }));
+      await h.click();
+    }, opts);
     await sleep(30);
     await this.checkErrors();
   }
@@ -155,8 +180,8 @@ export class Driver {
     const end = Date.now() + timeout;
     while (Date.now() < end) {
       await this.checkErrors();
-      const h = await this.page.$(sel(testid));
-      if (h && (await h.boundingBox())) { await this.click(testid); return true; }
+      const shown = await this.page.evaluate((q) => { const e = document.querySelector(q); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, sel(testid));
+      if (shown) { await this.click(testid); return true; }
       await sleep(50);
     }
     this.log(`clickIfPresent ${testid}: not shown`);
@@ -165,17 +190,17 @@ export class Driver {
 
   async hover(testid) {
     this.log(`hover ${testid}`);
-    const h = await this.waitForTestId(testid);
-    await h.hover();
+    await this.withHandle(testid, (h) => h.hover());
     await this.checkErrors();
   }
 
   async type(testid, text, { clear = true, delay = 5 } = {}) {
     this.log(`type ${testid} ${JSON.stringify(text)}`);
-    const h = await this.waitForTestId(testid);
-    await h.click({ clickCount: clear ? 3 : 1 });
-    if (clear) await this.page.keyboard.press('Backspace');
-    await h.type(text, { delay });
+    await this.withHandle(testid, async (h) => {
+      await h.click({ clickCount: clear ? 3 : 1 });
+      if (clear) await this.page.keyboard.press('Backspace');
+      await h.type(text, { delay });
+    });
     await this.checkErrors();
   }
 
@@ -191,14 +216,15 @@ export class Driver {
     this.log(`drag ${from} -> ${typeof to === 'string' ? to : JSON.stringify(to)}`);
     const boxOf = async (target) => {
       if (typeof target !== 'string') return { x: target.x, y: target.y, fixed: true };
-      const h = await this.waitForTestId(target);
-      const box = await h.boundingBox();
-      if (!box) this.fail(`drag: "${target}" has no bounding box`);
-      return { x: box.x + box.width / 2, y: box.y + box.height / 2, h };
+      return this.withHandle(target, async (h) => {
+        const box = await h.boundingBox();
+        if (!box) this.fail(`drag: "${target}" has no bounding box`);
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2, id: target };
+      });
     };
     const vp = this.page.viewport() ?? { width: 1280, height: 720 };
     const inView = (p) => p.x >= 0 && p.y >= 0 && p.x <= vp.width && p.y <= vp.height;
-    const centreIn = async (p) => { if (p.h) await p.h.evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'center' })); };
+    const centreIn = async (p) => { if (p.id) await this.withHandle(p.id, (h) => h.evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'center' }))); };
     // scroll so BOTH ends are on screen at the moment the mouse goes down (coordinates are read after the last scroll)
     let a = await boxOf(from);
     let b = await boxOf(to);
@@ -249,7 +275,7 @@ export class Driver {
     if (selector) {
       const el = await this.page.$(selector);
       if (!el) this.fail(`screenshot: selector ${selector} not found`);
-      buf = await el.screenshot({ path });
+      try { buf = await el.screenshot({ path }); } finally { await el.dispose().catch(() => {}); }
     } else {
       buf = await this.page.screenshot({ path });
     }

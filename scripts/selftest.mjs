@@ -12,6 +12,8 @@ import { prepareOutDir } from './lib/outdir.mjs';
 import { Canvas, imageStats, scaleNearest } from './lib/image.mjs';
 import { checkDeath, checkEvents, checkState, collectItems, diffLedger, ledger } from './lib/sim-invariants.mjs';
 import { createSimLoader } from './lib/sim-loader.mjs';
+import { launchBrowser, watchPage } from './lib/browser.mjs';
+import { Driver } from './lib/driver.mjs';
 import { ORIGINS, TIERS, archetypeProblems, buildHero } from './lib/sim-archetypes.mjs';
 import { decodePng, encodePng } from './lib/png.mjs';
 import { c, table } from './lib/report.mjs';
@@ -210,6 +212,18 @@ await check('sim:fuzz power-ups (--attrs, --hero-level, --lifeline) are optional
 });
 await check('sim:fuzz rejects NaN / negative / fractional --attrs and --hero-level', async () => {
   for (const bad of [['--attrs', 'x'], ['--attrs', '-3'], ['--attrs', '1.5'], ['--hero-level', '0'], ['--hero-level', 'NaN']]) must((await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '1', ...bad])).code === 2, `${bad} should be a usage error`);
+});
+await check('sim:fuzz enforces the R7 debt rules read from src/data/ids.ts (--r7 on): shares, cap; auto stays off for a sim that does not use them', async () => {
+  const ok = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '24', '--r7', 'on'], { env: { MINI_BUG: 'r7_ok' } });
+  must(ok.code === 0 && /sim:fuzz ok/.test(ok.out), ok.out);
+  for (const [bug, needle] of [['r7_fee_too_big', 'DEATH_FEE_BANK_SHARE_PCT'], ['r7_no_cap', 'exceeds DEBT_CAP'], ['r7_repay_all', 'debt to repay first']]) {
+    const r = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '24', '--r7', 'on'], { env: { MINI_BUG: bug } });
+    must(r.code === 1 && r.out.includes(needle), `${bug}: expected exit 1 mentioning ${needle}:\n${r.out}`);
+  }
+  // auto: the mini does not mention the constants, so the plain rules apply and the same "violations" are not violations of THOSE rules
+  const auto = await sh(['scripts/sim-fuzz.mjs', ...MINI, '--seeds', '12'], { env: { MINI_BUG: 'r7_repay_all' } });
+  must(auto.code === 0, auto.out);
+  must((await sh(['scripts/sim-fuzz.mjs', ...MINI, '--r7', 'maybe'])).code === 2, 'bad --r7 value');
 });
 await check('sim:fuzz accepts a correct flee (slip past: node fled+visited, position stays, no XP, stress event) and catches each broken rule (contract-6)', async () => {
   for (const variant of ['flee_ok', 'flee_virtue']) { // flee_virtue: the retreat's resolve test found a virtue, the net stress delta is negative
@@ -475,6 +489,32 @@ try {
     const named = await sh(['scripts/e2e.mjs', ...dir, 'slow']);
     must(named.code === 0 && /ok\s+slow/.test(named.out), named.out);
     must(/\[slow\]/.test((await sh(['scripts/e2e.mjs', ...dir, '--list'])).out), '--list marks slow scenarios');
+  });
+  await check('driver disposes every ElementHandle (200 clicks / hovers / drags / texts leave none alive) and the DOM stays flat', async () => {
+    const browser = await launchBrowser();
+    try {
+      const page = await browser.newPage();
+      const sink = watchPage(page);
+      const created = new Set(), disposed = new Set();
+      // count every handle puppeteer hands out and every dispose()
+      const track = (h) => { if (h && typeof h.dispose === 'function' && !created.has(h)) { created.add(h); const d = h.dispose.bind(h); h.dispose = async () => { disposed.add(h); return d(); }; } return h; };
+      for (const m of ['$', 'waitForSelector']) { const orig = page[m].bind(page); page[m] = async (...a) => track(await orig(...a)); }
+      const t = new Driver({ page, sink, outDir: `${OUT}/driver-leak`, baseUrl: U });
+      await t.goto('/clicks.html');
+      const cdp = await page.createCDPSession();
+      await cdp.send('Memory.getDOMCounters').catch(() => null);
+      const nodes0 = (await cdp.send('Memory.getDOMCounters')).nodes;
+      for (let i = 0; i < 200; i++) {
+        await t.click('count-btn');
+        if (i % 10 === 0) { await t.hover('count-btn'); await t.text('count-btn'); await t.exists('count-btn'); await t.clickIfPresent('count-btn', { timeout: 200 }); await t.drag('from', 'to'); await t.type('name', 'x'); await t.box('to'); }
+      }
+      await cdp.send('HeapProfiler.collectGarbage'); // text nodes of the counter are garbage, not leaks: collect before counting
+      const nodes1 = (await cdp.send('Memory.getDOMCounters')).nodes;
+      must(created.size >= 200, `handles were created (${created.size})`);
+      must(disposed.size === created.size, `${created.size - disposed.size} of ${created.size} ElementHandles were never disposed`);
+      must(nodes1 - nodes0 < 50, `DOM nodes grew from ${nodes0} to ${nodes1} over 200 clicks`);
+      must((await t.state()).n >= 200, 'the clicks happened');
+    } finally { await browser.close(); }
   });
   await check('e2e: clickIfPresent handles optional elements (confirm modals) both ways', async () => {
     const r = await sh(['scripts/e2e.mjs', '--url', U, ...scen, '--out', `${OUT}/e2e`, 'optional-click']);
