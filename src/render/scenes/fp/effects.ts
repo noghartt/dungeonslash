@@ -6,7 +6,7 @@
  * (`add`, `aura`, `screen`), the layer samples each effect on the fight clock every composed frame and adds its
  * billboards, points and tinted lights to the stage, so a spell lights the walls it passes.
  */
-import type { DamageType, SpellId, StatusId } from '../../../data/ids';
+import type { DamageType, GoreLevel, SpellId, StatusId } from '../../../data/ids';
 import type { PixelBuffer } from '../../pixel/buffer';
 import { drawScreenFx, fxClip, fxForBlock, fxForDeath, fxForDodge, fxForHeal, fxForHit, fxForSpell, fxForStatus, fxFrame, type FxId } from '../../fp/fx/combat';
 import { fxAreaFrame } from '../../fp/fx/combat/field';
@@ -51,6 +51,9 @@ export interface ScreenEffect {
   strength: number;
 }
 
+/** Statuses whose aura is blood. */
+const BLOODY_STATUSES: ReadonlySet<StatusId> = new Set<StatusId>(['bleed']);
+
 const IMPROVISED: ReadonlySet<string> = new Set(['kick', 'punch', 'headbutt', 'stump_bash', 'bite', 'shoulder_charge']);
 
 /** The effect of a blow landing: by damage type, or the improvised attack that dealt it. */
@@ -76,6 +79,12 @@ export class EffectLayer {
   private screens: ScreenEffect[] = [];
   private readonly seen = new Set<string>();
   private serial = 1;
+  /**
+   * The player's gore setting. Every sample passes it to the fx layer (which then plays the dry variant of a
+   * bloody effect: a blow without spray, no dripping aura), and at `off` the hero's own bleeding is not painted
+   * on the edges of the view.
+   */
+  gore: GoreLevel = 'full';
 
   add(e: EffectSpec): void {
     this.playing.push({ ...e, seed: e.seed ?? this.serial++ * 7919 });
@@ -123,7 +132,7 @@ export class EffectLayer {
         keep.push(e);
         continue;
       }
-      const o = { seed: e.seed, ...(e.from ? { from: e.from } : {}), ...(e.scale !== undefined ? { scale: e.scale } : {}), ...(e.subject ? { subject: e.subject } : {}) };
+      const o = { gore: this.gore, seed: e.seed, ...(e.from ? { from: e.from } : {}), ...(e.scale !== undefined ? { scale: e.scale } : {}), ...(e.subject ? { subject: e.subject } : {}) };
       const f = e.spell
         ? spellAttackFrame(e.spell, t, { ...o, from: e.from ?? e.at, target: e.at, ...(e.area && e.area.length > 1 ? { targets: e.area } : {}) })
         : e.area && e.area.length > 0
@@ -138,7 +147,7 @@ export class EffectLayer {
     }
     this.playing = keep;
     for (const a of this.auras.values()) {
-      const f = fxFrame(a.id, tMs, a.at, { rank: a.rank });
+      const f = fxFrame(a.id, tMs, a.at, { rank: a.rank, gore: this.gore });
       if (!f) continue;
       for (const b of f.billboards) st.sprites.push(b);
       for (const p of f.points) st.points.push(p);
@@ -152,8 +161,9 @@ export class EffectLayer {
    */
   drawScreen(frame: PixelBuffer, tMs: number, statuses: readonly StatusId[] = []): void {
     for (const s of statuses) {
+      if (this.gore === 'off' && BLOODY_STATUSES.has(s)) continue;
       const id = fxForStatus(s).screen;
-      if (id) drawScreenFx(frame, id, tMs, 0.8);
+      if (id) drawScreenFx(frame, id, tMs, this.gore === 'reduced' && BLOODY_STATUSES.has(s) ? 0.4 : 0.8);
     }
     this.screens = this.screens.filter((s) => tMs - s.t0 < fxClip(s.id).ms);
     for (const s of this.screens) drawScreenFx(frame, s.id, tMs - s.t0, s.strength);

@@ -14,7 +14,7 @@ import { addHeroLight, applyMind, darknessEdges, edgePulse, mindSway } from './c
 import { EffectLayer, SPELL_IMPACT_MS, SPELL_RELEASE_MS, flightMs, hitEffect, spellEffect, statusEffect } from './effects';
 import { GAME_H, GAME_HORIZON, GAME_W, GameFrame, handOffset } from './frame';
 import { bodyLurch, drawHero, handPlace, heroAnimOf, heroClip, heroFrames, heroLookOf } from './hero';
-import { placeCamera, placeFog, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from './place';
+import { placeCamera, placeFog, placeGore, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from './place';
 import { creatureWarmSteps, creaturesOf, dungeonWarmSteps, heroWarmSteps, placeWarmSteps } from './warmup';
 
 function heroOf(origin: 'templar' | 'hunter' | 'occultist' | 'gravedigger' = 'templar'): Hero {
@@ -83,6 +83,21 @@ describe('places', () => {
     expect(placeMap(spec())).toBe(placeMap(spec()));
     expect(placeMap(spec({ dungeon: 'crimson_cathedral' }))).not.toBe(placeMap(spec()));
     expect(placeKey(spec({ opened: true }))).not.toBe(placeKey(spec()));
+  });
+
+  it('old blood in a place follows the gore setting', () => {
+    const cleared = spec({ cleared: true });
+    expect(placeGore(cleared)).toBeGreaterThan(0);
+    expect(placeGore(cleared, 'off')).toBe(0);
+    expect(placeGore(cleared, 'reduced')).toBeLessThan(placeGore(cleared, 'full'));
+    expect(placeGore(spec(), 'full')).toBe(0);
+    expect(placeGore(spec(), 'off', 1)).toBe(0);
+    const stained = (level: 'off' | 'full'): number => {
+      const floor = stagePlace(cleared, 60, 0, { goreLevel: level }).decals?.floor;
+      return floor ? floor.data.reduce((k, c) => k + (PAL.blood.includes(c) ? 1 : 0), 0) : 0;
+    };
+    expect(stained('full')).toBeGreaterThan(0);
+    expect(stained('off')).toBe(0);
   });
 
   it("the atlas's stand-in hero light is not in the stage (the scene adds the hero's own)", () => {
@@ -214,6 +229,21 @@ describe('the hero in first person', () => {
     // a prosthetic holds again
     hero.body.prosthetics.armR = 'hook_hand' as never;
     expect(heroLookOf(hero, [{ id: 'armR', condition: 'severed' }]).main).toBe('longsword');
+  });
+
+  it('which hand swings is the sim\'s grip rule (ADR 0024): a two-hander one-armed, a hook that cannot', () => {
+    const digger = heroOf('gravedigger');
+    // the shovel with the right arm gone: swung with the left alone
+    const oneArm = heroLookOf(digger, [{ id: 'armR', condition: 'severed' }]);
+    expect(oneArm.main).toBeNull();
+    expect(oneArm.off).toBe('gravedigger_shovel');
+    // a lone hook never swings a two-hander
+    digger.body.prosthetics.armL = 'hook_hand' as never;
+    const hook = heroLookOf(digger, [
+      { id: 'armR', condition: 'severed' },
+      { id: 'armL', condition: 'severed' },
+    ]);
+    expect([hook.main, hook.off]).toEqual([null, null]);
   });
 
   it('an oiled blade is an enchant', () => {
@@ -376,6 +406,39 @@ describe('effects', () => {
     expect(flightMs('ember_volley')).toBeGreaterThan(0);
     expect(spellEffect('consecrate').area).toBe('consecrate');
     expect(flightMs('consecrate')).toBe(0);
+  });
+
+  it('the gore setting reaches the fx layer: a dry blow at `off`, no blood on the edges of the view', () => {
+    const at = { x: 3, y: 3.5, z: 0.6 };
+    const sample = (gore: 'off' | 'reduced' | 'full') => {
+      const fx = new EffectLayer();
+      fx.gore = gore;
+      fx.add({ id: hitEffect('slash', false), at, t0: 0, seed: 5 });
+      const st = stagePlace(spec(), 60, 0);
+      const n = st.sprites.length;
+      fx.stage(st, 150);
+      return st.sprites.slice(n).map((b) => b.sprite.buf);
+    };
+    const wet = sample('full');
+    const dry = sample('off');
+    expect(wet.length).toBeGreaterThan(0);
+    expect(dry.length).toBeGreaterThan(0);
+    // not the same picture: the slash's spray is gone
+    expect(dry[0]!.data).not.toEqual(wet[0]!.data);
+    const blood = (bufs: PixelBuffer[]): number => bufs.reduce((k, b) => k + b.data.reduce((m, c) => m + (PAL.blood.includes(c) ? 1 : 0), 0), 0);
+    expect(blood(dry)).toBeLessThan(blood(wet));
+
+    const edges = (gore: 'off' | 'reduced' | 'full', statuses: ('bleed' | 'burn')[]): number => {
+      const fx = new EffectLayer();
+      fx.gore = gore;
+      const frame = new PixelBuffer(GAME_W, GAME_H).clear(PAL.stone[2]!);
+      fx.drawScreen(frame, 100, statuses);
+      return frame.data.reduce((k, c) => k + (c !== PAL.stone[2] ? 1 : 0), 0);
+    };
+    expect(edges('full', ['bleed'])).toBeGreaterThan(0);
+    expect(edges('off', ['bleed'])).toBe(0);
+    // what is not blood still shows
+    expect(edges('off', ['burn'])).toBeGreaterThan(0);
   });
 
   it('a spell plays as one sequence: gathering at the hand, crossing the hall, landing on the target', () => {

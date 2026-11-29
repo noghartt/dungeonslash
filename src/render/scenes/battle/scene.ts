@@ -232,6 +232,7 @@ export class BattleScene implements Scene, Stage {
     this.roomKey = key;
     this.place = place;
     this.goreLevel = s.gore;
+    this.effects.gore = s.gore;
     const map = placeMap(place);
     this.gore = new GoreWorld({ w: map.w, h: map.h }, (cx, cy) => isSolid(map, cx, cy), map.wallHeight, (place.seed ^ 0x51ed) >>> 0, { setting: s.gore });
     this.goreT = 0;
@@ -418,7 +419,7 @@ export class BattleScene implements Scene, Stage {
           if (this.heroDead && op.anim !== 'death') break;
           if (LOOPING.has(op.anim)) break;
           // @mech's limb-cliff hint rides on the action's `skillUsed` (kick, headbutt, bite, stump_bash, punch)
-          const used = batch.find((e) => e.type === 'skillUsed' && e.actor === op.actor) as (CombatEvent & { bodyAnim?: string }) | undefined;
+          const used = batch.find((e): e is Extract<CombatEvent, { type: 'skillUsed' }> => e.type === 'skillUsed' && e.actor === op.actor);
           const look = this.look;
           if (look) this.clip = { clip: heroClip(look, heroAnimOf(op.anim, used?.bodyAnim)), at: this.clock };
           if (op.anim === 'hit' || op.anim === 'stagger') this.hurtAt = this.t;
@@ -794,7 +795,7 @@ export class BattleScene implements Scene, Stage {
         // a status doing its work shows as its aura; a price paid is not a blow
         if (!at || e.source === 'cost' || e.source === 'overflow' || e.source === 'status') break;
         // @mech's improvised attacks land as what they are (a kick's dust, a bite)
-        const used = batch.find((b) => b.type === 'skillUsed' && b.actor === e.actor) as (CombatEvent & { bodyAnim?: string }) | undefined;
+        const used = batch.find((b): b is Extract<CombatEvent, { type: 'skillUsed' }> => b.type === 'skillUsed' && b.actor === e.actor);
         this.effect({ id: hitEffect(e.damageType, e.crit, used?.bodyAnim), at, scale: e.crit ? 1.25 : 1 });
         const a = this.actors.get(e.target);
         if (a && !a.dead && a.pose !== 'hit') this.pose(a, 'hit');
@@ -988,7 +989,7 @@ export class BattleScene implements Scene, Stage {
     this.litBy = meter;
     const look = this.look;
     const t0 = performance.now();
-    const st: FpStage = stagePlace(place, meter, this.t, look ? { heroColor: look.light.color } : {});
+    const st: FpStage = stagePlace(place, meter, this.t, { ...(look ? { heroColor: look.light.color } : {}), goreLevel: this.goreLevel });
     this.camera = st.camera;
     const t1 = performance.now();
 
@@ -997,7 +998,9 @@ export class BattleScene implements Scene, Stage {
     const me = view?.combatants.find((c) => c.kind === 'hero');
     const live = me ? { stress: me.stress, deathsDoor: me.deathsDoor } : null;
     const sway = mindSway(this.hero, live, this.t);
-    const lurch = bodyLurch(playing);
+    // a blow taken shakes the view; with screen shake off only the hands flinch
+    const lurched = bodyLurch(playing);
+    const lurch = playing?.clip.anim === 'hit' && !settings.peek().screenShake ? { view: [0, 0] as const, hands: lurched.hands } : lurched;
     const hands = look && !this.heroDead ? heroFrames(look, { tMs: this.t, light: meter, clip: playing }) : [];
     if (look) {
       addHeroLight(st, look, playing);

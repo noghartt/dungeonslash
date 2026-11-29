@@ -4,17 +4,32 @@
  * floor toward the eye and a red vignette closes in. Slow: the pool grows over seconds, the vignette breathes.
  * Reads the store only.
  */
+import { settings } from '../../../app/settings';
 import { gameStore } from '../../../app/store';
+import type { GoreLevel } from '../../../data/ids';
 import { bayer4 } from '../../pixel/dither';
 import { LIGHT } from '../../pixel/light';
 import { PAL } from '../../pixel/palette';
-import { isSolid, type FpLightEx } from '../../fp/core';
+import { isSolid, type FpCamera, type FpLightEx, type FpMap } from '../../fp/core';
 import { GoreWorld } from '../../fp/fx';
 import type { Scene, SceneContext } from '../../stage';
 import { GAME_H, GAME_W, gameFrame } from '../fp/frame';
-import { placeFog, placeMap, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
+import { placeFog, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
 
 const FRAME_MS = 1000 / 10;
+
+/**
+ * The hero's own blood on the flags: a pool spreading from under the cheek for ~6 s. The gore setting decides how
+ * much of it there is: none at `off` (the scene is the dark and the candle), a third at `reduced`.
+ */
+export function deathPool(map: FpMap, cam: Pick<FpCamera, 'x' | 'y'>, level: GoreLevel): GoreWorld | null {
+  if (level === 'off') return null;
+  const k = level === 'reduced' ? 0.35 : 1;
+  const gore = new GoreWorld({ w: map.w, h: map.h }, (cx, cy) => isSolid(map, cx, cy), map.wallHeight, 91, { setting: level });
+  gore.addDecal(0, { surface: 'floor', x: cam.x + 0.55, y: cam.y + 0.12, material: 'blood', amount: Math.round(1500 * k), durationMs: 6000, jitter: 5 });
+  if (level === 'full') gore.addDecal(400, { surface: 'floor', x: cam.x + 0.9, y: cam.y - 0.2, material: 'blood', amount: 500, durationMs: 4000, jitter: 7 });
+  return gore;
+}
 const BL = PAL.blood;
 
 export class DeathScene implements Scene {
@@ -22,6 +37,8 @@ export class DeathScene implements Scene {
   private step = -1;
   private place: PlaceSpec | null = null;
   private gore: GoreWorld | null = null;
+  /** the gore setting the pool was made for */
+  private pooled: GoreLevel | null = null;
 
   enter(_ctx: SceneContext): void {
     this.t = 0;
@@ -29,6 +46,7 @@ export class DeathScene implements Scene {
     const s = gameStore.get();
     this.place = s.run || s.hero ? placeOf(s, 'combat') : null;
     this.gore = null;
+    this.pooled = null;
   }
 
   exit(): void {
@@ -56,18 +74,16 @@ export class DeathScene implements Scene {
     const buf = frame.buf;
     const t = this.t;
     if (place) {
-      const st = stagePlace(place, 0, t);
+      const level = settings.peek().gore;
+      const st = stagePlace(place, 0, t, { goreLevel: level });
       // the eye is a hand's breadth above the flags, the head rolled to one side
       const cam = st.camera;
       st.camera = { ...cam, eye: 0.12, horizon: Math.round(GAME_H * 0.36), angle: cam.angle + 0.16 };
-      // the hero's own blood: a pool spreading from under the cheek, for ~6 s
-      const map = placeMap(place);
-      if (!this.gore) {
-        this.gore = new GoreWorld({ w: map.w, h: map.h }, (cx, cy) => isSolid(map, cx, cy), map.wallHeight, 91);
-        this.gore.addDecal(0, { surface: 'floor', x: cam.x + 0.55, y: cam.y + 0.12, material: 'blood', amount: 1500, durationMs: 6000, jitter: 5 });
-        this.gore.addDecal(400, { surface: 'floor', x: cam.x + 0.9, y: cam.y - 0.2, material: 'blood', amount: 500, durationMs: 4000, jitter: 7 });
+      if (this.pooled !== level) {
+        this.pooled = level;
+        this.gore = deathPool(st.map, cam, level);
       }
-      st.gore(this.gore.at(Math.min(t, 9000)));
+      if (this.gore) st.gore(this.gore.at(Math.min(t, 9000)));
       // one candle left, low, by the body
       const candle: FpLightEx = { x: cam.x + 1.1, y: cam.y + 0.5, z: 0.12, radius: 1.8, color: LIGHT.candle, intensity: 0.9, flicker: 0.3, seed: 77, falloff: 1.5 };
       st.lights.push(candle);

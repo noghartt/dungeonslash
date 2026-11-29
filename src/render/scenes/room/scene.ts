@@ -9,6 +9,7 @@
  * in between (ART_DIRECTION §7).
  */
 import { appEvents } from '../../../app/game';
+import { settings } from '../../../app/settings';
 import { gameStore } from '../../../app/store';
 import type { GameState, RunEvent } from '../../../sim/types';
 import { PAL } from '../../pixel/palette';
@@ -79,7 +80,7 @@ export class RoomScene implements Scene {
   private onRun(events: readonly RunEvent[]): void {
     for (const e of events) {
       if (e.type === 'damage' && e.damageType !== 'stress') this.hurtAt = this.t;
-      if (e.type === 'trapSprung' && !e.avoided) this.shakeUntil = this.t + SHAKE_MS;
+      if (e.type === 'trapSprung' && !e.avoided && settings.peek().screenShake) this.shakeUntil = this.t + SHAKE_MS;
       if (e.type === 'heal') this.healAt = this.t;
     }
     this.dirty = true;
@@ -142,7 +143,7 @@ export class RoomScene implements Scene {
     const light = run?.light ?? 60;
     const t = this.t;
     const look = this.look;
-    const st = stagePlace(place, light, t, look ? { heroColor: look.light.color } : {});
+    const st = stagePlace(place, light, t, { ...(look ? { heroColor: look.light.color } : {}), goreLevel: settings.peek().gore });
 
     // a creature that was a chest squats where the chest stood, waiting (its fight is the battle scene's)
     const d = run?.room?.detail;

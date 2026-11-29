@@ -30,5 +30,4 @@ Read these with `docs/GDD.md` and `docs/ARCHITECTURE.md` before changing code.
 | [0022](0022-sealed-slots-and-slipping-past.md) | Sealed slots, slipping past | accepted | Scroll slots beyond the stat are sealed, never displaced; a successful flee passes the room (no spoils, 10 stress). |
 | [0023](0023-balance-by-measurement.md) | Balance by measurement | accepted | Per-fight and per-expedition yardsticks read their bands from the docs; limbs, not numbers, were the cause; XP ×4; never stranded (burial kit). |
 | [0024](0024-the-limb-cliff.md) | The limb cliff | accepted | A disarmed hero punches, kicks, butts, bites and clubs with the stump; a free hand takes up a one-hander; armless creatures kick; elite/boss damage raised so the difficulty moves, not falls. |
-
 | [0025](0025-first-person-view.md) | First-person view adopted | accepted | The fp renderer at the stage's 640×360 with the catalog's focal length, Preact HUD unchanged on top, ranks as distances, scene↔art adapters, hero-owned light, loading screen with chunked warm-up. |

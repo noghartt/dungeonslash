@@ -8,7 +8,7 @@
  * and dungeon.
  */
 import { bossForDepth } from '../../../data/dungeons';
-import type { DungeonId, RoomType } from '../../../data/ids';
+import type { DungeonId, GoreLevel, RoomType } from '../../../data/ids';
 import type { GameState } from '../../../sim/types';
 import type { RGB } from '../../pixel/light';
 import type { FpCamera, FpFog, FpMap } from '../../fp/core';
@@ -76,8 +76,15 @@ export function placeKey(p: PlaceSpec): string {
 export interface PlaceOptions {
   /** colour of the light the hero carries (fixtures may answer it) */
   heroColor?: RGB;
-  /** how much old blood lies about, 0..1 */
+  /** how much old blood lies about, 0..1 (default: what the room's state says, see `placeGore`) */
   gore?: number;
+  /** the player's gore setting: `off` stages no blood at all, `reduced` half of it (default full) */
+  goreLevel?: GoreLevel;
+}
+
+/** The old blood a place is staged with, 0..1: a room where a fight was won is bloodied; the gore setting scales it. */
+export function placeGore(p: PlaceSpec, level: GoreLevel = 'full', amount: number = p.cleared ? 0.5 : 0): number {
+  return level === 'off' ? 0 : level === 'reduced' ? amount * 0.5 : amount;
 }
 
 const biomeOf = (d: DungeonId): PlaceBiome => ((PLACE_BIOMES as readonly string[]).includes(d) ? (d as PlaceBiome) : 'ossuary');
@@ -113,7 +120,7 @@ function atlasState(p: PlaceSpec, o: PlaceOptions): PlaceState {
     heroLight: false,
     combatLane: p.lane === true,
     ...(o.heroColor ? { heroColor: o.heroColor } : {}),
-    gore: o.gore ?? (p.cleared ? 0.5 : 0),
+    gore: placeGore(p, o.goreLevel, o.gore),
   };
 }
 

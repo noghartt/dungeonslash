@@ -8,6 +8,7 @@
  */
 import { findItemBase } from '../../../data/items';
 import type { BodyPartId, WeaponType } from '../../../data/ids';
+import { mainGrip, oneArmFor } from '../../../sim/combat';
 import type { Hero, ItemInstance, PartCondition } from '../../../sim/types';
 import type { PixelBuffer } from '../../pixel/buffer';
 import { LIGHT, type RGB } from '../../pixel/light';
@@ -77,18 +78,31 @@ const ENCHANT_LIGHT: Record<NonNullable<HeroLook['enchant']>, RGB> = { fire: [1.
  * store's hero is taken over).
  */
 export function heroLookOf(hero: Hero, live?: readonly { id: string; condition: PartCondition }[]): HeroLook {
+  // the limbs as presented by the fight, in a hero the sim's own grip rules can read
+  const body = live
+    ? { ...hero.body, parts: Object.fromEntries(Object.entries(hero.body.parts).map(([id, p]) => [id, { ...p, condition: live.find((x) => x.id === id)?.condition ?? p.condition }])) as Hero['body']['parts'] }
+    : hero.body;
+  const now: Hero = live ? { ...hero, body } : hero;
   const eq = hero.inventory.equipment;
-  const cond = (id: BodyPartId): PartCondition | undefined => live?.find((p) => p.id === id)?.condition ?? hero.body.parts[id]?.condition;
+  const cond = (id: BodyPartId): PartCondition | undefined => body.parts[id]?.condition;
   const armR = ruined(cond('armR')) && !hero.body.prosthetics.armR ? 'ruined' : 'ok';
   const armL = ruined(cond('armL')) && !hero.body.prosthetics.armL ? 'ruined' : 'ok';
   const mainItem = eq.mainHand ?? null;
   const offItem = eq.offHand ?? null;
   const twoHanded = mainItem ? findItemBase(mainItem.baseId)?.weapon?.hands === 2 : false;
-  // a two-hander needs both arms; a one-hander whose arm is ruined goes to the free left hand (sim: `off_hand`)
-  let main = armR === 'ok' && (!twoHanded || armL === 'ok') ? modelOf(mainItem) : null;
-  let off = armL === 'ok' && !twoHanded ? modelOf(offItem) : null;
-  if (!main && mainItem && !twoHanded && armR === 'ruined' && armL === 'ok' && !offItem) off = modelOf(mainItem);
-  if (twoHanded && main) off = null;
+  // which hand swings the weapon is the sim's rule (ADR 0024): as made, taken up by the off hand, a two-hander
+  // swung with the one arm left, or not at all
+  const grip = mainGrip(now);
+  const weapon = modelOf(mainItem);
+  let main: ViewModelId | null = null;
+  let off: ViewModelId | null = armL === 'ok' && !twoHanded ? modelOf(offItem) : null;
+  if (grip === 'main') main = weapon;
+  else if (grip === 'off') off = weapon;
+  else if (grip === 'oneArm') {
+    if (oneArmFor(now) === 'armL') off = weapon;
+    else main = weapon;
+  }
+  if (twoHanded && grip === 'main') off = null;
   const carried = [offItem, mainItem].map((i) => (i ? findItemBase(i.baseId) : undefined)).find((b) => b?.weapon?.type === 'lantern' || b?.weapon?.type === 'torch' || b?.light);
   const lantern = carried?.weapon?.type === 'lantern';
   const censer = carried?.id === 'holy_censer';
