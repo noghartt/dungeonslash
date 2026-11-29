@@ -13,6 +13,11 @@ class FakeContext implements SleepyContext {
   mute = false;
   /** the next request is refused: its promise rejects and the state stays */
   refuse = false;
+  /**
+   * as measured in Chrome with a real AudioContext: `suspend()` flips `state` to 'suspended' synchronously (the
+   * promise and the event follow), and after `resume()` the state stays 'suspended' until that resume settles
+   */
+  chrome = false;
 
   addEventListener(_type: 'statechange', listener: () => void): void {
     this.listeners.add(listener);
@@ -33,6 +38,7 @@ class FakeContext implements SleepyContext {
   }
   suspend(): Promise<void> {
     this.calls.push('suspend');
+    if (this.chrome && !this.refuse) this.state = 'suspended';
     return this.ask('suspended');
   }
   /** The browser gets round to the oldest pending request. */
@@ -148,6 +154,63 @@ describe('SleepControl', () => {
     expect(c.take()).toEqual(['resume']);
     c.flush();
     expect(c.state).toBe('running');
+  });
+
+  // THE race, as Chrome behaves (suspend() reads 'suspended' at once; a resume stays 'suspended' until it settles):
+  // show → resume() pending → hide sees 'suspended' and has nothing to suspend → the resume lands → it would play
+  // on in the background.
+  it('Chrome: hidden during a pending resume ends suspended (with the event, and with the promise alone)', async () => {
+    for (const mute of [false, true]) {
+      const c = new FakeContext();
+      c.chrome = true;
+      c.mute = mute;
+      c.state = 'running';
+      const sleep = new SleepControl();
+      sleep.attach(c);
+      void sleep.sleep();
+      expect(c.state).toBe('suspended'); // synchronously
+      c.flush();
+      await tick();
+      expect(c.take()).toEqual(['suspend']);
+      // shown: the resume is in flight, the state still reads 'suspended'
+      void sleep.wake();
+      expect(c.take()).toEqual(['resume']);
+      expect(c.state).toBe('suspended');
+      // hidden again: nothing to suspend by the look of it
+      void sleep.sleep();
+      expect(c.take()).toEqual([]);
+      // the resume lands on the hidden page
+      c.flush();
+      await tick();
+      expect(c.take(), `mute ${mute}`).toEqual(['suspend']);
+      expect(c.state, `mute ${mute}`).toBe('suspended');
+      c.flush();
+      await tick();
+      expect(c.take()).toEqual([]);
+      expect(sleep.sleeping).toBe(true);
+      // and shown for good: it sounds again
+      void sleep.wake();
+      c.flush();
+      await tick();
+      expect(c.state).toBe('running');
+    }
+  });
+
+  it('Chrome: shown during a pending suspend ends running', async () => {
+    const c = new FakeContext();
+    c.chrome = true;
+    c.state = 'running';
+    const sleep = new SleepControl();
+    sleep.attach(c);
+    void sleep.sleep();
+    void sleep.wake(); // the state already reads 'suspended': resumed at once
+    expect(c.take()).toEqual(['suspend', 'resume']);
+    c.flush(2);
+    await tick();
+    c.flush(2); // (a second resume asked when the suspend settled, if any: harmless)
+    await tick();
+    expect(c.state).toBe('running');
+    expect(c.take().every((call) => call === 'resume')).toBe(true);
   });
 
   // The same two races where the promise is the only news (no `statechange`), resolved by hand:
