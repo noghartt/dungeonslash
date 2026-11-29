@@ -77,6 +77,7 @@ try {
   table(['scenario', 'n', 'survived', 'reached boss', 'killed boss', 'depth 2', 'extracted from d2', 'rooms', 'deaths', 'band'], rows);
   console.log('');
   table(['scenario', 'origin', 'n', 'survived', 'killed boss'], results.flatMap((st) => Object.entries(st.byOrigin ?? {}).map(([o, v]) => [st.scenario, o, v.n, pct(v.n ? v.survived / v.n : 0, 0), pct(v.n ? v.killedBoss / v.n : 0, 0)])));
+  for (const st of results) if (st.underLevelledDeaths !== undefined) console.log(c.dim(`${st.scenario}: underLevelledDeaths ${st.underLevelledDeaths} (information only, not judged: #996)`));
   for (const st of results) console.log(c.dim(`${st.scenario}: causes ${JSON.stringify(st.deathCauses ?? {})} · rooms ${JSON.stringify(st.deathRooms ?? {})}`));
   writeFileSync(join(values.out, 'expeditions.json'), JSON.stringify({ seeds, seed0, policy, targetsSource: source, summary, warnings }, null, 2));
 } catch (e) {
