@@ -31,7 +31,7 @@ import { findAffix } from '../../../data/affixes';
 import { findItemBase, findRelic } from '../../../data/items';
 import { usableHands } from '../../../sim/body';
 import { beltLantern } from '../../../sim/items';
-import type { Body, Combatant, Hero, ItemInstance, StatusInstance } from '../../../sim/types';
+import type { Body, Combatant, Hero, ItemInstance, PartCondition, StatusInstance } from '../../../sim/types';
 import type { RGB } from '../../pixel/light';
 import type { RampName } from '../../pixel/palette';
 
@@ -78,7 +78,7 @@ export interface WeaponEnchant {
 }
 
 /** Decoration vocabulary a model may honour (unknown values fall back to the model's default). */
-export type Engraving = 'none' | 'fuller_lines' | 'script' | 'thorns' | 'runes' | 'scales' | 'eyes' | 'filigree' | 'skulls' | 'waves' | 'tally';
+export type Engraving = 'none' | 'fuller_lines' | 'script' | 'thorns' | 'runes' | 'scales' | 'eyes' | 'filigree' | 'skulls' | 'waves' | 'tally' | 'teeth' | 'veins' | 'cracks' | 'stars' | 'chains' | 'coins';
 
 /** Optional, additive hint on a RelicDef / ItemBaseDef (`visual: { glow, engraving, palette, gem }`) from data/items. */
 export interface ItemVisualHint {
@@ -86,6 +86,8 @@ export interface ItemVisualHint {
   engraving?: string;
   palette?: string | readonly string[];
   gem?: string;
+  /** one line for the artist (sim `ItemVisual.shape`) */
+  shape?: string;
   /** view model to use instead of the base's own (a whip on a spear base…) */
   model?: string;
 }
@@ -115,6 +117,8 @@ export interface ItemVisual {
   engraving: Engraving;
   /** ramp of the pommel / guard gem, when there is one */
   gem: RampName | null;
+  /** a unique's own ramps: [body metal / main material, fittings, accent] (null = the base's materials) */
+  palette: readonly RampName[] | null;
   /** rune sockets as fitted (null = empty socket, still drawn as a hollow) */
   sockets: readonly (RuneId | null)[];
   coating: OilId | null;
@@ -175,6 +179,10 @@ export interface HeroLightVisual {
   color: RGB;
   /** multiplies the light-meter radius of the hero light (1 = STYLE §5 `1.2 + 4.8·m` cells) */
   radiusMul: number;
+  /** radius in cells at a full light meter (6 × radiusMul; a glowing weapon alone: its element's radius) */
+  radius: number;
+  /** 0..1 */
+  intensity: number;
   flicker: number;
   /** burning (false at light meter 0 or without a source) */
   lit: boolean;
@@ -196,7 +204,7 @@ export interface MindVisual {
 }
 
 /** The improvised blunt attacks of a hero who cannot hold a weapon (sim: @mech). */
-export type ImprovisedAttack = 'punch' | 'stump_bash' | 'kick' | 'headbutt' | 'bite';
+export type ImprovisedAttack = 'punch' | 'stump_bash' | 'kick' | 'headbutt' | 'bite' | 'shoulder_charge';
 
 export interface HeroAppearance {
   origin: OriginId;
@@ -206,6 +214,8 @@ export interface HeroAppearance {
   /** equipped but not held because the arm is mangled / severed: drawn nowhere, listed for the UI */
   stowed: readonly ItemVisual[];
   twoHanded: boolean;
+  /** the off hand holds the MAIN-hand weapon (its own arm is ruined, the off slot was empty): attacks use the off arm */
+  offHandWield: boolean;
   arms: { main: ArmVisual; off: ArmVisual };
   legs: { left: LegVisual; right: LegVisual };
   light: HeroLightVisual;
@@ -222,6 +232,10 @@ export interface HeroAppearance {
 export interface AppearanceContext {
   /** the hero's combatant during a fight: its statuses and buffs are read on top of `hero.statuses` */
   combatant?: Pick<Combatant, 'statuses' | 'buffs' | 'hp' | 'maxHp'>;
+  /** live overrides for scenes that track the fight themselves (same meaning as the combatant's fields) */
+  parts?: readonly { id: string; condition: PartCondition }[];
+  statuses?: readonly (StatusId | StatusInstance)[];
+  buffs?: readonly (string | { name: string; bonus?: Combatant['buffs'][number]['bonus']; positive?: boolean })[];
   /** light meter 0..100 (default 100): at 0 nothing burns */
   light?: number;
   /** 0..1 fresh gore on the weapon from this fight (the scene counts kills / hits; the sim does not track it) */
@@ -262,7 +276,9 @@ const GLOW_WORD: Record<string, FpElement> = {
   void: 'void', occult: 'void', violet: 'void', eldritch: 'void', arcane: 'void',
   curse: 'curse', cursed: 'curse', shadow: 'curse',
 };
-const ENGRAVINGS: readonly Engraving[] = ['none', 'fuller_lines', 'script', 'thorns', 'runes', 'scales', 'eyes', 'filigree', 'skulls', 'waves', 'tally'];
+const ENGRAVINGS: readonly Engraving[] = ['none', 'fuller_lines', 'script', 'thorns', 'runes', 'scales', 'eyes', 'filigree', 'skulls', 'waves', 'tally', 'teeth', 'veins', 'cracks', 'stars', 'chains', 'coins'];
+/** data spellings (sim `VisualEngraving`) that differ from ours */
+const ENGRAVING_ALIAS: Record<string, Engraving> = { scripture: 'script' };
 const RAMPS: readonly RampName[] = ['stone', 'bone', 'blood', 'rust', 'flesh', 'gold', 'sick', 'violet', 'teal', 'steel'];
 
 const SLEEVE_BY_CHEST: Record<string, SleeveKind> = {
@@ -330,7 +346,8 @@ function enchantOf(item: ItemInstance, tags: readonly TagId[], hint: ItemVisualH
   if (item.coating && item.coating.fightsLeft > 0) claims.push({ element: OIL_ELEMENT[item.coating.oil], source: 'oil', intensity: 0.9 });
   for (const r of item.sockets ?? []) if (r) claims.push({ element: RUNE_ELEMENT[r], source: 'rune', intensity: 0.75 });
   const hinted = elementOfWord(hint?.glow);
-  if (hinted) claims.push({ element: hinted, source: 'relic', intensity: 0.85 });
+  // a unique's own glow is its identity: it outranks runes and affixes (a buff or an oil still shows on top)
+  if (hinted) claims.splice(claims.findIndex((c) => c.source !== 'buff' && c.source !== 'oil') >>> 0, 0, { element: hinted, source: 'relic', intensity: 0.85 });
   const baseTags = new Set<TagId>(findItemBase(item.baseId)?.tags ?? []);
   for (const [tag, el] of TAG_ELEMENT) {
     if (!tags.includes(tag)) continue;
@@ -345,6 +362,7 @@ function enchantOf(item: ItemInstance, tags: readonly TagId[], hint: ItemVisualH
 
 function engravingOf(item: ItemInstance, tags: readonly TagId[], hint: ItemVisualHint | null, seed: number): Engraving {
   const h = hint?.engraving?.toLowerCase();
+  if (h && ENGRAVING_ALIAS[h]) return ENGRAVING_ALIAS[h]!;
   if (h && (ENGRAVINGS as readonly string[]).includes(h)) return h as Engraving;
   if (item.rarity === 'common') return 'none';
   if (item.sockets?.some(Boolean)) return 'runes';
@@ -370,6 +388,13 @@ function gemOf(item: ItemInstance, tags: readonly TagId[], hint: ItemVisualHint 
   if (item.rarity === 'cursed') return 'violet';
   if (tags.includes('silver')) return 'teal';
   return item.rarity === 'relic' ? 'blood' : 'gold';
+}
+
+function paletteOf(hint: ItemVisualHint | null): RampName[] | null {
+  const p = hint?.palette;
+  if (!p) return null;
+  const list = (typeof p === 'string' ? [p] : [...p]).filter((r): r is RampName => (RAMPS as readonly string[]).includes(r));
+  return list.length ? list : null;
 }
 
 const WEAR_BY_RARITY: Record<Rarity, number> = { common: 0.55, magic: 0.3, rare: 0.15, cursed: 0.45, relic: 0 };
@@ -410,6 +435,7 @@ export function deriveItemVisual(item: ItemInstance, opts: { buffs?: readonly Fp
     bloodied: clamp01(blood),
     engraving: engravingOf(item, tags, hint, seed),
     gem: gemOf(item, tags, hint, enchant),
+    palette: paletteOf(hint),
     sockets: item.sockets ? [...item.sockets] : [],
     coating: item.coating && item.coating.fightsLeft > 0 ? item.coating.oil : null,
     enchant,
@@ -480,7 +506,7 @@ function mindVisual(hero: Hero, stress: number): MindVisual {
 
 function lightVisual(main: ItemVisual | null, off: ItemVisual | null, hungItem: ItemInstance | null, light: number): HeroLightVisual {
   const hung = hungItem ? deriveItemVisual(hungItem, { light }) : null;
-  const none: HeroLightVisual = { kind: 'none', item: null, baseId: null, relicId: null, hand: null, color: [1, 1, 1], radiusMul: 0, flicker: 0, lit: false };
+  const none: HeroLightVisual = { kind: 'none', item: null, baseId: null, relicId: null, hand: null, color: [1, 1, 1], radiusMul: 0, radius: 0, intensity: 0, flicker: 0, lit: false };
   const held = [off, main].find((v) => v && (v.weaponType === 'torch' || v.weaponType === 'lantern' || v.baseId === 'holy_censer'));
   const of = (kind: Exclude<LightSourceKind, 'none' | 'weapon'>, v: ItemVisual, hand: HeroLightVisual['hand']): HeroLightVisual => {
     const tint = elementOfWord(v.hint?.glow ?? undefined);
@@ -490,8 +516,10 @@ function lightVisual(main: ItemVisual | null, off: ItemVisual | null, hungItem: 
       baseId: v.baseId,
       relicId: v.relicId ?? null,
       hand,
-      color: tint ? ELEMENT_STYLE[tint].light : v.relicId === 'lantern_of_the_drowned_saint' ? [0.6, 1.0, 1.0] : LIGHT_COLOR[kind],
+      color: v.relicId === 'the_everburning_brand' ? [0.8, 0.95, 1.2] : tint ? ELEMENT_STYLE[tint].light : v.relicId === 'lantern_of_the_drowned_saint' ? [0.6, 1.0, 1.0] : LIGHT_COLOR[kind],
       radiusMul: kind === 'censer' ? 0.6 : kind === 'belt_lantern' ? 0.85 : 1,
+      radius: 6 * (kind === 'censer' ? 0.6 : kind === 'belt_lantern' ? 0.85 : 1),
+      intensity: light > 0 ? 1 : 0,
       flicker: kind === 'torch' ? 0.2 : kind === 'censer' ? 0.12 : 0.06,
       lit: light > 0,
     };
@@ -504,21 +532,22 @@ function lightVisual(main: ItemVisual | null, off: ItemVisual | null, hungItem: 
   const glowing = [main, off].find((v) => v?.enchant && v.enchant.intensity >= 0.5);
   if (glowing?.enchant) {
     const st = ELEMENT_STYLE[glowing.enchant.element];
-    return { kind: 'weapon', item: glowing, baseId: glowing.baseId, relicId: glowing.relicId, hand: glowing === main ? 'main' : 'off', color: st.light, radiusMul: 0.35 * glowing.enchant.intensity, flicker: st.flicker, lit: true };
+    return { kind: 'weapon', item: glowing, baseId: glowing.baseId, relicId: glowing.relicId, hand: glowing === main ? 'main' : 'off', color: st.light, radiusMul: 0.35 * glowing.enchant.intensity, radius: st.radius * glowing.enchant.intensity, intensity: 0.5 * glowing.enchant.intensity, flicker: st.flicker, lit: true };
   }
   return none;
 }
 
 /** Elements a fight buff / status lends to the weapon in hand (`hallowed` → holy, `frenzy` → blood, named buffs). */
-function buffElements(statuses: readonly StatusInstance[], buffs: Combatant['buffs'] | undefined): FpElement[] {
+function buffElements(statuses: readonly StatusInstance[], buffs: AppearanceContext['buffs']): FpElement[] {
   const out: FpElement[] = [];
   const add = (e: FpElement | undefined): void => {
     if (e && !out.includes(e)) out.push(e);
   };
   for (const b of buffs ?? []) {
-    if (!b.positive) continue;
-    for (const word of b.name.toLowerCase().split(/[^a-z]+/)) add(elementOfWord(word));
-    for (const m of b.bonus.modifiers ?? []) for (const d of m.when?.damageTypes ?? []) add(d === 'occult' ? 'void' : d === 'blight' ? 'poison' : elementOfWord(d));
+    const name = typeof b === 'string' ? b : b.name;
+    if (typeof b !== 'string' && b.positive === false) continue;
+    for (const word of name.toLowerCase().split(/[^a-z]+/)) add(elementOfWord(word));
+    if (typeof b !== 'string') for (const m of b.bonus?.modifiers ?? []) for (const d of m.when?.damageTypes ?? []) add(d === 'occult' ? 'void' : d === 'blight' ? 'poison' : elementOfWord(d));
   }
   for (const s of statuses) {
     if (s.status === 'hallowed') add('holy');
@@ -537,31 +566,53 @@ export function deriveHeroAppearance(hero: Hero, ctx: AppearanceContext = {}): H
   const light = ctx.light ?? 100;
   const eq = hero.inventory.equipment;
   const statuses: StatusInstance[] = [...hero.statuses];
-  for (const s of ctx.combatant?.statuses ?? []) if (!statuses.some((h) => h.status === s.status && h.part === s.part)) statuses.push(s);
-  const buffs = buffElements(statuses, ctx.combatant?.buffs);
-  const usable = usableHands(hero.body);
+  const live: StatusInstance[] = [...(ctx.combatant?.statuses ?? [])];
+  for (const s of ctx.statuses ?? []) live.push(typeof s === 'string' ? { status: s, duration: -1, stacks: 1, potency: 0 } : s);
+  for (const s of live) if (!statuses.some((h) => h.status === s.status && h.part === s.part)) statuses.push(s);
+  const buffs = buffElements(statuses, [...(ctx.combatant?.buffs ?? []), ...(ctx.buffs ?? [])]);
+  // live part conditions (a limb lost this very turn) on top of the hero's body
+  let body = hero.body;
+  if (ctx.parts?.length) {
+    body = { ...hero.body, parts: { ...hero.body.parts }, wounds: [...hero.body.wounds] };
+    for (const p of ctx.parts) {
+      const id = p.id as keyof Body['parts'];
+      const cur = body.parts[id];
+      if (!cur || cur.condition === p.condition) continue;
+      body.parts[id] = { ...cur, condition: p.condition, hp: p.condition === 'ok' ? cur.hp : 0 };
+      if (p.condition !== 'ok' && !body.wounds.some((w) => w.part === id && w.type === p.condition)) body.wounds.push({ id: `live:${id}`, type: p.condition, part: id, roomsUntreated: 0, treated: false });
+    }
+  }
+  const seen: Hero = body === hero.body ? hero : { ...hero, body };
+  const usable = usableHands(body);
 
   const mainItem = eq.mainHand ? deriveItemVisual(eq.mainHand, { buffs, bloodied: ctx.bloodied, light }) : null;
   const offItem = eq.offHand ? deriveItemVisual(eq.offHand, { light }) : null;
   const twoHandedItem = mainItem?.hands === 2;
-  const main = mainItem && (twoHandedItem ? usable.twoHanded : usable.mainHand) ? mainItem : null;
-  const off = offItem && usable.offHand && !(main && twoHandedItem) ? offItem : null;
+  let main = mainItem && (twoHandedItem ? usable.twoHanded : usable.mainHand) ? mainItem : null;
+  let off = offItem && usable.offHand && !(main && twoHandedItem) ? offItem : null;
+  // the off hand takes up a one-handed weapon the ruined main arm dropped (sim: `bodyAnim: 'off_hand'`)
+  let offHandWield = false;
+  if (!main && mainItem && !twoHandedItem && !offItem && usable.offHand) {
+    off = mainItem;
+    offHandWield = true;
+  }
   const stowed = [mainItem, offItem].filter((v): v is ItemVisual => !!v && v !== main && v !== off);
+  if (main && !usable.mainHand) main = null;
 
   const maxHp = ctx.combatant?.maxHp ?? ctx.maxHp;
-  const arms = { main: armVisual(hero, 'armR', usable.mainHand, statuses, maxHp), off: armVisual(hero, 'armL', usable.offHand, statuses, maxHp) };
-  const legs = { left: legVisual(hero, 'legL'), right: legVisual(hero, 'legR') };
+  const arms = { main: armVisual(seen, 'armR', usable.mainHand, statuses, maxHp), off: armVisual(seen, 'armL', usable.offHand, statuses, maxHp) };
+  const legs = { left: legVisual(seen, 'legL'), right: legVisual(seen, 'legR') };
 
-  const hpNow = ctx.combatant?.hp ?? Object.values(hero.body.parts).reduce((a, p) => a + p.hp, 0);
+  const hpNow = ctx.combatant?.hp ?? Object.values(body.parts).reduce((a, p) => a + p.hp, 0);
   const improvised: ImprovisedAttack[] = [];
   for (const a of [arms.off, arms.main]) {
     if (a.state === 'intact' || a.state === 'prosthetic') {
       if (!improvised.includes('punch')) improvised.push('punch');
-    } else if (a.state === 'stump' || a.state === 'stump_bandaged') {
-      if (!improvised.includes('stump_bash')) improvised.push('stump_bash');
-    }
+    } else if (!improvised.includes('stump_bash')) improvised.push('stump_bash');
   }
-  if (legs.left.state === 'intact' || legs.right.state === 'intact' || legs.left.state === 'prosthetic' || legs.right.state === 'prosthetic') improvised.push('kick');
+  const walks = (l: LegVisual): boolean => l.state === 'intact' || l.state === 'prosthetic';
+  if (walks(legs.left) || walks(legs.right)) improvised.push('kick');
+  if (walks(legs.left) && walks(legs.right)) improvised.push('shoulder_charge');
   improvised.push('headbutt', 'bite');
 
   return {
@@ -570,13 +621,23 @@ export function deriveHeroAppearance(hero: Hero, ctx: AppearanceContext = {}): H
     off,
     stowed,
     twoHanded: !!main && twoHandedItem,
+    offHandWield,
     arms,
     legs,
     light: lightVisual(main, off, beltLantern(eq), light),
     mind: mindVisual(hero, hero.mind.stress),
     statuses: [...new Set(statuses.map((s) => s.status))],
-    deathsDoor: hero.body.deathsDoor,
+    deathsDoor: body.deathsDoor,
     hp01: maxHp ? clamp01(hpNow / maxHp) : 1,
     improvised,
   };
 }
+
+/** The hero's carried light as the fp light model wants it, or null when nothing burns (integration seam). */
+export function heroLightOf(ap: HeroAppearance): { color: RGB; radius: number; intensity: number; flicker: number } | null {
+  const l = ap.light;
+  return l.lit && l.kind !== 'none' ? { color: l.color, radius: l.radius, intensity: l.intensity, flicker: l.flicker } : null;
+}
+
+/** Same type under a name that cannot be confused with the sim's data hint `ItemVisual`. */
+export type HeldItemVisual = ItemVisual;

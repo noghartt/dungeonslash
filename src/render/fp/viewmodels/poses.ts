@@ -88,6 +88,7 @@ export const VIEW_ANIM_IDS = [
   'kick',
   'headbutt',
   'bite',
+  'shoulder_charge',
   'raise_light',
   'death',
 ] as const;
@@ -130,6 +131,7 @@ export const VIEW_ANIMS: Record<ViewAnimId, ViewAnimInfo> = {
   kick: info(8, 2, 'body'),
   headbutt: info(8, 2, 'body'),
   bite: info(9, 3, 'body'),
+  shoulder_charge: info(8, 2, 'body'),
   raise_light: info(6, null, 'off'),
   death: info(12, null, 'both'),
 };
@@ -161,6 +163,8 @@ export interface FramePlan {
   boot?: { k: number; side: 1 | -1 };
   brow?: number;
   teeth?: number;
+  /** the shoulder driven in from the main-hand corner, 0..1 */
+  shoulder?: number;
   /** a strip of linen being wound round the other forearm, 0..1 */
   wrap?: number;
   /** a shower of blood drops from this side (stump bash) */
@@ -524,6 +528,18 @@ const bite: Clip = (c, f) => {
   return plan;
 };
 
+/** Head down, shoulder first: the whole view drives forward and the shoulder fills the corner. */
+const shoulderCharge: Clip = (c, f) => {
+  const plan = base(c);
+  const k = [0.3, 0.75, 1, 0.95, 0.6, 0.3, 0.1, 0][f] ?? 0;
+  plan.shoulder = k;
+  plan.main = nudge(c.main, [10 * k, -14 * k, -6 * k]);
+  plan.off = nudge(c.off, [4 * k, -5 * k, -5 * k]);
+  if (f === 2) plan.impact = true;
+  plan.camera = { dx: Math.round(-7 * k), dy: Math.round(6 * k), shake: f === 2 ? 5 : f === 3 ? 2 : 0 };
+  return plan;
+};
+
 const raiseLight: Clip = (c, f) => {
   const plan = base(c);
   const s = c.side;
@@ -578,6 +594,7 @@ export const CLIPS: Record<ViewAnimId, Clip> = {
   kick,
   headbutt,
   bite,
+  shoulder_charge: shoulderCharge,
   raise_light: raiseLight,
   death,
 };
@@ -622,3 +639,117 @@ export function attackAnimFor(ap: HeroAppearance, anim: SkillAnim, carry: Carry 
 }
 
 export const improvisedAnim = (a: ImprovisedAttack): ViewAnimId => a;
+
+// ---- integration seam: an action of the hero → the clip to play -------------------------------------------------------
+
+/** What the hero does, as the game scenes know it (combat events, item use). */
+export type HeroAction =
+  | { kind: 'attack'; skillId?: string; /** sim SkillAnim, or a body anim: punch | kick | headbutt | bite | stump_bash | shoulder_charge | off_hand */ anim?: string; limb?: string }
+  | { kind: 'cast'; spellId?: string }
+  | { kind: 'use_item'; itemBase?: string }
+  | { kind: 'heal' | 'defend' | 'dodge' | 'hit' | 'death' | 'reload' | 'idle' | 'walk' };
+
+export interface HeroClip {
+  anim: ViewAnimId;
+  /** which arm acts ('body' = boot / brow / jaws / shoulder; 'both' = both arms move) */
+  hand: 'main' | 'off' | 'body' | 'both';
+  ms: number;
+  /** when the blow lands / the projectile leaves, ms from the start (0 when the clip has no such moment) */
+  impactMs: number;
+  loop: boolean;
+  /** the thing held for the clip, if any (pass it on as `prop`) */
+  prop?: PropKind;
+}
+
+const BODY_ANIMS: readonly string[] = ['punch', 'kick', 'headbutt', 'bite', 'stump_bash', 'shoulder_charge'];
+const SKILL_ANIMS: readonly string[] = ['swing_light', 'swing_heavy', 'thrust', 'stab', 'shoot', 'throw', 'cast', 'guard', 'bite', 'claw', 'slam', 'breath', 'shriek', 'buff', 'use_item', 'flee'];
+/** weapon skills whose motion is not what their SkillAnim family says */
+const SKILL_CLIP: Record<string, ViewAnimId> = {
+  overhead_smash: 'smash',
+  skull_bash: 'smash',
+  crush: 'smash',
+  bury: 'smash',
+  dig_in: 'smash',
+  lunge: 'thrust',
+  thrust: 'thrust',
+  impale: 'thrust',
+  stab: 'thrust',
+  gouge_eye: 'thrust',
+  burn: 'thrust',
+  shield_bash: 'punch',
+  riposte_stance: 'parry',
+  brace: 'block',
+  point_blank: 'shoot',
+  shoot: 'shoot',
+};
+const PROP_OF_ITEM: Record<string, PropKind> = {
+  bandage: 'bandage',
+  tourniquet: 'bandage',
+  splint: 'bandage',
+  field_surgery_kit: 'bandage',
+  fire_bomb: 'bomb',
+  throwing_knives: 'knife',
+  antiseptic: 'flask',
+  holy_water: 'flask',
+  fire_oil: 'flask',
+  frost_resin: 'flask',
+};
+
+/**
+ * The clip for an action with what this hero holds and has left of their body.
+ * `carry` = how the acting arm's thing is carried (from `idlePoses`); pass the main-hand carry for attacks.
+ */
+export function heroClip(ap: HeroAppearance, action: HeroAction, carry?: Carry | 'empty' | 'stump'): HeroClip {
+  let anim: ViewAnimId = 'idle';
+  let hand: HeroClip['hand'] | undefined;
+  let prop: PropKind | undefined;
+  const c = carry ?? (ap.main ? 'blade' : ap.arms.main.state === 'stump' || ap.arms.main.state === 'stump_bandaged' ? 'stump' : 'empty');
+  switch (action.kind) {
+    case 'attack': {
+      const a = action.anim;
+      if (a && BODY_ANIMS.includes(a)) anim = a as ViewAnimId;
+      else if (action.skillId && BODY_ANIMS.includes(action.skillId)) anim = action.skillId as ViewAnimId;
+      else if (action.skillId && SKILL_CLIP[action.skillId]) anim = SKILL_CLIP[action.skillId]!;
+      else if (a && SKILL_ANIMS.includes(a)) anim = attackAnimFor(ap, a as SkillAnim, a === 'shoot' ? 'pistol' : c);
+      else anim = attackAnimFor(ap, 'swing_light', c);
+      if (a === 'off_hand' || ap.offHandWield) hand = 'off';
+      if (action.limb === 'armL' && VIEW_ANIMS[anim].hand !== 'body') hand = 'off';
+      if (action.limb === 'armR' && VIEW_ANIMS[anim].hand !== 'body') hand = 'main';
+      break;
+    }
+    case 'cast':
+      anim = 'cast';
+      break;
+    case 'use_item': {
+      const b = action.itemBase ?? '';
+      prop = PROP_OF_ITEM[b] ?? (b.startsWith('scroll_') || b.startsWith('tome_') || b === 'madmans_notes' ? 'scroll' : 'vial');
+      anim = prop === 'bandage' ? 'bandage' : prop === 'bomb' || prop === 'knife' ? 'throw' : prop === 'scroll' ? 'use_item' : 'drink';
+      break;
+    }
+    case 'heal':
+      anim = 'pray';
+      break;
+    case 'defend':
+      anim = 'block';
+      break;
+    case 'dodge':
+      anim = 'dodge';
+      break;
+    case 'hit':
+      anim = 'flinch';
+      break;
+    case 'death':
+      anim = 'death';
+      break;
+    case 'reload':
+      anim = 'reload';
+      break;
+    case 'walk':
+      anim = 'walk';
+      break;
+    default:
+      anim = 'idle';
+  }
+  const info = VIEW_ANIMS[anim];
+  return { anim, hand: hand ?? info.hand, ms: info.durationMs, impactMs: info.impactMs ?? 0, loop: info.loop, prop };
+}

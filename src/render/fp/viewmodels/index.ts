@@ -14,9 +14,9 @@ import { renderHeroView, type ViewModelFrame } from './view';
 
 export * from './appearance';
 export { MODELS, MODEL_IDS, modelFor, type Carry, type ModelSpec } from './models';
-export { CLIPS, IDLE, VIEW_ANIMS, VIEW_ANIM_IDS, VIEW_FPS, attackAnimFor, improvisedAnim, type AnimHand, type ArmPose, type PropKind, type ViewAnimId, type ViewAnimInfo } from './poses';
+export { CLIPS, IDLE, VIEW_ANIMS, VIEW_ANIM_IDS, VIEW_FPS, attackAnimFor, heroClip, improvisedAnim, type AnimHand, type ArmPose, type HeroAction, type HeroClip, type PropKind, type ViewAnimId, type ViewAnimInfo } from './poses';
 export { sampleAppearance, sampleItem, type SampleHero, type SampleItem } from './sample';
-export { actingSide, blitHeroView, idlePoses, renderHeroView, type HeroViewFrame, type HeroViewOptions, type ViewEmitter, type ViewLight, type ViewModelFrame } from './view';
+export { actingSide, blitHeroView, idlePoses, prewarmHeroView, renderHeroFrames, renderHeroView, type HeroViewFrame, type HeroViewOptions, type ViewEmitter, type ViewLight, type ViewModelFrame } from './view';
 
 export type Origin = OriginId;
 export const VIEWMODEL_IDS = ['longsword', 'gravedigger_shovel', 'flintlock_pistol', 'lantern', 'torch', 'grimoire_catalyst'] as const;

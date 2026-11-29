@@ -997,6 +997,20 @@ export function drawForearm(s: Solid, H: Mat, elbow: V3, look: ArmLook, cut = 1)
   return { end, dir };
 }
 
+/** A shoulder and upper arm in the sleeve's cloth / plate (shoulder charge): a thick tube with a rounded end. */
+export function drawUpperArm(s: Solid, from: V3, to: V3, look: ArmLook, radius: number): void {
+  const L = len(sub(to, from));
+  const sl = sleeveMaterial({ ...look, state: 'intact' }, L * 1.6);
+  const I: Mat = { r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
+  s.part();
+  s.tube(I, sl.m, [from, lerp3(from, to, 0.5), to], [radius * 0.95, radius, radius * 0.9], { seg: 16, capA: false, v0: L * 0.6 });
+  if (look.sleeve === 'plate' || look.sleeve === 'mail' || look.sleeve === 'tabard') {
+    // a pauldron's rolled edge
+    s.part();
+    s.tube(I, mat(RAMP.steel, { spec: 14 }), [lerp3(from, to, 0.42), lerp3(from, to, 0.5)], [radius * 1.08, radius * 1.1], { seg: 16, capA: false, capB: false });
+  }
+}
+
 /** The raw or dressed end of a severed forearm at `end`, pointing along `dir`. */
 export function drawStump(s: Solid, end: V3, dir: V3, look: ArmLook, tMs = 0): void {
   const dressed = look.state === 'stump_bandaged';

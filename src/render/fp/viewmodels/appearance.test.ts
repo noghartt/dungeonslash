@@ -54,7 +54,27 @@ describe('deriveHeroAppearance', () => {
     h.body.wounds.find((w) => w.type === 'severed')!.treated = true;
     expect(deriveHeroAppearance(h).arms.main.state).toBe('stump_bandaged');
     severLimb(h.body, 'armL', ctx);
-    expect(deriveHeroAppearance(h).improvised).toEqual(['stump_bash', 'kick', 'headbutt', 'bite']);
+    expect(deriveHeroAppearance(h).improvised).toEqual(['stump_bash', 'kick', 'shoulder_charge', 'headbutt', 'bite']);
+  });
+
+  it('the off hand takes up a one-handed weapon the ruined main arm dropped', () => {
+    const { hero: h, ctx } = hero('templar');
+    h.inventory.equipment.offHand = null;
+    severLimb(h.body, 'armR', ctx);
+    const a = deriveHeroAppearance(h);
+    expect(a.offHandWield).toBe(true);
+    expect(a.off?.baseId).toBe('longsword');
+    expect(a.main).toBeNull();
+  });
+
+  it('accepts live fight state: parts, status ids, buff names', () => {
+    const { hero: h } = hero('hunter');
+    const a = deriveHeroAppearance(h, { parts: [{ id: 'armL', condition: 'severed' }], statuses: ['burn'], buffs: ['Fire Oil'] });
+    expect(a.arms.off.state).toBe('stump');
+    expect(a.off).toBeNull();
+    expect(a.arms.main.afflictedBy).toContain('fire');
+    expect(a.main?.enchant).toMatchObject({ element: 'fire', source: 'buff' });
+    expect(h.body.parts.armL.condition).toBe('ok');
   });
 
   it('mind passes through with a tremor', () => {

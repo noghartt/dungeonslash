@@ -325,6 +325,57 @@ export function engraving(kind: Engraving, u: number, v: number, half: number, p
       if (hash3(Math.floor(i / 6), 1, seed) % 4 === 0) return 0;
       return fv < Math.max(one * 1.1, 0.12) && Math.abs(u) < half * 0.8 ? 1 : 0;
     }
+    case 'teeth': {
+      // two rows of fangs meshing along the band
+      const fv = rep(v, 1.1) / 1.1;
+      const tri = half * (1 - Math.abs(fv - 0.5) * 2);
+      if (Math.abs(u) < Math.max(one, 0.06)) return 1;
+      return (Math.floor(v / 1.1) & 1 ? u > 0 && u < tri : u < 0 && -u < tri) ? 2 : 0;
+    }
+    case 'veins': {
+      const s = Math.sin(v * 0.9 + seed) * half * 0.45 + Math.sin(v * 2.3 + seed * 1.7) * half * 0.2;
+      if (line(u - s, 0.05, px)) return 2;
+      const k = rep(v, 2.3);
+      const side = hash3(Math.floor(v / 2.3), 4, seed) & 1 ? 1 : -1;
+      return k < 1.3 && line((u - s) * side - k * 0.6, 0.04, px) && (u - s) * side > 0 ? 1 : 0;
+    }
+    case 'cracks': {
+      const i = Math.floor(v / 1.4);
+      const a = (noise3(i, 11, seed) - 0.5) * half * 1.5;
+      const b = (noise3(i + 1, 11, seed) - 0.5) * half * 1.5;
+      const f = rep(v, 1.4) / 1.4;
+      if (line(u - (a + (b - a) * f), 0.05, px)) return 1;
+      return hash3(i, 12, seed) % 3 === 0 && line(u - a - (f - 0.2) * half * (hash3(i, 13, seed) & 1 ? 1.6 : -1.6), 0.04, px) && f > 0.2 && f < 0.7 ? 1 : 0;
+    }
+    case 'stars': {
+      const cell = 2.2;
+      const i = Math.floor(v / cell);
+      const h = hash3(i, 21, seed);
+      const cu = ((h % 100) / 100 - 0.5) * half * 1.3;
+      const cv = (i + 0.3 + ((h >>> 8) % 40) / 100) * cell;
+      const du = Math.abs(u - cu);
+      const dv = Math.abs(v - cv);
+      const arm = (h >>> 16) % 3 === 0 ? 0.55 : 0.3;
+      if (du < Math.max(one, 0.07) && dv < Math.max(one, 0.07)) return 2;
+      if ((du < Math.max(one * 0.6, 0.04) && dv < arm) || (dv < Math.max(one * 0.6, 0.04) && du < arm)) return 2;
+      return hash3(Math.floor(u * 3), Math.floor(v * 3), seed + 5) % 41 === 0 ? 1 : 0;
+    }
+    case 'chains': {
+      const pitch = 1.5;
+      const k = Math.floor(v / pitch);
+      const fv = rep(v, pitch) / pitch - 0.5;
+      if (k & 1) return Math.abs(u) < Math.max(one, half * 0.14) && Math.abs(fv) < 0.6 ? 1 : 0;
+      const rr = Math.hypot(u / (half * 0.62), fv / 0.62);
+      return rr < 1 && rr > 0.5 ? 2 : 0;
+    }
+    case 'coins': {
+      const cell = 2.6;
+      const fv = rep(v, cell) - cell / 2;
+      const d = Math.hypot(u, fv);
+      const R = Math.min(half * 0.85, 1.05);
+      if (line(d - R, 0.06, px)) return 2;
+      return d < R && Math.abs(u) < Math.max(one, R * 0.14) && Math.abs(fv) < R * 0.55 ? 1 : 0;
+    }
   }
   return 0;
 }
