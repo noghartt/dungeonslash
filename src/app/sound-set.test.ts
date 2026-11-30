@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryStorage } from '../core/save';
 import { defaultSettings } from '../sim/defaults';
 import { audio, audioState, connectAudio } from './audio-port';
-import type { AudioPort } from './audio-port';
 import {
   SETTINGS_KEY,
   chooseSoundSet,
