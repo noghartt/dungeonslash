@@ -1,0 +1,84 @@
+{
+ "id": "boss_roar",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A huge demonic beast roaring, deep and terrifying.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+ "family": "front",
+ "gain": 0.889,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/boss_roar/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -8.4
+  },
+  {
+   "file": "assets/v2/audio/sfx/boss_roar/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -10.1
+  },
+  {
+   "file": "assets/v2/audio/sfx/boss_roar/3.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -8.4
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A huge demonic beast roaring, deep and terrifying. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+   "duration_seconds": 2.0,
+   "prompt_influence": 0.6,
+   "request_id": "1ee8c237476b73b14391ebc855de59f7",
+   "credits": 22,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "A huge demonic beast roaring, deep and terrifying. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+   "duration_seconds": 2.0,
+   "prompt_influence": 0.6,
+   "request_id": "860b51948dbc4dde1bbd81bd74782911",
+   "credits": 22,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "A huge demonic beast roaring, deep and terrifying. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+   "duration_seconds": 2.0,
+   "prompt_influence": 0.6,
+   "request_id": "1b283a96a41ffa725c5400b1e95ab6d6",
+   "credits": 22,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "A huge demonic beast roaring, deep and terrifying. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+   "duration_seconds": 2.0,
+   "prompt_influence": 0.6,
+   "request_id": "95fcde632be71f158812a231271e1b15",
+   "credits": 22,
+   "status": "rejected: outlier of the set (mean feature distance 2.02 vs kept 1.61)"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 88
+}

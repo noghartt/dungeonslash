@@ -1,0 +1,84 @@
+{
+ "id": "item_pickup",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "Picking up an item: a quick cloth rustle and a small metallic clink.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "foley",
+ "gain": 0.886,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/item_pickup/1.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -11.6
+  },
+  {
+   "file": "assets/v2/audio/sfx/item_pickup/2.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -13.0
+  },
+  {
+   "file": "assets/v2/audio/sfx/item_pickup/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -14.2
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "Picking up an item: a quick cloth rustle and a small metallic clink. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "request_id": "f189e3a8308c8eea743243f1b3e1ea62",
+   "credits": 7,
+   "status": "rejected: outlier of the set (mean feature distance 2.39 vs kept 1.91)"
+  },
+  {
+   "take": 2,
+   "prompt": "Picking up an item: a quick cloth rustle and a small metallic clink. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "request_id": "1f73b2bbb77fdf77373b5569e4a8c391",
+   "credits": 7,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "Picking up an item: a quick cloth rustle and a small metallic clink. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "request_id": "16d5337b37cf120c3681dd960c8517ab",
+   "credits": 7,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "Picking up an item: a quick cloth rustle and a small metallic clink. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "request_id": "ae442b1fcda9867f9370553c30f4f90e",
+   "credits": 7,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 28
+}

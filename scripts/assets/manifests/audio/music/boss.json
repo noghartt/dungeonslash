@@ -1,0 +1,373 @@
+{
+ "id": "boss",
+ "class": "music",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs music API",
+ "model": "music_v2_5",
+ "ai_content": "Generated with the ElevenLabs music model (music_v2_5) from a composition plan; looped with an ElevenLabs inpainting pass; edited (splice, crossfades, loudness) by our scripts.",
+ "plan": {
+  "bpm": 156,
+  "key": "C minor",
+  "meter": "4/4",
+  "loop_from": 1,
+  "chunks": [
+   {
+    "name": "The beast wakes",
+    "ms": 5000,
+    "styles": [
+     "massive pipe-organ stab chords",
+     "timpani roll on the noise channel",
+     "156 BPM",
+     "C minor",
+     "heavy chiptune boss battle"
+    ]
+   },
+   {
+    "name": "Onslaught",
+    "ms": 24000,
+    "styles": [
+     "heavy fast chiptune boss battle theme",
+     "pipe-organ stabs on the offbeats",
+     "gritty pulse-wave lead",
+     "double-time noise-channel drums",
+     "choir 'ahh' accents",
+     "156 BPM",
+     "C minor"
+    ]
+   },
+   {
+    "name": "Dread",
+    "ms": 20000,
+    "styles": [
+     "half-time breakdown",
+     "low organ pedal",
+     "bell tolls",
+     "menace",
+     "156 BPM"
+    ]
+   },
+   {
+    "name": "Onslaught return",
+    "ms": 20000,
+    "styles": [
+     "boss theme again, full force",
+     "organ stabs",
+     "156 BPM"
+    ]
+   },
+   {
+    "name": "Turnaround",
+    "ms": 6000,
+    "styles": [
+     "drum fill and organ stab leading back",
+     "156 BPM"
+    ]
+   }
+  ]
+ },
+ "composition_plan_sent": {
+  "chunks": [
+   {
+    "text": "[The beast wakes]",
+    "duration_ms": 5000,
+    "positive_styles": [
+     "16-bit console chiptune video game soundtrack",
+     "retro sound chip: square and pulse wave leads, triangle wave bass, noise channel percussion",
+     "low-fi sampled pipe organ and sampled choir pad like an early 90s console",
+     "gothic horror",
+     "dark and melodic",
+     "minor key",
+     "instrumental",
+     "seamless loop-friendly game music",
+     "massive pipe-organ stab chords",
+     "timpani roll on the noise channel",
+     "156 BPM",
+     "C minor",
+     "heavy chiptune boss battle"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Onslaught]",
+    "duration_ms": 24000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "heavy fast chiptune boss battle theme",
+     "pipe-organ stabs on the offbeats",
+     "gritty pulse-wave lead",
+     "double-time noise-channel drums",
+     "choir 'ahh' accents",
+     "156 BPM",
+     "C minor"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Dread]",
+    "duration_ms": 20000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "half-time breakdown",
+     "low organ pedal",
+     "bell tolls",
+     "menace",
+     "156 BPM"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Onslaught return]",
+    "duration_ms": 20000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "boss theme again, full force",
+     "organ stabs",
+     "156 BPM"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Turnaround]",
+    "duration_ms": 6000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "drum fill and organ stab leading back",
+     "156 BPM"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   }
+  ]
+ },
+ "shipped": {
+  "take": 2,
+  "file": "assets/v2/audio/music/boss.ogg",
+  "loopStart": 7.991,
+  "seconds": 77.1125,
+  "loop_seconds": 69.121,
+  "bpm": 156.162,
+  "lufs": -15.99,
+  "true_peak_db": -4.86,
+  "gain": 1.0,
+  "why": "156 bpm exactly as planned, hard drum grid, a half-time break; t3 drifts to 155 bpm",
+  "seam_decoded": {
+   "step": 0.02399,
+   "step_p99": 0.08063,
+   "rms_before_db": -22.46,
+   "rms_after_db": -21.16,
+   "flux_at_seam": 226.62,
+   "flux_p99": 296.07,
+   "flux_median": 65.34
+  }
+ },
+ "takes": [
+  {
+   "take": 1,
+   "seed": 1006,
+   "conditioning": "qSgneQTXL9rBdIFxVr5m:14000:40000:low",
+   "song_id": "parp7VvGQa2oCsmNkjEJ",
+   "request_id": "7a9294f2f7952dbbf8ca3595644bb928",
+   "credits": 1031,
+   "seconds": 75.0,
+   "status": "rejected (raw only)",
+   "loop_pass": null,
+   "built": null
+  },
+  {
+   "take": 2,
+   "seed": 2006,
+   "conditioning": null,
+   "song_id": "8VM5IhbphGA6iUvGeS2F",
+   "request_id": "8fa73bc642baa5e60d60f88b4018cc22",
+   "credits": 1031,
+   "seconds": 75.0,
+   "status": "shipped",
+   "loop_pass": {
+    "request_id": "6ad8fd65fc2a12ea2c1e810629239709",
+    "credits": 239,
+    "glue_ms": 5379,
+    "kept_ranges_ms": [
+     {
+      "start_ms": 62771,
+      "end_ms": 68771
+     },
+     {
+      "start_ms": 4991,
+      "end_ms": 10991
+     }
+    ],
+    "bpm": 156.162,
+    "beats_body": 166,
+    "glue_beats": 14
+   },
+   "built": {
+    "seconds": 77.1125,
+    "loopStart": 7.991,
+    "loop_seconds": 69.121,
+    "lufs": -15.99,
+    "true_peak_db": -4.86,
+    "gain_db": -5.25,
+    "seam_decoded": {
+     "step": 0.02399,
+     "step_p99": 0.08063,
+     "rms_before_db": -22.46,
+     "rms_after_db": -21.16,
+     "flux_at_seam": 226.62,
+     "flux_p99": 296.07,
+     "flux_median": 65.34
+    }
+   }
+  },
+  {
+   "take": 3,
+   "seed": 3006,
+   "conditioning": null,
+   "song_id": "8Ab0wWnheRyqLEz0oteY",
+   "request_id": "794b9cac55dccd7d81313f436cbafe9d",
+   "credits": 1031,
+   "seconds": 75.0,
+   "status": "alternate (looped, local only)",
+   "loop_pass": {
+    "request_id": "37a3ac6bde943e0acfb2c9f33cbf6182",
+    "credits": 245,
+    "glue_ms": 5814,
+    "kept_ranges_ms": [
+     {
+      "start_ms": 62922,
+      "end_ms": 68922
+     },
+     {
+      "start_ms": 4973,
+      "end_ms": 10973
+     }
+    ],
+    "bpm": 154.811,
+    "beats_body": 165,
+    "glue_beats": 15
+   },
+   "built": {
+    "seconds": 77.7335,
+    "loopStart": 7.973,
+    "loop_seconds": 69.76,
+    "lufs": -15.99,
+    "true_peak_db": -5.68,
+    "gain_db": -5.63,
+    "seam_decoded": {
+     "step": 0.01245,
+     "step_p99": 0.03483,
+     "rms_before_db": -19.95,
+     "rms_after_db": -22.19,
+     "flux_at_seam": 94.27,
+     "flux_p99": 240.81,
+     "flux_median": 45.87
+    }
+   }
+  }
+ ],
+ "processing": {
+  "chain": "loop pass splice (ElevenLabs inpainting: [tail kept] + [glue generated] + [loop start kept]), 240 ms equal-power splice crossfade, 120 ms equal-power seam crossfade baked into the end, gain to -16 LUFS integrated (true peak <= -1 dBTP), Ogg Opus stereo 48 kHz 112 kb/s",
+  "tool": "scripts/assets/audio/loop.py"
+ },
+ "credits_total": 3577
+}

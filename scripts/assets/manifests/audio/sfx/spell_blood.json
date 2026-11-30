@@ -1,0 +1,84 @@
+{
+ "id": "spell_blood",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A blood magic spell: a wet pulsing gush of blood and a dark whoosh.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "spell",
+ "gain": 1.0,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/spell_blood/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -11.3
+  },
+  {
+   "file": "assets/v2/audio/sfx/spell_blood/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -12.8
+  },
+  {
+   "file": "assets/v2/audio/sfx/spell_blood/3.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -16.8
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A blood magic spell: a wet pulsing gush of blood and a dark whoosh. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.2,
+   "prompt_influence": 0.6,
+   "request_id": "f5db7c958c9b8994ae4f8939f0e976bb",
+   "credits": 13,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "A blood magic spell: a wet pulsing gush of blood and a dark whoosh. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.2,
+   "prompt_influence": 0.6,
+   "request_id": "ba26b3df5a064a86c4436a8d1a233056",
+   "credits": 13,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "A blood magic spell: a wet pulsing gush of blood and a dark whoosh. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.2,
+   "prompt_influence": 0.6,
+   "request_id": "14f01bb0006f7c8f63ee6f4eba405f88",
+   "credits": 13,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "A blood magic spell: a wet pulsing gush of blood and a dark whoosh. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.2,
+   "prompt_influence": 0.6,
+   "request_id": "70a1040d4fac886cce48570f8d1f86d9",
+   "credits": 13,
+   "status": "rejected: outlier of the set (mean feature distance 1.90 vs kept 1.77)"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 52
+}

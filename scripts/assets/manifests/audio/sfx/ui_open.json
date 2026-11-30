@@ -1,0 +1,102 @@
+{
+ "id": "ui_open",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A menu window opening: a quick two-note rising chiptune blip, bright and clean.",
+ "style_suffix": "Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
+ "family": "ui",
+ "gain": 0.387,
+ "loop": false,
+ "why": "takes 1-2 are noise flutters, 3 a single low ping (old prompt asked for a parchment flutter); 4-6 are clean rising blips",
+ "note": "re-rolled takes 4-6: takes 1-2 were noise flutters (old prompt asked for a parchment flutter)",
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/ui_open/1.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -10.2
+  },
+  {
+   "file": "assets/v2/audio/sfx/ui_open/2.ogg",
+   "from_take": 5,
+   "layers": null,
+   "level_db": -9.8
+  },
+  {
+   "file": "assets/v2/audio/sfx/ui_open/3.ogg",
+   "from_take": 6,
+   "layers": null,
+   "level_db": -12.2
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A menu window opening: a two-note rising blip with a soft parchment flutter. Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.7,
+   "request_id": "ee2a2951dd53c6e517d256a554357048",
+   "credits": 7,
+   "status": "rejected: manual: takes 1-2 are noise flutters, 3 a single low ping (old prompt asked for a parchment flutter); 4-6 are clean rising blips"
+  },
+  {
+   "take": 2,
+   "prompt": "A menu window opening: a two-note rising blip with a soft parchment flutter. Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.7,
+   "request_id": "62ef9fd5ca7c3a8593dc3ec643fcc40f",
+   "credits": 7,
+   "status": "rejected: manual: takes 1-2 are noise flutters, 3 a single low ping (old prompt asked for a parchment flutter); 4-6 are clean rising blips"
+  },
+  {
+   "take": 3,
+   "prompt": "A menu window opening: a two-note rising blip with a soft parchment flutter. Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.7,
+   "request_id": "97da55b39c412108b194f9e855fc2754",
+   "credits": 7,
+   "status": "rejected: manual: takes 1-2 are noise flutters, 3 a single low ping (old prompt asked for a parchment flutter); 4-6 are clean rising blips"
+  },
+  {
+   "take": 4,
+   "prompt": "A menu window opening: a quick two-note rising chiptune blip, bright and clean. Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.7,
+   "request_id": "3075013f97c30d7fc7d077258c101a60",
+   "credits": 7,
+   "status": "kept"
+  },
+  {
+   "take": 5,
+   "prompt": "A menu window opening: a quick two-note rising chiptune blip, bright and clean. Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.7,
+   "request_id": "d95362a3128217952c9d8034373e6c6e",
+   "credits": 7,
+   "status": "kept"
+  },
+  {
+   "take": 6,
+   "prompt": "A menu window opening: a quick two-note rising chiptune blip, bright and clean. Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.7,
+   "request_id": "8842819525db450400e53de106c1a1a4",
+   "credits": 7,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 42
+}

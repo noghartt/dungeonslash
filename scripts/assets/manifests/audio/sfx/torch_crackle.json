@@ -1,0 +1,84 @@
+{
+ "id": "torch_crackle",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "Torch flames crackling and popping.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "foley",
+ "gain": 0.701,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/torch_crackle/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -11.7
+  },
+  {
+   "file": "assets/v2/audio/sfx/torch_crackle/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -10.6
+  },
+  {
+   "file": "assets/v2/audio/sfx/torch_crackle/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -10.4
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "Torch flames crackling and popping. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "04d584ce142fb81e7389776c52bbc8bb",
+   "credits": 11,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "Torch flames crackling and popping. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "ffc029866eb5b21adad487b10bfe88af",
+   "credits": 11,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "Torch flames crackling and popping. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "935643566b6d685da2a7608043196b43",
+   "credits": 11,
+   "status": "rejected: outlier of the set (mean feature distance 1.61 vs kept 1.28)"
+  },
+  {
+   "take": 4,
+   "prompt": "Torch flames crackling and popping. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "2468c869edbb9ead34e99bd03b22ef2c",
+   "credits": 11,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 44
+}

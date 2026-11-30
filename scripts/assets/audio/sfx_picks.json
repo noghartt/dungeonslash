@@ -1,0 +1,1079 @@
+{
+ "ui_click": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {},
+  "why": "all candidates kept"
+ },
+ "ui_hover": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {},
+  "why": "all candidates kept"
+ },
+ "ui_open": {
+  "keep": [
+   4,
+   5,
+   6
+  ],
+  "rejected": {
+   "1": "manual: takes 1-2 are noise flutters, 3 a single low ping (old prompt asked for a parchment flutter); 4-6 are clean rising blips",
+   "2": "manual: takes 1-2 are noise flutters, 3 a single low ping (old prompt asked for a parchment flutter); 4-6 are clean rising blips",
+   "3": "manual: takes 1-2 are noise flutters, 3 a single low ping (old prompt asked for a parchment flutter); 4-6 are clean rising blips"
+  },
+  "why": "takes 1-2 are noise flutters, 3 a single low ping (old prompt asked for a parchment flutter); 4-6 are clean rising blips"
+ },
+ "ui_close": {
+  "keep": [
+   4,
+   5,
+   6
+  ],
+  "rejected": {
+   "1": "manual: takes 1-3 noisy clicks from the old prompt; 4-6 clean blips",
+   "2": "manual: takes 1-3 noisy clicks from the old prompt; 4-6 clean blips",
+   "3": "manual: takes 1-3 noisy clicks from the old prompt; 4-6 clean blips"
+  },
+  "why": "takes 1-3 noisy clicks from the old prompt; 4-6 clean blips"
+ },
+ "ui_error": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {},
+  "why": "all candidates kept"
+ },
+ "item_pickup": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "outlier of the set (mean feature distance 2.39 vs kept 1.91)"
+  },
+  "scores": {
+   "1": 2.39,
+   "2": 1.84,
+   "3": 2.22,
+   "4": 1.68
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "item_drop": {
+  "keep": [
+   1,
+   3,
+   4
+  ],
+  "rejected": {
+   "2": "outlier of the set (mean feature distance 2.19 vs kept 1.58)"
+  },
+  "scores": {
+   "1": 1.53,
+   "2": 2.19,
+   "3": 1.54,
+   "4": 1.65
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "item_rotate": {
+  "keep": [
+   1,
+   3,
+   4
+  ],
+  "rejected": {
+   "2": "outlier of the set (mean feature distance 1.57 vs kept 1.30)"
+  },
+  "scores": {
+   "1": 1.23,
+   "2": 1.57,
+   "3": 1.38,
+   "4": 1.28
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "item_equip": {
+  "keep": [
+   1,
+   2,
+   4
+  ],
+  "rejected": {
+   "3": "outlier of the set (mean feature distance 1.53 vs kept 1.16)"
+  },
+  "scores": {
+   "1": 1.26,
+   "2": 1.13,
+   "3": 1.53,
+   "4": 1.11
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "coins": {
+  "keep": [
+   1,
+   2,
+   4
+  ],
+  "rejected": {
+   "3": "outlier of the set (mean feature distance 1.83 vs kept 1.63)"
+  },
+  "scores": {
+   "1": 1.47,
+   "2": 1.69,
+   "3": 1.83,
+   "4": 1.73
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "purchase": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "outlier of the set (mean feature distance 1.28 vs kept 1.14)"
+  },
+  "scores": {
+   "1": 1.28,
+   "2": 1.18,
+   "3": 1.11,
+   "4": 1.11
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "sell": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "outlier of the set (mean feature distance 1.36 vs kept 1.23)"
+  },
+  "scores": {
+   "1": 1.36,
+   "2": 1.2,
+   "3": 1.23,
+   "4": 1.27
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "door_creak": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "outlier of the set (mean feature distance 2.00 vs kept 1.59)"
+  },
+  "scores": {
+   "1": 2.0,
+   "2": 1.6,
+   "3": 1.48,
+   "4": 1.68
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "footsteps_stone": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {
+   "4": "outlier of the set (mean feature distance 2.63 vs kept 1.90)"
+  },
+  "scores": {
+   "1": 2.03,
+   "2": 1.88,
+   "3": 1.79,
+   "4": 2.63
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "torch_ignite": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {
+   "4": "outlier of the set (mean feature distance 1.24 vs kept 1.06)"
+  },
+  "scores": {
+   "1": 1.06,
+   "2": 1.04,
+   "3": 1.08,
+   "4": 1.24
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "torch_crackle": {
+  "keep": [
+   1,
+   2,
+   4
+  ],
+  "rejected": {
+   "3": "outlier of the set (mean feature distance 1.61 vs kept 1.28)"
+  },
+  "scores": {
+   "1": 1.19,
+   "2": 1.35,
+   "3": 1.61,
+   "4": 1.29
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "chest_open": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "outlier of the set (mean feature distance 3.11 vs kept 2.70)"
+  },
+  "scores": {
+   "1": 3.11,
+   "2": 2.5,
+   "3": 2.85,
+   "4": 2.75
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "trap_spring": {
+  "keep": [
+   1,
+   3,
+   4
+  ],
+  "rejected": {
+   "2": "outlier of the set (mean feature distance 1.59 vs kept 1.31)"
+  },
+  "scores": {
+   "1": 1.41,
+   "2": 1.59,
+   "3": 1.32,
+   "4": 1.19
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "curio_search": {
+  "keep": [
+   1,
+   2,
+   4
+  ],
+  "rejected": {
+   "3": "outlier of the set (mean feature distance 2.15 vs kept 1.88)"
+  },
+  "scores": {
+   "1": 2.06,
+   "2": 1.97,
+   "3": 2.15,
+   "4": 1.62
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "swing_light": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "outlier of the set (mean feature distance 1.90 vs kept 1.26)"
+  },
+  "scores": {
+   "1": 1.9,
+   "2": 1.3,
+   "3": 1.23,
+   "4": 1.23
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "swing_heavy": {
+  "keep": [
+   1,
+   2,
+   4
+  ],
+  "rejected": {
+   "3": "outlier of the set (mean feature distance 1.89 vs kept 1.64)"
+  },
+  "scores": {
+   "1": 1.66,
+   "2": 1.64,
+   "3": 1.89,
+   "4": 1.64
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "hit_flesh": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "outlier of the set (mean feature distance 1.20 vs kept 1.04)"
+  },
+  "scores": {
+   "1": 1.2,
+   "2": 1.0,
+   "3": 1.08,
+   "4": 1.03
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "hit_armor": {
+  "keep": [
+   1,
+   3,
+   4
+  ],
+  "rejected": {
+   "2": "outlier of the set (mean feature distance 1.33 vs kept 1.18)"
+  },
+  "scores": {
+   "1": 1.25,
+   "2": 1.33,
+   "3": 1.16,
+   "4": 1.12
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "hit_bone": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "outlier of the set (mean feature distance 1.40 vs kept 1.32)"
+  },
+  "scores": {
+   "1": 1.4,
+   "2": 1.31,
+   "3": 1.34,
+   "4": 1.31
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "block_shield": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "outlier of the set (mean feature distance 1.38 vs kept 1.16)"
+  },
+  "scores": {
+   "1": 1.38,
+   "2": 1.11,
+   "3": 1.31,
+   "4": 1.05
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "parry": {
+  "keep": [
+   1,
+   2,
+   4
+  ],
+  "rejected": {
+   "3": "outlier of the set (mean feature distance 2.25 vs kept 1.78)"
+  },
+  "scores": {
+   "1": 1.68,
+   "2": 2.07,
+   "3": 2.25,
+   "4": 1.58
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "crit_hit": {
+  "keep": [
+   1,
+   3,
+   4
+  ],
+  "rejected": {
+   "2": "outlier of the set (mean feature distance 1.39 vs kept 1.29)"
+  },
+  "scores": {
+   "1": 1.27,
+   "2": 1.39,
+   "3": 1.23,
+   "4": 1.36
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "gunshot": {
+  "keep": [
+   1,
+   2,
+   4
+  ],
+  "rejected": {
+   "3": "outlier of the set (mean feature distance 1.94 vs kept 1.74)"
+  },
+  "scores": {
+   "1": 1.9,
+   "2": 1.78,
+   "3": 1.94,
+   "4": 1.53
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "reload": {
+  "keep": [
+   1,
+   2,
+   4
+  ],
+  "rejected": {
+   "3": "outlier of the set (mean feature distance 2.08 vs kept 1.77)"
+  },
+  "scores": {
+   "1": 1.82,
+   "2": 1.61,
+   "3": 2.08,
+   "4": 1.9
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "blood_splatter": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {
+   "4": "outlier of the set (mean feature distance 1.80 vs kept 1.66)"
+  },
+  "scores": {
+   "1": 1.73,
+   "2": 1.74,
+   "3": 1.5,
+   "4": 1.8
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "gore_squelch": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {
+   "4": "outlier of the set (mean feature distance 1.51 vs kept 1.29)"
+  },
+  "scores": {
+   "1": 1.24,
+   "2": 1.23,
+   "3": 1.4,
+   "4": 1.51
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "dismember": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {
+   "4": "outlier of the set (mean feature distance 1.53 vs kept 1.11)"
+  },
+  "scores": {
+   "1": 1.16,
+   "2": 1.19,
+   "3": 0.98,
+   "4": 1.53
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "bone_crunch": {
+  "keep": [
+   1,
+   2,
+   4
+  ],
+  "rejected": {
+   "3": "outlier of the set (mean feature distance 1.90 vs kept 1.25)"
+  },
+  "scores": {
+   "1": 1.34,
+   "2": 1.19,
+   "3": 1.9,
+   "4": 1.21
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "decapitate": {
+  "keep": [
+   5,
+   7,
+   8
+  ],
+  "rejected": {
+   "1": "manual: takes 1-4 are one short chop; 5-8 (re-rolled prompt: swing, chop, thud) carry the sequence",
+   "2": "manual: takes 1-4 are one short chop; 5-8 (re-rolled prompt: swing, chop, thud) carry the sequence",
+   "3": "manual: takes 1-4 are one short chop; 5-8 (re-rolled prompt: swing, chop, thud) carry the sequence",
+   "4": "manual: takes 1-4 are one short chop; 5-8 (re-rolled prompt: swing, chop, thud) carry the sequence",
+   "6": "outlier of the set (mean feature distance 2.74 vs kept 1.97)"
+  },
+  "scores": {
+   "5": 1.93,
+   "6": 2.74,
+   "7": 1.91,
+   "8": 2.08
+  },
+  "why": "takes 1-4 are one short chop; 5-8 (re-rolled prompt: swing, chop, thud) carry the sequence"
+ },
+ "hero_pain": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "outlier of the set (mean feature distance 1.91 vs kept 1.65)"
+  },
+  "scores": {
+   "1": 1.91,
+   "2": 1.76,
+   "3": 1.79,
+   "4": 1.39
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "hero_death": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "outlier of the set (mean feature distance 1.50 vs kept 1.30)"
+  },
+  "scores": {
+   "1": 1.5,
+   "2": 1.26,
+   "3": 1.46,
+   "4": 1.19
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "monster_growl": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {
+   "4": "outlier of the set (mean feature distance 2.27 vs kept 1.88)"
+  },
+  "scores": {
+   "1": 2.07,
+   "2": 1.81,
+   "3": 1.76,
+   "4": 2.27
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "monster_screech": {
+  "keep": [
+   1,
+   3,
+   4
+  ],
+  "rejected": {
+   "2": "outlier of the set (mean feature distance 1.84 vs kept 1.45)"
+  },
+  "scores": {
+   "1": 1.52,
+   "2": 1.84,
+   "3": 1.33,
+   "4": 1.5
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "skeleton_rattle": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {
+   "4": "outlier of the set (mean feature distance 1.43 vs kept 1.21)"
+  },
+  "scores": {
+   "1": 1.32,
+   "2": 1.08,
+   "3": 1.24,
+   "4": 1.43
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "rat_squeal": {
+  "keep": [
+   1,
+   3,
+   4
+  ],
+  "rejected": {
+   "2": "outlier of the set (mean feature distance 1.15 vs kept 1.03)"
+  },
+  "scores": {
+   "1": 0.97,
+   "2": 1.15,
+   "3": 1.04,
+   "4": 1.08
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "spell_fire": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {
+   "4": "outlier of the set (mean feature distance 1.95 vs kept 1.60)"
+  },
+  "scores": {
+   "1": 1.72,
+   "2": 1.57,
+   "3": 1.51,
+   "4": 1.95
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "spell_frost": {
+  "keep": [
+   1,
+   3,
+   4
+  ],
+  "rejected": {
+   "2": "outlier of the set (mean feature distance 2.10 vs kept 1.80)"
+  },
+  "scores": {
+   "1": 1.98,
+   "2": 2.1,
+   "3": 1.79,
+   "4": 1.62
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "spell_shock": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "outlier of the set (mean feature distance 1.36 vs kept 0.93)"
+  },
+  "scores": {
+   "1": 1.36,
+   "2": 1.01,
+   "3": 0.91,
+   "4": 0.89
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "spell_holy": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "outlier of the set (mean feature distance 1.80 vs kept 1.65)"
+  },
+  "scores": {
+   "1": 1.8,
+   "2": 1.71,
+   "3": 1.52,
+   "4": 1.73
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "spell_blood": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {
+   "4": "outlier of the set (mean feature distance 1.90 vs kept 1.77)"
+  },
+  "scores": {
+   "1": 1.89,
+   "2": 1.74,
+   "3": 1.67,
+   "4": 1.9
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "spell_occult": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "outlier of the set (mean feature distance 1.50 vs kept 1.40)"
+  },
+  "scores": {
+   "1": 1.5,
+   "2": 1.45,
+   "3": 1.28,
+   "4": 1.46
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "heal": {
+  "keep": [
+   1,
+   3,
+   4
+  ],
+  "rejected": {
+   "2": "outlier of the set (mean feature distance 5.04 vs kept 3.23)"
+  },
+  "scores": {
+   "1": 3.05,
+   "2": 5.04,
+   "3": 3.15,
+   "4": 3.49
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "buff": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "outlier of the set (mean feature distance 3.30 vs kept 2.38)"
+  },
+  "scores": {
+   "1": 3.3,
+   "2": 2.49,
+   "3": 2.39,
+   "4": 2.28
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "debuff": {
+  "keep": [
+   1,
+   2,
+   4
+  ],
+  "rejected": {
+   "3": "outlier of the set (mean feature distance 2.13 vs kept 1.85)"
+  },
+  "scores": {
+   "1": 1.91,
+   "2": 2.02,
+   "3": 2.13,
+   "4": 1.62
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "stress_heartbeat": {
+  "keep": [
+   2,
+   3,
+   4
+  ],
+  "rejected": {
+   "1": "manual: take 1 has one beat, the id needs two"
+  },
+  "why": "take 1 has one beat, the id needs two"
+ },
+ "affliction_sting": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {
+   "4": "outlier of the set (mean feature distance 1.34 vs kept 1.13)"
+  },
+  "scores": {
+   "1": 1.16,
+   "2": 1.08,
+   "3": 1.17,
+   "4": 1.34
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "virtue_chime": {
+  "keep": [
+   1,
+   2,
+   4
+  ],
+  "rejected": {
+   "3": "outlier of the set (mean feature distance 1.83 vs kept 1.49)"
+  },
+  "scores": {
+   "1": 1.47,
+   "2": 1.43,
+   "3": 1.83,
+   "4": 1.58
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "deaths_door": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "mix": [
+   [
+    [
+     1,
+     0.0,
+     0.0
+    ],
+    [
+     5,
+     0.38,
+     -3.0
+    ]
+   ],
+   [
+    [
+     2,
+     0.0,
+     0.0
+    ],
+    [
+     6,
+     0.4,
+     -3.0
+    ]
+   ],
+   [
+    [
+     4,
+     0.0,
+     0.0
+    ],
+    [
+     7,
+     0.36,
+     -3.0
+    ]
+   ]
+  ],
+  "rejected": {},
+  "why": "v3 gave either the heartbeats (takes 1-4, first prompt) or the bell (takes 5-8, second prompt), never both: each kept file layers a heartbeat take with a bell take entering on the second beat at -3 dB (the synth design: two thuds then a bell)",
+  "candidates": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ]
+ },
+ "death_bell": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {
+   "4": "outlier of the set (mean feature distance 1.57 vs kept 1.17)"
+  },
+  "scores": {
+   "1": 1.21,
+   "2": 1.15,
+   "3": 1.13,
+   "4": 1.57
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "level_up": {
+  "keep": [
+   1,
+   2,
+   4
+  ],
+  "rejected": {
+   "3": "outlier of the set (mean feature distance 2.42 vs kept 2.03)"
+  },
+  "scores": {
+   "1": 2.08,
+   "2": 2.3,
+   "3": 2.42,
+   "4": 1.69
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "boss_roar": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {
+   "4": "outlier of the set (mean feature distance 2.02 vs kept 1.61)"
+  },
+  "scores": {
+   "1": 1.52,
+   "2": 1.55,
+   "3": 1.76,
+   "4": 2.02
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "victory_sting": {
+  "keep": [
+   1,
+   3,
+   4
+  ],
+  "rejected": {
+   "2": "outlier of the set (mean feature distance 1.79 vs kept 1.44)"
+  },
+  "scores": {
+   "1": 1.75,
+   "2": 1.79,
+   "3": 1.29,
+   "4": 1.27
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "descend": {
+  "keep": [
+   1,
+   2,
+   4
+  ],
+  "rejected": {
+   "3": "outlier of the set (mean feature distance 3.35 vs kept 2.43)"
+  },
+  "scores": {
+   "1": 2.27,
+   "2": 2.42,
+   "3": 3.35,
+   "4": 2.62
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "sfx_water_drip": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {
+   "4": "outlier of the set (mean feature distance 1.40 vs kept 1.37)"
+  },
+  "scores": {
+   "1": 1.38,
+   "2": 1.35,
+   "3": 1.39,
+   "4": 1.4
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "sfx_splash_step": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {
+   "4": "outlier of the set (mean feature distance 1.29 vs kept 1.21)"
+  },
+  "scores": {
+   "1": 1.26,
+   "2": 1.2,
+   "3": 1.18,
+   "4": 1.29
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "sfx_eel_lash": {
+  "keep": [
+   1,
+   2,
+   4
+  ],
+  "rejected": {
+   "3": "outlier of the set (mean feature distance 1.30 vs kept 1.42)"
+  },
+  "scores": {
+   "1": 1.18,
+   "2": 1.74,
+   "3": 1.3,
+   "4": 1.34
+  },
+  "why": "takes 2 and 4 have the whip-crack transient; 1 and 3 are soft swishes"
+ },
+ "sfx_drown_gurgle": {
+  "keep": [
+   1,
+   2,
+   4
+  ],
+  "rejected": {
+   "3": "outlier of the set (mean feature distance 1.76 vs kept 1.44)"
+  },
+  "scores": {
+   "1": 1.3,
+   "2": 1.59,
+   "3": 1.76,
+   "4": 1.42
+  },
+  "why": "the most consistent takes of the set"
+ },
+ "sfx_tide_bell": {
+  "keep": [
+   1,
+   2,
+   3
+  ],
+  "rejected": {
+   "4": "outlier of the set (mean feature distance 2.42 vs kept 1.83)"
+  },
+  "scores": {
+   "1": 1.69,
+   "2": 2.08,
+   "3": 1.73,
+   "4": 2.42
+  },
+  "why": "the most consistent takes of the set"
+ }
+}

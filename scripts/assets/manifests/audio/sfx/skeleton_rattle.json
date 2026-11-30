@@ -1,0 +1,84 @@
+{
+ "id": "skeleton_rattle",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A skeleton rattling: dry bones clattering and clicking together.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "voice",
+ "gain": 1.0,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/skeleton_rattle/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -15.1
+  },
+  {
+   "file": "assets/v2/audio/sfx/skeleton_rattle/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -21.1
+  },
+  {
+   "file": "assets/v2/audio/sfx/skeleton_rattle/3.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -20.7
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A skeleton rattling: dry bones clattering and clicking together. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "d53e68862d130b7211bf1a6544941d99",
+   "credits": 10,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "A skeleton rattling: dry bones clattering and clicking together. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "b32048d303710525fadef3242b656b9c",
+   "credits": 10,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "A skeleton rattling: dry bones clattering and clicking together. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "7dd998e51de9c66fe906d6d6ebefb4f2",
+   "credits": 10,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "A skeleton rattling: dry bones clattering and clicking together. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "616be9ea53ee8acb2ead2346bc4ddfc3",
+   "credits": 10,
+   "status": "rejected: outlier of the set (mean feature distance 1.43 vs kept 1.21)"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 40
+}

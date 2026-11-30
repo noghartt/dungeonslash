@@ -1,0 +1,556 @@
+{
+ "version": 1,
+ "music": {
+  "title": {
+   "file": "music/title.ogg",
+   "loopStart": 11.389,
+   "gain": 1.0
+  },
+  "village": {
+   "file": "music/village.ogg",
+   "loopStart": 11.15,
+   "gain": 1.0
+  },
+  "dungeon_ossuary": {
+   "file": "music/dungeon_ossuary.ogg",
+   "loopStart": 10.97,
+   "gain": 1.0
+  },
+  "dungeon_cathedral": {
+   "file": "music/dungeon_cathedral.ogg",
+   "loopStart": 10.716,
+   "gain": 1.0
+  },
+  "dungeon_abbey": {
+   "file": "music/dungeon_abbey.ogg",
+   "loopStart": 10.818,
+   "gain": 1.0
+  },
+  "battle": {
+   "file": "music/battle.ogg",
+   "loopStart": 7.044,
+   "gain": 1.0
+  },
+  "boss": {
+   "file": "music/boss.ogg",
+   "loopStart": 7.991,
+   "gain": 1.0
+  },
+  "victory": {
+   "file": "music/victory.ogg",
+   "loopStart": 9.88,
+   "gain": 1.0
+  },
+  "death": {
+   "file": "music/death.ogg",
+   "loopStart": 10.365,
+   "gain": 1.0
+  }
+ },
+ "sfx": {
+  "ui_click": {
+   "files": [
+    "sfx/ui_click/1.ogg",
+    "sfx/ui_click/2.ogg",
+    "sfx/ui_click/3.ogg"
+   ],
+   "gain": 0.376
+  },
+  "ui_hover": {
+   "files": [
+    "sfx/ui_hover/1.ogg",
+    "sfx/ui_hover/2.ogg",
+    "sfx/ui_hover/3.ogg"
+   ],
+   "gain": 0.311
+  },
+  "ui_open": {
+   "files": [
+    "sfx/ui_open/1.ogg",
+    "sfx/ui_open/2.ogg",
+    "sfx/ui_open/3.ogg"
+   ],
+   "gain": 0.387
+  },
+  "ui_close": {
+   "files": [
+    "sfx/ui_close/1.ogg",
+    "sfx/ui_close/2.ogg",
+    "sfx/ui_close/3.ogg"
+   ],
+   "gain": 0.353
+  },
+  "ui_error": {
+   "files": [
+    "sfx/ui_error/1.ogg",
+    "sfx/ui_error/2.ogg",
+    "sfx/ui_error/3.ogg"
+   ],
+   "gain": 0.338
+  },
+  "item_pickup": {
+   "files": [
+    "sfx/item_pickup/1.ogg",
+    "sfx/item_pickup/2.ogg",
+    "sfx/item_pickup/3.ogg"
+   ],
+   "gain": 0.886
+  },
+  "item_drop": {
+   "files": [
+    "sfx/item_drop/1.ogg",
+    "sfx/item_drop/2.ogg",
+    "sfx/item_drop/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "item_rotate": {
+   "files": [
+    "sfx/item_rotate/1.ogg",
+    "sfx/item_rotate/2.ogg",
+    "sfx/item_rotate/3.ogg"
+   ],
+   "gain": 0.993
+  },
+  "item_equip": {
+   "files": [
+    "sfx/item_equip/1.ogg",
+    "sfx/item_equip/2.ogg",
+    "sfx/item_equip/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "coins": {
+   "files": [
+    "sfx/coins/1.ogg",
+    "sfx/coins/2.ogg",
+    "sfx/coins/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "purchase": {
+   "files": [
+    "sfx/purchase/1.ogg",
+    "sfx/purchase/2.ogg",
+    "sfx/purchase/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "sell": {
+   "files": [
+    "sfx/sell/1.ogg",
+    "sfx/sell/2.ogg",
+    "sfx/sell/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "door_creak": {
+   "files": [
+    "sfx/door_creak/1.ogg",
+    "sfx/door_creak/2.ogg",
+    "sfx/door_creak/3.ogg"
+   ],
+   "gain": 0.588
+  },
+  "footsteps_stone": {
+   "files": [
+    "sfx/footsteps_stone/1.ogg",
+    "sfx/footsteps_stone/2.ogg",
+    "sfx/footsteps_stone/3.ogg"
+   ],
+   "gain": 0.843
+  },
+  "torch_ignite": {
+   "files": [
+    "sfx/torch_ignite/1.ogg",
+    "sfx/torch_ignite/2.ogg",
+    "sfx/torch_ignite/3.ogg"
+   ],
+   "gain": 0.736
+  },
+  "torch_crackle": {
+   "files": [
+    "sfx/torch_crackle/1.ogg",
+    "sfx/torch_crackle/2.ogg",
+    "sfx/torch_crackle/3.ogg"
+   ],
+   "gain": 0.701
+  },
+  "chest_open": {
+   "files": [
+    "sfx/chest_open/1.ogg",
+    "sfx/chest_open/2.ogg",
+    "sfx/chest_open/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "trap_spring": {
+   "files": [
+    "sfx/trap_spring/1.ogg",
+    "sfx/trap_spring/2.ogg",
+    "sfx/trap_spring/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "curio_search": {
+   "files": [
+    "sfx/curio_search/1.ogg",
+    "sfx/curio_search/2.ogg",
+    "sfx/curio_search/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "swing_light": {
+   "files": [
+    "sfx/swing_light/1.ogg",
+    "sfx/swing_light/2.ogg",
+    "sfx/swing_light/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "swing_heavy": {
+   "files": [
+    "sfx/swing_heavy/1.ogg",
+    "sfx/swing_heavy/2.ogg",
+    "sfx/swing_heavy/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "hit_flesh": {
+   "files": [
+    "sfx/hit_flesh/1.ogg",
+    "sfx/hit_flesh/2.ogg",
+    "sfx/hit_flesh/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "hit_armor": {
+   "files": [
+    "sfx/hit_armor/1.ogg",
+    "sfx/hit_armor/2.ogg",
+    "sfx/hit_armor/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "hit_bone": {
+   "files": [
+    "sfx/hit_bone/1.ogg",
+    "sfx/hit_bone/2.ogg",
+    "sfx/hit_bone/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "block_shield": {
+   "files": [
+    "sfx/block_shield/1.ogg",
+    "sfx/block_shield/2.ogg",
+    "sfx/block_shield/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "parry": {
+   "files": [
+    "sfx/parry/1.ogg",
+    "sfx/parry/2.ogg",
+    "sfx/parry/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "crit_hit": {
+   "files": [
+    "sfx/crit_hit/1.ogg",
+    "sfx/crit_hit/2.ogg",
+    "sfx/crit_hit/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "gunshot": {
+   "files": [
+    "sfx/gunshot/1.ogg",
+    "sfx/gunshot/2.ogg",
+    "sfx/gunshot/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "reload": {
+   "files": [
+    "sfx/reload/1.ogg",
+    "sfx/reload/2.ogg",
+    "sfx/reload/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "blood_splatter": {
+   "files": [
+    "sfx/blood_splatter/1.ogg",
+    "sfx/blood_splatter/2.ogg",
+    "sfx/blood_splatter/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "gore_squelch": {
+   "files": [
+    "sfx/gore_squelch/1.ogg",
+    "sfx/gore_squelch/2.ogg",
+    "sfx/gore_squelch/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "dismember": {
+   "files": [
+    "sfx/dismember/1.ogg",
+    "sfx/dismember/2.ogg",
+    "sfx/dismember/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "bone_crunch": {
+   "files": [
+    "sfx/bone_crunch/1.ogg",
+    "sfx/bone_crunch/2.ogg",
+    "sfx/bone_crunch/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "decapitate": {
+   "files": [
+    "sfx/decapitate/1.ogg",
+    "sfx/decapitate/2.ogg",
+    "sfx/decapitate/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "hero_pain": {
+   "files": [
+    "sfx/hero_pain/1.ogg",
+    "sfx/hero_pain/2.ogg",
+    "sfx/hero_pain/3.ogg"
+   ],
+   "gain": 0.79
+  },
+  "hero_death": {
+   "files": [
+    "sfx/hero_death/1.ogg",
+    "sfx/hero_death/2.ogg",
+    "sfx/hero_death/3.ogg"
+   ],
+   "gain": 0.999
+  },
+  "monster_growl": {
+   "files": [
+    "sfx/monster_growl/1.ogg",
+    "sfx/monster_growl/2.ogg",
+    "sfx/monster_growl/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "monster_screech": {
+   "files": [
+    "sfx/monster_screech/1.ogg",
+    "sfx/monster_screech/2.ogg",
+    "sfx/monster_screech/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "skeleton_rattle": {
+   "files": [
+    "sfx/skeleton_rattle/1.ogg",
+    "sfx/skeleton_rattle/2.ogg",
+    "sfx/skeleton_rattle/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "rat_squeal": {
+   "files": [
+    "sfx/rat_squeal/1.ogg",
+    "sfx/rat_squeal/2.ogg",
+    "sfx/rat_squeal/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "spell_fire": {
+   "files": [
+    "sfx/spell_fire/1.ogg",
+    "sfx/spell_fire/2.ogg",
+    "sfx/spell_fire/3.ogg"
+   ],
+   "gain": 0.689
+  },
+  "spell_frost": {
+   "files": [
+    "sfx/spell_frost/1.ogg",
+    "sfx/spell_frost/2.ogg",
+    "sfx/spell_frost/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "spell_shock": {
+   "files": [
+    "sfx/spell_shock/1.ogg",
+    "sfx/spell_shock/2.ogg",
+    "sfx/spell_shock/3.ogg"
+   ],
+   "gain": 0.928
+  },
+  "spell_holy": {
+   "files": [
+    "sfx/spell_holy/1.ogg",
+    "sfx/spell_holy/2.ogg",
+    "sfx/spell_holy/3.ogg"
+   ],
+   "gain": 0.549
+  },
+  "spell_blood": {
+   "files": [
+    "sfx/spell_blood/1.ogg",
+    "sfx/spell_blood/2.ogg",
+    "sfx/spell_blood/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "spell_occult": {
+   "files": [
+    "sfx/spell_occult/1.ogg",
+    "sfx/spell_occult/2.ogg",
+    "sfx/spell_occult/3.ogg"
+   ],
+   "gain": 0.702
+  },
+  "heal": {
+   "files": [
+    "sfx/heal/1.ogg",
+    "sfx/heal/2.ogg",
+    "sfx/heal/3.ogg"
+   ],
+   "gain": 0.698
+  },
+  "buff": {
+   "files": [
+    "sfx/buff/1.ogg",
+    "sfx/buff/2.ogg",
+    "sfx/buff/3.ogg"
+   ],
+   "gain": 0.912
+  },
+  "debuff": {
+   "files": [
+    "sfx/debuff/1.ogg",
+    "sfx/debuff/2.ogg",
+    "sfx/debuff/3.ogg"
+   ],
+   "gain": 0.758
+  },
+  "stress_heartbeat": {
+   "files": [
+    "sfx/stress_heartbeat/1.ogg",
+    "sfx/stress_heartbeat/2.ogg",
+    "sfx/stress_heartbeat/3.ogg"
+   ],
+   "gain": 0.913
+  },
+  "affliction_sting": {
+   "files": [
+    "sfx/affliction_sting/1.ogg",
+    "sfx/affliction_sting/2.ogg",
+    "sfx/affliction_sting/3.ogg"
+   ],
+   "gain": 0.837
+  },
+  "virtue_chime": {
+   "files": [
+    "sfx/virtue_chime/1.ogg",
+    "sfx/virtue_chime/2.ogg",
+    "sfx/virtue_chime/3.ogg"
+   ],
+   "gain": 0.758
+  },
+  "deaths_door": {
+   "files": [
+    "sfx/deaths_door/1.ogg",
+    "sfx/deaths_door/2.ogg",
+    "sfx/deaths_door/3.ogg"
+   ],
+   "gain": 0.806
+  },
+  "death_bell": {
+   "files": [
+    "sfx/death_bell/1.ogg",
+    "sfx/death_bell/2.ogg",
+    "sfx/death_bell/3.ogg"
+   ],
+   "gain": 0.699
+  },
+  "level_up": {
+   "files": [
+    "sfx/level_up/1.ogg",
+    "sfx/level_up/2.ogg",
+    "sfx/level_up/3.ogg"
+   ],
+   "gain": 0.801
+  },
+  "boss_roar": {
+   "files": [
+    "sfx/boss_roar/1.ogg",
+    "sfx/boss_roar/2.ogg",
+    "sfx/boss_roar/3.ogg"
+   ],
+   "gain": 0.889
+  },
+  "victory_sting": {
+   "files": [
+    "sfx/victory_sting/1.ogg",
+    "sfx/victory_sting/2.ogg",
+    "sfx/victory_sting/3.ogg"
+   ],
+   "gain": 0.827
+  },
+  "descend": {
+   "files": [
+    "sfx/descend/1.ogg",
+    "sfx/descend/2.ogg",
+    "sfx/descend/3.ogg"
+   ],
+   "gain": 0.917
+  },
+  "sfx_water_drip": {
+   "files": [
+    "sfx/sfx_water_drip/1.ogg",
+    "sfx/sfx_water_drip/2.ogg",
+    "sfx/sfx_water_drip/3.ogg"
+   ],
+   "gain": 0.866
+  },
+  "sfx_splash_step": {
+   "files": [
+    "sfx/sfx_splash_step/1.ogg",
+    "sfx/sfx_splash_step/2.ogg",
+    "sfx/sfx_splash_step/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "sfx_eel_lash": {
+   "files": [
+    "sfx/sfx_eel_lash/1.ogg",
+    "sfx/sfx_eel_lash/2.ogg",
+    "sfx/sfx_eel_lash/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "sfx_drown_gurgle": {
+   "files": [
+    "sfx/sfx_drown_gurgle/1.ogg",
+    "sfx/sfx_drown_gurgle/2.ogg",
+    "sfx/sfx_drown_gurgle/3.ogg"
+   ],
+   "gain": 1.0
+  },
+  "sfx_tide_bell": {
+   "files": [
+    "sfx/sfx_tide_bell/1.ogg",
+    "sfx/sfx_tide_bell/2.ogg",
+    "sfx/sfx_tide_bell/3.ogg"
+   ],
+   "gain": 0.895
+  }
+ }
+}

@@ -1,0 +1,102 @@
+{
+ "id": "ui_close",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A menu window closing: a quick two-note falling chiptune blip, soft and clean.",
+ "style_suffix": "Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
+ "family": "ui",
+ "gain": 0.353,
+ "loop": false,
+ "why": "takes 1-3 noisy clicks from the old prompt; 4-6 clean blips",
+ "note": "re-rolled takes 4-6: takes 1-2 were noisy clicks",
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/ui_close/1.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -7.7
+  },
+  {
+   "file": "assets/v2/audio/sfx/ui_close/2.ogg",
+   "from_take": 5,
+   "layers": null,
+   "level_db": -11.7
+  },
+  {
+   "file": "assets/v2/audio/sfx/ui_close/3.ogg",
+   "from_take": 6,
+   "layers": null,
+   "level_db": -10.4
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A menu window closing: a two-note falling blip with a soft parchment flutter. Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.7,
+   "request_id": "3f2fff04f7d8fff86a1741f5dfff7b8b",
+   "credits": 7,
+   "status": "rejected: manual: takes 1-3 noisy clicks from the old prompt; 4-6 clean blips"
+  },
+  {
+   "take": 2,
+   "prompt": "A menu window closing: a two-note falling blip with a soft parchment flutter. Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.7,
+   "request_id": "3f3d5ab03ad63c14ec887f2fd51de49a",
+   "credits": 7,
+   "status": "rejected: manual: takes 1-3 noisy clicks from the old prompt; 4-6 clean blips"
+  },
+  {
+   "take": 3,
+   "prompt": "A menu window closing: a two-note falling blip with a soft parchment flutter. Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.7,
+   "request_id": "c722c34624265f2d3ee2cd013250ef6b",
+   "credits": 7,
+   "status": "rejected: manual: takes 1-3 noisy clicks from the old prompt; 4-6 clean blips"
+  },
+  {
+   "take": 4,
+   "prompt": "A menu window closing: a quick two-note falling chiptune blip, soft and clean. Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.7,
+   "request_id": "427ccb842b40022d9104e71097feb19a",
+   "credits": 7,
+   "status": "kept"
+  },
+  {
+   "take": 5,
+   "prompt": "A menu window closing: a quick two-note falling chiptune blip, soft and clean. Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.7,
+   "request_id": "61ee455947f70572feebb0b85297b88b",
+   "credits": 7,
+   "status": "kept"
+  },
+  {
+   "take": 6,
+   "prompt": "A menu window closing: a quick two-note falling chiptune blip, soft and clean. Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.7,
+   "request_id": "06aa0a497d39634a64bb2b1f692b764d",
+   "credits": 7,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 42
+}

@@ -1,0 +1,84 @@
+{
+ "id": "item_drop",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "Dropping an item on a stone floor: a dull thud with a small metal rattle.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "foley",
+ "gain": 1.0,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/item_drop/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -20.4
+  },
+  {
+   "file": "assets/v2/audio/sfx/item_drop/2.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -17.5
+  },
+  {
+   "file": "assets/v2/audio/sfx/item_drop/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -20.9
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "Dropping an item on a stone floor: a dull thud with a small metal rattle. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "request_id": "6b57a53c257c973730933c79f4f4502d",
+   "credits": 7,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "Dropping an item on a stone floor: a dull thud with a small metal rattle. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "request_id": "0e030cc36eecf62a635d4743bd327859",
+   "credits": 7,
+   "status": "rejected: outlier of the set (mean feature distance 2.19 vs kept 1.58)"
+  },
+  {
+   "take": 3,
+   "prompt": "Dropping an item on a stone floor: a dull thud with a small metal rattle. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "request_id": "f400339e671271d2ac361fbc86d73ce2",
+   "credits": 7,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "Dropping an item on a stone floor: a dull thud with a small metal rattle. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "request_id": "868f9cbdb3b51240823c11a085ae50ec",
+   "credits": 7,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 28
+}

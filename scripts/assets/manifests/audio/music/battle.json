@@ -1,0 +1,373 @@
+{
+ "id": "battle",
+ "class": "music",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs music API",
+ "model": "music_v2_5",
+ "ai_content": "Generated with the ElevenLabs music model (music_v2_5) from a composition plan; looped with an ElevenLabs inpainting pass; edited (splice, crossfades, loudness) by our scripts.",
+ "plan": {
+  "bpm": 140,
+  "key": "D minor",
+  "meter": "4/4",
+  "loop_from": 1,
+  "chunks": [
+   {
+    "name": "Ambush",
+    "ms": 4000,
+    "styles": [
+     "noise-channel drum fill",
+     "organ stab",
+     "urgent",
+     "140 BPM",
+     "D minor",
+     "driving chiptune battle music"
+    ]
+   },
+   {
+    "name": "The pursuit",
+    "ms": 24000,
+    "styles": [
+     "driving chiptune battle theme",
+     "fast pulse-wave organ lead melody",
+     "galloping triangle bass in eighth notes",
+     "noise-channel kick and snare",
+     "harpsichord arpeggios in sixteenth notes",
+     "140 BPM",
+     "D minor"
+    ]
+   },
+   {
+    "name": "Knives out",
+    "ms": 20000,
+    "styles": [
+     "call and response counter-melody",
+     "syncopated organ stabs",
+     "relentless",
+     "140 BPM"
+    ]
+   },
+   {
+    "name": "Countercharge",
+    "ms": 21000,
+    "styles": [
+     "battle theme again an octave higher",
+     "more intense",
+     "140 BPM"
+    ]
+   },
+   {
+    "name": "Turnaround",
+    "ms": 6000,
+    "styles": [
+     "drum fill leading back to the battle theme",
+     "140 BPM"
+    ]
+   }
+  ]
+ },
+ "composition_plan_sent": {
+  "chunks": [
+   {
+    "text": "[Ambush]",
+    "duration_ms": 4000,
+    "positive_styles": [
+     "16-bit console chiptune video game soundtrack",
+     "retro sound chip: square and pulse wave leads, triangle wave bass, noise channel percussion",
+     "low-fi sampled pipe organ and sampled choir pad like an early 90s console",
+     "gothic horror",
+     "dark and melodic",
+     "minor key",
+     "instrumental",
+     "seamless loop-friendly game music",
+     "noise-channel drum fill",
+     "organ stab",
+     "urgent",
+     "140 BPM",
+     "D minor",
+     "driving chiptune battle music"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[The pursuit]",
+    "duration_ms": 24000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "driving chiptune battle theme",
+     "fast pulse-wave organ lead melody",
+     "galloping triangle bass in eighth notes",
+     "noise-channel kick and snare",
+     "harpsichord arpeggios in sixteenth notes",
+     "140 BPM",
+     "D minor"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Knives out]",
+    "duration_ms": 20000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "call and response counter-melody",
+     "syncopated organ stabs",
+     "relentless",
+     "140 BPM"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Countercharge]",
+    "duration_ms": 21000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "battle theme again an octave higher",
+     "more intense",
+     "140 BPM"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Turnaround]",
+    "duration_ms": 6000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "drum fill leading back to the battle theme",
+     "140 BPM"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   }
+  ]
+ },
+ "shipped": {
+  "take": 3,
+  "file": "assets/v2/audio/music/battle.ogg",
+  "loopStart": 7.044,
+  "seconds": 74.0045,
+  "loop_seconds": 66.96,
+  "bpm": 139.833,
+  "lufs": -15.99,
+  "true_peak_db": -4.26,
+  "gain": 1.0,
+  "why": "140 bpm, a clear arpeggiated chip lead in the first section then a denser charge; t2 is dense and flat throughout",
+  "seam_decoded": {
+   "step": 0.02703,
+   "step_p99": 0.06319,
+   "rms_before_db": -21.14,
+   "rms_after_db": -18.71,
+   "flux_at_seam": 70.82,
+   "flux_p99": 225.61,
+   "flux_median": 66.55
+  }
+ },
+ "takes": [
+  {
+   "take": 1,
+   "seed": 1005,
+   "conditioning": "qSgneQTXL9rBdIFxVr5m:14000:40000:low",
+   "song_id": "Vv4xhkcS9SyDqEHa0dnh",
+   "request_id": "7e239e098ecb0c7a02d18539b349a138",
+   "credits": 1031,
+   "seconds": 75.0,
+   "status": "rejected (raw only)",
+   "loop_pass": null,
+   "built": null
+  },
+  {
+   "take": 2,
+   "seed": 2005,
+   "conditioning": null,
+   "song_id": "q88vFath3lt5113B1eMK",
+   "request_id": "52ee30ad5f44ce749c2dcc2476bffe92",
+   "credits": 1031,
+   "seconds": 75.0,
+   "status": "alternate (looped, local only)",
+   "loop_pass": {
+    "request_id": "828c91be899048702cc72f4a5d31ef4e",
+    "credits": 218,
+    "glue_ms": 3861,
+    "kept_ranges_ms": [
+     {
+      "start_ms": 61112,
+      "end_ms": 67112
+     },
+     {
+      "start_ms": 4041,
+      "end_ms": 10041
+     }
+    ],
+    "bpm": 139.844,
+    "beats_body": 147,
+    "glue_beats": 9
+   },
+   "built": {
+    "seconds": 74.0005,
+    "loopStart": 7.041,
+    "loop_seconds": 66.96,
+    "lufs": -15.99,
+    "true_peak_db": -2.41,
+    "gain_db": -2.19,
+    "seam_decoded": {
+     "step": 0.00609,
+     "step_p99": 0.08759,
+     "rms_before_db": -20.13,
+     "rms_after_db": -17.91,
+     "flux_at_seam": 79.39,
+     "flux_p99": 358.84,
+     "flux_median": 65.88
+    }
+   }
+  },
+  {
+   "take": 3,
+   "seed": 3005,
+   "conditioning": null,
+   "song_id": "RZwUxt7sAaaoLDRxXoAh",
+   "request_id": "e953fab86996d0b4e12c01248b8c7414",
+   "credits": 1031,
+   "seconds": 75.0,
+   "status": "shipped",
+   "loop_pass": {
+    "request_id": "86af377036a5c6efa1008809e955a659",
+    "credits": 218,
+    "glue_ms": 3862,
+    "kept_ranges_ms": [
+     {
+      "start_ms": 61120,
+      "end_ms": 67120
+     },
+     {
+      "start_ms": 4044,
+      "end_ms": 10044
+     }
+    ],
+    "bpm": 139.833,
+    "beats_body": 147,
+    "glue_beats": 9
+   },
+   "built": {
+    "seconds": 74.0045,
+    "loopStart": 7.044,
+    "loop_seconds": 66.96,
+    "lufs": -15.99,
+    "true_peak_db": -4.26,
+    "gain_db": -4.2,
+    "seam_decoded": {
+     "step": 0.02703,
+     "step_p99": 0.06319,
+     "rms_before_db": -21.14,
+     "rms_after_db": -18.71,
+     "flux_at_seam": 70.82,
+     "flux_p99": 225.61,
+     "flux_median": 66.55
+    }
+   }
+  }
+ ],
+ "processing": {
+  "chain": "loop pass splice (ElevenLabs inpainting: [tail kept] + [glue generated] + [loop start kept]), 240 ms equal-power splice crossfade, 120 ms equal-power seam crossfade baked into the end, gain to -16 LUFS integrated (true peak <= -1 dBTP), Ogg Opus stereo 48 kHz 112 kb/s",
+  "tool": "scripts/assets/audio/loop.py"
+ },
+ "credits_total": 3529
+}
