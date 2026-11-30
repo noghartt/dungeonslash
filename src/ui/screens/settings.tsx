@@ -1,6 +1,6 @@
 import { back } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
-import { artOverride, artSetInUse, chooseArtSet, resetSettings, settings, updateSettings } from '../../app/settings';
+import { artOverride, artSetInUse, chooseArtSet, chooseSoundSet, resetSettings, settings, soundOverride, soundSetInUse, updateSettings } from '../../app/settings';
 import { audio } from '../../app/audio-port';
 import { COMBAT_SPEEDS, GORE_LEVELS } from '../../data/ids';
 import type { AudioBus } from '../../data/ids';
@@ -15,6 +15,11 @@ import { TutorialSection } from './settings-tutorial';
 const ART_SET_LABELS = [
   { set: 'v2', label: 'Painted', title: 'The painted gothic set; anything it lacks is drawn in the old art' },
   { set: 'legacy', label: 'Classic', title: 'The original pixel art drawn in code' },
+] as const;
+
+const SOUND_SET_LABELS = [
+  { set: 'v2', label: 'Remastered', title: 'The recorded gothic score and effects; anything they lack plays the old synth' },
+  { set: 'legacy', label: 'Classic', title: 'The original music and effects synthesized in code' },
 ] as const;
 
 const BUSES: { bus: AudioBus; label: string }[] = [
@@ -138,6 +143,22 @@ export function SettingsScreen({ params }: ScreenProps) {
           </div>
           {artOverride.value !== null && (
             <span class="ds-caps" data-testid="settings-art-override" title="The link you opened asked for this art set. Pick one here to make it yours.">
+              from the link, this session only
+            </span>
+          )}
+          <div class="ds-field">
+            <span class="ds-label">Sound</span>
+            {/* the set the game PLAYS: the setting, or a `?sound=` link's choice for this session (ADR 0037) */}
+            <span class="ds-row" data-testid="settings-sound" data-sound={soundSetInUse.value} data-override={soundOverride.value ?? ''}>
+              {SOUND_SET_LABELS.map(({ set, label, title }) => (
+                <Button key={set} testid={`settings-sound-${set}`} size="small" selected={soundSetInUse.value === set} title={title} onClick={() => chooseSoundSet(set)}>
+                  {label}
+                </Button>
+              ))}
+            </span>
+          </div>
+          {soundOverride.value !== null && (
+            <span class="ds-caps" data-testid="settings-sound-override" title="The link you opened asked for this sound set. Pick one here to make it yours.">
               from the link, this session only
             </span>
           )}

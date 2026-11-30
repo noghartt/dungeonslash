@@ -26,7 +26,7 @@ import { installMobileShell } from './mobile';
 import { formatRoute, parseRoute, route } from './router';
 import { pickScene } from './scenes';
 import { LoadingScene } from './scenes/loading';
-import { artOverride, artSetInUse, loadSettings, settings } from './settings';
+import { artOverride, artSetInUse, loadSettings, settings, soundOverride } from './settings';
 import { setArtSet } from '../render/v2/store';
 import { attachSound } from './sound';
 import { GAME_SAVE_KEY, createGameSave, gameStore, run } from './store';
@@ -56,6 +56,9 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
 
   // the engine stays silent until `audio.init()` runs on the first user gesture (see `unlock` below)
   connectAudio(audioEngine);
+  // assets v2 (ADR 0037): `?sound=legacy|v2` picks a sound set for this session only (applied with the settings)
+  const soundParam = query.get('sound');
+  soundOverride.value = soundParam === 'legacy' || soundParam === 'v2' ? soundParam : null;
   loadSettings();
   // assets v2 (ADR 0036): the art set of the settings, before anything is drawn or warmed; `?art=legacy|v2` picks
   // one for this session only (screenshots and tools: nothing is saved)

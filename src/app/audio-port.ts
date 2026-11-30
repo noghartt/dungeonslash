@@ -21,6 +21,10 @@ export interface AudioPort {
   setVolume(bus: AudioBus, value: number): void;
   /** Battle layering, 0..1. */
   setIntensity(value: number): void;
+  /** Optional (ADR 0037): which sounds play — the synth (`legacy`) or the generated files (`v2`, synth per missing id). */
+  setSoundSet?(set: 'legacy' | 'v2'): void;
+  /** Optional: what the engine did (debug hook `__ds.audio().engine`; the v2 pack, decoded files, last sources). */
+  status?(): unknown;
   /** Optional: 'none' before `init()`, else the AudioContext's state ('running', 'suspended', 'interrupted'…). */
   state?(): string;
   /** Optional: the page is hidden — stop sounding (and scheduling) until `resume()`. */
@@ -34,15 +38,22 @@ interface Desired {
   intensity: number | null;
   track: MusicTrackId | null;
   initialised: boolean;
+  soundSet: 'legacy' | 'v2' | null;
 }
 
-const desired: Desired = { volumes: {}, intensity: null, track: null, initialised: false };
+const desired: Desired = { volumes: {}, intensity: null, track: null, initialised: false, soundSet: null };
 let engine: AudioPort | null = null;
 
 /** What the app last asked for, for the debug hook and tests. */
-export function audioState(): Readonly<Desired> & { connected: boolean; context: string } {
+export function audioState(): Readonly<Desired> & { connected: boolean; context: string; engine?: unknown } {
   // `context`: 'none' until the first gesture, then the AudioContext's state ('running', 'suspended', 'interrupted')
-  return { ...desired, volumes: { ...desired.volumes }, connected: engine !== null, context: audio.state?.() ?? 'none' };
+  let status: unknown;
+  try {
+    status = engine?.status?.();
+  } catch {
+    status = undefined;
+  }
+  return { ...desired, volumes: { ...desired.volumes }, connected: engine !== null, context: audio.state?.() ?? 'none', ...(status === undefined ? {} : { engine: status }) };
 }
 
 const safely = (fn: () => void): void => {
@@ -63,6 +74,7 @@ export function connectAudio(next: AudioPort | null): void {
     if (ready) ready.catch((error: unknown) => console.warn('[audio]', error));
     for (const [bus, value] of Object.entries(desired.volumes)) next.setVolume(bus as AudioBus, value);
     if (desired.intensity !== null) next.setIntensity(desired.intensity);
+    if (desired.soundSet !== null) next.setSoundSet?.(desired.soundSet);
     if (desired.initialised) {
       const pending = next.init();
       if (pending) pending.catch((error: unknown) => console.warn('[audio]', error));
@@ -107,6 +119,11 @@ export const audio: AudioPort = {
     desired.intensity = value;
     const e = engine;
     if (e) safely(() => e.setIntensity(value));
+  },
+  setSoundSet(set) {
+    desired.soundSet = set;
+    const e = engine;
+    if (e?.setSoundSet) safely(() => e.setSoundSet!(set));
   },
   state() {
     try {

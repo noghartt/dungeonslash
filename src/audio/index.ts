@@ -1,35 +1,60 @@
 import { MUSIC_TRACKS, SFX_IDS, type TrackId, type SfxId } from './ids';
 import { events } from './score';
-import { clamp, strip as channel, graph, random } from './synth';
+import { clamp, strip as channel, graph, random, gain } from './synth';
 import { prepareRanks, voice } from './rank-bank';
 import { strike } from './effect-rack';
 import { sample } from './foley';
 import { SleepControl } from './sleep';
+import { SampleBank } from './bank';
+import { NEXT_TRACK, discoverAudioPack, pickTake, type AudioPack, type V2Track } from './pack';
 export { MUSIC_TRACKS, SFX_IDS, type TrackId, type SfxId };
 type Bus = 'master' | 'music' | 'sfx';
+/** Which sounds play (ADR 0037): `legacy` = the synth of ADR 0003/0017, `v2` = the generated files, synth per missing id. */
+export type SoundSet = 'legacy' | 'v2';
 let live: AudioContext | undefined,
   mix: ReturnType<typeof graph> | undefined,
   boot: Promise<void> | undefined,
   intensity = 0.5,
-  initialized = false;
+  initialized = false,
+  soundSet: SoundSet = 'v2';
 // asleep while the page is hidden, whatever the context's asynchronous state says at the moment (sleep.ts)
 const sleeper = new SleepControl();
 const levels: Record<Bus, number> = { master: 0.85, music: 0.85, sfx: 0.85 };
 let pending: { id: TrackId; fadeMs: number } | undefined;
 const buffers = new Map<SfxId, AudioBuffer>(),
   vary = random(0xc0ffee);
+// --- audio v2: the generated files (pack.ts, bank.ts) ---
+let bank = new SampleBank(discoverAudioPack());
+const lastTake = new Map<SfxId, number>();
+/** How long a v2 track may take to fetch and decode before that play falls back to the synth. */
+export const DECODE_GRACE_MS = 1500;
+/** Tracks whose arrangement follows `setIntensity` (the synth's layered scores; a v2 file gets a filter instead). */
+const LAYERED: readonly TrackId[] = ['battle', 'boss'];
+const played: {
+  sfx?: { id: SfxId; source: 'v2' | 'synth'; take?: number };
+  music?: { id: TrackId; source: 'v2' | 'synth'; fallback?: 'timeout' | 'failed' };
+  v2Sfx: number;
+  v2Music: number;
+} = { v2Sfx: 0, v2Music: 0 };
 interface Transport {
   id: TrackId;
-  strip: GainNode;
-  wet: GainNode;
-  room: GainNode;
-  origin: number;
-  cursor: number;
+  source: 'synth' | 'v2';
+  /** faded together on a crossfade (synth: dry and reverb send; v2: the strip) */
+  gains: GainNode[];
+  room?: GainNode;
   ramp: { start: number; end: number; from: number; to: number };
   retireAt?: number;
   timer: ReturnType<typeof setInterval>;
+  dispose(): void;
+  /** v2 only: where the file loops back to (seconds) */
+  loopStart?: number;
+  /** v2 only: the intensity colour (a lowpass that opens and a small lift) and the track's index gain */
+  tone?: { filter: BiquadFilterNode; lift: GainNode; gain: number };
 }
 let active: Transport | undefined;
+/** a v2 track being fetched / decoded for the current request; the previous track plays on meanwhile */
+let waiting: { id: TrackId; token: number } | undefined,
+  waitTokens = 0;
 const transports = new Set<Transport>();
 function schedule(
   c: BaseAudioContext,
@@ -52,7 +77,7 @@ function release(seconds: number) {
     const { start, end, from, to } = tr.ramp;
     const value = from + (to - from) * clamp((t - start) / (end - start));
     tr.ramp = { start: t, end: tr.retireAt, from: value, to: 0 };
-    for (const p of [tr.strip.gain, tr.wet.gain]) {
+    for (const { gain: p } of tr.gains) {
       if (typeof p.cancelAndHoldAtTime === 'function') p.cancelAndHoldAtTime(t);
       else {
         p.cancelScheduledValues(t);
@@ -66,23 +91,193 @@ function release(seconds: number) {
 function retire(tr: Transport, early = false) {
   clearInterval(tr.timer);
   transports.delete(tr);
-  const disconnect = () => {
-    tr.strip.disconnect();
-    tr.wet.disconnect();
-  };
   if (!early) {
-    disconnect();
+    tr.dispose();
     return;
   }
   // Stop feeding immediately; de-click the final 20 ms of an interrupted transition.
-  const t = tr.strip.context.currentTime,
+  const t = tr.gains[0]!.context.currentTime,
     { start, end, from, to } = tr.ramp;
-  for (const p of [tr.strip.gain, tr.wet.gain]) {
+  for (const { gain: p } of tr.gains) {
     p.cancelScheduledValues(t);
     p.setValueAtTime(from + (to - from) * clamp((t - start) / (end - start)), t);
     p.linearRampToValueAtTime(0, t + 0.02);
   }
-  setTimeout(disconnect, 26);
+  setTimeout(() => tr.dispose(), 26);
+}
+/** Fade the outgoing transports and make room for one more (at most two are fed at a time). */
+function handOver(fade: number) {
+  release(fade);
+  if (transports.size >= 2) retire(transports.values().next().value!, true);
+}
+function startSynth(id: TrackId, fade: number, fallback?: 'timeout' | 'failed') {
+  const c = live!,
+    t = c.currentTime;
+  handOver(fade);
+  const { dry: strip, wet, room } = channel(c, mix!.music, 0);
+  room.gain.cancelScheduledValues(t);
+  room.gain.setTargetAtTime(1, t, 0.025);
+  for (const g of [strip, wet]) {
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(1, t + fade);
+  }
+  const tr: Transport = {
+    id,
+    source: 'synth',
+    gains: [strip, wet],
+    room,
+    ramp: { start: t, end: t + fade, from: 0, to: 1 },
+    timer: setInterval(tick, 35),
+    dispose() {
+      strip.disconnect();
+      wet.disconnect();
+    },
+  };
+  const origin = t + 0.016;
+  let cursor = 0;
+  transports.add(tr);
+  active = tr;
+  played.music = { id, source: 'synth', ...(fallback ? { fallback } : {}) };
+  function tick() {
+    const horizon = tr.retireAt ?? Infinity;
+    if (c.currentTime >= horizon) {
+      retire(tr);
+      return;
+    }
+    const now = c.currentTime - origin,
+      end = Math.min(now + (document.hidden ? 1.35 : 0.42), horizon - origin);
+    schedule(c, strip, id, Math.max(cursor, now), end, origin, intensity);
+    cursor = end;
+  }
+  tick();
+}
+/** The v2 colour of `intensity`: battle and boss open a lowpass (≈3 kHz → fully open) and lift ≈1 dB. */
+function tone(tr: Transport, glide = 0.35) {
+  if (!tr.tone) return;
+  const c = tr.tone.filter.context,
+    t = c.currentTime,
+    layered = LAYERED.includes(tr.id),
+    i = layered ? intensity : 1;
+  tr.tone.filter.frequency.setTargetAtTime(3000 * (20000 / 3000) ** i, t, glide);
+  tr.tone.lift.gain.setTargetAtTime(tr.tone.gain * (layered ? 0.88 + 0.12 * i : 1), t, glide);
+}
+function startV2(id: TrackId, track: V2Track, b: AudioBuffer, fade: number, offset = 0): Transport {
+  const c = live!,
+    t = c.currentTime;
+  handOver(fade);
+  const strip = gain(c, 0, mix!.music),
+    lift = gain(c, track.gain, strip),
+    filter = c.createBiquadFilter(),
+    source = c.createBufferSource();
+  filter.type = 'lowpass';
+  filter.Q.value = 0.5;
+  filter.frequency.value = 20000;
+  filter.connect(lift);
+  source.buffer = b;
+  source.loop = true;
+  // the file plays from 0, then loops [loopStart, end] (contract: docs/ASSETS_V2.md § Audio)
+  const loopStart = track.loopStart < b.duration - 0.05 ? track.loopStart : 0;
+  source.loopStart = loopStart;
+  source.loopEnd = b.duration;
+  source.connect(filter);
+  source.start(t + 0.016, Math.min(offset, b.duration - 0.01));
+  strip.gain.setValueAtTime(0, t);
+  strip.gain.linearRampToValueAtTime(1, t + fade);
+  const tr: Transport = {
+    id,
+    source: 'v2',
+    gains: [strip],
+    loopStart,
+    ramp: { start: t, end: t + fade, from: 0, to: 1 },
+    timer: setInterval(() => {
+      if (c.currentTime >= (tr.retireAt ?? Infinity)) retire(tr);
+    }, 100),
+    dispose() {
+      try {
+        source.stop();
+      } catch {
+        // never started (a closed context)
+      }
+      source.disconnect();
+      strip.disconnect();
+    },
+    tone: { filter, lift, gain: track.gain },
+  };
+  tone(tr, 0.001);
+  transports.add(tr);
+  active = tr;
+  played.music = { id, source: 'v2' };
+  played.v2Music++;
+  return tr;
+}
+const v2Track = (id: TrackId) => (soundSet === 'v2' ? bank.pack.music.get(id) : undefined);
+/** Where `id` plays from under the current set: the file, unless the set is legacy or the file was given up. */
+const sourceFor = (id: TrackId): 'v2' | 'synth' => {
+  const t = v2Track(id);
+  return t && !bank.failed.has(t.url) ? 'v2' : 'synth';
+};
+function prefetchNext(id: TrackId) {
+  for (const next of NEXT_TRACK[id] ?? []) {
+    const t = v2Track(next);
+    if (t) bank.prefetch(t.url).catch(() => undefined);
+  }
+}
+/**
+ * Start `id` now (synth, or a decoded v2 file) or once its file is decoded. A file not decoded within
+ * DECODE_GRACE_MS plays the synth for this play (the previous track plays on while waiting); the decode goes on,
+ * so the next play of that track is the file. `force`: start again even if `id` is already playing (a set switch).
+ */
+function want(id: TrackId, fadeMs: number, force = false) {
+  if (!force && waiting?.id === id) return;
+  if (!force && active?.id === id) {
+    waiting = undefined;
+    return;
+  }
+  const fade = clamp(fadeMs, 5, 30000) / 1000,
+    token = ++waitTokens;
+  waiting = undefined;
+  const track = sourceFor(id) === 'v2' ? v2Track(id) : undefined;
+  if (!track) {
+    startSynth(id, fade);
+    return;
+  }
+  const ready = bank.ready(track.url);
+  if (ready) {
+    bank.touch(track.url);
+    startV2(id, track, ready, fade);
+    prefetchNext(id);
+    return;
+  }
+  waiting = { id, token };
+  const still = () => waiting?.token === token && live !== undefined && mix !== undefined;
+  const late = setTimeout(() => {
+    if (!still()) return;
+    waiting = undefined;
+    startSynth(id, fade, 'timeout');
+  }, DECODE_GRACE_MS);
+  bank.decode(live!, track.url, true).then(
+    (b) => {
+      clearTimeout(late);
+      if (!still()) return;
+      waiting = undefined;
+      startV2(id, track, b, fade);
+      prefetchNext(id);
+    },
+    (error: unknown) => {
+      clearTimeout(late);
+      console.warn('[audio] v2 track', id, error);
+      if (!still()) return;
+      waiting = undefined;
+      startSynth(id, fade, 'failed');
+    },
+  );
+}
+/** After `init()` under the v2 set: decode every effect's takes (in the background) and the waiting track first. */
+function warmV2() {
+  if (!live || soundSet !== 'v2') return;
+  const first = pending && v2Track(pending.id);
+  if (first) bank.decode(live, first.url, true).catch(() => undefined);
+  void bank.decodeAllSfx(live);
 }
 /**
  * Print the instrument ranks and every SFX. Offline rendering needs no user gesture, so this starts at boot
@@ -117,11 +312,13 @@ export const audio = {
         for (const bus of ['master', 'music', 'sfx'] as const) mix[bus].gain.value = levels[bus];
         const all = prepareAll();
         // (called synchronously in the gesture's handler: nothing above awaits)
-        await live.resume();
+        const resumed = live.resume();
+        warmV2();
+        await resumed;
         sleeper.check();
         await prepareRanks();
         initialized = true;
-        if (pending) audio.playMusic(pending.id, { fadeMs: pending.fadeMs });
+        if (pending) want(pending.id, pending.fadeMs);
         // the jukebox and tests expect every SFX after init; a failed print only loses that sound
         await all.catch((error: unknown) => console.warn('[audio]', error));
       })().catch(async (error) => {
@@ -170,47 +367,18 @@ export const audio = {
   playMusic(id: TrackId, { fadeMs = 700 }: { fadeMs?: number } = {}) {
     if (!MUSIC_TRACKS.includes(id)) return;
     pending = { id, fadeMs };
-    if (!initialized || !live || !mix || active?.id === id) return;
-    const c = live,
-      t = c.currentTime,
-      fade = clamp(fadeMs, 5, 30000) / 1000;
-    release(fade);
-    if (transports.size >= 2) retire(transports.values().next().value!, true);
-    const { dry: strip, wet, room } = channel(c, mix.music, 0);
-    room.gain.cancelScheduledValues(t);
-    room.gain.setTargetAtTime(1, t, 0.025);
-    for (const g of [strip, wet]) {
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(1, t + fade);
+    if (!initialized || !live || !mix) {
+      // before the first gesture: fetch the file's bytes now (no decode, no context needed)
+      const t = v2Track(id);
+      if (t) bank.prefetch(t.url).catch(() => undefined);
+      return;
     }
-    const tr: Transport = {
-      id,
-      strip,
-      wet,
-      room,
-      origin: t + 0.016,
-      cursor: 0,
-      ramp: { start: t, end: t + fade, from: 0, to: 1 },
-      timer: setInterval(tick, 35),
-    };
-    transports.add(tr);
-    active = tr;
-    function tick() {
-      const horizon = tr.retireAt ?? Infinity;
-      if (c.currentTime >= horizon) {
-        retire(tr);
-        return;
-      }
-      const now = c.currentTime - tr.origin,
-        end = Math.min(now + (document.hidden ? 1.35 : 0.42), horizon - tr.origin);
-      schedule(c, strip, id, Math.max(tr.cursor, now), end, tr.origin, intensity);
-      tr.cursor = end;
-    }
-    tick();
+    want(id, fadeMs);
   },
   stopMusic() {
     pending = undefined;
-    if (active && live) {
+    waiting = undefined;
+    if (active?.room && live) {
       const t = live.currentTime;
       active.room.gain.cancelScheduledValues(t);
       active.room.gain.setTargetAtTime(0, t, 0.022);
@@ -218,16 +386,31 @@ export const audio = {
     release(0.12);
   },
   sfx(id: SfxId, { volume = 1, pitch = 1, pan = 0 }: { volume?: number; pitch?: number; pan?: number } = {}) {
-    const b = buffers.get(id);
-    if (live && mix && b)
-      strike(
-        live,
-        mix.sfx,
-        b,
-        clamp(volume) * (0.93 + 0.07 * vary()),
-        clamp(pitch, 0.25, 4) * (0.965 + 0.07 * vary()),
-        clamp(pan, -1, 1),
-      );
+    if (!live || !mix) return;
+    const v = soundSet === 'v2' ? bank.pack.sfx.get(id) : undefined;
+    let b = buffers.get(id),
+      level = 1,
+      take: number | undefined;
+    if (v) {
+      const ready = v.urls.flatMap((u, i) => (bank.ready(u) ? [i] : []));
+      take = pickTake(ready, lastTake.get(id), vary());
+      if (take !== undefined) {
+        lastTake.set(id, take);
+        b = bank.ready(v.urls[take]!);
+        level = v.gain;
+      }
+    }
+    if (!b) return;
+    strike(
+      live,
+      mix.sfx,
+      b,
+      clamp(volume) * level * (0.93 + 0.07 * vary()),
+      clamp(pitch, 0.25, 4) * (0.965 + 0.07 * vary()),
+      clamp(pan, -1, 1),
+    );
+    played.sfx = take === undefined ? { id, source: 'synth' } : { id, source: 'v2', take: take + 1 };
+    if (take !== undefined) played.v2Sfx++;
   },
   setVolume(bus: Bus, value: number) {
     levels[bus] = clamp(value);
@@ -235,9 +418,82 @@ export const audio = {
   },
   setIntensity(value: number) {
     intensity = clamp(value);
+    for (const tr of transports) tone(tr);
+  },
+  /** What the v2 path did (debug hook `__ds.audio().engine`): see `audioV2Status`. */
+  status() {
+    return audioV2Status();
+  },
+  /**
+   * The sound set (Settings → Sound, ADR 0037). Effects switch on their next play; the track playing now
+   * crossfades to the other set's version of it (when that differs: a track without a file is the synth in both).
+   */
+  setSoundSet(set: SoundSet) {
+    if ((set !== 'legacy' && set !== 'v2') || set === soundSet) return;
+    soundSet = set;
+    if (!initialized || !live || !mix) return;
+    warmV2();
+    const id = waiting?.id ?? active?.id;
+    const now = waiting ? 'v2' : active?.source;
+    if (id && sourceFor(id) !== now) want(id, 1200, true);
   },
 };
 export const meter = () => mix?.analyser;
+
+// --- audio v2: status and auditioning (debug hook, jukebox) ---
+
+export function soundSetInUse(): SoundSet {
+  return soundSet;
+}
+/** Replace the pack (the jukebox's fixture, tests). Effects are decoded again if the engine runs under v2. */
+export function setAudioPack(pack: AudioPack) {
+  bank = new SampleBank(pack);
+  lastTake.clear();
+  if (initialized) warmV2();
+}
+export function audioPack(): AudioPack {
+  return bank.pack;
+}
+/** What the v2 path did: the pack, what is decoded, the last effect and track and where they came from. */
+export function audioV2Status() {
+  return {
+    set: soundSet,
+    pack: { music: bank.pack.music.size, sfx: bank.pack.sfx.size, problems: [...bank.pack.problems] },
+    ...bank.status(),
+    waiting: waiting?.id ?? null,
+    playing: active ? { id: active.id, source: active.source } : null,
+    last: { sfx: played.sfx ?? null, music: played.music ?? null },
+    played: { v2Sfx: played.v2Sfx, v2Music: played.v2Music },
+  };
+}
+/** Play take `n` (1-based) of an effect's files, decoding it first if needed; false when there is no such take. */
+export async function playTake(id: SfxId, n: number, volume = 1): Promise<boolean> {
+  const v = bank.pack.sfx.get(id),
+    url = v?.urls[n - 1];
+  if (!v || !url || !live || !mix) return false;
+  const b = await bank.decode(live, url);
+  strike(live, mix.sfx, b, clamp(volume) * v.gain, 1, 0);
+  played.sfx = { id, source: 'v2', take: n };
+  played.v2Sfx++;
+  return true;
+}
+/**
+ * Audition a v2 track's loop seam: the last `seconds` before the end of the file flowing into the first
+ * `seconds` after `loopStart`, through the music bus (Stop ends it). Resolves with the loop's geometry.
+ */
+export async function auditionSeam(id: TrackId, seconds = 4) {
+  const track = bank.pack.music.get(id);
+  if (!track || !live || !mix) return null;
+  const b = await bank.decode(live, track.url, true);
+  pending = undefined;
+  waiting = undefined;
+  const tr = startV2(id, track, b, 0.05, Math.max(0, b.duration - seconds));
+  setTimeout(() => {
+    if (active === tr) release(0.15);
+  }, seconds * 2000);
+  return { loopStart: tr.loopStart, duration: b.duration };
+}
+
 export async function renderTrack(id: string, seconds: number, level = 0.5) {
   if (!MUSIC_TRACKS.includes(id as TrackId) || !Number.isFinite(seconds) || seconds <= 0 || seconds > 300)
     throw new RangeError('Invalid track or duration');
