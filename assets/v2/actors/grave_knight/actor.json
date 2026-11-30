@@ -1,0 +1,84 @@
+{
+ "id": "grave_knight",
+ "heightUnits": 0.98,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "emit": "r1.emit.png",
+   "cellW": 326,
+   "cellH": 324,
+   "anchorX": 163,
+   "anchorY": 296
+  },
+  "2": {
+   "file": "r2.png",
+   "emit": "r2.emit.png",
+   "cellW": 196,
+   "cellH": 195,
+   "anchorX": 98,
+   "anchorY": 178
+  },
+  "3": {
+   "file": "r3.png",
+   "emit": "r3.emit.png",
+   "cellW": 142,
+   "cellH": 141,
+   "anchorX": 71,
+   "anchorY": 128
+  },
+  "4": {
+   "file": "r4.png",
+   "emit": "r4.emit.png",
+   "cellW": 110,
+   "cellH": 110,
+   "anchorX": 55,
+   "anchorY": 100
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 14,
+   "fps": 10,
+   "impactFrame": 8
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 11,
+   "fps": 10
+  },
+  "cast": {
+   "row": 4,
+   "frames": 9,
+   "fps": 8,
+   "impactFrame": 4
+  },
+  "block": {
+   "row": 5,
+   "frames": 6,
+   "fps": 6,
+   "loop": true
+  }
+ },
+ "lights": [
+  {
+   "frame": "all",
+   "x": 0.0,
+   "y": 0.88,
+   "color": "#7cbfa0",
+   "radius": 0.35,
+   "flicker": 0.1
+  }
+ ]
+}

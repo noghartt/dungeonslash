@@ -1,0 +1,62 @@
+{
+ "id": "bone_rat_swarm",
+ "heightUnits": 0.34,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "emit": "r1.emit.png",
+   "cellW": 296,
+   "cellH": 109,
+   "anchorX": 148,
+   "anchorY": 103
+  },
+  "2": {
+   "file": "r2.png",
+   "emit": "r2.emit.png",
+   "cellW": 178,
+   "cellH": 66,
+   "anchorX": 89,
+   "anchorY": 62
+  },
+  "3": {
+   "file": "r3.png",
+   "emit": "r3.emit.png",
+   "cellW": 128,
+   "cellH": 48,
+   "anchorX": 64,
+   "anchorY": 45
+  },
+  "4": {
+   "file": "r4.png",
+   "emit": "r4.emit.png",
+   "cellW": 100,
+   "cellH": 38,
+   "anchorX": 50,
+   "anchorY": 35
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 11,
+   "fps": 10,
+   "impactFrame": 5
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 11,
+   "fps": 10
+  }
+ }
+}
