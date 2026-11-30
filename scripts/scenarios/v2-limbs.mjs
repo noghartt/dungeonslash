@@ -16,6 +16,8 @@ async function stage(t, { art, sever, gore }) {
   await t.click(`settings-gore-${gore}`);
   t.assert((await t.eval(() => window.__ds.settings().gore)) === gore, `the gore setting is ${gore}`);
   const f = await buildFight({ seed: 53, origin: 'templar', enemies: ['skeleton_soldier', 'skeleton_soldier', 'skeleton_soldier'] });
+  // the hero's shield (seen from behind, it fills the lower left of the view) would cover the measured boxes
+  f.state.hero.inventory.equipment.offHand = null;
   const foes = f.state.run.room.combat.combatants.filter((c) => c.kind === 'enemy');
   sever.forEach((parts, i) => {
     for (const id of parts) {
