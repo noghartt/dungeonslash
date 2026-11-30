@@ -77,7 +77,11 @@
     {
      "f": 1,
      "extend_runs": true,
-     "dy": -3,
+     "rot": -12,
+     "pivot": [
+      600,
+      430
+     ],
      "extend": [
       "right:0.75"
      ]

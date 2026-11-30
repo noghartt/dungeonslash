@@ -591,6 +591,7 @@ def draw_path_smear(img, sm):
 #                                  centre sample: RotSprite-like, no new colours)
 #    "dx": 0, "dy": 8,             then shift it by whole pixels
 #    "extend": ["right", ...],     then continue the cut limb to the screen edge again (as `place --extend`)
+#    "glint": {...},               a glint along a lit edge, as the "glint" list does
 #    "behind": {"f": 0, ...},      another layer (same object form) drawn UNDER this one (an arm crossing a weapon)
 #    "glow": {"colors": [..], "shift": 1, "box": [x0, y0, x1, y1]}   those colours a step brighter/darker on
 #                                  their ramp (a pulse), only inside the box (emissive)
@@ -926,6 +927,8 @@ def build_frame(frames, e, k, spec):
         em = bm & ~top
     else:
         em = np.zeros(f.shape[:2], bool)
+    if e.get('glint'):  # reflected light sliding up a lit edge (not emissive)
+        f = draw_glint(f, e['glint'])
     if e.get('glow'):
         for gl in (e['glow'] if isinstance(e['glow'], list) else [e['glow']]):
             f, m = draw_glow(f, gl); em |= m

@@ -52,6 +52,14 @@
     "cmd": "pack_viewmodel.py still --cell 7.0 (ramps: tools/px.py; a second pass with a glow ramp keeps only its bright steps)",
     "place": "place --at 0,141 --extend bottom:-0.25 --extend left:0.68"
    }
+  },
+  {
+   "role": "aimfire",
+   "from": "blunderbuss/aim",
+   "note": "the left-hand still of that job, pixelized the same way and mirrored (no new image)",
+   "cleanup": {
+    "place": "place --at 40,110 --extend bottom:-0.18 --extend left:0.25"
+   }
   }
  ],
  "videos": [],
