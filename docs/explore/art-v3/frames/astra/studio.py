@@ -15,6 +15,7 @@ U = R.uniform
 ri = R.randint
 im = Image.new("RGB", (W, H))
 pen = ImageDraw.Draw(im)
+actor_matte = np.zeros((H, W), bool)
 
 
 def rgb(c):
@@ -43,6 +44,7 @@ def oval(x, y, rx, ry, c):
 
 def reset(seed):
     R.seed(seed)
+    actor_matte.fill(False)
     im.paste((20, 22, 29), (0, 0, W, H))
 
 
@@ -63,8 +65,39 @@ def noise(x, y):
     ) * v
 
 
-N = noise(X / 12, Y / 8) * 0.38 + noise(X / 4, Y / 3) * 0.39 + noise(X / 1.7, Y / 1.4) * 0.23 - 0.5
-tex = noise(X / 35, Y / 24) * 0.5 + N - 0.25
+# Air alone uses this lattice. A 14%-wide transition occupies the edge of a
+# band; the rest of the band is one value. Solids never share a screen texture.
+BAYER = A([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])[Y % 4, X % 4] / 16
+
+
+def bands(a, n, edge=False):
+    return np.floor(a * n + 0.5 + ((BAYER - 0.5) * 0.14 if edge else 0)) / n
+
+
+def cel(k, cuts=(0.63, 0.85, 1.08), values=(0.49, 0.72, 0.97, 1.26)):
+    return A(values)[np.digitize(k, cuts)]
+
+
+def lift(before, ink, rim, direction=1, box=None):
+    """One-pixel contour and broken light on an actor only, never on scenery.
+    Take the matte before / after painting; internal details stay native.
+    direction=1 puts incident light on the right, -1 on the left.
+    """
+    art = np.asarray(im).copy()
+    on = np.any(art != before, axis=2)
+    if box:
+        l, t, r, b = box
+        on &= (X >= l) & (X < r) & (Y >= t) & (Y < b)
+    near = np.roll(on, 1, 0) | np.roll(on, -1, 0) | np.roll(on, 1, 1) | np.roll(on, -1, 1)
+    edge = on & ~np.roll(on, -direction, 1)
+    light = edge & (~np.roll(on, 1, 0) | np.roll(edge, 1, 0) & np.roll(edge, 2, 0))
+    art[near & ~on] = rgb(ink)
+    art[light] = art[light] * 0.40 + rgb(rim) * 0.60
+    im.paste(image(art))
+    actor_matte[:] |= on | near
+    return on | near
+
+
 F = lambda a: a[..., None]
 
 
@@ -73,11 +106,12 @@ def image(a):
 
 
 def overlay(c, a):
+    a = bands(a, 24, True)
     im.paste(image(np.asarray(im) * (1 - F(a)) + rgb(c) * F(a)))
 
 
 def glow(x, y, rx, ry, c, power=0.5):
-    a = np.exp(-(((X - x) / rx) ** 2) - ((Y - y) / ry) ** 2) * power * (0.97 + 0.12 * tex)
+    a = np.exp(-(((X - x) / rx) ** 2) - ((Y - y) / ry) ** 2) * power
     overlay(c, a)
 
 
@@ -96,39 +130,32 @@ def shade(ps, c, mode="rock", v=1, phase=None):
     y0, y1 = min(y), max(y)
     u = (X[t:b, l:r] - x0) / max(1, x1 - x0)
     z = (Y[t:b, l:r] - y0) / max(1, y1 - y0)
-    n = N[t:b, l:r]
-    f = tex[t:b, l:r]
     phase = U(-1, 1) if phase is None else phase
     if mode == "rock":
-        k = 0.98 - 0.26 * u - 0.16 * z + 0.13 * np.exp(-z * 16) + f * 0.9 + n * 0.52
-    elif mode == "column":
-        k = (
-            0.53
-            + 0.61 * np.maximum(0, np.sin(pi * (u + 0.17))) ** 2
-            + 0.16 * np.sin(u * 26)
-            + 0.55 * f
-            + 0.45 * n
+        # Lip, bed and broken arris. No variation across the bed of the stone.
+        k = np.select(
+            [z < 0.08 + 0.035 * u, z > 0.90 - 0.055 * u, (u > 0.84 + 0.12 * z) & (z > 0.36 + phase * 0.15)],
+            [1.14, 0.68, 0.81],
+            default=0.96,
         )
+    elif mode == "column":
+        k = np.select([u < 0.12, u < 0.28, u < 0.53, u < 0.80], [0.75, 1.29, 1.04, 0.76], default=0.52)
     elif mode == "cloth":
-        w = 2 * pi * (u * 3.7 + z * 0.47 + 0.4 * np.sin(z * 4 + phase) + 0.16 * np.sin(u * 8 + phase))
-        k = (
-            0.7
-            + 0.23 * np.sin(w)
-            + 0.36 * np.maximum(0, np.cos(w)) ** 5
-            + 0.2 * np.sin(z * 11 + 3 * u)
-            + 0.6 * n
+        # The warp opens from the shoulder towards the hem. Each pinch has
+        # a flat key plane, a narrow return and a much larger unlit trough.
+        p = (u - 0.34) / (z * 0.81 + 0.59) + 0.14 * z + 0.10 * np.sin(z * 3 + phase)
+        k = cel(
+            np.cos(p * 15 + phase) * 0.35 + 0.8 + 0.09 * (1 - u), (0.58, 0.81, 1.08), (0.50, 0.72, 0.94, 1.19)
         )
     elif mode == "plate":
-        k = (
-            0.55
-            + 0.7 * np.sin((u * 0.67 + 0.26 * z + 0.15) * pi) ** 4
-            + 0.46 * np.exp(-(((u + 0.4 * z - 0.45) * 14) ** 2))
-            + 0.52 * n
+        p = u + 0.31 * z - 0.09 * np.sin(pi * z)
+        k = np.select(
+            [p < 0.19, p < 0.38, p < 0.46, p < 0.76, p < 1.05], [0.66, 1.15, 1.52, 0.98, 0.66], default=0.47
         )
     elif mode == "bark":
-        k = 0.8 + 0.28 * np.sin(28 * u + 3 * np.sin(z * 7) + n * 2) + 0.35 * f + 0.36 * n
+        k = cel(np.sin(22 * u + 2 * np.sin(z * 4)) * 0.22 + 0.85, (0.73, 0.88), (0.68, 0.82, 1.04))
     else:
-        k = 1 + f * 0.45
+        k = np.ones_like(u)
     a = F(k * v) * rgb(c)
     mask = Image.new("L", (r - l, b - t))
     ImageDraw.Draw(mask).polygon([(round(xx - l), round(yy - t)) for xx, yy in ps], fill=255)
@@ -163,8 +190,8 @@ def limb(a, b, r1, r2, c, metal=False):
         + 0.53 * turn
         + 0.23 * q * (-nx * 0.8 - ny * 0.6)
         + (0.62 * np.maximum(0, 1 - abs(q + 0.47) * 3.4) ** 3 if metal else 0.12 * turn)
-        + 0.18 * N[t:bot, l:r]
     )
+    k = cel(k, (0.65, 0.86, 1.14), (0.49, 0.72, 0.97, 1.36))
     im.paste(image(rgb(c) * F(k)), (l, t), Image.fromarray((d <= 1).astype("uint8") * 255))
 
 
@@ -182,7 +209,7 @@ def orb(x, y, rx, ry, c, metal=False):
     rr = u * u + v * v
     z = np.sqrt(np.maximum(0, 1 - rr))
     dot = clip(-u * 0.48 - v * 0.6 + z * 0.62, 0, 1)
-    k = 0.42 + 0.64 * dot + 0.18 * z + 0.5 * N[t:b, l:r] + (0.67 * dot**18 if metal else 0)
+    k = cel(dot, (0.25, 0.64, 0.93), (0.51, 0.77, 1.04, 1.48 if metal else 1.18))
     im.paste(image(F(k) * rgb(c)), (l, t), Image.fromarray((rr <= 1).astype("uint8") * 255))
 
 
@@ -232,22 +259,28 @@ def brick(u, v, bw, bh):
     col = np.floor(uu)
     vv = v / bh - row
     uu = uu - col
-    warp = noise(u / 4, v / 3) - 0.5
-    d = np.minimum(np.minimum(uu, 1 - uu) * bw, np.minimum(vv, 1 - vv) * bh) + warp * 2
-    return (
-        0.86
-        + 0.22 * hash2(row, col)
-        - 0.39 * np.exp(-np.maximum(d, 0) * 1.2)
-        + 0.23 * np.exp(-(((vv * bh - 1.8 - warp) * 0.98) ** 2))
-        + 0.11 * (noise(u / 7, v / 4) - 0.5)
-        + 0.33 * (noise(u / 2, v / 2) - 0.5)
-    )
+    j = hash2(row, col)
+    x = uu * bw
+    y = vv * bh
+    # A mason's mark, not a surface of scalar noise: joint, light top bevel,
+    # cleaved lower corner. Each flag presents a calm uninterrupted face.
+    face = 0.89 + 0.047 * np.floor(j * 4)
+    # Only the end of a course flakes. The broken positive and negative
+    # clusters echo the joint without roughening the whole wall panel.
+    sx = np.floor(x / 2)
+    spall = (np.floor(hash2(sx, row + col * 2) * 3) + np.maximum(0, 0.35 - uu) * 5) * 0.63
+    cut = (j > 0.44) & (uu > j * 0.36) & (uu < j * 0.54 + 0.2)
+    depth = np.where(cut, spall, 0)
+    crack = ((1 - uu) * bw + (1 - vv) * bh < (1.1 + j * bh * 0.25)) | ((y > bh - depth - 1.3) & cut)
+    lip = (y < 1.55 + depth) & (uu < 0.20 + j * 0.64)
+    joint = (x < 0.66) | (y < 0.63) | ((x + y) < 1.8)
+    return np.select([joint, lip, crack], [face * 0.55, face * 1.18, face * 0.79], default=face)
 
 
 def backdrop(vx, hy, cold, lit, wall=True):
     g = np.exp(-(((X - vx) / 165) ** 2) - ((Y - hy + 25) / 150) ** 2) * 0.94
     k = brick(X, Y, 52, 18) if wall else 1
-    im.paste(image((rgb(cold) + F(g) * (rgb(lit) - rgb(cold))) * F(k + N * 0.45)))
+    im.paste(image((rgb(cold) + F(bands(g, 16, True)) * (rgb(lit) - rgb(cold))) * F(k)))
 
 
 def floor(vx, hy, cold, lit):
@@ -258,7 +291,16 @@ def floor(vx, hy, cold, lit):
     g = np.exp(-(((X - vx) / (50 + y * 0.9)) ** 2))
     k = brick(u, z, 29, 14)
     k = 1 + (k - 1) * clip(y / 27, 0.05, 1)
-    a = (rgb(cold) + F((1 - d * 0.68) * g) * (rgb(lit) - rgb(cold))) * F(k + N * 0.39)
+    # Sample the incident level at each flag's centre; the seam defines
+    # the value boundary, not a circular screen-space paint bucket.
+    row = np.floor(z / 14)
+    zs = (row + 0.5) * 14
+    offset = row * 0.5 + 0.1 * hash2(row, 0)
+    us = (np.floor(u / 29 + offset) + 0.5 - offset) * 29
+    yc = clip(9800 / zs, 0, H - hy)
+    xc = us * 270 / zs
+    gi = np.exp(-((xc / (55 + yc * 0.93)) ** 2)) * (1 - yc / (360 - hy) * 0.68)
+    a = (rgb(cold) + F(gi) * (rgb(lit) - rgb(cold))) * F(k)
     im.paste(image(a[hy + 1 :]), (0, hy + 1))
 
 
@@ -266,14 +308,17 @@ def water(hy, c):
     a = np.asarray(im)
     yy = Y[hy:] - hy
     xx = X[hy:]
-    r = noise(xx / 23, yy / 1.6)
-    w = (noise(xx / 62, yy / 4) - 0.5) * 8 + r * 5
+    band = np.floor(yy / (1.75 + yy * 0.016))
+    wave = noise(xx / 41, band * 0.86) * 2 - 1
+    shift = np.round(wave * (2 + yy * 0.094))
     ref = a[
-        clip((hy - 1 - yy * 0.88 + w).astype(int), 0, H - 1),
-        clip((xx + w * (0.5 + yy / 38)).astype(int), 0, W - 1),
+        clip((hy - 1 - yy * 0.92 + shift * 0.24).astype(int), 0, H - 1),
+        clip((xx + shift).astype(int), 0, W - 1),
     ]
-    t = 0.64 + 0.13 * np.sin(yy * 0.75 + xx * 0.015 + r * 3)
-    im.paste(image(F(t) * ref + F(1 - t) * rgb(c) + F(np.maximum(0, r - 0.57) * 21)), (0, hy))
+    trough = (wave < -0.37) & (noise(xx / 21, band * 0.49) > 0.44)
+    t = np.where(trough, 0.13, 0.74) * (1 - 0.29 * yy / max(1, H - hy))
+    t = np.round(t * 14) / 14
+    im.paste(image(F(t) * ref + F(1 - t) * rgb(c)), (0, hy))
 
 
 def climate_palette(a):
@@ -335,13 +380,22 @@ def saves(name):
         )
         a *= A([1.01, 0.95, 0.95])
     if i == 4:
-        v *= 0.91 + 0.17 * np.exp(-(((X - 260) / 131) ** 2))
+        v *= 0.88 + 0.21 * np.exp(-(((X - 331) / 154) ** 2))
         a *= A([1.035, 0.91, 0.97])
         v = np.where((Y <= 16) | (Y >= 290), 1, v)
     if i == 6:
         v *= 0.74 + 0.34 * np.exp(-(((X - 343) / 125) ** 2) - ((Y - 255) / 100) ** 2)
         a += F(clip((Y - 175) / 95, 0, 1)) * A([5, -1, -5])
         a *= A([1.035, 0.97, 0.98])
+    # Don't flatten the keyed actor ramps into the colour of the room. The
+    # local edge light, penumbra and accent clusters are already authored.
+    if i in (4, 5, 6):
+        v = np.where(actor_matte, 0.99 if i != 5 else 0.95, v)
+    if i == 6:
+        b = np.asarray(im, dtype=float)
+        hot = clip((b[:, :, 0] - b[:, :, 2] - 8) / 60, 0, 1)
+        a += F((1 - hot) * (1 - actor_matte)) * A([-4, 0, 9])
+    v = np.maximum(v, np.minimum(1, a.max(axis=2) / 246) * 0.93)
     a = image(a * F(v))
     q = (
         climate_palette(a) if i in (1, 2, 5, 6) else a.quantize(palette=pal, dither=Image.Dither.NONE)

@@ -1,20 +1,19 @@
 from studio import *
+from headland import headland
 
 
 def heavens(mx, my, r, cool=False):
-    day = clip(Y / 225, 0, 1)
-    sky = rgb("253448") + F(day) * (rgb("a6c4be" if cool else "eba27b") - rgb("253448"))
+    day = bands(clip(Y / 207, 0, 1), 9, True)
     d = np.hypot(X - mx, Y - my)
-    halo = np.exp(-d / (r * 1.9))
-    sky += F(halo) * rgb("524844" if cool else "753d1c")
-    lunar = noise(X / 8, Y / 8) * 0.16 + noise(X / 3, Y / 3) * 0.10 + 0.78
-    sky = np.where(F(d < r), F(lunar) * rgb("c5ddca" if cool else "ffa56f"), sky)
+    halo = bands(np.exp(-d / (r * 1.7)), 9, True)
+    maria = noise(X / 11 + Y / 18, Y / 9) * 0.64 + noise(X / 6, Y / 5) * 0.36
+    lunar = np.select([maria < 0.33, maria < 0.52], [0.76, 0.87], default=1.02)
     # A horizontal atmosphere in perspective. Light the sunward edge, not a ring round every blob.
     sky = rgb("182539" if cool else "34273d") + F(day) * (
         rgb("8faaa8" if cool else "e68768") - rgb("182539" if cool else "34273d")
     )
     sky += F(halo) * rgb("374e56" if cool else "994432")
-    sky = np.where(F(d < r), F(lunar) * rgb("cadfcc" if cool else "ff8a63"), sky)
+    sky = np.where(F(d < r), F(lunar) * rgb("e3e7cd" if cool else "ffac73"), sky)
     for i in range(3):
         v = Y / (1 + Y * 0.003)
         u = X / (1 + Y * 0.003)
@@ -31,11 +30,13 @@ def heavens(mx, my, r, cool=False):
             + noise(uu * 32, vv * 18) * 0.04
         )
         thr = 0.52 + 0.09 * i + 0.22 * np.exp(-((d / (r * 1.18)) ** 2))
-        a = clip((ss - thr) * 27, 0, 1)
+        a = (ss > thr + 0.018) & ((ss > thr + 0.058) | (i == 0) | (Y < 83))
         rel = clip((ss - np.roll(ss, 3, axis=0)) * 0.95 + 0.4 - (ss - thr) * 2.4, 0, 1)
         base = rgb(["657981", "4b6171", "2e4056"][i] if cool else ["a56369", "744252", "3c344a"][i])
-        col = base + F(rel) * rgb("5a6b6c" if cool else "d59676")
-        sky = sky * (1 - F(a)) + col * F(a)
+        col = base + F(np.select([rel < 0.17, rel < 0.36, rel < 0.55], [0, 0.18, 0.40], default=0.72)) * rgb(
+            "657a83" if cool else "cf906f"
+        )
+        sky = np.where(F(a), col, sky)
     im.paste(image(sky))
 
 
@@ -46,7 +47,7 @@ def hills(base, amp, c, i):
     )
     dep = Y - shape[None, :]
     seam = noise(X / 23 + Y / 26, Y / 47 + i) - 0.5
-    fac = 0.96 + seam * 0.42 + 0.23 * N + np.maximum(0, np.gradient(shape)[None, :]) * 0.18
+    fac = np.where(seam + np.maximum(0, np.gradient(shape)[None, :]) * 0.33 > 0.25, 1.08, 0.91)
     im.paste(image(rgb(c) * F(fac)), (0, 0), Image.fromarray((dep >= 0).astype("uint8") * 255))
     return shape
 
@@ -71,7 +72,7 @@ def pine(x, y, h, c):
                 (end + side * 0.8, ey),
                 (xx, yy + h * 0.07),
             ],
-            c * U(0.75, 1.21),
+            c * (1.08 if side < 0 and i % 4 == 1 else 0.83),
         )
 
 
@@ -111,38 +112,104 @@ def tree(x, y, h, ang, dark, leaf, depth=6):
             rr = max(2, le * 1.17)
             ax = ex + U(-0.3, 0.3) * rr
             ay = ey
-            light = U(0.8, 1.2)
-            for j in range(int(rr * 2.8) + 10):
-                px = U(-1, 1)
-                py = U(-1, 1)
-                if px * px + py * py > 1:
-                    continue
-                xx = ax + px * rr
-                yy = ay + py * rr * 0.58
-                sz = rr * U(0.055, 0.23)
-                cc = leaf * (light + (-py * 0.32 + px * 0.16) + U(-0.24, 0.24))
+            # Each spray has a spine and two ranks of toothed leaves. Adjacent
+            # leaves join into a single unlit lobe; only sun-facing tips are cut out.
+            inward = 1 if ex < 320 else -1
+            shadow = mix(leaf, "1a1925", 0.57)
+            body = leaf * 0.89
+            light = mix(leaf, "c4b16b", 0.32)
+            rim = mix(leaf, "f3bc86", 0.59)
+            # Large interlocked shadow tiles, then two- or three-pixel leaf lips
+            # at the perimeter. Interior stays merged in the near silhouette.
+            for j in range(6):
+                lx = ax + cos(j * 1.05) * rr * 0.29
+                ly = ay + sin(j * 1.05) * rr * 0.21
+                tw = rr * 0.39
+                th = rr * 0.27
                 poly(
                     [
-                        (xx - sz, yy),
-                        (xx, yy - sz * 0.8),
-                        (xx + sz * 1.4, yy - sz * 0.45),
-                        (xx + sz, yy + sz * 0.52),
-                        (xx - sz * 0.4, yy + sz * 0.56),
+                        (lx - tw, ly),
+                        (lx - tw * 0.83, ly - th * 0.65),
+                        (lx - tw * 0.31, ly - th * 0.65),
+                        (lx - tw * 0.15, ly - th),
+                        (lx + tw * 0.48, ly - th),
+                        (lx + tw * 0.73, ly - th * 0.48),
+                        (lx + tw, ly - th * 0.4),
+                        (lx + tw * 0.81, ly + th * 0.44),
+                        (lx + tw * 0.38, ly + th * 0.48),
+                        (lx + tw * 0.2, ly + th),
+                        (lx - tw * 0.54, ly + th * 0.7),
                     ],
-                    cc,
+                    shadow if j > 2 else body * 0.76,
                 )
+            for j in range(max(3, int(rr * 0.55))):
+                az = U(-pi, pi)
+                reach = rr * U(0.48, 1.1)
+                sx = ax + cos(az) * reach * 0.28
+                sy = ay + sin(az) * reach * 0.23
+                dx = cos(az) * reach
+                dy = sin(az) * reach * 0.59
+                sgn = 1 if dx > 0 else -1
+                line([(sx, sy), (sx + 0.65 * dx, sy + 0.47 * dy), (sx + dx, sy + dy)], shadow)
+                for k in range(5):
+                    t = 0.30 + k * 0.158
+                    lx = sx + t * dx
+                    ly = sy + t * dy
+                    v = max(2.4, rr * (0.267 - 0.08 * t))
+                    f = sgn * v
+                    up = 1 if k % 2 else -1
+                    # Steps (not ellipses) leave sky holes between branching shoots.
+                    blade = [
+                        (0, 0),
+                        (0.28, -0.31),
+                        (0.24, -0.59),
+                        (0.56, -0.59),
+                        (0.57, -0.82),
+                        (0.81, -0.72),
+                        (1.18, -0.89),
+                        (1.05, -0.48),
+                        (1.09, -0.30),
+                        (0.86, -0.23),
+                        (0.81, 0.02),
+                        (0.60, -0.02),
+                        (0.43, 0.15),
+                    ]
+                    poly([(lx + b * f, ly - c * up * v) for b, c in blade], body if sin(az) < 0.35 else shadow)
+                    if sin(az) < 0.31 and sgn == inward and k % 2 == 0:
+                        line(
+                            [
+                                (lx + f * 0.57, ly + up * v * 0.82),
+                                (lx + f * 0.80, ly + up * v * 0.72),
+                                (lx + f * 1.18, ly + up * v * 0.89),
+                            ],
+                            rim if k == 4 else light,
+                            max(1, v * 0.21),
+                        )
 
     grow(x, y, h * 0.32, ang, h * 0.046, depth)
 
 
 def grass(x, y, w, h, c, n, toward=0):
-    for j in range(n):
-        xx = U(x - w, x + w)
-        yy = U(y - h, y + h)
-        v = U(1, 7)
-        co = rgb(c) * U(0.58, 1.4)
-        line([(xx, yy), (xx + U(-3, 3) + toward, yy - v)], co)
-        line([(xx + 1, yy), (xx + U(-2, 4), yy - v * 0.54)], co * 0.9)
+    c = rgb(c)
+    xx, yy = U(x - w, x + w), U(y - h, y + h)
+    v = U(2, 7)
+    lean = U(-2, 3) + toward
+    poly(
+        [
+            (xx - v, yy),
+            (xx - v * 0.6, yy - v * 0.36),
+            (xx - v * 0.26, yy - v * 0.31),
+            (xx - v * 0.56 + lean, yy - v * 0.92),
+            (xx, yy - v * 0.37),
+            (xx + v * 0.14 + lean, yy - 1.24 * v),
+            (xx + v * 0.36, yy - v * 0.33),
+            (xx + v + lean, yy - v * 0.72),
+            (xx + v * 0.52, yy),
+        ],
+        c * 0.80,
+    )
+    if n > 1:
+        line([(xx, yy - v * 0.32), (xx + lean, yy - v * 0.93)], c * 1.17)
 
 
 def house(x, y, s, c, steeple=False):
@@ -167,6 +234,15 @@ def house(x, y, s, c, steeple=False):
             R.choice(["bd884e", "8b6050", "e1a765", "373b4b"]),
             max(1, 2 * s),
         )
+    if s > 0.38:
+        line([(x - w * 0.93, t + h * 0.5), (x + w * 0.83, t + h * 0.5)], c * 0.63, max(1, s * 1.4))
+        line([(x - w * 0.8, t + h * 0.47), (x - w * 0.32, t + h * 0.84)], c * 0.62)
+        line([(x + w * 0.61, t - w * 0.96), (x + w * 0.61, t - w * 1.31)], c * 0.65, max(1, s * 3))
+        line([(x + w * 0.59, t - w * 1.32), (x + w * 0.75, t - w * 1.32)], c * 1.35)
+        for j in range(5):
+            px = x + w * 0.52 + j * w * 0.062
+            py = peak + w * 0.35 + j * w * 0.074
+            line([(px, py), (px + w * 0.26, py - w * 0.09)], c * 0.79)
     if steeple:
         top = peak - 19 * s
         poly(
@@ -246,40 +322,29 @@ def vista():
     ridge = hills(190, 53, "545464", 77)
     # A tilted fault lifts the town's keep above the fields, its exposed strata follow the slope.
     hill = 174 - 30 * np.exp(-(((X - 411) / 88) ** 2)) + 8 * np.sin(X / 45) + 4 * (noise(X / 18, 2) - 0.5)
-    k = 0.8 + 0.35 * noise(X / 11 + Y / 10, Y / 17) + 0.18 * noise(X / 3, Y / 3)
+    k = np.where(noise(X / 48 + Y / 36, Y / 25) > 0.52, 1.04, 0.88)
     im.paste(image(rgb("695961") * F(k)), (0, 0), Image.fromarray((Y > hill).astype("uint8") * 255))
-    citadel(412, 151, 0.81)
-    for i in range(58):
-        x = U(348, 480)
-        y = U(151, 174) + abs(x - 412) * 0.11
-        s = U(2, 10)
-        shade(
-            [
-                (x - s, y + 4),
-                (x - s * 0.8, y - s),
-                (x + s * 0.3, y - 1.2 * s),
-                (x + s, y + 1),
-                (x + s * 1.6, y + s * 0.7),
-            ],
-            mix("544a55", "7f6b72", (y - 147) / 48),
-            "rock",
-        )
-    # The keep's gatehouse is eroded into the rock, not perched on a ruled baseline.
-    shade([(387, 149), (386, 139), (395, 133), (409, 134), (419, 137), (419, 152), (404, 155)], "4e4651")
-    poly([(395, 151), (395, 143), (398, 139), (401, 137), (404, 139), (407, 143), (407, 153)], "322f39")
-    line([(398, 140), (398, 148)], "705258")
-    for x in [375, 393, 407, 444]:
-        shade([(x - 1, 128), (x + 2, 126), (x + 4, 146), (x + 7, 152), (x - 3, 155)], "494450", "column")
+    headland()
     for i in range(210):
         x = U(0, 640)
         pine(x, ridge[min(639, int(x))] + U(-1, 11), U(4, 19), "505565")
     mist = np.exp(-(((Y - 193 - 8 * np.sin(X / 68)) / 14) ** 2)) * 0.47
     overlay("aa9090", mist)
     bank = hills(224, 43, "45474d", 9)
-    for i in range(58):
-        x = U(68, 589)
-        y = U(196, 226)
-        house(x, y, U(0.28, 0.65), "55515b", i % 11 == 0)
+    for i, y in enumerate(sorted(U(196, 225) for j in range(43))):
+        x = U(62, 597)
+        s = 0.30 + (y - 196) * 0.012
+        poly(
+            [
+                (x - 12 * s, y - 1),
+                (x + 10 * s, y - 3 * s),
+                (x + 19 * s, y + 3 * s),
+                (x + 6 * s, y + 4 * s),
+                (x - 9 * s, y + 2 * s),
+            ],
+            "534c55",
+        )
+        house(x, y, s, mix("82717b", "584e5b", (y - 196) / 29), i % 14 == 0)
     hills(261, 72, "353a38", 93)
     for i in range(29):
         x = U(-15, 655)
@@ -289,12 +354,31 @@ def vista():
         z = (yy - 237) / 123
         mid = 333 - 97 * z + 21 * sin(z * 6)
         w = 3 + z**1.5 * 97
-        line([(mid - w, yy), (mid + w, yy)], mix("68615d", "53473f", z) * U(0.96, 1.01))
-        for j in range(int(4 + w * 0.17)):
-            xx = U(-1, 1)
-            tone = 0.84 + 0.34 * abs(sin(xx * 4)) + 0.14 * U(-1, 1)
-            line([(mid + w * xx, yy), (mid + w * xx + U(1, 1 + z * 8), yy)], rgb("78685b") * tone)
-    for j in range(1300):
+        line([(mid - w, yy), (mid + w, yy)], mix("847575", "544748", round(z * 6) / 6))
+        for k in [-0.64, 0.56]:
+            line([(mid + w * k, yy), (mid + w * (k + 0.10), yy)], mix("75666b", "413940", round(z * 6) / 6))
+    for j in range(470):
+        yy = U(239, 365)
+        z = (yy - 237) / 123
+        mid = 333 - 97 * z + 21 * sin(z * 6)
+        w = 3 + z**1.5 * 97
+        xx = mid + U(-0.95, 0.95) * w
+        sz = (0.7 + z * 6) * U(0.3, 1.2)
+        hh = max(1, sz * 0.44)
+        c = R.choice(["746166", "685a60", "5e5056", "867277"])
+        poly(
+            [
+                (xx - sz, yy),
+                (xx - sz * 0.62, yy - hh),
+                (xx + sz * 0.45, yy - hh),
+                (xx + sz, yy - hh * 0.4),
+                (xx + sz * 0.6, yy + hh * 0.3),
+            ],
+            c,
+        )
+        if j % 4 == 0:
+            line([(xx - sz * 0.6, yy - hh), (xx + sz * 0.16, yy - hh)], "a18a81")
+    for j in range(510):
         x = U(0, 640)
         y = U(244, 368)
         z = (y - 237) / 123
@@ -314,8 +398,8 @@ def vista():
     for x, y, h in [(33, 309, 198), (80, 277, 94), (566, 276, 122), (608, 318, 205)]:
         pine(x, y, h, "282d33")
     R.seed(314)
-    tree(-33, 393, 400, -1.29, "423735", "393b34")
-    tree(672, 346, 283, -1.96, "3c3234", "494337")
+    tree(-20, 389, 365, -1.31, "3d3034", "404834")
+    tree(656, 365, 309, -1.93, "382b34", "4a4732")
     # gibbet landmark above the hamlet
     limb((495, 254), (492, 183), 3.8, 3, "5e4840")
     limb((487, 181), (526, 180), 2.8, 2.1, "665049")

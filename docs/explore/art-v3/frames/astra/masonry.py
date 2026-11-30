@@ -1,4 +1,5 @@
 from studio import *
+from stonecuts import tidepier, rafts, ledger, tapers
 
 
 def column(x, base, top, w, c):
@@ -13,10 +14,11 @@ def column(x, base, top, w, c):
             c * (1 - dx * 0.22),
             "column",
         )
-    for i in range(max(1, int(h / max(7, w * 1.28)))):
-        yy = top + i * w * 1.28
-        line([(x - w * 0.88, yy), (x + w * 0.9, yy + 1)], c * 0.63)
-        line([(x - w * 0.82, yy + 1), (x - 0.15 * w, yy + 1)], c * 1.21)
+    for i in range(max(1, int(h / max(11, w * 1.85)))):
+        yy = top + i * max(11, w * 1.85)
+        line([(x - w * 0.88, yy), (x - w * 0.48, yy + 1), (x + 0.14 * w, yy + 1), (x + w * 0.9, yy)], c * 0.64)
+        if i % 3 != 1:
+            line([(x - w * 0.48, yy + 2), (x + w * 0.07, yy + 2)], c * 1.16)
     for py, ww, hh in [
         (base, 1.5, 0.29),
         (base - 0.28 * w, 1.32, 0.22),
@@ -66,7 +68,7 @@ def arch(x1, y1, x2, y2, h, w, c, solid=False):
         t = i / n
         a = t * pi
         return (
-            x1 + (x2 - x1) * (0.5 - 0.5 * cos(a)) - cos(a) * r,
+            x1 + (x2 - x1) * (0.5 - 0.5 * cos(a)) - cos(a) * r * (1 if x2 > x1 else -1),
             (1 - t) * y1 + t * y2 - (h + r) * sin(a) + 0.19 * h * sin(2 * a) ** 2,
         )
 
@@ -74,18 +76,17 @@ def arch(x1, y1, x2, y2, h, w, c, solid=False):
         pts = [(x1 - w, -1), (x2 + w, -1)] + [at(i, w * 0.62) for i in reversed(range(n + 1))]
         m = Image.new("L", (W, H))
         ImageDraw.Draw(m).polygon([(round(a), round(b)) for a, b in pts], fill=255)
-        k = (
-            brick(X, Y, max(12, w * 3.7), max(6, w * 1.17))
-            * (0.76 + 0.10 * np.cos((X - x1) / max(1, x2 - x1) * pi))
-            + tex * 0.28
+        k = brick(X, Y, max(12, w * 3.7), max(6, w * 1.17)) * bands(
+            0.76 + 0.10 * np.cos((X - x1) / max(1, x2 - x1) * pi), 16
         )
         im.paste(image(c * F(k)), (0, 0), m)
     for i in range(n):
         pts = [at(i, 0), at(i + 1, 0), at(i + 1, w), at(i, w)]
-        co = c * U(0.81, 1.16) * (0.84 + 0.29 * cos(i * pi / n))
+        co = c * R.choice([0.91, 0.98, 1.03]) * (0.89 + 0.22 * cos(i * pi / n))
         shade(pts, co, "rock")
         line([at(i, 0), at(i + 1, 0)], co * 1.65, max(1, w * 0.12))
-        line([at(i, w * 0.72), at(i + 1, w * 0.72)], co * 1.32, max(1, w * 0.12))
+        if i % 5 < 3:
+            line([at(i, w * 0.70), at(i + 0.82, w * 0.70)], co * 1.22, max(1, w * 0.10))
         line([at(i, 0.19 * w), at(i, 0.94 * w)], co * 0.68)
 
 
@@ -217,6 +218,24 @@ def abbey():
         )
         line([(xx - 3, yy + 7), (xx - 3, yy + 18)], "698f8d", 2)
         line([(xx + 3, yy + 7), (xx + 3, yy + 18)], "698f8d", 2)
+    # Mullioned belfry and a small ruined bridge tying the distant piers to their bank.
+    for xx, yy, ww in [(351, 125, 8), (373, 113, 11), (393, 132, 7)]:
+        for j in range(3):
+            ax = xx + ww * (j - 1) * 0.44
+            line([(ax, yy + 5), (ax, yy + 13)], "608f8f", 2)
+        line([(xx - ww - 1, yy + 16), (xx + ww, yy + 16)], "a7c0ac", 2)
+        line([(xx - ww, yy + 19), (xx + ww - 2, yy + 19)], "729c99")
+    poly(
+        [(307, 203), (322, 196), (342, 192), (360, 190), (395, 194), (417, 193), (419, 215), (309, 215)],
+        "759993",
+    )
+    for j in range(7):
+        x = 312 + j * 16
+        py = 198 - 4 * sin(pi * j / 7)
+        poly([(x, 212), (x, py + 3), (x + 2, py), (x + 6, py - 2), (x + 10, py + 2), (x + 10, 211)], "91b1a4")
+    # Fog belongs behind the crossing. Flatten silhouettes within the breach
+    # rather than glazing every subsequent pier the same mint.
+    overlay("b8d4c1", np.exp(-(((X - 363) / 111) ** 2) - ((Y - 159) / 102) ** 2) * 0.44)
     # cut across the transept, not a centre-line mirror: windows behind a forest of piers
     for xx in [75, 189, 303, 417, 531, 645]:
         column(xx, 226, 123, 8, "526767")
@@ -231,6 +250,8 @@ def abbey():
                 ex, _, et, _ = row[i + 1]
                 arch(x, top, ex, et, abs(x - ex) * 0.89, w * 0.92, c, i < 2 and x < ex)
             column(x, base, top, w, c)
+    for px, pb, pt, pw in [bays[1], bays[2], (555, 244, 77, 16), (475, 235, 107, 10)]:
+        tidepier(px, pt, pw, (pb - pt) * 0.81, False)
     # clerestory rays split by remnants of roof, drifting silt within (not across masonry in foreground)
     for j in range(9):
         u = U(350, 448)
@@ -246,14 +267,16 @@ def abbey():
     overlay("1b4044", clip((abs(X - 370) - 70) / 335, 0, 0.64) * 0.72)
     water(236, "0f252d")
     overlay("102b32", clip((Y - 236) / 150, 0, 0.8))
-    column(22, 306, -35, 32, "343f40")
-    column(593, 304, -54, 30, "394745")
+    column(22, 306, -35, 32, "29393d")
+    column(593, 304, -54, 30, "304145")
     arch(18, -26, 590, -56, 195, 46, "354044")
     for xx, y in [(25, 307), (593, 305), (196, 242), (109, 250)]:
         for i in range(30):
             px = xx + U(-45, 45)
             py = y + U(0, 9)
             line([(px, py), (px + U(2, 16), py)], R.choice(["485e5e", "425558", "303f48"]))
+    tidepier(22, -35, 32, 284, True)
+    tidepier(593, -54, 30, 301, True)
     # Toppled bell: its lip breaks the near water. A relief inscription wraps the waist.
     shade(
         [
@@ -281,15 +304,16 @@ def abbey():
         xx = 83 + j * 2.8
         yy = 278 + sin(j * pi / 14) * 2
         line([(xx, yy + 2), (xx - 1, yy - 1), (xx + 1, yy - 2)], "95977e")
-    for i in range(150):
+    for i in range(74):
         xx = R.choice([U(-8, 150), U(508, 650)])
         yy = U(287, 355)
         w = U(1, 7)
         line([(xx, yy), (xx + w, yy)], R.choice(["3e5650", "485e50", "596853"]))
         if R.random() < 0.12:
             line([(xx, yy), (xx + U(-4, 4), yy - U(4, 18))], "495b48")
+    rafts()
     # hanging water plants drop from the upper entablature
-    for i in range(135):
+    for i in range(83):
         xx = R.choice([U(-10, 133), U(516, 660), U(115, 535)])
         h = U(4, 77) * (1 if xx < 120 or xx > 520 else 0.5)
         yy = U(-14, 0)
@@ -346,16 +370,18 @@ def ossuary():
     backdrop(vx, hy - 23, "27232a", "a19883")
     fenestration(vx, hy + 1, 27, 74, "b7c2b6")
     grille(vx, hy + 2, 26, 68)
-    floor(vx, hy, "39343a", "a69b87")
+    floor(vx, hy, "383641", "83959c")
+    ledger(vx, hy)
     # Barrel vault: attach the courses to a receding surface instead of flat brick in each arch bbox.
     depth = np.maximum(0.015, (hy - Y) / 300)
     u = (X - vx) / depth
     depth = (hy - Y) / np.maximum(172, 172 + 128 * np.sqrt(clip(1 - (u / 300) ** 2, 0, 1)))
     u = (X - vx) / np.maximum(0.015, depth)
     v = 98 / np.maximum(0.015, depth)
-    k = brick(u, v, 53, 22) * (0.91 + 0.16 * noise(u / 38, v / 44))
+    k = brick(u, v, 53, 22) * (0.87 + 0.13 * (u < 0))
+    k = 1 + (k - 1) * clip(depth * 1.8, 0.09, 1)
     tone = clip(0.27 / np.maximum(depth, 0.025), 0, 1)
-    a = (rgb("423e48") + F(tone) * rgb("51473d")) * F(k)
+    a = (rgb("332f3b") + F(tone) * rgb("575864")) * F(k)
     im.paste(image(a), (0, 0), Image.fromarray(((depth > 0.11) & (abs(u) < 305)).astype("uint8") * 255))
     for side in [-1, 1]:
         prev = None
@@ -378,7 +404,19 @@ def ossuary():
                         yy = bb + (tt - bb) * (0.13 + row * 0.16 + U(-0.009, 0.009))
                         ss = (bb - tt) * U(0.034, 0.045)
                         cc = co * (U(0.83, 1.19) + (max(0, 1 - abs(xx - 125) / 156) * 0.38))
-                        skull(xx, yy, ss, cc)
+                        if (row * 7 + j * 3 + int(z * 19)) % 11 in [0, 1, 2]:
+                            # The missing urns open larger, quieter shadow pockets.
+                            poly(
+                                [
+                                    (xx - ss, yy + ss),
+                                    (xx - ss * 0.64, yy + ss * 0.6),
+                                    (xx + ss * 0.63, yy + ss * 0.45),
+                                    (xx + ss, yy + ss * 0.8),
+                                ],
+                                cc * 0.75,
+                            )
+                        else:
+                            skull(xx, yy, ss, cc)
                         pts.append((xx, yy + ss * 1.45))
                     line(pts, co * 0.55, max(1, z * 3))
                     line([(a, b + 2 * z) for a, b in pts], co * 0.98, max(1, z * 2))
@@ -399,6 +437,8 @@ def ossuary():
             z * 19,
             mix("484049", "8c8278", max(0, 0.7 - z * 0.5)),
         )
+    # Cool light from outdoors softens the last bays, but not the weapons or the nearest skulls.
+    overlay("a3acac", 0.22 * np.exp(-(((X - vx) / 78) ** 2) - ((Y - hy + 20) / 74) ** 2))
     for xx, yy, zz in [(292, 195, 0.4), (397, 201, 0.53), (214, 224, 0.7), (520, 242, 0.85)]:
         glow(xx, yy - 10, 35 * zz, 30 * zz, "d99564", 0.3)
         candle(xx, yy, zz)
@@ -414,6 +454,7 @@ def court():
     rose(366, 81, 38)
     for xx in [300, 332, 398, 430]:
         fenestration(xx, 180, 9, 59, "b45b52")
+    overlay("a08c94", np.exp(-(((X - 366) / 103) ** 2) - ((Y - 148) / 92) ** 2) * 0.22)
     for side in [-1, 1]:
         prev = None
         for z in [0.21, 0.34, 0.54, 0.84, 1.29]:
@@ -431,6 +472,9 @@ def court():
             prev = x, top, bot
     for z in [0.54, 0.84, 1.29]:
         arch(vx - 272 * z, hy - 166 * z, vx + 272 * z, hy - 166 * z, 119 * z, 12 * z, "554453", True)
+    for xx, yy, ss in [(292, 201, 0.52), (432, 201, 0.55), (181, 235, 1.02), (538, 232, 0.91)]:
+        glow(xx, yy - 35 * ss, 27 * ss, 29 * ss, "d69a64", 0.23)
+        tapers(xx, yy, ss)
     for i in range(7):
         y = hy + 6 + i * i * 0.5
         line([(vx - 60 - i * i * 0.95, y), (vx + 54 + i * i * 0.85, y)], "544856", max(1, i * 0.45))

@@ -3,6 +3,7 @@
 from landscape import *
 from masonry import *
 from figures import *
+from cutouts import toll_keeper, vigil, cut, seam
 import sys
 
 
@@ -21,6 +22,10 @@ def wake():
     overlay("a4c3af", np.exp(-(((X - 266) / 166) ** 2) - ((Y - 196) / 64) ** 2) * 0.47)
     water(223, "223239")
     overlay("183b43", 0.58 - 0.24 * np.exp(-(((X - 248) / 143) ** 2) - ((Y - 128) / 132) ** 2))
+    overlay("93bab2", 0.45 * np.exp(-(((X - 345) / 168) ** 2) - ((Y - 125) / 128) ** 2))
+    glow(195, 170, 53, 58, "bc5345", 0.40)
+    glow(195, 170, 20, 27, "ff5238", 0.52)
+    before = np.asarray(im).copy()
     # abbess wades with an enormous waterlogged train; talus and reeds interrupt waterline
     shade(
         [
@@ -54,7 +59,7 @@ def wake():
         "cloth",
     )
     # long glancing shreds over the train; start high at the hip and pool on the water
-    for j in range(57):
+    for j in range(18):
         q = U(-1, 1)
         xx = 365 + q * U(112, 184)
         yy = U(291, 313)
@@ -66,6 +71,13 @@ def wake():
             (xx, yy),
         ]
         line(p, R.choice(["34403e", "405047", "485349", "293a3c"]), U(1, 3))
+    # A few wet pleats are carved from the train, broad in shadow and
+    # pulled to a hairline where the lifted sleeve takes the tension.
+    cut("263b41", "265 260 304 216 324 190 310 225 301 230 285 255 276 262 258 287 243 295")
+    cut("506053", "271 266 302 229 297 240 284 255 279 258")
+    seam("6c7764", "280 258 290 247 293 241")
+    cut("25373c", "399 199 411 212 435 246 461 268 479 282 452 272 425 253 415 232")
+    seam("626b58", "416 219 432 241 441 247")
     # The hem is alive. Only two slick feelers have surfaced; a trail of pale suckers catches the clerestory.
     for ps in [
         [(426, 284), (451, 291), (473, 292), (490, 283), (503, 285), (512, 296)],
@@ -121,16 +133,32 @@ def wake():
         "4c5650",
         "cloth",
     )
-    limb((213, 165), (221, 140), 7, 4.4, "a09480")
-    orb(223, 136, 8, 8, "a79a82")
-    for j in range(4):
-        limb((220 + j * 2, 133 + j * 0.5), (217 + j * 2, 124 + j * 0.9), 2.4, 1.8, "ad9b88")
-        limb((217 + j * 2, 124 + j * 0.9), (210 + j * 2, 126 + j * 1.3), 1.8, 1.3, "b5a187")
-    chain((211, 129), (192, 164), 4, 1.1, "b4967a")
-    chain((213, 130), (201, 165), 1, 1.1, "ab8068")
-    glow(196, 199, 49, 45, "f13932", 0.49)
-    glow(196, 199, 21, 25, "fc4635", 0.49)
-    lamp(195, 200, 1.14, True)
+    # Outer elbow bears the weight. In the upturned inside sleeve the lamp
+    # rims the ridges red and leaves the fabric hung between them dark.
+    cut("374344", "216 174 219 156 227 147 237 164 252 174 268 177 263 189 249 190 225 180")
+    cut("5f5853", "222 164 227 151 229 154 230 165 237 174 233 175 226 169")
+    cut("9c6e5c", "217 169 220 156 225 150 222 163")
+    cut("606059", "230 178 243 183 257 184 260 181 257 187 247 188")
+    # Rigid bail threaded UNDER two finger pads: the lamp is now directly under the fist.
+    cut(
+        "856260",
+        "213 168 207 160 205 147 200 139 194 136 193 132 200 128 206 130 207 137 212 144 221 153 222 160",
+    )
+    cut("bd917b", "208 157 207 147 203 138 205 136 210 143 216 149 219 155 216 158")
+    lamp(195, 170, 1.12, True)
+    cut(
+        "b08877",
+        "191 132 194 127 198 126 203 129 206 130 208 135 205 139 202 139 202 134 200 133 198 137 195 137 195 132 193 135 191 135",
+    )
+    seam("f0b89a", "192 131 195 128 198 128")
+    seam("d5a381", "199 128 202 130 203 132")
+    seam("755255", "196 130 196 134")
+    cut("987364", "204 131 208 130 211 132 210 136 206 140 203 139 205 136")
+    seam("d4a38a", "206 131 209 131 210 133")
+    cut("b76354", "212 162 217 163 222 158 225 151 226 158 222 166 218 170 213 168")
+    seam("dd8a64", "215 168 219 168 222 165")
+    cut("ffe68e", "193 180 192 176 194 172 195 168 198 173 197 177 195 180")
+    seam("ffaf66", "185 166 186 170 186 174")
     # wimple cut as an open shell arch; dark inner lining, pale linen pinned below the chin
     shade(
         [
@@ -179,7 +207,23 @@ def wake():
         "a3a292",
         "cloth",
     )
+    # Linen turns under the jaw in horizontal pleats and breaks on the brooch.
+    cut(
+        "858e85",
+        "318 119 330 123 345 127 358 124 372 116 385 103 386 119 377 140 365 154 352 163 335 154 323 141",
+    )
+    cut("c4c7ae", "323 124 340 133 350 134 365 127 378 116 371 126 358 138 350 140 337 136 325 129")
+    cut("a6afa0", "327 136 341 142 352 144 365 136 372 131 361 145 353 151 340 147")
+    seam("64726d", "335 150 347 156 354 156 365 147", 2)
     face(348, 97, 1.15)
+    # Broken reflected red on the wet face and the underside of her linen;
+    # bridge of nose and water in the near eye are the last two hot pixels.
+    cut("dc9e83", "326 93 327 88 330 85 331 86 329 91 329 96 332 100 331 102 328 98")
+    cut("d49c80", "335 101 339 97 341 92 342 94 340 101 337 104 334 104")
+    seam("efb795", "331 89 334 88")
+    seam("d38e74", "335 113 337 113 340 115")
+    seam("ba8471", "325 129 334 135 339 137")
+    seam("bc8d78", "331 141 337 144 340 144")
     # Damp strands escaping the coif: gold rim on one side, dark at the cheek.
     for side in [-1, 1]:
         for j in range(15):
@@ -264,22 +308,34 @@ def wake():
             col,
         )
         orb(xx, yy + 4, 1.4, 1.7, "a6a488", True)
-    # Rippling train reflection: sample its hem rather than a generic reflection of the wall.
+    on = lift(before, "192d32", "98b5a8", 1)
+    # Mirror the isolated figure, including her face, filigree and lamp. Shear
+    # rows in horizontal clusters; still water between the wakes stays calm.
     a = np.asarray(im).copy()
-    yy = Y - 301
-    w = noise(X / 34, Y / 1.8)
-    sel = (
-        (yy >= 0) & (Y < 347) & (abs(X - 371 + yy * 0.05) < (142 - yy * 1.27)) & (Y > 312 + 4 * np.sin(X / 22))
+    h = 290
+    yy = Y - h
+    ww = np.floor(yy / 2.8)
+    dx = np.round(
+        (np.sin(ww * 1.7 + X / 100) + 0.59 * np.sin(ww * 0.79 + X / 47)) * (2 + clip(yy, 0, 80) * 0.097)
     )
-    r = a[
-        clip((303 - yy * 0.89 + w * 3).astype(int), 0, H - 1), clip((X + (w - 0.5) * 22).astype(int), 0, W - 1)
-    ]
-    im.paste(image(r * 0.51 + a * 0.49), (0, 0), Image.fromarray(sel.astype("uint8") * 255))
-    for j in range(275):
-        xx = U(75, 628)
-        yy = U(305, 360)
-        co = mix("344749", "b95c4d", max(0, 1 - abs(xx - 197) / 31) * 0.6)
-        line([(xx, yy), (xx + U(2, 17), yy)], co * U(0.65, 1.28))
+    sx = clip((X + dx).astype(int), 0, W - 1)
+    sy = clip((h - yy * 4.12).astype(int), 0, H - 1)
+    sel = (yy >= 0) & on[sy, sx]
+    actor_matte[yy >= 0] = False
+    col = a[sy, sx].astype(float)
+    t = np.where(np.sin(ww * 1.4 + X / 43) > 0.50, 0.45, 0.75)
+    out = np.where(F(yy >= 0), before, a)
+    out = np.where(F(sel), col * F(t) + rgb("17373b") * F(1 - t), out)
+    im.paste(image(out))
+    # Broken elliptical wave fronts surround the train and the anchor.
+    for cx, cy, r0, ry in [(388, 291, 177, 8), (385, 294, 190, 14), (378, 296, 210, 21), (554, 293, 27, 4)]:
+        for start, end in [(0.03, 0.59), (0.98, 1.38), (1.65, 2.0), (2.34, 3.11), (3.42, 3.82), (5.75, 6.11)]:
+            pp = [(cx + r0 * cos(t), cy + ry * sin(t)) for t in np.linspace(start, end, 19)]
+            line(pp, "68887d" if start < 2 else "416862", 1)
+    for j in range(12):
+        x = 195 + U(-9, 10)
+        y = 312 + j * 1.3
+        line([(x, y), (x + U(3, 12), y)], R.choice(["9d5b4d", "713f3c", "bd6950"]))
 
 
 def resting():
@@ -295,15 +351,15 @@ def resting():
     for i in range(53):
         x = U(0, 640)
         pine(x, U(208, 231), U(22, 90), "3e4d4f")
-    bank = hills(241, 47, "51443c", 43)
-    glow(341, 272, 190, 96, "b08050", 0.52)
-    for i in range(2200):
+    bank = hills(241, 47, "383b44", 43)
+    glow(341, 272, 159, 79, "b27b4b", 0.57)
+    for i in range(670):
         x = U(-10, 650)
         y = U(211, 365)
         if y < bank[clip(int(x), 0, W - 1)]:
             continue
         t = math.exp(-(((x - 342) / 146) ** 2) - ((y - 272) / 89) ** 2)
-        grass(x, y, 3, 3, mix("554b40", "b1915c", t) * U(0.66, 1.25), ri(1, 4))
+        grass(x, y, 3, 3, mix("595951", "bc9357", t) * U(0.66, 1.25), ri(1, 4))
     # Loose stone and a decaying log catch the raking firelight; bare earth around the coals.
     for j in range(77):
         xx = U(0, 640)
@@ -322,8 +378,8 @@ def resting():
         orb(x + 0.5, y, 2.8, 2.8, "75563e")
         line([(x, y), (x - 2, y + 4)], "4d4035")
     # great tree and hanging offerings. Split at the elbow, visible roots around the kneeling pilgrim.
-    tree(53, 327, 328, -1.75, "665347", "595543", 7)
-    tree(5, 300, 349, -1.02, "5c483c", "6a5541", 7)
+    tree(53, 327, 328, -1.75, "423337", "654537", 7)
+    tree(5, 300, 349, -1.02, "40343a", "83513d", 7)
     tree(649, 301, 230, -1.94, "57483c", "5e503f", 6)
     for xx, yy in [(53, 327), (5, 300), (649, 301)]:
         for j in range(7):
@@ -377,90 +433,10 @@ def resting():
             orb(x - 2, yy + 4, 3.4, 4.4, co)
             orb(x + 2, yy + 3, 3, 3.8, co)
             shade([(x - 5, yy + 4), (x + 5, yy + 3), (x + 2, yy + 9), (x - 1, yy + 12)], co, "plate")
-    # a pack, collapsed tabard, seated vigil-keeper in profile, turning the hands to the fire
-    shade(
-        [(137, 276), (148, 240), (163, 236), (175, 242), (188, 279), (173, 287), (142, 286)], "765444", "cloth"
-    )
-    cord([(148, 265), (167, 269), (181, 263)], "a18058", "443c36", 3)
-    limb((196, 268), (238, 259), 12, 11, "6b6865", True)
-    bracer((238, 262), (259, 281), 9, 6)
-    shade([(252, 274), (263, 278), (281, 282), (281, 287), (256, 289), (250, 284)], "775a46", "plate")
-    limb((185, 266), (212, 244), 14, 11, "7b716a", True)
-    orb(214, 244, 11, 10, "a39079", True)
-    bracer((216, 248), (221, 282), 10, 7)
-    shade(
-        [(214, 278), (229, 277), (232, 282), (249, 285), (248, 290), (216, 293), (211, 287)], "775a48", "plate"
-    )
-    shade(
-        [
-            (161, 226),
-            (176, 206),
-            (197, 210),
-            (207, 222),
-            (203, 248),
-            (194, 263),
-            (200, 273),
-            (181, 281),
-            (157, 280),
-            (150, 270),
-        ],
-        "925e3f",
-        "cloth",
-    )
-    shade(
-        [
-            (160, 224),
-            (164, 211),
-            (179, 200),
-            (195, 202),
-            (208, 212),
-            (213, 223),
-            (203, 229),
-            (188, 227),
-            (170, 236),
-            (157, 237),
-        ],
-        "847b69",
-        "cloth",
-    )
-    # Deerhide repairs across the shoulder; the far sleeve reaches toward the coals.
-    shade([(160, 230), (165, 228), (188, 256), (184, 264), (178, 259)], "866447", "plate")
-    cord([(160, 252), (166, 254), (179, 254), (191, 251)], "947450", "4c3e34", 2)
-    orb(178, 254, 3, 2, "ae9673", True)
-    limb((194, 218), (213, 231), 5, 4, "726958", True)
-    limb((213, 231), (234, 224), 4, 3, "827762", True)
-    orb(236, 222, 4, 2.4, "c79c73")
-    for j in range(3):
-        limb((237, 222 + j), (244 - j * 0.6, 219 + j * 1.2), 1, 0.7, "cd9c73")
-    for j in range(112):
-        xx = U(159, 209)
-        yy = U(202, 232)
-        if ((xx - 184) / 25) ** 2 + ((yy - 217) / 15) ** 2 < 1:
-            line([(xx, yy), (xx - 2, yy + U(1, 5))], R.choice(["918776", "a2957f", "706957"]))
-    orb(192, 194, 13, 18, "8e8b82", True)
-    shade(
-        [
-            (179, 194),
-            (185, 180),
-            (191, 175),
-            (199, 179),
-            (205, 188),
-            (208, 194),
-            (202, 194),
-            (202, 204),
-            (196, 212),
-            (186, 209),
-        ],
-        "96968b",
-        "plate",
-    )
-    cord([(179, 194), (197, 188), (207, 192)], "b9b5a1", "444848", 2)
-    poly([(194, 194), (205, 192), (203, 196), (195, 198)], "383b3d")
-    for k in range(4):
-        line([(195 + k * 2, 200), (194 + k * 2, 204)], "535152")
-    limb((194, 224), (208, 244), 7.5, 5, "788183", True)
-    bracer((208, 244), (232, 235), 6.5, 5)
-    glove(238, 233, 0.28, -1)
+    # The rock and cast shadow intersect both feet; hot edges face the fire.
+    boulder(145, 280, 35, "776355")
+    poly([(156, 273), (210, 286), (234, 294), (209, 298), (163, 288), (123, 285)], "443b39")
+    vigil()
     # Pilgrim's spade with a wrapped socket, laid down for the night.
     limb((127, 307), (190, 282), 2, 1.6, "8c6d4d")
     shade([(126, 304), (132, 307), (128, 314), (113, 321), (105, 319), (109, 312)], "817c72", "plate")
@@ -487,7 +463,7 @@ def resting():
         + (noise(X / 7, Y / 12) - 0.46) * 1.36
         + (noise(X / 3, Y / 5) - 0.5) * 0.45
     )
-    glow(344, 250, 75, 77, "f19443", 0.28)
+    glow(344, 250, 72, 61, "e98643", 0.24)
     # Thin, discontinuous smoke slides across the forest opposite the fire.
     ty = (250 - Y) / 100
     sx = 339 - ty * 29 + 7 * np.sin(ty * 8)
@@ -520,9 +496,13 @@ def battle():
     overlay("2c2034", 0.36 * clip(abs(X - 366) / 250, 0, 1))
     for x, y, w in [(229, 275, 42), (484, 231, 24), (375, 213, 15)]:
         overlay("27232a", 0.55 * np.exp(-(((X - x) / w) ** 2) - ((Y - y) / (w * 0.16)) ** 2))
+    a = np.asarray(im).copy()
     revenant(376, 211, 0.59, 1)
+    lift(a, "332836", "be9a86")
+    a = np.asarray(im).copy()
     revenant(474, 234, 0.88, 2)
-    revenant(222, 277, 1.75, 0)
+    lift(a, "2d2935", "ccb39a")
+    toll_keeper()
     hands(True)
     pen.rectangle((0, 0, 639, 16), fill="#1c1a25")
     pen.rectangle((0, 290, 639, 359), fill="#191c23")
