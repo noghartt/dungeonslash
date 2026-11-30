@@ -15,6 +15,7 @@
 //   pnpm trailer --only stills                      # README screenshots only
 //   pnpm trailer --cut full                         # trailer-full.mp4 + trailer-full-poster.png (~26 s)
 //   pnpm trailer --cut full --shots vault,tactics   # re-film some shots of the full cut (frames in artifacts/trailer-full)
+//   pnpm trailer --cut v2 --out <dir>               # the painted-art (assets v2) cut for the feeds, ~30 s (scripts/lib/trailer-v2.mjs)
 //
 // Env: CHROME_PATH (Chrome), FFMPEG (ffmpeg binary; else `ffmpeg` on PATH, else `nix shell nixpkgs#ffmpeg`).
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -29,17 +30,17 @@ import { encodeMp4, ffmpeg, filmCard, filmFight, findFfmpeg, mixAudio, sequence,
 const { values } = parseCli(
   {
     url: { type: 'string', description: 'base URL of a running server (default: vite preview of dist/)' },
-    cut: { type: 'string', default: 'short', description: '"short" (13 s, fights), "full" (~26 s, how the game plays), "walkthrough" (~72 s, 0.5.0, artifacts/social) or "social" (feed cuts, artifacts/social)' },
+    cut: { type: 'string', default: 'short', description: '"short" (13 s, fights), "full" (~26 s, how the game plays), "walkthrough" (~72 s, 0.5.0, artifacts/social), "social" (feed cuts, artifacts/social) or "v2" (~30 s, the painted art and the generated score, artifacts/trailer-v2)' },
     out: { type: 'string', default: 'docs/media', description: 'where the trailer, poster, GIF and stills go' },
     work: { type: 'string', description: 'frames and intermediate audio (default artifacts/trailer, artifacts/trailer-full)' },
-    only: { type: 'string', description: '"video" or "stills"' },
+    only: { type: 'string', description: '"video" or "stills" ("mux" for the walkthrough and v2 cuts: mix and encode what is filmed)' },
     shots: { type: 'string', description: 'comma-separated shot ids to (re)film (no stills); the others reuse their frames and sound' },
     'no-mux': { type: 'boolean', description: 'film only, do not mix or encode' },
     'no-gif': { type: 'boolean', description: 'skip the README GIF preview' },
     copy: { type: 'string', description: 'also copy the trailer here' },
   },
   process.argv.slice(2),
-  'Usage: trailer.mjs [--cut short|full|walkthrough|social] [--shots id,…] [--only video|stills] [--no-mux]',
+  'Usage: trailer.mjs [--cut short|full|walkthrough|social|v2] [--shots id,…] [--only video|stills|mux] [--no-mux]',
 );
 
 if (values.cut === 'walkthrough') {
@@ -51,8 +52,11 @@ if (values.cut === 'walkthrough') {
 } else if (values.cut === 'social') {
   const { runSocial } = await import('./lib/trailer-social.mjs');
   process.exitCode = await runSocial(values);
+} else if (values.cut === 'v2') {
+  const { runV2Cut } = await import('./lib/trailer-v2.mjs');
+  process.exitCode = await runV2Cut(values);
 } else if (values.cut !== 'short') {
-  console.error(`trailer: unknown cut "${values.cut}" (short | full | walkthrough | social)`);
+  console.error(`trailer: unknown cut "${values.cut}" (short | full | walkthrough | social | v2)`);
   process.exitCode = 2;
 } else {
   await shortCut();

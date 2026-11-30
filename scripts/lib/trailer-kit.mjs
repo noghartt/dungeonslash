@@ -16,12 +16,17 @@ export const ramp = (k, from, len) => Math.max(0, Math.min(1, (k - from) / len))
 
 // ---- the game in a page -------------------------------------------------------------------------------------------
 
-export async function openPage(browser, base, path, { audioSeconds = 0 } = {}) {
+/**
+ * Open the game at `path` on the virtual clock. `settings` replaces SETTINGS; `init(page)` runs before the page loads
+ * (more `evaluateOnNewDocument` shims: a seeded `Math.random`).
+ */
+export async function openPage(browser, base, path, { audioSeconds = 0, settings = SETTINGS, init } = {}) {
   const page = await browser.newPage();
   const sink = watchPage(page, { ignore: [/AudioContext/] });
   await page.evaluateOnNewDocument((s) => {
     localStorage.setItem('ds.settings', JSON.stringify({ app: 'dungeonslash', version: 1, savedAt: 0, data: s }));
-  }, SETTINGS);
+  }, settings);
+  if (init) await init(page);
   await installVirtualTime(page, { audioSeconds });
   await page.goto(base.url + path, { waitUntil: 'networkidle0', timeout: 90000 });
   await waitForReady(page, '__ds', 30000);
@@ -317,22 +322,27 @@ export async function shootCatalog(browser, base, group, wanted, { outDir, log =
  * −1 dBFS through a gentle compressor; writes `wav` (48 kHz stereo 16-bit).
  *
  *   music: [{ track, from (s into the track), at (s into the trailer), levels: [{ at, gain }], stop?: { at, tau } }]
- *          every entry is faded out under the last `fadeOut` s of the trailer
+ *          every entry is faded out under the last `fadeOut` s of the trailer; instead of `track` (the synth's
+ *          `renderTrack`) an entry may bring its own `pcm: { sampleRate, data }` (interleaved stereo Float32: a
+ *          decoded file of the v2 audio pack, whose tracks the jukebox does not render offline)
  *   clips: [{ at, len, gain, sampleRate, data }] the filmed sound (interleaved stereo Float32), ringing past `len`
  *   sfx:   [{ id, at, gain }] cues of the game's bank (renderSfx)
+ *   normalize: false leaves the level as mixed (no −1 dBFS peak normalisation): stems compared with each other
  */
-export async function mixAudio(browser, base, { duration, music, clips, sfx, fadeOut = 0.9, wav, log = () => {} }) {
+export async function mixAudio(browser, base, { duration, music, clips, sfx, fadeOut = 0.9, normalize = true, wav, log = () => {} }) {
   const page = await browser.newPage();
   const sink = watchPage(page);
   try {
     await page.goto(base.url + '/jukebox.html', { waitUntil: 'networkidle0' });
     await waitForReady(page, '__jukebox', 30000);
+    const b64 = (data) => Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('base64');
     const spec = {
       duration,
-      music,
+      music: music.map(({ pcm, ...mu }) => (pcm ? { ...mu, sampleRate: pcm.sampleRate, b64: b64(pcm.data) } : mu)),
       clips: clips.map((c) => ({ at: c.at, len: c.len, gain: c.gain, sampleRate: c.sampleRate, b64: Buffer.from(c.data.buffer, c.data.byteOffset, c.data.byteLength).toString('base64') })),
       sfx,
       fadeOut,
+      normalize,
     };
     const out = await page.evaluate(async (spec) => {
       const SR = 48000;
@@ -346,9 +356,22 @@ export async function mixAudio(browser, base, { duration, music, clips, sfx, fad
       comp.release.value = 0.2;
       comp.connect(ctx.destination);
       const end = spec.duration;
+      const interleaved = (b64, sampleRate) => {
+        const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+        const inter = new Float32Array(bytes.buffer);
+        const n = inter.length / 2;
+        const b = ctx.createBuffer(2, n, sampleRate);
+        const l = b.getChannelData(0);
+        const r = b.getChannelData(1);
+        for (let i = 0; i < n; i++) {
+          l[i] = inter[2 * i];
+          r[i] = inter[2 * i + 1];
+        }
+        return b;
+      };
       // the score, faded out under the last of the end card
       for (const mu of spec.music) {
-        const buf = await window.__jukebox.renderTrack(mu.track, mu.from + (spec.duration - mu.at) + 1, 1);
+        const buf = mu.b64 ? interleaved(mu.b64, mu.sampleRate) : await window.__jukebox.renderTrack(mu.track, mu.from + (spec.duration - mu.at) + 1, 1);
         const m = ctx.createBufferSource();
         m.buffer = buf;
         const mg = ctx.createGain();
@@ -400,7 +423,8 @@ export async function mixAudio(browser, base, { duration, music, clips, sfx, fad
       const R = rendered.getChannelData(1);
       let peak = 0;
       for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
-      const k = peak > 0 ? 0.89 / peak : 1; // -1 dBFS
+      // -1 dBFS (`normalize: false` keeps the level as mixed: stems measured against each other)
+      const k = spec.normalize && peak > 0 ? 0.89 / peak : 1;
       const i16 = new Int16Array(len * 2);
       for (let i = 0; i < len; i++) {
         i16[2 * i] = Math.round(Math.max(-1, Math.min(1, L[i] * k)) * 32767);
