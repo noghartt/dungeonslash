@@ -1,7 +1,7 @@
 // Post-process passes on PixelBuffers: outlines, ramp shading, flashes, palette clamp.
 
 import { PixelBuffer } from './buffer';
-import { INK, PAL, quantizeLut, quantizeKey, rampOf, shiftColor, type RampName } from './palette';
+import { INK, PAL, isV2Accent, quantizeLut, quantizeKey, rampOf, shiftColor, type RampName } from './palette';
 import { bayer4 } from './dither';
 
 const N4 = [
@@ -124,7 +124,8 @@ export function quantize(buf: PixelBuffer, alphaCutoff = 128): PixelBuffer {
       continue;
     }
     last = c;
-    lastOut = (lut[quantizeKey(c)]! | 0xff000000) >>> 0;
+    // a v2 accent stays only as the exact colour that was painted; anything else resolves on the master palette
+    lastOut = isV2Accent(c) ? (c | 0xff000000) >>> 0 : (lut[quantizeKey(c)]! | 0xff000000) >>> 0;
     d[i] = lastOut;
   }
   return buf;

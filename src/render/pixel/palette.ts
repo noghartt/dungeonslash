@@ -196,18 +196,33 @@ export function quantizeLut(): Uint32Array {
       }
     }
   }
-  // Palette colours own their cell, so exact colours survive quantization (no two share a cell; tested).
-  for (const c of PALETTE_U32) table[lutKey(c)] = c;
+  // Master colours own their cell, so exact colours survive quantization (no two share a cell; tested). The v2
+  // accents do NOT: this table is the master palette's alone — a blend that happens to fall into an accent's
+  // cell (#5c8ec1 beside frost[0] #5d8fc0) still resolves to a master colour, as it did before the extension.
+  // An accent survives quantization only as the exact colour v2 art painted (`quantizeColor`, post.ts `quantize`,
+  // the fp compose pass: all test for the exact colour first).
+  for (let i = 0; i < MASTER_COUNT; i++) table[lutKey(PALETTE_U32[i]!)] = PALETTE_U32[i]!;
   lut = table;
   return table;
+}
+
+const accents: ReadonlySet<number> = new Set(PALETTE_U32.slice(MASTER_COUNT));
+
+/** Is this (opaque) colour exactly one of the v2 accents (frost / ember / crimson)? */
+export function isV2Accent(c: number): boolean {
+  return accents.has((c | 0xff000000) >>> 0);
 }
 
 function lutKey(c: number): number {
   return ((red(c) >> LUT_SHIFT) << (2 * LUT_BITS)) | ((green(c) >> LUT_SHIFT) << LUT_BITS) | (blue(c) >> LUT_SHIFT);
 }
 
-/** Fast nearest palette colour via the LUT (exact palette colours are preserved; alpha is kept). */
+/**
+ * Fast nearest palette colour via the LUT (exact palette colours are preserved — the v2 accents only as exact
+ * colours; alpha is kept).
+ */
 export function quantizeColor(c: number): number {
+  if (accents.has((c | 0xff000000) >>> 0)) return c;
   const q = quantizeLut()[lutKey(c)]!;
   return ((q & 0x00ffffff) | (c & 0xff000000)) >>> 0;
 }

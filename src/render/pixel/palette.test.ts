@@ -1,8 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { PixelBuffer } from './buffer';
+import { quantize } from './post';
 import {
   MASTER_COUNT,
   V2_RAMP_NAMES,
+  isV2Accent,
+  quantizeLut,
   nearestIndex,
   PAL,
   PALETTE_HEX,
@@ -92,9 +96,27 @@ describe('palette', () => {
         expect(nearestIndex(c & 255, (c >>> 8) & 255, (c >>> 16) & 255)).toBeLessThan(MASTER_COUNT);
       }
     }
-    // a colour a hair off an accent (outside its own LUT cell) resolves to a master ramp
-    const near = quantizeColor(rgba(0x5d + 8, 0x8f + 8, 0xc0 + 8));
-    expect(V2_RAMP_NAMES).not.toContain(rampOf(near)!.ramp);
+    // a colour a hair off an accent resolves to a master ramp — INSIDE the accent's own LUT cell too (#5c8ec1
+    // beside frost[0] #5d8fc0): the quantize table is the master palette's alone, as before the extension
+    for (const [dr, dg, db] of [[-1, -1, 1], [1, 0, 0], [2, 1, -1], [8, 8, 8]] as const) {
+      const off = rgba(0x5d + dr, 0x8f + dg, 0xc0 + db);
+      expect(V2_RAMP_NAMES, `#5d8fc0 ${dr},${dg},${db}`).not.toContain(rampOf(quantizeColor(off))!.ramp);
+      expect(V2_RAMP_NAMES).not.toContain(rampOf(quantize(new PixelBuffer(1, 1).clear(off)).get(0, 0))!.ramp);
+    }
+    for (const c of PALETTE_U32.slice(MASTER_COUNT)) {
+      for (const d of [1, -1]) {
+        const off = rgba(Math.max(0, Math.min(255, (c & 255) + d)), (c >>> 8) & 255, (c >>> 16) & 255);
+        if (isOnPalette(off)) continue;
+        expect(V2_RAMP_NAMES).not.toContain(rampOf(quantizeColor(off))!.ramp);
+      }
+      // the exact colour survives every quantizer
+      expect(isV2Accent(c)).toBe(true);
+      expect(quantize(new PixelBuffer(1, 1).clear(c)).get(0, 0)).toBe(c);
+    }
+    expect(isV2Accent(PAL.night[7]!)).toBe(false);
+    // the table itself holds master colours only
+    const table = quantizeLut();
+    for (let i = 0; i < table.length; i += 7) expect(isV2Accent(table[i]!)).toBe(false);
     for (let r = 0; r < 256; r += 51) for (let g = 0; g < 256; g += 51) for (let b = 0; b < 256; b += 51) expect(V2_RAMP_NAMES).not.toContain(rampOf(nearestColor(r, g, b))!.ramp);
   });
 });

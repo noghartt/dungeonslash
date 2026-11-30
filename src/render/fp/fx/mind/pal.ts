@@ -142,7 +142,10 @@ export function indexLut(): Uint8Array {
   const q = quantizeLut();
   const exact = paletteIndexLut();
   const t = new Uint8Array(1 << 18);
-  for (let k = 0; k < t.length; k++) t[k] = exact[quantizeKey(q[k]!)]!;
+  // The mind passes read a FINISHED frame: every pixel is already an exact palette colour, and a palette colour
+  // owns its cell here — the v2 accents too (ADR 0036), which the master-only quantize table would otherwise turn
+  // into their nearest master colour on every frame the mind touches. Any other cell: the nearest master colour.
+  for (let k = 0; k < t.length; k++) t[k] = exact[k]! >= 0 ? exact[k]! : exact[quantizeKey(q[k]!)]!;
   return (keyToIndex = t);
 }
 
