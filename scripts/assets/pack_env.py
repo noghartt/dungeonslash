@@ -248,4 +248,307 @@ def main():
     manifest(raw,'ossuary_vista','panorama_polished',dict(size=[640,360],palette='palette-v2 (no saturated greens)',gain=.91,filter='box'))
     write_json(ENV/'env.json',dict(dungeon='ossuary',textures=tex,props=prop,backdrop='backdrops/ossuary_vista.png'))
 
-if __name__=='__main__': main()
+# Expansion atlases are equally sized quadrants, in reading order. Dimensions
+# below are ink bounds at 128 px/unit, including finials (not transparent pads).
+EXP_TEX = {
+    "stone": ["red_marble_ashlar", "blood_stained_ashlar", "wainscot", "column_cluster"],
+    "glass": ["lancet_window", "rose_window", "banner_wall", "flagellant_hooks"],
+    "floors": ["checker_marble", "blood_channel", "rib_vault", "flooded_flags"],
+    "abbey": ["tidal_ashlar", "limpet_course", "choir_grille", "cistern_vault"],
+    "pavements": ["aisle_trap", "aisle_walkboard", "aisle_inlay", "aisle_steps"],
+}
+EXP_PROP = {
+    "cat1": [("pew", 141, 58), ("altar", 154, 118), ("candelabra", 51, 118), ("banner", 54, 109)],
+    "cat2": [("censer", 31, 82), ("flagellant_hook", 26, 102), ("skull", 21, 18), ("coin_pile", 44, 12)],
+    "small": [("chalice", 16, 20), ("blood_bowl", 46, 56), ("bedroll", 121, 26), ("ration", 42, 27)],
+    "large": [
+        ("mercers_booth", 217, 142),
+        ("sailcloth_shelter", 259, 127),
+        ("counterweight_blade", 159, 187),
+        ("reliquary_case", 148, 173),
+    ],
+    "large2": [
+        ("funeral_baldachin", 198, 194),
+        ("vault_screen", 220, 174),
+        ("arena_standard", 60, 170),
+        ("tide_bell", 131, 152),
+    ],
+    "misc": [
+        ("scriptorium", 139, 149),
+        ("stake_bed", 135, 39),
+        ("pilgrim_ladder", 48, 278),
+        ("fallen_masonry", 135, 40),
+    ],
+    "screen": [
+        ("choir_screen", 384, 282),
+        ("choir_screen", 384, 282),
+        ("coffin_upright", 60, 122),
+        ("hook_chain", 21, 128),
+    ],
+}
+
+
+def quadrant(raw, src, i):
+    im = Image.open(raw / src / "sheet.png").convert("RGBA")
+    w, h = im.width // 2, im.height // 2
+    x, y = i % 2 * w, i // 2 * h
+    return im.crop((x + 2, y + 2, x + w - 2, y + h - 2))
+
+
+def seaworn(im):
+    """Replace oxblood silk with sea-green; mute the warm rim on everything else."""
+    a = np.array(im)
+    r, g, b = a[..., :3].astype(float).transpose(2, 0, 1)
+    silk = (r > g * 1.4) & (b > g * 0.84)
+    l = 0.38 * r + 0.42 * g + 0.2 * b
+    a[..., 0] = np.where(silk, l * 0.66, r * 0.88)
+    a[..., 1] = np.where(silk, l * 1.22, g)
+    a[..., 2] = np.minimum(255, np.where(silk, l * 1.21, b * 1.08))
+    return Image.fromarray(a)
+
+
+def expansion(raw, review):
+    import re
+
+    cat = "crimson_cathedral"
+    wet = "drowned_abbey"
+    review.mkdir(parents=True, exist_ok=True)
+    for dungeon in (cat, wet):
+        root = ENV.parent / dungeon
+        tex = {}
+        propspec = {}
+        thumbs = []
+        for sub in ("tex", "props"):
+            (root / sub).mkdir(parents=True, exist_ok=True)
+
+        def record(id, src, i, recipe):
+            log = (raw / src / "codex.log").read_text()
+            request = re.search(r"session id: ([\w-]+)", log)
+            write_json(
+                HERE / "manifests/env" / f"{dungeon}_{id}.json",
+                dict(
+                    id=id,
+                    dungeon=dungeon,
+                    source=f"{src}/sheet.png",
+                    model="Codex gpt-image-2",
+                    endpoint="Codex image_generation",
+                    request_id=request.group(1) if request else None,
+                    date="2026-11-30",
+                    prompt=(raw / src / "prompt.md").read_text().strip(),
+                    refs=[],
+                    cost_usd=0,
+                    quadrant=i,
+                    cleanup=recipe,
+                ),
+            )
+
+        for src, ids in EXP_TEX.items():
+            for i, id in enumerate(ids):
+                if src != "pavements" and (dungeon == wet) != (src == "abbey" or id == "flooded_flags"):
+                    continue
+                a = quadrant(raw, src, i)
+                h = 128 if id == "lancet_window" else 64
+                both = src in ("floors", "pavements") or id in (
+                    "red_marble_ashlar",
+                    "blood_stained_ashlar",
+                    "column_cluster",
+                    "tidal_ashlar",
+                    "cistern_vault",
+                )
+                if dungeon == wet and src == "pavements":
+                    a = seaworn(a)
+                a = quilt(a.resize((72, 72 if both else h), Image.Resampling.BOX))
+                a = quilt(a, True) if both else a
+                gain = 1.20 if id != "checker_marble" else 0.85
+                a = snap(a, gain)
+                spec = {"file": f"tex/{id}.png"}
+                if id in ("choir_grille", "rose_window", "lancet_window"):
+                    arr = np.array(a)
+                    r, g, b = arr[..., :3].astype(int).transpose(2, 0, 1)
+                    if id == "choir_grille":
+                        m = (g > r * 1.1) & (g > 72)
+                    else:
+                        # Backlit ruby glass gains one value step, without lighting the stone leadwork.
+                        ruby = (r > g * 3) & (r > 80)
+                        gold = (r > g * 1.08) & (g > b * 1.32) & (r > 130)
+                        for low, high in [
+                            (212, (255, 58, 68)),
+                            (158, (212, 24, 46)),
+                            (126, (158, 15, 36)),
+                            (92, (126, 18, 26)),
+                        ]:
+                            arr[ruby & (r == low), :3] = high
+                        m = ruby | gold
+                        a = Image.fromarray(arr.copy())
+                    arr[~m] = 0
+                    em = f"tex/{id}.emit.png"
+                    Image.fromarray(arr).save(root / em)
+                    spec["emit"] = em
+                thumbs.append((id, a))
+                if id == "flooded_flags":
+                    # Leave the bed still; refract only high-valued ripple fragments.
+                    arr = np.array(a)
+                    y, x = np.indices((64, 64))
+                    sheet = Image.new("RGBA", (8 * 64, 64))
+                    for f in range(8):
+                        t = f * math.pi / 4
+                        sx = (x + np.rint(1.8 * np.sin(y * math.pi / 8 + t)).astype(int)) % 64
+                        v = arr[y, sx]
+                        mask = (arr[..., 1] > 80) | (v[..., 1] > 80)
+                        sheet.paste(Image.fromarray(np.where(mask[..., None], v, arr)), (f * 64, 0))
+                    a = sheet
+                    spec.update(frames=8, fps=6, file=f"water/{id}.png")
+                    (root / "water").mkdir(exist_ok=True)
+                a.save(root / spec["file"])
+                tex[id] = spec
+                record(
+                    id,
+                    src,
+                    i,
+                    dict(
+                        quilt="8 texel wrapped cut", repeatY=both, gain=gain, frames=spec.get("frames", 1), palette="v2"
+                    ),
+                )
+        for src, items in EXP_PROP.items():
+            for i, (id, w, h) in enumerate(items):
+                if (src == "cat1" or (src == "cat2" and i < 2)) and dungeon == wet:
+                    continue  # uses prop biome lookup
+                if id == "choir_screen" and (dungeon == wet) != (i == 1):
+                    continue
+                a = keyed(quadrant(raw, src, i))
+                a = a.crop(a.getbbox()).resize((w, h), Image.Resampling.BOX)
+                body = snap(seaworn(a) if dungeon == wet else a, 1.22)
+                ceiling = id in ("banner", "flagellant_hook", "censer", "hook_chain")
+                candles = id in ("altar", "candelabra")
+                n = 8 if ceiling or candles else 1
+                pad = 8 if candles else 0
+                cw, ch = w + 8, h + pad + 2
+                sheet = Image.new("RGBA", (cw * n, ch))
+                emit = Image.new("RGBA", sheet.size)
+                # Read the wick at the top of each unlit candle, not at the edge of its holder.
+                wicks = []
+                if candles:
+                    for lo, hi in [(0, 0.30), (0.70, 1)] if id == "altar" else [(0, 0.30), (0.37, 0.63), (0.70, 1)]:
+                        region = np.array(body.getchannel("A"))[:, round(w * lo) : round(w * hi)]
+                        yy = np.where(region.any(axis=1))[0][0]
+                        xx = int(np.median(np.where(region[yy])[0])) + round(w * lo)
+                        wicks.append((xx + 4, int(yy) + pad + 1))
+                for f in range(n):
+                    tile = Image.new("RGBA", (cw, ch))
+                    tile.paste(body, (4, pad + 1))
+                    glow = Image.new("RGBA", tile.size)
+                    if id == "censer":
+                        # Ember pinholes, not the bronze body: keep the embossed lid unlit.
+                        d = ImageDraw.Draw(glow)
+                        for j, (x, y) in enumerate([(9, 68), (13, 66), (16, 69), (20, 67), (23, 69)]):
+                            d.point((x + 4, y + 1), fill="#ffb35c" if (f + 2 * j) % 8 < 3 else "#e8462a")
+                    if ceiling:
+
+                        def sway(im):
+                            v = np.array(im)
+                            for y in range(ch):
+                                v[y] = np.roll(v[y], round(2.6 * math.sin(f * math.pi / 4) * y / (ch - 1)), axis=0)
+                            return Image.fromarray(v)
+
+                        tile = sway(tile)
+                        glow = sway(glow)
+                    for j, (x, y) in enumerate(wicks):
+                        flame(glow, x, y, 6, f, 2 * j)
+                    tile.alpha_composite(glow)
+                    sheet.paste(tile, (f * cw, 0))
+                    emit.paste(glow, (f * cw, 0))
+                    if f == 0:
+                        thumbs.append((id, tile))
+                sheet.save(root / "props" / f"{id}.png")
+                lights = []
+                ax = cw // 2
+                ay = 1 if ceiling else ch - 2
+                if candles:
+                    lights = [
+                        dict(x=round((x - ax) / 128, 3), y=round((ay - y + 3) / 128, 3), kind="candle")
+                        for x, y in (wicks if id == "altar" else [wicks[1]])
+                    ]
+                if id == "censer":
+                    lights = [dict(x=0, y=-0.56, kind="ember")]
+                spec = dict(
+                    file=f"props/{id}.png",
+                    frameW=cw,
+                    frameH=ch,
+                    anchorX=ax,
+                    anchorY=ay,
+                    frames=n,
+                    fps=10 if n > 1 else 0,
+                    pxPerUnit=128,
+                    lights=lights,
+                )
+                if lights:
+                    spec["emit"] = f"props/{id}.emit.png"
+                    emit.save(root / spec["emit"])
+                propspec[id] = spec
+                record(
+                    id,
+                    src,
+                    i,
+                    dict(
+                        body=[w, h],
+                        gain=1.22,
+                        cold=dungeon == wet,
+                        wicks=wicks,
+                        frames=n,
+                        method="chroma, trim, box sample, palette-v2, layered flames and suspended sway",
+                    ),
+                )
+        vista = f"{dungeon}_vista"
+        path = f"backdrops/{vista}.png"
+        gain = 0.78
+        matte = snap(
+            Image.open(raw / f"{dungeon}.png").convert("RGBA").resize((640, 360), Image.Resampling.BOX),
+            gain,
+            matte=True,
+        )
+        matte.save(ENV.parent.parent / path)
+        matte.save(review / f"{vista}.png")
+        response = json.loads((raw / f"{dungeon}.json").read_text())
+        write_json(
+            HERE / "manifests/env" / f"{vista}.json",
+            dict(
+                id=vista,
+                prompt=(raw / f"{dungeon}.prompt").read_text(),
+                model="Nano Banana Pro",
+                endpoint=response["endpoint_id"],
+                request_id=response["request_id"],
+                url=response["result"]["images"][0]["url"],
+                refs=["https://v3b.fal.media/files/b/0ab48c27/rN65vIlDWzjUdWKcaIoDQ_03-explore-ossuary-gallery.png"],
+                cost_usd=0.15,
+                date="2026-11-30",
+                cleanup=dict(gain=gain, size=[640, 360], palette="v2 matte"),
+            ),
+        )
+        # The loader fetches the current dungeon on first entry. Explicitly reference
+        # shared furnishings so their home biome need never have been visited first.
+        for home in ["ossuary"] if dungeon == cat else ["ossuary", cat]:
+            source = json.loads((ENV.parent / home / "env.json").read_text())["props"]
+            for id, spec in source.items():
+                if id in propspec:
+                    continue
+                propspec[id] = {k: (f"../{home}/{v}" if k in ("file", "emit") else v) for k, v in spec.items()}
+        write_json(root / "env.json", dict(dungeon=dungeon, textures=tex, props=propspec, backdrop=path))
+        grid = Image.new("RGB", (6 * 162, ((len(thumbs) + 5) // 6) * 154), "#201d28")
+        draw = ImageDraw.Draw(grid)
+        for i, (id, tile) in enumerate(thumbs):
+            scale = min(150 / tile.width, 132 / tile.height, 3)
+            t = tile.resize((round(tile.width * scale), round(tile.height * scale)), Image.Resampling.NEAREST)
+            x = i % 6 * 162
+            y = i // 6 * 154
+            grid.paste(t, (x + (162 - t.width) // 2, y), t)
+            draw.text((x + 4, y + 133), id)
+        grid.save(review / f"{dungeon}-lineup.png")
+
+
+if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) == 4 and sys.argv[1] == "--expansion":
+        expansion(Path(sys.argv[2]), Path(sys.argv[3]))
+    else:
+        main()

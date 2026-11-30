@@ -1,0 +1,20 @@
+{
+  "id": "choir_grille",
+  "dungeon": "drowned_abbey",
+  "source": "abbey/sheet.png",
+  "model": "Codex gpt-image-2",
+  "endpoint": "Codex image_generation",
+  "request_id": "01a22d36-d9d7-7863-8ca2-e975efae5b00",
+  "date": "2026-11-30",
+  "prompt": "$imagegen\nGenerate using image generation, save resulting PNG as sheet.png in current directory. One exactly square 2 by 2 atlas: four equal square quadrants, no labels, gutters, borders. In reading order top-left, top-right, bottom-left, bottom-right: damp broad blue slate ashlar courses in a drowned abbey | salt encrusted dark teal stone base course with barnacles and limpets below tide line | pale turquoise moonlit triplet of leaded pointed lancets in grey stone frame | underside of ribbed slate cistern vault with damp seaweed in a corner. Each quadrant a single directly face-on flat texture filling its entire quadrant edge to edge, no outside margin. No perspective or scene lighting. Seamless material. These are albedo game assets with readable charcoal midtones and small silver or gold highlights, NOT baked in darkness.\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.",
+  "refs": [],
+  "cost_usd": 0,
+  "quadrant": 2,
+  "cleanup": {
+    "quilt": "8 texel wrapped cut",
+    "repeatY": false,
+    "gain": 1.2,
+    "frames": 1,
+    "palette": "v2"
+  }
+}
