@@ -1,5 +1,5 @@
 {
-  "id": "longsword", "hand": "main", "corner": "bottom-right", "out": "assets/v2/viewmodels/longsword",
+  "id": "longsword", "hand": "main", "corner": "bottom-right", "out": "assets/v2/viewmodels/longsword", "deckLift": false,
   "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels/clips",
   "clips": {
     "idle": { "frames": ["../layers/sword_guard.png"], "seq": [0, 0, [0, 0, 1], [0, 0, 1], [0, 0, 1], [0, 0, 1], 0, 0], "fps": 4, "loop": true,

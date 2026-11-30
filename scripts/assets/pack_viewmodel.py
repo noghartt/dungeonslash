@@ -389,6 +389,8 @@ def cmd_pack(a):
     emit = np.zeros_like(sheet)
     meta = {'id': spec['id'], 'hand': spec['hand'], 'corner': corner, 'file': 'sheet.png', 'emit': 'sheet.emit.png',
             'frameW': fw, 'frameH': fh, 'offsetX': 0, 'offsetY': 0, 'clips': {}}
+    if 'deckLift' in spec:  # false: authored for the whole 640x360 frame, the HUD deck covers the sleeves (no lift)
+        meta['deckLift'] = spec['deckLift']
     light = spec.get('light')
     track = {}
     for row, (name, fr) in enumerate(layers.items()):

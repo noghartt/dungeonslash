@@ -16,6 +16,11 @@ the deck to the corner, so the same frames also work without a deck (rooms).
 
 Fields beyond `docs/ASSETS_V2.md` §2.3 (all additive, all optional for a reader):
 
+* `deckLift: false` — the frames are composed for the whole 640 x 360 frame WITH the battle HUD deck in mind: the
+  hand hangs from the screen's bottom edge in rooms and in fights alike, and in a fight the deck (y 290-360) covers
+  the sleeves. A runtime that lifts view models onto the deck top in a fight (`dy = deckTop - frameH`, like the
+  procedural fight stance) must not lift these, or the lantern rises to mid-frame and the blade leaves the top.
+
 * `clips.<id>.hold: true` — a non-looping clip whose last frame stays until the next clip (`raise_light`, as the
   legacy renderer holds it).
 * `lights[].track` — `{ <clip>: [[x, y], ...] }`, the light's point on every frame of that clip (frame pixels; the

@@ -14,5 +14,6 @@
     "thrust": {"row": 2, "frames": 9, "fps": 12, "impactFrame": 3},
     "block": {"row": 3, "frames": 8, "fps": 10, "impactFrame": 2},
     "walk": {"row": 4, "frames": 8, "fps": 10, "loop": true}
-  }
+  },
+  "deckLift": false
 }

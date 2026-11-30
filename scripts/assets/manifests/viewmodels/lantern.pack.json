@@ -1,5 +1,5 @@
 {
-  "id": "lantern", "hand": "off", "corner": "bottom-left", "out": "assets/v2/viewmodels/lantern",
+  "id": "lantern", "hand": "off", "corner": "bottom-left", "out": "assets/v2/viewmodels/lantern", "deckLift": false,
   "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels/clips",
   "clips": {
     "idle": { "frames": ["lantern_idle/px/f001.png", "lantern_idle/px/f013.png", "lantern_idle/px/f025.png", "lantern_idle/px/f037.png", "lantern_idle/px/f049.png", "lantern_idle/px/f061.png", "lantern_idle/px/f073.png", "lantern_idle/px/f085.png"], "fps": 8, "loop": true },
