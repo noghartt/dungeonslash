@@ -10,6 +10,9 @@ Brief and references: `local/design-ref/v3/` (local, uncommitted: the references
 | [opus-art-direction.md](opus-art-direction.md) | value / composition deconstruction, gap analysis, catalogue of hero views per dungeon, originality, style rules v3 draft; [opus/hero-value-plans.png](opus/hero-value-plans.png), [opus/ours-notan.png](opus/ours-notan.png) | Opus 5.5 (xhigh) |
 | [fable-art-direction.md](fable-art-direction.md) | independent third study (seven laws, places modelled on real sites, the sexton identity, v3 deltas, slice "The Descent"), then §9: a second opinion on the two above and rulings on every open decision; [fable/value-plans.png](fable/value-plans.png) | Fable 5.2 (high) |
 
+Frame studies: [concepts/](concepts/README.md) (first code-painted concepts, the flat "drawing" counter-example)
+and [frames/](frames/README.md) (six kinds of frame × Astra, Fable, Opus at xhigh, side-by-side comparisons).
+
 ## Where both agree
 
 * **Resolution is not the gap.** Our 640×360 grid is cleaner and as fine as any reference; most references are
