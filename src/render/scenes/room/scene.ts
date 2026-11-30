@@ -125,7 +125,8 @@ export class RoomScene implements Scene {
   /** Raise the light now (unless it is already up). Only a hero who carries a burning light does. */
   private raise(at: number = this.t): void {
     const light = this.look?.ap.light;
-    if (!light || !light.lit || light.kind === 'weapon' || light.kind === 'none') return;
+    // (a light in a hand only: a belt lantern is not raised, a glowing blade is no light to look by)
+    if (!light || !raisesLight(1, light)) return;
     const clip = this.look ? heroAnimClip(this.look, 'raise_light') : null;
     if (clip && raiseLightAt(clip.ms, this.t - this.raiseAt) !== null && this.raiseAt <= this.t) return;
     this.raiseAt = at;

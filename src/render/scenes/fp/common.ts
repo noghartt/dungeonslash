@@ -136,9 +136,12 @@ export function raiseLightAt(clipMs: number, sinceMs: number, holdMs: number = R
   return k >= 1 ? null : Math.max(0, Math.round((clipMs - 1) * (1 - k)));
 }
 
-/** Does a hero carrying this light raise it on coming into a place lit like this? (No flame, nothing to raise.) */
-export function raisesLight(light: number, carried: { lit: boolean; kind: string }): boolean {
-  return carried.lit && carried.kind !== 'weapon' && carried.kind !== 'none' && light > 0 && light <= RAISE_LIGHT.darkAt;
+/**
+ * Does a hero carrying this light raise it on coming into a place lit like this? Only a burning light held in a
+ * hand is raised (a lantern hung from the belt is not: no hand holds it; a glowing blade is no light to look by).
+ */
+export function raisesLight(light: number, carried: { lit: boolean; kind: string; hand?: string | null }): boolean {
+  return carried.lit && carried.kind !== 'weapon' && carried.kind !== 'none' && (carried.hand === 'off' || carried.hand === 'main') && light > 0 && light <= RAISE_LIGHT.darkAt;
 }
 
 // ---- assets v2 (ADR 0036): the art set, and screen-space sheets over the finished frame --------------------------

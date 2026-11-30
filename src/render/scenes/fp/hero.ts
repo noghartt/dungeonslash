@@ -136,7 +136,10 @@ function v2Timed(look: HeroLook, clip: HeroClip): HeroClip {
 export function heroAnimClip(look: HeroLook, anim: string): HeroClip | null {
   if (!(VIEW_ANIM_IDS as readonly string[]).includes(anim)) return null;
   const info = VIEW_ANIMS[anim as ViewAnimId];
-  return v2Timed(look, { anim: anim as ViewAnimId, hand: info.hand, ms: info.durationMs, impactMs: info.impactMs ?? 0, loop: info.loop });
+  // the light is raised by the hand that holds it (a torch in the main hand too), not always by the off hand
+  const held = look.ap.light.hand;
+  const hand = anim === 'raise_light' && (held === 'main' || held === 'off') ? held : info.hand;
+  return v2Timed(look, { anim: anim as ViewAnimId, hand, ms: info.durationMs, impactMs: info.impactMs ?? 0, loop: info.loop });
 }
 
 export interface PlayingClip {
