@@ -52,15 +52,32 @@ const emitOf = (dir: string, file: string, named: unknown, has: HasFile, warning
   return sibling && sibling !== joinPath(dir, file) && has(sibling) ? sibling : undefined;
 };
 
-/** A clip row: `frames` ≥ 1, `fps` > 0 (default 10), `row` ≥ 0. */
+/**
+ * Bounds of anything that plays (ADR 0036). The numbers of a sheet become WORK — cels to cut, warm-up steps, the
+ * length of a battle clip — so a file may not ask for more than a sprite sheet can mean: at most `frames` cels in
+ * a row, between `minFps` and `maxFps`, and no clip longer than `maxMs` (`frames: 1e9` or `fps: 1e-300` would
+ * otherwise freeze a loading screen or a fight). Outside them the clip / asset is rejected, not clamped: a number
+ * that far off says the file is wrong.
+ */
+export const V2_LIMITS = { frames: 64, rows: 64, minFps: 1, maxFps: 60, maxMs: 20_000 } as const;
+
+/** Why `frames` at `fps` is not something to play (null: fine). */
+export function playProblem(frames: number | undefined, fps: number | undefined): string | null {
+  if (frames === undefined || !Number.isInteger(frames) || frames < 1 || frames > V2_LIMITS.frames) return `bad frames (1..${V2_LIMITS.frames})`;
+  if (fps === undefined || !(fps >= V2_LIMITS.minFps) || fps > V2_LIMITS.maxFps) return `bad fps (${V2_LIMITS.minFps}..${V2_LIMITS.maxFps})`;
+  if ((frames * 1000) / fps > V2_LIMITS.maxMs) return `longer than ${V2_LIMITS.maxMs / 1000} s`;
+  return null;
+}
+
+/** A clip row: `frames` 1..64, `fps` 1..60 (default 10), at most 20 s, `row` 0..63. */
 export function parseClip(raw: unknown, name: string): V2Clip | string {
   if (!isObj(raw)) return `clip "${name}" is not an object`;
   const row = num(raw['row']);
-  const frames = posInt(raw['frames']);
+  const frames = num(raw['frames']);
   const fps = raw['fps'] === undefined ? 10 : num(raw['fps']);
-  if (row === undefined || !Number.isInteger(row) || row < 0) return `clip "${name}": bad row`;
-  if (frames === undefined) return `clip "${name}": bad frames`;
-  if (fps === undefined || fps <= 0 || fps > 60) return `clip "${name}": bad fps`;
+  if (row === undefined || !Number.isInteger(row) || row < 0 || row >= V2_LIMITS.rows) return `clip "${name}": bad row`;
+  const bad = playProblem(frames, fps);
+  if (bad || frames === undefined || fps === undefined) return `clip "${name}": ${bad}`;
   const clip: V2Clip = { row, frames, fps, loop: raw['loop'] === true };
   const impact = num(raw['impactFrame']);
   if (impact !== undefined) clip.impactFrame = Math.max(0, Math.min(frames - 1, Math.round(impact)));
@@ -169,7 +186,14 @@ export function parseEnv(raw: unknown, dir: string, has: HasFile): Parsed<V2EnvD
       warnings.push(`texture ${id}: file not found`);
       continue;
     }
-    const tex: V2TextureDef = { id, file: path, frames: posInt(t['frames']) ?? 1, fps: Math.max(1, Math.min(30, num(t['fps']) ?? 8)) };
+    const tframes = t['frames'] === undefined ? 1 : num(t['frames']);
+    const tfps = t['fps'] === undefined || tframes === 1 ? 8 : num(t['fps']);
+    const tbad = playProblem(tframes, tfps);
+    if (tbad) {
+      warnings.push(`texture ${id}: ${tbad}`);
+      continue;
+    }
+    const tex: V2TextureDef = { id, file: path, frames: tframes!, fps: tfps! };
     const emit = emitOf(dir, file, t['emit'], has, warnings);
     if (emit) tex.emit = emit;
     textures[id] = tex;
@@ -189,13 +213,21 @@ export function parseEnv(raw: unknown, dir: string, has: HasFile): Parsed<V2EnvD
       warnings.push(`prop ${id}: bad frame size or pxPerUnit`);
       continue;
     }
+    // a still may say `"fps": 0`; anything that moves is bounded like a clip
+    const pframes = p['frames'] === undefined ? 1 : num(p['frames']);
+    const pfps = p['fps'] === undefined || pframes === 1 ? 10 : num(p['fps']);
+    const pbad = playProblem(pframes, pfps);
+    if (pbad) {
+      warnings.push(`prop ${id}: ${pbad}`);
+      continue;
+    }
     const prop: V2PropDef = {
       id,
       file: path,
       frameW,
       frameH,
-      frames: posInt(p['frames']) ?? 1,
-      fps: Math.max(1, Math.min(30, num(p['fps']) ?? 10)),
+      frames: pframes!,
+      fps: pfps!,
       pxPerUnit,
       // default anchor: bottom centre (a prop standing on the floor)
       anchorX: Math.round(Math.max(0, Math.min(frameW, num(p['anchorX']) ?? frameW / 2))),
@@ -284,8 +316,10 @@ export function parseFx(raw: unknown, dir: string, has: HasFile): Parsed<V2FxDef
   const frameW = posInt(raw['frameW']);
   const frameH = posInt(raw['frameH']);
   if (frameW === undefined || frameH === undefined) return { ok: false, reason: 'bad frame size' };
-  const fps = num(raw['fps']) ?? 12;
-  if (!(fps > 0) || fps > 60) return { ok: false, reason: 'bad fps' };
+  const frames = raw['frames'] === undefined ? 1 : num(raw['frames']);
+  const fps = raw['fps'] === undefined || frames === 1 ? 12 : num(raw['fps']);
+  const bad = playProblem(frames, fps);
+  if (bad || frames === undefined || fps === undefined) return { ok: false, reason: bad ?? 'bad frames' };
   const space = raw['space'] === 'screen' ? 'screen' : 'world';
   const id = str(raw['id']) ?? dir.split('/').pop()!;
   const def: V2FxDef = {
@@ -293,7 +327,7 @@ export function parseFx(raw: unknown, dir: string, has: HasFile): Parsed<V2FxDef
     file: path,
     frameW,
     frameH,
-    frames: posInt(raw['frames']) ?? 1,
+    frames,
     fps,
     anchorX: Math.round(num(raw['anchorX']) ?? frameW / 2),
     anchorY: Math.round(num(raw['anchorY']) ?? frameH / 2),

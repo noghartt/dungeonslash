@@ -12,8 +12,19 @@ import { paletteIndexLut } from '../pixel/relight';
 import { quantizeKey } from '../pixel/palette';
 import { failV2Image, provideV2Images, v2Decoded, v2Failed, v2Pack } from './store';
 
+type Decoder = (url: string, signal: AbortSignal) => Promise<PixelBuffer>;
+let installed: Decoder | null = null;
+
+/**
+ * Install a decoder in place of the browser's (tests, tools: a Node PNG reader), or null to take it out. With one
+ * installed `canDecodeV2()` is true and every load goes through it.
+ */
+export function setV2Decoder(decoder: Decoder | null): void {
+  installed = decoder;
+}
+
 export function canDecodeV2(): boolean {
-  return typeof fetch === 'function' && typeof createImageBitmap === 'function' && (typeof OffscreenCanvas !== 'undefined' || typeof document !== 'undefined');
+  return installed !== null || (typeof fetch === 'function' && typeof createImageBitmap === 'function' && (typeof OffscreenCanvas !== 'undefined' || typeof document !== 'undefined'));
 }
 
 /**
@@ -57,8 +68,8 @@ export function cleanV2Pixels(data: Uint32Array): number {
   return moved;
 }
 
-async function decode(url: string): Promise<PixelBuffer> {
-  const res = await fetch(url);
+async function decode(url: string, signal: AbortSignal): Promise<PixelBuffer> {
+  const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   // no colour management, no premultiplying: the file's own bytes
   const bmp = await createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
@@ -81,15 +92,52 @@ async function decode(url: string): Promise<PixelBuffer> {
   return new PixelBuffer(w, h, data);
 }
 
+/** How long one image may take to arrive and decode before it is given up for the session (ms). */
+export const V2_IMAGE_TIMEOUT_MS = 6000;
+
+export interface V2LoadOptions {
+  /**
+   * Turn a URL into pixels (default: fetch + decode in the browser). It is handed an abort signal that fires at
+   * the deadline. Tests pass their own; with one, `canDecodeV2()` is not asked.
+   */
+  decode?: (url: string, signal: AbortSignal) => Promise<PixelBuffer>;
+  /** deadline per image (default V2_IMAGE_TIMEOUT_MS) */
+  timeoutMs?: number;
+}
+
+/** `work`, or a rejection at the deadline — whichever comes first; the signal it is given fires at the deadline. */
+function withDeadline<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const abort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`timed out after ${ms} ms`));
+      abort?.abort();
+    }, ms);
+    work(abort?.signal ?? ({ aborted: false } as AbortSignal)).then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e: unknown) => {
+        clearTimeout(timer);
+        reject(e instanceof Error ? e : new Error(String(e)));
+      },
+    );
+  });
+}
+
 let inflight: Promise<unknown> = Promise.resolve();
 
 /**
  * Decode these pack files (those not decoded and not failed yet) and hand them to the store in ONE batch, so the
- * art changes once. Resolves with how many arrived. Never rejects: a file that fails is recorded and its asset
- * stays legacy.
+ * art changes once. Resolves with how many arrived. Never rejects, and never waits on one image longer than its
+ * deadline: a file that fails or stalls is recorded (its asset stays legacy for the session) and the others are
+ * published all the same — a hung request cannot hold the loading screen.
  */
-export function loadV2Images(paths: readonly string[]): Promise<number> {
-  if (!canDecodeV2()) return Promise.resolve(0);
+export function loadV2Images(paths: readonly string[], o: V2LoadOptions = {}): Promise<number> {
+  if (!o.decode && !canDecodeV2()) return Promise.resolve(0);
+  const decoder = o.decode ?? installed ?? decode;
+  const timeoutMs = o.timeoutMs ?? V2_IMAGE_TIMEOUT_MS;
   const run = inflight.then(async () => {
     const pack = v2Pack();
     const todo = paths.filter((p) => pack.images.has(p) && !v2Decoded(p) && v2Failed(p) === undefined);
@@ -98,7 +146,7 @@ export function loadV2Images(paths: readonly string[]): Promise<number> {
     await Promise.all(
       todo.map(async (path) => {
         try {
-          done.push([path, await decode(pack.images.get(path)!)]);
+          done.push([path, await withDeadline(timeoutMs, (signal) => decoder(pack.images.get(path)!, signal))]);
         } catch (error) {
           failV2Image(path, error instanceof Error ? error.message : String(error));
         }

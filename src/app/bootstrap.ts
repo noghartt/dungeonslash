@@ -26,7 +26,7 @@ import { installMobileShell } from './mobile';
 import { formatRoute, parseRoute, route } from './router';
 import { pickScene } from './scenes';
 import { LoadingScene } from './scenes/loading';
-import { artSetOf, loadSettings, settings } from './settings';
+import { artOverride, artSetInUse, loadSettings, settings } from './settings';
 import { setArtSet } from '../render/v2/store';
 import { attachSound } from './sound';
 import { GAME_SAVE_KEY, createGameSave, gameStore, run } from './store';
@@ -60,8 +60,8 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   // assets v2 (ADR 0036): the art set of the settings, before anything is drawn or warmed; `?art=legacy|v2` picks
   // one for this session only (screenshots and tools: nothing is saved)
   const artParam = query.get('art');
-  const artOverride = artParam === 'legacy' || artParam === 'v2' ? artParam : null;
-  setArtSet(artOverride ?? artSetOf(settings.peek()));
+  artOverride.value = artParam === 'legacy' || artParam === 'v2' ? artParam : null;
+  setArtSet(artSetInUse.peek());
   // `?tutorial=off|on`: tours and hints for this session only (ADR 0035)
   readTutorialParam(query);
 
@@ -214,12 +214,13 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
 
   // assets v2: switching the art set in the settings takes effect at once — the caches of the other set are
   // dropped and, inside a dungeon, its level is warmed again behind the loading screen (warm.ts `artSetJob`)
-  let artSeen = settings.peek().artSet;
+  // (the set in use: the player's setting, or the session's `?art=` override until the player picks one)
+  let artSeen = artSetInUse.peek();
   effect(() => {
-    const chosen = settings.value.artSet;
-    if (chosen === artSeen) return;
-    artSeen = chosen;
-    const job = artSetJob(artSetOf(settings.value), gameStore.get());
+    const inUse = artSetInUse.value;
+    if (inUse === artSeen) return;
+    artSeen = inUse;
+    const job = artSetJob(inUse, gameStore.get());
     if (job) void runLoading(job);
   });
 

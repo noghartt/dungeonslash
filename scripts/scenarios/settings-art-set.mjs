@@ -102,4 +102,31 @@ export async function run(t) {
   t.log(`frame: ${(back * 100).toFixed(1)} % differ from the first v2 frame`);
   if (hasPack) t.assert(back < changed / 2, `the painted set is back: ${(back * 100).toFixed(1)} % differ from the first frame, ${(changed * 100).toFixed(1)} % did under the classic set`);
   await t.screenshot('room-v2-again');
+
+  t.step('a ?art= link: the control shows the set in use, and the player\'s click ends the override');
+  await t.eval(() => window.__ds.save());
+  await t.goto('/?seed=5&art=legacy');
+  await idle(t);
+  const linked = await t.eval(() => ({ setting: window.__ds.settings().artSet, art: window.__ds.art() }));
+  t.assert(linked.setting === undefined && linked.art.set === 'legacy' && linked.art.override === 'legacy', `the link draws legacy over a v2 setting: ${JSON.stringify({ setting: linked.setting, set: linked.art.set, override: linked.art.override })}`);
+  await t.navigate('settings');
+  await t.waitForScreen('settings');
+  const shown = await t.eval(() => ({ ...document.querySelector('[data-testid="settings-art"]').dataset, note: !!document.querySelector('[data-testid="settings-art-override"]'), legacySelected: document.querySelector('[data-testid="settings-art-legacy"]').className.includes('selected') }));
+  t.assert(shown.art === 'legacy' && shown.override === 'legacy' && shown.note && shown.legacySelected, `the control shows what is drawn, and says it comes from the link: ${JSON.stringify(shown)}`);
+  await t.screenshot('settings-link-override');
+  await t.click('settings-art-v2');
+  await idle(t);
+  const picked = await t.eval(() => ({ setting: window.__ds.settings().artSet, set: window.__ds.art().set, override: window.__ds.art().override, note: !!document.querySelector('[data-testid="settings-art-override"]'), art: document.querySelector('[data-testid="settings-art"]')?.dataset.art }));
+  t.assert(picked.set === 'v2' && picked.override === null && !picked.note && picked.art === 'v2' && picked.setting === undefined, `the player's pick is drawn and the override is over: ${JSON.stringify(picked)}`);
+  // picking the set the link asked for makes it the player's own
+  await t.goto('/?seed=5&art=legacy');
+  await idle(t);
+  await t.navigate('settings');
+  await t.waitForScreen('settings');
+  await t.click('settings-art-legacy');
+  await idle(t);
+  const kept = await t.eval(() => ({ setting: window.__ds.settings().artSet, set: window.__ds.art().set, override: window.__ds.art().override }));
+  t.assert(kept.setting === 'legacy' && kept.set === 'legacy' && kept.override === null, `the link's set, picked, is saved as the player's: ${JSON.stringify(kept)}`);
+  await t.click('settings-art-v2');
+  await idle(t);
 }

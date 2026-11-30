@@ -59,6 +59,17 @@ export function artWarmSteps(dungeon: DungeonId, depth: number): WarmStep[] {
   return [{ label: `Unrolling the canvases of ${NAMES[dungeon]}`, later: 0, run: () => undefined, wait: () => loadV2Images(need) }];
 }
 
+/** The most cels of one clip the warm-up makes ahead (a clip is a few to a dozen cels; the pack's limit is 64). */
+export const WARM_CELS = 64;
+
+/**
+ * The time at which cel `f` of a clip is on screen: its own frame time (a sheet at 6 fps changes cel every 167 ms,
+ * the procedural billboards every 100 ms), rounded up so the time lies inside the cel.
+ */
+export function celTime(clip: { ms: number; frames: number }, f: number): number {
+  return Math.ceil((f * clip.ms) / Math.max(1, clip.frames));
+}
+
 const pretty = (id: string): string => id.replace(/_/g, ' ');
 
 /** The creatures a level of a dungeon can field: its roster, its elites, the level's boss, and what a room may hide. */
@@ -92,15 +103,18 @@ export function creatureWarmSteps(id: string): WarmStep[] {
   });
   POSES.forEach((pose, k) => {
     for (const rank of [1, 2, 3, 4]) {
-      // the art of each rank has its own clip (assets v2: a rank may be the pack's sheet or the legacy billboard)
-      const frames = Math.max(1, enemyClip(id, pose, undefined, rank).frames);
+      // The art of each rank has its own clip (assets v2: a rank may be the pack's sheet or the legacy billboard),
+      // read NOW: these steps are planned after the pack's images are published (app/warm.ts), so the count is the
+      // count of the art that will be shown. Never more than WARM_CELS, whatever a clip claims.
+      const clip = enemyClip(id, pose, undefined, rank);
+      const frames = Math.max(1, Math.min(WARM_CELS, clip.frames));
       // two cels per step: a rank-1 cel of a big creature costs several milliseconds
       for (let f0 = pose === 'idle' ? 1 : 0; f0 < frames; f0 += 2) {
         steps.push({
           label,
           later: 1 + k,
           run: () => {
-            for (let f = f0; f < Math.min(frames, f0 + 2); f++) enemySprite(id, { rank, pose, tMs: f * 100, body: PRISTINE });
+            for (let f = f0; f < Math.min(frames, f0 + 2); f++) enemySprite(id, { rank, pose, tMs: celTime(clip, f), body: PRISTINE });
           },
         });
       }
@@ -161,7 +175,8 @@ export function heroWarmSteps(hero: Hero, where: 'room' | 'battle' = 'battle', l
     const clip = heroClip(look, action);
     if (seen.has(clip.anim)) return;
     seen.add(clip.anim);
-    const ms = clip.loop ? 4000 : clip.ms;
+    // (never more than four seconds of any clip, whatever it claims to last)
+    const ms = clip.loop ? 4000 : Math.min(4000, clip.ms);
     for (let t = 0; t < ms; t += 100) {
       steps.push({
         label: 'Steadying your hands',

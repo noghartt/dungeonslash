@@ -18,7 +18,25 @@ export const EMPTY_PACK: V2Pack = { actors: new Map(), env: new Map(), viewmodel
  * Build the pack from `json` (path → parsed JSON value) and `images` (path → URL). Paths may carry any prefix up
  * to `assets/v2/`.
  */
-export function buildPack(json: Readonly<Record<string, unknown>>, images: Readonly<Record<string, string>>): V2Pack {
+/**
+ * The pack's JSON files as TEXT (path → file content), each parsed on its own: a file that is not JSON is
+ * reported and skipped — its asset falls back to the legacy art — instead of breaking the bundle or the module
+ * that would have imported it.
+ */
+export function parsePackJson(raw: Readonly<Record<string, string>>): { json: Record<string, unknown>; problems: string[] } {
+  const json: Record<string, unknown> = {};
+  const problems: string[] = [];
+  for (const file of Object.keys(raw).sort()) {
+    try {
+      json[file] = JSON.parse(raw[file]!) as unknown;
+    } catch (error) {
+      problems.push(`${packPath(file)}: not JSON (${error instanceof Error ? error.message : String(error)})`);
+    }
+  }
+  return { json, problems };
+}
+
+export function buildPack(json: Readonly<Record<string, unknown>>, images: Readonly<Record<string, string>>, found: readonly string[] = []): V2Pack {
   const urls = new Map<string, string>();
   for (const [file, url] of Object.entries(images)) urls.set(packPath(file), url);
   const has = (p: string): boolean => urls.has(p);
@@ -27,7 +45,7 @@ export function buildPack(json: Readonly<Record<string, unknown>>, images: Reado
   const viewmodels = new Map<string, V2ViewModelDef>();
   const fx = new Map<string, V2FxDef>();
   const backdrops = new Map<string, string>();
-  const problems: string[] = [];
+  const problems: string[] = [...found];
   for (const file of Object.keys(json).sort()) {
     const path = packPath(file);
     const m = /^(actors|env|viewmodels|fx)\/([^/]+)\/(actor|env|viewmodel|fx)\.json$/.exec(path);
@@ -42,10 +60,13 @@ export function buildPack(json: Readonly<Record<string, unknown>>, images: Reado
         return;
       }
       for (const w of parsed.warnings) problems.push(`${path}: ${w}`);
-      // the FOLDER names the asset (it is what the runtime looks up); an `id` that disagrees is reported
+      // the FOLDER names the asset (it is what the runtime looks up): an `id` that disagrees is reported and
+      // REPLACED by the folder's name, so everything that resolves by `def.id` (cels, effects, hands) finds it
       const value = parsed.value as unknown as T & { id?: string; dungeon?: string };
       const named = value.id ?? value.dungeon;
       if (named !== undefined && named !== folder) problems.push(`${path}: id "${named}" is not its folder "${folder}" (the folder wins)`);
+      if (kind === 'env') value.dungeon = folder;
+      else value.id = folder;
       into.set(folder, value);
     };
     if (m[3] === 'actor') take('actors', parseActor(raw, dir, has), actors);
@@ -93,6 +114,8 @@ export function packFiles(p: V2Pack, need?: V2Need): string[] {
     for (const pr of Object.values(env.props)) (add(pr.file), add(pr.emit));
     add(env.backdrop);
   }
+  // a vista that stands alone (`backdrops/<dungeon>.png`, no env.json naming it) is the dungeon's too
+  if (need.dungeon) add(p.backdrops.get(need.dungeon));
   for (const id of need.creatures ?? []) {
     for (const [aid, a] of p.actors) {
       if (aid !== id && !aid.startsWith(`${id}_`)) continue;

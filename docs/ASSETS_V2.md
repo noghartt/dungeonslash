@@ -175,6 +175,10 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
 * **Discovery.** Everything is found by its files; the FOLDER names the asset (`actors/ghoul`, `fx/blood_burst`),
   an `id` that disagrees is reported. A `<name>.emit.png` beside a sheet is picked up even when the JSON does not
   name it. A file that is wrong loses only its own asset, which then falls back to the legacy art.
+* **Numbers are bounded.** Anything that plays has 1..64 frames at 1..60 fps and lasts at most 20 s (rows 0..63);
+  a clip, prop, texture or effect outside that is rejected with a reason, never clamped (a still may say
+  `"fps": 0`). A JSON file that does not parse loses its own asset and is reported; an `id` that is not its folder
+  is replaced by the folder's name.
 * **Sheets are checked against their JSON** when decoded, and one that cannot deliver loses its asset AS A WHOLE
   (never half v2, never an exception in a frame; `__ds.art().problems` says why): a texture that is not 64 wide
   and n·64 tall — exactly 64×64 for floors and ceilings; an actor rank, view model or prop sheet too small for a

@@ -1,6 +1,6 @@
 import { back } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
-import { artSetOf, resetSettings, settings, updateSettings } from '../../app/settings';
+import { artOverride, artSetInUse, chooseArtSet, resetSettings, settings, updateSettings } from '../../app/settings';
 import { audio } from '../../app/audio-port';
 import { COMBAT_SPEEDS, GORE_LEVELS } from '../../data/ids';
 import type { AudioBus } from '../../data/ids';
@@ -126,14 +126,21 @@ export function SettingsScreen({ params }: ScreenProps) {
           </div>
           <div class="ds-field">
             <span class="ds-label">Art</span>
-            <span class="ds-row" data-testid="settings-art" data-art={artSetOf(s)}>
+            {/* the set the game is DRAWN with: the setting, or a `?art=` link's choice for this session — which the
+                player's own click ends (and saves over) */}
+            <span class="ds-row" data-testid="settings-art" data-art={artSetInUse.value} data-override={artOverride.value ?? ''}>
               {ART_SET_LABELS.map(({ set, label, title }) => (
-                <Button key={set} testid={`settings-art-${set}`} size="small" selected={artSetOf(s) === set} title={title} onClick={() => updateSettings({ artSet: set })}>
+                <Button key={set} testid={`settings-art-${set}`} size="small" selected={artSetInUse.value === set} title={title} onClick={() => chooseArtSet(set)}>
                   {label}
                 </Button>
               ))}
             </span>
           </div>
+          {artOverride.value !== null && (
+            <span class="ds-caps" data-testid="settings-art-override" title="The link you opened asked for this art set. Pick one here to make it yours.">
+              from the link, this session only
+            </span>
+          )}
           <Slider testid="settings-shake" label="Screen shake" value={s.screenShake} onChange={(v) => updateSettings({ screenShake: v })} />
           <div class="ds-field">
             <span class="ds-label">Combat speed</span>

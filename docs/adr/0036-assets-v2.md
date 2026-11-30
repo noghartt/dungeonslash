@@ -40,7 +40,9 @@ The work is a vertical slice first (the Ossuary); the contract between the asset
 
 * `Settings.artSet?: 'legacy' | 'v2'` (additive, optional; absent = **`v2`**, stored only when it is `legacy`;
   `artSetOf` in `src/app/settings.ts`). Settings → General → **Art**: *Painted* / *Classic*
-  (`settings-art-v2`, `settings-art-legacy`). `?art=legacy|v2` picks a set for one session (screenshots, tools).
+  (`settings-art-v2`, `settings-art-legacy`). `?art=legacy|v2` picks a set for one session (screenshots, tools):
+  the control shows the set in use and says it comes from the link, and the player's own click there ends the
+  override and saves the choice.
 * **Switching needs no reload.** The store of `src/render/v2` holds the chosen set and an *art epoch* that moves
   whenever an adapter's answer may have changed (set switched, images arrived); every cache of art derived from the
   set drops itself on `onArtChange`, and the app warms the current dungeon level again behind the loading screen
@@ -50,10 +52,18 @@ The work is a vertical slice first (the Ossuary); the contract between the asset
 
 ### Loading
 
-* The pack's JSON is bundled eagerly (a few kilobytes: what exists). The PNGs are URLs; a dungeon level's images —
-  its textures, props and backdrop, its creatures at every rank, the view models and effect sheets — are fetched and
-  decoded as **one asynchronous warm-up step** the loading screen waits for (`LoadingStep.wait`, new), so the art
-  changes once. Nothing is fetched under the legacy set.
+* The pack's JSON is bundled eagerly **as text** (a few kilobytes: what exists) and parsed file by file at run
+  time: one that is not JSON loses its own asset, not the bundle. What plays is **bounded** at parse (1..64 frames,
+  1..60 fps, at most 20 s): a file cannot turn a number into unbounded work. The PNGs are URLs; a dungeon level's
+  images — its textures, props and backdrop (named by its `env.json` or standing alone as `backdrops/<dungeon>.png`),
+  its creatures at every rank, the view models and effect sheets — are fetched and decoded as **one asynchronous
+  warm-up step** the loading screen waits for (`LoadingStep.wait`, new), so the art changes once. Each image has a
+  **deadline** (6 s): one that stalls or fails is given up for the session and the others are published all the
+  same. Nothing is fetched under the legacy set.
+* **The level's warm-up is planned after the pack is published** (`LoadingJob.next`, new): which art a creature
+  is drawn with at a rank, and how many cels its clips have, is not known before. Cels are warmed at their own
+  frame times (a sheet at 6 fps changes every 167 ms), and the memo of what was warmed holds only for the art epoch
+  it was warmed in.
 * **Without an image decoder nothing is v2.** Under Vitest / Node `canDecodeV2()` is false, no image is ever
   decoded, every adapter answers with the legacy art, and every existing test sees the same pixels whatever lies in
   `assets/v2`. Tests of the v2 path use a synthetic pack painted in code (`src/render/v2/__fixtures__`), outside

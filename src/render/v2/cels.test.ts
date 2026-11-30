@@ -4,9 +4,9 @@ import { PAL, isOnPalette } from '../pixel/palette';
 import { FP_FOCAL, RANK_DIST, type FpTexture } from '../fp/types';
 import { clipsFit, cutCel, emissiveCentre, fxSheetProblem, opaqueBox, resampleCel, v2ActorActive, v2ActorCel, v2ActorReady, v2ActorSprite, v2Backdrop, v2FxCel, v2FxDef, v2FxReplacing, v2PropSprite, v2Texture, v2Textures, v2ViewCel, v2ViewModelDef } from './cels';
 import { V2_BAKED, easeLight, lightColorOf } from './lighting';
-import { canDecodeV2, cleanV2Pixels, loadV2Images, v2Pending } from './loader';
+import { canDecodeV2, cleanV2Pixels, loadV2Images, setV2Decoder, v2Pending } from './loader';
 import { packFiles } from './pack';
-import { artEpoch, artSet, onArtChange, provideV2Images, setArtSet, v2Pack, v2Status } from './store';
+import { artEpoch, artSet, onArtChange, provideV2Images, setArtSet, setV2Pack, v2Pack, v2Status } from './store';
 import { clearFixture, fixturePack, installFixture, painted } from './__fixtures__/pack';
 
 afterEach(() => {
@@ -55,6 +55,52 @@ describe('v2 store and loader', () => {
     for (const c of data) expect(c === 0 || (c >>> 24 === 255 && isOnPalette(c))).toBe(true);
     // #e9472f is a hair off ember[0] #e8462a: it lands on the accent, not on a master colour
     expect(data[3]).toBe(PAL.ember[0]);
+  });
+});
+
+describe('v2 loader deadlines', () => {
+  it('one image that never arrives does not hold the others: they are published, it is given up', async () => {
+    const pack = fixturePack();
+    setV2Pack(pack);
+    const paths = ['fx/hit_slash/sheet.png', 'fx/blood_burst/sheet.png', 'fx/deaths_door/sheet.png', 'env/ossuary/props/coffin.png'];
+    const aborted: string[] = [];
+    const decode = (url: string, signal: AbortSignal): Promise<PixelBuffer> => {
+      const path = url.replace(/^blob:/, '');
+      // the blood burst stalls for ever; the coffin is refused; the rest arrive
+      if (path === 'fx/blood_burst/sheet.png') return new Promise<PixelBuffer>(() => void signal.addEventListener?.('abort', () => aborted.push(path)));
+      if (path === 'env/ossuary/props/coffin.png') return Promise.reject(new Error('HTTP 404'));
+      return Promise.resolve(painted(path));
+    };
+    const e0 = artEpoch();
+    const t0 = Date.now();
+    const n = await loadV2Images(paths, { decode, timeoutMs: 40 });
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(n).toBe(2);
+    // one batch: the art changed once
+    expect(artEpoch()).toBe(e0 + 1);
+    expect(v2FxDef('hit_slash')).toBeDefined();
+    expect(v2FxDef('deaths_door')).toBeDefined();
+    expect(v2FxDef('blood_burst')).toBeUndefined();
+    const status = v2Status();
+    expect(status.decoded).toBe(2);
+    expect(status.failed.sort()).toEqual(['env/ossuary/props/coffin.png: HTTP 404', 'fx/blood_burst/sheet.png: timed out after 40 ms']);
+    expect(aborted).toEqual(['fx/blood_burst/sheet.png']);
+    // given up for the session: asking again waits for nothing
+    expect(await loadV2Images(paths, { decode, timeoutMs: 40 })).toBe(0);
+  });
+
+  it('an installed decoder stands in for the browser\'s', async () => {
+    setV2Pack(fixturePack());
+    expect(canDecodeV2()).toBe(false);
+    setV2Decoder((url) => Promise.resolve(painted(url.replace(/^blob:/, ''))));
+    try {
+      expect(canDecodeV2()).toBe(true);
+      expect(v2Pending(['fx/hit_slash/sheet.png', 'nope.png'])).toBe(1);
+      expect(await loadV2Images(['fx/hit_slash/sheet.png'])).toBe(1);
+      expect(v2Pending(['fx/hit_slash/sheet.png'])).toBe(0);
+    } finally {
+      setV2Decoder(null);
+    }
   });
 });
 

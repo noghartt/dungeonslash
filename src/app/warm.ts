@@ -10,7 +10,7 @@ import { relightIndexTable } from '../render/fp/core';
 import { paletteIndexLut, relightTable } from '../render/pixel/relight';
 import { gameFrame } from '../render/scenes/fp/frame';
 import { artWarmSteps, creatureWarmSteps, creaturesOf, dungeonName, heroWarmSteps, placeWarmSteps, splitWarm, type WarmStep } from '../render/scenes/fp/warmup';
-import { setArtSet } from '../render/v2/store';
+import { artEpoch, setArtSet } from '../render/v2/store';
 import type { ArtSet } from '../render/v2/types';
 import type { GameState } from '../sim/types';
 import type { LoadingJob, LoadingStep } from './loading';
@@ -44,15 +44,35 @@ export function bootJob(): LoadingJob | null {
  * made this session. Calling it marks its steps as taken (ask once, run what you get). `steps` is what the first
  * frames need (about a second: tools and tests wait on the screen behind it with short timeouts); `background`
  * is everything else, made afterwards a few milliseconds per frame.
+ *
+ * assets v2 (ADR 0036): when the pack still has images to decode for the level, the job is that ONE asynchronous
+ * step, and the warm-up itself is its `next` — planned only once the images are published, because which art a
+ * creature is drawn with, and how many cels its clips have, is not known before.
  */
 export function dungeonJob(state: GameState): LoadingJob | null {
   const run = state.run;
   if (!run) return null;
+  const art = artWarmSteps(run.dungeon, run.depth);
+  if (art.length === 0) return planDungeon(state);
+  return { title: `Descending into ${dungeonName(run.dungeon)}`, steps: art, seed: (run.seed + run.depth) >>> 0, next: () => planDungeon(state) };
+}
+
+/** The art epoch what was warmed belongs to: when the art changes, the cel caches are dropped and so is this memo. */
+let warmedAt = artEpoch();
+
+function planDungeon(state: GameState): LoadingJob | null {
+  const run = state.run;
+  if (!run) return null;
+  // A later batch of images, or another art set, dropped the adapters' caches: what was "made this session" was
+  // made for art that is gone. The memo holds only for the art it was made with.
+  if (warmedAt !== artEpoch()) {
+    warmedAt = artEpoch();
+    places.clear();
+    creatures.clear();
+    hands.clear();
+  }
   const dungeon: DungeonId = run.dungeon;
-  // assets v2 (ADR 0036): the pack's images for this level are fetched and decoded FIRST (an async step the screen
-  // waits for), so every step after it warms the art that will be shown. Nothing to do under the legacy set, when
-  // the pack has nothing for the level, or when it is all decoded already.
-  const steps: WarmStep[] = [...artWarmSteps(dungeon, run.depth)];
+  const steps: WarmStep[] = [];
   if (!places.has(dungeon)) {
     places.add(dungeon);
     steps.push(...placeWarmSteps(dungeon, run.depth, run.seed >>> 0));
@@ -84,9 +104,7 @@ export function dungeonJob(state: GameState): LoadingJob | null {
  */
 export function artSetJob(set: ArtSet, state: GameState): LoadingJob | null {
   if (!setArtSet(set)) return null;
-  places.clear();
-  creatures.clear();
-  hands.clear();
+  // (the memo of what was warmed drops itself with the art epoch: `planDungeon`)
   const job = dungeonJob(state);
   return job ? { ...job, title: set === 'v2' ? 'Hanging the new canvases' : 'Grinding the old pigments', minMs: 300 } : null;
 }
@@ -96,5 +114,6 @@ export function resetWarm(): void {
   places.clear();
   creatures.clear();
   hands.clear();
+  warmedAt = artEpoch();
   booted = false;
 }

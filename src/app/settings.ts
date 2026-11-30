@@ -5,7 +5,7 @@
  * Read `settings.value` (a signal); change with `updateSettings(patch)`, which sanitises, persists and pushes
  * the volumes to the audio port. Renderers read `settings.value.gore` / `.screenShake` each time they spawn FX.
  */
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import { clamp01 } from '../core/math';
 import { createSaveManager } from '../core/save';
 import type { KeyValueStorage, SaveManager } from '../core/save';
@@ -28,6 +28,21 @@ export const settings = signal<Settings>(defaultSettings());
  */
 export function artSetOf(s: Pick<Settings, 'artSet'> = settings.value): ArtSet {
   return s.artSet ?? DEFAULT_ART_SET;
+}
+
+/**
+ * `?art=legacy|v2`: an art set for THIS SESSION only, over the player's setting (screenshots, tools); null: none.
+ * It is shown for what it is — the Art control displays the set in use — and the player's own click ends it.
+ */
+export const artOverride = signal<ArtSet | null>(null);
+
+/** The art set the game is drawn with: the session's override, else the player's setting (else the default). */
+export const artSetInUse = computed<ArtSet>(() => artOverride.value ?? artSetOf(settings.value));
+
+/** The player picks an art set in the settings: it is saved, and a session override from the link is over. */
+export function chooseArtSet(set: ArtSet): Settings {
+  artOverride.value = null;
+  return updateSettings({ artSet: set });
 }
 
 const num = (value: unknown, fallback: number): number => (typeof value === 'number' && Number.isFinite(value) ? clamp01(value) : fallback);

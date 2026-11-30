@@ -41,6 +41,13 @@ export interface LoadingJob {
   minMs?: number;
   /** made after the screen closes, in the background (`runBackground`), in this order */
   background?: readonly LoadingStep[];
+  /**
+   * More of the same job, PLANNED WHEN THESE STEPS ARE DONE and run behind the same screen (its steps join the
+   * count, its background follows this one's). For work that cannot be listed until an earlier step has finished:
+   * the v2 pack's images are fetched and decoded first, and only then is it known which art — and how many cels —
+   * the level's warm-up has to make (ADR 0036). Null: nothing more.
+   */
+  next?: () => LoadingJob | null;
 }
 
 export interface LoadingClock {
@@ -88,7 +95,10 @@ export function onLoadingError(report: (error: unknown) => void): void {
 }
 
 async function runJob(job: LoadingJob, clock: LoadingClock): Promise<void> {
-  const total = job.steps.length;
+  let steps: readonly LoadingStep[] = job.steps;
+  let total = steps.length;
+  const background: LoadingStep[] = [...(job.background ?? [])];
+  let next = job.next;
   const started = clock.now();
   const seed = (job.seed ?? 0) >>> 0;
   const flavourAt = (now: number): string => LOADING_FLAVOUR[(seed + Math.floor((now - started) / FLAVOUR_MS)) % LOADING_FLAVOUR.length]!;
@@ -97,33 +107,50 @@ async function runJob(job: LoadingJob, clock: LoadingClock): Promise<void> {
   const show = (label: string): void => {
     loading.value = { title: job.title, flavour: flavourAt(clock.now()), label, done, total };
   };
-  show(job.steps[0]?.label ?? '');
+  show(steps[0]?.label ?? '');
   await clock.pause();
-  while (done < total) {
-    const sliceStart = clock.now();
-    // always at least one step per slice, then as many as fit the budget
-    do {
-      const step = job.steps[done]!;
-      try {
-        step.run();
-        if (step.wait) await step.wait();
-      } catch (error) {
-        reportError(error);
-      }
-      done += 1;
-    } while (done < total && clock.now() - sliceStart < budget);
-    show(job.steps[Math.min(done, total - 1)]?.label ?? '');
-    await clock.pause();
+  for (;;) {
+    while (done < total) {
+      const sliceStart = clock.now();
+      // always at least one step per slice, then as many as fit the budget
+      do {
+        const step = steps[done]!;
+        try {
+          step.run();
+          if (step.wait) await step.wait();
+        } catch (error) {
+          reportError(error);
+        }
+        done += 1;
+      } while (done < total && clock.now() - sliceStart < budget);
+      show(steps[Math.min(done, total - 1)]?.label ?? '');
+      await clock.pause();
+    }
+    // what could only be planned now that these steps are done (a planner that throws plans nothing)
+    if (!next) break;
+    let more: LoadingJob | null = null;
+    try {
+      more = next();
+    } catch (error) {
+      reportError(error);
+    }
+    next = more?.next;
+    if (!more) continue;
+    steps = [...steps, ...more.steps];
+    total = steps.length;
+    background.push(...(more.background ?? []));
+    // the bar learns how much more there is before the first of it runs
+    show(steps[Math.min(done, total - 1)]?.label ?? '');
   }
   // a job that had little to do still shows long enough to be read
   const min = job.minMs ?? 450;
   while (clock.now() - started < min) {
-    show(job.steps[total - 1]?.label ?? '');
+    show(steps[total - 1]?.label ?? '');
     await clock.pause();
     if (clock === browserClock) await new Promise<void>((resolve) => setTimeout(resolve, 30));
   }
   loading.value = null;
-  if (job.background && job.background.length > 0) void runBackground(job.background, clock === browserClock ? backgroundClock : clock);
+  if (background.length > 0) void runBackground(background, clock === browserClock ? backgroundClock : clock);
 }
 
 /**

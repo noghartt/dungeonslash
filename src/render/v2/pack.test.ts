@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { discoverPack } from './discover';
-import { buildPack, packCounts, packFiles, packPath } from './pack';
+import { buildPack, packCounts, packFiles, packPath, parsePackJson } from './pack';
 import { FIXTURE_IMAGES, FIXTURE_JSON, fixturePack } from './__fixtures__/pack';
 
 describe('v2 pack discovery', () => {
@@ -23,10 +23,40 @@ describe('v2 pack discovery', () => {
     expect(p.problems.some((x) => x.startsWith('notes.json'))).toBe(false);
   });
 
-  it('the folder names the asset, whatever its id says', () => {
-    const p = buildPack({ '/assets/v2/fx/spark/fx.json': { id: 'other', file: 's.png', frameW: 4, frameH: 4 } }, { '/assets/v2/fx/spark/s.png': 'u' });
+  it('the folder names the asset, whatever its id says — and the id becomes the folder\'s', () => {
+    const p = buildPack(
+      { '/assets/v2/fx/spark/fx.json': { id: 'other', file: 's.png', frameW: 4, frameH: 4 }, '/assets/v2/env/ossuary/env.json': { dungeon: 'crypt' }, '/assets/v2/viewmodels/lantern/viewmodel.json': { id: 'lamp', file: 's.png', frameW: 4, frameH: 4, clips: { idle: { row: 0, frames: 1 } } } },
+      { '/assets/v2/fx/spark/s.png': 'u', '/assets/v2/viewmodels/lantern/s.png': 'u' },
+    );
     expect([...p.fx.keys()]).toEqual(['spark']);
+    // everything that resolves by `def.id` (cels, effects, hands) finds the asset under its folder
+    expect(p.fx.get('spark')!.id).toBe('spark');
+    expect(p.viewmodels.get('lantern')!.id).toBe('lantern');
+    expect(p.env.get('ossuary')!.dungeon).toBe('ossuary');
     expect(p.problems.join()).toMatch(/id "other" is not its folder "spark"/);
+    expect(p.problems.join()).toMatch(/id "crypt" is not its folder "ossuary"/);
+  });
+
+  it('reads the JSON files as text, one by one: a file that is not JSON loses its own asset and says so', () => {
+    const { json, problems } = parsePackJson({
+      '/assets/v2/fx/hit_slash/fx.json': JSON.stringify(FIXTURE_JSON['/assets/v2/fx/hit_slash/fx.json']),
+      '/assets/v2/fx/blood_burst/fx.json': '{ "id": "blood_burst", "file": "sheet.png", ',
+      '/assets/v2/actors/skeleton_soldier/actor.json': '',
+    });
+    expect(Object.keys(json)).toEqual(['/assets/v2/fx/hit_slash/fx.json']);
+    expect(problems).toHaveLength(2);
+    expect(problems.join('\n')).toMatch(/^actors\/skeleton_soldier\/actor\.json: not JSON \(/);
+    expect(problems.join('\n')).toMatch(/fx\/blood_burst\/fx\.json: not JSON \(/);
+    const p = buildPack(json, FIXTURE_IMAGES, problems);
+    expect([...p.fx.keys()]).toEqual(['hit_slash']);
+    expect(p.actors.size).toBe(0);
+    expect(p.problems.slice(0, 2)).toEqual(problems);
+  });
+
+  it('a vista that stands alone (backdrops/<dungeon>.png) is loaded with its dungeon', () => {
+    const p = buildPack({}, { '/assets/v2/backdrops/drowned_abbey.png': 'u', '/assets/v2/backdrops/title.png': 'u' });
+    expect(packFiles(p, { dungeon: 'drowned_abbey', shared: false })).toEqual(['backdrops/drowned_abbey.png']);
+    expect(packFiles(p, { dungeon: 'ossuary', shared: false })).toEqual([]);
   });
 
   it('an empty pack is a pack', () => {

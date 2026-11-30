@@ -31,7 +31,7 @@ import type { LoadingState } from './loading';
 import type { Game } from './game';
 import { route } from './router';
 import type { RouteParams } from './router';
-import { settings } from './settings';
+import { artOverride, settings } from './settings';
 import { activeHint, endAllTours, endTour, gotoStep, isTourId, replayTutorial, startTour, tourRun, tutorialEnabled, tutorialOverride } from './tutorial';
 import type { HintId, TourRun } from './tutorial';
 import type { TutorialProgress } from '../sim/types';
@@ -85,7 +85,7 @@ export interface DebugHook {
    * assets v2 (ADR 0036): the art set in use (`set`; the player's choice is `settings().artSet`, absent = v2), what
    * the pack holds, how much of it is decoded, and what was wrong with it. `epoch` changes when the art does.
    */
-  art(): V2Status & { pack: ReturnType<typeof packCounts> };
+  art(): V2Status & { pack: ReturnType<typeof packCounts>; /** the session's `?art=` override, or null */ override: 'legacy' | 'v2' | null };
   /** The loading screen's job in progress (title, step, done / total), or null when nothing is being warmed. */
   loading(): LoadingState | null;
   /**
@@ -159,7 +159,7 @@ export function installDebug(target: Window, deps: DebugDeps): DebugHook {
     clearSave: deps.clearSave,
     audio: audioState,
     loading: () => loading.peek(),
-    art: () => ({ ...v2Status(), pack: packCounts(v2Pack()) }),
+    art: () => ({ ...v2Status(), pack: packCounts(v2Pack()), override: artOverride.peek() }),
     stage: {
       scale: () => deps.stage.scale,
       frame: () => deps.stage.frame,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hexLight, joinPath, parseActor, parseClip, parseEnv, parseFx, parseViewModel } from './parse';
+import { V2_LIMITS, hexLight, joinPath, parseActor, parseClip, parseEnv, parseFx, parseViewModel, playProblem } from './parse';
 import { ACTOR_JSON, ENV_JSON, FX_JSON, VIEW_JSON } from './__fixtures__/pack';
 
 const files = (...list: string[]) => {
@@ -34,6 +34,34 @@ describe('v2 pack JSON (docs/ASSETS_V2.md §2)', () => {
     expect(parseClip({ row: -1, frames: 2 }, 'x')).toMatch(/row/);
     expect(parseClip({ row: 0, frames: 2, fps: 0 }, 'x')).toMatch(/fps/);
     expect(parseClip('idle', 'x')).toMatch(/not an object/);
+  });
+
+  it('bounds what plays: a file cannot ask for a billion frames, a frame every 1e300 s, or a clip of minutes', () => {
+    expect(playProblem(8, 10)).toBeNull();
+    expect(playProblem(V2_LIMITS.frames, V2_LIMITS.maxFps)).toBeNull();
+    expect(playProblem(1e9, 10)).toMatch(/frames/);
+    expect(playProblem(0, 10)).toMatch(/frames/);
+    expect(playProblem(2.5, 10)).toMatch(/frames/);
+    expect(playProblem(8, 1e-300)).toMatch(/fps/);
+    expect(playProblem(8, 0)).toMatch(/fps/);
+    expect(playProblem(8, 61)).toMatch(/fps/);
+    expect(playProblem(8, Number.NaN)).toMatch(/fps/);
+    // 64 frames at 1 fps would be a minute of one clip
+    expect(playProblem(64, 1)).toMatch(/longer than 20 s/);
+    expect(parseClip({ row: 0, frames: 1e9, fps: 10 }, 'idle')).toMatch(/clip "idle": bad frames/);
+    expect(parseClip({ row: 0, frames: 8, fps: 1e-300 }, 'idle')).toMatch(/clip "idle": bad fps/);
+    expect(parseClip({ row: 1e9, frames: 8 }, 'idle')).toMatch(/bad row/);
+    // an actor whose idle is out of bounds has no idle: rejected as a whole
+    const dir = 'actors/skeleton_soldier';
+    expect(parseActor({ ...ACTOR_JSON, clips: { ...ACTOR_JSON.clips, idle: { row: 0, frames: 1e9, fps: 8, loop: true } } }, dir, files(`${dir}/r1.png`))).toMatchObject({ ok: false });
+    // a view model keeps its other clips; a prop, a texture, an effect out of bounds loses itself
+    const vm = parseViewModel({ ...VIEW_JSON, clips: { ...VIEW_JSON.clips, raise_light: { row: 1, frames: 3, fps: 1e-300 } } }, 'viewmodels/lantern', files('viewmodels/lantern/sheet.png'));
+    expect(vm.ok && Object.keys(vm.value.clips)).toEqual(['idle']);
+    const env = parseEnv({ textures: { water: { file: 'tex/bone_wall.png', frames: 1e9 } }, props: { fan: { file: 'props/coffin.png', frameW: 4, frameH: 4, frames: 1e9, fps: 10 }, slow: { file: 'props/coffin.png', frameW: 4, frameH: 4, frames: 4, fps: 1e-300 }, still: { file: 'props/coffin.png', frameW: 4, frameH: 4, fps: 0 } } }, 'env/ossuary', files('env/ossuary/tex/bone_wall.png', 'env/ossuary/props/coffin.png'));
+    expect(env.ok && [Object.keys(env.value.textures), Object.keys(env.value.props)]).toEqual([[], ['still']]);
+    expect(env.ok && env.warnings.join('\n')).toMatch(/texture water: bad frames[\s\S]*prop fan: bad frames[\s\S]*prop slow: bad fps/);
+    expect(parseFx({ ...FX_JSON, frames: 1e9 }, 'fx/hit_slash', files('fx/hit_slash/sheet.png'))).toMatchObject({ ok: false, reason: expect.stringMatching(/frames/) });
+    expect(parseFx({ ...FX_JSON, fps: 1e-300 }, 'fx/hit_slash', files('fx/hit_slash/sheet.png'))).toMatchObject({ ok: false, reason: expect.stringMatching(/fps/) });
   });
 
   describe('actor.json', () => {
