@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BUILDINGS, VIEW_H, VIEW_W } from '../../../data/ids';
 import { PixelBuffer, isOnPalette } from '../../pixel';
+import { setArtSet } from '../../v2/store';
 import { VillageScene, getVillageArt, getVillageLayout, setVillageArt, villageArtVersion, type VillageArtAdapter } from './index';
 
 describe('render/scenes/village Gravenhold adapter', () => {
@@ -56,6 +57,50 @@ describe('render/scenes/village Gravenhold adapter', () => {
     expect(offPalette).toBe(0);
     expect(distinct.size).toBeGreaterThan(25);
     expect(diffOnHover).toBeGreaterThan(100);
+  });
+
+  it('the real adapter under the legacy set: its rects keep their identity and the village draws at 10 fps', { timeout: 20000 }, () => {
+    setArtSet('legacy');
+    const had = (globalThis as { ImageData?: unknown }).ImageData;
+    (globalThis as { ImageData?: unknown }).ImageData = class {
+      constructor(
+        public data: Uint8ClampedArray,
+        public width: number,
+        public height: number,
+      ) {}
+    };
+    try {
+      const real = getVillageArt();
+      const rects = real.rects;
+      expect(real.rects).toBe(rects);
+      expect(real.rects).toBe(rects);
+      let draws = 0;
+      const counted: VillageArtAdapter = {
+        get rects() {
+          return real.rects;
+        },
+        hit: (x, y) => real.hit(x, y),
+        draw: (target, t, hovered) => {
+          draws++;
+          real.draw(target, t, hovered);
+        },
+      };
+      const scene = new VillageScene({ getArt: () => counted, getHovered: () => null });
+      scene.enter({ width: VIEW_W, height: VIEW_H } as never);
+      const before = villageArtVersion.value;
+      const g = { putImageData: () => undefined } as unknown as CanvasRenderingContext2D;
+      // one second of 60 Hz animation frames
+      for (let i = 0; i < 60; i++) {
+        scene.update(1000 / 60);
+        scene.render(g);
+      }
+      expect(villageArtVersion.value).toBe(before);
+      expect(draws).toBeGreaterThanOrEqual(10);
+      expect(draws).toBeLessThanOrEqual(11);
+    } finally {
+      (globalThis as { ImageData?: unknown }).ImageData = had;
+      setArtSet('v2');
+    }
   });
 
   it('supports swapping and resetting the adapter via setVillageArt', () => {
