@@ -4,6 +4,7 @@ import { PixelBuffer } from '../pixel/buffer';
 import { PAL, hexToU32 } from '../pixel/palette';
 import { setV2Decoder } from './loader';
 import {
+  V2_LOOP_MAX_BYTES,
   V2_SCENE_LIMITS,
   buildScenes,
   cutLoopSheet,
@@ -292,6 +293,22 @@ describe('v2 scenes: loops', () => {
     expect(v2SceneLoop('t')).toBeUndefined();
     expect(v2SceneStatus().loops['t']).toMatch(/^failed: scenes\/t\/loop-0\.png: 3×2, needs 8×2/);
     expect(v2Status().problems.join('\n')).toMatch(/scenes\/t\/loop-0\.png: 3×2, needs 8×2/);
+  });
+
+  it('a loop too dense to keep is refused while counting, before its frames are allocated, and the still shows', async () => {
+    // within a sheet: the budget is checked frame by frame as the changed pixels are counted
+    const dense = new PixelBuffer(8, 2).fillRect(0, 0, 8, 2, PAL.stone[3]!);
+    expect(cutLoopSheet(dense, LOOP, 2, 8 * 16)).not.toBeTypeOf('string');
+    expect(cutLoopSheet(dense, LOOP, 2, 8 * 16 - 1)).toMatch(/more than 32 MiB: the still is shown/);
+    // across the sheets of a loop: 12 opaque frames of 640 × 640 (~4.9 M changed pixels, ~38 MiB) is over the limit
+    const big: V2SceneLoop = { files: ['scenes/d/l0.png', 'scenes/d/l1.png', 'scenes/d/l2.png'], frames: 12, perFile: 4, fps: 6, frameW: 640, frameH: 640, x: 0, y: 0 };
+    expect(12 * 640 * 640 * 8).toBeGreaterThan(V2_LOOP_MAX_BYTES);
+    setV2Pack({ ...EMPTY_PACK, images: new Map(big.files.map((f, i) => [f, `u${i}`])) });
+    setV2Scenes({ scenes: new Map([['d', { id: 'd', images: {}, loop: big, marks: {}, colors: {} }]]), problems: [] });
+    setV2Decoder(async () => new PixelBuffer(640 * 4, 640).fillRect(0, 0, 640 * 4, 640, PAL.stone[3]!));
+    expect(await loadV2SceneLoop('d')).toBe(false);
+    expect(v2SceneLoop('d')).toBeUndefined();
+    expect(v2SceneStatus().loops['d']).toMatch(/^failed: scenes\/d\/l2\.png: the loop's changed pixels take more than 32 MiB/);
   });
 
   it('without a decoder nothing is asked for (Node: every screen is the legacy art)', async () => {

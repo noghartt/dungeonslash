@@ -435,6 +435,23 @@ describe('limb loss on a painted actor (body-part masks)', () => {
     expect(count(enemySprite('skeleton_soldier', { rank: 1, pose: 'idle', tMs: 0, body: sever('legL') }).buf)).toBe(count(whole.buf));
   });
 
+  it('a severed part stays severed while the body sinks in a death made up from the idle (no `dying` row)', () => {
+    install();
+    const whole = enemySprite('skeleton_soldier', { rank: 1, pose: 'idle', tMs: 0, body: PRISTINE });
+    let sinking = 0;
+    for (const tMs of [150, 300, 450, 600, 750]) {
+      const pristine = enemySprite('skeleton_soldier', { rank: 1, pose: 'dying', tMs, body: PRISTINE });
+      const cut = enemySprite('skeleton_soldier', { rank: 1, pose: 'dying', tMs, body: sever('armL') });
+      if (pristine.buf.h >= whole.buf.h || count(pristine.buf, PAL.steel[5]!) === 0) continue;
+      // sunk part of the way, the arm still standing above the floor line in the pristine body …
+      sinking++;
+      // … and cut out of the severed one (not just painted over: its pixels are gone)
+      expect(count(cut.buf, PAL.steel[5]!), `${tMs} ms`).toBe(0);
+      expect(count(cut.buf), `${tMs} ms`).toBe(count(pristine.buf) - count(pristine.buf, PAL.steel[5]!));
+    }
+    expect(sinking).toBeGreaterThan(0);
+  });
+
   it('throws the part as a gib of the figure\'s own pixels, turned in eighths', () => {
     install();
     const gib = enemyGib('skeleton_soldier', 'armL', 1, 0)!;
