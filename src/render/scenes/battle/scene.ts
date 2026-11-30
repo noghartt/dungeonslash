@@ -37,7 +37,7 @@ import { createHeroActor, heroLook } from '../../sprites';
 import type { ActorAnim, AnimTiming } from '../../sprites';
 import type { Scene, SceneContext } from '../../stage';
 import { enemyBlood, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemyPxPerUnit, enemySprite, partAnchor, type EnemyBody, type EnemyPose } from '../fp/actors';
-import { HERO_STATUS_AURAS, applyMind, edgePulse, mindOf, mindSway, sceneLook, type MindMoment } from '../fp/common';
+import { HERO_STATUS_AURAS, applyMind, artVersion, drawV2Screen, edgePulse, mindOf, mindSway, sceneLook, type MindMoment } from '../fp/common';
 import { EffectLayer, SPELL_RELEASE_MS, blockEffect, deathEffect, dodgeEffect, healEffect, hitEffect, spellEffect, statusEffect, type EffectSpec, type World } from '../fp/effects';
 import { COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame } from '../fp/frame';
 import { addHeroLight, clipRuns, drawHeroView, heroAction, heroClip, heroLookOf, heroView, viewPoint, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
@@ -134,6 +134,8 @@ export interface BattlePerf {
   particles: number;
   /** mean ms per composed frame by stage: place staging, gore + effects, enemy billboards, hands + numbers + screen passes, the renderer core, canvas */
   phases: { room: number; back: number; actors: number; front: number; light: number; put: number };
+  /** the renderer core's own split of the LAST composed frame (ms) and what it drew: where `phases.light` goes */
+  core?: { world: number; sprites: number; light: number; compose: number; lights: number; spritesDrawn: number };
 }
 
 export class BattleScene implements Scene, Stage {
@@ -974,7 +976,7 @@ export class BattleScene implements Scene, Stage {
 
   /** The billboard an actor shows now (what an afterimage or a dissolve is made of). */
   private spriteOf(a: FpActor, c: ViewCombatant, pose: EnemyPose): FpSprite {
-    return enemySprite(a.defId, { rank: a.rank, pose, tMs: pose === 'idle' ? this.t + a.seed * 37 : 120, body: bodyOf(c), ...(a.form ? { form: a.form } : {}) });
+    return enemySprite(a.defId, { rank: a.rank, pose, tMs: pose === 'idle' ? this.t + a.seed * 37 : 120, body: bodyOf(c), ...(a.form ? { form: a.form } : {}), gore: this.goreLevel });
   }
 
   private handPoint(): { x: number; y: number; z: number } | null {
@@ -995,6 +997,8 @@ export class BattleScene implements Scene, Stage {
 
   /** the light value the last frame was lit by (debug hook) */
   litBy = 100;
+  /** the art the face chips and the staging were made from (fp/common `artVersion`) */
+  private art = artVersion();
 
   private compose(): void {
     const place = this.place;
@@ -1002,6 +1006,13 @@ export class BattleScene implements Scene, Stage {
     if (!place || !gore) return;
     const view = this.view;
     const frame = gameFrame();
+    // the player switched the art set (or its images arrived): the face chips and the heads' heights are the
+    // other set's — make them again; the billboards themselves are asked for anew every frame
+    if (artVersion() !== this.art) {
+      this.art = artVersion();
+      battle.faces.value = {};
+      if (view) this.publish(view);
+    }
     // the room is lit by the light the fight is fought in: the torch plus what the hero carries (a lantern)
     const meter = Math.round(view ? effectiveLight(view) : (gameStore.get().run?.light ?? 100));
     this.litBy = meter;
@@ -1056,6 +1067,16 @@ export class BattleScene implements Scene, Stage {
     this.effects.drawScreen(buf, this.t, me && me.alive ? (me.statuses.map((x) => x.status) as StatusId[]).filter((x) => HERO_STATUS_AURAS.has(x)) : []);
     // the mind and the dark, over the world and the hands, under the HUD's marker and numbers
     if (mind) applyMind(buf, mind, meter, this.t, { depth: frame.renderer.g.depth, horizon: st.camera.horizon ?? GAME_HORIZON, still });
+    // assets v2: the pack's screen-space sheets (border vignette, low HP, Death's Door, a blow taken), under the HUD
+    drawV2Screen(buf, {
+      tMs: this.t,
+      ...(me ? { hpPct: me.maxHp > 0 ? Math.max(0, me.hp / me.maxHp) : 1, deathsDoor: me.deathsDoor, stress: me.stress } : {}),
+      afflicted: !!view?.affliction,
+      light: meter,
+      gore: this.goreLevel,
+      hurt: Math.max(0, 1 - (this.t - this.hurtAt) / HURT_MS),
+      heal: Math.max(0, 1 - (this.t - this.healAt) / 500),
+    });
     this.marker(buf, st);
     this.numbers(buf);
     if (this.t - this.hurtAt < HURT_MS) edgePulse(buf, PAL.blood[3]!, 0.7 * (1 - (this.t - this.hurtAt) / HURT_MS), 0.88);
@@ -1105,7 +1126,7 @@ export class BattleScene implements Scene, Stage {
     // whoever stands and breathes keeps breathing through a pause, each in their own time
     if (pose === 'idle' || pose === 'dead') tPose = this.t + a.seed * 37;
     const body = c ? bodyOf(c) : undefined;
-    const sprite = enemySprite(a.defId, { rank: a.rank, pose, tMs: tPose, ...(body ? { body } : {}), ...(a.form ? { form: a.form } : {}) });
+    const sprite = enemySprite(a.defId, { rank: a.rank, pose, tMs: tPose, ...(body ? { body } : {}), ...(a.form ? { form: a.form } : {}), gore: this.goreLevel });
     // fading out: a corpse eaten, a body turned to dust, a creature fleeing into the dark
     let dither: number | undefined;
     if (a.vanish > 0) dither = Math.max(0.02, Math.min(1, a.vanish / VANISH_MS));
@@ -1167,6 +1188,7 @@ export class BattleScene implements Scene, Stage {
     const n = sorted.length;
     const sum = sorted.reduce((s, v) => s + v, 0);
     const per = (i: number): number => this.phaseMs[i]! / Math.max(1, this.phaseFrames);
+    const core = gameFrame().stats;
     return {
       frames: n,
       meanMs: n ? sum / n : 0,
@@ -1176,6 +1198,7 @@ export class BattleScene implements Scene, Stage {
       actors: this.actors.size,
       particles: this.effects.count,
       phases: { room: per(0), back: per(1), actors: per(2), front: per(3), light: per(4), put: per(5) },
+      ...(core ? { core: { world: core.msWorld, sprites: core.msSprites, light: core.msLight, compose: core.msCompose, lights: core.lightsUsed, spritesDrawn: core.spritesDrawn } } : {}),
     };
   }
 

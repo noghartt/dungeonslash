@@ -12,7 +12,13 @@ import { drawScreenFx, fxClip, fxForBlock, fxForDeath, fxForDodge, fxForHeal, fx
 import { fxAreaFrame } from '../../fp/fx/combat/field';
 import { SPELL_ATTACK, spellAttackFrame } from '../../fp/fx/combat/sequence';
 import type { Stage } from '../../fp/scenes/kit';
-import type { FpSprite } from '../../fp/types';
+import type { FpLight, FpSprite } from '../../fp/types';
+import type { FpBillboard } from '../../fp/core';
+import type { RGB } from '../../pixel/light';
+import { fxMs, v2FxCel, v2FxReplacing } from '../../v2/cels';
+import { V2_FX_LIGHT, lightColorOf } from '../../v2/lighting';
+import type { V2FxDef } from '../../v2/types';
+import { drawV2Sheet } from './common';
 
 export type { FxId };
 
@@ -72,6 +78,38 @@ export const SPELL_RELEASE_MS = SPELL_ATTACK.releaseMs;
 export const SPELL_IMPACT_MS = SPELL_ATTACK.impactMs;
 /** ms from the start of a flying effect to its landing (0: it does not fly). */
 export const flightMs = (id: FxId): number => fxClip(id).impactMs;
+
+// ---- assets v2 (ADR 0036): drawn effect sheets of the pack that stand in for procedural effects ----------------------
+
+const fxColors = new WeakMap<FpSprite, RGB>();
+
+/**
+ * The v2 sheet that plays for a procedural effect now (`"replaces"` in its fx.json), in the space asked for.
+ * A sheet that shows blood is not used with the gore setting off: the procedural effect then plays its dry self.
+ */
+export function v2Effect(id: FxId, space: 'world' | 'screen', gore: GoreLevel): V2FxDef | undefined {
+  const def = v2FxReplacing(id);
+  return def && def.space === space && !(def.gore && gore === 'off') ? def : undefined;
+}
+
+/**
+ * One moment of a world-space v2 sheet at a point: its billboard (natural size: it is authored in pixels per
+ * world unit) and, for a sheet that is light itself (`add` / `emissive`), a small light of its colour that fades
+ * with the clip. Null when the sheet is over (or has not begun).
+ */
+export function v2EffectAt(def: V2FxDef, tMs: number, at: World, seed = 1): { billboard: FpBillboard; light: FpLight | null } | null {
+  if (tMs < 0) return null;
+  const k = Math.floor((tMs * def.fps) / 1000);
+  if (!def.loop && k >= def.frames) return null;
+  const sprite = v2FxCel(def.id, k % def.frames);
+  if (!sprite) return null;
+  const billboard: FpBillboard = { sprite, x: at.x, y: at.y, z: at.z };
+  if (!sprite.emissive) return { billboard, light: null };
+  let color = fxColors.get(sprite);
+  if (!color) fxColors.set(sprite, (color = lightColorOf(sprite.buf.data, sprite.emissive)));
+  const fade = def.loop ? 1 : 1 - tMs / Math.max(1, fxMs(def));
+  return { billboard, light: { x: at.x, y: at.y, z: Math.max(0.05, at.z), radius: V2_FX_LIGHT.radius, color, intensity: V2_FX_LIGHT.intensity * fade, flicker: V2_FX_LIGHT.flicker, seed } };
+}
 
 export class EffectLayer {
   private playing: EffectSpec[] = [];
@@ -141,12 +179,36 @@ export class EffectLayer {
       // a field has no end of its own: it lasts its clip
       if (!f || t >= (e.spell ? SPELL_ATTACK.durationMs : fxClip(e.id).ms)) continue;
       keep.push(e);
-      for (const b of f.billboards) st.sprites.push(b);
-      for (const p of f.points) st.points.push(p);
+      // assets v2: a drawn sheet of the pack plays where this effect lands (every target of a field), from the
+      // moment it lands, instead of the procedural billboards and points — or over them (`"over": true`). What
+      // travels keeps its procedural self: a spell's sign gathering in the hand and its carrier crossing the
+      // hall, a flying effect's flight — the sheet is their impact. The effect's own lights stay either way.
+      const v2 = v2Effect(e.id, 'world', this.gore);
+      const flight = e.spell ? SPELL_ATTACK.impactMs : fxClip(e.id).impactMs;
+      if (v2) {
+        const landed = t - flight;
+        for (const at of e.area && e.area.length > 0 ? e.area : [e.at]) {
+          const m = v2EffectAt(v2, landed, at, e.seed);
+          if (!m) continue;
+          st.sprites.push(m.billboard);
+          if (m.light) st.lights.push(m.light);
+        }
+      }
+      if (!v2 || v2.over || flight > 0) {
+        for (const b of f.billboards) st.sprites.push(b);
+        for (const p of f.points) st.points.push(p);
+      }
       for (const l of f.lights) st.lights.push(l);
     }
     this.playing = keep;
     for (const a of this.auras.values()) {
+      // assets v2: a looping sheet of the pack rides on the bearer in place of (or over) the procedural aura
+      const v2 = v2Effect(a.id, 'world', this.gore);
+      if (v2) {
+        const m = v2EffectAt({ ...v2, loop: true }, tMs, a.at);
+        if (m) st.sprites.push(m.billboard);
+        if (!v2.over) continue;
+      }
       const f = fxFrame(a.id, tMs, a.at, { rank: a.rank, gore: this.gore });
       if (!f) continue;
       for (const b of f.billboards) st.sprites.push(b);
@@ -163,9 +225,18 @@ export class EffectLayer {
     for (const s of statuses) {
       if (this.gore === 'off' && BLOODY_STATUSES.has(s)) continue;
       const id = fxForStatus(s).screen;
-      if (id) drawScreenFx(frame, id, tMs, this.gore === 'reduced' && BLOODY_STATUSES.has(s) ? 0.4 : 0.8);
+      if (!id) continue;
+      const strength = this.gore === 'reduced' && BLOODY_STATUSES.has(s) ? 0.4 : 0.8;
+      // assets v2: a screen-space sheet of the pack in place of (or over) the procedural edge aura
+      const v2 = v2Effect(id, 'screen', this.gore);
+      if (v2) drawV2Sheet(frame, { ...v2, loop: true }, tMs, strength);
+      if (!v2 || v2.over) drawScreenFx(frame, id, tMs, strength);
     }
     this.screens = this.screens.filter((s) => tMs - s.t0 < fxClip(s.id).ms);
-    for (const s of this.screens) drawScreenFx(frame, s.id, tMs - s.t0, s.strength);
+    for (const s of this.screens) {
+      const v2 = v2Effect(s.id, 'screen', this.gore);
+      if (v2) drawV2Sheet(frame, v2, tMs - s.t0, s.strength);
+      if (!v2 || v2.over) drawScreenFx(frame, s.id, tMs - s.t0, s.strength);
+    }
   }
 }

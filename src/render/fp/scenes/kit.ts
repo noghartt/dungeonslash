@@ -8,11 +8,11 @@ import { LIGHT, type RGB } from '../../pixel/light';
 import { quantize } from '../../pixel/post';
 import { relightColor } from '../../pixel/relight';
 import { FP_FOCAL, FP_H, HORIZON_Y, RANK_DIST, RANK_LANE, TEX, lightBand, type FpDecals, type FpLight, type FpLightBand, type FpPoint, type FpSprite, type WallSide } from '../types';
-import { ahead, ambientFor, heroLight, project, type FpBillboard, type FpCamera, type FpFog, type FpLightEx, type FpMap, type FpScene } from '../core';
+import { ahead, ambientFor, heroLight, project, type FpBillboard, type FpCamera, type FpFog, type FpLightEx, type FpMap, type FpPass, type FpScene } from '../core';
 import { fireEmbers, fireFlameOffset, fireLight, fireSprite, fogWisps, mistAt, wallFacePoint, type FireKind, type GoreFrame } from '../fx';
 import { renderViewModel, VIEWMODEL_LOADOUTS, type Origin, type ViewModelAnim, type ViewModelFrame, type ViewModelId } from '../viewmodels';
 import type { FpEnemyState, FpRank } from '../actors';
-import { flameProp, hasFlames, sceneEnemy, sceneProp, type SceneEnemy, type SceneEnemyId, type ScenePropId, type Wick } from './assets';
+import { flameProp, hasFlames, sceneEnemy, sceneProp, v2Fixture, type SceneEnemy, type SceneEnemyId, type ScenePropId, type V2Fixture, type Wick } from './assets';
 
 // ---- light bands -----------------------------------------------------------------------------------------------
 
@@ -129,6 +129,13 @@ export class Stage {
   readonly sprites: FpBillboard[] = [];
   readonly points: FpPoint[] = [];
   readonly lights: FpLight[] = [];
+  /**
+   * assets v2 (ADR 0036): screen-space light passes of this frame (fp/core `FpScene.passes`), run after the world
+   * light and the emissive halos, before the relight. The hook for god rays, auras and light shafts: push here.
+   */
+  readonly passes: FpPass[] = [];
+  /** assets v2: the painted vista behind the place's openings (fp/core `FpScene.backdrop`); none by default */
+  backdrop: PixelBuffer | undefined;
   readonly band: FpLightBand;
   decals: FpDecals | undefined;
   private readonly fx: number;
@@ -223,6 +230,12 @@ export class Stage {
   fixture(id: ScenePropId, x: number, y: number, z = 0, o: FixtureOptions = {}): void {
     const seed = o.seed ?? 1;
     const ppu = this.ppu(x, y);
+    // assets v2: the pack's own sheet of this prop, flame painted in (each prop burns in its own time)
+    const v2 = v2Fixture(id, ppu, this.tMs + seed * 137);
+    if (v2) {
+      this.v2Fixture(v2, x, y, z, o);
+      return;
+    }
     const prop = flameProp(id, ppu, seed);
     this.sprites.push({ sprite: prop.sprite, x, y, z, flipX: o.flipX });
     let lit = 0;
@@ -258,6 +271,52 @@ export class Stage {
     } else {
       const k = Math.min(1.5, 0.5 + lit * 0.17);
       const p = this.shift(x, y, sumR / Math.max(1, prop.wicks.length), o.lightOut ?? 0.03);
+      const l = fireLight('candle', p.x, p.y, z + top, { tMs: this.tMs, seed, level: 1 }) as FpLightEx;
+      const out: FpLightEx = { ...l, radius: l.radius * (0.8 + k * 0.45) * (o.reach ?? 1), intensity: (l.intensity ?? 1) * k * 1.25 * (o.power ?? 1), falloff: 1.6 };
+      this.lights.push(out);
+    }
+  }
+
+  /**
+   * assets v2 (ADR 0036): a burning prop from the pack. Its flame is IN the sheet (animated, emissive, with a
+   * halo), so no fx flame is put on wicks; the light-band rules still decide whether it burns (`sconceLevel` for
+   * torches, `candleLevel` for candles and embers: out → the sheet's first frame with its emissive pixels
+   * removed), and it gives ONE light, the legacy fire of its kind at the place the pack's `lights` say — same
+   * colour, flicker, reach and embers as the procedural fixture, so the room's light and the light meter read
+   * the same under either art set.
+   */
+  v2Fixture(v2: V2Fixture, x: number, y: number, z = 0, o: FixtureOptions = {}): void {
+    const seed = o.seed ?? 1;
+    let lit = 0;
+    let best = -1;
+    let bestLevel = 0;
+    let sumR = 0;
+    let top = 0;
+    v2.lights.forEach((l, i) => {
+      const level = o.level ?? (l.kind === 'torch' ? sconceLevel(this.band) : candleLevel(this.band, (o.index ?? 0) + i, o.guttering === true && i === 0));
+      if (level <= 0) return;
+      lit += level;
+      sumR += o.flipX ? -l.x : l.x;
+      top = Math.max(top, l.y);
+      if (best < 0 || (l.kind === 'torch' && v2.lights[best]!.kind !== 'torch')) {
+        best = i;
+        bestLevel = level;
+      }
+    });
+    // a prop the pack gives no lights still shows its painted flame while the room has any light to speak of
+    const burns = v2.lights.length === 0 ? (o.level ?? sconceLevel(this.band)) > 0 : lit > 0;
+    this.sprites.push({ sprite: burns ? v2.lit : v2.cold, x, y, z, flipX: o.flipX });
+    if (lit <= 0 || o.noLight || best < 0) return;
+    const main = v2.lights[best]!;
+    if (main.kind === 'torch') {
+      const p = this.shift(x, y, o.flipX ? -main.x : main.x, o.lightOut ?? 0);
+      const l = fireLight('torch', p.x, p.y, z + main.y, { tMs: this.tMs, seed, level: bestLevel }) as FpLightEx;
+      const out: FpLightEx = { ...l, radius: l.radius * 0.8 * (o.reach ?? 1), intensity: (l.intensity ?? 1) * 1.6 * (o.power ?? 1), falloff: 1.8 };
+      this.lights.push(out);
+      for (const e of fireEmbers('torch', p.x, p.y, z + main.y, this.tMs, seed)) this.points.push(e);
+    } else {
+      const k = Math.min(1.5, 0.5 + lit * 0.17);
+      const p = this.shift(x, y, sumR / Math.max(1, v2.lights.length), o.lightOut ?? 0.03);
       const l = fireLight('candle', p.x, p.y, z + top, { tMs: this.tMs, seed, level: 1 }) as FpLightEx;
       const out: FpLightEx = { ...l, radius: l.radius * (0.8 + k * 0.45) * (o.reach ?? 1), intensity: (l.intensity ?? 1) * k * 1.25 * (o.power ?? 1), falloff: 1.6 };
       this.lights.push(out);
@@ -326,7 +385,7 @@ export class Stage {
   }
 
   scene(fog: FpFog, extra: Partial<FpScene> = {}): FpScene {
-    return { map: this.map, camera: this.camera, sprites: this.sprites, points: this.points, lights: this.lights, ambient: ambientFor(this.light), fog, decals: this.decals, tMs: this.tMs, ...extra };
+    return { map: this.map, camera: this.camera, sprites: this.sprites, points: this.points, lights: this.lights, ambient: ambientFor(this.light), fog, decals: this.decals, tMs: this.tMs, ...(this.passes.length > 0 ? { passes: this.passes } : {}), ...(this.backdrop ? { backdrop: this.backdrop } : {}), ...extra };
   }
 }
 

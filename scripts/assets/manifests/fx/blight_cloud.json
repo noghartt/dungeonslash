@@ -1,0 +1,17 @@
+{
+  "id": "blight_cloud",
+  "date": "2026-11-30",
+  "method": "light-absorbing olive gas with porous dithered folds and weakly luminous airborne spores",
+  "model": null,
+  "endpoint": null,
+  "requestId": null,
+  "prompt": null,
+  "costUsd": 0,
+  "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg",
+    "scripts/assets/palette-v2.hex"
+  ],
+  "recipe": "python scripts/assets/pack_fx.py",
+  "seed": 1505,
+  "cleanup": "Direct palette primitives, binary alpha, native 1x"
+}

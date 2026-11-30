@@ -1,6 +1,7 @@
 # ADR 0002: All art is generated in code (procedural pixel art)
 
-* Status: accepted
+* Status: accepted (amended by ADR 0036: art may also come from the generated v2 pack, processed by code; this
+  procedural art stays as the legacy set and as the fallback of every asset)
 * Date: 2026-11-28
 
 ## Context

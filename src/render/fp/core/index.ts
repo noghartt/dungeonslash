@@ -69,6 +69,7 @@ import { viewOf, type FpCamera, type FpView } from './camera';
 import { composeFrame, createComposeScratch, type FpComposeScratch } from './compose';
 import type { FpFog } from './fog';
 import { clearGBuffer, createGBuffer, type FpGBuffer } from './gbuffer';
+import { createGlowScratch, glowPass, type FpGlowScratch } from './glow';
 import { createLightScratch, lightWorld, type FpLightScratch, type FpLightingOptions } from './light';
 import { compileFpMap, type FpMap } from './map';
 import { createHitBuffer, type FpHitBuffer } from './raycast';
@@ -79,6 +80,7 @@ export * from './camera';
 export * from './compose';
 export * from './fog';
 export * from './gbuffer';
+export * from './glow';
 export * from './light';
 export * from './map';
 export * from './raycast';
@@ -108,7 +110,21 @@ export interface FpScene {
   lighting?: FpLightingOptions;
   /** skip lighting and fog: the fully lit albedo, palette-clamped (debug / texture review) */
   unlit?: boolean;
+  // --- assets v2 (ADR 0036) ---
+  /**
+   * Screen-space light passes, run in order after the world light and the emissive halos and before the compose
+   * (relight + fog + palette clamp): each may read the G-buffer and add to the light buffer. THE HOOK for god
+   * rays, auras, light shafts and border glows — what they add is relit on every material's own ramp and fogged
+   * like any light, so it cannot leave the palette.
+   */
+  passes?: readonly FpPass[];
+  /** a painted vista shown where the frame looks at nothing (fp/core compose `backdrop`) */
+  backdrop?: PixelBuffer;
 }
+
+/** A screen-space light pass: `rgb` is the frame's light buffer (w·h·3 multipliers, row-major), free to add to. */
+export type FpPass = (g: FpGBuffer, rgb: Float32Array, view: FpView, tMs: number) => void;
+
 
 export interface FpFrameStats {
   /** total time of the call */
@@ -153,6 +169,7 @@ export class FpRenderer {
   private readonly sprites: FpSpriteScratch;
   private readonly light: FpLightScratch;
   private readonly compose: FpComposeScratch;
+  private glow: FpGlowScratch | undefined;
   private readonly stats: FpFrameStats = { ms: 0, msWorld: 0, msSprites: 0, msLight: 0, msCompose: 0, columns: 0, spritesDrawn: 0, pointsDrawn: 0, lightsUsed: 0 };
 
   constructor(w = FP_W, h = FP_H) {
@@ -194,11 +211,16 @@ export class FpRenderer {
     const stats = this.stats;
     if (!scene.unlit) {
       lightsUsed = lightWorld(g, view, map, cm, scene.lights, scene.ambient, scene.tMs, this.lightMap.rgb, rayDx, rayDy, this.light, this.hits, scene.lighting);
+      // v2: halos of glowing emissives, then the scene's own screen-space light passes (nothing to do, and no
+      // cost, in a frame of procedural art)
+      if (g.glowY0 <= g.glowY1) glowPass(g, this.lightMap.rgb, (this.glow ??= createGlowScratch(w, h)));
+      if (scene.passes) for (const pass of scene.passes) pass(g, this.lightMap.rgb, view, scene.tMs);
     }
     const t3 = now();
     composeFrame(frame.data, g, view, this.lightMap.rgb, scene.unlit ? UNLIT_FOG : scene.fog, scene.ambient, rayDx, rayDy, this.compose, {
       actorFloor: scene.actorLightFloor === false ? null : AMBIENT_ACTOR_FLOOR,
       unlit: scene.unlit === true,
+      ...(scene.backdrop ? { backdrop: scene.backdrop } : {}),
     });
     const t4 = now();
     stats.ms = t4 - t0;

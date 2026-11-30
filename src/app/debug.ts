@@ -36,6 +36,9 @@ import { activeHint, endAllTours, endTour, gotoStep, isTourId, replayTutorial, s
 import type { HintId, TourRun } from './tutorial';
 import type { TutorialProgress } from '../sim/types';
 import { gameStore } from './store';
+import { packCounts } from '../render/v2/pack';
+import { v2Pack, v2Status } from '../render/v2/store';
+import type { V2Status } from '../render/v2/store';
 
 export interface DebugHook {
   /** True once the app has booted, fonts are loaded and the first frame is drawn. */
@@ -78,6 +81,11 @@ export interface DebugHook {
   shell(): { rotating: boolean; fullscreenOffered: boolean };
   /** The whole game controller, for ad-hoc scripting (`__ds.game.enterDungeon('ossuary')`). */
   game: Game;
+  /**
+   * assets v2 (ADR 0036): the art set in use (`set`; the player's choice is `settings().artSet`, absent = v2), what
+   * the pack holds, how much of it is decoded, and what was wrong with it. `epoch` changes when the art does.
+   */
+  art(): V2Status & { pack: ReturnType<typeof packCounts> };
   /** The loading screen's job in progress (title, step, done / total), or null when nothing is being warmed. */
   loading(): LoadingState | null;
   /**
@@ -151,6 +159,7 @@ export function installDebug(target: Window, deps: DebugDeps): DebugHook {
     clearSave: deps.clearSave,
     audio: audioState,
     loading: () => loading.peek(),
+    art: () => ({ ...v2Status(), pack: packCounts(v2Pack()) }),
     stage: {
       scale: () => deps.stage.scale,
       frame: () => deps.stage.frame,

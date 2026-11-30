@@ -1,6 +1,6 @@
 import { back } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
-import { resetSettings, settings, updateSettings } from '../../app/settings';
+import { artSetOf, resetSettings, settings, updateSettings } from '../../app/settings';
 import { audio } from '../../app/audio-port';
 import { COMBAT_SPEEDS, GORE_LEVELS } from '../../data/ids';
 import type { AudioBus } from '../../data/ids';
@@ -10,6 +10,12 @@ import { ControlsSection } from './settings-controls';
 // --- post-MVP glossary terms (ADR 0034): the Codex, also reachable from Settings ---
 import { CodexWindow } from '../codex/codex-window';
 import { TutorialSection } from './settings-tutorial';
+
+// --- assets v2: the art set (ADR 0036) ---
+const ART_SET_LABELS = [
+  { set: 'v2', label: 'Painted', title: 'The painted gothic set; anything it lacks is drawn in the old art' },
+  { set: 'legacy', label: 'Classic', title: 'The original pixel art drawn in code' },
+] as const;
 
 const BUSES: { bus: AudioBus; label: string }[] = [
   { bus: 'master', label: 'Master volume' },
@@ -114,6 +120,16 @@ export function SettingsScreen({ params }: ScreenProps) {
               {GORE_LEVELS.map((level) => (
                 <Button key={level} testid={`settings-gore-${level}`} size="small" selected={s.gore === level} onClick={() => updateSettings({ gore: level })}>
                   {level}
+                </Button>
+              ))}
+            </span>
+          </div>
+          <div class="ds-field">
+            <span class="ds-label">Art</span>
+            <span class="ds-row" data-testid="settings-art" data-art={artSetOf(s)}>
+              {ART_SET_LABELS.map(({ set, label, title }) => (
+                <Button key={set} testid={`settings-art-${set}`} size="small" selected={artSetOf(s) === set} title={title} onClick={() => updateSettings({ artSet: set })}>
+                  {label}
                 </Button>
               ))}
             </span>

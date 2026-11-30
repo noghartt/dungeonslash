@@ -54,6 +54,29 @@ export interface FpSprite {
   pxPerUnit: number;
   /** 1 byte per pixel of `buf`: pixels left unlit (flames, ghost eyes, glass, embers). */
   emissive?: Uint8Array;
+  // --- assets v2 (ADR 0036): pre-lit generated art in the engine's light; absent on every procedural sprite ---
+  /**
+   * The sprite is PRE-LIT art (form light and a rim painted in), not flat albedo: this much of its own light
+   * survives the relight, 0 (default: none) … 1. The renderer softens the relight for its pixels (fp/core
+   * compose `bakedBins`) so a dark room dims it without crushing its painted values into two steps, and a
+   * torch pool lifts it without bleaching them into one.
+   */
+  baked?: number;
+  /** its emissive pixels throw a small halo of their own colour on what is around them (fp/core glow) */
+  glow?: boolean;
+  /** lights the sprite carries (eye glow, a lantern in a fist): the staging adds them to the scene's lights */
+  lights?: readonly FpSpriteLight[];
+}
+
+/** A light carried by a sprite: unit offsets from its origin (+ right on screen, + up). */
+export interface FpSpriteLight {
+  right: number;
+  up: number;
+  color: RGB;
+  /** cells */
+  radius: number;
+  intensity?: number;
+  flicker?: number;
 }
 
 /** A wall / floor / ceiling texture (TEX × TEX, or TEX × n·TEX for a tall wall panel). Alpha 0 = see-through. */
@@ -61,6 +84,11 @@ export interface FpTexture {
   id: string;
   buf: PixelBuffer;
   emissive?: Uint8Array;
+  /**
+   * assets v2 (ADR 0036): painted art from the pack, not a procedural tile. The procedural weathering passes
+   * (fp/env `aged`: darkening, tool marks, bay seams) leave it as it was painted.
+   */
+  authored?: boolean;
 }
 
 /** A light in world space (x, y on the grid, z height above the floor; units = cells). */

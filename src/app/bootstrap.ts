@@ -26,12 +26,13 @@ import { installMobileShell } from './mobile';
 import { formatRoute, parseRoute, route } from './router';
 import { pickScene } from './scenes';
 import { LoadingScene } from './scenes/loading';
-import { loadSettings, settings } from './settings';
+import { artSetOf, loadSettings, settings } from './settings';
+import { setArtSet } from '../render/v2/store';
 import { attachSound } from './sound';
 import { GAME_SAVE_KEY, createGameSave, gameStore, run } from './store';
 import { GRAVEYARD_KEY, createGraveyard, createPermadeathGuard, graveyard, localDate, readSaveSlot } from './graveyard';
 import { defaultStorage } from '../core/save';
-import { bootJob, dungeonJob } from './warm';
+import { artSetJob, bootJob, dungeonJob } from './warm';
 import { isTourId, readTutorialParam, startTour } from './tutorial';
 
 const AUTOSAVE_DELAY_MS = 250;
@@ -56,6 +57,11 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   // the engine stays silent until `audio.init()` runs on the first user gesture (see `unlock` below)
   connectAudio(audioEngine);
   loadSettings();
+  // assets v2 (ADR 0036): the art set of the settings, before anything is drawn or warmed; `?art=legacy|v2` picks
+  // one for this session only (screenshots and tools: nothing is saved)
+  const artParam = query.get('art');
+  const artOverride = artParam === 'legacy' || artParam === 'v2' ? artParam : null;
+  setArtSet(artOverride ?? artSetOf(settings.peek()));
   // `?tutorial=off|on`: tours and hints for this session only (ADR 0035)
   readTutorialParam(query);
 
@@ -204,6 +210,17 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
     if (!job) return;
     const done = runLoading(job);
     if (!debug.ready) bootLoading = done;
+  });
+
+  // assets v2: switching the art set in the settings takes effect at once — the caches of the other set are
+  // dropped and, inside a dungeon, its level is warmed again behind the loading screen (warm.ts `artSetJob`)
+  let artSeen = settings.peek().artSet;
+  effect(() => {
+    const chosen = settings.value.artSet;
+    if (chosen === artSeen) return;
+    artSeen = chosen;
+    const job = artSetJob(artSetOf(settings.value), gameStore.get());
+    if (job) void runLoading(job);
   });
 
   // music, battle intensity, exploration cues and the error sound: the audio director, and only it (sound.ts)

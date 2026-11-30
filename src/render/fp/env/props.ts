@@ -7,6 +7,7 @@
 // anchor and where its lights sit (units from the origin, y up) so the renderer can place matching FpLights.
 
 import type { FpSprite } from '../types';
+import { v2PropSprite } from '../../v2/cels';
 import { altar, banner, candelabra, censer, flagellantHook, pew } from './props/cathedral';
 import { bonePile, candleCluster, coffin, coffinBroken, gibbetCage, hangingChain, sconceTorch, shrine, skullPyramid, treasureChest, treasureChestOpen } from './props/ossuary';
 
@@ -107,6 +108,10 @@ export function renderProp(id: PropId, pxPerUnit: number, tMs = 0): FpSprite {
   const draw = DRAW[id];
   if (!draw) throw new Error(`unknown prop: ${id}`);
   if (!(pxPerUnit > 4)) throw new Error(`prop scale too small: ${pxPerUnit}`);
+  // assets v2 (ADR 0036): the pack's sheet of this prop, resampled for the scale and stepped by its own fps,
+  // while the art set is v2 and it is decoded (its own cache); else the procedural prop below
+  const v2 = v2PropSprite(id, pxPerUnit, tMs);
+  if (v2) return v2;
   const k = Math.round(pxPerUnit * 100) / 100;
   const t = Math.max(0, tMs);
   const frame = PROP_INFO[id].animated ? `${Math.floor(t / 100)}:${Math.floor(t / 125)}` : '0';

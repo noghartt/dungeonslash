@@ -1,0 +1,58 @@
+{
+ "id": "skeleton_archer",
+ "heightUnits": 0.9,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "cellW": 344,
+   "cellH": 303,
+   "anchorX": 172,
+   "anchorY": 283
+  },
+  "2": {
+   "file": "r2.png",
+   "cellW": 208,
+   "cellH": 182,
+   "anchorX": 104,
+   "anchorY": 170
+  },
+  "3": {
+   "file": "r3.png",
+   "cellW": 150,
+   "cellH": 131,
+   "anchorX": 75,
+   "anchorY": 122
+  },
+  "4": {
+   "file": "r4.png",
+   "cellW": 116,
+   "cellH": 102,
+   "anchorX": 58,
+   "anchorY": 95
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 10,
+   "fps": 10,
+   "impactFrame": 6
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 10,
+   "fps": 10
+  }
+ }
+}

@@ -33,6 +33,10 @@ read tool to verify visuals.
 ## Layers
 
 ```
+assets/v2/   the generated art pack (ADR 0036, contract docs/ASSETS_V2.md): PNG sheets + JSON per creature, dungeon,
+             view model and effect; true 1x pixel art on the palette; discovered by src/render/v2, never named in code
+scripts/assets/  the pipeline that makes it: budget-guarded generation, cleanup to palette pixel art, packers,
+             check.py, manifests (provenance) per asset
 src/
   core/      engine-agnostic utilities: seeded RNG, typed event bus, store, save/load, ids, math
   data/      content definitions (pure data + small pure helpers): items, affixes, enemies, skills, spells,
@@ -63,12 +67,17 @@ src/
     env/       side-view dioramas: title, village, level-map art
     fx/        side-view particles and decals; `fxForCombatEvent` (what a combat event says in numbers and words)
     icons/     item icons, status/wound icons, UI ornaments
+    v2/        the v2 pack at runtime (ADR 0036): parse + discover (pure), the chosen art set and decoded images
+               (`artEpoch`, `onArtChange`), loader (browser only), actor clips, cels (billboards, textures, view-model
+               and effect cels, cached), the lighting model's numbers; gallery group `v2`. Scenes never import it:
+               the fp adapters and fp/env ask it first and fall back to the procedural art per asset
     scenes/    what the stage runs behind each screen: battle (plays CombatEvents: session, timeline, presenter,
                first-person scene), room / death (first person), map, village; fp/ = the game frame (640x360)
                and the adapters between scenes and fp art (place, actors, hero, effects, warm-up)
   audio/     WebAudio synth, instruments, sequencer, music tracks, SFX
   ui/        Preact components (HUD, screens, inventory grids, tree view, shops), theme.css
-  app/       bootstrap, screen router, game-flow state machine, settings, loading screen + asset warm-up
+  app/       bootstrap, screen router, game-flow state machine, settings (incl. the art set), loading screen +
+             asset warm-up (procedural art made ahead; the v2 pack's images fetched and decoded per dungeon level)
   dev/       dev pages: gallery.ts (all art), catalog/ (browsable art catalog + area progress), jukebox.ts (all audio)
 ```
 
@@ -108,6 +117,12 @@ so the coordinator can reconcile merges. Never rename or delete shared types or 
 | `render/env/`, `render/fx/` | art-world (P2) |
 | `render/icons/`, `ui/art/` | art-ui (P2) |
 | `ui/` screens and HUD, `render/scenes/` | UI/integration (P3) |
+| `render/v2/`, the v2 branches of `render/scenes/fp/` and `render/fp/{core,env,scenes}`, `scripts/scenarios/settings-art-set.mjs` | assets-v2 runtime |
+| `assets/v2/actors/`, `scripts/assets/pack_actor.py`, `scripts/assets/manifests/actors/` | assets-v2 enemies |
+| `assets/v2/env/`, `assets/v2/backdrops/`, `scripts/assets/pack_env.py`, `scripts/assets/manifests/env/` | assets-v2 env |
+| `assets/v2/viewmodels/`, `scripts/assets/pack_viewmodel.py`, `scripts/assets/manifests/viewmodels/` | assets-v2 view models |
+| `assets/v2/fx/`, `scripts/assets/pack_fx.py`, `scripts/assets/manifests/fx/` | assets-v2 fx |
+| `docs/ASSETS_V2.md`, `scripts/assets/{fal,check,postprocess,video2sprite}.py`, `scripts/assets/style.md`, `palette-v2.hex` | coordinator |
 
 Package dependencies are added only by the coordinator (ask in your answer); prefer writing small utilities.
 
@@ -116,7 +131,8 @@ Package dependencies are added only by the coordinator (ask in your answer); pre
 * TypeScript strict, ES modules, no default exports (except Preact page roots if needed), named exports only.
 * File names `kebab-case.ts`; types `PascalCase`; IDs `snake_case` strings; stat keys `camelCase`.
 * Tests next to code: `foo.ts` + `foo.test.ts`. Sim logic needs tests; renderers need a gallery entry.
-* No external assets: art and audio are generated in code (ADR 0002, 0003). Fonts: bundled OFL pixel fonts only.
+* Art is generated in code or comes from the v2 pack under `assets/v2`, processed by `scripts/assets` (ADR 0002,
+  0036); audio is generated in code (ADR 0003). No other external assets. Fonts: bundled OFL pixel fonts only.
 * Keep functions pure where possible; mutate `GameState` only inside sim actions.
 * Commit messages: `area: summary` (e.g. `sim/combat: ATB turn order and hit locations`).
 

@@ -15,11 +15,16 @@ import { PRISTINE, enemyClip, enemyFace, enemyGib, enemySprite, type EnemyPose }
 import { BATTLE_DECK_TOP, ROOM_HORIZON, gameFrame } from './frame';
 import { heroClip, heroLookOf, heroView, type HeroAction } from './hero';
 import { placeFog, stagePlace, type PlaceSpec } from './place';
+import { loadV2Images, v2Pending } from '../../v2/loader';
+import { packFiles } from '../../v2/pack';
+import { v2Active, v2Pack } from '../../v2/store';
 
 export interface WarmStep {
   /** what the loading screen says while it runs */
   label: string;
   run(): void;
+  /** asynchronous work of the step (the v2 pack's images are fetched and decoded): the runner waits for it */
+  wait?(): Promise<unknown>;
   /**
    * 0 = needed for the first frame after the loading screen (the stones, a hall, the hands at rest, every
    * creature standing): the loading screen waits for these. Higher = made in the background afterwards, in this
@@ -39,6 +44,19 @@ const NAMES: Record<DungeonId, string> = { ossuary: 'the Ossuary', crimson_cathe
 
 export function dungeonName(d: DungeonId): string {
   return NAMES[d];
+}
+
+/**
+ * assets v2 (ADR 0036): fetch and decode what the pack has for a level — the dungeon's textures, props and
+ * backdrop, its creatures at every rank, the hero's view models and the effect sheets — as ONE asynchronous step
+ * the loading screen waits for (the art changes once, when all of it is there). Empty under the legacy set, when
+ * the pack has nothing for the level, when it is decoded already, and wherever images cannot be decoded (Node).
+ */
+export function artWarmSteps(dungeon: DungeonId, depth: number): WarmStep[] {
+  if (!v2Active()) return [];
+  const need = packFiles(v2Pack(), { dungeon, creatures: creaturesOf(dungeon, depth) });
+  if (v2Pending(need) === 0) return [];
+  return [{ label: `Unrolling the canvases of ${NAMES[dungeon]}`, later: 0, run: () => undefined, wait: () => loadV2Images(need) }];
 }
 
 const pretty = (id: string): string => id.replace(/_/g, ' ');

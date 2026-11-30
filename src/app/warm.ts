@@ -9,7 +9,9 @@ import { renderTitle } from '../render/env';
 import { relightIndexTable } from '../render/fp/core';
 import { paletteIndexLut, relightTable } from '../render/pixel/relight';
 import { gameFrame } from '../render/scenes/fp/frame';
-import { creatureWarmSteps, creaturesOf, dungeonName, heroWarmSteps, placeWarmSteps, splitWarm, type WarmStep } from '../render/scenes/fp/warmup';
+import { artWarmSteps, creatureWarmSteps, creaturesOf, dungeonName, heroWarmSteps, placeWarmSteps, splitWarm, type WarmStep } from '../render/scenes/fp/warmup';
+import { setArtSet } from '../render/v2/store';
+import type { ArtSet } from '../render/v2/types';
 import type { GameState } from '../sim/types';
 import type { LoadingJob, LoadingStep } from './loading';
 
@@ -47,7 +49,10 @@ export function dungeonJob(state: GameState): LoadingJob | null {
   const run = state.run;
   if (!run) return null;
   const dungeon: DungeonId = run.dungeon;
-  const steps: WarmStep[] = [];
+  // assets v2 (ADR 0036): the pack's images for this level are fetched and decoded FIRST (an async step the screen
+  // waits for), so every step after it warms the art that will be shown. Nothing to do under the legacy set, when
+  // the pack has nothing for the level, or when it is all decoded already.
+  const steps: WarmStep[] = [...artWarmSteps(dungeon, run.depth)];
   if (!places.has(dungeon)) {
     places.add(dungeon);
     steps.push(...placeWarmSteps(dungeon, run.depth, run.seed >>> 0));
@@ -69,6 +74,21 @@ export function dungeonJob(state: GameState): LoadingJob | null {
   // the loading screen waits for what the first frame needs; the rest is made behind the level map and the rooms
   const { now, later } = splitWarm(steps);
   return { title: `Descending into ${dungeonName(dungeon)}`, steps: now, background: later, seed: (run.seed + run.depth) >>> 0 };
+}
+
+/**
+ * assets v2 (ADR 0036): the player chose another art set. The adapters' caches dropped themselves (`setArtSet`);
+ * what was warmed this session was the other set's art, so it is forgotten, and when the hero stands in a dungeon
+ * its level is warmed again behind the loading screen — the switch needs no reload. Returns the job to run, or
+ * null when the set did not change or there is nothing to warm.
+ */
+export function artSetJob(set: ArtSet, state: GameState): LoadingJob | null {
+  if (!setArtSet(set)) return null;
+  places.clear();
+  creatures.clear();
+  hands.clear();
+  const job = dungeonJob(state);
+  return job ? { ...job, title: set === 'v2' ? 'Hanging the new canvases' : 'Grinding the old pigments', minMs: 300 } : null;
 }
 
 /** Forget what was warmed (tests). */

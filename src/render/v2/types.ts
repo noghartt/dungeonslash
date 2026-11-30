@@ -1,0 +1,160 @@
+// The v2 asset pack as the runtime sees it (docs/ASSETS_V2.md §2 is the contract with the asset workers; ADR 0036).
+// These are the PARSED shapes: every number checked, every optional field resolved, every file a pack path
+// (`actors/skeleton_soldier/r1.png`). Parsing (parse.ts) and discovery (pack.ts) are pure; pixels come later
+// (store.ts / loader.ts). DOM-free.
+
+import type { RGB } from '../pixel/light';
+
+export type ArtSet = 'legacy' | 'v2';
+export const ART_SETS: readonly ArtSet[] = ['legacy', 'v2'];
+/** The set a player who never chose gets. */
+export const DEFAULT_ART_SET: ArtSet = 'v2';
+
+/** One row of a sheet. */
+export interface V2Clip {
+  row: number;
+  frames: number;
+  fps: number;
+  loop: boolean;
+  /** frame on which the blow lands / the spell leaves (absent: none) */
+  impactFrame?: number;
+}
+
+/** A glow carried by a sprite, in world units from its anchor (+ right on screen, + up). */
+export interface V2Light {
+  /** the clip frame it burns on, or all of them */
+  frame: number | 'all';
+  x: number;
+  y: number;
+  color: RGB;
+  /** cells */
+  radius: number;
+  flicker: number;
+}
+
+export interface V2RankSheet {
+  file: string;
+  emit?: string;
+  cellW: number;
+  cellH: number;
+  anchorX: number;
+  anchorY: number;
+}
+
+/** Battle ranks 1..4 as indices 0..3. */
+export type V2Rank = 0 | 1 | 2 | 3;
+
+export interface V2ActorDef {
+  id: string;
+  heightUnits: number;
+  /** index = rank − 1; a rank the pack does not have is drawn by the legacy billboard */
+  ranks: readonly (V2RankSheet | undefined)[];
+  clips: Readonly<Record<string, V2Clip>>;
+  lights: readonly V2Light[];
+}
+
+export interface V2TextureDef {
+  id: string;
+  file: string;
+  emit?: string;
+  /** frames laid out in a row (1: a still) */
+  frames: number;
+  fps: number;
+}
+
+/** A prop light: where (world units from the anchor) and which legacy fire it burns like. */
+export interface V2PropLight {
+  x: number;
+  y: number;
+  kind: 'candle' | 'torch' | 'ember';
+}
+
+export interface V2PropDef {
+  id: string;
+  file: string;
+  emit?: string;
+  frameW: number;
+  frameH: number;
+  frames: number;
+  fps: number;
+  /** pixels per world unit the sheet was authored at */
+  pxPerUnit: number;
+  anchorX: number;
+  anchorY: number;
+  /** undefined: the pack says nothing (the legacy prop's own lights apply); []: it says "none" */
+  lights?: readonly V2PropLight[];
+}
+
+export interface V2EnvDef {
+  dungeon: string;
+  textures: Readonly<Record<string, V2TextureDef>>;
+  props: Readonly<Record<string, V2PropDef>>;
+  backdrop?: string;
+}
+
+/** A light of a view model: a point of its cel (pixels from the cel's left top). */
+export interface V2ViewLight {
+  x: number;
+  y: number;
+  color: RGB;
+  radius: number;
+  flicker: number;
+}
+
+export type V2Corner = 'bottom-left' | 'bottom-right' | 'bottom-center' | 'top-left' | 'top-right' | 'top-center';
+
+export interface V2ViewModelDef {
+  id: string;
+  hand: 'off' | 'main' | 'both';
+  corner: V2Corner;
+  file: string;
+  emit?: string;
+  frameW: number;
+  frameH: number;
+  offsetX: number;
+  offsetY: number;
+  clips: Readonly<Record<string, V2Clip>>;
+  lights: readonly V2ViewLight[];
+}
+
+export interface V2FxDef {
+  id: string;
+  file: string;
+  emit?: string;
+  frameW: number;
+  frameH: number;
+  frames: number;
+  fps: number;
+  anchorX: number;
+  anchorY: number;
+  blend: 'normal' | 'add';
+  /** the whole sheet is light (unlit, with a halo) */
+  emissive: boolean;
+  space: 'world' | 'screen';
+  /** world space: pixels per world unit the sheet was authored at */
+  pxPerUnit: number;
+  loop: boolean;
+  /** legacy effect ids (fp/fx/combat `FxId`) this sheet plays instead of … */
+  replaces: readonly string[];
+  /** … or over (`"over": true`: the legacy effect keeps playing under it) */
+  over: boolean;
+  /**
+   * The sheet shows blood (`"gore": true`, or an id with `blood` / `gore` in it): it is not played with the gore
+   * setting off — the legacy effect's dry variant plays instead.
+   */
+  gore: boolean;
+}
+
+/** Everything found under `assets/v2`, parsed. */
+export interface V2Pack {
+  actors: ReadonlyMap<string, V2ActorDef>;
+  env: ReadonlyMap<string, V2EnvDef>;
+  viewmodels: ReadonlyMap<string, V2ViewModelDef>;
+  fx: ReadonlyMap<string, V2FxDef>;
+  /** backdrop id → pack path */
+  backdrops: ReadonlyMap<string, string>;
+  /** pack path → URL of every PNG found */
+  images: ReadonlyMap<string, string>;
+  /** what was wrong with files that were skipped or patched (`path: reason`) */
+  problems: readonly string[];
+}

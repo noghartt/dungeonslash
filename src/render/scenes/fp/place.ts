@@ -15,6 +15,7 @@ import type { FpCamera, FpFog, FpMap } from '../../fp/core';
 import type { Stage } from '../../fp/scenes/kit';
 import { PLACE_BIOMES, PLACE_CAMERA, placeFog as atlasFog, stagePlace as atlasPlace, type PlaceBiome, type PlaceState } from '../../fp/scenes/rooms-atlas';
 import { GAME_H, GAME_HORIZON, GAME_W } from './frame';
+import { v2Backdrop } from '../../v2/cels';
 
 export interface PlaceSpec {
   dungeon: DungeonId;
@@ -134,5 +135,10 @@ export function placeMap(p: PlaceSpec): FpMap {
  * light, enemies, gore and effects are added by the scene.
  */
 export function stagePlace(p: PlaceSpec, light: number, tMs: number, o: PlaceOptions = {}): Stage {
-  return atlasPlace(biomeOf(p.dungeon), p.roomType, light, tMs, atlasState(p, o)).reframe(GAME_W, GAME_H, GAME_HORIZON);
+  const st = atlasPlace(biomeOf(p.dungeon), p.roomType, light, tMs, atlasState(p, o)).reframe(GAME_W, GAME_H, GAME_HORIZON);
+  // assets v2 (ADR 0036): the dungeon's painted vista behind its openings, when the pack has one (`backdrop` in
+  // its env.json, or `backdrops/<dungeon>.png`); the textures and props of the place are replaced one by one
+  // behind fp/env (`ossuaryTextures`, `renderProp`) and need nothing here
+  st.backdrop = v2Backdrop(biomeOf(p.dungeon));
+  return st;
 }

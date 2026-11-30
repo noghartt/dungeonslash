@@ -1,0 +1,58 @@
+{
+ "id": "skeleton_soldier",
+ "heightUnits": 0.86,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "cellW": 310,
+   "cellH": 282,
+   "anchorX": 155,
+   "anchorY": 255
+  },
+  "2": {
+   "file": "r2.png",
+   "cellW": 186,
+   "cellH": 170,
+   "anchorX": 93,
+   "anchorY": 153
+  },
+  "3": {
+   "file": "r3.png",
+   "cellW": 134,
+   "cellH": 121,
+   "anchorX": 67,
+   "anchorY": 109
+  },
+  "4": {
+   "file": "r4.png",
+   "cellW": 104,
+   "cellH": 94,
+   "anchorX": 52,
+   "anchorY": 85
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 10,
+   "fps": 10,
+   "impactFrame": 5
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 10,
+   "fps": 10
+  }
+ }
+}

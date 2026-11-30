@@ -16,6 +16,9 @@ import { fpEnemyBlood, fpEnemyDistance, fpEnemyHeight, renderFpEnemy, renderFpGi
 import { ArtCache } from '../../pixel/cache';
 import { PROP_INFO, TEXTURE_FLAMES, cathedralTextures, ossuaryTextures, renderProp, type PropId } from '../env';
 import { dressing, type DressingId } from './dressing';
+import { v2PropDef, v2PropSprite } from '../../v2/cels';
+import { onArtChange } from '../../v2/store';
+import type { V2PropLight } from '../../v2/types';
 
 // ---- textures ---------------------------------------------------------------------------------------------------
 
@@ -86,6 +89,15 @@ function tileOf(id: string, buf: PixelBuffer, emissive?: Uint8Array): FpTexture 
 
 /** The feature tile raised on the base course: a 64 × 128 tile whose bottom 80 rows are the 1.25-unit wall. */
 function onBase(id: string, feature: FpTexture, base: FpTexture, filler: FpTexture): FpTexture {
+  // assets v2 (ADR 0036). A painted wall that is already a tall panel (64 × 128) IS the wall: its bottom rows
+  // stand on the floor, nothing is stacked. A painted 64 × 64 tile is raised like a procedural one, but never
+  // onto procedural stone: without a painted base course / filler of its own it repeats itself.
+  if (feature.authored && (feature.buf.w !== TEX || feature.buf.h !== TEX)) return { ...feature, id: `${id}_v2` };
+  if (feature.authored) {
+    if (!base.authored) base = feature;
+    if (!filler.authored) filler = feature;
+    id = `${id}_v2`;
+  }
   const buf = new PixelBuffer(TEX, TEX * 2);
   const em = new Uint8Array(TEX * TEX * 2);
   const COURSE = 16;
@@ -99,8 +111,10 @@ function onBase(id: string, feature: FpTexture, base: FpTexture, filler: FpTextu
     }
   }
   // a see-through feature keeps the course solid under it
-  for (let y = 0; y < COURSE; y++) for (let x = 0; x < TEX; x++) buf.data[(2 * TEX - COURSE + y) * TEX + x] = base.buf.data[(TEX - COURSE + y) * TEX + x]!;
-  return tileOf(id, buf, em);
+  for (let y = 0; y < COURSE; y++) for (let x = 0; x < TEX; x++) buf.data[(2 * TEX - COURSE + y) * TEX + x] = base.buf.data[(base.buf.h - COURSE + y) * TEX + x]!;
+  const tile = tileOf(id, buf, em);
+  if (feature.authored) tile.authored = true;
+  return tile;
 }
 
 /** A copy with every emissive texel put out (candle stubs gone cold). */
@@ -108,7 +122,7 @@ function snuffedTile(t: FpTexture): FpTexture {
   if (!t.emissive) return t;
   const buf = t.buf.clone();
   for (let i = 0; i < buf.data.length; i++) if (t.emissive[i]) buf.data[i] = PAL.stone[2]!;
-  return { id: `${t.id}_dark`, buf };
+  return { id: `${t.id}_dark`, buf, ...(t.authored ? { authored: true } : {}) };
 }
 
 /** Rotate a square flat texture a quarter turn (what runs along y then runs along x). */
@@ -126,13 +140,35 @@ function quarterTurn(t: FpTexture): FpTexture {
 }
 
 /** Where fp/env baked the niche's candle flame (TEXTURE_FLAMES), as a place on a 1.25-unit wall face. */
-function nicheFlameOf(): { u: number; z: number } {
+function nicheFlameOf(niche?: FpTexture): { u: number; z: number } {
+  // a painted niche (assets v2) burns where its emissive mask says: the middle of the mask's lowest row
+  if (niche?.authored && niche.emissive) {
+    const { w, h } = niche.buf;
+    for (let y = h - 1; y >= 0; y--) {
+      let sx = 0;
+      let n = 0;
+      for (let x = 0; x < w; x++) {
+        if (niche.emissive[y * w + x]) {
+          sx += x + 0.5;
+          n++;
+        }
+      }
+      // rows of the tile count from the wall's foot: the panel's bottom row is the floor line
+      if (n > 0) return { u: sx / n / w, z: (h - y) / TEX };
+    }
+  }
   const f = TEXTURE_FLAMES.skull_niche?.[0] ?? { u: TEX / 2, v: 14 };
   return { u: f.u / TEX, z: 1.25 - f.v / TEX };
 }
 
 let ossuary: OssuaryTextures | undefined;
 let cathedral: CathedralTextures | undefined;
+// assets v2 (ADR 0036): what is derived here from the texture sets and the props follows the art set
+onArtChange(() => {
+  ossuary = undefined;
+  cathedral = undefined;
+  still.clear();
+});
 
 export function ossuaryTex(): OssuaryTextures {
   if (ossuary) return ossuary;
@@ -154,7 +190,7 @@ export function ossuaryTex(): OssuaryTextures {
     ceilingAlt: t.ceiling_bones,
     wallHeight: 1.25,
     // env TEXTURE_FLAMES.skull_niche: a texel of the feature tile, which stands on the 0.25 course
-    nicheFlame: nicheFlameOf(),
+    nicheFlame: nicheFlameOf(t.skull_niche),
   };
   return ossuary;
 }
@@ -237,7 +273,8 @@ export function sceneProp(id: ScenePropId, pxPerUnit: number, tMs = 0, seed = 1)
   if (!env) return dressing(id as DressingId, pxPerUnit, tMs, seed);
   // Props that sway or glint are re-rendered by fp/env per animation frame (its cache holds them). Everything that
   // does not move is kept here, so that churn never evicts a static prop (some cost several ms to repaint).
-  if (PROP_INFO[env].animated && tMs !== 0) return renderProp(env, pxPerUnit, tMs);
+  // (a prop the v2 pack animates moves even where the procedural one stands still)
+  if (tMs !== 0 && (PROP_INFO[env].animated || (v2PropDef(env)?.frames ?? 1) > 1)) return renderProp(env, pxPerUnit, tMs);
   return still.get(`${env}:${pxPerUnit.toFixed(2)}`, () => renderProp(env, pxPerUnit, 0));
 }
 
@@ -329,9 +366,34 @@ export function splitFlames(lit: FpSprite): FlameProp {
   const biggest = found.reduce((m, f) => Math.max(m, f.area), 0);
   const wicks: Wick[] = found.filter((f) => f.area > 2 || biggest < 6).map(({ right, up, h: fh }) => ({ right, up, h: fh }));
   wicks.sort((a, b) => a.right - b.right);
-  out = { sprite: { buf, ox: lit.ox, oy: lit.oy, pxPerUnit: lit.pxPerUnit }, wicks };
+  out = { sprite: { buf, ox: lit.ox, oy: lit.oy, pxPerUnit: lit.pxPerUnit, ...(lit.baked !== undefined ? { baked: lit.baked } : {}) }, wicks };
   split.set(lit, out);
   return out;
+}
+
+// ---- assets v2: props that burn (ADR 0036) -------------------------------------------------------------------------
+
+export interface V2Fixture {
+  /** the sheet's frame of this moment: its flames are painted in (emissive, with a halo) */
+  lit: FpSprite;
+  /** the same prop with its flames put out (its emissive pixels removed), for the dark light bands */
+  cold: FpSprite;
+  /** where it burns and like which legacy fire: the pack's `lights`, else the legacy prop's own */
+  lights: readonly V2PropLight[];
+}
+
+/**
+ * The v2 sheet of a burning prop, when the art set is v2 and the pack has it: the scene then shows the painted
+ * flame (no fx flame is put on wicks) and lights it by the pack's lights. Null: the procedural fixture.
+ */
+export function v2Fixture(id: ScenePropId, pxPerUnit: number, tMs: number): V2Fixture | null {
+  const env = ENV_PROP[id];
+  const def = env ? v2PropDef(env) : undefined;
+  if (!env || !def) return null;
+  const lit = v2PropSprite(env, pxPerUnit, tMs);
+  const first = v2PropSprite(env, pxPerUnit, 0);
+  if (!lit || !first) return null;
+  return { lit, cold: splitFlames(first).sprite, lights: def.lights ?? PROP_INFO[env].lights };
 }
 
 /** A prop that burns: its cold body + where the flames go. (`sceneProp` gives the painter's own lit version.) */

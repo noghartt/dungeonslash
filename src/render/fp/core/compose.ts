@@ -20,6 +20,7 @@ import { RELIGHT_BINS, RELIGHT_CLASSES, RELIGHT_MAX, paletteIndexLut, relightTab
 import type { FpView } from './camera';
 import { FP_PALETTE_SIZE, buildFogTable, fogColorUnder, type FpFog, type FpFogTable } from './fog';
 import type { FpGBuffer } from './gbuffer';
+import type { PixelBuffer } from '../../pixel/buffer';
 
 export interface FpComposeScratch {
   fog: FpFogTable | undefined;
@@ -27,10 +28,12 @@ export interface FpComposeScratch {
   colLen: Float32Array;
   /** relight table in palette-index form: [(p · BINS + bin) · CLASSES + class] → palette index */
   relight: Uint8Array | undefined;
+  /** `bakedBins()` */
+  baked: Uint8Array | undefined;
 }
 
 export function createComposeScratch(w: number): FpComposeScratch {
-  return { fog: undefined, thresholds: new Float32Array(16), colLen: new Float32Array(w), relight: undefined };
+  return { fog: undefined, thresholds: new Float32Array(16), colLen: new Float32Array(w), relight: undefined, baked: undefined };
 }
 
 const luma = (c: number): number => (c & 255) * 0.3 + ((c >>> 8) & 255) * 0.59 + ((c >>> 16) & 255) * 0.11;
@@ -131,11 +134,48 @@ export function relightIndexTable(): Uint8Array {
   return out;
 }
 
+/**
+ * PRE-LIT SPRITES KEEP THEIR OWN LIGHT (assets v2, ADR 0036). A v2 billboard is painted with a form light and a
+ * rim; relit like flat albedo, a dark room would crush that painting into the bottom two steps of every ramp and
+ * a torch pool would bleach it into the top one. For its pixels the light LEVEL is eased toward 1 before the
+ * ramp lookup — the hue class of the light, the bands and their dither are untouched — by the sprite's `baked`
+ * grade g = 1..3 (s = g / 3):
+ *
+ *     below full light   l' = l ^ (1 − BAKED_LIFT · s)          the dark dims it, the painted values stay apart
+ *     above full light   l' = 1 + (l − 1) · (1 − BAKED_HOLD · s)   a pool is a highlight on it, never a flat top step
+ *
+ * Returned as [grade · BINS + bin] → bin (grade 0 = the identity), so the pass costs one more table read.
+ */
+export const BAKED_LIFT = 0.42;
+export const BAKED_HOLD = 0.35;
+
+export function bakedLevel(l: number, grade: number): number {
+  const s = Math.max(0, Math.min(3, grade)) / 3;
+  return l < 1 ? Math.pow(Math.max(0, l), 1 - BAKED_LIFT * s) : 1 + (l - 1) * (1 - BAKED_HOLD * s);
+}
+
+export function bakedBins(): Uint8Array {
+  const out = new Uint8Array(4 * RELIGHT_BINS);
+  for (let grade = 0; grade < 4; grade++) {
+    for (let bin = 0; bin < RELIGHT_BINS; bin++) {
+      const l = bakedLevel(((bin + 0.5) / RELIGHT_BINS) * RELIGHT_MAX, grade);
+      out[grade * RELIGHT_BINS + bin] = grade === 0 ? bin : Math.max(0, Math.min(RELIGHT_BINS - 1, Math.floor((l / RELIGHT_MAX) * RELIGHT_BINS)));
+    }
+  }
+  return out;
+}
+
 export interface FpComposeOptions {
   /** light floor for actor pixels (default AMBIENT_ACTOR_FLOOR); null = none */
   actorFloor?: RGB | null;
   /** skip the relight: show the albedo as it is (debug) */
   unlit?: boolean;
+  /**
+   * assets v2 (ADR 0036): a painted vista shown where the frame looks at nothing (through an opening, past the
+   * map's edge) instead of the void colour: palette colours, its middle on the view axis at the horizon row.
+   * It is a matte with its own value plan — never relit, never fogged; outside the image the void colour stays.
+   */
+  backdrop?: PixelBuffer;
 }
 
 /**
@@ -181,6 +221,7 @@ export function composeFrame(
 
   // relight tables (all read through locals: no module bindings inside the loop)
   const rel = (scratch.relight ??= relightIndexTable());
+  const soft = (scratch.baked ??= bakedBins());
   const idx = paletteIndexLut();
   const qlut = quantizeLut();
   const pal = PALETTE_U32;
@@ -203,18 +244,27 @@ export function composeFrame(
   const eye = view.eye;
   const hor = view.horizon;
   const invFocal = 1 / view.focal;
+  const back = opts.backdrop;
+  const backX = back ? Math.round(W / 2 - back.w / 2) : 0;
+  const backY = back ? Math.round(hor - back.h / 2) : 0;
   // memo of the last light value → (bin, class): neighbouring pixels mostly share a band
   let mr = -1;
   let mg = -1;
   let mb = -1;
-  let mo = 0;
+  let mbin = 0;
+  let mcls = 0;
   for (let y = 0; y < H; y++) {
     const rk = (hor - (y + 0.5)) * invFocal;
     const brow = (y & 3) << 2;
     let i = y * W;
     for (let x = 0; x < W; x++, i++) {
       if (nrm[i] === 0) {
-        out[i] = voidColor;
+        if (back) {
+          const bx = x - backX;
+          const by = y - backY;
+          const bc = bx >= 0 && by >= 0 && bx < back.w && by < back.h ? back.data[by * back.w + bx]! : 0;
+          out[i] = bc >>> 24 !== 0 ? bc : voidColor;
+        } else out[i] = voidColor;
         continue;
       }
       let c = alb[i]!;
@@ -226,7 +276,8 @@ export function composeFrame(
         let lr = rgb[k]!;
         let lg = rgb[k + 1]!;
         let lb = rgb[k + 2]!;
-        if (hasFloor && act[i] !== 0) {
+        const flags = act[i]!;
+        if (hasFloor && (flags & 1) !== 0) {
           if (lr < fr) lr = fr;
           if (lg < fg) lg = fg;
           if (lb < fb) lb = fb;
@@ -248,9 +299,11 @@ export function composeFrame(
             else if (lb > lg * 1.2 && lr > lg * 1.05) cls = 4;
             else if (lr - lb > 0.2 * mx) cls = 1;
             else if (lb - lr > 0.15 * mx) cls = 2;
-            mo = bin * CLS + cls;
+            mbin = bin;
+            mcls = cls;
           }
-          p = rel[p * BINS * CLS + mo]!;
+          // a pre-lit (v2) pixel: the level eased toward 1 by its grade (see bakedBins); grade 0 is the identity
+          p = rel[(p * BINS + (flags > 1 ? soft[((flags >> 1) & 3) * BINS + mbin]! : mbin)) * CLS + mcls]!;
         } else {
           let r = (c & 255) * lr;
           let gg = ((c >>> 8) & 255) * lg;

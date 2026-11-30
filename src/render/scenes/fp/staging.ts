@@ -5,7 +5,7 @@
 import { PixelBuffer } from '../../pixel/buffer';
 import { bayer4 } from '../../pixel/dither';
 import { PAL } from '../../pixel/palette';
-import { ahead } from '../../fp/core';
+import { ahead, type FpLightEx } from '../../fp/core';
 import type { Stage } from '../../fp/scenes/kit';
 import type { FpSprite } from '../../fp/types';
 
@@ -47,5 +47,14 @@ export function standActor(st: Stage, sprite: FpSprite, dist: number, lane: numb
     st.sprites.push({ sprite: sh, x: q.x, y: q.y, z: 0.012 });
   }
   st.sprites.push({ sprite, x: p.x, y: p.y, actor: true, ...(o.dither !== undefined ? { dither: o.dither } : {}) });
+  // assets v2 (ADR 0036): the lights a billboard carries (lit eyes, a lantern in a fist) burn where it stands,
+  // a hair in front of it so they light its own face; small and unshadowed, they flicker in their own time
+  if (sprite.lights && o.dither === undefined) {
+    sprite.lights.forEach((l, i) => {
+      const q = st.shift(p.x, p.y, l.right, 0.06);
+      const lit: FpLightEx = { x: q.x, y: q.y, z: Math.max(0.04, l.up), radius: l.radius, color: l.color, intensity: l.intensity ?? 0.8, flicker: l.flicker ?? 0, seed: 11 + i + Math.round(dist * 7 + lane * 13), falloff: 1.6, shadow: false };
+      st.lights.push(lit);
+    });
+  }
   return p;
 }

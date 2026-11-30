@@ -2,6 +2,7 @@
 // hooks on chains, a blood channel down the aisle and the altar at the east end — as an exploration frame with the
 // vicar at the altar, and as the boss fight against his beast form.
 
+import { onArtChange } from '../../v2/store';
 import { PixelBuffer } from '../../pixel/buffer';
 import { LIGHT } from '../../pixel/light';
 import { PAL } from '../../pixel/palette';
@@ -37,6 +38,10 @@ const ALTAR_X = CAMERA_X + 5.5;
 
 let nave: FpMap | undefined;
 let naveDecals: FpDecals | undefined;
+// assets v2 (ADR 0036): maps hold textures; another art set, another map
+onArtChange(() => {
+  nave = undefined;
+});
 
 export function cathedralNaveMap(): FpMap {
   if (nave) return nave;

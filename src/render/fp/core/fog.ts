@@ -10,6 +10,7 @@
 
 import { AMBIENT, type RGB } from '../../pixel/light';
 import { PAL, PALETTE_U32, RAMP_NAMES, blue, colorDistance, green, red, rgba } from '../../pixel/palette';
+import { RELIGHT_CHAIN } from '../../pixel/relight';
 import type { Biome } from '../types';
 
 export interface FpFog {
@@ -79,6 +80,17 @@ function nearestOwnOrStone(p: number, r: number, g: number, b: number, stoneOnly
     }
   };
   if (!stoneOnly) scan(rampStart[own]!, rampStart[own + 1]!);
+  // a v2 accent (ADR 0036) fades through the ramp it continues (frost through night…), like it darkens
+  const chain = stoneOnly ? undefined : RELIGHT_CHAIN[RAMP_NAMES[own]!];
+  if (chain) {
+    for (const c of chain) {
+      const d = colorDistance(r, g, b, red(c), green(c), blue(c));
+      if (d < bestD) {
+        bestD = d;
+        best = c;
+      }
+    }
+  }
   if (own !== 0 || stoneOnly) scan(rampStart[0]!, rampStart[1]!);
   return best;
 }

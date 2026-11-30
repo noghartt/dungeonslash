@@ -17,6 +17,8 @@ import { heroLightRadius, unproject, type FpCamera, type FpLightEx } from '../..
 import { drawHands, handsTint, type Stage } from '../../fp/scenes/kit';
 import { VIEW_ANIMS, deriveHeroAppearance, heroClip as viewClip, heroLightOf, renderHeroView, type HeroAction, type HeroAppearance, type HeroClip, type HeroViewFrame, type ViewAnimId } from '../../fp/viewmodels';
 import { GAME_H, GAME_HORIZON, GAME_W } from './frame';
+import { V2_BAKED, easeLight } from '../../v2/lighting';
+import { isV2Layer, v2ClipTiming, v2HandClip, v2HandLayer, v2HandModels, type V2Hand } from './v2-hands';
 
 export type { HeroAction, HeroClip };
 
@@ -101,7 +103,15 @@ export function heroAction(anim: string, batch: readonly CombatEvent[] = [], act
 
 /** The clip an action plays for this hero: which arm (or the body), how long, when the blow lands. */
 export function heroClip(look: HeroLook, action: HeroAction): HeroClip {
-  return viewClip(look.ap, action);
+  const clip = viewClip(look.ap, action);
+  // assets v2 (ADR 0036): when the hand that acts shows a v2 view model with a row for this clip, the clip takes
+  // the row's length and its blow lands on the row's impact frame
+  if (clip.loop || (clip.hand !== 'main' && clip.hand !== 'off')) return clip;
+  const def = v2HandModels(look.ap)[clip.hand];
+  const row = def ? v2HandClip(def, clip.hand, clip) : null;
+  if (!row) return clip;
+  const t = v2ClipTiming(row.clip);
+  return { ...clip, ms: t.ms, impactMs: clip.impactMs > 0 ? t.impactMs || Math.round(t.ms / 2) : 0 };
 }
 
 export interface PlayingClip {
@@ -146,7 +156,7 @@ export function viewLight(light: number): number {
 export function heroView(look: HeroLook, pose: HeroPose): HeroViewFrame {
   const playing = clipRuns(pose.clip) ? pose.clip : null;
   const last = playing && !playing.clip.loop ? Math.min(playing.tMs, playing.clip.ms - 1) : (playing?.tMs ?? 0);
-  return renderHeroView(look.ap, {
+  const view = renderHeroView(look.ap, {
     tMs: pose.tMs,
     sceneMs: pose.tMs,
     ...(playing ? { clips: [{ anim: playing.clip.anim, tMs: last, ...(playing.clip.hand === 'main' || playing.clip.hand === 'off' ? { hand: playing.clip.hand } : {}), ...(playing.clip.prop ? { prop: playing.clip.prop } : {}) }] } : {}),
@@ -156,16 +166,54 @@ export function heroView(look: HeroLook, pose: HeroPose): HeroViewFrame {
     horizonY: pose.horizon ?? GAME_HORIZON,
     ...(pose.deckTop !== undefined ? { stance: 'fight' as const, floor: pose.deckTop } : {}),
   });
+  return v2Hands(look, pose, playing ? { clip: playing.clip, tMs: last } : null, view);
+}
+
+/**
+ * assets v2 (ADR 0036): the hands the pack has a view model for replace their layers of the procedural view,
+ * hand by hand (`v2-hands.ts`: the lantern in the off hand, a sword in the main hand; a hand that is hurt, gone
+ * or holds anything else stays procedural). What the procedural view says besides its pixels is kept — the
+ * camera's part in a clip, the release point, emitters, the glow of an enchanted blade — except the flame of the
+ * light carried, which moves to where the v2 lantern burns. Returns `view` itself when no hand is v2.
+ */
+function v2Hands(look: HeroLook, pose: HeroPose, playing: PlayingClip | null, view: HeroViewFrame): HeroViewFrame {
+  const models = v2HandModels(look.ap);
+  if (!models.main && !models.off) return view;
+  let layers = view.layers;
+  let lights = view.lights;
+  for (const hand of ['off', 'main'] as const satisfies readonly V2Hand[]) {
+    const def = models[hand];
+    if (!def) continue;
+    const carriesLight = look.ap.light.hand === hand && look.ap.light.lit;
+    const made = v2HandLayer(def, hand, { tMs: pose.tMs, clip: playing, frameW: GAME_W, frameH: GAME_H, ...(pose.deckTop !== undefined ? { deckTop: pose.deckTop } : {}) }, carriesLight);
+    if (!made) continue;
+    // its layers out, the v2 cel in at the place of the first of them (the off hand is drawn under the main)
+    const at = layers.findIndex((l) => l.hand === hand);
+    const rest = layers.filter((l) => l.hand !== hand);
+    const index = at < 0 ? (hand === 'off' ? 0 : rest.length) : Math.min(at, rest.length);
+    layers = [...rest.slice(0, index), made.layer, ...rest.slice(index)];
+    lights = [...(carriesLight && made.lights.length > 0 ? lights.filter((l) => !l.hero) : lights), ...made.lights];
+  }
+  return layers === view.layers ? view : { ...view, layers, lights };
 }
 
 /** Blit the view's layers over a rendered game frame, sunk toward the room's half-light when the meter is low. */
 export function drawHeroView(frame: PixelBuffer, view: HeroViewFrame, light: number, sway: { dx: number; dy: number } = { dx: 0, dy: 0 }): void {
-  drawHands(
-    frame,
-    view.layers,
-    handsTint(light),
-    view.layers.map(() => [sway.dx, sway.dy] as const),
-  );
+  const tint = handsTint(light);
+  const nudge = [[sway.dx, sway.dy] as const];
+  if (!view.layers.some(isV2Layer)) {
+    drawHands(
+      frame,
+      view.layers,
+      tint,
+      view.layers.map(() => nudge[0]!),
+    );
+    return;
+  }
+  // assets v2 (ADR 0036): a v2 view model is painted in its own light (the full value plan of the frame it was
+  // made for), so the dark sinks it only part of the way; its emissive pixels are never tinted
+  const eased = easeLight(tint, V2_BAKED.view);
+  for (const layer of view.layers) drawHands(frame, [layer], isV2Layer(layer) ? eased : tint, nudge);
 }
 
 /** World point of a screen point of the frame, `depth` cells in front of the camera (a hand, a muzzle, a book). */

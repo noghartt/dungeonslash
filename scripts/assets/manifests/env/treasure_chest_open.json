@@ -1,0 +1,24 @@
+{
+  "id": "treasure_chest_open",
+  "source": "treasure_chest_open",
+  "prompt": "Open antique oak treasure coffer, worn oxblood leather, bone-shaped brass straps and skull clasp, lid upright showing interior glint of old gold and jewels.\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.",
+  "refs": [],
+  "model": "Nano Banana Pro",
+  "endpoint": "fal-ai/nano-banana-pro",
+  "request_id": "01a22cae-2c56-75e3-9acc-61b5f46f2b71",
+  "url": "https://v3b.fal.media/files/b/0ab48c72/_003fvDp4kQO2XW2Y5vCG_rZY9LIhZ.png",
+  "date": "2026-11-30",
+  "cost_usd": 0.15,
+  "cleanup": {
+    "body": [
+      64,
+      72
+    ],
+    "palette": "palette-v2",
+    "gain": 1.28,
+    "frames": 8,
+    "flames": [],
+    "process": "chroma-key, trim, box reduce, native-pixel layered flame pass",
+    "retouch": null
+  }
+}
