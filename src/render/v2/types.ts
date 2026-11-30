@@ -99,6 +99,8 @@ export interface V2ViewLight {
   color: RGB;
   radius: number;
   flicker: number;
+  /** where it is on each frame of a clip (the flame moves with the lantern); `x`/`y` where a clip has no track */
+  track?: Readonly<Record<string, readonly (readonly [number, number])[]>>;
 }
 
 export type V2Corner = 'bottom-left' | 'bottom-right' | 'bottom-center' | 'top-left' | 'top-right' | 'top-center';
@@ -113,6 +115,11 @@ export interface V2ViewModelDef {
   frameH: number;
   offsetX: number;
   offsetY: number;
+  /**
+   * false: the frames are composed for the whole frame with the battle HUD deck over their bottom (the sleeves run
+   * on under it), so a fight does not lift them onto the deck's top edge. Default: lifted.
+   */
+  deckLift?: boolean;
   clips: Readonly<Record<string, V2Clip>>;
   lights: readonly V2ViewLight[];
 }

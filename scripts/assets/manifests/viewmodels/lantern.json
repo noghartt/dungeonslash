@@ -1,0 +1,95 @@
+{
+ "id": "lantern",
+ "class": "viewmodels",
+ "hand": "off",
+ "date": "2026-11-30",
+ "worker": "viewmodels",
+ "summary": "Gloved left hand holding the lych-lantern (a bronze lantern in the profile of a handbell, the candle flame where the clapper would hang) from the bottom-left corner of the 640x360 frame. Clips idle (Wan video: flame flicker + glow), raise_light (Wan video, held), walk (idle frames bobbed by whole pixels).",
+ "stills": [
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/lantern1/lantern_idle.png",
+   "role": "first design (reference for lantern2 only)",
+   "refs": [
+    "earlier-test.png",
+    "style-anchor.jpg"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as lantern_idle.png (portrait 1024x1536). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): style-anchor.jpg = the target mood, value plan and pixel look of the game (see the lantern hand at its lower left); earlier-test.png = an earlier test of this same view model (keep its idea of a gloved hand holding a lantern by a ring, but follow the new description below). Do not copy anything else from the references.\n\nThe image:\nFirst-person VIEW MODEL for a pixel-art dungeon crawler: the player's LEFT hand holding a lantern out in front of him, seen from his own eyes. A worn dark-brown leather work glove with a thick cuff grips the iron ring on top of the lantern from above, knuckles toward the viewer; the forearm in a dark indigo wool coat sleeve (a turned cuff, a dull iron buckle strap) comes diagonally out of the LOWER-LEFT CORNER of the image (the sleeve is cut by the left and bottom edges of the image only). The lantern hangs straight down from the fist: a \"lych-lantern\" shaped like a church HANDBELL — a domed crown with the ring, a narrow waist and a wide flared bell-mouth lip at the bottom — made of dark aged bronze-brass with faint green verdigris in the recesses; tall narrow glass panes set between the bell's ribs; inside, where a bell's clapper would hang, a single candle flame burning bright gold-white. The lantern is the brightest object: its glass glows warm amber, the flame is gold-white; warm light rakes the underside of the glove's fingers and the bronze ribs; a cold blue-violet rim light from behind and above touches the top edges of the glove, the sleeve and the crown. The sleeve and glove are otherwise very dark (deep indigo, oxblood-brown), the lantern body dark bronze with warm highlights. Composition: hand at about one third of the image height, lantern below it with its bottom lip at about 80 percent of the image height and roughly in the horizontal middle; lantern about 40 percent of the image width. Looks drawn on a pixel grid of about 160 x 240 (each pixel a crisp 6x6 block).\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only (hand, sleeve and lantern), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject (verdigris must be a dull teal, not green). The sleeve leaves the picture only through the lower-left corner; every other part is whole with green margin around it."
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/lantern2/lantern_idle.png",
+   "role": "IDLE KEY POSE (used)",
+   "refs": [
+    "lantern-v1.png",
+    "style-anchor.jpg"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as lantern_idle.png (portrait 1024x1536). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): lantern-v1.png = the approved DESIGN of this view model (keep this exact glove with its stitched cross, the buckle strap, the indigo sleeve, and this exact bell-shaped lantern with its ring, ribs, gothic glass panes and candle); style-anchor.jpg = the target mood and value plan of the game. The new image changes only the PIXEL SCALE, the framing and the light, as described below.\n\nThe image:\nFirst-person VIEW MODEL for a pixel-art dungeon crawler: the player's LEFT gloved hand holding the bell-shaped \"lych-lantern\" by its iron ring, the lantern hanging straight down from the fist, seen from the player's own eyes. Same design as lantern-v1.png. Framing: the whole subject is SMALLER in the picture than in lantern-v1: the lantern is about 48 percent of the image width, centred at about 58 percent from the left; the top of the glove at about 28 percent from the top; the bottom lip of the lantern at about 84 percent from the top; the forearm and sleeve run diagonally down-left and leave the picture through the LEFT edge and the BOTTOM-LEFT CORNER only. PIXEL SCALE: drawn on a coarse grid of about 128 x 192 pixels, every pixel a crisp 8x8 block — chunkier pixels than lantern-v1, fewer and bolder clusters, a 1-pixel dark outline on the shadow side. Light: the candle flame inside is gold-white and the glass panes glow amber — the brightest thing; warm light from the lantern rakes the underside of the glove's fingers and the bronze ribs; a cold blue-violet rim light from behind and above outlines the top of the glove, the sleeve and the lantern's crown; the sleeve is very dark indigo, the glove dark oxblood-brown leather, the lantern body dark aged bronze with warm highlights and dull teal verdigris in the recesses.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only (hand, sleeve and lantern), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject (verdigris must be a dull teal, not green). The sleeve leaves the picture only through the left edge / lower-left corner; every other part is whole with green margin around it.",
+   "cleanup": {
+    "cmd": "pack_viewmodel.py still --cell 7.3 --ramps stone,bone,rust,gold,teal:0-5,night",
+    "out": "140x210 px",
+    "place": "place --at 0,111 --extend bottom:-0.8 (lantern lip at y 286, above the HUD deck at y 290)"
+   }
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/lanternraise/lantern_raised.png",
+   "role": "RAISED KEY POSE (used as the end frame of the raise video)",
+   "refs": [
+    "lantern-ref.png",
+    "style-anchor.jpg"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as lantern_raised.png (landscape 1536x1024). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): lantern-ref.png = the approved DESIGN of this first-person view model (the gloved left hand holding the bell-shaped lych-lantern by its iron ring, the idle pose, shown in a portrait crop of the left side of the screen); style-anchor.jpg = the target mood and value plan of the game.\n\nThe image: a new POSE of the same first-person view model, framed as the WHOLE first-person SCREEN (landscape): the player RAISES the lantern toward his eyes to light the dark ahead. The left fist is lifted up and forward to about 30 percent from the left and 22 percent from the top, holding the ring; the bell-shaped lantern hangs from it, a little larger than in the reference (closer to the eye), its bottom lip at about 62 percent from the top; the glass glows brighter, the candle flame is tall and gold-white. The forearm runs from the fist down-left and leaves the picture through the LEFT edge and the BOTTOM-LEFT CORNER. Same design as lantern-ref.png exactly: the dark oxblood-brown leather glove with its stitched cross and buckle strap, the deep indigo sleeve, the dark aged bronze bell lantern with ribs, gothic glass panes, dull teal verdigris, the candle inside. Warm light from the lantern rakes the underside of the glove; a cold blue-violet rim from behind and above. PIXEL SCALE: the same as the reference (every pixel a crisp block about 6x6), a 1-pixel dark outline on the shadow side.\n\nSingle subject only (hand, sleeve and lantern), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject (verdigris is dull teal). The sleeve leaves the picture only through the left edge / bottom-left corner; the rest is whole, with green margin.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.",
+   "cleanup": {
+    "cmd": "pack_viewmodel.py still --cell 5.8 --ramps stone,bone,rust,gold,teal:0-5,night",
+    "place": "place --at 30,55 --extend bottom:-1 --extend left:1"
+   }
+  }
+ ],
+ "videos": [
+  {
+   "asset": "lantern_idle",
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22cbb-f1a6-7a81-bb7c-95add8f83dac",
+   "date": "2026-11-30",
+   "usd": 0.15,
+   "params": {
+    "duration": 3,
+    "resolution": "1080p",
+    "audio": false,
+    "enable_prompt_expansion": false
+   },
+   "start_image": "layers/lantern_idle.png (region 0,120,240,360 x4 on #00FF00)",
+   "end_image": "same as start (loop)",
+   "prompt": "Pixel-art first-person view model on a flat pure green screen. Locked static camera, no zoom, no pan, no cut. The flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur, no new objects. A gloved left hand holds a bell-shaped bronze lantern by its iron ring. The hand stays almost still with a slow, gentle breathing sway; the lantern sways very slightly on its ring; the candle flame inside flickers and dances and the amber glass glow pulses softly. Seamless loop: the last frame matches the first.",
+   "input_region": "0,120,240,360",
+   "used": "idle: frames 1,13,25,37,49,61,73,85 of 90"
+  },
+  {
+   "asset": "lantern_raise",
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22cbb-f463-7460-8fe0-23b104f36935",
+   "date": "2026-11-30",
+   "usd": 0.15,
+   "params": {
+    "duration": 3,
+    "resolution": "1080p",
+    "audio": false,
+    "enable_prompt_expansion": false
+   },
+   "start_image": "layers/lantern_idle.png (region 0,0,360,360 x3)",
+   "end_image": "layers/lantern_raised.png (same region)",
+   "prompt": "Pixel-art first-person view model on a flat pure green screen. Locked static camera, no zoom, no pan, no cut. The flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur, no new objects. A gloved left hand holding a bell-shaped bronze lantern by its ring lifts it smoothly up and toward the viewer's eyes to light the dark ahead, the lantern swinging a little as it rises, then holds it there; the candle flame brightens.",
+   "input_region": "0,0,360,360",
+   "used": "raise_light: frames 4,7,10,13,16,19 of 90 (after 19 the model pulled the lantern into the camera: discarded)"
+  }
+ ],
+ "frames": "pack_viewmodel.py video (ffmpeg, all frames) -> frames --region <input region> --colors-from stills/lantern2_r2.png --colors-from stills/lantern_raised.png --exclude-ramps sick (one grid: video px / region px per cell; palette = the colours of the cleaned stills; despill)",
+ "pack": "scripts/assets/manifests/viewmodels/lantern.pack.json -> pack_viewmodel.py pack (emissive = flame/glass colours inside an ellipse round the flame; light tracked on the flame per frame)",
+ "cost_usd": 0.3,
+ "style_paragraph": "Every still prompt above = per-asset paragraph + the STYLE paragraph of scripts/assets/style.md (verbatim) + a sprite tail adapted to a view model cut by the screen corner.",
+ "raw": "Raw downloads, videos, frames and review images: /Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels/ (not committed); paths above are relative to it."
+}

@@ -1,0 +1,25 @@
+{
+  "id": "longsword", "hand": "main", "corner": "bottom-right", "out": "assets/v2/viewmodels/longsword", "deckLift": false,
+  "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels/clips",
+  "clips": {
+    "idle": { "frames": ["../layers/sword_guard.png"], "seq": [0, 0, [0, 0, 1], [0, 0, 1], [0, 0, 1], [0, 0, 1], 0, 0], "fps": 4, "loop": true,
+      "glint": [null, null, { "line": [545, 222, 471, 60], "t": 0.2, "len": 18, "width": 10, "min_luma": 85 }, { "line": [545, 222, 471, 60], "t": 0.45, "len": 18, "width": 10, "min_luma": 85 }, { "line": [545, 222, 471, 60], "t": 0.7, "len": 16, "width": 8, "min_luma": 85 }, { "line": [545, 222, 471, 60], "t": 0.9, "len": 12, "width": 5, "min_luma": 85 }, null, null] },
+    "slash": {
+      "frames": ["longsword_slash/px/f020.png", "longsword_slash/px/f044.png", "longsword_slash/px/f056.png", "longsword_slash/px/f058.png", "longsword_slash/px/f066.png", "longsword_slash/px/f076.png", "longsword_slash/px/f094.png", "longsword_slash/px/f106.png"],
+      "seq": [0, 1, 1, 2, 3, 4, 5, 6, 7], "fps": 12, "impactFrame": 4,
+      "smear": [null, null, null,
+        { "path": [[618, 40], [560, 2], [452, 4]], "pivot": [473, 117], "width": 18 },
+        { "path": [[600, 58], [390, 6], [160, 112]], "pivot": [367, 173], "width": 30 },
+        { "path": [[600, 58], [390, 6], [160, 112]], "pivot": [367, 173], "width": 16, "fade": true, "min_t": 0.45 }]
+    },
+    "thrust": {
+      "frames": ["longsword_thrust2/px/f016.png", "longsword_thrust2/px/f036.png", "longsword_thrust2/px/f038.png", "longsword_thrust2/px/f044.png", "longsword_thrust2/px/f060.png", "longsword_thrust2/px/f062.png", "longsword_thrust2/px/f064.png", "longsword_thrust2/px/f068.png"],
+      "seq": [0, 0, 1, 2, 3, 4, 5, 6, 7], "fps": 12, "impactFrame": 3
+    },
+    "block": {
+      "frames": ["longsword_block/px/f012.png", "longsword_block/px/f015.png", "longsword_block/px/f017.png", "longsword_block/px/f020.png", "longsword_block/px/f048.png", "longsword_block/px/f054.png", "longsword_block/px/f056.png", "longsword_block/px/f058.png"],
+      "fps": 10, "impactFrame": 2
+    },
+    "walk": { "derive": { "clip": "idle", "frames": [0, 1, 2, 3, 4, 5, 6, 7], "offsets": [[0, 0], [0, 2], [-1, 3], [-1, 2], [0, 0], [0, 2], [1, 3], [1, 2]], "extend": ["right", "bottom"] }, "fps": 10, "loop": true }
+  }
+}

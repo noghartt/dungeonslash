@@ -24,7 +24,7 @@ import { GAME_H, GAME_W, GameFrame } from './frame';
 import { drawHeroView, heroClip, heroLookOf, heroView } from './hero';
 import { placeFog, placeMap, stagePlace, type PlaceSpec } from './place';
 import { standActor } from './staging';
-import { isV2Layer, v2HandClip, v2HandModels } from './v2-hands';
+import { isV2Layer, v2HandClip, v2HandLayer, v2HandModels } from './v2-hands';
 import { paintWounds, woundKey } from './v2-wounds';
 import { artWarmSteps, creatureWarmSteps } from './warmup';
 
@@ -319,6 +319,22 @@ describe('v2 hands behind the adapter', () => {
     const death = heroClip(look, { kind: 'death' });
     const dying = heroView(look, { tMs: 0, light: 100, clip: { clip: death, tMs: death.ms - 1 } });
     expect(layer(dying, 'off').y).toBeGreaterThanOrEqual(GAME_H);
+  });
+
+  it('a model composed with the deck over its sleeves keeps to the frame\'s bottom in a fight; its light follows the flame', () => {
+    installFixture();
+    const look = heroLookOf(heroWith('longsword', 'lantern'));
+    const lifted = v2HandModels(look.ap).off!;
+    const fight = { tMs: 0, clip: null, frameW: GAME_W, frameH: GAME_H, deckTop: 290 };
+    expect(v2HandLayer(lifted, 'off', fight, true)!.layer.y).toBe(290 - 50);
+    const decked = { ...lifted, deckLift: false, lights: [{ ...lifted.lights[0]!, track: { raise_light: [[30, 20], [31, 12], [33, 4]] as [number, number][] } }] };
+    expect(v2HandLayer(decked, 'off', fight, true)!.layer.y).toBe(GAME_H - 50);
+    // the light: the track's point on the frame playing, else the model's point
+    const raise = { clip: { anim: 'raise_light' as const, hand: 'off' as const, ms: 300 }, tMs: 150 };
+    const up = v2HandLayer(decked, 'off', { ...fight, clip: raise }, true)!;
+    expect([up.lights[0]!.sx - up.layer.x, up.lights[0]!.sy - up.layer.y]).toEqual([31, 12]);
+    const still = v2HandLayer(decked, 'off', fight, true)!;
+    expect([still.lights[0]!.sx - still.layer.x, still.lights[0]!.sy - still.layer.y]).toEqual([30, 20]);
   });
 });
 
