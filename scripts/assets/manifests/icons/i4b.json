@@ -33,7 +33,11 @@
   "opts": {
    "margin": 2
   },
-  "per": {},
+  "per": {
+   "iron_sabatons": {
+    "steel_hue": 65
+   }
+  },
   "sizes": {
    "leather_greaves": [
     48,

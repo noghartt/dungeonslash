@@ -36,7 +36,11 @@
   "opts": {
    "margin": 2
   },
-  "per": {},
+  "per": {
+   "fist_of_the_penitent": {
+    "steel_hue": 65
+   }
+  },
   "sizes": {
    "beak_of_the_plague_saint": [
     48,

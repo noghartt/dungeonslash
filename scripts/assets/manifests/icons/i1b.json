@@ -42,6 +42,9 @@
    "margin": 2
   },
   "per": {
+   "quicksilver_bullets": {
+    "steel_hue": 65
+   },
    "throwing_knives": {
     "steel_hue": 65
    }

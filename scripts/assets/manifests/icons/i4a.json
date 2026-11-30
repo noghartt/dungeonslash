@@ -34,7 +34,11 @@
   "opts": {
    "margin": 2
   },
-  "per": {},
+  "per": {
+   "plate_gauntlets": {
+    "steel_hue": 65
+   }
+  },
   "sizes": {
    "wooden_buckler": [
     48,
