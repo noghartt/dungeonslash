@@ -125,10 +125,11 @@
      6,
      8,
      10,
-     12,
-     14,
+     "repair/strike.png",
+     "repair/strike.png",
      17,
-     20
+     18,
+     21
     ],
     "fps": 10,
     "impactFrame": 6
@@ -158,5 +159,19 @@
    "db": -0.009,
    "dL": 0.018
   }
- }
+ },
+ "repairs": [
+  {
+   "file": "repair/strike.png",
+   "tool": "Codex $imagegen / gpt-image-2",
+   "refs": [
+    "repair/idle.png",
+    "repair/windup.png",
+    "repair/mid.png"
+   ],
+   "prompt": "$imagegen\nUse built-in image generation and make ONE repaired frame, save to strike.png in this directory. Our own 3 references: idle.png gives costume and weapon design, windup.png is the anticipation, mid.png is a failed video frame whose weapon NOT silhouette should be corrected. Draw exactly this figure, same character scale, baseline and framing as idle.png, but the impact key pose of the attack. The fishman is thrusting a short, barbed THREE-TINED trident directly toward the camera, its hands gripping a foreshortened wood haft crossing its chest. Draw the three pointed rusted iron spearheads clearly separated in a triangular group in front of its chest, the middle spearhead longest, with a controlled exaggeration of size (the head of the trident at its furthest extension is about the width of its shoulders). Do not draw a sword, a flash, trails or blur. Crisp square pixel art close to the reference, front view locked in place, full body inside square canvas on pure flat #00ff00 background, no vignette, floor or particles. Feet on the exact same pixels as in idle. Do not make a lineup or put all three poses in one image.",
+   "why": "Replace smeared or indistinct impact silhouette; retain the Wan anticipation and recovery.",
+   "usd": 0
+  }
+ ]
 }

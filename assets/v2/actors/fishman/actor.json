@@ -40,7 +40,7 @@
   },
   "attack": {
    "row": 1,
-   "frames": 10,
+   "frames": 11,
    "fps": 10,
    "impactFrame": 6
   },

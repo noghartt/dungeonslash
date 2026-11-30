@@ -6,7 +6,7 @@
    "file": "r1.png",
    "emit": "r1.emit.png",
    "cellW": 322,
-   "cellH": 295,
+   "cellH": 267,
    "anchorX": 161,
    "anchorY": 266
   },
@@ -14,7 +14,7 @@
    "file": "r2.png",
    "emit": "r2.emit.png",
    "cellW": 194,
-   "cellH": 178,
+   "cellH": 161,
    "anchorX": 97,
    "anchorY": 160
   },
@@ -22,7 +22,7 @@
    "file": "r3.png",
    "emit": "r3.emit.png",
    "cellW": 138,
-   "cellH": 127,
+   "cellH": 115,
    "anchorX": 69,
    "anchorY": 114
   },
@@ -30,7 +30,7 @@
    "file": "r4.png",
    "emit": "r4.emit.png",
    "cellW": 108,
-   "cellH": 99,
+   "cellH": 90,
    "anchorX": 54,
    "anchorY": 89
   }

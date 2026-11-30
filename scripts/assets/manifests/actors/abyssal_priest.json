@@ -137,10 +137,10 @@
      6,
      8,
      10,
-     14,
-     16,
+     "repair/strike.png",
+     "repair/strike.png",
      18,
-     20,
+     19,
      23
     ],
     "fps": 10,
@@ -217,5 +217,19 @@
     }
    ]
   }
- }
+ },
+ "repairs": [
+  {
+   "file": "repair/strike.png",
+   "tool": "Codex $imagegen / gpt-image-2",
+   "refs": [
+    "repair/idle.png",
+    "repair/windup.png",
+    "repair/mid.png"
+   ],
+   "prompt": "$imagegen\nUse built-in image generation and make ONE repaired frame, save to strike.png in this directory. Our own 3 references: idle.png gives costume and weapon design, windup.png is the anticipation, mid.png is a failed video frame whose weapon NOT silhouette should be corrected. Draw exactly this figure, same character scale, baseline and framing as idle.png, but the impact key pose of the attack. The priest has brought his rusty ANCHOR-CROZIER down in an overhead swing. The anchor head is angled toward the viewer, its dark shaft and chain with a teal lure at its side. Draw the hooked flukes and the pale teal lure clearly (NOT a golden sword or cross), dark pitted iron with blue rim and rust accents. At maximum extension the head is about the width of his shoulders and not bigger. Do not add effects. Crisp square pixel art close to the reference, front view locked in place, full body inside square canvas on pure flat #00ff00 background, no vignette, floor or particles. Feet on the exact same pixels as in idle. Do not make a lineup or put all three poses in one image.",
+   "why": "Replace smeared or indistinct impact silhouette; retain the Wan anticipation and recovery.",
+   "usd": 0
+  }
+ ]
 }
