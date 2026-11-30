@@ -70,8 +70,10 @@ The work is a vertical slice first (the Ossuary); the contract between the asset
     those frames; requests of one moment go as one batch, at most four images decode at once;
   * the decoded world art stays within **192 MiB** (soft: sheets drawn in the last 1.5 s and the level's own files
     are never let go), least recently drawn first; another dungeon lets go of the last one's sheets, the legacy set
-    of all of them. Measured: an Ossuary level ~99 MiB (templar with a longsword and a lantern), a fight in it
-    ~160 MiB peak (unit test with the real sheet sizes); in the browser, with the boot's other art, ~240 MiB.
+    of all of them. Emissive masks (`*.emit.png`) are kept as ONE BYTE per pixel after decode (`V2Mask`: every
+    reader only asks "does this pixel glow"); the files are unchanged. Measured: an Ossuary level ~67 MiB (templar
+    with a longsword and a lantern), a fight in it ~119 MiB peak (unit test with the real sheet sizes); in the
+    browser, a 4-creature Ossuary fight ~189 MiB resident (~243 MiB before the byte masks).
   Each image has a **deadline** (6 s): one that stalls or fails is given up for the session. Nothing is fetched
   under the legacy set.
 * **The level's warm-up is planned after the level's art is published** (`LoadingJob.next`, new): cels are warmed at

@@ -6,7 +6,7 @@ import { clipsFit, cutCel, emissiveCentre, fxSheetProblem, opaqueBox, resampleCe
 import { V2_BAKED, easeLight, lightColorOf } from './lighting';
 import { canDecodeV2, cleanV2Pixels, loadV2Images, setV2Decoder, v2Pending } from './loader';
 import { buildPack, packFiles } from './pack';
-import { artEpoch, artSet, onArtChange, provideV2Images, setArtSet, setV2Pack, v2Pack, v2Status } from './store';
+import { artEpoch, artSet, onArtChange, provideV2Images, setArtSet, setV2Pack, toV2Mask, v2Pack, v2Status, isV2MaskPath, v2ImageAny, v2Mask, v2Decoded, v2DecodedFiles, evictV2Images } from './store';
 import { ACTOR_JSON, FIXTURE_IMAGES, FIXTURE_JSON, clearFixture, fixturePack, installFixture, painted } from './__fixtures__/pack';
 
 afterEach(() => {
@@ -104,14 +104,42 @@ describe('v2 loader deadlines', () => {
   });
 });
 
+describe('v2 emissive masks', () => {
+  it('are kept as one byte per pixel (a quarter of their RGBA), read as they were, evicted like any file', () => {
+    installFixture();
+    const path = 'actors/skeleton_soldier/r1.emit.png';
+    expect(isV2MaskPath(path)).toBe(true);
+    expect(isV2MaskPath('actors/skeleton_soldier/r1.png')).toBe(false);
+    // the fixture hands it in as RGBA: the store keeps the byte mask, never the RGBA
+    expect(v2ImageAny(path)).toBeUndefined();
+    const mask = v2Mask(path)!;
+    expect(mask.data).toBeInstanceOf(Uint8Array);
+    expect(mask.data.length).toBe(mask.w * mask.h);
+    expect(v2Decoded(path)).toBe(true);
+    const files = new Map(v2DecodedFiles());
+    expect(files.get(path)).toBe(mask.w * mask.h);
+    // the cels read it as before: the eyes glow
+    const cel = v2ActorCel('skeleton_soldier', 0, 'idle', 0)!;
+    expect(cel.emissive?.some((v) => v === 1)).toBe(true);
+    // under the legacy set it is not given out; evicted, it is gone
+    setArtSet('legacy');
+    expect(v2Mask(path)).toBeUndefined();
+    setArtSet('v2');
+    installFixture();
+    expect(evictV2Images([path])).toBe(1);
+    expect(v2Mask(path)).toBeUndefined();
+    expect(v2Decoded(path)).toBe(false);
+  });
+});
+
 describe('v2 cels', () => {
   it('cuts, boxes and resamples (nearest neighbour, masks follow)', () => {
     const sheet = new PixelBuffer(8, 4);
     sheet.fillRect(5, 1, 2, 2, PAL.bone[5]!);
     const emit = new PixelBuffer(8, 4);
     emit.set(6, 2, 0xffffffff);
-    expect(cutCel(sheet, emit, 6, 0, 4, 4)).toBeNull();
-    const cel = cutCel(sheet, emit, 4, 0, 4, 4)!;
+    expect(cutCel(sheet, toV2Mask(emit), 6, 0, 4, 4)).toBeNull();
+    const cel = cutCel(sheet, toV2Mask(emit), 4, 0, 4, 4)!;
     expect(opaqueBox(cel.buf)).toEqual({ x: 1, y: 1, w: 2, h: 2 });
     expect([...cel.emissive!].indexOf(1)).toBe(2 * 4 + 2);
     expect(opaqueBox(new PixelBuffer(3, 3))).toBeNull();

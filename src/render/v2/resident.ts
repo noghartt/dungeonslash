@@ -37,10 +37,10 @@ const nowMs = (): number => (typeof performance !== 'undefined' ? performance.no
 /** Bytes of managed files decoded now, per kind (`actors`, `fx`, `viewmodels`, `env`, `backdrops`): debug hooks. */
 export function v2ResidentByKind(): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const [path, b] of v2DecodedFiles()) {
+  for (const [path, bytes] of v2DecodedFiles()) {
     if (!managed(path)) continue;
     const kind = path.slice(0, path.indexOf('/'));
-    out[kind] = (out[kind] ?? 0) + b.w * b.h * 4;
+    out[kind] = (out[kind] ?? 0) + bytes;
   }
   return out;
 }
@@ -48,7 +48,7 @@ export function v2ResidentByKind(): Record<string, number> {
 /** Bytes of managed files decoded now. */
 export function v2ResidentBytes(): number {
   let n = 0;
-  for (const [path, b] of v2DecodedFiles()) if (managed(path)) n += b.w * b.h * 4;
+  for (const [path, bytes] of v2DecodedFiles()) if (managed(path)) n += bytes;
   return n;
 }
 
@@ -59,9 +59,8 @@ export function v2ResidentBytes(): number {
 export function trimV2Resident(budget = V2_RESIDENT_BUDGET): number {
   const files: { path: string; bytes: number; used: number }[] = [];
   let total = 0;
-  for (const [path, b] of v2DecodedFiles()) {
+  for (const [path, bytes] of v2DecodedFiles()) {
     if (!managed(path)) continue;
-    const bytes = b.w * b.h * 4;
     total += bytes;
     if (!pinned.has(path)) files.push({ path, bytes, used: v2LastUsed(path) });
   }

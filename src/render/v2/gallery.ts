@@ -19,7 +19,7 @@ import { cutCel, frameAt, v2ActorCel, v2FxCel, v2Textures } from './cels';
 import { acquireGalleryFiles, evictGalleryFiles, releaseGalleryFiles } from './gallery-images';
 import { V2_BAKED } from './lighting';
 import { canDecodeV2 } from './loader';
-import { v2ImageAny, v2Pack } from './store';
+import { v2ImageAny, v2MaskAny, v2Pack } from './store';
 import type { FpTexture } from '../fp/types';
 import type { V2Clip, V2Rank } from './types';
 
@@ -206,7 +206,7 @@ for (const [dungeon, env] of pack.env) {
       draw(ctx, t) {
         const buf = backing(def.frameW, def.frameH);
         const img = v2ImageAny(def.file);
-        const cel = img ? cutCel(img, def.emit ? v2ImageAny(def.emit) : undefined, frameAt(def.frames, def.fps, t) * def.frameW, 0, def.frameW, def.frameH) : null;
+        const cel = img ? cutCel(img, def.emit ? v2MaskAny(def.emit) : undefined, frameAt(def.frames, def.fps, t) * def.frameW, 0, def.frameW, def.frameH) : null;
         if (cel) over(buf, cel.buf, 0, 0);
         // the anchor: where the prop stands, hangs or is mounted
         buf.set(def.anchorX, Math.min(def.frameH - 1, def.anchorY), PAL.teal[7]!);
@@ -237,7 +237,7 @@ for (const [id, def] of pack.viewmodels) {
       draw(ctx, t) {
         const buf = backing(def.frameW, def.frameH);
         const img = v2ImageAny(def.file);
-        const cel = img ? cutCel(img, def.emit ? v2ImageAny(def.emit) : undefined, clipFrame(clip, t) * def.frameW, clip.row * def.frameH, def.frameW, def.frameH) : null;
+        const cel = img ? cutCel(img, def.emit ? v2MaskAny(def.emit) : undefined, clipFrame(clip, t) * def.frameW, clip.row * def.frameH, def.frameW, def.frameH) : null;
         if (cel) over(buf, cel.buf, 0, 0);
         for (const l of def.lights) buf.set(l.x, l.y, PAL.teal[7]!);
         putBuffer(ctx, buf);

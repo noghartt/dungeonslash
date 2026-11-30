@@ -5,7 +5,7 @@
 
 import { loadV2Images } from './loader';
 import { pinV2Files, unpinV2Files } from './resident';
-import { evictV2Images, v2ImageAny } from './store';
+import { evictV2Images, v2ImageAny, v2MaskAny } from './store';
 
 /** Decoded bytes the galleries may keep of files no entry is using (a few sheets, so neighbours reuse them). */
 export const GALLERY_IDLE_BUDGET = 256 * 1024 * 1024;
@@ -16,7 +16,9 @@ const idle = new Map<string, true>();
 
 const bytes = (path: string): number => {
   const b = v2ImageAny(path);
-  return b ? b.w * b.h * 4 : 0;
+  if (b) return b.w * b.h * 4;
+  const m = v2MaskAny(path);
+  return m ? m.w * m.h : 0;
 };
 
 function trim(budget: number): void {

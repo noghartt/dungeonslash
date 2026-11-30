@@ -10,7 +10,7 @@ import { PixelBuffer } from '../pixel/buffer';
 import { PALETTE_U32, colorDistance } from '../pixel/palette';
 import { paletteIndexLut } from '../pixel/relight';
 import { quantizeKey } from '../pixel/palette';
-import { failV2Image, provideV2Images, v2Decoded, v2Failed, v2Pack } from './store';
+import { failV2Image, isV2MaskPath, provideV2Images, toV2Mask, v2Decoded, v2Failed, v2Pack, type V2Mask } from './store';
 
 type Decoder = (url: string, signal: AbortSignal) => Promise<PixelBuffer>;
 let installed: Decoder | null = null;
@@ -170,7 +170,7 @@ export function loadV2Images(paths: readonly string[], o: V2LoadOptions = {}): P
     const pack = v2Pack();
     const todo = paths.filter((p) => pack.images.has(p) && !v2Decoded(p) && v2Failed(p) === undefined);
     if (todo.length === 0) return 0;
-    const done: [string, PixelBuffer][] = [];
+    const done: [string, PixelBuffer | V2Mask][] = [];
     // at most V2_DECODE_CONCURRENCY images in flight: a decoded sheet is tens of megabytes, and a batch of a
     // hundred decoded at once is a peak of gigabytes (each image's deadline starts when its own decode does)
     let next = 0;
@@ -178,7 +178,9 @@ export function loadV2Images(paths: readonly string[], o: V2LoadOptions = {}): P
       while (next < todo.length) {
         const path = todo[next++]!;
         try {
-          done.push([path, await deadline(timeoutMs, (signal) => decoder(pack.images.get(path)!, signal))]);
+          const buf = await deadline(timeoutMs, (signal) => decoder(pack.images.get(path)!, signal));
+          // an emissive mask is kept as one byte per pixel from here on: the batch never holds its RGBA
+          done.push([path, isV2MaskPath(path) ? toV2Mask(buf) : buf]);
         } catch (error) {
           failV2Image(path, error instanceof Error ? error.message : String(error));
         }

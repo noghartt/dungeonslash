@@ -10,13 +10,13 @@ import { FP_FOCAL, RANK_DIST, TEX, type FpSprite, type FpSpriteLight, type FpTex
 import { lightOn, type V2PoseFrame } from './clips';
 import { V2_ACTOR_LIGHT, V2_BAKED } from './lighting';
 import { requestV2Files } from './resident';
-import { artEpoch, onArtChange, rejectV2Sheet, v2Active, v2Failed, v2Image, v2ImageAny, v2Pack } from './store';
+import { artEpoch, onArtChange, rejectV2Sheet, v2Active, v2Failed, v2Image, v2ImageAny, v2Mask, v2Pack, type V2Mask } from './store';
 import { V2_PART_ALIAS, V2_PART_COLORS, type V2ActorDef, type V2Clip, type V2FxDef, type V2PropDef, type V2Rank, type V2TextureDef, type V2ViewModelDef } from './types';
 
 const EMPTY = new PixelBuffer(1, 1);
 
-/** A rectangle of a sheet as its own buffer with its emissive mask; null when it lies outside the sheet. */
-export function cutCel(sheet: PixelBuffer, emit: PixelBuffer | undefined, x: number, y: number, w: number, h: number): { buf: PixelBuffer; emissive?: Uint8Array } | null {
+/** A rectangle of a sheet as its own buffer with its emissive mask (store.ts V2Mask: 1 byte per pixel); null when it lies outside the sheet. */
+export function cutCel(sheet: PixelBuffer, emit: V2Mask | undefined, x: number, y: number, w: number, h: number): { buf: PixelBuffer; emissive?: Uint8Array } | null {
   if (x < 0 || y < 0 || x + w > sheet.w || y + h > sheet.h) return null;
   const buf = new PixelBuffer(w, h);
   const sameSize = emit !== undefined && emit.w === sheet.w && emit.h === sheet.h;
@@ -27,7 +27,7 @@ export function cutCel(sheet: PixelBuffer, emit: PixelBuffer | undefined, x: num
       const c = sheet.data[so + xx]!;
       if (c >>> 24 === 0) continue;
       buf.data[yy * w + xx] = c;
-      if (sameSize && emit!.data[so + xx]! >>> 24 !== 0) (em ??= new Uint8Array(w * h))[yy * w + xx] = 1;
+      if (sameSize && emit!.data[so + xx] !== 0) (em ??= new Uint8Array(w * h))[yy * w + xx] = 1;
     }
   }
   return em ? { buf, emissive: em } : { buf };
@@ -224,7 +224,7 @@ export function v2ActorCel(id: string, asked: V2Rank, clip: string, frame: numbe
     const row = def?.clips[clip];
     const img = sheet ? v2Image(sheet.file) : undefined;
     if (!def || !sheet || !row || !img) return null;
-    const cel = cutCel(img, sheet.emit ? v2Image(sheet.emit) : undefined, frame * sheet.cellW, row.row * sheet.cellH, sheet.cellW, sheet.cellH);
+    const cel = cutCel(img, sheet.emit ? v2Mask(sheet.emit) : undefined, frame * sheet.cellW, row.row * sheet.cellH, sheet.cellW, sheet.cellH);
     if (!cel) return null;
     const pxPerUnit = FP_FOCAL / (sheet.dist ?? RANK_DIST[rank]);
     const box = opaqueBox(cel.buf);
@@ -350,7 +350,7 @@ export function emissiveCentre(cel: FpSprite): { right: number; up: number } | n
 function actorLights(def: V2ActorDef, rank: V2Rank, cel: FpSprite, f: V2PoseFrame, sunk: number): FpSpriteLight[] {
   if (def.lights.length === 0) return [];
   const sheet = def.ranks[rank];
-  const masked = !!sheet?.emit && v2Image(sheet.emit) !== undefined;
+  const masked = !!sheet?.emit && v2Mask(sheet.emit) !== undefined;
   const centre = masked ? emissiveCentre(cel) : null;
   if (masked ? !centre : f.clip.startsWith('dying')) return [];
   const out: FpSpriteLight[] = [];
@@ -441,7 +441,7 @@ export function v2PropSprite(id: string, pxPerUnit: number, tMs = 0, dungeons?: 
     propCels.get(`${dungeon}|${id}|${k}|${frame}`, () => {
       const img = v2Image(def.file);
       if (!img) return null;
-      const cel = cutCel(img, def.emit ? v2Image(def.emit) : undefined, frame * def.frameW, 0, def.frameW, def.frameH);
+      const cel = cutCel(img, def.emit ? v2Mask(def.emit) : undefined, frame * def.frameW, 0, def.frameW, def.frameH);
       if (!cel) return null;
       const s = k / def.pxPerUnit;
       const r = resampleCel(cel.buf, cel.emissive, s);
@@ -463,7 +463,7 @@ function textureOf(dungeon: string, def: V2TextureDef, flat: boolean): FpTexture
   const w = Math.floor(img.w / n);
   // a tile the map builder would refuse (and throw on, in every map of the dungeon) is not used at all
   if (!checked(def.file, () => tileProblem(w, img.h, flat), `${def.file}#${flat ? 'flat' : 'wall'}`)) return null;
-  const emit = def.emit ? v2Image(def.emit) : undefined;
+  const emit = def.emit ? v2Mask(def.emit) : undefined;
   const cel = cutCel(img, emit, 0, 0, w, img.h);
   if (!cel) return null;
   const tex: FpTexture = { id: `v2_${dungeon}_${def.id}`, buf: cel.buf, authored: true };
@@ -559,7 +559,7 @@ export function v2ViewCel(id: string, clip: string, frame: number, w: number, h:
     const row = def?.clips[clip];
     const img = def ? v2Image(def.file) : undefined;
     if (!def || !row || !img) return null;
-    const cel = cutCel(img, def.emit ? v2Image(def.emit) : undefined, frame * def.frameW, row.row * def.frameH, def.frameW, def.frameH);
+    const cel = cutCel(img, def.emit ? v2Mask(def.emit) : undefined, frame * def.frameW, row.row * def.frameH, def.frameW, def.frameH);
     if (!cel) return null;
     return { ...cel, ...viewModelOrigin(def, w, h) };
   });
@@ -635,7 +635,7 @@ export function v2FxCel(id: string, frame: number): FpSprite | null {
     if (!def || !img) return null;
     // frames in a row; a sheet taller than one frame wraps onto further rows
     const perRow = Math.max(1, Math.floor(img.w / def.frameW));
-    const cel = cutCel(img, def.emit ? v2Image(def.emit) : undefined, (frame % perRow) * def.frameW, Math.floor(frame / perRow) * def.frameH, def.frameW, def.frameH);
+    const cel = cutCel(img, def.emit ? v2Mask(def.emit) : undefined, (frame % perRow) * def.frameW, Math.floor(frame / perRow) * def.frameH, def.frameW, def.frameH);
     if (!cel) return null;
     const out: FpSprite = { buf: cel.buf, ox: def.anchorX, oy: def.anchorY, pxPerUnit: def.pxPerUnit };
     if (def.emissive || def.blend === 'add') {
