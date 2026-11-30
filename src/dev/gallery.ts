@@ -7,8 +7,9 @@
 //   * `gallery.html#<group>` shows one group; no hash shows all. `?t=<ms>` freezes animation time.
 //   * `window.__gallery = { ready, groups, assets, palette, t, errors }` (see GalleryState).
 
-import type { GalleryEntry, GalleryState } from '../render/pixel/gallery-types';
+import type { GalleryEntry, GalleryEvict, GalleryState } from '../render/pixel/gallery-types';
 import { PALETTE_HEX } from '../render/pixel/palette';
+import { v2DecodedBytes, v2Status } from '../render/v2/store';
 
 declare global {
   interface Window {
@@ -18,7 +19,7 @@ declare global {
 
 const GROUP_ORDER = ['palette', 'toolkit', 'styleframe'];
 
-const modules = import.meta.glob<{ galleryEntries?: GalleryEntry[] }>('../render/**/gallery.ts', { eager: true });
+const modules = import.meta.glob<{ galleryEntries?: GalleryEntry[]; galleryEvict?: GalleryEvict }>('../render/**/gallery.ts', { eager: true });
 
 function collect(): GalleryEntry[] {
   const seen = new Set<string>();
@@ -49,6 +50,8 @@ const frozenT = tParam !== null && tParam !== '' && Number.isFinite(Number(tPara
 
 const state: GalleryState = { ready: false, groups, assets: [], palette: [...PALETTE_HEX], t: frozenT, errors: [] };
 window.__gallery = state;
+// tools: what the v2 pack holds decoded now and at most (bytes), and the files that could not be decoded
+(window as unknown as { __galleryDecoded: () => { now: number; peak: number; failed: string[] } }).__galleryDecoded = () => ({ ...v2DecodedBytes(), failed: v2Status().failed });
 
 const style = document.createElement('style');
 style.textContent = `
@@ -72,6 +75,62 @@ interface Mounted {
   ctx: CanvasRenderingContext2D;
   failed: boolean;
   visible: boolean;
+  /** what `entry.prepare()` loaded is held (paired with one `release()`); entries without `prepare` always are */
+  held: boolean;
+  /** a prepare in flight */
+  preparing: boolean;
+}
+
+/** Entries prepared at once (their decoded sheets are what the page holds while it draws them). */
+const PREPARE_CONCURRENCY = 4;
+/** Bumped by every mount: work of an older mount stops and gives back what it took. */
+let generation = 0;
+
+function releaseOne(m: Mounted): void {
+  if (!m.held || !m.entry.prepare) return;
+  m.held = false;
+  try {
+    m.entry.release?.();
+  } catch (err) {
+    console.error(`gallery: release failed ${m.entry.group}/${m.entry.id}`, err);
+  }
+}
+
+/** Prepare an entry (if it needs it); false when the mount it belongs to is gone or it failed. */
+async function prepareOne(m: Mounted, gen: number): Promise<boolean> {
+  if (m.held) return true;
+  if (!m.entry.prepare) return (m.held = true);
+  m.preparing = true;
+  try {
+    await m.entry.prepare();
+  } catch (err) {
+    m.preparing = false;
+    m.failed = true;
+    const msg = `${m.entry.group}/${m.entry.id}: prepare failed: ${err instanceof Error ? err.message : String(err)}`;
+    state.errors.push(msg);
+    console.error(`gallery: ${msg}`, err);
+    return false;
+  }
+  m.preparing = false;
+  m.held = true;
+  if (gen !== generation) {
+    releaseOne(m);
+    return false;
+  }
+  return true;
+}
+
+/** Leave the shown entries: give back what they hold and let every module drop what nothing shows any more. */
+function unmountAll(): void {
+  for (const m of mounted) releaseOne(m);
+  mounted = [];
+  for (const mod of Object.values(modules)) {
+    try {
+      mod.galleryEvict?.();
+    } catch (err) {
+      console.error('gallery: evict failed', err);
+    }
+  }
 }
 let mounted: Mounted[] = [];
 let raf = 0;
@@ -102,11 +161,12 @@ function drawOne(m: Mounted, t: number): void {
 function mount(): void {
   cancelAnimationFrame(raf);
   observer?.disconnect();
+  const gen = ++generation;
+  unmountAll();
   const app = document.getElementById('app')!;
   app.textContent = '';
   const want = decodeURIComponent(location.hash.replace(/^#/, ''));
   const shown = want && groups.includes(want) ? [want] : groups;
-  mounted = [];
   state.ready = false;
   state.assets = [];
 
@@ -136,7 +196,7 @@ function mount(): void {
       sec.appendChild(fig);
       const ctx = canvas.getContext('2d')!;
       ctx.imageSmoothingEnabled = false;
-      mounted.push({ entry, ctx, failed: false, visible: true });
+      mounted.push({ entry, ctx, failed: false, visible: !entry.prepare, held: !entry.prepare, preparing: false });
       state.assets.push({ id: entry.id, group: entry.group, w: entry.w, h: entry.h });
     }
     app.appendChild(sec);
@@ -161,15 +221,37 @@ function mount(): void {
   app.appendChild(nav);
 
   const t0 = frozenT ?? 0;
-  for (const m of mounted) drawOne(m, t0);
-  state.ready = true;
+  const live = frozenT === null;
+  // what needs nothing is drawn at once; what needs its sheets is prepared a few at a time, drawn, and let go
+  // again unless it animates on screen (the whole v2 pack decoded together is gigabytes)
+  for (const m of mounted) if (!m.entry.prepare) drawOne(m, t0);
+  const queue = mounted.filter((m) => m.entry.prepare);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < queue.length && gen === generation) {
+      const m = queue[next++]!;
+      if (!(await prepareOne(m, gen))) continue;
+      drawOne(m, live ? performance.now() - start : t0);
+      if (!(live && m.entry.animated && m.visible)) releaseOne(m);
+    }
+  };
+  void Promise.all(Array.from({ length: Math.min(PREPARE_CONCURRENCY, queue.length) }, worker)).then(() => {
+    if (gen !== generation) return;
+    state.ready = true;
+    // what animates on screen now holds its sheets (the rest was let go after its first draw)
+    if (live) for (const m of mounted) if (m.entry.prepare && m.entry.animated && m.visible && !m.held && !m.preparing) void prepareOne(m, gen);
+  });
 
-  if (frozenT === null && mounted.some((m) => m.entry.animated)) {
-    // only animate what is on screen
+  if (live && mounted.some((m) => m.entry.animated)) {
+    // only animate what is on screen; a prepared entry holds its sheets only while it is
     observer = new IntersectionObserver((records) => {
       for (const r of records) {
         const m = mounted.find((x) => x.ctx.canvas === r.target);
-        if (m) m.visible = r.isIntersecting;
+        if (!m) continue;
+        m.visible = r.isIntersecting;
+        if (!m.entry.prepare) continue;
+        if (m.visible && !m.held && !m.preparing && state.ready) void prepareOne(m, gen);
+        else if (!m.visible && !m.preparing) releaseOne(m);
       }
     });
     for (const m of mounted) if (m.entry.animated) observer.observe(m.ctx.canvas);
@@ -179,7 +261,10 @@ function mount(): void {
       if (now - last < FRAME_MS) return;
       last = now;
       const t = now - start;
-      for (const m of mounted) if (m.entry.animated && m.visible) drawOne(m, t);
+      // (not while the shown entries are still being prepared: every decoded batch moves the art epoch, and an
+      // animated scene would rebuild its caches on each)
+      if (!state.ready) return;
+      for (const m of mounted) if (m.entry.animated && m.visible && m.held) drawOne(m, t);
     };
     raf = requestAnimationFrame(loop);
   }

@@ -22,7 +22,21 @@ export interface GalleryEntry {
    * w x h with image smoothing off; it is cleared before each call.
    */
   draw(ctx: CanvasRenderingContext2D, tMs: number): void;
+  /**
+   * Optional: fetch / decode what `draw` needs (assets v2: the pack's sheets — gigabytes decoded all together, so
+   * they are loaded per entry shown, never at import). The page awaits it before the first draw (a few at a time)
+   * and pairs every call with one `release()`.
+   */
+  prepare?(): Promise<void>;
+  /** Optional: the page no longer shows the entry (scrolled away, another group, drawn once and static). */
+  release?(): void;
 }
+
+/**
+ * Optional export of a gallery module besides `galleryEntries`: `galleryEvict()` drops whatever its entries keep
+ * decoded (the page calls it when it navigates to another group or view).
+ */
+export type GalleryEvict = () => void;
 
 /** Shape of `window.__gallery` (read by tooling). */
 export interface GalleryState {

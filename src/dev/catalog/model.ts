@@ -14,6 +14,9 @@ export interface CatalogEntry {
   animated?: boolean;
   label?: string;
   draw(ctx: CanvasRenderingContext2D, tMs: number): void;
+  /** decode what `draw` needs (gallery-types GalleryEntry.prepare); paired with one `release()` */
+  prepare?(): Promise<void>;
+  release?(): void;
 }
 
 export interface CatalogItem {
