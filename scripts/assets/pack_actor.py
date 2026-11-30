@@ -38,7 +38,7 @@ Additive options (expansion phase; every default unchanged):
                                     actor.json as ranks.<r>.dist
     "glow": {..., "hue": [a, b], "hueTol": 0.6}   glow pixels by Oklab hue direction (violet, teal...) instead of
                                     the default warm test; "glows": [cfg, ...] several glow regions, each with its
-                                    own box / hue / colours ("glow" alone = one region); "recolor": false keeps the
+                                    own box / hue / colours ("glow" alone = one region); "recolor": false (= "preserveColor": true) keeps the
                                     quantised colours of the glow pixels (a spell flame's gradient) and only marks them
     clip "synth": rows made in code from one reduced cel (pixel-exact, no re-quantisation, no boiling):
       {"synth": "breath", "src": "still" | {"clip": name, "k": i}, "frames": 8, "fps": 6, "loop": true,
@@ -442,6 +442,14 @@ def glow_mask(mask, lab, cfg):
     sub = lab[y0:y1, x0:x1]
     L, A, B = sub[..., 0], sub[..., 1], sub[..., 2]
     C = np.hypot(A, B)
+    # Optional colour gates for non-amber emitters, e.g. a red votive and pearl-white eyes.
+    if cfg.get('gates'):
+        hits = np.zeros(L.shape, bool)
+        for v in cfg['gates']:
+            hits |= ((L >= v['minL']) & (A >= v.get('minA', -1)) & (A <= v.get('maxA', 1))
+                     & (B >= v.get('minB', -1)) & (B <= v.get('maxB', 1)) & (C <= v.get('maxC', 1)))
+        g[y0:y1, x0:x1] = hits & mask[y0:y1, x0:x1]
+        return g
     if cfg.get('hue') is not None:
         # a cold or violet glow: the pixel's hue within hueTol (radians) of the asked Oklab direction
         ha = np.arctan2(cfg['hue'][1], cfg['hue'][0])
@@ -616,8 +624,8 @@ def cmd_pack(a):
                     gcol = glow_cols[0] if glow_cols else hexes.index('ffb35c')
                     core = glow_cols[1] if len(glow_cols) > 1 else gcol
                     gm &= idx >= 0
-                    if glow_cfgs[gi].get('recolor', True) is False:
-                        # keep the quantised colours (a flame's own gradient): only mark the pixels emissive
+                    if glow_cfgs[gi].get('recolor', True) is False or glow_cfgs[gi].get('preserveColor'):
+                        # keep the quantised colours (a flame's own gradient, a votive): only mark the pixels emissive
                         emit[gm] = idx[gm]
                         continue
                     idx[gm] = gcol
@@ -671,7 +679,7 @@ def cmd_pack(a):
             spec['emit'] = f'r{r}.emit.png'
         spec.update({'cellW': int(cw), 'cellH': int(ch), 'anchorX': int(grid.AX - x0), 'anchorY': int(grid.AY - y0)})
         if dists[r] != DIST[r]:
-            spec['dist'] = dists[r]
+            spec['dist'] = P['dist'][str(r)]      # as the manifest writes it (2 or 2.0)
         ranks_json[str(r)] = spec
         review[r] = (sheet, emit_sheet, cw, ch, names, {n: len(v) for n, v in reduced.items()})
         print(f'  rank {r}: figure {targets[r]:.0f} px, grid cell {c:.2f} canvas px, sprite cell {cw}x{ch}, '

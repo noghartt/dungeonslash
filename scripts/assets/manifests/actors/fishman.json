@@ -1,0 +1,177 @@
+{
+ "id": "fishman",
+ "class": "actor",
+ "date": "2026-11-30",
+ "worker": "enemies-abbey",
+ "heightUnits": 0.9,
+ "ai_content": "Codex gpt-image-2 sprite and Wan 3.0 video; independently keyed and pixelized per rank.",
+ "still": {
+  "prompt": "$imagegen\nUse built-in image generation. Save ONE finished full body battle sprite as still.png in current directory. References: anchor and ghoul for pixel quality only. \nDesign:  fishman \u2014 first-person front view: a hunched deep-one of the abbey's flooded crypts. Wide flat fish skull with a\n spined dorsal crest (its silhouette), round bulging eyes set wide on the sides (sick-gold irises, wet black\n pupils), a lipless mouth across the whole face full of needle teeth, gill slits on the neck that flare as it\n breathes, scaled teal-black hide paling to a mottled bone belly, finned forearms, long webbed hands with hooked\n claws, digitigrade legs on webbed three-toed feet. A rotten fishing net hangs over one shoulder with cork\n floats and a dead fish caught in it; a rope belt with a rusted hook; sailcloth loin rag. It fights with a\n barbed iron trident on a wooden haft, two-handed, thrusting it at the camera (the tines grow and foreshorten).\n Living: bleeds fresh red. Design units: 1 u = 1/100 world unit; 0.9 tall to the crest.\nIDLE, centered frontal battle stance, entire single creature alone on a flat bright green key (#00ff00). Square canvas; feet 10% from bottom; figure fills ~65% height, leave side margins. No effects or water on ground. Strong chunky value masses, readable albedo for engine lighting, drowned blue-grey and cold teal reflections, chunky true game pixels. \n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\n## SPRITE TAIL (single figures, props, view models, FX)\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\n",
+  "tool": "Codex CLI $imagegen / gpt-image-2",
+  "usd": 0,
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/stills/ghoul/ghoul_a.png"
+  ]
+ },
+ "clips": {
+  "idle": {
+   "method": "Inverse nearest-neighbor raster warp of still on 640px canvas, weight w=clamp((footY-y)/(footY-headY),0,1). x shift, y shift and horizontal scale about anchorX driven by q.",
+   "q": [
+    0,
+    0.65,
+    1,
+    0.65,
+    0,
+    -0.65,
+    -1,
+    -0.65
+   ],
+   "shiftX": "q*2*w",
+   "shiftY": "q*3.4*w",
+   "scaleX": "1+q*w*.008",
+   "flash": "none",
+   "usd": 0
+  },
+  "hit": {
+   "method": "Inverse nearest-neighbor raster warp of still on 640px canvas, weight w=clamp((footY-y)/(footY-headY),0,1). x shift, y shift and horizontal scale about anchorX driven by q.",
+   "q": [
+    0,
+    1,
+    0.68,
+    0.22,
+    0
+   ],
+   "shiftX": "q*15*w*w",
+   "shiftY": "-q*15*w",
+   "scaleX": "1+q*w*.048",
+   "flash": "frame 1: RGB*.91+[28,26,32]",
+   "usd": 0
+  },
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d3c-9390-70e1-a524-028cff9f9401",
+   "seed": 1410401613,
+   "start_image": "https://v3b.fal.media/files/b/0ab48ffe/-LYGvG_kMfuBdDrgtB8o5_still.png",
+   "video": "https://v3b.fal.media/files/b/0ab4901f/2AI8wrCxuBYqb6TxA44_3_ieqRKqf2.mp4",
+   "resolution": "720p",
+   "audio": false,
+   "duration_s": 3,
+   "prompt": "Locked static camera, absolutely flat green chromakey background throughout. Pixel art, crisp and no motion blur, no new objects or particles, no splashes, no floor. Entire creature stays completely in frame. Feet fixed, no camera motion. It draws the trident back, then thrusts its three tines straight at the viewer. One strike with slow windup and readable anticipation, rapid strike, then recovery to start.",
+   "extract_fps": 8,
+   "usd": 0.15
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d3c-9390-7ba3-b251-10922fa16246",
+   "seed": 1173984877,
+   "start_image": "https://v3b.fal.media/files/b/0ab48ffe/-LYGvG_kMfuBdDrgtB8o5_still.png",
+   "video": "https://v3b.fal.media/files/b/0ab4901f/OJXnUJWlIRVw3VwwIxC4M_FpS0Sgh4.mp4",
+   "resolution": "720p",
+   "audio": false,
+   "duration_s": 3,
+   "prompt": "Locked static camera, absolutely flat green chromakey background throughout. Pixel art, crisp and no motion blur, no new objects or particles, no splashes, no floor. Entire creature stays completely in frame. Feet fixed, no camera motion. Its strength leaves it. It crumples down, tipping on its side, then lies FLAT and motionless on the ground at the original foot line, the whole fallen creature in view, body extended horizontally. No disintegration or vanishing.",
+   "extract_fps": 8,
+   "usd": 0.15
+  }
+ },
+ "usd_total": 0.3,
+ "pack": {
+  "root": "local/assets-v2/enemies-abbey/fishman",
+  "canvas": 640,
+  "still": "still.png",
+  "footY": 574,
+  "anchorX": 320,
+  "headY": 161,
+  "palette": {
+   "size": 40
+  },
+  "clips": {
+   "idle": {
+    "align": "none",
+    "frames": "idle/frames",
+    "pick": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "fps": 6,
+    "loop": true
+   },
+   "hit": {
+    "align": "none",
+    "frames": "hit/frames",
+    "pick": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    "fps": 14
+   },
+   "attack": {
+    "align": "hold",
+    "frames": "attack/frames",
+    "pick": [
+     0,
+     4,
+     5,
+     6,
+     8,
+     10,
+     "repair/strike.png",
+     "repair/strike.png",
+     17,
+     18,
+     21
+    ],
+    "fps": 10,
+    "impactFrame": 6
+   },
+   "dying": {
+    "align": "hold",
+    "frames": "dying/frames",
+    "pick": [
+     0,
+     2,
+     4,
+     6,
+     8,
+     10,
+     11,
+     12,
+     14,
+     17
+    ],
+    "fps": 10,
+    "glowUntil": 4
+   }
+  },
+  "minBlob": 90,
+  "grade": {
+   "sat": 0.9,
+   "db": -0.009,
+   "dL": 0.018
+  }
+ },
+ "repairs": [
+  {
+   "file": "repair/strike.png",
+   "tool": "Codex $imagegen / gpt-image-2",
+   "refs": [
+    "repair/idle.png",
+    "repair/windup.png",
+    "repair/mid.png"
+   ],
+   "prompt": "$imagegen\nUse built-in image generation and make ONE repaired frame, save to strike.png in this directory. Our own 3 references: idle.png gives costume and weapon design, windup.png is the anticipation, mid.png is a failed video frame whose weapon NOT silhouette should be corrected. Draw exactly this figure, same character scale, baseline and framing as idle.png, but the impact key pose of the attack. The fishman is thrusting a short, barbed THREE-TINED trident directly toward the camera, its hands gripping a foreshortened wood haft crossing its chest. Draw the three pointed rusted iron spearheads clearly separated in a triangular group in front of its chest, the middle spearhead longest, with a controlled exaggeration of size (the head of the trident at its furthest extension is about the width of its shoulders). Do not draw a sword, a flash, trails or blur. Crisp square pixel art close to the reference, front view locked in place, full body inside square canvas on pure flat #00ff00 background, no vignette, floor or particles. Feet on the exact same pixels as in idle. Do not make a lineup or put all three poses in one image.",
+   "why": "Replace smeared or indistinct impact silhouette; retain the Wan anticipation and recovery.",
+   "usd": 0
+  }
+ ]
+}
