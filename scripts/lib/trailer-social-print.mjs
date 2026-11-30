@@ -25,17 +25,14 @@ const vopts = ['-c:v', 'libx264', '-threads', '4', '-profile:v', 'high', '-pix_f
 const aopts = ['-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart'];
 
 // Print each piece of letterpress with the fonts actually shipped by the game. The feed
-// apertures carry two views: a full-width integer-scale action detail, and an uncropped native HUD
-// plate beneath it. Never shrink the plates to some fractional scale to fill a post.
+// apertures show one uncropped game frame, between the masthead and the shot caption.
 async function plate(page, { key, s, i, total, height, file }) {
   const wide = height === 720,
     portrait = height === 1350;
-  const lensY = portrait ? 248 : 178,
-    lensH = portrait ? 440 : 264,
-    gameY = lensY + lensH + (portrait ? 62 : 40);
+  const gameY = portrait ? 370 : 236;
   await page.setViewport({ width: wide ? 1280 : 1080, height, deviceScaleFactor: 1 });
   const clip = await page.evaluate(
-    async ({ wide, portrait, lensY, lensH, gameY, key, id, caption, label, i, total }) => {
+    async ({ wide, portrait, gameY, key, caption, label, i, total }) => {
       await Promise.all(['76px "Jacquard 24"', '20px "Silkscreen"', '32px "VT323"'].map((f) => document.fonts.load(f)));
       document.querySelector('#print')?.remove();
       const root = document.createElement('div');
@@ -74,36 +71,29 @@ async function plate(page, { key, s, i, total, height, file }) {
         for (const y of [40, H - 76]) {
           box(x, y, 24, 30, 'border:3px solid #967449;transform:rotate(45deg)');
         }
-      box(0, portrait ? 38 : 26, 1080, 25, sig, `GRAVENHOLD   /   FIELD NOTES     •     0.5.0`);
-      box(0, portrait ? 62 : 49, 1080, 105, gothic + 'font-size:88px;line-height:98px;', 'DungeonSlash');
+      box(0, portrait ? 92 : 35, 1080, 25, sig, 'GRAVENHOLD   /   FIELD NOTES     •     0.5.0');
+      box(0, portrait ? 126 : 66, 1080, 122, gothic + 'font-size:112px;line-height:118px;', 'DungeonSlash');
       box(
         0,
-        portrait ? 173 : 147,
+        portrait ? 265 : 186,
         1080,
         40,
         'font:28px/30px VT323;letter-spacing:3px;text-transform:uppercase;color:#cfab82;',
         key === 'hook' ? 'Beneath the Drowned Abbey' : 'A company for the descent',
       );
-      rule(lensY - 5);
-      rule(lensY + lensH + 4);
-      box(216, gameY - 4, 648, 368, 'background:#07080b;border:2px solid #92714f');
-      const rail = (x, title, value) => {
-        box(x, gameY + 112, 208, 38, sig, title);
-        box(x, gameY + 148, 208, 80, gothic + 'font-size:68px;', value);
-      };
-      rail(4, 'PLATE', num);
-      rail(868, 'OF', String(total).padStart(2, '0'));
-      const capY = gameY + 360 + (portrait ? 52 : 27);
-      box(0, capY, 1080, 28, sig, label.toUpperCase());
-      box(0, capY + 22, 1080, 95, gothic + 'font-size:70px;line-height:86px;', caption);
+      rule(gameY - 5);
+      rule(gameY + 612);
+      const capY = gameY + 608 + (portrait ? 100 : 38);
+      box(0, capY, 1080, 28, sig, `${num} / ${String(total).padStart(2, '0')}     •     ${label.toUpperCase()}`);
+      box(0, capY + 25, 1080, 100, gothic + 'font-size:76px;line-height:94px;', caption);
       rule(H - 74);
       box(0, H - 55, 1080, 27, sig, 'DUNGEONSLASH.NOGHARTT.DEV');
       return null;
     },
-    { wide, portrait, lensY, lensH, gameY, key, id: s.id, caption: s.caption, label: labels[s.id], i, total },
+    { wide, portrait, gameY, key, caption: s.caption, label: labels[s.id], i, total },
   );
   await page.screenshot({ path: file, ...(clip ? { clip } : {}), captureBeyondViewport: false });
-  return { lensY, lensH, gameY };
+  return gameY;
 }
 
 function normalized(ff, wav) {
@@ -182,27 +172,13 @@ export async function printCuts(browser, base, work, out) {
           const file = join(stamp, `${key}-${h}-${i}.png`),
             part = file.replace('.png', '.mp4');
           parts.push(part);
-          const { lensY, lensH, gameY } = await plate(page, { key, s, i, total: cut.length, height: h, file });
-          const top = { rules: 720 - lensH, pack: 120, line: 120, sign: 100, care: 120, end: 80 }[s.id] ?? 90;
-          // Larger native-pixel closeups tell a different part of the story than the full HUD plate.
-          const focus = {
-            head: [124, 146],
-            arm: [100, 146],
-            eel: [172, 40],
-            flood: [120, 142],
-            drown: [228, 282],
-            abbess: [386, 106],
-            end: [674, 92],
-          }[s.id];
-          const lens = focus
-            ? `crop=540:${lensH / 2}:${focus[0]}:${focus[1]},scale=1080:${lensH}:flags=neighbor`
-            : `crop=1080:${lensH}:${['march', 'allies', 'line'].includes(s.id) ? 0 : 100}:${['march', 'allies'].includes(s.id) ? 32 : top}`;
+          const gameY = await plate(page, { key, s, i, total: cut.length, height: h, file });
           const filter =
             h === 720
               ? s.id === 'end'
                 ? '[0:v]null[v]'
                 : `[0:v][1:v]overlay=(W-w)/2:${['rules', 'sign', 'line', 'care'].includes(s.id) ? 38 : s.id === 'pack' ? 630 : 608}[v]`
-              : `[0:v]split[a][b];[a]${lens}[detail];[b]scale=640:360:flags=neighbor[full];[1:v][detail]overlay=0:${lensY}:shortest=1[m];[m][full]overlay=220:${gameY}:shortest=1[v]`;
+              : `[0:v]scale=3840:2160:flags=neighbor,scale=1080:608:flags=area,setsar=1[game];[1:v][game]overlay=0:${gameY}:shortest=1[v]`;
           ffmpeg(ff, [
             '-framerate',
             '30',
