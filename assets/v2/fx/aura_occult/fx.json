@@ -1,0 +1,20 @@
+{
+  "id": "aura_occult",
+  "file": "sheet.png",
+  "frameW": 96,
+  "frameH": 116,
+  "anchorX": 48,
+  "anchorY": 58,
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "blend": "add",
+  "emissive": true,
+  "space": "world",
+  "replaces": [
+    "cursed",
+    "enchant_curse",
+    "enchant_void"
+  ],
+  "pxPerUnit": 128
+}

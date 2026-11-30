@@ -1,0 +1,19 @@
+{
+  "id": "frost_burst",
+  "file": "sheet.png",
+  "frameW": 96,
+  "frameH": 96,
+  "anchorX": 48,
+  "anchorY": 48,
+  "frames": 9,
+  "fps": 15,
+  "loop": false,
+  "blend": "add",
+  "emissive": true,
+  "space": "world",
+  "replaces": [
+    "grave_chill",
+    "rime_shard"
+  ],
+  "pxPerUnit": 144
+}

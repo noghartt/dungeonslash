@@ -1,0 +1,16 @@
+{
+  "id": "torch_flame",
+  "file": "sheet.png",
+  "frameW": 96,
+  "frameH": 96,
+  "anchorX": 48,
+  "anchorY": 48,
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "blend": "add",
+  "emissive": true,
+  "space": "world",
+  "replaces": [],
+  "pxPerUnit": 144
+}

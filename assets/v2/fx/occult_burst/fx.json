@@ -1,0 +1,19 @@
+{
+  "id": "occult_burst",
+  "file": "sheet.png",
+  "frameW": 96,
+  "frameH": 96,
+  "anchorX": 48,
+  "anchorY": 48,
+  "frames": 9,
+  "fps": 15,
+  "loop": false,
+  "blend": "normal",
+  "emissive": true,
+  "space": "world",
+  "replaces": [
+    "eldritch_gaze",
+    "whispers_of_the_void"
+  ],
+  "pxPerUnit": 144
+}

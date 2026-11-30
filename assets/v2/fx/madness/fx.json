@@ -1,0 +1,18 @@
+{
+  "id": "madness",
+  "file": "sheet.png",
+  "frameW": 640,
+  "frameH": 360,
+  "anchorX": 320,
+  "anchorY": 180,
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "blend": "normal",
+  "emissive": false,
+  "space": "screen",
+  "replaces": [
+    "cursed"
+  ],
+  "layout": "full-frame"
+}
