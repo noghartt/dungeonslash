@@ -98,6 +98,11 @@ ember `#e8462a #ff7a36 #ffb35c`, crimson `#9e0f24 #d4182e #ff3a44`). `scripts/as
 * Clip names are the legacy `ViewAnimId`s (`idle`, `slash`, `thrust`, `smash`, `cast`, `block`, `raise_light`,
   `walk`…); a missing clip falls back to `idle` inside v2 or to the legacy hands when the item has no v2 model.
 * `hand`: `off` (lantern / torch / shield), `main` (one-handed weapon), `both`.
+* Optional (additive): `deckLift: false` — the frames are composed for the whole frame with the battle HUD deck
+  over their bottom (sleeves run on under it), so a fight does not lift them onto the deck's top edge;
+  `lights[].track: { <clip>: [[x, y], …] }` — the light's point per frame of a clip (the flame moves with the
+  lantern); `clips.<id>.hold: true` — a one-shot whose last frame stays (`raise_light`). See
+  `assets/v2/viewmodels/README.md`.
 
 ### 2.4 FX (`fx/<id>/fx.json`)
 

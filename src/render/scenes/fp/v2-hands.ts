@@ -86,7 +86,8 @@ export function v2HandLayer(def: V2ViewModelDef, hand: V2Hand, pose: V2HandPose,
   const cel = v2ViewCel(def.id, name, frame, pose.frameW, pose.frameH);
   if (!cel) return null;
   // above the battle deck in a fight; a death lowers the hand out of the picture (in eight steps)
-  let dy = pose.deckTop !== undefined && def.corner.startsWith('bottom') ? pose.deckTop - pose.frameH : 0;
+  // (unless the model is composed with the deck over its bottom: `deckLift: false`)
+  let dy = pose.deckTop !== undefined && def.corner.startsWith('bottom') && def.deckLift !== false ? pose.deckTop - pose.frameH : 0;
   if (pose.clip && pose.clip.clip.anim === 'death' && !playing) dy += Math.round((Math.min(8, Math.floor((pose.clip.tMs / Math.max(1, pose.clip.clip.ms)) * 8) + 1) / 8) * def.frameH);
   const key = `${def.id}|${name}|${frame}|${pose.frameW}|${pose.frameH}|${dy}`;
   let layer = layers.get(key);
@@ -96,6 +97,9 @@ export function v2HandLayer(def: V2ViewModelDef, hand: V2Hand, pose: V2HandPose,
     layers.set(key, layer);
     if (layers.size > LAYERS_MAX) layers.delete(layers.keys().next().value!);
   }
-  const lights: ViewLight[] = def.lights.map((l) => ({ sx: layer.x + l.x, sy: layer.y + l.y, color: l.color, radius: l.radius, intensity: 1, flicker: l.flicker, ...(isLightSource ? { hero: true } : {}) }));
+  const lights: ViewLight[] = def.lights.map((l) => {
+    const [lx, ly] = l.track?.[name]?.[frame] ?? [l.x, l.y];
+    return { sx: layer.x + lx, sy: layer.y + ly, color: l.color, radius: l.radius, intensity: 1, flicker: l.flicker, ...(isLightSource ? { hero: true } : {}) };
+  });
   return { layer, lights };
 }
