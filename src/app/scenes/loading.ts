@@ -14,6 +14,7 @@ import { bayer4 } from '../../render/pixel/dither';
 import { AMBIENT, LIGHT, LightMap } from '../../render/pixel/light';
 import { INK, PAL } from '../../render/pixel/palette';
 import { hash3 } from '../../render/pixel/prng';
+import { loadingArtV2 } from '../../render/env/v2/scenes';
 import { drawSkull } from '../../render/fp/env/skull';
 import { fireSprite } from '../../render/fp/fx';
 import type { Scene, SceneContext } from '../../render/stage';
@@ -31,8 +32,9 @@ const BN = PAL.bone;
 const BL = PAL.blood;
 const FE = PAL.steel;
 
-/** Where the wick is, in panel pixels. */
-const WICK = { x: 120, y: 112 } as const;
+/** Where the wick is, in panel pixels (the procedural niche; a painted one of the v2 pack brings its own). */
+const PAINTED_WICK = { x: 120, y: 112 } as const;
+const WICK = PAINTED_WICK;
 
 /** The niche, fully lit (the light map darkens it): masonry, the pointed recess, the ledge, skulls, the candle. */
 function paintNiche(): PixelBuffer {
@@ -160,7 +162,12 @@ export class LoadingScene implements Scene {
     this.paints += 1;
 
     // ---- the niche, lit by its candle --------------------------------------------------------------------------
-    const niche = (this.niche ??= paintNiche());
+    // assets v2 (ADR 0036): the pack's painted niche when it is there (same panel, its own wick); while it is
+    // still on its way at the first boot the wall stays dark, so the niche is never painted twice
+    const v2 = loadingArtV2(NICHE.w, NICHE.h);
+    if (v2 === 'pending') return this.bar(tMs, progress);
+    const niche = v2 ? v2.niche : (this.niche ??= paintNiche());
+    const WICK = v2 ? v2.wick : PAINTED_WICK;
     const lit = (this.lit ??= new PixelBuffer(NICHE.w, NICHE.h));
     const em = (this.emissive ??= new Uint8Array(NICHE.w * NICHE.h));
     const lm = (this.light ??= new LightMap(NICHE.w, NICHE.h, { ambient: AMBIENT.pitch, steps: 7, edge: 0.4, vignette: 0.5 }));
@@ -197,6 +204,12 @@ export class LoadingScene implements Scene {
       }
     }
 
+    return this.bar(tMs, progress);
+  }
+
+  /** The iron-bound bar filling with blood, into the frame. */
+  private bar(tMs: number, progress: number): PixelBuffer {
+    const f = this.frame;
     // ---- the bar -----------------------------------------------------------------------------------------------
     this.shown = Math.max(this.shown, Math.max(0, Math.min(1, progress)));
     const { x, y, w, h } = LOADING_BAR;

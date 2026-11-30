@@ -1,0 +1,154 @@
+{
+ "id": "bone_rat_swarm",
+ "class": "actor",
+ "heightUnits": 0.34,
+ "date": "2026-11-30",
+ "worker": "enemies-ossuary",
+ "still": {
+  "file": "still.png",
+  "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/skeleton_soldier/still.png (slice sprite)",
+   "local/assets-v2/enemies/ghoul/still.png (slice sprite)"
+  ],
+  "takes": [
+   "bone_rat_swarm_a.png (chosen)",
+   "bone_rat_swarm_b.png"
+  ],
+  "raw": "local/assets-v2/enemies/stills/bone_rat_swarm/",
+  "cdn_url": "https://v3b.fal.media/files/b/0ab49026/Y-i2qkUDaJC1twjCCXGu1_still.png",
+  "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) for every image. Save each final PNG in THIS working directory with the exact filename given. Do not edit or create any other files.\n\nAttached: style-anchor-ossuary.jpg is our own game's style anchor (a first-person battle frame in the same dungeon, the Ossuary). slice-skeleton-soldier.png and slice-ghoul.png are FINISHED enemy sprites of the same game and dungeon: match their pixel scale, 1-pixel dark outline, cluster style, value range, muted grim palette and level of detail exactly, so the new creature clearly belongs to the same set. Use the attachments for STYLE ONLY; do not copy their composition, background or lighting darkness.\n\nMake TWO different takes of the same asset (vary the design details and pose slightly, same framing and style): save them as bone_rat_swarm_a.png and bone_rat_swarm_b.png.\n\nASSET: a BONE RAT SWARM enemy, drawn as ONE sprite group: six mangy grave rats bunched together on the floor, coming at the viewer. Big rats (each the size of a small dog), grey-brown matted fur with bald, scabbed patches where the knobbed SPINE and the ribs show through in yellowed bone (the bone-rat mark), naked grey-pink segmented tails, long yellow incisors, small GLOWING ember-red eyes (the only bright light on them). The leader in the middle front REARS UP on its hind legs, forepaws raised, jaws open, facing the viewer (the tallest of the group); around it the others crouch low facing the viewer or three-quarter, one side-on with its tail curling out, one climbing over another at the back. All their feet on one flat floor line. Chunky readable silhouettes: every rat's head, ears, tail and the bared spines clearly readable.\n\nFRAMING (important, the image is the first frame of an animation): square 1024x1024. The group is centred horizontally and low: it spans about 70% of the image width, the rearing leader (the tallest point) reaches only about 27% of the image height above the floor line, and every rat's feet rest on the same floor line about 8% above the bottom edge. Leave the whole upper part of the image empty green (room for the leader to leap). Front view facing the viewer, camera low, no perspective tilt.\n\nPIXEL SCALE: drawn on a coarse grid of about 300x300 art pixels for the whole image (each art pixel about 3-4 screen pixels square, the rearing leader about 80 art pixels tall), upscaled nearest-neighbour: crisp square pixels of ONE size, hand-placed clusters, a 1-pixel dark outline around the silhouette, no anti-aliasing, no blur, no gradients.\n\nVALUES (important): this is an in-world sprite the game engine lights itself, so draw it ALBEDO-LIKE: evenly readable form light in mid values (not sunk in darkness, no deep black shadows over the body), a soft cool-neutral key light from the upper front-left and a thin cold blue-violet rim light on the right edge. GRIM, not storybook: muted, desaturated, dirty colours; grime, rust, rot and dark stains; no cheerful saturated colours, no clean shapes. Grim not gore: no blood, no wounds, no guts.\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\nNOTE: the VALUES section above overrides the \"very dark value plan\" of the shared style paragraph (that one is written for full scenes; this is a sprite the engine lights).\n",
+  "usd": 0,
+  "date": "2026-11-30"
+ },
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still; Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py (idle breathing and hit flinch made in code from the still).",
+ "clips": {
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d40-1b39-7a20-88fe-9cac18be1093",
+   "date": "2026-11-30T13:18:25",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49026/Y-i2qkUDaJC1twjCCXGu1_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The rat swarm attacks the viewer, who stands right in front of it. Anticipation: the rats bunch up and crouch low for a moment, the rearing leader drawing back. Strike: very fast, the leader lunges forward at the camera snapping its open jaws, claws out, while the other rats surge forward and bite at the air. Recovery: they all scurry back to where they started and settle. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49036/dapzOyaV6wRUvDN_WdGs7_nMmn3WEy.mp4",
+   "seed": 1229700097,
+   "raw": "local/assets-v2/enemies/bone_rat_swarm/clips/attack/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d40-1d90-70d0-b761-a2585b33b945",
+   "date": "2026-11-30T13:18:26",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49026/Y-i2qkUDaJC1twjCCXGu1_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The rat swarm is crushed: the rats squeal and convulse and collapse one after another, the rearing leader falls over onto its back, until they all lie dead and still in a heap on the floor. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49036/1zK4-OGDc8b3mHHJJRoZy_AjSuo9PO.mp4",
+   "seed": 1895013804,
+   "raw": "local/assets-v2/enemies/bone_rat_swarm/clips/dying/video.mp4",
+   "params": {
+    "audio": false
+   }
+  }
+ },
+ "usd_total": 0.3,
+ "pack": {
+  "root": "local/assets-v2/enemies/bone_rat_swarm",
+  "canvas": 1024,
+  "still": "still.png",
+  "footY": 942,
+  "anchorX": 515,
+  "headY": 669,
+  "palette": {
+   "size": 32
+  },
+  "despeckle": 4,
+  "glow": {
+   "box": [
+    160,
+    660,
+    880,
+    945
+   ],
+   "hue": [
+    0.16,
+    0.07
+   ],
+   "hueTol": 0.45,
+   "minL": 0.42,
+   "minC": 0.12,
+   "maxBlob": 60,
+   "blobL": 0.45,
+   "blobC": 0.14,
+   "colors": [
+    "e8462a",
+    "ff7a36"
+   ]
+  },
+  "clips": {
+   "idle": {
+    "synth": "breath",
+    "src": "still",
+    "frames": 8,
+    "fps": 6,
+    "loop": true,
+    "amp": 1,
+    "pivot": 0.45,
+    "sway": 0
+   },
+   "attack": {
+    "frames": "clips/attack/frames",
+    "pick": [
+     0,
+     3,
+     6,
+     8,
+     10,
+     12,
+     12,
+     64,
+     66,
+     69,
+     75
+    ],
+    "fps": 10,
+    "impactFrame": 5,
+    "align": "hold",
+    "glowBox": null
+   },
+   "hit": {
+    "synth": "flinch",
+    "src": "still",
+    "frames": 4,
+    "fps": 10,
+    "lean": 0.04,
+    "squash": 0.06
+   },
+   "dying": {
+    "frames": "clips/dying/frames",
+    "pick": [
+     0,
+     6,
+     12,
+     21,
+     30,
+     36,
+     42,
+     48,
+     54,
+     60,
+     75
+    ],
+    "fps": 10,
+    "align": "hold",
+    "glowBox": null
+   }
+  }
+ }
+}

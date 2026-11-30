@@ -14,6 +14,7 @@ import { fbm2, noise3, prng, valueNoise2 } from '../pixel/prng';
 import { osc, stepTime } from '../pixel/rig';
 import { HERO_SIZE, renderHero } from '../pixel/styleframe/hero';
 import { ROOM_H, ROOM_W } from './stage';
+import { renderTitleV2 } from './v2/title';
 
 const S = PAL.stone;
 const B = PAL.bone;
@@ -210,8 +211,16 @@ function buildStatic(): { g: PixelBuffer; em: Uint8Array } {
 
 let lmCache: LightMap | undefined;
 
-/** The title backdrop at time t (640×360, lit, palette-clamped). */
+/**
+ * The title backdrop at time t (640×360, on the palette): the painted, animated key art of the v2 pack when the
+ * player's art set is v2 and it is decoded (ADR 0036, v2/title.ts), else the procedural one.
+ */
 export function renderTitle(t = 0): PixelBuffer {
+  return renderTitleV2(t)?.clone() ?? renderTitleLegacy(t);
+}
+
+/** The procedural title backdrop at time t (640×360, lit, palette-clamped). */
+export function renderTitleLegacy(t = 0): PixelBuffer {
   staticArt ??= buildStatic();
   const g = staticArt.g.clone();
   const em = staticArt.em.slice();

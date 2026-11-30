@@ -1,0 +1,79 @@
+{
+ "id": "bleeding_saint",
+ "heightUnits": 1.85,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "emit": "r1.emit.png",
+   "cellW": 246,
+   "cellH": 405,
+   "anchorX": 123,
+   "anchorY": 351,
+   "dist": 2.0
+  },
+  "2": {
+   "file": "r2.png",
+   "emit": "r2.emit.png",
+   "cellW": 196,
+   "cellH": 325,
+   "anchorX": 98,
+   "anchorY": 281
+  },
+  "3": {
+   "file": "r3.png",
+   "emit": "r3.emit.png",
+   "cellW": 140,
+   "cellH": 233,
+   "anchorX": 70,
+   "anchorY": 201
+  },
+  "4": {
+   "file": "r4.png",
+   "emit": "r4.emit.png",
+   "cellW": 110,
+   "cellH": 181,
+   "anchorX": 55,
+   "anchorY": 156
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 6,
+   "fps": 8,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 12,
+   "fps": 10,
+   "impactFrame": 6
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 12,
+   "fps": 10
+  },
+  "cast": {
+   "row": 4,
+   "frames": 10,
+   "fps": 10,
+   "impactFrame": 5
+  }
+ },
+ "lights": [
+  {
+   "frame": "all",
+   "x": 0.0,
+   "y": 1.25,
+   "color": "#ffb35c",
+   "radius": 1.4,
+   "flicker": 0.3
+  }
+ ]
+}

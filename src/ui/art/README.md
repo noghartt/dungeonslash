@@ -36,3 +36,21 @@ layouts that want the frame's band to be their border and padding. ui-inventory 
 same way (src/ui/inventory/inventory.css, `:root[data-skin]`).
 
 Colour roles as master-palette hex: `SKIN_PALETTE` (src/ui/art/palette.ts).
+
+## Assets v2 (ADR 0036)
+
+While the player's art set is `v2`, a frame or image that the pack has (`assets/v2/ui/ui.json` + `skin.png`, read by
+src/render/v2/icons.ts) takes the place of the procedural one:
+
+* a **frame** only when its slices are exactly the procedural frame's (the image itself may be larger: longer edge
+  tiles, a bigger centre), an **image** only at the procedural image's size (ghosts excepted: they are centred and
+  say their size) — so the box model stays the theme's and nothing in theme.css knows which set is up;
+* anything the pack lacks, a pack that is not decoded yet, and everything under `legacy` is the procedural skin;
+* `installSkin` listens to the art (`onArtChange`) and sets the variables again when the set is switched in
+  Settings or the atlas arrives after boot: no reload. Cursors are procedural under both sets.
+
+The v2 skin is built by `scripts/assets/pack_skin.py` (how: its header; provenance: `scripts/assets/manifests/ui/`).
+`pack_skin.py` refuses a frame whose size leaves no centre for the procedural slices or an image of another size,
+and `src/render/v2/icons.test.ts` checks the committed pack against `skinVariables(…, { v2: false })`.
+The pack also carries `portrait-frame-<32|48|64>`: the frame `heroPortrait(look, { frame: true })` lays over the
+bust under v2 (src/render/sprites/hero/portrait.ts).

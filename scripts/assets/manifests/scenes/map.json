@@ -1,0 +1,71 @@
+{
+ "id": "map",
+ "class": "scenes",
+ "date": "2026-11-30",
+ "worker": "title-village",
+ "summary": "The level map's desk seen from above (dark oak planks, a small still life of skull, three unlit candles, inkwell and coins in the gap between the HUD panels) and a blank sheet of vellum the size of the chart (ragged, burnt, transparent at its edges). Both are painted EVENLY LIT: the map scene's light map makes the night and the candle light, burns its own flames on the painted wicks (`marks.candle`), and draws the inks, sigils and the soot of the unseen on the vellum.",
+ "stills": [
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/map_desk2/desk.png (1672x941)",
+   "role": "DESK (used; codex/map_desk was a first take whose still life was too large for the gap between the panels)",
+   "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg",
+    "layout.png = a frame of the procedural level map (our own code art)"
+   ],
+   "prompt": "$imagegen\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as desk.png (landscape 16:9, 1920x1080 if the tool allows, otherwise the widest landscape size). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): style-anchor.jpg = the target mood, materials and pixel look of the game (do not copy its content). layout.png = the current level-map screen in the old simple style: a parchment covers the upper two thirds; note how SMALL the candles and the skull at the bottom centre are - the new still life must be that small and sit in the same place.\n\nThe image: the TOP of an old WRITING DESK seen STRAIGHT FROM ABOVE (orthographic top-down view, no perspective, no horizon), filling the whole image edge to edge: wide dark oak planks running left to right, with grain, knots, cracks, old ink stains, knife scratches, rings left by cups, a few drops of dried candle wax and iron nail heads. It is the background of the game's level-map screen: a large parchment map will be laid over the upper two thirds by the game, so keep the upper 70 percent of the image PLAIN WOOD only. In the BOTTOM CENTRE only, a SMALL, tightly grouped still life, seen from above at a slight three-quarter tilt: it must fit entirely inside a box that spans from 41 percent to 59 percent of the image width and from 74 percent to 97 percent of the image height (about 115 x 85 pixels on the 640 x 360 grid) - everything outside that box is plain wood. In it: a small human SKULL used as a paperweight (about 30 pixels wide on the grid), three tallow CANDLES of different heights standing in puddles of melted wax (UNLIT: each has a bare black wick, no flame and no glow - the game draws the flames), a small pewter inkwell with a raven quill, two old coins. Nothing else on the desk. PIXEL SCALE: drawn on a 640 x 360 pixel grid; in a 1920x1080 image every pixel is a crisp 3x3 block.\n\nDark gothic horror dark-fantasy PIXEL ART for a gothic dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. EVEN LIGHT: the whole image is lit evenly and softly from the front so that every part is readable at mid values (the game engine adds the darkness, the candle light and the shadows itself): no baked light pools, no glow, no vignette, no black corners, no strong cast shadows.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n"
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/map_vellum/vellum.png (1672x941, on #00FF00)",
+   "role": "VELLUM (used)",
+   "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg"
+   ],
+   "prompt": "$imagegen\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as vellum.png (landscape 16:9, 1920x1080 if the tool allows, otherwise the widest landscape size). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached reference (our own image): style-anchor.jpg = the target mood, materials and pixel look of the game (do not copy its content).\n\nThe image: ONE long blank sheet of old VELLUM PARCHMENT, an unrolled map scroll with nothing drawn on it yet, lying flat, seen straight from above, on a perfectly flat pure chroma green background (#00FF00). The sheet is a wide horizontal band: it spans 96 percent of the image width and is about one third as tall as it is wide (about 2.85 : 1), centred. Its outline is a rough rectangle with slightly wavy, worn, nibbled edges, a few small tears and burnt brown-black scorched rims and corners; no rollers, no ribbons, no seal. The surface is warm bone-coloured calfskin: mottled lighter and darker patches, foxing spots, faint water-stain rings, a few creases and a faint ledger of vertical fold lines, a little darker toward the edges. It must stay LIGHT and CALM (pale bone and tallow tones) so that dark ink drawn on it later reads clearly. Absolutely blank: no writing, no drawings, no compass, no symbols. No shadow on the green, no green on the sheet. PIXEL SCALE: drawn on a 640 x 360 pixel grid; in a 1920x1080 image every pixel is a crisp 3x3 block.\n\nDark gothic horror dark-fantasy PIXEL ART for a gothic dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. EVEN LIGHT: the whole image is lit evenly and softly from the front so that every part is readable at mid values (the game engine adds the darkness, the candle light and the shadows itself): no baked light pools, no glow, no vignette, no black corners, no strong cast shadows.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n"
+  }
+ ],
+ "cost_usd": 0,
+ "pack": {
+  "size": "640x360",
+  "stills": {
+   "desk": {
+    "src": "codex/map_desk2/desk.png",
+    "dither": 0.5,
+    "drop": "teal"
+   },
+   "vellum": {
+    "src": "codex/map_vellum/vellum.png",
+    "size": "624x220",
+    "chroma": true,
+    "fit": true,
+    "dither": 0.6,
+    "ramps": "bone,rust,flesh,stone",
+    "gain": 1.12
+   }
+  },
+  "marks": {
+   "candle": [
+    [
+     259,
+     268
+    ],
+    [
+     273,
+     296
+    ],
+    [
+     375,
+     296
+    ]
+   ]
+  }
+ },
+ "cleanup": {
+  "cmd": "pack_scenes.py build --raw local/assets-v2/title-village --only map",
+  "desk": "box reduce to 640x360, palette-v2 without teal, dither 0.5",
+  "vellum": "chroma key, cropped to the sheet, stretched to the chart's 624x220, bone / rust / flesh / stone ramps only, gain 1.12 (the inks must read), dither 0.6"
+ }
+}

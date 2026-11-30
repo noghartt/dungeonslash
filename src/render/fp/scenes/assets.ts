@@ -157,6 +157,7 @@ function quarterTurn(t: FpTexture): FpTexture {
     if (t.fps !== undefined) out.fps = t.fps;
   }
   if (t.glow) out.glow = true;
+  if (t.authored) out.authored = true;
   return out;
 }
 
@@ -291,7 +292,7 @@ export function hasFlames(id: ScenePropId): boolean {
  */
 export function sceneProp(id: ScenePropId, pxPerUnit: number, tMs = 0, seed = 1, dungeon?: string): FpSprite {
   const env = ENV_PROP[id];
-  if (!env) return dressing(id as DressingId, pxPerUnit, tMs, seed);
+  if (!env) return v2PropSprite(id, pxPerUnit, tMs, [dungeon]) ?? dressing(id as DressingId, pxPerUnit, tMs, seed);
   // Props that sway or glint are re-rendered by fp/env per animation frame (its cache holds them). Everything that
   // does not move is kept here, so that churn never evicts a static prop (some cost several ms to repaint).
   // (a prop the v2 pack animates moves even where the procedural one stands still)

@@ -7,6 +7,7 @@
 //   clips                             actor poses → cels and timings
 //   cels                              sheets → billboards, textures, view-model and effect cels (cached)
 //   lighting                          the lighting model's numbers and the hooks for later passes
+//   scenes                            the full-screen scenes (title, village, map, loading, interiors): stills + loops
 //
 // The scenes never import this: they talk to the adapters (src/render/scenes/fp), which ask here first.
 
@@ -16,5 +17,6 @@ export * from './lighting';
 export * from './loader';
 export * from './pack';
 export * from './parse';
+export * from './scenes';
 export * from './store';
 export * from './types';

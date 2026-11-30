@@ -1,0 +1,170 @@
+{
+ "id": "summoned_bone_thrall",
+ "class": "actor",
+ "heightUnits": 0.85,
+ "date": "2026-11-30",
+ "worker": "enemies-ossuary",
+ "still": {
+  "file": "still.png",
+  "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/skeleton_soldier/still.png (slice sprite)",
+   "local/assets-v2/enemies/ghoul/still.png (slice sprite)"
+  ],
+  "takes": [
+   "summoned_bone_thrall_a.png (chosen)",
+   "summoned_bone_thrall_b.png"
+  ],
+  "raw": "local/assets-v2/enemies/stills/summoned_bone_thrall/",
+  "cdn_url": "https://v3b.fal.media/files/b/0ab49028/Z8TYEECcAnGwL9t8jK4Ux_still.png",
+  "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) for every image. Save each final PNG in THIS working directory with the exact filename given. Do not edit or create any other files.\n\nAttached: style-anchor-ossuary.jpg is our own game's style anchor (a first-person battle frame in the same dungeon, the Ossuary). slice-skeleton-soldier.png and slice-ghoul.png are FINISHED enemy sprites of the same game and dungeon: match their pixel scale, 1-pixel dark outline, cluster style, value range, muted grim palette and level of detail exactly, so the new creature clearly belongs to the same set. Use the attachments for STYLE ONLY; do not copy their composition, background or lighting darkness.\n\nMake TWO different takes of the same asset (vary the design details and pose slightly, same framing and style): save them as summoned_bone_thrall_a.png and summoned_bone_thrall_b.png.\n\nASSET: a SUMMONED BONE THRALL seen FROM BEHIND (back view: we stand behind it and look at its back; it faces AWAY from the viewer, into the distance, toward its enemies). A bare undead skeleton raised by a spell to fight for the hero: the BACK of a cracked yellowed skull with a glowing VIOLET binding sigil branded on it, two faint violet glints leaking at the sides of the skull from its eye sockets; the knobbed column of the SPINE running down the middle of its back, the two shoulder blades, the ribs curving round from the back, the back of the pelvis with the hip wings; a ragged strip of grey grave-shroud knotted round the waist; thin glowing violet bands of spell-light binding both wrists; the backs of the knees and the heels. In its right hand (on the viewer's RIGHT, because it faces away) a notched, rusted iron sword held ready, point up; the left arm (viewer's left) slightly out, fist clenched. Legs apart on guard, facing away from us.\n\nFRAMING (important, the image is the first frame of an animation): square 1024x1024. The figure is centred horizontally and fills only about 60-65% of the image height, its feet about 8% above the bottom edge; leave a generous empty green margin above the head (room for a raised weapon or arms) and on both sides (room for a fall to the floor). Straight BACK view (the figure faces away from the viewer), camera at chest height, no perspective tilt, symmetric planted stance, we see only its back.\n\nPIXEL SCALE: drawn on a coarse grid of about 300x300 art pixels for the whole image (each art pixel about 3-4 screen pixels square, the figure about 190-200 art pixels tall), upscaled nearest-neighbour: crisp square pixels of ONE size, hand-placed clusters, a 1-pixel dark outline around the silhouette, no anti-aliasing, no blur, no gradients.\n\nVALUES (important): this is an in-world sprite the game engine lights itself, so draw it ALBEDO-LIKE: evenly readable form light in mid values (not sunk in darkness, no deep black shadows over the body), a soft cool-neutral key light from the upper front-left and a thin cold blue-violet rim light on the right edge. GRIM, not storybook: muted, desaturated, dirty colours; grime, rust, rot and dark stains; no cheerful saturated colours, no clean shapes. Grim not gore: no blood, no wounds, no guts.\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\nNOTE: the VALUES section above overrides the \"very dark value plan\" of the shared style paragraph (that one is written for full scenes; this is a sprite the engine lights).\n",
+  "usd": 0,
+  "date": "2026-11-30"
+ },
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still; Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py (idle breathing and hit flinch made in code from the still).",
+ "clips": {
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d40-43d7-7f70-8638-2c7a95af4850",
+   "date": "2026-11-30T13:18:36",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49028/Z8TYEECcAnGwL9t8jK4Ux_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure is seen from behind the whole time and stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The skeleton, seen from behind, attacks an enemy in front of it, away from the camera. Anticipation: it raises the sword high over its right shoulder and holds it for a moment. Strike: very fast, it chops the sword down and forward away from the viewer. Recovery: it returns to its guard stance. It keeps its back to the viewer the whole time and never turns around. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab4903f/Q41AdIF_uGUQxONWWFY93_rlnMHg1Y.mp4",
+   "seed": 1536193524,
+   "raw": "local/assets-v2/enemies/summoned_bone_thrall/clips/attack/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d40-461a-74c0-a219-0a6356244a1c",
+   "date": "2026-11-30T13:18:36",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49028/Z8TYEECcAnGwL9t8jK4Ux_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure is seen from behind the whole time and stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The skeleton, seen from behind, is destroyed: the violet light fades, it drops its sword, its knees buckle and it collapses straight down into a heap of loose bones on the floor. It keeps its back to the viewer. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab4903f/caJONwiVD09K9-3xV5Srh_brxYAVhn.mp4",
+   "seed": 1516498723,
+   "raw": "local/assets-v2/enemies/summoned_bone_thrall/clips/dying/video.mp4",
+   "params": {
+    "audio": false
+   }
+  }
+ },
+ "usd_total": 0.3,
+ "pack": {
+  "root": "local/assets-v2/enemies/summoned_bone_thrall",
+  "canvas": 1024,
+  "still": "still.png",
+  "footY": 942,
+  "anchorX": 512,
+  "headY": 325,
+  "palette": {
+   "size": 32
+  },
+  "glow": {
+   "box": [
+    300,
+    330,
+    720,
+    660
+   ],
+   "hue": [
+    0.13,
+    -0.18
+   ],
+   "hueTol": 0.5,
+   "minL": 0.5,
+   "minC": 0.12,
+   "maxBlob": 800,
+   "blobL": 0.5,
+   "blobC": 0.14,
+   "colors": [
+    "874f96",
+    "ab72b4"
+   ],
+   "lights": [
+    {
+     "frame": "all",
+     "x": 0.0,
+     "y": 0.72,
+     "color": "#ab72b4",
+     "radius": 0.4,
+     "flicker": 0.2
+    }
+   ]
+  },
+  "clips": {
+   "idle": {
+    "synth": "breath",
+    "src": "still",
+    "frames": 8,
+    "fps": 6,
+    "loop": true,
+    "amp": 2,
+    "pivot": 0.5,
+    "sway": 1
+   },
+   "attack": {
+    "frames": "clips/attack/frames",
+    "pick": [
+     0,
+     18,
+     24,
+     33,
+     39,
+     42,
+     45,
+     51,
+     57,
+     63,
+     69,
+     81
+    ],
+    "fps": 10,
+    "impactFrame": 6,
+    "align": "hold",
+    "glowBox": [
+     200,
+     200,
+     820,
+     800
+    ]
+   },
+   "hit": {
+    "synth": "flinch",
+    "src": "still",
+    "frames": 4,
+    "fps": 10,
+    "lean": 0.06,
+    "squash": 0.03
+   },
+   "dying": {
+    "frames": "clips/dying/frames",
+    "pick": [
+     0,
+     18,
+     27,
+     30,
+     36,
+     48,
+     54,
+     57,
+     60,
+     63,
+     69,
+     84
+    ],
+    "fps": 10,
+    "align": "hold",
+    "glowUntil": 2
+   }
+  }
+ }
+}

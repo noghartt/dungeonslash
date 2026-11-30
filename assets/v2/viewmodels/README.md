@@ -5,8 +5,55 @@ Built by `scripts/assets/pack_viewmodel.py` from the manifests in `scripts/asset
 
 | id | hand | corner | frame | clips (frames @ fps) |
 |---|---|---|---|---|
+| `bastard_sword` | both | bottom-right | 409 x 321 | `idle` 8 @ 4 loop · `slash` 10 @ 12 impact 4 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `bearded_axe` | main | bottom-right | 417 x 323 | `idle` 8 @ 4 loop · `slash` 10 @ 12 impact 4 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `blunderbuss` | off | bottom-left | 255 x 283 | `idle` 8 @ 4 loop · `shoot` 8 @ 10 impact 1 · `reload` 14 @ 10 impact 10 · `walk` 8 @ 10 loop |
+| `body_bite` | both | bottom-left | 640 x 360 | `idle` 1 @ 1 loop · `bite` 9 @ 10 impact 3 |
+| `body_headbutt` | both | top-center | 640 x 138 | `idle` 1 @ 1 loop · `headbutt` 8 @ 10 impact 2 |
+| `body_kick` | both | bottom-center | 152 x 189 | `idle` 1 @ 1 loop · `kick` 8 @ 10 impact 2 |
+| `body_shoulder_charge` | both | bottom-right | 136 x 197 | `idle` 1 @ 1 loop · `shoulder_charge` 8 @ 10 impact 2 |
+| `executioner_axe` | both | bottom-right | 382 x 353 | `idle` 8 @ 4 loop · `smash` 12 @ 12 impact 5 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `flintlock_pistol` | off | bottom-left | 225 x 239 | `idle` 8 @ 4 loop · `shoot` 8 @ 10 impact 1 · `reload` 14 @ 10 impact 10 · `walk` 8 @ 10 loop |
+| `gravedigger_shovel` | both | bottom-right | 371 x 359 | `idle` 8 @ 4 loop · `smash` 12 @ 12 impact 5 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `grimoire_catalyst` | off | bottom-left | 201 x 268 | `idle` 8 @ 6 loop · `cast` 11 @ 10 impact 6 · `walk` 8 @ 10 loop |
+| `halberd` | both | bottom-right | 387 x 360 | `idle` 8 @ 4 loop · `smash` 12 @ 12 impact 5 · `thrust` 10 @ 12 impact 3 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `hand_main` | main | bottom-right | 315 x 299 | `idle` 4 @ 2 loop · `punch` 6 @ 12 impact 2 · `throw` 8 @ 10 impact 3 · `throw_knife` 8 @ 10 impact 3 · `walk` 4 @ 5 loop |
+| `hand_off` | off | bottom-left | 357 x 262 | `idle` 4 @ 2 loop · `punch` 6 @ 12 impact 2 · `cast` 8 @ 8 impact 5 · `cast_holy` 8 @ 8 impact 5 · `drink` 8 @ 6 impact 4 · `use_item` 6 @ 6 impact 3 · `walk` 4 @ 5 loop |
+| `hands` | both | bottom-center | 504 x 246 | `idle` 1 @ 1 loop · `pray` 13 @ 10 impact 7 · `bandage` 14 @ 10 impact 10 |
+| `hatchet` | main | bottom-right | 403 x 315 | `idle` 8 @ 4 loop · `slash` 10 @ 12 impact 4 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `holy_censer` | off | bottom-left | 221 x 265 | `idle` 12 @ 8 loop · `cast` 11 @ 10 impact 5 |
+| `kite_shield` | off | bottom-left | 125 x 263 | `idle` 8 @ 4 loop · `block` 8 @ 10 impact 2 · `punch` 7 @ 12 impact 2 · `walk` 8 @ 10 loop |
 | `lantern` | off | bottom-left | 151 x 300 | `idle` 8 @ 8 loop · `raise_light` 6 @ 10 hold · `walk` 8 @ 10 loop |
 | `longsword` | main | bottom-right | 613 x 360 | `idle` 8 @ 4 loop · `slash` 9 @ 12 impact 4 · `thrust` 9 @ 12 impact 3 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `mace` | main | bottom-right | 363 x 354 | `idle` 8 @ 4 loop · `smash` 12 @ 12 impact 5 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `morning_star` | main | bottom-right | 368 x 360 | `idle` 8 @ 4 loop · `smash` 12 @ 12 impact 5 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `ritual_dagger` | main | bottom-right | 275 x 239 | `idle` 8 @ 4 loop · `thrust` 10 @ 12 impact 3 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `rusted_shortsword` | main | bottom-right | 403 x 314 | `idle` 8 @ 4 loop · `slash` 10 @ 12 impact 4 · `thrust` 10 @ 12 impact 3 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `serrated_cleaver` | main | bottom-right | 404 x 319 | `idle` 8 @ 4 loop · `slash` 10 @ 12 impact 4 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `spear` | main | bottom-right | 304 x 308 | `idle` 8 @ 4 loop · `thrust` 10 @ 12 impact 3 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `stiletto` | main | bottom-right | 270 x 246 | `idle` 8 @ 4 loop · `thrust` 10 @ 12 impact 3 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `torch` | off | bottom-left | 121 x 265 | `idle` 8 @ 10 loop · `raise_light` 6 @ 10 hold · `walk` 8 @ 10 loop |
+| `war_scythe` | both | bottom-right | 415 x 322 | `idle` 8 @ 4 loop · `slash` 10 @ 12 impact 4 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `warhammer` | both | bottom-right | 376 x 359 | `idle` 8 @ 4 loop · `smash` 12 @ 12 impact 5 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `wooden_buckler` | off | bottom-left | 159 x 252 | `idle` 8 @ 4 loop · `block` 8 @ 10 impact 2 · `punch` 7 @ 12 impact 2 · `walk` 8 @ 10 loop |
+| `zweihander` | both | bottom-right | 416 x 323 | `idle` 8 @ 4 loop · `slash` 10 @ 12 impact 4 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+
+Which model a hand shows (`src/render/scenes/fp/v2-hands.ts`, docs/ASSETS_V2.md §5): an item's own model (relic /
+hint `model`), else its base's (the folder name is the item base id), else its class's (`V2_CLASS_MODELS`: the
+generic sword / greatsword / axe / mace / spear / dagger / scythe / cleaver / shovel / firearm / shield / torch /
+catalyst models are the base models above) — the first with the hand it needs: `main` (one-handed), `both`
+(two-handed: one model for both arms), `off`. An empty whole hand is `hand_main` / `hand_off`. Gestures that set the
+thing in hand aside are rows of the bare hands (`drink`, `use_item`, `throw` / `throw_knife`, `cast` / `cast_holy`,
+`punch`); `pray` and `bandage` are `hands` (both arms); the body's blows are `body_kick`, `body_headbutt`,
+`body_bite`, `body_shoulder_charge`. Light sources carry their hero light (`torch`: `kind: torch`, `holy_censer`:
+`kind: censer`, both `hero: true`, the point tracked on the flame / coals), the grimoire a small violet light.
+
+The expansion models (everything but `lantern` and `longsword`) are Codex stills animated in code — keyframed
+whole-pixel shifts and RotSprite-like turns of the stills, drawn smears (slash / smash), thrust streaks, muzzle
+flashes and smoke, a drawn torch flame loop, glow pulses (grimoire sigil, censer coals, spell orb, scroll, prayer),
+moved parts (the censer swinging under the fist, the jaws of a bite) — by `pack_viewmodel.py` (seq objects, see
+`build_frame`); sheets are written as indexed PNGs (exact palette colours, ~3x smaller). Models centred on the frame
+(`hands`, `body_kick`, `body_headbutt`) carry the `offsetX` that puts them back where they were drawn.
 
 Frames are authored for the 640 x 360 game frame at 1 px = 1 game pixel and hang from their corner with
 `offsetX = offsetY = 0`: the frame's bottom edge is the bottom of the screen (y 360), its left (lantern) or right

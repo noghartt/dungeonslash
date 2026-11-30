@@ -1,4 +1,5 @@
 // Traversable room dioramas. The floor, ribs, furniture, light pools and tide marks all share the raycast camera.
+import { v2PropSprite, v2Texture } from '../../v2/cels';
 import { onArtChange } from '../../v2/store';
 import { ROOM_TYPES, type RoomType } from '../../../data/ids';
 import { PixelBuffer } from '../../pixel/buffer';
@@ -45,6 +46,11 @@ const length: Record<RoomType, number> = {
 };
 const grated = (b: PlaceBiome, r: RoomType, variant: number) =>
   b === 'ossuary' && !['rest', 'merchant', 'curio'].includes(r) && (ROOM_TYPES.indexOf(r) + variant) % 3 !== 1;
+// The unchanged authored floor is significant: water keeps its animation in the nave.
+const aisleId: Partial<Record<RoomType, string>> = {
+  trap: 'aisle_trap', rest: 'aisle_walkboard', merchant: 'aisle_walkboard',
+  boss: 'aisle_inlay', shrine: 'aisle_inlay', elite: 'aisle_inlay', exit: 'aisle_steps',
+};
 function placeMap(b: PlaceBiome, r: RoomType, w: number, variant: number) {
   const key = `${b}:${r}:${w}:${variant}`,
     old = maps.get(key);
@@ -84,6 +90,9 @@ function placeMap(b: PlaceBiome, r: RoomType, w: number, variant: number) {
   );
   const floor = aged(oss ? o.floor : cat ? c.floor : a.flooded_flags, cat ? 2 : 1),
     ceiling = aged(oss ? o.ceiling : cat ? c.ceiling : a.cistern_vault, 2);
+  const path = cat && ['boss', 'shrine', 'combat', 'elite'].includes(r) ? aged(c.channel, 1) : floor;
+  const id = aisleId[r];
+  const pavement = (id && v2Texture(b, id, true)) || (path.authored && !id ? path : aisle(path, r));
   const map = buildFpMap({
     rows,
     legend: {
@@ -91,7 +100,7 @@ function placeMap(b: PlaceBiome, r: RoomType, w: number, variant: number) {
       P: { wall: pier.map((t) => aged(t, 2, true)) },
       W: { wall: window.map((t) => aged(t, 1, true)) },
       A: { wall: apse },
-      c: { floor: aisle(cat && ['boss', 'shrine', 'combat', 'elite'].includes(r) ? aged(c.channel, 1) : floor, r) },
+      c: { floor: pavement },
       o: { ceiling: moonGrate(ceiling) },
       u: { ceiling: null },
     },
@@ -225,9 +234,9 @@ export function stagePlace(b: PlaceBiome, r: RoomType, light: number, tMs: numbe
     tide = !oss && !cat,
     h = map.wallHeight;
   if (state.heroLight !== false) st.hero(state.heroColor ?? LIGHT.lantern, { power: 0.45 });
-  const object = (id: Carving, x: number, lane = 0) => st.put((p) => carving(id, p, h * 100), x, y + lane);
-  const arch = (x: number) => st.put((p) => choirScreen(p, cat ? 'rust' : oss ? 'stone' : 'teal', Math.min(220, h * 100)), x, y);
-  const install = (id: Fitting, x: number, lane = 0) => st.put((p) => fitting(id, p), x, y + lane);
+  const object = (id: Carving, x: number, lane = 0) => st.put((p) => v2PropSprite(id, p, tMs, [b]) ?? carving(id, p, h * 100), x, y + lane);
+  const arch = (x: number) => st.put((p) => v2PropSprite('choir_screen', p, tMs, [b]) ?? choirScreen(p, cat ? 'rust' : oss ? 'stone' : 'teal', Math.min(220, h * 100)), x, y);
+  const install = (id: Fitting, x: number, lane = 0) => st.put((p) => v2PropSprite(id, p, tMs, [b]) ?? fitting(id, p), x, y + lane);
   const debrisLane = ((ROOM_TYPES.indexOf(r) + variant) % 2 ? -1 : 1) * (battle ? 1.55 : 1.06);
   const detailSeed = hash3(ROOM_TYPES.indexOf(r), variant, PLACE_BIOMES.indexOf(b));
   const debrisX = (battle ? 4.1 : 3.3) + (detailSeed % 17) * 0.067,
@@ -342,7 +351,15 @@ export function stagePlace(b: PlaceBiome, r: RoomType, light: number, tMs: numbe
     // assets v2 (ADR 0036): say what this sprite stands for, so the painted set can show real light instead
     st.shafts.push({ billboard, x: end + 0.12, y: rayY, top: h, lean: -0.67, tint: cat ? 'blood' : 'moon' });
   }
-  st.lights.push({
+  // The legacy centre-of-room red point floods every surface of a low vault.
+  // Painted glass instead spills a little light just under each rear lancet
+  // (the W cells at the east wall's y=1 and y=5). Never tint the aisle itself.
+  if (cat && cathedralTex().window.some(t => t.authored && t.emissive)) {
+    for (const windowY of [1.5, 5.5]) st.lights.push({
+      x: width - 0.12, y: windowY, z: Math.min(h - 0.18, 1.75),
+      radius: 1.08, color: [0.86, 0.48, 0.46], intensity: 0.52,
+    });
+  } else st.lights.push({
     x: end - 0.9,
     y: rayY,
     z: 0.78,

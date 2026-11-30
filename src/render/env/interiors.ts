@@ -14,6 +14,7 @@ import { noise3, prng, valueNoise2 } from '../pixel/prng';
 import { osc, stepTime } from '../pixel/rig';
 import type { BuildingId } from '../../data/ids';
 import { B, BL, FL, G, R, S, SK, ST, T, V, SKULLS, SKULLS_M, dimBone, drawFlame, embers, halo, pointedArch, roundArch } from './draw';
+import { interiorV2 } from './v2/scenes';
 
 export const INTERIOR_W = 320;
 export const INTERIOR_H = 180;
@@ -552,8 +553,16 @@ const BUILDERS: Record<BuildingId, (r: Room) => void> = {
 const built = new Map<BuildingId, Room>();
 const lms = new Map<BuildingId, LightMap>();
 
-/** A shop's interior vignette (320×180), lit and palette-clamped. */
+/**
+ * A shop's interior vignette (320×180, on the palette): the painted room of the v2 pack with its keeper when the
+ * player's art set is v2 and it is decoded (ADR 0036, v2/scenes.ts), else the procedural one.
+ */
 export function renderInterior(id: BuildingId, t = 0): PixelBuffer {
+  return interiorV2(id, t, W, H)?.clone() ?? renderInteriorLegacy(id, t);
+}
+
+/** The procedural interior vignette (320×180), lit and palette-clamped. */
+export function renderInteriorLegacy(id: BuildingId, t = 0): PixelBuffer {
   let r = built.get(id);
   if (!r) {
     r = room();

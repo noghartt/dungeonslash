@@ -24,6 +24,7 @@ import { osc, stepTime } from '../pixel/rig';
 import type { BuildingId } from '../../data/ids';
 import { drawFlame, embers, halo, pointedArch, roundArch } from './draw';
 import { ROOM_H, ROOM_W } from './stage';
+import { villageV2, type VillageV2 } from './v2/village';
 
 const S = PAL.stone;
 const B = PAL.bone;
@@ -899,13 +900,31 @@ function art(): VillageArt {
   return (artCache ??= buildVillage());
 }
 
-/** The clickable buildings: visible rect, silhouette polygon, door, label anchor (stable, computed once). */
+const v2Layouts = new WeakMap<VillageV2, { buildings: readonly VillageBuilding[] }>();
+
+/**
+ * The clickable buildings: visible rect, silhouette polygon, door, label anchor. Stable while the art is: the
+ * painted village of the v2 pack has its own silhouettes (v2/village.ts), the procedural one these.
+ */
 export function villageLayout(): { buildings: readonly VillageBuilding[] } {
+  const v2 = villageV2();
+  if (v2) {
+    let layout = v2Layouts.get(v2);
+    if (!layout) v2Layouts.set(v2, (layout = { buildings: v2.buildings.map((b) => ({ ...b, name: NAMES[b.id] })) }));
+    return layout;
+  }
+  return { buildings: art().buildings };
+}
+
+/** The procedural village's buildings, whatever the art set (the gallery's `env` group). */
+export function villageLayoutLegacy(): { buildings: readonly VillageBuilding[] } {
   return { buildings: art().buildings };
 }
 
 /** The building under a screen point (per-pixel: what is drawn in front wins), or null. */
 export function villageHit(x: number, y: number): BuildingId | null {
+  const v2 = villageV2();
+  if (v2) return v2.hit(x, y);
   x = Math.floor(x);
   y = Math.floor(y);
   if (x < 0 || y < 0 || x >= ROOM_W || y >= ROOM_H) return null;
@@ -1056,8 +1075,18 @@ function dynamicLights(t: number): Light[] {
 
 // ---- entry points --------------------------------------------------------------------------------------------------
 
-/** Render Gravenhold (640×360, lit, palette-clamped). `hover` rims a building in gold[4]. */
+/**
+ * Render Gravenhold (640×360, on the palette). `hover` rims a building in gold[4]. The painted street of the v2
+ * pack when the player's art set is v2 and it is decoded (ADR 0036, v2/village.ts), else the procedural one.
+ */
 export function renderVillage(t = 0, opts: VillageOptions = {}): PixelBuffer {
+  const v2 = villageV2();
+  if (v2) return v2.render(t, opts.hover ?? null).clone();
+  return renderVillageLegacy(t, opts);
+}
+
+/** The procedural Gravenhold (640×360, lit, palette-clamped). */
+export function renderVillageLegacy(t = 0, opts: VillageOptions = {}): PixelBuffer {
   const a = art();
   const camX = Math.max(-24, Math.min(24, Math.round(opts.camX ?? 0)));
   const g = a.albedo.clone();
@@ -1154,14 +1183,22 @@ export function gravenholdArt(): {
   hit(x: number, y: number): BuildingId | null;
   draw(target: PixelBuffer | CanvasRenderingContext2D, tMs: number, hovered: BuildingId | null): void;
 } {
-  const rects = Object.fromEntries(
-    villageLayout().buildings.map((b) => [b.id, { id: b.id, x: b.rect.x, y: b.rect.y, w: b.rect.w, h: b.rect.h, labelX: b.label.x, labelY: b.label.y }]),
-  ) as Record<BuildingId, GravenholdRect>;
+  // the adapter is made once and kept by the scene; what it answers follows the art in use (v2 pack / procedural)
+  const cache = new WeakMap<object, Record<BuildingId, GravenholdRect>>();
   return {
-    rects,
+    get rects() {
+      const layout = villageLayout();
+      let rects = cache.get(layout);
+      if (!rects) {
+        rects = Object.fromEntries(layout.buildings.map((b) => [b.id, { id: b.id, x: b.rect.x, y: b.rect.y, w: b.rect.w, h: b.rect.h, labelX: b.label.x, labelY: b.label.y }])) as Record<BuildingId, GravenholdRect>;
+        cache.set(layout, rects);
+      }
+      return rects;
+    },
     hit: villageHit,
     draw(target, tMs, hovered) {
-      const frame = renderVillage(tMs, { hover: hovered });
+      const v2 = villageV2();
+      const frame = v2 ? v2.render(tMs, hovered) : renderVillageLegacy(tMs, { hover: hovered });
       if (target instanceof PixelBuffer) target.copyFrom(frame);
       else putBuffer(target, frame);
     },

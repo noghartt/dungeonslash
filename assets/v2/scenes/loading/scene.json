@@ -1,0 +1,14 @@
+{
+ "id": "loading",
+ "images": {
+  "niche": "niche.png"
+ },
+ "marks": {
+  "wick": [
+   [
+    119,
+    139
+   ]
+  ]
+ }
+}

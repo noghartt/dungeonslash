@@ -26,6 +26,10 @@
 //            renderInterior(buildingId, t) 320×180 shop vignettes
 // LEVEL MAP  drawn by the map scene (src/render/scenes/map, ui-run): one chart, top (entrance) to bottom (boss)
 // TITLE      renderTitle(t) / drawTitle(ctx, t); TITLE_LOGO_AREA keeps the logo's corner quiet
+//
+// ASSETS V2 (ADR 0036): renderTitle, renderVillage / villageLayout / villageHit / gravenholdArt and renderInterior
+//            answer with the PAINTED scenes of the pack (assets/v2/scenes, drawn by ./v2) while the player's art set
+//            is v2 and they are decoded, else with the procedural art; the `…Legacy` twins are always procedural.
 
 export { createBackdrop, resolveSpec, backdropKey } from './backdrops';
 export {
@@ -71,9 +75,9 @@ export {
   type TrapState,
 } from './props';
 
-export { drawVillage, gravenholdArt, renderVillage, villageHit, villageLayout, type GravenholdRect, type VillageBuilding, type VillageOptions } from './village';
-export { INTERIOR_H, INTERIOR_W, drawInterior, renderInterior } from './interiors';
-export { TITLE_LOGO_AREA, drawTitle, renderTitle } from './title';
+export { drawVillage, gravenholdArt, renderVillage, renderVillageLegacy, villageHit, villageLayout, villageLayoutLegacy, type GravenholdRect, type VillageBuilding, type VillageOptions } from './village';
+export { INTERIOR_H, INTERIOR_W, drawInterior, renderInterior, renderInteriorLegacy } from './interiors';
+export { TITLE_LOGO_AREA, drawTitle, renderTitle, renderTitleLegacy } from './title';
 
 import type { RoomState } from '../../sim/types';
 import type { PixelBuffer } from '../pixel/buffer';

@@ -1,0 +1,254 @@
+{
+ "id": "crypt_acolyte",
+ "class": "actor",
+ "heightUnits": 0.86,
+ "date": "2026-11-30",
+ "worker": "enemies-ossuary",
+ "still": {
+  "file": "still.png",
+  "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/skeleton_soldier/still.png (slice sprite)",
+   "local/assets-v2/enemies/ghoul/still.png (slice sprite)"
+  ],
+  "takes": [
+   "crypt_acolyte_a.png (chosen)",
+   "crypt_acolyte_b.png"
+  ],
+  "raw": "local/assets-v2/enemies/stills/crypt_acolyte/",
+  "cdn_url": "https://v3b.fal.media/files/b/0ab49027/lC2pxHzlCCu3MFMiDeCtI_still.png",
+  "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) for every image. Save each final PNG in THIS working directory with the exact filename given. Do not edit or create any other files.\n\nAttached: style-anchor-ossuary.jpg is our own game's style anchor (a first-person battle frame in the same dungeon, the Ossuary). slice-skeleton-soldier.png and slice-ghoul.png are FINISHED enemy sprites of the same game and dungeon: match their pixel scale, 1-pixel dark outline, cluster style, value range, muted grim palette and level of detail exactly, so the new creature clearly belongs to the same set. Use the attachments for STYLE ONLY; do not copy their composition, background or lighting darkness.\n\nMake TWO different takes of the same asset (vary the design details and pose slightly, same framing and style): save them as crypt_acolyte_a.png and crypt_acolyte_b.png.\n\nASSET: a full-body CRYPT ACOLYTE enemy: a living man, a death-cult priest who tends the dead of the ossuary. Tall and gaunt, in a long ragged robe of dark grave-wool (umber-grey and dusty slate) down to the floor, with a tall POINTED COWL (his silhouette) that hides most of a gaunt, pale, sunken face in shadow; two small glinting VIOLET eyes in the cowl's shadow; a long dark-crimson stole over the shoulders embroidered with bone-white glyphs; a rosary of finger bones hanging from a rope belt. In his LEFT hand (viewer's right) he holds up at chest height a yellowed human SKULL with a lit candle stub on its crown (a small warm gold flame and wax dripping over the skull: the brightest light on him). His RIGHT hand (viewer's left), the casting hand, is wrapped in black ink-stained linen bandages and held open low at his side with a faint violet glow around the fingertips. Standing upright, calm, facing the viewer.\n\nFRAMING (important, the image is the first frame of an animation): square 1024x1024. The figure is centred horizontally and fills only about 60-65% of the image height, its feet about 8% above the bottom edge; leave a generous empty green margin above the head (room for a raised weapon or arms) and on both sides (room for a fall to the floor). Straight front view facing the viewer, camera at chest height, no perspective tilt, symmetric planted stance.\n\nPIXEL SCALE: drawn on a coarse grid of about 300x300 art pixels for the whole image (each art pixel about 3-4 screen pixels square, the figure about 190-200 art pixels tall), upscaled nearest-neighbour: crisp square pixels of ONE size, hand-placed clusters, a 1-pixel dark outline around the silhouette, no anti-aliasing, no blur, no gradients.\n\nVALUES (important): this is an in-world sprite the game engine lights itself, so draw it ALBEDO-LIKE: evenly readable form light in mid values (not sunk in darkness, no deep black shadows over the body), a soft cool-neutral key light from the upper front-left and a thin cold blue-violet rim light on the right edge. GRIM, not storybook: muted, desaturated, dirty colours; grime, rust, rot and dark stains; no cheerful saturated colours, no clean shapes. Grim not gore: no blood, no wounds, no guts.\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\nNOTE: the VALUES section above overrides the \"very dark value plan\" of the shared style paragraph (that one is written for full scenes; this is a sprite the engine lights).\n",
+  "usd": 0,
+  "date": "2026-11-30"
+ },
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still; Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py (idle breathing and hit flinch made in code from the still).",
+ "clips": {
+  "cast": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d40-2080-7bc0-b0dc-40df76d85354",
+   "date": "2026-11-30T13:18:27",
+   "usd": 0.2,
+   "duration_s": 4,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49027/lC2pxHzlCCu3MFMiDeCtI_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The acolyte casts a dark spell at the viewer, who stands right in front of him. Anticipation: he draws his bandaged right hand back beside his shoulder and a violet glow gathers around the fingers, and he holds it for a moment. Release: very fast, he thrusts the open palm straight at the camera, the violet glow flaring in his palm. Recovery: he slowly lowers the hand back to his starting pose. The skull with the burning candle stays in his left hand the whole time; he keeps facing the viewer. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49038/0fwVU_9nugsPi3R6Ph_WH_ln7z3ZwN.mp4",
+   "seed": 974406842,
+   "raw": "local/assets-v2/enemies/crypt_acolyte/clips/cast/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d40-24f4-71c1-b449-9bdb6b65ecef",
+   "date": "2026-11-30T13:18:28",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49027/lC2pxHzlCCu3MFMiDeCtI_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The acolyte is struck down: he doubles over, drops the skull with the candle, his knees buckle and he crumples to the floor into a heap of robes and lies still. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49037/jRCgNRhCoGo5vECgSeWZm_FfPRa5Uy.mp4",
+   "seed": 1750920003,
+   "raw": "local/assets-v2/enemies/crypt_acolyte/clips/dying/video.mp4",
+   "params": {
+    "audio": false
+   }
+  }
+ },
+ "usd_total": 0.35,
+ "pack": {
+  "root": "local/assets-v2/enemies/crypt_acolyte",
+  "canvas": 1024,
+  "still": "still.png",
+  "footY": 938,
+  "anchorX": 535,
+  "headY": 305,
+  "palette": {
+   "size": 32,
+   "keep": [
+    "663879",
+    "874f96",
+    "ab72b4",
+    "eef0f0"
+   ]
+  },
+  "glows": [
+   {
+    "box": [
+     618,
+     425,
+     662,
+     472
+    ],
+    "minL": 0.7,
+    "minC": 0.08,
+    "colors": [
+     "ffb35c",
+     "fff0a8"
+    ]
+   },
+   {
+    "box": [
+     120,
+     120,
+     700,
+     620
+    ],
+    "hue": [
+     0.2,
+     -0.13
+    ],
+    "hueTol": 0.5,
+    "minL": 0.42,
+    "minC": 0.15,
+    "maxBlob": 40000,
+    "blobL": 0.45,
+    "blobC": 0.18,
+    "cov": 0.3,
+    "recolor": false
+   }
+  ],
+  "lights": [
+   {
+    "frame": "all",
+    "x": -0.12,
+    "y": 0.62,
+    "color": "#ffb35c",
+    "radius": 0.9,
+    "flicker": 0.3
+   }
+  ],
+  "clips": {
+   "idle": {
+    "synth": "breath",
+    "src": "still",
+    "frames": 8,
+    "fps": 6,
+    "loop": true,
+    "amp": 2,
+    "pivot": 0.55,
+    "sway": 1
+   },
+   "attack": {
+    "synth": "seq",
+    "seq": [
+     [
+      "cast",
+      0
+     ],
+     [
+      "cast",
+      1
+     ],
+     [
+      "cast",
+      2
+     ],
+     [
+      "cast",
+      3
+     ],
+     [
+      "cast",
+      4
+     ],
+     [
+      "cast",
+      5
+     ],
+     [
+      "cast",
+      6
+     ],
+     [
+      "cast",
+      7
+     ],
+     [
+      "cast",
+      8
+     ],
+     [
+      "cast",
+      9
+     ],
+     [
+      "cast",
+      10
+     ],
+     [
+      "cast",
+      11
+     ],
+     [
+      "cast",
+      12
+     ]
+    ],
+    "fps": 10,
+    "impactFrame": 7
+   },
+   "hit": {
+    "synth": "flinch",
+    "src": "still",
+    "frames": 4,
+    "fps": 10,
+    "lean": 0.06,
+    "squash": 0.03
+   },
+   "dying": {
+    "frames": "clips/dying/frames",
+    "pick": [
+     0,
+     6,
+     36,
+     42,
+     48,
+     54,
+     57,
+     60,
+     63,
+     66,
+     72,
+     87
+    ],
+    "fps": 10,
+    "align": "hold",
+    "glowUntil": 2
+   },
+   "cast": {
+    "frames": "clips/cast/frames",
+    "pick": [
+     0,
+     15,
+     24,
+     33,
+     45,
+     57,
+     66,
+     72,
+     78,
+     87,
+     96,
+     105,
+     114
+    ],
+    "fps": 10,
+    "impactFrame": 7,
+    "align": "hold",
+    "glowBox": [
+     560,
+     380,
+     720,
+     520
+    ],
+    "grade": {
+     "sat": 0.75,
+     "da": -0.015
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,21 @@
+{
+  "id": "checker_marble",
+  "dungeon": "crimson_cathedral",
+  "source": "floors/sheet.png",
+  "model": "Codex gpt-image-2",
+  "endpoint": "Codex image_generation",
+  "request_id": "01a22d36-d9da-7f60-ac52-32821d995ee7",
+  "date": "2026-11-30",
+  "prompt": "$imagegen\nGenerate using image generation, save resulting PNG as sheet.png in current directory. One exactly square 2 by 2 atlas: four equal square quadrants, no labels, gutters, borders. In reading order top-left, top-right, bottom-left, bottom-right: top-down checkerboard of 4x4 squares of charcoal and ivory marble, exactly four rows and columns | top-down long burgundy velvet runner with two gold trimmed borders running NORTH-SOUTH over checkered marble | orthographic underside view of quadripartite ribbed gothic ceiling vault, diagonal stone ribs | top-down submerged broad grey slate flagstones, dark teal water with a few thin pale ripple reflections, tileable. Each quadrant a single directly face-on flat texture filling its entire quadrant edge to edge, no outside margin. No perspective or scene lighting. Seamless material. These are albedo game assets with readable charcoal midtones and small silver or gold highlights, NOT baked in darkness.\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.",
+  "refs": [],
+  "cost_usd": 0,
+  "quadrant": 0,
+  "cleanup": {
+    "quilt": "8 texel wrapped cut",
+    "repeatY": true,
+    "gain": 1,
+    "frames": 1,
+    "palette": "v2",
+    "marble": "compress pale neutral albedo; luminance cap 129 before indexing"
+  }
+}

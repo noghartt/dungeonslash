@@ -1,0 +1,290 @@
+{
+ "id": "interiors",
+ "class": "scenes",
+ "date": "2026-11-30",
+ "worker": "title-village",
+ "summary": "The eight shop interiors (320x180, shown at 2x behind the shop screen and as the 252x78 vignette around the counter): each a stage-set room with its keeper (market: Old Maud, smithy: Brother Anvil, apothecary: Mistress Hollow, scriptorium: the Blind Scribe, vault: Warden Crane, chapel: Mother Cinder, surgeon: Doctor Vesalius Graft, gate: the Gravedigger). Painted with their own night and lamplight; candles gutter and the forge wavers in code (src/render/env/v2/scenes.ts).",
+ "stills": [
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/int_market/market.png (1672x941)",
+   "role": "market (used)",
+   "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg"
+   ],
+   "prompt": "$imagegen\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as market.png (landscape 16:9, 1920x1080 if the tool allows, otherwise the widest landscape size). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached reference (our own image): style-anchor.jpg = the target mood, materials and pixel look of the game (do not copy its content).\n\nThe image: the INTERIOR of THE PALE MARKET, a general store stall, a shop of the gothic plague-era hamlet of Gravenhold at night, seen straight on like a stage set (flat side elevation: a back wall, a floor line at about 73 percent of the image height, dark floor boards or flagstones below it; no perspective tilt). It is a background vignette of the game's shop screen: the important things sit in the horizontal band between 38 and 80 percent of the image height; the top and the bottom are darker and calmer. A long worn wooden COUNTER across the middle with brass scales, sacks of grain, a wheel of cheese, coils of rope, bundles of torches, lanterns for sale, boxes of rations, jars; shelves on the back wall with crates, bottles and bundles; hanging dried herbs and sausages. Behind the counter stands OLD MAUD, the keeper: a hunched old woman in a dark shawl and bonnet with a pale wrinkled face, counting coins. Night interior, warm and dim: an oil lamp hanging on a chain over the counter and two candles throw gold-orange light pools; deep shadow in the corners and under the ceiling beams, a cold blue-violet moonlit small window at the far left as the only cold light. Rich materials and many small readable objects, but large calm dark areas between them. PIXEL SCALE: drawn on a 320 x 180 pixel grid; in a 1920x1080 image every pixel is a crisp 6x6 block - chunky, bold clusters.\n\nDark gothic horror dark-fantasy PIXEL ART for a gothic dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n"
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/int_smithy/smithy.png (1672x941)",
+   "role": "smithy (used)",
+   "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg"
+   ],
+   "prompt": "$imagegen\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as smithy.png (landscape 16:9, 1920x1080 if the tool allows, otherwise the widest landscape size). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached reference (our own image): style-anchor.jpg = the target mood, materials and pixel look of the game (do not copy its content).\n\nThe image: the INTERIOR of IRON & ICHOR, the smithy, a shop of the gothic plague-era hamlet of Gravenhold at night, seen straight on like a stage set (flat side elevation: a back wall, a floor line at about 73 percent of the image height, dark floor boards or flagstones below it; no perspective tilt). It is a background vignette of the game's shop screen: the important things sit in the horizontal band between 38 and 80 percent of the image height; the top and the bottom are darker and calmer. On the left a great brick FORGE with a hood, its mouth full of white-orange coals and flames (the brightest light); an ANVIL on a tree stump in the middle with a glowing bar of iron on it, a quenching trough, tongs and hammers; on the back wall a rack of swords, axes, maces and spear heads, a kite shield, a chain hauberk on a stand. Beside the anvil stands BROTHER ANVIL, the keeper: a huge bald monk-smith with a scarred face, a leather apron over a rough habit, a hammer in his fist. Night interior, warm and dim: the forge fire floods the left half with orange light and long shadows, sparks rise from it; deep shadow in the corners and under the ceiling beams, a cold blue-violet moonlit barred window at the far right as the only cold light. Rich materials and many small readable objects, but large calm dark areas between them. PIXEL SCALE: drawn on a 320 x 180 pixel grid; in a 1920x1080 image every pixel is a crisp 6x6 block - chunky, bold clusters.\n\nDark gothic horror dark-fantasy PIXEL ART for a gothic dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n"
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/int_apothecary/apothecary.png (1672x941)",
+   "role": "apothecary (used)",
+   "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg"
+   ],
+   "prompt": "$imagegen\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as apothecary.png (landscape 16:9, 1920x1080 if the tool allows, otherwise the widest landscape size). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached reference (our own image): style-anchor.jpg = the target mood, materials and pixel look of the game (do not copy its content).\n\nThe image: the INTERIOR of THE APOTHECARY, a shop of the gothic plague-era hamlet of Gravenhold at night, seen straight on like a stage set (flat side elevation: a back wall, a floor line at about 73 percent of the image height, dark floor boards or flagstones below it; no perspective tilt). It is a background vignette of the game's shop screen: the important things sit in the horizontal band between 38 and 80 percent of the image height; the top and the bottom are darker and calmer. A dark wooden COUNTER with a brass mortar and pestle, a balance, a candle and rows of small vials; behind it tall SHELVES up to the ceiling crowded with glass bottles and jars of coloured tinctures (dull red, amber, bone white, violet, a few dull teal), bundles of dried herbs hanging from the beams, a stuffed raven, a skull, an alembic bubbling over a small flame. Behind the counter stands MISTRESS HOLLOW, the keeper: a tall gaunt woman in a high-collared black dress and round dark spectacles, a thin smile. Night interior, warm and dim: candles on the counter and a small burner under the alembic give warm gold light that glints in the glass; deep shadow in the corners and under the ceiling beams, a cold blue-violet moonlit narrow window at the far right as the only cold light. Rich materials and many small readable objects, but large calm dark areas between them. PIXEL SCALE: drawn on a 320 x 180 pixel grid; in a 1920x1080 image every pixel is a crisp 6x6 block - chunky, bold clusters.\n\nDark gothic horror dark-fantasy PIXEL ART for a gothic dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n"
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/int_scriptorium/scriptorium.png (1672x941)",
+   "role": "scriptorium (used)",
+   "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg"
+   ],
+   "prompt": "$imagegen\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as scriptorium.png (landscape 16:9, 1920x1080 if the tool allows, otherwise the widest landscape size). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached reference (our own image): style-anchor.jpg = the target mood, materials and pixel look of the game (do not copy its content).\n\nThe image: the INTERIOR of THE SCRIPTORIUM, an archive of forbidden books, a shop of the gothic plague-era hamlet of Gravenhold at night, seen straight on like a stage set (flat side elevation: a back wall, a floor line at about 73 percent of the image height, dark floor boards or flagstones below it; no perspective tilt). It is a background vignette of the game's shop screen: the important things sit in the horizontal band between 38 and 80 percent of the image height; the top and the bottom are darker and calmer. Towering BOOKSHELVES full of old leather tomes, scroll racks with rolled parchments, a ladder; a sloped WRITING DESK in the middle with an open grimoire, ink pots, quills, a human skull, stacks of scrolls sealed with red wax, a chained book. At the desk sits THE BLIND SCRIBE, the keeper: a thin old man in a dark hooded robe with a grey beard and a strip of cloth bound over his eyes, writing by touch. Night interior, warm and dim: many candles on the desk, on skulls and in a standing iron candelabrum give small warm pools of light; deep shadow in the corners and under the ceiling beams, a cold blue-violet moonlit tall lancet window at the far left as the only cold light. Rich materials and many small readable objects, but large calm dark areas between them. PIXEL SCALE: drawn on a 320 x 180 pixel grid; in a 1920x1080 image every pixel is a crisp 6x6 block - chunky, bold clusters.\n\nDark gothic horror dark-fantasy PIXEL ART for a gothic dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n"
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/int_vault/vault.png (1672x941)",
+   "role": "vault (used)",
+   "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg"
+   ],
+   "prompt": "$imagegen\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as vault.png (landscape 16:9, 1920x1080 if the tool allows, otherwise the widest landscape size). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached reference (our own image): style-anchor.jpg = the target mood, materials and pixel look of the game (do not copy its content).\n\nThe image: the INTERIOR of THE VAULT, a fortified strongroom, a shop of the gothic plague-era hamlet of Gravenhold at night, seen straight on like a stage set (flat side elevation: a back wall, a floor line at about 73 percent of the image height, dark floor boards or flagstones below it; no perspective tilt). It is a background vignette of the game's shop screen: the important things sit in the horizontal band between 38 and 80 percent of the image height; the top and the bottom are darker and calmer. A heavy back wall of big stone blocks with a massive round IRON VAULT DOOR with a wheel lock and rivets in the middle-right; iron-bound strongboxes and chests stacked along the wall, shelves with labelled coffers, coin sacks, a rack of big keys, a ledger on a high clerk's desk at the left with a quill and a candle. At the desk stands WARDEN CRANE, the keeper: a tall thin stern old man in a long dark coat with a ring of keys on his belt and a lantern in his hand. Night interior, warm and dim: the keeper's lantern and two wall torches throw warm light pools on the stone and glint on the iron; deep shadow in the corners and under the ceiling beams, a cold blue-violet moonlit barred slit window high at the far right as the only cold light. Rich materials and many small readable objects, but large calm dark areas between them. PIXEL SCALE: drawn on a 320 x 180 pixel grid; in a 1920x1080 image every pixel is a crisp 6x6 block - chunky, bold clusters.\n\nDark gothic horror dark-fantasy PIXEL ART for a gothic dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n"
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/int_chapel/chapel.png (1672x941)",
+   "role": "chapel (used)",
+   "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg"
+   ],
+   "prompt": "$imagegen\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as chapel.png (landscape 16:9, 1920x1080 if the tool allows, otherwise the widest landscape size). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached reference (our own image): style-anchor.jpg = the target mood, materials and pixel look of the game (do not copy its content).\n\nThe image: the INTERIOR of the CHAPEL OF ASH, a small soot-black chapel, a shop of the gothic plague-era hamlet of Gravenhold at night, seen straight on like a stage set (flat side elevation: a back wall, a floor line at about 73 percent of the image height, dark floor boards or flagstones below it; no perspective tilt). It is a background vignette of the game's shop screen: the important things sit in the horizontal band between 38 and 80 percent of the image height; the top and the bottom are darker and calmer. A stone ALTAR in the middle draped with a dark crimson cloth, on it a great brass bowl of grey ash, a cracked hand bell, a row of votive candles and a reliquary; behind it a tall iron cross and a faded triptych; rows of small candles on iron stands at both sides, a holy water font, hanging censers trailing thin smoke, a worn kneeling bench in front. Beside the altar stands MOTHER CINDER, the keeper: an old abbess in an ash-grey habit and veil, her hands and sleeves smudged with ash, holding a candle. Night interior, warm and dim: dozens of small candle flames give a warm golden glow around the altar; deep shadow in the corners and under the ceiling beams, a cold blue-violet moonlit pointed stained-glass window (deep red and violet) high in the back wall as the only cold light. Rich materials and many small readable objects, but large calm dark areas between them. PIXEL SCALE: drawn on a 320 x 180 pixel grid; in a 1920x1080 image every pixel is a crisp 6x6 block - chunky, bold clusters.\n\nDark gothic horror dark-fantasy PIXEL ART for a gothic dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n"
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/int_surgeon/surgeon.png (1672x941)",
+   "role": "surgeon (used)",
+   "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg"
+   ],
+   "prompt": "$imagegen\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as surgeon.png (landscape 16:9, 1920x1080 if the tool allows, otherwise the widest landscape size). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached reference (our own image): style-anchor.jpg = the target mood, materials and pixel look of the game (do not copy its content).\n\nThe image: the INTERIOR of the SURGEON'S HALL, an operating room, a shop of the gothic plague-era hamlet of Gravenhold at night, seen straight on like a stage set (flat side elevation: a back wall, a floor line at about 73 percent of the image height, dark floor boards or flagstones below it; no perspective tilt). It is a background vignette of the game's shop screen: the important things sit in the horizontal band between 38 and 80 percent of the image height; the top and the bottom are darker and calmer. A heavy wooden OPERATING TABLE with leather straps in the middle; a tray of saws, knives, hooks and forceps; shelves with jars of pale specimens, glass eyes in a box, brass prosthetic hands and a peg leg and a clockwork arm hanging on the wall, an anatomical chart, a skeleton on a stand, a bucket and stained linen bandages (dark old red-brown stains only). Beside the table stands DOCTOR VESALIUS GRAFT, the keeper: a tall surgeon in a long stained leather apron, rolled sleeves, round brass goggles on his forehead, holding a bone saw. Night interior, warm and dim: a big oil lamp with a reflector hangs over the table and throws a hard warm pool of light on it; a candle on the tray; deep shadow in the corners and under the ceiling beams, a cold blue-violet moonlit tall window at the far left as the only cold light. Rich materials and many small readable objects, but large calm dark areas between them. PIXEL SCALE: drawn on a 320 x 180 pixel grid; in a 1920x1080 image every pixel is a crisp 6x6 block - chunky, bold clusters.\n\nDark gothic horror dark-fantasy PIXEL ART for a gothic dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n"
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/int_gate/gate.png (1672x941)",
+   "role": "gate (used)",
+   "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg"
+   ],
+   "prompt": "$imagegen\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as gate.png (landscape 16:9, 1920x1080 if the tool allows, otherwise the widest landscape size). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached reference (our own image): style-anchor.jpg = the target mood, materials and pixel look of the game (do not copy its content).\n\nThe image: the INTERIOR of the GRAVEDIGGER'S GATEHOUSE, the room behind the gate that leads down to the dungeons, a shop of the gothic plague-era hamlet of Gravenhold at night, seen straight on like a stage set (flat side elevation: a back wall, a floor line at about 73 percent of the image height, dark floor boards or flagstones below it; no perspective tilt). It is a background vignette of the game's shop screen: the important things sit in the horizontal band between 38 and 80 percent of the image height; the top and the bottom are darker and calmer. A vaulted stone gate passage: in the middle of the back wall a tall pointed ARCHWAY closed by an iron portcullis, behind it stairs going down into black with cold mist creeping out along the floor; coffins leaning against the wall at the right, a handcart with shrouded bundles, shovels and picks, coils of rope, lanterns on hooks, a big brass hand bell on a table with a ledger of names at the left. By the table stands THE GRAVEDIGGER, the keeper: a broad stooped man in a muddy long coat and wide-brimmed hat, leaning on a shovel, a lantern at his feet. Night interior, warm and dim: the lantern on the floor and one wall torch give warm pools of light; the mist beyond the portcullis is faintly lit cold blue; deep shadow in the corners and under the ceiling beams, a cold blue-violet moonlit archway as the only cold light. Rich materials and many small readable objects, but large calm dark areas between them. PIXEL SCALE: drawn on a 320 x 180 pixel grid; in a 1920x1080 image every pixel is a crisp 6x6 block - chunky, bold clusters.\n\nDark gothic horror dark-fantasy PIXEL ART for a gothic dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n"
+  }
+ ],
+ "cost_usd": 0,
+ "pack": {
+  "size": "320x180",
+  "stills": {
+   "market": {
+    "src": "codex/int_market/market.png",
+    "dither": 0.4,
+    "shift": 18
+   },
+   "smithy": {
+    "src": "codex/int_smithy/smithy.png",
+    "dither": 0.4,
+    "shift": 18
+   },
+   "apothecary": {
+    "src": "codex/int_apothecary/apothecary.png",
+    "dither": 0.4,
+    "shift": 18
+   },
+   "scriptorium": {
+    "src": "codex/int_scriptorium/scriptorium.png",
+    "dither": 0.4,
+    "shift": 18
+   },
+   "vault": {
+    "src": "codex/int_vault/vault.png",
+    "dither": 0.4,
+    "shift": 18
+   },
+   "chapel": {
+    "src": "codex/int_chapel/chapel.png",
+    "dither": 0.4,
+    "shift": 18
+   },
+   "surgeon": {
+    "src": "codex/int_surgeon/surgeon.png",
+    "dither": 0.4,
+    "shift": 18
+   },
+   "gate": {
+    "src": "codex/int_gate/gate.png",
+    "dither": 0.4,
+    "shift": 18
+   }
+  },
+  "lights": {
+   "lights.market": {
+    "image": "market",
+    "rects": [
+     [
+      0,
+      0,
+      320,
+      150
+     ]
+    ],
+    "max": 40,
+    "minPx": 1,
+    "maxPx": 14,
+    "minR": 200,
+    "minG": 130
+   },
+   "lights.smithy": {
+    "image": "smithy",
+    "rects": [
+     [
+      0,
+      0,
+      320,
+      150
+     ]
+    ],
+    "max": 40,
+    "minPx": 1,
+    "maxPx": 14,
+    "minR": 200,
+    "minG": 130,
+    "never": [
+     [
+      10,
+      66,
+      68,
+      44
+     ]
+    ]
+   },
+   "lights.apothecary": {
+    "image": "apothecary",
+    "rects": [
+     [
+      0,
+      0,
+      320,
+      150
+     ]
+    ],
+    "max": 40,
+    "minPx": 1,
+    "maxPx": 14,
+    "minR": 200,
+    "minG": 130
+   },
+   "lights.scriptorium": {
+    "image": "scriptorium",
+    "rects": [
+     [
+      0,
+      0,
+      320,
+      150
+     ]
+    ],
+    "max": 40,
+    "minPx": 1,
+    "maxPx": 14,
+    "minR": 200,
+    "minG": 130
+   },
+   "lights.vault": {
+    "image": "vault",
+    "rects": [
+     [
+      0,
+      0,
+      320,
+      150
+     ]
+    ],
+    "max": 40,
+    "minPx": 1,
+    "maxPx": 14,
+    "minR": 200,
+    "minG": 130
+   },
+   "lights.chapel": {
+    "image": "chapel",
+    "rects": [
+     [
+      0,
+      0,
+      320,
+      150
+     ]
+    ],
+    "max": 40,
+    "minPx": 1,
+    "maxPx": 14,
+    "minR": 200,
+    "minG": 130
+   },
+   "lights.surgeon": {
+    "image": "surgeon",
+    "rects": [
+     [
+      0,
+      0,
+      320,
+      150
+     ]
+    ],
+    "max": 40,
+    "minPx": 1,
+    "maxPx": 14,
+    "minR": 200,
+    "minG": 130
+   },
+   "lights.gate": {
+    "image": "gate",
+    "rects": [
+     [
+      0,
+      0,
+      320,
+      150
+     ]
+    ],
+    "max": 40,
+    "minPx": 1,
+    "maxPx": 14,
+    "minR": 200,
+    "minG": 130
+   }
+  },
+  "marks": {
+   "fire.smithy": [
+    [
+     16,
+     72,
+     56,
+     34
+    ]
+   ]
+  },
+  "dy": 18
+ },
+ "cleanup": {
+  "cmd": "pack_scenes.py build --raw local/assets-v2/title-village --only interiors",
+  "stills": "box reduce 1672x941 -> 320x180, palette-v2 (whole), dither 0.4",
+  "lights": "small bright warm groups of pixels (candle and lamp flames), found by the packer; the smithy's forge mouth marked by eye",
+  "shift": "every room is moved down 18 px (the top 18 rows are the ceiling mirrored, the bottom rows of floor are lost) so that the keeper's head is inside the shop screen's vignette (rows 68..146)"
+ }
+}

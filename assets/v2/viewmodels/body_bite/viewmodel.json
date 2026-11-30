@@ -1,0 +1,15 @@
+{
+  "id": "body_bite",
+  "hand": "both",
+  "corner": "bottom-left",
+  "file": "sheet.png",
+  "frameW": 640,
+  "frameH": 360,
+  "offsetX": 0,
+  "offsetY": 0,
+  "clips": {
+    "idle": {"row": 0, "frames": 1, "fps": 1, "loop": true},
+    "bite": {"row": 1, "frames": 9, "fps": 10, "impactFrame": 3}
+  },
+  "deckLift": false
+}

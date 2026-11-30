@@ -1,0 +1,19 @@
+{
+  "id": "halberd",
+  "hand": "both",
+  "corner": "bottom-right",
+  "file": "sheet.png",
+  "emit": "sheet.emit.png",
+  "frameW": 387,
+  "frameH": 357,
+  "offsetX": 0,
+  "offsetY": 0,
+  "clips": {
+    "idle": {"row": 0, "frames": 8, "fps": 4, "loop": true},
+    "smash": {"row": 1, "frames": 12, "fps": 12, "impactFrame": 5},
+    "thrust": {"row": 2, "frames": 10, "fps": 12, "impactFrame": 3},
+    "block": {"row": 3, "frames": 8, "fps": 10, "impactFrame": 2},
+    "walk": {"row": 4, "frames": 8, "fps": 10, "loop": true}
+  },
+  "deckLift": false
+}

@@ -1,0 +1,23 @@
+{
+ "id": "map",
+ "images": {
+  "desk": "desk.png",
+  "vellum": "vellum.png"
+ },
+ "marks": {
+  "candle": [
+   [
+    259,
+    268
+   ],
+   [
+    273,
+    296
+   ],
+   [
+    375,
+    296
+   ]
+  ]
+ }
+}

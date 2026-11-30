@@ -1,0 +1,78 @@
+{
+ "id": "vicar_sanguis",
+ "heightUnits": 1.08,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "emit": "r1.emit.png",
+   "cellW": 302,
+   "cellH": 351,
+   "anchorX": 151,
+   "anchorY": 337
+  },
+  "2": {
+   "file": "r2.png",
+   "emit": "r2.emit.png",
+   "cellW": 182,
+   "cellH": 211,
+   "anchorX": 91,
+   "anchorY": 203
+  },
+  "3": {
+   "file": "r3.png",
+   "emit": "r3.emit.png",
+   "cellW": 130,
+   "cellH": 151,
+   "anchorX": 65,
+   "anchorY": 145
+  },
+  "4": {
+   "file": "r4.png",
+   "emit": "r4.emit.png",
+   "cellW": 102,
+   "cellH": 118,
+   "anchorX": 51,
+   "anchorY": 113
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 14,
+   "fps": 10,
+   "impactFrame": 8
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 14,
+   "fps": 10
+  },
+  "cast": {
+   "row": 4,
+   "frames": 11,
+   "fps": 10,
+   "impactFrame": 7
+  }
+ },
+ "lights": [
+  {
+   "frame": "all",
+   "x": -0.6,
+   "y": 0.45,
+   "color": "#ff7a36",
+   "radius": 0.7,
+   "flicker": 0.3
+  }
+ ]
+}

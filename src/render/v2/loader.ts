@@ -92,6 +92,14 @@ async function decode(url: string, signal: AbortSignal): Promise<PixelBuffer> {
   return new PixelBuffer(w, h, data);
 }
 
+/**
+ * The decoder in use — the installed one, else the browser's — or null without one. For callers that keep their
+ * own pixels instead of the store's (scenes.ts cuts a title loop into sparse frames and drops the sheets).
+ */
+export function v2Decoder(): Decoder | null {
+  return installed ?? (canDecodeV2() ? decode : null);
+}
+
 /** How long one image may take to arrive and decode before it is given up for the session (ms). */
 export const V2_IMAGE_TIMEOUT_MS = 6000;
 

@@ -1,0 +1,339 @@
+{
+ "id": "title",
+ "class": "scenes",
+ "date": "2026-11-30",
+ "worker": "title-village",
+ "summary": "Title key art: the Crimson Cathedral and its bell on the crag in front of the blood moon, Gravenhold in the mist, the lantern-bearer on the graveyard rise; the upper-left is quiet for the logo and the menu. A 6 s seamless Kling loop moves the coat, the lantern and its embers, the bell, the crows and the chimney smoke; cloud shadow, mist, guttering windows and ash are code (src/render/env/v2/title.ts).",
+ "stills": [
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/title_a/title.png (1672x941)",
+   "role": "KEY ART (used); codex/title_b is the unused alternative with the causeway",
+   "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg",
+    "local/design-ref/v3/fal-frames/clean/01-vista-gate-road-x4.png (our own earlier study)"
+   ],
+   "prompt": "$imagegen\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as title.png (landscape 16:9, 1920x1080 if the tool allows; otherwise the widest landscape size, and then keep the top 8 percent and bottom 8 percent free of anything important because they will be cropped to 16:9). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): style-anchor.jpg = the target mood, darkness, value plan and pixel look of the game. world-study.png = an earlier study of our world (the town of Gravenhold, the cathedral on its crag in front of the blood moon, a lone lantern-bearer): keep the world, but this new image is much DARKER, moodier and more detailed, and is composed differently, as described below.\n\nThe image: the TITLE SCREEN KEY ART of the game, a wide dark gothic night landscape, pixel art.\nCOMPOSITION (very important, the game's logo and menu are drawn over the left part):\n- The LEFT 45 percent of the image, from the top down to two thirds of the height, is QUIET and DARK: only slow heavy night clouds in deep indigo and violet-black with faint dull-crimson underlighting, no bright shapes, no moon, no buildings, low contrast.\n- RIGHT of centre (centred at about 70 percent from the left): the CRIMSON CATHEDRAL, a huge, tall, ruinous gothic cathedral with many needle spires, flying buttresses and a great rose window glowing deep red, standing on a steep black crag. Its tallest central tower has an open belfry arch in which a huge bronze BELL hangs, clearly readable as a dark bell shape with a rim light. Directly behind the cathedral a very large BLOOD MOON (dark crimson, cratered, partly veiled by thin drifting cloud bands) with a dim red halo; the cathedral is a near-black silhouette against it with thin crimson rim light and a few tiny red and amber lancet windows.\n- Below and between: far down in the valley, the small town of GRAVENHOLD: crowded steep roofs, crooked chimneys with thin smoke, a town gate, a few tiny warm amber windows; bands of pale cold mist lie between the roofs and around the foot of the crag.\n- FOREGROUND, lower left (below the quiet area, in the bottom third): a rocky graveyard rise with crooked iron crosses, a leaning gravestone and a dead thorn tree, and on it a LONE LANTERN-BEARER seen from behind, small (about one sixth of the image height): a hooded sexton in a long ragged dark coat that stirs in the wind, holding up a lantern whose candle is the ONLY strong warm light in the picture: a small gold-orange pool of light on the rock, the crosses and the hem of the coat, hard warm rim on the figure. He looks toward the cathedral.\n- A few crows in the sky near the spires. A few embers and ash motes in the air.\nLIGHT: night. Cold blue-violet moonlit mist far away, crimson moon glow in the sky on the right, the single warm lantern near. Most of the picture is deep shadow, never flat pure black. The bottom edge is dark rock.\nPIXEL SCALE: drawn on a 640 x 360 pixel grid; in a 1920x1080 image every pixel is a crisp 3x3 block. Fine detail on the cathedral and the town, calm large shapes in the clouds.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a gothic dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n"
+  }
+ ],
+ "videos": [
+  {
+   "asset": "title_loop",
+   "endpoint": "kling/v4/image-to-video",
+   "request_id": "01a22d3c-e3b5-7d63-bbcd-7dd0d4ac17e3",
+   "date": "2026-11-30",
+   "usd": 0.942,
+   "params": {
+    "duration": 6,
+    "resolution": "1080p"
+   },
+   "start_image": "video/title_start.png = the key art at 1920x1080 (Lanczos), the reds of the gravestone and rock at the lower left toned down for the video safety checker (those pixels do not move: the pack keeps the still's)",
+   "end_image": "same as start (seamless loop)",
+   "url": "https://v3b.fal.media/files/b/0ab4902f/RasJbvr4-8_Yk1Q-Rkc3n_output.mp4",
+   "prompt": "Seamless looping animated pixel-art title screen of a dark gothic game. Locked static camera: no zoom, no pan, no tilt, no cut, no camera shake. Slow, quiet, ominous night. Heavy dark clouds drift slowly from right to left across the sky and thin cloud bands slide across the huge red moon. Pale mist flows slowly through the valley, between the roofs of the town and around the foot of the crag. Thin chimney smoke rises and bends in the wind. The great bronze bell in the open belfry of the cathedral swings slowly left and right. A few crows wheel around the spires. The hooded lantern-bearer stands still on the rock; his ragged coat and hood stir gently in the wind; the candle flame in his lantern flickers and its warm glow pulses softly; a few embers drift up from it. The tiny window lights of the town and the cathedral twinkle. The dead tree's twigs tremble slightly. The cathedral, the crag, the houses, the crosses and the rocks stay perfectly still and unchanged. Crisp pixel-art look preserved, hard pixel edges, no motion blur, no new objects, no text, no lightning. The last frame is identical to the first frame so the clip loops seamlessly.",
+   "used": "frames 0,4,\u2026,140 of 145 (24 fps -> 6 fps, 36 frames); the clouds and the mist did not move in the clip (they are code veils)"
+  }
+ ],
+ "cost_usd": 0.942,
+ "pack": {
+  "size": "640x360",
+  "stills": {
+   "base": {
+    "src": "codex/title_a/title.png",
+    "dither": 0.8,
+    "drop": "sick,teal"
+   }
+  },
+  "zones": {
+   "sky": {
+    "maxL": 0.3,
+    "red": {
+     "minA": 0.07,
+     "maxL": 0.66,
+     "minL": 0.3
+    },
+    "core": 1,
+    "maxY": 250,
+    "land": [
+     [
+      [
+       296,
+       250
+      ],
+      [
+       300,
+       212
+      ],
+      [
+       312,
+       200
+      ],
+      [
+       318,
+       162
+      ],
+      [
+       330,
+       150
+      ],
+      [
+       350,
+       120
+      ],
+      [
+       372,
+       126
+      ],
+      [
+       398,
+       120
+      ],
+      [
+       407,
+       88
+      ],
+      [
+       424,
+       100
+      ],
+      [
+       431,
+       72
+      ],
+      [
+       444,
+       52
+      ],
+      [
+       455,
+       62
+      ],
+      [
+       462,
+       28
+      ],
+      [
+       469,
+       4
+      ],
+      [
+       477,
+       28
+      ],
+      [
+       487,
+       40
+      ],
+      [
+       500,
+       50
+      ],
+      [
+       511,
+       60
+      ],
+      [
+       521,
+       85
+      ],
+      [
+       536,
+       92
+      ],
+      [
+       546,
+       115
+      ],
+      [
+       561,
+       112
+      ],
+      [
+       567,
+       126
+      ],
+      [
+       591,
+       150
+      ],
+      [
+       601,
+       160
+      ],
+      [
+       611,
+       150
+      ],
+      [
+       619,
+       190
+      ],
+      [
+       640,
+       204
+      ],
+      [
+       640,
+       250
+      ]
+     ]
+    ]
+   },
+   "zones": {
+    "sky": {
+     "sky": true,
+     "color": "7e121a"
+    },
+    "mist": {
+     "polygons": [
+      [
+       [
+        225,
+        215
+       ],
+       [
+        300,
+        195
+       ],
+       [
+        420,
+        228
+       ],
+       [
+        470,
+        238
+       ],
+       [
+        640,
+        215
+       ],
+       [
+        640,
+        346
+       ],
+       [
+        520,
+        352
+       ],
+       [
+        420,
+        346
+       ],
+       [
+        300,
+        330
+       ],
+       [
+        240,
+        322
+       ],
+       [
+        225,
+        300
+       ]
+      ]
+     ],
+     "notSky": true,
+     "color": "506682"
+    }
+   }
+  },
+  "lights": {
+   "lights": {
+    "rects": [
+     [
+      225,
+      150,
+      415,
+      200
+     ]
+    ],
+    "max": 96,
+    "maxPx": 40
+   }
+  },
+  "marks": {
+   "rose": [
+    [
+     483,
+     126,
+     29,
+     29
+    ]
+   ],
+   "lantern": [
+    [
+     186,
+     265
+    ]
+   ],
+   "logo": [
+    [
+     40,
+     30,
+     320,
+     110
+    ]
+   ]
+  },
+  "loop": {
+   "frames": "video/frames",
+   "pick": [
+    0,
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    28,
+    32,
+    36,
+    40,
+    44,
+    48,
+    52,
+    56,
+    60,
+    64,
+    68,
+    72,
+    76,
+    80,
+    84,
+    88,
+    92,
+    96,
+    100,
+    104,
+    108,
+    112,
+    116,
+    120,
+    124,
+    128,
+    132,
+    136,
+    140
+   ],
+   "fps": 6,
+   "absolute": true,
+   "dither": 0.8,
+   "drop": "sick,teal",
+   "thresh": 0.018,
+   "blur": 2,
+   "grow": 3,
+   "eps": 0.02,
+   "also": "0,110,140,110",
+   "thresh2": 0.012,
+   "per": 6
+  }
+ },
+ "cleanup": {
+  "cmd": "pack_scenes.py build --raw local/assets-v2/title-village --only title",
+  "still": "box reduce 1672x941 -> 640x360, Oklab nearest on palette-v2 without the sick / teal ramps, ordered dither 0.8 between neighbouring steps",
+  "loop": "video frames box-reduced to the same grid; a pixel is in the loop only where the smoothed clip moves (Oklab range > 0.018, grown 3 px) and changes colour only when the clip has moved 0.02 away from what it last showed (no quantiser flicker); stored as delta frames over the still, 6 per sheet",
+  "zones": "sky = flood from the top edge through dark / moon-red pixels outside the hull of the cathedral; mist = a polygon over the valley"
+ }
+}

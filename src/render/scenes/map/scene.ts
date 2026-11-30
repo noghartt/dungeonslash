@@ -15,6 +15,7 @@ import type { Light } from '../../pixel/light';
 import { INK, PAL } from '../../pixel/palette';
 import { quantize } from '../../pixel/post';
 import { fbm2, noise3 } from '../../pixel/prng';
+import { mapArtV2, type MapArtV2 } from '../../env/v2/scenes';
 import type { Scene, SceneContext } from '../../stage';
 import { drawChart, scrollRoller } from './draw';
 import { heroMark } from './glyphs';
@@ -97,6 +98,8 @@ export class MapScene implements Scene {
   private chart: { key: string; chart: Chart; buf: PixelBuffer } | null = null;
   private roller: PixelBuffer | null = null;
   private presentedKey = '';
+  /** assets v2 (ADR 0036): the painted desk and vellum the last frame was composed with (null: the procedural desk) */
+  private painted: MapArtV2 | null = null;
 
   enter(_ctx: SceneContext): void {
     this.t = 0;
@@ -126,6 +129,13 @@ export class MapScene implements Scene {
     const step = Math.floor(this.t / FRAME_MS);
     const view = mapView.peek();
     const run = gameStore.get().run;
+    // the painted desk of the v2 pack when it is there (it may arrive, or the art set change, while the map is up)
+    const painted = mapArtV2(MAP_RECT.w, MAP_RECT.h) ?? null;
+    if (painted !== this.painted) {
+      this.painted = painted;
+      this.chart = null;
+      this.frame = null;
+    }
     const key = `${step}|${view.hover ?? ''}|${run?.id ?? ''}`;
     if (!this.frame || key !== this.presentedKey) {
       this.frame = this.compose(run, view.hover);
@@ -140,19 +150,22 @@ export class MapScene implements Scene {
     if (this.chart?.key === key) return this.chart;
     const chart = layoutChart(run.map, run.position, moves);
     const bossNode = run.map.nodes.find((n) => n.id === run.map.bossId);
-    const buf = drawChart(chart, { seed: run.seed, title: bossNode ? creatureLabel(bossForDepth(run.dungeon, run.depth)).toUpperCase() : '' });
+    const buf = drawChart(chart, { seed: run.seed, title: bossNode ? creatureLabel(bossForDepth(run.dungeon, run.depth)).toUpperCase() : '', ...(this.painted?.vellum ? { paper: this.painted.vellum } : {}) });
     this.chart = { key, chart, buf };
     return this.chart;
   }
 
   private compose(run: RunState | null, hover: string | null): PixelBuffer {
-    const g = (this.albedo as PixelBuffer).clone();
+    const painted = this.painted;
+    const g = (painted ? painted.desk : (this.albedo as PixelBuffer)).clone();
     const emissive = new Uint8Array(W * H);
     const t = this.t;
-    const lights: Light[] = CANDLES.map(([x, y, h], i) => ({
+    // wick tips: the painted candles of the v2 desk, or the drawn ones
+    const wicks: readonly (readonly [number, number])[] = painted ? painted.candles : CANDLES.map(([x, y, h]) => [x, y - h - 3] as const);
+    const lights: Light[] = wicks.map(([x, y], i) => ({
       x,
-      y: y - h - 4,
-      radius: 120 + h * 2,
+      y: y - 1,
+      radius: painted ? 150 : 120 + CANDLES[i]![2] * 2,
       color: LIGHT.candle,
       flicker: 0.18,
       seed: 5 + i,
@@ -161,12 +174,19 @@ export class MapScene implements Scene {
     if (run) {
       const { chart, buf } = this.chartFor(run);
       const R0 = MAP_RECT;
-      // the parchment's shadow on the desk, the chart, the rolled ends left and right
-      for (let y = R0.y + 3; y < R0.y + R0.h + 3; y++) for (let x = R0.x + 4; x < R0.x + R0.w + 4; x++) if (bayer4(x, y) < 0.75) g.set(x, y, R[0]!);
-      g.blit(buf, R0.x, R0.y);
-      const roller = this.roller as PixelBuffer;
-      g.blit(roller, R0.x - 5, R0.y - 6);
-      g.blit(roller, R0.x + R0.w - 4, R0.y - 6);
+      if (painted?.vellum) {
+        // a painted sheet lies flat with ragged, burnt ends: its shadow follows its own outline, and it has no rods
+        const sheet = painted.vellum;
+        for (let y = 0; y < R0.h; y++) for (let x = 0; x < R0.w; x++) if (sheet.data[y * sheet.w + x]! >>> 24 !== 0 && bayer4(x, y) < 0.75) g.set(R0.x + x + 4, R0.y + y + 3, R[0]!);
+        g.blit(buf, R0.x, R0.y);
+      } else {
+        // the parchment's shadow on the desk, the chart, the rolled ends left and right
+        for (let y = R0.y + 3; y < R0.y + R0.h + 3; y++) for (let x = R0.x + 4; x < R0.x + R0.w + 4; x++) if (bayer4(x, y) < 0.75) g.set(x, y, R[0]!);
+        g.blit(buf, R0.x, R0.y);
+        const roller = this.roller as PixelBuffer;
+        g.blit(roller, R0.x - 5, R0.y - 6);
+        g.blit(roller, R0.x + R0.w - 4, R0.y - 6);
+      }
       // animated marks: rings around the rooms you may enter, the hero over the current room
       const pulse = Math.floor(t / 300) % 3;
       for (const n of chart.nodes) {
@@ -197,7 +217,7 @@ export class MapScene implements Scene {
     const lm = this.lm as LightMap;
     lm.render(lights, t);
     lm.apply(g, emissive);
-    CANDLES.forEach(([x, y, h], i) => flame(g, x, y - h - 3, t, i));
+    wicks.forEach(([x, y], i) => flame(g, x, y, t, i));
     // a few motes of dust drifting in the candle light
     for (let i = 0; i < 18; i++) {
       const mx = Math.round((noise3(i, 1, 3) * W + t * 0.004 * (1 + (i % 3))) % W);

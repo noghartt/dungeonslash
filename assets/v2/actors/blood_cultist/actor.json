@@ -1,0 +1,58 @@
+{
+ "id": "blood_cultist",
+ "heightUnits": 0.9,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "cellW": 220,
+   "cellH": 215,
+   "anchorX": 110,
+   "anchorY": 210
+  },
+  "2": {
+   "file": "r2.png",
+   "cellW": 132,
+   "cellH": 130,
+   "anchorX": 66,
+   "anchorY": 127
+  },
+  "3": {
+   "file": "r3.png",
+   "cellW": 96,
+   "cellH": 93,
+   "anchorX": 48,
+   "anchorY": 91
+  },
+  "4": {
+   "file": "r4.png",
+   "cellW": 74,
+   "cellH": 73,
+   "anchorX": 37,
+   "anchorY": 71
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 12,
+   "fps": 10,
+   "impactFrame": 6
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 14,
+   "fps": 10
+  }
+ }
+}

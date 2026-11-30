@@ -1,0 +1,78 @@
+{
+ "id": "crypt_acolyte",
+ "heightUnits": 0.86,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "emit": "r1.emit.png",
+   "cellW": 188,
+   "cellH": 215,
+   "anchorX": 94,
+   "anchorY": 200
+  },
+  "2": {
+   "file": "r2.png",
+   "emit": "r2.emit.png",
+   "cellW": 114,
+   "cellH": 129,
+   "anchorX": 57,
+   "anchorY": 120
+  },
+  "3": {
+   "file": "r3.png",
+   "emit": "r3.emit.png",
+   "cellW": 82,
+   "cellH": 93,
+   "anchorX": 41,
+   "anchorY": 86
+  },
+  "4": {
+   "file": "r4.png",
+   "emit": "r4.emit.png",
+   "cellW": 64,
+   "cellH": 73,
+   "anchorX": 32,
+   "anchorY": 67
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 13,
+   "fps": 10,
+   "impactFrame": 7
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 12,
+   "fps": 10
+  },
+  "cast": {
+   "row": 4,
+   "frames": 13,
+   "fps": 10,
+   "impactFrame": 7
+  }
+ },
+ "lights": [
+  {
+   "frame": "all",
+   "x": -0.12,
+   "y": 0.62,
+   "color": "#ffb35c",
+   "radius": 0.9,
+   "flicker": 0.3
+  }
+ ]
+}

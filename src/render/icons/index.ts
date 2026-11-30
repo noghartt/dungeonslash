@@ -23,6 +23,14 @@
  *  - Deterministic: same arguments → same pixels. No randomness, no time.
  *  - Nothing touches the DOM at import time: canvases are created on first use, so sim-free unit tests under
  *    node can import this module (and test the pure helpers at the bottom).
+ *
+ * ASSETS V2 (ADR 0036): item, relic, skill, spell and the small status / wound / mind / attribute / UI icons are
+ * taken from the v2 icon pack (src/render/v2/icons.ts, `assets/v2/icons`) when the player's art set is `v2`, the
+ * atlas is decoded and the pack has a picture of exactly the seam's size; everything else — and everything under
+ * `legacy` — is the procedural art. The rarity cue stays engine-drawn on top of either. A cached canvas keeps its
+ * IDENTITY when the art changes (the set is switched, the atlas arrives): it is REPAINTED IN PLACE and
+ * `onIconsChange` listeners are told, so whoever copied its pixels (`<Icon>` blits it into its own canvas) copies
+ * them again: `iconsVersion()` as an effect dependency, or `useIconsVersion()` of src/ui/base/icon.tsx.
  */
 import type {
   AfflictionId,
@@ -51,6 +59,9 @@ import { applyRarity } from './art/rarity';
 import { skillArt, spellArt } from './art/skills';
 import { attributeIconArt, mindIconArt, statusArt, uiIconArt, woundArt } from './art/small';
 import { treeNodeArt } from './art/tree';
+import { skillFamily } from './art/skills';
+import { v2Icon } from '../v2/icons';
+import { onArtChange } from '../v2/store';
 
 /** One inventory cell in pixels. */
 export const CELL = 24;
@@ -139,47 +150,68 @@ export interface BodyDiagramOptions {
 export function itemIcon(baseId: ItemBaseId, opts: { rarity?: Rarity; relicId?: string } = {}): HTMLCanvasElement {
   const rarity = opts.rarity ?? 'common';
   const relic = rarity === 'relic' && opts.relicId ? opts.relicId : '';
-  return cached(`item:${baseId}:${rarity}:${relic}`, () => {
-    const art = drawItemIcon(baseId, { rarity, ...(relic ? { relicId: relic } : {}) });
-    return toCanvas(applyRarity(art, rarity));
-  });
+  return cached(
+    `item:${baseId}:${rarity}:${relic}`,
+    () => v2ItemArt(baseId, relic),
+    // the cue is drawn on a copy: the pack's picture is shared by every rarity of the base
+    (art) => applyRarity(art, rarity),
+    () => applyRarity(drawItemIcon(baseId, { rarity, ...(relic ? { relicId: relic } : {}) }), rarity),
+  );
 }
+
+/**
+ * The v2 picture of an item at its inventory size — a relic's own variant when the pack has one, else its base
+ * (the relic cue is engine-drawn either way) — or undefined: draw the procedural art.
+ */
+function v2ItemArt(baseId: ItemBaseId, relicId: string): PixelBuffer | undefined {
+  const { w, h } = itemIconSize(baseId);
+  return (relicId ? v2Icon(`relic/${relicId}`, w, h) : undefined) ?? v2Icon(`item/${baseId}`, w, h);
+}
+
+/** Is this item drawn from the v2 pack right now? (Layouts that pose the legacy art by its geometry ask first.) */
+export function itemIconIsV2(baseId: ItemBaseId, relicId?: string): boolean {
+  return v2ItemArt(baseId, relicId ?? '') !== undefined;
+}
+
+const same = (art: PixelBuffer): PixelBuffer => art;
+const v2Square = (key: string, size: number) => (): PixelBuffer | undefined => v2Icon(key, size, size);
 
 /** 24×24 skill icon: square iron plate (blood-iron for enemy skills) with a pictogram of the action. */
 export function skillIcon(id: SkillId): HTMLCanvasElement {
-  return cached(`skill:${id}`, () => toCanvas(skillArt(id)));
+  // an enemy or tree skill without a picture of its own shows its family's (bite, claw, shriek, a swing…)
+  return cached(`skill:${id}`, () => v2Icon(`skill/${id}`, CELL, CELL) ?? v2Icon(`skill/${skillFamily(id)}`, CELL, CELL), same, () => skillArt(id));
 }
 
 /** 24×24 spell icon: a round seal in the spell school's colour, its sigil in the field, a pictogram in front. */
 export function spellIcon(id: SpellId): HTMLCanvasElement {
-  return cached(`spell:${id}`, () => toCanvas(spellArt(id)));
+  return cached(`spell:${id}`, v2Square(`spell/${id}`, CELL), same, () => spellArt(id));
 }
 
 export function statusIcon(id: StatusId): HTMLCanvasElement {
-  return cached(`status:${id}`, () => toCanvas(statusArt(id)));
+  return cached(`status:${id}`, v2Square(`status/${id}`, SMALL), same, () => statusArt(id));
 }
 
 export function woundIcon(id: WoundId): HTMLCanvasElement {
-  return cached(`wound:${id}`, () => toCanvas(woundArt(id)));
+  return cached(`wound:${id}`, v2Square(`wound/${id}`, SMALL), same, () => woundArt(id));
 }
 
 /** Traumas (positive / negative), afflictions and virtues share one icon family (a symbol on a category disc). */
 export function mindIcon(id: TraumaId | AfflictionId | VirtueId): HTMLCanvasElement {
-  return cached(`mind:${id}`, () => toCanvas(mindIconArt(id)));
+  return cached(`mind:${id}`, v2Square(`mind/${id}`, SMALL), same, () => mindIconArt(id));
 }
 
 export function attributeIcon(id: AttributeId): HTMLCanvasElement {
-  return cached(`attr:${id}`, () => toCanvas(attributeIconArt(id)));
+  return cached(`attr:${id}`, v2Square(`attr/${id}`, SMALL), same, () => attributeIconArt(id));
 }
 
 /** Small symbols for HUD counters and buttons. Transparent background, 1 px ink outline. */
 export function uiIcon(name: UiIconName): HTMLCanvasElement {
-  return cached(`ui:${name}`, () => toCanvas(uiIconArt(name)));
+  return cached(`ui:${name}`, v2Square(`ui/${name}`, SMALL), same, () => uiIconArt(name));
 }
 
 /** A passive tree node: 12 px small, 20 px notable / start, 28 px keystone (GDD §8). */
 export function treeNodeIcon(node: TreeNodeDef, state: TreeNodeState): HTMLCanvasElement {
-  return cached(`tree:${node.id}:${node.kind}:${state}`, () => toCanvas(treeNodeArt(node, state, treeNodeSize(node.kind))));
+  return cached(`tree:${node.id}:${node.kind}:${state}`, none, same, () => treeNodeArt(node, state, treeNodeSize(node.kind)));
 }
 
 /**
@@ -243,6 +275,21 @@ export function setIconCanvasFactory(factory: ((w: number, h: number) => HTMLCan
   canvasFactory = factory;
   cache.clear();
   bodyCache.clear();
+}
+
+/**
+ * A number that changes whenever the art changed (the art set was switched, images of the v2 pack arrived) and
+ * cached icon canvases may have been repainted in place: put it in the dependencies of whatever copies an icon's
+ * pixels or picks an icon by the art in use.
+ */
+export function iconsVersion(): number {
+  return version;
+}
+
+/** Call `fn` (in a microtask) after the art changed and the cached canvases were repainted. Returns the unsubscribe. */
+export function onIconsChange(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
 }
 
 // ===============================================================================================================
@@ -314,19 +361,75 @@ function eyeLook(body: Body, eye: EyeId): EyeLookId {
  * Icon canvases: a finite set (items × rarities × relics, skills, spells, small icons, tree nodes), kept for the
  * session. Body diagrams depend on the hero's state and size, so they live in a small LRU of their own.
  */
-const cache = new Map<string, HTMLCanvasElement>();
+interface Entry {
+  canvas: HTMLCanvasElement;
+  /** the pack's picture this canvas shows (undefined: the procedural art) */
+  from: PixelBuffer | undefined;
+  v2: () => PixelBuffer | undefined;
+  finish: (art: PixelBuffer) => PixelBuffer;
+  legacy: () => PixelBuffer;
+}
+
+const cache = new Map<string, Entry>();
 const bodyCache = new Map<string, HTMLCanvasElement>();
 const BODY_CACHE_LIMIT = 48;
 let canvasFactory: ((w: number, h: number) => HTMLCanvasElement) | null = null;
+let version = 0;
+const listeners = new Set<() => void>();
+const none = (): undefined => undefined;
 
-function cached(key: string, make: () => HTMLCanvasElement): HTMLCanvasElement {
-  let canvas = cache.get(key);
-  if (!canvas) {
-    canvas = make();
-    cache.set(key, canvas);
+/**
+ * The canvas of `key`: the pack's picture (`v2`, finished by `finish`) when there is one right now, else the
+ * procedural `legacy` art. Made once; `refresh` repaints it when its source changes.
+ */
+function cached(key: string, v2: () => PixelBuffer | undefined, finish: (art: PixelBuffer) => PixelBuffer, legacy: () => PixelBuffer): HTMLCanvasElement {
+  let entry = cache.get(key);
+  if (!entry) {
+    const from = v2();
+    entry = { canvas: toCanvas(from ? finish(from) : legacy()), from, v2, finish, legacy };
+    cache.set(key, entry);
   }
-  return canvas;
+  return entry.canvas;
 }
+
+/**
+ * The art changed (src/render/v2/store): every cached canvas whose source is no longer the one it shows is
+ * repainted IN PLACE — the canvases are shared and held by components, their identity is the contract. The
+ * listeners are told in a microtask, once per burst, after every other cache that repaints in place on the same
+ * change (the equipment tab's, a portrait's) had its turn: whoever copies pixels then copies the new ones.
+ */
+function refresh(): void {
+  for (const entry of cache.values()) {
+    const from = entry.v2();
+    if (from === entry.from) continue;
+    try {
+      const art = from ? entry.finish(from) : entry.legacy();
+      // a picture of another size cannot be shown by this canvas (the seam's sizes are fixed): keep what it shows
+      if (art.w !== entry.canvas.width || art.h !== entry.canvas.height) continue;
+      paint(entry.canvas, art, true);
+      entry.from = from;
+    } catch {
+      /* one icon that cannot be drawn must not stop the others */
+    }
+  }
+  version += 1;
+  if (announcing) return;
+  announcing = true;
+  queueMicrotask(() => {
+    announcing = false;
+    for (const fn of [...listeners]) {
+      try {
+        fn();
+      } catch {
+        /* a listener that throws must not stop the others */
+      }
+    }
+  });
+}
+
+let announcing = false;
+
+onArtChange(refresh);
 
 function createCanvas(w: number, h: number): HTMLCanvasElement {
   if (canvasFactory) return canvasFactory(w, h);
@@ -336,22 +439,30 @@ function createCanvas(w: number, h: number): HTMLCanvasElement {
   return canvas;
 }
 
-type Ctx = Pick<CanvasRenderingContext2D, 'fillRect' | 'fillStyle'> & Partial<Pick<CanvasRenderingContext2D, 'putImageData'>>;
+type Ctx = Pick<CanvasRenderingContext2D, 'fillRect' | 'fillStyle'> & Partial<Pick<CanvasRenderingContext2D, 'putImageData' | 'clearRect'>>;
 
-/**
- * A finished PixelBuffer as a canvas. Browsers get one putImageData; contexts without it (the node test fake)
- * get run-length fillRects of the same pixels, so both paths paint identical colours.
- */
+/** A finished PixelBuffer as a new canvas. */
 function toCanvas(buf: PixelBuffer): HTMLCanvasElement {
   const canvas = createCanvas(buf.w, buf.h);
+  paint(canvas, buf, false);
+  return canvas;
+}
+
+/**
+ * Write a PixelBuffer onto a canvas of its size. Browsers get one putImageData (which replaces every pixel);
+ * contexts without it (the node test fake) get run-length fillRects of the same pixels over a cleared canvas, so
+ * both paths paint identical colours.
+ */
+function paint(canvas: HTMLCanvasElement, buf: PixelBuffer, again: boolean): void {
   const g = canvas.getContext('2d') as Ctx | null;
   if (!g) throw new Error('icons: Canvas2D is not available');
   if (typeof g.putImageData === 'function' && typeof ImageData !== 'undefined') {
     const bytes = new Uint8ClampedArray(buf.w * buf.h * 4);
     bytes.set(new Uint8Array(buf.data.buffer, buf.data.byteOffset, buf.w * buf.h * 4));
     g.putImageData(new ImageData(bytes, buf.w, buf.h), 0, 0);
-    return canvas;
+    return;
   }
+  if (again) g.clearRect?.(0, 0, buf.w, buf.h);
   for (let y = 0; y < buf.h; y++) {
     let x = 0;
     while (x < buf.w) {
@@ -365,5 +476,4 @@ function toCanvas(buf: PixelBuffer): HTMLCanvasElement {
       x += run;
     }
   }
-  return canvas;
 }

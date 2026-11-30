@@ -1,0 +1,63 @@
+{
+ "id": "body_headbutt",
+ "hand": "both",
+ "corner": "top-center",
+ "out": "assets/v2/viewmodels/body_headbutt",
+ "deckLift": false,
+ "indexed": true,
+ "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/layers",
+ "clips": {
+  "idle": {
+   "seq": [
+    {
+     "f": 0
+    }
+   ],
+   "fps": 1,
+   "loop": true,
+   "frames": [
+    "body_headbutt__brow.png"
+   ]
+  },
+  "headbutt": {
+   "seq": [
+    {
+     "f": 0,
+     "dy": -140
+    },
+    {
+     "f": 0,
+     "dy": -50
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0,
+     "dy": 4
+    },
+    {
+     "f": 0,
+     "dy": -12
+    },
+    {
+     "f": 0,
+     "dy": -40
+    },
+    {
+     "f": 0,
+     "dy": -90
+    },
+    {
+     "f": 0,
+     "hide": true
+    }
+   ],
+   "fps": 10,
+   "impactFrame": 2,
+   "frames": [
+    "body_headbutt__brow.png"
+   ]
+  }
+ }
+}

@@ -47,6 +47,12 @@ export interface V2RankSheet {
   cellH: number;
   anchorX: number;
   anchorY: number;
+  /**
+   * Distance (world units) the sheet is authored for, when it is not the rank's `RANK_DIST`: a size-2 boss stands
+   * at 2.0 at rank 1 (the registry's `fpEnemyDistance`), the hero's summoned ally close in front of the camera.
+   * The cel's `pxPerUnit` is `FP_FOCAL / dist`, so it is drawn 1:1 where it stands.
+   */
+  dist?: number;
 }
 
 /**

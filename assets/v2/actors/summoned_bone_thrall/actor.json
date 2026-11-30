@@ -1,0 +1,72 @@
+{
+ "id": "summoned_bone_thrall",
+ "heightUnits": 0.85,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "emit": "r1.emit.png",
+   "cellW": 270,
+   "cellH": 244,
+   "anchorX": 135,
+   "anchorY": 237
+  },
+  "2": {
+   "file": "r2.png",
+   "emit": "r2.emit.png",
+   "cellW": 162,
+   "cellH": 148,
+   "anchorX": 81,
+   "anchorY": 143
+  },
+  "3": {
+   "file": "r3.png",
+   "emit": "r3.emit.png",
+   "cellW": 116,
+   "cellH": 106,
+   "anchorX": 58,
+   "anchorY": 102
+  },
+  "4": {
+   "file": "r4.png",
+   "emit": "r4.emit.png",
+   "cellW": 90,
+   "cellH": 83,
+   "anchorX": 45,
+   "anchorY": 80
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 12,
+   "fps": 10,
+   "impactFrame": 6
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 12,
+   "fps": 10
+  }
+ },
+ "lights": [
+  {
+   "frame": "all",
+   "x": 0.0,
+   "y": 0.72,
+   "color": "#ab72b4",
+   "radius": 0.4,
+   "flicker": 0.2
+  }
+ ]
+}

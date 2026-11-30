@@ -14,6 +14,7 @@ import { cathedralTex, ossuaryTex } from '../../fp/scenes/assets';
 import { PRISTINE, enemyClip, enemyFace, enemyGib, enemySprite, type EnemyPose } from './actors';
 import { BATTLE_DECK_TOP, ROOM_HORIZON, gameFrame } from './frame';
 import { heroClip, heroLookOf, heroView, type HeroAction } from './hero';
+import { v2HeroModelIds } from './v2-hands';
 import { placeFog, stagePlace, type PlaceSpec } from './place';
 import { loadV2Images, v2Pending } from '../../v2/loader';
 import { packFiles } from '../../v2/pack';
@@ -52,9 +53,11 @@ export function dungeonName(d: DungeonId): string {
  * the loading screen waits for (the art changes once, when all of it is there). Empty under the legacy set, when
  * the pack has nothing for the level, when it is decoded already, and wherever images cannot be decoded (Node).
  */
-export function artWarmSteps(dungeon: DungeonId, depth: number): WarmStep[] {
+export function artWarmSteps(dungeon: DungeonId, depth: number, hero?: Hero | null): WarmStep[] {
   if (!v2Active()) return [];
-  const need = packFiles(v2Pack(), { dungeon, creatures: creaturesOf(dungeon, depth) });
+  // the hero's own view models only (given a hero): one sheet per weapon is too much to decode for every hero
+  const viewmodels = hero !== undefined ? (hero ? v2HeroModelIds(heroLookOf(hero).ap) : []) : undefined;
+  const need = packFiles(v2Pack(), { dungeon, creatures: creaturesOf(dungeon, depth), ...(viewmodels ? { viewmodels } : {}) });
   if (v2Pending(need) === 0) return [];
   return [{ label: `Unrolling the canvases of ${NAMES[dungeon]}`, later: 0, run: () => undefined, wait: () => loadV2Images(need) }];
 }
@@ -72,7 +75,10 @@ export function celTime(clip: { ms: number; frames: number }, f: number): number
 
 const pretty = (id: string): string => id.replace(/_/g, ' ');
 
-/** The creatures a level of a dungeon can field: its roster, its elites, the level's boss, and what a room may hide. */
+/**
+ * The creatures a level of a dungeon can field: its roster, its elites, the level's boss, what a room may hide, and
+ * the hero's own summoned thrall.
+ */
 export function creaturesOf(dungeon: DungeonId, depth: number): string[] {
   const out = new Set<string>();
   try {
@@ -84,6 +90,8 @@ export function creaturesOf(dungeon: DungeonId, depth: number): string[] {
     /* an unknown dungeon has nothing to warm */
   }
   out.add('mimic');
+  // the skeleton the bone_thrall spell (a scroll any hero may read) raises at the hero's side
+  out.add('summoned_bone_thrall');
   return [...out];
 }
 

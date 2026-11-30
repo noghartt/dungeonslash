@@ -1,0 +1,267 @@
+{
+ "id": "bleeding_saint",
+ "class": "actor",
+ "heightUnits": 1.85,
+ "date": "2026-11-30",
+ "worker": "enemies-cathedral",
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still; Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py; idle and hit rows made in code from the still where the pack says \"synth\".",
+ "still": {
+  "file": "still.png",
+  "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/skeleton_soldier/still.png (slice sprite)"
+  ],
+  "takes": [
+   "bleeding_saint_a.png (chosen)",
+   "bleeding_saint_b.png"
+  ],
+  "raw": "local/assets-v2/enemies-cathedral/stills/bleeding_saint/",
+  "cdn_url": "https://v3b.fal.media/files/b/0ab4903e/5RGRujaOZXntse1QfYtXm_still.png",
+  "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) for every image. Save each final PNG in THIS working directory with the exact filename given. Do not edit or create any other files.\n\nAttached:\n- style-anchor-ossuary.jpg is our own game's style anchor (a first-person battle frame in another dungeon of the same game). Use it for STYLE ONLY (pixel scale and cluster style, restrained grim palette, mood). Do not copy its composition, background, characters or lighting darkness.\n- slice-sprite.png is one of our own finished enemy sprites of the same game on green (a skeleton soldier). Match its pixel-art rendering, pixel size, outline, level of detail, value range and the framing on the green square (centred, feet near the bottom, generous margins). Do not copy its character.\n\nThis enemy belongs to the CRIMSON CATHEDRAL, a desecrated gothic cathedral: crimson velvet and cloth, old gold and brass, tallow wax and candle drips, incense smoke, stained glass; sacred and profane, grim and macabre, not gory.\n\nMake TWO different takes of the same asset (vary the design details and pose slightly, same framing and style): save them as bleeding_saint_a.png and bleeding_saint_b.png.\n\nASSET: a boss, THE BLEEDING SAINT: a tall, narrow, gilded gothic RELIQUARY SHRINE standing on the floor (a plinth with small carved panels, two slender clustered pillars, a pointed gothic arch on top with crockets and a small gold eye finial at its apex, a backing of deep crimson velvet inside), and in it a SAINT: a pale gaunt woman pinned upright inside the shrine, her ARMS SPREAD wide with her hands held to the two pillars by iron spikes, her bare feet hovering above the plinth; a CROWN OF THORNS on long dark hair, a HALO of GOLDEN FIRE behind her head (bright gold-orange flames in a ring: the brightest light of the image), her eyes downcast with dark red tear-stains running down the cheeks; a torn white shift stained deep red from the waist down; on her chest a GLOWING ember-red heart pierced by three thin silver swords (Our Lady of Sorrows); and a THIRD ARM of black thorny briar and bone grown out of her left side, curling outward with long thorn claws. The shrine is about twice as tall as a man and the saint fills its middle. Chunky readable silhouette: the pointed arch, the spread arms, the halo and the thorn arm clearly readable. Old gold, crimson velvet, pale skin, black thorns.\n\nFRAMING (important, the image is the first frame of an animation): PORTRAIT 1024x1536. The whole subject is centred horizontally and fills about 84-88% of the image height, its base about 6% above the bottom edge, with an empty green margin above it and on both sides. Straight front view facing the viewer, camera at the height of her chest, no perspective tilt, symmetric.\n\nPIXEL SCALE: drawn on a coarse grid of art pixels (each art pixel about 3-4 screen pixels square, the whole subject about 340-360 art pixels tall), upscaled nearest-neighbour: crisp square pixels of ONE size, hand-placed clusters, a 1-pixel dark outline around the silhouette, no anti-aliasing, no blur, no gradients.\n\nVALUES (important): this is an in-world sprite the game engine lights itself, so draw it ALBEDO-LIKE: evenly readable form light in mid values (not sunk in darkness, no deep black shadows over the body), a soft warm candle-gold key light from the upper front-left and a thin cold violet rim light on the right edge. GRIM, not storybook: muted, desaturated, dirty colours (the crimson is a deep, dusty, old-blood crimson, the gold is tarnished old gold); grime, wax, soot, rust and dark red stains; no cheerful saturated colours, no clean shapes. Grim not gore: no fresh blood, no open wounds, no guts.\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\nNOTE: the VALUES section above overrides the \"very dark value plan\" of the shared style paragraph (that one is written for full scenes; this is a sprite the engine lights).\n",
+  "usd": 0
+ },
+ "clips": {
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d46-6863-7a00-af57-bfbe66e08f1c",
+   "date": "2026-11-30T13:25:18",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab4903e/5RGRujaOZXntse1QfYtXm_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The saint in the reliquary shrine attacks the viewer, who stands right in front of her. The shrine does not move. Anticipation: the third arm of black thorns at her side draws back and coils up beside her, her head lifts, the fiery halo flaring, and holds for a moment. Strike: very fast, the long thorn arm lashes out forward at the camera, its thorn claws reaching toward the viewer. Recovery: the thorn arm slowly curls back to her side into the starting pose. No other effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49067/O-zqwyEX6Jk3b9RiXioTO_CdGtKHmu.mp4",
+   "seed": 2116797661,
+   "raw": "local/assets-v2/enemies-cathedral/bleeding_saint/clips/attack/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "cast": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d46-6c44-7432-bf3a-a7df0ac16e4e",
+   "date": "2026-11-30T13:25:19",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab4903e/5RGRujaOZXntse1QfYtXm_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The saint in the reliquary shrine casts a miracle at the viewer. The shrine does not move; her hands stay pinned to the pillars. She lifts her head and looks up, the halo of golden fire behind her head blazes brighter and larger, the glowing heart on her chest pulses brightly, and she holds it; then she lowers her gaze to the viewer and the halo and heart slowly calm back to the starting glow. No other particles or effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49067/B8QGrkvXpKhZLVyTHY2K3_LF4FKoF4.mp4",
+   "seed": 1875589112,
+   "raw": "local/assets-v2/enemies-cathedral/bleeding_saint/clips/cast/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d46-7055-74b0-8ea0-624f80957983",
+   "date": "2026-11-30T13:25:20",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab4903e/5RGRujaOZXntse1QfYtXm_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The saint in the reliquary shrine dies. The shrine stays standing and does not fall. First she shudders; then the halo of golden fire flickers and goes out, the glow of her heart fades, her head drops onto her chest, her body sags limp from the pinned hands and the thorn arm crumbles and hangs down. It ends with her hanging still and lifeless in the dark shrine. No blood, no particles, no splashes, no flashes, no slash trails, no speed lines, no added effects. It stays at the same distance from the camera and does not come closer.",
+   "video": "https://v3b.fal.media/files/b/0ab49067/nF6eayRF9W7yxenFygmj1_MD13zk0x.mp4",
+   "seed": 496143029,
+   "raw": "local/assets-v2/enemies-cathedral/bleeding_saint/clips/dying/video.mp4",
+   "params": {
+    "audio": false
+   }
+  }
+ },
+ "repairs": [],
+ "usd_total": 0.45,
+ "pack": {
+  "root": "local/assets-v2/enemies-cathedral/bleeding_saint",
+  "canvas": 1536,
+  "still": "still.png",
+  "fit": true,
+  "dist": {
+   "1": 2.0
+  },
+  "rankDistances": {
+   "1": 2.0
+  },
+  "footY": 1337,
+  "anchorX": 767,
+  "headY": 149,
+  "headBox": [
+   640,
+   300,
+   900,
+   560
+  ],
+  "palette": {
+   "size": 40
+  },
+  "glows": [
+   {
+    "minL": 0.62,
+    "minC": 0.1,
+    "blobL": 0.65,
+    "blobC": 0.12,
+    "maxBlob": 60000,
+    "colors": [
+     "ff7a36",
+     "ffb35c"
+    ],
+    "box": [
+     650,
+     300,
+     885,
+     540
+    ]
+   },
+   {
+    "minL": 0.62,
+    "minC": 0.1,
+    "blobL": 0.65,
+    "blobC": 0.12,
+    "maxBlob": 60000,
+    "colors": [
+     "ff7a36",
+     "ffb35c"
+    ],
+    "box": [
+     740,
+     560,
+     810,
+     650
+    ]
+   },
+   {
+    "minL": 0.62,
+    "minC": 0.1,
+    "blobL": 0.65,
+    "blobC": 0.12,
+    "maxBlob": 60000,
+    "colors": [
+     "ff7a36",
+     "ffb35c"
+    ],
+    "box": [
+     580,
+     985,
+     665,
+     1085
+    ]
+   },
+   {
+    "minL": 0.62,
+    "minC": 0.1,
+    "blobL": 0.65,
+    "blobC": 0.12,
+    "maxBlob": 60000,
+    "colors": [
+     "ff7a36",
+     "ffb35c"
+    ],
+    "box": [
+     865,
+     985,
+     945,
+     1085
+    ]
+   }
+  ],
+  "lights": [
+   {
+    "frame": "all",
+    "x": 0.0,
+    "y": 1.25,
+    "color": "#ffb35c",
+    "radius": 1.4,
+    "flicker": 0.3
+   }
+  ],
+  "clips": {
+   "idle": {
+    "synth": "shimmer",
+    "frames": 6,
+    "fps": 8,
+    "loop": true,
+    "colors": [
+     "ff7a36",
+     "ffb35c",
+     "fff0a8",
+     "ffb35c"
+    ],
+    "speed": 1
+   },
+   "attack": {
+    "frames": "clips/attack/frames",
+    "pick": [
+     0,
+     15,
+     27,
+     36,
+     45,
+     48,
+     51,
+     54,
+     60,
+     66,
+     75,
+     87
+    ],
+    "fps": 10,
+    "impactFrame": 6,
+    "align": "hold"
+   },
+   "hit": {
+    "synth": "flinch",
+    "frames": 4,
+    "fps": 10,
+    "lean": 0.012,
+    "squash": 0.008,
+    "flash": "f5efda"
+   },
+   "cast": {
+    "frames": "clips/cast/frames",
+    "pick": [
+     0,
+     15,
+     27,
+     39,
+     51,
+     57,
+     51,
+     39,
+     27,
+     12
+    ],
+    "fps": 10,
+    "impactFrame": 5,
+    "align": "hold",
+    "glowBox": [
+     450,
+     100,
+     1090,
+     1150
+    ]
+   },
+   "dying": {
+    "frames": "clips/dying/frames",
+    "pick": [
+     0,
+     12,
+     24,
+     33,
+     39,
+     45,
+     48,
+     51,
+     54,
+     60,
+     72,
+     87
+    ],
+    "fps": 10,
+    "align": "hold",
+    "glowUntil": 5
+   }
+  }
+ }
+}

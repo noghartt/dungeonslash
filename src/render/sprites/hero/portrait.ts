@@ -18,6 +18,7 @@ import type { ItemBaseId, OriginId } from '../../../data/ids';
 import type { EyeVisual, HeroLook } from '../types';
 import { chestLook, textured, type ChestLook } from './armor';
 import { HAIR } from './heads';
+import { v2SkinImage } from '../../v2/icons';
 
 const S = PAL.stone;
 const R = PAL.rust;
@@ -33,8 +34,17 @@ export type PortraitSize = 32 | 48 | 64;
 
 export interface PortraitOptions {
   size?: PortraitSize;
-  /** a 2 px iron frame with gold rivets (default false: the UI frames it) */
+  /**
+   * a 2 px iron frame with gold rivets (default false: the UI frames it). Assets v2 (ADR 0036): while the v2 set
+   * is chosen and the pack has `portrait-frame-<size>` (assets/v2/ui), that frame is laid over the bust instead —
+   * the bust itself stays the hero's own (origin, headwear, eyes, blood: what the frame must not hide).
+   */
   frame?: boolean;
+}
+
+/** The pack's portrait frame for a size, when it is in effect right now. */
+function v2Frame(size: number): PixelBuffer | undefined {
+  return v2SkinImage(`portrait-frame-${size}`, size, size);
 }
 
 type Wear = 'tricorn' | 'mask' | 'slouch' | 'hoodViolet' | 'hoodLeather' | 'sallet' | 'greathelm' | 'plague' | 'crown';
@@ -75,7 +85,8 @@ function portraitKey(look: HeroLook, size: number, frame: boolean): string {
     c.mind ?? 'steady',
     c.gore ?? 'full',
     size,
-    frame,
+    // the frame's art: a portrait framed by the pack is another picture than one framed in iron
+    frame ? (v2Frame(size) ? 'v2' : true) : false,
   ]);
 }
 
@@ -275,7 +286,9 @@ function drawPortrait(look: HeroLook, size: number, frame: boolean): PixelBuffer
   const out = background(size, c.mind);
   if (c.mind === 'afflicted') afflictedGlow(out, framed);
   out.blit(framed, 0, 0);
-  if (frame) ironFrame(out);
+  const painted = frame ? v2Frame(size) : undefined;
+  if (painted) out.blit(painted, 0, 0);
+  else if (frame) ironFrame(out);
   return out;
 }
 

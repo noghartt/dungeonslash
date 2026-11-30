@@ -1,0 +1,15 @@
+{
+  "id": "body_headbutt",
+  "hand": "both",
+  "corner": "top-center",
+  "file": "sheet.png",
+  "frameW": 640,
+  "frameH": 138,
+  "offsetX": 0,
+  "offsetY": 0,
+  "clips": {
+    "idle": {"row": 0, "frames": 1, "fps": 1, "loop": true},
+    "headbutt": {"row": 1, "frames": 8, "fps": 10, "impactFrame": 2}
+  },
+  "deckLift": false
+}
