@@ -9,7 +9,7 @@
  "prompt_text": "An error buzz for a denied action: a low two-note descending square-wave buzz.",
  "style_suffix": "Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
  "family": "ui",
- "gain": 0.338,
+ "gain": 0.306,
  "loop": false,
  "why": "all candidates kept",
  "note": null,
@@ -71,5 +71,11 @@
    "dither": false
   }
  },
- "credits_total": 21
+ "credits_total": 21,
+ "gain_from": {
+  "family_base": 0.33,
+  "level_db": -9.6,
+  "family_median_db": -10.2,
+  "correction_db": -0.65
+ }
 }

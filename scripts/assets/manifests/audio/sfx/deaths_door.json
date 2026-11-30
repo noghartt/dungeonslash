@@ -9,7 +9,7 @@
  "prompt_text": "A deep church bell tolls once, ringing out over two slow, heavy heartbeats.",
  "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
  "family": "sting",
- "gain": 0.806,
+ "gain": 0.737,
  "loop": false,
  "why": "v3 gave either the heartbeats (takes 1-4, first prompt) or the bell (takes 5-8, second prompt), never both: each kept file layers a heartbeat take with a bell take entering on the second beat at -3 dB (the synth design: two thuds then a bell)",
  "note": "re-rolled takes 5-8: takes 1-4 (two heartbeats, then a bell) had the heartbeats but no bell",
@@ -149,5 +149,11 @@
    "dither": false
   }
  },
- "credits_total": 224
+ "credits_total": 224,
+ "gain_from": {
+  "family_base": 0.75,
+  "level_db": -11.1,
+  "family_median_db": -11.2,
+  "correction_db": -0.15
+ }
 }

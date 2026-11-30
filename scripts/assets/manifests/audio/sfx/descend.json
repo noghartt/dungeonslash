@@ -9,7 +9,7 @@
  "prompt_text": "Descending deeper into a dungeon: low descending tones over a grinding stone rumble.",
  "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
  "family": "sting",
- "gain": 0.917,
+ "gain": 0.837,
  "loop": false,
  "why": "the most consistent takes of the set",
  "note": null,
@@ -80,5 +80,11 @@
    "dither": false
   }
  },
- "credits_total": 68
+ "credits_total": 68,
+ "gain_from": {
+  "family_base": 0.75,
+  "level_db": -12.2,
+  "family_median_db": -11.2,
+  "correction_db": 0.95
+ }
 }

@@ -9,7 +9,7 @@
  "prompt_text": "Turning an item over in a backpack: a quick leather scrape and a soft click.",
  "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
  "family": "foley",
- "gain": 0.993,
+ "gain": 0.517,
  "loop": false,
  "why": "the most consistent takes of the set",
  "note": null,
@@ -80,5 +80,11 @@
    "dither": false
   }
  },
- "credits_total": 24
+ "credits_total": 24,
+ "gain_from": {
+  "family_base": 0.6,
+  "level_db": -13.9,
+  "family_median_db": -15.2,
+  "correction_db": -1.3
+ }
 }

@@ -9,7 +9,7 @@
  "prompt_text": "A holy light spell: a radiant shimmering chime with a soft sacred choir swell.",
  "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
  "family": "spell",
- "gain": 0.549,
+ "gain": 0.635,
  "loop": false,
  "why": "the most consistent takes of the set",
  "note": null,
@@ -80,5 +80,11 @@
    "dither": false
   }
  },
- "credits_total": 60
+ "credits_total": 60,
+ "gain_from": {
+  "family_base": 0.8,
+  "level_db": -7.8,
+  "family_median_db": -11.4,
+  "correction_db": -2.0
+ }
 }

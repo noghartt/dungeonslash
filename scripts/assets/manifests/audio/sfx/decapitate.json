@@ -9,7 +9,7 @@
  "prompt_text": "A sword swing whoosh, then a wet chop through flesh and bone, then a dull thud on the floor.",
  "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
  "family": "front",
- "gain": 1.0,
+ "gain": 0.799,
  "loop": false,
  "why": "takes 1-4 are one short chop; 5-8 (re-rolled prompt: swing, chop, thud) carry the sequence",
  "note": "re-rolled takes 5-8: takes 1-4 were one short chop",
@@ -116,5 +116,11 @@
    "dither": false
   }
  },
- "credits_total": 112
+ "credits_total": 112,
+ "gain_from": {
+  "family_base": 1.0,
+  "level_db": -11.7,
+  "family_median_db": -13.7,
+  "correction_db": -1.95
+ }
 }

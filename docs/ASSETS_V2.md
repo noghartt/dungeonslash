@@ -444,7 +444,7 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
   not in the loop is code working ON the palette (a pixel steps along its own ramp, rows of the painting shift by
   whole pixels): `src/render/env/v2/fx.ts`. Gallery: `gallery.html#v2`, entries `scene_*`.
 
-## 6. Audio generation (ElevenLabs; pipeline `scripts/assets/audio`, pack `assets/v2/audio`)
+## 7. Audio generation (ElevenLabs; pipeline `scripts/assets/audio`, pack `assets/v2/audio`; contract §6)
 
 The audio v2 set (generated OST + SFX, the synth stays the per-id fallback) is made with the ElevenLabs API through
 the `elevenlabs` CLI. Every paid call goes through **`scripts/assets/eleven.py run --tag music|sfx --asset <id>
@@ -491,8 +491,9 @@ from `nix shell nixpkgs#ffmpeg` (found automatically). Raw downloads, alternates
    measured on the decoded file.
 
 **Pack**: `build_pack.py` copies the picks to `assets/v2/audio` (`music/<track>.ogg`, `sfx/<id>/1..3.ogg`), writes
-`audio.json` (music `gain` 1; SFX `gain` per id from the loudest 100 ms of its takes against a family target:
-combat −10, voices −11, spells and stings −13, foley −14, UI −19, hover −23 dB; never above 1) and the provenance
+`audio.json` (music `gain` 1; SFX `gain` per id = its family's base — the synth's premaster tiers for files
+peaked at −1 dBFS: hover 0.22, UI 0.33, foley 0.6, stings 0.75, spells 0.8, voices 0.85, combat/gore 1 — times a
+loudness correction of at most ±2 dB from its loudest 100 ms against the family median, never above 1) and the provenance
 manifests `scripts/assets/manifests/audio/{music,sfx}/<id>.json` (prompts, model, seeds, request and song ids,
 credits, every take kept or rejected and why, processing). `check_pack.py` checks the pack against the contract
 (ids, files, codec, channels, loudness, peaks, lead-in, seams on the decoded files). `review.py` writes the

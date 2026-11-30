@@ -9,7 +9,7 @@
  "prompt_text": "A torch bursting into flame: a whoosh of fire catching, with crackles.",
  "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
  "family": "foley",
- "gain": 0.736,
+ "gain": 0.477,
  "loop": false,
  "why": "the most consistent takes of the set",
  "note": null,
@@ -80,5 +80,11 @@
    "dither": false
   }
  },
- "credits_total": 44
+ "credits_total": 44,
+ "gain_from": {
+  "family_base": 0.6,
+  "level_db": -11.3,
+  "family_median_db": -15.2,
+  "correction_db": -2.0
+ }
 }

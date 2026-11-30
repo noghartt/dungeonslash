@@ -9,7 +9,7 @@
  "prompt_text": "A level-up jingle: a short rising arpeggio fanfare.",
  "style_suffix": "Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
  "family": "sting",
- "gain": 0.801,
+ "gain": 0.737,
  "loop": false,
  "why": "the most consistent takes of the set",
  "note": null,
@@ -80,5 +80,11 @@
    "dither": false
   }
  },
- "credits_total": 60
+ "credits_total": 60,
+ "gain_from": {
+  "family_base": 0.75,
+  "level_db": -11.1,
+  "family_median_db": -11.2,
+  "correction_db": -0.15
+ }
 }

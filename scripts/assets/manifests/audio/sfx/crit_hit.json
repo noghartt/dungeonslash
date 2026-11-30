@@ -9,7 +9,7 @@
  "prompt_text": "A brutal critical hit: a heavy slash impact, a bone crack and a wet splatter.",
  "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
  "family": "front",
- "gain": 1.0,
+ "gain": 0.837,
  "loop": false,
  "why": "the most consistent takes of the set",
  "note": null,
@@ -80,5 +80,11 @@
    "dither": false
   }
  },
- "credits_total": 36
+ "credits_total": 36,
+ "gain_from": {
+  "family_base": 1.0,
+  "level_db": -12.1,
+  "family_median_db": -13.7,
+  "correction_db": -1.55
+ }
 }

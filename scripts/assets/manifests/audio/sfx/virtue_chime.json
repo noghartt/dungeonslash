@@ -9,7 +9,7 @@
  "prompt_text": "A heroic resolve chime: a bright rising chime with a bell, uplifting.",
  "style_suffix": "Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
  "family": "sting",
- "gain": 0.758,
+ "gain": 0.696,
  "loop": false,
  "why": "the most consistent takes of the set",
  "note": null,
@@ -80,5 +80,11 @@
    "dither": false
   }
  },
- "credits_total": 56
+ "credits_total": 56,
+ "gain_from": {
+  "family_base": 0.75,
+  "level_db": -10.6,
+  "family_median_db": -11.2,
+  "correction_db": -0.65
+ }
 }

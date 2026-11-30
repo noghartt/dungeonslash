@@ -80,5 +80,11 @@
    "dither": false
   }
  },
- "credits_total": 40
+ "credits_total": 40,
+ "gain_from": {
+  "family_base": 0.85,
+  "level_db": -19.0,
+  "family_median_db": -12.6,
+  "correction_db": 2.0
+ }
 }
