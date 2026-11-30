@@ -15,7 +15,8 @@ import { computeStats } from '../../sim/stats';
 import { describeSpell } from '../../sim/combat';
 import type { Hero, InstanceId, ItemInstance } from '../../sim/types';
 import { activeShop, compareHeld } from './feedback';
-import { inputKind } from '../base';
+import { LinkedText, Term, inputKind } from '../base';
+import { attrTermId, rarityTermId } from '../../data/glossary';
 import { sellPrice } from '../../sim/village';
 import { KIND_LABELS, SLOT_LABELS } from './labels';
 import { FleaTooltipLine } from './flea';
@@ -60,7 +61,9 @@ function Lines({ lines, cls }: { lines: string[]; cls?: string }) {
   return (
     <div class={`inv-tip__lines ${cls ?? ''}`}>
       {lines.map((l, i) => (
-        <div key={i}>{l}</div>
+        <div key={i}>
+          <LinkedText text={l} />
+        </div>
       ))}
     </div>
   );
@@ -164,7 +167,8 @@ function ItemCard({ item, hero, price, caption, warning, sells = null, flea = fa
       {caption && <div class="inv-tip__caption">{caption}</div>}
       <div class={`inv-tip__name inv-rarity--${item.rarity}`}>{name}</div>
       <div class="inv-tip__sub">
-        {subtitle(item)}
+        <Term id={rarityTermId(item.rarity)} class="ds-term--quiet" label={RARITY_NAMES[item.rarity]} />
+        {subtitle(item).slice(RARITY_NAMES[item.rarity].length)}
         {name !== base.name ? ` · ${base.name}` : ''}
       </div>
       {warning && (
@@ -176,10 +180,14 @@ function ItemCard({ item, hero, price, caption, warning, sells = null, flea = fa
       <DurabilityBlock item={item} />
       {spell && (
         <div class="inv-tip__lines inv-tip__spell" data-testid="item-tooltip-spell">
-          {spell.summary && <div class="inv-tip__spell-summary">{spell.summary}</div>}
+          {spell.summary && (
+            <div class="inv-tip__spell-summary">
+              <LinkedText text={spell.summary} />
+            </div>
+          )}
           {spell.lines.map((l, i) => (
             <div key={i} class={`inv-tip__spell-${l.kind} ${l.met === false ? 'inv-unmet' : ''}`} data-met={l.met === undefined ? undefined : String(l.met)}>
-              {l.text}
+              <LinkedText text={l.text} />
             </div>
           ))}
         </div>
@@ -196,7 +204,9 @@ function ItemCard({ item, hero, price, caption, warning, sells = null, flea = fa
                   {AFFIX_TYPE[def.type]}
                   {a.tier}
                 </span>
-                <span>{affixModifiers(a).map(formatModifier).join('; ')}</span>
+                <span>
+                  <LinkedText text={affixModifiers(a).map(formatModifier).join('; ')} />
+                </span>
               </div>
             );
           })}
@@ -209,17 +219,20 @@ function ItemCard({ item, hero, price, caption, warning, sells = null, flea = fa
       {tags.length > 0 && (
         <div class="inv-tip__tags">
           {tags.map((t) => (
-            <span key={t} class={`inv-tag inv-tag--${t}`}>
+            <Term key={t} id="tags" class={`ds-term--quiet inv-tag inv-tag--${t}`}>
               {t}
               {syn && syn.tagCounts[t] > 0 ? ` ${syn.tagCounts[t]}` : ''}
-            </span>
+            </Term>
           ))}
         </div>
       )}
       {set && (
         <div class="inv-tip__set">
           <div class="inv-tip__set-name">
-            {set.name} ({syn?.setCounts[set.id] ?? 0}/{set.pieces.length})
+            <Term id="sets" class="ds-term--quiet">
+              {set.name}
+            </Term>{' '}
+            ({syn?.setCounts[set.id] ?? 0}/{set.pieces.length})
           </div>
           <div class="inv-tip__set-pieces">
             {set.pieces.map((p) => (
@@ -237,7 +250,7 @@ function ItemCard({ item, hero, price, caption, warning, sells = null, flea = fa
           {req.map(([a, need], i) => (
             <span key={a} class={attrs && attrs[a] < need ? 'inv-unmet' : 'inv-met'}>
               {i ? ', ' : ''}
-              {a} {need}
+              <Term id={attrTermId(a)} class="ds-term--quiet" label={a} /> {need}
             </span>
           ))}
         </div>

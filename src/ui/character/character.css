@@ -815,3 +815,9 @@
 .ds-condition__left {
   color: var(--ds-ember);
 }
+
+/* --- post-MVP glossary terms (ADR 0034): what a stat is, above its breakdown --- */
+.ds-sheet-lead {
+  margin-bottom: 3px;
+  max-width: 170px;
+}

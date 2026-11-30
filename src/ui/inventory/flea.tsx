@@ -31,7 +31,7 @@ import {
 } from '../../sim/village';
 import { gridItems } from '../../sim/village';
 import type { FleaListing, GameState, InstanceId, ItemInstance } from '../../sim/types';
-import { Button, Modal, Tooltip } from '../base';
+import { Button, Modal, Term, Tooltip } from '../base';
 import { ask, perform } from './actions';
 import { drag, registerDropZone } from './drag';
 import type { DragSource } from './drag';
@@ -82,7 +82,7 @@ export function FleaTooltipLine({ item }: { item: ItemInstance }) {
   if (!q || item.charity || baseOf(item).kind === 'currency') return null;
   return (
     <div class="inv-tip__price flea-tip" data-testid="item-tooltip-flea">
-      Flea fair {q.fair} gold <Sparkline baseId={item.baseId} />
+      <Term id="flea_market" class="ds-term--quiet" label="Flea" /> <Term id="fair_value" class="ds-term--quiet" label="fair" /> {q.fair} gold <Sparkline baseId={item.baseId} />
     </div>
   );
 }

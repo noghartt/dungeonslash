@@ -24,7 +24,8 @@ import { getItemBase } from '../../data/items';
 import { uiIcon } from '../../render/icons';
 import { companyRoster, dismiss, findHireling, hire, hireFee, hirelingTreatments, setFormation, treatHireling } from '../../sim/party';
 import type { Hireling } from '../../sim/types';
-import { Bar, Button, Icon, Tooltip } from '../base';
+import { Bar, Button, Icon, LinkedText, Term, Tooltip } from '../base';
+import { hirelingTermId } from '../../data/glossary';
 import type { CharacterTabDef } from '../character/tabs';
 import { ItemArt } from '../inventory/item-tile';
 import { companyModel, detailOf, movedOrder } from './model';
@@ -171,7 +172,10 @@ function Detail({ h, rank, offer, model }: { h: Hireling; rank: number; offer: {
         <div class="co-detail__who">
           <span class="ds-heading co-detail__name">{h.name}</span>
           <span class="ds-label">
-            {d.card.className} · level {h.level} · {d.card.line === 'front' ? 'front line' : 'back line'}
+            <Term id={hirelingTermId(d.card.classId)} class="ds-term--quiet">
+              {d.card.className}
+            </Term>{' '}
+            · level {h.level} · <Term id="ranks" class="ds-term--quiet" label={d.card.line === 'front' ? 'front line' : 'back line'} />
           </span>
           {offer ? (
             <span class="ds-gold" data-testid="company-terms">
@@ -201,10 +205,14 @@ function Detail({ h, rank, offer, model }: { h: Hireling; rank: number; offer: {
         </div>
       </div>
       <p class="co-detail__text">{d.description}</p>
-      <p class="co-detail__role ds-dim">{d.role}</p>
+      <p class="co-detail__role ds-dim">
+        <LinkedText text={d.role} />
+      </p>
       <div class="co-detail__grid">
         <div class="co-detail__body">
-          <div class="ds-sheet-group__title">Body</div>
+          <div class="ds-sheet-group__title">
+            <Term id="body_parts" class="ds-term--quiet" label="Body" />
+          </div>
           {d.parts.map((p) => (
             <div key={p.id} class="co-part" data-testid={`company-part-${p.id}`} data-hp={p.hp} data-max={p.max} data-condition={p.condition}>
               <span class="co-part__label">{p.label}</span>
@@ -215,7 +223,9 @@ function Detail({ h, rank, offer, model }: { h: Hireling; rank: number; offer: {
             </div>
           ))}
           <div class="co-part" data-testid="company-stress" data-value={d.card.stress}>
-            <span class="co-part__label">Stress</span>
+            <span class="co-part__label">
+              <Term id="stress" class="ds-term--quiet" label="Stress" />
+            </span>
             <Bar kind="stress" value={d.card.stress} max={HIRELING_STRESS_MAX} label={`${d.card.stress}/${HIRELING_STRESS_MAX}`} width={62} />
           </div>
         </div>

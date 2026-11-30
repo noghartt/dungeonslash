@@ -2,6 +2,7 @@
 import type { TreeNodeDef } from '../../sim/types';
 import { kindLabel, nodeText } from './model';
 import type { DeltaLine, NodeState } from './model';
+import { LinkedText, Term } from '../base';
 
 export interface NodeTooltipProps {
   node: TreeNodeDef;
@@ -30,14 +31,20 @@ export function NodeTooltip({ node, state, cost, points, delta, conditional, act
   return (
     <div class={`ds-tree-tip ds-tree-tip--${node.kind}`} data-testid="tree-tooltip" data-node={node.id}>
       <div class="ds-tree-tip__kind ds-caps">
-        <span>{kindLabel(node)}</span>
+        <span>{node.kind === 'keystone' ? <Term id="keystone" class="ds-term--quiet" label={kindLabel(node)} /> : kindLabel(node)}</span>
         <span class={`ds-tree-tip__state ds-tree-tip__state--${state}`}>{STATE_LABEL[state]}</span>
       </div>
-      {text.rule && <div class="ds-tree-tip__rule">{text.rule}</div>}
+      {text.rule && (
+        <div class="ds-tree-tip__rule">
+          <LinkedText text={text.rule} />
+        </div>
+      )}
       {text.lines.length > 0 && (
         <ul class="ds-tree-tip__mods">
           {text.lines.map((l) => (
-            <li key={l}>{l}</li>
+            <li key={l}>
+              <LinkedText text={l} />
+            </li>
           ))}
         </ul>
       )}
@@ -47,12 +54,12 @@ export function NodeTooltip({ node, state, cost, points, delta, conditional, act
           <div class="ds-label">{refund ? 'If forgotten' : cost > 1 ? `With the path (${cost} nodes)` : 'If allocated'}</div>
           {delta.map((d) => (
             <div key={d.key} class={d.delta > 0 ? 'ds-tree-tip__up' : 'ds-tree-tip__down'} data-stat={d.key}>
-              {d.text}
+              <LinkedText text={d.text} />
             </div>
           ))}
           {conditional.map((c) => (
             <div key={c} class="ds-tree-tip__cond">
-              {c}
+              <LinkedText text={c} />
             </div>
           ))}
         </div>

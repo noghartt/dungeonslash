@@ -11,7 +11,7 @@ import { isAction } from '../../app/input/bindings';
 import { uiSound } from '../../app/ui-sound';
 import type { DungeonId } from '../../data/ids';
 import { uiIcon } from '../../render/icons';
-import { Button, Icon, Modal, Panel, hintSuffix } from '../base';
+import { Button, Icon, Modal, Panel, Term, hintSuffix } from '../base';
 import { SEALED_HINT, dungeonEnterable, dungeonName, fixForWarning, getLoadoutWarnings, listDungeons, loadoutSnapshot } from '../village';
 import type { WarningFix } from '../village';
 import '../village/village.css';
@@ -32,6 +32,27 @@ function runFix(fix: WarningFix): void {
     navigate('shop', { building: fix.building });
   }
 }
+
+// --- post-MVP glossary terms (ADR 0034): what each loadout warning is about, explained on hover ---
+const WARNING_TERMS: Readonly<Record<string, string>> = {
+  no_rations: 'hunger',
+  few_rations: 'hunger',
+  company_rations: 'hunger',
+  no_light: 'light',
+  no_torches: 'light',
+  no_belt: 'belt',
+  empty_belt: 'belt',
+  no_meds: 'wounds',
+  no_surgery_kit: 'wounds',
+  wounded: 'wounds',
+  low_hp: 'deaths_door',
+  unspent_points: 'tree',
+  unprepared_scrolls: 'scroll_slots',
+  afflicted: 'afflictions',
+  stressed: 'stress',
+  company_unpaid: 'company',
+  no_backpack: 'inventory',
+};
 
 export function DungeonSelectScreen(_props: ScreenProps) {
   const s = stateSignal.value;
@@ -294,7 +315,13 @@ export function DungeonSelectScreen(_props: ScreenProps) {
                   >
                     <span class="ds-gate__warn-text">
                       <Icon source={uiIcon('warn')} />
-                      <span>{w.text}</span>
+                      {WARNING_TERMS[w.id] ? (
+                        <Term id={WARNING_TERMS[w.id] as string} class="ds-term--quiet">
+                          {w.text}
+                        </Term>
+                      ) : (
+                        <span>{w.text}</span>
+                      )}
                     </span>
                     <Button testid={`dungeon_select-fix-${w.id}`} size="small" onClick={() => runFix(fix)}>
                       {fix.label}

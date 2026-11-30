@@ -123,6 +123,9 @@ export const ACTION_DEFS = [
   def('itemMenu', 'Item menu', 'inventory', ['inventory'], [], ['y']),
   def('zoomIn', 'Zoom in', 'tree', ['tree'], ['+', '='], ['rt']),
   def('zoomOut', 'Zoom out', 'tree', ['tree'], ['-'], ['lt']),
+  // --- post-MVP glossary terms (ADR 0034): lock the open tooltip so the pointer can move into it. Shift is shared
+  // with Compare (inventory): over an item Compare takes it first (the inventory layer marks the press handled) ---
+  def('lockTip', 'Lock tooltip', 'general', ['inspect'], ['Shift'], []),
 ] as const satisfies readonly ActionDef[];
 
 export type ActionId = (typeof ACTION_DEFS)[number]['id'];
