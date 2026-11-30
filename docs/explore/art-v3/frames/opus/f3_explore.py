@@ -85,7 +85,7 @@ def build():
             # transverse ribs (bone arches) at each bay boundary
             zr = zc + BAYL / 2
             sc.box((s * HW - 0.08 if s > 0 else -HW - 0.0, 0, zr - 0.1), (HW + 0.0 if s > 0 else -HW + 0.08, WALL_H, zr + 0.1), RIB)
-            if k % 2 == 0:
+            if k % 2 == 0 and zc > 2.5:
                 CANDLES.append((s * (HW + 0.06), 0.86, zc))
     sc.vault(HW, WALL_H, HW * 1.05, -2, ZG, VAULT)
     sc.plane(2, ZG, (-HW, 0), (HW, WALL_H + HW), GATE, cut=gate_cut)
@@ -171,6 +171,9 @@ def shade(G, D):
         tv = np.zeros(P.shape)
         tv[..., 1] = 1
         n2, h, val = bump_normal(skull_wall, u, v, N, tu, tv)
+        far = smooth(2.8, 6.0, G['t'])  # beyond ~5 cells a skull is < 3 px: fold the relief into a calm value
+        n2 = rt.norm(n2 * (1 - far[..., None]) + N * far[..., None])
+        val = val * (1 - far) + (0.42 + 0.08 * (pix.fbm(u * 1.2, v * 3.0, 2, 44) - 0.5)) * far
         Nn = np.where(wm[..., None], n2, Nn)
         bone = pix.lut(pix.ramp_lin(['stone.1', 'bone.0', 'bone.1', 'bone.2', 'bone.3', 'bone.4']), val)
         alb = np.where(wm[..., None], bone, alb)
@@ -220,10 +223,10 @@ def shade(G, D):
     # lights
     Gn = dict(G)
     Gn['N'] = Nn
-    amb = np.array([0.42, 0.41, 0.62])
+    amb = np.array([0.38, 0.38, 0.6])
     lit = np.broadcast_to(amb, P.shape).copy()
-    lit += rt.point_light(Gn, LANTERN, np.array([1.0, 0.6, 0.26]), k=9.0, radius=0.8, wrap=0.1)
-    lit += rt.point_light(Gn, LANTERN, np.array([0.8, 0.5, 0.25]), k=1.2, radius=3.0, wrap=0.3)
+    lit += rt.point_light(Gn, LANTERN, np.array([1.0, 0.6, 0.26]), k=11.0, radius=0.65, wrap=0.1)
+    lit += rt.point_light(Gn, LANTERN, np.array([0.8, 0.5, 0.25]), k=0.7, radius=2.2, wrap=0.3)
     lit += rt.point_light(Gn, GHOST, np.array([0.3, 0.95, 0.85]), k=9.0, radius=2.4, wrap=0.2)
     for c in CANDLES:
         lit += rt.point_light(Gn, c, np.array([1.0, 0.55, 0.2]), k=0.9, radius=0.35, wrap=0.0)
@@ -281,7 +284,7 @@ def put_shaded(cv, m, n, ramp_, lights, amb=0.08, steps=6, rimdir=None, rimcol=N
 
 
 LEATHER = ['rust.0', 'rust.1', 'rust.2', 'rust.3', 'rust.4', 'rust.5', 'gold.4']
-WOOL = ['night.0', 'night.1', 'violet.1', 'violet.2', 'violet.3', 'rust.3']
+WOOL = ['night.0', 'night.1', 'night.2', 'stone.2', 'rust.2', 'rust.3']
 BRASS = ['gold.0', 'gold.1', 'gold.2', 'gold.3', 'gold.4', 'gold.5', 'gold.6']
 STEEL = ['steel.0', 'steel.1', 'steel.2', 'steel.3', 'steel.4', 'steel.6', 'steel.7']
 

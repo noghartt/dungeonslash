@@ -443,11 +443,11 @@ def to_image(ind, scale=1):
     return im
 
 
-def finish(cv: Canvas, allowed=None, lw=1.0, passes=2, dither_cut=0.25, extra_pairs=()):
+def finish(cv: Canvas, allowed=None, lw=1.0, passes=2, dither_cut=0.25, extra_pairs=(), dark_cut=(8.0, 12.0)):
     rgb, d, p = cv.down()
     # style rule v3 #5: no ordered dither in surfaces darker than L* 10 (no speckle in the dark)
     Lt = lab_from_lin(np.clip(rgb, 0, 1))[..., 0]
-    d = d * smooth(8.0, 12.0, Lt)
+    d = d * smooth(dark_cut[0], dark_cut[1], Lt)
     ind = quantize(rgb, d, allowed, lw, extra_pairs)
     ind = cleanup(ind, d, p, passes=passes, dither_cut=dither_cut)
     return ind, d

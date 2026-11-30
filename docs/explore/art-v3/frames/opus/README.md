@@ -12,10 +12,10 @@ per-frame palette proposal was needed). Each PNG has a nearest-neighbour `@2x`. 
 |---|---|---|---|---|
 | 01 | Arrival vista | The gibbet road above Gravenhold; the Crimson Cathedral on its crag under the blood moon | Gravenhold + Cathedral | `01-vista-gibbet-road.png` |
 | 02 | Great hall | The sunken nave: shafts through the broken vault, a colossal drowned saint (head and hands) in a vesica window, a monk with the red lamp for scale | Drowned Abbey | `02-hall-sunken-nave.png` |
-| 03 | First-person exploration | Gallery of loculi: skull and femur-end courses, candle niches, a teal ghost-light behind the far gate; brass lantern (left) and longsword (right) | Ossuary | `03-explore-ossuary-gallery.png` |
-| 04 | Battle | Crimson nave: cultist (rank 1, lunging), executioner (rank 2, cleaver-axe), flagellant zealot in a bell helm (rank 3), crimson priest with the chalice (rank 4); torch + flanged mace; HUD strips | Crimson Cathedral | `04-battle-crimson-nave.png` |
-| 05 | Boss reveal | The Tidebound Abbess rises in the flooded chapter: bell-hung vesica veil against a great window, the red lamp lighting her face, anchor chain, tentacles of the high tide | Drowned Abbey | `05-boss-tidebound-abbess.png` |
-| 06 | Respite | A roofless wayside chapel of wax ex-votos (hearts, eyes, legs, arms, hands), a campfire, the sexton (candle on the hat brim, spade) from behind, the cold night in the doorway | Gravenhold | `06-respite-ex-voto-chapel.png` |
+| 03 | 12.3 | 0.7 | 24.2 | 37.7 | 0.94 | 1.28 | 24 / 54 / 16 / 5 / 1 | 57 | 1.1 | (151, 236) lantern |
+| 04 | 15.2 | 12.3 | 37.0 | 37.7 | 1.99 | 0.69 | 37 / 33 / 24 / 4 / 1 | 69 | 0.6 | (260, 107) rose window |
+| 05 | 12.8 | 5.6 | 20.2 | 32.2 | 1.62 | 0.86 | 20 / 61 / 14 / 5 / 0 | 49 | 5.9 | (377, 126) face + window |
+| 06 | 15.1 | 5.9 | 25.2 | 26.6 | 0.97 | 0.92 | 25 / 45 / 27 / 1 / 2 | 66 | 0.3 | (293, 235) fire |
 
 ## Technique (shared)
 
@@ -52,15 +52,15 @@ centroid of the brightest 2 % (the focal light). Every pixel of every frame is a
 | # | median L\* | % < L\* 4 | % < L\* 10 | p95 | top / bottom | edge / centre | bands | colours | iso dark % | bright 2 % at |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 01 | 15.2 | 0.5 | 11.1 | 54.9 | 2.00 | 0.61 | 11 / 62 / 16 / 10 / 0 | 45 | 0.8 | (393, 106) moon |
-| 02 | 16.8 | 0.0 | 5.3 | 50.6 | 1.25 | 0.60 | 5 / 70 / 17 / 2 / 5 | 42 | 2.8 | (274, 164) window + aisle |
-| 03 | 15.1 | 0.7 | 22.3 | 40.0 | 0.98 | 1.49 | 22 / 49 / 19 / 9 / 2 | 60 | 1.4 | (204, 205) lantern |
-| 04 | 15.2 | 12.1 | 36.6 | 37.7 | 1.97 | 0.70 | 37 / 34 / 24 / 4 / 1 | 68 | 0.7 | (257, 115) rose window |
-| 05 | 12.8 | 5.6 | 20.2 | 32.2 | 1.62 | 0.82 | 20 / 61 / 14 / 5 / 0 | 49 | 14.2 | (377, 126) face + window |
-| 06 | 21.3 | 5.7 | 11.0 | 32.4 | 1.24 | 1.01 | 11 / 28 / 56 / 2 / 2 | 64 | 7.4 | (297, 236) fire |
+| 02 | 12.8 | 0.0 | 10.6 | 57.0 | 1.22 | 0.58 | 11 / 67 / 16 / 1 / 5 | 43 | 3.5 | (270, 150) window + aisle |
+| 03 | 12.3 | 0.7 | 24.2 | 37.7 | 0.94 | 1.28 | 24 / 54 / 16 / 5 / 1 | 57 | 1.1 | (151, 236) lantern |
+| 04 | 15.2 | 12.3 | 37.0 | 37.7 | 1.99 | 0.69 | 37 / 33 / 24 / 4 / 1 | 69 | 0.6 | (260, 107) rose window |
+| 05 | 12.8 | 5.6 | 20.2 | 32.2 | 1.62 | 0.86 | 20 / 61 / 14 / 5 / 0 | 49 | 5.9 | (377, 126) face + window |
+| 06 | 15.1 | 5.9 | 25.2 | 26.6 | 0.97 | 0.92 | 25 / 45 / 27 / 1 / 2 | 66 | 0.3 | (293, 235) fire |
 
-All six pass the brief's value targets (median ≥ 12, near-black ≤ 15 %). Frame 03's edge/centre > 1 and frame 06's
-≈ 1 are on purpose: the near walls are lit by the hero's lantern / the fire (warm near), the centre holds the cold
-far light. Frames 05 and 06 fail v3 #5's speckle limit (the dithered fog and the water ripples sit at L\* 10–15).
+All six pass the brief's value targets (median ≥ 12, near-black ≤ 15 %). Frame 03's edge/centre > 1 is on purpose:
+the near walls are lit by the hero's lantern (warm near), the centre holds the cold far light. Frames 02 and 05
+still exceed v3 #5's 1 % speckle limit (water ripples and fog at L\* 10–17).
 
 ## Per frame
 
@@ -88,14 +88,18 @@ uniform in scale.
 
 ### 02 — Great hall: the sunken nave (refs 10, 14, 13)
 Ray-cast nave 8 × 30 cells, clustered piers, pointed arcades onto lit aisles, triforium and clerestory openings, a
-rib vault broken in eight jagged holes; the moon's visibility is tested through the holes so shafts and lit pools
-land in the right places; beams ray-marched with streaks from the hole plane; water mirrors everything with
-ripple-broken streaks; the far end is a vesica window with tracery (the brightest field) behind a colossal saint
-whose veiled head and two raised hands break the water (painted volumes, reflected, foam at the line); a monk
-with the one red lamp wades between the pews for scale; vines hang from the near vault. Teal ramp + night/steel;
-one red. **Falls short:** the near walls (40 % of the frame) are busy mid-dark ashlar — a painter would calm them
-into two values; the hole openings read as clean ellipses ("lily pads") from below; the head of the saint is too
-small and egg-like next to the hands; beams are good near the vault but do not reach the water clearly.
+rib vault; water mirrors everything; the far end is a vesica window with tracery (the brightest field) behind a
+colossal saint whose veiled head and two raised hands break the water, framed by a chancel arch of three lit
+orders; a monk with the one red lamp on a pole wades between the pews (25 px, hood, rope belt, red on the folds
+that face the lamp, wake rings, the lamp's reflection in broken strokes). **Second pass (coordinator feedback):**
+the eight ragged holes and their "pipe" beams are gone — one web panel fell between two transverse ribs (a
+window you can see, straight parallel edges) and its shaft is air: a Bayer blend of the haze and the next step
+up, no internal streaks, the moon no longer lights the vault's own underside (the solid block at the top of the
+beam), landing as a pale pool with glints on the water by the monk; the near frame is calm (surface detail and
+value fall off within ~7–18 cells of the eye, darker, moss at the waterline) so the detail sits in the lit far
+arch and the monk; the water's reflection is broken by whole-row ripples so the window and the arch reflect in
+horizontal strokes. **Falls short:** the saint's head is small and egg-like next to the hands; the beam is wide
+rather than slender; the aisle windows at the frame edges are flat bright slabs.
 
 ### 03 — First-person exploration: gallery of loculi (refs 03, 09, 07, 11)
 Ray-cast catacomb (2 wide, barrel vault, bays of 2): walls of skull courses over two rows of femur ends seen
@@ -104,9 +108,10 @@ with shrouds, candle niches on alternating bays, a teal ghost-light behind a bar
 vanishing point). The hero's brass lantern (left: cap with vents, cage, glass with a flame and soot, fist on the
 bail ring, wool sleeve) is the warm key; the longsword (right: warm bevel toward the lantern, teal bevel toward the
 gate, fuller with gold runes, guard with ball quillons, a gloved fist from the palm side with the thumb over, steel
-cuff and a buckled bracer) runs toward the gate. **Falls short:** the far half of the walls dissolves into a
-regular dot grid (the relief aliasing at distance); the left sleeve is still a flat purple tube; the near candle
-clusters read as white sticks rather than candles in niches; the floor is plain.
+cuff and a buckled bracer) runs toward the gate. **Falls short:** the floor is plain; the mid-distance walls still repeat one
+skull course. **Second pass:** the skull relief folds into a calm bone value beyond ~3–6 cells (no dot grid), the two
+nearest candle niches are dark (no white sticks at the corners), the sleeve is dark wool, the right wall falls
+away from the lantern (warm left, cool right).
 
 ### 04 — Battle: the crimson nave (refs 01 + Mournfall, 11, 06)
 Ray-cast nave (piers, arcades, banners with the cult sigil, rib vault, black/red marble lozenges, a runner with a
@@ -118,8 +123,9 @@ blood-painted face lit from below, a clawed hand reaching at the viewer), the ex
 priest raising a glowing chalice at the altar. Torch (left) and flanged mace (right) rise from the HUD; HUD = plain
 riveted iron strips with a tarnished-gold hairline. **Falls short:** the figures are the closest to the
 counter-example's "vector" feel of all six — clean capsule limbs, regular fold stripes, the executioner's torso a
-box; the ref-11 wizard has painted folds and a lit face of far higher density. The torch arm is an unreadable
-blob. The cold moon shaft barely reads.
+box; the ref-11 wizard has painted folds and a lit face of far higher density. The cold moon shaft barely reads.
+**Second pass:** the torch rises higher, gripped by a gloved fist (four fingers across the stave, thumb over,
+knuckle lights from the flame) on a dark wool sleeve with a turned cuff; the halo ring round the flame is gone.
 
 ### 05 — Boss reveal: the Tidebound Abbess (refs 11, 14, 08)
 The only frame without the ray caster: four flat-value depth layers of columns and arches in teal fog (ref 14), a
@@ -129,8 +135,8 @@ the lamp's red caught only on the fold ridges that face it, a bell-hung vesica v
 and the Abbey's mandorla), an oval wimple red on the lamp side and teal on the window side, a pale drowned face
 with closed eyes running water, the Pearl reliquary, a chatelaine of verdigris bells, the anchor chain wound round
 her forearm into the water, two tentacles of the high tide. **Falls short:** the habit still reads partly as a
-striped curtain; her left arm is a plain tube; the bells are tiny; the dithered fog leaves speckle in the dark
-(14 % isolated pixels); the background left half is generic.
+striped curtain; her left arm is a plain tube; the bells are tiny; the background left half is generic.
+**Second pass:** no ordered dither below L\* 13–17 (speckle 14 % → 5.9 %).
 
 ### 06 — Respite: the chapel of ex-votos (refs 12, 02, 13)
 Ray-cast roofless chapel (ragged wall tops, a pointed doorway): the fire is a strong point light, the offering
@@ -139,9 +145,10 @@ clouds lit on its side, mist band, a far spire and roofs, graves) seen over the 
 door, with a cold light patch and haze pouring in. Three strings of offerings along the left wall — wax and silver
 hearts (one painted with a wound), eyes, legs, arms, hands — lit by the fire with distance; the sexton seated with
 his back to us (wide hat with a candle stub on the brim, coat with a satchel strap, spade leaning): our hook "the
-body as an offering" and Fable's sexton identity, not a tricorn. **Falls short:** the offerings are small (8–20 px)
-— the hook deserves a closer wall; the stone above the fire line is grey-flat; the floor's cold patch is weak; the
-figure is a silhouette with a rim and no interior detail.
+body as an offering" and Fable's sexton identity, not a tricorn. **Falls short:** the hook still deserves a closer wall;
+the floor's cold patch is weak; the figure is a silhouette with a rim and no interior detail. **Second pass:**
+offerings a third larger; the near walls fall into the dark away from the fire (the near frame darkest and
+calmest), the cold haze only beyond the fire; no ordered dither below L\* 13–17 (speckle 7.4 % → 0.3 %).
 
 ## Which technique got closest
 

@@ -322,7 +322,7 @@ def main():
     cv.put(wcol * 0.8, C('teal.4'))
     allowed = pix.subpalette('teal', 'night', 'steel', 'stone', 'bone', 'blood', 'gold.0', 'gold.1', 'gold.2', 'gold.3',
                              'gold.5', 'gold.6', 'gold.7')
-    ind, d = pix.finish(cv, allowed=allowed)
+    ind, d = pix.finish(cv, allowed=allowed, dark_cut=(13.0, 17.0))
     g = pix.Grid(ind)
     # bell glints and the lamp core
     for (x, y) in bells:

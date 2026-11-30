@@ -29,7 +29,7 @@ APEX = 13.0
 ZEND = 30.0
 BAY = 3.0
 Z0 = 1.5  # first pier
-MOON_DIR = rt.norm(np.array([0.55, -1.0, 0.42]))
+MOON_DIR = rt.norm(np.array([0.45, -1.0, -0.12]))
 EYE = (0.0, 1.2, -2.0)
 PITCH = 0.2
 
@@ -49,28 +49,19 @@ def thumb():
     ])
 
 
-HOLES = [(-1.4, 7.6, 0.45, 0.35), (0.6, 8.8, 0.5, 0.45), (-0.2, 10.4, 0.7, 0.45), (1.3, 11.6, 0.4, 0.35),
-         (-1.6, 16.2, 0.6, 0.5), (0.4, 17.6, 0.8, 0.55), (-0.6, 19.6, 0.45, 0.4), (1.6, 21.0, 0.35, 0.3)]
+HOLE = (-3.3, -1.1, 13.5 + 0.18, 16.5 - 0.18)  # x0, x1, z0, z1: one fallen web panel between two ribs
+HOLES = []  # (no more ragged holes)
 
 
 def holes_soft(x, z):
-    """0..1: how open the roof is above (x, z), with streaks (beam density)."""
-    n = pix.fbm(x * 1.6, z * 1.6, 3, 7) - 0.5
-    o = np.zeros(np.shape(x))
-    for (hx, hz, rx, rz) in HOLES:
-        d = (((x - hx) / rx) ** 2 + ((z - hz) / rz) ** 2) - (1 + n * 1.2)
-        o = np.maximum(o, smooth(0.6, -0.4, d))
-    streak = 0.35 + 0.65 * smooth(0.35, 0.65, pix.fbm(x * 5.0, z * 5.0, 2, 19))
-    return o * streak
+    """1 inside the fallen panel (seen from below along the moon), 0 outside: clean, parallel edges."""
+    x0, x1, z0, z1 = HOLE
+    return ((x > x0) & (x < x1) & (z > z0) & (z < z1)).astype(float)
 
 
 def holes_xz(x, z):
-    """Where the vault fell in: a few jagged openings (also used for the moon's visibility)."""
-    n = pix.fbm(x * 2.6, z * 2.6, 4, 7) - 0.5
-    out = np.zeros(np.shape(x), bool)
-    for (hx, hz, rx, rz) in HOLES:
-        out |= (((x - hx) / rx) ** 2 + ((z - hz) / rz) ** 2) < 1 + n * 2.0
-    return out
+    """Where the vault fell in (also used for the moon's visibility)."""
+    return holes_soft(x, z) > 0.5
 
 
 def pointed(zz, y, w, spring, rise):
@@ -165,12 +156,15 @@ def albedo(G):
     grain = pix.fbm(u * 9, v * 9, 3, 5)
     runoff = smooth(0.62, 0.8, pix.fbm(u * 2.0, v * 0.2, 3, 13)) * smooth(0.4, 0.6, pix.fbm(u * 0.3, v * 0.3, 2, 14))
     big = pix.fbm(u * 0.35, v * 0.5, 3, 29)
-    sval = 0.46 + 0.1 * (bid - 0.5) + 0.14 * (grain - 0.5) - 0.08 * mortar - 0.16 * runoff + 0.34 * (big - 0.5)
+    dk = smooth(7.0, 18.0, G['t'])  # detail amplitude rises with distance: the near frame is calm
+    sval = 0.46 + dk * (0.1 * (bid - 0.5) + 0.14 * (grain - 0.5) - 0.08 * mortar - 0.16 * runoff) + 0.3 * (big - 0.5) * (0.4 + 0.6 * dk)
+    sval = sval - 0.16 * (1 - dk)
     stone_ramp = pix.ramp_lin(['steel.1', 'steel.2', 'night.4', 'steel.4', 'teal.4>steel.5:0.5'])
     stone = pix.lut(stone_ramp, sval)
     # tide: algae below the old waterline, a pale salt crust band at it, darker wet stone near the water
     tide = 1.55 + 0.12 * pix.fbm(u * 2, 0 * u, 2, 9)
     algae = smooth(tide, tide - 0.25, y) * smooth(0.45, 0.7, pix.fbm(u * 6, y * 10, 3, 17))
+    algae = np.maximum(algae, smooth(0.7, 0.2, y) * smooth(0.35, 0.55, pix.fbm(u * 3, y * 6, 3, 18)))  # moss at the waterline
     stone = stone * (1 - algae[..., None]) + C('sick.2') * algae[..., None]
     crust = smooth(0.06, 0.0, np.abs(y - tide)) * smooth(0.35, 0.55, pix.fbm(u * 14, y * 30, 2, 4))
     stone = stone * (1 - crust[..., None] * 0.7) + C('teal.5') * (crust[..., None] * 0.7)
@@ -179,7 +173,7 @@ def albedo(G):
     col = np.where(np.isin(M, [STONE, PIER, ENDW, AISLE])[..., None], stone, col)
     # pier shafts: vertical roll mouldings
     flute = np.abs(np.sin(u * np.pi / 0.21))
-    pier = stone * (0.75 + 0.35 * flute)[..., None]
+    pier = stone * (0.85 + 0.2 * flute * smooth(4.0, 12.0, G['t']))[..., None]
     col = np.where((M == PIER)[..., None], pier, col)
     # vault: webbing courses + ribs (transverse at the piers, diagonals across each bay)
     zb = (u - Z0) / BAY
@@ -194,11 +188,11 @@ def albedo(G):
     hx_ = P[..., 0]
     hz_ = P[..., 2]
     near_hole = np.zeros(hx_.shape)
-    nn = pix.fbm(hx_ * 2.6, hz_ * 2.6, 4, 7) - 0.5
-    for (hx, hz, rx, rz) in HOLES:
-        d = (((hx_ - hx) / rx) ** 2 + ((hz_ - hz) / rz) ** 2) - (1 + nn * 2.0)
-        near_hole = np.maximum(near_hole, smooth(1.6, 0.0, d))
-    vault = vault * (1 - 0.6 * near_hole)[..., None]
+    x0, x1, z0, z1 = HOLE
+    dxh = np.maximum(np.maximum(x0 - hx_, hx_ - x1), 0)
+    dzh = np.maximum(np.maximum(z0 - hz_, hz_ - z1), 0)
+    near_hole = smooth(0.35, 0.0, np.hypot(dxh, dzh)) * (pix.fbm(hx_ * 6, hz_ * 6, 2, 7) > 0.35)
+    vault = vault * (1 - 0.55 * near_hole)[..., None]
     col = np.where((M == VAULT)[..., None], vault, col)
     col = np.where((M == PEW)[..., None], pix.lut(pix.ramp_lin(['rust.0', 'rust.1', 'rust.2']), 0.5 + 0.4 * (pix.fbm(u * 20, v * 2, 2, 3) - 0.5)), col)
     col = np.where((M == AISLE_CEIL)[..., None], C('night.2'), col)
@@ -213,7 +207,7 @@ def light(G, O):
     lit *= (0.75 + 0.35 * np.clip(P[..., 1] / APEX, 0, 1))[..., None]
     lit += (np.clip(N[..., 1], 0, 1) * 0.18)[..., None] * np.array([0.6, 0.9, 1.0])
     vis = rt.sky_visible(P, MOON_DIR, APEX, holes_xz)
-    ndl = np.clip((N * -MOON_DIR).sum(-1) * 0.8 + 0.2, 0, 1)
+    ndl = np.clip((N * -MOON_DIR).sum(-1), 0, 1) * (G["mat"] != VAULT)
     lit += (vis * ndl * 2.4)[..., None] * np.array([0.85, 1.0, 1.0])
     lit += rt.point_light(G, (0, 7.0, ZEND - 0.8), np.array([0.55, 1.0, 1.0]), k=2.6, radius=9.0)
     lit += rt.point_light(G, MONK_LAMP, np.array([2.4, 0.35, 0.25]), k=1.0, radius=1.0)
@@ -224,8 +218,8 @@ def light(G, O):
     return lit
 
 
-MONK = (1.5, 0.0, 13.0)
-MONK_LAMP = (1.82, 0.95, 12.8)
+MONK = (1.25, 0.0, 10.2)
+MONK_LAMP = (1.6, 0.92, 10.0)
 
 
 def shade(G, O, D):
@@ -253,11 +247,11 @@ def render(cv):
     # water: mirror with ripple, darker, broken into horizontal streaks
     wm = G['mat'] == WATER
     P = G['P']
-    rip = (pix.fbm(P[..., 0] * 1.5, P[..., 2] * 9.0, 4, 31) - 0.5)
+    rip = (pix.fbm(P[..., 0] * 0.4, P[..., 2] * 7.0, 3, 31) - 0.5)
     R = D.copy()
     R[..., 1] = -R[..., 1]
-    R[..., 0] += rip * 0.05
-    R[..., 1] += np.abs(rip) * 0.03
+    R[..., 0] += rip * 0.06
+    R[..., 1] += np.abs(rip) * 0.02
     R = rt.norm(R)
     O2 = P + R * 1e-3
     G2 = sc.trace(O2, R, skip_mats=(WATER,))
@@ -265,9 +259,12 @@ def render(cv):
     t2 = np.where(G2['t'] < rt.INF / 2, G2['t'], 60.0)
     f2 = 1 - np.exp(-(t + t2) / 20.0)
     col2 = col2 * (1 - f2[..., None]) + fog_col(R) * f2[..., None]
-    streak = smooth(0.25, 0.75, pix.fbm(P[..., 0] * 0.8, P[..., 2] * 14.0, 3, 41))
-    wvis = rt.sky_visible(P, MOON_DIR, APEX, holes_xz) * (0.5 + 0.5 * streak)
-    wcol = C('night.1') * 0.6 + col2 * (0.35 + 0.4 * streak)[..., None] + (wvis * 0.6)[..., None] * C('teal.5')
+    streak = smooth(0.3, 0.7, pix.fbm(P[..., 0] * 0.25, P[..., 2] * 10.0, 3, 41))  # whole rows, horizontal breaks
+    far = smooth(6.0, 20.0, t)
+    pool = rt.sky_visible(P, MOON_DIR, APEX, holes_xz).astype(float)
+    glint = pool * (pix.fbm(P[..., 0] * 6.0, P[..., 2] * 14.0, 2, 51) > 0.66)
+    wcol = C('night.1') * 0.6 + col2 * (0.3 + 0.35 * streak + 0.25 * far)[..., None] \
+        + (pool * 0.35)[..., None] * C('teal.5') + (glint * 0.6)[..., None] * C('teal.7')
     col = np.where(wm[..., None], wcol, col)
     # distance fog toward a backlit haze
     f = 1 - np.exp(-t / 22.0)
@@ -282,12 +279,15 @@ def render(cv):
     def dens(Q):
         l = -MOON_DIR
         tt = (APEX - Q[..., 1]) / l[1]
-        return holes_soft(Q[..., 0] + l[0] * tt, Q[..., 2] + l[2] * tt) * (0.45 + 0.55 * np.clip(1 - Q[..., 1] / APEX, 0, 1))
-    sh = rt.march_shafts(cam.O, D, t, MOON_DIR, APEX, lambda x, z: np.ones(np.shape(x), bool), steps=64, t_end=34.0,
+        return holes_soft(Q[..., 0] + l[0] * tt, Q[..., 2] + l[2] * tt)
+    sh = rt.march_shafts(cam.O, D, t, MOON_DIR, APEX, lambda x, z: np.ones(np.shape(x), bool), steps=96, t_end=34.0,
                          density=dens)
-    col += (sh * 0.26)[..., None] * C('teal.6>teal.5:0.4')
+    band = np.clip(sh / 2.2, 0, 1)
+    stepped = np.round(band * 3) / 3
+    col += (band * 0.05)[..., None] * C('teal.6')
     cv.rgb = col
-    dith = np.clip(sh * 0.4, 0, 1) * 0.9 + 0.5 * (G['t'] >= rt.INF / 2) + 0.6 * f * (1 - wm)
+    edge = (band > 0.04).astype(float)  # the beam is a Bayer blend of the haze and the next step up
+    dith = edge * 0.9 + 0.5 * (G['t'] >= rt.INF / 2) + 0.6 * f * (1 - wm)
     cv.dith = np.clip(dith, 0, 1)
     return cam, G
 
@@ -366,25 +366,88 @@ def saint(cv, cam):
 
 
 def monk(cv, cam):
+    """A drowned monk wading between the pews, a red lamp held out on a short pole: the scale cue and the one red."""
     X, Y = cv.X, cv.Y
     sx, sy, sz = cam.project(MONK)
     k = cam.f / sz
+
     def W(x, y):
         return (sx + x * k, sy - y * k)
-    body = cv.poly([W(-0.26, -0.05), W(-0.28, 0.35), W(-0.22, 0.62), W(-0.12, 0.8), W(0.0, 0.86), W(0.13, 0.8), W(0.22, 0.6),
-                    W(0.27, 0.33), W(0.26, -0.05)])
-    hood = cv.poly([W(-0.13, 0.62), W(-0.12, 0.84), W(0.02, 0.95), W(0.14, 0.84), W(0.13, 0.62)])
-    arm = cv.lines([[W(0.18, 0.55), W(0.32, 0.5), W(0.38, 0.58)]], 0.09 * k + 0.6)
-    m = np.clip(body + hood + arm, 0, 1) * (Y < sy)
-    cv.put(m, C('night.1'))
-    cv.put(pix.edge_toward(m, 1, -0.2, cv.s, 1.0) * 0.9, C('blood.4'))
-    cv.put(pix.edge_toward(m, -1, -0.5, cv.s, 1.0) * 0.6, C('teal.3'))
+
+    above = Y < sy
     lx, ly, lz = cam.project(MONK_LAMP)
-    cv.glow(lx, ly, 6, 'blood.6', k=0.5, power=1.6, dither=0.6)
-    cv.glow(lx, ly, 2.5, 'blood.7', k=1.0, power=1.2, dither=0.0)
-    # its reflection in the water below
-    cv.glow(lx, sy + (sy - ly) * 0.9, 6, 'blood.4', k=0.35, power=1.6, dither=0.9, squash=2.5)
+    robe = cv.poly([W(-0.27, -0.02), W(-0.29, 0.3), W(-0.24, 0.58), W(-0.15, 0.74), W(0.0, 0.79), W(0.15, 0.74), W(0.23, 0.58),
+                    W(0.28, 0.3), W(0.27, -0.02)]) * above
+    hood = cv.poly([W(-0.14, 0.66), W(-0.15, 0.82), W(-0.06, 0.94), W(0.04, 0.96), W(0.13, 0.86), W(0.14, 0.66)]) * above
+    m = np.clip(robe + hood, 0, 1)
+    _, n = pix.volume(m, cv.s, radius=0.12 * k)
+    folds = 0.18 * np.sin((X - sx) / (0.07 * k) + 2 * pix.fbm(X / 4, Y / 9, 2, 3)) * smooth(W(0, 0.6)[1], W(0, 0.2)[1], Y)
+    lampside = np.clip(1 - np.hypot(X - lx, Y - ly) / (0.9 * k), 0, 1)
+    v = pix.lit_value(n, [((0.8, -0.2, 0.5), 0.35)], 0.1) + folds * 0.5
+    cv.put(m, pix.lut(pix.ramp_lin(['night.0', 'night.1', 'night.2', 'teal.1', 'teal.2']), np.round(np.clip(v, 0, 1) * 4) / 4))
+    cv.put(m * smooth(0.25, 0.6, lampside * pix.lambert(n, (0.9, 0.1, 0.4))), C('blood.2'))
+    cv.put(m * smooth(0.55, 0.8, lampside * pix.lambert(n, (0.9, 0.1, 0.4))), C('blood.4'))
+    cv.put(pix.edge_toward(m, 0, -1, cv.s, 1.0) * m * 0.9, C('teal.4'))  # rim from the far window
+    face = cv.ellipse(*W(0.03, 0.82), 0.055 * k, 0.07 * k) * above
+    cv.put(face, C('night.0'))
+    belt = cv.lines([[W(-0.22, 0.47), W(0.0, 0.44), W(0.22, 0.47)], [W(0.06, 0.45), W(0.08, 0.28)]], 0.6)
+    cv.put(belt * m, C('bone.2'))
+    # arm out to the pole, the lamp hanging from it
+    arm = cv.lines([[W(0.16, 0.62), W(0.3, 0.6), W(0.36, 0.68)]], 0.08 * k + 0.6)
+    cv.put(arm, C('night.1'))
+    cv.put(pix.edge_toward(arm, 0.3, 1, cv.s, 0.8) * arm, C('blood.4'))
+    pole = cv.lines([[W(0.36, 0.5), W(0.4, 1.12), W(0.48, 1.16)]], 0.9)
+    cv.put(pole, C('rust.1'))
+    cv.put(cv.lines([[W(0.48, 1.16), (lx, ly - 4)]], 0.6), C('steel.2'))
+    cv.glow(lx, ly, 18, 'blood.4', k=0.25, power=2.2, dither=0.8)
+    cv.glow(lx, ly, 5, 'blood.6', k=0.6, power=1.6, dither=0.5)
+    cage = cv.rect(lx - 2.2, ly - 3, lx + 2.2, ly + 3)
+    cv.put(cage, C('blood.6'), protect=1)
+    cv.put(cv.rect(lx - 2.6, ly - 4, lx + 2.6, ly - 3), C('night.0'))
+    cv.put(cv.rect(lx - 2.6, ly + 3, lx + 2.6, ly + 4), C('night.0'))
+    # wake rings and the red reflection broken in horizontal strokes
+    for j, r in enumerate((0.36, 0.52, 0.7)):
+        ring = (np.abs(np.hypot((X - sx) / (r * k), (Y - sy) / (r * k * 0.18)) - 1) < 0.06) * (Y > sy)
+        cv.put(ring * (pix.fbm(X / 3, Y, 2, j) > 0.4), C('teal.3'))
+    rows = pix.fbm(X * 0 + 3, Y / 1.3, 2, 21) > 0.45
+    refl = (np.abs(X - lx - (pix.fbm(Y / 1.5, X * 0, 2, 11) - 0.5) * 8) < 2.5 + (Y - sy) * 0.15) * (Y > sy + 1) * (Y < sy + (sy - ly) * 1.6) * rows
+    cv.put(refl, C('blood.4'))
+    mrefl = (np.abs(X - sx) < 0.25 * k) * (Y > sy) * (Y < sy + 0.5 * k) * rows * (pix.fbm(X / 2, Y, 2, 13) > 0.35)
+    cv.put(mrefl, C('night.1'))
     return (lx, ly)
+
+
+def chancel_arch(cv, cam):
+    """The lit arch of the far end: three moulded orders round a pointed opening, capitals, lit on the inner edge."""
+    X, Y = cv.X, cv.Y
+    z = 25.0
+    sx, sy, sz = cam.project((0, 0, z))
+    k = cam.f / sz
+    orders = []
+    for j, (hw, rise) in enumerate([(3.95, 5.4), (3.72, 5.1), (3.5, 4.8)]):
+        spring = 5.4
+        e = (rise * rise - hw * hw) / (2 * hw)
+        R = hw + e
+        pts_out = []
+        for side in (-1, 1):
+            for a in np.linspace(0, 1, 24):
+                ang = np.arctan2(rise, hw + e) * a
+                x = side * (-e + R * np.cos(ang))
+                y = spring + R * np.sin(ang)
+                pts_out.append((x, y))
+        left = [(x, y) for (x, y) in pts_out[:24]]
+        right = [(x, y) for (x, y) in pts_out[24:]]
+        curve = left + right[::-1]
+        line = [(-hw, 0.0)] + curve + [(hw, 0.0)]
+        orders.append([(sx + x * k, sy - y * k) for (x, y) in line])
+    for j, o in enumerate(orders):
+        m = cv.lines([o], 0.09 * k + 0.6) * (Y < sy)
+        cv.put(m, C(['steel.2', 'steel.3', 'night.3'][j]))
+        cv.put(pix.edge_toward(m, 0, 1, cv.s, 0.8) * m, C('teal.5' if j == 2 else 'teal.3'))
+    for side in (-1, 1):  # capitals at the springing
+        cap = cv.rect(sx + side * 3.95 * k - 0.3 * k, sy - 5.6 * k, sx + side * 3.95 * k + 0.3 * k, sy - 5.3 * k)
+        cv.put(cap, C('steel.3'))
+        cv.put(pix.edge_toward(cap, 0, -1, cv.s, 1.0) * cap, C('teal.5'))
 
 
 def vines(cv):
@@ -436,6 +499,7 @@ def main():
     cv = pix.Canvas()
     cam, G = render(cv)
     saint(cv, cam)
+    chancel_arch(cv, cam)
     lamp = monk(cv, cam)
     floaters(cv, cam)
     vines(cv)
