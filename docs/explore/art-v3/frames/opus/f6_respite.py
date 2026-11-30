@@ -66,11 +66,11 @@ def vault_cut(x, z):
 def build():
     sc = rt.Scene()
     sc.plane(1, 0.0, (-HW - 1, -2), (HW + 1, ZB + 6), FLOOR)
-    ragged = lambda y, z: y > WALL_H + 0.6 * pix.fbm(z * 1.3, 0 * z, 3, 4) - 0.2 + 0.5 * np.sin(z * 0.8) ** 2
+    ragged = lambda y, z: y > WALL_H + 0.6 * pix.fbm(z * 1.3, 0 * z, 3, 4) - 0.2 + 0.5 * np.sin(z * 0.8) ** 2 - 0.9 * smooth(3.0, 6.0, z)
     sc.plane(0, -HW, (0, -2), (WALL_H + 1.0, ZB), WALL, cut=ragged)
     sc.plane(0, HW, (0, -2), (WALL_H + 1.0, ZB), WALL, cut=ragged)
     sc.plane(2, ZB, (-HW, 0), (HW, WALL_H + 1.4), BACK,
-             cut=lambda x, y: door_cut(x, y) | (y > WALL_H + 0.9 - 0.8 * pix.fbm(x * 1.4, 0 * x, 3, 6) - 0.4 * np.abs(x - 0.4)))
+             cut=lambda x, y: door_cut(x, y) | (y > WALL_H - 0.3 - 0.9 * pix.fbm(x * 1.4, 0 * x, 3, 6) - 0.25 * np.abs(x - 0.4)))
     sc.box((-HW, 0.0, 0.4), (-HW + 0.16, 0.7, ZB - 0.2), LEDGE)  # the offering ledge along the left wall
     return sc
 
@@ -164,7 +164,8 @@ def render(cv):
     vis = door_visible(P)
     ndl = np.clip((N * -MOON_DIR).sum(-1), 0, 1)
     lit += (vis * ndl * 2.4)[..., None] * np.array([0.5, 0.7, 1.0])
-    lit += (np.clip(P[..., 1] / (WALL_H + 1), 0, 1) ** 2 * 0.2)[..., None] * np.array([0.4, 0.55, 0.85])  # sky light on the high stones
+    lit += (np.clip(P[..., 1] / (WALL_H + 1), 0, 1) ** 2 * 0.12)[..., None] * np.array([0.4, 0.55, 0.85])  # sky light on the high stones
+    lit *= (1.0 - 0.45 * smooth(1.8, 3.6, P[..., 1]))[..., None]  # the tops of the walls fall into the dark
     col = alb * lit
     out = G['t'] >= rt.INF / 2
     col = np.where(out[..., None], outside(cam.D), col)

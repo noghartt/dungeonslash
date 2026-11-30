@@ -202,7 +202,7 @@ def albedo(G):
 def shade(G, D):
     P, N, M = G['P'], G['N'], G['mat']
     alb = albedo(G)
-    amb = np.array([0.5, 0.36, 0.68])
+    amb = np.array([0.62, 0.45, 0.82])
     lit = np.broadcast_to(amb, P.shape).copy()
     lit *= (0.7 + 0.5 * np.clip(P[..., 1] / APEX, 0, 1))[..., None]
     # the apse glass lights the far nave red
@@ -237,7 +237,7 @@ def render(cv):
     t = np.where(G['t'] < rt.INF / 2, G['t'], 40.0)
     # fog: violet, warmed and lifted toward the apse
     toward = np.exp(-np.hypot(cam.D[..., 0] * 6, (cam.D[..., 1] - 0.12) * 5))
-    fc = pix.lut(pix.ramp_lin(['violet.1', 'violet.2', 'blood.3', 'blood.4']), 0.2 + 0.7 * toward)
+    fc = pix.lut(pix.ramp_lin(['violet.2', 'violet.2', 'blood.3', 'blood.4']), 0.2 + 0.7 * toward)
     f = (1 - np.exp(-t / 16.0)) * 0.8
     emis = G['mat'] == GLASS
     f = np.where(emis, f * 0.3, f)

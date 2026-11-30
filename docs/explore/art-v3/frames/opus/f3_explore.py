@@ -200,7 +200,7 @@ def shade(G, D):
         fv = 0.22 + 0.12 * gap * (0.6 + 0.4 * cid) + 0.2 * (dirt - 0.5)
         # scattered bone chips
         chips = (pix.fbm(P[..., 0] * 22, P[..., 2] * 22, 2, 33) > 0.86) & (gap > 0.5)
-        fcol = pix.lut(pix.ramp_lin(['stone.2', 'stone.3', 'stone.4', 'rust.3>stone.5:0.5', 'stone.6']), fv)
+        fcol = pix.lut(pix.ramp_lin(['stone.3', 'stone.4', 'stone.5', 'rust.3>stone.6:0.5', 'stone.7']), fv)
         fcol = np.where(chips[..., None], C('bone.3'), fcol)
         alb = np.where(fm[..., None], fcol, alb)
     nm = (M == NICHE)
@@ -220,7 +220,7 @@ def shade(G, D):
     # lights
     Gn = dict(G)
     Gn['N'] = Nn
-    amb = np.array([0.34, 0.34, 0.52])
+    amb = np.array([0.42, 0.41, 0.62])
     lit = np.broadcast_to(amb, P.shape).copy()
     lit += rt.point_light(Gn, LANTERN, np.array([1.0, 0.6, 0.26]), k=9.0, radius=0.8, wrap=0.1)
     lit += rt.point_light(Gn, LANTERN, np.array([0.8, 0.5, 0.25]), k=1.2, radius=3.0, wrap=0.3)
@@ -240,7 +240,7 @@ def render(cv):
     t = np.where(G['t'] < rt.INF / 2, G['t'], 30.0)
     # fog: indigo, backlit teal toward the gate
     toward = np.exp(-np.hypot(cam.D[..., 0] * 9, (cam.D[..., 1] - 0.03) * 9))
-    fc = pix.lut(pix.ramp_lin(['night.2', 'night.3', 'teal.2', 'teal.3']), 0.15 + 0.75 * toward)
+    fc = pix.lut(pix.ramp_lin(['night.3', 'night.3', 'teal.2', 'teal.3']), 0.15 + 0.75 * toward)
     f = (1 - np.exp(-t / 7.5)) * 0.9
     col = col * (1 - f[..., None]) + fc * f[..., None]
     # the ghost-light's halo through the gate

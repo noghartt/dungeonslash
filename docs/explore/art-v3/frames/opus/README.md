@@ -1,0 +1,144 @@
+# Six reference frames — Opus 5.5
+
+Brief: `local/design-ref/v3/FRAMES-BRIEF.md`. Six kinds of frame painted **in code** (Python, numpy, Pillow), one
+pixel grid each: **all six are native 640×360** (no 320×180 doubling), quantised to the **master palette**
+(`src/render/pixel/palette.ts`, parsed at run time; frames 02 and 05 restrict themselves to a subset of it — no
+per-frame palette proposal was needed). Each PNG has a nearest-neighbour `@2x`. `sheet.png` shows the six at 1×;
+`thumbs/NN-thumb.png` are the 160×90 value plans painted before each frame.
+
+![sheet](sheet.png)
+
+| # | Kind | Scene | Dungeon | File |
+|---|---|---|---|---|
+| 01 | Arrival vista | The gibbet road above Gravenhold; the Crimson Cathedral on its crag under the blood moon | Gravenhold + Cathedral | `01-vista-gibbet-road.png` |
+| 02 | Great hall | The sunken nave: shafts through the broken vault, a colossal drowned saint (head and hands) in a vesica window, a monk with the red lamp for scale | Drowned Abbey | `02-hall-sunken-nave.png` |
+| 03 | First-person exploration | Gallery of loculi: skull and femur-end courses, candle niches, a teal ghost-light behind the far gate; brass lantern (left) and longsword (right) | Ossuary | `03-explore-ossuary-gallery.png` |
+| 04 | Battle | Crimson nave: cultist (rank 1, lunging), executioner (rank 2, cleaver-axe), flagellant zealot in a bell helm (rank 3), crimson priest with the chalice (rank 4); torch + flanged mace; HUD strips | Crimson Cathedral | `04-battle-crimson-nave.png` |
+| 05 | Boss reveal | The Tidebound Abbess rises in the flooded chapter: bell-hung vesica veil against a great window, the red lamp lighting her face, anchor chain, tentacles of the high tide | Drowned Abbey | `05-boss-tidebound-abbess.png` |
+| 06 | Respite | A roofless wayside chapel of wax ex-votos (hearts, eyes, legs, arms, hands), a campfire, the sexton (candle on the hat brim, spade) from behind, the cold night in the doorway | Gravenhold | `06-respite-ex-voto-chapel.png` |
+
+## Technique (shared)
+
+* `pix.py` — the paint-then-pixelate toolkit. A float **linear-RGB canvas at 2× the grid** (1280×720); every call
+  takes target-pixel coordinates. Value fields (fbm / ridged / Worley noise, Voronoi "facet" rock, distance-transform
+  pillows and true capsule/ellipsoid normals for figures), lights as Lambert sums, glows, fog. A parallel **dither
+  allowance** field is painted with the colour (sky, fog, glow falloffs carry it; surfaces do not). Then
+  area-downsample → **CIE Lab nearest-colour quantisation**, with a 2-colour **ordered Bayer 4×4 dither between
+  ramp neighbours only** where the allowance is > 0 and never below L\* 10 (v3 #5) → **orphan-pixel cleanup** outside
+  dither zones and protected details → hand-placed details on the final indexed grid (`Grid`: flames, eyes,
+  glints, rivets, crows, the tiny lantern-bearer, the HUD strips).
+* `rt.py` — a tiny numpy **ray caster** for interiors: axis-aligned planes with cut-out functions (arcades,
+  lancets, a vesica window, a gate's bars, loculi, a ragged wall top), boxes, vertical cylinders, a pointed barrel
+  vault with holes. Hits give position, normal, material and (u, v); materials are procedural in (u, v)
+  (ashlar, skull/femur relief with tangent-space bump normals, marble lozenges, a runner, stained glass); light =
+  point lights with falloff + a directional key whose visibility is tested against "sky holes" (the broken vault,
+  a clerestory lancet, a doorway), **ray-marched shafts**, distance fog toward a backlit haze colour, **mirror
+  water** (a second trace with ripple-perturbed reflected rays).
+* `figs.py` — painted figures in figure space (units of height): parts as polygons / capsules / ellipsoids, lit as
+  volumes by a key, a rim toward the far light, cloth folds as a warped stripe field, per-rank fog, contact shadow.
+
+Run: `nix shell --impure --expr 'with import <nixpkgs> {}; python3.withPackages (p: [p.numpy p.pillow p.scipy])' -c
+sh build.sh` (each frame 10–40 s). `metrics.py FILE.png [--stage]` prints the numbers below (same L\* maths as
+`docs/explore/art-v3/opus/measure.py` / `bands.py`).
+
+## Measurements
+
+L\* over the whole 640×360 (frame 04: the stage only, y 16–290). Bands = % of pixels in L\* <10 / 10–20 / 20–35 /
+35–55 / >55. "iso dark" = isolated single pixels among pixels darker than L\* 15 (v3 #5 asks ≤ 1 %). Bright 2 % =
+centroid of the brightest 2 % (the focal light). Every pixel of every frame is a master-palette colour.
+
+| # | median L\* | % < L\* 4 | % < L\* 10 | p95 | top / bottom | edge / centre | bands | colours | iso dark % | bright 2 % at |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 01 | 15.2 | 1.6 | 26.8 | 44.1 | 2.88 | 0.63 | 27 / 45 / 21 / 7 / 0 | 42 | 2.7 | (409, 91) moon |
+| 02 | 16.8 | 0.0 | 5.3 | 50.6 | 1.25 | 0.60 | 5 / 70 / 17 / 2 / 5 | 42 | 2.8 | (274, 164) window + aisle |
+| 03 | 15.1 | 0.7 | 22.3 | 40.0 | 0.98 | 1.49 | 22 / 49 / 19 / 9 / 2 | 60 | 1.4 | (204, 205) lantern |
+| 04 | 15.2 | 12.1 | 36.6 | 37.7 | 1.97 | 0.70 | 37 / 34 / 24 / 4 / 1 | 68 | 0.7 | (257, 115) rose window |
+| 05 | 12.8 | 5.6 | 20.2 | 32.2 | 1.62 | 0.82 | 20 / 61 / 14 / 5 / 0 | 49 | 14.2 | (377, 126) face + window |
+| 06 | 21.3 | 5.7 | 11.0 | 32.4 | 1.24 | 1.01 | 11 / 28 / 56 / 2 / 2 | 64 | 7.4 | (297, 236) fire |
+
+All six pass the brief's value targets (median ≥ 12, near-black ≤ 15 %). Frame 03's edge/centre > 1 and frame 06's
+≈ 1 are on purpose: the near walls are lit by the hero's lantern / the fire (warm near), the centre holds the cold
+far light. Frames 05 and 06 fail v3 #5's speckle limit (the dithered fog and the water ripples sit at L\* 10–15).
+
+## Per frame
+
+### 01 — Arrival vista: the gibbet road (refs 06, 13, 02, 04)
+Value plan: lit sky with the moon on the right third, the cathedral as a backlit dark-violet silhouette on a
+faceted crag, a thin lit fog stratum, Gravenhold's roofs (scattered houses sorted back to front, gable + lit roof
+plane + gold windows), the road as the pale leading line to the gate with a 13-px lantern-bearer, the gibbet and a
+dead tree as repoussoir, darkest heath at the bottom. Sky = moon-glow field + five cloud bands of warped fbm, lit
+where the density falls toward the moon (4 stepped light bands, cool moonlit tops away from the glow) — the
+coral/slate interleave of ref 06 on our palette (`blood` + `night`/`stone`), complementary to a slate land.
+**Falls short:** the foreground heath is still a low-interest dark carpet (ref 02's rocks and grass have much more
+built structure); the crag reads as a low mound rather than a cliff; the cathedral body is a clean elevation
+(spires and pinnacles read, the stone does not); the cloud bands are a little stripy where they leave the glow.
+
+### 02 — Great hall: the sunken nave (refs 10, 14, 13)
+Ray-cast nave 8 × 30 cells, clustered piers, pointed arcades onto lit aisles, triforium and clerestory openings, a
+rib vault broken in eight jagged holes; the moon's visibility is tested through the holes so shafts and lit pools
+land in the right places; beams ray-marched with streaks from the hole plane; water mirrors everything with
+ripple-broken streaks; the far end is a vesica window with tracery (the brightest field) behind a colossal saint
+whose veiled head and two raised hands break the water (painted volumes, reflected, foam at the line); a monk
+with the one red lamp wades between the pews for scale; vines hang from the near vault. Teal ramp + night/steel;
+one red. **Falls short:** the near walls (40 % of the frame) are busy mid-dark ashlar — a painter would calm them
+into two values; the hole openings read as clean ellipses ("lily pads") from below; the head of the saint is too
+small and egg-like next to the hands; beams are good near the vault but do not reach the water clearly.
+
+### 03 — First-person exploration: gallery of loculi (refs 03, 09, 07, 11)
+Ray-cast catacomb (2 wide, barrel vault, bays of 2): walls of skull courses over two rows of femur ends seen
+end-on, each a bump with sockets, nasal hole and teeth (tangent-space normals from the analytic relief), loculi
+with shrouds, candle niches on alternating bays, a teal ghost-light behind a barred gate (lit far plane at the
+vanishing point). The hero's brass lantern (left: cap with vents, cage, glass with a flame and soot, fist on the
+bail ring, wool sleeve) is the warm key; the longsword (right: warm bevel toward the lantern, teal bevel toward the
+gate, fuller with gold runes, guard with ball quillons, a gloved fist from the palm side with the thumb over, steel
+cuff and a buckled bracer) runs toward the gate. **Falls short:** the far half of the walls dissolves into a
+regular dot grid (the relief aliasing at distance); the left sleeve is still a flat purple tube; the near candle
+clusters read as white sticks rather than candles in niches; the floor is plain.
+
+### 04 — Battle: the crimson nave (refs 01 + Mournfall, 11, 06)
+Ray-cast nave (piers, arcades, banners with the cult sigil, rib vault, black/red marble lozenges, a runner with a
+gold border, sconces on the piers, an altar) and an apse of three red lancets and a rose as emissive stained glass
+(Worley panes in leading, gold and violet pieces): the lit far plane on the axis. Four enemies at the game's rank
+distances (194 / 130 / 83 / 65 px), four poses: the cultist lunging with a sickle knife (hooded, a screaming
+blood-painted face lit from below, a clawed hand reaching at the viewer), the executioner shouldering a cleaver-axe
+(sack hood, apron, chain), the zealot in a bell helm whipping a scourge (our replacement for the capirote), the
+priest raising a glowing chalice at the altar. Torch (left) and flanged mace (right) rise from the HUD; HUD = plain
+riveted iron strips with a tarnished-gold hairline. **Falls short:** the figures are the closest to the
+counter-example's "vector" feel of all six — clean capsule limbs, regular fold stripes, the executioner's torso a
+box; the ref-11 wizard has painted folds and a lit face of far higher density. The torch arm is an unreadable
+blob. The cold moon shaft barely reads.
+
+### 05 — Boss reveal: the Tidebound Abbess (refs 11, 14, 08)
+The only frame without the ray caster: four flat-value depth layers of columns and arches in teal fog (ref 14), a
+great pointed window with tracery and quarry glazing as the backlight, the water mirror built by flipping the
+painted layers with ripple offsets. The Abbess fills 80 % of the height: a wet black habit with sheen streaks and
+the lamp's red caught only on the fold ridges that face it, a bell-hung vesica veil with lace (her signature shape
+and the Abbey's mandorla), an oval wimple red on the lamp side and teal on the window side, a pale drowned face
+with closed eyes running water, the Pearl reliquary, a chatelaine of verdigris bells, the anchor chain wound round
+her forearm into the water, two tentacles of the high tide. **Falls short:** the habit still reads partly as a
+striped curtain; her left arm is a plain tube; the bells are tiny; the dithered fog leaves speckle in the dark
+(14 % isolated pixels); the background left half is generic.
+
+### 06 — Respite: the chapel of ex-votos (refs 12, 02, 13)
+Ray-cast roofless chapel (ragged wall tops, a pointed doorway): the fire is a strong point light, the offering
+ledge carries candles and wax drips, the cold night is a painted backdrop looked up by ray direction (pale moon,
+clouds lit on its side, mist band, a far spire and roofs, graves) seen over the broken back wall and through the
+door, with a cold light patch and haze pouring in. Three strings of offerings along the left wall — wax and silver
+hearts (one painted with a wound), eyes, legs, arms, hands — lit by the fire with distance; the sexton seated with
+his back to us (wide hat with a candle stub on the brim, coat with a satchel strap, spade leaning): our hook "the
+body as an offering" and Fable's sexton identity, not a tricorn. **Falls short:** the offerings are small (8–20 px)
+— the hook deserves a closer wall; the stone above the fire line is grey-flat; the floor's cold patch is weak; the
+figure is a silhouette with a rim and no interior detail.
+
+## Which technique got closest
+
+**The ray caster with procedural materials and real light (frames 02 and 03)** came closest to the references'
+look: perspective, rhythm and light that lands in the right places come for free, and the pixel texture emerges
+from quantising a lit, noise-textured surface (the skull walls of 03 and the shafts/vesica/mirror of 02 are the
+densest, most "painted" passages in the set). **Pure 2-D layered painting (01, 05)** gives the most control over
+composition and silhouette (the blood-moon sky of 01 is the closest single passage to a reference, ref 06) but
+needs much more hand work to reach the same density in the land and figures. **Painted figures from primitives
+(04, 05, the view models)** are the weakest link: primitives + pillow normals give volume and correct light, but
+the clean shapes stay closer to the counter-example than to ref 11; figures want authored silhouettes and
+hand-placed cluster detail on top (the faces of the cultist and the Abbess, the lantern, the sword hand — where
+details were placed by hand — are where they work).

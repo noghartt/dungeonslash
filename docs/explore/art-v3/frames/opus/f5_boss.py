@@ -50,7 +50,7 @@ def background(cv):
     d = np.hypot((X - wx) / 1.0, (Y - wy) / 1.7)
     # lit fog: brightest round the window, teal to deep night at the edges
     g = np.clip(1.1 * np.exp(-d / 150.0) + 0.15 * smooth(WL, 120, Y) * 0, 0, 1)
-    col = pix.lut(pix.ramp_lin(['night.1', 'night.2', 'teal.1', 'teal.2', 'teal.3', 'teal.4']), g)
+    col = pix.lut(pix.ramp_lin(['night.2', 'night.3', 'teal.1', 'teal.2', 'teal.3', 'teal.4']), g)
     cv.put(np.ones_like(X), col, dither=1.0)
     # the window: one great pointed opening behind her, tracery of two lancets and a vesica, glass pale
     hw = 104
