@@ -1,0 +1,274 @@
+{
+ "id": "drowned_monk",
+ "class": "actor",
+ "date": "2026-11-30",
+ "worker": "enemies-abbey",
+ "heightUnits": 0.88,
+ "ai_content": "Codex gpt-image-2 sprite and Wan 3.0 video; independently keyed and pixelized per rank.",
+ "still": {
+  "prompt": "$imagegen\nUse built-in image generation. Save ONE finished full body battle sprite as still.png in current directory. References: anchor and ghoul for pixel quality only. \nDesign:  drowned_monk \u2014 first-person front view: a brother of the drowned abbey who walked into the flood and came back.\n A bloated slate-blue corpse in a waterlogged, near-black habit with a pointed cowl (its silhouette), barnacles\n and mussels crusting the shoulders, kelp hanging from the hood and sleeves, a knotted rope cincture, an iron\n anchor pendant, bare swollen feet, a salt tide-line on the hem. Milky drowned eyes with a faint ghost-teal\n pinpoint glow in the shadow of the hood, mouth hanging open. It swings a cracked bronze bell on a chain, green\n with verdigris, as a flail: wound up behind the cowl, brought down at the camera. It bleeds brine (dark\n clotted blood thinned with black water). Design units: 1 u = 1/100 world unit; crown 0.86 (hood point 0.9).\nIDLE, centered frontal battle stance, entire single creature alone on a flat bright green key (#00ff00). Square canvas; feet 10% from bottom; figure fills ~65% height, leave side margins. No effects or water on ground. Strong chunky value masses, readable albedo for engine lighting, drowned blue-grey and cold teal reflections, chunky true game pixels. \n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\n## SPRITE TAIL (single figures, props, view models, FX)\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\n",
+  "tool": "Codex CLI $imagegen / gpt-image-2",
+  "usd": 0,
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/stills/ghoul/ghoul_a.png"
+  ]
+ },
+ "clips": {
+  "idle": {
+   "method": "Inverse nearest-neighbor raster warp of still on 640px canvas, weight w=clamp((footY-y)/(footY-headY),0,1). x shift, y shift and horizontal scale about anchorX driven by q.",
+   "q": [
+    0,
+    0.65,
+    1,
+    0.65,
+    0,
+    -0.65,
+    -1,
+    -0.65
+   ],
+   "shiftX": "q*2*w",
+   "shiftY": "q*3.4*w",
+   "scaleX": "1+q*w*.008",
+   "flash": "none",
+   "usd": 0
+  },
+  "hit": {
+   "method": "Inverse nearest-neighbor raster warp of still on 640px canvas, weight w=clamp((footY-y)/(footY-headY),0,1). x shift, y shift and horizontal scale about anchorX driven by q.",
+   "q": [
+    0,
+    1,
+    0.68,
+    0.22,
+    0
+   ],
+   "shiftX": "q*15*w*w",
+   "shiftY": "-q*15*w",
+   "scaleX": "1+q*w*.048",
+   "flash": "frame 1: RGB*.91+[28,26,32]",
+   "usd": 0
+  },
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d3c-9393-7571-ac48-b9da38943605",
+   "seed": 1629023021,
+   "start_image": "https://v3b.fal.media/files/b/0ab48ffc/I9LpAJiRWFqbdbS1WYypL_still.png",
+   "video": "https://v3b.fal.media/files/b/0ab4901f/QEyte_TZN7bwwNVeoFFtK_Vq052KR8.mp4",
+   "resolution": "720p",
+   "audio": false,
+   "duration_s": 3,
+   "prompt": "Locked static camera, absolutely flat green chromakey background throughout. Pixel art, crisp and no motion blur, no new objects or particles, no splashes, no floor. Entire creature stays completely in frame. Feet fixed, no camera motion. He draws the cracked bell back and slings it in an overhead arc at the viewer. One strike with slow windup and readable anticipation, rapid strike, then recovery to start.",
+   "extract_fps": 8,
+   "usd": 0.15
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d3e-115e-7103-a091-74a793a2a7e9",
+   "seed": 103464084,
+   "start_image": "https://v3b.fal.media/files/b/0ab48ffc/I9LpAJiRWFqbdbS1WYypL_still.png",
+   "video": "https://v3b.fal.media/files/b/0ab49029/PVdAfHQLJiGeCyBg8JJTq_AYnXNEwJ.mp4",
+   "resolution": "720p",
+   "audio": false,
+   "duration_s": 3,
+   "prompt": "Locked static camera, absolutely flat green chromakey background throughout. Pixel art, crisp and no motion blur, no new objects or particles, no splashes, no floor. Entire creature stays completely in frame. Feet fixed, no camera motion. Its strength leaves it. It crumples down, tipping on its side, then lies FLAT and motionless on the ground at the original foot line, the whole fallen creature in view, body extended horizontally. No disintegration or vanishing.",
+   "extract_fps": 8,
+   "usd": 0.15
+  },
+  "cast": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d3e-114d-78f3-b151-d49ecb2bd7c8",
+   "seed": 1942579985,
+   "start_image": "https://v3b.fal.media/files/b/0ab48ffc/I9LpAJiRWFqbdbS1WYypL_still.png",
+   "video": "https://v3b.fal.media/files/b/0ab49029/ULn5wg6P00kDortW9dagB_ec6EA3CD.mp4",
+   "resolution": "720p",
+   "audio": false,
+   "duration_s": 3,
+   "prompt": "Locked static camera, absolutely flat green chromakey background throughout. Pixel art, crisp and no motion blur, no new objects or particles, no splashes, no floor. Entire creature stays completely in frame. Feet fixed, no camera motion. Ritual toll. He slowly raises the chain of the bronze bell with one hand and rings it twice in steady swings, then lowers the chain to rest. This is a prayer, not a strike.",
+   "extract_fps": 8,
+   "usd": 0.15
+  }
+ },
+ "usd_total": 0.45,
+ "pack": {
+  "root": "local/assets-v2/enemies-abbey/drowned_monk",
+  "canvas": 640,
+  "still": "still.png",
+  "footY": 576,
+  "anchorX": 320,
+  "headY": 164,
+  "palette": {
+   "size": 40
+  },
+  "clips": {
+   "idle": {
+    "align": "none",
+    "frames": "idle/frames",
+    "pick": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "fps": 6,
+    "loop": true
+   },
+   "hit": {
+    "align": "none",
+    "frames": "hit/frames",
+    "pick": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    "fps": 14
+   },
+   "attack": {
+    "align": "hold",
+    "frames": "attack/frames",
+    "pick": [
+     0,
+     4,
+     6,
+     8,
+     10,
+     12,
+     14,
+     15,
+     17,
+     20
+    ],
+    "fps": 10,
+    "impactFrame": 6
+   },
+   "dying": {
+    "align": "none",
+    "frames": "dying/frames",
+    "pick": [
+     0,
+     3,
+     5,
+     6,
+     9,
+     10,
+     11,
+     12,
+     13,
+     16
+    ],
+    "fps": 10,
+    "glowUntil": 4,
+    "fix": {
+     "0": [
+      1,
+      0,
+      0
+     ],
+     "1": [
+      1,
+      0,
+      0
+     ],
+     "2": [
+      1,
+      0,
+      0
+     ],
+     "3": [
+      1,
+      0,
+      0
+     ],
+     "4": [
+      1,
+      0,
+      1
+     ],
+     "5": [
+      1,
+      0,
+      3
+     ],
+     "6": [
+      1,
+      0,
+      16
+     ],
+     "7": [
+      1,
+      0,
+      54
+     ],
+     "8": [
+      1,
+      0,
+      80
+     ],
+     "9": [
+      1,
+      0,
+      92
+     ]
+    }
+   },
+   "cast": {
+    "align": "hold",
+    "frames": "cast/frames",
+    "pick": [
+     0,
+     4,
+     6,
+     7,
+     8,
+     9,
+     11,
+     14,
+     16,
+     18
+    ],
+    "fps": 10,
+    "impactFrame": 5
+   }
+  },
+  "minBlob": 90,
+  "grade": {
+   "sat": 0.9,
+   "db": -0.009,
+   "dL": 0.018
+  },
+  "glow": {
+   "box": [
+    305,
+    190,
+    383,
+    244
+   ],
+   "gates": [
+    {
+     "minL": 0.61,
+     "maxA": -0.015,
+     "maxB": 0.04
+    }
+   ],
+   "colors": [
+    "7cbfa0",
+    "b8e6cc"
+   ],
+   "lights": [
+    {
+     "frame": "all",
+     "x": 0.055,
+     "y": 0.73,
+     "color": "#7cbfa0",
+     "radius": 0.22,
+     "flicker": 0.04
+    }
+   ]
+  }
+ }
+}
