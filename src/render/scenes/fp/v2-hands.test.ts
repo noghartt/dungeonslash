@@ -178,15 +178,17 @@ describe('v2 view models for every hand', () => {
     expect(heroClip(look, { kind: 'attack', anim: 'kick' })).toMatchObject({ anim: 'kick', ms: 700, impactMs: 200 });
   });
 
-  it('the warm-up fetches the hero\'s own models and the gestures\' hands, not every weapon of the pack', () => {
+  it('the warm-up fetches the models of the hero\'s hands at rest, not the gestures\' hands nor every weapon of the pack', () => {
     install(() => false);
     const ap = heroLookOf(heroWith('rusted_shortsword', 'kite_shield')).ap;
     // nothing decoded yet: the pack's definitions decide
     expect(v2HandModels(ap)).toEqual({});
-    expect(v2HeroModelIds(ap).sort()).toEqual(['hand_main', 'hand_off', 'hands', 'longsword', 'wooden_buckler']);
+    // (the bare hands' gestures and the two-armed `hands` are fetched the first time one is played)
+    expect(v2HeroModelIds(ap).sort()).toEqual(['longsword', 'wooden_buckler']);
+    expect(v2HeroModelIds(heroLookOf(heroWith(null, null)).ap).sort()).toEqual(['hand_main', 'hand_off']);
     const pack = buildPack(Object.fromEntries(MODELS), Object.fromEntries(MODELS.map(([p]) => [p.replace('viewmodel.json', 'sheet.png'), `blob:${p}`])));
     const files = packFiles(pack, { viewmodels: v2HeroModelIds(ap) });
-    expect(files.sort()).toEqual(['viewmodels/hand_main/sheet.png', 'viewmodels/hand_off/sheet.png', 'viewmodels/hands/sheet.png', 'viewmodels/longsword/sheet.png', 'viewmodels/wooden_buckler/sheet.png']);
+    expect(files.sort()).toEqual(['viewmodels/longsword/sheet.png', 'viewmodels/wooden_buckler/sheet.png']);
     // without the filter: every view model, as before
     expect(packFiles(pack).length).toBe(MODELS.length);
   });

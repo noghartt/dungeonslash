@@ -339,9 +339,10 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
     (`"hand": "both"`, when both arms are whole); the body's blows (`kick`, `headbutt`, `bite`, `shoulder_charge`) by
     `body_<clip>`, drawn over the hands in place of the procedural boot / brow / jaws / shoulder. A light source with
     no `cast` row raises its light for a spell (its `raise_light`, not held).
-  * *Loading:* a level fetches only the hero's own models, the bare hands and `hands` (a weapon's sheet is tens of
-    megabytes decoded); a model asked for later (a weapon picked up mid-run, a body blow) is fetched then, the hand
-    staying procedural until it arrives.
+  * *Loading:* a level fetches only the models of the hero's hands at rest (a weapon's sheet is tens of megabytes
+    decoded); a model asked for later (a weapon picked up mid-run, a gesture of the bare hands, the two-armed
+    `hands`, a body blow) is fetched then, the hand staying procedural until it arrives. (Creatures are staged per
+    room and effects decoded on first use: ADR 0036 "Loading", `src/render/v2/resident.ts`.)
   * *Placement:* in a fight the cel hangs from the top of the HUD deck (y 290) instead of the frame's bottom edge —
     unless the model says `deckLift: false` (frames composed for the whole 640×360 frame, the deck over the
     sleeves): then it hangs from the frame's bottom in rooms and fights alike.

@@ -349,6 +349,8 @@ describe('v2 environment behind fp/env', () => {
     expect(old.lights[0]!.color).toEqual(lit.lights[0]!.color);
     expect(old.lights[0]!.radius).toBeCloseTo(lit.lights[0]!.radius, 6);
     setArtSet('v2');
+    // (going legacy let go of the decoded world art: back on v2 it is decoded again)
+    installFixture();
     // in the dark bands a sconce is out: the cold body, no emissive pixel, no light
     const dark = new Stage(map, cam, 10, 0);
     dark.sconce(4, 3.2, 0.6);
@@ -468,6 +470,8 @@ describe('v2 hands behind the adapter', () => {
     setArtSet('legacy');
     const legacyFlame = heroView(look, { tMs: 0, light: 100 }).lights.filter((l) => l.hero);
     setArtSet('v2');
+    // (going legacy let go of the decoded world art: back on v2 it is decoded again)
+    provideV2Images([['viewmodels/lantern/sheet.png', painted('viewmodels/lantern/sheet.png')]]);
     const view = heroView(look, { tMs: 0, light: 100 });
     expect(view.layers.some((l) => isV2Layer(l) && l.hand === 'off')).toBe(true);
     expect(view.lights.filter((l) => l.hero)).toEqual(legacyFlame);

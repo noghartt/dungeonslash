@@ -9,9 +9,9 @@ import { renderTitle } from '../render/env';
 import { relightIndexTable } from '../render/fp/core';
 import { paletteIndexLut, relightTable } from '../render/pixel/relight';
 import { gameFrame } from '../render/scenes/fp/frame';
-import { artWarmSteps, creatureWarmSteps, creaturesOf, dungeonName, heroWarmSteps, placeWarmSteps, splitWarm, type WarmStep } from '../render/scenes/fp/warmup';
+import { artWarmSteps, creatureWarmSteps, stageV2Encounter, creaturesOf, dungeonName, heroWarmSteps, placeWarmSteps, splitWarm, type WarmStep } from '../render/scenes/fp/warmup';
 import { loadV2Scenes, prefetchV2Scenes, v2ScenesPending } from '../render/v2/scenes';
-import { artEpoch, setArtSet } from '../render/v2/store';
+import { artSet, setArtSet } from '../render/v2/store';
 import type { ArtSet } from '../render/v2/types';
 import type { GameState } from '../sim/types';
 import type { LoadingJob, LoadingStep } from './loading';
@@ -68,6 +68,7 @@ export function dungeonJob(state: GameState): LoadingJob | null {
   const run = state.run;
   if (!run) return null;
   const art = artWarmSteps(run.dungeon, run.depth, state.hero ?? null);
+  if (art.length > 0) levelArt++;
   // assets v2: the level map's painted desk is the first screen of a level — it comes behind this loading screen
   // when the idle prefetch has not brought it yet (a deep link, a resumed save)
   if (v2ScenesPending(['map']) > 0) art.unshift({ label: 'Unrolling the chart', later: 0, run: () => undefined, wait: () => loadV2Scenes(['map']) });
@@ -75,16 +76,23 @@ export function dungeonJob(state: GameState): LoadingJob | null {
   return { title: `Descending into ${dungeonName(run.dungeon)}`, steps: art, seed: (run.seed + run.depth) >>> 0, next: () => planDungeon(state) };
 }
 
-/** The art epoch what was warmed belongs to: when the art changes, the cel caches are dropped and so is this memo. */
-let warmedAt = artEpoch();
+/**
+ * The art what was warmed belongs to: the set, and the level art the loading screens brought (bumped when a
+ * level's warm-up decodes something). Sheets that arrive on demand afterwards (a room's creatures, an effect on
+ * first use: assets v2, resident.ts) do not void it — they are cut when first shown, and re-warming a whole level
+ * behind a loading screen each time one arrives is what they are decoded lazily to avoid.
+ */
+let levelArt = 0;
+const artKey = (): string => `${artSet()}|${levelArt}`;
+let warmedAt = artKey();
 
 function planDungeon(state: GameState): LoadingJob | null {
   const run = state.run;
   if (!run) return null;
   // A later batch of images, or another art set, dropped the adapters' caches: what was "made this session" was
   // made for art that is gone. The memo holds only for the art it was made with.
-  if (warmedAt !== artEpoch()) {
-    warmedAt = artEpoch();
+  if (warmedAt !== artKey()) {
+    warmedAt = artKey();
     places.clear();
     creatures.clear();
     hands.clear();
@@ -132,6 +140,31 @@ export function resetWarm(): void {
   places.clear();
   creatures.clear();
   hands.clear();
-  warmedAt = artEpoch();
+  warmedAt = artKey();
   booted = false;
+}
+
+/**
+ * assets v2 (ADR 0036): the creatures of the room the hero stands in — its encounter, a mimic in a chest, whoever
+ * a running fight fields (an event can start one) — staged for decoding while the room is read
+ * (`stageV2Encounter`). The key says when the answer changed (the effect calling it stages each room once).
+ */
+export function roomCreatures(state: GameState): { key: string; enemies: { id: string; rank?: number }[] } | null {
+  const room = state.run?.room;
+  if (!room) return null;
+  const enemies: { id: string; rank?: number }[] = [];
+  const d = room.detail;
+  if ((d.type === 'combat' || d.type === 'elite' || d.type === 'boss') && d.encounter) for (const e of d.encounter.enemies) enemies.push({ id: e.id, rank: e.rank });
+  if (d.type === 'treasure' && d.mimic) enemies.push({ id: 'mimic', rank: 1 });
+  for (const c of room.combat?.combatants ?? []) if (c.side === 'enemy' && c.defId) enemies.push({ id: c.form ? `${c.defId}_${c.form}` : c.defId, rank: c.rank });
+  return { key: `${room.nodeId}|${enemies.map((e) => `${e.id}@${e.rank ?? ''}`).join(',')}`, enemies };
+}
+
+let staged = '';
+/** Stage the room's creatures if they changed (called whenever the run changes). */
+export function stageRoomArt(state: GameState): void {
+  const r = roomCreatures(state);
+  if (!r || r.key === staged) return;
+  staged = r.key;
+  stageV2Encounter(r.enemies);
 }

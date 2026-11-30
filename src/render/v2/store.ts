@@ -75,6 +75,7 @@ export function v2Pack(): V2Pack {
 export function setV2Pack(next: V2Pack | undefined): void {
   pack = next;
   images.clear();
+  lastUsed.clear();
   failed.clear();
   rejected.clear();
   changed();
@@ -85,6 +86,7 @@ export function provideV2Images(batch: readonly (readonly [string, PixelBuffer])
   if (batch.length === 0) return;
   for (const [path, buf] of batch) {
     images.set(path, buf);
+    lastUsed.set(path, now());
     failed.delete(path);
     rejected.delete(path);
   }
@@ -98,7 +100,7 @@ export function provideV2Images(batch: readonly (readonly [string, PixelBuffer])
  */
 export function evictV2Images(paths: Iterable<string>): number {
   let n = 0;
-  for (const path of paths) if (images.delete(path)) n++;
+  for (const path of paths) if (images.delete(path)) (n++, lastUsed.delete(path));
   if (n > 0) changed();
   return n;
 }
@@ -141,7 +143,30 @@ export function v2Active(): boolean {
 
 /** The pixels of a pack file, while the v2 set is chosen and they are decoded; else undefined (draw legacy). */
 export function v2Image(path: string | undefined): PixelBuffer | undefined {
-  return set === 'v2' && path !== undefined ? images.get(path) : undefined;
+  if (set !== 'v2' || path === undefined) return undefined;
+  const b = images.get(path);
+  // when it was last asked for: the residency (resident.ts) lets the least recently used sheets go first
+  if (b) lastUsed.set(path, now());
+  return b;
+}
+
+const lastUsed = new Map<string, number>();
+const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+/** When a decoded pack file was last read through `v2Image` (ms, the clock of `performance.now()`), or -∞. */
+export function v2LastUsed(path: string): number {
+  return lastUsed.get(path) ?? Number.NEGATIVE_INFINITY;
+}
+
+/** The pack files decoded now (resident.ts walks them to keep within its budget). */
+export function v2DecodedFiles(): IterableIterator<[string, PixelBuffer]> {
+  return images.entries();
+}
+
+/** Start counting the peak of decoded bytes again (tests, tools). */
+export function resetV2DecodedPeak(): void {
+  decodedPeak = 0;
+  v2DecodedBytes();
 }
 
 /** The pixels of a pack file whatever the set (the gallery reviews the pack under either setting). */

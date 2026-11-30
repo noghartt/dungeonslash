@@ -1,5 +1,7 @@
 // assets v2 (ADR 0036): the art set as a setting — sanitised, persisted only when it is not the default — the
 // loading runner's asynchronous steps, and the job that re-warms a dungeon level when the player switches sets.
+import { stageV2Encounter } from '../render/scenes/fp/warmup';
+import { settleV2Resident } from '../render/v2/resident';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createMemoryStorage } from '../core/save';
 import { poseFrame } from '../render/v2/clips';
@@ -213,24 +215,32 @@ describe('switching the art set', () => {
       planned.push(v2Status().decoded, more?.steps.length ?? 0);
       return more ? { ...more, background: [] } : null;
     } }, clock());
-    // planned with every image of the level decoded, and the timing of the sheet (6 frames at 12 fps), not the
-    // legacy billboard's it would have read before
-    expect(planned[0]).toBeGreaterThan(10);
+    // planned with the level's images decoded (its stones, the hands at rest, the common effects) — not its
+    // creatures: a roster at four ranks is hundreds of megabytes; they are staged room by room
+    expect(planned[0]).toBeGreaterThan(3);
     expect(planned[1]).toBeGreaterThan(5);
-    expect(enemyClip('skeleton_soldier', 'attack', undefined, 1)).toEqual({ ms: 500, impactMs: 250, frames: 6, loop: false });
-    expect(enemyClip('skeleton_soldier', 'attack', undefined, 1)).not.toEqual(legacyAttack);
+    expect(enemyClip('skeleton_soldier', 'attack', undefined, 1)).toEqual(legacyAttack);
     // everything of the level is made for this art: asking again gives nothing
     expect(dungeonJob(state)).toBeNull();
+    // the room's encounter staged: the timing of the sheet (6 frames at 12 fps), not the legacy billboard's
+    stageV2Encounter([{ id: 'skeleton_soldier', rank: 1 }]);
+    await settleV2Resident();
+    expect(enemyClip('skeleton_soldier', 'attack', undefined, 1)).toEqual({ ms: 500, impactMs: 250, frames: 6, loop: false });
+    expect(enemyClip('skeleton_soldier', 'attack', undefined, 1)).not.toEqual(legacyAttack);
   });
 
-  it('what was warmed holds only for the art it was warmed with', () => {
+  it('what was warmed holds for the art set and the level art it was warmed with', () => {
     installFixture();
     const state = inDungeon();
     resetWarm();
     expect(dungeonJob(state)).not.toBeNull();
     expect(dungeonJob(state)).toBeNull();
-    // a later batch of images drops the cel caches: the memo goes with them
+    // a sheet arriving on demand (an effect on first use, a room's creatures) does not void it: it is cut when
+    // first shown — re-warming the whole level behind a loading screen is what lazy decoding avoids
     provideV2Images([['fx/hit_slash/sheet.png', painted('fx/hit_slash/sheet.png')]]);
+    expect(dungeonJob(state)).toBeNull();
+    // another art set does
+    setArtSet('legacy');
     const again = dungeonJob(state);
     expect(again).not.toBeNull();
     expect(again!.steps.length).toBeGreaterThan(5);

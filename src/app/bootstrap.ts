@@ -32,7 +32,7 @@ import { attachSound } from './sound';
 import { GAME_SAVE_KEY, createGameSave, gameStore, run } from './store';
 import { GRAVEYARD_KEY, createGraveyard, createPermadeathGuard, graveyard, localDate, readSaveSlot } from './graveyard';
 import { defaultStorage } from '../core/save';
-import { artSetJob, bootJob, dungeonJob } from './warm';
+import { artSetJob, bootJob, dungeonJob, stageRoomArt } from './warm';
 import { isTourId, readTutorialParam, startTour } from './tutorial';
 
 const AUTOSAVE_DELAY_MS = 250;
@@ -200,6 +200,12 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   // (entering a dungeon, descending to another boss, resuming or loading a save inside one).
   const boot = bootJob();
   let bootLoading: Promise<void> = boot ? runLoading(boot) : Promise.resolve();
+  // assets v2: the creatures of the room the hero is in are decoded while its prompt is read (warm.ts)
+  effect(() => {
+    void run.value;
+    void artSetInUse.value;
+    stageRoomArt(gameStore.get());
+  });
   let dungeonLevel = '';
   effect(() => {
     const r = run.value;

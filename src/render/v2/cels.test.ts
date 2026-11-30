@@ -279,7 +279,10 @@ describe('v2 cels', () => {
     expect(v2ViewModelDef('lantern')).toBeUndefined();
     expect(v2FxReplacing('slash')).toBeUndefined();
     expect(v2Backdrop('ossuary')).toBeUndefined();
+    // (going legacy let go of the decoded world art, resident.ts: back on v2 it is decoded again before it shows)
     setArtSet('v2');
+    expect(v2ActorCel('skeleton_soldier', 0, 'idle', 0)).toBeNull();
+    installFixture();
     expect(v2ActorCel('skeleton_soldier', 0, 'idle', 0)).not.toBeNull();
     clearFixture();
     expect(v2FxReplacing('slash')?.id === 'hit_slash' && v2FxCel('hit_slash', 0) !== null).toBe(false);

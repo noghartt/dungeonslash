@@ -23,8 +23,8 @@
  */
 import type { HeroAppearance, HeroClip, ItemVisual, ViewLight, ViewModelFrame } from '../../fp/viewmodels';
 import { v2ViewCel, v2ViewModelDef } from '../../v2/cels';
-import { loadV2Images } from '../../v2/loader';
-import { v2Active, v2Decoded, v2Failed, v2Pack } from '../../v2/store';
+import { requestV2Files } from '../../v2/resident';
+import { v2Active, v2Pack } from '../../v2/store';
 import type { V2Clip, V2ViewModelDef } from '../../v2/types';
 import { V2_STRIKE_ROWS, relightMirrored, styleStrikeCel, v2StrikeStyle, type ViewCelArt } from './v2-view-art';
 
@@ -110,22 +110,20 @@ function pickModels(ap: HeroAppearance, lookup: Lookup): Partial<Record<V2Hand, 
   return out;
 }
 
-/** Pack files asked for while the set is v2 (each once a session): a model's sheet is fetched when first needed. */
-const asked = new Set<string>();
-
 /**
- * Fetch the sheets of models the pack has but has not decoded (a weapon picked up mid-run): the hand stays
- * procedural until they arrive, then the art changes once. Never asks twice for a file; nothing under Node.
+ * Fetch the sheets of models the pack has but has not decoded (a weapon picked up mid-run, a gesture of the bare
+ * hands, a body blow): the hand stays procedural until they arrive, then the art changes once. What is decoded,
+ * on its way or failed is not asked again (resident.ts); a sheet evicted since is asked for again.
  */
 function askFor(ids: readonly string[]): void {
   if (!v2Active()) return;
   const pack = v2Pack();
-  const files: string[] = [];
+  const files: (string | undefined)[] = [];
   for (const id of ids) {
     const def = pack.viewmodels.get(id);
-    for (const f of def ? [def.file, def.emit] : []) if (f && !asked.has(f) && !v2Decoded(f) && v2Failed(f) === undefined) (asked.add(f), files.push(f));
+    if (def) files.push(def.file, def.emit);
   }
-  if (files.length) void loadV2Images(files);
+  if (files.length) requestV2Files(files);
 }
 
 /** The v2 view model each hand shows for a look, if the pack has it (decoded) and the set is v2. */
@@ -137,17 +135,27 @@ export function v2HandModels(ap: HeroAppearance): Partial<Record<V2Hand, V2ViewM
 }
 
 /**
- * The view models of the pack this hero shows (the hands' models, the bare hands their gestures need, the two-armed
- * gestures): what the warm-up fetches for a level, from the pack's definitions (nothing need be decoded). The body's
- * blows (`body_kick`…: a hero who can hold nothing) are fetched when one is first asked for.
+ * The view models of the pack this hero shows AT REST (the models of the hands as they are): what the warm-up
+ * fetches for a level, from the pack's definitions (nothing need be decoded). The bare hands' gestures, the
+ * two-armed `hands` and the body's blows are fetched the first time one is played (the gesture is procedural
+ * that once).
  */
 export function v2HeroModelIds(ap: HeroAppearance): string[] {
   const pack = v2Pack();
   const lookup: Lookup = (id) => pack.viewmodels.get(id);
   const picked = pickModels(ap, lookup);
-  const ids = new Set<string>([picked.main?.id, picked.off?.id].filter((x): x is string => !!x));
-  for (const id of [V2_BARE.main, V2_BARE.off, V2_BOTH_HANDS]) if (pack.viewmodels.has(id)) ids.add(id);
-  return [...ids];
+  return [...new Set<string>([picked.main?.id, picked.off?.id].filter((x): x is string => !!x))];
+}
+
+/** The pack files of view models (sheets and emissive masks). */
+export function v2ModelFiles(ids: readonly string[]): string[] {
+  const pack = v2Pack();
+  const out: string[] = [];
+  for (const id of ids) {
+    const def = pack.viewmodels.get(id);
+    for (const f of def ? [def.file, def.emit] : []) if (f && pack.images.has(f)) out.push(f);
+  }
+  return out;
 }
 
 const STRIKES: readonly string[] = ['slash', 'thrust', 'smash'];
@@ -207,6 +215,7 @@ export function v2ClipCast(ap: HeroAppearance, models: Partial<Record<V2Hand, V2
   if (clip.hand === 'both' && BOTH_GESTURES.includes(clip.anim)) {
     if (!(models.main?.clips[clip.anim] || models.off?.clips[clip.anim]) && whole('main') && whole('off') && !ap.offHandWield) {
       const def = v2ViewModelDef(V2_BOTH_HANDS);
+      if (!def) askFor([V2_BOTH_HANDS]);
       const row = def?.hand === 'both' ? def.clips[clip.anim] : undefined;
       if (def && row) return { models: { main: def }, acting: { hand: 'main', name: clip.anim, clip: row } };
     }
@@ -224,6 +233,7 @@ export function v2ClipCast(ap: HeroAppearance, models: Partial<Record<V2Hand, V2
     const own = models[side] ?? (side === 'off' && models.main?.hand === 'both' ? models.main : undefined);
     if (own && v2HandClip(own, side, clip)) return { models, acting: null };
     const def = v2ViewModelDef(V2_BARE[side]);
+    if (!def) askFor([V2_BARE[side]]);
     const row = def && def.hand === side ? gestureRow(def, clip.anim, clip.anim === 'cast' ? castElement(ap, side) : clip.prop) : null;
     if (def && row) {
       // a two-hander is set aside whole: the bare hand alone
