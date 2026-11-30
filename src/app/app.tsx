@@ -3,6 +3,7 @@ import { Component } from 'preact';
 import type { ComponentChildren } from 'preact';
 import { errorMessage } from '../core/errors';
 import { Button, FocusRing, Panel, TooltipLayer } from '../ui/base';
+import { TutorialLayer } from '../ui/tutorial';
 import { game, reportError } from './game';
 import { loadingActive } from './loading';
 import { LoadingView } from './loading-view';
@@ -57,6 +58,8 @@ export function App() {
         <Screen key={current.screen} params={current.params} />
       </div>
       {busy && <LoadingView />}
+      {/* post-MVP tutorial (ADR 0035): tour cards, spotlight and one-shot hints */}
+      <TutorialLayer />
       <FocusRing />
       <TooltipLayer />
     </ErrorBoundary>

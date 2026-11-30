@@ -1,0 +1,103 @@
+/*
+ * The tutorial (ADR 0035): spotlight, tour card, offer, skip prompt, hints. 640×360 view pixels, integer sizes,
+ * theme variables and fonts only. Above the screen and the inventory layer (60), under the focus ring (90) and
+ * tooltips (100).
+ */
+
+.ds-tour {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+}
+/* an info step / offer / skip prompt is a window: it takes every click (the anchor shows, it is not pressed) */
+.ds-tour.ds-modal {
+  display: block;
+  background: transparent;
+  pointer-events: auto;
+}
+.ds-tour--hint {
+  z-index: 65;
+}
+
+/* the dim with a hole: one box whose shadow darkens everything around it */
+.ds-tour__spot {
+  position: absolute;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 1px var(--ds-void),
+    0 0 0 2px var(--ds-gold),
+    0 0 0 3px var(--ds-void),
+    0 0 0 1400px rgb(5 4 8 / 72%);
+}
+.ds-tour__spot--task {
+  box-shadow:
+    0 0 0 1px var(--ds-void),
+    0 0 0 2px var(--ds-gold),
+    0 0 0 3px var(--ds-void),
+    0 0 0 1400px rgb(5 4 8 / 50%);
+}
+/* bone studs at the frame's corners */
+.ds-tour__spot::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  background:
+    linear-gradient(var(--ds-bone), var(--ds-bone)) left top / 3px 3px no-repeat,
+    linear-gradient(var(--ds-bone), var(--ds-bone)) right top / 3px 3px no-repeat,
+    linear-gradient(var(--ds-bone), var(--ds-bone)) left bottom / 3px 3px no-repeat,
+    linear-gradient(var(--ds-bone), var(--ds-bone)) right bottom / 3px 3px no-repeat;
+}
+.ds-tour__dim {
+  position: absolute;
+  inset: 0;
+  background: rgb(5 4 8 / 72%);
+  pointer-events: none;
+}
+.ds-tour__dim--task {
+  background: rgb(5 4 8 / 40%);
+}
+
+.ds-tour__card {
+  position: absolute;
+  pointer-events: auto;
+}
+.ds-tour__panel {
+  box-shadow:
+    inset 0 0 0 1px var(--ds-gold-dim),
+    inset 0 0 0 2px var(--ds-ink),
+    2px 2px 0 rgb(0 0 0 / 70%);
+}
+.ds-tour__count {
+  font-family: var(--ds-font-caps);
+  font-size: var(--ds-text-caps);
+  line-height: 8px;
+  color: var(--ds-bone-dim);
+}
+.ds-tour__text {
+  margin: 0;
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 10px;
+  color: var(--ds-bone);
+}
+.ds-tour__todo {
+  margin: 3px 0 0;
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 10px;
+  color: var(--ds-gold);
+}
+.ds-tour__buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+}
+.ds-tour__buttons--stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+.ds-tour__hint .ds-tour__text {
+  color: var(--ds-bone-dim);
+}

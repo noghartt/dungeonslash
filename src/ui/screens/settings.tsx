@@ -7,6 +7,7 @@ import type { AudioBus } from '../../data/ids';
 import { Button, Panel, Tabs } from '../base';
 import { useState } from 'preact/hooks';
 import { ControlsSection } from './settings-controls';
+import { TutorialSection } from './settings-tutorial';
 
 const BUSES: { bus: AudioBus; label: string }[] = [
   { bus: 'master', label: 'Master volume' },
@@ -42,18 +43,36 @@ function Slider(props: { testid: string; label: string; value: number; onChange:
 export function SettingsScreen({ params }: ScreenProps) {
   const s = settings.value;
   // --- post-MVP controller support and input rebinding: a Controls tab beside the general settings (ADR 0033) ---
-  const [tab, setTab] = useState<'general' | 'controls'>(params['tab'] === 'controls' ? 'controls' : 'general');
+  // --- post-MVP tutorial: a Tutorial tab (hints switch, replay; ADR 0035) ---
+  const [tab, setTab] = useState<'general' | 'controls' | 'tutorial'>(params['tab'] === 'controls' ? 'controls' : params['tab'] === 'tutorial' ? 'tutorial' : 'general');
   const tabs = (
     <Tabs
       testid="settings-tab"
       tabs={[
         { id: 'general', label: 'General' },
         { id: 'controls', label: 'Controls' },
+        { id: 'tutorial', label: 'Tutorial' },
       ]}
       active={tab}
       onChange={setTab}
     />
   );
+  if (tab === 'tutorial') {
+    return (
+      <div class="ds-screen ds-center">
+        <Panel title="Settings" testid="settings-panel" style={{ width: '250px' }}>
+          {tabs}
+          <TutorialSection />
+          <div class="ds-row ds-between">
+            <span />
+            <Button testid="settings-back" variant="primary" sound="close" onClick={() => back()}>
+              Done
+            </Button>
+          </div>
+        </Panel>
+      </div>
+    );
+  }
   if (tab === 'controls') {
     return (
       <div class="ds-screen ds-center">

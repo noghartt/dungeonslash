@@ -4,6 +4,8 @@ import { state } from '../../app/store';
 import type { ScreenProps } from '../../app/router';
 import { APP_VERSION } from '../../app/changelog';
 import { graveyard } from '../../app/graveyard';
+import { settings } from '../../app/settings';
+import { replayTutorial, tutorialEnabled } from '../../app/tutorial';
 import { ORIGINS } from '../../data/ids';
 import type { OriginId } from '../../data/ids';
 import { uiIcon } from '../../render/icons';
@@ -81,6 +83,20 @@ export function TitleScreen(_props: ScreenProps) {
           <Button testid="title-settings" size="large" block onClick={() => navigate('settings')}>
             Settings
           </Button>
+          {/* post-MVP tutorial (ADR 0035): once a tour was seen or skipped, it can be had again */}
+          {tutorialEnabled.value && (settings.value.tutorial?.seen?.length ?? 0) > 0 && (
+            <Button
+              testid="title-tutorial"
+              block
+              title="The tours of Gravenhold, the map and the first fight, from the start"
+              onClick={() => {
+                replayTutorial();
+                if (existing) game.continueGame();
+              }}
+            >
+              Replay the tutorial
+            </Button>
+          )}
           {fallen.length > 0 && (
             <Button testid="title-graveyard" block onClick={() => setGraves(true)}>
               {`The Graveyard (${fallen.length})`}
