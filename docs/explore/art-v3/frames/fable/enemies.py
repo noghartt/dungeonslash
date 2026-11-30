@@ -29,8 +29,8 @@ def column(xa, ya, xb, yb, hwa, hwb, curve=1.0, rag=0.0, seed=0, rag_w=6.0):
     return m, u, np.clip(v, 0, 1), axis, hw
 
 
-def drape(sp, m, u, v, hw, col, z0, seed, n=6, depth=2.4, bulge=0.45, tone=0.12):
-    relief = hw * np.sqrt(np.clip(1 - (2 * u - 1) ** 2, 0, 1)) * bulge + folds(u, v, n=n, depth=depth, seed=seed)
+def drape(sp, m, u, v, hw, col, z0, seed, n=6, depth=2.4, bulge=0.45, tone=0.12, wobble=0.25):
+    relief = hw * np.sqrt(np.clip(1 - (2 * u - 1) ** 2, 0, 1)) * bulge + folds(u, v, n=n, depth=depth, seed=seed, wobble=wobble)
     cloth = col * (1 - tone / 2 + tone * fbm(X / 3.0, Y / 6.0, 3, seed=seed + 5))[..., None]
     return sp.add(m, relief, cloth, z0=z0)
 

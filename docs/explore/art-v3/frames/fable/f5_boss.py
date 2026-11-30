@@ -35,11 +35,11 @@ info = abbess(sp, CX, WLY, seed=3)
 LX, LY = info['lamp']
 m_under = sp.mask & (Y > WLY)
 AMB = (0.075, 0.120, 0.130)
-lights = [dict(pos=(LX, LY + 2, 30), radius=86, col=(2.7, 0.56, 0.44), wrap=0.3),
+lights = [dict(pos=(LX, LY + 2, 34), radius=118, col=(3.3, 0.66, 0.52), wrap=0.3),
           dict(dir=(-0.38, 0.80, 0.46), col=(0.50, 0.11, 0.09), wrap=0.0),               # the lamp's glow from below, on every under-plane
           dict(dir=(0.78, -0.30, -0.54), col=(0.36, 0.72, 0.68), wrap=0.0),
           dict(dir=(-0.78, -0.30, -0.54), col=(0.30, 0.62, 0.60), wrap=0.0),
-          dict(dir=(0.52, -0.60, 0.60), col=(0.15, 0.26, 0.26), wrap=0.0),               # moon from the fallen vault, high right
+          dict(dir=(0.52, -0.60, 0.60), col=(0.10, 0.18, 0.18), wrap=0.0),               # moon from the fallen vault, high right
           dict(dir=(0.25, -0.35, 0.90), col=(0.060, 0.095, 0.105), wrap=0.3)]
 rgb = sp.shade(AMB, lights, bands=7, jitter=0.4, seed=5, amb_low=(0.045, 0.07, 0.075))
 cr = sp.creases(); rgb[cr] *= 0.55
@@ -59,7 +59,7 @@ for yy in range(int(WLY) + 1, H):
     a = row_m & ~gap & water[yy]
     cv.rgb[yy, a] = cv.rgb[yy, a] * 0.45 + row_c[a] * 0.50 * max(0.35, 1 - k / 90.0)
 # then the figure
-cv.rgb[vis] = rgb[vis]; cv.emis[vis] = sp.emis[vis]
+cv.rgb[vis] = rgb[vis]; cv.emis[vis] = sp.emis[vis] * 1.35
 cv.rgb[ring] = INK; cv.emis[ring] = 0
 cv.nodither[:] = True
 

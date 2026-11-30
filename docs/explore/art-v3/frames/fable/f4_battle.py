@@ -134,7 +134,7 @@ def paint():
     aa = np.where(cd[:, None], C('bone5'), aa)
     alb[m] = aa[m]
 
-    L = hemi(n, (0.150, 0.110, 0.200), (0.085, 0.060, 0.100)) * (0.30 + 0.70 * g.ao[:, None])
+    L = hemi(n, (0.215, 0.160, 0.290), (0.120, 0.085, 0.140)) * (0.30 + 0.70 * g.ao[:, None])
     L += light_point(p, n, (0.0, 6.5, P.zend - 1.2), (3.0, 0.60, 0.50), 6.0, wrap=0.3)
     L += light_point(p, n, (0.0, 3.0, ALTAR_Z + 0.6), (2.2, 1.2, 0.5), 2.6, wrap=0.3)
     for (sx, sz) in STANDS:
@@ -248,5 +248,5 @@ def post(idx):
 
 
 if __name__ == '__main__':
-    finish(cv, '04-battle-crimson-vespers', post=post, glow_sig=(1.5, 5, 14), glow_w=(0.8, 0.5, 0.35), floor=mix(C('violet0'), C('night1'), .5) * 0.55,
+    finish(cv, '04-battle-crimson-vespers', post=post, glow_sig=(1.5, 5, 14), glow_w=(0.8, 0.5, 0.35), floor=mix(C('violet1'), C('night1'), .5) * 0.6,
            crop=(0, 16, 640, 290))

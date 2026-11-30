@@ -40,7 +40,7 @@ def abbess(sp, cx=326.0, wl=298.0, seed=0):
     info = {}
     # ---- the habit: one great wet column of cloth, widening into the water
     m, u, v, axis, hw = column(cx, 122, cx - 4, wl + 26, 92, 132, curve=0.9)
-    drape(sp, m, u, v, hw, HABIT, 0.0, seed, n=11, depth=6.5, bulge=0.22, tone=0.18)
+    drape(sp, m, u, v, hw, HABIT, 0.0, seed, n=9, depth=6.5, bulge=0.22, tone=0.18, wobble=0.9)
     sp.spec[m] = 0.55; sp.shin[m] = 5.0
     wet = m & (fbm(X / 3.0, Y / 22.0, 3, seed=seed + 1) > 0.60)
     sp.tint(wet, 1.35)

@@ -265,6 +265,9 @@ for a, b in zip(mx, my):
     if rng.uniform() < np.exp(-np.hypot((a - GATE_S[0]) / 120, (b - GATE_S[1]) / 90)):
         cv.rgb[int(b), int(a)] = mix(C('teal5'), C('teal3'), rng.uniform())
 
+# the nearest skulls at the frame's edges are held back a little, so the eye goes down the gallery
+cv.mul(1 - 0.42 * sat((np.abs(X - 322) - 215) / 105.0) ** 1.3)
+
 # ---- the sexton's hands
 INK = C('stone1') * 0.9
 AMB = (0.17, 0.125, 0.12)

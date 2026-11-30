@@ -8,6 +8,8 @@ import numpy as np
 from px import *
 from paint2d import *
 from rm import *
+from fig import *
+from enemies import column, drape, limb
 
 rng = np.random.default_rng(7)
 cv = Canvas()
@@ -22,8 +24,8 @@ t = sat(Y / HOR)
 wob = (fbm(X / 150.0, Y / 34.0, 3, seed=1) - .5) * 0.14
 md = np.hypot(X - MOON[0], Y - MOON[1])
 mm = md < MOON[2]
-sky = gradient(t + wob, [(0.0, mix(C('night1'), C('violet1'), .7)), (0.14, C('violet1')), (0.34, C('violet2')),
-                         (0.56, C('violet3')), (0.80, mix(C('violet4'), C('blood4'), .45)), (0.93, mix(C('flesh2'), C('blood5'), .55)),
+sky = gradient(t + wob, [(0.0, mix(C('violet1'), C('violet2'), .4)), (0.14, C('violet2')), (0.36, mix(C('violet2'), C('violet3'), .6)),
+                         (0.56, mix(C('violet3'), C('violet4'), .35)), (0.80, mix(C('violet4'), C('blood4'), .45)), (0.93, mix(C('flesh2'), C('blood5'), .55)),
                          (1.0, mix(C('flesh3'), C('blood6'), .5))])
 halo = np.exp(-md / 75.0)
 sky = 1 - (1 - sky) * (1 - C('blood4') * halo[..., None] * 0.9)
@@ -37,8 +39,8 @@ for (cx_, cy_, r_) in [(-20, -22, 5), (14, -30, 3.5), (26, 6, 6), (-6, 20, 4), (
     dcr = np.hypot(X - MOON[0] - cx_, Y - MOON[1] - cy_)
     mcol = np.where((dcr < r_)[..., None], C('blood5'), mcol)
     mcol = np.where(((dcr < r_) & (dcr > r_ - 1.3) & (Y - MOON[1] - cy_ > 0.2 * r_))[..., None], C('blood7'), mcol)
-limb = md / MOON[2]
-mcol = np.where(((limb > 0.90) & ((X - MOON[0]) * 0.8 + (Y - MOON[1]) > 0.55 * MOON[2]))[..., None], C('blood4'), mcol)
+mlimb = md / MOON[2]
+mcol = np.where(((mlimb > 0.90) & ((X - MOON[0]) * 0.8 + (Y - MOON[1]) > 0.55 * MOON[2]))[..., None], C('blood4'), mcol)
 cv.fill(mm, mcol)
 cv.emis[mm] = C('blood5') * 0.5
 
@@ -89,10 +91,10 @@ facing = sat((eB - eB[syp, sxp]) * 18)
 proxB = np.exp(-md / 120.0)
 edge = 1 - sat(eB / 0.040)
 gB = sat(proxB * edge * (0.50 + 0.75 * facing) + 0.05)
-colB = gradient(gB, [(0.0, mix(C('night1'), C('violet1'), .6)), (0.10, mix(C('night2'), C('violet1'), .5)), (0.19, C('violet2')),
+colB = gradient(gB, [(0.0, mix(C('night2'), C('violet1'), .55)), (0.10, mix(C('night3'), C('violet2'), .5)), (0.19, mix(C('violet2'), C('violet3'), .4)),
                      (0.30, mix(C('violet3'), C('blood3'), .5)), (0.44, C('blood4')), (0.60, C('blood5')), (0.85, C('blood6'))])
 inner = (eB > 0.07) & (billow(31, 46, 17) > 0.60)                     # lumps inside the dark deck, one step up
-colB = np.where((inner & (gB < 0.12))[..., None], mix(C('night2'), C('violet2'), .55), colB)
+colB = np.where((inner & (gB < 0.12))[..., None], mix(C('night3'), C('violet2'), .6), colB)
 cv.fill(mB, colB)
 
 for (yc, x0, x1, th, sd) in [(121, 384, 486, 3.4, 5), (137, 404, 520, 2.6, 9), (84, 462, 540, 2.2, 13)]:   # bars over the disc
@@ -315,7 +317,7 @@ sc.add(bounded(d_gate, (0, 7, GATE_Z), (35, 8, 2.2), margin=0.8), 'gate')
 sc.add(bounded(d_town, (0, 12, TOWN_Z0 + 42), (130, 16, 48), margin=1.5), 'town')
 sc.add(bounded(d_cath, _cc, (52, 32, 44), margin=1.5), 'cath')
 
-FIG_W = np.array([0.6, float(ground_h(np.array([0.6]), np.array([25.0]))[0]), 25.0])                    # the lantern-bearer on the road
+FIG_W = np.array([-1.0, float(ground_h(np.array([-1.0]), np.array([12.5]))[0]), 12.5])                    # the lantern-bearer on the road
 fsx, fsy, _z = cam.project(FIG_W)
 FIG = (int(round(fsx)), int(round(fsy)))
 
@@ -502,7 +504,7 @@ def paint():
     moon_c = np.array([1.30, 0.50, 0.42]) * 1.25
     L = hemi(n, (0.36, 0.28, 0.56), (0.13, 0.08, 0.14)) * (0.30 + 0.70 * g.ao[:, None])
     L += light_dir(p, nb, MOON_DIR, moon_c, wrap=0.08, scene=sc, maxt=80.0, k=9.0, steps=44)
-    L += light_point(p, n, FIG_W + np.array([0.55, 1.3, -0.3]), (3.4, 1.9, 0.7), 2.4, wrap=0.4)
+    L += light_point(p, n, FIG_W + np.array([0.48, 1.25, 0.15]), (3.0, 1.7, 0.62), 1.5, wrap=0.4)
     for (pos, col, rad) in [((-4.4, NLY + 4.6, 10.3), (1.4, 0.8, 0.3), 1.6), ((0.0, 5.4, GATE_Z - 1.6), (1.3, 0.75, 0.3), 1.8),
                             ((-4.2, 1.8, 40.5), (1.2, 0.7, 0.28), 1.6), ((4.6, 1.9, 47.5), (1.2, 0.7, 0.28), 1.6),
                             ((-4.4, 1.8, 57.5), (1.2, 0.7, 0.28), 1.5), ((4.6, 1.9, 65.5), (1.2, 0.7, 0.28), 1.5)]:
@@ -588,43 +590,44 @@ for k in rng.permutation(len(bx))[:int(len(bx) * 0.8)]:
         if 0 <= xi < W and 0 <= yi < H:
             cv.rgb[yi, xi] = gcol if j < hgt - 1 else mix(C('sick2'), C('blood3'), .35)
             cv.emis[yi, xi] = 0
-cv.emis[FIG[1] - 25:FIG[1] - 22, FIG[0] + 5:FIG[0] + 8] += C('gold6') * 1.2
+# the lantern-bearer going down into the town: cloak and hood from behind, a lantern on his staff
+FH = 1.78 / FIG_W[2] * cam.focal
+fx0, fy0 = float(FIG[0]), float(FIG[1])
+trav = Sprite()
+CLOAK = mix(C('stone4'), C('night3'), .5)
+m_, u_, v_, ax_, hw_ = column(fx0, fy0 - 0.80 * FH, fx0 - 1, fy0 - 0.02 * FH, 0.13 * FH, 0.20 * FH, curve=0.8, rag=0.04 * FH, seed=3)
+drape(trav, m_, u_, v_, hw_, CLOAK, 0.0, 3, n=5, depth=0.02 * FH, bulge=0.4)
+for fxo in (-0.06, 0.07):
+    mf_, hf_ = ell(fx0 + fxo * FH, fy0 - 0.012 * FH, 0.045 * FH, 0.02 * FH)
+    trav.add(mf_, hf_, C('stone2'), z0=-1)
+mc_, hc_ = ell(fx0, fy0 - 0.77 * FH, 0.17 * FH, 0.07 * FH)
+trav.add(mc_, hc_, CLOAK * 1.05, z0=8)
+mh_, hh_ = ell(fx0 + 0.01 * FH, fy0 - 0.90 * FH, 0.085 * FH, 0.105 * FH)
+trav.add(mh_, hh_, CLOAK * 0.95, z0=10)
+pk = poly_mask([(fx0 - 0.05 * FH, fy0 - 0.97 * FH), (fx0 + 0.02 * FH, fy0 - 1.04 * FH), (fx0 + 0.07 * FH, fy0 - 0.95 * FH)])
+trav.add(pk, pillow(pk, 2.0), CLOAK * 0.95, z0=10)
+limb(trav, (fx0 + 0.12 * FH, fy0 - 0.72 * FH), (fx0 + 0.22 * FH, fy0 - 0.56 * FH), 0.05 * FH, 0.045 * FH, CLOAK, 9)
+stf = line_mask([(fx0 + 0.26 * FH, fy0 - 0.02 * FH), (fx0 + 0.23 * FH, fy0 - 1.12 * FH)], 2)
+trav.add(stf, np.where(stf, 1.0, 0), C('rust2'), z0=12)
+hook = line_mask([(fx0 + 0.23 * FH, fy0 - 1.12 * FH), (fx0 + 0.31 * FH, fy0 - 1.10 * FH), (fx0 + 0.31 * FH, fy0 - 1.02 * FH)], 1)
+trav.add(hook, None, C('stone2'), z0=12)
+LNX, LNY = fx0 + 0.31 * FH, fy0 - 0.95 * FH
+lb = (np.abs(X - LNX) < 0.045 * FH) & (np.abs(Y - LNY) < 0.065 * FH)
+trav.add(lb, None, C('gold6'), z0=13, flat=True); trav.emis[lb] = C('gold6')
+core_ = (np.abs(X - LNX) < 0.02 * FH) & (np.abs(Y - LNY - 0.01 * FH) < 0.035 * FH)
+trav.add(core_, None, C('gold7'), z0=13.5, flat=True); trav.emis[core_] = C('gold7')
+capm = (np.abs(X - LNX) < 0.06 * FH) & (np.abs(Y - (LNY - 0.075 * FH)) < 0.018 * FH)
+trav.add(capm | ((np.abs(X - LNX) < 0.06 * FH) & (np.abs(Y - (LNY + 0.07 * FH)) < 0.012 * FH)), None, C('stone2'), z0=14, flat=True)
+shm = np.hypot((X - fx0 + 0.18 * FH) / (0.42 * FH), (Y - fy0 - 1) / (0.05 * FH)) < 1
+cv.rgb[shm] *= 0.55                                                     # his shadow, thrown away from the lantern
+trav.draw(cv, (0.11, 0.09, 0.15), [dict(pos=(LNX, LNY, 14), radius=0.6 * FH, col=(2.4, 1.4, 0.55), wrap=0.2),
+                                   dict(dir=(0.70, -0.45, -0.55), col=(1.0, 0.30, 0.26), wrap=0.0)], outline=C('stone1'), seed=9, bands=5)
 
 vig = 1 - 0.20 * sat((np.hypot((X - 380) / 430.0, (Y - 150) / 300.0) - 0.78) * 2)
 cv.mul(vig)
 
 
 def post(idx):
-    fx, fy = FIG
-    put_rows(idx, fx - 7, fy - 27, [
-        '.....kkk.......',
-        '....kkkkk......',
-        '....kkkkk....o.',
-        '....kmkkk...oYo',
-        '...kkkkkkk..oyo',
-        '..kkkmkkkkk..o.',
-        '..kkmmkkkkk..o.',
-        '.kkkmkkkkkkkko.',
-        '.kkkmkkkkkmkko.',
-        '.kkmmkkkkkmk.o.',
-        '.kkmkkkkkkmk.o.',
-        '.kkmkkkkkkkk.o.',
-        'kkkmkkkkkmkk.o.',
-        'kkkmkkkkkmkk.o.',
-        'kkmmkkkkkmkk.o.',
-        'kkmkkkkkkmkk.o.',
-        'kkmkkkkkkkkk.o.',
-        'kkmkkkkkmkkk.o.',
-        'kkkmkkkkmkkk.o.',
-        '.kkmkkkkmkk..o.',
-        '.kkkmkkkkkk..o.',
-        '.kkkkkkkkkk..o.',
-        '..kkkkkkkk...o.',
-        '..kkk..kkk...o.',
-        '..kkk..kkk...o.',
-        '..kk....kk...o.',
-        '.kkk....kkk..o.',
-    ], dict(k='stone1', m='rust2', o='stone1', Y='gold7', y='gold5'))
     for (bx, by) in [(346, 58), (356, 50), (338, 70), (508, 44), (520, 52), (310, 96), (486, 30)]:
         put_rows(idx, bx, by, ['k.k', '.k.'] if (bx + by) % 3 else ['kkk', '.k.'], dict(k='stone1'))
     # the sexton's guild sign: a spade and a bell
@@ -662,4 +665,4 @@ def post(idx):
 
 
 if __name__ == '__main__':
-    finish(cv, '01-vista-gate-road', post=post, glow_sig=(1.2, 4, 12), glow_w=(0.8, 0.45, 0.3), floor=C('night1') * 0.55)
+    finish(cv, '01-vista-gate-road', post=post, glow_sig=(1.2, 4, 12), glow_w=(0.8, 0.45, 0.3), floor=C('night1') * 0.72)
