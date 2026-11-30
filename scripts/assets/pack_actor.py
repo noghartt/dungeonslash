@@ -318,6 +318,14 @@ def glow_mask(mask, lab, cfg):
     sub = lab[y0:y1, x0:x1]
     L, A, B = sub[..., 0], sub[..., 1], sub[..., 2]
     C = np.hypot(A, B)
+    # Optional colour gates for non-amber emitters, e.g. a red votive and pearl-white eyes.
+    if cfg.get('gates'):
+        hits = np.zeros(L.shape, bool)
+        for v in cfg['gates']:
+            hits |= ((L >= v['minL']) & (A >= v.get('minA', -1)) & (A <= v.get('maxA', 1))
+                     & (B >= v.get('minB', -1)) & (B <= v.get('maxB', 1)) & (C <= v.get('maxC', 1)))
+        g[y0:y1, x0:x1] = hits & mask[y0:y1, x0:x1]
+        return g
     warm = (B > 0.04) & (C >= cfg.get('minC', 0.09))
     sub_g = mask[y0:y1, x0:x1] & (L >= cfg.get('minL', 0.6)) & warm
     if _label is not None:
@@ -467,6 +475,10 @@ def cmd_pack(a):
                     gcol = glow_cols[0] if glow_cols else hexes.index('ffb35c')
                     core = glow_cols[1] if len(glow_cols) > 1 else gcol
                     gm &= idx >= 0
+                    if (glow_cfg or {}).get('preserveColor'):
+                        emit[gm] = idx[gm]
+                        outs.append((idx, emit))
+                        continue
                     idx[gm] = gcol
                     emit[gm] = gcol
                     # ranks 1-2: glow blobs wider than one pixel get the hot core colour in their centre
