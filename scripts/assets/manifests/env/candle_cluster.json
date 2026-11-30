@@ -39,6 +39,7 @@
         4
       ]
     ],
-    "process": "chroma-key, trim, box reduce, native-pixel flame pass"
+    "process": "chroma-key, trim, box reduce, native-pixel layered flame pass",
+    "retouch": null
   }
 }
