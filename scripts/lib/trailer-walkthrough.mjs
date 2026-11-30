@@ -826,10 +826,16 @@ export async function runWalkthrough(values) {
     const norm='loudnorm=I=-14:TP=-1.6:LRA=11';
     const measurement=spawnSync(ff[0],[...ff.slice(1),'-i',wav,'-af',norm+':print_format=json','-f','null','-'],{encoding:'utf8'});
     const n=JSON.parse(measurement.stderr.match(/\{\s*"input_i"[^}]+\}/)[0]);
-    const filter=`${norm}:measured_I=${n.input_i}:measured_TP=${n.input_tp}:measured_LRA=${n.input_lra}:measured_thresh=${n.input_thresh}:offset=${n.target_offset}:linear=true`;
+    // An AAC round trip raises the sampled transients of the pistol and bell. Keep
+    // headroom with an oversampled, latency-compensated limiter; check the decoded master below.
+    const filter=`${norm}:measured_I=${n.input_i}:measured_TP=${n.input_tp}:measured_LRA=${n.input_lra}:measured_thresh=${n.input_thresh}:offset=${n.target_offset}:linear=true,aresample=192000,alimiter=limit=0.70:level=0:latency=1,aresample=48000`;
     const vid=['-c:v','libx264','-profile:v','high','-pix_fmt','yuv420p','-crf','18','-movflags','+faststart'];
     const master=join(outDir,'walkthrough.mp4');
-    ffmpeg(ff,['-framerate','30','-i',join(seq,'%05d.png'),'-i',wav,...vid,'-af',filter,'-ar','48000','-c:a','aac','-b:a','192k',master]);
+    ffmpeg(ff,['-framerate','30','-i',join(seq,'%05d.png'),'-i',wav,...vid,'-af',filter,'-ar','48000','-c:a','aac','-b:a','192k','-t',(totalFrames/FPS).toFixed(6),master]);
+    const decoded = spawnSync(ff[0], [...ff.slice(1), '-i', master, '-vn', '-af', 'loudnorm=print_format=json', '-f', 'null', '-'], {encoding:'utf8'});
+    const measured = JSON.parse(decoded.stderr.match(/\{\s*"input_i"[^}]+\}/)[0]);
+    log(`Decoded AAC: ${measured.input_i} LUFS, ${measured.input_tp} dBTP`);
+    if (+measured.input_tp > -1 || Math.abs(+measured.input_i + 14) > 0.6) throw Error('Master audio outside target');
     ffmpeg(ff,['-i',master,'-vf','scale=3840:2160:flags=neighbor,scale=1920:1080:flags=area',...vid,'-c:a','copy',join(outDir,'walkthrough-1080p.mp4')]);
     // The cover was printed on the Abbess shot, from the clean stage rather than a compressed frame.
     const pick=shots.map(s=>`eq(n,${s.start+Math.floor(s.frames*0.78)})`).join('+');
