@@ -75,7 +75,7 @@ GORE = {"blood_burst", "aura_blood", "low_hp"}
 TECHNIQUES = {
     "blood_burst": "three broken liquid jets and delayed ballistic droplets with wet glints",
     "smoke_puff": "warped billow height field, directional slope shading, eroding air pockets",
-    "blight_cloud": "sick-green rolling gas volume with porous dithered decay",
+    "blight_cloud": "light-absorbing olive gas with porous dithered folds and weakly luminous airborne spores",
     "frost_burst": "eight fractured two-plane glass shards and cold vapor filaments",
     "occult_burst": "black fissure, chipped violet and teal lips, suspended ward fragments",
     "aura_occult": "tapered incense ribbons flickering around the torso",
@@ -229,13 +229,30 @@ def fog(d, t, rng, k):
     gy, gx = np.gradient(depth)
     hatch = ((xx + 2 * yy) % 4) / 4
     lit = 0.35 * gx + 0.64 * gy + 0.055 * depth + 0.24 * grain + 0.15 * hatch
-    for y, x in zip(*np.nonzero((density > hatch * 2.7) & (depth > 0))):
+    threshold = hatch * 2.7
+    toxic = k == "blight_cloud"
+    if toxic:
+        # Olive vapour absorbs light in its belly; only the thin upper folds
+        # and a handful of drifting spores catch the sulphur highlight.
+        r = ["#142116", "#22331d", "#374a25", "#52652c"]
+        threshold = 1.3 + hatch * 6 + cavities * 5
+        lit = 0.34 * gx + 0.66 * gy - 0.075 * depth + 0.32 * grain + 0.45 * hatch
+    for y, x in zip(*np.nonzero((density > threshold) & (depth > 0))):
         if mist and (density[y, x] > 5.5 or hatch[y, x] > 0.67):
             continue
         shade = np.searchsorted([-0.36, 0.32, 0.94, 1.57], lit[y, x])
         if mist:
             shade = 1 if shade >= 3 else 0
+        if toxic:
+            shade = np.searchsorted([-0.80, -0.22, 0.70], lit[y, x])
         d.point((int(x), int(y)), fill=r[shade])
+    if toxic:
+        for j in range(12):
+            x = 48 + rng.uniform(-42, 42) * spread + 2 * sin(t * 6 + j)
+            y = 55 + rng.uniform(-40, 22) * spread - 15 * t
+            if 0.14 < t < 0.96 and sin(t * 4 + j) > -0.35:
+                d.point((x, y), fill="#9da347" if j % 3 else "#c9c867")
+                d.point((x + 1, y + 1), fill="#52652c")
 
 
 def rift(d, t, rng):
