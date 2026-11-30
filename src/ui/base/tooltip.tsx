@@ -13,8 +13,8 @@
  * click on its term; a locked tip takes the pointer, so the mouse can move into it and hover the terms inside,
  * which open the next level (`showNestedTip`), up to `MAX_TIP_LEVELS`. A level closes when the pointer has left it,
  * its anchor and its children for `GRACE_MS`; an unlocked one closes with its anchor as before. Touch: a tip with
- * terms is locked from the start; a tap on a term inside opens the next level, a tap in a box closes the levels
- * above it, a tap outside closes them all.
+ * terms is locked from the start; a tap on a term inside opens the next level; a finger's box takes only taps on its
+ * terms (term.css), so any other tap goes through as before and closes the stack.
  */
 import { signal } from '@preact/signals';
 import type { CSSProperties, ComponentChildren } from 'preact';
@@ -493,13 +493,17 @@ function TipBox({ level, anchor, title, content, rarity, touch, locked, ident, l
 
   useLayoutEffect(() => {
     if (!box.current) return;
+    setTerms(!!box.current.querySelector('.ds-term'));
+  }, [content, title]);
+  // placed after the box knows whether it has terms (the lock fill and the key hint change its height)
+  useLayoutEffect(() => {
+    if (!box.current) return;
     // measure in view pixels: offsetWidth / offsetHeight ignore the stage transform
     const w = box.current.offsetWidth;
     const h = box.current.offsetHeight;
     const p = placeTip(anchor, { w, h }, { w: VIEW_W, h: VIEW_H }, touch ?? null);
-    setPos({ left: p.left, top: p.top });
-    setTerms(!!box.current.querySelector('.ds-term'));
-  }, [anchor.x, anchor.y, anchor.w, anchor.h, content, title, touch]);
+    setPos((old) => (old && old.left === p.left && old.top === p.top ? old : { left: p.left, top: p.top }));
+  }, [anchor.x, anchor.y, anchor.w, anchor.h, content, title, touch, terms, locked]);
 
   // a box with terms locks by itself after LOCK_MS (a finger's box is locked from the start)
   useEffect(() => {

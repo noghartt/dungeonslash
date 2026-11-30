@@ -33,6 +33,13 @@
 .ds-tooltip[data-locked] {
   pointer-events: auto;
 }
+/* a finger's box takes only taps on its terms: any other tap goes through, as it always did (and closes the stack) */
+.ds-tooltip[data-locked][data-touch] {
+  pointer-events: none;
+}
+.ds-tooltip[data-locked][data-touch] .ds-term {
+  pointer-events: auto;
+}
 .ds-tooltip__lock {
   position: absolute;
   left: 2px;

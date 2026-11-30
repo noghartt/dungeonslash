@@ -379,8 +379,8 @@ intent), turn-order strip, combat log, speed controls, pause, flee, tactics edit
 statuses, wounds, the mind, light, rarity and the other rules are highlighted in any text (the sheet, item and
 battle tooltips, the tree, the gate, shops); hovering one shows its explanation, whose own highlighted words open
 further explanations, up to four deep. A tooltip with such words locks after a moment (a gilt line fills) or at once
-on Shift, so the mouse can move into it; by touch, a tap pins it and a tap inside opens the next. Every entry is in
-the **Codex**, searchable, on the character screen and in Settings.
+on Shift, so the mouse can move into it; by touch, a tap pins it and a tap on a word inside opens the next. Every
+entry is in the **Codex**, searchable, on the character screen and in Settings.
 
 **Input** (ADR 0033): mouse, touch (ADR 0027), keyboard and gamepad all play the whole game. What a player does is a
 named action (confirm, back, rotate, pause, belt 1–6, …) with default keys (the game's original ones) and default

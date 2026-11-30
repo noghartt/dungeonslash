@@ -1,6 +1,6 @@
 // Glossary terms (ADR 0034) by touch on a phone: a tap on a stat shows its tooltip already locked; a tap on a term
-// inside it opens the next level, and inside that the next; a tap inside a lower box closes the levels above it; a
-// tap outside closes everything. In the Codex a tapped term opens its entry. Fingers only.
+// inside it opens the next level, and inside that the next; a tap on an open term closes its levels; any other tap
+// goes through the boxes (as touch tooltips always did) and closes the stack. In the Codex a tapped term opens its entry.
 export const description = 'glossary (phone): tap a stat, tap terms in the tooltip for nested levels, tap outside closes, codex term taps';
 export const device = 'iphone-landscape';
 export const timeoutMs = 60000;
@@ -44,12 +44,16 @@ export async function run(t) {
   await t.assert((await levels(t)) === 3, 'three levels');
   await t.screenshot('third-level');
 
-  t.step('tap inside the first box (not on a term): the levels above it close');
-  const title = await centre(t, '[data-tip-level="0"] .ds-tooltip__title');
-  await t.tap({ x: title.x - 10, y: title.y });
+  t.step('a tap on a term that is open closes its level and those above it');
+  await t.tap(await centre(t, '[data-tip-level="0"] [data-testid="term-stat_accuracy"]'));
   await t.waitFor(async () => (await levels(t)) === 1, { label: 'only the first level', timeout: 1500 });
 
-  t.step('tap outside: all close');
+  t.step('a tap on the box but not on a term goes through: the Dodge stack is gone');
+  const title = await centre(t, '[data-tip-level="0"] .ds-tooltip__title');
+  await t.tap({ x: title.x, y: title.y });
+  await t.waitFor(async () => (await levels(t)) <= 1 && !(await t.eval(() => document.querySelector('[data-tip-level="0"]')?.textContent?.startsWith('Dodge'))), { label: 'dodge stack closed', timeout: 1500 });
+
+  t.step('a tap outside closes everything');
   await t.tap('character-name');
   await t.waitFor(async () => (await levels(t)) === 0, { label: 'closed', timeout: 1500 });
 

@@ -72,8 +72,9 @@ after inflict / gain / cure), which escapes the text first. "damage" and "light"
   Compare (inventory context); the contexts never meet in the conflict check, and over an item both happen: the tip
   compares and locks, which is what a player holding Shift wants. No pad default (confirm pins a focused term).
 * **Touch**: a tip with terms is locked from the start; a tap on a term in the page toggles its tip (locked), a tap on
-  a term inside a box opens the next level (again closes it), a tap inside a box closes the levels above it, a tap
-  outside closes them all. Boxes and terms count as live for the tap assist.
+  a term inside a box opens the next level (again: closes it and those above). A finger's box takes only the taps on
+  its terms: any other tap goes through to what lies beneath, exactly as touch tooltips always behaved, and closes the
+  stack (an item tooltip over the grid never blocks the next tap). Terms count as live for the tap assist.
 * **Keyboard / pad**: terms in the page are focusable (`tabindex=0`, `role=button`); focus shows the tip after the
   hover delay (the pad's hover emulation does the same), Enter / Space / confirm pins it. Terms inside tooltip boxes
   are not focusable; the keyboard and pad path to nested entries is the **Codex**, where a term's click / confirm opens
@@ -108,4 +109,5 @@ its category, rich body and see-also links. A character-screen tab (`codex`, ord
 * Tests: `src/data/glossary/glossary.test.ts` (parser: nesting, escapes, malformed and unknown ids; coverage;
   references; drift; `linkTerms`; search), e2e `glossary-nested` (sheet stat → lock by delay → second and third level
   → back into the first → all closed; Shift lock; attribute terms; Codex search, term links, see-also; the Codex window
-  from Settings) and `glossary-nested-phone` (the same by taps on an iPhone, and a term tap in the Codex).
+  from Settings) and `glossary-nested-phone` (the same by taps on an iPhone: levels by taps on terms, a tap on an open term closes its
+  levels, other taps go through and close the stack; a term tap in the Codex).
