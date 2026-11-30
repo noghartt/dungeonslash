@@ -1,0 +1,221 @@
+{
+ "id": "abyssal_priest",
+ "class": "actor",
+ "date": "2026-11-30",
+ "worker": "enemies-abbey",
+ "heightUnits": 0.98,
+ "ai_content": "Codex gpt-image-2 sprite and Wan 3.0 video; independently keyed and pixelized per rank.",
+ "still": {
+  "prompt": "$imagegen\nUse built-in image generation. Save ONE finished full body battle sprite as still.png in current directory. References: anchor and ghoul for pixel quality only. \nDesign:  abyssal_priest \u2014 first-person front view: the celebrant of the drowned rite. A gaunt, drowned-pale priest in\n sodden vestments: a violet-black chasuble with a tarnished silver orphrey embroidered with waves, over a long\n stained alb; a tall mitre grown out of coral and fish bones (its silhouette: a split spire bristling with\n spines), lappets hanging. The eyes burn violet (emissive) and dark veins crawl from them; thin cephalopod\n barbels hang from the jaw. He carries an anchor-crozier \u2014 a rusted anchor crook on an iron-shod staff \u2014 with a\n deep-sea lure hanging from it on a chain, a ghost-teal light (emissive) that flares when he casts: hands raised,\n the lure blazing, then thrust at the camera. In melee he brings the crook down overhead. Living: bleeds fresh.\n Design units: 1 u = 1/100 world unit; crown 0.86, mitre tip 0.98.\nIDLE, centered frontal battle stance, entire single creature alone on a flat bright green key (#00ff00). Square canvas; feet 10% from bottom; figure fills ~65% height, leave side margins. No effects or water on ground. Strong chunky value masses, readable albedo for engine lighting, drowned blue-grey and cold teal reflections, chunky true game pixels. \n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\n## SPRITE TAIL (single figures, props, view models, FX)\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\n",
+  "tool": "Codex CLI $imagegen / gpt-image-2",
+  "usd": 0,
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/stills/ghoul/ghoul_a.png"
+  ]
+ },
+ "clips": {
+  "idle": {
+   "method": "Inverse nearest-neighbor raster warp of still on 640px canvas, weight w=clamp((footY-y)/(footY-headY),0,1). x shift, y shift and horizontal scale about anchorX driven by q.",
+   "q": [
+    0,
+    0.65,
+    1,
+    0.65,
+    0,
+    -0.65,
+    -1,
+    -0.65
+   ],
+   "shiftX": "q*2*w",
+   "shiftY": "q*3.4*w",
+   "scaleX": "1+q*w*.008",
+   "flash": "none",
+   "usd": 0
+  },
+  "hit": {
+   "method": "Inverse nearest-neighbor raster warp of still on 640px canvas, weight w=clamp((footY-y)/(footY-headY),0,1). x shift, y shift and horizontal scale about anchorX driven by q.",
+   "q": [
+    0,
+    1,
+    0.68,
+    0.22,
+    0
+   ],
+   "shiftX": "q*15*w*w",
+   "shiftY": "-q*15*w",
+   "scaleX": "1+q*w*.048",
+   "flash": "frame 1: RGB*.91+[28,26,32]",
+   "usd": 0
+  },
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d3c-9387-7533-be29-142ee62b1407",
+   "seed": 1596777032,
+   "start_image": "https://v3b.fal.media/files/b/0ab48ff6/2Gpt5ARfEA0daRbVS-tgh_still.png",
+   "video": "https://v3b.fal.media/files/b/0ab4901f/OjVpisTq1hxkDJ_9twD-W_DjVs18eH.mp4",
+   "resolution": "720p",
+   "audio": false,
+   "duration_s": 3,
+   "prompt": "Locked static camera, absolutely flat green chromakey background throughout. Pixel art, crisp and no motion blur, no new objects or particles, no splashes, no floor. Entire creature stays completely in frame. Feet fixed, no camera motion. He raises the anchor crozier overhead then strikes down toward the camera. One strike with slow windup and readable anticipation, rapid strike, then recovery to start.",
+   "extract_fps": 8,
+   "usd": 0.15
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d3c-9391-72b3-8a4c-a41f3fc5c836",
+   "seed": 1945510615,
+   "start_image": "https://v3b.fal.media/files/b/0ab48ff6/2Gpt5ARfEA0daRbVS-tgh_still.png",
+   "video": "https://v3b.fal.media/files/b/0ab4901f/UmTH8Gu9NKtRNZCBGaUKC_TuJ5Qudx.mp4",
+   "resolution": "720p",
+   "audio": false,
+   "duration_s": 3,
+   "prompt": "Locked static camera, absolutely flat green chromakey background throughout. Pixel art, crisp and no motion blur, no new objects or particles, no splashes, no floor. Entire creature stays completely in frame. Feet fixed, no camera motion. Its strength leaves it. It crumples down, tipping on its side, then lies FLAT and motionless on the ground at the original foot line, the whole fallen creature in view, body extended horizontally. No disintegration or vanishing.",
+   "extract_fps": 8,
+   "usd": 0.15
+  },
+  "cast": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d3c-9391-76f1-a7d6-b3c22d87a065",
+   "seed": 1507835434,
+   "start_image": "https://v3b.fal.media/files/b/0ab48ff6/2Gpt5ARfEA0daRbVS-tgh_still.png",
+   "video": "https://v3b.fal.media/files/b/0ab4901f/0E1HlXMWNfgjL9_R8iv7T_1UoQpyov.mp4",
+   "resolution": "720p",
+   "audio": false,
+   "duration_s": 3,
+   "prompt": "Locked static camera, absolutely flat green chromakey background throughout. Pixel art, crisp and no motion blur, no new objects or particles, no splashes, no floor. Entire creature stays completely in frame. Feet fixed, no camera motion. The celebrant slowly raises its empty hand high, fingers unfurling as the holy relic shines; then it thrusts palm out towards the viewer, lowering its hand back to rest.",
+   "extract_fps": 8,
+   "usd": 0.15
+  }
+ },
+ "usd_total": 0.45,
+ "pack": {
+  "root": "local/assets-v2/enemies-abbey/abyssal_priest",
+  "canvas": 640,
+  "still": "still.png",
+  "footY": 575,
+  "anchorX": 320,
+  "headY": 161,
+  "palette": {
+   "size": 40
+  },
+  "clips": {
+   "idle": {
+    "align": "none",
+    "frames": "idle/frames",
+    "pick": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "fps": 6,
+    "loop": true
+   },
+   "hit": {
+    "align": "none",
+    "frames": "hit/frames",
+    "pick": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    "fps": 14
+   },
+   "attack": {
+    "align": "hold",
+    "frames": "attack/frames",
+    "pick": [
+     0,
+     4,
+     6,
+     8,
+     10,
+     14,
+     16,
+     18,
+     20,
+     23
+    ],
+    "fps": 10,
+    "impactFrame": 5
+   },
+   "dying": {
+    "align": "hold",
+    "frames": "dying/frames",
+    "pick": [
+     0,
+     5,
+     9,
+     11,
+     12,
+     13,
+     14,
+     15,
+     17,
+     21
+    ],
+    "fps": 10,
+    "glowUntil": 4
+   },
+   "cast": {
+    "align": "hold",
+    "frames": "cast/frames",
+    "pick": [
+     0,
+     3,
+     5,
+     6,
+     8,
+     10,
+     13,
+     14,
+     17,
+     22
+    ],
+    "fps": 10,
+    "impactFrame": 7
+   }
+  },
+  "minBlob": 90,
+  "grade": {
+   "sat": 0.9,
+   "db": -0.009,
+   "dL": 0.018
+  },
+  "glow": {
+   "box": [
+    405,
+    266,
+    475,
+    360
+   ],
+   "gates": [
+    {
+     "minL": 0.63,
+     "maxA": -0.045
+    }
+   ],
+   "colors": [
+    "7cbfa0",
+    "b8e6cc"
+   ],
+   "lights": [
+    {
+     "frame": "all",
+     "x": 0.28,
+     "y": 0.65,
+     "color": "#7cbfa0",
+     "radius": 0.27,
+     "flicker": 0.08
+    }
+   ]
+  }
+ }
+}

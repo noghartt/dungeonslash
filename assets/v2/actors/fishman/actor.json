@@ -1,0 +1,58 @@
+{
+ "id": "fishman",
+ "heightUnits": 0.9,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "cellW": 286,
+   "cellH": 255,
+   "anchorX": 143,
+   "anchorY": 254
+  },
+  "2": {
+   "file": "r2.png",
+   "cellW": 172,
+   "cellH": 153,
+   "anchorX": 86,
+   "anchorY": 152
+  },
+  "3": {
+   "file": "r3.png",
+   "cellW": 122,
+   "cellH": 110,
+   "anchorX": 61,
+   "anchorY": 109
+  },
+  "4": {
+   "file": "r4.png",
+   "cellW": 96,
+   "cellH": 86,
+   "anchorX": 48,
+   "anchorY": 85
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 10,
+   "fps": 10,
+   "impactFrame": 6
+  },
+  "hit": {
+   "row": 2,
+   "frames": 5,
+   "fps": 14
+  },
+  "dying": {
+   "row": 3,
+   "frames": 10,
+   "fps": 10
+  }
+ }
+}
