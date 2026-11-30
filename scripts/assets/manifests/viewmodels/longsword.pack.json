@@ -13,7 +13,7 @@
         { "path": [[600, 58], [390, 6], [160, 112]], "pivot": [367, 173], "width": 16, "fade": true, "min_t": 0.45 }]
     },
     "thrust": {
-      "frames": ["longsword_thrust/px/f014.png", "longsword_thrust/px/f017.png", "longsword_thrust/px/f020.png", "longsword_thrust/px/f024.png", "longsword_thrust/px/f042.png", "longsword_thrust/px/f056.png", "longsword_thrust/px/f058.png", "longsword_thrust/px/f064.png"],
+      "frames": ["longsword_thrust2/px/f016.png", "longsword_thrust2/px/f036.png", "longsword_thrust2/px/f038.png", "longsword_thrust2/px/f044.png", "longsword_thrust2/px/f060.png", "longsword_thrust2/px/f062.png", "longsword_thrust2/px/f064.png", "longsword_thrust2/px/f068.png"],
       "seq": [0, 0, 1, 2, 3, 4, 5, 6, 7], "fps": 12, "impactFrame": 3
     },
     "block": {

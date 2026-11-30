@@ -78,7 +78,7 @@
    "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
    "cost_usd": 0,
    "file": "codex/swordthrust/longsword_thrust.png",
-   "role": "THRUST KEY POSE",
+   "role": "first THRUST KEY POSE (blade foreshortened to a spike: read poorly; superseded by swordthrust2)",
    "refs": [
     "style-anchor.jpg",
     "sword-ref.png"
@@ -102,6 +102,22 @@
    "cleanup": {
     "cmd": "still --cell 6 (same ramps)",
     "place": "place --at 325,70 --extend bottom:0.7"
+   }
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/swordthrust2/longsword_thrust.png",
+   "role": "THRUST KEY POSE (used)",
+   "refs": [
+    "sword-guard.png",
+    "sword-ref.png",
+    "style-anchor.jpg"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as longsword_thrust.png (landscape 1536x1024). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): sword-guard.png = the approved DESIGN and COLOURS of this first-person view model (the guard pose, a portrait crop of the right side of the screen); sword-ref.png = an earlier version; style-anchor.jpg = the target mood and value plan of the game.\n\nThe image: a new POSE of the same first-person view model, framed as the WHOLE first-person SCREEN (landscape): a full forward THRUST at an enemy in front. The player's RIGHT arm is extended forward and a little left: the fist is at about 66 percent from the left and 62 percent from the top, seen from behind and slightly above (the back of the glove and the cuff toward the viewer); the longsword points FORWARD and LEFT into the depth toward the centre of the picture, in three-quarter view and foreshortened to about two thirds of its length: the blade is clearly visible as a long tapering blade from the crossguard to a sharp tip at about 40 percent from the left and 42 percent from the top; the crossguard seen at an angle. The forearm runs from the fist back toward the viewer and down-right, growing larger, and leaves the picture through the BOTTOM-RIGHT CORNER. The fist is about 8 percent of the picture width. Same hero, glove, sleeve and sword as sword-guard.png: a worn DARK UMBER-BROWN leather work glove with a thick cuff and a dull iron buckle strap at the wrist, a dark indigo wool coat sleeve, a long straight double-edged longsword with a plain straight dark-iron crossguard, a long dark-leather grip and a round iron pommel, the blade NOTCHED with small bites along both edges. COLOURS: the blade is cold DARK STEEL (slate blue-grey and near-black, not brown, not rusty, not red) with one thin bright warm gold highlight line along its lower-left edge (lantern light) and a cold pale-blue rim on the upper edge; the glove deep umber-brown; the sleeve deep indigo. Light: warm gold-orange lantern light from the lower LEFT, a cold blue-violet rim from behind and above; everything else very dark. PIXEL SCALE: every pixel a crisp 5x5 block, a 1-pixel dark outline on the shadow side.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only (hand, sleeve and sword), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject. No motion blur, no speed lines: a crisp still pose. The sleeve leaves the picture only through the bottom-right corner; the whole sword is inside the picture.",
+   "cleanup": {
+    "cmd": "still --cell 6.2 (same ramps)",
+    "place": "place --at 276,113 --extend right:0.87 --extend bottom:1.15"
    }
   }
  ],
@@ -140,10 +156,29 @@
    "end_image": "same as start",
    "prompt": "Pixel-art first-person view model on a flat pure green screen: a gloved right hand holding a dark steel longsword. Locked static camera, no zoom, no pan, no cut; the flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur, the blade stays one solid crisp shape of the same length, no new objects, no second sword. The arm drives the sword straight forward in a fast thrust: the fist pushes forward toward the centre of the view while the blade turns to point straight away into the depth, tip at the centre of the view; then the arm pulls back to the ready guard at the lower right.",
    "input_region": "0,0,640,360",
-   "used": "thrust: frames 14,14,17,20,24,42,56,58,64 of 73 (15-16: blade drawn too wide, discarded)",
+   "used": "NOT USED: the thrust keyframe it was given (a spike) read poorly; redone as longsword_thrust2",
    "middle_images": [
     "layers/sword_thrust.png"
    ]
+  },
+  {
+   "asset": "longsword_thrust2",
+   "endpoint": "kling/v4/image-to-video",
+   "request_id": "01a22cde-103f-7b52-a5b5-6568319dc377",
+   "date": "2026-11-30",
+   "usd": 0.471,
+   "params": {
+    "duration": 3,
+    "resolution": "1080p"
+   },
+   "start_image": "layers/sword_guard.png (full frame)",
+   "end_image": "same as start",
+   "middle_images": [
+    "layers/sword_thrust2.png"
+   ],
+   "prompt": "Pixel-art first-person view model on a flat pure green screen: a gloved right hand holding a dark steel longsword. Locked static camera, no zoom, no pan, no cut; the flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur, the blade stays one solid crisp shape of the same length, no new objects, no second sword. The arm draws the sword back for a moment, then drives it forward in one fast straight thrust: the fist punches forward toward the centre of the view and the blade stabs forward into the depth at the enemy ahead, tip near the centre of the view; it holds for an instant, then the arm pulls back to the ready guard at the lower right.",
+   "input_region": "0,0,640,360",
+   "used": "thrust: frames 16,16,36,38,44,60,62,64,68 of 73 (20-34: the model pulled an off-model giant fist into the camera, discarded; 36 is a soft lunge frame kept as the one in-between)"
   },
   {
    "asset": "longsword_block",
@@ -221,7 +256,7 @@
  ],
  "frames": "pack_viewmodel.py video -> frames --colors-from layers/sword_{guard,windup,follow,block,thrust}.png --exclude-ramps teal,sick (full 1920x1080 frame -> 640x360, 3 px per pixel, one grid; despill: green never leads, so the motion-blurred sleeve does not turn teal)",
  "pack": "scripts/assets/manifests/viewmodels/longsword.pack.json -> pack_viewmodel.py pack (smear = steel 8..4 crescent along the tip path, emissive; idle glint = lit edge pixels in a window brightened to gold 7 / wax white / steel 7-8)",
- "cost_usd": 2.177,
+ "cost_usd": 2.648,
  "style_paragraph": "Every still prompt above = per-asset paragraph + the STYLE paragraph of scripts/assets/style.md (verbatim) + a sprite tail adapted to a view model cut by the screen corner.",
  "raw": "Raw downloads, videos, frames and review images: /Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels/ (not committed); paths above are relative to it."
 }
