@@ -284,7 +284,7 @@ def vista():
     bank = hills(222, 32, "534c54", 9)
     for xx, sz in [(211, 0.32), (252, 0.37), (273, 0.38), (349, 0.39), (382, 0.36), (450, 0.35), (510, 0.39)]:
         yy = max(bank[xx] + 3, 208)
-        cottage(xx, yy, sz, 1 if xx % 2 else -1, 0.52)
+        cottage(xx, yy, sz, 1 if xx % 2 else -1, 0.52, form="thatch" if xx in (211, 273, 382, 510) else "gable")
     hills(258, 60, "3e3d41", 93)
     for i in range(29):
         x = U(-15, 655)
@@ -331,7 +331,15 @@ def vista():
         (252, 245, 0.86, -1),
         (396, 251, 0.96, 1),
     ]:
-        cottage(xx, yy, sz, side, 0.23 if sz < 0.60 else 0.05, xx == 252)
+        cottage(
+            xx,
+            yy,
+            sz,
+            side,
+            0.23 if sz < 0.60 else 0.05,
+            xx == 252,
+            form={283: "thatch", 396: "kiln"}.get(xx, "gable"),
+        )
     # Dry stone boundaries stop at a gate into the lane, rather than a row
     # of buildings ending against bare screen. Weeds conceal a few stones.
     for ax, ay, bx, by in [

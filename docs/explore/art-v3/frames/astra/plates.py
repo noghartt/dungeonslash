@@ -338,6 +338,126 @@ def wake():
         line([(x, y), (x + U(3, 12), y)], R.choice(["9d5b4d", "713f3c", "bd6950"]))
 
 
+def offering(x, y, kind, wax, tilt):
+    # Candle-maker's moulds seen by moonlight. A little twist in each pendant
+    # breaks the straight-on silhouettes, but the gaps between fingers stay open.
+    def p(u, v):
+        return (x + u + v * tilt * 0.09, y + v)
+
+    def form(ps, c):
+        poly([p(u, v) for u, v in ps], c)
+
+    def stroke(ps, c, w=1):
+        line([p(u, v) for u, v in ps], c, w)
+
+    shadow = mix(wax, "523b43", 0.52)
+    light = mix(wax, "f4dec3", 0.67)
+    rim = "ead5b4"
+    if kind == 0:
+        hand = [
+            (-4, 0),
+            (3, 0),
+            (3, 6),
+            (6, 9),
+            (7, 16),
+            (11, 12),
+            (13, 13),
+            (12, 17),
+            (7, 22),
+            (5, 23),
+            (6, 30),
+            (4, 32),
+            (2, 31),
+            (1, 23),
+            (1, 33),
+            (-1, 35),
+            (-3, 33),
+            (-3, 24),
+            (-4, 32),
+            (-6, 32),
+            (-7, 30),
+            (-6, 22),
+            (-8, 28),
+            (-10, 27),
+            (-9, 19),
+            (-7, 12),
+            (-4, 7),
+        ]
+        form(hand, shadow)
+        form(
+            [
+                (-3, 1),
+                (2, 1),
+                (2, 7),
+                (5, 10),
+                (6, 17),
+                (10, 15),
+                (7, 20),
+                (3, 22),
+                (-2, 21),
+                (-6, 24),
+                (-7, 20),
+                (-5, 12),
+                (-3, 7),
+            ],
+            wax,
+        )
+        form([(-4, 11), (-2, 8), (2, 8), (4, 12), (2, 15), (-1, 17), (-5, 17)], light)
+        stroke([(-6, 22), (-6, 28)], light)
+        stroke([(-2, 25), (-2, 32)], light)
+        stroke([(3, 25), (4, 29)], wax)
+        stroke([(-4, 3), (2, 3)], "8c6a58")
+        stroke([(-4, 6), (2, 6)], rim)
+        stroke([(-5, 19), (-2, 18), (2, 19)], shadow)
+    elif kind == 1:
+        ps = [(-13, 7), (-9, 4), (-5, 1), (0, 0), (6, 2), (14, 7), (11, 10), (4, 14), (-2, 15), (-9, 12)]
+        form(ps, shadow)
+        form([(-11, 7), (-5, 3), (0, 2), (5, 3), (11, 7), (7, 10), (2, 12), (-6, 11)], light)
+        orb(*p(0, 7), 4.8, 5, "92745a")
+        oval(*p(0, 7), 2.4, 3.5, "413740")
+        oval(*p(-1, 5), 1, 1, "f4e6c9")
+        stroke([(-11, 7), (-6, 4), (-2, 3)], rim)
+    else:
+        heart = [
+            (-1, 5),
+            (-5, 1),
+            (-10, 1),
+            (-13, 5),
+            (-13, 10),
+            (-10, 15),
+            (-2, 22),
+            (1, 25),
+            (6, 20),
+            (11, 13),
+            (13, 7),
+            (11, 2),
+            (6, 0),
+            (2, 2),
+        ]
+        form(heart, shadow)
+        form(
+            [
+                (-1, 7),
+                (-5, 3),
+                (-9, 3),
+                (-11, 6),
+                (-10, 11),
+                (-7, 15),
+                (1, 21),
+                (7, 14),
+                (10, 8),
+                (9, 4),
+                (6, 2),
+                (3, 4),
+            ],
+            wax,
+        )
+        form([(-10, 8), (-8, 4), (-5, 4), (-2, 7), (-6, 8), (-9, 11)], light)
+        stroke([(1, 17), (4, 14), (6, 13)], shadow)
+        stroke([(4, 4), (7, 3), (9, 5)], rim)
+    stroke([(-2, 0), (-2, -2), (0, -3), (2, -2), (2, 0)], "ac9375")
+
+
 def resting():
     reset(876)
     heavens(409, 64, 23, True)
@@ -412,35 +532,14 @@ def resting():
         x = 15 + t * 213
         y = 98 - 33 * t + 24 * sin(t * pi)
         h = U(8, 28)
-        line([(x, y), (x + 1, y + h)], "756a5b")
-        yy = y + h
-        co = R.choice(["bfaf8c", "a89779", "b7aba0", "ab8264"])
-        if j % 3 == 0:
-            limb((x, yy), (x - 2, yy + 9), 2.5, 2.9, co)
-            orb(x - 2, yy + 12, 4.3, 5.3, co)
-            [
-                limb((x - 5 + k * 2, yy + 14), (x - 6 + k * 2, yy + 19 + sin(k) * 2), 1, 0.7, co)
-                for k in range(4)
-            ]
-            limb((x + 1, yy + 12), (x + 4, yy + 15), 1.5, 0.7, co)
-        elif j % 3 == 1:
-            shade(
-                [
-                    (x - 6, yy + 4),
-                    (x - 2, yy),
-                    (x + 3, yy + 1),
-                    (x + 7, yy + 4),
-                    (x + 2, yy + 7),
-                    (x - 2, yy + 7),
-                ],
-                co,
-                "plate",
-            )
-            orb(x, yy + 4, 2.4, 2.5, "675e57", True)
-        else:
-            orb(x - 2, yy + 4, 3.4, 4.4, co)
-            orb(x + 2, yy + 3, 3, 3.8, co)
-            shade([(x - 5, yy + 4), (x + 5, yy + 3), (x + 2, yy + 9), (x - 1, yy + 12)], co, "plate")
+        wax = R.choice(["cfbb9d", "bdaf96", "c5baae", "bc917a"])
+        twist = 0 if j % 3 == 0 else U(-1, 1)
+        if j % 2:
+            # Empty ties leave enough sky between the six large wax casts.
+            line([(x - 2, y - 1), (x, y + 2), (x + twist * 2, y + 4 + h * 0.14)], "937560")
+            continue
+        line([(x, y), (x + 1, y + h - 2)], "9d8870")
+        offering(x + 1, y + h, j % 3, wax, twist)
     # The rock and cast shadow intersect both feet; hot edges face the fire.
     # The sexton sits on a block of the old orchard wall. Its bottom course
     # and fire-facing chipped corner remain visible beneath the cloak.

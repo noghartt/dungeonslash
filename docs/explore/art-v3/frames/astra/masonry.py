@@ -101,8 +101,10 @@ def grille(x, y, w, h, c="323740"):
 
 
 def rose(x, y, r):
+    # Dusty ruby glass at the far end: broad panes stay near the wall's
+    # value, instead of outlining every facet in hot gold.
     glow(x, y, r * 2.8, r * 2.8, "b94342", 0.48)
-    for rr, c in [(1.16, "786b66"), (1.11, "332f3c"), (1.06, "a4907a"), (1, "612f37")]:
+    for rr, c in [(1.16, "756569"), (1.11, "594b55"), (1.06, "867876"), (1, "694a52")]:
         orb(x, y, r * rr, r * rr, c, True)
     for ring, num, a, b in [(0, 10, 0.12, 0.49), (1, 20, 0.51, 0.92)]:
         for j in range(num):
@@ -116,9 +118,13 @@ def rose(x, y, r):
                 pt(b, th + half * 0.48),
                 pt((a + b) / 2, th + half * 0.91),
             ]
-            shade(p, R.choice(["ec693f", "c43533", "ec9051", "b84948"]), "plate")
-            line([pt(a + 0.05, th), pt(0.5 * (a + b), th - half * 0.6), pt(b - 0.04, th)], "f4b076")
-    orb(x, y, r * 0.12, r * 0.12, "e6bb7c", True)
+            pane = R.choice(["9e5c59", "843947", "9c7469", "8e4756"])
+            poly(p, pane)
+            if ring == 0:
+                line([pt(a, th), pt((a + b) / 2, th + half * 0.91)], "6c4652")
+            if U(-1, 1) > 0.45:
+                line([pt(a + 0.05, th), pt(0.5 * (a + b), th - half * 0.6)], "ae8270")
+    oval(x, y, r * 0.12, r * 0.12, "aa826e")
 
 
 def curtain(x, y, w, h, c):

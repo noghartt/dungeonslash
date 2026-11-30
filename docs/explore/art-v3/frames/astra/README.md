@@ -4,12 +4,12 @@ A walk from the gallows, through the Ossuary, Cathedral and Abbey, to a fire whe
 
 | Plate | Scene, references and technique | What still falls short |
 |---|---|---|
-| [01 · Arrival: Gallows Turn](01-arrival-gallows-turn.png) | The traveller’s hood, satchel, swinging cloak and lamp separate against the road. A wooded rock slope descends from the keep through fog to eleven houses, including an inn with lit windows and a low porch. Rounded leaf sprays leave sky between the forks. Refs 02, 04, 06, 08, 13. | The nearest buildings imply a settlement better than the distant roofs, which still share one pitch. The moon’s halo is conspicuously circular. |
+| [01 · Arrival: Gallows Turn](01-arrival-gallows-turn.png) | The traveller’s hood, satchel, swinging cloak and lamp separate against the road. A wooded rock slope descends from the keep through fog to a hamlet of low thatched byres, timber cottages, a gabled inn and a potter’s lean-to against a bottle kiln. Rounded leaf sprays leave sky between the forks. Refs 02, 04, 06, 08, 13. | The distant roofs merge into the fog more convincingly than the nearest fence merges into its verge. The moon’s halo is conspicuously circular. |
 | [02 · Great hall: Highwater Transept](02-hall-highwater-transept.png) | A punt passes a drowned bell. Paired spring stones, crossing, breach and punt retain the first painting’s layout. Flat flutes and chips describe stone above a tide stain; below it the same piers bend in the water. Backlit towers nearly dissolve into the far bank. Refs 10, 14. | The arcade is still too intact for a drowned ruin; compared with 14, there are few places where the silhouette itself has fallen away. |
 | [03 · First-person exploration: Passage of Names](03-exploration-passage-of-names.png) | A brass lantern and a foreshortened blade bracket the Ossuary gate. Keyed planes separate cuff, knuckle, cap and wick. Empty niches give the skull courses breathing room; the perspective hand tablets lead through cool floor light. Refs 03, 09. | Too many skulls offer the same view of the socket. The gate reads sooner than the anatomy of the gripping hands. |
-| [04 · Battle: The Choir Tax](04-battle-choir-tax.png) | The Cathedral toll keeper leans into a thrust, weight over the forward knee. The thin butt of the pike disappears behind the shield-side shoulder; its socket and ridged blade grow wider towards the player. His socket, ribs, broken hem, links and knee hinge are drawn directly on the native grid. The axe porter leans into the sword lane while the distant cantor lifts both hands. The top and bottom iron strips remain clear. Refs 01, 11 and Mournfall. | The rose still competes with the skull for first attention. The rear ranks have less weight than the Mournfall foes. |
+| [04 · Battle: The Choir Tax](04-battle-choir-tax.png) | The Cathedral toll keeper leans into a thrust, weight over the forward knee. The thin butt of the pike disappears behind the shield-side shoulder; its socket and ridged blade grow wider towards the player. His socket, ribs, broken hem, links and knee hinge are drawn directly on the native grid. The axe porter leans into the sword lane while the distant cantor lifts both hands. The top and bottom iron strips remain clear. Refs 01, 11 and Mournfall. | The dusty rose recedes behind the skull, but the rear ranks have less weight than the Mournfall foes. |
 | [05 · Boss reveal: The Tide Dowager](05-reveal-the-tide-dowager.png) | The Abbess closes her fingers over the lantern bail. Red glass lights the cuff and one cheek against green clerestory light. Her train and anchor displace the water; the reflection uses the actual figure, including its pearls, face and flame, cut into horizontal steps. Refs 11, 14. | The wake reads better than the weight of the upper robe. The shoulder and crown are still formal and symmetrical. |
-| [06 · Respite: The Wax Orchard](06-respite-wax-orchard.png) | A sexton sits on a fallen wall stone, one elbow on the knee and chin against the glove. Only the bare palm reaches out. Cold light runs along the high shoulder and bowed helm, amber along the visor, wrist and palm. The wax offerings hang from an open fork. Refs 12, 08. | The straight far boot still feels rigid; the small wax eyes are hard to distinguish from the hearts at play size. |
+| [06 · Respite: The Wax Orchard](06-respite-wax-orchard.png) | A sexton sits on a fallen wall stone, one elbow on the knee and chin against the glove. Only the bare palm reaches out. Cold light runs along the high shoulder and bowed helm, amber along the visor, wrist and palm. Six large wax casts hang from an open fork: split fingers, notched hearts and almond-shaped eyes separated by empty ties. Refs 12, 08. | The far boot still feels rigid, and the smoother wax hearts have less surface character than the hands. |
 
 **Closest technique: 02’s flooded arcade.** One set of stone marks does three jobs: a hard silhouette in front, a low-contrast repeat in the breach, and a broken reflection. The punt reads against a quiet horizontal strip without making it unnaturally bright. Of the figure treatments, 04’s near-rank skull holds up best under a 4× crop: each socket, tooth and gap between ribs is a cluster rather than a change in grain.
 
@@ -28,18 +28,20 @@ The first pass (`cfe96d0`) found the value plans and poses, but a shared surface
 
 **Silhouette and landscape pass** (after `158fc31`): checked 01/04/06 at play size, 2× and in detail crops. In 01 and 06, overlapping lens-shaped leaves replaced the flat tiles: four local values turn each tuft, with a few curled margins catching light. Compared the open branches of refs 02/08/12; pulled a branch away from the sexton’s outline when it merged with the helm. In 01, replaced 43 scattered houses with seven far roofs and four larger cottages at the bend. Moved the traveller forward so both boots read against cobbles rather than grass. In 04, the first lowered blade looked like a short knife; exposing the receding shaft and bending the loaded knee made it read as a thrust. In 06, separating the chin-resting glove from the warming palm mattered more than adding metal highlights. Strengthened the window, lamp and fire pools locally; 02, 03 and 05 are byte-for-byte unchanged from `158fc31`.
 
+**Final focal pass:** changed three local motifs without moving the actors. The byres’ sagging eaves and kiln’s round stack break the repeated gable line. In 04 the rose retains its surrounding light but loses its gold facet edges: P95 L\* inside its 35 px radius fell from 78.2 to 51.6; the skull crop (x 223–244, y 104–123) stayed at 78.2. In 06 the larger pendants keep clear space between their silhouettes rather than crowding eleven small objects onto the cord.
+
 ### Measurements
 
 Whole native images, including 04’s HUD reservation. P5/50/95 and dark share use CIE L\*. Bands are `<10 / 10–20 / 20–35 / 35–55 / ≥55` (independently rounded percentages). E/C is mean lightness in outer 12% strips divided by mean central lightness. D25 is the share of gradient energy in the busiest quarter of 16×16 tiles. The last column measures how often a pixel matches its horizontal neighbour **exactly**, first pass → revision; it tracks removal of grain, not artistic quality.
 
 | Plate | L\* P5 / median / P95 | L\* <4 | Bands % | E/C | Top/bottom | D25 | Colours | Equal neighbours % |
 |---|---:|---:|---|---:|---:|---:|---:|---:|
-| 01 | 10.1 / 28.3 / 57.6 | 0.00% | 1/32/32/28/7 | .50 | 1.92 | .45 | 64 | 67.1 → 78.4 |
+| 01 | 10.1 / 28.3 / 57.6 | 0.00% | 1/32/33/27/7 | .49 | 1.92 | .46 | 64 | 67.1 → 78.5 |
 | 02 | 4.1 / 18.8 / 67.2 | 0.00% | 28/29/20/15/8 | .19 | 1.62 | .54 | 64 | 49.5 → 69.9 |
 | 03 | 4.6 / 21.3 / 46.6 | 2.42% | 19/26/36/18/2 | .28 | .81 | .56 | 47 master | 57.7 → 81.9 |
-| 04 | 9.9 / 15.1 / 51.6 | 0.31% | 24/36/20/17/3 | .30 | 1.34 | .66 | 54 master | 70.5 → 82.1 |
+| 04 | 9.9 / 15.1 / 51.6 | 0.31% | 24/36/20/18/2 | .30 | 1.33 | .64 | 53 master | 70.5 → 82.6 |
 | 05 | 6.6 / 21.0 / 49.0 | 0.00% | 20/29/32/15/4 | .29 | 1.41 | .70 | 64 | 68.7 → 76.8 |
-| 06 | 7.6 / 24.2 / 47.4 | 0.00% | 7/37/31/23/2 | .40 | 1.13 | .46 | 64 | 65.9 → 77.6 |
+| 06 | 7.6 / 24.4 / 47.9 | 0.00% | 7/32/37/22/2 | .40 | 1.13 | .47 | 64 | 65.9 → 77.6 |
 
 ### Repaint and verify
 
@@ -60,7 +62,7 @@ python3 audit.py
 
 **01 · Coral dusk**
 ```
-181013 1f1a20 2d1b29 292427 36212b 442536 332d30 3a2d24 402f3f 3a3536 5a2d3d 47353b 44382d 4a3944 6d3445 4f4035 494051 523f49 5a4150 753b43 6e422f 594c3e 82404b 614955 6c4d5c 844b2f 625366 924752 705544 725665 9a4d4d 80585b a4505e 845f47 7d5e67 9a5a41 766074 ae5654 856072 b65c67 bf5b5c 936b4f 8b6b78 c4646e 927283 a47554 9e7576 d76762 9d7888 d16c75 cd7353 b17d81 ed7168 aa8194 c67e83 d38269 fe776e fe8432 eb8561 fd888c fe9e56 ff9d70 ffafab febd79
+181013 1f1a20 2d1b29 292427 36212b 442536 332d30 3a2d24 402f3f 3a3536 5a2d3d 47353b 44382d 4a3944 6d3445 4f4035 494051 523f49 5a4150 753b43 6e422f 594c3e 82404b 624a56 844b2f 6d505f 924752 705544 665568 9a4d4d 7b5a63 a4505e 845e47 785e6f 845b73 9a5a41 ae5654 846573 8c6766 b65c67 bf5b5c 946b4f 8d6c79 c4646e 937282 a47554 9e7577 d76762 9d7888 d16c75 cd7353 b27f82 ed7168 aa8194 c67e83 cc7f68 fe776e fe8432 eb8561 fd888c fe9e56 ff9d70 ffafab febd79
 ```
 **02 · Flood light**
 ```
@@ -72,5 +74,5 @@ python3 audit.py
 ```
 **06 · Ashwood and amber**
 ```
-161114 151621 221d22 1d2632 2c2528 352e31 263140 47342e 453346 323a47 453a39 6c3418 364352 593e33 474449 424e5c 574b48 514b69 634b3d 734932 4c5460 8b4824 844f35 505c6a 655956 7a5841 935633 cf4622 556575 5f6673 7a6359 916547 a56139 657280 787173 bc6536 8c7566 6f7b8a b07347 a2785f ff661f 958177 778798 ca7a49 c2855c 9b9288 bc9176 e5894e 9299b0 d59569 b49d92 9dacba b0aca8 f5a561 ffa82b d2af92 e1ad80 b1b9c3 d2cbbc ffc97e f5cea6 ffde60 f1e6e5 fff8af
+161114 151621 221d22 1d2632 2e262a 263140 373033 43322d 413740 313b48 4d3933 6c3418 384452 5d4032 4c4444 424e5d 634a3c 514b69 734932 5d4f4d 4c5461 8b4824 854e35 505c6a 79553b 655a5a 915634 cf4622 556375 765e51 5f6774 a45d35 8a634e 677381 7c6f6d a06942 bc6536 707c8c 8e7768 b47547 a2795f ff661f 907e7c 7a8a9a cf7d4b be845d 999088 af9481 c09174 9299b0 ec894b d89463 99adc0 a6acb0 cbac98 ffa82b f6a662 e0ad82 b1b9c3 d4b7a4 d3cbbc ffc97e ffde60 fff8af
 ```
