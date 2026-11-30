@@ -4,7 +4,7 @@
 // `?pack=fixture` swaps in the tiny fixture pack of `./fixture` (synthesized test tones, not the game's sound):
 // the e2e check of the v2 path runs on it whatever `assets/v2/audio` holds.
 import { audioPack, auditionSeam, audio, playTake, setAudioPack, type SfxId, type TrackId } from '../../audio';
-import { audioPackPath, buildAudioPack } from '../../audio/pack';
+import { fixturePack } from './fixture-pack';
 
 type Verdict = 'keep' | 'reject';
 interface Verdicts {
@@ -13,11 +13,15 @@ interface Verdicts {
 }
 const KEY = 'ds.jukebox.verdicts';
 
-export function useFixturePack() {
-  const index = import.meta.glob<string>('./fixture/audio.json', { eager: true, query: '?raw', import: 'default' });
-  const oggs = import.meta.glob<string>('./fixture/**/*.ogg', { eager: true, query: '?url', import: 'default' });
-  const files = new Map(Object.entries(oggs).map(([k, url]) => [audioPackPath(k.replace(/^\.\/fixture\//, '')), url]));
-  setAudioPack(buildAudioPack(Object.values(index)[0], files));
+/** Swap in the fixture pack; false in a deploy build (`DS_DEPLOY=1`), which leaves the fixture out. */
+export function useFixturePack(): boolean {
+  const pack = fixturePack();
+  if (!pack) {
+    console.warn('[jukebox] no fixture pack in this build');
+    return false;
+  }
+  setAudioPack(pack);
+  return true;
 }
 
 function load(): Verdicts {
