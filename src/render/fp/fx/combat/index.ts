@@ -63,6 +63,12 @@ const dryHit: Partial<Record<FxId, FxId>> = {
   bite: 'blunt',
   bleed: 'guard',
 };
+/**
+ * assets v2 (ADR 0036, additive): the effect that plays for `id` with the gore setting off (a wet blow's dry
+ * self; `id` itself when it shows no blood). `fxFrame` applies it on its own; the scenes' adapter asks so a v2
+ * sheet is looked up for the effect that will really play, and to know which blows are wet.
+ */
+export const fxDry = (id: FxId): FxId => dryHit[id] ?? id;
 // A cached actor sprite may be very large at rank 1. Retain at most one transformed
 // pose per live source sprite, never all sixteen dissolve steps per enemy per seed.
 const ghosts = new WeakMap<FpSprite, { key: string; sprite: FpSprite }>();

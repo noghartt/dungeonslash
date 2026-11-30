@@ -200,7 +200,10 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
   (`pxPerUnit`), instead of the procedural billboards and points — or over them with `"over": true`; the procedural
   effect's lights are kept. A spell (its sign gathering in the hand, its carrier crossing the hall) and a flying
   effect keep their procedural flight: the sheet is added at the impact. `add` / `emissive` sheets are unlit, halo, and cast a brief light of their own colour.
-  `"gore": true` (default for ids containing `blood` / `gore`): never played with the gore setting off.
+  `"gore": true` (default for ids containing `blood` / `gore`): never played with the gore setting off — the
+  procedural layer then plays a wet blow's dry self (`slash` / `pierce` / `bite` → `blunt`) and the sheet that
+  replaces THAT is shown. At full gore `blood_burst` (found by id) plays under the dry spark of a wet blow
+  (`hit_slash`, `hit_pierce`), which would otherwise have lost its spray with the procedural billboards.
   `replaces` is indexed by space and id: one legacy id may have a world sheet and a screen sheet (`bleed` = the
   blood aura on a creature and the border on the hero's view); within one space an id is claimed once (tested).
   Sheets that replace nothing (`torch_flame`, `ember_drift`, `smoke_puff`) are found by id (`v2FxDef` / `v2FxCel`)

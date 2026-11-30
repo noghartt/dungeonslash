@@ -19,7 +19,7 @@ import { provideV2Images, setArtSet, setV2Pack } from '../../v2/store';
 import { clearFixture, fixturePack, installFixture, painted } from '../../v2/__fixtures__/pack';
 import { PRISTINE, enemyClip, enemyFace, enemyHeight, enemySprite, partAnchor, v2ActorOf, type EnemyBody } from './actors';
 import { artVersion, drawV2Screen, drawV2Sheet, v2ScreenSheet } from './common';
-import { EffectLayer, SPELL_IMPACT_MS, spellEffect, v2Effect, v2EffectAt } from './effects';
+import { EffectLayer, SPELL_IMPACT_MS, spellEffect, v2Effect, v2EffectAt, v2WetBurst } from './effects';
 import { GAME_H, GAME_W, GameFrame } from './frame';
 import { drawHeroView, heroClip, heroLookOf, heroView } from './hero';
 import { placeFog, placeMap, stagePlace, type PlaceSpec } from './place';
@@ -328,7 +328,7 @@ describe('v2 effects behind the adapter', () => {
     expect(v2Effect('slash', 'screen', 'full')).toBeUndefined();
     // one legacy id, two spaces: the world sheet on a creature, the screen sheet on the hero's own view
     expect(v2Effect('bite', 'screen', 'full')?.id).toBe('deaths_door');
-    expect(v2Effect('bite', 'screen', 'off')?.id).toBe('deaths_door');
+    expect(v2Effect('bite', 'screen', 'reduced')?.id).toBe('deaths_door');
     expect(v2Effect('bite', 'world', 'full')?.id).toBe('blood_burst');
     expect(v2Effect('bite', 'world', 'reduced')?.id).toBe('blood_burst');
     expect(v2Effect('bite', 'world', 'off')).toBeUndefined();
@@ -345,8 +345,9 @@ describe('v2 effects behind the adapter', () => {
   });
 
   it('the effect layer stages the sheet and keeps the procedural effect\'s lights', () => {
-    const run = (): { sprites: number; points: number; lights: number; v2: number } => {
+    const run = (gore: 'full' | 'reduced' = 'full'): { sprites: number; points: number; lights: number; v2: number } => {
       const layer = new EffectLayer();
+      layer.gore = gore;
       layer.add({ id: 'slash', at: { x: 3, y: 3.5, z: 0.5 }, t0: 0, seed: 5 });
       const st = stagePlace(spec, 80, 0);
       const s0 = st.sprites.length;
@@ -358,10 +359,34 @@ describe('v2 effects behind the adapter', () => {
     const legacy = run();
     expect(legacy.sprites + legacy.points).toBeGreaterThan(0);
     installFixture();
+    // a slash is a wet blow: at full gore the pack's blood burst plays under the dry spark
     const v2 = run();
-    expect(v2).toEqual({ sprites: 1, points: 0, lights: legacy.lights + 1, v2: 1 });
+    expect(v2).toEqual({ sprites: 2, points: 0, lights: legacy.lights + 1, v2: 1 });
+    expect(run('reduced')).toEqual({ sprites: 1, points: 0, lights: legacy.lights + 1, v2: 1 });
     setArtSet('legacy');
     expect(run()).toEqual(legacy);
+  });
+
+  it('gore off: a wet blow is its dry self, and the sheet of that dry effect is the one shown', () => {
+    installFixture();
+    // the fixture's spark replaces `slash`; nothing replaces `blunt` (what a slash is with gore off)
+    expect(v2Effect('slash', 'world', 'off')).toBeUndefined();
+    const pack = fixturePack();
+    const fx = new Map(pack.fx);
+    fx.set('hit_slash', { ...pack.fx.get('hit_slash')!, replaces: ['blunt'] });
+    setV2Pack({ ...pack, fx });
+    provideV2Images([['fx/hit_slash/sheet.png', painted('fx/hit_slash/sheet.png')], ['fx/blood_burst/sheet.png', painted('fx/blood_burst/sheet.png')]]);
+    expect(v2Effect('slash', 'world', 'off')?.id).toBe('hit_slash');
+    expect(v2Effect('bite', 'world', 'off')?.id).toBe('hit_slash');
+    expect(v2Effect('bite', 'world', 'full')?.id).toBe('blood_burst');
+    // the burst joins only a dry sheet of a wet blow, at full gore
+    const spark = v2Effect('blunt', 'world', 'full')!;
+    expect(v2WetBurst('slash', spark, 'full')?.id).toBe('blood_burst');
+    expect(v2WetBurst('slash', spark, 'reduced')).toBeUndefined();
+    expect(v2WetBurst('slash', spark, 'off')).toBeUndefined();
+    expect(v2WetBurst('blunt', spark, 'full')).toBeUndefined();
+    expect(v2WetBurst('bite', v2Effect('bite', 'world', 'full')!, 'full')).toBeUndefined();
+    expect(v2WetBurst('slash', { ...spark, over: true }, 'full')).toBeUndefined();
   });
 
   it('a spell keeps its procedural gathering and flight; the sheet is its impact', () => {

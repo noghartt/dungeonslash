@@ -8,14 +8,14 @@
  */
 import type { DamageType, GoreLevel, SpellId, StatusId } from '../../../data/ids';
 import type { PixelBuffer } from '../../pixel/buffer';
-import { drawScreenFx, fxClip, fxForBlock, fxForDeath, fxForDodge, fxForHeal, fxForHit, fxForSpell, fxForStatus, fxFrame, type FxId } from '../../fp/fx/combat';
+import { drawScreenFx, fxClip, fxDry, fxForBlock, fxForDeath, fxForDodge, fxForHeal, fxForHit, fxForSpell, fxForStatus, fxFrame, type FxId } from '../../fp/fx/combat';
 import { fxAreaFrame } from '../../fp/fx/combat/field';
 import { SPELL_ATTACK, spellAttackFrame } from '../../fp/fx/combat/sequence';
 import type { Stage } from '../../fp/scenes/kit';
 import type { FpLight, FpSprite } from '../../fp/types';
 import type { FpBillboard } from '../../fp/core';
 import type { RGB } from '../../pixel/light';
-import { fxMs, v2FxCel, v2FxReplacing } from '../../v2/cels';
+import { fxMs, v2FxCel, v2FxDef, v2FxReplacing } from '../../v2/cels';
 import { V2_FX_LIGHT, lightColorOf } from '../../v2/lighting';
 import type { V2FxDef } from '../../v2/types';
 import { drawV2Sheet } from './common';
@@ -88,8 +88,24 @@ const fxColors = new WeakMap<FpSprite, RGB>();
  * A sheet that shows blood is not used with the gore setting off: the procedural effect then plays its dry self.
  */
 export function v2Effect(id: FxId, space: 'world' | 'screen', gore: GoreLevel): V2FxDef | undefined {
-  const def = v2FxReplacing(id, space);
+  // with gore off the procedural layer plays a wet blow's dry self: the sheet of THAT effect is the one to show
+  const def = v2FxReplacing(gore === 'off' ? fxDry(id) : id, space);
   return def && !(def.gore && gore === 'off') ? def : undefined;
+}
+
+/** The pack's blood burst (`fx/blood_burst`, found by id), for what bleeds besides the effects it replaces. */
+export const V2_BLOOD_BURST = 'blood_burst';
+
+/**
+ * A wet blow (slash, pierce, bite…: one whose procedural effect sprays) drawn by a DRY v2 sheet has lost its
+ * spray with the procedural billboards. With the gore setting at full the pack's blood burst plays with the
+ * spark, so the blow is as wet as under the legacy set; `reduced` and `off` keep it dry (the gore world still
+ * puts down what the fight spills). Undefined: nothing to add.
+ */
+export function v2WetBurst(id: FxId, sheet: V2FxDef, gore: GoreLevel): V2FxDef | undefined {
+  if (gore !== 'full' || sheet.gore || sheet.over || fxDry(id) === id) return undefined;
+  const burst = v2FxDef(V2_BLOOD_BURST);
+  return burst && burst.space === 'world' ? burst : undefined;
 }
 
 /**
@@ -187,7 +203,11 @@ export class EffectLayer {
       const flight = e.spell ? SPELL_ATTACK.impactMs : fxClip(e.id).impactMs;
       if (v2) {
         const landed = t - flight;
+        const wet = flight > 0 ? undefined : v2WetBurst(e.id, v2, this.gore);
         for (const at of e.area && e.area.length > 0 ? e.area : [e.at]) {
+          // the spray first: the spark is drawn over it
+          const b = wet ? v2EffectAt(wet, landed, at, e.seed) : null;
+          if (b) st.sprites.push(b.billboard);
           const m = v2EffectAt(v2, landed, at, e.seed);
           if (!m) continue;
           st.sprites.push(m.billboard);
