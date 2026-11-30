@@ -289,6 +289,30 @@ const DAMAGE_ACCENT: Record<string, Accent> = {
 
 // ---- public -----------------------------------------------------------------------------------------------------
 
+/** Family names of the keyword pictograms, in the order of `KEYWORDS` (the last, the generic strike, has none). */
+const KEYWORD_FAMILY = ['bite', 'claw', 'arrow', 'bolt', 'shriek', 'sermon', 'raise', 'mend', 'curse', 'breath', 'lash', 'kiss', 'knife', 'shield', 'scourge', 'frenzy'] as const;
+
+/** The family a skill animation's pictogram belongs to (several animations share one picture). */
+const ANIM_FAMILY: Record<SkillAnim, string> = {
+  swing_light: 'swing_light', swing_heavy: 'swing_heavy', thrust: 'thrust', stab: 'knife', shoot: 'arrow', throw: 'throw', cast: 'bolt',
+  guard: 'shield', bite: 'bite', claw: 'claw', slam: 'slam', breath: 'breath', shriek: 'shriek', buff: 'buff', use_item: 'use_item', flee: 'flee',
+};
+
+/**
+ * The pictogram family of an ENEMY skill, as `enemy_<family>` (`enemy_bite`, `enemy_shriek`, `enemy_swing_heavy`…):
+ * the same choice `skillArt` makes — a named keyword of the id first, else the skill's animation, else the generic
+ * light swing. The v2 icon pack draws one picture per family (src/render/icons `skillIcon`). Hero and tree skills
+ * have no family (''): they are drawn one by one.
+ */
+export function skillFamily(id: string): string {
+  if (!id.startsWith('enemy_')) return '';
+  const key = id.replace(/^enemy_/, '');
+  const at = KEYWORDS.slice(0, -1).findIndex(([re]) => re.test(key));
+  if (at >= 0) return `enemy_${KEYWORD_FAMILY[at]!}`;
+  const def = findSkill(id);
+  return `enemy_${def ? ANIM_FAMILY[def.anim] : 'swing_light'}`;
+}
+
 export function skillArt(id: string): PixelBuffer {
   const hero = (HERO_PICS as Partial<Record<string, SkillPic>>)[id];
   if (hero) {

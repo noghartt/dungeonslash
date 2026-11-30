@@ -19,7 +19,14 @@ import { skillArt, spellArt } from './art/skills';
 import { attributeIconArt, mindIconArt, statusArt, uiIconArt, woundArt, SMALL_IDS, type UiName } from './art/small';
 import { treeNodeArt } from './art/tree';
 import { bodyArt, type BodyArtInput, type PartLook } from './art/body';
-import { mockHud, mockInventory, mockTooltip, skinSheet } from './skin/mock';
+import { drawFrame, mockHud, mockInventory, mockTooltip, skinSheet } from './skin/mock';
+import { loadV2Icons, v2IconAny, v2IconPack } from '../v2/icons';
+import { v2ImageAny } from '../v2/store';
+
+// Assets v2 (ADR 0036): the icon and skin atlases are decoded before this module finishes loading (top-level
+// await, as the `v2` gallery group does), so the sheets below show finished art. Under Node nothing decodes and
+// the await resolves at once: the v2 sheets are simply absent.
+await loadV2Icons();
 
 const once = <T>(f: () => T): (() => T) => {
   let v: T | undefined;
@@ -139,6 +146,72 @@ function legend(): PixelBuffer {
   return g;
 }
 
+// ---- assets v2: the pack's pictures, family by family, and its skin ------------------------------------------------
+
+const v2Pack = v2IconPack();
+
+/** Every picture of a key prefix that is decoded, labelled by its id. */
+function v2IconSheet(prefix: string, o: { twice?: boolean; cells?: number; gap?: number } = {}): Sheet | null {
+  const items: LazySheetItem[] = [];
+  for (const [key, r] of v2Pack.icons) {
+    if (!key.startsWith(prefix) || !v2IconAny(key)) continue;
+    items.push({ label: short(key.slice(key.indexOf('/') + 1), r.w >= 48 ? 12 : 9), w: r.w, h: r.h, art: () => v2IconAny(key) ?? new PixelBuffer(r.w, r.h) });
+  }
+  return items.length ? lazySheet(items, { width: 640, ...o }) : null;
+}
+
+/** The pack's skin: every frame laid out at a size it is used at, every image tiled a few times. */
+function v2SkinSheet(): Sheet | null {
+  const cut = (r: { sheet: string; x: number; y: number; w: number; h: number }): PixelBuffer | undefined => v2ImageAny(r.sheet)?.crop(r.x, r.y, r.w, r.h);
+  const frames = [...v2Pack.frames].filter(([, f]) => cut(f));
+  const images = [...v2Pack.images].filter(([, r]) => cut(r));
+  if (frames.length + images.length === 0) return null;
+  return fixed(640, 400, () => {
+    const g = new PixelBuffer(640, 400).clear(st(1));
+    let x = 4;
+    let y = 4;
+    let rowH = 0;
+    const place = (w: number, h: number): [number, number] => {
+      if (x + w > 636) {
+        x = 4;
+        y += rowH + 4;
+        rowH = 0;
+      }
+      const at: [number, number] = [x, y];
+      x += w + 4;
+      rowH = Math.max(rowH, h);
+      return at;
+    };
+    for (const [name, f] of frames) {
+      const [w, h] = name.startsWith('panel') || name === 'modal' ? [96, 56] : name.startsWith('tooltip') ? [72, 36] : name.startsWith('slot') ? [40, 40] : name === 'header' ? [110, 22] : name === 'bar' ? [60, 9] : [58, 18];
+      const [px, py] = place(w, h);
+      drawFrame(g, { buf: cut(f)!, t: f.t, r: f.r, b: f.b, l: f.l, fill: f.fill, repeat: f.repeat, pad: f.pad }, px, py, w, h);
+    }
+    for (const [name, r] of images) {
+      const buf = cut(r)!;
+      const across = name.startsWith('bar-') && name !== 'bar-notch' ? 6 : name.startsWith('divider') && !name.endsWith('cap') ? 3 : name.startsWith('cell') ? 2 : 1;
+      const down = name.startsWith('cell') ? 2 : name.startsWith('scroll') ? 3 : 1;
+      const [px, py] = place(buf.w * across, buf.h * down);
+      for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) g.blit(buf, px + i * buf.w, py + j * buf.h);
+    }
+    return g;
+  });
+}
+
+const v2Entries: GalleryEntry[] = (
+  [
+    ['icons', 'v2_items', 'assets v2: every item base at its inventory size (the rarity cue stays engine-drawn)', v2IconSheet('item/', { cells: 1 }), 2],
+    ['icons', 'v2_relics', 'assets v2: the relics, each a variant of its base', v2IconSheet('relic/', { cells: 1 }), 2],
+    ['icons', 'v2_skills', 'assets v2: hero skills (iron frame) and the enemy skill families (blood-iron frame), 1x and 2x', v2IconSheet('skill/', { twice: true, gap: 4 }), 2],
+    ['icons', 'v2_spells', 'assets v2: spell seals, rim = school (1x and 2x)', v2IconSheet('spell/', { twice: true, gap: 4 }), 2],
+    ['icons', 'v2_status_wound', 'assets v2: 12 px statuses and wounds, hand-pixelled (1x and 2x)', (() => {
+      const a = [...v2Pack.icons.keys()].filter((k) => (k.startsWith('status/') || k.startsWith('wound/')) && v2IconAny(k));
+      return a.length ? lazySheet(a.map((k) => iconEntry(k.slice(k.indexOf('/') + 1, k.indexOf('/') + 8), 12, () => v2IconAny(k) ?? new PixelBuffer(12, 12))), { width: 640, twice: true, gap: 4 }) : null;
+    })(), 3],
+    ['ui', 'v2_skin', 'assets v2: the skin atlas laid out — window frames, slots, tooltips, buttons, tabs, cells, seals, bars, ghosts', v2SkinSheet(), 2],
+  ] as const
+).flatMap(([group, id, label, sheet, scale]) => (sheet ? [entry(group, id, label, sheet, scale)] : []));
+
 export const galleryEntries: GalleryEntry[] = [
   entry('icons', 'legend', 'icon families', fixed(200, 18, legend)),
   entry('icons', 'items_weapons', 'main-hand and off-hand weapons (tip up, grip down)', itemsSheet(slice('rusted_shortsword', 'lantern'))),
@@ -165,4 +238,5 @@ export const galleryEntries: GalleryEntry[] = [
   entry('ui', 'mock_tooltip', 'mock: rare item tooltip', fixed(168, 120, () => mockTooltip('rare')), 3),
   entry('ui', 'mock_tooltip_relic', 'mock: relic item tooltip', fixed(168, 120, () => mockTooltip('relic')), 3),
   entry('ui', 'mock_hud', 'mock: battle HUD deck (body diagram, bars with stress notch, statuses, belt, scrolls, skills, light meter, controls)', fixed(640, 120, mockHud), 2),
+  ...v2Entries,
 ];

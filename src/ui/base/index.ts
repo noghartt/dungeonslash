@@ -16,7 +16,7 @@ export type { NestedTip } from './tooltip';
 export { LinkedText, RichText, Term, TermAction, TermTip, TERM_HOVER_MS } from './term';
 export type { TermProps } from './term';
 export type { TipHandlerOptions, TooltipOptions, TooltipProps, TooltipState } from './tooltip';
-export { Icon } from './icon';
+export { Icon, useIconsVersion } from './icon';
 export { KeyHint, hintSuffix, hintText } from './key-hint';
 export type { KeyHintProps } from './key-hint';
 export { padGlyph } from './pad-glyph';

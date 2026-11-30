@@ -1,0 +1,68 @@
+{
+ "id": "m2",
+ "class": "icons",
+ "family": "status / wound / mind",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d45-f531-7d51-b1c3-57dfedad0c3a",
+ "cost_usd": 0,
+ "refs": [
+  "the approved first item sheet (manifest pilot1: its sheet.png, our own image)"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (landscape 1536x1024). Do not edit any other files and do not post-process the image with code. When done, print the exact prompt you used.\n\nAttached reference (our own image): icon-style.png = an approved sheet of this game's icons. MATCH ITS STYLE EXACTLY: the same chunky pixel size, the same near-black outline, the same shading, materials and palette, the same flat green background with nothing behind the icons. Do not copy its objects.\n\nThe image: an MIND ICON SHEET for a dark gothic pixel-art dungeon crawler: 29 separate tiny mind-trait icons laid out in a strict grid of 5 rows x 6 columns (equal square cells); each icon centred in its own cell and filling about 80 percent of it, wide flat green gaps between icons; icons never touch or overlap each other; the last 1 cell of the last row stays empty green. Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a tiny 12 x 12 pixel canvas and upscaled with nearest-neighbour: VERY big crisp square pixels (each icon is only about 12 pixels wide), a 1-pixel near-black outline, only 2 or 3 flat tones per icon.\nThese are the smallest icons of the game. Each one is a small flat DISC with ONE extremely simple bold symbol on it that stays readable at 12 x 12 pixels: a single chunky shape, no thin lines, no small details. Three kinds of disc: a DARK RED disc with a jagged spiky edge (afflictions), a BRIGHT GOLD disc with short rays (virtues), and plain ROUND discs in dark violet or teal (traumas). The icons:\n\nThe 29 objects, row by row, left to right:\nRow 1: (1) on a dark red jagged disc: one eye glancing sideways; (2) on a dark red jagged disc: a snuffed candle with a wisp of smoke; (3) on a dark red jagged disc: a ring of thorns; (4) on a dark red jagged disc: bared clenched teeth; (5) on a dark red jagged disc: a pale screaming face; (6) on a dark red jagged disc: a white spiral.\nRow 2: (7) on a bright gold rayed disc: a castle tower; (8) on a bright gold rayed disc: a raised sword; (9) on a bright gold rayed disc: a bullseye with an arrow in it; (10) on a bright gold rayed disc: a red heart; (11) on a bright gold rayed disc: a clenched fist; (12) on a dark violet round disc: a red blood drop.\nRow 3: (13) on a dark violet round disc: four arrows pointing inward at a dot; (14) on a dark violet round disc: a pale crescent moon; (15) on a dark violet round disc: a small white skull; (16) on a dark violet round disc: two glowing red eyes in the dark; (17) on a dark violet round disc: a shaking open hand with motion marks; (18) on a dark violet round disc: a gold coin with a small grabbing hand.\nRow 4: (19) on a dark violet round disc: a pale ghostly outline of an arm; (20) on a dark violet round disc: a grey gravestone with a cross; (21) on a dark violet round disc: a three-tailed whip; (22) on a teal round disc: a grey anvil; (23) on a teal round disc: a sharp golden eye; (24) on a teal round disc: a grey tankard mug.\nRow 5: (25) on a teal round disc: an owl face with two big yellow eyes; (26) on a teal round disc: two white fangs with a red drop; (27) on a teal round disc: a green four-leaf clover; (28) on a teal round disc: a small white wing; (29) on a teal round disc: a pale open palm.\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, cold steel, bone and tallow, rust-brown leather and wood, old brass and dull gold, deep crimson, cold frost blue, eldritch violet, sickly green only for poison and rot. Every object must read clearly on a very dark slate inventory cell: keep mid and light tones on every object, a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels. Bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no soft gradients, no glow halo around objects, no cast shadows, no floor.\nNo text, no numbers, no letters, no labels, no UI frames, no panels or boxes behind the icons, no cell borders, no watermark.\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between and around the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "grid": [
+  5,
+  6
+ ],
+ "ids": [
+  "mind/paranoid",
+  "mind/hopeless",
+  "mind/masochistic",
+  "mind/frenzied",
+  "mind/fearful",
+  "mind/irrational",
+  "mind/stalwart",
+  "mind/courageous",
+  "mind/focused",
+  "mind/vigorous",
+  "mind/powerful",
+  "mind/hemophobia",
+  "mind/claustrophobia",
+  "mind/nyctophobia",
+  "mind/ossophobia",
+  "mind/night_terrors",
+  "mind/tremors",
+  "mind/kleptomania",
+  "mind/phantom_limb",
+  "mind/survivors_guilt",
+  "mind/flagellant_urge",
+  "mind/hardened",
+  "mind/eagle_eye",
+  "mind/iron_gut",
+  "mind/night_owl",
+  "mind/bloodlust",
+  "mind/lucky",
+  "mind/quick_reflexes",
+  "mind/steady_hands"
+ ],
+ "cleanup": {
+  "cmd": "python scripts/assets/pack_icons.py build SPEC --out 1X && python scripts/assets/pack_icons.py pack --src 1X",
+  "process": "chroma-key + despill, objects cut by the measured grid, fitted into (w*24) x (h*24) minus a 2 px margin (the rarity glow lives there), box reduce in linear light + unsharp, grade (pinkish steel -> cold steel, red-brown leather -> rust, orange tan -> bone), nearest palette-v2 colour in Oklab, despeckle, 1 px ink outline",
+  "opts": {
+   "margin": 0,
+   "outline": false,
+   "sharpen": 0.9,
+   "tan": 0.2
+  },
+  "per": {},
+  "size": [
+   12,
+   12
+  ]
+ },
+ "used": false,
+ "note": "Design reference only: at 12 x 12 a reduced painting is mush. The shipped status and wound icons are hand-pixelled after sheet m1 (scripts/assets/icons_small/small.py, `pack_icons.py small`); mind icons stay procedural."
+}

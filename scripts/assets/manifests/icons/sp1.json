@@ -1,0 +1,57 @@
+{
+ "id": "sp1",
+ "class": "icons",
+ "family": "skill / spell",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d40-1aa6-7512-a94f-feb25a3473fc",
+ "cost_usd": 0,
+ "refs": [
+  "the approved first item sheet (manifest pilot1: its sheet.png, our own image)"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (landscape 1536x1024). Do not edit any other files and do not post-process the image with code. When done, print the exact prompt you used.\n\nAttached reference (our own image): icon-style.png = an approved sheet of this game's icons. MATCH ITS STYLE EXACTLY: the same chunky pixel size, the same near-black outline, the same shading, materials and palette, the same flat green background with nothing behind the icons. Do not copy its objects.\n\nThe image: an SPELL ICON SHEET for a dark gothic pixel-art dungeon crawler: 18 separate round spell seal icons laid out in a strict grid of 3 rows x 6 columns (equal square cells); each icon centred in its own cell and filling about 80 percent of it, wide flat green gaps between icons; icons never touch or overlap each other. Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a 24 x 24 pixel canvas and upscaled with nearest-neighbour: big crisp square pixels of one size, a 1-pixel near-black outline around each disc, 3-4 tones per material.\nEvery icon is a perfect ROUND DISC of the same size (a circular spell seal, not a square): a thin metal RING rim in the colour of its magic school, inside it a very dark field tinted with the school colour, and ONE bold simple glowing pictogram of the spell filling the disc, bright and readable. Nothing outside the disc. The seals:\n\nThe 18 objects, row by row, left to right:\nRow 1: (1) FLAME school (orange-red rim, dark ember field): three small fireballs flying; (2) FLAME school (orange-red rim, dark ember field): one tall bonfire on crossed logs; (3) FROST school (ice-blue rim, dark blue field): a sharp pale ice shard; (4) FROST school (ice-blue rim, dark blue field): a pale snowflake over a small skull; (5) STORM school (pale steel rim, dark slate field): a bright lightning bolt; (6) HOLY school (gold rim, dark warm field): a radiant golden sun with rays.\nRow 2: (7) HOLY school (gold rim, dark warm field): a golden heart with a stitched cross; (8) HOLY school (gold rim, dark warm field): a golden cross inside a circle on the ground; (9) BLOOD school (crimson rim, dark oxblood field): a bright red spear of blood; (10) BLOOD school (crimson rim, dark oxblood field): three red blood drops; (11) BLOOD school (crimson rim, dark oxblood field): a red hand print; (12) VOID school (violet rim, black-violet field): a glowing violet spiral.\nRow 3: (13) VOID school (violet rim, black-violet field): one glowing violet eye; (14) BONE school (bone-white rim, dark grey field): a bursting ribcage with flying bone shards; (15) BONE school (bone-white rim, dark grey field): a skull with two glowing teal eyes; (16) HOLY school (gold rim, dark warm field): a golden shield under a halo; (17) VOID school (teal rim, dark teal field): an open teal eye with rays; (18) VOID school (violet rim, black-violet field): a black footprint with violet smoke.\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, cold steel, bone and tallow, rust-brown leather and wood, old brass and dull gold, deep crimson, cold frost blue, eldritch violet, sickly green only for poison and rot. Every object must read clearly on a very dark slate inventory cell: keep mid and light tones on every object, a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels. Bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no soft gradients, no glow halo around objects, no cast shadows, no floor.\nNo text, no numbers, no letters, no labels, no UI frames, no panels or boxes behind the icons, no cell borders, no watermark.\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between and around the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "grid": [
+  3,
+  6
+ ],
+ "ids": [
+  "ember_volley",
+  "pyre",
+  "rime_shard",
+  "grave_chill",
+  "storm_litany",
+  "lux_benedicta",
+  "rite_of_mending",
+  "consecrate",
+  "sanguine_lance",
+  "hemoplague",
+  "blood_pact",
+  "whispers_of_the_void",
+  "eldritch_gaze",
+  "corpse_explosion",
+  "bone_thrall",
+  "sanctuary",
+  "sight_beyond",
+  "umbral_step"
+ ],
+ "cleanup": {
+  "cmd": "python scripts/assets/pack_icons.py build SPEC --out 1X && python scripts/assets/pack_icons.py pack --src 1X",
+  "process": "chroma-key + despill, objects cut by the measured grid, fitted into (w*24) x (h*24) minus a 2 px margin (the rarity glow lives there), box reduce in linear light + unsharp, grade (pinkish steel -> cold steel, red-brown leather -> rust, orange tan -> bone), nearest palette-v2 colour in Oklab, despeckle, 1 px ink outline",
+  "opts": {
+   "margin": 0,
+   "outline": false,
+   "fit": [
+    24,
+    24
+   ]
+  },
+  "per": {},
+  "size": [
+   24,
+   24
+  ]
+ }
+}

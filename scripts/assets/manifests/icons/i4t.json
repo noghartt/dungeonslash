@@ -1,0 +1,122 @@
+{
+ "id": "i4t",
+ "class": "icons",
+ "family": "item",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d3e-09fd-73d0-ac20-ea593294759e",
+ "cost_usd": 0,
+ "refs": [
+  "the approved first item sheet (manifest pilot1: its sheet.png, our own image)"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (landscape 1536x1024). Do not edit any other files and do not post-process the image with code. When done, print the exact prompt you used.\n\nAttached reference (our own image): icon-style.png = an approved sheet of this game's icons. MATCH ITS STYLE EXACTLY: the same chunky pixel size, the same near-black outline, the same shading, materials and palette, the same flat green background with nothing behind the icons. Do not copy its objects.\n\nThe image: an INVENTORY ICON SHEET for a dark gothic pixel-art dungeon crawler: 18 separate item icons laid out in a strict grid of 3 rows x 6 columns (equal cells); each icon centred in its own cell and filling about 80 percent of it, wide flat green gaps between icons; icons never touch or overlap each other. Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a small canvas of 24 pixels per inventory cell and upscaled with nearest-neighbour: big crisp square pixels of one size, a 1-pixel near-black outline around each object, 3-4 tones per material.\nEvery object is the same kind of thing: a thick closed spell TOME (a heavy book seen from the front, slightly three-quarter so the page block shows on the right and bottom), with iron corner fittings, a clasp and a short iron chain, and one large simple metal emblem embossed in the middle of the cover. They differ ONLY by the cover colour and by the emblem, which must be big, simple and bold:\n\nThe 18 objects, row by row, left to right:\nRow 1: (1) DARK ORANGE-BROWN cover; emblem: three small fireballs; (2) DARK ORANGE-BROWN cover; emblem: a tall bonfire; (3) ICE-BLUE cover; emblem: a sharp ice shard; (4) ICE-BLUE cover; emblem: a snowflake over a small skull; (5) STEEL-BLUE GREY cover; emblem: a lightning bolt; (6) IVORY AND GOLD cover; emblem: a radiant sun.\nRow 2: (7) IVORY AND GOLD cover; emblem: a heart with a stitched cross; (8) IVORY AND GOLD cover; emblem: a cross inside a circle; (9) DEEP CRIMSON cover; emblem: a spear; (10) DEEP CRIMSON cover; emblem: three drops; (11) DEEP CRIMSON cover; emblem: a hand print; (12) DARK VIOLET cover; emblem: a spiral.\nRow 3: (13) DARK VIOLET cover; emblem: an open eye; (14) BONE-GREY cover; emblem: a bursting ribcage; (15) BONE-GREY cover; emblem: a skull; (16) IVORY AND GOLD cover; emblem: a shield with a halo; (17) DARK TEAL cover; emblem: an eye with rays; (18) DARK VIOLET cover; emblem: a black footprint.\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, cold steel, bone and tallow, rust-brown leather and wood, old brass and dull gold, deep crimson, cold frost blue, eldritch violet, sickly green only for poison and rot. Every object must read clearly on a very dark slate inventory cell: keep mid and light tones on every object, a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels. Bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no soft gradients, no glow halo around objects, no cast shadows, no floor.\nNo text, no numbers, no letters, no labels, no UI frames, no panels or boxes behind the icons, no cell borders, no watermark.\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between and around the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "grid": [
+  3,
+  6
+ ],
+ "ids": [
+  "tome_ember_volley",
+  "tome_pyre",
+  "tome_rime_shard",
+  "tome_grave_chill",
+  "tome_storm_litany",
+  "tome_lux_benedicta",
+  "tome_rite_of_mending",
+  "tome_consecrate",
+  "tome_sanguine_lance",
+  "tome_hemoplague",
+  "tome_blood_pact",
+  "tome_whispers_of_the_void",
+  "tome_eldritch_gaze",
+  "tome_corpse_explosion",
+  "tome_bone_thrall",
+  "tome_sanctuary",
+  "tome_sight_beyond",
+  "tome_umbral_step"
+ ],
+ "cleanup": {
+  "cmd": "python scripts/assets/pack_icons.py build SPEC --out 1X && python scripts/assets/pack_icons.py pack --src 1X",
+  "process": "chroma-key + despill, objects cut by the measured grid, fitted into (w*24) x (h*24) minus a 2 px margin (the rarity glow lives there), box reduce in linear light + unsharp, grade (pinkish steel -> cold steel, red-brown leather -> rust, orange tan -> bone), nearest palette-v2 colour in Oklab, despeckle, 1 px ink outline",
+  "opts": {
+   "margin": 2
+  },
+  "per": {},
+  "sizes": {
+   "tome_ember_volley": [
+    48,
+    48
+   ],
+   "tome_pyre": [
+    48,
+    48
+   ],
+   "tome_rime_shard": [
+    48,
+    48
+   ],
+   "tome_grave_chill": [
+    48,
+    48
+   ],
+   "tome_storm_litany": [
+    48,
+    48
+   ],
+   "tome_lux_benedicta": [
+    48,
+    48
+   ],
+   "tome_rite_of_mending": [
+    48,
+    48
+   ],
+   "tome_consecrate": [
+    48,
+    48
+   ],
+   "tome_sanguine_lance": [
+    48,
+    48
+   ],
+   "tome_hemoplague": [
+    48,
+    48
+   ],
+   "tome_blood_pact": [
+    48,
+    48
+   ],
+   "tome_whispers_of_the_void": [
+    48,
+    48
+   ],
+   "tome_eldritch_gaze": [
+    48,
+    48
+   ],
+   "tome_corpse_explosion": [
+    48,
+    48
+   ],
+   "tome_bone_thrall": [
+    48,
+    48
+   ],
+   "tome_sanctuary": [
+    48,
+    48
+   ],
+   "tome_sight_beyond": [
+    48,
+    48
+   ],
+   "tome_umbral_step": [
+    48,
+    48
+   ]
+  }
+ }
+}

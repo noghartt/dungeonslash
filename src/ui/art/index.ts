@@ -24,6 +24,13 @@
  *          stage's scale (`data-scale` on `[data-testid="stage"]`, rounded, min 1) whenever it changes.
  *
  * Use with `image-rendering: pixelated` (the overlay is CSS-scaled).
+ *
+ * ASSETS V2 (ADR 0036): while the player's art set is `v2` and the skin atlas of the pack is decoded
+ * (src/render/v2/icons.ts, `assets/v2/ui`), a frame or image the pack has takes the place of the procedural one —
+ * a frame only when its slices are the procedural frame's (the box model is theme.css's, never the skin's), an
+ * image only at the procedural image's size (ghosts excepted: they are centred, and say their size). Everything
+ * else, and everything under `legacy`, is the procedural skin. `installSkin` sets the variables again when the
+ * set is switched or the atlas arrives: no reload.
  */
 import { EQUIP_SLOTS, RARITIES, type Rarity } from '../../data/ids';
 import type { PixelBuffer } from '../../render/pixel/buffer';
@@ -32,24 +39,44 @@ import {
   dividerTile, ghost, header, input, lightBands, modal, panelBlood, panelBone, panelDark, panelIron, panelParchment,
   panelPlain, panelStone, scrollThumb, scrollTrack, seal, slot, tab, tooltip, well, type BarKind, type SkinFrame,
 } from '../../render/icons/skin/frames';
+import { v2SkinFrame, v2SkinImage, v2SkinKey } from '../../render/v2/icons';
+import { onArtChange } from '../../render/v2/store';
 import { SKIN_PALETTE } from './palette';
 
 export { SKIN_PALETTE };
 
 type Encode = (buf: PixelBuffer) => string;
 
-/** Every skin variable as a plain `name → value` map (pure apart from `encode`, which makes the data URLs). */
-export function skinVariables(encode: Encode, scale = 1): Record<string, string> {
+/** The pack's frame for `name` when it may stand in for the procedural `f` (same slices), else `f`. */
+function frameOf(name: string, f: SkinFrame, v2: boolean): SkinFrame {
+  const p = v2 ? v2SkinFrame(name) : undefined;
+  return p && p.t === f.t && p.r === f.r && p.b === f.b && p.l === f.l ? p : f;
+}
+
+/** The pack's image for `name` when it may stand in for the procedural `buf` (same size; ghosts: any), else `buf`. */
+function imageOf(name: string, buf: PixelBuffer, v2: boolean): PixelBuffer {
+  if (!v2) return buf;
+  return (name.startsWith('ghost-') ? v2SkinImage(name) : v2SkinImage(name, buf.w, buf.h)) ?? buf;
+}
+
+/**
+ * Every skin variable as a plain `name → value` map (pure apart from `encode`, which makes the data URLs).
+ * `opts.v2: false` asks for the procedural skin whatever the art set is (tools, the legacy dump).
+ */
+export function skinVariables(encode: Encode, scale = 1, opts: { v2?: boolean } = {}): Record<string, string> {
+  const v2 = opts.v2 !== false;
   const vars: Record<string, string> = {};
   const url = (buf: PixelBuffer) => `url("${encode(buf)}")`;
-  const setFrame = (name: string, f: SkinFrame) => {
+  const setFrame = (name: string, legacy: SkinFrame) => {
+    const f = frameOf(name, legacy, v2);
     const slices = f.t === f.r && f.r === f.b && f.b === f.l ? `${f.t}` : `${f.t} ${f.r} ${f.b} ${f.l}`;
     const widths = f.t === f.r && f.r === f.b && f.b === f.l ? `${f.t}px` : `${px(f.t)} ${px(f.r)} ${px(f.b)} ${px(f.l)}`;
     vars[`--ds-skin-${name}`] = `${url(f.buf)} ${slices}${f.fill ? ' fill' : ''} / ${widths} ${f.repeat}`;
     vars[`--ds-skin-${name}-w`] = widths;
     vars[`--ds-skin-${name}-pad`] = `${f.pad}px`;
   };
-  const setImage = (name: string, buf: PixelBuffer) => {
+  const setImage = (name: string, legacy: PixelBuffer) => {
+    const buf = imageOf(name, legacy, v2);
     vars[`--ds-skin-${name}`] = url(buf);
     vars[`--ds-skin-${name}-size`] = `${buf.w}px ${buf.h}px`;
   };
@@ -163,6 +190,8 @@ export function installSkin(root: HTMLElement = document.documentElement, opts: 
   };
   const stage = (): HTMLElement | null => (typeof document !== 'undefined' ? document.querySelector<HTMLElement>('[data-testid="stage"]') : null);
   const scaleOf = (): number => Math.max(1, Math.round(Number(stage()?.dataset.scale ?? root.dataset.scale ?? 1) || 1));
+  // what the v2 skin is made of now ('' = the procedural skin): the variables follow it (see `onArt` below)
+  let shown = v2SkinKey();
   const vars = skinVariables(encode, 1);
   const applyCursors = (k: number) => {
     const fallback: Record<string, string> = { default: 'default', pointer: 'pointer', grab: 'grab', grabbing: 'grabbing', forbidden: 'not-allowed', text: 'text' };
@@ -192,7 +221,27 @@ export function installSkin(root: HTMLElement = document.documentElement, opts: 
       : null;
   if (observer && target) observer.observe(target, { attributes: true, attributeFilter: ['data-scale'] });
   installs.set(root, { token, observer });
+  // assets v2: the art set was switched or the skin atlas arrived — the frames and images are set again (the
+  // cursors are procedural under both sets and stay as they are)
+  const offArt = onArtChange(() => {
+    if (installs.get(root)?.token !== token) return;
+    const next = v2SkinKey();
+    if (next === shown) return;
+    shown = next;
+    try {
+      const fresh = skinVariables(encode, 1);
+      urls.clear();
+      for (const [k, v] of Object.entries(fresh)) {
+        if (k.startsWith('--ds-cursor-') || vars[k] === v) continue;
+        vars[k] = v;
+        root.style.setProperty(k, v);
+      }
+    } catch {
+      /* the skin that is up stays up */
+    }
+  });
   return () => {
+    offArt();
     const live = installs.get(root);
     if (!live || live.token !== token) return;
     observer?.disconnect();
