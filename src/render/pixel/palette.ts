@@ -35,10 +35,24 @@ export const RAMPS = {
    * form. 0-2 indigo shadow (the cold dark between torches), 3-6 moonlit stone and slate, 7-9 pale moon haze.
    */
   night: ['#06070f', '#0c1020', '#141b31', '#1e2943', '#2a3a57', '#3a4d6b', '#506682', '#6d849b', '#93a8b8', '#c4d3d8'],
+  // --- assets v2 (ADR 0036): the palette extension of scripts/assets/palette-v2.hex (its last 9 lines) ---
+  // Three short accent ramps for what light itself looks like in the v2 set: cold glass and frost, live embers,
+  // wet crimson. They are HIGHLIGHT steps: each continues an older ramp upward (frost over night, ember over gold,
+  // crimson over blood), which is where the relight takes them when the light falls (relight.ts `RELIGHT_CHAIN`).
+  // The procedural (legacy) art never draws with them and the nearest-colour search never lands on them
+  // (`MASTER_COUNT`), so a legacy frame is the same picture as before the extension.
+  /** v2: frost, cold glass, moonlit steel edges, spectral rims. Continues `night`. */
+  frost: ['#5d8fc0', '#9cc4e4', '#e6f4ff'],
+  /** v2: live fire — embers, flame bodies, hot metal. Continues `gold`. */
+  ember: ['#e8462a', '#ff7a36', '#ffb35c'],
+  /** v2: saturated crimson — glass, banners, lit wet blood, baleful eyes. Continues `blood`. */
+  crimson: ['#9e0f24', '#d4182e', '#ff3a44'],
 } as const;
 
 export type RampName = keyof typeof RAMPS;
 export const RAMP_NAMES = Object.keys(RAMPS) as RampName[];
+/** The ramps of the v2 palette extension (ADR 0036), in palette order; every other ramp is a master ramp. */
+export const V2_RAMP_NAMES: readonly RampName[] = ['frost', 'ember', 'crimson'];
 
 /** The master palette as `#rrggbb` strings, ramp by ramp (dark -> light). */
 export const PALETTE_HEX: readonly string[] = RAMP_NAMES.flatMap((n) => RAMPS[n] as readonly string[]);
@@ -72,6 +86,12 @@ export const PAL: { readonly [K in RampName]: readonly number[] } = Object.fromE
 
 /** The master palette as packed colours (same order as PALETTE_HEX). */
 export const PALETTE_U32: readonly number[] = PALETTE_HEX.map(hexToU32);
+/**
+ * How many of the palette's colours are the master ramps (the v2 extension follows them, last). Nearest-colour
+ * searches stop here: a blend, a fog step or a generator's mix never resolves to a v2 accent — those are on screen
+ * only where v2 art put them, exactly.
+ */
+export const MASTER_COUNT: number = PALETTE_U32.length - V2_RAMP_NAMES.reduce((n, r) => n + PAL[r].length, 0);
 
 /** Frequently used named colours. */
 export const INK = PAL.stone[0]!;
@@ -128,11 +148,16 @@ export function colorDistance(r1: number, g1: number, b1: number, r2: number, g2
   return (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db;
 }
 
-/** Index into PALETTE_U32 of the colour nearest to (r,g,b). Exact palette colours map to themselves. */
-export function nearestIndex(r: number, g: number, b: number, palette: readonly number[] = PALETTE_U32): number {
+/**
+ * Index into PALETTE_U32 of the master colour nearest to (r,g,b). Exact master colours map to themselves; the v2
+ * extension is not searched (see MASTER_COUNT) unless a palette is passed.
+ */
+export function nearestIndex(r: number, g: number, b: number, palette?: readonly number[]): number {
   let best = 0;
   let bestD = Infinity;
-  for (let i = 0; i < palette.length; i++) {
+  const n = palette ? palette.length : MASTER_COUNT;
+  palette ??= PALETTE_U32;
+  for (let i = 0; i < n; i++) {
     const c = palette[i]!;
     const d = colorDistance(r, g, b, red(c), green(c), blue(c));
     if (d < bestD) {

@@ -15,7 +15,7 @@ import type { GameState, RunEvent } from '../../../sim/types';
 import { PAL } from '../../pixel/palette';
 import type { Scene, SceneContext } from '../../stage';
 import { PRISTINE, enemyDistance, enemySprite } from '../fp/actors';
-import { applyMind, edgePulse, mindOf, mindSway, sceneLook } from '../fp/common';
+import { applyMind, drawV2Screen, edgePulse, mindOf, mindSway, sceneLook } from '../fp/common';
 import { COMPOSE_MS, ROOM_HORIZON, gameFrame } from '../fp/frame';
 import { addHeroLight, drawHeroView, heroClip, heroLookOf, heroView, type HeroLook, type PlayingClip } from '../fp/hero';
 import { placeFog, placeKey, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
@@ -144,7 +144,7 @@ export class RoomScene implements Scene {
     const d = run?.room?.detail;
     if (d?.type === 'treasure' && d.mimic && d.mimicRevealed && run?.room?.phase === 'prompt') {
       const dist = enemyDistance('mimic', 2);
-      st.sprites.push({ sprite: enemySprite('mimic', { rank: 2, pose: 'idle', tMs: t, body: PRISTINE }), x: st.camera.x + dist, y: st.camera.y, actor: true });
+      st.sprites.push({ sprite: enemySprite('mimic', { rank: 2, pose: 'idle', tMs: t, body: PRISTINE, gore: settings.peek().gore }), x: st.camera.x + dist, y: st.camera.y, actor: true });
     }
 
     st.camera = { ...st.camera, horizon: ROOM_HORIZON };
@@ -168,6 +168,8 @@ export class RoomScene implements Scene {
     if (hero) drawHeroView(buf, hero, light, mindSway(mind, light, t));
     // the mind and the dark, over the world and the hands
     if (mind) applyMind(buf, mind, light, t, { depth: frame.renderer.g.depth, horizon: st.camera.horizon ?? ROOM_HORIZON, still });
+    // assets v2: the pack's screen-space sheets (border vignette, a blow taken, a heal)
+    drawV2Screen(buf, { tMs: t, hurt: Math.max(0, 1 - (t - this.hurtAt) / HURT_MS), heal: Math.max(0, 1 - (t - this.healAt) / HEAL_MS) });
     if (hurt) edgePulse(buf, PAL.blood[3]!, 0.7 * (1 - (t - this.hurtAt) / HURT_MS), 0.88);
     else if (t - this.healAt < HEAL_MS) edgePulse(buf, PAL.sick[3]!, 0.7 * (1 - (t - this.healAt) / HEAL_MS), 0.86);
     frame.commit();

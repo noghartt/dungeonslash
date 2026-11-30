@@ -16,6 +16,7 @@ import type { FpTexture } from '../types';
 import type { AbbeyTextureId } from './abbey';
 import { buildCathedralTextures, CATHEDRAL_TEXTURE_IDS, type CathedralTextureId } from './cathedral/index';
 import { buildOssuaryTextures, OSSUARY_TEX_FLAMES, OSSUARY_TEXTURE_IDS, type OssuaryTextureId } from './ossuary/index';
+import { v2Textures } from '../../v2/cels';
 
 export { ABBEY_TEXTURE_IDS, abbeyTextures, type AbbeyTextureId } from './abbey';
 export { CATHEDRAL_TEXTURE_IDS, OSSUARY_TEXTURE_IDS };
@@ -28,14 +29,21 @@ export { drawSkull } from './skull';
 let ossuary: Record<OssuaryTextureId, FpTexture> | undefined;
 let cathedral: Record<CathedralTextureId, FpTexture> | undefined;
 
-/** The Ossuary texture set (64 × 64 each), built on first call and cached. Do not mutate the buffers. */
+/**
+ * The Ossuary texture set (64 × 64 each), built on first call and cached. Do not mutate the buffers.
+ *
+ * assets v2 (ADR 0036): while the player's art set is v2, every texture the pack has for the dungeon lies over its
+ * procedural namesake (`v2Textures`: the same record when nothing is replaced, a merged one made once per art
+ * change). The procedural set itself is built once and kept, so switching back costs nothing. Anything that
+ * caches what it derives from these must drop it on `onArtChange` (src/render/v2/store.ts).
+ */
 export function ossuaryTextures(): Record<OssuaryTextureId, FpTexture> {
-  return (ossuary ??= buildOssuaryTextures());
+  return v2Textures('ossuary', (ossuary ??= buildOssuaryTextures()));
 }
 
 /** The Crimson Cathedral texture set (64 × 64; lancet_window 64 × 128), built on first call and cached. */
 export function cathedralTextures(): Record<CathedralTextureId, FpTexture> {
-  return (cathedral ??= buildCathedralTextures());
+  return v2Textures('crimson_cathedral', (cathedral ??= buildCathedralTextures()));
 }
 
 export type TextureRole = 'wall' | 'wall_base' | 'wall_high' | 'door' | 'gate' | 'opening' | 'pillar' | 'floor' | 'ceiling';

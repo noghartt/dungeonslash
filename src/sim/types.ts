@@ -2892,3 +2892,16 @@ export interface TutorialProgress {
 }
 
 // --- end post-MVP tutorial ---
+
+// --- assets v2: the art set (ADR 0036) -----------------------------------------------------------------------------
+
+export interface Settings {
+  /**
+   * Which art the dungeon is drawn with: `legacy` = the procedural pixel art made in code, `v2` = the generated
+   * gothic set of `assets/v2`, with the legacy art standing in for every asset the pack does not have. Absent =
+   * `v2` (src/app/settings.ts `artSetOf`). Presentation only: the sim never reads it.
+   */
+  artSet?: 'legacy' | 'v2';
+}
+
+// --- end assets v2 ---

@@ -2,6 +2,7 @@
 // looking east: a recess with an iron gate onto a torch-lit side chamber on the left, a burial recess with a coffin
 // on the right, a shaft of moonlight with dust half way down, the gallery running on into the fog to a crypt door.
 
+import { onArtChange } from '../../v2/store';
 import type { PixelBuffer } from '../../pixel/buffer';
 import { LIGHT } from '../../pixel/light';
 import { lightBand, type FpLightBand } from '../types';
@@ -31,6 +32,8 @@ const ROWS = [
 const GRATE = { cx: 5, cy: 3 };
 
 const corridorMaps = new Map<string, FpMap>();
+// assets v2 (ADR 0036): maps hold textures; another art set, other maps
+onArtChange(() => corridorMaps.clear());
 
 /**
  * Which skull niches still have their candle stub burning at a light band: all of them when radiant / dim, every

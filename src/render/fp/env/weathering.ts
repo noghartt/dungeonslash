@@ -5,6 +5,8 @@ import { hash3 } from '../../pixel/prng';
 import type { FpTexture } from '../types';
 const cache = new WeakMap<FpTexture, Map<string, FpTexture>>();
 export function aged(t: FpTexture, amount: number, seam = false): FpTexture {
+  // assets v2 (ADR 0036): painted tiles carry their own age and tile as they were painted
+  if (t.authored) return t;
   const key = `${amount}:${seam}`,
     by = cache.get(t) ?? new Map<string, FpTexture>();
   cache.set(t, by);

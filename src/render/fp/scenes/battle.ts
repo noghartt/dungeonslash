@@ -7,6 +7,7 @@
 // Time: the scene loops every LOOP ms; the blow lands at BLOW and t = 0 of the catalog is 220 ms after it, inside
 // the hit-stop that holds the sword on its strike frame (see swingTime).
 
+import { onArtChange } from '../../v2/store';
 import type { PixelBuffer } from '../../pixel/buffer';
 import { LIGHT } from '../../pixel/light';
 import { RANK_DIST, RANK_LANE, lightBand, type FpDecals, type FpLightBand } from '../types';
@@ -31,6 +32,8 @@ const ROWS = [
 ];
 
 const halls = new Map<string, FpMap>();
+// assets v2 (ADR 0036): maps hold textures; another art set, other maps
+onArtChange(() => halls.clear());
 
 export function ossuaryHallMap(band: FpLightBand = 'radiant'): FpMap {
   const rows = nicheRows(ROWS, band, { cx: 2, cy: 5 });

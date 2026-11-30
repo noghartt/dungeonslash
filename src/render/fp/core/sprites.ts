@@ -117,7 +117,10 @@ export function drawBillboards(g: FpGBuffer, view: FpView, sprites: readonly FpB
     const src = buf.data;
     const sem = sp.emissive;
     const allEm = b.emissive === true ? 1 : 0;
-    const actor = b.actor === true ? 1 : 0;
+    // actor floor + how much of a pre-lit sprite's own light survives (three grades) + halo of its emissives
+    const baked = sp.baked !== undefined && sp.baked > 0 ? Math.max(1, Math.min(3, Math.round(sp.baked * 3))) : 0;
+    const actor = (b.actor === true ? 1 : 0) | (baked << 1);
+    const glow = sp.glow === true ? 8 : 0;
     const dither = b.dither !== undefined && b.dither < 1 ? b.dither : -1;
     const alpha = b.alpha !== undefined && b.alpha < 1 ? b.alpha : -1;
     let wrote = false;
@@ -150,11 +153,27 @@ export function drawBillboards(g: FpGBuffer, view: FpView, sprites: readonly FpB
         alb[i] = c | 0xff000000;
         depth[i] = d;
         nrm[i] = BILL;
-        emi[i] = allEm !== 0 || (sem !== undefined && sem[srow + sx] !== 0) ? 1 : 0;
-        act[i] = actor;
+        if (allEm !== 0 || (sem !== undefined && sem[srow + sx] !== 0)) {
+          emi[i] = 1;
+          act[i] = actor | glow;
+        } else {
+          emi[i] = 0;
+          act[i] = actor;
+        }
       }
     }
-    if (wrote) drawn++;
+    if (wrote) {
+      drawn++;
+      if (glow !== 0) {
+        if (g.glowY0 > g.glowY1) {
+          g.glowY0 = ya;
+          g.glowY1 = yb - 1;
+        } else {
+          if (ya < g.glowY0) g.glowY0 = ya;
+          if (yb - 1 > g.glowY1) g.glowY1 = yb - 1;
+        }
+      }
+    }
   }
   return drawn;
 }

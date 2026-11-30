@@ -64,12 +64,28 @@ const TINT: Partial<Record<number, RampName>> = {
   [LightClass.Blood]: 'blood',
 };
 
+/**
+ * The v2 palette extension under light (ADR 0036). Its three ramps are short runs of highlight steps, so "stays
+ * on its own ramp" means the ramp it continues: frost falls through `night`, ember through the dark of `gold`,
+ * crimson through `blood`, value for value, and below that into the cold dark like everything else. The other
+ * way they stop at their own top step. Nothing of the master ramps ever climbs ONTO them: lit blood still ends at
+ * blood[6], lit night at night[9]; a v2 accent is on screen only where v2 art painted it. Coloured light does not
+ * recolour them either (they are the colour of a light already).
+ */
+export const RELIGHT_CHAIN: Partial<Record<RampName, readonly number[]>> = {
+  frost: [...PAL.night.slice(0, 7), ...PAL.frost],
+  ember: [...PAL.gold.slice(0, 4), ...PAL.ember],
+  crimson: [...PAL.blood.slice(0, 5), ...PAL.crimson],
+};
+
 /** Relit colour of palette entry `p` under light level `l` (luminance of the multiplier) of class `cls`. */
 export function relightEntry(p: number, l: number, cls: LightClass): number {
   const rampName = paletteRamp[p]!;
-  const own = PAL[rampName];
   const c = PALETTE_U32[p]!;
   const target = lum(c) * l;
+  const chain = RELIGHT_CHAIN[rampName];
+  if (chain) return target < lum(chain[0]!) * 0.85 ? nearestOnRamp(PAL.stone, target, 0, 5) : nearestOnRamp(chain, target);
+  const own = PAL[rampName];
   // sink into the cold dark below the ramp's floor
   if (rampName !== 'stone' && target < lum(own[0]!) * 0.85) return nearestOnRamp(PAL.stone, target, 0, 5);
   // strongly coloured light recolours what it lights well

@@ -29,11 +29,24 @@ export interface FpGBuffer {
   normal: Uint8Array;
   /** per pixel: 1 = left unlit (flames, eyes, glass) */
   emissive: Uint8Array;
-  /** per pixel: 1 = actor (gets the actor light floor) */
+  /**
+   * per pixel flags: FP_ACTOR = actor (gets the actor light floor); bits 1–2 = how much of the pixel's baked
+   * light survives the relight (`FpSprite.baked` in three grades, 0 = plain albedo); FP_GLOW = an emissive pixel
+   * that throws a halo (`FpSprite.glow`). Zero for everything the world and the procedural art draw.
+   */
   actor: Uint8Array;
+  /** first and last screen row that may hold FP_GLOW pixels this frame (first > last: none) */
+  glowY0: number;
+  glowY1: number;
   /** per column: depth of the opaque wall that ends the column's ray (FAR_DEPTH when the ray left the map) */
   columnDepth: Float32Array;
 }
+
+/** `FpGBuffer.actor` flags. */
+export const FP_ACTOR = 1;
+export const FP_BAKED_SHIFT = 1;
+export const FP_BAKED_MASK = 3;
+export const FP_GLOW = 8;
 
 export function createGBuffer(w = FP_W, h = FP_H): FpGBuffer {
   return {
@@ -45,6 +58,8 @@ export function createGBuffer(w = FP_W, h = FP_H): FpGBuffer {
     emissive: new Uint8Array(w * h),
     actor: new Uint8Array(w * h),
     columnDepth: new Float32Array(w),
+    glowY0: 1,
+    glowY1: 0,
   };
 }
 
@@ -53,4 +68,6 @@ export function clearGBuffer(g: FpGBuffer): void {
   g.normal.fill(0);
   g.emissive.fill(0);
   g.actor.fill(0);
+  g.glowY0 = 1;
+  g.glowY1 = 0;
 }

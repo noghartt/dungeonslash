@@ -7,7 +7,7 @@
  * parts / eyes / statuses). Which creature has art of its own and which borrows a billboard is the registry's
  * business.
  */
-import type { CreaturePartId, EyeId, EyeState } from '../../../data/ids';
+import type { CreaturePartId, EyeId, EyeState, GoreLevel } from '../../../data/ids';
 import type { PartCondition } from '../../../sim/types';
 import { FP_FOCAL, RANK_DIST, type FpSprite } from '../../fp/types';
 import {
@@ -26,6 +26,11 @@ import {
   type FpRank,
 } from '../../fp/actors';
 import { THRALL_STANCE } from '../../fp/actors/extra';
+import { poseFrame, poseTiming, type V2PoseState } from '../../v2/clips';
+import { v2ActorActive, v2ActorDef, v2ActorReady, v2ActorSprite } from '../../v2/cels';
+import { v2Active } from '../../v2/store';
+import type { V2ActorDef, V2Rank } from '../../v2/types';
+import { paintWounds, type WoundMark } from './v2-wounds';
 
 export type EnemyPose = FpActorPose;
 
@@ -52,6 +57,60 @@ export function billboardOf(defId: string | undefined, form?: string): FpEnemyId
 
 const rankIndex = (rank: number): FpRank => Math.max(0, Math.min(3, Math.round(rank) - 1)) as FpRank;
 
+// ---- assets v2 (ADR 0036): the pack's actor of a creature, when the player chose v2 and it is decoded -------------
+
+/**
+ * The pack folder a creature is drawn from now, or undefined (draw the legacy billboard). A boss form looks for a
+ * folder of its own (`<creature>_<form>`); a form the legacy art draws as another figure is never stood in for by
+ * the base creature's sheets.
+ */
+export function v2ActorOf(defId: string | undefined, form?: string): string | undefined {
+  if (!defId || !v2Active()) return undefined;
+  if (form) {
+    const own = `${defId}_${form}`;
+    if (v2ActorActive(own)) return own;
+    if (isFpEnemy(own)) return undefined;
+  }
+  return v2ActorActive(defId) ? defId : undefined;
+}
+
+/** HP share under which a body shows its wounded idle (`idle_wounded`, if the pack has the row). */
+const V2_WOUNDED_AT = 0.4;
+
+function v2PoseState(body: FpBodyState | undefined): V2PoseState {
+  return { wounded: (body?.hpFrac ?? 1) < V2_WOUNDED_AT, headless: body?.parts?.head === 'severed' };
+}
+
+/** What the fight did to a body, as marks for the engine to paint on a v2 cel (the gore setting decides how). */
+function v2Marks(def: V2ActorDef, legacyId: FpEnemyId, rank: FpRank, body: FpBodyState): WoundMark[] {
+  const marks: WoundMark[] = [];
+  const k = def.heightUnits / Math.max(0.1, fpEnemyHeight(legacyId));
+  const at = (part: CreaturePartId): { right: number; up: number } => {
+    const a = fpEnemyAnchor(legacyId, rank, part);
+    return { right: a.right * k, up: a.up * k };
+  };
+  for (const [part, cond] of Object.entries(body.parts ?? {}) as [CreaturePartId, PartCondition][]) {
+    if (cond === 'ok') continue;
+    marks.push({ ...at(part), kind: cond === 'severed' ? 'stump' : 'mangled' });
+  }
+  // cuts gather on the trunk as the whole body's hit points go
+  const cuts = Math.min(4, Math.floor((1 - (body.hpFrac ?? 1)) * 5));
+  const torso = at('torso');
+  const SPOTS: readonly (readonly [number, number])[] = [[-0.06, 0.03], [0.07, -0.05], [0.01, -0.12], [-0.04, 0.1]];
+  for (let i = 0; i < cuts; i++) marks.push({ right: torso.right + SPOTS[i]![0] * def.heightUnits, up: torso.up + SPOTS[i]![1] * def.heightUnits, kind: 'cut' });
+  return marks;
+}
+
+function v2Sprite(vid: string, legacyId: FpEnemyId, rank: FpRank, o: EnemySpriteOptions, body: FpBodyState | undefined): FpSprite | null {
+  const def = v2ActorDef(vid);
+  if (!def) return null;
+  const sprite = v2ActorSprite(vid, rank as V2Rank, poseFrame(def, o.pose, o.tMs, v2PoseState(body)));
+  if (!sprite || !body) return sprite;
+  const marks = v2Marks(def, legacyId, rank, body);
+  if (marks.length === 0) return sprite;
+  return paintWounds(sprite, marks, { gore: o.gore ?? 'full', blood: fpEnemyBlood(legacyId), bleeding: body.bleed === true, loose: o.pose === 'dying' || o.pose === 'dead', seed: ENEMY_PAINT_SEED + 1 });
+}
+
 /** The visible damage of a presented combatant (pure; the registry's own mapping from sim parts and statuses). */
 export function enemyBody(body: EnemyBody | undefined): FpBodyState | undefined {
   return body ? fpBodyFromCombatant(body) : undefined;
@@ -76,10 +135,21 @@ export interface EnemySpriteOptions {
   body?: EnemyBody;
   /** boss phase form (the combatant's `form`) */
   form?: string;
+  /**
+   * The player's gore setting (default full). The procedural actors draw their wounds as part of the figure; on
+   * a v2 billboard the engine paints them on top, and this decides how much (ADR 0036).
+   */
+  gore?: GoreLevel;
 }
 
 export function enemySprite(defId: string | undefined, o: EnemySpriteOptions): FpSprite {
   const body = enemyBody(o.body);
+  // assets v2: the pack's sheet of this creature at this rank, with the engine's gore on top; else the legacy art
+  const vid = v2ActorOf(defId, o.form);
+  if (vid && v2ActorReady(vid, rankIndex(o.rank) as V2Rank)) {
+    const v = v2Sprite(vid, billboardOf(defId, o.form), rankIndex(o.rank), o, body);
+    if (v) return v;
+  }
   return renderFpActor(billboardOf(defId, o.form), { rank: rankIndex(o.rank), pose: o.pose, tMs: o.tMs, ...(body ? { body } : {}), ...(o.form ? { form: o.form } : {}), seed: ENEMY_PAINT_SEED });
 }
 
@@ -93,6 +163,10 @@ export interface EnemyClip {
 }
 
 export function enemyClip(defId: string | undefined, pose: EnemyPose, form?: string): EnemyClip {
+  // assets v2: the timeline follows the sheet that will be shown (frames at its own fps, its impact frame)
+  const vid = v2ActorOf(defId, form);
+  const def = vid ? v2ActorDef(vid) : undefined;
+  if (def) return poseTiming(def, pose);
   const c = fpActorClip(billboardOf(defId, form), pose, form);
   return { ms: c.ms, impactMs: c.impactMs ?? c.releaseMs ?? 0, frames: c.frames ?? Math.max(1, Math.round(c.ms / 100)), loop: c.loop ?? (pose === 'idle' || pose === 'block') };
 }
@@ -130,6 +204,9 @@ export function enemyPoseOf(anim: string): EnemyPose {
 
 /** Standing height (world units). */
 export function enemyHeight(defId: string | undefined, form?: string): number {
+  const vid = v2ActorOf(defId, form);
+  const def = vid ? v2ActorDef(vid) : undefined;
+  if (def) return def.heightUnits;
   return fpEnemyHeight(billboardOf(defId, form));
 }
 
@@ -176,7 +253,14 @@ export function enemyPxPerUnit(defId: string | undefined, rank: number, form?: s
  * and `up`. Blood leaves from there, numbers pop there. No part: the chest.
  */
 export function partAnchor(defId: string | undefined, rank: number, part: string | undefined, form?: string): { right: number; up: number } {
-  return fpEnemyAnchor(billboardOf(defId, form), rankIndex(rank), (part ?? 'torso') as CreaturePartId);
+  const id = billboardOf(defId, form);
+  const a = fpEnemyAnchor(id, rankIndex(rank), (part ?? 'torso') as CreaturePartId);
+  // a v2 figure has the registry's proportions at its own height
+  const vid = v2ActorOf(defId, form);
+  const def = vid ? v2ActorDef(vid) : undefined;
+  if (!def) return a;
+  const k = def.heightUnits / Math.max(0.1, fpEnemyHeight(id));
+  return { right: a.right * k, up: a.up * k };
 }
 
 /** A severed part to throw (origin at its centre), or null when the creature has no such gib. */
@@ -192,9 +276,8 @@ export function enemyGib(defId: string | undefined, part: string, rank: number, 
 /** A 16 × 16 or 24 × 24 crop around the head of the creature's standing figure (turn order, plates). */
 export function enemyFace(defId: string | undefined, size: number, form?: string): FpSprite['buf'] {
   // the far rank's figure is ~65 px tall: its head fills a 16 px chip the way the side view's did
-  const id = billboardOf(defId, form);
-  const s = renderFpActor(id, { rank: 3, pose: 'idle', tMs: 0, body: enemyBody(PRISTINE)!, ...(form ? { form } : {}), seed: ENEMY_PAINT_SEED });
-  const head = fpEnemyAnchor(id, 3, 'head');
+  const s = enemySprite(defId, { rank: 4, pose: 'idle', tMs: 0, body: PRISTINE, ...(form ? { form } : {}) });
+  const head = partAnchor(defId, 4, 'head', form);
   const cx = s.ox + head.right * s.pxPerUnit;
   const cy = s.oy - head.up * s.pxPerUnit + size * 0.08;
   return s.buf.crop(Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);

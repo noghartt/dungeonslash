@@ -15,11 +15,20 @@ import { SETTINGS_VERSION, defaultSettings } from '../sim/defaults';
 import type { Settings } from '../sim/types';
 import { audio } from './audio-port';
 import { sanitizeControls } from './input/actions';
+import { ART_SETS, DEFAULT_ART_SET, type ArtSet } from '../render/v2/types';
 import { sanitizeTutorial } from './tutorial-progress';
 
 export const SETTINGS_KEY = 'ds.settings';
 
 export const settings = signal<Settings>(defaultSettings());
+
+/**
+ * assets v2 (ADR 0036): the art set a settings object asks for. The field is optional and stored only when it is
+ * not the default, so settings written before it existed (and `defaultSettings()`) mean `v2`.
+ */
+export function artSetOf(s: Pick<Settings, 'artSet'> = settings.value): ArtSet {
+  return s.artSet ?? DEFAULT_ART_SET;
+}
 
 const num = (value: unknown, fallback: number): number => (typeof value === 'number' && Number.isFinite(value) ? clamp01(value) : fallback);
 
@@ -27,13 +36,16 @@ const num = (value: unknown, fallback: number): number => (typeof value === 'num
 export function sanitizeSettings(raw: unknown): Settings {
   const d = defaultSettings();
   if (typeof raw !== 'object' || raw === null) return d;
-  const r = raw as { volume?: Record<string, unknown>; gore?: unknown; screenShake?: unknown; combatSpeed?: unknown; controls?: unknown; tutorial?: unknown };
+  const r = raw as { volume?: Record<string, unknown>; gore?: unknown; screenShake?: unknown; combatSpeed?: unknown; controls?: unknown; tutorial?: unknown; artSet?: unknown };
   const volume = typeof r.volume === 'object' && r.volume !== null ? r.volume : {};
   // --- post-MVP controller support and input rebinding: optional, absent = default bindings (ADR 0033) ---
   const controls = sanitizeControls(r.controls);
   // --- post-MVP tutorial: tours and hints seen, hints switch; optional, absent = nothing seen (ADR 0035) ---
   const tutorial = sanitizeTutorial(r.tutorial);
+  // --- assets v2: the art set; optional, absent (or anything unknown) = the default set (ADR 0036) ---
+  const artSet = (ART_SETS as readonly unknown[]).includes(r.artSet) && r.artSet !== DEFAULT_ART_SET ? (r.artSet as ArtSet) : undefined;
   return {
+    ...(artSet ? { artSet } : {}),
     ...(controls ? { controls } : {}),
     ...(tutorial ? { tutorial } : {}),
     version: SETTINGS_VERSION,
@@ -94,6 +106,7 @@ export function updateSettings(patch: SettingsPatch): Settings {
 export function resetSettings(opts: { keepControls?: boolean } = {}): Settings {
   const controls = opts.keepControls ? settings.value.controls : undefined;
   const tutorial = settings.value.tutorial;
+  // the art set is a preference like the volumes: Defaults puts it back to the default set (absent)
   settings.value = { ...defaultSettings(), ...(controls ? { controls } : {}), ...(tutorial ? { tutorial } : {}) };
   saver().save(settings.value);
   applySettings();

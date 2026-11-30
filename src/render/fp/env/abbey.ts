@@ -1,12 +1,17 @@
 // Tidal masonry. Wet arrises pick up cold light; shell colonies follow mortar joints, not white noise.
 import { hash3 } from '../../pixel/prng';
 import type { FpTexture } from '../types';
+import { v2Textures } from '../../v2/cels';
 import { archDist, drawBlock, mod, rd, S, B, T, SK, texBuf, tfbm, wline, wset } from './tex';
 
 export const ABBEY_TEXTURE_IDS = ['tidal_ashlar', 'limpet_course', 'choir_grille', 'flooded_flags', 'cistern_vault'] as const;
 export type AbbeyTextureId = (typeof ABBEY_TEXTURE_IDS)[number];
 let cache: Record<AbbeyTextureId, FpTexture> | undefined;
+/** The Drowned Abbey texture set; the v2 pack's textures lie over their namesakes while the art set is v2 (ADR 0036). */
 export function abbeyTextures(): Record<AbbeyTextureId, FpTexture> {
+  return v2Textures('drowned_abbey', abbeyLegacy());
+}
+function abbeyLegacy(): Record<AbbeyTextureId, FpTexture> {
   if (cache) return cache;
   const wall = texBuf().clear(S[2]!);
   for (let row = 0; row < 5; row++) {

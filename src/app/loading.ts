@@ -13,6 +13,12 @@ export interface LoadingStep {
   /** what is being made, in the game's voice ("Waking the ghoul") */
   label: string;
   run(): void;
+  /**
+   * Asynchronous work of the step (assets v2: fetching and decoding the pack's images), started after `run`: the
+   * runner waits for it before the next step, and the page paints meanwhile. A rejection is reported and skipped
+   * like a throw.
+   */
+  wait?(): Promise<unknown>;
 }
 
 export interface LoadingState {
@@ -100,6 +106,7 @@ async function runJob(job: LoadingJob, clock: LoadingClock): Promise<void> {
       const step = job.steps[done]!;
       try {
         step.run();
+        if (step.wait) await step.wait();
       } catch (error) {
         reportError(error);
       }
@@ -169,6 +176,7 @@ async function drain(clock: LoadingClock): Promise<void> {
       if (!step) break;
       try {
         step.run();
+        if (step.wait) await step.wait();
       } catch (error) {
         reportError(error);
       }

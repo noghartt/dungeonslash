@@ -1,4 +1,5 @@
 // Traversable room dioramas. The floor, ribs, furniture, light pools and tide marks all share the raycast camera.
+import { onArtChange } from '../../v2/store';
 import { ROOM_TYPES, type RoomType } from '../../../data/ids';
 import { PixelBuffer } from '../../pixel/buffer';
 import { LIGHT, type RGB } from '../../pixel/light';
@@ -27,6 +28,8 @@ export const placeFog = (b: PlaceBiome) => ({
   color: b === 'crimson_cathedral' ? PAL.violet[1]! : PAL.night[2]!,
 });
 const maps = new Map<string, FpMap>();
+// assets v2 (ADR 0036): maps hold textures; another art set, other maps
+onArtChange(() => maps.clear());
 const length: Record<RoomType, number> = {
   combat: 8,
   elite: 8,

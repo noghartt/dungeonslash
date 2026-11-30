@@ -1,0 +1,132 @@
+// The runtime state of the v2 art (ADR 0036): which set the player chose, the pack that was discovered, the
+// decoded images, and the one question every adapter asks — "is there v2 art for this, right now?". DOM-free.
+//
+//   setArtSet('legacy' | 'v2')      the player's setting (src/app pushes it); default 'v2'
+//   v2Pack()                         what exists (JSON, discovered once)
+//   provideV2Images([path, buf]…)    decoded pixels arrive (loader.ts in the browser, tests by hand)
+//   v2Image(path)                    the pixels of a pack file — ONLY while the set is 'v2' and they are decoded
+//   artEpoch() / onArtChange(fn)     changes whenever an answer may have changed: caches of art keyed by
+//                                    anything that depends on the set drop themselves on it
+//
+// Under Vitest / Node nothing is ever decoded (no image decoder), so `v2Image` answers undefined for everything
+// and every adapter draws the legacy art: the tests see the same pixels whatever lies in `assets/v2`.
+
+import type { PixelBuffer } from '../pixel/buffer';
+import { discoverPack } from './discover';
+import { EMPTY_PACK } from './pack';
+import { DEFAULT_ART_SET, type ArtSet, type V2Pack } from './types';
+
+let set: ArtSet = DEFAULT_ART_SET;
+let epoch = 0;
+let pack: V2Pack | undefined;
+const images = new Map<string, PixelBuffer>();
+const failed = new Map<string, string>();
+const listeners = new Set<() => void>();
+
+function changed(): void {
+  epoch += 1;
+  for (const fn of [...listeners]) {
+    try {
+      fn();
+    } catch {
+      /* a cache that cannot drop itself must not stop the others */
+    }
+  }
+}
+
+export function artSet(): ArtSet {
+  return set;
+}
+
+/** Choose the art set. Returns true when it changed (caches were dropped: warm what the screen needs again). */
+export function setArtSet(next: ArtSet): boolean {
+  if (next === set) return false;
+  set = next;
+  changed();
+  return true;
+}
+
+/** A number that changes whenever the art an adapter resolves to may have changed (set switched, images arrived). */
+export function artEpoch(): number {
+  return epoch;
+}
+
+/** Call `fn` on every change of the art (to drop a cache). Returns the unsubscribe. */
+export function onArtChange(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+}
+
+/** The discovered pack (empty when `assets/v2` is). */
+export function v2Pack(): V2Pack {
+  if (!pack) {
+    try {
+      pack = discoverPack();
+    } catch {
+      pack = EMPTY_PACK;
+    }
+  }
+  return pack;
+}
+
+/** Replace the pack (tests, tools): forgets every decoded image. */
+export function setV2Pack(next: V2Pack | undefined): void {
+  pack = next;
+  images.clear();
+  failed.clear();
+  changed();
+}
+
+/** Decoded pixels of pack files arrive: one change for the whole batch. */
+export function provideV2Images(batch: readonly (readonly [string, PixelBuffer])[]): void {
+  if (batch.length === 0) return;
+  for (const [path, buf] of batch) {
+    images.set(path, buf);
+    failed.delete(path);
+  }
+  changed();
+}
+
+/** A pack file could not be fetched or decoded: its asset stays legacy for the session. */
+export function failV2Image(path: string, reason: string): void {
+  failed.set(path, reason);
+}
+
+/** Is this pack file decoded (whatever the set)? */
+export function v2Decoded(path: string): boolean {
+  return images.has(path);
+}
+
+export function v2Failed(path: string): string | undefined {
+  return failed.get(path);
+}
+
+/** Is the v2 set chosen? (Whether an asset HAS v2 art is asked per asset: `v2Image`, cels.ts.) */
+export function v2Active(): boolean {
+  return set === 'v2';
+}
+
+/** The pixels of a pack file, while the v2 set is chosen and they are decoded; else undefined (draw legacy). */
+export function v2Image(path: string | undefined): PixelBuffer | undefined {
+  return set === 'v2' && path !== undefined ? images.get(path) : undefined;
+}
+
+/** The pixels of a pack file whatever the set (the gallery reviews the pack under either setting). */
+export function v2ImageAny(path: string | undefined): PixelBuffer | undefined {
+  return path !== undefined ? images.get(path) : undefined;
+}
+
+export interface V2Status {
+  set: ArtSet;
+  epoch: number;
+  /** PNGs in the pack / decoded / failed */
+  images: number;
+  decoded: number;
+  failed: string[];
+  problems: readonly string[];
+}
+
+export function v2Status(): V2Status {
+  const p = v2Pack();
+  return { set, epoch, images: p.images.size, decoded: images.size, failed: [...failed].map(([k, v]) => `${k}: ${v}`), problems: p.problems };
+}

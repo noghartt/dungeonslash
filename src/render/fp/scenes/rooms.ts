@@ -1,6 +1,7 @@
 // The small Ossuary rooms between fights: a treasure vault, a weeping-saint shrine and a rest alcove with a campfire.
 // Each is a 3-wide chamber seen from its doorway (the camera looks east).
 
+import { onArtChange } from '../../v2/store';
 import { PixelBuffer } from '../../pixel/buffer';
 import { LIGHT } from '../../pixel/light';
 import { PAL } from '../../pixel/palette';
@@ -16,6 +17,8 @@ import { Stage, drawHands, handsOf, handsTint } from './kit';
 import type { ComposedScene, FpSceneDef } from './scene';
 
 const maps = new Map<string, FpMap>();
+// assets v2 (ADR 0036): maps hold textures; another art set, other maps
+onArtChange(() => maps.clear());
 
 function room(key: string, rows: readonly string[]): FpMap {
   let m = maps.get(key);
