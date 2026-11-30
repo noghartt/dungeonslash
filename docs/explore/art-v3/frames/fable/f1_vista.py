@@ -73,29 +73,53 @@ def big_only(m, area=36):
 
 clear = np.exp(-(md / 80.0) ** 2)
 low = sat((Y - 135) / 95.0)                                           # the bank above the horizon
-eA = cloud_e(11, 170, 44, 0.50 + 0.10 * clear - 0.10 * low + 0.05 * np.sin(Yr / 23.0))
-mA = big_only((eA > 0) & ~mm, 30)
-thA = sat(eA / 0.13)
-proxA = np.exp(-md / 175.0)
-glowA = sat(1.55 * proxA ** 1.7 * (1.25 - 1.1 * thA) + 0.30 * proxA * (1 - thA) + 0.50 * low * (1 - 0.6 * thA) * np.exp(-np.abs(X - MOON[0]) / 380.0))
-colA = gradient(glowA, [(0.0, mix(C('violet2'), C('night3'), .30)), (0.16, C('violet3')), (0.30, mix(C('violet4'), C('blood4'), .5)),
-                        (0.44, C('blood5')), (0.60, C('blood6')), (0.82, C('blood7'))])
-cv.fill(mA, colA)
-
-corner = sat((np.abs(X - 350) - 100) / 250) * 0.9 + sat((125 - Y) / 125) * 0.6
-eB = cloud_e(23, 250, 66, 0.585 - 0.13 * corner + 0.24 * np.exp(-(np.hypot(X - MOON[0] + 30, Y - MOON[1]) / 120.0) ** 2) + 0.13 * sat((Y - 140) / 70), detail=0.24)
-mB = big_only((eB > 0) & ~(md < MOON[2] - 2), 46)
+zone = np.exp(-(md / 215.0) ** 2)                                     # the lit sheet lives round the moon and in the low bank
 dxm = MOON[0] - X; dym = MOON[1] - Y
-sxp = np.clip(X + dxm / (md + 1e-6) * 4, 0, W - 1).astype(int); syp = np.clip(Y + dym / (md + 1e-6) * 4, 0, H - 1).astype(int)
-facing = sat((eB - eB[syp, sxp]) * 18)
-proxB = np.exp(-md / 120.0)
-edge = 1 - sat(eB / 0.040)
-gB = sat(proxB * edge * (0.50 + 0.75 * facing) + 0.05)
-colB = gradient(gB, [(0.0, mix(C('night2'), C('violet1'), .55)), (0.10, mix(C('night3'), C('violet2'), .5)), (0.19, mix(C('violet2'), C('violet3'), .4)),
-                     (0.30, mix(C('violet3'), C('blood3'), .5)), (0.44, C('blood4')), (0.60, C('blood5')), (0.85, C('blood6'))])
-inner = (eB > 0.07) & (billow(31, 46, 17) > 0.60)                     # lumps inside the dark deck, one step up
-colB = np.where((inner & (gB < 0.12))[..., None], mix(C('night3'), C('violet2'), .6), colB)
-cv.fill(mB, colB)
+sxp = np.clip(X + dxm / (md + 1e-6) * 5, 0, W - 1).astype(int); syp = np.clip(Y + dym / (md + 1e-6) * 5, 0, H - 1).astype(int)
+
+def lit_edge(mask, sigma=4.0):
+    """depth inside the mask (px) and how squarely the nearest edge faces the moon (-1..1)"""
+    d_in = ndi.distance_transform_edt(mask)
+    gy_, gx_ = np.gradient(blur(mask.astype(float), sigma))
+    nn = np.hypot(gx_, gy_) + 1e-6
+    return d_in, (-gx_ * dxm - gy_ * dym) / (nn * (md + 1e-6))
+
+
+def paint_deck(mask, body, prox, w_near, w_far, rim_stops, glow_stops):
+    """a cloud deck: flat body, then a lit band a few pixels deep on the side that faces the moon, then its soft inner glow"""
+    d_in, face = lit_edge(mask)
+    wdt = w_far + (w_near - w_far) * prox
+    wob_ = 1.0 + 0.5 * (vnoise(X / 9.0, Y / 9.0, 77) - .5)                    # the band breathes a little, it is not a stroke
+    col = body.copy()
+    inner_ = mask & (d_in <= wdt * 2.8 * wob_) & (face > -0.05)
+    col = np.where(inner_[..., None], gradient(prox, glow_stops), col)
+    rim_ = mask & (d_in <= wdt * wob_) & (face > 0.22)
+    col = np.where(rim_[..., None], gradient(prox, rim_stops), col)
+    cv.fill(mask, col)
+
+
+SEED_A = int(__import__('os').environ.get('F1_SEEDA', '11')); SEED_B = int(__import__('os').environ.get('F1_SEEDB', '53'))
+# the lit sheet behind: a few broad banks, paler than the sky, rose toward the moon, each with a burning edge
+eA = cloud_e(SEED_A, 280, 60, 0.47 + 0.24 * clear - 0.10 * low + 0.07 * (1 - zone) * (1 - low) + 0.04 * np.sin(Yr / 29.0), detail=0.14)
+mA = big_only((eA > 0) & ~mm, 160)
+proxA = np.exp(-md / 185.0)
+lumpA = 0.10 * smooth(0.50, 0.56, fbm(Xr / 60.0, Yr / 20.0, 4, seed=SEED_A + 5))      # a second tone inside the banks
+bodyA = gradient(proxA + 0.12 * low + lumpA, [(0.0, mix(C('violet3'), C('violet2'), .35)), (0.24, C('violet3')), (0.42, C('violet4')), (0.66, C('violet5'))])
+paint_deck(mA, bodyA, proxA, 6.0, 2.5,
+           [(0.0, C('violet4')), (0.20, C('violet5')), (0.34, C('blood5')), (0.50, C('blood6')), (0.74, C('blood7'))],
+           [(0.0, C('violet4')), (0.28, C('violet5')), (0.46, mix(C('blood4'), C('violet5'), .4)), (0.62, C('blood5')), (0.84, C('blood6'))])
+
+# the dark deck in front: large masses; the edges that face the moon catch fire, less and less with distance
+corner = sat((np.abs(X - 350) - 100) / 250) * 0.9 + sat((125 - Y) / 125) * 0.6
+eB = cloud_e(SEED_B, 250, 66, 0.585 - 0.13 * corner + 0.24 * np.exp(-(np.hypot(X - MOON[0] + 30, Y - MOON[1]) / 120.0) ** 2) + 0.13 * sat((Y - 140) / 70), detail=0.18)
+mB = big_only((eB > 0) & ~(md < MOON[2] - 2), 160)
+proxB = np.exp(-md / 150.0)
+bodyB = np.broadcast_to(mix(C('night2'), C('violet1'), .55), cv.rgb.shape).copy()
+inner = (eB > 0.09) & (billow(31, 46, 17) > 0.60)                     # lumps inside the dark deck, one step up
+bodyB = np.where(inner[..., None], mix(C('night3'), C('violet2'), .6), bodyB)
+paint_deck(mB, bodyB, proxB, 4.5, 1.6,
+           [(0.0, mix(C('night3'), C('violet2'), .5)), (0.18, C('violet3')), (0.32, mix(C('violet4'), C('blood4'), .5)), (0.50, C('blood5')), (0.75, C('blood6'))],
+           [(0.0, mix(C('night2'), C('violet1'), .55)), (0.20, mix(C('night3'), C('violet2'), .6)), (0.38, mix(C('violet3'), C('blood3'), .45)), (0.65, C('blood4'))])
 
 for (yc, x0, x1, th, sd) in [(121, 384, 486, 3.4, 5), (137, 404, 520, 2.6, 9), (84, 462, 540, 2.2, 13)]:   # bars over the disc
     wb = yc + 3.5 * np.sin(X / 23.0 + sd) + 4 * (fbm(X / 30.0, Y / 9.0, 3, seed=sd) - .5)
@@ -550,11 +574,15 @@ for yy in range(HOR + 2, H):                      # grazing rays that slipped pa
 # =================================================================== 2-D passes over the render
 # the moon rims what stands against it: the cathedral's and the crag's edges that face the disc
 cm = cv.mask_cath
+core = cm & (lum(cv.emis) < 0.04)
+cv.rgb = np.where(core[..., None], cv.rgb * (1 - 0.52 * smooth(MOON[2] + 16, MOON[2] - 6, md))[..., None], cv.rgb)
 r1 = rim(cm, 1, -1) | rim(cm, 0, -1)
 near_m = np.exp(-md / 70.0)
 cv.fill(r1 & (near_m > 0.18), np.broadcast_to(mix(C('violet4'), C('blood4'), .5), cv.rgb.shape))
 cv.fill(r1 & (near_m > 0.42), np.broadcast_to(C('blood5'), cv.rgb.shape))
 cv.fill(rim(cm, 1, 0) & (near_m > 0.5) & ~r1, np.broadcast_to(C('blood4'), cv.rgb.shape))
+edge_on_moon = cm & (md < MOON[2] - 1) & (~shift(cm, 1, 0) | ~shift(cm, -1, 0) | ~shift(cm, 0, 1)) & core
+cv.fill(edge_on_moon, np.broadcast_to(mix(C('violet1'), C('blood1'), .5), cv.rgb.shape))      # and a dark contour against the disc
 cg = cv.mask_far
 cv.fill(rim(cg, 0, -1) & (Y < HOR - 30), np.broadcast_to(mix(C('violet4'), C('blood4'), .35), cv.rgb.shape))
 # wisps of ground mist in the hollow (posterized), only over what is far
@@ -665,4 +693,4 @@ def post(idx):
 
 
 if __name__ == '__main__':
-    finish(cv, '01-vista-gate-road', post=post, glow_sig=(1.2, 4, 12), glow_w=(0.8, 0.45, 0.3), floor=C('night1') * 0.72)
+    finish(cv, __import__('os').environ.get('F1_OUT', '01-vista-gate-road'), post=post, glow_sig=(1.2, 4, 12), glow_w=(0.8, 0.45, 0.3), floor=C('night1') * 0.72)
