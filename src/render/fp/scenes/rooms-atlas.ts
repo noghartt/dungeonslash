@@ -348,7 +348,15 @@ export function stagePlace(b: PlaceBiome, r: RoomType, light: number, tMs: numbe
   const rayY = y + 0.32;
   if (grated(b, r, variant))
     st.put((p) => lightShaft(p, h, -0.67, cat ? 'blood' : 'moon'), end + 0.12, rayY, 0, { emissive: true, alpha: 0.44 });
-  st.lights.push({
+  // The legacy centre-of-room red point floods every surface of a low vault.
+  // Painted glass instead spills a little light just under each rear lancet
+  // (the W cells at the east wall's y=1 and y=5). Never tint the aisle itself.
+  if (cat && cathedralTex().window.some(t => t.authored && t.emissive)) {
+    for (const windowY of [1.5, 5.5]) st.lights.push({
+      x: width - 0.12, y: windowY, z: Math.min(h - 0.18, 1.75),
+      radius: 1.08, color: [0.86, 0.48, 0.46], intensity: 0.52,
+    });
+  } else st.lights.push({
     x: end - 0.9,
     y: rayY,
     z: 0.78,

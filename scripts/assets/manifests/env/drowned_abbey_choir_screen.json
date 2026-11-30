@@ -19,6 +19,7 @@
     "cold": true,
     "wicks": [],
     "frames": 1,
-    "method": "chroma, trim, box sample, palette-v2, layered flames and suspended sway"
+    "method": "chroma, trim, box sample, palette-v2, layered flames and suspended sway",
+    "stone": "restrained iron staining, verdigris in damp lower flutes"
   }
 }

@@ -54,6 +54,25 @@ describe('room atlas', () => {
       setArtSet(prev);
     }
   });
+  it('puts painted Cathedral glass spill at its lancets, not on the treasure chest', () => {
+    const dir = 'env/crimson_cathedral/';
+    const file = `${dir}tex/lancet_window.png`, mask = `${dir}tex/lancet_window.emit.png`;
+    const env = { dungeon: 'crimson_cathedral', textures: { lancet_window: { file: 'tex/lancet_window.png', emit: 'tex/lancet_window.emit.png' } } };
+    const pack = buildPack({ [`/assets/v2/${dir}env.json`]: env }, { [`/assets/v2/${file}`]: 'mock:lancet', [`/assets/v2/${mask}`]: 'mock:emit' });
+    const prev = artSet();
+    try {
+      setV2Pack(pack); setArtSet('v2');
+      provideV2Images([[file, new PixelBuffer(64, 128).clear(0xff332277)], [mask, new PixelBuffer(64, 128).clear(0xffffffff)]]);
+      const lights = () => stagePlace('crimson_cathedral', 'treasure', 60, 0, { heroLight: false }).lights;
+      const v2 = lights();
+      expect(v2.some(l => l.color === LIGHT.blood)).toBe(false);
+      expect(v2.filter(l => l.radius === 1.08).map(l => l.y)).toEqual([1.5, 5.5]);
+      setArtSet('legacy');
+      expect(lights().some(l => l.color === LIGHT.blood)).toBe(true);
+    } finally {
+      setV2Pack(undefined); setArtSet(prev);
+    }
+  });
   it('uses the equipped light and retains static floor evidence across animation frames', () => {
     const s = stagePlace('drowned_abbey', 'combat', 76, 0, { heroColor: LIGHT.blood, gore: 1 });
     const later = stagePlace('drowned_abbey', 'combat', 76, 555, { heroColor: LIGHT.blood, gore: 1 });

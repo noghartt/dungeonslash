@@ -359,7 +359,18 @@ def expansion(raw, review):
                     a = seaworn(a)
                 a = quilt(a.resize((72, 72 if both else h), Image.Resampling.BOX))
                 a = quilt(a, True) if both else a
-                gain = 1.20 if id != "checker_marble" else 0.85
+                gain = 1.20
+                if id in ("checker_marble", "blood_channel"):
+                    # The renderer adds the polished shine. Compress only the light,
+                    # neutral marble; leave the runner and the dark squares legible.
+                    rgb = np.array(a)
+                    r, g, b = rgb[..., :3].astype(float).transpose(2, 0, 1)
+                    lum = 0.3*r + 0.5*g + 0.2*b
+                    stone = (lum > 45) & (r < g*1.38) & (g < b*1.55)
+                    val = np.minimum(129, 0.52*lum + 8)
+                    rgb[stone, :3] = np.stack([val, val*.96, val*.90], axis=-1)[stone]
+                    a = Image.fromarray(rgb)
+                    gain = 1
                 a = snap(a, gain)
                 spec = {"file": f"tex/{id}.png"}
                 if id in ("choir_grille", "rose_window", "lancet_window"):
@@ -405,7 +416,9 @@ def expansion(raw, review):
                     src,
                     i,
                     dict(
-                        quilt="8 texel wrapped cut", repeatY=both, gain=gain, frames=spec.get("frames", 1), palette="v2"
+                        quilt="8 texel wrapped cut", repeatY=both, gain=gain, frames=spec.get("frames", 1), palette="v2",
+                        **({"marble": "compress pale neutral albedo; luminance cap 129 before indexing"}
+                           if id in ("checker_marble", "blood_channel") else {})
                     ),
                 )
         for src, items in EXP_PROP.items():
@@ -416,6 +429,24 @@ def expansion(raw, review):
                     continue
                 a = keyed(quadrant(raw, src, i))
                 a = a.crop(a.getbbox()).resize((w, h), Image.Resampling.BOX)
+                if id == "choir_screen":
+                    # Keep grime in recesses; the silhouette should read as sculpture
+                    # at room scale, not a broad swatch of bright red near the hero.
+                    rgba = np.array(a); rgb = rgba[..., :3].astype(float)
+                    r, g, b = rgb.transpose(2, 0, 1); yy, xx = np.indices(r.shape)
+                    rust = (r > 1.32*g+6) & (r > 1.18*b+6)
+                    value = r*.30 + g*.50 + b*.20
+                    stone = np.stack([value*.90, value*.91, value*.98], axis=-1)
+                    keep = rust & ((xx + yy*2)%19 < 4) & (yy > h*.7)
+                    rgb[rust] = stone[rust]; rgb[keep] *= [.76,.56,.58]
+                    if dungeon == wet:
+                        # Verdigris on the recessed flutes and lower damp courses;
+                        # preserve neutral stone on the dry crown and brightest edges.
+                        wetness = np.clip((yy/h-.20)*.8 + .28*np.sin(xx*.10+np.sin(yy*.05)), 0, .86)
+                        wetness *= np.clip((165-value)/100,0,1)
+                        sea = np.stack([value*.48, value*1.19, value*1.15], axis=-1)
+                        rgb += (sea-rgb)*wetness[..., None]
+                    rgba[..., :3] = np.clip(rgb,0,255); a = Image.fromarray(rgba)
                 body = snap(seaworn(a) if dungeon == wet else a, 1.22)
                 ceiling = id in ("banner", "flagellant_hook", "censer", "hook_chain")
                 candles = id in ("altar", "candelabra")
@@ -495,6 +526,7 @@ def expansion(raw, review):
                         wicks=wicks,
                         frames=n,
                         method="chroma, trim, box sample, palette-v2, layered flames and suspended sway",
+                        **({"stone": "restrained iron staining" + (", verdigris in damp lower flutes" if dungeon == wet else "")} if id == "choir_screen" else {}),
                     ),
                 )
         vista = f"{dungeon}_vista"
