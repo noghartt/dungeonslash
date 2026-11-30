@@ -7,7 +7,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BUILDINGS, type BuildingId } from '../../../data/ids';
 import { PixelBuffer } from '../../pixel/buffer';
 import { PAL, PALETTE_U32, isOnPalette, u32ToHex } from '../../pixel/palette';
-import { cutLoopSheet, provideV2Loop, setV2Scenes, type V2SceneDef } from '../../v2/scenes';
+import { cutLoopSheet, loadV2Scenes, provideV2Loop, setV2Scenes, type V2SceneDef } from '../../v2/scenes';
+import { setV2Decoder } from '../../v2/loader';
+import { EMPTY_PACK } from '../../v2/pack';
 import { provideV2Images, setArtSet, setV2Pack, v2Status } from '../../v2/store';
 import { INTERIOR_H, INTERIOR_W, renderInterior, renderInteriorLegacy } from '../interiors';
 import { ROOM_H, ROOM_W } from '../stage';
@@ -327,6 +329,34 @@ describe('v2 village: marks that are wrong', () => {
     const a = v.render(1000).clone();
     expect(Date.now() - t0).toBeLessThan(2000);
     expect(onPalette(a)).toBe(true);
+  });
+});
+
+describe('v2 loading niche: pending only while it is really on its way', () => {
+  it('a still never asked for, or given up, is the procedural niche; while loading the wall stays dark; then the painting', async () => {
+    const niche = new PixelBuffer(240, 204).fillRect(0, 0, 240, 204, PAL.stone[3]!);
+    scenes({ id: 'loading', images: { niche: 'scenes/loading/niche.png' }, marks: { wick: [[119, 139]] }, colors: {} });
+    setV2Pack({ ...EMPTY_PACK, images: new Map([['scenes/loading/niche.png', 'u-niche']]) });
+    let release!: (ok: boolean) => void;
+    setV2Decoder((url) => new Promise((resolve, reject) => (release = (ok) => (ok ? resolve(niche) : reject(new Error(`${url} broke`))))));
+    // booted under the legacy set and switched to v2 in a dungeon: nothing ever asked for the niche
+    expect(loadingArtV2(240, 204)).toBeUndefined();
+    // the switch asks for it (app/warm.ts artSetJob): while it is decoding the wall stays dark
+    const done = loadV2Scenes(['loading']);
+    await Promise.resolve();
+    expect(loadingArtV2(240, 204)).toBe('pending');
+    release(true);
+    await done;
+    expect(loadingArtV2(240, 204)).toMatchObject({ niche, wick: { x: 119, y: 139 } });
+    // a still that failed is the procedural niche again, not a dark wall
+    setV2Pack({ ...EMPTY_PACK, images: new Map([['scenes/loading/niche.png', 'u-niche']]) });
+    const failing = loadV2Scenes(['loading']);
+    await Promise.resolve();
+    expect(loadingArtV2(240, 204)).toBe('pending');
+    release(false);
+    await failing;
+    expect(loadingArtV2(240, 204)).toBeUndefined();
+    setV2Decoder(null);
   });
 });
 

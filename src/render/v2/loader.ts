@@ -117,7 +117,7 @@ export interface V2LoadOptions {
 }
 
 /** `work`, or a rejection at the deadline — whichever comes first; the signal it is given fires at the deadline. */
-function withDeadline<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+function deadline<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const abort = typeof AbortController !== 'undefined' ? new AbortController() : null;
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -138,6 +138,21 @@ function withDeadline<T>(ms: number, work: (signal: AbortSignal) => Promise<T>):
 }
 
 let inflight: Promise<unknown> = Promise.resolve();
+/** Pack files asked for by a load that has not finished yet (queued behind another batch or decoding): counted per ask. */
+const asked = new Map<string, number>();
+
+/** Pack files of `paths` a load is actually working on now (asked for and not arrived or given up yet). */
+export function v2Loading(paths: readonly string[]): number {
+  return paths.filter((p) => (asked.get(p) ?? 0) > 0).length;
+}
+
+/**
+ * `work`, or a rejection at `ms` — whichever comes first (the signal it is given fires then). For callers that
+ * decode on their own (scenes.ts cuts a loop's sheets): a decoder that ignores the signal cannot hang them.
+ */
+export function withDeadline<T>(ms: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  return deadline(ms, work);
+}
 
 /**
  * Decode these pack files (those not decoded and not failed yet) and hand them to the store in ONE batch, so the
@@ -149,6 +164,8 @@ export function loadV2Images(paths: readonly string[], o: V2LoadOptions = {}): P
   if (!o.decode && !canDecodeV2()) return Promise.resolve(0);
   const decoder = o.decode ?? installed ?? decode;
   const timeoutMs = o.timeoutMs ?? V2_IMAGE_TIMEOUT_MS;
+  const mine = paths.filter((p) => v2Pack().images.has(p));
+  for (const p of mine) asked.set(p, (asked.get(p) ?? 0) + 1);
   const run = inflight.then(async () => {
     const pack = v2Pack();
     const todo = paths.filter((p) => pack.images.has(p) && !v2Decoded(p) && v2Failed(p) === undefined);
@@ -161,7 +178,7 @@ export function loadV2Images(paths: readonly string[], o: V2LoadOptions = {}): P
       while (next < todo.length) {
         const path = todo[next++]!;
         try {
-          done.push([path, await withDeadline(timeoutMs, (signal) => decoder(pack.images.get(path)!, signal))]);
+          done.push([path, await deadline(timeoutMs, (signal) => decoder(pack.images.get(path)!, signal))]);
         } catch (error) {
           failV2Image(path, error instanceof Error ? error.message : String(error));
         }
@@ -172,6 +189,14 @@ export function loadV2Images(paths: readonly string[], o: V2LoadOptions = {}): P
     return done.length;
   });
   inflight = run.catch(() => undefined);
+  // (arrived, failed or skipped: no longer in flight for this ask)
+  void run.finally(() => {
+    for (const p of mine) {
+      const n = (asked.get(p) ?? 1) - 1;
+      if (n > 0) asked.set(p, n);
+      else asked.delete(p);
+    }
+  });
   return run;
 }
 

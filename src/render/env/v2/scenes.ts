@@ -9,7 +9,7 @@ import { bayer4 } from '../../pixel/dither';
 import { PAL, quantizeKey } from '../../pixel/palette';
 import { noise3 } from '../../pixel/prng';
 import { paletteIndexLut } from '../../pixel/relight';
-import { requestV2Scenes, v2Scene, v2SceneImage, v2SceneMarks, v2ScenesPending } from '../../v2/scenes';
+import { requestV2Scenes, v2Scene, v2SceneImage, v2SceneMarks, v2ScenesLoading } from '../../v2/scenes';
 import { gutter, motes, stepTables, waverRect } from './fx';
 
 // ---- the level map ------------------------------------------------------------------------------------------------
@@ -50,12 +50,14 @@ export interface LoadingArtV2 {
 
 /**
  * The painted niche of the loading screen (`w` × `h`); undefined: the procedural niche; `'pending'`: the picture
- * is on its way (the first boot of a v2 session) — the scene keeps the wall dark for those frames instead of
- * showing the procedural niche and then swapping it.
+ * is being loaded right now (the first boot of a v2 session, a switch to v2) — the scene keeps the wall dark for
+ * those frames instead of showing the procedural niche and then swapping it.
  */
 export function loadingArtV2(w: number, h: number): LoadingArtV2 | 'pending' | undefined {
   const niche = v2SceneImage('loading', 'niche', w, h);
-  if (!niche) return v2ScenesPending(['loading']) > 0 ? 'pending' : undefined;
+  // 'pending' only while its still is really on its way: one never asked for (the game booted under the legacy
+  // set) or given up is the procedural niche, never a blank wall for the length of a level's decode
+  if (!niche) return v2ScenesLoading(['loading']) > 0 ? 'pending' : undefined;
   const p = v2SceneMarks(v2Scene('loading'), 'wick')[0];
   return { niche, wick: p && p.length >= 2 ? { x: p[0]!, y: p[1]! } : { x: w >> 1, y: Math.round(h * 0.6) } };
 }

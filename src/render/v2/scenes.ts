@@ -21,7 +21,7 @@
 
 import type { PixelBuffer } from '../pixel/buffer';
 import { hexToU32 } from '../pixel/palette';
-import { canDecodeV2, loadV2Images, v2Decoder, v2Pending, V2_IMAGE_TIMEOUT_MS } from './loader';
+import { canDecodeV2, loadV2Images, v2Decoder, v2Loading, v2Pending, withDeadline, V2_IMAGE_TIMEOUT_MS } from './loader';
 import { packPath } from './pack';
 import { joinPath, playProblem, type HasFile, type Parsed } from './parse';
 import { artEpoch, onArtChange, rejectV2Sheet, v2Active, v2Image, v2ImageAny, v2Pack } from './store';
@@ -265,6 +265,11 @@ export function v2ScenesPending(ids?: readonly string[]): number {
   return v2Active() ? v2Pending(v2SceneFiles(ids)) : 0;
 }
 
+/** Stills of these scenes a load is actually working on now (not merely missing: a still never asked for is not). */
+export function v2ScenesLoading(ids?: readonly string[]): number {
+  return v2Active() ? v2Loading(v2SceneFiles(ids)) : 0;
+}
+
 /** The epoch in which each scene was last asked for (`requestV2Scenes`). */
 const asked = new Map<string, number>();
 /**
@@ -401,14 +406,9 @@ async function loadLoop(id: string, def: V2SceneLoop, decode: NonNullable<Return
       const path = def.files[s]!;
       const url = urls.get(path);
       if (url === undefined) throw new Error(`${path}: not in the pack`);
-      const abort = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = setTimeout(() => abort?.abort(), V2_IMAGE_TIMEOUT_MS * 2);
-      let sheet: PixelBuffer;
-      try {
-        sheet = await decode(url, abort?.signal ?? ({ aborted: false } as AbortSignal));
-      } finally {
-        clearTimeout(timer);
-      }
+      // the deadline is a race, not only an abort signal: a decoder that ignores the signal fails the loop at the
+      // deadline (the still shows) instead of leaving it 'loading' for good
+      const sheet = await withDeadline(V2_IMAGE_TIMEOUT_MS * 2, (signal) => decode(url, signal));
       if (!current()) return;
       const cut = cutLoopSheet(sheet, def, Math.min(def.perFile, def.frames - s * def.perFile), V2_LOOP_MAX_BYTES - frames.reduce((n, f) => n + f.at.length * 8, 0));
       if (typeof cut === 'string') {
