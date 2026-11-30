@@ -1,0 +1,300 @@
+{
+ "id": "war_scythe",
+ "hand": "both",
+ "corner": "bottom-right",
+ "out": "assets/v2/viewmodels/war_scythe",
+ "deckLift": false,
+ "indexed": true,
+ "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/layers",
+ "clips": {
+  "idle": {
+   "frames": [
+    "war_scythe__guard.png",
+    "war_scythe__windup.png",
+    "war_scythe__follow.png",
+    "war_scythe__block.png"
+   ],
+   "seq": [
+    {
+     "f": 0
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 4,
+   "loop": true
+  },
+  "slash": {
+   "frames": [
+    "war_scythe__guard.png",
+    "war_scythe__windup.png",
+    "war_scythe__follow.png",
+    "war_scythe__block.png"
+   ],
+   "seq": [
+    {
+     "f": 0,
+     "dx": 4,
+     "dy": -6,
+     "extend": [
+      "bottom:-0.68",
+      "right:1.04"
+     ]
+    },
+    {
+     "f": 1
+    },
+    {
+     "f": 1
+    },
+    {
+     "f": 2,
+     "dx": 70,
+     "dy": -70,
+     "extend": [
+      "bottom:0.45",
+      "right:-0.57"
+     ],
+     "smear": {
+      "path": [
+       [
+        601,
+        43
+       ],
+       [
+        448,
+        13
+       ],
+       [
+        295,
+        186
+       ]
+      ],
+      "pivot": [
+       472,
+       217
+      ],
+      "width": 20
+     }
+    },
+    {
+     "f": 2,
+     "smear": {
+      "path": [
+       [
+        601,
+        43
+       ],
+       [
+        453,
+        3
+       ],
+       [
+        225,
+        256
+       ]
+      ],
+      "pivot": [
+       402,
+       287
+      ],
+      "width": 30
+     }
+    },
+    {
+     "f": 2,
+     "smear": {
+      "path": [
+       [
+        601,
+        43
+       ],
+       [
+        453,
+        3
+       ],
+       [
+        225,
+        256
+       ]
+      ],
+      "pivot": [
+       402,
+       287
+      ],
+      "width": 16,
+      "fade": true,
+      "min_t": 0.45
+     }
+    },
+    {
+     "f": 2,
+     "dx": 24,
+     "dy": 30,
+     "extend": [
+      "bottom:0.45",
+      "right:-0.57"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 46,
+     "extend": [
+      "bottom:-0.68",
+      "right:1.04"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 14,
+     "extend": [
+      "bottom:-0.68",
+      "right:1.04"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 12,
+   "impactFrame": 4
+  },
+  "block": {
+   "frames": [
+    "war_scythe__guard.png",
+    "war_scythe__windup.png",
+    "war_scythe__follow.png",
+    "war_scythe__block.png"
+   ],
+   "seq": [
+    {
+     "f": 0,
+     "dx": -6,
+     "dy": -8,
+     "extend": [
+      "bottom:-0.68",
+      "right:1.04"
+     ]
+    },
+    {
+     "f": 3,
+     "dx": 8,
+     "dy": 12,
+     "extend": [
+      "bottom:-0.39",
+      "right:0.96"
+     ]
+    },
+    {
+     "f": 3
+    },
+    {
+     "f": 3,
+     "dx": 3,
+     "dy": 4,
+     "extend": [
+      "bottom:-0.39",
+      "right:0.96"
+     ]
+    },
+    {
+     "f": 3
+    },
+    {
+     "f": 3
+    },
+    {
+     "f": 0,
+     "dy": 20,
+     "extend": [
+      "bottom:-0.68",
+      "right:1.04"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 10,
+   "impactFrame": 2
+  },
+  "walk": {
+   "derive": {
+    "clip": "idle",
+    "frames": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "offsets": [
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      -1,
+      3
+     ],
+     [
+      -1,
+      2
+     ],
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      2
+     ]
+    ],
+    "extend": [
+     "right",
+     "bottom"
+    ]
+   },
+   "fps": 10,
+   "loop": true
+  }
+ }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "flintlock_pistol",
+  "hand": "off",
+  "corner": "bottom-left",
+  "file": "sheet.png",
+  "emit": "sheet.emit.png",
+  "frameW": 225,
+  "frameH": 239,
+  "offsetX": 0,
+  "offsetY": 0,
+  "clips": {
+    "idle": {"row": 0, "frames": 8, "fps": 4, "loop": true},
+    "shoot": {"row": 1, "frames": 8, "fps": 10, "impactFrame": 1},
+    "reload": {"row": 2, "frames": 14, "fps": 10, "impactFrame": 10},
+    "walk": {"row": 3, "frames": 8, "fps": 10, "loop": true}
+  },
+  "deckLift": false
+}

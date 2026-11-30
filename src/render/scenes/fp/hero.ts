@@ -15,10 +15,10 @@ import type { PixelBuffer } from '../../pixel/buffer';
 import type { RGB } from '../../pixel/light';
 import { heroLightRadius, unproject, type FpCamera, type FpLightEx } from '../../fp/core';
 import { drawHands, handsTint, type Stage } from '../../fp/scenes/kit';
-import { VIEW_ANIMS, deriveHeroAppearance, heroClip as viewClip, heroLightOf, renderHeroView, type HeroAction, type HeroAppearance, type HeroViewFrame, type ViewAnimId } from '../../fp/viewmodels';
+import { VIEW_ANIMS, deriveHeroAppearance, heroClip as viewClip, heroLightOf, renderHeroView, type HeroAction, type HeroAppearance, type HeroViewFrame, type ViewAnimId, type ViewModelFrame } from '../../fp/viewmodels';
 import { GAME_H, GAME_HORIZON, GAME_W } from './frame';
 import { V2_BAKED, easeLight } from '../../v2/lighting';
-import { isV2Layer, v2ActingHand, v2ClipTiming, v2HandClip, v2HandLayer, v2HandModels, type V2Hand } from './v2-hands';
+import { isV2Layer, v2BodyLayer, v2ClipCast, v2ClipTiming, v2HandClip, v2HandLayer, v2HandModels, type V2Hand } from './v2-hands';
 import { VIEW_ANIM_IDS } from '../../fp/viewmodels';
 
 export type { HeroAction };
@@ -119,10 +119,10 @@ export function heroClip(look: HeroLook, action: HeroAction): HeroClip {
  */
 function v2Timed(look: HeroLook, clip: HeroClip): HeroClip {
   if (clip.loop) return clip;
-  const models = v2HandModels(look.ap);
-  // the hand whose v2 model plays it: the arm the clip names, or the other one's when only it has the row
-  const hand = v2ActingHand(models, clip);
-  const row = hand ? v2HandClip(models[hand]!, hand, { ...clip, hand }) : null;
+  // the row that plays it: the arm the clip names, the other one's when only it has the row, a gesture's bare
+  // hand, the two-armed `hands`, a blow of the body (`v2ClipCast`)
+  const cast = v2ClipCast(look.ap, v2HandModels(look.ap), clip);
+  const row = cast.acting ?? cast.body ?? null;
   if (!row) return clip;
   const t = v2ClipTiming(row.clip);
   return { ...clip, ms: t.ms, impactMs: clip.impactMs > 0 ? t.impactMs || Math.round(t.ms / 2) : 0, ...(row.clip.hold ? { hold: true } : {}) };
@@ -202,26 +202,35 @@ export function heroView(look: HeroLook, pose: HeroPose): HeroViewFrame {
  * light carried, which moves to where the v2 lantern burns. Returns `view` itself when no hand is v2.
  */
 function v2Hands(look: HeroLook, pose: HeroPose, playing: PlayingClip | null, view: HeroViewFrame): HeroViewFrame {
-  const models = v2HandModels(look.ap);
-  if (!models.main && !models.off) return view;
+  const own = v2HandModels(look.ap);
+  // the clip's cast: who plays it with which row, the gesture models swapped in for it, a body blow's model
+  const cast = v2ClipCast(look.ap, own, playing?.clip ?? null);
+  const models = cast.models;
+  if (!models.main && !models.off && !cast.body) return view;
   let layers = view.layers;
   let lights = view.lights;
-  // a clip whose own arm has no v2 row for it is played by the other hand's model when that has one (a block)
-  const acting = playing ? v2ActingHand(models, playing.clip) : null;
   for (const hand of ['off', 'main'] as const satisfies readonly V2Hand[]) {
     const def = models[hand];
     if (!def) continue;
     const carriesLight = look.ap.light.hand === hand && look.ap.light.lit;
-    const clip = playing && acting === hand && playing.clip.hand !== hand ? { clip: { ...playing.clip, hand }, tMs: playing.tMs } : playing;
-    const made = v2HandLayer(def, hand, { tMs: pose.tMs, clip, frameW: GAME_W, frameH: GAME_H, ...(pose.deckTop !== undefined ? { deckTop: pose.deckTop } : {}) }, carriesLight ? look.ap.light.kind : null);
+    // the acting hand plays the cast's row; the other one its own row of a clip of both arms (a walk), else idles
+    const row = cast.acting?.hand === hand ? { name: cast.acting.name, clip: cast.acting.clip } : playing ? v2HandClip(def, hand, playing.clip.hand === hand || playing.clip.hand === 'both' ? playing.clip : null) : null;
+    const made = v2HandLayer(def, hand, { tMs: pose.tMs, clip: playing, row, frameW: GAME_W, frameH: GAME_H, ...(pose.deckTop !== undefined ? { deckTop: pose.deckTop } : {}) }, carriesLight ? look.ap.light.kind : null);
     if (!made) continue;
-    // its layers out, the v2 cel in at the place of the first of them (the off hand is drawn under the main)
-    const at = layers.findIndex((l) => l.hand === hand);
-    const rest = layers.filter((l) => l.hand !== hand);
+    // its layers out (a two-armed model: both arms' and the two-hander's; a two-hander set aside for a gesture
+    // too), the v2 cel in at the place of the first of them (the off hand is drawn under the main)
+    const replaces = (l: ViewModelFrame): boolean => l.hand === hand || (l.hand === 'both' && (def.hand === 'both' || look.ap.twoHanded)) || (def.hand === 'both' && l.hand === 'off');
+    const at = layers.findIndex(replaces);
+    const rest = layers.filter((l) => !replaces(l));
     const index = at < 0 ? (hand === 'off' ? 0 : rest.length) : Math.min(at, rest.length);
     layers = [...rest.slice(0, index), made.layer, ...rest.slice(index)];
     // the hero's flame moves to where the v2 model burns (its `hero` light, on its track) — only when it has one
     lights = [...(made.lights.some((l) => l.hero) ? lights.filter((l) => !l.hero) : lights), ...made.lights];
+  }
+  // a blow of the body: the pack's boot / brow / jaws / shoulder in place of the procedural ones, over the hands
+  if (cast.body && playing) {
+    const layer = v2BodyLayer(cast.body.def, cast.body, playing.tMs, GAME_W, GAME_H);
+    if (layer) layers = [...layers.filter((l) => l.hand !== 'body'), layer];
   }
   return layers === view.layers ? view : { ...view, layers, lights };
 }

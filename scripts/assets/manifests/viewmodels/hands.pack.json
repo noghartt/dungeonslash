@@ -1,0 +1,310 @@
+{
+ "id": "hands",
+ "hand": "both",
+ "corner": "bottom-center",
+ "out": "assets/v2/viewmodels/hands",
+ "deckLift": false,
+ "indexed": true,
+ "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/layers",
+ "clips": {
+  "idle": {
+   "seq": [
+    {
+     "f": 0
+    }
+   ],
+   "fps": 1,
+   "loop": true,
+   "frames": [
+    "hands__pray.png",
+    "hands__bandage.png"
+   ]
+  },
+  "pray": {
+   "seq": [
+    {
+     "f": 0,
+     "dy": 90,
+     "extend": [
+      "bottom"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 40,
+     "extend": [
+      "bottom"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 10,
+     "extend": [
+      "bottom"
+     ]
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0,
+     "dy": 1,
+     "glow": {
+      "colors": [
+       "#cf7a1c",
+       "#eba52e",
+       "#f8cf58",
+       "#fff0a8"
+      ],
+      "shift": 1,
+      "box": [
+       280,
+       170,
+       360,
+       300
+      ]
+     },
+     "extend": [
+      "bottom"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 2,
+     "glow": {
+      "colors": [
+       "#cf7a1c",
+       "#eba52e",
+       "#f8cf58",
+       "#fff0a8"
+      ],
+      "shift": 1,
+      "box": [
+       280,
+       170,
+       360,
+       300
+      ]
+     },
+     "extend": [
+      "bottom"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 3,
+     "glow": {
+      "colors": [
+       "#cf7a1c",
+       "#eba52e",
+       "#f8cf58",
+       "#fff0a8"
+      ],
+      "shift": 2,
+      "box": [
+       280,
+       170,
+       360,
+       300
+      ]
+     },
+     "extend": [
+      "bottom"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 3,
+     "glow": {
+      "colors": [
+       "#cf7a1c",
+       "#eba52e",
+       "#f8cf58",
+       "#fff0a8"
+      ],
+      "shift": 2,
+      "box": [
+       280,
+       170,
+       360,
+       300
+      ]
+     },
+     "extend": [
+      "bottom"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 2,
+     "glow": {
+      "colors": [
+       "#cf7a1c",
+       "#eba52e",
+       "#f8cf58",
+       "#fff0a8"
+      ],
+      "shift": 1,
+      "box": [
+       280,
+       170,
+       360,
+       300
+      ]
+     },
+     "extend": [
+      "bottom"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 1,
+     "glow": {
+      "colors": [
+       "#cf7a1c",
+       "#eba52e",
+       "#f8cf58",
+       "#fff0a8"
+      ],
+      "shift": 1,
+      "box": [
+       280,
+       170,
+       360,
+       300
+      ]
+     },
+     "extend": [
+      "bottom"
+     ]
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0,
+     "dy": 40,
+     "extend": [
+      "bottom"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 100,
+     "extend": [
+      "bottom"
+     ]
+    }
+   ],
+   "fps": 10,
+   "impactFrame": 7,
+   "frames": [
+    "hands__pray.png",
+    "hands__bandage.png"
+   ]
+  },
+  "bandage": {
+   "seq": [
+    {
+     "f": 1,
+     "dy": 90,
+     "extend": [
+      "left:0.3",
+      "bottom"
+     ]
+    },
+    {
+     "f": 1,
+     "dy": 30,
+     "extend": [
+      "left:0.3",
+      "bottom"
+     ]
+    },
+    {
+     "f": 1
+    },
+    {
+     "f": 1,
+     "dx": -1,
+     "extend": [
+      "left:0.3",
+      "bottom"
+     ]
+    },
+    {
+     "f": 1,
+     "dy": 1,
+     "extend": [
+      "left:0.3",
+      "bottom"
+     ]
+    },
+    {
+     "f": 1,
+     "dx": 1,
+     "extend": [
+      "left:0.3",
+      "bottom"
+     ]
+    },
+    {
+     "f": 1
+    },
+    {
+     "f": 1,
+     "dx": -1,
+     "dy": 1,
+     "extend": [
+      "left:0.3",
+      "bottom"
+     ]
+    },
+    {
+     "f": 1
+    },
+    {
+     "f": 1,
+     "dx": 1,
+     "extend": [
+      "left:0.3",
+      "bottom"
+     ]
+    },
+    {
+     "f": 1
+    },
+    {
+     "f": 1,
+     "dy": 2,
+     "extend": [
+      "left:0.3",
+      "bottom"
+     ]
+    },
+    {
+     "f": 1,
+     "dy": 40,
+     "extend": [
+      "left:0.3",
+      "bottom"
+     ]
+    },
+    {
+     "f": 1,
+     "dy": 100,
+     "extend": [
+      "left:0.3",
+      "bottom"
+     ]
+    }
+   ],
+   "fps": 10,
+   "impactFrame": 10,
+   "frames": [
+    "hands__pray.png",
+    "hands__bandage.png"
+   ]
+  }
+ }
+}

@@ -1,0 +1,401 @@
+{
+ "id": "rusted_shortsword",
+ "hand": "main",
+ "corner": "bottom-right",
+ "out": "assets/v2/viewmodels/rusted_shortsword",
+ "deckLift": false,
+ "indexed": true,
+ "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/layers",
+ "clips": {
+  "idle": {
+   "frames": [
+    "rusted_shortsword__guard.png",
+    "rusted_shortsword__windup.png",
+    "rusted_shortsword__follow.png",
+    "rusted_shortsword__thrust.png",
+    "rusted_shortsword__block.png"
+   ],
+   "seq": [
+    {
+     "f": 0
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 4,
+   "loop": true
+  },
+  "slash": {
+   "frames": [
+    "rusted_shortsword__guard.png",
+    "rusted_shortsword__windup.png",
+    "rusted_shortsword__follow.png",
+    "rusted_shortsword__thrust.png",
+    "rusted_shortsword__block.png"
+   ],
+   "seq": [
+    {
+     "f": 0,
+     "dx": 4,
+     "dy": -6,
+     "extend": [
+      "bottom:0.14",
+      "right:0.43"
+     ]
+    },
+    {
+     "f": 1
+    },
+    {
+     "f": 1
+    },
+    {
+     "f": 2,
+     "dx": 70,
+     "dy": -70,
+     "extend": [
+      "bottom:1.07"
+     ],
+     "smear": {
+      "path": [
+       [
+        607,
+        51
+       ],
+       [
+        457,
+        21
+       ],
+       [
+        307,
+        199
+       ]
+      ],
+      "pivot": [
+       473,
+       220
+      ],
+      "width": 20
+     }
+    },
+    {
+     "f": 2,
+     "smear": {
+      "path": [
+       [
+        607,
+        51
+       ],
+       [
+        462,
+        11
+       ],
+       [
+        237,
+        269
+       ]
+      ],
+      "pivot": [
+       403,
+       290
+      ],
+      "width": 30
+     }
+    },
+    {
+     "f": 2,
+     "smear": {
+      "path": [
+       [
+        607,
+        51
+       ],
+       [
+        462,
+        11
+       ],
+       [
+        237,
+        269
+       ]
+      ],
+      "pivot": [
+       403,
+       290
+      ],
+      "width": 16,
+      "fade": true,
+      "min_t": 0.45
+     }
+    },
+    {
+     "f": 2,
+     "dx": 24,
+     "dy": 30,
+     "extend": [
+      "bottom:1.07"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 46,
+     "extend": [
+      "bottom:0.14",
+      "right:0.43"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 14,
+     "extend": [
+      "bottom:0.14",
+      "right:0.43"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 12,
+   "impactFrame": 4
+  },
+  "thrust": {
+   "frames": [
+    "rusted_shortsword__guard.png",
+    "rusted_shortsword__windup.png",
+    "rusted_shortsword__follow.png",
+    "rusted_shortsword__thrust.png",
+    "rusted_shortsword__block.png"
+   ],
+   "seq": [
+    {
+     "f": 0
+    },
+    {
+     "f": 0,
+     "dx": 10,
+     "dy": 14,
+     "extend": [
+      "bottom:0.14",
+      "right:0.43"
+     ]
+    },
+    {
+     "f": 3,
+     "dx": 16,
+     "dy": 12,
+     "extend": [
+      "bottom:0.32",
+      "right:0.39"
+     ]
+    },
+    {
+     "f": 3,
+     "streak": {
+      "tip": [
+       358,
+       177
+      ],
+      "to": [
+       551,
+       323
+      ],
+      "width": 10
+     }
+    },
+    {
+     "f": 3,
+     "dx": -2,
+     "dy": -1,
+     "extend": [
+      "bottom:0.32",
+      "right:0.39"
+     ],
+     "streak": {
+      "tip": [
+       356,
+       176
+      ],
+      "to": [
+       551,
+       323
+      ],
+      "width": 8,
+      "fade": true
+     }
+    },
+    {
+     "f": 3
+    },
+    {
+     "f": 3,
+     "dx": 18,
+     "dy": 20,
+     "extend": [
+      "bottom:0.32",
+      "right:0.39"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 40,
+     "extend": [
+      "bottom:0.14",
+      "right:0.43"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 12,
+     "extend": [
+      "bottom:0.14",
+      "right:0.43"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 12,
+   "impactFrame": 3
+  },
+  "block": {
+   "frames": [
+    "rusted_shortsword__guard.png",
+    "rusted_shortsword__windup.png",
+    "rusted_shortsword__follow.png",
+    "rusted_shortsword__thrust.png",
+    "rusted_shortsword__block.png"
+   ],
+   "seq": [
+    {
+     "f": 0,
+     "dx": -6,
+     "dy": -8,
+     "extend": [
+      "bottom:0.14",
+      "right:0.43"
+     ]
+    },
+    {
+     "f": 4,
+     "dx": 8,
+     "dy": 12,
+     "extend": [
+      "bottom:0.25",
+      "right:0.61"
+     ]
+    },
+    {
+     "f": 4
+    },
+    {
+     "f": 4,
+     "dx": 3,
+     "dy": 4,
+     "extend": [
+      "bottom:0.25",
+      "right:0.61"
+     ]
+    },
+    {
+     "f": 4
+    },
+    {
+     "f": 4
+    },
+    {
+     "f": 0,
+     "dy": 20,
+     "extend": [
+      "bottom:0.14",
+      "right:0.43"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 10,
+   "impactFrame": 2
+  },
+  "walk": {
+   "derive": {
+    "clip": "idle",
+    "frames": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "offsets": [
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      -1,
+      3
+     ],
+     [
+      -1,
+      2
+     ],
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      2
+     ]
+    ],
+    "extend": [
+     "right",
+     "bottom"
+    ]
+   },
+   "fps": 10,
+   "loop": true
+  }
+ }
+}

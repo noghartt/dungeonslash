@@ -1,0 +1,18 @@
+{
+  "id": "torch",
+  "hand": "off",
+  "corner": "bottom-left",
+  "file": "sheet.png",
+  "emit": "sheet.emit.png",
+  "frameW": 121,
+  "frameH": 265,
+  "offsetX": 0,
+  "offsetY": 0,
+  "clips": {
+    "idle": {"row": 0, "frames": 8, "fps": 10, "loop": true},
+    "raise_light": {"row": 1, "frames": 6, "fps": 10, "hold": true},
+    "walk": {"row": 2, "frames": 8, "fps": 10, "loop": true}
+  },
+  "deckLift": false,
+  "lights": [{"x": 78, "y": 84, "color": "#ffb35c", "radius": 3, "flicker": 0.35, "kind": "torch", "hero": true, "track": {"idle": [[78, 84], [79, 84], [80, 86], [81, 87], [80, 87], [79, 87], [77, 86], [77, 85]], "raise_light": [[83, 79], [88, 72], [91, 64], [93, 58], [92, 55], [93, 53]], "walk": [[78, 84], [79, 86], [81, 89], [82, 89], [80, 87], [79, 89], [76, 89], [76, 87]]}}]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "body_shoulder_charge",
+  "hand": "both",
+  "corner": "bottom-right",
+  "file": "sheet.png",
+  "frameW": 136,
+  "frameH": 197,
+  "offsetX": 0,
+  "offsetY": 0,
+  "clips": {
+    "idle": {"row": 0, "frames": 1, "fps": 1, "loop": true},
+    "shoulder_charge": {"row": 1, "frames": 8, "fps": 10, "impactFrame": 2}
+  },
+  "deckLift": false
+}

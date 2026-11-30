@@ -361,14 +361,20 @@ def cmd_pack(a):
         seq = c.get('seq', list(range(len(frames))))
         fr = []
         for k, i in enumerate(seq):
-            f = frames[i].copy() if isinstance(i, int) else shift(frames[i[0]], i[1], i[2])
+            em = None
+            if isinstance(i, dict):  # a frame made in code: moved, turned, with drawn effects (see build_frame)
+                f, em = build_frame(frames, i, k, spec)
+            else:
+                f = frames[i].copy() if isinstance(i, int) else shift(frames[i[0]], i[1], i[2])
             sm = (c.get('smear') or [None] * len(seq))[k] if k < len(c.get('smear') or []) else None
             gl = (c.get('glint') or [])[k] if k < len(c.get('glint') or []) else None
             if gl:
                 f = draw_glint(f, gl)
             if sm:
                 f, m = draw_smear(f, sm)
-                smears[(name, k)] = m
+                em = m if em is None else (em | m)
+            if em is not None and em.any():
+                smears[(name, k)] = em
             fr.append(f)
         layers[name] = fr
     # union bbox of every frame, extended to the corner
@@ -378,17 +384,21 @@ def cmd_pack(a):
             allop |= f[..., 3] > 0
     ys, xs = np.nonzero(allop)
     x0, x1, y0 = xs.min(), xs.max() + 1, ys.min()
-    if corner == 'bottom-left':
+    if corner.endswith('-left'):
         x0 = 0
-    elif corner == 'bottom-right':
+    elif corner.endswith('-right'):
         x1 = SCREEN_W
     y1 = SCREEN_H
+    if corner.startswith('top'):  # hangs from the top edge (a brow coming down): the frame ends at its lowest ink
+        y0, y1 = 0, ys.max() + 1
     fw, fh = int(x1 - x0), int(y1 - y0)
+    # a centred model keeps its place: the runtime centres the frame, offsetX moves it back where it was drawn
+    off_x = int(x0) - int(np.floor((SCREEN_W - fw) / 2 + 0.5)) if corner.endswith('-center') else 0
     ncol = max(len(fr) for fr in layers.values())
     sheet = np.zeros((fh * len(layers), fw * ncol, 4), np.uint8)
     emit = np.zeros_like(sheet)
     meta = {'id': spec['id'], 'hand': spec['hand'], 'corner': corner, 'file': 'sheet.png', 'emit': 'sheet.emit.png',
-            'frameW': fw, 'frameH': fh, 'offsetX': 0, 'offsetY': 0, 'clips': {}}
+            'frameW': fw, 'frameH': fh, 'offsetX': off_x, 'offsetY': 0, 'clips': {}}
     if 'deckLift' in spec:  # false: authored for the whole 640x360 frame, the HUD deck covers the sleeves (no lift)
         meta['deckLift'] = spec['deckLift']
     light = spec.get('light')
@@ -422,11 +432,17 @@ def cmd_pack(a):
             track[name] = pts
     out = spec['out'] if os.path.isabs(spec['out']) else os.path.join(os.getcwd(), spec['out'])
     os.makedirs(out, exist_ok=True)
-    Image.fromarray(sheet).save(os.path.join(out, 'sheet.png'), optimize=True)
+    save = save_indexed if spec.get('indexed') else (lambda a, p: Image.fromarray(a).save(p, optimize=True))
+    save(sheet, os.path.join(out, 'sheet.png'))
     if emit[..., 3].any():
-        Image.fromarray(emit).save(os.path.join(out, 'sheet.emit.png'), optimize=True)
+        save(emit, os.path.join(out, 'sheet.emit.png'))
     else:
         meta.pop('emit')
+        if os.path.exists(os.path.join(out, 'sheet.emit.png')):
+            os.remove(os.path.join(out, 'sheet.emit.png'))
+    if light and light.get('fixed'):
+        # screen points -> frame points
+        light = dict(light, fixed={k: [[x - int(x0), y - int(y0)] for x, y in v] for k, v in light['fixed'].items()})
     if light:
         # the light sits on the flame: a default point (the idle's first frame) and, per clip, one point per frame
         first = next((p for pts in track.values() for p in pts if p), light.get('at', [fw // 2, fh // 2]))
@@ -434,6 +450,10 @@ def cmd_pack(a):
         for k in ('kind', 'hero'):
             if light.get(k) is not None:
                 L[k] = light[k]
+        if light.get('fixed'):  # a light that does not ride a flame colour: its own points per clip (frame pixels)
+            first = light['fixed'].get('idle', [[fw // 2, fh // 2]])[0]
+            L['x'], L['y'] = first
+            track = {k: v for k, v in light['fixed'].items()}
         if track:
             L['track'] = {k: [p if p else first for p in v] for k, v in track.items()}
         meta['lights'] = [L]
@@ -563,9 +583,369 @@ def draw_path_smear(img, sm):
     return out, put
 
 
+# ---- frames made in code (viewmodels2): keyframed transforms of a layer and drawn effects --------------------------------
+#
+# A seq entry may be an object instead of an index:
+#   {"f": 2,                      the frame (index into "frames") it starts from
+#    "rot": -12, "pivot": [x, y],  turn it (degrees, clockwise on screen) about a screen point (scale2x x2, nearest,
+#                                  centre sample: RotSprite-like, no new colours)
+#    "dx": 0, "dy": 8,             then shift it by whole pixels
+#    "extend": ["right", ...],     then continue the cut limb to the screen edge again (as `place --extend`)
+#    "behind": {"f": 0, ...},      another layer (same object form) drawn UNDER this one (an arm crossing a weapon)
+#    "glow": {"colors": [..], "shift": 1, "box": [x0, y0, x1, y1]}   those colours a step brighter/darker on
+#                                  their ramp (a pulse), only inside the box (emissive)
+#    "flame": {"base": [x, y], "h": 30, "w": 7, "phase": 0, "clear": [x0, y0, x1, y1], "clear_colors": [..]}
+#                                  a drawn flame of tongues (emissive) after clearing the still's own flame
+#    "flash": {"at": [x, y], "r": 16, "dir": deg, "seed": 1}  a muzzle flash (emissive)
+#    "smoke": {"at": [x, y], "r": 10, "age": 0..1, "seed": 1}    a dithered smoke puff, drifting up
+#    "streak": {"tip": [x, y], "to": [x, y], "width": 8, "fade": false}  thrust speed lines behind a point
+#    "orb": {"at": [x, y], "r": 6, "ramp": "violet", "seed": 1}   a crackling orb of light (emissive)
+#    "smear": {...},               a swept arc as the "smear" list does
+#    "parts": [{"box": [x0, y0, x1, y1], "rot": 4, "pivot": [x, y], "dx": 0, "dy": 0}, ...]
+#                                  move only what lies in a box (a censer swinging under the fist, a jaw)
+#    "recolor": {"from": "violet", "to": "gold"}   a ramp's colours mapped onto another ramp (a spell's element)
+#    "hide": true}                 an empty frame (the hand is away)
+
+RAMP_INDEX = {}
+
+
+def _ramps():
+    if not RAMP_INDEX:
+        hexes = open(PALETTE).read().split()
+        start = 0
+        for name, n in RAMP_SIZES:
+            for i in range(n):
+                RAMP_INDEX[hex_rgb(hexes[start + i])] = (name, i, [hex_rgb(h) for h in hexes[start:start + n]])
+            start += n
+    return RAMP_INDEX
+
+
+def ramp_rgb(name, i):
+    hexes = open(PALETTE).read().split()
+    start = 0
+    for nm, n in RAMP_SIZES:
+        if nm == name:
+            return hex_rgb(hexes[start + max(0, min(n - 1, i))])
+        start += n
+    raise KeyError(name)
+
+
+def scale2x(img):
+    """EPX / Scale2x on an RGBA array (exact colours, smooth diagonals)."""
+    H, W = img.shape[:2]
+    key = img.view(np.uint32).reshape(H, W) if img.flags['C_CONTIGUOUS'] else np.ascontiguousarray(img).view(np.uint32).reshape(H, W)
+    p = np.pad(key, 1, mode='edge')
+    A, B, C, D, E = p[:-2, 1:-1], p[1:-1, 2:], p[1:-1, :-2], p[2:, 1:-1], p[1:-1, 1:-1]
+    # A up, B right, C left, D down
+    e0 = np.where((C == A) & (C != D) & (A != B), A, E)
+    e1 = np.where((A == B) & (A != C) & (B != D), B, E)
+    e2 = np.where((D == C) & (D != B) & (C != A), C, E)
+    e3 = np.where((B == D) & (B != A) & (D != C), D, E)
+    out = np.zeros((H * 2, W * 2), np.uint32)
+    out[0::2, 0::2], out[0::2, 1::2], out[1::2, 0::2], out[1::2, 1::2] = e0, e1, e2, e3
+    return out.view(np.uint8).reshape(H * 2, W * 2, 4)
+
+
+def rotate_layer(img, deg, pivot):
+    """Turn a layer about a screen point (clockwise on screen for deg > 0) the RotSprite way, without new colours."""
+    if not deg:
+        return img.copy()
+    big = scale2x(scale2x(np.ascontiguousarray(img)))
+    k = 4
+    H, W = img.shape[:2]
+    th = np.deg2rad(deg)
+    c, s = np.cos(th), np.sin(th)
+    yy, xx = np.mgrid[0:H, 0:W]
+    # sample the 4x upscale at the centre of each output pixel, rotated back
+    px, py = (xx + 0.5) - pivot[0], (yy + 0.5) - pivot[1]
+    sx = (c * px + s * py + pivot[0]) * k
+    sy = (-s * px + c * py + pivot[1]) * k
+    ix, iy = np.floor(sx).astype(int), np.floor(sy).astype(int)
+    ok = (ix >= 0) & (ix < W * k) & (iy >= 0) & (iy < H * k)
+    out = np.zeros_like(img)
+    out[ok] = big[iy[ok], ix[ok]]
+    out[out[..., 3] < 255] = 0
+    return out
+
+
+def draw_flame(img, fl):
+    """A torch flame of curved tongues from a fuel bed at `base` (screen px), `h` tall: emissive."""
+    import math
+    from PIL import ImageDraw
+    out = img.copy()
+    if fl.get('clear'):
+        x0, y0, x1, y1 = fl['clear']
+        cols = np.array([hex_rgb(c) for c in fl.get('clear_colors', [])]) if fl.get('clear_colors') else None
+        reg = out[y0:y1, x0:x1]
+        hit = reg[..., 3] > 0
+        if cols is not None:
+            hit &= (reg[..., None, :3] == cols[None, None]).all(-1).any(-1)
+        reg[hit] = 0
+    layer = Image.new('RGBA', (img.shape[1], img.shape[0]), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    x, y = fl['base']
+    H = fl.get('h', 30); Wd = fl.get('w', 6.0)
+    t = fl.get('phase', 0) * math.pi / 4
+
+    def tongue(dx, h, w, start, tip, outer, inner, core=None):
+        for i in range(int(h)):
+            q = i / h
+            cx = x + dx + tip * q * q + math.sin(start + t - q * 5) * w * q * (1 - q) * 2
+            radius = max(.1, w * (1 - q) ** .78 * (.50 + .60 * math.sin(min(1, q * 2) * math.pi * .78)))
+            left, right = round(cx - radius), round(cx + radius)
+            d.line((left, y - i, right, y - i), fill=outer)
+            if right - left >= 2:
+                d.line((left + 1, y - i, right - 1, y - i), fill=inner)
+            if core and right - left >= 5 and q < .55:
+                d.line((left + 3, y - i, right - 3, y - i), fill=core)
+
+    k = H / 16.0
+    tongue(-3 * k, H * .62 + 2 * k * math.sin(t), Wd * .7, 1, (-3 + 2 * math.cos(t)) * k, '#c42f27', '#e8462a')
+    tongue(2.5 * k, H * .8 + 2 * k * math.cos(t), Wd * .82, 3, 4 * k * math.sin(t + 1), '#e8462a', '#ff7a36')
+    tongue(0, H + 2 * k * math.sin(t), Wd, 0, 3 * k * math.cos(t), '#ff7a36', '#eba52e', '#f8cf58')
+    tongue(-.5 * k, H * .6 + 1.7 * k * math.cos(t), Wd * .62, 1, 2 * k * math.sin(t), '#f8cf58', '#fff0a8', '#f5efda')
+    for j in range(fl.get('embers', 3)):
+        n = (fl.get('phase', 0) + 3 * j) % 8
+        if n < 6:
+            ex = x + (-1 if j % 2 else 1) * (4 + 2 * n + j) * k / 2
+            ey = y - H * .7 - n * 2.5 * k - j * 3
+            d.point((round(ex), round(ey)), fill='#ffb35c' if n < 3 else '#e8462a')
+    fla = np.array(layer)
+    m = fla[..., 3] > 0
+    out[m] = fla[m]
+    return out, m
+
+
+def draw_glow(img, gl):
+    """Shift the listed colours (inside `box`) along their ramps by `shift` steps: a pulse of what glows."""
+    rx = _ramps()
+    out = img.copy()
+    x0, y0, x1, y1 = gl.get('box', [0, 0, img.shape[1], img.shape[0]])
+    reg = out[y0:y1, x0:x1]
+    cols = [hex_rgb(c) for c in gl['colors']]
+    mask = np.zeros(img.shape[:2], bool)
+    for col in cols:
+        hit = (reg[..., 3] > 0) & (reg[..., :3] == col).all(-1)
+        if not hit.any():
+            continue
+        name, i, ramp = rx[col]
+        new = ramp[max(0, min(len(ramp) - 1, i + gl.get('shift', 1)))]
+        reg[hit, :3] = new
+        mask[y0:y1, x0:x1] |= hit
+    return out, mask
+
+
+def _rng(seed):
+    return np.random.default_rng(seed)
+
+
+def draw_flash(img, fl):
+    """A muzzle flash: a white-gold core and ember spikes thrown along `dir` (degrees, 0 = right, 90 = down)."""
+    H, W = img.shape[:2]
+    out = img.copy()
+    cx, cy = fl['at']; r = fl.get('r', 16); a0 = np.deg2rad(fl.get('dir', -90))
+    g = _rng(fl.get('seed', 1))
+    yy, xx = np.mgrid[:H, :W]
+    dx, dy = xx - cx, yy - cy
+    dist = np.hypot(dx, dy)
+    ang = np.arctan2(dy, dx)
+    # spikes: a few rays, the longest along the barrel
+    rays = [(a0, 1.0)] + [(a0 + g.uniform(-1.3, 1.3), g.uniform(.35, .7)) for _ in range(6)]
+    reach = np.zeros((H, W))
+    for a, L in rays:
+        da = np.angle(np.exp(1j * (ang - a)))
+        reach = np.maximum(reach, r * L * np.clip(1 - np.abs(da) / 0.32, 0, 1))
+    body = r * 0.42 * (1 + 0.6 * np.clip(np.cos(ang - a0), 0, 1))
+    lvl = np.maximum(reach, body)
+    on = dist <= lvl
+    q = np.where(lvl > 0, dist / np.maximum(lvl, 1e-6), 1)
+    cols = [hex_rgb(c) for c in ('#f5efda', '#fff0a8', '#f8cf58', '#ffb35c', '#ff7a36', '#e8462a')]
+    band = np.clip((q * len(cols)).astype(int), 0, len(cols) - 1)
+    m = on
+    out[m, :3] = np.array(cols, np.uint8)[band[m]]; out[m, 3] = 255
+    return out, m
+
+
+def draw_smoke(img, sm):
+    """A dithered puff of pale smoke that rises and thins with `age` (0..1), behind nothing: drawn over."""
+    H, W = img.shape[:2]
+    out = img.copy()
+    g = _rng(sm.get('seed', 3))
+    cx, cy = sm['at']; r = sm.get('r', 10); age = sm.get('age', 0.3)
+    yy, xx = np.mgrid[:H, :W]
+    m = np.zeros((H, W), bool)
+    for _ in range(5):
+        ox, oy = g.uniform(-r, r) * (0.5 + age), g.uniform(-r, 0) * (0.5 + age) - age * r * 1.5
+        rr = r * (0.45 + 0.5 * age) * g.uniform(0.6, 1.0)
+        m |= np.hypot(xx - (cx + ox), yy - (cy + oy)) <= rr
+    dith = ((xx + yy) % 2 == 0) if age < 0.5 else (((xx + yy) % 2 == 0) & ((xx // 2 + yy) % 3 != 0))
+    m &= dith
+    out[m, :3] = hex_rgb('#8f8892') if age < 0.5 else hex_rgb('#736c78'); out[m, 3] = 255
+    return out
+
+
+def draw_streak(img, st):
+    """Thrust speed lines: dithered steel streaks from `tip` back toward `to`, behind the subject (emissive)."""
+    H, W = img.shape[:2]
+    out = img.copy()
+    t0 = np.array(st['tip'], float); t1 = np.array(st['to'], float)
+    d = t1 - t0; L = np.linalg.norm(d); u = d / L; n = np.array([-u[1], u[0]])
+    wd = st.get('width', 8)
+    m = np.zeros((H, W), bool); band = np.zeros((H, W), int)
+    g = _rng(st.get('seed', 5))
+    for j, off in enumerate(np.linspace(-wd / 2, wd / 2, st.get('lines', 4))):
+        ln = L * g.uniform(0.45, 1.0)
+        for s in np.arange(0, ln, 0.5):
+            p = t0 + u * s + n * off
+            x, y = int(round(p[0])), int(round(p[1]))
+            if 0 <= x < W and 0 <= y < H and img[y, x, 3] == 0:
+                q = s / ln
+                if st.get('fade') and (x + y) % 2:
+                    continue
+                if q > 0.6 and (x + y) % 2:
+                    continue
+                m[y, x] = True; band[y, x] = min(len(SMEAR_COLORS) - 1, int(q * len(SMEAR_COLORS)) + (2 if st.get('fade') else 0))
+    cols = np.array([hex_rgb(c) for c in SMEAR_COLORS], np.uint8)
+    out[m, :3] = cols[band[m]]; out[m, 3] = 255
+    return out, m
+
+
+def draw_orb(img, ob):
+    """A crackling orb of light: a hot core, a ramp of its colour and a few sparks (emissive)."""
+    H, W = img.shape[:2]
+    out = img.copy()
+    cx, cy = ob['at']; r = ob.get('r', 6); ramp = ob.get('ramp', 'violet')
+    g = _rng(ob.get('seed', 7))
+    yy, xx = np.mgrid[:H, :W]
+    dist = np.hypot(xx - cx, yy - cy)
+    wob = 1 + 0.18 * np.sin(np.arctan2(yy - cy, xx - cx) * 5 + ob.get('seed', 7))
+    on = dist <= r * wob
+    n = dict(RAMP_SIZES)[ramp]
+    q = np.clip(dist / np.maximum(r * wob, 1e-6), 0, 1)
+    m = on.copy()
+    for yv, xv in zip(*np.nonzero(on)):
+        qq = q[yv, xv]
+        col = hex_rgb('#f5efda') if qq < 0.3 else ramp_rgb(ramp, n - 1 - int((qq - 0.3) / 0.7 * 3))
+        out[yv, xv, :3] = col; out[yv, xv, 3] = 255
+    for _ in range(ob.get('sparks', 5)):
+        a = g.uniform(0, 2 * np.pi); L = r * g.uniform(1.3, 2.2)
+        for s in np.arange(r * 0.9, L, 0.7):
+            x, y = int(round(cx + np.cos(a) * s + g.uniform(-0.6, 0.6))), int(round(cy + np.sin(a) * s))
+            if 0 <= x < W and 0 <= y < H:
+                out[y, x, :3] = ramp_rgb(ramp, n - 1); out[y, x, 3] = 255; m[y, x] = True
+    return out, m
+
+
+def move_parts(img, parts):
+    """Cut each box out, turn / shift what was in it, paste it back over the rest."""
+    out = img.copy()
+    pieces = []
+    for p in parts:
+        x0, y0, x1, y1 = p['box']
+        piece = np.zeros_like(img)
+        piece[y0:y1, x0:x1] = img[y0:y1, x0:x1]
+        out[y0:y1, x0:x1] = 0
+        if p.get('rot'):
+            piece = rotate_layer(piece, p['rot'], p.get('pivot', [(x0 + x1) / 2, y0]))
+        if p.get('dx') or p.get('dy'):
+            piece = shift(piece, int(p.get('dx', 0)), int(p.get('dy', 0)))
+        pieces.append(piece)
+    for piece in pieces:
+        m = piece[..., 3] > 0
+        out[m] = piece[m]
+    return out
+
+
+def recolor(img, rc):
+    """Map the colours of ramp `from` onto ramp `to` (same relative step): a violet spell made gold."""
+    rx = _ramps()
+    out = img.copy()
+    n_to = dict(RAMP_SIZES)[rc['to']]
+    op = out[..., 3] > 0
+    cols = {tuple(c) for c in out[op][:, :3]}
+    for col in cols:
+        info = rx.get(col)
+        if not info or info[0] != rc['from']:
+            continue
+        name, i, ramp = info
+        j = round(i * (n_to - 1) / max(1, len(ramp) - 1)) + rc.get('bias', 0)
+        m = op & (out[..., :3] == col).all(-1)
+        out[m, :3] = ramp_rgb(rc['to'], j)
+    return out
+
+
+def build_frame(frames, e, k, spec):
+    """One frame from a seq object (see above): (rgba layer, emissive mask of what was drawn)."""
+    f = frames[e.get('f', 0)]
+    if e.get('parts'):
+        f = move_parts(f, e['parts'])
+    if e.get('rot'):
+        f = rotate_layer(f, e['rot'], e.get('pivot', [SCREEN_W, SCREEN_H]))
+    else:
+        f = f.copy()
+    if e.get('dx') or e.get('dy'):
+        f = shift(f, int(e.get('dx', 0)), int(e.get('dy', 0)))
+    for side in e.get('extend', []):
+        f = extend_edge(f, side)
+    if e.get('behind'):
+        b, bm = build_frame(frames, e['behind'], k, spec)
+        top = f[..., 3] > 0
+        b[top] = f[top]
+        f = b
+        em = bm & ~top
+    else:
+        em = np.zeros(f.shape[:2], bool)
+    if e.get('glow'):
+        for gl in (e['glow'] if isinstance(e['glow'], list) else [e['glow']]):
+            f, m = draw_glow(f, gl); em |= m
+    if e.get('flame'):
+        for fl in (e['flame'] if isinstance(e['flame'], list) else [e['flame']]):
+            f, m = draw_flame(f, fl); em |= m
+    if e.get('streak'):
+        f, m = draw_streak(f, e['streak']); em |= m
+    if e.get('smear'):
+        f, m = draw_smear(f, e['smear']); em |= m
+    if e.get('orb'):
+        f, m = draw_orb(f, e['orb']); em |= m
+    if e.get('smoke'):
+        f = draw_smoke(f, e['smoke'])
+    if e.get('flash'):
+        f, m = draw_flash(f, e['flash']); em |= m
+    if e.get('recolor'):
+        f = recolor(f, e['recolor'])
+    if e.get('hide'):
+        f = np.zeros_like(f); em[:] = False
+    return f, em
+
+
+def save_indexed(arr, path):
+    """An RGBA array of palette colours as an indexed PNG (exact colours, index 0 transparent): ~3x smaller."""
+    hexes = open(PALETTE).read().split()
+    pal = [(0, 0, 0)] + [hex_rgb(h) for h in hexes]
+    lut = {c: i for i, c in enumerate(pal) if i}
+    H, W = arr.shape[:2]
+    key = (arr[..., 0].astype(np.int64) << 16) | (arr[..., 1].astype(np.int64) << 8) | arr[..., 2]
+    idx = np.zeros((H, W), np.uint8)
+    op = arr[..., 3] > 0
+    keys = {(r << 16) | (g << 8) | b: i for (r, g, b), i in lut.items()}
+    uk, inv = np.unique(key[op], return_inverse=True)
+    missing = [hex(int(u)) for u in uk if int(u) not in keys]
+    if missing:
+        raise SystemExit(f'{path}: off-palette colours {missing[:5]}')
+    idx[op] = np.array([keys[int(u)] for u in uk], np.uint8)[inv]
+    im = Image.fromarray(idx, 'P')
+    flat = []
+    for c in pal:
+        flat += list(c)
+    im.putpalette(flat + [0] * (768 - len(flat)))
+    im.save(path, optimize=True, transparency=0)
+
+
 def shift(img, dx, dy):
     out = np.zeros_like(img)
     H, W = img.shape[:2]
+    if abs(dx) >= W or abs(dy) >= H:
+        return out
     ys, yd = (slice(0, H - dy), slice(dy, H)) if dy >= 0 else (slice(-dy, H), slice(0, H + dy))
     xs, xd = (slice(0, W - dx), slice(dx, W)) if dx >= 0 else (slice(-dx, W), slice(0, W + dx))
     out[yd, xd] = img[ys, xs]
@@ -617,8 +997,10 @@ def load_model(d):
     meta = json.load(open(os.path.join(d, 'viewmodel.json')))
     sheet = np.array(Image.open(os.path.join(d, meta['file'])).convert('RGBA'))
     fw, fh = meta['frameW'], meta['frameH']
-    x = meta.get('offsetX', 0) if meta['corner'] == 'bottom-left' else SCREEN_W - fw - meta.get('offsetX', 0)
-    y = SCREEN_H - fh - meta.get('offsetY', 0)
+    ox, oy = meta.get('offsetX', 0), meta.get('offsetY', 0)
+    hz = meta['corner'].split('-')[1]
+    x = ox if hz == 'left' else SCREEN_W - fw - ox if hz == 'right' else int(np.floor((SCREEN_W - fw) / 2 + 0.5)) + ox
+    y = oy if meta['corner'].startswith('top') else SCREEN_H - fh - oy
     def frame(clip, k):
         c = meta['clips'][clip]
         return sheet[c['row'] * fh:(c['row'] + 1) * fh, k * fw:(k + 1) * fw]

@@ -1,0 +1,21 @@
+{
+  "id": "hand_off",
+  "hand": "off",
+  "corner": "bottom-left",
+  "file": "sheet.png",
+  "emit": "sheet.emit.png",
+  "frameW": 357,
+  "frameH": 262,
+  "offsetX": 0,
+  "offsetY": 0,
+  "clips": {
+    "idle": {"row": 0, "frames": 4, "fps": 2, "loop": true},
+    "punch": {"row": 1, "frames": 6, "fps": 12, "impactFrame": 2},
+    "cast": {"row": 2, "frames": 8, "fps": 8, "impactFrame": 5},
+    "cast_holy": {"row": 3, "frames": 8, "fps": 8, "impactFrame": 5},
+    "drink": {"row": 4, "frames": 8, "fps": 6, "impactFrame": 4},
+    "use_item": {"row": 5, "frames": 6, "fps": 6, "impactFrame": 3},
+    "walk": {"row": 6, "frames": 4, "fps": 5, "loop": true}
+  },
+  "deckLift": false
+}

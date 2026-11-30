@@ -1,0 +1,614 @@
+{
+ "id": "hand_off",
+ "hand": "off",
+ "corner": "bottom-left",
+ "out": "assets/v2/viewmodels/hand_off",
+ "deckLift": false,
+ "indexed": true,
+ "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/layers",
+ "clips": {
+  "idle": {
+   "seq": [
+    {
+     "f": 0
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    }
+   ],
+   "fps": 2,
+   "loop": true,
+   "frames": [
+    "hand_off__idle.png",
+    "hand_off__punch.png",
+    "hand_off__gather.png",
+    "hand_off__release.png",
+    "hand_off__vial.png",
+    "hand_off__sip.png",
+    "hand_off__scroll.png"
+   ]
+  },
+  "punch": {
+   "seq": [
+    {
+     "f": 0,
+     "dy": 20,
+     "extend": [
+      "bottom:-0.39",
+      "left:0.57"
+     ]
+    },
+    {
+     "f": 1,
+     "dx": -30,
+     "dy": 60,
+     "extend": [
+      "bottom:-0.39",
+      "left:0.29"
+     ]
+    },
+    {
+     "f": 1
+    },
+    {
+     "f": 1,
+     "dx": 1,
+     "dy": 1,
+     "extend": [
+      "bottom:-0.39",
+      "left:0.29"
+     ]
+    },
+    {
+     "f": 1,
+     "dx": -12,
+     "dy": 24,
+     "extend": [
+      "bottom:-0.39",
+      "left:0.29"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 16,
+     "extend": [
+      "bottom:-0.39",
+      "left:0.57"
+     ]
+    }
+   ],
+   "fps": 12,
+   "impactFrame": 2,
+   "frames": [
+    "hand_off__idle.png",
+    "hand_off__punch.png",
+    "hand_off__gather.png",
+    "hand_off__release.png",
+    "hand_off__vial.png",
+    "hand_off__sip.png",
+    "hand_off__scroll.png"
+   ]
+  },
+  "cast": {
+   "seq": [
+    {
+     "f": 2,
+     "dy": 60,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.61"
+     ],
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 0
+     }
+    },
+    {
+     "f": 2,
+     "dy": 12,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.61"
+     ],
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 0
+     }
+    },
+    {
+     "f": 2,
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 1
+     }
+    },
+    {
+     "f": 2,
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 1
+     }
+    },
+    {
+     "f": 2,
+     "dy": -2,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.61"
+     ],
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 2
+     }
+    },
+    {
+     "f": 3,
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 2
+     }
+    },
+    {
+     "f": 3,
+     "dy": 3,
+     "extend": [
+      "bottom:-0.32",
+      "left:0.43"
+     ],
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 1
+     }
+    },
+    {
+     "f": 3,
+     "dy": 40,
+     "extend": [
+      "bottom:-0.32",
+      "left:0.43"
+     ],
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 0
+     }
+    }
+   ],
+   "fps": 8,
+   "impactFrame": 5,
+   "frames": [
+    "hand_off__idle.png",
+    "hand_off__punch.png",
+    "hand_off__gather.png",
+    "hand_off__release.png",
+    "hand_off__vial.png",
+    "hand_off__sip.png",
+    "hand_off__scroll.png"
+   ]
+  },
+  "cast_holy": {
+   "seq": [
+    {
+     "f": 2,
+     "dy": 60,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.61"
+     ],
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 0
+     },
+     "recolor": {
+      "from": "violet",
+      "to": "gold",
+      "bias": 1
+     }
+    },
+    {
+     "f": 2,
+     "dy": 12,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.61"
+     ],
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 0
+     },
+     "recolor": {
+      "from": "violet",
+      "to": "gold",
+      "bias": 1
+     }
+    },
+    {
+     "f": 2,
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 1
+     },
+     "recolor": {
+      "from": "violet",
+      "to": "gold",
+      "bias": 1
+     }
+    },
+    {
+     "f": 2,
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 1
+     },
+     "recolor": {
+      "from": "violet",
+      "to": "gold",
+      "bias": 1
+     }
+    },
+    {
+     "f": 2,
+     "dy": -2,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.61"
+     ],
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 2
+     },
+     "recolor": {
+      "from": "violet",
+      "to": "gold",
+      "bias": 1
+     }
+    },
+    {
+     "f": 3,
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 2
+     },
+     "recolor": {
+      "from": "violet",
+      "to": "gold",
+      "bias": 1
+     }
+    },
+    {
+     "f": 3,
+     "dy": 3,
+     "extend": [
+      "bottom:-0.32",
+      "left:0.43"
+     ],
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 1
+     },
+     "recolor": {
+      "from": "violet",
+      "to": "gold",
+      "bias": 1
+     }
+    },
+    {
+     "f": 3,
+     "dy": 40,
+     "extend": [
+      "bottom:-0.32",
+      "left:0.43"
+     ],
+     "glow": {
+      "colors": [
+       "#4b275e",
+       "#663879",
+       "#874f96",
+       "#ab72b4"
+      ],
+      "shift": 0
+     },
+     "recolor": {
+      "from": "violet",
+      "to": "gold",
+      "bias": 1
+     }
+    }
+   ],
+   "fps": 8,
+   "impactFrame": 5,
+   "frames": [
+    "hand_off__idle.png",
+    "hand_off__punch.png",
+    "hand_off__gather.png",
+    "hand_off__release.png",
+    "hand_off__vial.png",
+    "hand_off__sip.png",
+    "hand_off__scroll.png"
+   ]
+  },
+  "drink": {
+   "seq": [
+    {
+     "f": 4,
+     "dy": 60,
+     "extend": [
+      "bottom:-0.21",
+      "left:0.68"
+     ]
+    },
+    {
+     "f": 4,
+     "dy": 10,
+     "extend": [
+      "bottom:-0.21",
+      "left:0.68"
+     ]
+    },
+    {
+     "f": 4
+    },
+    {
+     "f": 5,
+     "dy": 20,
+     "extend": [
+      "bottom:-0.39",
+      "left:0.36"
+     ]
+    },
+    {
+     "f": 5
+    },
+    {
+     "f": 5,
+     "dy": 1,
+     "extend": [
+      "bottom:-0.39",
+      "left:0.36"
+     ]
+    },
+    {
+     "f": 4,
+     "dy": 20,
+     "extend": [
+      "bottom:-0.21",
+      "left:0.68"
+     ]
+    },
+    {
+     "f": 4,
+     "dy": 80,
+     "extend": [
+      "bottom:-0.21",
+      "left:0.68"
+     ]
+    }
+   ],
+   "fps": 6,
+   "impactFrame": 4,
+   "frames": [
+    "hand_off__idle.png",
+    "hand_off__punch.png",
+    "hand_off__gather.png",
+    "hand_off__release.png",
+    "hand_off__vial.png",
+    "hand_off__sip.png",
+    "hand_off__scroll.png"
+   ]
+  },
+  "use_item": {
+   "seq": [
+    {
+     "f": 6,
+     "dy": 60,
+     "extend": [
+      "bottom:-0.14",
+      "left:0.75"
+     ]
+    },
+    {
+     "f": 6,
+     "dy": 8,
+     "extend": [
+      "bottom:-0.14",
+      "left:0.75"
+     ]
+    },
+    {
+     "f": 6,
+     "glow": {
+      "colors": [
+       "#eba52e",
+       "#f8cf58",
+       "#fff0a8"
+      ],
+      "shift": 1,
+      "box": [
+       70,
+       80,
+       330,
+       250
+      ]
+     }
+    },
+    {
+     "f": 6,
+     "glow": {
+      "colors": [
+       "#eba52e",
+       "#f8cf58",
+       "#fff0a8"
+      ],
+      "shift": 2,
+      "box": [
+       70,
+       80,
+       330,
+       250
+      ]
+     }
+    },
+    {
+     "f": 6,
+     "glow": {
+      "colors": [
+       "#eba52e",
+       "#f8cf58",
+       "#fff0a8"
+      ],
+      "shift": 1,
+      "box": [
+       70,
+       80,
+       330,
+       250
+      ]
+     }
+    },
+    {
+     "f": 6,
+     "dy": 60,
+     "extend": [
+      "bottom:-0.14",
+      "left:0.75"
+     ]
+    }
+   ],
+   "fps": 6,
+   "impactFrame": 3,
+   "frames": [
+    "hand_off__idle.png",
+    "hand_off__punch.png",
+    "hand_off__gather.png",
+    "hand_off__release.png",
+    "hand_off__vial.png",
+    "hand_off__sip.png",
+    "hand_off__scroll.png"
+   ]
+  },
+  "walk": {
+   "derive": {
+    "clip": "idle",
+    "frames": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "offsets": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      0,
+      0
+     ],
+     [
+      -1,
+      2
+     ]
+    ],
+    "extend": [
+     "left",
+     "bottom"
+    ]
+   },
+   "fps": 5,
+   "loop": true
+  }
+ },
+ "emissive": {
+  "colors": [
+   "#663879",
+   "#874f96",
+   "#ab72b4"
+  ]
+ }
+}
