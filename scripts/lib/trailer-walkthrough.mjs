@@ -24,7 +24,7 @@ import { shoot, stepFrames } from './capture.mjs';
 import { resolveBase } from './server.mjs';
 import { buildFight } from '../scenarios/battle-lib/fixture.mjs';
 import { FIGHTS } from './trailer-fights.mjs';
-import { checkPage, ffmpeg, filmFight, findFfmpeg, mixAudio, openPage, ramp, renderShotAudio, sequence, shootShotFrame } from './trailer-kit.mjs';
+import { checkPage, ffmpeg, filmCard, filmFight, findFfmpeg, mixAudio, openPage, ramp, renderShotAudio, sequence, shootShotFrame } from './trailer-kit.mjs';
 import { abbeyAftermath, abbeyFight, abbeyMapState, HERO, homeState, maimedState, PACK_HOLE } from './trailer-walkthrough-states.mjs';
 
 const FPS = 30;
@@ -205,7 +205,7 @@ function drawCaption(c) {
   layer.innerHTML = '';
   const S = 2;
   const px = (k) => `${k * S}px`;
-  const size = 48;
+  const size = 36;
   const lineH = 50;
   const n = c.rows.length;
   const h = n * lineH + 22;
@@ -480,13 +480,9 @@ const SCENES = {
       await d.take(shot('newhunt'), async () => {
         // the die is cosmetic and unseeded (Math.random): for the film it lands on Sigrun, then on the hunter's name
         const roll = async (name) => {
-          await d.eval((want) => {
-            const names = [...document.querySelectorAll('[data-testid="newgame-name"]')].map((e) => e.value);
-            window.__realRandom ??= Math.random;
-            window.__wantName = want;
-            void names;
-          }, name);
+          await d.eval((v) => { window.__realRandom = Math.random; Math.random = () => v; }, name === 'Sigrun' ? 0.76 : 0.89);
           await d.click();
+          await d.eval(() => { Math.random = window.__realRandom; });
         };
         await d.wait(8);
         await d.glide('newgame-random-name', 14);
@@ -502,8 +498,8 @@ const SCENES = {
         await d.glide({ testid: 'newgame-mode-permadeath', fx: 0.5, fy: 0.5 }, 14);
         await d.wait(5);
         await d.click();
-        await d.wait(40);
-        await d.glide('newgame-begin', 16);
+        await d.wait(12);
+        await d.glide('newgame-begin', 12);
         await d.until(1);
         await d.click();
       });
@@ -555,7 +551,7 @@ const SCENES = {
           await d.wait(12);
         }
         // the flagellant steps in front of the hunter: two bodies before her, the marksman behind
-        await d.until(52);
+        await d.until(36);
         await d.glide(`company-up-${idOf('flagellant')}`, 16);
         await d.wait(5);
         await d.click();
@@ -614,7 +610,7 @@ const SCENES = {
         });
         if (!pick) throw new Error('tree: no node to allocate on screen');
         await d.glide(pick, 16);
-        await d.until(22);
+        await d.until(14);
         await d.click();
       });
       // the tactics: rule 6 is written
@@ -741,6 +737,77 @@ const SCENES = {
   },
 };
 void testIds;
+
+export async function runWalkthrough(values) {
+  const { shots, runs, totalFrames } = plan();
+  const timeline = captionTimeline(shots);
+  const outDir = resolve(values.out === 'docs/media' ? 'artifacts/social/walkthrough' : values.out);
+  const work = resolve(values.work ?? join(outDir, 'work'));
+  const frameDir = id => join(work, 'frames', id);
+  const audio = id => join(work, `${id}.pcm`);
+  const selected = values.shots?.split(',');
+  if (selected?.some(id => !shots.some(s => s.id === id))) throw Error('Unknown walkthrough shot');
+  const film = s => !selected || selected.includes(s.id);
+  const jobs = new Map();
+  for (const s of shots.filter(film)) {
+    mkdirSync(frameDir(s.id), { recursive: true });
+    const key = s.scene || s.walk || s.fight || s.card;
+    if (!jobs.has(key)) jobs.set(key, []);
+    jobs.get(key).push({ shot:s, at:s.at ?? 0, frames:s.frames });
+  }
+  const base = await resolveBase(values.url, process.cwd());
+  let browser;
+  try {
+    browser = await launchBrowser({width:1280,height:720});
+    const log = console.log;
+    const decorate = async (page, s, k) => {
+      await page.evaluate(drawCaption, s && captionAt(timeline, s.start+k));
+      if (s?.card && k === 0) await page.evaluate(() => {
+        document.querySelector('[data-part="play"]').textContent = 'Play free in your browser · phones too';
+      });
+    };
+    for (const [key,wanted] of jobs) {
+      const s = wanted[0].shot;
+      log(`Filming ${key}`);
+      let clips = {};
+      if (s.scene) clips = await filmScene(browser,base,key,{shots,film,frameDir,timeline,stills:[],log});
+      else if (s.card) await filmCard(browser,base,key,wanted,{fps:FPS,frameDir,outDir,log,decorate});
+      else {
+        const spec = s.walk ? WALK_SPEC : FIGHTS[key];
+        const fight = s.walk ? await abbeyFight(WALK_FIGHTS[key]) : await buildFight({...spec.fight,name:HERO.name});
+        clips = await filmFight(browser,base,{key,spec,fight,wanted,fps:FPS,frameDir,outDir,log,decorate});
+      }
+      for (const [id,a] of Object.entries(clips)) {
+        writeFileSync(audio(id),Buffer.from(a.data.buffer));
+        writeFileSync(audio(id)+'.json',JSON.stringify({sampleRate:a.sampleRate,cues:a.cues ?? []}));
+      }
+    }
+    if (values['no-mux']) return 0;
+    const seq = sequence(shots,frameDir,join(work,'seq'));
+    const clips = shots.filter(s=>!s.card).map(s=>{
+      const b = readFileSync(audio(s.id));
+      return {...JSON.parse(readFileSync(audio(s.id)+'.json')),channels:2,data:new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.length)),at:s.start/FPS,len:s.frames/FPS,gain:s.scene ? UI_SFX:FIGHT_SFX};
+    });
+    const wav = await mixAudio(browser,base,{duration:totalFrames/FPS,music:runs.map((r,i)=>{
+      const m = SEGMENTS[r.seg];
+      return {track:m.track,from:m.fromBeat*60/m.bpm,at:r.start/FPS,levels:shots.filter(s=>s.seg===r.seg).map(s=>({at:s.start/FPS,gain:s.music ?? FIGHT_MUSIC})),...(runs[i+1]?{stop:{at:runs[i+1].start/FPS-0.05,tau:0.02}}:{})};
+    }),clips,sfx:[...shots.flatMap(s=>(s.sfx??[]).map(c=>({...c,at:s.start/FPS+c.at}))),...clips.flatMap(s=>s.cues.map(c=>({...c,at:s.at+c.at})))],wav:join(work,'mix.wav'),log});
+    const ff=findFfmpeg();
+    const norm='loudnorm=I=-14:TP=-1.6:LRA=11';
+    const measurement=spawnSync(ff[0],[...ff.slice(1),'-i',wav,'-af',norm+':print_format=json','-f','null','-'],{encoding:'utf8'});
+    const n=JSON.parse(measurement.stderr.match(/\{\s*"input_i"[^}]+\}/)[0]);
+    const filter=`${norm}:measured_I=${n.input_i}:measured_TP=${n.input_tp}:measured_LRA=${n.input_lra}:measured_thresh=${n.input_thresh}:offset=${n.target_offset}:linear=true`;
+    const vid=['-c:v','libx264','-profile:v','high','-pix_fmt','yuv420p','-crf','18','-movflags','+faststart'];
+    const master=join(outDir,'walkthrough.mp4');
+    ffmpeg(ff,['-framerate','30','-i',join(seq,'%05d.png'),'-i',wav,...vid,'-af',filter,'-ar','48000','-c:a','aac','-b:a','192k',master]);
+    ffmpeg(ff,['-i',master,'-vf','scale=3840:2160:flags=neighbor,scale=1920:1080:flags=area',...vid,'-c:a','copy',join(outDir,'walkthrough-1080p.mp4')]);
+    copyFileSync(join(seq,'00000.png'),join(outDir,'walkthrough-poster.png'));
+    const pick=shots.map(s=>`eq(n,${s.start+Math.floor(s.frames*0.78)})`).join('+');
+    ffmpeg(ff,['-i',master,'-vf',`select='${pick}',scale=320:180:flags=area,tile=4x7`,'-frames:v','1',join(outDir,'contact-sheet.png')]);
+    writeFileSync(join(outDir,'walkthrough-chapters.txt'),shots.filter(s=>s.chapter).map(s=>`${stamp(s.start/FPS)} ${s.chapter}`).join('\n')+'\n');
+    return 0;
+  } finally { await browser?.close(); await base.close(); }
+}
 
 async function filmScene(browser, base, key, { shots, film, frameDir, timeline, stills, log }) {
   const scene = SCENES[key];
