@@ -15,12 +15,18 @@ import type { PixelBuffer } from '../../pixel/buffer';
 import type { RGB } from '../../pixel/light';
 import { heroLightRadius, unproject, type FpCamera, type FpLightEx } from '../../fp/core';
 import { drawHands, handsTint, type Stage } from '../../fp/scenes/kit';
-import { VIEW_ANIMS, deriveHeroAppearance, heroClip as viewClip, heroLightOf, renderHeroView, type HeroAction, type HeroAppearance, type HeroClip, type HeroViewFrame, type ViewAnimId } from '../../fp/viewmodels';
+import { VIEW_ANIMS, deriveHeroAppearance, heroClip as viewClip, heroLightOf, renderHeroView, type HeroAction, type HeroAppearance, type HeroViewFrame, type ViewAnimId } from '../../fp/viewmodels';
 import { GAME_H, GAME_HORIZON, GAME_W } from './frame';
 import { V2_BAKED, easeLight } from '../../v2/lighting';
-import { isV2Layer, v2ClipTiming, v2HandClip, v2HandLayer, v2HandModels, type V2Hand } from './v2-hands';
+import { isV2Layer, v2ActingHand, v2ClipTiming, v2HandClip, v2HandLayer, v2HandModels, type V2Hand } from './v2-hands';
+import { VIEW_ANIM_IDS } from '../../fp/viewmodels';
 
-export type { HeroAction, HeroClip };
+export type { HeroAction };
+/**
+ * A clip of the hero's hands. `hold` (assets v2): the clip's last frame stays on screen until the next clip — a
+ * v2 row that says `"hold": true` (the lantern's `raise_light`).
+ */
+export type HeroClip = import('../../fp/viewmodels').HeroClip & { hold?: boolean };
 
 /** The hero as the first person shows them (pure data, a function of the sim hero and the presented fight). */
 export interface HeroLook {
@@ -103,15 +109,34 @@ export function heroAction(anim: string, batch: readonly CombatEvent[] = [], act
 
 /** The clip an action plays for this hero: which arm (or the body), how long, when the blow lands. */
 export function heroClip(look: HeroLook, action: HeroAction): HeroClip {
-  const clip = viewClip(look.ap, action);
-  // assets v2 (ADR 0036): when the hand that acts shows a v2 view model with a row for this clip, the clip takes
-  // the row's length and its blow lands on the row's impact frame
-  if (clip.loop || (clip.hand !== 'main' && clip.hand !== 'off')) return clip;
-  const def = v2HandModels(look.ap)[clip.hand];
-  const row = def ? v2HandClip(def, clip.hand, clip) : null;
+  return v2Timed(look, viewClip(look.ap, action));
+}
+
+/**
+ * assets v2 (ADR 0036): when the hand that acts shows a v2 view model with a row for this clip, the clip takes
+ * the row's length, its blow lands on the row's impact frame (the pack's slash lands at 333 ms, its thrust at
+ * 250 ms; the procedural ones at 100 ms), and a row that says `hold` keeps its last frame.
+ */
+function v2Timed(look: HeroLook, clip: HeroClip): HeroClip {
+  if (clip.loop) return clip;
+  const models = v2HandModels(look.ap);
+  // the hand whose v2 model plays it: the arm the clip names, or the other one's when only it has the row
+  const hand = v2ActingHand(models, clip);
+  const row = hand ? v2HandClip(models[hand]!, hand, { ...clip, hand }) : null;
   if (!row) return clip;
   const t = v2ClipTiming(row.clip);
-  return { ...clip, ms: t.ms, impactMs: clip.impactMs > 0 ? t.impactMs || Math.round(t.ms / 2) : 0 };
+  return { ...clip, ms: t.ms, impactMs: clip.impactMs > 0 ? t.impactMs || Math.round(t.ms / 2) : 0, ...(row.clip.hold ? { hold: true } : {}) };
+}
+
+/**
+ * A clip of the hands by its view animation id (`slash`, `raise_light`…), for tools and for moments that are not
+ * an action of the fight: the arm the animation belongs to, its procedural length — or the v2 row's, as `heroClip`.
+ * Null for an id that is no view animation.
+ */
+export function heroAnimClip(look: HeroLook, anim: string): HeroClip | null {
+  if (!(VIEW_ANIM_IDS as readonly string[]).includes(anim)) return null;
+  const info = VIEW_ANIMS[anim as ViewAnimId];
+  return v2Timed(look, { anim: anim as ViewAnimId, hand: info.hand, ms: info.durationMs, impactMs: info.impactMs ?? 0, loop: info.loop });
 }
 
 export interface PlayingClip {
@@ -120,9 +145,9 @@ export interface PlayingClip {
   tMs: number;
 }
 
-/** Is the clip still on screen at its time? (a death holds its last frame) */
+/** Is the clip still on screen at its time? (a death holds its last frame; so does a clip that says `hold`) */
 export function clipRuns(c: PlayingClip | null | undefined): c is PlayingClip {
-  return !!c && c.tMs >= 0 && (c.clip.loop || c.tMs < c.clip.ms || c.clip.anim === 'death');
+  return !!c && c.tMs >= 0 && (c.clip.loop || c.tMs < c.clip.ms || c.clip.anim === 'death' || c.clip.hold === true);
 }
 
 // ---- the view ---------------------------------------------------------------------------------------------------
@@ -181,18 +206,22 @@ function v2Hands(look: HeroLook, pose: HeroPose, playing: PlayingClip | null, vi
   if (!models.main && !models.off) return view;
   let layers = view.layers;
   let lights = view.lights;
+  // a clip whose own arm has no v2 row for it is played by the other hand's model when that has one (a block)
+  const acting = playing ? v2ActingHand(models, playing.clip) : null;
   for (const hand of ['off', 'main'] as const satisfies readonly V2Hand[]) {
     const def = models[hand];
     if (!def) continue;
     const carriesLight = look.ap.light.hand === hand && look.ap.light.lit;
-    const made = v2HandLayer(def, hand, { tMs: pose.tMs, clip: playing, frameW: GAME_W, frameH: GAME_H, ...(pose.deckTop !== undefined ? { deckTop: pose.deckTop } : {}) }, carriesLight);
+    const clip = playing && acting === hand && playing.clip.hand !== hand ? { clip: { ...playing.clip, hand }, tMs: playing.tMs } : playing;
+    const made = v2HandLayer(def, hand, { tMs: pose.tMs, clip, frameW: GAME_W, frameH: GAME_H, ...(pose.deckTop !== undefined ? { deckTop: pose.deckTop } : {}) }, carriesLight ? look.ap.light.kind : null);
     if (!made) continue;
     // its layers out, the v2 cel in at the place of the first of them (the off hand is drawn under the main)
     const at = layers.findIndex((l) => l.hand === hand);
     const rest = layers.filter((l) => l.hand !== hand);
     const index = at < 0 ? (hand === 'off' ? 0 : rest.length) : Math.min(at, rest.length);
     layers = [...rest.slice(0, index), made.layer, ...rest.slice(index)];
-    lights = [...(carriesLight && made.lights.length > 0 ? lights.filter((l) => !l.hero) : lights), ...made.lights];
+    // the hero's flame moves to where the v2 model burns (its `hero` light, on its track) — only when it has one
+    lights = [...(made.lights.some((l) => l.hero) ? lights.filter((l) => !l.hero) : lights), ...made.lights];
   }
   return layers === view.layers ? view : { ...view, layers, lights };
 }

@@ -22,10 +22,10 @@ import { PRISTINE, enemyClip, enemyFace, enemyHeight, enemySprite, partAnchor, v
 import { artVersion, drawV2Screen, drawV2Sheet, v2ScreenSheet } from './common';
 import { EffectLayer, SPELL_IMPACT_MS, spellEffect, v2Effect, v2EffectAt, v2EffectPhase, v2WetBurst } from './effects';
 import { GAME_H, GAME_W, GameFrame } from './frame';
-import { drawHeroView, heroClip, heroLookOf, heroView } from './hero';
+import { clipRuns, drawHeroView, heroAnimClip, heroClip, heroLookOf, heroView } from './hero';
 import { placeFog, placeMap, stagePlace, type PlaceSpec } from './place';
 import { standActor } from './staging';
-import { isV2Layer, v2HandClip, v2HandLayer, v2HandModels } from './v2-hands';
+import { isV2Layer, v2ActingHand, v2HandClip, v2HandLayer, v2HandModels, v2HeroLights } from './v2-hands';
 import { paintWounds, woundKey } from './v2-wounds';
 import { artWarmSteps, creatureWarmSteps } from './warmup';
 
@@ -434,15 +434,103 @@ describe('v2 hands behind the adapter', () => {
     const look = heroLookOf(heroWith('longsword', 'lantern'));
     const lifted = v2HandModels(look.ap).off!;
     const fight = { tMs: 0, clip: null, frameW: GAME_W, frameH: GAME_H, deckTop: 290 };
-    expect(v2HandLayer(lifted, 'off', fight, true)!.layer.y).toBe(290 - 50);
+    expect(v2HandLayer(lifted, 'off', fight, 'lantern')!.layer.y).toBe(290 - 50);
     const decked = { ...lifted, deckLift: false, lights: [{ ...lifted.lights[0]!, track: { raise_light: [[30, 20], [31, 12], [33, 4]] as [number, number][] } }] };
-    expect(v2HandLayer(decked, 'off', fight, true)!.layer.y).toBe(GAME_H - 50);
+    expect(v2HandLayer(decked, 'off', fight, 'lantern')!.layer.y).toBe(GAME_H - 50);
     // the light: the track's point on the frame playing, else the model's point
     const raise = { clip: { anim: 'raise_light' as const, hand: 'off' as const, ms: 300 }, tMs: 150 };
-    const up = v2HandLayer(decked, 'off', { ...fight, clip: raise }, true)!;
+    const up = v2HandLayer(decked, 'off', { ...fight, clip: raise }, 'lantern')!;
     expect([up.lights[0]!.sx - up.layer.x, up.lights[0]!.sy - up.layer.y]).toEqual([31, 12]);
-    const still = v2HandLayer(decked, 'off', fight, true)!;
+    const still = v2HandLayer(decked, 'off', fight, 'lantern')!;
     expect([still.lights[0]!.sx - still.layer.x, still.lights[0]!.sy - still.layer.y]).toEqual([30, 20]);
+  });
+
+  it('which light is the hero\'s own: the one that says so, of the kind carried', () => {
+    installFixture();
+    const def = v2HandModels(heroLookOf(heroWith('longsword', 'lantern')).ap).off!;
+    const glint = { ...def.lights[0]!, x: 5, y: 5 };
+    // nothing says `hero`: the first light of the hand that carries the light source
+    expect(v2HeroLights({ ...def, lights: [def.lights[0]!, glint] }, 'lantern')).toEqual([true, false]);
+    // one says so: that one, wherever it stands in the list
+    expect(v2HeroLights({ ...def, lights: [glint, { ...def.lights[0]!, hero: true, kind: 'lantern' }] }, 'lantern')).toEqual([false, true]);
+    // … while the hero carries that kind of light; a hand that carries none has no hero light
+    expect(v2HeroLights({ ...def, lights: [{ ...def.lights[0]!, hero: true, kind: 'lantern' }] }, 'torch')).toEqual([false]);
+    expect(v2HeroLights({ ...def, lights: [{ ...def.lights[0]!, hero: true }] }, null)).toEqual([false]);
+    // through the adapter: a v2 lantern whose only light is a glint leaves the procedural flame where it was
+    const look = heroLookOf(heroWith('longsword', 'lantern'));
+    const procedural = heroView(look, { tMs: 0, light: 100 });
+    expect(procedural.lights.filter((l) => l.hero)).toHaveLength(1);
+    const pack = fixturePack();
+    const vms = new Map(pack.viewmodels);
+    vms.set('lantern', { ...pack.viewmodels.get('lantern')!, lights: [{ ...pack.viewmodels.get('lantern')!.lights[0]!, hero: true, kind: 'torch' }] });
+    setV2Pack({ ...pack, viewmodels: vms });
+    provideV2Images([['viewmodels/lantern/sheet.png', painted('viewmodels/lantern/sheet.png')]]);
+    setArtSet('legacy');
+    const legacyFlame = heroView(look, { tMs: 0, light: 100 }).lights.filter((l) => l.hero);
+    setArtSet('v2');
+    const view = heroView(look, { tMs: 0, light: 100 });
+    expect(view.layers.some((l) => isV2Layer(l) && l.hand === 'off')).toBe(true);
+    expect(view.lights.filter((l) => l.hero)).toEqual(legacyFlame);
+  });
+
+  it('a clip that says `hold` keeps its last frame until the next clip; clips by view animation id take the row\'s timing', () => {
+    const hero = heroWith('longsword', 'lantern');
+    const legacyRaise = heroAnimClip(heroLookOf(hero), 'raise_light')!;
+    expect(legacyRaise).toMatchObject({ anim: 'raise_light', hand: 'off', loop: false });
+    expect(legacyRaise.hold).toBeUndefined();
+    expect(heroAnimClip(heroLookOf(hero), 'somersault')).toBeNull();
+    // the fixture's lantern: `raise_light` is 3 frames at 10 fps, told to hold
+    const pack = fixturePack();
+    const vms = new Map(pack.viewmodels);
+    const lantern = pack.viewmodels.get('lantern')!;
+    vms.set('lantern', { ...lantern, clips: { ...lantern.clips, raise_light: { ...lantern.clips['raise_light']!, hold: true } } });
+    setV2Pack({ ...pack, viewmodels: vms });
+    provideV2Images([['viewmodels/lantern/sheet.png', painted('viewmodels/lantern/sheet.png')], ['viewmodels/longsword/sheet.png', painted('viewmodels/longsword/sheet.png')]]);
+    const look = heroLookOf(hero);
+    const raise = heroAnimClip(look, 'raise_light')!;
+    expect(raise).toMatchObject({ anim: 'raise_light', hand: 'off', ms: 300, impactMs: 0, loop: false, hold: true });
+    // long after its 300 ms it is still on screen, on its last cel
+    expect(clipRuns({ clip: raise, tMs: 5000 })).toBe(true);
+    expect(clipRuns({ clip: { ...raise, hold: false }, tMs: 5000 })).toBe(false);
+    const layer = (tMs: number) => heroView(look, { tMs: 0, light: 100, clip: { clip: raise, tMs } }).layers.find((l) => isV2Layer(l) && l.hand === 'off')!;
+    const idle = heroView(look, { tMs: 0, light: 100 }).layers.find((l) => isV2Layer(l) && l.hand === 'off')!;
+    expect(layer(250).buf).not.toBe(idle.buf);
+    expect(layer(5000).buf).toBe(layer(250).buf);
+    expect(layer(50).buf).not.toBe(layer(250).buf);
+    // a slash by id: the main hand, the row's length and impact (8 frames at 16 fps, impact frame 4)
+    expect(heroAnimClip(look, 'slash')).toMatchObject({ anim: 'slash', hand: 'main', ms: 500, impactMs: 250 });
+    expect(heroAnimClip(look, 'slash')!.hold).toBeUndefined();
+  });
+
+  it('a clip its own arm\'s model has no row for is played by the other hand\'s model when that has one (the sword blocks)', () => {
+    const hero = heroWith('longsword', 'lantern');
+    const legacyBlock = heroAnimClip(heroLookOf(hero), 'block')!;
+    // the procedural block is the off arm's (a shield arm); here that arm holds the lantern
+    expect(legacyBlock.hand).toBe('off');
+    const pack = fixturePack();
+    const vms = new Map(pack.viewmodels);
+    const sword = pack.viewmodels.get('longsword')!;
+    vms.set('longsword', { ...sword, clips: { ...sword.clips, block: { row: 1, frames: 4, fps: 10, loop: false, impactFrame: 2 } } });
+    installFixture();
+    // without a block row anywhere: nobody plays it, the procedural timing stands
+    const plain = heroLookOf(hero);
+    expect(v2ActingHand(v2HandModels(plain.ap), legacyBlock)).toBeNull();
+    expect(heroAnimClip(plain, 'block')).toEqual(legacyBlock);
+    setV2Pack({ ...pack, viewmodels: vms });
+    provideV2Images([['viewmodels/lantern/sheet.png', painted('viewmodels/lantern/sheet.png')], ['viewmodels/longsword/sheet.png', painted('viewmodels/longsword/sheet.png')]]);
+    const look = heroLookOf(hero);
+    const models = v2HandModels(look.ap);
+    expect(v2ActingHand(models, legacyBlock)).toBe('main');
+    expect(v2ActingHand(models, { anim: 'slash', hand: 'main' })).toBe('main');
+    expect(v2ActingHand(models, { anim: 'cast', hand: 'off' })).toBeNull();
+    // the clip takes the sword row's timing, and the sword's cel changes while the lantern keeps to its idle
+    const block = heroAnimClip(look, 'block')!;
+    expect([block.hand, block.ms, block.impactMs]).toEqual(['off', 400, 200]);
+    const idle = heroView(look, { tMs: 0, light: 100 });
+    const guard = heroView(look, { tMs: 0, light: 100, clip: { clip: block, tMs: 210 } });
+    const layer = (v: typeof idle, hand: string) => v.layers.find((l) => isV2Layer(l) && l.hand === hand)!;
+    expect(layer(guard, 'main').buf).not.toBe(layer(idle, 'main').buf);
+    expect(layer(guard, 'off').buf).toBe(layer(idle, 'off').buf);
   });
 });
 

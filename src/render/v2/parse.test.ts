@@ -27,6 +27,9 @@ describe('v2 pack JSON (docs/ASSETS_V2.md §2)', () => {
     expect(parseClip({ row: 0, frames: 6, loop: true }, 'idle')).toEqual({ row: 0, frames: 6, fps: 10, loop: true });
     // an impact frame past the end is the last frame
     expect(parseClip({ row: 0, frames: 3, impactFrame: 9 }, 'x')).toMatchObject({ impactFrame: 2 });
+    // a held one-shot; a loop has no last frame to hold
+    expect(parseClip({ row: 1, frames: 6, fps: 10, hold: true }, 'raise_light')).toEqual({ row: 1, frames: 6, fps: 10, loop: false, hold: true });
+    expect(parseClip({ row: 0, frames: 6, loop: true, hold: true }, 'idle')).toEqual({ row: 0, frames: 6, fps: 10, loop: true });
     expect(parseClip({ row: 0, frames: 0 }, 'x')).toMatch(/frames/);
     expect(parseClip({ row: -1, frames: 2 }, 'x')).toMatch(/row/);
     expect(parseClip({ row: 0, frames: 2, fps: 0 }, 'x')).toMatch(/fps/);
@@ -103,6 +106,9 @@ describe('v2 pack JSON (docs/ASSETS_V2.md §2)', () => {
     const r = parseViewModel(VIEW_JSON, dir, has);
     expect(r.ok && r.value).toMatchObject({ id: 'lantern', hand: 'off', corner: 'bottom-left', file: `${dir}/sheet.png`, emit: `${dir}/sheet.emit.png`, frameW: 60, frameH: 50, offsetX: 4, offsetY: 0 });
     expect(r.ok && r.value.lights).toEqual([{ x: 30, y: 20, color: [1, 179 / 255, 92 / 255], radius: 3, flicker: 0.25 }]);
+    // the hero's own carried light and its kind
+    const own = parseViewModel({ ...VIEW_JSON, lights: [{ ...VIEW_JSON.lights[0], hero: true, kind: 'lantern' }, { x: 1, y: 2, color: '#ffffff', hero: 'yes', kind: 7 }] }, dir, has);
+    expect(own.ok && own.value.lights.map((l) => [l.hero, l.kind])).toEqual([[true, 'lantern'], [undefined, undefined]]);
     const main = parseViewModel({ file: 'sheet.png', hand: 'main', frameW: 8, frameH: 8, clips: { idle: { row: 0, frames: 1 } } }, dir, has);
     expect(main.ok && main.value.corner).toBe('bottom-right');
     expect(parseViewModel({ ...VIEW_JSON, clips: { slash: { row: 0, frames: 2 } } }, dir, has)).toMatchObject({ ok: false, reason: 'needs the clip "idle"' });

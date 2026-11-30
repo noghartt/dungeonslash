@@ -18,6 +18,8 @@ export interface V2Clip {
   loop: boolean;
   /** frame on which the blow lands / the spell leaves (absent: none) */
   impactFrame?: number;
+  /** a one-shot whose last frame stays until the next clip (a view model's `raise_light`) */
+  hold?: boolean;
 }
 
 /** A glow carried by a sprite, in world units from its anchor (+ right on screen, + up). */
@@ -101,6 +103,14 @@ export interface V2ViewLight {
   flicker: number;
   /** where it is on each frame of a clip (the flame moves with the lantern); `x`/`y` where a clip has no track */
   track?: Readonly<Record<string, readonly (readonly [number, number])[]>>;
+  /**
+   * `"hero": true`: this light IS the hero's own carried light (the flame of the lantern held): the scene scales
+   * it by the light meter and puts the hero's flame where it burns. When no light of a model says so, the first
+   * light of the model that carries the hero's light source is taken for it.
+   */
+  hero?: boolean;
+  /** the legacy light source it is (`lantern`, `torch`…): it is the hero's light only while the hero carries that kind */
+  kind?: string;
 }
 
 export type V2Corner = 'bottom-left' | 'bottom-right' | 'bottom-center' | 'top-left' | 'top-right' | 'top-center';

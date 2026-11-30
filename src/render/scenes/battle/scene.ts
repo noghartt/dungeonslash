@@ -40,7 +40,7 @@ import { enemyBlood, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib
 import { HERO_STATUS_AURAS, applyMind, artVersion, drawV2Screen, edgePulse, mindOf, mindSway, sceneLook, type MindMoment } from '../fp/common';
 import { EffectLayer, SPELL_RELEASE_MS, blockEffect, deathEffect, dodgeEffect, healEffect, hitEffect, spellEffect, statusEffect, type EffectSpec, type World } from '../fp/effects';
 import { COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame } from '../fp/frame';
-import { addHeroLight, clipRuns, drawHeroView, heroAction, heroClip, heroLookOf, heroView, viewPoint, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
+import { addHeroLight, clipRuns, drawHeroView, heroAction, heroAnimClip, heroClip, heroLookOf, heroView, viewPoint, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
 import { poolDecal } from '../fp/gore';
 import { standActor } from '../fp/staging';
 import { placeFog, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
@@ -1179,6 +1179,19 @@ export class BattleScene implements Scene, Stage {
 
   // ---- measurements ----------------------------------------------------------------------------------------------
 
+  /**
+   * Play a clip of the hero's hands by its view animation id (`slash`, `raise_light`…), as if it had begun
+   * `agoMs` of fight time ago (tools: stills of a clip at a moment, e.g. a strike on its impact frame). Returns
+   * the clip (its length and impact), or null for an unknown id or without a hero. The fight is not touched.
+   */
+  playHero(anim: string, agoMs = 0): { anim: string; ms: number; impactMs: number; hold: boolean } | null {
+    const clip = this.look ? heroAnimClip(this.look, anim) : null;
+    if (!clip) return null;
+    this.clip = { clip, at: this.clock - Math.max(0, agoMs) };
+    this.dirty = true;
+    return { anim: clip.anim, ms: clip.ms, impactMs: clip.impactMs, hold: clip.hold === true };
+  }
+
   /** The billboards on the stage (debug hook). */
   cast(): { id: string; defId?: string; rank: number; dist: number; lane: number; pose: string; dead: boolean; vanish: number }[] {
     return [...this.actors.values()].map((a) => ({ id: a.id, ...(a.defId ? { defId: a.defId } : {}), rank: a.rank, dist: Math.round(a.dist * 100) / 100, lane: Math.round(a.lane * 100) / 100, pose: a.pose, dead: a.dead, vanish: Math.round(a.vanish) }));
@@ -1230,6 +1243,8 @@ export interface BattleDebug {
   bench(frames?: number): BattlePerf;
   /** the billboards on the stage: who stands where, in which pose (tools) */
   actors(): { id: string; defId?: string; rank: number; dist: number; lane: number; pose: string; dead: boolean; vanish: number }[];
+  /** play a clip of the hero's hands by view animation id, begun `agoMs` ago (stills of a clip at a moment) */
+  playHero(anim: string, agoMs?: number): { anim: string; ms: number; impactMs: number; hold: boolean } | null;
 }
 
 function installDebug(scene: BattleScene): void {
@@ -1250,6 +1265,7 @@ function installDebug(scene: BattleScene): void {
     perf: () => scene.perf(),
     bench: (frames) => scene.bench(frames),
     actors: () => scene.cast(),
+    playHero: (anim, agoMs) => scene.playHero(anim, agoMs),
   };
   (window as unknown as { __dsBattle?: BattleDebug }).__dsBattle = hook;
 }

@@ -205,11 +205,22 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
 * **Backdrop.** Shown where the frame looks at nothing (through an opening, a missing ceiling), unlit and unfogged,
   its middle on the view axis at the horizon row: author it 640×360.
 * **View models.** Today: a burning lantern in the off hand → `lantern` (`"hand": "off"`), a one-handed sword in
-  the main hand → `longsword` (`"hand": "main"`); a hurt or missing hand stays procedural. In a fight the cel hangs
-  from the top of the HUD deck (y 290) instead of the frame's bottom edge. `lights` are in cel pixels; the lantern's
-  first light is the hero's flame. A clip the model lacks: strikes (`slash` / `thrust` / `smash`) stand in for each
-  other, anything else is the idle loop; a `death` without a row lowers the hand out of the frame. The clip's
-  length and `impactFrame` drive the battle timeline.
+  the main hand → `longsword` (`"hand": "main"`); a hurt or missing hand stays procedural.
+  * *Placement:* in a fight the cel hangs from the top of the HUD deck (y 290) instead of the frame's bottom edge —
+    unless the model says `deckLift: false` (frames composed for the whole 640×360 frame, the deck over the
+    sleeves): then it hangs from the frame's bottom in rooms and fights alike.
+  * *Lights* are in cel pixels and ride their `track` (the point on the frame of the clip being shown, else
+    `x` / `y`). The hero's own carried light is the light that says `"hero": true` — while its `kind`, if it names
+    one, is the kind of light source the hero carries; when no light says so, the model's first. The hero's flame
+    (scaled by the light meter) burns there; other lights are plain small lights.
+  * *Clips:* a clip the model lacks: strikes (`slash` / `thrust` / `smash`) stand in for each other, anything else
+    is the idle loop; a clip the procedural hands give to the other arm (a `block` is the off arm's) is played by
+    this model when the other arm's v2 model has no row for it and this one does (the sword blocks while the
+    lantern hangs); a `death` without a row lowers the hand out of the frame. `hold: true`: the last frame stays
+    until the next clip. The row's length and `impactFrame` (0-based) drive the battle timeline — the pack's
+    slash lands at 333 ms, its thrust at 250 ms.
+  * *Stills for review:* in a paused fight, `__dsBattle.playHero('<ViewAnimId>', agoMs)` shows a clip as if begun
+    `agoMs` ago and returns its length and impact.
 * **FX.** `replaces` lists legacy effect ids (`FxId`: keys of `EFFECTS` in `src/render/fp/fx/combat`, e.g. `slash`,
   `pierce`, `blunt`, `pyre`, `bleed`, `burn`): the sheet plays where that effect lands, at its natural size
   (`pxPerUnit`), instead of the procedural billboards and points — or over them with `"over": true`; the procedural

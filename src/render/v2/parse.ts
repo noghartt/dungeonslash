@@ -64,6 +64,8 @@ export function parseClip(raw: unknown, name: string): V2Clip | string {
   const clip: V2Clip = { row, frames, fps, loop: raw['loop'] === true };
   const impact = num(raw['impactFrame']);
   if (impact !== undefined) clip.impactFrame = Math.max(0, Math.min(frames - 1, Math.round(impact)));
+  // a held one-shot (a loop has no last frame to hold)
+  if (raw['hold'] === true && !clip.loop) clip.hold = true;
   return clip;
 }
 
@@ -243,6 +245,9 @@ export function parseViewModel(raw: unknown, dir: string, has: HasFile): Parsed<
     const light: V2ViewLight = { x, y, color, radius: Math.max(0.2, Math.min(8, num(l['radius']) ?? 3)), flicker: Math.max(0, Math.min(1, num(l['flicker']) ?? 0)) };
     const track = parseTrack(l['track']);
     if (track) light.track = track;
+    if (l['hero'] === true) light.hero = true;
+    const kind = str(l['kind']);
+    if (kind) light.kind = kind;
     lights.push(light);
   }
   const def: V2ViewModelDef = { id: str(raw['id']) ?? dir.split('/').pop()!, hand, corner, file: path, frameW, frameH, offsetX: Math.round(num(raw['offsetX']) ?? 0), offsetY: Math.round(num(raw['offsetY']) ?? 0), clips, lights };

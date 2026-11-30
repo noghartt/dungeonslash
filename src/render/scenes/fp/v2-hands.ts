@@ -46,6 +46,25 @@ export function v2HandClip(def: V2ViewModelDef, hand: V2Hand, clip: Pick<HeroCli
   return null;
 }
 
+/**
+ * The hand whose v2 model plays a clip of the hero: the arm the clip names when its model has a row for it —
+ * else, when that arm's model is v2 but has no such row (the lantern arm cannot `block`), the OTHER hand's model
+ * if it has that very row (the sword parries). Null: no v2 hand plays it (both keep to their idle loops).
+ */
+export function v2ActingHand(models: Partial<Record<V2Hand, V2ViewModelDef>>, clip: Pick<HeroClip, 'anim' | 'hand'> | null): V2Hand | null {
+  if (!clip || (clip.hand !== 'main' && clip.hand !== 'off')) return null;
+  const own = clip.hand;
+  const mine = models[own];
+  if (mine && v2HandClip(mine, own, clip)) return own;
+  const other: V2Hand = own === 'main' ? 'off' : 'main';
+  return mine && models[other]?.clips[clip.anim] ? other : null;
+}
+
+/** Does the row hold its last frame until the next clip (`"hold": true`)? */
+export function v2ClipHolds(def: V2ViewModelDef, hand: V2Hand, clip: Pick<HeroClip, 'anim' | 'hand'> | null): boolean {
+  return v2HandClip(def, hand, clip)?.clip.hold === true;
+}
+
 /** Length and impact of a v2 row, as the battle timeline needs them. */
 export function v2ClipTiming(clip: V2Clip): { ms: number; impactMs: number } {
   return { ms: Math.round((clip.frames * 1000) / clip.fps), impactMs: clip.impactFrame === undefined ? 0 : Math.round((clip.impactFrame * 1000) / clip.fps) };
@@ -71,8 +90,22 @@ export function isV2Layer(layer: ViewModelFrame): boolean {
   return mine.has(layer);
 }
 
-/** The layer of a v2 hand for a pose and the lights it carries (screen points); null when its cel is not there. */
-export function v2HandLayer(def: V2ViewModelDef, hand: V2Hand, pose: V2HandPose, isLightSource: boolean): { layer: ViewModelFrame; lights: ViewLight[] } | null {
+/**
+ * Which lights of a model are the hero's own carried light, given the kind of light source this hand carries
+ * burning (`carried`: `lantern`, `torch`…, or null when this hand carries none). A light that says `"hero": true`
+ * is — while its `kind`, if it names one, is the kind carried; when no light of the model says so, its first is.
+ */
+export function v2HeroLights(def: V2ViewModelDef, carried: string | null): boolean[] {
+  if (carried === null) return def.lights.map(() => false);
+  const said = def.lights.some((l) => l.hero === true);
+  return def.lights.map((l, i) => (said ? l.hero === true : i === 0) && (l.kind === undefined || l.kind === carried));
+}
+
+/**
+ * The layer of a v2 hand for a pose and the lights it carries (screen points, each on its track for the cel
+ * shown); null when its cel is not there. `carried`: see `v2HeroLights`.
+ */
+export function v2HandLayer(def: V2ViewModelDef, hand: V2Hand, pose: V2HandPose, carried: string | null): { layer: ViewModelFrame; lights: ViewLight[] } | null {
   const playing = v2HandClip(def, hand, pose.clip?.clip ?? null);
   let name = 'idle';
   let frame = 0;
@@ -97,9 +130,11 @@ export function v2HandLayer(def: V2ViewModelDef, hand: V2Hand, pose: V2HandPose,
     layers.set(key, layer);
     if (layers.size > LAYERS_MAX) layers.delete(layers.keys().next().value!);
   }
-  const lights: ViewLight[] = def.lights.map((l) => {
+  const own = v2HeroLights(def, carried);
+  const lights: ViewLight[] = def.lights.map((l, i) => {
+    // the light rides its track: where the flame is on THIS cel of this clip
     const [lx, ly] = l.track?.[name]?.[frame] ?? [l.x, l.y];
-    return { sx: layer.x + lx, sy: layer.y + ly, color: l.color, radius: l.radius, intensity: 1, flicker: l.flicker, ...(isLightSource ? { hero: true } : {}) };
+    return { sx: layer.x + lx, sy: layer.y + ly, color: l.color, radius: l.radius, intensity: 1, flicker: l.flicker, ...(own[i] ? { hero: true } : {}) };
   });
   return { layer, lights };
 }
