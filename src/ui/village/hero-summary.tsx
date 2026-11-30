@@ -12,7 +12,7 @@ import { heroLook, heroPortraitCanvas } from '../../render/sprites';
 import { totalHp } from '../../sim/body';
 import { computeStats, xpToNext } from '../../sim/stats';
 import type { Hero, VillageState } from '../../sim/types';
-import { Bar, Icon, LinkedText, Panel, Term, Tooltip, hintSuffix } from '../base';
+import { Bar, Icon, LinkedText, Panel, Term, Tooltip, hintSuffix, useIconsVersion } from '../base';
 import { heroConditions, isTimedCondition } from './conditions';
 import { debtRepayText } from './notices';
 // post-MVP hirelings (ADR 0030): the party at a glance, the way into the Company tab
@@ -43,6 +43,7 @@ export function HeroSummary({ hero, village, gore = 'full', permadeath = false }
   const bloodied = Math.max(0, Math.min(1, 1 - hp / maxHp));
   const look = heroLook(hero, { bloodied });
   look.condition.gore = gore;
+  useIconsVersion(); // the portrait's frame is the art set's (assets v2): asked for again when the art changes
   const portrait = heroPortraitCanvas(look, { size: 48, frame: true });
 
   return (

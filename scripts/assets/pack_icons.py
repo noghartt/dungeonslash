@@ -513,6 +513,36 @@ def cmd_pack(args):
     print(f'{len(icons)} icons -> {out}/icons.json')
 
 
+def cmd_small(args):
+    """Render the hand-pixelled 12 px icons (icons_small/small.py) into the 1x directory."""
+    sys.path.insert(0, str(HERE / 'icons_small'))
+    import small
+    ramps = [('stone', 11), ('bone', 8), ('blood', 8), ('rust', 8), ('flesh', 6), ('gold', 8), ('sick', 8), ('violet', 7), ('teal', 8),
+             ('steel', 9), ('night', 10), ('frost', 3), ('ember', 3), ('crimson', 3)]
+    start, at = {}, 0
+    for n, l in ramps:
+        start[n] = at
+        at += l
+    done = []
+    for key, rows in small.ART.items():
+        rows = [r.strip() for r in rows.strip().splitlines()]
+        if len(rows) != 12 or any(len(r) != 12 for r in rows):
+            raise SystemExit(f'{key}: not 12 x 12 ({[len(r) for r in rows]})')
+        a = np.zeros((12, 12, 4), np.uint8)
+        for y, r in enumerate(rows):
+            for x, ch in enumerate(r):
+                c = small.LEGEND[ch]
+                if c:
+                    a[y, x] = (*PAL[start[c[0]] + c[1]].astype(int), 255)
+        f = Path(args.out) / f'{key}.png'
+        f.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(a).save(f)
+        done.append((key.split('/')[1], Image.fromarray(a)))
+    print(f'{len(done)} hand-pixelled icons -> {args.out}')
+    if args.review:
+        contact(done, args.review, scale=8)
+
+
 def cmd_sheet(args):
     src = Path(args.src)
     items = [(f.stem, Image.open(f).convert('RGBA')) for fam in args.families.split(',') for f in sorted((src / fam).glob('*.png'))]
@@ -534,6 +564,10 @@ def main():
     p.add_argument('--out', default='assets/v2')
     p.add_argument('--skip', help='comma-separated families or keys to leave out (they stay legacy)')
     p.set_defaults(fn=cmd_pack)
+    m = sub.add_parser('small')
+    m.add_argument('--out', required=True)
+    m.add_argument('--review')
+    m.set_defaults(fn=cmd_small)
     c = sub.add_parser('sheet')
     c.add_argument('--src', required=True)
     c.add_argument('--families', required=True)
