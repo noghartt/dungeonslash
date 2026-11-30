@@ -397,8 +397,7 @@ def expansion(raw, review):
                         mask = (arr[..., 1] > 80) | (v[..., 1] > 80)
                         sheet.paste(Image.fromarray(np.where(mask[..., None], v, arr)), (f * 64, 0))
                     a = sheet
-                    spec.update(frames=8, fps=6, file=f"water/{id}.png")
-                    (root / "water").mkdir(exist_ok=True)
+                    spec.update(frames=8, fps=6)
                 a.save(root / spec["file"])
                 tex[id] = spec
                 record(
