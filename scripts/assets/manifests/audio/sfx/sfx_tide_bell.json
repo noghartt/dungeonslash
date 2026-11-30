@@ -1,0 +1,84 @@
+{
+ "id": "sfx_tide_bell",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A heavy bronze bell tolling under water, muffled and wobbling.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+ "family": "sting",
+ "gain": 0.895,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/sfx_tide_bell/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -10.8
+  },
+  {
+   "file": "assets/v2/audio/sfx/sfx_tide_bell/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -12.7
+  },
+  {
+   "file": "assets/v2/audio/sfx/sfx_tide_bell/3.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -12.7
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A heavy bronze bell tolling under water, muffled and wobbling. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 2.2,
+   "prompt_influence": 0.6,
+   "request_id": "f3aa9ba8d7313969158ddf870d3d93be",
+   "credits": 24,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "A heavy bronze bell tolling under water, muffled and wobbling. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 2.2,
+   "prompt_influence": 0.6,
+   "request_id": "a0e945fd1261066e646893836e08743d",
+   "credits": 24,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "A heavy bronze bell tolling under water, muffled and wobbling. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 2.2,
+   "prompt_influence": 0.6,
+   "request_id": "f3e898a7556fe3de89363fefff71f4dc",
+   "credits": 24,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "A heavy bronze bell tolling under water, muffled and wobbling. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 2.2,
+   "prompt_influence": 0.6,
+   "request_id": "d00044802179df345d0418e64f569bce",
+   "credits": 24,
+   "status": "rejected: outlier of the set (mean feature distance 2.42 vs kept 1.83)"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 96
+}

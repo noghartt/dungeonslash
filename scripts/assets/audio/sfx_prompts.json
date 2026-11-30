@@ -1,0 +1,521 @@
+{
+ "_doc": "Prompt manifest of the audio-v2 SFX (ElevenLabs eleven_text_to_sound_v3). prompt = text + the style suffix of its `style`. duration in seconds (API minimum 0.5; the post-process trims silence), influence = prompt_influence, loop is always false (the game plays every id as a one-shot), family sets the gain tier in audio.json. takes = how many are generated (the best 3 are kept).",
+ "model_id": "eleven_text_to_sound_v3",
+ "styles": {
+  "sfx": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+  "ui": "Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
+  "voice": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+  "jingle": "Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+  "bell": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech."
+ },
+ "sfx": {
+  "ui_click": {
+   "text": "A single short crisp menu click, a tiny square-wave blip.",
+   "duration": 0.5,
+   "influence": 0.7,
+   "style": "ui",
+   "family": "ui",
+   "takes": 3
+  },
+  "ui_hover": {
+   "text": "A very soft tiny tick for hovering over a menu item, a quiet high blip.",
+   "duration": 0.5,
+   "influence": 0.7,
+   "style": "ui",
+   "family": "ui_soft",
+   "takes": 3
+  },
+  "ui_open": {
+   "text": "A menu window opening: a quick two-note rising chiptune blip, bright and clean.",
+   "duration": 0.6,
+   "influence": 0.7,
+   "style": "ui",
+   "family": "ui",
+   "takes": 3,
+   "note": "re-rolled takes 4-6: takes 1-2 were noise flutters (old prompt asked for a parchment flutter)"
+  },
+  "ui_close": {
+   "text": "A menu window closing: a quick two-note falling chiptune blip, soft and clean.",
+   "duration": 0.6,
+   "influence": 0.7,
+   "style": "ui",
+   "family": "ui",
+   "takes": 3,
+   "note": "re-rolled takes 4-6: takes 1-2 were noisy clicks"
+  },
+  "ui_error": {
+   "text": "An error buzz for a denied action: a low two-note descending square-wave buzz.",
+   "duration": 0.6,
+   "influence": 0.7,
+   "style": "ui",
+   "family": "ui",
+   "takes": 3
+  },
+  "item_pickup": {
+   "text": "Picking up an item: a quick cloth rustle and a small metallic clink.",
+   "duration": 0.6,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "item_drop": {
+   "text": "Dropping an item on a stone floor: a dull thud with a small metal rattle.",
+   "duration": 0.6,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "item_rotate": {
+   "text": "Turning an item over in a backpack: a quick leather scrape and a soft click.",
+   "duration": 0.5,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "item_equip": {
+   "text": "Equipping armour: a leather strap pulled tight and a metal buckle clink.",
+   "duration": 0.8,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "coins": {
+   "text": "A handful of gold coins jingling, bright metallic clinks.",
+   "duration": 0.8,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "purchase": {
+   "text": "A shop purchase: coins dropped on a wooden counter, then a short bright two-note chime.",
+   "duration": 0.9,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "sell": {
+   "text": "Selling an item: coins sliding into a leather pouch, then a short descending chime.",
+   "duration": 0.9,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "door_creak": {
+   "text": "A heavy old wooden dungeon door creaking open slowly on rusty iron hinges, ending with a dull thud.",
+   "duration": 1.6,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "footsteps_stone": {
+   "text": "Two heavy boot footsteps on a stone dungeon floor.",
+   "duration": 0.8,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "torch_ignite": {
+   "text": "A torch bursting into flame: a whoosh of fire catching, with crackles.",
+   "duration": 1.0,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "torch_crackle": {
+   "text": "Torch flames crackling and popping.",
+   "duration": 1.0,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "chest_open": {
+   "text": "An old wooden treasure chest: a rusty latch clacks, then the lid creaks open.",
+   "duration": 1.0,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "trap_spring": {
+   "text": "A hidden spike trap springing: the metallic snap of a spring mechanism and iron spikes shooting out.",
+   "duration": 0.8,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "front",
+   "takes": 4
+  },
+  "curio_search": {
+   "text": "Rummaging through dusty old bones and rags: quick searching scuffles and clatter.",
+   "duration": 1.0,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "swing_light": {
+   "text": "A quick light sword swing: a fast thin whoosh through the air.",
+   "duration": 0.5,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "front",
+   "takes": 4
+  },
+  "swing_heavy": {
+   "text": "A heavy two-handed axe swing: a deep, slow whoosh.",
+   "duration": 0.7,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "front",
+   "takes": 4
+  },
+  "hit_flesh": {
+   "text": "A blade hitting flesh: a wet, meaty slash impact.",
+   "duration": 0.5,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "front",
+   "takes": 4
+  },
+  "hit_armor": {
+   "text": "A sword striking plate armour: a hard metallic clang impact.",
+   "duration": 0.6,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "front",
+   "takes": 4
+  },
+  "hit_bone": {
+   "text": "A mace hitting a skeleton: a dry bone crack impact.",
+   "duration": 0.5,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "front",
+   "takes": 4
+  },
+  "block_shield": {
+   "text": "A weapon blocked by a wooden shield with an iron rim: a heavy thunk.",
+   "duration": 0.6,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "front",
+   "takes": 4
+  },
+  "parry": {
+   "text": "Two swords clashing in a parry: a bright ringing steel clang with a short scrape.",
+   "duration": 0.8,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "front",
+   "takes": 4
+  },
+  "crit_hit": {
+   "text": "A brutal critical hit: a heavy slash impact, a bone crack and a wet splatter.",
+   "duration": 0.8,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "front",
+   "takes": 4
+  },
+  "gunshot": {
+   "text": "An old flintlock pistol gunshot: a sharp crack and boom.",
+   "duration": 0.8,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "front",
+   "takes": 4
+  },
+  "reload": {
+   "text": "Reloading a flintlock pistol: a ramrod scraping in the barrel and the hammer clicking back.",
+   "duration": 0.9,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "blood_splatter": {
+   "text": "Blood splattering onto a stone floor: a wet splash and dripping droplets.",
+   "duration": 0.8,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "front",
+   "takes": 4
+  },
+  "gore_squelch": {
+   "text": "A gory wet squelch of flesh being squeezed and torn.",
+   "duration": 0.8,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "front",
+   "takes": 4
+  },
+  "dismember": {
+   "text": "A limb hacked off: a heavy chop through flesh and bone with wet tearing.",
+   "duration": 1.0,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "front",
+   "takes": 4
+  },
+  "bone_crunch": {
+   "text": "Bones crunching and snapping under a heavy blow.",
+   "duration": 0.8,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "front",
+   "takes": 4
+  },
+  "decapitate": {
+   "text": "A sword swing whoosh, then a wet chop through flesh and bone, then a dull thud on the floor.",
+   "duration": 1.3,
+   "influence": 0.7,
+   "style": "sfx",
+   "family": "front",
+   "takes": 4,
+   "note": "re-rolled takes 5-8: takes 1-4 were one short chop"
+  },
+  "hero_pain": {
+   "text": "A man grunting in pain as he is hit: one short gruff male grunt.",
+   "duration": 0.6,
+   "influence": 0.6,
+   "style": "voice",
+   "family": "voice",
+   "takes": 4
+  },
+  "hero_death": {
+   "text": "A man's dying groan, then his body collapsing to the floor with an armour clatter.",
+   "duration": 1.6,
+   "influence": 0.6,
+   "style": "voice",
+   "family": "voice",
+   "takes": 4
+  },
+  "monster_growl": {
+   "text": "A ghoul's low guttural growl, a monstrous snarl.",
+   "duration": 1.2,
+   "influence": 0.6,
+   "style": "voice",
+   "family": "voice",
+   "takes": 4
+  },
+  "monster_screech": {
+   "text": "A ghastly monster screech: a shrill inhuman shriek.",
+   "duration": 0.9,
+   "influence": 0.6,
+   "style": "voice",
+   "family": "voice",
+   "takes": 4
+  },
+  "skeleton_rattle": {
+   "text": "A skeleton rattling: dry bones clattering and clicking together.",
+   "duration": 0.9,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "voice",
+   "takes": 4
+  },
+  "rat_squeal": {
+   "text": "A giant rat squealing and hissing.",
+   "duration": 0.6,
+   "influence": 0.6,
+   "style": "voice",
+   "family": "voice",
+   "takes": 4
+  },
+  "spell_fire": {
+   "text": "A fire spell: a magical fireball whoosh and a fiery burst.",
+   "duration": 1.2,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "spell",
+   "takes": 4
+  },
+  "spell_frost": {
+   "text": "An ice spell: a crystalline shimmer, a freezing crackle and shattering ice.",
+   "duration": 1.2,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "spell",
+   "takes": 4
+  },
+  "spell_shock": {
+   "text": "A lightning spell: an electric zap and a crackling bolt.",
+   "duration": 1.0,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "spell",
+   "takes": 4
+  },
+  "spell_holy": {
+   "text": "A holy light spell: a radiant shimmering chime with a soft sacred choir swell.",
+   "duration": 1.4,
+   "influence": 0.6,
+   "style": "voice",
+   "family": "spell",
+   "takes": 4
+  },
+  "spell_blood": {
+   "text": "A blood magic spell: a wet pulsing gush of blood and a dark whoosh.",
+   "duration": 1.2,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "spell",
+   "takes": 4
+  },
+  "spell_occult": {
+   "text": "An occult spell: a dark eldritch whispery whoosh over a low ominous rumble.",
+   "duration": 1.4,
+   "influence": 0.6,
+   "style": "voice",
+   "family": "spell",
+   "takes": 4
+  },
+  "heal": {
+   "text": "A healing spell: a soft, warm rising shimmer of chimes.",
+   "duration": 1.0,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "spell",
+   "takes": 4
+  },
+  "buff": {
+   "text": "A power-up blessing: a rising bright magical shimmer.",
+   "duration": 0.9,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "spell",
+   "takes": 4
+  },
+  "debuff": {
+   "text": "A curse taking hold: a descending dark warbling tone, sickly.",
+   "duration": 0.9,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "spell",
+   "takes": 4
+  },
+  "stress_heartbeat": {
+   "text": "Two heavy muffled heartbeats, tense low thumps.",
+   "duration": 0.9,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "spell",
+   "takes": 4
+  },
+  "affliction_sting": {
+   "text": "A horror stinger as a mind breaks: a sudden dissonant shrill cluster of strings and organ.",
+   "duration": 1.4,
+   "influence": 0.6,
+   "style": "jingle",
+   "family": "sting",
+   "takes": 4
+  },
+  "virtue_chime": {
+   "text": "A heroic resolve chime: a bright rising chime with a bell, uplifting.",
+   "duration": 1.3,
+   "influence": 0.6,
+   "style": "jingle",
+   "family": "sting",
+   "takes": 4
+  },
+  "deaths_door": {
+   "text": "A deep church bell tolls once, ringing out over two slow, heavy heartbeats.",
+   "duration": 2.5,
+   "influence": 0.75,
+   "style": "bell",
+   "family": "sting",
+   "takes": 4,
+   "note": "re-rolled takes 5-8: takes 1-4 (two heartbeats, then a bell) had the heartbeats but no bell"
+  },
+  "death_bell": {
+   "text": "A single deep funeral church bell toll with a long decay.",
+   "duration": 3.0,
+   "influence": 0.6,
+   "style": "bell",
+   "family": "sting",
+   "takes": 4
+  },
+  "level_up": {
+   "text": "A level-up jingle: a short rising arpeggio fanfare.",
+   "duration": 1.4,
+   "influence": 0.6,
+   "style": "jingle",
+   "family": "sting",
+   "takes": 4
+  },
+  "boss_roar": {
+   "text": "A huge demonic beast roaring, deep and terrifying.",
+   "duration": 2.0,
+   "influence": 0.6,
+   "style": "voice",
+   "family": "front",
+   "takes": 4
+  },
+  "victory_sting": {
+   "text": "A short victory jingle: a triumphant rising fanfare arpeggio ending on a held major chord.",
+   "duration": 1.6,
+   "influence": 0.6,
+   "style": "jingle",
+   "family": "sting",
+   "takes": 4
+  },
+  "descend": {
+   "text": "Descending deeper into a dungeon: low descending tones over a grinding stone rumble.",
+   "duration": 1.5,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "sting",
+   "takes": 4
+  },
+  "sfx_water_drip": {
+   "text": "A single water drop falling into a puddle in a cave: one plink.",
+   "duration": 0.6,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "sfx_splash_step": {
+   "text": "A footstep splashing into shallow water.",
+   "duration": 0.7,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "foley",
+   "takes": 4
+  },
+  "sfx_eel_lash": {
+   "text": "A giant eel lashing out of water: a wet whip crack and a splash.",
+   "duration": 0.8,
+   "influence": 0.6,
+   "style": "sfx",
+   "family": "voice",
+   "takes": 4
+  },
+  "sfx_drown_gurgle": {
+   "text": "A drowned creature gurgling: a bubbling, throaty gurgle under water.",
+   "duration": 1.0,
+   "influence": 0.6,
+   "style": "voice",
+   "family": "voice",
+   "takes": 4
+  },
+  "sfx_tide_bell": {
+   "text": "A heavy bronze bell tolling under water, muffled and wobbling.",
+   "duration": 2.2,
+   "influence": 0.6,
+   "style": "bell",
+   "family": "sting",
+   "takes": 4
+  }
+ }
+}

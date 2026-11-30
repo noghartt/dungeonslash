@@ -1,0 +1,84 @@
+{
+ "id": "item_rotate",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "Turning an item over in a backpack: a quick leather scrape and a soft click.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "foley",
+ "gain": 0.993,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/item_rotate/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -15.9
+  },
+  {
+   "file": "assets/v2/audio/sfx/item_rotate/2.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -14.5
+  },
+  {
+   "file": "assets/v2/audio/sfx/item_rotate/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -11.5
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "Turning an item over in a backpack: a quick leather scrape and a soft click. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "request_id": "dea5a4d056ab7745f02c8d4255b32f15",
+   "credits": 6,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "Turning an item over in a backpack: a quick leather scrape and a soft click. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "request_id": "432abe57f2349644b099aafef9b1040d",
+   "credits": 6,
+   "status": "rejected: outlier of the set (mean feature distance 1.57 vs kept 1.30)"
+  },
+  {
+   "take": 3,
+   "prompt": "Turning an item over in a backpack: a quick leather scrape and a soft click. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "request_id": "c3da115d28f7e1c40d8ce5d73f460e04",
+   "credits": 6,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "Turning an item over in a backpack: a quick leather scrape and a soft click. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "request_id": "2b8c27bfa67875dd5b3e7bee4e57a84b",
+   "credits": 6,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 24
+}

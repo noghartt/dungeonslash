@@ -1,0 +1,373 @@
+{
+ "id": "title",
+ "class": "music",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs music API",
+ "model": "music_v2_5",
+ "ai_content": "Generated with the ElevenLabs music model (music_v2_5) from a composition plan; looped with an ElevenLabs inpainting pass; edited (splice, crossfades, loudness) by our scripts.",
+ "plan": {
+  "bpm": 72,
+  "key": "D harmonic minor",
+  "meter": "4/4",
+  "loop_from": 1,
+  "chunks": [
+   {
+    "name": "Intro: the bell",
+    "ms": 8000,
+    "styles": [
+     "slow tolling church bell",
+     "low-fi sampled choir 'ahh' pad swelling",
+     "deep pulse-wave organ drone on D",
+     "ominous",
+     "72 BPM",
+     "D harmonic minor"
+    ]
+   },
+   {
+    "name": "Main theme",
+    "ms": 32000,
+    "styles": [
+     "grand pipe-organ melody in square and pulse waves",
+     "the main theme: a slow descending minor-key phrase",
+     "harpsichord-like square-wave arpeggios in sixteenth notes",
+     "triangle wave bass",
+     "noise-channel timpani hits on downbeats",
+     "72 BPM",
+     "D harmonic minor",
+     "grand and ominous"
+    ]
+   },
+   {
+    "name": "Second theme",
+    "ms": 24000,
+    "styles": [
+     "counter-melody on a bright pulse wave",
+     "sampled choir pad",
+     "rising tension",
+     "bell on every bar",
+     "72 BPM"
+    ]
+   },
+   {
+    "name": "Main theme reprise",
+    "ms": 20000,
+    "styles": [
+     "main theme again, fuller",
+     "organ lead doubled at the octave",
+     "harpsichord arpeggios",
+     "grand and ominous",
+     "72 BPM"
+    ]
+   },
+   {
+    "name": "Turnaround",
+    "ms": 6000,
+    "styles": [
+     "short cadence on the dominant chord",
+     "leads back into the main theme",
+     "bell toll",
+     "72 BPM"
+    ]
+   }
+  ]
+ },
+ "composition_plan_sent": {
+  "chunks": [
+   {
+    "text": "[Intro: the bell]",
+    "duration_ms": 8000,
+    "positive_styles": [
+     "16-bit console chiptune video game soundtrack",
+     "retro sound chip: square and pulse wave leads, triangle wave bass, noise channel percussion",
+     "low-fi sampled pipe organ and sampled choir pad like an early 90s console",
+     "gothic horror",
+     "dark and melodic",
+     "minor key",
+     "instrumental",
+     "seamless loop-friendly game music",
+     "slow tolling church bell",
+     "low-fi sampled choir 'ahh' pad swelling",
+     "deep pulse-wave organ drone on D",
+     "ominous",
+     "72 BPM",
+     "D harmonic minor"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Main theme]",
+    "duration_ms": 32000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "grand pipe-organ melody in square and pulse waves",
+     "the main theme: a slow descending minor-key phrase",
+     "harpsichord-like square-wave arpeggios in sixteenth notes",
+     "triangle wave bass",
+     "noise-channel timpani hits on downbeats",
+     "72 BPM",
+     "D harmonic minor",
+     "grand and ominous"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Second theme]",
+    "duration_ms": 24000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "counter-melody on a bright pulse wave",
+     "sampled choir pad",
+     "rising tension",
+     "bell on every bar",
+     "72 BPM"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Main theme reprise]",
+    "duration_ms": 20000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "main theme again, fuller",
+     "organ lead doubled at the octave",
+     "harpsichord arpeggios",
+     "grand and ominous",
+     "72 BPM"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Turnaround]",
+    "duration_ms": 6000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "short cadence on the dominant chord",
+     "leads back into the main theme",
+     "bell toll",
+     "72 BPM"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   }
+  ]
+ },
+ "shipped": {
+  "take": 2,
+  "file": "assets/v2/audio/music/title.ogg",
+  "loopStart": 11.389,
+  "seconds": 91.4635,
+  "loop_seconds": 80.075,
+  "bpm": 71.912,
+  "lufs": -15.99,
+  "true_peak_db": -4.54,
+  "gain": 1.0,
+  "why": "crisper square/pulse-wave harmonics and distinct sections (bell intro, theme, low interlude, full reprise); t1 is denser and more orchestral-sounding",
+  "seam_decoded": {
+   "step": 0.01319,
+   "step_p99": 0.01407,
+   "rms_before_db": -18.44,
+   "rms_after_db": -16.67,
+   "flux_at_seam": 70.23,
+   "flux_p99": 98.53,
+   "flux_median": 15.72
+  }
+ },
+ "takes": [
+  {
+   "take": 1,
+   "seed": 101,
+   "conditioning": null,
+   "song_id": "qAALA5rfOnvZBOBtV9Gz",
+   "request_id": "4bdb30bde1177898878d0df53c152120",
+   "credits": 1238,
+   "seconds": 90.0,
+   "status": "alternate (looped, local only)",
+   "loop_pass": {
+    "request_id": "04e94f7cd9ce5daa27fc081071fbd16d",
+    "credits": 234,
+    "glue_ms": 4995,
+    "kept_ranges_ms": [
+     {
+      "start_ms": 77238,
+      "end_ms": 83238
+     },
+     {
+      "start_ms": 8308,
+      "end_ms": 14308
+     }
+    ],
+    "bpm": 72.067,
+    "beats_body": 90,
+    "glue_beats": 6
+   },
+   "built": {
+    "seconds": 91.2255,
+    "loopStart": 11.308,
+    "loop_seconds": 79.918,
+    "lufs": -16.0,
+    "true_peak_db": -4.96,
+    "gain_db": -4.23,
+    "seam_decoded": {
+     "step": 0.00872,
+     "step_p99": 0.01568,
+     "rms_before_db": -19.22,
+     "rms_after_db": -20.31,
+     "flux_at_seam": 37.27,
+     "flux_p99": 79.74,
+     "flux_median": 24.78
+    }
+   }
+  },
+  {
+   "take": 2,
+   "seed": 202,
+   "conditioning": null,
+   "song_id": "qSgneQTXL9rBdIFxVr5m",
+   "request_id": "d31da31533a86b532f6818ae112daf8d",
+   "credits": 1238,
+   "seconds": 90.0,
+   "status": "shipped",
+   "loop_pass": {
+    "request_id": "68858afb25031aa0cfdac08f6a1ffb93",
+    "credits": 234,
+    "glue_ms": 5006,
+    "kept_ranges_ms": [
+     {
+      "start_ms": 77480,
+      "end_ms": 83480
+     },
+     {
+      "start_ms": 8389,
+      "end_ms": 14389
+     }
+    ],
+    "bpm": 71.912,
+    "beats_body": 90,
+    "glue_beats": 6
+   },
+   "built": {
+    "seconds": 91.4635,
+    "loopStart": 11.389,
+    "loop_seconds": 80.075,
+    "lufs": -15.99,
+    "true_peak_db": -4.54,
+    "gain_db": -4.08,
+    "seam_decoded": {
+     "step": 0.01319,
+     "step_p99": 0.01407,
+     "rms_before_db": -18.44,
+     "rms_after_db": -16.67,
+     "flux_at_seam": 70.23,
+     "flux_p99": 98.53,
+     "flux_median": 15.72
+    }
+   }
+  }
+ ],
+ "processing": {
+  "chain": "loop pass splice (ElevenLabs inpainting: [tail kept] + [glue generated] + [loop start kept]), 240 ms equal-power splice crossfade, 120 ms equal-power seam crossfade baked into the end, gain to -16 LUFS integrated (true peak <= -1 dBTP), Ogg Opus stereo 48 kHz 112 kb/s",
+  "tool": "scripts/assets/audio/loop.py"
+ },
+ "credits_total": 2944
+}

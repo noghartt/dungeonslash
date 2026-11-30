@@ -1,0 +1,564 @@
+{
+ "_doc": "Composition plans of the audio-v2 OST (ElevenLabs music_v2_5). gen_music.py turns each track into a composition_plan: every chunk gets the shared palette (first chunk: all of it, later chunks: the short form) + its own styles; text is only a [section name] (instrumental). `loop_from` = index of the chunk where the loop starts (loopStart lands there after the loop pass). Takes: seed + optional conditioning on the chosen title take (palette coherence).",
+ "model_id": "music_v2_5",
+ "palette": [
+  "16-bit console chiptune video game soundtrack",
+  "retro sound chip: square and pulse wave leads, triangle wave bass, noise channel percussion",
+  "low-fi sampled pipe organ and sampled choir pad like an early 90s console",
+  "gothic horror",
+  "dark and melodic",
+  "minor key",
+  "instrumental",
+  "seamless loop-friendly game music"
+ ],
+ "palette_short": [
+  "16-bit chiptune",
+  "gothic",
+  "sound chip square waves",
+  "low-fi sampled organ and choir",
+  "instrumental"
+ ],
+ "negative": [
+  "vocals",
+  "lyrics",
+  "singing words",
+  "spoken word",
+  "rap",
+  "modern pop",
+  "EDM drop",
+  "dubstep",
+  "trap beat",
+  "lo-fi hip hop",
+  "jazz",
+  "electric guitar",
+  "realistic modern orchestra",
+  "cinematic trailer hits",
+  "happy major key"
+ ],
+ "tracks": {
+  "title": {
+   "bpm": 72,
+   "key": "D harmonic minor",
+   "meter": "4/4",
+   "loop_from": 1,
+   "chunks": [
+    {
+     "name": "Intro: the bell",
+     "ms": 8000,
+     "styles": [
+      "slow tolling church bell",
+      "low-fi sampled choir 'ahh' pad swelling",
+      "deep pulse-wave organ drone on D",
+      "ominous",
+      "72 BPM",
+      "D harmonic minor"
+     ]
+    },
+    {
+     "name": "Main theme",
+     "ms": 32000,
+     "styles": [
+      "grand pipe-organ melody in square and pulse waves",
+      "the main theme: a slow descending minor-key phrase",
+      "harpsichord-like square-wave arpeggios in sixteenth notes",
+      "triangle wave bass",
+      "noise-channel timpani hits on downbeats",
+      "72 BPM",
+      "D harmonic minor",
+      "grand and ominous"
+     ]
+    },
+    {
+     "name": "Second theme",
+     "ms": 24000,
+     "styles": [
+      "counter-melody on a bright pulse wave",
+      "sampled choir pad",
+      "rising tension",
+      "bell on every bar",
+      "72 BPM"
+     ]
+    },
+    {
+     "name": "Main theme reprise",
+     "ms": 20000,
+     "styles": [
+      "main theme again, fuller",
+      "organ lead doubled at the octave",
+      "harpsichord arpeggios",
+      "grand and ominous",
+      "72 BPM"
+     ]
+    },
+    {
+     "name": "Turnaround",
+     "ms": 6000,
+     "styles": [
+      "short cadence on the dominant chord",
+      "leads back into the main theme",
+      "bell toll",
+      "72 BPM"
+     ]
+    }
+   ]
+  },
+  "village": {
+   "bpm": 66,
+   "key": "A minor",
+   "meter": "3/4",
+   "loop_from": 1,
+   "chunks": [
+    {
+     "name": "Night in the hamlet",
+     "ms": 8000,
+     "styles": [
+      "soft plucked harpsichord-like pulse-wave arpeggio",
+      "distant bell",
+      "quiet and tender",
+      "66 BPM",
+      "3/4 waltz time",
+      "A minor"
+     ]
+    },
+    {
+     "name": "Hearth theme",
+     "ms": 32000,
+     "styles": [
+      "melancholic harpsichord melody on a plucky square wave",
+      "soft triangle bass",
+      "gentle sampled choir pad",
+      "music-box glockenspiel counter-line",
+      "restful, sad, a safe place at night",
+      "66 BPM",
+      "3/4 time",
+      "A minor"
+     ]
+    },
+    {
+     "name": "Chapel of ash",
+     "ms": 24000,
+     "styles": [
+      "soft pulse-wave organ chords",
+      "lute-like plucked arpeggios",
+      "restful and sad",
+      "66 BPM",
+      "3/4 time"
+     ]
+    },
+    {
+     "name": "Hearth theme return",
+     "ms": 20000,
+     "styles": [
+      "the harpsichord melody again",
+      "music box",
+      "gentle",
+      "66 BPM",
+      "3/4 time"
+     ]
+    },
+    {
+     "name": "Turnaround",
+     "ms": 6000,
+     "styles": [
+      "soft cadence leading back to the hearth theme",
+      "66 BPM"
+     ]
+    }
+   ]
+  },
+  "dungeon_ossuary": {
+   "bpm": 60,
+   "key": "E phrygian",
+   "meter": "4/4",
+   "loop_from": 1,
+   "chunks": [
+    {
+     "name": "Descent",
+     "ms": 8000,
+     "styles": [
+      "water drips as tiny chip blips",
+      "low triangle-wave drone",
+      "empty space and silence",
+      "bone-dry, no reverb",
+      "60 BPM",
+      "E phrygian",
+      "eerie"
+     ]
+    },
+    {
+     "name": "Bone corridors",
+     "ms": 32000,
+     "styles": [
+      "very sparse arrangement with lots of silence between notes",
+      "sparse xylophone-like bone clicks on short square plucks",
+      "slow low organ pedal notes",
+      "dissonant pulse-wave stabs far apart",
+      "dripping blips",
+      "dry, creeping dread",
+      "60 BPM",
+      "E phrygian"
+     ]
+    },
+    {
+     "name": "Catacomb chant",
+     "ms": 24000,
+     "styles": [
+      "low sampled male choir hum",
+      "single distant bell",
+      "bone clicks",
+      "sparse",
+      "60 BPM"
+     ]
+    },
+    {
+     "name": "Bone corridors return",
+     "ms": 20000,
+     "styles": [
+      "bone-click motif again",
+      "low organ pedal",
+      "dripping blips",
+      "sparse and dry",
+      "60 BPM"
+     ]
+    },
+    {
+     "name": "Turnaround",
+     "ms": 6000,
+     "styles": [
+      "quiet low drone leading back",
+      "60 BPM"
+     ]
+    }
+   ],
+   "negative_extra": [
+    "dense wall of sound",
+    "constant drums",
+    "busy arrangement",
+    "fast arpeggios"
+   ]
+  },
+  "dungeon_cathedral": {
+   "bpm": 64,
+   "key": "C harmonic minor",
+   "meter": "4/4",
+   "loop_from": 1,
+   "chunks": [
+    {
+     "name": "Vespers",
+     "ms": 8000,
+     "styles": [
+      "huge pipe-organ minor chord in pulse waves",
+      "sampled choir swelling",
+      "liturgical dread",
+      "crimson blood cult",
+      "64 BPM",
+      "C harmonic minor"
+     ]
+    },
+    {
+     "name": "Crimson mass",
+     "ms": 32000,
+     "styles": [
+      "liturgical pipe-organ chorale in square and pulse waves",
+      "sampled choir chanting 'ahh' and 'ooh'",
+      "slow processional drum on the noise channel",
+      "tolling bell",
+      "dread, sacred and wrong",
+      "64 BPM",
+      "C harmonic minor"
+     ]
+    },
+    {
+     "name": "Blood rite",
+     "ms": 24000,
+     "styles": [
+      "organ toccata arpeggios in square waves, darker",
+      "low choir drone",
+      "ritual tension",
+      "64 BPM"
+     ]
+    },
+    {
+     "name": "Crimson mass return",
+     "ms": 20000,
+     "styles": [
+      "the organ chorale again with choir",
+      "processional drum",
+      "64 BPM"
+     ]
+    },
+    {
+     "name": "Turnaround",
+     "ms": 6000,
+     "styles": [
+      "organ cadence leading back to the chorale",
+      "64 BPM"
+     ]
+    }
+   ]
+  },
+  "dungeon_abbey": {
+   "bpm": 56,
+   "key": "E minor",
+   "meter": "3/4",
+   "loop_from": 1,
+   "chunks": [
+    {
+     "name": "Sunken bell",
+     "ms": 8000,
+     "styles": [
+      "muffled bell tolling under water",
+      "water drops as chip blips",
+      "low-pass filtered organ drone",
+      "drowned and cold",
+      "56 BPM",
+      "3/4 time",
+      "E minor"
+     ]
+    },
+    {
+     "name": "Drowned processional",
+     "ms": 32000,
+     "styles": [
+      "slow triple-time organ processional in soft pulse waves, low-pass filtered as if under water",
+      "low choir swells",
+      "warbling vibrato chorus like water",
+      "bells under water",
+      "56 BPM",
+      "3/4 time",
+      "E minor"
+     ]
+    },
+    {
+     "name": "Black water",
+     "ms": 24000,
+     "styles": [
+      "deep drone",
+      "bubbling arpeggio",
+      "distant muffled bells",
+      "cold and vast",
+      "56 BPM",
+      "3/4 time"
+     ]
+    },
+    {
+     "name": "Processional return",
+     "ms": 20000,
+     "styles": [
+      "the drowned organ processional again",
+      "low choir",
+      "56 BPM",
+      "3/4 time"
+     ]
+    },
+    {
+     "name": "Turnaround",
+     "ms": 6000,
+     "styles": [
+      "bell under water leading back",
+      "56 BPM"
+     ]
+    }
+   ]
+  },
+  "battle": {
+   "bpm": 140,
+   "key": "D minor",
+   "meter": "4/4",
+   "loop_from": 1,
+   "chunks": [
+    {
+     "name": "Ambush",
+     "ms": 4000,
+     "styles": [
+      "noise-channel drum fill",
+      "organ stab",
+      "urgent",
+      "140 BPM",
+      "D minor",
+      "driving chiptune battle music"
+     ]
+    },
+    {
+     "name": "The pursuit",
+     "ms": 24000,
+     "styles": [
+      "driving chiptune battle theme",
+      "fast pulse-wave organ lead melody",
+      "galloping triangle bass in eighth notes",
+      "noise-channel kick and snare",
+      "harpsichord arpeggios in sixteenth notes",
+      "140 BPM",
+      "D minor"
+     ]
+    },
+    {
+     "name": "Knives out",
+     "ms": 20000,
+     "styles": [
+      "call and response counter-melody",
+      "syncopated organ stabs",
+      "relentless",
+      "140 BPM"
+     ]
+    },
+    {
+     "name": "Countercharge",
+     "ms": 21000,
+     "styles": [
+      "battle theme again an octave higher",
+      "more intense",
+      "140 BPM"
+     ]
+    },
+    {
+     "name": "Turnaround",
+     "ms": 6000,
+     "styles": [
+      "drum fill leading back to the battle theme",
+      "140 BPM"
+     ]
+    }
+   ]
+  },
+  "boss": {
+   "bpm": 156,
+   "key": "C minor",
+   "meter": "4/4",
+   "loop_from": 1,
+   "chunks": [
+    {
+     "name": "The beast wakes",
+     "ms": 5000,
+     "styles": [
+      "massive pipe-organ stab chords",
+      "timpani roll on the noise channel",
+      "156 BPM",
+      "C minor",
+      "heavy chiptune boss battle"
+     ]
+    },
+    {
+     "name": "Onslaught",
+     "ms": 24000,
+     "styles": [
+      "heavy fast chiptune boss battle theme",
+      "pipe-organ stabs on the offbeats",
+      "gritty pulse-wave lead",
+      "double-time noise-channel drums",
+      "choir 'ahh' accents",
+      "156 BPM",
+      "C minor"
+     ]
+    },
+    {
+     "name": "Dread",
+     "ms": 20000,
+     "styles": [
+      "half-time breakdown",
+      "low organ pedal",
+      "bell tolls",
+      "menace",
+      "156 BPM"
+     ]
+    },
+    {
+     "name": "Onslaught return",
+     "ms": 20000,
+     "styles": [
+      "boss theme again, full force",
+      "organ stabs",
+      "156 BPM"
+     ]
+    },
+    {
+     "name": "Turnaround",
+     "ms": 6000,
+     "styles": [
+      "drum fill and organ stab leading back",
+      "156 BPM"
+     ]
+    }
+   ]
+  },
+  "victory": {
+   "bpm": 100,
+   "key": "D minor to D major",
+   "meter": "4/4",
+   "loop_from": 1,
+   "chunks": [
+    {
+     "name": "Fanfare",
+     "ms": 7000,
+     "styles": [
+      "short triumphant chiptune fanfare",
+      "pulse-wave brass",
+      "bell",
+      "ends on a major chord (picardy third)",
+      "100 BPM",
+      "victory jingle"
+     ]
+    },
+    {
+     "name": "Spoils",
+     "ms": 20000,
+     "styles": [
+      "calm and relieved",
+      "harpsichord arpeggios",
+      "soft organ",
+      "gentle",
+      "100 BPM",
+      "D minor"
+     ]
+    },
+    {
+     "name": "Turnaround",
+     "ms": 3000,
+     "styles": [
+      "soft cadence leading back",
+      "100 BPM"
+     ]
+    }
+   ]
+  },
+  "death": {
+   "bpm": 50,
+   "key": "B minor",
+   "meter": "4/4",
+   "loop_from": 1,
+   "chunks": [
+    {
+     "name": "Death toll",
+     "ms": 7000,
+     "styles": [
+      "single funeral bell toll",
+      "descending minor organ phrase",
+      "somber sting",
+      "50 BPM",
+      "B minor"
+     ]
+    },
+    {
+     "name": "Requiem",
+     "ms": 20000,
+     "styles": [
+      "slow and sparse",
+      "sampled choir pad",
+      "low organ",
+      "sorrowful lament",
+      "50 BPM",
+      "B minor"
+     ]
+    },
+    {
+     "name": "Turnaround",
+     "ms": 3000,
+     "styles": [
+      "quiet cadence leading back",
+      "50 BPM"
+     ]
+    }
+   ]
+  }
+ }
+}

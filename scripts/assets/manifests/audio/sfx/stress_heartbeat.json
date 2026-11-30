@@ -1,0 +1,84 @@
+{
+ "id": "stress_heartbeat",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "Two heavy muffled heartbeats, tense low thumps.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "spell",
+ "gain": 0.913,
+ "loop": false,
+ "why": "take 1 has one beat, the id needs two",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/stress_heartbeat/1.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -11.4
+  },
+  {
+   "file": "assets/v2/audio/sfx/stress_heartbeat/2.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -12.8
+  },
+  {
+   "file": "assets/v2/audio/sfx/stress_heartbeat/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -12.4
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "Two heavy muffled heartbeats, tense low thumps. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "bba028147b4d0aa0a24e6eda56c53b70",
+   "credits": 10,
+   "status": "rejected: manual: take 1 has one beat, the id needs two"
+  },
+  {
+   "take": 2,
+   "prompt": "Two heavy muffled heartbeats, tense low thumps. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "2682dd2f30b2cf5466c42593a12938ba",
+   "credits": 10,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "Two heavy muffled heartbeats, tense low thumps. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "e51093c9565b8400667e21182f179205",
+   "credits": 10,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "Two heavy muffled heartbeats, tense low thumps. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "e41439efeb60e240f424d0c1767b8d54",
+   "credits": 10,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 40
+}

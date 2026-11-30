@@ -1,0 +1,84 @@
+{
+ "id": "gunshot",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "An old flintlock pistol gunshot: a sharp crack and boom.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "front",
+ "gain": 1.0,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/gunshot/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -12.3
+  },
+  {
+   "file": "assets/v2/audio/sfx/gunshot/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -14.1
+  },
+  {
+   "file": "assets/v2/audio/sfx/gunshot/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -15.3
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "An old flintlock pistol gunshot: a sharp crack and boom. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.6,
+   "request_id": "f81378665f4118f1358161b58cff504e",
+   "credits": 9,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "An old flintlock pistol gunshot: a sharp crack and boom. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.6,
+   "request_id": "c648fce097af561db21812a160bf407a",
+   "credits": 9,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "An old flintlock pistol gunshot: a sharp crack and boom. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.6,
+   "request_id": "6a67d201145c88eed88442a83a5c29df",
+   "credits": 9,
+   "status": "rejected: outlier of the set (mean feature distance 1.94 vs kept 1.74)"
+  },
+  {
+   "take": 4,
+   "prompt": "An old flintlock pistol gunshot: a sharp crack and boom. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.6,
+   "request_id": "4cbcb364921b2f832c4a651d7e463a05",
+   "credits": 9,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 36
+}

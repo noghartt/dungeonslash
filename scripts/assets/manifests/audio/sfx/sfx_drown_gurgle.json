@@ -1,0 +1,84 @@
+{
+ "id": "sfx_drown_gurgle",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A drowned creature gurgling: a bubbling, throaty gurgle under water.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+ "family": "voice",
+ "gain": 1.0,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/sfx_drown_gurgle/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -12.0
+  },
+  {
+   "file": "assets/v2/audio/sfx/sfx_drown_gurgle/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -13.0
+  },
+  {
+   "file": "assets/v2/audio/sfx/sfx_drown_gurgle/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -14.5
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A drowned creature gurgling: a bubbling, throaty gurgle under water. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "434c4a443899912572f03d8acaab1af3",
+   "credits": 11,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "A drowned creature gurgling: a bubbling, throaty gurgle under water. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "f22ca2973b5ee3cc4cef9ad393958d48",
+   "credits": 11,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "A drowned creature gurgling: a bubbling, throaty gurgle under water. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "a8e87ca43fe796528d0d6bcd2c3b83b9",
+   "credits": 11,
+   "status": "rejected: outlier of the set (mean feature distance 1.76 vs kept 1.44)"
+  },
+  {
+   "take": 4,
+   "prompt": "A drowned creature gurgling: a bubbling, throaty gurgle under water. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "aa58ccf52121d2822f64e11460eccc45",
+   "credits": 11,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 44
+}

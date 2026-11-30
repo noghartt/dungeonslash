@@ -1,0 +1,84 @@
+{
+ "id": "crit_hit",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A brutal critical hit: a heavy slash impact, a bone crack and a wet splatter.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "front",
+ "gain": 1.0,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/crit_hit/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -12.0
+  },
+  {
+   "file": "assets/v2/audio/sfx/crit_hit/2.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -12.5
+  },
+  {
+   "file": "assets/v2/audio/sfx/crit_hit/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -11.9
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A brutal critical hit: a heavy slash impact, a bone crack and a wet splatter. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.6,
+   "request_id": "0aa43f5a1da04a97be9b666fa60c1706",
+   "credits": 9,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "A brutal critical hit: a heavy slash impact, a bone crack and a wet splatter. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.6,
+   "request_id": "2b13f67c24b387f270548fb6b2dde8df",
+   "credits": 9,
+   "status": "rejected: outlier of the set (mean feature distance 1.39 vs kept 1.29)"
+  },
+  {
+   "take": 3,
+   "prompt": "A brutal critical hit: a heavy slash impact, a bone crack and a wet splatter. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.6,
+   "request_id": "8eeba9e5d58a596f5112117df3209ad4",
+   "credits": 9,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "A brutal critical hit: a heavy slash impact, a bone crack and a wet splatter. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.6,
+   "request_id": "33b55f92cb914890d88145a51aaad516",
+   "credits": 9,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 36
+}
