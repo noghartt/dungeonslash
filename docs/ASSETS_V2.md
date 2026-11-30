@@ -443,3 +443,63 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
   image store), starts on its first frame — which is the still — and is freed under the legacy set. Motion that is
   not in the loop is code working ON the palette (a pixel steps along its own ramp, rows of the painting shift by
   whole pixels): `src/render/env/v2/fx.ts`. Gallery: `gallery.html#v2`, entries `scene_*`.
+
+## 6. Audio generation (ElevenLabs; pipeline `scripts/assets/audio`, pack `assets/v2/audio`)
+
+The audio v2 set (generated OST + SFX, the synth stays the per-id fallback) is made with the ElevenLabs API through
+the `elevenlabs` CLI. Every paid call goes through **`scripts/assets/eleven.py run --tag music|sfx --asset <id>
+sfx|music|plan --json '<body>' --out <file>`**: it projects the cost and refuses past the caps of
+`local/assets-v2/eleven-budgets.json`, logs one line per call to `local/assets-v2/eleven-spend.jsonl`, and prints
+the JSON error of any non-2xx answer (429 "2 concurrent requests" is retried by the pipeline, unbilled). SFX answers
+carry a `character-cost` header; music answers do not, so music is logged at the measured **13.75 credits per second
+of requested audio** (composition plans are free); `eleven.py spend` prints the ledger next to the usage API's own
+totals (they agree). Python: `/tmp/ppa-venv/bin/python` (numpy, scipy, soundfile, pyloudnorm, matplotlib); ffmpeg
+from `nix shell nixpkgs#ffmpeg` (found automatically). Raw downloads, alternates, plots and the listening page live in
+`local/assets-v2/audio` and `local/assets-v2/review/audio` (not committed).
+
+**Music** (`music_v2_5`: ~1,240 credits per 90 s take, ~230 per loop pass):
+1. `music_plans.json`: one composition plan per track — a shared palette (16-bit chiptune, square/pulse leads,
+   triangle bass, noise drums, low-fi sampled organ and choir, gothic minor) on the first chunk, the track's own
+   styles, tempo and key per chunk, a shared negative list (vocals, modern genres, real orchestra…). Plans name
+   instruments, modes and hardware eras, never artists, works or games.
+2. `gen_music.py take <track> <n> --seed S` composes a plan (stored for inpainting), PCM 48 kHz.
+   Conditioning a track on the title (`--cond song:start:end:strength`, even `low`) pulled it onto the title's
+   tempo and texture, so the shipped takes are unconditioned; the palette comes from the shared styles.
+3. `analyze.py` (tempo by onset autocorrelation, loudness, spectrogram with the plan's chunk boundaries) and
+   `music_picks.json` (chosen take, looped alternates, why).
+4. `loop.py pass <track> <n>` (paid): the beat grid of the take puts the loop start `a` on the beat nearest the
+   plan's main-section boundary and the loop end `e` a whole number of beats later, before the last ("Turnaround")
+   chunk; body + glue is a multiple of 12 beats (keeps the bar phase for 3/4 and 4/4). One inpainting call
+   `[take e-6 s..e kept] + [glue, generated] + [take a..a+6 s kept]` writes the transition back to the start.
+   `loop.py build` splices it in (the "kept" chunks come back re-synthesised: same spectrum, different phase, up to
+   ±30 ms shift — aligned by log-spectral lag, 240 ms equal-power splice), ends the file in the copy of the loop
+   start, sets `loopStart = a + 3 s`, bakes a 120 ms seam crossfade, normalises to −16 LUFS (true peak ≤ −1 dBTP) and
+   encodes Opus stereo 112 kb/s. The seam is measured on the decoded file and drawn (`work/music/*_seam.png`).
+   Victory and death are a sting followed by a ~22–28 s loop: the file plays the sting once from 0, then loops.
+
+**SFX** (`eleven_text_to_sound_v3`, ~12 credits per second; v2 is deprecated and only needed for `loop: true`):
+1. `sfx_prompts.json`: per id a short concrete prompt, duration (0.5 s UI … 3 s bells), prompt influence, family,
+   and a shared style suffix per kind (`sfx`, `ui`, `voice`, `jingle`, `bell`: "retro 16-bit console … mid-1990s
+   32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech").
+2. `gen_sfx.py [ids] [--start K --takes N]` writes 48 kHz WAV takes (4 per id, 3 for UI).
+3. `process_sfx.py sheet` draws contact sheets per family; `pick_sfx.py` keeps the 3 most mutually consistent takes
+   of each id (feature distance) after the manual decisions of the sheet review (`MANUAL`: re-rolled prompts,
+   excluded takes, the `deaths_door` composite of a heartbeat take and a bell take).
+4. `process_sfx.py build`: mono; lead trimmed to 2 ms before −40 dB re peak; tail trimmed 30 ms after the last
+   window above −50 dB (−60 dB for bells) with a 15–250 ms fade; **grit**: sample-and-hold to 22.05 kHz (no
+   anti-alias filter), one-pole low-pass at 14 kHz, 12-bit quantisation; Opus mono 64 kb/s with the peak at −1 dBFS
+   measured on the decoded file.
+
+**Pack**: `build_pack.py` copies the picks to `assets/v2/audio` (`music/<track>.ogg`, `sfx/<id>/1..3.ogg`), writes
+`audio.json` (music `gain` 1; SFX `gain` per id from the loudest 100 ms of its takes against a family target:
+combat −10, voices −11, spells and stings −13, foley −14, UI −19, hover −23 dB; never above 1) and the provenance
+manifests `scripts/assets/manifests/audio/{music,sfx}/<id>.json` (prompts, model, seeds, request and song ids,
+credits, every take kept or rejected and why, processing). `check_pack.py` checks the pack against the contract
+(ids, files, codec, channels, loudness, peaks, lead-in, seams on the decoded files). `review.py` writes the
+listening page with a WebAudio loop test.
+
+**Regenerate one id**: SFX — edit its entry in `sfx_prompts.json`, `gen_sfx.py <id> --start <next n> --takes 4`,
+`process_sfx.py sheet <id>` and look, `pick_sfx.py <id>` (add a MANUAL note if needed), `process_sfx.py build <id>`,
+`build_pack.py`, `check_pack.py`. Music — edit its plan, `gen_music.py take <track> <next n> --seed <new>`,
+`analyze.py`, `loop.py pass` + `loop.py build`, set the take in `music_picks.json`, `build_pack.py`, `check_pack.py`.
+Swapping to an already looped alternate needs no paid call.
