@@ -111,7 +111,29 @@ async function plate({ w, h, src, id, kind, head, sub, no, chapter, site }) {
   box(margin, y, w - 2 * margin, bottom - y, 'coal');
   const zoom = 1;
   const focusX = { 'company-fight': 0, glossary: 0.85, inventory: 0.56, tactics: 0, gore: 0.12, title: 0 }[id] ?? 0.5;
-  if (!cover && !cta && w > img.width + margin * 2) {
+  if (id === 'bestiary') {
+    // The rank-4 catalog wraps by sprite width, not on a uniform grid. Lift complete
+    // actors (without the tiny catalog IDs) onto a shared baseline in each cell.
+    const specimens = [
+      ['Bone Warden', 284, 250, 214, 292, 1],
+      ['Bleeding Saint', 1338, 229, 190, 313, 1],
+      ['Drowned Monk', 1654, 32, 112, 154, 2],
+      ['Tidebound Abbess', 1684, 281, 222, 261, 1],
+    ];
+    const cols = portrait ? 2 : 4, rows = specimens.length / cols;
+    const cw = (w - margin * 2) / cols, ch = (bottom - y - 8) / rows;
+    // This corner of the catalog is its flat background. Use precisely the same ink
+    // around the lifted sprites so their bounding boxes are invisible.
+    g.drawImage(img, 0, 0, 1, 1, margin, y, cw * cols, ch * rows);
+    specimens.forEach(([name, sx, sy, sw, sh, k], i) => {
+      const left = margin + (i % cols) * cw, top = y + Math.floor(i / cols) * ch;
+      const mid = Math.round(left + cw / 2), baseline = Math.round(top + ch / 2 + 135);
+      if (i % cols) box(left, top + 12, 2, ch - 24, 'stone-700');
+      if (i >= cols) box(left + 12, top, cw - 24, 2, 'stone-700');
+      g.drawImage(img, sx, sy, sw, sh, mid - sw * k / 2, baseline - sh * k, sw * k, sh * k);
+      text(name, mid, baseline + 32, 36, body, 'parchment', 'center', cw - 32);
+    });
+  } else if (!cover && !cta && w > img.width + margin * 2) {
     // Wide feature plates: keep the complete width; cut only the quiet vertical margins.
     box(margin, y, w - margin * 2, bottom - y, 'coal');
     image((w - img.width) / 2, y, img.width, bottom - y, 1, 0.5, id === 'company-fight' ? 0.12 : id === 'gore' ? 0.2 : 0.48);
@@ -141,7 +163,7 @@ async function plate({ w, h, src, id, kind, head, sub, no, chapter, site }) {
   );
   return c.toDataURL();
 }
-export async function compose(browser, base, dir, work, groups) {
+export async function compose(browser, base, dir, work, groups, onlyIds = null) {
   const has = (g) => groups.includes(g);
   const shots = join(dir, 'shots');
   const { page } = await openPage(browser, base, '/?fresh=1');
@@ -169,6 +191,7 @@ export async function compose(browser, base, dir, work, groups) {
         put(join(shots, f.replace('.png', '@2x.png')), u);
       }
     const render = async (group, file, w, h, opts) => {
+      if (onlyIds && !onlyIds.has(opts.id)) return;
       const src = fileData(
         opts.kind === 'cover' ? join(work, 'cover.png') : join(opts.id === 'bestiary' ? work : shots, opts.id + '.png'),
       );
