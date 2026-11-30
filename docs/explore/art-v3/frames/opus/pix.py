@@ -302,7 +302,7 @@ class Canvas:
 BAYER4 = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0 + 1 / 32
 
 
-def _pairs(allowed: np.ndarray):
+def _pairs(allowed: np.ndarray, extra=()):
     """Dither pairs: neighbours inside a ramp (i, i+1), plus close cross-ramp pairs."""
     out = []
     k = 0
@@ -317,10 +317,12 @@ def _pairs(allowed: np.ndarray):
             if allowed[a] and allowed[b] and (a, b) not in out:
                 if np.linalg.norm(PAL_LAB[a] - PAL_LAB[b]) < 9:
                     out.append((a, b))
+    for a, b in extra:
+        out.append((INDEX[a], INDEX[b]))
     return np.array(out)
 
 
-def quantize(lin_rgb, dith, allowed=None, lw=1.0):
+def quantize(lin_rgb, dith, allowed=None, lw=1.0, extra_pairs=()):
     """Return an index image (H, W) into the master palette.
 
     lin_rgb: (H, W, 3) linear rgb at the target grid. dith: (H, W) dither allowance 0..1.
@@ -343,7 +345,7 @@ def quantize(lin_rgb, dith, allowed=None, lw=1.0):
     dd = dith.reshape(-1)
     sel = np.nonzero(dd > 0.02)[0]
     if len(sel):
-        pairs = _pairs(allowed)
+        pairs = _pairs(allowed, extra_pairs)
         A = PAL_LAB[pairs[:, 0]] * w
         B = PAL_LAB[pairs[:, 1]] * w
         AB = B - A
@@ -441,12 +443,12 @@ def to_image(ind, scale=1):
     return im
 
 
-def finish(cv: Canvas, allowed=None, lw=1.0, passes=2, dither_cut=0.25):
+def finish(cv: Canvas, allowed=None, lw=1.0, passes=2, dither_cut=0.25, extra_pairs=()):
     rgb, d, p = cv.down()
     # style rule v3 #5: no ordered dither in surfaces darker than L* 10 (no speckle in the dark)
     Lt = lab_from_lin(np.clip(rgb, 0, 1))[..., 0]
     d = d * smooth(8.0, 12.0, Lt)
-    ind = quantize(rgb, d, allowed, lw)
+    ind = quantize(rgb, d, allowed, lw, extra_pairs)
     ind = cleanup(ind, d, p, passes=passes, dither_cut=dither_cut)
     return ind, d
 

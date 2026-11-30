@@ -11,13 +11,14 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mesh  # noqa: E402
 import pix  # noqa: E402
 from pix import C, smooth  # noqa: E402
 
 OUT = os.path.dirname(os.path.abspath(__file__))
 NAME = '01-vista-gibbet-road'
 
-MOON = (414.0, 92.0, 27.0)  # x, y, r
+MOON = (392.0, 96.0, 27.0)  # x, y, r
 HZ = 222  # crag foot / fog line
 
 
@@ -44,15 +45,15 @@ def glow_field(X, Y):
     return np.clip(1.05 * np.exp(-d / 115.0) + 0.42 * np.exp(-d / 380.0), 0, 1)
 
 
-SKY_RAMP = [(0.0, 'night.1'), (0.18, 'violet.1'), (0.34, 'violet.2'), (0.5, 'blood.3'), (0.64, 'blood.4'),
-            (0.78, 'blood.6'), (0.9, 'blood.7'), (1.0, 'flesh.4')]
+SKY_RAMP = [(0.0, 'night.1'), (0.16, 'violet.1'), (0.3, 'violet.2'), (0.42, 'violet.3'), (0.52, 'blood.3'),
+            (0.64, 'blood.4'), (0.78, 'blood.6'), (0.9, 'blood.7'), (1.0, 'flesh.4')]
 
 
 def sky(cv):
     X, Y = cv.X, cv.Y
     G = glow_field(X, Y)
-    haze = pix.fbm(X / 90.0, Y / 14.0, 4, 5)  # the glow is uneven: lit haze in strata
-    v = G * (0.82 + 0.3 * (haze - 0.5)) + 0.12 * smooth(120, HZ, Y) + 0.2 * np.exp(-np.abs(Y - 192) / 26.0)
+    haze = pix.fbm(X / 160.0, Y / 60.0, 3, 5)  # the glow is a little uneven, calm
+    v = G * (0.86 + 0.12 * (haze - 0.5)) + 0.12 * smooth(120, HZ, Y) + 0.2 * np.exp(-np.abs(Y - 192) / 26.0)
     col = pix.lut(pix.ramp_lin(SKY_RAMP), v)
     cv.put(np.ones_like(X), col, dither=1.0)
     return col, G
@@ -256,9 +257,8 @@ def fog_band(cv, skycol):
     X, Y = cv.X, cv.Y
     n = pix.fbm(X / 30.0, Y / 6.0, 4, 77)
     a = smooth(HZ - 8, HZ - 2, Y + (n - 0.5) * 14) * (1 - smooth(HZ, HZ + 6, Y + (n - 0.5) * 8))
-    a2 = smooth(196, 200, Y + (n - 0.5) * 10) * (1 - smooth(200, 206, Y + (n - 0.5) * 6)) * smooth(0.4, 0.6, n)
-    col = C('night.4') * 0.55 + skycol * 0.55
-    cv.fog(np.round(np.maximum(a * 0.8, a2 * 0.6) * 3) / 3, col, dither=0.3)
+    col = C('night.4') * 0.9 + C('violet.3') * 0.1  # a cool mist at the crag's foot, no red band
+    cv.fog(np.round(a * 0.45 * 3) / 3, col, dither=0.3)
 
 
 def river(cv, skycol):
@@ -387,7 +387,7 @@ def knoll_and_gibbet(cv):
     top = 262 + 30 * smooth(120, 300, X) + 5 * pix.fbm(X / 10.0, 0 * X, 3, 2)
     knoll = smooth(-0.5, 0.5, Y - top) * (X < 300 + 0.0 * X) * (1 - smooth(270, 300, X - (Y - 300) * 0.8))
     n = pix.fbm(X / 6.0, Y / 3.0, 4, 61)
-    cv.put(knoll, pix.lut(pix.ramp_lin(['night.0', 'night.1', 'night.2', 'night.3']), 0.15 + 0.55 * (n - 0.4) + 0.2 * (1 - smooth(262, 320, Y))))
+    cv.put(knoll, pix.lut(pix.ramp_lin(['night.1', 'night.2', 'night.3', 'violet.2']), 0.3 + 0.45 * (n - 0.45) + 0.15 * (1 - smooth(262, 320, Y))))
     cv.put(pix.edge_toward(knoll, 0.8, -1, cv.s, 1.0) * 0.8, C('night.4'))
     # the gibbet: post, arm, brace, chain, cage with a slumped body
     post = [(96, 276), (97, 96), (108, 92), (107, 276)]
@@ -441,7 +441,7 @@ def graves_and_heath(cv):
     top = 312 - 34 * smooth(420, 640, X) + 4 * pix.fbm(X / 9.0, 0 * X, 3, 4)
     slope = smooth(-0.5, 0.5, Y - top) * (X > 400 - (Y - 300) * 0.6)
     n = pix.fbm(X / 6.0, Y / 3.0, 4, 66)
-    cv.put(slope, pix.lut(pix.ramp_lin(['night.0', 'night.1', 'night.2', 'night.3']), 0.25 + 0.5 * (n - 0.4)))
+    cv.put(slope, pix.lut(pix.ramp_lin(['night.1', 'night.2', 'night.3', 'violet.2']), 0.35 + 0.45 * (n - 0.45)))
     stones, crosses = [], []
     for (sx, sy, w, h, lean) in [(452, 304, 10, 16, 0.12), (488, 296, 8, 14, -0.1), (522, 300, 13, 22, 0.16),
                                  (440, 330, 16, 28, -0.08), (556, 312, 9, 14, 0.3), (498, 330, 14, 24, 0.05)]:
@@ -471,30 +471,6 @@ def graves_and_heath(cv):
     rn = pix.fbm(X / 3.0, Y / 2.0, 4, 31)
     v = 0.1 + 0.55 * lam + 0.25 * (rn - 0.5)
     cv.put(rm, pix.lut(pix.ramp_lin(['night.0', 'night.1', 'night.2', 'night.3', 'stone.4', 'flesh.2>stone.5:0.5']), np.round(v * 5) / 5))
-    # heath: bracken patches (rust) and grass blades, dark with lit tips
-    br = smooth(0.5, 0.6, pix.fbm(X / 20.0, Y / 7.0, 4, 70)) * smooth(296, 320, Y)
-    cv.put(br * (1 - rm) * 0.5, C('rust.1'))
-    segs = []
-    r = np.random.default_rng(9)
-    tufts = [(r.uniform(-5, 645), r.uniform(294, 372)) for _ in range(160)]
-    for _ in range(1500):
-        tx_, ty_ = tufts[r.integers(len(tufts))]
-        x = tx_ + r.normal(0, 4)
-        yb = ty_ + r.normal(0, 1.5)
-        tt = np.clip((yb - 286) / 74, 0, 1)
-        if abs(x - (340 - 10 * np.sin(tt * 3.0) - 34 * tt ** 2)) < 3 + 62 * tt ** 1.6 + 2:
-            continue
-        h_ = r.uniform(3, 11) * (0.5 + (yb - 290) / 60)
-        a_ = r.normal(0.1, 0.3)
-        segs.append([(x, yb), (x + np.sin(a_) * h_, yb - np.cos(a_) * h_)])
-    gm = cv.lines(segs, 1.0)
-    cv.put(gm, C('night.1'))
-    tips = []
-    for sg in segs[::4]:
-        (x0, y0), (x1, y1) = sg
-        tips.append([(x1 - (x1 - x0) * 0.3, y1 - (y1 - y0) * 0.3), (x1, y1)])
-    cv.put(cv.lines(tips, 1.0) * 0.85, C('night.3'))
-    cv.fog(smooth(330, 362, Y) * 0.45, C('night.0'))
 
 
 def details(g: pix.Grid, windows):
@@ -509,43 +485,6 @@ def details(g: pix.Grid, windows):
             g.px(x, y + 1, 'gold.4')
     for (x, y) in [(451, 226), (452, 226), (451, 236), (466, 236), (472, 236)]:
         g.px(x, y, 'gold.4')
-    # cathedral lancets glowing red, rose window
-    for (x, y) in [(220, 132), (230, 132), (240, 132), (276, 132), (286, 132), (256, 108), (300, 120), (300, 140),
-                   (330, 120), (334, 140), (342, 116), (342, 136), (296, 98), (338, 104)]:
-        g.px(x, y, 'blood.5'); g.px(x, y + 1, 'blood.4'); g.px(x, y + 2, 'blood.3')
-    for (dx, dy, c) in [(0, 0, 'blood.7'), (-1, 0, 'blood.5'), (1, 0, 'blood.5'), (0, -1, 'blood.5'), (0, 1, 'blood.5'),
-                        (-1, -1, 'blood.3'), (1, 1, 'blood.3'), (1, -1, 'blood.3'), (-1, 1, 'blood.3')]:
-        g.px(315 + dx, 115 + dy, c)
-    # the lantern-bearer on the road, walking toward the gate (hooded cloak, staff, lantern in the right hand)
-    fx, fy = 344, 312
-    fig = ['...kk...',
-           '..kkkk..',
-           '..kkkk..',
-           '..kkkkk.',
-           '.kkkkkk.',
-           '.kkkkkkk',
-           '.kkkkkk.',
-           '.kkkkkk.',
-           'kkkkkkk.',
-           'kkkkkkk.',
-           '.kkkkk..',
-           '.kk.kk..',
-           '.k...k..']
-    g.sprite(fx - 4, fy - 13, fig, {'k': 'night.0'})
-    for (x, y) in [(fx - 1, fy - 13), (fx, fy - 13), (fx + 1, fy - 12), (fx + 2, fy - 9), (fx + 3, fy - 8)]:
-        g.px(x, y, 'violet.3')
-    g.vline(fx - 5, fy - 16, fy, 'rust.2')
-    g.px(fx - 5, fy - 17, 'rust.3')
-    lx, ly = fx + 4, fy - 6
-    g.px(lx, ly - 2, 'night.0'); g.px(lx, ly - 1, 'gold.3'); g.px(lx, ly, 'gold.7'); g.px(lx + 1, ly, 'gold.6')
-    g.px(lx, ly + 1, 'gold.5'); g.px(lx + 1, ly + 1, 'gold.4'); g.px(lx - 1, ly, 'gold.4')
-    for (dx, dy, c) in [(-4, 1, 'rust.3'), (-3, 1, 'rust.4'), (-2, 1, 'rust.4'), (-1, 1, 'rust.5'), (0, 1, 'rust.5'), (1, 1, 'rust.5'),
-                        (2, 1, 'rust.6'), (3, 1, 'rust.6'), (4, 1, 'rust.7'), (5, 1, 'rust.6'), (6, 1, 'rust.5'), (7, 1, 'rust.4'),
-                        (8, 1, 'rust.3'), (1, 2, 'rust.3'), (2, 2, 'rust.4'), (3, 2, 'rust.5'), (4, 2, 'rust.5'), (5, 2, 'rust.4'),
-                        (6, 2, 'rust.3'), (5, 0, 'rust.5'), (6, 0, 'rust.4'), (7, 0, 'rust.3'), (6, -1, 'rust.3'), (2, 3, 'rust.3'),
-                        (3, 3, 'rust.3'), (4, 3, 'rust.3')]:
-        g.px(fx + dx, fy + dy, c)
-    g.px(fx + 3, fy - 7, 'rust.4'); g.px(fx + 3, fy - 5, 'rust.3')  # cloak edge lit by the lantern
     # crows: two over the crag, two on the gibbet arm
     for (x, y) in [(214, 64), (226, 56), (232, 66), (160, 84)]:
         g.px(x - 2, y - 1, 'night.0'); g.px(x - 1, y, 'night.0'); g.px(x, y, 'night.0'); g.px(x + 1, y, 'night.0'); g.px(x + 2, y - 1, 'night.0')
@@ -583,5 +522,352 @@ def main():
     pix.save(g.ind, NAME)
 
 
+# ================================================================================================ v2 (coordinator pass)
+# Three cloud masses lit on the moon side with calm sky between; a gothic mass built in 3-D (mesh.py) cut against
+# the moon on a faceted crag; a foreground of grass tufts and moon-rimmed stones; the road and the lantern-bearer
+# as the focal point of the lower half.
+
+def cloud_masses(cv):
+    X, Y = cv.X, cv.Y
+    mx, my, mr = MOON
+    G = glow_field(X, Y)
+
+    def mass_A(px, py):  # the heavy bank across the top, its underside lifting over the moon
+        edge = 62 - 26 * smooth(120, 420, px) - 14 * np.exp(-((px - mx) / 90.0) ** 2) + 9 * np.sin(px / 47.0 + 1.0)
+        bil = 26 * (pix.fbm(px / 30.0, py / 16.0, 3, 61) - 0.5) + 4 * (pix.fbm(px / 9.0, py / 6.0, 2, 62) - 0.5)
+        return (edge + bil - py) / 14.0
+
+    def mass_B(px, py):  # a long cumulus to the right of the moon, flat-bottomed
+        top = 160 - 30 * np.exp(-((px - 560) / 70.0) ** 2) - 16 * np.exp(-((px - 470) / 40.0) ** 2) \
+            - 18 * (pix.fbm(px / 18.0, 0 * px, 3, 71) - 0.3)
+        base = 168 + 2 * np.sin(px / 30.0)
+        inside_x = smooth(430, 470, px)
+        return np.minimum((py - top) / 8.0, (base - py) / 3.0) * inside_x - (1 - inside_x)
+
+    def mass_C(px, py):  # a low thin band on the left horizon
+        r2 = ((px - 120) / 175.0) ** 2 + ((py - 182) / 11.0) ** 2
+        return 1.0 - r2 + 0.8 * (pix.fbm(px / 22.0, py / 6.0, 3, 81) - 0.5)
+
+    specs = [(mass_A, ['night.1', 'night.2', 'night.3'], 7.0), (mass_B, ['night.2', 'violet.2', 'stone.3'], 6.0)]
+    lit_ramp = pix.ramp_lin([(0.0, 'violet.3'), (0.35, 'blood.4'), (0.65, 'blood.6'), (1.0, 'blood.7')])
+    dx, dy = mx - X, my - Y
+    dl = np.hypot(dx, dy) + 1e-6
+    ux, uy = dx / dl, dy / dl
+    for fn, body, off in specs:
+        D = fn(X, Y)
+        m = smooth(0.0, 0.04, D)
+        Dt = fn(X + ux * off, Y + uy * off)
+        facing = np.clip((D - Dt) * 4.0, 0, 1) * smooth(1.0, 0.15, D)  # a band along the side turned to the moon
+        core = smooth(0.1, 0.9, D)
+        prox = np.clip(1.0 * np.exp(-dl / 170.0) + 0.25 * np.exp(-dl / 400.0), 0, 1)
+        lit = np.round(np.clip(facing * prox * 1.3, 0, 1) * 3) / 3
+        bcol = pix.lut(pix.ramp_lin(body), np.round((0.75 - 0.5 * core - 0.3 * (fn is mass_B) * smooth(150, 168, Y)) * 3) / 3)
+        col = bcol * (1 - lit[..., None]) + pix.lut(lit_ramp, prox) * lit[..., None]
+        # the very edge toward the moon burns hot near it
+        hot = np.clip(facing * 3 - 2.2, 0, 1) * smooth(0.75, 0.92, prox) * (1 - core)
+        col = col * (1 - hot[..., None]) + C('flesh.4') * hot[..., None]
+        # cool moonlit rim on the tops away from the glow
+        Dup = fn(X, Y - 3.0)
+        cool = np.clip((D - Dup) * 3.0, 0, 1) * (1 - prox) * (1 - lit) * (fn is mass_A)
+        col = col * (1 - 0.8 * cool[..., None]) + C('night.5') * (0.8 * cool)[..., None]
+        cv.put(m, col, dither=0.0)
+
+
+def cathedral_mesh():
+    M = mesh.Mesh(yaw_deg=36.0, origin=(0.0, 0.0, 300.0))
+    M.box(-3, 16, -3.5, 3.5, 0, 13, 'wall', top=False)
+    M.gable_roof(-3, 16, -3.5, 3.5, 13, 5.5)
+    for s in (-1, 1):
+        M.box(0, 16, 3.5 if s > 0 else -7, 7 if s > 0 else -3.5, 0, 7, 'wall', top=False)
+        M.lean_to(0, 16, s * 3.5, s * 7, 9.2, 7)
+    for vc in (-5.5, 5.5):
+        M.box(-5, -1, vc - 2, vc + 2, 0, 19, 'wall')
+        M.box(-4.6, -1.4, vc - 1.6, vc + 1.6, 19, 25, 'wall')
+        M.pyramid(-3.0, vc, 2.0, 25, 15, 'spire', sides=8)
+        for du, dv in ((-4.6, -1.6), (-1.4, -1.6), (-4.6, 1.6), (-1.4, 1.6)):
+            M.pyramid(du, vc + dv, 0.5, 25, 4.5, 'spire')
+    M.gable_roof(-3.2, -2.6, -3.5, 3.5, 13, 5.5)
+    for u in (1.5, 4.5, 7.5, 10.5, 13.5, 23.5, 26.5):
+        M.box(u - 0.55, u + 0.55, -8.4, -7.0, 0, 10, 'wall', top=False)
+        M.pyramid(u, -7.7, 0.75, 10, 4.0, 'spire')
+        M.quad([(u - 0.25, -7.2, 9.0), (u - 0.25, -7.2, 10.0), (u - 0.25, -3.5, 12.4), (u - 0.25, -3.5, 11.4)], 'wall', (u + 1, -5, 10))
+        M.quad([(u - 0.25, -7.2, 10.0), (u + 0.25, -7.2, 10.0), (u + 0.25, -3.5, 12.4), (u - 0.25, -3.5, 12.4)], 'roof', (u, -5, 9))
+    M.box(16, 21, -13, 13, 0, 13, 'wall', top=False)
+    M.gable_roof(16, 21, -13, 13, 13, 5.5, along=False)
+    for vv in (-13, 13):
+        for uu in (16, 21):
+            M.box(uu - 0.6, uu + 0.6, vv - 0.6, vv + 0.6, 0, 16, 'wall')
+            M.pyramid(uu, vv, 0.8, 16, 4.5, 'spire')
+    M.box(16.6, 20.4, -1.9, 1.9, 13, 25, 'wall')
+    M.pyramid(18.5, 0, 2.2, 25, 19, 'spire', sides=8)
+    for du, dv in ((16.6, -1.9), (20.4, -1.9), (16.6, 1.9), (20.4, 1.9)):
+        M.pyramid(du, dv, 0.45, 25, 4.0, 'spire')
+    M.box(21, 29, -3.5, 3.5, 0, 13, 'wall', top=False)
+    M.gable_roof(21, 29, -3.5, 3.5, 13, 5.5)
+    for s in (-1, 1):
+        M.box(21, 29, 3.5 if s > 0 else -7, 7 if s > 0 else -3.5, 0, 7, 'wall', top=False)
+        M.lean_to(21, 29, s * 3.5, s * 7, 9.2, 7)
+    M.prism(29, 0, 3.8, 0, 13, 'wall', sides=8)
+    M.pyramid(29, 0, 3.8, 13, 5.5, 'roof', sides=8)
+    M.prism(29.5, 0, 6.6, 0, 7, 'wall', sides=10)
+    return M
+
+
+CATH_BASE = (282.0, 176.0)
+
+
+def crag_v2(cv):
+    """A faceted crag: a steep shadowed cliff on the left, ledges and a road climbing the moonlit right flank."""
+    X, Y = cv.X, cv.Y
+    pts = [(146, 252), (160, 244), (170, 232), (176, 220), (184, 214), (184, 202), (192, 192), (198, 180), (210, 174),
+           (222, 176), (240, 172), (262, 178), (300, 178), (330, 176), (346, 172), (356, 178), (364, 190), (374, 194),
+           (382, 206), (394, 212), (402, 226), (420, 236), (440, 244), (460, 252)]
+    crag = cv.poly(pts)
+    sh, cr = pix.facets(cv, (3.2, 9.0), light=(0.8, -0.4, 0.45), seed=5, tilt=1.3)  # tall cells: cliff faces
+    flank = smooth(240, 400, X)
+    v = 0.12 + 0.5 * sh * (0.35 + 0.65 * flank) - 0.1 * cr + 0.08 * smooth(200, 245, Y)
+    cv.put(crag, pix.lut(pix.ramp_lin(['night.0', 'night.1', 'night.2', 'night.3', 'violet.2']), np.round(np.clip(v, 0, 1) * 5) / 5))
+    # the faces turned to the moon catch a warm edge (vertical clusters, not bands)
+    warm = crag * smooth(0.62, 0.75, sh) * flank * (pix.fbm(X / 2.0, Y / 6.0, 2, 33) > 0.45)
+    cv.put(warm * 0.85, C('blood.3'))
+    cv.put(pix.edge_toward(crag, 1.0, -0.4, cv.s, 1.0) * crag * smooth(300, 360, X), C('blood.5'))
+    cv.put(pix.edge_toward(crag, -0.3, -1, cv.s, 1.0) * crag * (1 - smooth(240, 330, X)), C('night.4'))
+    # a road zig-zagging up the lit flank, a wall with towers along the crest
+    road = cv.lines([[(414, 246), (380, 224), (394, 214), (366, 198), (378, 190), (348, 180)]], 1.2)
+    cv.put(road * crag, C('stone.3'))
+    for (tx, ty, h) in [(205, 178, 10), (226, 176, 8), (358, 182, 9), (380, 200, 7)]:
+        t = cv.rect(tx - 2.5, ty - h, tx + 2.5, ty + 2)
+        cv.put(t, C('night.1'))
+        cv.put(pix.edge_toward(t, 1, -0.4, cv.s, 1.0) * t, C('blood.4'))
+        cv.put(cv.poly([(tx - 3.5, ty - h), (tx, ty - h - 4), (tx + 3.5, ty - h)]), C('night.1'))
+
+
+def cathedral_v2(cv):
+    X, Y = cv.X, cv.Y
+    M = cathedral_mesh()
+    cam = np.array([0.0, 40.0, 0.0])
+    F = 3.55 * 300
+    ref = M.project(np.array([M.W(13, 0, 0)]), F, 0, 0, cam)[0]
+    cx, cy = CATH_BASE[0] - ref[0], CATH_BASE[1] - ref[1]
+    L1 = np.array([0.75, 0.45, 0.25])
+    L1 = L1 / np.linalg.norm(L1)
+    haze = C('violet.2')
+    ramp = pix.ramp_lin(['night.1', 'night.2', 'night.3', 'violet.2', 'stone.3', 'violet.3', 'stone.4'])
+
+    def shade(n, tag):
+        v = 0.12 + 0.72 * max(0.0, float(n @ L1)) + 0.28 * max(0.0, n[1])
+        if tag == 'gable':
+            v -= 0.05
+        return pix.lut(ramp, v) * 0.85 + haze * 0.15
+
+    union, drawn = M.draw(cv, F, cx, cy, shade, cam)
+    # warm rim toward the moon (right and up), cold rim on the left tops
+    cv.put(pix.edge_toward(union, 1.0, -0.5, cv.s, 1.0) * union, C('blood.6'))
+    cv.put(pix.edge_toward(union, -0.6, -1.0, cv.s, 1.0) * union * 0.7, C('violet.4'))
+
+    def P(u, v, y):
+        return M.project(np.array([M.W(u, v, y)]), F, cx, cy, cam)[0]
+
+    windows = []
+    # a few lit lancets on the near aisle and clerestory, the transept rose, the west rose
+    for u, lit in ((3.0, 'blood.5'), (6.0, None), (9.0, 'gold.4'), (12.0, 'blood.5'), (25.0, 'blood.4')):
+        if lit:
+            windows.append((P(u, -7.0, 3.5), lit, 3))
+    for u, lit in ((3.0, None), (6.0, 'blood.4'), (9.0, 'blood.5'), (12.0, None), (14.5, 'blood.4')):
+        if lit:
+            windows.append((P(u, -3.5, 10.5), lit, 2))
+    windows.append((P(18.5, -13.0, 9.0), 'rose', 0))
+    windows.append((P(-3.0, 0.0, 10.0), 'rose_w', 0))
+    return windows
+
+
+def heath_v2(cv):
+    """Foreground: lifted heath with grass in tufts and stones that catch the moon on their tops."""
+    X, Y = cv.X, cv.Y
+    rng = np.random.default_rng(17)
+    t_of = lambda y: np.clip((y - 286) / 74.0, 0, 1)
+    road_c = lambda y: 340 - 10 * np.sin(t_of(y) * 3.0) - 34 * t_of(y) ** 2
+    road_h = lambda y: 3.0 + 70 * t_of(y) ** 1.5
+    # stones: faceted lumps with a lit top rim (warm near the road, cold away)
+    rocks = []
+    for _ in range(26):
+        y = rng.uniform(292, 362)
+        x = rng.uniform(-10, 650)
+        if abs(x - road_c(y)) < road_h(y) + 6:
+            continue
+        s = 3 + 10 * t_of(y) * rng.uniform(0.6, 1.3)
+        pts = []
+        for k in range(10):
+            a = k / 10 * 2 * np.pi
+            rr = s * (1 + 0.25 * np.sin(3 * a + x) + 0.12 * np.cos(5 * a + y))
+            pts.append((x + np.cos(a) * rr * 1.3, y + np.sin(a) * rr * (0.55 if np.sin(a) < 0 else 0.35)))
+        rocks.append(pts)
+    rm = cv.polys(rocks)
+    sh, cr = pix.facets(cv, (4.0, 3.0), light=(0.3, -0.9, 0.4), seed=21, tilt=1.0)
+    cv.put(rm, pix.lut(pix.ramp_lin(['night.0', 'night.1', 'night.2', 'night.3', 'stone.4']), np.round(np.clip(0.15 + 0.6 * sh - 0.1 * cr, 0, 1) * 4) / 4))
+    rimm = pix.edge_toward(rm, 0.2, -1.0, cv.s, 1.0) * rm
+    near_road = np.exp(-np.abs(X - road_c(Y)) / 90.0)
+    cv.put(rimm * near_road, C('blood.4>rust.4:0.5'))
+    cv.put(rimm * (1 - near_road), C('night.5'))
+    # grass tufts: fans of blades from one root, dark, tips caught by the moon
+    segs, tips = [], []
+    patches = [(rng.uniform(-10, 650), rng.uniform(292, 366)) for _ in range(26)]
+    for _ in range(260):
+        if rng.random() < 0.45:  # hug the road edges
+            y = rng.uniform(292, 366)
+            x = road_c(y) + rng.choice([-1, 1]) * (road_h(y) + rng.uniform(-2, 10))
+        else:
+            px_, py_ = patches[rng.integers(len(patches))]
+            x, y = px_ + rng.normal(0, 14), py_ + rng.normal(0, 4)
+        if abs(x - road_c(y)) < road_h(y) - 2:
+            continue
+        n = rng.integers(4, 9)
+        h = (3 + 12 * t_of(y)) * rng.uniform(0.7, 1.3)
+        for j in range(n):
+            a = (j - (n - 1) / 2) * 0.22 + rng.normal(0.05, 0.08)
+            hh = h * rng.uniform(0.6, 1.0)
+            x1, y1 = x + np.sin(a) * hh, y - np.cos(a) * hh
+            xm, ym = x + np.sin(a) * hh * 0.55 + a * 1.5, y - np.cos(a) * hh * 0.55
+            segs.append([(x, y), (xm, ym), (x1, y1)])
+            tips.append([(xm * 0.4 + x1 * 0.6, ym * 0.4 + y1 * 0.6), (x1, y1)])
+    gm = cv.lines(segs, 1.0)
+    cv.put(gm, C('night.1'))
+    tm = cv.lines(tips, 1.0)
+    nr = np.exp(-np.abs(X - road_c(Y)) / 70.0)
+    cv.put(tm * (1 - nr), C('night.4'))
+    cv.put(tm * nr, C('rust.3'))
+
+
+def heath_base_v2(cv):
+    """Lift the near ground out of the crush: night.2-3 heath with broad value variation."""
+    X, Y = cv.X, cv.Y
+    n = pix.fbm(X / 24.0, Y / 8.0, 3, 91)
+    ground = smooth(286, 296, Y + (pix.fbm(X / 10.0, Y, 2, 4) - 0.5) * 8)
+    v = 0.35 + 0.35 * (n - 0.5) - 0.15 * smooth(330, 362, Y)
+    cv.put(ground * 0.0, C('night.2'))  # (base kept from road(); this only documents the intent)
+    return v
+
+
+def road_v2(cv):
+    """The road: lifted, a warm pool round the lantern-bearer, his shadow running toward us."""
+    X, Y = cv.X, cv.Y
+    t = np.clip((Y - 286) / (360 - 286), 0, 1)
+    cxr = 340 - 10 * np.sin(t * 3.0) - 34 * t ** 2
+    half = 3.0 + 70 * t ** 1.5
+    g_n = pix.fbm(X / 14.0, Y / 6.0, 3, 41)
+    ground = smooth(282, 288, Y + (g_n - 0.5) * 5)
+    gcol = pix.lut(pix.ramp_lin(['night.1', 'night.2', 'night.3', 'violet.2']), 0.42 + 0.45 * (g_n - 0.5) + 0.15 * (1 - t) - 0.18 * t ** 2)
+    cv.put(ground, gcol)
+    edge_n = pix.fbm(X / 4.0, Y / 2.0, 3, 8) - 0.5
+    road_m = smooth(1.0, -1.0, np.abs(X - cxr) - half - edge_n * (2 + 6 * t)) * (Y > 286)
+    F1, F2, cid, _, _ = pix.worley((X - cxr) / (2.0 + 9 * t), Y / (1.2 + 5 * t), 5)
+    cob = smooth(0.02, 0.22, F2 - F1) * smooth(0.25, 0.6, t) + (1 - smooth(0.25, 0.6, t)) * 0.7
+    rutx = (X - cxr) / (half + 1e-3)
+    rut = np.exp(-((rutx - 0.36) / 0.1) ** 2) + np.exp(-((rutx + 0.36) / 0.1) ** 2)
+    shade = 1 - np.abs(rutx) ** 3 * 0.5
+    dust = pix.fbm(X / 6.0, Y / 2.0, 3, 77)
+    v = (0.5 + 0.34 * cob * (0.6 + 0.4 * cid) + 0.16 * (dust - 0.5)) * shade - 0.1 * rut + 0.1 * (1 - t)
+    col = pix.lut(pix.ramp_lin(['night.2', 'night.3', 'stone.4', 'stone.5', 'flesh.2>stone.6:0.5', 'flesh.2']), v)
+    cv.put(road_m, col)
+    # the moon behind lights the road's crown: a pale sheen down its middle
+    sheen = road_m * np.exp(-(rutx / 0.25) ** 2) * smooth(0.6, 0.75, dust + 0.2 * (1 - t))
+    cv.put(sheen * 0.7, C('stone.6'))
+    # warm pool round the lantern
+    fx, fy = FIG
+    pool = np.exp(-np.hypot((X - fx - 4) / 22.0, (Y - fy - 2) / 7.0) ** 2)
+    cv.put(road_m * smooth(0.25, 0.6, pool) * 0.85, pix.lut(pix.ramp_lin(['rust.3', 'rust.4', 'rust.6', 'gold.4']), pool))
+    cv.put(ground * (1 - road_m) * smooth(0.3, 0.7, pool) * 0.6, C('rust.2'))
+    # his long shadow toward us (the moon is behind him)
+    sh = cv.poly([(fx - 2, fy), (fx + 2, fy), (fx + 6, fy + 22), (fx - 3, fy + 24)])
+    cv.put(sh * road_m * 0.85, C('night.2'))
+    return cxr
+
+
+FIG = (338.0, 304.0)
+
+
+def figure_v2(g):
+    """The lantern-bearer, 20 px: hood, cloak, staff, lantern held low and to the right (placed on the grid)."""
+    fx, fy = int(FIG[0]), int(FIG[1])
+    rows = ['....kk....',
+            '...kkkk...',
+            '...kkkk...',
+            '...kkkk...',
+            '..kkkkkk..',
+            '..kkkkkkk.',
+            '.kkkkkkkk.',
+            '.kkkkkkkk.',
+            '.kkkkkkk..',
+            '.kkkkkkk..',
+            '.kkkkkkk..',
+            'kkkkkkkk..',
+            'kkkkkkkk..',
+            'kkkkkkkk..',
+            'kkkkkkkk..',
+            '.kkkkkkk..',
+            '.kkkkkk...',
+            '..kk.kk...',
+            '..kk..k...',
+            '..k...k...']
+    g.sprite(fx - 5, fy - 19, rows, {'k': 'night.0'})
+    # rim from the moon behind (top and right edges), warm edge toward the lantern (lower right)
+    for (x, y) in [(fx - 1, fy - 19), (fx, fy - 19), (fx + 1, fy - 18), (fx + 2, fy - 15), (fx + 3, fy - 14), (fx + 3, fy - 12),
+                   (fx - 2, fy - 18), (fx - 3, fy - 15), (fx - 4, fy - 13)]:
+        g.px(x, y, 'blood.5')
+    for (x, y) in [(fx + 2, fy - 9), (fx + 2, fy - 8), (fx + 2, fy - 7), (fx + 2, fy - 6), (fx + 2, fy - 5), (fx + 1, fy - 4)]:
+        g.px(x, y, 'rust.4')
+    g.vline(fx - 6, fy - 23, fy + 1, 'rust.1')  # staff
+    g.px(fx - 6, fy - 24, 'blood.5')
+    g.px(fx - 5, fy - 10, 'night.0'); g.px(fx - 5, fy - 9, 'night.0')  # hand on the staff
+    # the lantern
+    lx, ly = fx + 5, fy - 7
+    g.px(lx, ly - 3, 'night.0'); g.px(lx, ly - 2, 'gold.2'); g.px(lx - 1, ly - 1, 'gold.3'); g.px(lx + 1, ly - 1, 'gold.3')
+    g.px(lx, ly - 1, 'gold.6'); g.px(lx, ly, 'gold.7'); g.px(lx - 1, ly, 'gold.5'); g.px(lx + 1, ly, 'gold.6')
+    g.px(lx, ly + 1, 'gold.6'); g.px(lx - 1, ly + 1, 'gold.4'); g.px(lx + 1, ly + 1, 'gold.4'); g.px(lx, ly + 2, 'gold.2')
+    for (x, y) in [(lx - 2, ly), (lx + 2, ly), (lx, ly - 4)]:
+        g.px(x, y, 'gold.3')
+
+
+def details_v2(g, windows):
+    for (p, kind, h) in windows:
+        x, y = int(round(p[0])), int(round(p[1]))
+        if kind == 'rose':
+            for (dx, dy, c) in [(0, 0, 'gold.5'), (-1, 0, 'blood.5'), (1, 0, 'blood.5'), (0, -1, 'blood.5'), (0, 1, 'blood.5'),
+                                (-1, -1, 'blood.3'), (1, 1, 'blood.3'), (1, -1, 'blood.3'), (-1, 1, 'blood.3')]:
+                g.px(x + dx, y + dy, c)
+        elif kind == 'rose_w':
+            g.px(x, y, 'blood.5'); g.px(x + 1, y, 'blood.4'); g.px(x, y + 1, 'blood.4'); g.px(x + 1, y + 1, 'blood.3')
+        else:
+            for k in range(h):
+                g.px(x, y + k, kind if k == 0 else ('blood.3' if kind.startswith('blood') else 'gold.3'))
+
+
+def main_v2():
+    os.makedirs(os.path.join(OUT, 'thumbs'), exist_ok=True)
+    thumb()
+    cv = pix.Canvas(bg='night.1')
+    skycol, G = sky(cv)
+    moon(cv)
+    cloud_masses(cv)
+    far_land(cv)
+    crag_v2(cv)
+    windows = cathedral_v2(cv)
+    fog_band(cv, skycol)
+    vwin = village(cv)
+    smoke(cv)
+    road_v2(cv)
+    knoll_and_gibbet(cv)
+    dead_tree(cv)
+    graves_and_heath(cv)
+    heath_v2(cv)
+    ind, d = pix.finish(cv, extra_pairs=[('violet.1', 'blood.1'), ('violet.2', 'blood.2'), ('violet.2', 'blood.3'),
+                                         ('violet.3', 'blood.3'), ('violet.3', 'blood.4')])
+    g = pix.Grid(ind)
+    details(g, vwin)
+    details_v2(g, windows)
+    figure_v2(g)
+    pix.save(g.ind, NAME)
+
+
 if __name__ == '__main__':
-    main()
+    main_v2()
