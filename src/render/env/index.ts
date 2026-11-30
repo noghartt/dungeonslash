@@ -73,7 +73,7 @@ export {
 
 export { drawVillage, gravenholdArt, renderVillage, villageHit, villageLayout, type GravenholdRect, type VillageBuilding, type VillageOptions } from './village';
 export { INTERIOR_H, INTERIOR_W, drawInterior, renderInterior } from './interiors';
-export { TITLE_LOGO_AREA, drawTitle, renderTitle } from './title';
+export { TITLE_LOGO_AREA, drawTitle, renderTitle, renderTitleLegacy } from './title';
 
 import type { RoomState } from '../../sim/types';
 import type { PixelBuffer } from '../pixel/buffer';

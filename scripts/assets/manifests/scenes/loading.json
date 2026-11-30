@@ -1,0 +1,43 @@
+{
+ "id": "loading",
+ "class": "scenes",
+ "date": "2026-11-30",
+ "worker": "title-village",
+ "summary": "The loading screen's wall niche: a pointed recess in catacomb masonry, a ledge with a guttered tallow candle (unlit: the scene burns its cellular flame on `marks.wick` and relights the stone with it), three skulls, finger bones and a key. Painted EVENLY LIT, the size of the scene's panel (240x204).",
+ "stills": [
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/loading_niche/niche.png (1024x1024)",
+   "role": "NICHE (used)",
+   "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg"
+   ],
+   "prompt": "$imagegen\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as niche.png (square 1024x1024). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached reference (our own image): style-anchor.jpg = the target mood, materials and pixel look of the game (do not copy its content).\n\nThe image: a WALL NICHE in a catacomb, seen straight on (flat elevation, no perspective tilt), filling the whole square image: a wall of rough old grey-violet stone blocks in running bond; in its centre a deep recess under a POINTED gothic arch with a carved stone moulding and a keystone with a small cut cross; the back of the recess is darker, narrower masonry with a tongue of soot rising up its middle. At the foot of the recess, at about 76 percent of the image height, a thick stone LEDGE slab. Standing in the exact centre of the ledge: one fat TALLOW CANDLE stub, guttered, with long runs of wax down its sides and a pool of wax around its foot - UNLIT: a bare black wick, no flame, no glow (the game draws the flame). Beside it on the ledge three old human SKULLS of different sizes (one left, two right), a few finger bones and a rusted iron key. Old dark red-brown stains under the ledge. The outer 8 percent of the image is plain wall. PIXEL SCALE: drawn on a 256 x 256 pixel grid; every pixel is a crisp 4x4 block.\n\nDark gothic horror dark-fantasy PIXEL ART for a gothic dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. EVEN LIGHT: the whole image is lit evenly and softly from the front so that every part is readable at mid values (the game engine adds the darkness, the candle light and the shadows itself): no baked light pools, no glow, no vignette, no black corners, no strong cast shadows.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n"
+  }
+ ],
+ "cost_usd": 0,
+ "pack": {
+  "size": "240x204",
+  "stills": {
+   "niche": {
+    "src": "codex/loading_niche/niche.png",
+    "crop": "0,40,1024,870",
+    "dither": 0.5,
+    "drop": "teal"
+   }
+  },
+  "marks": {
+   "wick": [
+    [
+     119,
+     139
+    ]
+   ]
+  }
+ },
+ "cleanup": {
+  "cmd": "pack_scenes.py build --raw local/assets-v2/title-village --only loading",
+  "niche": "crop 0,40,1024,870 -> box reduce to 240x204, palette-v2 without teal, dither 0.5"
+ }
+}

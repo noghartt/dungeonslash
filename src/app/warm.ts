@@ -10,6 +10,7 @@ import { relightIndexTable } from '../render/fp/core';
 import { paletteIndexLut, relightTable } from '../render/pixel/relight';
 import { gameFrame } from '../render/scenes/fp/frame';
 import { artWarmSteps, creatureWarmSteps, creaturesOf, dungeonName, heroWarmSteps, placeWarmSteps, splitWarm, type WarmStep } from '../render/scenes/fp/warmup';
+import { loadV2Scenes } from '../render/v2/scenes';
 import { artEpoch, setArtSet } from '../render/v2/store';
 import type { ArtSet } from '../render/v2/types';
 import type { GameState } from '../sim/types';
@@ -31,8 +32,12 @@ export function bootJob(): LoadingJob | null {
         relightTable();
         paletteIndexLut();
       },
+      // assets v2 (ADR 0036): the painted screens come with the boot — first the loading screen's own niche, then
+      // the title, the village, the map's desk and the shops in one batch, so no screen is first shown in the
+      // procedural art and then repainted. Nothing is fetched under the legacy set or without a decoder.
+      wait: () => loadV2Scenes(['loading']),
     },
-    { label: 'Grinding the pigments', run: () => void relightIndexTable() },
+    { label: 'Grinding the pigments', run: () => void relightIndexTable(), wait: () => loadV2Scenes() },
     { label: 'Raising the moon over Gravenhold', run: () => void renderTitle(0) },
     { label: 'Opening your eyes', run: () => void gameFrame() },
   ];

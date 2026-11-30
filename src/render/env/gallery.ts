@@ -1,4 +1,5 @@
-// Gallery entries of the environments (group `env`).
+// Gallery entries of the environments (group `env`): the PROCEDURAL art, whatever the art set (the painted title,
+// village, map desk, niche and interiors of the v2 pack are in group `v2`: ./v2/gallery.ts).
 
 import type { GalleryEntry } from '../pixel/gallery-types';
 import { PixelBuffer } from '../pixel/buffer';
@@ -17,9 +18,9 @@ import { PAL } from '../pixel/palette';
 import { bayer4 } from '../pixel/dither';
 import { EVENT_ART, drawRoomProps, propsForRoom, renderProp, type PropSpec } from './props';
 import type { RoomState } from '../../sim/types';
-import { renderVillage, villageLayout } from './village';
-import { INTERIOR_H, INTERIOR_W, renderInterior } from './interiors';
-import { renderTitle } from './title';
+import { renderVillageLegacy as renderVillage, villageLayoutLegacy as villageLayout } from './village';
+import { INTERIOR_H, INTERIOR_W, renderInteriorLegacy as renderInterior } from './interiors';
+import { renderTitleLegacy as renderTitle } from './title';
 import { createEnemyActor } from '../sprites';
 import type { BossId } from '../../data/ids';
 import { BUILDINGS } from '../../data/ids';

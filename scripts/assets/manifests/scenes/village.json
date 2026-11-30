@@ -1,0 +1,238 @@
+{
+ "id": "village",
+ "class": "scenes",
+ "date": "2026-11-30",
+ "worker": "title-village",
+ "summary": "The village hub: the night street of Gravenhold in flat elevation, the same eight buildings at the same places as the procedural village (gate, surgeon, chapel behind, apothecary, market, scriptorium behind, smithy, vault), repainted. ids.png names every building per pixel (hit areas, focus polygons, hover rim). Its motion is code (src/render/env/v2/village.ts): wavering torches and forge with breathing pools, curling chimney smoke, guttering windows, cloud shadow, mist on the cobbles, shivering puddles, crows.",
+ "stills": [
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/village_a/village.png (1672x941)",
+   "role": "THE STREET (used)",
+   "refs": [
+    "layout.png = a frame of the procedural village (our own code art) at 2x, as the layout to keep",
+    "docs/assets-v2/style-anchor-ossuary.jpg",
+    "local/design-ref/v3/fal-frames/clean/01-vista-gate-road-x4.png (our own earlier study)"
+   ],
+   "prompt": "$imagegen\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as village.png (landscape 16:9, 1920x1080 if the tool allows; otherwise the widest landscape size with the same full composition). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): layout.png = the CURRENT village hub screen of our game, drawn in an older simple style. It is the exact LAYOUT to keep: the same eight buildings, each at the same position, with the same width, height and silhouette, the street at the same height, the moon at the same place. style-anchor.jpg = the target mood, darkness, lighting and pixel look of the new art. world-study.png = an earlier study of the same town (half-timbered houses, slate roofs, the cathedral and the blood moon) for the architecture's flavour only.\n\nThe image: the VILLAGE HUB SCREEN of the game, repainted in the new style: the night street of GRAVENHOLD, a gothic plague-era hamlet under a blood moon, seen in flat side elevation (a street front, like a theatre set; no perspective streets, no camera tilt), pixel art. Keep layout.png's composition exactly and repaint every building with far richer architecture, materials, depth and lighting. The eight buildings, left to right (each must stay a distinct, instantly recognisable silhouette that does not merge with its neighbours; a narrow dark gap or a change of material and height separates them):\n1. far left: the GRAVEDIGGER'S GATE, a heavy stone gatehouse with a tall pointed archway closed by an iron portcullis, darkness and mist beyond it, a torch on each side of the arch, battlements on top and a slim corner turret with a pointed roof at the far left edge.\n2. the SURGEON'S HALL, a tall narrow sooty stone hall with a ribbed glass and iron DOME on its roof glowing amber from inside, tall lit lancet windows, a small door, a hanging sign with a bone saw.\n3. behind and between 2 and 4 (back row): the CHAPEL OF ASH, a steep gable with a round rose window lit dull gold and a very tall thin spire with a cross.\n4. the APOTHECARY, a crooked half-timbered house whose upper storey leans out over the street, a bay shop window full of coloured glass bottles lit from inside, a small door.\n5. centre: THE PALE MARKET, a long low hall with an arcade of four pointed arches, warm lamplight inside, a striped red and bone-white awning above the arches, crates and sacks, a steep tiled roof with a small lit lantern turret.\n6. behind 5 and 7 (back row): the SCRIPTORIUM, a tall square stone tower with a steep pointed roof and several candlelit windows, the tallest building of the right half.\n7. the SMITHY, a squat soot-black stone forge with a great open forge mouth blazing orange-white (the brightest light of the street), an anvil, a tall brick chimney.\n8. far right: THE VAULT, a windowless stone fortress with a massive round iron vault door with a wheel lock, a torch on each side, a crenellated wall and a corner turret with a pointed roof at the far right edge.\nSKY: the top 40 percent is night sky: deep indigo-black with heavy slow clouds, a few stars, and the BLOOD MOON (dark crimson, cratered, with a dim halo) at the upper right, exactly where it is in layout.png. Keep the sky in the upper LEFT quarter of the image plain and dark (a user interface panel covers it).\nGROUND: a wet cobbled street across the whole width at the same height as in layout.png, with dim reflections of the lit windows, a few puddles, low ground mist; the bottom 12 percent of the image is dark foreground cobbles with nothing important (buttons cover it).\nLIGHT: night. The buildings are dark slate, soot and old timber, readable by cold blue-violet moon rim light on their roof edges; warm amber light only from windows, the dome, the torches, the market arcade and the forge, each throwing a small warm pool on the wall and the cobbles around it. Rich materials: rough ashlar, brick, timber framing, slate shingles, iron fittings, hanging signs, gargoyles, a gibbet, crows on the roofs, thin chimney smoke.\nPIXEL SCALE: drawn on a 640 x 360 pixel grid; in a 1920x1080 image every pixel is a crisp 3x3 block.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a gothic dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n"
+  }
+ ],
+ "cost_usd": 0,
+ "pack": {
+  "size": "640x360",
+  "stills": {
+   "base": {
+    "src": "codex/village_a/village.png",
+    "dither": 0.8,
+    "drop": "sick,teal",
+    "shift": 20,
+    "padFix": [
+     [
+      222,
+      18,
+      -34
+     ],
+     [
+      406,
+      26,
+      44
+     ]
+    ]
+   }
+  },
+  "buildings": "village.polygons.json",
+  "lights": {
+   "lights": {
+    "rects": [
+     [
+      0,
+      40,
+      640,
+      246
+     ]
+    ],
+    "never": [
+     [
+      10,
+      204,
+      18,
+      24
+     ],
+     [
+      86,
+      204,
+      18,
+      24
+     ],
+     [
+      518,
+      204,
+      18,
+      22
+     ],
+     [
+      585,
+      204,
+      18,
+      22
+     ],
+     [
+      423,
+      234,
+      44,
+      52
+     ],
+     [
+      208,
+      84,
+      174,
+      48
+     ]
+    ],
+    "max": 120,
+    "minPx": 4,
+    "maxPx": 160
+   }
+  },
+  "marks": {
+   "torch": [
+    [
+     14,
+     207,
+     11,
+     18
+    ],
+    [
+     89,
+     207,
+     11,
+     18
+    ],
+    [
+     521,
+     207,
+     11,
+     17
+    ],
+    [
+     588,
+     207,
+     11,
+     17
+    ]
+   ],
+   "forge": [
+    [
+     425,
+     238,
+     39,
+     40
+    ]
+   ],
+   "lamp": [
+    [
+     281,
+     239,
+     8,
+     8
+    ],
+    [
+     316,
+     239,
+     8,
+     8
+    ],
+    [
+     350,
+     239,
+     8,
+     8
+    ],
+    [
+     383,
+     239,
+     8,
+     8
+    ]
+   ],
+   "smoke": [
+    [
+     354,
+     90,
+     26,
+     37
+    ],
+    [
+     470,
+     88,
+     30,
+     27
+    ]
+   ],
+   "puddles": [
+    [
+     0,
+     288,
+     640,
+     26
+    ]
+   ],
+   "door.gate": [
+    [
+     62,
+     286
+    ]
+   ],
+   "door.surgeon": [
+    [
+     146,
+     286
+    ]
+   ],
+   "door.apothecary": [
+    [
+     245,
+     286
+    ]
+   ],
+   "door.market": [
+    [
+     337,
+     286
+    ]
+   ],
+   "door.smithy": [
+    [
+     445,
+     286
+    ]
+   ],
+   "door.vault": [
+    [
+     560,
+     286
+    ]
+   ],
+   "door.chapel": [
+    [
+     232,
+     140
+    ]
+   ],
+   "door.scriptorium": [
+    [
+     421,
+     150
+    ]
+   ]
+  },
+  "dy": 20
+ },
+ "cleanup": {
+  "cmd": "pack_scenes.py build --raw local/assets-v2/title-village --only village",
+  "still": "box reduce 1672x941 -> 640x360, Oklab nearest on palette-v2 without the sick / teal ramps, ordered dither 0.8",
+  "ids": "village.polygons.json: silhouettes drawn by eye on a 10 px grid, generous toward the sky; the sky (flooded from the top edge through the eroded dark mask) is subtracted so the mask follows the painted roofs; painted back to front",
+  "shift": "the picture is moved down 20 px (the top 20 rows are the sky mirrored, the bottom 20 rows of dark cobbles are lost) so that the hub's hero panel leaves the surgeon's dome and the gate's battlements in view; marks and polygons were measured before the shift (`dy`)"
+ }
+}

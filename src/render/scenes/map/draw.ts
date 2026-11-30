@@ -10,7 +10,7 @@ import { bayer4 } from '../../pixel/dither';
 import { drawText, textWidth } from '../../pixel/font';
 import { parchmentPanel } from '../../pixel/frames';
 import { nineSliceBuffer } from '../../pixel/nine-slice';
-import { INK, PAL } from '../../pixel/palette';
+import { INK, PAL, shiftColor } from '../../pixel/palette';
 import { fbm2, noise3, valueNoise2 } from '../../pixel/prng';
 import type { Chart, ChartEdge, ChartNode } from './model';
 import { glyph } from './glyphs';
@@ -123,20 +123,55 @@ function fog(g: PixelBuffer, chart: Chart, ox: number): void {
 }
 
 /**
+ * The soot of the unseen on a PAINTED sheet (assets v2): the same band as `fog`, but the paper keeps its own
+ * stains and creases under it — every pixel of the sheet steps down its own ramp, two steps where the soot is
+ * thick, by the same ordered dither.
+ */
+function paintedFog(g: PixelBuffer, chart: Chart, ox: number): void {
+  const rows = chart.fogRows.map((f, i) => (f ? i : -1)).filter((i) => i >= 0);
+  if (!rows.length) return;
+  const pitch = chart.rowX.length > 1 ? chart.rowX[1]! - chart.rowX[0]! : 40;
+  const x0 = (chart.rowX[rows[0]!] ?? 0) + ox - Math.round(pitch * 0.6);
+  const x1 = (chart.rowX[rows[rows.length - 1]!] ?? 0) + ox + Math.round(pitch * 0.5);
+  for (let x = Math.max(0, x0); x < Math.min(g.w, x1); x++) {
+    const edge = Math.min(1, (x - x0) / 24, (x1 - x) / 10);
+    for (let y = 0; y < g.h; y++) {
+      const c = g.get(x, y);
+      if (c >>> 24 === 0) continue;
+      const n = fbm2(x / 13, y / 34, 17);
+      const d = edge * (0.55 + n * 0.5);
+      const th = bayer4(x, y);
+      if (d > th + 0.5) g.set(x, y, shiftColor(c, -3));
+      else if (d > th) g.set(x, y, shiftColor(c, -2));
+    }
+  }
+}
+
+/**
  * The static chart: parchment the size of `chart.rect`, stains, fog, inked paths, node sigils, the boss label.
  * Buffer coordinates = stage coordinates − rect origin.
  */
-export function drawChart(chart: Chart, opts: { seed: number; title?: string }): PixelBuffer {
+export function drawChart(chart: Chart, opts: { seed: number; title?: string; paper?: PixelBuffer }): PixelBuffer {
   const { rect } = chart;
   const ox = -rect.x;
   const oy = -rect.y;
-  const g = nineSliceBuffer(parchmentPanel(), rect.w, rect.h);
-  parchment(g, opts.seed);
-  fog(g, chart, ox);
+  // assets v2 (ADR 0036): a painted sheet of vellum the size of the chart (ragged, transparent at its edges) is
+  // the paper when the scene has one; the inks, the sigils and the soot of the unseen are drawn on it all the same
+  const paper = opts.paper && opts.paper.w === rect.w && opts.paper.h === rect.h ? opts.paper : null;
+  const g = paper ? paper.clone() : nineSliceBuffer(parchmentPanel(), rect.w, rect.h);
+  if (paper) paintedFog(g, chart, ox);
+  else {
+    parchment(g, opts.seed);
+    fog(g, chart, ox);
+  }
   // faint column rules, like a ledger turned on its side
   chart.rowX.forEach((x, row) => {
     if (chart.fogRows[row]) return;
-    for (let y = 12; y < rect.h - 12; y++) if ((y + row) % 7 === 0) g.set(x + ox, y, B[4]!);
+    for (let y = 12; y < rect.h - 12; y++) {
+      if ((y + row) % 7 !== 0) continue;
+      if (!paper) g.set(x + ox, y, B[4]!);
+      else if (g.get(x + ox, y) >>> 24 !== 0) g.set(x + ox, y, shiftColor(g.get(x + ox, y), -1));
+    }
   });
   for (const e of chart.edges) if (e.state !== 'walked') drawEdge(g, e, ox, oy);
   for (const e of chart.edges) if (e.state === 'walked') drawEdge(g, e, ox, oy);
