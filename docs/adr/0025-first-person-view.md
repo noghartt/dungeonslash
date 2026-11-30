@@ -1,7 +1,8 @@
 # ADR 0025: First-person view adopted — the fp renderer at the stage's 640×360, adapters between scenes and art
 
 * Status: accepted (supersedes the side-view staging of ADR 0009 and the scene half of ADR 0021 for the dungeon;
-  the sim, the session / timeline / presenter of ADR 0021 and the app shell of ADR 0012 are unchanged)
+  the sim, the session / timeline / presenter of ADR 0021 and the app shell of ADR 0012 are unchanged; amended by
+  ADR 0036: the adapters ask the v2 pack first and fall back to this art per asset)
 * Date: 2026-11-29
 
 ## Context

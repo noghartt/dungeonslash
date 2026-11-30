@@ -1,6 +1,7 @@
 # ADR 0018: Art pipeline of record — one palette, relight on the albedo's own ramp, one staging, contracts per art area
 
-* Status: accepted (implements ADR 0002 and 0009)
+* Status: accepted (implements ADR 0002 and 0009; amended by ADR 0036: three v2 accent ramps join the palette and
+  pre-lit v2 sprites get a softened relight)
 * Date: 2026-11-28
 
 ## Context

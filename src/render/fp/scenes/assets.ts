@@ -273,7 +273,8 @@ export function sceneProp(id: ScenePropId, pxPerUnit: number, tMs = 0, seed = 1)
   if (!env) return dressing(id as DressingId, pxPerUnit, tMs, seed);
   // Props that sway or glint are re-rendered by fp/env per animation frame (its cache holds them). Everything that
   // does not move is kept here, so that churn never evicts a static prop (some cost several ms to repaint).
-  if (PROP_INFO[env].animated && tMs !== 0) return renderProp(env, pxPerUnit, tMs);
+  // (a prop the v2 pack animates moves even where the procedural one stands still)
+  if (tMs !== 0 && (PROP_INFO[env].animated || (v2PropDef(env)?.frames ?? 1) > 1)) return renderProp(env, pxPerUnit, tMs);
   return still.get(`${env}:${pxPerUnit.toFixed(2)}`, () => renderProp(env, pxPerUnit, 0));
 }
 

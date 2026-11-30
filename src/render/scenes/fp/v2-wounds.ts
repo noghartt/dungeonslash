@@ -49,6 +49,8 @@ export function woundKey(marks: readonly WoundMark[], o: WoundOptions): string {
 }
 
 const painted = new WeakMap<FpSprite, Map<string, FpSprite>>();
+/** Painted variants kept per cel (each is a copy of the cel's pixels). */
+const WOUNDS_PER_CEL = 6;
 
 /**
  * `sprite` with the marks painted on its own pixels (never outside its silhouette, never over its emissives).
@@ -122,5 +124,7 @@ export function paintWounds(sprite: FpSprite, marks: readonly WoundMark[], o: Wo
   });
   out = { ...sprite, buf };
   per.set(key, out);
+  // a body's wounds only grow: the few latest states of a cel are all a fight asks for again
+  if (per.size > WOUNDS_PER_CEL) per.delete(per.keys().next().value!);
   return out;
 }

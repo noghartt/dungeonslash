@@ -15,11 +15,11 @@ import { ossuaryTex, v2Fixture } from '../../fp/scenes/assets';
 import { Stage } from '../../fp/scenes/kit';
 import { FP_FOCAL, RANK_DIST } from '../../fp/types';
 import { V2_FLINCH_MS } from '../../v2/clips';
-import { setArtSet } from '../../v2/store';
-import { clearFixture, installFixture } from '../../v2/__fixtures__/pack';
+import { provideV2Images, setArtSet, setV2Pack } from '../../v2/store';
+import { clearFixture, fixturePack, installFixture, painted } from '../../v2/__fixtures__/pack';
 import { PRISTINE, enemyClip, enemyFace, enemyHeight, enemySprite, partAnchor, v2ActorOf, type EnemyBody } from './actors';
 import { artVersion, drawV2Screen, drawV2Sheet, v2ScreenSheet } from './common';
-import { EffectLayer, v2Effect, v2EffectAt } from './effects';
+import { EffectLayer, SPELL_IMPACT_MS, spellEffect, v2Effect, v2EffectAt } from './effects';
 import { GAME_H, GAME_W, GameFrame } from './frame';
 import { drawHeroView, heroClip, heroLookOf, heroView } from './hero';
 import { placeFog, placeMap, stagePlace, type PlaceSpec } from './place';
@@ -359,6 +359,34 @@ describe('v2 effects behind the adapter', () => {
     expect(v2).toEqual({ sprites: 1, points: 0, lights: legacy.lights + 1, v2: 1 });
     setArtSet('legacy');
     expect(run()).toEqual(legacy);
+  });
+
+  it('a spell keeps its procedural gathering and flight; the sheet is its impact', () => {
+    // the fixture's blood burst stands in for `bite`; here it is told to stand in for a spell's impact effect
+    const impact = spellEffect('ember_volley').impact;
+    const pack = fixturePack();
+    const fx = new Map(pack.fx);
+    fx.set('hit_slash', { ...pack.fx.get('hit_slash')!, replaces: [impact] });
+    installFixture();
+    setV2Pack({ ...pack, fx });
+    provideV2Images([['fx/hit_slash/sheet.png', painted('fx/hit_slash/sheet.png')]]);
+    const stageAt = (clock: number): { v2: number; legacy: number } => {
+      const layer = new EffectLayer();
+      layer.add({ id: impact, spell: 'ember_volley', at: { x: 4, y: 3.5, z: 0.5 }, from: { x: 1.7, y: 3.6, z: 0.4 }, t0: 0, seed: 5 });
+      const st = stagePlace(spec, 80, 0);
+      const s0 = st.sprites.length;
+      const p0 = st.points.length;
+      layer.stage(st, clock);
+      const added = st.sprites.slice(s0);
+      return { v2: added.filter((b) => b.sprite.pxPerUnit === 64 && b.sprite.glow).length, legacy: added.filter((b) => !(b.sprite.pxPerUnit === 64 && b.sprite.glow)).length + st.points.length - p0 };
+    };
+    // in flight: only the procedural sequence; landed: the sheet too, the sequence still there
+    const flying = stageAt(SPELL_IMPACT_MS - 150);
+    expect(flying.v2).toBe(0);
+    expect(flying.legacy).toBeGreaterThan(0);
+    const landed = stageAt(SPELL_IMPACT_MS + 40);
+    expect(landed.v2).toBe(1);
+    expect(landed.legacy).toBeGreaterThan(0);
   });
 
   it('screen sheets: the pack fills roles by id; drawn over the frame on the palette', () => {

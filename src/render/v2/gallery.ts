@@ -146,14 +146,16 @@ for (const [dungeon, env] of pack.env) {
     const { w, h } = tex.buf;
     add({
       id: `tex_${dungeon}_${id}`,
-      w: w * 2 + 8,
+      w: w * 3 + 8,
       h: h * 2,
       scale: 2,
-      label: `${w}×${h}${def.emit ? ' · emit' : ''}${def.frames > 1 ? ` · ${def.frames} frames` : ''} · tiled 2×2`,
+      label: `${w}×${h}${def.emit ? ' · emit' : ''}${def.frames > 1 ? ` · ${def.frames} frames` : ''} · alone, and tiled 2×2`,
       draw(ctx) {
-        const buf = backing(w * 2 + 8, h * 2);
+        const buf = backing(w * 3 + 8, h * 2);
         over(buf, tex.buf, 0, 0);
-        for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) over(buf, tex.buf, w + 8 + dx * w - w / 2, dy * h - h / 2);
+        // emissive texels ringed under the single tile
+        if (tex.emissive) over(buf, tex.buf, 0, h, (c, i) => (tex.emissive![i] ? PAL.gold[7]! : c));
+        for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) over(buf, tex.buf, w + 8 + dx * w, dy * h);
         putBuffer(ctx, buf);
       },
     });

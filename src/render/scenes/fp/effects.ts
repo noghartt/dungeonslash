@@ -180,11 +180,13 @@ export class EffectLayer {
       if (!f || t >= (e.spell ? SPELL_ATTACK.durationMs : fxClip(e.id).ms)) continue;
       keep.push(e);
       // assets v2: a drawn sheet of the pack plays where this effect lands (every target of a field), from the
-      // moment it lands, instead of the procedural billboards and points — or over them (`"over": true`). The
-      // effect's own lights stay either way: a spell still lights the walls it passes.
+      // moment it lands, instead of the procedural billboards and points — or over them (`"over": true`). What
+      // travels keeps its procedural self: a spell's sign gathering in the hand and its carrier crossing the
+      // hall, a flying effect's flight — the sheet is their impact. The effect's own lights stay either way.
       const v2 = v2Effect(e.id, 'world', this.gore);
+      const flight = e.spell ? SPELL_ATTACK.impactMs : fxClip(e.id).impactMs;
       if (v2) {
-        const landed = t - (e.spell ? SPELL_ATTACK.impactMs : fxClip(e.id).impactMs);
+        const landed = t - flight;
         for (const at of e.area && e.area.length > 0 ? e.area : [e.at]) {
           const m = v2EffectAt(v2, landed, at, e.seed);
           if (!m) continue;
@@ -192,7 +194,7 @@ export class EffectLayer {
           if (m.light) st.lights.push(m.light);
         }
       }
-      if (!v2 || v2.over) {
+      if (!v2 || v2.over || flight > 0) {
         for (const b of f.billboards) st.sprites.push(b);
         for (const p of f.points) st.points.push(p);
       }

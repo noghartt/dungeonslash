@@ -158,3 +158,49 @@ ember `#e8462a #ff7a36 #ffb35c`, crimson `#9e0f24 #d4182e #ff3a44`). `scripts/as
 
 fal.ai: under $35 for the whole assets-v2 work (ledger + caps in `local/assets-v2/budgets.json`, `fal.py spend`).
 Slice caps: enemies $9, env $4, view models $4, fx $3, tests $1. Codex image generation uses the ChatGPT plan.
+
+## 5. How the runtime reads the pack (ADR 0036; code `src/render/v2`, adapters `src/render/scenes/fp`)
+
+Look at your assets in the engine: `nix develop -c pnpm build`, then `pnpm smoke '/gallery.html#v2'` (every asset
+of the pack, per rank and clip, tiled textures, anchors) and
+`pnpm smoke '/?fresh=1&seed=3&new=1&dungeon=ossuary&room=combat&choice=fight'` (add `&art=legacy` for the other
+set). In the page, `__ds.art()` says which set is drawn, what the pack holds, what is decoded and every problem
+found (`problems`: a file skipped or patched, and why). A unit test fails on any problem of the committed pack.
+
+* **Discovery.** Everything is found by its files; the FOLDER names the asset (`actors/ghoul`, `fx/blood_burst`),
+  an `id` that disagrees is reported. A `<name>.emit.png` beside a sheet is picked up even when the JSON does not
+  name it. A file that is wrong loses only its own asset, which then falls back to the legacy art.
+* **Actors.** A rank without a sheet is drawn by the legacy billboard on its own (ship all four). Cels are trimmed
+  to their ink, so empty margin costs nothing; keep `anchorX/anchorY` constant across frames. The figure must be
+  `heightUnits × 343 / dist` px tall: plates, damage numbers and the engine's wound marks are placed by
+  `heightUnits`. A boss form with its own legacy figure needs its own folder (`vicar_sanguis_beast`). At most two
+  `lights` per actor burn. Poses without a row are made up inside v2 (§2.1); `idle_wounded` (shown under 40 % HP)
+  and `dying_headless` are used when present. Sheets are pre-lit art: the engine eases its relight for them and
+  adds a halo around `.emit.png` pixels.
+* **Wall textures.** A 64×64 wall tile is raised the way the procedural one is: 48 rows of `catacomb_brick` above
+  it, the bottom 16 rows of `catacomb_brick_base` under it (the Ossuary's walls are 1.75–2.3 units tall, the panel
+  repeats above 128 rows). A painted tile is never stacked on procedural stone: without painted `catacomb_brick` /
+  `catacomb_brick_base` it repeats itself. A wall that is **not** 64×64 (a 64×128 panel) is used whole, its bottom
+  row on the floor. Painted tiles are not weathered by the engine (`aged`): their values are yours. The niche's
+  candle light sits at the lowest row of `skull_niche.emit.png`.
+* **Props.** `pxPerUnit` is the truth for size (`frameW / pxPerUnit` world units); `anchorX/anchorY` is the floor
+  point, wall mount or hanging point, as for the legacy prop. `lights` say where the prop burns and like which
+  legacy fire; omit the field to inherit the legacy prop's lights, `[]` for none. When the light band puts a
+  fixture out, the first frame is shown with its emissive pixels removed — paint the wick / bracket under the flame.
+* **Backdrop.** Shown where the frame looks at nothing (through an opening, a missing ceiling), unlit and unfogged,
+  its middle on the view axis at the horizon row: author it 640×360.
+* **View models.** Today: a burning lantern in the off hand → `lantern` (`"hand": "off"`), a one-handed sword in
+  the main hand → `longsword` (`"hand": "main"`); a hurt or missing hand stays procedural. In a fight the cel hangs
+  from the top of the HUD deck (y 290) instead of the frame's bottom edge. `lights` are in cel pixels; the lantern's
+  first light is the hero's flame. A clip the model lacks: strikes (`slash` / `thrust` / `smash`) stand in for each
+  other, anything else is the idle loop; a `death` without a row lowers the hand out of the frame. The clip's
+  length and `impactFrame` drive the battle timeline.
+* **FX.** `replaces` lists legacy effect ids (`FxId`: keys of `EFFECTS` in `src/render/fp/fx/combat`, e.g. `slash`,
+  `pierce`, `blunt`, `pyre`, `bleed`, `burn`): the sheet plays where that effect lands, at its natural size
+  (`pxPerUnit`), instead of the procedural billboards and points — or over them with `"over": true`; the procedural
+  effect's lights are kept. A spell (its sign gathering in the hand, its carrier crossing the hall) and a flying
+  effect keep their procedural flight: the sheet is added at the impact. `add` / `emissive` sheets are unlit, halo, and cast a brief light of their own colour.
+  `"gore": true` (default for ids containing `blood` / `gore`): never played with the gore setting off.
+  Screen-space sheets (`"space": "screen"`, 640×360 or centred by anchor) take a role by id or by `screen:<role>`
+  in `replaces`: `vignette`, `darkness` (light ≤ 25), `madness` (stress ≥ 100 or afflicted), `low_hp` (< 35 % HP),
+  `deaths_door`, `hurt`, `heal`.
