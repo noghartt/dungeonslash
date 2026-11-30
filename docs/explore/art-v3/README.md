@@ -7,7 +7,8 @@ Brief and references: `local/design-ref/v3/` (local, uncommitted: the references
 | Report | Lead angle | Model |
 |---|---|---|
 | [astra-technical.md](astra-technical.md) | measurements, Mournfall teardown, renderer options with costs, asset pipeline mechanics; proof: [astra/aperture.png](astra/aperture.png) (our renderer opening onto the causeway matte) | GPT-6.2 Astra (high) |
-| [opus-art-direction.md](opus-art-direction.md) | value / composition deconstruction, gap analysis, catalogue of hero views per dungeon, originality, style rules v3 draft; [opus/hero-value-plans.png](opus/hero-value-plans.png), [opus/ours-notan.png](opus/ours-notan.png) | Opus 5.5 (xhigh), standing in for Fable 5.2 (account rate-limited) |
+| [opus-art-direction.md](opus-art-direction.md) | value / composition deconstruction, gap analysis, catalogue of hero views per dungeon, originality, style rules v3 draft; [opus/hero-value-plans.png](opus/hero-value-plans.png), [opus/ours-notan.png](opus/ours-notan.png) | Opus 5.5 (xhigh) |
+| [fable-art-direction.md](fable-art-direction.md) | independent third study (seven laws, places modelled on real sites, the sexton identity, v3 deltas, slice "The Descent"), then §9: a second opinion on the two above and rulings on every open decision; [fable/value-plans.png](fable/value-plans.png) | Fable 5.2 (high) |
 
 ## Where both agree
 
@@ -39,3 +40,15 @@ Brief and references: `local/design-ref/v3/` (local, uncommitted: the references
 | Value metric | display luma per plane (near ≤ 24, far 28–80) | CIE L\* over the stage (median 12–22, ≤ 15 % near-black, `stone[0]` ≤ 5 %) |
 
 Also flagged (Opus): the hero's tricorn (Bloodborne) and the zealot's capirote (Blasphemous) are borrowed silhouettes.
+
+## Fable's rulings (§9.4 of its report; proposals, not adopted)
+
+| Decision | Ruling |
+|---|---|
+| Enemy production | Opus's relit volume proxy for the body + authored bitmaps for head, hands, weapon head and signature shape at ranks 1 and 3, on Astra's part contract; a proxy-only vs proxy-plus-keys bake-off inside the slice |
+| Proportions | humans 6 heads, grunts 5–5.5, elites 6.5, bosses ≥ 7 (rank-4 head 9 → 11 px) |
+| First slice | "The Descent": Cathedral gate vista → Long Gallery → Charnel Well → shrouded skeleton → bell lantern + spade → hero plate; then Opus's nave, then Astra's Abbey; Astra's acceptance tests |
+| Signature hook | "one flame is yours" + the bell, carried by a sexton identity (bell, candle, spade); offerings for the body UI and shrines; one wound per place |
+| Value metric | per plane (Astra), masks from the G-buffer, in L\* (Opus), light tests in brilliance (L\* under-reads crimson and violet); < L\* 10: ≤ 55 % in fights, ≤ 40 % in halls and vistas; `stone[0]` ≤ 5 % |
+| Tricorn hero | change the outfit, not just the hat: candle-brim hat and a sexton's tool; keep the coat and pistol |
+| Capirote zealot | a bell worn as a helm |
