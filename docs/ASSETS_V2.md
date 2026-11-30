@@ -56,6 +56,10 @@ ember `#e8462a #ff7a36 #ffb35c`, crimson `#9e0f24 #d4182e #ff3a44`). `scripts/as
 * Size per rank: the figure's height in px = `heightUnits × 343 / dist`, dist = 1.5 / 2.5 / 3.5 / 4.5 cells
   (a 0.85-unit human: 194 / 117 / 83 / 65 px). Each rank is re-pixelized from the high-res source at its own height
   (never shrink the rank-1 pixels).
+* Optional per rank: `"dist"` = the distance the sheet is authored for when the creature does not stand at its
+  rank's distance — a size-2 boss stands centred at 2.0 at rank 1 (the registry's `fpEnemyDistance`), the hero's
+  summoned thrall close in front of the camera (`ALLY_STANCE`, 1.15 / 1.5). The figure is then
+  `heightUnits × 343 / dist` px tall and the cel's `pxPerUnit` is `343 / dist` (drawn 1:1 where it stands).
 * Clips: `idle` (loop) and `attack` are required; `hit`, `dying`, `cast`, `block`, `dodge` optional. Missing clips
   fall back inside v2 (`cast`→`attack`, `block`/`dodge`→`idle`, `hit`→ idle frame 0 with a flinch offset,
   `dead` = last `dying` frame); a creature with no `actor.json` uses its legacy billboard.

@@ -5,9 +5,9 @@ import { FP_FOCAL, RANK_DIST, type FpTexture } from '../fp/types';
 import { clipsFit, cutCel, emissiveCentre, fxSheetProblem, opaqueBox, resampleCel, v2ActorActive, v2ActorCel, v2ActorReady, v2ActorSprite, v2Backdrop, v2FxCel, v2FxDef, v2FxReplacing, v2PropSprite, v2Texture, v2Textures, v2ViewCel, v2ViewModelDef } from './cels';
 import { V2_BAKED, easeLight, lightColorOf } from './lighting';
 import { canDecodeV2, cleanV2Pixels, loadV2Images, setV2Decoder, v2Pending } from './loader';
-import { packFiles } from './pack';
+import { buildPack, packFiles } from './pack';
 import { artEpoch, artSet, onArtChange, provideV2Images, setArtSet, setV2Pack, v2Pack, v2Status } from './store';
-import { clearFixture, fixturePack, installFixture, painted } from './__fixtures__/pack';
+import { ACTOR_JSON, FIXTURE_IMAGES, FIXTURE_JSON, clearFixture, fixturePack, installFixture, painted } from './__fixtures__/pack';
 
 afterEach(() => {
   setArtSet('v2');
@@ -149,6 +149,14 @@ describe('v2 cels', () => {
     expect(v2ActorCel('skeleton_soldier', 0, 'cast', 0)).toBeNull();
     expect(v2ActorCel('skeleton_soldier', 2, 'idle', 0)).toBeNull();
     expect(v2ActorCel('ghoul', 0, 'idle', 0)).toBeNull();
+  });
+
+  it('an actor rank authored for its own distance (a size-2 boss at 2.0) draws 1:1 there', () => {
+    const json = { ...FIXTURE_JSON, '/assets/v2/actors/skeleton_soldier/actor.json': { ...ACTOR_JSON, ranks: { ...ACTOR_JSON.ranks, '1': { ...ACTOR_JSON.ranks['1'], dist: 2 } } } };
+    setV2Pack(buildPack(json, FIXTURE_IMAGES));
+    provideV2Images(['actors/skeleton_soldier/r1.png', 'actors/skeleton_soldier/r2.png'].map((p) => [p, painted(p)] as const));
+    expect(v2ActorCel('skeleton_soldier', 0, 'idle', 0)!.pxPerUnit).toBeCloseTo(FP_FOCAL / 2, 6);
+    expect(v2ActorCel('skeleton_soldier', 1, 'idle', 0)!.pxPerUnit).toBeCloseTo(FP_FOCAL / RANK_DIST[1], 6);
   });
 
   it('pose sprites: a flinch moves the origin, a sinking body is cut at the floor', () => {
