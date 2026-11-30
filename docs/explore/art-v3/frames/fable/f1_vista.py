@@ -100,12 +100,12 @@ def paint_deck(mask, body, prox, w_near, w_far, rim_stops, glow_stops):
 
 SEED_A = int(__import__('os').environ.get('F1_SEEDA', '11')); SEED_B = int(__import__('os').environ.get('F1_SEEDB', '53'))
 # the lit sheet behind: a few broad banks, paler than the sky, rose toward the moon, each with a burning edge
-eA = cloud_e(SEED_A, 280, 60, 0.47 + 0.24 * clear - 0.10 * low + 0.07 * (1 - zone) * (1 - low) + 0.04 * np.sin(Yr / 29.0), detail=0.14)
-mA = big_only((eA > 0) & ~mm, 160)
+eA = cloud_e(SEED_A, 300, 70, 0.485 + 0.24 * clear - 0.10 * low + 0.10 * (1 - zone) * (1 - low), detail=0.10)
+mA = big_only((eA > 0) & ~mm, 420)                                   # only the big banks stay
 proxA = np.exp(-md / 185.0)
 lumpA = 0.10 * smooth(0.50, 0.56, fbm(Xr / 60.0, Yr / 20.0, 4, seed=SEED_A + 5))      # a second tone inside the banks
 bodyA = gradient(proxA + 0.12 * low + lumpA, [(0.0, mix(C('violet3'), C('violet2'), .35)), (0.24, C('violet3')), (0.42, C('violet4')), (0.66, C('violet5'))])
-paint_deck(mA, bodyA, proxA, 6.0, 2.5,
+paint_deck(mA, bodyA, proxA, 9.0, 3.5,
            [(0.0, C('violet4')), (0.20, C('violet5')), (0.34, C('blood5')), (0.50, C('blood6')), (0.74, C('blood7'))],
            [(0.0, C('violet4')), (0.28, C('violet5')), (0.46, mix(C('blood4'), C('violet5'), .4)), (0.62, C('blood5')), (0.84, C('blood6'))])
 
@@ -117,9 +117,9 @@ proxB = np.exp(-md / 150.0)
 bodyB = np.broadcast_to(mix(C('night2'), C('violet1'), .55), cv.rgb.shape).copy()
 inner = (eB > 0.09) & (billow(31, 46, 17) > 0.60)                     # lumps inside the dark deck, one step up
 bodyB = np.where(inner[..., None], mix(C('night3'), C('violet2'), .6), bodyB)
-paint_deck(mB, bodyB, proxB, 4.5, 1.6,
-           [(0.0, mix(C('night3'), C('violet2'), .5)), (0.18, C('violet3')), (0.32, mix(C('violet4'), C('blood4'), .5)), (0.50, C('blood5')), (0.75, C('blood6'))],
-           [(0.0, mix(C('night2'), C('violet1'), .55)), (0.20, mix(C('night3'), C('violet2'), .6)), (0.38, mix(C('violet3'), C('blood3'), .45)), (0.65, C('blood4'))])
+paint_deck(mB, bodyB, np.exp(-md / 220.0), 11.0, 1.2,
+           [(0.0, mix(C('night3'), C('violet2'), .5)), (0.30, C('violet3')), (0.48, mix(C('violet4'), C('blood4'), .5)), (0.64, C('blood5')), (0.84, C('blood6'))],
+           [(0.0, mix(C('night2'), C('violet1'), .55)), (0.32, mix(C('night3'), C('violet2'), .6)), (0.55, mix(C('violet3'), C('blood3'), .4)), (0.82, C('blood4'))])
 
 for (yc, x0, x1, th, sd) in [(121, 384, 486, 3.4, 5), (137, 404, 520, 2.6, 9), (84, 462, 540, 2.2, 13)]:   # bars over the disc
     wb = yc + 3.5 * np.sin(X / 23.0 + sd) + 4 * (fbm(X / 30.0, Y / 9.0, 3, seed=sd) - .5)
@@ -296,7 +296,7 @@ def d_cath(p):
     nave = sd_box3(q, (30, 8.5, 0), (30, 8.5, 5.0))
     nroof = sd_prism_x(q, (30, 17, 0), 5.6, 5.5, 30.4)
     aisle = sd_box3(q, (31, 4.2, 0), (27, 4.2, 10.0))
-    aroof = np.maximum(np.maximum((az - 4.5) * 0.35 + (y - 8.4) * 0.94 - 1.9, np.abs(x - 31) - 27.3), 4.6 - az)   # lean-to roofs
+    aroof = np.maximum(np.maximum((az - 4.5) * 0.35 + (y - 8.4) * 0.94 - 1.9, np.abs(x - 31) - 27.3), np.maximum(4.6 - az, np.maximum(az - 10.3, 8.0 - y)))   # lean-to roofs (bounded: it was an endless slab)
     trans = sd_box3(q, (38, 8.5, 0), (5.0, 8.5, 15.0))
     troof = sd_prism_z(q, (38, 17, 0), 5.6, 5.5, 15.3)
     fl_b = sd_box3(q, (38, 21, 0), (1.5, 5.0, 1.5))
@@ -583,13 +583,51 @@ cv.fill(r1 & (near_m > 0.42), np.broadcast_to(C('blood5'), cv.rgb.shape))
 cv.fill(rim(cm, 1, 0) & (near_m > 0.5) & ~r1, np.broadcast_to(C('blood4'), cv.rgb.shape))
 edge_on_moon = cm & (md < MOON[2] - 1) & (~shift(cm, 1, 0) | ~shift(cm, -1, 0) | ~shift(cm, 0, 1)) & core
 cv.fill(edge_on_moon, np.broadcast_to(mix(C('violet1'), C('blood1'), .5), cv.rgb.shape))      # and a dark contour against the disc
-cg = cv.mask_far
-cv.fill(rim(cg, 0, -1) & (Y < HOR - 30), np.broadcast_to(mix(C('violet4'), C('blood4'), .35), cv.rgb.shape))
-# wisps of ground mist in the hollow (posterized), only over what is far
+# the cathedral's hill: a slope that comes down on both sides behind the roofs (2-D, over the far ground)
+_hx = [120, 170, 220, 262, 300, 332, 352, 388, 430, 500, 522, 548, 578, 610, 640]
+_hy = [262, 250, 236, 219, 199, 181, 170, 170, 170, 170, 172, 186, 206, 230, 250]
+ht = np.interp(X, _hx, _hy)
+off_church = sat((346 - X) / 14.0) + sat((X - 524) / 14.0)                    # beyond the walls the ridge is a line of trees
+ht = ht + 3.0 * (fbm(X / 30.0, 0 * X, 3, seed=300) - .5) - off_church * 7.0 * sat((fbm(X / 7.0, 0 * X, 3, seed=301) - 0.38) * 3.0)
+hillR = (Y > ht) & ((D > 88) | ~g.hit) & ~cm & (Y < HOR + 14)
+old_crag = (D > 88) & (D < 1e8) & ~cm & (Y <= ht)                      # what the traced plateau showed above the slope: back to sky
+cv.rgb = np.where(old_crag[..., None], sky_img, cv.rgb); cv.emis[old_crag] = 0; D = np.where(old_crag, 1e9, D)
+dt_ = sat((Y - ht) / 62.0)
+hcol = np.broadcast_to(mix(C('night2'), C('violet2'), .55), cv.rgb.shape).copy()
+clump = fbm(X / 11.0, Y / 5.0, 3, seed=302)                                                 # orchards and yews on the slope, two tones
+hcol = np.where((clump > 0.56)[..., None], mix(C('night2'), C('violet1'), .5), hcol)
+hcol = np.where(((clump < 0.40) & (dt_ > 0.15))[..., None], mix(C('violet2'), C('violet3'), .45), hcol)
+rock = (Y - ht < 6 + 5 * fbm(X / 9.0, 0 * X, 2, seed=303)) & (X > 340) & (X < 530)          # the rock the walls stand on
+crackr = np.abs(np.mod(X + 2.5 * fbm(X / 5.0, Y / 9.0, 2, seed=304) * 3, 9.0) - 4.5) < 0.6
+hcol = np.where(rock[..., None], np.where(crackr[..., None], mix(C('night2'), C('violet1'), .5), mix(C('night3'), C('violet3'), .5)), hcol)
+cv.rgb = np.where(hillR[..., None], hcol, cv.rgb); cv.emis[hillR] = 0
+D = np.where(hillR, 150.0, D)
+ridge_px = hillR & ~shift(hillR, 0, 1) & ~shift(cm, 0, 1)
+cv.rgb[ridge_px & (X > 500)] = mix(C('violet4'), C('blood4'), .45)                          # the moon along the hill's shoulder
+cv.rgb[ridge_px & (X < 350)] = C('violet3')
+HILL_W = []
+for k, (y_off, n_) in enumerate(((16, 9), (30, 11), (44, 12))):                              # terraces of small houses climbing to the close
+    for i in range(n_):
+        hx_ = int(205 + (i + rng.uniform(0.1, 0.9)) * (430.0 / n_))
+        hy_ = int(np.interp(hx_, _hx, _hy) + y_off + rng.integers(-2, 3))
+        w_ = int(rng.integers(6, 11)); hh_ = int(rng.integers(4, 7))
+        roof_ = poly_mask([(hx_ - 1, hy_ - hh_), (hx_ + w_ / 2, hy_ - hh_ - rng.integers(3, 6)), (hx_ + w_ + 1, hy_ - hh_)])
+        body_ = (X >= hx_) & (X < hx_ + w_) & (Y >= hy_ - hh_) & (Y < hy_)
+        ok_ = hillR & (roof_ | body_)
+        tone_ = mix(mix(C('night2'), C('violet1'), .5), mix(C('violet2'), C('violet3'), .5), 0.25 + 0.2 * k)
+        cv.rgb[ok_ & body_] = tone_; cv.rgb[ok_ & roof_] = tone_ * 0.82
+        cv.rgb[ok_ & roof_ & ~shift(roof_, -1, 1)] = mix(C('violet4'), C('blood4'), .4) if hx_ > 380 else C('violet3')
+        if rng.uniform() < 0.45 and hillR[min(H - 1, hy_ - 2), min(W - 1, hx_ + 2)]:
+            HILL_W.append((hx_ + int(rng.integers(1, w_ - 2)), hy_ - int(rng.integers(2, hh_))))
+road2d = line_mask([(322, 240), (296, 226), (340, 213), (312, 202), (350, 190), (346, 178)], 1) & hillR
+cv.rgb[road2d] = mix(C('violet4'), C('flesh1'), .35)
+for (wx_, wy_) in HILL_W:
+    cv.emis[wy_, wx_] += C('gold5') * 0.7
+# the fog band at the hill's foot: lighter than the ground, the street's roofs cut against it
 bandc = mix(mix(C('violet5'), C('flesh2'), .5), mix(C('flesh3'), C('violet5'), .4), np.exp(-np.abs(X - MOON[0]) / 170.0))
-band = np.exp(-((Y - (HOR - 14)) / 17.0) ** 2) * (0.65 + 0.6 * (fbm(X / 80.0, Y / 7.0, 4, seed=71) - .5))
-band += 0.6 * smooth(0.52, 0.62, fbm(X / 60.0 + 3, Y / 6.0, 4, seed=72)) * np.exp(-((Y - (HOR - 34)) / 9.0) ** 2)
-band = sat(band * 1.15) * smooth(88, 135, D) * 0.9
+band = np.exp(-((Y - (HOR - 10)) / 15.0) ** 2) * (0.80 + 0.5 * (fbm(X / 80.0, Y / 7.0, 4, seed=71) - .5))
+band += 0.6 * smooth(0.50, 0.60, fbm(X / 60.0 + 3, Y / 6.0, 4, seed=72)) * np.exp(-((Y - (HOR - 30)) / 9.0) ** 2)
+band = sat(band * 1.2) * smooth(88, 135, D) * 0.92
 cv.over(band, bandc)
 cv.nodither &= ~((band > 0.1) & (band < 0.75))
 cv.dmask = np.maximum(cv.dmask, 0.7 * ((band > 0.1) & (band < 0.75)))
@@ -656,6 +694,8 @@ cv.mul(vig)
 
 
 def post(idx):
+    for (wx_, wy_) in HILL_W:
+        put(idx, wx_, wy_, 'gold5')
     for (bx, by) in [(346, 58), (356, 50), (338, 70), (508, 44), (520, 52), (310, 96), (486, 30)]:
         put_rows(idx, bx, by, ['k.k', '.k.'] if (bx + by) % 3 else ['kkk', '.k.'], dict(k='stone1'))
     # the sexton's guild sign: a spade and a bell
