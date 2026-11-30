@@ -394,12 +394,25 @@ export function v2ScreenStrength(role: V2ScreenRole, s: V2ScreenState): number {
 export function drawV2Screen(frame: PixelBuffer, s: V2ScreenState): number {
   let n = 0;
   const o: V2SheetOptions = { fade: 'creep', ...(s.view ? { rect: s.view } : {}) };
+  lastRoles = {};
   for (const role of V2_SCREEN_ROLES) {
     const strength = v2ScreenStrength(role, s);
     const def = strength > 0 ? v2ScreenSheet(role, s.gore) : undefined;
-    if (def && drawV2Sheet(frame, { ...def, loop: true }, s.tMs, strength, o)) n++;
+    if (!def) continue;
+    // a looping border creeps with its state; a one-shot (a blow taken, a trap) plays through as its state fades
+    const shown = def.loop ? drawV2Sheet(frame, def, s.tMs, strength, o) : drawV2Sheet(frame, def, (1 - Math.min(1, strength)) * fxMs(def), 1, o);
+    if (shown) {
+      n++;
+      lastRoles[role] = Math.round(strength * 100) / 100;
+    }
   }
   return n;
+}
+
+let lastRoles: Partial<Record<V2ScreenRole, number>> = {};
+/** The roles the last `drawV2Screen` drew, with how far each reached (tools, e2e). */
+export function v2ScreenDrawn(): Partial<Record<V2ScreenRole, number>> {
+  return { ...lastRoles };
 }
 
 /**

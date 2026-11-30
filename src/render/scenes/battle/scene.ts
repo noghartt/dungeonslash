@@ -37,7 +37,7 @@ import { createHeroActor, heroLook } from '../../sprites';
 import type { ActorAnim, AnimTiming } from '../../sprites';
 import type { Scene, SceneContext } from '../../stage';
 import { enemyBlood, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemyPxPerUnit, enemySprite, partAnchor, type EnemyBody, type EnemyPose } from '../fp/actors';
-import { HERO_STATUS_AURAS, applyMind, artVersion, drawV2Screen, edgePulse, mindOf, mindSway, RAISE_LIGHT, raiseLightAt, raisesLight, sceneLook, v2ScreenRole, type MindMoment, type ViewRect } from '../fp/common';
+import { HERO_STATUS_AURAS, applyMind, artVersion, drawV2Screen, edgePulse, mindOf, mindSway, RAISE_LIGHT, raiseLightAt, raisesLight, sceneLook, v2ScreenDrawn, v2ScreenRole, type MindMoment, type ViewRect } from '../fp/common';
 import { EffectLayer, SPELL_RELEASE_MS, blockEffect, deathEffect, dodgeEffect, healEffect, hitEffect, spellEffect, statusEffect, type EffectSpec, type World } from '../fp/effects';
 import { COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame } from '../fp/frame';
 import { addHeroLight, clipRuns, drawHeroView, heroAction, heroAnimClip, heroClip, heroLookOf, heroView, viewPoint, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
@@ -1249,8 +1249,8 @@ export class BattleScene implements Scene, Stage {
   private debugStatus: string | null = null;
 
   /** What the fx layer drew in the last composed frame: by sheets of the pack, by the procedural layer (tools). */
-  fxDrawn(): { v2: number; legacy: number; carriers: number; screenV2: number; screenLegacy: number } {
-    return { ...this.effects.drawn };
+  fxDrawn(): { v2: number; legacy: number; carriers: number; screenV2: number; screenLegacy: number; roles: Record<string, number> } {
+    return { ...this.effects.drawn, roles: v2ScreenDrawn() };
   }
 
   /** Forget everything `playFx` started (tools). */
@@ -1319,7 +1319,7 @@ export interface BattleDebug {
   /** forget everything `playFx` started */
   clearFx(): void;
   /** what the fx layer drew in the last composed frame: effects by sheets of the pack / by the procedural layer */
-  fxDrawn(): { v2: number; legacy: number; carriers: number; screenV2: number; screenLegacy: number };
+  fxDrawn(): { v2: number; legacy: number; carriers: number; screenV2: number; screenLegacy: number; /** the pack's screen borders drawn, by role, with their reach 0..1 */ roles: Record<string, number> };
 }
 
 function installDebug(scene: BattleScene): void {

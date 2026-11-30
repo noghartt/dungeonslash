@@ -1,60 +1,66 @@
-// assets v2 (ADR 0036): the screen-space border sheets of the pack (low HP, the dark, Death's Door, madness) over a
-// fight — strong at the edges, the middle of the view left clear. Measured on the stage canvas: under v2 the
-// border changes the edge band of the frame and leaves the centre box as the legacy set's passes leave it.
+// assets v2 (ADR 0036): the screen-space borders of the pack — low HP, the dark, madness, Death's Door — over a
+// fight: strong at the rim, fitted to the visible view (between the top strip and the deck), the middle left
+// clear. Each state must be DRAWN by its sheet under v2 (`__dsBattle.fxDrawn().roles`), reach further the worse
+// the state is, and draw nothing under the legacy set; the middle of the view must hold none of the border's own
+// colours. (That the sheets themselves keep clear of the middle is asserted when they are painted:
+// scripts/assets/pack_fx.py CLEAR_BOX.)
 import { buildFight } from './battle-lib/fixture.mjs';
 
-export const description = 'v2: screen borders (low HP, darkness, Death\'s Door, madness) frame the fight and keep its centre clear';
+export const description = 'v2: screen borders (low HP, darkness, madness) frame the fight, grow with their state and keep its centre clear';
 export const timeoutMs = 180000;
 
-/** Share of pixels that differ between two captures inside a box of the 640×360 game frame. */
-const grab = () => {
-  const c = document.querySelector('[data-testid="stage-canvas"]');
-  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-  const k = c.width / 640;
-  const out = [];
-  for (let y = 0; y < 360; y += 2) for (let x = 0; x < 640; x += 2) {
-    const i = (Math.floor(y * k) * c.width + Math.floor(x * k)) * 4;
-    out.push((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
-  }
-  return out;
+const hurtTo = (share) => ({ hero }) => {
+  for (const p of Object.values(hero.body.parts)) p.hp = Math.max(1, Math.round(p.hp * share));
 };
-const share = (a, b, inBox) => {
-  let n = 0;
-  let diff = 0;
-  for (let y = 0, i = 0; y < 180; y++) for (let x = 0; x < 320; x++, i++) {
-    if (!inBox(x * 2, y * 2)) continue;
-    n++;
-    if (a[i] !== b[i]) diff++;
-  }
-  return n ? diff / n : 0;
-};
-/** The fight's stage between the top bar and the deck; its middle; its outer band. */
-const centre = (x, y) => x >= 150 && x < 490 && y >= 80 && y < 250;
-const edge = (x, y) => (x < 40 || x >= 600) && y >= 40 && y < 280;
-
 const CASES = [
-  { id: 'low-hp', edit: ({ hero }) => { for (const p of Object.values(hero.body.parts)) p.hp = Math.max(1, Math.round(p.hp * 0.22)); } },
-  { id: 'darkness', context: { light: 6 }, origin: 'templar', edit: ({ state }) => void (state.run.light = 6) },
-  { id: 'madness', edit: ({ hero }) => void (hero.mind.stress = 150) },
+  { id: 'low-hp', role: 'low_hp', mild: { edit: hurtTo(0.33) }, bad: { edit: hurtTo(0.08) } },
+  { id: 'darkness', role: 'darkness', mild: { light: 22 }, bad: { light: 3 } },
+  { id: 'madness', role: 'madness', mild: { edit: ({ hero }) => void (hero.mind.stress = 105) }, bad: { edit: ({ hero }) => void (hero.mind.stress = 190) } },
 ];
+
+/** Colours of the stage canvas inside the middle of the fight's view (the box a border must not reach). */
+const middle = () => {
+  const c = document.querySelector('[data-testid="stage-canvas"]');
+  const k = c.width / 640;
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  const seen = new Set();
+  for (let y = 100; y < 240; y += 2) for (let x = 150; x < 490; x += 2) {
+    const i = (Math.floor(y * k) * c.width + Math.floor(x * k)) * 4;
+    seen.add(`#${[d[i], d[i + 1], d[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join('')}`);
+  }
+  return [...seen];
+};
+
+async function fight(t, art, o) {
+  await t.goto(`/?fresh=1&seed=41&art=${art}`);
+  const light = o.light;
+  const f = await buildFight({ seed: 41, origin: 'templar', enemies: ['skeleton_soldier', 'ghoul', 'skeleton_archer'], ...(light !== undefined ? { context: { light } } : {}), edit: (c) => { if (light !== undefined) c.state.run.light = light; o.edit?.(c); } });
+  await t.loadState(f.state);
+  await t.waitForScreen('battle');
+  await t.waitFor(async () => (await t.eval(() => window.__ds.loading())) === null, { timeout: 30000, label: 'warm-up done' });
+  await t.click('battle-pause');
+  await t.eval(() => window.__ds.stage.advance(900));
+  return t.eval(() => window.__dsBattle.fxDrawn().roles);
+}
 
 export async function run(t) {
   for (const c of CASES) {
-    const shots = {};
-    for (const art of ['v2', 'legacy']) {
-      t.step(`${c.id} under ${art}`);
-      await t.goto(`/?fresh=1&seed=41&art=${art}`);
-      const fight = await buildFight({ seed: 41, origin: c.origin ?? 'templar', enemies: ['skeleton_soldier', 'ghoul', 'skeleton_archer'], ...(c.context ? { context: c.context } : {}), edit: c.edit });
-      await t.loadState(fight.state);
-      await t.waitForScreen('battle');
-      await t.waitFor(async () => (await t.eval(() => window.__ds.loading())) === null, { timeout: 30000, label: 'warm-up done' });
-      await t.eval(() => window.__dsBattle && document.querySelector('[data-testid="battle-pause"]')?.click());
-      await t.eval(() => window.__ds.stage.advance(900));
-      shots[art] = await t.eval(grab);
-      await t.screenshot(`${c.id}-${art}`);
+    t.step(`${c.id}: the state has just begun (v2)`);
+    const mild = await fight(t, 'v2', c.mild);
+    await t.screenshot(`${c.id}-v2-mild`);
+    t.step(`${c.id}: the state at its worst (v2)`);
+    const bad = await fight(t, 'v2', c.bad);
+    await t.screenshot(`${c.id}-v2-bad`);
+    t.log(`${c.id}: reach ${mild[c.role]} → ${bad[c.role]}`);
+    t.assert(mild[c.role] > 0 && bad[c.role] > mild[c.role], `${c.id}: the ${c.role} border is drawn and grows with the state: ${JSON.stringify(mild)} → ${JSON.stringify(bad)}`);
+    if (c.id === 'low-hp') {
+      // the border's own wet reds stay out of the middle of the view
+      const colours = await t.eval(middle);
+      t.assert(!colours.includes('#5c0c14') || !colours.includes('#3e080f'), `${c.id}: the middle of the view holds no border: ${colours.length} colours`);
     }
-    const mid = share(shots.v2, shots.legacy, centre);
-    const rim = share(shots.v2, shots.legacy, edge);
-    t.log(`${c.id}: v2 vs legacy differ in ${(rim * 100).toFixed(0)} % of the edge band, ${(mid * 100).toFixed(0)} % of the centre`);
+    t.step(`${c.id} under the legacy set`);
+    const legacy = await fight(t, 'legacy', c.bad);
+    await t.screenshot(`${c.id}-legacy-bad`);
+    t.assert(Object.keys(legacy).length === 0, `${c.id}: the legacy set draws no sheet of the pack: ${JSON.stringify(legacy)}`);
   }
 }

@@ -1850,7 +1850,8 @@ def screen_status(k, d, t, rng, i):
                 x = rng.choice([rng.uniform(0, 40), rng.uniform(280, 320)])
             off = rng.random()
             u = (t + off) % 1
-            y = 176 - 70 * u * (1.2 - abs(x - 160) / 400)
+            # embers climb the flanks; in the middle they stay low over the tongues
+            y = 176 - (36 if 60 < x < 260 else 84) * u
             d.point((x + 3 * sin(u * 6 + j), y), fill=r[3] if u < 0.5 else r[2])
         return
     if k == "frost":
@@ -2220,6 +2221,10 @@ PALETTE = {
 }
 
 
+# the middle of a 320 x 180 border sheet that every looping border must leave untouched (x0, y0, x1, y1)
+CLEAR_BOX = (72, 46, 248, 134)
+
+
 def clean(im):
     """Binary alpha and palette colours only (a painter that strays is a bug here, not a warning in check.py)."""
     a = np.array(im)
@@ -2258,6 +2263,9 @@ def main():
             im = clean(im)
             if not loop and i == count - 1 and not np.array(im)[..., 3].any():
                 raise SystemExit(f"{k}: last frame empty")
+            # a border is strong at the rim and CLEAR IN THE MIDDLE: the fight is fought there
+            if screen_space and loop and np.array(im)[CLEAR_BOX[1] : CLEAR_BOX[3], CLEAR_BOX[0] : CLEAR_BOX[2], 3].any():
+                raise SystemExit(f"{k}: frame {i} reaches into the middle of the view")
             sheet.paste(im, (i * w, 0))
             frames.append(im)
         dest = ROOT / "assets/v2/fx" / k
