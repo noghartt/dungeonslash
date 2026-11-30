@@ -1,0 +1,17 @@
+{
+  "id": "lantern",
+  "hand": "off",
+  "corner": "bottom-left",
+  "file": "sheet.png",
+  "emit": "sheet.emit.png",
+  "frameW": 151,
+  "frameH": 300,
+  "offsetX": 0,
+  "offsetY": 0,
+  "clips": {
+    "idle": {"row": 0, "frames": 8, "fps": 8, "loop": true},
+    "raise_light": {"row": 1, "frames": 6, "fps": 10, "hold": true},
+    "walk": {"row": 2, "frames": 8, "fps": 10, "loop": true}
+  },
+  "lights": [{"x": 79, "y": 192, "color": "#ffb35c", "radius": 3, "flicker": 0.25, "kind": "lantern", "hero": true, "track": {"idle": [[79, 192], [79, 192], [79, 191], [78, 188], [78, 190], [79, 191], [79, 192], [79, 192]], "raise_light": [[88, 168], [94, 152], [102, 128], [109, 110], [112, 102], [115, 94]], "walk": [[79, 192], [79, 194], [80, 194], [79, 190], [78, 190], [79, 193], [78, 195], [78, 194]]}}]
+}

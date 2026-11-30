@@ -1,0 +1,227 @@
+{
+ "id": "longsword",
+ "class": "viewmodels",
+ "hand": "main",
+ "date": "2026-11-30",
+ "worker": "viewmodels",
+ "summary": "Gloved right hand on a notched, dark blued-steel longsword from the bottom-right corner. Clips idle (still + 1 px breath + a glint sliding up the lit edge, procedural), slash (Kling keyframe video + drawn pixel smear arc), thrust and block (Kling keyframe videos), walk (idle frames bobbed).",
+ "stills": [
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/sword1/longsword_guard.png",
+   "role": "first design (reference only)",
+   "refs": [
+    "glove-ref.png",
+    "style-anchor.jpg"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as longsword_guard.png (portrait 1024x1536). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): style-anchor.jpg = the target mood, value plan and pixel look of the game (see the sword hand at its lower right); glove-ref.png = the glove and sleeve of the same hero (the other hand, holding a lantern): use the same dark leather glove with a thick cuff and the same dark indigo wool sleeve. Do not copy anything else from the references.\n\nThe image:\nFirst-person VIEW MODEL for a pixel-art dungeon crawler: the player's RIGHT hand holding a LONGSWORD in a ready guard, seen from his own eyes. A worn dark-brown leather work glove with a thick cuff grips the leather-wrapped hilt, knuckles toward the viewer, thumb over the crossguard side; the forearm in a dark indigo wool coat sleeve comes diagonally out of the LOWER-RIGHT CORNER of the image (the sleeve is cut by the right and bottom edges only). Below the fist a round iron pommel. The sword points UP and slightly LEFT, the blade rising at about 70 degrees from horizontal toward the upper-left, its tip at about 6 percent from the top of the image and about 35 percent from the left edge. The blade is a long straight double-edged longsword of old DARK blued steel with a central fuller, NOTCHED and nicked along both edges (several small bites out of the edge), dark grime stains near the guard; a plain straight dark-iron crossguard. Light: warm gold-orange lantern light from the lower LEFT rakes the left edge of the blade as a bright warm highlight line and lights the glove's knuckles; a cold blue-violet rim light from behind and above runs along the right edge of the blade and the top of the sleeve. Everything else very dark (deep indigo, slate, oxblood-brown). The blade is the most readable shape: crisp edges, a strong light/dark split down its length. Looks drawn on a pixel grid of about 160 x 240 (each pixel a crisp 6x6 block).\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only (hand, sleeve and sword), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject. The sleeve leaves the picture only through the lower-right corner; the whole sword including its tip is inside the picture with green margin around it."
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/sword2/longsword_guard.png",
+   "role": "second design: longer blade (reference only)",
+   "refs": [
+    "lantern-hand.png",
+    "style-anchor.jpg",
+    "sword-v1.png"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as longsword_guard.png (portrait 1024x1536). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): sword-v1.png = an earlier version of this view model (keep the glove with its buckle strap and the indigo sleeve, the notched edges, the plain crossguard); lantern-hand.png = the hero's other hand (same glove and sleeve); style-anchor.jpg = the target mood and value plan of the game (see the sword at its lower right).\n\nThe image:\nFirst-person VIEW MODEL for a pixel-art dungeon crawler: the player's RIGHT gloved hand holding a LONGSWORD up in a ready guard, seen from the player's own eyes. Compared with sword-v1: the blade is much LONGER and narrower (a real longsword: the blade about four times as long as the hilt), the steel is DARK blued-black old steel (not brown), and the grip is a longer hand-and-a-half grip wrapped in dark leather with a round iron pommel below the fist. Framing: the sword rises from the lower right toward the upper left at about 68 degrees from horizontal: the blade TIP at about 4 percent from the top and 18 percent from the left edge; the crossguard at about 58 percent from the top and 58 percent from the left; the fist just below the guard; the pommel at about 76 percent from the top; the forearm in the dark indigo wool sleeve runs diagonally down-right and leaves the picture only through the BOTTOM-RIGHT CORNER (cut by the right and bottom edges). Blade: straight, double-edged, a dark central fuller, the edges NOTCHED with several small bites and nicks, dull dark-red grime near the guard. Light: warm gold-orange lantern light from the lower LEFT draws a bright warm highlight line down the blade's left edge and lights the glove's knuckles; a cold blue-violet rim light from behind and above runs along the blade's right edge and the top of the sleeve; everything else very dark (deep indigo, slate, oxblood-brown). The blade must read as a crisp long shape with a strong light/dark split down its length. PIXEL SCALE: drawn on a grid of about 200 x 300 pixels, every pixel a crisp 5x5 block, a 1-pixel dark outline on the shadow side.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only (hand, sleeve and sword), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject. The sleeve leaves the picture only through the bottom-right corner; the whole sword including its tip is inside the picture with green margin around it."
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/sword3/longsword_guard.png",
+   "role": "GUARD KEY POSE (used: idle, start/end of every clip)",
+   "refs": [
+    "style-anchor.jpg",
+    "sword-ref.png"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as longsword_guard.png (portrait 1024x1536). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): sword-ref.png = the approved DESIGN and FRAMING of this first-person view model; style-anchor.jpg = the target mood and value plan of the game.\n\nThe image: the SAME picture as sword-ref.png — the player's RIGHT gloved hand holding the longsword up in a ready guard, the blade rising toward the upper-left (tip at about 4 percent from the top and 18 percent from the left), the crossguard at about 58 percent from the top, the forearm leaving the picture through the BOTTOM-RIGHT CORNER — with the same composition and the same pixel scale, but RECOLOURED and cleaned as follows. Same hero, glove, sleeve and sword as sword-ref.png (the approved design): a worn DARK UMBER-BROWN leather work glove with a thick cuff and a dull iron buckle strap at the wrist, a dark indigo wool coat sleeve, a long straight double-edged longsword with a plain straight dark-iron crossguard, a long dark-leather grip and a round iron pommel, the blade NOTCHED with small bites along both edges. COLOURS (important): the blade is cold DARK STEEL — slate blue-grey and near-black, NOT brown, NOT rusty, NOT red — with one thin bright warm gold highlight line along the edge that faces the lower-left (lantern light) and a cold pale-blue rim on the opposite edge; the glove is deep umber-brown, not orange and not red; the sleeve deep indigo. Light: warm gold-orange lantern light from the lower LEFT, a cold blue-violet rim from behind and above; everything else very dark. PIXEL SCALE: every pixel a crisp 5x5 block (a fine pixel grid), a 1-pixel dark outline on the shadow side. The dark red stain near the guard becomes a small dull grime smear.\n\nSingle subject only (hand, sleeve and sword), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject. No motion blur, no speed lines: a crisp still pose. The sleeve leaves the picture only through the bottom-right corner; the whole sword including its tip is inside the picture with green margin around it.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.",
+   "cleanup": {
+    "cmd": "pack_viewmodel.py still --cell 5 --ramps stone,bone,rust,gold,steel,night,teal:0-4",
+    "place": "place --at 436,53 (bottom-right corner)"
+   }
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/swordwind/longsword_windup.png",
+   "role": "WIND-UP KEY POSE (slash keyframe)",
+   "refs": [
+    "style-anchor.jpg",
+    "sword-ref.png"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as longsword_windup.png (portrait 1024x1536). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): sword-ref.png = the approved DESIGN of this first-person view model (the guard pose); style-anchor.jpg = the target mood and value plan of the game.\n\nThe image: a new POSE of the same first-person view model — the WIND-UP before a diagonal slash. The player's RIGHT hand has drawn the longsword back and up beside his right shoulder: the fist is high, at about 30 percent from the top and 70 percent from the left, the knuckles toward the viewer and the wrist cocked; the blade points UP and BACK toward the upper-RIGHT, leaning away at about 60 degrees, its tip near the top edge at about 85 percent from the left; we see the flat of the blade foreshortened a little. The forearm runs from the fist down to the BOTTOM-RIGHT CORNER and leaves the picture there (cut by the right and bottom edges only). The fist is the same size as in sword-ref.png. Same hero, glove, sleeve and sword as sword-ref.png (the approved design): a worn DARK UMBER-BROWN leather work glove with a thick cuff and a dull iron buckle strap at the wrist, a dark indigo wool coat sleeve, a long straight double-edged longsword with a plain straight dark-iron crossguard, a long dark-leather grip and a round iron pommel, the blade NOTCHED with small bites along both edges. COLOURS (important): the blade is cold DARK STEEL — slate blue-grey and near-black, NOT brown, NOT rusty, NOT red — with one thin bright warm gold highlight line along the edge that faces the lower-left (lantern light) and a cold pale-blue rim on the opposite edge; the glove is deep umber-brown, not orange and not red; the sleeve deep indigo. Light: warm gold-orange lantern light from the lower LEFT, a cold blue-violet rim from behind and above; everything else very dark. PIXEL SCALE: every pixel a crisp 5x5 block (a fine pixel grid), a 1-pixel dark outline on the shadow side.\n\nSingle subject only (hand, sleeve and sword), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject. No motion blur, no speed lines: a crisp still pose. The sleeve leaves the picture only through the bottom-right corner; the whole sword including its tip is inside the picture with green margin around it.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.",
+   "cleanup": {
+    "cmd": "still --cell 6 (same ramps)",
+    "place": "place --at 470,30 --extend bottom:0.6"
+   }
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/swordfollow/longsword_follow.png",
+   "role": "FOLLOW-THROUGH KEY POSE (slash keyframe)",
+   "refs": [
+    "style-anchor.jpg",
+    "sword-ref.png"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as longsword_follow.png (landscape 1536x1024). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): sword-ref.png = the approved DESIGN of this first-person view model (the guard pose, shown in a portrait crop of the right side of the screen); style-anchor.jpg = the target mood and value plan of the game.\n\nThe image: a new POSE of the same first-person view model, framed as the WHOLE first-person SCREEN (landscape): the END of a diagonal slash (follow-through). The slash came from the upper right and cut down across the middle of the view; now the player's RIGHT fist has arrived low, just left of the centre of the picture, at about 45 percent from the left and 78 percent from the top, the knuckles up; the longsword continues the arc: the blade points DOWN-LEFT toward the lower-left corner, nearly flat (about 20 degrees below horizontal), its tip at about 8 percent from the left and 92 percent from the top. The forearm runs from the fist to the right and down and leaves the picture through the BOTTOM edge near the bottom-right corner (the long forearm lies low across the bottom right of the view). The fist is about 7 percent of the picture width. Nothing in the upper two thirds of the picture: flat green. Same hero, glove, sleeve and sword as sword-ref.png (the approved design): a worn DARK UMBER-BROWN leather work glove with a thick cuff and a dull iron buckle strap at the wrist, a dark indigo wool coat sleeve, a long straight double-edged longsword with a plain straight dark-iron crossguard, a long dark-leather grip and a round iron pommel, the blade NOTCHED with small bites along both edges. COLOURS (important): the blade is cold DARK STEEL — slate blue-grey and near-black, NOT brown, NOT rusty, NOT red — with one thin bright warm gold highlight line along the edge that faces the lower-left (lantern light) and a cold pale-blue rim on the opposite edge; the glove is deep umber-brown, not orange and not red; the sleeve deep indigo. Light: warm gold-orange lantern light from the lower LEFT, a cold blue-violet rim from behind and above; everything else very dark. PIXEL SCALE: every pixel a crisp 5x5 block (a fine pixel grid), a 1-pixel dark outline on the shadow side.\n\nSingle subject only (hand, sleeve and sword), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject. No motion blur, no speed lines: a crisp still pose. The sleeve leaves the picture only through the bottom edge at the right; the whole sword including its tip is inside the picture.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.",
+   "cleanup": {
+    "cmd": "still --cell 6.5 (same ramps)",
+    "place": "place --at 220,123 --extend right:0.38"
+   }
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/swordthrust/longsword_thrust.png",
+   "role": "THRUST KEY POSE",
+   "refs": [
+    "style-anchor.jpg",
+    "sword-ref.png"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as longsword_thrust.png (landscape 1536x1024). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): sword-ref.png = the approved DESIGN of this first-person view model (the guard pose, shown in a portrait crop of the right side of the screen); style-anchor.jpg = the target mood and value plan of the game.\n\nThe image: a new POSE of the same first-person view model, framed as the WHOLE first-person SCREEN (landscape): a full forward THRUST. The player's RIGHT arm is extended forward: the fist is pushed toward the centre of the view, at about 60 percent from the left and 62 percent from the top, seen from behind and above (the back of the glove and the cuff toward the viewer); the longsword points STRAIGHT AWAY from the viewer into the depth toward the centre of the picture, strongly foreshortened: the blade is a short tapering wedge from the crossguard toward a tip at the exact centre of the picture (50 percent, 48 percent), the crossguard seen almost edge-on as a horizontal bar. The forearm runs from the fist back toward the viewer and down-right, growing larger, and leaves the picture through the BOTTOM-RIGHT CORNER. The fist is about 8 percent of the picture width. Same hero, glove, sleeve and sword as sword-ref.png (the approved design): a worn DARK UMBER-BROWN leather work glove with a thick cuff and a dull iron buckle strap at the wrist, a dark indigo wool coat sleeve, a long straight double-edged longsword with a plain straight dark-iron crossguard, a long dark-leather grip and a round iron pommel, the blade NOTCHED with small bites along both edges. COLOURS (important): the blade is cold DARK STEEL — slate blue-grey and near-black, NOT brown, NOT rusty, NOT red — with one thin bright warm gold highlight line along the edge that faces the lower-left (lantern light) and a cold pale-blue rim on the opposite edge; the glove is deep umber-brown, not orange and not red; the sleeve deep indigo. Light: warm gold-orange lantern light from the lower LEFT, a cold blue-violet rim from behind and above; everything else very dark. PIXEL SCALE: every pixel a crisp 5x5 block (a fine pixel grid), a 1-pixel dark outline on the shadow side.\n\nSingle subject only (hand, sleeve and sword), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject. No motion blur, no speed lines: a crisp still pose. The sleeve leaves the picture only through the bottom-right corner; the whole sword is inside the picture.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.",
+   "cleanup": {
+    "cmd": "still --cell 6 (same ramps)",
+    "place": "place --at 310,95 --extend bottom:0.8"
+   }
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/swordblock/longsword_block.png",
+   "role": "BLOCK KEY POSE",
+   "refs": [
+    "style-anchor.jpg",
+    "sword-ref.png"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as longsword_block.png (landscape 1536x1024). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): sword-ref.png = the approved DESIGN of this first-person view model (the guard pose, shown in a portrait crop of the right side of the screen); style-anchor.jpg = the target mood and value plan of the game.\n\nThe image: a new POSE of the same first-person view model, framed as the WHOLE first-person SCREEN (landscape): a high BLOCK. The player's RIGHT hand holds the longsword HORIZONTALLY across the upper middle of the view to catch a blow: the fist is at the right, at about 78 percent from the left and 45 percent from the top, knuckles toward the viewer; the blade runs straight to the LEFT, nearly horizontal (tilted up a little toward the left), its edge facing up, the tip at about 30 percent from the left and 38 percent from the top; the crossguard vertical beside the fist. The forearm runs from the fist down to the BOTTOM-RIGHT CORNER and leaves the picture there. The fist is about 7 percent of the picture width. Same hero, glove, sleeve and sword as sword-ref.png (the approved design): a worn DARK UMBER-BROWN leather work glove with a thick cuff and a dull iron buckle strap at the wrist, a dark indigo wool coat sleeve, a long straight double-edged longsword with a plain straight dark-iron crossguard, a long dark-leather grip and a round iron pommel, the blade NOTCHED with small bites along both edges. COLOURS (important): the blade is cold DARK STEEL — slate blue-grey and near-black, NOT brown, NOT rusty, NOT red — with one thin bright warm gold highlight line along the edge that faces the lower-left (lantern light) and a cold pale-blue rim on the opposite edge; the glove is deep umber-brown, not orange and not red; the sleeve deep indigo. Light: warm gold-orange lantern light from the lower LEFT, a cold blue-violet rim from behind and above; everything else very dark. PIXEL SCALE: every pixel a crisp 5x5 block (a fine pixel grid), a 1-pixel dark outline on the shadow side.\n\nSingle subject only (hand, sleeve and sword), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject. No motion blur, no speed lines: a crisp still pose. The sleeve leaves the picture only through the bottom-right corner; the whole sword including its tip is inside the picture.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.",
+   "cleanup": {
+    "cmd": "still --cell 6 (same ramps)",
+    "place": "place --at 325,70 --extend bottom:0.7"
+   }
+  }
+ ],
+ "videos": [
+  {
+   "asset": "longsword_slash",
+   "endpoint": "kling/v4/image-to-video",
+   "request_id": "01a22cbc-0fe9-7741-b4f6-e39f7515049b",
+   "date": "2026-11-30",
+   "usd": 0.785,
+   "params": {
+    "duration": 5,
+    "resolution": "1080p"
+   },
+   "start_image": "layers/sword_guard.png (full frame x3 = 1920x1080)",
+   "end_image": "same as start",
+   "prompt": "Pixel-art first-person view model on a flat pure green screen: a gloved right hand holding a dark steel longsword. Locked static camera, no zoom, no pan, no cut; the flat green background stays perfectly flat green. The hand draws the sword back and up beside the right shoulder (anticipation), then slashes in one fast diagonal arc from the upper right down across the centre of the view to the lower left, then brings the sword back up to the ready guard at the lower right. Crisp pixel-art look preserved, no motion blur, the blade stays one solid crisp shape, no new objects.",
+   "input_region": "0,0,640,360",
+   "used": "slash: frames 20,44,44,56,58,66,76,94,106 of 121 (smear arc drawn on 56/58, faded remnant on 66; the model rendered the swing itself as 2-3 morphing frames, 59-61 discarded)",
+   "middle_images": [
+    "layers/sword_windup.png",
+    "layers/sword_follow.png"
+   ]
+  },
+  {
+   "asset": "longsword_thrust",
+   "endpoint": "kling/v4/image-to-video",
+   "request_id": "01a22cd0-824f-7561-90d9-cddab19122b3",
+   "date": "2026-11-30",
+   "usd": 0.471,
+   "params": {
+    "duration": 3,
+    "resolution": "1080p"
+   },
+   "start_image": "layers/sword_guard.png (full frame)",
+   "end_image": "same as start",
+   "prompt": "Pixel-art first-person view model on a flat pure green screen: a gloved right hand holding a dark steel longsword. Locked static camera, no zoom, no pan, no cut; the flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur, the blade stays one solid crisp shape of the same length, no new objects, no second sword. The arm drives the sword straight forward in a fast thrust: the fist pushes forward toward the centre of the view while the blade turns to point straight away into the depth, tip at the centre of the view; then the arm pulls back to the ready guard at the lower right.",
+   "input_region": "0,0,640,360",
+   "used": "thrust: frames 14,14,17,20,24,42,56,58,64 of 73 (15-16: blade drawn too wide, discarded)",
+   "middle_images": [
+    "layers/sword_thrust.png"
+   ]
+  },
+  {
+   "asset": "longsword_block",
+   "endpoint": "kling/v4/image-to-video",
+   "request_id": "01a22cd0-8457-7f91-9edf-574ec7ac6a17",
+   "date": "2026-11-30",
+   "usd": 0.471,
+   "params": {
+    "duration": 3,
+    "resolution": "1080p"
+   },
+   "start_image": "layers/sword_guard.png (full frame)",
+   "end_image": "same as start",
+   "prompt": "Pixel-art first-person view model on a flat pure green screen: a gloved right hand holding a dark steel longsword. Locked static camera, no zoom, no pan, no cut; the flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur, the blade stays one solid crisp shape of the same length, no new objects, no second sword. The arm snaps the sword up and across into a high horizontal block across the upper middle of the view, the blade held level with its edge up, braced for a moment, then lowers it back to the ready guard at the lower right.",
+   "input_region": "0,0,640,360",
+   "used": "block: frames 12,15,17,20,48,54,56,58 of 73",
+   "middle_images": [
+    "layers/sword_block.png"
+   ]
+  },
+  {
+   "asset": "sword_idle",
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22cbb-f6e8-7062-8900-dbcbceecee14",
+   "date": "2026-11-30",
+   "usd": 0.15,
+   "params": {
+    "duration": 3,
+    "resolution": "1080p",
+    "audio": false,
+    "enable_prompt_expansion": false
+   },
+   "start_image": "layers/sword_guard.png (region 280,0,640,360 x3)",
+   "end_image": "same as start",
+   "prompt": "Pixel-art first-person view model on a flat pure green screen. Locked static camera, no zoom, no pan, no cut. The flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur, no new objects. A gloved right hand holds a dark steel longsword upright in a ready guard. The hand and sword stay almost still with a slow, subtle breathing sway of a few pixels; a faint warm glint slides along the blade's edge. Seamless loop: the last frame matches the first.",
+   "input_region": "280,0,640,360",
+   "used": "NOT USED: the model turned the whole blade gold mid-loop; the idle is the guard still with a 1 px breath and a drawn glint"
+  },
+  {
+   "asset": "sword_thrust",
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22cbb-f95e-7af1-8ad8-650896848e59",
+   "date": "2026-11-30",
+   "usd": 0.15,
+   "params": {
+    "duration": 3,
+    "resolution": "1080p",
+    "audio": false,
+    "enable_prompt_expansion": false
+   },
+   "start_image": "layers/sword_guard.png (full frame)",
+   "end_image": "layers/sword_thrust.png",
+   "prompt": "Pixel-art first-person view model on a flat pure green screen. Locked static camera, no zoom, no pan, no cut. The flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur, no new objects. A gloved right hand holding a dark steel longsword in a guard at the lower right makes a fast forward thrust: a short pull back, then the arm lunges forward toward the centre of the view, the blade pointing straight into the depth, ending fully extended.",
+   "input_region": "0,0,640,360",
+   "used": "NOT USED: a sideways lunge, then a second giant blade appeared; redone with Kling keyframes"
+  },
+  {
+   "asset": "sword_block",
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22cbb-fbdf-7132-85c6-53f21c305793",
+   "date": "2026-11-30",
+   "usd": 0.15,
+   "params": {
+    "duration": 3,
+    "resolution": "1080p",
+    "audio": false,
+    "enable_prompt_expansion": false
+   },
+   "start_image": "layers/sword_guard.png (full frame)",
+   "end_image": "layers/sword_block.png",
+   "prompt": "Pixel-art first-person view model on a flat pure green screen. Locked static camera, no zoom, no pan, no cut. The flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur, no new objects. A gloved right hand holding a dark steel longsword in a guard at the lower right quickly swings the sword up and across into a horizontal high block across the upper middle of the view and holds it braced.",
+   "input_region": "0,0,640,360",
+   "used": "NOT USED: a jump through an off-model arm; redone with Kling keyframes"
+  }
+ ],
+ "frames": "pack_viewmodel.py video -> frames --colors-from layers/sword_{guard,windup,follow,block,thrust}.png --exclude-ramps teal,sick (full 1920x1080 frame -> 640x360, 3 px per pixel, one grid; despill: green never leads, so the motion-blurred sleeve does not turn teal)",
+ "pack": "scripts/assets/manifests/viewmodels/longsword.pack.json -> pack_viewmodel.py pack (smear = steel 8..4 crescent along the tip path, emissive; idle glint = lit edge pixels in a window brightened to gold 7 / wax white / steel 7-8)",
+ "cost_usd": 2.177,
+ "style_paragraph": "Every still prompt above = per-asset paragraph + the STYLE paragraph of scripts/assets/style.md (verbatim) + a sprite tail adapted to a view model cut by the screen corner.",
+ "raw": "Raw downloads, videos, frames and review images: /Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels/ (not committed); paths above are relative to it."
+}
