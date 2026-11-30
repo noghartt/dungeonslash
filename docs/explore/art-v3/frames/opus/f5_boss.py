@@ -424,13 +424,18 @@ def abbess_v2(cv):
         cv.put(pix.edge_toward(m, 0.3, 1, cv.s, 0.7) * m, C('blood.3'))
     # -- the wimple and the drowned face
     wim, nwm = f.blob((0.0, 0.752), 0.098, 0.118)
-    paint(wim, nwm, ['night.1', 'steel.1', 'steel.2', 'steel.3', 'bone.2', 'bone.3'], base=0.0, steps=5)
+    paint(wim, nwm, ['night.1', 'steel.2', 'steel.3', 'steel.4', 'bone.2', 'bone.3'], base=0.1, steps=5)
     face, nfc = f.blob((0.004, 0.748), 0.068, 0.088)
-    lampside = smooth(P(0.07, 0)[0], P(-0.09, 0)[0], X)
-    v = 0.3 + 0.5 * pix.lambert(nfc, (-0.85, 0.15, 0.5)) * (0.45 + 0.55 * lampside) + 0.1 * pix.lambert(nfc, (0.6, -0.5, 0.4))
-    cv.put(face, pix.lut(pix.ramp_lin(['night.1', 'steel.2', 'steel.3', 'bone.2', 'bone.3', 'bone.4', 'bone.5']), np.round(np.clip(v, 0, 1) * 6) / 6))
-    cv.put(face * lampside * smooth(0.62, 0.72, pix.lambert(nfc, (-0.85, 0.15, 0.5))), C('flesh.3'))
-    cv.put(face * (1 - lampside) * smooth(0.25, 0.08, pix.lambert(nfc, (-0.85, 0.15, 0.5))), C('teal.3'))
+    lam = pix.lambert(nfc, (-0.75, 0.1, 0.65))  # the lamp, front-left: a curved terminator across the face
+    v = 0.16 + 0.74 * lam
+    cv.put(face, pix.lut(pix.ramp_lin(['night.1', 'teal.2', 'steel.3', 'steel.4', 'bone.2', 'bone.3', 'bone.4', 'bone.5']),
+                         np.round(np.clip(v, 0, 1) * 7) / 7))
+    cv.put(face * smooth(0.82, 0.88, lam), C('flesh.3'))      # warm where the lamp hits square
+    cv.put(face * smooth(0.22, 0.12, lam), C('teal.2'))       # cold on the far cheek
+    for cx_ in (-0.03, 0.036):  # hollow cheeks under the cheekbones
+        x, y = P(cx_, 0.738)
+        cv.put(cv.ellipse(x, y, 3.2, 4.5) * face * (lam < 0.75), C('steel.3'))
+    cv.put(pix.edge_toward(face, 0.6, -0.8, cv.s, 1.0) * face, C('night.1'))  # the wimple's shadow on the face edge
     band = f.blob((0.004, 0.822), 0.072, 0.02)[0] * wim
     cv.put(band, C('bone.3'))
     cv.put(pix.edge_toward(band, 0, 1, cv.s, 1.0) * band, C('steel.2'))
