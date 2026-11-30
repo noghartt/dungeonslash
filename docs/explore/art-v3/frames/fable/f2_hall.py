@@ -15,13 +15,18 @@ from abbey import P, WL, ZS, ABBESS, is_mat
 rng = np.random.default_rng(2)
 cv = Canvas()
 cam = Camera(pos=(-0.8, 3.0, -5.2), yaw=0.0, focal=430.0, cx=326.0, cy=232.0)
-abbey.setup(cam, cv)
+LANT_OFF = (-0.20, -0.02, 0.95)                               # where the hero holds his lantern, in camera space
+abbey.setup(cam, cv, bell=False, stump=(-2.75, -1.55), lantern=(LANT_OFF, (3.2, 1.85, 0.68), 2.3))
 g, D, RD = abbey.paint()
 abbey.shafts(D, RD)
 
 sm = cv.m_statue & ~cv.water
-srim = (sm & ~shift(sm, 1, 0)) | (sm & ~shift(sm, -1, 0)) | (sm & ~shift(sm, 0, 1))
-cv.rgb[srim] = cv.rgb[srim] * 0.35 + mix(C('teal5'), C('teal6'), .5) * 0.65          # the window's light wraps the saint's edges
+cv.rgb = np.where(sm[..., None], cv.rgb * 0.70 + mix(C('teal1'), C('night2'), .5) * 0.30, cv.rgb)      # the saint held back as one dark shape
+edge1 = sm & (~shift(sm, 1, 0) | ~shift(sm, -1, 0) | ~shift(sm, 0, 1)) & (Y < 206)
+edge2 = sm & (~shift(sm, 2, 0) | ~shift(sm, -2, 0) | ~shift(sm, 0, 2)) & (Y < 206) & ~edge1
+cv.rgb[edge2] = C('teal6')                                              # one cold rim from the window behind it:
+cv.rgb[edge1] = C('steel8')                                             # pearl on head, shoulders and the arm that holds her
+cv.emis[edge1] = C('teal6') * 0.3
 
 # ---- 2-D passes: the waterline, weed on the water, chains and bells from the vault, the Abbess and her lamp
 wl = cv.water & ~shift(cv.water, 0, 1) & (hash2(np.floor(X / 3), 0, 60) > 0.3)
@@ -50,6 +55,17 @@ for k in range(9):                                             # the lamp's refl
 ax_, ay_, az_ = cam.project(ABBESS)
 ax_, ay_ = int(round(ax_)), int(round(ay_))
 cv.emis[ay_ - 13:ay_ - 10, ax_ + 5:ax_ + 8] += C('blood7') * 1.6
+
+# ---- the hero's lantern hand (the same bell-lantern as in the gallery): its light is the warm one on the broken pier
+from fig import Sprite
+from viewmodels import sleeve_and_cuff, bell_lantern, fist
+left = Sprite()
+sleeve_and_cuff(left, (104, 376), (207, 233), r0=36, r1=23, seed=1, flip=-1)
+FLX, FLY = bell_lantern(left, 234, 241, z0=10)
+fist(left, 232, 219, np.pi / 2, z0=14, seed=2, flip=-1, r=7.4, spread=11.0, flen=23, n=3)
+left.draw(cv, (0.075, 0.085, 0.10), [dict(pos=(FLX, FLY, 46), radius=46, col=(2.3, 1.45, 0.55), wrap=0.25),
+                                   dict(dir=(-0.50, -0.40, 0.76), col=(0.26, 0.18, 0.10), wrap=0.1),          # warm bounce off the lit stone
+                                   dict(dir=(0.62, -0.45, -0.40), col=(0.26, 0.58, 0.54), wrap=0.0)], outline=C('stone1') * 0.9, seed=1, jitter=0.2)
 
 
 def post(idx):

@@ -13,11 +13,17 @@ EAST_S = None
 cv = None
 BELL_ON = True
 HERO_LANTERN = True
+STUMP = None                      # (x, z) of a broken pier beside the camera, or None
+LANT_OFF = np.array([-0.7, -0.8, 1.2])
+LANT_COL = (2.6, 1.5, 0.55); LANT_R = 2.6
 
 
-def setup(camera, canvas, bell=True, hero_lantern=True):
-    global cam, EAST_S, cv, BELL_ON, HERO_LANTERN
-    cam = camera; cv = canvas; BELL_ON = bell; HERO_LANTERN = hero_lantern
+def setup(camera, canvas, bell=True, hero_lantern=True, stump=None, lantern=None):
+    """lantern = (offset from the camera, colour, radius) of the hero's own light"""
+    global cam, EAST_S, cv, BELL_ON, HERO_LANTERN, STUMP, LANT_OFF, LANT_COL, LANT_R
+    cam = camera; cv = canvas; BELL_ON = bell; HERO_LANTERN = hero_lantern; STUMP = stump
+    if lantern is not None:
+        LANT_OFF, LANT_COL, LANT_R = np.asarray(lantern[0], float), lantern[1], lantern[2]
     EAST_S = cam.project((0.0, 9.5, P.zend))[:2]
     build()
 
@@ -78,6 +84,22 @@ def d_pews(p):
     return np.where(gone, 9.0, d)
 
 
+def d_stump(p):
+    """a pier broken off a little above the water, its upper drums lying beside it"""
+    sx, sz = STUMP
+    x, y, z = p[:, 0] - sx, p[:, 1], p[:, 2] - sz
+    r = np.hypot(x, z)
+    top = 2.62 + 0.10 * x - 0.06 * z + 0.20 * np.floor(3 * fbm(p[:, 0] / 0.45, p[:, 2] / 0.45, 2, seed=170)) / 3.0      # broken off in steps
+    core = np.maximum(r - 0.80, y - top) * 0.8
+    base = np.maximum(r - (1.00 - 0.18 * smooth(1.3, 1.9, y)), y - 1.9)
+    q = np.stack([x - 1.35, y - 1.55, z + 0.55], 1)                                 # a fallen drum, lying on its side
+    c, s_ = np.cos(0.5), np.sin(0.5)
+    ax = q[:, 0] * c + q[:, 2] * s_; pr = np.hypot(q[:, 1], -q[:, 0] * s_ + q[:, 2] * c)
+    drum = np.maximum(pr - 0.62, np.abs(ax) - 0.42)
+    blk = sd_box3(p, (sx - 1.0, 1.35, sz - 1.1), (0.45, 0.32, 0.36), r=0.05)
+    return np.minimum(np.minimum(core, base), np.minimum(drum, blk))
+
+
 sc = None
 MATS = None
 
@@ -90,6 +112,8 @@ def build():
     if BELL_ON:
         sc.add(bounded(d_bell, BELL_C, (1.9, 2.0, 1.9), 0.6), 'bell')
     sc.add(bounded(d_pews, (0, 1.2, 14.0), (4.1, 1.0, 8.6), 0.6), 'pews')
+    if STUMP is not None:
+        sc.add(bounded(d_stump, (STUMP[0] + 0.2, 1.8, STUMP[1] - 0.2), (2.3, 1.8, 2.0), 0.5), 'stump')
     MATS = sc.mats()
 
 
@@ -166,6 +190,25 @@ def shade(p, n, mid, px_, ao, shadows=True):
     pa = np.where(drum[:, None], pa * 0.6, pa)
     pa = np.where((y < tide)[:, None], pa * np.array([0.5, 0.72, 0.6]), pa)
     alb[m] = pa[m]
+    m = is_mat(mid, 'stump')
+    if m.any():                                                    # pale dressed stone in courses, chipped; the broken top is rubble core
+        ang_ = np.arctan2(z - STUMP[1], x - STUMP[0])
+        on_pier = np.hypot(x - STUMP[0], z - STUMP[1]) < 1.05
+        uu_ = np.where(on_pier, ang_ * 0.82, u); vv_ = np.where(on_pier, y, v)
+        tone, joint, hh = masonry(uu_, vv_, 0.52, 0.40, seed=175, px_u=np.maximum(px_, .008), px_v=np.maximum(px_, .008), jit=0.3)
+        sa2 = mix(mix(C('stone6'), C('bone2'), .35), mix(C('stone9'), C('bone4'), .45), sat(tone - 0.45))
+        sa2 = np.where(joint[:, None], C('stone2'), sa2)
+        sa2 = sa2 * (0.74 + 0.42 * fbm(uu_ / 0.5, vv_ / 0.9, 4, seed=176))[:, None]
+        chip = fbm(uu_ / 0.055, vv_ / 0.055, 2, seed=177) > 0.68
+        sa2 = np.where(chip[:, None], sa2 * 0.70, sa2)
+        topf = n[:, 1] > 0.6
+        c1, c2, cid_, _a, _b = voronoi(x / 0.16, z / 0.16, seed=178)
+        rub = mix(mix(C('stone5'), C('bone1'), .3), mix(C('stone8'), C('bone3'), .4), cid_)
+        rub = np.where(((c2 - c1) < 0.12)[:, None], C('stone2'), rub)
+        sa2 = np.where(topf[:, None], rub, sa2)
+        wetl = y < WL + 0.32 + 0.12 * fbm(uu_ / 0.2, 0 * uu_, 2, seed=179)
+        sa2 = np.where(wetl[:, None], sa2 * np.array([0.45, 0.58, 0.56]), sa2)
+        alb[m] = sa2[m]
     m = is_mat(mid, 'ribs'); alb[m] = (mix(C('stone7'), C('bone3'), .35) * (0.75 + 0.4 * fbm(x / 0.5, y / 0.5, 3, seed=131))[:, None])[m]
     m = is_mat(mid, 'pews'); alb[m] = (mix(C('rust2'), C('teal2'), .45) * (0.7 + 0.6 * fbm(x / 0.9, y / 0.08, 3, seed=140))[:, None])[m]
     m = is_mat(mid, 'statue')
@@ -186,7 +229,7 @@ def shade(p, n, mid, px_, ao, shadows=True):
     L += light_point(p, n, (0.0, 9.0, P.zend - 1.2), np.array([0.55, 0.98, 0.92]) * 3.2, 9.0, wrap=0.4)
     L += light_point(p, n, ABBESS + np.array([0.3, 1.0, -0.3]), (2.8, 0.35, 0.28), 1.3, wrap=0.4)
     if HERO_LANTERN:
-        L += light_point(p, n, cam.pos + np.array([-0.7, -0.8, 1.2]), (2.6, 1.5, 0.55), 2.6, wrap=0.3)      # the hero's own lantern, out of frame
+        L += light_point(p, n, cam.pos + LANT_OFF, LANT_COL, LANT_R, wrap=0.3, scene=sc if shadows else None, k=7, steps=24)      # the hero's own lantern
     col = alb * L + emis
     return col, emis
 
