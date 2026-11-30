@@ -9,7 +9,8 @@ import { PixelBuffer } from '../pixel/buffer';
 import { FP_FOCAL, RANK_DIST, TEX, type FpSprite, type FpSpriteLight, type FpTexture } from '../fp/types';
 import { lightOn, type V2PoseFrame } from './clips';
 import { V2_ACTOR_LIGHT, V2_BAKED } from './lighting';
-import { artEpoch, onArtChange, rejectV2Sheet, v2Active, v2Image, v2ImageAny, v2Pack } from './store';
+import { requestV2Files } from './resident';
+import { artEpoch, onArtChange, rejectV2Sheet, v2Active, v2Failed, v2Image, v2ImageAny, v2Pack } from './store';
 import { V2_PART_ALIAS, V2_PART_COLORS, type V2ActorDef, type V2Clip, type V2FxDef, type V2PropDef, type V2Rank, type V2TextureDef, type V2ViewModelDef } from './types';
 
 const EMPTY = new PixelBuffer(1, 1);
@@ -154,10 +155,48 @@ export function v2ActorDef(id: string | undefined): V2ActorDef | undefined {
  * small for one of its rows is no sheet: the rank is legacy as a whole, sprite, timing and anchors together).
  */
 export function v2ActorReady(id: string | undefined, rank: V2Rank): boolean {
+  return v2ActorDrawRank(id, rank) !== undefined;
+}
+
+/** Is this rank's OWN sheet decoded and whole? */
+function ownRankReady(def: V2ActorDef, rank: V2Rank): boolean {
+  const sheet = def.ranks[rank];
+  const img = sheet ? v2Image(sheet.file) : undefined;
+  return !!sheet && !!img && checked(sheet.file, () => clipsFit(img, sheet.cellW, sheet.cellH, def.clips));
+}
+
+/** Nearest first, the sharper of two equally near (ranks 0..3). */
+const NEAREST: readonly (readonly V2Rank[])[] = [
+  [1, 2, 3],
+  [0, 2, 3],
+  [1, 3, 0],
+  [2, 1, 0],
+];
+
+/**
+ * The rank whose sheet draws this rank of the actor now, or undefined (legacy). Its own when decoded (a sheet
+ * that is not whole is no sheet: legacy). A sheet of the pack not decoded YET is asked for (resident.ts:
+ * decoded on demand) and meanwhile the nearest decoded rank of the same creature stands in — the same figure,
+ * clips and anchors, drawn at its own pixels per unit, so the world size is the same and only the detail
+ * sharpens when the sheet arrives (`ask`: a cel is being drawn — only then is the sheet asked for). A sheet that
+ * failed to load is legacy.
+ */
+export function v2ActorDrawRank(id: string | undefined, rank: V2Rank, ask = false): V2Rank | undefined {
   const def = v2ActorDef(id);
   const sheet = def?.ranks[rank];
-  const img = sheet ? v2Image(sheet.file) : undefined;
-  return !!def && !!sheet && !!img && checked(sheet.file, () => clipsFit(img, sheet.cellW, sheet.cellH, def.clips));
+  if (!def || !sheet) return undefined;
+  if (v2Image(sheet.file)) return ownRankReady(def, rank) ? rank : undefined;
+  if (v2Failed(sheet.file) !== undefined) return undefined;
+  // (only a DRAW asks: what the timeline and the warm-up merely query must not decode a dungeon's roster)
+  if (ask) requestV2Files([sheet.file, sheet.emit, sheet.parts]);
+  for (const r of NEAREST[rank]!) if (ownRankReady(def, r)) return r;
+  return undefined;
+}
+
+/** The pack files of a rank of an actor (sheet, emissive and part masks). */
+export function v2ActorRankFiles(id: string, rank: V2Rank): string[] {
+  const sheet = v2Pack().actors.get(id)?.ranks[rank];
+  return sheet ? [sheet.file, sheet.emit, sheet.parts].filter((f): f is string => !!f) : [];
 }
 
 /** Is any rank of the actor drawable now? */
@@ -175,13 +214,16 @@ export function v2ActorWhole(id: string | undefined): boolean {
  * sheet's own `dist`: a size-2 boss at 2.0). Null
  * when the rank has no sheet, it is not decoded, or the cel lies outside it.
  */
-export function v2ActorCel(id: string, rank: V2Rank, clip: string, frame: number): FpSprite | null {
+export function v2ActorCel(id: string, asked: V2Rank, clip: string, frame: number): FpSprite | null {
+  // (a rank not decoded yet is drawn with the nearest decoded rank: v2ActorDrawRank)
+  const rank = v2ActorDrawRank(id, asked, true);
+  if (rank === undefined) return null;
   return actorCels.get(`${id}|${rank}|${clip}|${frame}`, () => {
     const def = v2ActorDef(id);
     const sheet = def?.ranks[rank];
     const row = def?.clips[clip];
     const img = sheet ? v2Image(sheet.file) : undefined;
-    if (!def || !sheet || !row || !img || !v2ActorReady(id, rank)) return null;
+    if (!def || !sheet || !row || !img) return null;
     const cel = cutCel(img, sheet.emit ? v2Image(sheet.emit) : undefined, frame * sheet.cellW, row.row * sheet.cellH, sheet.cellW, sheet.cellH);
     if (!cel) return null;
     const pxPerUnit = FP_FOCAL / (sheet.dist ?? RANK_DIST[rank]);
@@ -303,9 +345,9 @@ export function v2ActorSprite(id: string, rank: V2Rank, f: V2PoseFrame): FpSprit
   const shiftPx = Math.round(f.shift * cel.pxPerUnit);
   const sinkPx = f.sink > 0 ? Math.round(f.sink * cel.oy) : 0;
   if (shiftPx === 0 && sinkPx === 0 && def.lights.length === 0) return cel;
-  return actorPoses.get(`${id}|${rank}|${f.clip}|${f.frame}|${shiftPx}|${sinkPx}`, () => {
+  return actorPoses.get(`${id}|${v2ActorDrawRank(id, rank)}|${rank}|${f.clip}|${f.frame}|${shiftPx}|${sinkPx}`, () => {
     // a sinking body's glow goes out with it
-    const lights = sinkPx > 0 ? [] : actorLights(def, rank, cel, f, 0);
+    const lights = sinkPx > 0 ? [] : actorLights(def, v2ActorDrawRank(id, rank) ?? rank, cel, f, 0);
     if (shiftPx === 0 && sinkPx === 0 && lights.length === 0) return cel;
     let out: FpSprite = { ...cel, ox: cel.ox - shiftPx };
     if (sinkPx > 0) {
@@ -505,10 +547,18 @@ function fxUsable(def: V2FxDef | undefined): def is V2FxDef {
   return !!def && !!img && checked(def.file, () => fxSheetProblem(def, img));
 }
 
-/** The effect sheet of an id, if the set is v2 and its sheet is decoded and holds every frame it names. */
+/** May this sheet still become usable (it is not decoded yet and did not fail)? */
+const fxComing = (def: V2FxDef): boolean => !v2Image(def.file) && v2Failed(def.file) === undefined;
+
+/**
+ * The effect sheet of an id, if the set is v2 and its sheet is decoded and holds every frame it names. A sheet
+ * not decoded yet is asked for (resident.ts: effects are decoded the first time they are used) and the caller
+ * plays the procedural effect meanwhile.
+ */
 export function v2FxDef(id: string | undefined): V2FxDef | undefined {
   if (!v2Active() || id === undefined) return undefined;
   const def = v2Pack().fx.get(id);
+  if (def && fxComing(def)) requestV2Files([def.file, def.emit]);
   return fxUsable(def) ? def : undefined;
 }
 
@@ -524,13 +574,20 @@ export function v2FxReplacing(legacyId: string, space?: V2FxDef['space']): V2FxD
   if (!v2Active()) return undefined;
   if (!replacing || replacing.epoch !== artEpoch()) {
     const map = new Map<string, V2FxDef>();
+    // every sheet that is or may become usable claims its ids (in pack order, as if all were decoded): one not
+    // decoded yet is asked for the first time its id is (below), and the procedural effect plays meanwhile
     for (const def of v2Pack().fx.values()) {
-      if (!fxUsable(def)) continue;
+      if (!fxUsable(def) && !fxComing(def)) continue;
       for (const r of def.replaces) if (!map.has(`${def.space}|${r}`)) map.set(`${def.space}|${r}`, def);
     }
     replacing = { epoch: artEpoch(), map };
   }
-  return space ? replacing.map.get(`${space}|${legacyId}`) : (replacing.map.get(`world|${legacyId}`) ?? replacing.map.get(`screen|${legacyId}`));
+  const def = space ? replacing.map.get(`${space}|${legacyId}`) : (replacing.map.get(`world|${legacyId}`) ?? replacing.map.get(`screen|${legacyId}`));
+  if (!def) return undefined;
+  if (fxUsable(def)) return def;
+  const coming: V2FxDef = def;
+  if (fxComing(coming)) requestV2Files([coming.file, coming.emit]);
+  return undefined;
 }
 
 /** How long an effect sheet plays once (ms). */

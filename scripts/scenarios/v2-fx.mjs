@@ -39,6 +39,9 @@ async function fight(t, art) {
   await t.waitForScreen('battle');
   await t.waitFor(async () => (await t.eval(() => window.__ds.loading())) === null, { timeout: 30000, label: 'warm-up done' });
   await t.click('battle-pause');
+  // the game decodes an effect sheet the first time it plays (the procedural effect stands in that once): this
+  // scenario checks the coverage of the pack, so every sheet is decoded up front
+  if (art === 'v2') await t.eval(() => window.__ds.loadV2('fx/'));
   await t.eval(() => window.__ds.stage.advance(400));
 }
 

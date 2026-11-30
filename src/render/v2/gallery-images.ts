@@ -4,6 +4,7 @@
 // Browser only in effect (without a decoder `acquire` resolves at once and nothing is held).
 
 import { loadV2Images } from './loader';
+import { pinV2Files, unpinV2Files } from './resident';
 import { evictV2Images, v2ImageAny } from './store';
 
 /** Decoded bytes the galleries may keep of files no entry is using (a few sheets, so neighbours reuse them). */
@@ -37,6 +38,8 @@ export async function acquireGalleryFiles(files: readonly string[]): Promise<voi
     refs.set(f, (refs.get(f) ?? 0) + 1);
     idle.delete(f);
   }
+  // (the game's residency, resident.ts, must not let go of what a gallery shows)
+  pinV2Files(files);
   await loadV2Images(files);
 }
 
@@ -49,6 +52,7 @@ export function releaseGalleryFiles(files: readonly string[]): void {
       continue;
     }
     refs.delete(f);
+    unpinV2Files([f]);
     idle.delete(f);
     idle.set(f, true);
   }

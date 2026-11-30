@@ -54,16 +54,30 @@ The work is a vertical slice first (the Ossuary); the contract between the asset
 
 * The pack's JSON is bundled eagerly **as text** (a few kilobytes: what exists) and parsed file by file at run
   time: one that is not JSON loses its own asset, not the bundle. What plays is **bounded** at parse (1..64 frames,
-  1..60 fps, at most 20 s): a file cannot turn a number into unbounded work. The PNGs are URLs; a dungeon level's
-  images — its textures, props and backdrop (named by its `env.json` or standing alone as `backdrops/<dungeon>.png`),
-  its creatures at every rank, the view models and effect sheets — are fetched and decoded as **one asynchronous
-  warm-up step** the loading screen waits for (`LoadingStep.wait`, new), so the art changes once. Each image has a
-  **deadline** (6 s): one that stalls or fails is given up for the session and the others are published all the
-  same. Nothing is fetched under the legacy set.
-* **The level's warm-up is planned after the pack is published** (`LoadingJob.next`, new): which art a creature
-  is drawn with at a rank, and how many cels its clips have, is not known before. Cels are warmed at their own
-  frame times (a sheet at 6 fps changes every 167 ms), and the memo of what was warmed holds only for the art epoch
-  it was warmed in.
+  1..60 fps, at most 20 s): a file cannot turn a number into unbounded work. The PNGs are URLs. Decoded, the pack
+  is ~2.8 GiB of RGBA (a dungeon's roster at four ranks alone 330–580 MiB), so it is **decoded by need and kept
+  within a budget** (`src/render/v2/resident.ts`; amended in the expansion review — before, a level decoded its
+  whole roster, every effect and every hand: ~834 MiB for the Ossuary):
+  * a level's loading screen waits for ONE asynchronous step (`LoadingStep.wait`) with what its first frames need:
+    its textures, props and backdrop, the hands the hero shows at rest, a small common set of effects (the weapon
+    hits, block, parry, dodge, heal, a plain death, the hurt edge, the rooms' embers / smoke / flame / dust / drips);
+  * a room's creatures are **staged** when it is entered (its encounter, a mimic, whoever a running fight fields):
+    each creature's smallest rank first, then the rank it stands in; a rank not decoded yet is drawn with the nearest
+    decoded rank of the same creature (same figure, clips and anchors, at its own pixels per unit: only the detail
+    sharpens when its sheet arrives) — legacy only while the creature has no rank decoded at all;
+  * anything else — another rank, an effect on first use, a gesture of the bare hands, the two-armed `hands`, a body
+    blow — is asked for when first drawn and shows its fallback (a nearer rank, the procedural effect or hand) for
+    those frames; requests of one moment go as one batch, at most four images decode at once;
+  * the decoded world art stays within **192 MiB** (soft: sheets drawn in the last 1.5 s and the level's own files
+    are never let go), least recently drawn first; another dungeon lets go of the last one's sheets, the legacy set
+    of all of them. Measured: an Ossuary level ~99 MiB (templar with a longsword and a lantern), a fight in it
+    ~160 MiB peak (unit test with the real sheet sizes); in the browser, with the boot's other art, ~240 MiB.
+  Each image has a **deadline** (6 s): one that stalls or fails is given up for the session. Nothing is fetched
+  under the legacy set.
+* **The level's warm-up is planned after the level's art is published** (`LoadingJob.next`, new): cels are warmed at
+  their own frame times (a sheet at 6 fps changes every 167 ms); the memo of what was warmed holds for the art set
+  and the level art it was warmed with (sheets arriving on demand later are cut when first shown, never by
+  re-warming the level behind a loading screen).
 * **Without an image decoder nothing is v2.** Under Vitest / Node `canDecodeV2()` is false, no image is ever
   decoded, every adapter answers with the legacy art, and every existing test sees the same pixels whatever lies in
   `assets/v2`. Tests of the v2 path use a synthetic pack painted in code (`src/render/v2/__fixtures__`), outside

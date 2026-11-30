@@ -14,11 +14,14 @@ import { cathedralTex, ossuaryTex } from '../../fp/scenes/assets';
 import { PRISTINE, enemyClip, enemyFace, enemyGib, enemySprite, type EnemyPose } from './actors';
 import { BATTLE_DECK_TOP, ROOM_HORIZON, gameFrame } from './frame';
 import { heroClip, heroLookOf, heroView, type HeroAction } from './hero';
-import { v2HeroModelIds } from './v2-hands';
+import { v2HeroModelIds, v2ModelFiles } from './v2-hands';
 import { placeFog, stagePlace, type PlaceSpec } from './place';
 import { loadV2Images, v2Pending } from '../../v2/loader';
 import { packFiles } from '../../v2/pack';
 import { v2Active, v2Pack } from '../../v2/store';
+import { v2ActorRankFiles } from '../../v2/cels';
+import { onArtChange } from '../../v2/store';
+import { pinV2Files, requestV2Files, setV2ResidentLevel } from '../../v2/resident';
 
 export interface WarmStep {
   /** what the loading screen says while it runs */
@@ -48,18 +51,72 @@ export function dungeonName(d: DungeonId): string {
 }
 
 /**
- * assets v2 (ADR 0036): fetch and decode what the pack has for a level — the dungeon's textures, props and
- * backdrop, its creatures at every rank, the hero's view models and the effect sheets — as ONE asynchronous step
- * the loading screen waits for (the art changes once, when all of it is there). Empty under the legacy set, when
- * the pack has nothing for the level, when it is decoded already, and wherever images cannot be decoded (Node).
+ * The effects kept decoded from the start of a level: what nearly every fight shows in its first blows (the
+ * three weapon hits and the blood under them, a block, a parry, a dodge, a heal, a plain death, the edge of a
+ * blow taken) and the air of the rooms (embers, smoke, a flame, dust, drips). Every other sheet is decoded the
+ * first time it plays (resident.ts) and that once the procedural effect stands in.
  */
-export function artWarmSteps(dungeon: DungeonId, depth: number, hero?: Hero | null): WarmStep[] {
+const COMMON_FX_ROLES: readonly string[] = ['slash', 'pierce', 'blunt', 'block', 'parry', 'dodge', 'heal', 'death', 'screen:hurt'];
+const COMMON_FX_IDS: readonly string[] = ['blood_burst', 'ember_drift', 'smoke_puff', 'torch_flame', 'dust_motes', 'water_drip'];
+
+export function v2CommonFxFiles(): string[] {
+  const out: string[] = [];
+  for (const def of v2Pack().fx.values()) {
+    if (!COMMON_FX_IDS.includes(def.id) && !def.replaces.some((r) => COMMON_FX_ROLES.includes(r))) continue;
+    for (const f of [def.file, def.emit]) if (f && v2Pack().images.has(f)) out.push(f);
+  }
+  return out;
+}
+
+/**
+ * assets v2 (ADR 0036): what the pack's art of a level needs decoded BEFORE its first frame, as ONE asynchronous
+ * step the loading screen waits for: the dungeon's textures, props and backdrop, the hands the hero shows at rest
+ * and the common effects. The creatures are not here — decoded, a dungeon's roster at four ranks is 330–580 MiB:
+ * they are staged room by room (`stageV2Encounter`) and asked for when drawn. Starting a level also lets go of
+ * the last level's sheets (resident.ts). Empty under the legacy set, when all of it is decoded already, and
+ * wherever images cannot be decoded (Node).
+ */
+let residentDungeon: string | undefined;
+// (the legacy set let go of everything: the next v2 level starts afresh)
+onArtChange(() => {
+  if (!v2Active()) residentDungeon = undefined;
+});
+
+export function artWarmSteps(dungeon: DungeonId, _depth: number, hero?: Hero | null): WarmStep[] {
   if (!v2Active()) return [];
-  // the hero's own view models only (given a hero): one sheet per weapon is too much to decode for every hero
-  const viewmodels = hero !== undefined ? (hero ? v2HeroModelIds(heroLookOf(hero).ap) : []) : undefined;
-  const need = packFiles(v2Pack(), { dungeon, creatures: creaturesOf(dungeon, depth), ...(viewmodels ? { viewmodels } : {}) });
+  const hands = hero ? v2ModelFiles(v2HeroModelIds(heroLookOf(hero).ap)) : [];
+  const need = [...packFiles(v2Pack(), { dungeon, shared: false }), ...hands, ...v2CommonFxFiles()];
+  // another dungeon: the last one's sheets go (the same dungeon again — another run, another depth — keeps them:
+  // an eviction moves the art epoch and every cache of art would be made again)
+  if (dungeon !== residentDungeon) setV2ResidentLevel(need);
+  else pinV2Files(need);
+  residentDungeon = dungeon;
   if (v2Pending(need) === 0) return [];
   return [{ label: `Unrolling the canvases of ${NAMES[dungeon]}`, later: 0, run: () => undefined, wait: () => loadV2Images(need) }];
+}
+
+/**
+ * assets v2: the creatures of a room about to be entered or fought (its encounter, a mimic) — their sheets are
+ * asked for now, so they are decoded while the room's prompt is read. Each creature's smallest rank first (a few
+ * megabytes: the figure is v2 at once, drawn at any rank until its own arrives), then the rank it stands in.
+ */
+export function stageV2Encounter(enemies: readonly { id: string; rank?: number }[]): void {
+  if (!v2Active()) return;
+  const pack = v2Pack();
+  const folders = (id: string): string[] => [...pack.actors.keys()].filter((a) => a === id || a.startsWith(`${id}_`));
+  const smallest: string[] = [];
+  const own: string[] = [];
+  for (const e of enemies) {
+    for (const a of folders(e.id)) {
+      const ranks = pack.actors.get(a)!.ranks;
+      const last = ([3, 2, 1, 0] as const).find((r) => ranks[r]);
+      if (last !== undefined) smallest.push(...v2ActorRankFiles(a, last));
+      const r = Math.max(0, Math.min(3, (e.rank ?? 1) - 1)) as 0 | 1 | 2 | 3;
+      own.push(...v2ActorRankFiles(a, r));
+    }
+  }
+  requestV2Files(smallest, { alone: true });
+  requestV2Files(own);
 }
 
 /** The most cels of one clip the warm-up makes ahead (a clip is a few to a dozen cels; the pack's limit is 64). */
