@@ -16,7 +16,8 @@ import { combat as combatSignal, hero as heroSignal, run as runSignal } from '..
 import type { EquipSlot } from '../../data/ids';
 import { baseOf, isBroken, itemName } from '../../sim/items';
 import type { Hero, ItemInstance } from '../../sim/types';
-import { focusFromTouch, hideTooltip, inputKind, showTooltip, tipHandlers, touchTipOf } from '../base';
+import { focusFromTouch, hideTooltip, inputKind, showTooltip, tipHandlers, touchTipOf, useIconsVersion } from '../base';
+import { itemIcon, itemIconIsV2 } from '../../render/icons';
 import { formatStatValue, signed } from '../character/stat-groups';
 import { fitScale } from '../inventory/geometry';
 import { ItemTooltip } from '../inventory/tooltip';
@@ -31,7 +32,12 @@ const KEY_DIR: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', A
 
 /** An item picture fitted into a box: up to ×2 when it fits, else the inventory's pixel-friendly downscales. */
 function FittedArt({ item, w, h }: { item: ItemInstance; w: number; h: number }) {
-  const src = equipmentIcon(item.baseId, item.rarity, item.relicId);
+  // assets v2 (ADR 0036): the slot shows the pack's picture when it has one; the doll keeps the forge's art, which
+  // its hands are posed for. `art` renders this again when the set is switched or the atlas arrives.
+  const art = useIconsVersion();
+  const src = itemIconIsV2(item.baseId, item.relicId)
+    ? itemIcon(item.baseId, { rarity: item.rarity, ...(item.relicId ? { relicId: item.relicId } : {}) })
+    : equipmentIcon(item.baseId, item.rarity, item.relicId);
   const up = src.width * 2 <= w && src.height * 2 <= h ? 2 : 1;
   const scale = up > 1 ? up : fitScale(src.width, src.height, w, h);
   const ref = useRef<HTMLCanvasElement>(null);
@@ -43,7 +49,7 @@ function FittedArt({ item, w, h }: { item: ItemInstance; w: number; h: number })
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, cw, ch);
     g.drawImage(src, 0, 0, cw, ch);
-  }, [src, cw, ch]);
+  }, [src, cw, ch, art]);
   return <canvas ref={ref} class="eq-art" width={cw} height={ch} style={{ width: `${cw}px`, height: `${ch}px` }} />;
 }
 

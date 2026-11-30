@@ -10,9 +10,14 @@ import { itemArtRaw } from './art/items';
 import { healthyBody } from '../../sim/defaults';
 import type { TreeNodeDef } from '../../sim/types';
 import {
-  CELL, SMALL, attributeIcon, bodyDiagram, bodyPartLook, clearIconCache, glyphOf, itemIcon, itemIconSize, mindIcon,
-  setIconCanvasFactory, skillIcon, spellIcon, statusIcon, treeNodeIcon, treeNodeSize, uiIcon, woundIcon,
+  CELL, SMALL, attributeIcon, bodyDiagram, bodyPartLook, clearIconCache, glyphOf, iconsVersion, itemIcon, itemIconIsV2, itemIconSize,
+  mindIcon, onIconsChange, setIconCanvasFactory, skillIcon, spellIcon, statusIcon, treeNodeIcon, treeNodeSize, uiIcon, woundIcon,
 } from './index';
+import { PixelBuffer } from '../pixel/buffer';
+import { u32ToHex } from '../pixel/palette';
+import { skillFamily } from './art/skills';
+import { parseIconPack, setV2IconPack } from '../v2/icons';
+import { provideV2Images, setArtSet, setV2Pack } from '../v2/store';
 import type { UiIconName } from './index';
 
 /** A canvas stand-in that records what was painted, so the placeholders can be checked without a DOM. */
@@ -27,6 +32,9 @@ function fakeCanvas(w: number, h: number): HTMLCanvasElement {
   const canvas: FakeCanvas = { width: w, height: h, pixels: new Array<string | null>(w * h).fill(null), outOfBounds: 0 };
   const g = {
     fillStyle: '#000',
+    clearRect() {
+      canvas.pixels.fill(null);
+    },
     fillRect(x: number, y: number, rw: number, rh: number) {
       for (let yy = y; yy < y + rh; yy++) {
         for (let xx = x; xx < x + rw; xx++) {
@@ -277,3 +285,116 @@ function BODY_COLORS(icon: HTMLCanvasElement): string[] {
 function BODY_PARTS_LOOK(body: ReturnType<typeof healthyBody>): Record<string, string> {
   return Object.fromEntries((['head', 'torso', 'armL', 'armR', 'legL', 'legR'] as const).map((p) => [p, bodyPartLook(body, p)]));
 }
+
+// Assets v2 (ADR 0036): the seam asks the icon pack first. Nothing is ever decoded under Node, so every test above
+// saw the procedural art; here a small pack is put in by hand.
+describe('icon seam: the v2 icon pack', () => {
+  const X = RAMPS.teal[6];
+  const Y = RAMPS.gold[5];
+  /** An atlas: a 24 × 24 block of X with a transparent 4 px margin at (0, 0), all Y elsewhere. */
+  const atlas = (): PixelBuffer => {
+    const buf = new PixelBuffer(96, 48);
+    buf.data.fill(0xff000000 | (parseInt(Y.slice(5, 7), 16) << 16) | (parseInt(Y.slice(3, 5), 16) << 8) | parseInt(Y.slice(1, 3), 16));
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) buf.data[y * 96 + x] = x >= 4 && x < 20 && y >= 4 && y < 20 ? (0xff000000 | (parseInt(X.slice(5, 7), 16) << 16) | (parseInt(X.slice(3, 5), 16) << 8) | parseInt(X.slice(1, 3), 16)) >>> 0 : 0;
+    return buf;
+  };
+  const pack = () =>
+    parseIconPack(
+      {
+        sheets: { a: 'a.png' },
+        icons: {
+          'item/ruby': ['a', 0, 0, 24, 24],
+          'item/longsword': ['a', 24, 0, 24, 24], // not the seam's 24 × 96: never shown
+          'relic/vicars_covenant': ['a', 48, 0, 24, 24],
+          'skill/enemy_bite': ['a', 24, 0, 24, 24],
+          'spell/pyre': ['a', 24, 24, 24, 24],
+          'status/bleed': ['a', 48, 24, 12, 12],
+        },
+      },
+      undefined,
+      (p) => p === 'icons/a.png',
+    );
+  const tick = (): Promise<void> => Promise.resolve();
+
+  beforeEach(() => {
+    setV2Pack(undefined);
+    setV2IconPack(pack());
+    setArtSet('v2');
+    clearIconCache();
+  });
+  afterAll(() => {
+    setV2IconPack(undefined);
+    setV2Pack(undefined);
+    setArtSet('v2');
+  });
+
+  it('shows the pack picture once its atlas is decoded: the SAME canvas, repainted, and the listeners are told', async () => {
+    const ruby = itemIcon('ruby');
+    const procedural = [...fake(ruby).pixels];
+    expect(itemIconIsV2('ruby')).toBe(false);
+    let told = 0;
+    const off = onIconsChange(() => told++);
+    const v0 = iconsVersion();
+    provideV2Images([['icons/a.png', atlas()]]);
+    expect(iconsVersion()).toBeGreaterThan(v0);
+    expect(told).toBe(0); // in a microtask: every cache repaints first
+    await tick();
+    expect(told).toBe(1);
+    expect(itemIcon('ruby')).toBe(ruby);
+    expect(itemIconIsV2('ruby')).toBe(true);
+    expect(fake(ruby).pixels).not.toEqual(procedural);
+    expect(at(ruby, 10, 10)).toBe(u32ToHex(parseInt('ff', 16) << 24 | (parseInt(X.slice(5, 7), 16) << 16) | (parseInt(X.slice(3, 5), 16) << 8) | parseInt(X.slice(1, 3), 16)));
+    expect(at(ruby, 0, 0)).toBeNull(); // the transparent margin was cleared, not left from the old art
+    expect(colors(ruby).size).toBe(1);
+
+    // the rarity cue is the engine's, on top of the pack's picture
+    const rare = itemIcon('ruby', { rarity: 'rare' });
+    expect(at(rare, 10, 10)).toBe(at(ruby, 10, 10));
+    expect(at(rare, 3, 10)).not.toBeNull(); // the glow hugging the silhouette
+    expect(colors(rare).size).toBeGreaterThan(1);
+
+    // back to the classic art: the same canvas again, the old pixels again
+    setArtSet('legacy');
+    await tick();
+    expect(told).toBe(2);
+    expect(itemIcon('ruby')).toBe(ruby);
+    expect(fake(ruby).pixels).toEqual(procedural);
+    expect(itemIconIsV2('ruby')).toBe(false);
+    setArtSet('v2');
+    expect(at(itemIcon('ruby'), 10, 10)).toBe(at(rare, 10, 10));
+    await tick();
+    expect(told).toBe(3);
+    off();
+    setArtSet('legacy');
+    await tick();
+    expect(told).toBe(3); // not after `off`
+  });
+
+  it('a picture of another size is never shown; families without a picture stay procedural', () => {
+    const sword = [...fake(itemIcon('longsword')).pixels];
+    const slash = [...fake(skillIcon('slash')).pixels];
+    provideV2Images([['icons/a.png', atlas()]]);
+    expect(itemIconIsV2('longsword')).toBe(false);
+    expect([itemIcon('longsword').width, itemIcon('longsword').height]).toEqual([24, 96]);
+    expect(fake(itemIcon('longsword')).pixels).toEqual(sword);
+    expect(fake(skillIcon('slash')).pixels).toEqual(slash);
+    expect(colors(spellIcon('pyre')).size).toBe(1);
+    expect(colors(statusIcon('bleed')).size).toBe(1);
+    expect(colors(statusIcon('burn')).size).toBeGreaterThan(1);
+  });
+
+  it('a relic shows its own picture, or its base\'s when the pack has none; an enemy skill its family\'s', () => {
+    provideV2Images([['icons/a.png', atlas()]]);
+    const own = itemIcon('blood_ruby_ring', { rarity: 'relic', relicId: 'vicars_covenant' });
+    expect(itemIconIsV2('blood_ruby_ring', 'vicars_covenant')).toBe(true);
+    expect(itemIconIsV2('blood_ruby_ring')).toBe(false);
+    expect(at(own, 12, 12)).toBe(Y.toLowerCase());
+    const viaBase = itemIcon('ruby', { rarity: 'relic', relicId: 'no_such_relic' });
+    expect(at(viaBase, 10, 10)).toBe(X.toLowerCase());
+    expect(skillFamily('enemy_ghoul_bite')).toBe('enemy_bite');
+    expect(skillFamily('enemy_rusty_slash')).toBe('enemy_swing_light');
+    expect(skillFamily('slash')).toBe('');
+    expect(colors(skillIcon('enemy_ghoul_bite')).size).toBe(1);
+    expect(colors(skillIcon('enemy_ghoul_claw')).size).toBeGreaterThan(1); // no picture for its family: procedural
+  });
+});

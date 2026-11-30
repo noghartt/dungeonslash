@@ -13,7 +13,7 @@ import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { baseOf, isBroken } from '../../sim/items';
 import type { InstanceId, ItemInstance } from '../../sim/types';
-import { Icon, clickFromTouch, hideTooltip, isTouch, pressGesture, showTooltip, touchTipOf, viewPoint } from '../base';
+import { Icon, useIconsVersion, clickFromTouch, hideTooltip, isTouch, pressGesture, showTooltip, touchTipOf, viewPoint } from '../base';
 import { inv } from './actions';
 import { armDrag, drag } from './drag';
 import type { DragSource } from './drag';
@@ -50,6 +50,8 @@ function ScaledArt({ src, rotated, scale, cls }: { src: HTMLCanvasElement; rotat
   const sh = Math.max(1, Math.round(src.height * scale));
   const w = rotated ? sh : sw;
   const h = rotated ? sw : sh;
+  // the shared icon canvas is repainted in place when the art set changes (src/render/icons)
+  const art = useIconsVersion();
   useLayoutEffect(() => {
     const c = ref.current;
     const g = c?.getContext('2d');
@@ -63,7 +65,7 @@ function ScaledArt({ src, rotated, scale, cls }: { src: HTMLCanvasElement; rotat
     }
     g.drawImage(src, 0, 0, sw, sh);
     g.restore();
-  }, [src, rotated, sw, sh, w]);
+  }, [src, rotated, sw, sh, w, art]);
   return <canvas ref={ref} class={`inv-art ${cls ?? ''}`} width={w} height={h} style={{ width: `${w}px`, height: `${h}px` }} />;
 }
 
