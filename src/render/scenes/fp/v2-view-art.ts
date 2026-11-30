@@ -222,27 +222,59 @@ function nearestStep(ramp: readonly number[], target: number): number {
   return best;
 }
 
+/** Box radius (px) of the blurred silhouette whose gradient is a pixel's facing. */
+const FACING_RADIUS = 3;
+
 /**
- * A cel painted for the other hand and flipped, lit from the side its own light comes from. Two parts:
+ * A cel painted for the other hand and flipped, lit from the side its own light comes from. Each pixel's FACING is
+ * read from the silhouette (the gradient of its blurred alpha: a knuckle's left flank faces left, a finger's top
+ * faces up), then:
  *
- *  - the LIGHT across it: the left-to-right trend of its values (a least-squares line of luminance over x, fitted
- *    to all its lit pixels) is turned round — each pixel is lit by the trend at its mirrored place instead of its
- *    own (the ratio of the two), on its OWN ramp,
- *    so the detail (folds, stitches, knuckles) stays where it is painted and only the side the light comes from
- *    changes;
- *  - the RIMS: the cold rim light that ran down the edges facing the wrong way sinks into the outline of the
- *    material beside it, and the edges facing the other way take that rim colour.
+ *  - the LIGHT across the form: how the painting's values follow the facing (a least-squares line of luminance
+ *    over the horizontal facing, fitted to its warm, lit pixels — painted lit from the right, it rises to the
+ *    right) is turned round: each pixel moves along its OWN ramp by twice that trend at its facing, so the flanks
+ *    that face the light are lit and the detail (folds, stitches, knuckles) stays where it is painted;
+ *  - the RIMS: cold rim light (night / steel / violet / frost, pale stone) on an edge facing left sinks into the
+ *    dark outline of the material inside it; the outer edges facing right take the rim colour instead. Rims along
+ *    the top (light from above and behind) stay.
  *
- * Top edges (light from above) and emissive pixels are untouched; everything stays on the palette.
+ * Emissive pixels are untouched; everything stays on the palette.
  */
 export function relightMirrored(cel: ViewCelArt): ViewCelArt {
   return memo(cel, 'mirrored', () => {
     const { w, h } = cel.buf;
     const src = cel.buf.data;
     const em = cel.emissive;
-    const opaque = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && src[y * w + x]! >>> 24 !== 0;
-    const cold = (c: number): boolean => COLD.has(rampOf(c)?.ramp as RampName);
-    // the trend of light across the figure (its lit, warm-or-neutral pixels)
+    const on = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && src[y * w + x]! >>> 24 !== 0;
+    // the facing: gradient of the alpha blurred by a box (two separable passes over prefix sums)
+    const R = FACING_RADIUS;
+    const tmp = new Float32Array(w * h);
+    const blur = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      let acc = 0;
+      for (let x = -R; x < w + R; x++) {
+        if (x + R < w && on(x + R, y)) acc++;
+        if (x - R - 1 >= 0 && on(x - R - 1, y)) acc--;
+        if (x >= 0 && x < w) tmp[y * w + x] = acc;
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      let acc = 0;
+      for (let y = -R; y < h + R; y++) {
+        if (y + R < h) acc += tmp[(y + R) * w + x]!;
+        if (y - R - 1 >= 0) acc -= tmp[(y - R - 1) * w + x]!;
+        if (y >= 0 && y < h) blur[y * w + x] = acc / ((2 * R + 1) * (2 * R + 1));
+      }
+    }
+    const at = (x: number, y: number): number => blur[Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))]!;
+    const nxOf = (x: number, y: number): number => -(at(x + 1, y) - at(x - 1, y)) / 2;
+    const nyOf = (x: number, y: number): number => -(at(x, y + 1) - at(x, y - 1)) / 2;
+    const coldish = (c: number): boolean => {
+      const r = rampOf(c);
+      return !!r && (COLD.has(r.ramp) || (r.ramp === 'stone' && r.index >= 3));
+    };
+    const edge = (x: number, y: number): boolean => !on(x - 1, y) || !on(x + 1, y) || !on(x, y - 1) || !on(x, y + 1);
+    // the trend of the painted light over the facing, and the rim colour
     let n = 0;
     let sx = 0;
     let sl = 0;
@@ -253,28 +285,28 @@ export function relightMirrored(cel: ViewCelArt): ViewCelArt {
       for (let x = 0; x < w; x++) {
         const i = y * w + x;
         const c = src[i]!;
-        if (c >>> 24 === 0 || em?.[i]) continue;
-        if (cold(c)) {
-          // the rim: cold edge pixels facing the wrong way (left)
-          if (!opaque(x - 1, y) && opaque(x + 1, y)) rims.set(c, (rims.get(c) ?? 0) + 1);
+        if (c >>> 24 === 0 || em?.[i] || !rampOf(c)) continue;
+        if (coldish(c)) {
+          if (edge(x, y)) rims.set(c, (rims.get(c) ?? 0) + 1);
           continue;
         }
+        const f = nxOf(x, y);
+        if (Math.abs(f) < 0.02 && Math.abs(nyOf(x, y)) < 0.02) continue;
         const l = luma(c);
         n++;
-        sx += x;
+        sx += f;
         sl += l;
-        sxx += x * x;
-        sxl += x * l;
+        sxx += f * f;
+        sxl += f * l;
       }
     }
     if (n < 16) return cel;
-    const mx = sx / n;
-    const vx = sxx / n - mx * mx;
-    const mean = sl / n;
-    const slope = vx > 1e-6 ? (sxl / n - mx * mean) / vx : 0;
+    const mf = sx / n;
+    const vf = sxx / n - mf * mf;
+    const slope = vf > 1e-6 ? (sxl / n - mf * (sl / n)) / vf : 0;
     let rim = PAL.night[7]!;
-    let best = 0;
-    for (const [c, k] of rims) if (k > best) [best, rim] = [k, c];
+    let most = 0;
+    for (const [c, k] of rims) if (k > most) [most, rim] = [k, c];
     const buf = cel.buf.clone();
     const d = buf.data;
     for (let y = 0; y < h; y++) {
@@ -282,27 +314,31 @@ export function relightMirrored(cel: ViewCelArt): ViewCelArt {
         const i = y * w + x;
         const c = src[i]!;
         if (c >>> 24 === 0 || em?.[i]) continue;
-        const leftEdge = !opaque(x - 1, y) && opaque(x + 1, y);
-        const rightEdge = !opaque(x + 1, y) && opaque(x - 1, y);
-        if (cold(c)) {
-          // a rim on the edge the light now comes from: the outline of the material beside it
-          if (leftEdge) {
-            const inner = src[i + 1]!;
-            const ref = rampOf(inner);
-            d[i] = ref && !cold(inner) ? PAL[ref.ramp][Math.max(0, ref.index - 2)]! : c;
+        const ref = rampOf(c);
+        if (!ref) continue;
+        if (coldish(c)) {
+          // a rim on a flank facing left (the light's side now): the dark outline of the material inside it
+          const facesLeft = !on(x - 1, y) || !on(x - 2, y) || !on(x - 3, y);
+          const top = !on(x, y - 1) && on(x - 1, y);
+          if (facesLeft && on(x + 1, y) && !top) {
+            for (let k = 1; k <= 4 && on(x + k, y); k++) {
+              const inner = rampOf(src[i + k]!);
+              if (inner && !COLD.has(inner.ramp) && inner.ramp !== 'stone') {
+                d[i] = PAL[inner.ramp][Math.max(0, inner.index - 2)]!;
+                break;
+              }
+            }
           }
           continue;
         }
-        if (rightEdge && rims.size > 0) {
+        const fx = nxOf(x, y);
+        const fy = nyOf(x, y);
+        // an outer edge facing right (not down): the rim light comes round there now
+        if (rims.size > 0 && edge(x, y) && fx > 0.08 && fy < 0.6 * Math.abs(fx) && !on(x + 1, y) && !on(x + 2, y) && !on(x + 3, y)) {
           d[i] = rim;
           continue;
         }
-        const ref = rampOf(c);
-        if (!ref) continue;
-        // the light here becomes the light at the mirrored place of the trend
-        const dx = x - mx;
-        const k = Math.max(0.4, Math.min(2.5, Math.max(1, mean - slope * dx) / Math.max(1, mean + slope * dx)));
-        d[i] = nearestStep(PAL[ref.ramp], luma(c) * k);
+        d[i] = nearestStep(PAL[ref.ramp], luma(c) - 2 * slope * fx);
       }
     }
     return em ? { buf, emissive: em } : { buf };

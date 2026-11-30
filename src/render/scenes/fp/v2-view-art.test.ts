@@ -104,29 +104,30 @@ describe('v2 view models: a mirrored row lit from its own side', () => {
     expect((parseClip({ row: 0, frames: 4, mirrored: [] }, 'idle') as { mirrored?: unknown }).mirrored).toBeUndefined();
   });
 
-  it('turns the light: the warm lit side and the cold rim change sides, the shape and the ramps stay', () => {
-    // a 21-wide fist lit from the RIGHT: a cold rim on its left edge, warm bone light on its right side
-    const w = 21;
-    const buf = new PixelBuffer(w, 6);
-    for (let y = 0; y < 6; y++) {
-      for (let x = 0; x < w; x++) {
-        const c = x === 0 ? PAL.night[7]! : x === w - 1 ? PAL.bone[1]! : PAL.bone[Math.min(7, 1 + Math.floor((x / w) * 6))]!;
-        buf.set(x, y, c);
+  it('turns the light: the warm lit flank and the cold rim change sides, the shape and the ramps stay', () => {
+    // a 21 × 12 fist in a margin of 6, lit from the RIGHT: a cold rim down its left flank, bone brightening rightward
+    const P = 6;
+    const fw = 21;
+    const buf = new PixelBuffer(fw + 2 * P, 12 + 2 * P);
+    for (let y = 0; y < 12; y++) {
+      for (let x = 0; x < fw; x++) {
+        const c = x === 0 ? PAL.night[7]! : x === fw - 1 ? PAL.bone[1]! : PAL.bone[Math.min(7, 1 + Math.floor((x / fw) * 6))]!;
+        buf.set(P + x, P + y, c);
       }
     }
     const out = relightMirrored({ buf }).buf;
     expect(out).toBe(relightMirrored({ buf }).buf);
-    for (let y = 1; y < 6; y++) {
-      // the rim is on the right now, the left edge is the dark outline of the bone beside it
-      expect(out.get(w - 1, y)).toBe(PAL.night[7]);
-      expect(rampOf(out.get(0, y))?.ramp).toBe('bone');
-      expect(rampOf(out.get(0, y))!.index).toBeLessThanOrEqual(rampOf(out.get(1, y))!.index);
-      // the inside is brighter on the left than on the right, every pixel still bone
-      const lum = (c: number): number => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);
-      expect(lum(out.get(3, y))).toBeGreaterThan(lum(out.get(w - 4, y)));
-      for (let x = 1; x < w - 1; x++) expect(rampOf(out.get(x, y))?.ramp).toBe('bone');
+    const lum = (c: number): number => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);
+    for (let y = P + 3; y < P + 9; y++) {
+      // the rim is on the right flank now, the left flank is the dark outline of the bone inside it
+      expect(out.get(P + fw - 1, y)).toBe(PAL.night[7]);
+      expect(rampOf(out.get(P, y))?.ramp).toBe('bone');
+      // the left flank is lit now, the right one in shade; every inner pixel still bone
+      expect(lum(out.get(P + 2, y))).toBeGreaterThan(lum(buf.get(P + 2, y)));
+      expect(lum(out.get(P + fw - 3, y))).toBeLessThan(lum(buf.get(P + fw - 3, y)));
+      for (let x = 1; x < fw - 1; x++) expect(rampOf(out.get(P + x, y))?.ramp).toBe('bone');
     }
-    // transparent stays transparent
-    expect(out.data.filter((c) => c >>> 24 === 0).length).toBe(buf.data.filter((c) => c >>> 24 === 0).length);
+    // the shape is the shape
+    expect(Array.from(out.data, (c) => (c >>> 24 === 0 ? 0 : 1)).join('')).toBe(Array.from(buf.data, (c) => (c >>> 24 === 0 ? 0 : 1)).join(''));
   });
 });
