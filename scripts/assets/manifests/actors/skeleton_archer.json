@@ -1,0 +1,178 @@
+{
+ "id": "skeleton_archer",
+ "class": "actor",
+ "heightUnits": 0.9,
+ "date": "2026-11-30",
+ "worker": "enemies",
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still and repair frames; Kling 4.0 and Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py.",
+ "still": {
+  "file": "still.png",
+  "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg"
+  ],
+  "takes": [
+   "skeleton_archer_a.png (chosen)",
+   "skeleton_archer_b.png"
+  ],
+  "raw": "local/assets-v2/enemies/stills/skeleton_archer/",
+  "cdn_url": "https://v3b.fal.media/files/b/0ab48c96/zyKmAbjBqG1r-R2NLVA0Q_still.png",
+  "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) for every image. Save each final PNG in THIS working directory with the exact filename given. Do not edit or create any other files.\n\nAttached: style-anchor-ossuary.jpg is our own game's style anchor (a first-person battle frame in the same dungeon, the Ossuary). Use it for STYLE ONLY (pixel scale and cluster style, restrained grim palette, mood) and for the character design hint noted below. Do not copy its composition, background or lighting darkness.\n\nMake TWO different takes of the same asset (vary the design details and pose slightly, same framing and style): save them as skeleton_archer_a.png and skeleton_archer_b.png.\n\nASSET: a full-body undead SKELETON ARCHER enemy (design hint: the hooded archer at the right of the anchor, but facing the viewer). A deep, ragged HOOD and a short tattered shoulder cape of faded dark slate-grey wool over its head and shoulders; inside the hood a cracked yellowed skull, its face still readable (the lower half and the jaw catch the light, the eye sockets deep and dark); a worn, stained leather jerkin with a few rusted rings over a bony ribcage, a frayed oxblood sash at the waist, bony arms with leather bracers, worn dark boots; a quiver of grey-fletched arrows on its back, the fletchings showing above its right shoulder. In its left hand (viewer's right) it holds a tall dark wooden LONGBOW upright at its side, the string visible; its right hand (viewer's left) holds one arrow low. Chunky readable silhouette: the hood peak, the bow clearly separated from the body, the legs apart.\n\nFRAMING (important, the image is the first frame of an animation): square 1024x1024. The figure is centred horizontally and fills only about 60-65% of the image height, its feet about 8% above the bottom edge; leave a generous empty green margin above the head (room for a raised weapon) and on both sides (room for a fall to the floor). Straight front view facing the viewer, camera at chest height, no perspective tilt, symmetric planted stance.\n\nPIXEL SCALE: drawn on a coarse grid of about 300x300 art pixels for the whole image (each art pixel about 3-4 screen pixels square, the figure about 190-200 art pixels tall), upscaled nearest-neighbour: crisp square pixels of ONE size, hand-placed clusters, a 1-pixel dark outline around the silhouette, no anti-aliasing, no blur, no gradients.\n\nVALUES (important): this is an in-world sprite the game engine lights itself, so draw it ALBEDO-LIKE: evenly readable form light in mid values (not sunk in darkness, no deep black shadows over the body), a soft cool-neutral key light from the upper front-left and a thin cold blue-violet rim light on the right edge. GRIM, not storybook: muted, desaturated, dirty colours; grime, rust, rot and dark stains; no cheerful saturated colours, no clean shapes. Grim not gore: no blood, no wounds, no guts.\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\nNOTE: the VALUES section above overrides the \"very dark value plan\" of the shared style paragraph (that one is written for full scenes; this is a sprite the engine lights).\n",
+  "usd": 0,
+  "date": "2026-11-30"
+ },
+ "clips": {
+  "idle": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22cb9-8dd2-7f12-b7f2-3e9c91ab26b2",
+   "date": "2026-11-30T10:51:27",
+   "usd": 0.2,
+   "duration_s": 4,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab48c96/zyKmAbjBqG1r-R2NLVA0Q_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. A calm idle loop: the hooded skeleton archer stands ready facing the viewer, swaying very slightly as if breathing, its hooded skull tilting a little, the hood and the ragged cloth stirring; the bow and the arrow stay where they are. Small, subtle motion only. It ends exactly in the starting pose. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab48cc6/ShNP1LwHidcxDhK_rTFAK_ubBKTTea.mp4",
+   "raw": "local/assets-v2/enemies/skeleton_archer/clips/idle/video.mp4",
+   "params": {
+    "audio": false
+   },
+   "end_image": "https://v3b.fal.media/files/b/0ab48c96/zyKmAbjBqG1r-R2NLVA0Q_still.png"
+  },
+  "attack": {
+   "endpoint": "kling/v4/image-to-video",
+   "request_id": "01a22cb9-94e6-7ed3-a83c-b7bb9314546b",
+   "date": "2026-11-30T10:51:29",
+   "usd": 0.628,
+   "duration_s": 4,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab48c96/zyKmAbjBqG1r-R2NLVA0Q_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The skeleton archer shoots at the viewer, who stands right in front of it. It nocks the arrow and raises the longbow upright in front of its chest, its left arm stretched toward the camera, and draws the string back to its jaw, the arrow pointing straight at the viewer; it holds the aim for a moment, then looses: the string snaps forward and the arrow flies at the camera and out of the frame. Then it slowly lowers the bow back to its starting pose. It keeps facing the viewer the whole time and does not turn sideways.",
+   "video": "https://v3b.fal.media/files/b/0ab48cde/FYOJJ1_jSERl1GZsTFlMH_output.mp4",
+   "raw": "local/assets-v2/enemies/skeleton_archer/clips/attack/video.mp4"
+  },
+  "hit": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22cb9-8ff7-7211-b634-da1cb93ee43f",
+   "date": "2026-11-30T10:51:28",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab48c96/zyKmAbjBqG1r-R2NLVA0Q_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The skeleton archer recoils as if shoved from the front: its hooded skull and upper body jerk back and its arms flinch out; then it settles back into its starting pose. One quick flinch only, feet planted. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab48cc5/EdC4xU_WHLBEfYUsQpeoY_gvHxX3WD.mp4",
+   "raw": "local/assets-v2/enemies/skeleton_archer/clips/hit/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22cb9-92ae-70b2-b70a-150a18c1d83f",
+   "date": "2026-11-30T10:51:29",
+   "usd": 0.25,
+   "duration_s": 5,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab48c96/zyKmAbjBqG1r-R2NLVA0Q_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The skeleton archer is destroyed: it drops its bow and its arrow to the floor, its knees buckle and the whole skeleton collapses straight down into a heap of loose bones and ragged cloth on the floor, the hooded skull tumbling to rest in front. It ends lying still in a pile on the floor. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab48cc8/TUjc64IEDwoDkLTH_tCeQ_zEs7RCsd.mp4",
+   "raw": "local/assets-v2/enemies/skeleton_archer/clips/dying/video.mp4",
+   "params": {
+    "audio": false
+   }
+  }
+ },
+ "repairs": [],
+ "usd_total": 1.228,
+ "pack": {
+  "root": "local/assets-v2/enemies/skeleton_archer",
+  "canvas": 1024,
+  "still": "still.png",
+  "footY": 940,
+  "anchorX": 493,
+  "headY": 302,
+  "headBox": [
+   440,
+   290,
+   600,
+   460
+  ],
+  "palette": {
+   "size": 32
+  },
+  "clips": {
+   "idle": {
+    "frames": "clips/idle/frames",
+    "pick": [
+     0,
+     20,
+     36,
+     50,
+     66,
+     80,
+     95,
+     108
+    ],
+    "fps": 6,
+    "loop": true,
+    "align": "hold",
+    "blend": true,
+    "stable": 0.04
+   },
+   "attack": {
+    "frames": "clips/attack/frames",
+    "pick": [
+     0,
+     12,
+     24,
+     36,
+     50,
+     60,
+     70,
+     76,
+     86,
+     96
+    ],
+    "fps": 10,
+    "impactFrame": 6,
+    "align": "track",
+    "trackBox": [
+     320,
+     770,
+     640,
+     950
+    ],
+    "shift": 60,
+    "useShift": true,
+    "scaleBlend": 0.5
+   },
+   "hit": {
+    "frames": "clips/hit/frames",
+    "pick": [
+     33,
+     37,
+     42,
+     50
+    ],
+    "fps": 10,
+    "align": "hold"
+   },
+   "dying": {
+    "frames": "clips/dying/frames",
+    "pick": [
+     27,
+     36,
+     45,
+     54,
+     60,
+     66,
+     72,
+     78,
+     86,
+     99
+    ],
+    "fps": 10,
+    "align": "hold"
+   }
+  }
+ }
+}

@@ -1,0 +1,72 @@
+{
+ "id": "ghoul",
+ "heightUnits": 0.74,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "emit": "r1.emit.png",
+   "cellW": 224,
+   "cellH": 237,
+   "anchorX": 112,
+   "anchorY": 222
+  },
+  "2": {
+   "file": "r2.png",
+   "emit": "r2.emit.png",
+   "cellW": 136,
+   "cellH": 143,
+   "anchorX": 68,
+   "anchorY": 134
+  },
+  "3": {
+   "file": "r3.png",
+   "emit": "r3.emit.png",
+   "cellW": 98,
+   "cellH": 103,
+   "anchorX": 49,
+   "anchorY": 96
+  },
+  "4": {
+   "file": "r4.png",
+   "emit": "r4.emit.png",
+   "cellW": 76,
+   "cellH": 81,
+   "anchorX": 38,
+   "anchorY": 75
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 8,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 10,
+   "fps": 10,
+   "impactFrame": 5
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 10,
+   "fps": 10
+  }
+ },
+ "lights": [
+  {
+   "frame": "all",
+   "x": 0.02,
+   "y": 0.61,
+   "color": "#ffb35c",
+   "radius": 0.3,
+   "flicker": 0.1
+  }
+ ]
+}

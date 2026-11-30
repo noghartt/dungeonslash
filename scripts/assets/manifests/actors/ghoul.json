@@ -1,0 +1,238 @@
+{
+ "id": "ghoul",
+ "class": "actor",
+ "heightUnits": 0.74,
+ "date": "2026-11-30",
+ "worker": "enemies",
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still and repair frames; Kling 4.0 and Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py.",
+ "still": {
+  "file": "still.png",
+  "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg"
+  ],
+  "takes": [
+   "ghoul_a.png (chosen)",
+   "ghoul_b.png"
+  ],
+  "raw": "local/assets-v2/enemies/stills/ghoul/",
+  "cdn_url": "https://v3b.fal.media/files/b/0ab48c96/5n4tD4MvPVsRiqRZIX--E_still.png",
+  "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) for every image. Save each final PNG in THIS working directory with the exact filename given. Do not edit or create any other files.\n\nAttached: style-anchor-ossuary.jpg is our own game's style anchor (a first-person battle frame in the same dungeon, the Ossuary). Use it for STYLE ONLY (pixel scale and cluster style, restrained grim palette, mood) and for the character design hint noted below. Do not copy its composition, background or lighting darkness.\n\nMake TWO different takes of the same asset (vary the design details and pose slightly, same framing and style): save them as ghoul_a.png and ghoul_b.png.\n\nASSET: a full-body GHOUL enemy (design hint: the hunched creature at the left of the anchor). Hunched and crouched low on bent, splayed legs, facing the viewer; an emaciated body of grey diseased flesh (ash-grey and cold violet-grey with bruise-violet blotches and jaundiced yellow-ochre rot patches (no green on the creature), visible ribs, knobbed spine and collarbones, sinewy knotted joints); a bald, gaunt head thrust forward and low between hunched shoulders, pointed ears, a gaping jaw of jagged yellowed teeth, and two small GLOWING amber-yellow eyes (the only bright light on it); very long thin arms hanging forward to below the knees, the hands open with LONG hooked, dirty yellow-black claws; torn filthy grey burial rags around the hips. Chunky readable silhouette: the hunched back, the long arms and the claws clearly separated from the body. Its height is only about 85% of a standing man, so it fills about 52-56% of the image height (feet at the same place near the bottom).\n\nFRAMING (important, the image is the first frame of an animation): square 1024x1024. The figure is centred horizontally and fills only about 60-65% of the image height, its feet about 8% above the bottom edge; leave a generous empty green margin above the head (room for a raised weapon) and on both sides (room for a fall to the floor). Straight front view facing the viewer, camera at chest height, no perspective tilt, symmetric planted stance.\n\nPIXEL SCALE: drawn on a coarse grid of about 300x300 art pixels for the whole image (each art pixel about 3-4 screen pixels square, the figure about 190-200 art pixels tall), upscaled nearest-neighbour: crisp square pixels of ONE size, hand-placed clusters, a 1-pixel dark outline around the silhouette, no anti-aliasing, no blur, no gradients.\n\nVALUES (important): this is an in-world sprite the game engine lights itself, so draw it ALBEDO-LIKE: evenly readable form light in mid values (not sunk in darkness, no deep black shadows over the body), a soft cool-neutral key light from the upper front-left and a thin cold blue-violet rim light on the right edge. GRIM, not storybook: muted, desaturated, dirty colours; grime, rust, rot and dark stains; no cheerful saturated colours, no clean shapes. Grim not gore: no blood, no wounds, no guts.\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\nNOTE: the VALUES section above overrides the \"very dark value plan\" of the shared style paragraph (that one is written for full scenes; this is a sprite the engine lights).\n",
+  "usd": 0,
+  "date": "2026-11-30"
+ },
+ "clips": {
+  "idle": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22cb9-8428-7d40-b588-c455a65ee2b8",
+   "date": "2026-11-30T10:51:25",
+   "usd": 0.2,
+   "duration_s": 4,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab48c96/5n4tD4MvPVsRiqRZIX--E_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. A calm idle loop: the hunched ghoul crouches facing the viewer, breathing heavily, its bony shoulders rising and falling, its head twitching a little and its jaw working, its long claws flexing slightly. Small, subtle motion only. It ends exactly in the starting pose. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab48cc6/EZXLC-aLlKB1NfGp7ANmY_Dr1RNZMR.mp4",
+   "raw": "local/assets-v2/enemies/ghoul/clips/idle/video.mp4",
+   "params": {
+    "audio": false
+   },
+   "end_image": "https://v3b.fal.media/files/b/0ab48c96/5n4tD4MvPVsRiqRZIX--E_still.png"
+  },
+  "attack": {
+   "endpoint": "kling/v4/image-to-video",
+   "request_id": "01a22cb9-8b38-72f1-a103-40e3566c8299",
+   "date": "2026-11-30T10:51:27",
+   "usd": 0.628,
+   "duration_s": 4,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab48c96/5n4tD4MvPVsRiqRZIX--E_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The ghoul attacks the viewer, who stands right in front of it. Anticipation: it rears up a little and draws both clawed hands back up beside its head, jaws open, and holds for a moment. Strike: very fast, it lunges its upper body at the camera and rakes both claws down toward the viewer in front of its face. Recovery: it slowly pulls back into its starting hunched crouch. It keeps facing the viewer and does not turn sideways.",
+   "video": "https://v3b.fal.media/files/b/0ab48cd5/ftyGrBomcr7GRhJNRhdJU_output.mp4",
+   "raw": "local/assets-v2/enemies/ghoul/clips/attack/video.mp4"
+  },
+  "hit": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22cb9-869f-76d0-8e23-8c1a8e19fe90",
+   "date": "2026-11-30T10:51:25",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab48c96/5n4tD4MvPVsRiqRZIX--E_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The ghoul recoils as if shoved from the front: its head and shoulders jerk back with a snarl and its arms flinch up; then it settles back into its starting hunched crouch. One quick flinch only, feet planted. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab48cc6/GjfbpNU0zy2IcHDU01xLN_v0YIg6mO.mp4",
+   "raw": "local/assets-v2/enemies/ghoul/clips/hit/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22cb9-88c4-7b73-909b-273ae14a3845",
+   "date": "2026-11-30T10:51:26",
+   "usd": 0.25,
+   "duration_s": 5,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab48c96/5n4tD4MvPVsRiqRZIX--E_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The ghoul dies: it shudders, its legs give way, it drops to its knees, then it collapses sideways onto the floor and lies still, sprawled flat on the floor; its glowing eyes fade out. It ends lying still on the floor. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab48cc6/PakuUNWBj3iOgQ4m0KCQf_Cy5YvClz.mp4",
+   "raw": "local/assets-v2/enemies/ghoul/clips/dying/video.mp4",
+   "params": {
+    "audio": false
+   }
+  }
+ },
+ "repairs": [
+  {
+   "file": "repair/strike_mid_a.png",
+   "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+   "inputs": [
+    "clips/attack/frames/f047.png (windup.png)",
+    "clips/attack/frames/f053.png (blurred.png)",
+    "clips/attack/frames/f061.png (end.png)"
+   ],
+   "why": "Kling lunged at the camera: the claws were smeared and cut by the frame edge (raw frames 48-58); this crisp in-between replaces them",
+   "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image). Make TWO takes and save them in THIS working directory as `strike_mid_a.png` and `strike_mid_b.png` (940x940, the same size as the inputs). Do not edit or create any other files.\n\nAttached (our own frames of one pixel-art sprite animation: a hunched grey ghoul attacking the viewer in a first-person game; the viewer is the camera):\n- windup.png: frame A, the anticipation: the ghoul stands with both clawed hands raised high beside its head.\n- blurred.png: the video model's in-between frame: the claws come at the camera but they are smeared and cut off by the frame edge (unusable).\n- end.png: frame B, the end of the rake: the long arms crossed low in front of the body.\n\nDraw the missing IN-BETWEEN frame of a fast double claw rake AT THE VIEWER: both long arms swing down and forward toward the camera in front of its face and chest, the hooked claws spread, crisp, foreshortened and drawn a little larger because they are nearer to the camera, the jaw gaping, the glowing amber eyes on the viewer, the upper body leaning toward the camera over bent legs. EVERYTHING stays inside the image with a green margin on every side (no part cut off by the frame edge). Same ghoul, the same size and position as in windup.png (head the same size, feet on the same spot), the same design, colours and crisp pixel-art style. Crisp and solid: NO motion blur, NO smear, NO speed lines, NO trails. Perfectly flat pure #00FF00 green background, no shadow, no floor, no effects.\n",
+   "usd": 0,
+   "date": "2026-11-30"
+  }
+ ],
+ "usd_total": 1.228,
+ "pack": {
+  "root": "local/assets-v2/enemies/ghoul",
+  "canvas": 1024,
+  "still": "still.png",
+  "footY": 940,
+  "anchorX": 504,
+  "headY": 308,
+  "headBox": [
+   440,
+   330,
+   610,
+   520
+  ],
+  "palette": {
+   "size": 32
+  },
+  "glow": {
+   "box": [
+    470,
+    390,
+    580,
+    450
+   ],
+   "minL": 0.6,
+   "minC": 0.09,
+   "colors": [
+    "ffb35c",
+    "fff0a8"
+   ],
+   "lights": [
+    {
+     "frame": "all",
+     "x": 0.02,
+     "y": 0.61,
+     "color": "#ffb35c",
+     "radius": 0.3,
+     "flicker": 0.1
+    }
+   ]
+  },
+  "clips": {
+   "idle": {
+    "frames": "clips/idle/frames",
+    "pick": [
+     0,
+     5,
+     10,
+     15,
+     20,
+     24,
+     29,
+     34
+    ],
+    "fps": 8,
+    "loop": true,
+    "align": "hold",
+    "blend": true,
+    "stable": 0.04
+   },
+   "hit": {
+    "frames": "clips/hit/frames",
+    "pick": [
+     27,
+     33,
+     45,
+     54
+    ],
+    "fps": 10,
+    "align": "hold",
+    "glowBox": [
+     340,
+     240,
+     720,
+     580
+    ]
+   },
+   "dying": {
+    "frames": "clips/dying/frames",
+    "pick": [
+     24,
+     36,
+     38,
+     40,
+     52,
+     64,
+     68,
+     72,
+     78,
+     92
+    ],
+    "fps": 10,
+    "align": "track",
+    "holdFrom": 6,
+    "glowBox": [
+     340,
+     240,
+     720,
+     700
+    ],
+    "glowUntil": 4
+   },
+   "attack": {
+    "frames": "clips/attack/frames",
+    "pick": [
+     0,
+     12,
+     24,
+     36,
+     46,
+     "repair/strike_mid_a.png",
+     64,
+     68,
+     78,
+     90
+    ],
+    "fps": 10,
+    "impactFrame": 5,
+    "align": "hold",
+    "smin": 0.7,
+    "glowBox": [
+     300,
+     150,
+     750,
+     650
+    ],
+    "fix": {
+     "4": 0.85,
+     "5": 0.75,
+     "6": 0.8,
+     "7": 0.9
+    }
+   }
+  },
+  "grade": {
+   "sat": 0.6,
+   "db": -0.01
+  }
+ }
+}
