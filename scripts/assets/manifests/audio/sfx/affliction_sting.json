@@ -1,0 +1,90 @@
+{
+ "id": "affliction_sting",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A horror stinger as a mind breaks: a sudden dissonant shrill cluster of strings and organ.",
+ "style_suffix": "Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+ "family": "sting",
+ "gain": 0.772,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/affliction_sting/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -11.1
+  },
+  {
+   "file": "assets/v2/audio/sfx/affliction_sting/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -11.9
+  },
+  {
+   "file": "assets/v2/audio/sfx/affliction_sting/3.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -11.4
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A horror stinger as a mind breaks: a sudden dissonant shrill cluster of strings and organ. Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+   "duration_seconds": 1.4,
+   "prompt_influence": 0.6,
+   "request_id": "bceba99a8d139c2c99c9df30c4adf88a",
+   "credits": 15,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "A horror stinger as a mind breaks: a sudden dissonant shrill cluster of strings and organ. Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+   "duration_seconds": 1.4,
+   "prompt_influence": 0.6,
+   "request_id": "d3ae77e8cc1558ba3205c73c5045f18b",
+   "credits": 15,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "A horror stinger as a mind breaks: a sudden dissonant shrill cluster of strings and organ. Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+   "duration_seconds": 1.4,
+   "prompt_influence": 0.6,
+   "request_id": "bbd39a2838f56859045d401edb356621",
+   "credits": 15,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "A horror stinger as a mind breaks: a sudden dissonant shrill cluster of strings and organ. Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+   "duration_seconds": 1.4,
+   "prompt_influence": 0.6,
+   "request_id": "44d918988416db029eb2843e1413efc1",
+   "credits": 15,
+   "status": "rejected: outlier of the set (mean feature distance 1.34 vs kept 1.13)"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 60,
+ "gain_from": {
+  "family_base": 0.75,
+  "level_db": -11.5,
+  "family_median_db": -11.2,
+  "correction_db": 0.25
+ }
+}

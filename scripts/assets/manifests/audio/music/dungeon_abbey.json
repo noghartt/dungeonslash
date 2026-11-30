@@ -1,0 +1,381 @@
+{
+ "id": "dungeon_abbey",
+ "class": "music",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs music API",
+ "model": "music_v2_5",
+ "ai_content": "Generated with the ElevenLabs music model (music_v2_5) from a composition plan; looped with an ElevenLabs inpainting pass; edited (splice, crossfades, loudness) by our scripts.",
+ "plan": {
+  "bpm": 56,
+  "key": "E minor",
+  "meter": "3/4",
+  "loop_from": 1,
+  "chunks": [
+   {
+    "name": "Sunken bell",
+    "ms": 8000,
+    "styles": [
+     "muffled bell tolling under water",
+     "water drops as chip blips",
+     "low-pass filtered organ drone",
+     "drowned and cold",
+     "56 BPM",
+     "3/4 time",
+     "E minor"
+    ]
+   },
+   {
+    "name": "Drowned processional",
+    "ms": 32000,
+    "styles": [
+     "slow triple-time organ processional in soft pulse waves, low-pass filtered as if under water",
+     "low choir swells",
+     "warbling vibrato chorus like water",
+     "bells under water",
+     "56 BPM",
+     "3/4 time",
+     "E minor"
+    ]
+   },
+   {
+    "name": "Black water",
+    "ms": 24000,
+    "styles": [
+     "deep drone",
+     "bubbling arpeggio",
+     "distant muffled bells",
+     "cold and vast",
+     "56 BPM",
+     "3/4 time"
+    ]
+   },
+   {
+    "name": "Processional return",
+    "ms": 20000,
+    "styles": [
+     "the drowned organ processional again",
+     "low choir",
+     "56 BPM",
+     "3/4 time"
+    ]
+   },
+   {
+    "name": "Turnaround",
+    "ms": 6000,
+    "styles": [
+     "bell under water leading back",
+     "56 BPM"
+    ]
+   }
+  ]
+ },
+ "composition_plan_sent": {
+  "chunks": [
+   {
+    "text": "[Sunken bell]",
+    "duration_ms": 8000,
+    "positive_styles": [
+     "16-bit console chiptune video game soundtrack",
+     "retro sound chip: square and pulse wave leads, triangle wave bass, noise channel percussion",
+     "low-fi sampled pipe organ and sampled choir pad like an early 90s console",
+     "gothic horror",
+     "dark and melodic",
+     "minor key",
+     "instrumental",
+     "seamless loop-friendly game music",
+     "muffled bell tolling under water",
+     "water drops as chip blips",
+     "low-pass filtered organ drone",
+     "drowned and cold",
+     "56 BPM",
+     "3/4 time",
+     "E minor"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Drowned processional]",
+    "duration_ms": 32000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "slow triple-time organ processional in soft pulse waves, low-pass filtered as if under water",
+     "low choir swells",
+     "warbling vibrato chorus like water",
+     "bells under water",
+     "56 BPM",
+     "3/4 time",
+     "E minor"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Black water]",
+    "duration_ms": 24000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "deep drone",
+     "bubbling arpeggio",
+     "distant muffled bells",
+     "cold and vast",
+     "56 BPM",
+     "3/4 time"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Processional return]",
+    "duration_ms": 20000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "the drowned organ processional again",
+     "low choir",
+     "56 BPM",
+     "3/4 time"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Turnaround]",
+    "duration_ms": 6000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "bell under water leading back",
+     "56 BPM"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   }
+  ]
+ },
+ "shipped": {
+  "take": 2,
+  "file": "assets/v2/audio/music/dungeon_abbey.ogg",
+  "loopStart": 10.818,
+  "seconds": 85.8195,
+  "loop_seconds": 75.001,
+  "bpm": 57.593,
+  "lufs": -16.0,
+  "true_peak_db": -6.87,
+  "gain": 1.0,
+  "why": "low-passed above ~7 kHz as asked (organ under water), slow triple feel ~58 bpm; t3 is full-band and has no clear pulse",
+  "seam_decoded": {
+   "step": 0.02254,
+   "step_p99": 0.01015,
+   "rms_before_db": -16.84,
+   "rms_after_db": -16.97,
+   "flux_at_seam": 89.1,
+   "flux_p99": 25.42,
+   "flux_median": 15.35
+  }
+ },
+ "takes": [
+  {
+   "take": 1,
+   "seed": 1004,
+   "conditioning": "qSgneQTXL9rBdIFxVr5m:14000:40000:low",
+   "song_id": "eMy1gKPfkRDqKoqTm3F1",
+   "request_id": "eba03b2a1e6069342e6de8e8aa584288",
+   "credits": 1238,
+   "seconds": 90.0,
+   "status": "rejected (raw only)",
+   "loop_pass": null,
+   "built": null
+  },
+  {
+   "take": 2,
+   "seed": 2004,
+   "conditioning": null,
+   "song_id": "IhNQRCYtDi5L8xhOIseJ",
+   "request_id": "bd50f17840fcf5b6f2861bd19a80f5aa",
+   "credits": 1238,
+   "seconds": 90.0,
+   "status": "shipped",
+   "loop_pass": {
+    "request_id": "eb82f1b72f4e6e3fc00d33587a53b6bd",
+    "credits": 222,
+    "glue_ms": 4167,
+    "kept_ranges_ms": [
+     {
+      "start_ms": 72660,
+      "end_ms": 78660
+     },
+     {
+      "start_ms": 7818,
+      "end_ms": 13818
+     }
+    ],
+    "bpm": 57.593,
+    "beats_body": 68,
+    "glue_beats": 4
+   },
+   "built": {
+    "seconds": 85.8195,
+    "loopStart": 10.818,
+    "loop_seconds": 75.001,
+    "lufs": -16.0,
+    "true_peak_db": -6.87,
+    "gain_db": -5.97,
+    "seam_decoded": {
+     "step": 0.02254,
+     "step_p99": 0.01015,
+     "rms_before_db": -16.84,
+     "rms_after_db": -16.97,
+     "flux_at_seam": 89.1,
+     "flux_p99": 25.42,
+     "flux_median": 15.35
+    }
+   }
+  },
+  {
+   "take": 3,
+   "seed": 3004,
+   "conditioning": null,
+   "song_id": "lhfqHt3KfOxzWf7qkvYT",
+   "request_id": "93598c7eee0d6c3696c5ec207030dcd3",
+   "credits": 1238,
+   "seconds": 90.0,
+   "status": "alternate (looped, local only)",
+   "loop_pass": {
+    "request_id": "be4d324058df91e96c92a25a2e33be22",
+    "credits": 289,
+    "glue_ms": 9011,
+    "kept_ranges_ms": [
+     {
+      "start_ms": 77094,
+      "end_ms": 83094
+     },
+     {
+      "start_ms": 8001,
+      "end_ms": 14001
+     }
+    ],
+    "bpm": 59.926,
+    "beats_body": 75,
+    "glue_beats": 9
+   },
+   "built": {
+    "seconds": 95.0675,
+    "loopStart": 11.001,
+    "loop_seconds": 84.067,
+    "lufs": -16.0,
+    "true_peak_db": -4.94,
+    "gain_db": -4.04,
+    "seam_decoded": {
+     "step": 0.01722,
+     "step_p99": 0.01083,
+     "rms_before_db": -17.95,
+     "rms_after_db": -18.19,
+     "flux_at_seam": 71.26,
+     "flux_p99": 43.85,
+     "flux_median": 32.1
+    }
+   }
+  }
+ ],
+ "processing": {
+  "chain": "loop pass splice (ElevenLabs inpainting: [tail kept] + [glue generated] + [loop start kept]), 240 ms equal-power splice crossfade, 120 ms equal-power seam crossfade baked into the end, gain to -16 LUFS integrated (true peak <= -1 dBTP), Ogg Opus stereo 48 kHz 112 kb/s",
+  "tool": "scripts/assets/audio/loop.py"
+ },
+ "credits_total": 4225
+}

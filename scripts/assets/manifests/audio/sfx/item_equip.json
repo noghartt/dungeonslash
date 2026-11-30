@@ -1,0 +1,90 @@
+{
+ "id": "item_equip",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "Equipping armour: a leather strap pulled tight and a metal buckle clink.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "foley",
+ "gain": 0.6,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/item_equip/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -15.4
+  },
+  {
+   "file": "assets/v2/audio/sfx/item_equip/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -14.1
+  },
+  {
+   "file": "assets/v2/audio/sfx/item_equip/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -16.2
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "Equipping armour: a leather strap pulled tight and a metal buckle clink. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.6,
+   "request_id": "faf95ea55f0b5e876a73e74bd01584c0",
+   "credits": 9,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "Equipping armour: a leather strap pulled tight and a metal buckle clink. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.6,
+   "request_id": "6438338645eed66a4c81f0d6f69468c2",
+   "credits": 9,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "Equipping armour: a leather strap pulled tight and a metal buckle clink. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.6,
+   "request_id": "c34635e2d86a677c5d429f5dd2e46b15",
+   "credits": 9,
+   "status": "rejected: outlier of the set (mean feature distance 1.53 vs kept 1.16)"
+  },
+  {
+   "take": 4,
+   "prompt": "Equipping armour: a leather strap pulled tight and a metal buckle clink. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.6,
+   "request_id": "44ad7293bb1312ec90098c2d9e8ae8e0",
+   "credits": 9,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 36,
+ "gain_from": {
+  "family_base": 0.6,
+  "level_db": -15.2,
+  "family_median_db": -15.2,
+  "correction_db": 0.0
+ }
+}

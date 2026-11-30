@@ -30,7 +30,7 @@ The work is a vertical slice first (the Ossuary); the contract between the asset
   `scripts/assets` (one pixel size, binary alpha, every opaque pixel a colour of `scripts/assets/palette-v2.hex`)
   and committed, small, under **`assets/v2`** (PNG sheets + JSON). `scripts/assets/check.py` verifies the pack; the
   runtime trusts nothing and re-clamps what it decodes (alpha to 0 / 255, colours to the palette). Audio stays
-  generated in code (ADR 0003). Raw downloads, videos and frames are not committed (`local/assets-v2`).
+  generated in code (ADR 0003) — amended by ADR 0037: an optional generated audio pack under `assets/v2/audio`. Raw downloads, videos and frames are not committed (`local/assets-v2`).
 * **The legacy procedural art stays**, complete, as (a) the other value of a player setting and (b) the fallback of
   every single asset the pack does not have. The pack is discovered from its files (`import.meta.glob` over
   `/assets/v2/**`): nothing in the code names an asset, so one that lands later is used by the next build, and one

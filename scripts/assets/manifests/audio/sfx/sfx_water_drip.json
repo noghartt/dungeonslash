@@ -1,0 +1,90 @@
+{
+ "id": "sfx_water_drip",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A single water drop falling into a puddle in a cave: one plink.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "foley",
+ "gain": 0.477,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/sfx_water_drip/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -14.0
+  },
+  {
+   "file": "assets/v2/audio/sfx/sfx_water_drip/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -11.3
+  },
+  {
+   "file": "assets/v2/audio/sfx/sfx_water_drip/3.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -13.0
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A single water drop falling into a puddle in a cave: one plink. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "request_id": "d6c74c0fffd2f05a1e48dcbb4148bb1f",
+   "credits": 7,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "A single water drop falling into a puddle in a cave: one plink. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "request_id": "669a37ea0106d624fbda933e252ebbbc",
+   "credits": 7,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "A single water drop falling into a puddle in a cave: one plink. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "request_id": "f8a9986d5301d4d0877aa843c62b6fea",
+   "credits": 7,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "A single water drop falling into a puddle in a cave: one plink. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "request_id": "78a5000f2e6c0b38cabba263976cb5ff",
+   "credits": 7,
+   "status": "rejected: outlier of the set (mean feature distance 1.40 vs kept 1.37)"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 28,
+ "gain_from": {
+  "family_base": 0.6,
+  "level_db": -12.8,
+  "family_median_db": -15.2,
+  "correction_db": -2.0
+ }
+}

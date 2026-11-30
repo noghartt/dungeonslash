@@ -1,0 +1,287 @@
+{
+ "id": "victory",
+ "class": "music",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs music API",
+ "model": "music_v2_5",
+ "ai_content": "Generated with the ElevenLabs music model (music_v2_5) from a composition plan; looped with an ElevenLabs inpainting pass; edited (splice, crossfades, loudness) by our scripts.",
+ "plan": {
+  "bpm": 100,
+  "key": "D minor to D major",
+  "meter": "4/4",
+  "loop_from": 1,
+  "chunks": [
+   {
+    "name": "Fanfare",
+    "ms": 7000,
+    "styles": [
+     "short triumphant chiptune fanfare",
+     "pulse-wave brass",
+     "bell",
+     "ends on a major chord (picardy third)",
+     "100 BPM",
+     "victory jingle"
+    ]
+   },
+   {
+    "name": "Spoils",
+    "ms": 20000,
+    "styles": [
+     "calm and relieved",
+     "harpsichord arpeggios",
+     "soft organ",
+     "gentle",
+     "100 BPM",
+     "D minor"
+    ]
+   },
+   {
+    "name": "Turnaround",
+    "ms": 3000,
+    "styles": [
+     "soft cadence leading back",
+     "100 BPM"
+    ]
+   }
+  ]
+ },
+ "composition_plan_sent": {
+  "chunks": [
+   {
+    "text": "[Fanfare]",
+    "duration_ms": 7000,
+    "positive_styles": [
+     "16-bit console chiptune video game soundtrack",
+     "retro sound chip: square and pulse wave leads, triangle wave bass, noise channel percussion",
+     "low-fi sampled pipe organ and sampled choir pad like an early 90s console",
+     "gothic horror",
+     "dark and melodic",
+     "minor key",
+     "instrumental",
+     "seamless loop-friendly game music",
+     "short triumphant chiptune fanfare",
+     "pulse-wave brass",
+     "bell",
+     "ends on a major chord (picardy third)",
+     "100 BPM",
+     "victory jingle"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Spoils]",
+    "duration_ms": 20000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "calm and relieved",
+     "harpsichord arpeggios",
+     "soft organ",
+     "gentle",
+     "100 BPM",
+     "D minor"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Turnaround]",
+    "duration_ms": 3000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "soft cadence leading back",
+     "100 BPM"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key"
+    ],
+    "context_adherence": "high"
+   }
+  ]
+ },
+ "shipped": {
+  "take": 2,
+  "file": "assets/v2/audio/music/victory.ogg",
+  "loopStart": 9.88,
+  "seconds": 31.4785,
+  "loop_seconds": 21.599,
+  "bpm": 99.995,
+  "lufs": -16.0,
+  "true_peak_db": -4.32,
+  "gain": 1.0,
+  "why": "a distinct ~5 s fanfare then a calm loop; t3 has no separate fanfare",
+  "seam_decoded": {
+   "step": 0.00095,
+   "step_p99": 0.05622,
+   "rms_before_db": -21.33,
+   "rms_after_db": -16.87,
+   "flux_at_seam": 81.08,
+   "flux_p99": 219.2,
+   "flux_median": 60.04
+  }
+ },
+ "takes": [
+  {
+   "take": 1,
+   "seed": 1007,
+   "conditioning": "qSgneQTXL9rBdIFxVr5m:14000:40000:low",
+   "song_id": "td1jIduOwDJrrwoGqg9Z",
+   "request_id": "4f2cd60514c3e7cfb398d71e6dcc1c2a",
+   "credits": 412,
+   "seconds": 30.0,
+   "status": "rejected (raw only)",
+   "loop_pass": null,
+   "built": null
+  },
+  {
+   "take": 2,
+   "seed": 2007,
+   "conditioning": null,
+   "song_id": "AaxcWlM2GppCSwPnO300",
+   "request_id": "4e7c757bfdf95da540cad27aa01a6396",
+   "credits": 412,
+   "seconds": 30.0,
+   "status": "shipped",
+   "loop_pass": {
+    "request_id": "440875465d908a75a8ce0b5fc328fb62",
+    "credits": 214,
+    "glue_ms": 3600,
+    "kept_ranges_ms": [
+     {
+      "start_ms": 18881,
+      "end_ms": 24881
+     },
+     {
+      "start_ms": 6880,
+      "end_ms": 12880
+     }
+    ],
+    "bpm": 99.995,
+    "beats_body": 30,
+    "glue_beats": 6
+   },
+   "built": {
+    "seconds": 31.4785,
+    "loopStart": 9.88,
+    "loop_seconds": 21.599,
+    "lufs": -16.0,
+    "true_peak_db": -4.32,
+    "gain_db": -4.2,
+    "seam_decoded": {
+     "step": 0.00095,
+     "step_p99": 0.05622,
+     "rms_before_db": -21.33,
+     "rms_after_db": -16.87,
+     "flux_at_seam": 81.08,
+     "flux_p99": 219.2,
+     "flux_median": 60.04
+    }
+   }
+  },
+  {
+   "take": 3,
+   "seed": 3007,
+   "conditioning": null,
+   "song_id": "PFK4WUypkFLVsoUph2wG",
+   "request_id": "e13b9e83fd8edac7a141fdfc4c9b76ec",
+   "credits": 412,
+   "seconds": 30.0,
+   "status": "alternate (looped, local only)",
+   "loop_pass": {
+    "request_id": "7687513b427d5a27199add6b16e456c7",
+    "credits": 214,
+    "glue_ms": 3600,
+    "kept_ranges_ms": [
+     {
+      "start_ms": 18879,
+      "end_ms": 24879
+     },
+     {
+      "start_ms": 6880,
+      "end_ms": 12880
+     }
+    ],
+    "bpm": 100.005,
+    "beats_body": 30,
+    "glue_beats": 6
+   },
+   "built": {
+    "seconds": 31.4815,
+    "loopStart": 9.88,
+    "loop_seconds": 21.602,
+    "lufs": -15.99,
+    "true_peak_db": -4.44,
+    "gain_db": -3.71,
+    "seam_decoded": {
+     "step": 0.01409,
+     "step_p99": 0.04793,
+     "rms_before_db": -18.5,
+     "rms_after_db": -16.14,
+     "flux_at_seam": 72.2,
+     "flux_p99": 171.04,
+     "flux_median": 65.73
+    }
+   }
+  }
+ ],
+ "processing": {
+  "chain": "loop pass splice (ElevenLabs inpainting: [tail kept] + [glue generated] + [loop start kept]), 240 ms equal-power splice crossfade, 120 ms equal-power seam crossfade baked into the end, gain to -16 LUFS integrated (true peak <= -1 dBTP), Ogg Opus stereo 48 kHz 112 kb/s",
+  "tool": "scripts/assets/audio/loop.py"
+ },
+ "credits_total": 1664
+}

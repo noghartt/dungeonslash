@@ -1,0 +1,90 @@
+{
+ "id": "sell",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "Selling an item: coins sliding into a leather pouch, then a short descending chime.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "foley",
+ "gain": 0.755,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/sell/1.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -16.8
+  },
+  {
+   "file": "assets/v2/audio/sfx/sell/2.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -17.2
+  },
+  {
+   "file": "assets/v2/audio/sfx/sell/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -18.3
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "Selling an item: coins sliding into a leather pouch, then a short descending chime. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "0acad98e6535de336a2822143d007f21",
+   "credits": 10,
+   "status": "rejected: outlier of the set (mean feature distance 1.36 vs kept 1.23)"
+  },
+  {
+   "take": 2,
+   "prompt": "Selling an item: coins sliding into a leather pouch, then a short descending chime. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "ff2ca48a9c9afb8f3030edeef62e23fd",
+   "credits": 10,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "Selling an item: coins sliding into a leather pouch, then a short descending chime. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "a6163bf7598da72ca52bb5dbac496555",
+   "credits": 10,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "Selling an item: coins sliding into a leather pouch, then a short descending chime. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "640bbb6e66f0b485d77cb4fdab841b35",
+   "credits": 10,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 40,
+ "gain_from": {
+  "family_base": 0.6,
+  "level_db": -17.4,
+  "family_median_db": -15.2,
+  "correction_db": 2.0
+ }
+}

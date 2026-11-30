@@ -1,0 +1,90 @@
+{
+ "id": "death_bell",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A single deep funeral church bell toll with a long decay.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+ "family": "sting",
+ "gain": 0.642,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/death_bell/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -10.1
+  },
+  {
+   "file": "assets/v2/audio/sfx/death_bell/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -10.1
+  },
+  {
+   "file": "assets/v2/audio/sfx/death_bell/3.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -9.4
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A single deep funeral church bell toll with a long decay. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 3.0,
+   "prompt_influence": 0.6,
+   "request_id": "92688f41959a11bdce662833879b98bf",
+   "credits": 33,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "A single deep funeral church bell toll with a long decay. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 3.0,
+   "prompt_influence": 0.6,
+   "request_id": "053c9e647e184fc5fbea8857a1d696a2",
+   "credits": 33,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "A single deep funeral church bell toll with a long decay. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 3.0,
+   "prompt_influence": 0.6,
+   "request_id": "9c9ee2aa6f7617915e9ac6f1677f41cd",
+   "credits": 33,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "A single deep funeral church bell toll with a long decay. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 3.0,
+   "prompt_influence": 0.6,
+   "request_id": "a8f804876dfc57848adcbeece858c038",
+   "credits": 33,
+   "status": "rejected: outlier of the set (mean feature distance 1.57 vs kept 1.17)"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 132,
+ "gain_from": {
+  "family_base": 0.75,
+  "level_db": -9.9,
+  "family_median_db": -11.2,
+  "correction_db": -1.35
+ }
+}

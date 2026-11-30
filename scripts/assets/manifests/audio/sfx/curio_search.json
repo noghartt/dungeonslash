@@ -1,0 +1,90 @@
+{
+ "id": "curio_search",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "Rummaging through dusty old bones and rags: quick searching scuffles and clatter.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "foley",
+ "gain": 0.755,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/curio_search/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -20.6
+  },
+  {
+   "file": "assets/v2/audio/sfx/curio_search/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -21.9
+  },
+  {
+   "file": "assets/v2/audio/sfx/curio_search/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -20.9
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "Rummaging through dusty old bones and rags: quick searching scuffles and clatter. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "b44dfa6b72991d3f6ab0d3e529e4846d",
+   "credits": 11,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "Rummaging through dusty old bones and rags: quick searching scuffles and clatter. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "c41ba9fb2eededcb8293dc48080e0b1f",
+   "credits": 11,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "Rummaging through dusty old bones and rags: quick searching scuffles and clatter. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "116dc8f0e4ade61d6ff00f7b8a33274b",
+   "credits": 11,
+   "status": "rejected: outlier of the set (mean feature distance 2.15 vs kept 1.88)"
+  },
+  {
+   "take": 4,
+   "prompt": "Rummaging through dusty old bones and rags: quick searching scuffles and clatter. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "84b83e0a94492d5e270c39492ee21197",
+   "credits": 11,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 44,
+ "gain_from": {
+  "family_base": 0.6,
+  "level_db": -21.1,
+  "family_median_db": -15.2,
+  "correction_db": 2.0
+ }
+}

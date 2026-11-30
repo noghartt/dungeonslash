@@ -1,0 +1,90 @@
+{
+ "id": "level_up",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A level-up jingle: a short rising arpeggio fanfare.",
+ "style_suffix": "Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+ "family": "sting",
+ "gain": 0.737,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/level_up/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -10.5
+  },
+  {
+   "file": "assets/v2/audio/sfx/level_up/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -12.4
+  },
+  {
+   "file": "assets/v2/audio/sfx/level_up/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -10.3
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A level-up jingle: a short rising arpeggio fanfare. Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+   "duration_seconds": 1.4,
+   "prompt_influence": 0.6,
+   "request_id": "9cf093565c6968144fbae41a4ac85c79",
+   "credits": 15,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "A level-up jingle: a short rising arpeggio fanfare. Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+   "duration_seconds": 1.4,
+   "prompt_influence": 0.6,
+   "request_id": "42254fa3e4436f9b228bd615be6e13f3",
+   "credits": 15,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "A level-up jingle: a short rising arpeggio fanfare. Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+   "duration_seconds": 1.4,
+   "prompt_influence": 0.6,
+   "request_id": "02768d32460e80b9090b2d3e26fc99ec",
+   "credits": 15,
+   "status": "rejected: outlier of the set (mean feature distance 2.42 vs kept 2.03)"
+  },
+  {
+   "take": 4,
+   "prompt": "A level-up jingle: a short rising arpeggio fanfare. Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+   "duration_seconds": 1.4,
+   "prompt_influence": 0.6,
+   "request_id": "93d9f6f453fb1f4510cb5816e5a5f086",
+   "credits": 15,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 60,
+ "gain_from": {
+  "family_base": 0.75,
+  "level_db": -11.1,
+  "family_median_db": -11.2,
+  "correction_db": -0.15
+ }
+}

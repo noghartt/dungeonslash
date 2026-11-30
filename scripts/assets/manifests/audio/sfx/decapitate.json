@@ -1,0 +1,126 @@
+{
+ "id": "decapitate",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A sword swing whoosh, then a wet chop through flesh and bone, then a dull thud on the floor.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "front",
+ "gain": 0.799,
+ "loop": false,
+ "why": "takes 1-4 are one short chop; 5-8 (re-rolled prompt: swing, chop, thud) carry the sequence",
+ "note": "re-rolled takes 5-8: takes 1-4 were one short chop",
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/decapitate/1.ogg",
+   "from_take": 5,
+   "layers": null,
+   "level_db": -10.3
+  },
+  {
+   "file": "assets/v2/audio/sfx/decapitate/2.ogg",
+   "from_take": 7,
+   "layers": null,
+   "level_db": -13.5
+  },
+  {
+   "file": "assets/v2/audio/sfx/decapitate/3.ogg",
+   "from_take": 8,
+   "layers": null,
+   "level_db": -11.3
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A decapitation: a fast blade swing, a wet chop through the neck, then a head thumping onto the floor. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.3,
+   "prompt_influence": 0.6,
+   "request_id": "d5e779a13066999384740a4b245e9019",
+   "credits": 14,
+   "status": "rejected: manual: takes 1-4 are one short chop; 5-8 (re-rolled prompt: swing, chop, thud) carry the sequence"
+  },
+  {
+   "take": 2,
+   "prompt": "A decapitation: a fast blade swing, a wet chop through the neck, then a head thumping onto the floor. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.3,
+   "prompt_influence": 0.6,
+   "request_id": "8fd58dd5c87c68e7993888a4ccf7a3ec",
+   "credits": 14,
+   "status": "rejected: manual: takes 1-4 are one short chop; 5-8 (re-rolled prompt: swing, chop, thud) carry the sequence"
+  },
+  {
+   "take": 3,
+   "prompt": "A decapitation: a fast blade swing, a wet chop through the neck, then a head thumping onto the floor. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.3,
+   "prompt_influence": 0.6,
+   "request_id": "d0aecc570bc6b0402239430ed657cda2",
+   "credits": 14,
+   "status": "rejected: manual: takes 1-4 are one short chop; 5-8 (re-rolled prompt: swing, chop, thud) carry the sequence"
+  },
+  {
+   "take": 4,
+   "prompt": "A decapitation: a fast blade swing, a wet chop through the neck, then a head thumping onto the floor. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.3,
+   "prompt_influence": 0.6,
+   "request_id": "c05ad2b64622a929cf0cbcd15c68cdfe",
+   "credits": 14,
+   "status": "rejected: manual: takes 1-4 are one short chop; 5-8 (re-rolled prompt: swing, chop, thud) carry the sequence"
+  },
+  {
+   "take": 5,
+   "prompt": "A sword swing whoosh, then a wet chop through flesh and bone, then a dull thud on the floor. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.3,
+   "prompt_influence": 0.7,
+   "request_id": "92af9ef96e79a21e9fdb34c71ed10824",
+   "credits": 14,
+   "status": "kept"
+  },
+  {
+   "take": 6,
+   "prompt": "A sword swing whoosh, then a wet chop through flesh and bone, then a dull thud on the floor. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.3,
+   "prompt_influence": 0.7,
+   "request_id": "ebf45f39aad880754825d62cb274756e",
+   "credits": 14,
+   "status": "rejected: outlier of the set (mean feature distance 2.74 vs kept 1.97)"
+  },
+  {
+   "take": 7,
+   "prompt": "A sword swing whoosh, then a wet chop through flesh and bone, then a dull thud on the floor. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.3,
+   "prompt_influence": 0.7,
+   "request_id": "c24376a1f552c87719b7723a6a38f770",
+   "credits": 14,
+   "status": "kept"
+  },
+  {
+   "take": 8,
+   "prompt": "A sword swing whoosh, then a wet chop through flesh and bone, then a dull thud on the floor. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.3,
+   "prompt_influence": 0.7,
+   "request_id": "c0d7c42134f29e8e7f6e9bbabe59c157",
+   "credits": 14,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 112,
+ "gain_from": {
+  "family_base": 1.0,
+  "level_db": -11.7,
+  "family_median_db": -13.7,
+  "correction_db": -1.95
+ }
+}

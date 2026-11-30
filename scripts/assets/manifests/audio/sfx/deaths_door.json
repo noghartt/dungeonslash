@@ -1,0 +1,159 @@
+{
+ "id": "deaths_door",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A deep church bell tolls once, ringing out over two slow, heavy heartbeats.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+ "family": "sting",
+ "gain": 0.737,
+ "loop": false,
+ "why": "v3 gave either the heartbeats (takes 1-4, first prompt) or the bell (takes 5-8, second prompt), never both: each kept file layers a heartbeat take with a bell take entering on the second beat at -3 dB (the synth design: two thuds then a bell)",
+ "note": "re-rolled takes 5-8: takes 1-4 (two heartbeats, then a bell) had the heartbeats but no bell",
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/deaths_door/1.ogg",
+   "from_take": null,
+   "layers": [
+    [
+     1,
+     0.0,
+     0.0
+    ],
+    [
+     5,
+     0.38,
+     -3.0
+    ]
+   ],
+   "level_db": -11.9
+  },
+  {
+   "file": "assets/v2/audio/sfx/deaths_door/2.ogg",
+   "from_take": null,
+   "layers": [
+    [
+     2,
+     0.0,
+     0.0
+    ],
+    [
+     6,
+     0.4,
+     -3.0
+    ]
+   ],
+   "level_db": -10.3
+  },
+  {
+   "file": "assets/v2/audio/sfx/deaths_door/3.ogg",
+   "from_take": null,
+   "layers": [
+    [
+     4,
+     0.0,
+     0.0
+    ],
+    [
+     7,
+     0.36,
+     -3.0
+    ]
+   ],
+   "level_db": -11.2
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "On death's door: two slow heavy heartbeats, then a deep ominous church bell toll. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 2.5,
+   "prompt_influence": 0.6,
+   "request_id": "fe5a64a8f760db860947920a0771b282",
+   "credits": 28,
+   "status": "layer of a composite"
+  },
+  {
+   "take": 2,
+   "prompt": "On death's door: two slow heavy heartbeats, then a deep ominous church bell toll. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 2.5,
+   "prompt_influence": 0.6,
+   "request_id": "c7bf6d0d07c3c48d1d8a490a3c80369a",
+   "credits": 28,
+   "status": "layer of a composite"
+  },
+  {
+   "take": 3,
+   "prompt": "On death's door: two slow heavy heartbeats, then a deep ominous church bell toll. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 2.5,
+   "prompt_influence": 0.6,
+   "request_id": "b55970eed1f2bc9c36e77b471342c052",
+   "credits": 28,
+   "status": "rejected: not chosen"
+  },
+  {
+   "take": 4,
+   "prompt": "On death's door: two slow heavy heartbeats, then a deep ominous church bell toll. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 2.5,
+   "prompt_influence": 0.6,
+   "request_id": "bd9c349dd4fab93980f8245351ed2180",
+   "credits": 28,
+   "status": "layer of a composite"
+  },
+  {
+   "take": 5,
+   "prompt": "A deep church bell tolls once, ringing out over two slow, heavy heartbeats. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 2.5,
+   "prompt_influence": 0.75,
+   "request_id": "70055bb54dee260a1f406a0e4b608a27",
+   "credits": 28,
+   "status": "layer of a composite"
+  },
+  {
+   "take": 6,
+   "prompt": "A deep church bell tolls once, ringing out over two slow, heavy heartbeats. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 2.5,
+   "prompt_influence": 0.75,
+   "request_id": "849232b5f1d8971aed7017c9199fef95",
+   "credits": 28,
+   "status": "layer of a composite"
+  },
+  {
+   "take": 7,
+   "prompt": "A deep church bell tolls once, ringing out over two slow, heavy heartbeats. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 2.5,
+   "prompt_influence": 0.75,
+   "request_id": "50bea1b3183998a0ac4ad220b698d5d7",
+   "credits": 28,
+   "status": "layer of a composite"
+  },
+  {
+   "take": 8,
+   "prompt": "A deep church bell tolls once, ringing out over two slow, heavy heartbeats. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, natural ringing decay, no music, no speech.",
+   "duration_seconds": 2.5,
+   "prompt_influence": 0.75,
+   "request_id": "5e72e734a2ca9a9cfd42f1459e69278f",
+   "credits": 28,
+   "status": "rejected: not chosen"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 224,
+ "gain_from": {
+  "family_base": 0.75,
+  "level_db": -11.1,
+  "family_median_db": -11.2,
+  "correction_db": -0.15
+ }
+}

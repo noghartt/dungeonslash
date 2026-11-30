@@ -1,0 +1,409 @@
+{
+ "id": "dungeon_ossuary",
+ "class": "music",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs music API",
+ "model": "music_v2_5",
+ "ai_content": "Generated with the ElevenLabs music model (music_v2_5) from a composition plan; looped with an ElevenLabs inpainting pass; edited (splice, crossfades, loudness) by our scripts.",
+ "plan": {
+  "bpm": 60,
+  "key": "E phrygian",
+  "meter": "4/4",
+  "loop_from": 1,
+  "chunks": [
+   {
+    "name": "Descent",
+    "ms": 8000,
+    "styles": [
+     "water drips as tiny chip blips",
+     "low triangle-wave drone",
+     "empty space and silence",
+     "bone-dry, no reverb",
+     "60 BPM",
+     "E phrygian",
+     "eerie"
+    ]
+   },
+   {
+    "name": "Bone corridors",
+    "ms": 32000,
+    "styles": [
+     "very sparse arrangement with lots of silence between notes",
+     "sparse xylophone-like bone clicks on short square plucks",
+     "slow low organ pedal notes",
+     "dissonant pulse-wave stabs far apart",
+     "dripping blips",
+     "dry, creeping dread",
+     "60 BPM",
+     "E phrygian"
+    ]
+   },
+   {
+    "name": "Catacomb chant",
+    "ms": 24000,
+    "styles": [
+     "low sampled male choir hum",
+     "single distant bell",
+     "bone clicks",
+     "sparse",
+     "60 BPM"
+    ]
+   },
+   {
+    "name": "Bone corridors return",
+    "ms": 20000,
+    "styles": [
+     "bone-click motif again",
+     "low organ pedal",
+     "dripping blips",
+     "sparse and dry",
+     "60 BPM"
+    ]
+   },
+   {
+    "name": "Turnaround",
+    "ms": 6000,
+    "styles": [
+     "quiet low drone leading back",
+     "60 BPM"
+    ]
+   }
+  ],
+  "negative_extra": [
+   "dense wall of sound",
+   "constant drums",
+   "busy arrangement",
+   "fast arpeggios"
+  ]
+ },
+ "composition_plan_sent": {
+  "chunks": [
+   {
+    "text": "[Descent]",
+    "duration_ms": 8000,
+    "positive_styles": [
+     "16-bit console chiptune video game soundtrack",
+     "retro sound chip: square and pulse wave leads, triangle wave bass, noise channel percussion",
+     "low-fi sampled pipe organ and sampled choir pad like an early 90s console",
+     "gothic horror",
+     "dark and melodic",
+     "minor key",
+     "instrumental",
+     "seamless loop-friendly game music",
+     "water drips as tiny chip blips",
+     "low triangle-wave drone",
+     "empty space and silence",
+     "bone-dry, no reverb",
+     "60 BPM",
+     "E phrygian",
+     "eerie"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key",
+     "dense wall of sound",
+     "constant drums",
+     "busy arrangement",
+     "fast arpeggios"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Bone corridors]",
+    "duration_ms": 32000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "very sparse arrangement with lots of silence between notes",
+     "sparse xylophone-like bone clicks on short square plucks",
+     "slow low organ pedal notes",
+     "dissonant pulse-wave stabs far apart",
+     "dripping blips",
+     "dry, creeping dread",
+     "60 BPM",
+     "E phrygian"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key",
+     "dense wall of sound",
+     "constant drums",
+     "busy arrangement",
+     "fast arpeggios"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Catacomb chant]",
+    "duration_ms": 24000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "low sampled male choir hum",
+     "single distant bell",
+     "bone clicks",
+     "sparse",
+     "60 BPM"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key",
+     "dense wall of sound",
+     "constant drums",
+     "busy arrangement",
+     "fast arpeggios"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Bone corridors return]",
+    "duration_ms": 20000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "bone-click motif again",
+     "low organ pedal",
+     "dripping blips",
+     "sparse and dry",
+     "60 BPM"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key",
+     "dense wall of sound",
+     "constant drums",
+     "busy arrangement",
+     "fast arpeggios"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Turnaround]",
+    "duration_ms": 6000,
+    "positive_styles": [
+     "16-bit chiptune",
+     "gothic",
+     "sound chip square waves",
+     "low-fi sampled organ and choir",
+     "instrumental",
+     "quiet low drone leading back",
+     "60 BPM"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing words",
+     "spoken word",
+     "rap",
+     "modern pop",
+     "EDM drop",
+     "dubstep",
+     "trap beat",
+     "lo-fi hip hop",
+     "jazz",
+     "electric guitar",
+     "realistic modern orchestra",
+     "cinematic trailer hits",
+     "happy major key",
+     "dense wall of sound",
+     "constant drums",
+     "busy arrangement",
+     "fast arpeggios"
+    ],
+    "context_adherence": "high"
+   }
+  ]
+ },
+ "shipped": {
+  "take": 3,
+  "file": "assets/v2/audio/music/dungeon_ossuary.ogg",
+  "loopStart": 10.97,
+  "seconds": 94.9745,
+  "loop_seconds": 84.004,
+  "bpm": 59.999,
+  "lufs": -16.0,
+  "true_peak_db": -2.91,
+  "gain": 1.0,
+  "why": "the only sparse take: drips on the beat, a low organ, a choir hum, silence between; t2 is a dense wall; t1 (conditioned) took the title's tempo",
+  "seam_decoded": {
+   "step": 4e-05,
+   "step_p99": 0.0025,
+   "rms_before_db": -74.29,
+   "rms_after_db": -17.19,
+   "flux_at_seam": 26.71,
+   "flux_p99": 58.48,
+   "flux_median": 2.79
+  }
+ },
+ "takes": [
+  {
+   "take": 1,
+   "seed": 1002,
+   "conditioning": "qSgneQTXL9rBdIFxVr5m:14000:40000:low",
+   "song_id": "jaoWBPlmaPGB6ZVY9pJe",
+   "request_id": "70bdc26918e3ec2d662f0e08d0ccf716",
+   "credits": 1238,
+   "seconds": 90.0,
+   "status": "rejected (raw only)",
+   "loop_pass": null,
+   "built": null
+  },
+  {
+   "take": 2,
+   "seed": 2002,
+   "conditioning": null,
+   "song_id": "20TBapuW3h48G9ccLQri",
+   "request_id": "f54b7b9b8e89395f5d2533708213f671",
+   "credits": 1238,
+   "seconds": 90.0,
+   "status": "alternate (looped, local only)",
+   "loop_pass": {
+    "request_id": "a39e30ac12e557bc2c9e7c9a8af579d6",
+    "credits": 275,
+    "glue_ms": 8000,
+    "kept_ranges_ms": [
+     {
+      "start_ms": 77979,
+      "end_ms": 83979
+     },
+     {
+      "start_ms": 7980,
+      "end_ms": 13980
+     }
+    ],
+    "bpm": 60.0,
+    "beats_body": 76,
+    "glue_beats": 8
+   },
+   "built": {
+    "seconds": 94.9415,
+    "loopStart": 10.98,
+    "loop_seconds": 83.962,
+    "lufs": -15.99,
+    "true_peak_db": -7.19,
+    "gain_db": -6.91,
+    "seam_decoded": {
+     "step": 0.01931,
+     "step_p99": 0.03016,
+     "rms_before_db": -17.34,
+     "rms_after_db": -17.58,
+     "flux_at_seam": 67.31,
+     "flux_p99": 89.63,
+     "flux_median": 46.86
+    }
+   }
+  },
+  {
+   "take": 3,
+   "seed": 3002,
+   "conditioning": null,
+   "song_id": "Ss9gvlhhdtJ9h9oBVm1M",
+   "request_id": "2dce78f97e40c6d690c1afc1175e56d7",
+   "credits": 1238,
+   "seconds": 90.0,
+   "status": "shipped",
+   "loop_pass": {
+    "request_id": "a1b17bf0efb0ed3e87a826846897658e",
+    "credits": 275,
+    "glue_ms": 8000,
+    "kept_ranges_ms": [
+     {
+      "start_ms": 77972,
+      "end_ms": 83972
+     },
+     {
+      "start_ms": 7970,
+      "end_ms": 13970
+     }
+    ],
+    "bpm": 59.999,
+    "beats_body": 76,
+    "glue_beats": 8
+   },
+   "built": {
+    "seconds": 94.9745,
+    "loopStart": 10.97,
+    "loop_seconds": 84.004,
+    "lufs": -16.0,
+    "true_peak_db": -2.91,
+    "gain_db": -2.24,
+    "seam_decoded": {
+     "step": 4e-05,
+     "step_p99": 0.0025,
+     "rms_before_db": -74.29,
+     "rms_after_db": -17.19,
+     "flux_at_seam": 26.71,
+     "flux_p99": 58.48,
+     "flux_median": 2.79
+    }
+   }
+  }
+ ],
+ "processing": {
+  "chain": "loop pass splice (ElevenLabs inpainting: [tail kept] + [glue generated] + [loop start kept]), 240 ms equal-power splice crossfade, 120 ms equal-power seam crossfade baked into the end, gain to -16 LUFS integrated (true peak <= -1 dBTP), Ogg Opus stereo 48 kHz 112 kb/s",
+  "tool": "scripts/assets/audio/loop.py"
+ },
+ "credits_total": 4264
+}

@@ -1,0 +1,90 @@
+{
+ "id": "dismember",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A limb hacked off: a heavy chop through flesh and bone with wet tearing.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "front",
+ "gain": 1.0,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/dismember/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -18.8
+  },
+  {
+   "file": "assets/v2/audio/sfx/dismember/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -16.0
+  },
+  {
+   "file": "assets/v2/audio/sfx/dismember/3.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -14.8
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A limb hacked off: a heavy chop through flesh and bone with wet tearing. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "6d3b3de642dc836ead08ec295c4d8e36",
+   "credits": 11,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "A limb hacked off: a heavy chop through flesh and bone with wet tearing. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "cf91a615770560834a2f161de2bdcab6",
+   "credits": 11,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "A limb hacked off: a heavy chop through flesh and bone with wet tearing. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "21893e3ebf7db34f0f1553f73cbd7c6d",
+   "credits": 11,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "A limb hacked off: a heavy chop through flesh and bone with wet tearing. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 1.0,
+   "prompt_influence": 0.6,
+   "request_id": "511141f28551db299a696e72bfffd105",
+   "credits": 11,
+   "status": "rejected: outlier of the set (mean feature distance 1.53 vs kept 1.11)"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 44,
+ "gain_from": {
+  "family_base": 1.0,
+  "level_db": -16.5,
+  "family_median_db": -13.7,
+  "correction_db": 2.0
+ }
+}

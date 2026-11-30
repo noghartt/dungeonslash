@@ -1,0 +1,90 @@
+{
+ "id": "purchase",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A shop purchase: coins dropped on a wooden counter, then a short bright two-note chime.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "foley",
+ "gain": 0.755,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/purchase/1.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -18.8
+  },
+  {
+   "file": "assets/v2/audio/sfx/purchase/2.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -20.5
+  },
+  {
+   "file": "assets/v2/audio/sfx/purchase/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -22.4
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A shop purchase: coins dropped on a wooden counter, then a short bright two-note chime. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "a55b6f0ce3aeecf127d1ce71ab4d9760",
+   "credits": 10,
+   "status": "rejected: outlier of the set (mean feature distance 1.28 vs kept 1.14)"
+  },
+  {
+   "take": 2,
+   "prompt": "A shop purchase: coins dropped on a wooden counter, then a short bright two-note chime. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "aff117ad58212fd81a038c5890f0fa38",
+   "credits": 10,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "A shop purchase: coins dropped on a wooden counter, then a short bright two-note chime. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "0c264556d450913f514124c1db3f22bc",
+   "credits": 10,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "A shop purchase: coins dropped on a wooden counter, then a short bright two-note chime. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.9,
+   "prompt_influence": 0.6,
+   "request_id": "eb4dbaf22a2086be9881f396977880af",
+   "credits": 10,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 40,
+ "gain_from": {
+  "family_base": 0.6,
+  "level_db": -20.5,
+  "family_median_db": -15.2,
+  "correction_db": 2.0
+ }
+}

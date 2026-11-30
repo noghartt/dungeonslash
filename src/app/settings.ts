@@ -45,13 +45,35 @@ export function chooseArtSet(set: ArtSet): Settings {
   return updateSettings({ artSet: set });
 }
 
+/** assets v2 (ADR 0037): the sound sets; absent from the settings = `v2`, like the art. */
+export type SoundSet = NonNullable<Settings['soundSet']>;
+export const SOUND_SETS: readonly SoundSet[] = ['legacy', 'v2'];
+export const DEFAULT_SOUND_SET: SoundSet = 'v2';
+
+/** The sound set a settings object asks for (stored only when it is not the default). */
+export function soundSetOf(s: Pick<Settings, 'soundSet'> = settings.value): SoundSet {
+  return s.soundSet ?? DEFAULT_SOUND_SET;
+}
+
+/** `?sound=legacy|v2`: a sound set for THIS SESSION only, over the player's setting (like `?art=`); null: none. */
+export const soundOverride = signal<SoundSet | null>(null);
+
+/** The sound set the game plays: the session's override, else the player's setting (else the default). */
+export const soundSetInUse = computed<SoundSet>(() => soundOverride.value ?? soundSetOf(settings.value));
+
+/** The player picks a sound set in the settings: it is saved, and a session override from the link is over. */
+export function chooseSoundSet(set: SoundSet): Settings {
+  soundOverride.value = null;
+  return updateSettings({ soundSet: set });
+}
+
 const num = (value: unknown, fallback: number): number => (typeof value === 'number' && Number.isFinite(value) ? clamp01(value) : fallback);
 
 /** Any input → valid settings; unknown or broken fields fall back to the defaults. */
 export function sanitizeSettings(raw: unknown): Settings {
   const d = defaultSettings();
   if (typeof raw !== 'object' || raw === null) return d;
-  const r = raw as { volume?: Record<string, unknown>; gore?: unknown; screenShake?: unknown; combatSpeed?: unknown; controls?: unknown; tutorial?: unknown; artSet?: unknown };
+  const r = raw as { volume?: Record<string, unknown>; gore?: unknown; screenShake?: unknown; combatSpeed?: unknown; controls?: unknown; tutorial?: unknown; artSet?: unknown; soundSet?: unknown };
   const volume = typeof r.volume === 'object' && r.volume !== null ? r.volume : {};
   // --- post-MVP controller support and input rebinding: optional, absent = default bindings (ADR 0033) ---
   const controls = sanitizeControls(r.controls);
@@ -59,8 +81,11 @@ export function sanitizeSettings(raw: unknown): Settings {
   const tutorial = sanitizeTutorial(r.tutorial);
   // --- assets v2: the art set; optional, absent (or anything unknown) = the default set (ADR 0036) ---
   const artSet = (ART_SETS as readonly unknown[]).includes(r.artSet) && r.artSet !== DEFAULT_ART_SET ? (r.artSet as ArtSet) : undefined;
+  // --- assets v2: the sound set; optional, absent (or anything unknown) = the default set (ADR 0037) ---
+  const soundSet = (SOUND_SETS as readonly unknown[]).includes(r.soundSet) && r.soundSet !== DEFAULT_SOUND_SET ? (r.soundSet as SoundSet) : undefined;
   return {
     ...(artSet ? { artSet } : {}),
+    ...(soundSet ? { soundSet } : {}),
     ...(controls ? { controls } : {}),
     ...(tutorial ? { tutorial } : {}),
     version: SETTINGS_VERSION,
@@ -93,6 +118,7 @@ export function applySettings(s: Settings = settings.value): void {
   audio.setVolume('master', s.volume.master);
   audio.setVolume('music', s.volume.music);
   audio.setVolume('sfx', s.volume.sfx);
+  audio.setSoundSet?.(soundOverride.peek() ?? soundSetOf(s));
 }
 
 /** Load from storage (defaults when absent or unreadable) and apply. Pass a storage in tests. */
@@ -121,7 +147,7 @@ export function updateSettings(patch: SettingsPatch): Settings {
 export function resetSettings(opts: { keepControls?: boolean } = {}): Settings {
   const controls = opts.keepControls ? settings.value.controls : undefined;
   const tutorial = settings.value.tutorial;
-  // the art set is a preference like the volumes: Defaults puts it back to the default set (absent)
+  // the art and sound sets are preferences like the volumes: Defaults puts them back to the default sets (absent)
   settings.value = { ...defaultSettings(), ...(controls ? { controls } : {}), ...(tutorial ? { tutorial } : {}) };
   saver().save(settings.value);
   applySettings();

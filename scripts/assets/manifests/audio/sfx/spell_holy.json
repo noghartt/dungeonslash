@@ -1,0 +1,90 @@
+{
+ "id": "spell_holy",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A holy light spell: a radiant shimmering chime with a soft sacred choir swell.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+ "family": "spell",
+ "gain": 0.635,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/spell_holy/1.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -7.8
+  },
+  {
+   "file": "assets/v2/audio/sfx/spell_holy/2.ogg",
+   "from_take": 3,
+   "layers": null,
+   "level_db": -7.9
+  },
+  {
+   "file": "assets/v2/audio/sfx/spell_holy/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -7.8
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A holy light spell: a radiant shimmering chime with a soft sacred choir swell. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+   "duration_seconds": 1.4,
+   "prompt_influence": 0.6,
+   "request_id": "fd2e9f8b9146c2bb9af2d2e342e44e4d",
+   "credits": 15,
+   "status": "rejected: outlier of the set (mean feature distance 1.80 vs kept 1.65)"
+  },
+  {
+   "take": 2,
+   "prompt": "A holy light spell: a radiant shimmering chime with a soft sacred choir swell. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+   "duration_seconds": 1.4,
+   "prompt_influence": 0.6,
+   "request_id": "83b943bdb88b8fcdae710deb87d33610",
+   "credits": 15,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "A holy light spell: a radiant shimmering chime with a soft sacred choir swell. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+   "duration_seconds": 1.4,
+   "prompt_influence": 0.6,
+   "request_id": "ab3e0bae2024fadb0fa87076a8bf1898",
+   "credits": 15,
+   "status": "kept"
+  },
+  {
+   "take": 4,
+   "prompt": "A holy light spell: a radiant shimmering chime with a soft sacred choir swell. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
+   "duration_seconds": 1.4,
+   "prompt_influence": 0.6,
+   "request_id": "ca483d8a7b8056f0b3ca8a62baebf362",
+   "credits": 15,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 60,
+ "gain_from": {
+  "family_base": 0.8,
+  "level_db": -7.8,
+  "family_median_db": -11.4,
+  "correction_db": -2.0
+ }
+}

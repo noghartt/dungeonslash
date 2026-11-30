@@ -1,0 +1,90 @@
+{
+ "id": "virtue_chime",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A heroic resolve chime: a bright rising chime with a bell, uplifting.",
+ "style_suffix": "Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+ "family": "sting",
+ "gain": 0.696,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/virtue_chime/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -10.7
+  },
+  {
+   "file": "assets/v2/audio/sfx/virtue_chime/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -9.9
+  },
+  {
+   "file": "assets/v2/audio/sfx/virtue_chime/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -11.1
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A heroic resolve chime: a bright rising chime with a bell, uplifting. Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+   "duration_seconds": 1.3,
+   "prompt_influence": 0.6,
+   "request_id": "96d9507f5370104aad1dcb83f53c6466",
+   "credits": 14,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "A heroic resolve chime: a bright rising chime with a bell, uplifting. Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+   "duration_seconds": 1.3,
+   "prompt_influence": 0.6,
+   "request_id": "b6e35ff85f5092e04e5db005f0caa17b",
+   "credits": 14,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "A heroic resolve chime: a bright rising chime with a bell, uplifting. Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+   "duration_seconds": 1.3,
+   "prompt_influence": 0.6,
+   "request_id": "1c23831e79bf3144a4fb3c4fb6913727",
+   "credits": 14,
+   "status": "rejected: outlier of the set (mean feature distance 1.83 vs kept 1.49)"
+  },
+  {
+   "take": 4,
+   "prompt": "A heroic resolve chime: a bright rising chime with a bell, uplifting. Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
+   "duration_seconds": 1.3,
+   "prompt_influence": 0.6,
+   "request_id": "7fab5fe6e9210101ca2fdc5b20b6cdac",
+   "credits": 14,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 56,
+ "gain_from": {
+  "family_base": 0.75,
+  "level_db": -10.6,
+  "family_median_db": -11.2,
+  "correction_db": -0.65
+ }
+}

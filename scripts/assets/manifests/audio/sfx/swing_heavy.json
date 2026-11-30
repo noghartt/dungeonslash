@@ -1,0 +1,90 @@
+{
+ "id": "swing_heavy",
+ "class": "sfx",
+ "date": "2026-11-30",
+ "worker": "audio-gen",
+ "tool": "ElevenLabs sound effects API",
+ "model": "eleven_text_to_sound_v3",
+ "ai_content": "Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, bit-crushed and normalised by our scripts.",
+ "prompt_text": "A heavy two-handed axe swing: a deep, slow whoosh.",
+ "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+ "family": "front",
+ "gain": 0.794,
+ "loop": false,
+ "why": "the most consistent takes of the set",
+ "note": null,
+ "shipped": [
+  {
+   "file": "assets/v2/audio/sfx/swing_heavy/1.ogg",
+   "from_take": 1,
+   "layers": null,
+   "level_db": -9.7
+  },
+  {
+   "file": "assets/v2/audio/sfx/swing_heavy/2.ogg",
+   "from_take": 2,
+   "layers": null,
+   "level_db": -10.0
+  },
+  {
+   "file": "assets/v2/audio/sfx/swing_heavy/3.ogg",
+   "from_take": 4,
+   "layers": null,
+   "level_db": -11.1
+  }
+ ],
+ "takes": [
+  {
+   "take": 1,
+   "prompt": "A heavy two-handed axe swing: a deep, slow whoosh. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.7,
+   "prompt_influence": 0.6,
+   "request_id": "2d44974aef7146a418bdd0d2e9f9b422",
+   "credits": 8,
+   "status": "kept"
+  },
+  {
+   "take": 2,
+   "prompt": "A heavy two-handed axe swing: a deep, slow whoosh. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.7,
+   "prompt_influence": 0.6,
+   "request_id": "7f134ece5a36ab870d40b009abb0d9e0",
+   "credits": 8,
+   "status": "kept"
+  },
+  {
+   "take": 3,
+   "prompt": "A heavy two-handed axe swing: a deep, slow whoosh. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.7,
+   "prompt_influence": 0.6,
+   "request_id": "bd4cc0f875cf2afd08c3a8916c56920f",
+   "credits": 8,
+   "status": "rejected: outlier of the set (mean feature distance 1.89 vs kept 1.64)"
+  },
+  {
+   "take": 4,
+   "prompt": "A heavy two-handed axe swing: a deep, slow whoosh. Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
+   "duration_seconds": 0.7,
+   "prompt_influence": 0.6,
+   "request_id": "a362adb25f04e86ffcc72cc5fedbb887",
+   "credits": 8,
+   "status": "kept"
+  }
+ ],
+ "processing": {
+  "chain": "mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % (15..250 ms); grit; peak -1 dBFS; Ogg Opus mono 48 kHz 64 kb/s (libopus, VBR, 20 ms frames)",
+  "grit": {
+   "sample_and_hold_hz": 22050,
+   "lowpass_one_pole_hz": 14000,
+   "bits": 12,
+   "dither": false
+  }
+ },
+ "credits_total": 32,
+ "gain_from": {
+  "family_base": 1.0,
+  "level_db": -10.3,
+  "family_median_db": -13.7,
+  "correction_db": -2.0
+ }
+}
