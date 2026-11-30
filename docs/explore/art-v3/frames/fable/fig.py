@@ -48,7 +48,7 @@ class Sprite:
         self.part = np.zeros((H, W), np.int32); self._pid = 0
         self.flat = np.zeros((H, W), bool)       # parts that ignore light (emissive glass, eyes)
 
-    def add(self, mask, height=None, alb=None, z0=0.0, spec=0.0, shin=12.0, emis=None, nscale=1.0, flat=False, over=False):
+    def add(self, mask, height=None, alb=None, z0=0.0, spec=0.0, shin=12.0, emis=None, nscale=1.0, flat=False, over=False, top=False):
         """merge a part. over=True ignores the z-test (decals: stitches, rivet shadows, engraving)"""
         if height is None:
             height = np.zeros((H, W))
@@ -56,6 +56,8 @@ class Sprite:
         gy, gx = np.gradient(hh)
         n = np.stack([-gx * nscale, -gy * nscale, np.ones_like(gx)], -1)
         n /= np.linalg.norm(n, axis=-1, keepdims=True)
+        if top and (mask & self.mask).any():        # sit on whatever is already there (masks, trims, belts)
+            z0 = float(self.z[mask & self.mask].max()) + 0.5 + z0 * 0
         zz = z0 + hh
         w = mask & ((zz > self.z) | over)
         self._pid += 1

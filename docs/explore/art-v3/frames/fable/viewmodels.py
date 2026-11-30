@@ -175,3 +175,49 @@ def spade(sp, socket, tip, grip_len=150, z0=4.0, seed=0, blade_w=24.0, head=None
     soil = blade & (t > 0.72) & (fbm(X / 4.0, Y / 4.0, 3, seed=seed + 6) > 0.50) & ~bevel
     sp.tint(soil, np.array([0.62, 0.42, 0.36]) if False else 0.6)
     return (ux, uy)
+
+
+def sword(sp, guard, tip, z0=4.0, seed=0, w0=9.0, w1=3.2, grip=46.0, head=None):
+    """a sexton's sword: broad fullered blade, a brass cross with flared ends, a leather grip, a small bell for a pommel.
+    guard/tip in pixels; it points away from the viewer, so it tapers hard. `head` = separate sprite for the steel."""
+    gx, gy = guard; tx, ty = tip
+    dx, dy = tx - gx, ty - gy; ln = np.hypot(dx, dy); ux, uy = dx / ln, dy / ln
+    vx, vy = -uy, ux
+    al = (X - gx) * ux + (Y - gy) * uy; ac = (X - gx) * vx + (Y - gy) * vy
+    t = al / ln
+    bs = head if head is not None else sp
+    half = (w0 + (w1 - w0) * np.clip(t, 0, 1) ** 0.85) * np.where(t > 0.9, np.clip((1 - t) / 0.1, 0, 1) ** 0.7, 1.0)
+    blade = (np.abs(ac) < half) & (t > 0.0) & (t < 1.0)
+    prof = np.clip(1 - np.abs(ac) / np.maximum(half, 1e-6), 0, 1)
+    relief = 2.6 * prof ** 0.8 - 1.5 * np.exp(-(ac / np.maximum(half * 0.22, 0.6)) ** 2) * (t < 0.72)      # diamond section, a fuller
+    pit = fbm(X / 2.4, Y / 2.4, 3, seed=seed + 3)
+    steel = mix(C('steel4'), C('steel6'), .45) * (0.93 + 0.14 * pit)[..., None]
+    steel = steel * np.where(ac > 0.4, 0.66, 1.0)[..., None]
+    stain = (fbm(al / 9.0, ac / 2.5, 3, seed=seed + 4) > 0.64) & (t > 0.3)
+    steel = np.where(stain[..., None], mix(C('rust3'), C('steel3'), .5), steel)
+    bs.add(blade, relief, steel, z0=z0 + 1.5, spec=0.8, shin=10)
+    full = blade & (np.abs(ac) < np.maximum(half * 0.16, 0.7)) & (t < 0.72) & (t > 0.03)
+    bs.add(full, None, mix(C('steel2'), C('steel3'), .5), top=True)
+    bevel = blade & (half - np.abs(ac) < np.maximum(1.2, half * 0.2))
+    bs.add(bevel, relief, np.where((ac < 0)[..., None], C('steel7'), C('steel5')), top=True)
+    nick = blade & (ac < 0) & (half - np.abs(ac) < 2.2) & ((np.abs(t - 0.31) < 0.008) | (np.abs(t - 0.58) < 0.008))
+    bs.add(nick, None, C('steel2'), top=True)
+    # cross-guard
+    gl = w0 * 3.4
+    cross = (np.abs(ac) < gl) & (np.abs(al + 3.0) < 3.4 + 2.2 * smooth(gl * 0.7, gl, np.abs(ac)))
+    pat = 0.88 + 0.24 * fbm(X / 2.5, Y / 2.5, 2, seed=seed + 5)
+    sp.add(cross, pillow(cross, 3.0), BRASS * pat[..., None], z0=z0 + 5, spec=0.9, shin=14)
+    sp.tint(cross & (np.abs(np.abs(ac) - gl * 0.72) < 0.8), 0.55)
+    boss, hb = ell(gx - ux * 3, gy - uy * 3, 4.6, 4.6)
+    sp.add(boss, hb, BRASS * 1.15, top=True, spec=1.0, shin=20)
+    gem, hg = ell(gx - ux * 3, gy - uy * 3, 2.0, 2.0)
+    sp.add(gem, hg, C('blood5'), top=True, spec=1.0, shin=30)
+    # grip, bound in leather; the bell
+    gex, gey = gx - ux * (grip + 6), gy - uy * (grip + 6)
+    mg, hgp, tg = cap(gx - ux * 6, gy - uy * 6, gex, gey, w0 * 0.62, w0 * 0.72)
+    wrap = 0.75 + 0.5 * (np.mod(tg * grip / 3.2 + ac * 0.25, 1.0) > 0.5)
+    sp.add(mg, hgp, LEATHER_D * wrap[..., None], z0=z0 + 3)
+    bcx, bcy = gex - ux * 5, gey - uy * 5
+    mb, hb2 = ell(bcx, bcy, w0 * 0.9, w0 * 1.0, rot=np.arctan2(uy, ux))
+    sp.add(mb, hb2, BRASS * pat[..., None], z0=z0 + 4, spec=1.0, shin=16)
+    return (ux, uy)
