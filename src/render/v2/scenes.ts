@@ -342,17 +342,36 @@ interface LoopRequest {
 type LoopState = LoopRequest | { state: 'failed'; reason: string } | { state: 'ready'; data: V2LoopData };
 const loops = new Map<string, LoopState>();
 
-/** Cut a decoded sheet (a row of `count` frames) into sparse frames. */
-export function cutLoopSheet(sheet: PixelBuffer, def: V2SceneLoop, count: number): V2LoopFrame[] | string {
+/**
+ * The most a scene loop may keep (bytes of sparse frames: 8 per changed pixel). A loop is a few changed pixels per
+ * frame over its still (the title's 6 s are ~2 MB); a valid file of 64 dense 1280² frames would keep ~800 MiB. A
+ * loop over this is refused and the still shows.
+ */
+export const V2_LOOP_MAX_BYTES = 32 * 1024 * 1024;
+
+/**
+ * Cut a decoded sheet (a row of `count` frames) into sparse frames. `budget`: bytes the frames may take at most
+ * (what is left of V2_LOOP_MAX_BYTES after the loop's earlier sheets) — checked while COUNTING, before anything is
+ * allocated; over it the answer is the reason.
+ */
+export function cutLoopSheet(sheet: PixelBuffer, def: V2SceneLoop, count: number, budget = V2_LOOP_MAX_BYTES): V2LoopFrame[] | string {
   const { frameW: w, frameH: h } = def;
   if (sheet.w < w * count || sheet.h < h) return `${sheet.w}×${sheet.h}, needs ${w * count}×${h}`;
-  const out: V2LoopFrame[] = [];
+  const counts: number[] = [];
+  let total = 0;
   for (let f = 0; f < count; f++) {
     let n = 0;
     for (let y = 0; y < h; y++) {
       const row = y * sheet.w + f * w;
       for (let x = 0; x < w; x++) if (sheet.data[row + x]! >>> 24 !== 0) n++;
     }
+    counts.push(n);
+    total += n * 8;
+    if (total > budget) return `the loop's changed pixels take more than ${Math.round(V2_LOOP_MAX_BYTES / 1048576)} MiB: the still is shown`;
+  }
+  const out: V2LoopFrame[] = [];
+  for (let f = 0; f < count; f++) {
+    const n = counts[f]!;
     const at = new Uint32Array(n);
     const color = new Uint32Array(n);
     let k = 0;
@@ -391,7 +410,7 @@ async function loadLoop(id: string, def: V2SceneLoop, decode: NonNullable<Return
         clearTimeout(timer);
       }
       if (!current()) return;
-      const cut = cutLoopSheet(sheet, def, Math.min(def.perFile, def.frames - s * def.perFile));
+      const cut = cutLoopSheet(sheet, def, Math.min(def.perFile, def.frames - s * def.perFile), V2_LOOP_MAX_BYTES - frames.reduce((n, f) => n + f.at.length * 8, 0));
       if (typeof cut === 'string') {
         rejectV2Sheet(path, cut);
         throw new Error(`${path}: ${cut}`);

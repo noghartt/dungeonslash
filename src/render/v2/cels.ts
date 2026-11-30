@@ -357,6 +357,10 @@ export function v2ActorSprite(id: string, rank: V2Rank, f: V2PoseFrame): FpSprit
       const { emissive: _all, ...rest } = out;
       out = { ...rest, buf: cel.buf.crop(0, 0, cel.buf.w, keep), oy: keep };
       if (cel.emissive) out.emissive = cel.emissive.subarray(0, cel.buf.w * keep);
+      // the body-part mask goes with the pixels (it is keyed by the buffer): a severed limb stays severed as the
+      // body sinks
+      const parts = celParts.get(cel.buf);
+      if (parts) celParts.set(out.buf, parts.subarray(0, cel.buf.w * keep));
     }
     if (lights.length > 0) out.lights = lights;
     return out;
