@@ -319,9 +319,10 @@ def fire(cv, cam):
 
 def sexton(cv):
     """The hero, seated, from behind: hooded coat, a wide hat with a candle stub on the brim, a spade by him."""
-    f = figs.Fig(cv, 540, 366, 210, key=(-0.8, -0.3, 0.4), key_k=0.8, rim=(-1.0, -0.3), rimcol='gold.5', amb=0.06)
+    f = figs.Fig(cv, 540, 366, 210, key=(-0.9, 0.1, 0.4), key_k=0.75, rim=(-1.0, -0.3), rimcol='gold.5', amb=0.05)
+    f.terminator = 0.52  # the fire, low on his left, draws a hard line down the coat
     X, Y = cv.X, cv.Y
-    COAT = ['night.0', 'night.1', 'stone.1', 'stone.2', 'rust.2', 'rust.4']
+    COAT = ['night.0', 'night.1', 'stone.1', 'rust.1', 'rust.2', 'rust.3', 'rust.4']
     # the spade leaning against the right wall
     m, n = f.cap((0.38, 0.0), (0.27, 0.95), 0.016, 0.014)
     f.shade(m, ['night.0', 'rust.0', 'rust.1', 'rust.3'], n=n)
@@ -332,7 +333,7 @@ def sexton(cv):
     # the coat: broad seated mass, folds, a satchel strap
     coat = f.poly([(-0.42, 0.0), (-0.4, 0.2), (-0.33, 0.42), (-0.26, 0.56), (-0.12, 0.62), (0.06, 0.62), (0.2, 0.55), (0.28, 0.4),
                    (0.33, 0.2), (0.36, 0.0)])
-    f.shade(coat, COAT, radius=0.16, extra=f.folds(0.25, 0.16, 9, 0.07) + 0.08 * (pix.fbm(X / 2, Y / 3, 2, 4) - 0.5), steps=6)
+    f.shade(coat, COAT, radius=0.16, extra=f.folds(0.3, 0.16, 9, 0.05) + 0.03 * (pix.fbm(X / 4, Y / 6, 2, 4) - 0.5), steps=6)
     strap = cv.lines([[f.P(-0.24, 0.55), f.P(0.24, 0.18)]], 0.02 * f.h)
     f.flat(strap * coat, 'rust.1')
     f.flat(pix.edge_toward(strap * coat, -0.6, -0.8, cv.s, 1.0) * coat, 'rust.3')

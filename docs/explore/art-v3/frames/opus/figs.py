@@ -16,8 +16,13 @@ class Fig:
         self.key, self.rim, self.rimcol = key, rim, rimcol
         self.key_k, self.amb, self.fog, self.fogcol, self.steps = key_k, amb, fog, fogcol, steps
         self.all = np.zeros_like(cv.X)
+        self.lean = (0.5, 0.0)  # (pivot y, shear): the body above the pivot leans by shear * (y - pivot)
+        self.terminator = None  # lambert threshold for a hard light/shadow split (None = soft)
 
     def P(self, x, y):
+        py, k = self.lean
+        if y > py:
+            x = x + k * (y - py)
         return (self.fx + x * self.h, self.fy - y * self.h)
 
     def poly(self, pts):
@@ -37,7 +42,12 @@ class Fig:
         if n is None:
             _, n = pix.volume(m, cv.s, radius=max(1.0, radius * self.h))
         L = lights if lights is not None else [(self.key, self.key_k if key_k is None else key_k)]
-        v = pix.lit_value(n, L, self.amb)
+        if self.terminator is not None and lights is None:
+            lam = pix.lambert(n, L[0][0])
+            t0 = self.terminator
+            v = self.amb + L[0][1] * smooth(t0 - 0.04, t0 + 0.04, lam) * (0.55 + 0.45 * lam)
+        else:
+            v = pix.lit_value(n, L, self.amb)
         if extra is not None:
             v = v + extra
         st = steps or self.steps

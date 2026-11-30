@@ -282,6 +282,184 @@ def abbess(cv):
     return f, bells, eyes
 
 
+def abbess_v2(cv):
+    """Second pass: a shell crown, a readable drowned face, shoulders and arms with a silhouette, folds that catch
+    her red lamp on the near side and the window's teal on the far side, a 1 px rim all round."""
+    X, Y = cv.X, cv.Y
+    lx, ly = LAMP
+    f = figs.Fig(cv, 352, WL + 4, 286, key=(0.45, -0.55, 0.2), key_k=0.35, rim=(0.3, -1.0), rimcol='teal.6', amb=0.1)
+    P = f.P
+    dl = np.hypot(X - lx, Y - ly) + 1e-6
+    redk = np.clip(1 - dl / 330.0, 0, 1) ** 1.2
+    tl = np.stack([(lx - X) / dl * 0.85, (ly - Y) / dl * 0.85, np.full(X.shape, 0.55)], -1)
+    tl /= np.linalg.norm(tl, axis=-1, keepdims=True)
+    back = np.array([0.5, -0.6, 0.25])
+    back /= np.linalg.norm(back)
+    parts_all = np.zeros_like(X)
+
+    def paint(m, n, ramp, base=0.0, extra=None, red=1.0, steps=6, rim=True):
+        nonlocal parts_all
+        e = 0.0 if extra is None else extra
+        v = 0.1 + 0.32 * np.clip((n * back).sum(-1), 0, 1) + base + e
+        cv.put(m, pix.lut(pix.ramp_lin(ramp), np.round(np.clip(v, 0, 1) * steps) / steps))
+        ridge = 0 if extra is None else np.maximum(extra, 0)
+        r = (np.clip((n * tl).sum(-1), 0, 1) * 0.7 + ridge * 0.5) * redk * red
+        cv.put(m * smooth(0.3, 0.34, r), C('blood.1'))
+        cv.put(m * smooth(0.42, 0.46, r), C('blood.2'))
+        cv.put(m * smooth(0.54, 0.58, r), C('blood.3'))
+        cv.put(m * smooth(0.68, 0.72, r), C('blood.5'))
+        # the far side catches the window's cold light on the folds turned to it
+        tb = (np.clip((n * back).sum(-1), 0, 1) * 0.8 + ridge * 0.6) * (1 - smooth(0.25, 0.55, redk))
+        cv.put(m * smooth(0.5, 0.55, tb), C('teal.2'))
+        cv.put(m * smooth(0.66, 0.7, tb), C('teal.3'))
+        if rim:
+            cv.put(pix.edge_toward(m, 0.5, -1.0, cv.s, 1.0) * m * 0.9, C('teal.5'))
+            cv.put(pix.edge_toward(m, 1.0, 0.0, cv.s, 1.0) * m * 0.9 * (X > f.fx - 10), C('teal.4'))
+            cv.put(pix.edge_toward(m, -1.0, -0.2, cv.s, 1.0) * m * smooth(0.15, 0.3, redk), C('blood.5'))
+        parts_all = np.maximum(parts_all, m)
+
+    HAB = ['night.0', 'night.1', 'night.2', 'teal.1', 'teal.2', 'teal.3', 'steel.4']
+    # -- tentacles of the high tide curling out of the water round the hem (behind her)
+    for (bx, h, curl, side) in [(-0.4, 0.24, 1.0, -1), (0.38, 0.3, -1.0, 1), (-0.25, 0.13, -1.0, -1), (0.52, 0.17, 1.0, 1)]:
+        pts = [(bx + side * 0.04 * np.sin(a * 3) + curl * 0.06 * a ** 2, a * h) for a in np.linspace(0, 1, 14)]
+        for k in range(13):
+            r0 = 0.03 * (1 - k / 14) + 0.006
+            m, n = f.cap(pts[k], pts[k + 1], r0, r0 * 0.9)
+            paint(m, n, HAB, base=0.05, steps=5)
+            if k % 2 == 0:
+                x, y = P(*pts[k])
+                cv.put(cv.ellipse(x - curl * 2, y, 1.2, 1.0) * m, C('teal.4'))  # suckers
+    # -- the shell crown: a scallop fan of ribs behind the head, verdigris bronze, bells on its rim
+    cx, cy = P(0.0, 0.845)
+    R = 0.185 * f.h
+    ang = np.arctan2(-(Y - cy), X - cx)
+    rr = np.hypot(X - cx, Y - cy)
+    ribs = 11
+    phase = (ang - np.radians(12)) / np.radians(156) * ribs
+    edge_r = R * (1.0 + 0.05 * np.cos(phase * 2 * np.pi)) * (1 - 0.12 * np.abs(ang - np.pi / 2) / (np.pi / 2))
+    shell = ((rr < edge_r) & (ang > np.radians(12)) & (ang < np.radians(168)) & (rr > 0.03 * f.h)).astype(float)
+    ridge = np.cos(phase * 2 * np.pi)
+    growth = (np.abs(((rr / R) * 6) % 1.0 - 0.5) < 0.08) * 0.15
+    sn = np.stack([np.cos(ang) * 0.5 * ridge, -np.sin(ang) * 0.5 * ridge, np.full(X.shape, 0.8)], -1)
+    sn /= np.linalg.norm(sn, axis=-1, keepdims=True)
+    paint(shell, sn, ['night.1', 'teal.1', 'teal.2', 'teal.3', 'steel.4', 'teal.5', 'bone.4'], base=0.12 + 0.12 * ridge - growth, steps=6)
+    bells = []
+    for j in range(1, ribs, 2):
+        a_ = np.radians(12) + (j + 0.5) / ribs * np.radians(156)
+        bx_ = cx + np.cos(a_) * R * 1.0
+        by_ = cy - np.sin(a_) * R * 1.0
+        s = 4.0
+        b = cv.poly([(bx_ - s * 0.6, by_ + s * 1.4), (bx_ - s, by_ + s * 0.2), (bx_ - s * 0.5, by_ - s * 0.6),
+                     (bx_ + s * 0.5, by_ - s * 0.6), (bx_ + s, by_ + s * 0.2), (bx_ + s * 0.6, by_ + s * 1.4)])
+        _, nb = pix.volume(b, cv.s, radius=3)
+        paint(b, nb, ['night.0', 'teal.1', 'gold.1', 'gold.2', 'gold.3', 'teal.4'], base=0.1, steps=5)
+        bells.append((bx_, by_ - s * 0.2))
+    # -- the veil behind the head, falling to the shoulders
+    veil = f.poly([(-0.13, 0.86), (-0.17, 0.78), (-0.22, 0.66), (-0.26, 0.58), (0.26, 0.58), (0.22, 0.66), (0.17, 0.78), (0.13, 0.86), (0.0, 0.9)])
+    _, nv = pix.volume(veil, cv.s, radius=0.05 * f.h)
+    paint(veil, nv, HAB, base=-0.02, extra=f.folds(0.3, 0.035, 41, 0.1), steps=5)
+    # -- the habit: shoulders, chest, a wide skirt into the water; broad folds
+    habit = f.poly([(-0.37, 0.0), (-0.32, 0.18), (-0.27, 0.38), (-0.25, 0.5), (-0.23, 0.6), (-0.2, 0.655), (-0.1, 0.685),
+                    (0.1, 0.685), (0.2, 0.655), (0.24, 0.6), (0.27, 0.5), (0.3, 0.38), (0.34, 0.18), (0.41, 0.0)])
+    _, nh = pix.volume(habit, cv.s, radius=0.2 * f.h)
+    folds = f.folds(0.06, 0.075, 17, 0.22) * (0.35 + 0.65 * smooth(f.P(0, 0.55)[1], f.P(0, 0.25)[1], Y))
+    sheen = 0.1 * smooth(0.62, 0.75, pix.fbm(X / 3.0, Y / 16.0, 3, 23)) * (folds > 0.05)
+    paint(habit, nh, HAB, base=0.0, extra=folds + sheen, steps=7)
+    # scapular down the front: dirty linen, a pearl-and-vesica device stitched at the breast
+    scap = f.poly([(-0.055, 0.0), (-0.055, 0.66), (0.055, 0.66), (0.06, 0.0)]) * habit
+    _, nsc = pix.volume(scap, cv.s, radius=0.03 * f.h)
+    paint(scap, nsc, ['night.1', 'night.2', 'steel.2', 'steel.3', 'bone.2', 'bone.3'], base=-0.02, extra=f.folds(0.0, 0.045, 3, 0.1), steps=5, rim=False)
+    tide = smooth(0.5, 0.65, pix.fbm(X / 4, Y / 3, 3, 8)) * scap * smooth(f.P(0, 0.35)[1], f.P(0, 0.1)[1], Y)
+    cv.put(tide, C('teal.2'))
+    # belt and the chatelaine of bells
+    belt = f.poly([(-0.27, 0.445), (0.29, 0.445), (0.29, 0.43), (-0.27, 0.43)]) * habit
+    cv.put(belt, C('night.0'))
+    cv.put(pix.edge_toward(belt, 0, -1, cv.s, 1.0) * belt, C('teal.3'))
+    for (bx, by, s) in [(-0.17, 0.38, 0.028), (-0.1, 0.34, 0.034), (0.15, 0.36, 0.03)]:
+        cv.put(cv.lines([[P(bx, 0.43), P(bx, by + s)]], 0.8), C('night.0'))
+        b = f.poly([(bx - s * 0.5, by + s), (bx - s * 0.6, by + s * 0.2), (bx - s, by - s * 0.2), (bx + s, by - s * 0.2),
+                    (bx + s * 0.6, by + s * 0.2), (bx + s * 0.5, by + s)])
+        _, nb = pix.volume(b, cv.s, radius=3)
+        paint(b, nb, ['night.0', 'teal.1', 'gold.1', 'gold.2', 'gold.3', 'teal.4'], base=0.1, steps=5)
+        bells.append(P(bx, by - s * 0.6))
+    # -- her left arm (screen right): a heavy sleeve from the shoulder out to the elbow, the forearm across the
+    #    waist, a long pale hand holding the anchor chain
+    m, n = f.cap((0.2, 0.635), (0.3, 0.46), 0.065, 0.06)
+    paint(m, n, HAB, base=0.02, extra=0.08 * np.sin((Y - X) / 5.0) * 0.5)
+    m, n = f.cap((0.3, 0.46), (0.14, 0.4), 0.058, 0.05)
+    paint(m, n, HAB, base=0.03)
+    cuff = f.blob((0.13, 0.4), 0.045, 0.05, 0.4)
+    paint(cuff[0], cuff[1], HAB, base=0.05)
+    hand = f.blob((0.085, 0.395), 0.032, 0.028, 0.3)
+    paint(hand[0], hand[1], DEAD, base=0.15)
+    for j in range(4):
+        m, n = f.cap((0.07, 0.405 - j * 0.012), (0.04, 0.4 - j * 0.014), 0.008, 0.007)
+        paint(m, n, DEAD, base=0.15, rim=False)
+    # the chain from her fist down into the water, to the anchor
+    links = [(0.05 + 0.02 * np.sin(k * 0.9), 0.39 - k * 0.022) for k in range(18)]
+    for k, (ux, uy) in enumerate(links):
+        x, y = P(ux + 0.01 * k * 0.6, uy)
+        ring = np.clip(cv.ellipse(x, y, 3.8 if k % 2 else 2.2, 2.6 if k % 2 else 3.8) - cv.ellipse(x, y, 2.0 if k % 2 else 0.8, 1.0 if k % 2 else 2.0), 0, 1)
+        _, nr = pix.volume(ring, cv.s, radius=1.5)
+        paint(ring, nr, IRON, base=0.1, steps=4)
+    fl = f.poly([(0.36, 0.0), (0.41, 0.075), (0.47, 0.105), (0.51, 0.085), (0.46, 0.05), (0.43, 0.0)])
+    _, nfl = pix.volume(fl, cv.s, radius=4)
+    paint(fl, nfl, IRON, base=0.12)
+    # -- her right arm (screen left): raised, the forearm up, the lamp hanging from her fist; a wide sleeve
+    #    hangs from the forearm, red on its inside
+    m, n = f.cap((-0.19, 0.635), (-0.31, 0.6), 0.064, 0.058)
+    paint(m, n, HAB, base=0.04)
+    m, n = f.cap((-0.31, 0.6), (-0.305, 0.74), 0.052, 0.042)
+    paint(m, n, HAB, base=0.06)
+    sleeve = f.poly([(-0.27, 0.73), (-0.34, 0.75), (-0.39, 0.66), (-0.41, 0.54), (-0.39, 0.43), (-0.35, 0.46), (-0.33, 0.55), (-0.28, 0.6)])
+    _, nsl = pix.volume(sleeve, cv.s, radius=0.035 * f.h)
+    paint(sleeve, nsl, HAB, base=0.04, extra=f.folds(0.12, 0.035, 31, 0.16))
+    drip = (pix.fbm(X / 1.5, Y / 30.0, 2, 3) > 0.62) * (Y > P(0, 0.43)[1]) * (Y < P(0, 0.3)[1]) * (np.abs(X - P(-0.39, 0)[0]) < 6)
+    cv.put(drip, C('teal.3'))
+    fist = f.blob((-0.302, 0.765), 0.028, 0.026, 0.2)
+    paint(fist[0], fist[1], DEAD, base=0.18)
+    for j in range(4):
+        m, n = f.cap((-0.322 + j * 0.013, 0.775), (-0.318 + j * 0.013, 0.748), 0.0078, 0.0065)
+        paint(m, n, DEAD, base=0.2, rim=False)
+        cv.put(pix.edge_toward(m, 0.3, 1, cv.s, 0.7) * m, C('blood.3'))
+    # -- the wimple and the drowned face
+    wim, nwm = f.blob((0.0, 0.752), 0.098, 0.118)
+    paint(wim, nwm, ['night.1', 'steel.1', 'steel.2', 'steel.3', 'bone.2', 'bone.3'], base=0.0, steps=5)
+    face, nfc = f.blob((0.004, 0.748), 0.068, 0.088)
+    lampside = smooth(P(0.07, 0)[0], P(-0.09, 0)[0], X)
+    v = 0.3 + 0.5 * pix.lambert(nfc, (-0.85, 0.15, 0.5)) * (0.45 + 0.55 * lampside) + 0.1 * pix.lambert(nfc, (0.6, -0.5, 0.4))
+    cv.put(face, pix.lut(pix.ramp_lin(['night.1', 'steel.2', 'steel.3', 'bone.2', 'bone.3', 'bone.4', 'bone.5']), np.round(np.clip(v, 0, 1) * 6) / 6))
+    cv.put(face * lampside * smooth(0.62, 0.72, pix.lambert(nfc, (-0.85, 0.15, 0.5))), C('flesh.3'))
+    cv.put(face * (1 - lampside) * smooth(0.25, 0.08, pix.lambert(nfc, (-0.85, 0.15, 0.5))), C('teal.3'))
+    band = f.blob((0.004, 0.822), 0.072, 0.02)[0] * wim
+    cv.put(band, C('bone.3'))
+    cv.put(pix.edge_toward(band, 0, 1, cv.s, 1.0) * band, C('steel.2'))
+    eyes = []
+    for ex in (-0.027, 0.03):
+        x, y = P(ex, 0.772)
+        cv.put(cv.ellipse(x, y - 0.5, 5.2, 3.2), C('night.1'))          # sunken socket
+        cv.put(cv.ellipse(x + 0.4, y, 2.4, 1.3), C('teal.5'))           # a blank drowned eye
+        cv.put(cv.lines([[(x - 5, y - 3.5), (x + 4, y - 3.8)]], 0.9), C('night.1'))  # brow
+        cv.put(cv.lines([[(x + 0.5, y + 3), (x + 1.2, y + 20)]], 0.8) * face, C('teal.4'))  # water running
+        eyes.append((x, y))
+    nx, ny = P(0.0, 0.75)
+    cv.put(cv.lines([[(nx - 0.5, ny - 6), (nx - 1.0, ny + 2)]], 1.0), C('bone.5'))   # nose ridge lit by the lamp
+    cv.put(cv.lines([[(nx + 1.5, ny - 4), (nx + 2.2, ny + 2), (nx - 1, ny + 3.5)]], 0.9), C('steel.2'))
+    mx_, my_ = P(0.004, 0.714)
+    cv.put(cv.ellipse(mx_, my_, 6.0, 1.6), C('night.0'))  # the mouth, a little open
+    cv.put(cv.lines([[(mx_ - 5, my_ + 2.2), (mx_ + 5, my_ + 2.2)]], 0.7), C('steel.3'))
+    for (bx, by) in [(0.045, 0.73), (0.052, 0.722), (0.06, 0.745), (0.075, 0.7)]:
+        x, y = P(bx, by)
+        cv.put(cv.ellipse(x, y, 1.1, 1.0), C('bone.4'))  # barnacles on the far cheek and wimple
+    # -- the Pearl reliquary at the breast
+    rel = f.poly([(0.0, 0.5), (0.032, 0.55), (0.0, 0.6), (-0.032, 0.55)])
+    _, nr = pix.volume(rel, cv.s, radius=3)
+    paint(rel, nr, IRON, base=0.15, steps=5)
+    pearl = f.blob((0.0, 0.55), 0.014, 0.017)
+    cv.put(pearl[0], pix.lut(pix.ramp_lin(['teal.4', 'teal.5', 'teal.6', 'teal.7']), pix.lambert(pearl[1], (-0.4, -0.6, 0.7))), protect=1)
+    return f, bells, eyes
+
+
 def lamp(cv):
     """The red lamp: an iron cage, red glass, a gold-white core; a red glow on everything near."""
     lx, ly = LAMP
@@ -307,7 +485,7 @@ def main():
     thumb()
     cv = pix.Canvas()
     background(cv)
-    f, bells, eyes = abbess(cv)
+    f, bells, eyes = abbess_v2(cv)
     lamp(cv)
     painted = cv.rgb.copy()
     water(cv, painted)
