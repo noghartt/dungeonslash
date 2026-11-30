@@ -116,7 +116,8 @@ def textures(raw, review):
                 a=Image.fromarray(np.roll(np.array(a),-4,axis=1)); top=a.crop((0,0,64,33)); lower=a.crop((0,33,64,64))
                 a.paste(top.resize((64,18),Image.Resampling.BOX));a.paste(lower.resize((64,46),Image.Resampling.BOX),(0,18))
             stone=id in ('catacomb_brick','catacomb_brick_base','arch_opening')
-            a=snap(a,1.08 if id=='arch_opening' else 1.24,stone=stone); a.save(root/f'{id}.png'); specs[id]={'file':f'tex/{id}.png'}
+            gain={'arch_opening':1.08,'catacomb_brick':1.06}.get(id,1.24)
+            a=snap(a,gain,stone=stone); a.save(root/f'{id}.png'); specs[id]={'file':f'tex/{id}.png'}
             if id=='skull_niche':
                 # Hue- and value-isolate the actual flame (not wax or orange metal).
                 v=np.array(a); r,g,b=v[...,:3].astype(int).transpose(2,0,1)
@@ -126,7 +127,7 @@ def textures(raw, review):
             for col in range(3):
                 for row in range(3): grid.alpha_composite(a,(col*64,row*64))
             grid.resize((768,768),Image.Resampling.NEAREST).save(review/f'tile-{id}.png')
-            manifest(raw,id,source,{'quadrant':i if source==src else None,'texture':'64x64, 8px wrapped min-cost overlap','gain':1.08 if id=='arch_opening' else 1.24,'palette':'v2 stone/night only' if stone else 'palette-v2'},len(ids) if src==source else 1)
+            manifest(raw,id,source,{'quadrant':i if source==src else None,'texture':'64x64, 8px wrapped min-cost overlap','gain':gain,'palette':'v2 stone/night only' if stone else 'palette-v2'},len(ids) if src==source else 1)
     return specs
 
 
