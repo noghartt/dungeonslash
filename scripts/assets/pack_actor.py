@@ -33,9 +33,10 @@ parameters under "pack" (frame paths relative to "root", the creature's raw fold
   }
 
 Additive options (expansion phase; every default unchanged):
-    "dist": {"1": 2.0},             per-rank authoring distance (size-2 bosses stand at 2.0 at rank 1; the hero's
-                                    summoned ally at 1.15): target height = heightUnits * 343 / dist, written to
-                                    actor.json as ranks.<r>.dist
+    "rankDistances": {"1": 2.0},    per-rank authoring distance (size-2 bosses stand at 2.0 at rank 1); the other ranks
+                                    keep RANK_DIST. Target height = heightUnits * 343 / distance; written to actor.json
+                                    as ranks.<r>.dist (the runtime draws that rank at pxPerUnit = 343 / dist).
+                                    "dist" is accepted as an older spelling of the same option.
     "glow": {..., "hue": [a, b], "hueTol": 0.6}   glow pixels by Oklab hue direction (violet, teal...) instead of
                                     the default warm test; "glows": [cfg, ...] several glow regions, each with its
                                     own box / hue / colours ("glow" alone = one region); "recolor": false (= "preserveColor": true) keeps the
@@ -481,7 +482,8 @@ def cmd_pack(a):
     foot = (P['anchorX'], P['footY'])
     fig_h = P['footY'] - P['headY']
     hu = man['heightUnits']
-    dists = {r: float(P.get('dist', {}).get(str(r), DIST[r])) for r in DIST}
+    rank_dist = P.get('rankDistances', P.get('dist', {}))
+    dists = {r: float(rank_dist.get(str(r), DIST[r])) for r in DIST}
     targets = {r: hu * FOCAL / dists[r] for r in DIST}
     glow_cfg = P.get('glow')
     glow_cfgs = P.get('glows') or ([glow_cfg] if glow_cfg else [])
@@ -679,7 +681,7 @@ def cmd_pack(a):
             spec['emit'] = f'r{r}.emit.png'
         spec.update({'cellW': int(cw), 'cellH': int(ch), 'anchorX': int(grid.AX - x0), 'anchorY': int(grid.AY - y0)})
         if dists[r] != DIST[r]:
-            spec['dist'] = P['dist'][str(r)]      # as the manifest writes it (2 or 2.0)
+            spec['dist'] = rank_dist[str(r)]      # as the manifest writes it (2 or 2.0)
         ranks_json[str(r)] = spec
         review[r] = (sheet, emit_sheet, cw, ch, names, {n: len(v) for n, v in reduced.items()})
         print(f'  rank {r}: figure {targets[r]:.0f} px, grid cell {c:.2f} canvas px, sprite cell {cw}x{ch}, '
