@@ -138,7 +138,7 @@ ember `#e8462a #ff7a36 #ffb35c`, crimson `#9e0f24 #d4182e #ff3a44`). `scripts/as
    * **Values:** in-world assets (textures, props, actors) are ALBEDO-ish: evenly readable form light plus a rim,
      not baked into darkness — the engine's lighting makes the room dark and the light pools (ADR 0036). Screen-space
      assets (view models, backdrops, title/village) carry the full dark value plan of the anchor.
-2. **Clean** (`nix shell nixpkgs#ffmpeg …` to extract frames; python deps via
+2. **Clean** (Python with numpy + pillow + `ppa` is ready at `/tmp/ppa-venv/bin/python` / `/tmp/ppa-venv/bin/ppa` — put `/tmp/ppa-venv/bin` first on PATH; `nix shell nixpkgs#ffmpeg …` to extract frames; python deps via
    `nix shell --impure --expr 'with import <nixpkgs> {}; python3.withPackages (p: [p.numpy p.pillow])'`):
    * `postprocess.py src out1x preview [--chroma] [-w CELL] --palette scripts/assets/palette-v2.hex` — stills
      (needs `ppa` from the uv venv, see the script header);
