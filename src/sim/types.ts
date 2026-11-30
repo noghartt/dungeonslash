@@ -2905,3 +2905,14 @@ export interface Settings {
 }
 
 // --- end assets v2 ---
+
+// --- assets v2: the sound set (ADR 0037) ---------------------------------------------------------------------------
+
+export interface Settings {
+  /**
+   * Which sounds play: `legacy` = the synth made in code (ADR 0003, 0017), `v2` = the generated files of
+   * `assets/v2/audio`, with the synth standing in for every id the pack does not have. Absent = `v2`
+   * (src/app/settings.ts `soundSetOf`). Presentation only: the sim never reads it.
+   */
+  soundSet?: 'legacy' | 'v2';
+}

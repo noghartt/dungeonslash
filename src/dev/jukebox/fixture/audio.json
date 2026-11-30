@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "music": {
+    "battle": { "file": "music/battle.ogg", "loopStart": 2.0, "gain": 0.8 },
+    "title": { "file": "music/title.ogg", "loopStart": 0 }
+  },
+  "sfx": {
+    "hit_flesh": { "files": ["sfx/hit_flesh/1.ogg", "sfx/hit_flesh/2.ogg", "sfx/hit_flesh/3.ogg"], "gain": 1.0 },
+    "ui_click": { "files": ["sfx/ui_click/1.ogg"], "gain": 0.4 },
+    "torch_crackle": { "files": ["sfx/torch_crackle/1.ogg"], "gain": 0.6, "loop": true }
+  }
+}

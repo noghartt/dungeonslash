@@ -443,3 +443,64 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
   image store), starts on its first frame — which is the still — and is freed under the legacy set. Motion that is
   not in the loop is code working ON the palette (a pixel steps along its own ramp, rows of the painting shift by
   whole pixels): `src/render/env/v2/fx.ts`. Gallery: `gallery.html#v2`, entries `scene_*`.
+
+## 6. Audio (ADR 0037; generation `scripts/assets/eleven.py` + `scripts/assets/audio/`, runtime `src/audio`)
+
+Generated music and effects (ElevenLabs), the synth of ADR 0003 / 0017 as the per-id fallback and as the
+`legacy` value of `Settings.soundSet`. Style: OST "8-bit / 16-bit synth gothic" (chip / sample-synth instruments
+playing gothic material, minor modes, loopable, instrumental); SFX "16-bit, PS1-style" (short, crunchy, low-fi;
+no long tails unless the id needs one). Prompts never name artists, bands, songs, composers or games.
+
+```
+assets/v2/audio/
+  audio.json                      the index (below); the runtime loads only what it lists
+  music/<trackId>.ogg             one file per track id; the file loops seamlessly from loopStart to its end
+  sfx/<sfxId>/<n>.ogg             1–3 takes per sfx id (n = 1, 2, 3); the runtime picks one at random per play
+scripts/assets/eleven.py          budget-guarded wrapper + ledger (local/assets-v2/eleven-spend.jsonl)
+scripts/assets/audio/             the pipeline (prompt manifest, convert, loop, loudness, review page builder)
+scripts/assets/manifests/audio/<music|sfx>/<id>.json   provenance: prompts, model, seed, request ids, credits, takes, date
+local/assets-v2/audio/            NOT committed: raw mp3 downloads, rejected takes, review pages
+```
+
+Ids are those of `src/data/ids.ts` (`MUSIC_TRACKS`, `SFX_IDS`). `audio.json`:
+
+```json
+{
+  "version": 1,
+  "music": {
+    "battle": { "file": "music/battle.ogg", "loopStart": 4.21, "gain": 0.8 }
+  },
+  "sfx": {
+    "hit_flesh": { "files": ["sfx/hit_flesh/1.ogg", "sfx/hit_flesh/2.ogg"], "gain": 1.0 },
+    "torch_crackle": { "files": ["sfx/torch_crackle/1.ogg"], "gain": 0.6, "loop": true }
+  }
+}
+```
+
+* Paths are relative to `assets/v2/audio/`. `gain` default 1 (clamped 0..4); `loop` default false (SFX only;
+  informational — `audio.sfx` plays one pass); `loopStart` seconds, default 0 (a value at or past the end is 0).
+* Encoding: Ogg Opus; music stereo 48 kHz 112 kb/s, SFX mono 48 kHz 64 kb/s (stereo only if the id needs it).
+* Music: the file plays from 0, then loops `[loopStart, end]` (`AudioBufferSourceNode.loopStart`,
+  `loopEnd = buffer.duration`); the end must flow into `loopStart` (cut on a bar line, crossfade baked in). Opus
+  has encoder pre-skip: measure seams on the DECODED ogg. Loudness −16 LUFS integrated (±1), true peak ≤ −1 dBTP.
+* SFX: peak normalized to −1 dBFS, then the index's `gain` balances ids against each other (the synth's tiers for
+  reference: UI ≈ 0.31 peak, hover 0.2, material foley 0.65, combat / gore 0.95, before the master compressor).
+  Leading silence < 5 ms.
+* Missing ids are fine: every id not in the index (or whose files fail) plays the synth.
+
+How the runtime reads it (`src/audio/pack.ts`, `bank.ts`, `index.ts`):
+
+* **Discovery**: Vite globs `/assets/v2/audio/audio.json` (as text) and `/assets/v2/audio/**/*.ogg` (as URLs,
+  emitted hashed into `dist/assets`). An index entry whose file is not in the pack is dropped with a problem, so
+  commit the files and the index together; so is a number out of range (clamped). Problems:
+  `__ds.audio().engine.pack.problems` (the shipped pack must have none: `pack.test.ts`), and in the jukebox. The
+  build never inlines an `.ogg` into the JS (`assetsInlineLimit` in `vite.config.ts`), however short.
+* **Loading**: nothing before `init()` (but a requested track's bytes) and nothing under the legacy set; effects
+  decode in the background after `init()`; a track decodes on first play, with a 1.5 s grace before that play
+  falls back to the synth; three decoded tracks stay resident (one on a coarse-pointer device). A browser that
+  cannot decode Ogg Opus (some Safari / iOS versions; probed once with an embedded 170-byte clip) plays the synth
+  under either set and fetches nothing.
+* **Listen**: `nix develop -c pnpm build && pnpm preview`, open `/jukebox.html` — the ◆ marks ids with files, the
+  Synth / v2 switch flips the plates, section 04 plays every take and loop seam and collects keep / reject
+  verdicts as JSON. `/jukebox.html?pack=fixture` is the test fixture, not the pack (local builds only: the
+  `DS_DEPLOY=1` build leaves it out).
