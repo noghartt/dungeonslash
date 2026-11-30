@@ -42,7 +42,10 @@ const { values } = parseCli(
   'Usage: trailer.mjs [--cut short|full] [--shots id,…] [--only video|stills] [--no-mux]',
 );
 
-if (values.cut === 'full') {
+if (values.cut === 'walkthrough') {
+  const { runWalkthrough } = await import('./lib/trailer-walkthrough.mjs');
+  process.exitCode = await runWalkthrough(values);
+} else if (values.cut === 'full') {
   const { runFullCut } = await import('./lib/trailer-full.mjs');
   process.exitCode = await runFullCut(values);
 } else if (values.cut === 'social') {
