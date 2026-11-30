@@ -913,12 +913,20 @@ export function villageLayout(): { buildings: readonly VillageBuilding[] } {
     if (!layout) v2Layouts.set(v2, (layout = { buildings: v2.buildings.map((b) => ({ ...b, name: NAMES[b.id] })) }));
     return layout;
   }
-  return { buildings: art().buildings };
+  return villageLayoutLegacy();
 }
 
-/** The procedural village's buildings, whatever the art set (the gallery's `env` group). */
+let legacyLayout: { art: VillageArt; layout: { buildings: readonly VillageBuilding[] } } | undefined;
+
+/**
+ * The procedural village's buildings, whatever the art set (the gallery's `env` group). The SAME object on every
+ * call while the procedural art is: the village scene and the adapter's `rects` compare layouts by identity (a
+ * fresh wrapper per call read as "the layout changed" every frame and redrew the village at the display rate).
+ */
 export function villageLayoutLegacy(): { buildings: readonly VillageBuilding[] } {
-  return { buildings: art().buildings };
+  const a = art();
+  if (legacyLayout?.art !== a) legacyLayout = { art: a, layout: { buildings: a.buildings } };
+  return legacyLayout.layout;
 }
 
 /** The building under a screen point (per-pixel: what is drawn in front wins), or null. */
