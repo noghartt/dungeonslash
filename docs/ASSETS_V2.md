@@ -145,8 +145,14 @@ Working example: `skeleton_soldier` (idle, hit and the strike frames of the atta
 * Optional (additive): `deckLift: false` — the frames are composed for the whole frame with the battle HUD deck
   over their bottom (sleeves run on under it), so a fight does not lift them onto the deck's top edge;
   `lights[].track: { <clip>: [[x, y], …] }` — the light's point per frame of a clip (the flame moves with the
-  lantern); `clips.<id>.hold: true` — a one-shot whose last frame stays (`raise_light`). See
+  lantern); `clips.<id>.hold: true` — a one-shot whose last frame stays (`raise_light`);
+  `clips.<id>.mirrored: true | [frame, …]` — frames painted for the other hand and flipped (the right bare hand):
+  the runtime turns their light (`scenes/fp/v2-view-art.ts relightMirrored`). See
   `assets/v2/viewmodels/README.md`.
+* Strike smears: paint them in the packer's steel smear steps (`SMEAR_COLORS`, emissive, behind the blade) as
+  before; the runtime redraws a strike row's smear by the weapon's class — blade frost, axe a heavy warm crescent,
+  blunt a dull broken whoosh, pole a narrow streak, dagger a thin flick, firearm a star of ember rays around the
+  painted muzzle flash (`v2StrikeStyle`).
 
 ### 2.4 FX (`fx/<id>/fx.json`)
 
@@ -290,6 +296,9 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
   (never half v2, never an exception in a frame; `__ds.art().problems` says why): a texture that is not 64 wide
   and n·64 tall — exactly 64×64 for floors and ceilings; an actor rank, view model or prop sheet too small for a
   clip row or its frames; an effect sheet too small for its frame count.
+* **Painted figures keep their value plan.** Actors (`baked` grade ≥ 2) are relit by STEPS, not by luminance:
+  every step of a ramp moves as far as the ramp's middle step does under that light, so painted folds stay apart,
+  and a coloured light (the Cathedral's red) never recolours their materials (`fp/core paintedRelightTable`).
 * **Actors.** A rank without a (whole) sheet is the legacy billboard in everything — sprite, clip timings, height
   and anchors together (ship all four). Cels are trimmed
   to their ink, so empty margin costs nothing; keep `anchorX/anchorY` constant across frames. The figure must be

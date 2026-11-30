@@ -247,3 +247,14 @@ What the slice left open (above: "the next pass, on the hooks above") is built. 
   walking into a room at light ≤ 50, the light sinking into a darker band, a search or inspection check, a fight
   beginning in the dark — up at the clip's pace, held, lowered by playing it backwards, the same under both sets.
 
+
+## Amendment: painted figures are relit by steps (expansion review)
+
+The softened relight above still multiplied a pixel's luminance and took the nearest step of its ramp. On the
+large rank-1 figures of the expansion (the Bone Warden at 268 px) that merged neighbouring steps into a flat
+sepia, and the Cathedral's blood-red light recoloured a cultist's skin, rope and blade onto the robe's red. So
+for the actors (`baked` grade ≥ 2) the eased level now moves every step of a ramp by the SAME number of steps —
+as many as the ramp's middle step moves under that light — and the light's hue class never changes their ramp
+(`fp/core paintedRelightTable`). Props (grade 1) and everything procedural are relit as before; a legacy frame is
+the same picture. The light still dims and lifts them, and the room, the gore and the figure's own glow carry the
+colour of a coloured light.
