@@ -80,6 +80,16 @@ describe('v2 pack JSON (docs/ASSETS_V2.md §2)', () => {
       expect(r.value.lights).toEqual([{ frame: 'all', x: 0.05, y: 0.15, color: [1, 179 / 255, 92 / 255], radius: 1.2, flicker: 0.3 }]);
     });
 
+    it('reads the distance a rank is authored for (a boss nearer than its rank); a bad one is ignored', () => {
+      const has = files(`${dir}/r1.png`, `${dir}/r2.png`);
+      const r = parseActor({ ...ACTOR_JSON, ranks: { '1': { ...ACTOR_JSON.ranks['1'], dist: 2 }, '2': { ...ACTOR_JSON.ranks['2'], dist: 'far' } } }, dir, has);
+      expect(r.ok && r.value.ranks[0]!.dist).toBe(2);
+      expect(r.ok && r.value.ranks[1]!.dist).toBeUndefined();
+      expect(r.ok && r.warnings.join('\n')).toMatch(/rank 2: bad dist/);
+      const plain = parseActor(ACTOR_JSON, dir, has);
+      expect(plain.ok && plain.value.ranks[0]!.dist).toBeUndefined();
+    });
+
     it('picks up a sibling .emit.png the JSON did not name', () => {
       const json = { ...ACTOR_JSON, ranks: { '2': ACTOR_JSON.ranks['2'] } };
       const r = parseActor(json, dir, files(`${dir}/r2.png`, `${dir}/r2.emit.png`));

@@ -147,6 +147,13 @@ export function parseActor(raw: unknown, dir: string, has: HasFile): Parsed<V2Ac
       continue;
     }
     const sheet: V2RankSheet = { file: path, cellW, cellH, anchorX: Math.round(anchorX), anchorY: Math.round(anchorY) };
+    // optional: the distance the sheet is authored for (a boss nearer or farther than its rank); a bad value is
+    // ignored with a warning (the rank's own distance is used)
+    if (rr['dist'] !== undefined) {
+      const dist = num(rr['dist']);
+      if (dist !== undefined && dist >= 0.5 && dist <= 12) sheet.dist = dist;
+      else warnings.push(`rank ${r + 1}: bad dist (the rank's distance is used)`);
+    }
     const emit = emitOf(dir, file, rr['emit'], has, warnings);
     if (emit) sheet.emit = emit;
     ranks[r] = sheet;

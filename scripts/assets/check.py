@@ -71,7 +71,8 @@ def main():
                         errs.append(f'{j}: conflicting frame counts for {path}')
         if os.path.basename(j) == 'actor.json':
             for r, spec in d.get('ranks', {}).items():
-                want = d.get('heightUnits', 0.85) * FOCAL / DIST[r]
+                # a rank may be authored for its own distance (`dist`: a size-2 boss stands at 2.0 at rank 1)
+                want = d.get('heightUnits', 0.85) * FOCAL / spec.get('dist', DIST[r])
                 if spec['anchorY'] > spec['cellH'] or spec['anchorX'] > spec['cellW']:
                     errs.append(f'{j}: rank {r} anchor outside the cell')
                 if spec['cellH'] < want * 0.8:
