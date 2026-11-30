@@ -73,9 +73,10 @@ Scenes still talk only to `src/render/scenes/fp`; each adapter asks the pack fir
 | `warmup.ts` | the asynchronous pack step first, then the same steps as before (they warm whatever art is shown) | — |
 
 Cut cels, resampled props and painted wounds are cached like the procedural cels: a composed frame pays a map
-lookup. Measured in headless Chrome (M4 Pro, `__dsBattle.bench`, four actors, warmed, the same fights under both
-sets): 9.5 and 11.6 ms per composed frame with v2 against 8.9 and 11.7 ms legacy — staging the v2 actors costs
-0.06 ms a frame; what differs is the renderer core, by the lights the pack's props and actors add.
+lookup. Measured in headless Chrome (M4 Pro, `__dsBattle.bench`, warmed, the same fight in the same moment under
+both sets — skeleton soldier, ghoul, archer and a second soldier of the pack in the pack's Ossuary): **8.8 ms** per
+composed frame with v2 against **8.9 ms** legacy; staging the four v2 actors costs 0.04 ms. (`BattlePerf.core` now
+gives the renderer's own split of a frame, for the next time this is asked.)
 
 ### The palette extension
 

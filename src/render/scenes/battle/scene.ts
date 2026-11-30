@@ -134,6 +134,8 @@ export interface BattlePerf {
   particles: number;
   /** mean ms per composed frame by stage: place staging, gore + effects, enemy billboards, hands + numbers + screen passes, the renderer core, canvas */
   phases: { room: number; back: number; actors: number; front: number; light: number; put: number };
+  /** the renderer core's own split of the LAST composed frame (ms) and what it drew: where `phases.light` goes */
+  core?: { world: number; sprites: number; light: number; compose: number; lights: number; spritesDrawn: number };
 }
 
 export class BattleScene implements Scene, Stage {
@@ -1186,6 +1188,7 @@ export class BattleScene implements Scene, Stage {
     const n = sorted.length;
     const sum = sorted.reduce((s, v) => s + v, 0);
     const per = (i: number): number => this.phaseMs[i]! / Math.max(1, this.phaseFrames);
+    const core = gameFrame().stats;
     return {
       frames: n,
       meanMs: n ? sum / n : 0,
@@ -1195,6 +1198,7 @@ export class BattleScene implements Scene, Stage {
       actors: this.actors.size,
       particles: this.effects.count,
       phases: { room: per(0), back: per(1), actors: per(2), front: per(3), light: per(4), put: per(5) },
+      ...(core ? { core: { world: core.msWorld, sprites: core.msSprites, light: core.msLight, compose: core.msCompose, lights: core.lightsUsed, spritesDrawn: core.spritesDrawn } } : {}),
     };
   }
 
