@@ -12,6 +12,7 @@ assets/v2/                      shipped, committed, small (true 1x pixel art on 
     actor.json                  see §2.1
     r1.png r2.png r3.png r4.png sheets per battle rank (rank 1 nearest)
     r1.emit.png …               optional emissive masks (same size; any opaque pixel = unlit / glowing)
+    r1.parts.png …              optional body-part masks (same size; a part colour per pixel: limb loss, §2.1)
   env/<dungeonId>/              textures and props per dungeon (ossuary, crimson_cathedral, drowned_abbey)
     env.json                    see §2.2
     tex/<textureId>.png         64×64 (walls may be 64×128), tiling; legacy ids (OSSUARY_TEXTURE_IDS…) override legacy
@@ -59,9 +60,39 @@ ember `#e8462a #ff7a36 #ffb35c`, crimson `#9e0f24 #d4182e #ff3a44`). `scripts/as
 * Clips: `idle` (loop) and `attack` are required; `hit`, `dying`, `cast`, `block`, `dodge` optional. Missing clips
   fall back inside v2 (`cast`→`attack`, `block`/`dodge`→`idle`, `hit`→ idle frame 0 with a flinch offset,
   `dead` = last `dying` frame); a creature with no `actor.json` uses its legacy billboard.
-* Wounds: the runtime overlays blood (decals, drips) from the sim's wound state and keeps legacy gibs for severed
-  parts; optional extra rows `idle_wounded`, `dying_headless` may be added later.
+* Wounds: the runtime overlays blood (decals, drips) from the sim's wound state; optional extra rows
+  `idle_wounded`, `dying_headless` may be added later.
 * `lights` (optional) are glows the actor carries (eye glow, a lantern): unit offsets from the anchor.
+
+**Limb loss: body-part masks (`rN.parts.png`, optional, additive).** Beside a rank's sheet lies a mask of the same
+size: every opaque pixel says which body part the sheet's pixel under it belongs to, by colour (palette colours;
+pixels left clear are the trunk, which is never cut):
+
+| part (sim id) | colour | | part | colour |
+|---|---|---|---|---|
+| `head` | `#ff3a44` | | `tail` | `#874f96` |
+| `armL` (also `foreL`) | `#5d8fc0` | | `wingL` / `wingR` | `#eba52e` / `#f8cf58` |
+| `armR` (also `foreR`) | `#9cc4e4` | | `extraHead` / `maw` | `#e8462a` / `#ff7a36` |
+| `legL` (also `hindL`) | `#52652c` | | `extraArmL` / `extraArmR` | `#337066` / `#7cbfa0` |
+| `legR` (also `hindR`) | `#9da347` | | `tentacle` | `#ab72b4` |
+
+LEFT AND RIGHT ARE THE CREATURE'S OWN: facing the viewer, its left arm is on the viewer's right. What an arm holds
+(a sword, a shield) is marked as that arm. The mask is found by its name beside the sheet (like `.emit.png`), or
+named per rank (`"parts": "r1.parts.png"`); the legend lives in `src/render/v2/types.ts` (`V2_PART_COLORS`).
+
+With a mask, a part the sim severs is **cut out of every cel that marks it**, the stump is painted along the cut,
+and the part flies off as a gib made of the figure's own pixels (the part as it stands in idle frame 0). Cutting
+happens at every gore setting (a missing sword arm is information); how wet the cut looks follows the setting. A
+cel the mask leaves unmarked (a pose the tool could not read, a body on the floor) is shown uncut with the painted
+stump of before; a rank without a mask keeps the legacy gib.
+
+Make the masks with `python scripts/assets/part_masks.py assets/v2/actors/<id> --review out.png` — a silhouette
+heuristic per cell (trunk axis tracked up from the feet, the head above the neck, the legs below the skirts, the
+rest flooded from both flanks as the arms), tuned by a few numbers in the actor's manifest (`"parts": { neck,
+hip, legTop, trunk, clips, skip … }`, see the script's header). LOOK at the review sheet: it cannot know that a
+shield held across the hip belongs to the arm, and it misreads wind-up frames where an arm crosses the head —
+leave such frames unmarked (`skip`) or repaint them by hand (the mask is a plain PNG; only the colours matter).
+Working example: `skeleton_soldier` (idle, hit and the strike frames of the attack).
 
 ### 2.2 env.json
 
@@ -79,7 +110,13 @@ ember `#e8462a #ff7a36 #ffb35c`, crimson `#9e0f24 #d4182e #ff3a44`). `scripts/as
 ```
 
 * Textures: 64 texels per cell; walls tile horizontally, floors and ceilings both ways (verify seams with
-  `scripts/assets/check.py --tile`). Animated textures (water) may have `frames` laid out in a row.
+  `scripts/assets/check.py --tile`). **Animated textures** (water, a flame in a niche): `"frames": n, "fps": f`
+  with the frames laid out in a row (the PNG is `n × 64` wide; frame 0 is the still; the `.emit.png` is laid out
+  the same way) — the runtime plays them by time, each tile at its own fps. A texture's emissive pixels glow: the
+  engine adds a small halo of their colour on the stone around them. A flame painted in a tile can be made to
+  flicker in code: `python scripts/assets/animate_tex.py flame assets/v2/env/<dungeon> <textureId> [--frames 4]
+  [--fps 6]` (it leans and shortens the emissive pixels row by row and writes the sheets and `env.json`; working
+  example: the Ossuary's `skull_niche`). `check.py` accepts a texture `frames × 64` wide when `env.json` says so.
 * Props: authored at `pxPerUnit` (128 px per world unit), resampled nearest-neighbour by the runtime; the size in
   world units comes from `PROP_INFO` of the legacy prop with the same id (or `w`/`h` in env.json for new props).
   Light `kind` uses the legacy light kinds (`candle`, `torch`, …) so flicker and the light meter keep working.
@@ -113,8 +150,22 @@ ember `#e8462a #ff7a36 #ffb35c`, crimson `#9e0f24 #d4182e #ff3a44`). `scripts/as
 
 * `space`: `world` (at a point, scaled by distance like a billboard, `pxPerUnit` given), `screen` (screen-space
   overlays: border vignettes, Death's Door frame, low-HP pulse). `blend`: `normal` or `add` (glows, fire, holy).
-* Effects can also be code (the runtime's v2 FX layer: glow sprites, god rays, light pools, border pulses) — the
-  pack is for what reads better drawn (blood bursts, gore chunks, sparks, smoke, spell bursts).
+* Optional (additive):
+  * `"scale": 2` (screen sheets, integer 1..4) — the sheet is authored at 1/scale of the frame and drawn that many
+    times larger, nearest-neighbour: every border of the pack is 320×180 with `"scale": 2` (the game's 2 px
+    cluster; a quarter of the memory of a 640×360 sheet);
+  * `"ground": true` (world sheets) — the sheet stands on the floor under the point it plays at (a seal, bones
+    climbing out of the floor): anchor it at its floor point;
+  * `"over": true`, `"gore": true|false`, `"loop"` as before.
+* `replaces` names what the sheet plays for (§5): a legacy effect id (`slash`, `pyre`, `bleed`…), and
+  `flight:<spell>` (the carrier of a spell crossing the hall; a looping sheet), `cast:<spell>` (the sign gathering
+  in the hand; absent: the flight sheet, growing), `death:<creature tag>` (what a kind of creature leaves),
+  `screen:<role>` (a role of the screen pass).
+* Effects can also be code (the runtime's light passes: god rays, the glare of flames; border creep) — the pack is
+  for what reads better drawn (blood bursts, sparks, smoke, spell bursts, borders).
+* The whole fx layer is covered (a unit test fails when an effect id, a spell's flight, a creature tag's death or a
+  hero status loses its sheet): `python scripts/assets/pack_fx.py [--only ids] [--review dir]` paints every sheet
+  and its manifest; it refuses a border that reaches into the middle of the view.
 
 ## 3. Pipeline
 
@@ -152,7 +203,8 @@ ember `#e8462a #ff7a36 #ffb35c`, crimson `#9e0f24 #d4182e #ff3a44`). `scripts/as
    * normalise every frame by its bbox to a fixed foot anchor (no size drift), retime attacks (hold anticipation,
      2–3 fast strike frames, longer recovery), pick 6–10 frames per clip.
 3. **Pack**: one packer per class (`scripts/assets/pack_actor.py`, `pack_env.py`, `pack_viewmodel.py`, `pack_fx.py`, owned by the worker of that class) assembles frames into the sheets and JSON of §2 and writes the emissive masks
-   (auto: flame / glass / eye hues above a luminance threshold, then hand-checked).
+   (auto: flame / glass / eye hues above a luminance threshold, then hand-checked). After an actor is packed,
+   `scripts/assets/part_masks.py` writes its body-part masks (§2.1, limb loss).
 4. **Check**: `scripts/assets/check.py assets/v2` (palette, binary alpha, sizes per rank, anchors inside cells,
    tiling seams); then in-engine: `nix develop -c pnpm build && nix develop -c pnpm smoke '<routes>'` with the v2
    setting, and the gallery's v2 group.
@@ -228,17 +280,55 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
 * **FX.** `replaces` lists legacy effect ids (`FxId`: keys of `EFFECTS` in `src/render/fp/fx/combat`, e.g. `slash`,
   `pierce`, `blunt`, `pyre`, `bleed`, `burn`): the sheet plays where that effect lands, at its natural size
   (`pxPerUnit`), instead of the procedural billboards and points — or over them with `"over": true`; the procedural
-  effect's lights are kept. A spell (its sign gathering in the hand, its carrier crossing the hall) and a flying
-  effect keep their procedural flight; from the moment they land the sheet IS the impact (the procedural one is
-  not drawn under it, nor after it). `add` / `emissive` sheets are unlit, halo, and cast a brief light of their own colour.
-  `"gore": true` (default for ids containing `blood` / `gore`): never played with the gore setting off — the
-  procedural layer then plays a wet blow's dry self (`slash` / `pierce` / `bite` → `blunt`) and the sheet that
-  replaces THAT is shown. At full gore `blood_burst` (found by id) plays under the dry spark of a wet blow
-  (`hit_slash`, `hit_pierce`), which would otherwise have lost its spray with the procedural billboards.
-  `replaces` is indexed by space and id: one legacy id may have a world sheet and a screen sheet (`bleed` = the
-  blood aura on a creature and the border on the hero's view); within one space an id is claimed once (tested).
-  Sheets that replace nothing (`torch_flame`, `ember_drift`, `smoke_puff`) are found by id (`v2FxDef` / `v2FxCel`)
-  and are not placed by the runtime yet.
-  Screen-space sheets (`"space": "screen"`, 640×360 or centred by anchor) take a role by id or by `screen:<role>`
-  in `replaces`: `vignette`, `darkness` (light ≤ 25), `madness` (stress ≥ 100 or afflicted), `low_hp` (< 35 % HP),
-  `deaths_door`, `hurt`, `heal`.
+  effect's lights are kept. `add` / `emissive` sheets are unlit, halo, and cast a brief light of their own colour.
+  * *What travels.* A spell is the pack's from the hand to the impact: `flight:<spell>` is its carrier (a looping
+    sheet riding the procedural path, with the procedural trail of motes and light), `cast:<spell>` the sign
+    gathering in the hand (absent: the flight sheet, growing); from the moment it lands the impact sheet IS the
+    impact. A carrier near the eye is drawn at most 2 screen pixels per sheet pixel.
+  * *Variants by kind.* `death:<tag>` (`undead`, `beast`, `human`, `cultist`, `vampire`, `eldritch`, `swarm`,
+    `aquatic`): the first tag of the creature the pack has a sheet for, else the plain `death` sheet. The
+    figure's own dissolve (its pixels coming apart) is always kept; the sheet plays with it, scaled to the body
+    (author it for a 0.85-unit figure, anchored at the floor point).
+  * *Gore.* `"gore": true` (default for ids containing `blood` / `gore`): never played with the gore setting off —
+    the procedural layer then plays a wet blow's dry self (`slash` / `pierce` / `bite` → `blunt`) and the sheet that
+    replaces THAT is shown; a bloody `death:<tag>` is passed over for the next tag or the plain sheet. At full gore
+    `blood_burst` (found by id) plays under the dry spark of a wet blow, and where a spell of blood lands.
+  * `replaces` is indexed by space and id: one legacy id may have a world sheet and a screen sheet (`bleed` = the
+    blood aura on a creature and the border on the hero's view); within one space an id is claimed once (tested).
+* **The hero's own side (screen space).** Statuses the hero bears (`bleed`, `blight`, `burn`, `frostbite`,
+  `shocked`, `regen`, `hallowed`…) and the one-shots of their own body (`heal`, `block`, `parry`, `potion`, a spell
+  cast on oneself) play the SCREEN sheet that replaces the id. Screen sheets take a role by id or by
+  `screen:<role>`: `vignette`, `darkness` (light ≤ 25), `madness` (stress ≥ 100 or afflicted), `low_hp` (< 35 % HP),
+  `deaths_door`, `hurt`, `heal`, `trap` (a trap sprung in a room).
+  * *Fitted to the view.* A frame-sized sheet is fitted to what the player sees — in a fight between the top strip
+    and the deck: its top half hangs from the view's top, its bottom half stands on the view's bottom (not
+    rescaled). Author one-shots that belong near the hands in the LOWER half of the sheet.
+  * *Creeping.* A looping border is thinned from the inside by its state (`v2ScreenStrength`): a state that has
+    just begun is a thin frame, at its worst the whole sheet. So paint the border for the worst case, strong at
+    the rim, and keep the middle of the sheet empty (`pack_fx.py` checks x 72..248, y 46..134 of 320×180).
+  * *`add` sheets are light:* a pixel shows where it is brighter than the frame under it and never darkens one.
+  * *Layered, not replacing:* the borders lie OVER the procedural mind passes (which grade the whole picture: the
+    pool of the hero's light, grain, the drained colour of stress). Only the two plain edge pulses are replaced:
+    a `hurt` / `heal` sheet stands in for the procedural pulse of a blow taken / a heal received.
+* **The air of a room (ambience; `src/render/scenes/fp/v2-ambient.ts`).** Staged for every v2 place from what the
+  stage knows — nothing to author per room:
+  * *Shafts of light* through the openings of the map, as a light pass (`v2/lighting.ts shaftPass`): a ceiling
+    tile whose id contains `oculus` / `grate`, a cell open to the sky, a wall tile whose id contains `window` (with
+    an emissive mask) or `grille`. Painted tiles keep the legacy id, so a new texture of a window gets its shaft
+    for free. The Ossuary and the Abbey also let the night in through cracks of the vault (seeded per room). The
+    shaft lights what is seen through it, stipples the lit air, puts a pool on the floor and a few motes in it;
+    its colour is the dungeon's outer light (moon / blood / ghost). In a room where a fight is staged the light
+    falls short of the lane the fan stands in.
+  * *Glare:* every flame that burns on the stage (`Stage.fires`: torches, candles, braziers, the camp fire, v2
+    fixtures by their `lights`) lifts what lies around it on screen (`glarePass`).
+  * *Sheets found by id:* `ember_drift` and `smoke_puff` over torches, braziers and camp fires; `torch_flame` as
+    the flame of a legacy fixture the pack has no prop for; `dust_motes` in the nearest shaft; `water_drip` in
+    the Drowned Abbey.
+* **`raise_light`.** The hands' clip (procedural, and the lantern's row with `hold`) is played when the hero looks
+  into the dark: on walking into a room at light ≤ 50, when the light sinks into a darker band, on a search /
+  inspection check (perception, search power, trap sense), and as a fight begins in the dark — raised at the
+  clip's pace, held, lowered by playing it backwards.
+* **Tools for stills.** In a paused fight: `__dsBattle.playFx({ id, on: 1..4 | 'hero', spell?, aura?, status?,
+  tags?, agoMs? })`, `clearFx()`, `fxDrawn()` (what was drawn by sheets / by the procedural layer, and the screen
+  roles with their reach); in a room: `__dsRoom.ambient()`, `__dsRoom.hands()`. The e2e scenarios `v2-fx`,
+  `v2-rooms`, `v2-screen-borders`, `v2-limbs` and `raise-light` leave stills of all of it in `artifacts/e2e/`.

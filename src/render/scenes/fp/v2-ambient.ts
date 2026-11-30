@@ -61,7 +61,7 @@ export const V2_AMBIENT = {
    * was built): how far ahead of the eye they may fall, how far to the side (outside the lane a fight stands in),
    * widths, light, and the radius of the pool where it lands
    */
-  crack: { ahead: [2.5, 4.9], side: [1.1, 1.34], lean: 0.42, r0: 0.08, r1: 0.3, strength: 0.85, rays: 2, pool: 0.6, density: 0.55 },
+  crack: { ahead: [2.5, 4.9], side: [1.22, 1.4], lean: 0.36, r0: 0.08, r1: 0.26, strength: 0.85, rays: 2, pool: 0.6, density: 0.55 },
   /** glare per kind of fire: radius (world units) and light at the flame */
   glare: { torch: [0.5, 0.85], brazier: [0.55, 0.85], campfire: [0.62, 0.9], candle: [0.26, 0.6] } as Record<StageFire['kind'], readonly [number, number]>,
   /** most shafts / glares staged in one frame (the nearest are kept) */

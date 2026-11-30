@@ -121,7 +121,7 @@ so the coordinator can reconcile merges. Never rename or delete shared types or 
 | `assets/v2/actors/`, `scripts/assets/pack_actor.py`, `scripts/assets/manifests/actors/` | assets-v2 enemies |
 | `assets/v2/env/`, `assets/v2/backdrops/`, `scripts/assets/pack_env.py`, `scripts/assets/manifests/env/` | assets-v2 env |
 | `assets/v2/viewmodels/`, `scripts/assets/pack_viewmodel.py`, `scripts/assets/manifests/viewmodels/` | assets-v2 view models |
-| `assets/v2/fx/`, `scripts/assets/pack_fx.py`, `scripts/assets/manifests/fx/` | assets-v2 fx |
+| `assets/v2/fx/`, `scripts/assets/pack_fx.py`, `scripts/assets/part_masks.py` (body-part masks of actors: limb loss), `scripts/assets/animate_tex.py` (flicker frames of a tile's flame), `scripts/assets/manifests/fx/`, `src/render/scenes/fp/{effects,common,v2-wounds,v2-ambient}.ts`, `src/render/v2/lighting.ts` | assets-v2 fx |
 | `docs/ASSETS_V2.md`, `scripts/assets/{fal,check,postprocess,video2sprite}.py`, `scripts/assets/style.md`, `palette-v2.hex` | coordinator |
 
 Package dependencies are added only by the coordinator (ask in your answer); prefer writing small utilities.

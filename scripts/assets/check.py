@@ -26,6 +26,19 @@ def check_png(p, errs):
     return a
 
 
+def tex_frames(p):
+    """Frames of a texture file as its dungeon's env.json declares them (1: a still, or not declared)."""
+    env = os.path.join(os.path.dirname(os.path.dirname(p)), 'env.json')
+    rel = 'tex/' + os.path.basename(p)
+    try:
+        for t in json.load(open(env)).get('textures', {}).values():
+            if t.get('file') == rel or t.get('emit') == rel or t.get('file', '').replace('.png', '.emit.png') == rel:
+                return max(1, int(t.get('frames', 1)))
+    except Exception:
+        pass
+    return 1
+
+
 def seam(a):
     rgb = a[..., :3].astype(int)
     h = np.abs(rgb[:, 0] - rgb[:, -1]).mean()
@@ -44,8 +57,11 @@ def main():
         if tile and '/tex/' in p:
             h, v, inner = seam(a)
             print(f'{p}: seam h {h:.1f} v {v:.1f} (inner step {inner:.1f})')
+        # a texture is 64 wide; an ANIMATED one (env.json `frames`: n) is its n frames in a row, n * 64 wide
         if '/tex/' in p and a.shape[1] != 64:
-            errs.append(f'{p}: texture width {a.shape[1]} != 64')
+            frames = tex_frames(p)
+            if a.shape[1] != 64 * frames:
+                errs.append(f'{p}: texture width {a.shape[1]} != 64' + (f' x {frames} frames' if frames > 1 else ''))
     for j in sorted(glob.glob(f'{root}/**/*.json', recursive=True)):
         try:
             d = json.load(open(j))

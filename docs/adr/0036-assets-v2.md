@@ -183,15 +183,65 @@ it moves by itself. A unit test parses whatever is committed under `assets/v2` a
   either drawn twice or falls back, and a fallback next to painted art is visible. The slice lives with that; the
   gallery's `v2` group and `__ds.art()` show what is covered.
 * The repository now holds binary art. It stays small because the pack is true 1× pixel art; raw material stays out.
-* A v2 creature cannot lose a limb on screen: the sheet has no such frame. The stump is painted and the limb flies
-  as a legacy gib, which is a different drawing. `idle_wounded` / `dying_headless` rows are the planned answer.
+* A v2 creature loses a limb on screen only where its rank has a body-part mask (amendment below); without one
+  the stump is painted and the limb flies as a legacy gib, which is a different drawing. `idle_wounded` /
+  `dying_headless` rows remain the answer for poses no mask can cut (a body on the floor).
 * Clip timings differ between the sets, so recorded trailers and timing-sensitive tools must pin the set
   (`?art=`). The sim's determinism is untouched.
 * The procedural hands are still rendered under v2 hands (their lights, release point and camera part are used),
   so warming them costs what it did; and a coated or enchanted blade's glow is a light without its painted blade
   on the v2 sword.
-* Animated textures (water) are parsed but shown as their first frame; texture emissives do not halo yet; the
-  screen roles are laid over the procedural mind passes rather than replacing them. These, god rays and auras are
-  the next pass, on the hooks above.
+* (Resolved by the amendment below: animated textures play, texture emissives halo, the screen roles and the
+  procedural mind passes have their decided relation, god rays and glare are built on the hooks above.)
 * `aged()` darkening does not apply to painted tiles: their values in the room are the asset's own, to be judged in
   engine (`pnpm smoke` with `?art=v2`), not in the sheet.
+
+## Amendment: the effects and lighting polish pass (expansion phase)
+
+What the slice left open (above: "the next pass, on the hooks above") is built. Contract details are in
+`docs/ASSETS_V2.md` §2 and §5; the decisions:
+
+* **The pack covers the whole fx layer, and a test keeps it so.** Every `FxId` has a world sheet; every spell a
+  carrier (`flight:<spell>`, the sign in the hand is the same sheet growing unless a `cast:<spell>` sheet says
+  otherwise); every creature tag a death (`death:<tag>`, played WITH the figure's own dissolve, never instead of
+  it); every status the hero can bear and every one-shot of their own body a screen sheet. Variants and carriers
+  are more `replaces` keys, not new fields: the pack stays discovered, nothing in the code names a sheet.
+* **Screen borders are layered over the mind passes, not instead of them.** The procedural passes grade the whole
+  picture and carry what the player reads (the pool of the light, grain, apparitions); a border is the frame
+  around it. To be strong without hiding the fight a border is (1) fitted to the visible view — in a fight between
+  the top strip and the deck — by hanging its halves from the view's edges, (2) thinned FROM THE INSIDE by its
+  state (`fade: 'creep'`: a chamfer depth per cel; the rim stays solid), and (3) painted with an empty middle,
+  which the packer asserts. Only the plain `hurt` / `heal` edge pulses are replaced by sheets. Screen sheets are
+  authored at 320×180 with `"scale": 2`: the same pixels at a quarter of the memory. `add` screen sheets are a
+  lighten blend (a pixel shows where it is brighter than the frame): relighting the frame by a sheet, as before,
+  showed nothing on a dark room.
+* **Light you can see is a light pass that may write the G-buffer.** A shaft of light adds to the light buffer
+  (what is seen through it is lit, a body standing in it too, and its pool lies on the floor) AND stipples the
+  lit air: unlit pixels of the light's colour in a screen-space Bayer pattern, written into albedo / emissive /
+  depth at the shaft's own distance. Lighting surfaces alone shows nothing against a dark or fogged wall; a
+  billboard's stipple would alias when scaled; an alpha blend is lit by the room's dark and vanishes. The pass
+  type did not change (`FpPass` always received the G-buffer). The glare of a flame is the same kind of pass
+  without the stipple. Shafts come from the map's own tiles (ids with `oculus` / `grate` / `window` / `grille`,
+  cells open to the sky) so painted textures get them for free, plus seeded cracks of the vault in the Ossuary
+  and the Abbey; in a room staged for a fight they fall short of the lane.
+* **Cost.** Measured in Node on the 640×360 frame (M4 Pro, the three dungeons' combat rooms): the shaft pass
+  0.3–0.6 ms, the glare pass 0.06–0.2 ms, of a frame of about 8.5 ms; no lights are added (pools and motes are
+  drawn by the shaft pass). Kept there by three rules: at most four shafts, none nearer than 2.2 cells (a shaft a
+  cell away covers a third of the screen), no square root or sine per pixel.
+* **Animated tiles** are frames on the `FpTexture` (`frames`, `fps`); `compileFpMap(map, tMs)` points the compiled
+  map at the frames of the scene's time once per rendered frame — flats swap their texel array, wall stacks are
+  built per frame combination and cached — so a map without animated tiles pays nothing and the hot loops are
+  unchanged. A tile raised on the base course or turned a quarter keeps its frames. **Texture emissives halo**
+  through the same `FP_GLOW` flag sprites use, set by the world raster for tiles that say `glow` (every painted
+  tile with an emissive mask): a procedural frame is unchanged.
+* **Limb loss is a mask, not more frames.** A body-part mask per rank sheet (`rN.parts.png`, palette colours per
+  part, found beside the sheet) lets the engine cut a severed part out of every cel, paint the stump along the
+  cut and throw the part as a gib of the figure's own pixels. The cut is made at every gore setting (it is game
+  information); only its look follows the setting. Masks are made by a silhouette heuristic
+  (`scripts/assets/part_masks.py`) and are honest about what they cannot read: an unmarked cel is shown uncut
+  with the painted stump. Rejected: extra clip rows per missing limb (five parts × every clip × four ranks of
+  generated art), and cutting by the registry's part anchors alone (a circle round an anchor is not an arm).
+* **`raise_light` is the hero looking.** The clip nothing played is wired where the game looks into the dark:
+  walking into a room at light ≤ 50, the light sinking into a darker band, a search or inspection check, a fight
+  beginning in the dark — up at the clip's pace, held, lowered by playing it backwards, the same under both sets.
+
