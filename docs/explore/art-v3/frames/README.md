@@ -10,11 +10,13 @@ Fable and Opus use the master palette only; Astra used per-frame palettes of ≤
 | Kind | Side by side (Astra · Fable · Opus) | Strongest (coordinator's read) |
 |---|---|---|
 | 1 Arrival vista | [compare/01-vista.png](compare/01-vista.png) | Opus's sky (the passage nearest any reference) and Fable's street framing; Astra's reads most as landscape painting |
-| 2 Great hall | [compare/02-great-hall.png](compare/02-great-hall.png) | Astra's flooded transept; Fable's drowned colossus is the best idea, but its hand-held lantern reads as a blob |
+| 2 Great hall | [compare/02-great-hall.png](compare/02-great-hall.png) | Astra's flooded transept and Fable's drowned colossus (after its pass: a bell-lantern in the gloved hand, the giant rimmed against the window) |
 | 3 Exploration | [compare/03-exploration.png](compare/03-exploration.png) | Fable and Opus (tie): real skull geometry lit by the lantern, crisp view models |
 | 4 Battle | [compare/04-battle.png](compare/04-battle.png) | Fable: lit far plane, lantern light on the cultists, readable poses; Astra's lunging skeleton has the most energy |
-| 5 Boss reveal | [compare/05-boss-reveal.png](compare/05-boss-reveal.png) | Fable's Abbess (yoke of bells, red lamp) is the most original; Astra's has the most readable face |
+| 5 Boss reveal | [compare/05-boss-reveal.png](compare/05-boss-reveal.png) | Fable's Abbess (yoke of bells, red lamp) is the most original; Opus's rebuilt Abbess (scallop crown, lamp-lit face) now rivals it; Astra's has the most readable face |
 | 6 Respite | [compare/06-respite.png](compare/06-respite.png) | Fable: the hero's own hands at the fire, a candle-lit shrine and ex-votos, made for first person |
+
+All 18 on one sheet: [compare/all.png](compare/all.png) (rows = kinds, columns = Astra, Fable, Opus).
 
 Per-painter folders, with scripts, measurements, per-frame critiques and rebuild commands:
 [astra/](astra/README.md) · [fable/](fable/README.md) · [opus/](opus/README.md).
