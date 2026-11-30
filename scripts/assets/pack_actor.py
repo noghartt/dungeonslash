@@ -32,6 +32,27 @@ parameters under "pack" (frame paths relative to "root", the creature's raw fold
     }
   }
 
+Additive options (expansion phase; every default unchanged):
+    "dist": {"1": 2.0},             per-rank authoring distance (size-2 bosses stand at 2.0 at rank 1; the hero's
+                                    summoned ally at 1.15): target height = heightUnits * 343 / dist, written to
+                                    actor.json as ranks.<r>.dist
+    "glow": {..., "hue": [a, b], "hueTol": 0.6}   glow pixels by Oklab hue direction (violet, teal...) instead of
+                                    the default warm test; "glows": [cfg, ...] several glow regions, each with its
+                                    own box / hue / colours ("glow" alone = one region); "recolor": false keeps the
+                                    quantised colours of the glow pixels (a spell flame's gradient) and only marks them
+    clip "synth": rows made in code from one reduced cel (pixel-exact, no re-quantisation, no boiling):
+      {"synth": "breath", "src": "still" | {"clip": name, "k": i}, "frames": 8, "fps": 6, "loop": true,
+       "amp": 2, "pivot": 0.5, "sway": 1, "ramp": 0.2}
+          the rows above pivot (fraction of the figure height) rise by up to amp px (at rank 1, scaled per rank,
+          at least 1 px) and lean by up to sway px at the top, a cosine cycle over the loop
+      {"synth": "flinch", "src": ..., "frames": 4, "fps": 10, "lean": 0.07, "squash": 0.03, "flash": "f5efda"}
+          thrown back at frame 0 (the top leans away by lean x height, the body squashes), the rim flashes, then
+          home in the remaining frames
+      {"synth": "seq", "seq": [["attack", 0], ["attack", 3], ...]}   a row made of other rows' frames (retimed,
+          reused: a caster whose every skill is a spell plays its spell row as attack and cast)
+    clip "hidden": true            processed (a source for synth rows) but not written as a row of its own
+    clip "grade": {...}            the clip's own colour grade instead of the pack's (a spell's tinted light on the robe)
+
 Clip options: pick = raw frame indices (0-based) or a path under root (a repaired frame in the clip's video
 coordinates); align = "hold" (camera only: the clip's first frame matched to the still by its whole silhouette, held
 for the clip), "track" (plus a per-frame body scale: headBox / trackBox matched over smin..smax, median-smoothed;
@@ -260,6 +281,109 @@ class Grid:
         return idx.reshape(self.h, self.w), g
 
 
+    def cover(self, m, cov=0.12):
+        """Output pixels where a canvas-resolution mask covers at least cov of the cell."""
+        cnt = np.bincount(self.cell, minlength=self.n).astype(float)
+        f = np.bincount(self.cell, weights=m.ravel().astype(float), minlength=self.n) / np.maximum(cnt, 1)
+        return (f >= cov).reshape(self.h, self.w)
+
+
+def glow_masks(mask, lab, cfgs, spec, k):
+    """One canvas-resolution glow mask per glow config (None where the clip turns it off)."""
+    out = []
+    for gi, cfg in enumerate(cfgs):
+        box = spec.get('glowBox', cfg['box']) if gi == 0 else spec.get('glowBoxes', {}).get(str(gi), cfg['box'])
+        if not box or k >= spec.get('glowUntil', 1 << 30):
+            out.append(None)
+            continue
+        out.append(glow_mask(mask, lab, dict(cfg, box=box)))
+    return out
+
+
+# ---- rows made in code -------------------------------------------------------------------------------------------
+
+def warp(idx, emit, foot_y, fn):
+    """Remap a reduced cel pixel-exactly: out(y, x) = in(fn(y, x)) (nearest), for the index and emissive maps."""
+    H, W = idx.shape
+    ys, xs = np.mgrid[0:H, 0:W]
+    sy, sx = fn(ys.astype(float), xs.astype(float))
+    sy = np.rint(sy).astype(int)
+    sx = np.rint(sx).astype(int)
+    ok = (sy >= 0) & (sy < H) & (sx >= 0) & (sx < W)
+    o = np.full_like(idx, -1)
+    e = np.full_like(emit, -1)
+    o[ok] = idx[sy[ok], sx[ok]]
+    e[ok] = emit[sy[ok], sx[ok]]
+    return o, e
+
+
+def synth_rows(P, reduced, grid, k_rank, fig_px, pal, lab_full, hexes):
+    """Rows of the manifest made in code ("synth": breath / flinch / seq), then every row in sheet order with the
+    hidden source rows dropped. k_rank = this rank's figure height / rank 1's (amplitudes are rank-1 px)."""
+    clips = P['clips']
+    out = {}
+    order = [c for c in CLIP_ORDER if c in clips] + [c for c in clips if c not in CLIP_ORDER]
+
+    def src_of(spec):
+        s = spec.get('src', 'still')
+        if s == 'still':
+            return reduced['@still'][0]
+        return reduced[s['clip']][s.get('k', 0)]
+
+    fy = grid.AY                       # foot row of the grid (the reduced maps are the whole grid)
+    for name in order:
+        spec = clips[name]
+        kind = spec.get('synth')
+        if not kind:
+            out[name] = reduced[name]
+            continue
+        if kind == 'seq':
+            out[name] = [reduced[c][i] if c in reduced else out[c][i] for c, i in spec['seq']]
+            continue
+        idx0, em0 = src_of(spec)
+        n = spec.get('frames', 8 if kind == 'breath' else 4)
+        rows = []
+        if kind == 'breath':
+            amp = max(1.0, spec.get('amp', 2.0) * k_rank)
+            sway = spec.get('sway', 0.0) * k_rank
+            pivot = fy - spec.get('pivot', 0.5) * fig_px
+            ramp = max(1.0, spec.get('ramp', 0.2) * fig_px)
+            top = fy - fig_px
+            for f in range(n):
+                ph = 0.5 - 0.5 * np.cos(2 * np.pi * f / n)          # 0 -> 1 -> 0 over the loop
+                b = np.round(amp * ph)
+                sw = np.round(sway * np.sin(2 * np.pi * f / n))
+                def fn(y, x, b=b, sw=sw):
+                    w = np.clip((pivot - y) / ramp, 0, 1)            # 0 below the pivot, 1 a ramp above it
+                    lean = np.clip((pivot - y) / max(1.0, pivot - top), 0, 1)
+                    return y + b * w, x - sw * lean
+                rows.append(warp(idx0, em0, fy, fn))
+        elif kind == 'flinch':
+            lean = spec.get('lean', 0.07) * fig_px
+            squash = spec.get('squash', 0.03) * fig_px
+            steps = spec.get('steps', [1.0, 0.6, 0.25, 0.0])[:n]
+            flash = hexes.index(spec.get('flash', 'f5efda').lower())
+            for f, a in enumerate(steps):
+                dx = np.round(lean * a)
+                dy = np.round(squash * a)
+                def fn(y, x, dx=dx, dy=dy):
+                    h = np.clip((fy - y) / fig_px, 0, 1.5)
+                    return fy - (fy - y) * (fig_px / max(1.0, fig_px - dy)), x + dx * h
+                i2, e2 = warp(idx0, em0, fy, fn)
+                if f == 0 and spec.get('flash', 'f5efda'):
+                    # the lit rim of the silhouette (edges facing up / the key light's left) catches the blow's flash
+                    op = i2 >= 0
+                    Pd = np.pad(op, 1)
+                    rim = op & ~(Pd[:-2, 1:-1] & Pd[1:-1, :-2])
+                    i2 = i2.copy()
+                    i2[rim & (e2 < 0)] = flash
+                rows.append((i2, e2))
+        else:
+            raise SystemExit(f'unknown synth "{kind}" for clip {name}')
+        out[name] = rows
+    return {k: v for k, v in out.items() if not clips[k].get('hidden')}
+
+
 def cleanup(idx):
     """Remove orphan opaque pixels (no 4-neighbour) and fill 1-pixel holes (4 opaque neighbours)."""
     op = idx >= 0
@@ -318,7 +442,13 @@ def glow_mask(mask, lab, cfg):
     sub = lab[y0:y1, x0:x1]
     L, A, B = sub[..., 0], sub[..., 1], sub[..., 2]
     C = np.hypot(A, B)
-    warm = (B > 0.04) & (C >= cfg.get('minC', 0.09))
+    if cfg.get('hue') is not None:
+        # a cold or violet glow: the pixel's hue within hueTol (radians) of the asked Oklab direction
+        ha = np.arctan2(cfg['hue'][1], cfg['hue'][0])
+        dh = np.abs((np.arctan2(B, A) - ha + np.pi) % (2 * np.pi) - np.pi)
+        warm = (dh <= cfg.get('hueTol', 0.6)) & (C >= cfg.get('minC', 0.09))
+    else:
+        warm = (B > 0.04) & (C >= cfg.get('minC', 0.09))
     sub_g = mask[y0:y1, x0:x1] & (L >= cfg.get('minL', 0.6)) & warm
     if _label is not None:
         # keep only small, hot blobs (eyes): rot patches are as warm but larger and duller
@@ -343,8 +473,10 @@ def cmd_pack(a):
     foot = (P['anchorX'], P['footY'])
     fig_h = P['footY'] - P['headY']
     hu = man['heightUnits']
-    targets = {r: hu * FOCAL / DIST[r] for r in DIST}
+    dists = {r: float(P.get('dist', {}).get(str(r), DIST[r])) for r in DIST}
+    targets = {r: hu * FOCAL / dists[r] for r in DIST}
     glow_cfg = P.get('glow')
+    glow_cfgs = P.get('glows') or ([glow_cfg] if glow_cfg else [])
     spec_clip = lambda n: P['clips'][n]
 
     still_rgb = load_frame(os.path.join(root, P['still']), canvas)
@@ -361,7 +493,8 @@ def cmd_pack(a):
     #            head the size of the still's. "hold" = camera only (dying: the head leaves its box).
     clips = {}
     log = {}
-    for name in [c for c in CLIP_ORDER if c in P['clips']]:
+    real = [c for c in CLIP_ORDER if c in P['clips']] + [c for c in P['clips'] if c not in CLIP_ORDER]
+    for name in [c for c in real if 'synth' not in P['clips'][c]]:
         spec = P['clips'][name]
         files = sorted(glob.glob(os.path.join(root, spec['frames'], '*.png')))
         frames = []
@@ -415,25 +548,35 @@ def cmd_pack(a):
             log[name].append((fi, round(float(sb), 3)))
             lab = srgb_to_oklab(rgb)
             lab_glow = lab
-            if P.get('grade'):                 # colour grade before quantising (e.g. greyer, colder flesh)
-                gr = P['grade']
+            if spec.get('grade', P.get('grade')):   # colour grade before quantising (e.g. greyer, colder flesh); a clip may have its own
+                gr = spec.get('grade', P.get('grade'))
                 lab = lab.copy()
                 lab[..., 1:] *= gr.get('sat', 1.0)
                 lab[..., 1] += gr.get('da', 0.0)
                 lab[..., 2] += gr.get('db', 0.0)
                 lab[..., 0] = lab[..., 0] * gr.get('contrast', 1.0) + gr.get('dL', 0.0)
-            g = None
-            if glow_cfg and spec.get('glowBox', glow_cfg['box']) and k < spec.get('glowUntil', 1 << 30):
-                g = glow_mask(mask, lab_glow, dict(glow_cfg, box=spec.get('glowBox', glow_cfg['box'])))
+            g = glow_masks(mask, lab_glow, glow_cfgs, spec, k)
             frames.append((lab, mask, g))
         clips[name] = frames
         print(f'{cid} {name}: camera {tuple(round(float(v), 3) for v in cam)}; body ' + ' '.join(f'{fi}:{s}' for fi, s in log[name]))
+
+    # the still itself, keyed and graded like a frame: the source of synth rows with "src": "still"
+    if any(c.get('synth') and c.get('src', 'still') == 'still' for c in P['clips'].values()):
+        lab_s = srgb_to_oklab(still_rgb)
+        if P.get('grade'):
+            gr = P['grade']
+            lab_s = lab_s.copy()
+            lab_s[..., 1:] *= gr.get('sat', 1.0)
+            lab_s[..., 1] += gr.get('da', 0.0)
+            lab_s[..., 2] += gr.get('db', 0.0)
+            lab_s[..., 0] = lab_s[..., 0] * gr.get('contrast', 1.0) + gr.get('dL', 0.0)
+        clips['@still'] = [(lab_s, still_mask, glow_masks(still_mask, srgb_to_oklab(still_rgb), glow_cfgs, {}, 0))]
 
     # 2. per rank: sub-palette, grid, reduce, cell bounds
     out_dir = os.path.join(a.out, cid)
     os.makedirs(out_dir, exist_ok=True)
     keep = [hexes.index(h.lower()) for h in P.get('palette', {}).get('keep', [])]
-    glow_cols = [hexes.index(h.lower()) for h in (glow_cfg or {}).get('colors', [])]
+    glow_cols_all = [[hexes.index(h.lower()) for h in gc.get('colors', [])] for gc in glow_cfgs]
     still_lab = srgb_to_oklab(still_rgb)
     if P.get('grade'):
         gr = P['grade']
@@ -451,22 +594,32 @@ def cmd_pack(a):
         reduced = {}
         for name, frames in clips.items():
             outs = []
-            cspec = P['clips'][name]
+            cspec = P['clips'].get(name, {})
             delta = cspec.get('stable', P.get('stable', 0.0))
             ref_local = None
-            for fk, (lab, mask, g) in enumerate(frames):
-                idx, gm = grid.reduce(lab, mask, g, lab_sub, cov=P.get('coverage', 0.5),
-                                      ref=ref_local if delta > 0 else None, delta=delta, band=cspec.get('band', 0.2))
+            for fk, (lab, mask, gl) in enumerate(frames):
+                idx, _ = grid.reduce(lab, mask, None, lab_sub, cov=P.get('coverage', 0.5),
+                                     ref=ref_local if delta > 0 else None, delta=delta, band=cspec.get('band', 0.2))
                 if delta > 0 and (ref_local is None or not cspec.get('loop')):
                     ref_local = idx          # loops: every frame against frame 0; others: against the previous frame
                 idx = np.where(idx >= 0, np.array(sub)[np.maximum(idx, 0)], -1)
                 idx = cleanup(idx)
-                idx = despeckle(idx, int(round(spec_clip(name).get('despeckle', P.get('despeckle', 6)) * (targets[r] / targets[1]) ** 2)))
+                idx = despeckle(idx, int(round(cspec.get('despeckle', P.get('despeckle', 6)) * (targets[r] / targets[1]) ** 2)))
                 emit = np.full(idx.shape, -1, int)
-                if gm is not None and gm.any():
+                for gi, g in enumerate(gl or []):
+                    if g is None:
+                        continue
+                    gm = grid.cover(g, glow_cfgs[gi].get('cov', 0.12))
+                    if not gm.any():
+                        continue
+                    glow_cols = glow_cols_all[gi]
                     gcol = glow_cols[0] if glow_cols else hexes.index('ffb35c')
                     core = glow_cols[1] if len(glow_cols) > 1 else gcol
                     gm &= idx >= 0
+                    if glow_cfgs[gi].get('recolor', True) is False:
+                        # keep the quantised colours (a flame's own gradient): only mark the pixels emissive
+                        emit[gm] = idx[gm]
+                        continue
                     idx[gm] = gcol
                     emit[gm] = gcol
                     # ranks 1-2: glow blobs wider than one pixel get the hot core colour in their centre
@@ -477,6 +630,7 @@ def cmd_pack(a):
                         emit[inner] = core
                 outs.append((idx, emit))
             reduced[name] = outs
+        reduced = synth_rows(P, reduced, grid, targets[r] / targets[1], targets[r], pal, lab_full, hexes)
         # union bbox over every frame, relative to the grid
         ys, xs = [], []
         for outs in reduced.values():
@@ -516,6 +670,8 @@ def cmd_pack(a):
             save_indexed(emit_sheet, os.path.join(out_dir, f'r{r}.emit.png'))
             spec['emit'] = f'r{r}.emit.png'
         spec.update({'cellW': int(cw), 'cellH': int(ch), 'anchorX': int(grid.AX - x0), 'anchorY': int(grid.AY - y0)})
+        if dists[r] != DIST[r]:
+            spec['dist'] = dists[r]
         ranks_json[str(r)] = spec
         review[r] = (sheet, emit_sheet, cw, ch, names, {n: len(v) for n, v in reduced.items()})
         print(f'  rank {r}: figure {targets[r]:.0f} px, grid cell {c:.2f} canvas px, sprite cell {cw}x{ch}, '
@@ -524,14 +680,16 @@ def cmd_pack(a):
     clips_json = {}
     for row, name in enumerate(review[1][4]):
         spec = P['clips'][name]
-        cj = {'row': row, 'frames': len(spec['pick']), 'fps': spec.get('fps', 10)}
+        cj = {'row': row, 'frames': review[1][5][name], 'fps': spec.get('fps', 10)}
         if spec.get('loop'):
             cj['loop'] = True
         if 'impactFrame' in spec:
             cj['impactFrame'] = spec['impactFrame']
         clips_json[name] = cj
     actor = {'id': cid, 'heightUnits': hu, 'ranks': ranks_json, 'clips': clips_json}
-    if glow_cfg and glow_cfg.get('lights'):
+    if P.get('lights') is not None:
+        actor['lights'] = P['lights']
+    elif glow_cfg and glow_cfg.get('lights'):
         actor['lights'] = glow_cfg['lights']
     with open(os.path.join(out_dir, 'actor.json'), 'w') as f:
         json.dump(actor, f, indent=1)
