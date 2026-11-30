@@ -114,10 +114,12 @@ export function v2EffectFor(id: FxId, tags: readonly string[] | undefined, space
 /**
  * The pack's sheet for what TRAVELS before an effect lands: `"replaces": ["flight:<spell or effect id>"]` is the
  * carrier crossing the hall (a looping projectile), `"cast:<id>"` the sign gathering in the caster's hand (absent:
- * the flight sheet, growing). World space.
+ * the flight sheet, growing). World space. A sheet that shows blood is passed over with the gore setting off, as
+ * for impacts (`v2Effect`): none left, the carrier is the procedural one.
  */
-export function v2Carrier(id: string, phase: 'cast' | 'flight'): V2FxDef | undefined {
-  return (phase === 'cast' ? v2FxReplacing(`cast:${id}`, 'world') : undefined) ?? v2FxReplacing(`flight:${id}`, 'world');
+export function v2Carrier(id: string, phase: 'cast' | 'flight', gore: GoreLevel): V2FxDef | undefined {
+  const ok = (def: V2FxDef | undefined): V2FxDef | undefined => (def && !(def.gore && gore === 'off') ? def : undefined);
+  return (phase === 'cast' ? ok(v2FxReplacing(`cast:${id}`, 'world')) : undefined) ?? ok(v2FxReplacing(`flight:${id}`, 'world'));
 }
 
 /** The most a carrier sheet is magnified on screen (screen pixels per sheet pixel). */
@@ -266,7 +268,7 @@ export class EffectLayer {
       const flight = e.spell ? SPELL_ATTACK.impactMs : fxClip(e.id).impactMs;
       if (t < flight && f.billboards.length > 0) {
         const phase = e.spell && t < SPELL_ATTACK.releaseMs ? 'cast' : 'flight';
-        const carrier = v2Carrier(e.spell ?? e.id, phase);
+        const carrier = v2Carrier(e.spell ?? e.id, phase, this.gore);
         const cel = carrier ? v2FxCel(carrier.id, frameAt(carrier.frames, carrier.fps, t)) : null;
         if (cel) {
           const b = f.billboards[0]!;

@@ -59,7 +59,7 @@ function artFor(base: PixelBuffer): TitleArt {
 /** The v2 title at scene time `t` (640×360, on the palette), or undefined: draw the procedural one. */
 export function renderTitleV2(time: number): PixelBuffer | undefined {
   const t = Number.isFinite(time) ? Math.max(0, time) : 0;
-  requestV2Scenes();
+  requestV2Scenes(['title']);
   const base = v2SceneImage('title', 'base', ROOM_W, ROOM_H);
   if (!base) return undefined;
   const a = artFor(base);

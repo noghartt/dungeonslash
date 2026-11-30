@@ -412,8 +412,12 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
   hero's bust stay procedural under both sets (state-driven or drawn for 12 px). `gallery.html#icons` and `#ui`
   show the pack (`v2_*` sheets); a unit test checks every rectangle, size and slice of the committed pack.
 * **Scenes** (`src/render/v2/scenes.ts`; drawn by `src/render/env/v2`, the map scene and the loading scene). Their
-  stills come with the boot (two asynchronous steps of the boot job: the loading niche first, then everything else
-  in one batch) or, after a later switch to v2, when a screen first asks; a screen whose still is missing,
+  stills are decoded per scene, never all at once: the boot brings the loading niche, then the title; a screen asks
+  for its own scene when it is entered (`requestV2Scenes(['village'])`; a level's loading screen waits for the map's
+  desk); the rest follows one scene at a time while the page is idle (`prefetchV2Scenes`). A loop load that the art
+  set left behind stops between its sheets and never writes over a newer load of the same scene. Marks are whole
+  pixels within ±1280 (sizes ≥ 0): a wrong point is dropped and reported, and every draw loop walks only the part
+  of a rect that lies on its buffer; a screen whose still is missing,
   undecoded or of another size is the procedural one — as a whole (the village never shows a painted street under
   procedural hit boxes: without `base.png`, `ids.png` and all eight building colours it is legacy). The title's
   loop is fetched after its still, sheet by sheet, into storage of its own (sparse delta frames, not the shared

@@ -27,7 +27,7 @@ let mapArt: (MapArtV2 & { key: PixelBuffer; paper: PixelBuffer | undefined }) | 
 
 /** The painted desk (and vellum of `w` × `h`) of the level map, or undefined: the procedural desk. */
 export function mapArtV2(w: number, h: number): MapArtV2 | undefined {
-  requestV2Scenes();
+  requestV2Scenes(['map']);
   const desk = v2SceneImage('map', 'desk', 640, 360);
   if (!desk) return undefined;
   const vellum = v2SceneImage('map', 'vellum', w, h);
@@ -71,7 +71,7 @@ const interiorOut = new Map<string, PixelBuffer>();
  */
 export function interiorV2(id: BuildingId, time: number, w: number, h: number): PixelBuffer | undefined {
   const t = Number.isFinite(time) ? Math.max(0, time) : 0;
-  requestV2Scenes();
+  requestV2Scenes(['interiors']);
   const base = v2SceneImage('interiors', id, w, h);
   if (!base) return undefined;
   const def = v2Scene('interiors');

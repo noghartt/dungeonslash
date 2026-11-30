@@ -11,7 +11,10 @@ import {
   loadV2SceneLoop,
   loadV2Scenes,
   parseScene,
+  prefetchV2Scenes,
   provideV2Loop,
+  requestV2Scenes,
+  setV2SceneIdle,
   setV2Scenes,
   v2Scene,
   v2SceneFiles,
@@ -21,6 +24,7 @@ import {
   v2SceneSet,
   v2SceneStatus,
   v2ScenesPending,
+  type V2SceneDef as V2SceneDefLike,
   type V2SceneLoop,
 } from './scenes';
 import { provideV2Images, setArtSet, setV2Pack, v2Pack, v2Status } from './store';
@@ -28,6 +32,7 @@ import { EMPTY_PACK } from './pack';
 
 afterEach(() => {
   setArtSet('v2');
+  setV2SceneIdle(undefined);
   setV2Decoder(null);
   setV2Scenes(undefined);
   setV2Pack(undefined);
@@ -98,6 +103,20 @@ describe('v2 scenes: scene.json', () => {
     expect(p.value.marks['long']).toEqual([]);
     expect(p.warnings.join('\n')).toMatch(/mark "many": not a list of at most 512 points/);
     expect(p.warnings.join('\n')).toMatch(/color "bad": not #rrggbb/);
+  });
+
+  it('a mark is whole pixels within the largest scene, sizes never negative: a wrong point is dropped with a reason', () => {
+    const side = V2_SCENE_LIMITS.side;
+    const p = parseScene(
+      { images: { base: 'b.png' }, marks: { torch: [[14, 227, 11, 18], [0, 0, 8, 1e20], [1.5, 2], [3, 4, -1, 2], [-side, side, side, 0], [side + 1, 0]], wick: [[119, 139]] } },
+      'scenes/x',
+      all,
+    );
+    expect(p.ok).toBe(true);
+    if (!p.ok) return;
+    expect(p.value.marks['torch']).toEqual([[14, 227, 11, 18], [-side, side, side, 0]]);
+    expect(p.value.marks['wick']).toEqual([[119, 139]]);
+    expect(p.warnings).toEqual([`mark "torch": 4 point(s) dropped (each is 1..8 whole numbers within ±${side}, sizes ≥ 0)`]);
   });
 
   it('builds the set from the files as text: not JSON, a wrong id and a broken scene are reported per file', () => {
@@ -209,6 +228,61 @@ describe('v2 scenes: loops', () => {
     expect(asked).toHaveLength(4);
   });
 
+  it('a load left behind by an art switch never writes over the newer load of the same scene (deferred race)', async () => {
+    const def = { id: 't', images: {}, loop: LOOP, marks: {}, colors: {} };
+    setV2Pack({ ...EMPTY_PACK, images: new Map([['scenes/t/loop-0.png', 'u0'], ['scenes/t/loop-1.png', 'u1']]) });
+    setV2Scenes({ scenes: new Map([['t', def]]), problems: [] });
+    // every decode waits until the test lets it go: A's first sheet hangs while the player switches away and back
+    const waiting: { url: string; go: (ok: boolean) => void }[] = [];
+    setV2Decoder(
+      (url) =>
+        new Promise<PixelBuffer>((resolve, reject) =>
+          waiting.push({ url, go: (ok) => (ok ? resolve(url === 'u0' ? sheet(0, 2) : sheet(2, 1)) : reject(new Error('A broke'))) }),
+        ),
+    );
+    const flush = async (): Promise<void> => {
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    };
+    expect(v2SceneLoop('t')).toBeUndefined(); // load A starts
+    await flush();
+    expect(waiting.map((w) => w.url)).toEqual(['u0']);
+    const a = waiting.shift()!;
+    setArtSet('legacy'); // A is forgotten …
+    setArtSet('v2');
+    expect(v2SceneLoop('t')).toBeUndefined(); // … and load B of the same scene starts
+    await flush();
+    const b0 = waiting.shift()!;
+    expect(b0.url).toBe('u0');
+    // A's sheet fails late: it must not mark B's scene failed, nor go on to fetch its second sheet
+    a.go(false);
+    await flush();
+    expect(v2SceneStatus().loops['t']).toBe('loading');
+    expect(waiting).toHaveLength(0);
+    b0.go(true);
+    await flush();
+    waiting.shift()!.go(true);
+    await flush();
+    expect(v2SceneStatus().loops['t']).toBe('3 frames, 6 px');
+    // and a stale success is as harmless: a load C superseded mid-way does not replace what is there
+    setArtSet('legacy');
+    setArtSet('v2');
+    v2SceneLoop('t'); // C
+    await flush();
+    const c = waiting.shift()!;
+    setV2Scenes({ scenes: new Map([['t', def]]), problems: [] }); // forgotten; D starts
+    v2SceneLoop('t');
+    await flush();
+    const d = waiting.shift()!;
+    c.go(true);
+    await flush();
+    expect(waiting.map((w) => w.url)).toEqual([]); // C stopped between its sheets
+    d.go(true);
+    await flush();
+    waiting.shift()!.go(true);
+    await flush();
+    expect(v2SceneLoop('t')!.frames).toHaveLength(3);
+  });
+
   it('a sheet that is not what the JSON says loses the loop, says why, and the still stays', async () => {
     const def = { id: 't', images: {}, loop: LOOP, marks: {}, colors: {} };
     setV2Pack({ ...EMPTY_PACK, images: new Map([['scenes/t/loop-0.png', 'u0'], ['scenes/t/loop-1.png', 'u1']]) });
@@ -227,6 +301,55 @@ describe('v2 scenes: loops', () => {
     expect(v2SceneStatus().loops['t']).toBe('not asked');
     expect(await loadV2Scenes()).toBe(0);
     expect(v2ScenesPending()).toBe(0);
+  });
+});
+
+describe('v2 scenes: what is decoded when', () => {
+  it('a screen asks for its own scene only; the others follow one scene at a time when the page is idle', async () => {
+    const still = (id: string, n = 1): [string, V2SceneDefLike] => [id, { id, images: Object.fromEntries(Array.from({ length: n }, (_, i) => [`s${i}`, `scenes/${id}/s${i}.png`])), marks: {}, colors: {} }];
+    const defs = new Map([still('title', 2), still('village', 2), still('map'), still('interiors', 8)]);
+    setV2Pack({ ...EMPTY_PACK, images: new Map([...defs.values()].flatMap((d) => Object.values(d.images).map((p) => [p, `u:${p}`] as [string, string]))) });
+    setV2Scenes({ scenes: defs, problems: [] });
+    const decoded: string[] = [];
+    setV2Decoder(async (url) => {
+      decoded.push(url.slice(2));
+      return new PixelBuffer(2, 2);
+    });
+    const idle: (() => void)[] = [];
+    setV2SceneIdle((fn) => idle.push(fn));
+    const settle = async (): Promise<void> => {
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    };
+    requestV2Scenes(['village']);
+    await settle();
+    expect(decoded.sort()).toEqual(['scenes/village/s0.png', 'scenes/village/s1.png']);
+    requestV2Scenes(['village']); // asked again in the same epoch: free
+    // nothing else until the page is idle; then one scene per idle slot
+    expect(idle).toHaveLength(1);
+    const scenesDecoded = (): string[] => [...new Set(decoded.map((p) => p.split('/')[1]!))].sort();
+    idle.shift()!();
+    await settle();
+    expect(scenesDecoded()).toHaveLength(2);
+    idle.shift()!();
+    await settle();
+    expect(scenesDecoded()).toHaveLength(3);
+    idle.shift()!();
+    await settle();
+    expect(scenesDecoded()).toEqual(['interiors', 'map', 'title', 'village']);
+    idle.shift()!(); // nothing left: it stops
+    expect(idle).toHaveLength(0);
+    expect(v2ScenesPending()).toBe(0);
+    setV2SceneIdle(undefined);
+  });
+
+  it('under the legacy set nothing is prefetched', () => {
+    setArtSet('legacy');
+    const idle: (() => void)[] = [];
+    setV2SceneIdle((fn) => idle.push(fn));
+    prefetchV2Scenes();
+    requestV2Scenes(['title']);
+    expect(idle).toHaveLength(0);
+    setV2SceneIdle(undefined);
   });
 });
 

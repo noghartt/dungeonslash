@@ -7,7 +7,9 @@
 //   v2Scenes()                          what exists (parsed scene.json per folder), pure data
 //   v2SceneImage('title', 'base', w, h) a still of a scene — ONLY while the set is v2 and it is decoded (and w × h)
 //   loadV2Scenes(ids?)                  fetch + decode the stills (one batch, through the shared store / loader)
-//   requestV2Scenes()                   the same, fire-and-forget and asked once per art epoch (a late switch to v2)
+//   requestV2Scenes(['village'])        the same for the screen shown, fire-and-forget, once per art epoch (entering
+//                                       a screen, a late switch to v2); the other scenes follow one at a time when
+//                                       the page is idle (prefetchV2Scenes)
 //   v2ScenesPending(ids?)               stills still on their way: a screen may hold its picture instead of
 //                                       showing the legacy one for a few frames and then popping
 //   v2SceneLoop('title')                the decoded loop of a scene (requested on first ask; own, compact storage:
@@ -62,6 +64,12 @@ const int = (v: unknown, lo: number, hi: number): number | undefined => {
 /** What a scene file may ask of the runtime: frames no larger than the game frame times two, a few marks. */
 export const V2_SCENE_LIMITS = { side: 1280, sheetW: 4096, marks: 64, points: 512, numbers: 8 } as const;
 
+/** A mark's point: 1..8 integers, positions within ±side, sizes (third and fourth number) within 0..side. */
+function markPointOk(p: unknown): p is number[] {
+  if (!Array.isArray(p) || p.length < 1 || p.length > V2_SCENE_LIMITS.numbers) return false;
+  return p.every((v, i) => int(v, i === 2 || i === 3 ? 0 : -V2_SCENE_LIMITS.side, V2_SCENE_LIMITS.side) !== undefined);
+}
+
 /** Parse one `scene.json` (`dir` = its folder as a pack path). A wrong file loses the scene, never throws. */
 export function parseScene(raw: unknown, dir: string, has: HasFile): Parsed<V2SceneDef> {
   if (!isObj(raw)) return { ok: false, reason: 'not an object' };
@@ -112,14 +120,16 @@ export function parseScene(raw: unknown, dir: string, has: HasFile): Parsed<V2Sc
         warnings.push(`mark "${name}": not a list of at most ${V2_SCENE_LIMITS.points} points`);
         continue;
       }
+      // every number is a whole pixel inside the largest scene (a size never negative): a mark is a loop bound in
+      // the code that animates it, so `[0, 0, 8, 1e20]` must never reach a draw. A wrong point is dropped, the
+      // others are kept.
       const pts: number[][] = [];
+      let dropped = 0;
       for (const p of list) {
-        if (Array.isArray(p) && p.length >= 1 && p.length <= V2_SCENE_LIMITS.numbers && p.every((v) => num(v) !== undefined)) pts.push(p as number[]);
-        else {
-          warnings.push(`mark "${name}": a point is not 1..${V2_SCENE_LIMITS.numbers} numbers`);
-          break;
-        }
+        if (markPointOk(p)) pts.push(p);
+        else dropped++;
       }
+      if (dropped > 0) warnings.push(`mark "${name}": ${dropped} point(s) dropped (each is 1..${V2_SCENE_LIMITS.numbers} whole numbers within ±${V2_SCENE_LIMITS.side}, sizes ≥ 0)`);
       marks[name] = pts;
     }
   } else if (raw['marks'] !== undefined) warnings.push('marks is not an object');
@@ -196,7 +206,7 @@ export function v2SceneSet(): V2SceneSet {
 export function setV2Scenes(next: V2SceneSet | undefined): void {
   found = next;
   loops.clear();
-  asked = -1;
+  asked.clear();
 }
 
 export function v2Scenes(): ReadonlyMap<string, V2SceneDef> {
@@ -255,15 +265,56 @@ export function v2ScenesPending(ids?: readonly string[]): number {
   return v2Active() ? v2Pending(v2SceneFiles(ids)) : 0;
 }
 
-let asked = -1;
+/** The epoch in which each scene was last asked for (`requestV2Scenes`). */
+const asked = new Map<string, number>();
 /**
- * Make sure the stills are on their way: asked by the screens whenever they draw, costs nothing after the first
- * call of an art epoch. This is what loads them when the player switches to v2 after the boot.
+ * Make sure the stills of THESE scenes (the screen being shown: `['village']`) are on their way. Asked by the
+ * screens whenever they draw; costs nothing after the first call of an art epoch. This is what loads a scene when
+ * its screen is entered, or when the player switches to v2 after the boot. Only the asked scene is decoded at once;
+ * once it is there the others follow one at a time while the page is idle (`prefetchV2Scenes`).
  */
-export function requestV2Scenes(): void {
-  if (asked === artEpoch()) return;
-  asked = artEpoch();
-  if (v2ScenesPending() > 0) void loadV2Scenes();
+export function requestV2Scenes(ids: readonly string[]): void {
+  const epoch = artEpoch();
+  const fresh = ids.filter((id) => asked.get(id) !== epoch);
+  if (fresh.length === 0) return;
+  for (const id of fresh) asked.set(id, epoch);
+  if (v2ScenesPending(fresh) > 0) void loadV2Scenes(fresh).then(() => prefetchV2Scenes());
+  else prefetchV2Scenes();
+}
+
+/** Run `fn` when the page has nothing better to do (a browser's idle callback; else a short timer). */
+export type IdleRunner = (fn: () => void) => void;
+const defaultIdle: IdleRunner = (fn) => {
+  const ric = (globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (typeof ric === 'function') ric(fn, { timeout: 3000 });
+  else setTimeout(fn, 250);
+};
+let idleRunner: IdleRunner = defaultIdle;
+let prefetching = false;
+
+/** Replace how idle work is scheduled (tests: run it by hand); undefined: the browser's. */
+export function setV2SceneIdle(run: IdleRunner | undefined): void {
+  idleRunner = run ?? defaultIdle;
+  prefetching = false;
+}
+
+/**
+ * Decode the stills of the scenes not on screen yet ONE SCENE AT A TIME, each when the page is idle, so the title
+ * screen never decodes every painting of the game in one go and the next screen (most often the village) is ready
+ * when it is entered. Stops under the legacy set and when nothing is left; asking again while it runs is free.
+ */
+export function prefetchV2Scenes(): void {
+  if (prefetching || !v2Active()) return;
+  prefetching = true;
+  const step = (): void => {
+    const next = v2Active() ? [...v2Scenes().keys()].find((id) => v2ScenesPending([id]) > 0) : undefined;
+    if (next === undefined) {
+      prefetching = false;
+      return;
+    }
+    void loadV2Scenes([next]).then(() => idleRunner(step));
+  };
+  idleRunner(step);
 }
 
 // ---- loops (own storage: sparse delta frames) --------------------------------------------------------------------
@@ -281,7 +332,14 @@ export interface V2LoopData {
   pixels: number;
 }
 
-type LoopState = { state: 'loading'; done: Promise<void> } | { state: 'failed'; reason: string } | { state: 'ready'; data: V2LoopData };
+// A load in flight is its own object: the load checks between sheets and at its end that the entry of its scene is
+// STILL that object. A load the art set or a reset left behind (legacy → v2 starts another of the same scene) stops
+// there and never writes its 'ready' or its failure over the newer request.
+interface LoopRequest {
+  state: 'loading';
+  done: Promise<void>;
+}
+type LoopState = LoopRequest | { state: 'failed'; reason: string } | { state: 'ready'; data: V2LoopData };
 const loops = new Map<string, LoopState>();
 
 /** Cut a decoded sheet (a row of `count` frames) into sparse frames. */
@@ -312,12 +370,15 @@ export function cutLoopSheet(sheet: PixelBuffer, def: V2SceneLoop, count: number
   return out;
 }
 
-async function loadLoop(id: string, def: V2SceneLoop, decode: NonNullable<ReturnType<typeof v2Decoder>>): Promise<void> {
+async function loadLoop(id: string, def: V2SceneLoop, decode: NonNullable<ReturnType<typeof v2Decoder>>, me: LoopRequest): Promise<void> {
   const urls = v2Pack().images;
   const frames: V2LoopFrame[] = [];
+  const current = (): boolean => loops.get(id) === me;
   try {
     // one sheet at a time: a decoded sheet is megabytes, its frames are kilobytes
     for (let s = 0; s < def.files.length; s++) {
+      // superseded (the set went back to legacy, the scenes were replaced, a newer request took the key): stop
+      if (!current()) return;
       const path = def.files[s]!;
       const url = urls.get(path);
       if (url === undefined) throw new Error(`${path}: not in the pack`);
@@ -329,6 +390,7 @@ async function loadLoop(id: string, def: V2SceneLoop, decode: NonNullable<Return
       } finally {
         clearTimeout(timer);
       }
+      if (!current()) return;
       const cut = cutLoopSheet(sheet, def, Math.min(def.perFile, def.frames - s * def.perFile));
       if (typeof cut === 'string') {
         rejectV2Sheet(path, cut);
@@ -336,11 +398,10 @@ async function loadLoop(id: string, def: V2SceneLoop, decode: NonNullable<Return
       }
       frames.push(...cut);
     }
-    // forgotten meanwhile (the set went back to legacy): do not bring it back
-    if (loops.get(id)?.state !== 'loading') return;
+    if (!current()) return;
     loops.set(id, { state: 'ready', data: { def, frames, pixels: frames.reduce((n, f) => n + f.at.length, 0) } });
   } catch (error) {
-    if (loops.get(id)?.state === 'loading') loops.set(id, { state: 'failed', reason: error instanceof Error ? error.message : String(error) });
+    if (current()) loops.set(id, { state: 'failed', reason: error instanceof Error ? error.message : String(error) });
   }
 }
 
@@ -358,7 +419,8 @@ export function v2SceneLoop(id: string): V2LoopData | undefined {
   // (the state is set before the work starts: `loadLoop` checks it is still wanted when it is done)
   let start!: () => void;
   const gate = new Promise<void>((resolve) => (start = resolve));
-  loops.set(id, { state: 'loading', done: gate.then(() => loadLoop(id, def, decode)) });
+  const me: LoopRequest = { state: 'loading', done: gate.then(() => loadLoop(id, def, decode, me)) };
+  loops.set(id, me);
   start();
   return undefined;
 }
