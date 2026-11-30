@@ -13,7 +13,7 @@ export { Tooltip, TooltipLayer, showTooltip, hideTooltip, viewRect, viewPoint, t
 // --- post-MVP glossary terms (ADR 0034) ---
 export { GRACE_MS, LOCK_MS, MAX_TIP_LEVELS, closeTipsFrom, heldLevel, lockTipLevel, nestedTips, openTipLevels, showNestedTip, tipLevelOf, tipLocked } from './tooltip';
 export type { NestedTip } from './tooltip';
-export { RichText, Term, TermAction, TermTip, TERM_HOVER_MS } from './term';
+export { LinkedText, RichText, Term, TermAction, TermTip, TERM_HOVER_MS } from './term';
 export type { TermProps } from './term';
 export type { TipHandlerOptions, TooltipOptions, TooltipProps, TooltipState } from './tooltip';
 export { Icon } from './icon';

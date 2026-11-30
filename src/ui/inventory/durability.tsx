@@ -4,6 +4,7 @@
  */
 import { describeItem, durabilityOf, maxDurability, wearState } from '../../sim/items';
 import type { ItemInstance, WearState } from '../../sim/types';
+import { Term } from '../base';
 
 const STATE_WORDS: Record<WearState, string> = { whole: 'Sound', worn: 'Worn', broken: 'Broken' };
 
@@ -20,9 +21,9 @@ export function DurabilityBlock({ item }: { item: ItemInstance }) {
     <div class={`inv-tip__lines inv-dur inv-dur--${state}`} data-testid="item-tooltip-durability" data-durability={current} data-max={max} data-state={state}>
       <div class="inv-dur__row">
         <span>
-          Durability {current}/{max}
+          <Term id="durability" class="ds-term--quiet" label="Durability" /> {current}/{max}
         </span>
-        <span class="inv-dur__state">{STATE_WORDS[state]}</span>
+        <span class="inv-dur__state">{state === 'whole' ? STATE_WORDS[state] : <Term id={state} class="ds-term--quiet" label={STATE_WORDS[state]} />}</span>
       </div>
       <div class="inv-dur__bar">
         <div class="inv-dur__fill" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />

@@ -21,7 +21,7 @@ import type { HeroLook } from '../../render/sprites';
 import type { BattleView, Snapshot, ViewCombatant } from '../../render/scenes/battle';
 import { formatModifier } from '../../sim/stats';
 import type { Body, ItemInstance } from '../../sim/types';
-import { Button, Icon, KeyHint, Tooltip, hintSuffix, hintText, inputKind } from '../base';
+import { Button, Icon, KeyHint, LinkedText, RichText, Tooltip, hintSuffix, hintText, inputKind } from '../base';
 import type { ActionId } from '../../app/input/actions';
 import { dollThumb, dollThumbRect } from '../equipment/figure/doll-canvas';
 import { figureLook } from '../equipment/figure/look';
@@ -120,7 +120,7 @@ interface MeterProps {
 function Meter({ kind, value, max, label, marks, thin, low, short, testid, title, note }: MeterProps) {
   const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
   return (
-    <Tip title={title} content={<div class="bt-tip bt-tip__dim">{note}</div>}>
+    <Tip title={title} content={<div class="bt-tip bt-tip__dim">{typeof note === 'string' ? <LinkedText text={note} /> : note}</div>}>
       <div
         class={`bt-meter bt-meter--${kind} ${thin ? 'bt-meter--thin' : ''} ${low ? 'bt-meter--low' : ''} ${kind === 'stress' && value >= STRESS_RESOLVE ? 'bt-meter--over' : ''}`}
         role="meter"
@@ -175,7 +175,7 @@ function HeroPanel({ hero, view, snap }: { hero: ViewCombatant; view: BattleView
         <Tip title={snap.hero.name} content={<div class="bt-tip bt-tip__dim">Level {snap.hero.level}</div>}>
           <span class="bt-hero__who">{snap.hero.name}</span>
         </Tip>
-        <Tip title={`Health ${hp}/${hero.maxHp}`} content={<div class="bt-tip bt-tip__dim">{worst.length ? worst.join(' · ') : 'Every part is sound.'} The whole body, limbs included: it is the head and the torso that kill.</div>}>
+        <Tip title={`Health ${hp}/${hero.maxHp}`} content={<div class="bt-tip bt-tip__dim">{worst.length ? worst.join(' · ') : 'Every part is sound.'} <RichText text="The whole body, limbs included: it is the {t:body_parts|head and the torso} that kill." /></div>}>
           <span class="bt-hero__hp" role="meter" aria-label="Health" aria-valuenow={hp} aria-valuemin={0} aria-valuemax={hero.maxHp} data-testid="battle-hero-hp" data-value={hp} data-max={hero.maxHp}>
             HP {hp}/{hero.maxHp}
           </span>
@@ -225,14 +225,14 @@ function HeroPanel({ hero, view, snap }: { hero: ViewCombatant; view: BattleView
       </div>
       <div class="bt-hero__foot">
         {hero.deathsDoor && (
-          <Tip title="Death's Door" content={<div class="bt-tip bt-tip__bad">Head or torso at 0. Any further blow there is a deathblow roll.</div>}>
+          <Tip title="Death's Door" content={<div class="bt-tip bt-tip__bad"><RichText text="Head or torso at 0. Any further blow there rolls your {t:stat_deathblow_resist}: fail and you die. See {t:deaths_door}." /></div>}>
             <span class="bt-door" data-testid="battle-hero-door">
               <Icon source={uiIcon('skull')} />
             </span>
           </Tip>
         )}
         {mind && (
-          <Tip title={mind.name} content={<div class="bt-tip">{mind.text}</div>}>
+          <Tip title={mind.name} content={<div class="bt-tip"><LinkedText text={mind.text} /></div>}>
             <span class={`bt-mind bt-mind--${mind.kind}`} data-testid="battle-hero-mind" data-mind={view.affliction ?? view.virtue ?? ''}>
               {mind.name}
             </span>
@@ -258,7 +258,7 @@ function HeroPanel({ hero, view, snap }: { hero: ViewCombatant; view: BattleView
                   {b.description && <p class="bt-tip__dim">{b.description}</p>}
                   {(b.bonus.modifiers ?? []).map((m, i) => (
                     <div key={i} class="bt-tip__row bt-tip__bad">
-                      {formatModifier(m)}
+                      <LinkedText text={formatModifier(m)} />
                     </div>
                   ))}
                 </div>
@@ -349,7 +349,9 @@ function Kit({ hero, snap, over }: { hero: ViewCombatant; snap: Snapshot; over: 
               title={`${spell.name}${tome ? ' (tome)' : ''}`}
               content={
                 <div class="bt-tip">
-                  <p>{spell.description}</p>
+                  <p>
+                    <LinkedText text={spell.description} />
+                  </p>
                   <div class="bt-tip__row bt-tip__dim">
                     <span>{tome ? `Cooldown ${spell.tomeCost.cooldown ?? 0} turns` : `${charges} charge${charges === 1 ? '' : 's'} left`}</span>
                     <span>

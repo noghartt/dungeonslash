@@ -13,7 +13,7 @@
 import { createContext } from 'preact';
 import type { ComponentChildren } from 'preact';
 import { useContext, useLayoutEffect, useRef } from 'preact/hooks';
-import { glossaryEntry, idWords, parseGlossaryText } from '../../data/glossary';
+import { glossaryEntry, idWords, linkTerms, parseGlossaryText } from '../../data/glossary';
 import type { GlossaryEntry } from '../../data/glossary';
 import { GLOSSARY_CATEGORY_LABELS } from '../../data/glossary/types';
 import { clickFromTouch, focusFromTouch, isTouch } from './touch';
@@ -43,6 +43,14 @@ export function RichText({ text }: { text: string }) {
   const segments = parseGlossaryText(text, warnUnknown);
   if (segments.length === 1 && segments[0]?.kind === 'text') return <>{segments[0].text}</>;
   return <>{segments.map((s, i) => (s.kind === 'text' ? s.text : <Term key={i} id={s.id} label={s.label} />))}</>;
+}
+
+/**
+ * Plain text from a sim formatter ("+5% dodge", "inflict bleed") with the stats, attributes and statuses it names
+ * turned into terms (`linkTerms`). For strings that carry no markup of their own.
+ */
+export function LinkedText({ text }: { text: string }) {
+  return <RichText text={linkTerms(text)} />;
 }
 
 /** What a term's tooltip shows: the entry's body (rich text) and its category. */

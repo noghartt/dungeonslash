@@ -10,7 +10,8 @@ import { STAGE, battle, isStaged, platePosition, slotX, standing } from '../../r
 import type { BattleView, ViewCombatant, ViewStatus } from '../../render/scenes/battle';
 import { phasesAt } from '../../sim/combat';
 import type { Intent } from '../../sim/types';
-import { Icon } from '../base';
+import { Icon, RichText, Term } from '../base';
+import { glossaryEntry, statusTermId } from '../../data/glossary';
 import { Tip } from './tip';
 import { INTENT_WORD, intentLine, partLine, partState, statusBadge, statusDescription, statusLine } from './text';
 
@@ -36,7 +37,7 @@ export function StatusIcons({ statuses, class: cls }: { statuses: readonly ViewS
   return (
     <div class={`bt-statuses ${cls ?? ''}`}>
       {statuses.map((s) => (
-        <Tip key={`${s.status}:${s.severity ?? ''}`} title={statusLine(s)} content={<div class="bt-tip">{statusDescription(s.status)}</div>}>
+        <Tip key={`${s.status}:${s.severity ?? ''}`} title={statusLine(s)} content={<div class="bt-tip"><RichText text={glossaryEntry(statusTermId(s.status))?.body ?? statusDescription(s.status)} /></div>}>
           <span class="bt-status" data-status={s.status}>
             <Icon source={statusIcon(s.status)} />
             {statusBadge(s) && <span class="bt-status__n">{statusBadge(s)}</span>}
@@ -70,7 +71,9 @@ function PlateTip({ c, view }: { c: ViewCombatant; view: BattleView }) {
       ))}
       {c.statuses.map((s) => (
         <div key={`${s.status}:${s.severity ?? ''}`} class="bt-tip__row bt-tip__dim">
-          {statusLine(s)}
+          <Term id={statusTermId(s.status)} class="ds-term--quiet">
+            {statusLine(s)}
+          </Term>
         </div>
       ))}
       {c.buffs.map((b) => (

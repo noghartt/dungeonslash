@@ -66,3 +66,34 @@
   color: var(--ds-bone-dark);
   margin-top: 2px;
 }
+/* a term that keeps the colour of where it stands (rarity words, tag chips, set names): only the dotted line marks it */
+.ds-term.ds-term--quiet {
+  color: inherit;
+}
+.ds-term.ds-term--quiet:hover,
+.ds-term.ds-term--quiet.ds-term--open {
+  color: var(--ds-bone-bright);
+}
+.ds-tooltip__lockhint {
+  margin-top: 2px;
+  text-align: right;
+  color: var(--ds-bone-dark);
+}
+/* in lines coloured by meaning (a gain in green, a loss in red, a rarity's affix colour) a term keeps that colour */
+.ds-bonus-line .ds-term,
+.ds-breakdown__pos .ds-term,
+.ds-breakdown__neg .ds-term,
+.bt-tip__bad .ds-term,
+.bt-tip__good .ds-term,
+.inv-unmet .ds-term {
+  color: inherit;
+}
+.ds-tree-tip__up .ds-term,
+.ds-tree-tip__down .ds-term {
+  color: inherit;
+}
+.run-tip--good .ds-term,
+.run-tip--stress .ds-term,
+.ds-blood .ds-term {
+  color: inherit;
+}

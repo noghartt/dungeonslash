@@ -132,6 +132,8 @@ export function TreeScreen({ params }: ScreenProps) {
       />,
       preview.node.name,
       TOOLTIP_OWNER,
+      // the tip stands at the far side of the chart: locked by the key only, with time to cross to it (ADR 0034)
+      { lock: 'key', grace: 1500 },
     );
   }, [hover, preview, picked]);
   useEffect(() => () => hideTooltip(TOOLTIP_OWNER), []);

@@ -24,6 +24,7 @@ import type { Rarity } from '../../data/ids';
 import { placeTip } from './tip-place';
 import { claimTip, focusFromTouch, isTouch, pressGesture } from './touch';
 import { isAction } from '../../app/input/bindings';
+import { hintText } from './key-hint';
 
 export interface TooltipState {
   title?: ComponentChildren;
@@ -43,6 +44,9 @@ export interface TooltipState {
   el?: Element;
   /** Locked (ADR 0034): the box takes the pointer and stays while the pointer is inside it or its children. */
   locked?: boolean;
+  /** How a tip with terms locks: 'delay' (default) by itself after LOCK_MS, 'key' only by the lock key or a click. */
+  lock?: 'delay' | 'key';
+  grace?: number;
 }
 
 /** A nested tip (level ≥ 1): the tooltip of a glossary term inside another tooltip. */
@@ -73,6 +77,13 @@ export const nestedTips = signal<NestedTip[]>([]);
 
 export interface TooltipOptions {
   rarity?: Rarity;
+  /**
+   * 'key': a tip of a dense grid (inventory cells, tree nodes) locks only by the lock key, never by itself, so a
+   * pointer moving on across the grid is never caught by a box that waited for it (ADR 0034).
+   */
+  lock?: 'delay' | 'key';
+  /** How long (ms) a locked tip waits for the pointer that left its anchor (default GRACE_MS): a tip far from its anchor needs longer. */
+  grace?: number;
   /** View point of the finger that asked for it (see `touchTip`). */
   touch?: { x: number; y: number } | null;
 }
@@ -114,7 +125,7 @@ export function showTooltip(anchor: Element, content: ComponentChildren, title?:
   pendingAnchor = null;
   if (!same) nestedTips.value = [];
   cancelClose();
-  tooltip.value = { ...viewRect(anchor), content, title, owner, el, ...(options.rarity ? { rarity: options.rarity } : {}), ...(options.touch ? { touch: options.touch } : {}), ...(same && prev?.locked ? { locked: true } : {}) };
+  tooltip.value = { ...viewRect(anchor), content, title, owner, el, ...(options.rarity ? { rarity: options.rarity } : {}), ...(options.touch ? { touch: options.touch } : {}), ...(options.lock ? { lock: options.lock } : {}), ...(options.grace ? { grace: options.grace } : {}), ...(same && prev?.locked ? { locked: true } : {}) };
 }
 
 // --- nested levels (ADR 0034) ----------------------------------------------------------------------------------
@@ -241,10 +252,11 @@ function checkStack(immediate = false): void {
     if (held < 0 && show && at && (inside(at, mouse.x, mouse.y) || at.contains(document.activeElement))) show();
     return;
   }
-  if (closeTimer === null) closeTimer = setTimeout(() => {
-    closeTimer = null;
-    checkStack(true);
-  }, GRACE_MS);
+  if (closeTimer === null)
+    closeTimer = setTimeout(() => {
+      closeTimer = null;
+      checkStack(true);
+    }, base?.grace ?? GRACE_MS);
 }
 
 /** Is a tip shown by a finger for this element (or owner) right now? */
@@ -470,10 +482,11 @@ interface TipBoxProps {
   locked: boolean;
   /** Identity of what is shown: a new one restarts the lock fill. */
   ident: unknown;
+  lockMode?: 'delay' | 'key' | undefined;
 }
 
 /** One tooltip box of the stack, placed against its anchor, with the lock fill when it holds terms. */
-function TipBox({ level, anchor, title, content, rarity, touch, locked, ident }: TipBoxProps) {
+function TipBox({ level, anchor, title, content, rarity, touch, locked, ident, lockMode = 'delay' }: TipBoxProps) {
   const box = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [terms, setTerms] = useState(false);
@@ -495,9 +508,11 @@ function TipBox({ level, anchor, title, content, rarity, touch, locked, ident }:
       lockTipLevel(level);
       return;
     }
+    if (lockMode === 'key') return;
     const timer = setTimeout(() => lockTipLevel(level), LOCK_MS);
     return () => clearTimeout(timer);
-  }, [terms, locked, ident, level, touch]);
+  }, [terms, locked, ident, level, touch, lockMode]);
+  const keyHint = terms && !locked && !touch && lockMode === 'key' ? hintText('lockTip', false) : '';
 
   return (
     <div
@@ -512,7 +527,8 @@ function TipBox({ level, anchor, title, content, rarity, touch, locked, ident }:
     >
       {title !== undefined && <div class="ds-tooltip__title">{title}</div>}
       {content}
-      {terms && !touch && <div key={String(locked)} class={`ds-tooltip__lock ${locked ? 'ds-tooltip__lock--on' : ''}`} style={locked ? undefined : { animationDuration: `${LOCK_MS}ms` }} aria-hidden="true" />}
+      {keyHint && <div class="ds-tooltip__lockhint">{keyHint}: lock</div>}
+      {terms && !touch && (locked || lockMode !== 'key') && <div key={String(locked)} class={`ds-tooltip__lock ${locked ? 'ds-tooltip__lock--on' : ''}`} style={locked ? undefined : { animationDuration: `${LOCK_MS}ms` }} aria-hidden="true" />}
     </div>
   );
 }
@@ -527,7 +543,7 @@ export function TooltipLayer() {
   if (!state) return <div class="ds-tooltip-layer" />;
   return (
     <div class="ds-tooltip-layer">
-      <TipBox level={0} anchor={state} title={state.title} content={state.content} rarity={state.rarity} touch={state.touch} locked={!!state.locked} ident={state.owner} />
+      <TipBox level={0} anchor={state} title={state.title} content={state.content} rarity={state.rarity} touch={state.touch} locked={!!state.locked} ident={state.owner} lockMode={state.lock} />
       {nested.map((n, i) => (
         <TipBox key={`${i}-${n.key}`} level={i + 1} anchor={n} title={n.title} content={n.content} touch={n.touch} locked={n.locked} ident={n.el} />
       ))}

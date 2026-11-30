@@ -18,7 +18,8 @@ import { carriedItems } from '../../sim/inventory';
 import { useItem } from '../../sim/run';
 import { computeStats } from '../../sim/stats';
 import type { Hero, ItemInstance, StatContext, StatusInstance, Wound } from '../../sim/types';
-import { Bar, Button, Icon, Tooltip } from '../base';
+import { Bar, Button, Icon, RichText, Term, Tooltip } from '../base';
+import { afflictionTermId, glossaryEntry, statusTermId, traumaTermId, virtueTermId, woundTermId } from '../../data/glossary';
 import { mindIcon, statusIcon, woundIcon } from '../../render/icons';
 import { BodyDiagram } from './body-diagram';
 import { PART_LABEL, itemLabel, titleCase } from './tactics-model';
@@ -200,9 +201,9 @@ export function BodyTab() {
               <div key={w.id} class={`ds-wound ds-wound--${sev}`} data-testid={`body-wound-${w.id}`} data-wound={w.type}>
                 <Icon source={woundIcon(w.type)} class="ds-wound__icon" />
                 <div class="ds-wound__main">
-                  <Tooltip title={def.name} content={<WoundTip w={w} />}>
-                    <span class="ds-wound__name">{def.name}</span>
-                  </Tooltip>
+                  <Term id={woundTermId(w.type)} class="ds-term--quiet ds-wound__name">
+                    {def.name}
+                  </Term>
                   <span class="ds-wound__where">{locationOf(w)}</span>
                   <span class={`ds-wound__sev ds-wound__sev--${sev}`}>{sev}</span>
                   {timer && <span class="ds-wound__timer" data-testid={`body-wound-${w.id}-timer`}>{timer}</span>}
@@ -236,7 +237,9 @@ export function BodyTab() {
                   <Icon source={statusIcon(s.status)} class="ds-wound__icon" />
                   <div class="ds-wound__main">
                     <span class="ds-wound__name">
-                      {STATUS_NAME[s.status] ?? titleCase(s.status)}
+                      <Term id={statusTermId(s.status)} class="ds-term--quiet">
+                        {STATUS_NAME[s.status] ?? titleCase(s.status)}
+                      </Term>
                       {s.severity ? ` (${s.severity})` : ''}
                     </span>
                     <span class="ds-wound__where">{s.part ? titleCase(PART_LABEL[s.part as BodyPartId] ?? s.part) : 'Torso'}</span>
@@ -271,18 +274,6 @@ function countOf(items: ItemInstance[], base: ItemBaseId): number {
   return items.filter((i) => i.baseId === base).reduce((n, i) => n + i.stack, 0);
 }
 
-function WoundTip({ w }: { w: Wound }) {
-  const def = getWoundDef(w.type);
-  return (
-    <div class="ds-col" style={{ gap: '2px' }}>
-      <span class="ds-dim">{def.description}</span>
-      <BonusLines bonus={def.bonus} />
-      {def.treatedBy.length > 0 && <span>Field treatment: {def.treatedBy.map(itemLabel).join(', ')}</span>}
-      {def.surgeonCost !== undefined && <span class="ds-gold">Surgeon: {def.surgeonCost} gold</span>}
-    </div>
-  );
-}
-
 function MindPanel({ hero: h }: { hero: Hero }) {
   const m = h.mind;
   const aff = m.affliction ? getAfflictionDef(m.affliction) : null;
@@ -294,7 +285,7 @@ function MindPanel({ hero: h }: { hero: Hero }) {
     <section class="ds-body__mind" data-testid="body-mind">
       <div class="ds-sheet-group__title">Mind</div>
       <div class="ds-row ds-between">
-        <span>Stress</span>
+        <Term id="stress" label="Stress" class="ds-term--quiet" />
         <span class={zone} data-testid="body-stress-value">
           {m.stress} / {STRESS_MAX}
         </span>
@@ -311,7 +302,9 @@ function MindPanel({ hero: h }: { hero: Hero }) {
         <div class="ds-mind-state ds-mind-state--affliction" data-testid="body-affliction">
           <span class="ds-mind-state__head">
             <Icon source={mindIcon(aff.id)} />
-            <span class="ds-mind-state__name">{aff.name}</span>
+            <Term id={afflictionTermId(aff.id)} class="ds-term--quiet ds-mind-state__name">
+              {aff.name}
+            </Term>
           </span>
           <span class="ds-dim">{aff.description}</span>
           <BonusLines bonus={aff.bonus} />
@@ -322,20 +315,24 @@ function MindPanel({ hero: h }: { hero: Hero }) {
         <div class="ds-mind-state ds-mind-state--virtue" data-testid="body-virtue">
           <span class="ds-mind-state__head">
             <Icon source={mindIcon(vir.id)} />
-            <span class="ds-mind-state__name">{vir.name}</span>
+            <Term id={virtueTermId(vir.id)} class="ds-term--quiet ds-mind-state__name">
+              {vir.name}
+            </Term>
           </span>
           <span class="ds-dim">{vir.description}</span>
           <BonusLines bonus={vir.bonus} />
         </div>
       )}
       {!aff && !vir && <div class="ds-dim ds-mind-calm">{m.stress >= STRESS_RESOLVE_THRESHOLD ? 'Resolve holds.' : `Resolve is tested at ${STRESS_RESOLVE_THRESHOLD}.`}</div>}
-      <div class="ds-sheet-group__title ds-body__sub">Traumas</div>
+      <div class="ds-sheet-group__title ds-body__sub">
+        <Term id="traumas" label="Traumas" class="ds-term--quiet" />
+      </div>
       {m.traumas.length === 0 && <div class="ds-dim">None yet.</div>}
       <div class="ds-traumas ds-scroll">
         {[...negative, ...positive].map((t) => {
           const def = getTraumaDef(t);
           return (
-            <Tooltip key={t} title={def.name} content={<span class="ds-dim">{def.description}</span>}>
+            <Tooltip key={t} title={def.name} content={<span class="ds-dim"><RichText text={glossaryEntry(traumaTermId(t))?.body ?? def.description} /></span>}>
               <div class={`ds-trauma ${def.positive ? 'ds-trauma--good' : 'ds-trauma--bad'}`} data-testid={`body-trauma-${t}`}>
                 <span class="ds-trauma__head">
                   <Icon source={mindIcon(t)} />

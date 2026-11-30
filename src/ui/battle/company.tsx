@@ -16,7 +16,8 @@ import { COMPANY_PLATE, battle, companyRowsOf, findCombatant } from '../../rende
 import type { BattleView, CompanyRow, ViewCombatant } from '../../render/scenes/battle';
 import { HIRELING_BROKEN, companyHardening } from '../../sim/combat';
 import type { CombatState, Intent } from '../../sim/types';
-import { Icon } from '../base';
+import { Icon, Term } from '../base';
+import { statusTermId } from '../../data/glossary';
 import { StatusIcons } from './plates';
 import { Tip } from './tip';
 import { INTENT_WORD, intentLine, partLine, partState, statusLine } from './text';
@@ -57,7 +58,7 @@ function AllyTip({ c, view }: { c: ViewCombatant; view: BattleView }) {
         </span>
       </div>
       <div class={`bt-tip__row ${isBroken(c) ? 'bt-tip__bad' : 'bt-tip__dim'}`}>
-        <span>{isBroken(c) ? 'Nerve broken: weaker now, gone when this is over' : 'Stress'}</span>
+        <span>{isBroken(c) ? 'Nerve broken: weaker now, gone when this is over' : <Term id="stress" label="Stress" class="ds-term--quiet" />}</span>
         <span>
           {Math.round(c.stress)}/{HIRELING_STRESS_MAX}
         </span>
@@ -70,7 +71,9 @@ function AllyTip({ c, view }: { c: ViewCombatant; view: BattleView }) {
       ))}
       {c.statuses.map((s) => (
         <div key={`${s.status}:${s.severity ?? ''}`} class="bt-tip__row bt-tip__dim">
-          {statusLine(s)}
+          <Term id={statusTermId(s.status)} class="ds-term--quiet">
+            {statusLine(s)}
+          </Term>
         </div>
       ))}
       {c.buffs.map((b) => (

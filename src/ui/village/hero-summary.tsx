@@ -12,7 +12,7 @@ import { heroLook, heroPortraitCanvas } from '../../render/sprites';
 import { totalHp } from '../../sim/body';
 import { computeStats, xpToNext } from '../../sim/stats';
 import type { Hero, VillageState } from '../../sim/types';
-import { Bar, Icon, Panel, Tooltip, hintSuffix } from '../base';
+import { Bar, Icon, LinkedText, Panel, Term, Tooltip, hintSuffix } from '../base';
 import { heroConditions, isTimedCondition } from './conditions';
 import { debtRepayText } from './notices';
 // post-MVP hirelings (ADR 0030): the party at a glance, the way into the Company tab
@@ -122,17 +122,16 @@ export function HeroSummary({ hero, village, gore = 'full', permadeath = false }
         <span
           class={`ds-village-chip ${negTraumas > 0 ? 'ds-village-chip--stress' : ''}`}
           data-testid="village-hero-traumas"
-          title="Persistent traumas & quirks"
         >
-          Traumas: {totalTraumas}
+          <Term id="traumas" class="ds-term--quiet" label="Traumas" />: {totalTraumas}
         </span>
         {debt > 0 && (
           <span
             class="ds-village-chip ds-village-chip--danger"
             data-testid="village-debt"
-            title={`Gravedigger's debt: ${debtRepayText()} Village shop prices +${DEBT_PRICE_PCT}%.`}
+            aria-label={`Gravedigger's debt: ${debtRepayText()} Village shop prices +${DEBT_PRICE_PCT}%.`}
           >
-            Debt: {debt}g
+            <Term id="death_debt" class="ds-term--quiet" label="Debt" />: {debt}g
           </span>
         )}
         {conditions.map((c) => (
@@ -145,7 +144,9 @@ export function HeroSummary({ hero, village, gore = 'full', permadeath = false }
                 {c.effects.length > 0 && (
                   <ul class="ds-village-cond-tip__effects">
                     {c.effects.map((line) => (
-                      <li key={line}>{line}</li>
+                      <li key={line}>
+                        <LinkedText text={line} />
+                      </li>
                     ))}
                   </ul>
                 )}

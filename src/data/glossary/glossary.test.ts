@@ -8,6 +8,7 @@ import {
   attrTermId,
   escapeMarkup,
   glossaryByCategory,
+  linkTerms,
   glossaryEntry,
   modifierMarkup,
   parseGlossaryText,
@@ -149,5 +150,25 @@ describe('glossary coverage', () => {
     expect(searchGlossary('death door').map((e) => e.id)).toContain('deaths_door');
     expect(searchGlossary('zzzz')).toEqual([]);
     expect(searchGlossary('  ').length).toBe(GLOSSARY.length);
+  });
+});
+
+describe('linkTerms', () => {
+  it('links stats, attributes, statuses and concepts in formatter lines', () => {
+    expect(linkTerms('+5% dodge')).toBe('+5% {t:stat_dodge|dodge}');
+    expect(linkTerms('12% increased Maximum HP')).toBe('12% increased {t:stat_max_hp|Maximum HP}');
+    expect(linkTerms('+2 Strength, +10% stress resistance')).toBe('+2 {t:attr_str|Strength}, +10% {t:stat_stress_resist|stress resistance}');
+    expect(linkTerms('inflict heavy bleed (2 turns)')).toBe('inflict heavy {t:status_bleed|bleed} (2 turns)');
+    expect(linkTerms("at Death's Door: +5 stress")).toBe("at {t:deaths_door|Death's Door}: +5 {t:stress|stress}");
+  });
+
+  it('leaves common words and markup-like text alone', () => {
+    expect(linkTerms('5–9 slash damage')).toBe('5–9 slash damage');
+    expect(linkTerms('light source')).toBe('light source');
+    expect(stripMarkup(linkTerms('odd {t:x} text'))).toBe('odd {t:x} text');
+    // every produced id resolves
+    const unknown: string[] = [];
+    parseGlossaryText(linkTerms('+1 Perception, +3% critical chance, 10% reduced Speed, inflict stun, gain guard'), (id) => unknown.push(id));
+    expect(unknown).toEqual([]);
   });
 });

@@ -2,6 +2,7 @@
 import { formatBonus } from '../../data/tree';
 import { formatModifier } from '../../sim/stats';
 import type { Bonus, ModTarget, Modifier } from '../../sim/types';
+import { LinkedText } from '../base';
 
 /** Stats where a higher value is worse for the hero. */
 const HIGHER_IS_WORSE: ReadonlySet<ModTarget> = new Set<ModTarget>(['damageTaken', 'ambushChance', 'priceMod']);
@@ -19,7 +20,7 @@ export function BonusLines({ bonus }: { bonus: Bonus }) {
     <>
       {mods.map((m, i) => (
         <span key={`m${i}`} class={`ds-bonus-line ${isBenefit(m) ? 'ds-breakdown__pos' : 'ds-breakdown__neg'}`} data-benefit={isBenefit(m) ? 'true' : 'false'}>
-          {formatModifier(m)}
+          <LinkedText text={formatModifier(m)} />
         </span>
       ))}
       {extra.map((l) => (

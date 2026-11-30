@@ -19,7 +19,7 @@ import { countItems, findItem } from '../../sim/inventory';
 import { baseOf, durabilityOf, itemName, itemValue, maxDurability, wearState } from '../../sim/items';
 import { buy, buyPrice, getShopState, listServices, sell, sellPrice, treat } from '../../sim/village';
 import type { GameState, ItemInstance, ServiceOffer, ShopOffer, ShopState } from '../../sim/types';
-import { Button, Modal, Panel, Tabs, isTouch } from '../base';
+import { Button, LinkedText, Modal, Panel, Tabs, isTouch } from '../base';
 import { ask, perform } from './actions';
 import { drag, registerDropZone } from './drag';
 import { activeShop, flash, pointedItem } from './feedback';
@@ -222,13 +222,15 @@ function ServiceRow({ offer, index, purse }: { offer: ServiceOffer; index: numbe
       }}
     >
       <div class="shop-offer__text">
-        <div class="shop-offer__name">{partWords(offer.label)}</div>
+        <div class="shop-offer__name">
+          <LinkedText text={partWords(offer.label)} />
+        </div>
         {target && !offer.label.includes(target.text.replace(/ \(.*\)$/, '')) && (
           <div class="shop-offer__target" data-testid={`shop-service-target-${index}`}>
             {target.text}
           </div>
         )}
-        <div class="shop-offer__sub">{offer.enabled ? partWords(offer.description) : offer.disabledReason === 'unavailable' || !offer.disabledReason ? 'Nothing to mend' : reasonText(offer.disabledReason)}</div>
+        <div class="shop-offer__sub">{offer.enabled ? <LinkedText text={partWords(offer.description)} /> : offer.disabledReason === 'unavailable' || !offer.disabledReason ? 'Nothing to mend' : reasonText(offer.disabledReason)}</div>
         {repairing && <RepairBar item={repairing} />}
       </div>
       <span class={`shop-offer__price ${poor ? 'inv-unmet' : 'inv-gold'}`}>{offer.price}g</span>
