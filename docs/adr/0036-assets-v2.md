@@ -113,7 +113,8 @@ makes the room dark and the pools of light, and illumination must read as a high
 * **The engine's lights are layered on top.** A prop's lights burn as the legacy fire of their `kind` (same colour,
   flicker, reach, embers, and the light-band rules that put fixtures out as the meter falls — a prop that is out
   shows its sheet with the emissive pixels removed); actors' and view models' lights are small unshadowed lights of
-  their own colour; drawn effect sheets that are light (`add` / `emissive`) cast a brief washed light. The hero's
+  their own colour, and an actor's light follows its emissive mask (out on a cel that paints no glow — eyes gone
+  dark in death — and placed where the glow is painted on that cel); drawn effect sheets that are light (`add` / `emissive`) cast a brief washed light. The hero's
   light, the light meter and the fog are as in ADR 0025.
 * **Screen-space art carries its own value plan.** View models and backdrops are not relit by the room: the hands'
   half-light tint is eased for v2 hands, a backdrop is shown as painted where the frame looks at nothing.

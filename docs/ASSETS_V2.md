@@ -173,8 +173,11 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
 * **Actors.** A rank without a sheet is drawn by the legacy billboard on its own (ship all four). Cels are trimmed
   to their ink, so empty margin costs nothing; keep `anchorX/anchorY` constant across frames. The figure must be
   `heightUnits × 343 / dist` px tall: plates, damage numbers and the engine's wound marks are placed by
-  `heightUnits`. A boss form with its own legacy figure needs its own folder (`vicar_sanguis_beast`). At most two
-  `lights` per actor burn. Poses without a row are made up inside v2 (§2.1); `idle_wounded` (shown under 40 % HP)
+  `heightUnits`. A boss form with its own legacy figure needs its own folder (`vicar_sanguis_beast`).
+  `impactFrame` is 0-based. `lights`: `x` / `y` are world units from the anchor, `y` upward from the feet; at most
+  two burn. A light FOLLOWS THE EMISSIVE MASK when the rank has one: it is out on a cel without emissive pixels
+  (eyes shut, gone dark in `dying`), and an actor's single light sits at the centroid of the cel's emissive pixels
+  (the head that rears takes its glow along). Without a mask it burns where authored and never on a `dying*` row. Poses without a row are made up inside v2 (§2.1); `idle_wounded` (shown under 40 % HP)
   and `dying_headless` are used when present. Sheets are pre-lit art: the engine eases its relight for them and
   adds a halo around `.emit.png` pixels.
 * **Wall textures.** A 64×64 wall tile is raised the way the procedural one is: 48 rows of `catacomb_brick` above

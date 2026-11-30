@@ -154,7 +154,8 @@ describe('v2 actors behind the adapter', () => {
     standActor(st, sprite, 1.5, 0);
     expect(st.lights.length).toBe(before + 1);
     const l = st.lights[st.lights.length - 1]!;
-    expect(l.z).toBeCloseTo(0.15, 6);
+    // at the glow the cel paints (its emissive mask), not at the JSON's spot for the standing figure
+    expect(l.z).toBeCloseTo((48 - 5.5) / sprite.pxPerUnit, 6);
     expect(l.color).toEqual([1, 179 / 255, 92 / 255]);
     expect((l as { shadow?: boolean }).shadow).toBe(false);
     // a body fading out carries none

@@ -151,6 +151,53 @@ export function v2ActorCel(id: string, rank: V2Rank, clip: string, frame: number
   });
 }
 
+const glowCentres = new WeakMap<FpSprite, { right: number; up: number } | null>();
+
+/** Where a cel's emissive pixels are, in world units from its origin (their centroid); null when it has none. */
+export function emissiveCentre(cel: FpSprite): { right: number; up: number } | null {
+  let c = glowCentres.get(cel);
+  if (c !== undefined) return c;
+  c = null;
+  const em = cel.emissive;
+  if (em) {
+    const w = cel.buf.w;
+    let sx = 0;
+    let sy = 0;
+    let n = 0;
+    for (let i = 0; i < em.length; i++) {
+      if (!em[i]) continue;
+      sx += (i % w) + 0.5;
+      sy += Math.floor(i / w) + 0.5;
+      n++;
+    }
+    if (n > 0) c = { right: (sx / n - cel.ox) / cel.pxPerUnit, up: (cel.oy - sy / n) / cel.pxPerUnit };
+  }
+  glowCentres.set(cel, c);
+  return c;
+}
+
+/**
+ * The lights an actor carries on one cel. A light is the glow of something painted — lit eyes, a lantern — so
+ * it FOLLOWS THE EMISSIVE MASK when the rank's sheet has one: on a cel without emissive pixels it is out (eyes
+ * shut in a blow, gone dark in death), and an actor's single light sits where the cel's emissive pixels are (the
+ * head that rears and lunges takes its glow along) rather than where the JSON put it for the standing figure.
+ * Without a mask the light burns where it was authored, on the frames it names, and never on a death row.
+ */
+function actorLights(def: V2ActorDef, rank: V2Rank, cel: FpSprite, f: V2PoseFrame, sunk: number): FpSpriteLight[] {
+  if (def.lights.length === 0) return [];
+  const sheet = def.ranks[rank];
+  const masked = !!sheet?.emit && v2Image(sheet.emit) !== undefined;
+  const centre = masked ? emissiveCentre(cel) : null;
+  if (masked ? !centre : f.clip.startsWith('dying')) return [];
+  const out: FpSpriteLight[] = [];
+  for (const l of def.lights) {
+    if (!lightOn(l.frame, f.frame) || out.length >= V2_ACTOR_LIGHT.max) continue;
+    const at = centre && def.lights.length === 1 ? centre : { right: l.x, up: l.y };
+    out.push({ right: at.right + f.shift, up: at.up - sunk, color: l.color, radius: l.radius, intensity: V2_ACTOR_LIGHT.intensity, flicker: l.flicker });
+  }
+  return out;
+}
+
 /**
  * The billboard of a pose frame (clips.ts `poseFrame`): the cel, moved sideways for a flinch, sunk under the floor
  * line for the death of a creature without a death row, with the lights the actor carries on that cel.
@@ -161,9 +208,11 @@ export function v2ActorSprite(id: string, rank: V2Rank, f: V2PoseFrame): FpSprit
   const def = v2ActorDef(id)!;
   const shiftPx = Math.round(f.shift * cel.pxPerUnit);
   const sinkPx = f.sink > 0 ? Math.round(f.sink * cel.oy) : 0;
-  const lit = def.lights.some((l) => lightOn(l.frame, f.frame));
-  if (shiftPx === 0 && sinkPx === 0 && !lit) return cel;
+  if (shiftPx === 0 && sinkPx === 0 && def.lights.length === 0) return cel;
   return actorPoses.get(`${id}|${rank}|${f.clip}|${f.frame}|${shiftPx}|${sinkPx}`, () => {
+    // a sinking body's glow goes out with it
+    const lights = sinkPx > 0 ? [] : actorLights(def, rank, cel, f, 0);
+    if (shiftPx === 0 && sinkPx === 0 && lights.length === 0) return cel;
     let out: FpSprite = { ...cel, ox: cel.ox - shiftPx };
     if (sinkPx > 0) {
       const keep = cel.oy - sinkPx;
@@ -173,14 +222,7 @@ export function v2ActorSprite(id: string, rank: V2Rank, f: V2PoseFrame): FpSprit
       out = { ...rest, buf: cel.buf.crop(0, 0, cel.buf.w, keep), oy: keep };
       if (cel.emissive) out.emissive = cel.emissive.subarray(0, cel.buf.w * keep);
     }
-    if (lit) {
-      const lights: FpSpriteLight[] = [];
-      for (const l of def.lights) {
-        if (!lightOn(l.frame, f.frame) || lights.length >= V2_ACTOR_LIGHT.max) continue;
-        lights.push({ right: l.x + f.shift, up: l.y - (sinkPx > 0 ? sinkPx / cel.pxPerUnit : 0), color: l.color, radius: l.radius, intensity: V2_ACTOR_LIGHT.intensity, flicker: l.flicker });
-      }
-      out.lights = lights;
-    }
+    if (lights.length > 0) out.lights = lights;
     return out;
   });
 }

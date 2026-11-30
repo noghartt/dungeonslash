@@ -2,12 +2,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { PixelBuffer } from '../pixel/buffer';
 import { PAL, isOnPalette } from '../pixel/palette';
 import { FP_FOCAL, RANK_DIST, type FpTexture } from '../fp/types';
-import { cutCel, opaqueBox, resampleCel, v2ActorActive, v2ActorCel, v2ActorReady, v2ActorSprite, v2Backdrop, v2FxCel, v2FxDef, v2FxReplacing, v2PropSprite, v2Texture, v2Textures, v2ViewCel, v2ViewModelDef } from './cels';
+import { cutCel, emissiveCentre, opaqueBox, resampleCel, v2ActorActive, v2ActorCel, v2ActorReady, v2ActorSprite, v2Backdrop, v2FxCel, v2FxDef, v2FxReplacing, v2PropSprite, v2Texture, v2Textures, v2ViewCel, v2ViewModelDef } from './cels';
 import { V2_BAKED, easeLight, lightColorOf } from './lighting';
 import { canDecodeV2, cleanV2Pixels, loadV2Images, v2Pending } from './loader';
 import { packFiles } from './pack';
-import { artEpoch, artSet, onArtChange, setArtSet, v2Pack, v2Status } from './store';
-import { clearFixture, installFixture } from './__fixtures__/pack';
+import { artEpoch, artSet, onArtChange, provideV2Images, setArtSet, v2Pack, v2Status } from './store';
+import { clearFixture, fixturePack, installFixture, painted } from './__fixtures__/pack';
 
 afterEach(() => {
   setArtSet('v2');
@@ -105,21 +105,48 @@ describe('v2 cels', () => {
     expect(v2ActorCel('ghoul', 0, 'idle', 0)).toBeNull();
   });
 
-  it('pose sprites: a flinch moves the origin, a sinking body is cut at the floor, lights ride along', () => {
+  it('pose sprites: a flinch moves the origin, a sinking body is cut at the floor', () => {
     installFixture();
     const cel = v2ActorCel('skeleton_soldier', 0, 'idle', 0)!;
     const still = v2ActorSprite('skeleton_soldier', 0, { clip: 'idle', frame: 0, shift: 0, sink: 0 })!;
     expect(still.buf).toBe(cel.buf);
-    expect(still.lights).toEqual([{ right: 0.05, up: 0.15, color: [1, 179 / 255, 92 / 255], radius: 1.2, intensity: 0.8, flicker: 0.3 }]);
     const flinch = v2ActorSprite('skeleton_soldier', 0, { clip: 'idle', frame: 0, shift: 0.05, sink: 0 })!;
     expect(flinch.ox).toBe(cel.ox - Math.round(0.05 * cel.pxPerUnit));
-    expect(flinch.lights![0]!.right).toBeCloseTo(0.1, 6);
     const half = v2ActorSprite('skeleton_soldier', 0, { clip: 'idle', frame: 0, shift: 0, sink: 0.5 })!;
     expect(half.buf.h).toBe(23);
     expect(half.oy).toBe(23);
     expect(half.emissive!.length).toBe(36 * 23);
+    // a sinking body's glow goes out with it
+    expect(half.lights).toBeUndefined();
     const gone = v2ActorSprite('skeleton_soldier', 0, { clip: 'idle', frame: 0, shift: 0, sink: 1 })!;
     expect(gone.buf.w * gone.buf.h).toBe(1);
+  });
+
+  it('an actor\'s light follows its emissive mask: where the glow is painted, out where it is not', () => {
+    installFixture();
+    const cel = v2ActorCel('skeleton_soldier', 0, 'idle', 0)!;
+    // the fixture's mask is a 3 × 3 block at the top middle of every cel: the light sits THERE, not at the
+    // (0.05, 0.15) its JSON gives for the standing figure
+    const centre = emissiveCentre(cel)!;
+    expect(centre.right).toBeCloseTo(0.5 / cel.pxPerUnit, 6);
+    expect(centre.up).toBeCloseTo((48 - 5.5) / cel.pxPerUnit, 6);
+    const still = v2ActorSprite('skeleton_soldier', 0, { clip: 'idle', frame: 0, shift: 0, sink: 0 })!;
+    expect(still.lights).toEqual([{ right: centre.right, up: centre.up, color: [1, 179 / 255, 92 / 255], radius: 1.2, intensity: 0.8, flicker: 0.3 }]);
+    expect(v2ActorSprite('skeleton_soldier', 0, { clip: 'idle', frame: 0, shift: 0.05, sink: 0 })!.lights![0]!.right).toBeCloseTo(centre.right + 0.05, 6);
+    // a cel whose mask is empty: the eyes are shut, the light is out (and the plain cel is returned)
+    const pack = fixturePack();
+    const dark = painted('actors/skeleton_soldier/r1.emit.png');
+    for (let y = 100; y < 150; y++) for (let x = 0; x < dark.w; x++) dark.set(x, y, 0);
+    provideV2Images([['actors/skeleton_soldier/r1.emit.png', dark]]);
+    expect(pack.actors.get('skeleton_soldier')!.clips['dying']!.row).toBe(2);
+    const dying = v2ActorSprite('skeleton_soldier', 0, { clip: 'dying', frame: 1, shift: 0, sink: 0 })!;
+    expect(dying.lights).toBeUndefined();
+    expect(dying).toBe(v2ActorCel('skeleton_soldier', 0, 'dying', 1));
+    expect(v2ActorSprite('skeleton_soldier', 0, { clip: 'attack', frame: 1, shift: 0, sink: 0 })!.lights).toHaveLength(1);
+    // rank 2 has no mask: the light burns where it was authored — and never on a death row
+    const far = v2ActorSprite('skeleton_soldier', 1, { clip: 'idle', frame: 0, shift: 0, sink: 0 })!;
+    expect(far.lights).toEqual([{ right: 0.05, up: 0.15, color: [1, 179 / 255, 92 / 255], radius: 1.2, intensity: 0.8, flicker: 0.3 }]);
+    expect(v2ActorSprite('skeleton_soldier', 1, { clip: 'dying', frame: 0, shift: 0, sink: 0 })!.lights).toBeUndefined();
   });
 
   it('props: resampled from their authored scale, stepped by their own fps', () => {
