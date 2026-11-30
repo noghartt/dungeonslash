@@ -2,14 +2,14 @@
  * What the first-person scenes share: how a frame is lit, edge pulses (hurt, heal), and the mind's hold on the
  * picture (ADAPTER over fp/fx/mind).
  */
-import type { AfflictionId, StatusId, VirtueId } from '../../../data/ids';
+import type { AfflictionId, GoreLevel, StatusId, VirtueId } from '../../../data/ids';
 import type { Hero } from '../../../sim/types';
 import type { PixelBuffer } from '../../pixel/buffer';
 import { bayer4 } from '../../pixel/dither';
 import { ambientFor, type FpScene } from '../../fp/core';
 import { applyMindFx, mindFxOf, mindStinger, mindSway as sway, type MindFxState, type MindStingerKind } from '../../fp/fx/mind';
 import { relightColor } from '../../pixel/relight';
-import { fxMs, v2FxCel, v2FxReplacing } from '../../v2/cels';
+import { fxMs, v2FxCel, v2FxDef, v2FxReplacing } from '../../v2/cels';
 import { artEpoch } from '../../v2/store';
 import type { V2FxDef } from '../../v2/types';
 
@@ -158,39 +158,60 @@ export interface V2ScreenState {
   /** 0..1 of the hero's hit points */
   hpPct?: number;
   deathsDoor?: boolean;
+  /** light meter 0..100 */
+  light?: number;
+  /** the hero's stress 0..200, and whether an affliction holds them */
+  stress?: number;
+  afflicted?: boolean;
   /** 0..1: a blow just taken / a heal just received, fading */
   hurt?: number;
   heal?: number;
+  /** the player's gore setting: sheets that show blood (`"gore": true`) are not drawn at `off` */
+  gore?: GoreLevel;
 }
 
-/** Hit points under which the low-HP sheet pulses. */
+/** Hit points under which the low-HP sheet pulses; the light under which the dark creeps in; stress that shows. */
 const V2_LOW_HP = 0.35;
+const V2_DARK_LIGHT = 25;
+const V2_MAD_STRESS = 100;
+
+/** The roles a screen-space sheet can take (see `drawV2Screen`). */
+export const V2_SCREEN_ROLES = ['vignette', 'darkness', 'madness', 'low_hp', 'deaths_door', 'hurt', 'heal'] as const;
+export type V2ScreenRole = (typeof V2_SCREEN_ROLES)[number];
+
+/** The pack's sheet for a role: one that names `screen:<role>` in its `replaces`, else the sheet whose id is the role. */
+export function v2ScreenSheet(role: V2ScreenRole, gore: GoreLevel = 'full'): V2FxDef | undefined {
+  const def = v2FxReplacing(`screen:${role}`) ?? v2FxDef(role);
+  return def && def.space === 'screen' && !(def.gore && gore === 'off') ? def : undefined;
+}
 
 /**
  * THE HOOK for v2 screen border effects (the later lighting / FX pass). Called by the room and battle scenes over
  * the world, the hands and the mind's passes, under the HUD's marker and numbers. A screen-space sheet of the
- * pack (`"space": "screen"`) takes a role here by naming it in its `replaces`:
+ * pack (`"space": "screen"`) takes a role by its id, or by naming `screen:<role>` in its `replaces`:
  *
- *   screen:vignette      always (the frame's dark border)          screen:hurt   a blow taken (fades)
- *   screen:low_hp        pulsing while the hero is badly hurt       screen:heal   a heal received (fades)
- *   screen:deaths_door   while the hero stands at Death's Door
+ *   vignette      always (the frame's dark border)            low_hp        pulsing while the hero is badly hurt
+ *   darkness      creeping in as the light meter runs out      deaths_door   while the hero stands at Death's Door
+ *   madness       while stress is past breaking or afflicted   hurt / heal   a blow taken / a heal received (fade)
  *
- * Roles the pack does not fill draw nothing (the procedural edge pulses and mind passes are still the scenes').
- * Returns how many sheets were drawn.
+ * Roles the pack does not fill draw nothing; the procedural edge pulses and the mind's passes are still the
+ * scenes' (this pass is laid over them, it does not replace them yet). Returns how many sheets were drawn.
  */
 export function drawV2Screen(frame: PixelBuffer, s: V2ScreenState): number {
   let n = 0;
-  const play = (role: string, strength: number, t = s.tMs): void => {
-    const def = strength > 0 ? v2FxReplacing(role) : undefined;
-    if (!def || def.space !== 'screen') return;
-    drawV2Sheet(frame, { ...def, loop: true }, t, strength);
+  const play = (role: V2ScreenRole, strength: number): void => {
+    const def = strength > 0 ? v2ScreenSheet(role, s.gore) : undefined;
+    if (!def) return;
+    drawV2Sheet(frame, { ...def, loop: true }, s.tMs, strength);
     n++;
   };
-  play('screen:vignette', 1);
-  if (s.hpPct !== undefined && s.hpPct < V2_LOW_HP) play('screen:low_hp', 0.55 + 0.45 * Math.abs(Math.sin(s.tMs / 420)));
-  if (s.deathsDoor) play('screen:deaths_door', 1);
-  play('screen:hurt', s.hurt ?? 0);
-  play('screen:heal', s.heal ?? 0);
+  play('vignette', 1);
+  if (s.light !== undefined && s.light <= V2_DARK_LIGHT) play('darkness', 0.35 + 0.65 * (1 - s.light / V2_DARK_LIGHT));
+  if (s.afflicted || (s.stress ?? 0) >= V2_MAD_STRESS) play('madness', s.afflicted ? 1 : 0.6);
+  if (s.hpPct !== undefined && s.hpPct < V2_LOW_HP && !s.deathsDoor) play('low_hp', 0.5 + 0.5 * Math.abs(Math.sin(s.tMs / 420)));
+  if (s.deathsDoor) play('deaths_door', 1);
+  play('hurt', s.hurt ?? 0);
+  play('heal', s.heal ?? 0);
   return n;
 }
 

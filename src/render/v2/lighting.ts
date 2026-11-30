@@ -43,8 +43,18 @@ export const V2_ACTOR_LIGHT = { intensity: 0.8, max: 2 } as const;
 /** Light of an additive / emissive effect sheet while it plays. */
 export const V2_FX_LIGHT = { radius: 1.6, intensity: 0.9, flicker: 0.2 } as const;
 
-/** The mean colour of a sheet's emissive (or all opaque) pixels as a light colour, 0..1 per channel. */
-export function lightColorOf(data: Uint32Array, mask?: Uint8Array): RGB {
+/**
+ * How far an effect's light is pulled toward white. A saturated light (blood red, ghost teal) RECOLOURS what it
+ * lights onto its own ramp (pixel/relight `tint`): right for a spell's own procedural light, wrong for the flash
+ * of a drawn hit spark, which would paint the struck figure one colour. Washed out, it warms or cools instead.
+ */
+export const V2_FX_LIGHT_WASH = 0.55;
+
+/**
+ * The mean colour of a sheet's emissive (or all opaque) pixels as a light colour, 0..1 per channel, washed toward
+ * white by `wash`.
+ */
+export function lightColorOf(data: Uint32Array, mask?: Uint8Array, wash = V2_FX_LIGHT_WASH): RGB {
   let r = 0;
   let g = 0;
   let b = 0;
@@ -60,7 +70,7 @@ export function lightColorOf(data: Uint32Array, mask?: Uint8Array): RGB {
   if (n === 0) return [1, 0.8, 0.55];
   const m = Math.max(r, g, b, 1);
   // normalised to its strongest channel: a light's colour, not its brightness
-  return [r / m, g / m, b / m];
+  return [wash + (1 - wash) * (r / m), wash + (1 - wash) * (g / m), wash + (1 - wash) * (b / m)];
 }
 
 /** Ease a light multiplier toward 1 by `baked` (0..1): the hands' tint for a pre-lit view model. */

@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { discoverPack } from './discover';
+import { buildPack, packCounts, packFiles, packPath } from './pack';
+import { FIXTURE_IMAGES, FIXTURE_JSON, fixturePack } from './__fixtures__/pack';
+
+describe('v2 pack discovery', () => {
+  it('names files from the pack root whatever the glob prefix', () => {
+    expect(packPath('/assets/v2/actors/ghoul/actor.json')).toBe('actors/ghoul/actor.json');
+    expect(packPath('../../assets/v2/fx/a/fx.json')).toBe('fx/a/fx.json');
+    expect(packPath('/elsewhere/x.png')).toBe('elsewhere/x.png');
+  });
+
+  it('builds every asset class from the files, skips what is broken and says why', () => {
+    const p = fixturePack();
+    expect([...p.actors.keys()]).toEqual(['skeleton_soldier']);
+    expect([...p.env.keys()]).toEqual(['ossuary']);
+    expect([...p.viewmodels.keys()].sort()).toEqual(['lantern', 'longsword']);
+    expect([...p.fx.keys()].sort()).toEqual(['blood_burst', 'deaths_door', 'hit_slash']);
+    expect([...p.backdrops]).toEqual([['ossuary_vista', 'backdrops/ossuary_vista.png']]);
+    expect(packCounts(p)).toEqual({ actors: 1, textures: 3, props: 2, viewmodels: 2, fx: 3, backdrops: 1, images: Object.keys(FIXTURE_IMAGES).length });
+    expect(p.problems).toContain('actors/broken/actor.json: bad heightUnits');
+    expect(p.problems).toContain('env/ossuary/env.json: texture missing: file not found');
+    expect(p.problems.some((x) => x.startsWith('notes.json'))).toBe(false);
+  });
+
+  it('the folder names the asset, whatever its id says', () => {
+    const p = buildPack({ '/assets/v2/fx/spark/fx.json': { id: 'other', file: 's.png', frameW: 4, frameH: 4 } }, { '/assets/v2/fx/spark/s.png': 'u' });
+    expect([...p.fx.keys()]).toEqual(['spark']);
+    expect(p.problems.join()).toMatch(/id "other" is not its folder "spark"/);
+  });
+
+  it('an empty pack is a pack', () => {
+    const p = buildPack({}, {});
+    expect(packCounts(p)).toEqual({ actors: 0, textures: 0, props: 0, viewmodels: 0, fx: 0, backdrops: 0, images: 0 });
+    expect(packFiles(p, { dungeon: 'ossuary', creatures: ['ghoul'] })).toEqual([]);
+  });
+
+  it('lists what a dungeon level needs: its env, its creatures, the shared sheets', () => {
+    const p = buildPack(
+      { ...FIXTURE_JSON, '/assets/v2/actors/ghoul/actor.json': { heightUnits: 0.8, ranks: { '1': { file: 'r1.png', cellW: 4, cellH: 4, anchorX: 2, anchorY: 4 } }, clips: { idle: { row: 0, frames: 1 }, attack: { row: 0, frames: 1 } } } },
+      { ...FIXTURE_IMAGES, '/assets/v2/actors/ghoul/r1.png': 'u' },
+    );
+    const need = packFiles(p, { dungeon: 'ossuary', creatures: ['skeleton_soldier'] });
+    expect(need).toContain('env/ossuary/tex/bone_wall.png');
+    expect(need).toContain('env/ossuary/tex/skull_niche.emit.png');
+    expect(need).toContain('backdrops/ossuary_vista.png');
+    expect(need).toContain('actors/skeleton_soldier/r1.emit.png');
+    expect(need).toContain('viewmodels/lantern/sheet.png');
+    expect(need).toContain('fx/hit_slash/sheet.png');
+    expect(need).not.toContain('actors/ghoul/r1.png');
+    expect(packFiles(p, { creatures: ['ghoul'], shared: false })).toEqual(['actors/ghoul/r1.png']);
+    expect(packFiles(p).length).toBe(p.images.size);
+  });
+
+  // The runtime's half of `scripts/assets/check.py`: whatever is committed under assets/v2 must be readable as the
+  // contract says, file by file. An empty pack passes.
+  it('the shipped pack under assets/v2 parses without a problem', () => {
+    const p = discoverPack();
+    expect(p.problems).toEqual([]);
+    for (const [id, a] of p.actors) expect(a.ranks.some((r) => !!r), `actor ${id} has a rank`).toBe(true);
+  });
+});

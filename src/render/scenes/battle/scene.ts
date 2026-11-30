@@ -1068,7 +1068,10 @@ export class BattleScene implements Scene, Stage {
     // assets v2: the pack's screen-space sheets (border vignette, low HP, Death's Door, a blow taken), under the HUD
     drawV2Screen(buf, {
       tMs: this.t,
-      ...(me ? { hpPct: me.maxHp > 0 ? Math.max(0, me.hp / me.maxHp) : 1, deathsDoor: me.deathsDoor } : {}),
+      ...(me ? { hpPct: me.maxHp > 0 ? Math.max(0, me.hp / me.maxHp) : 1, deathsDoor: me.deathsDoor, stress: me.stress } : {}),
+      afflicted: !!view?.affliction,
+      light: meter,
+      gore: this.goreLevel,
       hurt: Math.max(0, 1 - (this.t - this.hurtAt) / HURT_MS),
       heal: Math.max(0, 1 - (this.t - this.healAt) / 500),
     });

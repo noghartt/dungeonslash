@@ -33,7 +33,8 @@ export interface WoundOptions {
 const SIZE: Record<WoundMark['kind'], number> = { cut: 0.03, mangled: 0.052, stump: 0.07 };
 
 const RED = [PAL.blood[2]!, PAL.blood[3]!, PAL.blood[4]!, PAL.blood[5]!];
-const ICHOR = [PAL.stone[1]!, PAL.sick[1]!, PAL.sick[2]!, PAL.sick[3]!];
+// the long dead leak what the gore world pours for them: the clotted end of the blood ramp (ART_DIRECTION §8)
+const ICHOR = [PAL.blood[0]!, PAL.blood[1]!, PAL.blood[2]!, PAL.blood[3]!];
 
 const hash = (x: number, y: number, s: number): number => {
   let h = (Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(s | 0, 0x9e3779b1)) >>> 0;

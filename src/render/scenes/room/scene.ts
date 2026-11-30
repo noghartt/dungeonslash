@@ -169,7 +169,7 @@ export class RoomScene implements Scene {
     // the mind and the dark, over the world and the hands
     if (mind) applyMind(buf, mind, light, t, { depth: frame.renderer.g.depth, horizon: st.camera.horizon ?? ROOM_HORIZON, still });
     // assets v2: the pack's screen-space sheets (border vignette, a blow taken, a heal)
-    drawV2Screen(buf, { tMs: t, hurt: Math.max(0, 1 - (t - this.hurtAt) / HURT_MS), heal: Math.max(0, 1 - (t - this.healAt) / HEAL_MS) });
+    drawV2Screen(buf, { tMs: t, light, gore: settings.peek().gore, ...(s.hero ? { stress: s.hero.mind.stress, afflicted: !!s.hero.mind.affliction } : {}), hurt: Math.max(0, 1 - (t - this.hurtAt) / HURT_MS), heal: Math.max(0, 1 - (t - this.healAt) / HEAL_MS) });
     if (hurt) edgePulse(buf, PAL.blood[3]!, 0.7 * (1 - (t - this.hurtAt) / HURT_MS), 0.88);
     else if (t - this.healAt < HEAL_MS) edgePulse(buf, PAL.sick[3]!, 0.7 * (1 - (t - this.healAt) / HEAL_MS), 0.86);
     frame.commit();
