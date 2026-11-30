@@ -18,6 +18,7 @@ spectrograms). Rationale and design: `docs/adr/0010-verification-tooling.md`. Ev
 | `pnpm sim:expeditions [--seeds N]` | reports sim-world's `measureExpeditions` (new / veteran heroes with its bot): survival, boss reach/kill, extraction from depth 2, healthy-standard death share vs the `expedition-targets` bands | – |
 | `pnpm verify` | **the merge gate**: typecheck + test + boundaries + build + smoke ×3 + **every** e2e scenario in `scripts/scenarios/` | – |
 | `pnpm trailer [--shots id,…] [--only video\|stills]` | not a check: films `docs/media/` (the trailer, its GIF and poster, the README screenshots) from seeded fights on a virtual clock (`scripts/lib/capture.mjs`), with the game's own sound; reproducible | `build`, ffmpeg |
+| `pnpm trailer --cut walkthrough [--shots id,…] [--no-mux]` | Films the captioned 0.5.0 walkthrough in `artifacts/social/walkthrough/`: 720p and 1080p MP4s, poster, chapters, shot list and contact sheet. `--shots` replaces selected footage and audio; `--no-mux` leaves them in the work cache for a later print. | `build`, ffmpeg |
 | `pnpm trailer --cut full [--shots id,…]` | not a check: the full trailer (`docs/media/trailer-full.mp4` + `trailer-full-poster.png`): the village, the vault and the grid inventory, tactics, the map, fights, the body, extraction, with captions; the UI is driven by CDP mouse input on the same virtual clock (`scripts/lib/trailer-full.mjs`, states from `scripts/lib/trailer-states.mjs`) | `build`, ffmpeg |
 | `pnpm tools:selftest` | the tools themselves still pass good input and catch bad input | – |
 
