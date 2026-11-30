@@ -18,14 +18,14 @@ import {
   updateSettings,
 } from './settings';
 
-const engine = (): AudioPort & { setSoundSet: ReturnType<typeof vi.fn> } => ({
+const engine = () => ({
   init: vi.fn(),
   playMusic: vi.fn(),
   stopMusic: vi.fn(),
   sfx: vi.fn(),
   setVolume: vi.fn(),
   setIntensity: vi.fn(),
-  setSoundSet: vi.fn(),
+  setSoundSet: vi.fn<(set: 'legacy' | 'v2') => void>(),
 });
 
 afterEach(() => {
