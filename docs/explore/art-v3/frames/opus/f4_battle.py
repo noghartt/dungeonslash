@@ -517,10 +517,22 @@ def cultist(cv):
 
 def torch_vm(cv):
     X, Y = cv.X, cv.Y
-    # flame and glow first
-    fx, fy = 96, 176
-    cv.glow(fx, fy + 10, 90, 'gold.3', k=0.18, power=2.2, dither=0.9)
-    cv.glow(fx, fy + 6, 34, 'gold.5', k=0.35, power=1.8, dither=0.9)
+    fx, fy = 100, 150
+    put = lambda m, n, ramp, L, amb=0.08: cv.put(m, pix.lut(pix.ramp_lin(ramp), np.round(np.clip(pix.lit_value(n, L, amb), 0, 1) * 6) / 6))
+    # the forearm first (behind the fist): dark wool sleeve, a turned cuff, lit from above by the torch
+    m, n = pix.capsule(cv, (fx + 30, fy + 118), (-40, 400), 22, 46)
+    folds = 0.12 * np.sin((X * 0.7 + Y * 0.7) / 5.0 + 2 * pix.fbm(X / 20, Y / 20, 2, 3))
+    v = pix.lit_value(n, [((0.2, -1.0, 0.5), 0.55)], 0.05) + folds * n[..., 2]
+    cv.put(m, pix.lut(pix.ramp_lin(['night.0', 'night.1', 'night.2', 'stone.2', 'rust.2', 'rust.3']), np.round(np.clip(v, 0, 1) * 5) / 5))
+    cv.put(pix.edge_toward(m, 0.4, -1, cv.s, 1.0) * m, C('rust.3'))
+    mc, nc = pix.capsule(cv, (fx + 36, fy + 116), (fx + 14, fy + 142), 22, 24)
+    vc = pix.lit_value(nc, [((0.2, -1.0, 0.5), 0.6)], 0.06)
+    cv.put(mc, pix.lut(pix.ramp_lin(['night.0', 'night.1', 'night.2', 'stone.3', 'rust.3']), np.round(np.clip(vc, 0, 1) * 5) / 5))
+    cv.put(pix.edge_toward(mc, 0.4, -1, cv.s, 1.0) * mc, C('rust.4'))
+    cv.put(cv.lines([[(fx + 10, fy + 120), (fx + 50, fy + 104)]], 1.2) * mc, C('night.0'))
+    # glow and flame
+    cv.glow(fx, fy + 10, 90, 'gold.3', k=0.16, power=2.4, dither=0.9)
+    cv.glow(fx, fy + 8, 22, 'gold.5', k=0.3, power=2.2, dither=0.6)
     n1 = pix.fbm(X / 6.0, Y / 9.0, 3, 5)
     shape = np.hypot((X - fx) / (12 + 6 * smooth(fy + 20, fy - 30, Y)), (Y - fy - 10) / 34.0) + (n1 - 0.5) * 0.7
     fl = smooth(1.0, 0.9, shape) * (Y < fy + 34)
@@ -530,22 +542,22 @@ def torch_vm(cv):
     cv.put(smooth(0.35, 0.25, shape) * fl, C('bone.7'), protect=1)
     # head of the torch: pitch-soaked rags bound to the stave
     head = pix.capsule(cv, (fx - 2, fy + 34), (fx + 4, fy + 56), 13, 11)
-    put = lambda m, n, ramp, L, amb=0.08: cv.put(m, pix.lut(pix.ramp_lin(ramp), np.round(np.clip(pix.lit_value(n, L, amb), 0, 1) * 6) / 6))
     put(head[0], head[1], ['night.0', 'rust.0', 'rust.1', 'rust.2', 'gold.3', 'gold.5'], [((0.0, -1.0, 0.4), 0.9)])
     wraps = (np.abs(((Y - X * 0.3) / 5.0) % 1.0 - 0.5) < 0.12) * head[0]
     cv.put(wraps, C('night.0'))
-    stave = pix.capsule(cv, (fx + 4, fy + 56), (fx + 26, 300), 6, 7)
+    stave = pix.capsule(cv, (fx + 4, fy + 56), (fx + 30, fy + 150), 6, 7)
     put(stave[0], stave[1], ['night.0', 'rust.0', 'rust.1', 'rust.2', 'rust.4'], [((-0.3, -1.0, 0.4), 0.7)])
-    # gloved fist on the stave
-    fist = pix.blob(cv, fx + 20, fy + 92, 17, 14, 0.9)
+    # the gloved fist round the stave: back of the hand, four fingers wrapping across, the thumb over
+    fist = pix.blob(cv, fx + 28, fy + 98, 20, 17, 0.9)
     put(fist[0], fist[1], LEATH, [((-0.1, -1.0, 0.5), 0.8)])
     for j in range(4):
-        m, n = pix.capsule(cv, (fx + 8 + j * 1.5, fy + 82 + j * 6.5), (fx + 30, fy + 86 + j * 6.5), 3.6, 3.4)
+        m, n = pix.capsule(cv, (fx + 6 + j * 2.0, fy + 84 + j * 8.0), (fx + 40 - j * 1.0, fy + 86 + j * 8.5), 4.6, 4.2)
         put(m, n, LEATH, [((-0.1, -1.0, 0.5), 0.85)])
         cv.put(pix.edge_toward(m, 0, 1, cv.s, 0.7) * m, C('rust.0'))
-    m, n = pix.capsule(cv, (fx + 30, fy + 104), (-20, 380), 22, 40)
-    put(m, n, ['night.0', 'night.1', 'violet.1', 'violet.2', 'rust.2'], [((0.2, -1.0, 0.5), 0.6)])
-    cv.put(pix.edge_toward(m, 0.6, -1, cv.s, 1.0) * m, C('rust.3'))
+        cv.put(cv.ellipse(fx + 8 + j * 2.0, fy + 83 + j * 8.0, 1.6, 1.2), C('rust.5'))  # knuckle light from the flame
+    mt, nt = pix.capsule(cv, (fx + 40, fy + 84), (fx + 16, fy + 78), 5.0, 4.2)
+    put(mt, nt, LEATH, [((-0.1, -1.0, 0.5), 0.9)])
+    cv.put(pix.edge_toward(mt, 0, -1, cv.s, 0.8) * mt, C('rust.5'))
 
 
 def mace_vm(cv):

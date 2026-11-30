@@ -167,6 +167,9 @@ def render(cv):
     lit += (np.clip(P[..., 1] / (WALL_H + 1), 0, 1) ** 2 * 0.12)[..., None] * np.array([0.4, 0.55, 0.85])  # sky light on the high stones
     lit *= (1.0 - 0.45 * smooth(1.8, 3.6, P[..., 1]))[..., None]  # the tops of the walls fall into the dark
     col = alb * lit
+    # the near frame is the darkest, calmest plane (except where the fire reaches it)
+    fire_d = np.linalg.norm(P - FIRE, axis=-1)
+    col = col * (0.55 + 0.45 * np.maximum(smooth(2.0, 5.0, G['t']), smooth(2.2, 1.0, fire_d)))[..., None]
     out = G['t'] >= rt.INF / 2
     col = np.where(out[..., None], outside(cam.D), col)
     t = np.where(out, 30.0, G['t'])
@@ -179,7 +182,7 @@ def render(cv):
     tm = np.minimum(t, 9.0)
     for i in range(steps):
         Q = cam.O + cam.D * ((i + 0.5) / steps * tm)[..., None]
-        acc += door_visible(Q) * (Q[..., 2] < ZB) * (tm / steps)
+        acc += door_visible(Q) * (Q[..., 2] < ZB) * (Q[..., 2] > 3.0) * (tm / steps)
     col += (acc * 0.012)[..., None] * np.array([0.4, 0.55, 0.85])
     # the fire's glow in the air
     fx, fy, _ = cam.project(FIRE)
@@ -210,13 +213,13 @@ def exvotos(cv, cam):
         while z < z1 - 0.1:
             kind = rng.choice(['arm', 'leg', 'heart', 'eye', 'hand', 'heart', 'leg'])
             items.append((kind, y - 0.08 * np.sin((z - z0) / (z1 - z0) * np.pi * 3) ** 2, z, rng.random() < 0.25, rng.uniform(-0.3, 0.3)))
-            z += rng.uniform(0.26, 0.4)
+            z += rng.uniform(0.34, 0.5)
     items.sort(key=lambda it: -it[2])  # far first
     glints = []
     for kind, y, z, silver, tilt in items:
         x0, y0, d = cam.project((-HW + 0.07, y, z))
         k = cam.f / d  # px per unit
-        s = k * 0.24  # offering size
+        s = k * 0.32  # offering size
         dist_fire = np.linalg.norm(np.array([-HW, y, z]) - FIRE)
         warm = np.clip(1.4 - dist_fire / 2.6, 0.15, 1.0)
         ramp = SILVER if silver else WAX
@@ -360,7 +363,7 @@ def main():
     sparks = fire(cv, cam)
     wick = sexton(cv)
     cv.glow(wick[0], wick[1] - 2, 10, 'gold.4', k=0.3, power=2.0, dither=0.8)
-    ind, d = pix.finish(cv)
+    ind, d = pix.finish(cv, dark_cut=(13.0, 17.0))
     g = pix.Grid(ind)
     for (x, y) in flames:
         x, y = int(round(x)), int(round(y))
