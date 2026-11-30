@@ -134,6 +134,21 @@ describe('v2 fx: life on the palette', () => {
     expect(g.get(3, 3)).toBe(PAL.gold[6]);
     expect(zoneBytes(src, [PAL.rust[2], undefined, PAL.gold[6]])[0]).toBe(3);
   });
+
+  it('a rect far larger than the frame, or off it, costs only its part on the frame (a mark is data)', () => {
+    const src = new PixelBuffer(20, 20);
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) src.set(x, y, (x + y) % 2 ? PAL.gold[6]! : PAL.rust[2]!);
+    const t0 = Date.now();
+    for (const fx of [waverRect, curlRect]) {
+      for (const [x, y, w, h] of [[0, 0, 8, 1e9], [0, 0, 1e9, 8], [-1e9, -1e9, 2e9, 2e9], [-40, 3, 50, 5], [25, 25, 1e6, 1e6]] as const) {
+        const g = src.clone();
+        fx(g, src, x, y, w, h, 700, 2, 3);
+        expect(g.data.every((c) => c === PAL.gold[6] || c === PAL.rust[2])).toBe(true);
+      }
+    }
+    gutter(src.clone(), [[0, 0, 1e9, 1e9]], 0, 1, 1);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
 });
 
 describe('v2 title', () => {
@@ -299,6 +314,19 @@ describe('v2 village', () => {
     gravenholdArt().draw(target, 1000, 'market');
     expect(same(target, hover)).toBe(true);
     expect(same(renderVillage(1000, { hover: 'market' }), hover)).toBe(true);
+  });
+});
+
+describe('v2 village: marks that are wrong', () => {
+  it('a torch of [0, 0, 8, 1e20] (past the parser: a tool, a test) is drawn clipped and never hangs the frame', () => {
+    const { base, ids, def } = paintedStreet();
+    scenes({ ...def, marks: { ...def.marks, torch: [[0, 0, 8, 1e20]], forge: [[-1e9, 5, 2e9, 30]], smoke: [[3, 3, 1e12, 1e12]], puddles: [[-50, 300, 1e15, 1e15]], lamp: [[630, 350, 1e9, 1e9]] } });
+    provideV2Images([['scenes/village/base.png', base], ['scenes/village/ids.png', ids]]);
+    const v = villageV2()!;
+    const t0 = Date.now();
+    const a = v.render(1000).clone();
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(onPalette(a)).toBe(true);
   });
 });
 

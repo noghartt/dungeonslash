@@ -4,10 +4,11 @@
 import { describe, expect, it } from 'vitest';
 import { PixelBuffer } from '../../pixel/buffer';
 import { PAL, isOnPalette, rampOf } from '../../pixel/palette';
-import { RELIGHT_BINS, RELIGHT_MAX } from '../../pixel/relight';
+import { RELIGHT_BINS, RELIGHT_CLASSES, RELIGHT_MAX, paletteIndexLut } from '../../pixel/relight';
+import { PALETTE_U32, quantizeKey } from '../../pixel/palette';
 import { RANK_DIST, RANK_PX_PER_UNIT, TEX, type FpSprite, type FpTexture } from '../types';
 import { FACING, ahead, project } from './camera';
-import { BAKED_HOLD, BAKED_LIFT, bakedBins, bakedLevel } from './compose';
+import { BAKED_HOLD, BAKED_LIFT, bakedBins, bakedLevel, paintedRelightTable, relightIndexTable } from './compose';
 import { FOG } from './fog';
 import { FP_ACTOR, FP_BAKED_MASK, FP_BAKED_SHIFT, FP_GLOW } from './gbuffer';
 import { GLOW_RADIUS } from './glow';
@@ -74,6 +75,48 @@ describe('pre-lit sprites (FpSprite.baked)', () => {
     const { frame } = R.render(scene([{ sprite: plain, ...at(-0.4) }, { sprite: baked, ...at(0.4) }], [1, 1, 1]));
     expect(frame.data[on(-0.4, 3, 3)]).toBe(c);
     expect(frame.data[on(0.4, 3, 3)]).toBe(c);
+  });
+
+  it('a painted figure keeps its value plan: its steps stay apart where the plain relight merges them', () => {
+    const t = paintedRelightTable();
+    const plain = relightIndexTable();
+    const idx = paletteIndexLut();
+    const ix = (c: number): number => idx[quantizeKey(c)]!;
+    const bin = (l: number): number => Math.min(RELIGHT_BINS - 1, Math.floor((l / RELIGHT_MAX) * RELIGHT_BINS));
+    // at full light every colour is itself (but the one lit blood step above BLOOD_LIT_MAX, as everywhere)
+    for (let p = 0; p < PALETTE_U32.length; p++) if (PALETTE_U32[p] !== PAL.blood[7]) expect(PALETTE_U32[t[p * RELIGHT_BINS + bin(1)]!]).toBe(PALETTE_U32[p]);
+    for (const l of [0.35, 0.55, 0.7, 1.3]) {
+      const distinct = (lit: (p: number) => number): number => new Set(PAL.bone.map((c) => lit(ix(c)))).size;
+      const painted = distinct((p) => t[p * RELIGHT_BINS + bin(l)]!);
+      const flat = distinct((p) => plain[(p * RELIGHT_BINS + bin(l)) * RELIGHT_CLASSES + 1]!);
+      expect(painted, `bone at ${l}`).toBeGreaterThanOrEqual(flat);
+      if (l === 0.55 || l === 0.7) expect(painted).toBeGreaterThan(flat);
+      // and they stay in their order
+      const lums = PAL.bone.map((c) => lum(PALETTE_U32[t[ix(c) * RELIGHT_BINS + bin(l)]!]!));
+      for (let k = 1; k < lums.length; k++) expect(lums[k]!).toBeGreaterThanOrEqual(lums[k - 1]!);
+    }
+    // nothing climbs onto an accent, lit blood stops at its usual top
+    for (let p = 0; p < PALETTE_U32.length; p++) {
+      for (let b = 0; b < RELIGHT_BINS; b++) {
+        const c = PALETTE_U32[t[p * RELIGHT_BINS + b]!]!;
+        if (rampOf(c)?.ramp === 'blood') expect(rampOf(c)!.index).toBeLessThanOrEqual(6);
+        if (['frost', 'ember', 'crimson'].includes(rampOf(c)?.ramp ?? '')) expect(['frost', 'ember', 'crimson']).toContain(rampOf(PALETTE_U32[p]!)?.ramp);
+      }
+    }
+  });
+
+  it('a strongly coloured light never recolours a painted actor (a cultist under the Cathedral\'s red stays his colours)', () => {
+    const red: readonly [number, number, number] = [1.1, 0.25, 0.22];
+    const skin = PAL.flesh[4]!;
+    const plain = block(skin);
+    const painted = block(skin, { baked: 0.67 });
+    const { frame } = R.render(scene([{ sprite: plain, ...at(-0.4), actor: true }, { sprite: painted, ...at(0.4), actor: true }], red));
+    expect(rampOf(frame.data[on(-0.4, 3, 3)]!)?.ramp).toBe('blood');
+    expect(rampOf(frame.data[on(0.4, 3, 3)]!)?.ramp).toBe('flesh');
+    // a prop (grade 1) is still tinted like the room
+    const prop = block(skin, { baked: 0.34 });
+    const again = R.render(scene([{ sprite: prop, ...at(0) }], red)).frame;
+    expect(rampOf(again.data[on(0, 3, 3)]!)?.ramp).toBe('blood');
   });
 
   it('marks the G-buffer: actor floor, baked grade and glowing emissives are separate flags', () => {

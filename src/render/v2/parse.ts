@@ -83,6 +83,13 @@ export function parseClip(raw: unknown, name: string): V2Clip | string {
   if (impact !== undefined) clip.impactFrame = Math.max(0, Math.min(frames - 1, Math.round(impact)));
   // a held one-shot (a loop has no last frame to hold)
   if (raw['hold'] === true && !clip.loop) clip.hold = true;
+  // frames painted for the other hand and flipped (view models): lit from their own side at run time
+  const mirrored = raw['mirrored'];
+  if (mirrored === true) clip.mirrored = Array.from({ length: frames }, (_, i) => i);
+  else if (Array.isArray(mirrored)) {
+    const list = mirrored.filter((f): f is number => typeof f === 'number' && Number.isInteger(f) && f >= 0 && f < frames);
+    if (list.length > 0) clip.mirrored = [...new Set(list)].sort((a, b) => a - b);
+  }
   return clip;
 }
 

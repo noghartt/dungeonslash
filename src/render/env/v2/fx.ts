@@ -171,16 +171,20 @@ export function zoneBytes(img: PixelBuffer, colors: readonly (number | undefined
  */
 export function waverRect(g: PixelBuffer, src: PixelBuffer, x0: number, y0: number, w: number, h: number, t: number, seed: number, amp = 1.2, ms = 110): void {
   const f = Math.floor(t / ms);
-  for (let row = 0; row < h; row++) {
+  // only the part of the rect that lies on the buffer is walked (a mark is data: never loop over its raw size)
+  const xa = Math.max(0, x0);
+  const xb = Math.min(g.w, src.w, x0 + w);
+  const r0 = Math.max(0, -y0);
+  const r1 = Math.min(h, Math.min(g.h, src.h) - y0);
+  if (xb <= xa) return;
+  for (let row = r0; row < r1; row++) {
     const y = y0 + row;
-    if (y < 0 || y >= g.h) continue;
     const k = 1 - row / Math.max(1, h - 1); // 1 at the top of the flame
     const dx = Math.round((noise3(f, row >> 1, seed) - 0.5) * 2 * amp * k);
     if (dx === 0) continue;
-    for (let x = x0; x < x0 + w; x++) {
-      if (x < 0 || x >= g.w) continue;
-      const sx = Math.max(x0, Math.min(x0 + w - 1, x - dx));
-      g.data[y * g.w + x] = src.data[y * g.w + sx]!;
+    for (let x = xa; x < xb; x++) {
+      const sx = Math.max(xa, Math.min(xb - 1, x - dx));
+      g.data[y * g.w + x] = src.data[y * src.w + sx]!;
     }
   }
 }
@@ -191,18 +195,21 @@ export function waverRect(g: PixelBuffer, src: PixelBuffer, x0: number, y0: numb
  */
 export function curlRect(g: PixelBuffer, src: PixelBuffer, x0: number, y0: number, w: number, h: number, t: number, seed: number, amp = 2, periodMs = 2600): void {
   const ph = (t / periodMs) * Math.PI * 2 + seed;
-  for (let row = 0; row < h; row++) {
+  const xa = Math.max(0, x0);
+  const xb = Math.min(g.w, src.w, x0 + w);
+  const r0 = Math.max(0, -y0);
+  const r1 = Math.min(h, Math.min(g.h, src.h) - y0);
+  if (xb <= xa) return;
+  for (let row = r0; row < r1; row++) {
     const y = y0 + row;
-    if (y < 0 || y >= g.h) continue;
     const k = 1 - row / Math.max(1, h - 1);
     const dx = Math.round(Math.sin(row * 0.42 + ph) * amp * k);
     if (dx === 0) continue;
-    for (let x = x0; x < x0 + w; x++) {
-      if (x < 0 || x >= g.w) continue;
+    for (let x = xa; x < xb; x++) {
       const sx = x - dx;
-      // outside the rect the plume has no pixels of its own: keep what is there
-      if (sx < x0 || sx >= x0 + w) continue;
-      g.data[y * g.w + x] = src.data[y * g.w + sx]!;
+      // outside the rect (or the buffer) the plume has no pixels of its own: keep what is there
+      if (sx < xa || sx >= xb) continue;
+      g.data[y * g.w + x] = src.data[y * src.w + sx]!;
     }
   }
 }

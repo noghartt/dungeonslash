@@ -71,12 +71,40 @@ describe('full effect coverage: variants, carriers, sheets on the floor', () => 
     expect(v2EffectFor('death', ['undead'], 'world', 'full')).toBeUndefined();
   });
 
+  it('a carrier that shows blood never plays with gore off: the dry one, else the procedural carrier', () => {
+    installFx({
+      blood_sign: { json: fx('blood_sign', { replaces: ['cast:sanguine_lance'], gore: true }), buf: sheet(32, 8, PAL.blood[3]!) },
+      blood_lance: { json: fx('blood_lance', { replaces: ['flight:sanguine_lance'], loop: true, gore: true, pxPerUnit: 160 }), buf: sheet(32, 8, PAL.blood[4]!) },
+      hemo_cast: { json: fx('hemo_cast', { replaces: ['cast:hemorrhage'], gore: true }), buf: sheet(32, 8, PAL.blood[2]!) },
+      hemo_flight: { json: fx('hemo_flight', { replaces: ['flight:hemorrhage'], loop: true, pxPerUnit: 160 }), buf: sheet(32, 8, PAL.crimson[0]!) },
+    });
+    expect(v2Carrier('sanguine_lance', 'cast', 'full')?.id).toBe('blood_sign');
+    expect(v2Carrier('sanguine_lance', 'flight', 'reduced')?.id).toBe('blood_lance');
+    expect(v2Carrier('sanguine_lance', 'cast', 'off')).toBeUndefined();
+    expect(v2Carrier('sanguine_lance', 'flight', 'off')).toBeUndefined();
+    // a bloody sign in the hand is passed over for the dry flight sheet
+    expect(v2Carrier('hemorrhage', 'cast', 'off')?.id).toBe('hemo_flight');
+    // the layer asks with its own setting: with gore off the bloody carrier is never staged
+    const st0 = new Stage(placeMap(spec), { x: 1.35, y: 3.5, angle: 0 }, 80, 0);
+    const layer = new EffectLayer();
+    const flown = (gore: 'full' | 'off'): number => {
+      const layer = new EffectLayer();
+      layer.gore = gore;
+      layer.add({ id: 'sanguine_lance', spell: 'sanguine_lance', at: { x: 5, y: 3.5, z: 0.5 }, from: { x: 1.6, y: 3.7, z: 0.4 }, t0: 0, seed: 3 });
+      const clock = (SPELL_RELEASE_MS + SPELL_IMPACT_MS) / 2;
+      layer.stage(new Stage(st0.map, st0.camera, 80, clock), clock);
+      return layer.drawn.carriers;
+    };
+    expect(flown('full')).toBe(1);
+    expect(flown('off')).toBe(0); // the procedural carrier flies instead
+  });
+
   it('a spell is the pack\'s from the hand to the impact: its sign gathering, its carrier crossing the hall, then the impact sheet', () => {
     installFx();
-    expect(v2Carrier('pyre', 'flight')?.id).toBe('bolt_fire');
+    expect(v2Carrier('pyre', 'flight', 'full')?.id).toBe('bolt_fire');
     // no `cast:` sheet: the gathering sign is the flight sheet (growing)
-    expect(v2Carrier('pyre', 'cast')?.id).toBe('bolt_fire');
-    expect(v2Carrier('rime_shard', 'flight')).toBeUndefined();
+    expect(v2Carrier('pyre', 'cast', 'full')?.id).toBe('bolt_fire');
+    expect(v2Carrier('rime_shard', 'flight', 'full')).toBeUndefined();
     const st0 = new Stage(placeMap(spec), { x: 1.35, y: 3.5, angle: 0 }, 80, 0);
     const from = { x: 1.6, y: 3.7, z: 0.4 };
     const at = { x: 5, y: 3.5, z: 0.5 };

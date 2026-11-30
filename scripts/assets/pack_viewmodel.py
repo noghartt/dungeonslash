@@ -412,6 +412,8 @@ def cmd_pack(a):
             info['impactFrame'] = c['impactFrame']
         if c.get('hold'):
             info['hold'] = True
+        if c.get('mirrored'):  # frames painted for the other hand and flipped (true or frame indices): the runtime
+            info['mirrored'] = c['mirrored']  # turns their light (src/render/scenes/fp/v2-view-art.ts)
         meta['clips'][name] = info
         pts = []
         for col, f in enumerate(fr):

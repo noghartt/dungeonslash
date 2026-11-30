@@ -426,6 +426,11 @@
 .bt-boss .bt-plate__statuses {
   width: 300px;
 }
+/* a tall painted boss (v2): the plate stands on the deck instead of covering the face (plates.tsx bossPlateLow) */
+.bt-boss--low {
+  top: auto;
+  bottom: 74px;
+}
 
 /* ============================================================== bottom deck (y 290–360) */
 

@@ -199,11 +199,14 @@ function build(base: PixelBuffer, mask: PixelBuffer, def: V2SceneDef): Built | s
     // the puddles' reflections shiver: rows slip sideways by a pixel
     for (const r of puddles) {
       const [px, py, pw, ph] = [r[0]!, r[1]!, r[2] ?? 0, r[3] ?? 0];
-      for (let y = py; y < Math.min(H, py + ph); y++) {
+      // clipped to the frame: the rows and columns walked are the rect's intersection with it, never its raw size
+      const xa = Math.max(0, px);
+      const xb = Math.min(W, px + pw);
+      for (let y = Math.max(0, py); y < Math.min(H, py + ph); y++) {
         const dx = Math.round(Math.sin(y * 1.7 + t / 380) * 0.9 + Math.sin(y * 0.6 - t / 610) * 0.6);
         if (dx === 0) continue;
-        for (let xx = Math.max(0, px); xx < Math.min(W, px + pw); xx++) {
-          const sx = Math.max(px, Math.min(px + pw - 1, xx - dx));
+        for (let xx = xa; xx < xb; xx++) {
+          const sx = Math.max(xa, Math.min(xb - 1, xx - dx));
           g.data[y * W + xx] = base.data[y * W + sx]!;
         }
       }
@@ -257,7 +260,7 @@ function build(base: PixelBuffer, mask: PixelBuffer, def: V2SceneDef): Built | s
 
 /** The v2 village, while the set is v2 and its still and mask are decoded and whole; else undefined (legacy). */
 export function villageV2(): VillageV2 | undefined {
-  requestV2Scenes();
+  requestV2Scenes(['village']);
   const base = v2SceneImage('village', 'base', ROOM_W, ROOM_H);
   const mask = v2SceneImage('village', 'ids', ROOM_W, ROOM_H);
   const def = v2Scene('village');

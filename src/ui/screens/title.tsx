@@ -4,7 +4,7 @@ import { state } from '../../app/store';
 import type { ScreenProps } from '../../app/router';
 import { APP_VERSION } from '../../app/changelog';
 import { graveyard } from '../../app/graveyard';
-import { settings } from '../../app/settings';
+import { artSetInUse, settings } from '../../app/settings';
 import { replayTutorial, tutorialEnabled } from '../../app/tutorial';
 import { ORIGINS } from '../../data/ids';
 import type { OriginId } from '../../data/ids';
@@ -32,6 +32,14 @@ const MODE_TEXT: Record<GameMode, { name: string; line: string }> = {
 };
 
 /** Title: new game (name + origin + mode), continue, settings, graveyard, changelog, source link (GDD §11). */
+/**
+ * The footer's line about how the game is made, true for the art set on screen: the classic set is drawn by code
+ * (ADR 0002), the painted one (ADR 0036) is generated art that code cleans up onto the palette; the music is code under both (ADR 0003).
+ */
+export function titleCredit(set: 'legacy' | 'v2'): string {
+  return set === 'legacy' ? ' · every pixel and every note is generated in code' : ' · painted with generative tools, cleaned up in code · every note is generated in code';
+}
+
 export function TitleScreen(_props: ScreenProps) {
   const [creating, setCreating] = useState(false);
   // a new hunt replaces the saved one for good: with a save, ask first
@@ -119,7 +127,7 @@ export function TitleScreen(_props: ScreenProps) {
         <button type="button" class="ds-title-screen__version" data-testid="title-changelog" aria-label={`Version ${APP_VERSION}: changelog`} onClick={() => setChangelog(true)}>
           {`v${APP_VERSION} · Changelog`}
         </button>
-        {' · every pixel and every note is generated in code'}
+        {titleCredit(artSetInUse.value)}
       </p>
       <div class="ds-title-screen__corner">
         <GithubLink />

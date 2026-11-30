@@ -26,6 +26,7 @@ import { v2ViewCel, v2ViewModelDef } from '../../v2/cels';
 import { loadV2Images } from '../../v2/loader';
 import { v2Active, v2Decoded, v2Failed, v2Pack } from '../../v2/store';
 import type { V2Clip, V2ViewModelDef } from '../../v2/types';
+import { V2_STRIKE_ROWS, relightMirrored, styleStrikeCel, v2StrikeStyle, type ViewCelArt } from './v2-view-art';
 
 export type V2Hand = 'main' | 'off';
 
@@ -314,14 +315,15 @@ export function v2HandLayer(def: V2ViewModelDef, hand: V2Hand, pose: V2HandPose,
   }
   const cel = v2ViewCel(def.id, name, frame, pose.frameW, pose.frameH);
   if (!cel) return null;
+  const art = v2CelArt(def, name, frame, cel);
   // above the battle deck in a fight; a death lowers the hand out of the picture (in eight steps)
   // (unless the model is composed with the deck over its bottom: `deckLift: false`)
   let dy = pose.deckTop !== undefined && def.corner.startsWith('bottom') && def.deckLift !== false ? pose.deckTop - pose.frameH : 0;
   if (pose.clip && pose.clip.clip.anim === 'death' && !playing) dy += Math.round((Math.min(8, Math.floor((pose.clip.tMs / Math.max(1, pose.clip.clip.ms)) * 8) + 1) / 8) * def.frameH);
   const key = `${def.id}|${name}|${frame}|${pose.frameW}|${pose.frameH}|${dy}`;
   let layer = layers.get(key);
-  if (!layer || layer.buf !== cel.buf) {
-    layer = { buf: cel.buf, x: cel.x, y: cel.y + dy, hand: def.hand === 'both' ? 'both' : hand, ...(cel.emissive ? { emissive: cel.emissive } : {}) };
+  if (!layer || layer.buf !== art.buf) {
+    layer = { buf: art.buf, x: cel.x, y: cel.y + dy, hand: def.hand === 'both' ? 'both' : hand, ...(art.emissive ? { emissive: art.emissive } : {}) };
     mine.add(layer);
     layers.set(key, layer);
     if (layers.size > LAYERS_MAX) layers.delete(layers.keys().next().value!);
@@ -333,6 +335,20 @@ export function v2HandLayer(def: V2ViewModelDef, hand: V2Hand, pose: V2HandPose,
     return { sx: layer.x + lx, sy: layer.y + ly, color: l.color, radius: l.radius, intensity: 1, flicker: l.flicker, ...(own[i] ? { hero: true } : {}) };
   });
   return { layer, lights };
+}
+
+/**
+ * What code does to a cel before it is shown (v2-view-art.ts): a row painted for the other hand and mirrored is
+ * lit from its own side, a strike is drawn in the look of its weapon's class.
+ */
+export function v2CelArt(def: V2ViewModelDef, row: string, frame: number, cel: ViewCelArt): ViewCelArt {
+  let art: ViewCelArt = cel;
+  if (def.clips[row]?.mirrored?.includes(frame)) art = relightMirrored(art);
+  if (V2_STRIKE_ROWS.has(row)) {
+    const style = v2StrikeStyle(def.id, V2_CLASS_MODELS);
+    if (style) art = styleStrikeCel(art, style);
+  }
+  return art;
 }
 
 /**

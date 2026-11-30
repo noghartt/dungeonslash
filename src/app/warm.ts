@@ -10,7 +10,7 @@ import { relightIndexTable } from '../render/fp/core';
 import { paletteIndexLut, relightTable } from '../render/pixel/relight';
 import { gameFrame } from '../render/scenes/fp/frame';
 import { artWarmSteps, creatureWarmSteps, creaturesOf, dungeonName, heroWarmSteps, placeWarmSteps, splitWarm, type WarmStep } from '../render/scenes/fp/warmup';
-import { loadV2Scenes } from '../render/v2/scenes';
+import { loadV2Scenes, prefetchV2Scenes, v2ScenesPending } from '../render/v2/scenes';
 import { artEpoch, setArtSet } from '../render/v2/store';
 import type { ArtSet } from '../render/v2/types';
 import type { GameState } from '../sim/types';
@@ -32,12 +32,22 @@ export function bootJob(): LoadingJob | null {
         relightTable();
         paletteIndexLut();
       },
-      // assets v2 (ADR 0036): the painted screens come with the boot — first the loading screen's own niche, then
-      // the title, the village, the map's desk and the shops in one batch, so no screen is first shown in the
-      // procedural art and then repainted. Nothing is fetched under the legacy set or without a decoder.
+      // assets v2 (ADR 0036): the painted screens the boot shows come with it — first the loading screen's own
+      // niche, then the title. The other paintings (village, map desk, shops) are NOT decoded here: each is
+      // fetched when its screen is entered, and in the meantime one at a time while the page is idle
+      // (`prefetchV2Scenes`), so the title never holds every still of the game at once. Nothing is fetched under
+      // the legacy set or without a decoder.
       wait: () => loadV2Scenes(['loading']),
     },
-    { label: 'Grinding the pigments', run: () => void relightIndexTable(), wait: () => loadV2Scenes() },
+    {
+      label: 'Grinding the pigments',
+      run: () => void relightIndexTable(),
+      wait: () =>
+        loadV2Scenes(['title']).then((n) => {
+          prefetchV2Scenes();
+          return n;
+        }),
+    },
     { label: 'Raising the moon over Gravenhold', run: () => void renderTitle(0) },
     { label: 'Opening your eyes', run: () => void gameFrame() },
   ];
@@ -58,6 +68,9 @@ export function dungeonJob(state: GameState): LoadingJob | null {
   const run = state.run;
   if (!run) return null;
   const art = artWarmSteps(run.dungeon, run.depth, state.hero ?? null);
+  // assets v2: the level map's painted desk is the first screen of a level — it comes behind this loading screen
+  // when the idle prefetch has not brought it yet (a deep link, a resumed save)
+  if (v2ScenesPending(['map']) > 0) art.unshift({ label: 'Unrolling the chart', later: 0, run: () => undefined, wait: () => loadV2Scenes(['map']) });
   if (art.length === 0) return planDungeon(state);
   return { title: `Descending into ${dungeonName(run.dungeon)}`, steps: art, seed: (run.seed + run.depth) >>> 0, next: () => planDungeon(state) };
 }
