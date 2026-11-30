@@ -352,7 +352,7 @@ def resting():
         x = U(0, 640)
         pine(x, U(208, 231), U(22, 90), "3e4d4f")
     bank = hills(241, 47, "383b44", 43)
-    glow(341, 272, 159, 79, "b27b4b", 0.57)
+    glow(341, 272, 144, 67, "d17b39", 0.59)
     for i in range(670):
         x = U(-10, 650)
         y = U(211, 365)
@@ -378,9 +378,10 @@ def resting():
         orb(x + 0.5, y, 2.8, 2.8, "75563e")
         line([(x, y), (x - 2, y + 4)], "4d4035")
     # great tree and hanging offerings. Split at the elbow, visible roots around the kneeling pilgrim.
-    tree(53, 327, 328, -1.75, "423337", "654537", 7)
-    tree(5, 300, 349, -1.02, "40343a", "83513d", 7)
-    tree(649, 301, 230, -1.94, "57483c", "5e503f", 6)
+    tree(53, 327, 328, -1.75, "423337", "5e443f", 7, True)
+    R.seed(703)
+    tree(1, 287, 318, -1.39, "40343a", "714d40", 7, True)
+    tree(649, 301, 230, -1.94, "57483c", "544e46", 6, True)
     for xx, yy in [(53, 327), (5, 300), (649, 301)]:
         for j in range(7):
             ex = xx + U(-60, 57)
@@ -398,7 +399,14 @@ def resting():
                 "53463b",
                 "bark",
             )
-    chain((15, 98), (228, 65), 24, 1, "95856d")
+    # The offering cord is tied at both ends. The elastic twig kinks under
+    # its weight and a few remaining leaves flatten in the moonlight.
+    cord([(112, 80), (151, 65), (172, 56), (190, 57), (208, 62), (228, 64), (234, 61)], "574548", "39333e", 2)
+    for xx, yy, dx, dy in [(164, 60, 9, -7), (187, 57, 8, -8), (208, 62, 11, -6), (226, 63, 7, 2)]:
+        line([(xx, yy), (xx + dx, yy + dy)], "51454a")
+        oval(xx + dx, yy + dy, 2.5, 1.4, "816955")
+    chain((15, 98), (228, 65), 24, 1, "ab987c")
+    line([(226, 63), (227, 66), (230, 65)], "bba38a")
     for j in range(11):
         t = (j + 0.6) / 12
         x = 15 + t * 213
@@ -434,7 +442,40 @@ def resting():
             orb(x + 2, yy + 3, 3, 3.8, co)
             shade([(x - 5, yy + 4), (x + 5, yy + 3), (x + 2, yy + 9), (x - 1, yy + 12)], co, "plate")
     # The rock and cast shadow intersect both feet; hot edges face the fire.
-    boulder(145, 280, 35, "776355")
+    # The sexton sits on a block of the old orchard wall. Its bottom course
+    # and fire-facing chipped corner remain visible beneath the cloak.
+    poly([(89, 295), (98, 289), (151, 284), (181, 286), (198, 295), (168, 299), (110, 301)], "39363b")
+    poly(
+        [
+            (96, 272),
+            (108, 266),
+            (153, 262),
+            (170, 265),
+            (182, 271),
+            (177, 287),
+            (169, 292),
+            (134, 294),
+            (104, 291),
+            (98, 288),
+        ],
+        "5b5657",
+    )
+    poly(
+        [(96, 272), (111, 266), (152, 262), (170, 265), (180, 271), (164, 275), (116, 280), (100, 277)],
+        "867a6d",
+    )
+    poly([(161, 275), (181, 271), (177, 286), (169, 292), (158, 292), (160, 285)], "8e7460")
+    for xx, yy, w in [
+        (103, 281, 11),
+        (119, 286, 14),
+        (145, 282, 9),
+        (161, 283, 14),
+        (150, 291, 10),
+        (173, 278, 4),
+    ]:
+        line([(xx, yy), (xx + w, yy - 1)], "48464b")
+        line([(xx + 2, yy + 1), (xx + w - 2, yy)], "9a8170" if xx > 154 else "736967")
+    boulder(148, 274, 23, "716257")
     poly([(156, 273), (210, 286), (234, 294), (209, 298), (163, 288), (123, 285)], "443b39")
     vigil()
     # Pilgrim's spade with a wrapped socket, laid down for the night.
@@ -463,7 +504,7 @@ def resting():
         + (noise(X / 7, Y / 12) - 0.46) * 1.36
         + (noise(X / 3, Y / 5) - 0.5) * 0.45
     )
-    glow(344, 250, 72, 61, "e98643", 0.24)
+    glow(344, 250, 53, 44, "ff792e", 0.38)
     # Thin, discontinuous smoke slides across the forest opposite the fire.
     ty = (250 - Y) / 100
     sx = 339 - ty * 29 + 7 * np.sin(ty * 8)
@@ -475,7 +516,7 @@ def resting():
         * 0.42
     )
     overlay("b2a89a", sm)
-    for q, c in [(0.03, "ab4b26"), (0.23, "e0712c"), (0.45, "ee9b39"), (0.66, "fbd068"), (0.88, "fff0ae")]:
+    for q, c in [(0.03, "bd4726"), (0.23, "f36623"), (0.45, "ffa72f"), (0.66, "ffdc62"), (0.88, "fff6b0")]:
         im.paste(
             color(c), (0, 0, W, H), Image.fromarray(((yy >= 0) & (yy < 65) & (heat > q)).astype("uint8") * 255)
         )
@@ -496,6 +537,21 @@ def battle():
     overlay("2c2034", 0.36 * clip(abs(X - 366) / 250, 0, 1))
     for x, y, w in [(229, 275, 42), (484, 231, 24), (375, 213, 15)]:
         overlay("27232a", 0.55 * np.exp(-(((X - x) / w) ** 2) - ((Y - y) / (w * 0.16)) ** 2))
+    poly(
+        [
+            (119, 258),
+            (145, 255),
+            (198, 263),
+            (240, 274),
+            (245, 280),
+            (227, 283),
+            (210, 281),
+            (176, 274),
+            (137, 267),
+        ],
+        "34313b",
+    )
+    oval(233, 280, 16, 2.2, "302934")
     a = np.asarray(im).copy()
     revenant(376, 211, 0.59, 1)
     lift(a, "332836", "be9a86")

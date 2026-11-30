@@ -1,5 +1,7 @@
 from studio import *
 from headland import headland
+from orchard import crown
+from hamlet import cottage, bearer
 
 
 def heavens(mx, my, r, cool=False):
@@ -76,11 +78,14 @@ def pine(x, y, h, c):
         )
 
 
-def tree(x, y, h, ang, dark, leaf, depth=6):
+def tree(x, y, h, ang, dark, leaf, depth=6, hearth=False):
+    tips = []
     dark = rgb(dark)
     leaf = rgb(leaf)
 
     def grow(x, y, le, a, w, d):
+        if hearth and 92 < x < 308 and y > 94 and cos(a) > 0.18:
+            a = min(a - 0.34, -0.78)
         ex = x + cos(a) * le
         ey = y + sin(a) * le
         mx = (x + ex) * 0.5 + U(-0.09, 0.09) * le
@@ -108,85 +113,11 @@ def tree(x, y, h, ang, dark, leaf, depth=6):
                 w * 0.54,
                 d - 1,
             )
-        if d <= 2:
-            rr = max(2, le * 1.17)
-            ax = ex + U(-0.3, 0.3) * rr
-            ay = ey
-            # Each spray has a spine and two ranks of toothed leaves. Adjacent
-            # leaves join into a single unlit lobe; only sun-facing tips are cut out.
-            inward = 1 if ex < 320 else -1
-            shadow = mix(leaf, "1a1925", 0.57)
-            body = leaf * 0.89
-            light = mix(leaf, "c4b16b", 0.32)
-            rim = mix(leaf, "f3bc86", 0.59)
-            # Large interlocked shadow tiles, then two- or three-pixel leaf lips
-            # at the perimeter. Interior stays merged in the near silhouette.
-            for j in range(6):
-                lx = ax + cos(j * 1.05) * rr * 0.29
-                ly = ay + sin(j * 1.05) * rr * 0.21
-                tw = rr * 0.39
-                th = rr * 0.27
-                poly(
-                    [
-                        (lx - tw, ly),
-                        (lx - tw * 0.83, ly - th * 0.65),
-                        (lx - tw * 0.31, ly - th * 0.65),
-                        (lx - tw * 0.15, ly - th),
-                        (lx + tw * 0.48, ly - th),
-                        (lx + tw * 0.73, ly - th * 0.48),
-                        (lx + tw, ly - th * 0.4),
-                        (lx + tw * 0.81, ly + th * 0.44),
-                        (lx + tw * 0.38, ly + th * 0.48),
-                        (lx + tw * 0.2, ly + th),
-                        (lx - tw * 0.54, ly + th * 0.7),
-                    ],
-                    shadow if j > 2 else body * 0.76,
-                )
-            for j in range(max(3, int(rr * 0.55))):
-                az = U(-pi, pi)
-                reach = rr * U(0.48, 1.1)
-                sx = ax + cos(az) * reach * 0.28
-                sy = ay + sin(az) * reach * 0.23
-                dx = cos(az) * reach
-                dy = sin(az) * reach * 0.59
-                sgn = 1 if dx > 0 else -1
-                line([(sx, sy), (sx + 0.65 * dx, sy + 0.47 * dy), (sx + dx, sy + dy)], shadow)
-                for k in range(5):
-                    t = 0.30 + k * 0.158
-                    lx = sx + t * dx
-                    ly = sy + t * dy
-                    v = max(2.4, rr * (0.267 - 0.08 * t))
-                    f = sgn * v
-                    up = 1 if k % 2 else -1
-                    # Steps (not ellipses) leave sky holes between branching shoots.
-                    blade = [
-                        (0, 0),
-                        (0.28, -0.31),
-                        (0.24, -0.59),
-                        (0.56, -0.59),
-                        (0.57, -0.82),
-                        (0.81, -0.72),
-                        (1.18, -0.89),
-                        (1.05, -0.48),
-                        (1.09, -0.30),
-                        (0.86, -0.23),
-                        (0.81, 0.02),
-                        (0.60, -0.02),
-                        (0.43, 0.15),
-                    ]
-                    poly([(lx + b * f, ly - c * up * v) for b, c in blade], body if sin(az) < 0.35 else shadow)
-                    if sin(az) < 0.31 and sgn == inward and k % 2 == 0:
-                        line(
-                            [
-                                (lx + f * 0.57, ly + up * v * 0.82),
-                                (lx + f * 0.80, ly + up * v * 0.72),
-                                (lx + f * 1.18, ly + up * v * 0.89),
-                            ],
-                            rim if k == 4 else light,
-                            max(1, v * 0.21),
-                        )
+        if d == 0 or (d == 1 and R.random() < 0.46):
+            tips.append((ex, ey, max(2, le * 1.13), a))
 
     grow(x, y, h * 0.32, ang, h * 0.046, depth)
+    crown(tips, leaf, hearth)
 
 
 def grass(x, y, w, h, c, n, toward=0):
@@ -328,27 +259,95 @@ def vista():
     for i in range(210):
         x = U(0, 640)
         pine(x, ridge[min(639, int(x))] + U(-1, 11), U(4, 19), "505565")
-    mist = np.exp(-(((Y - 193 - 8 * np.sin(X / 68)) / 14) ** 2)) * 0.47
-    overlay("aa9090", mist)
-    bank = hills(224, 43, "45474d", 9)
-    for i, y in enumerate(sorted(U(196, 225) for j in range(43))):
-        x = U(62, 597)
-        s = 0.30 + (y - 196) * 0.012
+    # A wooded fault falls from the south buttress into the valley; at the
+    # foot the path disappears briefly in cool air, not behind a hard baseline.
+    for j in range(42):
+        xx = U(247, 474)
+        crest = 146 + max(0, 400 - xx) * 0.41 + max(0, xx - 425) * 0.28
+        yy = crest + U(4, 18)
+        w = U(4, 11)
         poly(
             [
-                (x - 12 * s, y - 1),
-                (x + 10 * s, y - 3 * s),
-                (x + 19 * s, y + 3 * s),
-                (x + 6 * s, y + 4 * s),
-                (x - 9 * s, y + 2 * s),
+                (xx - w, yy + 3),
+                (xx - 2, yy - 2),
+                (xx + w, yy - 5),
+                (xx + w - 3, yy),
+                (xx + 2, yy + 2),
+                (xx - 5, yy + 7),
             ],
-            "534c55",
+            R.choice(["665463", "584958", "75616b"]),
         )
-        house(x, y, s, mix("82717b", "584e5b", (y - 196) / 29), i % 14 == 0)
-    hills(261, 72, "353a38", 93)
+        if j % 2 == 1:
+            pine(xx, yy, U(4, 13), "4d4754")
+    mist = np.exp(-(((Y - 198 - 5 * np.sin(X / 55) - 3 * noise(X / 32, 1)) / 10) ** 2)) * 0.67
+    overlay("b1a0a9", mist)
+    bank = hills(222, 32, "534c54", 9)
+    for xx, sz in [(211, 0.32), (252, 0.37), (273, 0.38), (349, 0.39), (382, 0.36), (450, 0.35), (510, 0.39)]:
+        yy = max(bank[xx] + 3, 208)
+        cottage(xx, yy, sz, 1 if xx % 2 else -1, 0.52)
+    hills(258, 60, "3e3d41", 93)
     for i in range(29):
         x = U(-15, 655)
         pine(x, U(230, 273), U(16, 65), R.choice(["353c40", "3e4443", "38413e"]))
+    # One S-bend travels out from the town into the foreground wheel ruts.
+    poly(
+        [
+            (308, 198),
+            (297, 205),
+            (290, 209),
+            (295, 214),
+            (321, 216),
+            (338, 221),
+            (348, 223),
+            (342, 227),
+            (332, 229),
+            (328, 234),
+            (330, 240),
+            (338, 240),
+            (334, 235),
+            (340, 232),
+            (351, 229),
+            (357, 224),
+            (356, 222),
+            (341, 218),
+            (322, 213),
+            (298, 212),
+            (294, 209),
+        ],
+        "75646e",
+    )
+    for j in range(19):
+        xx = U(295, 342)
+        yy = 213 + (xx - 295) * 0.15
+        line([(xx, yy), (xx + U(1, 4), yy)], "938087")
+    # Short flagged approach to the inn. A window casts a divided lozenge
+    # into the muddy yard before the house masks its near edge.
+    glow(238, 243, 15, 7, "da8a46", 0.32)
+    poly([(231, 242), (236, 241), (226, 248), (220, 249)], "967259")
+    poly([(239, 242), (242, 241), (234, 247), (228, 249)], "826253")
+    for xx, yy, sz, side in [
+        (283, 218, 0.47, -1),
+        (358, 228, 0.57, 1),
+        (252, 245, 0.86, -1),
+        (396, 251, 0.96, 1),
+    ]:
+        cottage(xx, yy, sz, side, 0.23 if sz < 0.60 else 0.05, xx == 252)
+    # Dry stone boundaries stop at a gate into the lane, rather than a row
+    # of buildings ending against bare screen. Weeds conceal a few stones.
+    for ax, ay, bx, by in [
+        (175, 250, 207, 243),
+        (259, 245, 284, 241),
+        (376, 240, 390, 247),
+        (436, 246, 461, 254),
+    ]:
+        line([(ax, ay), (bx, by)], "534a52", 4)
+        for j in range(8):
+            t = j / 8
+            xx = ax + (bx - ax) * t
+            yy = ay + (by - ay) * t
+            w = U(2, 4)
+            line([(xx, yy - 2), (xx + w, yy - 2)], R.choice(["776b70", "817172", "706168"]))
+        line([(ax, ay), (ax, ay - 7)], "54494b", 2)
     # sunken wagon track: the wheel ruts are drawn around its winding centre line
     for yy in range(237, 360):
         z = (yy - 237) / 123
@@ -398,19 +397,13 @@ def vista():
     for x, y, h in [(33, 309, 198), (80, 277, 94), (566, 276, 122), (608, 318, 205)]:
         pine(x, y, h, "282d33")
     R.seed(314)
-    tree(-20, 389, 365, -1.31, "3d3034", "404834")
-    tree(656, 365, 309, -1.93, "382b34", "4a4732")
+    tree(-20, 389, 365, -1.31, "3d3034", "435442")
+    R.seed(493)
+    tree(656, 365, 309, -1.93, "382b34", "4d5141")
     # gibbet landmark above the hamlet
     limb((495, 254), (492, 183), 3.8, 3, "5e4840")
     limb((487, 181), (526, 180), 2.8, 2.1, "665049")
     line([(493, 199), (513, 181)], "4e3e3a", 4)
     chain((519, 181), (519, 201), 0, 0.7)
     oval(519, 204, 2, 3, "403c40")
-    # a lone bearer, feet actually on the track
-    limb((320, 265), (318, 275), 1.6, 1, "292a31")
-    limb((323, 265), (325, 274), 1.5, 1, "302d31")
-    shade([(316, 256), (320, 251), (324, 253), (328, 268), (316, 268)], "4b3841", "cloth")
-    orb(320, 251, 3, 3.7, "44373a")
-    line([(325, 256), (331, 260)], "42393b", 2)
-    glow(332, 265, 13, 14, "d68b4c", 0.35)
-    flame(332, 265, 0.53)
+    bearer()

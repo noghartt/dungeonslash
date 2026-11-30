@@ -4,7 +4,8 @@ Coordinates are pairs in the final stage. All layered cuts are opaque.
 """
 
 from studio import *
-from graver import toll_marks, vigil_marks
+import graver
+from pose import Pose
 
 
 def points(s):
@@ -24,6 +25,14 @@ def toll_keeper():
     """One attacking silhouette: left foot plants while the long back of
     the cope is still swinging, shield turned a quarter towards the altar."""
     before = np.asarray(im).copy()
+    pose = Pose()
+    # Counterweight recedes behind the head and shield. This exposed length
+    # of ashwood distinguishes a couched spear from a short-handled knife.
+    cut("4d3e3f", "92 81 98 81 244 131 249 136 98 84 91 84")
+    seam("a5805c", "95 82 173 108 235 129")
+    cut("817567", "89 80 98 80 102 83 100 85 92 85 87 82")
+    seam("c2af8d", "91 80 97 81")
+    pose.attach((200, 178), (0, 0), 15)
     # Receding leg, the flank in shadow. Expose the gap through the tibia/fibula.
     cut("564949", "211 174 225 178 230 201 246 215 248 222 241 225 221 214 214 211 207 192")
     cut("958570", "216 187 222 184 226 202 243 216 238 219 223 208")
@@ -33,6 +42,7 @@ def toll_keeper():
     cut("a18e72", "249 233 252 237 261 249 259 250")
     cut("514846", "255 249 265 250 267 256 278 258 281 262 258 263 250 259")
     seam("a89780", "259 256 265 258 272 258")
+    pose.attach((201, 177), (-2, -1), 3, True)
     # The blade of the cope crosses a long dark rest shape. Hooked tears aren't all little triangles.
     cut(
         "4a1929",
@@ -43,9 +53,15 @@ def toll_keeper():
         "210 126 200 149 189 161 185 177 178 180 168 199 158 206 145 212 159 200 166 186 171 181 180 156 186 140",
     )
     cut("a33237", "204 129 199 144 188 155 186 160 182 158 186 148 189 138")
+    pose.attach((200, 178), (0, 0), 15)
     # Planted leg, bound knee, narrow greave with a reflected red edge.
     cut("6b5952", "190 179 209 179 211 200 203 217 198 230 188 234 180 225 183 211")
     cut("b09d7e", "195 186 205 186 200 209 193 220 186 220 192 207")
+    cut("75635f", "187 203 194 205 191 211 187 218 184 216")
+    cut("d1ba99", "198 194 202 192 201 199 197 207 194 208 196 202")
+    seam("71544a", "184 210 189 213 197 214 201 212", 2)
+    seam("b39a70", "190 214 195 215 199 214")
+    pose.attach((202, 178), (1, 2), 0, True, 0.49)
     cut(
         "413c41",
         "181 222 190 215 199 217 205 224 201 234 193 239 189 257 185 268 176 272 172 266 178 251 181 235",
@@ -59,6 +75,8 @@ def toll_keeper():
     cut("645753", "174 264 185 263 188 269 185 276 174 279 160 278 159 275 167 271")
     seam("b19c7c", "164 275 170 273 177 273")
     seam("8a806f", "163 278 175 278 182 275")
+    graver.toll_greave()
+    pose.attach((202, 224), (23, 2), 0, True, -0.42)
     # Vestments. A broken pallium pinned at the shoulder, pleats opening from the cincture.
     cut(
         "742334",
@@ -112,18 +130,41 @@ def toll_keeper():
         py = 176 + sin(j) * 2
         poly([(px, py), (px + 3, py), (px + 2, py + 8 - j * 0.4), (px, py + 10), (px - 1, py + 7)], "b29d78")
         line([(px + 1, py + 2), (px + 1, py + 5)], "d9c5a3")
-    # Raised right arm and slotted processional pike. The point is not the brightest thing on the fighter.
-    cut("672738", "217 122 226 119 236 126 243 139 251 141 260 137 264 144 253 154 242 153 234 147 222 139")
-    cut("ab3d3d", "226 124 231 126 240 138 248 144 254 143 252 147 240 146 231 139")
-    cut("b1a58a", "254 144 256 138 260 138 267 123 270 120 274 123 271 128 263 144 261 149 256 150")
-    seam("736455", "261 146 270 130 274 126", 2)
-    seam("493d3a", "255 171 288 86 294 73", 4)
-    seam("a2835c", "257 166 282 102 290 83", 2)
-    cut("989ba0", "280 100 281 90 284 88 297 58 297 73 291 90 289 99 286 95 286 101")
-    cut("c6c5b7", "284 91 296 62 291 81 287 91")
-    seam("5e6066", "287 93 292 80")
-    for j in range(3):
-        line([(269 + j, 123 + j), (275 + j, 125 + j), (277 + j, 122 + j)], "c3b295", 2)
+    # The right elbow stays behind the thrust. The haft crosses the wrist
+    # before the knuckles overlap it; its near socket is twice the grip width.
+    cut("672738", "217 124 228 121 237 128 243 139 245 144 240 149 230 142 222 136")
+    cut("b64541", "229 125 233 126 242 139 243 143 239 142 233 137")
+    cut("9b8975", "240 143 245 141 247 139 261 142 270 139 276 143 275 149 267 152 256 148 244 150 239 148")
+    seam("d2bda1", "247 142 257 143 265 143")
+    seam("5e5052", "248 146 259 145 265 148")
+    cut("574641", "226 128 227 126 305 152 313 159 309 164 266 146")
+    seam("c29368", "230 128 270 140 306 153", 2)
+    cut("847774", "295 148 305 151 312 156 308 163 299 158 294 155")
+    cut("979aa0", "302 144 311 149 318 145 330 151 350 173 328 171 311 168 304 161 301 159 309 156")
+    cut("d2d9dc", "312 150 319 147 330 153 340 162 348 171 329 161 319 154")
+    cut("5a5964", "310 159 317 156 333 163 348 173 316 166")
+    seam("f3d9ad", "317 147 321 148 329 153")
+    cut("595965", "315 152 319 151 332 159 322 156")
+    cut("655a57", "298 151 299 145 301 142 301 149 305 152 311 151 309 154 303 156")
+    seam("cebb97", "299 147 301 143")
+    for j in range(4):
+        xx = 266 + j * 2
+        yy = 139 + j * 0.8
+        poly(
+            [
+                (xx - 2, yy + 3),
+                (xx, yy),
+                (xx + 3, yy - 1),
+                (xx + 4, yy + 1),
+                (xx + 2, yy + 2),
+                (xx + 1, yy + 7),
+                (xx - 2, yy + 6),
+            ],
+            "c7ad8c",
+        )
+        line([(xx - 1, yy + 5), (xx, yy + 2)], "877768")
+    for j in range(4):
+        line([(282 + j * 3, 146 + j), (280 + j * 3, 149 + j)], "b29372")
     cut("887b67", "214 122 221 116 229 116 237 124 237 131 232 135 223 132")
     cut("b8a285", "219 122 223 119 228 119 234 125 229 125")
     seam("c8b38e", "222 129 230 133 236 130")
@@ -168,14 +209,17 @@ def toll_keeper():
     seam("e9d9b8", "175 145 175 152")
     for xx, yy in loop[::2]:
         oval(xx, yy, 1, 1, "cfb58d")
-    toll_marks()
-    lift(before, "241e2b", "e3b296", 1)
+    graver.toll_marks()
+    pose.attach((200, 178), (0, 0), 15)
+    pose.finish()
+    lift(before, "211c28", "efb384", 1)
 
 
 def vigil():
     """A seated, fire-facing sexton, composed around the negative shape
     between forearm and breast. No shiny capsule limbs or anonymous visor."""
     before = np.asarray(im).copy()
+    pose = Pose()
     # Far foot stretches towards the heat, its long shadow under the greave.
     cut(
         "534a49",
@@ -202,17 +246,20 @@ def vigil():
     cut("6c5040", "210 278 216 282 225 278 227 284 236 288 240 289 240 292 227 294 215 291 209 288")
     seam("c48d59", "216 282 221 283 225 281")
     seam("987055", "223 290 231 292 238 291")
+    graver.shoe_marks()
+    graver.shin_marks()
+    pose.attach()
     # Russet cloak thrown over the rock. Each crease is a particular overlapping cut.
     cut(
-        "613f42",
+        "453849",
         "127 204 132 188 151 179 173 177 186 185 192 199 184 219 178 239 175 250 166 261 163 271 151 277 128 279 119 275 102 278 96 275 107 260 116 237",
     )
     cut(
-        "945641",
+        "535168",
         "136 202 156 193 172 191 174 203 160 216 143 226 137 241 127 250 119 264 108 270 117 248 122 230",
     )
-    cut("b87047", "143 201 156 196 163 195 158 203 147 211 140 215")
-    cut("764638", "165 213 177 205 182 202 179 217 170 234 168 250 154 265 142 270 148 257 153 251 155 232")
+    cut("777687", "143 201 156 196 163 195 158 203 147 211 140 215")
+    cut("87513f", "165 213 177 205 182 202 179 217 170 234 168 250 154 265 142 270 148 257 153 251 155 232")
     cut("4a363d", "134 235 142 225 137 244 130 255 127 266 118 275 121 259")
     seam("b47a50", "103 273 112 270 119 271 126 267")
     seam("b8885e", "134 274 144 274 153 270")
@@ -254,13 +301,23 @@ def vigil():
             ],
             cutc,
         )
+    cut("373544", "123 230 137 216 140 216 135 223 129 229 122 246 117 254")
+    cut("626072", "122 243 131 226 140 218 138 223 133 230 130 238")
+    cut("a3674d", "157 234 161 222 171 216 174 217 165 226 162 235 157 241")
+    seam("95a3af", "129 199 134 190 141 184 148 181")
+    seam("a8bac6", "148 181 153 179 159 178")
+    graver.hem_marks()
+    graver.sling_marks()
+    graver.fur_marks()
+    # The hips stay on the stone while the high shoulder pitches forward.
+    pose.attach((149, 264), (0, 0), 8, False, -0.11)
     # The right-facing helmet has a brow ridge, open breath slots and roped bevor.
     cut(
         "424955",
         "148 178 145 167 147 156 152 147 165 139 177 136 183 139 184 143 191 149 196 162 201 168 196 171 194 182 186 190 175 192 163 188 156 185",
     )
-    cut("707880", "148 166 151 157 155 150 166 144 179 141 185 146 176 147 170 153 166 162 157 167")
-    cut("99a1a1", "151 159 154 152 165 144 175 142 170 146 164 148 159 155")
+    cut("526c86", "148 166 151 157 155 150 166 144 179 141 185 146 176 147 170 153 166 162 157 167")
+    cut("96b5c7", "151 159 154 152 165 144 175 142 170 146 164 148 159 155")
     cut("827f79", "175 162 181 151 185 148 190 151 193 159 197 165 183 165 175 169")
     cut("b3a08d", "186 150 191 154 194 162 191 161 189 157")
     seam("c4b8a1", "148 171 157 168 168 168 179 163 189 162 198 167", 2)
@@ -272,7 +329,12 @@ def vigil():
         line([(x, 177), (x - 1, 181)], "49464a")
         oval(159, 171, 2, 2, "a89980")
         seam("af9276", "156 182 166 186 175 187")
-    # Two distinct hands: the bare far palm tests the heat, the gauntlet rests on the knee.
+    graver.helm_marks()
+    seam("a9c6d6", "151 160 154 154 161 148")
+    seam("edb677", "185 181 190 179 192 175")
+    pose.attach((159, 181), (27, 6), 21)
+    # Bare arm reaches for the heat. The other elbow is anchored on the knee;
+    # its gauntlet is folded back under the chin, not parallel with this wrist.
     cut(
         "565659",
         "177 200 186 193 193 195 202 208 210 211 222 210 241 203 246 206 246 210 224 220 211 222 202 221 186 214",
@@ -285,19 +347,42 @@ def vigil():
     )
     seam("edb87f", "246 202 252 201 255 197")
     seam("c99161", "252 205 258 202 262 201")
+    graver.hand_marks()
+    pose.attach((187, 197), (15, 0), 3)
     cut(
-        "51515b",
-        "159 205 170 198 183 200 186 208 192 221 203 228 213 228 227 222 235 220 239 225 234 231 216 238 202 239 189 232 172 225",
+        "414653",
+        "159 205 170 198 183 200 186 208 192 221 203 228 208 228 209 235 202 239 189 232 172 225",
     )
     cut("767982", "164 204 172 200 180 202 185 212 177 218 167 215")
     cut("979493", "170 202 175 202 181 206 183 211 180 212")
     seam("c3a487", "167 216 174 220 181 219 185 215")
     cut("858385", "184 218 192 222 203 230 200 234 191 230 184 227")
+    oval(184, 214, 1.4, 1.4, "d6bc91")
+    graver.elbow_marks()
+    graver.lame_marks()
+    pose.attach((204, 235), (5, -2), 12, False, -0.17)
+    cut("4c4246", "199 230 210 227 226 222 236 217 241 222 237 230 216 238 204 239 200 236")
     cut("6e7077", "204 232 213 231 230 224 233 227 218 234 210 236 204 236")
     seam("c29f7c", "214 232 223 229 230 226")
-    cut("93715b", "230 222 236 217 244 216 249 213 252 215 249 220 244 221 241 226 236 230 231 229")
-    seam("d7a472", "236 219 242 218 245 216")
-    seam("604a43", "240 223 244 221 248 220")
-    oval(184, 214, 1.4, 1.4, "d6bc91")
-    vigil_marks()
-    lift(before, "262733", "e3a269", 1)
+    cut("805b49", "230 222 232 217 236 216 239 212 244 212 247 215 247 219 245 223 240 226 236 230 231 229")
+    cut("c1946c", "235 218 239 214 243 214 245 216 244 218 240 217 237 219")
+    seam("d7a472", "235 220 237 218 239 218")
+    seam("604a43", "238 223 240 220 243 219 245 220")
+    graver.glove_marks()
+    seam("563f3b", "234 223 238 219 241 218 244 220")
+    seam("a57b5a", "238 215 241 213 243 214")
+    pose.attach((204, 235), (5, -2), -49)
+    pose.finish()
+    lift(before, "171d2b", "f1a762", 1)
+    # Moonlight describes the upper back and crown; the beard of the helmet,
+    # inward vambrace and palm catch the fire. Preserve the broad dark back.
+    ar = np.asarray(im).astype(float)
+    on = np.any(np.asarray(im) != before, axis=2)
+    skin = (X > 241) & (Y < 239)
+    steel = (X > 186) & (Y < 231)
+    heat = clip((X - 177) / 55, 0, 1) * np.where(steel | skin, 0.82, 0.42)
+    shade = clip((174 - X) / 49, 0, 1)
+    ar = ar * (1 + F(heat) * A([0.22, -0.012, -0.21]) + F(shade) * A([-0.12, -0.035, 0.12]))
+    edge = on & (~np.roll(on, 1, 0) | ~np.roll(on, 1, 1)) & (Y < 257) & (X < 205)
+    ar[edge] = ar[edge] * 0.37 + rgb("9eb8cd") * 0.63
+    im.paste(image(np.where(F(on), ar, np.asarray(im))))

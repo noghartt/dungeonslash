@@ -124,6 +124,11 @@ def toll_marks():
     # Turned gilt hem, with little losses along the red edge. The greave has
     # a gilt hinge and a shadow cast by the next lame, not a global shine.
     embossed(176, 211, 1.8, -1.05, 8, "ab7856", "c58c61")
+
+
+def toll_greave():
+    from cutouts import seam
+
     for j in range(4):
         xx = 185 - j
         yy = 237 + 5 * j
@@ -132,14 +137,9 @@ def toll_marks():
     oval(178, 262, 1.4, 1.2, "ddc7a1")
     seam("ae9b83", "164 276 170 274 173 274")
     seam("453838", "172 273 174 277")
-    for j in range(4):
-        yy = 98 + j * 4
-        xx = 286 - j * 1.6
-        line([(xx - 1, yy), (xx + 2, yy - 1)], "c29a68")
-        line([(270 + j, 127 + j), (272 + j, 125 + j)], "55413f")
 
 
-def vigil_marks():
+def helm_marks():
     from cutouts import cut, seam, points
 
     # Low visor shows just the lid and cheek of a tired person watching the fire.
@@ -165,6 +165,11 @@ def vigil_marks():
     oval(159, 171, 2.3, 2.2, "554a46")
     oval(159, 170, 1.3, 1.3, "caba9e")
     seam("795f53", "183 184 186 183 189 179")
+
+
+def fur_marks():
+    from cutouts import cut, seam
+
     # Fur grows from several seams, pointing out along the grain of the collar.
     for xx, yy, sgn in [
         (139, 197, -1),
@@ -183,21 +188,49 @@ def vigil_marks():
             x = xx + j * 2
             y = yy + j % 2
             line([(x, y), (x + sgn * 2, y + 1), (x + sgn * 3, y + 4)], ["b29d85", "8e816f", "605d58"][j])
+
+
+def elbow_marks():
+    from cutouts import points, seam
+
     mail(points("171 207 182 202 187 209 190 215 181 219 174 216"), "38404b", "71737a", "9e9a8f")
+
+
+def sling_marks():
+    from cutouts import cut, seam
+
     cut("82644d", "139 204 144 203 152 214 168 226 166 232 151 219")
     seam("b39063", "144 205 153 216 165 226")
     seam("483e3f", "152 219 167 231")
     seam("d7b67f", "151 213 155 210 160 215 156 219 151 214")
+
+
+def lame_marks():
+    from cutouts import seam
+
     for j in range(3):
         xx = 193 + j * 4
         yy = 223 + j * 2
         seam("5a5050", f"{xx - 3} {yy - 3} {xx} {yy + 2} {xx + 3} {yy + 2}")
+
+
+def hand_marks():
+    from cutouts import cut, seam
+
+    seam("ffd5a0", "240 203 245 201 249 201")
+    seam("805a49", "241 206 247 205 252 202")
+    seam("a5795b", "248 207 254 204")
     # The far hand is bare; a worn leather sleeve bends with that elbow.
     cut("665957", "190 198 194 197 202 206 208 211 220 211 211 215 205 214 196 208")
     cut("a28c78", "200 211 204 212 211 216 221 215 214 218 207 218")
     seam("c49269", "225 214 232 211 234 211")
     seam("52474b", "197 207 199 212 204 215")
     seam("76543e", "241 210 245 210 248 208")
+
+
+def shoe_marks():
+    from cutouts import cut, seam
+
     for j in range(4):
         x = 233 + j * 3
         y = 257 + j * 3.65
@@ -207,14 +240,21 @@ def vigil_marks():
     seam("be905d", "253 273 258 275 264 275")
     seam("8a6851", "262 280 266 278 271 278 272 280")
     seam("b58c65", "232 287 235 287 238 289")
+
+
+def glove_marks():
+    from cutouts import seam
+
     # Vambrace and glove are distinct. Red hot lip, cold undersides.
     for xx, yy in [(206, 232), (211, 231), (217, 229), (223, 227), (230, 224)]:
         seam("504749", f"{xx - 1} {yy} {xx + 1} {yy + 4} {xx + 4} {yy + 5}")
         seam("d0a780", f"{xx} {yy} {xx + 2} {yy + 3}")
-    seam("f1c391", "240 203 245 201 249 201")
-    seam("805a49", "241 206 247 205 252 202")
-    seam("a5795b", "248 207 254 204")
-    seam("715551", "237 222 242 221 247 218")
+    seam("b77851", "237 222 242 221 247 218")
+
+
+def shin_marks():
+    from cutouts import seam
+
     for j in range(4):
         yy = 249 + j * 6
         xx = 212 + (j > 1)
@@ -222,6 +262,11 @@ def vigil_marks():
         seam("ba9b79", f"{xx + 4} {yy + 2} {xx + 10} {yy}")
     seam("735e52", "208 239 214 242 225 240", 2)
     oval(216, 242, 1.4, 1.2, "cfb18c")
+
+
+def hem_marks():
+    from cutouts import seam
+
     embossed(113, 270, 3.1, -0.42, 10, "965f4d", "b78462")
     seam("73534a", "149 244 155 237 159 226")
     seam("aa6c4e", "150 244 155 239 157 234")
