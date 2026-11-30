@@ -4,8 +4,8 @@
   "corner": "bottom-left",
   "file": "sheet.png",
   "emit": "sheet.emit.png",
-  "frameW": 255,
-  "frameH": 283,
+  "frameW": 253,
+  "frameH": 253,
   "offsetX": 0,
   "offsetY": 0,
   "clips": {

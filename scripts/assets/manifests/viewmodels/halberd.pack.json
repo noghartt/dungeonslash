@@ -67,9 +67,9 @@
     },
     {
      "f": 1,
+     "extend_runs": true,
      "dy": 14,
      "extend": [
-      "bottom:-0.38",
       "right:0.93"
      ]
     },
@@ -78,19 +78,17 @@
     },
     {
      "f": 1,
+     "extend_runs": true,
      "dy": -3,
      "extend": [
-      "bottom:-0.38",
       "right:0.93"
      ]
     },
     {
      "f": 2,
+     "extend_runs": true,
      "dx": 20,
      "dy": -40,
-     "extend": [
-      "bottom:0.68"
-     ],
      "smear": {
       "path": [
        [
@@ -102,13 +100,13 @@
         13
        ],
        [
-        386,
+        351,
         319
        ]
       ],
       "pivot": [
-       469,
-       274
+       453,
+       258
       ],
       "width": 20
      }
@@ -126,23 +124,21 @@
         181
        ],
        [
-        366,
+        331,
         359
        ]
       ],
       "pivot": [
-       449,
-       314
+       433,
+       298
       ],
       "width": 28
      }
     },
     {
      "f": 2,
+     "extend_runs": true,
      "dy": 3,
-     "extend": [
-      "bottom:0.68"
-     ],
      "smear": {
       "path": [
        [
@@ -154,13 +150,13 @@
         181
        ],
        [
-        366,
+        331,
         362
        ]
       ],
       "pivot": [
-       449,
-       317
+       433,
+       301
       ],
       "width": 14,
       "fade": true,
@@ -169,18 +165,14 @@
     },
     {
      "f": 2,
-     "dy": 3,
-     "extend": [
-      "bottom:0.68"
-     ]
+     "extend_runs": true,
+     "dy": 3
     },
     {
      "f": 2,
+     "extend_runs": true,
      "dx": 20,
-     "dy": 34,
-     "extend": [
-      "bottom:0.68"
-     ]
+     "dy": 34
     },
     {
      "f": 0,
@@ -228,41 +220,37 @@
     },
     {
      "f": 3,
+     "extend_runs": true,
      "dx": 16,
-     "dy": 12,
-     "extend": [
-      "bottom:0.20"
-     ]
+     "dy": 12
     },
     {
      "f": 3,
      "streak": {
       "tip": [
-       320,
-       157
+       257,
+       358
       ],
       "to": [
-       485,
-       346
+       523,
+       225
       ],
       "width": 10
      }
     },
     {
      "f": 3,
+     "extend_runs": true,
      "dx": -2,
      "dy": -1,
-     "extend": [
-      "bottom:0.20"
-     ],
      "streak": {
       "tip": [
-       318,
-       156
+       255,
+       357
       ],
       "to": [
-       485,
-       346
+       523,
+       225
       ],
       "width": 8,
       "fade": true
@@ -273,11 +261,9 @@
     },
     {
      "f": 3,
+     "extend_runs": true,
      "dx": 18,
-     "dy": 20,
-     "extend": [
-      "bottom:0.20"
-     ]
+     "dy": 20
     },
     {
      "f": 0,
@@ -322,10 +308,10 @@
     },
     {
      "f": 4,
+     "extend_runs": true,
      "dx": 8,
      "dy": 12,
      "extend": [
-      "bottom:-0.43",
       "right:-0.75"
      ]
     },
@@ -334,10 +320,10 @@
     },
     {
      "f": 4,
+     "extend_runs": true,
      "dx": 3,
      "dy": 4,
      "extend": [
-      "bottom:-0.43",
       "right:-0.75"
      ]
     },

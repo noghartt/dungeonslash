@@ -604,6 +604,7 @@ def draw_path_smear(img, sm):
 #    "parts": [{"box": [x0, y0, x1, y1], "rot": 4, "pivot": [x, y], "dx": 0, "dy": 0}, ...]
 #                                  move only what lies in a box (a censer swinging under the fist, a jaw)
 #    "recolor": {"from": "violet", "to": "gold"}   a ramp's colours mapped onto another ramp (a spell's element)
+#    "extend_runs": true,          continue every limb cut by the lowest row to the bottom edge, run by run (two arms)
 #    "hide": true}                 an empty frame (the hand is away)
 
 RAMP_INDEX = {}
@@ -836,6 +837,34 @@ def draw_orb(img, ob):
     return out, m
 
 
+def extend_runs(img, k=12):
+    """Continue every limb cut by the lowest opaque row down to the screen's bottom, each run of that row along its own
+    slope (two forearms leaving the bottom edge apart, a sleeve lifted off the edge by a shift)."""
+    a = img.copy()
+    op = a[..., 3] > 0
+    ys = np.nonzero(op.any(1))[0]
+    if not len(ys):
+        return a
+    y0 = ys.max()
+    if y0 >= a.shape[0] - 1 or y0 < k:
+        return a
+    xs = np.nonzero(op[y0])[0]
+    for r in np.split(xs, np.nonzero(np.diff(xs) > 1)[0] + 1):
+        if len(r) < 3:
+            continue
+        lo, hi = r.min(), r.max() + 1
+        up = np.nonzero(op[y0 - k, max(0, lo - 30):hi + 30])[0] + max(0, lo - 30)
+        sl = (r.mean() - up.mean()) / k if len(up) else 0
+        seg = a[y0, lo:hi].copy()
+        for i, y in enumerate(range(y0 + 1, a.shape[0])):
+            d = int(round((i + 1) * sl))
+            x0, x1 = lo + d, hi + d
+            c0, c1 = max(0, x0), min(a.shape[1], x1)
+            if c1 > c0:
+                a[y, c0:c1] = np.where(a[y, c0:c1, 3:4] > 0, a[y, c0:c1], seg[c0 - x0:c1 - x0])
+    return a
+
+
 def move_parts(img, parts):
     """Cut each box out, turn / shift what was in it, paste it back over the rest."""
     out = img.copy()
@@ -887,6 +916,8 @@ def build_frame(frames, e, k, spec):
         f = shift(f, int(e.get('dx', 0)), int(e.get('dy', 0)))
     for side in e.get('extend', []):
         f = extend_edge(f, side)
+    if e.get('extend_runs'):
+        f = extend_runs(f)
     if e.get('behind'):
         b, bm = build_frame(frames, e['behind'], k, spec)
         top = f[..., 3] > 0

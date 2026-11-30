@@ -72,10 +72,10 @@
     },
     {
      "f": 2,
+     "extend_runs": true,
      "dx": 70,
      "dy": -70,
      "extend": [
-      "bottom:0.44",
       "right:0.32"
      ],
      "smear": {
@@ -94,8 +94,8 @@
        ]
       ],
       "pivot": [
-       471,
-       217
+       478,
+       188
       ],
       "width": 20
      }
@@ -118,8 +118,8 @@
        ]
       ],
       "pivot": [
-       401,
-       287
+       408,
+       258
       ],
       "width": 30
      }
@@ -142,8 +142,8 @@
        ]
       ],
       "pivot": [
-       401,
-       287
+       408,
+       258
       ],
       "width": 16,
       "fade": true,
@@ -152,10 +152,10 @@
     },
     {
      "f": 2,
+     "extend_runs": true,
      "dx": 24,
      "dy": 30,
      "extend": [
-      "bottom:0.44",
       "right:0.32"
      ]
     },
@@ -201,10 +201,10 @@
     },
     {
      "f": 3,
+     "extend_runs": true,
      "dx": 8,
      "dy": 12,
      "extend": [
-      "bottom:-0.29",
       "right:0.82"
      ]
     },
@@ -213,10 +213,10 @@
     },
     {
      "f": 3,
+     "extend_runs": true,
      "dx": 3,
      "dy": 4,
      "extend": [
-      "bottom:-0.29",
       "right:0.82"
      ]
     },

@@ -13,7 +13,7 @@ import { buildPack, packFiles } from '../../v2/pack';
 import { provideV2Images, setArtSet, setV2Pack } from '../../v2/store';
 import { GAME_H, GAME_W } from './frame';
 import { heroClip, heroLookOf, heroView } from './hero';
-import { isV2Layer, v2ClipCast, v2HandModels, v2HeroModelIds, v2ItemModelIds } from './v2-hands';
+import { isV2Layer, v2ClipCast, v2HandClip, v2HandModels, v2HeroModelIds, v2ItemModelIds } from './v2-hands';
 
 afterEach(() => {
   setArtSet('v2');
@@ -80,6 +80,9 @@ describe('v2 view models for every hand', () => {
     expect(two.main?.id).toBe('bastard_sword');
     expect(two.main?.hand).toBe('both');
     expect(two.off).toBeUndefined();
+    // a parry is the model's block, else a strike
+    expect(v2HandClip(two.main!, 'main', { anim: 'parry', hand: 'main' })?.name).toBe('block');
+    expect(v2HandClip(m.main!, 'main', { anim: 'parry', hand: 'main' })?.name).toBe('slash');
     // an empty hand is the bare fist; a weapon class the pack has no model for stays procedural
     const bare = v2HandModels(heroLookOf(heroWith('war_scythe', null)).ap);
     expect(bare).toEqual({});

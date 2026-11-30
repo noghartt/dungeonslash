@@ -65,9 +65,9 @@
     },
     {
      "f": 1,
+     "extend_runs": true,
      "dy": 14,
      "extend": [
-      "bottom:-0.64",
       "right:1.07"
      ]
     },
@@ -76,19 +76,17 @@
     },
     {
      "f": 1,
+     "extend_runs": true,
      "dy": -3,
      "extend": [
-      "bottom:-0.64",
       "right:1.07"
      ]
     },
     {
      "f": 2,
+     "extend_runs": true,
      "dx": 20,
      "dy": -40,
-     "extend": [
-      "bottom:1.05"
-     ],
      "smear": {
       "path": [
        [
@@ -100,13 +98,13 @@
         20
        ],
        [
-        407,
+        391,
         319
        ]
       ],
       "pivot": [
-       487,
-       287
+       465,
+       276
       ],
       "width": 20
      }
@@ -124,23 +122,21 @@
         184
        ],
        [
-        387,
+        371,
         359
        ]
       ],
       "pivot": [
-       467,
-       327
+       445,
+       316
       ],
       "width": 28
      }
     },
     {
      "f": 2,
+     "extend_runs": true,
      "dy": 3,
-     "extend": [
-      "bottom:1.05"
-     ],
      "smear": {
       "path": [
        [
@@ -152,13 +148,13 @@
         184
        ],
        [
-        387,
+        371,
         362
        ]
       ],
       "pivot": [
-       467,
-       330
+       445,
+       319
       ],
       "width": 14,
       "fade": true,
@@ -167,18 +163,14 @@
     },
     {
      "f": 2,
-     "dy": 3,
-     "extend": [
-      "bottom:1.05"
-     ]
+     "extend_runs": true,
+     "dy": 3
     },
     {
      "f": 2,
+     "extend_runs": true,
      "dx": 20,
-     "dy": 34,
-     "extend": [
-      "bottom:1.05"
-     ]
+     "dy": 34
     },
     {
      "f": 0,
@@ -222,22 +214,18 @@
     },
     {
      "f": 3,
+     "extend_runs": true,
      "dx": 8,
-     "dy": 12,
-     "extend": [
-      "bottom:-0.27"
-     ]
+     "dy": 12
     },
     {
      "f": 3
     },
     {
      "f": 3,
+     "extend_runs": true,
      "dx": 3,
-     "dy": 4,
-     "extend": [
-      "bottom:-0.27"
-     ]
+     "dy": 4
     },
     {
      "f": 3

@@ -25,23 +25,17 @@
     {
      "f": 0,
      "dy": 90,
-     "extend": [
-      "bottom"
-     ]
+     "extend": []
     },
     {
      "f": 0,
      "dy": 40,
-     "extend": [
-      "bottom"
-     ]
+     "extend": []
     },
     {
      "f": 0,
      "dy": 10,
-     "extend": [
-      "bottom"
-     ]
+     "extend": []
     },
     {
      "f": 0
@@ -64,9 +58,7 @@
        300
       ]
      },
-     "extend": [
-      "bottom"
-     ]
+     "extend": []
     },
     {
      "f": 0,
@@ -86,9 +78,7 @@
        300
       ]
      },
-     "extend": [
-      "bottom"
-     ]
+     "extend": []
     },
     {
      "f": 0,
@@ -108,9 +98,7 @@
        300
       ]
      },
-     "extend": [
-      "bottom"
-     ]
+     "extend": []
     },
     {
      "f": 0,
@@ -130,9 +118,7 @@
        300
       ]
      },
-     "extend": [
-      "bottom"
-     ]
+     "extend": []
     },
     {
      "f": 0,
@@ -152,9 +138,7 @@
        300
       ]
      },
-     "extend": [
-      "bottom"
-     ]
+     "extend": []
     },
     {
      "f": 0,
@@ -174,9 +158,7 @@
        300
       ]
      },
-     "extend": [
-      "bottom"
-     ]
+     "extend": []
     },
     {
      "f": 0
@@ -184,16 +166,12 @@
     {
      "f": 0,
      "dy": 40,
-     "extend": [
-      "bottom"
-     ]
+     "extend": []
     },
     {
      "f": 0,
      "dy": 100,
-     "extend": [
-      "bottom"
-     ]
+     "extend": []
     }
    ],
    "fps": 10,

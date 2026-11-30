@@ -4,9 +4,9 @@
   "corner": "bottom-center",
   "file": "sheet.png",
   "emit": "sheet.emit.png",
-  "frameW": 473,
-  "frameH": 201,
-  "offsetX": -84,
+  "frameW": 504,
+  "frameH": 246,
+  "offsetX": -68,
   "offsetY": 0,
   "clips": {
     "idle": {"row": 0, "frames": 1, "fps": 1, "loop": true},

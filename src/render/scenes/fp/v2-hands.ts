@@ -12,8 +12,8 @@
  *   a weapon the off hand took up from a ruined main arm stays procedural.
  *
  * Clips are named by the procedural `ViewAnimId`s. A hand plays the clip of an action it takes part in; a clip
- * the model lacks falls back inside v2: the strikes stand in for each other (slash / thrust / smash), a light
- * source raises its light for a `cast`, anything else is the idle loop; a death lowers the hand out of the frame.
+ * the model lacks falls back inside v2: the strikes stand in for each other (slash / thrust / smash), a parry is
+ * the block (else a strike), a light source raises its light for a `cast`, anything else is the idle loop; a death lowers the hand out of the frame.
  *
  * Gestures (`v2ClipCast`): a clip that puts the thing in hand aside — drink, use an item, throw, cast with a bare
  * hand, punch — is played by the bare hand of its side (`hand_main` / `hand_off`: rows `drink`, `use_item`,
@@ -164,6 +164,8 @@ export function v2HandClip(def: V2ViewModelDef, hand: V2Hand, clip: Pick<HeroCli
   const own = def.clips[clip.anim];
   if (own) return { name: clip.anim, clip: own };
   if (STRIKES.includes(clip.anim)) for (const name of STRIKES) if (def.clips[name]) return { name, clip: def.clips[name]! };
+  // a parry is a beat with the blade: its block, else a strike
+  if (clip.anim === 'parry') for (const name of ['block', ...STRIKES]) if (def.clips[name]) return { name, clip: def.clips[name]! };
   // a light held up for a spell (the procedural lantern lifts and flares): its raise, not held
   if (clip.anim === 'cast' && def.clips['raise_light']) return { name: 'raise_light', clip: { ...def.clips['raise_light']!, hold: false } };
   return null;

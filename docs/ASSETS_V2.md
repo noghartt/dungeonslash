@@ -208,8 +208,24 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
   fixture out, the first frame is shown with its emissive pixels removed — paint the wick / bracket under the flame.
 * **Backdrop.** Shown where the frame looks at nothing (through an opening, a missing ceiling), unlit and unfogged,
   its middle on the view axis at the horizon row: author it 640×360.
-* **View models.** Today: a burning lantern in the off hand → `lantern` (`"hand": "off"`), a one-handed sword in
-  the main hand → `longsword` (`"hand": "main"`); a hurt or missing hand stays procedural.
+* **View models.** Every item a hand holds resolves to a model (`src/render/scenes/fp/v2-hands.ts`): its own (a
+  relic's or a hint's `model`), else its base's (`viewmodels/<baseId>`), else its CLASS's (`V2_CLASS_MODELS`: sword →
+  `longsword`, greatsword → `bastard_sword`, axe → `bearded_axe` / `executioner_axe`, mace → `mace` / `warhammer`,
+  spear → `spear` / `halberd`, dagger → `stiletto`, scythe, cleaver, shovel, firearm → `flintlock_pistol`, shield →
+  `wooden_buckler`, torch, catalyst → `grimoire_catalyst`, lantern) — the first the pack has for the hand it needs:
+  `"hand": "main"` for a one-handed weapon, `"both"` for a two-handed one (it stands for both arms and replaces both
+  arms' procedural layers), `"off"` for what the off hand carries. A light source (lantern, torch, censer) is the
+  pack's only while it burns. An empty, whole hand is the bare fist (`hand_main` / `hand_off`). A hurt or missing
+  hand, and a weapon the off hand took up from a ruined arm, stay procedural.
+  * *Gestures:* a clip that sets the thing in hand aside — `drink`, `use_item`, `throw`, `cast`, `punch` — is played
+    by the bare hand of its side when the hand's own model has no row for it (rows `throw_knife` for throwing knives,
+    `cast_holy` for a templar's or a holy item's spell, else `throw` / `cast`); `pray` and `bandage` by `hands`
+    (`"hand": "both"`, when both arms are whole); the body's blows (`kick`, `headbutt`, `bite`, `shoulder_charge`) by
+    `body_<clip>`, drawn over the hands in place of the procedural boot / brow / jaws / shoulder. A light source with
+    no `cast` row raises its light for a spell (its `raise_light`, not held).
+  * *Loading:* a level fetches only the hero's own models, the bare hands and `hands` (a weapon's sheet is tens of
+    megabytes decoded); a model asked for later (a weapon picked up mid-run, a body blow) is fetched then, the hand
+    staying procedural until it arrives.
   * *Placement:* in a fight the cel hangs from the top of the HUD deck (y 290) instead of the frame's bottom edge —
     unless the model says `deckLift: false` (frames composed for the whole 640×360 frame, the deck over the
     sleeves): then it hangs from the frame's bottom in rooms and fights alike.

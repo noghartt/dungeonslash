@@ -1,0 +1,52 @@
+{
+ "id": "kite_shield",
+ "class": "viewmodels",
+ "hand": "off",
+ "date": "2026-11-30",
+ "worker": "viewmodels2",
+ "summary": "Left forearm with a painted kite shield. Clips idle, block, punch, walk: stills by Codex, motion made in code (keyframed whole-pixel shifts and turns of the stills, drawn smears, streaks, flashes, smoke, flames, glow pulses: scripts/assets/pack_viewmodel.py `build_frame`). No video, no fal cost.",
+ "stills": [
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/kite_shield__guard/guard.png",
+   "role": "guard",
+   "refs": [
+    "hero-lantern.png",
+    "style-anchor.jpg"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as guard.png (portrait 1024x1536). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): hero-lantern.png = the approved first-person view model of the same hero's LEFT hand holding a lantern (keep this exact glove with its stitched cross, the cuff and buckle strap, the indigo sleeve, the pixel scale, colours and light; do NOT copy the lantern); style-anchor.jpg = the target mood and value plan of the game.\n\nThe image: First-person VIEW MODEL for a pixel-art dungeon crawler: the player's LEFT gloved hand with a tall KITE SHIELD with an iron rim, its face painted with a faded, peeling saint figure in dark crimson and bone white on dark wood, seen from the player's own eyes, at rest at the left side of the view. Framing: the tall kite shield is strapped to the LEFT forearm and held upright at the left of the view, seen at a steep angle (nearly edge-on) so its painted face turns toward the centre of the view (the right): its rounded top at about 10 percent from the top, its long point running down to the bottom edge; the shield is about 55 percent of the picture width across at its widest. The forearm runs diagonally down-left and leaves the picture only through the BOTTOM-LEFT CORNER (cut by the left and bottom edges). Same hero as hero-lantern.png: the LEFT hand in the same worn dark umber-brown leather glove with the small stitched cross on its back, the thick cuff and the dull iron buckle strap, the dark indigo wool coat sleeve. Light: warm gold-orange light from the hero's own lantern low on the LEFT rakes the near faces and left edges and lights the glove's knuckles; a cold blue-violet rim light from behind and above outlines the right and top edges and the top of the sleeve; everything else very dark (deep indigo, slate, oxblood-brown). Metal is cold dark steel or old iron (slate blue-grey and near-black, never bright grey), wood is dark worn brown. PIXEL SCALE: every pixel a crisp 6x6 block (a fine pixel grid), a 1-pixel dark outline on the shadow side.\n\nSingle subject only (the arm, sleeve and kite shield), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject. No motion blur, no speed lines: a crisp still pose. The sleeve leaves the picture only through the bottom-left corner. Everything else is whole, inside the picture, with green margin around it.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n",
+   "cleanup": {
+    "cmd": "pack_viewmodel.py still --cell 7.0 (ramps: tools/px.py; a second pass with a glow ramp keeps only its bright steps)",
+    "place": "place --at 0,141 --extend bottom:-0.52 --extend left:1.07"
+   }
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/kite_shield__block/block.png",
+   "role": "block",
+   "refs": [
+    "kite_shield-guard.png",
+    "hero-lantern.png",
+    "style-anchor.jpg"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as block.png (landscape 1536x1024). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): kite_shield-guard.png = the approved DESIGN of this first-person view model (at rest: keep this exact kite shield, glove, sleeve, colours and pixel scale); hero-lantern.png = the same hero's left hand with a lantern (glove and sleeve); style-anchor.jpg = the target mood and value plan of the game.\n\nThe image: a new POSE of the same first-person view model, framed as the whole first-person screen: the BLOCK: the LEFT arm raises the tall kite shield and holds it in front of the left half of the view to catch a blow: we see its INNER side — dark wooden planks, the iron rim, two leather arm straps with buckles and the LEFT gloved fist gripping the inner handle; the shield's top at about 6 percent from the top, its point near the bottom edge, its centre at about 40 percent from the left, about 38 percent of the picture width across. The forearm runs down-left behind it and leaves the picture through the BOTTOM-LEFT CORNER. Same kite shield as kite_shield-guard.png: a tall KITE SHIELD with an iron rim, its face painted with a faded, peeling saint figure in dark crimson and bone white on dark wood. Same hero as hero-lantern.png: the LEFT hand in the same worn dark umber-brown leather glove with the small stitched cross on its back, the thick cuff and the dull iron buckle strap, the dark indigo wool coat sleeve. Light: warm gold-orange light from the hero's own lantern low on the LEFT rakes the near faces and left edges and lights the glove's knuckles; a cold blue-violet rim light from behind and above outlines the right and top edges and the top of the sleeve; everything else very dark (deep indigo, slate, oxblood-brown). Metal is cold dark steel or old iron (slate blue-grey and near-black, never bright grey), wood is dark worn brown. PIXEL SCALE: every pixel a crisp 5x5 block (a fine pixel grid), a 1-pixel dark outline on the shadow side.\n\nSingle subject only (the arm, sleeve and kite shield), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject. No motion blur, no speed lines: a crisp still pose. The sleeve leaves the picture only through the bottom-left corner. Everything else is whole, inside the picture, with green margin around it.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n",
+   "cleanup": {
+    "cmd": "pack_viewmodel.py still --cell 6.0 (ramps: tools/px.py; a second pass with a glow ramp keeps only its bright steps)",
+    "place": "place --at 0,100 --extend bottom:-1.00 --extend left:0.61"
+   }
+  }
+ ],
+ "videos": [],
+ "clips": {
+  "idle": "idle: the guard still with a 1 px breath",
+  "block": "block: guard -> block still rising -> held -> a jolt of 3-4 px (impact) -> held -> guard",
+  "punch": "punch (shield bash): the block still shoved forward and back",
+  "walk": "walk: idle frames bobbed by whole pixels"
+ },
+ "pack": "scripts/assets/manifests/viewmodels/kite_shield.pack.json -> pack_viewmodel.py pack (indexed PNG; emissive = what the code drew lit: smears, flames, flashes, glows; plus the spec's emissive colours)",
+ "cost_usd": 0,
+ "style_paragraph": "Every still prompt above = per-asset paragraph + the STYLE paragraph of scripts/assets/style.md (verbatim) + a sprite tail adapted to a view model cut by the screen corner.",
+ "raw": "Raw Codex outputs, prompts, pixelized stills and screen layers: /Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/ (not committed; codex/, px/, layers/, gen.py, tools/); paths above are relative to it."
+}

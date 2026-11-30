@@ -11,7 +11,8 @@
    "frames": [
     "blunderbuss__guard.png",
     "blunderbuss__aim.png",
-    "blunderbuss__reload.png"
+    "blunderbuss__reload.png",
+    "blunderbuss__aimfire.png"
    ],
    "seq": [
     {
@@ -50,7 +51,8 @@
    "frames": [
     "blunderbuss__guard.png",
     "blunderbuss__aim.png",
-    "blunderbuss__reload.png"
+    "blunderbuss__reload.png",
+    "blunderbuss__aimfire.png"
    ],
    "seq": [
     {
@@ -63,23 +65,14 @@
      ]
     },
     {
-     "f": 1,
-     "flash": {
-      "at": [
-       237,
-       129
-      ],
-      "r": 22,
-      "dir": -35,
-      "seed": 1
-     }
+     "f": 3
     },
     {
      "f": 1,
      "rot": -7,
      "pivot": [
-      109,
-      263
+      96,
+      276
      ],
      "extend": [
       "bottom:-0.18",
@@ -87,8 +80,8 @@
      ],
      "flash": {
       "at": [
-       235,
-       118
+       201,
+       148
       ],
       "r": 11,
       "dir": -50,
@@ -96,8 +89,8 @@
      },
      "smoke": {
       "at": [
-       238,
-       124
+       204,
+       154
       ],
       "r": 7,
       "age": 0.1
@@ -107,8 +100,8 @@
      "f": 1,
      "rot": -3,
      "pivot": [
-      109,
-      263
+      96,
+      276
      ],
      "extend": [
       "bottom:-0.18",
@@ -116,8 +109,8 @@
      ],
      "smoke": {
       "at": [
-       240,
-       120
+       206,
+       150
       ],
       "r": 8,
       "age": 0.35
@@ -127,8 +120,8 @@
      "f": 1,
      "smoke": {
       "at": [
-       242,
-       114
+       208,
+       144
       ],
       "r": 9,
       "age": 0.6
@@ -138,8 +131,8 @@
      "f": 1,
      "smoke": {
       "at": [
-       244,
-       108
+       210,
+       138
       ],
       "r": 10,
       "age": 0.85
@@ -164,7 +157,8 @@
    "frames": [
     "blunderbuss__guard.png",
     "blunderbuss__aim.png",
-    "blunderbuss__reload.png"
+    "blunderbuss__reload.png",
+    "blunderbuss__aimfire.png"
    ],
    "seq": [
     {
