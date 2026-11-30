@@ -5,30 +5,30 @@
   "1": {
    "file": "r1.png",
    "cellW": 344,
-   "cellH": 303,
+   "cellH": 278,
    "anchorX": 172,
-   "anchorY": 283
+   "anchorY": 269
   },
   "2": {
    "file": "r2.png",
    "cellW": 208,
-   "cellH": 182,
+   "cellH": 166,
    "anchorX": 104,
-   "anchorY": 170
+   "anchorY": 161
   },
   "3": {
    "file": "r3.png",
    "cellW": 150,
-   "cellH": 131,
+   "cellH": 120,
    "anchorX": 75,
-   "anchorY": 122
+   "anchorY": 116
   },
   "4": {
    "file": "r4.png",
    "cellW": 116,
-   "cellH": 102,
+   "cellH": 93,
    "anchorX": 58,
-   "anchorY": 95
+   "anchorY": 90
   }
  },
  "clips": {
@@ -40,9 +40,9 @@
   },
   "attack": {
    "row": 1,
-   "frames": 10,
+   "frames": 14,
    "fps": 10,
-   "impactFrame": 6
+   "impactFrame": 8
   },
   "hit": {
    "row": 2,
