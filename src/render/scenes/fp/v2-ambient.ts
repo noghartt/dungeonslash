@@ -18,7 +18,7 @@
  */
 import { LIGHT, type RGB } from '../../pixel/light';
 import { PAL } from '../../pixel/palette';
-import type { FpBillboard, FpLightEx, FpMap } from '../../fp/core';
+import type { FpBillboard, FpMap } from '../../fp/core';
 import type { Stage, StageFire } from '../../fp/scenes/kit';
 import type { FpSprite } from '../../fp/types';
 import { frameAt, v2FxCel, v2FxDef } from '../../v2/cels';
@@ -59,14 +59,16 @@ export const V2_AMBIENT = {
   /**
    * a shaft through a crack of the vault (the catacombs and the drowned vaults let the night in where no grate
    * was built): how far ahead of the eye they may fall, how far to the side (outside the lane a fight stands in),
-   * widths, light, and the pool where it lands
+   * widths, light, and the radius of the pool where it lands
    */
-  crack: { ahead: [2.5, 4.9], side: [1.1, 1.34], lean: 0.42, r0: 0.08, r1: 0.3, strength: 0.85, rays: 2, pool: 0.9, poolRadius: 0.85, density: 0.55 },
+  crack: { ahead: [2.5, 4.9], side: [1.1, 1.34], lean: 0.42, r0: 0.08, r1: 0.3, strength: 0.85, rays: 2, pool: 0.6, density: 0.55 },
   /** glare per kind of fire: radius (world units) and light at the flame */
   glare: { torch: [0.5, 0.85], brazier: [0.55, 0.85], campfire: [0.62, 0.9], candle: [0.26, 0.6] } as Record<StageFire['kind'], readonly [number, number]>,
   /** most shafts / glares staged in one frame (the nearest are kept) */
-  maxShafts: 6,
+  maxShafts: 4,
   maxGlares: 8,
+  /** no shaft nearer than this many cells ahead of the eye */
+  nearest: 2.2,
   /** how far above a flame its embers and its smoke begin (world units) */
   emberLift: 0.2,
   smokeLift: 0.3,
@@ -181,16 +183,11 @@ export function stageV2Ambient(st: Stage, o: AmbientOptions): { shafts: number; 
 
   // ---- shafts ----------------------------------------------------------------------------------------------------
   const shafts: V2Shaft[] = [];
+  // the pack's own motes turn in the nearest shaft, drawn at their natural size (the pass itself puts a few lit
+  // pixels in every shaft: a sheet a room away would be a handful of pixels anyway)
   const motes = (s: V2Shaft, seed: number): void => {
-    // two clouds of motes in the shaft: one high, one low, turning at their own pace
-    for (const [u, k] of [[0.3, 0], [0.68, 1]] as const) {
-      const x = s.x0 + (s.x1 - s.x0) * u;
-      const y = s.y0 + (s.y1 - s.y0) * u;
-      const z = s.z0 + (s.z1 - s.z0) * u;
-      // far shafts are small on screen: the motes are drawn larger there so some survive the distance
-      const scale = Math.max(1, Math.min(2.5, st.depth(x, y) / 2.4));
-      put('dust_motes', x, y, z, t + seed * 911 + k * 1300, { scale });
-    }
+    const u = 0.45;
+    put('dust_motes', s.x0 + (s.x1 - s.x0) * u, s.y0 + (s.y1 - s.y0) * u, s.z0 + (s.z1 - s.z0) * u, t + seed * 911);
   };
   // what the procedural art shows as a dithered sprite is real light here
   if (st.shafts.length > 0) {
@@ -199,7 +196,7 @@ export function stageV2Ambient(st: Stage, o: AmbientOptions): { shafts: number; 
       if (i >= 0) st.sprites.splice(i, 1);
       const topAt = st.shift(leg.x, leg.y, -leg.lean);
       const g = V2_AMBIENT.grate;
-      const s: V2Shaft = { x0: topAt.x, y0: topAt.y, z0: leg.top, x1: leg.x, y1: leg.y, z1: 0, r0: g.r0, r1: g.r1, color: leg.tint === 'blood' ? LIGHT.blood : outer, strength: g.strength, rays: g.rays, seed: 3, haze: leg.tint === 'blood' ? HAZE.crimson_cathedral! : haze };
+      const s: V2Shaft = { x0: topAt.x, y0: topAt.y, z0: leg.top, x1: leg.x, y1: leg.y, z1: 0, r0: g.r0, r1: g.r1, color: leg.tint === 'blood' ? LIGHT.blood : outer, strength: g.strength, rays: g.rays, seed: 3, haze: leg.tint === 'blood' ? HAZE.crimson_cathedral! : haze, pool: g.r1 * 1.3 };
       shafts.push(s);
     }
   }
@@ -207,11 +204,10 @@ export function stageV2Ambient(st: Stage, o: AmbientOptions): { shafts: number; 
     // (a grate the place already gave a shaft is not given a second one)
     if (op.kind !== 'window' && shafts.some((s) => Math.abs(s.x0 - op.x0) < 1 && Math.abs(s.y0 - op.y0) < 1)) continue;
     const n = op.kind === 'window' ? V2_AMBIENT.window : V2_AMBIENT.grate;
-    shafts.push({ x0: op.x0, y0: op.y0, z0: op.z0, x1: op.x1, y1: op.y1, z1: 0, r0: n.r0, r1: n.r1, color: outer, strength: n.strength * (op.kind === 'sky' ? 1.2 : 1), rays: n.rays, seed: Math.round(op.x0 * 7 + op.y0 * 13), haze, ...(op.kind === 'window' ? { density: V2_AMBIENT.window.density } : {}) });
+    shafts.push({ x0: op.x0, y0: op.y0, z0: op.z0, x1: op.x1, y1: op.y1, z1: 0, r0: n.r0, r1: n.r1, color: outer, strength: n.strength * (op.kind === 'sky' ? 1.2 : 1), rays: n.rays, seed: Math.round(op.x0 * 7 + op.y0 * 13), haze, ...(op.kind === 'window' ? { density: V2_AMBIENT.window.density } : { pool: n.r1 * 1.3 }) });
   }
   // cracks of the vault: seeded by the place, on the flanks of the hall, leaning in from the wall side
   const cracks = CRACKS[o.dungeon] ?? 0;
-  const pools: V2Shaft[] = [];
   if (cracks > 0) {
     const c = V2_AMBIENT.crack;
     const cam = st.camera;
@@ -231,20 +227,18 @@ export function stageV2Ambient(st: Stage, o: AmbientOptions): { shafts: number; 
       const x0 = cam.x + fx * (ahead + 0.15) - fy * (side + sign * c.lean);
       const y0 = cam.y + fy * (ahead + 0.15) + fx * (side + sign * c.lean);
       if (!open(x1, y1)) continue;
-      const s: V2Shaft = { x0, y0, z0: st.map.ceilingHeight, x1, y1, z1: 0, r0: c.r0, r1: c.r1, color: outer, strength: c.strength, rays: c.rays, seed: k * 7 + 5, haze, density: c.density };
+      const s: V2Shaft = { x0, y0, z0: st.map.ceilingHeight, x1, y1, z1: 0, r0: c.r0, r1: c.r1, color: outer, strength: c.strength, rays: c.rays, seed: k * 7 + 5, haze, density: c.density, pool: c.pool };
       shafts.push(s);
-      pools.push(s);
     }
   }
-  // where a crack's light lands it lies on the floor as a small cold pool
-  for (const s of pools) st.lights.push({ x: s.x1, y: s.y1, z: 0.12, radius: V2_AMBIENT.crack.poolRadius, color: outer, intensity: V2_AMBIENT.crack.pool, shadow: false, falloff: 1.5 } as FpLightEx);
   if (shafts.length > 0) {
-    // the nearest ones in front of the eye
-    const seen = shafts.filter((s) => st.depth(s.x1, s.y1) > 0.4 || st.depth(s.x0, s.y0) > 0.4).sort((a, b) => st.depth(a.x1, a.y1) - st.depth(b.x1, b.y1)).slice(0, V2_AMBIENT.maxShafts);
+    // the nearest ones in front of the eye — but none so near that it fills the frame (a shaft a cell away is a
+    // third of the screen: too much of the picture, and of the frame's time)
+    const seen = shafts.filter((s) => Math.min(st.depth(s.x1, s.y1), st.depth(s.x0, s.y0)) >= V2_AMBIENT.nearest).sort((a, b) => st.depth(a.x1, a.y1) - st.depth(b.x1, b.y1)).slice(0, V2_AMBIENT.maxShafts);
     if (seen.length > 0) {
       st.passes.push(shaftPass(seen));
       placed.shafts = seen.length;
-      seen.forEach((s, k) => motes(s, k + 1));
+      motes(seen[0]!, 1);
     }
   }
 

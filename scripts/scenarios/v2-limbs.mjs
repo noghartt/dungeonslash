@@ -27,8 +27,16 @@ async function stage(t, { art, sever, gore }) {
   await t.loadState(f.state);
   await t.waitForScreen('battle');
   await t.waitFor(async () => (await t.eval(() => window.__ds.loading())) === null, { timeout: 30000, label: 'warm-up done' });
-  await t.click('battle-pause');
-  await t.eval(() => window.__ds.stage.advance(500));
+  // still the fight while every soldier stands at rest (the measured boxes are where a STANDING soldier's arms are)
+  const resting = () => window.__dsBattle.actors().every((a) => a.pose === 'idle');
+  for (let tries = 0; ; tries++) {
+    await t.click('battle-pause');
+    await t.eval(() => window.__ds.stage.advance(60));
+    if (await t.eval(resting)) break;
+    t.assert(tries < 40, 'the soldiers come to rest');
+    await t.click('battle-pause');
+    await t.sleep(250);
+  }
 }
 
 /** Pixels of the stage canvas that are not near-black inside a box of the 640×360 frame (the figure against the dark hall). */
