@@ -37,8 +37,17 @@ const ROOT = '/assets/v2/audio/';
 /** `/assets/v2/audio/sfx/x/1.ogg` (a glob key) → `sfx/x/1.ogg` (a path as the index writes it) */
 export const audioPackPath = (key: string) => (key.startsWith(ROOT) ? key.slice(ROOT.length) : key.replace(/^\.?\//, ''));
 
-const finite = (v: unknown, fallback: number, lo: number, hi: number) =>
-  typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fallback;
+/** `v` clamped to [lo, hi]; absent = `fallback`; anything else that is not a usable number is a problem. */
+const finite = (v: unknown, fallback: number, lo: number, hi: number, where: string, problems: string[]) => {
+  if (v === undefined) return fallback;
+  if (typeof v !== 'number' || !Number.isFinite(v)) {
+    problems.push(`${where}: ${JSON.stringify(v)} is not a number, ${fallback} used`);
+    return fallback;
+  }
+  const n = Math.max(lo, Math.min(hi, v));
+  if (n !== v) problems.push(`${where}: ${v} is out of range, ${n} used`);
+  return n;
+};
 
 /**
  * The index text and the shipped files (path inside the pack → URL) → the pack. Trusts nothing: unknown ids,
@@ -80,7 +89,12 @@ export function buildAudioPack(text: string | undefined, files: ReadonlyMap<stri
     const e = (typeof v === 'object' && v !== null ? v : {}) as { file?: unknown; loopStart?: unknown; gain?: unknown };
     const f = file(`music.${id}`, e.file);
     if (!f) continue;
-    pack.music.set(id as TrackId, { path: f[0], url: f[1], loopStart: finite(e.loopStart, 0, 0, 3600), gain: finite(e.gain, 1, 0, 4) });
+    pack.music.set(id as TrackId, {
+      path: f[0],
+      url: f[1],
+      loopStart: finite(e.loopStart, 0, 0, 3600, `music.${id}.loopStart`, problems),
+      gain: finite(e.gain, 1, 0, 4, `music.${id}.gain`, problems),
+    });
   }
   for (const [id, v] of entries(r.sfx)) {
     if (!(SFX_IDS as readonly string[]).includes(id)) {
@@ -100,7 +114,7 @@ export function buildAudioPack(text: string | undefined, files: ReadonlyMap<stri
     pack.sfx.set(id as SfxId, {
       paths: found.map((f) => f[0]),
       urls: found.map((f) => f[1]),
-      gain: finite(e.gain, 1, 0, 4),
+      gain: finite(e.gain, 1, 0, 4, `sfx.${id}.gain`, problems),
       loop: e.loop === true,
     });
   }

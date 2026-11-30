@@ -1,13 +1,20 @@
 // Audio v2 (ADR 0037): fetching and decoding the files of the pack, on demand and within a budget.
 //
 // * Compressed bytes are fetched once and kept (Opus: tens of kilobytes per effect, ~1–2 MB per track).
-// * Effects are decoded after `audio.init()` (all of them, four at a time) and kept: a few MB in all.
+// * Effects are decoded after `audio.init()` (all of them, four at a time) and kept: ~takes × seconds × 192 KB
+//   (48 kHz float, per channel).
 // * Music is decoded on its first `playMusic`, and only the last MUSIC_RESIDENT tracks stay decoded (a 2-minute
 //   stereo track is ~45 MB of float samples); a track let go is decoded again from its kept bytes.
-// * A file that fails to fetch or decode is given up for the session: its id plays the synth (`failed`).
+// * A file that fails to DECODE is given up for the session: its id plays the synth (`failed`). A failed FETCH
+//   (offline for a moment, a flaky CDN) only costs that play: the bytes are dropped, the next request fetches again.
 import type { AudioPack } from './pack';
 
-export const MUSIC_RESIDENT = 3;
+/**
+ * Decoded tracks kept at once: 1 on a phone or tablet (coarse pointer: little memory, and a 2-minute stereo track
+ * is ~45 MB of float samples), 3 elsewhere.
+ */
+export const MUSIC_RESIDENT =
+  typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 1 : 3;
 
 export interface BankStatus {
   decodedSfx: number;
@@ -23,6 +30,8 @@ export class SampleBank {
   /** decoded music URLs, least recently used first */
   private readonly musicLru: string[] = [];
   readonly failed = new Set<string>();
+  /** set by `close()`: a replaced bank stops its background decoding */
+  private closed = false;
 
   constructor(
     readonly pack: AudioPack,
@@ -38,13 +47,20 @@ export class SampleBank {
   prefetch(url: string): Promise<ArrayBuffer> {
     let p = this.bytes.get(url);
     if (!p) {
-      p = this.load(url);
-      this.bytes.set(url, p);
-      p.catch(() => {
-        this.failed.add(url);
+      const q = this.load(url);
+      this.bytes.set(url, q);
+      // a fetch error is not the file's fault: forget it, so a later request tries again
+      q.catch(() => {
+        if (this.bytes.get(url) === q) this.bytes.delete(url);
       });
+      p = q;
     }
     return p;
+  }
+
+  /** Stop the background work of this bank (it was replaced): queued effect decodes are dropped. */
+  close(): void {
+    this.closed = true;
   }
 
   /** Decode `url` with `c` (once; concurrent callers share the work). Music counts against the resident budget. */
@@ -58,8 +74,14 @@ export class SampleBank {
     let p = this.decoding.get(url);
     if (!p) {
       p = this.prefetch(url)
-        // decodeAudioData detaches its argument: decode a copy, keep the bytes for a decode after an eviction
-        .then((bytes) => c.decodeAudioData(bytes.slice(0)))
+        .then((bytes) =>
+          // decodeAudioData detaches its argument: decode a copy, keep the bytes for a decode after an eviction
+          c.decodeAudioData(bytes.slice(0)).catch((error: unknown) => {
+            // only a file the browser cannot decode is given up (a fetch error is retried on the next request)
+            this.failed.add(url);
+            throw error;
+          }),
+        )
         .then(
           (b) => {
             this.decoding.delete(url);
@@ -69,7 +91,6 @@ export class SampleBank {
           },
           (error: unknown) => {
             this.decoding.delete(url);
-            this.failed.add(url);
             throw error;
           },
         );
@@ -82,7 +103,7 @@ export class SampleBank {
   async decodeAllSfx(c: BaseAudioContext, parallel = 4): Promise<void> {
     const queue = [...this.pack.sfx.values()].flatMap((s) => s.urls);
     const worker = async () => {
-      for (let url = queue.shift(); url !== undefined; url = queue.shift()) await this.decode(c, url).catch(() => undefined);
+      for (let url = queue.shift(); url !== undefined && !this.closed; url = queue.shift()) await this.decode(c, url).catch(() => undefined);
     };
     await Promise.all(Array.from({ length: parallel }, worker));
   }

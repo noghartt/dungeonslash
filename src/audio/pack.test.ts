@@ -60,6 +60,9 @@ describe('the audio v2 index (docs/ASSETS_V2.md § Audio)', () => {
     // numbers are clamped, not trusted
     const wild = buildAudioPack(JSON.stringify({ version: 1, music: { battle: { file: 'music/battle.ogg', loopStart: -3, gain: 1e9 } } }), files);
     expect(wild.music.get('battle')).toMatchObject({ loopStart: 0, gain: 4 });
+    expect(wild.problems).toEqual(
+      expect.arrayContaining(['music.battle.loopStart: -3 is out of range, 0 used', 'music.battle.gain: 1000000000 is out of range, 4 used']),
+    );
   });
 
   it('glob keys map to the paths the index writes', () => {
@@ -69,6 +72,8 @@ describe('the audio v2 index (docs/ASSETS_V2.md § Audio)', () => {
 
   it('the shipped pack (whatever is under assets/v2/audio) parses without throwing', () => {
     const p = discoverAudioPack();
+    // the index and the files agree: nothing named that is absent, no unknown id, no number out of range
+    expect(p.problems).toEqual([]);
     // every listed file resolved to a URL
     for (const t of p.music.values()) expect(t.url).toBeTruthy();
     for (const s of p.sfx.values()) expect(s.urls.length).toBeGreaterThan(0);
@@ -108,20 +113,28 @@ describe('the sample bank', () => {
     } as unknown as BaseAudioContext & { decodes: number };
   };
 
-  it('fetches once, decodes once, keeps effects and only the last few tracks; gives up a broken file', async () => {
+  it('fetches once, decodes once, keeps effects and only the last few tracks; gives up a file it cannot decode', async () => {
     const fetched: string[] = [];
     const pack = buildAudioPack(JSON.stringify(index), files);
     const bank = new SampleBank(pack, async (url) => {
       fetched.push(url);
-      if (url === '/a/tc1.ogg') throw new Error('404');
-      return new ArrayBuffer(8);
+      // tc1: bytes the decoder rejects
+      return new ArrayBuffer(url === '/a/tc1.ogg' ? 0 : 8);
     });
-    const c = fakeContext();
+    const base = fakeContext();
+    const c = {
+      get decodes() {
+        return base.decodes;
+      },
+      decodeAudioData: (b: ArrayBuffer) => (b.byteLength ? base.decodeAudioData(b) : Promise.reject(new Error('EncodingError'))),
+    } as unknown as BaseAudioContext & { decodes: number };
     await bank.decodeAllSfx(c);
     expect(bank.status()).toMatchObject({ decodedSfx: 2, sfxTakes: 3, failed: ['/a/tc1.ogg'] });
     await bank.decode(c, '/a/hf1.ogg');
     expect(c.decodes).toBe(2);
     await expect(bank.decode(c, '/a/tc1.ogg')).rejects.toThrow();
+    // given up: not fetched again
+    expect(fetched.filter((u) => u === '/a/tc1.ogg')).toHaveLength(1);
     // music: a budget of MUSIC_RESIDENT decoded tracks, least recently used goes; its bytes are kept
     const urls = Array.from({ length: MUSIC_RESIDENT + 1 }, (_, i) => `/m/${i}.ogg`);
     for (const u of urls) await bank.decode(c, u, true);
@@ -131,5 +144,26 @@ describe('the sample bank', () => {
     await bank.decode(c, urls[0]!, true);
     expect(fetched.length).toBe(before);
     expect(bank.ready(urls[1]!)).toBeUndefined();
+  });
+
+  it('a fetch error is not a give-up: the bytes are dropped and the next request fetches again', async () => {
+    let calls = 0;
+    const bank = new SampleBank(buildAudioPack(JSON.stringify(index), files), async () => {
+      if (++calls === 1) throw new Error('offline');
+      return new ArrayBuffer(8);
+    });
+    const c = fakeContext();
+    await expect(bank.decode(c, '/a/battle-1.ogg', true)).rejects.toThrow('offline');
+    expect(bank.failed.size).toBe(0);
+    await expect(bank.decode(c, '/a/battle-1.ogg', true)).resolves.toBeDefined();
+    expect(calls).toBe(2);
+    expect(bank.status().decodedMusic).toEqual(['battle']);
+  });
+
+  it('a closed (replaced) bank stops decoding its effects in the background', async () => {
+    const bank = new SampleBank(buildAudioPack(JSON.stringify(index), files), async () => new ArrayBuffer(8));
+    bank.close();
+    await bank.decodeAllSfx(fakeContext());
+    expect(bank.status().decodedSfx).toBe(0);
   });
 });
