@@ -1,0 +1,189 @@
+{
+ "id": "skeleton_soldier",
+ "class": "actor",
+ "heightUnits": 0.86,
+ "date": "2026-11-30",
+ "worker": "enemies",
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still and repair frames; Kling 4.0 and Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py.",
+ "still": {
+  "file": "still.png",
+  "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg"
+  ],
+  "takes": [
+   "skeleton_soldier_a.png (chosen)",
+   "skeleton_soldier_b.png"
+  ],
+  "raw": "local/assets-v2/enemies/stills/skeleton_soldier/",
+  "cdn_url": "https://v3b.fal.media/files/b/0ab48c96/Yb3xo0p_cCj2KRwO4WOVs_still.png",
+  "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) for every image. Save each final PNG in THIS working directory with the exact filename given. Do not edit or create any other files.\n\nAttached: style-anchor-ossuary.jpg is our own game's style anchor (a first-person battle frame in the same dungeon, the Ossuary). Use it for STYLE ONLY (pixel scale and cluster style, restrained grim palette, mood) and for the character design hint noted below. Do not copy its composition, background or lighting darkness.\n\nMake TWO different takes of the same asset (vary the design details and pose slightly, same framing and style): save them as skeleton_soldier_a.png and skeleton_soldier_b.png.\n\nASSET: a full-body undead SKELETON SOLDIER enemy (design hint: the skeleton in the centre of the anchor, but standing at rest in a guard). A bare cracked yellowed skull with deep dark eye sockets and a few loose teeth (or a dented, rusted iron skullcap on it); a long hauberk of RUSTED chainmail down to mid-thigh hanging off the ribcage, with heavy rusted mail shoulders; over it a TORN, frayed oxblood-crimson tabard with ragged holes and a dark grime-stained hem, cinched by a cracked leather belt with an iron buckle; bony grimy forearms and shins, ragged cloth wraps, worn dark boots. In its right hand (viewer's left) a NOTCHED, chipped, pitted iron arming sword held low at its side, point up and slightly out; on its left arm (viewer's right) a DENTED, split round wooden shield with a rusted iron rim and boss, held in front of the hip. Chunky readable silhouette: broad mail shoulders, the sword and the shield clearly separated from the body, the legs apart.\n\nFRAMING (important, the image is the first frame of an animation): square 1024x1024. The figure is centred horizontally and fills only about 60-65% of the image height, its feet about 8% above the bottom edge; leave a generous empty green margin above the head (room for a raised weapon) and on both sides (room for a fall to the floor). Straight front view facing the viewer, camera at chest height, no perspective tilt, symmetric planted stance.\n\nPIXEL SCALE: drawn on a coarse grid of about 300x300 art pixels for the whole image (each art pixel about 3-4 screen pixels square, the figure about 190-200 art pixels tall), upscaled nearest-neighbour: crisp square pixels of ONE size, hand-placed clusters, a 1-pixel dark outline around the silhouette, no anti-aliasing, no blur, no gradients.\n\nVALUES (important): this is an in-world sprite the game engine lights itself, so draw it ALBEDO-LIKE: evenly readable form light in mid values (not sunk in darkness, no deep black shadows over the body), a soft cool-neutral key light from the upper front-left and a thin cold blue-violet rim light on the right edge. GRIM, not storybook: muted, desaturated, dirty colours; grime, rust, rot and dark stains; no cheerful saturated colours, no clean shapes. Grim not gore: no blood, no wounds, no guts.\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\nNOTE: the VALUES section above overrides the \"very dark value plan\" of the shared style paragraph (that one is written for full scenes; this is a sprite the engine lights).\n",
+  "usd": 0,
+  "date": "2026-11-30"
+ },
+ "clips": {
+  "idle": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22cb5-af56-7bf3-b5c7-21fa9603a12d",
+   "date": "2026-11-30T10:47:14",
+   "usd": 0.2,
+   "duration_s": 4,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab48c96/Yb3xo0p_cCj2KRwO4WOVs_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. A calm idle loop: the skeleton soldier stands on guard facing the viewer, swaying very slightly as if breathing, its skull tilting a little and its jaw clacking once, the torn tabard rags stirring slightly; the sword and the shield stay where they are. Small, subtle motion only. It ends exactly in the starting pose.",
+   "video": "https://v3b.fal.media/files/b/0ab48cae/L6PklMkiOaKW9cspGjffc_zYyKIcQB.mp4",
+   "raw": "local/assets-v2/enemies/skeleton_soldier/clips/idle/video.mp4",
+   "params": {
+    "audio": false
+   },
+   "end_image": "https://v3b.fal.media/files/b/0ab48c96/Yb3xo0p_cCj2KRwO4WOVs_still.png"
+  },
+  "attack": {
+   "endpoint": "kling/v4/image-to-video",
+   "request_id": "01a22cb3-fde9-7122-8401-d189cbdcbc1c",
+   "date": "2026-11-30T10:45:23",
+   "usd": 0.628,
+   "duration_s": 4,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab48c96/Yb3xo0p_cCj2KRwO4WOVs_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The skeleton soldier attacks the viewer, who stands right in front of it. Anticipation: it lifts the notched sword high above its head in its right hand and holds the wind-up for a moment. Strike: very fast, it chops the sword straight down and forward at the viewer in one vertical overhead cut, its upper body leaning toward the camera, the blade ending low in front of its body. Recovery: it slowly straightens up and returns to its starting guard pose. It stays upright, does not crouch, does not turn sideways and does not swing across its body; the shield stays on its left arm.",
+   "video": "https://v3b.fal.media/files/b/0ab48cae/lRNYFvWdeinRpn0UrkIqb_output.mp4",
+   "raw": "local/assets-v2/enemies/skeleton_soldier/clips/attack/video.mp4"
+  },
+  "hit": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22cb5-b18c-79f2-91ac-38db291a644b",
+   "date": "2026-11-30T10:47:14",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab48c96/Yb3xo0p_cCj2KRwO4WOVs_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The skeleton soldier is struck hard by an unseen blow from the front: its skull and upper body jolt backward, the sword arm flinching outward and the tabard flapping; then it immediately recovers and settles back into its starting guard pose. One quick flinch only, feet planted.",
+   "video": "https://v3b.fal.media/files/b/0ab48cae/jjwH73auHUD8_x_sjI-ne_cyrEC6BJ.mp4",
+   "raw": "local/assets-v2/enemies/skeleton_soldier/clips/hit/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22cb5-b390-7a62-b3f4-2d417fbd48fa",
+   "date": "2026-11-30T10:47:15",
+   "usd": 0.25,
+   "duration_s": 5,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab48c96/Yb3xo0p_cCj2KRwO4WOVs_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The skeleton soldier is destroyed: it shudders, drops its sword and shield to the floor, its knees buckle and the whole skeleton collapses straight down into a heap of loose bones, rusted mail and torn red cloth on the floor, the skull rolling to rest in front. It ends lying still in a pile on the floor.",
+   "video": "https://v3b.fal.media/files/b/0ab48cb0/-HhXAapFyeS2JknGWnh7o_Sx1PXKNp.mp4",
+   "raw": "local/assets-v2/enemies/skeleton_soldier/clips/dying/video.mp4",
+   "params": {
+    "audio": false
+   }
+  }
+ },
+ "repairs": [
+  {
+   "file": "repair/strike_mid2_a.png",
+   "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+   "inputs": [
+    "clips/attack/frames/f034.png (top.png)",
+    "clips/attack/frames/f037.png (blurred.png)",
+    "clips/attack/frames/f040.png (bottom.png)"
+   ],
+   "why": "Kling smeared the blade at the strike (motion blur); this crisp in-between replaces raw frames 35-38",
+   "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image). Make TWO takes and save them in THIS working directory as `strike_mid2_a.png` and `strike_mid2_b.png` (940x940, the same size as the inputs). Do not edit or create any other files.\n\nAttached (our own frames of one pixel-art sprite animation, a skeleton soldier attacking the viewer in a first-person game; the viewer is the camera):\n- top.png: frame A, the sword raised above the head (wind-up).\n- blurred.png: the video model's in-between frame: the body pose is right but the sword is a long motion-blurred smear.\n- bottom.png: frame B, the end of the chop, the sword point-down in front of the legs.\n\nDraw the missing IN-BETWEEN frame of a fast overhead chop AT THE VIEWER, at the exact moment the blade points AT THE CAMERA: the right arm is thrust forward toward the camera at shoulder height, the hand and crossguard in front of the right shoulder, and the notched blade is seen almost end-on, strongly foreshortened: a short, wide, crisp blade shape coming out of the picture toward us, its tip nearest the camera and drawn noticeably larger, overlapping the chest. Body as in blurred.png: knees bent, upper body leaning toward the viewer, skull looking at the camera, round shield on its left arm.\nSame skeleton soldier, exactly the same size, position, framing, design, colours and crisp pixel-art style as the attached frames; feet on exactly the same spot. The sword is crisp, solid and sharp-edged: NO motion blur, NO smear, NO speed lines, NO trail. Perfectly flat pure #00FF00 green background, no shadow, no floor, no effects.\n",
+   "usd": 0,
+   "date": "2026-11-30"
+  }
+ ],
+ "usd_total": 1.228,
+ "pack": {
+  "root": "local/assets-v2/enemies/skeleton_soldier",
+  "canvas": 1024,
+  "still": "still.png",
+  "footY": 940,
+  "anchorX": 547,
+  "headY": 302,
+  "headBox": [
+   480,
+   290,
+   620,
+   425
+  ],
+  "palette": {
+   "size": 32
+  },
+  "clips": {
+   "idle": {
+    "frames": "clips/idle/frames",
+    "pick": [
+     0,
+     30,
+     40,
+     48,
+     56,
+     64,
+     80,
+     105
+    ],
+    "fps": 6,
+    "loop": true,
+    "align": "hold",
+    "blend": true,
+    "stable": 0.04
+   },
+   "attack": {
+    "frames": "clips/attack/frames",
+    "pick": [
+     0,
+     12,
+     21,
+     30,
+     33,
+     "repair/strike_mid2_a.png",
+     39,
+     50,
+     78,
+     90
+    ],
+    "fps": 10,
+    "impactFrame": 5,
+    "align": "hold",
+    "fix": {
+     "5": 1.04,
+     "6": 1.04,
+     "7": 1.04,
+     "8": 1.02
+    }
+   },
+   "hit": {
+    "frames": "clips/hit/frames",
+    "pick": [
+     34,
+     38,
+     43,
+     50
+    ],
+    "fps": 10,
+    "align": "hold"
+   },
+   "dying": {
+    "frames": "clips/dying/frames",
+    "pick": [
+     33,
+     42,
+     50,
+     60,
+     70,
+     78,
+     83,
+     88,
+     96,
+     120
+    ],
+    "fps": 10,
+    "align": "hold"
+   }
+  }
+ }
+}
