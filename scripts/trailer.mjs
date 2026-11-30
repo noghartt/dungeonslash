@@ -29,7 +29,7 @@ import { encodeMp4, ffmpeg, filmCard, filmFight, findFfmpeg, mixAudio, sequence,
 const { values } = parseCli(
   {
     url: { type: 'string', description: 'base URL of a running server (default: vite preview of dist/)' },
-    cut: { type: 'string', default: 'short', description: '"short" (13 s, fights) or "full" (~26 s, how the game plays)' },
+    cut: { type: 'string', default: 'short', description: '"short" (13 s, fights), "full" (~26 s, how the game plays), "walkthrough" (~72 s, 0.5.0, artifacts/social) or "social" (feed cuts, artifacts/social)' },
     out: { type: 'string', default: 'docs/media', description: 'where the trailer, poster, GIF and stills go' },
     work: { type: 'string', description: 'frames and intermediate audio (default artifacts/trailer, artifacts/trailer-full)' },
     only: { type: 'string', description: '"video" or "stills"' },
@@ -39,7 +39,7 @@ const { values } = parseCli(
     copy: { type: 'string', description: 'also copy the trailer here' },
   },
   process.argv.slice(2),
-  'Usage: trailer.mjs [--cut short|full] [--shots id,…] [--only video|stills] [--no-mux]',
+  'Usage: trailer.mjs [--cut short|full|walkthrough|social] [--shots id,…] [--only video|stills] [--no-mux]',
 );
 
 if (values.cut === 'walkthrough') {
@@ -52,7 +52,7 @@ if (values.cut === 'walkthrough') {
   const { runSocial } = await import('./lib/trailer-social.mjs');
   process.exitCode = await runSocial(values);
 } else if (values.cut !== 'short') {
-  console.error(`trailer: unknown cut "${values.cut}" (short | full)`);
+  console.error(`trailer: unknown cut "${values.cut}" (short | full | walkthrough | social)`);
   process.exitCode = 2;
 } else {
   await shortCut();
