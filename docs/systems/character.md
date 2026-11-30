@@ -493,6 +493,14 @@ constants in `src/sim/party/index.ts`, `src/sim/combat/tuning.ts` or the class t
   kit) sets a mangled limb at 25 % HP. Back in Gravenhold everything but a severed limb is restored.
 * **Portraits**: the hero's bust and paper-doll art wearing the class kit (`render/scenes/fp/company.ts`).
 
+## 10b. The glossary reads these tables (post-MVP, ADR 0034)
+
+`src/data/glossary` generates the player's explanations of attributes, stats, wounds, traumas, afflictions and
+virtues from `ATTRIBUTE_SCALING`, `STAT_BASE`, `STAT_CLAMPS`, `LIGHT_MODIFIERS`, `STAT_LABELS` / `ATTRIBUTE_LABELS`
+and the defs in `src/data/body` (only a one-line intro per stat and attribute is written by hand). Changing a number
+here changes the Codex and every term tooltip; a new stat key, wound or mind state needs an intro (the coverage test
+in `glossary.test.ts` fails without one).
+
 ## 11. Calling conventions for other areas
 
 * `computeStats(hero, {light, buffs})` is pure and cheap (< 1 ms with 80 nodes); recompute whenever the hero

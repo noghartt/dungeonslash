@@ -17,7 +17,7 @@ export interface CodexProps {
 
 export function Codex({ initial, testid = 'codex' }: CodexProps) {
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<string>(initial && glossaryEntry(initial) ? initial : 'stat_layers');
+  const [selected, setSelected] = useState<string>(initial && glossaryEntry(initial) ? initial : 'attr_str');
   const listRef = useRef<HTMLDivElement>(null);
   const results = useMemo(() => searchGlossary(query), [query]);
   const groups = useMemo(() => (query.trim() ? null : glossaryByCategory()), [query]);

@@ -63,6 +63,11 @@ index.html → src/main.tsx → app/bootstrap.ts boot()
    `playCues(combatCue(event, combat.combatants))` (src/audio/director.ts) when it ANIMATES each event and
    cancels the returned handle on skip / unmount; the app does not play them at resolve time.
 
+8. **Player-facing rules text uses glossary markup** (ADR 0034): name a stat, attribute, status, wound or rule as
+   `{t:id}` / `{t:id|label}` and render the string with `<RichText text>` (from `ui/base`); a sim formatter's plain
+   line goes through `<LinkedText text>`. Ids and entries live in `src/data/glossary` (`statTermId('dodge')` →
+   `stat_dodge`); a concept the glossary lacks gets an entry there (the coverage test checks references).
+
 ## Writing a screen
 
 Replace the placeholder file in `src/ui/screens/<screen>.tsx`, keeping the export name and props:
