@@ -27,10 +27,10 @@ import {
 } from '../../fp/actors';
 import { THRALL_STANCE } from '../../fp/actors/extra';
 import { poseFrame, poseTiming, type V2PoseState } from '../../v2/clips';
-import { v2ActorDef, v2ActorReady, v2ActorSprite, v2ActorWhole } from '../../v2/cels';
+import { v2ActorCel, v2ActorDef, v2ActorReady, v2ActorSprite, v2ActorWhole, v2CelParts, v2PartCode } from '../../v2/cels';
 import { v2Active } from '../../v2/store';
 import type { V2ActorDef, V2Rank } from '../../v2/types';
-import { paintWounds, type WoundMark } from './v2-wounds';
+import { hasPart, paintWounds, partGib, severParts, type WoundMark } from './v2-wounds';
 
 export type EnemyPose = FpActorPose;
 
@@ -87,7 +87,7 @@ function v2PoseState(body: FpBodyState | undefined): V2PoseState {
 }
 
 /** What the fight did to a body, as marks for the engine to paint on a v2 cel (the gore setting decides how). */
-function v2Marks(def: V2ActorDef, legacyId: FpEnemyId, rank: FpRank, body: FpBodyState): WoundMark[] {
+function v2Marks(def: V2ActorDef, legacyId: FpEnemyId, rank: FpRank, body: FpBodyState, cut: ReadonlySet<string> = NONE): WoundMark[] {
   const marks: WoundMark[] = [];
   const k = def.heightUnits / Math.max(0.1, fpEnemyHeight(legacyId));
   const at = (part: CreaturePartId): { right: number; up: number } => {
@@ -95,7 +95,8 @@ function v2Marks(def: V2ActorDef, legacyId: FpEnemyId, rank: FpRank, body: FpBod
     return { right: a.right * k, up: a.up * k };
   };
   for (const [part, cond] of Object.entries(body.parts ?? {}) as [CreaturePartId, PartCondition][]) {
-    if (cond === 'ok') continue;
+    // (a part that was cut out of the cel has its stump painted along the cut)
+    if (cond === 'ok' || cut.has(part)) continue;
     marks.push({ ...at(part), kind: cond === 'severed' ? 'stump' : 'mangled' });
   }
   // cuts gather on the trunk as the whole body's hit points go
@@ -106,14 +107,34 @@ function v2Marks(def: V2ActorDef, legacyId: FpEnemyId, rank: FpRank, body: FpBod
   return marks;
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
 function v2Sprite(vid: string, legacyId: FpEnemyId, rank: FpRank, o: EnemySpriteOptions, body: FpBodyState | undefined): FpSprite | null {
   const def = v2ActorDef(vid);
   if (!def) return null;
-  const sprite = v2ActorSprite(vid, rank as V2Rank, poseFrame(def, o.pose, o.tMs, v2PoseState(body)));
+  let sprite = v2ActorSprite(vid, rank as V2Rank, poseFrame(def, o.pose, o.tMs, v2PoseState(body)));
   if (!sprite || !body) return sprite;
-  const marks = v2Marks(def, legacyId, rank, body);
+  const gore = o.gore ?? 'full';
+  const blood = fpEnemyBlood(legacyId);
+  // limb loss: a rank with a body-part mask loses the severed parts for real — cut out of this cel, the stump
+  // painted along the cut (at every gore setting: a missing sword arm is information, how wet it looks is not)
+  let cut = NONE;
+  const parts = v2CelParts(sprite);
+  if (parts) {
+    const codes: number[] = [];
+    for (const [part, cond] of Object.entries(body.parts ?? {}) as [CreaturePartId, PartCondition][]) {
+      const code = cond === 'severed' ? v2PartCode(part) : 0;
+      if (code > 0 && hasPart(parts, code)) {
+        codes.push(code);
+        if (cut === NONE) cut = new Set();
+        (cut as Set<string>).add(part);
+      }
+    }
+    if (codes.length > 0) sprite = severParts(sprite, parts, codes, { gore, blood, seed: ENEMY_PAINT_SEED + 1 });
+  }
+  const marks = v2Marks(def, legacyId, rank, body, cut);
   if (marks.length === 0) return sprite;
-  return paintWounds(sprite, marks, { gore: o.gore ?? 'full', blood: fpEnemyBlood(legacyId), bleeding: body.bleed === true, loose: o.pose === 'dying' || o.pose === 'dead', seed: ENEMY_PAINT_SEED + 1 });
+  return paintWounds(sprite, marks, { gore, blood, bleeding: body.bleed === true, loose: o.pose === 'dying' || o.pose === 'dead', seed: ENEMY_PAINT_SEED + 1 });
 }
 
 /** The visible damage of a presented combatant (pure; the registry's own mapping from sim parts and statuses). */
@@ -273,8 +294,19 @@ export function partAnchor(defId: string | undefined, rank: number, part: string
   return { right: a.right * k, up: a.up * k };
 }
 
-/** A severed part to throw (origin at its centre), or null when the creature has no such gib. */
-export function enemyGib(defId: string | undefined, part: string, rank: number, rot: number, form?: string): FpSprite | null {
+/**
+ * A severed part to throw (origin at its centre), or null when the creature has no such gib. assets v2: a rank
+ * with a body-part mask throws the part as it is painted on its own sheet (the pixels the engine cuts out of the
+ * standing figure, `partGib`); else the legacy gib of the creature.
+ */
+export function enemyGib(defId: string | undefined, part: string, rank: number, rot: number, form?: string, gore: GoreLevel = 'full'): FpSprite | null {
+  const vid = v2ActorOf(defId, form, rank);
+  if (vid) {
+    const cel = v2ActorCel(vid, rankIndex(rank) as V2Rank, 'idle', 0);
+    const parts = cel ? v2CelParts(cel) : undefined;
+    const piece = cel && parts ? partGib(cel, parts, v2PartCode(part), rot, { gore, blood: fpEnemyBlood(billboardOf(defId, form)) }) : null;
+    if (piece) return piece;
+  }
   try {
     const s = renderFpGib(billboardOf(defId, form), part as CreaturePartId, rankIndex(rank), rot);
     return s.buf.w > 1 ? s : null;

@@ -4,7 +4,7 @@
 
 import { TEX, wallKey, type FpDecals } from '../types';
 import type { FpView } from './camera';
-import { FAR_DEPTH, NC_CEILING, NC_FLOOR, type FpGBuffer } from './gbuffer';
+import { FAR_DEPTH, FP_GLOW, NC_CEILING, NC_FLOOR, type FpGBuffer } from './gbuffer';
 import type { FpCompiledMap, FpMap } from './map';
 import { SIDE_NAMES, castRay, type FpHitBuffer } from './raycast';
 
@@ -33,6 +33,10 @@ export function rasterWalls(
   const nrm = g.normal;
   const emi = g.emissive;
   const colDepth = g.columnDepth;
+  const act = g.actor;
+  const GLOW = FP_GLOW;
+  let gy0 = H;
+  let gy1 = -1;
   const wallH = map.wallHeight;
   const top = Math.min(map.ceilingHeight, wallH);
   const eye = view.eye;
@@ -88,6 +92,7 @@ export function rasterWalls(
       }
       const data = stack.data;
       const em = stack.emissive;
+      const glows = stack.glow;
       const maxV = stack.h - 1;
       const dv = T / scale;
       const near = soft && dec !== null && d < DECAL_NEAR;
@@ -122,10 +127,17 @@ export function rasterWalls(
         depth[i] = d;
         nrm[i] = side;
         emi[i] = e;
+        // assets v2: a painted tile's emissive texel throws the halo of fp/core glow
+        if (e !== 0 && glows) {
+          act[i] = GLOW;
+          if (y < gy0) gy0 = y;
+          if (y > gy1) gy1 = y;
+        }
       }
     }
     colDepth[x] = closed;
   }
+  noteGlow(g, gy0, gy1);
 }
 
 /** Distance (cells) under which a decal texel is big enough on screen to show its square: its edges are worked. */
@@ -181,6 +193,11 @@ export function rasterFlats(g: FpGBuffer, map: FpMap, cm: FpCompiledMap, view: F
   const ceilH = Math.min(map.ceilingHeight, map.wallHeight);
   const flats = cm.flats;
   const flatEm = cm.flatEmissive;
+  const flatGlow = cm.flatGlow;
+  const act = g.actor;
+  const GLOW = FP_GLOW;
+  let gy0 = H;
+  let gy1 = -1;
   const T = TEX;
   const FAR = FAR_DEPTH;
   const floorDecal = decals?.floor && decals.floor.w === mw * T && decals.floor.h === mh * T ? decals.floor.data : null;
@@ -262,6 +279,24 @@ export function rasterFlats(g: FpGBuffer, map: FpMap, cm: FpCompiledMap, view: F
       depth[i] = d;
       nrm[i] = cls;
       emi[i] = e;
+      if (e !== 0 && flatGlow[m] !== 0) {
+        act[i] = GLOW;
+        if (y < gy0) gy0 = y;
+        if (y > gy1) gy1 = y;
+      }
     }
+  }
+  noteGlow(g, gy0, gy1);
+}
+
+/** Widen the G-buffer's rows of glowing emissives by `y0..y1` (nothing when y1 < y0). */
+function noteGlow(g: FpGBuffer, y0: number, y1: number): void {
+  if (y1 < y0) return;
+  if (g.glowY0 > g.glowY1) {
+    g.glowY0 = y0;
+    g.glowY1 = y1;
+  } else {
+    if (y0 < g.glowY0) g.glowY0 = y0;
+    if (y1 > g.glowY1) g.glowY1 = y1;
   }
 }

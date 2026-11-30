@@ -37,11 +37,41 @@ export interface V2Light {
 export interface V2RankSheet {
   file: string;
   emit?: string;
+  /**
+   * The body-part mask of the sheet (`r1.parts.png`: same size, every opaque pixel says which part of the body the
+   * sheet's pixel under it belongs to, by colour — `V2_PART_COLORS`). With it the engine can cut a severed part
+   * out of every cel and throw it as a gib of the figure's own pixels (scenes/fp/v2-wounds.ts).
+   */
+  parts?: string;
   cellW: number;
   cellH: number;
   anchorX: number;
   anchorY: number;
 }
+
+/**
+ * The colours of a body-part mask (`<rank>.parts.png`), by the sim's part ids. They are palette colours (the pack
+ * check insists) that no two parts share; a pixel the mask leaves clear belongs to the trunk, which is never cut.
+ * LEFT AND RIGHT ARE THE CREATURE'S OWN: facing the viewer, its left arm is on the viewer's right.
+ * Four-legged bodies use the arm colours for the fore legs and the leg colours for the hind legs.
+ */
+export const V2_PART_COLORS: Readonly<Record<string, string>> = {
+  head: '#ff3a44',
+  armL: '#5d8fc0',
+  armR: '#9cc4e4',
+  legL: '#52652c',
+  legR: '#9da347',
+  tail: '#874f96',
+  wingL: '#eba52e',
+  wingR: '#f8cf58',
+  extraHead: '#e8462a',
+  extraArmL: '#337066',
+  extraArmR: '#7cbfa0',
+  maw: '#ff7a36',
+  tentacle: '#ab72b4',
+};
+/** Sim parts that share a mask colour with another (a beast's legs). */
+export const V2_PART_ALIAS: Readonly<Record<string, string>> = { foreL: 'armL', foreR: 'armR', hindL: 'legL', hindR: 'legR' };
 
 /** Battle ranks 1..4 as indices 0..3. */
 export type V2Rank = 0 | 1 | 2 | 3;

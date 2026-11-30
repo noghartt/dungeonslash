@@ -98,22 +98,32 @@ function onBase(id: string, feature: FpTexture, base: FpTexture, filler: FpTextu
     if (!filler.authored) filler = feature;
     id = `${id}_v2`;
   }
-  const buf = new PixelBuffer(TEX, TEX * 2);
-  const em = new Uint8Array(TEX * TEX * 2);
   const COURSE = 16;
   // rows from the top: 48 of filler (above a 1.25 wall: only a taller wall would show them), the feature, the course
-  buf.blit(filler.buf.crop(0, COURSE, TEX, TEX - COURSE), 0, 0);
-  for (let y = 0; y < TEX; y++) {
-    for (let x = 0; x < TEX; x++) {
-      const d = (TEX - COURSE + y) * TEX + x;
-      buf.data[d] = feature.buf.data[y * TEX + x]!;
-      if (feature.emissive?.[y * TEX + x]) em[d] = 1;
+  const raise = (f: { buf: PixelBuffer; emissive?: Uint8Array }): { buf: PixelBuffer; emissive: Uint8Array } => {
+    const buf = new PixelBuffer(TEX, TEX * 2);
+    const em = new Uint8Array(TEX * TEX * 2);
+    buf.blit(filler.buf.crop(0, COURSE, TEX, TEX - COURSE), 0, 0);
+    for (let y = 0; y < TEX; y++) {
+      for (let x = 0; x < TEX; x++) {
+        const d = (TEX - COURSE + y) * TEX + x;
+        buf.data[d] = f.buf.data[y * TEX + x]!;
+        if (f.emissive?.[y * TEX + x]) em[d] = 1;
+      }
     }
-  }
-  // a see-through feature keeps the course solid under it
-  for (let y = 0; y < COURSE; y++) for (let x = 0; x < TEX; x++) buf.data[(2 * TEX - COURSE + y) * TEX + x] = base.buf.data[(base.buf.h - COURSE + y) * TEX + x]!;
-  const tile = tileOf(id, buf, em);
+    // a see-through feature keeps the course solid under it
+    for (let y = 0; y < COURSE; y++) for (let x = 0; x < TEX; x++) buf.data[(2 * TEX - COURSE + y) * TEX + x] = base.buf.data[(base.buf.h - COURSE + y) * TEX + x]!;
+    return { buf, emissive: em };
+  };
+  const still = raise(feature);
+  const tile = tileOf(id, still.buf, still.emissive);
   if (feature.authored) tile.authored = true;
+  // assets v2: an animated feature (a flame in a niche) stays animated on its raised panel, and keeps its halo
+  if (feature.frames && feature.frames.length > 1 && feature.frames.every((f) => f.buf.w === TEX && f.buf.h === TEX)) {
+    tile.frames = [still, ...feature.frames.slice(1).map(raise)];
+    if (feature.fps !== undefined) tile.fps = feature.fps;
+  }
+  if (feature.glow) tile.glow = true;
   return tile;
 }
 
@@ -128,15 +138,26 @@ function snuffedTile(t: FpTexture): FpTexture {
 /** Rotate a square flat texture a quarter turn (what runs along y then runs along x). */
 function quarterTurn(t: FpTexture): FpTexture {
   const n = t.buf.w;
-  const buf = new PixelBuffer(n, n);
-  const em = t.emissive ? new Uint8Array(n * n) : undefined;
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      buf.data[y * n + x] = t.buf.data[x * n + (n - 1 - y)]!;
-      if (em && t.emissive![x * n + (n - 1 - y)]) em[y * n + x] = 1;
+  const turn = (f: { buf: PixelBuffer; emissive?: Uint8Array }): { buf: PixelBuffer; emissive?: Uint8Array } => {
+    const buf = new PixelBuffer(n, n);
+    const em = f.emissive ? new Uint8Array(n * n) : undefined;
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        buf.data[y * n + x] = f.buf.data[x * n + (n - 1 - y)]!;
+        if (em && f.emissive![x * n + (n - 1 - y)]) em[y * n + x] = 1;
+      }
     }
+    return em ? { buf, emissive: em } : { buf };
+  };
+  const still = turn(t);
+  const out = tileOf(`${t.id}_ew`, still.buf, still.emissive);
+  // assets v2: animated flats (water) turn with all their frames
+  if (t.frames && t.frames.length > 1 && t.frames.every((f) => f.buf.w === n && f.buf.h === n)) {
+    out.frames = [still, ...t.frames.slice(1).map(turn)];
+    if (t.fps !== undefined) out.fps = t.fps;
   }
-  return tileOf(`${t.id}_ew`, buf, em);
+  if (t.glow) out.glow = true;
+  return out;
 }
 
 /** Where fp/env baked the niche's candle flame (TEXTURE_FLAMES), as a place on a 1.25-unit wall face. */

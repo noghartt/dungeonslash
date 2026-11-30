@@ -838,7 +838,7 @@ export class BattleScene implements Scene, Stage {
         if (e.type === 'dismember') {
           const part = c.parts.find((p) => p.id === e.part);
           const severed = e.kind === 'decapitate' || part?.role === 'head' ? 'head' : 'arm';
-          const gib = a && e.kind !== 'gib' ? enemyGib(a.defId, e.part, a.rank, seed % 8, a.form) : null;
+          const gib = a && e.kind !== 'gib' ? enemyGib(a.defId, e.part, a.rank, seed % 8, a.form, this.goreLevel) : null;
           gore.addEvent(this.goreT, {
             seed,
             origin: [at.x, at.y, at.z],
@@ -853,7 +853,7 @@ export class BattleScene implements Scene, Stage {
           // a body blown apart comes down as its pieces: the head one way, an arm the other
           if (a && e.kind === 'gib' && (e.role === 'torso' || e.role === 'mass')) {
             for (const [k, role] of (['head', 'arm', 'arm'] as const).entries()) {
-              const piece = enemyGib(a.defId, role === 'head' ? 'head' : k === 1 ? 'armL' : 'armR', a.rank, (seed + k * 3) % 8, a.form);
+              const piece = enemyGib(a.defId, role === 'head' ? 'head' : k === 1 ? 'armL' : 'armR', a.rank, (seed + k * 3) % 8, a.form, this.goreLevel);
               if (!piece) continue;
               const turn = (k - 1) * 0.9;
               gore.addEvent(this.goreT + 30 * k, {

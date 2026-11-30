@@ -89,6 +89,16 @@ export interface FpTexture {
    * (fp/env `aged`: darkening, tool marks, bay seams) leave it as it was painted.
    */
   authored?: boolean;
+  /**
+   * assets v2 (ADR 0036): an animated tile (water, a flame in a niche). Every frame of it — frame 0 is `buf` /
+   * `emissive` again — all of the tile's own size; the renderer shows the frame of the scene's time at `fps`
+   * (fp/core `compileFpMap(map, tMs)`). Absent: a still.
+   */
+  frames?: readonly { buf: PixelBuffer; emissive?: Uint8Array }[];
+  /** frames per second of `frames` (default 8) */
+  fps?: number;
+  /** assets v2: its emissive texels throw the halo of fp/core glow on what is around them (like `FpSprite.glow`) */
+  glow?: boolean;
 }
 
 /** A light in world space (x, y on the grid, z height above the floor; units = cells). */

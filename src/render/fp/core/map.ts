@@ -213,6 +213,8 @@ export interface FpWallStack {
   h: number;
   /** per texel column: 1 when any texel of the column is see-through (alpha 0) */
   see: Uint8Array;
+  /** assets v2: its emissive texels throw a halo (a tile of the stack says `glow`) */
+  glow: boolean;
 }
 
 export interface FpCompiledMap {
@@ -220,50 +222,121 @@ export interface FpCompiledMap {
   stacks: (FpWallStack | null)[];
   flats: (Uint32Array | null)[];
   flatEmissive: (Uint8Array | null)[];
+  /** assets v2: per flat material, 1 when its emissive texels throw a halo */
+  flatGlow: Uint8Array;
+  /** assets v2: the animated materials of the map (absent: none — every procedural map) */
+  anim?: FpMapAnim;
 }
 
-/** Flatten a tile stack to `wallHeight` (bottom tile first, the last tile repeating upward). */
-export function buildWallStack(mat: FpWallMaterial, wallHeight: number): FpWallStack {
+/** The animated tiles of a compiled map and the frame each shows now. */
+export interface FpMapAnim {
+  flats: { id: number; tex: FpTexture; frame: number }[];
+  walls: { id: number; mat: FpWallMaterial; key: string; made: Map<string, FpWallStack> }[];
+}
+
+/** The frame of an animated tile at a time (0 for a still). */
+export function textureFrame(t: FpTexture, tMs: number): number {
+  const n = t.frames?.length ?? 0;
+  if (n <= 1) return 0;
+  return Math.floor((Math.max(0, tMs) * (t.fps ?? 8)) / 1000) % n;
+}
+
+/**
+ * Flatten a tile stack to `wallHeight` (bottom tile first, the last tile repeating upward). `frameOf`: which frame
+ * of each animated tile to take (default: its still).
+ */
+export function buildWallStack(mat: FpWallMaterial, wallHeight: number, frameOf?: (t: FpTexture) => number): FpWallStack {
   const h = Math.max(1, Math.ceil(wallHeight * TEX - 1e-6));
   const data = new Uint32Array(TEX * h);
-  const anyEmissive = mat.tiles.some((t) => t.emissive);
+  const anyEmissive = mat.tiles.some((t) => t.emissive || t.frames?.some((f) => f.emissive));
   const emissive = anyEmissive ? new Uint8Array(TEX * h) : null;
   const see = new Uint8Array(TEX);
   let tile = 0;
   let rowInTile = 0; // rows from the tile's bottom
   for (let r = 0; r < h; r++) {
     const t = mat.tiles[tile]!;
-    const buf: PixelBuffer = t.buf;
+    const k = frameOf && t.frames ? frameOf(t) : 0;
+    const f = k > 0 && t.frames ? t.frames[k]! : t;
+    const buf: PixelBuffer = f.buf;
+    const em = f.emissive;
     const sy = buf.h - 1 - rowInTile;
     const dy = h - 1 - r;
     for (let x = 0; x < TEX; x++) {
       const c = buf.data[sy * TEX + x]!;
       data[dy * TEX + x] = c;
       if (c >>> 24 === 0) see[x] = 1;
-      else if (emissive && t.emissive && t.emissive[sy * TEX + x]) emissive[dy * TEX + x] = 1;
+      else if (emissive && em && em[sy * TEX + x]) emissive[dy * TEX + x] = 1;
     }
     if (++rowInTile >= buf.h) {
       rowInTile = 0;
       if (tile < mat.tiles.length - 1) tile++;
     }
   }
-  return { data, emissive, h, see };
+  return { data, emissive, h, see, glow: anyEmissive && mat.tiles.some((t) => t.glow === true) };
 }
 
 const compiled = new WeakMap<FpMap, FpCompiledMap>();
 
-/** Compiled tile stacks and flat textures of a map (cached; see `invalidateFpMap`). */
-export function compileFpMap(map: FpMap): FpCompiledMap {
+/** Most frame combinations of one animated wall material kept at a time (each is a stack of the wall's height). */
+const ANIM_STACKS = 24;
+
+const animated = (t: FpTexture | undefined): boolean => !!t?.frames && t.frames.length > 1;
+
+/**
+ * Compiled tile stacks and flat textures of a map (cached; see `invalidateFpMap`). With `tMs` the animated tiles
+ * of the map (assets v2: `FpTexture.frames`) are set to the frame of that time — the renderer does so once per
+ * frame; without it the compiled form is returned as it stands. A map without animated tiles pays nothing.
+ */
+export function compileFpMap(map: FpMap, tMs?: number): FpCompiledMap {
   let c = compiled.get(map);
-  if (c && c.wallHeight === map.wallHeight && c.stacks.length === map.wallMaterials.length && c.flats.length === map.flatMaterials.length) return c;
-  c = {
-    wallHeight: map.wallHeight,
-    stacks: map.wallMaterials.map((m) => (m ? buildWallStack(m, map.wallHeight) : null)),
-    flats: map.flatMaterials.map((t) => (t ? t.buf.data : null)),
-    flatEmissive: map.flatMaterials.map((t) => t?.emissive ?? null),
-  };
-  compiled.set(map, c);
+  if (!c || c.wallHeight !== map.wallHeight || c.stacks.length !== map.wallMaterials.length || c.flats.length !== map.flatMaterials.length) {
+    c = {
+      wallHeight: map.wallHeight,
+      stacks: map.wallMaterials.map((m) => (m ? buildWallStack(m, map.wallHeight) : null)),
+      flats: map.flatMaterials.map((t) => (t ? t.buf.data : null)),
+      flatEmissive: map.flatMaterials.map((t) => t?.emissive ?? null),
+      flatGlow: Uint8Array.from(map.flatMaterials, (t) => (t?.glow && (t.emissive || t.frames?.some((f) => f.emissive)) ? 1 : 0)),
+    };
+    const flats: FpMapAnim['flats'] = [];
+    const walls: FpMapAnim['walls'] = [];
+    map.flatMaterials.forEach((t, id) => {
+      // every frame must be a tile like the still (the map builder checked only the still)
+      if (t && animated(t) && t.frames!.every((f) => f.buf.w === t.buf.w && f.buf.h === t.buf.h)) flats.push({ id, tex: t, frame: 0 });
+    });
+    map.wallMaterials.forEach((m, id) => {
+      if (m && m.tiles.some((t) => animated(t) && t.frames!.every((f) => f.buf.w === t.buf.w && f.buf.h === t.buf.h))) walls.push({ id, mat: m, key: '', made: new Map() });
+    });
+    if (flats.length > 0 || walls.length > 0) c.anim = { flats, walls };
+    compiled.set(map, c);
+  }
+  if (tMs !== undefined && c.anim) setFrames(c, tMs);
   return c;
+}
+
+/** Point the compiled map at the frames of a time: flats swap their texel arrays, walls their (cached) stacks. */
+function setFrames(c: FpCompiledMap, tMs: number): void {
+  const anim = c.anim!;
+  for (const f of anim.flats) {
+    const k = textureFrame(f.tex, tMs);
+    if (k === f.frame) continue;
+    f.frame = k;
+    const fr = f.tex.frames![k]!;
+    c.flats[f.id] = fr.buf.data;
+    c.flatEmissive[f.id] = fr.emissive ?? null;
+  }
+  for (const w of anim.walls) {
+    let key = '';
+    for (const t of w.mat.tiles) key += `${animated(t) ? textureFrame(t, tMs) : 0},`;
+    if (key === w.key) continue;
+    w.key = key;
+    let stack = w.made.get(key);
+    if (!stack) {
+      stack = buildWallStack(w.mat, c.wallHeight, (t) => (animated(t) && t.frames!.every((f) => f.buf.w === t.buf.w && f.buf.h === t.buf.h) ? textureFrame(t, tMs) : 0));
+      if (w.made.size >= ANIM_STACKS) w.made.delete(w.made.keys().next().value!);
+      w.made.set(key, stack);
+    }
+    c.stacks[w.id] = stack;
+  }
 }
 
 /** Drop the compiled form (call after editing texture pixels, material tables or `wallHeight`). */

@@ -12,6 +12,7 @@
   "emissive": true,
   "space": "world",
   "replaces": [
+    "guard",
     "riposte"
   ],
   "pxPerUnit": 128

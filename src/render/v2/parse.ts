@@ -149,6 +149,13 @@ export function parseActor(raw: unknown, dir: string, has: HasFile): Parsed<V2Ac
     const sheet: V2RankSheet = { file: path, cellW, cellH, anchorX: Math.round(anchorX), anchorY: Math.round(anchorY) };
     const emit = emitOf(dir, file, rr['emit'], has, warnings);
     if (emit) sheet.emit = emit;
+    // the body-part mask: named, or the sibling `<name>.parts.png`
+    const named = str(rr['parts']);
+    const explicit = named ? joinPath(dir, named) : null;
+    if (named && !(explicit && has(explicit))) warnings.push(`rank ${r + 1}: part mask "${named}" not found`);
+    const sibling = joinPath(dir, file.replace(/\.png$/i, '.parts.png'));
+    const parts = explicit && has(explicit) ? explicit : sibling && sibling !== path && has(sibling) ? sibling : undefined;
+    if (parts) sheet.parts = parts;
     ranks[r] = sheet;
     any = true;
   }

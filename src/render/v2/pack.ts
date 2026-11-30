@@ -119,7 +119,7 @@ export function packFiles(p: V2Pack, need?: V2Need): string[] {
   for (const id of need.creatures ?? []) {
     for (const [aid, a] of p.actors) {
       if (aid !== id && !aid.startsWith(`${id}_`)) continue;
-      for (const r of a.ranks) (add(r?.file), add(r?.emit));
+      for (const r of a.ranks) (add(r?.file), add(r?.emit), add(r?.parts));
     }
   }
   if (need.shared !== false) {

@@ -193,7 +193,8 @@ export class FpRenderer {
     const frame = out ?? this.frame;
     if (frame.w !== w || frame.h !== h) throw new Error(`fp frame buffer must be ${w}x${h}`);
     const map = scene.map;
-    const cm = compileFpMap(map);
+    // (assets v2: animated tiles are set to the frame of the scene's time here, once per frame)
+    const cm = compileFpMap(map, scene.tMs);
     const view = viewOf(scene.camera, w, h, this.view);
     for (let x = 0; x < w; x++) {
       const k = (x + 0.5 - w / 2) / view.focal;

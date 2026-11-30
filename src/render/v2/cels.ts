@@ -10,7 +10,7 @@ import { FP_FOCAL, RANK_DIST, TEX, type FpSprite, type FpSpriteLight, type FpTex
 import { lightOn, type V2PoseFrame } from './clips';
 import { V2_ACTOR_LIGHT, V2_BAKED } from './lighting';
 import { artEpoch, onArtChange, rejectV2Sheet, v2Active, v2Image, v2ImageAny, v2Pack } from './store';
-import type { V2ActorDef, V2Clip, V2FxDef, V2PropDef, V2Rank, V2TextureDef, V2ViewModelDef } from './types';
+import { V2_PART_ALIAS, V2_PART_COLORS, type V2ActorDef, type V2Clip, type V2FxDef, type V2PropDef, type V2Rank, type V2TextureDef, type V2ViewModelDef } from './types';
 
 const EMPTY = new PixelBuffer(1, 1);
 
@@ -194,8 +194,54 @@ export function v2ActorCel(id: string, rank: V2Rank, clip: string, frame: number
       out.emissive = em;
       out.glow = true;
     }
+    // the body-part mask of this cel, when the rank has one (same size as the sheet, or it is not used)
+    const mask = sheet.parts ? v2Image(sheet.parts) : undefined;
+    if (mask && mask.w === img.w && mask.h === img.h) {
+      const codes = new Uint8Array(box.w * box.h);
+      let any = false;
+      const x0 = frame * sheet.cellW + box.x;
+      const y0 = row.row * sheet.cellH + box.y;
+      for (let y = 0; y < box.h; y++) {
+        for (let x = 0; x < box.w; x++) {
+          const m = mask.data[(y0 + y) * mask.w + x0 + x]!;
+          if (m >>> 24 === 0 || buf.data[y * box.w + x]! >>> 24 === 0) continue;
+          const code = PART_CODE_OF_COLOR.get(m & 0xffffff);
+          if (code !== undefined) {
+            codes[y * box.w + x] = code;
+            any = true;
+          }
+        }
+      }
+      if (any) celParts.set(buf, codes);
+    }
     return out;
   });
+}
+
+// ---- body parts of a cel (assets v2: `<rank>.parts.png`, types.ts V2_PART_COLORS) -------------------------------------
+
+const PART_NAMES = Object.keys(V2_PART_COLORS);
+/** mask colour (0xBBGGRR, as a PixelBuffer packs it) → part code (1-based index into the legend) */
+const PART_CODE_OF_COLOR = new Map<number, number>(
+  PART_NAMES.map((name, i) => {
+    const v = parseInt(V2_PART_COLORS[name]!.slice(1), 16);
+    return [((v & 255) << 16) | (v & 0xff00) | (v >>> 16), i + 1];
+  }),
+);
+const celParts = new WeakMap<PixelBuffer, Uint8Array>();
+
+/** The code a sim body part has in a cel's part map (0: the legend has no such part — the trunk, a core). */
+export function v2PartCode(part: string): number {
+  return PART_NAMES.indexOf(V2_PART_ALIAS[part] ?? part) + 1;
+}
+
+/**
+ * Which body part each pixel of an actor cel belongs to (one code per pixel of `sprite.buf`, 0 = the trunk), when
+ * the rank's sheet has a part mask and this cel has marked pixels; else undefined. Keyed by the cel's pixels, so a
+ * cel moved sideways for a flinch has the same map.
+ */
+export function v2CelParts(sprite: FpSprite): Uint8Array | undefined {
+  return celParts.get(sprite.buf);
 }
 
 const glowCentres = new WeakMap<FpSprite, { right: number; up: number } | null>();
@@ -337,14 +383,30 @@ export function v2PropSprite(id: string, pxPerUnit: number, tMs = 0, dungeons?: 
 function textureOf(dungeon: string, def: V2TextureDef, flat: boolean): FpTexture | null {
   const img = v2Image(def.file);
   if (!img) return null;
-  // animated textures lie in a row: the first frame is the still (a moving surface is a later pass)
-  const w = Math.floor(img.w / Math.max(1, def.frames));
+  // animated textures lie in a row: frame 0 is the still, the others play by time (fp/core `compileFpMap`)
+  const n = Math.max(1, def.frames);
+  const w = Math.floor(img.w / n);
   // a tile the map builder would refuse (and throw on, in every map of the dungeon) is not used at all
   if (!checked(def.file, () => tileProblem(w, img.h, flat), `${def.file}#${flat ? 'flat' : 'wall'}`)) return null;
-  const cel = cutCel(img, def.emit ? v2Image(def.emit) : undefined, 0, 0, w, img.h);
+  const emit = def.emit ? v2Image(def.emit) : undefined;
+  const cel = cutCel(img, emit, 0, 0, w, img.h);
   if (!cel) return null;
   const tex: FpTexture = { id: `v2_${dungeon}_${def.id}`, buf: cel.buf, authored: true };
   if (cel.emissive) tex.emissive = cel.emissive;
+  if (n > 1) {
+    const frames: { buf: PixelBuffer; emissive?: Uint8Array }[] = [cel];
+    for (let k = 1; k < n; k++) {
+      const f = cutCel(img, emit, k * w, 0, w, img.h);
+      if (f) frames.push(f);
+    }
+    // (a sheet too narrow for its frame count was already refused above: w would not be a tile's width)
+    if (frames.length === n) {
+      tex.frames = frames;
+      tex.fps = def.fps;
+    }
+  }
+  // what a painted tile paints as light (a candle in a niche, glass) throws the halo every v2 emissive throws
+  if (tex.emissive || tex.frames?.some((f) => f.emissive)) tex.glow = true;
   return tex;
 }
 
