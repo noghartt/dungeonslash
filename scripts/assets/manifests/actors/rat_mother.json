@@ -68,7 +68,7 @@
   "palette": {
    "size": 32
   },
-  "rankDistances": {
+  "dist": {
    "1": 2.0
   },
   "clips": {
