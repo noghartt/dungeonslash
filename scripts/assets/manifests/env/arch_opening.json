@@ -11,6 +11,8 @@
   "cost_usd": 0.0375,
   "cleanup": {
     "quadrant": 3,
-    "texture": "64x64, 8px wrapped min-cost overlap, gain 1.24, palette-v2"
+    "texture": "64x64, 8px wrapped min-cost overlap",
+    "gain": 1.08,
+    "palette": "v2 stone/night only"
   }
 }

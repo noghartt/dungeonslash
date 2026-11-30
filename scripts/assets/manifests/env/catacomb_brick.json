@@ -1,16 +1,18 @@
 {
   "id": "catacomb_brick",
-  "source": "ashlar",
-  "prompt": "Dark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\nSingle material seamless albedo texture, flat frontal medieval crypt wall of staggered irregular hand-hewn ashlar, intricate chipped faces and fine chisel scars. Stone varies muted slate and charcoal blue greys. 4 horizontal courses each of 3 uneven large blocks; worn lime mortar. Uniform subdued broad daylight. NO magic, NO glow, NO torches, NO purple, NO vignette. Tile MUST contain ONLY masonry.",
+  "source": "masonry",
+  "prompt": "Four separate 64x64 square orthographic seamless game texture swatches in a perfect edge-to-edge 2 by 2 grid, no padding, border, margins or dividers. TOP LEFT: horizontal courses of densely packed femurs and rows of tan human skulls. TOP RIGHT: worn rectangular blue-grey and violet slate catacomb ashlar, 4 staggered courses. BOTTOM LEFT: matching worn ashlar but with ornate carved horizontal tomb-plinth molding along its lower third. BOTTOM RIGHT: a wall of sealed arched burial niches decorated with tomb reliefs and gold nameplates. Every square perfectly frontal, evenly lit medium albedo, fine raised details with crisp shadows; NO lighting effects. Fill each entire quadrant edge to edge.\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.",
   "refs": [],
   "model": "Nano Banana Pro",
   "endpoint": "fal-ai/nano-banana-pro",
-  "request_id": "01a22cb0-cb70-7bf3-a7d3-ced3cb7c9b0e",
-  "url": "https://v3b.fal.media/files/b/0ab48c83/-Q1p7kcRUcEe8J5vOmuyi_qHvsurXc.png",
+  "request_id": "01a22cad-3b46-7431-8af3-e7feb328bc92",
+  "url": "https://v3b.fal.media/files/b/0ab48c6c/e3w7OUPNWf5pkXby4qB_T_xdICcDKh.png",
   "date": "2026-11-30",
-  "cost_usd": 0.15,
+  "cost_usd": 0.0375,
   "cleanup": {
-    "quadrant": null,
-    "texture": "64x64, 8px wrapped min-cost overlap, gain 1.24, palette-v2"
+    "quadrant": 1,
+    "texture": "64x64, 8px wrapped min-cost overlap",
+    "gain": 1.24,
+    "palette": "v2 stone/night only"
   }
 }

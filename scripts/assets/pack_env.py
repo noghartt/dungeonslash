@@ -29,12 +29,14 @@ def write_json(path, data):
     path.write_text(json.dumps(data, indent=2) + '\n')
 
 
-def snap(im, gain=1, matte=False):
+def snap(im, gain=1, matte=False, stone=False):
     # Brighten only the in-world albedo, especially the small midtone clusters.
     rgb = im.convert('RGB').point(lambda v: min(255, round(v * gain)))
     # The fast Pillow matcher rounds RGB into bins, which made blue-greys
     # jump to saturated green. Match unique RGBs exactly with luma weighting.
     table=np.frombuffer(colors,dtype=np.uint8).reshape(-1,3)
+    if stone:  # Keep all masonry in the slate/steel/night ramps, with no magenta.
+        table=np.concatenate([table[:11],table[72:91]])
     if matte:  # Cold haze should not posterise to emerald in the distant sky.
         table=table[~((table[:,1]>table[:,0].astype(int)*1.22)&(table[:,1]>table[:,2]))]
     samples,inv=np.unique(np.array(rgb).reshape(-1,3),axis=0,return_inverse=True)
@@ -79,10 +81,15 @@ def quilt(im, vertical=False):
 
 def manifest(raw, id, source, cleanup, share=1):
     job = json.loads((raw/f'{source}.json').read_text())
+    refs=[]; model='Nano Banana Pro'; cost=0.15/share
+    if source=='panorama_polished':
+        base=json.loads((raw/'panorama.json').read_text()); model='Seedream 5.5 Edit'; cost=.18
+        refs=[dict(model='Nano Banana Pro',endpoint=base['endpoint_id'],request_id=base['request_id'],
+                   url=base['result']['images'][0]['url'],prompt=(raw/'panorama.prompt').read_text(),cost_usd=.15)]
     write_json(HERE/'manifests/env'/f'{id}.json', dict(id=id, source=source,
-        prompt=(raw/f'{source}.prompt').read_text().strip(), refs=[], model='Nano Banana Pro',
+        prompt=(raw/f'{source}.prompt').read_text().strip(), refs=refs, model=model,
         endpoint=job['endpoint_id'], request_id=job['request_id'], url=job['result']['images'][0]['url'],
-        date='2026-11-30', cost_usd=0.15/share, cleanup=cleanup))
+        date='2026-11-30', cost_usd=cost, cleanup=cleanup))
 
 
 def textures(raw, review):
@@ -92,14 +99,14 @@ def textures(raw, review):
         for i,id in enumerate(ids):
             n = 2 if len(ids)>1 else 1; w,h=atlas.width//n,atlas.height//n
             x,y = i%2*w,i//2*h; a=atlas.crop((x+2,y+2,x+w-2,y+h-2))
-            source={'catacomb_brick':'ashlar','bone_wall':'ossicles','iron_gate':'portcullis'}.get(id,src)
+            source={'bone_wall':'ossicles','iron_gate':'portcullis'}.get(id,src)
             if source!=src: a=Image.open(raw/f'{source}.png').convert('RGBA')
             if id=='arch_opening':
                 # Remove sill and fit the generated arch's clear span to ~36 texels.
                 a=a.crop((int(w*.21),int(h*.05),int(w*.79),int(h*.69)))
                 a=keyed(a,white=True)
             if id=='iron_gate': a=keyed(a)
-            if id=='catacomb_brick_base':
+            if id in ('catacomb_brick','catacomb_brick_base'):
                 a.paste(a.crop((0,0,w//2,h-4)),(w//2-4,0))
             both=src=='surfaces' or id in ('catacomb_brick','bone_wall')
             a=quilt(a.resize((72,72 if both else 64),Image.Resampling.BOX))
@@ -108,9 +115,8 @@ def textures(raw, review):
                 # Match the renderer's legacy flame anchor, u=32 v=14.
                 a=Image.fromarray(np.roll(np.array(a),-4,axis=1)); top=a.crop((0,0,64,33)); lower=a.crop((0,33,64,64))
                 a.paste(top.resize((64,18),Image.Resampling.BOX));a.paste(lower.resize((64,46),Image.Resampling.BOX),(0,18))
-            if id=='catacomb_brick':
-                a=a.convert('RGB').point(lambda v:round(12+.72*v)).convert('RGBA')
-            a=snap(a,1.24); a.save(root/f'{id}.png'); specs[id]={'file':f'tex/{id}.png'}
+            stone=id in ('catacomb_brick','catacomb_brick_base','arch_opening')
+            a=snap(a,1.08 if id=='arch_opening' else 1.24,stone=stone); a.save(root/f'{id}.png'); specs[id]={'file':f'tex/{id}.png'}
             if id=='skull_niche':
                 # Hue- and value-isolate the actual flame (not wax or orange metal).
                 v=np.array(a); r,g,b=v[...,:3].astype(int).transpose(2,0,1)
@@ -120,24 +126,66 @@ def textures(raw, review):
             for col in range(3):
                 for row in range(3): grid.alpha_composite(a,(col*64,row*64))
             grid.resize((768,768),Image.Resampling.NEAREST).save(review/f'tile-{id}.png')
-            manifest(raw,id,source,{'quadrant':i if source==src else None,'texture':'64x64, 8px wrapped min-cost overlap, gain 1.24, palette-v2'},len(ids) if src==source else 1)
+            manifest(raw,id,source,{'quadrant':i if source==src else None,'texture':'64x64, 8px wrapped min-cost overlap','gain':1.08 if id=='arch_opening' else 1.24,'palette':'v2 stone/night only' if stone else 'palette-v2'},len(ids) if src==source else 1)
     return specs
 
 
 def flame(img,x,y,height,frame,phase):
-    # Root and old metal/wax never move. The upper tongue leans, splits, and
-    # contracts while the white-hot region pulses independently at its foot.
-    t=(frame+phase)*math.pi/4; h=height+round(height*.14*math.sin(t)); w=max(1,round(h*.22)); lean=round(w*.85*math.sin(t))
-    d=ImageDraw.Draw(img)
-    d.polygon([(x,y+1),(x-w,y-1),(x-w-1,y-h//2),(x-w//2,y-h//3),
-               (x+lean,y-h),(x+lean+1,y-h//2),(x+w,y-h//3),(x+w,y-1)],fill='#e8462a')
-    d.polygon([(x-w+1,y),(x-w+1,y-h//3),(x+lean,y-h+2),(x+w-1,y-h//3),(x+w-1,y)],fill='#eba52e')
-    if h>10:
-        # A separate curling tongue rises along one side, not a rigid triangle.
-        sign=-1 if math.cos(t)>0 else 1; side=x+sign*w
-        d.polygon([(side,y-2),(side-sign,y-h//3),(side+sign*2,y-h//2-2),
-                   (side+sign,y-h//3-1),(side+sign*2,y-h//4)],fill='#ff7a36')
-    d.line((x,y,x+round(.5*math.cos(t)),y-max(1,h//3)),fill='#fff0a8',width=max(1,w//2))
+    """Paint overlapping curved tongues from a fixed fuel bed, not a scaled spike."""
+    d=ImageDraw.Draw(img); t=(frame+phase)*math.pi/4
+    if height < 10:
+        h=height+[0,1,1,0,-1,-1,0,1][(frame+phase)%8]
+        tip=round(1.35*math.sin(t)); mid=round(math.cos(t))
+        d.polygon([(x,y),(x-1,y-1),(x-2,y-3),(x+mid,y-h+2),(x+tip,y-h),
+                   (x+mid+1,y-3),(x+1,y-1)],fill='#ff7a36')
+        d.line([(x,y-1),(x,y-3),(x+mid,y-h+2)],fill='#f8cf58')
+        d.line([(x,y-1),(x,y-2)],fill='#fff0a8');d.point((x,y),fill='#a65514')
+        return
+    def tongue(dx,h,w,start,tip,outer,inner):
+        # A narrow tip bends back as the lower outer envelope swells.
+        for i in range(h):
+            q=i/h
+            cx=x+dx+tip*q*q+math.sin(start+t-q*5)*w*q*(1-q)*2
+            radius=max(.1,w*(1-q)**.78*(.50+.60*math.sin(min(1,q*2)*math.pi*.78)))
+            left,right=round(cx-radius),round(cx+radius)
+            d.line((left,y-i,right,y-i),fill=outer)
+            if right-left>=2:
+                d.line((left+1,y-i,right-1,y-i),fill=inner)
+    tongue(-3,10+round(2*math.sin(t)),2.3,1,-3+2*math.cos(t),'#e8462a','#ff7a36')
+    tongue(2,13+round(2*math.cos(t)),2.7,3,4*math.sin(t+1),'#e8462a','#ff7a36')
+    tongue(0,16+round(2*math.sin(t)),3.3,0,3*math.cos(t),'#ff7a36','#eba52e')
+    tongue(-1,10+round(1.7*math.cos(t)),2.2,1,2*math.sin(t),'#f8cf58','#fff0a8')
+    d.line((x-2,y,x+2,y),fill='#fff0a8')
+    for j in range(2):
+        n=(frame+4*j)%8
+        if n<6:
+            px=x+(-1 if j else 1)*(3+n//2);py=y-10-n-j
+            d.point((px,py),fill='#ffb35c' if n<3 else '#c42f27')
+
+
+def torch_hardware(body):
+    """Native-size repoussé wall plate, riveted brace, charred basket & hot coals."""
+    d=ImageDraw.Draw(body)
+    # Bracket plate on the rear wall; worn silver rim and bronze boss catch the flame.
+    d.polygon([(18,19),(22,16),(25,19),(24,30),(21,34),(18,30)],fill='#191c23')
+    d.line([(18,26),(18,20),(22,17),(24,19)],fill='#727985')
+    d.line([(19,20),(22,18)],fill='#cbbd98')
+    d.line([(24,21),(23,29),(21,32)],fill='#4a3e31')
+    for yy in (20,29):
+        d.rectangle((20,yy,22,yy+1),fill='#875531');d.point((20,yy),fill='#e4d9b8')
+    d.line([(10,18),(14,22),(20,22)],fill='#191c23',width=3)
+    d.line([(10,17),(14,21),(20,21)],fill='#8d7c60')
+    d.line([(15,25),(17,26),(20,23)],fill='#535965')
+    # Fuel bed: wrapped char and a split rim with copper catches to either side.
+    d.polygon([(1,3),(4,1),(7,2),(10,2),(12,4),(11,10),(8,14),(4,11)],fill='#24160f')
+    d.line([(2,4),(4,8),(7,12)],fill='#c38a52')
+    d.line([(4,5),(5,8),(6,9)],fill='#7e121a')
+    d.line([(6,6),(9,5),(10,3)],fill='#cf7a1c')
+    d.line([(3,9),(6,11),(11,8)],fill='#8d7c60')
+    d.line([(5,11),(8,12),(11,10)],fill='#535965')
+    d.point((4,9),fill='#e4d9b8');d.point((9,10),fill='#cbbd98')
+    # Sparse highlight on wax-black wood, not an outline around the whole shaft.
+    d.line([(9,13),(11,17)],fill='#a66c3d');d.line([(15,27),(17,32)],fill='#6b5c47')
 
 
 # Flame attachment points in reduced body coordinates (adjusted against output sheet).
@@ -155,6 +203,14 @@ def props(raw,review):
             scale=a.width/300
             ImageDraw.Draw(a).polygon([(round(x*scale),round(y*scale)) for x,y in [(130,109),(145,109),(240,111),(257,54),(149,48)]],fill=(0,0,0,0))
         a=a.crop(a.getbbox()); body=snap(a.resize((w,h),Image.Resampling.BOX),1.28)
+        if id=='sconce_torch': torch_hardware(body)
+        if id=='hanging_chain':
+            # Light the exposed left shoulder of each alternating face link.
+            d=ImageDraw.Draw(body)
+            for y in (4,17,29,42,54,67):
+                d.line([(3,y+4),(3,y+2),(5,y)],fill='#727985');d.point((4,y+1),fill='#9aa0a9')
+                d.line([(8,y+5),(8,y+7)],fill='#6b5c47');d.point((6,y+9),fill='#ae9e7c')
+            d.line([(2,85),(2,83),(4,81)],fill='#727985')
         pad=20 if id=='sconce_torch' else 8 if id in LIGHTS else 0
         suspended=id in ('gibbet_cage','hanging_chain')
         cw,ch=w+4,h+pad+2; count=8 if id in LIGHTS or suspended or id=='treasure_chest_open' else 1
@@ -179,7 +235,7 @@ def props(raw,review):
             emit.save(root/f'{id}.emit.png');spec.update(emit=f'props/{id}.emit.png',lights=[{'kind':'torch' if id=='sconce_torch' else 'candle','x':0,'y':LIGHTS[id]}])
         if count>1:
             preview[0].save(review/f'{id}.gif',save_all=True,append_images=preview[1:],duration=100,loop=0)
-        specs[id]=spec;manifest(raw,id,id,dict(body=[w,h],palette='palette-v2',gain=1.28,frames=count,flames=WICKS.get(id,[]),process='chroma-key, trim, box reduce, native-pixel flame pass'))
+        specs[id]=spec;manifest(raw,id,id,dict(body=[w,h],palette='palette-v2',gain=1.28,frames=count,flames=WICKS.get(id,[]),process='chroma-key, trim, box reduce, native-pixel layered flame pass',retouch={'sconce_torch':'hand drawn brass plate, brazier rim and coals','hanging_chain':'cold metal and rust link accents'}.get(id)))
     return specs
 
 
@@ -187,8 +243,8 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('raw',type=Path);p.add_argument('review',type=Path);args=p.parse_args();raw,review=args.raw,args.review
     review.mkdir(exist_ok=True,parents=True); tex=textures(raw,review); prop=props(raw,review)
     out=Path('assets/v2/backdrops/ossuary_vista.png');out.parent.mkdir(parents=True,exist_ok=True)
-    vista=snap(Image.open(raw/'panorama.png').convert('RGBA').resize((640,360),Image.Resampling.BOX),.91,matte=True);vista.save(out);vista.save(review/out.name)
-    manifest(raw,'ossuary_vista','panorama',dict(size=[640,360],palette='palette-v2 (no saturated greens)',gain=.91,filter='box'))
+    vista=snap(Image.open(raw/'panorama_polished.png').convert('RGBA').resize((640,360),Image.Resampling.BOX),.91,matte=True);vista.save(out);vista.save(review/out.name)
+    manifest(raw,'ossuary_vista','panorama_polished',dict(size=[640,360],palette='palette-v2 (no saturated greens)',gain=.91,filter='box'))
     write_json(ENV/'env.json',dict(dungeon='ossuary',textures=tex,props=prop,backdrop='backdrops/ossuary_vista.png'))
 
 if __name__=='__main__': main()
