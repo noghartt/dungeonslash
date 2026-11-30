@@ -1,6 +1,7 @@
 """Verify the six frames (size, palette-only, one pixel grid in the @2x) and measure them with the study's scripts
 (docs/explore/art-v3/opus/measure.py and bands.py). Writes measurements.md and a contact sheet."""
 import os, sys, json, glob, subprocess
+sys.dont_write_bytecode = True      # do not leave a __pycache__ in opus/
 import numpy as np
 from PIL import Image
 from px import PAL, HERE, lstar
