@@ -9,7 +9,7 @@
  "prompt_text": "A quick light sword swing: a fast thin whoosh through the air.",
  "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
  "family": "front",
- "gain": 1.0,
+ "gain": 0.794,
  "loop": false,
  "why": "the most consistent takes of the set",
  "note": null,
@@ -80,5 +80,11 @@
    "dither": false
   }
  },
- "credits_total": 24
+ "credits_total": 24,
+ "gain_from": {
+  "family_base": 1.0,
+  "level_db": -10.2,
+  "family_median_db": -13.7,
+  "correction_db": -2.0
+ }
 }

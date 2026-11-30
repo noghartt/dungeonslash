@@ -9,7 +9,7 @@
  "prompt_text": "A very soft tiny tick for hovering over a menu item, a quiet high blip.",
  "style_suffix": "Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
  "family": "ui_soft",
- "gain": 0.311,
+ "gain": 0.22,
  "loop": false,
  "why": "all candidates kept",
  "note": null,
@@ -71,5 +71,11 @@
    "dither": false
   }
  },
- "credits_total": 18
+ "credits_total": 18,
+ "gain_from": {
+  "family_base": 0.22,
+  "level_db": -12.9,
+  "family_median_db": -12.9,
+  "correction_db": 0.0
+ }
 }

@@ -9,7 +9,7 @@
  "prompt_text": "A short victory jingle: a triumphant rising fanfare arpeggio ending on a held major chord.",
  "style_suffix": "Retro 16-bit console video game jingle, chiptune square and pulse waves, crunchy low-bitrate, short, no speech.",
  "family": "sting",
- "gain": 0.827,
+ "gain": 0.763,
  "loop": false,
  "why": "the most consistent takes of the set",
  "note": null,
@@ -80,5 +80,11 @@
    "dither": false
   }
  },
- "credits_total": 72
+ "credits_total": 72,
+ "gain_from": {
+  "family_base": 0.75,
+  "level_db": -11.4,
+  "family_median_db": -11.2,
+  "correction_db": 0.15
+ }
 }

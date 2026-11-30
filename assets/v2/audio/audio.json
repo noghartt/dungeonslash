@@ -54,7 +54,7 @@
     "sfx/ui_click/2.ogg",
     "sfx/ui_click/3.ogg"
    ],
-   "gain": 0.376
+   "gain": 0.34
   },
   "ui_hover": {
    "files": [
@@ -62,7 +62,7 @@
     "sfx/ui_hover/2.ogg",
     "sfx/ui_hover/3.ogg"
    ],
-   "gain": 0.311
+   "gain": 0.22
   },
   "ui_open": {
    "files": [
@@ -70,7 +70,7 @@
     "sfx/ui_open/2.ogg",
     "sfx/ui_open/3.ogg"
    ],
-   "gain": 0.387
+   "gain": 0.348
   },
   "ui_close": {
    "files": [
@@ -78,7 +78,7 @@
     "sfx/ui_close/2.ogg",
     "sfx/ui_close/3.ogg"
    ],
-   "gain": 0.353
+   "gain": 0.321
   },
   "ui_error": {
    "files": [
@@ -86,7 +86,7 @@
     "sfx/ui_error/2.ogg",
     "sfx/ui_error/3.ogg"
    ],
-   "gain": 0.338
+   "gain": 0.306
   },
   "item_pickup": {
    "files": [
@@ -94,7 +94,7 @@
     "sfx/item_pickup/2.ogg",
     "sfx/item_pickup/3.ogg"
    ],
-   "gain": 0.886
+   "gain": 0.477
   },
   "item_drop": {
    "files": [
@@ -102,7 +102,7 @@
     "sfx/item_drop/2.ogg",
     "sfx/item_drop/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.755
   },
   "item_rotate": {
    "files": [
@@ -110,7 +110,7 @@
     "sfx/item_rotate/2.ogg",
     "sfx/item_rotate/3.ogg"
    ],
-   "gain": 0.993
+   "gain": 0.517
   },
   "item_equip": {
    "files": [
@@ -118,7 +118,7 @@
     "sfx/item_equip/2.ogg",
     "sfx/item_equip/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.6
   },
   "coins": {
    "files": [
@@ -126,7 +126,7 @@
     "sfx/coins/2.ogg",
     "sfx/coins/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.689
   },
   "purchase": {
    "files": [
@@ -134,7 +134,7 @@
     "sfx/purchase/2.ogg",
     "sfx/purchase/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.755
   },
   "sell": {
    "files": [
@@ -142,7 +142,7 @@
     "sfx/sell/2.ogg",
     "sfx/sell/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.755
   },
   "door_creak": {
    "files": [
@@ -150,7 +150,7 @@
     "sfx/door_creak/2.ogg",
     "sfx/door_creak/3.ogg"
    ],
-   "gain": 0.588
+   "gain": 0.477
   },
   "footsteps_stone": {
    "files": [
@@ -158,7 +158,7 @@
     "sfx/footsteps_stone/2.ogg",
     "sfx/footsteps_stone/3.ogg"
    ],
-   "gain": 0.843
+   "gain": 0.477
   },
   "torch_ignite": {
    "files": [
@@ -166,7 +166,7 @@
     "sfx/torch_ignite/2.ogg",
     "sfx/torch_ignite/3.ogg"
    ],
-   "gain": 0.736
+   "gain": 0.477
   },
   "torch_crackle": {
    "files": [
@@ -174,7 +174,7 @@
     "sfx/torch_crackle/2.ogg",
     "sfx/torch_crackle/3.ogg"
    ],
-   "gain": 0.701
+   "gain": 0.477
   },
   "chest_open": {
    "files": [
@@ -182,7 +182,7 @@
     "sfx/chest_open/2.ogg",
     "sfx/chest_open/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.755
   },
   "trap_spring": {
    "files": [
@@ -198,7 +198,7 @@
     "sfx/curio_search/2.ogg",
     "sfx/curio_search/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.755
   },
   "swing_light": {
    "files": [
@@ -206,7 +206,7 @@
     "sfx/swing_light/2.ogg",
     "sfx/swing_light/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.794
   },
   "swing_heavy": {
    "files": [
@@ -214,7 +214,7 @@
     "sfx/swing_heavy/2.ogg",
     "sfx/swing_heavy/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.794
   },
   "hit_flesh": {
    "files": [
@@ -222,7 +222,7 @@
     "sfx/hit_flesh/2.ogg",
     "sfx/hit_flesh/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.876
   },
   "hit_armor": {
    "files": [
@@ -230,7 +230,7 @@
     "sfx/hit_armor/2.ogg",
     "sfx/hit_armor/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.972
   },
   "hit_bone": {
    "files": [
@@ -246,7 +246,7 @@
     "sfx/block_shield/2.ogg",
     "sfx/block_shield/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.972
   },
   "parry": {
    "files": [
@@ -262,7 +262,7 @@
     "sfx/crit_hit/2.ogg",
     "sfx/crit_hit/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.837
   },
   "gunshot": {
    "files": [
@@ -278,7 +278,7 @@
     "sfx/reload/2.ogg",
     "sfx/reload/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.755
   },
   "blood_splatter": {
    "files": [
@@ -318,7 +318,7 @@
     "sfx/decapitate/2.ogg",
     "sfx/decapitate/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.799
   },
   "hero_pain": {
    "files": [
@@ -326,7 +326,7 @@
     "sfx/hero_pain/2.ogg",
     "sfx/hero_pain/3.ogg"
    ],
-   "gain": 0.79
+   "gain": 0.675
   },
   "hero_death": {
    "files": [
@@ -334,7 +334,7 @@
     "sfx/hero_death/2.ogg",
     "sfx/hero_death/3.ogg"
    ],
-   "gain": 0.999
+   "gain": 0.711
   },
   "monster_growl": {
    "files": [
@@ -342,7 +342,7 @@
     "sfx/monster_growl/2.ogg",
     "sfx/monster_growl/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.855
   },
   "monster_screech": {
    "files": [
@@ -350,7 +350,7 @@
     "sfx/monster_screech/2.ogg",
     "sfx/monster_screech/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.826
   },
   "skeleton_rattle": {
    "files": [
@@ -374,7 +374,7 @@
     "sfx/spell_fire/2.ogg",
     "sfx/spell_fire/3.ogg"
    ],
-   "gain": 0.689
+   "gain": 0.665
   },
   "spell_frost": {
    "files": [
@@ -390,7 +390,7 @@
     "sfx/spell_shock/2.ogg",
     "sfx/spell_shock/3.ogg"
    ],
-   "gain": 0.928
+   "gain": 0.887
   },
   "spell_holy": {
    "files": [
@@ -398,7 +398,7 @@
     "sfx/spell_holy/2.ogg",
     "sfx/spell_holy/3.ogg"
    ],
-   "gain": 0.549
+   "gain": 0.635
   },
   "spell_blood": {
    "files": [
@@ -414,7 +414,7 @@
     "sfx/spell_occult/2.ogg",
     "sfx/spell_occult/3.ogg"
    ],
-   "gain": 0.702
+   "gain": 0.673
   },
   "heal": {
    "files": [
@@ -422,7 +422,7 @@
     "sfx/heal/2.ogg",
     "sfx/heal/3.ogg"
    ],
-   "gain": 0.698
+   "gain": 0.673
   },
   "buff": {
    "files": [
@@ -430,7 +430,7 @@
     "sfx/buff/2.ogg",
     "sfx/buff/3.ogg"
    ],
-   "gain": 0.912
+   "gain": 0.877
   },
   "debuff": {
    "files": [
@@ -438,7 +438,7 @@
     "sfx/debuff/2.ogg",
     "sfx/debuff/3.ogg"
    ],
-   "gain": 0.758
+   "gain": 0.73
   },
   "stress_heartbeat": {
    "files": [
@@ -446,7 +446,7 @@
     "sfx/stress_heartbeat/2.ogg",
     "sfx/stress_heartbeat/3.ogg"
    ],
-   "gain": 0.913
+   "gain": 0.877
   },
   "affliction_sting": {
    "files": [
@@ -454,7 +454,7 @@
     "sfx/affliction_sting/2.ogg",
     "sfx/affliction_sting/3.ogg"
    ],
-   "gain": 0.837
+   "gain": 0.772
   },
   "virtue_chime": {
    "files": [
@@ -462,7 +462,7 @@
     "sfx/virtue_chime/2.ogg",
     "sfx/virtue_chime/3.ogg"
    ],
-   "gain": 0.758
+   "gain": 0.696
   },
   "deaths_door": {
    "files": [
@@ -470,7 +470,7 @@
     "sfx/deaths_door/2.ogg",
     "sfx/deaths_door/3.ogg"
    ],
-   "gain": 0.806
+   "gain": 0.737
   },
   "death_bell": {
    "files": [
@@ -478,7 +478,7 @@
     "sfx/death_bell/2.ogg",
     "sfx/death_bell/3.ogg"
    ],
-   "gain": 0.699
+   "gain": 0.642
   },
   "level_up": {
    "files": [
@@ -486,7 +486,7 @@
     "sfx/level_up/2.ogg",
     "sfx/level_up/3.ogg"
    ],
-   "gain": 0.801
+   "gain": 0.737
   },
   "boss_roar": {
    "files": [
@@ -494,7 +494,7 @@
     "sfx/boss_roar/2.ogg",
     "sfx/boss_roar/3.ogg"
    ],
-   "gain": 0.889
+   "gain": 0.794
   },
   "victory_sting": {
    "files": [
@@ -502,7 +502,7 @@
     "sfx/victory_sting/2.ogg",
     "sfx/victory_sting/3.ogg"
    ],
-   "gain": 0.827
+   "gain": 0.763
   },
   "descend": {
    "files": [
@@ -510,7 +510,7 @@
     "sfx/descend/2.ogg",
     "sfx/descend/3.ogg"
    ],
-   "gain": 0.917
+   "gain": 0.837
   },
   "sfx_water_drip": {
    "files": [
@@ -518,7 +518,7 @@
     "sfx/sfx_water_drip/2.ogg",
     "sfx/sfx_water_drip/3.ogg"
    ],
-   "gain": 0.866
+   "gain": 0.477
   },
   "sfx_splash_step": {
    "files": [
@@ -526,7 +526,7 @@
     "sfx/sfx_splash_step/2.ogg",
     "sfx/sfx_splash_step/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.6
   },
   "sfx_eel_lash": {
    "files": [
@@ -534,7 +534,7 @@
     "sfx/sfx_eel_lash/2.ogg",
     "sfx/sfx_eel_lash/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.845
   },
   "sfx_drown_gurgle": {
    "files": [
@@ -542,7 +542,7 @@
     "sfx/sfx_drown_gurgle/2.ogg",
     "sfx/sfx_drown_gurgle/3.ogg"
    ],
-   "gain": 1.0
+   "gain": 0.916
   },
   "sfx_tide_bell": {
    "files": [
@@ -550,7 +550,7 @@
     "sfx/sfx_tide_bell/2.ogg",
     "sfx/sfx_tide_bell/3.ogg"
    ],
-   "gain": 0.895
+   "gain": 0.818
   }
  }
 }

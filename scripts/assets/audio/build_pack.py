@@ -22,11 +22,11 @@ SFX_PICKS = load_json(os.path.join(HERE, 'sfx_picks.json'))
 DATE = time.strftime('%Y-%m-%d')
 LEDGER = '/Users/noghartt/www/dungeonslash/local/assets-v2/eleven-spend.jsonl'
 
-# SFX loudness tiers: target level (dB, loudest 100 ms RMS after the -1 dBFS peak normalisation) per family; gain =
-# 10^((target - measured)/20), at most 1. Ratios follow the synth's tiers (ADR 0017): UI ~-9 dB under combat,
-# hover ~-13 dB, material foley ~-4 dB.
-FAMILY_TARGET = {'front': -10.0, 'voice': -11.0, 'spell': -13.0, 'sting': -13.0, 'foley': -14.0, 'ui': -19.0,
-                 'ui_soft': -23.0}
+# SFX gain = the family's base (the synth's premaster peak tiers of ADR 0017 / docs/ASSETS_V2.md §6 for files
+# peaked at -1 dBFS: hover 0.2, UI 0.31, foley 0.65, combat/gore 0.95) x a loudness correction inside the family
+# (the id's loudest 100 ms against the family median, limited to +-2 dB), never above 1.
+FAMILY_BASE = {'ui_soft': 0.22, 'ui': 0.33, 'foley': 0.6, 'sting': 0.75, 'spell': 0.8, 'voice': 0.85, 'front': 1.0}
+CORR_DB = 2.0
 MUSIC_GAIN = 1.0
 PROCESS_SFX = {'chain': 'mono; lead trim to 2 ms before -40 dB re peak (+1 ms fade-in); tail trim 30 ms after the '
                         'last 10 ms window above -50 dB re peak (-60 dB for bells) + fade-out over the last 12 % '
@@ -122,9 +122,8 @@ def sfx(index):
             files.append(f'sfx/{sid}/{k}.ogg')
             levels.append(rms100(src))
         level = float(np.mean(levels))
-        gain = round(min(1.0, 10 ** ((FAMILY_TARGET[e['family']] - level) / 20)), 3)
-        index['sfx'][sid] = {'files': files, 'gain': gain}
-        stats[sid] = (e['family'], round(level, 1), gain)
+        index['sfx'][sid] = {'files': files, 'gain': 1.0}
+        stats[sid] = [e['family'], round(level, 1), 1.0]
         takes = []
         d = os.path.join(RAW_SFX, sid)
         for f in sorted(os.listdir(d), key=lambda s: (len(s), s)):
@@ -149,10 +148,21 @@ def sfx(index):
             'ai_content': 'Generated with the ElevenLabs sound-effects model (eleven_text_to_sound_v3); trimmed, '
                           'bit-crushed and normalised by our scripts.',
             'prompt_text': e['text'], 'style_suffix': SFX['styles'][e['style']], 'family': e['family'],
-            'gain': gain, 'loop': False, 'why': pick.get('why'), 'note': e.get('note'),
+            'gain': None, 'loop': False, 'why': pick.get('why'), 'note': e.get('note'),
             'shipped': shipped, 'takes': takes, 'processing': PROCESS_SFX,
             'credits_total': sum(t['credits'] for t in takes)})
-    for sid, (fam, lvl, g) in sorted(stats.items(), key=lambda kv: kv[1][0]):
+    medians = {f: float(np.median([v[1] for v in stats.values() if v[0] == f])) for f in FAMILY_BASE}
+    for sid, v in stats.items():
+        corr = float(np.clip(medians[v[0]] - v[1], -CORR_DB, CORR_DB))
+        v[2] = round(min(1.0, FAMILY_BASE[v[0]] * 10 ** (corr / 20)), 3)
+        index['sfx'][sid]['gain'] = v[2]
+        mp = os.path.join(MANIFESTS, 'sfx', f'{sid}.json')
+        man = load_json(mp)
+        man['gain'] = v[2]
+        man['gain_from'] = {'family_base': FAMILY_BASE[v[0]], 'level_db': v[1], 'family_median_db': round(medians[v[0]], 1),
+                            'correction_db': round(corr, 2)}
+        save_json(mp, man)
+    for sid, (fam, lvl, g) in sorted(stats.items(), key=lambda kv: (kv[1][0], kv[1][2])):
         print(f'{sid:18} {fam:8} level {lvl:6} gain {g}')
 
 

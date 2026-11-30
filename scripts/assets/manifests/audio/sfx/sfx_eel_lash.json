@@ -9,7 +9,7 @@
  "prompt_text": "A giant eel lashing out of water: a wet whip crack and a splash.",
  "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no speech.",
  "family": "voice",
- "gain": 1.0,
+ "gain": 0.845,
  "loop": false,
  "why": "takes 2 and 4 have the whip-crack transient; 1 and 3 are soft swishes",
  "note": null,
@@ -80,5 +80,11 @@
    "dither": false
   }
  },
- "credits_total": 36
+ "credits_total": 36,
+ "gain_from": {
+  "family_base": 0.85,
+  "level_db": -12.5,
+  "family_median_db": -12.6,
+  "correction_db": -0.05
+ }
 }

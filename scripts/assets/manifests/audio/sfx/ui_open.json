@@ -9,7 +9,7 @@
  "prompt_text": "A menu window opening: a quick two-note rising chiptune blip, bright and clean.",
  "style_suffix": "Retro 16-bit console video game menu sound, crunchy low-bitrate chiptune blip, very short, dry, no music, no speech.",
  "family": "ui",
- "gain": 0.387,
+ "gain": 0.348,
  "loop": false,
  "why": "takes 1-2 are noise flutters, 3 a single low ping (old prompt asked for a parchment flutter); 4-6 are clean rising blips",
  "note": "re-rolled takes 4-6: takes 1-2 were noise flutters (old prompt asked for a parchment flutter)",
@@ -98,5 +98,11 @@
    "dither": false
   }
  },
- "credits_total": 42
+ "credits_total": 42,
+ "gain_from": {
+  "family_base": 0.33,
+  "level_db": -10.7,
+  "family_median_db": -10.2,
+  "correction_db": 0.45
+ }
 }

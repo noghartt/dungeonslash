@@ -9,7 +9,7 @@
  "prompt_text": "A man's dying groan, then his body collapsing to the floor with an armour clatter.",
  "style_suffix": "Retro 16-bit console video game sound effect, mid-1990s 32-bit console era sample, crunchy low-bitrate, dry and punchy, no music, no words.",
  "family": "voice",
- "gain": 0.999,
+ "gain": 0.711,
  "loop": false,
  "why": "the most consistent takes of the set",
  "note": null,
@@ -80,5 +80,11 @@
    "dither": false
   }
  },
- "credits_total": 72
+ "credits_total": 72,
+ "gain_from": {
+  "family_base": 0.85,
+  "level_db": -11.0,
+  "family_median_db": -12.6,
+  "correction_db": -1.55
+ }
 }
