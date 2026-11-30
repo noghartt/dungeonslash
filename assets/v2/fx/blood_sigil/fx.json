@@ -1,0 +1,19 @@
+{
+  "id": "blood_sigil",
+  "file": "sheet.png",
+  "frameW": 96,
+  "frameH": 96,
+  "anchorX": 48,
+  "anchorY": 48,
+  "frames": 11,
+  "fps": 15,
+  "loop": false,
+  "blend": "normal",
+  "emissive": false,
+  "space": "world",
+  "replaces": [
+    "blood_pact"
+  ],
+  "pxPerUnit": 144,
+  "gore": true
+}

@@ -16,6 +16,7 @@ import type { Stage } from '../../fp/scenes/kit';
 import { PLACE_BIOMES, PLACE_CAMERA, placeFog as atlasFog, stagePlace as atlasPlace, type PlaceBiome, type PlaceState } from '../../fp/scenes/rooms-atlas';
 import { GAME_H, GAME_HORIZON, GAME_W } from './frame';
 import { v2Backdrop } from '../../v2/cels';
+import { stageV2Ambient } from './v2-ambient';
 
 export interface PlaceSpec {
   dungeon: DungeonId;
@@ -130,6 +131,12 @@ export function placeMap(p: PlaceSpec): FpMap {
   return atlasPlace(biomeOf(p.dungeon), p.roomType, 50, 0, atlasState(p, {})).map;
 }
 
+let lastAmbient = { shafts: 0, glares: 0, sprites: 0 };
+/** What the v2 ambience staged in the last `stagePlace` (tools, e2e): shafts of light, glares, sprites of the pack. */
+export function placeAmbient(): { shafts: number; glares: number; sprites: number } {
+  return { ...lastAmbient };
+}
+
 /**
  * The place staged for one frame: dressing and fixtures for the light band, framed for the game. The hero's own
  * light, enemies, gore and effects are added by the scene.
@@ -140,5 +147,7 @@ export function stagePlace(p: PlaceSpec, light: number, tMs: number, o: PlaceOpt
   // its env.json, or `backdrops/<dungeon>.png`); the textures and props of the place are replaced one by one
   // behind fp/env (`ossuaryTextures`, `renderProp`) and need nothing here
   st.backdrop = v2Backdrop(biomeOf(p.dungeon));
+  // … and the air of the place: shafts of light through its openings, the glare of its fires, embers, smoke, dust
+  lastAmbient = stageV2Ambient(st, { dungeon: biomeOf(p.dungeon), seed: p.seed, light, lane: p.lane === true });
   return st;
 }

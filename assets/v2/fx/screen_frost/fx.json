@@ -1,0 +1,21 @@
+{
+  "id": "screen_frost",
+  "file": "sheet.png",
+  "frameW": 320,
+  "frameH": 180,
+  "anchorX": 160,
+  "anchorY": 90,
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "blend": "normal",
+  "emissive": false,
+  "space": "screen",
+  "replaces": [
+    "frostbite",
+    "grave_chill",
+    "rime_shard"
+  ],
+  "layout": "full-frame",
+  "scale": 2
+}

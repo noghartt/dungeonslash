@@ -1,0 +1,18 @@
+{
+  "id": "aura_blind",
+  "file": "sheet.png",
+  "frameW": 96,
+  "frameH": 116,
+  "anchorX": 48,
+  "anchorY": 58,
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "blend": "normal",
+  "emissive": false,
+  "space": "world",
+  "replaces": [
+    "blind"
+  ],
+  "pxPerUnit": 128
+}

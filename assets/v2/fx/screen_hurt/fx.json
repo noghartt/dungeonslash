@@ -1,0 +1,19 @@
+{
+  "id": "screen_hurt",
+  "file": "sheet.png",
+  "frameW": 320,
+  "frameH": 180,
+  "anchorX": 160,
+  "anchorY": 90,
+  "frames": 8,
+  "fps": 20,
+  "loop": false,
+  "blend": "normal",
+  "emissive": false,
+  "space": "screen",
+  "replaces": [
+    "screen:hurt"
+  ],
+  "layout": "full-frame",
+  "scale": 2
+}

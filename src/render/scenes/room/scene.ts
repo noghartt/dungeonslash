@@ -15,10 +15,10 @@ import type { GameState, RunEvent } from '../../../sim/types';
 import { PAL } from '../../pixel/palette';
 import type { Scene, SceneContext } from '../../stage';
 import { PRISTINE, enemyDistance, enemySprite } from '../fp/actors';
-import { applyMind, drawV2Screen, edgePulse, mindOf, mindSway, sceneLook } from '../fp/common';
+import { applyMind, drawV2Screen, edgePulse, mindOf, mindSway, sceneLook, v2ScreenRole } from '../fp/common';
 import { COMPOSE_MS, ROOM_HORIZON, gameFrame } from '../fp/frame';
 import { addHeroLight, drawHeroView, heroClip, heroLookOf, heroView, type HeroLook, type PlayingClip } from '../fp/hero';
-import { placeFog, placeKey, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
+import { placeAmbient, placeFog, placeKey, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
 
 const WALK_MS = 900;
 /** how far back (cells) the step into a room starts */
@@ -34,6 +34,14 @@ function roomKey(s: GameState): string | null {
   const r = s.run;
   if (!r?.room) return null;
   return `${r.id}|${r.depth}|${r.room.nodeId}`;
+}
+
+/** `window.__dsRoom` (tools, e2e). */
+export interface RoomDebug {
+  /** what the v2 ambience staged in the last composed frame (assets v2): light shafts, glares, sprites of the pack */
+  ambient(): { shafts: number; glares: number; sprites: number };
+  /** the clip the hero's hands play now (`raise_light` when the light is raised to look), or null */
+  hands(): string | null;
 }
 
 export class RoomScene implements Scene {
@@ -53,6 +61,8 @@ export class RoomScene implements Scene {
   paints = 0;
 
   enter(_ctx: SceneContext): void {
+    // `window.__dsRoom`: what tools need of the room beyond the DOM
+    if (typeof window !== 'undefined') (window as unknown as { __dsRoom?: RoomDebug }).__dsRoom = { ambient: () => placeAmbient(), hands: () => this.handsClip() };
     this.t = 0;
     this.lastCompose = Number.NEGATIVE_INFINITY;
     this.dirty = true;
@@ -71,6 +81,12 @@ export class RoomScene implements Scene {
     this.look = null;
     this.room = '';
   }
+
+  /** The clip the hands play now (tools). */
+  private handsClip(): string | null {
+    return this.handsAnim;
+  }
+  private handsAnim: string | null = null;
 
   private onRun(events: readonly RunEvent[]): void {
     for (const e of events) {
@@ -170,8 +186,10 @@ export class RoomScene implements Scene {
     if (mind) applyMind(buf, mind, light, t, { depth: frame.renderer.g.depth, horizon: st.camera.horizon ?? ROOM_HORIZON, still });
     // assets v2: the pack's screen-space sheets (border vignette, a blow taken, a heal)
     drawV2Screen(buf, { tMs: t, light, gore: settings.peek().gore, ...(s.hero ? { stress: s.hero.mind.stress, afflicted: !!s.hero.mind.affliction } : {}), hurt: Math.max(0, 1 - (t - this.hurtAt) / HURT_MS), heal: Math.max(0, 1 - (t - this.healAt) / HEAL_MS) });
-    if (hurt) edgePulse(buf, PAL.blood[3]!, 0.7 * (1 - (t - this.hurtAt) / HURT_MS), 0.88);
-    else if (t - this.healAt < HEAL_MS) edgePulse(buf, PAL.sick[3]!, 0.7 * (1 - (t - this.healAt) / HEAL_MS), 0.86);
+    // (assets v2: a `hurt` / `heal` sheet of the pack was drawn above in place of these pulses)
+    if (hurt) {
+      if (!v2ScreenRole('hurt', settings.peek().gore)) edgePulse(buf, PAL.blood[3]!, 0.7 * (1 - (t - this.hurtAt) / HURT_MS), 0.88);
+    } else if (t - this.healAt < HEAL_MS && !v2ScreenRole('heal', settings.peek().gore)) edgePulse(buf, PAL.sick[3]!, 0.7 * (1 - (t - this.healAt) / HEAL_MS), 0.86);
     frame.commit();
     this.paints += 1;
   }

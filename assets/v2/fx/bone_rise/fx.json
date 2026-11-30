@@ -1,0 +1,19 @@
+{
+  "id": "bone_rise",
+  "file": "sheet.png",
+  "frameW": 96,
+  "frameH": 128,
+  "anchorX": 48,
+  "anchorY": 118,
+  "frames": 12,
+  "fps": 15,
+  "loop": false,
+  "blend": "normal",
+  "emissive": false,
+  "space": "world",
+  "replaces": [
+    "bone_thrall"
+  ],
+  "pxPerUnit": 144,
+  "ground": true
+}

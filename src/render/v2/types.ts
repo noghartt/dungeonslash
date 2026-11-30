@@ -160,6 +160,17 @@ export interface V2FxDef {
    * setting off — the legacy effect's dry variant plays instead.
    */
   gore: boolean;
+  /**
+   * World space: the sheet STANDS ON THE FLOOR under the point it plays at (a seal in the floor plane, bones
+   * climbing out of it): its anchor is put at height 0 instead of at the struck part.
+   */
+  ground?: boolean;
+  /**
+   * Screen-space sheets only: the sheet is authored at 1/`scale` of the frame and drawn `scale`× nearest-neighbour
+   * (a 320×180 border with `"scale": 2` covers the 640×360 frame at a quarter of the memory). Integer 1..4;
+   * absent = 1.
+   */
+  scale?: number;
 }
 
 /** Everything found under `assets/v2`, parsed. */

@@ -14,7 +14,8 @@
   "replaces": [
     "blood_rain",
     "hemoplague",
-    "bite"
+    "bite",
+    "sanguine_lance"
   ],
   "pxPerUnit": 144,
   "gore": true

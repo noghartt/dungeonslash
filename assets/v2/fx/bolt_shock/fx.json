@@ -1,0 +1,18 @@
+{
+  "id": "bolt_shock",
+  "file": "sheet.png",
+  "frameW": 64,
+  "frameH": 64,
+  "anchorX": 32,
+  "anchorY": 32,
+  "frames": 8,
+  "fps": 16,
+  "loop": true,
+  "blend": "add",
+  "emissive": true,
+  "space": "world",
+  "replaces": [
+    "flight:storm_litany"
+  ],
+  "pxPerUnit": 160
+}

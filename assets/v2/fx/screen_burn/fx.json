@@ -1,0 +1,21 @@
+{
+  "id": "screen_burn",
+  "file": "sheet.png",
+  "frameW": 320,
+  "frameH": 180,
+  "anchorX": 160,
+  "anchorY": 90,
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "blend": "add",
+  "emissive": false,
+  "space": "screen",
+  "replaces": [
+    "burn",
+    "pyre",
+    "ember_volley"
+  ],
+  "layout": "full-frame",
+  "scale": 2
+}

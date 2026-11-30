@@ -13,5 +13,5 @@
   ],
   "recipe": "python scripts/assets/pack_fx.py",
   "seed": 890,
-  "cleanup": "Direct palette primitives, binary alpha, integer nearest 2x screen borders"
+  "cleanup": "Direct palette primitives, binary alpha, authored at 320x180 and drawn 2x by the runtime"
 }

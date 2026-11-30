@@ -1,0 +1,20 @@
+{
+  "id": "screen_blight",
+  "file": "sheet.png",
+  "frameW": 320,
+  "frameH": 180,
+  "anchorX": 160,
+  "anchorY": 90,
+  "frames": 12,
+  "fps": 12,
+  "loop": true,
+  "blend": "normal",
+  "emissive": false,
+  "space": "screen",
+  "replaces": [
+    "blight",
+    "miasma"
+  ],
+  "layout": "full-frame",
+  "scale": 2
+}

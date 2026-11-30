@@ -1,0 +1,17 @@
+{
+  "id": "death_brine",
+  "date": "2026-11-30",
+  "method": "the column dropping into a crown splash and widening rings",
+  "model": null,
+  "endpoint": null,
+  "requestId": null,
+  "prompt": null,
+  "costUsd": 0,
+  "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg",
+    "scripts/assets/palette-v2.hex"
+  ],
+  "recipe": "python scripts/assets/pack_fx.py",
+  "seed": 1382,
+  "cleanup": "Direct palette primitives, binary alpha, native 1x"
+}

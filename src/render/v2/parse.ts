@@ -340,6 +340,14 @@ export function parseFx(raw: unknown, dir: string, has: HasFile): Parsed<V2FxDef
     over: raw['over'] === true,
     gore: typeof raw['gore'] === 'boolean' ? raw['gore'] : /blood|gore/.test(id),
   };
+  if (raw['ground'] === true && space === 'world') def.ground = true;
+  // screen-space sheets may be authored small and drawn 2–4× (a border needs no more than the game's 2 px clusters)
+  const scale = raw['scale'];
+  if (scale !== undefined) {
+    if (space === 'screen' && typeof scale === 'number' && Number.isInteger(scale) && scale >= 1 && scale <= 4) {
+      if (scale > 1) def.scale = scale;
+    } else warnings.push(`scale ${JSON.stringify(scale)} ignored (an integer 1..4, screen-space sheets only)`);
+  }
   const emit = emitOf(dir, file, raw['emit'], has, warnings);
   if (emit) def.emit = emit;
   return { ok: true, value: def, warnings };

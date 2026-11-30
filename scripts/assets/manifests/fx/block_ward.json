@@ -1,0 +1,17 @@
+{
+  "id": "block_ward",
+  "date": "2026-11-30",
+  "method": "a heater shield in light with a ringing ripple",
+  "model": null,
+  "endpoint": null,
+  "requestId": null,
+  "prompt": null,
+  "costUsd": 0,
+  "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg",
+    "scripts/assets/palette-v2.hex"
+  ],
+  "recipe": "python scripts/assets/pack_fx.py",
+  "seed": 1289,
+  "cleanup": "Direct palette primitives, binary alpha, native 1x"
+}

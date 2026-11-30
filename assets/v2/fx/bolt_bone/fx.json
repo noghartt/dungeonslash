@@ -1,0 +1,19 @@
+{
+  "id": "bolt_bone",
+  "file": "sheet.png",
+  "frameW": 64,
+  "frameH": 64,
+  "anchorX": 32,
+  "anchorY": 32,
+  "frames": 8,
+  "fps": 16,
+  "loop": true,
+  "blend": "normal",
+  "emissive": true,
+  "space": "world",
+  "replaces": [
+    "flight:corpse_explosion",
+    "flight:bone_thrall"
+  ],
+  "pxPerUnit": 160
+}

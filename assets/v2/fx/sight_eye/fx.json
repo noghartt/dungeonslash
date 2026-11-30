@@ -1,0 +1,18 @@
+{
+  "id": "sight_eye",
+  "file": "sheet.png",
+  "frameW": 96,
+  "frameH": 96,
+  "anchorX": 48,
+  "anchorY": 48,
+  "frames": 10,
+  "fps": 15,
+  "loop": false,
+  "blend": "add",
+  "emissive": true,
+  "space": "world",
+  "replaces": [
+    "sight_beyond"
+  ],
+  "pxPerUnit": 144
+}

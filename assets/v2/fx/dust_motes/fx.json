@@ -1,0 +1,16 @@
+{
+  "id": "dust_motes",
+  "file": "sheet.png",
+  "frameW": 96,
+  "frameH": 96,
+  "anchorX": 48,
+  "anchorY": 48,
+  "frames": 16,
+  "fps": 8,
+  "loop": true,
+  "blend": "add",
+  "emissive": true,
+  "space": "world",
+  "replaces": [],
+  "pxPerUnit": 144
+}

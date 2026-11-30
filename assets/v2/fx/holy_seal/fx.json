@@ -1,0 +1,20 @@
+{
+  "id": "holy_seal",
+  "file": "sheet.png",
+  "frameW": 128,
+  "frameH": 96,
+  "anchorX": 64,
+  "anchorY": 80,
+  "frames": 12,
+  "fps": 15,
+  "loop": false,
+  "blend": "add",
+  "emissive": true,
+  "space": "world",
+  "replaces": [
+    "consecrate",
+    "sanctuary"
+  ],
+  "pxPerUnit": 144,
+  "ground": true
+}

@@ -1,0 +1,20 @@
+{
+  "id": "bolt_holy",
+  "file": "sheet.png",
+  "frameW": 64,
+  "frameH": 64,
+  "anchorX": 32,
+  "anchorY": 32,
+  "frames": 8,
+  "fps": 16,
+  "loop": true,
+  "blend": "add",
+  "emissive": true,
+  "space": "world",
+  "replaces": [
+    "flight:lux_benedicta",
+    "flight:consecrate",
+    "flight:sanctuary"
+  ],
+  "pxPerUnit": 160
+}

@@ -1,0 +1,17 @@
+{
+  "id": "screen_block",
+  "date": "2026-11-30",
+  "method": "ringing arcs and a flash low on the shield side",
+  "model": null,
+  "endpoint": null,
+  "requestId": null,
+  "prompt": null,
+  "costUsd": 0,
+  "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg",
+    "scripts/assets/palette-v2.hex"
+  ],
+  "recipe": "python scripts/assets/pack_fx.py",
+  "seed": 1499,
+  "cleanup": "Direct palette primitives, binary alpha, authored at 320x180 and drawn 2x by the runtime"
+}

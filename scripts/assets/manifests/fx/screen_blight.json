@@ -1,0 +1,17 @@
+{
+  "id": "screen_blight",
+  "date": "2026-11-30",
+  "method": "mould veins with blisters from the four corners",
+  "model": null,
+  "endpoint": null,
+  "requestId": null,
+  "prompt": null,
+  "costUsd": 0,
+  "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg",
+    "scripts/assets/palette-v2.hex"
+  ],
+  "recipe": "python scripts/assets/pack_fx.py",
+  "seed": 1610,
+  "cleanup": "Direct palette primitives, binary alpha, authored at 320x180 and drawn 2x by the runtime"
+}

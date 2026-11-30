@@ -1,10 +1,10 @@
 {
   "id": "low_hp",
   "file": "sheet.png",
-  "frameW": 640,
-  "frameH": 360,
-  "anchorX": 320,
-  "anchorY": 180,
+  "frameW": 320,
+  "frameH": 180,
+  "anchorX": 160,
+  "anchorY": 90,
   "frames": 12,
   "fps": 12,
   "loop": true,
@@ -12,8 +12,10 @@
   "emissive": false,
   "space": "screen",
   "replaces": [
-    "bleed"
+    "bleed",
+    "blood_pact"
   ],
   "layout": "full-frame",
+  "scale": 2,
   "gore": true
 }

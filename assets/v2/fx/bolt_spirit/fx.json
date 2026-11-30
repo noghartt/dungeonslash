@@ -1,0 +1,19 @@
+{
+  "id": "bolt_spirit",
+  "file": "sheet.png",
+  "frameW": 64,
+  "frameH": 64,
+  "anchorX": 32,
+  "anchorY": 32,
+  "frames": 8,
+  "fps": 16,
+  "loop": true,
+  "blend": "add",
+  "emissive": true,
+  "space": "world",
+  "replaces": [
+    "flight:rite_of_mending",
+    "flight:sight_beyond"
+  ],
+  "pxPerUnit": 160
+}

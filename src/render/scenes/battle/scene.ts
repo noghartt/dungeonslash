@@ -37,7 +37,7 @@ import { createHeroActor, heroLook } from '../../sprites';
 import type { ActorAnim, AnimTiming } from '../../sprites';
 import type { Scene, SceneContext } from '../../stage';
 import { enemyBlood, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemyPxPerUnit, enemySprite, partAnchor, type EnemyBody, type EnemyPose } from '../fp/actors';
-import { HERO_STATUS_AURAS, applyMind, artVersion, drawV2Screen, edgePulse, mindOf, mindSway, sceneLook, type MindMoment } from '../fp/common';
+import { HERO_STATUS_AURAS, applyMind, artVersion, drawV2Screen, edgePulse, mindOf, mindSway, sceneLook, v2ScreenRole, type MindMoment, type ViewRect } from '../fp/common';
 import { EffectLayer, SPELL_RELEASE_MS, blockEffect, deathEffect, dodgeEffect, healEffect, hitEffect, spellEffect, statusEffect, type EffectSpec, type World } from '../fp/effects';
 import { COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame } from '../fp/frame';
 import { addHeroLight, clipRuns, drawHeroView, heroAction, heroAnimClip, heroClip, heroLookOf, heroView, viewPoint, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
@@ -74,6 +74,9 @@ interface Tween {
   t: number;
   ms: number;
 }
+
+/** What a fight shows of the frame: between the top strip and the deck (assets v2: the borders are fitted to it). */
+const BATTLE_VIEW: ViewRect = { x: 0, y: STAGE.hudTop, w: GAME_W, h: STAGE.hudBottom - STAGE.hudTop };
 
 interface FpActor {
   id: CombatantId;
@@ -886,7 +889,7 @@ export class BattleScene implements Scene, Stage {
         // nothing is left to lie there: the figure comes apart out of its own pixels instead of fading
         if (a && c && !c.corpse && a.vanish <= 0) {
           const feet = this.camPoint(a);
-          this.effect({ id: deathEffect(c.tags), at: { x: feet.x, y: feet.y, z: 0 }, subject: this.spriteOf(a, c, 'hit') });
+          this.effect({ id: deathEffect(c.tags), at: { x: feet.x, y: feet.y, z: 0 }, subject: this.spriteOf(a, c, 'hit'), tags: c.tags });
           this.actors.delete(a.id);
         }
         break;
@@ -1065,7 +1068,7 @@ export class BattleScene implements Scene, Stage {
 
     if (hero) drawHeroView(buf, hero, meter, sway);
     // what the hero's own body bears shows at the edges of the view and near the hands
-    this.effects.drawScreen(buf, this.t, me && me.alive ? (me.statuses.map((x) => x.status) as StatusId[]).filter((x) => HERO_STATUS_AURAS.has(x)) : []);
+    this.effects.drawScreen(buf, this.t, this.debugStatus ? [this.debugStatus as StatusId] : me && me.alive ? (me.statuses.map((x) => x.status) as StatusId[]).filter((x) => HERO_STATUS_AURAS.has(x)) : [], BATTLE_VIEW);
     // the mind and the dark, over the world and the hands, under the HUD's marker and numbers
     if (mind) applyMind(buf, mind, meter, this.t, { depth: frame.renderer.g.depth, horizon: st.camera.horizon ?? GAME_HORIZON, still });
     // assets v2: the pack's screen-space sheets (border vignette, low HP, Death's Door, a blow taken), under the HUD
@@ -1077,11 +1080,14 @@ export class BattleScene implements Scene, Stage {
       gore: this.goreLevel,
       hurt: Math.max(0, 1 - (this.t - this.hurtAt) / HURT_MS),
       heal: Math.max(0, 1 - (this.t - this.healAt) / 500),
+      view: BATTLE_VIEW,
     });
     this.marker(buf, st);
     this.numbers(buf);
-    if (this.t - this.hurtAt < HURT_MS) edgePulse(buf, PAL.blood[3]!, 0.7 * (1 - (this.t - this.hurtAt) / HURT_MS), 0.88);
-    else if (this.t - this.healAt < 500) edgePulse(buf, PAL.sick[3]!, 0.7 * (1 - (this.t - this.healAt) / 500), 0.86);
+    // (assets v2: a `hurt` / `heal` sheet of the pack was drawn above in place of these pulses)
+    if (this.t - this.hurtAt < HURT_MS) {
+      if (!v2ScreenRole('hurt', this.goreLevel)) edgePulse(buf, PAL.blood[3]!, 0.7 * (1 - (this.t - this.hurtAt) / HURT_MS), 0.88);
+    } else if (this.t - this.healAt < 500 && !v2ScreenRole('heal', this.goreLevel)) edgePulse(buf, PAL.sick[3]!, 0.7 * (1 - (this.t - this.healAt) / 500), 0.86);
     if (this.heroFled > 0) edgePulse(buf, PAL.stone[0]!, 1.2 * this.heroFled, 1 - this.heroFled);
     const t5 = performance.now();
     frame.commit();
@@ -1113,6 +1119,7 @@ export class BattleScene implements Scene, Stage {
         }
       }
     }
+    for (const d of this.debugAuras) this.effects.keepAura(d.key, d.id as never, d.at, d.rank);
     this.effects.endAuras();
   }
 
@@ -1192,6 +1199,56 @@ export class BattleScene implements Scene, Stage {
     return { anim: clip.anim, ms: clip.ms, impactMs: clip.impactMs, hold: clip.hold === true };
   }
 
+  /**
+   * Play an effect of the fx layer as the fight would (tools: stills of every effect under either art set). `on`:
+   * the battle rank it lands on (default the nearest enemy), or `'hero'` for the hero's own view (screen space).
+   * `spell`: the whole sequence of that spell from the hero's hand. `agoMs`: as if begun that long ago. Returns
+   * whether there was a place to play it. The fight is not touched.
+   */
+  playFx(o: { id: string; on?: number | 'hero'; spell?: string; tags?: readonly string[]; agoMs?: number; aura?: boolean; status?: boolean }): boolean {
+    const view = this.view;
+    const ago = Math.max(0, o.agoMs ?? 0);
+    this.dirty = true;
+    if (o.on === 'hero') {
+      if (o.status) this.debugStatus = o.id;
+      else this.effects.screen(o.id as never, this.t - ago);
+      return true;
+    }
+    const foes = [...this.actors.values()].filter((a) => !a.dead && a.side === 'enemy').sort((p, q) => p.rank - q.rank);
+    const a = foes.find((f) => f.rank === o.on) ?? foes[0];
+    const at = a && view ? this.partPoint(view, a.id) : null;
+    if (!a || !at || !view) return false;
+    const c = findCombatant(view, a.id);
+    const feet = this.camPoint(a);
+    if (o.spell) {
+      const fx = spellEffect(o.spell as never);
+      const from = this.handPoint();
+      if (!from) return false;
+      this.effects.add({ id: fx.impact, spell: o.spell as never, at, from, t0: this.clock - ago });
+    } else if (o.aura) {
+      this.debugAuras.push({ key: `debug:${a.id}:${o.id}`, id: o.id, at: { x: feet.x, y: feet.y, z: at.height * 0.55 }, rank: a.rank });
+    } else if (o.id === 'death' || o.id === 'dodge') {
+      this.effects.add({ id: o.id as never, at: { x: feet.x, y: feet.y, z: 0 }, ...(c ? { subject: this.spriteOf(a, c, o.id === 'death' ? 'hit' : 'idle') } : {}), ...(o.tags ? { tags: o.tags } : c ? { tags: c.tags } : {}), t0: this.clock - ago });
+    } else this.effects.add({ id: o.id as never, at, t0: this.clock - ago });
+    return true;
+  }
+  /** auras kept alive by `playFx({ aura: true })`, a status the hero is shown to bear by `{ on: 'hero', status: true }` (tools) */
+  private debugAuras: { key: string; id: string; at: World; rank: number }[] = [];
+  private debugStatus: string | null = null;
+
+  /** What the fx layer drew in the last composed frame: by sheets of the pack, by the procedural layer (tools). */
+  fxDrawn(): { v2: number; legacy: number; carriers: number; screenV2: number; screenLegacy: number } {
+    return { ...this.effects.drawn };
+  }
+
+  /** Forget everything `playFx` started (tools). */
+  clearFx(): void {
+    this.effects.clear();
+    this.debugAuras = [];
+    this.debugStatus = null;
+    this.dirty = true;
+  }
+
   /** The billboards on the stage (debug hook). */
   cast(): { id: string; defId?: string; rank: number; dist: number; lane: number; pose: string; dead: boolean; vanish: number }[] {
     return [...this.actors.values()].map((a) => ({ id: a.id, ...(a.defId ? { defId: a.defId } : {}), rank: a.rank, dist: Math.round(a.dist * 100) / 100, lane: Math.round(a.lane * 100) / 100, pose: a.pose, dead: a.dead, vanish: Math.round(a.vanish) }));
@@ -1245,6 +1302,12 @@ export interface BattleDebug {
   actors(): { id: string; defId?: string; rank: number; dist: number; lane: number; pose: string; dead: boolean; vanish: number }[];
   /** play a clip of the hero's hands by view animation id, begun `agoMs` ago (stills of a clip at a moment) */
   playHero(anim: string, agoMs?: number): { anim: string; ms: number; impactMs: number; hold: boolean } | null;
+  /** play an effect of the fx layer on a rank (or `'hero'`: the hero's own view), a spell's whole sequence, an aura (tools) */
+  playFx(o: { id: string; on?: number | 'hero'; spell?: string; tags?: readonly string[]; agoMs?: number; aura?: boolean; status?: boolean }): boolean;
+  /** forget everything `playFx` started */
+  clearFx(): void;
+  /** what the fx layer drew in the last composed frame: effects by sheets of the pack / by the procedural layer */
+  fxDrawn(): { v2: number; legacy: number; carriers: number; screenV2: number; screenLegacy: number };
 }
 
 function installDebug(scene: BattleScene): void {
@@ -1266,6 +1329,9 @@ function installDebug(scene: BattleScene): void {
     bench: (frames) => scene.bench(frames),
     actors: () => scene.cast(),
     playHero: (anim, agoMs) => scene.playHero(anim, agoMs),
+    playFx: (o) => scene.playFx(o),
+    clearFx: () => scene.clearFx(),
+    fxDrawn: () => scene.fxDrawn(),
   };
   (window as unknown as { __dsBattle?: BattleDebug }).__dsBattle = hook;
 }

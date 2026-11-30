@@ -1,0 +1,17 @@
+{
+  "id": "bolt_occult",
+  "date": "2026-11-30",
+  "method": "a slit-pupilled orb ringed by ward fragments",
+  "model": null,
+  "endpoint": null,
+  "requestId": null,
+  "prompt": null,
+  "costUsd": 0,
+  "refs": [
+    "docs/assets-v2/style-anchor-ossuary.jpg",
+    "scripts/assets/palette-v2.hex"
+  ],
+  "recipe": "python scripts/assets/pack_fx.py",
+  "seed": 1419,
+  "cleanup": "Direct palette primitives, binary alpha, native 1x"
+}

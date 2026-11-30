@@ -1,0 +1,18 @@
+{
+  "id": "death_bones",
+  "file": "sheet.png",
+  "frameW": 112,
+  "frameH": 144,
+  "anchorX": 56,
+  "anchorY": 138,
+  "frames": 12,
+  "fps": 15,
+  "loop": false,
+  "blend": "normal",
+  "emissive": false,
+  "space": "world",
+  "replaces": [
+    "death:undead"
+  ],
+  "pxPerUnit": 144
+}

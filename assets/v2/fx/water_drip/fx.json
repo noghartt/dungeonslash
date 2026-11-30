@@ -1,0 +1,17 @@
+{
+  "id": "water_drip",
+  "file": "sheet.png",
+  "frameW": 48,
+  "frameH": 128,
+  "anchorX": 24,
+  "anchorY": 122,
+  "frames": 16,
+  "fps": 12,
+  "loop": true,
+  "blend": "add",
+  "emissive": true,
+  "space": "world",
+  "replaces": [],
+  "pxPerUnit": 144,
+  "ground": true
+}

@@ -1,0 +1,21 @@
+{
+  "id": "screen_heal",
+  "file": "sheet.png",
+  "frameW": 320,
+  "frameH": 180,
+  "anchorX": 160,
+  "anchorY": 90,
+  "frames": 10,
+  "fps": 15,
+  "loop": false,
+  "blend": "add",
+  "emissive": false,
+  "space": "screen",
+  "replaces": [
+    "heal",
+    "rite_of_mending",
+    "screen:heal"
+  ],
+  "layout": "full-frame",
+  "scale": 2
+}

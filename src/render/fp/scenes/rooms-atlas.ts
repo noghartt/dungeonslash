@@ -337,8 +337,11 @@ export function stagePlace(b: PlaceBiome, r: RoomType, light: number, tMs: numbe
     if (r === 'boss') st.lights.push({ x: x + 0.76, y, z: 0.66, radius: 1.8, color: LIGHT.candle, intensity: 2.1 });
   }
   const rayY = y + 0.32;
-  if (grated(b, r, variant))
-    st.put((p) => lightShaft(p, h, -0.67, cat ? 'blood' : 'moon'), end + 0.12, rayY, 0, { emissive: true, alpha: 0.44 });
+  if (grated(b, r, variant)) {
+    const billboard = st.put((p) => lightShaft(p, h, -0.67, cat ? 'blood' : 'moon'), end + 0.12, rayY, 0, { emissive: true, alpha: 0.44 });
+    // assets v2 (ADR 0036): say what this sprite stands for, so the painted set can show real light instead
+    st.shafts.push({ billboard, x: end + 0.12, y: rayY, top: h, lean: -0.67, tint: cat ? 'blood' : 'moon' });
+  }
   st.lights.push({
     x: end - 0.9,
     y: rayY,

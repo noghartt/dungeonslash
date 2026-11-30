@@ -1,0 +1,19 @@
+{
+  "id": "screen_block",
+  "file": "sheet.png",
+  "frameW": 320,
+  "frameH": 180,
+  "anchorX": 160,
+  "anchorY": 90,
+  "frames": 8,
+  "fps": 15,
+  "loop": false,
+  "blend": "add",
+  "emissive": false,
+  "space": "screen",
+  "replaces": [
+    "block"
+  ],
+  "layout": "full-frame",
+  "scale": 2
+}

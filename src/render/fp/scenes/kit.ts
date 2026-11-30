@@ -101,6 +101,23 @@ export interface FixtureOptions {
   flipX?: boolean;
 }
 
+/**
+ * assets v2 (ADR 0036): a fire burning on the stage this frame — where its flame is, what kind it is and how well it
+ * burns. The v2 ambience (scenes/fp/v2-ambient.ts: embers, smoke, the glare round a flame) is placed from these.
+ */
+export interface StageFire {
+  x: number;
+  y: number;
+  /** height of the flame's base */
+  z: number;
+  kind: FireKind;
+  /** 0..1 */
+  level: number;
+  seed: number;
+  /** the fx layer's own flame billboard on this wick (absent: the flame is painted in a v2 prop's sheet) */
+  flame?: FpBillboard;
+}
+
 export interface StageEnemy extends SceneEnemy {
   x: number;
   y: number;
@@ -139,6 +156,13 @@ export class Stage {
    * light and the emissive halos, before the relight. The hook for god rays, auras and light shafts: push here.
    */
   readonly passes: FpPass[] = [];
+  /** assets v2: every fire that burns on the stage this frame (see `StageFire`) */
+  readonly fires: StageFire[] = [];
+  /**
+   * assets v2: billboards that stand for a SHAFT OF LIGHT in the procedural art (a dithered sprite under a grate).
+   * A place that puts one says so here; the v2 ambience replaces them with real light (a light pass).
+   */
+  readonly shafts: { billboard: FpBillboard; x: number; y: number; top: number; lean: number; tint: string }[] = [];
   /** assets v2: the painted vista behind the place's openings (fp/core `FpScene.backdrop`); none by default */
   backdrop: PixelBuffer | undefined;
   readonly band: FpLightBand;
@@ -216,8 +240,11 @@ export class Stage {
     const fixture = o.fixture !== false;
     if (level <= 0) return;
     const ppu = this.ppu(x, y);
-    this.sprites.push({ sprite: fireSprite(kind, this.tMs, ppu, { seed, fixture, level, pot: o.pot }), x, y, z });
+    const flame: FpBillboard = { sprite: fireSprite(kind, this.tMs, ppu, { seed, fixture, level, pot: o.pot }), x, y, z };
+    this.sprites.push(flame);
     const [, up] = fixture ? fireFlameOffset(kind, ppu, { fixture: true, pot: o.pot }) : [0, 0];
+    // (a fire with its fixture painted in one sprite keeps that sprite: only a bare flame can be swapped)
+    this.fires.push({ x, y, z: z + up, kind, level, seed, ...(fixture ? {} : { flame }) });
     if (!o.noLight) {
       const l = fireLight(kind, x, y, z + up, { tMs: this.tMs, seed, level }) as FpLightEx;
       const lit: FpLightEx = { ...l, radius: l.radius * (o.reach ?? 1), intensity: (l.intensity ?? 1) * (o.power ?? 1), color: o.color ?? l.color, falloff: kind === 'candle' ? 1.5 : 1.7 };
@@ -257,7 +284,9 @@ export class Stage {
       const kind: FireKind = isTorch ? 'torch' : 'candle';
       // a candle flame no taller than the painter made it (the fx candle is a fat 0.08-unit flame)
       const scale = isTorch ? 1 : Math.max(0.5, Math.min(1, wk.h / 0.075));
-      this.sprites.push({ sprite: fireSprite(kind, this.tMs + i * 173, ppu, { seed: seed * 7 + i, fixture: false, level }), x: p.x, y: p.y, z: z + wk.up, scale });
+      const flame: FpBillboard = { sprite: fireSprite(kind, this.tMs + i * 173, ppu, { seed: seed * 7 + i, fixture: false, level }), x: p.x, y: p.y, z: z + wk.up, scale };
+      this.sprites.push(flame);
+      this.fires.push({ x: p.x, y: p.y, z: z + wk.up, kind, level, seed: seed * 7 + i, flame });
       if (isTorch) {
         torch = wk;
         torchLevel = level;
@@ -300,6 +329,8 @@ export class Stage {
     v2.lights.forEach((l, i) => {
       const level = o.level ?? (l.kind === 'torch' ? sconceLevel(this.band) : candleLevel(this.band, (o.index ?? 0) + i, o.guttering === true && i === 0));
       if (level <= 0) return;
+      const at = this.shift(x, y, o.flipX ? -l.x : l.x, 0.004);
+      this.fires.push({ x: at.x, y: at.y, z: z + l.y, kind: l.kind === 'ember' ? 'brazier' : l.kind, level, seed: seed * 7 + i });
       lit += level;
       sumR += o.flipX ? -l.x : l.x;
       top = Math.max(top, l.y);

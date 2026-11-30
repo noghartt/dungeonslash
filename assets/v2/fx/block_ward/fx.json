@@ -1,0 +1,19 @@
+{
+  "id": "block_ward",
+  "file": "sheet.png",
+  "frameW": 96,
+  "frameH": 96,
+  "anchorX": 48,
+  "anchorY": 48,
+  "frames": 7,
+  "fps": 15,
+  "loop": false,
+  "blend": "add",
+  "emissive": true,
+  "space": "world",
+  "replaces": [
+    "block",
+    "guard"
+  ],
+  "pxPerUnit": 144
+}
