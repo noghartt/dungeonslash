@@ -220,6 +220,33 @@ export function celDepth(buf: PixelBuffer): { depth: Uint8Array; max: number } {
   return d;
 }
 
+const placements = new WeakMap<PixelBuffer, Map<string, { xs: Int32Array; ys: Int32Array }>>();
+
+/** The first destination column / row of each source column / row of a screen cel, cached per cel and geometry. */
+function sheetPlacement(cel: { buf: PixelBuffer; ox: number; oy: number }, sc: number, W: number, H: number, full: boolean, r: ViewRect | undefined): { xs: Int32Array; ys: Int32Array } {
+  const { w, h } = cel.buf;
+  const key = `${sc}|${W}|${H}|${full ? 1 : 0}|${r ? `${r.x},${r.y},${r.w},${r.h}` : '-'}|${cel.ox},${cel.oy}`;
+  let byKey = placements.get(cel.buf);
+  if (!byKey) placements.set(cel.buf, (byKey = new Map()));
+  let hit = byKey.get(key);
+  if (hit) return hit;
+  const xs = new Int32Array(w);
+  const ys = new Int32Array(h);
+  if (full && r) {
+    for (let x = 0; x < w; x++) xs[x] = x * 2 < w ? r.x + x * sc : r.x + r.w - (w - x) * sc;
+    for (let y = 0; y < h; y++) ys[y] = y * 2 < h ? r.y + y * sc : r.y + r.h - (h - y) * sc;
+  } else {
+    const x0 = full ? 0 : Math.round(r ? r.x + r.w / 2 : W / 2) - cel.ox * sc;
+    const y0 = full ? 0 : Math.round(r ? r.y + r.h / 2 : H / 2) - cel.oy * sc;
+    for (let x = 0; x < w; x++) xs[x] = x0 + x * sc;
+    for (let y = 0; y < h; y++) ys[y] = y0 + y * sc;
+  }
+  // (a view rect that moves every frame would grow this: keep the last few geometries per cel)
+  if (byKey.size >= 4) byKey.delete(byKey.keys().next().value!);
+  byKey.set(key, (hit = { xs, ys }));
+  return hit;
+}
+
 /**
  * One cel of a screen-space v2 effect sheet over a finished frame: a sheet the size of the frame (at its `scale`)
  * lies on it — fitted to `o.rect` when the view is smaller than the frame — a smaller one is centred by its
@@ -242,18 +269,8 @@ export function drawV2Sheet(frame: PixelBuffer, def: V2FxDef, tMs: number, stren
   const H = frame.h;
   const full = w * sc === W && h * sc === H;
   const r = o.rect;
-  // where each source column / row lands (its first destination pixel)
-  const xs = new Int32Array(w);
-  const ys = new Int32Array(h);
-  if (full && r) {
-    for (let x = 0; x < w; x++) xs[x] = x * 2 < w ? r.x + x * sc : r.x + r.w - (w - x) * sc;
-    for (let y = 0; y < h; y++) ys[y] = y * 2 < h ? r.y + y * sc : r.y + r.h - (h - y) * sc;
-  } else {
-    const x0 = full ? 0 : Math.round(r ? r.x + r.w / 2 : W / 2) - cel.ox * sc;
-    const y0 = full ? 0 : Math.round(r ? r.y + r.h / 2 : H / 2) - cel.oy * sc;
-    for (let x = 0; x < w; x++) xs[x] = x0 + x * sc;
-    for (let y = 0; y < h; y++) ys[y] = y0 + y * sc;
-  }
+  // where each source column / row lands (its first destination pixel): made once per cel and view geometry
+  const { xs, ys } = sheetPlacement(cel, sc, W, H, full, r);
   // the rows / columns the fitted halves may write (a half never crosses the other side of the rect)
   const clipX0 = r ? Math.max(0, r.x) : 0;
   const clipX1 = r ? Math.min(W, r.x + r.w) : W;

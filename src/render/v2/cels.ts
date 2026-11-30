@@ -242,6 +242,7 @@ export function v2ActorCel(id: string, asked: V2Rank, clip: string, frame: numbe
     if (mask && mask.w === img.w && mask.h === img.h) {
       const codes = new Uint8Array(box.w * box.h);
       let any = false;
+      let bits = 0;
       const x0 = frame * sheet.cellW + box.x;
       const y0 = row.row * sheet.cellH + box.y;
       for (let y = 0; y < box.h; y++) {
@@ -251,11 +252,15 @@ export function v2ActorCel(id: string, asked: V2Rank, clip: string, frame: numbe
           const code = PART_CODE_OF_COLOR.get(m & 0xffffff);
           if (code !== undefined) {
             codes[y * box.w + x] = code;
+            bits |= partBit(code);
             any = true;
           }
         }
       }
-      if (any) celParts.set(buf, codes);
+      if (any) {
+        celParts.set(buf, codes);
+        partBits.set(codes, bits);
+      }
     }
     return out;
   });
@@ -272,6 +277,29 @@ const PART_CODE_OF_COLOR = new Map<number, number>(
   }),
 );
 const celParts = new WeakMap<PixelBuffer, Uint8Array>();
+/** Which part codes a cel's map holds, one bit per code (set when the map is made; read once for a cropped one). */
+const partBits = new WeakMap<Uint8Array, number>();
+const partBit = (code: number): number => (code > 0 && code <= 31 ? 1 << (code - 1) : 0);
+
+/**
+ * The part codes present in a cel's part map as bits (`1 << (code − 1)`): asked for every severed part of every
+ * composed frame, so it is computed once per map, never by scanning it again.
+ */
+export function v2PartBits(parts: Uint8Array): number {
+  let bits = partBits.get(parts);
+  if (bits === undefined) {
+    bits = 0;
+    for (let i = 0; i < parts.length; i++) bits |= partBit(parts[i]!);
+    partBits.set(parts, bits);
+  }
+  return bits;
+}
+
+/** Does a part map hold any pixel of this code? (Constant time after its first question.) */
+export function v2HasPart(parts: Uint8Array, code: number): boolean {
+  if (code > 31) for (let i = 0; i < parts.length; i++) if (parts[i] === code) return true;
+  return (v2PartBits(parts) & partBit(code)) !== 0;
+}
 
 /** The code a sim body part has in a cel's part map (0: the legend has no such part — the trunk, a core). */
 export function v2PartCode(part: string): number {
@@ -360,7 +388,7 @@ export function v2ActorSprite(id: string, rank: V2Rank, f: V2PoseFrame): FpSprit
       // the body-part mask goes with the pixels (it is keyed by the buffer): a severed limb stays severed as the
       // body sinks
       const parts = celParts.get(cel.buf);
-      if (parts) celParts.set(out.buf, parts.subarray(0, cel.buf.w * keep));
+      if (parts) celParts.set(out.buf, parts.subarray(0, cel.buf.w * keep)); // (its part bits are read once, v2PartBits)
     }
     if (lights.length > 0) out.lights = lights;
     return out;

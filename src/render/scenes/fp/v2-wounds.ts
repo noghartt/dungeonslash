@@ -12,6 +12,7 @@ import type { GoreLevel } from '../../../data/ids';
 import { PixelBuffer } from '../../pixel/buffer';
 import { PAL } from '../../pixel/palette';
 import type { FpSprite } from '../../fp/types';
+import { v2HasPart } from '../../v2/cels';
 
 export interface WoundMark {
   /** where on the standing figure, world units from the feet (+ right on screen, + up) */
@@ -155,8 +156,8 @@ const BONE = PAL.bone[5]!;
 /** Does the cel have any pixel of one of these parts? (A pose that hides a limb has nothing to cut.) */
 export function hasPart(parts: Uint8Array | undefined, code: number): boolean {
   if (!parts || code <= 0) return false;
-  for (let i = 0; i < parts.length; i++) if (parts[i] === code) return true;
-  return false;
+  // (per-map bits made once, cels.ts: this is asked for every severed part on every composed frame)
+  return v2HasPart(parts, code);
 }
 
 /**

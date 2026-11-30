@@ -292,18 +292,25 @@ export const V2_GLARE_MAX_PX = 56;
  * behind it, the vault above — in two or three stepped rings: the eye's own bloom, which is what makes a light
  * source read as one in a dark frame. What stands in front of the flame is not lifted.
  */
-export function glarePass(glares: readonly V2Glare[]): V2LightPass {
-  // where each band ends, as a share of the disc's radius squared, per Bayer threshold (no root per pixel)
+/**
+ * Where each glare band ends, as a share of the disc's radius squared, per Bayer threshold (no root per pixel):
+ * band k is reached where v^1.5 · BANDS + t · edge/16 + bias ≥ k, v = 1 − dist / r. Constant: made once.
+ */
+const GLARE_RINGS: Readonly<Float32Array> = (() => {
   const rings = new Float32Array(16 * V2_PASS_BANDS);
   for (let t = 0; t < 16; t++) {
     for (let k = 1; k <= V2_PASS_BANDS; k++) {
-      // band k is reached where v^1.5 · BANDS + t · edge/16 + bias ≥ k, v = 1 − dist / r
       const need = (k - (t * V2_PASS_EDGE) / 16 - (0.5 - V2_PASS_EDGE / 2)) / V2_PASS_BANDS;
       const v = need <= 0 ? 0 : need >= 1 ? 2 : Math.pow(need, 2 / 3);
       const reach = Math.max(0, 1 - v);
       rings[t * V2_PASS_BANDS + k - 1] = reach * reach;
     }
   }
+  return rings;
+})();
+
+export function glarePass(glares: readonly V2Glare[]): V2LightPass {
+  const rings = GLARE_RINGS;
   return (g, rgb, view, tMs) => {
     const W = g.w;
     const H = g.h;
