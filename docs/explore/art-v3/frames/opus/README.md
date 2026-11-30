@@ -34,6 +34,8 @@ per-frame palette proposal was needed). Each PNG has a nearest-neighbour `@2x`. 
   point lights with falloff + a directional key whose visibility is tested against "sky holes" (the broken vault,
   a clerestory lancet, a doorway), **ray-marched shafts**, distance fog toward a backlit haze colour, **mirror
   water** (a second trace with ripple-perturbed reflected rays).
+* `mesh.py` — flat-shaded 3-D blocks (boxes, gabled/lean-to roofs, pyramids, prisms) projected with the
+  painter's algorithm, for architecture seen from afar (frame 01's cathedral).
 * `figs.py` — painted figures in figure space (units of height): parts as polygons / capsules / ellipsoids, lit as
   volumes by a key, a rim toward the far light, cloth folds as a warped stripe field, per-rank fog, contact shadow.
 
@@ -49,7 +51,7 @@ centroid of the brightest 2 % (the focal light). Every pixel of every frame is a
 
 | # | median L\* | % < L\* 4 | % < L\* 10 | p95 | top / bottom | edge / centre | bands | colours | iso dark % | bright 2 % at |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 01 | 15.2 | 1.6 | 26.8 | 44.1 | 2.88 | 0.63 | 27 / 45 / 21 / 7 / 0 | 42 | 2.7 | (409, 91) moon |
+| 01 | 15.2 | 0.5 | 11.1 | 54.9 | 2.00 | 0.61 | 11 / 62 / 16 / 10 / 0 | 45 | 0.8 | (393, 106) moon |
 | 02 | 16.8 | 0.0 | 5.3 | 50.6 | 1.25 | 0.60 | 5 / 70 / 17 / 2 / 5 | 42 | 2.8 | (274, 164) window + aisle |
 | 03 | 15.1 | 0.7 | 22.3 | 40.0 | 0.98 | 1.49 | 22 / 49 / 19 / 9 / 2 | 60 | 1.4 | (204, 205) lantern |
 | 04 | 15.2 | 12.1 | 36.6 | 37.7 | 1.97 | 0.70 | 37 / 34 / 24 / 4 / 1 | 68 | 0.7 | (257, 115) rose window |
@@ -63,15 +65,26 @@ far light. Frames 05 and 06 fail v3 #5's speckle limit (the dithered fog and the
 ## Per frame
 
 ### 01 — Arrival vista: the gibbet road (refs 06, 13, 02, 04)
-Value plan: lit sky with the moon on the right third, the cathedral as a backlit dark-violet silhouette on a
-faceted crag, a thin lit fog stratum, Gravenhold's roofs (scattered houses sorted back to front, gable + lit roof
-plane + gold windows), the road as the pale leading line to the gate with a 13-px lantern-bearer, the gibbet and a
-dead tree as repoussoir, darkest heath at the bottom. Sky = moon-glow field + five cloud bands of warped fbm, lit
-where the density falls toward the moon (4 stepped light bands, cool moonlit tops away from the glow) — the
-coral/slate interleave of ref 06 on our palette (`blood` + `night`/`stone`), complementary to a slate land.
-**Falls short:** the foreground heath is still a low-interest dark carpet (ref 02's rocks and grass have much more
-built structure); the crag reads as a low mound rather than a cliff; the cathedral body is a clean elevation
-(spires and pinnacles read, the stone does not); the cloud bands are a little stripy where they leave the glow.
+Value plan: a calm lit sky with the blood moon right of centre, the Crimson Cathedral as a backlit mass on a
+faceted crag, Gravenhold's roofs (scattered houses sorted back to front, gable + lit roof plane + gold windows),
+the road as the pale leading line with a 20-px lantern-bearer in a warm pool, the gibbet and a dead tree as
+repoussoir, the near heath lifted to night.2–3 with readable clusters. **Second pass (coordinator feedback):**
+* the cathedral is now built in 3-D (`mesh.py`: flat-shaded boxes, gabled and lean-to roofs, pyramids, an
+  octagonal apse; painter's algorithm) — twin west towers with setbacks and corner pinnacles, nave roof ridge,
+  aisles with lean-to roofs, seven buttresses with pinnacles and flyers, a transept with pinnacled gables, a
+  crossing tower with an octagonal spire, choir and chevet — shaded by face (west front dark, flank mid, roofs
+  lighter), a 1-px warm rim toward the moon and a cold one on the left tops, a few lit red/gold lancets and two
+  roses; the crag under it is faceted with tall cliff cells and warm clusters on the faces turned to the moon;
+* the sky is calm (a dithered gradient, the hue step violet→blood dithered through cross-ramp pairs) with **two
+  cloud masses** — a heavy bank across the top whose lumpy underside is lit coral (with a hot rim) over the moon,
+  and a flat-based cumulus on the right lit on its top — instead of streaks everywhere;
+* the bottom half is lifted (bottom-half share under L\* 10: 43 % → 17 %, bottom-third mean L\* 8.2 → 11.8):
+  grass in tufts (fans of blades from one root, dark, tips caught by the moon, warm near the road), stones with a
+  lit top rim, the road's crown catching the moon, a warm pool round the lantern-bearer and his shadow running
+  toward us.
+**Falls short:** the crag's top is hidden by the cathedral so the "hill" reads as a dark mound, not a cliff; the
+top cloud bank is a little flat (a lid) away from the moon; the moon's maria are blotchy; the village carpet is
+uniform in scale.
 
 ### 02 — Great hall: the sunken nave (refs 10, 14, 13)
 Ray-cast nave 8 × 30 cells, clustered piers, pointed arcades onto lit aisles, triforium and clerestory openings, a
