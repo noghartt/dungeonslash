@@ -1,0 +1,139 @@
+{
+ "id": "flagellant_zealot",
+ "class": "actor",
+ "heightUnits": 1.0,
+ "date": "2026-11-30",
+ "worker": "enemies-cathedral",
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still; Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py; idle and hit rows made in code from the still where the pack says \"synth\".",
+ "still": {
+  "file": "still.png",
+  "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/skeleton_soldier/still.png (slice sprite)"
+  ],
+  "takes": [
+   "flagellant_zealot_a.png (chosen)",
+   "flagellant_zealot_b.png"
+  ],
+  "raw": "local/assets-v2/enemies-cathedral/stills/flagellant_zealot/",
+  "cdn_url": "https://v3b.fal.media/files/b/0ab49034/U9DuN54XCKGLBMGPBhVOS_still.png",
+  "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) for every image. Save each final PNG in THIS working directory with the exact filename given. Do not edit or create any other files.\n\nAttached:\n- style-anchor-ossuary.jpg is our own game's style anchor (a first-person battle frame in another dungeon of the same game). Use it for STYLE ONLY (pixel scale and cluster style, restrained grim palette, mood). Do not copy its composition, background, characters or lighting darkness.\n- slice-sprite.png is one of our own finished enemy sprites of the same game on green (a skeleton soldier). Match its pixel-art rendering, pixel size, outline, level of detail, value range and the framing on the green square (centred, feet near the bottom, generous margins). Do not copy its character.\n\nThis enemy belongs to the CRIMSON CATHEDRAL, a desecrated gothic cathedral: crimson velvet and cloth, old gold and brass, tallow wax and candle drips, incense smoke, stained glass; sacred and profane, grim and macabre, not gory.\n\nMake TWO different takes of the same asset (vary the design details and pose slightly, same framing and style): save them as flagellant_zealot_a.png and flagellant_zealot_b.png.\n\nASSET: a full-body FLAGELLANT ZEALOT enemy, a penitent of the cathedral's procession. HIS HEAD IS INSIDE A BRONZE CHURCH BELL WORN AS A HELM: an old, heavy, dark tarnished-bronze bell (brown-gold bronze, dull, with dark patina streaks in brown and slate, no green) lowered over the head down to the collarbones, its rim resting on the shoulders, its crown on top with the iron hanging loop; two narrow eye slits cut in the front of the bell, the dark inside showing only two small pale eyes; a crown of black thorny briar wound round the bell's waist; a short frayed bell rope knotted to the loop. (NOT a pointed hood, NOT a cone hat: a real round-shouldered church bell.) An emaciated bare torso and arms of pale grey-ochre skin, ribs showing, crossed with many thin, old, healed welt scars (pale and dark red lines, no open wounds); heavy rusted iron chains wrapped twice round his waist with a big iron padlock hanging at the front, over a ragged knee-length kilt of dirty sackcloth with dark red stains; knees and shins wrapped in stained cloth strips, a barbed iron band (cilice) round one thigh, bare feet. In his right hand (the viewer's left) a SCOURGE hanging at his side: a short leather-wrapped grip with five knotted leather thongs tipped with small iron hooks; his left hand (the viewer's right) clutches a string of wooden prayer beads. Chunky readable silhouette: the big bell head (wider than the shoulders' half-width), the thin body, the scourge clearly separated from the legs.\n\nFRAMING (important, the image is the first frame of an animation): square 1024x1024. The figure is centred horizontally and fills only about 62-66% of the image height, its feet about 7% above the bottom edge; leave a generous empty green margin above the head (room for a raised weapon) and on both sides (room for a fall to the floor). Straight front view facing the viewer, camera at chest height, no perspective tilt, planted stance, the weapon or hands clearly separated from the body.\n\nPIXEL SCALE: drawn on a coarse grid of art pixels (each art pixel about 3 screen pixels square, the figure about 215-225 art pixels tall), upscaled nearest-neighbour: crisp square pixels of ONE size, hand-placed clusters, a 1-pixel dark outline around the silhouette, no anti-aliasing, no blur, no gradients.\n\nVALUES (important): this is an in-world sprite the game engine lights itself, so draw it ALBEDO-LIKE: evenly readable form light in mid values (not sunk in darkness, no deep black shadows over the body), a soft warm candle-gold key light from the upper front-left and a thin cold violet rim light on the right edge. GRIM, not storybook: muted, desaturated, dirty colours (the crimson is a deep, dusty, old-blood crimson, the gold is tarnished old gold); grime, wax, soot, rust and dark red stains; no cheerful saturated colours, no clean shapes. Grim not gore: no fresh blood, no open wounds, no guts.\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\nNOTE: the VALUES section above overrides the \"very dark value plan\" of the shared style paragraph (that one is written for full scenes; this is a sprite the engine lights).\n",
+  "usd": 0
+ },
+ "clips": {
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d41-3610-77d3-b80b-02bc1e109992",
+   "date": "2026-11-30T13:19:38",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49034/U9DuN54XCKGLBMGPBhVOS_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The bell-helmed flagellant lashes the viewer, who stands right in front of him. Anticipation: he raises the scourge high above his bell helm with his right arm, the knotted thongs hanging behind him, and holds for a moment. Strike: very fast, he whips the scourge down and forward at the camera, the thongs lashing across in front of his body. Recovery: he slowly lowers the scourge back to his side into his starting pose. He keeps facing the viewer and does not turn sideways. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49041/UNdaRe92GcqpmHHtdNFVM_MTIdcuz8.mp4",
+   "seed": 2095392241,
+   "raw": "local/assets-v2/enemies-cathedral/flagellant_zealot/clips/attack/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d41-7ddf-77f3-bcfd-186a5d625ed0",
+   "date": "2026-11-30T13:19:56",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49034/U9DuN54XCKGLBMGPBhVOS_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The bell-helmed flagellant dies: first he jerks back sharply as if struck by a heavy blow (the bell helm and shoulders snapping back, arms flinching out); then he staggers, drops to his knees and topples sideways onto the floor, the heavy bell helm hitting the ground, and lies still, sprawled on the floor. It ends lying still on the floor. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49041/loNk8_MoCZq-xbxUunTTc_yyGsODIb.mp4",
+   "seed": 860296244,
+   "raw": "local/assets-v2/enemies-cathedral/flagellant_zealot/clips/dying/video.mp4",
+   "params": {
+    "audio": false
+   }
+  }
+ },
+ "repairs": [],
+ "usd_total": 0.3,
+ "pack": {
+  "root": "local/assets-v2/enemies-cathedral/flagellant_zealot",
+  "canvas": 1024,
+  "still": "still.png",
+  "footY": 951,
+  "anchorX": 512,
+  "headY": 298,
+  "headBox": [
+   420,
+   296,
+   604,
+   500
+  ],
+  "palette": {
+   "size": 32
+  },
+  "clips": {
+   "idle": {
+    "synth": "breath",
+    "frames": 8,
+    "fps": 6,
+    "loop": true,
+    "amp": 3,
+    "pivot": 0.5,
+    "sway": 1,
+    "ramp": 0.15
+   },
+   "attack": {
+    "frames": "clips/attack/frames",
+    "pick": [
+     0,
+     15,
+     20,
+     24,
+     36,
+     46,
+     48,
+     50,
+     51,
+     56,
+     62,
+     75
+    ],
+    "fps": 10,
+    "impactFrame": 8,
+    "align": "hold"
+   },
+   "hit": {
+    "synth": "flinch",
+    "frames": 4,
+    "fps": 10,
+    "lean": 0.04,
+    "squash": 0.025,
+    "flash": "f5efda"
+   },
+   "dying": {
+    "frames": "clips/dying/frames",
+    "ground": 0,
+    "pick": [
+     0,
+     9,
+     30,
+     36,
+     39,
+     42,
+     48,
+     54,
+     58,
+     60,
+     62,
+     66,
+     72,
+     87
+    ],
+    "fps": 10,
+    "align": "hold"
+   }
+  }
+ }
+}

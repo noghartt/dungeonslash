@@ -1,0 +1,58 @@
+{
+ "id": "flagellant_zealot",
+ "heightUnits": 1.0,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "cellW": 294,
+   "cellH": 340,
+   "anchorX": 147,
+   "anchorY": 313
+  },
+  "2": {
+   "file": "r2.png",
+   "cellW": 178,
+   "cellH": 205,
+   "anchorX": 89,
+   "anchorY": 188
+  },
+  "3": {
+   "file": "r3.png",
+   "cellW": 128,
+   "cellH": 147,
+   "anchorX": 64,
+   "anchorY": 135
+  },
+  "4": {
+   "file": "r4.png",
+   "cellW": 98,
+   "cellH": 115,
+   "anchorX": 49,
+   "anchorY": 105
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 12,
+   "fps": 10,
+   "impactFrame": 8
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 14,
+   "fps": 10
+  }
+ }
+}

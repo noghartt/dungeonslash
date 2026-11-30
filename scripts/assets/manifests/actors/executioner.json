@@ -1,0 +1,144 @@
+{
+ "id": "executioner",
+ "class": "actor",
+ "heightUnits": 1.0,
+ "date": "2026-11-30",
+ "worker": "enemies-cathedral",
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still; Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py; idle and hit rows made in code from the still where the pack says \"synth\".",
+ "still": {
+  "file": "still.png",
+  "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/skeleton_soldier/still.png (slice sprite)"
+  ],
+  "takes": [
+   "executioner_a.png (chosen)",
+   "executioner_b.png"
+  ],
+  "raw": "local/assets-v2/enemies-cathedral/stills/executioner/",
+  "cdn_url": "https://v3b.fal.media/files/b/0ab49034/M4dadIbkXKhkF7619ROZR_still.png",
+  "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) for every image. Save each final PNG in THIS working directory with the exact filename given. Do not edit or create any other files.\n\nAttached:\n- style-anchor-ossuary.jpg is our own game's style anchor (a first-person battle frame in another dungeon of the same game). Use it for STYLE ONLY (pixel scale and cluster style, restrained grim palette, mood). Do not copy its composition, background, characters or lighting darkness.\n- slice-sprite.png is one of our own finished enemy sprites of the same game on green (a skeleton soldier). Match its pixel-art rendering, pixel size, outline, level of detail, value range and the framing on the green square (centred, feet near the bottom, generous margins). Do not copy its character.\n\nThis enemy belongs to the CRIMSON CATHEDRAL, a desecrated gothic cathedral: crimson velvet and cloth, old gold and brass, tallow wax and candle drips, incense smoke, stained glass; sacred and profane, grim and macabre, not gory.\n\nMake TWO different takes of the same asset (vary the design details and pose slightly, same framing and style): save them as executioner_a.png and executioner_b.png.\n\nASSET: a full-body EXECUTIONER enemy, the cathedral's headsman (an elite enemy): a huge, heavy-set man with shoulders twice as wide as his head-height, thick arms and a big belly. A black leather HOOD with two eye holes covering the head, its cape-like mantle over the shoulders; a bare ruddy chest and belly with black hair, crossed by a leather bandolier; a long dark leather BUTCHER'S APRON with dark red-brown stains down to the shins; heavy black boots; leather bracers. In his right hand (the viewer's left) a big HEADSMAN'S AXE held upright at his side resting on the floor by his foot: a long dark wooden haft wrapped with leather and a broad, bearded iron blade, its edge dark-stained; from his left hand (the viewer's right) hangs a heavy rusted CHAIN with a big iron hook at its end trailing on the floor. Planted wide stance. Chunky readable silhouette: the hood, the broad shoulders, the axe and the chain clearly separated from the body.\n\nFRAMING (important, the image is the first frame of an animation): square 1024x1024. The figure is centred horizontally and fills only about 62-66% of the image height, its feet about 7% above the bottom edge; leave a generous empty green margin above the head (room for a raised weapon) and on both sides (room for a fall to the floor). Straight front view facing the viewer, camera at chest height, no perspective tilt, planted stance, the weapon or hands clearly separated from the body.\n\nPIXEL SCALE: drawn on a coarse grid of art pixels (each art pixel about 3 screen pixels square, the figure about 225-235 art pixels tall), upscaled nearest-neighbour: crisp square pixels of ONE size, hand-placed clusters, a 1-pixel dark outline around the silhouette, no anti-aliasing, no blur, no gradients.\n\nVALUES (important): this is an in-world sprite the game engine lights itself, so draw it ALBEDO-LIKE: evenly readable form light in mid values (not sunk in darkness, no deep black shadows over the body), a soft warm candle-gold key light from the upper front-left and a thin cold violet rim light on the right edge. GRIM, not storybook: muted, desaturated, dirty colours (the crimson is a deep, dusty, old-blood crimson, the gold is tarnished old gold); grime, wax, soot, rust and dark red stains; no cheerful saturated colours, no clean shapes. Grim not gore: no fresh blood, no open wounds, no guts.\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\nNOTE: the VALUES section above overrides the \"very dark value plan\" of the shared style paragraph (that one is written for full scenes; this is a sprite the engine lights).\n",
+  "usd": 0
+ },
+ "clips": {
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d41-8a10-7342-b8bf-eed263345b58",
+   "date": "2026-11-30T13:20:00",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49034/M4dadIbkXKhkF7619ROZR_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The huge hooded executioner chops at the viewer, who stands right in front of him. Anticipation: he grips the axe haft with both hands and heaves the big axe up high over his hooded head, the chain swinging from his left wrist, and holds it there for a moment. Strike: very fast, he swings the axe straight down in front of him toward the camera, the blade ending low near the floor in front of his feet. Recovery: he slowly lifts the axe back to his side into his starting pose. He keeps facing the viewer and does not turn sideways. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49041/qRdJCFknywdAJgv0SDbKa_mlwxrKWx.mp4",
+   "seed": 1070263551,
+   "raw": "local/assets-v2/enemies-cathedral/executioner/clips/attack/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d41-915c-72f0-8da8-df106aaeeb7f",
+   "date": "2026-11-30T13:20:01",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49034/M4dadIbkXKhkF7619ROZR_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The huge hooded executioner dies: first he jerks back sharply as if struck by a heavy blow (hood and broad shoulders snapping back, the arms flinching); then the axe falls from his hand, he drops heavily to his knees and topples sideways onto the floor and lies still. It ends lying still on the floor. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49046/Z1X8wFkYQNX76gEd9hzcY_bE4w6IBz.mp4",
+   "seed": 1100605429,
+   "raw": "local/assets-v2/enemies-cathedral/executioner/clips/dying/video.mp4",
+   "params": {
+    "audio": false
+   }
+  }
+ },
+ "repairs": [],
+ "usd_total": 0.3,
+ "pack": {
+  "root": "local/assets-v2/enemies-cathedral/executioner",
+  "canvas": 1024,
+  "still": "still.png",
+  "footY": 950,
+  "anchorX": 540,
+  "headY": 324,
+  "headBox": [
+   455,
+   318,
+   625,
+   470
+  ],
+  "palette": {
+   "size": 32
+  },
+  "grade": {
+   "sat": 0.8,
+   "dL": -0.02
+  },
+  "clips": {
+   "idle": {
+    "synth": "breath",
+    "frames": 8,
+    "fps": 6,
+    "loop": true,
+    "amp": 2,
+    "pivot": 0.5,
+    "sway": 1,
+    "ramp": 0.15
+   },
+   "attack": {
+    "frames": "clips/attack/frames",
+    "pick": [
+     0,
+     9,
+     15,
+     21,
+     24,
+     33,
+     42,
+     45,
+     51,
+     57,
+     63,
+     69,
+     78,
+     87
+    ],
+    "fps": 10,
+    "impactFrame": 7,
+    "align": "hold"
+   },
+   "hit": {
+    "synth": "flinch",
+    "frames": 4,
+    "fps": 10,
+    "lean": 0.035,
+    "squash": 0.02,
+    "flash": "f5efda"
+   },
+   "dying": {
+    "frames": "clips/dying/frames",
+    "ground": 0,
+    "pick": [
+     0,
+     9,
+     27,
+     36,
+     42,
+     51,
+     57,
+     60,
+     63,
+     66,
+     69,
+     75,
+     87
+    ],
+    "fps": 10,
+    "align": "hold"
+   }
+  }
+ }
+}
