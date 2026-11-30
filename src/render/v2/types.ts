@@ -20,6 +20,12 @@ export interface V2Clip {
   impactFrame?: number;
   /** a one-shot whose last frame stays until the next clip (a view model's `raise_light`) */
   hold?: boolean;
+  /**
+   * view models: the frames of the row painted for the OTHER hand and flipped (the right bare hand from the left
+   * one; `"mirrored": true` = every frame, or a list of frame indices): their key light is on the wrong side, and
+   * the runtime turns it (scenes/fp/v2-view-art `relightMirrored`)
+   */
+  mirrored?: readonly number[];
 }
 
 /** A glow carried by a sprite, in world units from its anchor (+ right on screen, + up). */

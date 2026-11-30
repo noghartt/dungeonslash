@@ -9,11 +9,11 @@
   "offsetX": 0,
   "offsetY": 0,
   "clips": {
-    "idle": {"row": 0, "frames": 4, "fps": 2, "loop": true},
-    "punch": {"row": 1, "frames": 6, "fps": 12, "impactFrame": 2},
-    "throw": {"row": 2, "frames": 8, "fps": 10, "impactFrame": 3},
-    "throw_knife": {"row": 3, "frames": 8, "fps": 10, "impactFrame": 3},
-    "walk": {"row": 4, "frames": 4, "fps": 5, "loop": true}
+    "idle": {"row": 0, "frames": 4, "fps": 2, "loop": true, "mirrored": true},
+    "punch": {"row": 1, "frames": 6, "fps": 12, "impactFrame": 2, "mirrored": true},
+    "throw": {"row": 2, "frames": 8, "fps": 10, "impactFrame": 3, "mirrored": [0, 6, 7]},
+    "throw_knife": {"row": 3, "frames": 8, "fps": 10, "impactFrame": 3, "mirrored": [0, 6, 7]},
+    "walk": {"row": 4, "frames": 4, "fps": 5, "loop": true, "mirrored": true}
   },
   "deckLift": false
 }

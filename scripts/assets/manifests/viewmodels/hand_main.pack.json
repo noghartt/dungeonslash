@@ -32,7 +32,8 @@
     "hand_main__bomb.png",
     "hand_main__knives.png",
     "hand_main__release.png"
-   ]
+   ],
+   "mirrored": true
   },
   "punch": {
    "seq": [
@@ -91,7 +92,8 @@
     "hand_main__bomb.png",
     "hand_main__knives.png",
     "hand_main__release.png"
-   ]
+   ],
+   "mirrored": true
   },
   "throw": {
    "seq": [
@@ -153,6 +155,11 @@
     "hand_main__bomb.png",
     "hand_main__knives.png",
     "hand_main__release.png"
+   ],
+   "mirrored": [
+    0,
+    6,
+    7
    ]
   },
   "throw_knife": {
@@ -215,6 +222,11 @@
     "hand_main__bomb.png",
     "hand_main__knives.png",
     "hand_main__release.png"
+   ],
+   "mirrored": [
+    0,
+    6,
+    7
    ]
   },
   "walk": {
@@ -250,7 +262,8 @@
     ]
    },
    "fps": 5,
-   "loop": true
+   "loop": true,
+   "mirrored": true
   }
  },
  "emissive": {
