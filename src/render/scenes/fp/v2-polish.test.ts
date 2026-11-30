@@ -6,14 +6,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { PixelBuffer } from '../../pixel/buffer';
 import { PAL, isOnPalette } from '../../pixel/palette';
-import { FpRenderer } from '../../fp/core';
+import { FpRenderer, buildFpMap, fpAnimatedTiles } from '../../fp/core';
 import { FP_GLOW } from '../../fp/core/gbuffer';
 import { Stage } from '../../fp/scenes/kit';
 import { FP_FOCAL } from '../../fp/types';
-import { v2ActorCel, v2CelParts, v2PartCode } from '../../v2/cels';
+import { v2ActorCel, v2CelParts, v2PartCode, v2Texture } from '../../v2/cels';
 import { glarePass, projectView, shaftPass, type V2Shaft } from '../../v2/lighting';
 import { buildPack } from '../../v2/pack';
-import { provideV2Images, setArtSet, setV2Pack } from '../../v2/store';
+import { provideV2Images, setArtSet, setV2Pack, v2Status } from '../../v2/store';
 import { V2_PART_COLORS } from '../../v2/types';
 import { clearFixture } from '../../v2/__fixtures__/pack';
 import { PRISTINE, enemyGib, enemySprite, type EnemyBody } from './actors';
@@ -427,6 +427,91 @@ describe('limb loss on a painted actor (body-part masks)', () => {
     expect(partGib(cel, parts, 0, 0, { gore: 'full', blood: 'undead' })).toBeNull();
     expect(severParts(cel, parts, [], { gore: 'full', blood: 'undead' })).toBe(cel);
     expect(severParts(cel, parts, [v2PartCode('armR')], { gore: 'full', blood: 'undead' })).toBe(cel);
+  });
+});
+
+describe('animated textures of the pack (env.json `frames`)', () => {
+  /** A dungeon pack with one animated floor (3 frames in a row), one animated wall with a flame mask, one still. */
+  function install(waterW = 64 * 3): void {
+    const water = new PixelBuffer(waterW, 64);
+    for (let k = 0; k * 64 < waterW; k++) water.fillRect(k * 64, 0, 64, 64, PAL.teal[2 + k]!);
+    const niche = new PixelBuffer(64 * 2, 64).clear(PAL.stone[5]!);
+    const emit = new PixelBuffer(64 * 2, 64);
+    // the flame: at (30, 10) on frame 0, one texel to the right on frame 1
+    for (const [k, x] of [[0, 30], [1, 31]] as const) {
+      niche.fillRect(k * 64 + x, 10, 2, 3, PAL.ember[2]!);
+      emit.fillRect(k * 64 + x, 10, 2, 3, 0xffffffff);
+    }
+    const env = {
+      dungeon: 'drowned_abbey',
+      textures: {
+        flooded_flags: { file: 'water/flooded_flags.png', frames: 3, fps: 6 },
+        skull_niche: { file: 'tex/skull_niche.png', emit: 'tex/skull_niche.emit.png', frames: 2, fps: 4 },
+        tidal_ashlar: { file: 'tex/tidal_ashlar.png' },
+      },
+      props: {},
+    };
+    const files = ['water/flooded_flags.png', 'tex/skull_niche.png', 'tex/skull_niche.emit.png', 'tex/tidal_ashlar.png'];
+    setV2Pack(buildPack({ '/assets/v2/env/drowned_abbey/env.json': env }, Object.fromEntries(files.map((f) => [`/assets/v2/env/drowned_abbey/${f}`, 'u']))));
+    provideV2Images([
+      ['env/drowned_abbey/water/flooded_flags.png', water],
+      ['env/drowned_abbey/tex/skull_niche.png', niche],
+      ['env/drowned_abbey/tex/skull_niche.emit.png', emit],
+      ['env/drowned_abbey/tex/tidal_ashlar.png', new PixelBuffer(64, 64).clear(PAL.stone[4]!)],
+    ]);
+  }
+
+  it('every frame of the sheet is cut, with its own emissive mask; frame 0 is the still', () => {
+    install();
+    const water = v2Texture('drowned_abbey', 'flooded_flags', true)!;
+    expect([water.buf.w, water.buf.h]).toEqual([64, 64]);
+    expect(water.frames?.length).toBe(3);
+    expect(water.fps).toBe(6);
+    expect(water.frames![0]!.buf).toBe(water.buf);
+    expect(water.frames!.map((f) => f.buf.get(5, 5))).toEqual([PAL.teal[2], PAL.teal[3], PAL.teal[4]]);
+    expect(water.authored).toBe(true);
+    // no emissive pixel: no halo asked for
+    expect(water.glow).toBeUndefined();
+    const niche = v2Texture('drowned_abbey', 'skull_niche')!;
+    expect(niche.frames?.length).toBe(2);
+    expect(niche.fps).toBe(4);
+    expect(niche.glow).toBe(true);
+    expect([niche.frames![0]!.emissive![10 * 64 + 30], niche.frames![0]!.emissive![10 * 64 + 32]]).toEqual([1, 0]);
+    expect([niche.frames![1]!.emissive![10 * 64 + 30], niche.frames![1]!.emissive![10 * 64 + 32]]).toEqual([0, 1]);
+    // a still stays a still
+    expect(v2Texture('drowned_abbey', 'tidal_ashlar')!.frames).toBeUndefined();
+    setArtSet('legacy');
+    expect(v2Texture('drowned_abbey', 'flooded_flags', true)).toBeUndefined();
+  });
+
+  it('the map plays them by the scene\'s time, each at its own fps, and the frame is on the palette', () => {
+    install();
+    const water = v2Texture('drowned_abbey', 'flooded_flags', true)!;
+    const niche = v2Texture('drowned_abbey', 'skull_niche')!;
+    const wall = v2Texture('drowned_abbey', 'tidal_ashlar')!;
+    const map = buildFpMap({ rows: ['#####', '#...N', '#####'], legend: { '#': { wall }, N: { wall: niche } }, floor: water, ceiling: wall, wallHeight: 1 });
+    const R = new FpRenderer(160, 90);
+    // (the gaze tipped down: at this frame size the floor before the end wall lies below a level horizon's last row)
+    const shot = (tMs: number): PixelBuffer => R.render({ map, camera: { x: 1.5, y: 1.5, angle: 0, horizon: 0 }, sprites: [], lights: [], ambient: [1, 1, 1], fog: { start: 1e8, end: 2e8, max: 0, floor: 0 }, tMs, unlit: true }).frame.clone();
+    const floor = 86 * 160 + 80;
+    // 6 fps: a new frame of water every 167 ms, wrapping after three
+    expect([0, 170, 340, 510].map((t) => shot(t).data[floor])).toEqual([PAL.teal[2], PAL.teal[3], PAL.teal[4], PAL.teal[2]]);
+    expect(fpAnimatedTiles(map).map((t) => [t.id, t.frames])).toEqual([['v2_drowned_abbey_flooded_flags', 3], ['v2_drowned_abbey_skull_niche', 2]]);
+    // the niche's flame moves at 4 fps: still on its first frame at 170 ms, on its second at 260 ms
+    const frameOf = (tMs: number): number => (shot(tMs), fpAnimatedTiles(map).find((t) => t.id.endsWith('skull_niche'))!.frame);
+    expect([0, 170, 260, 510].map(frameOf)).toEqual([0, 0, 1, 0]);
+    const lit = R.render({ map, camera: { x: 1.5, y: 1.5, angle: 0, horizon: 45 }, sprites: [], lights: [], ambient: [0.3, 0.3, 0.34], fog: { start: 1e8, end: 2e8, max: 0, floor: 0 }, tMs: 260 }).frame;
+    for (let k = 0; k < lit.data.length; k += 5) expect(isOnPalette(lit.data[k]!)).toBe(true);
+    // the painted flame throws its halo (the renderer marked glowing texels this frame)
+    expect(R.g.glowY1).toBeGreaterThanOrEqual(R.g.glowY0);
+  });
+
+  it('a sheet that is not `frames` tiles wide is no texture at all (legacy stone), and says why', () => {
+    install(64 * 3 - 10);
+    expect(v2Texture('drowned_abbey', 'flooded_flags', true)).toBeUndefined();
+    expect(v2Status().problems.some((p) => p.includes('flooded_flags'))).toBe(true);
+    // the other tiles of the dungeon are untouched by it
+    expect(v2Texture('drowned_abbey', 'skull_niche')?.frames?.length).toBe(2);
   });
 });
 

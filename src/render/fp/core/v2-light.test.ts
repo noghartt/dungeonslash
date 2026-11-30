@@ -13,8 +13,7 @@ import { FP_ACTOR, FP_BAKED_MASK, FP_BAKED_SHIFT, FP_GLOW } from './gbuffer';
 import { GLOW_RADIUS } from './glow';
 import { FpRenderer, type FpBillboard, type FpPass, type FpScene } from './index';
 import { buildFpMap, compileFpMap, textureFrame } from './map';
-import { aisle } from '../env/pavements';
-import { laidOver } from '../scenes/rooms-atlas';
+import { aisle, laidOver } from '../env/pavements';
 
 const flat = (id: string, c: number): FpTexture => ({ id, buf: new PixelBuffer(TEX, TEX).clear(c) });
 const map = buildFpMap({ rows: ['##########', '#........#', '#........#', '#........#', '##########'], legend: { '#': { wall: flat('w', PAL.stone[6]!) } }, floor: flat('f', PAL.stone[4]!), ceiling: flat('c', PAL.stone[3]!) });
@@ -287,7 +286,8 @@ describe('an animated floor keeps moving under an aisle', () => {
     const planks = new PixelBuffer(TEX, TEX);
     planks.fillRect(0, 16, TEX, 32, PAL.rust[3]!);
     const top: FpTexture = { id: 'boards', buf: planks, authored: true };
-    const laid = laidOver(top, flood);
+    const laid = laidOver(top, flood)!;
+    expect(laidOver(undefined, flood)).toBeUndefined();
     expect(laid).not.toBe(top);
     expect(laid.frames?.length).toBe(3);
     expect(laid.fps).toBe(6);
@@ -303,7 +303,7 @@ describe('an animated floor keeps moving under an aisle', () => {
     expect(laidOver(solid, flood)).toBe(solid);
     // an animated tile over a still floor plays its own frames over it
     const drip: FpTexture = { ...top, frames: [{ buf: planks }, { buf: planks.clone().fillRect(0, 0, 4, 4, PAL.frost[1]!) }], fps: 4 };
-    const over = laidOver(drip, solid);
+    const over = laidOver(drip, solid)!;
     expect(over.frames?.length).toBe(2);
     expect(over.frames![1]!.buf.get(1, 1)).toBe(PAL.frost[1]);
     expect(over.frames![0]!.buf.get(1, 1)).toBe(PAL.stone[5]);

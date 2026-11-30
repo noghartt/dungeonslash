@@ -8,10 +8,10 @@ import { PAL } from '../../pixel/palette';
 import { hash3 } from '../../pixel/prng';
 import { FACING, FOG, buildFpMap, type FpCamera, type FpLightEx, type FpMap } from '../core';
 import { aged, moonGrate } from '../env/weathering';
-import { aisle } from '../env/pavements';
+import { aisle, laidOver } from '../env/pavements';
 import { fitting, type Fitting } from './rooms-furnishings';
 import { abbeyTextures } from '../env/abbey';
-import { TEX, type FpDecals, type FpTexture } from '../types';
+import { TEX, type FpDecals } from '../types';
 import { cathedralTex, ossuaryTex } from './assets';
 import { lightShaft } from './dressing';
 import { Stage } from './kit';
@@ -51,41 +51,6 @@ const aisleId: Partial<Record<RoomType, string>> = {
   trap: 'aisle_trap', rest: 'aisle_walkboard', merchant: 'aisle_walkboard',
   boss: 'aisle_inlay', shrine: 'aisle_inlay', elite: 'aisle_inlay', exit: 'aisle_steps',
 };
-/**
- * assets v2 (ADR 0036): a painted floor tile laid over the floor under it. A tile without clear texels is itself
- * (it covers the floor); one WITH them (planks over water, a grating) shows the floor through its gaps — every
- * frame of an animated floor, so the water keeps moving between the boards. The tile's own frames, if it has
- * any, play over a still floor.
- */
-export function laidOver(top: FpTexture, under: FpTexture): FpTexture {
-  const n = top.buf.w * top.buf.h;
-  let clear = false;
-  for (let i = 0; i < n && !clear; i++) clear = top.buf.data[i]! >>> 24 === 0;
-  if (!clear || under.buf.w !== top.buf.w || under.buf.h !== top.buf.h) return top;
-  const lay = (t: { buf: PixelBuffer; emissive?: Uint8Array }, u: { buf: PixelBuffer; emissive?: Uint8Array }): { buf: PixelBuffer; emissive?: Uint8Array } => {
-    const buf = u.buf.clone();
-    let em: Uint8Array | undefined;
-    for (let i = 0; i < n; i++) {
-      const c = t.buf.data[i]!;
-      const over = c >>> 24 !== 0;
-      if (over) buf.data[i] = c;
-      if (over ? t.emissive?.[i] : u.emissive?.[i]) (em ??= new Uint8Array(n))[i] = 1;
-    }
-    return em ? { buf, emissive: em } : { buf };
-  };
-  const whole = (f: { buf: PixelBuffer }): boolean => f.buf.w === top.buf.w && f.buf.h === top.buf.h;
-  const moving = under.frames && under.frames.length > 1 && under.frames.every(whole) ? under : top.frames && top.frames.length > 1 && top.frames.every(whole) ? top : undefined;
-  const still = lay(top, under);
-  const out: FpTexture = { id: `${top.id}:over:${under.id}`, buf: still.buf, authored: true };
-  if (still.emissive) out.emissive = still.emissive;
-  if (moving) {
-    out.frames = [still, ...moving.frames!.slice(1).map((f) => (moving === under ? lay(top, f) : lay(f, under)))];
-    if (moving.fps !== undefined) out.fps = moving.fps;
-  }
-  if (top.glow || under.glow) out.glow = true;
-  return out;
-}
-
 function placeMap(b: PlaceBiome, r: RoomType, w: number, variant: number) {
   const key = `${b}:${r}:${w}:${variant}`,
     old = maps.get(key);
@@ -127,9 +92,8 @@ function placeMap(b: PlaceBiome, r: RoomType, w: number, variant: number) {
     ceiling = aged(oss ? o.ceiling : cat ? c.ceiling : a.cistern_vault, 2);
   const path = cat && ['boss', 'shrine', 'combat', 'elite'].includes(r) ? aged(c.channel, 1) : floor;
   const id = aisleId[r];
-  // a painted aisle tile with clear texels is laid OVER the floor (an animated floor keeps moving in its gaps)
-  const painted = id ? v2Texture(b, id, true) : undefined;
-  const pavement = (painted && laidOver(painted, path)) || (path.authored && !id ? path : aisle(path, r));
+  // (assets v2: a painted aisle tile with clear texels is laid OVER the floor — fp/env/pavements `laidOver`)
+  const pavement = laidOver(id && v2Texture(b, id, true), path) || (path.authored && !id ? path : aisle(path, r));
   const map = buildFpMap({
     rows,
     legend: {
