@@ -107,6 +107,11 @@ describe('v2 pack JSON (docs/ASSETS_V2.md §2)', () => {
     expect(main.ok && main.value.corner).toBe('bottom-right');
     expect(parseViewModel({ ...VIEW_JSON, clips: { slash: { row: 0, frames: 2 } } }, dir, has)).toMatchObject({ ok: false, reason: 'needs the clip "idle"' });
     expect(parseViewModel(VIEW_JSON, dir, files())).toMatchObject({ ok: false });
+    // a model composed with the deck over its sleeves is not lifted in a fight; a light may follow the flame
+    expect(r.ok && 'deckLift' in r.value).toBe(false);
+    const decked = parseViewModel({ ...VIEW_JSON, deckLift: false, lights: [{ x: 30, y: 20, color: '#ffb35c', track: { raise_light: [[30, 20], [31, 12], 'x', [33]], idle: 'no' } }] }, dir, has);
+    expect(decked.ok && decked.value.deckLift).toBe(false);
+    expect(decked.ok && decked.value.lights[0]!.track).toEqual({ raise_light: [[30, 20], [31, 12]] });
   });
 
   it('fx.json: replaces, blend, space, and blood that the gore setting can switch off', () => {

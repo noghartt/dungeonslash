@@ -240,12 +240,33 @@ export function parseViewModel(raw: unknown, dir: string, has: HasFile): Parsed<
     const y = num(l['y']);
     const color = hexLight(l['color']);
     if (x === undefined || y === undefined || !color) continue;
-    lights.push({ x, y, color, radius: Math.max(0.2, Math.min(8, num(l['radius']) ?? 3)), flicker: Math.max(0, Math.min(1, num(l['flicker']) ?? 0)) });
+    const light: V2ViewLight = { x, y, color, radius: Math.max(0.2, Math.min(8, num(l['radius']) ?? 3)), flicker: Math.max(0, Math.min(1, num(l['flicker']) ?? 0)) };
+    const track = parseTrack(l['track']);
+    if (track) light.track = track;
+    lights.push(light);
   }
   const def: V2ViewModelDef = { id: str(raw['id']) ?? dir.split('/').pop()!, hand, corner, file: path, frameW, frameH, offsetX: Math.round(num(raw['offsetX']) ?? 0), offsetY: Math.round(num(raw['offsetY']) ?? 0), clips, lights };
+  if (raw['deckLift'] === false) def.deckLift = false;
   const emit = emitOf(dir, file, raw['emit'], has, warnings);
   if (emit) def.emit = emit;
   return { ok: true, value: def, warnings };
+}
+
+/** `{ clip: [[x, y], ...] }`: a light's point per frame of a clip; bad points and empty clips are dropped. */
+function parseTrack(raw: unknown): Record<string, [number, number][]> | undefined {
+  if (!isObj(raw)) return undefined;
+  const out: Record<string, [number, number][]> = {};
+  for (const [clip, pts] of Object.entries(raw)) {
+    if (!Array.isArray(pts)) continue;
+    const ok: [number, number][] = [];
+    for (const p of pts) {
+      const x = Array.isArray(p) ? num(p[0]) : undefined;
+      const y = Array.isArray(p) ? num(p[1]) : undefined;
+      if (x !== undefined && y !== undefined) ok.push([x, y]);
+    }
+    if (ok.length) out[clip] = ok;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** `fx/<id>/fx.json`. */
