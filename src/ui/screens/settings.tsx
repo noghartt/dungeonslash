@@ -1,7 +1,7 @@
 import { back } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
 import { artOverride, artSetInUse, chooseArtSet, chooseSoundSet, resetSettings, settings, soundOverride, soundSetInUse, updateSettings } from '../../app/settings';
-import { audio } from '../../app/audio-port';
+import { audio, soundV2Unsupported } from '../../app/audio-port';
 import { COMBAT_SPEEDS, GORE_LEVELS } from '../../data/ids';
 import type { AudioBus } from '../../data/ids';
 import { Button, Panel, Tabs } from '../base';
@@ -157,6 +157,11 @@ export function SettingsScreen({ params }: ScreenProps) {
               ))}
             </span>
           </div>
+          {soundV2Unsupported.value && soundSetInUse.value === 'v2' && (
+            <span class="ds-caps" data-testid="settings-sound-unsupported" title="This browser cannot play the remastered files (Ogg Opus); it plays the classic sound instead.">
+              Remastered is not supported by this browser — playing Classic
+            </span>
+          )}
           {soundOverride.value !== null && (
             <span class="ds-caps" data-testid="settings-sound-override" title="The link you opened asked for this sound set. Pick one here to make it yours.">
               from the link, this session only

@@ -30,6 +30,7 @@ export async function run(t) {
   await until(t, () => { const s = window.__jukebox.v2(); return s.decodedSfx === s.sfxTakes && s.sfxTakes > 0; }, 'all fixture takes decoded');
   await until(t, () => window.__jukebox.v2().last.sfx, 'the first click played (after init)');
   let s = await v2(t);
+  t.assert(s.v2Supported === true && s.v2Unsupported === false, `the Ogg Opus probe passes in Chrome: ${s.v2Supported}`);
   t.assert(s.set === 'v2' && s.last.sfx?.id === 'coins' && s.last.sfx.source === 'synth', `coins has no file: the synth plays it: ${JSON.stringify(s.last.sfx)}`);
 
   t.step('a v2 effect: a decoded take plays, never the same take twice in a row');
@@ -42,8 +43,17 @@ export async function run(t) {
   }
   t.log(`takes: ${takes.join(' ')}`);
   t.assert(takes.every((n, i) => i === 0 || n !== takes[i - 1]), `no take twice in a row: ${takes.join(' ')}`);
-  const heard = await until(t, () => (window.__jukebox.level() > 0.001 ? window.__jukebox.level() : 0), 'the effect is heard on the master bus', 2000).catch(() => 0);
-  t.log(`master RMS after the hits: ${heard}`);
+  // one more hit, the master bus sampled every 10 ms through it: the decoded take must SOUND, not only be picked
+  const heard = await t.eval(async () => {
+    document.querySelector('[data-testid="sfx-hit_flesh"]').click();
+    let peak = 0;
+    for (const end = performance.now() + 700; performance.now() < end; await new Promise((r) => setTimeout(r, 10)))
+      peak = Math.max(peak, window.__jukebox.level());
+    return { peak, last: window.__jukebox.v2().last.sfx };
+  });
+  t.log(`master RMS peak through a v2 hit: ${heard.peak.toFixed(4)}`);
+  t.assert(heard.last?.source === 'v2', `the measured hit came from its file: ${JSON.stringify(heard.last)}`);
+  t.assert(heard.peak > 0.002, `the v2 effect is heard on the master bus: RMS peak ${heard.peak}`);
 
   t.step('a v2 track: decoded on its first play, loops through the music bus');
   await t.click('track-battle');

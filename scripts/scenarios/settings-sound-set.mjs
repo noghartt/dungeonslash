@@ -17,6 +17,7 @@ export async function run(t) {
   let now = await engineSet(t);
   t.assert(now.setting === undefined && now.port === 'v2' && now.engine === 'v2', `a player who never chose gets v2: ${JSON.stringify(now)}`);
   t.assert((await t.eval(() => document.querySelector('[data-testid="settings-sound"]')?.dataset.sound)) === 'v2', 'the Sound control shows v2');
+  t.assert(!(await t.exists('settings-sound-unsupported')), 'Chrome decodes Ogg Opus: no "not supported" hint');
   await t.screenshot('settings-sound-v2');
 
   t.step('Classic: applies at once and is saved');

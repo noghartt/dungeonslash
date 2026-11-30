@@ -7,6 +7,7 @@
  * src/app/bootstrap.ts (`connectAudio(audioEngine)`); tests and the node environment run without one.
  * A failing engine never breaks the game: errors are logged as warnings and swallowed here.
  */
+import { signal } from '@preact/signals';
 import type { AudioBus, MusicTrackId, SfxId } from '../data/ids';
 
 /** The stable public API of ADR 0003. */
@@ -23,6 +24,8 @@ export interface AudioPort {
   setIntensity(value: number): void;
   /** Optional (ADR 0037): which sounds play — the synth (`legacy`) or the generated files (`v2`, synth per missing id). */
   setSoundSet?(set: 'legacy' | 'v2'): void;
+  /** Optional (ADR 0037): whether this browser decodes the v2 files (Ogg Opus); false = the v2 set plays the synth. */
+  v2Supported?(): Promise<boolean>;
   /** Optional: what the engine did (debug hook `__ds.audio().engine`; the v2 pack, decoded files, last sources). */
   status?(): unknown;
   /** Optional: 'none' before `init()`, else the AudioContext's state ('running', 'suspended', 'interrupted'…). */
@@ -43,6 +46,19 @@ interface Desired {
 
 const desired: Desired = { volumes: {}, intensity: null, track: null, initialised: false, soundSet: null };
 let engine: AudioPort | null = null;
+
+/** True once the engine found that this browser cannot decode the v2 files (Settings → Sound says so). */
+export const soundV2Unsupported = signal(false);
+function checkV2Support(e: AudioPort): void {
+  const p = e.v2Supported?.();
+  if (p)
+    p.then(
+      (ok) => {
+        if (engine === e) soundV2Unsupported.value = !ok;
+      },
+      (error: unknown) => console.warn('[audio]', error),
+    );
+}
 
 /** What the app last asked for, for the debug hook and tests. */
 export function audioState(): Readonly<Desired> & { connected: boolean; context: string; engine?: unknown } {
@@ -75,6 +91,7 @@ export function connectAudio(next: AudioPort | null): void {
     for (const [bus, value] of Object.entries(desired.volumes)) next.setVolume(bus as AudioBus, value);
     if (desired.intensity !== null) next.setIntensity(desired.intensity);
     if (desired.soundSet !== null) next.setSoundSet?.(desired.soundSet);
+    checkV2Support(next);
     if (desired.initialised) {
       const pending = next.init();
       if (pending) pending.catch((error: unknown) => console.warn('[audio]', error));
@@ -90,7 +107,12 @@ export const audio: AudioPort = {
     if (!e) return;
     try {
       const pending = e.init();
-      if (pending) return pending.catch((error: unknown) => console.warn('[audio]', error));
+      // (where the probe needed the live context, it can answer now)
+      if (pending)
+        return pending.then(
+          () => safely(() => checkV2Support(e)),
+          (error: unknown) => console.warn('[audio]', error),
+        );
     } catch (error) {
       console.warn('[audio]', error);
     }

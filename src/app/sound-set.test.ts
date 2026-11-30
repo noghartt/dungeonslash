@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryStorage } from '../core/save';
 import { defaultSettings } from '../sim/defaults';
-import { audio, audioState, connectAudio } from './audio-port';
+import { audio, audioState, connectAudio, soundV2Unsupported } from './audio-port';
 import {
   SETTINGS_KEY,
   chooseSoundSet,
@@ -79,6 +79,23 @@ describe('the sound set setting', () => {
     // an engine without the method (older ports, tests) is fine
     connectAudio({ init: vi.fn(), playMusic: vi.fn(), stopMusic: vi.fn(), sfx: vi.fn(), setVolume: vi.fn(), setIntensity: vi.fn() });
     expect(() => audio.setSoundSet?.('v2')).not.toThrow();
+  });
+});
+
+describe('a browser that cannot decode the v2 files', () => {
+  it('the engine\'s probe reaches Settings through the port (on connect, and after init)', async () => {
+    let ok = true;
+    const e = { ...engine(), init: vi.fn(async () => undefined), v2Supported: vi.fn(async () => ok) };
+    connectAudio(e);
+    await Promise.resolve();
+    expect(soundV2Unsupported.value).toBe(false);
+    ok = false;
+    await audio.init();
+    expect(soundV2Unsupported.value).toBe(true);
+    // an engine without the probe says nothing
+    connectAudio(engine());
+    expect(soundV2Unsupported.value).toBe(true);
+    soundV2Unsupported.value = false;
   });
 });
 

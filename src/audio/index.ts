@@ -26,6 +26,56 @@ const buffers = new Map<SfxId, AudioBuffer>(),
 // --- audio v2: the generated files (pack.ts, bank.ts) ---
 let bank = new SampleBank(discoverAudioPack());
 const lastTake = new Map<SfxId, number>();
+/**
+ * 50 ms of mono silence as Ogg Opus (170 bytes, ffmpeg anullsrc → libopus): decoded once to learn whether this
+ * browser decodes the pack's format at all (some Safari / iOS versions do not). A rejection sets `v2Unsupported`:
+ * the v2 set then plays the synth everywhere and downloads nothing.
+ */
+const PROBE_OGG = 'T2dnUwACAAAAAAAAAAAAAAAAAAAAAAIotXIBE09wdXNIZWFkAQE4AYC7AAAAAABPZ2dTAAAAAAAAAAAAAAAAAAABAAAASZW+VAEuT3B1c1RhZ3MGAAAAZmZtcGVnAQAAABQAAABlbmNvZGVyPUxhdmMgbGlib3B1c09nZ1MABJgKAAAAAAAAAAAAAAIAAADFcl+NAwcGBggL5jsjq2AICKyzDsYICKyzDsY=';
+/** How long the probe may take before the format counts as unsupported. */
+const PROBE_MS = 3000;
+let v2Probe: Promise<boolean> | undefined,
+  /** null = not probed yet; false = this browser cannot decode Ogg Opus (ADR 0037) */
+  v2Supported: boolean | null = null;
+/**
+ * Probe once (an OfflineAudioContext needs no gesture; else the live context). Resolves true when the format
+ * decodes; undefined when there is no context to probe with yet (node, before `init()` without OfflineAudioContext).
+ */
+function probeV2(): Promise<boolean> | undefined {
+  if (v2Probe) return v2Probe;
+  let c: BaseAudioContext | undefined = live;
+  if (!c && typeof OfflineAudioContext === 'function') {
+    try {
+      c = new OfflineAudioContext(1, 128, 48000);
+    } catch {
+      c = undefined;
+    }
+  }
+  if (!c) return undefined;
+  const ctx = c;
+  v2Probe = new Promise<boolean>((resolve) => {
+    const bytes = Uint8Array.from(atob(PROBE_OGG), (ch) => ch.charCodeAt(0));
+    const done = (ok: boolean) => {
+      clearTimeout(timer);
+      if (v2Supported === null) {
+        v2Supported = ok;
+        if (!ok) console.warn('[audio] this browser cannot decode Ogg Opus: the v2 sound set plays the synth');
+      }
+      resolve(v2Supported);
+    };
+    const timer = setTimeout(() => done(false), PROBE_MS);
+    try {
+      // the callback form too: older Safari returns nothing from decodeAudioData
+      const p = ctx.decodeAudioData(bytes.buffer, (b) => done(b.length > 0), () => done(false));
+      if (p && typeof p.then === 'function') p.then((b) => done(b.length > 0), () => done(false));
+    } catch {
+      done(false);
+    }
+  });
+  return v2Probe;
+}
+/** The v2 set is in force and the browser can (or may yet) decode its files. */
+const v2On = () => soundSet === 'v2' && v2Supported !== false;
 /** How long a v2 track may take to fetch and decode before that play falls back to the synth. */
 export const DECODE_GRACE_MS = 1500;
 /** Tracks whose arrangement follows `setIntensity` (the synth's layered scores; a v2 file gets a filter instead). */
@@ -151,14 +201,27 @@ function startSynth(id: TrackId, fade: number, fallback?: 'timeout' | 'failed') 
   }
   tick();
 }
-/** The v2 colour of `intensity`: battle and boss open a lowpass (≈3 kHz → fully open) and lift ≈1 dB. */
+/** Where the intensity lowpass of a v2 battle / boss track starts (intensity 0) and where it counts as open. */
+const TONE_CLOSED_HZ = 6000,
+  TONE_OPEN_HZ = 20000;
+/**
+ * The cutoff of the intensity lowpass: ≈6 kHz at intensity 0 sweeping up (exponentially, as the ear hears it) to
+ * fully open (20 kHz, effectively bypassed) at 0.5 and above — the default intensity 0.5 is the file as mixed.
+ */
+export const toneCutoff = (i: number) => TONE_CLOSED_HZ * (TONE_OPEN_HZ / TONE_CLOSED_HZ) ** clamp(i / 0.5);
+/**
+ * The filter's Q. In WebAudio a lowpass Q is a resonance in dB (the biquad uses 10^(Q/20)), not the usual linear Q:
+ * −3.01 dB is linear 1/√2, the Butterworth response — maximally flat, no bump at the cutoff.
+ */
+const FLAT_Q_DB = -3.0103;
+/** The v2 colour of `intensity`: battle and boss open a lowpass (≈6 kHz → fully open from 0.5) and lift ≈1 dB. */
 function tone(tr: Transport, glide = 0.35) {
   if (!tr.tone) return;
   const c = tr.tone.filter.context,
     t = c.currentTime,
     layered = LAYERED.includes(tr.id),
     i = layered ? intensity : 1;
-  tr.tone.filter.frequency.setTargetAtTime(3000 * (20000 / 3000) ** i, t, glide);
+  tr.tone.filter.frequency.setTargetAtTime(toneCutoff(i), t, glide);
   tr.tone.lift.gain.setTargetAtTime(tr.tone.gain * (layered ? 0.88 + 0.12 * i : 1), t, glide);
 }
 function startV2(id: TrackId, track: V2Track, b: AudioBuffer, fade: number, offset = 0): Transport {
@@ -170,8 +233,8 @@ function startV2(id: TrackId, track: V2Track, b: AudioBuffer, fade: number, offs
     filter = c.createBiquadFilter(),
     source = c.createBufferSource();
   filter.type = 'lowpass';
-  filter.Q.value = 0.5;
-  filter.frequency.value = 20000;
+  filter.Q.value = FLAT_Q_DB;
+  filter.frequency.value = TONE_OPEN_HZ;
   filter.connect(lift);
   source.buffer = b;
   source.loop = true;
@@ -199,6 +262,8 @@ function startV2(id: TrackId, track: V2Track, b: AudioBuffer, fade: number, offs
         // never started (a closed context)
       }
       source.disconnect();
+      filter.disconnect();
+      lift.disconnect();
       strip.disconnect();
     },
     tone: { filter, lift, gain: track.gain },
@@ -210,13 +275,14 @@ function startV2(id: TrackId, track: V2Track, b: AudioBuffer, fade: number, offs
   played.v2Music++;
   return tr;
 }
-const v2Track = (id: TrackId) => (soundSet === 'v2' ? bank.pack.music.get(id) : undefined);
+const v2Track = (id: TrackId) => (v2On() ? bank.pack.music.get(id) : undefined);
 /** Where `id` plays from under the current set: the file, unless the set is legacy or the file was given up. */
 const sourceFor = (id: TrackId): 'v2' | 'synth' => {
   const t = v2Track(id);
   return t && !bank.failed.has(t.url) ? 'v2' : 'synth';
 };
 function prefetchNext(id: TrackId) {
+  if (v2Supported !== true) return;
   for (const next of NEXT_TRACK[id] ?? []) {
     const t = v2Track(next);
     if (t) bank.prefetch(t.url).catch(() => undefined);
@@ -250,9 +316,12 @@ function want(id: TrackId, fadeMs: number, force = false) {
   }
   waiting = { id, token };
   const still = () => waiting?.token === token && live !== undefined && mix !== undefined;
+  // already hearing the synth's version of this very track (a set switch): let it play on instead of restarting it
+  const onSynth = () => active?.id === id && active.source === 'synth';
   const late = setTimeout(() => {
     if (!still()) return;
     waiting = undefined;
+    if (onSynth()) return;
     startSynth(id, fade, 'timeout');
   }, DECODE_GRACE_MS);
   bank.decode(live!, track.url, true).then(
@@ -268,16 +337,25 @@ function want(id: TrackId, fadeMs: number, force = false) {
       console.warn('[audio] v2 track', id, error);
       if (!still()) return;
       waiting = undefined;
+      if (onSynth()) return;
       startSynth(id, fade, 'failed');
     },
   );
 }
-/** After `init()` under the v2 set: decode every effect's takes (in the background) and the waiting track first. */
+/**
+ * With a context under the v2 set: once the probe says the browser decodes Ogg Opus, decode every effect's takes
+ * (in the background) and the waiting track first. Idempotent (the bank shares and keeps its work).
+ */
 function warmV2() {
   if (!live || soundSet !== 'v2') return;
-  const first = pending && v2Track(pending.id);
-  if (first) bank.decode(live, first.url, true).catch(() => undefined);
-  void bank.decodeAllSfx(live);
+  const c = live,
+    b = bank;
+  void probeV2()?.then((ok) => {
+    if (!ok || live !== c || bank !== b || soundSet !== 'v2') return;
+    const first = pending && v2Track(pending.id);
+    if (first) b.decode(c, first.url, true).catch(() => undefined);
+    void b.decodeAllSfx(c);
+  });
 }
 /**
  * Print the instrument ranks and every SFX. Offline rendering needs no user gesture, so this starts at boot
@@ -316,7 +394,8 @@ export const audio = {
         warmV2();
         await resumed;
         sleeper.check();
-        await prepareRanks();
+        // the probe (a few ms) settles before the first track is asked for: an unsupported browser fetches nothing
+        await Promise.all([prepareRanks(), probeV2()]);
         initialized = true;
         if (pending) want(pending.id, pending.fadeMs);
         // the jukebox and tests expect every SFX after init; a failed print only loses that sound
@@ -370,7 +449,11 @@ export const audio = {
     if (!initialized || !live || !mix) {
       // before the first gesture: fetch the file's bytes now (no decode, no context needed)
       const t = v2Track(id);
-      if (t) bank.prefetch(t.url).catch(() => undefined);
+      // (only once the probe says the files decode here: an unsupported browser downloads nothing)
+      if (t)
+        void probeV2()?.then((ok) => {
+          if (ok && v2Track(id) === t) bank.prefetch(t.url).catch(() => undefined);
+        });
       return;
     }
     want(id, fadeMs);
@@ -387,7 +470,7 @@ export const audio = {
   },
   sfx(id: SfxId, { volume = 1, pitch = 1, pan = 0 }: { volume?: number; pitch?: number; pan?: number } = {}) {
     if (!live || !mix) return;
-    const v = soundSet === 'v2' ? bank.pack.sfx.get(id) : undefined;
+    const v = v2On() ? bank.pack.sfx.get(id) : undefined;
     let b = buffers.get(id),
       level = 1,
       take: number | undefined;
@@ -420,6 +503,13 @@ export const audio = {
     intensity = clamp(value);
     for (const tr of transports) tone(tr);
   },
+  /**
+   * Whether this browser decodes the v2 files (Ogg Opus): probed once, without a gesture where an
+   * OfflineAudioContext exists. True while it cannot be known yet (no context at all).
+   */
+  v2Supported(): Promise<boolean> {
+    return probeV2() ?? Promise.resolve(true);
+  },
   /** What the v2 path did (debug hook `__ds.audio().engine`): see `audioV2Status`. */
   status() {
     return audioV2Status();
@@ -431,8 +521,10 @@ export const audio = {
   setSoundSet(set: SoundSet) {
     if ((set !== 'legacy' && set !== 'v2') || set === soundSet) return;
     soundSet = set;
-    if (!initialized || !live || !mix) return;
+    if (!live || !mix) return;
+    // the context exists (maybe still booting): the files are needed now, whether or not a track crossfades
     warmV2();
+    if (!initialized) return;
     const id = waiting?.id ?? active?.id;
     const now = waiting ? 'v2' : active?.source;
     if (id && sourceFor(id) !== now) want(id, 1200, true);
@@ -447,9 +539,16 @@ export function soundSetInUse(): SoundSet {
 }
 /** Replace the pack (the jukebox's fixture, tests). Effects are decoded again if the engine runs under v2. */
 export function setAudioPack(pack: AudioPack) {
+  bank.close();
   bank = new SampleBank(pack);
   lastTake.clear();
-  if (initialized) warmV2();
+  // a track waiting on the old bank's decode: forget that decode, ask the new bank
+  const w = waiting;
+  waiting = undefined;
+  if (initialized) {
+    warmV2();
+    if (w) want(w.id, pending?.id === w.id ? pending.fadeMs : 700);
+  }
 }
 export function audioPack(): AudioPack {
   return bank.pack;
@@ -458,10 +557,15 @@ export function audioPack(): AudioPack {
 export function audioV2Status() {
   return {
     set: soundSet,
+    /** null = not probed yet; false = the browser cannot decode Ogg Opus: the v2 set plays the synth, fetches nothing */
+    v2Supported,
+    v2Unsupported: v2Supported === false,
     pack: { music: bank.pack.music.size, sfx: bank.pack.sfx.size, problems: [...bank.pack.problems] },
     ...bank.status(),
     waiting: waiting?.id ?? null,
     playing: active ? { id: active.id, source: active.source } : null,
+    /** music transports being fed (a crossfade: 2; never more) */
+    transports: transports.size,
     last: { sfx: played.sfx ?? null, music: played.music ?? null },
     played: { v2Sfx: played.v2Sfx, v2Music: played.v2Music },
   };
@@ -470,7 +574,7 @@ export function audioV2Status() {
 export async function playTake(id: SfxId, n: number, volume = 1): Promise<boolean> {
   const v = bank.pack.sfx.get(id),
     url = v?.urls[n - 1];
-  if (!v || !url || !live || !mix) return false;
+  if (!v || !url || !live || !mix || v2Supported === false) return false;
   const b = await bank.decode(live, url);
   strike(live, mix.sfx, b, clamp(volume) * v.gain, 1, 0);
   played.sfx = { id, source: 'v2', take: n };
@@ -483,8 +587,12 @@ export async function playTake(id: SfxId, n: number, volume = 1): Promise<boolea
  */
 export async function auditionSeam(id: TrackId, seconds = 4) {
   const track = bank.pack.music.get(id);
-  if (!track || !live || !mix) return null;
+  if (!track || !live || !mix || v2Supported === false) return null;
+  // the audition waits like a track does: Stop (or another track, or a new pack) during the decode cancels it
+  const token = ++waitTokens;
+  waiting = { id, token };
   const b = await bank.decode(live, track.url, true);
+  if (waiting?.token !== token || !live || !mix) return null;
   pending = undefined;
   waiting = undefined;
   const tr = startV2(id, track, b, 0.05, Math.max(0, b.duration - seconds));
