@@ -175,7 +175,12 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
 * **Discovery.** Everything is found by its files; the FOLDER names the asset (`actors/ghoul`, `fx/blood_burst`),
   an `id` that disagrees is reported. A `<name>.emit.png` beside a sheet is picked up even when the JSON does not
   name it. A file that is wrong loses only its own asset, which then falls back to the legacy art.
-* **Actors.** A rank without a sheet is drawn by the legacy billboard on its own (ship all four). Cels are trimmed
+* **Sheets are checked against their JSON** when decoded, and one that cannot deliver loses its asset AS A WHOLE
+  (never half v2, never an exception in a frame; `__ds.art().problems` says why): a texture that is not 64 wide
+  and n·64 tall — exactly 64×64 for floors and ceilings; an actor rank, view model or prop sheet too small for a
+  clip row or its frames; an effect sheet too small for its frame count.
+* **Actors.** A rank without a (whole) sheet is the legacy billboard in everything — sprite, clip timings, height
+  and anchors together (ship all four). Cels are trimmed
   to their ink, so empty margin costs nothing; keep `anchorX/anchorY` constant across frames. The figure must be
   `heightUnits × 343 / dist` px tall: plates, damage numbers and the engine's wound marks are placed by
   `heightUnits`. A boss form with its own legacy figure needs its own folder (`vicar_sanguis_beast`).
@@ -191,7 +196,9 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
   `catacomb_brick_base` it repeats itself. A wall that is **not** 64×64 (a 64×128 panel) is used whole, its bottom
   row on the floor. Painted tiles are not weathered by the engine (`aged`): their values are yours. The niche's
   candle light sits at the lowest row of `skull_niche.emit.png`.
-* **Props.** `pxPerUnit` is the truth for size (`frameW / pxPerUnit` world units); `anchorX/anchorY` is the floor
+* **Props.** A prop is looked up in the pack of the dungeon it is staged in, then in the pack of its own biome
+  (the legacy prop's), and nowhere else: `env/drowned_abbey` may paint its own `coffin`, and what a shared prop
+  looks like never depends on which dungeons were visited. `pxPerUnit` is the truth for size (`frameW / pxPerUnit` world units); `anchorX/anchorY` is the floor
   point, wall mount or hanging point, as for the legacy prop. `lights` say where the prop burns and like which
   legacy fire; omit the field to inherit the legacy prop's lights, `[]` for none. When the light band puts a
   fixture out, the first frame is shown with its emissive pixels removed — paint the wick / bracket under the flame.
@@ -207,7 +214,8 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
   `pierce`, `blunt`, `pyre`, `bleed`, `burn`): the sheet plays where that effect lands, at its natural size
   (`pxPerUnit`), instead of the procedural billboards and points — or over them with `"over": true`; the procedural
   effect's lights are kept. A spell (its sign gathering in the hand, its carrier crossing the hall) and a flying
-  effect keep their procedural flight: the sheet is added at the impact. `add` / `emissive` sheets are unlit, halo, and cast a brief light of their own colour.
+  effect keep their procedural flight; from the moment they land the sheet IS the impact (the procedural one is
+  not drawn under it, nor after it). `add` / `emissive` sheets are unlit, halo, and cast a brief light of their own colour.
   `"gore": true` (default for ids containing `blood` / `gore`): never played with the gore setting off — the
   procedural layer then plays a wet blow's dry self (`slash` / `pierce` / `bite` → `blunt`) and the sheet that
   replaces THAT is shown. At full gore `blood_burst` (found by id) plays under the dry spark of a wet blow

@@ -14,12 +14,13 @@ import { ossuaryTextures, renderProp } from '../../fp/env';
 import { ossuaryTex, v2Fixture } from '../../fp/scenes/assets';
 import { Stage } from '../../fp/scenes/kit';
 import { FP_FOCAL, RANK_DIST } from '../../fp/types';
+import { tileProblem } from '../../v2/cels';
 import { V2_FLINCH_MS } from '../../v2/clips';
-import { provideV2Images, setArtSet, setV2Pack } from '../../v2/store';
+import { provideV2Images, setArtSet, setV2Pack, v2Status } from '../../v2/store';
 import { clearFixture, fixturePack, installFixture, painted } from '../../v2/__fixtures__/pack';
 import { PRISTINE, enemyClip, enemyFace, enemyHeight, enemySprite, partAnchor, v2ActorOf, type EnemyBody } from './actors';
 import { artVersion, drawV2Screen, drawV2Sheet, v2ScreenSheet } from './common';
-import { EffectLayer, SPELL_IMPACT_MS, spellEffect, v2Effect, v2EffectAt, v2WetBurst } from './effects';
+import { EffectLayer, SPELL_IMPACT_MS, spellEffect, v2Effect, v2EffectAt, v2EffectPhase, v2WetBurst } from './effects';
 import { GAME_H, GAME_W, GameFrame } from './frame';
 import { drawHeroView, heroClip, heroLookOf, heroView } from './hero';
 import { placeFog, placeMap, stagePlace, type PlaceSpec } from './place';
@@ -45,13 +46,18 @@ const hurt: EnemyBody = { parts: [{ id: 'armL', condition: 'severed', hp: 0, max
 const same = (a: PixelBuffer, b: PixelBuffer): boolean => a.w === b.w && a.h === b.h && a.data.every((v, i) => v === b.data[i]);
 
 describe('v2 actors behind the adapter', () => {
-  it('draws the pack per rank and the legacy billboard where the pack has none', () => {
+  it('draws the pack per rank and the legacy billboard where the pack has none — sprite, timing, height and anchors together', () => {
     const legacy = [1, 2, 3, 4].map((rank) => enemySprite('skeleton_soldier', { rank, pose: 'idle', tMs: 0, body: PRISTINE }));
     const legacyClip = enemyClip('skeleton_soldier', 'attack');
+    const legacyHit = enemyClip('skeleton_soldier', 'hit');
     const legacyHeight = enemyHeight('skeleton_soldier');
+    const legacyHead = partAnchor('skeleton_soldier', 3, 'head');
     installFixture();
-    expect(v2ActorOf('skeleton_soldier')).toBe('skeleton_soldier');
-    expect(v2ActorOf('ghoul')).toBeUndefined();
+    // the fixture has sheets for ranks 1 and 2 only
+    expect([1, 2, 3, 4].map((rank) => v2ActorOf('skeleton_soldier', undefined, rank))).toEqual(['skeleton_soldier', 'skeleton_soldier', undefined, undefined]);
+    // asked without a rank, a creature is v2 only when it is at every rank
+    expect(v2ActorOf('skeleton_soldier')).toBeUndefined();
+    expect(v2ActorOf('ghoul', undefined, 1)).toBeUndefined();
     const v2 = [1, 2, 3, 4].map((rank) => enemySprite('skeleton_soldier', { rank, pose: 'idle', tMs: 0, body: PRISTINE }));
     // ranks 1 and 2 are the pack's (pre-lit, authored for their distance); 3 and 4 fall back
     expect(v2[0]!.baked).toBeGreaterThan(0);
@@ -61,27 +67,56 @@ describe('v2 actors behind the adapter', () => {
     expect(v2[3]).toBe(legacy[3]);
     // a creature the pack does not know is untouched
     expect(enemySprite('ghoul', { rank: 1, pose: 'idle', tMs: 0, body: PRISTINE }).baked).toBeUndefined();
-    // timings and height follow the sheet that is shown
-    expect(enemyClip('skeleton_soldier', 'attack')).toEqual({ ms: 500, impactMs: 250, frames: 6, loop: false });
-    expect(enemyClip('skeleton_soldier', 'cast')).toEqual(enemyClip('skeleton_soldier', 'attack'));
-    expect(enemyClip('skeleton_soldier', 'hit').ms).toBe(V2_FLINCH_MS);
-    expect(enemyClip('skeleton_soldier', 'idle').loop).toBe(true);
-    expect(enemyHeight('skeleton_soldier')).toBe(0.2);
-    expect(partAnchor('skeleton_soldier', 1, 'head').up).toBeCloseTo((partAnchor('ghoul', 1, 'head').up / enemyHeight('ghoul')) * 0.2, 6);
+    // timings, height and anchors follow the art OF THE RANK: the sheet's where the pack draws it …
+    for (const rank of [1, 2]) {
+      expect(enemyClip('skeleton_soldier', 'attack', undefined, rank)).toEqual({ ms: 500, impactMs: 250, frames: 6, loop: false });
+      expect(enemyClip('skeleton_soldier', 'cast', undefined, rank)).toEqual(enemyClip('skeleton_soldier', 'attack', undefined, rank));
+      expect(enemyClip('skeleton_soldier', 'hit', undefined, rank).ms).toBe(V2_FLINCH_MS);
+      expect(enemyClip('skeleton_soldier', 'idle', undefined, rank).loop).toBe(true);
+      expect(enemyHeight('skeleton_soldier', undefined, rank)).toBe(0.2);
+      expect(partAnchor('skeleton_soldier', rank, 'head').up).toBeCloseTo((partAnchor('ghoul', rank, 'head').up / enemyHeight('ghoul')) * 0.2, 6);
+    }
+    // … and the legacy billboard's where it does not: a legacy figure never moves to v2 timings or anchors
+    for (const rank of [3, 4]) {
+      expect(enemyClip('skeleton_soldier', 'attack', undefined, rank)).toEqual(legacyClip);
+      expect(enemyClip('skeleton_soldier', 'hit', undefined, rank)).toEqual(legacyHit);
+      expect(enemyHeight('skeleton_soldier', undefined, rank)).toBe(legacyHeight);
+    }
+    expect(partAnchor('skeleton_soldier', 3, 'head')).toEqual(legacyHead);
+    expect(enemyClip('skeleton_soldier', 'attack')).toEqual(legacyClip);
+    expect(enemyHeight('skeleton_soldier')).toBe(legacyHeight);
+    // the face chip is cut from the far rank's figure: legacy here
     expect(enemyFace('skeleton_soldier', 16).w).toBe(16);
+    // the warm-up asks each rank for its own clip
+    for (const step of creatureWarmSteps('skeleton_soldier')) step.run();
     // legacy again, bit for bit, the moment the player says so
     setArtSet('legacy');
     expect(enemySprite('skeleton_soldier', { rank: 1, pose: 'idle', tMs: 0, body: PRISTINE })).toBe(legacy[0]);
-    expect(enemyClip('skeleton_soldier', 'attack')).toEqual(legacyClip);
-    expect(enemyHeight('skeleton_soldier')).toBe(legacyHeight);
+    expect(enemyClip('skeleton_soldier', 'attack', undefined, 1)).toEqual(legacyClip);
+    expect(enemyHeight('skeleton_soldier', undefined, 1)).toBe(legacyHeight);
+  });
+
+  it('a rank whose sheet cannot hold the actor\'s clips is legacy as a whole, and says why', () => {
+    const legacy = enemySprite('skeleton_soldier', { rank: 2, pose: 'idle', tMs: 0, body: PRISTINE });
+    const legacyClip = enemyClip('skeleton_soldier', 'attack');
+    installFixture();
+    // rank 2's sheet loses its last row (the `dying` clip): 24 × 30 cells, three rows
+    provideV2Images([['actors/skeleton_soldier/r2.png', painted('actors/skeleton_soldier/r2.png').crop(0, 0, 24 * 6, 30 * 2)]]);
+    expect(v2ActorOf('skeleton_soldier', undefined, 2)).toBeUndefined();
+    expect(enemySprite('skeleton_soldier', { rank: 2, pose: 'idle', tMs: 0, body: PRISTINE })).toBe(legacy);
+    expect(enemyClip('skeleton_soldier', 'attack', undefined, 2)).toEqual(legacyClip);
+    // rank 1 is untouched
+    expect(v2ActorOf('skeleton_soldier', undefined, 1)).toBe('skeleton_soldier');
+    expect(v2Status().problems.join('\n')).toMatch(/actors\/skeleton_soldier\/r2\.png: clip "dying".*runs off the 144×60 sheet/);
   });
 
   it('a boss form is never stood in for by its base creature\'s sheets', () => {
     installFixture();
     // vicar_sanguis_beast is a figure of its own in the legacy registry: the pack would need that folder
-    expect(v2ActorOf('vicar_sanguis', 'beast')).toBeUndefined();
+    expect(v2ActorOf('vicar_sanguis', 'beast', 1)).toBeUndefined();
     // a form without a figure of its own is the creature
-    expect(v2ActorOf('skeleton_soldier', 'enraged')).toBe('skeleton_soldier');
+    expect(v2ActorOf('skeleton_soldier', 'enraged', 1)).toBe('skeleton_soldier');
+    expect(v2ActorOf('skeleton_soldier', 'enraged', 4)).toBeUndefined();
   });
 
   it('plays the rows by their own fps and makes up the poses the pack lacks', () => {
@@ -218,6 +253,79 @@ describe('v2 environment behind fp/env', () => {
     expect(same(ossuaryTex().bones[0]!.buf, legacyStack.bones[0]!.buf)).toBe(true);
     expect(renderProp('sconce_torch', 64, 0)).toBe(legacyProp);
     expect(stagePlace(spec, 80, 0).backdrop).toBeUndefined();
+  });
+
+  it('a malformed texture sheet loses only itself: no map throws, the other textures stay painted', () => {
+    const legacyTex = ossuaryTextures();
+    installFixture();
+    // a floor one texel too narrow, and a wall of a height the map builder refuses
+    const narrow = painted('env/ossuary/tex/flagstone.png').crop(0, 0, 63, 64);
+    const odd = painted('env/ossuary/tex/bone_wall.png').crop(0, 0, 64, 40);
+    provideV2Images([
+      ['env/ossuary/tex/flagstone.png', narrow],
+      ['env/ossuary/tex/bone_wall.png', odd],
+    ]);
+    const tex = ossuaryTextures();
+    expect(tex.flagstone).toBe(legacyTex.flagstone);
+    expect(tex.bone_wall).toBe(legacyTex.bone_wall);
+    expect(tex.skull_niche.authored).toBe(true);
+    // every room of the dungeon still builds and renders (a 63 × 64 floor would throw in buildFpMap)
+    const frame = new GameFrame();
+    for (const roomType of ['combat', 'treasure', 'shrine', 'boss'] as const) {
+      const p = { ...spec, roomType };
+      expect(() => frame.render(stagePlace(p, 80, 0).scene(placeFog(p)))).not.toThrow();
+    }
+    const problems = v2Status().problems.join('\n');
+    expect(problems).toMatch(/env\/ossuary\/tex\/flagstone\.png: texture is 63×64; a floor \/ ceiling must be 64×64/);
+    expect(problems).toMatch(/env\/ossuary\/tex\/bone_wall\.png: texture is 64×40; a wall must be 64×n·64/);
+    // a tall wall panel is fine as a wall and refused as a floor
+    expect(tileProblem(64, 128, false)).toBeNull();
+    expect(tileProblem(64, 128, true)).toMatch(/floor/);
+    expect(tileProblem(64, 64, true)).toBeNull();
+    expect(tileProblem(128, 64, false)).toMatch(/wall/);
+    // the sheet arrives whole: the texture is painted again and the problem is gone
+    provideV2Images([['env/ossuary/tex/flagstone.png', painted('env/ossuary/tex/flagstone.png')]]);
+    expect(ossuaryTextures().flagstone.authored).toBe(true);
+    expect(v2Status().problems.join('\n')).not.toMatch(/flagstone/);
+  });
+
+  it('a prop is painted for the dungeon it stands in, then by its own biome — never by whichever pack happens to be decoded', () => {
+    // two dungeons paint `coffin`; the Abbey's is twice as wide. (`coffin` is an Ossuary prop in the legacy art.)
+    const base = fixturePack();
+    const env = new Map(base.env);
+    env.set('drowned_abbey', { dungeon: 'drowned_abbey', textures: {}, props: { coffin: { ...base.env.get('ossuary')!.props['coffin']!, file: 'env/drowned_abbey/props/coffin.png', frameW: 128 } } });
+    const images = new Map(base.images).set('env/drowned_abbey/props/coffin.png', 'blob:abbey');
+    const wide = new PixelBuffer(128, 24).clear(PAL.teal[4]!);
+    const install = (decoded: readonly string[]): void => {
+      setV2Pack({ ...base, env, images });
+      provideV2Images(decoded.map((p) => [p, p.includes('drowned_abbey') ? wide : painted(p)] as const));
+    };
+    const width = (dungeon?: string): number => renderProp('coffin', 64, 0, dungeon).buf.w;
+    const legacyW = width();
+    for (const order of [['env/ossuary/props/coffin.png', 'env/drowned_abbey/props/coffin.png'], ['env/drowned_abbey/props/coffin.png', 'env/ossuary/props/coffin.png']]) {
+      install(order);
+      expect(width('ossuary')).toBe(64);
+      expect(width('drowned_abbey')).toBe(128);
+      // staged nowhere in particular, or in a dungeon whose pack has no coffin: the prop's own biome
+      expect(width()).toBe(64);
+      expect(width('crimson_cathedral')).toBe(64);
+    }
+    // only the Abbey is decoded (the player went there first): the Ossuary's coffin is NOT borrowed from it
+    install(['env/drowned_abbey/props/coffin.png']);
+    expect(width('drowned_abbey')).toBe(128);
+    expect(width('ossuary')).toBe(legacyW);
+    expect(width()).toBe(legacyW);
+    // only the Ossuary is decoded: the Abbey's own coffin is not there yet, and the Ossuary's is not shown for it
+    install(['env/ossuary/props/coffin.png']);
+    expect(width('ossuary')).toBe(64);
+    expect(width('drowned_abbey')).toBe(legacyW);
+    // the stage threads its dungeon to every prop it places
+    install(['env/ossuary/props/coffin.png', 'env/drowned_abbey/props/coffin.png']);
+    const map = placeMap(spec);
+    const cam = { x: 1.5, y: 3.5, angle: 0 };
+    const at = (dungeon?: string): number => new Stage(map, cam, 90, 0, dungeon ? { dungeon } : {}).prop('coffin_lying', 3.5, 3.5).sprite.buf.w;
+    expect(at('drowned_abbey')).toBeGreaterThan(at('ossuary') * 1.5);
+    expect(at()).toBe(at('ossuary'));
   });
 
   it('a burning v2 prop shows its painted flame, lights like the legacy fire of its kind, and goes out with the light band', () => {
@@ -358,6 +466,8 @@ describe('v2 effects behind the adapter', () => {
     expect(m.light!.intensity).toBeGreaterThan(v2EffectAt(def, 400, at)!.light!.intensity!);
     expect(v2EffectAt(def, 500, at)).toBeNull();
     expect(v2EffectAt(def, -1, at)).toBeNull();
+    expect([-1, 0, 499, 500].map((t) => v2EffectPhase(def, t))).toEqual(['before', 'playing', 'playing', 'over']);
+    expect(v2EffectPhase({ ...def, loop: true }, 99999)).toBe('playing');
     expect(v2EffectAt(v2Effect('bite', 'world', 'full')!, 0, at)!.light).toBeNull();
   });
 
@@ -425,13 +535,59 @@ describe('v2 effects behind the adapter', () => {
       const added = st.sprites.slice(s0);
       return { v2: added.filter((b) => b.sprite.pxPerUnit === 64 && b.sprite.glow).length, legacy: added.filter((b) => !(b.sprite.pxPerUnit === 64 && b.sprite.glow)).length + st.points.length - p0 };
     };
-    // in flight: only the procedural sequence; landed: the sheet too, the sequence still there
+    // in flight: only the procedural sequence (the sign in the hand, the carrier crossing the hall)
     const flying = stageAt(SPELL_IMPACT_MS - 150);
     expect(flying.v2).toBe(0);
     expect(flying.legacy).toBeGreaterThan(0);
+    // landed: the sheet IS the impact — the procedural billboards and points are not drawn under it
     const landed = stageAt(SPELL_IMPACT_MS + 40);
-    expect(landed.v2).toBe(1);
-    expect(landed.legacy).toBeGreaterThan(0);
+    expect(landed).toEqual({ v2: 1, legacy: 0 });
+    // the sheet has played (6 frames at 12 fps): nothing of the impact is left, the procedural one does not come back
+    expect(stageAt(SPELL_IMPACT_MS + 700)).toEqual({ v2: 0, legacy: 0 });
+    // told to play OVER the procedural effect, both are there
+    setV2Pack({ ...pack, fx: new Map(fx).set('hit_slash', { ...fx.get('hit_slash')!, over: true }) });
+    provideV2Images([['fx/hit_slash/sheet.png', painted('fx/hit_slash/sheet.png')]]);
+    const both = stageAt(SPELL_IMPACT_MS + 40);
+    expect(both.v2).toBe(1);
+    expect(both.legacy).toBeGreaterThan(0);
+  });
+
+  it('a sheet that cannot deliver its frames is not used at all: impacts, auras and screen effects stay procedural', () => {
+    const stageHit = (): { v2: number; legacy: number } => {
+      const layer = new EffectLayer();
+      layer.add({ id: 'slash', at: { x: 3, y: 3.5, z: 0.5 }, t0: 0, seed: 5 });
+      layer.beginAuras();
+      layer.keepAura('a', 'slash', { x: 3, y: 3.5, z: 0.5 }, 1);
+      layer.endAuras();
+      const st = stagePlace(spec, 80, 0);
+      const s0 = st.sprites.length;
+      const p0 = st.points.length;
+      layer.stage(st, 80);
+      const added = st.sprites.slice(s0);
+      return { v2: added.filter((b) => b.sprite.pxPerUnit === 64 && b.sprite.glow).length, legacy: added.filter((b) => !(b.sprite.pxPerUnit === 64 && b.sprite.glow)).length + st.points.length - p0 };
+    };
+    const legacy = stageHit();
+    installFixture();
+    // whole sheets: the hit and the aura are the pack's (the fixture's spark stands in for `slash` in both uses)
+    expect(stageHit().v2).toBe(2);
+    // the spark's sheet arrives two frames short of the six its JSON names
+    provideV2Images([['fx/hit_slash/sheet.png', painted('fx/hit_slash/sheet.png').crop(0, 0, 16 * 4, 16)]]);
+    expect(v2Effect('slash', 'world', 'full')).toBeUndefined();
+    expect(stageHit()).toEqual(legacy);
+    expect(v2Status().problems.join('\n')).toMatch(/fx\/hit_slash\/sheet\.png: 6 frames of 16×16 do not fit the 64×16 sheet/);
+    // a screen sheet too small for its frames: the role is not filled, the procedural edge aura is drawn
+    provideV2Images([['fx/deaths_door/sheet.png', painted('fx/deaths_door/sheet.png').crop(0, 0, 64, 36)]]);
+    expect(v2ScreenSheet('deaths_door')).toBeUndefined();
+    expect(v2Effect('bite', 'screen', 'full')).toBeUndefined();
+    const frame = new PixelBuffer(GAME_W, GAME_H).clear(PAL.stone[3]!);
+    expect(drawV2Screen(frame, { tMs: 0, deathsDoor: true })).toBe(0);
+    // and `drawV2Sheet` says when it did not stand in: before it begins, or without its cel
+    installFixture();
+    const door = v2ScreenSheet('deaths_door')!;
+    expect(drawV2Sheet(frame, door, -1)).toBe(false);
+    expect(drawV2Sheet(frame, door, 0)).toBe(true);
+    expect(drawV2Sheet(frame, { ...door, loop: false }, 5000)).toBe(true);
+    expect(drawV2Sheet(frame, { ...door, id: 'nope' }, 0)).toBe(false);
   });
 
   it('screen sheets: the pack fills roles by id; drawn over the frame on the palette', () => {

@@ -6,11 +6,11 @@
 // DOM-free: it only reads the store.
 
 import { PixelBuffer } from '../pixel/buffer';
-import { FP_FOCAL, RANK_DIST, type FpSprite, type FpSpriteLight, type FpTexture } from '../fp/types';
+import { FP_FOCAL, RANK_DIST, TEX, type FpSprite, type FpSpriteLight, type FpTexture } from '../fp/types';
 import { lightOn, type V2PoseFrame } from './clips';
 import { V2_ACTOR_LIGHT, V2_BAKED } from './lighting';
-import { artEpoch, onArtChange, v2Active, v2Image, v2ImageAny, v2Pack } from './store';
-import type { V2ActorDef, V2FxDef, V2PropDef, V2Rank, V2TextureDef, V2ViewModelDef } from './types';
+import { artEpoch, onArtChange, rejectV2Sheet, v2Active, v2Image, v2ImageAny, v2Pack } from './store';
+import type { V2ActorDef, V2Clip, V2FxDef, V2PropDef, V2Rank, V2TextureDef, V2ViewModelDef } from './types';
 
 const EMPTY = new PixelBuffer(1, 1);
 
@@ -89,6 +89,43 @@ class Lru<T> {
   }
 }
 
+// ---- sheets are checked against their JSON when they are first asked for ------------------------------------------
+//
+// `scripts/assets/check.py` guards the shipped pack; the runtime does not trust it. A decoded sheet that cannot
+// deliver what its JSON promises — a texture the map builder would throw on, a clip row that runs off the image —
+// makes its ONE asset unusable as a whole: it is drawn by the legacy art (never half v2, half legacy, and never
+// an exception in a frame), and the reason is reported (`v2Status().problems`). Checked once per art change.
+
+const sheetOk = new Map<string, boolean>();
+
+function checked(path: string, why: () => string | null, key = path): boolean {
+  let ok = sheetOk.get(key);
+  if (ok === undefined) {
+    const reason = why();
+    ok = reason === null;
+    if (reason !== null) rejectV2Sheet(path, reason);
+    sheetOk.set(key, ok);
+  }
+  return ok;
+}
+
+/** Why a grid of clips does not fit a sheet (null: it fits). */
+export function clipsFit(img: { w: number; h: number }, cellW: number, cellH: number, clips: Readonly<Record<string, V2Clip>>): string | null {
+  for (const [name, c] of Object.entries(clips)) {
+    if (c.frames * cellW > img.w || (c.row + 1) * cellH > img.h) return `clip "${name}" (row ${c.row}, ${c.frames} × ${cellW}×${cellH}) runs off the ${img.w}×${img.h} sheet`;
+  }
+  return null;
+}
+
+/**
+ * Why a decoded tile cannot be a texture of the first-person map (null: it can). Walls are `TEX` wide and a whole
+ * number of `TEX` tall; floors and ceilings (`flat`) are exactly `TEX × TEX` — what fp/core `buildFpMap` insists on.
+ */
+export function tileProblem(w: number, h: number, flat: boolean): string | null {
+  if (w === TEX && h >= TEX && h % TEX === 0 && (!flat || h === TEX)) return null;
+  return `texture is ${w}×${h}; a ${flat ? 'floor / ceiling' : 'wall'} must be ${TEX}×${flat ? TEX : `n·${TEX}`}`;
+}
+
 const actorCels = new Lru<FpSprite | null>(4096);
 const actorPoses = new Lru<FpSprite>(1024);
 const propCels = new Lru<FpSprite | null>(768);
@@ -102,6 +139,7 @@ onArtChange(() => {
   textures.clear();
   viewCels.clear();
   fxCels.clear();
+  sheetOk.clear();
 });
 
 // ---- actors -------------------------------------------------------------------------------------------------------
@@ -111,16 +149,25 @@ export function v2ActorDef(id: string | undefined): V2ActorDef | undefined {
   return v2Active() && id !== undefined ? v2Pack().actors.get(id) : undefined;
 }
 
-/** Is this rank of the actor drawable now? */
+/**
+ * Is this rank of the actor drawable now? Its sheet is decoded and holds every clip of the actor (a sheet too
+ * small for one of its rows is no sheet: the rank is legacy as a whole, sprite, timing and anchors together).
+ */
 export function v2ActorReady(id: string | undefined, rank: V2Rank): boolean {
-  const sheet = v2ActorDef(id)?.ranks[rank];
-  return !!sheet && v2Image(sheet.file) !== undefined;
+  const def = v2ActorDef(id);
+  const sheet = def?.ranks[rank];
+  const img = sheet ? v2Image(sheet.file) : undefined;
+  return !!def && !!sheet && !!img && checked(sheet.file, () => clipsFit(img, sheet.cellW, sheet.cellH, def.clips));
 }
 
-/** Is any rank of the actor drawable now? (Clip timings and sizes are then the pack's.) */
+/** Is any rank of the actor drawable now? */
 export function v2ActorActive(id: string | undefined): boolean {
-  const def = v2ActorDef(id);
-  return !!def && def.ranks.some((s) => !!s && v2Image(s.file) !== undefined);
+  return v2ActorDef(id) !== undefined && ([0, 1, 2, 3] as const).some((r) => v2ActorReady(id, r));
+}
+
+/** Is every rank of the actor drawable now? (Then an answer about the creature holds whatever rank it stands in.) */
+export function v2ActorWhole(id: string | undefined): boolean {
+  return v2ActorDef(id) !== undefined && ([0, 1, 2, 3] as const).every((r) => v2ActorReady(id, r));
 }
 
 /**
@@ -133,7 +180,7 @@ export function v2ActorCel(id: string, rank: V2Rank, clip: string, frame: number
     const sheet = def?.ranks[rank];
     const row = def?.clips[clip];
     const img = sheet ? v2Image(sheet.file) : undefined;
-    if (!def || !sheet || !row || !img) return null;
+    if (!def || !sheet || !row || !img || !v2ActorReady(id, rank)) return null;
     const cel = cutCel(img, sheet.emit ? v2Image(sheet.emit) : undefined, frame * sheet.cellW, row.row * sheet.cellH, sheet.cellW, sheet.cellH);
     if (!cel) return null;
     const pxPerUnit = FP_FOCAL / RANK_DIST[rank];
@@ -229,14 +276,28 @@ export function v2ActorSprite(id: string, rank: V2Rank, f: V2PoseFrame): FpSprit
 
 // ---- environment --------------------------------------------------------------------------------------------------
 
-/** The v2 prop of a legacy prop id (the first dungeon of the pack that has it), if the set is v2 and it is decoded. */
-export function v2PropDef(id: string): V2PropDef | undefined {
+/**
+ * The v2 prop of a legacy prop id FOR A DUNGEON, if the set is v2 and its sheet is decoded and whole. `dungeons`
+ * are the packs to ask, in order — the dungeon the prop is staged in, then the prop's home biome — and nothing
+ * else is ever searched: what a shared prop looks like must not depend on which dungeons happen to be decoded
+ * (which ones the player visited this session). Without `dungeons`: the first dungeon of the pack, by name, that
+ * HAS the prop — decoded or not.
+ */
+export function v2PropOf(id: string, dungeons?: readonly (string | undefined)[]): { dungeon: string; def: V2PropDef } | undefined {
   if (!v2Active()) return undefined;
-  for (const env of v2Pack().env.values()) {
-    const p = env.props[id];
-    if (p && v2Image(p.file)) return p;
-  }
-  return undefined;
+  const env = v2Pack().env;
+  let dungeon: string | undefined;
+  if (dungeons) dungeon = dungeons.find((d) => d !== undefined && env.get(d)?.props[id] !== undefined);
+  else dungeon = [...env.keys()].sort().find((d) => env.get(d)!.props[id] !== undefined);
+  const def = dungeon !== undefined ? env.get(dungeon)!.props[id] : undefined;
+  const img = def ? v2Image(def.file) : undefined;
+  if (dungeon === undefined || !def || !img) return undefined;
+  if (!checked(def.file, () => (def.frames * def.frameW > img.w || def.frameH > img.h ? `prop ${id}: ${def.frames} × ${def.frameW}×${def.frameH} runs off the ${img.w}×${img.h} sheet` : null))) return undefined;
+  return { dungeon, def };
+}
+
+export function v2PropDef(id: string, dungeons?: readonly (string | undefined)[]): V2PropDef | undefined {
+  return v2PropOf(id, dungeons)?.def;
 }
 
 /** Frame of an animated sheet at a time. */
@@ -246,15 +307,17 @@ export function frameAt(frames: number, fps: number, tMs: number): number {
 
 /**
  * A v2 prop as a billboard for `pxPerUnit`, at time `tMs`: its frame resampled nearest-neighbour from the scale
- * it was authored at (cached per prop, scale and frame). Undefined: draw the legacy prop.
+ * it was authored at (cached per dungeon, prop, scale and frame). `dungeons`: see `v2PropOf`. Undefined: draw the
+ * legacy prop.
  */
-export function v2PropSprite(id: string, pxPerUnit: number, tMs = 0): FpSprite | undefined {
-  const def = v2PropDef(id);
-  if (!def) return undefined;
+export function v2PropSprite(id: string, pxPerUnit: number, tMs = 0, dungeons?: readonly (string | undefined)[]): FpSprite | undefined {
+  const found = v2PropOf(id, dungeons);
+  if (!found) return undefined;
+  const { def, dungeon } = found;
   const k = Math.round(pxPerUnit * 100) / 100;
   const frame = frameAt(def.frames, def.fps, tMs);
   return (
-    propCels.get(`${id}|${k}|${frame}`, () => {
+    propCels.get(`${dungeon}|${id}|${k}|${frame}`, () => {
       const img = v2Image(def.file);
       if (!img) return null;
       const cel = cutCel(img, def.emit ? v2Image(def.emit) : undefined, frame * def.frameW, 0, def.frameW, def.frameH);
@@ -271,40 +334,46 @@ export function v2PropSprite(id: string, pxPerUnit: number, tMs = 0): FpSprite |
   );
 }
 
-function textureOf(dungeon: string, def: V2TextureDef, any: boolean): FpTexture | null {
-  const img = any ? v2ImageAny(def.file) : v2Image(def.file);
+function textureOf(dungeon: string, def: V2TextureDef, flat: boolean): FpTexture | null {
+  const img = v2Image(def.file);
   if (!img) return null;
   // animated textures lie in a row: the first frame is the still (a moving surface is a later pass)
-  const w = Math.max(1, Math.floor(img.w / Math.max(1, def.frames)));
-  const emit = def.emit ? (any ? v2ImageAny(def.emit) : v2Image(def.emit)) : undefined;
-  const cel = cutCel(img, emit, 0, 0, w, img.h);
+  const w = Math.floor(img.w / Math.max(1, def.frames));
+  // a tile the map builder would refuse (and throw on, in every map of the dungeon) is not used at all
+  if (!checked(def.file, () => tileProblem(w, img.h, flat), `${def.file}#${flat ? 'flat' : 'wall'}`)) return null;
+  const cel = cutCel(img, def.emit ? v2Image(def.emit) : undefined, 0, 0, w, img.h);
   if (!cel) return null;
   const tex: FpTexture = { id: `v2_${dungeon}_${def.id}`, buf: cel.buf, authored: true };
   if (cel.emissive) tex.emissive = cel.emissive;
   return tex;
 }
 
-/** The v2 texture of a legacy texture id in a dungeon, if the set is v2 and it is decoded. */
-export function v2Texture(dungeon: string, id: string): FpTexture | undefined {
+/**
+ * The v2 texture of a legacy texture id in a dungeon, if the set is v2, it is decoded, and its size is one the
+ * map takes (`tileProblem`: `flat` = it is used as a floor or ceiling). Undefined: the legacy texture.
+ */
+export function v2Texture(dungeon: string, id: string, flat = false): FpTexture | undefined {
   if (!v2Active()) return undefined;
   const def = v2Pack().env.get(dungeon)?.textures[id];
   if (!def) return undefined;
-  return textures.get(`${dungeon}|${id}`, () => textureOf(dungeon, def, false)) ?? undefined;
+  return textures.get(`${dungeon}|${id}|${flat ? 1 : 0}`, () => textureOf(dungeon, def, flat)) ?? undefined;
 }
 
 const merged = new WeakMap<object, { epoch: number; out: object }>();
 
 /**
- * A legacy texture set with every texture the pack has for that dungeon laid over its namesake. Returns the
- * legacy record itself when nothing is replaced; the merged record is made once per art change.
+ * A legacy texture set with every texture the pack has for that dungeon laid over its namesake — each on its own:
+ * one the map could not take (wrong size) stays legacy, the others are replaced. `flat` says which ids are floors
+ * and ceilings. Returns the legacy record itself when nothing is replaced; the merged record is made once per art
+ * change.
  */
-export function v2Textures<T extends Record<string, FpTexture>>(dungeon: string, legacy: T): T {
+export function v2Textures<T extends Record<string, FpTexture>>(dungeon: string, legacy: T, flat: (id: string) => boolean = () => false): T {
   if (!v2Active() || !v2Pack().env.has(dungeon)) return legacy;
   const hit = merged.get(legacy);
   if (hit && hit.epoch === artEpoch()) return hit.out as T;
   let out: Record<string, FpTexture> | undefined;
   for (const id of Object.keys(legacy)) {
-    const t = v2Texture(dungeon, id);
+    const t = v2Texture(dungeon, id, flat(id));
     if (!t) continue;
     out ??= { ...legacy };
     out[id] = t;
@@ -330,10 +399,12 @@ export interface V2ViewCel {
   y: number;
 }
 
+/** The view model of an id, if the set is v2 and its sheet is decoded and holds every clip it names. */
 export function v2ViewModelDef(id: string | undefined): V2ViewModelDef | undefined {
   if (!v2Active() || id === undefined) return undefined;
   const def = v2Pack().viewmodels.get(id);
-  return def && v2Image(def.file) ? def : undefined;
+  const img = def ? v2Image(def.file) : undefined;
+  return def && img && checked(def.file, () => clipsFit(img, def.frameW, def.frameH, def.clips)) ? def : undefined;
 }
 
 /** Where a view model's cel hangs on a `w × h` frame (its corner, its offsets). */
@@ -359,10 +430,23 @@ export function v2ViewCel(id: string, clip: string, frame: number, w: number, h:
 
 // ---- effects ------------------------------------------------------------------------------------------------------
 
+/** Why an effect sheet cannot deliver its frames (rows of `frameW × frameH`, wrapping), or null. */
+export function fxSheetProblem(def: V2FxDef, img: { w: number; h: number }): string | null {
+  const perRow = Math.floor(img.w / def.frameW);
+  if (perRow >= 1 && Math.ceil(def.frames / perRow) * def.frameH <= img.h) return null;
+  return `${def.frames} frames of ${def.frameW}×${def.frameH} do not fit the ${img.w}×${img.h} sheet`;
+}
+
+function fxUsable(def: V2FxDef | undefined): def is V2FxDef {
+  const img = def ? v2Image(def.file) : undefined;
+  return !!def && !!img && checked(def.file, () => fxSheetProblem(def, img));
+}
+
+/** The effect sheet of an id, if the set is v2 and its sheet is decoded and holds every frame it names. */
 export function v2FxDef(id: string | undefined): V2FxDef | undefined {
   if (!v2Active() || id === undefined) return undefined;
   const def = v2Pack().fx.get(id);
-  return def && v2Image(def.file) ? def : undefined;
+  return fxUsable(def) ? def : undefined;
 }
 
 let replacing: { epoch: number; map: Map<string, V2FxDef> } | undefined;
@@ -378,7 +462,7 @@ export function v2FxReplacing(legacyId: string, space?: V2FxDef['space']): V2FxD
   if (!replacing || replacing.epoch !== artEpoch()) {
     const map = new Map<string, V2FxDef>();
     for (const def of v2Pack().fx.values()) {
-      if (!v2Image(def.file)) continue;
+      if (!fxUsable(def)) continue;
       for (const r of def.replaces) if (!map.has(`${def.space}|${r}`)) map.set(`${def.space}|${r}`, def);
     }
     replacing = { epoch: artEpoch(), map };

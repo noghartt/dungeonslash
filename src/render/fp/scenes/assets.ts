@@ -268,15 +268,19 @@ export function hasFlames(id: ScenePropId): boolean {
  * A prop billboard authored for `pxPerUnit`. Origin: the floor point for standing props, the wall mount for the
  * sconce, the hanging point for chains / hooks / banners / cages / the censer.
  */
-export function sceneProp(id: ScenePropId, pxPerUnit: number, tMs = 0, seed = 1): FpSprite {
+export function sceneProp(id: ScenePropId, pxPerUnit: number, tMs = 0, seed = 1, dungeon?: string): FpSprite {
   const env = ENV_PROP[id];
   if (!env) return dressing(id as DressingId, pxPerUnit, tMs, seed);
   // Props that sway or glint are re-rendered by fp/env per animation frame (its cache holds them). Everything that
   // does not move is kept here, so that churn never evicts a static prop (some cost several ms to repaint).
   // (a prop the v2 pack animates moves even where the procedural one stands still)
-  if (tMs !== 0 && (PROP_INFO[env].animated || (v2PropDef(env)?.frames ?? 1) > 1)) return renderProp(env, pxPerUnit, tMs);
-  return still.get(`${env}:${pxPerUnit.toFixed(2)}`, () => renderProp(env, pxPerUnit, 0));
+  if (tMs !== 0 && (PROP_INFO[env].animated || (v2PropDef(env, propPacks(env, dungeon))?.frames ?? 1) > 1)) return renderProp(env, pxPerUnit, tMs, dungeon);
+  // (keyed by the dungeon it is staged in: the v2 pack may paint the same prop differently per dungeon)
+  return still.get(`${dungeon ?? ''}:${env}:${pxPerUnit.toFixed(2)}`, () => renderProp(env, pxPerUnit, 0, dungeon));
 }
+
+/** The v2 packs a prop staged in `dungeon` is looked up in, in order (fp/env `renderProp`): there, then its home. */
+const propPacks = (env: PropId, dungeon: string | undefined): readonly (string | undefined)[] => [dungeon, PROP_INFO[env].biome];
 
 const still = new ArtCache<FpSprite>(1024);
 
@@ -386,19 +390,19 @@ export interface V2Fixture {
  * The v2 sheet of a burning prop, when the art set is v2 and the pack has it: the scene then shows the painted
  * flame (no fx flame is put on wicks) and lights it by the pack's lights. Null: the procedural fixture.
  */
-export function v2Fixture(id: ScenePropId, pxPerUnit: number, tMs: number): V2Fixture | null {
+export function v2Fixture(id: ScenePropId, pxPerUnit: number, tMs: number, dungeon?: string): V2Fixture | null {
   const env = ENV_PROP[id];
-  const def = env ? v2PropDef(env) : undefined;
+  const def = env ? v2PropDef(env, propPacks(env, dungeon)) : undefined;
   if (!env || !def) return null;
-  const lit = v2PropSprite(env, pxPerUnit, tMs);
-  const first = v2PropSprite(env, pxPerUnit, 0);
+  const lit = v2PropSprite(env, pxPerUnit, tMs, propPacks(env, dungeon));
+  const first = v2PropSprite(env, pxPerUnit, 0, propPacks(env, dungeon));
   if (!lit || !first) return null;
   return { lit, cold: splitFlames(first).sprite, lights: def.lights ?? PROP_INFO[env].lights };
 }
 
 /** A prop that burns: its cold body + where the flames go. (`sceneProp` gives the painter's own lit version.) */
-export function flameProp(id: ScenePropId, pxPerUnit: number, seed = 1): FlameProp {
-  const lit = sceneProp(id, pxPerUnit, 0, seed);
+export function flameProp(id: ScenePropId, pxPerUnit: number, seed = 1, dungeon?: string): FlameProp {
+  const lit = sceneProp(id, pxPerUnit, 0, seed, dungeon);
   if (!HAS_FLAMES.has(id)) return { sprite: lit, wicks: [] };
   return splitFlames(lit);
 }

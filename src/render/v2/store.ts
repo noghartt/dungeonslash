@@ -22,6 +22,8 @@ let pack: V2Pack | undefined;
 const images = new Map<string, PixelBuffer>();
 const failed = new Map<string, string>();
 const listeners = new Set<() => void>();
+/** what the runtime found wrong with decoded sheets (`path: reason`): the asset is drawn by the legacy art */
+const rejected = new Map<string, string>();
 
 function changed(): void {
   epoch += 1;
@@ -74,6 +76,7 @@ export function setV2Pack(next: V2Pack | undefined): void {
   pack = next;
   images.clear();
   failed.clear();
+  rejected.clear();
   changed();
 }
 
@@ -83,6 +86,7 @@ export function provideV2Images(batch: readonly (readonly [string, PixelBuffer])
   for (const [path, buf] of batch) {
     images.set(path, buf);
     failed.delete(path);
+    rejected.delete(path);
   }
   changed();
 }
@@ -90,6 +94,14 @@ export function provideV2Images(batch: readonly (readonly [string, PixelBuffer])
 /** A pack file could not be fetched or decoded: its asset stays legacy for the session. */
 export function failV2Image(path: string, reason: string): void {
   failed.set(path, reason);
+}
+
+/**
+ * A decoded sheet is not what its JSON says (a 63 × 64 floor, a clip row outside the image): its ONE asset is
+ * drawn by the legacy art, and `v2Status().problems` says why. Recorded once per file.
+ */
+export function rejectV2Sheet(path: string, reason: string): void {
+  if (!rejected.has(path)) rejected.set(path, reason);
 }
 
 /** Is this pack file decoded (whatever the set)? */
@@ -123,10 +135,11 @@ export interface V2Status {
   images: number;
   decoded: number;
   failed: string[];
+  /** JSON files skipped or patched, then decoded sheets that are not what their JSON says (`path: reason`) */
   problems: readonly string[];
 }
 
 export function v2Status(): V2Status {
   const p = v2Pack();
-  return { set, epoch, images: p.images.size, decoded: images.size, failed: [...failed].map(([k, v]) => `${k}: ${v}`), problems: p.problems };
+  return { set, epoch, images: p.images.size, decoded: images.size, failed: [...failed].map(([k, v]) => `${k}: ${v}`), problems: [...p.problems, ...[...rejected].map(([k, v]) => `${k}: ${v}`)] };
 }

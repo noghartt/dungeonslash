@@ -127,6 +127,12 @@ export function v2EffectAt(def: V2FxDef, tMs: number, at: World, seed = 1): { bi
   return { billboard, light: { x: at.x, y: at.y, z: Math.max(0.05, at.z), radius: V2_FX_LIGHT.radius, color, intensity: V2_FX_LIGHT.intensity * fade, flicker: V2_FX_LIGHT.flicker, seed } };
 }
 
+/** Where a v2 sheet is in its life, `tMs` after it began: not yet (a carrier still in flight), playing, or played. */
+export function v2EffectPhase(def: V2FxDef, tMs: number): 'before' | 'playing' | 'over' {
+  if (tMs < 0) return 'before';
+  return !def.loop && Math.floor((tMs * def.fps) / 1000) >= def.frames ? 'over' : 'playing';
+}
+
 export class EffectLayer {
   private playing: EffectSpec[] = [];
   private auras = new Map<string, { id: FxId; at: World; rank: 1 | 2 | 3 | 4 }>();
@@ -196,25 +202,35 @@ export class EffectLayer {
       if (!f || t >= (e.spell ? SPELL_ATTACK.durationMs : fxClip(e.id).ms)) continue;
       keep.push(e);
       // assets v2: a drawn sheet of the pack plays where this effect lands (every target of a field), from the
-      // moment it lands, instead of the procedural billboards and points — or over them (`"over": true`). What
-      // travels keeps its procedural self: a spell's sign gathering in the hand and its carrier crossing the
-      // hall, a flying effect's flight — the sheet is their impact. The effect's own lights stay either way.
+      // moment it lands, IN PLACE OF the procedural billboards and points — or over them (`"over": true`).
+      //   before it lands   what travels is procedural: a spell's sign gathering in the hand, its carrier
+      //                     crossing the hall, a flying effect's flight
+      //   while it plays    the sheet's cel replaces the procedural impact — only if the cel is really there:
+      //                     one that cannot be had leaves the procedural effect on screen
+      //   once it played    nothing of the impact is left to draw
+      // The effect's own lights stay throughout: a spell still lights the walls it passes.
       const v2 = v2Effect(e.id, 'world', this.gore);
-      const flight = e.spell ? SPELL_ATTACK.impactMs : fxClip(e.id).impactMs;
+      let replaced = false;
       if (v2) {
+        const flight = e.spell ? SPELL_ATTACK.impactMs : fxClip(e.id).impactMs;
         const landed = t - flight;
-        const wet = flight > 0 ? undefined : v2WetBurst(e.id, v2, this.gore);
-        for (const at of e.area && e.area.length > 0 ? e.area : [e.at]) {
-          // the spray first: the spark is drawn over it
-          const b = wet ? v2EffectAt(wet, landed, at, e.seed) : null;
-          if (b) st.sprites.push(b.billboard);
-          const m = v2EffectAt(v2, landed, at, e.seed);
-          if (!m) continue;
-          st.sprites.push(m.billboard);
-          if (m.light) st.lights.push(m.light);
+        const phase = v2EffectPhase(v2, landed);
+        if (phase === 'over') replaced = true;
+        else if (phase === 'playing') {
+          const wet = flight > 0 ? undefined : v2WetBurst(e.id, v2, this.gore);
+          for (const at of e.area && e.area.length > 0 ? e.area : [e.at]) {
+            const m = v2EffectAt(v2, landed, at, e.seed);
+            if (!m) continue;
+            // the spray first: the spark is drawn over it
+            const b = wet ? v2EffectAt(wet, landed, at, e.seed) : null;
+            if (b) st.sprites.push(b.billboard);
+            st.sprites.push(m.billboard);
+            if (m.light) st.lights.push(m.light);
+            replaced = true;
+          }
         }
       }
-      if (!v2 || v2.over || flight > 0) {
+      if (!replaced || v2?.over) {
         for (const b of f.billboards) st.sprites.push(b);
         for (const p of f.points) st.points.push(p);
       }
@@ -223,10 +239,11 @@ export class EffectLayer {
     this.playing = keep;
     for (const a of this.auras.values()) {
       // assets v2: a looping sheet of the pack rides on the bearer in place of (or over) the procedural aura
+      // (only when its cel is really there: else the procedural aura stays)
       const v2 = v2Effect(a.id, 'world', this.gore);
-      if (v2) {
-        const m = v2EffectAt({ ...v2, loop: true }, tMs, a.at);
-        if (m) st.sprites.push(m.billboard);
+      const m = v2 ? v2EffectAt({ ...v2, loop: true }, tMs, a.at) : null;
+      if (v2 && m) {
+        st.sprites.push(m.billboard);
         if (!v2.over) continue;
       }
       const f = fxFrame(a.id, tMs, a.at, { rank: a.rank, gore: this.gore });
@@ -248,15 +265,16 @@ export class EffectLayer {
       if (!id) continue;
       const strength = this.gore === 'reduced' && BLOODY_STATUSES.has(s) ? 0.4 : 0.8;
       // assets v2: a screen-space sheet of the pack in place of (or over) the procedural edge aura
+      // (`drawV2Sheet` says whether the sheet stood in for this moment: a cel that cannot be had does not)
       const v2 = v2Effect(id, 'screen', this.gore);
-      if (v2) drawV2Sheet(frame, { ...v2, loop: true }, tMs, strength);
-      if (!v2 || v2.over) drawScreenFx(frame, id, tMs, strength);
+      const shown = !!v2 && drawV2Sheet(frame, { ...v2, loop: true }, tMs, strength);
+      if (!shown || v2!.over) drawScreenFx(frame, id, tMs, strength);
     }
     this.screens = this.screens.filter((s) => tMs - s.t0 < fxClip(s.id).ms);
     for (const s of this.screens) {
       const v2 = v2Effect(s.id, 'screen', this.gore);
-      if (v2) drawV2Sheet(frame, v2, tMs - s.t0, s.strength);
-      if (!v2 || v2.over) drawScreenFx(frame, s.id, tMs - s.t0, s.strength);
+      const shown = !!v2 && drawV2Sheet(frame, v2, tMs - s.t0, s.strength);
+      if (!shown || v2!.over) drawScreenFx(frame, s.id, tMs - s.t0, s.strength);
     }
   }
 }

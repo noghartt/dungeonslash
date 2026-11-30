@@ -38,12 +38,18 @@ let cathedral: Record<CathedralTextureId, FpTexture> | undefined;
  * caches what it derives from these must drop it on `onArtChange` (src/render/v2/store.ts).
  */
 export function ossuaryTextures(): Record<OssuaryTextureId, FpTexture> {
-  return v2Textures('ossuary', (ossuary ??= buildOssuaryTextures()));
+  return v2Textures('ossuary', (ossuary ??= buildOssuaryTextures()), isFlat);
 }
+
+/** Floors and ceilings: a painted one must be exactly one tile, or the map builder refuses it (`v2Textures`). */
+const isFlat = (id: string): boolean => {
+  const role = (TEXTURE_INFO as Record<string, TextureInfo | undefined>)[id]?.role;
+  return role === 'floor' || role === 'ceiling';
+};
 
 /** The Crimson Cathedral texture set (64 × 64; lancet_window 64 × 128), built on first call and cached. */
 export function cathedralTextures(): Record<CathedralTextureId, FpTexture> {
-  return v2Textures('crimson_cathedral', (cathedral ??= buildCathedralTextures()));
+  return v2Textures('crimson_cathedral', (cathedral ??= buildCathedralTextures()), isFlat);
 }
 
 export type TextureRole = 'wall' | 'wall_base' | 'wall_high' | 'door' | 'gate' | 'opening' | 'pillar' | 'floor' | 'ceiling';

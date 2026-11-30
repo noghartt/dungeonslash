@@ -123,6 +123,11 @@ export function ladderScale(pxPerUnit: number): number {
 export interface StageOptions {
   /** generate props and flames on the `ladderScale` rungs instead of exactly for their distance (moving camera) */
   snapScales?: boolean;
+  /**
+   * assets v2 (ADR 0036): the dungeon this stage shows. Its pack is asked first for every prop placed here (then
+   * the pack of the prop's own biome), so a prop two dungeons share is painted for the one it stands in.
+   */
+  dungeon?: string;
 }
 
 export class Stage {
@@ -201,7 +206,7 @@ export class Stage {
       this.fixture(id, x, y, z, { seed, flipX: rest.flipX });
       return this.sprites[at]!;
     }
-    return this.put((ppu) => sceneProp(id, ppu, this.tMs, seed ?? 1), x, y, z, rest);
+    return this.put((ppu) => sceneProp(id, ppu, this.tMs, seed ?? 1, this.options.dungeon), x, y, z, rest);
   }
 
   /** A fire of the fx layer with its light and embers; origin = the foot of the fixture (the flame base if bare). */
@@ -231,12 +236,12 @@ export class Stage {
     const seed = o.seed ?? 1;
     const ppu = this.ppu(x, y);
     // assets v2: the pack's own sheet of this prop, flame painted in (each prop burns in its own time)
-    const v2 = v2Fixture(id, ppu, this.tMs + seed * 137);
+    const v2 = v2Fixture(id, ppu, this.tMs + seed * 137, this.options.dungeon);
     if (v2) {
       this.v2Fixture(v2, x, y, z, o);
       return;
     }
-    const prop = flameProp(id, ppu, seed);
+    const prop = flameProp(id, ppu, seed, this.options.dungeon);
     this.sprites.push({ sprite: prop.sprite, x, y, z, flipX: o.flipX });
     let lit = 0;
     let torch: Wick | undefined;

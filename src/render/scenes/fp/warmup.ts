@@ -91,8 +91,9 @@ export function creatureWarmSteps(id: string): WarmStep[] {
     },
   });
   POSES.forEach((pose, k) => {
-    const frames = Math.max(1, enemyClip(id, pose).frames);
     for (const rank of [1, 2, 3, 4]) {
+      // the art of each rank has its own clip (assets v2: a rank may be the pack's sheet or the legacy billboard)
+      const frames = Math.max(1, enemyClip(id, pose, undefined, rank).frames);
       // two cels per step: a rank-1 cel of a big creature costs several milliseconds
       for (let f0 = pose === 'idle' ? 1 : 0; f0 < frames; f0 += 2) {
         steps.push({

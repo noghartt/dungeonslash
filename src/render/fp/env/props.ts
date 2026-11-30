@@ -104,13 +104,15 @@ const CACHE_MAX = 384;
  * (id, scale, animation frame): static props render once per scale, animated ones once per 10 / 8 fps frame.
  * The returned sprite is shared: do not mutate it.
  */
-export function renderProp(id: PropId, pxPerUnit: number, tMs = 0): FpSprite {
+export function renderProp(id: PropId, pxPerUnit: number, tMs = 0, dungeon?: string): FpSprite {
   const draw = DRAW[id];
   if (!draw) throw new Error(`unknown prop: ${id}`);
   if (!(pxPerUnit > 4)) throw new Error(`prop scale too small: ${pxPerUnit}`);
   // assets v2 (ADR 0036): the pack's sheet of this prop, resampled for the scale and stepped by its own fps,
   // while the art set is v2 and it is decoded (its own cache); else the procedural prop below
-  const v2 = v2PropSprite(id, pxPerUnit, tMs);
+  // `dungeon`: where the prop is staged. The pack of that dungeon is asked first, then the pack of the prop's own
+  // biome — never whichever dungeon happens to be decoded, so a shared prop looks the same whatever was visited.
+  const v2 = v2PropSprite(id, pxPerUnit, tMs, [dungeon, PROP_INFO[id].biome]);
   if (v2) return v2;
   const k = Math.round(pxPerUnit * 100) / 100;
   const t = Math.max(0, tMs);

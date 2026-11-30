@@ -9,7 +9,7 @@ export type AbbeyTextureId = (typeof ABBEY_TEXTURE_IDS)[number];
 let cache: Record<AbbeyTextureId, FpTexture> | undefined;
 /** The Drowned Abbey texture set; the v2 pack's textures lie over their namesakes while the art set is v2 (ADR 0036). */
 export function abbeyTextures(): Record<AbbeyTextureId, FpTexture> {
-  return v2Textures('drowned_abbey', abbeyLegacy());
+  return v2Textures('drowned_abbey', abbeyLegacy(), (id) => id === 'flooded_flags' || id === 'cistern_vault');
 }
 function abbeyLegacy(): Record<AbbeyTextureId, FpTexture> {
   if (cache) return cache;

@@ -27,7 +27,7 @@ import {
 } from '../../fp/actors';
 import { THRALL_STANCE } from '../../fp/actors/extra';
 import { poseFrame, poseTiming, type V2PoseState } from '../../v2/clips';
-import { v2ActorActive, v2ActorDef, v2ActorReady, v2ActorSprite } from '../../v2/cels';
+import { v2ActorDef, v2ActorReady, v2ActorSprite, v2ActorWhole } from '../../v2/cels';
 import { v2Active } from '../../v2/store';
 import type { V2ActorDef, V2Rank } from '../../v2/types';
 import { paintWounds, type WoundMark } from './v2-wounds';
@@ -60,18 +60,23 @@ const rankIndex = (rank: number): FpRank => Math.max(0, Math.min(3, Math.round(r
 // ---- assets v2 (ADR 0036): the pack's actor of a creature, when the player chose v2 and it is decoded -------------
 
 /**
- * The pack folder a creature is drawn from now, or undefined (draw the legacy billboard). A boss form looks for a
- * folder of its own (`<creature>_<form>`); a form the legacy art draws as another figure is never stood in for by
- * the base creature's sheets.
+ * The pack folder a creature AT A RANK is drawn from now, or undefined (the legacy billboard draws it). The answer
+ * is per rank because the sprite is: a rank the pack has no (whole) sheet for is legacy in everything — sprite,
+ * clip timings, height and anchors together, never a legacy figure moving to v2 timings. Without `rank` (1..4)
+ * the creature must be v2 at every rank, so the answer holds wherever it stands.
+ *
+ * A boss form looks for a folder of its own (`<creature>_<form>`); a form the legacy art draws as another figure
+ * is never stood in for by the base creature's sheets.
  */
-export function v2ActorOf(defId: string | undefined, form?: string): string | undefined {
+export function v2ActorOf(defId: string | undefined, form?: string, rank?: number): string | undefined {
   if (!defId || !v2Active()) return undefined;
+  let id = defId;
   if (form) {
     const own = `${defId}_${form}`;
-    if (v2ActorActive(own)) return own;
-    if (isFpEnemy(own)) return undefined;
+    if (v2ActorDef(own)) id = own;
+    else if (isFpEnemy(own)) return undefined;
   }
-  return v2ActorActive(defId) ? defId : undefined;
+  return (rank === undefined ? v2ActorWhole(id) : v2ActorReady(id, rankIndex(rank) as V2Rank)) ? id : undefined;
 }
 
 /** HP share under which a body shows its wounded idle (`idle_wounded`, if the pack has the row). */
@@ -145,8 +150,8 @@ export interface EnemySpriteOptions {
 export function enemySprite(defId: string | undefined, o: EnemySpriteOptions): FpSprite {
   const body = enemyBody(o.body);
   // assets v2: the pack's sheet of this creature at this rank, with the engine's gore on top; else the legacy art
-  const vid = v2ActorOf(defId, o.form);
-  if (vid && v2ActorReady(vid, rankIndex(o.rank) as V2Rank)) {
+  const vid = v2ActorOf(defId, o.form, o.rank);
+  if (vid) {
     const v = v2Sprite(vid, billboardOf(defId, o.form), rankIndex(o.rank), o, body);
     if (v) return v;
   }
@@ -162,9 +167,14 @@ export interface EnemyClip {
   loop: boolean;
 }
 
-export function enemyClip(defId: string | undefined, pose: EnemyPose, form?: string): EnemyClip {
+/**
+ * Clip timing of a pose. `rank` (1..4): where the creature stands — the art of THAT rank times the clip (a v2
+ * sheet's own fps and impact frame, or the legacy billboard's when the pack has no sheet for the rank). Without
+ * it the answer is v2 only when every rank is.
+ */
+export function enemyClip(defId: string | undefined, pose: EnemyPose, form?: string, rank?: number): EnemyClip {
   // assets v2: the timeline follows the sheet that will be shown (frames at its own fps, its impact frame)
-  const vid = v2ActorOf(defId, form);
+  const vid = v2ActorOf(defId, form, rank);
   const def = vid ? v2ActorDef(vid) : undefined;
   if (def) return poseTiming(def, pose);
   const c = fpActorClip(billboardOf(defId, form), pose, form);
@@ -203,8 +213,8 @@ export function enemyPoseOf(anim: string): EnemyPose {
 }
 
 /** Standing height (world units). */
-export function enemyHeight(defId: string | undefined, form?: string): number {
-  const vid = v2ActorOf(defId, form);
+export function enemyHeight(defId: string | undefined, form?: string, rank?: number): number {
+  const vid = v2ActorOf(defId, form, rank);
   const def = vid ? v2ActorDef(vid) : undefined;
   if (def) return def.heightUnits;
   return fpEnemyHeight(billboardOf(defId, form));
@@ -255,8 +265,8 @@ export function enemyPxPerUnit(defId: string | undefined, rank: number, form?: s
 export function partAnchor(defId: string | undefined, rank: number, part: string | undefined, form?: string): { right: number; up: number } {
   const id = billboardOf(defId, form);
   const a = fpEnemyAnchor(id, rankIndex(rank), (part ?? 'torso') as CreaturePartId);
-  // a v2 figure has the registry's proportions at its own height
-  const vid = v2ActorOf(defId, form);
+  // a v2 figure (at this rank) has the registry's proportions at its own height
+  const vid = v2ActorOf(defId, form, rank);
   const def = vid ? v2ActorDef(vid) : undefined;
   if (!def) return a;
   const k = def.heightUnits / Math.max(0.1, fpEnemyHeight(id));

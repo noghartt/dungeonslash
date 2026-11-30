@@ -312,7 +312,8 @@ export class BattleScene implements Scene, Stage {
       return { duration: ms, loop: false, impact: mark, ...(RELEASED.has(anim) ? { release: mark } : {}) };
     }
     const a = this.actors.get(actor);
-    const clip = enemyClip(a?.defId, enemyPoseOf(anim));
+    // the art of the rank the actor stands in times the clip (a v2 sheet, or the legacy billboard: fp/actors)
+    const clip = enemyClip(a?.defId, enemyPoseOf(anim), a?.form, a?.rank);
     const mark = clip.ms > 0 && clip.impactMs > 0 ? clip.impactMs / clip.ms : 0.45;
     return { duration: clip.ms || 700, loop: false, impact: mark, ...(RELEASED.has(anim) ? { release: mark } : {}) };
   }
@@ -368,7 +369,7 @@ export class BattleScene implements Scene, Stage {
         // nobody is acting: everybody stands in their slot
         const home = this.home(a);
         if (!a.tween && (Math.abs(a.dist - home.dist) > 0.01 || Math.abs(a.lane - home.lane) > 0.01)) a.tween = { fromD: a.dist, fromL: a.lane, toD: home.dist, toL: home.lane, t: 0, ms: SLOT_MS };
-        if (!a.tween && a.pose !== 'idle' && this.clock - a.poseAt > enemyClip(a.defId, a.pose).ms) this.pose(a, 'idle');
+        if (!a.tween && a.pose !== 'idle' && this.clock - a.poseAt > enemyClip(a.defId, a.pose, a.form, a.rank).ms) this.pose(a, 'idle');
       } else if (!a.dead) {
         this.kill(a, c, true);
       } else if (!c.corpse && a.vanish <= 0 && a.vanishAt < 0) {
@@ -526,7 +527,7 @@ export class BattleScene implements Scene, Stage {
     } else this.pose(a, 'dying');
     if (!c.corpse) {
       if (instant) a.vanish = Math.max(1, a.vanish || VANISH_MS / 2);
-      else a.vanishAt = this.clock + enemyClip(a.defId, 'dying').ms + 250;
+      else a.vanishAt = this.clock + enemyClip(a.defId, 'dying', a.form, a.rank).ms + 250;
     }
   }
 
@@ -558,7 +559,7 @@ export class BattleScene implements Scene, Stage {
       for (const a of this.actors.values()) {
         const home = this.home(a);
         const p = ahead(cam, home.dist, home.lane);
-        const head = project(p.x, p.y, enemyHeight(a.defId, a.form), cam);
+        const head = project(p.x, p.y, enemyHeight(a.defId, a.form, a.rank), cam);
         if (head) out[a.id] = heightOnScreen(head.sy);
       }
     }
@@ -620,7 +621,7 @@ export class BattleScene implements Scene, Stage {
     }
     const a = this.actors.get(id);
     if (!a) return null;
-    const height = enemyHeight(a.defId, a.form);
+    const height = enemyHeight(a.defId, a.form, a.rank);
     const anchor = partAnchor(a.defId, a.rank, partId, a.form);
     const p = ahead(cam, a.dist - 0.03, a.lane + anchor.right);
     return { x: p.x, y: p.y, z: anchor.up, height };
@@ -1103,7 +1104,7 @@ export class BattleScene implements Scene, Stage {
         if (!c.alive || c.kind === 'hero') continue;
         const a = this.actors.get(c.id);
         if (!a || a.vanish > 0) continue;
-        const height = enemyHeight(a.defId, a.form);
+        const height = enemyHeight(a.defId, a.form, a.rank);
         const feet = ahead(this.camera, a.dist - 0.04, a.lane);
         const at: World = { x: feet.x, y: feet.y, z: height * 0.55 };
         for (const s of c.statuses) {
@@ -1118,7 +1119,7 @@ export class BattleScene implements Scene, Stage {
   /** One enemy (or ally) billboard with its contact shadow. */
   private stageActor(st: FpStage, a: FpActor, view: BattleView | null): void {
     const c = view ? findCombatant(view, a.id) : undefined;
-    const clip = enemyClip(a.defId, a.pose, a.form);
+    const clip = enemyClip(a.defId, a.pose, a.form, a.rank);
     let pose = a.pose;
     let tPose = this.clock - a.poseAt;
     if (pose === 'dying' && tPose >= clip.ms) pose = 'dead';
@@ -1139,7 +1140,7 @@ export class BattleScene implements Scene, Stage {
     const a = this.focus ? this.actors.get(this.focus) : undefined;
     if (!a || a.dead) return;
     const p = ahead(st.camera, a.dist, a.lane);
-    const head = project(p.x, p.y, enemyHeight(a.defId, a.form), st.camera);
+    const head = project(p.x, p.y, enemyHeight(a.defId, a.form, a.rank), st.camera);
     if (!head) return;
     const x = Math.round(head.sx);
     const y = Math.max(STAGE.hudTop + 4, Math.round(head.sy) - 6 + (Math.floor(this.t / 260) % 2));

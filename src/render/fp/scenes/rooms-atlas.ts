@@ -217,7 +217,7 @@ export function stagePlace(b: PlaceBiome, r: RoomType, light: number, tMs: numbe
       : (state.variant ?? hash3(state.seed ?? 0, motif, 31)) & 3;
   const width = battle ? Math.max(9, length[r]) : length[r];
   const map = placeMap(b, r, width, variant),
-    st = new Stage(map, PLACE_CAMERA, light, tMs),
+    st = new Stage(map, PLACE_CAMERA, light, tMs, { dungeon: b }),
     end = width - 0.64,
     y = 3.5;
   const oss = b === 'ossuary',

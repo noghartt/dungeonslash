@@ -138,7 +138,7 @@ const NAVE_CAMERA: FpCamera = { x: CAMERA_X, y: NAVE_Y, angle: FACING.e, horizon
 function cathedralNave(tMs: number): ComposedScene {
   const light = 58;
   const map = cathedralNaveMap();
-  const st = new Stage(map, NAVE_CAMERA, light, tMs);
+  const st = new Stage(map, NAVE_CAMERA, light, tMs, { dungeon: 'crimson_cathedral' });
   st.hero(LIGHT.torch, { power: 0.6 });
   dressNave(st);
   // the vicar keeps his altar: at rank-4 distance on the axis
@@ -236,7 +236,7 @@ function cathedralBattle(tMs: number): ComposedScene {
   const light = 34;
   const map = cathedralNaveMap();
   const clock = (((tMs + BOSS_T0) % BOSS_LOOP) + BOSS_LOOP) % BOSS_LOOP;
-  const st = new Stage(map, BOSS_CAMERA, light, tMs);
+  const st = new Stage(map, BOSS_CAMERA, light, tMs, { dungeon: 'crimson_cathedral' });
   const hands = handsOf({
     origin: 'hunter',
     light,

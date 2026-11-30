@@ -123,14 +123,17 @@ export function artVersion(): number {
  * One cel of a screen-space v2 effect sheet over a finished frame: a sheet the size of the frame lies on it, a
  * smaller one is centred by its anchor. `normal` sheets cover what is under them (a stepped Bayer fade below
  * strength 1); `add` sheets LIGHT it — each of their pixels relights the pixel under it by its own colour, so a
- * glow stays on the ramps of what it falls on. `tMs`: time since the effect began.
+ * glow stays on the ramps of what it falls on. `tMs`: time since the effect began. Returns whether the sheet stood
+ * in for this moment — false before it begins and when its cel cannot be had (the caller then draws the procedural
+ * effect instead).
  */
-export function drawV2Sheet(frame: PixelBuffer, def: V2FxDef, tMs: number, strength = 1): void {
-  if (strength <= 0 || tMs < 0) return;
+export function drawV2Sheet(frame: PixelBuffer, def: V2FxDef, tMs: number, strength = 1): boolean {
+  if (tMs < 0) return false;
   const k = Math.floor((tMs * def.fps) / 1000);
-  if (!def.loop && k >= def.frames) return;
+  // played out, or nothing to show at this strength: the sheet still stands in for the moment
+  if ((!def.loop && k >= def.frames) || strength <= 0) return true;
   const cel = v2FxCel(def.id, k % def.frames);
-  if (!cel) return;
+  if (!cel) return false;
   const { w, h, data } = cel.buf;
   const full = w === frame.w && h === frame.h;
   const x0 = full ? 0 : Math.round(frame.w / 2) - cel.ox;
@@ -149,6 +152,7 @@ export function drawV2Sheet(frame: PixelBuffer, def: V2FxDef, tMs: number, stren
       else if (gain >= 1 || gain > bayer4(X, Y)) frame.data[i] = c;
     }
   }
+  return true;
 }
 
 /** What the screen-space pass knows of the moment. */
@@ -201,9 +205,7 @@ export function drawV2Screen(frame: PixelBuffer, s: V2ScreenState): number {
   let n = 0;
   const play = (role: V2ScreenRole, strength: number): void => {
     const def = strength > 0 ? v2ScreenSheet(role, s.gore) : undefined;
-    if (!def) return;
-    drawV2Sheet(frame, { ...def, loop: true }, s.tMs, strength);
-    n++;
+    if (def && drawV2Sheet(frame, { ...def, loop: true }, s.tMs, strength)) n++;
   };
   play('vignette', 1);
   if (s.light !== undefined && s.light <= V2_DARK_LIGHT) play('darkness', 0.35 + 0.65 * (1 - s.light / V2_DARK_LIGHT));

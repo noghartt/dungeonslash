@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { PixelBuffer } from '../pixel/buffer';
 import { PAL, isOnPalette } from '../pixel/palette';
 import { FP_FOCAL, RANK_DIST, type FpTexture } from '../fp/types';
-import { cutCel, emissiveCentre, opaqueBox, resampleCel, v2ActorActive, v2ActorCel, v2ActorReady, v2ActorSprite, v2Backdrop, v2FxCel, v2FxDef, v2FxReplacing, v2PropSprite, v2Texture, v2Textures, v2ViewCel, v2ViewModelDef } from './cels';
+import { clipsFit, cutCel, emissiveCentre, fxSheetProblem, opaqueBox, resampleCel, v2ActorActive, v2ActorCel, v2ActorReady, v2ActorSprite, v2Backdrop, v2FxCel, v2FxDef, v2FxReplacing, v2PropSprite, v2Texture, v2Textures, v2ViewCel, v2ViewModelDef } from './cels';
 import { V2_BAKED, easeLight, lightColorOf } from './lighting';
 import { canDecodeV2, cleanV2Pixels, loadV2Images, v2Pending } from './loader';
 import { packFiles } from './pack';
@@ -229,6 +229,36 @@ describe('v2 cels', () => {
     expect(v2ActorCel('skeleton_soldier', 0, 'idle', 0)).not.toBeNull();
     clearFixture();
     expect(v2FxReplacing('slash')?.id === 'hit_slash' && v2FxCel('hit_slash', 0) !== null).toBe(false);
+  });
+
+  it('checks every sheet against its JSON: one that cannot deliver loses its asset as a whole, and says why', () => {
+    expect(clipsFit({ w: 240, h: 150 }, 40, 50, { idle: { row: 0, frames: 6, fps: 8, loop: true }, dying: { row: 2, frames: 5, fps: 10, loop: false } })).toBeNull();
+    expect(clipsFit({ w: 240, h: 149 }, 40, 50, { dying: { row: 2, frames: 5, fps: 10, loop: false } })).toMatch(/clip "dying"/);
+    expect(clipsFit({ w: 239, h: 150 }, 40, 50, { idle: { row: 0, frames: 6, fps: 8, loop: true } })).toMatch(/runs off the 239×150 sheet/);
+    installFixture();
+    const fx = v2FxDef('hit_slash')!;
+    expect(fxSheetProblem(fx, { w: 96, h: 16 })).toBeNull();
+    // frames may wrap onto further rows
+    expect(fxSheetProblem(fx, { w: 48, h: 32 })).toBeNull();
+    expect(fxSheetProblem(fx, { w: 48, h: 16 })).toMatch(/6 frames of 16×16 do not fit the 48×16 sheet/);
+    expect(fxSheetProblem(fx, { w: 8, h: 160 })).not.toBeNull();
+    // a view model whose sheet is short of a clip row: the whole model is refused (the hand stays procedural)
+    expect(v2ViewModelDef('lantern')).toBeDefined();
+    provideV2Images([['viewmodels/lantern/sheet.png', painted('viewmodels/lantern/sheet.png').crop(0, 0, 240, 50)]]);
+    expect(v2ViewModelDef('lantern')).toBeUndefined();
+    expect(v2ViewCel('lantern', 'idle', 0, 640, 360)).toBeNull();
+    expect(v2ViewModelDef('longsword')).toBeDefined();
+    // a prop sheet narrower than its frames
+    provideV2Images([['env/ossuary/props/sconce_torch.png', painted('env/ossuary/props/sconce_torch.png').crop(0, 0, 30, 24)]]);
+    expect(v2PropSprite('sconce_torch', 64, 0)).toBeUndefined();
+    expect(v2PropSprite('coffin', 64, 0)).toBeDefined();
+    const problems = v2Status().problems.join('\n');
+    expect(problems).toMatch(/viewmodels\/lantern\/sheet\.png: clip "raise_light"/);
+    expect(problems).toMatch(/env\/ossuary\/props\/sconce_torch\.png: prop sconce_torch: 4 × 12×24 runs off the 30×24 sheet/);
+    // whole sheets again: the assets are back and the problems are gone
+    installFixture();
+    expect(v2ViewModelDef('lantern')).toBeDefined();
+    expect(v2Status().problems.some((x) => x.includes('sheet.png: clip'))).toBe(false);
   });
 
   it('light helpers: a sheet\'s colour washed toward white, a tint eased toward full light', () => {

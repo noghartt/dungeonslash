@@ -59,16 +59,20 @@ The work is a vertical slice first (the Ossuary); the contract between the asset
   `assets/v2`. Tests of the v2 path use a synthetic pack painted in code (`src/render/v2/__fixtures__`), outside
   the shipped glob.
 
+* **Decoded sheets are checked against their JSON** (`cels.ts`): a texture of a size the map builder refuses, a
+  sheet too small for a clip row or its frames. Such a sheet makes its one asset legacy as a whole — never half
+  of each, never an exception in a frame — and is listed in `__ds.art().problems`.
+
 ### Adapters with per-asset fallback (ADR 0025's seam, unchanged)
 
 Scenes still talk only to `src/render/scenes/fp`; each adapter asks the pack first.
 
 | Adapter | v2, when the set is v2 and the asset is decoded | else |
 |---|---|---|
-| `actors.ts` | the creature's sheet of that **rank** (a rank without a sheet is legacy on its own): cel by pose and time at the row's fps, `pxPerUnit = FP_FOCAL / rank distance`, emissive mask, the actor's lights; clip timings for the battle timeline from the rows; in-v2 fallbacks (cast → attack, block → idle, hit → idle cel thrown back, dodge → idle cel stepping aside, dying → idle cel sinking, dead → last dying frame; optional `idle_wounded`, `dying_headless`). A boss form needs a folder of its own (`<creature>_<form>`) | registry billboard |
-| `fp/env` (`ossuaryTextures`…, `renderProp`) behind `place.ts` | textures and props of the pack over their legacy namesakes; props resampled nearest-neighbour from their authored `pxPerUnit`, frames by time; a burning prop shows its painted flame and gives the legacy fire of its `kind`; the dungeon's backdrop where the frame looks at nothing | procedural stone and props |
+| `actors.ts` | the creature's sheet of that **rank** (a rank without a whole sheet is legacy in everything: sprite, clip timings, height and anchors are asked per rank, the battle timeline included): cel by pose and time at the row's fps, `pxPerUnit = FP_FOCAL / rank distance`, emissive mask, the actor's lights; clip timings for the battle timeline from the rows; in-v2 fallbacks (cast → attack, block → idle, hit → idle cel thrown back, dodge → idle cel stepping aside, dying → idle cel sinking, dead → last dying frame; optional `idle_wounded`, `dying_headless`). A boss form needs a folder of its own (`<creature>_<form>`) | registry billboard |
+| `fp/env` (`ossuaryTextures`…, `renderProp`) behind `place.ts` | textures and props of the pack over their legacy namesakes; a prop is looked up in the pack of the dungeon it is staged in, then of its own biome (never "whichever is decoded"), resampled nearest-neighbour from its authored `pxPerUnit`, frames by time; a burning prop shows its painted flame and gives the legacy fire of its `kind`; the dungeon's backdrop where the frame looks at nothing | procedural stone and props |
 | `hero.ts` | a burning lantern in the off hand → `lantern`, a one-handed sword in the main hand → `longsword`: the hand's layers of the procedural view are swapped for the v2 cel (corner-anchored on 640×360; above the deck in a fight); clips by `ViewAnimId`, strikes standing in for each other, else idle; the clip takes the row's length and impact | procedural hands — always for a hurt, missing or otherwise-armed hand |
-| `effects.ts` | a sheet whose `replaces` names the legacy `FxId` plays where that effect lands, instead of its billboards and points (or over them, `"over": true`); a spell sequence or a flying effect keeps its procedural gathering and flight and gets the sheet at its impact; the legacy effect's lights are kept; looping auras and hero screen auras likewise | fp/fx |
+| `effects.ts` | a sheet whose `replaces` names the legacy `FxId` plays where that effect lands, instead of its billboards and points (or over them, `"over": true`); a spell sequence or a flying effect keeps its procedural gathering and flight, and from its landing the sheet is the impact; the legacy effect's lights are kept; looping auras and hero screen auras likewise | fp/fx |
 | `common.ts` | `drawV2Screen`: screen-space sheets by role (below) | — |
 | `warmup.ts` | the asynchronous pack step first, then the same steps as before (they warm whatever art is shown) | — |
 
@@ -88,7 +92,9 @@ palette order, and they are *highlight* steps: each continues an older ramp.
   `night`, ember through the dark of `gold`, crimson through `blood` — and sinks into cold stone below it; brighter
   light stops at its own top step; coloured light does not recolour it. Fog fades it the same way.
 * **Nothing climbs onto them.** No master colour is ever relit, fogged, blended or quantized to an accent: nearest-
-  colour searches stop at `MASTER_COUNT`, lit blood still ends at `blood[6]`. An accent is on screen only where v2
+  colour searches stop at `MASTER_COUNT`, the quantize table is the master palette's alone (a blend that falls into
+  an accent's cell, `#5c8ec1` beside frost `#5d8fc0`, resolves to a master colour; an accent survives a quantizer
+  only as the exact colour that was painted), lit blood still ends at `blood[6]`. An accent is on screen only where v2
   art painted it — so a legacy frame is the same picture as before the extension (tested).
 * `quantize`, `art:check`, the theme test and the fp palette tables read the palette and follow it; a test keeps
   `palette.ts` and `palette-v2.hex` identical.
