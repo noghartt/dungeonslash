@@ -1,6 +1,6 @@
 // Film clean masters, then let social-stills compose from the same frozen pixels in every aspect.
 import { join } from 'node:path';
-import { openPage, checkPage, shootCatalog } from './trailer-kit.mjs';
+import { openPage, checkPage, shootCatalog, filmCard } from './trailer-kit.mjs';
 import { stepFrames, shoot } from './capture.mjs';
 import { richState } from './trailer-states.mjs';
 import { FIGHTS } from './trailer-fights.mjs';
@@ -58,9 +58,9 @@ export async function scenes(browser, base, dir, work) {
     }
     throw Error(`never saw ${selector}`);
   };
+  // Enter the title on the virtual clock: its flickering sky must not inherit real boot time.
+  await filmCard(browser, base, 'title-screen', [{ still: 'title', at: 47 }], { fps: 30, outDir: dir });
   await session(async (p) => {
-    await stepFrames(p, 50);
-    await take(p, 'title');
     const rich = await richState();
     const vault = rich.village.stash.items,
       candle = vault.findIndex((i) => i.item.baseId === 'candelabra');
