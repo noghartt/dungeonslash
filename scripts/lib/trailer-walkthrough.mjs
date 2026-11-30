@@ -14,8 +14,8 @@
 // scripts/lib/trailer-walkthrough-states.mjs (the real sim), the other fights from scripts/lib/trailer-fights.mjs.
 //
 // Outputs (media is not committed): walkthrough.mp4 (1280×720, the game's exact 2×, H.264 high + AAC, two-pass
-// loudnorm to −14 LUFS), walkthrough-1080p.mp4 (×3 nearest then area down to 1920×1080), walkthrough-poster.png
-// , walkthrough-chapters.txt, walkthrough-shotlist.txt, contact-sheet.png.
+// loudnorm to −14 LUFS), walkthrough-1080p.mp4 (×3 nearest then area down to 1920×1080), walkthrough-poster.png,
+// walkthrough-chapters.txt, walkthrough-shotlist.txt, contact-sheet.png. Use --only mux to print a reviewed cache.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -127,7 +127,7 @@ const CAPTIONS = [
   { to: 'pack', label: 'The pack', y: 326, rows: [[{ text: 'Every slot counts.', at: ['pack', 0] }, { text: 'The pouch is safe.', at: ['pack', 4.5], tone: 'blood' }]] },
   { to: 'tree', label: 'The passive tree', y: 318, rows: [[{ text: '204 nodes. Spend with care.', at: ['tree', 0] }]] },
   { to: 'tactics', label: 'Tactics', y: 300, rows: [[{ text: 'Write your tactics…', at: ['tactics', 0] }]] },
-  { to: 'glossary', label: 'Glossary', y: 322, rows: [[{ text: 'Follow a term three deep', at: ['glossary', 0] }]] },
+  { to: 'glossary', label: 'Glossary', x: 148, w: 288, y: 322, rows: [[{ text: 'Dig three deep', at: ['glossary', 0] }]] },
   { to: 'gate', label: "The Gravedigger's Gate", y: 268, rows: [[{ text: 'Three dungeons.', at: ['gate', 0] }, { text: 'One is drowned.', at: ['gate', 3], tone: 'frost' }]] },
   { to: 'shrine', label: 'The Drowned Abbey', y: 300, rows: [[{ text: 'Choose your path', at: ['map', 0] }]] },
   { to: 'rule', y: 262, rows: [[{ text: '…then watch them fight', at: ['rule', 0], tone: 'blood' }]] },
@@ -243,7 +243,7 @@ function drawCaption(c) {
     const tag = document.createElement('div');
     tag.textContent = c.label;
     Object.assign(tag.style, {
-      position: 'absolute', left: '50%', top: px(top - 9), transform: 'translateX(-50%)', padding: `${px(1)} ${px(8)} ${px(2)}`, whiteSpace: 'nowrap',
+      position: 'absolute', left: px(c.x), top: px(top - 9), transform: 'translateX(-50%)', padding: `${px(1)} ${px(8)} ${px(2)}`, whiteSpace: 'nowrap',
       fontFamily: 'var(--ds-font-caps)', fontSize: px(12), lineHeight: px(14), letterSpacing: px(1), textTransform: 'uppercase', color: 'var(--ds-gold)',
       background: 'var(--ds-void)', border: `${px(1)} solid var(--ds-blood-700)`, boxShadow: `${px(1)} ${px(1)} 0 var(--ds-void)`, opacity: String(o),
     });
@@ -756,7 +756,7 @@ export async function runWalkthrough(values) {
   const audio = id => join(work, `${id}.pcm`);
   const selected = values.shots?.split(',');
   if (selected?.some(id => !shots.some(s => s.id === id))) throw Error('Unknown walkthrough shot');
-  const film = s => !selected || selected.includes(s.id);
+  const film = s => values.only !== 'mux' && (!selected || selected.includes(s.id));
   const jobs = new Map();
   for (const s of shots.filter(film)) {
     mkdirSync(frameDir(s.id), { recursive: true });
@@ -788,12 +788,12 @@ export async function runWalkthrough(values) {
         const url=document.querySelector('[data-part="url"]');
         const play=document.querySelector('[data-part="play"]');
         if (!url || !play) throw Error('End card missing its CTA');
-        Object.assign(url.style,{width:'360px',marginLeft:'-70px',height:'32px',font:'23px var(--ds-font-caps)',color:'var(--ds-bone-bright)'});
+        Object.assign(url.style,{width:'342px',marginLeft:'-61px',height:'32px',font:'17px var(--ds-font-caps)',color:'var(--ds-bone-bright)'});
         Object.assign(play.style,{width:'360px',marginLeft:'-70px',font:'28px var(--ds-font-logo)',color:'var(--ds-bone-bright)'});
         play.textContent='Play free in your browser';
         const foot=document.querySelector('.ds-title-screen__foot');
         foot.textContent='Every pixel and every note generated in code · Runs on phones too';
-        Object.assign(foot.style,{font:'15px var(--ds-font-prose)',color:'var(--ds-bone-bright)',background:'var(--ds-void)'});
+        Object.assign(foot.style,{font:'20px var(--ds-font-prose)',color:'var(--ds-bone-bright)',background:'var(--ds-void)'});
       });
     };
     for (const [key,wanted] of jobs) {

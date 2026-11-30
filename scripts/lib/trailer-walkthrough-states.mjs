@@ -6,14 +6,14 @@
 //   homeState()        Vesna back in Gravenhold as the abbey's veteran (sim/run/expeditions `makeAbbeyVeteran`:
 //                      level 12, the Cathedral's shepherd dead, so the Drowned Abbey is open at the Gate): worn gear
 //                      for Iron & Ichor, a packed gravedigger's pack with one hole, a loaded vault, two passive
-//                      points to spend, three hirelings waiting at the Gate, the "finish them" rule not written yet
+//                      points to spend, three hirelings waiting at the Gate, the back-rank pistol rule not written yet
 //   abbeyMapState()    the first level of the Drowned Abbey with the company, a few rooms walked, a shrine ahead
 //   abbeyAftermath()   the Tidebound Abbess dead, the spoils taken: Return to Gravenhold or Descend
-//   maimedHome()       the same hunter without arms (the doll)
+//   maimedState()       the same hunter without arms (the doll)
 //   WALK_FIGHTS        the fights of the cut that scripts/lib/trailer-fights.mjs does not have: the company in the
 //                      abbey, the hero held under, the Tidebound Abbess to her High Tide
 import { createSimLoader } from './sim-loader.mjs';
-import { fightOutcome, playFight, prepareForAbbey, roomFixture } from '../scenarios/run-lib/fixture.mjs';
+import { playFight, roomFixture } from '../scenarios/run-lib/fixture.mjs';
 
 export const HERO = { name: 'Vesna', origin: 'hunter' };
 export const ABBEY = 'drowned_abbey';
@@ -43,7 +43,7 @@ async function withSim(fn) {
 
 // ---- the hunter at home ---------------------------------------------------------------------------------------------
 
-/** Where the hole of the pack is (the candelabra, 2×3, is dragged into it). */
+/** Where the hole of the pack is (the oil painting, turned to 2×3, is dragged into it). */
 export const PACK_HOLE = { x: 2, y: 0 };
 
 /** The gravedigger's pack (6×5): [base, x, y, count]. Columns 2–3 of rows 0–2 stay free. */
@@ -76,7 +76,7 @@ const POUCH = [
   ['gold_coins', 0, 1, 80],
   ['vial_of_ichor', 1, 1],
 ];
-/** The vault, largest first (auto-placed): [base, rarity, named relic, count]. The candelabra is the one dragged. */
+/** The vault, largest first (auto-placed): [base, rarity, named relic, count]. The oil painting is the one dragged. */
 const VAULT = [
   ['halberd', 'relic', 'the_gibbet_hook'],
   ['zweihander', 'relic', 'pale_moonlight'],
@@ -185,9 +185,6 @@ function veteran(sim, seed = HOME_SEED) {
   sim.exp.makeAbbeyVeteran(state, seed);
   return state;
 }
-
-/** The candelabra's instance id in a home state (the item dragged into the pack). */
-export const dragItemId = (state) => state.village.stash.items.find((p) => p.item.baseId === 'candelabra')?.item.id;
 
 export function homeState({ settled = false, ready = false } = {}) {
   return withSim(async (sim) => {
