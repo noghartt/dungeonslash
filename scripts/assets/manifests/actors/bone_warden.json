@@ -78,7 +78,7 @@
   "palette": {
    "size": 32
   },
-  "dist": {
+  "rankDistances": {
    "1": 2.0
   },
   "glow": {
