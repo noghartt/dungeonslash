@@ -1,7 +1,8 @@
 // The map and first-fight tours (ADR 0035): after the first tour, "Into the dark" starts by itself at the first level
 // map (its last step is a task: choose a room, done by clicking one), and "First blood" starts in the first fight —
 // which waits, paused, while the tour talks and goes on when it ends. Every card clear of its anchor, inside the view.
-import { assertCardPlaced, tourInfo, waitForStep, walkTour } from './tutorial-lib/tour.mjs';
+import { connectPad, press as padPress } from './pad-lib/pad.mjs';
+import { tourInfo, waitForStep, walkTour } from './tutorial-lib/tour.mjs';
 
 export const description = 'tutorial: into the dark at the first map (room chosen by hand), first blood pauses the first fight';
 export const timeoutMs = 60000;
@@ -54,6 +55,20 @@ export async function run(t) {
   await t.press('Escape');
   t.assert((await tourInfo(t))?.mode === 'skip', 'Esc opens the skip prompt in battle');
   await t.click('tutorial-skip-keep');
+  await waitForStep(t, 'auto');
+
+  t.step('a gamepad: A presses Next, B opens the skip prompt, Start does not resume the fight');
+  await connectPad(t);
+  await padPress(t, 'start');
+  t.assert((await hud()).paused === 'true', 'Start behind the tour did not resume the fight');
+  await t.eval(() => document.querySelector('[data-testid="tutorial-next"]')?.focus());
+  await padPress(t, 'a');
+  await waitForStep(t, 'order');
+  await padPress(t, 'b');
+  t.assert((await tourInfo(t))?.mode === 'skip', 'B opens the skip prompt');
+  await padPress(t, 'b');
+  await waitForStep(t, 'order');
+  await t.click('tutorial-back');
   await waitForStep(t, 'auto');
   const walked = await walkTour(t, { press: (id) => t.click(id), prefix: 'battle-' });
   t.assert(walked.length === 8, `eight battle cards (${walked.join(', ')})`);

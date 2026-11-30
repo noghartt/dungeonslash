@@ -7,6 +7,13 @@ export const description = 'tutorial: first steps offered after New Hunt, walked
 export const timeoutMs = 60000;
 
 export async function run(t) {
+  t.step('automation browsers start with the tutorial off: no offer after a New Hunt');
+  await t.goto('/?fresh=1&seed=1&new=1');
+  await t.waitForScreen('village');
+  await t.sleep(500);
+  t.assert((await t.eval(() => window.__ds.tutorial.state().enabled)) === false, 'off by default under automation');
+  t.assert(!(await tourInfo(t)), 'no tour under automation');
+
   t.step('new hunt with the tutorial on');
   await t.goto('/?fresh=1&seed=1&tutorial=on');
   await t.waitForScreen('title');

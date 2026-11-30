@@ -105,6 +105,11 @@ works at once with `t.setDevice`, getting one back needs a `t.goto`.
   `shell-rotate-dismiss`, `shell-rotate-fullscreen`, `shell-fullscreen`. In portrait on a phone preset the rotate layer
   covers the game and the stage is held: tap `shell-rotate-dismiss` first, or stay in landscape.
 
+## The tutorial
+
+Tours and hints never appear in these browsers unless asked for: automation (`navigator.webdriver`) defaults them to
+off. Add `?tutorial=on` to `t.goto` to meet them, and use `tutorial-lib/tour.mjs` to read and walk them (ADR 0035).
+
 ## Slow scenarios
 
 A scenario that takes minutes should `export const slow = true;`: `pnpm e2e` (and so `pnpm verify`) skips it and prints the name;

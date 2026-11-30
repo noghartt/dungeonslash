@@ -27,6 +27,7 @@ index.html → src/main.tsx → app/bootstrap.ts boot()
 | `lifecycle.ts` | the page's life on a phone: save + stage hold + audio suspend when hidden, audio unlock on every accepted gesture (ADR 0027) |
 | `graveyard.ts` | permadeath (ADR 0028): `buryIfFallen` (Graveyard entry + save erased, on every commit and before every save), `graveyard` signal |
 | `changelog.ts` | the changelog data, newest first; `APP_VERSION` (= package.json `version`, tested) |
+| `tutorial.ts` | the tours' runtime (`tourRun`, `activeHint`, start / step / end, replay, hints switch) and the session switch `?tutorial=off\|on` (automation browsers default to off); pure progress and sequencing in `tutorial-progress.ts`; content and layer in `src/ui/tutorial/` (ADR 0035) |
 | `mobile.ts` | the shell's chrome outside the game rect: the rotate-your-device layer and the fullscreen toggle (ADR 0027) |
 | `input/` | input actions + default keys / pad buttons, rebinding (`settings.controls`), `isAction(event, id)`, gamepad polling, spatial focus navigation, modality (ADR 0033) |
 
@@ -103,14 +104,14 @@ module that owns the scene, imported by `bootstrap.ts`). Scenes read `gameStore.
 
 `window.__ds`: `ready`, `screen()`, `params()`, `phase()`, `state()`, `settings()`, `navigate(screen, params?)`,
 `back()`, `newGame({ name?, origin?, seed? })`, `loadState(state)`, `save()`, `clearSave()`, `simReady()`,
-`audio()`, `stage.{scale(),frame(),timeMs(),advance(ms),layout()}`, `game` (the controller), `loading()` (the loading job
+`audio()`, `stage.{scale(),frame(),timeMs(),advance(ms),layout()}`, `game` (the controller), `tutorial` (ADR 0035), `loading()` (the loading job
 in progress or null), `errors: string[]`. `ready` turns true after the boot warm-up (and the dungeon's, when the
 save resumes inside one).
 
 URL: `?seed=N` (seed of new games) · `?fresh=1` (ignore the saved game at boot) · `?new=1[&name=…&origin=…]`
 (create a game at boot) · `?dungeon=<id>[&room=<type|any>[&choice=<id>]]` (walk the game into a dungeon, the
 first room of that type and one prompt choice: `choice=fight` starts the fight) · `?loading=<0..100>` (pin the
-loading screen) · hash `#/<screen>?k=v` (deep link, guarded). Example:
+loading screen) · `?tutorial=off|on` (tours and hints this session) · `?tour=<id>[&step=N]` (open a tour at a step) · hash `#/<screen>?k=v` (deep link, guarded). Example:
 `/?fresh=1&seed=1&new=1#/shop?building=market`.
 
 Keys: `Esc` closes a side screen · `I` opens / closes the character sheet on its Equipment tab.
