@@ -12,7 +12,7 @@
   "cleanup": {
     "quadrant": 1,
     "texture": "64x64, 8px wrapped min-cost overlap",
-    "gain": 1.24,
+    "gain": 1.06,
     "palette": "v2 stone/night only"
   }
 }
