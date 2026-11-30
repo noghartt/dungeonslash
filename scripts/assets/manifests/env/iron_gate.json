@@ -1,0 +1,16 @@
+{
+  "id": "iron_gate",
+  "source": "portcullis",
+  "prompt": "Dark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\nSquare game wall tile SPRITE of an intricate gothic forged silver-steel portcullis, frontal orthographic elevation, 7 closely spaced twisting iron bars with silver highlights, brass shields and spear points, a broad studded bronze horizontal rail and pointed arch tracery, interlocking openwork ogives. Span ENTIRE width and height; no stone, no masonry, no legs. Bright and well lit, silhouette clearly readable; isolated against pure chroma green #00FF00 uniformly filling all negative space, no shaded green and no floor. Top and bottom crop into tips.",
+  "refs": [],
+  "model": "Nano Banana Pro",
+  "endpoint": "fal-ai/nano-banana-pro",
+  "request_id": "01a22cb0-cb71-7451-94ea-12f814dd0539",
+  "url": "https://v3b.fal.media/files/b/0ab48c83/dqyXja2rzZ1xGKZt7WSLm_xIPflJhS.png",
+  "date": "2026-11-30",
+  "cost_usd": 0.15,
+  "cleanup": {
+    "quadrant": null,
+    "texture": "64x64, 8px wrapped min-cost overlap, gain 1.24, palette-v2"
+  }
+}

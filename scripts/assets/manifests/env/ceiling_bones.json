@@ -1,0 +1,16 @@
+{
+  "id": "ceiling_bones",
+  "source": "surfaces",
+  "prompt": "Four separate square orthographic game texture swatches in perfect edge-to-edge 2x2 grid absolutely no spacing no borders. TOP LEFT: top-down irregular fitted polygonal grey limestone flagstones, chipped, hairline joints, large slabs. TOP RIGHT: same flagstone floor with a small central rusted iron drain grille. BOTTOM LEFT: upward view old slate ceiling bricks in horizontal courses with diagonal rib vault crossing in X. BOTTOM RIGHT: ceiling with herringbone stacked femurs and skulls embedded in brick, gothic bone decorations. All tileable repeating evenly lit readable albedo. No perspective or lighting falloff.\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.",
+  "refs": [],
+  "model": "Nano Banana Pro",
+  "endpoint": "fal-ai/nano-banana-pro",
+  "request_id": "01a22cad-3b48-7782-b295-e3f910f1d72e",
+  "url": "https://v3b.fal.media/files/b/0ab48c6c/VAkA-l63NLs-dZqi8W2sf_IBJxI5OA.png",
+  "date": "2026-11-30",
+  "cost_usd": 0.0375,
+  "cleanup": {
+    "quadrant": 3,
+    "texture": "64x64, 8px wrapped min-cost overlap, gain 1.24, palette-v2"
+  }
+}

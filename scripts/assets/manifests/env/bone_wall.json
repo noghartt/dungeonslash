@@ -1,0 +1,16 @@
+{
+  "id": "bone_wall",
+  "source": "ossicles",
+  "prompt": "Dark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\nSingle material tile albedo: a PARIS CATACOMBS wall, edge-to-edge layers of densely stacked weathered ivory femur ends and an uneven row of human skulls at middle arranged into a broad chevron, old mortar and ochre moss behind. Orthographic frontal, 6 big skulls across total and 3 layers of femurs. Soft diffuse ambient exposure. No braziers, torches, candles, accents or lights. Only vast bone wall texture reaching every edge of square.",
+  "refs": [],
+  "model": "Nano Banana Pro",
+  "endpoint": "fal-ai/nano-banana-pro",
+  "request_id": "01a22cb0-cb70-7ab0-9553-5fb193a2408c",
+  "url": "https://v3b.fal.media/files/b/0ab48c83/aGztSYt359hrBbJHGevms_glEcZHI7.png",
+  "date": "2026-11-30",
+  "cost_usd": 0.15,
+  "cleanup": {
+    "quadrant": null,
+    "texture": "64x64, 8px wrapped min-cost overlap, gain 1.24, palette-v2"
+  }
+}
