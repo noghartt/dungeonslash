@@ -1,0 +1,17 @@
+{
+  "id": "holy_censer",
+  "hand": "off",
+  "corner": "bottom-left",
+  "file": "sheet.png",
+  "emit": "sheet.emit.png",
+  "frameW": 221,
+  "frameH": 265,
+  "offsetX": 0,
+  "offsetY": 0,
+  "clips": {
+    "idle": {"row": 0, "frames": 12, "fps": 8, "loop": true},
+    "cast": {"row": 1, "frames": 11, "fps": 10, "impactFrame": 5}
+  },
+  "deckLift": false,
+  "lights": [{"x": 76, "y": 198, "color": "#ffb35c", "radius": 2.4, "flicker": 0.12, "kind": "censer", "hero": true, "track": {"idle": [[76, 198], [71, 197], [71, 197], [71, 197], [71, 197], [71, 197], [76, 198], [78, 198], [77, 197], [82, 198], [77, 197], [78, 198]], "cast": [[76, 198], [86, 197], [61, 124], [61, 110], [61, 104], [61, 104], [61, 104], [61, 104], [61, 112], [76, 212], [76, 198]]}}]
+}

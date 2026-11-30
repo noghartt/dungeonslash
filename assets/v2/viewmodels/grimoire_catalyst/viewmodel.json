@@ -1,0 +1,18 @@
+{
+  "id": "grimoire_catalyst",
+  "hand": "off",
+  "corner": "bottom-left",
+  "file": "sheet.png",
+  "emit": "sheet.emit.png",
+  "frameW": 201,
+  "frameH": 268,
+  "offsetX": 0,
+  "offsetY": 0,
+  "clips": {
+    "idle": {"row": 0, "frames": 8, "fps": 6, "loop": true},
+    "cast": {"row": 1, "frames": 11, "fps": 10, "impactFrame": 6},
+    "walk": {"row": 2, "frames": 8, "fps": 10, "loop": true}
+  },
+  "deckLift": false,
+  "lights": [{"x": 76, "y": 148, "color": "#ab72b4", "radius": 1.4, "flicker": 0.15, "track": {"idle": [[76, 148], [83, 128], [83, 129], [76, 149], [76, 149], [80, 135], [80, 134], [76, 148]], "cast": [[76, 148], [83, 122], [91, 84], [146, 59], [146, 51], [146, 51], [146, 49], [146, 51], [146, 59], [76, 162], [76, 148]], "walk": [[76, 148], [83, 130], [84, 132], [77, 151], [76, 149], [80, 137], [79, 137], [75, 150]]}}]
+}

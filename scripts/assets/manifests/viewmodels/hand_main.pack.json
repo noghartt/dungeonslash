@@ -1,0 +1,269 @@
+{
+ "id": "hand_main",
+ "hand": "main",
+ "corner": "bottom-right",
+ "out": "assets/v2/viewmodels/hand_main",
+ "deckLift": false,
+ "indexed": true,
+ "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/layers",
+ "clips": {
+  "idle": {
+   "seq": [
+    {
+     "f": 0
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    }
+   ],
+   "fps": 2,
+   "loop": true,
+   "frames": [
+    "hand_main__midle.png",
+    "hand_main__mpunch.png",
+    "hand_main__bomb.png",
+    "hand_main__knives.png",
+    "hand_main__release.png"
+   ]
+  },
+  "punch": {
+   "seq": [
+    {
+     "f": 0,
+     "dy": 20,
+     "extend": [
+      "bottom:0.39",
+      "right:0.57"
+     ]
+    },
+    {
+     "f": 1,
+     "dx": 30,
+     "dy": 60,
+     "extend": [
+      "bottom:0.39",
+      "right:0.29"
+     ]
+    },
+    {
+     "f": 1
+    },
+    {
+     "f": 1,
+     "dx": -1,
+     "dy": 1,
+     "extend": [
+      "bottom:0.39",
+      "right:0.29"
+     ]
+    },
+    {
+     "f": 1,
+     "dx": 12,
+     "dy": 24,
+     "extend": [
+      "bottom:0.39",
+      "right:0.29"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 16,
+     "extend": [
+      "bottom:0.39",
+      "right:0.57"
+     ]
+    }
+   ],
+   "fps": 12,
+   "impactFrame": 2,
+   "frames": [
+    "hand_main__midle.png",
+    "hand_main__mpunch.png",
+    "hand_main__bomb.png",
+    "hand_main__knives.png",
+    "hand_main__release.png"
+   ]
+  },
+  "throw": {
+   "seq": [
+    {
+     "f": 0,
+     "dy": 20,
+     "extend": [
+      "bottom:0.39",
+      "right:0.57"
+     ]
+    },
+    {
+     "f": 2,
+     "dy": 24,
+     "extend": [
+      "bottom:0.18",
+      "right:0.86"
+     ]
+    },
+    {
+     "f": 2
+    },
+    {
+     "f": 4
+    },
+    {
+     "f": 4,
+     "dy": 2,
+     "extend": [
+      "bottom:0.29",
+      "right:0.32"
+     ]
+    },
+    {
+     "f": 4,
+     "dy": 40,
+     "extend": [
+      "bottom:0.29",
+      "right:0.32"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 24,
+     "extend": [
+      "bottom:0.39",
+      "right:0.57"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 10,
+   "impactFrame": 3,
+   "frames": [
+    "hand_main__midle.png",
+    "hand_main__mpunch.png",
+    "hand_main__bomb.png",
+    "hand_main__knives.png",
+    "hand_main__release.png"
+   ]
+  },
+  "throw_knife": {
+   "seq": [
+    {
+     "f": 0,
+     "dy": 20,
+     "extend": [
+      "bottom:0.39",
+      "right:0.57"
+     ]
+    },
+    {
+     "f": 3,
+     "dy": 24,
+     "extend": [
+      "bottom:0.18",
+      "right:0.82"
+     ]
+    },
+    {
+     "f": 3
+    },
+    {
+     "f": 4
+    },
+    {
+     "f": 4,
+     "dy": 2,
+     "extend": [
+      "bottom:0.29",
+      "right:0.32"
+     ]
+    },
+    {
+     "f": 4,
+     "dy": 40,
+     "extend": [
+      "bottom:0.29",
+      "right:0.32"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 24,
+     "extend": [
+      "bottom:0.39",
+      "right:0.57"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 10,
+   "impactFrame": 3,
+   "frames": [
+    "hand_main__midle.png",
+    "hand_main__mpunch.png",
+    "hand_main__bomb.png",
+    "hand_main__knives.png",
+    "hand_main__release.png"
+   ]
+  },
+  "walk": {
+   "derive": {
+    "clip": "idle",
+    "frames": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "offsets": [
+     [
+      0,
+      0
+     ],
+     [
+      -1,
+      2
+     ],
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      2
+     ]
+    ],
+    "extend": [
+     "right",
+     "bottom"
+    ]
+   },
+   "fps": 5,
+   "loop": true
+  }
+ },
+ "emissive": {
+  "colors": [
+   "#fff0a8",
+   "#f8cf58",
+   "#ffb35c"
+  ],
+  "near": [
+   "#fff0a8",
+   "#ffb35c"
+  ],
+  "rx": 6,
+  "ry": 8
+ }
+}

@@ -1,0 +1,313 @@
+{
+ "id": "flintlock_pistol",
+ "hand": "off",
+ "corner": "bottom-left",
+ "out": "assets/v2/viewmodels/flintlock_pistol",
+ "deckLift": false,
+ "indexed": true,
+ "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/layers",
+ "clips": {
+  "idle": {
+   "frames": [
+    "flintlock_pistol__guard.png",
+    "flintlock_pistol__aim.png",
+    "flintlock_pistol__reload.png"
+   ],
+   "seq": [
+    {
+     "f": 0
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 4,
+   "loop": true
+  },
+  "shoot": {
+   "frames": [
+    "flintlock_pistol__guard.png",
+    "flintlock_pistol__aim.png",
+    "flintlock_pistol__reload.png"
+   ],
+   "seq": [
+    {
+     "f": 1,
+     "dx": -6,
+     "dy": 10,
+     "extend": [
+      "bottom:-0.18",
+      "left:0.39"
+     ]
+    },
+    {
+     "f": 1,
+     "flash": {
+      "at": [
+       209,
+       173
+      ],
+      "r": 26,
+      "dir": -35,
+      "seed": 1
+     }
+    },
+    {
+     "f": 1,
+     "rot": -7,
+     "pivot": [
+      89,
+      277
+     ],
+     "extend": [
+      "bottom:-0.18",
+      "left:0.39"
+     ],
+     "flash": {
+      "at": [
+       207,
+       162
+      ],
+      "r": 13,
+      "dir": -50,
+      "seed": 2
+     },
+     "smoke": {
+      "at": [
+       210,
+       168
+      ],
+      "r": 7,
+      "age": 0.1
+     }
+    },
+    {
+     "f": 1,
+     "rot": -3,
+     "pivot": [
+      89,
+      277
+     ],
+     "extend": [
+      "bottom:-0.18",
+      "left:0.39"
+     ],
+     "smoke": {
+      "at": [
+       212,
+       164
+      ],
+      "r": 8,
+      "age": 0.35
+     }
+    },
+    {
+     "f": 1,
+     "smoke": {
+      "at": [
+       214,
+       158
+      ],
+      "r": 9,
+      "age": 0.6
+     }
+    },
+    {
+     "f": 1,
+     "smoke": {
+      "at": [
+       216,
+       152
+      ],
+      "r": 10,
+      "age": 0.85
+     }
+    },
+    {
+     "f": 0,
+     "dy": 12,
+     "extend": [
+      "bottom:-0.21",
+      "left:0.86"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 10,
+   "impactFrame": 1
+  },
+  "reload": {
+   "frames": [
+    "flintlock_pistol__guard.png",
+    "flintlock_pistol__aim.png",
+    "flintlock_pistol__reload.png"
+   ],
+   "seq": [
+    {
+     "f": 0,
+     "dy": 10,
+     "extend": [
+      "bottom:-0.21",
+      "left:0.86"
+     ]
+    },
+    {
+     "f": 2,
+     "dy": 24,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.61"
+     ]
+    },
+    {
+     "f": 2,
+     "dy": 4,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.61"
+     ]
+    },
+    {
+     "f": 2
+    },
+    {
+     "f": 2,
+     "dy": 3,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.61"
+     ]
+    },
+    {
+     "f": 2
+    },
+    {
+     "f": 2,
+     "dy": 3,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.61"
+     ]
+    },
+    {
+     "f": 2
+    },
+    {
+     "f": 2,
+     "dy": 3,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.61"
+     ]
+    },
+    {
+     "f": 2
+    },
+    {
+     "f": 2,
+     "dx": -1,
+     "dy": -2,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.61"
+     ]
+    },
+    {
+     "f": 2
+    },
+    {
+     "f": 0,
+     "dy": 16,
+     "extend": [
+      "bottom:-0.21",
+      "left:0.86"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 10,
+   "impactFrame": 10
+  },
+  "walk": {
+   "derive": {
+    "clip": "idle",
+    "frames": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "offsets": [
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      -1,
+      3
+     ],
+     [
+      -1,
+      2
+     ]
+    ],
+    "extend": [
+     "left",
+     "bottom"
+    ]
+   },
+   "fps": 10,
+   "loop": true
+  }
+ }
+}

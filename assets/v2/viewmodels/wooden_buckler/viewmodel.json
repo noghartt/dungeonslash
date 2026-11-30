@@ -1,0 +1,17 @@
+{
+  "id": "wooden_buckler",
+  "hand": "off",
+  "corner": "bottom-left",
+  "file": "sheet.png",
+  "frameW": 159,
+  "frameH": 252,
+  "offsetX": 0,
+  "offsetY": 0,
+  "clips": {
+    "idle": {"row": 0, "frames": 8, "fps": 4, "loop": true},
+    "block": {"row": 1, "frames": 8, "fps": 10, "impactFrame": 2},
+    "punch": {"row": 2, "frames": 7, "fps": 12, "impactFrame": 2},
+    "walk": {"row": 3, "frames": 8, "fps": 10, "loop": true}
+  },
+  "deckLift": false
+}

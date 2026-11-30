@@ -1,0 +1,34 @@
+{
+ "id": "body_shoulder_charge",
+ "class": "viewmodels",
+ "hand": "both",
+ "date": "2026-11-30",
+ "worker": "viewmodels2",
+ "summary": "The hero's own shoulder filling the corner (shoulder_charge). Clips idle, shoulder_charge: stills by Codex, motion made in code (keyframed whole-pixel shifts and turns of the stills, drawn smears, streaks, flashes, smoke, flames, glow pulses: scripts/assets/pack_viewmodel.py `build_frame`). No video, no fal cost.",
+ "stills": [
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/body_shoulder_charge__shoulder/shoulder.png",
+   "role": "shoulder",
+   "refs": [
+    "hero-guard.png",
+    "style-anchor.jpg"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as shoulder.png (portrait 1024x1536). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): hero-guard.png = the approved first-person view model of the same hero (match its pixel scale, colours, dark leather and indigo cloth, and its light; do NOT copy the sword); style-anchor.jpg = the target mood and value plan of the game.\n\nThe image: First-person VIEW MODEL for a pixel-art dungeon crawler — a first-person SHOULDER CHARGE: the player's own RIGHT SHOULDER, seen from the player's eyes, huge and close, fills the bottom-right of the picture: the dark indigo wool coat with a worn dark leather pauldron strapped over it, the round of the shoulder rising to about 26 percent from the top at the right; it leaves the picture through the RIGHT and BOTTOM edges.  Light: warm gold-orange light from the hero's own lantern low on the LEFT rakes the near faces and left edges and lights the glove's knuckles; a cold blue-violet rim light from behind and above outlines the right and top edges and the top of the sleeve; everything else very dark (deep indigo, slate, oxblood-brown). Metal is cold dark steel or old iron (slate blue-grey and near-black, never bright grey), wood is dark worn brown. PIXEL SCALE: every pixel a crisp 6x6 block (a fine pixel grid), a 1-pixel dark outline on the shadow side.\n\nSingle subject only (the shoulder), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject. No motion blur, no speed lines: a crisp still pose. It is cut only by the picture edges described. Everything else is whole, inside the picture, with green margin around it.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n",
+   "cleanup": {
+    "cmd": "pack_viewmodel.py still --cell 6 (ramps: tools/px.py; a second pass with a glow ramp keeps only its bright steps)",
+    "place": "place --at 470,104 --extend bottom:0.04 --extend right:0.14"
+   }
+  }
+ ],
+ "videos": [],
+ "clips": {
+  "idle": "idle: the guard still with a 1 px breath",
+  "shoulder_charge": "see the pack spec"
+ },
+ "pack": "scripts/assets/manifests/viewmodels/body_shoulder_charge.pack.json -> pack_viewmodel.py pack (indexed PNG; emissive = what the code drew lit: smears, flames, flashes, glows; plus the spec's emissive colours)",
+ "cost_usd": 0,
+ "style_paragraph": "Every still prompt above = per-asset paragraph + the STYLE paragraph of scripts/assets/style.md (verbatim) + a sprite tail adapted to a view model cut by the screen corner.",
+ "raw": "Raw Codex outputs, prompts, pixelized stills and screen layers: /Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/ (not committed; codex/, px/, layers/, gen.py, tools/); paths above are relative to it."
+}

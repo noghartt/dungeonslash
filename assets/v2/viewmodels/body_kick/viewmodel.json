@@ -1,0 +1,15 @@
+{
+  "id": "body_kick",
+  "hand": "both",
+  "corner": "bottom-center",
+  "file": "sheet.png",
+  "frameW": 152,
+  "frameH": 189,
+  "offsetX": 50,
+  "offsetY": 0,
+  "clips": {
+    "idle": {"row": 0, "frames": 1, "fps": 1, "loop": true},
+    "kick": {"row": 1, "frames": 8, "fps": 10, "impactFrame": 2}
+  },
+  "deckLift": false
+}

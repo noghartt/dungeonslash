@@ -1,0 +1,52 @@
+{
+ "id": "hands",
+ "class": "viewmodels",
+ "hand": "both",
+ "date": "2026-11-30",
+ "worker": "viewmodels2",
+ "summary": "Both hands for the two-armed gestures: pray and bandage (`hand: both`). Clips idle, pray, bandage: stills by Codex, motion made in code (keyframed whole-pixel shifts and turns of the stills, drawn smears, streaks, flashes, smoke, flames, glow pulses: scripts/assets/pack_viewmodel.py `build_frame`). No video, no fal cost.",
+ "stills": [
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/hands__pray/pray.png",
+   "role": "pray",
+   "refs": [
+    "hero-guard.png",
+    "hero-lantern.png",
+    "style-anchor.jpg"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as pray.png (landscape 1536x1024). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): hero-guard.png and hero-lantern.png = the approved first-person view models of the same hero's right and left hands (keep these exact gloves, cuffs, buckle straps and indigo sleeves, the pixel scale, colours and light; do NOT copy the sword or the lantern); style-anchor.jpg = the target mood and value plan of the game.\n\nThe image: First-person VIEW MODEL for a pixel-art dungeon crawler — PRAYING, framed as the whole first-person screen: BOTH gloved hands pressed together palm to palm in front of the chest at the bottom centre of the view, fingertips up at about 50 percent from the left and 36 percent from the top, a soft warm gold holy light glowing between the palms and on the fingertips; both forearms rise from the BOTTOM edge (left one from the bottom-left, right one from the bottom-right) and leave the picture there. Same hero as hero-guard.png: BOTH hands in the same worn DARK UMBER-BROWN leather work gloves with thick cuffs and dull iron buckle straps, both forearms in the dark indigo wool coat sleeves. Light: warm gold-orange light from the hero's own lantern low on the LEFT rakes the near faces and left edges and lights the glove's knuckles; a cold blue-violet rim light from behind and above outlines the right and top edges and the top of the sleeve; everything else very dark (deep indigo, slate, oxblood-brown). Metal is cold dark steel or old iron (slate blue-grey and near-black, never bright grey), wood is dark worn brown. PIXEL SCALE: every pixel a crisp 5x5 block (a fine pixel grid), a 1-pixel dark outline on the shadow side.\n\nSingle subject only (both hands and sleeves), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject. No motion blur, no speed lines: a crisp still pose. The sleeves leave the picture only through the bottom and left edges as described. Everything else is whole, inside the picture, with green margin around it.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n",
+   "cleanup": {
+    "cmd": "pack_viewmodel.py still --cell 5 (ramps: tools/px.py; a second pass with a glow ramp keeps only its bright steps)",
+    "place": "place --at 166,95 "
+   }
+  },
+  {
+   "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+   "cost_usd": 0,
+   "file": "codex/hands__bandage/bandage.png",
+   "role": "bandage",
+   "refs": [
+    "hero-guard.png",
+    "hero-lantern.png",
+    "style-anchor.jpg"
+   ],
+   "prompt": "Use the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as bandage.png (landscape 1536x1024). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached references (our own images): hero-guard.png and hero-lantern.png = the approved first-person view models of the same hero's right and left hands (keep these exact gloves, cuffs, buckle straps and indigo sleeves, the pixel scale, colours and light; do NOT copy the sword or the lantern); style-anchor.jpg = the target mood and value plan of the game.\n\nThe image: First-person VIEW MODEL for a pixel-art dungeon crawler — BANDAGING a wound, framed as the whole first-person screen: the LEFT forearm is held level across the lower middle of the view (the hand at the right, half open), a strip of off-white linen BANDAGE wound around it in several turns with a dark red stain soaking through; the RIGHT hand above it pulls the loose end of the linen tight, the roll in its fingers. The left forearm leaves the picture through the LEFT edge low down, the right forearm through the BOTTOM edge at the right. Same hero as hero-guard.png: BOTH hands in the same worn DARK UMBER-BROWN leather work gloves with thick cuffs and dull iron buckle straps, both forearms in the dark indigo wool coat sleeves. Light: warm gold-orange light from the hero's own lantern low on the LEFT rakes the near faces and left edges and lights the glove's knuckles; a cold blue-violet rim light from behind and above outlines the right and top edges and the top of the sleeve; everything else very dark (deep indigo, slate, oxblood-brown). Metal is cold dark steel or old iron (slate blue-grey and near-black, never bright grey), wood is dark worn brown. PIXEL SCALE: every pixel a crisp 5x5 block (a fine pixel grid), a 1-pixel dark outline on the shadow side.\n\nSingle subject only (both hands, sleeves and bandage), on a perfectly flat pure chroma green background (#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject. No motion blur, no speed lines: a crisp still pose. The sleeves leave the picture only through the bottom and left edges as described. Everything else is whole, inside the picture, with green margin around it.\n\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject —\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n",
+   "cleanup": {
+    "cmd": "pack_viewmodel.py still --cell 5 (ramps: tools/px.py; a second pass with a glow ramp keeps only its bright steps)",
+    "place": "place --at 166,110 --extend left:0.3 --extend bottom"
+   }
+  }
+ ],
+ "videos": [],
+ "clips": {
+  "idle": "idle: the guard still with a 1 px breath",
+  "pray": "see the pack spec",
+  "bandage": "see the pack spec"
+ },
+ "pack": "scripts/assets/manifests/viewmodels/hands.pack.json -> pack_viewmodel.py pack (indexed PNG; emissive = what the code drew lit: smears, flames, flashes, glows; plus the spec's emissive colours)",
+ "cost_usd": 0,
+ "style_paragraph": "Every still prompt above = per-asset paragraph + the STYLE paragraph of scripts/assets/style.md (verbatim) + a sprite tail adapted to a view model cut by the screen corner.",
+ "raw": "Raw Codex outputs, prompts, pixelized stills and screen layers: /Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/ (not committed; codex/, px/, layers/, gen.py, tools/); paths above are relative to it."
+}

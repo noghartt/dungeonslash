@@ -1,0 +1,69 @@
+{
+ "id": "body_shoulder_charge",
+ "hand": "both",
+ "corner": "bottom-right",
+ "out": "assets/v2/viewmodels/body_shoulder_charge",
+ "deckLift": false,
+ "indexed": true,
+ "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/layers",
+ "clips": {
+  "idle": {
+   "seq": [
+    {
+     "f": 0
+    }
+   ],
+   "fps": 1,
+   "loop": true,
+   "frames": [
+    "body_shoulder_charge__shoulder.png"
+   ]
+  },
+  "shoulder_charge": {
+   "seq": [
+    {
+     "f": 0,
+     "dx": 140,
+     "dy": 140
+    },
+    {
+     "f": 0,
+     "dx": 50,
+     "dy": 50
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0,
+     "dx": -3,
+     "dy": -3
+    },
+    {
+     "f": 0,
+     "dx": 20,
+     "dy": 20
+    },
+    {
+     "f": 0,
+     "dx": 60,
+     "dy": 60
+    },
+    {
+     "f": 0,
+     "dx": 120,
+     "dy": 120
+    },
+    {
+     "f": 0,
+     "hide": true
+    }
+   ],
+   "fps": 10,
+   "impactFrame": 2,
+   "frames": [
+    "body_shoulder_charge__shoulder.png"
+   ]
+  }
+ }
+}

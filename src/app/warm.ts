@@ -52,7 +52,7 @@ export function bootJob(): LoadingJob | null {
 export function dungeonJob(state: GameState): LoadingJob | null {
   const run = state.run;
   if (!run) return null;
-  const art = artWarmSteps(run.dungeon, run.depth);
+  const art = artWarmSteps(run.dungeon, run.depth, state.hero ?? null);
   if (art.length === 0) return planDungeon(state);
   return { title: `Descending into ${dungeonName(run.dungeon)}`, steps: art, seed: (run.seed + run.depth) >>> 0, next: () => planDungeon(state) };
 }
