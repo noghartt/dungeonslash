@@ -7,7 +7,7 @@ export { Bar } from './bar';
 export type { BarProps } from './bar';
 export { Tabs } from './tabs';
 export type { TabDef, TabsProps } from './tabs';
-export { Modal } from './modal';
+export { Modal, useModalLayer } from './modal';
 export type { ModalProps } from './modal';
 export { Tooltip, TooltipLayer, showTooltip, hideTooltip, viewRect, viewPoint, tooltip, touchTip, touchTipOf, tapActs, tipHandlers } from './tooltip';
 // --- post-MVP glossary terms (ADR 0034) ---

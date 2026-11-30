@@ -14,12 +14,14 @@ import { settings } from '../../app/settings';
 import { state as stateSignal } from '../../app/store';
 import { isAction } from '../../app/input/bindings';
 import { uiSound } from '../../app/ui-sound';
+import { replayTutorial, tutorialEnabled } from '../../app/tutorial';
 import { clamp } from '../../core/math';
 import { VIEW_H, VIEW_W } from '../../data/ids';
 import type { BuildingId } from '../../data/ids';
 import { getVillageArt, getVillageLayout, type VillageBuilding } from '../../render/scenes/village';
 import { Button, clickFromTouch, focusFromTouch, hintSuffix, hintText, inputKind, isTouch, pressGesture } from '../base';
 import { BUILDING_META, HeroSummary, STREET_ORDER, buildingAlert, buildVillageNotices, openBuilding, registerVillageScene, villageHovered } from '../village';
+import { checkTriggers } from '../tutorial';
 import '../village/village.css';
 
 // Register the Gravenhold canvas scene as soon as this screen module loads (before boot's pickScene runs).
@@ -287,6 +289,20 @@ export function VillageScreen(_props: ScreenProps) {
           <Button testid="nav-settings" size="small" title={`Audio, gore & combat settings${hintSuffix('back')}`} onClick={() => navigate('settings')}>
             Settings
           </Button>
+          {/* post-MVP tutorial (ADR 0035): the first tour again, here and now */}
+          {tutorialEnabled.value && (
+            <Button
+              testid="nav-tutorial"
+              size="small"
+              title="Replay the tutorial"
+              onClick={() => {
+                replayTutorial();
+                checkTriggers();
+              }}
+            >
+              ?
+            </Button>
+          )}
           <Button testid="village-quit" size="small" sound="close" title="Return to title screen" onClick={() => game.quitToTitle()}>
             Title
           </Button>

@@ -35,6 +35,12 @@ interface StackEntry {
 const stack = new ModalStack<StackEntry>();
 let listening = false;
 
+function listen(): void {
+  if (listening) return;
+  listening = true;
+  document.addEventListener('keydown', onModalKey);
+}
+
 const TABBABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
 
 function tabbables(win: HTMLElement): HTMLElement[] {
@@ -84,10 +90,7 @@ export function Modal({ open, title, onClose, footer, testid, width, variant = '
   useEffect(() => {
     if (!open) return;
     uiSound('open');
-    if (!listening) {
-      listening = true;
-      document.addEventListener('keydown', onModalKey);
-    }
+    listen();
     // where the focus was: it goes back there when this window closes as the top one
     const opener = document.activeElement as HTMLElement | null;
     const body = windowRef.current;
@@ -140,4 +143,31 @@ export function Modal({ open, title, onClose, footer, testid, width, variant = '
       </div>
     </div>
   );
+}
+
+/**
+ * Join the modal stack without being a `Modal` (the tutorial's tour card, ADR 0035): while `open`, the layer is the
+ * top window for Back (`onBack` answers it: return a function to run, or undefined to swallow the press) and, when
+ * `trapRef` is given, for Tab and the pad's focus layer (`layerRef` gets `data-modal-seq`; give it the `ds-modal`
+ * class to be the pad's layer and to fence off the screens' own keys). Without `trapRef` the focus stays free: the
+ * player can work the screen under it (a "do it" step) while Back still reaches the layer first.
+ */
+export function useModalLayer(open: boolean, opts: { onBack: () => (() => void) | undefined; trapRef?: { current: HTMLElement | null }; layerRef?: { current: HTMLElement | null } }): void {
+  const onBackRef = useRef(opts.onBack);
+  onBackRef.current = opts.onBack;
+  const { trapRef, layerRef } = opts;
+  useEffect(() => {
+    if (!open) return;
+    listen();
+    const opener = document.activeElement as HTMLElement | null;
+    const entry: StackEntry = { win: trapRef?.current ?? null, close: () => onBackRef.current(), opener: trapRef && opener && opener !== document.body ? opener : null };
+    const seq = stack.push(entry);
+    if (layerRef?.current) layerRef.current.dataset['modalSeq'] = String(seq);
+    return () => {
+      if (!stack.remove(seq).wasTop || !trapRef) return;
+      const now = document.activeElement;
+      const back = entry.opener;
+      if (back && back.isConnected && (!now || now === document.body || !now.isConnected || trapRef.current?.contains(now))) back.focus({ preventScroll: true });
+    };
+  }, [open]);
 }

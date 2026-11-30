@@ -14,6 +14,8 @@
  *   ?fresh=1    ignore the saved game at boot (the save is still written afterwards)
  *   ?new=1      create a game at boot (&name=…&origin=templar|hunter|occultist|gravedigger), e.g. to deep-link:
  *               /?fresh=1&seed=1&new=1#/shop?building=market
+ *   ?tutorial=off|on  tours and hints off / on for this session (automation browsers default to off)
+ *   ?tour=<id>[&step=N]  start a tour at a step at boot (screenshots of its cards)
  *   ?safe=t,r,b,l  safe-area insets in CSS px instead of the device's `env(safe-area-inset-*)` (a notch on a desktop)
  */
 import { isScreenId } from '../data/ids';
@@ -30,6 +32,9 @@ import type { Game } from './game';
 import { route } from './router';
 import type { RouteParams } from './router';
 import { settings } from './settings';
+import { activeHint, endAllTours, endTour, gotoStep, isTourId, replayTutorial, startTour, tourRun, tutorialEnabled, tutorialOverride } from './tutorial';
+import type { HintId, TourRun } from './tutorial';
+import type { TutorialProgress } from '../sim/types';
 import { gameStore } from './store';
 
 export interface DebugHook {
@@ -75,6 +80,19 @@ export interface DebugHook {
   game: Game;
   /** The loading screen's job in progress (title, step, done / total), or null when nothing is being warmed. */
   loading(): LoadingState | null;
+  /**
+   * post-MVP tutorial (ADR 0035): read and drive the tours. `set('off')` = `?tutorial=off` (null: the player's own
+   * setting); `start(tour, step?)` opens a tour at a step without the offer; `step(n)` jumps; `end()` closes it as
+   * seen, `end(true)` closes every tour; `replay()` forgets what was seen.
+   */
+  tutorial: {
+    state(): { enabled: boolean; run: TourRun | null; hint: HintId | null; progress: TutorialProgress | undefined };
+    set(mode: 'on' | 'off' | null): void;
+    start(tour: string, step?: number): boolean;
+    step(n: number): void;
+    end(all?: boolean): void;
+    replay(): void;
+  };
 }
 
 declare global {
@@ -143,6 +161,20 @@ export function installDebug(target: Window, deps: DebugDeps): DebugHook {
     },
     shell: () => ({ rotating: deps.mobile?.rotating ?? false, fullscreenOffered: deps.mobile?.fullscreenOffered ?? false }),
     game,
+    tutorial: {
+      state: () => ({ enabled: tutorialEnabled.peek(), run: tourRun.peek(), hint: activeHint.peek(), progress: settings.peek().tutorial }),
+      set: (mode) => {
+        tutorialOverride.value = mode;
+      },
+      start: (tour, step) => {
+        if (!isTourId(tour)) return false;
+        startTour(tour, { step: step ?? 0 });
+        return true;
+      },
+      step: (n) => gotoStep(n),
+      end: (all) => (all ? endAllTours() : endTour()),
+      replay: () => replayTutorial(),
+    },
   };
   target.__ds = hook;
   return hook;

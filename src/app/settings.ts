@@ -15,6 +15,7 @@ import { SETTINGS_VERSION, defaultSettings } from '../sim/defaults';
 import type { Settings } from '../sim/types';
 import { audio } from './audio-port';
 import { sanitizeControls } from './input/actions';
+import { sanitizeTutorial } from './tutorial-progress';
 
 export const SETTINGS_KEY = 'ds.settings';
 
@@ -26,12 +27,15 @@ const num = (value: unknown, fallback: number): number => (typeof value === 'num
 export function sanitizeSettings(raw: unknown): Settings {
   const d = defaultSettings();
   if (typeof raw !== 'object' || raw === null) return d;
-  const r = raw as { volume?: Record<string, unknown>; gore?: unknown; screenShake?: unknown; combatSpeed?: unknown; controls?: unknown };
+  const r = raw as { volume?: Record<string, unknown>; gore?: unknown; screenShake?: unknown; combatSpeed?: unknown; controls?: unknown; tutorial?: unknown };
   const volume = typeof r.volume === 'object' && r.volume !== null ? r.volume : {};
   // --- post-MVP controller support and input rebinding: optional, absent = default bindings (ADR 0033) ---
   const controls = sanitizeControls(r.controls);
+  // --- post-MVP tutorial: tours and hints seen, hints switch; optional, absent = nothing seen (ADR 0035) ---
+  const tutorial = sanitizeTutorial(r.tutorial);
   return {
     ...(controls ? { controls } : {}),
+    ...(tutorial ? { tutorial } : {}),
     version: SETTINGS_VERSION,
     volume: {
       master: num(volume['master'], d.volume.master),
@@ -83,10 +87,14 @@ export function updateSettings(patch: SettingsPatch): Settings {
   return settings.value;
 }
 
-/** Back to the defaults; `keepControls` keeps the rebound inputs (the General tab's Defaults button). */
+/**
+ * Back to the defaults; `keepControls` keeps the rebound inputs (the General tab's Defaults button). What the
+ * tutorial has shown is progress, not a preference: it is always kept (Settings → Tutorial → Replay resets it).
+ */
 export function resetSettings(opts: { keepControls?: boolean } = {}): Settings {
   const controls = opts.keepControls ? settings.value.controls : undefined;
-  settings.value = { ...defaultSettings(), ...(controls ? { controls } : {}) };
+  const tutorial = settings.value.tutorial;
+  settings.value = { ...defaultSettings(), ...(controls ? { controls } : {}), ...(tutorial ? { tutorial } : {}) };
   saver().save(settings.value);
   applySettings();
   return settings.value;

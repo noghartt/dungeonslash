@@ -390,6 +390,17 @@ rebinds any action on either device (swapping a clash) and resets to the default
 spatially (grids cell by cell, the tree node by node, modals trap it) under a pixel focus ring shown only to keyboard
 and pad players; hints show the pad's glyphs while a pad is in use.
 
+**Onboarding** (post-MVP, [ADR 0035](adr/0035-tutorial-tours.md)): three short guided tours — *First steps* in
+Gravenhold (buildings, hero, the Gate, equipment, the grid, belt and secure pouch, attributes and stats, the tree,
+tactics), *Into the dark* at the first level map (the map, room types, light, hunger, extraction, the cost of death) and
+*First blood* in the first fight (autobattle, turn order, enemy plates and intents, the body, belt, speed / pause /
+flee, stress, the log; the fight waits meanwhile). A spotlight frames the thing explained and the card never hides it;
+some steps ask the player to do it (open the sheet, drag an item into the pouch, open the tree, pick a room) with a
+"Show me". Only the first tour is offered (*I know the way* skips them all); later ones start by themselves, each with
+Skip. One-shot hints mark later firsts (a wound to treat, an affliction, a level gained, worn gear, hirelings, the flea
+market, the Drowned Abbey, a room's choice). Settings → Tutorial turns hints off and replays everything; the title and
+the village offer the replay too.
+
 ## 12. Presentation
 
 * Internal resolution **640×360**, integer-scaled, nearest-neighbour. Everything art-wise is **generated in code**

@@ -2873,3 +2873,22 @@ export interface UseItemTarget {
 }
 
 // --- end post-MVP item durability ---
+
+// --- post-MVP tutorial (ADR 0035) --------------------------------------------------------------------------------
+
+export interface Settings {
+  /** The guided tours and one-shot hints (src/app/tutorial.ts); absent = nothing seen yet, hints on. */
+  tutorial?: TutorialProgress;
+}
+
+/** What the player has already been shown. Stored with the settings (not the save): it belongs to the player. */
+export interface TutorialProgress {
+  /** Tours finished or skipped (ids of `TOUR_IDS`, src/app/tutorial.ts). A tour in this list is not offered again. */
+  seen?: string[];
+  /** One-shot hints dismissed (ids of `HINT_IDS`). */
+  hints?: string[];
+  /** The player turned the one-shot hints off (Settings → Tutorial). */
+  hintsOff?: boolean;
+}
+
+// --- end post-MVP tutorial ---

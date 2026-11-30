@@ -32,6 +32,7 @@ import { GAME_SAVE_KEY, createGameSave, gameStore, run } from './store';
 import { GRAVEYARD_KEY, createGraveyard, createPermadeathGuard, graveyard, localDate, readSaveSlot } from './graveyard';
 import { defaultStorage } from '../core/save';
 import { bootJob, dungeonJob } from './warm';
+import { isTourId, readTutorialParam, startTour } from './tutorial';
 
 const AUTOSAVE_DELAY_MS = 250;
 
@@ -55,6 +56,8 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
   // the engine stays silent until `audio.init()` runs on the first user gesture (see `unlock` below)
   connectAudio(audioEngine);
   loadSettings();
+  // `?tutorial=off|on`: tours and hints for this session only (ADR 0035)
+  readTutorialParam(query);
 
   // `?safe=top,right,bottom,left`: safe-area insets in CSS px instead of the device's (a notch on a desktop browser)
   const safeParam = (query.get('safe') ?? '').split(',').map(Number);
@@ -151,6 +154,10 @@ export async function boot(parent: HTMLElement): Promise<BootResult> {
     if (linked.screen !== 'title' && gameStore.get().hero && phase.peek() === 'title') game.continueGame();
     navigate(linked.screen, linked.params);
   }
+
+  // `?tour=<id>[&step=N]`: open a tour at a step (screenshots of its cards; the tutorial must be on to show it)
+  const tourParam = query.get('tour');
+  if (isTourId(tourParam)) startTour(tourParam, { step: Math.max(0, Math.floor(Number(query.get('step') ?? 0)) || 0) });
 
   // --- reactions ----------------------------------------------------------------------------------------------
   onLoadingError(reportError);
