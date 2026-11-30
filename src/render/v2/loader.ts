@@ -100,6 +100,9 @@ export function v2Decoder(): Decoder | null {
   return installed ?? (canDecodeV2() ? decode : null);
 }
 
+/** How many images are fetched and decoded at once. */
+export const V2_DECODE_CONCURRENCY = 4;
+
 /** How long one image may take to arrive and decode before it is given up for the session (ms). */
 export const V2_IMAGE_TIMEOUT_MS = 6000;
 
@@ -151,15 +154,20 @@ export function loadV2Images(paths: readonly string[], o: V2LoadOptions = {}): P
     const todo = paths.filter((p) => pack.images.has(p) && !v2Decoded(p) && v2Failed(p) === undefined);
     if (todo.length === 0) return 0;
     const done: [string, PixelBuffer][] = [];
-    await Promise.all(
-      todo.map(async (path) => {
+    // at most V2_DECODE_CONCURRENCY images in flight: a decoded sheet is tens of megabytes, and a batch of a
+    // hundred decoded at once is a peak of gigabytes (each image's deadline starts when its own decode does)
+    let next = 0;
+    const worker = async (): Promise<void> => {
+      while (next < todo.length) {
+        const path = todo[next++]!;
         try {
           done.push([path, await withDeadline(timeoutMs, (signal) => decoder(pack.images.get(path)!, signal))]);
         } catch (error) {
           failV2Image(path, error instanceof Error ? error.message : String(error));
         }
-      }),
-    );
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(V2_DECODE_CONCURRENCY, todo.length) }, worker));
     provideV2Images(done);
     return done.length;
   });

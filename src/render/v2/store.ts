@@ -88,7 +88,19 @@ export function provideV2Images(batch: readonly (readonly [string, PixelBuffer])
     failed.delete(path);
     rejected.delete(path);
   }
+  v2DecodedBytes(); // (keeps the peak)
   changed();
+}
+
+/**
+ * Forget the decoded pixels of these pack files (the gallery evicts what it no longer shows: the whole pack is
+ * gigabytes decoded). One change for the batch when anything was dropped; a later load decodes them again.
+ */
+export function evictV2Images(paths: Iterable<string>): number {
+  let n = 0;
+  for (const path of paths) if (images.delete(path)) n++;
+  if (n > 0) changed();
+  return n;
 }
 
 /** A pack file could not be fetched or decoded: its asset stays legacy for the session. */
@@ -102,6 +114,15 @@ export function failV2Image(path: string, reason: string): void {
  */
 export function rejectV2Sheet(path: string, reason: string): void {
   if (!rejected.has(path)) rejected.set(path, reason);
+}
+
+let decodedPeak = 0;
+/** Bytes of decoded pixels the store holds now, and the most it has held (tools: the gallery's memory). */
+export function v2DecodedBytes(): { now: number; peak: number } {
+  let now = 0;
+  for (const b of images.values()) now += b.w * b.h * 4;
+  if (now > decodedPeak) decodedPeak = now;
+  return { now, peak: decodedPeak };
 }
 
 /** Is this pack file decoded (whatever the set)? */

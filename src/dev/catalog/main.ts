@@ -22,7 +22,8 @@ const STEP_MS = 1000 / 12;
 const SCRUB_MAX_MS = 6000;
 const DETAIL_WIDTH = 640;
 
-const catalog = buildCatalog(import.meta.glob<{ galleryEntries?: CatalogEntry[] }>('../../render/**/gallery.ts', { eager: true }));
+const modules = import.meta.glob<{ galleryEntries?: CatalogEntry[]; galleryEvict?: () => void }>('../../render/**/gallery.ts', { eager: true });
+const catalog = buildCatalog(modules);
 const settings = { zoom: 'auto' as (typeof ZOOMS)[number], background: 'checker' as (typeof BACKGROUNDS)[number], playing: true, speed: 1 as (typeof SPEEDS)[number] };
 let clock = 0;
 const errors = new Map<string, string>();
@@ -33,12 +34,67 @@ interface Live {
   readonly ctx: CanvasRenderingContext2D;
   visible: boolean;
   drawn: boolean;
+  /** what `entry.prepare()` loaded is held (one `release()` gives it back) */
+  held?: boolean;
+  preparing?: boolean;
+  gone?: boolean;
 }
 const live = new Set<Live>();
+
+// Entries that decode their art when shown (assets v2: the pack is gigabytes decoded) are prepared a few at a time,
+// held while their card is on screen and animating, and given back when it leaves or the view changes.
+const PREPARE_CONCURRENCY = 4;
+const waiting: Live[] = [];
+let preparing = 0;
+function pump(): void {
+  while (preparing < PREPARE_CONCURRENCY && waiting.length > 0) {
+    const l = waiting.shift()!;
+    if (l.gone) {
+      l.preparing = false;
+      continue;
+    }
+    preparing++;
+    void l.item.entry.prepare!().then(
+      () => {
+        preparing--;
+        l.preparing = false;
+        l.held = true;
+        if (l.gone) release(l);
+        else draw(l);
+        pump();
+      },
+      (err: unknown) => {
+        preparing--;
+        l.preparing = false;
+        errors.set(l.item.key, `prepare failed: ${err instanceof Error ? err.message : String(err)}`);
+        pump();
+      },
+    );
+  }
+}
+function release(l: Live): void {
+  if (!l.held) return;
+  l.held = false;
+  l.item.entry.release?.();
+}
+/** Forget a card: give back what it holds. */
+function drop(l: Live): void {
+  l.gone = true;
+  release(l);
+  live.delete(l);
+}
 
 function draw(live: Live): void {
   const { item, ctx } = live;
   if (errors.has(item.key)) return;
+  if (item.entry.prepare && !live.held) {
+    if (!live.preparing) {
+      live.preparing = true;
+      waiting.push(live);
+      pump();
+    }
+    return;
+  }
   const began = performance.now();
   try {
     ctx.save();
@@ -56,6 +112,8 @@ function draw(live: Live): void {
   const ms = performance.now() - began;
   drawTimes.set(item.key, (drawTimes.get(item.key) ?? ms) * 0.8 + ms * 0.2);
   live.drawn = true;
+  // a still keeps its pixels on the canvas: its sheets can go
+  if (!item.entry.animated) release(live);
 }
 
 const scaleOf = (entry: CatalogEntry): number => (settings.zoom === 'auto' ? Math.max(1, Math.round(entry.scale ?? 3)) : settings.zoom);
@@ -130,6 +188,7 @@ const observer = new IntersectionObserver(
       if (l === undefined) continue;
       l.visible = r.isIntersecting;
       if (l.visible && !l.drawn) draw(l);
+      else if (!l.visible) release(l);
     }
   },
   { rootMargin: '200px' },
@@ -216,7 +275,8 @@ function overview(): HTMLElement[] {
 
 function refresh(): void {
   observer.disconnect();
-  live.clear();
+  for (const l of [...live]) drop(l);
+  for (const mod of Object.values(modules)) mod.galleryEvict?.();
   renderNav();
   let body: HTMLElement[];
   if (view.kind === 'overview') {
@@ -250,7 +310,7 @@ let detailLive: Live | undefined;
 function openDetail(key: string): void {
   const item = catalog.items.get(key);
   if (item === undefined) return;
-  if (detailLive) live.delete(detailLive);
+  if (detailLive) drop(detailLive);
   selected = key;
   for (const el of main.querySelectorAll<HTMLElement>('.card')) el.classList.toggle('selected', el.dataset.key === key);
   history.replaceState(null, '', `#${key.split('/').map(encodeURIComponent).join('/')}`);

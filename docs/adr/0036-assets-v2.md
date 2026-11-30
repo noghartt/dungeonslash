@@ -156,8 +156,12 @@ variant plays instead.
 
 `src/render/v2/gallery.ts` adds the group **`v2`** (gallery.html#v2): every discovered asset — actors per rank and
 clip with their floor line and blinking emissive mask, whole sheets, one figure under four lights as the fight
-relights it, textures alone and tiled 2×2, props with their anchor, view models, effects, backdrops. Its images
-are decoded before the module finishes loading, so `art:check` lints finished art. The e2e scenario
+relights it, textures alone and tiled 2×2, props with their anchor, view models, effects, backdrops. Nothing is
+decoded at import (the whole pack is ~2.8 GiB of RGBA): an entry's `prepare()` decodes the files it draws, the
+page prepares four at a time, draws, and gives them back (`release()`); what no entry uses is evicted beyond a
+256 MiB budget, and all of it when the page moves to another group (`src/render/v2/gallery-images.ts`). The page
+is `ready` once every shown entry has been drawn, so `art:check` still lints finished art (peak decoded: ~350 MiB
+for `#v2` or the whole gallery, 2 MiB for `#icons`). The loader decodes at most four images at once everywhere. The e2e scenario
 `settings-art-set` toggles the setting, checks storage, a reload, and that the frame of a room changes by more than
 it moves by itself. A unit test parses whatever is committed under `assets/v2` and fails on any problem.
 
