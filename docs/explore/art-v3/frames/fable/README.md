@@ -59,7 +59,7 @@ a lit far plane, dark near frame (edge / centre < 1).
 
 | Frame | median L\* | < L\* 4 | < L\* 10 | p95 L\* | bands % (<10, 10-20, 20-35, 35-55, >55) | edge / centre | colours used | colours for 95 % | k (dE<4) | busiest-25 % share | calm tiles | orphan px % |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 01 vista | 15.1 | 0.0 % | 36.0 % | 42.7 | 36 / 31 / 25 / 6 / 2 | 0.64 | 51 | 18 | 16 | 0.63 | 0.15 | 0.53 |
+| 01 vista | 15.1 | 0.0 % | 35.5 % | 44.1 | 35 / 28 / 27 / 8 / 2 | 0.70 | 51 | 19 | 16 | 0.63 | 0.14 | 0.53 |
 | 02 hall | 12.8 | 0.0 % | 8.0 % | 57.0 | 8 / 53 / 20 / 10 / 8 | 0.26 | 36 | 15 | 12 | 0.59 | 0.09 | 0.00 |
 | 03 explore | 15.7 | 3.7 % | 24.8 % | 42.5 | 25 / 43 / 26 / 3 / 3 | 0.85 | 64 | 24 | 16 | 0.52 | 0.04 | 0.00 |
 | 04 battle (stage) | 15.1 | 0.3 % | 41.5 % | 44.1 | 41 / 30 / 19 / 7 / 3 | 0.63 | 59 | 24 | 16 | 0.61 | 0.20 | 0.05 |
@@ -82,7 +82,7 @@ references sit at median L\* 10–45 with k = 12–32 for the strongest ones; ou
 * **Technique.** Sky, moon and clouds are 2-D (posterized noise: a lit sheet of a few broad banks, paler than the sky
   toward the moon, and a dark deck of large masses in front; each deck gets a lit band a few pixels deep on the edge
   that faces the moon, from a distance transform and the edge normal; flat bands, no dither). Town, road, crag
-  and cathedral are sphere-traced and really back-lit: lit roof planes, the houses' shadows across the road, a
+  and cathedral are sphere-traced and really back-lit (the cathedral's hill is a 2-D matte laid over the far ground): lit roof planes, the houses' shadows across the road, a
   specular "moon road" on wet setts, haze that converges on the sky colour. A cool fill separates the far planes.
 * **Critique passes.** (1) 2-D polygon version = the counter-example again → rebuilt in 3-D. (2) street canyon hid
   the landmark → camera on a rise, gibbet instead of a second house. (3) moon smothered by cloud, crag a flat plate,
@@ -90,7 +90,10 @@ references sit at median L\* 10–45 with k = 12–32 for the strongest ones; ou
   masses with a flow direction. (5) figure unreadable → relief sprite seen from behind with its own light; values
   lifted without losing the dark frame. (6, coordinator's note) the lit cloud edges were thin red ribbons and the
   cathedral sat too close in value to the disc → fewer, broader banks with a lit edge band; a darker core and contour
-  where the cathedral stands in front of the moon.
+  where the cathedral stands in front of the moon. (7, coordinator's second note) a flat "saucer" under the cathedral
+  turned out to be a bug in its distance field (the aisle's lean-to roof was an unbounded slab) → bounded; the far
+  ground is now a 2-D wooded hill that comes down on both sides behind the roofs, with the fog band at its foot; the
+  dark deck's lit side became a broad under-lit belly instead of a thin line.
 * **Falls short.** The cathedral's detail is thin at this size (flat planes, slits for glass) and it is low in
   contrast left of the moon; the clouds are flat banks with a lit edge, not modelled volumes; the two street houses are
   too alike; the far town is lights without roofs; the fog band and the moon's halo are the only dithered areas (0.5 % orphan pixels).
