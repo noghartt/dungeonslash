@@ -4,6 +4,11 @@
  * limb loss by body-part masks, the light raised to look. Driven by a pack painted in code (Node decodes no PNG).
  */
 import { afterEach, describe, expect, it } from 'vitest';
+import { getItemBase } from '../../../data/items';
+import { newGame } from '../../../sim/run';
+import type { Hero, ItemInstance } from '../../../sim/types';
+import type { ViewModelFrame } from '../../fp/viewmodels';
+import { heroAnimClip, heroLookOf, heroView } from './hero';
 import { PixelBuffer } from '../../pixel/buffer';
 import { PAL, isOnPalette } from '../../pixel/palette';
 import { FpRenderer } from '../../fp/core';
@@ -473,7 +478,7 @@ describe('raising the light', () => {
   });
 
   it('is for a burning light in a dark place', () => {
-    const lantern = { lit: true, kind: 'lantern' };
+    const lantern = { lit: true, kind: 'lantern', hand: 'off' };
     expect(raisesLight(30, lantern)).toBe(true);
     expect(raisesLight(RAISE_LIGHT.darkAt, lantern)).toBe(true);
     expect(raisesLight(RAISE_LIGHT.darkAt + 1, lantern)).toBe(false);
@@ -481,6 +486,50 @@ describe('raising the light', () => {
     expect(raisesLight(30, { lit: false, kind: 'torch' })).toBe(false);
     expect(raisesLight(30, { lit: true, kind: 'weapon' })).toBe(false);
     expect(raisesLight(30, { lit: true, kind: 'none' })).toBe(false);
+  });
+
+  it('is for a light held in a hand, and that hand raises it (an off-hand lantern, a main-hand torch; a belt lantern is not raised), under both sets', () => {
+    const item = (baseId: string): ItemInstance => ({ id: `t_${baseId}`, baseId: getItemBase(baseId as never).id, ilvl: 1, rarity: 'common', affixes: [], stack: 1, rotated: false });
+    const hero = (main: string | null, off: string | null): Hero => {
+      const h = newGame({ seed: 7, origin: 'templar', name: 'Test' }).hero!;
+      h.inventory.equipment.mainHand = main ? item(main) : null;
+      h.inventory.equipment.offHand = off ? item(off) : null;
+      return h;
+    };
+    const lantern = heroLookOf(hero('longsword', 'lantern'));
+    const torch = heroLookOf(hero('torch', 'wooden_buckler'));
+    // a belt lantern: no hand holds the light
+    const plain = heroLookOf(hero('longsword', 'wooden_buckler'));
+    const belt = { ...plain, ap: { ...plain.ap, light: { ...lantern.ap.light, kind: 'belt_lantern' as const, hand: 'belt' as const } }, key: `${plain.key}|belt` };
+    expect(lantern.ap.light.hand).toBe('off');
+    expect(torch.ap.light.hand).toBe('main');
+    expect(raisesLight(30, lantern.ap.light)).toBe(true);
+    expect(raisesLight(30, torch.ap.light)).toBe(true);
+    expect(raisesLight(30, belt.ap.light)).toBe(false);
+    expect(raisesLight(30, { lit: true, kind: 'lantern', hand: null })).toBe(false);
+    for (const art of ['legacy', 'v2'] as const) {
+      setArtSet(art);
+      expect(heroAnimClip(lantern, 'raise_light')!.hand, art).toBe('off');
+      expect(heroAnimClip(torch, 'raise_light')!.hand, art).toBe('main');
+      // the procedural hands: the arm that holds the light moves, the other keeps its idle pose
+      for (const [look, moves, rests] of [[lantern, 'off', 'main'], [torch, 'main', 'off']] as const) {
+        const clip = heroAnimClip(look, 'raise_light')!;
+        const at = (tMs: number | null) => heroView(look, { tMs: 0, light: 30, clip: tMs === null ? null : { clip, tMs } }).layers;
+        const idle = at(null);
+        const up = at(clip.ms - 1);
+        const layer = (ls: readonly ViewModelFrame[], hand: string) => ls.find((l) => l.hand === hand)!;
+        /** how far a hand's layer moved: its top edge and height (a raised light lifts the arm tens of pixels) */
+        const moved = (hand: string): number => {
+          const a = layer(idle, hand);
+          const b = layer(up, hand);
+          return Math.abs(a.y - b.y) + Math.abs(a.x - b.x) + Math.abs(a.buf.h - b.buf.h) + Math.abs(a.buf.w - b.buf.w);
+        };
+        expect(moved(moves), `${art}: the ${moves} hand raises its light`).toBeGreaterThan(8);
+        // (the other arm keeps its pose: at most the pixel of the body's breath)
+        expect(moved(rests), `${art}: the ${rests} hand stays`).toBeLessThanOrEqual(2);
+      }
+    }
+    setArtSet('v2');
   });
 });
 

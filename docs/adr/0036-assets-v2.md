@@ -264,6 +264,11 @@ What the slice left open (above: "the next pass, on the hooks above") is built. 
 * **`raise_light` is the hero looking.** The clip nothing played is wired where the game looks into the dark:
   walking into a room at light ≤ 50, the light sinking into a darker band, a search or inspection check, a fight
   beginning in the dark — up at the clip's pace, held, lowered by playing it backwards, the same under both sets.
+  It is raised only by a hand that holds a burning light, and by THAT hand (an off-hand lantern, a main-hand
+  torch; a lantern hung from the belt is not raised, a glowing blade is no light to look by). **A deliberate
+  exception to "the legacy set renders as before":** `raise_light` is gameplay feedback (the room is dark, a check
+  is being made), so it plays under both sets; every other change of the v2 work leaves a legacy frame
+  pixel-identical.
 
 
 ## Amendment: painted figures are relit by steps (expansion review)
