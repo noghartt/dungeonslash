@@ -104,6 +104,7 @@ phases and ownership.
 - [x] Flea-market style player-driven prices (ADR 0032)
 - [x] Controller support, rebinding (ADR 0033)
 - [x] Title: GitHub link and Changelog modal; version 0.5.0 (ADR 0028)
+- [x] Player feedback: glossary terms with nested tooltips + Codex (ADR 0034); tutorial tours and hints (ADR 0035)
 
 ### Open after the post-MVP round
 
