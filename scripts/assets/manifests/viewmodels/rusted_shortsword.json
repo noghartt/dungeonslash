@@ -19,6 +19,19 @@
    "cleanup": {
     "cmd": "pack_viewmodel.py still --cell 5.0 (ramps: tools/px.py; a second pass with a glow ramp keeps only its bright steps)",
     "place": "place --at 436,53 --extend bottom:0.14 --extend right:0.43"
+   },
+   "fix": {
+    "date": "2026-12-01",
+    "worker": "sword-grip",
+    "why": "the hilt was bent at the fist: grip and pommel ran steeper than the blade (the pommel off the blade line by 68 px in the source, 13-18 px at 1x)",
+    "what": "the blade of the same Codex still turned 8.92 deg about the point where it leaves the guard so its axis runs through the pommel; the hand, hilt and design unchanged",
+    "steps": [
+     "pack_viewmodel.py straighten codex/rusted_shortsword__guard/guard.png <fixed> --pivot 485,768 --to 575.7,1174.1 --below 380,792,620,727 --ycut 690 --close-n 14",
+     "pack_viewmodel.py still <src> <px> --cell 5.0 --ramps stone,bone,rust,gold,steel,night,teal:0-4",
+     "specks of <= 8 px not connected to the figure dropped",
+     "pack_viewmodel.py place <px> <layer> --at 436,53 --extend bottom:0.11 --extend right:0.43"
+    ],
+    "layer": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels-sword/layers/rusted_shortsword__guard.png (named by absolute path in rusted_shortsword.pack.json)"
    }
   },
   {

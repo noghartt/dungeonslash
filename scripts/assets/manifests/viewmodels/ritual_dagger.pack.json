@@ -9,7 +9,7 @@
  "clips": {
   "idle": {
    "frames": [
-    "ritual_dagger__guard.png",
+    "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels-sword/layers/ritual_dagger__guard.png",
     "ritual_dagger__thrust.png",
     "ritual_dagger__block.png"
    ],
@@ -96,7 +96,7 @@
   },
   "thrust": {
    "frames": [
-    "ritual_dagger__guard.png",
+    "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels-sword/layers/ritual_dagger__guard.png",
     "ritual_dagger__thrust.png",
     "ritual_dagger__block.png"
    ],
@@ -194,7 +194,7 @@
   },
   "block": {
    "frames": [
-    "ritual_dagger__guard.png",
+    "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels-sword/layers/ritual_dagger__guard.png",
     "ritual_dagger__thrust.png",
     "ritual_dagger__block.png"
    ],
