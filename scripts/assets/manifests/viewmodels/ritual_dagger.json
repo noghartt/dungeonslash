@@ -19,6 +19,19 @@
    "cleanup": {
     "cmd": "pack_viewmodel.py still --cell 5.0 (ramps: tools/px.py; a second pass with a glow ramp keeps only its bright steps)",
     "place": "place --at 436,53 --extend bottom:0.14 --extend right:0.36"
+   },
+   "fix": {
+    "date": "2026-12-01",
+    "worker": "sword-grip",
+    "why": "the hilt was bent at the fist: grip and pommel ran steeper than the blade (the pommel off the blade line by 87 px in the source, 13-18 px at 1x)",
+    "what": "the blade of the same Codex still turned 12.21 deg about the point where it leaves the guard so its axis runs through the pommel; the hand, hilt and design unchanged",
+    "steps": [
+     "pack_viewmodel.py straighten codex/ritual_dagger__guard/guard.png <fixed> --pivot 512,785 --to 591,1175 --poly \"0,0 1024,0 1024,740 640,745 580,780 560,791 540,789 505,770 478,797 465,811 455,822 448,816 0,812\" --ycut 740 --close-n 14",
+     "pack_viewmodel.py still <src> <px> --cell 5.0 --ramps stone,bone,rust,gold,steel,night,teal:0-4 (+ the violet glow pass of viewmodels2 tools/px.py)",
+     "specks of <= 8 px not connected to the figure dropped",
+     "pack_viewmodel.py place <px> <layer> --at 436,56 --extend bottom:0.11 --extend right:0.39"
+    ],
+    "layer": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels-sword/layers/ritual_dagger__guard.png (named by absolute path in ritual_dagger.pack.json)"
    }
   },
   {

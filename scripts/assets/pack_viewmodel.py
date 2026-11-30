@@ -15,6 +15,11 @@ usage:
   pack_viewmodel.py frames RAWDIR OUTDIR --cell C [--colors-from PNG ...] [--extra-colors HEX,...]
       full-screen green video frames -> 1x 640x360 layers (one grid for all frames, palette restricted to the
       colours of the reference stills plus extras so frames stay stable)
+  pack_viewmodel.py straighten SRC OUT --pivot X,Y --to X,Y (--below X0,Y0,X1,Y1 | --poly "x,y ...") --ycut Y
+      a sword drawn with its hilt bent at the fist: turn the blade of the hi-res source until its axis runs through
+      the pommel (blade, guard, grip and pommel on one line), before `still`
+  pack_viewmodel.py blade SPRITE OUT --root X,Y --tip X,Y [--half W] [--rim-lit HEX]
+      redraw a straight blade on the 1x sprite: straight edges, a straight taper, one unbroken rim per edge
   pack_viewmodel.py pack SPEC.json [--review DIR --backdrop PNG [--hud PNG]]
       assemble assets/v2/viewmodels/<id>/{sheet.png, sheet.emit.png, viewmodel.json} (+ per-clip contact sheets)
   pack_viewmodel.py review MODEL_DIR... --out DIR --backdrop PNG [--hud PNG]
@@ -1087,6 +1092,199 @@ def cmd_review(a):
             print(name, len(imgs), 'frames')
 
 
+# ---- swords: one straight object, clean edges ------------------------------------------------------------------------
+#
+# Image models draw a first-person sword with its hilt BENT at the fist: the grip below the fist and the pommel run
+# steeper than the blade (the longsword, the shortsword, the stiletto, the ritual dagger and the bastard sword all
+# came out so, 10-18 px off at 1x). A sword is one rigid straight thing, so its projection is one straight line:
+# `straighten` turns the blade (with its crossguard or not) of the hi-res source about the point where it leaves the
+# guard until its axis runs through the pommel. Pixelizing a thin lit edge at a slant breaks it into dashes and
+# stair-steps: `blade` redraws a straight blade's outline on the 1x sprite (straight edges, a straight taper into the
+# point, one unbroken rim line per edge) and keeps the painted inside.
+
+def blade_axis(rgb, ycut, ytop=0):
+    """The blade's centre line in a green-screen source: a line through the midpoints of the subject's rows between
+    ytop and ycut (only blade there; the point's first 8 % skipped). A point on it and its unit direction (down)."""
+    m = ~green_key(rgb)
+    rows = [y for y in range(max(0, ytop), min(ycut, m.shape[0])) if m[y].any()]
+    rows = rows[int(len(rows) * 0.08):]
+    ys, mids = [], []
+    for y in rows:
+        xs = np.nonzero(m[y])[0]
+        ys.append(y); mids.append((xs.min() + xs.max()) / 2)
+    a, b = np.polyfit(ys, mids, 1)
+    yc = float(np.mean(ys))
+    d = np.array([a, 1.0])
+    return np.array([a * yc + b, yc]), d / np.linalg.norm(d)
+
+
+def cmd_straighten(a):
+    """Turn the blade of a hi-res source about --pivot so its axis runs through --to (the pommel's centre)."""
+    rgb = np.array(Image.open(a.src).convert('RGB'))
+    P = a.pad_top
+    if P:  # the turned point may rise above the picture
+        rgb = np.concatenate([np.full((P, rgb.shape[1], 3), (0, 255, 0), np.uint8), rgb], 0)
+    H, W, _ = rgb.shape
+    key = green_key(rgb)
+    px, py = map(float, a.pivot.split(',')); py += P
+    tx, ty = map(float, a.to.split(',')); ty += P
+    _, d = blade_axis(rgb, a.ycut + P, a.ytop + P)
+    want = np.array([tx - px, ty - py])
+    ang = np.degrees(np.arctan2(want[1], want[0]) - np.arctan2(d[1], d[0]))
+    yy, xx = np.mgrid[:H, :W]
+    if a.poly:  # the blade is what lies inside this polygon
+        from PIL import ImageDraw
+        pm = Image.new('L', (W, H), 0)
+        ImageDraw.Draw(pm).polygon([(float(p.split(',')[0]), float(p.split(',')[1]) + P) for p in a.poly.split()], fill=255)
+        above = np.array(pm) > 0
+    else:  # the blade is what lies above the line through two points (the top edge of the crossguard)
+        x0, y0, x1, y1 = map(float, a.below.split(',')); y0 += P; y1 += P
+        above = (yy - y0) * (x1 - x0) - (xx - x0) * (y1 - y0) < 0
+        if x1 < x0:
+            above = ~above
+    piece = ~key & above
+    rgba = np.zeros((H, W, 4), np.uint8)
+    rgba[..., :3] = rgb; rgba[..., 3] = np.where(piece, 255, 0)
+    rot = np.array(Image.fromarray(rgba).rotate(-ang, resample=Image.BICUBIC, center=(px, py)))
+    cover = rot[..., 3] >= 128
+    out = rgb.copy()
+    out[above] = (0, 255, 0)  # the old blade and its spill fringe
+    out[cover] = rot[cover, :3]
+    # close the slivers the turn opens where the blade meets the guard: a keyed pixel near the pivot with subject on
+    # both sides (left / right or above / below, within --close-n px) takes its darkest subject neighbour (the outline)
+    for _ in range(3):
+        sub = ~green_key(out)
+        fill = []
+        for yv, xv in zip(*np.nonzero(~sub & (np.hypot(xx - px, yy - py) < a.close_r))):
+            def any_(dy, dx):
+                return any(sub[yv + dy * i, xv + dx * i] for i in range(1, a.close_n + 1)
+                           if 0 <= yv + dy * i < H and 0 <= xv + dx * i < W)
+            if (any_(0, -1) and any_(0, 1)) or (any_(-1, 0) and any_(1, 0)):
+                nb = [out[y2, x2] for y2 in range(yv - 1, yv + 2) for x2 in range(xv - 1, xv + 2)
+                      if 0 <= y2 < H and 0 <= x2 < W and sub[y2, x2]]
+                if nb:
+                    fill.append((yv, xv, min(nb, key=lambda c: int(c[0]) + int(c[1]) + int(c[2]))))
+        for yv, xv, c in fill:
+            out[yv, xv] = c
+        if not fill:
+            break
+    Image.fromarray(out).save(a.out)
+    print(f'blade turned {ang:.2f} deg about {px:.0f},{py:.0f} onto {tx:.0f},{ty:.0f}; piece {piece.sum()} px')
+
+
+def _robust_line(u, v, iters=3, k=1.5):
+    m = np.ones(len(u), bool)
+    a, b = 0.0, float(np.median(v))
+    for _ in range(iters):
+        if m.sum() < 3:
+            break
+        a, b = np.polyfit(u[m], v[m], 1)
+        r = np.abs(v - (a * u + b))
+        m = r <= max(k, np.percentile(r, 75))
+    return a, b
+
+
+def cmd_blade(a):
+    """Redraw a straight blade on a 1x sprite along --root (its centre at the crossguard) -> --tip: the blade's pixels
+    (opaque, within --half px of the axis, beyond --from px of the root) are measured across the axis, each edge is
+    fitted with a straight line over the body and a straight taper into the point; inside the fitted outline the
+    painted colours stay (pixels newly inside take their neighbour's toward the axis or the root), outside is cleared,
+    and the outermost pixels of each edge become one unbroken rim in that edge's rim colour (the commonest bright
+    colour the painting had there, or --rim-lit / --rim-dark). Guard, hand and sleeve are not touched."""
+    img = np.array(Image.open(a.sprite).convert('RGBA'))
+    H, W = img.shape[:2]
+    R = np.array(list(map(float, a.root.split(','))))
+    T = np.array(list(map(float, a.tip.split(','))))
+    L = np.linalg.norm(T - R)
+    u_hat = (T - R) / L
+    v_hat = np.array([-u_hat[1], u_hat[0]])
+    yy, xx = np.mgrid[:H, :W]
+    Pt = np.stack([xx + 0.5 - R[0], yy + 0.5 - R[1]], -1)
+    U, V = Pt @ u_hat, Pt @ v_hat
+    op = img[..., 3] > 0
+    corr = (U >= a.u0) & (U <= L + 2) & (np.abs(V) <= a.half)
+    blade = op & corr
+    us, vmin, vmax = [], [], []
+    for u in np.arange(a.u0, L - 1, 1.0):
+        sel = blade & (U >= u) & (U < u + 1)
+        if sel.any():
+            us.append(u + 0.5); vmin.append(V[sel].min() - 0.5); vmax.append(V[sel].max() + 0.5)
+    us, vmin, vmax = map(np.array, (us, vmin, vmax))
+    width = vmax - vmin
+    body_w = np.median(width[: max(3, len(width) // 3)])
+    if a.taper is None:  # the taper starts where the blade is first clearly narrower than its body
+        sm = np.convolve(width, np.ones(5) / 5, mode='same')
+        t_idx = np.argmax((sm < 0.82 * body_w) & (us > 0.3 * L))
+        u_t = us[t_idx] if t_idx > 0 else 0.75 * L
+    else:
+        u_t = a.taper * L
+    body = (us <= u_t) & (us > a.u0 + 1)
+    al, bl = _robust_line(us[body], vmin[body])
+    ar, br = _robust_line(us[body], vmax[body])
+
+    def edge(u, a_, b_):
+        vt = a_ * u_t + b_
+        return np.where(u <= u_t, a_ * u + b_, vt * (L - u) / max(1e-6, L - u_t))
+
+    e_neg, e_pos = edge(U, al, bl), edge(U, ar, br)
+    inside = corr & (U <= L) & (V >= e_neg) & (V <= e_pos)
+    inside |= corr & (U > u_t) & (U <= L + 0.3) & (np.abs(V) <= 0.62)  # the point stays solid to its end
+    out = img.copy()
+    clear = corr & op & ~inside & (U > a.u0)
+    out[clear] = 0
+    new = inside & ~op
+    for y, x in zip(*np.nonzero(new)):
+        steps = ([-np.sign(V[y, x]) * v_hat] if abs(V[y, x]) > 0.25 else []) + [-u_hat]
+        for step in steps:
+            hit = next(((y2, x2) for k in range(1, 5)
+                        for x2, y2 in [(int(np.floor(x + 0.5 + step[0] * k)), int(np.floor(y + 0.5 + step[1] * k)))]
+                        if 0 <= x2 < W and 0 <= y2 < H and img[y2, x2, 3] > 0 and inside[y2, x2]), None)
+            if hit:
+                out[y, x] = img[hit]
+                break
+    ins = (out[..., 3] > 0) & inside
+    pad = np.pad(inside | (U <= a.u0), 1)  # the root is not an edge
+    rim = np.zeros_like(inside)
+    face = np.zeros((H, W))
+    sides = []
+    for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        o = ~pad[1 + dy:1 + dy + H, 1 + dx:1 + dx + W]
+        sides.append((dy, dx, o))
+        rim |= o
+    rim &= ins & (U > a.u0)
+    for dy, dx, o in sides:
+        face += np.where(o & rim, dx * v_hat[0] + dy * v_hat[1], 0)
+    rgb = img[..., :3].astype(int)
+
+    def commonest_bright(m):
+        cols = rgb[m & op]
+        if not len(cols):
+            return np.array([0, 0, 0])
+        lu = cols @ np.array([0.3, 0.59, 0.11])
+        vals, cnt = np.unique(cols[lu >= np.percentile(lu, 60)], axis=0, return_counts=True)
+        return vals[cnt.argmax()]
+
+    c_neg = commonest_bright(corr & (V < e_neg + 2.0) & (V > e_neg - 1.5) & (U > a.u0))
+    c_pos = commonest_bright(corr & (V > e_pos - 2.0) & (V < e_pos + 1.5) & (U > a.u0))
+    lum = lambda c: float(c @ np.array([0.3, 0.59, 0.11]))
+    warm = lambda c: c[0] > c[2] + 20
+    lit_neg = warm(c_neg) or (not warm(c_pos) and lum(c_neg) > lum(c_pos))
+    if a.rim_lit:
+        (c_neg if lit_neg else c_pos)[:] = hex_rgb(a.rim_lit)
+    if a.rim_dark:
+        (c_pos if lit_neg else c_neg)[:] = hex_rgb(a.rim_dark)
+    lit_c = c_neg if lit_neg else c_pos
+    for m, c in ((rim & (face < 0), c_neg), (rim & (face > 0), c_pos), (rim & (face == 0), lit_c)):
+        out[m, :3] = c; out[m, 3] = 255  # edge on both sides (the last pixels of the point) catches the light
+    hole = inside & (out[..., 3] == 0) & (U > a.u0)  # where the painting had broken up: its side's rim
+    for m, c in ((hole & (V < -0.25), c_neg), (hole & (V > 0.25), c_pos), (hole & (np.abs(V) <= 0.25), lit_c)):
+        out[m, :3] = c; out[m, 3] = 255
+    Image.fromarray(out).save(a.out)
+    print(f'blade {L:.0f} px, body width {body_w:.1f}, taper from {u_t / L:.2f}; rims '
+          f'{"#%02x%02x%02x" % tuple(c_neg)} / {"#%02x%02x%02x" % tuple(c_pos)}; cleared {int(clear.sum())}, '
+          f'added {int(new.sum())}')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -1105,9 +1303,21 @@ def main():
     s = sub.add_parser('review'); s.add_argument('models', nargs='+'); s.add_argument('--out', required=True)
     s.add_argument('--backdrop', required=True); s.add_argument('--hud'); s.add_argument('--scale', type=int, default=2)
     s = sub.add_parser('pack'); s.add_argument('spec'); s.add_argument('--review'); s.add_argument('--backdrop'); s.add_argument('--hud')
+    s = sub.add_parser('straighten'); s.add_argument('src'); s.add_argument('out')
+    s.add_argument('--pivot', required=True, help='X,Y where the blade leaves the crossguard (on its axis)')
+    s.add_argument('--to', required=True, help="X,Y the axis must run through (the pommel's centre)")
+    s.add_argument('--below', help='X0,Y0,X1,Y1: the blade is what lies above this line (the top of the guard)')
+    s.add_argument('--poly', help='"x,y x,y ...": the blade is what lies inside this polygon')
+    s.add_argument('--ycut', type=int, required=True, help='rows above this are blade only (measures its axis)')
+    s.add_argument('--ytop', type=int, default=0); s.add_argument('--pad-top', type=int, default=0)
+    s.add_argument('--close-n', type=int, default=6); s.add_argument('--close-r', type=float, default=110)
+    s = sub.add_parser('blade'); s.add_argument('sprite'); s.add_argument('out')
+    s.add_argument('--root', required=True); s.add_argument('--tip', required=True)
+    s.add_argument('--half', type=float, default=12); s.add_argument('--from', dest='u0', type=float, default=3)
+    s.add_argument('--taper', type=float); s.add_argument('--rim-lit'); s.add_argument('--rim-dark')
     a = ap.parse_args()
     {'still': cmd_still, 'place': cmd_place, 'compose': cmd_compose, 'video': cmd_video, 'frames': cmd_frames,
-     'pack': cmd_pack, 'review': cmd_review}[a.cmd](a)
+     'pack': cmd_pack, 'review': cmd_review, 'straighten': cmd_straighten, 'blade': cmd_blade}[a.cmd](a)
 
 
 if __name__ == '__main__':

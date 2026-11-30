@@ -9,7 +9,7 @@
  "clips": {
   "idle": {
    "frames": [
-    "bastard_sword__guard.png",
+    "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels-sword/layers/bastard_sword__guard.png",
     "bastard_sword__windup.png",
     "bastard_sword__follow.png",
     "bastard_sword__block.png"
@@ -97,7 +97,7 @@
   },
   "slash": {
    "frames": [
-    "bastard_sword__guard.png",
+    "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels-sword/layers/bastard_sword__guard.png",
     "bastard_sword__windup.png",
     "bastard_sword__follow.png",
     "bastard_sword__block.png"
@@ -235,7 +235,7 @@
   },
   "block": {
    "frames": [
-    "bastard_sword__guard.png",
+    "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels-sword/layers/bastard_sword__guard.png",
     "bastard_sword__windup.png",
     "bastard_sword__follow.png",
     "bastard_sword__block.png"

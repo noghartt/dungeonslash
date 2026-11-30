@@ -24,7 +24,7 @@ Built by `scripts/assets/pack_viewmodel.py` from the manifests in `scripts/asset
 | `holy_censer` | off | bottom-left | 221 x 265 | `idle` 12 @ 8 loop · `cast` 11 @ 10 impact 5 |
 | `kite_shield` | off | bottom-left | 191 x 257 | `idle` 8 @ 4 loop · `block` 8 @ 10 impact 2 · `punch` 7 @ 12 impact 2 · `walk` 8 @ 10 loop |
 | `lantern` | off | bottom-left | 151 x 300 | `idle` 8 @ 8 loop · `raise_light` 6 @ 10 hold · `walk` 8 @ 10 loop |
-| `longsword` | main | bottom-right | 613 x 360 | `idle` 8 @ 4 loop · `slash` 9 @ 12 impact 4 · `thrust` 9 @ 12 impact 3 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
+| `longsword` | main | bottom-right | 406 x 338 | `idle` 8 @ 4 loop · `slash` 9 @ 12 impact 4 · `thrust` 9 @ 12 impact 3 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
 | `mace` | main | bottom-right | 363 x 354 | `idle` 8 @ 4 loop · `smash` 12 @ 12 impact 5 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
 | `morning_star` | main | bottom-right | 368 x 360 | `idle` 8 @ 4 loop · `smash` 12 @ 12 impact 5 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
 | `ritual_dagger` | main | bottom-right | 275 x 239 | `idle` 8 @ 4 loop · `thrust` 10 @ 12 impact 3 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
@@ -60,6 +60,22 @@ moved parts (the censer swinging under the fist, the jaws of a bite) — by `pac
 `build_frame`); sheets are written as indexed PNGs (exact palette colours, ~3x smaller). Models centred on the frame
 (`hands`, `body_kick`, `body_headbutt`) carry the `offsetX` that puts them back where they were drawn.
 
+**A sword is one straight object.** Image models draw the first-person hilt BENT at the fist: the grip below the
+fist and the pommel run steeper than the blade (every sword guard of the first pass came out 10-18 px off the line at
+1x, however the prompt asked). Check it on every still (a line fitted to the blade's row midpoints must run through
+the pommel's centre) and fix it before pixelizing: `pack_viewmodel.py straighten` turns the blade of the hi-res
+source about the point where it leaves the crossguard until its axis runs through the pommel (blade, guard centre,
+grip and pommel on one line; the hand and hilt stay as painted). A thrust seen from behind hides the grip and pommel
+behind the fist instead of letting them hang. The fist closes AROUND the grip (fingers wrapped, the grip never drawn
+across the front of the fingers), the crossguard is a thick bar square to the blade. Pixelizing a thin lit edge at a
+slant breaks it into dashes and stair-steps ("jagged", "serrated"): `pack_viewmodel.py blade` redraws a straight
+blade on the 1x sprite — straight fitted edges, a straight taper into the point, one unbroken rim per edge (gold on
+the lantern side, cold steel on the other) — and keeps the painted inside. Never turn a finished sword cel by a
+fraction of a pixel in a clip: move it by whole pixels and draw a new key pose instead. The `longsword` (first made
+from video frames) is now made like the expansion models too: five straight Codex key poses, its strikes whole-pixel
+shifts of them with drawn smears and streaks. The runtime draws cels unrotated at whole pixels, so what the sheet
+shows is what the player sees.
+
 Frames are authored for the 640 x 360 game frame at 1 px = 1 game pixel and hang from their corner with
 `offsetX = offsetY = 0`: the frame's bottom edge is the bottom of the screen (y 360), its left (lantern) or right
 (longsword) edge the screen's edge. At rest the readable part (lantern, fist, blade) sits above the HUD deck
@@ -79,5 +95,5 @@ Fields beyond `docs/ASSETS_V2.md` §2.3 (all additive, all optional for a reader
   flame moves with the lantern). `lights[].x / y` are the first idle frame's point.
 * `lights[].kind` (`"lantern"`, a legacy `LightSourceKind`) and `lights[].hero: true` (the hero's own light: the scene
   scales it by the light meter, like `ViewLight.hero`).
-* `sheet.emit.png` marks the flame, the lit glass and the candle (lantern) and the slash smear (longsword); the idle
-  glint on the blade is reflected light and is not emissive.
+* `sheet.emit.png` marks the flame, the lit glass and the candle (lantern) and the slash smear and thrust streaks
+  (longsword); the idle glint on the blade is reflected light and is not emissive.
