@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paint the Ossuary FX directly at sprite resolution. Pillow only; no external media.
+"""Paint the Ossuary FX directly at sprite resolution. Pillow + NumPy; no external media.
 Run from anywhere: python scripts/assets/pack_fx.py [--review PATH]
 Review GIFs composite the real sheet on the game shot, with its intended blend mode.
 """
@@ -10,6 +10,7 @@ import math
 import random
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -63,6 +64,7 @@ REPLACES = {
 }
 SCREEN = {"low_hp", "madness", "deaths_door", "darkness"}
 NORMAL = SCREEN | {
+    "occult_burst",
     "smoke_puff",
     "blight_cloud",
     "blood_burst",
@@ -70,6 +72,19 @@ NORMAL = SCREEN | {
     "aura_blight",
 }
 GORE = {"blood_burst", "aura_blood", "low_hp"}
+TECHNIQUES = {
+    "blood_burst": "three broken liquid jets and delayed ballistic droplets with wet glints",
+    "smoke_puff": "warped billow height field, directional slope shading, eroding air pockets",
+    "blight_cloud": "sick-green rolling gas volume with porous dithered decay",
+    "frost_burst": "eight fractured two-plane glass shards and cold vapor filaments",
+    "occult_burst": "black fissure, chipped violet and teal lips, suspended ward fragments",
+    "aura_occult": "tapered incense ribbons flickering around the torso",
+    "aura_blight": "crawling swamp-gas tongues on the sides of the torso",
+    "low_hp": "two-beat liquid vignette with wet menisci and hanging drops",
+    "madness": "forked violet braids crawling from all four corners",
+    "deaths_door": "iron jambs with fractured crimson heartbeat inlay",
+    "darkness": "layered creeping indigo bank with dithered, scalloped wisps",
+}
 
 
 def needle(d, x, y, dx, dy, width, body, glint):
@@ -108,18 +123,189 @@ def fire(d, x, y, w, h, phase, r):
         )
 
 
+def liquid(d, t, rng):
+    """A broken jet flung left from the strike; satellite beads lag under gravity."""
+    r = RAMPS["blood"]
+
+    def bead(x, y, size, light=True):
+        w, h = size, size * (1 + 0.58 * t)
+        d.ellipse((x - w, y - h, x + w, y + h), fill=r[1])
+        d.ellipse(
+            (x - 0.84 * w, y - 0.85 * h, x + 0.56 * w, y + 0.54 * h),
+            fill=r[3] if light else r[2],
+        )
+        if size > 1.8:
+            d.line(
+                (x - w * 0.55, y - h * 0.6, x - w * 0.55 + 1, y - h * 0.6),
+                fill="#ffb35c" if light else r[4],
+            )
+
+    travel = 1 - (1 - t) ** 2
+    jet = min(1, travel * 1.55)
+    for branch in range(3):
+        vx, vy = [(-58, -56), (-46, -77), (-51, -35)][branch]
+        path = []
+        for i in range(34):
+            u = i / 33
+            xx = 64 + vx * jet * u + 2 * sin(6 * u + branch) * u
+            yy = (
+                57
+                + vy * jet * u
+                + 28 * (jet * u) ** 2
+                + 16 * t * t
+                + 4 * sin(5 * u + branch) * u
+            )
+            path.append((xx, yy))
+        for i, (xx, yy) in enumerate(path):
+            u = i / 33
+            if u < max(0, 1.68 * t - 0.4) or (sin(u * 22 + branch) > 1.3 - 1.5 * t):
+                continue
+            w = (1.6 + 1.4 * sin(u * 14 + branch)) * (1 - 0.8 * t) + 0.75
+            w *= 0.78 if branch == 0 else 0.56
+            if i:
+                d.line([path[i - 1], (xx, yy)], fill=r[2], width=max(1, round(2 * w)))
+            if i % 9 == 7:
+                bead(xx, yy, w + 0.4, True)
+            elif i % 7 < 3:
+                d.point((xx, yy - 1), fill=r[3])
+    for j in range(29):
+        vx = rng.uniform(-62, 9)
+        vy = rng.uniform(-64, -8)
+        delay = rng.uniform(-0.06, 0.21)
+        g = rng.uniform(22, 49)
+        size = rng.uniform(0.35, 1.15) if j > 3 else rng.uniform(1.7, 2.5)
+        age = max(0, t - delay)
+        u = 1 - max(0, 1 - age) ** 2
+        xx = 64 + vx * u
+        yy = 57 + vy * u + g * age**2
+        if age > 0 and age < 1.06 - size * 0.015:
+            bead(xx, yy, size * (1 - 0.35 * t), j % 3 == 0)
+
+
+def fog(d, t, rng, k):
+    """Model depth with overlapping rolling ellipsoids in a sheared noise field.
+    Slope facing the lantern is bright; undercuts fall into the shadow ramp.
+    Separating the lobes and eroding their density opens holes on the decay."""
+    mist = k == "frost_burst"
+    r = RAMPS["frost" if mist else "blight" if k == "blight_cloud" else "smoke"]
+    yy, xx = np.mgrid[0:96, 0:96]
+    spread = 1 - (1 - t) ** 2
+    wx = xx + 2.4 * np.sin(yy * 0.21 + t * 5) + 1.2 * np.cos(xx * 0.37 + yy * 0.26)
+    wy = (
+        yy
+        + 2.7 * np.sin(xx * 0.18 - t * 4)
+        + 1.6 * np.sin(yy * 0.39 - xx * 0.25 + t * 3)
+    )
+    depth = np.zeros((96, 96))
+    grain = (np.sin(wx * 0.51 + wy * 0.21) + np.sin(wy * 0.54 - wx * 0.26)) * 0.5
+    for i in range(22):
+        vx = rng.uniform(-33, 33)
+        vy = rng.uniform(-21, 16)
+        size = rng.uniform(6, 15)
+        phase = rng.random() * TAU
+        cx = 48 + vx * spread + 4 * sin(phase + t * 6)
+        cy = 55 + vy * spread - 20 * t + 3 * cos(phase + t * 6)
+        rad = size * (0.42 + 1.0 * sin(math.pi * t) ** 0.8)
+        q = (
+            1
+            - ((wx - cx) / rad) ** 2
+            - ((wy - cy) / (rad * (0.52 if mist else 0.88))) ** 2
+        )
+        depth = np.maximum(depth, rad * np.sqrt(np.maximum(0, q)))
+    cut = 1 + max(0, t - 0.42) * 16
+    turbulence = 2.5 * np.sin(wx * 0.15 - wy * 0.19 + t * 4) + 2 * np.cos(
+        wy * 0.23 + t * 5
+    )
+    # Gas rolls around pockets of clear air; the cavities widen as it disperses.
+    cavities = (
+        np.maximum(
+            0, np.cos(wx * 0.14 + np.sin(wy * 0.19) + t * 4) * np.sin(wy * 0.15 + t * 3)
+        )
+        ** 2
+    )
+    density = (
+        depth - cut + turbulence * np.minimum(1, depth * 0.18) - cavities * (4 + 16 * t)
+    )
+    gy, gx = np.gradient(depth)
+    hatch = ((xx + 2 * yy) % 4) / 4
+    lit = 0.35 * gx + 0.64 * gy + 0.055 * depth + 0.24 * grain + 0.15 * hatch
+    for y, x in zip(*np.nonzero((density > hatch * 2.7) & (depth > 0))):
+        if mist and (density[y, x] > 5.5 or hatch[y, x] > 0.67):
+            continue
+        shade = np.searchsorted([-0.36, 0.32, 0.94, 1.57], lit[y, x])
+        if mist:
+            shade = 1 if shade >= 3 else 0
+        d.point((int(x), int(y)), fill=r[shade])
+
+
+def rift(d, t, rng):
+    r = RAMPS["occult"]
+    f = sin(math.pi * t) ** 0.72
+    lips = [[], []]
+    for j in range(31):
+        u = j / 30
+        x = 33 + 30 * u + 2.3 * sin(19 * u) + 2.0 * sin(43 * u)
+        y = 48 + (u - 0.5) * (24 + 61 * f)
+        w = (
+            (sin(math.pi * u) ** 0.68)
+            * (1.4 + 8 * f)
+            * (1 + 0.34 * sin(28 * u + t * 3))
+        )
+        lips[0].append((x - w, y))
+        lips[1].append((x + w, y))
+    d.polygon(lips[0] + lips[1][::-1], fill="#0b0a10")
+    for side, pts in enumerate(lips):
+        d.line(pts, fill=r[1 + side], width=3)
+        for i in [3, 11, 19, 24]:
+            d.line(pts[i : i + 5], fill=r[3] if side else "#4e967f", width=2)
+            d.line(pts[i + 1 : i + 3], fill="#b8e6cc" if side == 0 else "#aea7aa")
+    # Shreds of an interrupted ward: damaged strokes, not a rotating pinwheel.
+    for j in range(20):
+        u = rng.random()
+        side = rng.choice([-1, 1])
+        x = 34 + 29 * u + side * rng.uniform(12, 33) * f
+        y = 48 + (u - 0.5) * 74 * f
+        if j < 5:
+            d.line([(x - 2, y + 4), (x + 1, y - 4), (x + 4, y - 5)], fill=r[2], width=2)
+            d.line((x, y, x + 4, y + 1), fill=r[3])
+        else:
+            d.line((x, y, x + 1, y - 2), fill=r[2 + j % 2] if j % 4 else "#4e967f")
+
+
+def glass(d, t, rng):
+    fog(d, t, random.Random(184), "frost_burst")
+    r = RAMPS["frost"]
+    out = 1 - (1 - t) ** 2
+    for i in range(8):
+        x = 48 + rng.uniform(-35, 35) * out
+        y = 53 + rng.uniform(-36, 18) * out + 8 * t * t
+        ang = rng.uniform(-1.3, 0.85) + t * 0.9
+        length = rng.uniform(6, 19) * (1 - 0.64 * t)
+        u, v = sin(ang), -cos(ang)
+        w = rng.uniform(1.5, 4)
+        tip = (x + u * length, y + v * length)
+        heel = (x - u * length * 0.62, y - v * length * 0.62)
+        l = (x - v * w, y + u * w)
+        rt = (x + v * w, y - u * w)
+        d.polygon([heel, l, tip, rt], fill=r[2])
+        d.polygon([heel, rt, tip], fill=r[3])
+        d.line([rt, tip], fill=r[4])
+        d.line([heel, l], fill=r[1])
+
+
 def burst(k, d, t, rng):
     x = y = 48
     a = TAU * t
     fade = sin(math.pi * t)
     out = 1 - (1 - t) ** 2
-    if k.startswith("hit_") or k == "blood_burst":
-        blood = k == "blood_burst"
+    if k == "blood_burst":
+        return liquid(d, t, rng)
+    if k.startswith("hit_"):
         blunt = k == "hit_blunt"
         pierce = k == "hit_pierce"
-        r = RAMPS["blood" if blood else "holy" if blunt else "steel"]
-        for i in range(43 if blood else 25):
-            ang = rng.uniform(-2.7, -0.4) if blood else rng.uniform(0, TAU)
+        r = RAMPS["holy" if blunt else "steel"]
+        for i in range(25):
+            ang = rng.uniform(0, TAU)
             speed = rng.uniform(12, 44)
             vx, vy = cos(ang) * speed, sin(ang) * speed
             size = rng.uniform(0.5, 3.2)
@@ -127,9 +313,9 @@ def burst(k, d, t, rng):
             if t > life:
                 continue
             xx = x + vx * out
-            yy = y + vy * out + (20 if blood else 10) * t * t
+            yy = y + vy * out + 10 * t * t
             s = size * max(0.27, 1 - t / life)
-            length = (0.42 if blood else 0.31) * (1 - t) + 0.035
+            length = 0.31 * (1 - t) + 0.035
             needle(
                 d,
                 xx,
@@ -138,11 +324,8 @@ def burst(k, d, t, rng):
                 (-vy + 22 * t) * length,
                 s,
                 r[1],
-                r[2 if blood or t > 0.72 else 3 + i % 2],
+                r[2 if t > 0.72 else 3 + i % 2],
             )
-            if blood and s > 1:
-                d.ellipse((xx - s, yy - s, xx + s, yy + s), fill=r[2 + i % 2])
-                d.point((xx, yy - 1), fill=r[4])
         if k == "hit_slash" and t < 0.64:
             # A tapering swept cutting edge, not a straight white strike-through.
             points = []
@@ -211,90 +394,25 @@ def burst(k, d, t, rng):
                 needle(d, xx, yy, -1, 2 + 3 * sin(math.pi * u), 1, r[2], r[3 + i % 2])
         return
     if k in {"smoke_puff", "blight_cloud"}:
-        r = RAMPS["smoke" if k == "smoke_puff" else "blight"]
-        surface = {}
-        for i in range(42):
-            dx, dy = rng.uniform(-35, 35), rng.uniform(-13, 18)
-            size = rng.uniform(3, 12)
-            xx = x + dx * out + 4 * sin(a + i)
-            yy = y + dy * out - 19 * t
-            rad = max(1, size * (0.2 + fade * 0.88))
-            # Height envelope of overlapping billows with engraved curls of rim light.
-            for py in range(int(yy - rad) - 1, int(yy + rad) + 2):
-                for px in range(int(xx - rad) - 1, int(xx + rad) + 2):
-                    nx, ny = (px - xx) / rad, (py - yy) / rad
-                    zz = (
-                        1
-                        - nx * nx
-                        - ny * ny
-                        + 0.12 * sin(px * 0.61 + py * 0.7 + a)
-                        + 0.08 * cos(py * 0.95 - px * 0.31)
-                    )
-                    if zz <= 0:
-                        continue
-                    z = math.sqrt(zz)
-                    height = z * rad
-                    if height < surface.get((px, py), -1):
-                        continue
-                    surface[px, py] = height
-                    curl = 0.35 * sin(height * 0.67 + ny * 2.5 + a) + 0.11 * sin(
-                        px * 0.6 - py * 0.41
-                    )
-                    lit = 0.30 * z - 0.35 * nx - 0.72 * ny + curl
-                    shade = (
-                        0
-                        if lit < -0.32
-                        else 1
-                        if lit < 0.26
-                        else 2
-                        if lit < 0.73
-                        else 3
-                        if lit < 1.05
-                        else 4
-                    )
-                    d.point((px, py), fill=r[shade])
-        return
-    r = RAMPS[k.split("_")[0]]
+        return fog(d, t, rng, k)
+    if k == "frost_burst":
+        return glass(d, t, rng)
     if k == "occult_burst":
-        for j in range(4):
-            pts = []
-            for i in range(46):
-                u = i / 45
-                ang = a + j * TAU / 4 + 2.7 * u
-                rad = (6 + 34 * u) * (0.5 + fade * 0.5)
-                pts.append((x + rad * cos(ang), y + 0.8 * rad * sin(ang)))
-            d.line(pts, fill=r[1 + j % 2], width=3)
-            d.line(pts[6:30], fill=r[3 if j % 2 else 4])
-        w = 4 + 14 * fade
-        h = 7 * fade
-        d.polygon(
-            [
-                (x - w, y),
-                (x - 3, y - h),
-                (x + 4, y - h),
-                (x + w, y),
-                (x + 3, y + h),
-                (x - 4, y + h),
-            ],
-            fill=r[3],
-        )
-        needle(d, x, y, 0, -h, 2, r[0], r[4])
-        return
-    for i in range(13 if k == "frost_burst" else 16):
-        ang = (i * TAU / (13 if k == "frost_burst" else 16)) + rng.uniform(-0.10, 0.10)
+        return rift(d, t, rng)
+    r = RAMPS["holy"]
+    for i in range(16):
+        ang = i * TAU / 16 + rng.uniform(-0.10, 0.10)
         dx, dy = cos(ang), sin(ang)
-        speed = rng.uniform(19, 39)
-        rad = speed * out if k == "frost_burst" else 7 + 9 * out
-        length = (4 + rng.uniform(9, 24) * fade) * (
-            1 if k == "frost_burst" or i % 2 == 0 else 0.5
-        )
+        rng.uniform(19, 39)
+        rad = 7 + 9 * out
+        length = (4 + rng.uniform(9, 24) * fade) * (1 if i % 2 == 0 else 0.5)
         needle(
             d,
             x + dx * rad,
             y + dy * rad,
             dx * min(length, 46 - rad),
             dy * min(length, 46 - rad),
-            (1.1 + 3.5 * fade) if k == "frost_burst" else 1.8,
+            1.8,
             r[2],
             r[3 + i % 2],
         )
@@ -317,7 +435,7 @@ def aura(k, d, t):
     # A broken mandorla; orbiting ornaments stay off the face and silhouette.
     r = RAMPS[k]
     a = t * TAU
-    cx, cy = 48, 58
+    cx = 48
     if k == "holy":
         # Votive crown with hanging chains; no ring over the face.
         for j in range(3):
@@ -336,7 +454,38 @@ def aura(k, d, t):
             needle(d, x, y, 0, 9, 2, r[2], r[4])
             d.line((x - 4, y, x + 4, y), fill=r[3])
         return
-    if k in {"fire", "blight", "blood", "frost"}:
+    if k in {"blight", "occult"}:
+        # Winding funeral incense and swamp-gas tongues. Stagger both banks;
+        # a ribbon follows the ribs, then twists away as its tapered end cools.
+        for side in [-1, 1]:
+            for i in range(10):
+                u = i / 10
+                theta = a + 1.9 * i + side
+                x = 48 + side * (18 + 16 * sin(math.pi * u) + 2 * cos(theta))
+                y = 107 - u * 75
+                lo = []
+                hi = []
+                core = []
+                for j in range(20):
+                    v = j / 19
+                    h = (17 + 6 * sin(theta)) * (1.25 if k == "occult" else 1)
+                    cx = x + side * (
+                        v * 7 * sin(theta + v * 5) + 2 * sin(theta + v * 9)
+                    )
+                    yy = y - h * v
+                    w = (0.5 + 3 * sin(math.pi * v) ** 0.7) * (1 - 0.72 * v)
+                    lo.append((cx - w, yy))
+                    hi.append((cx + w, yy))
+                    core.append((cx, yy))
+                d.polygon(lo + hi[::-1], fill=r[1])
+                d.line(hi[3:17], fill=r[2], width=2)
+                d.line(
+                    core[3:13],
+                    fill=("#337066" if i % 3 == 0 else r[3]) if k == "occult" else r[3],
+                )
+                d.point(hi[6], fill=r[4])
+        return
+    if k in {"fire", "blood", "frost"}:
         for side in [-1, 1]:
             for i in range(11):
                 u = i / 10
@@ -364,133 +513,177 @@ def aura(k, d, t):
                     l = 5 + (1 + sin(i * 2 + a)) * (7 if i % 2 else 4)
                     needle(d, x, y, side * (3 + 3 * cos(i)), l, 2.6, r[2], r[4])
                     d.point((x + 2, y + l + 4), fill=r[2])
-                else:
-                    x = cx + side * (16 + 15 * sin(i * 2.1 + a))
-                    y = 108 - 54 * u + 4 * cos(i + a)
-                    d.arc((x - 4, y - 3, x + 4, y + 3), 95, 350, fill=r[2])
-                    d.point((x - 2, y - 2), fill=r[4])
-                    d.point((x + 3, y - 6), fill=r[3])
         return
-    for j in range(2):
-        for side in [-1, 1]:
-            pts = []
-            for i in range(31):
-                u = i / 30
-                ang = -1.33 + 2.62 * u
-                pts.append(
-                    (
-                        cx + side * ((36 + j * 3) * cos(ang) + 2 * sin(a + u * 8)),
-                        cy + 48 * sin(ang) + 4 * j,
-                    )
-                )
-            d.line(pts, fill=r[0 if j else 1], width=1 + j)
-            d.line(pts[8:17], fill=r[2])
-    for i in range(12):
-        ang = i * TAU / 12 + a
-        x = cx + 37 * cos(ang)
-        y = cy + 47 * sin(ang)
-        d.polygon([(x - 4, y), (x, y - 3), (x + 4, y), (x, y + 3)], outline=r[3])
-        d.point((x, y), fill=r[4])
 
 
 def border(k, d, t, rng):
-    # Work on a 320x180 etching grid; the shipped frame is 640x360, square 2px clusters.
-    w, h = 320, 180
+    # Depth of the obstruction, expressed in a 320x180 etching grid. Only this
+    # border is upscaled; all dithering preserves the game's 2px pixel clusters.
     a = TAU * t
-    r = RAMPS[
-        {
-            "low_hp": "blood",
-            "madness": "occult",
-            "deaths_door": "steel",
-            "darkness": "smoke",
-        }[k]
-    ]
-    for side in range(4):
-        n = w if side % 2 == 0 else h
-
-        def xy(u, v, side=side):
-            return [(u, v), (w - 1 - v, u), (w - 1 - u, h - 1 - v), (v, h - 1 - u)][
-                side
-            ]
-
-        def line(points, c, width=1):
-            d.line([xy(u, v) for u, v in points], fill=c, width=width)
-
-        ridge = []
-        for u in range(n):
-            corner = (abs(2 * u / (n - 1) - 1)) ** 4
-            v = (1 + corner * 11) * (1 + 0.23 * cos(u * 0.24) + 0.18 * sin(a))
-            if k == "low_hp":
-                v += max(0, sin(u * 0.27 + side) * cos(u * 0.17)) ** 4 * (
-                    8 + 4 * sin(a)
+    pulse = (max(0, cos(a - 0.6)) ** 10 + 0.52 * max(0, cos(a - 1.9)) ** 18) / 1.01
+    yy, xx = np.mgrid[:180, :320]
+    ex = np.minimum(xx, 319 - xx)
+    ey = np.minimum(yy, 179 - yy)
+    edge = np.minimum(ex * 0.70, ey)
+    corner = np.maximum(0, 1 - np.hypot(ex / 86, ey / 55))
+    w1 = np.sin(xx * 0.063 + 1.4 * np.sin(yy * 0.091 + a) + a)
+    w2 = np.sin(yy * 0.078 + 1.7 * np.cos(xx * 0.044 - a) - a)
+    fleck = np.sin(xx * 0.53 + yy * 0.27) * np.cos(yy * 0.31 + a)
+    weave = (
+        np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])[
+            yy % 4, xx % 4
+        ]
+        / 16
+    )
+    if k == "darkness":
+        depth = 17 + 23 * corner + 5 * w1 + 7 * w2 + 2.5 * fleck - edge
+        cols = ["#1e2943", "#141b31", "#0c1020", "#06070f", "#050408"]
+        # Scalloped wisps fold over a dense near-black bank, with holes between layers.
+        value = depth + 3.5 * w2 - 3 * w1 + 2.2 * np.sin(depth * 0.48 + w2 * 2.1)
+        indices = np.digitize(value, [1.4, 5.3, 10.5, 16.7])
+        coverage = depth > weave * 4.5 - 1
+    elif k == "low_hp":
+        depth = 9 + 15 * corner + 6 * pulse + 2.6 * w1 + 3 * w2 - edge
+        cols = ["#5c0c14", "#3e080f", "#260509", "#140306"]
+        value = depth + 2 * w1 + 2 * w2 + 2 * fleck
+        indices = np.digitize(value, [3.4, 8.3, 13])
+        coverage = depth > weave * 4 - 1
+    elif k == "deaths_door":
+        depth = 8.7 + 21 * corner + 1.5 * w1 + 1.2 * w2 - edge
+        cols = ["#4d3230", "#272432", "#1c1a25", "#13111a", "#0b0a10"]
+        indices = np.digitize(depth + 2.8 * fleck, [1.7, 4, 7.1, 12.3])
+        coverage = depth > weave * 2
+    else:
+        depth = 3 + 18 * corner + 1.3 * w2 - edge
+        cols = ["#341b45", "#21122e", "#120a1a"]
+        indices = np.digitize(depth + w1, [3.2, 8])
+        coverage = depth > weave * 3
+    for y, x in zip(*np.nonzero(coverage)):
+        d.point((int(x), int(y)), fill=cols[indices[y, x]])
+    if k == "darkness":
+        return
+    if k == "low_hp":
+        # Menisci, pendant drops and short wet glints. Top edge alone drips down.
+        for i in range(26):
+            x = (i + rng.random() * 0.75) * 320 / 26
+            w = rng.uniform(0.6, 2.6)
+            h = rng.uniform(8, 25) + 9 * (abs(x - 160) / 160) ** 2 + 6 * pulse
+            phase = rng.uniform(0, TAU)
+            bottom = h + 3 * cos(a + phase)
+            left = []
+            right = []
+            for j in range(18):
+                u = j / 17
+                xx = x + 0.9 * sin(u * 4 + phase)
+                neck = w * (
+                    0.44 + 3 * (1 - u) ** 5 + 1.2 * max(0, 1 - abs(u - 0.93) * 12)
                 )
-            if k == "darkness":
-                v += 4 + 9 * (1 + sin(0.05 * u + a)) + 2 * corner
-            ridge.append((u, v))
-        d.polygon(
-            [xy(0, 0), xy(n - 1, 0)] + [xy(u, v) for u, v in reversed(ridge)],
-            fill=r[0] if k != "darkness" else "#06070f",
-        )
-        if k == "low_hp":
-            for j in range(2, n, 5):
-                line(ridge[j : j + 2 + j % 4], r[1 + (j % 3 == 0) + (j % 7 == 0)])
-        elif k == "madness" or k == "darkness":
-            for u in range(4, n, 13 if k == "madness" else 7):
-                depth = rng.uniform(6, 19) * (1 + 0.30 * sin(a + u))
-                sign = rng.choice([-1, 1])
-                base = ridge[u][1] - 2
-                pts = [
-                    (
-                        u + sign * (j * 0.8 + 4 * sin(j * 0.18 + a + u)),
-                        base + depth * j / 19,
+                left.append((xx - neck, 7 + (bottom - 7) * u))
+                right.append((xx + neck, 7 + (bottom - 7) * u))
+            d.polygon(left + right[::-1], fill="#5c0c14")
+            d.line(left[4:13], fill="#7e121a")
+            d.line(left[15:17], fill="#c42f27")
+            if i % 6 == 0:
+                u = (t + i * 0.17) % 1
+                y = bottom + 5 + u * u * 13
+                d.ellipse((x - 1, y - 2, x + 1, y + 1), fill="#7e121a")
+                d.point((x - 1, y - 1), fill="#d4182e")
+        return
+
+    def co(x, y, sx, sy):
+        return (x if sx == 1 else 319 - x, y if sy == 1 else 179 - y)
+
+    for sx in [1, -1]:
+        for sy in [1, -1]:
+
+            def local(points, sx=sx, sy=sy):
+                return [co(x, y, sx, sy) for x, y in points]
+
+            if k == "madness":
+                # Paired braids originate in the corner. Their capillaries fork
+                # and hook back into the darkness; only the ridges catch violet.
+                for j in range(11):
+                    xe = rng.uniform(29, 132)
+                    ye = rng.uniform(9, 43) * (1.2 - xe / 240)
+                    if j < 3:
+                        xe, ye = rng.uniform(9, 27), rng.uniform(34, 69)
+                    phase = rng.random() * TAU
+                    pts = []
+                    for m in range(48):
+                        u = m / 47
+                        env = sin(math.pi * u)
+                        pts.append(
+                            (
+                                xe * u + 8 * env * sin(u * 8 + phase + a),
+                                ye * u
+                                + 7 * env * cos(u * 8 + phase + a)
+                                + 2 * u * sin(a + phase),
+                            )
+                        )
+                    pp = local(pts)
+                    for start, end, w in [
+                        (0, 25, 6),
+                        (21, 37, 4),
+                        (35, 45, 2),
+                        (43, 48, 1),
+                    ]:
+                        d.line(pp[start:end], fill="#341b45", width=w)
+                    d.line(pp[3:36], fill="#663879", width=2)
+                    d.line(pp[8:18], fill="#874f96")
+                    for l in [18, 31]:
+                        x, y = pts[l]
+                        sign = rng.choice([-1, 1])
+                        twig = [
+                            (x, y),
+                            (x + 4, y + sign * 3),
+                            (x + 7, y + sign * 8),
+                            (x + 13, y + sign * 9),
+                            (x + 15 + 2 * sin(a + phase), y + sign * 13),
+                        ]
+                        d.line(local(twig), fill="#4b275e", width=2)
+                        d.line(local(twig[2:]), fill="#663879")
+            else:
+                # Corner jambs in overlapping planes and fractured arterial inlay.
+                for j in range(3):
+                    u = 3 + j * 11
+                    cut = [
+                        (u, 1),
+                        (u + 3, 14),
+                        (u + 11, 27 - j * 5),
+                        (u + 17, 13),
+                        (u + 30, 5),
+                    ]
+                    d.line(local(cut), fill="#272432", width=5)
+                    d.line(local(cut), fill="#6b5c47")
+                    d.line(local([(y, x) for x, y in cut]), fill="#353141", width=2)
+                for j in range(6):
+                    pts = [(rng.uniform(2, 24), rng.uniform(0, 5))]
+                    for i in range(7):
+                        pts.append(
+                            (
+                                pts[-1][0] + rng.uniform(3, 9),
+                                pts[-1][1] + rng.uniform(-5, 8),
+                            )
+                        )
+                    d.line(local(pts), fill="#3e080f", width=3)
+                    d.line(
+                        local(pts[1:]), fill="#9e0f24" if pulse > 0.35 else "#5c0c14"
                     )
-                    for j in range(20)
-                ]
-                line(pts, r[0], 3)
-                line(pts[1:16], r[1])
-                if k == "madness":
-                    line(pts[4:11], r[2])
-                    line(
-                        [
-                            pts[8],
-                            (pts[8][0] + sign * 5, pts[8][1] + 1),
-                            (pts[8][0] + sign * 8, pts[8][1] + 5),
-                        ],
-                        r[1],
+                    n = max(1, min(5, round(pulse * 5)))
+                    d.line(
+                        local(pts[1 : 2 + n]),
+                        fill="#ff3a44" if pulse > 0.7 else "#7e121a",
                     )
-        elif k == "deaths_door":
-            # Riveted iron mortuary grille; corner finials, pointed archivolts and inset rubies.
-            line([(0, 3), (n - 1, 3)], "#4a3e31")
-            line([(0, 5), (n - 1, 5)], "#272432")
-            for j in [0, n - 1]:
-                s = 1 if j == 0 else -1
-                for i in range(3):
-                    u = j + s * (4 + 10 * i)
-                    height = 21 - i * 5 + 2.5 * sin(a - i * 0.7)
-                    line(
-                        [
-                            (u, 3),
-                            (u + s * 4, height - 6),
-                            (u + s * 9, height),
-                            (u + s * 13, 7),
-                        ],
-                        "#6b5c47",
+                    x, y = pts[3]
+                    d.line(
+                        local([(x, y), (x + 2, y + 4), (x + 8, y + 7)]), fill="#9e0f24"
                     )
-                    line(
-                        [
-                            (u + s * 3, 3),
-                            (u + s * 6, height - 8),
-                            (u + s * 10, height - 1),
-                        ],
-                        "#2e2620",
-                        2,
-                    )
-                p = xy(j + s * 10, 9)
-                needle(
-                    d, *p, 0, -3, 2, "#5c0c14", "#d4182e" if sin(a) > 0.2 else "#9e0f24"
-                )
-            for j in range(41, n - 38, 17):
-                d.point(xy(j, 4), fill="#ae9e7c")
+    if k == "deaths_door":
+        for x in range(45, 278):
+            for y in [3, 176]:
+                c = "#9e0f24" if x % 42 < 12 * pulse else "#3e080f"
+                d.point((x, y), fill=c)
+                d.point((x, y - 1), fill="#4a3e31")
 
 
 def dump(path, obj):
@@ -539,7 +732,7 @@ def main():
             "fps": fps,
             "loop": loop,
             "blend": "normal" if k in NORMAL else "add",
-            "emissive": k not in NORMAL,
+            "emissive": k not in NORMAL or k == "occult_burst",
             "space": "screen" if screen else "world",
             "replaces": legacy,
         }
@@ -556,7 +749,7 @@ def main():
             {
                 "id": k,
                 "date": "2026-11-30",
-                "method": "procedural pixel animation",
+                "method": TECHNIQUES.get(k, "procedural pixel animation"),
                 "model": None,
                 "endpoint": None,
                 "requestId": None,
