@@ -1,6 +1,7 @@
 # ADR 0003: Procedural audio with WebAudio (music sequencer + synthesized SFX)
 
-* Status: accepted
+* Status: accepted (amended by ADR 0037: music and effects may also come from the generated v2 audio pack; this
+  synth stays as the legacy set and as the fallback of every id)
 * Date: 2026-11-28
 
 ## Context

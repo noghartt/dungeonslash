@@ -74,7 +74,7 @@ src/
     scenes/    what the stage runs behind each screen: battle (plays CombatEvents: session, timeline, presenter,
                first-person scene), room / death (first person), map, village; fp/ = the game frame (640x360)
                and the adapters between scenes and fp art (place, actors, hero, effects, warm-up)
-  audio/     WebAudio synth, instruments, sequencer, music tracks, SFX
+  audio/     WebAudio synth, instruments, sequencer, music tracks, SFX; the v2 sample bank (pack.ts, bank.ts)
   ui/        Preact components (HUD, screens, inventory grids, tree view, shops), theme.css
   app/       bootstrap, screen router, game-flow state machine, settings (incl. the art set), loading screen +
              asset warm-up (procedural art made ahead; the v2 pack's images fetched and decoded per dungeon level)
@@ -123,6 +123,8 @@ so the coordinator can reconcile merges. Never rename or delete shared types or 
 | `assets/v2/viewmodels/`, `scripts/assets/pack_viewmodel.py`, `scripts/assets/manifests/viewmodels/` | assets-v2 view models |
 | `assets/v2/fx/`, `scripts/assets/pack_fx.py`, `scripts/assets/part_masks.py` (body-part masks of actors: limb loss), `scripts/assets/animate_tex.py` (flicker frames of a tile's flame), `scripts/assets/manifests/fx/`, `src/render/scenes/fp/{effects,common,v2-wounds,v2-ambient}.ts`, `src/render/v2/lighting.ts` | assets-v2 fx |
 | `assets/v2/scenes/`, `scripts/assets/pack_scenes.py`, `scripts/assets/capture_scenes.mjs`, `scripts/assets/manifests/scenes/`, `src/render/v2/scenes.ts`, `src/render/env/v2/` (title, village, map desk, loading niche, interiors in v2) | assets-v2 scenes |
+| `src/audio/{pack,bank}.ts` and the v2 paths of `src/audio/index.ts`, `src/dev/jukebox*` (listening desk, `fixture/`), the sound-set setting (`soundSet` in `src/app/settings.ts`, Settings → Sound), `scripts/scenarios/{audio-v2,settings-sound-set}.mjs` | assets-v2 audio runtime |
+| `assets/v2/audio/`, `scripts/assets/eleven.py`, `scripts/assets/audio/`, `scripts/assets/manifests/audio/` | assets-v2 audio generation |
 | `docs/ASSETS_V2.md`, `scripts/assets/{fal,check,postprocess,video2sprite}.py`, `scripts/assets/style.md`, `palette-v2.hex` | coordinator |
 
 Package dependencies are added only by the coordinator (ask in your answer); prefer writing small utilities.
@@ -133,7 +135,8 @@ Package dependencies are added only by the coordinator (ask in your answer); pre
 * File names `kebab-case.ts`; types `PascalCase`; IDs `snake_case` strings; stat keys `camelCase`.
 * Tests next to code: `foo.ts` + `foo.test.ts`. Sim logic needs tests; renderers need a gallery entry.
 * Art is generated in code or comes from the v2 pack under `assets/v2`, processed by `scripts/assets` (ADR 0002,
-  0036); audio is generated in code (ADR 0003). No other external assets. Fonts: bundled OFL pixel fonts only.
+  0036); audio is synthesized in code or comes from the v2 audio pack under `assets/v2/audio` (ADR 0003, 0037).
+  No other external assets. Fonts: bundled OFL pixel fonts only.
 * Keep functions pure where possible; mutate `GameState` only inside sim actions.
 * Commit messages: `area: summary` (e.g. `sim/combat: ATB turn order and hit locations`).
 
