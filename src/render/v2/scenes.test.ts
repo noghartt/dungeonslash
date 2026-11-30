@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BUILDINGS } from '../../data/ids';
 import { PixelBuffer } from '../pixel/buffer';
 import { PAL, hexToU32 } from '../pixel/palette';
-import { setV2Decoder } from './loader';
+import { V2_IMAGE_TIMEOUT_MS, setV2Decoder } from './loader';
 import {
   V2_LOOP_MAX_BYTES,
   V2_SCENE_LIMITS,
@@ -309,6 +309,25 @@ describe('v2 scenes: loops', () => {
     expect(await loadV2SceneLoop('d')).toBe(false);
     expect(v2SceneLoop('d')).toBeUndefined();
     expect(v2SceneStatus().loops['d']).toMatch(/^failed: scenes\/d\/l2\.png: the loop's changed pixels take more than 32 MiB/);
+  });
+
+  it('a decoder that hangs and ignores the abort fails the loop at the deadline: the still shows, nothing stays loading', async () => {
+    vi.useFakeTimers();
+    try {
+      const def = { id: 't', images: {}, loop: LOOP, marks: {}, colors: {} };
+      setV2Pack({ ...EMPTY_PACK, images: new Map([['scenes/t/loop-0.png', 'u0'], ['scenes/t/loop-1.png', 'u1']]) });
+      setV2Scenes({ scenes: new Map([['t', def]]), problems: [] });
+      setV2Decoder(() => new Promise<PixelBuffer>(() => undefined)); // never settles, never looks at the signal
+      const done = loadV2SceneLoop('t');
+      await vi.advanceTimersByTimeAsync(V2_IMAGE_TIMEOUT_MS * 2 - 10);
+      expect(v2SceneStatus().loops['t']).toBe('loading');
+      await vi.advanceTimersByTimeAsync(20);
+      expect(await done).toBe(false);
+      expect(v2SceneStatus().loops['t']).toMatch(/^failed: timed out after/);
+      expect(v2SceneLoop('t')).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('without a decoder nothing is asked for (Node: every screen is the legacy art)', async () => {

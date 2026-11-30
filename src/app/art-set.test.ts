@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createMemoryStorage } from '../core/save';
 import { poseFrame } from '../render/v2/clips';
 import { setV2Decoder } from '../render/v2/loader';
+import { setV2Scenes, v2ScenesLoading } from '../render/v2/scenes';
+import { PixelBuffer } from '../render/pixel/buffer';
 import { artEpoch, artSet, provideV2Images, setArtSet, setV2Pack, v2Status } from '../render/v2/store';
 import { clearFixture, fixturePack, installFixture, painted } from '../render/v2/__fixtures__/pack';
 import { enemyClip } from '../render/scenes/fp/actors';
@@ -193,6 +195,21 @@ describe('switching the art set', () => {
     expect(artSetJob('legacy', state)).toBeNull();
     expect(artSetJob('v2', newGame({ seed: 5, origin: 'templar', name: 'Test' }))).toBeNull();
     expect(artSet()).toBe('v2');
+  });
+
+  it('a switch to v2 asks for the loading screen\'s niche first: the decode is not covered by a blank wall', async () => {
+    const pack = fixturePack();
+    setV2Pack({ ...pack, images: new Map([...pack.images, ['scenes/loading/niche.png', 'u-niche']]) });
+    setV2Scenes({ scenes: new Map([['loading', { id: 'loading', images: { niche: 'scenes/loading/niche.png' }, marks: {}, colors: {} }]]), problems: [] });
+    const asked: string[] = [];
+    setV2Decoder(async (url) => (asked.push(url), new PixelBuffer(240, 204)));
+    setArtSet('legacy');
+    expect(v2ScenesLoading(['loading'])).toBe(0);
+    artSetJob('v2', inDungeon());
+    expect(v2ScenesLoading(['loading'])).toBe(1);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(asked[0]).toBe('u-niche');
+    setV2Scenes(undefined);
   });
 
   it('the level is planned AFTER the pack is published: the cels warmed are those of the art that will be shown', async () => {

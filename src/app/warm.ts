@@ -130,6 +130,9 @@ function planDungeon(state: GameState): LoadingJob | null {
  */
 export function artSetJob(set: ArtSet, state: GameState): LoadingJob | null {
   if (!setArtSet(set)) return null;
+  // the loading screen that covers the level's decode is a v2 screen now: its niche first (a session that booted
+  // under the legacy set never fetched it), so it is not a blank wall for the whole decode
+  if (set === 'v2') void loadV2Scenes(['loading']);
   // (the memo of what was warmed drops itself with the art epoch: `planDungeon`)
   const job = dungeonJob(state);
   return job ? { ...job, title: set === 'v2' ? 'Hanging the new canvases' : 'Grinding the old pigments', minMs: 300 } : null;
