@@ -325,18 +325,23 @@ export function v2FxDef(id: string | undefined): V2FxDef | undefined {
 
 let replacing: { epoch: number; map: Map<string, V2FxDef> } | undefined;
 
-/** The v2 sheet that plays for a legacy effect id (`"replaces"` in its fx.json), if the set is v2 and it is decoded. */
-export function v2FxReplacing(legacyId: string): V2FxDef | undefined {
+/**
+ * The v2 sheet that plays for a legacy effect id (`"replaces"` in its fx.json) in a space, if the set is v2 and it
+ * is decoded. Indexed by space AND id: one legacy id may have a world sheet and a screen sheet (`bleed` is the
+ * blood aura on a creature and the dripping border on the hero's own view). Without `space`: the world sheet,
+ * else the screen one.
+ */
+export function v2FxReplacing(legacyId: string, space?: V2FxDef['space']): V2FxDef | undefined {
   if (!v2Active()) return undefined;
   if (!replacing || replacing.epoch !== artEpoch()) {
     const map = new Map<string, V2FxDef>();
     for (const def of v2Pack().fx.values()) {
       if (!v2Image(def.file)) continue;
-      for (const r of def.replaces) if (!map.has(r)) map.set(r, def);
+      for (const r of def.replaces) if (!map.has(`${def.space}|${r}`)) map.set(`${def.space}|${r}`, def);
     }
     replacing = { epoch: artEpoch(), map };
   }
-  return replacing.map.get(legacyId);
+  return space ? replacing.map.get(`${space}|${legacyId}`) : (replacing.map.get(`world|${legacyId}`) ?? replacing.map.get(`screen|${legacyId}`));
 }
 
 /** How long an effect sheet plays once (ms). */

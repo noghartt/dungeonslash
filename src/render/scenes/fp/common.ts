@@ -181,7 +181,7 @@ export type V2ScreenRole = (typeof V2_SCREEN_ROLES)[number];
 
 /** The pack's sheet for a role: one that names `screen:<role>` in its `replaces`, else the sheet whose id is the role. */
 export function v2ScreenSheet(role: V2ScreenRole, gore: GoreLevel = 'full'): V2FxDef | undefined {
-  const def = v2FxReplacing(`screen:${role}`) ?? v2FxDef(role);
+  const def = v2FxReplacing(`screen:${role}`, 'screen') ?? v2FxDef(role);
   return def && def.space === 'screen' && !(def.gore && gore === 'off') ? def : undefined;
 }
 

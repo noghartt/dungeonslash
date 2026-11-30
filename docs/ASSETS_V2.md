@@ -201,6 +201,10 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
   effect's lights are kept. A spell (its sign gathering in the hand, its carrier crossing the hall) and a flying
   effect keep their procedural flight: the sheet is added at the impact. `add` / `emissive` sheets are unlit, halo, and cast a brief light of their own colour.
   `"gore": true` (default for ids containing `blood` / `gore`): never played with the gore setting off.
+  `replaces` is indexed by space and id: one legacy id may have a world sheet and a screen sheet (`bleed` = the
+  blood aura on a creature and the border on the hero's view); within one space an id is claimed once (tested).
+  Sheets that replace nothing (`torch_flame`, `ember_drift`, `smoke_puff`) are found by id (`v2FxDef` / `v2FxCel`)
+  and are not placed by the runtime yet.
   Screen-space sheets (`"space": "screen"`, 640×360 or centred by anchor) take a role by id or by `screen:<role>`
   in `replaces`: `vignette`, `darkness` (light ≤ 25), `madness` (stress ≥ 100 or afflicted), `low_hp` (< 35 % HP),
   `deaths_door`, `hurt`, `heal`.

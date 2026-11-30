@@ -326,6 +326,9 @@ describe('v2 effects behind the adapter', () => {
     installFixture();
     expect(v2Effect('slash', 'world', 'full')?.id).toBe('hit_slash');
     expect(v2Effect('slash', 'screen', 'full')).toBeUndefined();
+    // one legacy id, two spaces: the world sheet on a creature, the screen sheet on the hero's own view
+    expect(v2Effect('bite', 'screen', 'full')?.id).toBe('deaths_door');
+    expect(v2Effect('bite', 'screen', 'off')?.id).toBe('deaths_door');
     expect(v2Effect('bite', 'world', 'full')?.id).toBe('blood_burst');
     expect(v2Effect('bite', 'world', 'reduced')?.id).toBe('blood_burst');
     expect(v2Effect('bite', 'world', 'off')).toBeUndefined();

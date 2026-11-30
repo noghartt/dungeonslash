@@ -62,7 +62,9 @@ export const SWORD_JSON = {
 
 export const FX_JSON = { id: 'hit_slash', file: 'sheet.png', frameW: 16, frameH: 16, frames: 6, fps: 12, anchorX: 8, anchorY: 8, blend: 'add', emissive: true, space: 'world', pxPerUnit: 64, replaces: ['slash'] };
 export const FX_BLOOD_JSON = { id: 'blood_burst', file: 'sheet.png', frameW: 16, frameH: 16, frames: 4, fps: 8, space: 'world', replaces: ['bite'] };
-export const FX_SCREEN_JSON = { id: 'deaths_door', file: 'sheet.png', frameW: 64, frameH: 36, frames: 2, fps: 4, loop: true, space: 'screen' };
+// a screen sheet found by its id (a role), which also stands in for a legacy SCREEN effect whose id a world sheet
+// replaces too (`bite` here; in the shipped pack `bleed` is both the blood aura and the dripping border)
+export const FX_SCREEN_JSON = { id: 'deaths_door', file: 'sheet.png', frameW: 64, frameH: 36, frames: 2, fps: 4, loop: true, space: 'screen', replaces: ['bite'] };
 
 /** The JSON files of the fixture pack by path, as Vite's glob would hand them over. */
 export const FIXTURE_JSON: Record<string, unknown> = {

@@ -169,6 +169,9 @@ describe('v2 cels', () => {
     expect(v2ViewModelDef('grimoire')).toBeUndefined();
     expect(v2FxReplacing('slash')?.id).toBe('hit_slash');
     expect(v2FxReplacing('bite')?.id).toBe('blood_burst');
+    expect(v2FxReplacing('bite', 'world')?.id).toBe('blood_burst');
+    expect(v2FxReplacing('bite', 'screen')?.id).toBe('deaths_door');
+    expect(v2FxReplacing('slash', 'screen')).toBeUndefined();
     expect(v2FxReplacing('pyre')).toBeUndefined();
     const spark = v2FxCel('hit_slash', 2)!;
     // light itself: every pixel unlit, with a halo

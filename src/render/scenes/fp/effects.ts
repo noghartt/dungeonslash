@@ -88,8 +88,8 @@ const fxColors = new WeakMap<FpSprite, RGB>();
  * A sheet that shows blood is not used with the gore setting off: the procedural effect then plays its dry self.
  */
 export function v2Effect(id: FxId, space: 'world' | 'screen', gore: GoreLevel): V2FxDef | undefined {
-  const def = v2FxReplacing(id);
-  return def && def.space === space && !(def.gore && gore === 'off') ? def : undefined;
+  const def = v2FxReplacing(id, space);
+  return def && !(def.gore && gore === 'off') ? def : undefined;
 }
 
 /**

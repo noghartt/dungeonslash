@@ -60,3 +60,18 @@ describe('v2 pack discovery', () => {
     for (const [id, a] of p.actors) expect(a.ranks.some((r) => !!r), `actor ${id} has a rank`).toBe(true);
   });
 });
+
+// The shipped FX sheets share legacy ids across spaces (`bleed`: the blood aura in the world, the dripping border
+// on the screen). Within ONE space an id may be claimed once: a second claim would never play.
+describe('the shipped FX sheets', () => {
+  it('claim each legacy effect at most once per space', () => {
+    const seen = new Map<string, string>();
+    for (const [id, def] of discoverPack().fx) {
+      for (const r of def.replaces) {
+        const key = `${def.space}|${r}`;
+        expect(seen.get(key), `${key} is replaced by both ${seen.get(key)} and ${id}`).toBeUndefined();
+        seen.set(key, id);
+      }
+    }
+  });
+});
