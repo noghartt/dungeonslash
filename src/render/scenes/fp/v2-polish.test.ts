@@ -15,7 +15,7 @@ import { FpRenderer, buildFpMap, fpAnimatedTiles } from '../../fp/core';
 import { FP_GLOW } from '../../fp/core/gbuffer';
 import { Stage } from '../../fp/scenes/kit';
 import { FP_FOCAL } from '../../fp/types';
-import { v2ActorCel, v2CelParts, v2PartCode, v2Texture } from '../../v2/cels';
+import { v2ActorCel, v2CelParts, v2PartBits, v2PartCode, v2Texture } from '../../v2/cels';
 import { glarePass, projectView, shaftPass, type V2Shaft } from '../../v2/lighting';
 import { buildPack } from '../../v2/pack';
 import { provideV2Images, setArtSet, setV2Pack, v2Status } from '../../v2/store';
@@ -198,6 +198,16 @@ describe('screen borders: fitted to the view, creeping with their state, clear i
     const g = frame();
     drawV2Sheet(g, { ...def, scale: 1 }, 0);
     expect([g.get(0, 0), g.get(16, 9), g.get(47, 26), g.get(48, 27)]).toEqual([BG, RED, RED, BG]);
+    // the placement of a cel is made once per geometry and kept: the same draws again, another view its own
+    const again = frame();
+    drawV2Sheet(again, def, 0);
+    expect(again.data).toEqual(f.data);
+    const fitted = frame();
+    drawV2Sheet(fitted, def, 0, 1, { rect: { x: 0, y: 4, w: 64, h: 24 } });
+    expect([fitted.get(0, 3), fitted.get(0, 4), fitted.get(0, 27), fitted.get(0, 28)]).toEqual([BG, RED, RED, BG]);
+    const again2 = frame();
+    drawV2Sheet(again2, def, 0);
+    expect(again2.data).toEqual(f.data);
   });
 
   it('is fitted to the visible view: its top half hangs from the view\'s top, its bottom half stands on the view\'s bottom', () => {
@@ -450,6 +460,22 @@ describe('limb loss on a painted actor (body-part masks)', () => {
       expect(count(cut.buf), `${tMs} ms`).toBe(count(pristine.buf) - count(pristine.buf, PAL.steel[5]!));
     }
     expect(sinking).toBeGreaterThan(0);
+  });
+
+  it('knows which parts a cel holds without scanning its map again (bits made with the map)', () => {
+    install();
+    const cel = v2ActorCel('skeleton_soldier', 0, 'idle', 0)!;
+    const parts = v2CelParts(cel)!;
+    expect(v2PartBits(parts)).toBe((1 << (v2PartCode('head') - 1)) | (1 << (v2PartCode('armL') - 1)));
+    // the cel of frame 1 has no arm in its map
+    const other = v2CelParts(v2ActorCel('skeleton_soldier', 0, 'idle', 1)!)!;
+    expect(hasPart(other, v2PartCode('armL'))).toBe(false);
+    expect(hasPart(other, v2PartCode('head'))).toBe(true);
+    // a map made elsewhere (a cropped one) is read once and remembered
+    const copy = parts.slice();
+    expect(v2PartBits(copy)).toBe(v2PartBits(parts));
+    copy.fill(0);
+    expect(hasPart(copy, v2PartCode('head'))).toBe(true); // (remembered: maps are never written after they are made)
   });
 
   it('throws the part as a gib of the figure\'s own pixels, turned in eighths', () => {
